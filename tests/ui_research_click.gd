@@ -85,9 +85,11 @@ func _run() -> void:
 		quit(1)
 		return
 	var minute: int = t.minute
-	var start: Vector2 = (cut._actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	_check(scene._in_cellar and scene._cellar.visible and not scene._grid.visible and cut._actors.is_empty() and cut._props.is_empty(), "연출은 처음부터 지하실 지도 (영지 · 마차 없음)")
+	_check(bool((scene._cellar.actors.get("sebas", {}) as Dictionary).get("carry", false)) and not scene._cellar.show_desk, "첫 장면: 계단의 세바스가 관을 메고 있음 · 연구대 자리는 빔")
+	var start: Vector2 = (scene._cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
 	await _frames(20)
-	var now: Vector2 = (cut._actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	var now: Vector2 = (scene._cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
 	_check(start != Vector2.ZERO and now != start and cut._tone.a > 0.0, "새벽 톤 · 세바스가 관을 메고 걸어감 (%s → %s)" % [start, now])
 	_check(t.minute == minute, "연출 중엔 시계 멈춤")
 	# C-155: 대사마다 일러스트 초상 (세바스 왼쪽 · 미라벨 오른쪽 · 표정)

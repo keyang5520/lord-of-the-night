@@ -45,6 +45,8 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
 var _edict_state: Dictionary = {}
+## 동료 카드 창에서 보는 탭 (C-275): "hunter" 동료 · "sup" 감독관. 열 때마다 동료부터
+var _comp_tab: String = "hunter"
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
 
@@ -189,14 +191,11 @@ func close() -> void:
 
 
 ## 작은 동그라미 → 가운데 창 (같은 창이면 닫음). 연 창의 ●는 지움.
-## 「동료」는 영주 메뉴를 접고 사람 큰 창의 동료 탭 (C-238). 다른 창을 열면 큰 창은 닫힘
+## 「동료」는 카드 창 (C-275, 늘 동료 탭부터). 장비창이 떠 있을 때 다시 누르면 카드 창으로 돌아옴. 사람 큰 창 (6 · 2 키)은 먼저 닫힘
 func open(id: String) -> void:
-	if id == "companions":
-		close()
-		scene._open_people("hunter")
-		return
 	_close_people()
-	if (window.visible or status.visible) and current == id and (id != "status" or status.unit_id == "lord"):
+	var to_cards: bool = id == "companions" and status.visible
+	if (window.visible or status.visible) and current == id and not to_cards and (id != "status" or status.unit_id == "lord"):
 		window.visible = false
 		status.visible = false
 		current = ""
@@ -205,6 +204,7 @@ func open(id: String) -> void:
 	if not expanded():
 		expand()
 	current = id
+	_comp_tab = "hunter"
 	_edict_state.clear()
 	scene._run.see_menu(id)
 	if id == "status":
@@ -216,11 +216,20 @@ func open(id: String) -> void:
 	refresh()
 
 
-## 상태창 (C-093): 영주 · 동료 (동료 목록에서 이름을 누르면)
-func show_status(unit_id: String, slot: String = "", pick_uid: int = 0) -> void:
+## 상태창의 「◂ 목록으로」: 카드 창에서 왔으면 보던 탭 그대로 카드 창 (C-275)
+func back_to_cards() -> void:
+	current = "companions"
+	status.visible = false
+	window.visible = true
+	refresh()
+
+
+## 상태창 (C-093): 영주 · 동료. from_cards = 카드 창에서 옴 (「◂ 목록으로」가 돌아갈 곳, C-275)
+func show_status(unit_id: String, slot: String = "", pick_uid: int = 0, from_cards: bool = false) -> void:
 	_close_people()
 	current = "status" if unit_id == "lord" else "companions"
 	window.visible = false
+	status.from_cards = from_cards
 	status.show_unit(unit_id, false, slot, pick_uid)  # 바로 아래 refresh()가 상태창도 그림 (C-233)
 	_place_status.call_deferred()
 	refresh()
@@ -296,9 +305,9 @@ func refresh() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "party": "파티", "book": "피의 도감"}.get(current, "")
+	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")
 	_band.add_theme_stylebox_override("panel", CozyTheme.head_band() if current == "edicts" else StyleBoxEmpty.new())
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current == "party" else HORIZONTAL_ALIGNMENT_LEFT  # 파티 창은 제목 가운데 (C-168)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current in ["companions", "party"] else HORIZONTAL_ALIGNMENT_LEFT  # 동료 · 파티 창은 제목 가운데 (C-112 · C-168)
 	match current:
 		"inventory":
 			_fill_inventory()
@@ -306,6 +315,8 @@ func refresh() -> void:
 			EdictPanel.build(_content, run, _edict_state, func() -> void:
 				run.see_menu("edicts")
 				scene._refresh(), false)
+		"companions":
+			_fill_companions()
 		"party":
 			_fill_party()
 		"book":
@@ -446,6 +457,68 @@ func _fill_party() -> void:
 
 
 ## 동료 창: 맨 위 탭 「동료 n」 · 「감독관 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
+## 동료 카드 창 (C-275): 탭 「동료 n · 감독관 n」 + 별 등급 카드 (한 줄 5장). 동료 카드 = 장비창 (무기 고르기가 펼쳐진 상태창), 감독관 카드 = 상태창 정보
+func _fill_companions() -> void:
+	var run: RunState = scene._run
+	var t: TerritoryLogic = scene._t
+	var sups: Array[String] = CompanionCards.supervisor_ids(run, t)
+	var hunters: Array[String] = CompanionCards.hunter_ids(run)
+	var is_sup: bool = _comp_tab == "sup"
+	var tabs := HBoxContainer.new()
+	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
+	tabs.add_theme_constant_override("separation", 6)
+	for entry: Array in [["hunter", "동료 %d" % hunters.size()], ["sup", "감독관 %d" % sups.size()]]:
+		var tab := Button.new()
+		tab.name = "CompTab_" + String(entry[0])
+		tab.text = String(entry[1])
+		tab.toggle_mode = true
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(110, 30)
+		tab.set_pressed_no_signal(_comp_tab == entry[0])
+		var key: String = entry[0]
+		tab.pressed.connect(func() -> void:
+			_comp_tab = key
+			refresh())
+		tabs.add_child(tab)
+	_content.add_child(tabs)
+	var ids: Array[String] = sups if is_sup else hunters
+	if ids.is_empty():  # 동료가 하나도 없어도 창은 열림 (C-115)
+		var empty: Label = _label("아직 감독관이 없습니다" if is_sup else "아직 동료가 없습니다", 14, Color(1, 1, 1, 0.8))
+		empty.name = "CompanionsEmpty"
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if is_sup else "동료: 길드가 있으면 갈림길 면접에 지원자로", 12, Color(1, 1, 1, 0.6))
+		how.name = "CompanionsHow"
+		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return
+	var grid := GridContainer.new()
+	grid.name = "CompanionCards"
+	grid.columns = 5
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 16)
+	var pad := MarginContainer.new()  # ★이 카드 위에 걸쳐서 위 여백
+	pad.add_theme_constant_override("margin_top", 10)
+	pad.add_child(grid)
+	for id: String in ids:
+		var info: Dictionary = CompanionCards.info_supervisor(t, id) if is_sup else CompanionCards.info_hunter(run, t.rules, id)
+		if not is_sup and (run.party_pick.has(id) or id == run.prologue_bram()):
+			info.name = "⚔ " + String(info.name)  # 밤 파티에 든 동료 (C-168, 넣고 빼기는 파티 창)
+		var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if is_sup else PortraitArt.hunter(id, String(info.named), String(info.job))
+		var button: Button = CompanionCards.make_card(info, face)
+		var tip: String = CompanionCards.tip(info)
+		scene.tip_on(button, "card:" + id, func() -> String: return tip)
+		if Units.exists(id):  # 유닛 데이터가 있는 사람만 (무작위 감독관은 전투 유닛이 없음)
+			button.pressed.connect(func() -> void: show_status(id, "" if is_sup else "weapon", 0, true))
+		if is_sup:
+			grid.add_child(button)
+		else:  # 낮 일 · 집 (C-195): 바꾸면 지도도 같이 (큰 창과 같은 길)
+			var cell := VBoxContainer.new()
+			cell.add_child(button)
+			cell.add_child(CompanionCards.duty_row(run, id, scene._refresh))
+			grid.add_child(cell)
+	_content.add_child(pad)
+	_content.add_child(CompanionCards.legend())
+
+
 # ── 만들기 도우미 ─────────────────────────────────────
 
 func _build_window() -> void:

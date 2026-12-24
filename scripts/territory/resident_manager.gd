@@ -3,7 +3,7 @@ extends PanelContainer
 ## 사람 큰 창 (C-107 영지민 관리창 + C-238 동료 · 감독관 탭, screens.md ⑮): 화면 가운데 큰 창. 위 = 탭 셋 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
 ## 왼쪽 70% = 표 (모든 줄 같은 칸 폭, 머리줄을 눌러 정렬), 오른쪽 30% = 고른 사람 상세.
 ## 웹으로 치면 관리자 페이지의 「탭 + 데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정하고,
-## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene._open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 영주 메뉴 「동료」 · 경고).
+## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene._open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 도구 줄 · 경고). 영주 메뉴 「동료」는 작은 카드 창 (LordMenu, C-275).
 ## 동료 · 감독관 탭 내용은 CompanionTable (탭마다 이름 찾기 · 고른 사람 · 정렬 · 거르기를 따로 기억).
 
 const SIZE: Vector2 = Vector2(1100, 590)

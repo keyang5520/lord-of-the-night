@@ -7,6 +7,7 @@ extends Control
 
 signal finished
 
+const FADE_SECONDS: float = 0.35
 const BAR_H: float = DialogBox.BAR_H  # 대화창 · 띠 그리기는 DialogBox (C-167 전투 앞 연출과 같이 씀)
 
 var scene: Node
@@ -24,6 +25,8 @@ var _tone: Color = Color(0, 0, 0, 0)
 var _actors: Dictionary = {}
 var _props: Dictionary = {}
 var _view: String = "territory"
+## 장면이 바뀐 뒤 검은 화면에서 밝아지기 (1 → 0, C-271)
+var _fade: float = 0.0
 var _done: bool = false
 var next_button: Button
 var skip_button: Button
@@ -213,6 +216,7 @@ func _process(delta: float) -> void:
 		_wait_left -= delta
 		if _wait_left <= 0.0:
 			_busy = false
+	_fade = move_toward(_fade, 0.0, delta / FADE_SECONDS)
 	if not _say.is_empty():
 		_shown += delta * data.chars_per_second
 	queue_redraw()
@@ -283,6 +287,7 @@ func _next() -> void:
 			_busy = true
 		"view":
 			_view = String(s.to)
+			_fade = 1.0
 			_actors.clear()
 			_props.clear()
 			scene.cutscene_view(_view)
@@ -451,6 +456,8 @@ func _draw() -> void:
 			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), Color(CozyTheme.PAPER, 0.97))
 			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), _mark.color as Color, false, 2.0)
 			draw_string(font, p0 + Vector2(12, 22), String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, _mark.color as Color)
+	if _fade > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, _fade))
 	DialogBox.draw_bars(self, view)
 	DialogBox.draw_caption(self, view, _caption)
 	if _say.is_empty():

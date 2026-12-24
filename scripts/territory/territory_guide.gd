@@ -70,11 +70,13 @@ func setup(p_scene: Node) -> void:
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
 	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene.edict_guiding() or scene._leaving or is_instance_valid(scene._map_scene))  # 지도 위 연출 중에도 (C-231)
+	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene))  # 고리가 그 위에 겹치지 않게 (C-270)
 
 
 func _exit_tree() -> void:
 	if _gs().first_guide != null:
 		_gs().first_guide.hold = Callable()
+		_gs().first_guide.cover = Callable()
 		_gs().first_guide.clear()
 
 

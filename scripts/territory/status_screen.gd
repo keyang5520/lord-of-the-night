@@ -49,6 +49,8 @@ var _diary: Button
 var _right: VBoxContainer
 ## 머리 띠 안 (이름 또는 「무기 고르기」 + 돌아가기). ✕는 늘 오른쪽 끝
 var _head: HBoxContainer
+## 영주 메뉴의 동료 카드 창에서 열었나 (C-275): 「◂ 목록으로」가 그 창으로. 아니면 사람 큰 창
+var from_cards: bool = false
 ## 장착 직후 능력치 깜빡임 {이름: 바뀐 양}, 남은 초
 var _flash: Dictionary = {}
 var _flash_left: float = 0.0
@@ -282,7 +284,7 @@ func _fill_info() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_right.add_child(spacer)
-	if not is_lord():  # 「◂ 목록으로」: 사람 큰 창의 같은 탭 · 같은 사람으로 (C-238)
+	if not is_lord():  # 「◂ 목록으로」: 온 곳으로 — 카드 창 (C-275) 또는 사람 큰 창의 같은 탭 · 같은 사람 (C-238)
 		var back := Button.new()
 		back.name = "BackToPeople"
 		back.text = "◂ 목록으로"
@@ -291,6 +293,9 @@ func _fill_info() -> void:
 		back.add_theme_font_size_override("font_size", ROW)
 		var who: String = unit_id
 		back.pressed.connect(func() -> void:
+			if from_cards:
+				scene._lord_menu.back_to_cards()
+				return
 			scene._open_people("hunter" if not scene._run.hunter(who).is_empty() else "sup", who))
 		_right.add_child(back)
 	if is_lord():

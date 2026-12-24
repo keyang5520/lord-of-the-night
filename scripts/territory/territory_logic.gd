@@ -2103,16 +2103,24 @@ func craft_block_reason(data: EquipmentData) -> String:
 	return ""
 
 
-## 제작 주문: 금화 · 강철 · 재료를 바로 냄 (C-059). 그날 낮이 끝나면 완성
+## 제작 주문: 금화 · 강철 · 재료를 바로 냄 (C-059). 하루가 닫힐 때 (새벽) 완성
 func order_craft(data: EquipmentData) -> bool:
 	if craft_block_reason(data) != "":
 		return false
 	pay(craft_cost(data))
-	orders.append({"id": data.id, "grade": craft_grade()})
+	orders.append({"id": data.id, "grade": craft_grade(), "at": minute})
 	return true
 
 
-## 도구 (C-052 생산 사슬 ③): 대장간에서 강철 · 판자로 주문 → 낮이 끝나면 items["tool"] +1.
+## 대장간 주문의 진행 (0 ~ 1, C-273): 주문한 시각 → 하루가 닫히는 시각 (end, 06:00부터 분). 주문이 둘이면 둘 다 같이 끝나므로 먼저 넣은 것 기준. 주문 없으면 -1
+func order_progress(end: int = NIGHT_END) -> float:
+	if orders.is_empty():
+		return -1.0
+	var from: int = int(orders[0].get("at", 0))
+	return clampf(float(minute - from) / float(maxi(end - from, 1)), 0.0, 1.0)
+
+
+## 도구 (C-052 생산 사슬 ③): 대장간에서 강철 · 판자로 주문 → 새벽에 items["tool"] +1.
 ## 채집 칸(벌목장 · 채석장 · 광산 · 채집꾼 · 가공)에 앉은 사람 중 앞에서부터 도구 수만큼 채집 +50%
 func tool_cost() -> Dictionary:
 	return rules.tool_cost.duplicate()
@@ -2133,7 +2141,7 @@ func order_tool() -> bool:
 	if tool_block_reason() != "":
 		return false
 	pay(tool_cost())  # 재료는 바로 냄 (C-059)
-	orders.append({"id": "tool", "grade": 0})
+	orders.append({"id": "tool", "grade": 0, "at": minute})
 	return true
 
 
@@ -3259,7 +3267,7 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 	for res: String in leftovers:
 		t.logistics._put(res, int(leftovers[res]))
 	for order: Dictionary in d.get("orders", []):
-		t.orders.append({"id": order.id, "grade": int(order.grade)})
+		t.orders.append({"id": order.id, "grade": int(order.grade), "at": int(order.get("at", 0))})
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
 	if d.has("rule_scale"):  # 통치 저울 (C-157)

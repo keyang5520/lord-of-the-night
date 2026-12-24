@@ -1602,13 +1602,27 @@ func _test_gear_smithy() -> void:
 	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(24, 14), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
 	_check(t.items.get("iron_ore", 0) == 0 and t.craft_recipes().size() == 3, "철광석 아이템 없음 (자원 강철), 1단계 제작 목록: 철 무기 3 (갑옷 없음, C-056)")
+	var was: int = t.minute
+	_check(t.order_progress() == -1.0, "주문이 없으면 제작 진행 없음 (C-273)")
+	t.minute = 120
 	_check(t.order_craft(blade) and t.steel == 2 and t.gold == t.rules.start_gold + 200 - 40,
 		"철 칼 주문: 금화 40 · 강철 2를 바로 냄 (C-059)")
+	var steps: Array[float] = []
+	for m: int in [120, 780, 1440]:
+		t.minute = m
+		steps.append(t.order_progress())
+	_check(steps[0] == 0.0 and steps[1] == 0.5 and steps[2] == 1.0, "제작 진행: 주문한 시각 0 → 21:00 절반 → 새벽 06:00 가득 %s" % [steps])
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	_check(int(TerritoryLogic.from_dict(t.map, t.rules, saved).orders[0].at) == 120, "저장 · 불러오기 뒤에도 주문한 시각 그대로")
+	saved.orders[0].erase("at")
+	_check(int(TerritoryLogic.from_dict(t.map, t.rules, saved).orders[0].at) == 0, "옛 저장 (시각 없음) = 06:00에 주문한 것으로")
+	t.minute = was
 	_check(t.craft_block_reason(load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
 	t.rules = t.rules.duplicate()
 	t.rules.critical_per_efficiency = 0.0
 	run.run_day()
 	_check(run.gear.size() == 1 and run.gear[0].id == "iron_blade" and run.gear[0].grade == BattleTypes.Grade.COMMON, "낮이 지나면 일반 철 칼 완성")
+	_check(t.orders.is_empty() and t.order_progress() == -1.0, "완성되면 주문 · 진행이 비워짐")
 	t.steel = 4
 	t.plank = 4
 	_check(t.order_tool() and t.orders[-1].id == "tool", "도구 주문: 강철 2 · 판자 1 (C-052)")
@@ -5042,6 +5056,15 @@ func _test_town_hunters() -> void:
 		all_art = all_art and tex != null and PixelArt.walk_cell(PixelArt.walk_sheet(tex)) == Vector2(40, 40)
 	_check(all_art, "다섯 명 모두 PixelArt.hunter가 그림 (시트 칸 40×40)")
 	_check(PixelArt.hunter({"id": "h9", "named": ""}) == null, "이름 없는 모험가는 null")
+	var sup_art: bool = true  # 감독관 여섯 (C-274)
+	for id: String in ["blacksmith", "hunter", "tax_officer", "cook", "wolf_child", "alchemist"]:
+		var tex: Texture2D = PixelArt.overseer(id)
+		var file: String = String(PixelArt.COMPANION_FILES[id])
+		sup_art = sup_art and tex != null and tex.get_size() == Vector2(40, 40) and PixelArt.walk_cell(PixelArt.walk_sheet(tex)) == Vector2(40, 40) \
+			and tex.resource_path.get_file() == file + ".png" and PixelArt.walk_sheet(tex).resource_path.get_file() == file + ".png" \
+			and PixelArt.overseer_face(id).get_size() == PixelArt.OVERSEER_FACE.size
+	_check(sup_art, "감독관 여섯: 앞모습 40×40 · 같은 이름의 걷기 시트 (칸 40×40) · 얼굴은 몸만 잘라서")
+	_check(PixelArt.overseer("s1") != null and PixelArt.overseer("s1") == PixelArt.servant(absi(hash("s1"))), "이름 없는 감독관 = 영지민 그림 (id마다 늘 같은 것)")
 	var t := _flat()
 	_rich(t)
 	t.food = 999

@@ -1,7 +1,8 @@
 """사람 · 짐승 도트 그림 (2026-12-22 새 느낌: 큰 머리 · 검은 보라 외곽선 · 진한 색).
 큰 머리 18칸 + 짧은 몸 11줄. 영지민 · 포로 18×29 (팔 자리는 work_motion.gd _body와 맞춤), 영주 · 세바스 · 동료 · 사람 적 24×28, 늑대 32×24.
 python tools/building_art/people.py <assets/pixel 폴더> [--all]
-미라벨 (characters/lord · walk/lord)과 이름 있는 동료 다섯은 art/source/town_companions에서 그림 (C-230): 여기서는 미라벨을 뽑지 않음 (--all이어도)."""
+미라벨 (characters/lord · walk/lord)과 이름 있는 동료 다섯은 art/source/town_companions에서 그림 (C-230): 여기서는 미라벨을 뽑지 않음 (--all이어도).
+이름 있는 감독관 여섯 (volk · lira · finch · martha · lu · osric)은 art/source/town_overseers에서 그림 (C-274): 여기서는 뽑지 않음 (--all이어도)."""
 import sys, os
 from PIL import Image
 
@@ -857,7 +858,8 @@ if __name__ == '__main__':
     # 모험 나가는 사람(영주 · 동료)과 적은 사용자가 따로 그림 (2026-12-22) → --all 을 붙일 때만 뽑음
     lord_too = '--all' in sys.argv
     town = {k: f for k, f in CHARACTERS.items() if k != 'lord'}  # 미라벨은 art/source/town_companions (C-230)
-    sets = [('characters/residents', RESIDENTS), ('characters/prisoners', PRISONERS), ('characters', town)] + ([('companions', COMPANIONS), ('enemies', ENEMIES)] if lord_too else [])
+    others = {k: f for k, f in COMPANIONS.items() if k not in ('volk', 'lira', 'finch', 'martha', 'lu', 'osric')}  # 감독관 여섯은 art/source/town_overseers (C-274)
+    sets = [('characters/residents', RESIDENTS), ('characters/prisoners', PRISONERS), ('characters', town)] + ([('companions', others), ('enemies', ENEMIES)] if lord_too else [])
     for sub, d in sets:
         os.makedirs(f'{root}/{sub}', exist_ok=True)
         for n, f in d.items(): f().save(f'{root}/{sub}/{n}.png')

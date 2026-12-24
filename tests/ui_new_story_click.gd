@@ -29,6 +29,8 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 			await _close_dialogs(gs)
 			continue
 		if is_instance_valid(scene._talk):
+			if scene._talk.name == "LedgerTalk" and not _talks.has("LedgerTalk"):  # 「업그레이드」 고리가 남은 채 대화창이 겹침 (C-270)
+				_check(gs.first_guide.ringing() and gs.first_guide.covered(), "「장부에 오르기」 대화 동안 안내 고리가 가려짐")
 			_talks.append(scene._talk.name)
 			while is_instance_valid(scene._talk):
 				await _click(Vector2(576, 560))

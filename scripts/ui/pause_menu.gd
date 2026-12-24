@@ -292,6 +292,8 @@ func _settings(body: VBoxContainer) -> void:
 	guide.toggled.connect(func(on: bool) -> void:
 		var scene: Node = get_tree().current_scene
 		if _where == "territory":
+			if on:
+				close()  # 안내 대화창이 메뉴 뒤에 뜨지 않게 먼저 닫음. 순서 중요: 닫으면 멈춤이 풀리고 대화창이 다시 멈춤 (C-272)
 			scene._guide.set_on(on)  # 고리 · 대화까지 같이 정리
 		else:
 			_gs().guide_set_on(on))

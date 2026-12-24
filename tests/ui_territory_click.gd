@@ -994,19 +994,20 @@ func _test_lord_menu(scene: Control) -> void:
 	await _press(menu.item_buttons.companions)
 	await process_frame
 	var mgr: ResidentManager = scene._manager
-	var none_label: Label = mgr.find_child("CompanionsEmpty", true, false) as Label
-	var none_sup: Button = mgr.find_child("PeopleTab_sup", true, false) as Button
-	var none_hunter: Button = mgr.find_child("PeopleTab_hunter", true, false) as Button
-	_check(mgr.visible and mgr.tab == "hunter" and not menu.window.visible and not menu.expanded() and none_label != null and none_label.text == "아직 동료가 없습니다" and mgr.find_child("CompanionsHow", true, false) != null
+	var none_label: Label = menu.window.find_child("CompanionsEmpty", true, false) as Label
+	var none_sup: Button = menu.window.find_child("CompTab_sup", true, false) as Button
+	var none_hunter: Button = menu.window.find_child("CompTab_hunter", true, false) as Button
+	_check(menu.window.visible and menu.expanded() and not mgr.visible and none_label != null and none_label.text == "아직 동료가 없습니다" and menu.window.find_child("CompanionsHow", true, false) != null
 		and none_sup != null and none_sup.text == "감독관 0" and none_hunter != null and none_hunter.text == "동료 0" and none_hunter.button_pressed,
-		"영주 메뉴 「동료」 → 메뉴는 접히고 큰 창 동료 탭: 「동료 0」 · 「감독관 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115 · C-238)")
+		"영주 메뉴 「동료」 → 메뉴는 펼친 채 카드 창: 「동료 0」 · 「감독관 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115 · C-275)")
+	_check(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(_rect(menu.window)), "0명 카드 창이 화면 안 (%s)" % _rect(menu.window))
 	await _press(none_sup)
 	await process_frame
-	none_label = mgr.find_child("CompanionsEmpty", true, false) as Label
-	_check(none_label != null and none_label.text == "아직 감독관이 없습니다" and mgr.tab == "sup", "감독관 0 → 「아직 감독관이 없습니다」")
-	_check(scene._prompt.text == "", "동료 탭을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
+	none_label = menu.window.find_child("CompanionsEmpty", true, false) as Label
+	_check(none_label != null and none_label.text == "아직 감독관이 없습니다", "감독관 0 → 「아직 감독관이 없습니다」")
+	_check(scene._prompt.text == "", "카드 창을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
 	await _key(KEY_ESCAPE)
-	_check(not mgr.visible, "Esc → 큰 창 닫힘")
+	_check(not menu.is_open(), "Esc → 카드 창 · 메뉴 닫힘")
 	await _press(menu.lord_button)
 	await process_frame
 	await _key(KEY_ESCAPE)
@@ -1104,8 +1105,8 @@ func _test_lord_menu(scene: Control) -> void:
 	run.add_hunter(5, "archer")
 	run.add_supervisor(2)
 	scene._refresh()
-	await _press(menu.item_buttons.companions)
-	await process_frame
+	await _test_companion_cards(scene, String(run.recruited[0]), String(run.hunter_list[-1].id))
+	await _key(KEY_6)
 	var mgr2: ResidentManager = scene._manager
 	var mate: String = run.recruited[0]
 	var hunter_id: String = String(run.hunter_list[-1].id)
@@ -1114,7 +1115,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(sup_tab.text.begins_with("감독관 ") and hunter_tab.text.begins_with("동료 ") and (mgr2.find_child("PeopleTab_residents", true, false) as Button).text.begins_with("영지민 "),
 		"탭 셋: 「영지민 n」 · 「동료 n」 · 「감독관 n」")
 	_check(mgr2.visible and hunter_tab.button_pressed and not sup_tab.button_pressed and mgr2.find_child("CompanionRow_" + hunter_id, true, false) != null
-		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "감독관이 있어도 영주 메뉴 「동료」 → 동료 탭 (감독관 줄 없음)")
+		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "감독관이 있어도 6 키 → 큰 창 동료 탭 (감독관 줄 없음)")
 	var hunter_card: Button = mgr2._detail.find_child("Card_" + hunter_id, true, false)
 	_check(hunter_card != null and (hunter_card.find_child("Name", true, false) as Label).text.contains("전설 ")
 		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
@@ -1191,6 +1192,62 @@ func _test_lord_menu(scene: Control) -> void:
 	await process_frame
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 창 · 동그라미 접힘")
+
+
+## 영주 메뉴 「동료」 = 카드 창 → 카드 = 장비창 (C-275)
+func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> void:
+	print("[동료 카드 창 C-275]")
+	var menu: LordMenu = scene._lord_menu
+	var mgr: ResidentManager = scene._manager
+	var run: RunState = scene._run
+	menu.close()
+	await _key(KEY_6)
+	_check(mgr.visible, "6 → 큰 창")
+	menu.open("companions")  # 큰 창이 영주 탭을 덮으니 바로
+	await process_frame
+	await process_frame
+	var tab: Button = menu.window.find_child("CompTab_hunter", true, false)
+	_check(not mgr.visible and menu.window.visible and menu.expanded() and tab.button_pressed and menu.window.find_child("Card_" + hunter_id, true, false) != null
+		and menu.window.find_child("Card_" + mate, true, false) == null, "큰 창을 연 채 「동료」 → 큰 창은 닫히고 카드 창, 감독관이 있어도 동료 탭부터")
+	_check(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(_rect(menu.window)), "카드 창이 화면 안 (%s)" % _rect(menu.window))
+	var duty: OptionButton = menu.window.find_child("HunterDuty_" + hunter_id, true, false)
+	await _press(duty)
+	_check(not menu.status.visible and menu.window.visible, "낮 일 상자를 눌러도 장비창은 안 열림")
+	if duty.get_popup().visible:
+		duty.get_popup().hide()
+	await process_frame
+	await _press(menu.window.find_child("Card_" + hunter_id, true, false))
+	await process_frame
+	_check(menu.status.visible and not menu.window.visible and menu.status.unit_id == hunter_id and menu.status.mode == "weapon", "동료 카드 → 무기 고르기가 펼쳐진 장비창")
+	await _press(menu.item_buttons.companions)
+	await process_frame
+	_check(menu.window.visible and not menu.status.visible, "장비창에서 「동료」 다시 → 카드 창")
+	await _press(menu.window.find_child("Card_" + hunter_id, true, false))
+	await process_frame
+	menu.status.back()
+	await process_frame
+	await _press(menu.status.find_child("BackToPeople", true, false))
+	await process_frame
+	_check(menu.window.visible and not menu.status.visible and not mgr.visible, "정보 화면 「◂ 목록으로」 → 온 곳 (카드 창)")
+	await _press(menu.window.find_child("CompTab_sup", true, false))
+	await process_frame
+	var mate_card: Button = menu.window.find_child("Card_" + mate, true, false)
+	_check(mate_card != null and menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독관 탭 → 감독관 카드만")
+	if Units.exists(mate):
+		await _press(mate_card)
+		await process_frame
+		_check(menu.status.visible and menu.status.unit_id == mate and menu.status.mode == "info", "감독관 카드 → 상태창 정보")
+		await _press(menu.status.find_child("BackToPeople", true, false))
+		await process_frame
+		_check(menu.window.visible and (menu.window.find_child("CompTab_sup", true, false) as Button).button_pressed, "「◂ 목록으로」 → 보던 감독관 탭")
+	await _press(menu.item_buttons.companions)
+	await process_frame
+	_check(not menu.window.visible and menu.expanded(), "카드 창에서 「동료」 다시 → 창만 닫힘")
+	await _press(menu.item_buttons.companions)
+	await process_frame
+	_check((menu.window.find_child("CompTab_hunter", true, false) as Button).button_pressed and not run.menu_news().has("companions"), "다시 열면 동료 탭부터 · 새 동료 ● 사라짐")
+	menu.close()
+	await process_frame
 
 
 ## 상태창 (C-093): 무대 · 정보 · 장비 격자 (누르기 [장착] · 더블클릭 해제 · 은 무기) · 스킬 격자 (바꾸기 · 끌어 놓기 · 밤엔 막힘)

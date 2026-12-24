@@ -73,6 +73,7 @@ func _run() -> void:
 	await process_frame
 	root.size = Vector2i(1152, 648)
 	gs = root.get_node("GameState")
+	await _guide_toggle()
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	gs.run.territory.guide_on = false
 	change_scene_to_file(gs.TERRITORY_SCENE)
@@ -241,3 +242,47 @@ func _diff(a: Variant, b: Variant, path: String, out: Array) -> void:
 			_diff(a[i], b[i], "%s[%d]" % [path, i], out)
 	elif str(a) != str(b):
 		out.append("%s %s→%s" % [path, str(a).left(40), str(b).left(40)])
+
+
+## 새 게임 1일 [혼자 하기] → 환경설정에서 「세바스의 안내」를 켜면 메뉴가 닫히고 안내가 바로 시작 (C-272)
+func _guide_toggle() -> void:
+	print("[세바스의 안내 켜기 (C-272)]")
+	OpeningCutscene.skip_next = true
+	gs.start_new_run()
+	change_scene_to_file(gs.run_scene())
+	await _frames(10)
+	var scene: Node = current_scene
+	scene._talk.skip_to_end()
+	await _frames(2)
+	for b in scene._talk.find_children("*", "Button", true, false):
+		if (b as Button).text.begins_with("혼자"):
+			b.name = "AloneButton"
+	await _press("AloneButton")
+	await _frames(3)
+	_check(not scene._t.guide_on and not gs.guide_busy() and not paused, "혼자 하기 → 안내 꺼짐")
+	await _esc()
+	await _press("PauseSettings")
+	await _press("GuideToggle")
+	_check(not PauseMenu.is_open() and _find("PausePanel") == null, "안내 켬 → 메뉴가 통째로 닫힘")
+	_check(gs.guide_busy() and paused and scene._guide.step.get("id", "") == "h_builder", "안내 켬 → 첫 단계 대화창 · 게임 멈춤 (%s)" % scene._guide.step.get("id", ""))
+	for i in 40:
+		if not gs.guide_busy():
+			break
+		for pressed in [true, false]:
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = pressed
+			e.position = Vector2(576, 560)
+			e.global_position = e.position
+			root.push_input(e)
+			await process_frame
+	await _frames(2)
+	_check(not gs.guide_busy() and not paused and not PauseMenu.is_open(), "대사를 다 넘김 → 멈춤 풀림 · 메뉴 없음")
+	_check(scene._guide.target.size != Vector2.ZERO, "건축소에 고리")
+	await _esc()
+	await _press("PauseSettings")
+	await _press("GuideToggle")
+	_check(PauseMenu.is_open() and _find("GuideToggle") != null and paused and not scene._t.guide_on, "안내 끔 → 환경설정 창은 그대로 · 게임 멈춤")
+	await _press("PauseBack")
+	await _press("PauseResume")
+	_check(not PauseMenu.is_open() and not paused, "돌아가기 → 게임 흐름")

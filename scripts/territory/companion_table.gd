@@ -369,8 +369,8 @@ func _hunter_face(id: String) -> Texture2D:
 
 func _sup_face(id: String) -> Texture2D:
 	var info: Dictionary = _t().companions.get(id, {})
-	if Units.exists(id):
-		return PixelArt.unit(id)
+	if PixelArt.COMPANION_FILES.has(id):  # 이름 있는 감독관은 지도와 같은 도트 (C-274, 루 · 오스릭은 유닛 데이터가 없음)
+		return PixelArt.overseer_face(id)
 	var fits: Array[String] = CompanionCards._fit_buildings(_t(), id)
 	return PortraitArt.supervisor(id, String(info.get("master", "")), fits[0] if not fits.is_empty() else "")
 

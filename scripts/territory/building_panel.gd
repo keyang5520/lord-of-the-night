@@ -566,7 +566,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	var unit_id: String = String(b.assigned)
 	var info: Dictionary = _t.companions.get(unit_id, {})
 	var fit: bool = data.fit_job == unit_id
-	slot.icon = PixelArt.unit(unit_id) if PixelArt.unit(unit_id) != null else PixelArt.servant(absi(hash(unit_id)))  # 이름 없는 감독관 (s1 …)은 영지민 그림
+	slot.icon = PixelArt.overseer_face(unit_id)  # 이름 없는 감독관 (s1 …)은 영지민 그림
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",

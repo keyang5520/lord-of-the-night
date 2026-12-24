@@ -214,6 +214,30 @@ static func unit(id: String, is_lord: bool = false) -> Texture2D:
 	return texture("enemies", id)
 
 
+## 감독관의 영지 도트 (C-274): 이름 있는 여섯은 자기 그림 (companions/, 40×40 + 걷기 시트), 이름 없는 감독관 · 명인은 영지민 그림 하나를 id로 고정
+static func overseer(id: String) -> Texture2D:
+	if COMPANION_FILES.has(id):
+		return texture("companions", COMPANION_FILES[id])
+	return servant(absi(hash(id)))
+
+
+## 작은 얼굴 칸에 넣을 그림 (C-274): 40×40은 손에 든 연장 자리만큼 비어 있어 몸이 작아 보임 → 몸만 잘라 줌
+const OVERSEER_FACE := Rect2(8, 4, 24, 36)
+static var _faces: Dictionary = {}
+
+
+static func overseer_face(id: String) -> Texture2D:
+	var tex: Texture2D = overseer(id)
+	if tex == null or tex.get_width() < 40:
+		return tex
+	if not _faces.has(id):
+		var crop := AtlasTexture.new()
+		crop.atlas = tex
+		crop.region = OVERSEER_FACE
+		_faces[id] = crop
+	return _faces[id]
+
+
 ## 이름 있는 동료의 영지 도트 (C-230, companions/h_bram 등): h = 모험가 한 명 (run.hunter(id)). 모험가 id는 h1 · h2라서 이름 (named)으로 찾음. 없으면 null
 static func hunter(h: Dictionary) -> Texture2D:
 	var named: String = String(h.get("named", ""))

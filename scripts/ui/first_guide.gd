@@ -27,6 +27,8 @@ var _dialog: SebasDialog
 ## 지금 고리: 화면 사각형을 주는 Callable 또는 노드 이름 · 남은 초
 var _ring: Variant = null
 var _ring_left: float = 0.0
+## 고리를 누른 프레임 (C-276): 고리는 지도보다 먼저 지워지므로, 지도는 이 번호로 「방금 고리를 눌렀나」를 봄
+var pressed_frame: int = -1
 var _ring_total: float = RING_SECONDS
 var _ring_scene: Node = null  # 고리를 띄운 화면: 화면이 바뀌면 고리도 끝
 var _ring_follow: bool = false  # 켜져 있으면 고리 자리를 눌러도 안 끝남 (칩 → 카드로 옮겨 가는 고리, C-240)
@@ -34,6 +36,8 @@ var _pulse: float = 0.0
 var _canvas: Control
 ## 막아 둔 동안 (1일 꼭 따라가기 등) 처음 안내는 띄우지 않고 줄에서 기다림
 var hold: Callable = Callable()
+## 화면이 여는 대화창 · 장 제목 · 연출이 떠 있나: 그동안 고리는 안 보이고 남은 초도 멈춤 (C-270)
+var cover: Callable = Callable()
 
 
 func _init() -> void:
@@ -125,8 +129,12 @@ func _queued(id: String) -> bool:
 	return _queue.any(func(q: Dictionary) -> bool: return q.id == id)
 
 
+func covered() -> bool:
+	return cover.is_valid() and bool(cover.call())
+
+
 func _held() -> bool:
-	return hold.is_valid() and bool(hold.call())
+	return covered() or hold.is_valid() and bool(hold.call())
 
 
 func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false) -> void:
@@ -195,7 +203,7 @@ func _process(delta: float) -> void:
 		_next()
 	if _ring is Callable and not _ring_alive():  # 고리를 준 화면이 닫힘 (밤 지도 → 전투)
 		_ring = null
-	if _ring != null:
+	if _ring != null and not covered():
 		_ring_left -= delta
 		if _ring_left <= 0.0 or ring_rect().size == Vector2.ZERO and _ring_left < _ring_total - 1.0:
 			_ring = null
@@ -204,7 +212,8 @@ func _process(delta: float) -> void:
 
 ## 고리를 누르면 (그 일을 했음) 사라짐. 입력은 막지 않음
 func _input(event: InputEvent) -> void:
-	if _ring != null and event is InputEventMouseButton and event.pressed and ring_rect().grow(8.0).has_point(event.position):
+	if _ring != null and not covered() and event is InputEventMouseButton and event.pressed and ring_rect().grow(8.0).has_point(event.position):
+		pressed_frame = Engine.get_process_frames()
 		if _ring_follow:
 			_ring_left = _ring_total
 		else:
@@ -231,6 +240,8 @@ func ring_rect() -> Rect2:
 
 
 func _draw_ring() -> void:
+	if covered():
+		return
 	var r: Rect2 = ring_rect()
 	if r.size == Vector2.ZERO:
 		return
