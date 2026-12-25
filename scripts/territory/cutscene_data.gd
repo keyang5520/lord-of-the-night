@@ -10,7 +10,9 @@ extends Resource
 ##   actor {…, sprite} 도트 그림 이름 (characters/<sprite>.png) · leave {id} 배우 치움 · walk {id, path: [칸…], trail: 따라오는 배우} · pan {to, sec} 카메라가 미끄러짐
 ##   mark {at, text, color | 없으면 지움} 지도 위 꼬리표 · choice {who, text, options: [{name, text, on}]} 고르기 (on이 단계 배열을 돌려주면 바로 뒤에 끼움)
 ##   call {on} 함수 부르기 (돌려준 단계는 바로 뒤에) · panel {build} 가운데 창 (build(box, done))
-## 승급 연출 (C-210, StageUpScene이 만듦): zoom {px} 확대 바꾸기 · land {sec} 숲이 물러남 · cross {sec} 이정표가 새 자리에 섬
+## 승급 연출 (C-210 · C-308, StageUpScene이 만듦): zoom {px} 확대 바꾸기 · land {sec, shake} 숲이 물러남 · cross {sec, shake} 이정표가 새 자리에 섬
+##   rumble {sec, from, to} 기다리면서 땅이 흔들림 (세기 from → to, 1배에서 픽셀) · house {sec} 영주 집이 다시 지어짐 (HouseBuildFx)
+##   shake가 없으면 0 (다른 연출은 그대로). 일시정지 메뉴 「화면 흔들림」이 꺼져 있으면 늘 0
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""

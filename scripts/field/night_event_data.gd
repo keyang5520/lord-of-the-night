@@ -14,3 +14,5 @@ extends Resource
 @export_multiline var text: String = ""
 ## [{text, minutes, effects: {blood, gold, suspicion, lord_hp_pct, residents: [최소, 최대], battle: "적|적", ambush: %, captive, loyalty, report}}]
 @export var choices: Array[Dictionary] = []
+## true = 대가를 꼭 골라야 하는 이벤트 (C-310, 교회 순찰대): 창에 [지나간다]가 안 붙고, 하나를 고를 때까지 옆 칸 이동 · 귀환을 못 함
+@export var must_choose: bool = false

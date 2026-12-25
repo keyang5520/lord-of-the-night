@@ -80,19 +80,31 @@ func _rng() -> RandomNumberGenerator:
 
 # ── 만들기 ────────────────────────────────────────────
 
+## 숫자 나이 (C-307): 그 사람 그림 (PixelArt.servant_art)에 맞는 범위 안에서 번호로 고정. 보여 주기만 하고 효과는 없음
+func years_for(id: int, gender: String) -> int:
+	var r: Array[int] = table.age_range(PixelArt.servant_art(id, gender))
+	return r[0] + absi(id * 37 + 11) % (r[1] - r[0] + 1)
+
+
+## 화면에 보이는 나이 「45세」. 나이를 보이는 화면은 모두 이 함수를 씀
+func years_text(p: Dictionary) -> String:
+	var years: int = int(p.get("years", 0))
+	return "%d세" % (years if years > 0 else years_for(int(p.get("id", 0)), String(p.get("gender", ""))))
+
 ## 영지민 한 명 (아직 명단에 안 넣음). special = 손으로 쓴 영지민 {name, gender, traits, skills}. 성별은 반반 (residents.md 3장, C-020).
 ## 일은 없음으로 시작 (2026-12-09): 영주가 명단 · 상태창 · 건물 칸에서 정해야 일함
 func make(origin: String, race: String = "human", special: Dictionary = {}) -> Dictionary:
 	var rng: RandomNumberGenerator = _rng()
-	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": ["young", "middle", "old"][rng.randi_range(0, 2)], "origin": origin,
+	rng.randi_range(0, 2)  # 옛 나이대 뽑기 자리 (C-307): 값은 안 쓰지만 빼면 같은 시드의 이름 · 솜씨 · 특성이 모두 밀림
+	var p: Dictionary = {"id": next_id, "name": "", "race": race, "age": "young", "years": 0, "origin": origin,
 		"gender": String(special.get("gender", "m" if rng.randf() < 0.5 else "f")), "down": false, "late_day": -1,
 		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": String(special.get("job", "build")) if _rules().auto_jobs else "", "work_pref": 0, "shift": "day", "satiety": _rules().new_arrival_satiety, "fatigue": 0, "blood_vol": 100, "health": 100,
 		"loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [], "spouse": 0,
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
 		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
 	next_id += 1
-	if special.has("age"):  # 정해진 인물 (떠돌이 3명): 나이 · 피 맛도 늘 같음
-		p.age = String(special.age)
+	p.years = int(special.years) if special.has("years") else years_for(int(p.id), String(p.gender))  # 숫자 나이 (C-307): 정해진 인물은 늘 같은 값, 나머지는 그림에 맞는 범위에서 번호로 고정
+	p.age = table.age_band(int(p.years))
 	if special.has("taste"):
 		p.taste = String(special.taste)
 	if special.has("blood_vol"):  # 정해진 혈액량 (C-063 첫 건축공: 며칠 굶어 낮은 쪽)
@@ -1766,7 +1778,6 @@ func _adult_from_child(raw: Dictionary) -> Dictionary:
 	next_id = int(raw.get("id", next_id))
 	var p: Dictionary = make("born", "human", {"name": String(raw.get("name", "")), "gender": gender, "job": "", "skills": {skill: 1}})
 	next_id = maxi(saved_id, int(p.id) + 1)
-	p.age = "young"
 	p.satiety = int(raw.get("satiety", 70))
 	for o in parents:
 		p.family.append(o.id)
@@ -1785,6 +1796,11 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	p.erase("fear")  # C-157: 개인 공포 없앰 → 통치 저울 (TerritoryLogic.from_dict가 옛 평균을 저울로)
 	if not p.has("gender"):  # 예전 저장: 성별이 없었음 → id로 반반
 		p.gender = "m" if int(p.get("id", 0)) % 2 == 1 else "f"
+	if int(p.get("years", 0)) <= 0:  # 예전 저장 (C-307 전): 숫자 나이가 없음 → 정해진 인물 (원래 주민)은 그 나이, 나머지는 그림에 맞는 범위에서 번호로
+		var fixed: int = table.special_years(String(p.get("name", ""))) if String(p.get("origin", "")) == "native" else 0
+		p.years = fixed if fixed > 0 else years_for(int(p.get("id", 0)), String(p.gender))
+	p.years = int(p.years)
+	p.age = table.age_band(p.years)
 	p.down = bool(p.get("down", false))
 	p.late_day = int(p.get("late_day", -1))
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "loyalty", "donations", "low_days", "petition_day", "rest_until", "stand"]:

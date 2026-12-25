@@ -25,3 +25,4 @@ choices = Array[Dictionary]([{
 "minutes": 10,
 "text": "매혹으로 돌려보낸다"
 }])
+must_choose = true

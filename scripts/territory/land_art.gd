@@ -52,7 +52,38 @@ static func forest(map: TerritoryMapData, stage: int) -> Texture2D:
 	return _forests[key]
 
 
-static func _bake(map: TerritoryMapData, stage: int) -> Image:
+## 나무 없는 숲 바닥 그림 (풀 · 흙길 · 어둠, C-308): 승급 연출에서 나무를 하나씩 따로 그릴 때만 굽고, 담아 두지 않음 (연출이 끝나면 놓아줌)
+static func forest_floor(map: TerritoryMapData, stage: int) -> Texture2D:
+	var img: Image = _bake(map, stage, false)
+	return ImageTexture.create_from_image(img) if img != null else null
+
+
+## 어두운 숲의 나무 목록 (C-308, 위 줄부터): 2×2칸마다 하나, 길 위는 비움.
+## {cell: 2×2칸 왼쪽 위 칸, tex: "tree" | "tree2", light: 밝기, foot: 발 자리 (구운 그림의 픽셀), h: 나무마다 다른 수}. _bake도 이 목록으로 그림
+static func forest_trees(map: TerritoryMapData, stage: int) -> Array[Dictionary]:
+	var size: Vector2i = map.size() + Vector2i(EDGE, EDGE) * 2
+	var depth: PackedInt32Array = _depths(map, stage, size)
+	var path: Dictionary = trail(map, stage)
+	var out: Array[Dictionary] = []
+	for y in range(0, size.y - 1, 2):
+		for x in range(0, size.x - 1, 2):
+			var d: int = depth[y * size.x + x]
+			var cell := Vector2i(x, y) - Vector2i(EDGE, EDGE)
+			if d == 0 or path.has(cell) or path.has(cell + Vector2i(1, 0)) or path.has(cell + Vector2i(0, 1)) or path.has(cell + Vector2i(1, 1)):
+				continue
+			var h: int = absi(cell.x * 7349 + cell.y * 9151)
+			var jitter := Vector2i(h % 9 - 4, (h / 11) % 7 - 3)
+			out.append({"cell": cell, "tex": "tree" if h % 4 != 0 else "tree2", "light": TREE_LIGHT[mini((d - 1) / 2, TREE_LIGHT.size() - 1)],
+				"shade": mini((d - 1) / 2, TREE_LIGHT.size() - 1), "foot": Vector2i(x + 1, y + 2) * CELL + jitter, "h": h})
+	return out
+
+
+## 구운 그림의 픽셀 자리 → 칸 (소수)
+static func px_to_cell(px: Vector2) -> Vector2:
+	return px / float(CELL) - Vector2(EDGE, EDGE)
+
+
+static func _bake(map: TerritoryMapData, stage: int, with_trees: bool = true) -> Image:
 	var floor_img: Image = _image(PixelArt.td("tiles", "forest_floor"))
 	var grass_img: Image = _image(PixelArt.tile("grass"))
 	var trees: Array[Image] = [_image(PixelArt.td_object("tree")), _image(PixelArt.td_object("tree2"))]
@@ -85,22 +116,21 @@ static func _bake(map: TerritoryMapData, stage: int) -> Image:
 			var d: int = depth[y * size.x + x]
 			if d > 0:
 				out.blend_rect(shades[mini(d - 1, shades.size() - 1)], Rect2i(0, 0, CELL, CELL), Vector2i(x, y) * CELL)
-	# 나무: 2×2칸마다 하나, 위 줄부터. 길 위는 비움
+	if not with_trees:
+		return out
+	# 나무: 2×2칸마다 하나, 위 줄부터. 길 위는 비움 (forest_trees)
 	var tinted: Array[Array] = []
 	for light: float in TREE_LIGHT:
 		tinted.append(trees.map(func(t: Image) -> Image: return _darker(t, light)))
-	for y in range(0, size.y - 1, 2):
-		for x in range(0, size.x - 1, 2):
-			var d: int = depth[y * size.x + x]
-			var cell := Vector2i(x, y) - Vector2i(EDGE, EDGE)
-			if d == 0 or path.has(cell) or path.has(cell + Vector2i(1, 0)) or path.has(cell + Vector2i(0, 1)) or path.has(cell + Vector2i(1, 1)):
-				continue
-			var h: int = absi(cell.x * 7349 + cell.y * 9151)
-			var tree: Image = tinted[mini((d - 1) / 2, tinted.size() - 1)][0 if h % 4 != 0 else 1]
-			var jitter := Vector2i(h % 9 - 4, (h / 11) % 7 - 3)
-			var foot := Vector2i(x + 1, y + 2) * CELL + jitter
-			out.blend_rect(tree, Rect2i(Vector2i.ZERO, tree.get_size()), foot - Vector2i(tree.get_width() / 2, tree.get_height()))
+	for entry: Dictionary in forest_trees(map, stage):
+		var tree: Image = tinted[int(entry.shade)][0 if String(entry.tex) == "tree" else 1]
+		out.blend_rect(tree, Rect2i(Vector2i.ZERO, tree.get_size()), (entry.foot as Vector2i) - Vector2i(tree.get_width() / 2, tree.get_height()))
 	return out
+
+
+## 숲 나무의 색 (밝기 → 곱할 색, _darker와 같은 식)
+static func tree_tint(light: float, alpha: float = 1.0) -> Color:
+	return Color(light * 0.9, light, minf(light * 1.15, 1.0), alpha)
 
 
 ## 열린 땅까지 몇 칸 (0 = 열린 땅)

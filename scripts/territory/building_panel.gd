@@ -78,7 +78,7 @@ func _store_tabs() -> Control:
 ## 머리 · 그림 · 상태 · 용도 → 지하실 → 영지 단계 (승급 조건) → 맨 아래 「승급 의식」
 func fill_castle() -> void:
 	var side: VBoxContainer = scene._side
-	var art: String = "castle" if _t.stage >= 2 else "manor"
+	var art: String = HouseBuildFx.art(_t.stage)
 	var fake: Dictionary = {"id": "lord_hall", "level": _t.stage}
 	var head: Control = _head(fake, TerritoryLogic.building_data("lord_hall"))
 	(head.get_child(0) as Label).text = "영주 집"
@@ -133,12 +133,7 @@ func fill_castle() -> void:
 	up.disabled = reason != ""
 	up.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyTheme.style_button(up, CozyTheme.LILAC)
-	up.pressed.connect(func() -> void:
-		var from: int = _t.stage
-		scene._log(_t.stage_up())
-		scene._refresh()
-		if _t.stage > from:
-			scene.play_stage_up(from))
+	up.pressed.connect(scene.do_stage_up)
 	foot.add_child(up)
 
 
@@ -599,7 +594,7 @@ func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s · %s · 효율 %d%%\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.job_text(p), roundi(book.efficiency(p) * 100)]
+	slot.tooltip_text = "%s · %s · %s · 효율 %d%%\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.years_text(p), book.job_text(p), roundi(book.efficiency(p) * 100)]
 	if b.days_left > 0:  # 공사 중 칸에 미리 앉음 (C-153): 얼굴 흐리게
 		slot.modulate = Color(1, 1, 1, 0.5)
 	slot.disabled = scene._day_done
@@ -753,7 +748,7 @@ func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Contr
 	slot.icon = PixelArt.servant(p.id, String(p.get("gender", "")))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s (%s) · 기분 %d · 피로 %d\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 집에서 내보내기" % [p.name, gender, _t.book.mood(p), int(p.fatigue)]
+	slot.tooltip_text = "%s · %s (%s) · 기분 %d · 피로 %d\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 집에서 내보내기" % [p.name, _t.book.years_text(p), gender, _t.book.mood(p), int(p.fatigue)]
 	slot.disabled = scene._day_done
 	slot.pressed.connect(func() -> void: scene._picker.open(int(b.uid), "home", int(p.id)))
 	slot.gui_input.connect(func(event: InputEvent) -> void:

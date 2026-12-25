@@ -126,8 +126,13 @@ const RESIDENTS_F: Array[String] = ["baker", "girl", "weaver", "herbwife", "maid
 
 
 static func servant(id: int, gender: String = "") -> Texture2D:
+	return texture("characters/residents", servant_art(id, gender))
+
+
+## 그 영지민의 그림 이름 (번호로 고정). 나이 범위도 이 이름으로 정함 (C-307)
+static func servant_art(id: int, gender: String = "") -> String:
 	var pool: Array[String] = RESIDENTS_M if gender == "m" else RESIDENTS_F if gender == "f" else RESIDENTS_M + RESIDENTS_F
-	return texture("characters/residents", pool[absi(id * 7 + floori(id / 3.0)) % pool.size()])
+	return pool[absi(id * 7 + floori(id / 3.0)) % pool.size()]
 
 
 ## 지하 감옥의 포로 (2026-12-23): 누더기 옷 여섯 가지 중 하나를 포로 번호로 고정 (어떤 적이었든 감옥에선 누더기)

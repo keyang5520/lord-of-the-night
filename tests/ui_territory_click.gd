@@ -917,9 +917,13 @@ func _run() -> void:
 	await process_frame
 	var detail_name: Label = scene._manager.find_child("DetailName", true, false)
 	_check(scene._side_view == "residents" and scene._manager.pick == int(first.id) and detail_name != null and detail_name.text.begins_with(first.name), "줄 클릭 → 오른쪽 상세 (%s)" % first.name)
+	var detail_sub: Label = scene._manager.find_child("DetailSub", true, false)
+	_check(detail_sub != null and detail_sub.text.begins_with("%d세 · " % int(first.years)) and int(first.years) >= 18, "관리창 상세: 나이가 숫자로 (%s, C-307)" % (detail_sub.text if detail_sub != null else "없음"))
 	await _press(scene._manager.find_child("DetailStatus", true, false))
 	await process_frame
 	_check(scene._side_view == "resident:%d" % first.id and not scene._manager.visible, "상세 「상태창 ▸」 → 상태창 (%s)" % first.name)
+	var resident_sub: Label = scene._side.find_child("ResidentSub", true, false)
+	_check(resident_sub != null and resident_sub.text.begins_with("%d세 · " % int(first.years)), "상태창 둘째 줄: 나이가 맨 앞에 숫자로 (%s, C-307)" % (resident_sub.text if resident_sub != null else "없음"))
 	_check(scene._side.find_child("ResidentTab_mood", true, false) != null and scene._side.find_child("GazeButton", true, false) != null, "상태창: 위 카드 (막대 · 눈빛) + 탭 3개 (알현 칭찬 · 경고는 꺼 둠)")
 	var donate: OptionButton = scene._side.find_child("DonatePick", true, false)
 	if donate != null:

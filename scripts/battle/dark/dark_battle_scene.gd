@@ -1325,7 +1325,7 @@ func _refresh() -> void:
 		_ally_tip.text = _ally_tip_text(hover_ally)
 		_ally_tip.reset_size()
 		_ally_tip.position = Vector2(-8, -88) * DarkHud.U - _ally_tip.size  # 카드 바로 위, 오른쪽 끝 맞춤
-	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키면 그 적 위 말풍선이 대신함 (글은 그대로 갖고 있음)
+	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키는 동안은 숨김 (머리 위 창은 없음, C-311)
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or (gimmick_view == null and enemy_at(_mouse_stage) == null) or (gimmick_view == null and not _mouse_on))
 	_hint.position.y = (72.0 if _lesson_label != null and _lesson_label.visible else 46.0) * DarkHud.U
@@ -1375,7 +1375,7 @@ func _ally_tip_text(unit: DarkUnit) -> String:
 	return "\n".join(lines)
 
 
-## 커서 아래 미리보기 (2-13): 어둠 속 = 낚아챌 수 있음 · 불빛 안 = 「지닌 피 −2 · 볼 사람 n명」
+## 위쪽 안내 한 줄: 조준 중이면 그 스킬 · 아이템 안내, 적에 올린 동안은 비움 (C-311)
 func _hint_text() -> String:
 	if _over:
 		return ""
@@ -1399,26 +1399,13 @@ func _hint_text() -> String:
 			"light":
 				return "%s: 횃불을 든 적이나 꽂힌 횃불을 클릭하세요 (Esc 취소)" % _aim.display_name
 		return "%s: 대상이 될 적을 클릭하세요 (조준 중엔 시간이 %d%%로 흘러요 · Esc 취소)" % [_aim.display_name, roundi(_logic.dark.aim_time_scale * 100)]
-	if target == null and (_lesson_no > 0 or opening != null or rescue != null):  # 서장: 안내 문장 한 줄만 (같은 말을 두 번 안 함)
+	if target != null:
 		return ""
-	if target == null and _in_night() and GameState.run.current_day() > HINT_NIGHTS:  # 익숙해진 뒤에는 안 보임 (C-223)
+	if _lesson_no > 0 or opening != null or rescue != null:  # 서장: 안내 문장 한 줄만 (같은 말을 두 번 안 함)
 		return ""
-	if target == null:
-		return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
-	return "%s: %s" % [target.get_display_name(), snatch_preview(target)]
-
-
-## 이 적을 낚아채면: 어둠 속인지 · 불빛 안이면 값과 볼 사람 수
-func snatch_preview(target: DarkUnit) -> String:
-	if not _logic.unit_lit(target):
-		return "어둠 속 — 낚아챌 수 있어요 (피해 %d)" % roundi(_logic.snatch_damage(target) * _logic.snatch_wait_mult())
-	if opening != null and not _logic.would_expose(target):
-		return "불빛 안 — 본모습은 못 막아요"
-	var seen: int = _logic.witnesses_for(target).size()
-	var hitters: int = _logic.attackers_for(target).size()
-	if opening != null:  # 시작 전투: 보고 달아나는 사람이 없음
-		return "불빛 안 — 드러남 · 때릴 적 %d명" % hitters
-	return "불빛 안 — 드러남 · 때릴 적 %d명 · 볼 사람 %d명" % [hitters, seen]
+	if _in_night() and GameState.run.current_day() > HINT_NIGHTS:  # 익숙해진 뒤에는 안 보임 (C-223)
+		return ""
+	return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
 
 
 

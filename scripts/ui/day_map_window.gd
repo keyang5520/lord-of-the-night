@@ -2,11 +2,10 @@ class_name DayMapWindow
 extends "res://scripts/field/night_map_scene.gd"
 ## 낮에 보는 밤의 땅 지도 (C-222, screens.md 「낮 지도 창」): 시계 상자의 「지도 (M)」. 밤 지도 화면의 그리기를 그대로 쓰고 이동 · 행동만 뺀 것.
 ## 길 · 강한 몹 · 포탈 거점 · 흔적처럼 이미 정해진 것만 보임 (무작위 무리는 밤마다 새로). 런 · 영지는 아무것도 바꾸지 않음.
-## 끌기 = 옮겨 보기 · 휠 = 확대 · M · Esc · ✕ = 닫기
+## 끌기 · WASD · 화살표 = 옮겨 보기 · 휠 = 확대 (마우스 자리 기준, 밤 지도와 같은 함수 C-309) · M · Esc · ✕ = 닫기
 
 signal closed
 
-const ZOOM_NAMES: Array[String] = ["가까이", "둘레", "전체"]
 const LEGEND: String = "♛ 강한 몹 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)   ⬟ 핵심부   👣 흔적이 있는 쪽\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
 ## 전체 지도가 들어갈 세로 자리 (px)
 const FULL_TOP: float = 40.0
@@ -14,8 +13,6 @@ const FULL_BOTTOM: float = 592.0
 
 ## 18:00이 지났나 (지금 나갈 수 있음)
 var _evening: bool = false
-## 화면 가운데에 둔 곳 (지도 안 좌표)
-var _cam := Vector2(0.5, 0.5)
 var _dragging: bool = false
 var _zoom_buttons: Array[Button] = []
 
@@ -25,8 +22,9 @@ func setup(run: RunState, evening: bool) -> void:
 	_evening = evening
 	_night = run.day_map()
 	_view_only = true
-	_zoom_step = 0 if _night.west_only else 1  # 서장엔 성 · 서쪽 다섯 칸뿐이라 가까이
-	_cam = super._cam_at()
+	_zoom_step = 0 if _night.west_only else ZOOM_AROUND  # 서장엔 성 · 서쪽 다섯 칸뿐이라 가까이
+	_look = _spread_pos(_night.site)  # 이 창은 늘 「옮겨 본 곳」을 봄 (영주를 따라가지 않음)
+	_look_on = true
 
 
 func _ready() -> void:
@@ -50,8 +48,12 @@ func _fit() -> void:
 	position = ((view - map_rect.size * k) / 2.0).round()
 
 
-func _process(_delta: float) -> void:
-	pass
+func _process(delta: float) -> void:
+	_pan_keys(delta)  # WASD · 화살표 (밤 지도의 이동 · 자동 사냥은 안 돎)
+
+
+func _view_locked() -> bool:
+	return _night == null
 
 
 func _build_ui() -> void:
@@ -110,7 +112,7 @@ func _build_ui() -> void:
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(legend)
 	for i in ZOOM_NAMES.size():
-		var b := _tool(ZOOM_NAMES[i], "휠로도 확대 · 축소, 끌면 옮겨 보기", _set_zoom.bind(i))
+		var b := _tool(ZOOM_NAMES[i], "휠로도 확대 · 축소, 끌거나 WASD로 옮겨 보기", func() -> void: _set_zoom(i))
 		b.name = "DayMapZoom_%d" % i
 		b.toggle_mode = true
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -118,7 +120,7 @@ func _build_ui() -> void:
 		_zoom_buttons.append(b)
 	bottom.size = Vector2(map_rect.size.x - 24, 0)
 	bottom.position = Vector2(12, map_rect.end.y - 8 - bottom.get_combined_minimum_size().y)
-	_set_zoom(_zoom_step)
+	_zoom_changed()
 
 
 func _tool(text: String, tip: String, on_press: Callable) -> Button:
@@ -137,22 +139,13 @@ func close() -> void:
 	queue_free()
 
 
-func _set_zoom(step: int) -> void:
-	_zoom_step = clampi(step, 0, ZOOMS.size() - 1)
-	_cam = _clamped(_cam)
+## 단계가 바뀐 뒤 (밤 지도의 _set_zoom이 부름): 고른 버튼 표시
+func _zoom_changed() -> void:
+	_look_on = true
+	_look = _clamped(_look)
 	for i in _zoom_buttons.size():
 		_zoom_buttons[i].set_pressed_no_signal(i == _zoom_step)
 	_redraw()
-
-
-## 지도 끝에서 멈춤 (_map_to_screen과 같은 끝: 멈춘 뒤 거꾸로 끌 때 헛돌지 않게)
-func _clamped(at: Vector2) -> Vector2:
-	var half: Vector2 = map_rect.size / 2.0 / _span()
-	return Vector2(clampf(at.x, half.x, 1.0 - half.x) if half.x < 0.5 else 0.5, clampf(at.y, half.y, 1.0 - half.y) if half.y < 0.5 else 0.5)
-
-
-func _cam_at() -> Vector2:
-	return _cam
 
 
 ## 전체로 볼 땐 위 한 줄 · 아래 설명에 안 가리게 그 사이에 맞춤
@@ -176,9 +169,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		var motion := event as InputEventMouseMotion
 		if _dragging:
-			_cam = _clamped(_cam - motion.relative / _span())
-			_hover = ""
-			_redraw()
+			_look_by(-motion.relative)
 			return
 		var at: String = _site_at(motion.position)
 		if at != _hover:
@@ -189,9 +180,9 @@ func _gui_input(event: InputEvent) -> void:
 		if click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
 			_dragging = click.pressed
 		elif click.pressed and click.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_set_zoom(_zoom_step - 1)
+			_set_zoom(_zoom_step - 1, click.position)
 		elif click.pressed and click.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_set_zoom(_zoom_step + 1)
+			_set_zoom(_zoom_step + 1, click.position)
 	accept_event()
 
 

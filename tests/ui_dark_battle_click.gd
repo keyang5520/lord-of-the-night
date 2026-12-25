@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 「어둠 속의 손」 화면 (C-203 단계 1): 테스트 전투 메뉴 → 새 전투 → 클릭으로 낚아채기 · 스킬 조준 (시간 30%) · 일시정지 · 불빛 안 미리보기 · 결과 창.
+## 새 전투 「어둠 속의 손」 화면 (C-203 단계 1): 테스트 전투 메뉴 → 새 전투 → 클릭으로 낚아채기 · 스킬 조준 (시간 30%) · 일시정지 · 적에 올리기 (머리 위 창 없음, C-311) · 결과 창.
 ## 기본 창 1152 × 648.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_dark_battle_click.gd
 
@@ -142,22 +142,38 @@ func _run() -> void:
 	await process_frame
 	_check(not PauseMenu.is_open() and not paused, "Esc 다시 → 전투로")
 
-	print("불빛 안 미리보기")
+	print("적에 올리기")
 	var foes: Array = _foes(logic)
 	var lit_foe: DarkUnit = foes[0]
 	_check(logic.is_lit(lit_foe.pos), "처음엔 적이 모닥불 불빛 안")
 	await _move(scene.call("stage_to_screen", lit_foe.pos))
 	await process_frame
 	var hint: Label = scene.find_child("HintLabel", true, false)
-	_check(hint.text.contains("드러남") and hint.text.contains("때릴 적") and hint.text.contains("볼 사람"), "불빛 안 적에 올리면 「%s」" % hint.text)
-	_check(String(scene.call("snatch_preview", lit_foe)).contains("볼 사람 %d명" % logic.witnesses_for(lit_foe).size()), "볼 사람 수 = 같은 빛 안의 사람 적 (%d명)" % logic.witnesses_for(lit_foe).size())
+	_check(hint.text == "" and String(scene.call("_hint_text")) == "", "적에 올리면 안내 줄이 비어 있음 「%s」 (C-311)" % hint.text)
+	_check(not scene.has_method("snatch_preview") and not stage.has_method("_draw_tip"), "머리 위 말풍선 · 미리보기 글이 없음")
+	var seers: int = logic.witnesses_for(lit_foe).size()
+	_check(seers > 0 and not logic.witnesses_for(lit_foe).has(lit_foe), "볼 사람은 그대로 셈 (%d명)" % seers)
+	stage.set("_pointed", lit_foe)
+	_check(lit_foe.hp == lit_foe.data.max_hp and not bool(stage.call("_hp_shown", lit_foe)), "안 다친 적에 올려도 HP 바가 안 나타남")
+	_check(bool(stage.call("_name_shown", lit_foe)), "올린 적의 발밑 이름은 그대로")
+	lit_foe.hp -= 1
+	_check(bool(stage.call("_hp_shown", lit_foe)), "다친 적은 HP 바가 보임")
+	lit_foe.hp += 1
+	var pal: DarkUnit = null
+	for unit: DarkUnit in logic.stage_units:
+		if unit.is_ally() and unit.on_stage() and unit.hp == unit.data.max_hp:
+			pal = unit
+	if pal != null:
+		stage.set("_pointed", pal)
+		_check(bool(stage.call("_hp_shown", pal)), "안 다친 동료에 올리면 HP 바가 보임")
+	stage.set("_pointed", lit_foe)
 	_check(logic.eye.distance_to(lit_foe.pos) < 3.0, "붉은 눈이 커서를 따라감")
 
 	print("1번 키: 박쥐 장막 (대상 없음 = 바로)")
 	await _key(KEY_1)
 	_check(not logic.is_lit(lit_foe.pos) and logic.carried_blood == 2, "불이 꺼짐 · 지닌 피 4 → 2")
 	await process_frame
-	_check(hint.text.contains("어둠 속"), "이제 같은 적이 「%s」" % hint.text)
+	_check(logic.can_grab_unseen(lit_foe), "이제 같은 적이 어둠 속 (안 드러나고 낚아챌 수 있음)")
 
 	print("클릭: 낚아채기")
 	var hp: int = lit_foe.hp

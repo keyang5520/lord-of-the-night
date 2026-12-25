@@ -135,6 +135,7 @@ func _init() -> void:
 	_run("C-057: 의심 단계 · 내리기 · 통치", _test_suspicion_rule)
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	_run("C-063 · C-076: 새 게임 = 건축소 + 건축소 앞 토빈 · 1일 떠돌이 오는 때", _test_start_builder)
+	_run("C-307: 영지민 숫자 나이 (그림 범위 · 정해진 네 사람 · 옛 저장)", _test_resident_years)
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 	_run("C-067: 식량 = 음식 + 과일 (채집꾼 오두막)", _test_edible)
 	_run("C-072: 건물 이동 (무료 · 바로 · 배치 그대로)", _test_move)
@@ -302,6 +303,60 @@ func _test_wanderers_home() -> void:
 func _hours(t: TerritoryLogic, h: int) -> void:
 	for i in h:
 		t.work_hour()
+
+
+## C-307: 숫자 나이 — 그림에 맞는 범위에서 번호로 고정 · 정해진 네 사람 · 나이대는 숫자에서 · 옛 저장
+func _test_resident_years() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := _open(TerritoryLogic.new(m, load("res://data/territory/rules.tres")))
+	var book: ResidentBook = t.book
+	var bad: Array[String] = []
+	for id in range(1, 61):
+		for gender: String in ["m", "f"]:
+			var years: int = book.years_for(id, gender)
+			var r: Array[int] = book.table.age_range(PixelArt.servant_art(id, gender))
+			if years < 18 or years > 74 or years < r[0] or years > r[1] or years != book.years_for(id, gender) or not book.table.age_ranges.has(PixelArt.servant_art(id, gender)):
+				bad.append("%d%s=%d" % [id, gender, years])
+	_check(bad.is_empty(), "1 ~ 60번 남녀: 18 ~ 74세 · 자기 그림 범위 안 · 같은 번호는 같은 나이 %s" % [bad.slice(0, 5)])
+	_check(book.table.age_ranges.size() == PixelArt.RESIDENTS_M.size() + PixelArt.RESIDENTS_F.size(), "영지민 그림 열 가지 모두 나이 범위가 있음")
+	_check(book.table.age_band(34) == "young" and book.table.age_band(35) == "middle" and book.table.age_band(54) == "middle" and book.table.age_band(55) == "old", "나이대 경계: 34 젊음 · 35 · 54 중년 · 55 노년")
+	t.gate.arrive_wanderers()
+	t.gate.accept_wanderers()
+	var ages: Dictionary = {}
+	for p: Dictionary in book.people:
+		ages[p.name] = int(p.years)
+	_check(int(ages.get("한스", 0)) == 45 and int(ages.get("그레타", 0)) == 43 and int(ages.get("엘시", 0)) == 22, "한스 45 · 그레타 43 · 엘시 22 (%s)" % [ages])
+	var tobin: Dictionary = book.make("native", "human", book.table.special.filter(func(s: Dictionary) -> bool: return s.name == "토빈")[0])
+	_check(int(tobin.years) == 42 and tobin.age == "middle" and book.years_text(tobin) == "42세", "토빈 42세 (그림과 상관없이) · 화면 글 「42세」")
+	var plain: Dictionary = book.make("migrant")
+	_check(int(plain.years) == book.years_for(int(plain.id), String(plain.gender)) and plain.age == book.table.age_band(int(plain.years)), "보통 영지민: 그림 범위의 나이 · 나이대는 숫자에서 (%d세 %s)" % [int(plain.years), plain.age])
+	book.people.append(plain)
+	# 저장 → 불러오기 · 옛 저장 (years 없음)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, saved)
+	var years_of := func(b: ResidentBook) -> Array: return b.people.map(func(p: Dictionary) -> int: return int(p.years))
+	_check(years_of.call(copy.book) == years_of.call(book), "저장 → 불러오기: 같은 나이 %s" % [years_of.call(copy.book)])
+	var old_save: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	var stripped: int = _strip_years(old_save)
+	var old := TerritoryLogic.from_dict(t.map, t.rules, old_save)
+	var again := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(old.to_dict())))
+	_check(stripped >= 4 and years_of.call(old.book) == years_of.call(book) and years_of.call(again.book) == years_of.call(book), "옛 저장 (나이 없음 %d명): 나이가 생기고 두 번 불러와도 같음 %s" % [stripped, years_of.call(old.book)])
+
+
+## 저장 사전 안의 영지민 (id · name · gender가 있는 사전)에서 years · age를 지움 → 지운 수 (옛 저장 흉내)
+func _strip_years(v: Variant) -> int:
+	var n: int = 0
+	if v is Dictionary:
+		if v.has("years") and v.has("name") and v.has("gender"):
+			v.erase("years")
+			v.erase("age")
+			n += 1
+		for key: Variant in v:
+			n += _strip_years(v[key])
+	elif v is Array:
+		for item: Variant in v:
+			n += _strip_years(item)
+	return n
 
 
 func _test_start() -> void:

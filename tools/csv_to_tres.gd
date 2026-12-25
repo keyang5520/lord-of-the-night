@@ -597,6 +597,13 @@ const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의�
 const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin", "sidequest"]
 
 
+## 효과 값 (숫자 또는 단계별 배열)의 가장 작은 값
+func _lowest(value: Variant) -> int:
+	if value is Array:
+		return int((value as Array).min()) if not (value as Array).is_empty() else 0
+	return int(value)
+
+
 func _make_night_event(row: Dictionary) -> void:
 	var ev := NightEventData.new()
 	ev.id = row.id
@@ -637,6 +644,9 @@ func _make_night_event(row: Dictionary) -> void:
 	if choices.is_empty():
 		_error("글 이벤트 %s: 선택지가 없음" % row.id)
 	ev.choices = choices
+	ev.must_choose = String(row.get("must_choose", "")) == "1"
+	if ev.must_choose and not choices.any(func(c: Dictionary) -> bool: return not (c.effects as Dictionary).has("blood") or _lowest(c.effects.blood) >= 0):
+		_error("글 이벤트 %s: must_choose인데 조건 없이 고를 수 있는 선택지 (피 − 없는 것)가 없음 → 막힘" % row.id)
 	_save(ev, "res://data/night_events/%s.tres" % ev.id)
 
 

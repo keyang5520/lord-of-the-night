@@ -33,6 +33,103 @@ func _click(pos: Vector2) -> void:
 		await process_frame
 
 
+func _mouse(button: MouseButton, pos: Vector2, pressed: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = button
+	e.pressed = pressed
+	e.position = pos
+	e.global_position = pos
+	root.push_input(e)
+	await process_frame
+
+
+func _key_action(action: String) -> void:
+	for pressed in [true, false]:
+		var e := InputEventAction.new()
+		e.action = action
+		e.pressed = pressed
+		root.push_input(e)
+		await process_frame
+
+
+## C-309: 휠 · 끌기 · WASD · 누르는 범위 (밤을 시작한 직후, 성에 서 있을 때)
+func _zoom_part(scene: Control, night: NightMapLogic) -> void:
+	print("[확대 · 옮겨 보기 (C-309)]")
+	_check(scene._zoom_step == 0 and is_equal_approx(scene.ZOOMS[0], NightMapArt.ART_SIZE / 648.0 * 2.0) and scene.ZOOMS.size() == 4, "처음은 「가까이」 = 배경 2배 · 단계 4개")
+	var out: Button = _button(scene, "ZoomOut")
+	var zin: Button = _button(scene, "ZoomIn")
+	var home: Button = _button(scene, "ZoomHome")
+	var badge: Control = scene.find_child("LordLevel", true, false)
+	_check(out != null and zin != null and zin.disabled and not out.disabled and home != null and not home.visible
+		and out.get_global_rect().end.y <= badge.get_global_rect().position.y and not out.get_global_rect().intersects(zin.get_global_rect()), "왼쪽 아래 레벨 패 위에 [-] [+] · 가까이에선 [+] 흐림 · [내 자리]는 숨김")
+	# 북쪽 줄기 1 ~ 6칸: 한가운데를 누르면 저마다 그 자리 (성 둘레의 몰린 곳)
+	var hit: bool = true
+	var gap: float = INF
+	for k in range(1, 7):
+		scene._vis["n_t%d" % k] = true  # 이 검사만: 안개를 걷은 것으로 (첫 밤엔 성 옆 칸만 보임)
+	scene._look = scene._clamped(scene._spread_pos("n_t4"))  # 북쪽을 봄 (2배에선 성 위쪽이 화면 밖)
+	scene._look_on = true
+	for k in range(1, 7):
+		var id: String = "n_t%d" % k
+		hit = hit and scene.map_rect.has_point(scene._site_pos(id))
+		hit = hit and scene._site_at(scene._site_pos(id)) == id
+		if k > 1:
+			gap = minf(gap, scene._site_pos(id).distance_to(scene._site_pos("n_t%d" % (k - 1))))
+	_check(hit and gap >= 26.0, "북쪽 줄기 1 ~ 6칸: 한가운데를 누르면 그 자리 · 사이 %.0fpx (메달 24×26이 안 겹침)" % gap)
+	scene._look_home()
+	scene._refresh()
+	await _frames(1)
+	# 휠: 마우스 아래 점이 그 자리에 (빈 지도 위, 화면 가운데에서 조금 비낀 곳)
+	var mouse: Vector2 = scene.map_rect.get_center() + Vector2(-90, 60)
+	var under: Vector2 = (mouse - scene._origin()) / scene._span()
+	await _mouse(MOUSE_BUTTON_WHEEL_DOWN, mouse, true)
+	var off: float = (scene._origin() + under * scene._span()).distance_to(mouse)
+	_check(scene._zoom_step == 1 and off <= 2.0, "휠 아래 → 조금 멀리 · 마우스 아래 점이 그 자리에 (%.1fpx)" % off)
+	await _mouse(MOUSE_BUTTON_WHEEL_UP, mouse, true)
+	off = (scene._origin() + under * scene._span()).distance_to(mouse)
+	_check(scene._zoom_step == 0 and off <= 2.0, "휠 위 → 가까이 · 그 자리 그대로 (%.1fpx)" % off)
+	scene._look_home()
+	await _frames(1)
+	# 오른쪽 끌기 = 옮겨 보기 (핀 창은 안 열림)
+	var from: Vector2 = scene._site_pos("w_t1")
+	await _mouse(MOUSE_BUTTON_RIGHT, from, true)
+	var drag := InputEventMouseMotion.new()
+	drag.position = from + Vector2(-120, 0)
+	drag.global_position = drag.position
+	drag.relative = Vector2(-120, 0)
+	drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	root.push_input(drag)
+	await _frames(1)
+	await _mouse(MOUSE_BUTTON_RIGHT, from + Vector2(-120, 0), false)
+	_check(scene._look_on and absf(scene._site_pos("w_t1").x - (from.x - 120.0)) <= 2.0 and scene._selected == "" and home.visible, "오른쪽 끌기 → 지도가 따라 옮겨짐 · 핀 창은 안 열림 · [내 자리]가 보임")
+	await _key_action("camera_home")
+	_check(not scene._look_on and scene._site_pos("w_t1").distance_to(from) <= 1.0 and not home.visible, "Home → 다시 영주에게")
+	# 안 움직인 오른쪽 클릭 = 핀 창 (떼는 순간)
+	await _mouse(MOUSE_BUTTON_RIGHT, from, true)
+	_check(scene._selected == "", "오른쪽을 누른 순간엔 아직 안 열림")
+	await _mouse(MOUSE_BUTTON_RIGHT, from, false)
+	_check(scene._selected == "w_t1", "안 움직이고 떼면 핀 창")
+	scene._selected = ""
+	scene._show_pin()
+	# D를 누르고 있으면 화면만 오른쪽으로
+	var x0: float = scene._site_pos("w_t1").x
+	var clock: int = night.minutes
+	Input.action_press("camera_right")
+	await _frames(12)
+	Input.action_release("camera_right")
+	await _frames(1)
+	_check(scene._site_pos("w_t1").x < x0 - 20.0 and night.site == "castle" and night.minutes == clock and scene._look_on, "D를 누르고 있으면 화면이 오른쪽으로 · 영주 자리와 시계는 그대로")
+	# 이동을 시작하면 영주가 다시 가운데 · 날아가는 중 휠은 안 먹음
+	scene._fly("w_t1")
+	_check(not scene._look_on and scene._fly_to == "w_t1", "이동을 시작하면 영주에게 돌아옴")
+	await _mouse(MOUSE_BUTTON_WHEEL_DOWN, mouse, true)
+	_check(scene._zoom_step == 0, "날아가는 중 휠은 안 먹음")
+	scene._fly_to = ""  # 이 검사만: 도착 전에 되돌림 (아래 검사들은 성에서 시작)
+	scene._fly_points.clear()
+	scene._redraw()
+	await _frames(1)
+
+
 func _button(parent: Node, node_name: String) -> Button:
 	for child in parent.get_children():
 		if child is Button and child.name == node_name:
@@ -119,21 +216,23 @@ func _run() -> void:
 	_check(scene._hover == "w_t1" and night.hover_lines("w_t1").size() == 2 and night.hover_lines("w_t1")[1].contains("도착"), "핀에 마우스 → 작은 상자 「이름 · 종류」 · 「n분 → 도착 시각」 (%s)" % [night.hover_lines("w_t1")])
 	_check(scene._picked_path(night.movable_neighbors()) == ["castle", "w_t1"], "마우스를 댄 길만 금색")
 
-	# C-117: M = 확대 3단계 (가까이 → 둘레 → 전체 지도) · 전체 지도에서 거점 · 강한 몹 · 핵심부 아이콘은 안개 속에서도 집힘
+	await _zoom_part(scene, night)
+
+	# C-117 · C-309: 확대 4단계 (가까이 → 조금 멀리 → 둘레 → 전체 지도) · 전체 지도에서 거점 · 강한 몹 · 핵심부 아이콘은 안개 속에서도 집힘
 	var near_gap: float = scene._site_pos("castle").distance_to(scene._site_pos("w_t1"))
-	for step in [1, 2]:
-		scene._zoom_step = step
-		scene._redraw()
-		await _frames(3)
+	for step in [1, 2, 3]:
+		await _key_action("open_map")
+		_check(scene._zoom_step == step and (scene.find_child("ZoomName", true, false) as Label).text == scene.ZOOM_NAMES[step], "M → %s" % scene.ZOOM_NAMES[step])
 	var full_gap: float = scene._site_pos("castle").distance_to(scene._site_pos("w_t1"))
-	_check(scene._full_map and near_gap > full_gap * 4.0 and near_gap >= scene.SITE_RADIUS * 2.0, "확대 3단계: 가까이에선 자리 사이가 넓고 (%.0fpx) 전체 지도는 한눈에 (%.0fpx)" % [near_gap, full_gap])
+	_check(scene._full_map and near_gap > full_gap * 4.0 and near_gap >= scene.SITE_RADIUS * 2.0, "확대 4단계: 가까이에선 자리 사이가 넓고 (%.0fpx) 전체 지도는 한눈에 (%.0fpx)" % [near_gap, full_gap])
+	_check(_button(scene, "ZoomOut").disabled and not _button(scene, "ZoomIn").disabled, "전체 지도: [-]는 흐림")
 	var all_in: bool = true
 	for s in night.map.sites:
 		all_in = all_in and scene.map_rect.has_point(scene._site_pos(String(s.id)))
 	_check(all_in, "전체 지도: 모든 자리가 지도 칸 안")
 	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
-	scene._zoom_step = 0
-	scene._redraw()
+	scene._set_zoom(0)
+	scene._look_home()
 	await _frames(2)
 
 	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 1.5초 날아감 → 도착하면 바로 전투 화면

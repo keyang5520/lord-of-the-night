@@ -206,7 +206,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	card.tooltip_text = "\n".join(tips)
 	var p: Dictionary = a.person
 	var table: ResidentTable = _t.book.table
-	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
+	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), _t.book.years_text(p)]
 	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
 	var face := TextureRect.new()
 	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
@@ -226,7 +226,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
 		_card_line(inner, "특성: %s" % trait_name, 14)
 		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
-			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+			_card_line(inner, "♥ 함께: %s %s · %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?"), _t.book.years_text(member)], 13, GOLD)
 	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
 		var strip := PanelContainer.new()
 		strip.name = "FeeStrip"
