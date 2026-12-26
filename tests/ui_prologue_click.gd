@@ -89,8 +89,9 @@ func _run() -> void:
 	await _frames(3)
 	mq = scene.find_child("MainQuest", true, false) as Button
 	var goal_line: Label = scene.find_child("MainGoal", true, false) as Label
-	_check(_right(mq) == "서장 8/20" and goal_line.text.contains("해 질 녘") and goal_line.text.contains("갈림길"), "1장 끝 → 낮엔 「해 질 녘을 기다림 — 갈림길을 누르면 넘김」 (C-150) (%s)" % goal_line.text)
+	_check(_right(mq) == "서장 8/20" and goal_line.text.contains("18:00") and not goal_line.text.contains("갈림길"), "1장 끝 → 낮엔 「18:00에 출발」 (나가라는 말 없음, C-306) (%s)" % goal_line.text)
 	print("[해 질 녘 → 장 제목 · 세바스 한 줄]")
+	scene.ask_depart_on = false  # 「출발을 준비할까요?」는 ui_portal_click에서 봄
 	t.minute = 18 * 60 + 1
 	t.dusk_day = t.day
 	scene._opening_wait = 0.0

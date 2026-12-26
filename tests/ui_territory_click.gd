@@ -1054,7 +1054,7 @@ func _test_lord_menu(scene: Control) -> void:
 			shown.append(id)
 	_check(menu.expanded() and shown == ["inventory", "edicts", "status", "companions"], "영주 → 아래로 인벤토리 · 칙령 · 상태창 · 동료 (동료가 없어도 4개, C-115, %s)" % [shown])
 	_check(_rect(menu.item_buttons.inventory).position.y >= card_r.end.y and _rect(menu.item_buttons.status).position.y >= _rect(menu.item_buttons.inventory).end.y
-		and _rect(menu.item_buttons.book).end.y <= _rect(scene._tabs.dock_panel).position.y, "작은 동그라미는 영주 탭 아래로 위부터 차례로, 아래 바와 안 겹침")
+		and _rect(menu.item_buttons.values().back()).end.y <= _rect(scene._tabs.dock_panel).position.y, "작은 동그라미는 영주 탭 아래로 위부터 차례로, 아래 바와 안 겹침")
 	await _press(menu.item_buttons.companions)
 	await process_frame
 	var mgr: ResidentManager = scene._manager
@@ -2559,8 +2559,8 @@ func _test_seat_picker(scene: Control) -> void:
 	var work_box: Control = scene._side.find_child("WorkBox", true, false)
 	var hands: Control = scene._side.find_child("HandsPlus", true, false)
 	var first_card: Control = work_box.find_child("WorkCards", true, false).get_child(0) if work_box != null else null
-	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands) and work_box.is_ancestor_of(frame) and first_card == frame,
-		"감독 카드는 일하는 사람 카드 줄 맨 앞, 같은 줄 (C-181)")
+	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands) and first_card != frame and scene._side.find_child("SupervisePart", true, false) != null and _rect(frame).position.y >= _rect(first_card).end.y,
+		"감독 카드는 일꾼 카드 아래 「감독관」 칸에 따로 (C-306)")
 	var sup_slot: Button = scene._side.find_child("SupervisePlus", true, false)
 	_check(sup_slot.text == "+" and sup_slot.size.x <= 50, "빈 감독 칸: 얼굴 칸 「+」 (%s)" % sup_slot.text)
 	await _click(_rect(sup_slot).get_center())

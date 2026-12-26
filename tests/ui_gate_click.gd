@@ -333,6 +333,7 @@ func _run() -> void:
 	_check(scene.departure_shown(), "[열어 준다] 뒤 횃불 · 이정표 빛 (C-253)")
 	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 갈림길 횃불이 켜짐 · 창 없음")
 	t.rules.festival_chance = 0.2
+	ConfirmBox.close_any()  # 「출발을 준비할까요?」 (C-306)는 ui_portal_click에서 봄
 	scene._day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
 	t.life.wish = {}
 	t.life.festival_day = -1

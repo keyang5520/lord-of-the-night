@@ -475,6 +475,11 @@ extends Resource
 @export var haggle_finch: float = 0.2  # C-052: 핀치가 징세소를 감독하면 장날 −20%
 ## 피 상한 (C-022): 영주 집이 보관, 영주 집 레벨(= 영지 단계)마다 100 → 1단계 100 · 2단계 200 · 3단계 300
 @export var blood_cap_per_level: int = 100
+## 피로 동료 치료 (C-306): 부상 남은 하루마다 · 다친 채 돌아온 동료 (HP가 덜 찬 채 시작) 한 번
+@export var blood_heal_per_day: int = 15
+@export var blood_heal_wound: int = 10
+## 18:00부터 「출발을 준비할까요?」를 다시 묻는 간격 (게임 분, C-306)
+@export var depart_ask_minutes: int = 30
 ## 고기 1 → 식량 3 (귀환 시)
 @export var food_per_meat: int = 3  # C-024: 밤 전리품 고기 1 → 고기 재료 3
 

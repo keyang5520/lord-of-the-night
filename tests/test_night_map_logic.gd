@@ -715,13 +715,13 @@ func _test_auto_route() -> void:
 	stop.auto_step("w_t3", false)
 	_check(stop.passed_treasure == 1 and not stop.pin_at("w_t3").is_empty(), "가운데 보물은 안 열고 지나침 (핀은 남음)")
 	stop.minutes = stop.night_length - 10
-	_check(bool(stop.auto_route("w_t1").late) == false or stop.auto_stop_before("w_t4", true).contains("해 뜨기"), "🌅: 돌아올 시간 모자라면 멈춤")
+	_check(stop.auto_stop_before("w_t4", true) == "" and stop.late_home_at("w_t4") > stop.night_length, "🌅: 돌아올 시간이 모자라도 안 멈춤, 늦는 시각만 알림 (C-306)")
 	var late: NightMapLogic = _night(6)
 	late.pins.clear()
 	for k in range(1, 5):
 		late.flags["seen:w_t%d" % k] = true
 	late.minutes = late.night_length - 60
-	_check(bool(late.auto_route("w_t4").late), "🌅: 가고 돌아올 시간이 밤을 넘기면 미리보기 붉게 · [출발] 막힘")
+	_check(bool(late.auto_route("w_t4").late), "🌅: 가고 돌아올 시간이 밤을 넘기면 미리보기 붉게 (C-306: 막지는 않음)")
 	_check(int(late.auto_route("h_fairy_ring").minutes) == -1, "숨은 칸 (단서 전)은 길 찾기에 안 나옴")
 	# 확보한 길
 	var hold: NightMapLogic = _night(6)
@@ -1384,7 +1384,10 @@ func _test_dawn_reach() -> void:
 	_check(night.reachable("w_t3") and night.home_after("w_t3") == 45, "🌅 범위도 절반 기준: 3칸까지 가면 돌아오는 데 45분")
 	night.minutes = night.night_length - 20
 	_check(night.home_late() and night.is_warning(), "05:40에 성까지 30분 → 빨강 (06:00 넘김)")
-	_check(night.site_visible("w_t3") and not night.can_move("w_t3") and night.move_block_reason("w_t3").begins_with("🌅"), "해 뜨기 전 돌아올 수 없는 이웃은 🌅 너무 멂 (%s)" % night.move_block_reason("w_t3"))
+	_check(night.site_visible("w_t3") and night.can_move("w_t3") and night.late_home_at("w_t3") == night.night_length + 55 and night.pin_tooltip("w_t3").contains("🌅"), "해 뜨기 전 돌아올 수 없는 이웃도 갈 수 있고 툴팁이 벌을 알림 (C-306)")
+	night.oath_story = true
+	_check(is_equal_approx(night.dawn_loss(night.night_length - 1), 0.0) and is_equal_approx(night.dawn_loss(night.night_length + 10), 0.3) and is_equal_approx(night.dawn_loss(night.night_length + 55), 0.4) and is_equal_approx(night.dawn_loss(night.night_length + 600), 0.6), "늦을수록 더 잃음: 30 · 40 … 60%에서 멈춤 (C-306)")
+	night.oath_story = false
 	night.go_home()
 	_check(night.returned and night.is_dawn() and night.sun_hits == 2, "06:10 도착: 햇빛 2번 (06:00부터 10분마다) · 새벽 손실 (%d)" % night.sun_hits)
 	var walk: NightMapLogic = _night(6)

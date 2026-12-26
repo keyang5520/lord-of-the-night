@@ -1653,6 +1653,8 @@ func _open_land() -> void:
 
 
 const BELL_SPOT: String = "갈림길 종이 서는 자리예요"
+## 도로 위에는 못 지음 · 못 옮김 (C-306)
+const ON_ROAD: String = "도로 위예요 (도로를 먼저 지워 주세요: 도로 도구로 오른쪽 클릭)"
 
 ## 이 칸들 중 아직 안 열린 땅이 있나
 func in_dark_forest(pos: Vector2i, size: Vector2i) -> bool:
@@ -1689,6 +1691,8 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 				return BELL_SPOT
 			if ground(pos + Vector2i(x, y)) != ".":  # 나무 · 돌 · 잔해 위에는 못 지음 (철거 도구로 먼저, C-059 · C-153)
 				return "빈 땅이 아님 (치우는 중)" if not clear_job_at(pos + Vector2i(x, y)).is_empty() else "빈 땅이 아님 (나무 · 돌 · 잔해는 먼저 치우기)"
+			if road_kind(pos + Vector2i(x, y)) != "":
+				return ON_ROAD
 	return ""
 
 
@@ -1702,9 +1706,6 @@ func place(id: String, pos: Vector2i) -> bool:
 		shop.discount_used = true
 	if id == "veil_tower" and cost.is_empty():
 		veil_freebie_used = true  # 첫 검은 장막탑은 무료 (C-017)
-	for y in data.size.y:  # 도로 위에 지으면 그 밑 도로는 없어짐 (C-040)
-		for x in data.size.x:
-			remove_road(pos + Vector2i(x, y))  # 나무길 · 돌길이면 비용 돌려받음 (C-083)
 	buildings.append({"uid": next_uid, "id": id, "pos": pos, "days_left": 1, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": float(data.build_seconds) * edict_build_mult(), "work_min": 0.0})
 	next_uid += 1
@@ -1725,6 +1726,7 @@ func move_block_reason(uid: int, pos: Vector2i) -> String:
 		return DARK_FOREST
 	var trees: bool = false
 	var wall: bool = false
+	var road: bool = false
 	for y in size.y:
 		for x in size.x:
 			var c: Vector2i = pos + Vector2i(x, y)
@@ -1740,14 +1742,18 @@ func move_block_reason(uid: int, pos: Vector2i) -> String:
 				trees = true
 			elif g != ".":
 				wall = true
+			elif road_kind(c) != "":
+				road = true
 	if trees:
 		return "나무 · 돌 · 잔해는 철거 도구로 먼저 치워 주세요"
 	if wall:
 		return "여기엔 놓을 수 없어요"
+	if road:
+		return ON_ROAD
 	return ""
 
 
-## 옮기기 (C-072): 무료 · 바로. pos만 바뀌고 uid · 레벨 · 진행도 · 칸 · 집 · 보관은 그대로. 새 자리 밑 도로는 없어짐
+## 옮기기 (C-072): 무료 · 바로. pos만 바뀌고 uid · 레벨 · 진행도 · 칸 · 집 · 보관은 그대로. 도로 위로는 못 옮김 (C-306)
 func move_building(uid: int, pos: Vector2i) -> bool:
 	if move_block_reason(uid, pos) != "":
 		return false
@@ -1757,9 +1763,6 @@ func move_building(uid: int, pos: Vector2i) -> bool:
 	var size: Vector2i = building_data(b.id).size
 	var old_door: Vector2i = logistics.door(uid)
 	var stood: Array[Dictionary] = logistics.standing_at(uid)  # 옮기기 전에 그 건물 앞에 그려지던 사람 (C-244)
-	for y in size.y:
-		for x in size.x:
-			remove_road(pos + Vector2i(x, y))
 	b.pos = pos
 	logistics.building_moved(uid, old_door, stood)
 	return true

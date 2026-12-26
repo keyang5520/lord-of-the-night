@@ -221,5 +221,5 @@ func _hover_lines(id: String) -> PackedStringArray:
 	else:
 		var m: int = _night.travel_minutes(id)
 		if m >= 0:
-			lines.append("가는 데 %s%s" % [NightMapLogic.duration_text(m), "" if _night.reachable(id) else " · 🌅 하룻밤에 다녀오기엔 멂"])
+			lines.append("가는 데 %s%s" % [NightMapLogic.duration_text(m), "" if _night.reachable(id) else " · 🌅 다녀오면 해가 뜸 (전리품을 잃음)"])
 	return lines

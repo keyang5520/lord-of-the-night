@@ -240,12 +240,13 @@ func _test_move() -> void:
 	var far := Vector2i(28, 30)
 	_check(t.move_block_reason(int(house.uid), far) == "", "도로망과 떨어진 곳도 됨 (도로 조건 없음)")
 	t.roads["%d,%d" % [far.x, far.y]] = true
+	_check(t.move_block_reason(int(house.uid), far) == TerritoryLogic.ON_ROAD and not t.move_building(int(house.uid), far), "도로 위로는 못 옮김 (C-306)")
+	t.remove_road(far)
 	var gold: int = t.gold
 	var wood: int = t.wood
 	var fear: int = t.fear_applied.size()
 	_check(t.move_building(int(house.uid), far) and house.pos == far and t.by_uid(int(house.uid)) == house, "옮기기: pos만 바뀜")
 	_check(t.gold == gold and t.wood == wood and t.fear_applied.size() == fear, "무료 (비용 0) · 한 번 효과 그대로")
-	_check(not t.is_road(far), "새 자리 밑 도로는 없어짐")
 	_check(int(p.home) == int(house.uid) and (not seated or int(p.work) == int(lodge.uid)), "집 · 일터 그대로 (uid: home %s/%s work %s/%s seated %s)" % [p.home, house.uid, p.work, lodge.uid, seated])
 	# 일하던 사람: 문 앞에 있었으면 새 문 앞으로 바로
 	_hours(t, 1)
@@ -4602,7 +4603,7 @@ func _test_roads() -> void:
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.is_road(Vector2i(0, 8)) and copy.roads.size() == 5, "저장되고 불러와짐")
 	_rich(t)
-	_check(t.place("hovel", Vector2i(3, 8)) and not t.is_road(Vector2i(3, 8)) and t.is_road(Vector2i(5, 8)), "도로 위에 지을 수 있고, 지으면 그 밑 도로만 없어짐")
+	_check(t.place_block_reason("hovel", Vector2i(3, 8)) == TerritoryLogic.ON_ROAD and not t.place("hovel", Vector2i(3, 8)) and t.is_road(Vector2i(3, 8)), "도로 위에는 못 지음 (C-306)")
 
 
 ## C-044: 건설 칩 · 장식 겹침 +6 · 영주의 동상 · 약초방 · 목욕탕 · 선술집
@@ -5771,17 +5772,9 @@ func _test_companion_portraits() -> void:
 	two.free()
 
 
-## C-233: 도감 쪽 적 목록은 한 번만 읽고 기억 (같은 객체) · 마신 기록은 기억하지 않음 (쪽을 채우면 바로 보너스)
+## C-233: 장비 데이터는 한 번만 읽고 기억 (같은 객체)
 func _test_kept_data() -> void:
-	var a: Array[UnitData] = RunState.book_entries("beast")
-	var b: Array[UnitData] = RunState.book_entries("beast")
-	_check(not a.is_empty() and a.size() == b.size() and a[0] == b[0] and a == b, "book_entries를 두 번 부르면 같은 적 객체 (%d종)" % a.size())
 	_check(RunState.gear_data({"id": "bat_brooch"}) != null and RunState.gear_data({"id": "bat_brooch"}) == RunState.gear_data({"id": "bat_brooch"}), "장비 데이터도 같은 객체")
-	var run := _field_run()
-	_check(not run.book_bonuses().has("beast"), "아직 안 마신 쪽은 보너스 없음")
-	for data in RunState.book_entries("beast"):
-		run.blood_book[data.id] = 2
-	_check(run.book_bonuses().has("beast"), "쪽을 채우면 book_bonuses()에 바로 들어감")
 
 
 func _test_star_sources() -> void:

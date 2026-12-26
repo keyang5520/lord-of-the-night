@@ -595,12 +595,36 @@ func _setup_first_form() -> void:
 			_logic.use_true_form()
 			return
 		_form_wait = true
+		_paused = false
+		_pause_label.visible = false
+		_show_form_ring()
 		_lesson_label.text = _lesson_line("tutorial_4_wait")
 		GameState.first_guide.say(["아가씨. …참지 마십시오."] as Array[String]))
 	_logic.true_form_changed.connect(func(on: bool) -> void:
 		_form_wait = false
 		if _form_button.visible:
 			_lesson_label.text = _lesson_line("tutorial_4_form") if on else _lesson_text)
+
+
+## 첫 본모습을 기다리는 동안 버튼 둘레에 뛰는 금색 테 (C-306): 전투가 멈춘 것처럼 보이지 않게. 무대를 눌러도 드러남
+func _show_form_ring() -> void:
+	var ring := Panel.new()
+	ring.name = "FormRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var line := StyleBoxFlat.new()
+	line.draw_center = false
+	line.border_color = GOLD
+	line.set_border_width_all(4)
+	line.set_corner_radius_all(4)
+	ring.add_theme_stylebox_override("panel", line)
+	_form_button.add_child(ring)
+	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, -8)
+	var beat: Tween = ring.create_tween().set_loops()
+	beat.tween_property(ring, "modulate:a", 0.25, 0.4)
+	beat.tween_property(ring, "modulate:a", 1.0, 0.4)
+	_logic.true_form_changed.connect(func(_on: bool) -> void:
+		if is_instance_valid(ring):
+			ring.queue_free())
 
 
 ## 스킬 칸을 이 id들만 보이게
@@ -675,19 +699,26 @@ func _connect_fx() -> void:
 	_logic.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
-			_float(_stage_view.seat(u) + Vector2(0, -34), "쓰러짐" if not u.is_ally() else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1))
+			_float(_stage_view.seat(u) + Vector2(0, -34), "쓰러짐" if not u.is_ally() else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
+			if u.is_ally() and _in_night() and rescue == null:  # 쓰러진 동료 (C-306): 어떻게 되는지 바로 알림
+				_banner("%s 쓰러졌다! 죽지는 않지만 오늘 밤은 더 못 싸운다" % BattleTypes.josa(u.get_display_name(), "이", "가"), RED, 3.0)
+				if not _quick:
+					GameState.first("first_ally_down"))
 	_logic.snatched.connect(func(target: DarkUnit, lit: bool, killed: bool) -> void:
 		_stage_view.on_snatch(target, lit, killed)
 		if lit:
 			_float(_stage_view.seat(target) + Vector2(0, -50), "드러났다!", RED, 1.2, "m"))
 	_logic.role_used.connect(_tell_talent)
+	_logic.role_used.connect(_show_talent)
 	_logic.exclusive_used.connect(func(unit: DarkUnit, text: String) -> void:  # 동료 전용 아이템 (C-264): 주인 머리 위에
 		_float(_stage_view.seat(unit) + Vector2(0, -52), text, GOLD, 1.3))
 	_logic.witnessed.connect(func(list: Array) -> void:
 		if _in_night() and not _quick:  # 처음 본 목격자: 세바스 한 마디 (그동안 전투는 멈춤)
 			GameState.first("first_witness")
 		for u: DarkUnit in list:
-			_float(_stage_view.seat(u) + Vector2(0, -36), "봤다!", GOLD, 1.2))
+			_float(_stage_view.seat(u) + Vector2(0, -36), "봤다!", GOLD, 1.2)
+		if _in_night():
+			_banner("들켰다! 본 사람 %d명 · 놓치면 의심 +%d" % [list.size(), list.size() * _logic.dark.witness_suspicion], RED, 2.6))
 	_logic.escaped.connect(func(unit: DarkUnit) -> void:
 		if opening != null:  # 시작 전투: 의심이 없음
 			return
@@ -707,6 +738,52 @@ func _connect_fx() -> void:
 			for u in _logic.stage_units:
 				if u.is_ally() and u.on_stage():
 					_float(_stage_view.seat(u) + Vector2(0, -34), "+%d" % _logic.dark.bless_heal, Color("9be0a0"), 1.0))
+
+
+## 재주를 쓴 것이 보이게 (C-306): 쓴 동료 머리 위에 재주 이름, 덫에 걸린 적 머리 위에 묶인 초. 결과 창에 셈
+var _talent_uses: Dictionary = {}  # 동료 → 쓴 횟수
+var _traps_sprung: int = 0
+
+
+func _show_talent(unit: DarkUnit, kind: String, info: Dictionary) -> void:
+	if opening != null:
+		return
+	if kind == "snap":
+		var caught: DarkUnit = info.target
+		_traps_sprung += 1
+		_float(_stage_view.seat(caught) + Vector2(0, -50), "덫에 걸렸다! %s초 묶임" % BattleOutcome._sec(caught.rooted), GOLD, 1.6, "m")
+	elif unit != null and unit.is_ally() and unit.talent != "":
+		_talent_uses[unit] = int(_talent_uses.get(unit, 0)) + 1
+		_float(_stage_view.seat(unit) + Vector2(0, -52), DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent) + "!", Color("8fd0ff"), 1.3)
+
+
+## 결과 창의 한 줄: 동료마다 재주를 몇 번 썼나
+func _talent_lines() -> PackedStringArray:
+	var lines: PackedStringArray = []
+	for unit: DarkUnit in _talent_uses:
+		lines.append("%s의 「%s」 %d번%s" % [unit.get_display_name(), DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent), _talent_uses[unit],
+				" · 걸린 적 %d" % _traps_sprung if unit.talent == "trap" else ""])
+	return lines
+
+
+## 화면 가운데 위에 크게 뜨는 한 줄 (들킴 · 동료 쓰러짐)
+func _banner(text: String, color: Color, seconds: float) -> void:
+	if _banner_label == null:
+		_banner_label = _line_label("BannerLine", color)
+		_banner_label.add_theme_font_size_override("font_size", 26)
+		_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_center(_banner_label, "tc", 92)
+	_banner_label.text = text
+	_banner_label.add_theme_color_override("font_color", Color.WHITE)
+	_banner_label.add_theme_stylebox_override("normal", _line_box(color))
+	_banner_label.reset_size()
+	_banner_label.visible = true
+	_banner_left = seconds
+
+
+var _banner_label: Label
+var _banner_left: float = 0.0
 
 
 func _float(p: Vector2, text: String, color: Color, life: float, size_kind: String = "s") -> void:
@@ -775,6 +852,9 @@ func _process(delta: float) -> void:
 			_talent_left = 0.0
 			_talent_label.queue_free()
 			_talent_label = null
+	if _banner_left > 0.0:
+		_banner_left -= delta
+		_banner_label.visible = _banner_left > 0.0 and not _over
 	var pace: Array[float] = _stage_view.fx.pace(delta, delta * time_scale())  # 맞는 순간의 멈춤 · 변신 (C-227)
 	var flow: float = pace[0]
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
@@ -920,6 +1000,9 @@ func _on_stage_input(event: InputEvent) -> void:
 ## 무대를 찍음: 조준 중이면 그 스킬을 찍은 적에게, 아니면 낚아채기
 func _click_stage(p: Vector2) -> void:
 	if _over or _paused:
+		return
+	if _form_wait and not _auto:  # 첫 본모습을 기다림 (C-306): 어디를 눌러도 드러남
+		_use_true_form()
 		return
 	_logic.set_eye(p)
 	var target: DarkUnit = enemy_at(p)
@@ -1159,10 +1242,9 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 		lines.append("제압: %s (포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(PackedStringArray(subdued)))
 	if logic.get_suspicion() > 0:
 		lines.append("본 사람이 달아났다 — 내일 의심 +%d" % logic.get_suspicion())
-	var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
-	if not injured.is_empty():
-		lines.append("부상: %s (영지 병원으로)" % ", ".join(PackedStringArray(injured)))
 	lines.append_array(run.battle_done_lines(logic, encounter))
+	for u: BattleUnit in logic.get_injured_companions():
+		lines.append(run.injury_line(u.data.id, u.get_display_name()))
 	if run.first_card_new != "":  # 서장에서 얻은 스킬 (C-263): 조용히 들어오지 않게 결과 창에서 알림
 		var gift: SkillData = RunState.load_card(run.first_card_new)
 		run.first_card_new = ""
@@ -1418,7 +1500,9 @@ func snatch_preview(target: DarkUnit) -> String:
 	var hitters: int = _logic.attackers_for(target).size()
 	if opening != null:  # 시작 전투: 보고 달아나는 사람이 없음
 		return "불빛 안 — 드러남 · 때릴 적 %d명" % hitters
-	return "불빛 안 — 드러남 · 때릴 적 %d명 · 볼 사람 %d명" % [hitters, seen]
+	if seen == 0:
+		return "불빛 안! 드러나서 적 %d명에게 맞아요" % hitters
+	return "불빛 안! %d명이 봐요 · 놓치면 의심 +%d" % [seen, seen * _logic.dark.witness_suspicion]
 
 
 
@@ -1479,6 +1563,7 @@ func _show_result() -> void:
 		var loot: Control = NightReport.battle_loot(_logic)
 		if loot != null:
 			box.add_child(loot)
+		settled.append_array(_talent_lines())
 		box.add_child(NightReport.notes(settled, RESULT_WIDTH))
 		var said: PackedStringArray = _after_lines() if rescue == null else PackedStringArray([rescue.result_tip()])
 		if not said.is_empty():

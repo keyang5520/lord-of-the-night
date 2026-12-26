@@ -54,7 +54,7 @@ func _init() -> void:
 	_run("데이터: 건물·카드·장비·아이템 · 초 단위", _test_other_data)
 	_run("동료 특성 (C-121): 흡혈 · 급소 · 피의 맹세 · 불사 · 겁쟁이 · 질풍 · 침착함", _test_companion_traits)
 	_run("목격자 (C-127): 👁 · 본색 → 🔴 · 도망 바 6초 · 의심 · 보조 장치 · 아군 집중", _test_witness)
-	_run("피의 기억 · 피의 도감 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸 · 도감 · 감옥", _test_blood_memory)
+	_run("피의 기억 (C-126): 35% 흡혈 · 흡혈 막타 · 기억 칸", _test_blood_memory)
 	_run("꼭두각시 · 갈증 게이지 · 본모습 (C-128)", _test_puppet_true_form)
 	_run("영주 카드 10장 (C-125): 근접 · 원거리 · 뒷줄 · 매혹 · 송곳니 · 폭풍 · 갑옷 · 사슬 · 첫 카드", _test_lord_cards_c125)
 	_run("C-160: 통치 저울 밤 전투 (공포의 기운 기본 · 영지의 기도 · 칙령 후보 가중치)", _test_scale_battle)
@@ -1270,9 +1270,9 @@ func _test_edicts() -> void:
 	_check(is_equal_approx(run.edict_value("hunt_journal"), 6.0), "사냥 일지 3번 → +6%")
 	run.edict_set.grow("hunt_journal", 50)
 	_check(is_equal_approx(run.edict_value("hunt_journal"), 20.0), "최대 20%")
-	# 서재: 서랍 넓히기 피 100 → 150
-	run.blood = 260
-	_check(run.drawer_slots() == 4 and run.buy_drawer_slot() and run.buy_drawer_slot() and run.drawer_slots() == 6 and run.blood == 10 and not run.buy_drawer_slot(), "서랍 4 → 5 (피 100) → 6 (피 150)")
+	# 서재: 서랍 넓히기 피 30 → 60 (C-306)
+	run.blood = 100
+	_check(run.drawer_slots() == 4 and run.buy_drawer_slot() and run.buy_drawer_slot() and run.drawer_slots() == 6 and run.blood == 10 and not run.buy_drawer_slot(), "서랍 4 → 5 (피 30) → 6 (피 60)")
 	# 금색 보장: 7승 밤은 희귀 이상 1장 (C-129)
 	var all_gold: bool = true
 	for i in 30:
@@ -1770,7 +1770,7 @@ func _test_lord_cards_c125() -> void:
 	_check(copy.lord_row == "back", "영주 자리 저장")
 
 
-## C-126 피의 기억 · 피의 도감
+## C-126 피의 기억 (도감은 C-306에서 없앰)
 func _test_blood_memory() -> void:
 	var bite: SkillData = _skill({"display_name": "흡혈 베기", "effect": BattleTypes.Effect.DRAIN, "effect_value": 100, "power": 1.0})
 	# 35% 흡혈 → 기억 (살아 있어도), 싸우는 동안 기억 칸을 바꿔 낌
@@ -1840,43 +1840,7 @@ func _test_blood_memory() -> void:
 	l4._hit(lord4, bite, skel)
 	l4._hit(lord4, bite, fang)
 	_check(l4.memories_gained.is_empty(), "해골 (피 없음) · 이 밤 이미 보스 기억을 얻었으면 보스 기억 없음")
-	# 런: 도감 · 들고 나가기 · 보스 밤 한 번 · 저장
-	var run := RunState.new(load("res://data/run/stage1_field.tres"))
-	run.start()
-	run.prologue = false
-	_check(run.book_state("wolf") == 0 and run.memory_options().is_empty() and run.memory_card_id() == "", "처음엔 도감이 비어 있음")
-	run.record_battle(logic, run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST))
-	_check(run.book_state("wolf") == 2 and run.memory_pick == "wolf" and run.memory_card_id() == "mem_wolf", "전투 뒤: 마심 · 처음 얻은 기억은 빈 칸에 바로")
-	var enc: EncounterData = run.make_field_encounter(["bandit"], 1, FieldLogic.Initiative.PLAYER_FIRST)
-	var from_enc: BattleLogic = BattleLogic.from_encounter(enc, run)
-	_check(enc.memory_skill == "mem_wolf" and from_enc.memory_card != null and from_enc.memory_card.id == "mem_wolf" and from_enc.memory_boss_ok, "다음 전투에 기억을 들고 나감")
-	run.record_battle(l2, enc)
-	run.set_memory_pick("bandit")
-	_check(run.memory_pick == "bandit" and run.memory_options().size() == 2, "출발 준비에서 기억 고르기 (마신 것만)")
-	run.set_memory_pick("spider")
-	_check(run.memory_pick == "", "안 마신 기억은 못 고름")
-	var boss_logic: BattleLogic = _logic([_unit(BattleUnit.Team.PLAYER, 1, _data("영주", 400, 40, 0, {"is_lord": true}))])
-	boss_logic.memories_gained = ["ash_fang"]
-	run.record_battle(boss_logic, enc)
-	_check(run.memory_boss_day == run.current_day() and not run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).memory_boss_ok, "보스 기억은 밤마다 한 번")
-	# 쪽 완성 보너스
-	for data in RunState.book_entries("bandit"):
-		if not data.is_boss:
-			run.blood_book[data.id] = 2
-	_check(run.book_page_done("bandit") and run.book_bonuses() == ["bandit"] and not run.book_page_done("beast"), "도적 쪽 (보통 · 정예) 다 마시면 완성")
-	var lord_data: UnitData = run.roster().lord.at_level(1)
-	run._apply_gear(lord_data)
-	_check(lord_data.gear_options.has("book_bandit"), "완성 보너스가 영주에게 (도적: 금화 +20%%)")
-	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.book_state("wolf") == 2 and copy.memory_pick == run.memory_pick and copy.memory_boss_day == run.memory_boss_day and copy.book_page_done("bandit"), "저장: 도감 · 고른 기억 · 보스 날 (%s %s %d %s)" % [copy.book_state("wolf"), copy.memory_pick, copy.memory_boss_day, copy.book_page_done("bandit")])
-	# 지하 감옥: 기억 마시기
-	run.territory.castle.add_prisoner("bandit_archer")
-	var pid: int = int(run.territory.castle.prisoners[-1].id)
-	run.territory.castle.add_prisoner("ruin_skeleton")
-	var sid: int = int(run.territory.castle.prisoners[-1].id)
-	_check(run.territory.castle.prisoner_block_reason(sid, "memory") != "", "피 없는 포로 (해골)는 기억을 못 마심")
-	run.territory.castle.prisoner_action(pid, "memory")
-	_check(run.territory.castle.prisoner_by_id(pid).is_empty() and run.book_state("bandit_archer") == 2, "포로 기억 마시기: 포로가 사라지고 도감에 마심")
+	# 피의 도감 · 기억 들고 나가기 · 포로 기억 마시기는 없앰 (C-306)
 
 
 ## C-127 목격자: 사람 적에게 👁 → 흡혈 · 원거리 · 기억 카드를 쓰면 🔴 → HP 50%↓면 도망 바 6초 → 놓치면 의심 +5

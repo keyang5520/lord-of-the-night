@@ -985,13 +985,45 @@ func _unlock_check() -> void:
 		_log(line)
 		_prompt.text = line
 	while not _t.research.announce.is_empty():  # 연구 끝 (C-154): 알림 줄 (사건 기록 줄은 영지 사건으로 이미)
-		_prompt.text = ResearchLogic.finish_line(_t.research.announce.pop_front())
+		var research_id: String = _t.research.announce.pop_front()
+		_prompt.text = ResearchLogic.finish_line(research_id)
+		_show_done_card(research_id)
 	if sebas != "" and GameState.guide_is_on():
 		(_unlock_bubble.get_child(0) as Label).text = "세바스: " + sebas
 		_unlock_bubble.visible = true
 		_unlock_bubble_left = UNLOCK_BUBBLE_SECONDS
 	if not fresh.is_empty():
 		_refresh()
+
+
+## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐. 농사면 이제 할 수 있는 일까지
+const DONE_CARD_SECONDS: float = 9.0
+
+func _show_done_card(research_id: String) -> void:
+	if _ui_root == null:
+		return
+	var old: Node = _ui_root.get_node_or_null("ResearchDone")
+	if old != null:
+		old.name = "ResearchDoneOld"
+		old.queue_free()
+	var card := Button.new()
+	card.name = "ResearchDone"
+	card.focus_mode = Control.FOCUS_NONE
+	CozyTheme.style_button(card, CozyTheme.LEMON, 12.0)
+	card.add_theme_font_size_override("font_size", 18)
+	card.text = "✔ 「%s」 연구가 끝났습니다\n%s" % [ResearchLogic.data(research_id).display_name,
+		"이제 농장을 지을 수 있어요. (아래 「먹거리」 → 농장)" if research_id == "farming" else ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"]
+	card.tooltip_text = "누르면 닫힘"
+	card.pressed.connect(card.queue_free)
+	_ui_root.add_child(card)
+	card.reset_size()
+	card.position = Vector2((get_viewport_rect().size.x - card.size.x) / 2.0, 96.0)
+	card.pivot_offset = card.size / 2.0
+	var tw: Tween = card.create_tween()
+	tw.tween_property(card, "scale", Vector2.ONE, 0.35).from(Vector2(0.6, 0.6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_interval(DONE_CARD_SECONDS)
+	tw.tween_property(card, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(card.queue_free)
 
 
 ## 사건 기록 한 줄 (지금 시각을 앞에)
@@ -1027,6 +1059,11 @@ func _opening_check() -> void:
 	if _modal_up() or _report_box.visible or is_instance_valid(_cutscene) or is_instance_valid(_talk) or GameState.guide_busy() or is_instance_valid(_map_scene):
 		return
 	if _lord_menu != null and _lord_menu.status.visible and _lord_menu.status.mode == "armor":  # 만든 전용 아이템을 보는 중: 다음 안내는 닫은 뒤 (C-264)
+		return
+	if is_instance_valid(_smithy_screen) and _smithy_screen.forging():  # 벼리는 장면 · 완성 카드 동안: 다음 안내는 카드를 닫은 뒤 (말이 뜨면 장면이 멈춤, C-306)
+		return
+	if _edict_told and not _run.edicts.is_empty():  # 방금 칙령을 끼움: 늘리는 법부터 말하고 다음 단계 (C-306)
+		_edict_done()
 		return
 	var done: Array[Dictionary] = op.tick()
 	for line: String in op.take_messages():
@@ -1118,13 +1155,12 @@ func _opening_replay() -> void:
 						GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], _guide.ring_seat(int(_t.smithy().uid), "OwnerSlot"))
 			return
 		"p_edict":
-			if _can_open_lord_window():
-				if not (_lord_menu.window.visible and _lord_menu.current == "edicts"):  # open은 다시 누르면 닫음
-					_lord_menu.open("edicts")
-				if GameState.guide_is_on():
-					GameState.first_guide.say_ring(EDICT_LINES, edict_ring(), EDICT_RING_SECONDS, true)
+			_show_edicts()
 			return
 	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
+		return
+	if bool(cur.get("night", false)) and not gate_lit():  # 18:00 전: 나가라고 하지 않음 (C-306)
+		GameState.first_guide.say(["아직 해가 높습니다. 18:00이 되면 제가 여쭙겠습니다. 그때까지는 영지를 돌보시지요."] as Array[String])
 		return
 	if String(cur.id) == "p_depart":  # 밤으로 가는 곳: 갈림길을 화면에 보여 주고 고리
 		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
@@ -1135,10 +1171,10 @@ func _opening_replay() -> void:
 ## 서장 단계의 세바스 한 줄 + 고리 (C-240): 고리 이름이 BuildItem_<건물>이면 칩 → 카드로 옮겨 가는 고리 (칩을 눌러도 안 끝남)
 func _say_opening_ring(cur: Dictionary) -> void:
 	if String(cur.id) == "p_edict":  # 영주 버튼 → 칙령 → 서랍의 카드 → 빈 칸으로 옮겨 가는 고리 (C-267)
-		var lines: Array[String] = [String(cur.sebas)]
-		lines.append_array(EDICT_LINES)
 		GameState.guide_mark("first_edict")  # 같은 이야기를 두 번 안 함
-		GameState.first_guide.say_ring(lines, edict_ring(), EDICT_RING_SECONDS, true)
+		GameState.first_guide.say([String(cur.sebas), EDICT_WHERE] as Array[String], func() -> void:
+			if is_instance_valid(self) and not _leaving:
+				_show_edicts())
 		return
 	if String(cur.id) == "p_farm" and _run.oath_story:  # 연구대 → 「농사」 → [연구하기]로 옮겨 가는 고리 (C-267)
 		GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], farm_ring(), EDICT_RING_SECONDS, true)
@@ -1152,7 +1188,32 @@ func _say_opening_ring(cur: Dictionary) -> void:
 
 ## 칙령 끼우기 안내 (C-267): 고리가 남는 초 · 세바스 한 줄
 const EDICT_RING_SECONDS: float = 90.0
-const EDICT_LINES: Array[String] = ["어젯밤 고르신 칙령은 서랍에 있습니다. 영주 메뉴의 「칙령」에서 서랍의 카드를 누르고, 제단의 빈 칸을 누르시면 됩니다."]
+## 어디 있나 (창을 열기 전) → 끼우는 법 (창을 연 뒤, 고리가 따라감) → 칸 늘리는 법 (끼운 뒤) (C-306)
+const EDICT_WHERE: String = "칙령은 왼쪽 위, 아가씨 얼굴을 누르시면 나오는 「칙령」에 있습니다. 제가 같이 열어 드리지요."
+const EDICT_LINES: Array[String] = ["오른쪽이 서랍입니다. 어젯밤 고르신 칙령이 여기 들어 있지요. 왼쪽은 제단입니다. 윗줄은 밤 전투, 아랫줄은 영지에 듣는 칙령입니다.",
+	"먼저 서랍의 카드를 누르시고, 빛나는 제단 칸을 누르시면 끼워집니다. 서랍에 두기만 하면 효과가 없습니다."]
+const EDICT_MORE: Array[String] = ["잘하셨습니다. 이제 이 칙령이 듣습니다. 바꾸고 싶으시면 낀 카드를 누르고 「장착 해제」를 누르시면 됩니다.",
+	"제단의 칸은 영지가 승급하면 늘어나고, 서랍은 오른쪽 위 「한 칸 넓히기」에 피를 쓰면 늘어납니다."]
+var _edict_told: bool = false
+
+
+## 칙령 창을 같이 열고 끼우는 법 (C-306). 다 끼우면 _edict_done이 늘리는 법을 말함
+func _show_edicts() -> void:
+	if not _can_open_lord_window():
+		return
+	if not (_lord_menu.window.visible and _lord_menu.current == "edicts"):  # open은 다시 누르면 닫음
+		_lord_menu.open("edicts")
+	if GameState.guide_is_on():
+		_edict_told = true
+		GameState.first_guide.say_ring(EDICT_LINES, edict_ring(), EDICT_RING_SECONDS, true)
+
+
+## 처음 끼운 순간: 바꾸는 법 · 늘리는 법 (C-306, 안내를 보던 판에서 한 번)
+func _edict_done() -> void:
+	if not _edict_told or _run.edicts.is_empty() or GameState.guide_busy():
+		return
+	_edict_told = false
+	GameState.first_guide.say(EDICT_MORE)
 
 
 ## 칙령 (· 농사 연구 · 농장) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
@@ -1586,7 +1647,7 @@ func _window_open() -> bool:
 	return _report_box.visible or _modal_up() or is_instance_valid(_talk) or is_instance_valid(_fx) or is_instance_valid(_cutscene) or is_instance_valid(_map_scene) or is_instance_valid(_departure) or _guide.holds_clock()
 
 
-## 저녁 · 밤에 매 프레임: 18:00 순서 → 20:00 고백 컷인 → 22:00 「쉬시겠습니까?」 안내 → 06:00 쉰 밤
+## 저녁 · 밤에 매 프레임: 18:00 순서 → 20:00 고백 컷인 → 「출발을 준비할까요?」 (30분마다, C-306) → 06:00 쉰 밤
 func _evening() -> void:
 	if _day_done or _leaving or _window_open():
 		return
@@ -1602,8 +1663,56 @@ func _evening() -> void:
 		_leaving = true
 		_rest_at_home.call_deferred()
 		return
-	if _t.minute >= _t.life.festival_end_minute() and not _to_dawn and gate_lit():
-		guide_first("first_night_skip", "DawnSkip")
+	_ask_depart()
+
+
+## 저녁에 나가겠냐고 묻기 (C-306): 다음에 물을 분 · 물은 날 · 오늘은 그만 묻기
+var _ask_at: int = 0
+var _ask_day: int = -1
+var _ask_off: bool = false
+## 횃불이 켜지고 잠깐 뒤에 물음 (서장 첫 식사 한 줄이 먼저, _dusk)
+const ASK_WAIT_MS: int = 1500
+var _ask_after_ms: int = 0
+## 테스트가 저녁을 그대로 지나가게 끔
+static var ask_depart_on: bool = true
+
+
+## 18:00 순서가 끝나면 「출발을 준비할까요?」 → 예 = 바로 출발, 아니오 = 영지에 남고 30분 뒤 다시. 서장의 사냥 밤은 나가는 것만
+func _ask_depart() -> void:
+	if not ask_depart_on or not departure_shown() or _to_dawn or GameState.guide_busy() or _portal_after_report or Time.get_ticks_msec() < _ask_after_ms:
+		return
+	if _ask_day != _t.day:
+		_ask_day = _t.day
+		_ask_at = _t.rules.dusk_minute
+		_ask_off = false
+	if _ask_off or _t.minute < _ask_at or _run.departure_region(_run.next_night_day()).is_empty():
+		return
+	if _lord_menu.window.visible or _lord_menu.status.visible or _mode != Mode.SELECT:  # 무언가 하는 중이면 끝난 뒤
+		return
+	_ask_at = int(_t.minute) + _t.rules.depart_ask_minutes
+	_hud.close_popup()
+	if must_depart():
+		ConfirmBox.ask("해가 졌습니다. 사냥을 나가실 시간입니다.", ["세바스: 말을 준비해 두었습니다, 아가씨. 영지민들은 22:00까지 하던 일을 계속할 겁니다."], Callable(), _portal_go,
+			{"no_only": true, "no_text": "출발한다", "no_name": "DepartGo", "extra": [_portal_info()]})
+		return
+	var quiet := Button.new()  # 오늘은 그만 묻기: 갈림길 · 「출정 가능 ›」로는 언제든 나감
+	quiet.name = "DepartQuiet"
+	quiet.text = "오늘은 그만 묻기"
+	quiet.flat = true
+	quiet.focus_mode = Control.FOCUS_NONE
+	quiet.add_theme_font_size_override("font_size", 12)
+	quiet.add_theme_color_override("font_color", CozyTheme.INK2)
+	quiet.tooltip_text = "나가실 때는 갈림길이나 시계 옆 「출정 가능 ›」을 누르시면 됩니다"
+	quiet.pressed.connect(func() -> void:
+		_ask_off = true
+		ConfirmBox.close_any())
+	ConfirmBox.ask("출발을 준비할까요?", ["「아니오」면 영지에 남고, %d분 뒤에 다시 여쭙겠습니다." % _t.rules.depart_ask_minutes], _portal_go, Callable(),
+		{"yes_name": "DepartGo", "no_name": "DepartLater", "extra": [_portal_info()], "after": [_portal_links(), quiet]})
+
+
+## 서장에서 꼭 나가야 하는 밤인가 (C-306): 낮 할 일을 다 했고 다음 단계가 「출발」. 쉬기 · 새벽까지 넘기기가 없음
+func must_depart() -> bool:
+	return _run != null and _run.oath_story and _run.opening != null and String(_run.opening.current(false).get("id", "")) in ["p_depart", "p_depart2"]
 
 
 ## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 갈림길 횃불이 켜짐
@@ -2145,9 +2254,11 @@ func open_smithy(tab: String = "gear") -> void:
 		layer.queue_free()
 		_smithy_screen = null
 		_refresh())
-	_smithy_screen.made_exclusive.connect(func(data: ExclusiveData) -> void:  # 창을 닫고 그 동료의 상태창으로 (C-264)
-		_smithy_screen.close()
+	_smithy_screen.made_exclusive.connect(func(data: ExclusiveData) -> void:  # 벼리는 장면은 대장간 화면이 보여 줌 (C-306). 여기서는 기록만
 		_log("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
+		_refresh())
+	_smithy_screen.show_exclusive.connect(func(data: ExclusiveData) -> void:  # [착용 모습 보기]: 창을 닫고 그 동료의 상태창으로 (C-264)
+		_smithy_screen.close()
 		_refresh()
 		_show_exclusive(data))
 	_smithy_screen.seat_wanted.connect(func() -> void:
@@ -2414,6 +2525,7 @@ func _open_gate() -> void:
 	_dusk_busy = false
 	if not _portal_after_report:
 		_gate_flare_at = _people._time  # 횃불 화르륵 (C-253)
+	_ask_after_ms = Time.get_ticks_msec() + ASK_WAIT_MS
 	_log("해가 졌습니다. 갈림길에 횃불이 켜졌습니다.")
 	_refresh()
 	if _portal_after_report:
@@ -2466,7 +2578,7 @@ func departure_shown() -> bool:
 
 ## [새벽까지 ▶▶]를 보일까 (18:00 ~ 06:00, 영지에 남아 있는 동안)
 func can_skip_to_dawn() -> bool:
-	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day
+	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day and not must_depart()
 
 
 ## [새벽까지 ▶▶] 확인 창 (공용 확인 창, C-071)
@@ -2669,10 +2781,18 @@ func _show_portal(from_portal: bool = false) -> void:
 		ConfirmBox.ask(closed.get_slice("|", 0), [closed.get_slice("|", 1)] if closed.contains("|") else [], Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 		return
 	var region: Dictionary = _run.departure_region(_run.next_night_day())
+	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
+		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [_portal_info()], "after": [_portal_links()]})
+	box.yes_button.disabled = region.is_empty()
+
+
+## 「검은 숲 · 미라벨 + 브람 · 18:00 · 남은 밤 12시간」 한 줄 (갈림길 창 · 18:00 물음)
+func _portal_info() -> Label:
+	var region: Dictionary = _run.departure_region(_run.next_night_day())
 	var names: PackedStringArray = []
 	for unit in _run.next_party():
 		names.append(unit.display_name)
-	var m: int = int(_minute) if evening else TerritoryHud.DAY_END
+	var m: int = int(_minute) if _t.dusk_day == _t.day else TerritoryHud.DAY_END
 	var left: int = night_left()
 	var info := Label.new()
 	info.name = "PortalInfo"
@@ -2681,7 +2801,12 @@ func _show_portal(from_portal: bool = false) -> void:
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	info.add_theme_font_size_override("font_size", 12)
 	info.add_theme_color_override("font_color", CozyTheme.INK2)
-	var links := HBoxContainer.new()  # C-168: 「파티 바꾸기 ›」 (영주 메뉴 파티 창) · 「출발 준비 ›」 (출전 위치 · 칙령 · 스킬 · 장신구)
+	return info
+
+
+## 「파티 바꾸기 ›」 (영주 메뉴 파티 창) · 「출발 준비 ›」 (출전 위치 · 칙령 · 스킬 · 장신구) (C-168)
+func _portal_links() -> HBoxContainer:
+	var links := HBoxContainer.new()
 	links.name = "PortalLinks"
 	links.alignment = BoxContainer.ALIGNMENT_END
 	links.add_theme_constant_override("separation", 12)
@@ -2701,9 +2826,7 @@ func _show_portal(from_portal: bool = false) -> void:
 		link.tooltip_text = String(entry[2])
 		link.pressed.connect(entry[3] as Callable)
 		links.add_child(link)
-	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
-		[], _portal_yes, Callable(), {"yes_name": "PortalYes", "extra": [info], "after": [links]})
-	box.yes_button.disabled = region.is_empty()
+	return links
 
 
 ## 포탈 건물 (C-171, screens.md ⑱-2): 출전 위치는 갈림길에서만. 이 건물은 밤 도중 열린 거점끼리 건너가기 (한 밤 n번)
@@ -4414,7 +4537,7 @@ func _prison_view() -> void:
 					_refresh()
 				# 포로가 사라지는 선택은 확인 창 (C-071 ⑤): 몸값 · 팔기 · 처형
 				var question: String = {"ransom": "포로 %s 몸값을 받고 돌려보내시겠습니까?", "sell": "포로 %s 상인에게 파시겠습니까?",
-					"execute": "포로 %s 처형하시겠습니까?", "memory": "포로 %s 기억을 마시겠습니까? (포로가 사라짐)"}.get(action, "")
+					"execute": "포로 %s 처형하시겠습니까?"}.get(action, "")
 				if question == "":
 					run_it.call()
 				else:
@@ -4438,8 +4561,6 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 				roundi(_t.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
-		"memory":
-			return "포로가 사라지고 그 적 종류의 피의 기억을 얻음 (피의 도감 · 기억 칸, C-126)"
 		"sell":
 			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":

@@ -1,7 +1,7 @@
 class_name LordMenu
 extends Control
 ## 왼쪽 위 「영주」 탭 (C-092 · C-218, screens.md ⑧-1): 밝은 종이 판 = 영주 동그라미 + 큰 레벨 패.
-## 동그라미를 누르면 아래로 작은 동그라미 (인벤토리 · 칙령 · 상태창 · 동료 · 파티 · 피의 도감),
+## 동그라미를 누르면 아래로 작은 동그라미 (인벤토리 · 칙령 · 상태창 · 동료 · 파티),
 ## 작은 동그라미를 누르면 가운데 창. 웹으로 치면 화면 구석 플로팅 버튼 (FAB) + 펼쳐지는 메뉴 + 가운데 모달.
 ## 시계는 안 멈춤 (서재 창처럼). 밤에는 없음 (영지 화면에서만).
 ## 자신은 화면 전체를 덮지만 마우스는 그대로 통과 (IGNORE) — 바깥을 누르면 접히는 것만 여기서 봄.
@@ -19,7 +19,6 @@ const ITEMS: Array[Array] = [
 	["status", "bat", "상태창"],
 	["companions", "sword", "동료"],
 	["party", "users", "파티"],  # C-168: 밤 파티 고르기 (동료 바로 아래, 깃발 아이콘이 없어 users)
-	["book", "droplet", "피의 도감"],
 ]
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
 
@@ -306,7 +305,7 @@ func refresh() -> void:
 	for child in _content.get_children():
 		_content.remove_child(child)
 		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티", "book": "피의 도감"}.get(current, "")
+	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티"}.get(current, "")
 	var altar: bool = current == "edicts"  # 칙령 창만 낮에도 어두운 제단 (C-295)
 	window.add_theme_stylebox_override("panel", EdictPanel.window_style() if altar else CozyTheme.window(10.0))
 	_band.add_theme_stylebox_override("panel", EdictPanel.band_style() if altar else StyleBoxEmpty.new())
@@ -328,8 +327,6 @@ func refresh() -> void:
 			_fill_companions()
 		"party":
 			_fill_party()
-		"book":
-			_fill_book()
 	_fit_window.call_deferred()
 
 
@@ -416,42 +413,6 @@ func _cell(cell: Dictionary) -> Button:
 	var tip: String = "[b]%s[/b]%s" % [cell.name, "\n" + String(cell.tip) if String(cell.tip) != "" else ""]
 	scene.tip_on(button, String(cell.key), func() -> String: return tip)
 	return button
-
-
-## 피의 도감 (C-126): 5쪽 (짐승 · 도적 · 교회와 망자 · 드워프 · 토벌대). 칸 = 못 봄 「?」 · 봄 (회색) · 마심 (붉게). 보통 · 정예를 다 마시면 쪽 완성 보너스
-func _fill_book() -> void:
-	var run: RunState = scene._run
-	_label("적의 최대 HP 35%를 흡혈하거나 흡혈로 쓰러뜨리면 그 적의 기억을 얻어요. 지하 감옥 포로의 기억을 마실 수도 있어요. 출발 준비 화면에서 기억 1장을 들고 나가 전투마다 한 번 씀 (5번 키).", 12, Color(1, 1, 1, 0.65))
-	for page: Array in RunState.BOOK_PAGES:
-		var id: String = String(page[0])
-		var entries: Array[UnitData] = RunState.book_entries(id)
-		var drunk: int = entries.filter(func(d: UnitData) -> bool: return run.book_state(d.id) >= 2).size()
-		var done: bool = run.book_page_done(id)
-		var head: Label = _label("%s  %d / %d 마심%s" % [String(page[1]), drunk, entries.size(), "  ✦ 완성: " + String(RunState.BOOK_BONUS_TEXT.get(id, "")) if done else ""], 15, Color(1.0, 0.75, 0.75) if done else Color(1, 1, 1, 0.9))
-		head.name = "BookPage_" + id
-		var flow := HFlowContainer.new()
-		flow.name = "BookCells_" + id
-		flow.add_theme_constant_override("h_separation", 10)
-		for data in entries:
-			var state: int = run.book_state(data.id)
-			var text: String = "?"
-			var color := Color(1, 1, 1, 0.35)
-			if state >= 1:
-				text = data.display_name + (" ♛" if data.is_boss else "")
-				color = Color(0.75, 0.75, 0.75)
-			if state >= 2:
-				text += " ✓"
-				color = Color(1.0, 0.45, 0.45)
-			if state >= 1 and data.memory_skill == "none":
-				text += " (피 없음)"
-			var cell := _label_in(flow, text, 12, color)
-			cell.autowrap_mode = TextServer.AUTOWRAP_OFF  # 줄바꿈을 켜 두면 칸이 한 글자 너비가 되어 세로로 서 보임
-			var card_path: String = "res://data/skills/%s.tres" % data.memory_skill
-			cell.tooltip_text = "기억: 「%s」" % (load(card_path) as SkillData).display_name if state >= 2 and ResourceLoader.exists(card_path) else ("기억 카드는 아직 없음" if state >= 2 else "")
-			cell.mouse_filter = Control.MOUSE_FILTER_PASS
-		_content.add_child(flow)
-		if not done:
-			_label("완성하면: " + String(RunState.BOOK_BONUS_TEXT.get(id, "")), 11, Color(1, 1, 1, 0.45))
 
 
 ## 파티 창 (C-168): 밤 파티 고르기 부품 (출발 준비 ①과 같음). 오른쪽 클릭 · 미라벨 칸 = 상태창

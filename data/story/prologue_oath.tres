@@ -38,7 +38,7 @@ steps = Array[Dictionary]([{
 "title": "갈림길의 손님"
 }, {
 "chapter": 1,
-"goal": "벌목장 칸에 누구든 1명",
+"goal": "벌목장 칸에 사람 앉히기 (두 명까지)",
 "id": "p_worker",
 "night": false,
 "reward": {},

@@ -69,7 +69,7 @@ func setup(p_scene: Node) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene.edict_guiding() or scene._leaving or is_instance_valid(scene._map_scene))  # 지도 위 연출 중에도 (C-231)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene.edict_guiding() or scene._leaving or is_instance_valid(scene._map_scene) or (is_instance_valid(scene._smithy_screen) and scene._smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
 	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene))  # 고리가 그 위에 겹치지 않게 (C-270)
 
 
@@ -187,7 +187,10 @@ func _refresh() -> void:
 			_pending_say.clear()
 			if _oath():  # 지켜보느라 빨리 돌린 시계를 되돌림
 				scene._set_speed(1)
-			lead_to_gate(lines)
+			if scene.gate_lit() or not _oath():
+				lead_to_gate(lines)
+			else:  # 18:00 전에는 갈림길로 안 이끎 (C-306). 때가 되면 화면이 물음
+				_gs().first_guide.say(lines)
 		_hide_all()
 		return
 	if String(step.id) != _last_id:
@@ -325,11 +328,18 @@ func _second_look(id: String) -> bool:
 			return find_target("WandererCards") != null
 		"h_builder":
 			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
+		"h_lumber":  # 한 명 앉힌 뒤: 두 번째 칸
+			return not _first_of("lumber_yard").is_empty() and not _t.book.sent_to(int(_first_of("lumber_yard").uid)).is_empty()
 		"h_canteen":
 			return not _t.can_pay(_t.build_cost("canteen"))
 		"h_storage":
 			return not _t.can_pay(_t.build_cost("storehouse"))
 	return false
+
+
+## 아직 어느 칸에도 안 앉은 영지민이 있나 (C-306)
+func _hands_free() -> bool:
+	return _t.book.people.any(func(p: Dictionary) -> bool: return int(p.get("work", 0)) == 0)
 
 
 ## 새 이야기 (C-228)의 표를 쓰나 (1일 벌목장 → 나무 → 움막, 2일 식당 → 창고)
@@ -545,7 +555,10 @@ func _done(id: String) -> bool:
 			return _has("lumber_yard")
 		"h_lumber":  # 벌목장 칸에 한 명
 			var yard: Dictionary = _first_of("lumber_yard")
-			return not yard.is_empty() and not _t.book.sent_to(yard.uid).is_empty()
+			if yard.is_empty():
+				return false
+			var sent: int = _t.book.sent_to(yard.uid).size()  # 칸이 둘이라 두 사람까지 (C-306). 더 앉힐 사람이 없으면 한 명으로 넘어감
+			return sent >= _t.book.seats_of(yard, "gather") or sent >= 1 and not _hands_free()
 		"h_canteen":
 			return _has("canteen")
 		"h_yard_up":
@@ -706,11 +719,7 @@ func _check_firsts() -> void:
 	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene):
 		return
 	if scene._leaving:  # 이미 떠나는 중 (낮에 갈림길 「예」): 「갈림길을 누르십시오」는 안 함
-		if not _t.guide_done.has("first_departure") and scene.gate_lit():
-			_gs().guide_mark("first_departure")
 		return
-	if scene.portal_open():  # 해 질 녘 갈림길 횃불이 켜짐 (보고 창을 닫은 뒤)
-		_first("first_departure", func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2())
 	if scene._mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
 		_gs().first("first_road", null, func() -> void: pass)
 	if scene._day_done or scene._ui_blocking():

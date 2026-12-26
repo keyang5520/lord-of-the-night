@@ -483,8 +483,6 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 	head.add_theme_constant_override("separation", 4)
 	head.add_child(_text("일하는 사람", 15, CozyTheme.INK))
 	var counts: PackedStringArray = []
-	if TerritoryLogic.can_supervise(data):
-		counts.append("감독 %d" % (0 if String(b.assigned) == "" else 1))
 	if kind != "":
 		counts.append("%s %d / %d" % [data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind], hands.size(), limit])
 	var count := _text(" · ".join(counts), 11, CozyTheme.INK2)
@@ -513,8 +511,6 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 	cards.name = "WorkCards"
 	cards.add_theme_constant_override("h_separation", 6)
 	cards.add_theme_constant_override("v_separation", 6)
-	if TerritoryLogic.can_supervise(data):
-		cards.add_child(_supervise_card(b, data))
 	if _t.lodge_seats(b) > 0:  # 사냥막은 모험가만 (C-195): 누가 일하나는 동료 창의 낮 일에서
 		var crew: Array[Dictionary] = _t.lodge_crew(int(b.uid))
 		var names: PackedStringArray = []
@@ -538,14 +534,45 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 		var more: int = data.slots(kind, int(b.get("level", 1)) + 1) - limit
 		for i in more:
 			cards.add_child(_locked_card(int(b.get("level", 1)) + 1))
-	col.add_child(cards)
+	if cards.get_child_count() > 0:
+		col.add_child(cards)
+	else:
+		cards.free()
 	if b.days_left > 0 and not hands.is_empty():  # C-153: 미리 앉힌 사람은 완공되면 바로 일하러 감
 		col.add_child(_text("공사 중 — 완공되면 바로 일하러 갑니다", 11, CozyTheme.INK2))
 	for slot in flashing:  # 노랗게 맥박 (창을 다시 그리면 버튼과 같이 사라짐)
 		var tw: Tween = slot.create_tween().set_loops()
 		tw.tween_property(slot, "modulate", Color(1.0, 0.8, 0.35), 0.35)
 		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
+	if TerritoryLogic.can_supervise(data):  # 감독관은 일꾼과 따로, 아래 칸에 (C-306)
+		col.add_child(_supervise_part(b, data))
 	return col
+
+
+## 감독관 부분 (C-306): 가로줄 아래 따로. 일꾼 칸이 아니라 동료가 앉는 덤 자리라는 한 줄
+func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
+	var part := VBoxContainer.new()
+	part.name = "SupervisePart"
+	part.add_theme_constant_override("separation", 6)
+	part.add_child(HSeparator.new())
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(_text("감독관", 15, CozyTheme.INK))
+	var count := _text("%d / 1" % (0 if String(b.assigned) == "" else 1), 11, CozyTheme.INK2)
+	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(count)
+	part.add_child(head)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.add_child(_supervise_card(b, data))
+	var note := _text("동료가 앉는 자리예요. 비어 있어도 일은 돌아가고, 앉히면 더 빨라져요.", 12, CozyTheme.INK2)
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(note)
+	part.add_child(row)
+	return part
 
 
 ## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 피로 막대 · 해제

@@ -182,7 +182,7 @@ extends Resource
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
 @export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
-@export var oath_lines: Dictionary = {"tutorial_3": "사냥꾼이 물려 있어요. 늑대를 하나씩 낚아채 떼어 내세요. 불 곁의 놈은 어둠으로 나올 때가 기회예요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 본모습 (6번)을 누르세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요.", "tutorial_5_wait": "서약이 돌려준 힘이에요. 한 획 ({dh_stroke}번)을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요.", "tutorial_5": "둘 이상 베면 피도 차요. 한 획은 어둠 속의 적만 베니, 불 곁의 적은 어둠으로 나왔을 때 그으세요."}
+@export var oath_lines: Dictionary = {"tutorial_3": "사냥꾼이 물려 있어요. 늑대를 하나씩 낚아채 떼어 내세요. 불 곁의 놈은 어둠으로 나올 때가 기회예요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 화면을 누르거나 6번을 눌러 본모습을 드러내세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요.", "tutorial_5_wait": "서약이 돌려준 힘이에요. 한 획 ({dh_stroke}번)을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요.", "tutorial_5": "둘 이상 베면 피도 차요. 한 획은 어둠 속의 적만 베니, 불 곁의 적은 어둠으로 나왔을 때 그으세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
 @export var prologue_skills_shown: Dictionary = {3: ["dh_veil", "dh_whisper"]}
 ## 새 이야기: 그 전투에서 처음 만나는 스킬. 써 볼 때까지 멈추고, 피는 값만큼 채워 줌 (C-267)
@@ -212,14 +212,16 @@ extends Resource
 ## 동료가 다 쓰러진 뒤 · 마지막 사람 적이 영주를 칠 때: 피해 배율 (드러나 맞는 lord_hit_mult와 따로) · 치는 간격 배율 (제 박자 ×)
 @export var lord_hunt_hit_mult: float = 1.0
 @export var lord_hunt_interval_mult: float = 1.0
+## 동료가 서 있는 동안, 동료보다 가까운 영주를 칠 때의 피해 배율 (C-306)
+@export var lord_near_hit_mult: float = 0.6
 ## 처음부터 영주 혼자인 전투 (먼저 공격): 적이 이 초 뒤 영주를 알아채고 달려듦 (동료가 있으면 unnoticed_seconds · 선제 · 기습은 그대로)
 @export var solo_unnoticed: float = 1.5
 ## 영주가 무대를 걸어 다니는 전투 (5인 테스트 전투): 낚아챈 자리에 서 있는 초 · 돌아가는 걸음 · 동료들 가운데에서 뒤로 떨어진 거리
 @export var lord_stay_sec: float = 1.0
+## 새 이야기에서 영주가 처음부터 무대에 보이고 걸어 다니는 전투 종류 (C-306). 성 앞 방어 · 시작 전투는 저마다의 연출대로
+@export var lord_shown_kinds: PackedStringArray = PackedStringArray(["prologue", "night", "strong", "finale", "rescue"])
 @export var lord_walk_speed: float = 130.0
 @export var lord_home_gap: float = 85.0
-## 동료와 싸우던 적이 칠 차례에, 손이 닿으면 영주를 고를 확률
-@export var lord_pick_chance: float = 0.35
 
 @export_group("영주 스킬 15 (3-1, 전부 임시 값. 지닌 피 값 · 재사용은 skills.csv)")
 ## 달 가리기: 반지름 · 초 (밤안개는 연기 값 smoke_radius · smoke_seconds)

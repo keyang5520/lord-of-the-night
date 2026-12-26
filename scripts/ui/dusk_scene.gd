@@ -293,24 +293,6 @@ func _lord_skills_panel() -> void:
 				_refresh())
 			rows.add_child(b)
 		_box.add_child(rows)
-	var memories: Array[Dictionary] = _run.memory_options()  # 피의 기억 (C-126): 마신 적의 기억 1장을 들고 나감 (5번 키, 한 전투에 한 번)
-	if not memories.is_empty():
-		_label("피의 기억 (전투마다 한 번 · 5번 키)", 16, Color(1.0, 0.75, 0.75))
-		var mem_row := HFlowContainer.new()
-		mem_row.name = "MemoryPick"
-		for entry: Dictionary in [{"id": "", "name": "", "card": "들고 나가지 않음"}] + memories:
-			var mb := Button.new()
-			mb.name = "Memory_" + (String(entry.id) if String(entry.id) != "" else "none")
-			mb.toggle_mode = true
-			mb.button_pressed = _run.memory_pick == String(entry.id)
-			mb.focus_mode = Control.FOCUS_NONE
-			mb.text = String(entry.card) if String(entry.id) == "" else "%s (%s)" % [String(entry.card), String(entry.name)]
-			var mem_id: String = String(entry.id)
-			mb.pressed.connect(func() -> void:
-				_run.set_memory_pick(mem_id)
-				_refresh())
-			mem_row.add_child(mb)
-		_box.add_child(mem_row)
 	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
 	var flow := HFlowContainer.new()
 	flow.name = "LordSkills"

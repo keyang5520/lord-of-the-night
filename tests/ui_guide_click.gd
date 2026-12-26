@@ -276,7 +276,7 @@ func _run() -> void:
 							await process_frame
 						var yard: Dictionary = guide._first_of("lumber_yard")
 						var sat: Array = t.book.sent_to(int(yard.uid)).map(func(q: Dictionary) -> String: return "Pick_%d" % int(q.id))
-						_check(sat.has(other) and guide.is_done("h_lumber"), "⑥ 둘째 줄 사람을 앉혀도 다음 단계로 (%s)" % [sat])
+						_check(sat.has(other), "⑥ 둘째 줄 사람을 앉혀도 됨 (두 자리를 채우거나 사람이 없으면 다음 단계로, C-306) (%s)" % [sat])
 					continue
 				if guide.holds_clock() and guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())

@@ -820,6 +820,17 @@ func _draw_tip(unit: DarkUnit, logic: DarkBattleLogic, d: float) -> void:
 	var line: String = scene.snatch_preview(unit)
 	var color: Color = DarkHud.RED if lit else DarkHud.SILVER
 	var u: float = DarkHud.U
+	if lit and scene.opening == null:  # 불빛 안의 적 (C-306): 크게 · 붉게 · 뛰는 고리로 위험을 알림
+		_foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
+		var wide: float = DarkHud.text_width(line, "m") + 20.0
+		var head: Vector2 = to_view(seat(unit)) / u
+		var top: float = head.y - 24.0 * d / u - 34.0
+		if top < 50.0:
+			top = head.y + 20.0 * d / u
+		var left: float = clampf(head.x - wide / 2.0, 4.0, size.x / u - wide - 4.0)
+		DarkHud.box(self, left, top, wide, 24, Color("5a1020"), DarkHud.RED)
+		DarkHud.text(self, Vector2(left + wide / 2.0, top + 4), line, Color("fff2cc"), "m", 0)
+		return
 	var w: float = maxf(DarkHud.text_width(line), DarkHud.text_width(unit.get_display_name())) + 16.0
 	var up: Vector2 = to_view(seat(unit)) / u
 	var x: float = clampf(up.x - w / 2.0, 4.0, size.x / u - w - 4.0)

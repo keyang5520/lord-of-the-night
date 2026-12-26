@@ -22,6 +22,10 @@ extends Resource
 @export var sun_damage_pct: int = 10
 ## 06:00 이후 귀환하면 그날 얻은 자원 손실 비율
 @export var dawn_loss_ratio: float = 0.3
+## 밤 지도 (C-306): 06:00을 넘겨 돌아오면 늦은 N분마다 손실이 더 커짐 · 가장 많이 잃는 비율. 먼 곳도 못 가게 막지 않고 벌로만
+@export var dawn_loss_step_minutes: int = 30
+@export var dawn_loss_step: float = 0.1
+@export var dawn_loss_max: float = 0.6
 
 @export_group("적")
 ## 수풀: N칸 걸을 때마다 조우 확률 (2026-12-04 순찰 적을 없애며 15% → 30%, 평균 약 13칸에 한 번)

@@ -10,6 +10,8 @@ signal closed
 signal changed
 ## 전용 아이템을 만듦 (C-264): 영지 화면이 이 창을 닫고 그 동료의 상태창을 엶
 signal made_exclusive(data: ExclusiveData)
+## 다 벼린 뒤 [착용 모습 보기] (C-306)
+signal show_exclusive(data: ExclusiveData)
 ## [일할 사람 앉히기] (C-281): 영지 화면이 이 창을 닫고 대장간 건물 창을 엶
 signal seat_wanted
 
@@ -32,6 +34,10 @@ const TABS: Array = [["gear", "무기 · 도구"], ["exclusive", "동료 전용"
 const GRADES: Array[String] = ["", "일반", "고급", "희귀", "유니크"]
 const GROUPS: Dictionary = {"melee": "근접 무기", "ranged": "원거리 무기", "magic": "마법 무기"}
 
+## 벼리는 장면 (C-306): 길이 (초) · 망치질 한 번 (초)
+const FORGE_SECONDS: float = 3.2
+const HIT_SECONDS: float = 0.64
+
 var tab: String = "gear"
 ## 고른 줄 (목록 순서)
 var index: int = 0
@@ -42,6 +48,11 @@ var _day_done: bool = false
 ## 방금 한 강화 · 속성 결과 한 줄 (다른 것을 고르면 지움)
 var _result: String = ""
 var _stage: Control
+## 벼리는 중인 전용 아이템 (null = 아님) · 흐른 초 · 큰 글 · 다 된 뒤 카드
+var _forge: ExclusiveData = null
+var _forge_t: float = 0.0
+var _forge_label: Label
+var _forge_card: PanelContainer
 var _tabs: Dictionary = {}
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
@@ -90,6 +101,10 @@ func _ready() -> void:
 	_stage.clip_contents = true
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_stage.draw.connect(_draw_stage)
+	_stage.gui_input.connect(func(event: InputEvent) -> void:
+		var click := event as InputEventMouseButton
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and forging() and _forge_card == null:
+			_skip_forge())
 	frame.add_child(_stage)
 	_build_list()
 	_orders = PanelContainer.new()
@@ -263,14 +278,17 @@ func _icon(e: Dictionary) -> Texture2D:
 
 # ── 만들기 ────────────────────────────────────────────
 
-## 큰 단추: 확인 창 없이 바로
+## 큰 단추: 확인 창 없이 바로. 전용 아이템은 벼리는 장면 (C-306)
 func act() -> void:
+	if forging():
+		return
 	var e: Dictionary = current()
 	if e.is_empty() or _day_done or String(e.reason) != "":
 		return
 	if e.has("ex"):
 		if _run.craft_exclusive(e.ex):
 			made_exclusive.emit(e.ex)
+			_start_forge(e.ex)
 		return
 	if e.has("g"):
 		_result = _run.enhance(int(e.g.uid))
@@ -280,6 +298,127 @@ func act() -> void:
 		_t.order_tool()
 	changed.emit()
 	refresh()
+
+
+## 벼리는 장면이 떠 있나 (다 된 뒤 카드까지)
+func forging() -> bool:
+	return _forge != null
+
+
+## 전용 아이템을 만들면 (C-306): 옆 창을 걷고 대장장이가 모루에서 두드림 → 다 되면 카드. 누르면 바로 끝까지
+func _start_forge(data: ExclusiveData) -> void:
+	_forge = data
+	_forge_t = 0.0
+	for panel: Control in _side_panels():
+		panel.visible = false
+	_forge_label = Label.new()
+	_forge_label.name = "ForgeLabel"
+	_forge_label.add_theme_font_size_override("font_size", 26)
+	_forge_label.add_theme_color_override("font_color", Color("ffe0a0"))
+	_forge_label.add_theme_color_override("font_outline_color", Color("2a1410"))
+	_forge_label.add_theme_constant_override("outline_size", 8)
+	_forge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_forge_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage.add_child(_forge_label)
+	_forge_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_forge_label.offset_top = 36.0
+	_tick_forge(0.0)
+
+
+func _side_panels() -> Array[Control]:
+	var list: Array[Control] = []
+	for child in _stage.get_children():
+		if child is Control and child != _forge_label and child != _forge_card:
+			list.append(child)
+	return list
+
+
+func _process(delta: float) -> void:
+	if _forge != null and _forge_card == null:
+		_tick_forge(delta)
+
+
+func _tick_forge(delta: float) -> void:
+	_forge_t += delta
+	var hits: int = int(_forge_t / HIT_SECONDS)
+	_forge_label.text = "%s 벼리는 중%s" % [BattleTypes.josa("「%s」" % _forge.display_name, "을", "를"), ".".repeat(1 + hits % 3)]
+	_stage.queue_redraw()
+	if _forge_t >= FORGE_SECONDS:
+		_end_forge()
+
+
+## 다 됨: 아이템 · 한 줄 · [확인] · [착용 모습 보기]
+func _end_forge() -> void:
+	_forge_t = FORGE_SECONDS
+	_forge_label.text = "완성!"
+	_forge_card = PanelContainer.new()
+	_forge_card.name = "ForgeDone"
+	_forge_card.add_theme_stylebox_override("panel", CozyTheme.window(16.0))
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	_forge_card.add_child(col)
+	var pic: TextureRect = _picture(_forge.icon(), 80)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(pic)
+	for entry: Array in [[_forge.display_name, 20], ["%s 몸에 지녔습니다" % BattleTypes.josa(_forge.owner_name, "이", "가"), 14], [_forge.effect, 13]]:
+		var line: Label = _label(col, String(entry[0]), int(entry[1]))
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.custom_minimum_size.x = 320
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 12)
+	col.add_child(row)
+	var data: ExclusiveData = _forge
+	row.add_child(_button("ForgeOk", "확인", _close_forge))
+	row.add_child(_button("ForgeShow", "착용 모습 보기", func() -> void: show_exclusive.emit(data)))
+	_stage.add_child(_forge_card)
+	_forge_card.reset_size()
+	_forge_card.position = (Vector2(_stage.size.x - _forge_card.size.x, _stage.size.y - _forge_card.size.y) / 2.0).round()
+	_stage.queue_redraw()
+
+
+## 장면을 끝까지 넘김 (이미 다 됐으면 카드를 닫음)
+func _skip_forge() -> void:
+	if _forge_card == null:
+		_end_forge()
+	else:
+		_close_forge()
+
+
+func _close_forge() -> void:
+	_forge_label.queue_free()
+	_forge_card.queue_free()
+	_forge_label = null
+	_forge_card = null
+	_forge = null
+	for panel: Control in _side_panels():
+		panel.visible = true
+	refresh()
+
+
+## 망치 · 불꽃 · 달아오른 아이템 (모루 위). 망치는 HIT_SECONDS마다 내려침
+func _draw_forge(origin: Vector2, dot: float) -> void:
+	var phase: float = fmod(_forge_t, HIT_SECONDS) / HIT_SECONDS
+	var up: float = 1.0 - clampf((phase - 0.45) / 0.2, 0.0, 1.0) if phase >= 0.45 else clampf(phase / 0.35, 0.0, 1.0)  # 들어 올림 → 내려침
+	var item: Vector2 = origin + (ITEM_AT + Vector2(8, 8)) * dot
+	var heat: float = 1.0 - _forge_t / FORGE_SECONDS
+	_stage.draw_circle(item, 13.0 * dot, Color(1.0, 0.45, 0.1, 0.10 + 0.16 * heat))
+	_stage.draw_circle(item, 8.0 * dot, Color(1.0, 0.65, 0.2, 0.12 + 0.22 * heat))
+	_stage.draw_texture_rect(_forge.icon(), Rect2(origin + ITEM_AT * dot, Vector2(16, 16) * dot), false, Color(1.0, 1.0, 1.0).lerp(Color(2.2, 1.0, 0.45), heat))
+	var hand: Vector2 = origin + Vector2(OWNER_X + 15.0, FEET_Y - 11.0) * dot  # 대장장이 손
+	_stage.draw_set_transform(hand, lerpf(0.15, -1.3, up), Vector2.ONE * dot)
+	_stage.draw_rect(Rect2(0, -1, 15, 2), Color("6b4226"))
+	_stage.draw_rect(Rect2(12, -5, 6, 10), Color("5a5f6e"))
+	_stage.draw_rect(Rect2(12, -5, 6, 2), Color("9aa2b5"))
+	_stage.draw_set_transform(Vector2.ZERO)
+	if phase >= 0.65 and _forge_card == null:  # 친 순간 튀는 불꽃
+		var k: float = (phase - 0.65) / 0.35
+		var hit: int = int(_forge_t / HIT_SECONDS)
+		for i in 12:
+			var a: float = -PI * (0.08 + 0.84 * fposmod(float(i) * 0.618 + float(hit) * 0.37, 1.0))
+			var far: float = (8.0 + float((i * 7 + hit * 3) % 11)) * k
+			var at: Vector2 = item + (Vector2(cos(a), sin(a)) * far + Vector2(0, 9.0 * k * k)) * dot
+			_stage.draw_rect(Rect2(at, Vector2.ONE * dot * (1.6 - k)), Color(1.0, 0.9 - 0.4 * k, 0.4, 1.0 - k))
 
 
 func add_element(element: String) -> void:
@@ -340,7 +479,8 @@ func _add_row(e: Dictionary, at: int) -> void:
 			row.accept_event()
 			if index != at:
 				select(at)
-			act())
+			if not e.has("ex"):  # 전용 아이템은 단추로만 (C-306)
+				act())
 	_rows.add_child(row)
 	var line := HBoxContainer.new()
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -576,7 +716,12 @@ func _ready_line(text: String) -> void:
 func _input(event: InputEvent) -> void:
 	if ConfirmBox.is_open() or event.is_echo():
 		return
-	if event.is_action_pressed("ui_cancel"):
+	if forging():  # 벼리는 중: Esc · Enter = 끝까지 → 카드 닫기
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_accept"):
+			_skip_forge()
+		elif not event is InputEventKey:
+			return
+	elif event.is_action_pressed("ui_cancel"):
 		close()
 	elif event.is_action_pressed("shop_tab"):
 		var shown: Array[String] = tabs_shown()
@@ -588,7 +733,8 @@ func _input(event: InputEvent) -> void:
 		step(1)
 		_show_row()
 	elif event.is_action_pressed("ui_accept"):
-		act()
+		if not current().has("ex"):  # 하나뿐인 전용 아이템은 단추로만 (Space · Enter에 저절로 만들어지지 않게, C-306)
+			act()
 	else:
 		return
 	if is_inside_tree():
@@ -616,15 +762,21 @@ func _draw_stage() -> void:
 	_stage.draw_rect(Rect2(Vector2.ZERO, s), Color("a8683c"))
 	var b: Dictionary = _t.smithy()
 	var owners: Array[Dictionary] = _t.book.seated(int(b.uid)) if not b.is_empty() else ([] as Array[Dictionary])
+	var origin_owner: Vector2 = origin
 	var back: Texture2D = PixelArt.texture("smithy", "forge" if not owners.is_empty() or not _t.orders.is_empty() else "forge_cold")  # 만드는 중이면 주인이 없어도 불 (C-281)
 	if back != null:
 		_stage.draw_texture_rect(back, Rect2(origin, back.get_size() * dot), false)
 	if not owners.is_empty():
 		var p: Dictionary = owners[0]
-		_draw_person(PixelArt.servant(int(p.id), String(p.get("gender", ""))), String(p.name), OWNER_X, origin, dot)
+		if _forge != null and _forge_card == null and fmod(_forge_t, HIT_SECONDS) / HIT_SECONDS > 0.6:  # 내려칠 때 몸도 한 칸 숙임
+			origin_owner.y += dot
+		_draw_person(PixelArt.servant(int(p.id), String(p.get("gender", ""))), String(p.name), OWNER_X, origin_owner, dot)
 	var overseer: String = String(b.get("assigned", ""))
 	if overseer != "":
 		_draw_person(PixelArt.overseer(overseer, _t.companions.get(overseer, {})), "%s · 감독" % _overseer_name(overseer), OVERSEER_X, origin, dot)
+	if _forge != null:
+		_draw_forge(origin, dot)
+		return
 	var e: Dictionary = current()
 	if not e.is_empty() and _icon(e) != null:
 		_stage.draw_texture_rect(_icon(e), Rect2(origin + ITEM_AT * dot, Vector2(16, 16) * dot), false)

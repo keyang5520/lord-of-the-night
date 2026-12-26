@@ -118,14 +118,36 @@ func _run() -> void:
 	_check(not scene._hud.depart_button.visible and not scene.departure_shown(), "18:00 전: 「출정 가능 ›」 없음 (C-253)")
 	scene._fast_to_dusk()
 	await _frames(3)
-	_check(scene._t.dusk_day == scene._t.day and not scene._day_done and not scene._report_box.visible and not ConfirmBox.is_open() and scene.gate_lit(), "18:00: 창 없이 갈림길 횃불이 켜짐 · 시계 그대로")
+	_check(scene._t.dusk_day == scene._t.day and not scene._day_done and not scene._report_box.visible and scene.gate_lit(), "18:00: 갈림길 횃불이 켜짐")
+	for i in 600:  # 첫 식사 한 줄이 먼저, 닫으면 물음
+		await process_frame
+		if gs.guide_busy():
+			gs.first_guide.clear()
+		if ConfirmBox.is_open():
+			break
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("출발을 준비할까요?") and _find_button(_cbox(), "파티 바꾸기 ›") != null, "18:00: 「출발을 준비할까요?」 · 여기서 파티도 바꿈 (C-306)")
+	await _frames(3)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("shot="):
+			root.get_texture().get_image().save_png(arg.trim_prefix("shot=") + "/depart_ask.png")
+	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
+	await _frames(3)
+	_check(not ConfirmBox.is_open() and not scene._leaving, "아니오 → 영지에 남음")
+	_check(scene._ask_at - scene._t.minute <= scene._t.rules.depart_ask_minutes and scene._ask_at > scene._t.minute, "다음 물음은 30분 뒤")
+	scene._minute = TerritoryHud.DAY_START + scene._ask_at + 1
+	await _frames(4)
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("출발을 준비할까요?"), "30분 뒤 다시 물음 (C-306)")
+	await _click(_find_button(_cbox(), "오늘은 그만 묻기").global_position + Vector2(10, 10))
+	scene._minute = TerritoryHud.DAY_START + scene._ask_at + 1
+	await _frames(4)
+	_check(not ConfirmBox.is_open(), "「오늘은 그만 묻기」 → 더 안 물음")
 	_check(gs.run.meal_night == 1 and scene._t.blood <= blood_before, "18:00 영주 식사 (나가지 않아도, 피 %d → %d)" % [blood_before, scene._t.blood])
 	var m0: float = scene._minute
 	await _frames(10)
 	_check(scene._minute > m0, "18:00 뒤에도 시계가 흐름 (%.1f → %.1f)" % [m0, scene._minute])
 	await _click(_portal_point(scene))
 	var text1: String = _all_text(_cbox())
-	_check(ConfirmBox.is_open() and text1.contains("사냥 맵으로 이동하시겠습니까?") and text1.contains("남은 밤 12시간"), "18:00 갈림길 → 「이동하시겠습니까?」 · 남은 밤 12시간 (%s)" % text1.strip_edges())
+	_check(ConfirmBox.is_open() and text1.contains("사냥 맵으로 이동하시겠습니까?") and text1.contains("남은 밤 1"), "저녁 갈림길 → 「이동하시겠습니까?」 · 남은 밤 (%s)" % text1.strip_edges())
 	_check(text1.contains("미라벨") and not text1.contains("볼크"), "첫 밤은 영주 혼자")
 	await _click(_find_button(_cbox(), "아니오").global_position + Vector2(10, 10))
 	print("[C-253 「출정 가능 ›」]")

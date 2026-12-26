@@ -114,7 +114,6 @@ func _check_state(run: RunState, when: String) -> void:
 	var weapon: Dictionary = run.equipped_gear("lord", "weapon")
 	var trinket: Dictionary = run.equipped_gear("lord", "accessory")
 	_check(not weapon.is_empty() and int(weapon.plus) == 1 and String(trinket.get("id", "")) == "ashen_fang_tooth", "무기 +1 · 장신구 송곳니 이빨")
-	_check(run.book_page_done("beast"), "피의 도감 짐승 쪽 완성 (기억 카드는 C-004: 송곳니는 기억 카드가 없음)")
 	_check(run.edict_set.battle == ["sharp_fangs"] and run.edict_set.home == ["stone_roads"] and run.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
 	# ④ 자원
 	var over: Array[String] = []

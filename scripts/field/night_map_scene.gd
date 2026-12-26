@@ -457,7 +457,11 @@ func _gui_input(event: InputEvent) -> void:
 			if at != "" and _night.can_move(at):
 				_first_pin(at)
 			_redraw()
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:  # 휠 = 확대 · 축소 (C-306)
+		_zoom_by(1 if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_WHEEL_UP else -1)
+		accept_event()
 	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		_close_instant()
 		if not _auto_path.is_empty():  # 자동 이동 중 클릭 = 다음 칸에서 멈춤 (C-174)
 			_auto_halt = true
 			return
@@ -475,6 +479,23 @@ func _gui_input(event: InputEvent) -> void:
 			_click_site(at)
 
 
+## 지도 확대 (+1) · 축소 (−1) 한 단계 (C-306: 마우스 휠 · 오른쪽 아래 + − 단추, M은 차례로 돎)
+func _zoom_by(way: int) -> void:
+	if _night == null or _leaving or _tour_on or _fly_to != "":
+		return
+	_zoom_step = clampi(_zoom_step - way, 0, ZOOMS.size() - 1)
+	_redraw()
+
+
+## 싸우지 않고 이긴 결과 창을 닫음 (C-306): [확인]을 안 눌러도 지도를 누르거나 귀환하면 저절로. 진 결과 창은 그대로
+func _close_instant() -> void:
+	if not _instant_open or _leaving:
+		return
+	var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+	if ok != null:
+		ok.pressed.emit()
+
+
 # ── 행동 ──────────────────────────────────────────────
 
 ## 자리 클릭 (C-085 · C-174): 지금 자리면 핀 창, 갈 수 있는 이웃이면 바로 한 칸 이동,
@@ -489,7 +510,7 @@ func _click_site(at: String) -> void:
 		return
 	if _night.can_move(at):
 		_preview_clear()
-		_ask_danger(at, _fly.bind(at))
+		_ask_late(at, _ask_danger.bind(at, _fly.bind(at)))
 		return
 	if at == _preview_to:
 		_auto_start()
@@ -573,12 +594,11 @@ func _show_preview() -> void:
 	var go := Button.new()
 	go.name = "AutoGo"
 	go.focus_mode = Control.FOCUS_NONE
-	if bool(pick.late):
-		go.text = "🌅 오늘 밤엔 너무 멀다"
-		go.disabled = true
-	else:
-		go.text = "출발 (%d칸 · %s 도착)" % [steps, _night.clock_text(_night.minutes + int(pick.minutes))]
-		go.pressed.connect(_auto_start)
+	if bool(pick.late) and int(pick.back) >= 0:  # 해 뜬 뒤에 돌아옴 (C-306): 막지 않고 벌만 알림
+		head.text += "\n🌅 해 뜬 뒤에 돌아옵니다\n" + _night.late_note(_night.minutes + int(pick.minutes) + int(pick.back))
+		head.add_theme_color_override("font_color", Color(1.0, 0.72, 0.6))
+	go.text = "%s (%d칸 · %s 도착)" % ["그래도 출발" if bool(pick.late) else "출발", steps, _night.clock_text(_night.minutes + int(pick.minutes))]
+	go.pressed.connect(_auto_start)
 	_pin_box.add_child(go)
 
 
@@ -587,7 +607,7 @@ func _auto_start(sure: bool = false) -> void:
 	if _preview_to == "" or _fly_to != "":
 		return
 	var pick: Dictionary = _preview_route()
-	if bool(pick.late) or (pick.path as Array).size() < 2:
+	if (pick.path as Array).size() < 2:
 		return
 	if not sure and _warns_at(_preview_to):  # 끝 칸이 위험한 무리 (C-266): 가운데 칸은 싸우기 전에 멈춤
 		_ask_danger(_preview_to, _auto_start.bind(true))
@@ -672,6 +692,20 @@ func _auto_continue(target: String) -> void:
 	_auto_start()
 
 
+## 해 뜬 뒤에 돌아오게 되는 자리 (C-306): 하룻밤에 한 번만 벌을 알리고 물음. 그 뒤로는 그대로 감
+var _late_ok: bool = false
+
+
+func _ask_late(at: String, then: Callable) -> void:
+	var home_at: int = _night.late_home_at(at)
+	if home_at < 0 or _late_ok or GameState.test_auto:
+		then.call()
+		return
+	ConfirmBox.ask("해 뜨기 전에 못 돌아옵니다. 그래도 가시겠습니까?", [_night.late_note(home_at), "늦을수록 더 잃습니다 (가장 많이 −%d%%)" % roundi(_night.rules.dawn_loss_max * 100)], func() -> void:
+		_late_ok = true
+		then.call())
+
+
 ## 살펴보기 (오른쪽 클릭): 오른쪽 창에 그 자리 정보와 「여기로 이동 (n분)」 · 핀치의 뇌물
 func _select(at: String) -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
@@ -694,15 +728,12 @@ func _select(at: String) -> void:
 	var far: Dictionary = {} if _night.can_move(at) else _night.auto_route(at)  # 먼 칸 = 자동 이동 (C-174)
 	if _night.can_move(at):
 		go.text = "여기로 이동 (%s → %s 도착)%s" % [NightMapLogic.duration_text(m), _night.clock_text(_night.minutes + m), " — 그림자 기습" if sneak_here else (" — 사냥 연쇄" if _night.chain_target(at) else "")]
-		go.pressed.connect(_ask_danger.bind(at, _fly.bind(at)))
-	elif int(far.get("minutes", -1)) >= 0 and not bool(far.late):
-		go.text = "출발 (%d칸 · %s 도착)" % [(far.path as Array).size() - 1, _night.clock_text(_night.minutes + int(far.minutes))]
+		go.pressed.connect(_ask_late.bind(at, _ask_danger.bind(at, _fly.bind(at))))
+	elif int(far.get("minutes", -1)) >= 0:
+		go.text = ("그래도 출발 (" if bool(far.late) else "출발 (") + "%d칸 · %s 도착)" % [(far.path as Array).size() - 1, _night.clock_text(_night.minutes + int(far.minutes))]
 		go.pressed.connect(func() -> void:
 			_preview_set(at, far)
 			_auto_start())
-	elif int(far.get("minutes", -1)) >= 0:
-		go.text = "갈 수 없음 (🌅 오늘 밤엔 너무 멀다)"
-		go.disabled = true
 	else:
 		go.text = "갈 수 없음 (%s)" % auto_block_text(at)
 		go.disabled = true
@@ -1023,7 +1054,7 @@ func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victor
 		return
 	var ok := Button.new()
 	ok.name = "InstantOk"
-	ok.text = "확인"
+	ok.text = "확인 (지도를 바로 눌러도 됩니다)"
 	ok.focus_mode = Control.FOCUS_NONE
 	ok.pressed.connect(func() -> void:
 		_instant_open = false
@@ -1083,6 +1114,7 @@ func _show_pin() -> void:
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
 	_pin_panel.visible = true
+	_show_here(options)
 	var head := Label.new()
 	head.name = "PinTitle"
 	head.text = _night.pin_title()
@@ -1108,20 +1140,50 @@ func _show_pin() -> void:
 			_pin_box.add_child(note)
 
 
+## 지금 자리의 큰 금색 단추 (C-306). 색은 안내 고리와 같은 금색
+const HERE_GOLD: Color = Color(1.0, 0.84, 0.42)
+const HERE_OPTIONS: Array[String] = ["search", "side_search", "inspect_box"]
+var _here_button: Button
+var _here_option: String = ""
+var _here_beat: Tween
+var _zoom_pair: Array[Button] = []
+
+
+func _show_here(options: Array[Dictionary]) -> void:
+	for option: Dictionary in options:
+		if HERE_OPTIONS.has(String(option.id)) and bool(option.enabled):
+			_here_option = String(option.id)
+			_here_button.text = String(option.label)
+			_here_button.visible = true
+			_here_button.modulate.a = 1.0
+			_here_beat = create_tween().set_loops()
+			_here_beat.tween_property(_here_button, "modulate:a", 0.6, 0.6)
+			_here_beat.tween_property(_here_button, "modulate:a", 1.0, 0.6)
+			return
+
+
+func _hide_here() -> void:
+	if _here_beat != null:
+		_here_beat.kill()
+		_here_beat = null
+	_here_button.visible = false
+
+
 ## 범례 (C-053): 아이콘 뜻은 _legend_icons, 여기는 선 · 빛의 뜻
 static func _legend() -> String:
 	var lines: PackedStringArray = []
-	lines.append("🌅 오늘 밤엔 너무 멂 · 주황 점선 = 해 뜨기 전 돌아올 수 있는 끝")
+	lines.append("주황 점선 = 해 뜨기 전 돌아올 수 있는 끝 (넘어가도 되지만 늦으면 전리품을 잃고 햇빛에 다침)")
 	lines.append("금색 길 = 지나온 길 · 모래색 길 = 아직 안 간 길 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지끼리 닿는 길 (빨간 고리)")
 	lines.append("원 = 띠 (성 둘레, 1띠 ~ 4띠) · 띠마다 익숙해지면 [자동]")
 	lines.append("핀 아래 해골 = 위험도 (없으면 싸우지 않고 이김 · 빨간 느낌표 = 위험, 질 가능성이 큼)")
-	lines.append("붉은 빛 + 왕관 = 싸울 수 있는 강한 몹 · 핵심부 (어두우면 잠김) · M 지도 확대 3단계")
+	lines.append("붉은 빛 + 왕관 = 싸울 수 있는 강한 몹 · 핵심부 (어두우면 잠김) · 마우스 휠 · M = 지도 확대 3단계")
 	lines.append(FAMILIAR_LEGEND)
 	return "\n".join(lines)
 
 
 func _clear_pin_box() -> void:
 	_pin_panel.visible = false
+	_hide_here()
 	for child in _pin_box.get_children():
 		_pin_box.remove_child(child)
 		child.queue_free()
@@ -2092,6 +2154,30 @@ func _build_ui() -> void:
 		_log_panel.visible = on
 		_toast.visible = not on)  # 기록 창이 열려 있으면 한 줄 알림은 숨김
 	add_child(_log_button)
+	for way: int in [1, -1]:  # 지도 확대 · 축소 단추 (C-306, 마우스 휠과 같음)
+		var zoom := Button.new()
+		zoom.name = "ZoomIn" if way > 0 else "ZoomOut"
+		zoom.text = "+" if way > 0 else "−"
+		zoom.add_theme_font_size_override("font_size", 20)
+		zoom.add_theme_stylebox_override("normal", MoonTheme.box(Color(MoonTheme.PARCH, 0.94), MoonTheme.SILVER, 2, 6))
+		zoom.tooltip_text = "지도 %s [마우스 휠 · M]" % ("확대" if way > 0 else "축소")
+		zoom.focus_mode = Control.FOCUS_NONE
+		zoom.custom_minimum_size = Vector2(36, 36)
+		zoom.pressed.connect(_zoom_by.bind(way))
+		add_child(zoom)
+		_zoom_pair.append(zoom)
+	# 눈에 띄는 큰 단추 (C-306): 서 있는 자리에서 할 일이 싸움이 아닐 때 (흔적을 살핀다 등) 지도 가운데에 금색으로
+	_here_button = Button.new()
+	_here_button.name = "HereAct"
+	_here_button.visible = false
+	_here_button.focus_mode = Control.FOCUS_NONE
+	_here_button.custom_minimum_size = Vector2(300, 54)
+	NightMapArt.set_font(_here_button, 20)
+	for look: Array in [["normal", MoonTheme.PARCH], ["hover", MoonTheme.BUTTON_ON], ["pressed", MoonTheme.BUTTON_ON]]:
+		_here_button.add_theme_stylebox_override(look[0], MoonTheme.box(look[1], HERE_GOLD, 3, 12))
+	_here_button.add_theme_color_override("font_color", HERE_GOLD)
+	_here_button.pressed.connect(func() -> void: _press_option(_here_option))
+	add_child(_here_button)
 	# 왼쪽 아래 구석 (늘): 영주 레벨 패 (C-144). 밤엔 상태창이 없어 누르면 아무것도 안 함
 	_level_badge = LordLevel.new()
 	_level_badge.mouse_default_cursor_shape = Control.CURSOR_ARROW
@@ -2125,6 +2211,9 @@ func _place_ui() -> void:
 	_log_panel.position = Vector2(map_rect.end.x - 16 - 548, map_rect.end.y - 90 - 330)
 	_menu_button.position = Vector2(map_rect.end.x - 10 - 36 - 42, map_rect.end.y - 10 - 36)
 	_log_button.position = Vector2(map_rect.end.x - 10 - 36, map_rect.end.y - 10 - 36)
+	for i in _zoom_pair.size():
+		_zoom_pair[i].position = Vector2(map_rect.end.x - 10 - 36 - 42 * (1 - i), map_rect.end.y - 10 - 36 - 42)
+	_here_button.position = Vector2(roundf((map_rect.size.x - 300.0) / 2.0), roundf(map_rect.size.y / 2.0) + 62.0)
 	_level_badge.position = Vector2(16, map_rect.end.y - 8 - 40)
 	_test_label.position = Vector2(map_rect.size.x / 2.0 - 150.0, 84)
 
@@ -2196,12 +2285,15 @@ func _small_button(parent: Node, node_name: String, on_press: Callable) -> Butto
 
 ## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
 func _go_home() -> void:
+	_close_instant()
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
 		return
 	var notes: Array[String] = ["도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
-	var left: int = _night.pins.values().filter(func(p: Variant) -> bool: return p is Dictionary and not bool(p.get("done", false)) and String(p.get("kind", "")) != "castle").size()
+	var left: int = _night.places_left()
 	if left > 0:
-		notes.append("안 간 곳 %d곳" % left)
+		notes.append("아직 갈 수 있는 곳 %d곳" % left)
+	if _night.home_late():
+		notes.append("🌅 " + _night.late_note(_night.minutes + _night.home_minutes()))
 	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now)
 
 

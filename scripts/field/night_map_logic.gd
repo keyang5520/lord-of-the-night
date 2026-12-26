@@ -555,6 +555,20 @@ func _open_base(site_id: String) -> void:
 		_note_familiar(realm, 2)
 
 
+## 지금 걸어가서 할 일이 남은 자리 수 (C-306, 귀환 확인 창): 보이고 · 길이 이어지고 · 막히거나 잠기지 않은 핀만
+func places_left() -> int:
+	var count: int = 0
+	for id: String in pins:
+		var pin: Dictionary = pin_at(id)
+		if pin.is_empty() or String(pin.get("kind", "")) == "castle" or id == site or not site_visible(id) or _auto_block(id) != "":
+			continue
+		if String(pin.kind) in ["boss", "core"] and strong_lock_reason(id) != "":
+			continue
+		if can_move(id) or int(auto_route(id).minutes) >= 0:
+			count += 1
+	return count
+
+
 ## 해 뜨기 전 돌아올 수 있나 (C-053 범위 원 · C-118 돌아오는 길은 절반): 지금 + 가는 시간 + 거기서 돌아오는 시간 ≤ 밤 길이
 func reachable(to: String) -> bool:
 	if int((_home_paths().dist as Dictionary).get(to, -1)) == 0:  # 성 · 열린 거점
@@ -583,8 +597,7 @@ func move_block_reason(to: String) -> String:
 	if not site_visible(to):
 		return "안개 너머 — 가 본 자리 옆까지만 보임"
 	if step_minutes(to) < 0 and two_step_mid(to) != "":  # 마차 두 칸 (C-112 ③)
-		var back: int = home_after(to)
-		return "" if back >= 0 and minutes + two_step_minutes(to) + back <= night_length else "🌅 오늘 밤엔 너무 멀다"
+		return ""
 	if step_minutes(to) < 0:
 		var roads: Array[Dictionary] = _roads_between(site, to)
 		if roads.is_empty():
@@ -592,9 +605,38 @@ func move_block_reason(to: String) -> String:
 		if sus.blocked_road == _road_key(site, to):
 			return CROSS_LINE
 		return "문지기가 길을 막고 있다 — 쓰러뜨려야 지나갈 수 있다"
-	if not reachable(to):
-		return "🌅 오늘 밤엔 너무 멀다"
-	return ""
+	return ""  # 해 뜨기 전에 못 돌아와도 갈 수 있음 (C-306): 화면이 late_note로 벌을 알림
+
+
+## 거기까지 갔다 오면 해 뜬 뒤인가 (C-306): 성에 닿는 분 (밤 시작부터). 해 뜨기 전이면 -1. go · back이 없으면 옆 칸 기준
+func late_home_at(to: String, go: int = -1, back: int = -1) -> int:
+	if int((_home_paths().dist as Dictionary).get(to, -1)) == 0:
+		return -1
+	if go < 0:
+		go = step_minutes(to) if step_minutes(to) >= 0 else two_step_minutes(to)
+	if back < 0:
+		back = home_after(to)
+	if go < 0 or back < 0:
+		return -1
+	var at: int = minutes + go + back
+	return at if at > night_length else -1
+
+
+## 해 뜬 뒤 돌아오면 잃는 전리품 비율 (0 = 제때). at = 성에 닿는 분, 없으면 지금
+func dawn_loss(at: int = -1) -> float:
+	if at < 0:
+		at = minutes
+	if at < night_length:
+		return 0.0
+	if not oath_story:
+		return rules.dawn_loss_ratio
+	return minf(rules.dawn_loss_ratio + floorf(float(at - night_length) / rules.dawn_loss_step_minutes) * rules.dawn_loss_step, rules.dawn_loss_max)
+
+
+## 경고 한 줄: 「07:10에야 돌아옵니다 · 전리품 −50% · 햇빛에 HP −80%」
+func late_note(at: int) -> String:
+	var burn: int = mini(_sun_ticks_at(at) * rules.sun_damage_pct, 100)
+	return "성에 %s 도착 · 전리품 −%d%%%s" % [clock_text(at), roundi(dawn_loss(at) * 100), " · 햇빛에 영주 HP −%d%%" % burn if burn > 0 else ""]
 
 
 ## 마차 두 칸 (C-112 ③): 마구간이 있으면 이웃의 이웃으로 한 번에. 가운데 칸은 그냥 지나감 (핀 · 작은 일 · 움직이는 핀 없음).
@@ -1136,6 +1178,8 @@ func hover_lines(site_id: String) -> PackedStringArray:
 	elif can_move(site_id):
 		var m: int = step_minutes(site_id) if step_minutes(site_id) >= 0 else two_step_minutes(site_id)
 		lines.append("%s → %s 도착" % [duration_text(m), clock_text(minutes + m)])
+		if late_home_at(site_id) >= 0:
+			lines.append("🌅 해 뜬 뒤에 돌아옴: " + late_note(late_home_at(site_id)))
 	else:
 		var far: Dictionary = auto_route(site_id) if move_block_reason(site_id).begins_with("먼 자리") else {}  # 먼 칸 = 자동 이동 (C-174)
 		if int(far.get("minutes", -1)) >= 0:
@@ -1229,6 +1273,8 @@ func pin_tooltip(site_id: String) -> String:
 		var why: String = move_block_reason(site_id)
 		if why != "":
 			lines.append(why)
+		elif late_home_at(site_id) >= 0:  # C-306: 막지 않고 늦는 시각 · 벌만
+			lines.append("🌅 해 뜬 뒤에 돌아옴: " + late_note(late_home_at(site_id)))
 	if site_realm(site_id) != "":
 		lines.append("%s · %s" % [String(NightMapData.REALMS[site_realm(site_id)].name), kind_text(site_id)])
 	var note: String = site_rule_note(site_id)
@@ -2999,7 +3045,7 @@ func _arrive(to: String, m: int, text: String, home: bool = false) -> String:
 	_move_caravans()
 	if home:
 		returned = true
-		text = ("성으로 돌아왔다." if to == _castle() else "%s의 포탈로 성에 돌아왔다." % String(map.site(to).name)) + (" (새벽 손실 %d%%)" % roundi(rules.dawn_loss_ratio * 100) if is_dawn() else "")
+		text = ("성으로 돌아왔다." if to == _castle() else "%s의 포탈로 성에 돌아왔다." % String(map.site(to).name)) + (" (새벽 손실 %d%%)" % roundi(dawn_loss() * 100) if is_dawn() else "")
 	else:
 		_move_wolfpack()
 	message.emit(text)

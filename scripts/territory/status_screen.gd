@@ -284,6 +284,8 @@ func _fill_info() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_right.add_child(spacer)
+	if not is_lord() and run.blood_heal_cost(unit_id) > 0:  # 피로 치료하기 (C-306)
+		_right.add_child(heal_button(run, unit_id, func() -> void: scene._refresh()))
 	if not is_lord():  # 「◂ 목록으로」: 온 곳으로 — 카드 창 (C-275) 또는 사람 큰 창의 같은 탭 · 같은 사람 (C-238)
 		var back := Button.new()
 		back.name = "BackToPeople"
@@ -435,6 +437,7 @@ func _fill_own() -> void:
 	_label_in(words, data.effect, BODY, Color.WHITE)
 	var state: String = "끼고 있음 · 효과는 저절로 나요"
 	if not run.exclusive_made(data.owner):
+		_label_in(words, "아직 안 만들었어요 (지금은 효과 없음)", BODY, Color(1.0, 0.6, 0.5)).name = "OwnMissing"
 		state = "대장간에서 만들 수 있어요 (%s 1, %s)" % [data.core, TerritoryLogic.cost_text(data.cost)] if run.exclusives.has(data.owner) \
 				else "아직 없음 · 핵심 재료 「%s」: %s" % [data.core, data.core_from]
 	_label_in(words, state, TAG, Color(1, 1, 1, 0.7))
@@ -850,6 +853,25 @@ func _pick_box(hint: String) -> VBoxContainer:
 	else:
 		_label_in(box, hint, BODY, Color(1, 1, 1, 0.6))
 	return box
+
+
+## 「피로 치료하기 · 피 15」 (C-306, 상태창 · 파티 카드가 같이 씀): 부상 · 상처가 그 자리에서 다 나음. 피가 모자라면 못 누름
+static func heal_button(p_run: RunState, id: String, after: Callable) -> Button:
+	var cost: int = p_run.blood_heal_cost(id)
+	var have: int = p_run.territory.blood if p_run.territory != null else p_run.blood
+	var b := Button.new()
+	b.name = "BloodHeal"
+	b.focus_mode = Control.FOCUS_NONE
+	b.text = "피로 치료 · 피 %d" % cost
+	b.tooltip_text = "미라벨이 창고의 피로 상처를 아물게 해요. 바로 나아서 오늘 밤 나갈 수 있어요. (가진 피 %d)" % have
+	b.disabled = have < cost
+	b.custom_minimum_size = Vector2(0, 30)
+	b.add_theme_font_size_override("font_size", 13)
+	CozyTheme.style_button(b, CozyTheme.PINK, 4.0)
+	b.pressed.connect(func() -> void:
+		if p_run.blood_heal(id):
+			after.call())
+	return b
 
 
 func _act_button(text: String) -> Button:

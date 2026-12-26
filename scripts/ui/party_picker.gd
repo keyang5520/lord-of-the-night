@@ -117,6 +117,7 @@ func build() -> void:
 		none.name = "PartyEmpty"
 		_note("동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", Color(1, 1, 1, 0.6))
 	else:
+		_heal_rows()
 		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
 		var grid := GridContainer.new()
 		grid.name = "PartyCards"
@@ -130,6 +131,29 @@ func build() -> void:
 		for h: Dictionary in run.hunter_list:
 			grid.add_child(_card(String(h.id), shown.has(String(h.id)), level > 0 or bram != ""))
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
+
+
+## 다친 동료마다 「브람 · 부상 2일 [피로 치료 · 피 30]」 (C-306): 카드보다 위라 굴리지 않아도 보임
+func _heal_rows() -> void:
+	for h: Dictionary in run.hunter_list:
+		var id: String = String(h.id)
+		if run.blood_heal_cost(id) <= 0:
+			continue
+		var row := HBoxContainer.new()
+		row.name = "HealRow_" + id
+		row.add_theme_constant_override("separation", 10)
+		var who := Label.new()
+		who.text = "%s · %s" % [String(h.name), "부상 %d일" % int(run.injury_days[id]) if run.injury_days.has(id) else "다침 (HP %d%%로 시작)" % run.wound_start_pct(id)]
+		who.add_theme_font_size_override("font_size", 14)
+		who.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45)))
+		row.add_child(who)
+		var heal: Button = StatusScreen.heal_button(run, id, func() -> void:
+			changed.emit()
+			if is_inside_tree() and not is_queued_for_deletion():
+				build.call_deferred())
+		heal.custom_minimum_size.x = 150
+		row.add_child(heal)
+		add_child(row)
 
 
 ## 동료 카드 + 아래 한 줄 상태

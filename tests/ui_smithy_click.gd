@@ -245,8 +245,16 @@ func _run() -> void:
 	_check(not (_find("SmithySeat") as Button).visible and not (_find("SmithyAction") as Button).disabled, "앉히고 다시 열면 만들 수 있음")
 	await _snap("exclusive")
 	await _key(KEY_ENTER)
-	await create_timer(0.3).timeout
-	_check(not _up() and run.exclusive_made("h_bram") and s._lord_menu.status.is_visible_in_tree() and s._lord_menu.status.unit_id == String(bram.id), "Enter로 만들면 창이 닫히고 브람의 상태창")
+	_check(not run.exclusive_made("h_bram"), "전용 아이템은 Enter로 저절로 안 만들어짐 (C-306)")
+	await _press("SmithyAction")
+	_check(run.exclusive_made("h_bram") and _up() and s._smithy_screen.forging(), "[만들기] → 창은 그대로 · 벼리는 장면 (C-306)")
+	await create_timer(1.3).timeout
+	await _snap("forge")
+	await create_timer(2.4).timeout
+	_check(_find("ForgeDone") != null and not s._lord_menu.status.is_visible_in_tree(), "다 되면 완성 카드 (상태창은 저절로 안 열림)")
+	await _snap("forge_done")
+	await _press("ForgeOk")
+	_check(_up() and not s._smithy_screen.forging() and (_find("SmithyList") as Control).visible, "[확인] → 대장간 목록으로")
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

@@ -30,7 +30,7 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 			continue
 		if is_instance_valid(scene._talk):
 			if scene._talk.name == "LedgerTalk" and not _talks.has("LedgerTalk"):  # 「업그레이드」 고리가 남은 채 대화창이 겹침 (C-270)
-				_check(gs.first_guide.ringing() and gs.first_guide.covered(), "「장부에 오르기」 대화 동안 안내 고리가 가려짐")
+				_check(not gs.first_guide.ringing() or gs.first_guide.covered(), "「장부에 오르기」 대화 동안 안내 고리가 가려짐")
 			_talks.append(scene._talk.name)
 			while is_instance_valid(scene._talk):
 				await _click(Vector2(576, 560))
@@ -171,14 +171,24 @@ func _run() -> void:
 	_check(not _talks.has("LedgerTalk") and not t.audit.ledger_told, "1일엔 장부 이야기 없음")
 	await _frames_n(3)
 	var said: String = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
-	_check(said.contains("갈림길") and scene._speed == 1, "끝나면 갈림길로 · 1배속으로 되돌림")
+	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길") and scene._speed == 1, "18:00 전에는 나가라고 안 함 · 1배속으로 되돌림 (C-306)")
 	await _close_dialogs(gs)
-	_check(gs.first_guide.ringing(), "갈림길 고리")
+	_check(not guide._leading_to_gate(), "갈림길 고리 없음")
 	await _snap("1_gate")
 	_check(gs.run.opening.current(false).id == "p_depart", "서장 1장 끝 (%s)" % gs.run.opening.current(false).id)
 	print("[2일 낮]")
 	gs.first_guide.clear()
 	scene._fast_to_dusk()
+	for i in 600:
+		await process_frame
+		if gs.guide_busy():
+			await _close_dialogs(gs)
+		if ConfirmBox.is_open():
+			break
+	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and ConfirmBox.current.no_button.text == "출발한다" and not scene.can_skip_to_dawn(), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
+	await _snap("1_depart")
+	ConfirmBox.current._on_no = Callable()
+	ConfirmBox.close_any()
 	print("  해 질 녘 나무 %d · 빵 %d · 굶음 %d" % [t.wood, t.logistics.stock("food"), t.kitchen.missed])
 	Engine.time_scale = 1.0
 	scene._leave_by_gate(false)
@@ -222,7 +232,7 @@ func _run() -> void:
 			break
 		await process_frame
 	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
-	_check(said.contains("갈림길"), "2일 할 일이 끝나면 갈림길로 (%s)" % said.left(40))
+	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길"), "2일 할 일이 끝나도 18:00 전에는 나가라고 안 함 (%s)" % said.left(40))
 	await _close_dialogs(gs)
 	await _frames_n(40)
 	_check(gs.run.field_flags.has(NightMapLogic.READY_FLAG), "송곳니 굴이 열림")
@@ -246,9 +256,9 @@ func _run() -> void:
 		if gs.guide_busy():
 			said = " ".join(gs.first_guide._dialog._lines)
 			await _close_dialogs(gs)
-			if said.contains("서랍"):
+			if said.contains("왼쪽 위"):
 				break
-	_check(said.contains("서랍"), "세바스: 서랍의 카드 → 빈 칸 (%s)" % said.left(60))
+	_check(said.contains("왼쪽 위") and scene._lord_menu.window.visible and scene._lord_menu.current == "edicts", "세바스: 칙령이 있는 곳 → 칙령 창을 같이 엶 (C-306) (%s)" % said.left(60))
 	var path: Array[String] = []
 	for i in 6:
 		await create_timer(0.5).timeout
@@ -259,6 +269,10 @@ func _run() -> void:
 		await _snap("3_edict_%d" % i)
 		await _click(r.get_center())
 	_check(gs.run.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
+	await create_timer(0.8).timeout
+	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
+	_check(said.contains("한 칸 넓히기") and said.contains("승급"), "끼우면 늘리는 법 (C-306) (%s)" % said.left(40))
+	await _close_dialogs(gs)
 	await create_timer(0.8).timeout
 	_check(gs.run.opening.is_done("p_edict") and not gs.first_guide.ringing(), "끼우면 단계 끝 · 고리 사라짐")
 	print("[3일 낮: 뿌릴 땅]")
