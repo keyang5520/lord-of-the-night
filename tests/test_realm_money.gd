@@ -121,6 +121,11 @@ func _new_game() -> void:
 	_check(run.oath_story and run.territory.realm_money, "새 이야기: 영지 살림이 켜짐")
 	_check(run.territory.audit.taste != AuditLogic.TASTES[AuditLogic.TASTES.size() - 1], "새 이야기: 감찰 취향에 「세금」이 없음 (%s)" % run.territory.audit.taste)
 	_check(run.territory.wood == run.territory.rules.oath_start_wood, "새 이야기: 시작 나무 %d" % run.territory.wood)
+	var first: Dictionary = run.territory.book.people[0]  # 1일 새벽에는 지난밤이 없음: 밤 근무 · 수면 정산을 안 함
+	var fed: int = int(first.satiety)
+	var mood: int = run.territory.book.mood(first)
+	var dawn: Array[String] = run.territory.start_day()
+	_check(not dawn.any(func(l: String) -> bool: return l.contains("바닥에서")) and int(first.satiety) == fed and run.territory.book.mood(first) == mood, "새 이야기 1일 06:00: 지난밤 수면 정산 없음 (포만 %d · 기분 %d 그대로)" % [fed, mood])
 	run.territory.realm_money = false  # 고치기 전의 저장
 	var back: RunState = RunState.from_dict(run.plan, run.to_dict())
 	_check(back.oath_story and back.territory.realm_money, "꺼진 채 저장된 새 이야기: 불러오면 켜짐")

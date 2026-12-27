@@ -274,6 +274,7 @@ func start() -> void:
 		territory = TerritoryLogic.new(load(plan.territory_map), load("res://data/territory/rules.tres"))
 		territory.rng.randomize()
 		territory.day = 1
+		territory.slept_day = territory.day  # 새 런의 1일 새벽에는 지난밤이 없음 (밤 근무 · 수면 정산을 건너뜀)
 		territory.first_days = true  # 처음 3일 잠금 (C-020)
 		territory.realm_money = oath_story  # 새 이야기의 영지 살림 (C-308)
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)

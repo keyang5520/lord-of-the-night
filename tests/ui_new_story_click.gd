@@ -176,6 +176,35 @@ func _run() -> void:
 	_check(not guide._leading_to_gate(), "갈림길 고리 없음")
 	await _snap("1_gate")
 	_check(gs.run.opening.current(false).id == "p_depart", "서장 1장 끝 (%s)" % gs.run.opening.current(false).id)
+	# 낮 할 일을 다 한 뒤: 시계 옆 [해 질 녘까지 ▶▶] → 감아서 18:00에 멈춤 (저절로 나가지 않음)
+	await _frames_n(3)
+	var dusk_skip: Button = scene._hud.dusk_button
+	var from_minute: int = t.minute
+	_check(dusk_skip.is_visible_in_tree() and not dusk_skip.disabled and not scene._hud.dawn_button.visible and from_minute < t.rules.dusk_minute, "안내가 끝나면 [해 질 녘까지 ▶▶] (%02d:%02d)" % [6 + from_minute / 60, from_minute % 60])
+	await _click(dusk_skip.global_position + dusk_skip.size / 2.0)
+	_check(ConfirmBox.is_open() and not scene._to_dusk, "누르면 확인 창")
+	await _click(ConfirmBox.current.yes_button.global_position + ConfirmBox.current.yes_button.size / 2.0)
+	await _frames_n(2)
+	_check(scene._to_dusk and dusk_skip.disabled and scene._speed == 1, "[예] → 넘기는 중")
+	scene._show_portal()  # 창이 뜨면 (낮 사건 · 갈림길 …) 거기서 멈춤 → 닫으면 다시 누를 수 있음
+	await _frames_n(2)
+	var stopped_at: int = t.minute
+	_check(not scene._to_dusk and stopped_at < t.rules.dusk_minute, "창이 뜨면 감기를 멈춤 (%02d:%02d)" % [6 + stopped_at / 60, stopped_at % 60])
+	ConfirmBox.close_any()
+	await _frames_n(2)
+	_check(dusk_skip.is_visible_in_tree() and not dusk_skip.disabled, "창을 닫으면 다시 누를 수 있음")
+	scene._start_dusk_skip()
+	var mid_seen: bool = false
+	for i in 900:
+		await process_frame
+		if scene._to_dusk and t.minute > stopped_at + 30 and t.minute < t.rules.dusk_minute:
+			mid_seen = true
+		if t.dusk_day == t.day:
+			break
+	_check(mid_seen and t.dusk_day == t.day and t.minute == t.rules.dusk_minute and not scene._to_dusk and not scene._day_done and not scene._leaving and not scene._portal_after_report,
+		"감아서 18:00에 멈춤 · 저절로 나가지 않음 (%02d:%02d · 사이 시각을 거침 %s)" % [6 + t.minute / 60, t.minute % 60, mid_seen])
+	await _frames_n(2)
+	_check(not dusk_skip.visible, "18:00 뒤에는 버튼 없음")
 	print("[2일 낮]")
 	gs.first_guide.clear()
 	scene._fast_to_dusk()
@@ -205,6 +234,7 @@ func _run() -> void:
 	scene._leave_by_gate(false)
 	await _frames_n(12)  # 밤 지도 (전투는 ui_oath_click이 봄): 서약까지 끝낸 것으로 하고 귀환
 	await _close_dialogs(gs)
+	_check(current_scene.goal_site() == "w_t1" and String(current_scene.quest_rows()[0].at) == "w_t1", "1일 밤 출발 직후: 오늘의 목표 고리 · 할 일 ★ 줄이 서 1칸 늑대를 가리킴 (%s)" % current_scene.goal_site())
 	for flag: String in ["opening:p_wolves", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3", "opening:p_howl", "seen:p_howl"]:
 		gs.night_map.flags[flag] = true
 	gs.run.opening.tick({"night": gs.night_map})

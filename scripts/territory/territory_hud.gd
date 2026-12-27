@@ -112,6 +112,7 @@ var _blink: float = 0.0
 var crest: Button
 ## [새벽까지 ▶▶] (C-068): 18:00 ~ 06:00 영지에 있는 동안
 var dawn_button: Button
+var dusk_button: Button
 
 
 func _init(p_scene: Node) -> void:
@@ -264,6 +265,16 @@ func build_top(parent: Container) -> void:
 	dawn_button.visible = false
 	dawn_button.pressed.connect(func() -> void: scene.ask_skip_to_dawn())
 	line1.add_child(dawn_button)
+	dusk_button = Button.new()  # 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때만 (새벽까지 ▶▶와 같은 자리 · 같이 보이지 않음)
+	dusk_button.name = "DuskSkip"
+	dusk_button.text = "해 질 녘까지 ▶▶"
+	dusk_button.tooltip_text = "18:00까지 빨리 감기 (도중에 일이 생기면 멈춤 · 출발은 18:00에 물음)"
+	dusk_button.focus_mode = Control.FOCUS_NONE
+	CozyTheme.style_button(dusk_button, CozyTheme.LILAC, 3.0)
+	dusk_button.add_theme_font_size_override("font_size", 11)
+	dusk_button.visible = false
+	dusk_button.pressed.connect(func() -> void: scene.ask_skip_to_dusk())
+	line1.add_child(dusk_button)
 	var menu_small := _icon_button("menu-2", "메뉴 [Esc]: 저장 · 불러오기 · 설정 · 나가기")
 	menu_small.name = "MenuButton"
 	menu_small.pressed.connect(open_menu)
@@ -687,6 +698,11 @@ func work_text(clock: float) -> String:
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
 	var minute: int = int(scene._minute)
+	var to_dusk: bool = scene._to_dusk or scene.can_skip_to_dusk()  # 창 · 안내가 뜨고 닫힐 때 바로 따라가게 매 프레임
+	if to_dusk != dusk_button.visible or scene._to_dusk != dusk_button.disabled:
+		dusk_button.visible = to_dusk
+		dusk_button.disabled = scene._to_dusk
+		dusk_button.text = "넘기는 중 ▶▶" if scene._to_dusk else "해 질 녘까지 ▶▶"
 	var depart: bool = scene.departure_shown() and not scene._to_dawn and not scene._leaving
 	if depart != depart_button.visible:  # 「출정 가능 ›」 (C-253): 새로 보일 때 한 번 밝게 3번 깜빡임
 		depart_button.visible = depart

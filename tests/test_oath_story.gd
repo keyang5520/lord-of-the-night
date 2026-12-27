@@ -191,11 +191,13 @@ func _night() -> void:
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))
+	_check(run.quests.main_site(night.flags) == "w_t1", "할 일 ★ 줄 · 오늘의 목표 자리: 늑대는 서 1칸 (%s)" % run.quests.main_site(night.flags))
 	for at: String in ["w_t1", "w_t2"]:
 		_go(night, at)
 		_solo(run, asks[-1], at)
 		_win(night, run)
 	night.move_to("w_t3")
+	_check(run.quests.main_site(night.flags) == "w_t3", "우두머리 뒤: 큰 발자국은 서 3칸 (%s)" % run.quests.main_site(night.flags))
 	night.act("search")
 	_check(_known(run).is_empty(), "우두머리를 이겨도 새 스킬을 안 줌")
 	_go(night, "w_t4")
@@ -214,6 +216,7 @@ func _night() -> void:
 	_check(run.exclusives.get("h_brann", "") == "core" and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "브란의 전용 재료 · 그 밤부터 함께 %s" % [night.party_ids])
 	_check(_reload(run).prologue_mates().size() == 1 and String(night.pin_here().get("kind", "")) != "breath", "저장 · 불러와도 동행 · 아직 숨 고르기 자리 없음")
 	_check(run.opening.is_done("p_howl") and String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
+	_check(run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE and not night.map.site(OpeningQuest.HOME_SITE).is_empty(), "귀환 단계의 자리는 성 (%s)" % run.quests.main_site(night.flags))
 	_check(night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE and night.strong_lock_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "송곳니 굴: 「%s」" % night.move_block_reason("w_t5"))
 	run.opening.tick({"returned": true})
 	_check(run.opening.is_done("p_return1") and not run.opening.is_done("p_depart2") and String(run.opening.current(false).id) == "p_canteen", "귀환 → 다음은 2일 낮 식당 (4장 단계는 아직)")
@@ -319,7 +322,7 @@ func _late_first_night() -> void:
 	_check(String(run.opening.current(false).id) == "p_farm", "다음은 농사 연구 (%s)" % run.opening.current(false).id)
 	t.research.current = "farming"
 	run.opening.tick()
-	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK) and run.opening.number("p_wolves") == 7,
+	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK_OATH) and run.opening.number("p_wolves") == 7,
 		"낮 단계를 다 하면 줄은 남은 밤 단계 (%s)" % run.opening.line(false))
 	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_depart2"), "낮에는 밤 단계가 안 끝남")
 	var run2: RunState = _reload(run)

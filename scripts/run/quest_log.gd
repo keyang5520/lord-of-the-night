@@ -259,6 +259,8 @@ const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4
 const OATH_SITES: Dictionary = {"c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
 
 func main_site(nf: Dictionary = {}) -> String:
+	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
+		return run().opening.night_site()
 	if _oath() and stage(nf) >= 2:
 		return String(OATH_SITES.get(String(main_now(nf, true).get("id", "")), ""))
 	return String(MAIN_SITES.get(String(current_sub(nf).get("id", "")), ""))

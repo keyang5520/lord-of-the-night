@@ -141,6 +141,8 @@ var _portal_box: PanelContainer
 var _portal_after_report: bool = false
 ## C-068: 새벽까지 빨리 감는 중 · 광장 축제 연출 (떠 있는 동안 시계 멈춤) · 22:00 「쉬시겠습니까?」 안내를 봤나
 var _to_dawn: bool = false
+## 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때 [해 질 녘까지 ▶▶]로 감는 중 (18:00 · 창이 뜨면 멈춤). 저장 안 함
+var _to_dusk: bool = false
 ## 나갈 시간 표시 (C-253): 18:00 순서 (식사 → 감찰 → 축제)가 도는 중 · 횃불 화르륵 시작 (_people._time 기준) · 지금 보이는지. 저장 안 함
 var _dusk_busy: bool = false
 var _gate_flare_at: float = -10.0
@@ -319,7 +321,7 @@ func _update_chatter(delta: float) -> void:
 		b.left -= delta
 	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and (b.has("key") or not _t.book.by_id(int(b.pid)).is_empty()))
 	var asleep: bool = _t.minute >= _t.work_end() and not _t.life.evening()  # 근무가 끝나 모두 잠 (C-068)
-	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _guide.holds_clock()
+	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and not _to_dusk and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _guide.holds_clock()
 	if not running:
 		_t.book.shout_queue.clear()  # 빨리 감기 · 창이 떠 있는 동안 스스로 앉은 말은 버림
 		return
@@ -371,8 +373,11 @@ func _process(delta: float) -> void:
 	_bell.tick(delta, _grid)
 	if not RunState.named_only() and not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
 		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
+	if _to_dusk and not can_skip_to_dusk():  # 18:00이 됐거나 창 · 안내가 뜸 (낮 사건 · 넘침 …): 감기를 멈춤. 버튼은 다시 누를 수 있음
+		_to_dusk = false
+		_refresh()
 	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
-		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn else 1.0)  # 낮 1초 = 1.5분 (C-118)
+		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn or _to_dusk else 1.0)  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
 		_first_day_moments()
 		_check_reasons()  # 기침 · 방어 권유 · 유품 (C-138)
@@ -1210,7 +1215,10 @@ func _opening_replay() -> void:
 	if cur.is_empty() or not GameState.guide_is_on() or String(cur.sebas) == "":
 		return
 	if bool(cur.get("night", false)) and not gate_lit():  # 18:00 전: 나가라고 하지 않음 (C-306)
-		GameState.first_guide.say(["아직 해가 높습니다. 18:00이 되면 제가 여쭙겠습니다. 그때까지는 영지를 돌보시지요."] as Array[String])
+		var wait_lines: Array[String] = ["아직 해가 높습니다. 18:00이 되면 제가 여쭙겠습니다. 그때까지는 영지를 돌보시지요."]
+		if _run.oath_story:  # 새 이야기: 시계 옆 버튼으로 넘길 수 있음 (can_skip_to_dusk)
+			wait_lines.append("더 볼일이 없으시면 시계 옆 [해 질 녘까지 ▶▶]를 누르십시오.")
+		GameState.first_guide.say(wait_lines)
 		return
 	if String(cur.id) == "p_depart":  # 밤으로 가는 곳: 갈림길을 화면에 보여 주고 고리
 		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
@@ -1772,6 +1780,7 @@ func must_depart() -> bool:
 ## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 갈림길 횃불이 켜짐
 func _dusk() -> void:
 	_t.dusk_day = _t.day
+	_to_dusk = false
 	_dusk_busy = true
 	_run.dusk_meal()
 	var meal: Dictionary = _run.last_meal
@@ -2711,6 +2720,32 @@ func departure_shown() -> bool:
 ## [새벽까지 ▶▶]를 보일까 (18:00 ~ 06:00, 영지에 남아 있는 동안)
 func can_skip_to_dawn() -> bool:
 	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day and not must_depart()
+
+
+## [해 질 녘까지 ▶▶]를 보일까: 새 이야기 서장에서 낮 할 일을 다 해 다음 단계가 밤 (할 일 줄 「18:00부터 출발 …」)이고, 안내 · 창이 없는 18:00 전
+func can_skip_to_dusk() -> bool:
+	if _run == null or not _run.oath_story or _run.opening == null or not _run.opening.active() or _run.manual_bedtime():
+		return false
+	if _day_done or _leaving or _t.dusk_day == _t.day or _t.minute >= _t.rules.dusk_minute or not bool(_run.opening.current(false).get("night", false)):
+		return false
+	return not _window_open() and not _windows_up() and not is_instance_valid(_shop_screen) and not _witch.visible and not _guide.hard_active() and not GameState.guide_busy()
+
+
+## [해 질 녘까지 ▶▶] 확인 창: 순간이동 (_fast_to_dusk)이 아니라 감아서 일꾼 · 자원이 차는 것이 보임. 18:00에 멈추고 저절로 나가지는 않음
+func ask_skip_to_dusk() -> void:
+	if not can_skip_to_dusk() or _to_dusk:
+		return
+	_hud.close_popup()
+	ConfirmBox.ask("해 질 녘까지 넘기시겠습니까?", ["18:00에 멈춥니다. 도중에 일이 생기면 거기서 멈춥니다."],
+		_start_dusk_skip, Callable(), {"yes_name": "DuskYes"})
+
+
+func _start_dusk_skip() -> void:
+	_to_dusk = true
+	if _speed == 0:
+		_set_speed(1)
+	_log("해 질 녘까지 넘깁니다 ▶▶")
+	_refresh()
 
 
 ## [새벽까지 ▶▶] 확인 창 (공용 확인 창, C-071)

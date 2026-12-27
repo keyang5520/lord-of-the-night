@@ -18,10 +18,14 @@ const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 const FANG_SITE: String = "w_t5"
 ## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
 const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks": "w_t3", "p_rescue": "w_t4", "p_pack": "w_t3", "p_rest": "w_t4", "p_fang": "w_t5"}
+## 귀환 단계가 가리키는 자리 (밤 지도의 성)
+const HOME_SITE: String = "castle"
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
 ## 낮에 밤 단계가 다음일 때 줄 글 (C-150)
 const WAIT_DUSK: String = "18:00부터 출발 · 그전에는 영지 돌보기 (▶▶ 빨리 돌리기)"
+## 새 이야기: 시계 옆 [해 질 녘까지 ▶▶] 버튼이 있음 (territory_scene.can_skip_to_dusk)
+const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보기 (시계 옆 [해 질 녘까지 ▶▶]로 넘김)"
 
 ## 새 이야기의 1일 밤 장 · 귀환 단계 · 송곳니 굴을 여는 두 단계 (1일 밤 귀환 + 창고)
 const FIRST_NIGHT_CHAPTER: int = 2
@@ -139,6 +143,14 @@ func _first_night_left(s: Dictionary, night: bool) -> bool:
 	return run != null and run.territory != null and run.territory.day > 1
 
 
+## 지금 밤 단계가 가리키는 밤 지도 자리 ("" = 없음): 할 일 ★ 줄 · 오늘의 목표 고리. 귀환 단계는 성
+func night_site() -> String:
+	var id: String = String(current(true).get("id", ""))
+	if RETURN_STEPS.has(id):
+		return HOME_SITE
+	return String(STEP_SITES.get(id, ""))
+
+
 func number(id: String) -> int:
 	var list: Array[Dictionary] = steps()
 	for i in list.size():
@@ -154,7 +166,7 @@ func line(night: bool) -> String:
 		return ""
 	var goal: String = String(s.goal)
 	if bool(s.night) and not night:
-		goal = WAIT_DUSK
+		goal = WAIT_DUSK_OATH if oath else WAIT_DUSK
 	return "서장 %d/%d · %s — %s" % [number(String(s.id)), steps().size(), String(s.title), goal]
 
 
