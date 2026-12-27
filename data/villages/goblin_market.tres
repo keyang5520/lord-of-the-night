@@ -7,52 +7,46 @@ script = ExtResource("1")
 id = "goblin_market"
 display_name = "고블린 땅굴 시장"
 race = "goblin"
-size = Vector2i(16, 12)
-ground_color = Color(0.22, 0.19, 0.15, 1)
+size = Vector2i(22, 13)
+rows = Array[String](["######################", "#......#......#......#", "#......#......#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "###=######==######=###", "#......##....##......#", "#......#.c..c.#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "##########==##########"])
 buildings = Array[Dictionary]([{
 "id": "junk_stall",
 "name": "잡동사니 노점",
-"cell": Vector2i(1, 1),
+"cell": Vector2i(2, 1),
 "size": Vector2i(4, 3),
 "favor": 0,
-"color": Color(0.5, 0.45, 0.2, 1),
-"tip": "올 때마다 바뀌는 물건"
+"tip": "마법 재료 셋"
 }, {
 "id": "boss_den",
 "name": "두목 굴",
-"cell": Vector2i(6, 1),
+"cell": Vector2i(9, 1),
 "size": Vector2i(4, 3),
 "favor": 0,
-"color": Color(0.45, 0.3, 0.25, 1),
 "tip": "대화 · 선물 · 의뢰"
 }, {
 "id": "fence",
 "name": "장물아비",
-"cell": Vector2i(11, 1),
+"cell": Vector2i(16, 1),
 "size": Vector2i(4, 3),
 "favor": 30,
-"color": Color(0.35, 0.35, 0.3, 1),
 "tip": "마법 재료를 비싸게 사 줌"
 }, {
 "id": "gamble_den",
-"name": "도박굴",
-"cell": Vector2i(1, 6),
+"name": "세 컵 판",
+"cell": Vector2i(2, 7),
 "size": Vector2i(4, 3),
-"favor": 30,
-"color": Color(0.55, 0.2, 0.25, 1),
+"favor": 0,
 "tip": "금화 걸기"
 }, {
 "id": "map_seller",
 "name": "지도 장수",
-"cell": Vector2i(11, 6),
+"cell": Vector2i(16, 7),
 "size": Vector2i(4, 3),
 "favor": 50,
-"color": Color(0.3, 0.45, 0.4, 1),
 "tip": "수상한 지도"
 }])
-people = 12
-people_color = Color(0.45, 0.65, 0.3, 1)
-entry = Vector2i(8, 11)
+people = 9
+entry = Vector2i(10, 12)
 occupy_battles = Array[String](["bandit|bandit_archer|bandit", "bandit_raider|powder_bandit|bandit_archer", "gold_tooth_varg|bandit_raider|powder_bandit"])
 raid_battle = "bandit|bandit_archer|bandit"
 tribute = {
@@ -62,14 +56,71 @@ tribute = {
 rumors = Array[String](["「땅굴 밑에 땅굴이 있고, 그 밑에 또 있지. 지도 장수 말고는 아무도 몰라.」", "「상단 놈들 짐이 요즘 무거워. 무거운 건 털라고 있는 거야.」"])
 gifts = {
 "gold": 30
+}raid_loot = {
+"gold": 60,
+"alch_oil": 2
 }
+
 quest = {
 "site": "e_t9",
 "kind": "caravan",
 "group": "road_patrol|crossbowman|road_patrol",
-"title": "고블린 의뢰 · 상단 행렬 털기"
-}
-raid_loot = {
-"gold": 60,
+"title": "무거운 짐",
+"ask": "상단 놈들 짐이 요즘 무거워. 무거운 건, 우리 거야.",
+"scene": "상단 수레가 큰길 한복판에 서 있다. 말은 졸고, 경비 셋은 안 존다.",
+"choices": [{
+"id": "raid",
+"label": "덮친다",
+"fight": true,
+"hint": "내일 의심 +1",
+"favor": 0
+}, {
+"id": "swap",
+"label": "빈 상자와 바꿔치기한다",
+"minutes": 40,
+"gain": {
 "alch_oil": 2
+},
+"favor": 20,
+"text": "고블린 넷이 상자를 들고 나고, 빈 상자 넷이 들어간다. 경비는 하품만 두 번 했다.",
+"note": "빈 상자와 바꿔치기했다",
+"talk": "두목이 배를 잡고 웃는다. 「놈들은 아직도 빈 상자를 지키고 있대!」"
+}],
+"after_scene": "경비가 쓰러졌다. 고블린들이 수풀에서 기어 나와 짐과 영주를 번갈아 본다.",
+"after": [{
+"id": "share",
+"label": "반씩 나눈다",
+"gain": {
+"gold": 40,
+"alch_oil": 1
+},
+"favor": 20,
+"text": "고블린들이 제 몫을 세 번 세고, 세 번 다 다른 숫자를 말한다.",
+"note": "상단의 짐을 고블린과 반씩 나눴다",
+"talk": "두목이 비단을 쓰다듬는다. 「이 비단? 어디서 났는지 알면 다쳐.」"
+}, {
+"id": "all",
+"label": "다 가진다",
+"gain": {
+"gold": 90,
+"alch_oil": 2
+},
+"favor": -10,
+"text": "고블린들이 빈손을 내려다본다. 아무도 웃지 않는다.",
+"note": "상단의 짐을 혼자 다 가졌다",
+"talk": "두목이 금니를 감춘다. 「…주머니 조심해, 다들. 큰손님 오셨다.」"
+}]
 }
+play = "cups"
+props = Array[Dictionary]([{
+"art": "silk_stall",
+"cell": Vector2i(8, 11),
+"wide": 2,
+"say": "「이 비단? 어디서 났는지 알면 다쳐.」",
+"when": "share|swap"
+}])
+stage_names = Array[String](["호구", "손님", "단골", "큰손"])
+first_text = "역참 마구간 밑, 사다리 끝에서 열두 개의 등불과 스물네 개의 눈이 영주를 올려다본다."
+first_sebas = "지갑은 제가 들겠습니다. …방금까지 들고 있었습니다만."
+tint = Color(0.596, 0.518, 0.62, 1)
+glow = Color(1, 0.69, 0.23, 1)

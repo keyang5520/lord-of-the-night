@@ -285,6 +285,9 @@ func _style_button(b: Button) -> void:
 func _build_main() -> void:
 	var q: QuestLog = _run.quests
 	var now: int = q.stage(_nf)
+	if _run.oath_story:
+		_build_oath_main(q, now)
+		return
 	var over: bool = now == 0
 	var hidden_stages: int = 0
 	for st in range(1, 6):
@@ -319,6 +322,70 @@ func _build_main() -> void:
 			card.add_child(_field("보상", "%s\n%s" % [QuestRewards.text(int(row.grade)), String(row.unique)]))
 	if hidden_stages > 0:
 		_body.add_child(_line("·", "다음 이야기 %d개는 아직 ???" % hidden_stages, "", BODY, "soft"))
+
+
+## 새 이야기의 메인 (C-321): 끝낸 장 = 답 한 줄 · 지금 장 = 질문 + 단계 (✓ 끝 · ★ 지금 · · 열림 · ✕ 놓침 · 안 온 것은 ???) → 남은 일 → 등불의 단서
+func _build_oath_main(q: QuestLog, now: int) -> void:
+	var at_night: bool = not _nf.is_empty()
+	var over: bool = now == 0
+	var hidden_stages: int = 0
+	for st in range(1, 6):
+		var row: Dictionary = q.stage_row(st)
+		var title: String = String(row.get("title", ""))
+		if over or st < now:
+			var past: VBoxContainer = _column(2)
+			past.name = "JournalMain_%d" % st
+			past.add_child(_line("✓", title, "끝", ROW, "soft", "good"))
+			if String(row.answer) != "":
+				past.add_child(_line(" ", String(row.answer), "", BODY, "soft"))
+			_body.add_child(past)
+			continue
+		if st > now:
+			hidden_stages += 1
+			continue
+		var card: VBoxContainer = _card(_body, false, "JournalMain_%d" % st)
+		var grade: int = int(row.grade)
+		card.add_child(_line("★", title, QuestRewards.skulls(grade) if grade > 0 else "", BIG, "ink", "star"))
+		if st == 1:
+			_build_opening(card)
+			continue
+		card.add_child(_label(String(row.question), ROW))
+		var star: Dictionary = q.main_now(_nf, at_night)
+		if bool(star.wait):
+			card.add_child(_line("★", String(star.goal), "", BODY, "ink", "star"))
+		var unknown: int = 0
+		for sub: Dictionary in q.subs_of(st):
+			var id: String = String(sub.id)
+			var state: String = q.sub_state(id, _nf)
+			if state == "later":
+				unknown += 1
+				continue
+			var here: bool = id == String(star.id)
+			var item: VBoxContainer = _card(card, here, "JournalSub_" + id, 8.0)
+			item.add_theme_constant_override("separation", 2)
+			item.add_child(_line({"done": "✓", "closed": "✕"}.get(state, "★" if here else "·"), String(sub.title), {"done": "끝", "closed": "놓침"}.get(state, q.sub_progress(id, _nf)),
+				ROW, "ink" if here else "soft", "good" if state == "done" else ("star" if here else "soft")))
+			if state == "open":
+				item.add_child(_line(" ", q.sub_goal(sub, _nf, at_night), "", BODY, "ink" if here else "soft"))
+		if unknown > 0:
+			card.add_child(_line("·", "아직 ??? %d개" % unknown, "", BODY, "soft"))
+		if String(row.unique) != "":
+			card.add_child(_field("보상", "%s\n%s" % [QuestRewards.text(grade), String(row.unique)]))
+	if hidden_stages > 0:
+		_body.add_child(_line("·", "다음 이야기 %d개는 아직 ???" % hidden_stages, "", BODY, "soft"))
+	var left: Array[Dictionary] = q.main_leftovers(_nf, at_night)
+	if not left.is_empty():
+		var box: VBoxContainer = _card(_body, false, "JournalLeft")
+		box.add_child(_label("남은 일", ROW))
+		for l: Dictionary in left:
+			box.add_child(_line("·", String(l.title), String(l.progress), BODY))
+			box.add_child(_line(" ", String(l.goal), "", BODY, "soft"))
+	var clues: Array[String] = q.lamp_clues(_nf)
+	if not clues.is_empty():
+		var lamp: VBoxContainer = _card(_body, false, "JournalLamp")
+		lamp.add_child(_label("등불의 단서", ROW))
+		for text: String in clues:
+			lamp.add_child(_line("·", text, "", BODY))
 
 
 ## 서장 (지금 단계를 맨 위에 크게 → 장마다 남은 단계). 끝낸 단계는 접어 두고 버튼으로 펼침

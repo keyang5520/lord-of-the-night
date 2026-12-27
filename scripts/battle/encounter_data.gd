@@ -26,9 +26,6 @@ extends Resource
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)
 @export var gold_mult: float = 1.0
 @export var blood_mult: float = 1.0
-## 확보한 사냥터 반복 사냥 (C-203 8-1): 경험치 배율 · 결과 창 보상 옆 한 줄 ("" = 없음)
-@export var exp_mult: float = 1.0
-@export var repeat_note: String = ""
 ## 뒷줄 노림 (C-098 1~3일 늑대): 이 적들은 대상을 고를 때 이 확률로 뒷줄 (앞줄을 뛰어넘음)
 @export var back_bite_chance: float = 0.0
 @export var back_bite_enemies: PackedStringArray = []
@@ -78,3 +75,5 @@ extends Resource
 @export var gimmicks: bool = false
 @export var absent: PackedStringArray = []
 @export var bond: String = ""
+## 던전 보스 방의 초 (C-324): 무대의 빛과 같은 순서로 1 = 켜짐 · 0 = 꺼짐
+@export var candles: PackedInt32Array = []

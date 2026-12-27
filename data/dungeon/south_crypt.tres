@@ -1,0 +1,90 @@
+[gd_resource type="Resource" script_class="DungeonData" format=3]
+
+[ext_resource type="Script" path="res://scripts/dungeon/dungeon_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "south_crypt"
+title = "꺼지지 않는 납골당"
+enter_line = "세바스: 「불이 삼백 년을 탔는데, 초는 줄지 않았군요. 관리인이 부지런한 모양입니다.」"
+clear_line = "마지막 초가 꺼지자 납골당이 조용해집니다. 초 밑에 심지 하나가 남았습니다."
+rooms = Array[Dictionary]([{
+"id": "door",
+"name": "수도원 지하 문",
+"at": Vector2(0, 1),
+"links": ["stairs"],
+"text": "녹슨 열쇠가 끝까지 돌아갑니다. 아래에서 촛농 냄새가 올라옵니다."
+}, {
+"id": "stairs",
+"name": "재투성이 계단",
+"at": Vector2(1, 1),
+"links": ["door", "fork"],
+"text": "계단마다 재가 쌓였는데 발자국은 없습니다.",
+"enemies": ["ghoul", "ruin_skeleton", "ruin_skeleton"],
+"level": 5,
+"mult": [1.0, 0.9],
+"stage": "crypt_stairs",
+"candle": 1
+}, {
+"id": "fork",
+"name": "갈림 회랑",
+"at": Vector2(2, 1),
+"links": ["stairs", "ward", "relics"],
+"text": "왼쪽은 병자를 눕히던 곳, 오른쪽은 성물을 두던 곳입니다. 어느 쪽부터 가도 됩니다."
+}, {
+"id": "ward",
+"name": "잠든 병동",
+"at": Vector2(3, 0),
+"links": ["fork", "beds"],
+"text": "침상마다 이불이 반듯합니다. 이불 밑이 움직입니다.",
+"enemies": ["ghoul", "ghoul", "ghoul"],
+"level": 5,
+"mult": [1.0, 0.85],
+"stage": "crypt_ward",
+"candle": 2
+}, {
+"id": "beds",
+"name": "빈 침상",
+"at": Vector2(4, 0),
+"links": ["ward", "well"],
+"text": "하나만 비어 있습니다. 베개 밑에 갈라진 인장이 있습니다.",
+"take": "갈라진 인장 (왼쪽)"
+}, {
+"id": "relics",
+"name": "성물고",
+"at": Vector2(3, 2),
+"links": ["fork", "offering"],
+"text": "상자는 다 열려 있는데 지키는 사람은 아직 있습니다.",
+"enemies": ["wraith", "silver_monk", "silver_monk"],
+"level": 5,
+"mult": [1.0, 0.85],
+"stage": "crypt_relics",
+"candle": 3
+}, {
+"id": "offering",
+"name": "봉헌실",
+"at": Vector2(4, 2),
+"links": ["relics", "well"],
+"text": "바친 물건들 사이에 갈라진 인장이 놓여 있습니다.",
+"take": "갈라진 인장 (오른쪽)"
+}, {
+"id": "well",
+"name": "마른 우물",
+"at": Vector2(5, 1),
+"links": ["beds", "offering", "keeper"],
+"text": "물은 말랐고 바람만 올라옵니다. 잠깐 앉아 쉴 만합니다.",
+"rest": true,
+"shortcut": "stairs"
+}, {
+"id": "keeper",
+"name": "촛불지기의 방",
+"at": Vector2(6, 1),
+"links": ["well"],
+"text": "누군가 초를 하나씩 살피고 있습니다. 당신을 보고도 심지부터 다듬습니다.",
+"enemies": ["candle_keeper", "ghoul", "silver_monk"],
+"level": 6,
+"mult": [1.0, 0.89],
+"stage": "crypt_boss",
+"boss": true
+}])
+rewards = PackedStringArray("무기 설계도 셋 중 하나 (심지 칼 · 그을린 활 · 재의 향로) + 꺼지지 않는 심지 1", "건물 설계도 하나", "돌아온 새벽에 금색 전리품 1장")

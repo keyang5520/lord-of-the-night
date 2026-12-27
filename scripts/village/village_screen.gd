@@ -1,4 +1,5 @@
-## 종족 마을 화면 (C-112 ⑤, screens.md ⑱-3): 영지처럼 위에서 본 작은 지도. 건물 · 사람을 누르면 영주가 걸어가 창을 엶.
+## 종족 마을 화면 (C-112 ⑤ · C-322, screens.md ⑱-3): 지도 그림과 걷기 = VillageView, 여기는 오른쪽 창 · 기록 · 놀이 · 처음 글.
+## 건물을 누르면 영주가 길을 찾아 걸어가 창을 엶.
 ## 밤 지도 위에 덮어 띄움 (밤 상태 그대로). [마을을 나간다] → closed
 class_name VillageScreen
 extends Control
@@ -7,23 +8,19 @@ signal closed
 
 const MAP_AREA := Rect2(16, 56, 800, 560)
 const PANEL_X: float = 832.0
-const WALK_SPEED: float = 6.0  # 칸/초
-const LORD_COLOR := Color(0.8, 0.12, 0.25)
+const SCREEN_BOTTOM: float = 648.0
 
 var logic: VillageLogic
-var _cell: float = 32.0
-var _origin: Vector2 = Vector2.ZERO
-var _lord: Vector2 = Vector2.ZERO
-var _lord_target: Vector2 = Vector2.ZERO
-var _going_to: String = ""  # 걸어가는 중인 건물 id
+var view: VillageView
+var _play: PlayWindow
+var _intro: Control
 var _open_building: String = ""
-var _people: Array[Dictionary] = []  # {pos, target, wait}
 var _rng := RandomNumberGenerator.new()
 var _title: Label
 var _status: Label
 var _box: VBoxContainer
 var _log: Label
-var _canvas: Control
+var _leave_button: Button
 
 
 func setup(night: NightMapLogic, data: VillageData) -> void:
@@ -34,27 +31,19 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_rng.seed = hash(logic.data.id) + logic.night.day
-	var size_v: Vector2 = Vector2(logic.data.size)
-	_cell = floorf(minf(MAP_AREA.size.x / size_v.x, MAP_AREA.size.y / size_v.y))
-	_origin = MAP_AREA.position + (MAP_AREA.size - size_v * _cell) / 2.0
-	_lord = Vector2(logic.data.entry) + Vector2(0.5, 0.5)
-	_lord_target = _lord
-	for i in logic.data.people:
-		var p: Vector2 = _random_open_cell()
-		_people.append({"pos": p, "target": p, "wait": _rng.randf_range(0.0, 2.0)})
 	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.05, 0.08, 0.97)
+	bg.color = Color(0.06, 0.05, 0.08)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bg)
-	_canvas = Control.new()
-	_canvas.name = "VillageMap"
-	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_canvas.draw.connect(_draw_map)
-	add_child(_canvas)
+	view = VillageView.new()
+	view.name = "VillageMap"
+	view.setup(logic)
+	view.place(MAP_AREA, SCREEN_BOTTOM)
+	view.arrived.connect(_show_building)
+	add_child(view)
 	_title = _label(Vector2(16, 12), 20)
-	_status = _label(Vector2(PANEL_X, 16), 13)
+	_status = _label(Vector2(PANEL_X, 16), 14)
 	_box = VBoxContainer.new()
 	_box.name = "VillageActions"
 	_box.position = Vector2(PANEL_X, 70)
@@ -73,9 +62,11 @@ func _ready() -> void:
 	leave.custom_minimum_size = Vector2(300, 36)
 	leave.pressed.connect(_leave)
 	add_child(leave)
+	_leave_button = leave
 	logic.night.message.connect(_on_message)
 	_show_hint()
 	_refresh()
+	_show_first()
 
 
 func _exit_tree() -> void:
@@ -97,6 +88,8 @@ func _on_message(text: String) -> void:
 
 
 func _leave() -> void:
+	if is_instance_valid(_play):  # 놀이 중엔 못 나감
+		return
 	closed.emit()
 	queue_free()
 
@@ -104,8 +97,8 @@ func _leave() -> void:
 func _refresh() -> void:
 	var state: String = "내 마을" if logic.occupied() else ("적대" if logic.hostile() else "우호")
 	_title.text = "%s · %s · %s" % [logic.data.display_name, state, logic.night.clock_text(logic.night.minutes)]
-	_status.text = "호감 %d · 오늘 밤 모은 금화 %d" % [logic.favor(), int(logic.night.loot.get("gold", 0))]
-	_canvas.queue_redraw()
+	_status.text = "호감 %d · %s\n오늘 밤 모은 금화 %d" % [logic.favor(), logic.favor_name(), int(logic.night.loot.get("gold", 0))]
+	view.open_building = _open_building
 
 
 func _show_hint() -> void:
@@ -126,6 +119,7 @@ func _clear_box() -> void:
 ## 건물 창: 할 수 있는 일 버튼 (잠긴 것은 이유)
 func _show_building(bid: String) -> void:
 	_open_building = bid
+	view.open_building = bid
 	_clear_box()
 	var b: Dictionary = logic.data.building(bid)
 	var head := Label.new()
@@ -142,65 +136,102 @@ func _show_building(bid: String) -> void:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size = Vector2(300, 0)
 		button.pressed.connect(func() -> void:
+			if String(o.id) == "play":
+				_start_play()
+				return
 			logic.act(bid, String(o.id))
 			_show_building(bid)
 			_refresh())
 		_box.add_child(button)
 
 
-## 칸 좌표 (가운데 = +0.5) → 화면
-func _to_screen(cell: Vector2) -> Vector2:
-	return _origin + cell * _cell
+## 놀이 (C-322): 지도 위에 덮음. 끝나면 그 건물 창으로
+func _start_play() -> void:
+	var play: VillagePlay = VillagePlay.make(logic)
+	if play == null or not play.begin():
+		return
+	_play = PlayWindow.make(play)
+	_play.name = "VillagePlayView"
+	_play.position = Vector2(MAP_AREA.position.x, MAP_AREA.position.y)
+	_play.size = MAP_AREA.size
+	_play.done.connect(func() -> void:
+		_play = null
+		_leave_button.disabled = false
+		_log.text = String(play.result.line)
+		view.rebuild()
+		_show_building(_open_building)
+		_refresh())
+	_leave_button.disabled = true
+	_clear_box()
+	add_child(_play)
+	_refresh()
 
 
-func _to_cell(pos: Vector2) -> Vector2i:
-	var c: Vector2 = (pos - _origin) / _cell
-	return Vector2i(floori(c.x), floori(c.y))
-
-
-func _inside(cell: Vector2i) -> bool:
-	return Rect2i(Vector2i.ZERO, logic.data.size).has_point(cell)
-
-
-func _random_open_cell() -> Vector2:
-	for _i in 30:
-		var c := Vector2i(_rng.randi_range(0, logic.data.size.x - 1), _rng.randi_range(0, logic.data.size.y - 1))
-		if logic.data.building_at(c).is_empty():
-			return Vector2(c) + Vector2(0.5, 0.5)
-	return Vector2(logic.data.entry) + Vector2(0.5, 0.5)
-
-
-## 건물 문 앞 (아래 가운데 한 칸 밑)
-func _door(b: Dictionary) -> Vector2:
-	var cell: Vector2i = b.cell
-	var size_v: Vector2i = b.size
-	return Vector2(cell.x + size_v.x / 2.0, minf(cell.y + size_v.y + 0.5, logic.data.size.y - 0.5))
+## 처음 들어간 마을 (런에 한 번): 글 한 줄 → 세바스 한 줄. 누르면 넘어감
+func _show_first() -> void:
+	var key: String = "seen:village:" + logic.data.id
+	if logic.night.flags.has(key) or logic.data.first_text == "":
+		return
+	logic.night.flags[key] = true
+	_intro = Control.new()
+	_intro.name = "VillageFirst"
+	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_intro)
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", PlayWindow.paper())
+	panel.position = Vector2(MAP_AREA.position.x + 60, 480)
+	panel.custom_minimum_size = Vector2(MAP_AREA.size.x - 120, 110)
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_intro.add_child(panel)
+	var label := Label.new()
+	label.name = "FirstText"
+	label.text = logic.data.first_text
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size = Vector2(MAP_AREA.size.x - 160, 0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 16)
+	panel.add_child(label)
+	var step: Array[int] = [0]
+	_intro.gui_input.connect(func(event: InputEvent) -> void:
+		if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			return
+		_intro.accept_event()
+		step[0] += 1
+		if step[0] == 1 and logic.data.first_sebas != "":
+			label.text = "세바스: 「%s」" % logic.data.first_sebas
+		else:
+			_intro.queue_free()
+			_intro = null)
 
 
 func _gui_input(event: InputEvent) -> void:
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	var cell: Vector2i = _to_cell(event.position)
-	if not _inside(cell):
+	var pos: Vector2 = event.position - view.position
+	if not Rect2(Vector2.ZERO, view.size).has_point(pos):
 		return
 	accept_event()
-	click_cell(cell)
+	click_at(pos)
 
 
-## 칸 클릭 (화면 테스트도 이걸 씀): 건물 → 문 앞으로 걸어가 창 · 사람 → 한마디 · 빈 땅 → 거기로 걸어감
-func click_cell(cell: Vector2i) -> void:
-	var b: Dictionary = logic.data.building_at(cell)
+## 지도 클릭 (view 안 좌표): 건물 → 문 앞으로 걸어가 창 · 사람 → 한마디 · 빈 땅 → 거기로 (못 가는 칸이면 가장 가까운 칸)
+func click_at(pos: Vector2) -> void:
+	var b: Dictionary = view.building_at_point(pos)
 	if not b.is_empty():
-		_going_to = String(b.id)
-		_lord_target = _door(b)
 		_clear_box()
+		view.walk_to(logic.data.door(b), String(b.id))
 		return
-	for p in _people:
-		if (p.pos as Vector2).distance_to(Vector2(cell) + Vector2(0.5, 0.5)) < 1.0:
+	for q in view.props_here():  # 부탁이 남긴 사람 (C-322)
+		if q.has("say") and (view.to_view(Vector2(q.cell) + Vector2(0.5, 0.5)) + Vector2(0, -14)).distance_to(pos) < 28.0:
+			_log.text = String(q.say)
+			return
+	for p in view.people:
+		if (view.to_view(p.pos) + Vector2(0, -14)).distance_to(pos) < 26.0:
 			_log.text = _people_line()
 			return
-	_going_to = ""
-	_lord_target = Vector2(cell) + Vector2(0.5, 0.5)
+	view.walk_to(view.to_cell(pos))
 
 
 func _people_line() -> String:
@@ -216,58 +247,3 @@ func _people_line() -> String:
 	}
 	var lines: Array = by_race.get(logic.data.race, by_race.dwarf)
 	return String(lines[_rng.randi_range(0, lines.size() - 1)])
-
-
-## 영주가 건물 문 앞에 바로 서게 (화면 테스트용)
-func arrive_now() -> void:
-	_lord = _lord_target
-	_arrived()
-
-
-func _arrived() -> void:
-	if _going_to != "":
-		var bid: String = _going_to
-		_going_to = ""
-		_show_building(bid)
-
-
-func _process(delta: float) -> void:
-	if _lord.distance_to(_lord_target) > 0.01:
-		_lord = _lord.move_toward(_lord_target, WALK_SPEED * delta)
-		if _lord.distance_to(_lord_target) <= 0.01:
-			_arrived()
-	for p in _people:
-		if (p.pos as Vector2).distance_to(p.target) > 0.01:
-			p.pos = (p.pos as Vector2).move_toward(p.target, 1.5 * delta)
-		else:
-			p.wait = float(p.wait) - delta
-			if float(p.wait) <= 0.0:
-				p.target = _random_open_cell()
-				p.wait = _rng.randf_range(1.0, 4.0)
-	_canvas.queue_redraw()
-
-
-func _draw_map() -> void:
-	var c: Control = _canvas
-	var size_v: Vector2 = Vector2(logic.data.size)
-	c.draw_rect(Rect2(_origin, size_v * _cell), logic.data.ground_color)
-	for x in logic.data.size.x + 1:
-		c.draw_line(_to_screen(Vector2(x, 0)), _to_screen(Vector2(x, size_v.y)), Color(1, 1, 1, 0.04))
-	for y in logic.data.size.y + 1:
-		c.draw_line(_to_screen(Vector2(0, y)), _to_screen(Vector2(size_v.x, y)), Color(1, 1, 1, 0.04))
-	for b in logic.data.buildings:
-		var rect := Rect2(_to_screen(Vector2(b.cell)), Vector2(b.size) * _cell)
-		var open: bool = logic.is_open(b)
-		c.draw_rect(rect.grow(-2), Color(b.color, 1.0 if open else 0.45))
-		c.draw_rect(rect.grow(-2), Color(1.0, 0.85, 0.4) if String(b.id) == _open_building else Color(0, 0, 0, 0.6), false, 2.0)
-		c.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 16), String(b.name), HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8, 12, Color(1, 1, 1, 0.95 if open else 0.5))
-		if not open:
-			c.draw_string(ThemeDB.fallback_font, rect.position + Vector2(4, 32), "🔒 호감 %d" % int(b.get("favor", 0)) if not logic.hostile() else "🔒 적대", HORIZONTAL_ALIGNMENT_LEFT, rect.size.x - 8, 11, Color(1, 0.7, 0.6))
-	for p in _people:
-		c.draw_circle(_to_screen(p.pos), _cell * 0.28, logic.data.people_color)
-	var lord: Vector2 = _to_screen(_lord)
-	var tex: Texture2D = PixelArt.character("lord")
-	if tex != null:
-		c.draw_texture_rect(tex, Rect2(lord + Vector2(-13.5, -34), Vector2(27, 36)), false)
-	else:
-		c.draw_rect(Rect2(lord + Vector2(-8, -16), Vector2(16, 16)), LORD_COLOR)

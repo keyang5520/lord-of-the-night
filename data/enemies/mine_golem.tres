@@ -25,5 +25,5 @@ region = "frontier"
 book = "dwarf"
 memory_skill = "none"
 reward_blood = 40
-reward_exp = 100
+reward_exp = 200
 reward_items = PackedStringArray("철 3")

@@ -8,50 +8,51 @@ id = "wolf_village"
 display_name = "늑대인간 부락"
 race = "were"
 size = Vector2i(20, 14)
-ground_color = Color(0.16, 0.24, 0.17, 1)
+rows = Array[String](["TTTTTTTTTTTTTTTTTTTT", "TTTTTT........TTTTTT", "TTTT............TTTT", "TTT..............TTT", "TT................TT", "T........FF........T", "T........FF........T", "T....==========....T", "T........==........T", "T........==........T", "TT.......==.......TT", "TTT......==......TTT", "TTTT....====....TTTT", "TTTTTT..====..TTTTTT"])
 buildings = Array[Dictionary]([{
 "id": "chief_tent",
 "name": "족장 천막",
 "cell": Vector2i(8, 1),
 "size": Vector2i(4, 3),
 "favor": 0,
-"color": Color(0.5, 0.36, 0.24, 1),
-"tip": "대화 · 선물 · 사냥 의뢰"
+"tip": "대화 · 선물 · 부탁"
 }, {
 "id": "shaman_hut",
 "name": "주술사 움막",
-"cell": Vector2i(2, 2),
+"cell": Vector2i(3, 3),
 "size": Vector2i(3, 3),
 "favor": 0,
-"color": Color(0.35, 0.3, 0.45, 1),
 "tip": "소문"
-}, {
-"id": "trade_fire",
-"name": "교역 모닥불",
-"cell": Vector2i(8, 7),
-"size": Vector2i(3, 3),
-"favor": 30,
-"color": Color(0.7, 0.4, 0.15, 1),
-"tip": "월광초 · 그림자 비단 · 달의 송곳니"
 }, {
 "id": "hunter_tent",
 "name": "사냥꾼 천막",
-"cell": Vector2i(15, 2),
+"cell": Vector2i(14, 3),
 "size": Vector2i(3, 3),
 "favor": 50,
-"color": Color(0.42, 0.38, 0.3, 1),
-"tip": "늑대인간 사냥꾼 고용"
+"tip": "길잡이 늑대"
+}, {
+"id": "trail_head",
+"name": "냄새 길 어귀",
+"cell": Vector2i(2, 8),
+"size": Vector2i(3, 2),
+"favor": 0,
+"tip": "냄새 쫓기"
+}, {
+"id": "trade_fire",
+"name": "교역 모닥불",
+"cell": Vector2i(5, 10),
+"size": Vector2i(3, 2),
+"favor": 30,
+"tip": "맞바꿈 (금화는 안 받음)"
 }, {
 "id": "moon_rite",
 "name": "달 의식터",
-"cell": Vector2i(15, 8),
+"cell": Vector2i(14, 8),
 "size": Vector2i(3, 3),
 "favor": 70,
-"color": Color(0.55, 0.6, 0.75, 1),
 "tip": "피를 바쳐 늑대 무리를 달램"
 }])
 people = 8
-people_color = Color(0.6, 0.55, 0.5, 1)
 entry = Vector2i(10, 13)
 occupy_battles = Array[String](["were_scout|wolf|wolf", "were_scout|were_scout|wolf", "sigil_wolf|were_scout|wolf_alpha"])
 raid_battle = "were_scout|wolf|wolf"
@@ -61,23 +62,119 @@ tribute = {
 }
 rumors = Array[String](["주술사가 눈을 감는다. 「달이 가장 높이 뜬 밤이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」", "「아스트라 님은 인간을 싫어하지 않아. 냄새가 싫을 뿐이지.」", "「숲 깊은 곳 늙은 나무가 노래를 한다던데. 요정들의 말이래.」"])
 rumor_flag = "heard:moon_gate"
-market = {
-"moon_herb": [12, 6],
-"shadow_silk": [20, 10],
-"moon_fang": [40, 20]
-}
 gifts = {
 "meat": 3,
 "hide": 2
-}
-quest = {
-"site": "w_b2_1",
-"kind": "beast",
-"group": "wolf_alpha|wolf|wolf",
-"title": "늑대인간 의뢰 · 미친 무리"
 }
 raid_loot = {
 "moon_fang": 2,
 "hide": 3
 }
 clue_rumor = "주술사가 눈을 감는다. 「달이 가장 높이 뜬 밤이면 빈터 한가운데 달이 문을 연다. 그 문 너머엔 늙은 늑대가 산다.」"
+stage_names = Array[String](["낯선 냄새", "불가의 손님", "사냥 동무", "달의 형제"])
+first_text = "불가에 앉은 이들이 한꺼번에 고개를 든다. 아무도 말하지 않는다. 다들 냄새부터 맡는다."
+first_sebas = "아가씨, 웃으실 때 이를 보이지 마십시오. 이곳에선 결투 신청입니다."
+tint = Color(0.376, 0.439, 0.659, 1)
+glow = Color(1, 0.69, 0.23, 1)
+barter = Array[Dictionary]([{
+"give": "meat",
+"n": 4,
+"get": "moon_herb",
+"times": 3
+}, {
+"give": "hide",
+"n": 4,
+"get": "shadow_silk",
+"times": 2
+}, {
+"give": "moon_herb",
+"n": 4,
+"get": "moon_fang",
+"times": 1
+}])
+play = "trail"
+play_data = {
+"beasts": [{
+"id": "deer",
+"name": "사슴",
+"depth": "얕음",
+"wind": "바람을 안고",
+"smell": "풀",
+"say": "사슴이다. 가볍게 딛고, 바람을 안고 걷고, 풀 냄새를 흘린다."
+}, {
+"id": "boar",
+"name": "멧돼지",
+"depth": "깊음",
+"wind": "바람을 등지고",
+"smell": "흙",
+"say": "멧돼지다. 깊게 딛고, 바람을 등지고, 흙내가 난다."
+}, {
+"id": "fox",
+"name": "여우",
+"depth": "얕음",
+"wind": "바람을 등지고",
+"smell": "피",
+"say": "여우다. 가볍게 딛고, 바람을 등지고, 입가에 피 냄새가 남는다."
+}, {
+"id": "bear",
+"name": "곰",
+"depth": "깊음",
+"wind": "바람을 안고",
+"smell": "꿀",
+"say": "곰이다. 깊게 딛고, 바람을 안고, 꿀 냄새가 난다."
+}],
+"lines": ["새끼 늑대가 영주의 신발 냄새를 맡고 재채기한다.", "「배는 안 곯겠다.」", "「반은 늑대다.」", "「코가 있군.」"]
+}
+quest = {
+"site": "w_b2_1",
+"kind": "beast",
+"group": "wolf_alpha|wolf|wolf",
+"title": "은독에 미친 식구들",
+"ask": "은도끼들의 덫이 우리 셋을 미치게 했다. 나는 못 한다. 피붙이다.",
+"scene": "은독에 눈이 먼 늑대 셋이 나무에 몸을 부딪치고 있다. 아직 이쪽을 못 봤다.",
+"choices": [{
+"id": "kill",
+"label": "끝내 준다",
+"fight": true,
+"favor": 20,
+"text": "셋이 조용해졌다. 족장에게 할 말이 하나뿐이다.",
+"note": "미친 식구들을 끝내 주었다",
+"talk": "족장이 한참 만에 입을 연다. 「…빨랐나.」"
+}, {
+"id": "calm",
+"label": "월광초를 태워 재운다",
+"cost": {
+"moon_herb": 3
+},
+"minutes": 30,
+"favor": 30,
+"text": "달빛 연기 속에서 늑대 셋이 차례로 눕는다. 숨소리가 고르다.",
+"note": "월광초로 재워 부락으로 돌려보냈다",
+"talk": "족장이 한참 만에 입을 연다. 「…자고 있다. 셋 다. 너한테 빚이 생겼다.」"
+}]
+}
+props = Array[Dictionary]([{
+"art": "cairn",
+"cell": Vector2i(12, 3),
+"when": "kill"
+}, {
+"art": "cairn",
+"cell": Vector2i(13, 3),
+"when": "kill"
+}, {
+"art": "cairn",
+"cell": Vector2i(13, 2),
+"when": "kill"
+}, {
+"art": "sleeper",
+"cell": Vector2i(6, 5),
+"when": "calm"
+}, {
+"art": "sleeper",
+"cell": Vector2i(13, 5),
+"when": "calm"
+}, {
+"art": "sleeper",
+"cell": Vector2i(13, 6),
+"when": "calm"
+}])

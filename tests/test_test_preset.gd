@@ -79,7 +79,7 @@ func _check_day9() -> void:
 		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
 		_check(r.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
 		_check(r.oath_scenes.is_empty() and r.party_notes.is_empty() and t.reasons.relic_queue.is_empty() and r.next_skill_pick().is_empty(), "밀린 서약 장면 · 알림 · 유품 · 고르기 없음")
-		_check(r.quests.main_stage == 3, "메인 퀘스트 = 3단계 「남작군을 막아라」")
+		_check(r.quests.main_stage == 3 and String(r.quests.stage_row(3).title) == "2장 · 꺼지지 않는 등불", "메인 퀘스트 = 3단계 「2장 · 꺼지지 않는 등불」")
 		_check(t.gold == 220 and t.blood == 60 and t.suspicion == 25 and t.book.people.size() == 32 and t.book.homeless().is_empty(), "금화 220 · 피 60 · 의심 25 · 영지민 32 · 노숙 0")
 
 

@@ -4,6 +4,8 @@ extends DarkActor
 ## 그림은 assets/pixel/battle/foe/이름.png (가로 7칸, 위 = 동작 · 아래 = 흰 실루엣), 칸 크기 · 발 자리 · 동작 표는 foes.json (enemy_night/src/export.py가 만듦)
 ## 이름_off = 든 불이 꺼진 그림 (횃불 · 등불을 든 적, 추적자)
 
+## 자기 그림이 아직 없는 적 → 빌려 쓰는 그림 (촛불지기, C-324)
+const SAME_AS: Dictionary = {"candle_keeper": "wraith"}
 const TABLE: String = "res://assets/pixel/battle/foe/foes.json"
 const LOOPS: Array[String] = ["idle", "walk", "cast", "pray"]
 ## 끝까지 보여 줄 한 번짜리 동작
@@ -38,9 +40,12 @@ static func of(unit: DarkUnit) -> DarkFoeActor:
 		var json: JSON = load(TABLE) as JSON if ResourceLoader.exists(TABLE) else null
 		if json != null:
 			_table = json.data
-	if not _table.has(unit.data.id):
+	var look_id: String = SAME_AS.get(unit.data.id, unit.data.id)
+	if not _table.has(look_id):
 		return null
-	var made := DarkFoeActor.new(unit.data.id)
+	var made := DarkFoeActor.new(look_id)
+	if SAME_AS.has(unit.data.id):  # 빌려 쓰는 그림은 조금 크게
+		made.size = 1.3
 	if unit.is_ally():  # 시작 전투의 서약기사: 오른쪽을 봄
 		made.face = 1
 	return made if made.tex != null else null

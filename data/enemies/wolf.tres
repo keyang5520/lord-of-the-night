@@ -25,5 +25,5 @@ region = "black_forest"
 book = "beast"
 memory_skill = "mem_wolf"
 reward_blood = 3
-reward_exp = 8
+reward_exp = 13
 reward_items = PackedStringArray("가죽 1", "고기 1", "늑대 송곳니 1")

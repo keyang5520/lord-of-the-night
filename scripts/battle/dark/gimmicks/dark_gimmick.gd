@@ -5,7 +5,7 @@ extends RefCounted
 ## 웹으로 치면 보스마다 다른 플러그인을 한 전투에 하나 꽂는 것.
 
 const RULES_PATH: String = "res://data/battle/gimmick_rules.tres"
-const KINDS: PackedStringArray = ["bell", "coins", "gate_lamp", "prayer", "shell", "moonbeam", "bones", "shield_wall"]
+const KINDS: PackedStringArray = ["bell", "coins", "gate_lamp", "prayer", "shell", "moonbeam", "bones", "shield_wall", "candles"]
 
 ## 화면에 띄울 말: 누가 (null = 해설) · 글
 signal said(unit: DarkUnit, text: String)
@@ -47,6 +47,8 @@ static func _make(kind: String) -> DarkGimmick:
 			return GimmickMoonbeam.new()
 		"bones":
 			return GimmickBones.new()
+		"candles":
+			return GimmickCandles.new()
 	return GimmickShieldWall.new()
 
 

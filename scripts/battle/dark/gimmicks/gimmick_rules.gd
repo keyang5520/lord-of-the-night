@@ -79,3 +79,11 @@ extends Resource
 @export var charge_every: float = 7.0
 @export var charge_speed: float = 3.2
 @export var charge_seconds: float = 1.6
+
+@export_group("다시 켜는 초 (촛불지기, C-324)")
+## 꺼진 초를 하나씩 다시 켜는 간격 · 들고 다니는 초의 반지름 · 자동 손이 드러남을 감수하는 영주 HP
+@export var candle_every: float = 15.0
+@export var candle_held: float = 110.0
+## 끄고 들어온 초 하나마다 촛불지기의 공격력 +
+@export var candle_anger: float = 0.1
+@export var candle_ai_hp: float = 0.45

@@ -111,6 +111,8 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	_check(_focused() == "TitleRescue", "↓ → 동료 구출 · 브란 (C-259)")
 	await _key(KEY_DOWN)
+	_check(_focused() == "TitleDungeon", "↓ → 던전 (시험판) (C-324)")
+	await _key(KEY_DOWN)
 	_check(_focused() == "TitleLoad", "↓ ↓ ↓ ↓ → 불러오기 (%s)" % _focused())
 	await _key(KEY_ENTER)
 	await _frames(3)

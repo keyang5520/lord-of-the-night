@@ -13,7 +13,7 @@
 | 새 전투 코드 | `scripts/battle/dark/` 7파일 약 3,400줄 (로직 1,796 · 화면 1,004 · 규칙 · 무대 · AI · 유닛 · 타입) + `battle_outcome.gd` 318줄 + `scenes/battle/dark_battle.tscn` |
 | 새 테스트 | `test_dark_battle_logic` · `test_dark_lord_ai` · `test_dark_stage` · `test_dark_night` · `ui_dark_battle_click` · `dark_report` |
 | 단계 1 (뼈대) | ✅ 전부 |
-| 단계 2 (동료 · 적 · 밤 지도) | 12줄 가운데 8줄 끝 (재주 · 아이템 · 지닌 피 챙기기 · 쫓겨 돌아옴 · 시작 셋 · 빛 역할 · 무대 틀 · 확보한 사냥터 · 스위치 `night`). **남은 4줄은 아래 2-1** |
+| 단계 2 (동료 · 적 · 밤 지도) | 12줄 가운데 8줄 끝 (재주 · 아이템 · 지닌 피 챙기기 · 쫓겨 돌아옴 · 시작 셋 · 빛 역할 · 무대 틀 · 확보한 사냥터 · 스위치 `night`). **남은 4줄은 아래 2-1** | → C-323으로 바뀜
 | C-204 (영주도 맞는다) | 할 일 6줄 전부 [x] (문서 상태 표시는 아직 ⬜) |
 | 단계 3 ~ 6 | 전부 ⬜ |
 | 옛 전투 | 그대로 있음 (`battle_scene.gd` · `battle_logic.gd` · `slot_view.gd` · `stalk_*` · `command_bar.gd` · `turn_panel.gd` · `order_strip.gd`) |

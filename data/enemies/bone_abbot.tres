@@ -29,5 +29,5 @@ book = "church"
 memory_skill = "none"
 reward_blood = 60
 reward_gold = 40
-reward_exp = 120
+reward_exp = 240
 reward_items = PackedStringArray("뼈 3")

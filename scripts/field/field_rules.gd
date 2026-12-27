@@ -160,9 +160,6 @@ extends Resource
 ## 되찾기 무리 레벨 + · 치우면 금화
 @export var reclaim_level_bonus: int = 1
 @export var reclaim_gold: int = 30
-## 확보한 사냥터 반복 사냥 (C-203 8-1, 사용자 확정 2026-12-22): 경험치 × · 피 · 금화 × (아이템 드롭은 그대로)
-@export var repeat_hunt_exp: float = 0.5
-@export var repeat_hunt_loot: float = 0.7
 @export var rage_battle: int = 3
 @export var rage_clue: int = 5
 @export var rage_elite_kill: int = 10
@@ -278,7 +275,7 @@ extends Resource
 @export var village_quest_minutes: int = 10
 ## 적대 마을 습격 · 다시 털기는 n일마다
 @export var village_raid_every: int = 3
-## 드워프 마을 점령 = 분노 +40
+## 드워프 교역 마을 점령 = 분노 +40
 @export var rage_occupy: int = 40
 ## 싸움에 따른 마을 호감 (C-112 ⑥): 늑대인간 숲 −5 · 교회 쪽 +2 (망령) · 지하 묘소 −2 (망령)
 @export var favor_were_fight: int = -5
@@ -291,13 +288,74 @@ extends Resource
 @export var fence_bonus: float = 1.3
 @export var gamble_bet: int = 20
 @export var gamble_minutes: int = 10
+## 세 컵 (C-322, 가안): 판마다 섞는 수 · 한 번 섞는 초 · 여기서 멈추면 남는 금화 · 속임수 [멈춘 뒤 · 옮기는 · 손목을 잡을 수 있는] 초 · 잡으면 호감
+@export var cup_swaps: PackedInt32Array = PackedInt32Array([5, 7, 9])
+@export var cup_seconds: PackedFloat32Array = PackedFloat32Array([0.45, 0.35, 0.28])
+@export var cup_wins: PackedInt32Array = PackedInt32Array([10, 25, 45])
+@export var cup_trick_seconds: PackedFloat32Array = PackedFloat32Array([0.5, 0.35, 2.0])
+@export var cup_catch_favor: int = 10
+## 흥정: 깎을 때마다 처음 값의 % · 번마다 화낼 확률 % · 단골 (호감)은 −%p / 떨이 시각 · 값
+@export var haggle_step_pct: int = 20
+@export var haggle_anger: PackedInt32Array = PackedInt32Array([15, 35, 60])
+@export var haggle_friend: Vector2i = Vector2i(50, 10)
+@export var sale_hours: Vector2i = Vector2i(2, 12)
+@export var sale_mult: float = 0.5
 @export var map_price: int = 100
 ## 늑대인간 달 의식 (하룻밤 1번): 피 20 → 7일 동안 늑대 무리가 안 덮침
 @export var moon_rite_blood: int = 20
 @export var moon_rite_days: int = 7
+## 늑대인간 부락 (C-322, 가안): 냄새 쫓기 시간 · 맞힌 수 (0 ~ 3)마다 얻는 것과 호감 · 이긴 것으로 치는 수
+@export var trail_minutes: int = 20
+@export var trail_loot: Array[Dictionary] = [{}, {"meat": 2}, {"meat": 4, "hide": 1}, {"meat": 6, "hide": 3}]
+@export var trail_favor: PackedInt32Array = PackedInt32Array([0, 0, 5, 10])
+@export var trail_win_hits: int = 2
+## 달맞이: 시각 [부터, 까지) · 호감 · 시간 · 파티 HP %
+@export var howl_hours: Vector2i = Vector2i(0, 2)
+@export var howl_favor: int = 30
+@export var howl_minutes: int = 10
+@export var howl_heal_pct: int = 20
+## 길잡이 늑대: 고기 → 그 밤 서쪽이 보이는 칸 수 (늑대 거래 시야와 겹쳐도 이만큼)
+@export var guide_wolf_meat: int = 3
+@export var guide_wolf_sight: int = 2
 ## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
 @export var bell_suspicion: int = 3
 @export var bell_minutes: int = 10
+## 망령 수도원 (C-322, 가안): 자정 미사 시각 · 그때 종의 의심 − / 이름 찾기 시간 · 하나마다 영혼 재 · 호감 · 다섯을 다 찾으면 촛농 · 의심 − / 이야기 값 시간 · 밤마다 수
+@export var mass_hours: Vector2i = Vector2i(0, 1)
+@export var mass_suspicion: int = 5
+@export var name_minutes: int = 10
+@export var name_ash: int = 2
+@export var name_favor: int = 10
+@export var name_last_wax: int = 4
+@export var name_last_suspicion: int = 5
+@export var story_minutes: int = 10
+@export var story_max: int = 4
+## 드워프 교역 마을 (C-322, 가안): 모루 박자 = 시간 · 한쪽 끝에서 끝까지 초 (세 번) · 금빛 · 붉은 구간 너비 · 구간이 안 닿는 양 끝 · 입력을 안 받는 초 · 기다리는 초 · 점수 단계 [진 것 · 못 · 솜씨]마다 강철 · 호감 · 단계 시작 점수
+@export var anvil_minutes: int = 10
+@export var anvil_seconds: PackedFloat32Array = PackedFloat32Array([1.1, 0.9, 0.7])
+@export var anvil_gold_zone: float = 0.08
+@export var anvil_red_zone: float = 0.24
+@export var anvil_margin: float = 0.15
+@export var anvil_wait: Vector2 = Vector2(1.0, 10.0)
+@export var anvil_steps: PackedInt32Array = PackedInt32Array([0, 3, 5])
+@export var anvil_steel: PackedInt32Array = PackedInt32Array([0, 1, 3])
+@export var anvil_favor: PackedInt32Array = PackedInt32Array([0, 5, 10])
+## 주문판 밤마다 수 · 교대 맥주 시각 · 금화 · 호감 · 새김돌 룬 돌 · 금화
+@export var order_max: int = 5
+@export var beer_hours: Vector2i = Vector2i(22, 23)
+@export var beer_gold: int = 10
+@export var beer_favor: int = 5
+@export var carve_rune: int = 2
+@export var carve_gold: int = 20
+## 작은 마을 여덟 (C-322, 가안): 14칸 여는 법 시간 · 금화 / 열린 뒤 하나: 밀가루 · 뒷문 물건 금화 · 벽의 글 시간 · 의심 − · 은 우물 쉬기 % · 덫길 가죽
+@export var town_work_minutes: int = 40
+@export var town_pay_gold: int = 40
+@export var town_flour: int = 3
+@export var town_smuggle_gold: int = 25
+@export var town_poster_minutes: int = 20
+@export var town_poster_suspicion: int = 2
+@export var town_well_heal_pct: int = 40
+@export var town_trap_hide: int = 3
 
 @export_group("밤의 땅 (C-053)")
 ## 특별 핀 (피의 샘 · 행상 · 상단 · 호송대 · 현상수배 …) 밤마다 몇 개
@@ -416,7 +474,7 @@ extends Resource
 
 ## 드워프 호감 (C-099 8장, 분노와 따로, 값은 임시 C-004)
 @export var favor_start: int = 20
-## 드워프 마을 [거래] 선물: 그 밤 모은 금화 · 강철로, 밤마다 1번
+## 드워프 교역 마을 [거래] 선물: 그 밤 모은 금화 · 강철로, 밤마다 1번
 @export var favor_gift: int = 10
 @export var favor_gift_gold: int = 50
 @export var favor_gift_steel: int = 10
@@ -431,7 +489,7 @@ extends Resource
 ## 약탈 (보급 창고 · 마을 빼 오기 · 공방) · 정찰 들킴
 @export var favor_loot: int = -30
 @export var favor_scout_caught: int = -10
-## 호감 30: 드워프 마을에서 강철 사기 (금화 / 개, 밤마다 상한)
+## 호감 30: 드워프 교역 마을에서 강철 사기 (금화 / 개, 밤마다 상한)
 @export var favor_steel_at: int = 30
 @export var favor_steel_price: int = 8
 @export var favor_steel_max: int = 10

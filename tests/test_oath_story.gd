@@ -10,6 +10,7 @@ func _init() -> void:
 	_rules()
 	_night()
 	_second_night()
+	_prologue_levels()
 	_old_game()
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -292,6 +293,52 @@ func _second_night() -> void:
 	_side_path(run, night, asks)
 	run.opening.tick({"returned": true, "night": night})
 	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)
+
+
+## 서장 고정 핀을 다 이겼을 때 영주 레벨 (C-323): 1일 밤 끝 1레벨 · 길목 뒤 2레벨 · 송곳니 뒤에도 2레벨
+func _prologue_levels() -> void:
+	print("[서장 레벨]")
+	var run: RunState = _new_run()
+	var asks: Array = []
+	var night: NightMapLogic = _night_of(run, asks)
+	for at: String in ["w_t1", "w_t2", "w_t3", "w_t4"]:
+		if at == "w_t3":
+			night.move_to(at)
+			night.act("search")
+			continue
+		_go(night, at)
+		_earn(run, night, asks)
+	night.act("fight")
+	_earn(run, night, asks)
+	_check(int(run.levels.get("lord", 1)) == 1 and int(run.exp.get("lord", 0)) == 144, "1일 밤 끝: 영주 1레벨 (경험치 %d / 150)" % int(run.exp.get("lord", 0)))
+	run.oath_scenes.clear()
+	for s: Dictionary in OpeningQuest.steps():
+		if int(s.chapter) <= 3 and not run.opening.done.has(String(s.id)):
+			run.opening.done.append(String(s.id))
+	run.field_flags.merge(night.flags, true)
+	run.field_flags[NightMapLogic.READY_FLAG] = true
+	run.night_index += 1  # 2일 밤
+	night = _night_of(run, asks)
+	night.move_to("w_t1")
+	night.move_to("w_t2")
+	_go(night, "w_t3")
+	_earn(run, night, asks)
+	_check(int(run.levels.lord) == 2, "길목의 늑대 넷 뒤: 2레벨 (경험치 %d)" % int(run.exp.lord))
+	night.move_to("w_t4")
+	_go(night, "w_t5")
+	_earn(run, night, asks)
+	_check(int(run.levels.lord) == 2, "송곳니 뒤: 2레벨 그대로 (경험치 %d / 300)" % int(run.exp.lord))
+
+
+## 마지막 요청을 끝까지 싸워 경험치를 받고 밤 지도에 이김을 남김
+func _earn(run: RunState, night: NightMapLogic, asks: Array) -> void:
+	var encounter: EncounterData = run.night_encounter(asks[-1])
+	var logic: DarkBattleLogic = run.dark_battle(encounter, 1)
+	logic.ai_policy = DarkTypes.Policy.CAREFUL
+	logic.run_to_end(600.0)
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY, "이김: %s" % [asks[-1].enemies])
+	run.battle_done_lines(logic, encounter)
+	_win(night, run)
 
 
 func _old_game() -> void:

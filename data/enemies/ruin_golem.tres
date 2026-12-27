@@ -25,5 +25,5 @@ book = "church"
 memory_skill = "none"
 reward_blood = 12
 reward_gold = 10
-reward_exp = 25
+reward_exp = 50
 reward_items = PackedStringArray()

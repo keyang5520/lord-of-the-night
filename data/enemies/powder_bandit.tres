@@ -27,5 +27,5 @@ book = "bandit"
 memory_skill = "mem_powder_bandit"
 reward_blood = 4
 reward_gold = 6
-reward_exp = 16
+reward_exp = 32
 reward_items = PackedStringArray()

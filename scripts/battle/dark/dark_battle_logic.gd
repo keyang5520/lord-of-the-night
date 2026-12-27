@@ -260,7 +260,6 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.enemy_level = encounter.enemy_level
 	logic.gold_mult = encounter.gold_mult
 	logic.blood_mult = encounter.blood_mult
-	logic.exp_mult = encounter.exp_mult
 	logic.no_dawn = encounter.no_enrage
 	logic.kind = encounter.dark_kind
 	logic.lord_walks = encounter.lord_stands or (run != null and run.oath_story and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)

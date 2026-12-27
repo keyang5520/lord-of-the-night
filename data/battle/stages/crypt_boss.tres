@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_6w4hm"]
+
+[resource]
+script = ExtResource("1_6w4hm")
+id = "crypt_boss"
+display_name = "촛불지기의 방"
+region = "crypt"
+site = "crypt"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire", "campfire", "campfire")
+light_spots = PackedVector2Array(560, 150, 500, 360, 680, 250)
+light_radii = PackedFloat32Array(105, 115, 125)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(690, 250, 560, 170, 570, 330, 640, 380)
+enemy_roles = PackedStringArray("", "", "", "")

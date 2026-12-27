@@ -410,7 +410,7 @@ func _test_auto_tick(delta: float) -> void:
 	if _night.instant_asking():  # [싸운다] / [즉결] → 싸운다
 		_act("fight")
 		return
-	if String(_night.pin_here().get("kind", "")) == "event":  # 글 이벤트: 첫 선택지
+	if String(_night.pin_here().get("kind", "")) == "event" or _night.choice_asking():  # 글 이벤트: 첫 선택지
 		for option: Dictionary in _night.pin_options():
 			if bool(option.enabled):
 				_act(String(option.id))
@@ -1112,8 +1112,6 @@ func _run_instant(encounter: EncounterData) -> void:
 		return
 	if victory:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
-		if encounter.repeat_note != "":  # 확보한 사냥터 반복 사냥 (C-203 8-1)
-			lines.append(encounter.repeat_note)
 		if logic.extra_minutes > 0:
 			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
 		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
@@ -1241,8 +1239,6 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.pin_options()
 	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
 		GameState.first("first_raid_more")
-	if options.any(func(o: Dictionary) -> bool: return bool(o.get("repeat", false))):  # 확보한 사냥터에 처음 들어섬 (C-203 8-1)
-		GameState.first("first_held_hunt")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
 	_pin_panel.visible = true
@@ -1253,6 +1249,12 @@ func _show_pin() -> void:
 	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	head.add_theme_font_size_override("font_size", 15)
 	_pin_box.add_child(head)
+	var town: String = String(SmallVillageData.of(_night.site).get("scene", "")) if String(_night.pin_here().get("kind", "")) == "base" else ""
+	if town != "":  # 작은 마을 여덟 (C-322): 그림 한 장
+		var picture := SmallVillageView.new()
+		picture.name = "TownPicture"
+		picture.scene = town
+		_pin_box.add_child(picture)
 	for option in options:
 		var button := Button.new()
 		button.name = "Pin_" + String(option.id).replace(":", "_")
@@ -1262,7 +1264,7 @@ func _show_pin() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_press_option.bind(String(option.id)))
 		_pin_box.add_child(button)
-		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (C-203 8-1: 반복 사냥은 보상이 줄어듦)
+		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (예: 고르고 나면 해 뜬 뒤에 돌아옴)
 			var note := Label.new()
 			note.name = "PinNote_" + String(option.id).replace(":", "_")
 			note.text = String(option.note)
@@ -2010,12 +2012,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			diamond.append(diamond[0])
 			c.draw_polyline(diamond, NightMapArt.INK, 1.5)
 	elif not _night.site_marked(id):
-		if _night.is_repeat_hunt(pin):  # 이미 차지한 사냥터 (C-263): 작고 흐리게 — 안 싸워도 되는 자리
-			if close:
-				_draw_medal(c, NightMapArt.pin_medal(kind, true), pos, Color(0.62, 0.62, 0.7, 0.75), true)
-			else:
-				c.draw_circle(pos, maxf(r - 3.0, 2.0), Color(0.42, 0.41, 0.48))
-		elif close:
+		if close:
 			_draw_medal(c, NightMapArt.pin_medal(kind, _night.is_battle_pin(pin)), pos)
 		else:
 			c.draw_circle(pos, maxf(r - 1.0, 2.5), NightMapArt.INK)
@@ -2040,13 +2037,13 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 var _danger_at: Dictionary = {}
 
 
-## 핀 아래쪽 위험도 (C-266): 해골 1 ~ 3 · 위험은 빨간 느낌표. 해골 0 · 이미 차지한 사냥터 · 잠긴 강한 몹 · 전체 지도는 안 그림. 핀끼리 겹쳐도 보이게 맨 나중에
+## 핀 아래쪽 위험도 (C-266): 해골 1 ~ 3 · 위험은 빨간 느낌표. 해골 0 · 잠긴 강한 몹 · 전체 지도는 안 그림. 핀끼리 겹쳐도 보이게 맨 나중에
 func _draw_dangers(c: Control) -> void:
 	if _full_map:
 		return
 	for id: String in _night.pins:
 		var pin: Dictionary = _night.pin_at(id)
-		if pin.is_empty() or not _night.is_battle_pin(pin) or _night.is_repeat_hunt(pin):
+		if pin.is_empty() or not _night.is_battle_pin(pin):
 			continue
 		if not _shown(id) and not (_night.site_marked(id) and _night.prologue_site(id)):
 			continue
@@ -2493,7 +2490,7 @@ func _go_home() -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
 		return
 	if _night.choice_asking():  # 꼭 골라야 하는 이벤트 앞 (C-310): 확인 창 대신 안내 한 줄
-		_add_log(NightMapLogic.CHOICE_ASK_LINE)
+		_add_log(_night.choice_line())
 		return
 	var notes: Array[String] = ["도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
 	var left: int = _night.places_left()
@@ -2509,7 +2506,7 @@ func _blood_return() -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
 		return
 	if _night.choice_asking():  # C-310
-		_add_log(NightMapLogic.CHOICE_ASK_LINE)
+		_add_log(_night.choice_line())
 		return
 	ConfirmBox.ask("피안개가 되어 바로 성으로 돌아가시겠습니까?", ["영지 피 −%d · 남은 밤은 버립니다 · 이 밤 얻은 것은 가져갑니다" % _night.rules.blood_return_blood], func() -> void:
 		_night.use_blood_return()
@@ -2542,6 +2539,7 @@ func _refresh() -> void:
 		return
 	_test_label.visible = GameState.test_auto
 	_opening_tick()  # 서장 (C-139)
+	_main_tick()  # 새 이야기의 장 제목 · 세바스 한 줄 (C-321)
 	_update_visible()
 	_clock.text = _night.clock_text()
 	_clock.add_theme_color_override("font_color", Color(1.0, 0.35, 0.3) if _night.is_warning() else MoonTheme.SILVER_HI)
@@ -2647,16 +2645,18 @@ func quest_lines() -> String:
 	var main: String = q.main_line(_night.flags, true)
 	if main != "":
 		lines.append("★ " + main)
+	var star: Dictionary = q.main_now(_night.flags, true) if _run.oath_story and q.stage(_night.flags) >= 2 else {}  # ★과 같은 줄은 아래에서 뺌 (C-321)
+	var star_who: String = String((star.get("row", {}) as Dictionary).get("who", ""))
 	var shown: Array[String] = q.pinned_ids()
 	if _quest_button != null and _quest_button.button_pressed:
 		for id: String in q.active_ids():
 			if not shown.has(id):
 				shown.append(id)
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
-		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "":
+		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
 			lines.append("♥ %s 구하기 (%s쪽)" % [String(info.name), String(NightMapData.REALMS.get(_night.site_realm(String(info.site)), {}).get("name", "")).left(1)])
 	for at: String in _night.pins:  # 결전 준비 (C-260)
-		if _night.pins[at].has("prep") and not bool(_night.pins[at].get("done", false)):
+		if _night.pins[at].has("prep") and not bool(_night.pins[at].get("done", false)) and String(star.get("id", "")) != "c2c":
 			lines.append("◆ 결전 준비: %s (%s쪽)" % [String(_night.pins[at].title), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)])
 	for id: String in shown:
 		lines.append(_side_line(id))
@@ -2705,6 +2705,8 @@ func side_targets() -> Array[String]:
 		if pinned.has(String(QuestLog.REALM_SIDES[realm][0])):
 			var p: String = realm.substr(0, 1)
 			out.append("%s_t5" % p if bool(QuestLog.REALM_SIDES[realm][1]) and not _night.flags.has("slain:%s_t5" % p) and not _run.field_flags.has("slain:%s_t5" % p) else "%s_t17" % p)
+	if pinned.has(QuestLog.EAST_SIDE) and not _night.flags.has("slain:e_t5") and not _run.field_flags.has("slain:e_t5"):  # 「큰길의 주인」 (C-321): 남은 것이 흔적뿐이면 자리를 안 알려 줌
+		out.append("e_t5")
 	for vid: String in QuestLog.VILLAGE_SIDES:
 		if pinned.has(String(QuestLog.VILLAGE_SIDES[vid])):
 			out.append(String({"dwarf_village": "n_t7", "wolf_village": "w_t7", "goblin_market": "e_t7", "wraith_abbey": "s_t7"}[vid]))
@@ -2825,6 +2827,36 @@ func _opening_tick() -> void:
 			say_step.call()
 
 
+## 새 이야기의 메인 (C-321): 장이 바뀌고 처음 여는 지도면 큰 글 한 번 ([혼자 하기]면 기록만) → 단계가 처음 ★이 되면 세바스 한 줄을 기록에
+var _main_banner: ChapterBanner
+
+func _main_tick() -> void:
+	if _run == null or _run.quests == null or not _run.oath_story or _view_only or _leaving or _night.returned or is_instance_valid(_main_banner) or GameState.first_guide.hold.is_valid() or GameState.guide_busy():
+		return
+	var chapter: Dictionary = _run.quests.take_chapter(_night.flags)
+	if not chapter.is_empty():
+		_add_log("★ 새 목표: %s" % String(chapter.title))
+		if String(chapter.sebas) != "":
+			_add_log("세바스: 「%s」" % String(chapter.sebas))
+	var said: String = _run.quests.take_say(_night.flags, true)
+	if said != "":
+		_add_log("세바스: 「%s」" % said)
+	if chapter.is_empty() or not GameState.guide_is_on() or GameState.test_auto:
+		return
+	var layer := CanvasLayer.new()
+	layer.layer = 45
+	add_child(layer)
+	var banner := ChapterBanner.new()
+	banner.setup(String(chapter.title))
+	_main_banner = banner
+	GameState.first_guide.hold = func() -> bool: return is_instance_valid(banner) and not banner.is_queued_for_deletion()
+	banner.finished.connect(func() -> void:
+		GameState.first_guide.hold = Callable()
+		_main_banner = null
+		layer.queue_free())
+	layer.add_child(banner)
+
+
 # ── 지도 훑어보기 (C-267) ─────────────────────────────
 
 ## stops: [{at: [자리 id…], names: [이름표…], zoom, line}]. 한 곳씩 옮겨 가 말하고, 끝나면 제자리로 돌아온 뒤 then
@@ -2833,7 +2865,7 @@ func _tour(stops: Array, then: Callable = Callable()) -> void:
 		if then.is_valid():
 			then.call()
 		return
-	while is_inside_tree() and (GameState.guide_busy() or _fly_to != ""):
+	while is_inside_tree() and (GameState.guide_busy() or _fly_to != "" or is_instance_valid(_main_banner)):  # 장 제목이 먼저 (C-321)
 		await get_tree().process_frame
 	if not is_inside_tree() or _leaving:
 		return

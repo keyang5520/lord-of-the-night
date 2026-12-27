@@ -476,3 +476,4 @@ static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: A
 	var quiet: Array[String] = []  # 퀘스트 단계만 맞춤 (알림 줄은 버림)
 	for i in 2:  # 첫 번째 = 지난 단계를 끝낸 것으로, 두 번째 = 「새 목표」 줄까지
 		run.quests.update(quiet)
+	run.quests.take_chapter()  # 장 제목은 본 것으로 (C-321)

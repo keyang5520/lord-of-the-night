@@ -5,53 +5,54 @@
 [resource]
 script = ExtResource("1")
 id = "dwarf_village"
-display_name = "드워프 마을"
+display_name = "드워프 교역 마을"
 race = "dwarf"
 size = Vector2i(24, 16)
-ground_color = Color(0.27, 0.25, 0.24, 1)
+rows = Array[String](["########################", "#......................#", "#......................#", "#......................#", "#......................#", "#..........==..........#", "#======================#", "###==######==######==###", "#======================#", "#......................#", "#......................#", "#......................#", "#......................#", "#rrrrrrrrrrrrrrrrrrrrrr#", "#..........==..........#", "###########==###########"])
 buildings = Array[Dictionary]([{
-"id": "elder_hall",
-"name": "장로 회관",
-"cell": Vector2i(10, 2),
-"size": Vector2i(5, 4),
-"favor": 0,
-"color": Color(0.55, 0.42, 0.3, 1),
-"tip": "대화 · 선물 · 의뢰"
-}, {
-"id": "tavern",
-"name": "주점",
-"cell": Vector2i(3, 9),
-"size": Vector2i(4, 3),
-"favor": 0,
-"color": Color(0.6, 0.35, 0.2, 1),
-"tip": "소문 · 드워프 사냥꾼"
-}, {
-"id": "market",
-"name": "시장",
-"cell": Vector2i(16, 9),
-"size": Vector2i(4, 3),
-"favor": 30,
-"color": Color(0.45, 0.5, 0.3, 1),
-"tip": "마석 원석 · 룬 돌 · 강철 사고팔기"
-}, {
 "id": "smith",
 "name": "대장장이",
-"cell": Vector2i(3, 3),
+"cell": Vector2i(2, 2),
 "size": Vector2i(4, 3),
 "favor": 50,
-"color": Color(0.4, 0.38, 0.42, 1),
 "tip": "마석 가공 대행"
+}, {
+"id": "elder_hall",
+"name": "장로 회관",
+"cell": Vector2i(9, 1),
+"size": Vector2i(6, 4),
+"favor": 0,
+"tip": "대화 · 선물 · 의뢰"
 }, {
 "id": "rune_room",
 "name": "룬 새김방",
-"cell": Vector2i(17, 2),
+"cell": Vector2i(18, 2),
 "size": Vector2i(4, 3),
 "favor": 70,
-"color": Color(0.35, 0.4, 0.6, 1),
-"tip": "무기에 룬 새기기"
+"tip": "새김돌 (강화석)"
+}, {
+"id": "tavern",
+"name": "주점",
+"cell": Vector2i(2, 9),
+"size": Vector2i(4, 3),
+"favor": 0,
+"tip": "소문"
+}, {
+"id": "anvil",
+"name": "모루 마당",
+"cell": Vector2i(10, 9),
+"size": Vector2i(4, 2),
+"favor": 0,
+"tip": "달군 쇠와 망치"
+}, {
+"id": "market",
+"name": "시장 · 주문판",
+"cell": Vector2i(18, 9),
+"size": Vector2i(4, 3),
+"favor": 30,
+"tip": "정찰제 · 오늘 찾는 것"
 }])
 people = 10
-people_color = Color(0.85, 0.65, 0.45, 1)
 entry = Vector2i(12, 15)
 occupy_battles = Array[String](["dwarf_shield|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_shield|dwarf_gunner|dwarf_gunner", "dwarf_commander|dwarf_shield|dwarf_gunner"])
 raid_battle = "dwarf_shield|dwarf_gunner|dwarf_shield"
@@ -67,3 +68,78 @@ market = {
 "steel": [0, 4]
 }
 clue_rumor = "「무너진 갱도 안쪽 벽 너머에서 망치 소리가 들린대. 아무도 안 사는데.」"
+quest = {
+"site": "n_b2_1",
+"kind": "dwarf_quest",
+"title": "무너진 갱도",
+"ask": "깊은 갱도가 내려앉았소. 광물 짐승들이 길을 막아 아무도 못 들어가고 있소.",
+"after_scene": "돌무더기 너머에서 두드리는 소리가 난다. 옆 벽에는 마석 줄기가 반짝인다. 천장이 오래 버티지 못한다.",
+"after": [{
+"id": "people",
+"label": "사람부터 꺼낸다",
+"minutes": 30,
+"favor": 30,
+"text": "돌을 들어낼 때마다 두드리는 소리가 가까워진다. 광부 둘이 먼지를 뱉으며 걸어 나왔다.",
+"note": "광맥을 두고 광부 둘을 꺼냈다",
+"talk": "장로가 말없이 잔 두 개를 채운다. 「우리 애들 둘 값이오. 모자라면 말하시오.」"
+}, {
+"id": "ore",
+"label": "광맥부터 캔다",
+"minutes": 10,
+"favor": 5,
+"gain": {
+"mana_ore": 4,
+"rune_stone": 1
+},
+"text": "마석 줄기를 다 걷어 냈을 때, 두드리는 소리는 멎어 있었다.",
+"note": "광맥을 캤다. 이름 둘이 벽에 새겨졌다",
+"talk": "장로가 벽의 새 이름 둘을 닦고 있다. 아무도 까닭을 묻지 않는다."
+}]
+}
+play = "anvil"
+play_data = {
+"lines": ["「모루가 아프다고 하오.」", "「못은 만들겠군.」", "「…누구한테 배웠소?」"]
+}
+orders = Array[Dictionary]([{
+"res": "mana_ore",
+"gold": 10
+}, {
+"res": "rune_stone",
+"gold": 20
+}, {
+"res": "hide",
+"gold": 6
+}, {
+"res": "moon_herb",
+"gold": 10
+}])
+stage_names = Array[String](["외지인", "거래처", "모루 친구", "갱도 형제"])
+first_text = "망치 소리가 멎는다. 드워프 하나가 영주를 위아래로 훑고, 다시 망치 소리가 이어진다."
+first_sebas = "합격은 아니고, 불합격도 아닌 듯합니다."
+tint = Color(0.502, 0.471, 0.58, 1)
+glow = Color(1, 0.69, 0.23, 1)
+props = Array[Dictionary]([{
+"art": "post_lamp",
+"cell": Vector2i(1, 5)
+}, {
+"art": "post_lamp",
+"cell": Vector2i(22, 5)
+}, {
+"art": "miner",
+"cell": Vector2i(2, 12),
+"when": "people",
+"say": "「한 잔은 내가 사오. 평생.」"
+}, {
+"art": "miner",
+"cell": Vector2i(6, 12),
+"when": "people",
+"say": "「한 잔은 내가 사오. 평생.」"
+}, {
+"art": "plaque",
+"cell": Vector2i(10, 4),
+"when": "ore"
+}, {
+"art": "plaque",
+"cell": Vector2i(13, 4),
+"when": "ore"
+}])

@@ -6,6 +6,9 @@ extends RefCounted
 ## update()는 낮 (영지 화면) · 새벽 (밤 정산)에만 부름 → 보상 · 쌓기 줄. 밤 동안 할 일 줄은 night_flags를 같이 읽어 보여 주기만.
 
 const MAIN_PATH: String = "res://data/story/main_quest.tres"
+## 새 이야기 (RunState.oath_story)의 메인 단계표 (C-321). 표를 바꾸면 MAIN_VER를 올리고 migrate_main에 옮기는 법을 더함
+const OATH_PATH: String = "res://data/story/main_quest_oath.tres"
+const MAIN_VER: int = 2
 const SIDE_PATH: String = "res://data/story/side_quests.tres"
 const PIN_MAX: int = 3
 const BRANCHES: Array[String] = ["board", "recruit", "night", "realm", "village", "home"]
@@ -17,6 +20,9 @@ const END_NAMES: Dictionary = {"done": "끝", "gave_up": "포기", "failed": "�
 const REALM_SIDES: Dictionary = {"west": ["sq_west", false], "south": ["sq_south", true], "north": ["sq_north", true]}
 ## 🏘 마을: 마을 id → 서브 id · 이웃 영지
 const VILLAGE_SIDES: Dictionary = {"dwarf_village": "sq_v_dwarf", "wolf_village": "sq_v_wolf", "goblin_market": "sq_v_goblin", "wraith_abbey": "sq_v_wraith"}
+## ♛ 동 영지 서브 (C-321, 새 이야기만): 검문소 대장 · 흔적 셋을 순서 없이. 이날부터는 동쪽에 안 가 봤어도 시작
+const EAST_SIDE: String = "sq_east"
+const EAST_DAY: int = 8
 const REALM_VILLAGE: Dictionary = {"west": "wolf_village", "south": "wraith_abbey", "north": "dwarf_village", "east": "goblin_market"}
 ## 고유 보상 수 (임시, C-004)
 const WOLF_FAVOR: int = 20
@@ -40,6 +46,7 @@ var sides: Dictionary = {}
 ## 메인: 보상을 준 하위 단계 · 단계 id · 지난번 단계 (단계가 바뀐 것을 앎)
 var main_done: Array[String] = []
 var main_stage: int = -1
+var main_ver: int = MAIN_VER
 ## 일지 「소문」 메모
 var rumors: Array[String] = []
 ## 일지 버튼 점 (새 서브)
@@ -52,6 +59,7 @@ var scenes: Array[String] = []
 var waiting: Array[String] = []
 
 static var _main_table: QuestTable
+static var _oath_table: QuestTable
 static var _side_table: QuestTable
 
 
@@ -63,7 +71,12 @@ func run() -> RunState:
 	return _run.get_ref() as RunState
 
 
-static func main_table() -> QuestTable:
+## 이 런의 메인 단계표: 새 이야기면 새 표 (C-321)
+func main_table() -> QuestTable:
+	if _oath():
+		if _oath_table == null:
+			_oath_table = load(OATH_PATH)
+		return _oath_table
 	if _main_table == null:
 		_main_table = load(MAIN_PATH) if ResourceLoader.exists(MAIN_PATH) else QuestTable.new()
 	return _main_table
@@ -87,6 +100,17 @@ func _flag(key: String, nf: Dictionary = {}) -> Variant:
 
 func _day() -> int:
 	return run().current_day()
+
+
+## 새 이야기인가 (C-321)
+func _oath() -> bool:
+	return run().oath_story
+
+
+## 화면이 보는 오늘: 낮이면 영지 날, 밤이면 그 밤의 날 (_day()는 낮에 어젯밤 날)
+func _today() -> int:
+	var r: RunState = run()
+	return r.territory_day() if r.night_done or r.prologue else r.current_day()
 
 
 func _t() -> TerritoryLogic:
@@ -144,16 +168,42 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 			return _has("base_open:e_t20", nf)
 		"m5b":
 			return run().act_over.begins_with("won") or _has("act_won", nf)
+		"c1s":
+			return t != null and t.audit.studied.size() >= 3
+		"c1l":
+			return t != null and not t.audit.result.is_empty()
+		"c1d":
+			return t != null and (t.audit.trap == "cleared" or _has("main:box", nf))
+		"c1e":
+			return t != null and bool(t.audit.result.get("done", false))
+		"c2a":
+			return String(_flag_text("vanguard", nf)) == "held"
+		"c2c":
+			return Array(BaronPlan.PREPS).any(func(kind: String) -> bool: return _has("prep10:" + kind, nf))
+		"c3a":
+			return _has("gate:east", nf)
+		"c4a":
+			return _has("supper12", nf)
+		"c4b":
+			return run().act_over.begins_with("won") or _has("act_won", nf)
+	if _oath():  # 구출 (C-259): 표의 who
+		var who: String = String(main_table().row(id).get("who", ""))
+		return who != "" and run().oath_done.has(who)
 	return false
+
+
+func _flag_text(key: String, nf: Dictionary = {}) -> String:
+	var v: Variant = _flag(key, nf)
+	return "" if v == null else str(v)
 
 
 ## 진행 글 「2/3」 · 「✔ 3/5」 (없으면 "")
 func sub_progress(id: String, nf: Dictionary = {}) -> String:
 	var t: TerritoryLogic = _t()
 	match id:
-		"m2a":
+		"m2a", "c1s":
 			return "%d/3" % (t.audit.studied.size() if t != null else 0)
-		"m2b":
+		"m2b", "c1l":
 			if t == null:
 				return ""
 			var oks: int = t.audit.ledger().filter(func(row: Dictionary) -> bool: return bool(row.ok)).size()
@@ -165,6 +215,8 @@ func sub_progress(id: String, nf: Dictionary = {}) -> String:
 
 ## 지금 하위 단계 줄 ({} = 없음). 앞 단계를 건너뛰었으면 다음으로
 func current_sub(nf: Dictionary = {}) -> Dictionary:
+	if _oath() and stage(nf) >= 2:
+		return main_now(nf, not nf.is_empty()).get("row", {})
 	var st: int = stage(nf)
 	var subs: Array[Dictionary] = subs_of(st)
 	for i in subs.size():
@@ -185,6 +237,11 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 		return ""
 	if st == 1:
 		return run().main_quest_line(nf, at_night)
+	if _oath():
+		var now: Dictionary = main_now(nf, at_night)
+		if bool(now.wait):
+			return String(now.goal)
+		return "%s%s — %s" % [String(now.title), " " + String(now.progress) if String(now.progress) != "" else "", String(now.goal)]
 	var row: Dictionary = stage_row(st)
 	var sub: Dictionary = current_sub(nf)
 	var text: String = String(row.get("title", ""))
@@ -198,8 +255,253 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 
 ## 끝 조건 (툴팁)
 func main_goal(nf: Dictionary = {}) -> String:
+	if _oath() and stage(nf) >= 2:
+		return String(main_now(nf, not nf.is_empty()).goal)
 	var sub: Dictionary = current_sub(nf)
 	return String(sub.get("goal", stage_row(stage(nf)).get("goal", "")))
+
+
+# ── 새 이야기의 메인 (C-321): 「꺼지지 않는 등불」 ───────
+
+## 하위 단계 상태: later (아직) · open · done · closed (놓침, 보상 없음). 앞 단계를 건너뛰었다고 끝난 것으로 치지 않음
+func sub_state(id: String, nf: Dictionary = {}) -> String:
+	var row: Dictionary = main_table().row(id)
+	var t: TerritoryLogic = _t()
+	if row.is_empty() or t == null:
+		return "later"
+	if sub_done(id, nf):
+		return "done"
+	var today: int = _today()
+	match id:
+		"c1s":
+			if today >= t.rules.audit_day:
+				return "closed"
+		"c1d":
+			if t.audit.trap == "missed" or today > t.rules.audit_trap_day:
+				return "closed"
+		"c2a":  # 바르그를 먼저 이기면 선발대는 오지 않음
+			if _flag_text("vanguard", nf) == "lost" or (_has("gate:east", nf) and not bool(run().counter.get("vanguard", false))):
+				return "closed"
+		"c2c":
+			if _flag_text("prep10_pick", nf) == "none" or _has("act_won", nf):
+				return "closed"
+		"c4a":
+			if _has("act_won", nf):
+				return "closed"
+	return "open" if stage(nf) >= int(row.stage) and today >= _open_day(row) else "later"
+
+
+## 열리는 날: 구출은 RescueData가 맞음 (표의 from은 읽는 사람을 위한 것)
+func _open_day(row: Dictionary) -> int:
+	if String(row.who) != "":
+		return RunState.rescue_data(String(row.who)).night_day
+	return int(row.from)
+
+
+## 열려 있지만 지금은 할 수 없어 ★ · 남은 일에서 빼는 단계
+func _not_now(row: Dictionary, nf: Dictionary, at_night: bool) -> bool:
+	match String(row.id):
+		"c1s":  # 오늘 이미 공부함
+			return at_night or _t().audit.study_day == _t().day
+		"c2c":  # 준비는 해 질 녘에 고름: 안 고른 밤에는 할 것이 없음
+			return at_night and _flag_text("prep10_pick", nf) == ""
+		"c4b":  # 저녁을 먹기 전에는 돌아가자고 (결전에 가는 것을 막지는 않음)
+			return at_night and sub_state("c4a", nf) == "open"
+	return at_night and String(row.when) == "day"
+
+
+func _latest(rows: Array[Dictionary]) -> Dictionary:
+	var best: Dictionary = {}
+	for row: Dictionary in rows:
+		if best.is_empty() or _open_day(row) >= _open_day(best):
+			best = row
+	return best
+
+
+## ★ 한 줄. 할 일 상자 · 밤 지도 · 일지가 모두 이것만 봄 (단계 2~5에서):
+## {id ("" = 할 일이 없어 기다림), row, title, goal, progress, wait, tonight (낮 단계일 때 오늘 밤 할 단계 줄, {} = 없음)}
+func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
+	var st: int = stage(nf)
+	var head: Dictionary = stage_row(st)
+	var both: Array[Dictionary] = []
+	var by_day: Array[Dictionary] = []
+	var by_night: Array[Dictionary] = []
+	for row: Dictionary in subs_of(st):
+		if sub_state(String(row.id), nf) != "open" or _not_now(row, nf, at_night):
+			continue
+		match String(row.when):
+			"both":
+				both.append(row)
+			"day":
+				by_day.append(row)
+			_:
+				by_night.append(row)
+	var pick: Dictionary = _latest(both)
+	if not at_night and run().vanguard_tonight():
+		for row: Dictionary in both:
+			if String(row.id) == "c2a":
+				pick = row
+	var tonight: Dictionary = {}
+	if pick.is_empty() and not by_day.is_empty():
+		pick = by_day[0]
+		tonight = _latest(by_night)
+	if pick.is_empty():
+		pick = _latest(by_night)
+	if pick.is_empty():
+		return {"id": "", "row": {}, "title": String(head.get("title", "")), "goal": String(head.get("wait", "")), "progress": "", "wait": true, "tonight": {}}
+	return {"id": String(pick.id), "row": pick, "title": String(pick.title), "goal": sub_goal(pick, nf, at_night), "progress": sub_progress(String(pick.id), nf), "wait": false, "tonight": tonight}
+
+
+## 끝 조건 글: 지금 사정에 맞춤 (깃발이 막은 구출 · 밀린 선발대 · 고른 준비 · 낮에 보는 밤 단계)
+func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> String:
+	var r: RunState = run()
+	var goal: String = String(row.goal)
+	if String(row.who) != "" and r._rescue_blocked(RunState.rescue_data(String(row.who))):
+		goal = "검문소 앞 남작군 깃발부터 물리기"
+	elif String(row.id) == "c2a" and ((not r.counter.is_empty() and not bool(r.counter.get("vanguard", false))) or _t().secret.hunters_tonight):
+		goal = "다른 군대부터 막기 (선발대는 그다음 밤)"
+	elif String(row.id) == "c2c" and _flag_text("prep10_pick", nf) != "":
+		var pin_now: Dictionary = BaronPlan.prep_pin({"prep10_pick": _flag_text("prep10_pick", nf)})
+		if not pin_now.is_empty():
+			goal = "밤 지도의 『%s』에서 이기기" % String(pin_now.title)
+	return "해 질 녘부터 · " + goal if not at_night and String(row.when) == "night" else goal
+
+
+## 짧은 이름 (「오늘 밤」 · 「남은 일」 줄): 구출이면 「카스 구하기」
+func sub_label(row: Dictionary) -> String:
+	return "%s 구하기" % RunState.rescue_data(String(row.who)).display_name if String(row.get("who", "")) != "" else String(row.get("title", ""))
+
+
+## 어느 쪽인가 (「동쪽」, 구출만. 나머지는 "")
+func sub_side(row: Dictionary) -> String:
+	if String(row.get("who", "")) == "":
+		return ""
+	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RunState.rescue_data(String(row.who)).night_site)
+	return String(NightMapData.REALMS.get(String(site.get("realm", "")), {}).get("name", "")).left(1) + "쪽"
+
+
+## 남은 일: 서장의 지금 단계 → ★에 안 뽑힌 열린 단계 (지난 장 것부터). [{id, label, side, title, goal, progress, opening}]
+func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var st: int = stage(nf)
+	if not _oath() or st < 2:
+		return out
+	var op: OpeningQuest = run().opening
+	var cur: Dictionary = op.current(at_night) if op.active() else {}
+	if not cur.is_empty():
+		out.append({"id": String(cur.id), "label": String(cur.title), "side": "", "title": "서장 · " + String(cur.title), "goal": String(cur.goal), "progress": "", "opening": true})
+	var now: Dictionary = main_now(nf, at_night)
+	for row: Dictionary in main_table().rows:
+		var id: String = String(row.id)
+		if int(row.sub) == 0 or int(row.stage) < 2 or int(row.stage) > st or id == String(now.id) or id == String((now.tonight as Dictionary).get("id", "")):
+			continue
+		if sub_state(id, nf) == "open" and not _not_now(row, nf, at_night):
+			out.append({"id": id, "label": sub_label(row), "side": sub_side(row), "title": String(row.title), "goal": sub_goal(row, nf, at_night), "progress": sub_progress(id, nf), "opening": false})
+	return out
+
+
+## 일지 맨 아래 「등불의 단서」: 이미 겪은 것만 (글은 가안, C-004)
+func lamp_clues(nf: Dictionary = {}) -> Array[String]:
+	var out: Array[String] = []
+	if not _oath():
+		return out
+	for row: Array in [
+		[_has("told:kas_ledger", nf), "남작의 봉급 줄에 7년째 같은 돈. 받는 사람 칸만 긁혀 있다"],
+		[_has("told:sun_seal", nf), "이름이 빈 수배서, 금화 500, 케일 남작의 도장"],
+		[sub_done("c1d", nf), "상자 속 은잔에 붉은 달 문장"],
+		[sub_done("c1e", nf), "바람에도 흔들리지 않는 남작의 등불"],
+		[_has("audit7:lamp", nf), "등 받침의 긁힌 자국 아래 붉은 초승달"],
+		[_has("audit7:asked", nf), "「남작님은 어디 계셨나요?」 남작이 잔을 내려놓았다"],
+		[_has("gate:east", nf), "길잡이 보상금 금화 500. 덤으로 성문 등 하나"],
+		[sub_done("c4b", nf), "등을 되찾았다. 이제 붉은 불빛으로 켜진다"],
+	]:
+		if bool(row[0]):
+			out.append(String(row[1]))
+	return out
+
+
+## 장 제목을 띄울 차례면 그 장 줄 ({} = 아님). 부르면 띄운 것으로 (건너뛴 장은 안 띄움)
+func take_chapter(nf: Dictionary = {}) -> Dictionary:
+	var st: int = stage(nf)
+	if not _oath() or st < 2 or main_done.has("title:%d" % st):
+		return {}
+	for k in range(2, st + 1):
+		if not main_done.has("title:%d" % k):
+			main_done.append("title:%d" % k)
+	return stage_row(st)
+
+
+## 지금 ★이 처음 된 단계의 세바스 한 줄 ("" = 없음). 부르면 말한 것으로
+func take_say(nf: Dictionary = {}, at_night: bool = false) -> String:
+	if not _oath() or stage(nf) < 2:
+		return ""
+	var now: Dictionary = main_now(nf, at_night)
+	var line: String = String((now.row as Dictionary).get("sebas", ""))
+	if line == "" or main_done.has("said:" + String(now.id)):
+		return ""
+	main_done.append("said:" + String(now.id))
+	return line
+
+
+## 새 표 전의 저장 (C-321): 이미 준 장 보상 · 끝낸 단계를 준 것으로 (한 번만)
+func migrate_main() -> void:
+	if main_ver >= MAIN_VER:
+		return
+	main_ver = MAIN_VER
+	var r: RunState = run()
+	if not _oath() or r.territory == null:
+		return
+	if r.field_flags.has("slain:" + OpeningQuest.FANG_SITE) and _today() >= 4:
+		r.field_flags["main:open1"] = true
+	if main_stage < 0:  # 퀘스트가 없던 저장: 첫 update가 맞춤
+		return
+	for pair: Array in [["m2", "c1"], ["m3", "c2"], ["m4", "c3"]]:
+		if main_done.has(pair[0]) and not main_done.has(pair[1]):
+			main_done.append(pair[1])
+	_mark_done_subs()
+	if not sides.has(EAST_SIDE) and _has("slain:e_t5") and _clues("east") >= 3:  # 옛 메인 3단계에서 이미 받은 몫
+		sides[EAST_SIDE] = {"status": "done", "step": 1, "day": _day(), "end_day": _day(), "pinned": false}
+
+
+## 지금까지 끝낸 하위 단계를 보상 없이 적음
+func _mark_done_subs() -> void:
+	for row: Dictionary in main_table().rows:
+		if int(row.sub) > 0 and sub_done(String(row.id)) and not main_done.has(String(row.id)):
+			main_done.append(String(row.id))
+
+
+## 새 이야기 (C-321): 해낸 단계만 금화 (지난 장 것도 나중에 해내면), 장이 바뀌면 장 보상 한 번씩
+func _update_oath_main(lines: Array[String]) -> void:
+	var st: int = stage()
+	if st == 0:  # 1막 끝
+		return
+	if main_stage < 0:
+		main_stage = st
+		for row: Dictionary in main_table().rows:
+			if int(row.sub) == 0 and int(row.stage) < st:
+				main_done.append(String(row.id))
+		_mark_done_subs()
+		return
+	for row: Dictionary in main_table().rows:
+		var id: String = String(row.id)
+		if int(row.sub) == 0 or int(row.stage) > st or main_done.has(id):
+			continue
+		match sub_state(id):
+			"done":
+				main_done.append(id)
+				if id == "c4b":  # 결전은 엔딩이 보상
+					continue
+				_t().gain("gold", QuestRewards.STEP_GOLD)
+				lines.append("★ 완료: %s (금화 +%d)" % [String(row.title), QuestRewards.STEP_GOLD])
+				if String(row.done) != "":
+					lines.append(String(row.done))
+			"closed":
+				if not main_done.has("closed:" + id):
+					main_done.append("closed:" + id)
+	while main_stage < st:
+		_finish_stage(main_stage, lines)
+		main_stage += 1
+	main_stage = st
 
 
 # ── 서브 ✦ 목록 ────────────────────────────────────────
@@ -238,6 +540,8 @@ func info(id: String) -> Dictionary:
 		return {}
 	out.merge(row, false)
 	out.progress = _side_progress(id)
+	if id == EAST_SIDE:  # 순서 없는 두 단계 (C-321): 대장이 남았으면 대장부터 보임
+		out.step = 1 if _has("slain:e_t5") else 0
 	return out
 
 
@@ -253,8 +557,8 @@ func _side_progress(id: String) -> String:
 		"sq_n_outrider":
 			if int(s.get("step", 0)) == 0:
 				return "%d/3" % _outrider_clues().size()
-		"sq_west", "sq_south", "sq_north":
-			var realm: String = {"sq_west": "west", "sq_south": "south", "sq_north": "north"}[id]
+		"sq_west", "sq_south", "sq_north", "sq_east":
+			var realm: String = {"sq_east": "east", "sq_west": "west", "sq_south": "south", "sq_north": "north"}[id]
 			return "흔적 %d/3" % _clues(realm)
 		"sq_refugees":
 			if _t() != null:
@@ -306,7 +610,7 @@ func pin(id: String, on: bool) -> String:
 	return ""
 
 
-## 서브 한 줄: 「✦ ⚔ 덫에 걸린 사냥꾼 — 다른 밤 사냥꾼 마을까지 (1/2)  💀💀」
+## 서브 한 줄: 「✦ ⚔ 덫에 걸린 사냥꾼 — 다른 밤 늑대인간 부락까지 (1/2)  💀💀」
 func side_line(id: String) -> String:
 	var i: Dictionary = info(id)
 	if i.is_empty():
@@ -365,12 +669,16 @@ func update(lines: Array[String], _at_night: bool = false) -> void:
 	_sync_board(lines)
 	_update_night_sides(lines)
 	_update_realms(lines)
+	_update_east(lines)
 	_update_villages(lines)
 	_update_home(lines)
 	_join_waiting(lines)
 
 
 func _update_main(lines: Array[String]) -> void:
+	if _oath():
+		_update_oath_main(lines)
+		return
 	var st: int = stage()
 	if main_stage < 0:  # 처음 (옛 저장): 지금까지 일로 보상을 주지 않음
 		main_stage = st
@@ -409,7 +717,7 @@ func _finish_stage(st: int, lines: Array[String]) -> void:
 	var parts: PackedStringArray = []
 	match st:
 		3:
-			var back: String = run().baron_step_back(1)
+			var back: String = run().baron_step_back(1) if not _oath() else ""  # 새 이야기에서는 서브 「큰길의 주인」이 줌 (C-321)
 			if back != "":
 				parts.append(back)
 		4:
@@ -616,6 +924,8 @@ func _update_night_sides(lines: Array[String]) -> void:
 					lines.append("일지: 보고서가 수도로 갔다.")
 	# 남작의 덫 (6일 밤, C-137 규칙 그대로)
 	var t: TerritoryLogic = _t()
+	if _oath() and not sides.has("sq_baron_trap"):  # 새 이야기에서는 메인 「남작의 상자」가 대신 (C-321)
+		return
 	if _day() >= t.rules.audit_trap_day and (t.audit.trap != "" or _day() == t.rules.audit_trap_day):
 		_start("sq_baron_trap", lines)
 		match t.audit.trap:
@@ -663,6 +973,36 @@ func _update_realms(lines: Array[String]) -> void:
 				lines.append("일지: 울음숲의 핵심부는 아직 — 2막.")
 
 
+## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장 · 흔적 셋을 순서 없이. 바르그를 먼저 이기면 지나침
+func _update_east(lines: Array[String]) -> void:
+	if not _oath():
+		return
+	var boss: bool = _has("slain:e_t5")
+	var both: bool = boss and _clues("east") >= 3
+	var gate: bool = _has("gate:east")
+	if (gate and not both and not sides.has(EAST_SIDE)) or not (_has("arrived:east") or _today() >= EAST_DAY):
+		return
+	_start(EAST_SIDE, lines)
+	if String(sides[EAST_SIDE].status) != "active":
+		return
+	if boss:
+		_step(EAST_SIDE, 1, lines)
+	if both:
+		_end(EAST_SIDE, "done", lines)
+		var back: String = run().baron_step_back(1) if not main_done.has("m3") else ""  # 옛 메인 3단계에서 이미 물린 저장은 빼고
+		if back != "":
+			lines.append(back)
+	elif gate:
+		_end(EAST_SIDE, "passed", lines)
+
+
+## 끝난 마을 부탁의 결과 한 줄 (C-322: 수도원의 반지는 다음 새벽에 정해짐)
+func note_village(vid: String, note: String) -> void:
+	var id: String = String(VILLAGE_SIDES.get(vid, ""))
+	if sides.has(id):
+		sides[id].note = note
+
+
 func _update_villages(lines: Array[String]) -> void:
 	var r: RunState = run()
 	for vid: String in VILLAGE_SIDES:
@@ -676,7 +1016,8 @@ func _update_villages(lines: Array[String]) -> void:
 		if _has("quest_day:" + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
 			_step(id, 2, lines)
 		if _has("quest_done:" + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
-			_end(id, "done", lines)
+			var picked: Dictionary = (load(NightMapLogic.VILLAGES[vid]) as VillageData).quest_choice(String(r.field_flags.get("vq:" + vid, "")))  # 고른 결과 한 줄 (C-322)
+			_end(id, "done", lines, true, String(picked.get("note", "")))
 		elif _has("hostile:" + vid) or _has("occupied:" + vid):
 			_end(id, "missed", lines)
 
@@ -759,7 +1100,7 @@ func _recruit_name(qid: String) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"sides": sides.duplicate(true), "main_done": main_done.duplicate(), "main_stage": main_stage, "rumors": rumors.duplicate(), "dot": dot,
+	return {"sides": sides.duplicate(true), "main_done": main_done.duplicate(), "main_stage": main_stage, "main_ver": main_ver, "rumors": rumors.duplicate(), "dot": dot,
 		"spoils": spoils.duplicate(true), "recruits": recruits.duplicate(true), "scenes": scenes.duplicate(), "waiting": waiting.duplicate()}
 
 
@@ -773,6 +1114,7 @@ func load_dict(d: Dictionary) -> void:
 	for id in d.get("main_done", []):
 		main_done.append(String(id))
 	main_stage = int(d.get("main_stage", -1))
+	main_ver = int(d.get("main_ver", 1))
 	rumors.clear()
 	for t in d.get("rumors", []):
 		rumors.append(String(t))

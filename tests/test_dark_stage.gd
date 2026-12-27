@@ -4,7 +4,7 @@ extends SceneTree
 
 const STAGE_DIR: String = "res://data/battle/stages/"
 ## 적이 일부러 어둠에서 시작하는 무대: 한 획을 바로 써 보게 셋이 한 줄로 (C-267)
-const DARK_START: PackedStringArray = ["pro_stroke"]
+const DARK_START: PackedStringArray = ["crypt_ward", "crypt_boss", "pro_stroke"]
 const DARK_ENCOUNTER_DIR: String = "res://data/encounters/dark/"
 
 var _failures: int = 0

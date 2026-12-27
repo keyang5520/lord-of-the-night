@@ -314,19 +314,22 @@ func _old_game() -> void:
 
 ## 3 ~ 7일 밤 경험치 2배 (C-284) · 손님이 레벨이 올라도 레벨업 줄이 안 깨짐
 func _early_exp() -> void:
-	print("[3 ~ 7일 경험치]")
-	var ask: Dictionary = {"enemies": ["wolf"], "enemy_level": 1, "initiative": 0}
-	for row: Array in [[1, 1.0], [2, 1.0], [3, 2.0], [7, 2.0], [8, 1.0]]:
-		_check(is_equal_approx(_run_at(int(row[0])).night_encounter(ask).exp_mult, float(row[1])), "%d일 밤 ×%s" % row)
-	_check(is_equal_approx(_run_at(5, [], false).night_encounter(ask).exp_mult, 1.0), "옛 이야기는 그대로")
-	var again: Dictionary = ask.duplicate()
-	again["exp_mult"] = 0.5
-	_check(is_equal_approx(_run_at(5).night_encounter(again).exp_mult, 1.0), "다시 사냥 ×0.5 × 2")
+	print("[날짜와 경험치]")
+	var ask: Dictionary = {"enemies": ["wolf"], "enemy_level": 3, "initiative": 0}
+	var got: Array = []
+	for day: int in [1, 5, 9, 12]:
+		var at: RunState = _run_at(day)
+		var fight: BattleLogic = BattleLogic.from_encounter(at.night_encounter(ask), at)
+		for u: BattleUnit in fight.units:
+			if u.team == BattleUnit.Team.ENEMY:
+				u.hp = 0
+				u.leave_field()
+		got.append(fight.get_reward_exp())
+	_check(int(got[0]) > 0 and got.all(func(n: int) -> bool: return n == int(got[0])), "같은 적 · 같은 레벨이면 1 · 5 · 9 · 12일 밤 경험치가 같음 %s" % [got])
 	var run: RunState = _run_at(5, ["h_brann", "h_kas"])
 	var asks: Array = []
 	_fight(_night(run, asks), String(SITE["h_sera"]))
 	var encounter: EncounterData = run.night_encounter(asks[0])
-	_check(is_equal_approx(encounter.exp_mult, 2.0), "구출 전투도 2배")
 	var logic: DarkBattleLogic = run.dark_battle(encounter, 3)
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
 	logic.run_to_end(600.0)

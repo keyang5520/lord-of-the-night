@@ -518,4 +518,4 @@ func _nights() -> void:
 		print("  %d일  %-14s  %4.1f  %4.0f%%  %4.0f%%  %4.0f%%           %5.1f초  %5.1f (옛 식 %5.1f · %+.0f%%)      %4.1f         %3.0f%%      %4.2f" % [day, names, float(fights) / NIGHT_RUNS,
 				100.0 * wins / maxi(fights, 1), 100.0 * retreats / maxi(fights, 1), 100.0 * routs / NIGHT_RUNS, seconds / maxi(fights, 1),
 				float(blood) / NIGHT_RUNS, float(old_blood) / NIGHT_RUNS, 100.0 * (float(blood) / maxf(old_blood, 1.0) - 1.0), float(carried) / NIGHT_RUNS, lord_hp / NIGHT_RUNS, float(injured) / NIGHT_RUNS])
-	print("  「옛 식」 = 쓰러뜨린 적의 피 합 (누가 쓰러뜨렸든, C-050 표 그대로). 차이는 뒤탈 없는 사냥 +20%% · 반복 사냥 70%%에서만 생김")
+	print("  「옛 식」 = 쓰러뜨린 적의 피 합 (누가 쓰러뜨렸든, C-050 표 그대로). 차이는 뒤탈 없는 사냥 +20%%에서만 생김")

@@ -1,0 +1,146 @@
+[gd_resource type="Resource" script_class="SmallVillageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/small_village_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+towns = {
+"w_t14": {
+"text": "가마불이 사흘째다. 오늘 꺼뜨리면 겨울 숯이 없다. 숲에서 눈들이 불을 보고 있다.",
+"open": "가마 지키기 · 불 때기",
+"scene": "kiln",
+"ways": [
+{
+"id": "guard",
+"label": "가마를 지킨다",
+"kind": "fight",
+"group": "wolf|spider|wolf"
+},
+{
+"id": "burn",
+"label": "같이 불을 땐다",
+"kind": "work",
+"said": "새벽까지 버틸 만큼 장작을 넣었다. 숯쟁이가 검은 손으로 문을 열어 준다."
+}
+],
+"perk": {
+"id": "smoke",
+"label": "숯 연기 한 단지를 받는다 (다음 전투 한 번, 왼쪽이 넓게 어두움)",
+"said": "뚜껑을 연 곳부터 밤이 된다고 한다. 단지는 아직 따뜻하다."
+}
+},
+"e_t14": {
+"text": "방아는 도는데 자루가 비었다. 남작의 세곡 수레가 어제 다녀갔다.",
+"open": "세곡 되찾기 · 대신 내기",
+"scene": "mill",
+"ask": "세곡 수레가 멀리 못 갔소. 우리 자루에는 이름이 적혀 있소.",
+"ways": [
+{
+"id": "cart",
+"label": "세곡 수레를 되찾는다",
+"kind": "quest",
+"group": "road_patrol|road_patrol|crossbowman"
+},
+{
+"id": "pay",
+"label": "대신 낸다",
+"kind": "pay",
+"said": "방앗간 주인이 금화를 세다 만다. 세금을 내 준 영주는 처음이라고 한다."
+}
+],
+"perk": {
+"id": "flour",
+"label": "갓 빻은 자루를 받는다",
+"said": "자루가 따뜻하다. 방아는 밤에도 돈다."
+}
+},
+"s_t14": {
+"text": "묻은 자리가 밤마다 들썩인다. 묘지기는 삽을 베고 잔다.",
+"open": "다시 묻기 · 때려눕히기",
+"scene": "graves",
+"ways": [
+{
+"id": "bury",
+"label": "다시 묻는다",
+"kind": "work",
+"said": "흙을 한 자 더 덮었다. 묘지기가 말한다. 「이번엔 깊이가 맞소.」"
+},
+{
+"id": "beat",
+"label": "때려눕힌다",
+"kind": "fight",
+"group": "ghoul|ghoul|ruin_skeleton"
+}
+],
+"perk": {
+"id": "lamp",
+"label": "묘지기의 등을 빌린다 (이 밤 지하 묘소의 적이 모두 1층 레벨)",
+"said": "「이 불을 보면 다들 도로 눕소. 아침엔 돌려주시오.」"
+}
+},
+"n_t14": {
+"text": "사람 광부들이 드워프 땅을 몰래 파고 있다. 망치에 헝겊을 감았다.",
+"open": "소리 없이 들어가기 · 순찰 치우기",
+"scene": "mine",
+"ways": [
+{
+"id": "sneak",
+"label": "소리 없이 들어간다",
+"kind": "quiet",
+"alarm": "none",
+"said": "아무도 묻지 않고 자리를 내준다. 말소리보다 숨소리가 큰 마을이다."
+},
+{
+"id": "patrol",
+"label": "따라온 순찰을 치운다",
+"kind": "fight",
+"group": "dwarf_shield|dwarf_gunner",
+"alarm": "loud"
+}
+],
+"perk": {
+"id": "hammer",
+"label": "헝겊 감은 망치를 빌린다 (경보 −1)",
+"said": "종 줄에 헝겊을 감고 왔다. 한동안은 아무도 못 듣는다."
+}
+},
+"p_ne": {
+"text": "앞문은 못질했고 뒷문은 닳았다. 숙박부에는 같은 이름만 적혀 있다.",
+"open": "의뢰",
+"scene": "inn",
+"ask": "뒷문 길에 뭐가 자리를 잡았소. 앞문 길은, 알다시피 없소.",
+"perk": {
+"id": "smuggle",
+"label": "뒷문 물건을 산다",
+"said": "상자가 뒷문으로 나온다. 영수증은 앞문에서 달라고 한다."
+}
+},
+"p_es": {
+"text": "벽마다 얼굴이 붙어 있다. 그 아래 앉은 손님들은 등을 돌리고 마신다.",
+"open": "의뢰",
+"scene": "tavern",
+"ask": "벽에 붙은 얼굴 하나가 요 앞에 와 있소. 떼기 전에 데려가시오.",
+"perk": {
+"id": "poster",
+"label": "벽의 글을 떼어 낸다",
+"said": "「창백한 여자를 보면 신고할 것.」 종이는 잘 탔다."
+}
+},
+"p_sw": {
+"text": "달이 우물 바닥에 누워 있다. 두레박 줄에 늑대 털과 묵주가 같이 걸려 있다.",
+"open": "의뢰",
+"scene": "well",
+"ask": "순례자도 늑대도 이 물을 마셨소. 지금은 엉뚱한 놈이 마시고 있소."
+},
+"p_wn": {
+"text": "문 앞에 덫이 서른 개. 주인은 어느 것이 물리는지 말해 주지 않는다.",
+"open": "의뢰",
+"scene": "trapper",
+"ask": "내 덫에 내 손님이 걸렸소. 걸린 놈 말고, 건 놈을 치워 주시오.",
+"perk": {
+"id": "trails",
+"label": "덫길을 듣는다",
+"said": "덫장수가 가죽을 뒤집어 놓고 그 위에 길을 긋는다."
+}
+}
+}

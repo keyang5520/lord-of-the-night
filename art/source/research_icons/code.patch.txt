@@ -1,0 +1,53 @@
+--- a/scripts/ui/research_window.gd
++++ b/scripts/ui/research_window.gd
+@@ -225,8 +225,7 @@
+ 			rebuild())
+ 		_tree.add_child(b)
+ 		node_buttons[id] = b
+-		var tex: Texture2D = PixelArt.td_building(String(d.opens_building[0])) if not d.opens_building.is_empty() else null
+-		_node_parts[id] = _fill_node(b, tex, d.glyph, d.display_name, "", MoonTheme.INK2)
++		_node_parts[id] = _fill_node(b, PixelArt.research_art(d), d.glyph, d.display_name, "", MoonTheme.INK2)
+ 
+ 
+ func _lane_h(rows: int) -> float:
+@@ -462,9 +461,10 @@
+ 	pic.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.BUTTON, MoonTheme.BLOOD_HI, 2, 4.0))
+ 	pic.custom_minimum_size = Vector2(56, 56)
+ 	_detail.add_child(pic)
+-	if not d.opens_building.is_empty() and PixelArt.td_building(String(d.opens_building[0])) != null:
++	var art: Texture2D = PixelArt.research_art(d)
++	if art != null:
+ 		var tr := TextureRect.new()
+-		tr.texture = PixelArt.td_building(String(d.opens_building[0]))
++		tr.texture = art
+ 		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+ 		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+ 		tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+--- a/scripts/ui/pixel_art.gd
++++ b/scripts/ui/pixel_art.gd
+@@ -79,6 +79,14 @@
+ 	return td("buildings", id)
+ 
+ 
++## 연구 칸 그림 (C-286): research/<연구 id>.png → 없으면 여는 건물 그림 → 둘 다 없으면 null (화면이 첫 글자로)
++static func research_art(d: ResearchData) -> Texture2D:
++	var tex: Texture2D = texture("research", d.id)
++	if tex == null and not d.opens_building.is_empty():
++		tex = td_building(String(d.opens_building[0]))
++	return tex
++
++
+ ## 단계 그림: <건물>_<레벨>.png가 있으면 그것, 없으면 1단계 그림 (C-251)
+ static func td_level(id: String, level: int) -> Texture2D:
+ 	var tex: Texture2D = td("buildings", "%s_%d" % [id, level]) if level > 1 else null
+--- a/scripts/territory/territory_scene.gd
++++ b/scripts/territory/territory_scene.gd
+@@ -5418,7 +5418,7 @@
+ 		var c: Vector2 = at - Vector2(r + 3.0, 0)
+ 		draw_circle(c, r, Color(0.08, 0.07, 0.11, 0.95))
+ 		draw_arc(c, r, 0, TAU, 32, Color(0.4, 0.85, 0.45), 2.0, true)
+-		var tex: Texture2D = PixelArt.td_building(String(d.opens_building[0])) if not d.opens_building.is_empty() else null
++		var tex: Texture2D = PixelArt.research_art(d)
+ 		if tex != null:
+ 			var size: Vector2 = tex.get_size()
+ 			size *= r * 1.35 / maxf(size.x, size.y)

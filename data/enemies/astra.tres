@@ -30,5 +30,5 @@ faction = "werewolf"
 region = "frontier"
 book = "beast"
 reward_blood = 80
-reward_exp = 150
+reward_exp = 300
 reward_items = PackedStringArray()

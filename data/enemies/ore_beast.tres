@@ -21,5 +21,5 @@ faction = "beast"
 region = "frontier"
 book = "dwarf"
 reward_blood = 3
-reward_exp = 14
+reward_exp = 28
 reward_items = PackedStringArray("철 1")

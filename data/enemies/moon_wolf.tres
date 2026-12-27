@@ -30,5 +30,5 @@ faction = "werewolf"
 region = "frontier"
 book = "beast"
 reward_blood = 60
-reward_exp = 120
+reward_exp = 240
 reward_items = PackedStringArray("늑대 송곳니 2")

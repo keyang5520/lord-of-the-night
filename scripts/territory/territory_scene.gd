@@ -353,6 +353,7 @@ func _process(delta: float) -> void:
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
 		_opening_wait = 0.5
 		_opening_check()
+		_main_check()  # 새 이야기의 장 제목 · 세바스 한 줄 (C-321)
 		_unlock_check()  # 열림 사슬 (C-148)
 		_cellar_check()  # 지하실이 열릴 때 (C-154)
 	if _unlock_bubble_left > 0.0:
@@ -1109,6 +1110,27 @@ func _opening_check() -> void:
 		say_step.call()
 
 
+## 새 이야기의 메인 (C-321): 장이 바뀌면 큰 글 한 번 ([혼자 하기]면 기록만) → 단계가 처음 ★이 되면 세바스 한 줄을 기록에.
+## 「서장 끝」 큰 글 · 8일 감찰 결과 · 보상 창이 먼저
+func _main_check() -> void:
+	if _run == null or _run.quests == null or not _run.oath_story or not _calm() or _grade_due() or _run.quest_rewards_pending():
+		return
+	var op: OpeningQuest = _run.opening
+	if not op.skipped and not op.active() and not op.end_shown:
+		return
+	var chapter: Dictionary = _run.quests.take_chapter()
+	if not chapter.is_empty():
+		_log("★ 새 목표: %s" % String(chapter.title))
+		if String(chapter.sebas) != "":
+			_log("세바스: 「%s」" % String(chapter.sebas))
+		if GameState.guide_is_on():
+			_show_chapter(String(chapter.title))
+		return
+	var said: String = _run.quests.take_say()
+	if said != "":
+		_log("세바스: 「%s」" % said)
+
+
 ## 새 이야기 (C-228): 창고를 짓는 단계 (2일 낮)가 끝나기 전에는 넘친 물건 창을 안 띄움. 넘친 것은 기다림
 func _storage_soon() -> bool:
 	return _run != null and _run.oath_story and _run.opening != null and not _run.opening.is_done("p_storage")
@@ -1293,6 +1315,9 @@ func _check_reasons() -> void:
 			return
 		_log("영주 집 %d레벨: 지하 창고에서 붉은달 성의 유품 — %s" % [lv, String(ReasonEvents.RELIC_NAMES.get(lv, ""))])
 		_play_story(load("res://data/scenes/%s.tres" % String(ReasonEvents.RELICS[lv])) as StoryScript, func() -> void: _refresh())
+		return
+	if _run != null and not _run.ring_quest().is_empty() and _calm():  # 갈림길의 노파 (C-322)
+		_first_ui.show_ring()
 		return
 	if rs.defense_advice == "due":
 		rs.defense_advice = "done"
@@ -2470,7 +2495,7 @@ func _add_day_map(layer_index: int, material: String = "", want: int = 0) -> voi
 	layer.add_child(_day_map)
 
 
-## 8일 아침 감찰 결과 연출을 아직 안 봤나 (C-209: 「장부에 오르기」 보상 창보다 먼저)
+## 8일 아침 감찰 결과 연출을 아직 안 봤나 (C-209: 메인 1장 보상 창보다 먼저)
 func _grade_due() -> bool:
 	return bool(_t.audit.result.get("done", false)) and not _grade_shown and int(_t.audit.result.day) + 1 == _t.day
 
@@ -3255,6 +3280,8 @@ func _refresh_todos() -> void:
 ## 메인 퀘스트 한 줄 (C-133 · C-141 · C-208): 지금 하위 단계 이름 + 오른쪽 진행. 서장은 아래에 끝 조건 한 줄 (무엇을 할지 알아야 하니).
 ## 지금 단계가 「에버른 가 공부」면 true
 func _add_main_line(quests: QuestLog) -> bool:
+	if _run.oath_story and quests.stage() >= 2:
+		return _add_oath_main(quests)
 	if _run.opening.active():  # 서장 (C-139): 누르면 그 단계의 세바스 한 줄 다시
 		var cur: Dictionary = _run.opening.current(false)
 		var parts: PackedStringArray = quests.main_line().split(" — ", true, 1)
@@ -3286,6 +3313,31 @@ func _add_main_line(quests: QuestLog) -> bool:
 	if study and _t.audit.study_day == _t.day:
 		progress += " · 내일"
 	todo_row(_todo_box, "MainQuest", String(sub.title), progress.replace(" / ", "/") if progress != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal, tip)
+	return study
+
+
+## 새 이야기의 메인 (C-321): ★ 단계 + 진행 → 「오늘 밤: …」 (낮 단계일 때) 또는 끝 조건 한 줄 → 남은 일 최대 두 줄. ★이 공부면 true
+const LEFT_MAX: int = 2
+func _add_oath_main(quests: QuestLog) -> bool:
+	var now: Dictionary = quests.main_now()
+	var study: bool = String(now.id) == "c1s"
+	var tip: String = "%s\n%s" % [String(quests.stage_row(quests.stage()).get("title", "")), String(now.goal)]
+	todo_row(_todo_box, "MainQuest", String(now.title), String(now.progress) if String(now.progress) != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal.bind("main"), tip)
+	var tonight: Dictionary = now.tonight
+	if not tonight.is_empty():
+		var side: String = quests.sub_side(tonight)
+		_todo_note("MainTonight", "오늘 밤: %s%s" % [quests.sub_label(tonight), " · " + side if side != "" else ""])
+	elif String((now.row as Dictionary).get("when", "")) != "day":
+		_todo_note("MainGoal", String(now.goal))
+	var left: Array[Dictionary] = quests.main_leftovers().filter(func(l: Dictionary) -> bool: return String(l.id) != "c1s")  # 공부는 아래 「에버른 가 공부」 줄이 보임
+	for i in mini(left.size(), LEFT_MAX):
+		var node_name: String = "MainLeft_%d" % i
+		if i == LEFT_MAX - 1 and left.size() > LEFT_MAX:
+			todo_row(_todo_box, node_name, "남은 일 %d개" % (left.size() - i), "보기 ›", CozyTheme.INK2, open_journal.bind("main"), "\n".join(left.slice(i).map(func(l: Dictionary) -> String: return "%s — %s" % [l.title, l.goal])))
+			break
+		var l: Dictionary = left[i]
+		todo_row(_todo_box, node_name, "남은 일 · " + String(l.label), String(l.side) if String(l.side) != "" else String(l.progress), CozyTheme.INK2,
+			_opening_replay if bool(l.opening) else open_journal.bind("main"), "%s\n%s" % [l.title, l.goal])
 	return study
 
 

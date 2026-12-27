@@ -405,6 +405,21 @@ func show_band_event(e: Dictionary) -> void:
 			b.tooltip_text = reason
 
 
+## 수도원 부탁의 반지 (C-322): 이긴 다음 새벽, 갈림길의 노파
+func show_ring() -> void:
+	var run: RunState = GameState.run
+	var quest: Dictionary = run.ring_quest()
+	var box: VBoxContainer = _box()
+	_label(box, "낮 사건 · " + String(quest.dawn_title), 20, PURPLE)
+	_label(box, String(quest.dawn_scene), 14)
+	for c: Dictionary in quest.dawn:
+		var b: Button = _button(box, String(c.label), func() -> void:
+			_said(run.choose_ring(String(c.id)))
+			box.visible = false
+			scene._refresh())
+		b.name = "Ring_" + String(c.id)
+
+
 ## 6일 낮 「우물 옆 기침」 (C-138): 치료소를 서두른다 · 세바스에게 맡긴다 · 무시한다
 func show_cough() -> void:
 	var box: VBoxContainer = _box()

@@ -30,6 +30,9 @@ const MANUAL_PATH: String = "user://manual.json"
 
 ## 테스트 전투 메뉴에서 고른 전투 (런이 아닐 때). 전투 씬이 시작할 때 읽는다.
 var selected_encounter: EncounterData = null
+## 던전 시험판 (C-324): 타이틀에서 들어간 던전 한 판. 저장 안 함, 타이틀로 돌아가면 사라짐
+var dungeon: DungeonRun = null
+const DUNGEON_SCENE: String = "res://scenes/dungeon/dungeon.tscn"
 ## 지금 하는 런. null이면 테스트 전투
 var run: RunState = null
 ## 필드 모드: 지금 밤의 필드 (전투에 갔다 와도 그대로 이어짐)
@@ -305,6 +308,7 @@ func load_run(path: String = "") -> bool:
 	if real == "":
 		return false
 	trial = false
+	dungeon = null  # 던전 시험판 도중 불러오기 (C-324): 본편 전투가 던전으로 돌아가지 않게
 	var parsed: Dictionary = _parse_save(real)
 	run = RunState.from_dict(load(String(parsed.get("plan", RUN_PLAN))), parsed)
 	run.rng.randomize()
@@ -316,7 +320,7 @@ func load_run(path: String = "") -> bool:
 	prep_from_territory = false
 	territory_battle = false
 	hunters_battle = false
-	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(String(parsed.night_map.site)).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
+	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(NightMapLogic.renamed_site(String(parsed.night_map.site))).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
 		night_map.witch = run.witch
 		night_map.rng.randomize()
@@ -519,6 +523,7 @@ func delete_dawn() -> void:
 
 
 func end_run() -> void:
+	dungeon = null
 	trial = false
 	run = null
 	field = null

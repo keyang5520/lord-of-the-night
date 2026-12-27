@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="TerritoryMapData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/territory_map_data.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+id = "home_basin"
+display_name = "본 분지"
+rows = PackedStringArray("F.FFFFF.F...RRFF.F.F", "FFF.F..FR.RF.FF...F.", ".M...R...F.FFRF..FR.", ".F...FF..F.....HH.R.", "....FF...F.....HH.R.", "FF.R.R...F.........F", ".........F........FF", "F.....F.............", "FR.R....CCC.....FF.F", "RF....PPCCC.........", "FF....PPCCC........F", "..F.FF..............", "FFF.F.F......R.....F", "...F..R.........FFFF", "RFF......R..........", ".FF...R...........F.", "FF..FFFF.F........R.", "R....F........FFR...", ".F..F.RFRR.FF...FRFF", "F..FFRR.F..FRFF.RR.R")
+ruins = Array[Dictionary]([{
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_house_a",
+"loot": [{
+"gold": 10,
+"steel": 2
+}],
+"name": "폐허",
+"x": 4,
+"y": 9
+}, {
+"building": "house",
+"debris": {
+"stone": 2,
+"wood": 4
+},
+"id": "ruin_house_b",
+"loot": [{
+"potion_small": 1,
+"whetstone": 1
+}],
+"name": "폐허",
+"x": 13,
+"y": 13
+}])

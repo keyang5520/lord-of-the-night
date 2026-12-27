@@ -28,5 +28,5 @@ region = "territory"
 book = "crusade"
 reward_blood = 2
 reward_gold = 2
-reward_exp = 8
+reward_exp = 16
 reward_items = PackedStringArray()

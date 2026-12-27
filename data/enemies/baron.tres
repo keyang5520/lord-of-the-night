@@ -29,5 +29,5 @@ region = "frontier"
 book = "bandit"
 reward_blood = 80
 reward_gold = 120
-reward_exp = 150
+reward_exp = 300
 reward_items = PackedStringArray()

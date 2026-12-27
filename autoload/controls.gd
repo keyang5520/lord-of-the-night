@@ -58,6 +58,7 @@ const DEFAULTS: Dictionary = {
 	"battle_target": [KEY_T],  # 표적: 커서 아래의 적
 	"battle_command_1": [KEY_F1],  # 태도: 들어가라
 	"battle_command_2": [KEY_F2],  # 태도: 기다려라
+	"village_strike": [KEY_SPACE, "mouse:1"],  # 종족 마을 「모루 박자」 내려침 (C-322)
 	# 테스트 전용 (C-177): 에디터에서 돌릴 때만 (OS.is_debug_build). 전투 = 잠금 무시 [자동] · 밤 지도 = 자동 사냥. 도움말 표에 안 넣음
 	"debug_auto_hunt": [KEY_F9],
 }

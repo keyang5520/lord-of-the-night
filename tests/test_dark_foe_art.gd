@@ -54,7 +54,7 @@ func _run() -> void:
 				wrong.append("%s:%s" % [id, act])
 		if who.tex.get_size() != Vector2(who.cell.x * DarkActor.COLS, who.cell.y * who._rows * 2):
 			wrong.append(id + ":크기")
-		if data.is_boss and not (who._tags.has("cast") and who._tags.has("strike")):
+		if data.is_boss and not DarkFoeActor.SAME_AS.has(id) and not (who._tags.has("cast") and who._tags.has("strike")):
 			wrong.append(id + ":큰 기술")
 		for act: String in who._tags:  # 모든 동작의 모든 장이 시트 안
 			who.act = act

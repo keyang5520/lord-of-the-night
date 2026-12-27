@@ -1496,12 +1496,6 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	var encounter: EncounterData = make_field_encounter(request.enemies, request.enemy_level, request.initiative)
 	encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
-	encounter.exp_mult = float(request.get("exp_mult", 1.0))  # 반복 사냥 (C-203 8-1)
-	if oath_story:  # 3 ~ 7일 밤 경험치 2배 (C-284)
-		var baron: BaronRules = BaronPlan.rules()
-		if current_day() >= baron.early_exp_days[0] and current_day() <= baron.early_exp_days[1]:
-			encounter.exp_mult *= baron.early_exp_mult
-	encounter.repeat_note = String(request.get("repeat_note", ""))
 	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-203 10-3)
 	if encounter.dark_kind != "":
 		encounter.stage = DarkStageData.pick(String(request.get("realm", "")), String(request.get("pin_kind", "")), int(request.get("stage_seed", 0)))
@@ -3375,7 +3369,7 @@ func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 		if not field_flags.has("base_open:" + at):
 			field_flags["base_open:" + at] = true
 			edict_set.grow("plant_banner")
-			lines.append("버리고 간 야영지를 차지했습니다. 이제 %s에서 밤을 시작할 수 있습니다." % String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", "큰길 역참 마을")))
+			lines.append("버리고 간 야영지를 차지했습니다. 이제 %s에서 밤을 시작할 수 있습니다." % String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", "고블린 땅굴 시장")))
 	else:
 		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
 		lines.append_array(HuntersLogic.apply_damage(territory, held + 1, prep))
@@ -3457,6 +3451,31 @@ func end_field_night(field: FieldLogic) -> Dictionary:
 ## 밤 지도 (C-049): 오늘 밤 지역의 지도. 지도 파일이 없으면 null
 func night_map_path() -> String:
 	return FRONTIER_MAP
+
+
+## 수도원 부탁의 반지 (C-322): 이긴 다음 새벽 영지에서 고를 일 ({} = 없음)
+func ring_quest() -> Dictionary:
+	return (load(NightMapLogic.VILLAGES.wraith_abbey) as VillageData).quest if field_flags.has("ring:pending") and territory != null else {}
+
+
+## 반지를 전한다 · 녹인다 → 기록 한 줄 (한 번만)
+func choose_ring(id: String) -> String:
+	if ring_quest().is_empty():
+		return ""
+	var data: VillageData = load(NightMapLogic.VILLAGES.wraith_abbey)
+	var c: Dictionary = data.quest_choice(id)
+	field_flags.erase("ring:pending")
+	field_flags["vq:" + data.id] = id
+	field_flags["favor:" + data.id] = clampi(int(field_flags.get("favor:" + data.id, 20)) + int(c.favor), 0, 100)
+	var parts: PackedStringArray = ["%s 호감 %+d" % [data.display_name, int(c.favor)]]
+	if int(c.get("suspicion", 0)) != 0:
+		territory.secret.add(int(c.suspicion), "반지를 전함")
+		parts.append("의심 %+d" % int(c.suspicion))
+	for key: String in c.get("items", {}):
+		territory.items[key] = int(territory.items.get(key, 0)) + int(c.items[key])
+		parts.append("%s +%d" % [(load("res://data/items/%s.tres" % key) as ItemData).display_name, int(c.items[key])])
+	quests.note_village(data.id, String(c.note))
+	return "%s (%s)" % [String(c.text), " · ".join(parts)]
 
 
 ## 출전 위치 후보 (C-117): 성 + 열린 포탈 거점 [{id, name}]
@@ -4209,7 +4228,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	if night.suspicion > 0 and territory != null:
 		territory.secret.add(night.suspicion, "밤 (나그네 · 사냥)")
 	if night.suspicion_cut > 0 and territory != null:  # 망령의 종 (C-112 ⑥)
-		territory.secret.add(-night.suspicion_cut, "망령의 종")
+		territory.secret.add(-night.suspicion_cut, "밤의 마을 일")
 	var sus_notes: Array[String] = []
 	if territory != null:  # 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
 		territory.secret.night_catches(night.sus.spies_caught, night.sus.hunters_caught, sus_notes)
@@ -5466,6 +5485,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
 	run._swap_bram_oath()
 	run.migrate_edicts()  # 한 묶음이던 칙령 칸 → 전투 · 영지 (C-297)
+	run.quests.migrate_main()  # 새 메인 퀘스트 표 전의 저장 (C-321)
 	return run
 
 
@@ -5767,6 +5787,8 @@ func _rescue_blocked(data: RescueData) -> bool:
 
 ## 밤이 시작됨 (나가든 쉬든 성을 지키든): 처음 나온 밤을 적어 둠
 func _open_rescues(day: int) -> Array[RescueData]:
+	if oath_story and not opening.west_phase():  # 송곳니를 잡은 뒤 처음 시작하는 밤 = 1장 (C-321)
+		field_flags["main:open1"] = true
 	var list: Array[RescueData] = oath_rescues(day)
 	for data: RescueData in list:
 		if not rescue_days.has(data.id) and not _rescue_blocked(data):
@@ -6291,12 +6313,16 @@ func main_quest_stage(night_flags: Dictionary = {}) -> int:
 	var realm: String = NightMapLogic.ACT1_FINALE_REALM
 	if has.call("gate:" + realm):
 		return 5
+	if oath_story:  # 새 이야기 (C-321): 1장은 송곳니 뒤 첫 밤부터 (서장이 덜 끝났어도), 2장은 바르그가 내려올 때까지
+		if opening.active() and not has.call("main:open1"):
+			return 1
+		if territory != null and not bool(territory.audit.result.get("done", false)):
+			return 2
+		return 4 if has.call("varg_road") else 3
 	if opening.active():  # 서장 (C-139)
 		return 1
 	if territory != null and not bool(territory.audit.result.get("done", false)):
 		return 2
-	if has.call("varg_road"):  # 새 이야기 (C-260): 바르그가 스스로 내려왔으면 흔적을 다 안 모아도 됨
-		return 4
 	var r: FieldRules = load("res://data/field/rules.tres")
 	for i in range(1, r.clue_need + 1):
 		if not has.call("clue:%s:%d" % [realm, i]):
@@ -6311,6 +6337,8 @@ func main_quest_line(night_flags: Dictionary = {}, at_night: bool = false) -> St
 		return ""
 	if stage == 1 and opening.active():  # 서장 (C-139): 지금 단계 한 줄
 		return opening.line(at_night)
+	if oath_story:  # C-321
+		return quests.main_line(night_flags, at_night)
 	if stage == 3:
 		var r: FieldRules = load("res://data/field/rules.tres")
 		var n: int = 0

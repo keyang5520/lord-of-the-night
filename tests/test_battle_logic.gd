@@ -610,8 +610,8 @@ func _test_enemy_exp_level() -> void:
 	var got: Array[int] = []
 	for lv: int in [1, 3, 5, 10]:
 		got.append(BattleLogic.scale_enemy(wolf, lv, real).reward_exp)
-	_check(got == [8, 10, 11, 15], "늑대 8 → Lv1 8 · Lv3 10 · Lv5 11 · Lv10 15 (%s)" % str(got))
-	_check(BattleLogic.scale_enemy(_enemy("wolf_alpha"), 5, real).reward_exp == 28, "늑대 우두머리 20 → Lv5 28")
+	_check(got == [13, 16, 18, 25], "늑대 13 → Lv1 13 · Lv3 16 · Lv5 18 · Lv10 25 (%s)" % str(got))
+	_check(BattleLogic.scale_enemy(_enemy("wolf_alpha"), 5, real).reward_exp == 56, "늑대 우두머리 40 → Lv5 56")
 	var fight := func(seconds: float) -> BattleLogic:
 		var me := _unit(P, 0, _data("나", 99999, 1, 0, {"is_lord": true}))
 		var pal := _unit(P, 1, _data("동료", 100, 1, 0))
@@ -626,14 +626,14 @@ func _test_enemy_exp_level() -> void:
 		return logic
 	var quick: BattleLogic = fight.call(1.0)
 	var pal_unit: BattleUnit = quick.units[1]
-	_check(quick.get_reward_exp() == 11 and quick.exp_for(quick.units[0]) == 11, "Lv5 늑대 하나를 이기면 경험치 11 (%d)" % quick.get_reward_exp())
-	_check(quick.exp_for(pal_unit) == 5, "쓰러진 동료는 절반 (11 → 5)")
+	_check(quick.get_reward_exp() == 18 and quick.exp_for(quick.units[0]) == 18, "Lv5 늑대 하나를 이기면 경험치 18 (%d)" % quick.get_reward_exp())
+	_check(quick.exp_for(pal_unit) == 9, "쓰러진 동료는 절반 (18 → 9)")
 	var slow: BattleLogic = fight.call(71.0)
-	_check(slow.get_reward_exp() == 8, "70초 뒤 이기면 11 × 0.8 → 8 (%d)" % slow.get_reward_exp())
+	_check(slow.get_reward_exp() == 14, "70초 뒤 이기면 18 × 0.8 → 14 (%d)" % slow.get_reward_exp())
 	var lv1 := _logic([_unit(P, 0, _data("나", 99999, 1, 0)), _unit(E, 0, BattleLogic.scale_enemy(wolf, 1, _rules()))])
 	lv1.units[1].hp = 0
 	lv1.units[1].leave_field()
-	_check(lv1.get_reward_exp() == 8, "Lv1 늑대는 그대로 8")
+	_check(lv1.get_reward_exp() == 13, "Lv1 늑대는 그대로 13")
 
 
 func _test_subdue_items() -> void:

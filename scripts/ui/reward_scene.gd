@@ -708,7 +708,7 @@ func _band(root: VBoxContainer, color: Color) -> HBoxContainer:
 	return row
 
 
-# ── 「찾아온 사람들」 (C-141 6-4): 메인 2 · 3 · 4단계 보상 ─────────
+# ── 「찾아온 사람들」 (C-141 6-4): 메인 1 · 2 · 3장 보상 ─────────
 
 func _show_recruit_pick(note: String) -> void:
 	var pick: Dictionary = _run.quests.recruits[0]

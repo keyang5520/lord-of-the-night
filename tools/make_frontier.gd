@@ -1,4 +1,4 @@
-## 밤 지도 한 장 (C-117 · C-175): 영지(성)가 가운데, 이웃 영지 4곳 (서 · 동 · 남 · 북)마다 줄기 23칸 + 가지 + 잔가지, 띠 4개 (성 둘레 원), 영지끼리 닿는 곳 16.
+## 밤 지도 한 장 (C-117 · C-175): 영지(성)가 가운데, 이웃 영지 4곳 (서 · 동 · 남 · 북)마다 줄기 23칸 + 가지 + 잔가지, 띠 4개 (성 둘레 원), 영지끼리 닿는 곳 8 (C-320).
 ## docs/data/night_sites.csv (자리 · 좌표 · 띠) · night_roads.csv (길)을 읽어 data/field/maps/frontier.tres 를 만든다 (다시 돌리면 덮어씀).
 ## 표는 docs/systems/field-play.md 4장. 실행: Godot --headless --path . --script res://tools/make_frontier.gd
 ## 자리 이름은 「구역 이름 · 종류」 자동, 거점 · 강한 몹 · 핵심부 이름은 CSV label. 적 레벨 = 줄기 칸 표 (가지 +0 · 잔가지 +1 · 남 지하는 층마다 +1)
@@ -63,6 +63,8 @@ const FAVOR_RATIO: Dictionary = {"trunk": [["battle", 60], ["elite", 10], ["even
 	"twig": [["battle", 30], ["event", 30], ["gather", 40]]}
 ## 포탈 거점 마을 일 (줄기 칸 → gift 선물 · quest 의뢰 · fight 짧은 전투). 교차 마을은 의뢰
 const BASE_TASKS: Dictionary = {7: "gift", 14: "quest", 20: "fight"}
+## 14칸 마을 넷은 여는 법이 저마다 (C-322): 글 · 고르기는 data/field/small_villages.tres
+const SITE_TASKS: Dictionary = {"w_t14": "kiln", "e_t14": "toll", "s_t14": "regrave", "n_t14": "quiet"}
 ## 종족 마을 = 영지의 첫 포탈 거점 (C-117: 종족 마을은 거점 마을로 합침)
 const VILLAGES: Dictionary = {"n_t7": "dwarf_village", "w_t7": "wolf_village", "e_t7": "goblin_market", "s_t7": "wraith_abbey"}
 ## 고정 장소: 영지 → {붙은 줄기 칸: [가지의 몇 번째 칸, 핀 종류 또는 "wanted:<id>"]}
@@ -175,7 +177,7 @@ func _init() -> void:
 			site.name = "%s · %s%s" % [ZONES[realm][part_i][0], word, " %d" % k if kind == "trunk" else (" 끝" if bool(site.twig_end) else "")]
 		# 역할
 		if row.role == "base":
-			site.task = BASE_TASKS.get(int(site.trunk_k), "quest")
+			site.task = SITE_TASKS.get(sid, BASE_TASKS.get(int(site.trunk_k), "quest"))
 			if VILLAGES.has(sid):
 				site.village = VILLAGES[sid]
 			if kind == "cross":

@@ -124,6 +124,8 @@ func draw_over(view: DarkStageView) -> void:
 		var top: Vector2 = view.unit_top(unit) if unit != null else view.to_view(mark.pos) - Vector2(0, 14.0 * d)
 		if String(mark.shape) == "lamp":
 			_draw_lamp(view, top + Vector2(16, 14) * d, d, mark)
+		elif String(mark.shape) == "candle":
+			_draw_candle(view, top + Vector2(-15, 16) * d, d)
 		elif String(mark.shape) == "pray":
 			view._say(top - Vector2(0, 12.0 * d), "기도 중", Color("ffe9a0"))
 		elif String(mark.get("text", "")) != "":
@@ -156,3 +158,12 @@ func _draw_lamp(view: DarkStageView, at: Vector2, d: float, mark: Dictionary) ->
 	for i in int(mark.most):
 		var dot: Vector2 = at + Vector2(-8.0 + 4.0 * i, 9.0) * d
 		view.draw_rect(Rect2(dot, Vector2(3, 3) * d), DarkBattleScene.GOLD if i < int(mark.steps) else Color("3a3346"))
+
+
+## 촛불지기가 든 초 (임시 도형)
+func _draw_candle(view: DarkStageView, at: Vector2, d: float) -> void:
+	var flick: float = sin(Time.get_ticks_msec() / 80.0)
+	view.draw_circle(at, 10.0 * d, Color(1.0, 0.85, 0.45, 0.22))
+	view.draw_rect(Rect2(at + Vector2(-2, 0) * d, Vector2(4, 9) * d), Color("efe6cf"))
+	view.draw_circle(at + Vector2(flick * 0.5, -3.0) * d, 2.6 * d, Color("ffb84a"))
+	view.draw_circle(at + Vector2(flick * 0.5, -2.4) * d, 1.4 * d, Color("fff2b0"))

@@ -29,6 +29,7 @@ var _night_player: AudioStreamPlayer
 
 
 func _ready() -> void:
+	GameState.dungeon = null  # 일시정지 메뉴로 나온 던전 시험판도 여기서 끝 (C-324)
 	_art = TitleArt.new()
 	_art.name = "TitleArt"
 	add_child(_art)
@@ -70,7 +71,7 @@ func _make_logo() -> void:
 func _make_menu() -> void:
 	_menu = VBoxContainer.new()
 	_menu.name = "TitleMenu"
-	_menu.add_theme_constant_override("separation", 4)
+	_menu.add_theme_constant_override("separation", 1)
 	_menu.position = Vector2(LEFT, 192)
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
@@ -81,6 +82,7 @@ func _make_menu() -> void:
 	_item("초기 전투", "TitleOpening", _opening_battle)
 	_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
 	_rescue_row()
+	_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameState.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
@@ -112,7 +114,7 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	b.name = node_name
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 42)
+	b.custom_minimum_size = Vector2(0, 38)
 	b.icon = _cursor(Color.TRANSPARENT)
 	b.add_theme_constant_override("h_separation", 12)
 	b.add_theme_font_size_override("font_size", 21)
@@ -124,6 +126,8 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	b.add_theme_color_override("font_disabled_color", Color(MoonTheme.INK3, 0.6))
 	var plain := StyleBoxEmpty.new()
 	plain.set_content_margin_all(6)
+	plain.content_margin_top = 3
+	plain.content_margin_bottom = 3
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		b.add_theme_stylebox_override(state, plain)
 	b.add_theme_stylebox_override("focus", _picked_box())
@@ -155,6 +159,14 @@ func _rescue_trial(who: String) -> void:
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
+## 던전 (C-324): 남쪽 던전 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, [타이틀로]를 누르면 사라짐
+func _dungeon_trial() -> void:
+	GameState.end_run()
+	GameState.selected_encounter = null
+	GameState.dungeon = DungeonRun.begin()
+	get_tree().change_scene_to_file(GameState.DUNGEON_SCENE)
+
+
 ## 새 이야기 (C-228) 1일 밤: 서약 규칙을 먼저 해 보는 시험판. 「새 게임 시작」과 그 저장은 안 건드림
 func _oath_trial() -> void:
 	GameState.start_oath_trial()
@@ -165,6 +177,8 @@ func _oath_trial() -> void:
 func _picked_box() -> StyleBoxFlat:
 	var s: StyleBoxFlat = MoonTheme.box(Color(MoonTheme.BLOOD, 0.16), MoonTheme.BLOOD, 0, 6)
 	s.border_width_left = 3
+	s.content_margin_top = 3
+	s.content_margin_bottom = 3
 	return s
 
 

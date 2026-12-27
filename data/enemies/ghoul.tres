@@ -24,5 +24,5 @@ region = "frontier"
 book = "church"
 reward_blood = 4
 reward_gold = 2
-reward_exp = 14
+reward_exp = 28
 reward_items = PackedStringArray("뼈 1")

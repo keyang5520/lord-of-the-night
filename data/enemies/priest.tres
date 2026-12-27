@@ -29,5 +29,5 @@ region = "black_forest"
 book = "church"
 reward_blood = 3
 reward_gold = 3
-reward_exp = 12
+reward_exp = 24
 reward_items = PackedStringArray("포션 1")

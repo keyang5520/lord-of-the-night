@@ -134,6 +134,8 @@ func _ready() -> void:
 			GameState.save_run())
 	else:
 		_logic = run.dark_battle(encounter) if run != null and encounter == GameState.field_encounter else DarkBattleLogic.from_encounter(encounter, run if encounter.dark_kind != "opening" else null)
+	if GameState.dungeon != null:
+		GameState.dungeon.carry_in(_logic)  # 던전 시험판 (C-324): HP가 전투 사이에 이어짐
 	_logic.rng.randomize()
 	_auto = _in_night() and ((encounter.auto_ok and GameState.battle_auto) or GameState.test_auto)  # [자동] (2-11): 「익숙해진 땅」 잠금 규칙 그대로. 테스트 자동 사냥 (F9, C-177)은 잠금 무시
 	_build_ui()
@@ -1233,8 +1235,6 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 	var lines: PackedStringArray = []
 	if logic.get_reward_exp() > 0:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
-	if encounter.repeat_note != "" and logic.get_result() != BattleOutcome.Result.DEFEAT:
-		lines.append(encounter.repeat_note)
 	if logic.is_clean():
 		lines.append("뒤탈 없는 사냥 — 피 +%d%%" % roundi(logic.dark.clean_blood_bonus * 100))
 	var subdued: Array = logic.get_subdued_enemies().map(func(u: BattleUnit) -> String: return u.get_display_name())
@@ -1545,6 +1545,9 @@ func _show_result() -> void:
 	box.custom_minimum_size = Vector2(RESULT_WIDTH, 0)
 	margin.add_child(box)
 	box.add_child(NightReport.title_row(_logic.result_title(), MoonTheme.SILVER_HI if _logic.get_result() == BattleOutcome.Result.VICTORY else MoonTheme.BLOOD_HI))
+	if GameState.dungeon != null:
+		_dungeon_result(box)
+		return
 	if GameState.hunters_battle and GameState.run != null:  # 성 앞 방어: 결과 → 새벽 (못 막으면 1막 끝 / 게임 오버 규칙은 런이)
 		_defense_result(box)
 		return
@@ -1668,6 +1671,20 @@ func _result_body(box: VBoxContainer, lines: PackedStringArray, button_text: Str
 	back.pressed.connect(go)
 	box.add_child(back)
 	back.grab_focus()
+
+
+## 던전 시험판 전투 결과 (C-324): 던전 지도로 돌아감. 지면 다음 밤 입구부터
+func _dungeon_result(box: VBoxContainer) -> void:
+	var dungeon: DungeonRun = GameState.dungeon
+	var lines: PackedStringArray = []
+	if dungeon.settle(_logic):
+		lines.append("영주 HP %d / %d · 지닌 피 %d" % [_logic.get_lord().hp, _logic.get_lord().data.max_hp, _logic.carried_blood])
+		for unit in _logic.get_injured_companions():
+			lines.append("%s 부상 · 이번 밤에는 더 못 싸웁니다" % unit.display_name)
+	else:
+		lines.append("입구까지 쫓겨났습니다. 이긴 방은 그대로입니다")
+	_result_body(box, lines, "던전으로 돌아갑니다" if _logic.get_result() == BattleOutcome.Result.VICTORY else "다음 밤 다시 내려갑니다", func() -> void:
+		get_tree().change_scene_to_file(GameState.DUNGEON_SCENE))
 
 
 ## 성 앞 방어 결과 (6-3): 막은 웨이브 수대로 런이 결과를 적용 → 새벽 저장 → 새벽 (또는 1막 끝)

@@ -234,9 +234,9 @@ func _test_instant_kill() -> void:
 	logic.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	var steps: int = _walk_until_battle(logic, requests, 39)
 	_check(requests.is_empty() and logic.loot.get("exp", 0) > 0, "파티 평균 6, 수풀 늑대 레벨 1 → 전투 없이 한 방에 처치")
-	var kills: int = logic.loot.get("exp", 0) / 4
+	var kills: int = logic.loot.get("exp", 0) / 6
 	_check(kills > 0 and logic.minutes == kills * 5 and logic.loot.get("blood") == kills * 3,
-		"한 번에 5분, 경험치 절반(4), 피 그대로(3) × %d번" % kills)
+		"한 번에 5분, 경험치 절반(6), 피 그대로(3) × %d번" % kills)
 
 	var elite := _logic(_brush_map("wolf|sigil_wolf", 1))
 	elite.party_level = 6.0

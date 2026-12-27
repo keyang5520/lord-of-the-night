@@ -23,5 +23,5 @@ book = "dwarf"
 memory_skill = "none"
 reward_blood = 4
 reward_gold = 4
-reward_exp = 20
+reward_exp = 40
 reward_items = PackedStringArray("철 2")

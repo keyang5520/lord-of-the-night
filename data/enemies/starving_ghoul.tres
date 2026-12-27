@@ -19,5 +19,5 @@ weaknesses = Array[int]([2])
 ai = 1
 faction = "undead"
 region = "territory"
-reward_exp = 8
+reward_exp = 16
 reward_items = PackedStringArray()

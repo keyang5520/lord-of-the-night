@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="UnitData" format=3]
+
+[ext_resource type="Resource" path="res://data/skills/basic_ranged.tres" id="1_31ss6"]
+[ext_resource type="Script" path="res://scripts/battle/skill_data.gd" id="2_cy42i"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="3_jdlpa"]
+[ext_resource type="Resource" path="res://data/skills/wraith_wail.tres" id="4_155e2"]
+
+[resource]
+script = ExtResource("3_jdlpa")
+id = "candle_keeper"
+display_name = "촛불지기"
+max_hp = 300
+attack = 28
+defense = 3
+gear_options = PackedStringArray()
+beat = 2.5
+is_boss = true
+basic_attack = ExtResource("1_31ss6")
+skills = Array[ExtResource("2_cy42i")]([ExtResource("4_155e2")])
+levelup_skills = PackedStringArray()
+weaknesses = Array[int]([3])
+light_role = "wraith"
+gimmick = "candles"
+ai = 4
+tier = 2
+faction = "undead"
+region = "crypt"
+book = "church"
+memory_skill = "none"
+reward_blood = 20
+reward_gold = 10
+reward_exp = 150
+reward_items = PackedStringArray()

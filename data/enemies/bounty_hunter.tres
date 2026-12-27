@@ -27,5 +27,5 @@ faction = "hunter"
 region = "frontier"
 book = "crusade"
 reward_blood = 3
-reward_exp = 14
+reward_exp = 28
 reward_items = PackedStringArray()

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_uaru3"]
+
+[resource]
+script = ExtResource("1_uaru3")
+id = "crypt_stairs"
+display_name = "재투성이 계단"
+region = "crypt"
+site = "crypt"
+pin_kinds = PackedStringArray()
+light_kinds = PackedStringArray("campfire")
+light_spots = PackedVector2Array(620, 250)
+light_radii = PackedFloat32Array(130)
+shade_spots = PackedVector2Array()
+shade_radii = PackedFloat32Array()
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(560, 180, 580, 320, 660, 230, 700, 300)
+enemy_roles = PackedStringArray("", "", "", "")

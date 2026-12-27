@@ -1,0 +1,316 @@
+extends SceneTree
+## 새 이야기의 메인 퀘스트 「꺼지지 않는 등불」 (C-321): 장 1~4 · ★ 한 줄 고르기 · 남은 일 · 보상 한 번씩 · 놓침 · 「큰길의 주인」 · 옛 저장. 화면 없이.
+## 실행: Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/test_main_quest_oath.gd
+
+const ROWS: Dictionary = {"h_bram": [2, "archer", "브람"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
+var _failures: int = 0
+
+
+func _init() -> void:
+	_run("1장은 송곳니 뒤 첫 밤부터 (서장이 덜 끝나도)", _test_open)
+	_run("날마다 ★ 한 줄", _test_days)
+	_run("못 구한 사람은 남은 일로", _test_leftover)
+	_run("하나도 못 해도 장은 넘어감", _test_fail_all)
+	_run("남작의 상자", _test_box)
+	_run("바르그를 일찍 이김", _test_early)
+	_run("큰길의 주인", _test_east)
+	_run("옛 저장 옮기기", _test_migrate)
+	_run("옛 이야기는 그대로", _test_old)
+	print("")
+	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
+	quit(1 if _failures > 0 else 0)
+
+
+func _run(test_name: String, test: Callable) -> void:
+	print("[%s]" % test_name)
+	test.call()
+
+
+func _check(cond: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+
+
+func _story(day: int, skip: bool = true) -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 7
+	run.start()
+	run.oath_story = true
+	OpeningQuest.oath = true
+	if skip:
+		TestPreset._skip_opening(run, run.territory)
+	_at(run, day)
+	run.quests.update([] as Array[String])
+	return run
+
+
+## 그날 낮
+func _at(run: RunState, day: int) -> void:
+	run.prologue = false
+	run.night_index = day - 2
+	run.night_done = true
+	run.territory.day = day
+
+
+## 그날 밤 (나간 뒤)
+func _night(run: RunState, day: int) -> void:
+	run.prologue = false
+	run.night_index = day - 1
+	run.night_done = false
+	run.territory.day = day
+
+
+func _join(run: RunState, named: String) -> void:
+	run.add_hunter(int(ROWS[named][0]), String(ROWS[named][1]), String(ROWS[named][2]), named, [])
+	if not run.oath_done.has(named):
+		run.oath_done.append(named)
+
+
+func _star(run: RunState, at_night: bool = false, nf: Dictionary = {}) -> String:
+	return String(run.quests.main_now(nf, at_night).id)
+
+
+func _left(run: RunState, at_night: bool = false) -> Array:
+	return run.quests.main_leftovers({}, at_night).map(func(l: Dictionary) -> String: return String(l.id))
+
+
+func _update(run: RunState) -> Array[String]:
+	var lines: Array[String] = []
+	run.quests.update(lines)
+	return lines
+
+
+func _count(lines: Array[String], text: String) -> int:
+	return lines.filter(func(l: String) -> bool: return l.contains(text)).size()
+
+
+func _reload(run: RunState) -> RunState:
+	return RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+
+
+func _audit(run: RunState) -> void:
+	run.territory.audit.result = {"grade": "B", "done": true, "day": 7}
+
+
+func _test_open() -> void:
+	var run: RunState = _story(2, false)
+	_check(run.opening.active() and run.main_quest_stage() == 1, "서장 동안 1단계")
+	run._open_rescues(2)
+	_check(not run.field_flags.has("main:open1"), "송곳니를 잡기 전 밤에는 안 적힘")
+	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+	_at(run, 3)
+	_check(run.main_quest_stage() == 1, "잡은 다음 날 낮은 아직 서장")
+	_night(run, 3)
+	run._open_rescues(3)
+	_check(run.main_quest_stage() == 2 and _star(run, true) == "c1a" and run.opening.active(), "3일 밤: ★ 거미줄의 용병, 서장은 안 끝남")
+	_check(run.quests.main_line({}, true) == "★ 거미줄의 용병 — 서쪽 거미 숲에서 브란 구하기".trim_prefix("★ "), "밤 줄: %s" % run.quests.main_line({}, true))
+	_at(run, 4)
+	var left: Array[Dictionary] = run.quests.main_leftovers()
+	_check(not left.is_empty() and bool(left[0].opening), "4일 낮: 남은 일 맨 앞이 서장의 지금 단계")
+	_check(String(run.quests.take_chapter().get("id", "")) == "c1" and run.quests.take_chapter().is_empty(), "장 제목 한 번")
+	_check(_reload(run).quests.take_chapter().is_empty(), "저장 뒤에도 다시 안 뜸")
+
+
+func _test_days() -> void:
+	var run: RunState = _story(3)
+	var audit: AuditLogic = run.territory.audit
+	_check(_star(run) == "c1s" and String(run.quests.main_now().tonight.id) == "c1a", "3일 낮: 공부 · 오늘 밤 브란")
+	_check(run.quests.sub_label(run.quests.main_now().tonight) == "브란 구하기" and run.quests.sub_side(run.quests.main_now().tonight) == "서쪽", "「브란 구하기 · 서쪽」")
+	audit.studied.append(AuditLogic.STUDY_ORDER[0])
+	audit.study_day = 3
+	_check(_star(run) == "c1a" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "오늘 공부했으면 밤 단계 (해 질 녘부터)")
+	_check(run.quests.take_say() == "", "구출은 세바스 줄이 없음")
+	_night(run, 3)
+	_check(_star(run, true) == "c1a", "3일 밤 브란")
+	_join(run, "h_brann")
+	_check(run.quests.main_line({}, true) == "오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로", "구하면 기다리는 글")
+	var gold: int = run.territory.gold
+	run.night_done = true
+	_check(_count(_update(run), "완료: 거미줄의 용병") == 1 and run.territory.gold == gold + 15, "새벽: 금화 15")
+	_at(run, 4)
+	_check(_star(run) == "c1s", "4일 낮 공부")
+	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
+	audit.studied.assign(AuditLogic.STUDY_ORDER)
+	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1b", "다 외우면 감찰 준비 · 오늘 밤 카스")
+	for row: Array in [[4, "c1b", "h_kas"], [5, "c1c", "h_sera"], [6, "c1d", ""]]:
+		_night(run, int(row[0]))
+		_check(_star(run, true) == String(row[1]), "%d일 밤 %s" % [row[0], row[1]])
+		if String(row[2]) != "":
+			_join(run, String(row[2]))
+	audit.trap = "cleared"
+	_at(run, 7)
+	_check(_star(run) == "c1e" and _left(run) == ["c1l"], "7일: 등불을 든 손님 (남은 일 감찰 준비 %s)" % [_left(run)])
+	_audit(run)
+	_at(run, 8)
+	var lines: Array[String] = _update(run)
+	_check(_count(lines, "★ 끝: 1장") == 1 and _count(_update(run), "★ 끝") == 0, "1장 보상 한 번")
+	_check(run.quests.recruits.size() == 1 and (run.quests.recruits[0].picks as Array).size() == 3, "찾아온 사람들 %s" % [run.quests.recruits])
+	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	_check(_star(run) == "c2a" and not String(run.quests.main_now().goal).contains("다른 군대"), "8일: 성 앞 방어전")
+	run.counter = {"day": 9, "realm": "north", "finale": false}
+	_check(String(run.quests.main_now().goal).begins_with("다른 군대부터"), "다른 군대와 겹치면 글이 바뀜")
+	run.counter = {}
+	run.field_flags["vanguard"] = "held"
+	_at(run, 9)
+	_check(_star(run) == "c2b", "9일 낮: 환자를 부르는 수녀")
+	_night(run, 9)
+	_check(_star(run, true) == "c2b", "9일 밤도")
+	_join(run, "h_elin")
+	_at(run, 10)
+	_check(_star(run) == "c2c", "10일: 결전 준비")
+	_night(run, 10)
+	_check(_star(run, true) == "", "안 고른 밤에는 후보에서 빠짐")
+	BaronPlan.pick_prep(run, "powder")
+	_check(_star(run, true) == "c2c" and String(run.quests.main_now({}, true).goal) == "밤 지도의 『남작의 화약 수레』에서 이기기", "고르면 그 핀 이름")
+	_check(_star(run, true, {"prep10:powder": true}) == "", "끝낸 그 밤에 바로 넘어감")
+	run.field_flags["prep10:powder"] = true
+	run.field_flags["varg_road"] = true
+	run.baron_flag = {"k": 5, "base": 8, "day": 8}
+	_at(run, 11)
+	lines = _update(run)
+	_check(run.quests.stage() == 4 and _star(run) == "c3a" and int(run.baron_flag.k) == 5 and _count(lines, "⚑") == 0, "11일: 금니 바르그 · ⚑는 안 물림")
+	_night(run, 11)
+	var won: Dictionary = {"gate:east": true}
+	_check(run.quests.stage(won) == 5 and run.quests.main_line(won, true).begins_with("오늘은 돌아가자") and run.quests.main_leftovers(won, true).is_empty(), "이긴 그 밤: 오늘은 돌아가자")
+	run.field_flags["gate:east"] = true
+	_at(run, 12)
+	_update(run)
+	_check(_star(run) == "c4a" and String(run.quests.main_now().tonight.id) == "c4b", "12일 낮: 마지막 저녁")
+	run.field_flags["supper12"] = true
+	_night(run, 12)
+	_check(_star(run, true) == "c4b", "12일 밤: 성문 등을 되찾다")
+	_update(run)
+	var subs: int = run.quests.main_done.filter(func(id: String) -> bool: return not id.contains(":") and not run.quests.main_table().row(id).is_empty() and int(run.quests.main_table().row(id).sub) > 0).size()
+	_check(subs == 12, "금화를 받은 하위 단계 12 = 180 (%d)" % subs)
+	_check(run.quests.lamp_clues().size() == 3, "겪은 단서만 (%s)" % [run.quests.lamp_clues()])
+
+
+func _test_leftover() -> void:
+	var run: RunState = _story(4)
+	_night(run, 4)
+	_check(_star(run, true) == "c1b" and _left(run, true) == ["c1a"], "4일 밤: ★ 카스, 브란은 남은 일")
+	run.baron_flag = {"k": 4, "base": 8, "day": 8}
+	if run._rescue_blocked(RunState.rescue_data("h_kas")):
+		_check(String(run.quests.main_now({}, true).goal).begins_with("검문소 앞"), "깃발이 막으면 글이 바뀜")
+	else:
+		_check(false, "깃발이 검문소 자리에 있어야 함")
+	run.baron_flag = {}
+	_audit(run)
+	run.field_flags["vanguard"] = "held"
+	_at(run, 9)
+	_update(run)
+	_check(_left(run).has("c1a") and run.quests.stage() == 3, "2장에서도 남아 있음 %s" % [_left(run)])
+	_join(run, "h_brann")
+	var gold: int = run.territory.gold
+	_check(_count(_update(run), "완료: 거미줄의 용병") == 1 and run.territory.gold == gold + 15 and not _left(run).has("c1a"), "9일에 구하면 그때 금화 15")
+
+
+func _test_fail_all() -> void:
+	var run: RunState = _story(3)
+	run.territory.audit.trap = "missed"
+	_audit(run)
+	_at(run, 8)
+	_update(run)
+	_check(run.quests.main_stage == 3 and run.quests.sub_state("c1s") == "closed" and run.quests.sub_state("c1d") == "closed", "감찰만 끝나면 2장 (공부 · 상자 놓침)")
+	run.field_flags["vanguard"] = "lost"
+	run.field_flags["prep10_pick"] = "none"
+	run.field_flags["varg_road"] = true
+	_at(run, 11)
+	var gold: int = run.territory.gold
+	var lines: Array[String] = _update(run)
+	_check(run.quests.main_stage == 4 and run.quests.sub_state("c2a") == "closed" and run.quests.sub_state("c2c") == "closed" and _count(lines, "★ 완료") == 0, "3장 · 놓친 것은 금화 없음 (%d → %d)" % [gold, run.territory.gold])
+	run.field_flags["gate:east"] = true
+	_at(run, 12)
+	lines = _update(run)
+	_check(run.quests.main_stage == 5 and _count(lines, "★ 끝: 3장") == 1 and ["c1a", "c1b", "c1c", "c2b"].all(func(id: String) -> bool: return _left(run).has(id)), "4장 · 넷은 남은 일")
+	run.field_flags["act_won"] = "east"
+	_check(run.quests.sub_state("c4a") == "closed" and run.quests.sub_state("c4b") == "done", "저녁을 안 먹고 이기면 저녁은 놓침")
+
+
+func _test_box() -> void:
+	var run: RunState = _story(6)
+	_night(run, 6)
+	_check(_star(run, true) == "c1d" and _star(run, true, {"main:box": true}) == "c1c", "치운 그 밤에 바로 넘어감")
+	_check(not run.quests.sides.has("sq_baron_trap"), "옛 서브 「남작의 덫」은 시작 안 함")
+	run.territory.audit.trap = "missed"
+	run.night_done = true
+	var gold: int = run.territory.gold
+	_check(_count(_update(run), "남작의") == 0 and run.territory.gold == gold and run.quests.main_done.has("closed:c1d") and _star(run) != "c1d", "못 치우면 놓침 · 금화 없음")
+
+
+func _test_early() -> void:
+	var run: RunState = _story(5)
+	run.field_flags["gate:east"] = true
+	var lines: Array[String] = _update(run)
+	_check(run.quests.main_stage == 5 and ["★ 끝: 1장", "★ 끝: 2장", "★ 끝: 3장"].all(func(t: String) -> bool: return _count(lines, t) == 1), "5단계 · 밀린 장 보상 한 번씩")
+	var back: RunState = _reload(run)
+	_check(_count(_update(back), "★ 끝") == 0, "저장 뒤에도 다시 안 줌")
+	_check(String(run.quests.take_chapter().id) == "c4" and run.quests.take_chapter().is_empty(), "장 제목은 지금 장 하나만")
+	_at(run, 9)
+	_check(run.quests.sub_state("c2a") == "closed", "선발대가 안 오니 방어전은 닫힘")
+
+
+func _test_east() -> void:
+	var run: RunState = _story(8)
+	_audit(run)
+	run.baron_flag = {"k": 6, "base": 8, "day": 8}
+	_update(run)
+	_check(String(run.quests.sides.get("sq_east", {}).get("status", "")) == "active" and String(run.quests.info("sq_east").progress) == "흔적 0/3", "8일부터 「큰길의 주인」")
+	for i in range(1, 4):
+		run.field_flags["clue:east:%d" % i] = true
+	_update(run)
+	_check(int(run.quests.info("sq_east").step) == 0 and run.quests.stage() == 3, "흔적을 먼저 모아도 대장이 남음 · 장은 그대로")
+	run.field_flags["slain:e_t5"] = true
+	var k: int = int(run.baron_flag.k)
+	var lines: Array[String] = _update(run)
+	_check(String(run.quests.sides.sq_east.status) == "done" and int(run.baron_flag.k) > k and _count(lines, "⚑") == 1, "둘 다 되면 끝 · ⚑ 뒤로 %s" % [lines])
+	var other: RunState = _story(8)
+	_audit(other)
+	_update(other)
+	other.field_flags["gate:east"] = true
+	_update(other)
+	_check(String(other.quests.sides.sq_east.status) == "passed", "바르그가 먼저면 지나침")
+
+
+## 표 버전이 없는 저장 (새 이야기, 옛 단계표)
+func _old_save(run: RunState, stage: int, done: Array) -> RunState:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	d.quests.erase("main_ver")
+	d.quests.main_stage = stage
+	d.quests.main_done = done
+	d.quests.sides = {}
+	return RunState.from_dict(run.plan, d)
+
+
+func _test_migrate() -> void:
+	var run: RunState = _story(9)
+	_audit(run)
+	_join(run, "h_brann")
+	_join(run, "h_kas")
+	run.field_flags["vanguard"] = "held"
+	for i in range(1, 4):
+		run.field_flags["clue:east:%d" % i] = true
+	run.field_flags["slain:e_t5"] = true
+	var old: RunState = _old_save(run, 4, ["m2a", "m2b", "m2", "m3a", "m3b", "m3c", "m3", "new:4"])
+	var gold: int = old.territory.gold
+	var lines: Array[String] = _update(old)
+	_check(old.quests.main_stage == 3 and old.territory.gold == gold and _count(lines, "★") == 0, "흔적으로 4단계였던 저장 → 3단계 · 보상 없음 %s" % [lines])
+	_check(String(old.quests.take_chapter().id) == "c2" and old.quests.take_chapter().is_empty(), "장 제목은 지금 장 하나")
+	old.field_flags["varg_road"] = true
+	_check(_count(_update(old), "★ 끝") == 0, "이미 받은 2장 보상은 다시 안 줌")
+	old.field_flags["gate:east"] = true
+	_check(_count(_update(old), "★ 끝: 3장") == 1, "안 받은 3장 보상은 한 번")
+	var early: RunState = _story(4, false)
+	early.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+	early = _old_save(early, 1, [])
+	_check(early.opening.active() and early.main_quest_stage() == 2, "길드가 안 끝난 4일 저장도 1장으로")
+	_check(_reload(old).quests.main_ver == QuestLog.MAIN_VER, "표 버전 저장")
+
+
+func _test_old() -> void:
+	var run: RunState = _story(9)
+	run.oath_story = false
+	_audit(run)
+	_check(run.main_quest_line().contains("흔적 0/3") and run.quests.main_line().contains("낙인 찍힌 말"), "옛 단계표 그대로")
+	_check(run.quests.main_leftovers().is_empty() and run.quests.take_chapter().is_empty() and run.quests.lamp_clues().is_empty(), "새 줄은 없음")

@@ -277,7 +277,8 @@ func _build_all() -> void:
 		_make_quest(row)
 	_make_opening(_read_csv("prologue.csv"), "res://data/story/prologue.tres", PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"]))  # 서장 퀘스트 (C-139 · C-143: 3장)
 	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 사냥꾼", "숲의 주인", "돌아온 아침"]))  # 새 이야기 24단계 (C-228: 5장)
-	_make_main_quest(_read_csv("main_quest.csv"))  # 메인 퀘스트 하위 단계 (C-141)
+	_make_main_quest(_read_csv("main_quest.csv"), "res://data/story/main_quest.tres")  # 메인 퀘스트 하위 단계 (C-141)
+	_make_main_quest(_read_csv("main_quest_oath.csv"), "res://data/story/main_quest_oath.tres")  # 새 이야기의 메인 퀘스트 (C-321)
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
@@ -1405,8 +1406,8 @@ func _make_opening(rows: Array[Dictionary], path: String, chapters: PackedString
 	_save(table, path)
 
 
-## 메인 퀘스트 (C-141): main_quest.csv → data/story/main_quest.tres
-func _make_main_quest(rows: Array[Dictionary]) -> void:
+## 메인 퀘스트 (C-141 · C-321): main_quest.csv (옛 이야기) · main_quest_oath.csv (새 이야기) → data/story/. 새 칸은 옛 표에 없으니 빈 값
+func _make_main_quest(rows: Array[Dictionary], path: String) -> void:
 	var table := QuestTable.new()
 	for row in rows:
 		var picks: Array = []
@@ -1414,8 +1415,10 @@ func _make_main_quest(rows: Array[Dictionary]) -> void:
 			if QuestBoard.data(id) == null and not ResourceLoader.exists("res://data/quests/%s.tres" % id):
 				_error("메인 %s: 영입 쪽지 '%s' 없음" % [row.id, id])
 			picks.append(id)
-		table.rows.append({"id": row.id, "stage": int(row.stage), "sub": int(row.sub), "title": row.title, "goal": row.goal, "grade": int(row.grade), "unique": row.unique, "recruit_pick": picks})
-	_save(table, "res://data/story/main_quest.tres")
+		table.rows.append({"id": row.id, "stage": int(row.stage), "sub": int(row.sub), "title": row.title, "goal": row.goal, "grade": int(row.grade), "unique": row.unique, "recruit_pick": picks,
+			"when": row.get("when", ""), "from": int(row.get("from", "0")), "who": row.get("who", ""), "sebas": row.get("sebas", ""), "done": row.get("done", ""),
+			"wait": row.get("wait", ""), "question": row.get("question", ""), "answer": row.get("answer", "")})
+	_save(table, path)
 
 
 ## 서브 퀘스트 (C-141): side_quests.csv → data/story/side_quests.tres. steps = "a|b|c"
