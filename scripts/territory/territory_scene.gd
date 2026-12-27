@@ -2164,8 +2164,9 @@ func open_research() -> void:
 	layer.layer = 30
 	add_child(layer)
 	_research_screen = ResearchWindow.new()
-	_research_screen.setup(_t)
+	_research_screen.setup(_t, _run != null and _run.day_map_open())
 	_research_screen.changed.connect(_refresh)
+	_research_screen.map_wanted.connect(open_material_map)
 	_research_screen.closed.connect(func() -> void:
 		layer.queue_free()
 		_research_screen = null
@@ -2327,15 +2328,30 @@ func open_day_map() -> void:
 	if _windows_up() or _leaving or _report_box.visible or _run == null or not _run.day_map_open():
 		return
 	_hud.close_popup()
+	_add_day_map(30)
+
+
+## 연구 창의 빨간 재료 → 그 재료를 얻는 칸을 보이는 낮 지도 (C-318): 연구 창 위에 열리고, 닫으면 연구 창이 그대로
+func open_material_map(material: String, want: int) -> void:
+	if not is_instance_valid(_research_screen) or is_instance_valid(_day_map) or _run == null or not _run.day_map_open():
+		return
+	_research_screen.set_process_unhandled_key_input(false)  # Esc가 아래 연구 창을 먼저 닫지 않게
+	_add_day_map(31, material, want)
+	_day_map.closed.connect(func() -> void:
+		if is_instance_valid(_research_screen):
+			_research_screen.set_process_unhandled_key_input(true))
+
+
+func _add_day_map(layer_index: int, material: String = "", want: int = 0) -> void:
 	var layer := CanvasLayer.new()
-	layer.layer = 30
+	layer.layer = layer_index
 	add_child(layer)
 	var dim := ColorRect.new()  # 지도 (1152×648 비율) 밖에 남는 곳
 	dim.color = Color(0.03, 0.03, 0.05)
 	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(dim)
 	_day_map = DayMapWindow.new()
-	_day_map.setup(_run, _t.dusk_day == _t.day)
+	_day_map.setup(_run, _t.dusk_day == _t.day, material, _t.amount_of(material) if material != "" else 0, want)
 	_day_map.closed.connect(func() -> void:
 		layer.queue_free()
 		_day_map = null
@@ -3408,7 +3424,7 @@ func _home_name(uid: int) -> String:
 	return "집 없음" if uid == 0 else "%s #%d" % [_t.home_name(_t.by_uid(uid)), uid]
 
 
-## 건물별 덧붙임 (대장간 제작 · 병원 헌혈 · 치료소 검진 · 연금술 등불): 건물 창 단계 줄 아래 (BuildingPanel이 부름)
+## 건물별 덧붙임 (대장간 제작 · 병원 사혈 · 치료소 사혈 · 연금술 등불): 건물 창 단계 줄 아래 (BuildingPanel이 부름)
 func _building_extras(b: Dictionary) -> void:
 	if _t.guest_text(b) != "":  # 손님 자리 (C-213)
 		_side_label(_t.guest_text(b), 14)
@@ -3416,9 +3432,9 @@ func _building_extras(b: Dictionary) -> void:
 		_smithy_section()
 	if b.id == "tavern" and b.days_left == 0:  # 구인 공고 (C-186)
 		_side.add_child(_ledger_ui.notice_section())
-	if b.id == "hospital" and b.days_left == 0:  # C-022: 헌혈은 병원 (예전 혈창고)
+	if b.id == "hospital" and b.days_left == 0:  # C-022: 사혈은 병원 (예전 혈창고)
 		_donation_section()
-	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 건강검진
+	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 사혈 치료
 		_clinic_section(b)
 	if b.id == "alchemy_lab" and b.days_left == 0:  # C-112: 마석 등불
 		var lamp := Button.new()
@@ -3435,7 +3451,7 @@ func _building_extras(b: Dictionary) -> void:
 
 ## 맞는 동료가 감독할 때 특수 효과 (C-052, 툴팁)
 const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하루 1번 +1 더", "hunter": "고기 ×2 · 다음 밤 사냥 핀 +1",
-	"tax_officer": "세금 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "헌혈 피 +20% · 하급 회복약 하루 1개",
+	"tax_officer": "세금 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "사혈 피 +20% · 하급 회복약 하루 1개",
 	"wolf_child": "반경 안 묘목 자람 ×2"}
 
 
@@ -4067,17 +4083,29 @@ func _resident_view(id: int) -> void:
 	var info: VBoxContainer = parts[1]
 	var name_row: HBoxContainer = parts[2]
 	var rank: String = book.rank_label(p)
-	var paid: bool = bool(p.get("paid", false))
-	if rank != "" or paid:  # 이름 옆 「★3 숙련공 · 품삯 4」 (C-258, 무급이면 「★3 숙련공」만)
+	var wage: String = _t.wages.wage_text(p)
+	var owed: int = int(p.get("debt", 0))
+	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 숙련공 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
 		var bits: PackedStringArray = []
 		if rank != "":
 			bits.append(rank)
-		if paid:
-			bits.append("품삯 %d" % _t.wages.wage_of(p))
+		if wage != "":
+			bits.append(wage)
+		elif rank == "":
+			bits.append("밀린 품삯 %d" % owed)
 		var mark := Label.new()
 		mark.name = "RankMark"
 		mark.text = " · ".join(bits)
-		mark.tooltip_text = (book.rank_tip(p) if rank != "" else "품삯 하루 금화 %d (06:00)" % _t.wages.wage_of(p)) + ("\n밀린 품삯 %d" % int(p.debt) if int(p.get("debt", 0)) > 0 else "")
+		var tips: PackedStringArray = []
+		if rank != "":
+			tips.append(book.rank_tip(p))
+		if _t.wages.wage_of(p) > 0 and rank == "":
+			tips.append("품삯 하루 금화 %d (06:00)" % _t.wages.wage_of(p))
+		elif wage != "" and _t.wages.wage_of(p) == 0:
+			tips.append("일터가 없으면 품삯이 없습니다")
+		if owed > 0:
+			tips.append("밀린 품삯 %d" % owed)
+		mark.tooltip_text = "\n".join(tips)
 		mark.mouse_filter = Control.MOUSE_FILTER_STOP
 		mark.add_theme_font_size_override("font_size", 11)
 		mark.add_theme_color_override("font_color", CozyTheme.WARN)
@@ -4194,7 +4222,7 @@ func _resident_view(id: int) -> void:
 	_back_to("residents")
 
 
-## 「일 · 집」 탭: 일 · 칸 · 근무 · 헌혈 · 집을 누르면 펼쳐지는 버튼 하나씩 + 솜씨 · 특성
+## 「일 · 집」 탭: 일 · 칸 · 근무 · 사혈 · 집을 누르면 펼쳐지는 버튼 하나씩 + 솜씨 · 특성
 func _resident_work_tab(p: Dictionary) -> void:
 	var book: ResidentBook = _t.book
 	var table: ResidentTable = book.table
@@ -4225,7 +4253,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 	_pick_row(grid, "근무", "ShiftPick", shifts, String(p.get("shift", "day")), func(key: Variant) -> void:
 		p.shift = String(key)
 		book.assign_jobs())
-	_pick_row(grid, "헌혈", "DonatePick", [["", "보통", "", false], ["priority", "우선", "병원에서 먼저 뽑음", false], ["exclude", "빼기", "헌혈하지 않음", false]], String(p.donate),
+	_pick_row(grid, "사혈", "DonatePick", [["", "보통", "", false], ["priority", "우선", "병원에서 먼저 뽑음", false], ["exclude", "빼기", "사혈을 받지 않음", false]], String(p.donate),
 		func(key: Variant) -> void: p.donate = String(key))
 	# 집 옮기기: 고르면 기분 미리보기 (C-005 4장)
 	var homes: Array = [[int(p.home), _home_name(p.home) + (" (직접 고름)" if int(p.get("home_pref", 0)) != 0 else ""), "지금 사는 곳", false]]
@@ -4262,7 +4290,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 	_side.add_child(traits)
 
 
-## 「기분」 탭: 기분 이유 (+ 초록 · − 빨강) · 태도 (C-158) · 헌혈 · 피 맛
+## 「기분」 탭: 기분 이유 (+ 초록 · − 빨강) · 태도 (C-158) · 사혈 · 피 맛
 func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 	var book: ResidentBook = _t.book
 	_side_label("기분 %d (기본 %d)" % [mood, _t.rules.mood_base], 15)
@@ -4285,7 +4313,7 @@ func _resident_mood_tab(p: Dictionary, mood: int) -> void:
 	_side.add_child(HSeparator.new())
 	var att: String = book.attitude(p, mood)
 	_side_label("태도 %s %s — %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 13)
-	_side_label("헌혈 %d번 · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
+	_side_label("병원 사혈 %d번 · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
 	var exp_parts: PackedStringArray = []  # 등급 · 일 경험 (C-054)
 	for skill: String in p.get("exp", {}):
 		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
@@ -4539,27 +4567,27 @@ func _oath_view() -> void:
 	_back_to_castle()
 
 
-## 병원 헌혈 정책 (residents.md 5장)
-## 치료소 창 (C-069): 오늘 검진 n/자리 · 내일 검진 대상 (혈액량 80↑) · 빈혈 치료 중. 헌혈 정책은 병원에만
+## 병원 사혈 정책 (residents.md 5장)
+## 치료소 창 (C-069): 오늘 사혈 n/자리 · 내일 사혈 받을 사람 (혈액량 80↑) · 빈혈 치료 중. 사혈 정책은 병원에만
 func _clinic_section(b: Dictionary) -> void:
 	var r: TerritoryRules = _t.rules
 	var staffed: bool = not _t.book.seated(b.uid).is_empty()
 	var level: int = clampi(int(b.get("level", 1)), 1, r.checkup_slots.size())
 	var slots: int = r.checkup_slots[level - 1]
-	_side_label("건강검진 (하루 %d자리, 혈액량 %d↑ · 높은 순)" % [slots, r.checkup_threshold], 14)
+	_side_label("사혈 치료 (하루 %d자리, 혈액량 %d↑ · 높은 순)" % [slots, r.checkup_threshold], 14)
 	if not staffed:
 		_side_label("약초사가 없어 문을 닫았습니다.", 13)
 		return
-	_side_label("오늘 검진 %d/%d" % [mini(_t.checkups_today, _t.clinic_slots()), _t.clinic_slots()], 13)
+	_side_label("오늘 사혈 %d/%d" % [mini(_t.checkups_today, _t.clinic_slots()), _t.clinic_slots()], 13)
 	var ready: int = _t.book.people.filter(func(p: Dictionary) -> bool: return p.donate != "exclude" and int(p.blood_vol) >= r.checkup_threshold).size()
-	_side_label("내일 검진 대상 %d명 (혈액량 %d↑)" % [ready, r.checkup_threshold], 13)
+	_side_label("내일 사혈 받을 사람 %d명 (혈액량 %d↑)" % [ready, r.checkup_threshold], 13)
 	var anemic: int = _t.book.people.filter(func(p: Dictionary) -> bool: return int(p.blood_vol) <= r.anemia_threshold).size()
 	_side_label("빈혈 치료 중 %d명 (혈액량 회복 ×%s)" % [anemic, str(r.anemia_heal_mult).trim_suffix(".0")], 13)
 
 
 func _donation_section() -> void:
 	var book: ResidentBook = _t.book
-	_side_label("헌혈 정책 (하루 %d자리, 혈액량 높은 영지민부터)" % _t.rules.donation_slots, 14)
+	_side_label("사혈 치료 방침 (하루 %d자리, 혈액량 높은 영지민부터)" % _t.rules.donation_slots, 14)
 	var row := HFlowContainer.new()
 	for key: String in _t.rules.donation_policies:
 		var button := Button.new()
@@ -4573,7 +4601,7 @@ func _donation_section() -> void:
 	_side.add_child(row)
 	var excluded: int = book.people.filter(func(p: Dictionary) -> bool: return p.donate == "exclude").size()
 	var priority: int = book.people.filter(func(p: Dictionary) -> bool: return p.donate == "priority").size()
-	_side_label("헌혈 빼기 %d명 · 우선 %d명 (영지민 상태창에서 바꿈)" % [excluded, priority], 12)
+	_side_label("사혈 빼기 %d명 · 우선 %d명 (영지민 상태창에서 바꿈)" % [excluded, priority], 12)
 
 
 ## 알현 (audience.md): 새벽 소식 다음, 청원 0~2건
@@ -4599,13 +4627,13 @@ func _show_audience() -> void:
 	text.text = "「%s」" % data.get("text", "")
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_report_box.add_child(text)
-	for choice: String in (["a", "b"] if String(entry.petition) == "raise" else ["a", "b", "skip"]):  # 품삯 요청 (C-186)은 둘 중 하나
+	for choice: String in ["a", "b", "skip"]:
 		var button := Button.new()
 		button.name = "Petition_" + choice
 		if choice == "skip":
 			button.text = "세바스에게 맡긴다 (돌려보냄, 기분 −2)"
 		else:
-			button.text = "%s  (%s)" % [data.get(choice, ""), String(data.get(choice + "_tip", "")).format({"wage_skilled": _t.rules.wage_skilled, "wage_master": _t.rules.wage_master})]
+			button.text = "%s  (%s)" % [data.get(choice, ""), data.get(choice + "_tip", "")]
 		button.pressed.connect(func() -> void:
 			_prompt.text = _t.castle.answer_petition(0, choice)
 			_show_audience()

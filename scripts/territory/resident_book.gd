@@ -27,7 +27,7 @@ const SKILL_FOR: Dictionary = {"canteen": "cook", "smithy": "smith", "quarry": "
 	"sawmill": "wood", "brick_kiln": "stone", "smelter": "smith", "bakery": "cook", "carpenter": "build",
 	"mill": "farm", "smokehouse": "cook", "fishing_hut": "farm", "tax_office": "int", "mana_grinder": "smith", "alchemy_lab": "int"}  # C-112
 ## 기분 이유 이름 (기억 key → 상태창 글)
-const MEMORY_TEXT: Dictionary = {"donated": "어제 헌혈함", "worship_donated": "헌혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 헌혈을 너무 자주 함",
+const MEMORY_TEXT: Dictionary = {"donated": "어제 사혈을 받음", "worship_donated": "사혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 사혈을 너무 자주 받음",
 	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
@@ -41,7 +41,7 @@ const ATTITUDE_TEXT: Dictionary = {"worship": ["숭배", "🩸"], "adore": ["경
 const HEAD_ICONS: Array[String] = ["leaving", "strike", "starving", "severe_anemia", "down", "grudge", "hungry", "anemia", "scared", "adore"]
 ## 상태 막대 단계 이름 (C-158): 0 좋음 · 1 보통 · 2 나쁨 · 3 아주 나쁨 (보통은 이름 없음, 피로만 「지침」)
 const BAR_STAGE_TEXT: Dictionary = {"mood": ["신남", "", "우울", "절망"], "satiety": ["배부름", "", "배고픔", "굶주림"],
-	"fatigue": ["개운함", "지침", "녹초", "쓰러짐"], "blood_vol": ["검진 가능", "", "빈혈", "심한 빈혈"]}
+	"fatigue": ["개운함", "지침", "녹초", "쓰러짐"], "blood_vol": ["넉넉함", "", "빈혈", "심한 빈혈"]}
 
 var people: Array[Dictionary] = []
 ## attitude_now 캐시 (저장 안 함): 게임 분 도장 → {id: 태도}
@@ -50,7 +50,7 @@ var _attitude_cache: Dictionary = {}
 ## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
 var ghouls: Array[Dictionary] = []
 var next_id: int = 1
-## 헌혈 정책 (병원 패널): light · normal · squeeze
+## 사혈 정책 (병원 패널): light · normal · squeeze
 var policy: String = "normal"
 ## 자발적 일손 · 공사 거들기 (C-160, 저장 안 함): 오늘 스스로 일을 찾은 사람 id → true (새벽 소식 한 줄) ·
 ## 머리 위 「제가 해 볼게요!」를 띄울 사람 id (화면이 꺼내 감) · 공사 현장 uid → 거드는 사람 id
@@ -901,8 +901,6 @@ func daily_growth(report: Array[String]) -> void:
 			star += 1
 			p.skills[skill] = star
 			var label: String = String(table.skills.get(skill, skill))
-			if star == 3 and not bool(p.get("paid", false)):
-				p.raise_day = t.day + 1  # 다음 날 알현에 품삯을 달라고 옴 (C-186)
 			if star == 3 and String(p.get("grade", "")) == "":
 				p.grade = "skilled"
 				p.title = "%s %s" % [TerritoryLogic.building_data(String(b.id)).worker if TerritoryLogic.building_data(String(b.id)).worker != "" else label, p.name]
@@ -982,7 +980,8 @@ func rank_label(p: Dictionary) -> String:
 func rank_tip(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var wage: int = t.wages.wage_of(p) if t != null and t.wages != null else 0
-	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % ["품삯 하루 금화 %d" % wage if wage > 0 else "아직 품삯 없음", _rules().home_paid_poor_mood]).replace("-", "−")
+	var none: String = "일터가 없어 품삯 없음" if t != null and t.wages != null and t.wages.started() else "아직 품삯 없음"
+	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % ["품삯 하루 금화 %d" % wage if wage > 0 else none, _rules().home_paid_poor_mood]).replace("-", "−")
 
 
 func seated(uid: int, phase: String = "") -> Array[Dictionary]:
@@ -1438,7 +1437,7 @@ func activity(p: Dictionary) -> String:
 		"rest":
 			return "쉬는 중"
 	if p.donated_today:
-		return "헌혈 휴식"
+		return "사혈 뒤 쉬는 중"
 	if p.satiety <= 0:
 		return "굶는 중"
 	if helping_site(p) != 0:  # 공사 거들기 (C-160)
@@ -1476,7 +1475,7 @@ func food_need() -> float:
 	return need
 
 
-## 오늘 헌혈할 수 있는 사람 (정책 기준 이상, 「우선」 먼저 → 혈액량 높은 순)
+## 오늘 병원 사혈을 받을 수 있는 사람 (정책 기준 이상, 「우선」 먼저 → 혈액량 높은 순)
 func donor_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1490,7 +1489,7 @@ func donor_list() -> Array[Dictionary]:
 	return candidates
 
 
-## 헌혈 (병원): 자리 수만큼 정책 기준 이상인 영지민 → 피. {blood: int, count: int}
+## 사혈 (병원): 자리 수만큼 정책 기준 이상인 영지민 → 피. {blood: int, count: int}
 func donate(slots: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1512,12 +1511,12 @@ func donate(slots: int) -> Dictionary:
 			p.loyalty = clampi(p.loyalty + 2, 0, 100)
 			_write_log(p, "worshipper_donated")
 		else:
-			if bool(t.secret.scale_effect("volunteer_mood", 0)):  # 성녀 영주: 자원 헌혈 기분 +2 (C-157)
-				add_memory_text(p, "volunteer", "자원 헌혈", int(t.secret.scale_effect("volunteer_mood", 0)), 2)
-			elif not bool(t.secret.scale_effect("donate_no_mood", false)):  # 자애의 길 이상: 헌혈해도 기분 안 상함 (C-157)
+			if bool(t.secret.scale_effect("volunteer_mood", 0)):  # 성녀 영주: 스스로 받은 사혈 기분 +2 (C-157)
+				add_memory_text(p, "volunteer", "스스로 받은 사혈", int(t.secret.scale_effect("volunteer_mood", 0)), 2)
+			elif not bool(t.secret.scale_effect("donate_no_mood", false)):  # 자애의 길 이상: 사혈을 받아도 기분 안 상함 (C-157)
 				add_memory(p, "donated")
 			_write_log(p, "donated")
-		if p.donations % 3 == 0:  # 가족이 3번째 헌혈마다 기분 −
+		if p.donations % 3 == 0:  # 가족이 3번째 사혈마다 기분 −
 			for id: int in p.family:
 				var other: Dictionary = by_id(id)
 				if not other.is_empty():
@@ -1525,8 +1524,8 @@ func donate(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
-## 치료소 건강검진 (C-069): 혈액량 checkup_threshold↑인 사람만, 높은 순으로 slots명. 피 계산은 헌혈과 같고
-## 혈액량 −checkup_cost · 기분 +2 「영주님이 건강을 챙겨 주심」 · 헌혈 횟수(가족 기분)는 안 셈. 같은 날 병원에서는 안 뽑힘 (donated_today)
+## 치료소 사혈 치료 (C-069): 혈액량 checkup_threshold↑인 사람만, 높은 순으로 slots명. 피 계산은 병원 사혈과 같고
+## 혈액량 −checkup_cost · 기분 +2 「영주님이 건강을 챙겨 주심」 · 사혈 횟수(가족 기분)는 안 셈. 같은 날 병원에서는 안 뽑힘 (donated_today)
 func checkup(slots: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1550,7 +1549,7 @@ func checkup(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
-## 오늘 검진 받을 수 있는 사람 (혈액량 높은 순)
+## 오늘 치료소 사혈을 받을 수 있는 사람 (혈액량 높은 순)
 func checkup_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1806,10 +1805,11 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "loyalty", "donations", "low_days", "petition_day", "rest_until", "stand"]:
 		p[key] = int(p.get(key, 0))
 	p.sick_until = int(p.get("sick_until", -1))
-	p.paid = bool(p.get("paid", false))  # 금화 장부 (C-186): 유급 · 밀린 품삯 · 품삯 요청
-	for key in ["debt", "raise_no"]:
-		p[key] = int(p.get(key, 0))
-	for key in ["debt_since", "raise_day", "leave_day"]:
+	p.paid = bool(p.get("paid", false))  # 금화 장부 (C-186): 계약금을 받고 온 사람 (시작 날 전에도 품삯, C-317) · 밀린 품삯
+	p.debt = int(p.get("debt", 0))
+	p.erase("raise_no")  # 옛 저장 (C-317 전)
+	p.erase("raise_day")
+	for key in ["debt_since", "leave_day"]:
 		p[key] = int(p.get(key, -1))
 	p.out_day = int(p.get("out_day", -1))  # 「내보내기」 한 날 (C-078)
 	p.last_meals = Array(p.get("last_meals", [])).map(func(x: Variant) -> String: return String(x))

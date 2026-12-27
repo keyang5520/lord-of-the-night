@@ -7,13 +7,22 @@ extends CanvasLayer
 ## 대사 · 기본 고리는 data/territory/guide.tres의 first 묶음. 본 안내 id는 영지 데이터 guide_done (런 저장에 들어감).
 
 const TABLE_PATH: String = "res://data/territory/guide.tres"
-const GOLD: Color = Color(1.0, 0.85, 0.35)
 ## 고리가 남는 초 (C-004 임시 값)
 const RING_SECONDS: float = 15.0
-## 고리 모양 (C-240, C-004 임시 값): 대상에서 띄우는 여백 ± 깜빡임 · 선 굵기 · 이 비율보다 길쭉하면 둥근 네모 · 그 모서리
-const RING_PAD: float = 4.0
-const RING_PULSE: float = 1.5
-const RING_WIDTH: float = 3.0
+## 고리 모양 (C-240 · C-316): 바깥 끝 = 대상에서 RING_OUT. 그 안에 어두운 테두리 · 금색 선 · 어두운 테두리 (흐려지지 않음)
+const RING_OUT: float = 7.0
+const RING_WIDTH: float = 4.0
+const RING_EDGE: float = 1.5
+const RING_DARK: Color = Color("1c0f1e")
+## 밝기만 오감: 진한 금색 ↔ 밝은 금색 · 빠르기
+const RING_LOW: Color = Color("ffb81c")
+const RING_HIGH: Color = Color("ffe27a")
+const RING_SPEED: float = 5.0
+## 화살표 (C-316): 차지하는 자리 (통통 뛰는 폭까지) · 고리와의 틈 · 뛰는 폭
+const ARROW_SIZE: Vector2 = Vector2(30.0, 36.0)
+const ARROW_GAP: float = 2.0
+const ARROW_HOP: float = 6.0
+## 이 비율보다 길쭉하면 둥근 네모 · 그 모서리
 const RING_LONG: float = 1.3
 const RING_CORNER: float = 10.0
 
@@ -34,6 +43,8 @@ var _ring_scene: Node = null  # 고리를 띄운 화면: 화면이 바뀌면 고
 var _ring_follow: bool = false  # 켜져 있으면 고리 자리를 눌러도 안 끝남 (칩 → 카드로 옮겨 가는 고리, C-240)
 var _pulse: float = 0.0
 var _canvas: Control
+## 둘레를 살짝 어둡게 하는 판 (고리 밑, C-316)
+var _dim: RingDim
 ## 막아 둔 동안 (1일 꼭 따라가기 등) 처음 안내는 띄우지 않고 줄에서 기다림
 var hold: Callable = Callable()
 ## 화면이 여는 대화창 · 장 제목 · 연출이 떠 있나: 그동안 고리는 안 보이고 남은 초도 멈춤 (C-270)
@@ -44,6 +55,8 @@ func _init() -> void:
 	layer = 40
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	table = load(TABLE_PATH)
+	_dim = RingDim.new()
+	add_child(_dim)
 	_canvas = Control.new()
 	_canvas.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -164,6 +177,7 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 			_ring_left = seconds
 			_ring_total = seconds
 			_ring_scene = from
+			_dim.restart()
 		if then.is_valid():
 			then.call()
 		_next())
@@ -207,6 +221,8 @@ func _process(delta: float) -> void:
 		_ring_left -= delta
 		if _ring_left <= 0.0 or ring_rect().size == Vector2.ZERO and _ring_left < _ring_total - 1.0:
 			_ring = null
+	var hidden: bool = covered() or busy()
+	_dim.follow(Rect2() if hidden else ring_rect(), delta, hidden)
 	_canvas.queue_redraw()
 
 
@@ -216,6 +232,7 @@ func _input(event: InputEvent) -> void:
 		pressed_frame = Engine.get_process_frames()
 		if _ring_follow:
 			_ring_left = _ring_total
+			_dim.restart()
 		else:
 			_ring = null
 
@@ -245,7 +262,7 @@ func _draw_ring() -> void:
 	var r: Rect2 = ring_rect()
 	if r.size == Vector2.ZERO:
 		return
-	draw_ring(_canvas, r, _pulse, Color(GOLD, 0.6 + 0.4 * sin(_pulse * 3.0)))
+	draw_ring(_canvas, r, _pulse)
 
 
 ## 길쭉한 대상 (긴 변이 짧은 변의 RING_LONG배 넘음) 또는 box면 둥근 네모, 아니면 동그라미
@@ -253,26 +270,56 @@ static func ring_is_box(r: Rect2, box: bool = false) -> bool:
 	return box or maxf(r.size.x, r.size.y) > minf(r.size.x, r.size.y) * RING_LONG
 
 
-## 고리 하나 (C-240): 처음 안내 · 꼭 따라가기가 같이 씀. 대상에서 RING_PAD ± RING_PULSE 띄움
-static func draw_ring(canvas: CanvasItem, r: Rect2, pulse: float, color: Color, box: bool = false) -> void:
-	var pad: float = RING_PAD + RING_PULSE * sin(pulse * 5.0)
+## 고리 하나 (C-240 · C-316): 처음 안내 · 꼭 따라가기가 같이 씀. 크기는 안 바뀌고 밝기만 오가며, 화살표가 통통 뜀
+## box = 목록의 줄 전체 (네모 고리, 화살표 없음) · lift = 대상 위에 이름표가 있을 때 화살표를 그만큼 더 띄움
+static func draw_ring(canvas: CanvasItem, r: Rect2, pulse: float, box: bool = false, lift: float = 0.0) -> void:
+	var color: Color = RING_LOW.lerp(RING_HIGH, 0.5 + 0.5 * sin(pulse * RING_SPEED))
+	_ring_line(canvas, r, RING_OUT, RING_WIDTH + RING_EDGE * 2.0, RING_DARK, box)
+	_ring_line(canvas, r, RING_OUT - RING_EDGE, RING_WIDTH, color, box)
+	if not box:
+		_draw_arrow(canvas, r, pulse, lift)
+
+
+## 바깥 끝이 대상에서 out만큼 떨어진 굵기 width의 선
+static func _ring_line(canvas: CanvasItem, r: Rect2, out: float, width: float, color: Color, box: bool) -> void:
 	if ring_is_box(r, box):
 		var style := StyleBoxFlat.new()
 		style.draw_center = false
 		style.border_color = color
-		style.set_border_width_all(int(RING_WIDTH))
+		style.set_border_width_all(int(width))
 		style.set_corner_radius_all(int(RING_CORNER))
 		style.anti_aliasing = true
-		canvas.draw_style_box(style, r.grow(pad + RING_WIDTH / 2.0))
+		canvas.draw_style_box(style, r.grow(out))
 		return
-	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + pad
-	canvas.draw_arc(r.get_center(), radius, 0, TAU, 48, color, RING_WIDTH, true)
+	canvas.draw_arc(r.get_center(), maxf(r.size.x, r.size.y) / 2.0 + out - width / 2.0, 0, TAU, 64, color, width, true)
 
 
-## 고리가 그려지는 가장 큰 넓이 (말풍선이 피하는 자리)
+## 화살표 자리: 고리 위 (아래를 가리킴), 화면 위에 자리가 없으면 고리 아래 (위를 가리킴)
+static func arrow_rect(r: Rect2, lift: float = 0.0) -> Rect2:
+	var ring: Rect2 = ring_extent(r)
+	var x: float = r.get_center().x - ARROW_SIZE.x / 2.0
+	var y: float = ring.position.y - ARROW_GAP - lift - ARROW_SIZE.y
+	return Rect2(Vector2(x, y if y >= 4.0 else ring.end.y + ARROW_GAP), ARROW_SIZE)
+
+
+static func _draw_arrow(canvas: CanvasItem, r: Rect2, pulse: float, lift: float) -> void:
+	var a: Rect2 = arrow_rect(r, lift)
+	var down: bool = a.position.y < r.position.y
+	var hop: float = ARROW_HOP * absf(sin(pulse * 4.0))
+	var tip := Vector2(a.get_center().x, a.end.y - 2.0 - hop if down else a.position.y + 2.0 + hop)
+	var side: float = -1.0 if down else 1.0
+	var points := PackedVector2Array()
+	for p: Vector2 in [Vector2(0, 0), Vector2(13, 14), Vector2(6, 14), Vector2(6, 27), Vector2(-6, 27), Vector2(-6, 14), Vector2(-13, 14)]:
+		points.append(tip + Vector2(p.x, p.y * side))
+	canvas.draw_colored_polygon(points, RING_LOW)
+	var line: PackedVector2Array = points.duplicate()
+	line.append_array([points[0], points[1]])
+	canvas.draw_polyline(line, RING_DARK, 2.5, true)
+
+
+## 고리가 그려지는 가장 큰 넓이 (말풍선이 피하는 자리). 화살표는 arrow_rect
 static func ring_extent(r: Rect2, box: bool = false) -> Rect2:
-	var out: float = RING_PAD + RING_PULSE + RING_WIDTH / 2.0
 	if ring_is_box(r, box):
-		return r.grow(out)
-	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + out
+		return r.grow(RING_OUT)
+	var radius: float = maxf(r.size.x, r.size.y) / 2.0 + RING_OUT
 	return Rect2(r.get_center() - Vector2(radius, radius), Vector2(radius, radius) * 2.0)

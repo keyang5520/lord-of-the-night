@@ -79,10 +79,7 @@ func _row(box: Container, id: String, text: String, amount: int, list: Array = [
 	var row := HBoxContainer.new()
 	row.name = id
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	var tips: PackedStringArray = []
-	for item: Array in list:
-		tips.append("%s  %d" % [item[0], int(item[1])])
-	row.tooltip_text = "\n".join(tips) if not tips.is_empty() else "없음"
+	row.tooltip_text = tip_of(list)
 	var color: Color = CozyTheme.INK3 if amount == 0 else CozyTheme.INK
 	var left := Label.new()
 	left.text = text
@@ -98,6 +95,14 @@ func _row(box: Container, id: String, text: String, amount: int, list: Array = [
 	if amount != 0:
 		right.add_theme_color_override("font_color", CozyTheme.LEAF if amount > 0 else CozyTheme.ROSE)
 	box.add_child(row)
+
+
+## 내역 툴팁: [이름, 금화] 한 줄씩. 셋째 글이 있으면 그대로 (★별 품삯 「★1 9명 × 1 = 9」, C-317)
+static func tip_of(list: Array) -> String:
+	var tips: PackedStringArray = []
+	for item: Array in list:
+		tips.append(String(item[2]) if item.size() > 2 else "%s  %d" % [item[0], int(item[1])])
+	return "\n".join(tips) if not tips.is_empty() else "없음"
 
 
 static func _detail(flow: Dictionary, line: String) -> Array:
@@ -262,7 +267,7 @@ func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), _detail(y, "spent"))
 	box.add_child(HSeparator.new())
 	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)
-	_row(box, "RowWages", "영지민 품삯 (%d명)" % d.wage_list.size(), -int(d.wages), d.wage_list)
+	_row(box, "RowWages", "영지민 품삯 (%d명)" % int(d.wage_count), -int(d.wages), d.wage_list)
 	_row(box, "RowSups", "감독관 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
 	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % d.upkeep_list.size(), -int(d.upkeep), d.upkeep_list)
 	if int(d.debt) > 0:
@@ -423,17 +428,17 @@ func show_ledger(then: Callable) -> void:
 	var debt: Button = _button(row, "LedgerDebt", "외상", func() -> void: _settle("debt", then))
 	debt.tooltip_text = "낼 수 있는 만큼 내고 (유지비 먼저) 나머지는 빚으로. 못 받은 사람 기분 %d · 의심 +%d\n빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]
 	var squeeze: Button = _button(row, "LedgerSqueeze", "피의 압박", func() -> void: _settle("squeeze", then))
-	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · 저울 %d · 유급 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [_t.rules.wage_squeeze_scale, _t.rules.wage_squeeze_mood]
+	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · 저울 %d · 품삯 받는 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [_t.rules.wage_squeeze_scale, _t.rules.wage_squeeze_mood]
 	for b: Button in [debt, squeeze]:
 		b.custom_minimum_size = Vector2(150, 42)
 
 
 ## 품삯 지침 칩의 툴팁 (결산 창 · 금고 창)
-static func pay_tip(t: TerritoryLogic, key: String) -> String:
+static func pay_tip(t: TerritoryLogic, key: String, on_day: int = -1) -> String:
 	var r: TerritoryRules = t.rules
-	return "하루 품삯 %d (한 번 정하면 이어짐)" % t.wages.pay_total(key) + String({
-		"cut": "\n유급 영지민 기분 %d · 감독관 충성 %d" % [r.wage_cut_mood, r.wage_cut_mood],
-		"bonus": "\n유급 영지민 기분 +%d · 감독관 충성 +%d · %d일 이어질 때마다 저울 %+d\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, r.wage_bonus_scale]}.get(key, ""))
+	return "하루 품삯 %d (한 번 정하면 이어짐)" % t.wages.pay_total(key, on_day) + String({
+		"cut": "\n품삯 받는 영지민 기분 %d (★1은 그대로) · 감독관 충성 %d" % [r.wage_cut_mood, r.wage_cut_mood],
+		"bonus": "\n품삯 받는 영지민 기분 +%d · 감독관 충성 +%d · %d일 이어질 때마다 저울 %+d\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, r.wage_bonus_scale]}.get(key, ""))
 
 
 func _settle(choice: String, then: Callable) -> void:

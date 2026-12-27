@@ -441,10 +441,9 @@ func _log_bonds() -> void:
 func _fill_supervise(b: Dictionary) -> void:
 	var t: TerritoryLogic = scene._t
 	_title.text = "누가 감독할까요?"
-	var roster: Dictionary = scene._run.companion_roster()
 	var names: Dictionary = {}
 	for unit_id: String in t.companions:
-		names[unit_id] = roster[unit_id].display_name if roster.has(unit_id) else unit_id
+		names[unit_id] = t.companion_name(unit_id)
 	var ids: Array[String] = t.supervise_list(b, t.pick_sort, names)
 	if ids.is_empty():
 		_empty("감독할 동료가 없어요")

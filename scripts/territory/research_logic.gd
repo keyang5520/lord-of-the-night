@@ -150,7 +150,7 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 	t.events.append(finish_line(id))
 
 
-## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 검진 요령」만)
+## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 사혈 요령」만)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
 	if SMITHY_OPENS.has(r.opens_upgrade):

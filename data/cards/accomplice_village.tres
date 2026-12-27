@@ -12,4 +12,4 @@ grade = 3
 tags = PackedStringArray("shadow")
 value = 10.0
 value2 = 70.0
-effect_text = "기분 70↑ 영지민은 의심 사건에 끼지 않음. 헌혈 피 +10%"
+effect_text = "기분 70↑ 영지민은 의심 사건에 끼지 않음. 사혈 피 +10%"

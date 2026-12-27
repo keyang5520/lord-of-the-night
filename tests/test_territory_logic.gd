@@ -18,7 +18,7 @@ func _init() -> void:
 	_run("C-116: 식사 기준 (영주 지침) · 즉시 취침 · 칸 빼기", _test_meal_line_sleep_now)
 	_run("C-040: 도로", _test_roads)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
-	_run("C-069: 치료소 건강검진 · 빈혈 치료", _test_clinic)
+	_run("C-069: 치료소 사혈 치료 · 빈혈 치료", _test_clinic)
 	_run("영지민 혼잣말 말풍선", _test_chatter)
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("본 분지·시작 상태", _test_start)
@@ -58,7 +58,7 @@ func _init() -> void:
 	_run("♥ 관계: 서로 좋아함 · 연인 · 부부 (C-256)", _test_bonds)
 	_run("새 건물: 텃밭 · 낚시터 · 과일 덤불 (C-020 ⑦)", _test_new_food)
 	_run("영지민 낮·밤 근무·수면", _test_shifts)
-	_run("영지민: 헌혈 정책·빼기·우선", _test_donation)
+	_run("영지민: 사혈 정책·빼기·우선", _test_donation)
 	_run("지하 감옥: 포로·심문·몸값·처형·탈옥", _test_prison)
 	_run("알현: 청원·답", _test_audience)
 	_run("상점 (C-086): 상인 방문 · 사기 · 팔기 · 장날", _test_market)
@@ -106,7 +106,8 @@ func _init() -> void:
 	_run("C-161: 의심 10구간 · 이웃 영지 (밤 지도 · 공물 · 남 분노 · ⚑ · 늑대 지원)", _test_suspicion_bands_realms)
 	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
 	_run("C-186: 금화 장부 (세율 · 급료 · 유지비 · 외상 → 태업 · 피의 압박 · 저장)", _test_wages)
-	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 품삯 요청 · 떠나보내기) · 빵 팔기", _test_hiring)
+	_run("C-317: ★마다 다른 품삯 (받는 사람 · 시작 날 · 빚 · 줄인다 · 옛 저장)", _test_star_wages)
+	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 떠나보내기) · 빵 팔기", _test_hiring)
 	_run("C-241: 면접으로 받은 사람은 노는 영지민 (일 자동 배정 없음)", _test_gate_no_job)
 	_run("C-242: 이어하기 = 끝낸 자리 그대로 (사람 자리 · 하던 일 저장)", _test_resume_spots)
 	_run("C-187: 상인 시세 (3일 · 찾는 것 · 장날 · 많이 팖) · 납품 계약 · 단골 · 저장", _test_shop_prices)
@@ -787,7 +788,7 @@ func _test_production() -> void:
 
 	var vault := _flat()
 	vault.rules.critical_per_efficiency = 0.0
-	vault.stage = 2  # 병원은 2단계 (C-022: 헌혈은 병원)
+	vault.stage = 2  # 병원은 2단계 (C-022: 사혈은 병원)
 	var vault_b := _built(vault, "hospital", Vector2i(0, 0))
 	vault.residents = 30
 	_plain(vault)
@@ -797,9 +798,9 @@ func _test_production() -> void:
 	_check(vault.blood_cap() == 200, "피 상한 = 영주 집 2레벨 200 (C-022)")
 	vault.advance_day()
 	var donors: Array = vault.book.people.filter(func(p: Dictionary) -> bool: return p.donations == 1)
-	_check(vault.blood == 5 and donors.size() == 5, "헌혈: 자리 5명 × 피 1 × 1.05 → 피 5 (실제 %d, %d명)" % [vault.blood, donors.size()])
+	_check(vault.blood == 5 and donors.size() == 5, "사혈: 자리 5명 × 피 1 × 1.05 → 피 5 (실제 %d, %d명)" % [vault.blood, donors.size()])
 	_check(donors.all(func(p: Dictionary) -> bool: return p.blood_vol == 80 and p.memories.any(func(m: Dictionary) -> bool: return m.key == "donated")),
-		"헌혈한 영지민: 혈액량 100 → 70 → 하루 회복 +10 = 80, \"어제 헌혈함\" 기억")
+		"사혈을 받은 영지민: 혈액량 100 → 70 → 하루 회복 +10 = 80, \"어제 사혈을 받음\" 기억")
 
 
 func _test_efficiency() -> void:
@@ -1508,14 +1509,14 @@ func _test_edict_effects() -> void:
 	var plain_chance: float = t.secret.excuse_chance()
 	run.edict_set.wear(["sebas_wit", "night_atlas"])
 	_check(is_equal_approx(t.secret.excuse_chance(), minf(plain_chance + 0.2, 1.0)), "세바스의 입담: [둘러댐] 성공 +20%%p (C-057)")
-	# 영지: 생산 배율 · 건설 시간 · 헌혈 · 창고
+	# 영지: 생산 배율 · 건설 시간 · 사혈 · 창고
 	run.edict_set.home.assign(["night_workshop", "busy_hands", "golden_ledger"])
 	run.edict_set.battle.clear()
 	t.gold = 250
 	_check(is_equal_approx(t.edict_production_mult(), 1.0 + (15 + 10 + 2 * 2) / 100.0), "번영 2장 +10%% · 밤샘 공방 +15%% · 황금 장부 금화 200 → +4%% (%.2f)" % t.edict_production_mult())
 	_check(is_equal_approx(t.edict_build_mult(), 0.8), "부지런한 망치: 건설 −20%")
 	run.edict_set.home.assign(["tithe_box", "benevolent_lord"])
-	_check(is_equal_approx(t.edict_donation_mult(), 1.4), "헌금함 +20% · 자애로운 영주 +20% 헌혈")
+	_check(is_equal_approx(t.edict_donation_mult(), 1.4), "헌금함 +20% · 자애로운 영주 +20% 사혈")
 
 
 ## C-297: 「둘 다」 칙령은 놓은 쪽 효과만 · 비어 있던 칙령과 태그 보너스
@@ -1546,7 +1547,7 @@ func _test_edict_sides() -> void:
 	t.rule_scale = 60
 	_check(run.edict_battle_values().has("benevolent_lord") and is_equal_approx(t.edict_donation_mult(), 1.0), "자애로운 영주 전투 칸: 받는 피해만")
 	put.call([], ["benevolent_lord"])
-	_check(not run.edict_battle_values().has("benevolent_lord") and is_equal_approx(t.edict_donation_mult(), 1.2), "… 영지 칸: 헌혈만")
+	_check(not run.edict_battle_values().has("benevolent_lord") and is_equal_approx(t.edict_donation_mult(), 1.2), "… 영지 칸: 사혈만")
 	t.rule_scale = 0
 	# 장인의 긍지: 명품 1 → 1.5 · 배운 장인 0.5 → 0.75, 0.95를 못 넘음
 	var smelter: Dictionary = _hut(t, "smelter", Vector2i(0, 0), [t.book.people[0]])
@@ -2223,7 +2224,7 @@ func _test_donation() -> void:
 	worshipper.traits = ["worshipper"]
 	worshipper.blood_vol = 100
 	book.donate(10)
-	_check(worshipper.memories.any(func(m: Dictionary) -> bool: return m.key == "worship_donated" and m.value > 0), "뱀파이어 숭배자는 헌혈하면 기분 +")
+	_check(worshipper.memories.any(func(m: Dictionary) -> bool: return m.key == "worship_donated" and m.value > 0), "뱀파이어 숭배자는 사혈을 받으면 기분 +")
 	var p: Dictionary = book.people[4]
 	p.blood_vol = 20
 	_check(book.efficiency(p) == 0.0 and book.mood_reasons(p).any(func(r: Dictionary) -> bool: return r.text == "심한 빈혈"), "혈액량 25↓ 심한 빈혈: 일 못 함, 기분 −12")
@@ -2254,7 +2255,9 @@ func _test_prison() -> void:
 	_check(t.blood == blood + 10 and int(t.scale_ledger.get("처형", 0)) == -10 and castle.faith_loyalty_change == -3, "처형: 피 +10, 저울 −10, 신앙형 동료 충성 −3")
 	t.day += 1
 	castle.prisoner_action(a, "donate")
-	_check(castle.prisoner_by_id(a).health == 80, "헌혈: 피 2, 건강 −20")
+	_check(castle.prisoner_by_id(a).health == 80, "피 뽑기: 피 2, 건강 −20")
+	_check(String(CastleLogic.PRISONER_ACTIONS.donate) == "피 뽑기", "포로 버튼 donate의 글은 「피 뽑기」 (C-313)")
+	_check(WorkMotion.KIND.herb_hut == "leech" and WorkMotion.KIND.hospital == "bleed" and not WorkMotion.PERIOD.has("hold") and WorkMotion.PERIOD.has("pestle"), "일하는 모습: 치료소 거머리 단지 · 병원 사혈칼 (C-313)")
 	_check(t.food_need() == 17, "포로도 하루 1인분 (영지민 10 × 1.6 + 포로 1 → 17, C-024)")
 	t.rules.escape_chance = 1.0
 	var report: Array[String] = []
@@ -4672,24 +4675,24 @@ func _test_clinic() -> void:
 		p.blood_vol = 100
 		p.donated_today = false
 		p.memories = []
-	t.book.people[0].blood_vol = 70  # 80 아래는 검진 안 받음
+	t.book.people[0].blood_vol = 70  # 80 아래는 사혈 안 받음
 	var lines: Array[String] = []
 	t._checkups(lines)
-	_check(t.checkups_today == 0 and lines.is_empty() and not t.clinic_staffed(), "주인(약초사)이 없으면 검진 0")
+	_check(t.checkups_today == 0 and lines.is_empty() and not t.clinic_staffed(), "주인(약초사)이 없으면 사혈 0")
 	t.book.set_job(t.book.people[1], "")
 	t.book.set_job(t.book.people[2], "")
-	_check(t.book.seat_best(clinic) and t.clinic_staffed() and t.clinic_slots() == 3, "주인이 앉으면 하루 검진 3명")
+	_check(t.book.seat_best(clinic) and t.clinic_staffed() and t.clinic_slots() == 3, "주인이 앉으면 하루 사혈 3명")
 	var blood0: int = t.blood
 	var sus0: int = t.suspicion
 	t._checkups(lines)
 	var checked: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.donated_today)
-	_check(t.checkups_today == 3 and checked.size() == 3 and t.blood > blood0 and t.suspicion == sus0, "3명 검진 · 피 +%d · 의심 그대로" % (t.blood - blood0))
-	_check(checked.all(func(p: Dictionary) -> bool: return int(p.blood_vol) == 80 and int(p.donations) == 0 and str(t.book.mood_reasons(p).map(func(r: Dictionary) -> String: return String(r.text))).contains("영주님이 건강을 챙겨 주심")), "검진: 혈액량 −20 · 헌혈 횟수 안 셈 · 기분 「영주님이 건강을 챙겨 주심」")
+	_check(t.checkups_today == 3 and checked.size() == 3 and t.blood > blood0 and t.suspicion == sus0, "3명 사혈 · 피 +%d · 의심 그대로" % (t.blood - blood0))
+	_check(checked.all(func(p: Dictionary) -> bool: return int(p.blood_vol) == 80 and int(p.donations) == 0 and str(t.book.mood_reasons(p).map(func(r: Dictionary) -> String: return String(r.text))).contains("영주님이 건강을 챙겨 주심")), "사혈: 혈액량 −20 · 사혈 횟수 안 셈 · 기분 「영주님이 건강을 챙겨 주심」")
 	_check(not t.book.people[0].donated_today, "혈액량 80 아래는 안 받음")
 	var donated: Dictionary = t.book.donate(10)
-	_check(int(donated.count) == t.book.people.filter(func(p: Dictionary) -> bool: return int(p.donations) > 0).size() and checked.all(func(p: Dictionary) -> bool: return int(p.donations) == 0), "같은 날 검진받은 사람은 병원 헌혈에서 안 뽑힘")
+	_check(int(donated.count) == t.book.people.filter(func(p: Dictionary) -> bool: return int(p.donations) > 0).size() and checked.all(func(p: Dictionary) -> bool: return int(p.donations) == 0), "같은 날 사혈 받은 사람은 병원 사혈에서 안 뽑힘")
 	clinic.level = 2
-	_check(t.clinic_slots() == 5, "2레벨 검진 5명")
+	_check(t.clinic_slots() == 5, "2레벨 사혈 5명")
 	# 빈혈 치료: 혈액량 회복 2배
 	var sick: Dictionary = t.book.people[0]
 	sick.blood_vol = 40
@@ -4700,7 +4703,7 @@ func _test_clinic() -> void:
 	_check(int(sick.blood_vol) == 40 + base + t.rules.blood_regen, "빈혈(50↓) 혈액량 회복 2배 (40 → %d)" % sick.blood_vol)
 	_check(int(other.blood_vol) > 60 and int(other.blood_vol) <= 60 + t.rules.blood_regen + t.rules.blood_regen_trait, "빈혈 아니면 그대로 (60 → %d)" % other.blood_vol)
 	var t2: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
-	_check(t2.checkups_total == 3 and t2.checkups_today == 3, "검진 수 저장")
+	_check(t2.checkups_total == 3 and t2.checkups_today == 3, "사혈 수 저장")
 
 
 func _test_welfare() -> void:
@@ -4738,13 +4741,13 @@ func _test_welfare() -> void:
 	t.stage = 2
 	_check(t.place_block_reason("lord_statue", Vector2i(28, 2)).contains("1채만"), "동상은 1채만")
 
-	# 목욕탕: 피로 높은 순 · 피로 −15 · 그날 헌혈 표시
+	# 목욕탕: 피로 높은 순 · 피로 −15 · 그날 사혈 표시
 	for x in t.book.people:
 		x.fatigue = 50
 	_put_building(t, "bathhouse", Vector2i(28, 2))
 	var lines: Array[String] = []
 	t._evening_visits(lines)
-	_check(t.book.people.all(func(x: Dictionary) -> bool: return int(x.fatigue) == 35 and int(x.get("bath_day", -1)) == t.day) and lines.size() == 1, "목욕탕: 근무가 끝나면 피로 −15 · 오늘 헌혈 +10%")
+	_check(t.book.people.all(func(x: Dictionary) -> bool: return int(x.fatigue) == 35 and int(x.get("bath_day", -1)) == t.day) and lines.size() == 1, "목욕탕: 근무가 끝나면 피로 −15 · 오늘 사혈 +10%")
 	# 선술집: 주인이 없으면 안 열림 → 주인이 있으면 기분 +4
 	var bar: Dictionary = _put_building(t, "tavern", Vector2i(2, 8))
 	t.book.set_job(t.book.people[0], "")  # 주인을 앉힐 쉬는 영지민
@@ -6728,7 +6731,7 @@ func _test_research() -> void:
 	t.buildings.append(clinic)
 	var slots0: int = t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus")
 	r.done["checkup"] = true
-	_check(r.effect("clinic_checkup_plus") == 1 and t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus") == slots0 + 1, "검진 요령 → 치료소 검진 정원 +1")
+	_check(r.effect("clinic_checkup_plus") == 1 and t.rules.checkup_slots[0] + r.effect("clinic_checkup_plus") == slots0 + 1, "사혈 요령 → 치료소 사혈 정원 +1")
 	_check(t.upgrade_block_reason(9301) == "지하 연구실: 「치유의 기도」 연구 뒤에 열립니다", "치료소 2레벨은 「치유의 기도」 뒤 (%s)" % t.upgrade_block_reason(9301))
 	# 지하실 시설 (C-201)
 	var cap0: int = t.blood_cap()
@@ -7131,6 +7134,8 @@ func _wage_town(gold: int, paid: int = 2) -> TerritoryLogic:
 		t.book.people[i].paid = true
 		t.book.people[i].skills = {"farm": 3}
 		t.book.people[i].grade = "skilled"
+	if paid > 0:  # 일터가 있어야 품삯 (C-317)
+		_hut(t, "farm", Vector2i(18, 0), t.book.people.slice(0, paid))
 	t.gold = gold
 	t.wages.reset_flow()
 	return t
@@ -7158,12 +7163,12 @@ func _test_wages() -> void:
 	_check(t.rule_scale == 0 and t.wages.light_days == 0, "가볍게 3일째: 저울 +1")
 	# ② 급료 · 유지비 계산과 내기
 	t = _wage_town(100)
-	t.book.people[1].grade = "artisan"
+	t.book.people[1].skills = {"farm": 4}
 	t.companions = {"sup_a": {"name": "감독", "star": 2, "traits": [], "kin": false, "loyalty": 50, "fatigue": 0, "injured": false, "level": 1, "exp": 0}}
 	var smelter := _hut(t, "smelter", Vector2i(0, 0))
 	_hut(t, "farm", Vector2i(6, 0))
 	var d: Dictionary = t.wages.dues()
-	_check(d.wages == 10 and d.sups == 4 and d.upkeep == 4 and d.total == 18, "품삯 숙련 4 + 장인 6 · 감독관 ★2 = 4 · 제련소 4 → 18 (%d)" % d.total)
+	_check(d.wages == 10 and d.sups == 4 and d.upkeep == 4 and d.total == 18, "품삯 ★3 4 + ★4 6 · 감독관 ★2 = 4 · 제련소 4 → 18 (%d)" % d.total)
 	t.wages.tag("sale", "판자 10")
 	t.gold += 20
 	t.wages.start_day()
@@ -7188,7 +7193,7 @@ func _test_wages() -> void:
 	_check(t.gold == 2 and not t.wages.pending and t.wages.bonus_days == 0, "웃돈까지는 모자란 날: 정액만 (%d)" % t.gold)
 	t.wages.pay_rule = "cut"
 	d = t.wages.dues()
-	_check(d.wages == 3 + 4 and d.sups == 3 and d.total == 14 and t.wages.pay_total("normal") == 14 and t.wages.pay_total("cut") == 10 and t.wages.pay_total("bonus") == 21, "줄인다 70%%: 숙련 3 + 장인 4 · 감독관 3 + 유지비 4 = 14 (%d)" % d.total)
+	_check(d.wages == 3 + 4 and d.sups == 3 and d.total == 14 and t.wages.pay_total("normal") == 14 and t.wages.pay_total("cut") == 10 and t.wages.pay_total("bonus") == 21, "줄인다 70%%: ★3 3 + ★4 4 · 감독관 3 + 유지비 4 = 14 (%d)" % d.total)
 	t.gold = 50
 	t.companions.sup_a.loyalty = 50
 	t.wages.start_day()
@@ -7308,6 +7313,97 @@ func _test_wages() -> void:
 	var back := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(back.wages.rate == "heavy" and back.wages.total_debt() == 8 and back.wages.strike_due() and back.wages.strikers().size() == t.wages.strikers().size() and back.gate.notice_at == 100 and back.wages.today == t.wages.today,
 		"저장 · 불러오기: 세율 · 빚 · 태업 · 공고 · 장부")
+
+
+func _test_star_wages() -> void:
+	# 받는 사람 · 금액
+	var t := _wage_town(100, 0)
+	var w: WageLedger = t.wages
+	var who: Array[Dictionary] = t.book.people
+	for p in who:  # 테스트 규칙은 처음부터 앉아 있음 → 모두 비우고 시작
+		t.book.seat(p, 0)
+	var farms: Array[Dictionary] = [_hut(t, "farm", Vector2i(0, 0), who.slice(0, 2)), _hut(t, "farm", Vector2i(6, 0), who.slice(2, 4)), _hut(t, "farm", Vector2i(12, 0), who.slice(4, 6))]
+	for i in 5:
+		who[i].skills = {"wood": 1, "farm": i + 1}
+	who[5].skills = {}
+	_check(who.slice(0, 6).all(func(p: Dictionary) -> bool: return int(p.work_pref) != 0) and int(who[6].work_pref) == 0, "여섯은 칸에 · 나머지는 노는 사람")
+	_check(w.wage_from_day == -1 and w.dues().wages == 0 and w.wage_text(who[0]) == "", "징세소가 없으면 품삯 없음 · 글자도 없음")
+	who[0].paid = true
+	_check(w.wage_of(who[0]) == 1 and w.paid_people().size() == 1, "계약한 사람은 시작 날 전에도")
+	who[0].paid = false
+	# 낮 공사로 완공 → 다음 날 06:00부터
+	var office: Dictionary = _hut(t, "tax_office", Vector2i(0, 8))
+	office.days_left = 1
+	office.build_min = 10.0
+	t.day_started = true
+	_check(t.add_build_work(office, 10.0) and w.wage_from_day == 3, "2일 낮 완공 → 3일 06:00부터 (%d)" % w.wage_from_day)
+	_check(w.dues().wages == 0 and w.forecast().dues.wages == 22, "완공한 날은 0 · 금고 창 「내일」엔 22 (%d)" % w.forecast().dues.wages)
+	t.day = 3
+	_check(who.slice(0, 6).map(func(p: Dictionary) -> int: return w.wage_of(p)) == [1, 2, 4, 6, 8, 1], "★1 ~ ★5 = 1 · 2 · 4 · 6 · 8 · 솜씨가 없으면 ★1")
+	_check(w.wage_of(who[6]) == 0 and w.wage_text(who[6]) == "품삯 없음" and w.wage_text(who[4]) == "품삯 8", "일터가 없으면 0 「품삯 없음」")
+	_check(w.first_pay_line().contains("영지민 6명 · 금화 22"), "처음 나가는 날 한 줄 (%s)" % w.first_pay_line())
+	who[1].down = true
+	t.book.assign_jobs()
+	_check(int(who[1].work) == 0 and w.wage_of(who[1]) == 2, "칸은 있는데 쓰러진 날도 받음")
+	who[1].down = false
+	who[6].companion_id = "blacksmith"
+	who[6].work_pref = int(farms[0].uid)
+	_check(w.wage_of(who[6]) == 0 and w.wage_text(who[6]) == "", "정체를 숨긴 동료는 안 받음")
+	who[6].work_pref = 0
+	who[6].erase("companion_id")
+	var d: Dictionary = w.dues()
+	_check(d.wage_count == 6 and d.wage_list[0][2] == "★1 2명 × 1 = 2" and d.wage_list.size() == 5, "내역은 ★별 묶음 (%s)" % [d.wage_list])
+	# 줄인다: 1 · 1 · 3 · 4 · 6, 줄어든 사람만 기분
+	w.pay_rule = "cut"
+	d = w.dues()
+	_check(d.wages == 1 + 1 + 1 + 3 + 4 + 6 and d.wage_list[2][2] == "★3 1명 × 3 = 3", "줄인다 = 1 · 1 · 3 · 4 · 6 (%d)" % d.wages)
+	w.pending = true
+	w.settle("pay")
+	var cut := func(p: Dictionary) -> bool: return t.book.mood_reasons(p).any(func(m: Dictionary) -> bool: return m.text.begins_with("품삯이 깎임"))
+	_check(not cut.call(who[0]) and cut.call(who[1]) and cut.call(who[4]) and not cut.call(who[6]), "★1은 기분 그대로 · 줄어든 사람만 −5")
+	w.pay_rule = "normal"
+	# 빚은 일터를 잃어도 남음
+	t.gold = 0
+	w.pending = true
+	w.settle("debt")
+	_check(w.total_debt() == 22, "외상 22 (%d)" % w.total_debt())
+	t.book.seat(who[4], 0)
+	d = w.dues()
+	_check(w.wage_of(who[4]) == 0 and d.debt == 22 and d.wages == 14 and w.total_debt() == 22, "일터를 잃어도 빚은 남음")
+	for i in 6:
+		who[i].debt = 0 if i != 4 else 8
+	t.day = 5
+	_check(w.strike_check() != "" and int(w.strike.leader) == int(who[4].id), "일터 없는 빚쟁이도 태업에 앞장섬")
+	w.pending = true
+	w.settle("squeeze")
+	_check(w.total_debt() == 0 and int(who[4].debt) == 0, "피의 압박: 일터 없는 사람의 빚도 사라짐")
+	# 징세소를 부숴도 계속 · 저장
+	t.buildings.erase(office)
+	_check(w.dues().wages == 14, "징세소를 부숴도 품삯은 계속")
+	w.open_wages(9)
+	_check(w.wage_from_day == 3, "두 번째 징세소는 시작 날을 안 바꿈")
+	var data: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	_check(TerritoryLogic.from_dict(t.map, t.rules, data).wages.wage_from_day == 3, "저장: 시작 날")
+	# 밤 공사로 완공 (day는 이미 다음 날) → 그날 06:00부터
+	t = _wage_town(100, 0)
+	office = _hut(t, "tax_office", Vector2i(0, 8))
+	office.days_left = 1
+	office.build_min = 10.0
+	office.cost = {}
+	t.day_started = false
+	t.day = 3
+	t.late_crew.assign([20.0])
+	t.slept_day = 2
+	t.start_day()  # 안에서 지난밤 공사
+	_check(int(office.days_left) == 0 and t.wages.wage_from_day == 3, "2일 밤 완공 → 3일 06:00부터 (%d)" % t.wages.wage_from_day)
+	# 옛 저장
+	data = JSON.parse_string(JSON.stringify(t.to_dict()))
+	data.wages.erase("wage_from_day")
+	data.castle.petitions = [{"petition": "raise", "resident": 1}]
+	var old := TerritoryLogic.from_dict(t.map, t.rules, data)
+	_check(old.wages.wage_from_day == 4 and old.castle.petitions.is_empty(), "옛 저장: 징세소가 있으면 다음 날부터 · 남은 품삯 청원은 버림 (%d)" % old.wages.wage_from_day)
+	data.buildings = data.buildings.filter(func(b: Dictionary) -> bool: return b.id != "tax_office")
+	_check(TerritoryLogic.from_dict(t.map, t.rules, data).wages.wage_from_day == -1, "옛 저장: 징세소가 없으면 아직")
 
 
 func _sell_price(t: TerritoryLogic, id: String) -> int:
@@ -7463,7 +7559,7 @@ func _test_hiring() -> void:
 	t.wages.reset_flow()
 	gate.accept(0, GateLogic.AUTO_HOME)
 	var hired: Dictionary = t.book.people[-1]
-	_check(t.gold == 70 and bool(hired.paid) and t.wages.wage_of(hired) == 4 and int(t.wages.today.detail.spent["계약금"]) == 30, "계약: 금화 −30 · 유급 (하루 4) · 장부에 계약금")
+	_check(t.gold == 70 and bool(hired.paid) and t.wages.star_wage(hired) == 4 and t.wages.wage_of(hired) == 0 and int(t.wages.today.detail.spent["계약금"]) == 30, "계약: 금화 −30 · 일하면 하루 4 (일터가 없으면 0) · 장부에 계약금")
 	gate.opening = true
 	var fees: int = 0
 	t.rules.skilled_applicant_chance = 1.0
@@ -7527,32 +7623,15 @@ func _test_hiring() -> void:
 	for x in t.book.seated(bar.uid):
 		t.book.unseat(x)
 	_check(gate.notice_block().contains("주인장"), "주인장이 없으면 공고 못 냄 (%s)" % gate.notice_block())
-	# ③ 품삯 요청
+	# ③ 품삯 요청 없음 (C-317): ★3이 돼도 새벽에 품삯을 달라고 안 옴
 	t = _wage_town(100, 0)
-	var p: Dictionary = t.book.people[0]
-	p.skills = {"farm": 3}
-	p.grade = "skilled"
-	p.raise_day = 5
-	t.day = 4
-	t.rules.audience_on = false  # 게임 설정: 다른 청원은 꺼 둠 → 품삯 요청만
-	_check(t.castle.make_petitions().is_empty(), "★3이 된 날엔 아직")
-	t.day = 5
-	var list: Array[Dictionary] = t.castle.make_petitions()
-	_check(list.size() == 1 and list[0].petition == "raise" and int(list[0].resident) == int(p.id), "다음 날 알현에 품삯 요청")
-	t.castle.answer_petition(0, "b")
-	_check(not bool(p.get("paid", false)) and t.wages.raise_day_of(p) == 12, "거절: 7일 뒤 다시")
-	t.day = 12
-	t.castle.make_petitions()
-	t.castle.answer_petition(0, "b")
-	_check(t.wages.raise_day_of(p) == -1, "두 번 거절하면 다시 안 옴")
+	t.book.people[0].skills = {"farm": 3}
+	t.book.people[0].grade = "skilled"
+	t.rules.audience_on = false  # 게임 설정: 청원은 꺼 둠
+	for d in range(3, 9):
+		t.day = d
+		_check(t.castle.make_petitions().is_empty(), "%d일 새벽: 알현 없음" % d)
 	var q: Dictionary = t.book.people[1]
-	q.grade = "skilled"
-	q.skills = {"farm": 4}
-	q.raise_day = 13
-	t.day = 13
-	t.castle.make_petitions()
-	t.castle.answer_petition(0, "a")
-	_check(bool(q.paid) and t.wages.wage_of(q) == 6, "들어줌: 유급 (★4 장인 6)")
 	# ④ 떠나보내기
 	t.suspicion = 20
 	q.debt = 3
@@ -7805,7 +7884,7 @@ func _test_attitude() -> void:
 	_check(book.head_icon(h) == "leaving", "떠날 마음 > 굶주림")
 	# 막대 단계 이름 (값 경계는 그대로)
 	var bars: Array = [["mood", 80, "신남"], ["mood", 79, ""], ["mood", 30, "우울"], ["mood", 15, "절망"], ["satiety", 70, "배부름"], ["satiety", 29, "배고픔"], ["satiety", 9, "굶주림"],
-		["fatigue", 10, "개운함"], ["fatigue", 30, "지침"], ["fatigue", 60, "녹초"], ["fatigue", 80, "쓰러짐"], ["blood_vol", 80, "검진 가능"], ["blood_vol", 50, "빈혈"], ["blood_vol", 25, "심한 빈혈"]]
+		["fatigue", 10, "개운함"], ["fatigue", 30, "지침"], ["fatigue", 60, "녹초"], ["fatigue", 80, "쓰러짐"], ["blood_vol", 80, "넉넉함"], ["blood_vol", 50, "빈혈"], ["blood_vol", 25, "심한 빈혈"]]
 	wrong.clear()
 	for c: Array in bars:
 		if book.bar_stage_text(String(c[0]), int(c[1])) != String(c[2]):
@@ -8571,7 +8650,7 @@ func _test_gate_no_job() -> void:
 	gate.accept(0, GateLogic.AUTO_HOME)
 	var hired: Dictionary = t.book.people[-1]
 	_check(bool(hired.paid) and hired.job_pref == "" and int(hired.work_pref) == 0 and hired.job == "idle" and t.book.free_seats(yard) == free,
-		"[계약] 숙련 지원자: 유급이지만 일 없음 = 노는 영지민 · 벌목장 칸 그대로")
+		"[계약] 숙련 지원자: 계약했지만 일 없음 = 노는 영지민 · 벌목장 칸 그대로")
 	# 부부 카드: 둘 다 노는 영지민, 같은 집
 	var husband: Dictionary = gate._make_normal("m")
 	var wife: Dictionary = gate._make_normal("f")

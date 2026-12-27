@@ -252,7 +252,7 @@ static func _add_people(t: TerritoryLogic, d: Dictionary) -> void:
 	t.book.assign_jobs()
 
 
-## 금화 장부 (C-186): {paid: 유급 숙련 영지민 수, yesterday: {tax, sale, other, spent}} — 06:00에 어제 칸으로 넘어감
+## 금화 장부 (C-186): {paid: ★3 숙련공으로 만들 영지민 수, yesterday: {tax, sale, other, spent}} — 06:00에 어제 칸으로 넘어감
 static func _ledger(t: TerritoryLogic, d: Dictionary) -> void:
 	t.wages.reset_flow()  # 자원을 채운 것은 장부에 안 적음
 	for key: String in d.get("yesterday", {}):

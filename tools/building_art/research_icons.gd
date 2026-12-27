@@ -161,21 +161,24 @@ func r_noble():
 
 # ════════ 물건 아이콘 (32×36) ════════
 
-# 검진 요령: 집게 달린 검진 종이 + 핏방울 + 돋보기
+# 사혈 요령 (C-313): 피가 담긴 그릇 + 사혈칼 + 핏방울
 func r_checkup():
 	var p = icon()
-	p.rect(3, 4, 20, 28, P.WOOD[1]); p.rect(3, 4, 2, 28, P.WOOD[0]); p.rect(21, 4, 2, 28, P.WOOD[2])
-	p.rect(5, 7, 16, 23, P.WHITE); p.rect(5, 28, 16, 2, P.PLASTER[1])
-	p.rect(9, 2, 8, 5, P.DSTONE[0]); p.rect(9, 2, 8, 2, P.STONE[0])
-	var drop: Array[int] = [2, 2, 4, 4, 6, 8, 8, 8, 6, 4]   # 핏방울 (줄마다 폭)
+	p.rect(3, 19, 26, 3, BLADE[0]); p.rect(5, 20, 22, 2, P.RED[2]); p.rect(6, 20, 20, 1, P.RED[0])
+	var bowl: Array = [[4, 24], [4, 24], [5, 22], [6, 20], [7, 18], [9, 14]]   # 그릇 (줄마다 x, 폭)
+	for j in bowl.size():
+		p.rect(bowl[j][0], 22 + j, bowl[j][1], 1, BLADE[1])
+		p.rect(bowl[j][0] + bowl[j][1] - 4, 22 + j, 4, 1, BLADE[2])
+		p.rect(bowl[j][0] + 1, 22 + j, 2, 1, BLADE[0])
+	p.rect(11, 28, 10, 2, BLADE[2]); p.rect(9, 30, 14, 2, BLADE[1])
+	var drop: Array[int] = [2, 2, 4, 4, 6, 6, 6, 4]
 	for j in drop.size():
-		p.rect(10 - drop[j] / 2, 9 + j, drop[j], 1, P.RED[0])
-	p.rect(8, 14, 2, 2, Color("ff9aa0"))
-	p.rect(15, 11, 5, 2, P.PLASTER[2]); p.rect(15, 15, 5, 2, P.PLASTER[2])
-	p.rect(7, 22, 8, 2, P.PLASTER[2]); p.rect(7, 25, 6, 2, P.PLASTER[2])
-	p.line(25, 28, 29, 32, P.OUT); p.line(26, 28, 29, 31, P.WOOD[0]); p.line(26, 29, 28, 31, P.WOOD[0])
-	p.circle(21, 24, 6.4, P.OUT); p.circle(21, 24, 5.5, P.GOLD); p.circle(21, 24, 3.8, P.WATER[1])
-	p.rect(19, 21, 2, 2, P.WATER[0]); p.px(18, 23, P.WATER[0])
+		p.rect(9 - drop[j] / 2, 6 + j, drop[j], 1, P.RED[0])
+	p.rect(7, 11, 1, 2, Color("ff9aa0"))
+	for k in 9:   # 칼자루
+		p.rect(25 - k, 3 + k, 3, 2, P.WOOD[1]); p.px(25 - k, 3 + k, P.WOOD[0])
+	for k in 6:   # 칼날
+		p.rect(16 - k, 12 + k, 3, 2, BLADE[1]); p.px(16 - k, 12 + k, BLADE[0])
 	return p
 
 

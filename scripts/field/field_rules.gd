@@ -83,7 +83,7 @@ extends Resource
 @export var small_ambush_max: int = 2
 
 @export_group("연구 재료 (C-154, 임시)")
-## 영지마다 나오는 흔한 재료 (화면엔 어디서 나오는지 안 씀): 그 영지 자리에서 이긴 전투마다 research_win · 잔가지 칸 +research_twig ·
+## 영지마다 나오는 흔한 재료 (얻는 칸은 연구 창에서 연 지도에만, C-318): 그 영지 자리에서 이긴 전투마다 research_win · 잔가지 칸 +research_twig ·
 ## 정예 · 강한 몹 · 결전은 research_strong (보통 몫 대신) · 작은 채집에 research_small_chance% · 동 도적 야영지 더 털기 · 남 지하 묘소 층 · 북 갱도 칸 +research_extra
 @export var research_mat: String = "west:beast_sinew|east:ledger_scrap|south:faded_scripture|north:ore_husk"
 @export var research_win: int = 1

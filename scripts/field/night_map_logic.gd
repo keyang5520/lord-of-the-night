@@ -3668,20 +3668,20 @@ func _place_base_quest(pin: Dictionary) -> String:
 
 
 ## 채집 양: 갱도 칸 (ore, C-097)이면 철광석 × ore_gather_mult
-func gather_amount(item: String, base: int) -> int:
-	if item == "mana_ore" and bool(map.site(site).get("crystal", false)):  # 수정 동굴 ×3 (C-112)
+func gather_amount(item: String, base: int, at: String = site) -> int:
+	if item == "mana_ore" and bool(map.site(at).get("crystal", false)):  # 수정 동굴 ×3 (C-112)
 		return base * rules.crystal_gather_mult
-	if item in ["steel", "mana_ore"] and bool(map.site(site).get("ore", false)):
+	if item in ["steel", "mana_ore"] and bool(map.site(at).get("ore", false)):
 		return base * rules.ore_gather_mult
 	return base
 
 
 ## 이 자리 채집 선택지 "자원:양": 기본 (나무 · 약초 · 강철) + 서쪽 = 월광초 · 갱도 = 마석 원석 (C-112)
-func gather_list() -> PackedStringArray:
+func gather_list(at: String = site) -> PackedStringArray:
 	var list: PackedStringArray = rules.gather_options.split("|", false)
-	if site_realm(site) == "west":
+	if site_realm(at) == "west":
 		list.append("moon_herb:%d" % rules.gather_moon_herb)
-	if bool(map.site(site).get("ore", false)):
+	if bool(map.site(at).get("ore", false)):
 		list.append("mana_ore:%d" % rules.gather_mana_ore)
 	return list
 
@@ -4701,26 +4701,175 @@ func add_magic_loot(defeated: Array) -> void:
 			_add_loot("powder", 1)
 	var s: Dictionary = map.site(site)
 	if s.has("depth"):
-		_add_loot("soul_ash", roundi(rules.crypt_soul_ash * pow(1.5, int(s.depth) - 1)))
+		_add_loot("soul_ash", _crypt_ash(s))
 	if bool(s.get("dwarf", false)):
 		_add_loot("rune_stone", rules.dwarf_rune_stone)
 	_research_loot(s)
 
 
-## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 대각선 포탈 거점 (영지 없음)은 없음. 어디서 나오는지 말하지 않음 (얻은 이름만)
+## 지하 묘소 전투 한 번의 영혼 재 (층마다 ×1.5)
+func _crypt_ash(s: Dictionary) -> int:
+	return roundi(rules.crypt_soul_ash * pow(1.5, int(s.depth) - 1))
+
+
+## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 대각선 포탈 거점 (영지 없음)은 없음. 전투 결과엔 얻은 이름만, 얻는 칸은 연구 창에서 연 지도에 (C-318)
 func _research_loot(s: Dictionary) -> void:
-	var realm: String = String(s.get("realm", ""))
-	var mat: String = _realm_entry(rules.research_mat, realm)
+	var mat: String = _realm_entry(rules.research_mat, String(s.get("realm", "")))
 	if mat == "" or String(s.get("kind", "")) == "cross":
 		return
 	var pin: Dictionary = pin_here()
-	var kind: String = String(pin.get("kind", ""))
+	_add_loot(mat, _research_amount(s, String(pin.get("kind", "")), int(pin.get("index", 0))))
+
+
+## 그 자리에서 이긴 전투 한 번의 연구 재료 수 (kind = 핀 종류, index = 그 핀의 몇 번째 전투)
+func _research_amount(s: Dictionary, kind: String, index: int = 0) -> int:
 	var n: int = rules.research_strong if kind in ["elite", "boss", "core"] else rules.research_win
 	if String(s.get("kind", "")) == "twig":
 		n += rules.research_twig
-	if (kind == "bandit" and int(pin.get("index", 0)) >= 1) or s.has("depth") or bool(s.get("ore", false)):  # 동 더 털기 · 남 묘소 층 · 북 갱도 칸
+	if (kind == "bandit" and index >= 1) or s.has("depth") or bool(s.get("ore", false)):  # 동 더 털기 · 남 묘소 층 · 북 갱도 칸
 		n += rules.research_extra
-	_add_loot(mat, n)
+	return n
+
+
+# ── 재료를 얻는 칸 (C-318, 연구 창에서 연 낮 지도) ─────────────────
+# 칸 목록을 따로 적지 않고 위의 전리품 규칙 값과 지도 데이터에서 셈. 주사위를 굴리지 않고 핀 · 깃발도 안 바꿈
+
+## 적 무리가 정해진 전투 핀 (구역 무리에서 안 뽑음) → 적이 떨어뜨리는 재료를 셀 때 뺌
+const FIXED_GROUP_KINDS: Array[String] = ["wanted", "wolfpack", "caravan", "convoy", "workshop"]
+
+
+## 그 재료가 나오는 보이는 칸 {자리: "sure" 싸우면 나옴 / "maybe" 밤마다 다름}
+func material_sites(mat: String) -> Dictionary:
+	var found: Dictionary = {}
+	for id: String in visible_sites():
+		var way: Dictionary = _material_way(mat, id)
+		if not way.is_empty():
+			found[id] = String(way.grade)
+	return found
+
+
+## 그 칸에서 한 번에 나오는 수 (0 = 안 나옴)
+func material_amount(mat: String, id: String) -> int:
+	return int(_material_way(mat, id).get("n", 0))
+
+
+## 마우스 상자 한 줄 (이름 빼고): 「싸워 이기면 1」 ("" = 안 나옴)
+func material_note(mat: String, id: String) -> String:
+	var way: Dictionary = _material_way(mat, id)
+	return "%s %d" % [way.how, way.n] if not way.is_empty() else ""
+
+
+## 그 영지에서 가장 멀리 밝힌 줄기 칸 ("" = 없음)
+func farthest_trunk(realm: String) -> String:
+	var best: String = ""
+	for id: String in visible_sites():
+		if site_realm(id) == realm and site_kind(id) == "trunk" and (best == "" or int(map.site(id).trunk_k) > int(map.site(best).trunk_k)):
+			best = id
+	return best
+
+
+## 그 칸에서 그 재료를 얻는 길 하나 {grade, how, n}. 여럿이면 확실한 것 먼저, 없으면 {}
+func _material_way(mat: String, id: String) -> Dictionary:
+	var s: Dictionary = map.site(id)
+	var realm: String = site_realm(id)
+	if realm == "" or site_kind(id) in ["cross", "castle"] or not site_visible(id) or spent_site(id) or bool(Dictionary(pins.get(id, {})).get("done", false)):
+		return {}
+	var fight: Dictionary = _site_fight(id)
+	var grade: String = String(fight.get("grade", ""))
+	var kind: String = String(fight.get("kind", ""))
+	var win: String = "싸워 이기면" if grade == "sure" else "오늘 밤 싸움이 있으면"
+	var twig_end: bool = String(s.get("role", "")) in ["", "star4", "clue1", "clue2", "clue3"] and bool(s.get("twig_end", false)) and not west_only
+	var twig_goods: bool = twig_end and int(s.twig_depth) >= 2 and not flags.has("twig_taken:" + id)  # 좋은 보상이 나올 수 있는 길 끝
+	if grade != "" and _realm_entry(rules.research_mat, realm) == mat:
+		return {"grade": grade, "how": win, "n": _research_amount(s, kind)}
+	# 자리마다 정해진 전투 전리품. 「잘 나오는 칸」은 차지한 사냥터 · 강한 몹처럼 늘 있는 싸움만 (길 끝 · 숨은 자리는 maybe)
+	var steady: bool = grade == "sure" and not twig_end and site_kind(id) != "hidden"
+	var how: String = "싸워 이기면" if steady else "오늘 밤 싸움이 있으면"
+	if grade != "" and mat == "soul_ash" and s.has("depth"):
+		return {"grade": "sure" if steady else "maybe", "how": how, "n": _crypt_ash(s)}
+	if grade != "" and mat == "rune_stone" and bool(s.get("dwarf", false)):
+		return {"grade": "sure" if steady else "maybe", "how": how, "n": rules.dwarf_rune_stone}
+	if mat == "alch_oil" and kind == "bandit":
+		return {"grade": "sure", "how": "더 털면", "n": rules.vault_alch_oil}
+	if mat == "alch_oil" and grade == "maybe" and map.pin_kinds(id).has("bandit"):
+		return {"grade": "maybe", "how": "도적이 있으면 더 털어서", "n": rules.vault_alch_oil}
+	var drop: int = _drop_count(mat, id, fight)
+	if drop > 0 and String(fight.get("group", "")) != "":
+		return {"grade": "sure", "how": win, "n": drop}
+	if not west_only and held_hunt(id) == "" and map.pin_kinds(id).has("gather"):
+		for entry in gather_list(id):
+			if entry.get_slice(":", 0) == mat:
+				return {"grade": "maybe", "how": "채집이 나오면", "n": gather_amount(mat, int(entry.get_slice(":", 1)), id)}
+	if site_kind(id) == "twig" and (twig_end or grade != ""):
+		for entry in rules.magic_site_bonus.split("|", false):
+			if entry.get_slice(":", 0) == String(s.get("zone", "")) and entry.get_slice(":", 1) == mat:
+				return {"grade": "maybe", "how": "길 끝을 열면" if twig_end else "오늘 밤 싸움이 있으면", "n": int(entry.get_slice(":", 2))}
+	if drop > 0:
+		return {"grade": "maybe", "how": "떨어뜨리는 적이 나오면 한 마리에", "n": 1}
+	if twig_goods and _realm_entry(rules.small_magic, realm) == mat:
+		return {"grade": "maybe", "how": "길 끝에서 재료가 나오면", "n": rules.twig_good_magic}
+	return {}
+
+
+## 그 칸의 싸움: {grade: "sure" 꼭 있음 / "maybe" 놓일 수 있음, kind: 정해진 핀 종류 ("" = 아직 모름), group: 정해진 적 ("" = 구역 무리에서)}. 없으면 {}
+func _site_fight(id: String) -> Dictionary:
+	var s: Dictionary = map.site(id)
+	var role: String = site_role(id)
+	if role in ["elite", "gate", "core"]:
+		if strong_state(id) != "open":
+			return {}
+		var army: Array = map.finale.get(site_realm(id), {}).get("battles", [])
+		return {"grade": "sure", "kind": "core" if role == "core" else "boss", "group": "|".join(army) if role == "core" else String(map.strong.get(id, {}).get("group", ""))}
+	var pin: Dictionary = pin_at(id)
+	if not pin.is_empty() and is_battle_pin(pin):  # 이미 정해진 싸움 (서장 고정 핀 · 구출 · 준비)
+		return {"grade": "sure", "kind": String(pin.kind), "group": "|".join(pin.get("battles", []))}
+	if west_only:  # 서장은 고정 핀뿐
+		return {}
+	if held_hunt(id) != "":
+		return {"grade": "sure", "kind": held_hunt(id), "group": ""}
+	if site_kind(id) == "hidden":
+		var hid: String = hidden_id_of(id)
+		if hid == "" or flags.has("cleared:" + hid) or hidden_lock_reason(hid) != "":
+			return {}
+		return {"grade": "sure", "kind": "ruin", "group": "|".join(HIDDEN[hid].battles)}
+	if role.begins_with("clue") and not gate_cleared(site_realm(id)) and not flags.has("clue:%s:%s" % [site_realm(id), role.trim_prefix("clue")]):
+		return {"grade": "maybe", "kind": "", "group": ""}  # 흔적: 지키는 무리가 있을 수도
+	if bool(s.get("twig_end", false)):
+		var depth: int = 1 if flags.has("twig_taken:" + id) else int(s.twig_depth)
+		if depth <= 1:
+			return {}
+		return {"grade": "sure" if depth >= 3 else "maybe", "kind": "twig_great" if depth >= 3 else "", "group": ""}
+	if role != "":
+		return {}
+	for kind in map.pin_kinds(id):
+		if _fight_kind_ok(kind, id):
+			return {"grade": "maybe", "kind": "", "group": ""}
+	return {}
+
+
+## 그 칸에 그 전투 핀이 놓일 수 있나 (이미 끝난 현상수배 · 털어 버린 드워프 자리는 아님)
+func _fight_kind_ok(kind: String, id: String) -> bool:
+	if not BATTLE_KINDS.has(kind):
+		return false
+	if kind == "wanted":
+		return String(map.site(id).get("wanted", "")) == String(_next_wanted().get("id", "-"))
+	return dwarf_site_ready(id, kind) if DWARF_KINDS.has(kind) else true
+
+
+## 그 싸움에서 그 재료를 떨어뜨리는 적 수: 적이 정해져 있으면 그 수, 구역 무리에서 뽑으면 나올 수 있을 때 1
+func _drop_count(mat: String, id: String, fight: Dictionary) -> int:
+	if fight.is_empty():
+		return 0
+	var droppers: Array[String] = []
+	for entry in rules.magic_kill.split("|", false):
+		if entry.get_slice(":", 1) == mat:
+			droppers.append(entry.get_slice(":", 0))
+	if String(fight.group) != "":
+		return Array(String(fight.group).split("|", false)).filter(func(e: String) -> bool: return droppers.has(e)).size()
+	if String(fight.kind) == "" and not bool(map.site(id).get("twig_end", false)) and not Array(map.pin_kinds(id)).any(func(k: String) -> bool: return _fight_kind_ok(k, id) and not FIXED_GROUP_KINDS.has(k)):
+		return 0
+	var table: String = String(map.zone(String(map.site(id).get("zone", ""))).get("encounters", "")).replace(";", "|")
+	return 1 if Array(table.split("|", false)).any(func(e: String) -> bool: return droppers.has(e)) else 0
 
 
 # ── 시계 ──────────────────────────────────────────────

@@ -128,6 +128,7 @@ func _run() -> void:
 		return
 	await _frames(3)
 	_check((_find(w, "DayMapLine") as Label).text == "18:00부터 출정", "위에 「18:00부터 출정」")
+	_check(w._marks.is_empty() and w._arrow_at == "" and _find(w, "MaterialMarks") == null and (_find(w, "LegendText") as Label).text == w.LEGEND, "「지도 (M)」로 열면 재료 고리 없음 (C-318)")
 	var minute: float = scene._minute
 	await _frames(10)
 	_check(scene._minute == minute, "보는 동안 시계 멈춤")

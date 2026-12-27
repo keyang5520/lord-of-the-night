@@ -164,6 +164,8 @@ func _run() -> void:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):
 				_check(false, "연구 칸이 겹침: %s · %s" % [a, b])
 	await _snap("research")
+	await _material_map(scene, win)
+	win = scene._research_screen
 	win.selected = "woodwork"
 	win.node_buttons["woodwork"].pressed.emit()
 	await _frames(2)
@@ -216,6 +218,85 @@ func _run() -> void:
 	_check(_find(scene._side, "CellarButton") != null and _all_text(scene._side).contains("목공 · 남은"), "영주 집 창 [지하실] 상자 「목공 · 남은 …」 (C-243: 툴팁 대신)")
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
+
+
+## C-318: 빨간 밤 재료 → 얻는 칸 지도 → Esc → 연구 창이 그대로 · 영지 재료는 설명 한 줄
+func _material_map(scene: Control, win: ResearchWindow) -> void:
+	print("[빨간 재료 → 밤 지도 (C-318)]")
+	var t: TerritoryLogic = scene._t
+	var center: Callable = func(c: Control) -> Vector2: return c.global_position + c.size / 2.0
+	await _click(center.call(win.node_buttons["millstone"]))
+	await _frames(2)
+	var sinew: Control = _find(win, "MatMap_beast_sinew")
+	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "🗺 짐승 힘줄 (서) %d / 3" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 버튼")
+	if sinew == null:
+		return
+	await _snap("research_material")
+	var minute: float = scene._minute
+	await _click(center.call(sinew))
+	await _frames(3)
+	var map: Control = scene._day_map
+	_check(is_instance_valid(map) and not map._marks.is_empty(), "누르면 지도 · 얻는 칸 고리")
+	if not is_instance_valid(map):
+		return
+	await _snap("material_map")
+	_check((_find(map, "MaterialLine") as Label).text == "짐승 힘줄 %d / 3 · %d개 모자람" % [t.amount_of("beast_sinew"), 3 - t.amount_of("beast_sinew")], "위 줄: %s" % (_find(map, "MaterialLine") as Label).text)
+	_check((_find(map, "LegendText") as Label).text.ends_with("서쪽에서 싸워 이기면 나옵니다"), "아래 둘째 줄")
+	var at: String = map._marks.keys()[0]
+	_check(Array(map._hover_lines(at)).any(func(l: String) -> bool: return l.begins_with("짐승 힘줄: ")), "마우스 상자: %s" % [map._hover_lines(at)])
+	for i in 4:
+		map._set_zoom(i)
+		await _frames(2)
+		await _snap("material_zoom_%d" % i)
+	_check(scene._minute == minute, "보는 동안 시계 멈춤")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen) and win.selected == "millstone", "Esc → 지도만 닫히고 연구 창은 맷돌 그대로")
+	sinew = _find(win, "MatMap_beast_sinew")
+	await _click(center.call(sinew))
+	await _frames(3)
+	await _key(KEY_M)
+	await _frames(3)
+	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen), "M → 지도만 닫힘")
+	# 보이는 칸에 없는 재료: 화살표
+	win.selected = "horses"
+	win.rebuild()
+	await _frames(2)
+	var fang: Control = _find(win, "MatMap_moon_fang")
+	_check(fang != null, "말 다루기: 달의 송곳니도 버튼")
+	await _click(center.call(fang))
+	await _frames(3)
+	map = scene._day_map
+	_check(is_instance_valid(map) and map._marks.is_empty() and map._arrow_at != "" and (_find(map, "LegendText") as Label).text.ends_with("아직 밝힌 칸에는 없습니다. 서쪽 길을 더 밝혀 보세요."), "달의 송곳니: 고리 대신 화살표 (%s)" % [map._arrow_at if is_instance_valid(map) else "-"])
+	await _snap("material_arrow")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	# 영지 재료: 지도는 안 열리고 설명 한 줄
+	var kept: int = t.wood
+	t.wood = 0
+	win.selected = "woodwork"
+	win.rebuild()
+	await _frames(2)
+	var wood: Control = _find(win, "MatHint_wood")
+	_check(wood != null and wood.tooltip_text == "벌목장에서", "목공: 모자란 나무에 설명")
+	await _click(center.call(wood))
+	await _frames(2)
+	_check(not is_instance_valid(scene._day_map) and (wood as LinkButton).text.ends_with("벌목장에서"), "누르면 설명 한 줄 · 지도는 안 열림")
+	await _snap("material_hint")
+	t.wood = kept
+	# 끝난 연구의 재료 줄은 흐린 글자
+	t.research.done["millstone"] = true
+	win.selected = "millstone"
+	win.rebuild()
+	await _frames(2)
+	_check(_find(win, "MatMap_beast_sinew") == null and _all_text(win).contains("짐승 힘줄 (서)"), "끝난 연구: 재료 줄은 글자만")
+	t.research.done.erase("millstone")
+	win._map_ok = false
+	win.rebuild()
+	await _frames(2)
+	_check(_find(win, "MatMap_beast_sinew") == null, "첫 밤 전이면 버튼 없이 빨간 글자")
+	win._map_ok = true
+	win.rebuild()
 
 
 func _find(parent: Node, node_name: String) -> Node:

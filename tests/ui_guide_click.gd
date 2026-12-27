@@ -243,6 +243,11 @@ func _run() -> void:
 			"h_gate":  # C-076 ④ · C-220: 종 고리 → 누르면 면접
 				var view := Rect2(Vector2.ZERO, Vector2(1152, 648))
 				if view.has_point(guide.target.get_center()):
+					for k in 3:  # C-316: 고리 둘레 어둠이 켜지기 시작할 틈
+						await process_frame
+					var arrow: Rect2 = FirstGuide.arrow_rect(guide.target, TerritoryGuide.BELL_LIFT)
+					_check(not guide._say.visible or not guide._say.get_global_rect().intersects(arrow), "④ 종 단계: 말풍선이 화살표와 안 겹침 (말풍선 %s · 화살표 %s)" % [guide._say.get_global_rect(), arrow])
+					_check(guide._shades[0].visible or guide._dim.now > 0.0, "④ 종 단계: 화면을 안 막는 단계는 고리 둘레가 살짝 어두워짐 (%.2f)" % guide._dim.now)
 					await _click(guide.target.get_center())
 					gate_clicked = true
 				else:
@@ -630,4 +635,36 @@ func _guild_ring(gs: Node) -> void:
 		await process_frame
 		_check(guide.ring_rect() == scene._guide.find_target(name).get_global_rect(), "%s 고리 = 그 칩 사각형" % name)
 		guide.stop_ring()
+	# C-316: 화살표 자리 · 둘레 어둡게
+	var arrow_r: Rect2 = FirstGuide.arrow_rect(chip_r)
+	_check(not arrow_r.intersects(ext) and arrow_r.end.y <= ext.position.y, "화살표는 고리 위에 있고 고리와 안 겹침 (%s · 고리 %s)" % [arrow_r, ext])
+	var lord: Control = scene._guide.find_target("LordButton")
+	_check(lord != null, "영주 동그라미가 있음")
+	if lord != null:
+		var lord_r: Rect2 = lord.get_global_rect()
+		_check(FirstGuide.arrow_rect(lord_r).position.y >= FirstGuide.ring_extent(lord_r).end.y, "화면 맨 위 대상 (영주 얼굴)은 화살표가 고리 아래 (%s)" % FirstGuide.arrow_rect(lord_r))
+	guide.say_ring(["시험"] as Array[String], "BuildChip_house")
+	await process_frame
+	await _close_dialogs(gs)
+	await create_timer(0.6).timeout
+	_check(guide.ringing() and guide._dim.visible and is_equal_approx(guide._dim.now, 1.0), "고리가 뜨면 둘레가 어두워짐 (%.2f)" % guide._dim.now)
+	var other: Button = scene._guide.find_target("BuildChip_material")
+	var hits: Array[int] = [0]
+	other.pressed.connect(func() -> void: hits[0] += 1)
+	await _click(other.get_global_rect().get_center())
+	await process_frame
+	_check(guide._dim.mouse_filter == Control.MOUSE_FILTER_IGNORE and hits[0] == 1 and guide.ringing(), "어두운 동안 고리 밖 (다른 칩)도 눌리고 고리는 남음")
+	guide._dim.shown = RingDim.SECONDS  # 15초가 지난 것으로
+	await create_timer(0.6).timeout
+	_check(guide.ringing() and not guide._dim.visible and guide._dim.now == 0.0, "15초 뒤 어둠만 걷히고 고리는 남음")
+	guide._dim.restart()
+	await create_timer(0.6).timeout
+	_check(guide._dim.now > 0.9, "고리가 새로 뜨면 다시 어두워짐")
+	guide.say_ring(["시험"] as Array[String], "BuildChip_material")
+	await process_frame
+	await process_frame
+	_check(gs.guide_busy() and guide._dim.now == 0.0 and not guide._dim.visible, "대화창이 뜨면 어둠이 바로 꺼짐")
+	await _close_dialogs(gs)
+	await process_frame
+	guide.stop_ring()
 	guide.hold = Callable()

@@ -159,7 +159,7 @@ var rule_scale: int = 0
 ## 오늘 저울 내역: 이유 → 합 · 하루가 시작될 때 값 (새벽 소식 한 줄 「저울 +35 → +31 (고마움) · 칭찬 +2 · 하루 −2」)
 var scale_ledger: Dictionary = {}
 var scale_from: int = 0
-## 헌혈 「가볍게」 이어진 날 (C-157: 3일 연속 → 저울 +1) · 칙령 「철의 통금」 저울 −10을 받았나 (떼면 다시 받을 수 있음)
+## 사혈 「가볍게」 이어진 날 (C-157: 3일 연속 → 저울 +1) · 칙령 「철의 통금」 저울 −10을 받았나 (떼면 다시 받을 수 있음)
 var light_streak: int = 0
 var curfew_scaled: bool = false
 ## 처음 3일 잠금을 쓰나 (C-020: 필드 런 새 게임만 켬, 로직 테스트 · 옛 저장은 끔)
@@ -333,6 +333,8 @@ var hour: int = 0
 var minute: int = 0
 ## 오늘 06:00 정리(start_day)를 했나
 var day_started: bool = false
+## 밤 근무를 셈하는 중 (night_work): 이때 완공은 지난밤 일
+var _night_working: bool = false
 ## 시각별 자원 (i번째 = 06:00 + i시간, amounts()). 어제 것과 비교해 자원 바 ▲▼ (어제 이맘때보다)
 var today_snaps: Array = []
 var yesterday_snaps: Array = []
@@ -733,7 +735,7 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 			add.call("offers", "쪽지", "%d장" % at.call(QuestBoard.OFFERS))
 			add.call("active", "받을 수 있는 의뢰", "%d개" % at.call(QuestBoard.ACTIVE))
 		"herb_hut":
-			add.call("checkup", "하루 검진", "%d명" % (at.call(rules.checkup_slots) + research.effect("clinic_checkup_plus")))
+			add.call("checkup", "하루 사혈", "%d명" % (at.call(rules.checkup_slots) + research.effect("clinic_checkup_plus")))
 			add.call("seats", "진료 자리", "%d" % guest_seats(id, level))
 		"bathhouse":
 			add.call("bath", "저녁 손님", "%d명" % (rules.bath_visitors + roundi(level_bonus(id, level))))
@@ -947,7 +949,7 @@ func defense_counts() -> Dictionary:
 	return counts
 
 
-## 처음 3일에 잠긴 기능 (헌혈 · 밤 근무 · 집사 지침 · 지하 감옥 · 서약 · 장터 · 알현): 잠겼으면 이유, 아니면 ""
+## 처음 3일에 잠긴 기능 (사혈 · 밤 근무 · 집사 지침 · 지하 감옥 · 서약 · 장터 · 알현): 잠겼으면 이유, 아니면 ""
 func feature_lock() -> String:
 	return "감찰관이 다녀간 뒤에 (%d일부터)" % (rules.inspection_day + 1) if first_days and day <= rules.inspection_day else ""
 
@@ -1938,15 +1940,15 @@ static func scale_from_old_people(people: Array, r: TerritoryRules) -> int:
 	return clampi(-roundi(total / n * r.scale_from_old_fear), -100, 0)
 
 
-## 병원 헌혈 하루 (C-157): 짜내기로 뽑은 날 저울 −2 · 가볍게 3일 연속 +1
+## 병원 사혈 하루 (C-157): 짜내기로 뽑은 날 저울 −2 · 가볍게 3일 연속 +1
 func _donation_scale(count: int) -> void:
 	if book.policy == "squeeze" and count > 0:
-		add_scale(-rules.scale_squeeze_day, "헌혈 짜내기")
+		add_scale(-rules.scale_squeeze_day, "사혈 짜내기")
 	if book.policy == "light":
 		light_streak += 1
 		if light_streak >= rules.scale_light_days:
 			light_streak = 0
-			add_scale(rules.scale_light, "헌혈 가볍게")
+			add_scale(rules.scale_light, "사혈 가볍게")
 	else:
 		light_streak = 0
 
@@ -2656,7 +2658,7 @@ func edict_blood(amount: int) -> int:
 	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 헌혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 영지 칸일 때, 둘째 수치가 헌혈)
+## 사혈 피 배율: 헌금함 · 공범의 마을 · 자애로운 영주 (자애로운 영주는 영지 칸일 때, 둘째 수치가 사혈)
 func edict_donation_mult() -> float:
 	return 1.0 + (edict_value("tithe_box") + edict_value("accomplice_village") + edict_set.value2_all("benevolent_lord", CardData.Slot.HOME)) / 100.0
 
@@ -2865,7 +2867,7 @@ func upcoming_events() -> Array[Dictionary]:
 
 
 ## 영지민 한 시간 (06:00부터 hour번째, R-09): 1분씩 60번 (영지민이 걷고·캐고·나르고·짓고, C-009) + 징세소 1/12 · 영지민 피로도.
-## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리). 하루 한 번 일 (대성공·헌혈 …) + 보고 줄은 재울 때 (advance_day → _close_work_day).
+## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리). 하루 한 번 일 (대성공·사혈 …) + 보고 줄은 재울 때 (advance_day → _close_work_day).
 ## 이 시간에 생긴 일 (완공 등) 문장을 돌려줌 — 낮 시계가 사건 기록에 씀. 하루 보고는 advance_day가 모아서
 func work_hour() -> Array[String]:
 	if minute >= work_end():
@@ -2973,11 +2975,11 @@ func _end_hour() -> Array[String]:
 	return lines
 
 
-## 영지민을 재움 (근무가 끝남, C-039): 하루 한 번 일 (대성공·헌혈 …) + 건물 보고 줄
+## 영지민을 재움 (근무가 끝남, C-039): 하루 한 번 일 (대성공·사혈 …) + 건물 보고 줄
 func _close_work_day() -> void:
 	var lines: Array[String] = []
-	_evening_visits(lines)  # 목욕탕 · 선술집 (헌혈보다 먼저)
-	_checkups(lines)  # 치료소 검진 (병원 헌혈보다 먼저, C-069)
+	_evening_visits(lines)  # 목욕탕 · 선술집 (사혈보다 먼저)
+	_checkups(lines)  # 치료소 사혈 (병원 사혈보다 먼저, C-069)
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
@@ -2997,7 +2999,7 @@ func clinic_staffed() -> bool:
 	return clinic_slots() > 0
 
 
-## 치료소 하루 검진 자리 = 주인이 앉은 치료소마다 레벨별 자리 (효율과 상관없음, 복지 건물 규칙)
+## 치료소 하루 사혈 자리 = 주인이 앉은 치료소마다 레벨별 자리 (효율과 상관없음, 복지 건물 규칙)
 func clinic_slots() -> int:
 	var n: int = 0
 	for b in buildings:
@@ -3046,10 +3048,10 @@ func clinic_quota(b: Dictionary) -> int:
 	if b.id != "herb_hut" or not is_on(b) or book.seated(b.uid).is_empty():
 		return 0
 	var level: int = clampi(int(b.get("level", 1)), 1, rules.checkup_slots.size())
-	return rules.checkup_slots[level - 1] + research.effect("clinic_checkup_plus")  # 연구 「검진 요령」 +1 (C-154)
+	return rules.checkup_slots[level - 1] + research.effect("clinic_checkup_plus")  # 연구 「사혈 요령」 +1 (C-154)
 
 
-## 이 병원이 하루에 받는 헌혈 수 (자리 5 × 효율 · 성녀 영주: 자원 헌혈 자리 +2, C-157)
+## 이 병원이 하루에 받는 사혈 수 (자리 5 × 효율 · 성녀 영주: 스스로 받는 사혈 자리 +2, C-157)
 func donation_quota(eff: float) -> int:
 	return roundi(rules.donation_slots * eff) + int(secret.scale_effect("hospital_slots", 0))
 
@@ -3090,7 +3092,7 @@ func visit_plan() -> Dictionary:
 	return plan
 
 
-## 치료소 건강검진 (C-069): 병원 헌혈보다 먼저 (한 사람은 하루 한 곳). 의심은 오르지 않음
+## 치료소 사혈 치료 (C-069): 병원 사혈보다 먼저 (한 사람은 하루 한 곳). 의심은 오르지 않음
 func _checkups(lines: Array[String]) -> void:
 	checkups_today = 0
 	var slots: int = clinic_slots()
@@ -3100,15 +3102,15 @@ func _checkups(lines: Array[String]) -> void:
 	checkups_today = int(result.count)
 	if checkups_today <= 0:
 		return
-	if checkups_total / rules.scale_checkup_every < (checkups_total + checkups_today) / rules.scale_checkup_every:  # 검진 5명마다 저울 +1 (C-157)
-		add_scale(rules.scale_checkup * ((checkups_total + checkups_today) / rules.scale_checkup_every - checkups_total / rules.scale_checkup_every), "건강검진")
+	if checkups_total / rules.scale_checkup_every < (checkups_total + checkups_today) / rules.scale_checkup_every:  # 사혈 5명마다 저울 +1 (C-157)
+		add_scale(rules.scale_checkup * ((checkups_total + checkups_today) / rules.scale_checkup_every - checkups_total / rules.scale_checkup_every), "치료소 사혈")
 	checkups_total += checkups_today
 	var before: int = blood
 	blood = mini(blood + edict_blood(int(result.blood)), blood_cap())
-	lines.append("치료소: 영지민 %d명 건강검진, 피 +%d" % [checkups_today, blood - before])
+	lines.append("치료소: 영지민 %d명 사혈 치료, 피 +%d" % [checkups_today, blood - before])
 
 
-## 근무가 끝나 집에 가는 길 (C-044): 목욕탕 (피로 높은 순 8명/채 · 피로 −15 · 그날 헌혈 +10%) · 선술집 (주인이 있으면 기분 낮은 순, 한 채에 자리 × 3명 · 기분 +4, C-213)
+## 근무가 끝나 집에 가는 길 (C-044): 목욕탕 (피로 높은 순 8명/채 · 피로 −15 · 그날 사혈 피 +10%) · 선술집 (주인이 있으면 기분 낮은 순, 한 채에 자리 × 3명 · 기분 +4, C-213)
 func _evening_visits(lines: Array[String]) -> void:
 	var awake: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not book.is_sick(p))
 	var baths: int = 0
@@ -3123,7 +3125,7 @@ func _evening_visits(lines: Array[String]) -> void:
 			p.fatigue = maxi(int(p.fatigue) - rules.bath_fatigue, 0)
 			p.bath_day = day
 		if not tired.is_empty():
-			lines.append("목욕탕: 영지민 %d명이 몸을 씻고 갔습니다 (피로 −%d · 오늘 헌혈 +%d%%)" % [tired.size(), rules.bath_fatigue, roundi(rules.bath_donation * 100)])
+			lines.append("목욕탕: 영지민 %d명이 몸을 씻고 갔습니다 (피로 −%d · 오늘 사혈 피 +%d%%)" % [tired.size(), rules.bath_fatigue, roundi(rules.bath_donation * 100)])
 	var bars: int = 0
 	for b in buildings:
 		bars += tavern_quota(b)
@@ -3168,6 +3170,8 @@ func start_day() -> Array[String]:
 	scale_events.morning(lines)  # 오늘 저울 사건 (C-159): 감싸 주기는 위 의심 사건을 없앰
 	_pay_upkeep(lines)
 	wages.start_day()  # 어제 장부를 닫고 오늘 급료 (C-186): 결산 창이 settle을 부름
+	if wages.first_pay_line() != "":  # 처음 모두에게 품삯이 나가는 날 (C-317)
+		lines.append(wages.first_pay_line())
 	_kin_baths(lines)  # 새벽에 돌아온 혈족: 피의 목욕 (C-014)
 	#plan_battle_event(lines)  # 오늘 전투 사건 (C-017) — C-019: 영지 사건 전투 꺼 둠
 	if false and day == rules.witch_open_day and map.swamp_radius > 0.0:  # 보라 늪이 열림 (C-018) — C-019: 마녀의 집 꺼 둠
@@ -3937,7 +3941,7 @@ func next_to_ground(b: Dictionary, kind: String) -> bool:
 	return false
 
 
-## 하루 산출 예상 (건물 창 산출 한 줄, C-006 3장): {자원: 하루 양}. 산출이 있는 건물이 아니면 {} (헌혈은 영지민 수에 따라 빠짐).
+## 하루 산출 예상 (건물 창 산출 한 줄, C-006 3장): {자원: 하루 양}. 산출이 있는 건물이 아니면 {} (사혈은 영지민 수에 따라 빠짐).
 ## 채집 · 식량 칸 건물(벌목장·채석장·사냥막·농장)은 앉은 영지민마다 16시간 (06:00~22:00) ÷ 작업 1번 × 개인 효율 (걷는 시간 빼기 전, C-009)
 func daily_yield(b: Dictionary) -> Dictionary:
 	if b.days_left > 0:
@@ -3987,7 +3991,7 @@ func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 
 
 ## 건물 하나의 산출 (낮 시간·밤 근무가 같이 씀). phase "day" · "night" (밤은 칸에 앉은 밤 근무 영지민만, residents.md 7-4)
-## share: 하루치 중 이번에 받는 몫 (낮 한 시간 = 1/12, 밤 근무 = 1). final: 그날 마지막 몫 → 하루 한 번 일 (대성공·헌혈) + 보고 줄.
+## share: 하루치 중 이번에 받는 몫 (낮 한 시간 = 1/12, 밤 근무 = 1). final: 그날 마지막 몫 → 하루 한 번 일 (대성공·사혈) + 보고 줄.
 ## 생산 건물은 낮엔 칸 영지민이 분마다 만들어 바로 자원에 (Logistics), 밤엔 여기서 한꺼번에 (C-059)
 func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Array[String], share: float = 1.0, final: bool = true) -> void:
 	eff *= _level_mult(b)
@@ -4033,21 +4037,21 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 					wages.tag("tax", "숨은 세금")
 					gold += 50
 					report.append("대성공! 숨은 세금 발견 (금화 +50)")
-		"hospital":  # C-022: 헌혈은 병원에서 (예전 혈창고)
+		"hospital":  # C-022: 사혈은 병원에서 (예전 혈창고)
 			if phase == "night" or not final:
-				return  # 헌혈은 하루 한 번 (낮이 끝날 때)
-			# 헌혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
+				return  # 사혈은 하루 한 번 (낮이 끝날 때)
+			# 사혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
 			var result: Dictionary = book.donate(donation_quota(eff))
 			_donation_scale(int(result.count))
 			var before: int = blood
-			var osric: bool = special(b, "alchemist")  # 오스릭 감독: 헌혈 피 +20% · 하급 회복약 1 (C-052)
+			var osric: bool = special(b, "alchemist")  # 오스릭 감독: 사혈 피 +20% · 하급 회복약 1 (C-052)
 			var fear_bonus: float = 1.0 + float(secret.scale_effect("donation", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 +15% (C-157)
 			blood = mini(blood + edict_blood(roundi(int(result.blood) * (1.0 + rules.supervise_donation if osric else 1.0) * fear_bonus)), blood_cap())
-			report.append("병원: 영지민 %d명 헌혈, 피 +%d" % [result.count, blood - before])
+			report.append("병원: 영지민 %d명 사혈 치료, 피 +%d" % [result.count, blood - before])
 			if osric:
 				items["potion_small"] = int(items.get("potion_small", 0)) + 1
 				report.append("오스릭: 하급 회복약 1개를 달였습니다.")
-			secret.add(int(result.count) * rules.suspicion_donation, "헌혈")
+			secret.add(int(result.count) * rules.suspicion_donation, "병원 사혈")
 			if crit:
 				blood = mini(blood + 20, blood_cap())
 				report.append("대성공! 희귀 혈액형 (피 +20)")
@@ -4106,6 +4110,8 @@ func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
 	report.append("%s: %s" % [label, building_data(b.id).display_name])
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
+	if b.id == "tax_office":  # 첫 징세소 (C-317): 다음 06:00부터 품삯. 밤 공사 때 day는 이미 다음 날
+		wages.open_wages(day if _night_working or not day_started else day + 1)
 	if b.id == "gallows" and not fear_applied.has(b.uid):
 		fear_applied[b.uid] = true
 		add_scale(-rules.scale_gallows, "교수대")
@@ -4121,6 +4127,7 @@ func night_work() -> Array[String]:
 	if slept_day == day:
 		return lines
 	slept_day = day
+	_night_working = true
 	var scale: float = rules.night_output * (1.0 + rules.night_eff)
 	for b in buildings:
 		if b.days_left == 0 and not book.seated(b.uid, "night").is_empty():
@@ -4149,6 +4156,7 @@ func night_work() -> Array[String]:
 				cleared_n += 1
 	if cleared_n > 0:
 		lines.append("밤 근무: 치울 곳 %d곳을 치웠습니다" % cleared_n)
+	_night_working = false
 	lines.append_array(_night_site_lines())
 	for p in book.people:
 		if book.works_in(p, "night"):
@@ -4375,7 +4383,7 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 
 ## 마지막 연회 날 (가면 무도회장, 7일에 1번)
 var last_banquet: int = -100
-## 치료소 (C-069): 오늘 검진한 사람 수 (창 「오늘 검진 n/3」) · 지금까지 검진 수 (처음 안내 first_checkup)
+## 치료소 (C-069): 오늘 사혈한 사람 수 (창 「오늘 사혈 n/3」) · 지금까지 사혈 수 (처음 안내 first_checkup)
 var checkups_today: int = 0
 var checkups_total: int = 0
 

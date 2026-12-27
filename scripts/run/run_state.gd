@@ -4212,6 +4212,7 @@ func day_map() -> NightMapLogic:
 		night.wagon = territory.count_built("stable") > 0
 		night.wagon_cut = territory.level_bonus("stable")
 		night.sus.value = territory.suspicion
+		night.stock_have = {"mana_lantern": int(territory.items.get("mana_lantern", 0)), "steel": territory.amount_of("steel")}  # 숨은 자리 여는 값 (C-318: 열린 숨은 자리 표시)
 	night.place_known_pins()
 	night.place_oath_rescues(_rescue_pin_info(oath_rescues(night.day)))
 	night.place_prep()
@@ -5693,7 +5694,7 @@ func _need_gap(part: String, day: int) -> String:
 			return "" if mood >= n else "영지민 평균 기분 %d 이상 (지금 %d)" % [n, mood]
 		"checkups":
 			var done: int = t.checkups_total if t != null else 0
-			return "" if done >= n else "건강검진 누적 %d명 (지금 %d)" % [n, done]
+			return "" if done >= n else "치료소 사혈 누적 %d명 (지금 %d)" % [n, done]
 		"wins":
 			var w: int = int(site_wins.get(arg, 0))
 			return "" if w >= n else "%s에서 %d번 이기기 (지금 %d)" % [_site_name(arg), n, w]

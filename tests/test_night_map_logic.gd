@@ -47,6 +47,7 @@ func _init() -> void:
 	_run("C-306 보상을 받은 칸은 1막 내내 끝 (회색 · 새 핀 · 작은 일 없음 · 지나갈 수는 있음)", _test_spent_sites)
 	_run("C-112 ②: 마법 재료를 밤에 얻는 곳", _test_magic_loot)
 	_run("C-154: 연구 재료 (영지마다 하나 · 잔가지 · 강한 몹 · 갱도 · 교차 마을 없음)", _test_research_loot)
+	_run("C-318: 재료를 얻는 칸 (연구 창에서 연 지도)", _test_material_sites)
 	_run("C-112 ③: 마구간 → 마차 두 칸", _test_wagon)
 	_run("C-112 ⑤: 종족 마을 (적대 · 점령 · 공물)", _test_village)
 	_run("C-112 ⑥: 마을 3곳 (늑대인간 · 고블린 · 망령)", _test_villages_more)
@@ -1194,6 +1195,85 @@ func _test_research_loot() -> void:
 			after += int(night.loot.get(k, 0))
 		_check(after == total, "교차 마을 · 영지 사이 길은 연구 재료 없음")
 	_check(before > 0 and TerritoryLogic.resource_name("beast_sinew") == "짐승 힘줄" and Logistics.STORED.has("ore_husk"), "이름 · 상한 있는 재고 자원")
+
+
+## C-318: 재료 12가지의 얻는 칸 — 안개 · 끝난 칸은 없고, 영지가 맞고, 차지한 사냥터는 「잘 나오는 칸」, 주사위 · 핀은 그대로
+func _test_material_sites() -> void:
+	var dirs: Dictionary = (load("res://scripts/territory/territory_rules.gd").new()).material_dir
+	var realms: Dictionary = {"서": "west", "동": "east", "남": "south", "북": "north"}
+	var night: NightMapLogic = _night(6)
+	for at: String in ["w_t1", "w_t2", "w_t3", "w_t4", "w_t5", "e_t1", "e_t2", "s_t1", "s_t2", "n_t1", "n_t2"]:
+		night.flags["seen:" + at] = true
+	night.flags["held:w_t1"] = "beast"
+	night.flags["held:w_t2"] = "road"
+	night.flags["used:w_t3"] = true
+	night.flags["held:e_t1"] = "bandit"
+	night.place_known_pins()
+	var pins: String = JSON.stringify(night.pins)
+	var dice: int = night.rng.state
+	var fog: int = 0
+	var spent: int = 0
+	var astray: Array[String] = []
+	var stable: bool = true
+	for mat: String in dirs:
+		var found: Dictionary = night.material_sites(mat)
+		stable = stable and found == night.material_sites(mat)
+		for at: String in found:
+			fog += 0 if night.site_visible(at) else 1
+			spent += 1 if night.spent_site(at) else 0
+			if mat in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "soul_ash", "mana_ore", "rune_stone"] and night.site_realm(at) != realms[dirs[mat]]:
+				astray.append("%s:%s" % [mat, at])
+			if night.material_amount(mat, at) <= 0 or night.material_note(mat, at) == "":
+				astray.append("%s:%s 수 없음" % [mat, at])
+	_check(dirs.size() == 12 and fog == 0 and spent == 0, "재료 %d가지: 안개 속 칸 %d · 끝난 칸 %d" % [dirs.size(), fog, spent])
+	_check(astray.is_empty(), "영지가 맞고 수가 있음 %s" % [astray])
+	_check(stable and night.rng.state == dice and JSON.stringify(night.pins) == pins, "두 번 불러도 같고 주사위 · 핀 그대로")
+	var sinew: Dictionary = night.material_sites("beast_sinew")
+	_check(sinew.get("w_t1", "") == "sure" and not sinew.has("w_t2") and not sinew.has("w_t3") and sinew.get("w_t4", "") == "maybe", "짐승 힘줄: 차지한 사냥터 = 잘 나옴 · 확보한 길 · 끝난 칸은 없음 · 빈 칸 = 나올 수 있음")
+	_check(sinew.get("w_t5", "") == "sure" and night.material_amount("beast_sinew", "w_t5") == 3 and night.material_note("beast_sinew", "w_t1") == "싸워 이기면 1", "열린 강한 몹 = 3 · 사냥터 「싸워 이기면 1」")
+	_check(night.material_sites("alch_oil").get("e_t1", "") == "sure" and night.material_note("alch_oil", "e_t1") == "더 털면 1", "연금 기름: 차지한 도적 야영지")
+	_check(night.material_note("moon_herb", "w_t4") == "채집이 나오면 2", "월광초: 서쪽 채집 칸 (%s)" % night.material_note("moon_herb", "w_t4"))
+	_check(night.material_sites("votive_wax").get("s_t5", "") == "" and not night.material_sites("votive_wax").is_empty(), "안개 속 강한 몹은 아이콘이 보여도 뺌 · 봉헌 촛농은 순례길 어귀 (사제)")
+	# 서쪽 줄기 5칸만 밝힌 때: 깊은 재료는 아직 없음 → 화살표 자리
+	var early: NightMapLogic = _night(3)
+	for i in range(1, 6):
+		early.flags["seen:w_t%d" % i] = true
+	early.place_known_pins()
+	for mat: String in ["moon_fang", "soul_ash", "mana_ore", "rune_stone"]:
+		_check(early.material_sites(mat).is_empty(), "서 5칸까지: %s는 보이는 칸에 없음 %s" % [TerritoryLogic.resource_name(mat), early.material_sites(mat)])
+	for mat: String in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
+		_check(not early.material_sites(mat).is_empty(), "서 5칸까지: %s %d칸" % [TerritoryLogic.resource_name(mat), early.material_sites(mat).size()])
+	_check(early.farthest_trunk("west") == "w_t6", "가장 멀리 밝힌 서쪽 줄기 칸 (%s)" % early.farthest_trunk("west"))
+	# 다 밝히면 재료마다 하나는 있고, 정해진 적이 있는 강한 몹은 그 수만큼
+	var all: NightMapLogic = _night(20)
+	all.no_fog = true
+	for realm: String in realms.values():
+		for i in 3:
+			all.flags["clue:%s:%d" % [realm, i + 1]] = true
+	all.place_known_pins()
+	for mat: String in dirs:
+		var found: Dictionary = all.material_sites(mat)
+		_check(not found.is_empty(), "다 밝힌 지도: %s — 잘 %d · 나올 수 %d" % [TerritoryLogic.resource_name(mat), found.values().count("sure"), found.values().count("maybe")])
+	_check(all.material_sites("moon_fang").get("w_t17", "") == "sure" and all.material_amount("votive_wax", "s_t5") == 2, "달의 늑대 곁 정찰병 = 달의 송곳니 · 은도끼 수도사 둘 = 봉헌 촛농 2")
+	# 마우스 상자 숫자 = 실제로 이겼을 때 얻는 수
+	var won: NightMapLogic = _night(6)
+	won.flags = all.flags
+	won.no_fog = true
+	var wrong: Array[String] = []
+	for mat: String in ["beast_sinew", "faded_scripture", "ore_husk", "soul_ash", "rune_stone"]:
+		for at: String in won.material_sites(mat):
+			if won._site_fight(at).get("grade", "") == "" or not won.material_note(mat, at).contains("싸"):
+				continue
+			won.site = at
+			won.loot = {}
+			won.pins = {at: _pin("boss", at)} if won.site_role(at) in ["elite", "gate", "core"] else {}
+			won.add_magic_loot([])
+			won._magic_site_bonus(at)  # 핀을 끝내면 붙는 잔가지 몫
+			var real: int = int(won.loot.get(mat, 0))
+			won.pins = {}
+			if real != won.material_amount(mat, at):
+				wrong.append("%s:%s %d≠%d" % [mat, at, won.material_amount(mat, at), real])
+	_check(wrong.is_empty(), "마우스 상자 수 = 실제 전리품 %s" % [wrong.slice(0, 5)])
 
 
 ## C-112 ②: 마법 재료를 밤에 얻는 곳

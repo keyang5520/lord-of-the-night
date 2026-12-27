@@ -2,7 +2,7 @@ extends SceneTree
 ## 경제 리포트 (테스트가 아니라 숫자 보기용, economy.md 7·8장 다시 계산). 실행:
 ##   Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/economy_report.gd
 ##
-## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 헌혈 · 낮밤 근무 · 건물 칸 일 · 건축공 · 장날)으로 1막 28일 (C-058)을 돌린다.
+## 영지는 **실제 게임 로직** (TerritoryLogic: 영지민 한 명씩 · 식사 · 사혈 · 낮밤 근무 · 건물 칸 일 · 건축공 · 장날)으로 1막 28일 (C-058)을 돌린다.
 ## 폐허 지도 (home_ruins) · C-059 운반 없는 생산: 칸 영지민이 바로 자원을 만들고, 나무 · 돌이 모자라면 나무 · 돌 칸을 철거 클릭 (하루 몇 칸).
 ## 밤(필드) 수입만 docs/sim/econ.py의 가정을 그대로 쓴다 (전투 수 × 적 수 × 적 1마리당 피·금화, 길 잃은 사람).
 ## 설계는 단순한 규칙 (아래 _design): 0일 튜토리얼대로 → 징세소 → 사냥막 → 식당 → 집은 자리가 모자랄 때.
@@ -77,7 +77,7 @@ func _long_report() -> void:
 
 
 ## 금화 장부 6~12일 (C-186): 테스트 영지 (6일 아침, 영지민 28)에서 칸을 다 채우고 시작. 영지 살림만 봄 (밤 전리품 · 의뢰 없음).
-## 새 건물은 안 짓고, 큰 건물은 6일 제련소 → 8일 대장간 · 선술집 → 10일 병원 · 마구간이 섰다고 침. 품삯 요청은 다 들어줌
+## 새 건물은 안 짓고, 큰 건물은 6일 제련소 → 8일 대장간 · 선술집 → 10일 병원 · 마구간이 섰다고 침.
 func _ledger_report(sell: bool) -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7
@@ -87,7 +87,7 @@ func _ledger_report(sell: bool) -> void:
 	var t: TerritoryLogic = run.territory
 	print("")
 	print("금화 장부 6~%d일: %s" % [LEDGER_DAYS, "가공품을 하루 %d묶음까지 팖" % SELL_BUNDLES if sell else "세금만 (안 팖)"])
-	print("  날 영지민 유급 |  세금  판 돈  계약 | 품삯 감독관 유지비 | 하루 수지 | 금화  빚  | 판자 벽돌 강철 빵 밀가루")
+	print("  날 영지민 받음 |  세금  판 돈  계약 | 품삯 감독관 유지비 | 하루 수지 | 금화  빚  | 판자 벽돌 강철 빵 밀가루")
 	for d in range(6, LEDGER_DAYS + 1):
 		for id: String in {8: ["smithy", "tavern"], 10: ["hospital", "stable"]}.get(d, []):
 			t.buildings.append({"uid": t.next_uid, "id": id, "pos": t.buildings[0].pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
@@ -102,8 +102,6 @@ func _ledger_report(sell: bool) -> void:
 		_interviews(t)
 		var due: Dictionary = t.wages.dues()
 		t.wages.auto_settle()
-		while not t.castle.make_petitions().is_empty():
-			t.castle.answer_petition(0, "a")
 		_staff(t)
 		if sell:
 			t.shop.market.accept()  # 납품 계약 (C-187): 늘 받고 양이 모이면 넘김
@@ -164,8 +162,6 @@ func _run(seed_value: int) -> Dictionary:
 	for d in range(1, DAYS + 1):
 		t.start_day()
 		t.wages.auto_settle()
-		while not t.castle.make_petitions().is_empty():  # 품삯 요청은 다 들어줌
-			t.castle.answer_petition(0, "a")
 		_interviews(t)
 		if d <= 3:
 			_first_design(t, true)
