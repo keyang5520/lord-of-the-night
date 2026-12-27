@@ -33,7 +33,7 @@ var _shown: float = 0.0
 var _t: float = 0.0
 var _oath: OathScene = null
 var _skip: Button
-## 기다리는 동료 이름 → 무대 자리 · 풀려난 뒤 지난 초 (-1 = 아직) · 모습 (cocoon 고치 · rope 밧줄 · hide 오두막 뒤 · grave 무덤 곁) · 그림
+## 기다리는 동료 이름 → 무대 자리 · 풀려난 뒤 지난 초 (-1 = 아직) · 모습 (cocoon 고치 · rope 밧줄 · hide 오두막 뒤 · grave 무덤 곁 · camp 모닥불 곁) · 그림
 var _hung: Dictionary = {}
 var _drop: Dictionary = {}
 var _looks: Dictionary = {}
@@ -302,12 +302,20 @@ func _draw_lesson() -> void:
 			draw_line(to, to + Vector2.LEFT.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
 
 
-## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 = 횃불 든 적 · 서약의 잔 = 피를 내줄 동료
+## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 = 횃불 든 적 · 서약의 잔 = 피를 내줄 동료 · 박쥐 장막 = 횃불 든 적 모두 · 피의 가호 = 가장 다친 동료
 func lesson_targets() -> Array[DarkUnit]:
 	var logic: DarkBattleLogic = scene._logic
 	var out: Array[DarkUnit] = []
-	if runner.learning == "dh_oath":
-		out.append(logic._oath_giver(null))
+	match runner.learning:
+		"dh_oath":
+			out.append(logic._oath_giver(null))
+		"dh_stroke":  # 금색 선이 대신 가리킴 (DarkBattleScene.guide_line)
+			return out
+		"dh_bless":  # 가장 많이 다친 동료
+			for unit in logic.stage_units:
+				if unit.is_ally() and unit.on_stage() and (out.is_empty() or unit.hp_ratio() < out[0].hp_ratio()):
+					out.assign([unit])
+			return out
 	for unit in logic.stage_units:
 		if unit.is_ally() or not unit.on_stage():
 			continue
@@ -321,7 +329,7 @@ func lesson_targets() -> Array[DarkUnit]:
 			"dh_dread":
 				if unit.fleeing:
 					out.append(unit)
-			"dh_snuff":
+			"dh_snuff", "dh_veil":
 				if unit.torch_radius > 0.0 and unit.torch_off <= 0.0:
 					out.append(unit)
 	out.erase(null)
@@ -342,6 +350,8 @@ func draw_on_stage(view: DarkStageView) -> void:
 				_draw_hut(view, named)
 			"grave":
 				_draw_graves(view, named)
+			"camp":
+				_draw_traps(view, named)
 		if _glow >= 0.0:
 			var fade: float = sin(PI * _glow / GLOW_SECONDS)
 			for ring in 5:
@@ -412,6 +422,19 @@ func _draw_graves(view: DarkStageView, named: String) -> void:
 		view.draw_rect(Rect2(at + Vector2(-6, -19) * d, Vector2(11, 18) * d), STONE)
 		view.draw_circle(at + Vector2(-0.5, -19) * d, 5.6 * d, STONE)
 	_draw_figure(view, named, _hung[named], Color(0.75, 0.75, 0.88))
+
+
+## 모닥불 곁의 사냥꾼과 둘레에 깔린 덫 (C-320). 풀려나면 덫만 남음
+func _draw_traps(view: DarkStageView, named: String) -> void:
+	var d: float = view.dot()
+	var foot: Vector2 = view._foot(_hung[named])
+	for one: Vector2 in [Vector2(-44, 4), Vector2(-26, -30), Vector2(-20, 28), Vector2(30, 22)]:
+		var at: Vector2 = foot + one * d
+		view.draw_rect(Rect2(at + Vector2(-9, -2) * d, Vector2(18, 4) * d), STONE_LOW)
+		for i in 4:
+			var x: float = -8.0 + i * 5.0
+			view.draw_colored_polygon(PackedVector2Array([at + Vector2(x, -2) * d, at + Vector2(x + 4.0, -2) * d, at + Vector2(x + 2.0, -8) * d]), STONE)
+	_draw_figure(view, named, _hung[named], Color.WHITE)
 
 
 ## 매달린 고치: 나뭇가지에서 내려온 실 + 꿈틀대는 고치. 풀려나면 찢어져 떨어짐

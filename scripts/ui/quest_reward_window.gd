@@ -132,7 +132,7 @@ func _show_recruits(note: String) -> void:
 		if qd == null:
 			continue
 		var info: Dictionary = QuestBoard.recruit_info(qd)
-		var role: String = ("동료 · " + String(QuestBoard.JOB_NAMES.get(String(info.job), String(info.job)))) if String(info.kind) == "hunter" else "감독관"
+		var role: String = ("동료 · " + String(QuestBoard.JOB_NAMES.get(String(info.job), String(info.job)))) if String(info.kind) == "hunter" else String((load("res://data/territory/rules.tres") as TerritoryRules).sup_titles.get(String(info.named), "관리인"))
 		var traits: Array[String] = QuestBoard.recruit_traits(qd, "easy")
 		var person: String = String(info.name)
 		_button("%s %s — %s" % [person, "★".repeat(int(info.star)), role], ("특성: " + ", ".join(traits) if not traits.is_empty() else "") + ("\n「%s」" % qd.quote if qd.quote != "" else ""), func() -> void:

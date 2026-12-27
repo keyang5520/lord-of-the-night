@@ -34,7 +34,7 @@ rows = Array[Dictionary]([{
 "stage": 2,
 "sub": 0,
 "title": "1장 · 이름을 빌린 영애",
-"unique": "감찰 등급 보상 그대로 · 이름 있는 감독관 1명",
+"unique": "감찰 등급 보상 그대로 · 이름 있는 관리인 1명",
 "wait": "오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로",
 "when": "",
 "who": ""
@@ -170,7 +170,7 @@ rows = Array[Dictionary]([{
 "stage": 3,
 "sub": 0,
 "title": "2장 · 꺼지지 않는 등불",
-"unique": "이름 있는 감독관 1명",
+"unique": "이름 있는 관리인 1명",
 "wait": "본대는 아직 큰길에 있다. 더 사냥하거나 성으로",
 "when": "",
 "who": ""
@@ -238,7 +238,7 @@ rows = Array[Dictionary]([{
 "stage": 4,
 "sub": 0,
 "title": "3장 · 금니의 장부",
-"unique": "금니의 금고 금화 +60 · 이름 있는 감독관 1명",
+"unique": "금니의 금고 금화 +60 · 이름 있는 관리인 1명",
 "wait": "바르그의 자리까지 갈 길을 고르기",
 "when": "",
 "who": ""

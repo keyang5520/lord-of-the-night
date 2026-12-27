@@ -101,8 +101,6 @@ var _lesson_text: String = ""
 var _lesson_no: int = 0
 ## 서장 전투 1: 처음 낚아챌 때까지 시간이 멈춰 있음 (무엇을 누를지 고리로 가리킴)
 var _first_wait: bool = false
-## 새 이야기 (C-228): 서약으로 돌려받은 스킬을 처음 쓸 때까지 멈춤 — 기다리는 스킬 id ("" = 아님)
-var _skill_wait: String = ""
 ## 첫 본모습을 기다리는 중 (새 이야기의 송곳니)
 var _form_wait: bool = false
 var _skills_box: Control
@@ -145,6 +143,10 @@ func _ready() -> void:
 	elif encounter.dark_kind == "rescue":
 		rescue = DarkRescue.new(self)
 		add_child(rescue)
+		if _in_night() and run.opening.west_phase():  # 1 · 2일 밤 (C-320): 본모습은 송곳니 앞에서 처음, 아이템 · 태도는 2일 밤부터
+			_form_button.visible = false
+			_item_box.visible = false
+			_hold_button.visible = not run.hunter_list.is_empty()
 	if _logic.gimmick != null:
 		gimmick_view = DarkGimmickView.new(self)
 		add_child(gimmick_view)
@@ -428,10 +430,10 @@ func _build_items() -> void:
 ## 가운데 아래: 스킬 1 2 · 낚아채기 · 스킬 3 4
 func _build_skills() -> void:
 	_snatch_ring = DarkHud.Art.new(func(ci: Control) -> void:
-		DarkHud.medal(ci, 1.0 - clampf(_logic.snatch_cd / _logic.dark.snatch_cooldown, 0.0, 1.0), _logic.snatch_cd, _logic.snatch_wait_ratio(), _logic.snatch_wait_mult()))
+		DarkHud.medal(ci, 1.0 - clampf(_logic.snatch_cd / _logic.snatch_cooldown(), 0.0, 1.0), _logic.snatch_cd, _logic.snatch_wait_ratio(), _logic.snatch_wait_mult()))
 	_snatch_ring.name = "SnatchRing"
 	_snatch_ring.mouse_filter = Control.MOUSE_FILTER_STOP
-	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적만 그냥 낚아챌 수 있어요%s" % [BattleOutcome._sec(_logic.dark.snatch_cooldown),
+	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적만 그냥 낚아챌 수 있어요%s" % [BattleOutcome._sec(_logic.snatch_cooldown()),
 			"\n참았다 쓰면 %s초에 걸쳐 최대 ×%s까지 세져요 (금색 고리)" % [BattleOutcome._sec(_logic.dark.snatch_wait_seconds), String.num(1.0 + _logic.dark.snatch_wait_max, 1)] if _logic.dark.snatch_wait_max > 0.0 else ""]
 	_place(_snatch_ring, "bc", 344.5, 354.5, 79, 77)
 	_skills_box = Control.new()
@@ -468,7 +470,7 @@ func _paint_skill(ci: Button, i: int) -> void:
 		DarkHud.empty_slot(ci, i + 1)
 		return
 	var skill: SkillData = _logic.lord_skills[i]
-	if skill.id == _skill_wait and waiting_skill() and _aim != skill:
+	if rescue != null and rescue.waiting() and rescue.runner.learning == skill.id and _aim != skill:
 		DarkHud.glow(ci, 0, 0, 51, 60, DarkHud.GOLD)
 	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "number": i + 1, "cost": _logic.skill_cost(skill), "blood": _logic.carried_blood,
 			"cd": float(_logic.skill_cd.get(skill.id, 0.0)), "total": _logic.skill_cooldown(skill), "block": _logic.skill_block_reason(skill), "aiming": _aim == skill})
@@ -564,24 +566,8 @@ func _setup_lesson() -> void:
 			if _first_wait:
 				_first_wait = false
 				_lesson_label.text = _lesson_text)
-	var fresh: String = String(_logic.dark.oath_new_skill.get(_lesson_no, "")) if _oath_story() and not _auto else ""
-	for skill: SkillData in _logic.lord_skills:
-		if skill.id == fresh:  # 처음 만나는 스킬은 써 볼 때까지 멈춤 (C-228 · C-267). 피는 값만큼 채워 줌
-			_wait_for_skill(skill)
 	if _oath_story() and _lesson_no == 4:
 		_setup_first_form()
-
-
-## 이 스킬을 쓸 때까지 시간을 멈추고 안내 줄을 바꿈
-func _wait_for_skill(skill: SkillData) -> void:
-	_skill_wait = skill.id
-	_logic.carried_blood = maxi(_logic.carried_blood, _logic.skill_cost(skill))
-	if _intro_left <= 0.0:
-		_lesson_label.text = _lesson_line("tutorial_%d_wait" % _lesson_no)
-	_logic.skill_used.connect(func(id: String) -> void:
-		if id == _skill_wait:
-			_skill_wait = ""
-			_lesson_label.text = _lesson_text)
 
 
 ## 첫 본모습 (C-228 단계 4): 송곳니 HP 절반 → 구름이 걷히고 멈춤 → 세바스 한마디 → 본모습 버튼 (처음 보임)
@@ -647,29 +633,15 @@ func _skill_of(id: String) -> SkillData:
 	return null
 
 
-## 돌려받은 스킬을 쓰기를 기다리는 중인가
-func waiting_skill() -> bool:
-	return _skill_wait != "" and not _auto and not _over
-
-
 ## 처음 「한 획」을 배울 때 무대에 보이는 금색 선 [시작, 끝]. 기다리는 중이 아니면 빈 것
 func guide_line() -> PackedVector2Array:
-	if not waiting_skill() or _logic.skill_target_kind(_skill_of(_skill_wait)) != "line":
-		return PackedVector2Array()
-	return _logic.best_stroke()
+	if rescue != null and rescue.waiting() and rescue.runner.learning == "dh_stroke":  # 브람의 서약 (C-320)
+		return _logic.best_stroke()
+	return PackedVector2Array()
 
 
 ## 처음 누를 적 (서장 전투 1의 고리): 영주 자리에서 가장 가까운 어둠 속의 적. 없으면 null
 func first_target() -> DarkUnit:
-	if waiting_skill() and _logic.skill_target_kind(_skill_of(_skill_wait)) != "enemy":  # 대상을 안 찍는 스킬: 칸만 빛남
-		return null
-	if waiting_skill():  # 속삭임을 걸 적: 불 곁의 적 (없으면 아무나) 중 가장 가까운 하나
-		var pick: DarkUnit = null
-		for u: DarkUnit in _logic.stage_units:
-			if u.team == BattleUnit.Team.ENEMY and u.on_stage() and u.can_be_lured():
-				if pick == null or (_logic.unit_lit(u) and not _logic.unit_lit(pick)) or (_logic.unit_lit(u) == _logic.unit_lit(pick) and u.pos.distance_to(lord_mark()) < pick.pos.distance_to(lord_mark())):
-					pick = u
-		return pick
 	if not (_first_wait or (opening != null and opening.runner.learning == "snatch")) or _over:
 		return null
 	var best: DarkUnit = null
@@ -832,7 +804,7 @@ func time_scale() -> float:
 		return 0.0
 	if _first_wait and not _auto:  # 서장 전투 1: 첫 낚아채기를 기다림
 		return 0.0
-	if waiting_skill() or (_form_wait and not _auto):  # 새 이야기: 처음 만나는 스킬 · 첫 본모습을 기다림
+	if _form_wait and not _auto:  # 새 이야기: 첫 본모습을 기다림
 		return 0.0
 	if GameState.first_guide != null and GameState.first_guide.busy():  # 세바스 한 마디가 떠 있는 동안은 멈춤
 		return 0.0
@@ -847,7 +819,7 @@ func _process(delta: float) -> void:
 	if _intro_left > 0.0 and _lesson_label != null:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
-			_lesson_label.text = _lesson_text if not waiting_skill() else _lesson_line("tutorial_%d_wait" % _lesson_no)
+			_lesson_label.text = _lesson_text
 	if _talent_left > 0.0 and not _paused:
 		_talent_left -= delta
 		if _talent_left <= 0.0 or _over:
@@ -1038,9 +1010,6 @@ func _click_stage(p: Vector2) -> void:
 		return
 	if target == null:
 		return
-	if waiting_skill():
-		_say(_lesson_line("tutorial_%d_wait" % _lesson_no))
-		return
 	if not _logic.snatch(target):
 		_say(_logic.snatch_block_reason(target))
 
@@ -1176,7 +1145,6 @@ func _ai_finish() -> void:
 	_pause_label.visible = false
 	_intro_left = 0.0
 	_first_wait = false
-	_skill_wait = ""
 	_form_wait = false
 	if _lesson_label != null:
 		_lesson_label.text = _lesson_text
@@ -1391,7 +1359,9 @@ func _refresh() -> void:
 		var block: String = _logic.item_block_reason(item)
 		button.text = "%s ×%d%s" % [item.display_name, int(_logic.item_counts.get(item, 0)), " (조준)" if _aim_item == item else ""]
 		button.tooltip_text = item.display_name + "\n" + item.description + ("\n(%s)" % block if block != "" else "")
-	# 스킬 칸
+	# 스킬 칸 (첫 구출은 서약 뒤에 처음 나타남, C-320)
+	if rescue != null:
+		_skills_box.visible = not _logic.lord_skills.is_empty()
 	for i in _logic.lord_skills.size():
 		var skill: SkillData = _logic.lord_skills[i]
 		var button: Button = _skill_buttons[i]

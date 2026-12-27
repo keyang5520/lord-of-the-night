@@ -100,10 +100,10 @@ static func pick_lines(pick: String) -> Array[String]:
 
 # ── 새벽 소식 ─────────────────────────────────────────
 
-## 새벽마다 한 번씩만 나오는 이음매 말 (4 ~ 10일). 말한 것은 field_flags의 told:<이름>
+## 새벽마다 한 번씩만 나오는 이음매 말 (3 ~ 10일). 말한 것은 field_flags의 told:<이름>
 static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 	var rows: Array = [
-		["gallows", new_day == 4 and not run.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
+		["gallows", new_day == 3 and not run.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
 		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작의 봉급 줄에 7년째 같은 돈이 나가. 받는 사람 칸만 긁혀 있고.」"],
 		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
 		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],

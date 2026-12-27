@@ -130,20 +130,44 @@ func _run() -> void:
 			await _until(cut, "")
 			_check(run.field_flags.has("audit7:asked") and String(t.audit.result.baron) == "bold", "되물음이 남음")
 		"cart":
-			for id: String in ["CartBag", "CartFloor", "CartLamp"]:
-				b = await _until(cut, id)
-				if b == null:
-					break  # 들킴
-				if id == "CartFloor":
-					await _snap("baron_4_cart")
-				_click(b)
-				for i in 3:
-					await process_frame
-			if bool(t.audit.result.caught):
-				_check(t.suspicion > worry, "들키면 의심이 오름")
-			else:
-				_check(run.field_flags.has("audit7:lamp") and run.field_flags.has("audit7:powder"), "카스가 있으면 세 곳")
-			await _until(cut, "")
+			await _until(cut, "CartLeave")
+			var game: CartSearch = cut.find_child("CartSearch", true, false) as CartSearch
+			_check(game != null and is_equal_approx(ceilf(game.left), 40.0), "카스가 있으면 40초 (%.1f)" % (game.left if game != null else 0.0))
+			game.set_process(false)
+			game.light = 0.2  # 빛 속에서 계속 누름: 한 번 들키고 손이 떨어짐
+			game.hold = "orders"
+			for i in 8:
+				game.light = 0.2
+				game.tick(0.05)
+			_check(game.caught == 1 and game.hold == "", "빛 속에서 누르고 있으면 들킴")
+			await _snap("baron_4_cart")
+			var shot: bool = false
+			while not game._over:  # 빛이 없을 때만 누름
+				var next: String = ""
+				for s: Array in CartSearch.SPOTS:
+					if next == "" and not game.found.has(String(s[0])) and absf((s[2] as Vector2).x / CartSearch.WIDE.x - game.light) > 0.2:
+						next = String(s[0])
+				game.hold = next
+				game.tick(1.0 / 60.0)
+				if not shot and game.found.size() == 1 and next != "":
+					shot = true
+					game.queue_redraw()
+					await _snap("baron_5_cart")
+			_check(game.found.size() == 3 and game.caught == 1 and game.left > 5.0, "빛을 피하면 셋 다 봄 (남은 시간 %.0f초)" % game.left)
+			for i in 40:
+				await process_frame
+			_check(t.suspicion > worry and bool(t.audit.result.caught), "들키면 의심이 오름")
+			while is_instance_valid(cut) and not cut._done:
+				var panel_next: Node = cut.find_child("PanelNext", true, false)
+				if panel_next != null and not panel_next.is_queued_for_deletion():
+					_click(panel_next as Button)
+				if not cut._say.is_empty():
+					var line: String = "%s: %s" % [cut._say.who, cut._say.text]
+					if not _said.contains(line):
+						_said += line + "\n"
+					cut._advance_say()
+				await process_frame
+			_check(run.field_flags.has("audit7:lamp") and run.field_flags.has("audit7:powder"), "본 것이 깃발로 남음")
 			_check(run.field_flags.has("audit7:orders"), "명령서를 봄")
 		"rest":
 			await _until(cut, "")

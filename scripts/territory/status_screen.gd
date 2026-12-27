@@ -591,7 +591,7 @@ func _fill_skill_grid() -> void:
 	if not offer.is_empty() and String(offer.unit_id) == unit_id and not run.slots_full(unit_id):
 		var pick := Button.new()
 		pick.name = "SkillOffer"
-		pick.text = "새 스킬\n고르기 !"
+		pick.text = "강화\n고르기 !" if String(offer.ids[0]).begins_with("refine_") else "새 스킬\n고르기 !"
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.custom_minimum_size = CELL
 		pick.add_theme_font_size_override("font_size", TAG)
@@ -648,13 +648,13 @@ func skill_act(skill_id: String) -> void:
 func _skill_box() -> void:
 	var box: VBoxContainer = _pick_box("스킬을 누르면 효과가 보여요.")
 	if picked == "offer":
-		_label_in(box, "둘 중 하나를 고르세요. 고른 건 바꿀 수 없어요.", BODY, GOLD)
+		_label_in(box, "하나를 고르세요. 고른 건 바꿀 수 없어요.", BODY, GOLD)
 		for option_id: String in run.skill_offer.get("ids", []):
-			var card: SkillData = RunState.load_card(option_id)
+			var info: Dictionary = run.pick_text(unit_id, option_id)
 			var choose := Button.new()
-			choose.name = "OfferPick_" + option_id
-			choose.text = card.display_name if card != null else option_id
-			choose.tooltip_text = card.description if card != null else ""
+			choose.name = "OfferPick_" + option_id.replace(":", "_")
+			choose.text = "%s (%s)" % [info.name, info.text] if option_id.contains(":") else String(info.name)
+			choose.tooltip_text = String(info.text)
 			choose.focus_mode = Control.FOCUS_NONE
 			choose.pressed.connect(func() -> void:
 				run.choose_skill(option_id)

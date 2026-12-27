@@ -71,6 +71,7 @@ static func build(scene: Node, id: String) -> void:
 		var have: int = int(run.exp.get(id, 0))
 		stats.append(["경험치", clampi(roundi(100.0 * have / need), 0, 100), true, "다음 레벨까지 %d / %d" % [have, need], "HunterBar_exp", "%d / %d" % [have, need]])
 	scene.side_bars(stats)
+	DaySceneUi.mate_section(scene, id)  # 동료의 낮 (C-309)
 	# 버튼: 파티 · 상태창
 	var table: CompanionTable = scene._manager.tables.hunter
 	var why: String = table.party_block(id)
@@ -78,7 +79,7 @@ static func build(scene: Node, id: String) -> void:
 	actions.add_theme_constant_override("h_separation", 6)
 	var party := Button.new()
 	party.name = "HunterParty"
-	party.text = "파티에서 빼기" if (run.party_pick.has(id) or id == run.prologue_bram()) else "파티에 넣기"
+	party.text = "파티에서 빼기" if (run.party_pick.has(id) or run.prologue_mates().has(id)) else "파티에 넣기"
 	party.focus_mode = Control.FOCUS_NONE
 	party.disabled = why != ""
 	party.tooltip_text = why if why != "" else "오늘 밤 파티 (파티 창과 같음)"

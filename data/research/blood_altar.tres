@@ -18,8 +18,8 @@ effect = {
 "altar_level": 1
 }
 cost = {
-"beast_sinew": 3,
-"faded_scripture": 2
+"beast_sinew": 4,
+"ledger_scrap": 4
 }
-hours = 16
+hours = 8
 note = "영주 각성 1단계까지"

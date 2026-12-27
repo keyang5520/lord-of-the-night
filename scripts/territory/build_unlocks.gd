@@ -5,6 +5,9 @@ extends RefCounted
 ## 기록: 처음 얻은 자원 · 한 번이라도 쌓인 최대치 · 사건 (첫 요리 · 첫 귀환 · 송곳니) · 런이 넣는 수 (동료). 열린 건물 · 「새로」 점.
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
+## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
+const REALM_BUILDINGS: Array[String] = ["quest_board", "tax_office"]
+
 ## 이름표 (짓기 목록 · 툴팁의 묶음 이름일 뿐, 규칙은 조건만 봄)
 const LABELS: Array[String] = ["", "① 살아남기", "② 다듬기", "③ 돌의 성"]
 ## 조건 → 이름표 번호
@@ -20,13 +23,15 @@ const SEBAS: Dictionary = {
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
 	"research:home_expand_1": "두 사람이 살 집입니다. 인간은 붙어 살면 덜 울더군요.",  # C-188
 	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
-	"research:farming": "씨를 뿌리면 곡식이 난답니다. 인간의 지혜란 놀랍지요.",  # C-204
 	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
 	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
+	"realm": "이제 정식 영지입니다. 장부소에서 판 돈을 적고, 게시판에는 부탁을 붙이시지요.",  # C-308
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장은 연구 「농사」로 (C-204), 새 이야기 3일엔 연구가 덜 끝났어도 (C-285)
+## 설계도 알림의 키 머리 (C-307)
+const BLUEPRINT_KEY: String = "blueprint:"
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 제재소 · 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물
@@ -111,6 +116,8 @@ func is_open(id: String) -> bool:
 ## 조건을 지금 채웠나
 func met(t: TerritoryLogic, data: BuildingData) -> bool:
 	var arg: String = data.unlock_arg
+	if realm_locked(t, data.id):
+		return t.day >= t.wages.realm_day()
 	match data.unlock_by:
 		"start":
 			return true
@@ -135,6 +142,11 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 		"research":  # 지하 연구실 (C-154): 그 연구가 끝났나
 			return t.research.done.has(arg)
 	return false
+
+
+## 새 이야기에서 날짜로 열리는 건물인가 (C-308)
+static func realm_locked(t: TerritoryLogic, id: String) -> bool:
+	return t != null and t.realm_money and REALM_BUILDINGS.has(id)
 
 
 ## 그 종류 완공된 건물 중 가장 높은 레벨 (없으면 0)
@@ -168,7 +180,7 @@ func check(t: TerritoryLogic) -> Array[String]:
 		opened[id] = true
 		fresh[id] = true
 		fresh_ids.append(id)
-		var key: String = key_of(data)
+		var key: String = key_of(data) if not realm_locked(t, id) else "realm"
 		var list: Array = by_key.get(key, [])
 		list.append(id)
 		by_key[key] = list
@@ -193,11 +205,19 @@ func open_for_step(step_id: String) -> Array[String]:
 	return list
 
 
+## 설계도를 얻음 (C-307): 다른 새 건물처럼 「새로」 기록 · 아침 알림 (화면이 누르면 짓기 목록이 열리는 카드로)
+func note_blueprint(id: String) -> void:
+	fresh[id] = true
+	announce.append({"ids": [id], "key": BLUEPRINT_KEY + id, "sebas": "설계도를 책상에 펼쳐 두었습니다. 인부들이 벌써 자를 들고 서성입니다."})
+
+
 ## 짓기 목록에 회색으로 보일 「다음 고리」인가 (안 열린 사슬 건물 중): 조건을 채울 길이 지금 열려 있는 것 + 승급 것.
 ## 연구로 열리는 건물 (C-154)은 그 연구가 「연구 가능」이거나 연구 중일 때만 (지하실이 열리기 전엔 안 보임)
 func is_next(data: BuildingData, t: TerritoryLogic = null) -> bool:
 	if data == null or not chain().has(data.id) or opened.has(data.id):
 		return false
+	if realm_locked(t, data.id):
+		return true
 	var arg: String = data.unlock_arg
 	match data.unlock_by:
 		"research":
@@ -224,6 +244,8 @@ func _can_build(id: String) -> bool:
 func lock_line(t: TerritoryLogic, id: String) -> String:
 	if is_open(id):
 		return ""
+	if realm_locked(t, id):
+		return "감찰이 끝나고 %d일 아침에 저절로 열립니다" % t.wages.realm_day()
 	var data: BuildingData = chain()[id]
 	var arg: String = data.unlock_arg
 	match data.unlock_by:
@@ -311,7 +333,8 @@ func from_old_save(t: TerritoryLogic) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"got": got.keys(), "peak": peak.duplicate(), "events": events.keys(), "counts": counts.duplicate(), "opened": opened.keys(), "fresh": fresh.keys(), "stage_line": stage_line}
+	return {"got": got.keys(), "peak": peak.duplicate(), "events": events.keys(), "counts": counts.duplicate(), "opened": opened.keys(), "fresh": fresh.keys(), "stage_line": stage_line,
+		"blueprint_news": announce.filter(func(a: Dictionary) -> bool: return String(a.key).begins_with(BLUEPRINT_KEY)).map(func(a: Dictionary) -> String: return String(a.ids[0]))}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -331,4 +354,7 @@ func load_dict(d: Dictionary) -> void:
 		opened[String(k)] = true
 	for k in d.get("fresh", []):
 		fresh[String(k)] = true
+	announce.clear()
+	for k in d.get("blueprint_news", []):  # 새벽에 받고 아침 화면을 보기 전에 저장한 설계도 알림 (C-307)
+		note_blueprint(String(k))
 	stage_line = bool(d.get("stage_line", false))

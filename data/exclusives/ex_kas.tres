@@ -9,7 +9,7 @@ owner = "h_kas"
 owner_name = "카스"
 display_name = "끊어진 밧줄"
 core = "교수대 밧줄"
-core_from = "4일 밤 교수대에서 카스를 구할 때"
+core_from = "3일 밤 교수대에서 카스를 구할 때"
 cost = {
 "wood": 10
 }

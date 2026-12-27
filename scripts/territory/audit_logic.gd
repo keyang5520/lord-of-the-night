@@ -37,7 +37,7 @@ func _rules() -> TerritoryRules:
 
 ## 새 게임: 취향 무작위
 func pick_taste() -> void:
-	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - 1)]
+	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - (2 if _terr().realm_money else 1))]  # 새 이야기 (C-308)는 감찰 세금이 없어 「세금」 취향도 없음
 
 
 ## 화면에 보일 감찰 D-n (C-150): 「장부에 오르기」 대화 (1일 첫 면접 뒤) 전엔 -1
@@ -100,6 +100,8 @@ func ledger() -> Array[Dictionary]:
 	var fatigue_max: int = r.audit_fatigue - (5 if taste == "diligent" else 0)
 	var list: Array[Dictionary] = []
 	for id: String in LEDGER:
+		if id == "tax" and t.realm_money:  # 1~7일은 제국 세금 없음 (C-308)
+			continue
 		var ok: bool = false
 		var value: String = ""
 		var short: Array = []  # 할 일 상자 한 줄 [이름, 값] — 모자란 것만 (C-208)
@@ -586,6 +588,11 @@ func hidden_from_audit(p: Dictionary) -> bool:
 	return String(p.get("shift", "")) == "night" or String(p.get("job", "")) == "gather" or int(p.get("hide_day", -1)) == _terr().day
 
 
+## 정화령에 쫓기는 피난민 모두 (숨었든 아니든, C-308)
+func wanted_people() -> Array[Dictionary]:
+	return _terr().book.people.filter(func(p: Dictionary) -> bool: return bool(p.get("wanted", false)))
+
+
 ## 감찰관 눈에 띌 수색 명단 영지민 (영지 어디에 살든)
 func wanted_seen() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
@@ -603,7 +610,7 @@ func hide_wanted() -> String:
 	return "수색 명단 %d명을 영주 집 지하 창고에 숨겼습니다. 감찰관이 떠날 때까지 나오지 않습니다." % list.size() if not list.is_empty() else ""
 
 
-## [햇빛 병 진단서를 써 둔다]를 못 하는 이유 ("" = 됨): 감독관이 앉은 치료소 · 병원 · 금화 · 감찰 전 한 번
+## [햇빛 병 진단서를 써 둔다]를 못 하는 이유 ("" = 됨): 관리인이 앉은 치료소 · 병원 · 금화 · 감찰 전 한 번
 func note_block() -> String:
 	var t: TerritoryLogic = _terr()
 	if sun_note:

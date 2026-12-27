@@ -51,11 +51,15 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 		_solo_start(run, t)
 		return warn
 	run.oath_story = bool(p.get("oath_story", false))  # 새 이야기: 서장 단계 표 · 동료 특성 · 밤 핀이 이 값을 봐서 맨 먼저 (C-289)
+	t.realm_money = run.oath_story  # C-308
 	_skip_opening(run, t)
 	t.stage = maxi(int(p.get("stage", 1)), 1)  # 승급한 영지 (넓은 땅에 짓게 건물보다 먼저)
 	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
+	if t.realm_money and int(p.get("day", 1)) < t.wages.realm_day():  # 장부소 · 의뢰 게시판은 8일에 (C-308)
+		for id: String in BuildUnlocks.REALM_BUILDINGS:
+			t.unlocks.opened.erase(id)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
-	run.levels["lord"] = int(p.lord.get("level", 1))  # 동료 · 감독관 합류 레벨 (영주 −2)이 이 값을 봄
+	run.levels["lord"] = int(p.lord.get("level", 1))  # 동료 · 관리인 합류 레벨 (영주 −2)이 이 값을 봄
 	run.exp["lord"] = 0
 	for entry: Dictionary in p.get("buildings", []):
 		_build(t, entry, warn)
@@ -298,7 +302,7 @@ static func _settle_picks(run: RunState, warn: Array[String]) -> void:
 	run.skill_notes.clear()
 
 
-## 감독관 ★ → 그 종류 건물 첫 채에 감독
+## 관리인 ★ → 그 종류 건물 첫 채에 감독
 static func _add_supervisors(run: RunState, t: TerritoryLogic, entries: Array, warn: Array[String]) -> void:
 	for s: Dictionary in entries:
 		var building: String = String(s.get("building", ""))
@@ -417,7 +421,8 @@ static func _canteen(t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> v
 	for b: Dictionary in t.buildings:
 		if String(b.id) == "canteen" and int(b.days_left) == 0:
 			t.kitchen.add_dish(int(b.uid), String(d.get("dish", "porridge")), int(d.get("servings", 0)))
-			t.kitchen.set_target(b, int(d.get("target", t.rules.dish_target_default)))
+			if d.has("target"):  # 안 적으면 새 식당처럼 「1일치」
+				t.kitchen.set_target(b, int(d.target))
 			return
 	warn.append("식당이 없음")
 

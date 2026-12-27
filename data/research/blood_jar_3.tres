@@ -21,7 +21,7 @@ cost = {
 "gold": 40,
 "steel": 4
 }
-hours = 22
+hours = 14
 lab_level = 2
 need_stage = 3
 note = "피 상한 +150"

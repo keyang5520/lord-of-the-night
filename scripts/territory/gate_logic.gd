@@ -16,6 +16,8 @@ var total_today: int = 0
 var accepted_today: int = 0
 ## C-076: 1일 떠돌이가 아직 갈림길에 오지 않음 (아침엔 비어 있고, 벌목장 · 첫 완공 · 10:00에 arrive_wanderers)
 var wanderers_waiting: bool = false
+## 빈 침대가 없어 내일 다시 올 사람 수 (C-308)
+var turned_away: int = 0
 ## 면접으로 오는 동료 {유닛 id: 날} — 런이 정함 (RunPlan.interview_recruits). 화면이 들어올 때마다 넣어 줌, 저장 안 함
 var offers: Dictionary = {}
 ## 이미 카드로 나온 동료 (다시 안 나옴)
@@ -160,7 +162,7 @@ func visit_hour() -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
 	open_today()
-	if t.day <= 1 or not applicants.is_empty() or t.rng.randf() >= r.gate_visit_chance:
+	if t.realm_money or t.day <= 1 or not applicants.is_empty() or t.rng.randf() >= r.gate_visit_chance:
 		return ""
 	var n: int = t.rng.randi_range(r.gate_visit_min, maxi(r.gate_visit_min, r.gate_visit_max))
 	n = maxi(n + int(t.secret.scale_effect("applicants", 0)), 0)  # 통치 저울 (C-157): 얼어붙은 마을 −1 · 자애의 길 이상 +1
@@ -173,6 +175,38 @@ func visit_hour() -> String:
 	total_today += applicants.size()
 	_stamp()
 	return "갈림길에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
+
+
+## 새 이야기 (C-308): 새벽에 정해진 수가 갈림길에 옴 (rules.gate_plan). 빈 침대가 모자란 만큼은 다음 날로. 문장 ("" = 없음)
+func morning_plan() -> String:
+	var t: TerritoryLogic = _terr()
+	var r: TerritoryRules = t.rules
+	if not t.realm_money or t.day <= 1:
+		return ""
+	var plan: int = r.gate_plan[t.day - 1] if t.day <= r.gate_plan.size() else r.gate_plan_after
+	if plan > 0:
+		plan = maxi(plan + clampi(int(t.secret.scale_effect("applicants", 0)) + mini(int(t.secret.band_effect("applicants", 0)), 0), -1, 1), 0)
+	plan += turned_away
+	turned_away = 0
+	open_today()
+	var room: int = maxi(t.free_adult_beds() - waiting(), 0)
+	var n: int = mini(plan, room)
+	turned_away = mini(plan - n, r.gate_turned_max)
+	var full: String = "빈 침대가 없어 %d명이 발길을 돌렸습니다. 집을 지으면 내일 다시 옵니다." % turned_away if turned_away > 0 else ""
+	if n == 0:
+		return full
+	var fresh: Array[Dictionary] = []
+	for i in n:
+		fresh.append(_make_skilled() if t.rng.randf() < r.skilled_applicant_chance else _make_normal(["m", "f"][i % 2]))
+	if t.day == 3 and n == 2 and fresh.all(func(a: Dictionary) -> bool: return a.kind == "normal"):  # 3일은 부부 한 쌍
+		fresh[0].family = [fresh[1].person]
+		fresh.remove_at(1)
+	applicants.append_array(fresh)
+	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance / 2.0:
+		applicants.append(_make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
+	total_today = applicants.size()
+	_stamp()
+	return ("갈림길에 %s 사람이 %d명 왔습니다. " % [r.gate_plan_why.get(t.day, "일자리를 찾는"), n] + full).strip_edges()
 
 
 ## C-031 ④: 처음 3일은 남녀를 부부 카드로 묶어 카드 수를 줄임 (사람 수는 그대로). 부부는 받으면 한 집에 (♥)
@@ -644,7 +678,7 @@ func take_joined() -> Array[String]:
 
 func to_dict() -> Dictionary:
 	return {"applicants": applicants.duplicate(true), "gate_day": gate_day, "total_today": total_today, "accepted_today": accepted_today,
-		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting,
+		"offered": offered.duplicate(), "joined": joined.duplicate(), "retry": retry.duplicate(), "wanderers_waiting": wanderers_waiting, "turned_away": turned_away,
 		"notice": [notice_day, notice_at, notice_skill, notice_count]}
 
 
@@ -671,6 +705,7 @@ func load_dict(d: Dictionary) -> void:
 	total_today = int(d.get("total_today", 0))
 	accepted_today = int(d.get("accepted_today", 0))
 	wanderers_waiting = bool(d.get("wanderers_waiting", false))
+	turned_away = int(d.get("turned_away", 0))
 	for id in d.get("offered", []):
 		offered.append(String(id))
 	for id in d.get("joined", []):

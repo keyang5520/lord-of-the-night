@@ -15,7 +15,8 @@ step = 3
 parents = PackedStringArray("ledger")
 opens_building = PackedStringArray("shop")
 cost = {
-"ledger_scrap": 4
+"ledger_scrap": 8,
+"realm_mark": 1
 }
-hours = 14
+hours = 9
 note = "상점 (C-189)"

@@ -13,6 +13,8 @@ step = 3
 parents = PackedStringArray("kiln")
 opens_building = PackedStringArray("mine")
 cost = {
-"ore_husk": 4
+"beast_sinew": 4,
+"ledger_scrap": 4,
+"realm_mark": 1
 }
-hours = 12
+hours = 9

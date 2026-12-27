@@ -92,7 +92,7 @@ func _click_person(key: String, want: String, label: String) -> void:
 			_check(false, label + ": 지도에 없음")
 			return
 		var pos: Vector2 = _clear_point(key, foot)
-		for i in 240:  # 동료 · 감독관은 걸어 다님 (C-290): 앞사람에게 다 가렸으면 비켜날 때까지 기다림
+		for i in 240:  # 동료 · 관리인은 걸어 다님 (C-290): 앞사람에게 다 가렸으면 비켜날 때까지 기다림
 			if s._grid.person_pick(pos - s._grid.global_position) == key:
 				break
 			s._speed = 1
@@ -194,24 +194,24 @@ func _run() -> void:
 		await _click(roof)
 		_check(roof.x >= 0.0 and s._side_view == "" and s._selected_uid == int(b.uid), "%s에서 사람 없는 곳 → 건물 창" % name)
 
-	print("[감독관 · 동료]")
+	print("[관리인 · 동료]")
 	var sup: String = t.companions.keys().filter(func(id: String) -> bool: return not t.assigned_building(id).is_empty())[0]
 	for resting in [false, true]:
 		if resting:
 			t.unassign(sup)
 			s._refresh()
 			await _frames()
-		await _click_person("c:" + sup, "sup:" + sup, "쉬는 감독관" if resting else "감독 중인 감독관")
-		_check(s._people._selected_key == "c:" + sup and (s._side.find_child("SupBuilding", true, false) as Button).disabled == resting, "감독관 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
+		await _click_person("c:" + sup, "sup:" + sup, "쉬는 관리인" if resting else "감독 중인 관리인")
+		_check(s._people._selected_key == "c:" + sup and (s._side.find_child("SupBuilding", true, false) as Button).disabled == resting, "관리인 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
 		s._close_selection()
 		await _frames()
 		var tip: String = _tip_at(_at("c:" + sup))
-		_check(tip.contains("(감독관)") and tip.contains("쉬는 중" if resting else "감독:") and not tip.contains("구울"), "감독관 툴팁 (%s)" % tip.replace("\n", " / "))
+		_check(tip.contains("(관리인)") and tip.contains("쉬는 중" if resting else "감독:") and not tip.contains("구울"), "관리인 툴팁 (%s)" % tip.replace("\n", " / "))
 	await _look_at("c:" + sup)
 	await _click(_at("c:" + sup))
 	(s._side.find_child("SupBack", true, false) as Button).pressed.emit()
 	await _frames()
-	_check(s._manager.visible and s._manager.tab == "sup", "「◂ 목록으로」 → 큰 창 감독관 탭")
+	_check(s._manager.visible and s._manager.tab == "sup", "「◂ 목록으로」 → 큰 창 관리인 탭")
 	_check(duty_why == "" and run.duty_of(hunter) == "lodge", "동료가 사냥막 일을 함 (%s)" % duty_why)
 	await _click_person("h:" + hunter, "hunter:" + hunter, "사냥막 앞 동료")
 

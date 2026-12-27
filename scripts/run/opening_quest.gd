@@ -11,6 +11,9 @@ const BRAM: String = "h_bram"
 const BRAM_NAME: String = "브람"
 const BRAM_JOB: String = "archer"
 const BRAM_STAR: int = 2
+## 새 이야기 (C-320): 첫 동료는 근접인 브란 (1일 서 4칸), 브람은 2일 길목 (서 3칸). 둘 다 구출 전투 (DarkRescueRunner)로 합류
+const BRANN: String = "h_brann"
+const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 ## 송곳니 굴 (서 5칸 경계 강적)
 const FANG_SITE: String = "w_t5"
 ## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
@@ -171,11 +174,16 @@ func _settle_old_guest() -> void:
 
 ## 정식 동료가 된 브람의 모험가 id ("" = 아직)
 func bram_id() -> String:
+	return mate_id(BRAM)
+
+
+## 이름 있는 동료의 모험가 id ("" = 아직)
+func mate_id(named: String) -> String:
 	var run: RunState = _r()
 	if run == null:
 		return ""
 	for h: Dictionary in run.hunter_list:
-		if String(h.get("named", "")) == BRAM:
+		if String(h.get("named", "")) == named:
 			return String(h.id)
 	return ""
 
@@ -233,16 +241,16 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("clue:west_tutorial:3", ctx)
 		"p_rest":  # 숨 고르기를 했거나, 안 하고 송곳니 굴로 감 (C-143)
 			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
-		"p_howl":  # 서약 뒤의 짧은 싸움까지 이기고 울음소리를 들음 (C-228)
-			return _has_flag("opening:p_howl", ctx)
-		"p_pack":  # 길목의 늑대 넷 (C-267). 굴부터 끝냈으면 넘어감
+		"p_howl":  # 구하고 나면 숲 안쪽에서 울음소리 (C-228 · C-320)
+			return _has_flag("opening:p_howl", ctx) or _has_flag("clue:west_tutorial:3", ctx)
+		"p_pack":  # 길목에서 브람을 구함 (C-320, 전에 브람을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
 			return _has_flag("opening:p_pack", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
 		"p_return1", "p_return2":
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
 		"p_guild":
-			return run.hunter_slots() > 0
+			return run.guild_level() > 0
 
 		"p_farm":
 			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)
@@ -285,7 +293,9 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 				n = mini(n, run.territory.logistics.room(key))
 			if n > 0:
 				run.territory.gain(key, n)
-	if id == "p_rescue" and bram == "":  # C-143: 바로 동료 · 이 밤부터 동행
+	if oath and JOIN_STEPS.has(id):
+		_mate_joined(String(JOIN_STEPS[id]), ctx.get("night"))
+	elif id == "p_rescue" and bram == "":  # C-143: 바로 동료 · 이 밤부터 동행
 		var hid: String = run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
 		bram = "joined"
 		run.sync_companions_to_territory()
@@ -296,10 +306,21 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 		messages.append("브람이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
 	if id == "p_storage" and oath:  # 2일 낮 준비 끝 (C-228): 송곳니 굴이 열림
 		run.field_flags[NightMapLogic.READY_FLAG] = true
-	if id == "p_smithy" and oath and run.territory != null:  # 대장간을 이야기가 열었으니 연구 「풀무」도 끝난 것으로 (제련의 앞 연구라 막히지 않게, C-267)
-		run.territory.research.done["bellows"] = true
 	if id == "p_fang":
 		reveal_pending = true
+
+
+## 서장에서 구한 사람 (새 이야기, C-320): 전투를 이기면 이미 합류함 (RunState.win_oath_rescue). 이 밤의 파티에 넣음
+func _mate_joined(named: String, night: NightMapLogic) -> void:
+	var run: RunState = _r()
+	if named == BRAM:
+		bram = "joined"
+	if night != null and mate_id(named) != "":
+		if not night.party_ids.has(mate_id(named)):
+			night.party_ids.append(mate_id(named))
+		night.bram_id = bram_id()
+	if not messages.any(func(line: String) -> bool: return line.begins_with("서장 동안")) and mate_id(named) != "":
+		messages.append("서장 동안 %s 파티 칸과 상관없이 늘 함께 갑니다." % BattleTypes.josa(String(run.hunter(mate_id(named)).name), "은", "는"))
 
 
 ## 장 제목을 띄울 차례면 그 장 번호 (0 = 아님). 부르면 띄운 것으로

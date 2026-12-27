@@ -30,12 +30,12 @@ extends Resource
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
 	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30,
-	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10}  # 마법 재료 10 (C-112, 임시)
+	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10, "realm_mark": 10}  # 마법 재료 10 (C-112, 임시)
 ## 자원 바 묶음 칸 (C-079): 묶음 id → 그 안의 재고 자원 (펼침 목록 줄 순서). 피 · 금화는 칸 하나씩 (펼치지 않음).
 ## 식량 칸 숫자는 음식 인분 + 과일 (C-067), 목록은 먹을 것 (요리 · 빵 · 과일) + 재료. 새 자원은 여기 한 곳에 넣음 (없으면 「그 밖」)
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
 	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"],
-	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
+	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink", "realm_mark"]}
 ## 재료 길잡이 (C-169): 연구 재료 · 마법 재료 → 주 방향 한 글자 (연구 창 · 재료 툴팁 「빛바랜 경전 (남)」). 가공품 (마석 · 마법 잉크)은 없음. 얻는 칸은 연구 창의 빨간 재료를 누르면 지도에 (C-318)
 @export var material_dir: Dictionary = {"beast_sinew": "서", "moon_herb": "서", "shadow_silk": "서", "moon_fang": "서", "ledger_scrap": "동", "alch_oil": "동",
 	"faded_scripture": "남", "soul_ash": "남", "votive_wax": "남", "ore_husk": "북", "mana_ore": "북", "rune_stone": "북"}
@@ -51,7 +51,7 @@ extends Resource
 @export var beat_wait: Dictionary = {"guard": [5, 12], "lodge": [5, 12], "hurt": [10, 25]}
 @export var beat_reach: Dictionary = {"guard": 2, "lodge": 7, "hurt": 3}
 @export var beat_hurt_slow: float = 3.0
-## 감독관의 순시 (C-290): 제자리에 서 있는 시간 (분, 최소 · 최대) · 건물 둘레 한 곳을 보는 시간 (분)
+## 관리인의 순시 (C-290): 제자리에 서 있는 시간 (분, 최소 · 최대) · 건물 둘레 한 곳을 보는 시간 (분)
 @export var inspect_wait: PackedInt32Array = [15, 30]
 @export var inspect_look: int = 4
 ## 노는 건축공이 지을 현장을 다시 보는 간격 (분, C-100). 현장이 생기면 그 순간 알림을 받으므로 이것은 안전장치
@@ -170,7 +170,7 @@ extends Resource
 }
 ## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)
 @export var level_names: Dictionary = {"storehouse": ["창고", "중형 창고", "대형 창고"],  # C-190 · 나머지 C-191 (장식은 레벨 없음)
-	"tax_office": ["징세소", "세무청", "재무관청"],
+	"tax_office": ["장부소", "회계소", "재무관청"],
 	"fishing_hut": ["낚시터", "큰 낚시터", "어장"],
 	"farm": ["농장", "큰 농장", "대농장"],
 	"lumber_yard": ["벌목장", "큰 벌목장", "임업소"],
@@ -218,7 +218,7 @@ extends Resource
 }
 ## 레벨마다 늘어나는 효과 (C-191, 임시 값): 1레벨 값 + 이 값 × (레벨 − 1). 생산 건물은 production_per_level
 @export var level_bonus: Dictionary = {
-	"tax_office": 0.25,  # 세금 배율
+	"tax_office": 0.25,  # 버는 금화 배율
 	"well": 2.0,  # 영지 전체 기분
 	"lord_statue": 2.0,  # 영지 전체 기분
 	"stable": 0.15,  # 마차 이동 시간 −
@@ -291,12 +291,70 @@ extends Resource
 @export var tax_heavy_scale: int = -1
 @export var tax_light_days: int = 3
 @export var tax_light_scale: int = 1
-## 06:00 급료: 칸이 있는 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 감독관 ★당. 웃돈 ×1.5 → 기분 +5
+## 영지 살림 (C-308, 새 이야기 = TerritoryLogic.realm_money): 감찰이 끝난 다음 날 (8일)에 장부소 · 의뢰 게시판이 열리고, 그다음 새벽 (9일)부터 하루치 급료 · 제국 세금
+## 장부소: 일한 영지민 한 명이 만든 것을 판 돈 (하루 금화). 연구 「셈」 +%
+@export var office_gold_per_worker: int = 2
+@export var office_study_bonus: float = 0.25
+## 보통 영지민 한 명의 하루 급료 (숙련공 · 달인은 아래 wage_*) · 「줄인다」면 열에 몇 명이 받나
+@export var wage_common: int = 1
+@export var wage_common_cut_of_ten: int = 7
+## 제국 세금: 영지민 한 명당 하루 금화
+@export var empire_tax_per_resident: int = 1
+## 세금이 밀린 새벽의 의심 · 이틀째에도 밀려 있으면 금화 1을 물건 몇 개로 쳐서 거둬 감 (먹을 것은 안 건드림)
+@export var empire_short_suspicion: int = 3
+@export var empire_seize_after_days: int = 1
+@export var empire_seize_per_gold: int = 3
+@export var empire_seize_res: PackedStringArray = PackedStringArray(["wood", "stone", "plank", "brick", "ore", "steel"])
+## 영지 이름을 올리는 값 (8일 아침 한 번): 영지민 한 명당 금화, 가진 금화의 이 비율까지만
+@export var found_fee_per_resident: int = 3
+@export var found_fee_share: float = 0.5
+@export_subgroup("낮 사건 (C-309, DayScenes)")
+## 새 이야기에서 의심 · 저울에 따라 갑자기 뜨는 사건 창 (3일부터)을 쓸까. 정해진 날의 큰 사건은 그대로
+@export var random_day_windows: bool = false
+## 셋 다 안 나오는 날: 7일 감찰 · 8일 방어전 · 12일 결전
+@export var scene_skip_days: PackedInt32Array = PackedInt32Array([7, 8, 12])
+## 일 내기: 첫날 · 며칠마다 · 시작 · 걸 수 있는 마지막 · 끝 (06:00부터 센 분: 08:00 · 12:00 · 16:00)
+@export var bet_from_day: int = 3
+@export var bet_gap: int = 3
+@export var bet_start: int = 120
+@export var bet_close: int = 360
+@export var bet_end: int = 600
+## 둘 다 빨라지는 몫 · 시간마다 바뀌는 기세 (±)
+@export var bet_zeal: float = 0.1
+@export var bet_wave: float = 0.2
+## 새참: 빨라지는 몫 · 이어지는 분 · 배 · 피로
+@export var bet_snack_speed: float = 0.15
+@export var bet_snack_minutes: int = 180
+@export var bet_snack_satiety: int = 50
+@export var bet_snack_rest: int = 10
+@export var bet_mood: int = 4
+## 이 ★까지만 내기로 오름
+@export var bet_star_max: int = 3
+## 줄어드는 빵: 두 사람이 나타나는 첫날 · 필요한 음식 · 하룻밤 몇 인분 · 며칠 밤 · 발자국 토막 수 · 숨은 곳까지 거리 (칸)
+@export var bread_days: PackedInt32Array = PackedInt32Array([4, 9])
+@export var bread_min_food: int = 6
+@export var bread_take: PackedInt32Array = PackedInt32Array([2, 3])
+@export var bread_nights: int = 3
+@export var bread_parts: int = 3
+@export var bread_near: int = 9
+@export var bread_far: int = 20
+@export var bread_guard_fatigue: int = 25
+@export var bread_scale: int = 2
+@export var bread_send_suspicion: int = 2
+## 동료의 낮: 건물 빠르기 · 옆 사람 솜씨 경험 · 기분
+@export var mate_speed: float = 0.25
+@export var mate_exp: int = 20
+@export var mate_mood: int = 5
+@export_subgroup("")
+## 06:00 급료: 숙련공 ★3 · 달인 ★4 · 장인 ★5 일당 (★4부터 wage_master) · 관리인 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
+@export var wage_skilled: int = 4
+@export var wage_master: int = 6
+## 06:00 급료: 칸이 있는 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
 @export var wage_by_star: Array[int] = [1, 2, 4, 6, 8]
 @export var wage_supervisor_per_star: int = 2
 @export var wage_bonus_mult: float = 1.5
 @export var wage_bonus_mood: int = 5
-## 품삯 지침 (C-205, 금고 창): 「줄인다」 배율 · 기분 (감독관은 충성) · 「웃돈」이 며칠 이어지면 저울 얼마
+## 품삯 지침 (C-205, 금고 창): 「줄인다」 배율 · 기분 (관리인은 충성) · 「웃돈」이 며칠 이어지면 저울 얼마
 @export var wage_cut_mult: float = 0.7
 @export var wage_cut_mood: int = -5
 @export var wage_bonus_days: int = 3
@@ -416,7 +474,7 @@ extends Resource
 
 @export_group("승급 의식 (buildings.md 3장)")
 ## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3] (C-202): residents 어른 영지민 · strong 경계 강적 (5칸 ♛, 서장 잿빛 송곳니는 빼고) · gate 문지기 처치 수 · 나머지는 내는 자원 (임시 값)
-@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 100, "plank": 30, "brick": 30, "strong": 1}, {"residents": 45, "blood": 200, "gold": 300, "steel": 15, "gate": 1}]
+@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 40, "plank": 30, "brick": 30, "strong": 1}, {"residents": 45, "blood": 80, "gold": 300, "steel": 15, "gate": 1}]
 
 @export_group("상점 · 장날 (merchant.md, C-086)")
 ## 상인 방문: 처음 3일이 끝난 뒤 (inspection_day 다음 날부터) 다 지은 건물이 이만큼이면 · 「나중에」면 며칠 뒤 다시
@@ -503,6 +561,10 @@ extends Resource
 @export var smithy_rare_level: int = 8
 
 @export_group("배치 효율 (territory.md 4장)")
+## 새 이야기: 8일에 고르지 않은 관리인이 장날에 찾아오는 날 (C-308)
+@export var market_recruit_day: int = 10
+## 이름 있는 관리인이 맡은 일 (C-308): 카드에 이름과 함께
+@export var sup_titles: Dictionary = {"tax_officer": "장부지기", "cook": "주방장", "blacksmith": "대장장이", "hunter": "사냥꾼", "alchemist": "의사", "wolf_child": "벌목꾼"}
 ## 감독 특수 효과 (C-052): 맞는 건물을 감독하는 동료만. 핀치 세금 +50% · 오스릭 사혈 피 +20% · 리라 고기 ×2 · 마르타 조리 ×2 + 먹은 영지민 기분 +3
 @export var supervise_tax: float = 0.5
 @export var supervise_donation: float = 0.2
@@ -579,6 +641,8 @@ extends Resource
 ## 길드 레벨 = 밤에 데려갈 모험가 수 (영주 포함 최대 5) · 둘 수 있는 모험가 수 (C-195: 숙소 대신) · 대련장
 @export var guild_slots: PackedInt32Array = [2, 3, 4]
 @export var guild_hold: PackedInt32Array = [3, 5, 6]
+## 새 이야기의 밤 파티 칸 (C-308): 길드 없이 (영주 집) · 1 · 2 · 3레벨
+@export var guild_slots_story: PackedInt32Array = [2, 3, 4, 5]
 ## 모험가의 낮 일 (C-195, 임시 C-004): 쉬기 = 사는 집의 잠 회복 × 10 (집이 없으면 영주 집 바닥) · 경비 · 사냥막 일은 피로가 쌓임
 @export var hunter_rest_per_sleep: int = 10
 @export var hunter_rest_floor: int = 30
@@ -640,7 +704,7 @@ extends Resource
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"wood": 15, "plank": 8, "stone": 22, "brick": 4, "gold": 50}, {"plank": 14, "brick": 19, "gold": 120, "steel": 5}],
+	"hunters_guild": [{"plank": 8, "stone": 22, "gold": 50}, {"plank": 14, "brick": 19, "gold": 120}],
 	"hovel": [{"wood": 2, "plank": 2}, {"plank": 2, "brick": 4}],  # 집 4종 (C-188)
 	"house": [{"plank": 3, "brick": 4}, {"plank": 6, "brick": 8, "steel": 1, "gold": 30}],
 	"dormitory": [{"plank": 5, "brick": 4}, {"plank": 8, "brick": 10, "steel": 2, "gold": 40}],
@@ -795,6 +859,13 @@ extends Resource
 ## 나그네가 min~max명 (낮 · 저녁 아무 때나, 근무가 끝날 때까지). 확률을 무엇에 따라 바꿀지는 나중에
 @export var gate_visit_chance: float = 0.06
 @export var gate_visit_min: int = 1
+## 새 이야기 (C-308): 날마다 아침에 정해진 수가 옴 (1일부터, 5일은 피난민 행렬이 따로). 표가 끝난 뒤에는 gate_plan_after명
+## 자애의 길 +1 · 의심이 높거나 얼어붙은 마을 −1. 빈 침대가 없는 만큼은 다음 날로 미룸
+@export var gate_plan: PackedInt32Array = [0, 1, 2, 1, 0, 1, 0, 2, 2, 3, 2, 0]
+@export var gate_plan_after: int = 2
+## 빈 침대가 없어 내일로 미룬 사람은 이만큼까지만 쌓임
+@export var gate_turned_max: int = 4
+@export var gate_plan_why: Dictionary = {2: "소문을 들은", 3: "살 곳을 찾는", 4: "남작령에서 도망쳐 온", 6: "치료소 소문을 들은", 8: "감찰을 통과했다는 소문을 들은", 9: "환자를 데려온", 10: "장날을 보러 온", 11: "눌러살려는"}
 @export var gate_visit_max: int = 2
 ## 지원자는 온 때부터 이 시간까지만 기다림 (벌 없이 떠남, 1일 떠돌이는 안 떠남) · 떠나기 몇 시간 전부터 알릴지 (C-296)
 @export var gate_wait_hours: int = 24
@@ -903,6 +974,10 @@ extends Resource
 @export var crone_sapling: float = 3.0
 ## 설계도 건물: 용광로 철 ×1.5 · 강화 비용 −30% / 피의 분수는 효과 없음 (C-109) / 영주의 연회장 7일마다 기분 +10 · 의심 −10
 @export var furnace_iron: float = 0.5
+## 짝이 되는 건물이 서 있어야 보상으로 나오는 설계도 (C-307): 설계도 → 건물
+@export var blueprint_needs: Dictionary = {"blast_furnace": "smelter"}
+## 피의 분수: 새벽마다 피 (C-307)
+@export var fountain_blood: int = 5
 @export var furnace_enhance_cut: float = 0.3
 @export var feast_every: int = 7
 @export var feast_mood: int = 10
@@ -1241,6 +1316,8 @@ extends Resource
 ## 배고프면 알아서: 포만감이 식사 기준 아래면 하던 일을 마치고 먹으러 감 (먹는 데 N분 + 걷기).
 ## 식사 기준은 영주 지침 (C-116): 처음 값 eat_below, HUD [−][+]로 meal_line_min ~ max, meal_line_step씩
 @export var eat_below: int = 50
+## 포만감이 이 아래면 요리 · 공사 도중에도 멈추고 먹으러 감 (C-307, 진행은 남음)
+@export var eat_now_below: int = 30
 @export var meal_line_min: int = 30
 @export var meal_line_max: int = 80
 @export var meal_line_step: int = 10
@@ -1306,13 +1383,16 @@ extends Resource
 @export var special_dishes: Dictionary = {"sebas_bread": {"name": "세바스의 빵", "satiety": 30, "mood": 2, "mood_text": "세바스의 빵"}}
 ## 좋아하는 음식을 먹으면 기분 +N (하루, C-059 6장)
 @export var favorite_food_mood: int = 3
-## 시작 음식 (C-130): 세바스의 빵 N인분 (영주 집에) + 곡식 N (마차에 실어 온 곡식 자루 = 귀리죽 30인분, 새 식당 목표 30)
+## 시작 음식 (C-130): 세바스의 빵 N인분 (영주 집에) + 곡식 N (마차에 실어 온 곡식 자루 = 귀리죽 30인분)
 @export var start_bread: int = 8
 @export var start_grain: int = 15
 ## 영주 집 빵 칸 (식당 · 빵집이 없을 때 음식이 들어가는 곳, C-063). 넘친 빵은 버림 (임시: 넘침 창 대신, C-004)
 @export var castle_bread_cap: int = 30
-## 목표량 (C-130): 식당 · 빵집마다 「이 건물에 늘 n인분 쌓아 두기」. 새로 지으면 n · [−] [+] 한 번에 · Shift + 누르기
-@export var dish_target_default: int = 30
+## 목표량 (C-130 · C-307): 식당 · 빵집마다 「이 건물에 늘 n인분 쌓아 두기」. 새로 지으면 dish_target_default (「1일치」, 사람이 늘면 같이 늚) ·
+## 하루치 = 사람 수 × dish_day_per_person (적어도 dish_target_min) · [−] [+] 한 번에 · Shift + 누르기
+@export var dish_target_default: String = "day1"
+@export var dish_day_per_person: float = 2.0
+@export var dish_target_min: int = 10
 @export var dish_target_step: int = 5
 @export var dish_target_step_shift: int = 20
 ## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
@@ -1323,8 +1403,6 @@ extends Resource
 @export var skill_star_max: int = 5
 ## 요리 ★3 · 마르타는 가끔 1인분 더 「손이 큼」
 @export var big_hand_chance: float = 0.2
-## 음식이 (음식 + 과일) 영지민 수 아래면 경고 (세바스 한 줄 + 자원 바 노랑)
-@export var food_warn_per_person: float = 1.0
 ## C-027: 1일 낮 장면 — 10:00 「지붕 밑에서 자고 싶어요」 (06:00부터 분) · 기분 「지붕이 생김」 · 14:00 늦게 도착한 지원자
 @export var roof_minute: int = 240
 @export var roof_mood: int = 5

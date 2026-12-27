@@ -28,6 +28,14 @@ const COL_HEAD_H: float = 26.0
 const STEPS: int = 7
 ## 지하실 2레벨 칸이 시작되는 칸
 const GATE_STEP: int = 5
+## 칸 상태 다섯 (C-307): 상태 → [이름, 테두리 · 글 색, 바탕]. 색만으로 나누지 않게 칸마다 ✓ · 막대 · 시간 · 재료 그림 · 🔒도 붙음
+const LOOKS: Dictionary = {
+	"done": ["✓ 완료", MoonTheme.DONE, MoonTheme.DONE_BG],
+	"current": ["▶ 연구 중", MoonTheme.DOING, MoonTheme.BUTTON_ON],
+	"available": ["◆ 지금 가능", Color("f0c75e"), Color("332a1c")],
+	"short": ["✕ 재료 부족", MoonTheme.BLOOD, MoonTheme.PARCH2],
+	"locked": ["🔒 잠김", MoonTheme.INK3, MoonTheme.PARCH2],
+}
 
 var _t: TerritoryLogic
 var selected: String = ""
@@ -36,7 +44,7 @@ var _tree: Control
 var _detail: HBoxContainer
 var _top_box: HBoxContainer
 var _level_label: Label
-## 칸 버튼: id → Button (테스트가 누름) · 칸 안 글: id → [이름 Label, 아래 Label, 그림 Control]
+## 칸 버튼: id → Button (테스트가 누름) · 칸 안 글: id → [이름 Label, 아래 Label, 그림 Control, 모자란 재료 그림 TextureRect, 연구 중 막대 ProgressBar]
 var node_buttons: Dictionary = {}
 var _node_parts: Dictionary = {}
 ## 갈래 이름 칸의 「n / m칸」 · 갈래 위쪽 y · 높이
@@ -226,7 +234,6 @@ func _layout_tree(width: float) -> void:
 		b.position = _node_pos(d.lane, d.lane_row, d.step)
 		b.size = Vector2(_node_w, NODE_H)
 		b.custom_minimum_size = b.size
-		b.tooltip_text = "%s — %s" % [d.display_name, ResearchLogic.opens_text(id)]
 		b.pressed.connect(func() -> void:
 			selected = id
 			rebuild())
@@ -258,7 +265,7 @@ func _node_pos(lane: String, row: int, step: int) -> Vector2:
 	return Vector2(_col_x(step) + (_pitch - _node_w) / 2.0, y)
 
 
-## 칸 안: 왼쪽 그림 (없으면 글자 하나) · 오른쪽 이름 + 아래 한 줄. [이름, 아래 글, 그림] 돌려줌
+## 칸 안: 왼쪽 그림 (없으면 글자 하나) · 오른쪽 이름 + 아래 한 줄 (모자란 재료 그림 + 글) · 맨 아래 연구 중 막대. [이름, 아래 글, 그림, 재료 그림, 막대] 돌려줌
 func _fill_node(parent: Control, tex: Texture2D, glyph: String, title: String, sub: String, sub_color: Color) -> Array:
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -303,8 +310,29 @@ func _fill_node(parent: Control, tex: Texture2D, glyph: String, title: String, s
 	sub_label.clip_text = true
 	sub_label.add_theme_font_size_override("font_size", 11)
 	sub_label.add_theme_color_override("font_color", sub_color)
-	texts.add_child(sub_label)
-	return [name_label, sub_label, pic]
+	sub_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sub_row := HBoxContainer.new()
+	sub_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sub_row.add_theme_constant_override("separation", 3)
+	texts.add_child(sub_row)
+	var lack := TextureRect.new()
+	lack.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lack.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lack.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	lack.custom_minimum_size = Vector2(14, 14)
+	lack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lack.visible = false
+	sub_row.add_child(lack)
+	sub_row.add_child(sub_label)
+	var bar: ProgressBar = _bar(0.0, _node_w - 8.0)
+	bar.add_theme_font_size_override("font_size", 1)  # 글이 없어도 글꼴 높이만큼 커져서
+	bar.custom_minimum_size.y = 4.0
+	bar.position = Vector2(4, NODE_H - 7.0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.visible = false
+	parent.add_child(bar)
+	bar.set_deferred("size", Vector2(_node_w - 8.0, 4.0))
+	return [name_label, sub_label, pic, lack, bar]
 
 
 func _add_label(parent: Control, text: String, rect: Rect2, color: Color, font: int) -> Label:
@@ -330,6 +358,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func close() -> void:
 	closed.emit()
 	queue_free()
+
+
+## 화면에 보이는 상태 (LOOKS): 가능하지만 재료가 모자라면 short
+func look_of(id: String) -> String:
+	var st: String = state_of(id)
+	return "short" if st == "available" and _short_key(ResearchLogic.data(id)) != "" else st
 
 
 ## 칸 상태: done · current · available · locked
@@ -362,37 +396,38 @@ func rebuild() -> void:
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
 		var d: ResearchData = ResearchLogic.data(id)
+		b.tooltip_text = "%s — %s%s" % [d.display_name, ResearchLogic.opens_text(id), "\n모자란 재료: " + _short_of(d) if look_of(id) == "short" else ""]
 		var st: String = state_of(id)
 		var parts: Array = _node_parts[id]
 		var sub: Label = parts[1]
-		var sub_color: Color = MoonTheme.INK3
-		var bg: Color = MoonTheme.PARCH2
-		var border: Color = MoonTheme.LINE
-		var width: int = 1
-		match st:
+		var look: String = look_of(id)
+		var sub_color: Color = LOOKS[look][1]
+		var border: Color = LOOKS[look][1]
+		var bg: Color = LOOKS[look][2]
+		var width: int = 2
+		(parts[3] as TextureRect).visible = look == "short"
+		(parts[4] as ProgressBar).visible = look == "current"
+		match look:
 			"done":
-				sub.text = "완료"
-				sub_color = MoonTheme.DONE
-				bg = MoonTheme.DONE_BG
-				border = MoonTheme.DONE
-				width = 2
+				sub.text = "✓ 완료"
 			"current":
-				sub.text = "연구 중 · %d%%" % int(round(r.progress() * 100.0))
+				sub.text = "%d시간 남음" % r.hours_left()
 				sub_color = Color("c9b4ff")
-				bg = MoonTheme.BUTTON_ON
-				border = MoonTheme.DOING
 				width = 3
+				(parts[4] as ProgressBar).value = r.progress()
 			"available":
-				var short: String = _short_of(d)
-				sub.text = short if short != "" else "가능 · %d시간" % d.hours
-				sub_color = MoonTheme.BLOOD_HI if short != "" else MoonTheme.DONE
-				bg = MoonTheme.BUTTON
-				border = Color(MoonTheme.DONE, 0.85) if short == "" else MoonTheme.BUTTON_EDGE
-				width = 2
+				sub.text = "가능 · %d시간" % d.hours
+			"short":
+				var key: String = _short_key(d)
+				(parts[3] as TextureRect).texture = BuildingPanel.res_icon(key)
+				sub.text = "%d/%d 부족" % [_t.amount_of(key), int(d.cost[key])]
+				sub_color = MoonTheme.BLOOD_HI
 			_:
-				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "%d시간" % d.hours)
-		if id == selected:
-			border = MoonTheme.BLOOD_HI
+				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
+				border = MoonTheme.LINE
+				width = 1
+		if id == selected:  # 고른 칸: 상태 색 (금 · 빨강)과 안 헷갈리게 흰 달빛 테두리
+			border = MoonTheme.SILVER_HI
 			width = 3
 		sub.add_theme_color_override("font_color", sub_color)
 		(parts[0] as Label).add_theme_color_override("font_color", MoonTheme.INK if st != "locked" else MoonTheme.INK3)
@@ -411,11 +446,11 @@ func _rebuild_top() -> void:
 	var r: ResearchLogic = _t.research
 	for c in _top_box.get_children():
 		c.queue_free()
-	for entry: Array in [[MoonTheme.DONE, "완료"], [MoonTheme.DOING, "연구 중"], [Color(MoonTheme.DONE, 0.85), "지금 가능"], [MoonTheme.INK3, "🔒 잠김"]]:
+	for look: String in LOOKS:
 		var l := Label.new()
-		l.text = "■ " + String(entry[1])
+		l.text = String(LOOKS[look][0])
 		l.add_theme_font_size_override("font_size", 12)
-		l.add_theme_color_override("font_color", entry[0] as Color)
+		l.add_theme_color_override("font_color", LOOKS[look][1] as Color)
 		_top_box.add_child(l)
 	if r.current != "":
 		var now := Label.new()
@@ -449,14 +484,18 @@ func _rebuild_top() -> void:
 	_top_box.add_child(mats)
 
 
-## 모자란 첫 재료 「짐승 힘줄 1/3」 ("" = 다 있음)
-func _short_of(d: ResearchData) -> String:
+## 모자란 첫 재료 ("" = 다 있음)
+func _short_key(d: ResearchData) -> String:
 	for key: String in d.cost:
-		var have: int = _t.amount_of(key)
-		var want: int = int(d.cost[key])
-		if have < want:
-			return "%s %d/%d" % [_t.material_label(key), have, want]
+		if _t.amount_of(key) < int(d.cost[key]):
+			return key
 	return ""
+
+
+## 「짐승 힘줄 1/3」 ("" = 다 있음)
+func _short_of(d: ResearchData) -> String:
+	var key: String = _short_key(d)
+	return "%s %d/%d" % [_t.material_label(key), _t.amount_of(key), int(d.cost[key])] if key != "" else ""
 
 
 func _rebuild_detail() -> void:
@@ -518,7 +557,7 @@ func _rebuild_detail() -> void:
 	for key: String in d.cost:
 		var have: int = _t.amount_of(key)
 		var want: int = int(d.cost[key])
-		var line: String = "%s %d / %d" % [_t.material_label(key), have, want]
+		var line: String = "%s %d / %d" % [_t.material_label(key), have, want] + (" · 밤의 강적에게서" if key == "realm_mark" else "")
 		if paid:
 			mats.append([line, MoonTheme.INK3])
 		elif have >= want:
@@ -526,6 +565,21 @@ func _rebuild_detail() -> void:
 		else:
 			mats.append(_short_line(key, line, want))
 	_column("재료", mats)
+	var offer: Dictionary = r.swap_offer(_t, selected) if state_of(selected) in ["short", "available"] else {}
+	if not offer.is_empty():  # 다른 방향 재료 2 → 모자란 재료 1 (C-320)
+		var swap := Button.new()
+		swap.name = "ResearchSwap"
+		swap.text = "%s\n바꿔서 %s 1" % [TerritoryLogic.cost_text(offer.pay), TerritoryLogic.resource_name(String(offer.want))]
+		swap.tooltip_text = "다른 방향의 재료 %d개를 모자란 재료 하나로 바꿉니다" % ResearchLogic.SWAP_COST
+		swap.focus_mode = Control.FOCUS_NONE
+		swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		MoonTheme.style_button(swap)
+		swap.add_theme_font_size_override("font_size", 12)
+		swap.pressed.connect(func() -> void:
+			if _t.research.swap(_t, selected):
+				changed.emit()
+				rebuild())
+		_detail.add_child(swap)
 	_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -612,7 +666,7 @@ func _column(label: String, lines: Array) -> void:
 		col.add_child(text)
 
 
-func _bar(ratio: float, width: float) -> Control:
+func _bar(ratio: float, width: float) -> ProgressBar:
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(width, 10)
 	bar.size = Vector2(width, 10)

@@ -117,7 +117,7 @@ func _test_hunters() -> void:
 	var sup_before: int = run.sup_list.size()
 	var report: Array[String] = []
 	run._take_arrivals(report)
-	_check(run.sup_list.size() == sup_before + 1 and run.hunter_list.size() == 3, "도착 예정이던 모험가는 감독관으로 들어옴")
+	_check(run.sup_list.size() == sup_before + 1 and run.hunter_list.size() == 3, "도착 예정이던 모험가는 관리인으로 들어옴")
 	run.stories.note_victory(run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id)))
 	_check(run.stories.wins_of("h_sera") == 1 and not run.stories.wins.has(""), "함께 이긴 횟수는 이름 있는 동료만 셈")
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)

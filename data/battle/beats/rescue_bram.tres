@@ -1,0 +1,169 @@
+[gd_resource type="Resource" script_class="DarkBeats" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_beats.gd" id="1_q0v8w"]
+
+[resource]
+script = ExtResource("1_q0v8w")
+id = "rescue_bram"
+rows = Array[Dictionary]([{
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "가까이 오지 마시오. 거기 덫이 있소. …거기도.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…나 걸렸는데.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "사흘 만에 하나 잡았군.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "사냥꾼이 늑대 떼에 몰렸어요. 불 밖으로 나온 놈부터 낚아채세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("wolf:600:170", "wolf:620:330"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("wolf:700:200", "wolf:720:300"),
+"at": 4.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "hint",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray("540:300:camp"),
+"at": 0.0,
+"do": "free",
+"text": "",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "개도, 같이 다니던 사람도 저놈이 물어 갔소. 그래서 혼자 왔소. 더 잃을 게 없게.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "다시는 혼자 숲에 두지 않겠다.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…사람이 아니시군.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그래서?",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "다행이오. 사람은 저놈한테 다 졌소.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "oath",
+"text": "끌어서 선을 그으면, 선에 닿은 어둠 속 적을 한 번에 벱니다",
+"when": "after",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray("ally_floor=0.3"),
+"at": 0.0,
+"do": "rule",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("wolf:455:165", "wolf:440:245", "wolf:455:325"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "learn",
+"text": "{칸}번을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요",
+"when": "after",
+"who": "dh_stroke"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "둘 이상 베면 피도 차요. 불 곁의 적은 어둠으로 나왔을 때 그으세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ally_floor=0"),
+"at": 0.8,
+"do": "rule",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "저 너머 굴이 놈의 집이오. 무리를 부르는 놈이라, 혼자선 못 이겨요.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "셋이면?",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…안 해 봤소.",
+"when": "after",
+"who": "브람"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "end",
+"text": "",
+"when": "after",
+"who": ""
+}])

@@ -41,6 +41,8 @@ var haste: float = 0.0
 var talent: String = ""
 var talent_star: int = 1
 var talent_cd: float = 0.0
+## 동료의 낮 (C-309): 이 전투에서 재주를 처음 쓴 뒤 대기 없이 한 번 더
+var encore: bool = false
 var traps_left: int = 0
 ## 향 피우기 대기 (엘린은 재주가 둘이라 따로)
 var incense_cd: float = 0.0

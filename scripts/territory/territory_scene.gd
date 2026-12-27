@@ -164,7 +164,7 @@ var _day_done: bool = false
 var _castle_selected: bool = false
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var _selected_ruin: String = ""
-## 오른쪽 창: "" 없음 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 감독관 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249) / "sup:<id>" 감독관 상태창 (C-276)
+## 오른쪽 창: "" 없음 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 관리인 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249) / "sup:<id>" 관리인 상태창 (C-276)
 ## / "ghoul:<id>" 구울 / "prison" 지하 감옥 / "oath" 피의 서약 (screens.md ⑮)
 var _side_view: String = ""
 ## 영지민 관리창 (C-107): _side_view == "residents"일 때 보임. 거르기는 아래 _resident_filter
@@ -317,7 +317,7 @@ func _update_chatter(delta: float) -> void:
 	_pops = _pops.filter(func(pop: Dictionary) -> bool: return pop.left > 0.0)
 	for b in _bubbles:
 		b.left -= delta
-	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and not _t.book.by_id(int(b.pid)).is_empty())
+	_bubbles = _bubbles.filter(func(b: Dictionary) -> bool: return b.left > 0.0 and (b.has("key") or not _t.book.by_id(int(b.pid)).is_empty()))
 	var asleep: bool = _t.minute >= _t.work_end() and not _t.life.evening()  # 근무가 끝나 모두 잠 (C-068)
 	var running: bool = chatter_on and not _day_done and not asleep and not _to_dawn and _speed > 0 and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not _guide.holds_clock()
 	if not running:
@@ -331,6 +331,11 @@ func _update_chatter(delta: float) -> void:
 	if _chatter_wait > 0.0 or _bubbles.size() >= CHATTER_MAX:
 		return
 	_chatter_wait = CHATTER_GAP
+	if _chatter_rng.randf() < 0.35:  # 낮 사건에 낀 사람의 말 (C-309)
+		var scene_said: Dictionary = _t.day_scenes.say()
+		if not scene_said.is_empty() and not _bubbles.any(func(b: Dictionary) -> bool: return String(b.get("key", "p:%d" % int(b.pid))) == String(scene_said.key)):
+			_bubbles.append({"pid": -1, "key": scene_said.key, "text": scene_said.text, "left": CHATTER_SECONDS})
+			return
 	if _chatter == null or _chatter._t.get_ref() != _t:
 		_chatter = ChatterLogic.new(_t)
 	var said: Dictionary = _chatter.pick(_chatter_rng, _bubbles.map(func(b: Dictionary) -> int: return int(b.pid)))
@@ -566,11 +571,11 @@ func _person_tip(who: String) -> String:
 			return "" if p.is_empty() else "%s · %s\n%s" % [p.name, _t.book.years_text(p), _t.hunger_tip(p)]
 		"k":
 			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
-		"c":  # 감독관 (C-276)
+		"c":  # 관리인 (C-276)
 			if not _t.companions.has(id):
 				return ""
 			var place: Dictionary = _t.assigned_building(id)
-			return "%s (감독관)\n%s" % [_t.companion_name(id), "💤 쉬는 중" if place.is_empty() else "👁 감독: " + _t.home_name(place)]
+			return "%s (관리인)\n%s" % [_t.companion_name(id), "💤 쉬는 중" if place.is_empty() else "👁 감독: " + _t.home_name(place)]
 		"h":  # 이름 있는 동료 (C-230): 이름 · 낮 일
 			var h: Dictionary = _run.hunter(id) if _run != null else {}
 			return "" if h.is_empty() else "%s\n%s" % [h.name, _hunter_doing_text(id)]
@@ -581,6 +586,8 @@ func _person_tip(who: String) -> String:
 func _hunter_doing_text(id: String) -> String:
 	if _run.injury_days.has(id):
 		return "다쳐서 쉬는 중"
+	if _t.day_scenes.mate_uid(id) != 0:  # 동료의 낮 (C-309)
+		return "%s에서 %s" % [TerritoryLogic.building_data(_t.by_uid(_t.day_scenes.mate_uid(id)).id).display_name, String(_t.day_scenes.mate_info().act)]
 	return {"rest": "쉬는 중 (마을을 돌아다님)", "train": "대련 중", "guard": "갈림길 경비", "lodge": "사냥막 일"}.get(_run.duty_of(id), "쉬는 중")
 
 
@@ -973,12 +980,15 @@ func _unlock_check() -> void:
 	var fresh: Array[String] = _run.sync_unlocks() if _run != null else _t.unlocks.check(_t)
 	var names: Array[String] = []
 	var sebas: String = ""
+	var plans: Array[String] = []  # 설계도로 열린 건물 (C-307)
 	while not _t.unlocks.announce.is_empty():
 		var a: Dictionary = _t.unlocks.announce.pop_front()
 		if String(a.key).begins_with("research:"):  # 연구로 연 건물은 아래 「연구 끝」 줄이 대신 (C-154)
 			continue
 		for id: String in a.ids:
 			names.append(TerritoryLogic.building_data(id).display_name)
+			if String(a.key).begins_with(BuildUnlocks.BLUEPRINT_KEY):
+				plans.append(id)
 		if String(a.sebas) != "":
 			sebas = String(a.sebas)
 	if not names.is_empty():
@@ -989,6 +999,8 @@ func _unlock_check() -> void:
 		var research_id: String = _t.research.announce.pop_front()
 		_prompt.text = ResearchLogic.finish_line(research_id)
 		_show_done_card(research_id)
+	if not plans.is_empty():
+		_show_plan_card(plans)
 	if sebas != "" and GameState.guide_is_on():
 		(_unlock_bubble.get_child(0) as Label).text = "세바스: " + sebas
 		_unlock_bubble.visible = true
@@ -997,28 +1009,44 @@ func _unlock_check() -> void:
 		_refresh()
 
 
-## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐. 농사면 이제 할 수 있는 일까지
+## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐.
 const DONE_CARD_SECONDS: float = 9.0
 
 func _show_done_card(research_id: String) -> void:
+	_show_card("ResearchDone", 96.0, "✔ 「%s」 연구가 끝났습니다\n%s" % [ResearchLogic.data(research_id).display_name,
+		ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "누르면 닫힘")
+
+
+## 새 설계도 알림 (C-307): 누르면 짓기 목록에서 그 건물이 있는 칸이 열림
+func _show_plan_card(ids: Array[String]) -> void:
+	var names: Array = ids.map(func(id: String) -> String: return "「%s」" % TerritoryLogic.building_data(id).display_name)
+	_show_card("PlanCard", 172.0, "새 설계도: %s\n누르면 짓기 목록이 열립니다" % " · ".join(names), "짓기 목록 열기", func() -> void:
+		_hud.close_popup()
+		_tabs.show_building(ids[-1]))
+
+
+## 화면 위 가운데 큰 알림 한 장. 같은 이름의 앞 알림은 치움
+func _show_card(card_name: String, top: float, text: String, tip: String, on_press: Callable = Callable()) -> void:
 	if _ui_root == null:
 		return
-	var old: Node = _ui_root.get_node_or_null("ResearchDone")
+	var old: Node = _ui_root.get_node_or_null(card_name)
 	if old != null:
-		old.name = "ResearchDoneOld"
+		old.name = card_name + "Old"
 		old.queue_free()
 	var card := Button.new()
-	card.name = "ResearchDone"
+	card.name = card_name
 	card.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(card, CozyTheme.LEMON, 12.0)
 	card.add_theme_font_size_override("font_size", 18)
-	card.text = "✔ 「%s」 연구가 끝났습니다\n%s" % [ResearchLogic.data(research_id).display_name,
-		"이제 농장을 지을 수 있어요. (아래 「먹거리」 → 농장)" if research_id == "farming" else ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"]
-	card.tooltip_text = "누르면 닫힘"
-	card.pressed.connect(card.queue_free)
+	card.text = text
+	card.tooltip_text = tip
+	card.pressed.connect(func() -> void:
+		card.queue_free()
+		if on_press.is_valid():
+			on_press.call())
 	_ui_root.add_child(card)
 	card.reset_size()
-	card.position = Vector2((get_viewport_rect().size.x - card.size.x) / 2.0, 96.0)
+	card.position = Vector2((get_viewport_rect().size.x - card.size.x) / 2.0, top)
 	card.pivot_offset = card.size / 2.0
 	var tw: Tween = card.create_tween()
 	tw.tween_property(card, "scale", Vector2.ONE, 0.35).from(Vector2(0.6, 0.6)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -1368,7 +1396,7 @@ func _open_residents(filter: String) -> void:
 	_open_people("residents")
 
 
-## 사람 큰 창 (C-238): 여는 길 하나. tab "residents" 영지민 · "hunter" 동료 · "sup" 감독관, id가 있으면 그 사람을 고른 채.
+## 사람 큰 창 (C-238): 여는 길 하나. tab "residents" 영지민 · "hunter" 동료 · "sup" 관리인, id가 있으면 그 사람을 고른 채.
 ## 열리면 영주 메뉴 창 · 상태창은 닫힘 (창이 겹치지 않게)
 func _open_people(tab: String, id: String = "") -> void:
 	if _lord_menu.window.visible or _lord_menu.status.visible:
@@ -1547,6 +1575,7 @@ func _set_mode(mode: Mode, build_id: String = "") -> void:
 			_prompt.text = ""  # C-115: 철거 안내 글 없음 (커서 아래 밝은 칸 · 확인 창 · 결과 한 줄만)
 		Mode.SELECT:
 			_prompt.text = ""  # 선택 도구는 안내 없음 (C-006: 도구를 고르거나 막혔을 때만)
+	_grid.tool_look()
 	_refresh()
 
 
@@ -2461,7 +2490,7 @@ func open_journal(start: String = "") -> void:
 
 ## 밤의 땅 지도 (C-222): 시계 상자의 「지도 (M)」. 보기만 — 이동은 18:00 뒤 갈림길로 나가서
 func open_day_map() -> void:
-	if _windows_up() or _leaving or _report_box.visible or _run == null or not _run.day_map_open():
+	if _windows_up() or is_instance_valid(_day_map) or _leaving or _report_box.visible or _run == null or not _run.day_map_open():
 		return
 	_hud.close_popup()
 	_add_day_map(30)
@@ -2518,6 +2547,8 @@ func _open_quest_reward() -> void:
 
 
 ## 할 일 상자 (C-208): 고정한 서브 (최대 3, 누르면 일지 창 그 서브)
+var _wanted_at: int = -1
+
 func _add_quest_lines(box: VBoxContainer) -> void:
 	var q: QuestLog = _run.quests
 	for id: String in q.pinned_ids():
@@ -2529,7 +2560,24 @@ func _add_quest_lines(box: VBoxContainer) -> void:
 		var right: String = String(i.progress)
 		if right == "" and not steps.is_empty():
 			right = "보기 ›"
+		if id == "sq_refugees" and _t.audit.result.is_empty():  # C-308: 무엇을 하라는 말인지 보이게, 누르면 그 사람들
+			if _t.day == _t.rules.audit_day and not _t.audit.wanted_seen().is_empty():
+				continue  # 7일 아침에는 위의 붉은 줄이 대신
+			todo_row(box, "SideTodo_" + id, "쫓기는 피난민 %d명 숨기기" % _t.audit.wanted_people().size(), "감찰 전", CozyTheme.GRAPE, show_wanted, "%d일 감찰관의 수색 명단에 이름이 있는 사람들입니다. 그날 밤 근무나 채집을 시키거나 지하 창고에 숨기면 됩니다.\n누르면 그 사람들을 봅니다" % _t.rules.audit_day)
+			continue
 		todo_row(box, "SideTodo_" + id, String(i.title), right, CozyTheme.GRAPE, open_journal.bind(id), tip)
+
+
+## 쫓기는 피난민들을 하나씩 보여 줌 (C-308): 누를 때마다 다음 사람. 그 사람 창이 열림
+func show_wanted() -> void:
+	var list: Array[Dictionary] = _t.audit.wanted_people()
+	if list.is_empty():
+		return
+	_wanted_at = (_wanted_at + 1) % list.size()
+	_log("쫓기는 피난민: " + ", ".join(list.map(func(p: Dictionary) -> String: return "%s (%s)" % [p.name, "숨음" if _t.audit.hidden_from_audit(p) else "눈에 띔"])))
+	var home: int = int(list[_wanted_at].home)
+	_grid.focus_cell(_t.logistics.door(home if home != 0 else Logistics.CASTLE))
+	_select_person("p:%d" % int(list[_wanted_at].id))
 
 
 ## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
@@ -2918,7 +2966,11 @@ func _show_portal_pick() -> void:
 	_hud.close_popup()
 	var level: int = _run.portal_level()
 	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 3) - 1]
-	var notes: Array = ["출전 위치는 갈림길에서 고르십시오.", "밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다] → 다른 열린 거점으로 (0분 · 전투 없음)" % hops]
+	var notes: Array = ["출전 위치는 갈림길의 「출발 준비」에서 고르십시오."]
+	if hops > 0:
+		notes.append("밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다]로 다른 열린 거점에 갑니다 (0분 · 전투 없음)" % hops)
+	else:
+		notes.append("밤에 거점끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
 	ConfirmBox.ask(_t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 
 
@@ -3193,7 +3245,7 @@ func _on_warning(w: Dictionary) -> void:
 			_open_residents(String(target.filter))
 		"resident":
 			_open_view("resident:%d" % int(target.id))
-		"view":  # 갈증 혈족 → 큰 창 감독관 탭 (C-015 · C-238)
+		"view":  # 갈증 혈족 → 큰 창 관리인 탭 (C-015 · C-238)
 			if String(target.view) == "companions":
 				_open_people("sup")
 			else:
@@ -3256,13 +3308,11 @@ func _refresh_todos() -> void:
 	if _t.day == _t.rules.audit_day and _t.audit.result.is_empty() and not _day_done:
 		wanted = _t.audit.wanted_seen()
 	if not wanted.is_empty():  # 7일 아침 (C-137): 감찰관 눈에 띌 수색 명단
-		var row: Button = todo_row(_todo_box, "WantedTodo", "수색 명단 %d명" % wanted.size(), "", CozyTheme.ROSE, Callable(), "수색 명단에 오른 영지민이 감찰관 눈에 띄어요 (한 명당 −4점)")
-		todo_button(row, "WantedSee", "보기", func() -> void:
-			_grid.focus_cell(_t.logistics.door(int(wanted[0].home)) if int(wanted[0].home) != 0 else _t.logistics.door(Logistics.CASTLE))
-			_log("감찰관 눈에 띌 수색 명단: " + ", ".join(wanted.map(func(p: Dictionary) -> String: return String(p.name)))))
+		var row: Button = todo_row(_todo_box, "WantedTodo", "쫓기는 피난민 %d명 숨기기" % wanted.size(), "", CozyTheme.ROSE, show_wanted, "정화령에 쫓기는 피난민입니다. 감찰관의 수색 명단에 이름이 있어 눈에 띄면 한 명마다 마을 점수가 4점 깎입니다.\n밤 근무나 채집을 시키거나 지하 창고에 숨기면 됩니다. 누르면 그 사람들을 봅니다")
 		todo_button(row, "WantedHide", "숨기기", func() -> void:
 			_log(_t.audit.hide_wanted())
 			_refresh()).tooltip_text = "지하 창고에 숨긴다: 오늘 감찰관 눈에 안 띔 (밤 근무 · 채집 칸에 둬도 안 보여요)"
+	DaySceneUi.todos(self, _todo_box)  # 낮 사건 (C-309)
 	if _t.reasons.road_todo() != "":  # 큰길 봉쇄 (C-138)
 		todo_row(_todo_box, "RoadTodo", "막힌 큰길 열기", "", CozyTheme.ROSE, open_journal, _t.reasons.road_todo())
 	if quests != null and not _day_done:  # 고정한 서브 최대 3 (C-141)
@@ -3447,6 +3497,9 @@ func _refresh_side() -> void:
 	if _side_view.begins_with("resident:"):
 		_resident_view(int(_side_view.get_slice(":", 1)))
 		return
+	if _side_view == "hider":  # 숨어 살던 사람 (C-309)
+		DaySceneUi.hider_view(self)
+		return
 	if _side_view.begins_with("hunter:"):
 		HunterSide.build(self, _side_view.substr(7))
 		return
@@ -3626,7 +3679,7 @@ func _building_extras(b: Dictionary) -> void:
 
 ## 맞는 동료가 감독할 때 특수 효과 (C-052, 툴팁)
 const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하루 1번 +1 더", "hunter": "고기 ×2 · 다음 밤 사냥 핀 +1",
-	"tax_officer": "세금 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "사혈 피 +20% · 하급 회복약 하루 1개",
+	"tax_officer": "장부소 금화 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "사혈 피 +20% · 하급 회복약 하루 1개",
 	"wolf_child": "반경 안 묘목 자람 ×2"}
 
 
@@ -3994,6 +4047,24 @@ func _dish_section(b: Dictionary) -> void:
 		if text.strip_edges().is_valid_int():
 			k.set_target(b, int(text.strip_edges()))
 		_refresh())
+	var quick := HBoxContainer.new()  # 목표 단추 (C-307): 1일치 · 2일치는 사람 수를, 최대는 보관 상한을 따라 저절로 늚
+	quick.name = "TargetModes"
+	quick.add_theme_constant_override("separation", 4)
+	for mode: String in Kitchen.TARGET_MODES:
+		var pick := Button.new()
+		pick.name = "Target_" + mode
+		pick.text = String(Kitchen.TARGET_MODES[mode])
+		pick.toggle_mode = true
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.add_theme_font_size_override("font_size", 12)
+		pick.set_pressed_no_signal(k.target_mode(b) == mode)
+		pick.tooltip_text = "보관 상한까지 채움 (지금 %d인분). 건물을 올리면 같이 늘어남" % k.cap(b) if mode == "max" else "영지민 %d명의 %s. 사람이 늘면 목표도 같이 늘어남" % [_t.book.people.size(), pick.text]
+		pick.pressed.connect(func() -> void:
+			k.set_target_mode(b, mode)
+			_refresh())
+		quick.add_child(pick)
+	_side.add_child(quick)
 	if k.target(b) == 0:  # 0: 「목표」 줄이 깜빡
 		var blink: Tween = row.create_tween().set_loops()
 		blink.tween_property(row, "modulate:a", 0.35, 0.45)
@@ -4099,18 +4170,39 @@ func _view_button(text: String, view: String) -> void:
 	_side.add_child(button)
 
 
+## 낮 사건 자리를 눌렀나 (C-309): 발자국 끝 (한 칸 둘레) → 다음 토막 · 숨어 살던 사람 → 창
+func press_day_scene(cell: Vector2i, who: String) -> bool:
+	if _mode != Mode.SELECT or _day_done or who != "" and who != "hider":
+		return false
+	var d: DayScenes = _t.day_scenes
+	if who == "hider":
+		_open_view("hider")
+		return true
+	var end: Vector2i = d.trail_end()
+	if end.x < 0 or maxi(absi(cell.x - end.x), absi(cell.y - end.y)) > 1:
+		return false
+	var text: String = d.follow()
+	_log(text)
+	_prompt.text = text
+	if bool(d.bread.found):
+		_open_view("hider")
+	else:
+		_refresh()
+	return true
+
+
 ## 지도의 동그라미를 눌렀을 때 ("p:<id>" 영지민 · "g:<id>" 구울)
 func _select_person(key: String) -> void:
 	_selected_uid = 0
 	_castle_selected = false
 	_selected_ruin = ""
-	if key.begins_with("h:") or key.begins_with("c:"):  # 동료 (C-249) · 감독관 (C-276) → 영지민과 같은 오른쪽 상태창
+	if key.begins_with("h:") or key.begins_with("c:"):  # 동료 (C-249) · 관리인 (C-276) → 영지민과 같은 오른쪽 상태창
 		if _lord_menu.window.visible or _lord_menu.status.visible:
 			_lord_menu.close()
 		_side_view = ("hunter:" if key.begins_with("h:") else "sup:") + key.substr(2)
 		_refresh()
 		return
-	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 큰 창 감독관 탭 (혈족 기분, C-014)
+	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 큰 창 관리인 탭 (혈족 기분, C-014)
 		_open_people("sup", key.substr(2))
 		return
 	_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
@@ -4333,6 +4425,7 @@ func _resident_view(id: int) -> void:
 			["피로", int(p.fatigue), false, "피로도 %d / 100 (높을수록 나쁨)" % int(p.fatigue), "fatigue"], ["혈액량", int(p.blood_vol), true, "혈액량 %d / 100" % int(p.blood_vol), "blood_vol"]]:
 		stats.append([stat[0], stat[1], stat[2], stat[3], "BarStage_" + String(stat[4]), ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()])
 	side_bars(stats)
+	DaySceneUi.bet_section(self, p)  # 일 내기 (C-309)
 	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥ 같은 집에 (C-031 ①)
 	var actions := HFlowContainer.new()
 	var life: VillageLife = _t.life
@@ -4405,7 +4498,7 @@ func _resident_work_tab(p: Dictionary) -> void:
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 10)
 	# 일터 = 건물 칸 (residents.md 7-1, C-052): 일은 그 건물이 정함
-	_pick_row(grid, "일터", "JobPick", _workplace_items(p), int(p.work_pref), func(uid: Variant) -> void: book.seat(p, int(uid)))
+	_pick_row(grid, "일터", "JobPick", _workplace_items(p), int(p.work_pref), func(uid: Variant) -> void: book.seat_by_hand(p, int(uid)))
 	if int(p.get("work_pref", 0)) != 0:  # 일터에서 빼기 (C-116): 칸을 비우고 노는 영지민으로
 		grid.add_child(Control.new())
 		var unseat := Button.new()
@@ -5829,6 +5922,7 @@ class GridView extends Control:
 				pick_hover = pick
 				if scene._mode == Mode.MOVE:
 					scene._prompt.text = scene._move_prompt(cell)
+				tool_look()
 				queue_redraw()
 			return
 		var click := event as InputEventMouseButton
@@ -5881,6 +5975,9 @@ class GridView extends Control:
 			var cell: Vector2i = screen_to_cell(click.position)
 			# 보이는 사람이 먼저 (C-276): 건물 앞에서 일하는 사람도. 안내 고리가 가리키는 곳은 건물이 먼저
 			var who: String = "" if _guide_points(global_position + click.position) else person_pick(click.position)
+			if scene.press_day_scene(cell, who):  # 발자국 끝 · 숨어 살던 사람 (C-309)
+				accept_event()
+				return
 			if who != "":
 				scene._select_person(who)
 				accept_event()
@@ -5959,6 +6056,48 @@ class GridView extends Control:
 		if not t.ground(cell) in ["F", "R"]:
 			return cell_rect(Vector2(cell), Vector2.ONE)
 		return cell_rect(Vector2(cell.x - posmod(cell.x, 2), cell.y - posmod(cell.y, 2)), Vector2(2, 2))
+
+	## 쥔 도구와 가리키는 칸에 맞는 마우스 모양 (C-308)
+	func tool_look() -> void:
+		ToolCursor.setup()
+		var t: TerritoryLogic = scene._t
+		var at: Vector2i = scene._hover
+		var shape: Control.CursorShape = Control.CURSOR_ARROW
+		match scene._mode:
+			Mode.BUILD:
+				shape = ToolCursor.HAMMER if t.place_block_reason(scene._build_id, at) == "" else ToolCursor.NO
+			Mode.MOVE:
+				shape = ToolCursor.HAMMER if t.move_block_reason(scene._move_uid, at) == "" else ToolCursor.NO
+			Mode.ROAD:
+				shape = ToolCursor.SHOVEL if scene._box_from.x >= 0 or String(t.road_preview([at] as Array[Vector2i], TerritoryTabs.road_kind).get(at, "blocked")) != "blocked" else ToolCursor.NO
+			Mode.DEMOLISH:
+				var aim: Vector2i = pick_hover if pick_hover.x >= 0 else at
+				shape = ToolCursor.PICK if scene._box_from.x >= 0 or t.ground(aim) in ["F", "R"] or not t.building_at(aim).is_empty() or not t.ruin_at(aim).is_empty() or t.road_kind(aim) != "" else ToolCursor.NO
+		mouse_default_cursor_shape = shape
+
+	## 철거로 끄는 동안 (C-308): 붉은 점선 네모 + 고른 수. 시작 칸이 이미 치울 곳이면 취소라 회색
+	func _draw_clear_box(t: TerritoryLogic) -> void:
+		var from: Vector2i = scene._box_from
+		if from == scene._hover or scene._hover.x < 0:
+			return
+		var cancel: bool = not t.clear_job_at(from).is_empty()
+		var box: Rect2i = box_rect(from, scene._hover)
+		var r: Rect2 = cell_rect(Vector2(box.position), Vector2(box.size))
+		var color := Color(1.0, 0.3, 0.28) if not cancel else Color(0.85, 0.85, 0.85)
+		draw_rect(r, Color(color, 0.16))
+		for side: Array in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end], [r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]:
+			draw_dashed_line(side[0], side[1], color, 3.0, 9.0)
+		var n: Dictionary = t.count_clear_box(from, scene._hover, cancel)
+		var parts: PackedStringArray = []
+		for entry: Array in [["F", "나무"], ["R", "돌"], ["ruin", "잔해"]]:
+			if int(n.get(entry[0], 0)) > 0:
+				parts.append("%s %d" % [entry[1], int(n[entry[0]])])
+		var text: String = ("취소: " if cancel else "") + (", ".join(parts) if not parts.is_empty() else "치울 것 없음")
+		var font: Font = ThemeDB.fallback_font
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0
+		var tag := Rect2(Vector2(clampf(r.get_center().x - w / 2.0, 4.0, maxf(size.x - w - 4.0, 4.0)), maxf(r.position.y - 30.0, 60.0)), Vector2(w, 24))
+		draw_rect(tag, Color(0.12, 0.06, 0.06, 0.88))
+		draw_string(font, tag.position + Vector2(7, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9cf"))
 
 	## 철거 도구가 고르는 칸 (C-234): 누른 칸에 치울 것 · 건물이 없으면 그 자리를 덮은 맨 앞 나무 · 돌 그림 (투명한 곳은 통과)
 	func demolish_pick(pos: Vector2) -> Vector2i:
@@ -6369,6 +6508,8 @@ class GridView extends Control:
 				draw_rect(cell_rect(Vector2(rr.position), Vector2(rr.size)), Color(1.0, 0.6, 0.4, 0.35))
 			elif t.ground(aim) in ["F", "R"]:
 				draw_rect(thing_rect(t, aim), Color(0.55, 1.0, 0.45, 0.45) if t.ground(aim) == "F" else Color(1.0, 0.85, 0.45, 0.45))
+		if scene._mode == Mode.DEMOLISH and scene._box_from.x >= 0:
+			_draw_clear_box(t)
 		# 5-2. 도로 줄 그림자 (C-040 · C-089)
 		if scene._mode == Mode.ROAD and scene._hover.x >= 0:
 			_draw_road_preview(t)
@@ -6642,6 +6783,8 @@ class PeopleLayer extends Control:
 			_mark_body(String(row.key), foot, cs)
 			return
 		_person(tex, foot, cs, Color.WHITE, move.at, move.flip, move.look, _walk_frame(move, salt), String(row.key))
+		if scene._t.day_scenes.mate_uid(String(row.hunter.id)) != 0:  # 동료의 낮 (C-309): 자기 물건을 들고 있음
+			DaySceneUi.draw_prop(self, String(scene._t.day_scenes.mate_info().prop), foot, cs, _work_time, float(move.flip))
 		_spots[row.key] = foot - Vector2(0, cs * 1.0)
 		_mark_body(String(row.key), foot, cs)
 
@@ -6713,7 +6856,7 @@ class PeopleLayer extends Control:
 		var size: int = 12
 		var placed: Array[Rect2] = []  # 가까이 선 사람끼리 겹치면 위로 쌓음
 		for b: Dictionary in scene._bubbles:
-			var key: String = "p:%d" % int(b.pid)
+			var key: String = String(b.get("key", "p:%d" % int(b.pid)))
 			if not _spots.has(key):
 				continue
 			var alpha: float = clampf(float(b.left) / 0.5, 0.0, 1.0)
@@ -6746,6 +6889,8 @@ class PeopleLayer extends Control:
 		_prune_fades()
 		_draw_ground_marks(t, grid, cs)
 		_draw_clear_marks(t, grid, cs)
+		if not scene._day_done:
+			DaySceneUi.draw_trail(self, grid, t.day_scenes, cs, _time)  # 발자국 (C-309)
 		var cross: Rect2i = t.map.portal_rect()
 		if scene.departure_shown() and not t.map.crossroads.is_empty() and scene._land_fx.is_empty():  # 나갈 시간 (C-253): 사람보다 먼저
 			_draw_sign_glow(grid, cross, cs)
@@ -6756,7 +6901,7 @@ class PeopleLayer extends Control:
 		_bodies.clear()
 		_bodies_origin = grid.origin
 		_behind.clear()
-		_selected_key = ""  # 고른 표시: 영지민 · 동료 (C-249) · 감독관 (C-276)
+		_selected_key = ""  # 고른 표시: 영지민 · 동료 (C-249) · 관리인 (C-276)
 		for pair: Array in [["resident:", "p:"], ["hunter:", "h:"], ["sup:", "c:"]]:
 			if scene._side_view.begins_with(pair[0]):
 				_selected_key = String(pair[1]) + scene._side_view.substr(String(pair[0]).length())
@@ -6906,7 +7051,9 @@ class PeopleLayer extends Control:
 				_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
 			elif head != "":
 				_head_mark(pos, cs, head)
-			if head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만
+			if t.day_scenes.in_bet(int(p.id)):  # 일 내기 (C-309)
+				DaySceneUi.draw_bet_tag(self, t.day_scenes, int(p.id), pos, cs)
+			elif head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만
 				pass
 			elif int(p.id) == _bond_other:  # 고른 사람의 ♥ 상대 (C-256): 머리 위 작은 분홍 ♥
 				_heart(pos + Vector2(0, -cs * 2.3), cs * 0.15, Color(1.0, 0.45, 0.65))
@@ -6931,6 +7078,12 @@ class PeopleLayer extends Control:
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 2.15), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 1.0)  # C-178: 16×32 몸 가운데
 			_mark_body(key, pos, cs)
+		if t.day_scenes.hider_cell().x >= 0 and not scene._day_done:  # 숨어 살던 사람 (C-309)
+			var hid: Vector2 = Vector2(t.day_scenes.hider_cell()) + Vector2(0.5, 0.5)
+			var hid_foot: Vector2 = grid.cell_to_screen(hid)
+			_person(DaySceneUi.hider_texture(t.day_scenes), hid_foot, cs, Color.WHITE, hid)
+			draw_string(ThemeDB.fallback_font, hid_foot + Vector2(-3, -cs * 2.1), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.85, 0.3))
+			_mark_body("hider", hid_foot, cs)
 		_draw_sleepers(t, grid, cs, sleepers)
 		_draw_bond_hearts(t, grid, cs)
 		WorkMotion.draw_pops(self, cs / 16.0, func(uid: int) -> Vector2:  # 생산 +n (C-179): 그 건물 첫 일꾼 머리 위
@@ -7366,9 +7519,9 @@ class PeopleLayer extends Control:
 			_mark_body("k:" + String(e.id), grid.cell_to_screen(e.at), cs)
 
 
-	const OVERSEER_MARK_Y: float = 1.95  # 쉬는 감독관 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
+	const OVERSEER_MARK_Y: float = 1.95  # 쉬는 관리인 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
 
-	## 근무가 끝난 뒤 쉬는 감독관 (C-052 · 낮에는 돌아다님 C-290): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
+	## 근무가 끝난 뒤 쉬는 관리인 (C-052 · 낮에는 돌아다님 C-290): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
 	func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var lodges: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest" and int(b.days_left) == 0)
 		var house: Rect2 = Rect2(t.map.castle_rect()) if lodges.is_empty() else Rect2(Vector2(lodges[0].pos), Vector2(TerritoryLogic.building_data("barracks_rest").size))

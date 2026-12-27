@@ -45,7 +45,7 @@ var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
 var _edict_state: Dictionary = {}
-## 동료 카드 창에서 보는 탭 (C-275): "hunter" 동료 · "sup" 감독관. 열 때마다 동료부터
+## 동료 카드 창에서 보는 탭 (C-275): "hunter" 동료 · "sup" 관리인. 열 때마다 동료부터
 var _comp_tab: String = "hunter"
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
@@ -426,8 +426,8 @@ func _fill_party() -> void:
 	get_node("/root/GameState").first("first_party")  # 처음 파티 창 (class_name 스크립트라 오토로드 이름 대신 경로)
 
 
-## 동료 창: 맨 위 탭 「동료 n」 · 「감독관 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
-## 동료 카드 창 (C-275): 탭 「동료 n · 감독관 n」 + 별 등급 카드 (한 줄 5장). 동료 카드 = 장비창 (무기 고르기가 펼쳐진 상태창), 감독관 카드 = 상태창 정보
+## 동료 창: 맨 위 탭 「동료 n」 · 「관리인 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
+## 동료 카드 창 (C-275): 탭 「동료 n · 관리인 n」 + 별 등급 카드 (한 줄 5장). 동료 카드 = 장비창 (무기 고르기가 펼쳐진 상태창), 관리인 카드 = 상태창 정보
 func _fill_companions() -> void:
 	var run: RunState = scene._run
 	var t: TerritoryLogic = scene._t
@@ -437,7 +437,7 @@ func _fill_companions() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
 	tabs.add_theme_constant_override("separation", 6)
-	for entry: Array in [["hunter", "동료 %d" % hunters.size()], ["sup", "감독관 %d" % sups.size()]]:
+	for entry: Array in [["hunter", "동료 %d" % hunters.size()], ["sup", "관리인 %d" % sups.size()]]:
 		var tab := Button.new()
 		tab.name = "CompTab_" + String(entry[0])
 		tab.text = String(entry[1])
@@ -453,10 +453,10 @@ func _fill_companions() -> void:
 	_content.add_child(tabs)
 	var ids: Array[String] = sups if is_sup else hunters
 	if ids.is_empty():  # 동료가 하나도 없어도 창은 열림 (C-115)
-		var empty: Label = _label("아직 감독관이 없습니다" if is_sup else "아직 동료가 없습니다", 14, Color(1, 1, 1, 0.8))
+		var empty: Label = _label("아직 관리인이 없습니다" if is_sup else "아직 동료가 없습니다", 14, Color(1, 1, 1, 0.8))
 		empty.name = "CompanionsEmpty"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var how: Label = _label("감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if is_sup else "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", 12, Color(1, 1, 1, 0.6))
+		var how: Label = _label("관리인: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if is_sup else "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", 12, Color(1, 1, 1, 0.6))
 		how.name = "CompanionsHow"
 		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return
@@ -470,13 +470,13 @@ func _fill_companions() -> void:
 	pad.add_child(grid)
 	for id: String in ids:
 		var info: Dictionary = CompanionCards.info_supervisor(t, id) if is_sup else CompanionCards.info_hunter(run, t.rules, id)
-		if not is_sup and (run.party_pick.has(id) or id == run.prologue_bram()):
+		if not is_sup and (run.party_pick.has(id) or run.prologue_mates().has(id)):
 			info.name = "⚔ " + String(info.name)  # 밤 파티에 든 동료 (C-168, 넣고 빼기는 파티 창)
 		var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if is_sup else PortraitArt.hunter(id, String(info.named), String(info.job))
 		var button: Button = CompanionCards.make_card(info, face)
 		var tip: String = CompanionCards.tip(info)
 		scene.tip_on(button, "card:" + id, func() -> String: return tip)
-		if Units.exists(id):  # 유닛 데이터가 있는 사람만 (무작위 감독관은 전투 유닛이 없음)
+		if Units.exists(id):  # 유닛 데이터가 있는 사람만 (무작위 관리인은 전투 유닛이 없음)
 			button.pressed.connect(func() -> void: show_status(id, "" if is_sup else "weapon", 0, true))
 		if is_sup:
 			grid.add_child(button)

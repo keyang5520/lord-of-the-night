@@ -539,12 +539,12 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 		var tw: Tween = slot.create_tween().set_loops()
 		tw.tween_property(slot, "modulate", Color(1.0, 0.8, 0.35), 0.35)
 		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
-	if TerritoryLogic.can_supervise(data):  # 감독관은 일꾼과 따로, 아래 칸에 (C-306)
+	if TerritoryLogic.can_supervise(data):  # 관리인은 일꾼과 따로, 아래 칸에 (C-306)
 		col.add_child(_supervise_part(b, data))
 	return col
 
 
-## 감독관 부분 (C-306): 가로줄 아래 따로. 일꾼 칸이 아니라 동료가 앉는 덤 자리라는 한 줄
+## 관리인 부분 (C-306): 가로줄 아래 따로. 일꾼 칸이 아니라 동료가 앉는 덤 자리라는 한 줄
 func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
 	var part := VBoxContainer.new()
 	part.name = "SupervisePart"
@@ -552,7 +552,7 @@ func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
 	part.add_child(HSeparator.new())
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
-	head.add_child(_text("감독관", 15, CozyTheme.INK))
+	head.add_child(_text("관리인", 15, CozyTheme.INK))
 	var count := _text("%d / 1" % (0 if String(b.assigned) == "" else 1), 11, CozyTheme.INK2)
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT

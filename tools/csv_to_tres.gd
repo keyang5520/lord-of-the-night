@@ -220,7 +220,7 @@ var _items: Dictionary = {}
 const RESOURCE_KEYS: Array[String] = ["gold", "blood", "wood", "stone", "steel", "ore", "food", "plank", "brick"]
 ## 보관 칸에 쓸 수 있는 것 (C-024: 식량 재료 · 식당 음식 dish)
 const STORAGE_KEYS: Array[String] = ["wood", "stone", "ore", "steel", "plank", "brick", "grain", "fish", "meat", "fruit", "flour", "smoked", "dish",
-	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
+	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink", "realm_mark"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
 ## 저장 대기열: [{resource, path}]. 검사를 다 통과한 뒤에만 실제로 쓴다
 var _pending: Array[Dictionary] = []
 
@@ -1310,7 +1310,7 @@ func _make_research(rows: Array) -> void:
 			r.effect[entry.get_slice(":", 0)] = int(entry.get_slice(":", 1))
 		for entry in String(row.cost).split("|", false):
 			var key: String = entry.get_slice(":", 0)
-			if not (key in RESOURCE_KEYS or key in STORAGE_KEYS):
+			if not (key in RESOURCE_KEYS or key in STORAGE_KEYS or _items.has(key)):
 				_error("연구 %s: 모르는 재료 '%s'" % [row.id, key])
 			r.cost[key] = int(entry.get_slice(":", 1))
 		r.hours = int(row.hours)

@@ -1,6 +1,6 @@
 class_name SmithyScreen
 extends Control
-## 대장간 창 (C-278, screens.md ⑪): 영지 위에 뜨는 창 (상점 · 창고 창과 같은 크기). 창 전체 = 대장간 그림 (화덕 · 모루 · 주인 · 감독관),
+## 대장간 창 (C-278, screens.md ⑪): 영지 위에 뜨는 창 (상점 · 창고 창과 같은 크기). 창 전체 = 대장간 그림 (화덕 · 모루 · 주인 · 관리인),
 ## 왼쪽 = 탭 셋 (무기 · 도구 / 동료 전용 / 강화)과 목록, 가운데 위 = 오늘 주문, 오른쪽 = 고른 것의 정보와 큰 단추.
 ## 규칙 계산은 없음: TerritoryLogic (주문) · RunState (전용 · 강화 · 속성) 함수만 부름. 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄)
 ## 웹으로 치면 상점과 같은 전체 화면 모달 컴포넌트 (왼쪽 목록 → 오른쪽 상세).
@@ -21,7 +21,7 @@ const LIST_W: float = 266.0
 const ORDERS_W: float = 360.0
 const SIDE_W: float = 330.0
 const GAP: float = 12.0
-## 배경 그림 칸 수 · 그 안의 자리 (칸): 가운데 축 · 모루 위 물건 왼쪽 위 · 주인 왼쪽 x · 감독관 왼쪽 x · 두 사람 발 y · 이름표 y
+## 배경 그림 칸 수 · 그 안의 자리 (칸): 가운데 축 · 모루 위 물건 왼쪽 위 · 주인 왼쪽 x · 관리인 왼쪽 x · 두 사람 발 y · 이름표 y
 const STAGE_ROWS: float = 117.0
 const WALL_COLS: float = 280.0
 const AXIS_X: float = 132.0
@@ -782,7 +782,7 @@ func _draw_stage() -> void:
 		_stage.draw_texture_rect(_icon(e), Rect2(origin + ITEM_AT * dot, Vector2(16, 16) * dot), false)
 
 
-## 이름 있는 감독관은 이름 (볼크), 없으면 영지에서 부르는 이름
+## 이름 있는 관리인은 이름 (볼크), 없으면 영지에서 부르는 이름
 func _overseer_name(id: String) -> String:
 	var data: RescueData = RunState.rescue_data(id)
 	return data.display_name if data != null else _t.companion_name(id)

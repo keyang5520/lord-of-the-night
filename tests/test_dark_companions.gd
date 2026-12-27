@@ -12,7 +12,7 @@ var _failures: int = 0
 
 func _init() -> void:
 	_run("데이터: 1막 다섯 · 합류 ★ · 사연 7 · 사연 무대 7", _test_data)
-	_run("밤 동료는 이름 있는 다섯만: 무작위 경로에 모험가가 안 나옴 · 감독관은 나옴", _test_named_only)
+	_run("밤 동료는 이름 있는 다섯만: 무작위 경로에 모험가가 안 나옴 · 관리인은 나옴", _test_named_only)
 	_run("영입 쪽지: 다섯만 걸림 · 브란 쪽지 (길드를 지으면) · 메인 보상 후보", _test_notes)
 	_run("함께 이긴 횟수 → 사연이 열림 → 낮 준비 → 밤 전투 → 승급 (★1 → ★2)", _test_story_flow)
 	_run("★3 사연: 갈래 선택 · 곁들인 값 · 새벽 승급 · 저장 왕복", _test_star3)
@@ -122,7 +122,7 @@ func _test_named_only() -> void:
 		for a: Dictionary in t.arrivals:
 			sup += 1 if String(a.type) == "sup" else 0
 			hunter += 1 if String(a.type) == "hunter" else 0
-	_check(hunter == 0 and sup > 20, "길 잃은 사람: 동료 몫이 감독관으로 (감독관 %d · 모험가 %d / 200번)" % [sup, hunter])
+	_check(hunter == 0 and sup > 20, "길 잃은 사람: 동료 몫이 관리인으로 (관리인 %d · 모험가 %d / 200번)" % [sup, hunter])
 	var visitor_h: int = 0
 	var visitor_s: int = 0
 	for i in 200:
@@ -130,15 +130,15 @@ func _test_named_only() -> void:
 		var v: String = run._random_visitor()
 		visitor_h += 1 if v.begins_with("visitor:hunter") else 0
 		visitor_s += 1 if v.begins_with("visitor:sup") else 0
-	_check(visitor_h == 0 and visitor_s > 40, "밤의 전리품 「찾아온 사람」: 모험가 없음 · 감독관은 나옴 (%d / 200번)" % visitor_s)
-	# 옛 저장에 남은 모험가 도착 → 감독관으로
+	_check(visitor_h == 0 and visitor_s > 40, "밤의 전리품 「찾아온 사람」: 모험가 없음 · 관리인은 나옴 (%d / 200번)" % visitor_s)
+	# 옛 저장에 남은 모험가 도착 → 관리인으로
 	t.arrivals.clear()
 	t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
 	var before_h: int = run.hunter_list.size()
 	var before_s: int = run.sup_list.size()
 	var report: Array[String] = []
 	run._take_arrivals(report)
-	_check(run.hunter_list.size() == before_h and run.sup_list.size() == before_s + 1, "남아 있던 모험가 도착은 감독관으로 들어옴 (%s)" % (report[0] if not report.is_empty() else ""))
+	_check(run.hunter_list.size() == before_h and run.sup_list.size() == before_s + 1, "남아 있던 모험가 도착은 관리인으로 들어옴 (%s)" % (report[0] if not report.is_empty() else ""))
 	# 스위치를 끄면 옛 규칙
 	DarkBattleLogic.kinds_override = PackedStringArray()
 	run.rng.seed = 3
@@ -169,7 +169,7 @@ func _test_notes() -> void:
 	_check(hunters_offered.all(func(id: String) -> bool: return ACT1.has(String(QuestBoard.recruit_info(QuestBoard.data(id)).named))), "걸릴 수 있는 동료 쪽지는 1막 다섯뿐 (단계 %d: %s)" % [stage_now, ", ".join(PackedStringArray(hunters_offered))])
 	_check(not board._recruit_can_offer(QuestBoard.data("rc_debt_archer"), stars) and not board._recruit_can_offer(QuestBoard.data("rc_h_odo"), QuestBoard.STAGE_STARS[3]) and not board._recruit_can_offer(QuestBoard.data("rc_h_hargan"), QuestBoard.STAGE_STARS[3]),
 			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 하르간) 쪽지는 안 걸림")
-	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "감독관 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
+	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "관리인 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 1 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 1 · 세라 2)")
 	# 브란 쪽지
 	board.recruit_offer = {}
@@ -198,7 +198,7 @@ func _test_notes() -> void:
 	_check(picks2.has("rc_h_sera") and not picks4.has("rc_h_grey") and picks4.has("rc_h_elin") and not picks4.has("rc_h_odo"), "메인 보상 후보: 세라 · 엘린은 나오고 뒤 막 동료 (그레이 · 오도)는 빠짐 (%s)" % ", ".join(PackedStringArray(picks4)))
 	_check(picks4.all(func(id: String) -> bool:
 		var info: Dictionary = QuestBoard.recruit_info(QuestBoard.data(id))
-		return String(info.kind) == "sup" or ACT1.has(String(info.named))), "빈 칸은 감독관으로 채움")
+		return String(info.kind) == "sup" or ACT1.has(String(info.named))), "빈 칸은 관리인으로 채움")
 
 
 func _win(run: RunState, ids: Array, n: int = 1) -> void:

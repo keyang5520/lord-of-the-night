@@ -9,7 +9,7 @@ owner = "h_sera"
 owner_name = "세라"
 display_name = "추적자의 화살통"
 core = "추적자의 가죽끈"
-core_from = "5일 밤 추적자에게서 세라를 구할 때"
+core_from = "4일 밤 추적자에게서 세라를 구할 때"
 cost = {
 "wood": 10
 }

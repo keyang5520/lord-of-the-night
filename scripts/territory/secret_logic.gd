@@ -196,8 +196,8 @@ func scale_next_text() -> String:
 
 ## 단계 효과 글 (영지 화면 막대 · 서재 마우스 올림)
 const SCALE_TEXT: Dictionary = {
-	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 세금 · 사혈 피 +15% · 청원 없음 · 상인 값 −20%",
-	-2: "겁먹은 영지민 효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 세금 · 사혈 피 +10% · 상인 값 −20%",
+	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 장부소 금화 · 사혈 피 +15% · 청원 없음 · 상인 값 −20%",
+	-2: "겁먹은 영지민 효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 장부소 금화 · 사혈 피 +10% · 상인 값 −20%",
 	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍 · 포로 설득 +10%p",
 	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
 	1: "세바스 [둘러댄다] 성공 +10%p · 떠나기 기준 3 → 4일 · 치료소에서 사혈 받은 사람 기분 +2 더",
@@ -798,7 +798,7 @@ func morning(lines: Array[String]) -> void:
 		id = "window"
 	elif band_ev.forced(lines):
 		return
-	elif t.day > r.secret_window_day and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
+	elif t.day > r.secret_window_day and (not t.realm_money or r.random_day_windows) and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
 		if band_ev.pick(lines):
 			return
 		var list: Array[String] = possible_events()

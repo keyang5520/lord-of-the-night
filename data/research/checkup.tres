@@ -17,7 +17,7 @@ effect = {
 "clinic_checkup_plus": 1
 }
 cost = {
-"faded_scripture": 5
+"faded_scripture": 8
 }
-hours = 16
+hours = 10
 note = "치료소 사혈 하루 +1명"

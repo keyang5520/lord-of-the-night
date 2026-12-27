@@ -87,7 +87,7 @@ func _ledger_report(sell: bool) -> void:
 	var t: TerritoryLogic = run.territory
 	print("")
 	print("금화 장부 6~%d일: %s" % [LEDGER_DAYS, "가공품을 하루 %d묶음까지 팖" % SELL_BUNDLES if sell else "세금만 (안 팖)"])
-	print("  날 영지민 받음 |  세금  판 돈  계약 | 품삯 감독관 유지비 | 하루 수지 | 금화  빚  | 판자 벽돌 강철 빵 밀가루")
+	print("  날 영지민 받음 |  세금  판 돈  계약 | 품삯 관리인 유지비 | 하루 수지 | 금화  빚  | 판자 벽돌 강철 빵 밀가루")
 	for d in range(6, LEDGER_DAYS + 1):
 		for id: String in {8: ["smithy", "tavern"], 10: ["hospital", "stable"]}.get(d, []):
 			t.buildings.append({"uid": t.next_uid, "id": id, "pos": t.buildings[0].pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,

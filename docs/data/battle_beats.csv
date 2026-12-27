@@ -45,9 +45,9 @@ opening,43,time,150,,end,,
 rescue_brann,1,after,0,브란,talk,,…거기 누구 있나. 내려 주면 칼값은 하지.
 rescue_brann,2,after,0,미라벨,talk,,먹다 남긴 것치고는 시끄럽네.
 rescue_brann,3,after,0,,hint,,거미줄 안에는 손이 안 닿아요. 내려올 때를 노리세요
-rescue_brann,4,after,0,,spawn,spider:600:200,
-rescue_brann,5,after,5,,spawn,spider:690:310,
-rescue_brann,6,after,5,,spawn,spider:640:240,
+rescue_brann,4,after,0,,spawn,spider:600:200:hp0.35,
+rescue_brann,5,after,5,,spawn,spider:690:310:hp0.35,
+rescue_brann,6,after,5,,spawn,spider:640:240:hp0.35,
 rescue_brann,7,clear,0.6,,hint,,
 rescue_brann,8,after,0,브란,free,500:250,
 rescue_brann,9,after,0,브란,talk,,용병대가 날 여기 매달아 놨지. 거미가 먹는 동안 지나가려고.
@@ -55,25 +55,50 @@ rescue_brann,10,after,0,미라벨,talk,,나는 내 사람을 미끼로 쓰지 �
 rescue_brann,11,after,0,브란,talk,,…언제부터 내가 당신 사람이지?
 rescue_brann,12,after,0,미라벨,talk,,지금부터.
 rescue_brann,13,after,0,브란,talk,,사람이 버린 걸 사람 아닌 게 주웠군.
-rescue_brann,14,after,0,dh_whisper,oath,,적 하나가 홀려 4초 동안 가까운 어둠으로 걸어 나옵니다
+rescue_brann,14,after,0,dh_bless,oath,,"동료 모두의 상처가 아물고, 5초 동안 더 빨리 벱니다"
 rescue_brann,15,after,0,,rule,ally_floor=0.3,
-rescue_brann,16,after,0,,spawn,spider:650:240:hp0.8:nest:name=어미 거미,
-rescue_brann,17,after,0.6,브란,talk,,저 큰 놈은 안 내려와. 하루 종일 욕을 했는데도.
-rescue_brann,18,after,0,미라벨,talk,,욕을 하니까 안 오지. 부르면 와.
-rescue_brann,19,after,0,dh_whisper,learn,,{칸}번을 누르고 거미줄 속 어미 거미를 누르세요
-rescue_brann,20,after,0,,hint,,거미줄 밖으로 걸어 나와요. 나오면 낚아채세요
-rescue_brann,21,clear,0.6,,rule,snatch_power=1.6,
-rescue_brann,22,after,0,,spawn,spider:600:160:hp0.27|spider:650:220:hp0.27|spider:660:290:hp0.27|spider:610:350:hp0.27,
-rescue_brann,23,after,0.3,,hint,,브란이 새끼들을 끌어내요. 줄지어 나오면 한 획으로 베세요
-rescue_brann,24,after,0.3,브란,pull_all,370:250,
-rescue_brann,25,clear,0.8,,rule,ally_floor=0|snatch_power=1,
-rescue_brann,26,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로."
-rescue_brann,27,after,0,미라벨,talk,,누구 말인데.
-rescue_brann,28,after,0,브란,talk,,몰라. 비싼 말이었지.
-rescue_brann,29,after,0,,end,,
+rescue_brann,16,after,0,,spawn,spider:650:240:hp0.6:nest:name=어미 거미|spider:600:160:hp0.3|spider:620:330:hp0.3,
+rescue_brann,17,after,0,,hint,,브란이 거미줄 밖으로 끌어내요. 거미가 나오면 낚아채세요
+rescue_brann,18,after,0.3,브란,pull_all,370:250,
+rescue_brann,19,after,0.6,브란,talk,,"나는 앞에 서고, 당신은 어디 있을 건데."
+rescue_brann,20,after,0,미라벨,talk,,안 보이는 데.
+rescue_brann,21,hurt,0.5,브란,talk,,…그게 미끼랑 뭐가 다르지?
+rescue_brann,22,after,0,dh_bless,learn,,{칸}번을 누르세요. 혼자 맞고 있는 브란의 상처가 아물어요
+rescue_brann,23,after,0.4,미라벨,talk,,미끼는 죽으라고 두는 거고. 너는 안 죽어. 내가 그렇게 정했어.
+rescue_brann,24,after,0,브란,talk,,…다르긴 하군.
+rescue_brann,25,after,0,,spawn,spider:600:160:hp0.3|spider:610:350:hp0.3,
+rescue_brann,26,after,0,,hint,,"브란은 앞에서 버티고, 아가씨는 그 뒤에서 낚아채세요"
+rescue_brann,27,clear,0.8,,rule,ally_floor=0,
+rescue_brann,28,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어. 엉덩이에 늑대 머리 낙인이 찍힌 놈으로."
+rescue_brann,29,after,0,미라벨,talk,,누구 말인데.
+rescue_brann,30,after,0,브란,talk,,몰라. 비싼 말이었지.
+rescue_brann,31,after,0,,end,,
+rescue_bram,1,after,0,브람,talk,,가까이 오지 마시오. 거기 덫이 있소. …거기도.
+rescue_bram,2,after,0,브란,talk,,…나 걸렸는데.
+rescue_bram,3,after,0,브람,talk,,사흘 만에 하나 잡았군.
+rescue_bram,4,after,0,,hint,,사냥꾼이 늑대 떼에 몰렸어요. 불 밖으로 나온 놈부터 낚아채세요
+rescue_bram,5,after,0,,spawn,wolf:600:170|wolf:620:330,
+rescue_bram,6,after,4,,spawn,wolf:700:200|wolf:720:300,
+rescue_bram,7,clear,0.6,,hint,,
+rescue_bram,8,after,0,브람,free,540:300:camp,
+rescue_bram,9,after,0,브람,talk,,"개도, 같이 다니던 사람도 저놈이 물어 갔소. 그래서 혼자 왔소. 더 잃을 게 없게."
+rescue_bram,10,after,0,미라벨,talk,,다시는 혼자 숲에 두지 않겠다.
+rescue_bram,11,after,0,브람,talk,,…사람이 아니시군.
+rescue_bram,12,after,0,미라벨,talk,,그래서?
+rescue_bram,13,after,0,브람,talk,,다행이오. 사람은 저놈한테 다 졌소.
+rescue_bram,14,after,0,dh_stroke,oath,,"끌어서 선을 그으면, 선에 닿은 어둠 속 적을 한 번에 벱니다"
+rescue_bram,15,after,0,,rule,ally_floor=0.3,
+rescue_bram,16,after,0,,spawn,wolf:455:165|wolf:440:245|wolf:455:325,
+rescue_bram,17,after,0,dh_stroke,learn,,"{칸}번을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요"
+rescue_bram,18,after,0,,hint,,둘 이상 베면 피도 차요. 불 곁의 적은 어둠으로 나왔을 때 그으세요
+rescue_bram,19,clear,0.8,,rule,ally_floor=0,
+rescue_bram,20,after,0,브람,talk,,"저 너머 굴이 놈의 집이오. 무리를 부르는 놈이라, 혼자선 못 이겨요."
+rescue_bram,21,after,0,미라벨,talk,,셋이면?
+rescue_bram,22,after,0,브람,talk,,…안 해 봤소.
+rescue_bram,23,after,0,,end,,
 rescue_kas,1,after,0,순찰병,talk,,해 뜨면 매단다. 남작님 명이다.
 rescue_kas,2,after,0,카스,talk,,밧줄은 굵은 걸로 하지. 내 목에 걸린 빚이 무거워서.
-rescue_kas,3,after,0,,hint,,등불을 든 순찰병이 교수대를 지켜요. 불을 끄거나 어둠으로 불러내세요
+rescue_kas,3,after,0,,hint,,횃불이 많아 숨을 어둠이 없어요. 브란이 끌어내거나 불빛을 벗어난 적만 낚아채세요
 rescue_kas,4,after,0,,spawn,road_patrol:600:190|road_patrol:640:320|crossbowman:700:260,
 rescue_kas,5,clear,0.6,,hint,,
 rescue_kas,6,after,0,카스,free,715:240:rope,
@@ -81,19 +106,23 @@ rescue_kas,7,after,0,미라벨,talk,,빚이 얼마지.
 rescue_kas,8,after,0,카스,talk,,목 하나.
 rescue_kas,9,after,0,미라벨,talk,,빚으로 묶지 않겠다. 떠나도 좋다.
 rescue_kas,10,after,0,카스,talk,,…문 열어 주고 안 잡는 건 처음이군. 해 뜨면 죽을 뻔했어. 밤이 낫지.
-rescue_kas,11,after,0,dh_dread,oath,,달아나던 적이 모두 3초 동안 그 자리에 굳습니다
+rescue_kas,11,after,0,dh_veil,oath,,무대의 불이 모두 6초 동안 꺼집니다
 rescue_kas,12,after,0,,rule,ally_floor=0.3,
-rescue_kas,13,after,0,,spawn,road_patrol:560:170:dark:bell:hp0.5|road_patrol:530:250:dark:bell:hp0.5|road_patrol:570:340:dark:bell:hp0.5,
-rescue_kas,14,after,0,카스,say,,깼다! 종을 치러 간다!
-rescue_kas,15,after,0.9,dh_dread,learn,,{칸}번을 누르세요. 달아나던 순찰병이 모두 굳어요
-rescue_kas,16,after,0,,hint,,종에 닿기 전에 낚아채세요
-rescue_kas,17,after,0,카스,role,,
-rescue_kas,18,after,0.3,카스,say,,갈 데를 정했어. 저놈들 뒤.
-rescue_kas,19,clear,0.8,,rule,ally_floor=0,
-rescue_kas,20,after,0,카스,talk,,빚 때문에 매달리는 게 아니야. 장부를 봤거든.
-rescue_kas,21,after,0,미라벨,talk,,무슨 장부.
-rescue_kas,22,after,0,카스,talk,,그걸 말하면 진짜 목이 없어지지.
-rescue_kas,23,after,0,,end,,
+rescue_kas,13,after,0,,spawn,road_patrol:560:170:hp0.5|road_patrol:520:245:hp0.5|road_patrol:570:340:hp0.5|road_patrol:650:240:hp0.5,
+rescue_kas,14,after,0.6,카스,talk,,밝네. 매달기 좋은 날씨야.
+rescue_kas,15,after,0,미라벨,talk,,그럼 끄면 되겠네.
+rescue_kas,16,after,0,dh_veil,learn,,{칸}번을 누르세요. 횃불도 모닥불도 한꺼번에 꺼져요
+rescue_kas,17,after,0,,hint,,불이 꺼진 동안은 모두 어둠이에요. 마음껏 낚아채세요
+rescue_kas,18,after,0.3,카스,say,,불이 꺼지면 다들 문부터 찾지. 나는 목부터 찾고.
+rescue_kas,19,clear,0.4,,spawn,road_patrol:560:250:dark:bell:hp0.5,
+rescue_kas,20,after,0,카스,say,,하나 깼다! 종을 치러 간다!
+rescue_kas,21,after,0.5,카스,role,,
+rescue_kas,22,after,0.3,카스,say,,갈 데를 정했어. 저놈 뒤.
+rescue_kas,23,clear,0.8,,rule,ally_floor=0,
+rescue_kas,24,after,0,카스,talk,,빚 때문에 매달리는 게 아니야. 장부를 봤거든.
+rescue_kas,25,after,0,미라벨,talk,,무슨 장부.
+rescue_kas,26,after,0,카스,talk,,그걸 말하면 진짜 목이 없어지지.
+rescue_kas,27,after,0,,end,,
 rescue_sera,1,after,0,제국 사냥꾼,talk,,마지막 한 장을 못 채웠지. 이번엔 네가 그 한 장이다.
 rescue_sera,2,after,0,세라,talk,,못 채운 게 아니라 안 채웠어요. 셈은 정확해요.
 rescue_sera,3,after,0,,hint,,횃불 든 자경단이 오두막을 뒤져요
@@ -113,13 +142,14 @@ rescue_sera,16,after,0,세라,talk,,사람들은 저를 마흔으로 셌어요. 
 rescue_sera,17,after,0,dh_snuff,oath,,켜진 횃불 하나를 눌러 끄고 지닌 피를 1 얻습니다
 rescue_sera,18,after,0,,rule,ally_floor=0.3,
 rescue_sera,19,after,0,,spawn,vigilante:640:180|vigilante:660:330,
-rescue_sera,20,after,0.6,dh_snuff,learn,,{칸}번을 누르고 횃불 든 자경단을 누르세요
-rescue_sera,21,after,0,,hint,,횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요
-rescue_sera,22,clear,0.8,,rule,ally_floor=0,
-rescue_sera,23,after,0,세라,talk,,"추적자 품에서 나온 종이예요. 창백한 여자. 이름은 비었고, 금화 오백."
-rescue_sera,24,after,0,미라벨,talk,,…못 그렸네.
-rescue_sera,25,after,0,세라,talk,,값은 안 셀게요.
-rescue_sera,26,after,0,,end,,
+rescue_sera,20,after,0.6,세라,talk,,한꺼번에 끄면 한꺼번에 다시 켜요. 하나씩 끄는 게 싸게 먹혀요. 셈은 정확해요.
+rescue_sera,21,after,0,dh_snuff,learn,,{칸}번을 누르고 횃불 든 자경단을 누르세요
+rescue_sera,22,after,0,,hint,,횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요
+rescue_sera,23,clear,0.8,,rule,ally_floor=0,
+rescue_sera,24,after,0,세라,talk,,"추적자 품에서 나온 종이예요. 창백한 여자. 이름은 비었고, 금화 오백."
+rescue_sera,25,after,0,미라벨,talk,,…못 그렸네.
+rescue_sera,26,after,0,세라,talk,,값은 안 셀게요.
+rescue_sera,27,after,0,,end,,
 rescue_elin,1,after,0,엘린,talk,,"가만히 계세요. …맥이 없으시네요. 괜찮아요, 흔한 일이에요."
 rescue_elin,2,after,0,미라벨,talk,,그건 환자가 아니야.
 rescue_elin,3,after,0,엘린,talk,,아까까지는 환자였어요.

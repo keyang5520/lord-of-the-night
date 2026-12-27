@@ -15,8 +15,8 @@ parents = PackedStringArray("bellows")
 opens_building = PackedStringArray()
 opens_upgrade = "smithy_enhance"
 cost = {
-"beast_sinew": 3,
-"ore_husk": 3
+"beast_sinew": 4,
+"ledger_scrap": 4
 }
-hours = 16
+hours = 10
 note = "장비 강화 +1 ~ +3 (C-280)"

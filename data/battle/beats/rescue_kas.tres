@@ -23,7 +23,7 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "hint",
-"text": "등불을 든 순찰병이 교수대를 지켜요. 불을 끄거나 어둠으로 불러내세요",
+"text": "횃불이 많아 숨을 어둠이 없어요. 브란이 끌어내거나 불빛을 벗어난 적만 낚아채세요",
 "when": "after",
 "who": ""
 }, {
@@ -79,9 +79,9 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "oath",
-"text": "달아나던 적이 모두 3초 동안 그 자리에 굳습니다",
+"text": "무대의 불이 모두 6초 동안 꺼집니다",
 "when": "after",
-"who": "dh_dread"
+"who": "dh_veil"
 }, {
 "args": PackedStringArray("ally_floor=0.3"),
 "at": 0.0,
@@ -90,7 +90,7 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("road_patrol:560:170:dark:bell:hp0.5", "road_patrol:530:250:dark:bell:hp0.5", "road_patrol:570:340:dark:bell:hp0.5"),
+"args": PackedStringArray("road_patrol:560:170:hp0.5", "road_patrol:520:245:hp0.5", "road_patrol:570:340:hp0.5", "road_patrol:650:240:hp0.5"),
 "at": 0.0,
 "do": "spawn",
 "text": "",
@@ -98,28 +98,56 @@ rows = Array[Dictionary]([{
 "who": ""
 }, {
 "args": PackedStringArray(),
-"at": 0.0,
-"do": "say",
-"text": "깼다! 종을 치러 간다!",
+"at": 0.6,
+"do": "talk",
+"text": "밝네. 매달기 좋은 날씨야.",
 "when": "after",
 "who": "카스"
 }, {
 "args": PackedStringArray(),
-"at": 0.9,
-"do": "learn",
-"text": "{칸}번을 누르세요. 달아나던 순찰병이 모두 굳어요",
+"at": 0.0,
+"do": "talk",
+"text": "그럼 끄면 되겠네.",
 "when": "after",
-"who": "dh_dread"
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "learn",
+"text": "{칸}번을 누르세요. 횃불도 모닥불도 한꺼번에 꺼져요",
+"when": "after",
+"who": "dh_veil"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "hint",
-"text": "종에 닿기 전에 낚아채세요",
+"text": "불이 꺼진 동안은 모두 어둠이에요. 마음껏 낚아채세요",
 "when": "after",
 "who": ""
 }, {
 "args": PackedStringArray(),
+"at": 0.3,
+"do": "say",
+"text": "불이 꺼지면 다들 문부터 찾지. 나는 목부터 찾고.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray("road_patrol:560:250:dark:bell:hp0.5"),
+"at": 0.4,
+"do": "spawn",
+"text": "",
+"when": "clear",
+"who": ""
+}, {
+"args": PackedStringArray(),
 "at": 0.0,
+"do": "say",
+"text": "하나 깼다! 종을 치러 간다!",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.5,
 "do": "role",
 "text": "",
 "when": "after",
@@ -128,7 +156,7 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.3,
 "do": "say",
-"text": "갈 데를 정했어. 저놈들 뒤.",
+"text": "갈 데를 정했어. 저놈 뒤.",
 "when": "after",
 "who": "카스"
 }, {

@@ -13,7 +13,7 @@ const TABLE_PATH: String = "res://data/territory/residents.tres"
 const SKILL_IDS: Array[String] = ["wood", "stone", "smith", "cook", "farm", "int", "build"]
 ## 일 (residents.md 7-1, C-020 · C-059): 모두 건물 칸에 앉아서 함 (건축 = 건축소 칸). "" = 일 없음 (쉬는 중)
 const JOBS: Array[String] = ["build", "gather", "food", "cook", "tax", "owner"]
-const JOB_TEXT: Dictionary = {"build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "세금", "owner": "주인", "": "노는 중"}
+const JOB_TEXT: Dictionary = {"build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "장부", "owner": "주인", "": "노는 중"}
 ## 건물 하나를 맡는 일 (칸 1, 비면 그 건물이 멈춤): 요리 = 식당 · 세금 = 징세소 · 주인 = 나머지 (BuildingData.OWNER_JOB)
 const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
 const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)"}
@@ -689,6 +689,73 @@ func seat(p: Dictionary, uid: int) -> bool:
 	return set_job(p, TerritoryLogic.building_data(b.id).slot_kind(), uid)
 
 
+## 영주가 직접 앉힘 (C-308): 「모두 다시 배치」가 안 옮기게 자물쇠. 칸에서 빼면 풀림
+func seat_by_hand(p: Dictionary, uid: int) -> bool:
+	if not seat(p, uid):
+		return false
+	p.seat_lock = uid != 0
+	return true
+
+
+## 자동 배치 안 (C-308): 빈 칸마다 능률이 가장 높은 사람. 식당 → 건축소 → 나머지는 건물마다 한 명씩 돌아가며. 아직 아무것도 안 바꿈
+## all = 일하던 사람도 다시 배치 (직접 앉힌 사람은 그대로). [{id, from, to}] = 바뀌는 사람만
+func plan_seats(all: bool) -> Array[Dictionary]:
+	var t: TerritoryLogic = _terr()
+	var pool: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
+		if not can_work_today(p) or bool(p.get("down", false)) or pick_block_reason(p) != "":
+			return false
+		return int(p.get("work_pref", 0)) == 0 or (all and not bool(p.get("seat_lock", false))))
+	var moving: Dictionary = {}
+	for p in pool:
+		moving[int(p.id)] = int(p.get("work_pref", 0))
+	var seats: Array = []  # [몇 번째 사람, 순서, 건물]
+	for i in t.buildings.size():
+		var b: Dictionary = t.buildings[i]
+		var kind: String = TerritoryLogic.building_data(b.id).slot_kind()
+		if kind == "" or int(b.days_left) > 0 or not t.is_on(b):
+			continue
+		var stay: int = sent_to(int(b.uid)).filter(func(p: Dictionary) -> bool: return not moving.has(int(p.id))).size()
+		for n in range(stay, seats_of(b, kind)):
+			var first: int = {"canteen": -2, "carpenter": -1}.get(String(b.id), 0)
+			seats.append([n if first == 0 else first, i, b])
+	seats.sort_custom(func(a: Array, c: Array) -> bool: return a[0] < c[0] if a[0] != c[0] else a[1] < c[1])
+	var out: Array[Dictionary] = []
+	for s: Array in seats:
+		if pool.is_empty():
+			break
+		var b: Dictionary = s[2]
+		var best: Dictionary = pool[0]
+		for p in pool:
+			var gap: float = work_power(p, b) - work_power(best, b)
+			if gap > 0.001 or (absf(gap) <= 0.001 and int(moving[int(p.id)]) == int(b.uid) and int(moving[int(best.id)]) != int(b.uid)):  # 같으면 하던 사람이 그대로
+				best = p
+		pool.erase(best)
+		if int(moving[int(best.id)]) != int(b.uid):
+			out.append({"id": int(best.id), "from": int(moving[int(best.id)]), "to": int(b.uid)})
+	for p in pool:  # 앉을 칸이 없어진 사람
+		if int(moving[int(p.id)]) != 0:
+			out.append({"id": int(p.id), "from": int(moving[int(p.id)]), "to": 0})
+	return out
+
+
+## 자동 배치 안대로 바꿈
+func apply_seats(moves: Array[Dictionary]) -> void:
+	for m: Dictionary in moves:  # 모두 빼고 나서 앉힘 (꽉 찬 칸끼리 바꿀 수 있게)
+		var p: Dictionary = by_id(int(m.id))
+		if not p.is_empty():
+			p.work_pref = 0
+			p.job_pref = ""
+	for m: Dictionary in moves:
+		var p: Dictionary = by_id(int(m.id))
+		if not p.is_empty() and int(m.to) != 0:
+			seat(p, int(m.to))
+	assign_jobs()
+
+
+func locked_people() -> Array[Dictionary]:
+	return people.filter(func(p: Dictionary) -> bool: return bool(p.get("seat_lock", false)) and int(p.get("work_pref", 0)) != 0)
+
+
 ## 이 건물 칸에 보낸 영지민 (지금 앉은 사람 + 보냈지만 아직 짓는 중 · 휴식이라 못 앉은 사람)
 func sent_to(uid: int) -> Array[Dictionary]:
 	return people.filter(func(p: Dictionary) -> bool: return int(p.get("work_pref", 0)) == uid and String(p.get("job_pref", "")) != "")
@@ -786,7 +853,7 @@ func pick_list(b: Dictionary, sort: String = "power") -> Array[Dictionary]:
 func seat_from_list(p: Dictionary, b: Dictionary) -> bool:
 	if pick_block_reason(p) != "" or free_seats(b) <= 0:
 		return false
-	return seat(p, int(b.uid))
+	return seat_by_hand(p, int(b.uid))
 
 
 ## 앉은 사람 바꾸기 (C-282, 칸 얼굴 왼쪽 클릭): old_p 자리에 new_p. 다른 건물에서 일하던 사람이면 그쪽 칸이 빔. 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false
@@ -799,7 +866,7 @@ func swap_seat(old_p: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
 	var job: String = String(old_p.get("job_pref", ""))
 	var off_day: int = int(old_p.get("self_off_day", -1))
 	unseat(old_p)  # 꽉 찬 칸은 set_job이 거절하므로 먼저 비움
-	if seat(new_p, uid):
+	if seat_by_hand(new_p, uid):
 		return true
 	old_p.job_pref = job
 	old_p.work_pref = uid
@@ -1095,7 +1162,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "빈혈", "value": v.anemia})
 	list.append_array(place_reasons(p))
 	if t.wages != null and t.wages.heavy_on():  # 세율 무겁게 (C-186)
-		list.append({"text": "세금이 무거움", "value": r.tax_heavy_mood})
+		list.append({"text": "쓸 것까지 내다 팖" if t.realm_money else "세금이 무거움", "value": r.tax_heavy_mood})
 	if int(p.get("debt", 0)) > 0:  # 외상 (C-186): 빚이 남은 동안
 		list.append({"text": "품삯이 밀림 (금화 %d)" % int(p.debt), "value": r.wage_unpaid_mood})
 	if p.race == "dwarf":

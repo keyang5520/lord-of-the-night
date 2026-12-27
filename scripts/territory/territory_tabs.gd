@@ -588,6 +588,15 @@ func build_urgent(parent: Control) -> void:
 
 
 ## 아래 바 칩 버튼을 누름 (C-180): 그 칩의 카드 창을 엶, 같은 칩이 열려 있으면 닫음
+## 그 건물이 있는 칩을 열어 둠 (C-307, 설계도 알림 카드). 이미 열려 있으면 그대로
+func show_building(id: String) -> void:
+	for entry: Array in CHIPS:
+		if (entry[2] as Array).has(id):
+			if active != "build" or chip != entry[0]:
+				open_chip(String(entry[0]))
+			return
+
+
 func open_chip(id: String) -> void:
 	if active == "build" and chip == id:
 		toggle("")
@@ -951,8 +960,11 @@ func urgent_items() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var book: ResidentBook = _t.book
 	var starving: int = book.people.filter(func(p: Dictionary) -> bool: return _t.hunger_stage(p) == 2).size()
-	if starving > 0 or _t.food_short():
-		list.append({"text": "음식이 모자랍니다 (음식 %d인분%s)" % [_t.food, " · 굶주림 %d명" % starving if starving > 0 else ""], "tab": "canteen"})
+	if starving > 0 or _t.food_short():  # 재료까지 센 까닭 (C-307)
+		var why: PackedStringArray = [_t.food_short_text()] if _t.food_short() else []
+		if starving > 0:
+			why.append("굶주림 %d명" % starving)
+		list.append({"text": " · ".join(why), "tab": "canteen"})
 	var left: int = _t.secret.crusade_minutes_left()
 	if left >= 0:  # 교단의 진격 예고 (C-057)
 		list.append({"text": "교단 도착까지 %d시간%s" % [ceili(left / 60.0), " · 방어 시설을 손보세요" if _t.defense_ready() else ""], "tab": "build" if _t.defense_ready() else ""})

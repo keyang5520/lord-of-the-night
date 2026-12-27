@@ -239,7 +239,7 @@ func _test_old() -> void:
 
 func _test_dawn() -> void:
 	var run: RunState = _story(4, true, ["h_bram"])
-	_check("".join(BaronPlan.dawn_lines(run, 4)).contains("하나 매단답니다") and BaronPlan.dawn_lines(run, 4).is_empty(), "4일: 교수형 소문 한 번")
+	_check("".join(BaronPlan.dawn_lines(run, 3)).contains("하나 매단답니다") and BaronPlan.dawn_lines(run, 3).is_empty(), "3일: 교수형 소문 한 번")
 	run.add_hunter(3, "assassin", "카스", "h_kas", [])
 	run.add_hunter(3, "archer", "세라", "h_sera", [])
 	var said: String = "".join(BaronPlan.dawn_lines(run, 6))

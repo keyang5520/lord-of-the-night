@@ -17,6 +17,6 @@ cost = {
 "brick": 8,
 "plank": 6
 }
-hours = 20
+hours = 12
 lab_level = 2
 note = "연립 주택 → 이층 저택"

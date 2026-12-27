@@ -10,4 +10,4 @@ side = 1
 grade = 2
 tags = PackedStringArray("dominion")
 value = 50.0
-effect_text = "감독관이 더해 주는 효율 +50%"
+effect_text = "관리인이 더해 주는 효율 +50%"

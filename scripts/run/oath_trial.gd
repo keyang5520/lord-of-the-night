@@ -18,7 +18,5 @@ static func to_first_night(run: RunState) -> void:
 ## 시험판 끝에 보여 줄 줄 (2일 새벽 두 줄 + 어디까지 했나)
 static func end_lines(run: RunState) -> PackedStringArray:
 	if run.opening.is_done("p_howl"):
-		return PackedStringArray(["토빈: 「활 든 양반이 밤새 문밖에 서 있었어요. 들어오래도 숲만 보던데요.」", "세바스: 「지하에 등이 하나 켜졌더군요, 아가씨. 오래 꺼져 있던 것인데요.」"])
-	if run.opening.is_done("p_rescue"):
-		return PackedStringArray(["세바스: 「불가에 늑대가 남았습니다. 다음 밤에 마저 하시지요.」"])
-	return PackedStringArray(["세바스: 「숲에서 사람 비명이 들렸는데, 그냥 오셨군요.」"])
+		return PackedStringArray(["토빈: 「칼 든 양반이 부엌부터 찾던데요. 부엌이 없다니까 욕을 하고요.」", "세바스: 「지하에 등이 하나 켜졌더군요, 아가씨. 오래 꺼져 있던 것인데요.」"])
+	return PackedStringArray(["세바스: 「숲에서 욕설이 들렸는데, 그냥 오셨군요.」"])

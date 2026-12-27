@@ -27,21 +27,21 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("spider:600:200"),
+"args": PackedStringArray("spider:600:200:hp0.35"),
 "at": 0.0,
 "do": "spawn",
 "text": "",
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("spider:690:310"),
+"args": PackedStringArray("spider:690:310:hp0.35"),
 "at": 5.0,
 "do": "spawn",
 "text": "",
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("spider:640:240"),
+"args": PackedStringArray("spider:640:240:hp0.35"),
 "at": 5.0,
 "do": "spawn",
 "text": "",
@@ -100,9 +100,9 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "oath",
-"text": "적 하나가 홀려 4초 동안 가까운 어둠으로 걸어 나옵니다",
+"text": "동료 모두의 상처가 아물고, 5초 동안 더 빨리 벱니다",
 "when": "after",
-"who": "dh_whisper"
+"who": "dh_bless"
 }, {
 "args": PackedStringArray("ally_floor=0.3"),
 "at": 0.0,
@@ -111,7 +111,7 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("spider:650:240:hp0.8:nest:name=어미 거미"),
+"args": PackedStringArray("spider:650:240:hp0.6:nest:name=어미 거미", "spider:600:160:hp0.3", "spider:620:330:hp0.3"),
 "at": 0.0,
 "do": "spawn",
 "text": "",
@@ -119,51 +119,9 @@ rows = Array[Dictionary]([{
 "who": ""
 }, {
 "args": PackedStringArray(),
-"at": 0.6,
-"do": "talk",
-"text": "저 큰 놈은 안 내려와. 하루 종일 욕을 했는데도.",
-"when": "after",
-"who": "브란"
-}, {
-"args": PackedStringArray(),
-"at": 0.0,
-"do": "talk",
-"text": "욕을 하니까 안 오지. 부르면 와.",
-"when": "after",
-"who": "미라벨"
-}, {
-"args": PackedStringArray(),
-"at": 0.0,
-"do": "learn",
-"text": "{칸}번을 누르고 거미줄 속 어미 거미를 누르세요",
-"when": "after",
-"who": "dh_whisper"
-}, {
-"args": PackedStringArray(),
 "at": 0.0,
 "do": "hint",
-"text": "거미줄 밖으로 걸어 나와요. 나오면 낚아채세요",
-"when": "after",
-"who": ""
-}, {
-"args": PackedStringArray("snatch_power=1.6"),
-"at": 0.6,
-"do": "rule",
-"text": "",
-"when": "clear",
-"who": ""
-}, {
-"args": PackedStringArray("spider:600:160:hp0.27", "spider:650:220:hp0.27", "spider:660:290:hp0.27", "spider:610:350:hp0.27"),
-"at": 0.0,
-"do": "spawn",
-"text": "",
-"when": "after",
-"who": ""
-}, {
-"args": PackedStringArray(),
-"at": 0.3,
-"do": "hint",
-"text": "브란이 새끼들을 끌어내요. 줄지어 나오면 한 획으로 베세요",
+"text": "브란이 거미줄 밖으로 끌어내요. 거미가 나오면 낚아채세요",
 "when": "after",
 "who": ""
 }, {
@@ -174,7 +132,63 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": "브란"
 }, {
-"args": PackedStringArray("ally_floor=0", "snatch_power=1"),
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "talk",
+"text": "나는 앞에 서고, 당신은 어디 있을 건데.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "안 보이는 데.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.5,
+"do": "talk",
+"text": "…그게 미끼랑 뭐가 다르지?",
+"when": "hurt",
+"who": "브란"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "learn",
+"text": "{칸}번을 누르세요. 혼자 맞고 있는 브란의 상처가 아물어요",
+"when": "after",
+"who": "dh_bless"
+}, {
+"args": PackedStringArray(),
+"at": 0.4,
+"do": "talk",
+"text": "미끼는 죽으라고 두는 거고. 너는 안 죽어. 내가 그렇게 정했어.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…다르긴 하군.",
+"when": "after",
+"who": "브란"
+}, {
+"args": PackedStringArray("spider:600:160:hp0.3", "spider:610:350:hp0.3"),
+"at": 0.0,
+"do": "spawn",
+"text": "",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "hint",
+"text": "브란은 앞에서 버티고, 아가씨는 그 뒤에서 낚아채세요",
+"when": "after",
+"who": ""
+}, {
+"args": PackedStringArray("ally_floor=0"),
 "at": 0.8,
 "do": "rule",
 "text": "",

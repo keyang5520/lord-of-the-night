@@ -1,5 +1,5 @@
 extends SceneTree
-## 동료 구출 시험판 화면 (C-259, 브란): 시작 화면 → 대사 → 매달린 고치 → 풀려남 → 약속 · 등 · 되찾은 스킬 → 한 획 → 결과.
+## 동료 구출 시험판 화면 (C-259, 브란): 시작 화면 → 대사 → 매달린 고치 → 풀려남 → 약속 · 등 · 피의 가호 → 결과.
 ## 기본 창 1152 × 648. 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_rescue_click.gd
 ## 화면 찍기 (창이 있을 때): … --script res://tests/ui_rescue_click.gd -- shot=폴더
 
@@ -110,8 +110,8 @@ func _run() -> void:
 	var scene: Control = current_scene
 	var rescue: Control = scene.rescue
 	_check(rescue != null and rescue.waiting() and scene.time_scale() == 0.0, "대사로 시작, 시간이 멈춤")
-	_check(scene._skill_buttons.size() == 5 and not scene._skill_buttons[4].visible, "다섯째 칸은 아직 안 보임")
-	_check(scene._ally_cards.keys().filter(func(u: DarkUnit) -> bool: return scene._ally_cards[u].visible).size() == 1, "동료 카드는 브람만")
+	_check(scene._skill_buttons.size() == 5 and not scene._skills_box.visible, "스킬 칸은 아직 안 보임")
+	_check(scene._ally_cards.keys().filter(func(u: DarkUnit) -> bool: return scene._ally_cards[u].visible).is_empty(), "동료 카드는 아직 없음")
 	await _key(KEY_1)
 	_check(scene._aim == null and rescue.runner.held.who == "브란", "대사 동안은 스킬 키가 안 먹음")
 	rescue._shown = 999.0
@@ -149,44 +149,39 @@ func _run() -> void:
 	rescue._oath.advance()
 	await _frames(3)
 	_check(rescue._oath == null and rescue.runner.held.is_empty(), "서약이 끝나면 싸움으로")
-	_check(scene._skill_buttons[4].visible and scene._logic.lord_skills[4].id == "dh_whisper", "다섯째 칸에 속삭임")
+	_check(scene._skill_buttons[0].visible and scene._logic.lord_skills[0].id == "dh_bless", "첫 칸에 피의 가호")
 	await _snap("7_mother")
 
-	print("[속삭임]")
-	await _play(scene, 20)
-	_check(rescue._talking() and rescue.runner.held.text.contains("안 내려와"), "브란: 저 큰 놈은 안 내려와")
-	rescue._shown = 999.0
-	await _snap("8_mother_talk")
-	await _key(KEY_ESCAPE)
-	await _frames(3)
-	_check(rescue.runner.learning == "dh_whisper" and scene.time_scale() == 0.0, "배우는 동안 멈춤")
-	_check(rescue._line.text.begins_with("5번"), "안내에 칸 번호가 맞게")
-	var mother: DarkUnit = rescue.lesson_targets()[0]
-	_check(mother != null and mother.get_display_name() == "어미 거미", "부를 거미를 가리킴")
+	print("[피의 가호]")
+	for i in 40:
+		if rescue.runner.learning != "":
+			break
+		if rescue._talking():
+			rescue._shown = 999.0
+			await _snap("8_talk")
+			await _key(KEY_ESCAPE)
+		await _play(scene, 30)
+	_check(rescue.runner.learning == "dh_bless" and scene.time_scale() == 0.0, "배우는 동안 멈춤")
+	_check(rescue._line.text.begins_with("1번"), "안내에 칸 번호가 맞게")
+	var bran: DarkUnit = rescue.lesson_targets()[0]
+	_check(bran != null and bran.get_display_name() == "브란", "다친 브란을 가리킴")
+	var was: int = bran.hp
 	await _frames(20)
 	await _snap("9_learn")
-	await _click(_screen(scene, mother.pos))
-	_check(rescue.waiting() and mother.hp == mother.data.max_hp, "그냥 누르면 아무 일도 없음")
-	await _key(KEY_5)
-	_check(scene._aim != null and scene._aim.id == "dh_whisper", "5번으로 조준")
-	await _click(_screen(scene, mother.pos) - Vector2(0, 14))
-	_check(mother.lured > 0.0 and not rescue.waiting(), "어미 거미가 홀리고 시간이 다시 흐름")
-	await _play(scene, 32)
-	_check(not scene._logic.in_web(mother.pos), "거미줄 밖으로 걸어 나옴")
-	await _snap("10_lured")
-	var full: int = mother.hp
-	await _click(_screen(scene, mother.pos) - Vector2(0, 14))
+	await _click(_screen(scene, _foes(scene)[0].pos))
+	_check(rescue.waiting(), "그냥 누르면 아무 일도 없음")
+	await _key(KEY_1)
 	await _frames(3)
-	_check(mother.hp < full, "나온 어미를 낚아챔 (%d → %d)" % [full, mother.hp])
+	_check(bran.hp > was and rescue.runner.learning == "", "1번으로 브란의 상처가 아묾 (%d → %d)" % [was, bran.hp])
+	await _snap("10_blessed")
 	_kill(scene)
-	await _play(scene, 40)
-	_check(_foes(scene).size() >= 3 and rescue._line.text.contains("한 획"), "이어서 새끼 넷, 브란이 끌어냄")
-	await _snap("10b_brood")
 
 	print("[끝]")
 	for i in 400:
-		if rescue._talking() or scene._over:
+		if scene._over or (rescue._talking() and String(rescue.runner.held.text).contains("늑대 머리")):
 			break
+		if rescue._talking():
+			rescue.runner.go_on()
 		scene._logic.step()
 		_kill(scene)
 	await _frames(3)
@@ -207,7 +202,7 @@ func _run() -> void:
 	scene = current_scene
 	scene._ai_finish()
 	await _frames(5)
-	_check(scene._over and scene.rescue._oath == null and scene._skill_buttons[4].visible, "대사 중에 눌러도 끝까지 계산됨")
+	_check(scene._over and scene.rescue._oath == null and scene._skill_buttons[0].visible, "대사 중에 눌러도 끝까지 계산됨")
 	print("")
 	print("실패 %d" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)

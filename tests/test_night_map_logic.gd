@@ -925,19 +925,21 @@ func _test_bases() -> void:
 	_check(run.deploy_site == "castle", "안 열린 곳은 못 고름 → 성")
 	_check(from.portal_hops_max == 0 and not from.pin_options().any(func(o: Dictionary) -> bool: return o.id == "portal_hop"), "포탈 건물이 없으면 [포탈로 건너간다] 없음 (C-171)")
 	run.territory.buildings.append({"id": "portal", "uid": 99001, "days_left": 0, "level": 1, "pos": Vector2i(-50, -50)})
+	_check(run.make_night_map().portal_hops_max == 0, "포탈 1레벨은 출전 위치만, 건너가기 없음 (C-320)")
+	run.territory.buildings[-1].level = 2
 	run.set_deploy("n_t7")
 	var hop_to: String = String(from.map.sites_by_role("base", "east").filter(func(id: String) -> bool: return int(from.map.site(id).get("trunk_k", 0)) == 14 or String(id).begins_with("e_"))[0])
 	run.field_flags["base_open:" + hop_to] = true
 	var hop: NightMapLogic = run.make_night_map()
 	var hop_opt: Array = hop.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "portal_hop")
-	_check(hop.portal_hops_max == 1 and hop.portal_hops_left == 1 and hop_opt.size() == 1 and bool(hop_opt[0].enabled) and hop.portal_hop_targets() == [hop_to], "포탈 1레벨: 한 밤 1번 · 거점 핀 창에 [포탈로 건너간다] (C-171, %s)" % [hop.portal_hop_targets()])
+	_check(hop.portal_hops_max == 3 and hop.portal_hops_left == 3 and hop_opt.size() == 1 and bool(hop_opt[0].enabled) and hop.portal_hop_targets() == [hop_to], "포탈 2레벨: 한 밤 3번 · 거점 핀 창에 [포탈로 건너간다] (C-171, %s)" % [hop.portal_hop_targets()])
 	var at_min: int = hop.minutes
-	_check(hop.portal_hop(hop_to) != "" and hop.site == hop_to and hop.minutes == at_min and not hop.is_waiting_battle() and hop.portal_hops_left == 0, "건너가기: 0분 · 전투 없음 → %s" % hop_to)
+	_check(hop.portal_hop(hop_to) != "" and hop.site == hop_to and hop.minutes == at_min and not hop.is_waiting_battle() and hop.portal_hops_left == 2, "건너가기: 0분 · 전투 없음 → %s" % hop_to)
+	hop.portal_hops_left = 0
 	var used: Array = hop.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "portal_hop")
-	_check(used.size() == 1 and not bool(used[0].enabled) and String(used[0].reason).contains("포탈 0/1") and hop.portal_hop("n_t7") == "", "두 번째는 회색 「포탈 0/1」")
+	_check(used.size() == 1 and not bool(used[0].enabled) and String(used[0].reason).contains("포탈 0/3") and hop.portal_hop("n_t7") == "", "다 쓰면 회색 「포탈 0/3」")
 	var hop_load: NightMapLogic = NightMapLogic.from_dict(hop.to_dict(), hop.rules)
-	_check(hop_load.portal_hops_left == 0 and hop_load.portal_hops_max == 1, "밤 중 저장에 남은 횟수")
-	run.territory.buildings[-1].level = 2
+	_check(hop_load.portal_hops_left == 0 and hop_load.portal_hops_max == 3, "밤 중 저장에 남은 횟수")
 	var hop2: NightMapLogic = run.make_night_map()
 	_check(hop2.portal_hops_max == 3 and hop2.portal_hops_left == 3, "포탈 2레벨: 한 밤 3번")
 	hop2.siege_site = hop_to
@@ -985,6 +987,11 @@ func _test_small_events() -> void:
 	gather.pins = {"w_t1": _pin("gather", "w_t1")}
 	gather.move_to("w_t1")
 	_check(gather.pin_options().any(func(o: Dictionary) -> bool: return o.id == "pass" and o.label == "지나간다"), "채집 창에 [지나간다]")
+	var by_side: Array = ["w_t1", "e_t1", "s_t1", "n_t1"].map(func(at: String) -> Array:
+		gather.site = at
+		return Array(gather.gather_list()).map(func(e: String) -> String: return e.get_slice(":", 0)))
+	gather.site = "w_t1"
+	_check(by_side == [["herb", "meat", "moon_herb"], ["grain", "gold", "alch_oil"], ["stone", "faded_scripture", "soul_ash"], ["ore", "ore_husk", "rune_stone"]], "채집은 방향마다 다름 (C-320) %s" % [by_side])
 	var m: int = gather.minutes
 	gather.act("pass")
 	_check(gather.minutes == m and gather.pin_here().is_empty(), "[지나간다]: 시간 안 듦 · 핀 끝")
@@ -1269,7 +1276,7 @@ func _test_material_sites() -> void:
 	for i in range(1, 6):
 		early.flags["seen:w_t%d" % i] = true
 	early.place_known_pins()
-	for mat: String in ["moon_fang", "soul_ash", "mana_ore", "rune_stone"]:
+	for mat: String in ["moon_fang", "mana_ore"]:  # 영혼 재 · 룬 돌은 이제 남 · 북 첫 칸 채집에서도 (C-320)
 		_check(early.material_sites(mat).is_empty(), "서 5칸까지: %s는 보이는 칸에 없음 %s" % [TerritoryLogic.resource_name(mat), early.material_sites(mat)])
 	for mat: String in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
 		_check(not early.material_sites(mat).is_empty(), "서 5칸까지: %s %d칸" % [TerritoryLogic.resource_name(mat), early.material_sites(mat).size()])
@@ -2138,7 +2145,7 @@ func _test_chain() -> void:
 	cut.resolve_battle(BattleLogic.Result.VICTORY)
 	cut.pins["w_t3"] = _pin("gather", "w_t3")
 	cut.pins["w_t4"] = _pin("beast", "w_t4", ["wolf"])
-	cut.act("gather:wood")
+	cut.act("gather:herb")
 	_check(not cut.chain_hot and cut.step_minutes("w_t4") == 30, "이긴 뒤 채집을 하면 연쇄 끊김")
 	var copy: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), night.rules)
 	_check(copy.chain == night.chain and copy.chain_hot == night.chain_hot, "중단 저장: 연쇄")
@@ -2584,7 +2591,7 @@ func _test_faces() -> void:
 	_stand(ore, "n_tw8_1")
 	ore.pins = {"n_tw8_1": ore._make_pin("gather", "n_tw8_1", no_events)}
 	ore.act("gather:steel")
-	_check(int(ore.loot.get("steel", 0)) == 8 and ore.alarm == 0 and ore.site_rule_note("n_tw8_1").contains("갱도"), "갱도 채집: 철광석 4 × 2 · 경보 없음")
+	_check(int(ore.loot.get("steel", 0)) == 4 and ore.alarm == 0 and ore.site_rule_note("n_tw8_1").contains("갱도"), "갱도 채집: 강철 2 × 2 · 경보 없음")
 
 
 ## C-098: 1~3일 늑대는 대상을 고를 때 30% 확률로 앞줄을 뛰어넘어 뒷줄을 문다. 4일부터는 안 함

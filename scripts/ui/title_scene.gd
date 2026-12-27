@@ -16,7 +16,7 @@ const BGM_VOLUME: float = 0.45
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
 ## 시험판 줄의 나머지 셋: 단추 이름 · 글 · 전투
-const RESCUES: Array[Array] = [["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
+const RESCUES: Array[Array] = [["TitleRescueBram", "브람", "bram"], ["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
 
 var _art: TitleArt
 var _menu: VBoxContainer
@@ -97,7 +97,7 @@ func _make_menu() -> void:
 	_picked.grab_focus()
 
 
-## 동료 구출 시험판 네 전투를 한 줄에 (위아래 이동은 브란만, 나머지는 → 또는 마우스)
+## 동료 구출 시험판 다섯 전투를 한 줄에 (위아래 이동은 브란만, 나머지는 → 또는 마우스)
 func _rescue_row() -> void:
 	var row := HBoxContainer.new()
 	var first: Button = _item("동료 구출 (시험판) · 브란", "TitleRescue", _rescue_trial.bind("brann"))

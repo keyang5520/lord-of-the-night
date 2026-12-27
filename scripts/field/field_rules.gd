@@ -100,9 +100,7 @@ extends Resource
 ## 작은 채집에 섞이는 그 방향 마법 재료 (%) · 방향 → 재료
 @export var small_magic_chance: int = 10
 @export var small_magic: String = "west:moon_herb|east:alch_oil|south:soul_ash|north:mana_ore"
-## 채집 핀에 더해지는 선택지: 서쪽 칸 = 월광초 · 갱도 칸 = 마석 원석 (갱도 ×2, 수정 동굴 ×3)
-@export var gather_moon_herb: int = 2
-@export var gather_mana_ore: int = 2
+## 채집 양 배수 (갱도 ×2, 수정 동굴 ×3)
 @export var crystal_gather_mult: int = 3
 ## 적을 쓰러뜨리면 (적 id → 재료, 한 마리에 1)
 @export var magic_kill: String = "spider:shadow_silk|bat_swarm:shadow_silk|were_scout:moon_fang|priest:votive_wax|silver_monk:votive_wax"
@@ -250,7 +248,7 @@ extends Resource
 @export var base_rest_heal_pct: int = 25
 @export var base_rest_minutes: int = 30
 ## 포탈 건물 레벨 1 · 2 → 한 밤 건너가기 횟수 (C-171: 열린 거점끼리 0분 · 전투 없음)
-@export var portal_hops: PackedInt32Array = PackedInt32Array([1, 3, 5])
+@export var portal_hops: PackedInt32Array = PackedInt32Array([0, 3, 5])
 ## 잔가지 끝 작은 보상: 그 영지 자원 수 · 금화
 @export var twig_small_min: int = 3
 @export var twig_small_max: int = 5
@@ -424,8 +422,12 @@ extends Resource
 @export var shadow_uses: int = 2
 @export var blood_return_uses: int = 1
 @export var scent_uses: int = 1
-## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시)
-@export var gather_options: String = "wood:12|herb:4|steel:4"
+## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시). 방향마다 다름 (C-320), 영지 없는 자리는 gather_options
+@export var gather_options: String = "wood:12|herb:4"
+@export var gather_by_realm: Dictionary = {"west": "herb:6|meat:3|moon_herb:2", "east": "grain:10|gold:20|alch_oil:2",
+	"south": "stone:12|faded_scripture:3|soul_ash:2", "north": "ore:5|ore_husk:3|rune_stone:2"}
+## 갱도 칸 (북)에 더 나오는 것. 강철은 여기와 제련소에서만
+@export var gather_ore_site: String = "steel:2|mana_ore:2"
 ## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반 (C-004 임시)
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60

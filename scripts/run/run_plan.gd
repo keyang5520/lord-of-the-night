@@ -35,7 +35,7 @@ extends Resource
 ## 동료 고유 스킬 강화 (C-122): 이 레벨마다 자동으로 한 단계 — 배율 + step (배율이 없는 스킬은 재사용 대기 × (1 − step))
 @export var companion_unique_levels: PackedInt32Array = [2, 6]
 @export var companion_unique_step: float = 0.1
-## 새 동료 · 감독관의 합류 레벨 = 영주 레벨 − 이 값 (최소 1, C-122)
+## 새 동료 · 관리인의 합류 레벨 = 영주 레벨 − 이 값 (최소 1, C-122)
 @export var join_level_gap: int = 2
 ## 후보 중 보여 주는 수
 @export var skill_offer_size: int = 2
@@ -49,6 +49,8 @@ extends Resource
 @export var lord_exhausted_hp: int = 5
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3
+## 새 이야기: 이날 새벽에 칙령 칸 +1 (C-308)
+@export var edict_slot_day: int = 5
 @export var edict_offer_size: int = 3
 ## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 금색 보장 밤 (cards.md 4장)
 @export var edict_weights: PackedInt32Array = [60, 28, 10, 2]

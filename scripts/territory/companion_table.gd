@@ -1,8 +1,8 @@
 class_name CompanionTable
 extends RefCounted
-## 사람 큰 창 (C-238)의 「동료」 · 「감독관」 탭: 영지민 탭과 같은 자리 (요약 칩 · 거르기 · 머리줄 · 표 · 상세)를 이 탭 내용으로 채움.
+## 사람 큰 창 (C-238)의 「동료」 · 「관리인」 탭: 영지민 탭과 같은 자리 (요약 칩 · 거르기 · 머리줄 · 표 · 상세)를 이 탭 내용으로 채움.
 ## 웹으로 치면 같은 레이아웃 컴포넌트에 탭마다 다른 「표 정의 + 상세 패널」을 꽂는 것. 줄 · 칸 모양은 ResidentManager 것을 같이 씀.
-## kind = "hunter" (동료, 밤 사냥) · "sup" (감독관, 낮에 건물 감독, C-099 · C-121). 이름 찾기 · 고른 사람 · 정렬 · 거르기는 탭마다 따로.
+## kind = "hunter" (동료, 밤 사냥) · "sup" (관리인, 낮에 건물 감독, C-099 · C-121). 이름 찾기 · 고른 사람 · 정렬 · 거르기는 탭마다 따로.
 
 const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
@@ -157,7 +157,7 @@ func fill() -> void:
 			rows.add_child(_hunter_row(id) if kind == "hunter" else _sup_row(id))
 		if ids.is_empty():
 			var none := Label.new()
-			none.text = "  맞는 %s 없어요." % ("동료가" if kind == "hunter" else "감독관이")
+			none.text = "  맞는 %s 없어요." % ("동료가" if kind == "hunter" else "관리인이")
 			none.add_theme_color_override("font_color", CozyTheme.INK2)
 			rows.add_child(none)
 	if pick != "":
@@ -176,13 +176,13 @@ func _empty(rows: VBoxContainer) -> void:
 	rows.add_child(gap)
 	var none := Label.new()
 	none.name = "CompanionsEmpty"
-	none.text = "아직 동료가 없습니다" if kind == "hunter" else "아직 감독관이 없습니다"
+	none.text = "아직 동료가 없습니다" if kind == "hunter" else "아직 관리인이 없습니다"
 	none.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	none.add_theme_font_size_override("font_size", 16)
 	rows.add_child(none)
 	var how := Label.new()
 	how.name = "CompanionsHow"
-	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "감독관: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득"
+	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "관리인: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득"
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.add_theme_font_size_override("font_size", 13)
 	how.add_theme_color_override("font_color", CozyTheme.INK2)
@@ -198,14 +198,14 @@ func _fill_chips() -> void:
 		var room: String = "동료 %d / %d" % [run.hunter_list.size(), run.hunter_cap()] if not run.oath_story else "동료 %d" % run.hunter_list.size()  # 새 이야기: 서약한 다섯은 길드 자리를 안 차지 (C-259)
 		_chip("sword", room, ("동료 %d명 · 둘 수 있는 수 %d (길드)\n%s" % [run.hunter_list.size(), run.hunter_cap(), bonus_text]) if not run.oath_story else "동료 %d명 (서약한 동료는 길드 자리를 차지하지 않음)\n%s" % [run.hunter_list.size(), bonus_text], CozyTheme.INK, Callable()).name = "HunterCountChip"
 		var going: int = run.hunter_party_ids().size()
-		var cap: int = maxi(run.hunter_slots(), 1 if run.prologue_bram() != "" else 0)
+		var cap: int = maxi(run.hunter_slots(), run.prologue_mates().size())
 		var level: int = run.guild_level()
 		var party := _chip("users", "오늘 밤 파티 %d / %d%s" % [going, cap, " (길드 %d레벨)" % level if level > 0 else ""], "누르면 파티 창 (밤 파티 고르기)", CozyTheme.INK, func() -> void: m.scene._lord_menu.open("party"))
 		party.name = "HunterPartyChip"
 		return
 	var resting: int = all_ids().filter(func(id: String) -> bool: return matches(id, "rest")).size()
-	_chip("users", "감독관 %d" % all_ids().size(), "감독관 = 낮에 건물 감독 (건물 창의 감독 칸에서 앉힘)", CozyTheme.INK, Callable())
-	_chip("player-pause", "쉬는 %d" % resting, "맡은 건물이 없는 감독관 %d명 (누르면 그 사람만)" % resting, CozyTheme.WARN if resting > 0 else CozyTheme.INK2,
+	_chip("users", "관리인 %d" % all_ids().size(), "관리인 = 낮에 건물 감독 (건물 창의 감독 칸에서 앉힘)", CozyTheme.INK, Callable())
+	_chip("player-pause", "쉬는 %d" % resting, "맡은 건물이 없는 관리인 %d명 (누르면 그 사람만)" % resting, CozyTheme.WARN if resting > 0 else CozyTheme.INK2,
 		func() -> void: set_filter("" if filter == "rest" else "rest")).name = "HeaderChip_rest"
 
 
@@ -369,7 +369,7 @@ func _hunter_face(id: String) -> Texture2D:
 
 func _sup_face(id: String) -> Texture2D:
 	var info: Dictionary = _t().companions.get(id, {})
-	if PixelArt.COMPANION_FILES.has(id):  # 이름 있는 감독관은 지도와 같은 도트 (C-274, 루 · 오스릭은 유닛 데이터가 없음)
+	if PixelArt.COMPANION_FILES.has(id):  # 이름 있는 관리인은 지도와 같은 도트 (C-274, 루 · 오스릭은 유닛 데이터가 없음)
 		return PixelArt.overseer_face(id)
 	if PixelArt.is_foreman(id, info):  # 이름 없는 ★1~3도 지도와 같은 도트
 		return PixelArt.overseer_face(id, info)
@@ -429,7 +429,7 @@ func _sup_row(id: String) -> Button:
 	var info: Dictionary = t.companions.get(id, {})
 	var place: Dictionary = t.assigned_building(id)
 	var star: int = clampi(t.sup_star(id), 1, 5)
-	var frame: Array = _row_frame(id, "%s · 감독관 Lv%d · 피로 %d" % [t.companion_name(id), int(info.get("level", 1)), int(info.get("fatigue", 0))])
+	var frame: Array = _row_frame(id, "%s · 관리인 Lv%d · 피로 %d" % [t.companion_name(id), int(info.get("level", 1)), int(info.get("fatigue", 0))])
 	var button: Button = frame[0]
 	var row: HBoxContainer = frame[1]
 	var keep: Array[Control] = []
@@ -445,7 +445,7 @@ func _sup_row(id: String) -> Button:
 	return button
 
 
-## 감독관 효과 칸: 맡은 건물이 맞는 건물이면 맞는 보너스, 아니면 다른 건물 보너스, 쉬면 —
+## 관리인 효과 칸: 맡은 건물이 맞는 건물이면 맞는 보너스, 아니면 다른 건물 보너스, 쉬면 —
 func sup_effect(id: String) -> String:
 	var t: TerritoryLogic = _t()
 	var place: Dictionary = t.assigned_building(id)
@@ -522,7 +522,7 @@ func _hunter_detail(id: String) -> void:
 	m._detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1]).name = "DetailFatigue"
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
-	var in_party: bool = run.party_pick.has(id) or id == run.prologue_bram()
+	var in_party: bool = run.party_pick.has(id) or run.prologue_mates().has(id)
 	var why: String = party_block(id)
 	var party := Button.new()
 	party.name = "DetailParty"
@@ -550,14 +550,14 @@ func _hunter_detail(id: String) -> void:
 ## 파티에 넣기 · 빼기를 못 하는 까닭 ("" = 됨). RunState.party_toggle과 같은 차례, 상태는 안 바꿈
 func party_block(id: String) -> String:
 	var run: RunState = _run()
-	if id == run.prologue_bram():
+	if run.prologue_mates().has(id):
 		return "서장 동안 늘 동행"
 	if run.party_pick.has(id):
 		return ""
 	var block: String = run.party_block_reason(id)
 	if block != "":
 		return block
-	if run.hunter_slots() <= 0 and run.prologue_bram() == "":
+	if run.hunter_slots() <= 0 and run.prologue_mates().is_empty():
 		return "길드를 지으면 동료를 데려갈 수 있어요"
 	if run.party_free() <= 0:
 		return "칸이 찼습니다 — 파티에 든 동료를 빼세요"
@@ -588,14 +588,14 @@ func _sup_detail(id: String) -> void:
 	see.text = "건물 보기"
 	see.focus_mode = Control.FOCUS_NONE
 	see.disabled = place.is_empty()
-	see.tooltip_text = "맡은 건물 창 (감독관은 건물 창의 감독 칸에서 앉혀요)" if not place.is_empty() else "맡은 건물이 없어요 — 건물 창의 감독 칸에서 앉혀요"
+	see.tooltip_text = "맡은 건물 창 (관리인은 건물 창의 감독 칸에서 앉혀요)" if not place.is_empty() else "맡은 건물이 없어요 — 건물 창의 감독 칸에서 앉혀요"
 	see.pressed.connect(_show_building.bind(id))
 	buttons.add_child(see)
 	_status_button(buttons, id)
 	m._detail.add_child(buttons)
 
 
-## [상태창 ▸]: 유닛 데이터가 있는 사람만 (무작위 감독관은 전투 유닛이 없음)
+## [상태창 ▸]: 유닛 데이터가 있는 사람만 (무작위 관리인은 전투 유닛이 없음)
 func _status_button(box: Control, id: String) -> void:
 	if not Units.exists(id):
 		return

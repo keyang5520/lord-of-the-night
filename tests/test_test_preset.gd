@@ -75,7 +75,7 @@ func _check_day9() -> void:
 		print("  — ", "적용 뒤" if r == run else "저장 · 읽기 뒤")
 		_check(r.territory_day() == 9 and t.minute == 0 and r.oath_story and not r.opening.active() and t.stage == 2, "9일 06:00 · 새 이야기 · 서장 끝 · 영지 2단계")
 		_check(r.hunter_list.map(func(h: Dictionary) -> String: return String(h.named)) == ["h_bram", "h_brann", "h_kas", "h_sera"], "동료 = 브람 · 브란 · 카스 · 세라 (이름 없는 동료 없음)")
-		_check(r.guild_level() == 3 and r.hunter_slots() == 4 and r.tonight_party().size() == 5, "길드 Lv3 → 넷이 다 파티에 (영주까지 5명)")
+		_check(r.guild_level() == 3 and r.hunter_slots() == 5 and r.tonight_party().size() == 5, "길드 Lv3 → 넷이 다 파티에 (영주까지 5명)")
 		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
 		_check(r.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
 		_check(r.oath_scenes.is_empty() and r.party_notes.is_empty() and t.reasons.relic_queue.is_empty() and r.next_skill_pick().is_empty(), "밀린 서약 장면 · 알림 · 유품 · 고르기 없음")
@@ -89,7 +89,7 @@ func _check_state(run: RunState, when: String) -> void:
 	# ① 날 · 서장 · 안내
 	_check(run.territory_day() == 6 and t.day == 6 and t.minute == 0 and not run.prologue and not run.opening.active() and not t.guide_on and not t.first_days
 		and run.night_done and not run.dawn_pending, "6일 06:00 · 서장 끝 · 안내 꺼짐 · 처음 3일 잠금 풀림 (영지 날 %d)" % run.territory_day())
-	# ② 건물 · 영지민 · 동료 · 감독관
+	# ② 건물 · 영지민 · 동료 · 관리인
 	var built: int = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0).size()
 	var sites: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) > 0)
 	_check(built == 34 and sites.size() == 1 and String(sites[0].id) == "house" and absf(t.build_progress(sites[0]) - 0.5) < 0.01,
@@ -98,18 +98,18 @@ func _check_state(run: RunState, when: String) -> void:
 		"건축소 · 창고 · 길드 Lv2 · 사냥꾼 숙소 없음")
 	_check(t.book.people.size() == 28 and t.book.homeless().size() == 2, "영지민 28 · 노숙 2 (%d · %d)" % [t.book.people.size(), t.book.homeless().size()])
 	_check(run.hunter_list.size() == 3 and run.sup_list.size() == 2 and run.hunter_slots() == 3 and run.hunter_cap() == 5,
-		"모험가 3 · 감독관 2 · 파티 칸 3 (길드 Lv2, C-168) · 둘 수 있는 수 5 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_cap()])
+		"모험가 3 · 관리인 2 · 파티 칸 3 (길드 Lv2, C-168) · 둘 수 있는 수 5 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_cap()])
 	var bram: String = run.opening.bram_id()
 	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "브람 Lv5 · 숙소에 입주 (%s)" % bram)
 	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()
-	_check(supervised == 2, "감독관 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
+	_check(supervised == 2, "관리인 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
 	run.sync_companions_to_territory()  # 저장을 읽은 뒤엔 영지 화면이 부름
 	var wage: int = 0  # 칸이 있는 사람마다 ★ 값 (C-317)
 	var seated: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.work_pref) != 0)
 	for p in seated:
 		wage += [1, 2, 4, 6, 8][clampi(ResidentBook.top_star(p), 1, 5) - 1]
 	_check(t.wages.started() and wage > 0 and t.wages.paid_people().size() == seated.size() and int(t.wages.dues().wages) == wage and int(t.wages.dues().sups) == 6 and int(t.wages.dues().upkeep) == 6,
-		"일하는 영지민 모두 ★마다 품삯 (C-317) · 감독관 ★2 · ★1 (−6) · 제련소 · 여관 2채 유지비 (−6) (C-186: %s)" % [t.wages.dues()])
+		"일하는 영지민 모두 ★마다 품삯 (C-317) · 관리인 ★2 · ★1 (−6) · 제련소 · 여관 2채 유지비 (−6) (C-186: %s)" % [t.wages.dues()])
 	# 지하 연구실 (C-154)
 	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 9 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
 		"지하실 열림 · 농사 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154, %s · 힘줄 %d · 껍질 %d)" % [t.research.done.keys(), t.amount_of("beast_sinew"), t.amount_of("ore_husk")])

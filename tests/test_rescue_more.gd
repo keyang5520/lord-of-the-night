@@ -1,10 +1,10 @@
 extends SceneTree
-## 동료 구출 (C-259) 카스 · 세라 · 엘린: 순서 · 되찾은 스킬 한 번 · 그 밤의 장치 (종 · 날아오는 횃불 · 마른 피) · 끝까지 돌리기.
+## 동료 구출 (C-259) 브람 · 카스 · 세라 · 엘린: 순서 · 되찾은 스킬 한 번 · 그 밤의 장치 (종 · 날아오는 횃불 · 마른 피) · 끝까지 돌리기.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_rescue_more.gd
 
 const E := BattleUnit.Team.ENEMY
-const SKILL: Dictionary = {"kas": "dh_dread", "sera": "dh_snuff", "elin": "dh_oath"}
-const NAMES: Dictionary = {"kas": "카스", "sera": "세라", "elin": "엘린"}
+const SKILL: Dictionary = {"bram": "dh_stroke", "kas": "dh_veil", "sera": "dh_snuff", "elin": "dh_oath"}
+const NAMES: Dictionary = {"bram": "브람", "kas": "카스", "sera": "세라", "elin": "엘린"}
 var _failures: int = 0
 
 
@@ -67,11 +67,15 @@ func _order(who: String) -> void:
 	_check(run.held.get("do", "") == "talk" and not run.find(NAMES[who]).on_stage() and _foes(logic).is_empty(), "대사부터, 동료는 아직 없음")
 	_to_learn(logic)
 	_check(run.learning == SKILL[who] and run.find(NAMES[who]).on_stage(), "풀려난 뒤 %s을 배움" % SKILL[who])
-	_check(logic.lord_skills.size() == 5 and logic.lord_skills[4].id == SKILL[who], "다섯째 칸")
-	_check(logic.skill_block_reason(logic.lord_skills[0]) != "", "배우는 동안은 그 스킬만")
-	var skill: SkillData = logic.lord_skills[4]
+	_check(logic.lord_skills[-1].id == SKILL[who], "마지막 칸 (%d)" % logic.lord_skills.size())
+	_check(logic.skill_block_reason(load("res://data/skills/dh_whisper.tres")) != "", "배우는 동안은 그 스킬만")
+	var skill: SkillData = logic.lord_skills[-1]
 	var target: DarkUnit = _foes(logic)[0] if who == "sera" else null
-	_check(logic.skill_block_reason(skill, target) == "" and logic.use_skill(skill, target) and run.learning == "", "바로 써짐")
+	if who == "bram":
+		var line: PackedVector2Array = logic.best_stroke()
+		_check((logic.stroke_preview(line[0], line[1]).hits as Array).size() == 3 and logic.use_skill(skill, null, line[0], line[1]) and run.learning == "", "한 획에 늑대 셋")
+	else:
+		_check(logic.skill_block_reason(skill, target) == "" and logic.use_skill(skill, target) and run.learning == "", "바로 써짐")
 	for i in 900:
 		if logic.is_over():
 			break
@@ -104,18 +108,21 @@ func _many(who: String) -> void:
 	_check(odd == 0 and wins >= 10, "화면 없이도 끝나고 거의 이김")
 
 
-## 카스: 안 막으면 종에 닿아 의심이 한 번만 오르고, 전투는 이긴 것
+## 카스: 불이 모두 꺼지고, 마지막 하나가 종으로 달아남. 안 막으면 종에 닿아 의심이 한 번만 오르고, 전투는 이긴 것
 func _bell() -> void:
-	print("[종]")
+	print("[장막 · 종]")
 	var logic: DarkBattleLogic = _battle("kas")
 	var run: DarkRescueRunner = logic.beats
 	_to_learn(logic)
-	_check(_foes(logic).size() == 3 and _foes(logic).all(func(u: DarkUnit) -> bool: return u.fleeing), "셋이 종 쪽으로 달아남")
-	var was: Array = _foes(logic).map(func(u: DarkUnit) -> float: return u.pos.x)
-	logic.use_skill(logic.lord_skills[4])
-	for i in 20:
-		logic.step()
-	_check(_foes(logic).map(func(u: DarkUnit) -> float: return u.pos.x) == was, "돌아보지 마: 셋이 굳음")
+	_check(_foes(logic).size() == 4 and _foes(logic).all(func(u: DarkUnit) -> bool: return logic.unit_lit(u)), "횃불 든 순찰병 넷이 불빛 속에")
+	logic.use_skill(logic.lord_skills[-1])
+	logic.step()
+	_check(not _foes(logic).any(func(u: DarkUnit) -> bool: return logic.unit_lit(u)), "박쥐 장막: 불이 모두 꺼짐")
+	_kill_all(logic)
+	for i in 30:
+		if _foes(logic).is_empty():
+			logic.step()
+	_check(_foes(logic).size() == 1 and _foes(logic)[0].fleeing, "마지막 하나가 종 쪽으로")
 	for unit in logic.stage_units:
 		if unit.is_ally():
 			unit.frozen = 999.0
@@ -179,7 +186,7 @@ func _dry() -> void:
 	var healed: Array[bool] = [false]
 	logic.role_used.connect(func(_u: DarkUnit, kind: String, _i: Dictionary) -> void: healed[0] = healed[0] or kind == "aid")
 	var blood: int = logic.carried_blood
-	logic.use_skill(logic.lord_skills[4])
+	logic.use_skill(logic.lord_skills[-1])
 	_check(logic.carried_blood >= mini(blood + 3, logic.dark.blood_max), "지닌 피 +3 (%d → %d)" % [blood, logic.carried_blood])
 	for i in 10:
 		logic.step()

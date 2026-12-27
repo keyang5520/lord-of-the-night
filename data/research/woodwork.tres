@@ -8,8 +8,12 @@ id = "woodwork"
 display_name = "목공"
 glyph = "제"
 parents = PackedStringArray()
-opens_building = PackedStringArray("sawmill")
+opens_building = PackedStringArray()
+effect = {
+"yield_sawmill": 25
+}
 cost = {
 "wood": 10
 }
-hours = 8
+hours = 4
+note = "제재소에서 켜는 판자 +25%"

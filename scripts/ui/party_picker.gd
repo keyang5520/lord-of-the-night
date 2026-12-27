@@ -52,16 +52,14 @@ func build() -> void:
 	var level: int = run.guild_level()
 	var cap: int = run.hunter_slots()
 	var going: Array[String] = run.hunter_party_ids()
-	var bram: String = run.prologue_bram()
-	var shown: Array[String] = []  # 칸에 보이는 동료 (서장 브람 → 고른 순서)
-	if bram != "":
-		shown.append(bram)
+	var fixed: Array[String] = run.prologue_mates()
+	var shown: Array[String] = fixed.duplicate()  # 칸에 보이는 동료 (서장의 동행 → 고른 순서)
 	for id: String in run.party_pick:
-		if shown.size() < maxi(cap, 1 if bram != "" else 0) and not shown.has(id):
+		if shown.size() < maxi(cap, fixed.size()) and not shown.has(id):
 			shown.append(id)
 	var head := Label.new()
 	head.name = "PartyHead"
-	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, 1 if bram != "" else 0), " (길드 %d레벨)" % level if level > 0 else ""]
+	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, fixed.size()), " (길드 %d레벨)" % level if level > 0 else ""]
 	head.add_theme_font_size_override("font_size", 14)
 	head.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.85, 0.5)))
 	add_child(head)
@@ -84,12 +82,12 @@ func build() -> void:
 		if i < shown.size():
 			var id: String = shown[i]
 			var h: Dictionary = run.hunter(id)
-			var block: String = run.party_block_reason(id) if id != bram else ""
+			var block: String = run.party_block_reason(id) if not fixed.has(id) else ""
 			var lines: Array = [String(h.get("name", id)), "%s %s Lv%d" % ["★".repeat(int(h.get("star", 1))), String(rules.hunter_job_names.get(String(h.get("job", "")), "")), int(run.levels.get(id, 1))],
-				"🔒 서장 동안 늘 동행" if id == bram else (block if block != "" else String(rows.get(id, "")))]
+				"🔒 서장 동안 늘 동행" if fixed.has(id) else (block if block != "" else String(rows.get(id, "")))]
 			var slot: Button = _slot("PartySlot_" + id, PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", ""))), lines,
 				Color(0.45, 0.1, 0.1) if block != "" else Color(0.14, 0.16, 0.22))
-			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if id == bram else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창")
+			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if fixed.has(id) else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창")
 			slot.pressed.connect(_toggle.bind(id))
 			_right_click(slot, id)
 			slot_row.add_child(slot)
@@ -97,8 +95,7 @@ func build() -> void:
 			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "동료 카드를 누르면"], Color(0.1, 0.1, 0.12))
 			empty.disabled = true
 			slot_row.add_child(empty)
-	var table: PackedInt32Array = rules.guild_slots
-	if level < table.size():  # 다음 레벨에 열리는 칸 하나
+	if level < (rules.guild_slots_story.size() - 1 if run.oath_story else rules.guild_slots.size()):  # 다음 레벨에 열리는 칸 하나
 		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
 		locked.disabled = true
 		slot_row.add_child(locked)
@@ -109,7 +106,7 @@ func build() -> void:
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
 	add_child(_msg)
-	if level == 0 and bram == "":
+	if cap == 0 and fixed.is_empty():
 		_note("길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
 	# 동료 카드 줄
 	if run.hunter_list.is_empty():
@@ -129,7 +126,7 @@ func build() -> void:
 		pad.add_child(grid)
 		add_child(pad)
 		for h: Dictionary in run.hunter_list:
-			grid.add_child(_card(String(h.id), shown.has(String(h.id)), level > 0 or bram != ""))
+			grid.add_child(_card(String(h.id), shown.has(String(h.id)), cap > 0 or not fixed.is_empty()))
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 

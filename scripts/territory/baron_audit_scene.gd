@@ -5,11 +5,11 @@ extends AuditScene
 ## 남긴 깃발 (field_flags): audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 남작에게 되물음
 
 const DIARY: String = "미라벨의 일기: 「저 등불을 어디서 봤지.」"
-## 마차에서 뒤질 곳: 깃발 · 버튼 · 본 것
+## 마차에서 뒤질 곳: 깃발 · 본 것
 const CART: Array[Dictionary] = [
-	{"id": "orders", "name": "CartBag", "text": "가방을 연다", "find": "접힌 명령서 한 장. 「8일 밤, 잿불령 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
-	{"id": "powder", "name": "CartFloor", "text": "바닥을 살핀다", "find": "판자 틈에 검은 가루. 화약입니다. 큰길 쪽 진흙도 묻어 있습니다.", "gain": "세바스가 그 길목에 덫을 놓아 두겠답니다. (8일 밤 덫 2개)"},
-	{"id": "lamp", "name": "CartLamp", "text": "등불을 가까이서 본다", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "붉은달. 우리 집 문장입니다."},
+	{"id": "orders", "find": "접힌 명령서 한 장. 「8일 밤, 잿불령 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
+	{"id": "powder", "find": "판자 틈에 검은 가루. 화약입니다. 큰길 쪽 진흙도 묻어 있습니다.", "gain": "세바스가 그 길목에 덫을 놓아 두겠답니다. (8일 밤 덫 2개)"},
+	{"id": "lamp", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "붉은달. 우리 집 문장입니다."},
 ]
 
 
@@ -85,12 +85,12 @@ func _night_options() -> Array:
 		{"name": "NightDine", "text": "식탁에서 속인다: 질문 셋에 답합니다 (밤 점수 최대 20 · 서툰 답은 의심)", "on": func() -> Array:
 			audit.choose_night("dine")
 			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + _question(0)},
-		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 셋 중 %s 곳 (한 곳마다 %d%% 들킴 · 의심 +%d)" % ["세" if _kas() else "두", roundi(_t.rules.audit_sneak_caught * 100.0), r.cart_suspicion], "on": func() -> Array:
+		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 창가의 등불 빛을 피해 세 곳을 뒤집니다 (들킬 때마다 의심 +%d)" % r.cart_suspicion, "on": func() -> Array:
 			_log(audit.choose_night("cart"))
 			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
 			if _kas():
 				steps.append(_say("h_kas", "마부는 내가 재워 뒀어. 천천히 봐."))
-			return steps + _search([])},
+			return steps + _search()},
 		{"name": "NightRest", "text": "일찍 잔다: 아무 일도 없습니다 (다음 밤 영주 최대 HP +%d%%)" % r.sleep_hp_pct, "on": func() -> Array:
 			var line: String = audit.choose_night("rest")
 			GameState.run.pending_hp_penalty -= r.sleep_hp_pct
@@ -149,33 +149,46 @@ func _question(i: int) -> Array:
 
 # ── 마차 ──────────────────────────────────────────────
 
-## 뒤질 곳 고르기. seen = 이미 본 곳
-func _search(seen: Array) -> Array:
+## 등불 빛을 피해 가방 · 바닥 · 등불을 뒤짐 (C-308). 끝나면 본 것을 하나씩 말함
+func _search() -> Array:
+	return [{"do": "panel", "build": _cart_panel}]
+
+
+func _cart_panel(box: VBoxContainer, done: Callable) -> void:
 	var r: BaronRules = BaronPlan.rules()
-	var most: int = r.cart_picks_kas if _kas() else r.cart_picks
-	if seen.size() >= most:
-		return [_say("", "안채에서 문 여는 소리가 납니다. 돌아갈 때입니다.")] + _part()
-	var options: Array = []
-	for spot: Dictionary in CART:
-		if not seen.has(spot.id):
-			options.append({"name": spot.name, "text": spot.text, "on": _look_at.bind(spot, seen + [spot.id])})
-	options.append({"name": "CartLeave", "text": "그만 돌아간다", "on": _part})
-	return [{"do": "choice", "who": "", "text": "마차 안입니다. 어디를 볼까요? (%d곳 더 볼 수 있음)" % (most - seen.size()), "options": options}]
+	var help: Label = _label(box, "곳곳을 누르고 있으면 뒤집니다. 창가의 등불 빛이 오면 손을 떼고 숨으세요.", 15, CozyTheme.INK)
+	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var game := CartSearch.new(r, r.cart_seconds + (r.cart_kas_seconds if _kas() else 0.0))
+	game.ended.connect(func(found: Array[String], caught: int) -> void: done.call(_searched(found, caught)))
+	box.add_child(game)
+	var leave := Button.new()
+	leave.name = "CartLeave"
+	leave.text = "그만 돌아간다"
+	leave.focus_mode = Control.FOCUS_NONE
+	leave.custom_minimum_size = Vector2(0, 38)
+	CozyTheme.style_button(leave, CozyTheme.PAPER2, 8.0)
+	leave.pressed.connect(game.finish)
+	box.add_child(leave)
 
 
-func _look_at(spot: Dictionary, seen: Array) -> Array:
-	_flags()["audit7:" + String(spot.id)] = true
-	_log("남작의 마차: %s %s" % [spot.find, spot.gain])
+func _searched(found: Array[String], caught: int) -> Array:
 	var steps: Array = []
-	if spot.id == "lamp":
-		steps.append({"do": "panel", "build": _lamp_panel.bind("crest", String(spot.find))})
-	else:
-		steps.append(_say("", String(spot.find)))
-	steps.append(_say("", String(spot.gain)))
-	if _t.rng.randf() < _t.rules.audit_sneak_caught:
-		var worry: int = BaronPlan.rules().cart_suspicion
-		_t.audit.result.caught = true
-		_t.secret.add(worry, "남작의 마차")
-		_log("마차 옆에서 남작의 마부와 마주쳤습니다. (의심 +%d)" % worry)
-		return steps + [_say("", "마부가 등을 돌립니다. 눈이 마주쳤습니다."), _say("mirabel", "콜록… 바람을 쐬러 나왔어요.", "cough"), _say("", "마부는 아무 말 없이 안채 쪽을 봅니다. (의심 +%d)" % worry)] + _part()
-	return steps + _search(seen)
+	for spot: Dictionary in CART:
+		if not found.has(String(spot.id)):
+			continue
+		_flags()["audit7:" + String(spot.id)] = true
+		_log("남작의 마차: %s %s" % [spot.find, spot.gain])
+		if spot.id == "lamp":
+			steps.append({"do": "panel", "build": _lamp_panel.bind("crest", String(spot.find))})
+		else:
+			steps.append(_say("", String(spot.find)))
+		steps.append(_say("", String(spot.gain)))
+	if found.is_empty():
+		steps.append(_say("", "아무것도 찾지 못했습니다."))
+	if caught == 0:
+		return steps + [_say("", "안채에서 문 여는 소리가 납니다. 돌아갈 때입니다.")] + _part()
+	var worry: int = BaronPlan.rules().cart_suspicion * caught
+	_t.audit.result.caught = true
+	_t.secret.add(worry, "남작의 마차")
+	_log("마차 옆에서 등불 빛에 들켰습니다. (의심 +%d)" % worry)
+	return steps + [_say("", "창가의 등불이 멈춥니다. 남작이 이쪽을 봅니다."), _say("mirabel", "콜록… 바람을 쐬러 나왔어요.", "cough"), _say("", "남작은 아무 말 없이 창을 닫습니다. (의심 +%d)" % worry)] + _part()

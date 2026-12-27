@@ -2,7 +2,7 @@ class_name DarkRescueRunner
 extends DarkBeatRunner
 ## 동료 구출 전투의 진행 (C-259): 앞 절반 싸움 → 갇힌 동료가 내려옴 → 약속 → 되찾은 스킬을 바로 써 봄 → 뒤 절반 → 끝.
 ## 줄마다 「앞줄이 끝난 뒤」 when을 봄: after 초 · clear 적이 없는 채로 초 · out 거미줄 밖에 나온 적 수 ·
-## flares 추적자가 던진 횃불 수 · blood 지닌 피가 이 아래.
+## flares 추적자가 던진 횃불 수 · blood 지닌 피가 이 아래 · hurt 그 줄의 who의 HP 비율이 이 아래.
 ## 대사 · 서약 · 배우기에서는 held가 차고, 화면 (DarkRescue)이 시간을 멈춘 뒤 go_on()을 부름. 화면이 없으면 (AI · 즉결 · 테스트) 다음 걸음에 저절로 넘어감.
 
 ## 거미줄 밖으로 다 안 나와도 이만큼 지나면 다음으로
@@ -14,6 +14,7 @@ const NEST_LIMIT: float = 15.0
 ## 횃불이 안 날아오거나 · 피가 안 줄어도 이만큼 지나면 다음으로
 const FLARE_LIMIT: float = 22.0
 const BLOOD_LIMIT: float = 40.0
+const HURT_LIMIT: float = 14.0
 ## 약속 전에는 안 쓰러지는 적 (keep)의 HP 바닥
 const KEEP_RATIO: float = 0.4
 ## 종이 걸린 자리 · 닿는 거리. 종으로 달아나는 적 (bell)이 닿으면 의심이 한 번 오름
@@ -115,6 +116,9 @@ func _ready_for(row: Dictionary) -> bool:
 			return _flares >= int(value) or since >= FLARE_LIMIT
 		"blood":
 			return logic.carried_blood <= int(value) or logic._foes_left() == 0 or since >= BLOOD_LIMIT
+		"hurt":  # 앞에 선 동료가 많이 맞음 (피의 가호를 배울 때, C-320)
+			var one: DarkUnit = find(String(row.who))
+			return one == null or one.hp <= roundi(one.data.max_hp * value) or logic._foes_left() == 0 or since >= HURT_LIMIT
 	return since + 0.0001 >= value
 
 

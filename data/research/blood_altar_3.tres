@@ -22,7 +22,7 @@ cost = {
 "moon_fang": 1,
 "votive_wax": 2
 }
-hours = 28
+hours = 16
 lab_level = 2
 need_stage = 3
 note = "영주 각성 3단계까지"
