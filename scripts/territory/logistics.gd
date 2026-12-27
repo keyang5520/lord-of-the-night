@@ -16,7 +16,7 @@ extends RefCounted
 const CASTLE: int = 0
 ## 상한이 있는 자원 (나머지 재료 아이템은 상한 없이 items)
 const STORED: Array[String] = ["wood", "stone", "plank", "brick", "ore", "steel", "grain", "flour", "fish", "meat", "fruit", "smoked",
-	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
+	"beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink", "realm_mark"]  # 연구 재료 4 (C-154) + 마법 재료 (C-112)
 ## 바로 들어오고 바로 빠지는 것 (상한 표 밖)
 const IMMEDIATE: Array[String] = ["gold", "blood"]
 ## 못 지나가는 땅: 성 · 포탈 · 버섯 동굴 · 철광맥 · 물 · 절벽 · 성벽 · 나무(F) · 돌(R) (C-059) + 보라 늪 (C-018). 건물 · 폐허는 따로
@@ -1255,6 +1255,7 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "fishing_hut", "lumber_yard"] else 0.0
 	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
 		bonus += _rules().furnace_iron + t.level_bonus("blast_furnace")
+	bonus += t.research.effect("yield_" + String(b.id)) / 100.0  # 연구 「목공」 · 「농사」 · 「풀무」 (C-320)
 	while bonus > 0.0:
 		if bonus >= 1.0 or t.rng.randf() < bonus:
 			amount += int(_rules().produce_amount.get(b.id, 1))

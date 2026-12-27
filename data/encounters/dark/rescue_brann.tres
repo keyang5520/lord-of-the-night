@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
 [ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
 [ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
-[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
 [ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
 [ext_resource type="Resource" path="res://data/skills/basic_melee.tres" id="a1"]
 [ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
@@ -29,15 +28,15 @@ reward_exp = 9
 [resource]
 script = ExtResource("1_s")
 title = "거미줄에 걸린 칼"
-enemy_level = 3
-enemy_hp_mult = 0.6
-party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran")])
-party_levels = PackedInt32Array(3, 3, 3)
-party_cards = PackedStringArray("dh_stroke|dh_veil|dh_bless|dh_fang", "", "")
+enemy_level = 1
+enemy_hp_mult = 1.0
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bran")])
+party_levels = PackedInt32Array(2, 1)
+party_cards = PackedStringArray("", "")
 enemies = Array[ExtResource("2_u")]([SubResource("spider")])
 rules = ExtResource("r1")
 beats = ExtResource("b1")
 no_enrage = true
 stage = "rescue_brann"
-carried_blood = 6
+carried_blood = 3
 dark_kind = "rescue"

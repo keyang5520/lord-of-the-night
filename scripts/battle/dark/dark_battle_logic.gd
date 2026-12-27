@@ -357,7 +357,7 @@ func _pick_lord_skills(run: RunState = null) -> void:
 		for skill in lord.data.skills:
 			if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD and lord_skills.size() < 4:
 				lord_skills.append(skill)
-	if lord_skills.is_empty() and (run == null or not run.oath_story):
+	if lord_skills.is_empty() and kind != "rescue" and (run == null or not run.oath_story):  # 구출 시험판도 새 이야기 (C-320)
 		var ids: Array = Array(dark.start_skills)
 		if run != null and dark.prologue_skill != "":
 			ids.insert(1, dark.prologue_skill)
@@ -1363,7 +1363,7 @@ func _act_hunt_lord(unit: DarkUnit, dt: float) -> void:
 	if lord == null or lord.hp <= 0 or unit.data.basic_attack == null:
 		return
 	var at: Vector2 = lord_place()
-	if unit.pos.distance_to(at) > unit.attack_range:
+	if unit.pos.distance_to(at) > unit.attack_range or (in_web(unit.pos) and not in_web(at)):  # 거미줄 안에서는 안 침: 손이 닿는 데까지 내려옴 (C-320)
 		_move_to(unit, at, dt, dark.lord_rush_speed if lord_solo() else 1.0)  # 영주 혼자인 전투는 달려듦
 	elif unit.attack_cd <= 0.0001:
 		unit.attack_cd = maxf(unit.data.beat, 0.2) * dark.lord_hunt_interval_mult

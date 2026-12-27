@@ -47,7 +47,7 @@ const TODO_PATH: String = "res://data/territory/todos.tres"
 ## 영지 자원 6종 (resources.md 1장, 2026-12-04): 변수 이름 → 화면 이름
 ## 마법 재료 8 + 가공 2 (C-112 ②, 상한 있는 재고 자원 · 자원 바 「마법」 묶음)
 const MAGIC_NAMES: Dictionary = {"beast_sinew": "짐승 힘줄", "ledger_scrap": "장부 쪽지", "faded_scripture": "빛바랜 경전", "ore_husk": "광물 껍질", "moon_herb": "월광초", "shadow_silk": "그림자 비단", "moon_fang": "달의 송곳니", "soul_ash": "영혼 재",
-	"votive_wax": "봉헌 촛농", "mana_ore": "마석 원석", "rune_stone": "룬 돌", "alch_oil": "연금 기름", "mana_stone": "마석", "arcane_ink": "마법 잉크"}
+	"votive_wax": "봉헌 촛농", "mana_ore": "마석 원석", "rune_stone": "룬 돌", "alch_oil": "연금 기름", "mana_stone": "마석", "arcane_ink": "마법 잉크", "realm_mark": "경계의 표식"}
 const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "steel": "강철", "tool": "도구", "ore": "철광석", "food": "음식", "plank": "판자", "brick": "벽돌"}
 
 ## 성이 처음부터 품는 영지민 수 (주거지가 없을 때도 시작 영지민이 살 곳, 임시값). 주거지 1채 10명
@@ -753,7 +753,7 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 		"shop":
 			add.call("stock", "물건 수량", "+%d" % roundi(level_bonus(id, level)))
 		"portal":
-			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops))
+			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops) if level > 1 else "2레벨부터")
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 동료", "%d명" % (rules.guild_slots_story[mini(level, 3)] if realm_money else at.call(rules.guild_slots)))
 		"hunting_lodge":
@@ -906,6 +906,15 @@ func blueprint_options() -> Array[String]:
 		if blueprint_useful(data.id):
 			list.append(data.id)
 	return list
+
+
+## 첫 포탈 거점을 연 다음 날 (C-320, 새 이야기): 성의 「불안정한 포탈」을 고칠 수 있게 됨. 새로 받았으면 true
+func offer_portal() -> bool:
+	if blueprints.has("portal"):
+		return false
+	_take_blueprint("portal")
+	events.append("세바스: 거점의 문이 열리자 성의 낡은 돌문도 울리기 시작했습니다. 돌과 룬 돌, 그리고 경계의 표식 하나면 고칠 수 있겠습니다. 건설 목록에 「불안정한 포탈」을 올려 두었습니다.")
+	return true
 
 
 ## 설계도를 받음 → 재료 · 짓기 목록에 열림 · 아침 알림 (C-307)
@@ -3580,8 +3589,6 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 		t._migrate_c195()
 	if not d.has("c294"):
 		t._migrate_c294()
-	if t.unlocks.opened.has("farm"):  # C-204 전 저장: 농장이 처음부터 열려 있었음 → 「농사」는 끝난 것으로
-		t.research.mark_done("farming")
 	t._merge_clear_jobs()
 	t._settling = false
 	t.settle_pending_sites(true)  # 옛 저장 (C-081): 이미 묶인 몫은 그대로, 남은 것만 새 규칙
@@ -4007,7 +4014,7 @@ func daily_yield(b: Dictionary) -> Dictionary:
 			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p)
 		for h in lodge_crew(int(b.uid)):  # 사냥막 (C-195)
 			total += float(work_end()) / logistics.produce_minutes(b) * hunter_speed(h)
-		return {res: total}
+		return {res: total * (1.0 + research.effect("yield_" + String(b.id)) / 100.0)}
 	var eff: float = efficiency(b) * _level_mult(b)
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
 

@@ -30,12 +30,12 @@ extends Resource
 ## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
 @export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
 	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30,
-	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10}  # 마법 재료 10 (C-112, 임시)
+	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10, "realm_mark": 10}  # 마법 재료 10 (C-112, 임시)
 ## 자원 바 묶음 칸 (C-079): 묶음 id → 그 안의 재고 자원 (펼침 목록 줄 순서). 피 · 금화는 칸 하나씩 (펼치지 않음).
 ## 식량 칸 숫자는 음식 인분 + 과일 (C-067), 목록은 먹을 것 (요리 · 빵 · 과일) + 재료. 새 자원은 여기 한 곳에 넣음 (없으면 「그 밖」)
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
 	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"],
-	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
+	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink", "realm_mark"]}
 ## 재료 길잡이 (C-169): 연구 재료 · 마법 재료 → 주 방향 한 글자 (연구 창 · 재료 툴팁 「빛바랜 경전 (남)」). 가공품 (마석 · 마법 잉크)은 없음. 얻는 칸은 연구 창의 빨간 재료를 누르면 지도에 (C-318)
 @export var material_dir: Dictionary = {"beast_sinew": "서", "moon_herb": "서", "shadow_silk": "서", "moon_fang": "서", "ledger_scrap": "동", "alch_oil": "동",
 	"faded_scripture": "남", "soul_ash": "남", "votive_wax": "남", "ore_husk": "북", "mana_ore": "북", "rune_stone": "북"}

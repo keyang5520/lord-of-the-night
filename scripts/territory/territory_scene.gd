@@ -1008,12 +1008,12 @@ func _unlock_check() -> void:
 		_refresh()
 
 
-## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐. 농사면 이제 할 수 있는 일까지
+## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐.
 const DONE_CARD_SECONDS: float = 9.0
 
 func _show_done_card(research_id: String) -> void:
 	_show_card("ResearchDone", 96.0, "✔ 「%s」 연구가 끝났습니다\n%s" % [ResearchLogic.data(research_id).display_name,
-		"이제 농장을 지을 수 있어요. (아래 「먹거리」 → 농장)" if research_id == "farming" else ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "누르면 닫힘")
+		ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "누르면 닫힘")
 
 
 ## 새 설계도 알림 (C-307): 누르면 짓기 목록에서 그 건물이 있는 칸이 열림
@@ -2941,7 +2941,11 @@ func _show_portal_pick() -> void:
 	_hud.close_popup()
 	var level: int = _run.portal_level()
 	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 3) - 1]
-	var notes: Array = ["출전 위치는 갈림길에서 고르십시오.", "밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다] → 다른 열린 거점으로 (0분 · 전투 없음)" % hops]
+	var notes: Array = ["출전 위치는 갈림길의 「출발 준비」에서 고르십시오."]
+	if hops > 0:
+		notes.append("밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다]로 다른 열린 거점에 갑니다 (0분 · 전투 없음)" % hops)
+	else:
+		notes.append("밤에 거점끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
 	ConfirmBox.ask(_t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
 
 

@@ -131,7 +131,7 @@ func _run() -> void:
 	print("[연구 끝 알림]")
 	s._show_done_card("farming")
 	await create_timer(0.6).timeout
-	_check(_find("ResearchDone") != null and (_find("ResearchDone") as Button).text.contains("농장"), "농사 연구가 끝나면 큰 알림")
+	_check(_find("ResearchDone") != null and (_find("ResearchDone") as Button).text.contains("곡식"), "농사 연구가 끝나면 큰 알림")
 	await _snap("research")
 	gs.end_run()
 	print("실패 %d" % _failures)

@@ -1,7 +1,7 @@
 class_name ResearchLogic
 extends RefCounted
 ## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
-## 연구를 끝내야 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 농장 · 제재소 · 대장간 · 길드)은 연구 없이 (C-320). 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
 ## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
 ## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
 
@@ -135,6 +135,45 @@ func _sync(t: TerritoryLogic) -> void:
 	sync(t)
 
 
+## 방향 재료 (C-320): 모자라면 다른 방향 것 SWAP_COST개를 하나로 바꿔 씀. 한 방향을 늦게 가도 연구가 안 막힘
+const SWAP_MATS: Array[String] = ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]
+const SWAP_COST: int = 2
+
+
+## 이 연구에 모자란 방향 재료 하나를 만들 때 낼 것: {want, pay: {재료: 수}}. 바꿀 수 없으면 {}.
+## 가장 많이 남은 것부터 (이 연구에 쓸 몫은 남겨 둠)
+func swap_offer(t: TerritoryLogic, id: String) -> Dictionary:
+	var cost: Dictionary = data(id).cost
+	for want: String in cost:
+		if not SWAP_MATS.has(want) or t.amount_of(want) >= int(cost[want]):
+			continue
+		var spare: Dictionary = {}
+		for mat: String in SWAP_MATS:
+			if mat != want:
+				spare[mat] = maxi(t.amount_of(mat) - int(cost.get(mat, 0)), 0)
+		var pay: Dictionary = {}
+		for i in SWAP_COST:
+			var best: String = ""
+			for mat: String in spare:
+				if int(spare[mat]) > 0 and (best == "" or int(spare[mat]) > int(spare[best])):
+					best = mat
+			if best == "":
+				return {}
+			spare[best] = int(spare[best]) - 1
+			pay[best] = int(pay.get(best, 0)) + 1
+		return {"want": want, "pay": pay}
+	return {}
+
+
+func swap(t: TerritoryLogic, id: String) -> bool:
+	var offer: Dictionary = swap_offer(t, id)
+	if offer.is_empty() or not t.can_pay(offer.pay):
+		return false
+	t.pay(offer.pay)
+	t.gain(String(offer.want), 1)
+	return true
+
+
 ## 분만큼 진행. 끝나면 열림 (BuildUnlocks가 다음 검사 때 건물을 엶) + 알림
 func advance(t: TerritoryLogic, minutes: float) -> void:
 	if current == "" or minutes <= 0.0:
@@ -171,7 +210,7 @@ static func finish_line(id: String) -> String:
 		if id == REALM_STUDY and _realm():
 			continue
 		names.append(TerritoryLogic.building_data(b).display_name)
-	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else ""))
+	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else (" — " + r.note if not r.effect.is_empty() else "")))
 	if id == REALM_STUDY and _realm():
 		tail = " — " + REALM_STUDY_TEXT
 	return "연구 끝: %s%s" % [r.display_name, tail]

@@ -470,7 +470,7 @@ func _fill_companions() -> void:
 	pad.add_child(grid)
 	for id: String in ids:
 		var info: Dictionary = CompanionCards.info_supervisor(t, id) if is_sup else CompanionCards.info_hunter(run, t.rules, id)
-		if not is_sup and (run.party_pick.has(id) or id == run.prologue_bram()):
+		if not is_sup and (run.party_pick.has(id) or run.prologue_mates().has(id)):
 			info.name = "⚔ " + String(info.name)  # 밤 파티에 든 동료 (C-168, 넣고 빼기는 파티 창)
 		var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if is_sup else PortraitArt.hunter(id, String(info.named), String(info.job))
 		var button: Button = CompanionCards.make_card(info, face)

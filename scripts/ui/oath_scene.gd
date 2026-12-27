@@ -27,9 +27,9 @@ const SKILL_LINES: Dictionary = {"dh_stroke": "끌어서 선을 그으면, 선�
 const ACTORS: Dictionary = {"h_bram": "bram", "h_brann": "bran", "h_kas": "kas", "h_sera": "sera", "h_elin": "elin"}
 const HOWL: Array[Dictionary] = [
 	{"kind": "howl"},
-	{"kind": "talk", "who": "브람", "text": "…저놈이오. 개를 물어 간 놈."},
-	{"kind": "talk", "who": "미라벨", "text": "지금 가자."},
-	{"kind": "talk", "who": "브람", "text": "빈속에 이 다리로는 안 되오. 내일 든든히 먹고, 그때 갑시다."},
+	{"kind": "talk", "who": "브란", "text": "방금 건 거미가 아니지."},
+	{"kind": "talk", "who": "미라벨", "text": "가 보자."},
+	{"kind": "talk", "who": "브란", "text": "난 하루 종일 욕밖에 못 먹었어. 밥부터."},
 ]
 
 ## 장면 쪽들: {kind: "scene" (lines, 미라벨이 걸어 나와 손을 내밂) · "vow" (lines, 손을 맞잡음) · "talk" (who, text) · "lamp" · "skill" (id, 있으면 line = 설명 대신 보일 한 줄) · "howl"}
@@ -71,7 +71,7 @@ static func oath(named: String, count: int) -> OathScene:
 static func howl() -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "HowlScene"
-	scene._friend = DarkActor.new("bram")
+	scene._friend = DarkActor.new("bran")
 	scene.pages.assign(HOWL)
 	return scene
 

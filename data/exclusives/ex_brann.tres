@@ -9,7 +9,7 @@ owner = "h_brann"
 owner_name = "브란"
 display_name = "찌그러진 가슴받이"
 core = "질긴 거미줄"
-core_from = "3일 밤 거미 숲에서 브란을 구할 때"
+core_from = "1일 밤 거미 숲에서 브란을 구할 때"
 cost = {
 "stone": 10
 }

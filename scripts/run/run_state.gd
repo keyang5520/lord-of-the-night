@@ -444,7 +444,7 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData = null) -> voi
 		if unit.data.is_lord and unit.hp <= 0 and logic is DarkBattleLogic:  # 새 전투에서 쓰러진 영주 (쫓겨 돌아옴 · 강한 몹 · 결전): 세바스가 끌고 옴 → HP 1
 			hp[unit.data.id] = 1
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
-			if not hunter(unit.data.id).is_empty() and not (opening.active() and unit.data.id == opening.bram_id()):  # 모험가 부상 (C-099): 며칠 못 나감. 서장의 브람은 다음 밤에도 동행 (C-143)
+			if not hunter(unit.data.id).is_empty() and not prologue_mates().has(unit.data.id):  # 모험가 부상 (C-099): 며칠 못 나감. 서장의 동료는 다음 밤에도 동행 (C-143)
 				injury_days[unit.data.id] = injury_length(unit.data.id)
 				if named_only() and territory != null and territory.stage <= 1:  # 초반 부상 완화 (4-6): 영지 1단계 동안은 하루 뒤 HP 절반으로 다시 나감
 					injury_days[unit.data.id] = 1
@@ -1290,14 +1290,13 @@ func hunter_party_ids() -> Array[String]:
 	sync_party()  # 길드가 막 완공됐거나 동료가 떠났을 때도 맞게
 	var ids: Array[String] = []
 	var slots: int = hunter_slots()
-	var bram: String = prologue_bram()
-	if bram != "":  # 서장 동안 브람은 늘 동행 (C-143): 파티 칸 · 부상과 상관없이
-		ids.append(bram)
-		slots = maxi(slots, 1)
+	var fixed: Array[String] = prologue_mates()  # 서장 동안 늘 동행 (C-143): 파티 칸 · 부상과 상관없이
+	ids.append_array(fixed)
+	slots = maxi(slots, fixed.size())
 	for id: String in party_pick:
 		if ids.size() >= slots:
 			break
-		if id != bram and not hunter(id).is_empty() and can_go_out(id):
+		if not fixed.has(id) and not hunter(id).is_empty() and can_go_out(id):
 			ids.append(id)
 	for id: String in rescued_tonight:  # 이 밤에 구한 사람은 칸과 상관없이 새벽까지 함께 (C-269)
 		if not ids.has(id) and not hunter(id).is_empty() and can_go_out(id):
@@ -1307,9 +1306,15 @@ func hunter_party_ids() -> Array[String]:
 
 # ── 밤 파티 고르기 (C-168) ────────────────────────────
 
-## 서장 동안 늘 동행하는 브람의 id ("" = 서장이 아니거나 아직 없음)
-func prologue_bram() -> String:
-	return opening.bram_id() if opening != null and opening.active() else ""
+## 서장 동안 늘 동행하는 사람들 (브람 · 새 이야기는 브란도, C-320). 서장이 아니면 없음
+func prologue_mates() -> Array[String]:
+	var out: Array[String] = []
+	if opening == null or not opening.active():
+		return out
+	for named: String in ([OpeningQuest.BRANN, OpeningQuest.BRAM] if oath_story else [OpeningQuest.BRAM]):
+		if opening.mate_id(named) != "":
+			out.append(opening.mate_id(named))
+	return out
 
 
 ## 오늘 밤 나갈 수 있나 (다치지 않음 · 피로 80 아래)
@@ -1339,9 +1344,8 @@ func guild_level() -> int:
 ## 고를 수 있는 동료 칸 수 (길드 칸, 서장 브람이 한 칸)
 func party_capacity() -> int:
 	var slots: int = hunter_slots()
-	if prologue_bram() != "":
-		return maxi(slots, 1) - 1
-	return slots
+	var fixed: int = prologue_mates().size()
+	return maxi(slots, fixed) - fixed
 
 
 func party_free() -> int:
@@ -1350,7 +1354,7 @@ func party_free() -> int:
 
 ## 파티 창에서 동료를 누름: 들어 있으면 빼고, 밖이면 빈 칸에 넣음. 결과 ("in" · "out" · 못 넣는 이유)
 func party_toggle(id: String) -> String:
-	if id == prologue_bram():
+	if prologue_mates().has(id):
 		return "서장 동안 늘 동행"
 	if party_pick.has(id):
 		party_pick.erase(id)
@@ -1361,7 +1365,7 @@ func party_toggle(id: String) -> String:
 		return "없는 동료"
 	if not can_go_out(id):
 		return party_block_reason(id)
-	if hunter_slots() <= 0 and prologue_bram() == "":
+	if hunter_slots() <= 0 and prologue_mates().is_empty():
 		return "길드를 지으면 동료를 데려갈 수 있어요"
 	if party_free() <= 0:
 		return "칸이 찼습니다 — 파티 칸의 동료를 눌러 빼세요"
@@ -1373,12 +1377,12 @@ func party_toggle(id: String) -> String:
 ## 빈 칸을 저절로 채움 (C-168): 목록 위부터, 못 나가는 사람 · 플레이어가 뺀 사람 · 서장 브람은 빼고. at_most칸까지. 들어간 id
 func fill_party_slots(at_most: int = 99) -> Array[String]:
 	var added: Array[String] = []
-	var bram: String = prologue_bram()
+	var fixed: Array[String] = prologue_mates()
 	for h: Dictionary in hunter_list:
 		if party_free() <= 0 or added.size() >= at_most:
 			break
 		var id: String = String(h.id)
-		if id == bram or party_pick.has(id) or party_out.has(id) or not can_go_out(id):
+		if fixed.has(id) or party_pick.has(id) or party_out.has(id) or not can_go_out(id):
 			continue
 		party_pick.append(id)
 		added.append(id)
@@ -1387,7 +1391,7 @@ func fill_party_slots(at_most: int = 99) -> Array[String]:
 
 ## 새 동료가 합류함: 빈 칸이 있으면 저절로 파티에 (C-168)
 func _party_join(id: String) -> void:
-	if id == "" or id == prologue_bram() or party_pick.has(id):
+	if id == "" or prologue_mates().has(id) or party_pick.has(id):
 		return
 	var who: String = String(hunter(id).get("name", id))
 	if party_free() > 0:
@@ -1403,9 +1407,11 @@ func sync_party() -> void:
 	party_pick = party_pick.filter(func(id: String) -> bool: return not hunter(id).is_empty())
 	if not party_bram_set and opening != null and not opening.active():
 		party_bram_set = true
-		var bram: String = opening.bram_id()
-		if bram != "" and not party_pick.has(bram) and not party_out.has(bram):
-			party_pick.insert(0, bram)
+		for named: String in [OpeningQuest.BRAM, OpeningQuest.BRANN]:
+			var mate: String = opening.mate_id(named)
+			if mate == "" or party_pick.has(mate) or party_out.has(mate):
+				continue
+			party_pick.insert(0, mate)
 			while party_pick.size() > party_capacity():
 				party_pick.pop_back()
 	var slots: int = hunter_slots()
@@ -1430,12 +1436,12 @@ func _load_party(d: Dictionary) -> void:
 		party_bram_set = bool(d.get("party_bram_set", false))
 		oath_told = bool(d.get("oath_told", party_slots_known > 0))
 		return
-	var bram: String = prologue_bram()
+	var fixed: Array[String] = prologue_mates()
 	for h: Dictionary in hunter_list:
 		if party_pick.size() >= party_capacity():
 			break
 		var id: String = String(h.id)
-		if id != bram and bool(h.get("out", true)) and can_go_out(id):
+		if not fixed.has(id) and bool(h.get("out", true)) and can_go_out(id):
 			party_pick.append(id)
 	party_slots_known = hunter_slots()
 	party_bram_set = opening == null or not opening.active()
@@ -1547,9 +1553,29 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	if encounter.finale and oath_story:
 		BaronPlan.fit_finale(self, encounter)
 	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
-	if int(request.get("lesson", 0)) > 0:  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
+	if int(request.get("lesson", 0)) > 0 and encounter.dark_kind != "rescue":  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		encounter.lesson = "tutorial_%d" % int(request.lesson)
 	return encounter
+
+
+## 밤 채집 카드의 쓰임새 (C-320): 지금 할 수 있는 연구에 모자라면 그 수, 아니면 낮에 쓰는 곳
+const GATHER_USES: Dictionary = {"herb": "치료소", "meat": "식당 재료", "moon_herb": "연금술", "grain": "식당 재료", "gold": "급료와 공사", "alch_oil": "연금 공방",
+	"stone": "공사", "faded_scripture": "돌봄 갈래 연구", "soul_ash": "피의 제단", "ore": "제련소", "ore_husk": "제련 갈래 연구", "rune_stone": "무기 속성 · 포탈", "steel": "무기 · 공사",
+	"mana_ore": "마석 연마소", "wood": "공사"}
+
+
+func gather_use(item: String, _amount: int, carried: int) -> String:
+	if territory == null:
+		return ""
+	var r: ResearchLogic = territory.research
+	for id: String in ResearchLogic.order():
+		if not r.available(id):
+			continue
+		var data: ResearchData = ResearchLogic.data(id)
+		var short: int = int(data.cost.get(item, 0)) - territory.amount_of(item) - carried
+		if short > 0:
+			return "「%s」 연구에 %d개 모자람" % [data.display_name, short]
+	return String(GATHER_USES.get(item, ""))
 
 
 ## 동료 구출 전투 (C-259): 시험판 전투 (data/encounters/dark/rescue_*.tres)의 적 · 배율 · 진행표 · 무대에 오늘 밤 파티와 갇힌 동료를 넣음
@@ -2662,6 +2688,18 @@ func _swap_bram_oath() -> void:
 		lord_loadout[lord_loadout.find("dh_whisper")] = "dh_stroke"
 
 
+## 서약 순서를 바꾸기 전 저장 (C-320 전): 이미 서약한 사람이 이제 돌려주는 스킬이 없으면 그것도 줌 (전에 받은 스킬은 그대로)
+func _fill_oath_skills() -> void:
+	if not oath_story:
+		return
+	for named: String in oath_done:
+		var data: RescueData = rescue_data(named)
+		if data == null or data.oath_skill == "" or lord_known().any(func(s: SkillData) -> bool: return s.id == data.oath_skill):
+			continue
+		(cards.get_or_add("lord", []) as Array).append(data.oath_skill)
+		_auto_equip("lord", data.oath_skill)
+
+
 ## 서약으로만 돌려받는 스킬 id들 (레벨업 고르기에서 늘 빠짐, C-228)
 static func oath_skill_ids() -> Array[String]:
 	if _oath_ids.is_empty():
@@ -2958,6 +2996,10 @@ func _refine_offer() -> Array[String]:
 	return ids
 
 
+## 경계 강적의 자리 → 그 싸움에서 보고 빼앗는 스킬 (C-320): 검문소 대장 = 돌아보지 마 · 은도끼 수도사단 = 속삭임
+const BOSS_SKILLS: Dictionary = {"e_t5": "dh_dread", "s_t5": "dh_whisper"}
+
+
 ## 경계 강적의 피 (C-308): 네 방향 5칸의 강적 (서쪽 잿빛 송곳니는 본모습을 주므로 빼고)을 이길 때마다 서약으로 안 얻는 스킬 3장 중 1장. {} = 없음
 func _boss_skill_pick() -> Dictionary:
 	if not oath_story or not dark_growth() or territory == null or territory.strong_kills <= boss_skills:
@@ -2968,6 +3010,11 @@ func _boss_skill_pick() -> Dictionary:
 		boss_skills = territory.strong_kills
 		return {}
 	_shuffle(pool)
+	for at: String in BOSS_SKILLS:  # 그 강적에게서 빼앗은 힘은 꼭 셋 안에 (C-320)
+		if field_flags.has("slain:" + at) and pool.has(BOSS_SKILLS[at]):
+			pool.erase(BOSS_SKILLS[at])
+			pool.push_front(BOSS_SKILLS[at])
+			break
 	return {"unit_id": "lord", "level": int(skill_done.get("lord", 1)), "ids": pool.slice(0, DarkBattleLogic.load_rules().lord_offer_size), "boss": true}
 
 
@@ -3538,6 +3585,8 @@ func deploy_options() -> Array[Dictionary]:
 	var night := NightMapLogic.new(load(FRONTIER_MAP), null, next_night_day())  # 포위로 닫힌 포탈은 그 밤 기준 (C-119)
 	night.flags = field_flags
 	var list: Array[Dictionary] = [{"id": "castle", "name": "성"}]
+	if oath_story and portal_level() < 1:  # 새 이야기 (C-320): 성의 포탈을 고쳐야 열린 거점에서 출발
+		return list
 	for at in night.home_targets():
 		if at != "castle":
 			var s: Dictionary = night.map.site(at)
@@ -4151,10 +4200,14 @@ func make_night_map() -> NightMapLogic:
 func _rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for data: RescueData in list:
-		var battle: EncounterData = load(rescue_battle_path(data.id))
-		out.append({"named": data.id, "name": data.display_name, "site": data.night_site, "title": data.night_title, "hint": data.night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
-			"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))})
+		out.append(rescue_info(data))
 	return out
+
+
+static func rescue_info(data: RescueData) -> Dictionary:
+	var battle: EncounterData = load(rescue_battle_path(data.id))
+	return {"named": data.id, "name": data.display_name, "site": data.night_site, "title": data.night_title, "hint": data.night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
+		"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))}
 
 
 ## 첫 밤을 다녀왔나 (C-222): 그 전엔 낮에 지도 버튼 · M이 없음
@@ -4256,6 +4309,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		field_flags.erase("held:" + at)
 	for flag: String in night.flags:
 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
+	if oath_story and territory != null and night.map.sites_by_role("base").any(func(at: String) -> bool: return night.base_open(at)):
+		territory.offer_portal()  # C-320
 	count_strong_kills()
 	captives.append_array(night.captives)
 	night_wins = night.wins
@@ -5566,6 +5621,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	if run.territory != null:
 		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
 	run._swap_bram_oath()
+	run._fill_oath_skills()
 	run.migrate_edicts()  # 한 묶음이던 칙령 칸 → 전투 · 영지 (C-297)
 	return run
 
@@ -5833,8 +5889,8 @@ func on_rescued(unit_id: String) -> void:
 
 # ── 동료 넷 구출 (C-259, 새 이야기만) ───────────────────
 
-## 구출하는 네 사람 (나오는 순서) . 구출 전투를 이겨야만 합류하고, 구할 때까지 핀이 남음 (C-292)
-const RESCUES: Array[String] = ["h_brann", "h_kas", "h_sera", "h_elin"]
+## 구출하는 다섯 사람. 앞의 둘은 서장 (1 · 2일 밤)이라 고정 핀으로 나옴 (C-320) (나오는 순서) . 구출 전투를 이겨야만 합류하고, 구할 때까지 핀이 남음 (C-292)
+const RESCUES: Array[String] = ["h_brann", "h_bram", "h_kas", "h_sera", "h_elin"]
 ## named → 처음 나온 밤
 var rescue_days: Dictionary = {}
 ## 다음 새벽에 건넬 전용 재료의 주인 · 재료를 받은 마지막 밤 · 칸을 고를 차례인 스킬 ("" = 없음)
@@ -5893,7 +5949,7 @@ func win_oath_rescue(named: String) -> void:
 		oath_swap = skill_id
 	if rescue_core_day == current_day():  # 전용 재료는 하룻밤에 하나: 둘째 것은 다음 새벽에 건넴
 		rescue_cores.append(named)
-	elif give_exclusive_core(named):
+	elif named != OpeningQuest.BRAM and give_exclusive_core(named):  # 브람의 재료는 그 밤 송곳니에게서
 		rescue_core_day = current_day()
 
 
@@ -5922,7 +5978,7 @@ func place_oath_skill(at: int) -> void:
 
 ## 새벽 (new_day = 밝아 온 날): 어젯밤 구한 사람의 한마디 · 밀린 전용 재료 · 남작 이야기
 func _rescue_dawn(new_day: int, notes: Array) -> void:
-	if not oath_story or opening.west_phase():
+	if not oath_story:
 		return
 	for named: String in rescue_talks:
 		for line: String in rescue_data(named).dawn_lines.split("|", false):
@@ -5932,7 +5988,8 @@ func _rescue_dawn(new_day: int, notes: Array) -> void:
 		if give_exclusive_core(named):
 			notes.append("%s: 어젯밤 챙겨 온 재료를 건넸습니다. 대장간에서 전용 아이템을 만들 수 있습니다." % rescue_data(named).display_name)
 	rescue_cores.clear()
-	notes.append_array(BaronPlan.dawn_lines(self, new_day))  # 남작 이야기의 이음매 (C-260)
+	if not opening.west_phase():
+		notes.append_array(BaronPlan.dawn_lines(self, new_day))  # 남작 이야기의 이음매 (C-260)
 
 
 ## 새벽: 오늘 밤 구할 사람의 소문 (C-259 · C-292). 처음 나오는 날 = 알림 줄, 그 뒤로는 「아직 기다리는 줄」, 깃발이 막고 있으면 까닭.

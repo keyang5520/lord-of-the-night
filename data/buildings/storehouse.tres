@@ -33,6 +33,7 @@ storage = {
 "ore": [20, 50, 80],
 "ore_husk": [20, 50, 80],
 "plank": [30, 75, 120],
+"realm_mark": [20, 50, 80],
 "rune_stone": [20, 50, 80],
 "shadow_silk": [20, 50, 80],
 "smoked": [30, 75, 120],

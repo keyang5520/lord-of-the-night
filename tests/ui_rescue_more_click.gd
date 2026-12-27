@@ -1,8 +1,8 @@
 extends "res://tests/ui_rescue_click.gd"
-## 동료 구출 시험판 화면 (C-259) 카스 · 세라 · 엘린: 시작 화면 → 대사 → 풀려남 → 약속 → 되찾은 스킬 → 결과.
+## 동료 구출 시험판 화면 (C-259) 브람 · 카스 · 세라 · 엘린: 시작 화면 → 대사 → 풀려남 → 약속 → 되찾은 스킬 → 결과.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_rescue_more_click.gd (화면 찍기는 -- shot=폴더)
 
-const MORE: Array[Array] = [["TitleRescueKas", "kas", "dh_dread"], ["TitleRescueSera", "sera", "dh_snuff"], ["TitleRescueElin", "elin", "dh_oath"]]
+const MORE: Array[Array] = [["TitleRescueBram", "bram", "dh_stroke"], ["TitleRescueKas", "kas", "dh_veil"], ["TitleRescueSera", "sera", "dh_snuff"], ["TitleRescueElin", "elin", "dh_oath"]]
 
 
 func _run() -> void:
@@ -58,12 +58,20 @@ func _one(item: String, who: String, skill: String) -> void:
 			await _key(KEY_ESCAPE)
 		await _play(scene, 3)
 	_check(rescue.runner.learning == skill and rescue.waiting(), "배우는 동안 멈춤")
-	_check(rescue._line.text.begins_with("5번") and not rescue.lesson_targets().is_empty(), "안내와 금색 고리")
+	_check(rescue._line.text.begins_with("%d번" % scene._logic.lord_skills.size()) and (skill == "dh_stroke" or not rescue.lesson_targets().is_empty()), "안내와 금색 고리")
 	await _frames(20)
 	await _snap(who + "_5_learn")
-	await _key(KEY_5)
-	if skill != "dh_dread":
-		_check(scene._aim != null, "5번으로 조준")
+	await _key(KEY_0 + scene._logic.lord_skills.size())
+	if skill == "dh_stroke":
+		var line: PackedVector2Array = scene.guide_line()
+		_check(scene._aim != null and line.size() == 2, "금색 선이 보임")
+		await _move(_screen(scene, line[0]))
+		await _button(_screen(scene, line[0]), true)
+		await _move(_screen(scene, line[1]), true)
+		await _snap(who + "_5b_line")
+		await _button(_screen(scene, line[1]), false)
+	elif skill != "dh_veil":
+		_check(scene._aim != null, "번호로 조준")
 		await _click(_screen(scene, rescue.lesson_targets()[0].pos) - Vector2(0, 14))
 	await _frames(3)
 	_check(rescue.runner.learning == "" and not rescue.waiting(), "쓰면 시간이 다시 흐름")

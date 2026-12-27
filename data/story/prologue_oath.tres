@@ -100,23 +100,23 @@ steps = Array[Dictionary]([{
 "title": "큰 발자국"
 }, {
 "chapter": 2,
-"goal": "늑대 떼에서 사냥꾼 구하기 (흔적 ③)",
+"goal": "거미 숲에서 욕하는 용병 구하기 (흔적 ③)",
 "id": "p_rescue",
 "night": true,
 "reward": {},
-"reward_text": "브람의 서약 · 한 획",
+"reward_text": "브란의 서약 · 피의 가호",
 "ring": "",
-"sebas": "인간 하나가 늑대에게 몰렸군요. 구하시면 빚이 생기고, 빚진 인간은 쓸모가 있습니다.",
-"title": "몰린 사냥꾼"
+"sebas": "욕설이 들리는군요. 아주 창의적입니다. 아직 살아 있다는 뜻이겠지요.",
+"title": "거미줄에 걸린 칼"
 }, {
 "chapter": 2,
-"goal": "모닥불 곁에 남아 숲이 조용해질 때까지 버티기",
+"goal": "용병을 구하고 숲 안쪽 소리에 귀 기울이기",
 "id": "p_howl",
 "night": true,
 "reward": {},
-"reward_text": "한 획",
+"reward_text": "피의 가호",
 "ring": "",
-"sebas": "서약이 돌아왔군요, 아가씨. …그런데 불빛 바깥에 눈이 셋, 나란히 남았습니다.",
+"sebas": "서약이 돌아왔군요, 아가씨. …그런데 방금 그 울음은 거미가 아니었습니다.",
 "title": "큰 울음소리"
 }, {
 "chapter": 2,
@@ -157,15 +157,15 @@ steps = Array[Dictionary]([{
 "title": "쌓아 둘 곳"
 }, {
 "chapter": 3,
-"goal": "지하 연구실에서 「농사」 연구 시작하기",
+"goal": "지하 연구실에서 첫 연구 「농사」 시작하기 (곡식 +25%)",
 "id": "p_farm",
 "night": false,
 "reward": {
 "grain": 5
 },
 "reward_text": "곡식 5",
-"ring": "",
-"sebas": "곡식 자루 바닥이 보입니다. 「농사」부터 연구하지요. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
+"ring": "「농사」를 연구해 두면 같은 밭에서 더 거둡니다. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
+"sebas": "곡식 자루 바닥이 보입니다. 농장은 언제든 지으실 수 있지만",
 "title": "곡식은 자라야 한다"
 }, {
 "chapter": 4,
@@ -175,31 +175,31 @@ steps = Array[Dictionary]([{
 "reward": {},
 "reward_text": "",
 "ring": "",
-"sebas": "사냥꾼은 배를 채웠습니다. 아가씨는 여전히 거르셨지요. 오늘은 숲의 주인을 뵈러 가는 날입니다.",
+"sebas": "용병은 배를 채웠습니다. 아가씨는 여전히 거르셨지요. 오늘은 숲의 주인을 뵈러 가는 날입니다.",
 "title": "다시, 해 질 녘"
 }, {
 "chapter": 4,
-"goal": "길목의 늑대 넷 이기기",
+"goal": "길목에서 늑대 떼에 몰린 사냥꾼 구하기",
 "id": "p_pack",
 "night": true,
 "reward": {},
-"reward_text": "경험치",
+"reward_text": "브람의 서약 · 한 획",
 "ring": "",
-"sebas": "굴로 가는 길목입니다. 놈이 무리를 세워 두었군요.",
-"title": "길목의 무리"
+"sebas": "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
+"title": "덫을 놓는 사냥꾼"
 }, {
 "chapter": 4,
 "goal": "모닥불 자리에서 숨 고르기 (+10분) — 건너뛰어도 됨",
 "id": "p_rest",
 "night": true,
 "reward": {},
-"reward_text": "영주 · 브람 HP 가득",
+"reward_text": "모두 HP 가득",
 "ring": "",
 "sebas": "굴 앞에서 숨이 차면 곤란하지요.",
 "title": "숨 고르기"
 }, {
 "chapter": 4,
-"goal": "굴의 잿빛 송곳니 쓰러뜨리기 (브람과 함께)",
+"goal": "굴의 잿빛 송곳니 쓰러뜨리기 (셋이 함께)",
 "id": "p_fang",
 "night": true,
 "reward": {},
@@ -253,7 +253,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "곡식 5",
 "ring": "BuildItem_farm",
-"sebas": "씨 뿌리는 법은 알아 두었으니, 이제 뿌릴 땅과 손이 필요합니다.",
+"sebas": "곡식 자루가 또 가벼워졌습니다. 씨를 뿌릴 땅과 손이 필요합니다.",
 "title": "뿌릴 땅"
 }, {
 "chapter": 5,
@@ -286,7 +286,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "나무 10 · 돌 10",
 "ring": "BuildItem_hunters_guild",
-"sebas": "혼자 다니는 밤은 길지요. 길드를 지으시면 밤에 같이 나갈 자리를 거기서 정합니다.",
+"sebas": "오늘 밤엔 데려올 사람이 또 있을지 모르지요. 길드를 지으시면 밤에 함께 나갈 자리가 하나 늡니다.",
 "title": "함께 나갈 자리"
 }])
 chapters = PackedStringArray("빈 마을", "첫 사냥", "빚진 사냥꾼", "숲의 주인", "돌아온 아침")

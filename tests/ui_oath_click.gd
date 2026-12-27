@@ -1,6 +1,6 @@
 extends SceneTree
-## 새 이야기 · 1일 밤 화면 (C-228): 시작 화면 → 밤 지도 → 늑대 · 우두머리 · 발자국 · 브람 → 서약 장면 → 한 획을 써 보는 싸움 → 큰 울음소리 → 귀환 → 시험판 끝.
-## 스킬 칸이 하나씩 느는지 · 첫 한 획까지 멈추는지 · 저장 파일을 안 건드리는지. 기본 창 1152 × 648.
+## 새 이야기 · 1일 밤 화면 (C-228): 시작 화면 → 밤 지도 → 늑대 · 우두머리 · 발자국 → 브란 구출 전투 (서약 · 피의 가호, C-320) → 큰 울음소리 → 귀환 → 시험판 끝.
+## 스킬 칸이 서약 뒤에 생기는지 · 저장 파일을 안 건드리는지. 기본 창 1152 × 648.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_oath_click.gd  (화면 찍기: -- shot=폴더)
 
 const TITLE: String = "res://scenes/ui/title.tscn"
@@ -33,29 +33,6 @@ func _frames(n: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
-
-
-## 무대 위에서 끌기 (누름 → 움직임 → 뗌)
-func _drag(battle: Node, from: Vector2, to: Vector2, shot: String = "") -> void:
-	var view: Control = battle._stage_view
-	for i in 3:
-		var at: Vector2 = view.global_position + view.to_view(from if i == 0 else to)
-		var move := InputEventMouseMotion.new()
-		move.position = at
-		move.global_position = at
-		root.push_input(move)
-		await process_frame
-		if i == 1:
-			if shot != "":
-				await _snap(shot)
-			continue
-		var e := InputEventMouseButton.new()
-		e.button_index = MOUSE_BUTTON_LEFT
-		e.pressed = i == 0
-		e.position = at
-		e.global_position = at
-		root.push_input(e)
-		await process_frame
 
 
 func _click(pos: Vector2) -> void:
@@ -157,7 +134,7 @@ func _run() -> void:
 	_check(await _to_fight(gs, "w_t1") and _shown_slots(current_scene) == [] and not current_scene._item_box.visible, "늑대 둘: 스킬 칸 없음")
 	await _finish(gs)
 	_check(await _to_fight(gs, "w_t2") and _shown_slots(current_scene) == [] and not current_scene._item_box.visible, "우두머리: 스킬 칸 없음")
-	_check(not current_scene.waiting_skill() and current_scene.time_scale() > 0.0 and current_scene._lesson_label.text.contains("불 밖으로"), "멈추지 않고, 불 밖으로 나올 때를 기다리라는 안내 (%s)" % current_scene._lesson_label.text)
+	_check(current_scene.time_scale() > 0.0 and current_scene._lesson_label.text.contains("불 밖으로"), "멈추지 않고, 불 밖으로 나올 때를 기다리라는 안내 (%s)" % current_scene._lesson_label.text)
 	await _snap("3_alpha")
 	await _finish(gs)
 	await _hush(gs)
@@ -168,63 +145,37 @@ func _run() -> void:
 	await _snap("3_search")
 	gs.night_map.act("search")
 	current_scene._after_action()
-	_check(await _to_fight(gs, "w_t4") and _shown_slots(current_scene) == [] and not current_scene._hold_button.visible, "브람 구출: 스킬 칸 없음 · 태도 버튼 없음")
-	await _wait(5.5)
-	_check(not current_scene.waiting_skill() and current_scene._lesson_label.text.contains("떼어 내세요"), "늑대를 떼어 내라는 안내 (%s)" % current_scene._lesson_label.text)
-	await _snap("4_bram")
-	await _finish(gs)
-	print("[서약 장면]")
-	var oath: OathScene = _find("OathScene")
-	_check(oath != null and String(oath.pages[0].kind) == "scene" and String(oath.pages[1].who) == "미라벨" and String(oath.pages[3].kind) == "vow" and oath.pages.size() == 7, "돌아오면 서약 장면 (손을 내밂 · 약속 · 대답 · 맞잡은 손 · 한 줄 · 등 · 스킬, C-306)")
-	await _wait(1.6)
-	await _snap("5_oath")
-	_check(not gs.first_guide.busy(), "장면 동안 세바스는 기다림")
-	for i in 20:
-		if String(oath.page().kind) == "lamp":
-			break
-		if String(oath.page().kind) == "vow":
-			await _wait(2.6)
-			await _snap("5_vow")
-		oath.advance()
-		await _frames(2)
-	_check(String(oath.page().kind) == "lamp", "약속 · 대답 · 맞잡은 손 뒤 지하의 등")
-	await _wait(1.4)
-	await _snap("6_lamp")
-	oath.advance()
-	await _wait(0.6)
-	_check(String(oath.page().kind) == "skill", "돌려받은 스킬")
-	await _snap("7_skill")
-	await _click(Vector2(500, 300))
-	await _frames(6)
-	await _snap("8_sebas")
-	_check(gs.first_guide.busy() and String(gs.first_guide._dialog._lines[0]).contains("서약이 돌아왔군요"), "장면 뒤 세바스 한 마디")
-	await _hush(gs)
-	print("[한 획을 써 보는 싸움]")
-	_check(await _until(gs.BATTLE_SCENE), "저절로 둘째 싸움")
+	_check(await _to_fight(gs, "w_t4") and not current_scene._skills_box.visible and not current_scene._hold_button.visible and not current_scene._form_button.visible, "브란 구출: 스킬 칸 · 태도 · 본모습 버튼 없음")
+	print("[구출 전투 안의 서약]")
 	var battle: Node = current_scene
-	_check(_shown_slots(battle) == [0] and battle.waiting_skill() and battle.time_scale() == 0.0, "한 획 한 칸 · 첫 한 획까지 멈춤")
-	_check(battle._logic.carried_blood >= 2, "피는 값만큼 채워 줌 (%d)" % battle._logic.carried_blood)
-	var line: PackedVector2Array = battle.guide_line()
-	_check(line.size() == 2 and (battle._logic.stroke_preview(line[0], line[1]).hits as Array).size() == 3, "금색 선이 어둠 속 늑대 셋을 지남")
-	await _wait(0.5)
-	await _snap("9_stroke_wait")
-	await _click(battle._skill_buttons[0].get_global_rect().get_center())
-	_check(battle._aim != null and battle._aim.id == "dh_stroke", "1번 칸 → 조준")
-	await _drag(battle, line[0], line[0] + Vector2(-80, 0))
-	_check(battle.waiting_skill() and battle._aim != null, "엉뚱한 데 그으면 안 쓰고 다시")
-	await _drag(battle, line[0], line[1], "10_stroke")
-	_check(not battle.waiting_skill() and battle.time_scale() > 0.0, "금색 선대로 그으면 시간이 흐름")
-	var hurt: int = battle._logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.hp < u.data.max_hp).size()
-	_check(hurt == 3, "늑대 셋이 한 번에 베임 (%d)" % hurt)
-	await _wait(0.4)
-	await _snap("11_stroke_after")
-	var told: float = 20.0  # 영입 뒤 첫 전투: 브람의 재주 소개 (C-269)
-	while told > 0.0 and _find("TalentLine") == null and not battle._over:
-		await _wait(0.05)
-		told -= 0.05
-	_check(_find("TalentLine") != null and String((_find("TalentLine") as Label).text).begins_with("브람의 재주"), "브람이 덫을 처음 놓을 때 설명 한 줄")
-	await _snap("11_talent")
+	var rescue: Control = battle.rescue
+	_check(rescue != null and rescue.runner.held.who == "브란", "브란이 매달린 채 말함")
+	await _wait(1.0)
+	await _snap("4_brann")
+	for i in 900:
+		if rescue.runner.held.get("do", "") == "oath":
+			break
+		if rescue._talking():
+			rescue.runner.go_on()
+			continue
+		battle._logic.step()
+		for foe: DarkUnit in battle._logic.stage_units:
+			if foe.team == E and foe.on_stage() and not rescue.runner.freed.has("브란"):
+				foe.hp = 0
+				battle._logic._knock_out(foe)
+		if i % 5 == 0:
+			await process_frame
+	await _frames(3)
+	_check(rescue._oath != null and battle.time_scale() == 0.0, "약속 뒤 서약 장면")
+	await _wait(1.4)
+	await _snap("5_lamp")
+	rescue._oath.close()
+	await _frames(4)
+	_check(battle._skills_box.visible and _shown_slots(battle)[0] == 0 and battle._logic.lord_skills[0].id == "dh_bless", "첫 스킬 칸에 피의 가호")
+	await _snap("6_bless")
 	await _finish(gs)
+	await _frames(6)
+	_check(_find("OathScene") == null and gs.run.hunter_list.size() == 1 and String(gs.run.hunter_list[0].named) == "h_brann", "돌아오면 브란이 합류해 있고 서약 장면은 다시 안 나옴")
 	print("[큰 울음소리 · 귀환]")
 	var howl: OathScene = _find("HowlScene")
 	_check(howl != null, "울음소리 장면")

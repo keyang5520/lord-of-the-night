@@ -54,7 +54,6 @@ const FAMILIAR_LIGHTEN: float = 0.4
 const FAMILIAR_LEGEND: String = "밝은 길 = 익숙해진 땅 (자동)"
 ## 잔가지 끝 등급 색
 const GOLD: Color = Color("f1c40f")
-const TWIG_COLORS: Dictionary = {"twig_small": Color(0.95, 0.95, 0.95), "twig_good": Color("f1c40f"), "twig_great": Color("e67e22")}
 ## 고른 길 (마우스를 댄 이웃 · 살펴보는 이웃 · 가는 중인 길)만 금색 (C-116)
 const PICK_ROAD_COLOR: Color = Color(1.0, 0.85, 0.3)
 ## 자동 이동 미리보기 (C-174): 고른 길 노랑 · 다른 길 회색 · 🌅 넘으면 빨강
@@ -144,8 +143,13 @@ var _menu_button: Button
 ## 할 일 줄 (C-141): 오른쪽 위 ★ · 고정 ✦ · ⚠ 늘 보임, 「✦ n」 버튼 = 고정하지 않은 서브를 펼침
 var _quest_button: Button
 var _quest_panel: PanelContainer
-## 고정한 서브 퀘스트의 목표 자리 (C-141, 은색 테두리)
-var _side_targets: Array[String] = []
+## 오늘의 목표 자리 (C-320, _refresh 때 다시 고름) · 뛰는 고리의 시계
+var _goal_at: String = ""
+var _goal_clock: float = 0.0
+var _goal_tick: float = 0.0
+const GOAL_FRAME: float = 0.08
+## 아직 못 가는 곳의 그림 색 (C-320)
+const FAR_TINT: Color = Color(0.62, 0.6, 0.75, 0.55)
 var _journal: JournalWindow
 var _quests: VBoxContainer
 ## 핀 창: 핀을 누르거나 도착했을 때만
@@ -206,6 +210,7 @@ func _ready() -> void:
 		_kept_zoom = 0
 	_zoom_step = _kept_zoom
 	_night = GameState.night_map
+	_night.gather_use = _run.gather_use  # 채집 카드의 쓰임새 (C-320)
 	_run.depart()
 	_night.party_ids = _run.tonight_party_ids()
 	_night.party_level = _run.party_level()
@@ -306,6 +311,12 @@ func _process(delta: float) -> void:
 		return
 	_pan_keys(delta)
 	if _fly_to == "":
+		if _goal_at != "" and not _night.returned:  # 오늘의 목표 고리 (C-320): 천천히 뜀
+			_goal_tick += delta
+			if _goal_tick >= GOAL_FRAME:
+				_goal_clock = fmod(_goal_clock + _goal_tick, 1.6)
+				_goal_tick = 0.0
+				_redraw()
 		_test_auto_tick(delta)
 		return
 	_fly_t = minf(_fly_t + delta / (_fly_secs if _fly_secs > 0.0 else _night.rules.move_anim_seconds), 1.0)
@@ -1318,7 +1329,8 @@ static func _legend() -> String:
 	lines.append("주황 점선 = 해 뜨기 전 돌아올 수 있는 끝 (넘어가도 되지만 늦으면 전리품을 잃고 햇빛에 다침)")
 	lines.append("금색 길 = 지나온 길 · 모래색 길 = 아직 안 간 길 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지끼리 닿는 길 (빨간 고리)")
 	lines.append("원 = 띠 (성 둘레, 1띠 ~ 4띠) · 띠마다 익숙해지면 [자동]")
-	lines.append("핀 아래 해골 = 위험도 (없으면 싸우지 않고 이김 · 빨간 느낌표 = 위험, 질 가능성이 큼)")
+	lines.append("금색 고리 = 지금 갈 수 있는 곳 · 흐린 그림 = 아직 먼 곳 · 작은 점 = 끝낸 곳 · 뛰는 고리 = 오늘의 목표")
+	lines.append("위험도와 얻을 것은 자리에 마우스를 올리면 나옵니다 (해골이 없으면 싸우지 않고 이김)")
 	lines.append("붉은 빛 + 왕관 = 싸울 수 있는 강한 몹 · 핵심부 (어두우면 잠김) · 마우스 휠 · M = 지도 확대 4단계")
 	lines.append(FAMILIAR_LEGEND)
 	return "\n".join(lines)
@@ -1530,8 +1542,8 @@ func _draw_map(c: Control) -> void:
 				_draw_site(c, s, near)
 			elif _night.site_marked(id) and _night.prologue_site(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강한 몹 · 핵심부. 서장 동안은 서 줄기 1~5칸만 (C-139 · C-146)
 				_draw_mark(c, s, 0.55)
-	_draw_dangers(c)
 	_draw_name_tags(c)
+	_draw_goal(c)
 	_draw_fog_walls(c)
 	_draw_footprints(c)
 	_draw_baron_flag(c)
@@ -1830,11 +1842,11 @@ func _draw_mark(c: Control, s: Dictionary, fade: float) -> void:
 		return
 	var state: String = _night.strong_state(id)
 	if state == "slain":
-		_draw_medal(c, "done", pos, Color.WHITE, far)
+		_draw_done_dot(c, pos, not far)
 		return
 	var live: bool = state == "open"
 	if live:
-		_draw_glow(c, pos, 18.0 if far and role != "core" else 34.0, Color(1.0, 0.2, 0.25, 0.9))
+		_draw_glow(c, pos, 18.0 if far and role != "core" else 34.0, Color(1.0, 0.2, 0.25, 0.45))
 	_draw_medal(c, ("lord_" if role == "core" else "strong_") + String(s.get("realm", "")), pos, Color.WHITE if live else Color(0.7, 0.7, 0.8), far and role != "core")
 	var crown: Texture2D = NightMapArt.glyph("crown")
 	if live and crown != null and not far:
@@ -1872,7 +1884,7 @@ func _draw_name_tags(c: Control) -> void:
 			"core":
 				text = String(_night.map.finale.get(String(s.get("realm", "")), {}).get("lord", ""))
 			"elite", "gate":
-				text = String(_night.map.strong.get(id, {}).get("name", "")) if _shown(id) and not _full_map else ""
+				text = String(_night.map.strong.get(id, {}).get("name", "")) if _shown(id) and not _full_map and _night.strong_state(id) != "slain" else ""  # 끝낸 곳은 점만 (C-320)
 			"base":
 				text = String(s.get("name", "")) if _shown(id) and String(s.get("village", "")) != "" and not _full_map else ""
 		if text == "":
@@ -1995,6 +2007,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 				c.draw_circle(pos, 1.5, NightMapArt.INK)
 		if s.has("depth") and close:  # 지하 층 수
 			c.draw_string(NightMapArt.font(10), pos + Vector2(-r - 18, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.95, 0.8, 0.9))
+	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at
 	if role != "castle" and (near.has(id) or id == _hover or id == _selected):
 		c.draw_arc(pos, r + ZOOM_RING[_zoom_step], 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
@@ -2002,38 +2015,19 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 	# 이름 · 🌅 · 해골 · 이동 시간 · 피 양은 마우스 상자 · 핀 창으로 (C-116)
 	if pin.is_empty():
 		if not _night.site_marked(id) and role != "castle" and spent:  # 끝낸 핀 · 끝난 칸: 회색 ✓ (끝난 칸은 1막 내내, C-306)
-			if close:
-				_draw_medal(c, "done", pos)
-			else:
-				c.draw_circle(pos, maxf(r - 3.0, 2.0), Color(0.42, 0.41, 0.48))
+			_draw_done_dot(c, pos, close)
 		return
 	if _night.site_marked(id) and not _night.is_battle_pin(pin):
 		return
 	var kind: String = String(pin.kind)
-	if NightMapLogic.TWIG_KINDS.has(kind):  # 잔가지 끝 등급 (C-117): ◇ 작은 · ◆ 좋은 · 큰 ◆ 아주 좋은
-		var size: float = r * (1.15 if kind == "twig_great" else 0.85)
-		var diamond := PackedVector2Array([pos + Vector2(0, -size), pos + Vector2(size, 0), pos + Vector2(0, size), pos + Vector2(-size, 0)])
-		if kind == "twig_small":
-			diamond.append(diamond[0])
-			c.draw_colored_polygon(diamond.slice(0, 4), Color(NightMapArt.INK, 0.8))
-			c.draw_polyline(diamond, TWIG_COLORS[kind], 2.0)
-		else:
-			c.draw_colored_polygon(diamond, TWIG_COLORS[kind])
-			diamond.append(diamond[0])
-			c.draw_polyline(diamond, NightMapArt.INK, 1.5)
-	elif not _night.site_marked(id):
-		if _night.is_repeat_hunt(pin):  # 이미 차지한 사냥터 (C-263): 작고 흐리게 — 안 싸워도 되는 자리
-			if close:
-				_draw_medal(c, NightMapArt.pin_medal(kind, true), pos, Color(0.62, 0.62, 0.7, 0.75), true)
-			else:
-				c.draw_circle(pos, maxf(r - 3.0, 2.0), Color(0.42, 0.41, 0.48))
+	if not _night.site_marked(id):  # 그림은 다섯 종류, 상태는 밝기로 (C-320)
+		if _night.is_repeat_hunt(pin):  # 이미 차지한 사냥터 (C-263): 끝낸 곳과 같은 점 — 안 싸워도 되는 자리
+			_draw_done_dot(c, pos, close)
 		elif close:
-			_draw_medal(c, NightMapArt.pin_medal(kind, _night.is_battle_pin(pin)), pos)
+			_draw_medal(c, NightMapArt.pin_medal(kind, _night.is_battle_pin(pin)), pos, Color.WHITE if bright else FAR_TINT)
 		else:
 			c.draw_circle(pos, maxf(r - 1.0, 2.5), NightMapArt.INK)
-			c.draw_circle(pos, maxf(r - 2.0, 2.0), GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY))
-	if _side_targets.has(id) and (_vis.has(id) or id == _night.site):  # 고정한 서브의 목표 자리 (C-141): 은색 ✦ 테두리
-		c.draw_arc(pos, r + 3, 0, TAU, 24, Color(0.85, 0.88, 0.95), 1.5)
+			c.draw_circle(pos, maxf(r - 2.0, 2.0), Color(GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY), 1.0 if bright else 0.55))
 	if not close:
 		return
 	if pin.has("oath_rescue") and not _tour_on:  # 구할 사람의 얼굴 (C-259). 세바스가 가리키는 동안엔 이름표가 그 자리에
@@ -2044,41 +2038,46 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			c.draw_rect(frame.grow(2.0), NightMapArt.INK)
 			c.draw_texture_rect(face, frame, false)
 			c.draw_rect(frame, NightMapArt.RING, false, 2.0)
-	if _night.recruit_points.has(id):
-		c.draw_arc(pos, r + 5, 0, TAU, 24, Color(0.4, 0.9, 1.0), 2.0)
 
 
-## 핀마다의 위험도 {자리: 단계}: _refresh 때 비움 (전투력 · 핀이 바뀌면 다시 셈)
-var _danger_at: Dictionary = {}
+## 끝낸 곳 (C-320): 어둡고 작은 점
+func _draw_done_dot(c: Control, pos: Vector2, close: bool) -> void:
+	var dot: float = 4.0 if close else 2.0
+	c.draw_circle(pos, dot + 1.5, NightMapArt.INK)
+	c.draw_circle(pos, dot, Color("5f5a72"))
 
 
-## 핀 아래쪽 위험도 (C-266): 해골 1 ~ 3 · 위험은 빨간 느낌표. 해골 0 · 이미 차지한 사냥터 · 잠긴 강한 몹 · 전체 지도는 안 그림. 핀끼리 겹쳐도 보이게 맨 나중에
-func _draw_dangers(c: Control) -> void:
-	if _full_map:
+## 오늘의 목표 자리 (C-320): 동료 구출 → 메인 퀘스트 → 결전 준비 → 고정한 서브. 보이는 곳 하나만 ("" = 없음)
+func goal_site() -> String:
+	for start: String in ["♥", "★", "◆", "✦"]:
+		for row: Dictionary in quest_rows():
+			var at: String = String(row.at)
+			if not String(row.text).begins_with(start) or at == "" or at == _night.site or _night.map.site(at).is_empty() or not _night.prologue_site(at):
+				continue
+			if _shown(at) or _night.site_marked(at):
+				return at
+	return ""
+
+
+## 오늘의 목표 (C-320): 하나만 뛰는 고리와 이름표
+func _draw_goal(c: Control) -> void:
+	if _goal_at == "" or _goal_at == _night.site or _tour_on or _night.returned:
 		return
-	for id: String in _night.pins:
-		var pin: Dictionary = _night.pin_at(id)
-		if pin.is_empty() or not _night.is_battle_pin(pin) or _night.is_repeat_hunt(pin):
-			continue
-		if not _shown(id) and not (_night.site_marked(id) and _night.prologue_site(id)):
-			continue
-		if String(pin.kind) in ["boss", "core"] and _night.strong_state(id) != "open":
-			continue
-		if not _danger_at.has(id):
-			_danger_at[id] = _night.danger(pin)
-		var level: int = int(_danger_at[id])
-		if level <= 0:
-			continue
-		var alert: bool = level >= NightMapLogic.DANGER_LEVEL
-		var mark: Texture2D = NightMapArt.danger_mark(level)
-		var count: int = 1 if alert else level
-		var close: bool = _zoom_step <= ZOOM_MEDAL_LAST
-		var side: Vector2 = mark.get_size() * (2.0 if alert and close else 1.0)
-		var at: Vector2 = (_site_pos(id) + Vector2(-(side.x * count + (count - 1)) / 2.0, 8.0 if close else 4.0)).round()
-		if not alert:  # 어두운 받침 (배경 위에서 잘 보이게)
-			c.draw_rect(Rect2(at - Vector2(2, 2), Vector2(side.x * count + (count - 1), side.y) + Vector2(4, 4)), Color(NightMapArt.INK, 0.85))
-		for i in count:
-			c.draw_texture_rect(mark, Rect2(at + Vector2(i * (side.x + 1.0), 0), side), false)
+	var pos: Vector2 = _site_pos(_goal_at)
+	var wave: float = _goal_clock / 1.6
+	var r: float = _radius() + (5.0 if _full_map else 9.0)
+	c.draw_arc(pos, r, 0, TAU, 32, NightMapArt.RING, 2.0)
+	c.draw_arc(pos, r + wave * (8.0 if _full_map else 16.0), 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave), 2.0)
+	var text: String = "오늘의 목표"
+	var width: float = ceilf(NightMapArt.font(12).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 12.0
+	var below: bool = _night.pin_at(_goal_at).has("oath_rescue") or _night.strong_state(_goal_at) == "open"  # 위에 얼굴 · 왕관이 있으면 아래로
+	var box := Rect2((pos + Vector2(-width / 2.0, r + 6.0 if below else -r - 24.0)).round(), Vector2(width, 18))
+	if below and _night.site_marked(_goal_at):  # 이름표 아래로
+		box.position.y = roundf(pos.y + 40.0)
+	if not map_rect.encloses(box):
+		return
+	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.92), NightMapArt.RING, 1, 0), box)
+	c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 13), text, HORIZONTAL_ALIGNMENT_CENTER, width, 12, NightMapArt.RING)
 
 
 func _draw_lord(c: Control) -> void:
@@ -2475,8 +2474,7 @@ func _legend_icons() -> HFlowContainer:
 	var flow := HFlowContainer.new()
 	flow.custom_minimum_size = Vector2(524, 0)
 	flow.add_theme_constant_override("h_separation", 10)
-	for entry: Array in [["battle", "사냥"], ["elite", "강적"], ["patrol", "순찰대"], ["people", "사람"], ["rest", "쉼터"], ["gather", "채집"], ["treasure", "보물"],
-			["mystery", "수수께끼"], ["ruin", "폐허"], ["church", "교회"], ["side", "서브 퀘스트"], ["done", "끝낸 곳"], ["base", "포탈 거점"], ["base_locked", "닫힌 거점"]]:
+	for entry: Array in [["battle", "전투"], ["elite", "강적"], ["gather", "채집"], ["mystery", "사건"], ["people", "사람"], ["base", "포탈 거점"], ["base_locked", "닫힌 거점"]]:
 		var row := HBoxContainer.new()
 		var icon := TextureRect.new()
 		icon.texture = NightMapArt.medal(entry[0])
@@ -2548,7 +2546,6 @@ func _button(parent: Node, node_name: String, on_press: Callable) -> Button:
 
 
 func _refresh() -> void:
-	_danger_at.clear()
 	if _night == null or _clock == null:
 		return
 	_test_label.visible = GameState.test_auto
@@ -2592,7 +2589,7 @@ func _refresh() -> void:
 	_info.tooltip_text = "\n".join(tip)
 	_level_badge.show_run(_run)
 	_fill_quests()
-	_side_targets = side_targets()
+	_goal_at = goal_site()
 	for at: String in _vis:  # 처음 ⚔ 조우 핀이 보임 (C-141)
 		if String(_night.pins.get(at, {}).get("kind", "")) == "side" and String(_night.pins[at].get("event", "")) != "":
 			GameState.first("first_night_encounter")
@@ -2771,19 +2768,6 @@ func _side_line(id: String) -> String:
 	return _run.quests.side_line(id)
 
 
-## 고정한 서브의 목표 자리 (은색 테두리): ⚔ 서브 핀 · ♛ 영지의 강적 · 🏘 마을
-func side_targets() -> Array[String]:
-	var out: Array[String] = []
-	if _run == null or _run.quests == null:
-		return out
-	for at: String in _night.pins:
-		if _night.pins[at].has("prep") and not _night.pins[at].get("done", false):
-			out.append(at)
-	for id: String in _run.quests.pinned_ids():
-		out.append_array(_side_sites(id))
-	return out
-
-
 ## 서브 하나의 목표 자리들
 func _side_sites(id: String) -> Array[String]:
 	var out: Array[String] = []
@@ -2825,7 +2809,7 @@ func _oath_due() -> bool:
 	return _night.oath_story and (not _run.oath_scenes.is_empty() or (_night.flags.has("opening:p_howl") and not _night.flags.has("seen:p_howl")))
 
 
-## 새 이야기 (C-228): 서 4칸에서 이기고 돌아오면 — 안 본 서약 장면 → 바로 둘째 싸움 / 둘째 싸움 뒤 큰 울음소리.
+## 새 이야기 (C-228 · C-320): 서 4칸에서 브란을 구하고 돌아오면 큰 울음소리. 안 본 서약 장면 (전 저장)이 있으면 그것부터.
 ## 장면이 떠 있는 동안 세바스 한 마디는 줄에서 기다림
 func _play_oath() -> void:
 	if not _oath_due() or _leaving:
@@ -2850,7 +2834,7 @@ func _play_oath() -> void:
 	layer.add_child(scene)
 
 
-## 장면을 본 것으로 적고, 서약이었으면 세바스 한 마디가 닫힌 뒤 둘째 싸움을 시작
+## 장면을 본 것으로 적음
 func _after_oath(was_howl: bool) -> void:
 	if _say_after_oath.is_valid():
 		_say_after_oath.call()
@@ -2861,14 +2845,6 @@ func _after_oath(was_howl: bool) -> void:
 		return
 	_run.oath_scenes.pop_front()
 	GameState.save_suspend()
-	if not _night.oath_fight_left():
-		return
-	_clear_pin_box()
-	await get_tree().create_timer(0.3).timeout
-	while is_inside_tree() and GameState.guide_busy():
-		await get_tree().process_frame
-	if is_inside_tree() and _night.oath_fight_left():
-		_night.act("fight")
 
 
 ## 서장 (C-139): 해낸 단계는 기록 한 줄 (보상은 바로), [안내 받기]면 장 제목 · 다음 단계의 세바스 한 줄

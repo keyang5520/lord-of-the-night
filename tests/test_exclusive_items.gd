@@ -117,7 +117,6 @@ func _steps() -> void:
 	run.edict_set.wear(["busy_hands"])
 	run.opening.tick()
 	_check(run.opening.is_done("p_smithy") and String(run.opening.current(false).id) == "p_necklace", "대장간을 놓으면 다음은 목걸이")
-	_check(run.territory.research.done.has("bellows"), "대장간을 놓으면 연구 「풀무」도 끝난 것으로 (C-267)")
 	run.territory.gain("wood", 20)
 	run.craft_exclusive(ExclusiveData.of("ex_bram"))
 	run.opening.tick()

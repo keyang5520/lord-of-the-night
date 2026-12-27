@@ -11,9 +11,13 @@ row = 4
 col = 0.08
 step = 4
 parents = PackedStringArray("mine_shaft")
-opens_building = PackedStringArray("smithy")
-cost = {
-"ledger_scrap": 2,
-"ore_husk": 5
+opens_building = PackedStringArray()
+effect = {
+"yield_brick_kiln": 25
 }
-hours = 16
+cost = {
+"beast_sinew": 4,
+"ledger_scrap": 5
+}
+hours = 9
+note = "벽돌 가마에서 굽는 벽돌 +25%"

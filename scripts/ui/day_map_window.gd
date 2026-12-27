@@ -76,9 +76,6 @@ func setup(run: RunState, evening: bool, p_material: String = "", have: int = 0,
 func _find_marks(dir: String) -> void:
 	_dir = dir
 	_marks = _night.material_sites(_mat)
-	for id: String in _night.pins:  # 흐린 칸엔 해골도 안 그림 (위험도는 마우스 상자에)
-		if not _marks.has(id):
-			_danger_at[id] = 0
 	var castle: String = _night._castle()
 	var realm: String = String(DIR_REALMS.get(dir, ""))
 	_look = _clamped(_spread_pos(castle))

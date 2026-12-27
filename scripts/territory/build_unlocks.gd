@@ -23,7 +23,6 @@ const SEBAS: Dictionary = {
 	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
 	"research:home_expand_1": "두 사람이 살 집입니다. 인간은 붙어 살면 덜 울더군요.",  # C-188
 	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
-	"research:farming": "씨를 뿌리면 곡식이 난답니다. 인간의 지혜란 놀랍지요.",  # C-204
 	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
 	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
 	"realm": "이제 정식 영지입니다. 장부소에서 판 돈을 적고, 게시판에는 부탁을 붙이시지요.",  # C-308
@@ -32,7 +31,7 @@ const SEBAS: Dictionary = {
 }
 ## 설계도 알림의 키 머리 (C-307)
 const BLUEPRINT_KEY: String = "blueprint:"
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장은 연구 「농사」로 (C-204), 새 이야기 3일엔 연구가 덜 끝났어도 (C-285)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 제재소 · 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물

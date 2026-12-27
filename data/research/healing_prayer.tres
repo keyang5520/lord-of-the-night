@@ -14,10 +14,10 @@ parents = PackedStringArray("checkup", "guestroom")
 opens_building = PackedStringArray()
 opens_upgrade = "clinic_lv2"
 cost = {
-"faded_scripture": 4,
+"faded_scripture": 10,
 "gold": 30,
 "soul_ash": 3
 }
-hours = 22
+hours = 12
 lab_level = 2
 note = "치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림"

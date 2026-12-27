@@ -84,6 +84,9 @@ static func research_art(d: ResearchData) -> Texture2D:
 	var tex: Texture2D = texture("research", d.id)
 	if tex == null and not d.opens_building.is_empty():
 		tex = td_building(String(d.opens_building[0]))
+	for key: String in d.effect:  # 기본 건물의 산출을 올리는 연구 (C-320): 그 건물 그림
+		if tex == null and key.begins_with("yield_"):
+			tex = td_building(key.trim_prefix("yield_"))
 	return tex
 
 

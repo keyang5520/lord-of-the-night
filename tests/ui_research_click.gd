@@ -253,7 +253,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	await _click(center.call(win.node_buttons["millstone"]))
 	await _frames(2)
 	var sinew: Control = _find(win, "MatMap_beast_sinew")
-	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "🗺 짐승 힘줄 (서) %d / 3" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 버튼")
+	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "🗺 짐승 힘줄 (서) %d / 4" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 버튼")
 	if sinew == null:
 		return
 	await _snap("research_material")
@@ -265,7 +265,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	if not is_instance_valid(map):
 		return
 	await _snap("material_map")
-	_check((_find(map, "MaterialLine") as Label).text == "짐승 힘줄 %d / 3 · %d개 모자람" % [t.amount_of("beast_sinew"), 3 - t.amount_of("beast_sinew")], "위 줄: %s" % (_find(map, "MaterialLine") as Label).text)
+	_check((_find(map, "MaterialLine") as Label).text == "짐승 힘줄 %d / 4 · %d개 모자람" % [t.amount_of("beast_sinew"), 4 - t.amount_of("beast_sinew")], "위 줄: %s" % (_find(map, "MaterialLine") as Label).text)
 	_check((_find(map, "LegendText") as Label).text.ends_with("서쪽에서 싸워 이기면 나옵니다"), "아래 둘째 줄")
 	var at: String = map._marks.keys()[0]
 	_check(Array(map._hover_lines(at)).any(func(l: String) -> bool: return l.begins_with("짐승 힘줄: ")), "마우스 상자: %s" % [map._hover_lines(at)])

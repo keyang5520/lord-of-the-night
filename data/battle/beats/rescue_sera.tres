@@ -141,6 +141,13 @@ rows = Array[Dictionary]([{
 }, {
 "args": PackedStringArray(),
 "at": 0.6,
+"do": "talk",
+"text": "한꺼번에 끄면 한꺼번에 다시 켜요. 하나씩 끄는 게 싸게 먹혀요. 셈은 정확해요.",
+"when": "after",
+"who": "세라"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
 "do": "learn",
 "text": "{칸}번을 누르고 횃불 든 자경단을 누르세요",
 "when": "after",

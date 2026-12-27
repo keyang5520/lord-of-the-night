@@ -198,7 +198,7 @@ func _fill_chips() -> void:
 		var room: String = "동료 %d / %d" % [run.hunter_list.size(), run.hunter_cap()] if not run.oath_story else "동료 %d" % run.hunter_list.size()  # 새 이야기: 서약한 다섯은 길드 자리를 안 차지 (C-259)
 		_chip("sword", room, ("동료 %d명 · 둘 수 있는 수 %d (길드)\n%s" % [run.hunter_list.size(), run.hunter_cap(), bonus_text]) if not run.oath_story else "동료 %d명 (서약한 동료는 길드 자리를 차지하지 않음)\n%s" % [run.hunter_list.size(), bonus_text], CozyTheme.INK, Callable()).name = "HunterCountChip"
 		var going: int = run.hunter_party_ids().size()
-		var cap: int = maxi(run.hunter_slots(), 1 if run.prologue_bram() != "" else 0)
+		var cap: int = maxi(run.hunter_slots(), run.prologue_mates().size())
 		var level: int = run.guild_level()
 		var party := _chip("users", "오늘 밤 파티 %d / %d%s" % [going, cap, " (길드 %d레벨)" % level if level > 0 else ""], "누르면 파티 창 (밤 파티 고르기)", CozyTheme.INK, func() -> void: m.scene._lord_menu.open("party"))
 		party.name = "HunterPartyChip"
@@ -522,7 +522,7 @@ func _hunter_detail(id: String) -> void:
 	m._detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1]).name = "DetailFatigue"
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
-	var in_party: bool = run.party_pick.has(id) or id == run.prologue_bram()
+	var in_party: bool = run.party_pick.has(id) or run.prologue_mates().has(id)
 	var why: String = party_block(id)
 	var party := Button.new()
 	party.name = "DetailParty"
@@ -550,14 +550,14 @@ func _hunter_detail(id: String) -> void:
 ## 파티에 넣기 · 빼기를 못 하는 까닭 ("" = 됨). RunState.party_toggle과 같은 차례, 상태는 안 바꿈
 func party_block(id: String) -> String:
 	var run: RunState = _run()
-	if id == run.prologue_bram():
+	if run.prologue_mates().has(id):
 		return "서장 동안 늘 동행"
 	if run.party_pick.has(id):
 		return ""
 	var block: String = run.party_block_reason(id)
 	if block != "":
 		return block
-	if run.hunter_slots() <= 0 and run.prologue_bram() == "":
+	if run.hunter_slots() <= 0 and run.prologue_mates().is_empty():
 		return "길드를 지으면 동료를 데려갈 수 있어요"
 	if run.party_free() <= 0:
 		return "칸이 찼습니다 — 파티에 든 동료를 빼세요"

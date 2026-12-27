@@ -59,7 +59,7 @@ func _snap(file: String) -> void:
 	root.get_texture().get_image().save_png(_shot.path_join(file + ".png"))
 
 
-## 5일 밤을 앞둔 새 이야기: 브람 · 브란 · 카스와 함께, 스킬 네 칸이 참
+## 4일 밤을 앞둔 새 이야기: 브람 · 브란 · 카스와 함께, 스킬 네 칸이 참
 func _story_run(gs: Node, day: int, joined: Array) -> RunState:
 	gs.start_oath_trial()
 	var run: RunState = gs.run
@@ -83,7 +83,10 @@ func _story_run(gs: Node, day: int, joined: Array) -> RunState:
 func _run() -> void:
 	await _frames(2)
 	var gs: Node = root.get_node("GameState")
-	var run: RunState = _story_run(gs, 5, ["h_bram", "h_brann", "h_kas"])
+	var run: RunState = _story_run(gs, 4, ["h_brann", "h_bram", "h_kas"])
+	for id: String in ["dh_dread"]:  # 검문소 대장에게서
+		(run.cards.get_or_add("lord", []) as Array).append(id)
+		run._auto_equip("lord", id)
 	_check(run.lord_equipped().size() == 4, "되찾은 스킬까지 네 칸이 참 %s" % [run.lord_equipped()])
 	change_scene_to_file(gs.field_scene())
 	await _until(func() -> bool: return gs.night_map != null and current_scene != null)
@@ -155,8 +158,8 @@ func _run() -> void:
 	await _snap("06c_talent")
 	_check(await _until(func() -> bool: return _find("TalentLine") == null, 5.0) and run.field_flags.has("talent_told:" + sera), "잠깐 뒤 사라지고 다시 안 나옴")
 	print("[못 구한 동료]")
-	var late: RunState = _story_run(gs, 4, ["h_bram", "h_brann"])
-	late.rescue_days["h_kas"] = 3
+	var late: RunState = _story_run(gs, 3, ["h_brann", "h_bram"])
+	late.rescue_days["h_kas"] = 2
 	late.departed = true
 	late.rest_night()
 	_check(late.oath_scenes.is_empty() and late.hunter_list.size() == 2, "이틀이 지나도 카스가 안 옴")

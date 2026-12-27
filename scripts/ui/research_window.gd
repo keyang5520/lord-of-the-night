@@ -557,7 +557,7 @@ func _rebuild_detail() -> void:
 	for key: String in d.cost:
 		var have: int = _t.amount_of(key)
 		var want: int = int(d.cost[key])
-		var line: String = "%s %d / %d" % [_t.material_label(key), have, want]
+		var line: String = "%s %d / %d" % [_t.material_label(key), have, want] + (" · 밤의 강적에게서" if key == "realm_mark" else "")
 		if paid:
 			mats.append([line, MoonTheme.INK3])
 		elif have >= want:
@@ -565,6 +565,21 @@ func _rebuild_detail() -> void:
 		else:
 			mats.append(_short_line(key, line, want))
 	_column("재료", mats)
+	var offer: Dictionary = r.swap_offer(_t, selected) if state_of(selected) in ["short", "available"] else {}
+	if not offer.is_empty():  # 다른 방향 재료 2 → 모자란 재료 1 (C-320)
+		var swap := Button.new()
+		swap.name = "ResearchSwap"
+		swap.text = "%s\n바꿔서 %s 1" % [TerritoryLogic.cost_text(offer.pay), TerritoryLogic.resource_name(String(offer.want))]
+		swap.tooltip_text = "다른 방향의 재료 %d개를 모자란 재료 하나로 바꿉니다" % ResearchLogic.SWAP_COST
+		swap.focus_mode = Control.FOCUS_NONE
+		swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		MoonTheme.style_button(swap)
+		swap.add_theme_font_size_override("font_size", 12)
+		swap.pressed.connect(func() -> void:
+			if _t.research.swap(_t, selected):
+				changed.emit()
+				rebuild())
+		_detail.add_child(swap)
 	_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
