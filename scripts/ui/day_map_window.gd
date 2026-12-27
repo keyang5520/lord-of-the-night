@@ -18,6 +18,9 @@ var _evening: bool = false
 var _cam := Vector2(0.5, 0.5)
 var _dragging: bool = false
 var _zoom_buttons: Array[Button] = []
+## 찾는 재료 (C-308, 연구 창에서 누름): 그 재료가 나오는 쪽을 가운데에 두고 자리마다 금색 고리
+var find_key: String = ""
+const DIR_REALM: Dictionary = {"서": "west", "동": "east", "남": "south", "북": "north"}
 
 
 func setup(run: RunState, evening: bool) -> void:
@@ -36,6 +39,7 @@ func _ready() -> void:
 	clip_contents = true
 	_build_ui()
 	_update_visible()
+	_show_material()
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 
@@ -52,6 +56,45 @@ func _fit() -> void:
 
 func _process(_delta: float) -> void:
 	pass
+
+
+## 그 재료가 나오는 자리 (성에서 가까운 두 띠 안, 길이 있는 곳)
+func material_sites() -> Array[String]:
+	var list: Array[String] = []
+	var realm: String = String(DIR_REALM.get(String(_run.territory.rules.material_dir.get(find_key, "")), ""))
+	if realm == "":
+		return list
+	for s: Dictionary in _night.map.sites:
+		var id: String = String(s.id)
+		if _night.site_realm(id) == realm and _night.band_of(id) == 1 and (_shown(id) or _night.site_marked(id)):
+			list.append(id)
+	return list
+
+
+func _show_material() -> void:
+	var list: Array[String] = material_sites()
+	if find_key == "":
+		return
+	var dir: String = String(_run.territory.rules.material_dir.get(find_key, ""))
+	(find_child("DayMapLine", true, false) as Label).text = "%s: %s쪽에서 싸우거나 뒤지면 나옵니다" % [TerritoryLogic.resource_name(find_key), dir]
+	var pill: PanelContainer = find_child("DayMapLine", true, false).get_parent()
+	pill.reset_size()
+	pill.position.x = roundf((map_rect.size.x - pill.size.x) / 2.0)
+	if list.is_empty():
+		return
+	var sum := Vector2.ZERO
+	for id: String in list:
+		sum += _spread_pos(id)
+	_cam = sum / list.size()
+	_set_zoom(0)
+
+
+func _draw_map(c: Control) -> void:
+	super(c)
+	for id: String in material_sites():
+		var at: Vector2 = _site_pos(id)
+		c.draw_circle(at, 30.0, Color(1.0, 0.85, 0.35, 0.16))
+		c.draw_arc(at, 30.0, 0.0, TAU, 40, Color(1.0, 0.85, 0.35, 0.95), 3.0, true)
 
 
 func _build_ui() -> void:

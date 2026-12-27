@@ -111,7 +111,7 @@ func _run() -> void:
 	print("[전투]")
 	await _wait(0.6)
 	await _snap("03_battle")
-	_check(battle._logic.kind == "rescue" and battle._in_night() and battle._logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage()).size() == 2, "파티 둘과 싸움 · 세라는 아직 갇혀 있음")
+	_check(battle._logic.kind == "rescue" and battle._in_night() and battle._logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage()).size() == 3, "파티 셋과 싸움 · 세라는 아직 갇혀 있음")
 	battle._ai_finish()
 	_check(await _until(func() -> bool: return _find("ResultOk") != null, 20.0), "결과 창")
 	_check(battle._logic.get_result() == BattleOutcome.Result.VICTORY, "이김")
@@ -133,7 +133,7 @@ func _run() -> void:
 	print("[이어지는 전투 · C-269]")
 	var sera: String = String(run.hunter_list[-1].id)
 	night = gs.night_map
-	_check(run.hunter_slots() == 2 and night.party_ids.has(sera) and night.party_ids.size() == 4, "칸은 둘이지만 세라까지 넷이 함께 %s" % [night.party_ids])
+	_check(run.hunter_slots() == 3 and night.party_ids.has(sera) and night.party_ids.size() == 5, "칸은 셋이지만 세라까지 다섯이 함께 %s" % [night.party_ids])
 	run.hp["lord"] = roundi(run.unit_view("lord").max_hp * 0.5)
 	run.hp[sera] = roundi(run.unit_view(sera).max_hp * 0.5)
 	for at: String in night.pins:

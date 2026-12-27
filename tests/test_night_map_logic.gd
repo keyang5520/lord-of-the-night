@@ -995,7 +995,11 @@ func _test_small_events() -> void:
 	var ev: NightMapLogic = _night(6)
 	ev.pins = {"w_t1": _pin("event", "w_t1", [], 1, "church_patrol")}
 	ev.move_to("w_t1")
-	_check(ev.pin_options().back().id == "pass", "글 이벤트 창에 [지나간다] (선택지에 없을 때)")
+	_check(ev.pin_options().size() == 3 and not ev.pin_options().any(func(o: Dictionary) -> bool: return o.id == "pass"), "교회 순찰대는 셋 중에만 고름: [지나간다] 없음 (C-307)")
+	var wolf: NightMapLogic = _night(6)
+	wolf.pins = {"w_t1": _pin("event", "w_t1", [], 1, "abandoned_wagon")}
+	wolf.move_to("w_t1")
+	_check(wolf.pin_options().any(func(o: Dictionary) -> bool: return String(o.label).contains("지나간다")), "다른 글 이벤트에는 [지나간다]가 그대로")
 
 
 ## C-154: 연구 재료 — 그 영지 자리에서 이긴 전투마다 그 영지 재료 (서 힘줄 · 동 쪽지 · 남 경전 · 북 껍질)

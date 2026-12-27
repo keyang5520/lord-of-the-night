@@ -1,5 +1,5 @@
 extends SceneTree
-## 피로 동료 치료 · 저녁 파티 창 · 연구 완료 알림 · 감독관 칸 (C-306). 6일 아침 테스트 영지
+## 피로 동료 치료 · 저녁 파티 창 · 연구 완료 알림 · 관리인 칸 (C-306). 6일 아침 테스트 영지
 ## 실행: Godot --headless --path . --script res://tests/ui_day_feedback_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 
 var _failures: int = 0
@@ -116,7 +116,7 @@ func _run() -> void:
 	await _frames(6)
 	await _snap("edicts")
 	s._lord_menu.close()
-	print("[감독관은 일꾼과 따로]")
+	print("[관리인은 일꾼과 따로]")
 	var yard: Dictionary = {}
 	for b: Dictionary in t.buildings:
 		if b.id == "lumber_yard" and int(b.days_left) == 0:
@@ -125,7 +125,7 @@ func _run() -> void:
 		s._focus_building(int(yard.uid))
 		s._refresh()
 		await _frames(4)
-		_check(_find("SupervisePart") != null and not _find("WorkCards").is_ancestor_of(_find("SuperviseSlot")), "감독관은 가로줄 아래 따로")
+		_check(_find("SupervisePart") != null and not _find("WorkCards").is_ancestor_of(_find("SuperviseSlot")), "관리인은 가로줄 아래 따로")
 		await _snap("lumber")
 		s._close_selection()
 	print("[연구 끝 알림]")

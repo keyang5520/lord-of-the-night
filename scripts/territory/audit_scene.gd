@@ -208,6 +208,8 @@ func farewell() -> CutsceneData:
 		steps.append({"do": "panel", "build": _name_panel})
 		return _data(steps)
 	steps.append(_say("", "오토가 장부에 뭔가를 길게 적습니다. 영지 등록은 보류입니다."))
+	if _t.realm_money:
+		steps.append(_say("otto", "이름은 다음에 정하시오. 세금은 이름이 없어도 걷습니다. 내일 새벽부터요."))
 	steps.append({"do": "choice", "who": "sebas", "portrait": "stern", "text": "(작게) 감찰관님을 아침 식사에 모실까요?", "options": [
 		{"name": "BreakfastYes", "text": "예 (피 +%d · 의심 +%d · %d일 동안 면접 −%d)" % [_t.rules.dine_blood, _t.rules.dine_suspicion, _t.rules.gate_dine_days, _t.rules.gate_dine_penalty], "on": func() -> Array:
 			var line: String = _t.audit.breakfast(true)
@@ -313,6 +315,9 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 		if is_instance_valid(edit) and edit.is_inside_tree():
 			edit.grab_focus()
 			edit.select_all()).call_deferred()
+	if _t.realm_money:  # 이름을 올리는 값 (C-308)
+		_label(box, "이름을 올리는 값: 금화 %d  (영지민 %d명 × %d, 가진 금화의 절반까지)\n내일 새벽부터 급료와 제국 세금이 영지민 한 명당 하루 금화 %d씩 나갑니다." % [
+			_t.wages.found_fee(), _t.book.population(), _t.rules.found_fee_per_resident, _t.rules.empire_tax_per_resident], 14, CozyTheme.INK2).name = "FoundFee"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)
@@ -337,6 +342,9 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 		var text: String = edit.text.strip_edges()
 		_t.secret.set_estate_name(text if text != "" else (ideas[0] if not ideas.is_empty() else "이름 없는 영지"))
 		var line: String = "제국 장부에 「%s」 영지가 올랐습니다." % _t.secret.estate_name
+		var fee: int = _t.wages.pay_found_fee()
+		if fee > 0:
+			line += " (이름을 올리는 값 금화 −%d)" % fee
 		_log(line)
 		done.call([_say("", line)] + _go_away("otto", "luka")))
 	box.add_child(ok)

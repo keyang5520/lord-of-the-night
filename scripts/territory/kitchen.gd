@@ -333,12 +333,58 @@ func feed_idle() -> void:
 			_sits.append({"uid": int(src.uid), "until": _now() + r.eat_minutes})
 
 
-## 음식 + 과일이 사람 수보다 적은가 (경고 · 배고픔 표정)
-func short() -> bool:
+## 먹을 것이 모자란 까닭 (경고 · 배고픔 표정, C-307): "" 넉넉함 · "food" 재료까지 다 만들어도 하루치가 안 됨 · "cook" 재료는 있는데 만들 식당 · 요리사가 모자람
+func shortage() -> String:
 	var t: TerritoryLogic = _terr()
-	var people: int = t.book.people.size()
-	var fruit: int = t.logistics.stock("fruit")
-	return people > 0 and total() + fruit < ceili(people * _rules().food_warn_per_person)
+	if t.book.people.is_empty():
+		return ""
+	var ready: int = t.edible()
+	var need: int = t.food_need()
+	if ready >= need:
+		return ""
+	if ready + makeable() < need:
+		return "food"
+	return "cook" if ready <= 0 or _kitchens().is_empty() else ""
+
+
+func short() -> bool:
+	return shortage() != ""
+
+
+## 다 지은 식당 · 빵집
+func _kitchens() -> Array[Dictionary]:
+	return _terr().buildings.filter(func(b: Dictionary) -> bool: return is_kitchen(b) and int(b.get("days_left", 0)) == 0)
+
+
+## 지금 재료를 다 쓰면 더 만들 수 있는 인분 (C-307, 어림). 식당 · 빵집이 없으면 1레벨 식당 메뉴로 셈.
+## 과일은 그냥도 먹으니 (edible에 이미 셈) 여기서는 안 씀. 재료 하나에 인분이 많은 메뉴부터
+func makeable() -> int:
+	var have: Dictionary = {}
+	for res: String in INGREDIENTS:
+		if res != "fruit":
+			have[res] = _terr().logistics.stock(res)
+	var level_of: Dictionary = {}
+	for b: Dictionary in _kitchens():
+		level_of[b.id] = maxi(int(level_of.get(b.id, 0)), int(b.get("level", 1)))
+	if level_of.is_empty():
+		level_of["canteen"] = 1
+	var recs: Array[Dictionary] = _rules().recipes.filter(func(rec: Dictionary) -> bool:
+		return int(rec.level) <= int(level_of.get(String(rec.get("kitchen", "canteen")), 0)) and not (rec.input as Dictionary).has("fruit"))
+	var per_input := func(rec: Dictionary) -> float:
+		var used: int = 0
+		for res: String in rec.input:
+			used += int(rec.input[res])
+		return float(rec.out) / maxi(used, 1)
+	recs.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return per_input.call(x) > per_input.call(y))
+	var out: int = 0
+	for rec: Dictionary in recs:
+		var times: int = 9999
+		for res: String in rec.input:
+			times = mini(times, int(have.get(res, 0)) / int(rec.input[res]))
+		for res: String in rec.input:
+			have[res] = int(have[res]) - times * int(rec.input[res])
+		out += times * int(rec.out)
+	return out
 
 
 # ── 조리 (식당 주인) ───────────────────────────────────
@@ -353,13 +399,40 @@ func cap(b: Dictionary) -> int:
 	return TerritoryLogic.building_data(b.id).storage_cap("dish", int(b.get("level", 1)))
 
 
+## 목표 단추 (C-307): b.target에 숫자 대신 이 말이 들어 있으면 사람 수 · 보관 상한을 따라 움직임
+const TARGET_MODES: Dictionary = {"day1": "1일치", "day2": "2일치", "max": "최대"}
+
+
 ## 목표 n인분 (C-130): 이 건물 음식이 n보다 적으면 만듦. 보관 상한을 넘지 않음 (업그레이드하면 상한만 오름)
 func target(b: Dictionary) -> int:
-	return clampi(int(b.get("target", _rules().dish_target_default)), 0, cap(b))
+	var r: TerritoryRules = _rules()
+	match target_mode(b):
+		"day1":
+			return clampi(day_dishes(), r.dish_target_min, cap(b))
+		"day2":
+			return clampi(day_dishes() * 2, r.dish_target_min, cap(b))
+		"max":
+			return cap(b)
+	return clampi(int(b.get("target", 0)), 0, cap(b))
+
+
+## 하루치 (C-307): 사람 수 × dish_day_per_person
+func day_dishes() -> int:
+	return ceili(_terr().book.people.size() * _rules().dish_day_per_person)
+
+
+## 지금 눌려 있는 목표 단추 ("" = 숫자를 직접 정함)
+func target_mode(b: Dictionary) -> String:
+	var now: Variant = b.get("target", _rules().dish_target_default)
+	return String(now) if now is String and TARGET_MODES.has(now) else ""
 
 
 func set_target(b: Dictionary, n: int) -> void:
 	b["target"] = clampi(n, 0, cap(b))
+
+
+func set_target_mode(b: Dictionary, mode: String) -> void:
+	b["target"] = mode
 
 
 ## 메뉴가 켜져 있나 (처음엔 다 켜짐, 끈 메뉴 id만 b.menu_off에)

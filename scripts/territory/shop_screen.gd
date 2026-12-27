@@ -566,7 +566,7 @@ func _effect_text(e: Dictionary) -> String:
 		"contract":
 			return "★5 감독이 새벽에 성으로 (그 건물만 감독)"
 		"person":
-			return "새벽에 성으로 옴 (%s)" % ("감독관: 건물 하나를 감독" if String(e.id) == "sup" else "동료: 밤 사냥에 데려감 · 길드 자리 1")
+			return "새벽에 성으로 옴 (%s)" % ("관리인: 건물 하나를 감독" if String(e.id) == "sup" else "동료: 밤 사냥에 데려감 · 길드 자리 1")
 		"gear":
 			return "장비 (산 것은 가방으로)"
 		"bundle", "resource":

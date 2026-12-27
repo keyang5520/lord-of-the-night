@@ -71,6 +71,7 @@ static func build(scene: Node, id: String) -> void:
 		var have: int = int(run.exp.get(id, 0))
 		stats.append(["경험치", clampi(roundi(100.0 * have / need), 0, 100), true, "다음 레벨까지 %d / %d" % [have, need], "HunterBar_exp", "%d / %d" % [have, need]])
 	scene.side_bars(stats)
+	DaySceneUi.mate_section(scene, id)  # 동료의 낮 (C-309)
 	# 버튼: 파티 · 상태창
 	var table: CompanionTable = scene._manager.tables.hunter
 	var why: String = table.party_block(id)

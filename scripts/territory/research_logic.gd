@@ -150,6 +150,17 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 	t.events.append(finish_line(id))
 
 
+## 새 이야기 (C-308): 장부소 · 의뢰 게시판은 8일에 저절로 열리므로 「셈」은 장부소가 버는 금화를 올림
+const REALM_STUDY: String = "ledger"
+const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
+
+
+static func _realm() -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null
+	return gs != null and gs.run != null and gs.run.territory != null and gs.run.territory.realm_money
+
+
 ## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 검진 요령」만)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
@@ -157,8 +168,12 @@ static func finish_line(id: String) -> String:
 		return "연구 끝: %s — 대장간: %s" % [r.display_name, SMITHY_OPENS[r.opens_upgrade]]
 	var names: Array[String] = []
 	for b in r.opens_building:
+		if id == REALM_STUDY and _realm():
+			continue
 		names.append(TerritoryLogic.building_data(b).display_name)
 	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else ""))
+	if id == REALM_STUDY and _realm():
+		tail = " — " + REALM_STUDY_TEXT
 	return "연구 끝: %s%s" % [r.display_name, tail]
 
 
@@ -239,6 +254,8 @@ func open_cellar(t: TerritoryLogic) -> void:
 ## 연구 칸이 여는 건물 · 업그레이드 · 효과 한 줄 (연구 창 「연다」 줄)
 static func opens_text(id: String) -> String:
 	var r: ResearchData = data(id)
+	if id == REALM_STUDY and _realm():
+		return REALM_STUDY_TEXT
 	var parts: Array[String] = []
 	for b in r.opens_building:
 		parts.append(TerritoryLogic.building_data(b).display_name)

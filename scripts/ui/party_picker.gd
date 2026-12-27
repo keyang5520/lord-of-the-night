@@ -97,8 +97,7 @@ func build() -> void:
 			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "동료 카드를 누르면"], Color(0.1, 0.1, 0.12))
 			empty.disabled = true
 			slot_row.add_child(empty)
-	var table: PackedInt32Array = rules.guild_slots
-	if level < table.size():  # 다음 레벨에 열리는 칸 하나
+	if level < (rules.guild_slots_story.size() - 1 if run.oath_story else rules.guild_slots.size()):  # 다음 레벨에 열리는 칸 하나
 		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
 		locked.disabled = true
 		slot_row.add_child(locked)
@@ -109,7 +108,7 @@ func build() -> void:
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
 	add_child(_msg)
-	if level == 0 and bram == "":
+	if cap == 0 and bram == "":
 		_note("길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
 	# 동료 카드 줄
 	if run.hunter_list.is_empty():
@@ -129,7 +128,7 @@ func build() -> void:
 		pad.add_child(grid)
 		add_child(pad)
 		for h: Dictionary in run.hunter_list:
-			grid.add_child(_card(String(h.id), shown.has(String(h.id)), level > 0 or bram != ""))
+			grid.add_child(_card(String(h.id), shown.has(String(h.id)), cap > 0 or bram != ""))
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 

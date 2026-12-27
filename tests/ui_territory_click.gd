@@ -1062,13 +1062,13 @@ func _test_lord_menu(scene: Control) -> void:
 	var none_sup: Button = menu.window.find_child("CompTab_sup", true, false) as Button
 	var none_hunter: Button = menu.window.find_child("CompTab_hunter", true, false) as Button
 	_check(menu.window.visible and menu.expanded() and not mgr.visible and none_label != null and none_label.text == "아직 동료가 없습니다" and menu.window.find_child("CompanionsHow", true, false) != null
-		and none_sup != null and none_sup.text == "감독관 0" and none_hunter != null and none_hunter.text == "동료 0" and none_hunter.button_pressed,
-		"영주 메뉴 「동료」 → 메뉴는 펼친 채 카드 창: 「동료 0」 · 「감독관 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115 · C-275)")
+		and none_sup != null and none_sup.text == "관리인 0" and none_hunter != null and none_hunter.text == "동료 0" and none_hunter.button_pressed,
+		"영주 메뉴 「동료」 → 메뉴는 펼친 채 카드 창: 「동료 0」 · 「관리인 0」 · 「아직 동료가 없습니다」 + 얻는 법 (C-115 · C-275)")
 	_check(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(_rect(menu.window)), "0명 카드 창이 화면 안 (%s)" % _rect(menu.window))
 	await _press(none_sup)
 	await process_frame
 	none_label = menu.window.find_child("CompanionsEmpty", true, false) as Label
-	_check(none_label != null and none_label.text == "아직 감독관이 없습니다", "감독관 0 → 「아직 감독관이 없습니다」")
+	_check(none_label != null and none_label.text == "아직 관리인이 없습니다", "관리인 0 → 「아직 관리인이 없습니다」")
 	_check(scene._prompt.text == "", "카드 창을 열어도 아래 안내 글 없음 (%s)" % scene._prompt.text)
 	await _key(KEY_ESCAPE)
 	_check(not menu.is_open(), "Esc → 카드 창 · 메뉴 닫힘")
@@ -1174,7 +1174,7 @@ func _test_lord_menu(scene: Control) -> void:
 	art_card = menu.window.find_child("Edict_stone_roads", true, false)
 	_check(art_card != null and (art_card.find_child("Art", true, false) as TextureRect).texture == EdictPanel.pixel("sigil_prosperity"), "그림을 빼면 다시 태그 문양 (C-295)")
 	await _test_status_screen(scene, spare)
-	# 사람 큰 창의 동료 · 감독관 탭 (C-238): 표 + 상세 (별 등급 카드)
+	# 사람 큰 창의 동료 · 관리인 탭 (C-238): 표 + 상세 (별 등급 카드)
 	run.add_hunter(5, "archer")
 	run.add_supervisor(2)
 	scene._refresh()
@@ -1185,10 +1185,10 @@ func _test_lord_menu(scene: Control) -> void:
 	var hunter_id: String = String(run.hunter_list[-1].id)
 	var sup_tab: Button = mgr2.find_child("PeopleTab_sup", true, false)
 	var hunter_tab: Button = mgr2.find_child("PeopleTab_hunter", true, false)
-	_check(sup_tab.text.begins_with("감독관 ") and hunter_tab.text.begins_with("동료 ") and (mgr2.find_child("PeopleTab_residents", true, false) as Button).text.begins_with("영지민 "),
-		"탭 셋: 「영지민 n」 · 「동료 n」 · 「감독관 n」")
+	_check(sup_tab.text.begins_with("관리인 ") and hunter_tab.text.begins_with("동료 ") and (mgr2.find_child("PeopleTab_residents", true, false) as Button).text.begins_with("영지민 "),
+		"탭 셋: 「영지민 n」 · 「동료 n」 · 「관리인 n」")
 	_check(mgr2.visible and hunter_tab.button_pressed and not sup_tab.button_pressed and mgr2.find_child("CompanionRow_" + hunter_id, true, false) != null
-		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "감독관이 있어도 6 키 → 큰 창 동료 탭 (감독관 줄 없음)")
+		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "관리인이 있어도 6 키 → 큰 창 동료 탭 (관리인 줄 없음)")
 	var hunter_card: Button = mgr2._detail.find_child("Card_" + hunter_id, true, false)
 	_check(hunter_card != null and (hunter_card.find_child("Name", true, false) as Label).text.contains("전설 ")
 		and (hunter_card.find_child("Foot0", true, false) as Label).text.begins_with("고유:")
@@ -1209,12 +1209,12 @@ func _test_lord_menu(scene: Control) -> void:
 			run.party_toggle(hunter_id)
 	else:
 		_check(party_button.tooltip_text != "", "[파티] 버튼이 막히면 까닭이 보임 (%s)" % party_button.tooltip_text)
-	# 감독관 탭: 카드 · 상태창
+	# 관리인 탭: 카드 · 상태창
 	await _press(sup_tab)
 	await process_frame
 	var mate_card: Button = mgr2._detail.find_child("Card_" + mate, true, false)
 	_check(mgr2.tab == "sup" and mgr2.find_child("CompanionRow_" + mate, true, false) != null and mgr2.find_child("CompanionRow_" + hunter_id, true, false) == null and mate_card != null,
-		"감독관 탭: 감독관 줄만 · 상세에 감독관 카드")
+		"관리인 탭: 관리인 줄만 · 상세에 관리인 카드")
 	var face: TextureRect = mate_card.find_child("Art", true, false)
 	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
 		and mate_card.find_child("Foot0", true, false) != null and not (mate_card.find_child("Sub0", true, false) as Label).text.contains("피로"),
@@ -1225,10 +1225,10 @@ func _test_lord_menu(scene: Control) -> void:
 	await process_frame
 	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not mgr2.visible
 		and menu.status.find_child("BackToPeople", true, false) != null,
-		"감독관 [상태창 ▸] → 큰 창은 닫히고 같은 모양 상태창 (각성 버튼 없음 · 「◂ 목록으로」)")
+		"관리인 [상태창 ▸] → 큰 창은 닫히고 같은 모양 상태창 (각성 버튼 없음 · 「◂ 목록으로」)")
 	await _press(menu.status.find_child("BackToPeople", true, false))
 	await process_frame
-	_check(mgr2.visible and mgr2.tab == "sup" and (mgr2.tables.sup as CompanionTable).pick == mate and not menu.status.visible, "「◂ 목록으로」 → 감독관 탭 · 같은 사람")
+	_check(mgr2.visible and mgr2.tab == "sup" and (mgr2.tables.sup as CompanionTable).pick == mate and not menu.status.visible, "「◂ 목록으로」 → 관리인 탭 · 같은 사람")
 	# 동료 상태창 → 목록으로
 	await _press(hunter_tab)
 	await process_frame
@@ -1254,7 +1254,7 @@ func _test_lord_menu(scene: Control) -> void:
 	await _key(KEY_6)
 	_check(not mgr2.visible, "동료 탭에서 6 → 닫힘")
 	await _key(KEY_6)
-	_check(mgr2.visible and mgr2.tab == "hunter", "6 → 감독관이 있어도 동료 탭 바로")
+	_check(mgr2.visible and mgr2.tab == "hunter", "6 → 관리인이 있어도 동료 탭 바로")
 	menu.open("inventory")  # 큰 창이 영주 동그라미 위를 덮으니 C 키 · 동그라미 대신 바로
 	await process_frame
 	_check(menu.window.visible and not mgr2.visible, "영주 메뉴 창을 열면 큰 창은 닫힘")
@@ -1281,7 +1281,7 @@ func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> v
 	await process_frame
 	var tab: Button = menu.window.find_child("CompTab_hunter", true, false)
 	_check(not mgr.visible and menu.window.visible and menu.expanded() and tab.button_pressed and menu.window.find_child("Card_" + hunter_id, true, false) != null
-		and menu.window.find_child("Card_" + mate, true, false) == null, "큰 창을 연 채 「동료」 → 큰 창은 닫히고 카드 창, 감독관이 있어도 동료 탭부터")
+		and menu.window.find_child("Card_" + mate, true, false) == null, "큰 창을 연 채 「동료」 → 큰 창은 닫히고 카드 창, 관리인이 있어도 동료 탭부터")
 	_check(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(_rect(menu.window)), "카드 창이 화면 안 (%s)" % _rect(menu.window))
 	var duty: OptionButton = menu.window.find_child("HunterDuty_" + hunter_id, true, false)
 	await _press(duty)
@@ -1305,14 +1305,14 @@ func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> v
 	await _press(menu.window.find_child("CompTab_sup", true, false))
 	await process_frame
 	var mate_card: Button = menu.window.find_child("Card_" + mate, true, false)
-	_check(mate_card != null and menu.window.find_child("Card_" + hunter_id, true, false) == null, "감독관 탭 → 감독관 카드만")
+	_check(mate_card != null and menu.window.find_child("Card_" + hunter_id, true, false) == null, "관리인 탭 → 관리인 카드만")
 	if Units.exists(mate):
 		await _press(mate_card)
 		await process_frame
-		_check(menu.status.visible and menu.status.unit_id == mate and menu.status.mode == "info", "감독관 카드 → 상태창 정보")
+		_check(menu.status.visible and menu.status.unit_id == mate and menu.status.mode == "info", "관리인 카드 → 상태창 정보")
 		await _press(menu.status.find_child("BackToPeople", true, false))
 		await process_frame
-		_check(menu.window.visible and (menu.window.find_child("CompTab_sup", true, false) as Button).button_pressed, "「◂ 목록으로」 → 보던 감독관 탭")
+		_check(menu.window.visible and (menu.window.find_child("CompTab_sup", true, false) as Button).button_pressed, "「◂ 목록으로」 → 보던 관리인 탭")
 	await _press(menu.item_buttons.companions)
 	await process_frame
 	_check(not menu.window.visible and menu.expanded(), "카드 창에서 「동료」 다시 → 창만 닫힘")
@@ -1563,7 +1563,7 @@ func _test_blood_bath(scene: Control) -> void:
 	scene._select_person("k:" + kin_id)
 	await process_frame
 	var kin_mgr: ResidentManager = scene._manager
-	_check(kin_mgr.visible and kin_mgr.tab == "sup" and _find_label(kin_mgr._detail, "혈족 기분") != null, "지도의 혈족 → 감독관 탭 · 상세에 혈족 기분 줄")
+	_check(kin_mgr.visible and kin_mgr.tab == "sup" and _find_label(kin_mgr._detail, "혈족 기분") != null, "지도의 혈족 → 관리인 탭 · 상세에 혈족 기분 줄")
 	scene._close_selection()
 
 
@@ -2560,7 +2560,7 @@ func _test_seat_picker(scene: Control) -> void:
 	var hands: Control = scene._side.find_child("HandsPlus", true, false)
 	var first_card: Control = work_box.find_child("WorkCards", true, false).get_child(0) if work_box != null else null
 	_check(frame != null and work_box != null and hands != null and work_box.is_ancestor_of(hands) and first_card != frame and scene._side.find_child("SupervisePart", true, false) != null and _rect(frame).position.y >= _rect(first_card).end.y,
-		"감독 카드는 일꾼 카드 아래 「감독관」 칸에 따로 (C-306)")
+		"감독 카드는 일꾼 카드 아래 「관리인」 칸에 따로 (C-306)")
 	var sup_slot: Button = scene._side.find_child("SupervisePlus", true, false)
 	_check(sup_slot.text == "+" and sup_slot.size.x <= 50, "빈 감독 칸: 얼굴 칸 「+」 (%s)" % sup_slot.text)
 	await _click(_rect(sup_slot).get_center())
@@ -2853,15 +2853,20 @@ func _test_dish_ui(scene: Control) -> void:
 	await process_frame
 	var amount: LineEdit = scene._side.find_child("TargetAmount", true, false)
 	var stew: CheckBox = scene._side.find_child("Menu_fish_stew", true, false)
-	_check(amount != null and amount.text == "30" and scene._side.find_child("CraftRow", true, false) == null and stew != null and stew.disabled and stew.text.contains("🔒2레벨"),
-		"새 식당 창: 목표 30 · 「만들 수」 없음 · 생선 스튜 🔒2레벨")
+	var day1: int = k.target(hall)
+	_check(amount != null and k.target_mode(hall) == "day1" and amount.text == str(day1) and scene._side.find_child("CraftRow", true, false) == null and stew != null and stew.disabled and stew.text.contains("🔒2레벨"),
+		"새 식당 창: 목표 1일치 (C-307) · 「만들 수」 없음 · 생선 스튜 🔒2레벨")
 	if amount == null:
 		return
+	await _press(scene._side.find_child("Target_max", true, false))
+	_check(k.target(hall) == k.cap(hall) and (scene._side.find_child("TargetAmount", true, false) as LineEdit).text == str(k.cap(hall)), "「최대」 → 보관 상한 %d (C-307)" % k.cap(hall))
+	await _press(scene._side.find_child("Target_day1", true, false))
+	_check(k.target(hall) == day1, "「1일치」 → %d" % day1)
 	await _press(scene._side.find_child("TargetPlus", true, false))
-	_check(k.target(hall) == 35 and (scene._side.find_child("TargetAmount", true, false) as LineEdit).text == "35", "「+」 → 35 (5씩)")
+	_check(k.target(hall) == day1 + 5 and (scene._side.find_child("TargetAmount", true, false) as LineEdit).text == str(day1 + 5), "「+」 → %d (5씩)" % (day1 + 5))
 	await _press(scene._side.find_child("TargetMinus", true, false))
 	await _press(scene._side.find_child("TargetMinus", true, false))
-	_check(k.target(hall) == 25, "「−」 두 번 → 25")
+	_check(k.target(hall) == maxi(day1 - 5, 0), "「−」 두 번 → %d" % (day1 - 5))
 	var porridge: CheckBox = scene._side.find_child("Menu_porridge", true, false)
 	_check(porridge.button_pressed and not porridge.disabled, "1레벨 메뉴 귀리죽은 켜져 있음")
 	await _press(porridge)

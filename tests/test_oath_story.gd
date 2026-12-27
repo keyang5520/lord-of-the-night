@@ -11,6 +11,8 @@ func _init() -> void:
 	_night()
 	_second_night()
 	_old_game()
+	_party_slots()
+	_refines_and_bosses()
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
@@ -71,7 +73,7 @@ func _rules() -> void:
 	var had: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))  # 시작 둘을 끼고 있던 저장
 	had.lord_loadout = ["dh_veil", "dh_bless", "dh_stroke"]
 	_check(RunState.from_dict(run.plan, had).lord_equipped() == (["dh_stroke"] as Array[String]), "시작 둘을 끼고 있던 저장: 한 획만 남음")
-	print("[10레벨 + 다섯 명 = 10개]")
+	print("[C-308: 레벨업은 강화만 · 새 스킬은 서약 다섯]")
 	for seed_value in 12:
 		var full: RunState = _new_run(seed_value + 1)
 		var order: Array = FIVE.keys()
@@ -84,7 +86,7 @@ func _rules() -> void:
 				var offer: Dictionary = full.next_skill_pick()
 				if offer.is_empty():
 					break
-				bad += offer.ids.filter(func(id: String) -> bool: return FIVE.values().has(id) or String(id).contains(":")).size()
+				bad += offer.ids.filter(func(id: String) -> bool: return not String(id).begins_with("refine_")).size() + (0 if offer.ids.size() == 3 and offer.ids.any(func(id: String) -> bool: return id.ends_with(":" + RunState.SNATCH)) else 1)
 				picks.append(int(offer.level))
 				full.choose_skill(String(offer.ids[0]))
 			if lv % 2 == 1 and not order.is_empty():
@@ -93,8 +95,50 @@ func _rules() -> void:
 		var unique: Dictionary = {}
 		for id: String in ids:
 			unique[id] = true
-		if seed_value == 0 or ids.size() != 10 or unique.size() != 10 or bad > 0 or picks != ([2, 4, 6, 8, 10] as Array[int]):
-			_check(ids.size() == 10 and unique.size() == 10 and bad == 0 and picks == ([2, 4, 6, 8, 10] as Array[int]), "씨앗 %d: 스킬 %d개 (겹침 없음) · 고른 레벨 %s · 서약 스킬이 후보에 %d번" % [seed_value + 1, ids.size(), picks, bad])
+		if seed_value == 0 or ids.size() != 5 or unique.size() != 5 or bad > 0 or picks != ([2, 4, 6, 8, 10] as Array[int]):
+			_check(ids.size() == 5 and unique.size() == 5 and bad == 0 and not full.lord_refines.is_empty() and picks == ([2, 4, 6, 8, 10] as Array[int]), "씨앗 %d: 스킬 %d개 (서약만) · 고른 레벨 %s · 강화가 아닌 후보 %d번" % [seed_value + 1, ids.size(), picks, bad])
+
+
+## C-308: 낚아채기 강화 값 · 경계 강적의 피 · 저장
+func _refines_and_bosses() -> void:
+	print("[C-308: 낚아채기 강화 · 경계 강적의 피]")
+	var run: RunState = _new_run(4)
+	_check(run.lord_known().is_empty(), "시작: 낚아채기만")
+	run.levels["lord"] = 2
+	var offer: Dictionary = run.next_skill_pick()
+	_check(offer.ids.size() == 3 and offer.ids.all(func(id: String) -> bool: return id.ends_with(":" + RunState.SNATCH)), "아는 스킬이 없으면 셋 다 낚아채기 강화 %s" % [offer.ids])
+	for id: String in ["refine_cd:snatch", "refine_pow:snatch", "refine_blood:snatch"]:
+		run.skill_offer = {"unit_id": "lord", "level": 2, "ids": [id]}
+		run.choose_skill(id)
+	var back: RunState = _reload(run)
+	_check(int(back.lord_refines[RunState.SNATCH].cd) == 1 and int(back.lord_refines[RunState.SNATCH].pow) == 1 and int(back.lord_refines[RunState.SNATCH].blood) == 1, "낚아채기 강화 저장 %s" % [back.lord_refines])
+	run.leave_territory()
+	var logic := DarkBattleLogic.new()
+	logic.dark = DarkBattleLogic.load_rules()
+	var plain: float = logic.snatch_cooldown()
+	logic.snatch_up = run.lord_refines[RunState.SNATCH]
+	_check(logic.snatch_cooldown() < plain, "재사용 %.2f → %.2f초" % [plain, logic.snatch_cooldown()])
+	run.skill_offer = {}
+	run.skill_done["lord"] = 2
+	_check(run.next_skill_pick().is_empty(), "강적을 안 이겼으면 새 스킬 없음")
+	run.territory.strong_kills = 1
+	offer = run.next_skill_pick()
+	_check(bool(offer.get("boss", false)) and offer.ids.size() == 3 and offer.ids.all(func(id: String) -> bool: return id.begins_with("dh_") and not RunState.oath_skill_ids().has(id)), "경계 강적 하나 → 서약에 없는 스킬 셋 중 하나 %s" % [offer.ids])
+	run.choose_skill(String(offer.ids[0]))
+	_check(run.lord_known().size() == 1 and run.next_skill_pick().is_empty() and int(run.skill_done["lord"]) == 2, "하나 배우면 끝 (레벨업은 그대로)")
+
+
+## C-308: 길드가 없어도 두 칸, 길드 레벨마다 하나씩
+func _party_slots() -> void:
+	print("[C-308: 길드와 파티 칸]")
+	var run: RunState = _new_run(5)
+	_check(run.hunter_slots() == 2 and run.guild_level() == 0, "길드 없이 두 칸")
+	var got: Array[int] = []
+	for level in [1, 2, 3]:
+		run.territory.buildings = run.territory.buildings.filter(func(b: Dictionary) -> bool: return b.id != "hunters_guild")
+		run.territory.buildings.append({"uid": 900 + level, "id": "hunters_guild", "pos": Vector2i.ZERO, "days_left": 0, "assigned": "", "level": level, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+		got.append(run.hunter_slots())
+	_check(got == [3, 4, 5], "길드 1 · 2 · 3레벨 = %s칸" % [got])
 
 
 func _win(night: NightMapLogic, run: RunState) -> void:

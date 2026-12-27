@@ -426,10 +426,10 @@ func _build_items() -> void:
 ## 가운데 아래: 스킬 1 2 · 낚아채기 · 스킬 3 4
 func _build_skills() -> void:
 	_snatch_ring = DarkHud.Art.new(func(ci: Control) -> void:
-		DarkHud.medal(ci, 1.0 - clampf(_logic.snatch_cd / _logic.dark.snatch_cooldown, 0.0, 1.0), _logic.snatch_cd, _logic.snatch_wait_ratio(), _logic.snatch_wait_mult()))
+		DarkHud.medal(ci, 1.0 - clampf(_logic.snatch_cd / _logic.snatch_cooldown(), 0.0, 1.0), _logic.snatch_cd, _logic.snatch_wait_ratio(), _logic.snatch_wait_mult()))
 	_snatch_ring.name = "SnatchRing"
 	_snatch_ring.mouse_filter = Control.MOUSE_FILTER_STOP
-	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적만 그냥 낚아챌 수 있어요%s" % [BattleOutcome._sec(_logic.dark.snatch_cooldown),
+	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적만 그냥 낚아챌 수 있어요%s" % [BattleOutcome._sec(_logic.snatch_cooldown()),
 			"\n참았다 쓰면 %s초에 걸쳐 최대 ×%s까지 세져요 (금색 고리)" % [BattleOutcome._sec(_logic.dark.snatch_wait_seconds), String.num(1.0 + _logic.dark.snatch_wait_max, 1)] if _logic.dark.snatch_wait_max > 0.0 else ""]
 	_place(_snatch_ring, "bc", 344.5, 354.5, 79, 77)
 	_skills_box = Control.new()

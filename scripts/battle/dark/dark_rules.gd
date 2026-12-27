@@ -218,8 +218,8 @@ extends Resource
 @export var solo_unnoticed: float = 1.5
 ## 영주가 무대를 걸어 다니는 전투 (5인 테스트 전투): 낚아챈 자리에 서 있는 초 · 돌아가는 걸음 · 동료들 가운데에서 뒤로 떨어진 거리
 @export var lord_stay_sec: float = 1.0
-## 새 이야기에서 영주가 처음부터 무대에 보이고 걸어 다니는 전투 종류 (C-306). 성 앞 방어 · 시작 전투는 저마다의 연출대로
-@export var lord_shown_kinds: PackedStringArray = PackedStringArray(["prologue", "night", "strong", "finale", "rescue"])
+## 새 이야기에서 영주가 처음부터 무대에 보이고 걸어 다니는 전투 종류 (C-306). C-308에서 비움: 영주는 어둠 속에 숨어 안 보이고, 불빛에서 낚아채 드러났을 때만 맞음
+@export var lord_shown_kinds: PackedStringArray = PackedStringArray()
 @export var lord_walk_speed: float = 130.0
 @export var lord_home_gap: float = 85.0
 
@@ -278,6 +278,10 @@ extends Resource
 @export var form_push_hold: float = 1.4
 ## 영주 레벨업마다 고르는 스킬 후보 수 · 1막 레벨 상한 (목표 10 · 고비 4 · 7 · 10)
 @export var lord_offer_size: int = 3
+## 낚아채기 강화 (C-308, 새 이야기의 레벨업): 재사용 ×(한 번마다) · 피해 +(한 번마다) · 쓰러뜨릴 때 지닌 피 + (한 번만)
+@export var snatch_up_cd: float = 0.88
+@export var snatch_up_pow: float = 0.15
+@export var snatch_up_blood: int = 1
 ## 새 이야기 (C-228): 영주가 스킬을 고르는 레벨. 다른 레벨은 HP와 공격력만 오름 (12 = 시작 2 + 서약 5 + 고르기 5)
 @export var lord_pick_levels: PackedInt32Array = PackedInt32Array([2, 4, 6, 8, 10])
 @export var level_cap: int = 12

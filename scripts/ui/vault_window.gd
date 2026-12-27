@@ -146,7 +146,7 @@ func _tiles(f: Dictionary) -> Control:
 	var tiles: Array[Array] = [
 		["VaultNow", "지금 금고", str(_t.gold), CozyTheme.INK, ""],
 		["VaultTomorrow", "내일 아침 예상", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, CozyTheme.INK if tomorrow >= 0 else CozyTheme.ROSE,
-			("세금 +%d 더 들어오고 " % f.tax_left if int(f.tax_left) > 0 else "") + ("%s 나감" % signed(-int(f.out)) if int(f.out) > 0 else "나갈 돈 없음")],
+			("장부소 +%d 더 들어오고 " % f.tax_left if int(f.tax_left) > 0 else "") + ("%s 나감" % signed(-int(f.out)) if int(f.out) > 0 else "나갈 돈 없음")],
 		["VaultNet", "오늘 수지", signed(f.net), tone(f.net), "건설 · 구입 %s 빼고" % BattleTypes.josa(String(signed(-spent)), "은", "는") if spent > 0 else ""]]
 	for t: Array in tiles:
 		var card: PanelContainer = _card(t[0])
@@ -165,7 +165,7 @@ func _tiles(f: Dictionary) -> Control:
 		var note: Label = _label(t[4], 11, CozyTheme.INK2)
 		note.size_flags_vertical = Control.SIZE_SHRINK_END
 		line.add_child(note)
-	(row.get_child(2) as Control).tooltip_text = "오늘 들어온 돈 + 더 들어올 세금 − 내일 품삯 · 유지비\n건설 · 연구 · 산 것과 밀린 품삯은 빼고 셈"
+	(row.get_child(2) as Control).tooltip_text = "오늘 들어온 돈 + 더 들어올 장부소 금화 − 내일 품삯 · 유지비\n건설 · 연구 · 산 것과 밀린 품삯은 빼고 셈"
 	return row
 
 
@@ -220,21 +220,24 @@ func _flows(f: Dictionary) -> Control:
 	var d: Dictionary = f.dues
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var got: Array[Array] = [["VaultTax", "세금", "영지민 %d명" % _t.book.people.size(), int(w.today.tax), LedgerUi._detail(w.today, "tax")]]
+	var got: Array[Array] = [["VaultTax", "장부소", "물건을 판 돈" if _t.realm_money else "영지민 %d명" % _t.book.people.size(), int(w.today.tax), LedgerUi._detail(w.today, "tax")]]
 	for l: Array in [["VaultSale", "판 돈", "sale"], ["VaultContract", "상인 계약", "contract"], ["VaultOther", "그 밖", "other"]]:
 		var list: Array = LedgerUi._detail(w.today, l[2])
 		got.append([l[0], l[1], _names(list), int(w.today[l[2]]), list])
 	row.add_child(_flow_card("VaultIn", "오늘 들어온 돈", got, WageLedger.income(w.today)))
-	var wage_note: String = "영지민 %d명" % d.wage_list.size() if not d.wage_list.is_empty() else ""
+	var wage_note: String = "영지민 %d명" % d.wage_n if not d.wage_list.is_empty() else ""
 	var wages: Array = d.wage_list.duplicate()
 	if int(f.extra) > 0:
 		wage_note = "%s웃돈 %d" % [wage_note + " · " if wage_note != "" else "", f.extra]
-		wages.append(["웃돈 (감독관 몫까지)", f.extra])
+		wages.append(["웃돈 (관리인 몫까지)", f.extra])
 	var out: Array[Array] = [
 		["VaultWages", "품삯", wage_note, -int(d.wages) - int(f.extra), wages],
-		["VaultSups", "감독관", "%d명" % d.sup_list.size() if not d.sup_list.is_empty() else "", -int(d.sups), d.sup_list],
+		["VaultSups", "관리인", "%d명" % d.sup_list.size() if not d.sup_list.is_empty() else "", -int(d.sups), d.sup_list],
 		["VaultUpkeep", "유지비", _names(d.upkeep_list), -int(d.upkeep), d.upkeep_list],
 		["VaultDebt", "밀린 품삯", "%d명" % d.debt_list.size() if not d.debt_list.is_empty() else "", -int(d.debt), d.debt_list]]
+	if _t.realm_money:  # C-308
+		out.insert(3, ["VaultEmpire", "제국 세금", "밀린 %d 더해서" % d.empire_debt if int(d.empire_debt) > 0 else ("영지민 %d명" % _t.book.people.size() if int(d.empire) > 0 else "%d일 새벽부터" % (w.realm_day() + 1)),
+			-int(d.empire) - int(d.empire_debt), [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, int(d.empire)]]])
 	row.add_child(_flow_card("VaultOut", "내일 06:00에 나갈 돈", out, -int(f.out)))
 	return row
 
@@ -247,11 +250,11 @@ func _policies() -> Control:
 	col.add_theme_constant_override("separation", 8)
 	var no_office: bool = _t.count_built("tax_office") == 0
 	var tax: Array[Array] = []
-	for key: String in WageLedger.RATE_NAMES:
-		tax.append([key, WageLedger.RATE_NAMES[key], "징세소가 있어야 함" if no_office else "하루 %s" % signed(roundi(w.tax_per_day(key))) + String({
+	for key: String in w.rate_names():
+		tax.append([key, w.rate_names()[key], "장부소가 있어야 함" if no_office else "하루 %s" % signed(roundi(w.tax_per_day(key))) + String({
 			"light": " · %d일마다 저울 %s" % [r.tax_light_days, signed(r.tax_light_scale)],
 			"heavy": " · 저울 %s · 기분 %s" % [signed(r.tax_heavy_scale), signed(r.tax_heavy_mood)]}.get(key, ""))])
-	col.add_child(_chips("세율", "VaultRate_", tax, w.rate, no_office or _tax_locked, func(key: String) -> void: w.rate = key))
+	col.add_child(_chips("세율" if not _t.realm_money else "내다 파는 양", "VaultRate_", tax, w.rate, no_office or _tax_locked, func(key: String) -> void: w.rate = key))
 	var pay: Array[Array] = []
 	for key: String in WageLedger.PAY_NAMES:
 		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key)) + String({

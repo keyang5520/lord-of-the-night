@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_5cf80")
 id = "tax_office"
-display_name = "징세소"
+display_name = "장부소"
 size = Vector2i(4, 4)
 cost_plank = 5
 cost_brick = 8
@@ -15,13 +15,13 @@ unlock_arg = "ledger"
 talent_slot = true
 fit_job = "tax_officer"
 fit_companion = "핀치"
-effect_text = "영지민 1명당 하루 금화 1 (2 · 3레벨 ×1.25 · ×1.5). 공포의 길 +10%"
+effect_text = "일한 영지민 1명당 하루 금화 2 (2 · 3레벨 ×1.25 · ×1.5). 공포의 길 +10%"
 proto = true
 category = "gold"
 slots_owner = 1
 worker = "세리"
-purpose = "매일 영지민에게서 금화를 걷음"
-tooltip = PackedStringArray("영지민 1명당 하루 금화 1", "공포의 길 +10%", "세율 가볍게 ×0.5 · 보통 · 무겁게 ×1.5")
+purpose = "영지에서 만든 물건을 팔고 들어온 금화를 장부에 적음"
+tooltip = PackedStringArray("일한 영지민 1명당 하루 금화 2", "공포의 길 +10%", "내다 파는 양 조금 ×0.5 · 보통 · 많이 ×1.5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

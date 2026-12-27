@@ -184,6 +184,8 @@ var item_cd: float = 0.0
 var dazzle: float = 0.0
 ## 영지 건물의 밤 보너스 · 칙령 효과 (EncounterData.bonuses · edicts)
 var bonuses: PackedStringArray = []
+## 낚아채기 강화 (C-308): {cd · pow · blood: 고른 횟수} (RunState.lord_refines["snatch"])
+var snatch_up: Dictionary = {}
 var edicts: Dictionary = {}
 ## 칙령 「피의 순환」: 다음 낚아채기 피해 +% (스킬에 쓴 지닌 피만큼 쌓임)
 var cycle_pending: float = 0.0
@@ -263,6 +265,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.exp_mult = encounter.exp_mult
 	logic.no_dawn = encounter.no_enrage
 	logic.kind = encounter.dark_kind
+	if run != null:
+		logic.snatch_up = run.lord_refines.get(RunState.SNATCH, {})
 	logic.lord_walks = encounter.lord_stands or (run != null and run.oath_story and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
 	logic.lord_stands = logic.lord_walks or encounter.dark_kind == "opening"
 	logic.lesson = encounter.lesson
@@ -976,6 +980,7 @@ func use_role(unit: DarkUnit, forced: bool = false) -> bool:
 			used = _incense(unit)
 		if (forced or unit.talent_cd <= 0.0001) and _first_aid(unit, forced):
 			used = true
+			_encore(unit)
 		return used
 	if not forced and unit.talent_cd > 0.0001:
 		return false
@@ -991,8 +996,20 @@ func use_role(unit: DarkUnit, forced: bool = false) -> bool:
 			done = _grab(unit)
 	if done:
 		unit.talent_cd = talent_cooldown(unit)
+		_encore(unit)
 		changed.emit()
 	return done
+
+
+## 동료의 낮 (C-309): 재주를 쓴 직후 한 번만 대기를 비움
+func _encore(unit: DarkUnit) -> void:
+	if not unit.encore:
+		return
+	unit.encore = false
+	unit.talent_cd = 0.0
+	if unit.talent == "trap":
+		unit.traps_left += 1
+	message.emit("%s 낮의 기운이 남아 재주를 한 번 더 쓴다" % BattleTypes.josa(unit.get_display_name(), "은", "는"))
 
 
 ## 덫 놓기: 가장 가까운 적 쪽 어둠에 (_trap_spot). 밟으면 피해 · 기절 · 발 묶임 (C-263). called (이름을 부름)면 덫이 떨어졌어도 하나 더
@@ -2033,7 +2050,7 @@ func snatch_wait_mult() -> float:
 ## 낚아채기 피해 (방어 무시): 영주 공격력 × 배율 × 갈증. 달아나는 적은 +50%
 func snatch_damage(target: DarkUnit = null) -> int:
 	var lord: BattleUnit = get_lord()
-	var raw: float = (lord.data.attack if lord != null else 0) * dark.snatch_power * (1.0 + thirst_bonus())
+	var raw: float = (lord.data.attack if lord != null else 0) * dark.snatch_power * (1.0 + thirst_bonus()) * (1.0 + dark.snatch_up_pow * int(snatch_up.get("pow", 0)))
 	if start_mode == DarkTypes.Start.AMBUSH and edicts.has("shadow_back"):  # 칙령 「등 뒤의 그림자」: 선제 전투 낚아채기 피해 +
 		raw *= 1.0 + float(edicts.shadow_back) / 100.0
 	if cycle_pending > 0.0:  # 칙령 「피의 순환」: 스킬에 쓴 지닌 피만큼 다음 낚아채기 +
@@ -2198,6 +2215,11 @@ func unit_lit(unit: DarkUnit) -> bool:
 	return unit != null and unit.shrouded <= 0.0 and is_lit(unit.pos)
 
 
+## 낚아채기 재사용 (레벨업 강화까지, C-308)
+func snatch_cooldown() -> float:
+	return dark.snatch_cooldown * pow(dark.snatch_up_cd, int(snatch_up.get("cd", 0)))
+
+
 ## 낚아채기 (왼쪽 클릭). 어둠 속이면 지닌 피가 차고, 불빛 안이면 그 자리에 드러나 맞음 + 같은 빛 안의 사람 적이 달아남 (C-204).
 ## 추적자가 있으면 낚아챈 자리에 횃불을 던짐. 썼으면 true
 func snatch(target: DarkUnit) -> bool:
@@ -2213,7 +2235,7 @@ func snatch(target: DarkUnit) -> bool:
 	elif frenzy_left > 0.0:
 		snatch_cd = dark.frenzy_snatch_cd
 	else:
-		snatch_cd = dark.snatch_cooldown
+		snatch_cd = snatch_cooldown()
 	if _snatch_again:  # 전용 아이템 「끊어진 밧줄」 (카스)
 		snatch_cd = 0.0
 		_snatch_again = false
@@ -2269,7 +2291,7 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 		carried_blood = maxi(carried_blood - dark.silver_burn, 0)
 		message.emit("은에 손이 데었다 (지닌 피 −%d)" % dark.silver_burn)
 	if not lit and has_blood(target) and not captured:
-		_gain_blood((dark.snatch_kill_gain if killed else dark.snatch_gain) * (dark.fang_gain_mult if fang else 1))
+		_gain_blood((dark.snatch_kill_gain if killed else dark.snatch_gain) * (dark.fang_gain_mult if fang else 1) + (dark.snatch_up_blood if killed and int(snatch_up.get("blood", 0)) > 0 else 0))
 	if killed and not captured and has_blood(target) and edicts.has("sharp_fangs") and rng.randf() < float(edicts.sharp_fangs) / 100.0:
 		_gain_blood(1)  # 칙령 「날카로운 송곳니」: 낚아채기로 쓰러뜨릴 때 N%로 지닌 피 +1 더
 		message.emit("날카로운 송곳니 — 지닌 피 +1")

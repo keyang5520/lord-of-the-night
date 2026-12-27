@@ -240,11 +240,13 @@ func prisoner_action(id: int, action: String) -> String:
 				person.name = p.name.get_slice(" ", 1)
 				text = "%s 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "이", "가"), person.name, roundi(chance * 100)]
 				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 모험가 ★2감 (C-099 3장): 다음 아침 성에
-				if roll < r.persuade_sup_chance:
+				if t.realm_money:  # 새 이야기 (C-308): 관리인은 정해진 사람만
+					pass
+				elif roll < r.persuade_sup_chance:
 					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
 					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
 				elif roll < r.persuade_sup_chance + r.persuade_hunter_chance:
-					if RunState.named_only():  # 밤 동료는 이름 있는 다섯뿐 (C-203 4-6): 동료 몫은 감독관으로
+					if RunState.named_only():  # 밤 동료는 이름 있는 다섯뿐 (C-203 4-6): 동료 몫은 관리인으로
 						t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
 						text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
 					else:

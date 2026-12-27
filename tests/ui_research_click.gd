@@ -164,6 +164,22 @@ func _run() -> void:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):
 				_check(false, "연구 칸이 겹침: %s · %s" % [a, b])
 	await _snap("research")
+	# 칸 상태 다섯 (C-307): 가능 · 재료 부족 (그림 + 모자란 수) · 잠김 (🔒 + 까닭) · 연구 중 (막대) · 완료
+	var wood_had: int = t.amount_of("wood")
+	t.logistics.stock_of["wood"] = 3
+	win.rebuild()
+	await _frames(2)
+	var part: Array = win._node_parts["woodwork"]
+	_check(win.look_of("woodwork") == "short" and (part[3] as TextureRect).visible and (part[3] as TextureRect).texture != null and (part[1] as Label).text == "3/10 부족", "재료 부족: 그림 + 모자란 수 (%s)" % (part[1] as Label).text)
+	await _snap("research_short")
+	t.logistics.stock_of["wood"] = wood_had
+	win.rebuild()
+	await _frames(2)
+	_check(win.look_of("woodwork") == "available" and not (part[3] as TextureRect).visible and (part[1] as Label).text.begins_with("가능 · "), "가능: 걸리는 시간 (%s)" % (part[1] as Label).text)
+	var kiln_sub: String = (win._node_parts["kiln"][1] as Label).text
+	_check(win.look_of("kiln") == "locked" and kiln_sub == "🔒 앞 연구", "잠김: 까닭 (%s)" % kiln_sub)
+	var looks: Array = ResearchWindow.LOOKS.values().map(func(v: Array) -> String: return String(v[0]))
+	_check(looks.all(func(word: String) -> bool: return _all_text(win).contains(word)), "맨 위 범례 다섯 (%s)" % [looks])
 	win.selected = "woodwork"
 	win.node_buttons["woodwork"].pressed.emit()
 	await _frames(2)
@@ -174,6 +190,15 @@ func _run() -> void:
 	await _frames(2)
 	_check(t.research.current == "woodwork" and t.amount_of("wood") == wood - 10, "초록 「연구하기」 → 시작 · 나무 −10 (확인 창 없음)")
 	_check(win.find_child("ResearchNow", true, false) != null, "맨 위에 「지금 연구」 상자")
+	part = win._node_parts["woodwork"]
+	_check(win.look_of("woodwork") == "current" and (part[4] as ProgressBar).visible and (part[1] as Label).text.ends_with("시간 남음"), "연구 중: 칸 안 막대 + 남은 시간 (%s)" % (part[1] as Label).text)
+	var bench: ResearchLogic = t.research
+	bench.done["smelting"] = true
+	win.rebuild()
+	await _frames(2)
+	await _snap("research_now")
+	bench.done.erase("smelting")
+	win.rebuild()
 	await _key(KEY_ESCAPE)
 	await _frames(3)
 	_check(not is_instance_valid(scene._research_screen) and scene._in_cellar, "Esc → 연구 창 닫힘 · 지하실 지도 그대로")

@@ -196,6 +196,13 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 	return text
 
 
+## 지금 큰 목표가 있는 밤 지도 자리 ("" = 없음, C-308)
+const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4a": "e_t17", "m5a": "e_t20", "m5b": "e_t23"}
+
+func main_site(nf: Dictionary = {}) -> String:
+	return String(MAIN_SITES.get(String(current_sub(nf).get("id", "")), ""))
+
+
 ## 끝 조건 (툴팁)
 func main_goal(nf: Dictionary = {}) -> String:
 	var sub: Dictionary = current_sub(nf)
@@ -259,7 +266,7 @@ func _side_progress(id: String) -> String:
 		"sq_refugees":
 			if _t() != null:
 				var n: int = _t().book.people.filter(func(p: Dictionary) -> bool: return bool(p.get("wanted", false))).size()
-				return "수색 명단 %d명" % n
+				return "숨길 사람 %d명" % n
 	return ""
 
 
@@ -442,6 +449,8 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 	for qid in row.get("recruit_pick", []):
 		if not taken.call(String(qid)) and not later.call(String(qid)):
 			out.append(String(qid))
+	if run().oath_story and int(row.get("stage", 0)) == 2:  # 새 이야기 (C-308): 8일 아침엔 핀치와 마르타 중 하나, 남은 한 명은 10일 장날에
+		return out
 	var fill: Array[String] = ["rc_h_odo"]
 	for qd: QuestData in QuestBoard.all():
 		if qd.kind == "recruit" and qd.recruit.begins_with("named:") and int(QuestBoard.recruit_info(qd).get("star", 0)) == 4 and not fill.has(qd.id):
@@ -452,6 +461,13 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 		if not out.has(qid) and not taken.call(qid) and not _picked_before(qid) and not later.call(qid):
 			out.append(qid)
 	return out
+
+
+## 10일 장날: 8일에 고르지 않은 관리인이 찾아옴 (C-308, 새벽에 한 번)
+func market_recruit() -> void:
+	var qids: Array[String] = _recruit_picks({"stage": 2, "recruit_pick": ["rc_tax_officer", "rc_cook"]})
+	if qids.size() == 1:  # 둘 다 남았으면 8일에 아직 안 고른 것
+		recruits.append({"stage": 2, "title": "장날", "picks": qids})
 
 
 func _picked_before(qid: String) -> bool:

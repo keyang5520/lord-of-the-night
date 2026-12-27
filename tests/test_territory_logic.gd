@@ -16,6 +16,9 @@ func _init() -> void:
 	_run("C-039: 근무 시간", _test_work_hours)
 	_run("버그: 근무 끝이 18:00 (12시간)이면 퇴근을 안 함", _test_work_end_dusk)
 	_run("C-116: 식사 기준 (영주 지침) · 즉시 취침 · 칸 빼기", _test_meal_line_sleep_now)
+	_run("C-307: 근무 중 식사 · 음식 경고 두 가지 · 목표 단추", _test_c307_food)
+	_run("C-307: 설계도 목록 · 받은 알림 · 피의 분수 · 승급 피", _test_c307_blueprint)
+	_run("C-307: 찾아온 관리인 카드 = 실제로 오는 관리인", _test_c307_supervisor)
 	_run("C-040: 도로", _test_roads)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
 	_run("C-069: 치료소 건강검진 · 빈혈 치료", _test_clinic)
@@ -67,7 +70,7 @@ func _init() -> void:
 	_run("★1~3 얻는 곳 (C-099 3장): 면접 모험가 지원자 · 길 잃은 사람 · 설득 · 찾아온 사람", _test_star_sources)
 	_run("영입 쪽지 (C-123): 단계 · 손님방 · 쉬운 길 / 어려운 길 특성 · ★4 자리 전투 · 아침 합류 · ★4 1~2명", _test_rescues)
 	_run("어둠의 상인 (C-099 9장): 8일부터 · 칸 새로 · 노예 · 사람 · 의심 +3", _test_dark_merchant)
-	_run("모험가는 밤에 구해서만 (C-277): 어둠의 상인 · 게시판은 감독관만", _test_no_hunter_sources)
+	_run("모험가는 밤에 구해서만 (C-277): 어둠의 상인 · 게시판은 관리인만", _test_no_hunter_sources)
 	_run("★5 (C-099 6 · 7장 · C-123): 그 건물만 · ★5 효과 · 명인 계약서 (문지기 뒤) · 전설 모험가", _test_star5)
 	_run("의뢰 게시판 (C-114): 쪽지 · 받기 · 넘기기 · 자동 완료 · 포기 · 지킬 조건 · 기한 없음", _test_quest_board)
 	#_run("피의 서약: 구울·혈족", _test_oath)  # C-022: 구울 · 혈족 · 피의 서약 꺼 둠
@@ -166,6 +169,101 @@ func _check(cond: bool, label: String) -> void:
 	else:
 		_failures += 1
 		print("  FAIL ", label)
+
+
+## C-307: 징세소 · 병원 · 대장간 · 건축소 사람도 배고프면 먹으러 감 · 재료가 없는지 만들 사람이 없는지 나눠 말함 · 목표 1일치 / 2일치 / 최대
+func _test_c307_food() -> void:
+	for id: String in ["tax_office", "hospital", "smithy", "carpenter"]:
+		var t := _flat()
+		t.rules.migrate_per_day = 0
+		t.food = 999
+		var p: Dictionary = t.book.people[0]
+		p.satiety = 100
+		var b: Dictionary = _put_building(t, id, Vector2i(28, 4))
+		t.book.set_job(p, "gather" if id != "carpenter" else "build", b.uid)
+		var key: String = "p:%d" % int(p.id)
+		for i in 40:
+			t.logistics.tick()
+		var seated: bool = t.logistics.agents.has(key) and String(t.logistics.agents[key].kind) == "seat"
+		p.satiety = 20
+		var ate: bool = false
+		for i in 240:
+			t.logistics.tick()
+			ate = ate or (t.logistics.agents.has(key) and String(t.logistics.agents[key].task.get("type", "")) == "eat")
+			if ate and int(p.satiety) > 20:
+				break
+		_check(seated and ate and int(p.satiety) > 20, "%s 근무 중에도 먹으러 감 (포만감 20 → %d)" % [b.id, int(p.satiety)])
+	# 음식 경고
+	var w := _flat()
+	w.food = 999
+	_check(w.kitchen.shortage() == "" and w.food_short_text() == "", "음식 넉넉 → 경고 없음")
+	w.food = 0
+	for res: String in Kitchen.INGREDIENTS:
+		w.logistics.stock_of[res] = 0
+	_check(w.kitchen.shortage() == "food" and w.food_short_text().begins_with("식량이 모자랍니다"), "재료도 없음 → 「식량이 모자랍니다」")
+	w.logistics.stock_of["grain"] = 200
+	_check(w.kitchen.makeable() > 0 and w.kitchen.shortage() == "cook" and w.food_short_text().begins_with("식당이 모자랍니다"), "재료는 있고 식당이 없음 → 「식당이 모자랍니다」 (%d인분)" % w.kitchen.makeable())
+	var hall: Dictionary = _put_building(w, "canteen", Vector2i(28, 4))
+	_check(w.food_short_text().begins_with("요리사가 모자랍니다"), "식당은 있고 만든 음식 0 → 「요리사가 모자랍니다」")
+	# 목표 단추
+	var k: Kitchen = w.kitchen
+	w.book.add_new(20, "migrant")
+	var day: int = ceili(w.book.people.size() * w.rules.dish_day_per_person)
+	_check(k.target_mode(hall) == "day1" and k.target(hall) == mini(maxi(day, w.rules.dish_target_min), k.cap(hall)), "처음 목표 1일치 = 사람 %d × 2 (%d)" % [w.book.people.size(), k.target(hall)])
+	var was: int = k.target(hall)
+	w.book.add_new(4, "migrant")
+	_check(k.target(hall) == mini(was + 8, k.cap(hall)), "사람이 늘면 목표도 따라 오름 (%d → %d)" % [was, k.target(hall)])
+	k.set_target_mode(hall, "max")
+	_check(k.target(hall) == k.cap(hall), "최대 = 보관 상한 (%d)" % k.cap(hall))
+	var copy := TerritoryLogic.from_dict(w.map, w.rules, JSON.parse_string(JSON.stringify(w.to_dict())))
+	_check(copy.kitchen.target_mode(copy.by_uid(int(hall.uid))) == "max", "목표 단추 저장")
+	k.set_target(hall, 25)
+	_check(k.target(hall) == 25 and k.target_mode(hall) == "", "숫자를 직접 정하면 그 숫자 그대로")
+
+
+func _test_c307_blueprint() -> void:
+	var t := _flat()
+	t.stage = 1
+	var all: Array[String] = t.blueprint_options()
+	_check(all.size() > 0 and not all.has("portal") and not all.has("lord_hall") and not all.has("blast_furnace") and not all.any(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)), "1단계 설계도: 지금 지을 수 있는 것만 (%s)" % [all])
+	_put_building(t, "smelter", Vector2i(28, 4))
+	_check(t.blueprint_options().has("blast_furnace"), "제련소가 있으면 용광로 설계도도 나옴")
+	var got: String = all[0]
+	_check(t.grant_blueprint(t.rng, got) != "" and t.blueprints.has(got) and not t.blueprint_options().has(got), "받은 설계도는 다시 안 나옴 (%s)" % got)
+	_check(t.unlocks.announce.any(func(a: Dictionary) -> bool: return String(a.key) == BuildUnlocks.BLUEPRINT_KEY + got), "받으면 영지에서 알림 카드가 뜸")
+	# 피의 분수
+	var kept: Dictionary = t.to_dict()
+	var after: Array[int] = []
+	for fountain: bool in [false, true]:
+		var d := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(kept)))
+		d.blood = 20
+		if fountain:
+			_put_building(d, "donor_fountain", Vector2i(4, 4))
+		d.advance_day()
+		after.append(d.blood)
+	_check(after[1] - after[0] == t.rules.fountain_blood, "피의 분수: 새벽마다 피 +%d (없으면 %d · 있으면 %d)" % [t.rules.fountain_blood, after[0], after[1]])
+	# 승급 피는 그 단계의 피 상한보다 적게
+	var u := _flat()
+	_real_cellar(u)
+	_check(int(u.rules.stage_up[0].blood) < u.blood_cap(), "2단계 승급 피 (%d)가 피 상한 (%d)보다 적음" % [int(u.rules.stage_up[0].blood), u.blood_cap()])
+
+
+func _test_c307_supervisor() -> void:
+	var run := _field_run()
+	var same: bool = true
+	for i in 10:
+		var card: String = run._visitor_supervisor(2)
+		var who: Dictionary = run._visitor_sup_info(card)
+		var info: Dictionary = run.spoil_info(card)
+		same = same and String(info.name).contains(String(who.name)) and String(info.text).contains(TerritoryLogic.building_data(String(who.fit)).display_name)
+		run.edict_offer = PackedStringArray([card])
+		var had: Array = run.territory.companions.keys()
+		same = same and run.pick_spoil(card)
+		var come: Array = run.territory.companions.keys().filter(func(cid: String) -> bool: return not had.has(cid))
+		same = same and come.size() == 1 and String(run.territory.companions[come[0]].get("name", "")) == String(who.name) and (run.territory.companions[come[0]].fit as Array) == [String(who.fit)]
+		if i == 0:
+			print("    카드: ", info)
+	_check(same, "카드의 이름 · 맞는 건물 그대로 성에 옴 (10번)")
 
 
 ## 숲·바위 없는 빈 분지 (가운데 성)
@@ -330,9 +428,9 @@ func _test_start() -> void:
 		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
-	_check(t.stage_up_text() == "2단계: 영지민 20 + 피 100 + 판자 30 + 벽돌 30 + 경계 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
+	_check(t.stage_up_text() == "2단계: 영지민 20 + 피 40 + 판자 30 + 벽돌 30 + 경계 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
 	t.stage = 2
-	_check(t.stage_up_text() == "3단계: 영지민 45 + 피 200 + 금화 300 + 강철 15 + 문지기 1", "승급 조건 2 → 3: 영지민 45 (C-202)")
+	_check(t.stage_up_text() == "3단계: 영지민 45 + 피 80 + 금화 300 + 강철 15 + 문지기 1", "승급 조건 2 → 3: 영지민 45 (C-202)")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
 	t.stage = 1
 	_check(TerritoryLogic.buildable_list(1).size() == 45, "1단계 목록 45종 (C-305 울타리 · 빗물통 숨김 · C-188 대저택도 연구로 · C-170 마력 발전소 1막 숨김 · C-148: 2차 생산 8종도 1단계, 재료로 열림 + C-114 의뢰 게시판 + C-112 마구간 + C-099 길드 · 훈련장 (사냥꾼 숙소는 C-195에서 없앰) · C-086 상점 · C-084 분수대 · C-057 석궁 망대 · C-054 설계도 건물 4 · C-022 · C-024 · C-030 화단 · C-044 약초방 · 선술집 · 가로등 · 조각상 · 2026-12-11 제재소 · 벽돌 가마 · 채집꾼 오두막, 실제 %d)" % TerritoryLogic.buildable_list(1).size())
@@ -900,7 +998,7 @@ func _test_kitchen() -> void:
 	_check(String(c.kitchen.choose_recipe(hall).get("id", "")) != "fish_stew", "한 음식이 절반을 넘으면 다음 음식")
 	# 목표량 (C-130): 이 건물 음식이 목표에 닿으면 쉼 · 상한보다 크게 못 정함 · 새로 지으면 30
 	var kc: Kitchen = c.kitchen
-	_check(kc.target(hall) == c.rules.dish_target_default and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 30 · 메뉴 8가지 (2레벨이면 다 열림)")
+	_check(kc.target_mode(hall) == "day1" and kc.target(hall) == maxi(c.book.people.size() * 2, c.rules.dish_target_min) and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 1일치 (사람 × 2, C-307) · 메뉴 8가지 (2레벨이면 다 열림)")
 	hall.erase("cooking")  # 앞 조리가 남아 있으면 「만드는 중」
 	kc.set_target(hall, 10)
 	kc.dishes[int(hall.uid)] = {"porridge": 10}
@@ -985,8 +1083,8 @@ func _test_kitchen() -> void:
 	var hall2: Dictionary = copy2.by_uid(hall.uid)
 	var oven3: Dictionary = copy2.by_uid(oven2.uid)
 	_check(copy2.kitchen.target(hall2) == 15 and not Kitchen.menu_on(hall2, "porridge") and Kitchen.menu_on(hall2, "roast"), "저장 → 불러오기: 목표 15 · 끈 메뉴")
-	_check(int(copy2.kitchen.dishes.get(int(oven2.uid), {}).get("bread", 0)) == 4 and not oven3.has("craft") and copy2.kitchen.target(oven3) == 30,
-		"옛 저장: 빵집 빵 → 빵 4 · 빵집 주문은 버림 · 목표 30")
+	_check(int(copy2.kitchen.dishes.get(int(oven2.uid), {}).get("bread", 0)) == 4 and not oven3.has("craft") and copy2.kitchen.target_mode(oven3) == "day1",
+		"옛 저장: 빵집 빵 → 빵 4 · 빵집 주문은 버림 · 목표 1일치")
 	r = r
 
 
@@ -1128,13 +1226,13 @@ func _test_run_link() -> void:
 	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 3)
 	field.recruit_points = run.recruit_points()
 	_check(field.recruit_points.is_empty(), "필드 모닥불에 숨은 동료 없음 (볼크는 2일 갈림길 면접)")
-	run.recruit("blacksmith")  # 감독관는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
+	run.recruit("blacksmith")  # 관리인는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
 	run.recruit("cook")
 	t.day = 1
 	_check(run.tonight_party_ids() == ["lord"], "C-099: 감독은 전투에 안 나감 · 길드가 없으면 영주 혼자 (%s)" % [run.tonight_party_ids()])
 	field.party_ids = run.tonight_party_ids()
 	var joined_copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.companion_roster().has("cook"), "저장: 합류한 감독관")
+	_check(joined_copy.recruited == ["blacksmith", "cook"] and joined_copy.companion_roster().has("cook"), "저장: 합류한 관리인")
 	var lonely := RunState.new(load("res://data/run/stage1_field.tres"))
 	lonely.start()
 	lonely.leave_territory()
@@ -1277,7 +1375,7 @@ func _test_artisans() -> void:
 	_check(is_equal_approx(t.masterwork(smelter), 0.5), "데려온 장인이 없어도 배운 장인이 있으면 명품 절반")
 	# 설계도
 	var silk: int = t.logistics.stock("shadow_silk")
-	_check(t.build_lock("bat_nest").contains("설계도") and t.grant_blueprint(t.rng, "bat_nest") == "bat_nest" and t.build_lock("bat_nest") == "", "설계도를 얻으면 그 건물이 열림 (영지에 하나)")
+	_check(t.build_lock("bat_nest").contains("설계도") and t.unlocks.announce.is_empty() and t.grant_blueprint(t.rng, "bat_nest") == "bat_nest" and t.build_lock("bat_nest") == "", "설계도를 얻으면 그 건물이 열림 (영지에 하나)")
 	_check(t.logistics.stock("shadow_silk") == silk + 3 and t.last_blueprint_bonus == " + 그림자 비단 3", "C-173: 박쥐 둥지 설계도 + 그림자 비단 3 (%s)" % t.last_blueprint_bonus)
 	t.blueprints.erase("bat_nest")
 	t.grant_blueprint(t.rng, "bat_nest")
@@ -1314,6 +1412,7 @@ func _test_artisans() -> void:
 	run.edict_offer = PackedStringArray(["blueprint:lord_hall", "visitor:farm", "visitor:wood:crone"])
 	_check(run.spoil_info("blueprint:lord_hall").name == "영주의 연회장 + 봉헌 촛농 3" and run.spoil_info("visitor:wood:crone").name == "숲의 노파", "전리품 글: 설계도 · 찾아온 장인")
 	var before: int = run.territory.book.people.size()
+	run.territory.stage = 2  # 연회장은 2단계 건물: 1단계에서는 설계도로도 안 나옴 (C-307)
 	_check(run.pick_spoil("blueprint:lord_hall") and run.territory.blueprints.has("lord_hall"), "설계도 전리품 → 그 건물 열림")
 	run.edict_offer = PackedStringArray(["visitor:wood:crone"])
 	_check(run.pick_spoil("visitor:wood:crone") and run.territory.book.people.size() == before + 1 and run.territory.book.people[-1].artisan == "crone" and int(run.territory.book.people[-1].skills.wood) == 5, "찾아온 장인이 바로 영지민으로 (★5, C-258)")
@@ -4865,7 +4964,7 @@ func _test_c050() -> void:
 	_check(run.territory.secret.hunters_count == count_before + 1 and run.act_over == "exposed" and run.is_finished() and Array(run.last_night.notes).any(func(l: String) -> bool: return l.contains("사냥꾼")), "귀환하면 0웨이브 결과 → 「들킨 영주」로 1막 끝")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.awakening == 3 and copy.act_over == "exposed", "저장: 각성 · 1막 끝")
-	# 승급 의식 (buildings.md 3장): 어른 영지민 20 · 피 100 · 판자 · 벽돌 30 · 경계 강적 → 2단계 (식사 5 · 피 상한 200)
+	# 승급 의식 (buildings.md 3장): 어른 영지민 20 · 피 40 · 판자 · 벽돌 30 · 경계 강적 → 2단계 (식사 5 · 피 상한 200)
 	var g := _flat()
 	g.blood = 100
 	_check(g.stage_up_block_reason().contains("경계 강적 0 / 1") and g.stage_up_block_reason().contains("영지민"), "모자라면 이유: 영지민 · 경계 강적")
@@ -4889,7 +4988,7 @@ func _test_c050() -> void:
 	run.territory.research.level = 1
 	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 2, "저장을 열면 깃발에서 다시 셈 · 벽을 안 치운 2단계 저장은 치워진 채")
-	_check(g.stage == 2 and g.blood == 0 and g.blood_cap() == 200 and g.lord_meal() == 5, "2단계: 피 −100 · 피 상한 200 · 영주 식사 5")
+	_check(g.stage == 2 and g.blood == 60 and g.blood_cap() == 200 and g.lord_meal() == 5, "2단계: 피 −40 (C-307) · 피 상한 200 · 영주 식사 5")
 	_check(g.stage_up_block_reason().contains("문지기 0 / 1") and g.stage_up_block_reason().contains("강철"), "3단계엔 문지기 · 강철")
 
 
@@ -4942,7 +5041,7 @@ func _test_supervise() -> void:
 	t.work_until(t.minute + 40)
 	t.rules.inspect_wait = rounds
 	var walker: Dictionary = t.logistics.agents.get("c:hunter", {})
-	_check(not walker.is_empty() and walker.cell == t.logistics.door(lodge.uid), "감독관는 성에서 그 건물 문 앞으로 걸어감")
+	_check(not walker.is_empty() and walker.cell == t.logistics.door(lodge.uid), "관리인는 성에서 그 건물 문 앞으로 걸어감")
 	t.work_until(t.minute + 300)
 	var meat: int = int(t._got.get("b:%d:day:meat" % lodge.uid, 0))
 	_check(meat >= 2 and meat % 2 == 0, "리라 감독: 사냥막 고기 ×2 (만든 고기 %d)" % meat)
@@ -5611,12 +5710,12 @@ func _test_sparring() -> void:
 	_check(TerritoryLogic.from_dict(t.map, t.rules, saved).logistics.spar_yard().pos == Vector2i(8, 8), "겹치지 않으면 제자리")
 
 
-## C-293: 이름 없는 ★1~3 감독관 = 제복 도트 (얼굴 여덟 × ★ 색 셋), ★5 명인은 영지민 그림
+## C-293: 이름 없는 ★1~3 관리인 = 제복 도트 (얼굴 여덟 × ★ 색 셋), ★5 명인은 영지민 그림
 func _check_foremen() -> void:
 	var file := func(id: String, info: Dictionary) -> String: return PixelArt.overseer(id, info).resource_path.get_file()
 	_check(file.call("s1", {"star": 1, "name": "한스", "master": ""}).match("foreman_m?_1.png") and file.call("s2", {"star": 2, "name": "그레타"}).match("foreman_f?_2.png"), "한스 ★1 · 그레타 ★2 → 제복 (%s · %s)" % [file.call("s1", {"star": 1, "name": "한스"}), file.call("s2", {"star": 2, "name": "그레타"})])
 	_check(file.call("s1", {"star": 3, "name": "약초꾼 노파"}) == "foreman_f3_3.png", "영입 쪽지 네 사람은 정한 얼굴")
-	_check(not file.call("s3", {"star": 5, "name": "한스", "master": "m_smith"}).begins_with("foreman") and not file.call("hunter", {"star": 3}).begins_with("foreman"), "★5 명인은 영지민 그림 · 이름 있는 감독관은 자기 그림")
+	_check(not file.call("s3", {"star": 5, "name": "한스", "master": "m_smith"}).begins_with("foreman") and not file.call("hunter", {"star": 3}).begins_with("foreman"), "★5 명인은 영지민 그림 · 이름 있는 관리인은 자기 그림")
 	var missing: Array = []
 	for sex: String in ["m", "f"]:
 		for face in range(1, 5):
@@ -5639,15 +5738,15 @@ func _test_town_hunters() -> void:
 		all_art = all_art and tex != null and PixelArt.walk_cell(PixelArt.walk_sheet(tex)) == Vector2(40, 40)
 	_check(all_art, "다섯 명 모두 PixelArt.hunter가 그림 (시트 칸 40×40)")
 	_check(PixelArt.hunter({"id": "h9", "named": ""}) == null, "이름 없는 모험가는 null")
-	var sup_art: bool = true  # 감독관 여섯 (C-274)
+	var sup_art: bool = true  # 관리인 여섯 (C-274)
 	for id: String in ["blacksmith", "hunter", "tax_officer", "cook", "wolf_child", "alchemist"]:
 		var tex: Texture2D = PixelArt.overseer(id)
 		var file: String = String(PixelArt.COMPANION_FILES[id])
 		sup_art = sup_art and tex != null and tex.get_size() == Vector2(40, 40) and PixelArt.walk_cell(PixelArt.walk_sheet(tex)) == Vector2(40, 40) \
 			and tex.resource_path.get_file() == file + ".png" and PixelArt.walk_sheet(tex).resource_path.get_file() == file + ".png" \
 			and PixelArt.overseer_face(id).get_size() == PixelArt.OVERSEER_FACE.size
-	_check(sup_art, "감독관 여섯: 앞모습 40×40 · 같은 이름의 걷기 시트 (칸 40×40) · 얼굴은 몸만 잘라서")
-	_check(PixelArt.overseer("s1") != null and PixelArt.overseer("s1") == PixelArt.servant(absi(hash("s1"))), "이름 없는 감독관 = 영지민 그림 (id마다 늘 같은 것)")
+	_check(sup_art, "관리인 여섯: 앞모습 40×40 · 같은 이름의 걷기 시트 (칸 40×40) · 얼굴은 몸만 잘라서")
+	_check(PixelArt.overseer("s1") != null and PixelArt.overseer("s1") == PixelArt.servant(absi(hash("s1"))), "이름 없는 관리인 = 영지민 그림 (id마다 늘 같은 것)")
 	var t := _flat()
 	_rich(t)
 	t.food = 999
@@ -5711,7 +5810,7 @@ func _test_town_hunters() -> void:
 	for i in 240:
 		lg.tick()
 		beat[lg.agents["c:s9"].cell] = true
-	_check(lg.agents["c:s9"].kind == "stroll" and beat.size() >= 10, "맡은 건물이 없는 감독관도 돌아다님 (4시간에 %d칸)" % beat.size())
+	_check(lg.agents["c:s9"].kind == "stroll" and beat.size() >= 10, "맡은 건물이 없는 관리인도 돌아다님 (4시간에 %d칸)" % beat.size())
 	yard.assigned = "s9"
 	beat.clear()
 	for i in 600:
@@ -5741,7 +5840,7 @@ func _test_town_hunters() -> void:
 	_check(lg.agents["c:s9"].kind == "stroll" and lg.agents["c:s9"].cell == from and from != lg.door(Logistics.CASTLE), "감독을 풀면 서 있던 자리에서 산책 시작")
 	t.companions.erase("s9")
 	lg._sync_agents()
-	_check(not lg.agents.has("c:s9"), "떠난 감독관은 지도에서 빠짐")
+	_check(not lg.agents.has("c:s9"), "떠난 관리인은 지도에서 빠짐")
 	t.hunter_injury = {}
 	lg.end_day()
 	for i in 300:
@@ -5843,13 +5942,13 @@ func _test_star_sources() -> void:
 	_check(run.hunter_list.size() == 2 and run.hunter_list.all(func(h: Dictionary) -> bool: return String(h.job) == same), "같은 직업 여러 명 됨 (%s 둘)" % same)
 	# 찾아온 사람 (전리품): 감독 ★2 · 8일부터 모험가 ★3
 	r.visitor_sup_chance = 1.0
-	_check(run._random_visitor() == "visitor:sup:2" and run.spoil_info("visitor:sup:2").name.contains("감독관감"), "찾아온 사람: 감독관 ★2")
+	_check(run._random_visitor().begins_with("visitor:sup:2:") and run.spoil_info("visitor:sup:2").name.contains("관리인 후보"), "찾아온 사람: 관리인 ★2 (옛 저장의 카드도)")
 	r.visitor_sup_chance = 0.0
 	r.visitor_hunter_chance = 1.0
 	t.day = 7
 	_check(not run._random_visitor().contains("hunter"), "7일엔 모험가 ★3 없음")
 	t.day = 8
-	_check(run._random_visitor() == "visitor:hunter:3" and run.spoil_info("visitor:hunter:3").name.contains("동료감"), "8일부터 동료 ★3 (침대가 차 있어도 — 한 명을 내보내고 받음)")
+	_check(run._random_visitor() == "visitor:hunter:3" and run.spoil_info("visitor:hunter:3").name.contains("동료 후보"), "8일부터 동료 ★3 (침대가 차 있어도 — 한 명을 내보내고 받음)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	copy.sync_companions_to_territory()
 	_check(copy.sup_list.size() == 1 and copy.territory.companions.has(sid) and copy.territory.sup_fits(sid, farm.id), "무작위 감독 저장 · 불러오기")
@@ -5914,21 +6013,21 @@ func _test_rescues() -> void:
 	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
 	board.accept_recruit("easy")
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
-	# 감독관 쪽지: 동료 숙소 · 조건 길
+	# 관리인 쪽지: 동료 숙소 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
-	_check(board.recruit_accept_block().contains("동료 숙소"), "감독관 쪽지: 동료 숙소가 있어야 받음")
+	_check(board.recruit_accept_block().contains("동료 숙소"), "관리인 쪽지: 동료 숙소가 있어야 받음")
 	_hut(t, "barracks_rest", Vector2i(16, 0))
 	board.accept_recruit("easy")
 	t.book.add_new(3, "migrant")
 	dawn.clear()
 	run._recruit_dawn(dawn)
 	var mood_ok: bool = t.book.average_mood() >= 55
-	_check(mood_ok == run.sup_list.any(func(s: Dictionary) -> bool: return s.name == "베른"), "조건 길 (영지민 기분 55): 맞으면 아침에 감독관으로 (기분 %d)" % t.book.average_mood())
+	_check(mood_ok == run.sup_list.any(func(s: Dictionary) -> bool: return s.name == "베른"), "조건 길 (영지민 기분 55): 맞으면 아침에 관리인으로 (기분 %d)" % t.book.average_mood())
 	if not mood_ok:
 		board.recruit_mark_ready()
 		run._recruit_dawn(dawn)
 	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "베른")[0]
-	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "감독관 ★2 건축소 · 쉬운 길 특성 (친절함)")
+	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "관리인 ★2 건축소 · 쉬운 길 특성 (친절함)")
 	# ★4: 단계 2 · ★4 자리 전투 · 아침 합류 · 1명 뒤엔 단계 3까지 안 나옴
 	for i in range(1, 4):
 		run.field_flags["clue:west:%d" % i] = true
@@ -5963,7 +6062,7 @@ func _test_rescues() -> void:
 		board.fill_recruit(t.rng)
 		any4 = any4 or int(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.get("id", "rc_debt_archer")))).star) == 4
 	_check(not any4, "★4를 한 명 데려오면 단계 3 전엔 ★4 쪽지 없음")
-	# 이름 있는 감독관 (볼크): 조건 길
+	# 이름 있는 관리인 (볼크): 조건 길
 	board.recruit_offer = {"uid": 905, "id": "rc_blacksmith", "name": "볼크"}
 	board.accept_recruit("easy")
 	dawn.clear()
@@ -5972,12 +6071,12 @@ func _test_rescues() -> void:
 	var smithy := _hut(t, "smithy", Vector2i(24, 0))
 	smithy.level = 2
 	run._recruit_dawn(dawn)
-	_check(run.recruited.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"), "대장간 2레벨 → 아침에 볼크 (감독관)")
+	_check(run.recruited.has("blacksmith") and t.companions.has("blacksmith") and not run.tonight_party_ids().has("blacksmith"), "대장간 2레벨 → 아침에 볼크 (관리인)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.territory.quest_board.named_joined == 2 and copy.territory.quest_board.recruit_gone.has("rc_h_sera") and copy.rescue_done.has("h_sera") and copy.territory.quest_board.stage_of.is_valid(), "저장: 영입 기록 · 불러오면 단계 연결 (%s · %s · %s · %s)" % [copy.territory.quest_board.named_joined, copy.territory.quest_board.recruit_gone, copy.rescue_done, copy.territory.quest_board.stage_of.is_valid()])
 
 
-## C-277: 모험가는 밤에 구해서만. 어둠의 상인의 사람 칸 · 게시판 영입 쪽지는 감독관만 (새 전투 스위치가 켜진 런)
+## C-277: 모험가는 밤에 구해서만. 어둠의 상인의 사람 칸 · 게시판 영입 쪽지는 관리인만 (새 전투 스위치가 켜진 런)
 func _test_no_hunter_sources() -> void:
 	var was: Variant = DarkBattleLogic.kinds_override
 	DarkBattleLogic.kinds_override = null
@@ -5992,18 +6091,18 @@ func _test_no_hunter_sources() -> void:
 		for e: Dictionary in dm.buy_entries():
 			if e.kind == "person":
 				ids[String(e.id)] = int(ids.get(String(e.id), 0)) + 1
-	_check(ids.size() == 1 and int(ids.get("sup", 0)) == 60, "사람 칸은 늘 감독관 (%s)" % [ids])
+	_check(ids.size() == 1 and int(ids.get("sup", 0)) == 60, "사람 칸은 늘 관리인 (%s)" % [ids])
 	t.gold = 500
 	t.blood = 50
 	t.hunter_room_free = 0
 	var person: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
-	_check(dm.buy_block(person) == "" and dm.entry_name(person).begins_with("감독관감"), "길드가 없어도 살 수 있음 (%s)" % dm.entry_name(person))
+	_check(dm.buy_block(person) == "" and dm.entry_name(person).begins_with("관리인 후보"), "길드가 없어도 살 수 있음 (%s)" % dm.entry_name(person))
 	dm.buy(person)
 	var sups: int = run.sup_list.size()
 	var hunters: int = run.hunter_list.size()
 	var report: Array[String] = []
 	run._take_arrivals(report)
-	_check(run.sup_list.size() == sups + 1 and run.hunter_list.size() == hunters and int(run.sup_list[-1].star) == int(person.star), "산 다음 새벽에 감독관이 옴 (%s)" % [report])
+	_check(run.sup_list.size() == sups + 1 and run.hunter_list.size() == hunters and int(run.sup_list[-1].star) == int(person.star), "산 다음 새벽에 관리인이 옴 (%s)" % [report])
 	# 저장에 진열된 모험가 칸
 	var d: Dictionary = dm.to_dict()
 	for e: Dictionary in d.stock:
@@ -6014,8 +6113,8 @@ func _test_no_hunter_sources() -> void:
 			e.left = 1
 	dm.load_dict(JSON.parse_string(JSON.stringify(d)))
 	var old: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
-	_check(dm.entry_name(old) == "감독관감 ★★★" and dm.price_of(old) == 150 and int(old.left) == 1, "옛 저장의 모험가 칸 → 감독관감, 값 · ★ · 남은 수 그대로 (%s)" % dm.entry_name(old))
-	# 게시판 (새 이야기): 단계 0 ~ 3 모두 감독관만
+	_check(dm.entry_name(old) == "관리인 후보 ★★★" and dm.price_of(old) == 150 and int(old.left) == 1, "옛 저장의 모험가 칸 → 관리인 후보, 값 · ★ · 남은 수 그대로 (%s)" % dm.entry_name(old))
+	# 게시판 (새 이야기): 단계 0 ~ 3 모두 관리인만
 	run.oath_story = true
 	_hut(t, "quest_board", Vector2i(0, 16))
 	_hut(t, "hunters_guild", Vector2i(8, 16))
@@ -6031,7 +6130,7 @@ func _test_no_hunter_sources() -> void:
 			if not board.recruit_offer.is_empty():
 				var kind: String = String(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.id))).kind)
 				kinds[kind] = int(kinds.get(kind, 0)) + 1
-		_check(kinds.keys() == ["sup"], "게시판 단계 %d: 영입 쪽지는 감독관만 (%s)" % [stage, kinds])
+		_check(kinds.keys() == ["sup"], "게시판 단계 %d: 영입 쪽지는 관리인만 (%s)" % [stage, kinds])
 	DarkBattleLogic.kinds_override = was
 
 
@@ -7101,7 +7200,7 @@ func _test_wages() -> void:
 	var smelter := _hut(t, "smelter", Vector2i(0, 0))
 	_hut(t, "farm", Vector2i(6, 0))
 	var d: Dictionary = t.wages.dues()
-	_check(d.wages == 10 and d.sups == 4 and d.upkeep == 4 and d.total == 18, "품삯 숙련 4 + 장인 6 · 감독관 ★2 = 4 · 제련소 4 → 18 (%d)" % d.total)
+	_check(d.wages == 10 and d.sups == 4 and d.upkeep == 4 and d.total == 18, "품삯 숙련 4 + 장인 6 · 관리인 ★2 = 4 · 제련소 4 → 18 (%d)" % d.total)
 	t.wages.tag("sale", "판자 10")
 	t.gold += 20
 	t.wages.start_day()
@@ -7111,7 +7210,7 @@ func _test_wages() -> void:
 	t.wages.settle("pay")
 	_check(t.gold == 120 - 18 - 7 and not t.wages.pending, "웃돈: 품삯 14의 절반 7을 더 냄 → 금화 95 (%d)" % t.gold)
 	_check(t.wages.today.spent == 0, "급료는 「그 밖에 쓴 돈」에 안 들어감")
-	_check(int(t.companions.sup_a.loyalty) == 55, "감독관은 기분 대신 충성 +5")
+	_check(int(t.companions.sup_a.loyalty) == 55, "관리인은 기분 대신 충성 +5")
 	_check(t.wages.history.size() == 1 and int(t.wages.history[0].day) == 1 and int(t.wages.history[0].net) == 20 - 18 - 7, "1일 수지 = 판 돈 20 − 품삯 · 유지비 25 (C-205) %s" % str(t.wages.history))
 	_check(t.rule_scale == 0 and t.wages.bonus_days == 1, "웃돈 첫날은 저울 그대로")
 	for i in 2:
@@ -7126,12 +7225,12 @@ func _test_wages() -> void:
 	_check(t.gold == 2 and not t.wages.pending and t.wages.bonus_days == 0, "웃돈까지는 모자란 날: 정액만 (%d)" % t.gold)
 	t.wages.pay_rule = "cut"
 	d = t.wages.dues()
-	_check(d.wages == 3 + 4 and d.sups == 3 and d.total == 14 and t.wages.pay_total("normal") == 14 and t.wages.pay_total("cut") == 10 and t.wages.pay_total("bonus") == 21, "줄인다 70%%: 숙련 3 + 장인 4 · 감독관 3 + 유지비 4 = 14 (%d)" % d.total)
+	_check(d.wages == 3 + 4 and d.sups == 3 and d.total == 14 and t.wages.pay_total("normal") == 14 and t.wages.pay_total("cut") == 10 and t.wages.pay_total("bonus") == 21, "줄인다 70%%: 숙련 3 + 장인 4 · 관리인 3 + 유지비 4 = 14 (%d)" % d.total)
 	t.gold = 50
 	t.companions.sup_a.loyalty = 50
 	t.wages.start_day()
 	t.wages.settle("pay")
-	_check(t.gold == 36 and t.wages.total_debt() == 0 and int(t.companions.sup_a.loyalty) == 45, "줄인 만큼은 빚이 아님 · 감독관 충성 −5")
+	_check(t.gold == 36 and t.wages.total_debt() == 0 and int(t.companions.sup_a.loyalty) == 45, "줄인 만큼은 빚이 아님 · 관리인 충성 −5")
 	_check(t.book.mood_reasons(t.book.people[0]).any(func(m: Dictionary) -> bool: return m.text.begins_with("품삯이 깎임") and m.value == -5) and not t.book.mood_reasons(t.book.people[0]).any(func(m: Dictionary) -> bool: return m.text.begins_with("웃돈")), "품삯 받는 사람 기분 −5 (웃돈 기분은 바뀜)")
 	for i in 9:
 		t.day += 1
@@ -7712,6 +7811,7 @@ func _test_attitude() -> void:
 	book.end_of_day(lines)
 	_check(book.by_id(sad.id).is_empty(), "다음 날 떠남")
 	# 머리 위 아이콘 우선순위 (하나만)
+	t.food = 999  # 하루치가 모자라면 모두 「배고픔」 (C-307)
 	var h: Dictionary = book.people[0]
 	_set_mood(t, h, 50)
 	h.low_days = 0
@@ -8671,7 +8771,7 @@ func _test_resume_spots() -> void:
 	_check(guest != "" and vu._evening_day == v.day and vu.logistics.agents.has(guest), "저녁 저장: 퇴근 부른 날 · 선술집 손님 그대로 (%s)" % guest)
 	vu.work_until(vu.minute + 1)
 	_check(guest != "" and vu.logistics.agents.has(guest) and vu.logistics.agents[guest].kind == "visit", "1분 뒤에도 손님 (집으로 돌아서지 않음)")
-	# 런: 이름 있는 동료 · 감독관 자리 (런이 목록을 채운 뒤 되살림, 그 전에 다시 저장해도 안 사라짐)
+	# 런: 이름 있는 동료 · 관리인 자리 (런이 목록을 채운 뒤 되살림, 그 전에 다시 저장해도 안 사라짐)
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	var rt: TerritoryLogic = run.territory
@@ -8695,7 +8795,7 @@ func _test_resume_spots() -> void:
 	for k: String in keys:
 		ok = ok and copy2.territory.logistics.agents.has(k) and copy2.territory.logistics.agents[k].cell == rt.logistics.agents[k].cell \
 			and copy2.territory.logistics.agents[k].kind == rt.logistics.agents[k].kind
-	_check(ok, "동료 · 감독관 자리 그대로 (%s), 채우기 전에 다시 저장해도 안 사라짐" % [keys])
+	_check(ok, "동료 · 관리인 자리 그대로 (%s), 채우기 전에 다시 저장해도 안 사라짐" % [keys])
 	_check(is_same(copy2.territory.logistics.agents[hk].who, copy2.territory.hunters.filter(func(h: Dictionary) -> bool: return String(h.id) == hid)[0]), "동료는 모험가 목록의 그 사전")
 
 

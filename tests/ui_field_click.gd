@@ -176,6 +176,20 @@ func _run() -> void:
 	scene = current_scene
 	night = gs.night_map
 
+	# 성을 누르면 귀환 확인 창 (C-307)
+	var castle_at: String = night._castle()
+	scene._click_site(castle_at)
+	await _frames(3)
+	var asked: bool = ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("성으로 돌아가시겠습니까")
+	_check(asked and not night.returned, "지도의 성을 누르면 귀환 확인 창 (C-307)")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	root.push_input(esc)
+	await _frames(3)
+	_check(not ConfirmBox.is_open() and not night.returned, "Esc = 아니오: 밤이 이어짐")
+
 	# R(귀환) → 보상 화면
 	var r := InputEventAction.new()
 	r.action = "map_return"

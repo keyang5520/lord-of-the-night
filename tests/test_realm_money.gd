@@ -1,0 +1,113 @@
+extends SceneTree
+## 새 이야기의 영지 살림 (C-308): 1~7일 제국 세금 없음 · 8일 이름을 올리는 값 · 9일 새벽부터 급료와 제국 세금 · 모자랄 때 · 저장.
+##   Godot --headless --path . --script res://tests/test_realm_money.gd
+
+var _fails: int = 0
+
+
+func _init() -> void:
+	_before()
+	_founding()
+	_daily()
+	_short()
+	_old_rules()
+	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
+	quit(1 if _fails > 0 else 0)
+
+
+func _check(ok: bool, text: String) -> void:
+	print(("  ok   " if ok else "  FAIL ") + text)
+	if not ok:
+		_fails += 1
+
+
+func _land(day: int, people: int = 10, story: bool = true) -> TerritoryLogic:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 3
+	run.oath_story = story
+	run.start()
+	var t: TerritoryLogic = run.territory
+	t.rng.seed = 3
+	t.day = day
+	t.residents = people
+	for p in t.book.people:
+		p.paid = false
+	return t
+
+
+func _before() -> void:
+	print("[1~7일]")
+	var t: TerritoryLogic = _land(5)
+	_check(t.realm_money and not t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "감찰 장부에 제국 세금 칸이 없음")
+	_check(int(t.wages.dues().total) == 0 and int(t.wages.dues(8).empire) == 0, "7일까지는 급료 · 세금 없음")
+	_check(not t.unlocks.is_open("quest_board") and t.unlocks.is_next(TerritoryLogic.building_data("quest_board"), t) and t.build_lock("quest_board").contains("8일"), "의뢰 게시판: 처음부터 잠긴 채 보임 (%s)" % t.build_lock("quest_board"))
+	t.research.done["ledger"] = true
+	t.unlocks.check(t)
+	_check(not t.unlocks.is_open("quest_board") and not t.unlocks.is_open("tax_office"), "연구 「셈」으로는 안 열림")
+	t.day = 8
+	t.unlocks.check(t)
+	_check(t.unlocks.is_open("quest_board") and t.unlocks.is_open("tax_office") and t.build_lock("quest_board") == "", "8일 아침에 저절로 열림")
+
+
+func _founding() -> void:
+	print("[8일: 이름을 올리는 값]")
+	var t: TerritoryLogic = _land(8, 10)
+	t.gold = 200
+	_check(t.wages.found_fee() == 30 and t.wages.pay_found_fee() == 30 and t.gold == 170, "영지민 10명 × 3")
+	t.gold = 20
+	_check(t.wages.found_fee() == 10, "가진 금화의 절반까지만")
+	t.gold = 0
+	_check(t.wages.pay_found_fee() == 0 and t.gold == 0, "금화가 없으면 0")
+	_check(int(t.wages.dues().total) == 0 and int(t.wages.forecast().dues.empire) == 10, "8일 새벽에는 안 나가고 금고 창의 내일에는 보임")
+
+
+func _daily() -> void:
+	print("[9일 새벽부터]")
+	var t: TerritoryLogic = _land(9, 10)
+	t.gold = 100
+	t.book.people[0].paid = true
+	var d: Dictionary = t.wages.dues()
+	_check(int(d.empire) == 10 and int(d.wages) == 9 + 4 and int(d.wage_n) == 10, "제국 세금 10 · 급료 보통 9 + 숙련 4 (%s)" % [d.wage_list])
+	t.wages.pay_rule = "cut"
+	_check(int(t.wages.dues().wages) < 13 and int(t.wages.dues().wages) >= 7, "줄인다: 열에 일곱만 (%d)" % int(t.wages.dues().wages))
+	t.wages.pay_rule = "normal"
+	t.wages.pending = true
+	t.wages.settle("pay")
+	_check(t.gold == 100 - int(d.total) and t.wages.empire_debt == 0 and t.wages.total_debt() == 0, "다 냄 (금화 %d)" % t.gold)
+
+
+func _short() -> void:
+	print("[모자랄 때]")
+	var t: TerritoryLogic = _land(9, 10)
+	t.gold = 12
+	t.wages.pending = true
+	var sus: int = t.suspicion
+	t.wages.settle("debt")
+	_check(t.wages.total_debt() == 0 and t.wages.empire_debt == 8 and t.suspicion == sus + 3, "품삯 먼저: 세금 8이 밀림 · 의심 +3")
+	var back := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(back.realm_money and back.wages.empire_debt == 8 and back.wages.empire_since == 9, "저장")
+	t.day = 10
+	t.gold = 0
+	t.logistics.set_total("wood", 200)
+	t.wages.pending = true
+	var wood: int = t.wood
+	var food: int = t.food
+	var lines: Array[String] = t.wages.settle("empire")
+	_check(t.wages.empire_debt == 0 and t.wood == wood - 54 and t.food == food, "이튿날도 못 내면 물건으로 (나무 %d → %d) %s" % [wood, t.wood, lines])
+	_check(t.wages.total_debt() == 10, "품삯은 빚으로")
+	var u: TerritoryLogic = _land(9, 10)
+	u.gold = 12
+	u.wages.pending = true
+	u.wages.settle("empire")
+	_check(u.wages.empire_debt == 0 and u.wages.total_debt() == 8, "세금 먼저: 품삯 8이 밀림")
+	var s: TerritoryLogic = _land(9, 10)
+	s.gold = 12
+	s.wages.pending = true
+	s.wages.settle("squeeze")
+	_check(s.wages.empire_debt == 0 and s.wages.total_debt() == 0 and s.gold == 2, "피의 압박: 품삯만 없어지고 세금은 냄")
+
+
+func _old_rules() -> void:
+	print("[옛 새 게임]")
+	var t: TerritoryLogic = _land(9, 10, false)
+	_check(not t.realm_money and int(t.wages.dues().total) == 0 and t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "옛 규칙 그대로")

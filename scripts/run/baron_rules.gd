@@ -6,10 +6,17 @@ extends Resource
 ## 남작에게 되물었을 때 (「남작님은 어디 계셨나요?」) · 모른다고 답했을 때 오르는 의심
 @export var ask_suspicion: int = 6
 @export var odd_suspicion: int = 4
-## 마차를 뒤질 수 있는 곳 수 · 카스가 있으면 · 들켰을 때 의심
-@export var cart_picks: int = 2
-@export var cart_picks_kas: int = 3
-@export var cart_suspicion: int = 10
+## 마차 뒤지기 (C-308): 시간 (초) · 카스가 마부를 재우면 더 받는 시간 · 한 곳을 누르고 있을 시간
+@export var cart_seconds: float = 30.0
+@export var cart_kas_seconds: float = 10.0
+@export var cart_hold_seconds: float = 3.0
+## 등불 빛: 1초에 가는 거리 (마차 길이 = 1) · 빛의 폭 · 빛 속에 이만큼 있으면 들킴 (초)
+@export var cart_light_speed: float = 0.3
+@export var cart_light_width: float = 0.24
+@export var cart_catch_seconds: float = 0.35
+## 이만큼 들키면 끝 · 한 번 들킬 때 의심
+@export var cart_catches: int = 2
+@export var cart_suspicion: int = 5
 ## 일찍 잔 다음 밤 영주 최대 HP +%
 @export var sleep_hp_pct: int = 10
 

@@ -242,7 +242,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
 		"p_guild":
-			return run.hunter_slots() > 0
+			return run.guild_level() > 0
 
 		"p_farm":
 			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)

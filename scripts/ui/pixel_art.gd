@@ -222,7 +222,7 @@ static func unit(id: String, is_lord: bool = false) -> Texture2D:
 	return texture("enemies", id)
 
 
-## 감독관의 영지 도트 (C-274): 이름 있는 여섯은 자기 그림 (companions/, 40×40 + 걷기 시트), 이름 없는 ★1~3은 제복 그림 (foreman_*, info = territory.companions[id]), 명인 ★5는 영지민 그림 하나를 id로 고정
+## 관리인의 영지 도트 (C-274): 이름 있는 여섯은 자기 그림 (companions/, 40×40 + 걷기 시트), 이름 없는 ★1~3은 제복 그림 (foreman_*, info = territory.companions[id]), 명인 ★5는 영지민 그림 하나를 id로 고정
 static func overseer(id: String, info: Dictionary = {}) -> Texture2D:
 	if COMPANION_FILES.has(id):
 		return texture("companions", COMPANION_FILES[id])
@@ -233,7 +233,7 @@ static func overseer(id: String, info: Dictionary = {}) -> Texture2D:
 	return servant(absi(hash(id)))
 
 
-## 이름 없는 감독관 ★1~3 (art/source/town_foremen): 남색 외투 · 어깨띠 (★ 색) · 받침판. 얼굴은 남 m1~m4 · 여 f1~f4
+## 이름 없는 관리인 ★1~3 (art/source/town_foremen): 남색 외투 · 어깨띠 (★ 색) · 받침판. 얼굴은 남 m1~m4 · 여 f1~f4
 const FOREMAN_MAX_STAR: int = 3
 const FOREMAN_FACES: int = 4
 ## 영입 쪽지로 오는 네 사람은 이름에 맞는 얼굴

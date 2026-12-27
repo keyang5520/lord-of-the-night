@@ -170,6 +170,26 @@ func _run() -> void:
 	await _press(_find(scene._day_map, "DayMapClose"))
 	_check(not is_instance_valid(scene._day_map), "✕ → 닫힘")
 
+	print("[연구 재료를 누르면 지도에서 (C-308)]")
+	scene.open_research()
+	await _frames(3)
+	scene._research_screen.selected = "care"
+	scene._research_screen._rebuild_detail()
+	await _frames(2)
+	await _shot("6_research.png")
+	await _press(_find(scene._research_screen, "FindMat_faded_scripture"))
+	await _frames(3)
+	w = scene._day_map
+	_check(is_instance_valid(w) and is_instance_valid(scene._research_screen) and not w.material_sites().is_empty() and w.material_sites().all(func(id: String) -> bool: return w._night.site_realm(id) == "south"), "빛바랜 경전 → 연구 창 위에 남쪽 지도")
+	if is_instance_valid(w):
+		_check(w.material_sites().any(func(id: String) -> bool: return w.map_rect.has_point(w._site_pos(id))), "금색 고리가 화면 안에")
+		await _shot("6_material.png")
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen), "Esc → 연구 창으로")
+	await _key(KEY_ESCAPE)
+	await _frames(2)
+
 	print("[18:00 뒤 · 큰 창]")
 	scene._t.dusk_day = scene._t.day
 	root.size = Vector2i(1920, 1080)

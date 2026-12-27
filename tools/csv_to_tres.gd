@@ -607,6 +607,7 @@ func _make_night_event(row: Dictionary) -> void:
 	if not ev.condition in NIGHT_EVENT_CONDITIONS:
 		_error("글 이벤트 %s: 모르는 조건 '%s'" % [row.id, row.condition])
 	ev.text = row.text
+	ev.no_pass = String(row.get("no_pass", "")) == "true"
 	var choices: Array[Dictionary] = []
 	for i in range(1, 4):
 		var text: String = row.get("choice%d_text" % i, "")

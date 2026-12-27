@@ -114,7 +114,7 @@ func _test_data() -> void:
 	var rules: DarkRules = DarkBattleLogic.load_rules()
 	_check(rules.lord_skill_ids.size() == 15, "영주 스킬 15")
 	var want: Dictionary = {"dh_veil": [2, 8.0], "dh_mist": [3, 12.0], "dh_eclipse": [4, 20.0], "dh_snuff": [0, 6.0], "dh_whisper": [3, 10.0], "dh_puppet": [4, 20.0], "dh_tether": [2, 8.0],
-		"dh_stroke": [2, 12.0], "dh_mark": [1, 8.0], "dh_trail": [2, 16.0], "dh_fang": [1, 10.0], "dh_bless": [3, 9.0], "dh_dread": [2, 12.0], "dh_frenzy": [5, 25.0], "dh_oath": [0, 20.0]}
+		"dh_stroke": [2, 7.0], "dh_mark": [1, 8.0], "dh_trail": [2, 16.0], "dh_fang": [1, 10.0], "dh_bless": [3, 9.0], "dh_dread": [2, 12.0], "dh_frenzy": [5, 25.0], "dh_oath": [0, 20.0]}
 	var bad: PackedStringArray = []
 	for id: String in rules.lord_skill_ids:
 		var skill: SkillData = RunState.load_card(id)
@@ -236,7 +236,7 @@ func _test_fang_branch() -> void:
 	_check((cross.hits as Array).is_empty() and (cross.seen as Array).size() == 2, "선이 불빛을 지나면 그 빛 안의 사람 적이 봄 (볼 적 2) · 불빛 안의 적은 못 벰")
 	_check(logic.use_skill(stroke, null, Vector2(100, 200), Vector2(700, 200)) and _foe(logic, 0).hp == 940 and _foe(logic, 1).hp == 940 and _foe(logic, 2).hp == 940, "낚아채기 피해 40 × 1.5 = 60씩")
 	_check(logic.carried_blood == 10 - 2 + 0 or logic.carried_blood == 10, "2명 이상 베면 한 명마다 지닌 피 +1 (상한 10) · 값 2")
-	_check(is_equal_approx(float(logic.skill_cd["dh_stroke"]), 12.0) and is_equal_approx(logic.dark.stroke_time_scale, 0.15), "재사용 12초 · 긋는 동안 시간 15% (화면)")
+	_check(is_equal_approx(float(logic.skill_cd["dh_stroke"]), 7.0) and is_equal_approx(logic.dark.stroke_time_scale, 0.15), "재사용 7초 · 긋는 동안 시간 15% (화면)")
 	var low := _logic("dh_stroke", [_man("하나"), _man("둘")], [], 4)
 	_foe(low, 0).pos = Vector2(150, 200)
 	_foe(low, 1).pos = Vector2(250, 200)

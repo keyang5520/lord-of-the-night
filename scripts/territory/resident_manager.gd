@@ -1,10 +1,10 @@
 class_name ResidentManager
 extends PanelContainer
-## 사람 큰 창 (C-107 영지민 관리창 + C-238 동료 · 감독관 탭, screens.md ⑮): 화면 가운데 큰 창. 위 = 탭 셋 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
+## 사람 큰 창 (C-107 영지민 관리창 + C-238 동료 · 관리인 탭, screens.md ⑮): 화면 가운데 큰 창. 위 = 탭 셋 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
 ## 왼쪽 70% = 표 (모든 줄 같은 칸 폭, 머리줄을 눌러 정렬), 오른쪽 30% = 고른 사람 상세.
 ## 웹으로 치면 관리자 페이지의 「탭 + 데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정하고,
 ## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene._open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 도구 줄 · 경고). 영주 메뉴 「동료」는 작은 카드 창 (LordMenu, C-275).
-## 동료 · 감독관 탭 내용은 CompanionTable (탭마다 이름 찾기 · 고른 사람 · 정렬 · 거르기를 따로 기억).
+## 동료 · 관리인 탭 내용은 CompanionTable (탭마다 이름 찾기 · 고른 사람 · 정렬 · 거르기를 따로 기억).
 
 const SIZE: Vector2 = Vector2(1100, 590)
 const GOLD: Color = CozyTheme.WARN
@@ -36,10 +36,10 @@ const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mo
 const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"], ["unrest", "원망·떠날 마음"]]
 
 ## 탭: [id, 글]
-const TABS: Array = [["residents", "영지민"], ["hunter", "동료"], ["sup", "감독관"]]
+const TABS: Array = [["residents", "영지민"], ["hunter", "동료"], ["sup", "관리인"]]
 
 var scene: Node
-## 보이는 탭 · 동료 · 감독관 탭 내용 {"hunter": CompanionTable, "sup": CompanionTable}
+## 보이는 탭 · 동료 · 관리인 탭 내용 {"hunter": CompanionTable, "sup": CompanionTable}
 var tab: String = "residents"
 var tables: Dictionary = {}
 ## 정렬 칸 · 반대로 · 이름 찾기 · 상세에 보이는 사람 · 체크한 사람 {id: true}
@@ -73,7 +73,7 @@ func _init(p_scene: Node) -> void:
 	outer.add_theme_constant_override("separation", 6)
 	add_child(outer)
 	tables = {"hunter": CompanionTable.new(self, "hunter"), "sup": CompanionTable.new(self, "sup")}
-	# 제목 줄: 가운데 탭 셋 「영지민 n」 · 「동료 n」 · 「감독관 n」 (C-238) + 오른쪽 ✕
+	# 제목 줄: 가운데 탭 셋 「영지민 n」 · 「동료 n」 · 「관리인 n」 (C-238) + 오른쪽 ✕
 	var title_row := HBoxContainer.new()
 	var left_pad := Control.new()
 	left_pad.custom_minimum_size.x = 32
@@ -464,6 +464,51 @@ func _fill_filters() -> void:
 		button.set_pressed_no_signal(scene._resident_filter == key)
 		button.pressed.connect(func() -> void: set_filter(key))
 		_filter_row.add_child(button)
+	_fill_auto()
+
+
+## 자동 배치 단추 셋 (C-308): 빈자리 채우기 · 모두 다시 배치 · 직접 앉힌 사람 자물쇠 풀기
+func _fill_auto() -> void:
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_filter_row.add_child(gap)
+	var locked: int = scene._t.book.locked_people().size()
+	for entry: Array in [["AutoFill", "빈자리 채우기", "노는 사람을 빈 칸에. 솜씨가 맞는 사람부터, 식당과 건축소를 먼저", _ask_auto.bind(false)],
+			["AutoAll", "모두 다시 배치", "일하던 사람까지 다시 나눕니다. 직접 앉힌 사람은 그대로 둡니다", _ask_auto.bind(true)],
+			["AutoUnlock", "🔒 %d" % locked, "직접 앉힌 %d명은 자동으로 옮기지 않습니다. 누르면 자물쇠를 모두 풉니다" % locked, func() -> void:
+				for p: Dictionary in scene._t.book.locked_people():
+					p.seat_lock = false
+				refresh()]]:
+		var b := Button.new()
+		b.name = entry[0]
+		b.text = entry[1]
+		b.tooltip_text = entry[2]
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 13)
+		CozyTheme.style_button(b, CozyTheme.MINT if String(entry[0]) != "AutoUnlock" else CozyTheme.PAPER2, 5.0)
+		b.pressed.connect(entry[3])
+		b.visible = String(entry[0]) != "AutoUnlock" or locked > 0
+		_filter_row.add_child(b)
+
+
+## 바뀔 것을 먼저 보여 주고 확인을 누르면 바꿈
+func _ask_auto(all: bool) -> void:
+	var t: TerritoryLogic = scene._t
+	var moves: Array[Dictionary] = t.book.plan_seats(all)
+	if moves.is_empty():
+		scene._log("더 나은 자리가 없습니다. 지금 배치 그대로입니다." if all else "채울 빈자리나 노는 사람이 없습니다.")
+		return
+	const SHOWN: int = 6
+	var lines: Array[String] = []
+	for m: Dictionary in moves.slice(0, SHOWN):
+		var p: Dictionary = t.book.by_id(int(m.id))
+		lines.append("%s: %s에서 %s" % [p.name, t.home_name(t.by_uid(int(m.from))) if int(m.from) != 0 else "쉬는 중", BattleTypes.josa(t.home_name(t.by_uid(int(m.to))), "으로", "로") if int(m.to) != 0 else "쉬는 중으로"])
+	if moves.size() > SHOWN:
+		lines.append("그 밖에 %d명" % (moves.size() - SHOWN))
+	ConfirmBox.ask("%d명의 자리를 바꿀까요?" % moves.size(), lines, func() -> void:
+		t.book.apply_seats(moves)
+		scene._refresh()
+		refresh())
 
 
 func set_filter(key: String) -> void:
@@ -617,7 +662,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	if p.job == "idle":
 		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
 	job_pick.item_selected.connect(func(index: int) -> void:
-		book.seat(p, int(job_keys[index]))
+		book.seat_by_hand(p, int(job_keys[index]))
 		scene._refresh())
 	row.add_child(_cell(job_pick, _width("work"), ROW_H))
 	interactive.append(job_pick)
@@ -818,7 +863,7 @@ func seat_checked(uid: int) -> void:
 			continue
 		if uid != 0 and int(p.work_pref) != uid and book.free_seats(t.by_uid(uid)) <= 0:
 			break
-		if book.seat(p, uid):
+		if book.seat_by_hand(p, uid):
 			moved += 1
 	scene._prompt.text = "%d명을 옮겼어요." % moved if moved == checked.size() else "%d명만 옮겼어요 (칸이 모자람)." % moved
 	checked.clear()

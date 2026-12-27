@@ -381,7 +381,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	var manage_row: HBoxContainer = _tool_group(tools, "관리")
 	var residents := _tool_button(manage_row, "users", "영지민", "영지민 목록 (정렬·거르기)")
 	residents.pressed.connect(func() -> void: scene._open_residents(""))
-	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 감독관 목록 (6)")
+	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 관리인 목록 (6)")
 	companions.pressed.connect(func() -> void: scene._open_people("hunter"))
 	var dispatch := _tool_button(manage_row, "route", "파견", "낮 파견 (아직 없음 — 연결 단계)")
 	dispatch.disabled = true
@@ -453,7 +453,7 @@ func _refresh_people() -> void:
 	var ghouls: int = book.working_ghouls()
 	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
-	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 징세소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()
 	var parts: PackedStringArray = []
@@ -511,7 +511,7 @@ func _refresh_resources() -> void:
 	var folk: int = _t.book.people.size()
 	var mates: int = _t.hunters.size()  # 동료도 사람 수에 (C-248). 승급 · 세금은 영지민만
 	(people_cell.get_meta("value") as Label).text = str(folk + mates)
-	people_cell.tooltip_text = "사람 %d명 (영지민 %d · 동료 %d) — 누르면 영지민 · 동료 · 감독관 창 (2 · 동료는 6)" % [folk + mates, folk, mates]
+	people_cell.tooltip_text = "사람 %d명 (영지민 %d · 동료 %d) — 누르면 영지민 · 동료 · 관리인 창 (2 · 동료는 6)" % [folk + mates, folk, mates]
 
 
 
@@ -585,7 +585,7 @@ func food_tooltip() -> String:
 	lines.append("재료 (요리사가 씀): " + _ingredients_line())
 	lines.append("하루에 먹는 양 약 %d" % _t.food_need())
 	if _t.food_short():
-		lines.append("영지민 %d명이 먹기에 모자라요" % _t.book.people.size())
+		lines.append(_t.food_short_text())
 	return "\n".join(lines)
 ## 보관 건물에 짐이 들어올 때 자원 칸 위로 "+2 나무"가 떠오름 (C-009). 같은 자원은 0.4초 안이면 합침
 func show_gains(list: Array[Dictionary]) -> void:

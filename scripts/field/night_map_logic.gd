@@ -172,6 +172,8 @@ var bram_id: String = ""
 var side_state: Dictionary = {}
 ## 영지에 이미 있는 장인 종류 (RunState가 넣음, C-054: 한 종류 한 명 · 잃으면 다시 나옴)
 var artisans_owned: Array[String] = []
+## 이미 가진 설계도 (C-307): 행상이 같은 것을 또 팔지 않게
+var blueprints_owned: Array[String] = []
 ## 박쥐 둥지 (설계도): 피 냄새 비용 0
 var scent_blood_free: bool = false
 ## 포탈 건물 (C-171): 한 밤 건너가기 최대 (0 = 건물 없음) · 남은 횟수. RunState가 set_portal_level로 넣음
@@ -3495,7 +3497,7 @@ func pin_options() -> Array[Dictionary]:
 				if blood_cost > 0 and int(loot.get("blood", 0)) < blood_cost:
 					reason = "오늘 밤 모은 피가 %d 모자람" % (blood_cost - int(loot.get("blood", 0)))
 				options.append({"id": "choice:%d" % i, "label": label, "enabled": reason == "", "reason": reason})
-			if not ev.choices.any(func(ch: Dictionary) -> bool: return String(ch.text).contains("지나간다")):
+			if not ev.no_pass and not ev.choices.any(func(ch: Dictionary) -> bool: return String(ch.text).contains("지나간다")):
 				options.append(_option("pass", "지나간다"))  # 시간 안 듦 · 핀 끝 (C-110)
 		"gather":
 			for entry in gather_list():
@@ -3528,6 +3530,9 @@ func pin_options() -> Array[Dictionary]:
 			if int(loot.get("gold", 0)) < rules.peddler_blueprint_gold:
 				plan.enabled = false
 				plan.reason = "오늘 밤 모은 금화 %d 필요" % rules.peddler_blueprint_gold
+			if blueprints_owned.has("artisan_workshop") or specials.any(func(sp: Dictionary) -> bool: return String(sp.get("type", "")) == "blueprint" and String(sp.get("id", "")) == "artisan_workshop"):
+				plan.enabled = false
+				plan.reason = "이미 가진 설계도"
 			options.append(plan)
 			options.append(_option("leave", "떠나기"))
 		"scout":
@@ -4479,7 +4484,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				elif unit_id.begins_with("story:"):
 					message.emit("%s의 사연이 한 고비를 넘었다." % String(pin.get("rescue_name", "")))
 				else:
-					message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "내일 아침 성으로 온다" if unit_id.begins_with("note:") else ("감독관으로 영지에" if Units.exists(unit_id) else "동료로 길드에")])
+					message.emit("%s 구했다! (%s)" % [BattleTypes.josa(String(pin.get("rescue_name", _unit_name(unit_id))), "을", "를"), "내일 아침 성으로 온다" if unit_id.begins_with("note:") else ("관리인으로 영지에" if Units.exists(unit_id) else "동료로 길드에")])
 			if int(pin.index) >= pin.battles.size() or pin.get("event_battle", false):
 				if pin.kind == "core":  # 결전 승리 (C-119): 1막 끝
 					finale_result = "won"
@@ -5039,7 +5044,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "oath_story": oath_story, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
+		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "oath_story": oath_story, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "blueprints_owned": blueprints_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
 
 
 ## C-175: 옛 대각선 포탈 자리 (교차 마을) → 닿는 길의 포탈 자리
@@ -5105,6 +5110,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.bram_id = String(d.get("bram_id", ""))
 	night.side_state = d.get("side_state", {}).duplicate(true)
 	night.artisans_owned.assign(d.get("artisans_owned", []))
+	night.blueprints_owned.assign(d.get("blueprints_owned", []))
 	night.scent_blood_free = bool(d.get("scent_blood_free", false))
 	night.portal_hops_max = int(d.get("portal_hops_max", 0))
 	night.portal_hops_left = int(d.get("portal_hops_left", 0))

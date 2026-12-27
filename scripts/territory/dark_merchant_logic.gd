@@ -1,7 +1,7 @@
 class_name DarkMerchantLogic
 extends ShopLogic
 ## 어둠의 상인 「검은 마차」 (C-099 9장): 8일부터 밤에 성을 나설 때 가끔 성 칸에 핀. 상점 화면을 다시 씀 (사기만, 어두운 색).
-## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (감독관 ★2, 15일부터 ★3 · C-277) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
+## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (관리인 ★2, 15일부터 ★3 · C-277) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
 ## (+ 15일부터 10% 명인 계약서, C-099 ⑧). 사람 · 노예를 사면 의심 +3. 웹으로 치면 같은 상점 컴포넌트에 다른 데이터 소스.
 
 ## 마지막으로 들른 밤 (그 뒤 2밤은 안 옴) · 칸을 채운 밤
@@ -184,7 +184,7 @@ func entry_name(entry: Dictionary) -> String:
 			var m: RescueData = RunState.rescue_data(String(entry.id))
 			return "명인 계약서: %s ★★★★★ (%s)" % [m.display_name, TerritoryLogic.building_data(m.fit).display_name] if m != null else "명인 계약서"
 		"person":
-			return "%s %s" % ["감독관감" if String(entry.id) == "sup" else "동료감", "★".repeat(int(entry.star))]
+			return "%s %s" % ["관리인 후보" if String(entry.id) == "sup" else "동료 후보", "★".repeat(int(entry.star))]
 	return super.entry_name(entry)
 
 
@@ -205,7 +205,7 @@ func load_dict(d: Dictionary) -> void:
 	stock.clear()
 	for e: Dictionary in d.get("stock", []):
 		var id: String = String(e.id)
-		if String(e.kind) == "person" and id == "hunter" and RunState.named_only():  # 옛 저장에 진열된 모험가 칸은 감독관으로 (C-277)
+		if String(e.kind) == "person" and id == "hunter" and RunState.named_only():  # 옛 저장에 진열된 모험가 칸은 관리인으로 (C-277)
 			id = "sup"
 		var entry: Dictionary = _entry(String(e.kind), id, int(e.amount), int(e.price), int(e.count), false, int(e.get("grade", 0)))
 		entry.left = int(e.get("left", e.count))

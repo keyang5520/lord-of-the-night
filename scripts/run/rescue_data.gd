@@ -1,6 +1,6 @@
 class_name RescueData
 extends Resource
-## 이름 있는 ★4 · ★5 한 사람 (C-099 · C-123): 감독관 6명 (companions.csv rescue_ 열) · 이름 있는 모험가 12명 (hunters.csv) · 명인 (masters.csv).
+## 이름 있는 ★4 · ★5 한 사람 (C-099 · C-123): 관리인 6명 (companions.csv rescue_ 열) · 이름 있는 모험가 12명 (hunters.csv) · 명인 (masters.csv).
 ## data/rescues/*.tres는 tools/csv_to_tres.gd가 만든다. 글은 가안 (writer 몫).
 ## 데려오는 길은 영입 쪽지 (quests.csv named:<id>, C-123): 쉬운 길 = 조건 (need) · 어려운 길 = 그 영지 ★4 자리에서 지키는 적 (guard)을 이김
 

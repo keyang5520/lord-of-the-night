@@ -254,7 +254,7 @@ func _news(box: Container, short: bool, then: Callable) -> void:
 ## 왼쪽: 돈 내역 (줄에 마우스 = 누구 · 얼마)
 func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_label(box, "어제", 17, CozyTheme.INK2)
-	_row(box, "RowTax", "징세소 세금 (%d명 · %s)" % [_t.book.people.size(), WageLedger.RATE_NAMES[_t.wages.rate]], int(y.tax), _detail(y, "tax"))
+	_row(box, "RowTax", "장부소에서 판 돈 (%s)" % _t.wages.rate_names()[_t.wages.rate] if _t.realm_money else "장부소 세금 (%d명 · %s)" % [_t.book.people.size(), WageLedger.RATE_NAMES[_t.wages.rate]], int(y.tax), _detail(y, "tax"))
 	_row(box, "RowSale", "상점에 판 돈 (장날 포함)", int(y.sale), _detail(y, "sale"))
 	if int(y.contract) > 0:  # 납품 계약 (C-187)
 		_row(box, "RowContract", "상인 계약", int(y.contract), _detail(y, "contract"))
@@ -262,9 +262,13 @@ func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), _detail(y, "spent"))
 	box.add_child(HSeparator.new())
 	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)
-	_row(box, "RowWages", "영지민 품삯 (%d명)" % d.wage_list.size(), -int(d.wages), d.wage_list)
-	_row(box, "RowSups", "감독관 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
+	_row(box, "RowWages", "영지민 품삯 (%d명)" % d.wage_n, -int(d.wages), d.wage_list)
+	_row(box, "RowSups", "관리인 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
 	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % d.upkeep_list.size(), -int(d.upkeep), d.upkeep_list)
+	if int(d.empire) > 0:  # C-308
+		_row(box, "RowEmpire", "제국 세금 (%d명)" % _t.book.people.size(), -int(d.empire), [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, d.empire]])
+	if int(d.empire_debt) > 0:
+		_row(box, "RowEmpireDebt", "밀린 제국 세금", -int(d.empire_debt), [["내일 새벽에도 남으면 창고에서 물건으로", d.empire_debt]])
 	if int(d.debt) > 0:
 		_row(box, "RowDebt", "밀린 품삯", -int(d.debt), d.debt_list)
 	if extra > 0:
@@ -420,8 +424,13 @@ func show_ledger(then: Callable) -> void:
 		_go.add_theme_font_size_override("font_size", 18)
 		CozyTheme.style_button(_go, CozyTheme.MINT)
 		return
-	var debt: Button = _button(row, "LedgerDebt", "외상", func() -> void: _settle("debt", then))
+	var debt: Button = _button(row, "LedgerDebt", "외상" if int(d.empire) + int(d.empire_debt) == 0 else "품삯 먼저", func() -> void: _settle("debt", then))
 	debt.tooltip_text = "낼 수 있는 만큼 내고 (유지비 먼저) 나머지는 빚으로. 못 받은 사람 기분 %d · 의심 +%d\n빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]
+	if int(d.empire) + int(d.empire_debt) > 0:  # 제국 세금도 있는 날 (C-308): 무엇부터 낼지
+		debt.tooltip_text = "유지비와 품삯을 먼저 주고 제국 세금은 남는 만큼만.\n세금이 밀리면 의심 +%d, 내일 새벽에도 남으면 세리가 창고에서 물건으로 가져감 (먹을 것은 빼고)" % _t.rules.empire_short_suspicion
+		var tax: Button = _button(row, "LedgerEmpire", "세금 먼저", func() -> void: _settle("empire", then))
+		tax.custom_minimum_size = Vector2(150, 42)
+		tax.tooltip_text = "유지비와 제국 세금을 먼저 내고 품삯은 남는 만큼만.\n못 받은 사람 기분 %d · 의심 +%d, 빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]
 	var squeeze: Button = _button(row, "LedgerSqueeze", "피의 압박", func() -> void: _settle("squeeze", then))
 	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · 저울 %d · 유급 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [_t.rules.wage_squeeze_scale, _t.rules.wage_squeeze_mood]
 	for b: Button in [debt, squeeze]:
@@ -432,8 +441,8 @@ func show_ledger(then: Callable) -> void:
 static func pay_tip(t: TerritoryLogic, key: String) -> String:
 	var r: TerritoryRules = t.rules
 	return "하루 품삯 %d (한 번 정하면 이어짐)" % t.wages.pay_total(key) + String({
-		"cut": "\n유급 영지민 기분 %d · 감독관 충성 %d" % [r.wage_cut_mood, r.wage_cut_mood],
-		"bonus": "\n유급 영지민 기분 +%d · 감독관 충성 +%d · %d일 이어질 때마다 저울 %+d\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, r.wage_bonus_scale]}.get(key, ""))
+		"cut": "\n유급 영지민 기분 %d · 관리인 충성 %d" % [r.wage_cut_mood, r.wage_cut_mood],
+		"bonus": "\n유급 영지민 기분 +%d · 관리인 충성 +%d · %d일 이어질 때마다 저울 %+d\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, r.wage_bonus_scale]}.get(key, ""))
 
 
 func _settle(choice: String, then: Callable) -> void:
@@ -487,19 +496,19 @@ func tax_section() -> Control:
 	var r: TerritoryRules = _t.rules
 	var col := VBoxContainer.new()
 	col.name = "TaxRate"
-	_label(col, "세율", 14, CozyTheme.INK)
+	_label(col, "세율" if not _t.realm_money else "내다 파는 양", 14, CozyTheme.INK)
 	var row := HFlowContainer.new()
 	col.add_child(row)
 	var keep: String = w.rate
-	for key: String in WageLedger.RATE_NAMES:
+	for key: String in w.rate_names():
 		var per_day: float = w.tax_per_day(key)
-		var chip: Button = _button(row, "Tax_" + key, String(WageLedger.RATE_NAMES[key]), func() -> void:
+		var chip: Button = _button(row, "Tax_" + key, String(w.rate_names()[key]), func() -> void:
 			w.rate = key
 			scene._refresh())
 		CozyTheme.style_button(chip, CozyTheme.PEACH, 5.0)
 		chip.disabled = keep == key or scene._day_done
-		chip.tooltip_text = "영지민 %d명 · 하루 약 +%d" % [_t.book.people.size(), roundi(per_day)] + String({"light": "\n%d일 이어지면 저울 +%d" % [r.tax_light_days, r.tax_light_scale],
-			"heavy": "\n매일 저울 %d · 영지민 모두 기분 %d 「세금이 무거움」" % [r.tax_heavy_scale, r.tax_heavy_mood]}.get(key, ""))
+		chip.tooltip_text = ("일하는 사람 %d명 · 하루 약 +%d" % [_t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size(), roundi(per_day)] if _t.realm_money else "영지민 %d명 · 하루 약 +%d" % [_t.book.people.size(), roundi(per_day)]) + String({"light": "\n%d일 이어지면 저울 +%d" % [r.tax_light_days, r.tax_light_scale],
+			"heavy": "\n매일 저울 %d · 영지민 모두 기분 %d 「%s」" % [r.tax_heavy_scale, r.tax_heavy_mood, "쓸 것까지 내다 팖" if _t.realm_money else "세금이 무거움"]}.get(key, ""))
 		if keep == key:
 			chip.text = "✓ " + chip.text
 			chip.add_theme_stylebox_override("disabled", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))

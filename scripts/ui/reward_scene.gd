@@ -124,6 +124,10 @@ func spoil_face(info: Dictionary) -> Dictionary:
 		"trinket":
 			body = body.get_slice(" · 같은 것을", 0).replace(" · ", "\n")
 			foot.append("이미 가진 장신구: 고르면 「+」 (최대 HP +5%)" if info.plus else "영주나 동료가 낌")
+		"visitor":
+			if info.has("other"):  # 관리인 (C-307): 맞는 건물 → 특성, 한 줄씩
+				body = body.replace(" · ", "\n")
+				foot.append(String(info.other))
 	return {"kind": kind, "grade": spoil_grade(info), "title": title, "body": body, "foot": "\n".join(foot), "icon": SpoilCard.icon_of(info),
 		"body_size": BOTH_SIDES_SIZE if info.get("card") != null and (info.card as CardData).side == CardData.Slot.EITHER else SpoilCard.BODY_SIZE,
 		"marks": EdictPanel.SIDE_MARKS[(info.card as CardData).side] if info.get("card") != null else []}
@@ -287,7 +291,10 @@ func _show_skill_pick(note: String) -> bool:
 	var who: String = _run.roster()[unit_id].display_name
 	var room: String = "장착 %d칸" % _run.lord_equip_slots() if unit_id == "lord" else "칸 %d/%d" % [_run.cards_of(unit_id).size(), _run.card_slots(unit_id)]
 	_title.text = "레벨업 · %s Lv%d" % [who, int(pick.level)]  # 전리품 다음 순서를 분명히 (C-115)
-	_clear(("%s\n%s" % [note, room]).strip_edges(), "%s Lv%d, 배울 것 하나를 고르세요" % [who, int(pick.level)])
+	_clear(("%s\n%s" % [note, room]).strip_edges(), "%s Lv%d, %s 하나를 고르세요" % [who, int(pick.level), "강하게 할 것" if String(pick.ids[0]).begins_with("refine_") else "배울 것"])
+	if bool(pick.get("boss", false)):  # 경계 강적의 피 (C-308)
+		_title.text = "강적의 피"
+		_clear(("%s\n%s" % [note, room]).strip_edges(), "강적의 피에서 잊었던 힘이 돌아옵니다. 하나를 고르세요")
 	GameState.first("first_levelup")  # 처음 레벨업 스킬 고르기 (C-061)
 	var cards: Array[Dictionary] = []
 	for skill_id: String in pick.ids:
@@ -299,7 +306,7 @@ func _show_skill_pick(note: String) -> bool:
 			continue
 		var info: Dictionary = _run.pick_text(unit_id, skill_id)  # 특기 · 카드 다듬기 (C-056)
 		cards.append({"kind": "skill", "grade": BattleTypes.Grade.NONE, "name": "Skill_" + skill_id.replace(":", "_"), "tooltip": "",
-			"title": String(info.name), "body": String(info.text), "icon": PixelArt.icon("special"), "on_pick": func() -> void:
+			"title": String(info.name), "body": String(info.text), "foot": String(info.path), "icon": _refine_icon(skill_id), "on_pick": func() -> void:
 				_run.choose_skill(skill_id)
 				_after_pick("%s: %s (%s)" % [who, info.name, info.text])})
 	_card_row(cards)
@@ -355,6 +362,12 @@ func _take_skill_notes(text: String) -> String:
 ## 레벨업 스킬 카드의 효과 글: 앞의 「갈래 · 지닌 피 n.」은 아래 작은 줄과 겹치니 빼고, 문장마다 한 줄
 func _skill_text(skill: SkillData) -> String:
 	return OathScene.skill_line(skill).replace(" (이름 임시)", "").replace(" — ", ", ").replace(". ", "\n")
+
+
+## 강화 카드 그림: 그 스킬의 그림 (낚아채기 · 특기는 공통 그림)
+static func _refine_icon(id: String) -> Texture2D:
+	var skill: SkillData = RunState.load_card(id.get_slice(":", 1)) if id.begins_with("refine_") and not id.ends_with(":" + RunState.SNATCH) else null
+	return _skill_icon(skill) if skill != null else PixelArt.icon("special")
 
 
 static func _skill_icon(skill: SkillData) -> Texture2D:
@@ -720,7 +733,7 @@ func _show_recruit_pick(note: String) -> void:
 			continue
 		var info: Dictionary = QuestBoard.recruit_info(qd)
 		var traits: Array[String] = QuestBoard.recruit_traits(qd, "easy")
-		var role: String = ("동료 · " + String(QuestBoard.JOB_NAMES.get(String(info.job), String(info.job)))) if String(info.kind) == "hunter" else "감독관"
+		var role: String = ("동료 · " + String(QuestBoard.JOB_NAMES.get(String(info.job), String(info.job)))) if String(info.kind) == "hunter" else String((load("res://data/territory/rules.tres") as TerritoryRules).sup_titles.get(String(info.named), "관리인"))
 		var label: String = "%s %s — %s" % [String(info.name), "★".repeat(int(info.star)), role]
 		var tip: String = "%s%s" % ["특성: " + ", ".join(traits) if not traits.is_empty() else "", "\n「%s」" % qd.quote if qd.quote != "" else ""]
 		var person: String = String(info.name)

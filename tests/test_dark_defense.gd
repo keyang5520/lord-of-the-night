@@ -217,7 +217,7 @@ func _test_facilities() -> void:
 
 
 func _test_reserves() -> void:
-	var extra: Array[UnitData] = [_data("민병", 200, 5, {"speed": 0.001}), _data("감독관", 300, 5, {"speed": 0.001})]
+	var extra: Array[UnitData] = [_data("민병", 200, 5, {"speed": 0.001}), _data("관리인", 300, 5, {"speed": 0.001})]
 	var logic := _defense([_data("전사", 100, 0, {"speed": 0.001})], [_man("하나", 5000, {"speed": 0.001})], [], {}, extra)
 	var allies: Callable = func() -> Array: return logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage())
 	logic.run_for(3.0)
