@@ -483,7 +483,7 @@ func _mark_done_subs() -> void:
 			main_done.append(String(row.id))
 
 
-## 새 이야기 (C-321): 해낸 단계만 금화 (지난 장 것도 나중에 해내면), 장이 바뀌면 장 보상 한 번씩
+## 새 이야기 (C-321): 해낸 단계만 금화 (지난 장 것도 나중에 해내면), 장이 바뀌면 장 보상 한 번씩. 서장 동안 끝낸 구출은 금화 없이 적기만
 func _update_oath_main(lines: Array[String]) -> void:
 	var st: int = stage()
 	if st == 0:  # 1막 끝
@@ -495,6 +495,10 @@ func _update_oath_main(lines: Array[String]) -> void:
 				main_done.append(String(row.id))
 		_mark_done_subs()
 		return
+	if st == 1:  # 서장 동안 구한 사람 (1일 밤 브란, C-320): ★에 뜬 적이 없으니 줄 · 금화 없이 끝난 것으로
+		for row: Dictionary in main_table().rows:
+			if String(row.who) != "" and sub_done(String(row.id)) and not main_done.has(String(row.id)):
+				main_done.append(String(row.id))
 	for row: Dictionary in main_table().rows:
 		var id: String = String(row.id)
 		if int(row.sub) == 0 or int(row.stage) > st or main_done.has(id):

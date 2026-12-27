@@ -145,6 +145,8 @@ var _quest_button: Button
 var _quest_panel: PanelContainer
 ## 오늘의 목표 자리 (C-320, _refresh 때 다시 고름) · 뛰는 고리의 시계
 var _goal_at: String = ""
+## 오늘의 목표까지 처음 가는 길의 첫 칸 (NightMapLogic.first_way, "" = 없음): 목표 고리는 그대로 두고 이 옆 칸을 따로 밝힘
+var _goal_next: String = ""
 var _goal_clock: float = 0.0
 var _goal_tick: float = 0.0
 const GOAL_FRAME: float = 0.08
@@ -682,7 +684,8 @@ func _click_site(at: String) -> void:
 func auto_block_text(at: String) -> String:
 	var reason: String = _night.move_block_reason(at)
 	if reason == "" or reason.begins_with("먼 자리"):
-		return "가 본 자리로 이어진 길이 없다 (안개 · 문지기 · 숨은 길)"
+		var first: String = _night.first_way_text(at)  # 안개 때문이면 먼저 누를 옆 칸을 알림
+		return first if first != "" else "가 본 자리로 이어진 길이 없다 (안개 · 문지기 · 숨은 길)"
 	return reason
 
 
@@ -1548,6 +1551,7 @@ func _draw_map(c: Control) -> void:
 				_draw_mark(c, s, 0.55)
 	_draw_name_tags(c)
 	_draw_goal(c)
+	_draw_first_step(c)
 	_draw_fog_walls(c)
 	_draw_footprints(c)
 	_draw_baron_flag(c)
@@ -2059,6 +2063,17 @@ func goal_site() -> String:
 			if _shown(at) or _night.site_marked(at):
 				return at
 	return ""
+
+
+## 처음 가는 길 (NightMapLogic.first_way): 살펴보는 자리 (없으면 오늘의 목표)까지 가 본 길이 없을 때 먼저 누를 옆 칸에 작은 고리
+func _draw_first_step(c: Control) -> void:
+	if _fly_to != "" or _tour_on or _night.returned:
+		return
+	var next: String = String(_night.first_way(_selected).get("next", "")) if _selected != "" else _goal_next
+	if next == "":
+		return
+	var wave: float = _goal_clock / 1.6
+	c.draw_arc(_site_pos(next), _radius() + (2.0 if _full_map else 6.0) + wave * 4.0, 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave * 0.6), 2.0)
 
 
 ## 오늘의 목표 (C-320): 하나만 뛰는 고리와 이름표
@@ -2593,6 +2608,7 @@ func _refresh() -> void:
 	_level_badge.show_run(_run)
 	_fill_quests()
 	_goal_at = goal_site()
+	_goal_next = String(_night.first_way(_goal_at).get("next", "")) if _goal_at != "" else ""
 	for at: String in _vis:  # 처음 ⚔ 조우 핀이 보임 (C-141)
 		if String(_night.pins.get(at, {}).get("kind", "")) == "side" and String(_night.pins[at].get("event", "")) != "":
 			GameState.first("first_night_encounter")

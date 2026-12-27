@@ -32,7 +32,8 @@ func _check(cond: bool, label: String) -> void:
 		_failures += 1
 
 
-func _story(day: int, skip: bool = true) -> RunState:
+## bran = 서장 (1일 밤 브란 · 2일 밤 브람, C-320)에서 둘을 구한 것으로
+func _story(day: int, skip: bool = true, bran: bool = true) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7
 	run.start()
@@ -40,6 +41,9 @@ func _story(day: int, skip: bool = true) -> RunState:
 	OpeningQuest.oath = true
 	if skip:
 		TestPreset._skip_opening(run, run.territory)
+		if bran:
+			_join(run, "h_brann")
+			_join(run, "h_bram")
 	_at(run, day)
 	run.quests.update([] as Array[String])
 	return run
@@ -62,6 +66,8 @@ func _night(run: RunState, day: int) -> void:
 
 
 func _join(run: RunState, named: String) -> void:
+	if run.oath_done.has(named):
+		return
 	run.add_hunter(int(ROWS[named][0]), String(ROWS[named][1]), String(ROWS[named][2]), named, [])
 	if not run.oath_done.has(named):
 		run.oath_done.append(named)
@@ -96,6 +102,9 @@ func _audit(run: RunState) -> void:
 func _test_open() -> void:
 	var run: RunState = _story(2, false)
 	_check(run.opening.active() and run.main_quest_stage() == 1, "서장 동안 1단계")
+	_join(run, "h_brann")  # 1일 밤 서장에서 구함
+	var gold: int = run.territory.gold
+	_check(_count(_update(run), "거미줄의 용병") == 0 and run.territory.gold == gold and run.quests.main_done.has("c1a"), "서장에서 구한 브란: 줄 · 금화 없이 끝난 것으로")
 	run._open_rescues(2)
 	_check(not run.field_flags.has("main:open1"), "송곳니를 잡기 전 밤에는 안 적힘")
 	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
@@ -103,8 +112,9 @@ func _test_open() -> void:
 	_check(run.main_quest_stage() == 1, "잡은 다음 날 낮은 아직 서장")
 	_night(run, 3)
 	run._open_rescues(3)
-	_check(run.main_quest_stage() == 2 and _star(run, true) == "c1a" and run.opening.active(), "3일 밤: ★ 거미줄의 용병, 서장은 안 끝남")
-	_check(run.quests.main_line({}, true) == "★ 거미줄의 용병 — 서쪽 거미 숲에서 브란 구하기".trim_prefix("★ "), "밤 줄: %s" % run.quests.main_line({}, true))
+	_check(run.main_quest_stage() == 2 and _star(run, true) == "c1b" and run.opening.active(), "3일 밤: ★ 새벽의 밧줄, 서장은 안 끝남")
+	_check(run.quests.main_line({}, true) == "★ 새벽의 밧줄 — 동쪽 교수대에서 카스 구하기".trim_prefix("★ "), "밤 줄: %s" % run.quests.main_line({}, true))
+	_check(_count(_update(run), "거미줄의 용병") == 0 and run.territory.gold == gold, "1장이 열려도 브란 완료 줄 · 금화는 안 뜸")
 	_at(run, 4)
 	var left: Array[Dictionary] = run.quests.main_leftovers()
 	_check(not left.is_empty() and bool(left[0].opening), "4일 낮: 남은 일 맨 앞이 서장의 지금 단계")
@@ -115,25 +125,25 @@ func _test_open() -> void:
 func _test_days() -> void:
 	var run: RunState = _story(3)
 	var audit: AuditLogic = run.territory.audit
-	_check(_star(run) == "c1s" and String(run.quests.main_now().tonight.id) == "c1a", "3일 낮: 공부 · 오늘 밤 브란")
-	_check(run.quests.sub_label(run.quests.main_now().tonight) == "브란 구하기" and run.quests.sub_side(run.quests.main_now().tonight) == "서쪽", "「브란 구하기 · 서쪽」")
+	_check(_star(run) == "c1s" and String(run.quests.main_now().tonight.id) == "c1b", "3일 낮: 공부 · 오늘 밤 카스")
+	_check(run.quests.sub_label(run.quests.main_now().tonight) == "카스 구하기" and run.quests.sub_side(run.quests.main_now().tonight) == "동쪽", "「카스 구하기 · 동쪽」")
 	audit.studied.append(AuditLogic.STUDY_ORDER[0])
 	audit.study_day = 3
-	_check(_star(run) == "c1a" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "오늘 공부했으면 밤 단계 (해 질 녘부터)")
+	_check(_star(run) == "c1b" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "오늘 공부했으면 밤 단계 (해 질 녘부터)")
 	_check(run.quests.take_say() == "", "구출은 세바스 줄이 없음")
 	_night(run, 3)
-	_check(_star(run, true) == "c1a", "3일 밤 브란")
-	_join(run, "h_brann")
+	_check(_star(run, true) == "c1b", "3일 밤 카스")
+	_join(run, "h_kas")
 	_check(run.quests.main_line({}, true) == "오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로", "구하면 기다리는 글")
 	var gold: int = run.territory.gold
 	run.night_done = true
-	_check(_count(_update(run), "완료: 거미줄의 용병") == 1 and run.territory.gold == gold + 15, "새벽: 금화 15")
+	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold + 15, "새벽: 금화 15")
 	_at(run, 4)
 	_check(_star(run) == "c1s", "4일 낮 공부")
 	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
 	audit.studied.assign(AuditLogic.STUDY_ORDER)
-	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1b", "다 외우면 감찰 준비 · 오늘 밤 카스")
-	for row: Array in [[4, "c1b", "h_kas"], [5, "c1c", "h_sera"], [6, "c1d", ""]]:
+	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "다 외우면 감찰 준비 · 오늘 밤 세라")
+	for row: Array in [[4, "c1c", "h_sera"], [5, "", ""], [6, "c1d", ""]]:  # 5일 밤은 구할 사람이 없음 (C-320)
 		_night(run, int(row[0]))
 		_check(_star(run, true) == String(row[1]), "%d일 밤 %s" % [row[0], row[1]])
 		if String(row[2]) != "":
@@ -182,28 +192,36 @@ func _test_days() -> void:
 	_check(_star(run, true) == "c4b", "12일 밤: 성문 등을 되찾다")
 	_update(run)
 	var subs: int = run.quests.main_done.filter(func(id: String) -> bool: return not id.contains(":") and not run.quests.main_table().row(id).is_empty() and int(run.quests.main_table().row(id).sub) > 0).size()
-	_check(subs == 12, "금화를 받은 하위 단계 12 = 180 (%d)" % subs)
+	_check(subs == 12, "끝낸 하위 단계 12 (서장에서 구한 브란은 금화 없음, %d)" % subs)
 	_check(run.quests.lamp_clues().size() == 3, "겪은 단서만 (%s)" % [run.quests.lamp_clues()])
 
 
 func _test_leftover() -> void:
-	var run: RunState = _story(4)
-	_night(run, 4)
-	_check(_star(run, true) == "c1b" and _left(run, true) == ["c1a"], "4일 밤: ★ 카스, 브란은 남은 일")
+	var run: RunState = _story(3)
+	_night(run, 3)
+	_check(_star(run, true) == "c1b" and _left(run, true).is_empty(), "3일 밤: ★ 카스")
 	run.baron_flag = {"k": 4, "base": 8, "day": 8}
 	if run._rescue_blocked(RunState.rescue_data("h_kas")):
 		_check(String(run.quests.main_now({}, true).goal).begins_with("검문소 앞"), "깃발이 막으면 글이 바뀜")
 	else:
 		_check(false, "깃발이 검문소 자리에 있어야 함")
 	run.baron_flag = {}
+	_night(run, 4)
+	_check(_star(run, true) == "c1c" and _left(run, true) == ["c1b"], "4일 밤: ★ 세라, 카스는 남은 일")
 	_audit(run)
 	run.field_flags["vanguard"] = "held"
 	_at(run, 9)
 	_update(run)
-	_check(_left(run).has("c1a") and run.quests.stage() == 3, "2장에서도 남아 있음 %s" % [_left(run)])
-	_join(run, "h_brann")
+	_check(_left(run).has("c1b") and run.quests.stage() == 3, "2장에서도 남아 있음 %s" % [_left(run)])
+	_join(run, "h_kas")
 	var gold: int = run.territory.gold
-	_check(_count(_update(run), "완료: 거미줄의 용병") == 1 and run.territory.gold == gold + 15 and not _left(run).has("c1a"), "9일에 구하면 그때 금화 15")
+	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold + 15 and not _left(run).has("c1b"), "9일에 구하면 그때 금화 15")
+	var late: RunState = _story(4, true, false)  # 서장에서 브란을 못 구함: 1장의 남은 일로, 구하면 그때 금화
+	_night(late, 4)
+	_check(_left(late, true).has("c1a"), "서장에서 못 구한 브란은 남은 일")
+	_join(late, "h_brann")
+	gold = late.territory.gold
+	_check(_count(_update(late), "완료: 거미줄의 용병") == 1 and late.territory.gold == gold + 15, "1장에서 구하면 그때 금화 15")
 
 
 func _test_fail_all() -> void:
@@ -223,7 +241,7 @@ func _test_fail_all() -> void:
 	run.field_flags["gate:east"] = true
 	_at(run, 12)
 	lines = _update(run)
-	_check(run.quests.main_stage == 5 and _count(lines, "★ 끝: 3장") == 1 and ["c1a", "c1b", "c1c", "c2b"].all(func(id: String) -> bool: return _left(run).has(id)), "4장 · 넷은 남은 일")
+	_check(run.quests.main_stage == 5 and _count(lines, "★ 끝: 3장") == 1 and ["c1b", "c1c", "c2b"].all(func(id: String) -> bool: return _left(run).has(id)), "4장 · 셋은 남은 일")
 	run.field_flags["act_won"] = "east"
 	_check(run.quests.sub_state("c4a") == "closed" and run.quests.sub_state("c4b") == "done", "저녁을 안 먹고 이기면 저녁은 놓침")
 

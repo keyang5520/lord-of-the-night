@@ -1189,8 +1189,11 @@ func _test_lord_hunger() -> void:
 	_check(real.start_blood == 9, "시작 피(와인) 9: 하루 3 → 3일 18:00 마지막 3을 먹고 0")
 	var t := _flat()
 	t.blood = 0
+	_check(t.hunger_pct() == 0 and t.next_hunger_pct() == 15, "안 굶은 날: 새벽 글 없음 · 해 질 녘 글 −15%")
 	_check(t.lord_meal_result(false) == 15 and t.lord_hunger_days == 1, "1일째 굶음: 그 밤 −15%")
+	_check(t.hunger_pct() == 15 and t.next_hunger_pct() == 30, "1일 굶은 뒤 글: 새벽 −15% · 해 질 녘 −30%")
 	_check(t.lord_meal_result(false) == 30 and t.lord_thirsty(), "이틀 연속: −30% · 목마른 영주")
+	_check(t.hunger_pct() == 30 and t.next_hunger_pct() == 45 and t.hunger_pct(9) == 45, "이틀 굶은 뒤 글: 새벽 −30% · 해 질 녘 −45% (그 뒤로도 −45%)")
 	_check(t.lord_meal_result(true) == 0 and t.lord_hunger_days == 0, "먹으면 0일로")
 	t.lord_hunger_days = 2
 	t.minute = t.rules.hunger_event_minute

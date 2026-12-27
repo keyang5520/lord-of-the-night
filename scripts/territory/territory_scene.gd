@@ -3145,8 +3145,8 @@ func _dawn_lines() -> Array[String]:
 	for line: String in night.get("night_work", []):
 		lines.append(line.replace("**", ""))
 	var meal: Dictionary = _run.last_meal
-	if not meal.is_empty() and not meal.get("lord_fed", true):
-		lines.append("어젯밤 영주님은 피가 모자라 굶으셨습니다 (최대 HP −%d%%)." % _t.rules.lord_hunger_hp_pct)
+	if not meal.is_empty() and not meal.get("lord_fed", true) and _t.hunger_pct() > 0:
+		lines.append("어젯밤 영주님은 피가 모자라 굶으셨습니다 (최대 HP −%d%%)." % _t.hunger_pct())
 	if _t.castle.is_market_day():
 		lines.append("오늘은 장날입니다. 상점에 금색 특별 물건이 들어왔습니다 (22:00까지).")
 	if _t.castle.is_oath_day():

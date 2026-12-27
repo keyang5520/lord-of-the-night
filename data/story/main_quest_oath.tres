@@ -58,7 +58,7 @@ rows = Array[Dictionary]([{
 }, {
 "answer": "",
 "done": "",
-"from": 3,
+"from": 1,
 "goal": "서쪽 거미 숲에서 브란 구하기",
 "grade": 0,
 "id": "c1a",
@@ -75,7 +75,7 @@ rows = Array[Dictionary]([{
 }, {
 "answer": "",
 "done": "",
-"from": 4,
+"from": 3,
 "goal": "동쪽 교수대에서 카스 구하기",
 "grade": 0,
 "id": "c1b",
@@ -109,7 +109,7 @@ rows = Array[Dictionary]([{
 }, {
 "answer": "",
 "done": "",
-"from": 5,
+"from": 4,
 "goal": "서쪽 오두막에서 세라 구하기",
 "grade": 0,
 "id": "c1c",

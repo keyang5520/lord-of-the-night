@@ -433,6 +433,34 @@ func _second_night() -> void:
 		t.buildings.append({"uid": 9940 + i, "id": "hovel", "pos": Vector2i(8 + i * 2, 8), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	ids = op.tick().map(func(s: Dictionary) -> String: return String(s.id))
 	_check(ids.has("p_beds") and op.is_done("p_beds"), "미뤄 둔 동안에도 침대를 채우면 누울 자리가 끝남 %s" % [ids])
+	# 「이빨을 벼릴 곳」: 첫 전리품의 벽돌을 연구 (피 항아리)에 써도 대장간을 놓을 수 있음 (모자란 판자 · 벽돌을 한 번만 채움)
+	var smithy_cost: Dictionary = t.build_cost("smithy")
+	t.gain("gold", int(smithy_cost.get("gold", 0)))
+	t.pay({"brick": mini(4, t.amount_of("brick"))})
+	_check(String(op.current(false).id) != "p_smithy" and not op.notes.has(OpeningQuest.SMITHY_STOCK_NOTE), "대장간 차례 전에는 자재를 안 채움 (%s)" % op.current(false).id)
+	op.done.assign(OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id)).filter(func(id: String) -> bool: return OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id)).find(id) < op.number("p_smithy") - 1 and id != "p_beds"))
+	op.take_messages()
+	_check(String(op.current(false).id) == "p_smithy" and not t.can_pay(smithy_cost), "벽돌을 쓴 채 대장간 차례: 값이 모자람 (벽돌 %d / %d)" % [t.amount_of("brick"), int(smithy_cost.get("brick", 0))])
+	op.tick()
+	_check(t.can_pay(smithy_cost) and t.amount_of("brick") == int(smithy_cost.get("brick", 0)) and op.take_messages().has(OpeningQuest.SMITHY_STOCK_LINE), "대장간 차례가 되면 모자란 자재를 값까지 채움 (판자 %d · 벽돌 %d)" % [t.amount_of("plank"), t.amount_of("brick")])
+	t.pay({"brick": 1})
+	op.tick()
+	_check(not t.can_pay(smithy_cost) and _reload(run).opening.notes.has(OpeningQuest.SMITHY_STOCK_NOTE), "한 번만 채움 (저장에도 남음)")
+	# 「뿌릴 땅」 · 「송곳니 목걸이」: 노는 사람이 없으면 줄 끝에 일하는 사람을 빼 오라는 말 (있으면 안 붙음)
+	var all_ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
+	var jobs: Array = t.book.people.map(func(p: Dictionary) -> String: return String(p.job))
+	var done_before: Array = op.done.duplicate()
+	for hand: String in OpeningQuest.HAND_STEPS:
+		op.done.assign(all_ids.filter(func(id: String) -> bool: return id != hand))
+		for p: Dictionary in t.book.people:
+			p["job"] = "idle"
+		var free_line: String = op.line(false)
+		for p: Dictionary in t.book.people:
+			p["job"] = "logger"
+		_check(String(op.current(false).id) == hand and t.idle_people().is_empty() and op.line(false).ends_with(OpeningQuest.NO_HAND_HINT) and not free_line.contains(OpeningQuest.NO_HAND_HINT), "%s: 노는 사람이 없을 때만 빼 오라는 말 (%s / %s)" % [hand, op.line(false), free_line])
+	for i in jobs.size():
+		t.book.people[i]["job"] = jobs[i]
+	op.done.assign(done_before)
 	op.done.erase("p_beds")
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) < 9940 or int(b.uid) >= 9940 + need)
 	for s: Dictionary in OpeningQuest.steps():

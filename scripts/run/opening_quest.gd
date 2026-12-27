@@ -44,11 +44,21 @@ const NOT_READY_COOK_LINE: String = "서장 · 숲의 주인은 내일 — 낮�
 const NOT_READY_COOK_MORE_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 식당 요리사 칸에 한 명을 앉히고 %s 갖추세요 (지금은 성으로 귀환)"
 ## 낮 「따뜻한 한 끼」: 식당을 이미 놓았으면 할 일 줄의 끝 조건은 요리사만
 const COOK_GOAL: String = "식당 요리사 칸에 1명 앉히기 (노는 사람이 없으면 벌목장에서 빼기)"
+## 「뿌릴 땅」 · 「송곳니 목걸이」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
+const HAND_STEPS: Dictionary = {"p_field": "farm", "p_necklace": "smithy"}
+const NO_HAND_HINT: String = " (노는 사람이 없으면 벌목장에서 빼기)"
 ## 「누울 자리」 (p_beds): 모두 재우고도 남겨야 하는 빈 침대 수 (아침에 오는 사람은 빈 침대만큼만 들어옴, GateLogic.morning_plan)
 const SPARE_BEDS: int = 1
 const BEDS_STEP: String = "p_beds"
 ## 「누울 자리」 할 일 줄 끝에 붙는 지금 수: 지은 집 + 짓는 집의 침대 / 필요한 침대
 const BEDS_COUNT: String = " (침대 %d/%d)"
+## 「이빨을 벼릴 곳」 (p_smithy): 새 이야기에서 이 단계가 차례가 됐는데 대장간 값의 이 재료가 모자라면 그 값까지 한 번만 채워 줌.
+## 첫 전리품의 판자 · 벽돌이 대장간 값과 딱 같아, 그사이 연구에 하나만 써도 벽돌 가마 (연구 둘 뒤)가 설 때까지 서장이 멈췄음
+const SMITHY_STEP: String = "p_smithy"
+const SMITHY_BUILDING: String = "smithy"
+const SMITHY_STOCK: Array[String] = ["plank", "brick"]
+const SMITHY_STOCK_NOTE: String = "smithy_stock"
+const SMITHY_STOCK_LINE: String = "세바스: 「대장간 자재는 따로 챙겨 두었습니다.」"
 
 ## 새 이야기 (C-228)의 27단계 표를 쓰나: RunState.oath_story가 맞춤
 const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
@@ -211,6 +221,17 @@ func _placed(building: String) -> bool:
 	return run != null and run.territory != null and not _first_building(building).is_empty()
 
 
+## 이 건물 칸에 앉은 사람이 없고 (아직 안 놓았어도) 노는 영지민도 없나: 일하는 사람을 빼 와야 하는 때
+func _no_hand(building: String) -> bool:
+	var run: RunState = _r()
+	if run == null or run.territory == null:
+		return false
+	var t: TerritoryLogic = run.territory
+	if t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == building and not t.book.sent_to(int(b.uid)).is_empty()):
+		return false
+	return t.idle_people().is_empty()
+
+
 ## 식당은 놓았는데 요리사 칸이 비어 「따뜻한 한 끼」가 안 끝났나
 func _cook_missing() -> bool:
 	return not done.has(COOK_STEP) and _placed(String(READY_BUILDINGS[COOK_STEP]))
@@ -244,6 +265,8 @@ func line(night: bool) -> String:
 		goal = COOK_GOAL
 	elif String(s.id) == BEDS_STEP and _r() != null and _r().territory != null:
 		goal += BEDS_COUNT % [_beds_planned(_r().territory), _beds_needed(_r().territory)]
+	elif HAND_STEPS.has(String(s.id)) and _no_hand(String(HAND_STEPS[String(s.id)])):
+		goal += NO_HAND_HINT
 	return "서장 %d/%d · %s — %s" % [number(String(s.id)), steps().size(), String(s.title), goal]
 
 
@@ -275,7 +298,31 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 		finished.append(s)
 		if RETURN_STEPS.has(String(s.id)):  # 귀환은 그 밤의 끝: 다음 밤의 「출발」까지 이어서 끝내지 않음
 			break
+	if not night:
+		_stock_smithy()
 	return finished
+
+
+## 낮에 「이빨을 벼릴 곳」이 차례가 됐고 대장간을 아직 안 놓았으면, 모자란 판자 · 벽돌을 대장간 값까지 한 번만 채움 (상한까지만)
+func _stock_smithy() -> void:
+	var run: RunState = _r()
+	if not oath or notes.has(SMITHY_STOCK_NOTE) or run == null or run.territory == null:
+		return
+	if String(current(false).get("id", "")) != SMITHY_STEP or _placed(SMITHY_BUILDING):
+		return
+	notes[SMITHY_STOCK_NOTE] = true
+	var t: TerritoryLogic = run.territory
+	var cost: Dictionary = t.build_cost(SMITHY_BUILDING)
+	var given: bool = false
+	for key: String in SMITHY_STOCK:
+		var n: int = int(cost.get(key, 0)) - t.amount_of(key)
+		if Logistics.STORED.has(key):
+			n = mini(n, t.logistics.room(key))
+		if n > 0:
+			t.gain(key, n)
+			given = true
+	if given:
+		messages.append(SMITHY_STOCK_LINE)
 
 
 ## 옛 저장 (C-204 전)의 영주 집 앞 브람 → 바로 정식 동료. C-139 손님방 저장은 동료 목록에도 넣음

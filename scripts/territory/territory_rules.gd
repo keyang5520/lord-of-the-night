@@ -401,8 +401,6 @@ extends Resource
 @export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 5, 10])
 @export var meal_kin: int = 5
 @export var meal_ghoul: int = 1
-## 영주가 굶으면 그날 밤 최대 HP −15%
-@export var lord_hunger_hp_pct: int = 15
 ## 영주 굶주림 단계 (C-032): 연속 굶은 날 1 · 2 · 3↑ → 그 밤 최대 HP −15 · −30 · −45%. 2일째부터 「목마른 영주」(눈빛 의심 ×2)
 @export var lord_hunger_steps: PackedInt32Array = PackedInt32Array([15, 30, 45])
 ## 참지 못한 밤 (사흘째 굶을 날 낮): 이 시각에 · [참는다] 의심 +5 (그 밤 −45%) / [문다] 피 +10 · 의심 +20 · 표적 피로 +40 · 표적과 가족 기분 −15 (5일)

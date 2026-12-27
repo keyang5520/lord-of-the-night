@@ -171,7 +171,7 @@ func _refresh() -> void:
 			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else " — 푹 잤습니다: 이 밤 최대 HP +%d%%" % -_run.meal_penalty if _run.meal_penalty < 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
 		else:
 			_label("영주 식사 (18:00): 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
-				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run._territory_rules().lord_hunger_hp_pct if hungry else "",
+				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run.territory.next_hunger_pct() if hungry else "",
 				" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
 
 	var items: PackedStringArray = []

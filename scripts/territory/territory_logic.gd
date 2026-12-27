@@ -4768,7 +4768,19 @@ func lord_meal_result(fed: bool) -> int:
 	lord_hunger_days += 1
 	if int(hunger_event.get("day", -1)) == day and String(hunger_event.get("choice", "")) == "resist":
 		return rules.lord_hunger_steps[-1]
-	return rules.lord_hunger_steps[mini(lord_hunger_days, rules.lord_hunger_steps.size()) - 1]
+	return hunger_pct()
+
+
+## 연속 굶은 날 → 그 밤 영주 최대 HP −% (굶주림 단계 C-032, 안 굶었으면 0). 새벽 소식 글이 씀
+func hunger_pct(days: int = lord_hunger_days) -> int:
+	if days <= 0:
+		return 0
+	return rules.lord_hunger_steps[mini(days, rules.lord_hunger_steps.size()) - 1]
+
+
+## 오늘 해 질 녘에 굶으면 붙을 −% (출정 준비 글이 씀). 사냥을 꺼 두면 0 (C-037)
+func next_hunger_pct() -> int:
+	return hunger_pct(lord_hunger_days + 1) if RunState.hunt_on else 0
 
 
 ## C-027 1일 낮 장면 (처음 3일 잠금을 쓰는 새 게임의 1일만): 10:00 노숙자 「지붕」 → 집이 생기면 기분 +5, 14:00 늦은 지원자
