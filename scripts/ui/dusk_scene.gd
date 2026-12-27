@@ -231,7 +231,7 @@ func _carry_row() -> void:
 	var cap: int = _run.carry_cap()
 	var max_blood: int = DarkBattleLogic.load_rules().blood_max
 	var pick: int = mini(_run.carry_pick, cap)
-	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 남은 것은 창고로 (쫓겨 돌아오면 잃음)", 14, Color(1.0, 0.75, 0.75))
+	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼까지만 창고로 (쫓겨 돌아오면 잃음)", 14, Color(1.0, 0.75, 0.75))
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
 	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)):

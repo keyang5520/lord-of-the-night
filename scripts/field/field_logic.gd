@@ -522,7 +522,8 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 		return
 	if witch != null:  # 마녀 의뢰: 사냥 · 정예 (C-016)
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
-	_add_loot("blood", logic.get_blood_to_storage())
+	if NightMapLogic.blood_on(rules):  # C-321
+		_add_loot("blood", logic.get_blood_to_storage())
 	_add_loot("gold", logic.get_reward_gold())
 	for entry in logic.get_reward_items():
 		var parts: PackedStringArray = entry.rsplit(" ", true, 1)

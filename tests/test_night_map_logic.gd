@@ -16,6 +16,8 @@ var _failures: int = 0
 func _init() -> void:
 	NightMapLogic.abilities_override = true  # 옛 지도 능력 검사는 스위치를 켠 채 그대로 (C-205: 기본은 꺼 둠 → _test_abilities_off)
 	_run("지도 능력을 꺼 둠 (C-205, 기본값): 안 보이고 안 걸림 · 켜면 예전 그대로", _test_abilities_off)
+	_run("밤 피 없음 (C-321, 기본값): 전투 · 나그네 · 글 이벤트에서 영지 피가 안 들어옴 · 내는 피는 영지 피에서", _test_night_blood_off)
+	NightMapLogic.blood_override = true  # 아래 옛 피 검사는 스위치를 켠 채 그대로
 	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 전투 기준의 밤 지도 규칙 (즉결 · 패배 = 게임 오버). 새 전투와 밤 지도는 tests/test_dark_night.gd (C-203 단계 2)
 	_run("밤의 땅 (C-117 · C-175): 영지 4곳 · 줄기 · 가지 · 잔가지 · 띠 4 · 거점 16 · 닿는 곳 8", _test_map)
 	_run("시계: 행동할 때만 · 첫 밤 22:00", _test_clock)
@@ -2017,6 +2019,43 @@ func _test_danger() -> void:
 	_check(weak_party.danger(pack) > strong_party.danger(pack), "영주 혼자면 늑대 셋이 더 위험 (해골 %d > %d)" % [weak_party.danger(pack), strong_party.danger(pack)])
 	strong_party.party_power = 1.0
 	_check(strong_party.danger(pack) == NightMapLogic.DANGER_LEVEL, "RunState가 넣은 파티 전투력을 씀 (아주 약하면 위험)")
+
+
+func _test_night_blood_off() -> void:
+	_check(not NightMapLogic.blood_on() and not (load("res://data/field/rules.tres") as FieldRules).night_blood, "기본값: night_blood = false")
+	var event_pin := func(kind: String, event: String) -> Dictionary:
+		return {"w_t1": {"kind": kind, "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": event, "done": false}}
+	# 전투
+	var fight: NightMapLogic = _night(6)
+	fight.pins = {"w_t1": _pin("beast", "w_t1", ["wolf|wolf"])}
+	var asks: Array[Dictionary] = []
+	fight.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+	_check(fight.pin_blood(fight.pins.w_t1) == 0 and not fight.pin_tooltip("w_t1").contains("피 조금") and fight.pin_tooltip("w_t1").contains("보상: 고기"), "핀 미리보기에 피가 없음 · 다른 보상은 그대로")
+	fight.move_to("w_t1")
+	_check(asks.size() == 1 and is_equal_approx(float(asks[0].blood_mult), 0.0) and float(asks[0].gold_mult) > 0.0, "전투 요청: 피 ×0 (결과 창에도 안 보임) · 금화는 그대로")
+	# 나그네
+	var night: NightMapLogic = _night(6)
+	night.pins = event_pin.call("traveler", "traveler")
+	night.move_to("w_t1")
+	night.act("choice:0")
+	_check(not night.loot.has("blood") and night.suspicion == 8 and night.drank_traveler and bool(night.pin_at("w_t1").is_empty()), "나그네를 마셔도 영지 피는 없음 · 의심은 그대로 · 칸은 끝")
+	# 교회 순찰대: 매혹 값은 영지 피에서
+	var patrol: NightMapLogic = _night(6)
+	patrol.pins = event_pin.call("event", "church_patrol")
+	patrol.blood_pool = 4
+	patrol.move_to("w_t1")
+	_check(not patrol.pin_options()[2].enabled and String(patrol.pin_options()[2].reason) == "영지 피 5 필요", "영지 피 4: 매혹으로 못 돌려보냄")
+	patrol.blood_pool = 5
+	_check(patrol.pin_options()[2].enabled, "영지 피 5: 고를 수 있음")
+	patrol.act("choice:2")
+	_check(patrol.blood_left() == 0 and patrol.blood_spent == 5 and not patrol.loot.has("blood"), "매혹: 영지 피 5를 냄")
+	NightMapLogic.blood_override = true
+	var on: NightMapLogic = _night(6)
+	on.pins = event_pin.call("traveler", "traveler")
+	on.move_to("w_t1")
+	on.act("choice:0")
+	_check(int(on.loot.get("blood", 0)) == 15, "스위치를 켜면 예전 그대로 (+15)")
+	NightMapLogic.blood_override = null
 
 
 func _test_events() -> void:

@@ -329,7 +329,7 @@ func _second_night() -> void:
 		_check(r[0] == 20 and r[2] == 20 and r[3] == 20, "송곳니 %s: %d / 20판 · 한 판 %.1f초 · 구름이 걷힌 판 %d" % [policy[0], r[0], r[1], r[2]])
 	var blood: int = int(night.loot.get("blood", 0))
 	_win(night, run)
-	_check(run.opening.is_done("p_fang") and int(night.loot.get("blood", 0)) >= blood + NightMapLogic.FANG_BLOOD, "이기면 피 %d 더 (%d → %d)" % [NightMapLogic.FANG_BLOOD, blood, int(night.loot.get("blood", 0))])
+	_check(run.opening.is_done("p_fang") and blood == 0 and int(night.loot.get("blood", 0)) == 0, "송곳니까지 이겨도 이 밤에 번 영지 피는 0 (C-321)")
 	_side_path(run, night, asks)
 	run.opening.tick({"returned": true, "night": night})
 	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)

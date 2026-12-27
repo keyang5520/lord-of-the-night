@@ -4894,7 +4894,9 @@ func _test_c050() -> void:
 	night.stage = 2
 	night.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	night.move_to("w_t1")
+	NightMapLogic.blood_override = true  # 옛 밤 피 (C-321로 꺼 둠)
 	night.act("choice:0")
+	NightMapLogic.blood_override = null
 	_check(int(night.loot.get("blood", 0)) == 25, "2단계 나그네 피 +25")
 	_check(night.suspicion == 8, "소각로가 없으면 내일 의심 +8")
 	for want: Array in [[3, 0, 5], [4, 0, 4], [5, 0, 3], [5, 1, 2]]:  # 소각로 1 · 2 · 3레벨 · 「조금만」은 그대로 (C-201)

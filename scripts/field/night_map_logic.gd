@@ -780,6 +780,17 @@ static func abilities_on(p_rules: FieldRules = null) -> bool:
 	return r != null and r.map_abilities_on
 
 
+## 밤에 영지 피를 벌어 오나 (C-321, rules.tres night_blood). blood_override: 테스트가 스위치를 고정할 때 (null = 규칙 그대로)
+static var blood_override: Variant = null
+
+
+static func blood_on(p_rules: FieldRules = null) -> bool:
+	if blood_override != null:
+		return bool(blood_override)
+	var r: FieldRules = p_rules if p_rules != null else load("res://data/field/rules.tres") as FieldRules
+	return r != null and r.night_blood
+
+
 func map_on() -> bool:
 	return abilities_on(rules)
 
@@ -1199,7 +1210,7 @@ func _party_power() -> float:
 
 ## 피 냄새로 본 이 핀의 피 양 (남은 전투 적의 피 합). 전투 핀이 아니면 0
 func pin_blood(pin: Dictionary) -> int:
-	if not is_battle_pin(pin):
+	if not is_battle_pin(pin) or not blood_on(rules):
 		return 0
 	var battle_rules: BattleRules = load("res://data/battle/rules.tres")
 	var total: int = 0
@@ -1311,7 +1322,9 @@ func pin_tooltip(site_id: String) -> String:
 			lines.append("열림 — 아무 밤에나 도전 (도착하면 바로 전투)")
 		elif is_battle_pin(pin):
 			lines.append("싸우지 않고 이길 수 있는 약한 무리" if can_instant(pin) else "도착하면 바로 전투")
-		lines.append("보상: " + _reward_hint(pin))
+		var hint: String = _reward_hint(pin)
+		if hint != "":
+			lines.append("보상: " + hint)
 		if not pin_magic(site_id).is_empty():
 			lines.append(magic_line(site_id))
 		if bool(pin.get("scented", false)) and pin_blood(pin) > 0:
@@ -1405,6 +1418,8 @@ func site_rule_note(site_id: String) -> String:
 	if bool(s.get("road", false)):
 		return "큰길 — 싸우면 내일 의심 +%d · 금화 ×%s" % [rules.road_suspicion, str(rules.road_gold_mult)]
 	if s.has("depth"):
+		if not blood_on(rules):
+			return "지하 %d층 (한 층씩만 오르내림)" % int(s.depth)
 		return "지하 %d층 — 피 ×%s (한 층씩만 오르내림)" % [int(s.depth), str(snappedf(pow(rules.depth_blood_mult, int(s.depth) - 1), 0.01))]
 	if bool(s.get("dwarf", false)):
 		return "드워프 칸 — 싸우면 경보 +1 (지금 %d/%d)" % [alarm, rules.alarm_max]
@@ -3551,7 +3566,7 @@ func pin_options() -> Array[Dictionary]:
 		return options
 	if pin.kind == "convoy" and bool(pin.get("freed", false)):  # 경비를 쓰러뜨린 호송대
 		options.append(_option("free", "풀어 준다 (내일 영지민 +%d)" % rules.convoy_residents))
-		options.append(_option("drink", "피를 마신다 (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion]))
+		options.append(_option("drink", "피를 마신다 (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion] if blood_on(rules) else "피를 마신다 (내일 의심 +%d)" % rules.convoy_suspicion))
 		return options
 	var lock: String = strong_lock_reason(site) if String(pin.kind) in ["boss", "core"] else ""  # 강한 몹 · 핵심부 (C-119)
 	if lock != "":
@@ -3632,7 +3647,10 @@ func pin_options() -> Array[Dictionary]:
 				var label: String = String(c.text) + (" (+%d분)" % int(c.minutes) if int(c.minutes) > 0 else "")
 				var reason: String = ""
 				var blood_cost: int = -staged((c.effects as Dictionary).get("blood", 0))
-				if blood_cost > 0 and int(loot.get("blood", 0)) < blood_cost:
+				if blood_cost > 0 and not blood_on(rules):  # 밤에 모은 피가 없으니 영지 피로 냄 (C-321)
+					if blood_left() < blood_cost:
+						reason = "영지 피 %d 필요" % blood_cost
+				elif blood_cost > 0 and int(loot.get("blood", 0)) < blood_cost:
 					reason = "오늘 밤 모은 피가 %d 모자람" % (blood_cost - int(loot.get("blood", 0)))
 				var choice: Dictionary = {"id": "choice:%d" % i, "label": label, "enabled": reason == "", "reason": reason}
 				if ev.must_choose and not (c.effects as Dictionary).has("battle") and int(c.minutes) == longest and minutes + longest + home_minutes() > night_length:  # C-310: 못 피하니 미리 알림 (가장 오래 걸리는 「숨는다」)
@@ -4056,7 +4074,7 @@ func act(option: String) -> String:
 	elif option == "drink":
 		_add_loot("blood", rules.convoy_blood)
 		suspicion += rules.convoy_suspicion
-		text = "…호송대가 짊어지고 가던 짐이 가벼워졌다. (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion]
+		text = "…호송대가 짊어지고 가던 짐이 가벼워졌다. " + ("(피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion] if blood_on(rules) else "(내일 의심 +%d)" % rules.convoy_suspicion)
 		_finish_pin(pin)
 	elif option == "spring":
 		party_heal_pct += rules.spring_heal_pct
@@ -4391,8 +4409,12 @@ func _choose(pin: Dictionary, i: int) -> String:
 	var parts: PackedStringArray = []
 	var paid: bool = false  # 피 + · 금화 + · 영지민 · 포로를 줬나 → 이 칸은 끝 (C-306)
 	if fx.has("blood"):
-		_add_loot("blood", staged(fx.blood))
-		parts.append("피 %+d" % staged(fx.blood))
+		if blood_on(rules):
+			_add_loot("blood", staged(fx.blood))
+			parts.append("피 %+d" % staged(fx.blood))
+		elif staged(fx.blood) < 0:  # 피를 내는 선택: 영지 피에서 (C-321)
+			_pay_blood(-staged(fx.blood))
+			parts.append("영지 피 %d" % staged(fx.blood))
 		paid = paid or staged(fx.blood) > 0
 		if pin.kind == "traveler" and staged(fx.blood) > 0:
 			drank_traveler = true
@@ -4611,7 +4633,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		"witnesses": witness_count(site, pin),  # 목격자 (C-127)
 		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest") or pin.has("oath_rescue"), "oath_rescue": String(pin.get("oath_rescue", "")), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"gold_mult": (rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
-		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
+		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult if blood_on(rules) else 0.0,  # 남 지하 층 (C-097) · 밤 피 없음 (C-321)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
 	var kind_switch: String = dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-203 10-3)
@@ -4875,7 +4897,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				if pin.kind == "boss" and site_realm(at) == "west" and site_role(at) == "elite":
 					if oath_story:  # 새 이야기 (C-228 단계 4): 설계도 대신 피 6 · 은빛 인장 이야기
 						_add_loot("blood", FANG_BLOOD)
-						message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」 (피 +%d)" % FANG_BLOOD)
+						message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % FANG_BLOOD if blood_on(rules) else ""))
 					else:
 						_blueprint("bat_nest")
 				if pin.kind == "boss" and site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
@@ -5182,6 +5204,8 @@ func is_warning() -> bool:
 # ── 작은 도우미 ─────────────────────────────────────────
 
 func _add_loot(item: String, amount: int) -> void:
+	if item == "blood" and not blood_on(rules):  # 밤에는 영지 피를 벌어 오지 않음 (C-321)
+		return
 	if amount != 0:
 		loot[item] = int(loot.get(item, 0)) + amount
 		var here: Dictionary = pins.get(site, {})
@@ -5282,7 +5306,15 @@ func _group_text(ids: Array[String]) -> String:
 	return ", ".join(parts)
 
 
+## 핀 보상 한 줄. 밤 피가 꺼져 있으면 (C-321) 「피 …」 조각을 뺌 ("" = 남는 보상 없음)
 func _reward_hint(pin: Dictionary) -> String:
+	var text: String = _reward_text(pin)
+	if blood_on(rules):
+		return text
+	return " · ".join(Array(text.split(" · ")).filter(func(part: String) -> bool: return part != "피" and not part.begins_with("피 ")))
+
+
+func _reward_text(pin: Dictionary) -> String:
 	match String(pin.kind):
 		"beast":
 			return "피 조금 · 고기 · 가죽"
@@ -5317,7 +5349,7 @@ func _reward_hint(pin: Dictionary) -> String:
 		"caravan":
 			return "금화 %d · 판자 %d (움직이는 핀 — 앞질러 기다리면 기습)" % [rules.caravan_gold, rules.caravan_goods]
 		"convoy":
-			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, rules.convoy_blood]
+			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, rules.convoy_blood] if blood_on(rules) else "영지민 %d" % rules.convoy_residents
 		"wolfpack":
 			return "고기 · 가죽 (늑대 넷)" + (" — 움직이는 핀: 서쪽에서 움직일 때마다 다가옴" if bool(pin.get("moving", false)) else "")
 		"baron":

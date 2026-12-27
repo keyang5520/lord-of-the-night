@@ -384,6 +384,8 @@ func progress_text() -> String:
 
 ## 이 밤 지금 지닌 피 · 출발 준비에서 고른 수 (기본값 = 지난 밤에 고른 수) · 이 밤 챙겼나
 var carried_blood: int = 0
+## 출발할 때 창고에서 꺼낸 피 (C-321): 귀환하면 이만큼까지만 창고로 돌아옴 (낚아채서 더 찬 몫은 그 밤에만 씀)
+var carried_taken: int = 0
 var carry_pick: int = 0
 var carried_tonight: bool = false
 
@@ -411,16 +413,20 @@ func _take_carry() -> void:
 		carry_pick = maxi(carry_pick, DarkBattleLogic.load_rules().prologue_carry)  # 서장 밤 (6-1): 출발 준비 없이 3을 챙긴 채 시작
 	carried_tonight = true
 	carried_blood = mini(carry_pick, carry_cap())
+	carried_taken = carried_blood
 	if carried_blood > 0:
 		_take_blood(carried_blood)
 
 
-## 귀환: 남은 지닌 피는 창고로. 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
+## 귀환: 남은 지닌 피는 창고로 (챙겨 간 만큼까지만, C-321). 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
 func _return_carry(routed: bool) -> int:
 	var back: int = 0 if routed else carried_blood
+	if not NightMapLogic.blood_on():
+		back = mini(back, carried_taken)
 	if back > 0:
 		_give_blood(back)
 	carried_blood = 0
+	carried_taken = 0
 	carried_tonight = false
 	return back
 
@@ -5405,7 +5411,7 @@ func to_dict() -> Dictionary:
 		"fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(), "stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(),
 		"stories": stories.to_dict(), "injury_eased": injury_eased.duplicate(), "wounds": wounds.duplicate(), "start_hp": start_hp.duplicate(), "hunter_list": hunter_list.duplicate(true), "party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "duty_applied": duty_applied, "party_bram_set": party_bram_set, "oath_told": oath_told, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq, "injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "rescue_done": rescue_done.duplicate(), "site_wins": site_wins.duplicate(), "site_visits": site_visits.duplicate(),
 		"prologue": prologue, "quiet_day": quiet_day,
-		"carried_blood": carried_blood, "carry_pick": carry_pick, "carried_tonight": carried_tonight,
+		"carried_blood": carried_blood, "carried_taken": carried_taken, "carry_pick": carry_pick, "carried_tonight": carried_tonight,
 		"last_night": last_night.duplicate(true), "dawn_pending": dawn_pending, "day_view": day_view.duplicate(true), "reward_pending": reward_pending, "region": region, "deploy_site": deploy_site, "lord_row": lord_row, "thirst_gauge": thirst_gauge, "portal_pick": portal_pick, "realm_rage": realm_rage.duplicate(), "counter": counter.duplicate(), "envoys": envoys.duplicate(), "act_over": act_over, "suspicion_warned": suspicion_warned, "dwarf_favor": dwarf_favor, "favor_quest_day": favor_quest_day, "favor_rewards": favor_rewards.duplicate(), "siege": siege.duplicate(), "baron_flag": baron_flag.duplicate(), "opening": opening.to_dict(), "opening_spoils": opening_spoils, "quests": quests.to_dict(), "quest_spoil_now": quest_spoil_now.duplicate(), "influence_warned": influence_warned, "tribute_day": tribute_day,
 		"night_done": night_done, "departed": departed,
 		"gear": gear.duplicate(true),
@@ -5506,6 +5512,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.lord_row = String(d.get("lord_row", "front"))
 	run.thirst_gauge = float(d.get("thirst_gauge", 0.0))
 	run.carried_blood = int(d.get("carried_blood", 0))  # 지닌 피 (C-203 8-8): 밤 중단 저장에
+	run.carried_taken = int(d.get("carried_taken", run.carried_blood))  # 옛 저장 (C-321 전): 지금 지닌 만큼 돌려받음
 	run.carry_pick = int(d.get("carry_pick", 0))
 	run.carried_tonight = bool(d.get("carried_tonight", false))
 	run.portal_pick = String(d.get("portal_pick", ""))

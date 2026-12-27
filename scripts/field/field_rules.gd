@@ -419,6 +419,8 @@ extends Resource
 ## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
 @export var map_ability_cards: PackedStringArray = PackedStringArray(["blood_hound", "bat_swarm", "shadow_back", "night_march"])
 @export var map_ability_buildings: PackedStringArray = PackedStringArray(["bat_nest"])
+## 밤에 나가서 영지 피를 벌어 오나 (C-321): false = 전투 · 나그네 · 글 이벤트 · 숨은 자리에서 영지 피가 안 들어옴 (지닌 피는 챙겨 간 만큼까지만 돌아옴). true면 예전 그대로
+@export var night_blood: bool = false
 @export var shadow_uses: int = 2
 @export var blood_return_uses: int = 1
 @export var scent_uses: int = 1

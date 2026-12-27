@@ -1204,7 +1204,7 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 	if logic.get_reward_exp() > 0:
 		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
 	if logic.is_clean():
-		lines.append("뒤탈 없는 사냥 — 피 +%d%%" % roundi(logic.dark.clean_blood_bonus * 100))
+		lines.append("뒤탈 없는 사냥" + (" — 피 +%d%%" % roundi(logic.dark.clean_blood_bonus * 100) if logic.get_blood_to_storage() > 0 else ""))
 	var subdued: Array = logic.get_subdued_enemies().map(func(u: BattleUnit) -> String: return u.get_display_name())
 	if not subdued.is_empty():
 		lines.append("제압: %s (포로로 성 지하 감옥에, 전리품 없음)" % ", ".join(PackedStringArray(subdued)))
@@ -1564,7 +1564,7 @@ func _show_result() -> void:
 		["다친 동료", "%d명" % _logic.get_injured_companions().size()],
 		["남은 지닌 피", "%d" % _logic.carried_blood],
 		["영주 HP", "%d / %d" % [_logic.get_lord().hp, _logic.get_lord().data.max_hp] if _logic.get_lord() != null else "-"],
-		["전리품", "피 %d · 금화 %d · 경험치 %d%s" % [_logic.get_blood_to_storage(), _logic.get_reward_gold(), _logic.get_reward_exp(), " (뒤탈 없는 사냥: 피 +%d%%)" % roundi(_logic.dark.clean_blood_bonus * 100) if _logic.is_clean() else ""]],
+		["전리품", "%s금화 %d · 경험치 %d%s" % ["피 %d · " % _logic.get_blood_to_storage() if _logic.get_blood_to_storage() > 0 else "", _logic.get_reward_gold(), _logic.get_reward_exp(), " (뒤탈 없는 사냥: 피 +%d%%)" % roundi(_logic.dark.clean_blood_bonus * 100) if _logic.is_clean() and _logic.get_blood_to_storage() > 0 else ""]],
 	]
 	if _logic.extra_minutes > 0:
 		rows.append(["밤 시간", "+%d분 (철수)" % _logic.extra_minutes])

@@ -161,7 +161,17 @@ func _test_carry() -> void:
 	var left: int = run.carried_blood
 	var before: int = stored.call()
 	var back: int = run._return_carry(false)
-	_check(back == left and stored.call() == before + left and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d은 창고로" % left)
+	_check(back == mini(left, 6) and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d 가운데 챙겨 간 6까지만 창고로 (%d, C-321)" % [left, back])
+	run.carry_pick = 3
+	run._take_carry()
+	run.carried_blood = 9  # 낚아채서 더 참
+	var again: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(again.carried_taken == 3 and again._return_carry(false) == 3, "챙겨 간 양이 저장에 들어감: 9를 지녀도 3만 돌아옴")
+	var old_save: Dictionary = run.to_dict()
+	old_save.erase("carried_taken")
+	_check(RunState.from_dict(run.plan, old_save)._return_carry(false) == 9, "옛 밤 중단 저장: 지닌 만큼 다 돌아옴")
+	run.carried_blood = 1  # 스킬에 씀
+	_check(run._return_carry(false) == 1, "쓰고 남은 것이 적으면 남은 만큼만")
 	run.carry_pick = 6
 	run._take_carry()
 	var held: int = stored.call()
