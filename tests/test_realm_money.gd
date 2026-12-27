@@ -5,7 +5,12 @@ extends SceneTree
 var _fails: int = 0
 
 
-func _init() -> void:
+func _initialize() -> void:
+	_run.call_deferred()  # 오토로드 (GameState)가 뜬 뒤에
+
+
+func _run() -> void:
+	_new_game()
 	_before()
 	_founding()
 	_daily()
@@ -105,6 +110,26 @@ func _short() -> void:
 	s.wages.pending = true
 	s.wages.settle("squeeze")
 	_check(s.wages.empire_debt == 0 and s.wages.total_debt() == 0 and s.gold == 2, "피의 압박: 품삯만 없어지고 세금은 냄")
+
+
+## 실제 「새 게임 시작」 길 (GameState.start_new_run)에서도 영지 살림이 켜지는가 · 꺼진 채 저장된 런은 불러올 때 바로잡는가
+func _new_game() -> void:
+	print("[새 게임 시작]")
+	var gs: Node = root.get_node("GameState")
+	gs.start_new_run(gs.FIELD_PLAN, true)
+	var run: RunState = gs.run
+	_check(run.oath_story and run.territory.realm_money, "새 이야기: 영지 살림이 켜짐")
+	_check(run.territory.audit.taste != AuditLogic.TASTES[AuditLogic.TASTES.size() - 1], "새 이야기: 감찰 취향에 「세금」이 없음 (%s)" % run.territory.audit.taste)
+	_check(run.territory.wood == run.territory.rules.oath_start_wood, "새 이야기: 시작 나무 %d" % run.territory.wood)
+	run.territory.realm_money = false  # 고치기 전의 저장
+	var back: RunState = RunState.from_dict(run.plan, run.to_dict())
+	_check(back.oath_story and back.territory.realm_money, "꺼진 채 저장된 새 이야기: 불러오면 켜짐")
+	gs.start_new_run(gs.FIELD_PLAN, false)
+	_check(not gs.run.oath_story and not gs.run.territory.realm_money, "옛 새 게임: 꺼진 그대로")
+	var old: RunState = RunState.from_dict(gs.run.plan, gs.run.to_dict())
+	_check(not old.territory.realm_money, "옛 새 게임 저장: 꺼진 그대로")
+	gs.start_oath_trial()
+	_check(gs.run.oath_story and gs.run.territory.realm_money, "서약 시험판: 영지 살림이 켜짐")
 
 
 func _old_rules() -> void:

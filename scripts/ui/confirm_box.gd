@@ -2,6 +2,7 @@ class_name ConfirmBox
 extends CanvasLayer
 ## 공용 확인 창 (C-071, screens.md 「공용 확인 창」): 화면 가운데 네모 + 뒤는 살짝 어둡게.
 ## 큰 글씨 질문 한 줄 + 작은 글씨 결과 줄 0~3개 + [예] [아니오]. Enter = 예 · Esc = 아니오 · 창 밖 클릭 = 아니오.
+## 버튼으로만 닫히는 창 (opts locked): Esc · 창 밖 클릭은 먹기만 하고 아무 일도 없음 (18:00 「사냥을 나가실 시간」).
 ## 웹으로 치면 어디서나 부르는 공용 confirm() 모달 컴포넌트. 한 번에 하나만 뜸.
 ##   ConfirmBox.ask("식당을 철거하시겠습니까?", ["나무 15를 돌려받습니다"], func(): ...)
 ## 떠 있는 동안 영지 시계는 멈춤 (territory_scene이 is_open()을 봄). 아래 화면 클릭 · 단축키는 막힘.
@@ -19,6 +20,8 @@ var no_button: Button
 var _on_yes: Callable
 var _on_no: Callable
 var _closed: bool = false
+## 버튼으로만 닫힘 (Esc · 창 밖 클릭은 먹기만). 다른 창이 밀어내면 아무것도 안 부르고 닫힘
+var _locked: bool = false
 ## 창을 띄운 화면: 화면이 바뀌면 (밤 지도 → 영지 …) 아무것도 안 하고 닫힘
 var _scene: Node = null
 ## 밝은 종이로 그릴까 (낮 영지 위에서만, C-216): 띄운 화면의 bright_windows()가 정함. 밤 · 시작 화면은 어두운 쪽
@@ -42,15 +45,16 @@ static func is_open() -> bool:
 
 
 ## 창을 띄움. opts: yes_text · no_text · yes_name · no_name · no_only (버튼 하나 = 「아니오」 자리, 글은 no_text) ·
-## extra (질문 아래 · 버튼 위에 붙일 Control 배열) · after (버튼 아래에 붙일 Control 배열) · width
+## extra (질문 아래 · 버튼 위에 붙일 Control 배열) · after (버튼 아래에 붙일 Control 배열) · width ·
+## locked (버튼으로만 닫힘: Esc · 창 밖 클릭은 아무 일 없음)
 static func ask(question: String, notes: Array = [], on_yes: Callable = Callable(), on_no: Callable = Callable(), opts: Dictionary = {}) -> ConfirmBox:
-	if is_open():
-		current.close(false)
+	close_any()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var c := ConfirmBox.new()
 	c.name = "ConfirmBox"
 	c._on_yes = on_yes
 	c._on_no = on_no
+	c._locked = bool(opts.get("locked", false))
 	c._bright = tree.current_scene != null and tree.current_scene.has_method("bright_windows") and bool(tree.current_scene.call("bright_windows"))
 	c._build(question, notes, opts)
 	c._scene = tree.current_scene
@@ -59,9 +63,13 @@ static func ask(question: String, notes: Array = [], on_yes: Callable = Callable
 	return c
 
 
+## 떠 있는 창을 밀어냄 (= 아니오). 버튼으로만 닫히는 창은 아무것도 안 부르고 닫힘
 static func close_any() -> void:
-	if is_open():
-		current.close(false)
+	if not is_open():
+		return
+	if current._locked:
+		current._on_no = Callable()
+	current.close(false)
 
 
 func _build(question: String, notes: Array, opts: Dictionary) -> void:
@@ -73,7 +81,7 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(func(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not _locked:
 			close(false))
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -172,6 +180,7 @@ func _input(event: InputEvent) -> void:
 			close(true)
 		elif event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
-			close(false)
+			if not _locked:
+				close(false)
 		elif event.is_pressed():
 			get_viewport().set_input_as_handled()

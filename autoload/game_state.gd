@@ -162,6 +162,7 @@ func start_oath_trial() -> void:
 	trial = true
 	run = RunState.new(load(FIELD_PLAN))
 	run.rng.randomize()
+	run.oath_story = true  # start() 앞에서: 영지 살림 (C-308) · 감찰 취향이 새 이야기 기준으로 잡힘
 	run.start()
 	OathTrial.to_first_night(run)
 	selected_encounter = null
@@ -178,9 +179,9 @@ func start_new_run(plan_path: String = FIELD_PLAN, story: bool = false) -> void:
 	trial = false
 	run = RunState.new(load(plan_path))
 	run.rng.randomize()
+	run.oath_story = story  # start() 앞에서: 영지 살림 (C-308) · 감찰 취향이 새 이야기 기준으로 잡힘
 	run.start()
 	if story and run.territory != null:
-		run.oath_story = true
 		run.territory.wood = run.territory.rules.oath_start_wood
 	selected_encounter = null
 	field = null

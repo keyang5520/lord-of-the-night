@@ -150,6 +150,12 @@ func _test_night() -> void:
 	_check(loaded != null and not loaded.shadow_ready and loaded.chain == 0 and not loaded.chain_hot, "불러오면 지도 능력 값은 무시 (꺼 둠, C-205)")
 	_check(loaded.site == night.site and loaded.pins.size() == night.pins.size() and loaded.minutes == night.minutes, "자리 · 핀 · 시계는 그대로")
 	_check(loaded.use_scout() == "" and loaded.story_pins.is_empty(), "능력은 안 걸림 · 사연 자리 값은 빈 채")
+	_check(not loaded.returned, "값이 없는 옛 저장 · 안 끝난 밤: 돌아온 표시 없음")
+	# 쫓겨 돌아온 밤 (영주 HP 0)을 저장하고 불러와도 끝난 밤으로 남음
+	night._rout()
+	var routed_night: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), rules)
+	_check(night.returned and routed_night.returned and routed_night.routed and routed_night.site == night.site, "쫓겨 돌아온 밤: 저장 → 불러오기 뒤에도 돌아온 채 (성 · 쫓김)")
+	_check(routed_night.movable_neighbors().is_empty(), "불러온 뒤 더 움직일 수 없음 (이 밤은 여기까지)")
 
 
 func _test_round_trip() -> void:

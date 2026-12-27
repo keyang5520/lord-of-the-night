@@ -187,8 +187,19 @@ func _run() -> void:
 			break
 	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and ConfirmBox.current.no_button.text == "출발한다" and not scene.can_skip_to_dawn(), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
 	await _snap("1_depart")
-	ConfirmBox.current._on_no = Callable()
+	var went: Array[int] = []  # 저절로 뜨는 창이라 Esc · 창 밖 클릭으로는 안 나감 (버튼만)
+	ConfirmBox.current._on_no = func() -> void: went.append(1)
+	var esc_key := InputEventKey.new()
+	esc_key.keycode = KEY_ESCAPE
+	esc_key.physical_keycode = KEY_ESCAPE
+	esc_key.pressed = true
+	root.push_input(esc_key)
+	await _click(Vector2(20, 20))
+	await _frames_n(2)
+	_check(ConfirmBox.is_open() and went.is_empty() and current_scene == scene, "1일 18:00: Esc · 창 밖 클릭으로는 안 나감 (버튼으로만)")
 	ConfirmBox.close_any()
+	await _frames_n(2)
+	_check(not ConfirmBox.is_open() and went.is_empty() and current_scene == scene, "다른 창이 밀어내도 출발하지 않음")
 	print("  해 질 녘 나무 %d · 빵 %d · 굶음 %d" % [t.wood, t.logistics.stock("food"), t.kitchen.missed])
 	Engine.time_scale = 1.0
 	scene._leave_by_gate(false)

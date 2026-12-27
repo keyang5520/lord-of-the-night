@@ -8,7 +8,9 @@ var _failures: int = 0
 
 func _init() -> void:
 	_rules()
+	_roof()
 	_night()
+	_late_first_night()
 	_second_night()
 	_prologue_levels()
 	_old_game()
@@ -46,6 +48,20 @@ func _join(run: RunState, named: String) -> void:
 
 func _reload(run: RunState) -> RunState:
 	return RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+
+
+## 「지붕 하나」 (p_hut)는 집을 놓아야 끝남: 앞 단계에서 지은 벌목장만으로는 안 끝남
+func _roof() -> void:
+	print("[지붕 하나]")
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 3
+	run.oath_story = true
+	run.start()
+	var t: TerritoryLogic = run.territory
+	t.buildings.append({"uid": 9921, "id": "lumber_yard", "pos": Vector2i(0, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	_check(run.opening._met("p_lumber", {}) and not run.opening._met("p_hut", {}), "벌목장만 있으면 「지붕 하나」는 안 끝남")
+	t.buildings.append({"uid": 9922, "id": "hovel", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	_check(run.opening._met("p_hut", {}), "움막을 놓으면 (공사 중이어도) 끝남")
 
 
 func _rules() -> void:
@@ -280,6 +296,52 @@ func _side_path(run: RunState, night: NightMapLogic, asks: Array) -> void:
 			_check(r[0] >= 17, "  %s: %d / 20판 · 한 판 %.1f초" % [group, r[0], r[1]])
 		_win(night, run)
 	_check(night.home_minutes() + night.minutes < night.night_length, "다 돌아도 해 뜨기 전에 돌아옴 (%s)" % night.clock_text())
+
+## 1일 밤을 못 끝내고 (바로 귀환) 맞은 2일 낮: 낮 단계 (식당 · 창고 · 농사)는 그대로 나아가고, 남은 1일 밤 단계는 2일 밤에 이어짐
+func _late_first_night() -> void:
+	print("[1일 밤을 못 끝낸 2일 낮]")
+	var run: RunState = _new_run()
+	var night: NightMapLogic = _night_of(run, [])
+	run.opening.tick({"returned": true, "night": night})
+	_check(run.opening.is_done("p_depart") and not run.opening.is_done("p_return1") and String(run.opening.current(false).id) == "p_wolves", "바로 귀환: 1일 밤 단계는 남음 (1일에는 그대로 늑대 줄)")
+	var t: TerritoryLogic = run.territory
+	t.day = 2
+	_check(String(run.opening.current(false).id) == "p_canteen" and run.opening.line(false).contains("따뜻한 한 끼"), "2일 낮: 식당부터 (%s)" % run.opening.line(false))
+	_check(String(run.opening.current(true).id) == "p_wolves", "밤 차례는 그대로 늑대")
+	var grain: int = t.logistics.stock("grain")
+	t.buildings.append({"uid": 9911, "id": "canteen", "pos": Vector2i(0, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	t.buildings.append({"uid": 9912, "id": "storehouse", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	t.book.people[0]["work_pref"] = 9911
+	t.book.people[0]["job_pref"] = "cook"
+	var ids: Array = run.opening.tick().map(func(s: Dictionary) -> String: return String(s.id))
+	_check(ids == ["p_canteen", "p_storage"] and t.logistics.stock("grain") > grain, "식당 · 창고 단계가 끝나고 보상도 받음 %s" % [ids])
+	_check(not run.field_flags.has(NightMapLogic.READY_FLAG), "송곳니 굴은 1일 밤 귀환 단계까지 끝내야 열림")
+	_check(String(run.opening.current(false).id) == "p_farm", "다음은 농사 연구 (%s)" % run.opening.current(false).id)
+	t.research.current = "farming"
+	run.opening.tick()
+	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK) and run.opening.number("p_wolves") == 7,
+		"낮 단계를 다 하면 줄은 남은 밤 단계 (%s)" % run.opening.line(false))
+	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_depart2"), "낮에는 밤 단계가 안 끝남")
+	var run2: RunState = _reload(run)
+	_check(String(run2.opening.current(false).id) == "p_wolves" and run2.opening.done == run.opening.done, "저장 · 불러와도 그대로")
+	var asks: Array = []
+	var night2: NightMapLogic = _night_of(run2, asks)
+	night2.recruited.connect(run2.on_rescued)
+	_check(String(run2.opening.current(true).id) == "p_wolves" and night2.fang_too_early() and String(night2.pin_at("w_t3").get("oath_rescue", "")) == "" and String(night2.pin_at("w_t4").get("oath_rescue", "")) == "h_brann",
+		"2일 밤: 늑대부터 이어짐 · 굴은 잠김 · 서 4칸에 브란")
+	for at: String in ["w_t1", "w_t2"]:
+		_go(night2, at)
+		_win(night2, run2)
+	night2.move_to("w_t3")
+	night2.act("search")
+	run2.opening.tick({"night": night2})
+	_go(night2, "w_t4")
+	_win(night2, run2)
+	_check(run2.opening.is_done("p_rescue") and run2.opening.is_done("p_howl") and String(run2.opening.current(true).id) == "p_return1", "순서대로 늑대 → 우두머리 → 발자국 → 브란 → 울음소리 (%s)" % run2.opening.current(true).id)
+	run2.opening.tick({"returned": true, "night": night2})
+	_check(run2.opening.is_done("p_return1") and not run2.opening.is_done("p_depart2") and run2.field_flags.has(NightMapLogic.READY_FLAG) and String(run2.opening.current(false).id) == "p_depart2",
+		"귀환 → 굴이 열리고, 다음 밤의 출발 단계는 아직 (%s)" % run2.opening.current(false).id)
+
 
 
 ## 2일 밤 (C-267 · C-320): 길목에서 브람 구출 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환

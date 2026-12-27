@@ -1747,7 +1747,7 @@ func _ask_depart() -> void:
 	_hud.close_popup()
 	if must_depart():
 		ConfirmBox.ask("해가 졌습니다. 사냥을 나가실 시간입니다.", ["세바스: 말을 준비해 두었습니다, 아가씨. 영지민들은 22:00까지 하던 일을 계속할 겁니다."], Callable(), _portal_go,
-			{"no_only": true, "no_text": "출발한다", "no_name": "DepartGo", "extra": [_portal_info()]})
+			{"no_only": true, "no_text": "출발한다", "no_name": "DepartGo", "locked": true, "extra": [_portal_info()]})
 		return
 	var quiet := Button.new()  # 오늘은 그만 묻기: 갈림길 · 「출정 가능 ›」로는 언제든 나감
 	quiet.name = "DepartQuiet"

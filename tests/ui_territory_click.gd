@@ -611,6 +611,8 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(28.5, 14.5)))
 	var built: Dictionary = scene._t.buildings[-1]
 	_check(built.id == "house" and built.days_left == 1 and (scene._prompt.text.contains("비용을 냈어요") or scene._prompt.text.contains("움막 짓기") or scene._prompt.text.contains("지붕 하나")), "빈 땅 클릭 → 오두막 주문, 비용은 바로 냄 (첫 집이면 1일 할 일 · 서장 「지붕 하나」 완료 문장이 먼저) (C-059: %s)" % scene._prompt.text)
+	scene._opening_check()  # 첫 집을 놓았으니 「지붕 하나」는 여기서 끝냄 (나중에 다른 검사 중간에 끼어들지 않게)
+	_check(scene._run.opening.is_done("p_hut"), "첫 집 주문 → 서장 「지붕 하나」 끝 (일터만 있을 땐 안 끝남)")
 	_check(not tabs.build_panel.visible, "놓은 뒤에도 카드 창은 접힌 채")
 	await _click(_cell(grid, Vector2(18.5, 18.5)), MOUSE_BUTTON_RIGHT)  # 짓기 도구 내려놓기
 	_check(not tabs.build_panel.visible, "오른쪽 클릭으로 그만 → 카드 창은 다시 안 열림")
@@ -2427,6 +2429,7 @@ func _check_current(picker: SeatPicker, mark: String, what: String, bond: bool =
 
 func _test_seat_picker(scene: Control) -> void:
 	print("[C-065 칸 「+」 → 옆에 영지민 목록]")
+	scene._opening_wait = 60.0  # 서장 완료 줄 (건축공이 앉으면 「수다쟁이 목수」)이 누르는 중간에 끼어들지 않게: 칸을 다 채운 뒤 한 번에 봄
 	var t: TerritoryLogic = scene._t
 	var book: ResidentBook = t.book
 	var shop: Dictionary = {}
@@ -2483,6 +2486,9 @@ func _test_seat_picker(scene: Control) -> void:
 		await _click(_rect(row).get_center())
 		await process_frame
 	_check(not picker.visible and book.free_seats(shop) == 0, "칸이 다 차면 목록이 닫힘")
+	scene._opening_check()
+	scene._opening_wait = 60.0
+	await process_frame
 	# C-116: 칸 오른쪽 클릭 = 바로 뺌 (왼쪽 클릭 = 바꾸기, C-282)
 	var seated: Array[Dictionary] = book.sent_to(shop.uid)
 	var out_p: Dictionary = seated[0]

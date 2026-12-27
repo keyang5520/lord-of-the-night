@@ -5585,6 +5585,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		var rules: TerritoryRules = load("res://data/territory/rules.tres")
 		run.territory = TerritoryLogic.from_dict(map, rules, saved) if not saved.is_empty() else TerritoryLogic.new(map, rules)
 		run.territory.rng.randomize()
+		if run.oath_story:  # 새 이야기인데 영지 살림 (C-308)이 꺼진 채 저장된 런을 바로잡음
+			run.territory.realm_money = true
 		if not saved.is_empty() and not bool(Dictionary(saved.get("research", {})).get("smithy_research", false)):  # 대장간 연구 (C-280) 전의 저장: 하던 것은 끝난 연구로 (한 번)
 			run.territory.research.from_before_smithy(run.territory, run.gear)
 		run._wire_board()
