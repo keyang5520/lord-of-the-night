@@ -162,6 +162,10 @@ func _run() -> void:
 	await _finish(gs)
 	await _hush(gs)
 	gs.night_map.move_to("w_t3")
+	current_scene._after_action()
+	await _frames(20)
+	_check(current_scene._here_button.is_visible_in_tree() and current_scene._here_button.text != "", "흔적 자리: 가운데 큰 금색 단추 (C-306) (%s)" % current_scene._here_button.text)
+	await _snap("3_search")
 	gs.night_map.act("search")
 	current_scene._after_action()
 	_check(await _to_fight(gs, "w_t4") and _shown_slots(current_scene) == [] and not current_scene._hold_button.visible, "브람 구출: 스킬 칸 없음 · 태도 버튼 없음")
@@ -171,15 +175,19 @@ func _run() -> void:
 	await _finish(gs)
 	print("[서약 장면]")
 	var oath: OathScene = _find("OathScene")
-	_check(oath != null and String(oath.pages[0].who) == "미라벨" and oath.pages.size() == 5, "돌아오면 서약 장면 (약속 · 대답 · 한 줄 · 등 · 스킬)")
+	_check(oath != null and String(oath.pages[0].kind) == "scene" and String(oath.pages[1].who) == "미라벨" and String(oath.pages[3].kind) == "vow" and oath.pages.size() == 7, "돌아오면 서약 장면 (손을 내밂 · 약속 · 대답 · 맞잡은 손 · 한 줄 · 등 · 스킬, C-306)")
 	await _wait(1.6)
 	await _snap("5_oath")
 	_check(not gs.first_guide.busy(), "장면 동안 세바스는 기다림")
-	for i in 3:
-		oath.advance()
+	for i in 20:
+		if String(oath.page().kind) == "lamp":
+			break
+		if String(oath.page().kind) == "vow":
+			await _wait(2.6)
+			await _snap("5_vow")
 		oath.advance()
 		await _frames(2)
-	_check(String(oath.page().kind) == "lamp", "세 대사 뒤 지하의 등")
+	_check(String(oath.page().kind) == "lamp", "약속 · 대답 · 맞잡은 손 뒤 지하의 등")
 	await _wait(1.4)
 	await _snap("6_lamp")
 	oath.advance()

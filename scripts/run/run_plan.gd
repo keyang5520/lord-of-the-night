@@ -71,7 +71,7 @@ extends Resource
 @export var edict_skip_gold: int = 20
 ## 서랍 (C-055): 처음 칸 · 영주 집 서재에서 넓히는 피 (4 → 5 → 6) · 불태우면 피 · 같은 카드 「+」 배율
 @export var drawer_slots_base: int = 4
-@export var drawer_slot_costs: PackedInt32Array = [100, 150]
+@export var drawer_slot_costs: PackedInt32Array = [30, 60]
 @export var edict_burn_blood: int = 10
 @export var edict_plus_mult: float = 1.5
 ## 칙령 문구의 「영지 피 50마다 · 50↑」 · 「금화 100마다 (10번까지)」

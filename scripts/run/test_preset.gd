@@ -69,7 +69,6 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_settle_picks(run, warn)
 	_add_supervisors(run, t, p.get("supervisors", []), warn)
 	_gear(run, p.lord, warn)
-	_book(run, p.lord, warn)
 	_edicts(run, p.get("edicts", {}), warn)
 	_night(run, p.get("night", {}), warn)
 	_audit(t, p.get("audit", {}))
@@ -325,21 +324,6 @@ static func _gear(run: RunState, lord: Dictionary, warn: Array[String]) -> void:
 		var a: Dictionary = run.add_gear(trinket)
 		if not run.equip("lord", int(a.uid)):
 			warn.append("장신구 장착 못 함: %s" % trinket)
-
-
-## 피의 도감: 쪽의 적을 모두 마심 (2) · 들고 나갈 기억
-static func _book(run: RunState, lord: Dictionary, warn: Array[String]) -> void:
-	for page: String in lord.get("book_pages", []):
-		for data: UnitData in RunState.book_entries(page):
-			run.blood_book[data.id] = 2
-		if not run.book_page_done(page):
-			warn.append("도감 쪽이 안 채워짐: %s" % page)
-	var memory: String = String(lord.get("memory", ""))
-	if memory != "":
-		run.blood_book[memory] = 2
-		run.set_memory_pick(memory)
-		if run.memory_pick != memory:
-			warn.append("피의 기억으로 못 고름: %s" % memory)
 
 
 ## 칙령: 장착 칸 · 서랍 (영지와 같은 EdictSet)

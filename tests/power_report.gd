@@ -2,20 +2,25 @@ extends SceneTree
 ## 전투력 리포트 (C-265 · C-266, 테스트가 아니라 숫자 보기용): 지도에 나오는 무리마다 파티 · 적 전투력 · 해골 · 어림 승률과, 실제로 돌린 승률.
 ## 영주의 손 = 「조심스러운 손」이 3초에 한 번 (-- hand=0.3처럼 바꿈). 파티 = 이름 있는 동료, 챙긴 피 5.
 ## 실행: Godot --headless --path . --script res://tests/power_report.gd -- runs=10 shard=0 of=4 (넷으로 나눠 동시에)
+##   oath=1   새 이야기 규칙 (영주가 무대에 보이고 가까우면 맞음, C-306) · hidden=1  그 규칙만 끔 (견주기)
 ##   early=1  성에서 1 ~ 7칸의 무리를 빠짐없이, 그때 있을 파티 (1 ~ 4칸 = 2레벨 영주 + 1레벨 브람 · 5 ~ 7칸 = 동료 둘 · 셋)로
 ## 마지막 줄 = 해골 단계마다 조건 수 · 실제 승률 평균 · 기준에 든 조건 수
 
 const COMPANIONS: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
 const PIN_KINDS: Dictionary = {"west": "beast", "east": "bandit", "south": "ruin", "north": "patrol"}
 const REALMS: Dictionary = {"w": "west", "e": "east", "s": "south", "n": "north"}
-var _args: Dictionary = {"runs": 10.0, "shard": 0.0, "of": 1.0, "hand": 3.0, "early": 0.0}
+var _args: Dictionary = {"runs": 10.0, "shard": 0.0, "of": 1.0, "hand": 3.0, "early": 0.0, "oath": 0.0, "hidden": 0.0}
 var _sums: Dictionary = {}
+var _hp_left: float = 0.0
+var _battles: int = 0
 
 
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_args[arg.get_slice("=", 0)] = float(arg.get_slice("=", 1))
 	DarkBattleLogic.load_rules().ai_interval = _args.hand
+	if _args.hidden > 0.0:
+		DarkBattleLogic.load_rules().lord_shown_kinds = PackedStringArray()
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
 	if _args.early > 0.0:
 		_early(map)
@@ -70,6 +75,7 @@ func _early(map: NightMapData) -> void:
 
 
 func _finish() -> void:
+	print("영주 남은 HP 평균 %.0f%% (%d판)" % [100.0 * _hp_left / maxi(_battles, 1), _battles])
 	for level: int in range(5):
 		if _sums.has(level):
 			print("합계 | 해골 %d | 조건 %d | 실제 승률 평균 %.1f%% | 기준에 든 조건 %d" % [level, _sums[level][0], 100.0 * _sums[level][1] / _sums[level][0], _sums[level][2]])
@@ -92,6 +98,8 @@ func _row(map: NightMapData, pin: Dictionary, realm: String, level: int, count: 
 		var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(request), seed_value * 13)
 		logic.ai_policy = DarkTypes.Policy.CAREFUL
 		logic.run_to_end()
+		_hp_left += logic.get_lord().hp_ratio()
+		_battles += 1
 		wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
 	var ratio: float = night.power_ratio(pin)
 	var level_now: int = night.danger(pin)
@@ -117,6 +125,7 @@ func _party_run(seed_value: int, level: int, count: int, mate_level: int = 0) ->
 	for named in COMPANIONS.slice(0, count):
 		var data: RescueData = RunState.rescue_data(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = mate_level if mate_level > 0 else level
+	run.oath_story = _args.oath > 0.0
 	run.carried_blood = 5
 	run.carried_tonight = true
 	return run

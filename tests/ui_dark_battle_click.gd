@@ -150,8 +150,13 @@ func _run() -> void:
 	await process_frame
 	var hint: Label = scene.find_child("HintLabel", true, false)
 	_check(hint.text == "" and String(scene.call("_hint_text")) == "", "적에 올리면 안내 줄이 비어 있음 「%s」 (C-311)" % hint.text)
-	_check(not scene.has_method("snatch_preview") and not stage.has_method("_draw_tip"), "머리 위 말풍선 · 미리보기 글이 없음")
 	var seers: int = logic.witnesses_for(lit_foe).size()
+	var warning: String = String(scene.call("lit_warning", lit_foe))
+	_check(warning.contains("불빛 안!") and warning.contains("%d명이 봐요" % seers) and warning.contains("의심 +"), "불빛 안 적의 붉은 상자 「%s」 (C-306)" % warning)
+	for foe: DarkUnit in logic.stage_units:
+		if not foe.is_ally() and foe.on_stage() and not logic.unit_lit(foe):
+			_check(String(scene.call("lit_warning", foe)) == "", "어둠 속 적은 말풍선 없음 (C-311)")
+			break
 	_check(seers > 0 and not logic.witnesses_for(lit_foe).has(lit_foe), "볼 사람은 그대로 셈 (%d명)" % seers)
 	stage.set("_pointed", lit_foe)
 	_check(lit_foe.hp == lit_foe.data.max_hp and not bool(stage.call("_hp_shown", lit_foe)), "안 다친 적에 올려도 HP 바가 안 나타남")

@@ -1,7 +1,7 @@
 class_name OathScene
 extends Control
 ## 밤의 서약 장면 · 큰 울음소리 (C-228): 밤 지도 위에 덮는 짧은 장면 (약 10초).
-## 서약 = 마주 선 두 사람의 약속 → 영주 집 지하에 등 하나가 켜짐 → 돌려받은 스킬. 웹으로 치면 전체 화면 모달 슬라이드.
+## 서약 = 손을 내미는 미라벨 → 약속 · 대답 → 손을 맞잡고 붉은 실이 묶임 (C-306) → 영주 집 지하에 등 하나가 켜짐 → 돌려받은 스킬. 웹으로 치면 전체 화면 모달 슬라이드.
 ## 클릭 · ui_accept (Space · Enter) = 다음 (글이 찍히는 중이면 먼저 다 보임), 「건너뛰기」 · Esc = 바로 끝. 끝나면 finished.
 ## 인물은 전투 도트 (DarkActor), 지하 그림은 임시 도형. 대사는 임시 (hunters.csv oath_promise · quote · 아래 HOWL)
 
@@ -12,6 +12,9 @@ const FADE: float = 0.4
 ## 등을 켜는 데 걸리는 초 · 울음소리가 울리는 초
 const LAMP_SECONDS: float = 0.9
 const HOWL_SECONDS: float = 1.8
+## 미라벨이 걸어 나오는 초 · 손을 맞잡고 실이 다 묶이는 초 (C-306)
+const WALK_SECONDS: float = 1.6
+const VOW_SECONDS: float = 2.4
 const LAMP := Color("ff4a5e")
 const LAMP_HI := Color("ffd9c0")
 ## 지하의 등 수 = 1막에 서약하는 동료 수
@@ -29,7 +32,7 @@ const HOWL: Array[Dictionary] = [
 	{"kind": "talk", "who": "브람", "text": "빈속에 이 다리로는 안 되오. 내일 든든히 먹고, 그때 갑시다."},
 ]
 
-## 장면 쪽들: {kind: "talk" (who, text) · "lamp" · "skill" (id, 있으면 line = 설명 대신 보일 한 줄) · "howl"}
+## 장면 쪽들: {kind: "scene" (lines, 미라벨이 걸어 나와 손을 내밂) · "vow" (lines, 손을 맞잡음) · "talk" (who, text) · "lamp" · "skill" (id, 있으면 line = 설명 대신 보일 한 줄) · "howl"}
 var pages: Array[Dictionary] = []
 var _page: int = -1
 var _t: float = 0.0
@@ -49,12 +52,16 @@ static func oath(named: String, count: int) -> OathScene:
 	scene._friend = DarkActor.new(String(ACTORS.get(named, "")))
 	scene._lit = clampi(count, 1, LAMPS)
 	if data.oath_promise != "":
+		scene.pages.append({"kind": "scene", "lines": ["늑대들이 물러간 숲. %s 다친 다리로 겨우 서 있다." % BattleTypes.josa(data.display_name, "은", "는") if named == "h_bram" else "싸움이 그친 자리. %s 아직 숨을 고르고 있다." % BattleTypes.josa(data.display_name, "은", "는"),
+			"미라벨이 다가가 손을 내민다."]})
 		scene.pages.append({"kind": "talk", "who": "미라벨", "text": data.oath_promise})
 		scene.pages.append({"kind": "talk", "who": data.display_name, "text": data.oath_answer if data.oath_answer != "" else data.quote})
+		scene.pages.append({"kind": "vow", "lines": ["%s 그 손을 잡는다. 물지도, 피를 나누지도 않는다." % BattleTypes.josa(data.display_name, "이", "가"),
+			"먼저 건넨 약속과 돌아온 대답. 그것이 서약이다."]})
 		if AFTER.has(named):
 			scene.pages.append({"kind": "talk", "who": data.display_name, "text": String(AFTER[named])})
 	scene.pages.append({"kind": "lamp"})
-	var gift: Dictionary = {"kind": "skill", "id": data.oath_skill}
+	var gift: Dictionary = {"kind": "skill", "id": data.oath_skill, "bond": "%s 동료가 되었습니다. 이제 밤마다 함께 싸웁니다." % BattleTypes.josa(data.display_name, "이", "가")}
 	if SKILL_LINES.has(data.oath_skill):
 		gift["line"] = SKILL_LINES[data.oath_skill]
 	scene.pages.append(gift)
@@ -95,6 +102,8 @@ func page() -> Dictionary:
 func _settled() -> bool:
 	match String(page().get("kind", "")):
 		"talk": return _shown >= String(page().text).length()
+		"scene": return _t >= WALK_SECONDS
+		"vow": return _t >= VOW_SECONDS
 		"lamp": return _t >= LAMP_SECONDS + 0.4
 		"howl": return _t >= HOWL_SECONDS
 	return _t >= 0.4
@@ -106,7 +115,7 @@ func advance() -> void:
 		return
 	if not _settled():
 		_shown = 9999.0
-		_t = maxf(_t, HOWL_SECONDS)
+		_t = maxf(_t, maxf(HOWL_SECONDS, VOW_SECONDS))
 		return
 	_next()
 
@@ -158,6 +167,8 @@ func _input(event: InputEvent) -> void:
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), DarkHud.DARK)
 	match String(page().get("kind", "")):
+		"scene": _draw_meet()
+		"vow": _draw_vow()
 		"talk": _draw_talk()
 		"lamp": _draw_cellar()
 		"skill": _draw_skill()
@@ -168,6 +179,57 @@ func _draw() -> void:
 
 func _center(y: float, line: String, color: Color, kind: String) -> void:
 	DarkHud.text_px(self, Vector2(size.x / 2.0, y), line, color, kind, 0)
+
+
+## 아래 글 상자 (말하는 사람 없이 장면을 적음)
+func _story_box(lines: Array) -> void:
+	var box := Rect2(size.x * 0.14, size.y * 0.79, size.x * 0.72, 88)
+	draw_rect(box, Color(DarkHud.PANEL, 0.94))
+	draw_rect(box, DarkHud.SILVER_LOW, false, 2.0)
+	for i in lines.size():
+		var show: float = clampf(_t * 2.0 - i * 1.4, 0.0, 1.0)
+		DarkHud.text_px(self, Vector2(size.x / 2.0, box.position.y + 14.0 + i * 32.0), String(lines[i]), Color(DarkHud.INK, show), "t", 0)
+	if _settled() and fmod(_t, 1.0) < 0.6:
+		DarkHud.text_px(self, box.end - Vector2(20, 26), "▼", DarkHud.SUB, "s", 1)
+
+
+## 만남: 미라벨이 왼쪽에서 걸어와 앞에 섬 (C-306)
+func _draw_meet() -> void:
+	if _bg != null:
+		draw_texture_rect(_bg, Rect2(Vector2.ZERO, size), false, Color(0.55, 0.5, 0.65))
+	var ground: float = size.y * 0.7
+	var walk: float = ease(clampf(_t / WALK_SECONDS, 0.0, 1.0), 0.6)
+	_person(_lord, Vector2(size.x * lerpf(0.1, 0.36, walk), ground), 1, true)
+	_person(_friend, Vector2(size.x * 0.64, ground), -1, true)
+	_story_box(page().lines)
+
+
+## 맞잡은 손: 두 사람이 다가서고, 맞닿은 곳에서 붉은 실이 둘을 감아 묶음 (C-306)
+func _draw_vow() -> void:
+	if _bg != null:
+		draw_texture_rect(_bg, Rect2(Vector2.ZERO, size), false, Color(0.34, 0.28, 0.42))
+	var ground: float = size.y * 0.7
+	var near: float = ease(clampf(_t / 0.8, 0.0, 1.0), 0.5)
+	var bind: float = clampf((_t - 0.8) / (VOW_SECONDS - 0.8), 0.0, 1.0)
+	var hands := Vector2(size.x * 0.5, ground - 62.0)
+	for ring in 9:
+		draw_circle(hands, 24.0 + ring * 22.0, Color(LAMP, 0.045 * bind * (0.85 + 0.15 * sin(_t * 5.0))))
+	_person(_lord, Vector2(size.x * lerpf(0.36, 0.44, near), ground), 1, true)
+	_person(_friend, Vector2(size.x * lerpf(0.64, 0.56, near), ground), -1, true)
+	var thread := PackedVector2Array()  # 두 사람을 감는 실
+	var steps: int = int(90.0 * bind)
+	for i in steps + 1:
+		var a: float = i / 90.0 * TAU * 2.5 + PI
+		thread.append(hands + Vector2(cos(a) * 118.0, sin(a) * 20.0 + 46.0 - i / 90.0 * 92.0))
+	if thread.size() >= 2:
+		draw_polyline(thread, Color(LAMP, 0.35), 7.0)
+		draw_polyline(thread, Color(LAMP_HI, 0.9), 2.0)
+	if bind > 0.0:
+		draw_circle(hands, 9.0 + 3.0 * sin(_t * 6.0), Color(LAMP_HI, bind))
+		for i in 14:  # 떠오르는 불티
+			var up: float = fposmod(_t * 0.4 + i * 0.137, 1.0)
+			draw_rect(Rect2(hands + Vector2(sin(i * 2.4 + _t) * (30.0 + i * 8.0), 40.0 - up * 190.0), Vector2(4, 4)), Color(LAMP, bind * (1.0 - up)))
+	_story_box(page().lines)
 
 
 ## 두 사람이 마주 봄: 말하는 쪽이 밝음
@@ -235,6 +297,8 @@ func _draw_skill() -> void:
 		draw_texture_rect(art, Rect2(mid - px / 2.0, px), false)
 	_center(size.y * 0.55, "「%s」%s 돌아왔다" % [skill.display_name, BattleTypes.josa(skill.display_name, "이", "가").trim_prefix(skill.display_name)], DarkHud.GOLD, "l")
 	_center(size.y * 0.65, String(page().get("line", skill_line(skill))), DarkHud.INK, "s")
+	if String(page().get("bond", "")) != "":  # 서약으로 얻은 것 (C-306)
+		_center(size.y * 0.76, String(page().bond), DarkHud.GOLD, "t")
 
 
 ## 스킬 설명 한 줄: 앞의 「갈래 · 지닌 피」와 뒤의 개발용 괄호를 뺌

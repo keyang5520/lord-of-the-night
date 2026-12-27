@@ -97,7 +97,7 @@ dh_snuff,불씨 삼키기,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,0
 dh_whisper,속삭임,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,3,10,,,1,none,,,,,,,,,"유혹 · 지닌 피 3. 적 1명이 4초 동안 가까운 어둠으로 걸어 나옴. 대장 · 추적자는 안 넘어감"
 dh_puppet,꼭두각시,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,4,20,,,1,none,,,,,,,,,"유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강한 몹 면역 · 같은 적 15초 내성"
 dh_tether,그림자 올가미,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,2,8,,,1,none,,,,,,,,,"유혹 · 지닌 피 2. 어둠에서 140 안의 적 1명을 어둠 쪽으로 120 당김"
-dh_stroke,한 획,lord,,active,,,,enemy_all,any,ranged,0,carried_blood,2,12,,,1,none,,,,,,,,,"송곳니 · 지닌 피 2. 끌어서 선을 그음 (길이 340까지, 긋는 동안 시간 15%). 선에서 20 안의 어둠 속 적 모두에게 낚아채기 피해 ×1.5. 2명 이상 베면 한 명마다 지닌 피 +1. 선이 불빛을 지나면 그 빛 안의 사람 적이 봄"
+dh_stroke,한 획,lord,,active,,,,enemy_all,any,ranged,0,carried_blood,2,7,,,1,none,,,,,,,,,"송곳니 · 지닌 피 2. 끌어서 선을 그음 (길이 340까지, 긋는 동안 시간 15%). 선에서 20 안의 어둠 속 적 모두에게 낚아채기 피해 ×1.5. 2명 이상 베면 한 명마다 지닌 피 +1. 선이 불빛을 지나면 그 빛 안의 사람 적이 봄"
 dh_mark,피의 표식,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,1,8,,,1,none,,,,,,,,,"송곳니 · 지닌 피 1. 찍은 적과 가까운 적 둘까지 10초 표식: 한 획 · 낚아채기 피해 ×2, 어둠에 들어서는 순간 0.5초 굳음 (이름 임시)"
 dh_trail,붉은 자국,lord,,active,,,,self,any,self,0,carried_blood,2,16,,,1,none,,,,,,,,,"송곳니 · 지닌 피 2. 8초 동안 한 획이 지난 선과 낚아챈 자리에 폭 60의 어둠이 4초 남음 (이름 임시)"
 dh_fang,남김없이,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,1,10,,,1,none,,,,,,,,,"송곳니 · 지닌 피 1. 낚아채기 대신: 피해 ×2.5 · 얻는 피 ×2. 이걸로 쓰러뜨리면 한 획 재사용이 바로 참. 불빛 안이면 무대의 사람 적이 모두 봄"

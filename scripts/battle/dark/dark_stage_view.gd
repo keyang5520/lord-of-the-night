@@ -486,6 +486,8 @@ func _draw() -> void:
 	_draw_guide_line(d)
 	_draw_stroke(logic, aim, d)
 	_draw_fx(d)
+	if hover != null and not scene.is_aiming() and hover != first_mark:
+		_draw_lit_warning(hover, d)
 	if not scene._over and not scene.is_ally_aim():  # 붉은 눈 (커서 자리)
 		_sprite("eyes", to_view(logic.eye) - Vector2(0, 12.0 * d), 13, 5)
 
@@ -810,3 +812,20 @@ func _draw_fx(d: float) -> void:
 			"bite":  # 영주가 물림 · 맞음: 흰 이빨 자국 두 줄
 				for side: float in [-1.0, 1.0]:
 					draw_arc(at + Vector2(0, side * 3.0) * d, 9.0 * d, PI * 0.15 if side > 0.0 else PI * 1.15, PI * 0.85 if side > 0.0 else PI * 1.85, 10, Color(1, 1, 1, minf(1.0, life * 4.0)), 2.0 * d)
+
+
+## 불빛 안의 적에 올렸을 때만 (C-306): 크게 · 붉게 · 뛰는 고리로 위험을 알림. 어둠 속 적은 말풍선이 없음 (C-311)
+func _draw_lit_warning(unit: DarkUnit, d: float) -> void:
+	var line: String = scene.lit_warning(unit)
+	if line == "":
+		return
+	var u: float = DarkHud.U
+	_foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
+	var wide: float = DarkHud.text_width(line, "m") + 20.0
+	var head: Vector2 = to_view(seat(unit)) / u
+	var top: float = head.y - 24.0 * d / u - 34.0
+	if top < 50.0:  # 위쪽 표시에 겹치면 아래로
+		top = head.y + 20.0 * d / u
+	var left: float = clampf(head.x - wide / 2.0, 4.0, size.x / u - wide - 4.0)
+	DarkHud.box(self, left, top, wide, 24, Color("5a1020"), DarkHud.RED)
+	DarkHud.text(self, Vector2(left + wide / 2.0, top + 4), line, Color("fff2cc"), "m", 0)

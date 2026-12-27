@@ -263,8 +263,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.exp_mult = encounter.exp_mult
 	logic.no_dawn = encounter.no_enrage
 	logic.kind = encounter.dark_kind
-	logic.lord_stands = encounter.lord_stands or encounter.dark_kind == "opening"
-	logic.lord_walks = encounter.lord_stands
+	logic.lord_walks = encounter.lord_stands or (run != null and run.oath_story and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
+	logic.lord_stands = logic.lord_walks or encounter.dark_kind == "opening"
 	logic.lesson = encounter.lesson
 	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 브람은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
 		for ally in logic.stage_units:
@@ -744,10 +744,6 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		_act_hunt_lord(unit, dt)
 		return
 	var target: DarkUnit = _nearest_foe(unit)
-	if unit.tag == "bat":  # 박쥐 떼: 원거리 동료부터 뭄
-		for other in stage_units:
-			if other.is_ally() and other.on_stage() and other.ranged and (target == null or not target.ranged or unit.pos.distance_to(other.pos) < unit.pos.distance_to(target.pos)):
-				target = other
 	if gimmick != null:
 		target = gimmick.target_for(unit, target)
 	if target == null:
@@ -1315,9 +1311,7 @@ func _lord_nearer(unit: DarkUnit) -> bool:
 		return false
 	if unit.role == DarkTypes.Role.KEEPER and (kind == "opening" or unit.pos.distance_to(lord_place()) > unit.attack_range):
 		return false
-	var foe: DarkUnit = _nearest_foe(unit)
-	if lord_walks and foe != null and unit.pos.distance_to(foe.pos) <= unit.attack_range:  # 동료와 싸우는 중: 칠 차례마다 가끔 손 닿는 영주를 침 (모두가 영주만 치지 않게)
-		return unit.attack_cd <= 0.0001 and unit.pos.distance_to(lord_place()) <= unit.attack_range and rng.randf() < dark.lord_pick_chance
+	var foe: DarkUnit = _nearest_foe(unit)  # 가까운 순 (C-306): 영주든 동료든 더 가까운 쪽
 	return foe == null or unit.pos.distance_to(lord_place()) <= unit.pos.distance_to(foe.pos)
 
 
@@ -1357,7 +1351,7 @@ func _act_hunt_lord(unit: DarkUnit, dt: float) -> void:
 	elif unit.attack_cd <= 0.0001:
 		unit.attack_cd = maxf(unit.data.beat, 0.2) * dark.lord_hunt_interval_mult
 		unit.acted_at = time
-		_hit_lord(unit, lord, dark.lord_hunt_hit_mult, "덤빔")
+		_hit_lord(unit, lord, dark.lord_hunt_hit_mult if lord_hunted() or unit.hunting else dark.lord_near_hit_mult, "덤빔")
 
 
 ## 목격자: 굳었다가 가장 가까운 무대 끝으로 달아남 → 끝에 닿으면 빠져나감 (처치 아님 · 전리품 없음)

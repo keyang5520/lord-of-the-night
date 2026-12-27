@@ -73,8 +73,17 @@ func _run() -> void:
 	_check(craft != null and not craft.disabled and scene.find_child("SmithyRow_ex_bram", true, false) != null, "송곳니 목걸이를 만들 수 있음 (%s)" % [craft.text if craft != null else "없음"])
 	if craft != null:
 		await _click(craft.get_global_rect().get_center())
+	var until: int = Time.get_ticks_msec() + 25000  # 벼리는 장면 3.2초 (화면 없이 돌리면 프레임이 훨씬 빠름)
+	while Time.get_ticks_msec() < until:
+		await process_frame
+		if scene.find_child("ForgeShow", true, false) != null:
+			break
+	await _frames_n(3)
+	var show: Button = scene.find_child("ForgeShow", true, false) as Button
+	_check(show != null, "벼리는 장면 뒤 완성 카드 · [착용 모습 보기] (C-306)")
+	await _click(show.get_global_rect().get_center())
 	await create_timer(0.3).timeout
-	_check(not is_instance_valid(scene._smithy_screen), "만들면 대장간 창은 닫힘")
+	_check(not is_instance_valid(scene._smithy_screen), "[착용 모습 보기] → 대장간 창은 닫힘")
 	await _snap("3_necklace")
 	var status: StatusScreen = scene._lord_menu.status
 	var own: Button = status.slot_buttons["armor"]
