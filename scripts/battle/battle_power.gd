@@ -41,6 +41,12 @@ const PATH: String = "res://data/battle/power_rules.tres"
 ## 이길 확률이 이 값 이상이면 해골 0 · 1 · 2 · 3, 마지막 값 아래는 4 = 위험 (사용자 2026-12-24)
 @export var skull_chances: PackedFloat32Array = PackedFloat32Array([0.95, 0.8, 0.6, 0.4])
 
+@export_group("동료 구출")
+## 동료 구출 전투는 적어도 이 해골 (핀의 무리 말고도 적이 더 몰려와서 전투력 셈보다 어려움)
+@export var rescue_skulls: int = 1
+## 구출 전투: 동료 가운데 누가 부상이거나 HP가 이 비율 아래면 위험 (가기 전 확인 창)
+@export var rescue_weak_hp: float = 0.3
+
 static var _kept: BattlePower = null
 
 

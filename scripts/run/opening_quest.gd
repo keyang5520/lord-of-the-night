@@ -36,8 +36,19 @@ const NEED_READY: Array[String] = ["p_rest", "p_fang", "p_return2"]
 ## 준비 없이 나온 밤, 브람까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
 const NOT_READY_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 %s 갖추세요 (지금은 성으로 귀환)"
 const READY_NAMES: Dictionary = {"p_canteen": "식당", "p_storage": "창고"}
+## 준비 단계의 건물: 줄은 단계가 아니라 놓인 건물을 보고 말함 (식당에 요리사가 없으면 창고를 놓아도 단계는 식당에 멈춰 있음)
+const READY_BUILDINGS: Dictionary = {"p_canteen": "canteen", "p_storage": "storehouse"}
+const COOK_STEP: String = "p_canteen"
+## 식당은 놓았는데 요리사 칸이 빈 밤의 할 일 줄 (둘째 = 창고도 없음)
+const NOT_READY_COOK_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 식당 요리사 칸에 한 명을 앉히세요 (노는 사람이 없으면 벌목장에서 빼기 · 지금은 성으로 귀환)"
+const NOT_READY_COOK_MORE_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 식당 요리사 칸에 한 명을 앉히고 %s 갖추세요 (지금은 성으로 귀환)"
+## 낮 「따뜻한 한 끼」: 식당을 이미 놓았으면 할 일 줄의 끝 조건은 요리사만
+const COOK_GOAL: String = "식당 요리사 칸에 1명 앉히기 (노는 사람이 없으면 벌목장에서 빼기)"
 ## 「누울 자리」 (p_beds): 모두 재우고도 남겨야 하는 빈 침대 수 (아침에 오는 사람은 빈 침대만큼만 들어옴, GateLogic.morning_plan)
 const SPARE_BEDS: int = 1
+const BEDS_STEP: String = "p_beds"
+## 「누울 자리」 할 일 줄 끝에 붙는 지금 수: 지은 집 + 짓는 집의 침대 / 필요한 침대
+const BEDS_COUNT: String = " (침대 %d/%d)"
 
 ## 새 이야기 (C-228)의 27단계 표를 쓰나: RunState.oath_story가 맞춤
 const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
@@ -124,7 +135,7 @@ func is_done(id: String) -> bool:
 func current(night: bool) -> Dictionary:
 	if not active():
 		return {}
-	var held: Dictionary = {}  # 낮이라 미뤄 둔 1일 밤 단계 (맨 앞 것)
+	var held: Dictionary = {}  # 낮이라 미뤄 둔 1일 밤 단계 · 송곳니 뒤의 「누울 자리」 (맨 앞 것)
 	for s: Dictionary in steps():
 		if done.has(String(s.id)):
 			continue
@@ -132,7 +143,7 @@ func current(night: bool) -> Dictionary:
 			continue
 		if night and oath and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
 			return {}
-		if _first_night_left(s, night):
+		if _first_night_left(s, night) or _beds_left(s, night):
 			if held.is_empty():
 				held = s
 			continue
@@ -156,10 +167,19 @@ func _first_night_left(s: Dictionary, night: bool) -> bool:
 	return run != null and run.territory != null and run.territory.day > 1
 
 
-## 낮 안내가 이 단계 뒤의 것을 열어도 되나: 끝났거나, 못 끝낸 1일 밤 단계라 2일 낮부터 뒤로 미뤄 둔 것 (꼭 따라가기의 after)
+## 새 이야기에서 송곳니를 잡고도 못 끝낸 「누울 자리」인가: 첫 전리품 ~ 길드 (5장 낮 단계)를 막지 않게 뒤로 미룸.
+## 구할 때마다 필요한 침대가 늘어, 집을 안 늘리면 5장이 며칠씩 밀렸음. 미룬 동안에도 침대를 채우면 바로 끝남 (tick)
+func _beds_left(s: Dictionary, night: bool) -> bool:
+	if night or not oath or String(s.id) != BEDS_STEP:
+		return false
+	var run: RunState = _r()
+	return done.has("p_fang") or (run != null and run.field_flags.has("slain:" + FANG_SITE))
+
+
+## 낮 안내가 이 단계 뒤의 것을 열어도 되나: 끝났거나, 뒤로 미뤄 둔 것 (못 끝낸 1일 밤 단계 · 송곳니 뒤의 「누울 자리」, 꼭 따라가기의 after)
 func passed(id: String) -> bool:
 	var s: Dictionary = step_of(id)
-	return is_done(id) or (not s.is_empty() and _first_night_left(s, false))
+	return is_done(id) or (not s.is_empty() and (_first_night_left(s, false) or _beds_left(s, false)))
 
 
 ## 밤인데 낮 준비 (식당 · 창고)가 안 끝나 송곳니 쪽 단계가 막혀 있나: 이 밤은 돌아가는 것뿐
@@ -172,13 +192,28 @@ func not_ready() -> bool:
 	return false
 
 
-## 준비가 덜 된 밤의 할 일 줄: 식당 · 창고 중 남은 것을 말함
+## 준비가 덜 된 밤의 할 일 줄: 식당 · 창고 중 아직 안 놓은 것을 말함. 식당은 놓았는데 요리사 칸이 비었으면 요리사를 말함
 func _not_ready_line() -> String:
 	var left: Array[String] = []
 	for id: String in READY_NAMES:
-		if not done.has(id):
+		if not done.has(id) and not _placed(String(READY_BUILDINGS[id])):
 			left.append(String(READY_NAMES[id]))
+	if _cook_missing():
+		return NOT_READY_COOK_LINE if left.is_empty() else NOT_READY_COOK_MORE_LINE % BattleTypes.josa("과 ".join(left), "을", "를")
+	if left.is_empty():  # 둘 다 놓였는데 단계만 안 끝남 (낮에 영지 화면이 끝냄): 마지막 준비 건물을 말함
+		left.append(String(READY_NAMES["p_storage"]))
 	return NOT_READY_LINE % BattleTypes.josa("과 ".join(left), "을", "를")
+
+
+## 건물을 놓았나 (공사 중이어도)
+func _placed(building: String) -> bool:
+	var run: RunState = _r()
+	return run != null and run.territory != null and not _first_building(building).is_empty()
+
+
+## 식당은 놓았는데 요리사 칸이 비어 「따뜻한 한 끼」가 안 끝났나
+func _cook_missing() -> bool:
+	return not done.has(COOK_STEP) and _placed(String(READY_BUILDINGS[COOK_STEP]))
 
 
 ## 지금 밤 단계가 가리키는 밤 지도 자리 ("" = 없음): 할 일 ★ 줄 · 오늘의 목표 고리. 귀환 단계는 성
@@ -205,6 +240,10 @@ func line(night: bool) -> String:
 	var goal: String = String(s.goal)
 	if bool(s.night) and not night:
 		goal = WAIT_DUSK_OATH if oath else WAIT_DUSK
+	elif String(s.id) == COOK_STEP and _cook_missing():
+		goal = COOK_GOAL
+	elif String(s.id) == BEDS_STEP and _r() != null and _r().territory != null:
+		goal += BEDS_COUNT % [_beds_planned(_r().territory), _beds_needed(_r().territory)]
 	return "서장 %d/%d · %s — %s" % [number(String(s.id)), steps().size(), String(s.title), goal]
 
 
@@ -222,6 +261,11 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 		return finished
 	_settle_old_guest()
 	var night: bool = ctx.get("night") != null or bool(ctx.get("returned", false))
+	var beds: Dictionary = step_of(BEDS_STEP)
+	if not beds.is_empty() and not done.has(BEDS_STEP) and _beds_left(beds, night) and _met(BEDS_STEP, ctx):  # 미뤄 둔 「누울 자리」: 차례가 아니어도 침대를 채우면 끝
+		done.append(BEDS_STEP)
+		_on_done(BEDS_STEP, ctx)
+		finished.append(beds)
 	for i in steps().size():
 		var s: Dictionary = current(night)
 		if s.is_empty() or not _met(String(s.id), ctx):
@@ -281,6 +325,11 @@ func _built(id: String) -> Dictionary:
 	return {}
 
 
+## 「누울 자리」에 필요한 침대: 사는 사람 (영지민 + 모험가) + 빈 침대 SPARE_BEDS
+func _beds_needed(t: TerritoryLogic) -> int:
+	return t.book.people.size() + t.hunters.size() + SPARE_BEDS
+
+
 ## 지은 집 + 공사 중인 집의 어른 침대 (폐허는 안 셈)
 func _beds_planned(t: TerritoryLogic) -> int:
 	var total: int = 0
@@ -337,7 +386,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
 		"p_beds":  # 2일 낮: 지은 집 + 짓는 집의 침대가 사는 사람 (영지민 + 모험가)보다 SPARE_BEDS 많으면 (공사는 안 기다림, C-153)
-			return _beds_planned(t) >= t.book.people.size() + t.hunters.size() + SPARE_BEDS
+			return _beds_planned(t) >= _beds_needed(t)
 		"p_guild":
 			return run.guild_level() > 0
 

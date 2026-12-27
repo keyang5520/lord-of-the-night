@@ -17,3 +17,5 @@ foe_weight = {"axe_prior": 1.12, "bandit": 0.95, "bandit_archer": 1.09, "bandit_
 lone_weight = {"bandit": -0.12, "bandit_archer": -0.12, "bandit_raider": -0.14, "bat_swarm": -0.06, "bone_abbot": -0.26, "checkpoint_captain": -0.31, "dwarf_commander": 0.1, "dwarf_gunner": -0.07, "dwarf_shield": 0.07, "gold_tooth_varg": -0.09, "mine_golem": -0.09, "moon_wolf": 0.12, "ore_beast": -0.12, "powder_bandit": 0.17, "priest": 0.41, "road_patrol": 0.41, "ruin_skeleton": -0.09, "silver_monk": -0.16, "spider": 0.09, "wraith": 0.28}
 win_steep = 12.95
 skull_chances = PackedFloat32Array(0.95, 0.8, 0.6, 0.4)
+rescue_skulls = 1
+rescue_weak_hp = 0.3

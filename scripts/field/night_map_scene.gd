@@ -215,6 +215,7 @@ func _ready() -> void:
 	_night.party_ids = _run.tonight_party_ids()
 	_night.party_level = _run.party_level()
 	_night.party_power = _run.party_power()  # 전투에서 다치거나 레벨이 오르면 해골도 (C-265)
+	_night.party_weakest = _run.party_weakest()
 	_sun_applied = _night.sun_hits
 	_night.message.connect(_add_log)
 	_night.cart_opened.connect(_open_cart)  # 어둠의 상인 (C-099)
@@ -224,7 +225,8 @@ func _ready() -> void:
 		_run.on_rescued(unit_id)  # 영입 쪽지 전투면 아침 합류 (C-123)
 		_night.party_ids = _run.tonight_party_ids()
 		_night.party_level = _run.party_level()
-		_night.party_power = _run.party_power())
+		_night.party_power = _run.party_power()
+		_night.party_weakest = _run.party_weakest())
 	_night.changed.connect(_refresh)
 	_build_ui()
 	get_viewport().size_changed.connect(_on_window_resized)

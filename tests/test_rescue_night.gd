@@ -13,6 +13,7 @@ func _init() -> void:
 	_win()
 	_together()
 	_lose()
+	_hurt()
 	_late()
 	_overlap()
 	_early_exp()
@@ -218,6 +219,35 @@ func _lose() -> void:
 	_check(_here(loaded) == ["h_kas"] and String(loaded.pin_at("e_t4").get("oath_rescue", "")) == "h_kas", "밤을 저장하고 불러와도 자리가 남음")
 	_next_dawn(run, night)
 	_check(_here(_night(run)) == ["h_kas", "h_sera"], "다음 밤: 카스가 남고 세라도 나옴 %s" % [_here(_night(run))])
+
+
+## 구출 전투의 위험 표시 (자동 플레이 점검 r3): 전투 중에 적이 더 몰려오니 적어도 해골 1 · 동료가 다쳤거나 HP가 낮으면 위험 (확인 창)
+func _hurt() -> void:
+	print("[다친 동료와 구출 전투]")
+	var power: BattlePower = BattlePower.rules()
+	var run: RunState = _run_at(3)
+	var night: NightMapLogic = _night(run)
+	var pin: Dictionary = night.pin_at("e_t4")
+	_check(run.party_weakest() == 1.0 and night.party_weakest == 1.0, "모두 멀쩡하면 가장 낮은 HP 비율 1")
+	night.party_power = 99999.0
+	_check(night.danger(pin) == power.rescue_skulls and not night.warns(pin) and not night.can_instant(pin), "아주 강해도 구출은 해골 %d (0은 안 됨)" % power.rescue_skulls)
+	var who: String = run.hunter_party_ids()[0]
+	var full: int = run.unit_view(who).max_hp
+	run.hp[who] = ceili(full * power.rescue_weak_hp)
+	night.party_weakest = run.party_weakest()
+	_check(night.danger(pin) == power.rescue_skulls, "동료 HP %d%%: 아직 안 물음" % roundi(power.rescue_weak_hp * 100.0))
+	run.hp[who] = maxi(floori(full * power.rescue_weak_hp) - 1, 1)
+	night.party_weakest = run.party_weakest()
+	_check(night.danger(pin) == NightMapLogic.DANGER_LEVEL and night.warns(pin), "동료 HP가 그 아래: 위험 · 싸우기 전에 물음")
+	var other: Dictionary = {"kind": "beast", "site": "e_t3", "battles": ["wolf"], "index": 0, "level": 1}
+	_check(night.danger(other) == 0, "다른 전투의 해골은 그대로")
+	var loaded: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
+	_check(loaded.warns(loaded.pin_at("e_t4")), "밤을 저장하고 불러와도 위험")
+	run.hp.erase(who)
+	run.injured.append(who)
+	_check(run.party_pick.has(who) and not run.tonight_party_ids().has(who) and run.party_weakest() == 0.0, "고른 동료가 부상으로 빠지면 0")
+	run.injured.clear()
+	_check(run.day_map().party_weakest == 1.0, "낮 지도: 다 나았으면 1")
 
 
 func _late() -> void:

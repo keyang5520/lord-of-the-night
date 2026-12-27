@@ -328,6 +328,7 @@ func _late_first_night() -> void:
 	t.research.current = "farming"
 	run.opening.tick()
 	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_beds" and run.opening.line(false).contains("누울 자리"), "농사 다음은 누울 자리 (%s)" % run.opening.line(false))
+	_check(run.opening.line(false).ends_with(OpeningQuest.BEDS_COUNT % [t.housing(), t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS]), "누울 자리 줄 끝에 지금 침대 / 필요한 침대 (%s)" % run.opening.line(false))
 	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()  # 움막은 1인용: 모자란 침대 = 더 놓을 움막
 	_check(beds_short >= 2 and BuildUnlocks.STEP_BUILDINGS["p_beds"] == ["hovel"], "사는 사람보다 침대가 모자람 (%d칸)" % beds_short)
 	for i in beds_short - 1:
@@ -416,6 +417,28 @@ func _second_night() -> void:
 	_side_path(run, night, asks)
 	run.opening.tick({"returned": true, "night": night})
 	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)
+	# 「누울 자리」를 안 끝낸 채 송곳니를 잡음: 5장 낮 단계가 먼저, 누울 자리는 뒤로 (침대를 채우면 차례가 아니어도 끝)
+	var op: OpeningQuest = run.opening
+	var t: TerritoryLogic = run.territory
+	op.done.erase("p_beds")
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool:
+		var data: BuildingData = TerritoryLogic.building_data(String(b.id))
+		return data == null or data.beds == 0 or String(b.get("ruin", "")) != "")
+	_check(String(op.current(false).id) == "p_spoils" and op.passed("p_beds") and not op.is_done("p_beds") and op.active(), "누울 자리를 안 끝내고 송곳니를 잡아도 다음 낮은 첫 전리품 (%s)" % op.current(false).id)
+	op.note("spoils")
+	var ids: Array = op.tick().map(func(s: Dictionary) -> String: return String(s.id))
+	_check(ids.has("p_spoils") and not ids.has("p_beds"), "첫 전리품은 끝나고 누울 자리는 남음 %s" % [ids])
+	var need: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS
+	for i in need:
+		t.buildings.append({"uid": 9940 + i, "id": "hovel", "pos": Vector2i(8 + i * 2, 8), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	ids = op.tick().map(func(s: Dictionary) -> String: return String(s.id))
+	_check(ids.has("p_beds") and op.is_done("p_beds"), "미뤄 둔 동안에도 침대를 채우면 누울 자리가 끝남 %s" % [ids])
+	op.done.erase("p_beds")
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) < 9940 or int(b.uid) >= 9940 + need)
+	for s: Dictionary in OpeningQuest.steps():
+		if not op.done.has(String(s.id)) and String(s.id) != "p_beds":
+			op.done.append(String(s.id))
+	_check(String(op.current(false).id) == "p_beds" and op.active() and op.line(false).contains(OpeningQuest.BEDS_COUNT % [0, need]), "나머지를 다 하면 줄은 다시 누울 자리 · 침대 수 (%s)" % op.line(false))
 
 
 ## 식당 · 창고를 안 짓고 맞은 2일 밤: 브람 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)
@@ -455,6 +478,12 @@ func _unready_second_night() -> void:
 	run.opening.tick({"returned": true, "night": night})
 	_check(not run.opening.is_done("p_return2") and String(run.opening.current(false).id) == "p_canteen", "귀환: 4장 귀환 단계는 안 끝나고 낮엔 식당부터 (%s)" % run.opening.current(false).id)
 	t.buildings.append({"uid": 9921, "id": "canteen", "pos": Vector2i(0, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	run.opening.tick()
+	_check(not run.opening.is_done("p_canteen") and run.opening.line(true).contains("요리사 칸에 한 명을 앉히고 창고를") and run.opening.line(false).contains(OpeningQuest.COOK_GOAL), "식당만 놓고 요리사가 없으면 줄은 요리사 + 창고 (%s / %s)" % [run.opening.line(true), run.opening.line(false)])
+	t.buildings.append({"uid": 9922, "id": "storehouse", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	run.opening.tick()
+	_check(not run.opening.is_done("p_storage") and run.opening.not_ready() and run.opening.line(true) == OpeningQuest.NOT_READY_COOK_LINE, "식당 · 창고를 놓고 요리사만 없으면 줄은 요리사만 (%s)" % run.opening.line(true))
+	t.buildings.pop_back()
 	t.book.people[0]["work_pref"] = 9921
 	t.book.people[0]["job_pref"] = "cook"
 	run.opening.tick()

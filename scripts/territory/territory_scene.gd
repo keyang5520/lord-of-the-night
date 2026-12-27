@@ -1119,6 +1119,8 @@ func _opening_check() -> void:
 			_show_chapter("서장 끝 — 잿빛 송곳니")
 			GameState.first_guide.say([OpeningQuest.END_LINE] as Array[String])
 		return
+	if _windows_up() or is_instance_valid(_shop_screen) or (_lord_menu != null and _lord_menu.is_open()):  # 창 (창고 · 연구 · 대장간 · 상점 · 영주 메뉴)을 보는 중: 장 제목 · 세바스 한 줄 · 고리는 창을 닫은 뒤 (완료 기록 · 보상은 위에서 이미 함)
+		return
 	var cur: Dictionary = op.current(false)
 	if cur.is_empty():
 		return

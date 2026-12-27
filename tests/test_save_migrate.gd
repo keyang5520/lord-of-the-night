@@ -167,8 +167,18 @@ func _test_round_trip() -> void:
 	run.grant_first_card()
 	run.thirst_gauge = 12.0
 	run.stories.wins["h_bram"] = 3
+	run.coffin_spent = true
+	run.prayer_spent = true
+	run.battles_tonight = 2
+	run.decree_night_minutes = 60
 	var loaded: RunState = RunState.from_dict(run.plan, run.to_dict())
 	_check(loaded.carried_blood == run.carried_blood and loaded.carried_tonight and loaded.carried_blood == DarkBattleLogic.load_rules().prologue_carry, "지닌 피 · 지난 밤 챙긴 표시 (서장 밤 3)")
 	_check(is_equal_approx(loaded.thirst_gauge, 12.0) and loaded.stories.wins_of("h_bram") == 3, "갈증 게이지 · 함께 이긴 횟수")
 	_check(loaded.lord_equipped() == run.lord_equipped() and loaded.lord_equipped().has("dh_whisper"), "영주 스킬 장착 (%s)" % ", ".join(PackedStringArray(loaded.lord_equipped())))
 	_check(loaded.opening.active() == run.opening.active(), "서장 진행")
+	_check(loaded.coffin_spent and loaded.prayer_spent and loaded.battles_tonight == 2 and loaded.decree_night_minutes == 60, "밤에 한 번 쓴 표시 (불사의 관 · 영지의 기도) · 오늘 밤 전투 수 · 야간 행군령 분")
+	var old: Dictionary = run.to_dict()
+	for key: String in ["coffin_spent", "prayer_spent", "battles_tonight", "decree_night_minutes"]:
+		old.erase(key)
+	var old_run: RunState = RunState.from_dict(run.plan, old)
+	_check(not old_run.coffin_spent and not old_run.prayer_spent and old_run.battles_tonight == 0 and old_run.decree_night_minutes == 0, "값이 없는 옛 저장은 안 쓴 것으로")

@@ -1499,6 +1499,24 @@ func party_power() -> float:
 	return _power_of(tonight_party())
 
 
+## 오늘 밤 동료 가운데 가장 낮은 HP 비율 (동료가 없으면 1). 고른 동료가 부상으로 빠졌으면 0. 구출 전투의 위험 표시용 (NightMapLogic.danger)
+func party_weakest() -> float:
+	return _weakest_of(tonight_party())
+
+
+## now는 _power_of와 같은 뜻
+func _weakest_of(units: Array[UnitData], now: bool = true) -> float:
+	if party_pick.any(func(id: String) -> bool: return injured.has(id)):
+		return 0.0
+	var lowest: float = 1.0
+	for base in units:
+		if base.is_lord:
+			continue
+		var data: UnitData = unit_view(base.id)
+		lowest = minf(lowest, float(carried_hp(data)) / maxf(data.max_hp, 1.0) if now and hp.has(base.id) else wound_start_pct(base.id) / 100.0)
+	return lowest
+
+
 ## now: 밤 한가운데면 지금 HP, 낮에 미리 볼 때는 다친 동료의 시작 HP로
 func _power_of(units: Array[UnitData], now: bool = true) -> float:
 	var members: Array[UnitData] = []
@@ -4161,6 +4179,7 @@ func make_night_map() -> NightMapLogic:
 	night.party_ids = tonight_party_ids()
 	night.party_level = party_level()
 	night.party_power = party_power()
+	night.party_weakest = party_weakest()
 	night.flags = field_flags.duplicate()
 	var start_site: String = portal_pick if portal_pick != "" else deploy_site  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
 	if night.home_targets().has(start_site):
@@ -4261,6 +4280,7 @@ func day_map() -> NightMapLogic:
 	night.party_ids.assign(next_party().map(func(u: UnitData) -> String: return u.id))
 	night.party_level = party_level()
 	night.party_power = _power_of(next_party(), false)
+	night.party_weakest = _weakest_of(next_party(), false)
 	night.flags = field_flags.duplicate()
 	if night.home_targets().has(deploy_site):  # 출전 위치 (C-117)
 		night.home_site = deploy_site
@@ -5445,6 +5465,7 @@ func to_dict() -> Dictionary:
 		"exp": exp.duplicate(),
 		"levels": levels.duplicate(), "seen_levels": seen_levels.duplicate(),
 		"awakening": awakening, "hunters": hunters.duplicate(true), "rested_days": rested_days.duplicate(),
+		"coffin_spent": coffin_spent, "prayer_spent": prayer_spent, "battles_tonight": battles_tonight, "decree_night_minutes": decree_night_minutes,
 	}
 
 
@@ -5535,6 +5556,11 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.deploy_site = String(d.get("deploy_site", "castle"))
 	run.lord_row = String(d.get("lord_row", "front"))
 	run.thirst_gauge = float(d.get("thirst_gauge", 0.0))
+	# 밤에 한 번 쓰는 것 · 굶주린 밤 · 야간 행군령 (C-055 · C-160): 밤 중단 저장에. 옛 저장은 안 쓴 것으로
+	run.coffin_spent = bool(d.get("coffin_spent", false))
+	run.prayer_spent = bool(d.get("prayer_spent", false))
+	run.battles_tonight = int(d.get("battles_tonight", 0))
+	run.decree_night_minutes = int(d.get("decree_night_minutes", 0))
 	run.carried_blood = int(d.get("carried_blood", 0))  # 지닌 피 (C-203 8-8): 밤 중단 저장에
 	run.carried_taken = int(d.get("carried_taken", run.carried_blood))  # 옛 저장 (C-321 전): 지금 지닌 만큼 돌려받음
 	run.carry_pick = int(d.get("carry_pick", 0))
