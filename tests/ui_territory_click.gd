@@ -888,7 +888,7 @@ func _run() -> void:
 		_check(scene._t.cleared_ruins.has("ruin_house_b") and scene._t.wood > wood_before, "건축공이 치우면 보상 + 빈 땅 (나무 %d → %d)" % [wood_before, scene._t.wood])
 		scene._set_mode(scene.Mode.SELECT)
 
-	# 영지민 (residents.md): 「영지민」 버튼 → 한 명 → 상태창 → 헌혈 빼기 (C-088: 영주 집 창엔 영지민 목록 버튼 없음)
+	# 영지민 (residents.md): 「영지민」 버튼 → 한 명 → 상태창 → 사혈 빼기 (C-088: 영주 집 창엔 영지민 목록 버튼 없음)
 	scene._open_residents("")  # 위 도구 줄 「영지민」 버튼과 같음
 	await process_frame
 	_check(scene._side_view == "residents", "「영지민」 버튼 → 영지민 목록")
@@ -917,16 +917,20 @@ func _run() -> void:
 	await process_frame
 	var detail_name: Label = scene._manager.find_child("DetailName", true, false)
 	_check(scene._side_view == "residents" and scene._manager.pick == int(first.id) and detail_name != null and detail_name.text.begins_with(first.name), "줄 클릭 → 오른쪽 상세 (%s)" % first.name)
+	var detail_sub: Label = scene._manager.find_child("DetailSub", true, false)
+	_check(detail_sub != null and detail_sub.text.begins_with("%d세 · " % int(first.years)) and int(first.years) >= 18, "관리창 상세: 나이가 숫자로 (%s, C-307)" % (detail_sub.text if detail_sub != null else "없음"))
 	await _press(scene._manager.find_child("DetailStatus", true, false))
 	await process_frame
 	_check(scene._side_view == "resident:%d" % first.id and not scene._manager.visible, "상세 「상태창 ▸」 → 상태창 (%s)" % first.name)
+	var resident_sub: Label = scene._side.find_child("ResidentSub", true, false)
+	_check(resident_sub != null and resident_sub.text.begins_with("%d세 · " % int(first.years)), "상태창 둘째 줄: 나이가 맨 앞에 숫자로 (%s, C-307)" % (resident_sub.text if resident_sub != null else "없음"))
 	_check(scene._side.find_child("ResidentTab_mood", true, false) != null and scene._side.find_child("GazeButton", true, false) != null, "상태창: 위 카드 (막대 · 눈빛) + 탭 3개 (알현 칭찬 · 경고는 꺼 둠)")
 	var donate: OptionButton = scene._side.find_child("DonatePick", true, false)
 	if donate != null:
 		donate.select(2)
 		donate.item_selected.emit(2)
 		await process_frame
-	_check(first.donate == "exclude", "상태창 「일 · 집」 탭 헌혈 [빼기 ▾]")
+	_check(first.donate == "exclude", "상태창 「일 · 집」 탭 사혈 [빼기 ▾]")
 	await _press(scene._side.find_child("ResidentTab_mood", true, false))
 	await process_frame
 	_check(scene._resident_tab == "mood" and scene._side.find_child("DonatePick", true, false) == null, "「기분」 탭 → 기분 이유만")
@@ -2063,12 +2067,15 @@ func _rank_ui(scene: Control) -> void:
 	var detail: Label = manager.find_child("DetailRank", true, false) as Label
 	_check(detail != null and detail.text == "★3 숙련공", "관리창 상세: 이름 옆 「★3 숙련공」")
 	p.skills = {"wood": 4}
-	p.paid = true
+	var keep_from: int = t.wages.wage_from_day
+	t.wages.wage_from_day = t.day  # 품삯이 시작된 뒤 (C-317)
+	t.book.seat(p, 0)
 	scene._select_person("p:%d" % int(p.id))
 	await process_frame
 	var status: Label = scene._side.find_child("RankMark", true, false) as Label
-	_check(status != null and status.text == "★4 달인 · 품삯 %d" % t.wages.wage_of(p) and status.tooltip_text.begins_with("품삯 하루 금화 %d" % t.wages.wage_of(p)),
+	_check(status != null and status.text == "★4 달인 · 품삯 없음" and status.tooltip_text.contains("일터가 없으면 품삯이 없습니다"),
 		"상태창: 이름 옆 「%s」" % (status.text if status != null else "없음"))
+	t.wages.wage_from_day = keep_from
 	scene._close_selection()
 	if int(p.home) != 0:  # 사는 집 창: 카드 이름 아래 한 줄
 		scene._selected_uid = int(p.home)
@@ -2616,6 +2623,7 @@ func _test_seat_picker(scene: Control) -> void:
 		_check(scene._prompt.text.contains("%s → %s 감독으로 옮겼어요" % [TerritoryLogic.building_data(shop.id).display_name, TerritoryLogic.building_data(other.id).display_name]),
 			"안내 줄: 옮겼어요 (%s)" % scene._prompt.text)
 	t.unassign(sup_id)
+	await _test_supervisor_names(scene, shop, picker)
 	if made_uid != 0:
 		t.buildings.erase(t.by_uid(made_uid))  # 철거 환급이 넘침 창을 띄우지 않게 그냥 지움
 		t.logistics.dirty = true
@@ -2628,6 +2636,40 @@ func _test_seat_picker(scene: Control) -> void:
 	t.companions.clear()
 	t.pick_sort = "power"
 	scene._close_selection()
+
+
+## C-319: 감독 목록 · 안내 글에 id (s1) 대신 이름. 유닛 데이터가 있는 사람 (볼크)은 전과 같은 이름
+func _test_supervisor_names(scene: Control, shop: Dictionary, picker: Control) -> void:
+	var t: TerritoryLogic = scene._t
+	var run: RunState = scene._run
+	var kept: Array = [run.sup_list.duplicate(), run.recruited.duplicate(), run.sup_seq, t.pick_sort]
+	if not run.recruited.has("blacksmith"):
+		run.recruited.append("blacksmith")
+	var hans: String = run.add_supervisor(2, "한스")
+	var gaon: String = run.add_supervisor(1, "가온")  # 번호는 뒤, 이름은 앞
+	t.pick_sort = "name"
+	scene._selected_uid = int(shop.uid)
+	scene._refresh()
+	await process_frame
+	await process_frame
+	(scene._side.find_child("SupervisePlus", true, false) as Button).pressed.emit()
+	await process_frame
+	var texts: Callable = func(id: String) -> Array:
+		var row: Node = picker.find_child("Sup_" + id, true, false)
+		return row.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text) if row != null else []
+	_check(texts.call(hans).has("한스 ★★") and not texts.call(hans).any(func(s: String) -> bool: return s.contains(hans)), "감독 목록: 번호가 아니라 이름 (%s)" % [texts.call(hans)])
+	_check(texts.call("blacksmith").any(func(s: String) -> bool: return s.begins_with(Units.of("blacksmith").display_name + " ★")), "유닛 데이터가 있는 사람은 그대로 (%s)" % [texts.call("blacksmith")])
+	var order: Array = picker.find_child("PickerRows", true, false).get_children().map(func(r: Node) -> String: return String(r.name))
+	_check(order.find("Sup_" + gaon) < order.find("Sup_" + hans), "이름순 = 보이는 이름 순서 (%s)" % [order])
+	(picker.find_child("Sup_" + hans, true, false) as Button).pressed.emit()
+	await process_frame
+	_check(String(shop.assigned) == hans and scene._prompt.text.begins_with("한스: "), "안내 글도 이름 (%s)" % scene._prompt.text)
+	t.unassign(hans)
+	run.sup_list.assign(kept[0])
+	run.recruited.assign(kept[1])
+	run.sup_seq = kept[2]
+	t.pick_sort = kept[3]
+	run.sync_companions_to_territory()
 
 
 ## C-079 (C-067 이어서): 묶음 칸 클릭 → 그 묶음만 칸 바로 아래로 (여러 개 동시에) · ▲ 하나만 접기 · Esc 전부 · 줄 툴팁 · 「+n」은 묶음 칸 아래, 식량 = 음식 + 과일
@@ -3701,7 +3743,7 @@ func _hovel_levels(scene: Node) -> void:
 	scene._refresh()
 
 
-## C-254: 건물 창 · 건설 카드 글 다듬기. 치료소 검진 줄은 지금 레벨 값으로 한 줄, `>` 줄은 점 없이 윗줄 글 칸에, `{` 안 남음
+## C-254: 건물 창 · 건설 카드 글 다듬기. 치료소 사혈 줄은 지금 레벨 값으로 한 줄, `>` 줄은 점 없이 윗줄 글 칸에, `{` 안 남음
 func _building_text_trim(scene: Node) -> void:
 	print("[건물 창 글 다듬기 C-254]")
 	var t: TerritoryLogic = scene._t
@@ -3722,13 +3764,13 @@ func _building_text_trim(scene: Node) -> void:
 		await process_frame
 		var text: String = _texts_of(scene._side)
 		seen.append(text)
-		var want: String = "하루 검진 %d명 · 피 1 × 피 맛 · 혈액량 −20" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
+		var want: String = "하루 사혈 %d명 · 피 1 × 피 맛 · 혈액량 −20" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
 		var hit: Array = scene._side.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == want)
 		one_line.append(not hit.is_empty() and (hit[0] as Label).get_line_count() == 1)
 	var first: String = seen[0]
-	_check(not first.contains("차면") and not first.contains("사실은") and not first.contains("의심 안 오름") and not first.contains(">") and not first.contains("(2레벨") and first.contains("영지민을 무료로 검진해 줌"),
+	_check(not first.contains("차면") and not first.contains("사실은") and not first.contains("의심 안 오름") and not first.contains(">") and not first.contains("(2레벨") and first.contains("영지민에게 무료로 사혈 치료를 해 줌"),
 		"치료소 창: 「차면」 · 「사실은」 · 「의심 안 오름」 · 「>」 · 「(2레벨」 없음")
-	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 검진 3 · 5 · 7명 · 피 1 × 피 맛 · 혈액량 −20」이 한 줄 (%s)" % [one_line])
+	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 3 · 5 · 7명 · 피 1 × 피 맛 · 혈액량 −20」이 한 줄 (%s)" % [one_line])
 	t.buildings.erase(hut)
 	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
 	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "watchtower", "torch_pillar", "training_yard", "herb_hut", "canteen", "hospital"]:
@@ -3768,7 +3810,7 @@ func _building_text_trim(scene: Node) -> void:
 			left.append(d.id + " 카드")
 	_check(left.is_empty(), "모든 건물 창 · 카드 글에 「{」 · 「>」가 안 남음 %s" % [left])
 	var card: String = BuildingTip.for_build(t, TerritoryLogic.building_data("herb_hut"))
-	_check(card.contains("[table=2]") and card.contains("하루 검진 3명 · 피 1 × 피 맛 · 혈액량 −20"), "건설 카드: 두 칸 표 · 1레벨 값")
+	_check(card.contains("[table=2]") and card.contains("하루 사혈 3명 · 피 1 × 피 맛 · 혈액량 −20"), "건설 카드: 두 칸 표 · 1레벨 값")
 	t.logistics.dirty = true
 	scene._close_selection()
 	scene._refresh()

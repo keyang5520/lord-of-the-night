@@ -1375,41 +1375,113 @@ func b_manor():
 	return p
 
 
-# ── 영주의 성 (2단계, 64×94): 원뿔 지붕 탑 둘 + 자주 기와 본채 + 붉은 깃발 + 아치 성문 ──
+# ── 영주의 성 (2단계, 64×86): 톱니 난간 돌탑 하나 + 박공 지붕 돌집 + 나무 발코니. 「집에서 막 성이 된」 작은 돌성 (C-308) ──
 func b_castle():
-	var p = mk(64, 94)
-	# 본채
-	p.roof_side(17, 22, 30, 20, P.PLUM)
-	p.vline(32, 12, 10, P.OUT)
-	_bat(p, 32, 9, Color("3d3640"))
-	p.wall_stone(17, 42, 30, 44)
-	p.circle(32, 50, 4.2, P.STONE[2]); p.circle(32, 50, 3.2, P.GLASS[1])
-	p.vline(32, 47, 7, P.STONE[2]); p.hline(29, 50, 7, P.STONE[2]); p.px(31, 48, P.GLASS[0])
-	for wx in [21, 40]:
-		_curtain_window(p, wx, 58, 3, 6)
-	# 탑 둘
-	for tx in [2, 46]:
-		p.wall_stone(tx, 22, 16, 64)
-		p.roof_cone(tx + 8, 2, 20, 20, P.PLUM)
-		p.vline(tx + 8, 0, 3, P.OUT); p.px(tx + 8, 0, P.GOLD)
-		p.window(tx + 6, 32, 4, 6, true)
-		p.window(tx + 6, 54, 4, 6, true)
-		p.rect(tx, 22, 16, 2, P.STONE[2])
-	# 깃발
-	for bx in [19, 42]:
-		p.rect(bx, 44, 4, 10, P.RED[1]); p.vline(bx, 44, 10, P.RED[0]); p.vline(bx + 3, 44, 10, P.RED[2])
-		p.px(bx + 1, 54, P.RED[1]); p.px(bx + 2, 55, P.RED[2])
-		p.hline(bx - 1, 43, 6, P.WOOD[2])
-		p.px(bx + 1, 48, P.GOLD); p.px(bx + 2, 48, P.GOLD); p.px(bx + 1, 49, P.GOLD)
-	_arch_door(p, 26, 68, 12, 18, true)
-	p.lantern(23, 68); p.lantern(41, 68)
-	_ivy(p, 2, 86, 24, 6); _ivy(p, 56, 86, 18, 6)
-	# 계단
-	p.rect(23, 86, 18, 3, P.STONE[0]); p.hline(23, 88, 18, P.STONE[2])
-	p.rect(20, 89, 24, 3, P.STONE[0]); p.hline(20, 91, 24, P.STONE[2])
-	p.rect(28, 86, 8, 6, Color("b04f4f")); p.hline(28, 86, 8, Color("cf6a62"))
-	_pot(p, 14, 92); _pot(p, 47, 92)
+	var p = mk(64, 86)
+	# 돌집 (오른쪽): 앞을 보는 큰 박공 + 나무 이층 + 돌 아래층
+	p.chimney(53, 20, 14, P.STONE, true)
+	p.roof_gable(22, 14, 38, 30, P.PLUM, P.PLASTER)
+	p.circle(41, 32, 4.0, P.WOOD[2]); p.circle(41, 32, 3.0, P.GLASS[1])
+	p.vline(41, 29, 7, P.WOOD[2]); p.hline(38, 32, 7, P.WOOD[2]); p.px(40, 30, P.GLASS[0])
+	p.vline(41, 8, 7, P.OUT)
+	_bat(p, 41, 6, Color("3d3640"))
+	p.wall_timber(24, 44, 34, 15, P.PLASTER, P.WOOD, false)
+	for wx in [29, 48]:
+		p.window(wx, 48, 5, 6, true)
+	p.wall_stone(24, 59, 34, 20)
+	# 발코니
+	p.rect(23, 58, 36, 2, P.WOOD[1]); p.hline(23, 58, 36, P.WOOD[0]); p.hline(23, 60, 36, P.WOOD[2])
+	for wx in [43, 51]:
+		_curtain_window(p, wx, 65, 4, 6)
+	_arch_door(p, 27, 66, 10, 13, true)
+	p.lantern(25, 63); p.lantern(39, 66)
+	# 돌탑 (왼쪽): 톱니 난간 + 깃발
+	p.wall_stone(4, 28, 19, 51)
+	p.rect(2, 24, 23, 5, P.STONE[1]); p.hline(2, 24, 23, P.STONE[0]); p.hline(2, 28, 23, P.STONE[2])
+	for i in range(2, 25, 6):
+		p.rect(i, 20, 4, 4, P.STONE[1]); p.hline(i, 20, 4, P.STONE[0]); p.vline(i + 3, 21, 3, P.STONE[2])
+	p.banner(13, 6, 15, P.RED)
+	p.window(11, 36, 4, 7, true)
+	p.window(11, 53, 4, 7, true)
+	p.rect(4, 47, 19, 2, P.STONE[0]); p.hline(4, 48, 19, P.STONE[2])
+	# 돌 밑단 · 담쟁이 · 계단
+	p.wall_stone(3, 77, 56, 5)
+	_ivy(p, 4, 78, 22, 6); _ivy(p, 54, 78, 14, 5)
+	p.rect(24, 79, 16, 3, P.STONE[0]); p.hline(24, 81, 16, P.STONE[2])
+	p.rect(22, 82, 20, 3, P.STONE[0]); p.hline(22, 84, 20, P.STONE[2])
+	p.rect(28, 79, 8, 6, Color("b04f4f")); p.hline(28, 79, 8, Color("cf6a62"))
+	_pot(p, 17, 84); _pot(p, 44, 84)
 	return p
+
+
+const NIGHT_ROOF := [Color("5f5cb4"), Color("3c3a86"), Color("221f52")]
+const NIGHT_STONE := [Color("a097bd"), Color("746b92"), Color("453c60")]
+
+
+# ── 밤의 성 (3단계, 72×122): 짙은 돌 + 남색 뾰족지붕 다섯 + 초승달 장미창 + 긴 깃발 + 넓은 계단 (C-308) ──
+func b_castle_3():
+	var p = mk(72, 122)
+	var st: Array = NIGHT_STONE
+	var rf: Array = NIGHT_ROOF
+	# 뒤: 한가운데 높은 탑
+	p.wall_stone(26, 34, 20, 40, st)
+	p.roof_cone(36, 6, 26, 28, rf)
+	_spire(p, 36, 1, 6)
+	_slit(p, 30, 39, 9); _slit(p, 39, 39, 9)
+	# 뒤: 양쪽 안쪽 탑
+	for tx in [14, 46]:
+		p.wall_stone(tx, 46, 12, 40, st)
+		p.roof_cone(tx + 6, 20, 16, 26, rf)
+		_spire(p, tx + 6, 16, 5)
+	# 본채: 톱니 난간 + 앞 박공
+	p.wall_stone(12, 70, 48, 42, st)
+	p.rect(12, 67, 48, 4, st[1]); p.hline(12, 67, 48, st[0]); p.hline(12, 70, 48, st[2])
+	for i in range(13, 58, 5):
+		p.rect(i, 64, 3, 3, st[1]); p.hline(i, 64, 3, st[0])
+	p.roof_gable(22, 50, 28, 28, rf, [st[0], st[1], st[2]])
+	_spire(p, 36, 46, 5)
+	p.wall_stone(24, 78, 24, 34, st)
+	# 장미창: 초승달
+	p.circle(36, 75, 7.2, st[2]); p.circle(36, 75, 6.2, P.GOLD); p.circle(36, 75, 5.4, Color("2a2250"))
+	p.circle(36, 75, 4.4, P.GLASS[1]); p.circle(38.2, 73.6, 3.7, Color("2a2250"))
+	p.px(40, 78, P.GLASS[0]); p.px(39, 72, P.GLASS[0])
+	# 앞: 양쪽 큰 탑
+	for tx in [2, 54]:
+		p.wall_stone(tx, 62, 16, 50, st)
+		p.rect(tx - 1, 59, 18, 4, st[1]); p.hline(tx - 1, 59, 18, st[0]); p.hline(tx - 1, 62, 18, st[2])
+		p.roof_cone(tx + 8, 33, 20, 26, rf)
+		_spire(p, tx + 8, 28, 6)
+		_slit(p, tx + 4, 69, 11); _slit(p, tx + 10, 69, 11)
+		# 긴 붉은 깃발
+		p.hline(tx + 4, 85, 8, P.WOOD[2])
+		p.rect(tx + 5, 86, 6, 16, P.RED[1]); p.vline(tx + 5, 86, 16, P.RED[0]); p.vline(tx + 10, 86, 16, P.RED[2])
+		p.rect(tx + 6, 102, 4, 1, P.RED[1]); p.rect(tx + 7, 103, 2, 1, P.RED[2])
+		p.circle(tx + 7.8, 93, 2.2, P.GOLD); p.circle(tx + 8.7, 92.4, 1.8, P.RED[1])
+		p.rect(tx - 1, 108, 18, 4, st[1]); p.hline(tx - 1, 108, 18, st[0]); p.hline(tx - 1, 111, 18, st[2])
+	# 성문
+	_slit(p, 20, 84, 11); _slit(p, 49, 84, 11)
+	_arch_door(p, 30, 93, 12, 19, true)
+	p.lantern(27, 100); p.lantern(44, 100)
+	# 넓은 계단 셋 + 붉은 양탄자
+	for k in 3:
+		p.rect(26 - k * 3, 112 + k * 3, 20 + k * 6, 3, st[0]); p.hline(26 - k * 3, 114 + k * 3, 20 + k * 6, st[2])
+	p.rect(32, 112, 8, 9, P.RED[1]); p.vline(32, 112, 9, P.RED[0]); p.hline(32, 114, 8, P.RED[2]); p.hline(32, 117, 8, P.RED[2]); p.hline(32, 120, 8, P.RED[2])
+	_pot(p, 12, 119); _pot(p, 55, 119)
+	return p
+
+
+## 첨탑 꼭대기 금색 바늘
+func _spire(p, x: int, y: int, h: int) -> void:
+	p.vline(x, y + 2, h, P.OUT)
+	p.circle(x + 0.5, y + 1.5, 1.4, P.GOLD)
+
+
+## 좁고 긴 뾰족창 (불빛)
+func _slit(p, x: int, y: int, h: int) -> void:
+	p.rect(x - 1, y + 1, 5, h, P.DARK); p.rect(x, y, 3, 1, P.DARK)
+	p.rect(x, y + 2, 3, h - 2, P.LIT2); p.rect(x, y + 2, 3, h / 2 - 1, P.LIT); p.px(x + 1, y + 1, P.LIT)
+	p.rect(x, y + h - 1, 3, 1, P.FIRE[2]); p.px(x, y + 3, P.GLASS[0])
+	p.hline(x, y + h / 2 + 1, 3, P.WOOD[2])
 
 
 func _portal(lit: bool):

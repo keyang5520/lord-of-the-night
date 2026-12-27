@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_e0xj1")
 id = "checkup"
-display_name = "검진 요령"
-glyph = "검"
+display_name = "사혈 요령"
+glyph = "혈"
 row = 4
 col = 0.36
 lane = "life"
@@ -20,4 +20,4 @@ cost = {
 "faded_scripture": 5
 }
 hours = 16
-note = "건강검진 하루 +1명"
+note = "치료소 사혈 하루 +1명"

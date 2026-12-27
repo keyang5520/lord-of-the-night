@@ -36,7 +36,7 @@ extends Resource
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
 	"food": ["fruit", "grain", "flour", "fish", "meat", "smoked"],
 	"magic": ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk", "moon_herb", "shadow_silk", "moon_fang", "soul_ash", "votive_wax", "mana_ore", "rune_stone", "alch_oil", "mana_stone", "arcane_ink"]}
-## 재료 길잡이 (C-169): 연구 재료 · 마법 재료 → 주 방향 한 글자 (연구 창 · 재료 툴팁 「빛바랜 경전 (남)」). 가공품 (마석 · 마법 잉크)은 없음. 자리 · 적은 쓰지 않음
+## 재료 길잡이 (C-169): 연구 재료 · 마법 재료 → 주 방향 한 글자 (연구 창 · 재료 툴팁 「빛바랜 경전 (남)」). 가공품 (마석 · 마법 잉크)은 없음. 얻는 칸은 연구 창의 빨간 재료를 누르면 지도에 (C-318)
 @export var material_dir: Dictionary = {"beast_sinew": "서", "moon_herb": "서", "shadow_silk": "서", "moon_fang": "서", "ledger_scrap": "동", "alch_oil": "동",
 	"faded_scripture": "남", "soul_ash": "남", "votive_wax": "남", "ore_husk": "북", "mana_ore": "북", "rune_stone": "북"}
 ## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 오른쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
@@ -136,7 +136,7 @@ extends Resource
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "todo": 3,
 	"slept_rough": -5, "cold_bread": -3, "diet_ok": 3, "feast": 6, "checkup": 2}
-## 기억이 가는 날 수 (헌혈 2일, 청원 3일 …)
+## 기억이 가는 날 수 (사혈 2일, 청원 3일 …)
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
@@ -267,13 +267,13 @@ extends Resource
 ## 기분 30↓인 앙숙끼리 다툼 확률 (하루, 임시값)
 @export var fight_chance: float = 0.2
 
-@export_group("헌혈 (residents.md 5장)")
-## 병원 1개 = 하루 헌혈 자리 5명 (효율로 늘어남)
+@export_group("사혈 (residents.md 5장)")
+## 병원 1개 = 하루 사혈 자리 5명 (효율로 늘어남)
 @export var donation_slots: int = 5
-## 헌혈 1번: 피 1 × 피 맛 × (1 + 그 영지민 공포%), 혈액량 −30
+## 사혈 1번: 피 1 × 피 맛 × (1 + 그 영지민 공포%), 혈액량 −30
 @export var donation_blood: float = 1.0
 @export var donation_cost: int = 30
-## 헌혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40). 저울은 통치 저울 묶음 (C-157)
+## 사혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40). 저울은 통치 저울 묶음 (C-157)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 ## 혈액량 회복 하루 +10 (C-109: 식당 근처 보너스 없음), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
@@ -349,6 +349,8 @@ extends Resource
 ## 06:00 급료: 숙련공 ★3 · 달인 ★4 · 장인 ★5 일당 (★4부터 wage_master) · 관리인 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
 @export var wage_skilled: int = 4
 @export var wage_master: int = 6
+## 06:00 급료: 칸이 있는 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
+@export var wage_by_star: Array[int] = [1, 2, 4, 6, 8]
 @export var wage_supervisor_per_star: int = 2
 @export var wage_bonus_mult: float = 1.5
 @export var wage_bonus_mood: int = 5
@@ -387,12 +389,6 @@ extends Resource
 @export var notice_per_day: PackedInt32Array = PackedInt32Array([1, 1, 2])
 @export var notice_again_cost: int = 10
 @export var skilled_signing_fee: int = 30
-## 품삯 요청: 숙련으로 들어온 무급 영지민은 며칠째 · 들어줌 / 거절 / 두 번째 거절 기분 · 다시 오는 날
-@export var raise_request_delay_days: int = 3
-@export var raise_accept_mood: int = 10
-@export var raise_refuse_mood: int = -10
-@export var raise_refuse2_mood: int = -15
-@export var raise_retry_days: int = 7
 ## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분
 @export var dismiss_suspicion: int = 2
 @export var dismiss_partner_mood: int = -10
@@ -457,7 +453,7 @@ extends Resource
 @export var prisoner_excluded: PackedStringArray = ["bandit_accountant"]
 ## 몸값 (금화): 적 id → 값
 @export var ransom: Dictionary = {"bandit": 20, "bandit_archer": 20, "priest": 40, "silver_monk": 50, "dwarf": 80, "dwarf_shield": 80, "dwarf_gunner": 80, "hunter_knight": 150}
-## 헌혈 피 (영지 단계별 2 · 2 · 3, C-050) / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
+## 포로 피 뽑기 (영지 단계별 2 · 2 · 3, C-050) / 건강 −20, 처형 피 +10 (영지민 공포 +3, 기분 −2), 감옥이 꽉 차면 피 마시기 +5
 @export var prisoner_donate_blood: int = 2
 @export var prisoner_donate_blood_by_stage: PackedInt32Array = PackedInt32Array([2, 2, 3])
 @export var prisoner_donate_health: int = 20
@@ -569,7 +565,7 @@ extends Resource
 @export var market_recruit_day: int = 10
 ## 이름 있는 관리인이 맡은 일 (C-308): 카드에 이름과 함께
 @export var sup_titles: Dictionary = {"tax_officer": "장부지기", "cook": "주방장", "blacksmith": "대장장이", "hunter": "사냥꾼", "alchemist": "의사", "wolf_child": "벌목꾼"}
-## 감독 특수 효과 (C-052): 맞는 건물을 감독하는 동료만. 핀치 세금 +50% · 오스릭 헌혈 피 +20% · 리라 고기 ×2 · 마르타 조리 ×2 + 먹은 영지민 기분 +3
+## 감독 특수 효과 (C-052): 맞는 건물을 감독하는 동료만. 핀치 세금 +50% · 오스릭 사혈 피 +20% · 리라 고기 ×2 · 마르타 조리 ×2 + 먹은 영지민 기분 +3
 @export var supervise_tax: float = 0.5
 @export var supervise_donation: float = 0.2
 @export var supervise_meat: int = 2
@@ -738,7 +734,7 @@ extends Resource
 @export var fatigue_resident_cut: PackedFloat32Array = [0.0, 0.1, 0.3]
 
 @export_group("뱀파이어 건물 (buildings.md 2-4, C-011)")
-## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 영지민 헌혈 ×2
+## 피 증류소: 주인 1명이 하루 한 번 피 10 → 진한 피 3. 증류소가 있으면 귀한 피 영지민 사혈 ×2
 @export var distill_blood: int = 10
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
@@ -782,7 +778,7 @@ extends Resource
 @export var hunger_satiety_starving: int = 10
 
 @export_group("처음 3일 (day-play.md 12장, C-020)")
-## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 헌혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
+## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 사혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
 @export var inspection_day: int = 3
 ## 처음 3일 경제 리포트가 3일 인구를 재는 때 (06:00부터 분, economy_report.gd)
 @export var inspection_minute: int = 720
@@ -939,7 +935,7 @@ extends Resource
 @export var suspicion_well: int = 5
 ## 영주의 동상 (C-044): 처음 지으면 의심 −10 (한 번만)
 @export var suspicion_lord_statue: int = 10
-## 4일부터: 🦇 뱀파이어 건물 한 채마다 +5 · 교수대 +5 · 처형 +10 · 헌혈 한 번 +1
+## 4일부터: 🦇 뱀파이어 건물 한 채마다 +5 · 교수대 +5 · 처형 +10 · 사혈 한 번 +1
 @export var suspicion_vampire_building: int = 5
 @export var suspicion_gallows: int = 5
 @export var suspicion_execution: int = 10
@@ -1077,10 +1073,10 @@ extends Resource
 @export var scale_from_old_fear: float = 0.8
 ## 7단계 (아래 경계 min부터, 낮은 쪽 먼저). 빈 키 = 효과 없음. 키:
 ##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
-##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 헌혈 + · no_petitions 청원 없음 · haggle 상인 값 −
+##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 사혈 + · no_petitions 청원 없음 · haggle 상인 값 −
 ##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · excuse 세바스 [둘러댄다] %p · leave_days 떠나기 기준 +일
-##   checkup_mood 검진 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 헌혈 기분 안 상함
-##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 헌혈 기분 +
+##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 사혈 기분 안 상함
+##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "eff": -0.1, "sus_gain": -0.5, "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "no_petitions": true, "haggle": 0.2},
@@ -1108,7 +1104,7 @@ extends Resource
 @export var scale_execute: int = 10
 @export var scale_interrogate: int = 2
 @export var scale_release: int = 3
-## 마녀 재판 − · 헌혈 짜내기 한 날 − · 광장 축제 + · 검진 N명마다 + · 헌혈 가볍게 N일 연속 +
+## 마녀 재판 − · 사혈 짜내기 한 날 − · 광장 축제 + · 사혈 N명마다 + · 사혈 가볍게 N일 연속 +
 @export var scale_trial: int = 15
 @export var scale_squeeze_day: int = 2
 @export var scale_festival: int = 3
@@ -1347,13 +1343,13 @@ extends Resource
 @export var sick_fatigue: int = 20
 
 @export_group("복지 · 장식 (C-044)")
-## 치료소 (C-069, 약초방을 바꿈, id herb_hut): 주인이 있으면 하루 검진 자리 (레벨별) · 혈액량 이만큼 이상만 · 혈액량 −N
+## 치료소 (C-069, 약초방을 바꿈, id herb_hut): 주인이 있으면 하루 사혈 자리 (레벨별) · 혈액량 이만큼 이상만 · 혈액량 −N
 @export var checkup_slots: Array[int] = [3, 5, 7]
 @export var checkup_threshold: int = 80
 @export var checkup_cost: int = 20
 ## 치료소: 주인이 앉은 치료소가 한 채라도 있으면 빈혈 영지민 혈액량 회복 × 이만큼
 @export var anemia_heal_mult: float = 2.0
-## 목욕탕: 근무가 끝나면 피로 높은 순으로 한 채에 N명 · 피로 −N · 그날 헌혈 피 +N
+## 목욕탕: 근무가 끝나면 피로 높은 순으로 한 채에 N명 · 피로 −N · 그날 사혈 피 +N
 @export var bath_visitors: int = 8
 @export var bath_fatigue: int = 15
 @export var bath_donation: float = 0.1

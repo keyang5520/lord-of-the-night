@@ -180,10 +180,7 @@ func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Con
 		var row := HBoxContainer.new()
 		row.name = l[0]
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
-		var tips: PackedStringArray = []
-		for item: Array in l[4]:
-			tips.append("%s  %d" % [item[0], int(item[1])])
-		row.tooltip_text = "\n".join(tips) if not tips.is_empty() else "없음"
+		row.tooltip_text = LedgerUi.tip_of(l[4])
 		col.add_child(row)
 		var n: int = l[3]
 		var name_l: Label = _label(l[1], 14, CozyTheme.INK if n != 0 else CozyTheme.INK3)
@@ -225,7 +222,7 @@ func _flows(f: Dictionary) -> Control:
 		var list: Array = LedgerUi._detail(w.today, l[2])
 		got.append([l[0], l[1], _names(list), int(w.today[l[2]]), list])
 	row.add_child(_flow_card("VaultIn", "오늘 들어온 돈", got, WageLedger.income(w.today)))
-	var wage_note: String = "영지민 %d명" % d.wage_n if not d.wage_list.is_empty() else ""
+	var wage_note: String = "영지민 %d명" % int(d.wage_count) if not d.wage_list.is_empty() else ""
 	var wages: Array = d.wage_list.duplicate()
 	if int(f.extra) > 0:
 		wage_note = "%s웃돈 %d" % [wage_note + " · " if wage_note != "" else "", f.extra]
@@ -257,12 +254,12 @@ func _policies() -> Control:
 	col.add_child(_chips("세율" if not _t.realm_money else "내다 파는 양", "VaultRate_", tax, w.rate, no_office or _tax_locked, func(key: String) -> void: w.rate = key))
 	var pay: Array[Array] = []
 	for key: String in WageLedger.PAY_NAMES:
-		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key)) + String({
+		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key, _t.day + 1)) + String({
 			"cut": " · 기분 %s" % signed(r.wage_cut_mood),
 			"bonus": " · 기분 %s · %d일마다 저울 %s" % [signed(r.wage_bonus_mood), r.wage_bonus_days, signed(r.wage_bonus_scale)]}.get(key, ""))])
 	var row: Control = _chips("품삯 지침", "VaultPay_", pay, w.pay_rule, false, func(key: String) -> void: w.pay_rule = key)
 	for key: String in WageLedger.PAY_NAMES:
-		(row.find_child("VaultPay_" + key, false, false) as Control).tooltip_text = LedgerUi.pay_tip(_t, key)
+		(row.find_child("VaultPay_" + key, false, false) as Control).tooltip_text = LedgerUi.pay_tip(_t, key, _t.day + 1)
 	col.add_child(row)
 	return col
 

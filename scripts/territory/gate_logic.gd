@@ -250,7 +250,7 @@ func _make_normal(gender: String) -> Dictionary:
 		"whisper": _pick(table.whispers.get(p.taste, [])), "tip": "", "suspicion": 0}
 
 
-## 숙련 지원자 (C-186): ★3 솜씨 하나 · 특성 하나. 계약금을 내고 받으면 유급. skill을 주면 그 솜씨
+## 숙련 지원자 (C-186): ★3 솜씨 하나 · 특성 하나. 계약금을 내고 받으면 징세소가 없어도 일하는 날 품삯 (C-317). skill을 주면 그 솜씨
 func _make_skilled(skill: String = "") -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var id: String = skill if skill != "" else ResidentBook.SKILL_IDS[t.rng.randi_range(0, ResidentBook.SKILL_IDS.size() - 1)]
@@ -590,7 +590,7 @@ func accept(index: int, home_uid: int = AUTO_HOME) -> String:
 		return ""
 	var a: Dictionary = applicants[index]
 	var fee: int = int(a.get("fee", 0))
-	if fee > 0:  # 숙련 지원자 (C-186): 계약금을 내고 유급으로
+	if fee > 0:  # 숙련 지원자 (C-186): 계약금을 내면 시작 날 전에도 품삯
 		if t.gold < fee:
 			return ""
 		t.wages.tag("spent", "계약금")
@@ -624,7 +624,7 @@ func accept(index: int, home_uid: int = AUTO_HOME) -> String:
 			t.book.set_home(q, int(p.home))
 		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
 	if fee > 0:
-		line += " 계약금 금화 %d · 품삯 하루 %d" % [fee, t.wages.wage_of(p)]
+		line += " 계약금 금화 %d · 품삯 하루 %d" % [fee, t.wages.star_wage(p)]
 	if int(a.suspicion) > 0:
 		t.secret.add(int(a.suspicion), "수상한 지원자")
 		line += " 의심 +%d" % int(a.suspicion)

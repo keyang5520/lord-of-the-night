@@ -718,7 +718,7 @@ static func need_text(cond: String) -> String:
 			"mood":
 				parts.append("영지민 평균 기분 %d" % n)
 			"checkups":
-				parts.append("건강검진 누적 %d명" % n)
+				parts.append("치료소 사혈 누적 %d명" % n)
 			"wins":
 				parts.append("그 자리에서 %d번 이기기" % n)
 			"visits":

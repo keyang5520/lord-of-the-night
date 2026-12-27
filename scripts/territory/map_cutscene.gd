@@ -35,8 +35,19 @@ var _pan: Dictionary = {}
 var _camera: Vector2 = Vector2.ZERO
 var _mark: Dictionary = {}
 var _box: Control
-## 땅이 열리는 중 · 이정표가 서는 중 (C-210): {key: "t" | "cross", t, sec} → scene._land_fx
+## 땅이 열리는 중 · 이정표가 서는 중 · 영주 집이 지어지는 중 (C-210 · C-308): {key: "t" | "cross" | "house", t, sec, shake} → scene._land_fx
 var _land: Dictionary = {}
+## 땅울림 (C-308): {t, sec, from, to}
+var _rumble: Dictionary = {}
+## 흔들림: 0.05초마다 새 값 (연출 전용 난수 — 게임 로직의 rng를 안 씀)
+const SHAKE_STEP: float = 0.05
+## 숲이 다 걷히기 전 이만큼 (초) 동안 흔들림이 잦아듦 · 이정표가 땅에 닿은 뒤 흔들리는 시간
+const LAND_SHAKE_FADE: float = 0.6
+const CROSS_SHAKE_SECONDS: float = 0.25
+## 이정표가 처음 땅에 닿는 때 (Tween TRANS_BOUNCE · EASE_OUT의 첫 구간 끝)
+const CROSS_HIT: float = 1.0 / 2.75
+var _shake_rng := RandomNumberGenerator.new()
+var _shake_left: float = 0.0
 
 
 func setup(p_scene: Node, p_data: CutsceneData) -> void:
@@ -72,6 +83,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_stop_shake()
 	if data.end_view != "territory" and is_instance_valid(scene) and is_instance_valid(scene._ui_root):
 		scene._ui_root.visible = true
 
@@ -141,6 +153,7 @@ func _skip_ahead() -> void:
 
 
 func _end_land() -> void:
+	_rumble = {}
 	if not _land.is_empty():
 		scene._land_fx[_land.key] = 1.0
 		if _land.key == "t":
@@ -212,6 +225,12 @@ func _process(delta: float) -> void:
 			_end_land()
 			_busy = false
 		scene._grid.queue_redraw()
+	if not _rumble.is_empty():
+		_rumble.t += delta
+		if _rumble.t >= _rumble.sec:
+			_rumble = {}
+			_busy = false
+	_apply_shake(delta)
 	if _wait_left > 0.0:
 		_wait_left -= delta
 		if _wait_left <= 0.0:
@@ -224,11 +243,59 @@ func _process(delta: float) -> void:
 		_next()
 
 
+## 지금 흔들림 세기 (1배에서 픽셀). 「화면 흔들림」이 꺼져 있으면 늘 0 (C-308)
+func shake_level() -> float:
+	var gs: Node = get_node_or_null("/root/GameState")  # 이름으로 부르면 화면 없는 테스트에서 이 스크립트가 컴파일이 안 됨
+	if _done or (gs != null and not bool(gs.get("fx_shake"))):
+		return 0.0
+	if not _rumble.is_empty():
+		return lerpf(float(_rumble.from), float(_rumble.to), clampf(_rumble.t / maxf(_rumble.sec, 0.01), 0.0, 1.0))
+	if _land.is_empty():
+		return 0.0
+	var k: float = clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0)
+	match String(_land.key):
+		"t":  # 숲이 걷히는 동안, 마지막에 잦아듦
+			return float(_land.shake) * clampf((float(_land.sec) - float(_land.t)) / LAND_SHAKE_FADE, 0.0, 1.0)
+		"cross":  # 이정표가 처음 땅에 닿을 때 한 번 「쿵」
+			var since: float = float(_land.t) - CROSS_HIT * float(_land.sec)
+			return float(_land.shake) * clampf(1.0 - since / CROSS_SHAKE_SECONDS, 0.0, 1.0) if since >= 0.0 else 0.0
+		"house":
+			return HouseBuildFx.shake_level(k)
+	return 0.0
+
+
+## 지도 · 사람 층을 같이 흔듦 (GridView.shake — origin은 안 건드림). 대화창 · 검은 띠 · 자막은 안 흔들림
+func _apply_shake(delta: float) -> void:
+	var grid: Control = scene._grid
+	var level: float = shake_level()
+	if level <= 0.0:
+		_shake_left = 0.0
+		if grid.shake != Vector2.ZERO:
+			_stop_shake()
+		return
+	_shake_left -= delta
+	if _shake_left > 0.0:
+		return
+	_shake_left = SHAKE_STEP
+	var px: float = float(grid.zoom_px) / 16.0
+	grid.shake = Vector2(_shake_rng.randf_range(-level, level), _shake_rng.randf_range(-level, level) * 0.7).round() * px
+	grid.queue_redraw()
+	scene._people.queue_redraw()
+
+
+func _stop_shake() -> void:
+	if is_instance_valid(scene) and is_instance_valid(scene._grid):
+		scene._grid.shake = Vector2.ZERO
+		scene._grid.queue_redraw()
+		scene._people.queue_redraw()
+
+
 ## 다음 단계를 시작 (바로 끝나는 단계면 _busy = false 그대로)
 func _next() -> void:
 	step += 1
 	if step >= data.steps.size():
 		_done = true
+		_stop_shake()
 		finished.emit()
 		return
 	var s: Dictionary = data.steps[step]
@@ -307,8 +374,11 @@ func _next() -> void:
 		"zoom":
 			scene._grid.zoom_px = float(s.px)
 			scene._grid.focus_cell(_camera if _camera != Vector2.ZERO else scene._t.castle_center())
-		"land", "cross":
-			_land = {"key": "t" if String(s.do) == "land" else "cross", "t": 0.0, "sec": float(s.sec), "tone": _tone.a}
+		"land", "cross", "house":
+			_land = {"key": "t" if String(s.do) == "land" else String(s.do), "t": 0.0, "sec": float(s.sec), "tone": _tone.a, "shake": float(s.get("shake", 0.0))}
+			_busy = true
+		"rumble":
+			_rumble = {"t": 0.0, "sec": float(s.sec), "from": float(s.get("from", 0.0)), "to": float(s.get("to", 0.0))}
 			_busy = true
 		"wait":
 			_wait_left = float(s.sec)

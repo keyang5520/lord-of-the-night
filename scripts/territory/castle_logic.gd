@@ -4,7 +4,7 @@ extends RefCounted
 ## TerritoryLogic이 들고 있고, 화면을 모른다. 동료(혈족)·장비처럼 런이 가진 것은 RunState가 이어서 처리한다.
 
 const PETITION_PATH: String = "res://data/territory/petitions.tres"
-const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "헌혈", "ransom": "몸값", "persuade": "설득", "keep": "보관",
+const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "ransom": "몸값", "persuade": "설득", "keep": "보관",
 	"sell": "팔기", "execute": "처형"}
 
 ## 포로: [{id, name, enemy, health, interrogations, acted_day, escape_mult}]
@@ -353,12 +353,10 @@ func make_petitions() -> Array[Dictionary]:
 		return petitions
 	if bool(t.secret.scale_effect("no_petitions", false)):  # 얼어붙은 마을: 청원 없음 (C-157)
 		return petitions
-	for p in t.wages.raise_people().slice(0, _rules().petitions_max):  # 품삯 요청 (C-186): 다른 청원을 꺼 두어도 옴 · 5일 규칙 무시 · 자리 1
-		petitions.append({"petition": "raise", "resident": p.id})
-	if not _rules().audience_on:  # 다른 청원은 지금 꺼 둠 (2026-12-09)
+	if not _rules().audience_on:  # 청원은 지금 꺼 둠 (2026-12-09)
 		return petitions
 	var book: ResidentBook = _book()
-	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared" and not petitions.any(func(e: Dictionary) -> bool: return int(e.resident) == int(p.id)))  # 겁먹음은 청원 안 냄 (C-158)
+	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared")  # 겁먹음은 청원 안 냄 (C-158)
 	var scores: Dictionary = {}
 	for p in pool:
 		scores[p.id] = (100 if book.mood(p) <= 40 else 0) + (50 if p.traits.has("chatty") else 0) + t.rng.randi_range(0, 30)
@@ -386,8 +384,6 @@ func answer_petition(index: int, choice: String) -> String:
 	if p.is_empty():
 		return ""
 	p.petition_day = t.day
-	if String(entry.petition) == "raise":  # 품삯 요청 (C-186): 들어줌 / 거절 둘뿐
-		return _note(t.wages.answer_raise(p, choice == "a"))
 	if choice == "skip":
 		book.add_memory(p, "dismissed")
 		return _note("세바스가 %s 돌려보냈습니다. (기분 −2)" % BattleTypes.josa(String(p.name), "을", "를"))
@@ -419,7 +415,7 @@ func answer_petition(index: int, choice: String) -> String:
 			if a:
 				p.rest_until = t.day + 3
 				_accept(p)
-				text = "%s 사흘 동안 헌혈을 쉽니다." % BattleTypes.josa(String(p.name), "은", "는")
+				text = "%s 사흘 동안 사혈을 쉽니다." % BattleTypes.josa(String(p.name), "은", "는")
 			else:
 				t.food = maxi(t.food - 1, 0)
 				_scare(3)
@@ -453,7 +449,7 @@ func answer_petition(index: int, choice: String) -> String:
 			else:
 				t.gold -= mini(10, t.gold)
 				book.add_memory(p, "petition_yes", 5)
-				text = "%s에게 금화 10을 주었습니다. 다음 헌혈 날까지는 행복할 겁니다." % p.name
+				text = "%s에게 금화 10을 주었습니다. 다음 사혈 날까지는 행복할 겁니다." % p.name
 		"pious":
 			if a:
 				book.add_memory(p, "petition_yes", 10)
@@ -729,6 +725,8 @@ func load_dict(d: Dictionary) -> void:
 	dwarf_table = bool(d.get("dwarf_table", false))
 	petitions.clear()
 	for e: Dictionary in d.get("petitions", []):
+		if petition_data(String(e.petition)).is_empty():  # 없어진 청원 (C-317 전 저장)
+			continue
 		petitions.append({"petition": String(e.petition), "resident": int(e.resident)})
 	petitions_day = int(d.get("petitions_day", -1))
 	summon_day = int(d.get("summon_day", -1))

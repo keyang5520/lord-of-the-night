@@ -7,7 +7,6 @@ script = ExtResource("1_r5i6o")
 id = "church_patrol"
 display_name = "교회 순찰대"
 text = "횃불 셋이 다가옵니다. 은 성표를 단 순찰대입니다."
-no_pass = true
 choices = Array[Dictionary]([{
 "effects": {},
 "minutes": 60,
@@ -26,3 +25,4 @@ choices = Array[Dictionary]([{
 "minutes": 10,
 "text": "매혹으로 돌려보낸다"
 }])
+must_choose = true

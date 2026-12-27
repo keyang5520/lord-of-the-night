@@ -116,7 +116,7 @@ func show_gate(then: Callable) -> void:
 			show_gate(then))
 		away.name = "GateReject"
 		return
-	if int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 유급으로
+	if int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 받음
 		var hire: Button = _button(buttons, "계약 (금화 %d)" % int(a.fee), func() -> void: _accept(then, GateLogic.AUTO_HOME))
 		hire.name = "GateHire"
 		hire.custom_minimum_size = Vector2(120, 34)
@@ -206,7 +206,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	card.tooltip_text = "\n".join(tips)
 	var p: Dictionary = a.person
 	var table: ResidentTable = _t.book.table
-	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), table.ages.get(p.age, p.age)]
+	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), _t.book.years_text(p)]
 	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
 	var face := TextureRect.new()
 	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
@@ -224,15 +224,18 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 		for key: String in p.skills:
 			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
 		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
+		if int(a.get("fee", 0)) == 0 and _t.wages.started():  # 숙련 지원자는 아래 금색 띠에 (C-317)
+			var pay: Label = _card_line(inner, "일하면 품삯 하루 %d" % _t.wages.star_wage(p), 13, Color(1, 1, 1, 0.6))
+			pay.name = "GateWage"
 		_card_line(inner, "특성: %s" % trait_name, 14)
 		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
-			_card_line(inner, "♥ 함께: %s %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?")], 13, GOLD)
+			_card_line(inner, "♥ 함께: %s %s · %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?"), _t.book.years_text(member)], 13, GOLD)
 	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
 		var strip := PanelContainer.new()
 		strip.name = "FeeStrip"
 		strip.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, GOLD, 4.0))
 		inner.add_child(strip)
-		_card_line(strip, "계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.rules.wage_skilled], 14, GOLD)
+		_card_line(strip, "계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.wages.star_wage(p)], 14, GOLD)
 	return card
 
 

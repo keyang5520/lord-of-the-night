@@ -59,11 +59,17 @@ static func background() -> Texture2D:
 	return PixelArt.texture("night_map", "bg")
 
 
+## 불러온 글꼴을 들고 있음: 그리는 함수에서만 쓰고 놓으면 글꼴이 바로 지워져 글자가 네모로 나옴 (낮 지도 창)
+static var _fonts: Dictionary = {}
+
+
 ## 갈무리는 도트 글꼴이라 정해진 크기의 배수에서만 또렷함: 9 → 10 · 20, 11 굵게 → 12 · 24, 14 → 15 · 30
 static func font(size: int) -> Font:
 	var file: String = "Galmuri9" if size % 10 == 0 else ("Galmuri11-Bold" if size % 12 == 0 else "Galmuri14")
 	var path: String = "res://assets/fonts/%s.ttf" % file
-	return load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
+	if not _fonts.has(path):
+		_fonts[path] = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
+	return _fonts[path]
 
 
 static func set_font(node: Control, size: int) -> void:

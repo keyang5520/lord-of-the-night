@@ -12,7 +12,7 @@ const TIER_NAMES: Dictionary = {"good": "좋은", "normal": "보통", "bad": "�
 ## 이름 있는 관리인의 맞는 건물 고유 효과 (territory.md 4장, 카드용 짧은 글)
 const UNIQUE_TEXT: Dictionary = {
 	"blacksmith": "걸작 (강화 +1 더)", "hunter": "고기 ×2", "tax_officer": "장부소 금화 +50%",
-	"cook": "조리 ×2 · 손맛", "alchemist": "헌혈 피 +20%", "wolf_child": "나무 ×2",
+	"cook": "조리 ×2 · 손맛", "alchemist": "사혈 피 +20%", "wolf_child": "나무 ×2",
 }
 ## 모험가 직업 → 밤 지도 능력 · 반격 (companion-roster.md 2장)
 const JOB_MAP_TEXT: Dictionary = {

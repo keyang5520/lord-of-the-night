@@ -487,7 +487,7 @@ func _draw() -> void:
 	_draw_stroke(logic, aim, d)
 	_draw_fx(d)
 	if hover != null and not scene.is_aiming() and hover != first_mark:
-		_draw_tip(hover, logic, d)
+		_draw_lit_warning(hover, d)
 	if not scene._over and not scene.is_ally_aim():  # 붉은 눈 (커서 자리)
 		_sprite("eyes", to_view(logic.eye) - Vector2(0, 12.0 * d), 13, 5)
 
@@ -740,9 +740,9 @@ func _name_shown(unit: DarkUnit) -> bool:
 	return _strong(unit) or unit.role == DarkTypes.Role.TRACKER or scene._paused or _logic().kind == "prologue" or scene.hover_ally == unit or unit == _pointed
 
 
-## HP 바 (C-223 단계 2): 다친 유닛 · 강한 적 · 올린 유닛만
+## HP 바 (C-223 단계 2): 다친 유닛 · 강한 적 · 올린 동료만 (적에 올려도 안 나타남, C-311)
 func _hp_shown(unit: DarkUnit) -> bool:
-	return unit.hp < unit.data.max_hp or _strong(unit) or scene.hover_ally == unit or unit == _pointed or scene.opening != null
+	return unit.hp < unit.data.max_hp or _strong(unit) or scene.hover_ally == unit or (unit == _pointed and unit.is_ally()) or scene.opening != null
 
 
 func _strong(unit: DarkUnit) -> bool:
@@ -814,29 +814,18 @@ func _draw_fx(d: float) -> void:
 					draw_arc(at + Vector2(0, side * 3.0) * d, 9.0 * d, PI * 0.15 if side > 0.0 else PI * 1.15, PI * 0.85 if side > 0.0 else PI * 1.85, 10, Color(1, 1, 1, minf(1.0, life * 4.0)), 2.0 * d)
 
 
-## 커서가 가리킨 적 위의 말풍선: 이름 + 낚아채면 어떻게 되는지
-func _draw_tip(unit: DarkUnit, logic: DarkBattleLogic, d: float) -> void:
-	var lit: bool = logic.unit_lit(unit)
-	var line: String = scene.snatch_preview(unit)
-	var color: Color = DarkHud.RED if lit else DarkHud.SILVER
-	var u: float = DarkHud.U
-	if lit and scene.opening == null:  # 불빛 안의 적 (C-306): 크게 · 붉게 · 뛰는 고리로 위험을 알림
-		_foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
-		var wide: float = DarkHud.text_width(line, "m") + 20.0
-		var head: Vector2 = to_view(seat(unit)) / u
-		var top: float = head.y - 24.0 * d / u - 34.0
-		if top < 50.0:
-			top = head.y + 20.0 * d / u
-		var left: float = clampf(head.x - wide / 2.0, 4.0, size.x / u - wide - 4.0)
-		DarkHud.box(self, left, top, wide, 24, Color("5a1020"), DarkHud.RED)
-		DarkHud.text(self, Vector2(left + wide / 2.0, top + 4), line, Color("fff2cc"), "m", 0)
+## 불빛 안의 적에 올렸을 때만 (C-306): 크게 · 붉게 · 뛰는 고리로 위험을 알림. 어둠 속 적은 말풍선이 없음 (C-311)
+func _draw_lit_warning(unit: DarkUnit, d: float) -> void:
+	var line: String = scene.lit_warning(unit)
+	if line == "":
 		return
-	var w: float = maxf(DarkHud.text_width(line), DarkHud.text_width(unit.get_display_name())) + 16.0
-	var up: Vector2 = to_view(seat(unit)) / u
-	var x: float = clampf(up.x - w / 2.0, 4.0, size.x / u - w - 4.0)
-	var y: float = up.y - 24.0 * d / u - 34.0
-	if y < 50.0:  # 위쪽 표시에 겹치면 아래로
-		y = up.y + 20.0 * d / u
-	DarkHud.panel(self, x, y, w, 30, color)
-	DarkHud.text(self, Vector2(x + w / 2.0, y + 4), unit.get_display_name(), color if lit else DarkHud.INK, "s", 0)
-	DarkHud.text(self, Vector2(x + w / 2.0, y + 16), line, DarkHud.INK, "s", 0)
+	var u: float = DarkHud.U
+	_foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
+	var wide: float = DarkHud.text_width(line, "m") + 20.0
+	var head: Vector2 = to_view(seat(unit)) / u
+	var top: float = head.y - 24.0 * d / u - 34.0
+	if top < 50.0:  # 위쪽 표시에 겹치면 아래로
+		top = head.y + 20.0 * d / u
+	var left: float = clampf(head.x - wide / 2.0, 4.0, size.x / u - wide - 4.0)
+	DarkHud.box(self, left, top, wide, 24, Color("5a1020"), DarkHud.RED)
+	DarkHud.text(self, Vector2(left + wide / 2.0, top + 4), line, Color("fff2cc"), "m", 0)

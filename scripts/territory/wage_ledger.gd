@@ -1,6 +1,6 @@
 class_name WageLedger
 extends RefCounted
-## 금화 장부 (C-186, residents.md 7장 · 9장): 세율 · 하루 들어온 돈 / 쓴 돈 · 06:00 급료와 큰 건물 유지비 · 외상 (빚) · 태업 · 품삯 요청.
+## 금화 장부 (C-186, residents.md 7장 · 9장): 세율 · 하루 들어온 돈 / 쓴 돈 · 06:00 급료와 큰 건물 유지비 · 외상 (빚) · 태업. 품삯은 일하는 영지민 모두에게 ★마다 (C-317).
 ## TerritoryLogic이 들고 있고 화면을 모른다. 새벽 결산 창 · 태업 창은 LedgerUi.
 ## 웹으로 치면 가계부 스토어: gold 세터가 움직인 돈을 여기에 알리고 (note), 06:00에 하루치를 닫음 (start_day).
 
@@ -17,6 +17,8 @@ var light_days: int = 0
 ## 품삯 지침 (C-205): cut · normal · bonus. 한 번 정하면 이어짐. 웃돈이 이어진 날
 var pay_rule: String = "normal"
 var bonus_days: int = 0
+## 이 날 06:00부터 일하는 영지민 모두에게 품삯 (C-317, 첫 징세소 완공 다음 날. −1 = 아직)
+var wage_from_day: int = -1
 ## 지난날들의 수지 [{day, net}] (오래된 순, 오늘 빼고 6일). net = 그날 들어온 돈 − 다음 06:00의 품삯 · 유지비 (건설 · 구입 · 밀린 품삯은 빼고)
 var history: Array[Dictionary] = []
 ## 오늘 · 어제 움직인 돈: {tax, sale, contract (상인 계약, C-187), other (들어온 돈), spent (급료 말고 쓴 돈), detail: {줄: {이유: 금화}}}
@@ -178,7 +180,7 @@ func heavy_on() -> bool:
 	return rate == "heavy" and _terr().count_built("tax_office") > 0
 
 
-## 하루 끝 저울: 무겁게 = 매일 −1, 가볍게 = 3일 이어지면 +1 (헌혈 「가볍게」와 같은 셈)
+## 하루 끝 저울: 무겁게 = 매일 −1, 가볍게 = 3일 이어지면 +1 (사혈 「가볍게」와 같은 셈)
 func daily_scale() -> void:
 	var t: TerritoryLogic = _terr()
 	if heavy_on():
@@ -194,20 +196,61 @@ func daily_scale() -> void:
 
 # ── 급료 · 유지비 ─────────────────────────────────────
 
-## 이 영지민의 일당 (무급 0 · 숙련공 wage_skilled · 달인 · 장인 wage_master)
-func wage_of(p: Dictionary) -> int:
-	if not bool(p.get("paid", false)):
-		return _terr().rules.wage_common if realm_pays(_terr().day + 1) else 0  # 보통 영지민 (C-308)
-	return _terr().rules.wage_master if _top_wage(p) else _terr().rules.wage_skilled
+## 첫 징세소가 완공됨 (낮 · 밤 공사 모두, C-317): dawn = 다음에 오는 06:00의 날. 한 번 정하면 징세소를 부숴도 그대로
+func open_wages(dawn: int) -> void:
+	if wage_from_day < 0:
+		wage_from_day = dawn
 
 
-static func _top_star(p: Dictionary) -> int:
-	return ResidentBook.top_star(p)
+## 이 날 06:00에 모두에게 품삯을 주나 (-1 = 오늘). 새 이야기 (C-308)는 영지 이름을 올린 다음 날부터
+func started(on_day: int = -1) -> bool:
+	var day: int = on_day if on_day >= 0 else _terr().day
+	if _terr().realm_money:
+		return realm_pays(day)
+	return wage_from_day >= 0 and day >= wage_from_day
 
 
-## 높은 품삯 (wage_master): 장인 또는 ★4 이상
+## ★마다 다른 일당 (솜씨가 없으면 ★1). 일터가 있는지는 안 봄
+func star_wage(p: Dictionary) -> int:
+	return _terr().rules.wage_by_star[_star(p) - 1]
+
+
+static func _star(p: Dictionary) -> int:
+	return clampi(ResidentBook.top_star(p), 1, 5)
+
+
+## 높은 품삯 (wage_master, 새 이야기): 장인 또는 ★4 이상
 static func _top_wage(p: Dictionary) -> bool:
-	return String(p.get("grade", "")) == "artisan" or _top_star(p) >= 4
+	return String(p.get("grade", "")) == "artisan" or ResidentBook.top_star(p) >= 4
+
+
+## 이 영지민이 on_day 06:00에 받을 일당 (-1 = 오늘). 정체를 숨긴 동료 · 일터 없음 0 · 시작 날 전엔 계약한 사람 (paid)만.
+## 일터 = 앉은 칸 (work_pref): 아프거나 쓰러져 못 나간 날 (work 0)도 받음
+## 새 이야기 (C-308): 숙련공 wage_skilled · 달인 · 장인 wage_master는 전처럼, 보통 영지민은 급료가 시작되면 한 명 wage_common (-1 = 내일 새벽 기준)
+func wage_of(p: Dictionary, on_day: int = -1) -> int:
+	if _terr().realm_money:
+		if bool(p.get("paid", false)):
+			return _terr().rules.wage_master if _top_wage(p) else _terr().rules.wage_skilled
+		return _terr().rules.wage_common if realm_pays(on_day if on_day >= 0 else _terr().day + 1) else 0
+	if String(p.get("companion_id", "")) != "" or int(p.get("work_pref", 0)) == 0:
+		return 0
+	if not started(on_day) and not bool(p.get("paid", false)):
+		return 0
+	return star_wage(p)
+
+
+## 상태창 이름 옆: 「품삯 4」 · 「품삯 없음」 (시작 날 뒤 일터가 없음) · "" (아직)
+func wage_text(p: Dictionary) -> String:
+	if wage_of(p) > 0:
+		return "품삯 %d" % wage_of(p)
+	return "품삯 없음" if started() and String(p.get("companion_id", "")) == "" else ""
+
+
+## 처음 모두에게 품삯이 나가는 날의 사건 기록 한 줄 (아니면 "", 대사는 임시)
+func first_pay_line() -> String:
+	if _terr().realm_money or _terr().day != wage_from_day or paid_people().is_empty():
+		return ""
+	return "오늘부터 일하는 사람에게 품삯을 줍니다. (영지민 %d명 · 금화 %d)" % [paid_people().size(), int(dues().wages)]
 
 
 ## 지침대로 실제로 줄 일당 (줄인다 = 한 사람씩 반올림). 웃돈은 여기 말고 bonus_cost로 따로
@@ -215,20 +258,27 @@ func _due(n: int, rule: String = pay_rule) -> int:
 	return roundi(n * _terr().rules.wage_cut_mult) if rule == "cut" else n
 
 
-## 한 사람 몫 (C-308): 보통 영지민은 급료가 시작된 뒤부터, 「줄인다」면 날마다 돌아가며 열에 일곱만
+## 한 사람 몫. 새 이야기 (C-308)의 보통 영지민은 급료가 시작된 뒤부터, 「줄인다」면 날마다 돌아가며 열에 일곱만
 func _due_of(p: Dictionary, day: int, rule: String = pay_rule) -> int:
-	if bool(p.get("paid", false)):
-		return _due(wage_of(p), rule)
+	if not _terr().realm_money or bool(p.get("paid", false)):
+		return _due(wage_of(p, day), rule)
 	if not realm_pays(day):
 		return 0
 	var r: TerritoryRules = _terr().rules
 	return r.wage_common if rule != "cut" or (int(p.id) * 3 + day) % 10 < r.wage_common_cut_of_ten else 0
 
 
-## 급료를 받는 사람: 숙련공부터, 새 이야기는 9일 새벽부터 모두
-func paid_people(day: int = _terr().day) -> Array[Dictionary]:
-	var all: bool = realm_pays(day)
-	return _terr().book.people.filter(func(p: Dictionary) -> bool: return all or bool(p.get("paid", false)))
+## on_day 06:00에 품삯을 받는 영지민 (-1 = 오늘). 새 이야기는 숙련공부터, 9일 새벽부터 모두 (C-308)
+func paid_people(on_day: int = -1) -> Array[Dictionary]:
+	if _terr().realm_money:
+		var all: bool = realm_pays(on_day if on_day >= 0 else _terr().day)
+		return _terr().book.people.filter(func(p: Dictionary) -> bool: return all or bool(p.get("paid", false)))
+	return _terr().book.people.filter(func(p: Dictionary) -> bool: return wage_of(p, on_day) > 0)
+
+
+## 품삯이 밀린 영지민 (지금 일터가 없어도)
+func debtors() -> Array[Dictionary]:
+	return _terr().book.people.filter(func(p: Dictionary) -> bool: return int(p.get("debt", 0)) > 0)
 
 
 ## 품삯을 받는 관리인 (감독 칸에 앉았든 아니든, 혈족 빼고)
@@ -251,26 +301,38 @@ func upkeep_of(b: Dictionary) -> int:
 	return TerritoryLogic.building_data(b.id).upkeep_gold
 
 
-## 오늘 나갈 돈: {wages, sups, upkeep, debt, total, 그리고 줄마다 내역 list: [[이름, 금화]]}
-## day: 그날 새벽에 나갈 돈 (금고 창의 「내일」은 내일 날짜로)
-func dues(day: int = _terr().day) -> Dictionary:
+## 오늘 (또는 on_day 06:00에) 나갈 돈: {wages, sups, upkeep, debt, empire, empire_debt, total, wage_count (품삯 받는 사람 수), 그리고 줄마다 내역 list: [[이름, 금화]]}
+## wage_list는 사람 이름 대신 ★별 묶음 [[이름, 금화, 툴팁 글 「★1 9명 × 1 = 9」]]. 새 이야기 (C-308)는 숙련공 이름 + 「보통 영지민 n명」 한 줄
+func dues(on_day: int = -1) -> Dictionary:
 	var t: TerritoryLogic = _terr()
-	var common: Array[int] = [0, 0]  # 보통 영지민은 한 줄로 [사람, 금화]
-	var d: Dictionary = {"empire": empire_tax(day), "empire_debt": empire_debt, "wage_n": 0, "wages": 0, "sups": 0, "upkeep": 0, "debt": 0, "total": 0, "wage_list": [], "sup_list": [], "upkeep_list": [], "debt_list": []}
-	for p in paid_people(day):
-		var pay: int = _due_of(p, day)
-		d.wages += pay
-		d.wage_n += 1
-		if bool(p.get("paid", false)):
-			d.wage_list.append([String(p.name), pay])
-		else:
-			common[0] += 1
-			common[1] += pay
-		if int(p.get("debt", 0)) > 0:
-			d.debt += int(p.debt)
-			d.debt_list.append([String(p.name), int(p.debt)])
-	if common[0] > 0:
-		d.wage_list.append(["보통 영지민 %d명" % common[0], common[1]])
+	var day: int = on_day if on_day >= 0 else t.day
+	var d: Dictionary = {"empire": empire_tax(day), "empire_debt": empire_debt, "wages": 0, "sups": 0, "upkeep": 0, "debt": 0, "total": 0, "wage_count": 0, "wage_list": [], "sup_list": [], "upkeep_list": [], "debt_list": []}
+	if t.realm_money:
+		var common: Array[int] = [0, 0]  # 보통 영지민은 한 줄로 [사람, 금화]
+		for p in paid_people(day):
+			var pay: int = _due_of(p, day)
+			d.wages += pay
+			d.wage_count += 1
+			if bool(p.get("paid", false)):
+				d.wage_list.append([String(p.name), pay])
+			else:
+				common[0] += 1
+				common[1] += pay
+		if common[0] > 0:
+			d.wage_list.append(["보통 영지민 %d명" % common[0], common[1]])
+	else:
+		var by_star: PackedInt32Array = [0, 0, 0, 0, 0]
+		for p in paid_people(on_day):
+			by_star[_star(p) - 1] += 1
+		for i in by_star.size():
+			if by_star[i] > 0:
+				var each: int = _due(t.rules.wage_by_star[i])
+				d.wages += each * by_star[i]
+				d.wage_count += by_star[i]
+				d.wage_list.append(["★%d" % (i + 1), each * by_star[i], "★%d %d명 × %d = %d" % [i + 1, by_star[i], each, each * by_star[i]]])
+	for p in debtors():
+		d.debt += int(p.debt)
+		d.debt_list.append([String(p.name), int(p.debt)])
 	for id in paid_sups():
 		var n: int = _due(_sup_wage(id))
 		d.sups += n
@@ -302,11 +364,13 @@ func extra_of(d: Dictionary, have: int) -> int:
 
 
 ## 이 지침이면 하루 품삯이 모두 얼마 (금고 창 칩)
-func pay_total(rule: String) -> int:
+func pay_total(rule: String, on_day: int = -1) -> int:
 	var n: int = 0
-	var day: int = _terr().day + (0 if pending else 1)
+	var day: int = on_day
+	if day < 0 and _terr().realm_money:  # 새 이야기: 결산 전이면 오늘, 냈으면 내일 치
+		day = _terr().day + (0 if pending else 1)
 	for p in paid_people(day):
-		n += _due_of(p, day, rule)
+		n += _due_of(p, day if day >= 0 else _terr().day, rule)
 	for id in paid_sups():
 		n += _due(_sup_wage(id), rule)
 	return ceili(n * _terr().rules.wage_bonus_mult) if rule == "bonus" else n
@@ -394,12 +458,13 @@ func settle(choice: String) -> Array[String]:
 			if third:
 				bonus_days = 0
 				t.add_scale(r.wage_bonus_scale, "웃돈")
-			lines.append("웃돈을 얹어 주었습니다. (유급 영지민 기분 +%d%s)" % [r.wage_bonus_mood, " · 저울 %+d" % r.wage_bonus_scale if third else ""])
+			lines.append("웃돈을 얹어 주었습니다. (품삯 받는 영지민 기분 +%d%s)" % [r.wage_bonus_mood, " · 저울 %+d" % r.wage_bonus_scale if third else ""])
 		elif pay_rule == "cut" and int(d.wages) + int(d.sups) > 0:
 			for p in paid_people():
-				t.book.add_memory_text(p, "wage_rule", "품삯이 깎임", r.wage_cut_mood, 3)
+				if t.realm_money or _due(wage_of(p)) < wage_of(p):  # 실제로 줄어든 사람만 (★1은 그대로, C-317)
+					t.book.add_memory_text(p, "wage_rule", "품삯이 깎임", r.wage_cut_mood, 3)
 			_loyalty(paid_sups(), r.wage_cut_mood)
-			lines.append("품삯을 줄여 주었습니다. (유급 영지민 기분 %d)" % r.wage_cut_mood)
+			lines.append("품삯을 줄여 주었습니다. (품삯이 줄어든 영지민 기분 %d)" % r.wage_cut_mood)
 		var left: int = total_debt()
 		if left > 0:
 			t.secret.add(r.wage_unpaid_suspicion, "밀린 품삯")
@@ -472,7 +537,7 @@ func _pay_people() -> void:
 
 
 func _pay_debts() -> void:
-	for p in paid_people():
+	for p in debtors():
 		p.debt = _pay_some(int(p.get("debt", 0)))
 	for id: String in sup_debt.keys():
 		sup_debt[id].n = _pay_some(int(sup_debt[id].n))
@@ -489,8 +554,8 @@ func _pay_some(n: int) -> int:
 
 func total_debt() -> int:
 	var n: int = 0
-	for p in paid_people():
-		n += int(p.get("debt", 0))
+	for p in debtors():
+		n += int(p.debt)
 	for id: String in sup_debt:
 		n += int(sup_debt[id].n)
 	return n
@@ -500,7 +565,9 @@ func total_debt() -> int:
 func _squeeze(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
-	for p in paid_people():
+	for p in t.book.people:
+		if int(p.get("debt", 0)) <= 0 and wage_of(p) <= 0:
+			continue
 		p.debt = 0
 		t.book.add_memory_text(p, "wage_squeeze", "품삯 얘기를 꺼냈다가", r.wage_squeeze_mood, 3)
 	sup_debt.clear()
@@ -524,8 +591,8 @@ func strike_check() -> String:
 	var t: TerritoryLogic = _terr()
 	if int(strike.get("day", -1)) == t.day:
 		return ""
-	var angry: Array[Dictionary] = paid_people().filter(func(p: Dictionary) -> bool:
-		return int(p.get("debt", 0)) > 0 and t.day - int(p.get("debt_since", t.day)) >= t.rules.strike_after_days and not bool(p.get("down", false)))
+	var angry: Array[Dictionary] = debtors().filter(func(p: Dictionary) -> bool:
+		return t.day - int(p.get("debt_since", t.day)) >= t.rules.strike_after_days and not bool(p.get("down", false)))
 	if angry.is_empty():
 		return ""
 	var leader: Dictionary = angry[0]
@@ -611,47 +678,10 @@ func answer_strike(choice: String) -> String:
 	return ""
 
 
-# ── 품삯 요청 (숙련이 되면) ───────────────────────────
-
-## 이 무급 숙련 영지민이 청원하러 올 날 (-1 = 안 옴)
-func raise_day_of(p: Dictionary) -> int:
-	if bool(p.get("paid", false)) or p.has("companion_id") or int(p.get("raise_no", 0)) >= 2:
-		return -1
-	if _top_star(p) < 3 and String(p.get("grade", "")) == "":
-		return -1
-	if int(p.get("raise_day", -1)) >= 0:
-		return int(p.raise_day)
-	return int(p.get("arrived", 0)) + _terr().rules.raise_request_delay_days
-
-
-## 오늘 품삯을 달라고 올 사람들 (오래 기다린 순)
-func raise_people() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var list: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool:
-		return raise_day_of(p) >= 0 and raise_day_of(p) <= t.day and t.book.attitude(p) != "scared")
-	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return raise_day_of(a) < raise_day_of(b) if raise_day_of(a) != raise_day_of(b) else int(a.id) < int(b.id))
-	return list
-
-
-func answer_raise(p: Dictionary, yes: bool) -> String:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	if yes:
-		p.paid = true
-		t.book.add_memory_text(p, "raise", "품삯을 받게 됨", r.raise_accept_mood, 5)
-		return "%s 이제 품삯을 받습니다. (하루 금화 %d · 기분 +%d)" % [BattleTypes.josa(String(p.name), "은", "는"), wage_of(p), r.raise_accept_mood]
-	p.raise_no = int(p.get("raise_no", 0)) + 1
-	p.raise_day = t.day + r.raise_retry_days
-	var last: bool = int(p.raise_no) >= 2
-	t.book.add_memory_text(p, "raise", "품삯을 거절당함", r.raise_refuse2_mood if last else r.raise_refuse_mood, 7 if last else 5)
-	return "%s의 청을 거절했습니다. %s" % [p.name, "다시는 말을 꺼내지 않을 눈치입니다." if last else "빈손을 한 번 내려다보고 나갔습니다."]
-
-
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"rate": rate, "light_days": light_days, "empire_debt": empire_debt, "empire_since": empire_since, "pay_rule": pay_rule, "bonus_days": bonus_days, "history": history.duplicate(true), "today": today.duplicate(true), "yesterday": yesterday.duplicate(true), "pending": pending,
+	return {"rate": rate, "light_days": light_days, "empire_debt": empire_debt, "empire_since": empire_since, "pay_rule": pay_rule, "bonus_days": bonus_days, "wage_from_day": wage_from_day, "history": history.duplicate(true), "today": today.duplicate(true), "yesterday": yesterday.duplicate(true), "pending": pending,
 		"sup_debt": sup_debt.duplicate(true), "off_uids": off_uids.duplicate(), "off_day": off_day, "strike": strike.duplicate(true)}
 
 
@@ -664,6 +694,8 @@ func load_dict(d: Dictionary) -> void:
 	empire_debt = int(d.get("empire_debt", 0))
 	empire_since = int(d.get("empire_since", -1))
 	bonus_days = int(d.get("bonus_days", 0))
+	# 옛 저장 (C-317 전): 징세소가 이미 있으면 다음 날부터. 품삯을 받던 사람 (paid)은 그대로 이어짐
+	wage_from_day = int(d.get("wage_from_day", _terr().day + 1 if _terr().count_built("tax_office") > 0 else -1))
 	for h: Dictionary in d.get("history", []):
 		history.append({"day": int(h.day), "net": int(h.net)})
 	today = _load_flow(d.get("today", {}))

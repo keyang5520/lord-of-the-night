@@ -97,28 +97,78 @@ func _run() -> void:
 	print("[승급 의식 → 연출]")
 	var zoom: float = scene._grid.zoom_px
 	await _rise(scene)
+	var before: Array = GridProbe.land_count(scene)  # 땅은 승급 때 이미 열림 → 연출은 아무것도 안 바꿔야 함
 	_check(t.stage == 2 and is_instance_valid(scene._map_scene) and float(scene._land_fx.t) == 0.0, "의식 → 2단계 · 연출 시작 (숲은 그대로에서)")
 	_check(t.base_ground(ring) != "N" and t.map.portal_rect().position.y > cross1.position.y, "땅은 이미 열림 · 갈림길은 더 남쪽 (%s → %s)" % [cross1.position, t.map.portal_rect().position])
 	_check(scene._window_open() or scene._windows_up(), "연출 동안 시계가 멈춤")
 	var m: MapCutscene = scene._map_scene
+	_check(scene._land_fx.floor != null and not (scene._land_fx.sinks as Array).is_empty() and float(scene._land_fx.d0) < float(scene._land_fx.d1), "꺼질 나무 %d그루 · 물결 %.1f → %.1f칸 (C-308)" % [(scene._land_fx.sinks as Array).size(), float(scene._land_fx.d0), float(scene._land_fx.d1)])
+	var real_tree: bool = false
+	for sink: Dictionary in scene._land_fx.sinks:
+		real_tree = real_tree or t.map.land_stage(sink.cell) != 2 or t.base_ground(sink.cell) == "F"
+	_check(not real_tree, "꺼지는 것은 새로 열리는 땅의 숲 나무뿐 (진짜 나무 자리는 뺌)")
+	_check(scene._grid.lord_house_art(t) == "castle" and scene._grid.lord_house_art(t, 1) == "manor" and scene._grid.lord_house_art(t, 3) == "castle_3" and PixelArt.td_building("castle_3") != null, "영주 집 그림: 큰 집 → 성 → 밤의 성")
 	var middle: bool = false
-	for i in 900:
+	var shook: bool = false
+	var early: bool = false  # 물결이 옛 경계에서 바로 출발 (첫 0.5초 안에 걷히는 칸이 있음)
+	var building: bool = false
+	var shake_in_say: bool = false
+	for i in 2400:
 		if not is_instance_valid(m) or m._done:
 			break
 		if not m._say.is_empty():
+			shake_in_say = shake_in_say or scene._grid.shake != Vector2.ZERO
 			m._advance_say()
 		var now: float = float(scene._land_fx.get("t", 1.0))
 		middle = middle or (now > 0.2 and now < 0.8 and GridProbe.veil(scene, t.map.portal_rect().position) > 0.0)
+		shook = shook or scene._grid.shake != Vector2.ZERO
+		if now > 0.0 and now * StageUpScene.LAND_SECONDS < 0.5:
+			early = early or GridProbe.any_open(scene, 2)
+		var house: float = float(scene._land_fx.get("house", 0.0))
+		building = building or (house > 0.3 and house < 0.7)
 		await _frames(1)
+	_check(shook and not shake_in_say, "연출 동안 지도가 흔들림 · 대사 중엔 안 흔들림 (C-308)")
+	_check(early, "빛이 옛 경계에서 바로 출발 (0.5초 안에 걷히는 칸이 있음)")
+	_check(building, "영주 집이 지어지는 단계가 있음 (house 0 → 1)")
+	_check(scene._grid.shake == Vector2.ZERO, "끝나면 흔들림 0")
 	await _frames(3)
 	_check(middle, "가운데부터 차례로 걷힘 (갈림길 쪽은 아직 숲인 때가 있음)")
 	_check(not is_instance_valid(scene._map_scene) and scene._land_fx.is_empty() and scene._grid.zoom_px == zoom and scene._ui_root.visible, "끝나면 보던 확대 · 화면으로")
 
-	print("[3단계: 건너뛰기]")
-	await _rise(scene)
-	_check(t.stage == 3 and is_instance_valid(scene._map_scene), "3단계 연출")
+	_check(GridProbe.land_count(scene) == before, "연출 전후 나무 · 돌 칸 수가 같음 (그림만, %s)" % [before])
+	_check(float(scene._land_fx.get("house", 1.0)) == 1.0 and scene._grid.lord_house_art(t) == "castle", "끝난 뒤 영주 집 = 성")
+
+	print("[3단계: 문장 메뉴의 승급 의식 · 흔들림 끔 · 건너뛰기]")
+	var easy: Array = t.rules.stage_up.duplicate(true)
+	easy[t.stage - 1] = {"residents": 1}
+	t.rules.stage_up.assign(easy)
+	scene._hud.toggle_popup("castle", scene._ui_root, false, scene._hud._castle_popup)
+	await _frames(3)
+	var ritual: Button = scene.find_child("StageUp", true, false)
+	_check(ritual != null and not ritual.disabled, "문장 메뉴에 「승급 의식」")
+	gs.fx_shake = false
+	if ritual != null:
+		ritual.pressed.emit()
+	await _frames(2)
+	_check(t.stage == 3 and is_instance_valid(scene._map_scene), "문장 메뉴로 승급해도 3단계 연출 (C-308)")
+	var still: bool = true
+	for i in 600:
+		if float(scene._land_fx.get("t", 0.0)) > 0.3:
+			break
+		if not (scene._map_scene as MapCutscene)._say.is_empty():
+			(scene._map_scene as MapCutscene)._advance_say()
+		still = still and scene._grid.shake == Vector2.ZERO
+		await _frames(1)
+	_check(still and float(scene._land_fx.get("t", 0.0)) > 0.3, "「화면 흔들림」을 끄면 숲이 걷혀도 안 흔들림")
+	gs.fx_shake = true
+	for i in 40:  # 흔들리기 시작할 때까지
+		if scene._grid.shake != Vector2.ZERO:
+			break
+		await _frames(1)
+	_check(scene._grid.shake != Vector2.ZERO, "다시 켜면 흔들림")
 	(scene._map_scene as MapCutscene).skip()
 	await _frames(5)
+	_check(scene._grid.shake == Vector2.ZERO, "건너뛰어도 흔들림 0")
 	_check(not is_instance_valid(scene._map_scene) and scene._land_fx.is_empty(), "건너뛰기 → 바로 넓어진 땅")
 
 	print("[18:00 갈림길 → 걸어 나감 → 밤 지도]")
@@ -174,5 +224,25 @@ func _run() -> void:
 
 
 class GridProbe:
+	## 그 단계에 새로 열린 칸 가운데 벌써 걷히기 시작한 칸이 있나
+	static func land_count(scene: Control) -> Array:
+		var trees: int = 0
+		var rocks: int = 0
+		var size: Vector2i = scene._t.map.size()
+		for y in size.y:
+			for x in size.x:
+				var ch: String = scene._t.base_ground(Vector2i(x, y))
+				trees += int(ch == "F")
+				rocks += int(ch == "R")
+		return [trees, rocks, scene._t.stage]
+
+	static func any_open(scene: Control, stage: int) -> bool:
+		var size: Vector2i = scene._t.map.size()
+		for y in range(0, size.y, 2):
+			for x in range(0, size.x, 2):
+				if scene._t.map.land_stage(Vector2i(x, y)) == stage and veil(scene, Vector2i(x, y)) < 1.0:
+					return true
+		return false
+
 	static func veil(scene: Control, cell: Vector2i) -> float:
 		return scene._grid.veil(scene._t, cell, scene._land_fx) if not scene._land_fx.is_empty() else 0.0

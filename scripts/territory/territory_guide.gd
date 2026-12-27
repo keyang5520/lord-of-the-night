@@ -7,7 +7,8 @@ extends Control
 ## 단계 글 · 대사는 data/territory/guide.tres, 조건 · 대상은 여기서 id로
 
 const TABLE_PATH: String = "res://data/territory/guide.tres"
-const GOLD: Color = Color(1.0, 0.85, 0.35)
+## 종 위 「면접 n명」 이름표 높이: 화살표를 그만큼 더 띄움 (C-316)
+const BELL_LIFT: float = 24.0
 const SHADE: Color = Color(0, 0, 0, 0.55)
 ## 말풍선 자리를 찾는 방향 (왼쪽 → 위 → 오른쪽 → 아래) · 바 · 알림과 띄우는 틈
 const DIRS: Array[Vector2] = [Vector2.LEFT, Vector2.UP, Vector2.RIGHT, Vector2.DOWN]
@@ -33,6 +34,10 @@ var _hole: Rect2 = Rect2()
 var _in_picker: bool = false
 var _shades: Array[ColorRect] = []
 var _say: PanelContainer
+## 고리 · 화살표 (C-316): 어두운 판 위, 말풍선 아래. 예전엔 판 밑에 그려져 구멍 밖으로 나온 부분이 어두워졌음
+var _ring_layer: Control
+## 화면을 어둡게 막지 않는 단계 (갈림길 종 등)에서 고리 둘레만 살짝 어둡게 (C-316)
+var _dim: RingDim
 var _say_label: Label
 var _notes: Dictionary = {}
 var _pulse: float = 0.0
@@ -51,6 +56,8 @@ func setup(p_scene: Node) -> void:
 	table = load(TABLE_PATH)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim = RingDim.new()
+	add_child(_dim)
 	for i in 4:
 		var shade := ColorRect.new()
 		shade.color = SHADE
@@ -58,6 +65,11 @@ func setup(p_scene: Node) -> void:
 		shade.visible = false
 		add_child(shade)
 		_shades.append(shade)
+	_ring_layer = Control.new()
+	_ring_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ring_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ring_layer.draw.connect(_draw_ring)
+	add_child(_ring_layer)
 	_say = PanelContainer.new()
 	_say.add_theme_stylebox_override("panel", CozyTheme.window(8.0))  # 밝은 종이 (C-217)
 	_say.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -154,11 +166,12 @@ func _process(delta: float) -> void:
 	if _t != null and _t.guide_on:
 		_hovel_line()
 	_refresh()
+	_follow_dim(delta)
 	_check_wait -= delta
 	if _check_wait <= 0.0:
 		_check_wait = CHECK_SECONDS
 		_check_firsts()
-	queue_redraw()
+	_ring_layer.queue_redraw()
 
 
 ## 지금 단계 고르기 · 끝난 단계 넘기기 · 고리 자리 · 어두운 판
@@ -196,6 +209,7 @@ func _refresh() -> void:
 	if String(step.id) != _last_id:
 		_last_id = String(step.id)
 		_on_new_step(step)
+		_dim.restart()
 	_in_picker = false
 	target = _target_rect(String(step.id))
 	_hole = scene._picker.get_global_rect() if _in_picker else target
@@ -318,7 +332,12 @@ func _slide(r: Rect2, dir: Vector2, bars: Array[Rect2]) -> Vector2:
 func ring_bounds() -> Rect2:
 	if target.size == Vector2.ZERO:
 		return Rect2()
-	return FirstGuide.ring_extent(target, _in_picker)
+	var ring: Rect2 = FirstGuide.ring_extent(target, _in_picker)
+	return ring if _in_picker else ring.merge(FirstGuide.arrow_rect(target, _arrow_lift()))
+
+
+func _arrow_lift() -> float:
+	return BELL_LIFT if String(step.get("id", "")) == "h_gate" else 0.0
 
 
 ## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
@@ -499,10 +518,16 @@ func _layout_shades(on: bool) -> void:
 		_shades[i].size = rects[i].size.max(Vector2.ZERO)
 
 
-func _draw() -> void:
+## 어두운 판이 켜진 단계 (이미 55%) · 칸 목록 · 가운데 창 · 고리가 화면 밖이면 없음
+func _follow_dim(delta: float) -> void:
+	var off: bool = step.is_empty() or _shades[0].visible or _in_picker or scene._report_box.is_visible_in_tree() or not get_viewport_rect().has_point(target.get_center())
+	_dim.follow(Rect2() if off else target, delta, _gs().guide_busy())
+
+
+func _draw_ring() -> void:
 	if step.is_empty() or target.size == Vector2.ZERO or _gs().guide_busy():
 		return
-	FirstGuide.draw_ring(self, target, _pulse, GOLD, _in_picker)  # 목록의 줄 전체는 늘 네모 고리 (C-101)
+	FirstGuide.draw_ring(_ring_layer, target, _pulse, _in_picker, _arrow_lift())  # 목록의 줄 전체는 늘 네모 고리 (C-101)
 
 
 # ── 꼭 따라가기 조건 ──────────────────────────────────
@@ -761,7 +786,7 @@ func _check_firsts() -> void:
 			break
 	if _t.stage_up_block_reason() == "" and not _t.stage_up_cost().is_empty():
 		_first("first_promote", func() -> Rect2: return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3)) if is_instance_valid(self) else Rect2())
-	if _t.checkups_total > 0:  # 치료소가 처음 검진한 뒤 (C-069)
+	if _t.checkups_total > 0:  # 치료소가 처음 사혈한 뒤 (C-069)
 		_first("first_checkup")
 	if _t.kitchen.missed > 0:
 		_first("first_hungry", ring_building(int(_canteen().uid)) if not _canteen().is_empty() else null)

@@ -10,4 +10,4 @@ when = 0
 side = 1
 tags = PackedStringArray("blood")
 value = 20.0
-effect_text = "헌혈 피 +20%"
+effect_text = "사혈 피 +20%"

@@ -67,7 +67,7 @@ func _daily() -> void:
 	t.gold = 100
 	t.book.people[0].paid = true
 	var d: Dictionary = t.wages.dues()
-	_check(int(d.empire) == 10 and int(d.wages) == 9 + 4 and int(d.wage_n) == 10, "제국 세금 10 · 급료 보통 9 + 숙련 4 (%s)" % [d.wage_list])
+	_check(int(d.empire) == 10 and int(d.wages) == 9 + 4 and int(d.wage_count) == 10, "제국 세금 10 · 급료 보통 9 + 숙련 4 (%s)" % [d.wage_list])
 	t.wages.pay_rule = "cut"
 	_check(int(t.wages.dues().wages) < 13 and int(t.wages.dues().wages) >= 7, "줄인다: 열에 일곱만 (%d)" % int(t.wages.dues().wages))
 	t.wages.pay_rule = "normal"

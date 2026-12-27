@@ -104,8 +104,12 @@ func _check_state(run: RunState, when: String) -> void:
 	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()
 	_check(supervised == 2, "관리인 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
 	run.sync_companions_to_territory()  # 저장을 읽은 뒤엔 영지 화면이 부름
-	_check(t.wages.paid_people().size() == 2 and int(t.wages.dues().wages) == 8 and int(t.wages.dues().sups) == 6 and int(t.wages.dues().upkeep) == 6,
-		"유급 영지민 2 (−8) · 관리인 ★2 · ★1 (−6) · 제련소 · 여관 2채 유지비 (−6) (C-186: %s)" % [t.wages.dues()])
+	var wage: int = 0  # 칸이 있는 사람마다 ★ 값 (C-317)
+	var seated: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.work_pref) != 0)
+	for p in seated:
+		wage += [1, 2, 4, 6, 8][clampi(ResidentBook.top_star(p), 1, 5) - 1]
+	_check(t.wages.started() and wage > 0 and t.wages.paid_people().size() == seated.size() and int(t.wages.dues().wages) == wage and int(t.wages.dues().sups) == 6 and int(t.wages.dues().upkeep) == 6,
+		"일하는 영지민 모두 ★마다 품삯 (C-317) · 관리인 ★2 · ★1 (−6) · 제련소 · 여관 2채 유지비 (−6) (C-186: %s)" % [t.wages.dues()])
 	# 지하 연구실 (C-154)
 	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 9 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
 		"지하실 열림 · 농사 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154, %s · 힘줄 %d · 껍질 %d)" % [t.research.done.keys(), t.amount_of("beast_sinew"), t.amount_of("ore_husk")])

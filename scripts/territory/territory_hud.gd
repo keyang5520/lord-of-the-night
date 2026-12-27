@@ -1127,9 +1127,8 @@ func _castle_popup(box: VBoxContainer) -> void:
 	_popup_off(box, "카드 보관함 (아직 없음)")
 	var ritual_block: String = _t.stage_up_block_reason()
 	var ritual: Button = _popup_button(box, "승급 의식 — %s" % _t.stage_up_text(), func() -> void:
-		scene._log(_t.stage_up())
 		close_popup()
-		scene._refresh(), ritual_block != "", ritual_block if ritual_block != "" else "피 · 금화를 쓰고 영지 단계 +1: 피 상한 +100 · 다음 건물 · 영주 식사가 늘어남")
+		scene.do_stage_up(), ritual_block != "", ritual_block if ritual_block != "" else "피 · 금화를 쓰고 영지 단계 +1: 피 상한 +100 · 다음 건물 · 영주 식사가 늘어남")
 	ritual.name = "StageUp"
 
 

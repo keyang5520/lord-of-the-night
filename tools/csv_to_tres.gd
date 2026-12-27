@@ -5,7 +5,7 @@ extends SceneTree
 ## CSV를 고친 뒤 이걸 돌리면 data/skills, data/units, data/enemies, data/items가 다시 만들어진다.
 ## (웹으로 치면 스키마/시드 생성 스크립트)
 ##
-## 실행:        Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd
+## 실행:        Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tools/csv_to_tres.gd
 ## 미리보기만:  ... --script res://tools/csv_to_tres.gd -- --check   (파일은 안 쓰고 바뀔 내용만 출력)
 ##
 ## 안전장치: 모든 행을 먼저 검사하고, 오류가 하나라도 있으면 아무 파일도 쓰지 않는다.
@@ -597,6 +597,13 @@ const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의�
 const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin", "sidequest"]
 
 
+## 효과 값 (숫자 또는 단계별 배열)의 가장 작은 값
+func _lowest(value: Variant) -> int:
+	if value is Array:
+		return int((value as Array).min()) if not (value as Array).is_empty() else 0
+	return int(value)
+
+
 func _make_night_event(row: Dictionary) -> void:
 	var ev := NightEventData.new()
 	ev.id = row.id
@@ -607,7 +614,6 @@ func _make_night_event(row: Dictionary) -> void:
 	if not ev.condition in NIGHT_EVENT_CONDITIONS:
 		_error("글 이벤트 %s: 모르는 조건 '%s'" % [row.id, row.condition])
 	ev.text = row.text
-	ev.no_pass = String(row.get("no_pass", "")) == "true"
 	var choices: Array[Dictionary] = []
 	for i in range(1, 4):
 		var text: String = row.get("choice%d_text" % i, "")
@@ -638,6 +644,9 @@ func _make_night_event(row: Dictionary) -> void:
 	if choices.is_empty():
 		_error("글 이벤트 %s: 선택지가 없음" % row.id)
 	ev.choices = choices
+	ev.must_choose = String(row.get("must_choose", "")) == "1"
+	if ev.must_choose and not choices.any(func(c: Dictionary) -> bool: return not (c.effects as Dictionary).has("blood") or _lowest(c.effects.blood) >= 0):
+		_error("글 이벤트 %s: must_choose인데 조건 없이 고를 수 있는 선택지 (피 − 없는 것)가 없음 → 막힘" % row.id)
 	_save(ev, "res://data/night_events/%s.tres" % ev.id)
 
 

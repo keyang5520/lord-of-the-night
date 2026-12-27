@@ -39,7 +39,7 @@
 | `docs/systems/buildings.md` | 1막 건물 (인간 마을 · 뱀파이어 건물 없음 · 피는 영주 집, C-022), 건물별 기능·대성공, 구역, 업그레이드, **집 3종 · 칸(주인·채집·식량) · 공사 1 ~ 8시간 (크기 기준)** (C-020 · C-153) |
 | `docs/systems/day-play.md` | 낮 활동: 업그레이드(밤 보너스), 채집 구역, 동료 파견, 밤 준비물, 밤↔낮 제작법, 의뢰 게시판, **12장 처음 3일 제국 감찰** (C-020) |
 | `docs/systems/day-events.md` | 낮 사건 19 + 중대 사건 4, 집사 지침 |
-| `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·헌혈·목록·지도, **성별 · 피로도 · 일 = 건물 칸 · 22시 취침 · 집 · 갈림길 면접 · 의심** (C-020) |
+| `docs/systems/residents.md` | 영지민 개별 관리: 상태창·기분·종족 감정·사혈·목록·지도, **성별 · 피로도 · 일 = 건물 칸 · 22시 취침 · 집 · 갈림길 면접 · 의심** (C-020) |
 | `docs/systems/thralls.md` | 권속 — **없음** (C-022: 영지의 뱀파이어는 영주뿐, 옛 기획은 `archive/thralls-v0.1.md`) |
 | `docs/systems/dungeon.md` · `audience.md` · `merchant.md` | 지하 감옥(포로) · 알현 시간(청원) · 떠돌이 상인 장날(노예) (2026-12-04) |
 | `docs/systems/rivals.md` | 라이벌 영지 (1막 뒤로): 분노, 사신, 보복 공격, 방어 전투 |
@@ -109,7 +109,7 @@
 
 ## 환경
 
-- Godot 4.7.1 stable (일반 버전, .NET 아님), GDScript. 4.7.2는 한글 입력 버그가 있어 쓰지 않음 (게임을 내보낼 때도)
+- Godot 4.8 stable (일반 버전, .NET 아님), GDScript. 4.7.2의 한글 입력 버그(godotengine/godot#123269)는 4.8에서 고쳐짐. 4.7.2는 쓰지 않음 (게임을 내보낼 때도)
 - Windows
 - 에디터는 실행·확인용. 코드와 씬은 가능하면 파일로 직접 작성
 
@@ -150,7 +150,7 @@
 - 장기전: 전투 45초부터 15초마다 밤 시간 +10분, 70초부터 10초마다 적 공격력 +15% 누적. 적 HP ×2 · 적 피해 ×0.5 (`rules.tres`)
 - 피해 = (공격력 × 배율 × 0.9~1.1 × 약점·치명타 1.5) **− 방어력** (한 대마다), 최소 20%. 그다음 웅크림 ×0.5 · 피의 갑옷 ×0.6 등 곱
 - **혈통**(`bloodlines.md`): 피의 권능. 영주 스킬은 **최대 HP의 %를 소모**(HP 1 아래로는 안 내려감). 갈증: HP 50% 이하 공격력 +10%, 30% 이하 +20% (C-128). 갈증 게이지 (쓴 HP + 흡혈, 밤 동안) 가득 → 6번 키 본모습 8초. 예고 중인 적을 매혹하면 꼭두각시 (그 기술을 제 편에)
-- 피는 영지 자원(적 처치 · 나그네 · 헌혈)으로만. **피를 쉽게 얻을수록 의심이 오름** (나그네 → 다음 날 의심 +). 영주 식사 하루 3 / 5 / 10 (단계별), 영주 각성 60 → 100 → 150 (지하실 피의 제단에서, C-201). 지하실 피의 시설 3 = 피 항아리 · 제단 · 소각로 (연구로 3레벨). 승급 = 영지민 20 · 피 40 (C-307) · 판자 · 벽돌 30 · 경계 강적 / 영지민 45 · 피 80 · 금화 300 · 강철 15 · 문지기 (C-202)
+- 피는 영지 자원(적 처치 · 나그네 · 사혈)으로만. **피를 쉽게 얻을수록 의심이 오름** (나그네 → 다음 날 의심 +). 영주 식사 하루 3 / 5 / 10 (단계별), 영주 각성 60 → 100 → 150 (지하실 피의 제단에서, C-201). 지하실 피의 시설 3 = 피 항아리 · 제단 · 소각로 (연구로 3레벨). 승급 = 영지민 20 · 피 40 (C-307) · 판자 · 벽돌 30 · 경계 강적 / 영지민 45 · 피 80 · 금화 300 · 강철 15 · 문지기 (C-202)
 - **의심** (C-057): 단계 5 (평온 · 소문 · 감시 · 수배 · 발각), 내리기 = 하루 −5 · 핑계 3선택 · 헌금 · 마녀 재판 · 가짜 뱀파이어 사냥, 공포의 길 / 자애의 길. **의심 100**: 1~7일은 공공연한 비밀 한 번 → 60 · 「소문」, 8일부터 **다음 날 밤 교단의 진격** (영지 앞마당 3웨이브 방어 · 방어 시설 · 방어선 8칸, 적 Lv14 — **못 막으면 「들킨 영주」로 1막 끝**, 의심 70 · 90에 세바스 경고, C-119)
 - 영주 사망 = 게임 오버 → 마지막 새벽으로. 모험가는 사망 대신 부상 (병원 1일)
 - 성장: 1막 최대 8레벨. 레벨업 능력치 + **동료 3·5·7레벨 방향 · 영주 매 레벨 스킬 2개 중 1개** + 동료 2·6레벨 고유 강화 · 4레벨 칸 +1 · 8레벨 특기 (C-122). 새 동료는 영주 레벨 −2로 합류, 대련장에 두면 영주 −1까지. 귀환 보상은 **밤의 전리품 3장 중 1장** (칙령 40장 · 포고 · 다듬기, 칸 3→6 = 전투 칸 3 + 영지 칸 3 (C-297) · 서랍 4→6, 태그 피 · 번영 · 그림자 · 군림 2 · 4 · 6장 보너스, C-055). 장비는 무기 1 + 장신구 1 (갑옷 없음, 장신구는 밤에서만, C-056), 강화 +3 실패 없음. 동료 3·5·7 = 방향 ① vs ②, 8 = 특기
@@ -180,7 +180,7 @@ tests/       화면 없이 돌리는 로직 테스트
 ```
 
 - `docs/data/*.csv`를 고치면 `tools/csv_to_tres.gd`를 돌려 `data/`를 다시 만들 것 (`data/`의 스킬·유닛·적 .tres는 직접 고치지 말 것)
-- 테스트: `Godot_v4.7.1-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_land_click.gd` (폐허 땅 · 승급 연출 · 갈림길 출정, C-210), `res://tests/ui_guide_click.gd`, `res://tests/ui_people_click.gd` (일하는 사람 누르기, C-276), `res://tests/ui_smithy_click.gd` (대장간 창, C-278), `res://tests/ui_dark_battle_click.gd` (전투 「어둠 속의 손」), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 일시정지 메뉴 `res://tests/ui_pause_click.gd` · 감찰 연출 `res://tests/ui_audit_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
+- 테스트: `Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/test_battle_logic.gd` · 밤 지도: `res://tests/test_night_map_logic.gd` · (꺼 둔 걷는 필드: `res://tests/test_field_logic.gd`) · 영지: `res://tests/test_territory_logic.gd` · 화면 클릭(기본 창 1152×648): `res://tests/ui_territory_click.gd`, `res://tests/ui_portal_click.gd`, `res://tests/ui_field_click.gd` (밤 지도), `res://tests/ui_gate_click.gd`, `res://tests/ui_land_click.gd` (폐허 땅 · 승급 연출 · 갈림길 출정, C-210), `res://tests/ui_guide_click.gd`, `res://tests/ui_people_click.gd` (일하는 사람 누르기, C-276), `res://tests/ui_smithy_click.gd` (대장간 창, C-278), `res://tests/ui_dark_battle_click.gd` (전투 「어둠 속의 손」), `res://tests/ui_hunters_click.gd` (교단의 진격) · 지하 연구실 (C-154): `res://tests/ui_research_click.gd` · 일시정지 메뉴 `res://tests/ui_pause_click.gd` · 감찰 연출 `res://tests/ui_audit_click.gd` · 테스트 영지 (C-145): `res://tests/test_test_preset.gd` (밸런스 숫자: `res://tests/balance_report.gd` · 1~3일 밤: `res://tests/balance_night_map.gd`, 피 곡선: `res://tests/blood_report.gd`, 경제 32일: `res://tests/economy_report.gd`, 화면 연기 테스트: `res://tests/smoke_run_ui.gd`)
 
 ## Godot MCP (`.mcp.json`, `@coding-solo/godot-mcp`, 2026-12-09)
 

@@ -565,7 +565,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
 	var bond_text: String = t.life.bond_text(p)
 	var rank: String = book.rank_label(p)
-	button.tooltip_text = "%s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s%s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"),
+	button.tooltip_text = "%s · %s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s%s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"), book.years_text(p),
 		book.table.races.get(p.race, p.race), "\n" + bond_text if bond_text != "" else "", mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
 		", ".join(skills) if not skills.is_empty() else "없음", "\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""]
 	button.pressed.connect(func() -> void:
@@ -936,7 +936,8 @@ func _fill_detail(mood: int) -> void:
 		name_line.add_child(rank_mark)
 		info.add_child(name_line)
 	var sub := Label.new()
-	sub.text = "%s · %s" % [table.ages.get(p.age, p.age), table.races.get(p.race, p.race)]
+	sub.name = "DetailSub"
+	sub.text = "%s · %s" % [book.years_text(p), table.races.get(p.race, p.race)]
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	info.add_child(sub)

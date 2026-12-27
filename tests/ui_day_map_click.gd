@@ -128,6 +128,7 @@ func _run() -> void:
 		return
 	await _frames(3)
 	_check((_find(w, "DayMapLine") as Label).text == "18:00부터 출정", "위에 「18:00부터 출정」")
+	_check(w._marks.is_empty() and w._arrow_at == "" and _find(w, "MaterialMarks") == null and (_find(w, "LegendText") as Label).text == w.LEGEND, "「지도 (M)」로 열면 재료 고리 없음 (C-318)")
 	var minute: float = scene._minute
 	await _frames(10)
 	_check(scene._minute == minute, "보는 동안 시계 멈춤")
@@ -138,12 +139,38 @@ func _run() -> void:
 	_check(w._night.site == run.day_map().site and w._night.minutes == 0 and gs.night_map == null, "자리를 눌러도 이동 안 함")
 	_check(w._hover == "w_t1" and not w._hover_lines("w_t1").is_empty(), "마우스 상자: %s" % [w._hover_lines("w_t1")])
 	await _shot("5_hover.png")
-	for i in 3:
+	_check(w._zoom_step == w.ZOOM_AROUND, "열면 「둘레」")
+	for i in 4:
 		await _press(_find(w, "DayMapZoom_%d" % i))
-		_check(w._zoom_step == i, "확대 %d단계" % i)
+		_check(w._zoom_step == i and (_find(w, "DayMapZoom_%d" % i) as Button).text == w.ZOOM_NAMES[i], "확대 %d단계 「%s」" % [i, w.ZOOM_NAMES[i]])
 		await _shot("6_zoom_%d.png" % i)
+	_check(_find(w, "DayMapZoom_4") == null and _find(w, "ZoomIn") == null, "버튼은 넷 · 밤 지도의 [-] [+]는 없음")
+	var legend: Control = _find(w, "DayMapLegend")
+	var last: Control = _find(w, "DayMapZoom_3")
+	_check(legend.get_global_rect().grow(1.0).encloses(last.get_global_rect()), "버튼 넷이 아래 설명 판 안에 다 들어감")
 	w._set_zoom(0)
-	var cam: Vector2 = w._cam
+	# D를 누르면 이 지도만 옮겨지고 뒤의 영지 카메라는 그대로 (C-309)
+	var land_origin: Vector2 = scene._grid.origin
+	var look: Vector2 = w._look
+	Input.action_press("camera_right")
+	await _frames(12)
+	Input.action_release("camera_right")
+	await _frames(1)
+	_check(w._look.x > look.x and scene._grid.origin == land_origin, "D → 지도만 오른쪽으로 · 영지 카메라는 그대로")
+	# 휠: 마우스 아래 점이 그 자리에
+	var mouse: Vector2 = w.map_rect.get_center() + Vector2(-90, 40)
+	var under: Vector2 = (mouse - w._origin()) / w._span()
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	wheel.position = w.get_global_transform() * mouse
+	wheel.global_position = wheel.position
+	root.push_input(wheel)
+	await _frames(2)
+	var off: float = (w._origin() + under * w._span()).distance_to(mouse)
+	_check(w._zoom_step == 1 and off <= 2.0, "휠 아래 → 조금 멀리 · 마우스 아래 점이 그 자리에 (%.1fpx)" % off)
+	w._set_zoom(0)
+	var cam: Vector2 = w._look
 	var press := InputEventMouseButton.new()
 	press.button_index = MOUSE_BUTTON_LEFT
 	press.pressed = true
@@ -160,7 +187,7 @@ func _run() -> void:
 	press.position = Vector2(700, 300)
 	root.push_input(press)
 	await _frames(2)
-	_check(w._cam.x < cam.x and not w._dragging, "끌면 옮겨 봄")
+	_check(w._look.x < cam.x and not w._dragging, "끌면 옮겨 봄")
 	await _key(KEY_ESCAPE)
 	await _frames(2)
 	_check(not is_instance_valid(scene._day_map) and _find(root, "PauseMenu") == null, "Esc → 지도만 닫힘")
@@ -169,26 +196,6 @@ func _run() -> void:
 	_check(is_instance_valid(scene._day_map), "M → 열림")
 	await _press(_find(scene._day_map, "DayMapClose"))
 	_check(not is_instance_valid(scene._day_map), "✕ → 닫힘")
-
-	print("[연구 재료를 누르면 지도에서 (C-308)]")
-	scene.open_research()
-	await _frames(3)
-	scene._research_screen.selected = "care"
-	scene._research_screen._rebuild_detail()
-	await _frames(2)
-	await _shot("6_research.png")
-	await _press(_find(scene._research_screen, "FindMat_faded_scripture"))
-	await _frames(3)
-	w = scene._day_map
-	_check(is_instance_valid(w) and is_instance_valid(scene._research_screen) and not w.material_sites().is_empty() and w.material_sites().all(func(id: String) -> bool: return w._night.site_realm(id) == "south"), "빛바랜 경전 → 연구 창 위에 남쪽 지도")
-	if is_instance_valid(w):
-		_check(w.material_sites().any(func(id: String) -> bool: return w.map_rect.has_point(w._site_pos(id))), "금색 고리가 화면 안에")
-		await _shot("6_material.png")
-	await _key(KEY_ESCAPE)
-	await _frames(2)
-	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen), "Esc → 연구 창으로")
-	await _key(KEY_ESCAPE)
-	await _frames(2)
 
 	print("[18:00 뒤 · 큰 창]")
 	scene._t.dusk_day = scene._t.day
