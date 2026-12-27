@@ -42,11 +42,21 @@ func _run() -> void:
 	var bram: String = gs.run.add_hunter(RunState.rescue_data("h_bram").join_star, RunState.rescue_data("h_bram").job, "브람", "h_bram")
 	gs.run.exclusives["h_bram"] = "core"
 	scene._opening_said = "p_necklace"
-	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 0, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
+	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 1, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
 	t.gain("wood", 20)
 	await _close_dialogs(gs)
 	for entry: Dictionary in (load("res://data/territory/guide.tres") as Resource).get("first"):  # 처음 안내는 다 본 것으로
 		gs.guide_mark(String(entry.id))
+	scene._refresh()
+	await _frames_n(4)
+	# 대장간이 아직 짓는 중이면 할 일 줄 → 그 공사 터 + 세바스 한 줄 (말없이 넘기지 않음)
+	var rising_row: Button = scene.find_child("MainQuest", true, false) as Button
+	_check(rising_row != null and rising_row.tooltip_text.contains("다 지어지면"), "공사 중: 할 일 줄 툴팁이 완공을 기다리라고 함")
+	await _click_goal(scene)
+	_check(not is_instance_valid(scene._smithy_screen) and scene._selected_uid == 9901 and gs.guide_busy(), "공사 중: 할 일 줄 → 짓는 대장간 + 세바스 「아직 짓는 중」")
+	await _close_dialogs(gs)
+	scene._close_selection()
+	t.by_uid(9901)["days_left"] = 0
 	scene._refresh()
 	await _frames_n(4)
 	if t.book.people.is_empty():

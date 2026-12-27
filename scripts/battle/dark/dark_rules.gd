@@ -175,7 +175,7 @@ extends Resource
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
 @export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t3": "pro_wolves", "w_t4": "pro_bram", "w_t5": "pro_fang"}
-@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t3": [0.4, 0.5], "w_t4": [0.4, 0.5], "w_t5": [0.4, 0.5]}
+@export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t3": [0.4, 0.5], "w_t4": [0.4, 0.5], "w_t5": [1.2, 0.7]}
 ## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3

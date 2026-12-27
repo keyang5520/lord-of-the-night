@@ -1210,6 +1210,13 @@ func _opening_replay() -> void:
 					_seat_smith()
 					if GameState.guide_is_on():
 						GameState.first_guide.say_ring([String(cur.sebas)] as Array[String], _guide.ring_seat(int(_t.smithy().uid), "OwnerSlot"))
+			else:  # 아직 짓는 중: 그 대장간을 보여 주고 기다리라고 말함 (눌러도 말이 없던 것)
+				var rising: Dictionary = _smithy_rising()
+				if not rising.is_empty():
+					GameState.first_guide.stop_ring()
+					_focus_building(int(rising.uid))
+					if GameState.guide_is_on():
+						GameState.first_guide.say([SMITHY_RISING_SAY] as Array[String])
 			return
 		"p_edict":
 			_show_edicts()
@@ -1226,6 +1233,15 @@ func _opening_replay() -> void:
 		_guide.lead_to_gate([String(cur.sebas)] as Array[String])
 		return
 	_say_opening_ring(cur)
+
+
+## 공사 중인 대장간 ({} = 없음). 다 지은 것은 _t.smithy()
+const SMITHY_RISING_SAY: String = "대장간은 아직 짓는 중입니다. 다 서면 목걸이를 벼릴 수 있습니다. 주인 칸에는 미리 사람을 앉혀 두시지요."
+func _smithy_rising() -> Dictionary:
+	for b: Dictionary in _t.buildings:
+		if String(b.id) == "smithy" and int(b.days_left) > 0:
+			return b
+	return {}
 
 
 ## 서장 단계의 세바스 한 줄 + 고리 (C-240): 고리 이름이 BuildItem_<건물>이면 칩 → 카드로 옮겨 가는 고리 (칩을 눌러도 안 끝남)
@@ -3386,7 +3402,7 @@ func _add_main_line(quests: QuestLog) -> bool:
 			"p_equip":
 				tip += "\n누르면 장비 칸이 열려요"
 			"p_necklace":
-				tip += "\n누르면 대장간이 열려요"
+				tip += "\n누르면 대장간이 열려요" if not _t.smithy().is_empty() else "\n대장간이 다 지어지면 만들 수 있어요 (누르면 짓는 곳을 보여 줘요)"
 			"p_edict":
 				tip += "\n누르면 칙령 창이 열려요"
 		var row: Button = todo_row(_todo_box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, tip)
