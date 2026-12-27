@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 둘 · 26단계 표 · 기존 새 게임은 그대로.
+## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 하나 (브란 구출) · 26단계 표 · 기존 새 게임은 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
 
 const FIVE: Dictionary = {"h_brann": "dh_bless", "h_bram": "dh_stroke", "h_kas": "dh_veil", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
@@ -12,6 +12,7 @@ func _init() -> void:
 	_night()
 	_late_first_night()
 	_second_night()
+	_unready_second_night()
 	_prologue_levels()
 	_old_game()
 	_party_slots()
@@ -220,6 +221,7 @@ func _night() -> void:
 	_check(night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE and night.strong_lock_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "송곳니 굴: 「%s」" % night.move_block_reason("w_t5"))
 	run.opening.tick({"returned": true})
 	_check(run.opening.is_done("p_return1") and not run.opening.is_done("p_depart2") and String(run.opening.current(false).id) == "p_canteen", "귀환 → 다음은 2일 낮 식당 (4장 단계는 아직)")
+	_check(run.opening.tick({"night": night}).is_empty() and not run.opening.is_done("p_depart2"), "귀환을 끝낸 그 밤에는 다음 밤의 출발 단계가 안 끝남")
 	night.flags[NightMapLogic.READY_FLAG] = true
 	_check(night.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE and not night.breath_ready(), "2일 낮 준비를 끝냈으면 굴이 열림 (숨 고르기는 브람을 구한 뒤)")
 
@@ -400,12 +402,62 @@ func _second_night() -> void:
 	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)
 
 
+## 식당 · 창고를 안 짓고 맞은 2일 밤: 브람 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)
+func _unready_second_night() -> void:
+	print("[준비 없이 맞은 2일 밤]")
+	var run: RunState = _new_run()
+	_join(run, "h_brann")
+	run.oath_scenes.clear()
+	for s: Dictionary in OpeningQuest.steps():
+		if int(s.chapter) <= 2 and not run.opening.done.has(String(s.id)):
+			run.opening.done.append(String(s.id))
+	for flag: String in ["opening:p_wolves", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3", "opening:p_howl"]:
+		run.field_flags[flag] = true
+	var t: TerritoryLogic = run.territory
+	t.day = 2
+	_check(String(run.day_map().pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and not run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG), "낮 지도에도 길목의 브람 (런은 안 바뀜)")
+	var asks: Array = []
+	var night: NightMapLogic = _night_of(run, asks)
+	night.recruited.connect(run.on_rescued)
+	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack" and run.opening.line(true).contains("덫을 놓는 사냥꾼"), "창고 없이도 출발 → 길목 (%s)" % run.opening.line(true))
+	_check(String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and run.quests.main_site(night.flags) == "w_t3", "창고 없이 맞은 2일 밤에도 서 3칸에 브람 · 목표 자리도 거기 (%s)" % night.pin_at("w_t3").get("title", ""))
+	_check(night.fang_too_early() and night.move_block_reason("w_t5") != "", "송곳니 굴은 잠김")
+	night.move_to("w_t1")
+	night.move_to("w_t2")
+	_go(night, "w_t3")
+	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 브람 구출 전투")
+	if asks.is_empty():
+		return
+	var r: Array = _many(run, asks[-1], DarkTypes.Policy.CAREFUL)
+	_check(r[0] == 20, "길목 조심스러운 손: %d / 20판" % r[0])
+	_win(night, run)
+	_check(run.opening.is_done("p_pack") and run.opening.bram_id() != "" and night.party_ids.size() == 3, "브람 합류 · 셋이 함께 %s" % [night.party_ids])
+	_check(run.opening.current(true).is_empty() and run.opening.line(true).contains("식당과 창고를") and run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE, "그 뒤 ★ 줄: 남은 건물 · 자리는 성 (%s)" % run.opening.line(true))
+	night.move_to("w_t4")
+	_check(not night.breath_ready() and night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "숨 고르기 · 굴은 아직 (「%s」)" % night.move_block_reason("w_t5"))
+	run.field_flags.merge(night.flags, true)
+	run.opening.tick({"returned": true, "night": night})
+	_check(not run.opening.is_done("p_return2") and String(run.opening.current(false).id) == "p_canteen", "귀환: 4장 귀환 단계는 안 끝나고 낮엔 식당부터 (%s)" % run.opening.current(false).id)
+	t.buildings.append({"uid": 9921, "id": "canteen", "pos": Vector2i(0, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	t.book.people[0]["work_pref"] = 9921
+	t.book.people[0]["job_pref"] = "cook"
+	run.opening.tick()
+	_check(run.opening.is_done("p_canteen") and run.opening.not_ready() and run.opening.line(true).contains("창고를") and not run.opening.line(true).contains("식당"), "식당만 지었으면 줄은 창고만 (%s)" % run.opening.line(true))
+	t.buildings.append({"uid": 9922, "id": "storehouse", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	run.opening.tick()
+	_check(run.opening.is_done("p_storage") and run.field_flags.has(NightMapLogic.READY_FLAG) and String(run.opening.current(true).id) == "p_rest", "창고를 놓으면 굴이 열리고 다음 밤은 숨 고르기부터 (%s)" % run.opening.current(true).get("id", ""))
+	var night3: NightMapLogic = _night_of(run, [])
+	_check(not night3.fang_too_early() and night3.pin_at("w_t3").is_empty() and night3.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE, "다음 밤: 길목은 비고 굴이 열림")
+
+
 ## 서장 고정 핀을 다 이겼을 때 영주 레벨 (C-323): 1일 밤 끝 1레벨 · 길목 뒤 2레벨 · 송곳니 뒤에도 2레벨
+## 실제 흐름 그대로: 구한 사람은 합류하고 (1일 브란 · 2일 브람), 밤 사이는 귀환 (HP · 부상이 새 밤으로 넘어가지 않음)
 func _prologue_levels() -> void:
 	print("[서장 레벨]")
 	var run: RunState = _new_run()
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
+	night.recruited.connect(run.on_rescued)
 	for at: String in ["w_t1", "w_t2", "w_t3", "w_t4"]:
 		if at == "w_t3":
 			night.move_to(at)
@@ -413,17 +465,16 @@ func _prologue_levels() -> void:
 			continue
 		_go(night, at)
 		_earn(run, night, asks)
-	night.act("fight")
-	_earn(run, night, asks)
-	_check(int(run.levels.get("lord", 1)) == 1 and int(run.exp.get("lord", 0)) == 144, "1일 밤 끝: 영주 1레벨 (경험치 %d / 150)" % int(run.exp.get("lord", 0)))
+	_check(int(run.levels.get("lord", 1)) == 1 and int(run.exp.get("lord", 0)) == 138, "1일 밤 끝: 영주 1레벨 (경험치 %d / 150)" % int(run.exp.get("lord", 0)))
 	run.oath_scenes.clear()
 	for s: Dictionary in OpeningQuest.steps():
 		if int(s.chapter) <= 3 and not run.opening.done.has(String(s.id)):
 			run.opening.done.append(String(s.id))
 	run.field_flags.merge(night.flags, true)
 	run.field_flags[NightMapLogic.READY_FLAG] = true
-	run.night_index += 1  # 2일 밤
+	run.finish_return()  # 2일 밤
 	night = _night_of(run, asks)
+	night.recruited.connect(run.on_rescued)
 	night.move_to("w_t1")
 	night.move_to("w_t2")
 	_go(night, "w_t3")

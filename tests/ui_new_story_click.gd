@@ -284,6 +284,9 @@ func _run() -> void:
 	gs.run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
 	gs.run.opening_spoils = true
 	var entry: String = String(gs.run.make_spoils_offer()[0].entry)
+	var skip_gold: int = t.gold
+	gs.run.skip_edict()
+	_check(not gs.run.can_skip_spoils() and t.gold == skip_gold and gs.run.opening_spoils and gs.run.edict_offer.has(entry), "서장 첫 전리품은 건너뛸 수 없음 (금화 %d)" % t.gold)
 	gs.run.pick_spoil(entry)
 	t.unlocks.opened.erase("farm")  # 연구 「농사」가 덜 끝난 것으로: 농장 단계가 열어 줘야 함 (C-285)
 	t.research.done.erase("farming")

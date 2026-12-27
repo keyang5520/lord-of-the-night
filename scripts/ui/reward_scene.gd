@@ -86,7 +86,8 @@ func _show_offer(note: String = "") -> void:
 	var reroll: Button = _side_choice("다시 뽑기 (피 %d)" % _run.plan.edict_reroll_blood, "3장을 새로 뽑는다 (가진 피 %d)" % have, _reroll)
 	reroll.name = "Reroll"
 	reroll.disabled = have < _run.plan.edict_reroll_blood
-	_side_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
+	if _run.can_skip_spoils():  # 서장 첫 전리품에는 없음
+		_side_choice("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", _skip).name = "Skip"
 
 
 ## 「둘 다」 칙령은 쪽마다 한 문장이라 글이 길어 조금 작게 (C-297)

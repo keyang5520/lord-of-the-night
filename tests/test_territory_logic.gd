@@ -1115,11 +1115,11 @@ func _test_kitchen() -> void:
 	s.day += 1
 	var lines: Array[String] = s.kitchen.spoil_check()
 	_check(s.logistics.stock("fish") == 0 and not lines.is_empty() and lines[0].contains("상했습니다"), "생선 5는 하루 지나면 상함 (%s)" % [lines])
-	s.logistics.add("fish", 5)  # 새벽 보고엔 한 번만 (start_day의 문장은 끝에서 한꺼번에 보고로)
+	s.logistics.add("fish", 5)  # 아침 문장엔 한 번만 (하루 보고에는 다시 안 넣음: 다음 새벽에 또 나오지 않게)
 	s.kitchen.spoil_check()
 	s.day += 1
-	s.start_day()
-	_check(s._day_report.filter(func(l: String) -> bool: return l.contains("상했습니다")).size() == 1, "상한 음식 줄은 새벽 보고에 한 번만")
+	var morning: Array[String] = s.start_day()
+	_check(morning.filter(func(l: String) -> bool: return l.contains("상했습니다")).size() == 1 and not s._day_report.any(func(l: String) -> bool: return l.contains("상했습니다")), "상한 음식 줄은 아침 문장에 한 번만 (하루 보고에는 없음)")
 	# 저장 · 불러오기
 	c.kitchen.dishes[int(hall.uid)] = {"roast": 3}
 	hall.cooking = {"dish": "porridge", "left": 12.0}

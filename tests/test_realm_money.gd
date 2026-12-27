@@ -16,6 +16,7 @@ func _run() -> void:
 	_daily()
 	_short()
 	_old_rules()
+	_day_report_at_dawn()
 	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
 	quit(1 if _fails > 0 else 0)
 
@@ -141,3 +142,24 @@ func _old_rules() -> void:
 	print("[옛 새 게임]")
 	var t: TerritoryLogic = _land(9, 10, false)
 	_check(not t.realm_money and int(t.wages.dues().total) == 0 and t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "옛 규칙 그대로")
+
+
+## 갈림길로 나가며 닫은 하루의 보고는 다음 새벽까지 남음 (새벽 소식 · 결산 창 「챙길 일」). 아침 문장은 다시 안 나옴
+func _day_report_at_dawn() -> void:
+	print("[하루 보고 → 새벽]")
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 3
+	run.oath_story = true
+	run.start()
+	var t: TerritoryLogic = run.territory
+	t.start_day()
+	run.leave_by_gate()
+	run.end_night_map(run.make_night_map())
+	_check(run.day_report.any(func(l: String) -> bool: return l.contains("음식 −")), "1일 밤 뒤 새벽: 하루 보고에 음식 줄 (%d줄)" % run.day_report.size())
+	_check(run.day_report.any(func(l: String) -> bool: return l.begins_with(t.secret.gauge_name() + " ") and l.contains("→")), "의심 내역 한 줄도")
+	var loaded: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), run.to_dict())
+	_check(loaded.day_report == run.day_report, "저장 · 불러오기에도 남음")
+	var morning: Array[String] = t.start_day()
+	_check(not morning.is_empty(), "2일 아침 문장이 있음 (%d줄)" % morning.size())
+	run.leave_by_gate()
+	_check(not run.day_report.is_empty() and not morning.any(func(l: String) -> bool: return run.day_report.has(l)), "2일 아침 문장은 3일 새벽 보고에 다시 안 나옴")

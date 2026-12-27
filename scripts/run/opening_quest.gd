@@ -31,6 +31,11 @@ const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보
 const FIRST_NIGHT_CHAPTER: int = 2
 const RETURN_STEPS: Array[String] = ["p_return1", "p_return2"]
 const READY_STEPS: Array[String] = ["p_return1", "p_storage"]
+## 2일 낮 준비 (식당 · 창고)가 끝나야 나아가는 밤 단계: 숨 고르기 · 송곳니 · 그 밤의 귀환. 출발 · 브람 구출 (p_depart2 · p_pack)은 준비 없이도 됨
+const NEED_READY: Array[String] = ["p_rest", "p_fang", "p_return2"]
+## 준비 없이 나온 밤, 브람까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
+const NOT_READY_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 %s 갖추세요 (지금은 성으로 귀환)"
+const READY_NAMES: Dictionary = {"p_canteen": "식당", "p_storage": "창고"}
 
 ## 새 이야기 (C-228)의 26단계 표를 쓰나: RunState.oath_story가 맞춤
 const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
@@ -123,7 +128,7 @@ func current(night: bool) -> Dictionary:
 			continue
 		if night and not bool(s.night):
 			continue
-		if night and oath and int(s.chapter) == 4 and not done.has("p_storage"):  # 숲의 주인 (C-228): 2일 낮 준비 (식당 · 창고) 뒤의 밤에만 — 1일 밤 귀환이 다음 밤 단계까지 끝내지 않게
+		if night and oath and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
 			return {}
 		if _first_night_left(s, night):
 			if held.is_empty():
@@ -135,6 +140,12 @@ func current(night: bool) -> Dictionary:
 	return held
 
 
+## 1일 밤 귀환 뒤에 나선 밤이 있었나 (RunState가 밤을 만들 때 깃발을 남김)
+func _pack_open() -> bool:
+	var run: RunState = _r()
+	return run != null and run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG)
+
+
 ## 새 이야기의 2일 낮부터, 못 끝낸 1일 밤 (2장) 단계인가: 낮 단계를 막지 않게 뒤로 미룸
 func _first_night_left(s: Dictionary, night: bool) -> bool:
 	if night or not oath or not bool(s.night) or int(s.chapter) != FIRST_NIGHT_CHAPTER:
@@ -143,10 +154,29 @@ func _first_night_left(s: Dictionary, night: bool) -> bool:
 	return run != null and run.territory != null and run.territory.day > 1
 
 
+## 밤인데 낮 준비 (식당 · 창고)가 안 끝나 송곳니 쪽 단계가 막혀 있나: 이 밤은 돌아가는 것뿐
+func not_ready() -> bool:
+	if not oath or not active() or done.has("p_storage"):
+		return false
+	for s: Dictionary in steps():
+		if bool(s.night) and not done.has(String(s.id)):
+			return NEED_READY.has(String(s.id))
+	return false
+
+
+## 준비가 덜 된 밤의 할 일 줄: 식당 · 창고 중 남은 것을 말함
+func _not_ready_line() -> String:
+	var left: Array[String] = []
+	for id: String in READY_NAMES:
+		if not done.has(id):
+			left.append(String(READY_NAMES[id]))
+	return NOT_READY_LINE % BattleTypes.josa("과 ".join(left), "을", "를")
+
+
 ## 지금 밤 단계가 가리키는 밤 지도 자리 ("" = 없음): 할 일 ★ 줄 · 오늘의 목표 고리. 귀환 단계는 성
 func night_site() -> String:
 	var id: String = String(current(true).get("id", ""))
-	if RETURN_STEPS.has(id):
+	if RETURN_STEPS.has(id) or not_ready():
 		return HOME_SITE
 	return String(STEP_SITES.get(id, ""))
 
@@ -163,7 +193,7 @@ func number(id: String) -> int:
 func line(night: bool) -> String:
 	var s: Dictionary = current(night)
 	if s.is_empty():
-		return ""
+		return _not_ready_line() if night and not_ready() else ""
 	var goal: String = String(s.goal)
 	if bool(s.night) and not night:
 		goal = WAIT_DUSK_OATH if oath else WAIT_DUSK
@@ -266,8 +296,10 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_canteen":  # 식당을 놓고 요리사 칸에 한 명 (공사 중에 미리 앉혀도, C-153)
 			var canteen: Dictionary = _first_building("canteen")
 			return not canteen.is_empty() and not t.book.sent_to(int(canteen.uid)).is_empty()
-		"p_depart", "p_depart2":
+		"p_depart":
 			return night != null or bool(ctx.get("returned", false))
+		"p_depart2":  # 새 이야기: 1일 밤 귀환 뒤에 나선 밤에만 (그 귀환을 끝낸 밤에 같이 끝나지 않게)
+			return (night != null or bool(ctx.get("returned", false))) and (not oath or _has_flag(NightMapLogic.PACK_OPEN_FLAG, ctx))
 		"p_wolves":
 			return _has_flag("opening:p_wolves", ctx) or _has_flag("clue:west_tutorial:1", ctx)  # 늑대 둘을 돌아가 우두머리부터 잡아도 넘어감
 		"p_alpha":

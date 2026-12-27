@@ -3116,9 +3116,13 @@ func _dawn_lines() -> Array[String]:
 		lines.append("어젯밤 얻은 것: " + (", ".join(parts) if not parts.is_empty() else "없음"))
 	if night.get("dawn_loss", false):
 		lines.append("해가 뜬 뒤에 돌아오셔서 짐의 30%를 잃었습니다. 햇빛은 언제나 세금이 비쌉니다.")
-	for key: String in ["prisoners", "notes", "joined", "night_work"]:
+	for key: String in ["prisoners", "notes", "joined"]:
 		for line: String in night.get(key, []):
 			lines.append(line.replace("**", ""))
+	for line in _run.day_report:  # 어제 하루를 닫으며 만든 보고 (굶주림 · 떠남 · 의심 · 저울): 갈림길로 나가면 볼 틈이 없었음
+		lines.append(line.replace("**", ""))
+	for line: String in night.get("night_work", []):
+		lines.append(line.replace("**", ""))
 	var meal: Dictionary = _run.last_meal
 	if not meal.is_empty() and not meal.get("lord_fed", true):
 		lines.append("어젯밤 영주님은 피가 모자라 굶으셨습니다 (최대 HP −%d%%)." % _t.rules.lord_hunger_hp_pct)
@@ -3133,6 +3137,7 @@ func _dawn_lines() -> Array[String]:
 func _after_dawn() -> void:
 	_ledger_ui.show_ledger(func() -> void:
 		_run.dawn_pending = false
+		_run.day_report.clear()
 		_t.gate.open_today()
 		_show_audience())
 

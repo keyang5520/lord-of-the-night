@@ -2427,6 +2427,8 @@ const BREATH_PCT: int = 100
 ## 새 이야기 (C-228): 2일 낮 준비 (식당 · 창고) 전에는 송곳니 굴에 못 감. 숨 고르기 자리도 그때부터
 const READY_FLAG: String = "opening:day2_ready"
 const TOO_EARLY_LINE: String = "브란: 굶고는 못 싸워. 내일 든든히 먹고 가."
+## 새 이야기: 1일 밤 귀환 (p_return1)을 끝낸 뒤에 나선 밤 — 길목 (서 3칸)에 브람 구출. 식당 · 창고 준비와 상관없음 (RunState가 밤을 만들 때 넣음)
+const PACK_OPEN_FLAG: String = "opening:pack_open"
 
 
 func fang_too_early() -> bool:
@@ -2582,7 +2584,7 @@ func _place_rage_patrols(events: Array[NightEventData]) -> void:
 		pins[spot] = pin
 
 
-## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 2일 낮 준비 뒤에는 길목 (서 3칸)이 브람 구출.
+## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 길목 (서 3칸)이 브람 구출 (낮 준비가 덜 됐어도).
 ## 브람을 이미 구한 전 저장 (C-228 ~ C-309)은 길목에 늑대 넷
 func _first_night_entries() -> Array:
 	var list: Array = map.tutorial.get(1, [])
@@ -2590,7 +2592,7 @@ func _first_night_entries() -> Array:
 		return list
 	list = list.map(func(entry: Dictionary) -> Dictionary:
 		return entry if String(entry.site) != BREATH_SITE else _rescue_entry("h_brann", {"tclue": 3}))
-	if flags.has(READY_FLAG):
+	if flags.has(READY_FLAG) or flags.has(PACK_OPEN_FLAG):
 		list.append(_rescue_entry("h_bram", {"ostep": PACK_STEP}) if bram_id == "" or flags.has("opening:" + PACK_STEP) else
 			{"site": PACK_SITE, "kind": "beast", "battles": [PACK_FOES], "level": 1, "lessons": [6], "ostep": PACK_STEP, "title": "길목의 무리"})
 	return list

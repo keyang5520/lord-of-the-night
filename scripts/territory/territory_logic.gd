@@ -3250,8 +3250,7 @@ func start_day() -> Array[String]:
 	# 아침 자원 (어제 낮 증감 day_delta의 기준) · 06:00 칸 (어제 이맘때 비교)
 	prev_amounts = amounts()
 	today_snaps = [prev_amounts.duplicate()]
-	_day_report.append_array(lines)
-	return lines
+	return lines  # 아침 문장은 받은 쪽이 사건 기록에 (하루 보고에 또 넣으면 다음 새벽 소식에 어제 아침 일이 다시 나옴)
 
 
 ## 하루치를 나눠 쌓다가 정수가 되면 받음. 0.5에서 시작해 하루 합이 반올림과 같음 (key: 어느 건물·구역의 무엇)
