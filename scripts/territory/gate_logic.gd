@@ -177,6 +177,11 @@ func visit_hour() -> String:
 	return "갈림길에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
 
 
+## 오늘 아침 빈 침대가 없어 돌아간 지원자 문장 ("" = 없음). 저장되는 turned_away로 만들어 불러온 뒤의 새벽 결산 창에도 나옴
+func full_line() -> String:
+	return "빈 침대가 없어 %d명이 발길을 돌렸습니다. 집을 지으면 내일 다시 옵니다." % turned_away if turned_away > 0 else ""
+
+
 ## 새 이야기 (C-308): 새벽에 정해진 수가 갈림길에 옴 (rules.gate_plan). 빈 침대가 모자란 만큼은 다음 날로. 문장 ("" = 없음)
 func morning_plan() -> String:
 	var t: TerritoryLogic = _terr()
@@ -192,7 +197,7 @@ func morning_plan() -> String:
 	var room: int = maxi(t.free_adult_beds() - waiting(), 0)
 	var n: int = mini(plan, room)
 	turned_away = mini(plan - n, r.gate_turned_max)
-	var full: String = "빈 침대가 없어 %d명이 발길을 돌렸습니다. 집을 지으면 내일 다시 옵니다." % turned_away if turned_away > 0 else ""
+	var full: String = full_line()
 	if n == 0:
 		return full
 	var fresh: Array[Dictionary] = []

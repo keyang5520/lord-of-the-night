@@ -3099,7 +3099,10 @@ func _start_dawn() -> void:
 	var lines: Array[String] = _dawn_lines()
 	for line in lines:
 		_log(line)
-	_ledger_ui.set_news(lines)
+	var news: Array[String] = lines.duplicate()
+	if _t.gate.full_line() != "":  # 오늘 아침 (start_day) 돌아간 지원자: 사건 기록에는 이미 있으니 결산 창 카드에만
+		news.append(_t.gate.full_line())
+	_ledger_ui.set_news(news)
 	_after_dawn()
 
 

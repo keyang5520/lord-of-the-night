@@ -340,7 +340,7 @@ func _arrow_lift() -> float:
 	return BELL_LIFT if String(step.get("id", "")) == "h_gate" else 0.0
 
 
-## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족
+## 단계의 둘째 모습: 카드를 열었음 · 건축소 창 · 벌목장이 서 있음 · 식당 짓는 중 · 나무 부족 · 요리사로 앉힐 노는 사람이 없음
 func _second_look(id: String) -> bool:
 	match id:
 		"h_decide":  # 1일 떠돌이 카드
@@ -353,6 +353,8 @@ func _second_look(id: String) -> bool:
 			return not _t.can_pay(_t.build_cost("canteen"))
 		"h_storage":
 			return not _t.can_pay(_t.build_cost("storehouse"))
+		"h_owner":  # 노는 사람이 없음: 다른 칸에서 빼 오라고 알려 줌 (칸 「+」 목록에는 일하는 사람도 나옴)
+			return not _t.book.people.any(func(p: Dictionary) -> bool: return int(p.get("work_pref", 0)) == 0 and not bool(p.get("down", false)))
 	return false
 
 
@@ -371,13 +373,13 @@ func _steps() -> Array[Dictionary]:
 	return table.oath_steps if _oath() else table.steps
 
 
-## 아직 열리지 않은 단계인가 (새 이야기 2일 단계, C-267): 앞 서장 단계 · 장 제목 · 장부 대화 · 새벽 결산을 먼저
+## 아직 열리지 않은 단계인가 (새 이야기 2일 단계, C-267): 앞 서장 단계 · 장 제목 · 장부 대화 · 새벽 결산을 먼저 (1일 밤을 못 끝낸 2일 낮에도 열림)
 func _not_yet(s: Dictionary) -> bool:
 	var after: String = String(s.get("after", ""))
 	if after == "" or is_done(String(s.id)):
 		return false
 	var op: OpeningQuest = _gs().run.opening
-	if not op.is_done(after) or scene._report_box.visible or is_instance_valid(scene._cutscene) or is_instance_valid(scene._talk) or scene._in_cellar:
+	if not op.passed(after) or scene._report_box.visible or is_instance_valid(scene._cutscene) or is_instance_valid(scene._talk) or scene._in_cellar:
 		return true
 	var cur: Dictionary = op.current(false)
 	return (op.active() and not cur.is_empty() and not bool(cur.night) and int(cur.chapter) > op.chapter_shown) or (op.is_done("p_canteen") and not _t.audit.ledger_told)

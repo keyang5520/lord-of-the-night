@@ -90,7 +90,7 @@ func _steps() -> void:
 	var run: RunState = _new_run()
 	var bram: String = _join(run, "h_bram")
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
-	_check(ids.size() == 26 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
+	_check(ids.size() == 27 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
 	_check(ids.find("p_field") == ids.find("p_edict") + 1 and ids.find("p_field") == ids.find("p_smithy") - 1, "칙령 → 농장 → 대장간 (C-285)")
 	var saved := OpeningQuest.new(run)
 	saved.load_dict({"done": ids.filter(func(id: String) -> bool: return id != "p_field")})

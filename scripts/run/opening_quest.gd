@@ -36,8 +36,10 @@ const NEED_READY: Array[String] = ["p_rest", "p_fang", "p_return2"]
 ## 준비 없이 나온 밤, 브람까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
 const NOT_READY_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 %s 갖추세요 (지금은 성으로 귀환)"
 const READY_NAMES: Dictionary = {"p_canteen": "식당", "p_storage": "창고"}
+## 「누울 자리」 (p_beds): 모두 재우고도 남겨야 하는 빈 침대 수 (아침에 오는 사람은 빈 침대만큼만 들어옴, GateLogic.morning_plan)
+const SPARE_BEDS: int = 1
 
-## 새 이야기 (C-228)의 26단계 표를 쓰나: RunState.oath_story가 맞춤
+## 새 이야기 (C-228)의 27단계 표를 쓰나: RunState.oath_story가 맞춤
 const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
 static var oath: bool = false
 static var _table: OpeningTable = null
@@ -152,6 +154,12 @@ func _first_night_left(s: Dictionary, night: bool) -> bool:
 		return false
 	var run: RunState = _r()
 	return run != null and run.territory != null and run.territory.day > 1
+
+
+## 낮 안내가 이 단계 뒤의 것을 열어도 되나: 끝났거나, 못 끝낸 1일 밤 단계라 2일 낮부터 뒤로 미뤄 둔 것 (꼭 따라가기의 after)
+func passed(id: String) -> bool:
+	var s: Dictionary = step_of(id)
+	return is_done(id) or (not s.is_empty() and _first_night_left(s, false))
 
 
 ## 밤인데 낮 준비 (식당 · 창고)가 안 끝나 송곳니 쪽 단계가 막혀 있나: 이 밤은 돌아가는 것뿐
@@ -273,6 +281,16 @@ func _built(id: String) -> Dictionary:
 	return {}
 
 
+## 지은 집 + 공사 중인 집의 어른 침대 (폐허는 안 셈)
+func _beds_planned(t: TerritoryLogic) -> int:
+	var total: int = 0
+	for b in t.buildings:
+		var data: BuildingData = TerritoryLogic.building_data(String(b.id))
+		if data != null and data.beds > 0 and String(b.get("ruin", "")) == "":
+			total += t.home_beds(b)
+	return total
+
+
 func _met(id: String, ctx: Dictionary) -> bool:
 	var run: RunState = _r()
 	var t: TerritoryLogic = run.territory
@@ -318,6 +336,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
 			return not _first_building("storehouse").is_empty()
+		"p_beds":  # 2일 낮: 지은 집 + 짓는 집의 침대가 사는 사람 (영지민 + 모험가)보다 SPARE_BEDS 많으면 (공사는 안 기다림, C-153)
+			return _beds_planned(t) >= t.book.people.size() + t.hunters.size() + SPARE_BEDS
 		"p_guild":
 			return run.guild_level() > 0
 
@@ -417,6 +437,8 @@ func load_dict(d: Dictionary) -> void:
 			done.append(String(id))
 	if oath and done.has("p_spoils") and not done.has("p_farm"):  # 「농사」가 2일 낮에 들어오기 전 저장 (C-267): 이미 지나간 날은 끝난 것으로
 		done.append("p_farm")
+	if oath and done.has("p_spoils") and not done.has("p_beds"):  # 「누울 자리」가 2일 낮에 들어오기 전 저장: 이미 지나간 날은 끝난 것으로
+		done.append("p_beds")
 	if oath and done.has("p_smithy") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게)
 		done.append("p_field")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()

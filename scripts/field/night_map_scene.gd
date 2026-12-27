@@ -248,7 +248,7 @@ func _ready() -> void:
 		return
 	if not fresh and not _night.pin_here().is_empty():
 		_show_pin()
-	if not fresh and not _night.is_waiting_battle():  # 불러온 중단 저장은 지워졌으니 그 자리에서 다시 (C-224)
+	if not _night.is_waiting_battle():  # 불러온 중단 저장은 지워졌으니 그 자리에서 다시 (C-224). 막 나선 밤도 바로: 첫 핀 전에 꺼도 같은 지도로 이어짐
 		GameState.save_suspend()
 	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
 	GameState.first("first_night_map", _nearest_pin_rect)

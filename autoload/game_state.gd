@@ -449,7 +449,7 @@ func continue_info() -> String:
 	var t: Dictionary = data.get("territory", {})
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
-	var out: bool = night or bool(data.get("reward_pending", false))  # 밤에 나가면 영지는 이미 다음 날이라 밤 날짜로
+	var out: bool = night or bool(data.get("reward_pending", false)) or (not bool(data.get("prologue", false)) and not bool(data.get("night_done", false)))  # 밤에 나가면 영지는 이미 다음 날이라 밤 날짜로 (출발 자동 저장도, _slot_when과 같은 조건)
 	var text: String = "제 %d일차%s" % [int(data.get("night_index", 0)) + 1 if out else int(t.get("day", 1)), " 밤" if out else ""]
 	if String(data.get("act_over", "")).begins_with("won"):  # 결전을 이긴 저장 (C-224)
 		text = "1막 완료"

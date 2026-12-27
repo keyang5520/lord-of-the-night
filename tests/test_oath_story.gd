@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 하나 (브란 구출) · 26단계 표 · 기존 새 게임은 그대로.
+## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 하나 (브란 구출) · 27단계 표 · 기존 새 게임은 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
 
 const FIVE: Dictionary = {"h_brann": "dh_bless", "h_bram": "dh_stroke", "h_kas": "dh_veil", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
@@ -188,7 +188,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 26 and OpeningQuest.table().chapters.size() == 5, "26단계 · 5장")
+	_check(OpeningQuest.steps().size() == 27 and OpeningQuest.table().chapters.size() == 5, "27단계 · 5장")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))
@@ -310,7 +310,10 @@ func _late_first_night() -> void:
 	run.opening.tick({"returned": true, "night": night})
 	_check(run.opening.is_done("p_depart") and not run.opening.is_done("p_return1") and String(run.opening.current(false).id) == "p_wolves", "바로 귀환: 1일 밤 단계는 남음 (1일에는 그대로 늑대 줄)")
 	var t: TerritoryLogic = run.territory
+	_check(not run.opening.passed("p_return1"), "1일에는 꼭 따라가기 2일 단계 (식당 · 요리사)가 안 열림")
 	t.day = 2
+	var waits: Array = (load("res://data/territory/guide.tres").oath_steps as Array).filter(func(s: Dictionary) -> bool: return String(s.get("after", "")) == "p_return1").map(func(s: Dictionary) -> String: return String(s.id))
+	_check(waits.has("h_canteen") and run.opening.passed("p_return1") and not run.opening.is_done("p_return1"), "2일 낮: 귀환 단계가 남아도 꼭 따라가기 식당 단계 (h_canteen)가 열림 %s" % [waits])
 	_check(String(run.opening.current(false).id) == "p_canteen" and run.opening.line(false).contains("따뜻한 한 끼"), "2일 낮: 식당부터 (%s)" % run.opening.line(false))
 	_check(String(run.opening.current(true).id) == "p_wolves", "밤 차례는 그대로 늑대")
 	var grain: int = t.logistics.stock("grain")
@@ -324,6 +327,19 @@ func _late_first_night() -> void:
 	_check(String(run.opening.current(false).id) == "p_farm", "다음은 농사 연구 (%s)" % run.opening.current(false).id)
 	t.research.current = "farming"
 	run.opening.tick()
+	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_beds" and run.opening.line(false).contains("누울 자리"), "농사 다음은 누울 자리 (%s)" % run.opening.line(false))
+	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()  # 움막은 1인용: 모자란 침대 = 더 놓을 움막
+	_check(beds_short >= 2 and BuildUnlocks.STEP_BUILDINGS["p_beds"] == ["hovel"], "사는 사람보다 침대가 모자람 (%d칸)" % beds_short)
+	for i in beds_short - 1:
+		t.buildings.append({"uid": 9920 + i, "id": "hovel", "pos": Vector2i(8 + i * 2, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_beds"), "모두 누울 만큼만 지으면 안 끝남 (빈 침대 1칸이 더 있어야)")
+	grain = t.logistics.stock("grain")
+	t.buildings.append({"uid": 9919, "id": "hovel", "pos": Vector2i(8, 4), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
+	run.opening.tick()
+	_check(run.opening.is_done("p_beds") and t.logistics.stock("grain") == grain + 5, "공사 중인 움막까지 세어 빈 침대 1칸이면 끝 · 곡식 5")
+	var old_save := OpeningQuest.new(run)
+	old_save.load_dict({"done": ["p_farm", "p_spoils"]})
+	_check(old_save.is_done("p_beds"), "누울 자리가 생기기 전에 3일로 넘어간 저장: 지나간 것으로")
 	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK_OATH) and run.opening.number("p_wolves") == 7,
 		"낮 단계를 다 하면 줄은 남은 밤 단계 (%s)" % run.opening.line(false))
 	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_depart2"), "낮에는 밤 단계가 안 끝남")

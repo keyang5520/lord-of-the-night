@@ -59,11 +59,18 @@ func _arrivals() -> void:
 	t.day = 9
 	var full: String = t.gate.morning_plan()
 	_check(t.gate.applicants.is_empty() and t.gate.turned_away == 2 and full.contains("침대"), "빈 침대가 없으면 다음 날로 (%s)" % full)
+	var one: Array[String] = [t.gate.full_line()]
+	var cards: Array[Dictionary] = DawnAlerts.pick(one)
+	_check(t.gate.full_line() == full and cards.size() == 1 and cards[0].title == "2명이 잘 곳이 없어 돌아갔습니다" and cards[0].go == "home", "새벽 결산 창 「챙길 일」 카드 (%s)" % [cards])
+	var again := GateLogic.new(t)
+	again.load_dict(t.gate.to_dict())
+	_check(again.full_line() == full, "불러온 뒤에도 같은 문장")
 	for i in 3:
 		_add(t, "house")
 	t.day = 11
 	t.gate.morning_plan()
 	_check(t.gate.applicants.size() >= 4 and t.gate.turned_away == 0, "집을 지으면 밀린 사람까지 (%d명)" % t.gate.applicants.size())
+	_check(t.gate.full_line() == "", "다 받은 날은 문장 없음")
 
 
 func _managers() -> void:

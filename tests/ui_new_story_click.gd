@@ -266,7 +266,7 @@ func _run() -> void:
 	_check(seen == ["h_canteen", "h_owner", "h_storage", "h_canteen_up"], "식당 → 요리사 → 창고 → 식당 짓는 모습 (%s)" % [seen])
 	_check(gs.run.opening.chapter_shown == 3 and _talks.has("LedgerTalk"), "장 제목 먼저 · 식당 뒤에 장부 이야기 (%s)" % [_talks])
 	_check(_talks.has("coffin") and t.research.open and (t.research.current == "farming" or t.research.done.has("farming")) and gs.run.opening.is_done("p_farm"), "창고 뒤 「관과 책상」 → 고리만 따라 눌러 농사 연구 (%s %s)" % [_talks, _farm_path])
-	_check(gs.run.opening.current(false).id == "p_depart2" and not t.buildings.any(func(b: Dictionary) -> bool: return b.id == "farm"), "농장 짓기는 안 시킴")
+	_check(gs.run.opening.current(false).id == "p_beds" and not t.buildings.any(func(b: Dictionary) -> bool: return b.id == "farm"), "농사 다음은 누울 자리 · 농장 짓기는 안 시킴 (%s)" % gs.run.opening.current(false).id)
 	print("  창고 놓은 때 %02d:%02d 나무 %d" % [t.minute / 60, t.minute % 60, t.wood])
 	for i in 20:
 		if gs.guide_busy():
@@ -274,6 +274,27 @@ func _run() -> void:
 		await process_frame
 	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
 	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길"), "2일 할 일이 끝나도 18:00 전에는 나가라고 안 함 (%s)" % said.left(40))
+	await _close_dialogs(gs)
+	print("[2일 낮: 누울 자리]")
+	said = ""
+	for i in 240:
+		if gs.guide_busy():
+			said = " ".join(gs.first_guide._dialog._lines)
+			break
+		await process_frame
+	_check(said.contains("빈 침대") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
+	await _close_dialogs(gs)
+	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()
+	t.gain("wood", maxi(int(t.build_cost("hovel").get("wood", 0)) * beds_short - t.wood, 0))  # 나무가 모이기를 기다리지 않음
+	for y in range(0, 60, 3):
+		for x in range(0, 96, 3):
+			if beds_short > 0 and t.place_block_reason("hovel", Vector2i(x, y)) == "" and t.place("hovel", Vector2i(x, y)):
+				beds_short -= 1
+	for i in 240:
+		if gs.run.opening.is_done("p_beds"):
+			break
+		await process_frame
+	_check(beds_short == 0 and gs.run.opening.is_done("p_beds") and gs.run.opening.current(false).id == "p_depart2", "움막을 더 놓으면 (공사 중) 누울 자리 끝 (남은 %d칸 · %s)" % [beds_short, gs.run.opening.current(false).id])
 	await _close_dialogs(gs)
 	await _frames_n(40)
 	_check(gs.run.field_flags.has(NightMapLogic.READY_FLAG), "송곳니 굴이 열림")
