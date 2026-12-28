@@ -1,8 +1,7 @@
 """테스트 실행기: 여러 테스트를 한꺼번에 돌리고 실패만 짧게 보여 준다.
 
-  python tests/run_tests.py changed      커밋 안 한 변경과 관련된 테스트만 (구현하는 중). 뒤에 파일을 적으면 그 파일들만 봄
-  python tests/run_tests.py              빠른 묶음 (화면 없는 로직 테스트, 5분쯤. 확정 파일 하나를 끝낼 때)
-  python tests/run_tests.py all          전체 (오래 걸리는 로직 · 화면 클릭까지. 푸시 전)
+  python tests/run_tests.py              빠른 묶음 (화면 없는 로직 테스트, 5분쯤)
+  python tests/run_tests.py all          전체 (오래 걸리는 로직 · 화면 클릭까지)
   python tests/run_tests.py save dark    이름에 이 글자가 든 테스트만
   옵션: -j 6 (한꺼번에 몇 개) · --godot 경로 (또는 환경 변수 GODOT) · --slow (느린 순서도 보여 줌)
 
@@ -52,58 +51,6 @@ def pick(words: list) -> list:
     return [n for n in names if any(w in n for w in words)]
 
 
-# 거의 모든 테스트가 쓰는 파일을 고쳤을 때, 그 이름이 가장 많이 나오는 테스트 이만큼만
-MOST = 5
-
-
-def changed_files() -> list:
-    out = []
-    for cmd in (["git", "diff", "--name-only", "HEAD"], ["git", "ls-files", "--others", "--exclude-standard"]):
-        done = subprocess.run(["git", "-c", "core.quotepath=off"] + cmd[1:], cwd=ROOT, stdout=subprocess.PIPE)
-        out += done.stdout.decode("utf8", "replace").splitlines()
-    return [f for f in out if f.startswith(("scripts/", "autoload/", "data/", "scenes/", "tests/", "docs/data/")) and f.endswith((".gd", ".tres", ".tscn", ".csv", ".json"))]
-
-
-def pick_changed(only: list) -> list:
-    """바뀐 스크립트의 class_name · 파일 이름이 나오는 테스트. 데이터 파일은 그것을 읽는 스크립트를 거쳐서 찾음"""
-    tests = {}
-    for path in glob.glob(os.path.join(ROOT, "tests", "*.gd")):
-        name = os.path.basename(path)[:-3]
-        if name.startswith(("test_", "ui_")):
-            with open(path, encoding="utf8") as file:
-                tests[name] = file.read()
-    scripts = {}
-    for path in glob.glob(os.path.join(ROOT, "scripts", "**", "*.gd"), recursive=True) + glob.glob(os.path.join(ROOT, "autoload", "*.gd")):
-        with open(path, encoding="utf8") as file:
-            scripts[os.path.relpath(path, ROOT).replace("\\", "/")] = file.read()
-
-    def words_of(script: str) -> list:
-        found = re.search(r"^class_name (\w+)", scripts.get(script, ""), re.M)
-        return [os.path.basename(script)] + ([found[1]] if found else [])
-
-    chosen = set()
-    files = [f.replace("\\", "/") for f in only] or changed_files()
-    for changed in files:
-        base = os.path.basename(changed)
-        stem = base.rsplit(".", 1)[0]
-        if changed.startswith("tests/"):
-            if stem in tests:
-                chosen.add(stem)
-            continue
-        words = words_of(changed) if changed.endswith(".gd") else [stem]
-        if not changed.endswith(".gd"):
-            for script, text in scripts.items():
-                if base in text or f"/{stem}." in text:
-                    words += words_of(script)
-        found = re.compile(r"(" + "|".join(re.escape(w) for w in set(words)) + r")")
-        hits = {name: len(found.findall(text)) for name, text in tests.items()}
-        best = sorted((n for n in hits if hits[n] > 0), key=lambda n: (-hits[n], n))
-        chosen.update(best if len(best) <= MOST else best[:MOST])
-    if any(f.endswith(".gd") and not f.startswith("tests/") for f in files):
-        chosen.add("test_typed_access")
-    return sorted(chosen)
-
-
 def refresh_classes(godot: str) -> None:
     """새 class_name이 Godot 목록에 없으면 (에디터를 안 켠 채 파일이 늘었으면) 먼저 한 번 가져오기"""
     cache = os.path.join(ROOT, ".godot", "global_script_class_cache.cfg")
@@ -146,11 +93,7 @@ def main() -> int:
     parser.add_argument("--godot", default="")
     parser.add_argument("--slow", action="store_true")
     args = parser.parse_args()
-    names = pick_changed(args.what[1:]) if args.what[:1] == ["changed"] else pick(args.what)
-    if args.what[:1] == ["changed"]:
-        print("관련된 테스트 %d개: %s" % (len(names), " ".join(names)))
-        if not names:
-            return 0
+    names = pick(args.what)
     if not names:
         sys.exit("맞는 테스트가 없음")
     for old in glob.glob(os.path.join(RUNS, "*")):  # 하루 지난 기록은 비움
