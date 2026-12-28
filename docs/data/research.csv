@@ -1,5 +1,5 @@
 id,name,glyph,row,col,parents,opens_building,opens_upgrade,effect,cost,hours,lab_level,note,act,lane,lane_row,step,need_stage
-woodwork,목공,제,1,0.5,,,,yield_sawmill:25,wood:10,4,1,제재소에서 켜는 판자 +25%,1,material,0,1,1
+woodwork,목공,제,1,0.5,,sawmill,,,wood:10,4,1,,1,material,0,1,1
 kiln,가마,벽,2,0.2,woodwork,brick_kiln,,,beast_sinew:3,5,1,,1,material,0,2,1
 ledger,셈,징,2,0.5,woodwork,tax_office|quest_board,,,ledger_scrap:4,5,1,,1,life,0,2,1
 millstone,맷돌,방,2,0.8,woodwork|farming,mill,,,beast_sinew:4,5,1,,1,food,0,2,1

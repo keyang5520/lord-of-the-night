@@ -31,7 +31,7 @@ const SEBAS: Dictionary = {
 }
 ## 설계도 알림의 키 머리 (C-307)
 const BLUEPRINT_KEY: String = "blueprint:"
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 제재소 · 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320), 제재소는 연구 「목공」 (C-326)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_beds": ["hovel"], "p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 ## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물

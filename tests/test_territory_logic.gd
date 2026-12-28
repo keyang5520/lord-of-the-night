@@ -6690,7 +6690,7 @@ func _test_unlock_chain() -> void:
 	u.announce.clear()
 	_check(not u.is_open("hunters_guild"), "사냥 건물은 첫 귀환 전엔 잠김")
 	u.note("night_return")
-	_check(run.sync_unlocks().size() == 3 and u.is_open("farm") and u.is_open("sawmill"), "첫 밤 귀환 → 길드 · 농장 · 제재소 (기본 건물, C-320)")
+	_check(run.sync_unlocks().size() == 2 and u.is_open("farm") and u.is_open("hunters_guild") and not u.is_open("sawmill"), "첫 밤 귀환 → 길드 · 농장 (기본 건물, C-320). 제재소는 연구로 (C-326)")
 	t.buildings.append({"uid": 9001, "id": "storehouse", "pos": Vector2i(-100, -100), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
 	# ② · ③ 재료 고리는 없어짐 (C-154): 창고 완공 · 첫 판자 · 마석 원석 · 철광석 10 · 강철 · 동료 2 · 송곳니로는 안 열림 → 지하 연구
 	t.logistics.produce("plank", 1)
@@ -6701,15 +6701,15 @@ func _test_unlock_chain() -> void:
 	run.hunter_list.append({"id": "x2"})
 	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
 	run.sync_unlocks()
-	var lab_ids: Array[String] = ["brick_kiln", "tax_office", "quest_board", "streetlamp", "mine", "smelter", "mana_grinder", "training_yard", "stable"]
+	var lab_ids: Array[String] = ["sawmill", "brick_kiln", "tax_office", "quest_board", "streetlamp", "mine", "smelter", "mana_grinder", "training_yard", "stable"]
 	_check(not lab_ids.any(func(id: String) -> bool: return u.is_open(id)), "재료 · 사건으로는 ② · ③ 건물이 안 열림 (연구로, C-154)")
-	_check(["hovel", "lumber_yard", "quarry", "canteen", "storehouse", "farm", "sawmill", "hunters_guild"].all(func(id: String) -> bool: return u.is_open(id)) and TerritoryLogic.building_data("smithy").unlock_by == "fang", "기본 건물은 연구 없이 (대장간은 송곳니를 이기면, C-320)")
+	_check(["hovel", "lumber_yard", "quarry", "canteen", "storehouse", "farm", "hunters_guild"].all(func(id: String) -> bool: return u.is_open(id)) and TerritoryLogic.building_data("smithy").unlock_by == "fang", "기본 건물은 연구 없이 (대장간은 송곳니를 이기면, C-320)")
 	_check(t.build_lock("brick_kiln") == "지하 연구실: 「가마」 연구 뒤에 열립니다", "잠긴 까닭 = 그 연구 (%s)" % t.build_lock("brick_kiln"))
 	_check(not u.is_next(TerritoryLogic.building_data("brick_kiln"), t), "지하실이 열리기 전엔 회색 칸도 안 보임")
 	t.research.open_cellar(t)
 	_check(not u.is_next(TerritoryLogic.building_data("brick_kiln"), t), "앞 연구 (목공)가 안 끝난 가마는 아직 안 보임")
 	t.research.done["woodwork"] = true
-	_check(u.is_next(TerritoryLogic.building_data("brick_kiln"), t) and run.sync_unlocks().is_empty(), "「목공」 끝 → 벽돌 가마가 회색 칸으로")
+	_check(u.is_next(TerritoryLogic.building_data("brick_kiln"), t) and run.sync_unlocks() == (["sawmill"] as Array[String]), "「목공」 끝 → 제재소가 열리고 벽돌 가마가 회색 칸으로 (C-326)")
 	t.research.done["kiln"] = true
 	_check(run.sync_unlocks() == (["brick_kiln"] as Array[String]), "연구 「가마」 끝 → 벽돌 가마")
 	_check(u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "research:kiln"), "알림은 연구 키로 (화면은 「연구 끝」 줄이 대신)")
@@ -6795,8 +6795,8 @@ func _test_research() -> void:
 	_check(r.current == "woodwork" and r.progress() > 0.99, "4시간에서 1분 모자라면 아직 (%.3f)" % r.progress())
 	t.take_events()
 	t.work_until(m0 + 240)
-	_check(r.done.has("woodwork") and r.current == "" and t.take_events().has("연구 끝: 목공 — 제재소에서 켜는 판자 +25%"), "4시간 → 연구 끝 · 사건 기록")
-	_check(r.effect("yield_sawmill") == 25 and r.announce == (["woodwork"] as Array[String]), "제재소 판자 +25% · 화면 알림 하나")
+	_check(r.done.has("woodwork") and r.current == "" and t.take_events().has("연구 끝: 목공 — 새 건물: 제재소"), "4시간 → 연구 끝 · 사건 기록")
+	_check(r.effect("yield_sawmill") == 0 and ResearchLogic.opens_text("woodwork") == "제재소" and r.announce == (["woodwork"] as Array[String]), "목공은 제재소를 엶 (판자 +25%는 없음, C-326) · 화면 알림 하나")
 	_check(r.available("kiln") and r.available("ledger") and r.available("millstone") and not r.available("care"), "목공 끝 → 가마 · 셈 · 맷돌 「연구 가능」 (돌봄은 아직)")
 	r.done["kiln"] = true
 	_check(r.available("care") and not r.available("tavern"), "모이는 칸: 앞 칸 하나만 끝나도 (가마 ✓ → 돌봄 ○ · 주막은 셈 · 맷돌 중 하나가 있어야)")

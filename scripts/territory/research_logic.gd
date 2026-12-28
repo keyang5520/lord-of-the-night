@@ -1,7 +1,7 @@
 class_name ResearchLogic
 extends RefCounted
 ## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
-## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 농장 · 제재소 · 대장간 · 길드)은 연구 없이 (C-320). 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 농장 · 대장간 · 길드)은 연구 없이 (C-320 · C-326). 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
 ## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
 ## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
 

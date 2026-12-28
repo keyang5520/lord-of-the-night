@@ -1255,7 +1255,7 @@ func _produce_one(b: Dictionary, phase: String) -> void:
 	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "fishing_hut", "lumber_yard"] else 0.0
 	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
 		bonus += _rules().furnace_iron + t.level_bonus("blast_furnace")
-	bonus += t.research.effect("yield_" + String(b.id)) / 100.0  # 연구 「목공」 · 「농사」 · 「풀무」 (C-320)
+	bonus += t.research.effect("yield_" + String(b.id)) / 100.0  # 연구 「농사」 · 「풀무」 (C-320)
 	while bonus > 0.0:
 		if bonus >= 1.0 or t.rng.randf() < bonus:
 			amount += int(_rules().produce_amount.get(b.id, 1))
