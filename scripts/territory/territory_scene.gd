@@ -294,6 +294,8 @@ func _ready() -> void:
 
 ## 영지민 혼잣말: 시계가 갈 때만 CHATTER_GAP초마다 한 명 (떠 있는 말이 CHATTER_MAX개 아래일 때). 말풍선은 PeopleLayer가 그림
 func _update_chatter(delta: float) -> void:
+	if modal_up():  # 묻는 창이 떠 있으면 말풍선도 그대로
+		delta = 0.0
 	for pop: Dictionary in ClearWork.take_clear_pops(terr):
 		pops.append({"cell": pop.cell, "text": pop.text, "left": POP_SECONDS})
 	for pop in pops:

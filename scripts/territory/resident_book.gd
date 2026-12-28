@@ -528,6 +528,7 @@ func assign_jobs() -> void:
 			var b: Dictionary = t.by_uid(uid)
 			if b.is_empty() or seats_of(b, kind) <= 0:
 				p.work_pref = 0  # 건물이 없어졌거나 그 일 칸이 없는 건물 → 칸 풀기
+				p.seat_lock = false
 				uid = 0
 		if kind == "build" and uid == 0:  # 칸 없이 고른 건축 → 빈 건축소 칸이 생기면 앉음 (C-059)
 			for shop in t.buildings:
@@ -579,6 +580,7 @@ func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
 		p.self_off_day = _terr().day
 	p.job_pref = kind
 	p.work_pref = uid
+	p.seat_lock = false  # C-342: 자물쇠는 seat_by_hand만 검. 칸에서 빼거나 저절로 앉으면 풀림
 	assign_jobs()
 	return true
 
@@ -682,7 +684,7 @@ func seat(p: Dictionary, uid: int) -> bool:
 func seat_by_hand(p: Dictionary, uid: int) -> bool:
 	if not seat(p, uid):
 		return false
-	p.seat_lock = uid != 0
+	p.seat_lock = uid != 0  # set_job이 푼 자물쇠를 다시 검
 	return true
 
 
@@ -862,12 +864,14 @@ func swap_seat(old_p: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
 		return false
 	var job: String = String(old_p.get("job_pref", ""))
 	var off_day: int = int(old_p.get("self_off_day", -1))
+	var locked: bool = bool(old_p.get("seat_lock", false))
 	unseat(old_p)  # 꽉 찬 칸은 set_job이 거절하므로 먼저 비움
 	if seat_by_hand(new_p, uid):
 		return true
 	old_p.job_pref = job
 	old_p.work_pref = uid
 	old_p.self_off_day = off_day
+	old_p.seat_lock = locked
 	assign_jobs()
 	return false
 

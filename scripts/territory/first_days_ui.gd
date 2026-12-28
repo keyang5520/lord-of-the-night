@@ -91,6 +91,11 @@ func show_gate(then: Callable) -> void:
 	var holder := CenterContainer.new()
 	box.add_child(holder)
 	holder.add_child(_gate_card(a))
+	var rough: String = gate.rough_text(a)
+	if rough != "":  # 받으면 노숙 (C-339)
+		var floor_line: Label = _label(box, rough, 13, CozyTheme.BAD)
+		floor_line.name = "GateRough"
+		floor_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if wait != "":  # 언제까지 기다리나 (C-296), 알림 때가 되면 붉은 글
 		var until: Label = _label(box, wait, 13, CozyTheme.BAD if gate.leaving(a) else CozyTheme.INK2)
 		until.name = "GateWait"
@@ -145,7 +150,7 @@ func show_gate(then: Callable) -> void:
 		scene.refresh()
 		show_gate(then))
 	all.name = "GateAcceptAll"
-	all.tooltip_text = "남은 보통 · 부부 카드를 모두 받음. 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어감. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
+	all.tooltip_text = "남은 보통 · 부부 카드를 모두 받음. 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어가고 없으면 바닥에서 잠. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
 	_button(buttons, "나머지 돌려보내기", func() -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")

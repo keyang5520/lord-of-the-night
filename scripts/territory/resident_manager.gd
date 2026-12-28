@@ -332,7 +332,7 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 	return p.job == filter
 
 
-## 노는 사람은 늘 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순
+## 노는 사람은 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순. 솜씨순만 노는 사람도 제 솜씨 묶음 안에 (C-340)
 func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 	var t: TerritoryLogic = scene.terr
 	var idle: Dictionary = {}
@@ -341,12 +341,12 @@ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 	var desc: bool = bool(FIRST_DESC.get(sort_key, false)) != sort_rev
 	var skill_order: Array = t.book.table.skills.keys()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if sort_key == "skill":
+			return _skill_less(a, b, desc, skill_order)
 		var ia: bool = idle.has(a.id)
 		var ib: bool = idle.has(b.id)
 		if ia != ib:
 			return ia
-		if sort_key == "skill":
-			return _skill_less(a, b, desc, skill_order)
 		var ka: Variant = _key(a, moods)
 		var kb: Variant = _key(b, moods)
 		if ka != kb:
@@ -373,8 +373,8 @@ static func _name_less(a: Dictionary, b: Dictionary) -> bool:
 	return String(a.name) < String(b.name) if String(a.name) != String(b.name) else int(a.id) < int(b.id)
 
 
-## 솜씨순 (C-107): 가장 높은 솜씨의 별 많은 순 → 별이 같으면 솜씨 종류끼리 (솜씨 표 순서) → 이름순. 솜씨 없는 사람은 늘 맨 아래.
-## 다시 누르면 (desc = false) 별 적은 순, 「—」는 그래도 맨 아래
+## 솜씨순 (C-340): 가장 높은 솜씨의 종류끼리 (솜씨 표 순서) → 그 안에서 별 많은 순 → 이름순. 솜씨 없는 사람은 늘 맨 아래.
+## 다시 누르면 (desc = false) 묶음 순서는 그대로, 묶음 안만 별 적은 순. 「—」는 그래도 맨 아래
 static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array) -> bool:
 	var sa: String = GateLogic.top_skill(a)
 	var sb: String = GateLogic.top_skill(b)
@@ -382,12 +382,12 @@ static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array) 
 	var nb: int = int((b.skills as Dictionary).get(sb, 0)) if sb != "" else 0
 	if (na == 0) != (nb == 0):
 		return nb == 0
-	if na != nb:
-		return (na > nb) if desc else (na < nb)
 	var oa: int = order.find(sa)
 	var ob: int = order.find(sb)
-	if oa != ob:
+	if na > 0 and oa != ob:
 		return oa < ob
+	if na != nb:
+		return (na > nb) if desc else (na < nb)
 	return _name_less(a, b)
 
 

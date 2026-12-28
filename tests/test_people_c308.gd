@@ -54,23 +54,37 @@ func _arrivals() -> void:
 		if day == 3:
 			_check(t.gate.applicants[0].family.size() == 1 and line.contains("2명"), "3일은 부부 한 쌍 (%s)" % line)
 	_check(came == [1, 2, 1, 0, 1, 0, 2, 2, 3, 2, 0], "2~12일에 오는 사람 %s" % [came])
-	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "house")
+	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return not t.is_home(b))
 	t.gate.applicants.clear()
 	t.day = 9
-	var full: String = t.gate.morning_plan()
-	_check(t.gate.applicants.is_empty() and t.gate.turned_away == 2 and full.contains("침대"), "빈 침대가 없으면 다음 날로 (%s)" % full)
-	var one: Array[String] = [t.gate.full_line()]
-	var cards: Array[Dictionary] = DawnAlerts.pick(one)
-	_check(t.gate.full_line() == full and cards.size() == 1 and cards[0].title == "2명이 잘 곳이 없어 돌아갔습니다" and cards[0].go == "home", "새벽 결산 창 「챙길 일」 카드 (%s)" % [cards])
-	var again := GateLogic.new(t)
-	again.load_dict(t.gate.to_dict())
-	_check(again.full_line() == full, "불러온 뒤에도 같은 문장")
-	for i in 3:
-		_add(t, "house")
+	var line_9: String = t.gate.morning_plan()
+	_check(t.free_adult_beds() == 0 and t.gate.waiting() == 2 and line_9.contains("2명") and not line_9.contains("침대"), "집이 하나도 없어도 그대로 옴 (%s)" % line_9)
+	var card: Dictionary = t.gate.applicants[0]
+	_check(t.gate.rough_text(card).contains("바닥에서"), "카드 한 줄: %s" % t.gate.rough_text(card))
+	var name_9: String = String(card.person.name)
+	t.gate.accept(0)
+	var guest: Dictionary = t.book.people[-1]
+	_check(String(guest.name) == name_9 and int(guest.home) == 0 and int(guest.get("home_pref", 0)) == 0, "받으면 노숙 · 집이 생기면 알아서 들어갈 사람")
+	_add(t, "hovel")
+	var pair: Dictionary = {"kind": "normal", "person": card.person, "family": [card.person]}
+	_check(t.gate.rough_text(pair).contains("한 명은"), "부부인데 침대 하나: %s" % t.gate.rough_text(pair))
+	_add(t, "hovel")
+	_check(t.gate.rough_text(pair) == "" and t.gate.rough_text(t.gate.applicants[0]) == "", "빈 침대가 생기면 그 줄은 없음")
+	t.book.assign_homes()
+	_check(int(guest.home) != 0, "집이 생기면 들어감")
+	var saved: Dictionary = t.gate.to_dict()
+	_check(not saved.has("turned_away"), "미룬 사람 수는 더 저장 안 함")
+	saved.turned_away = 2
+	t.gate.applicants.clear()
+	saved.applicants = []
+	t.gate.load_dict(saved)
 	t.day = 11
 	t.gate.morning_plan()
-	_check(t.gate.applicants.size() >= 4 and t.gate.turned_away == 0, "집을 지으면 밀린 사람까지 (%d명)" % t.gate.applicants.size())
-	_check(t.gate.full_line() == "", "다 받은 날은 문장 없음")
+	var first: int = t.gate.waiting()
+	t.gate.applicants.clear()
+	t.day = 12
+	t.gate.morning_plan()
+	_check(first >= 4 and t.gate.applicants.is_empty(), "옛 저장에 밀린 2명은 다음 아침에 한 번만 더 옴 (%d명)" % first)
 
 
 func _managers() -> void:
@@ -128,6 +142,23 @@ func _auto_seats() -> void:
 	_check(int(cook.work_pref) == int(canteen.uid), "자물쇠를 풀면 솜씨 좋은 사람으로")
 	_check(t.book.plan_seats(true).is_empty(), "한 번 더 눌러도 안 바뀜")
 	_check(int(lumber.uid) > 0, "벌목장")
+	# C-342: 자물쇠는 「지금 직접 앉힌 자리」에만. 칸에서 빼면 풀리고, 저절로 앉은 사람은 안 잠김
+	for p in t.book.people:
+		t.book.unseat(p)
+	t.book.seat_by_hand(hand, int(canteen.uid))
+	t.book.unseat(hand)
+	_check(not bool(hand.get("seat_lock", false)), "칸에서 빼면 자물쇠도 풀림")
+	t.book.apply_seats(t.book.plan_seats(false))
+	_check(int(hand.work_pref) != 0 and t.book.locked_people().is_empty(), "뺀 사람을 「빈자리 채우기」로 앉혀도 안 잠김")
+	t.book.unseat(hand)
+	hand["seat_lock"] = true  # 옛 저장: 빼 둔 사람에게 자물쇠가 남아 있음
+	t.book.seat(hand, int(canteen.uid) if t.book.free_seats(canteen) > 0 else int(lumber.uid))
+	_check(int(hand.work_pref) != 0 and t.book.locked_people().is_empty(), "옛 저장에 남은 자물쇠도 저절로 앉으면 풀림")
+	t.book.unseat(hand)
+	t.book.seat_by_hand(hand, int(canteen.uid) if t.book.free_seats(canteen) > 0 else int(lumber.uid))
+	var at: Dictionary = t.by_uid(int(hand.work_pref))
+	var other: Dictionary = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.work_pref) != int(at.uid))[0]
+	_check(t.book.swap_seat(hand, other, at) and not bool(hand.seat_lock) and bool(other.seat_lock), "바꿔 앉히면 새 사람만 잠김")
 
 
 ## C-328: 찾아온 ★4 관리인은 숙소 · 4명 제한 없이 바로 합류, 기다리던 사람도 합류

@@ -383,10 +383,7 @@ static func start_dawn(scene: TerritoryScene) -> void:
 	var lines: Array[String] = _dawn_lines(scene)
 	for line in lines:
 		scene.add_event(line)
-	var news: Array[String] = lines.duplicate()
-	if scene.terr.gate.full_line() != "":  # 오늘 아침 (start_day) 돌아간 지원자: 사건 기록에는 이미 있으니 결산 창 카드에만
-		news.append(scene.terr.gate.full_line())
-	scene.ledger_ui.set_news(news)
+	scene.ledger_ui.set_news(lines)
 	after_dawn(scene)
 
 

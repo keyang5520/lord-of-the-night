@@ -851,11 +851,9 @@ static func act_off(key: String) -> bool:
 @export var gate_dine_penalty: int = 2
 @export var gate_dine_days: int = 5
 ## 새 이야기 (C-308): 날마다 아침에 정해진 수가 옴 (1일부터, 5일은 피난민 행렬이 따로). 표가 끝난 뒤에는 gate_plan_after명
-## 자애의 길 +1 · 의심이 높거나 얼어붙은 마을 −1. 빈 침대가 없는 만큼은 다음 날로 미룸
+## 자애의 길 +1 · 의심이 높거나 얼어붙은 마을 −1. 집이 없어도 옴 (C-339)
 @export var gate_plan: PackedInt32Array = [0, 1, 2, 1, 0, 1, 0, 2, 2, 3, 2, 0]
 @export var gate_plan_after: int = 2
-## 빈 침대가 없어 내일로 미룬 사람은 이만큼까지만 쌓임
-@export var gate_turned_max: int = 4
 @export var gate_plan_why: Dictionary = {2: "소문을 들은", 3: "살 곳을 찾는", 4: "남작령에서 도망쳐 온", 6: "치료소 소문을 들은", 8: "감찰을 통과했다는 소문을 들은", 9: "환자를 데려온", 10: "장날을 보러 온", 11: "눌러살려는"}
 ## 지원자는 온 때부터 이 시간까지만 기다림 (벌 없이 떠남, 1일 떠돌이는 안 떠남) · 떠나기 몇 시간 전부터 알릴지 (C-296)
 @export var gate_wait_hours: int = 24

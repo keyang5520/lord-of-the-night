@@ -1874,14 +1874,17 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dicti
 
 ## 하루 산출 예상 (건물 창 산출 한 줄, C-006 3장): {자원: 하루 양}. 산출이 있는 건물이 아니면 {} (사혈은 영지민 수에 따라 빠짐).
 ## 채집 · 식량 칸 건물(벌목장·채석장·사냥막·농장)은 앉은 영지민마다 16시간 (06:00~22:00) ÷ 작업 1번 × 개인 효율 (걷는 시간 빼기 전, C-009)
-func daily_yield(b: Dictionary) -> Dictionary:
+## with_tool = 도구 +50%까지 · with_star = 솜씨 ★ 속도까지 (둘 다 건물 창의 「하루 약 n개」, C-341). 납품 계약 수량은 둘 다 빼고 셈
+func daily_yield(b: Dictionary, with_tool: bool = false, with_star: bool = false) -> Dictionary:
 	if b.days_left > 0:
 		return {}
 	var res: String = logistics.produce_res(b)
 	if res != "":
 		var total: float = 0.0
+		var skill: String = String(ResidentBook.SKILL_FOR.get(b.id, ""))
 		for p in book.seated(b.uid, "day"):
-			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p)
+			var star: float = book.star_speed(p, skill, b) if with_star else 1.0
+			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p) * star * (1.0 + rules.tool_gather_bonus if with_tool and SmithyWork.has_tool(self, p) else 1.0)
 		for h in lodge_crew(int(b.uid)):  # 사냥막 (C-195)
 			total += float(work_end()) / logistics.produce_minutes(b) * hunter_speed(h)
 		return {res: total * (1.0 + research.effect("yield_" + String(b.id)) / 100.0)}
