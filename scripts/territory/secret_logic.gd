@@ -750,7 +750,7 @@ func on_built(b: Dictionary, report: Array[String]) -> void:
 		report.append("광장에 영주님의 동상이 섰습니다. 「이렇게 인자한 얼굴이 뱀파이어일 리가.」 (의심 −%d)" % r.suspicion_lord_statue)
 	elif counted.has(b.uid):
 		return
-	elif data.upkeep_blood > 0 or data.upkeep_kin > 0:
+	elif data.upkeep_blood > 0:
 		counted[b.uid] = true
 		add(r.suspicion_vampire_building, "건물")
 		report.append("영지민들이 %s 쪽을 힐끔거립니다. (의심 +%d)" % [data.display_name, r.suspicion_vampire_building])

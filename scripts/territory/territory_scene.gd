@@ -194,8 +194,6 @@ func _exit_tree() -> void:
 	if _people_box != null and _people_box.get_parent() == null:
 		_people_box.free()  # 명단이 닫혀 있으면 트리 밖에 있음
 var _resident_filter: String = ""
-## 피의 서약 창: 후보 전부 보기 (직접 고르기)
-var _oath_all: bool = false
 ## 지도 위 영지민 동그라미 (걷기·클릭)
 var _people: PeopleLayer
 var _last_result: String = ""
@@ -237,23 +235,10 @@ var _tip_shown: float = 0.0
 ## UI 쪽(짓기 목록 등)에서 올린 것: 컨트롤 · 키 · 글 만드는 함수
 var _tip_ui: Dictionary = {}
 
-## 영주 걷기 (C-017): 로직 칸(_t.lord_cell)은 다음 칸에 닿는 순간 바뀌고, 그 사이는 그림만 미끄러짐 (필드 C-012와 같음)
-var _lord_dir: Vector2i = Vector2i.ZERO
-var _lord_t: float = 0.0
-var _lord_path: Array[Vector2i] = []
 ## 그리는 자리 (칸 가운데, 소수)
 var _lord_draw: Vector2 = Vector2.ZERO
-var _lord_step_seconds: float = 0.18
-## 가장자리·드래그로 다른 데를 보는 중 (영주가 움직이면 다시 따라감)
-var _look_free: bool = false
-var _sun_minute: int = -1
-var _lord_burning: bool = false
-var _sun_edge: Control
-var _game_over: bool = false
 ## 포탈 창 틀에 지금 뜬 것: "portal"(Enter = 예) · "modal"(동료 고르기 · 게임 오버)
 var _modal_kind: String = ""
-## 마녀 창 (C-018, 영지 보라 늪)
-var _witch: WitchPanel
 ## 갈림길 면접 · 의심 사건 · 감찰 창 (C-020)
 var _first_ui: FirstDaysUi
 var _ledger_ui: LedgerUi  # 결산 창 · 태업 · 세율 · 구인 공고 (C-186)
@@ -288,14 +273,8 @@ func _ready() -> void:
 	_build_ui()
 	_first_ui = FirstDaysUi.new(self, _t)
 	_ledger_ui = LedgerUi.new(self, _t)
-	_lord_step_seconds = (load("res://data/field/rules.tres") as FieldRules).player_step_seconds * 0.5  # C-178: 영지 칸이 2배로 잘아져 한 칸 걸음도 절반
-	_lord_step_now = _lord_step_seconds
-	_sun_minute = _t.minute
 	_grade_shown = _t.minute > 0  # 낮에 불러오면 (C-207) 아침 감찰 등급 창을 또 안 띄움
 	_log("%d일 아침이 밝았다." % _t.day if _t.minute == 0 else "%d일 %02d:%02d부터 이어집니다." % [_t.day, int(_minute) / 60 % 24, int(_minute) % 60])
-	# C-019: 낮 영주 걷기 꺼 둠 (장막탑 안내도)
-	#if _run.prologue:
-	#	_log("(임시) 세바스: 낮에 나가실 거면 장막부터 세우시죠. 첫 검은 장막탑은 제가 사 두었습니다. (특수 → 검은 장막탑, 무료)")
 	for line in _t.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		_log(line)
 	_refresh()
@@ -386,7 +365,7 @@ func _process(delta: float) -> void:
 	if _to_dusk and not can_skip_to_dusk():  # 18:00이 됐거나 창 · 안내가 뜸 (낮 사건 · 넘침 …): 감기를 멈춤. 버튼은 다시 누를 수 있음
 		_to_dusk = false
 		_refresh()
-	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and not _witch.visible and _speed > 0 and not _guide.holds_clock():
+	if not _day_done and not _leaving and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_fx) and not _modal_up() and not is_instance_valid(_shop_screen) and not _windows_up() and _speed > 0 and not _guide.holds_clock():
 		_minute += delta * _t.rules.minutes_per_second * _speed * (DAWN_SKIP_SPEED if _to_dawn or _to_dusk else 1.0)  # 낮 1초 = 1.5분 (C-118)
 		_run_hours()
 		_first_day_moments()
@@ -424,11 +403,6 @@ func _process(delta: float) -> void:
 	_report_panel.visible = _report_box.visible
 	_shade.color.a = move_toward(_shade.color.a, SHADE_ALPHA if _center_window_up() else 0.0, SHADE_ALPHA * delta / SHADE_SECONDS)
 	_ledger_ui.tick()
-	# C-019: 낮 영주 걷기 · 햇빛 · 카메라 추적 꺼 둠 (다시 켤 때 아래 주석 해제)
-	#if not _game_over:
-	#	_walk_lord(delta)
-	#	_sun_check()
-	#_follow_lord(delta)
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
@@ -518,10 +492,6 @@ func _update_tip(delta: float) -> void:
 		if who != "":  # 사람 위: 배고픔 한 줄 (C-015)
 			key = "w:" + who
 			make = _person_tip.bind(who)
-		# C-019: 마녀의 집 꺼 둠
-		#elif _t.map.witch_rect().has_point(_hover):  # 마녀의 집 (C-018): 왼쪽 클릭·마우스는 정보만
-		#	key = "witch"
-		#	make = _witch_tip
 	if key != _tip_key:
 		_tip_key = key
 		_tip_wait = 0.0
@@ -553,8 +523,6 @@ func _person_tip(who: String) -> String:
 		"p":
 			var p: Dictionary = _t.book.by_id(int(id))
 			return "" if p.is_empty() else "%s · %s\n%s" % [p.name, _t.book.years_text(p), _t.hunger_tip(p)]
-		"k":
-			return "%s (혈족)\n%s" % [_t._unit_name(id), _t.kin_thirst_tip(id)]
 		"c":  # 관리인 (C-276)
 			if not _t.companions.has(id):
 				return ""
@@ -605,7 +573,6 @@ func _camera_keys(delta: float) -> void:
 			dir.x = -1.0 if mouse.x < edge else (1.0 if mouse.x > view.x - edge else 0.0)
 			dir.y = -1.0 if mouse.y < edge else (1.0 if mouse.y > view.y - edge else 0.0)
 	if dir != Vector2.ZERO:
-		_look_free = true
 		_grid.pan(-dir * GridView.PAN_SPEED * delta)
 
 
@@ -812,11 +779,6 @@ func _run_hours() -> void:
 func _input(event: InputEvent) -> void:
 	if _hud == null or event.is_echo():
 		return
-	if _witch.visible:  # 마녀 창 (C-018): Esc · E로 닫기
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("interact"):
-			_witch.close()
-			get_viewport().set_input_as_handled()
-		return
 	if _report_box.visible and event.is_action_pressed("ui_accept") and not ConfirmBox.is_open() and _ledger_ui.accept():  # 결산 창 「하루 시작」 (C-186)
 		get_viewport().set_input_as_handled()
 		return
@@ -827,7 +789,7 @@ func _input(event: InputEvent) -> void:
 	if ConfirmBox.is_open():  # 공용 확인 창 (C-071)이 Enter · Esc를 먼저 받음
 		return
 	if _portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 갈림길 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
-		if event.is_action_pressed("ui_cancel") and not _game_over and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
+		if event.is_action_pressed("ui_cancel") and _modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			_portal_box.visible = false
 			get_viewport().set_input_as_handled()
 		return
@@ -835,16 +797,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	# C-019: 마녀의 집 · 영지 사건 전투 꺼 둠 (E 조사)
-	#if event.is_action_pressed("interact") and not _ui_blocking() and _t.near_witch(_t.lord_at()):  # E: 마녀의 집 앞 (C-018)
-	#	_open_witch()
-	#	get_viewport().set_input_as_handled()
-	#	return
-	#if event.is_action_pressed("interact") and not _ui_blocking():  # E: 바로 옆 사건 조사 → 전투 준비 (C-017)
-	#	var ev: Vector2i = _t.battle_event_cell()
-	#	if ev.x >= 0 and absi(_t.lord_at().x - ev.x) <= 2 and absi(_t.lord_at().y - ev.y) <= 2:
-	#		_show_battle_picker()
-	#		get_viewport().set_input_as_handled()
-	#		return
 	if _in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
 		if event.is_action_pressed("camera_home"):
 			_cellar.center()
@@ -957,7 +909,6 @@ func _restore_camera() -> void:
 		_grid.zoom_px = zoom
 	var c: Array = _view_back.get("center", [])
 	if c.size() == 2 and float(c[0]) >= 0.0:
-		_look_free = true  # 영주를 따라 카메라가 돌아가지 않게
 		_grid.set_origin(_grid.size / 2.0 - MapGrid.to_screen(Vector2(float(c[0]), float(c[1])), _grid.zoom_px))
 
 
@@ -1394,7 +1345,7 @@ func _start_build(id: String) -> void:
 func _open_view(view: String) -> void:
 	_hud.close_popup()
 	_selected_uid = 0
-	_castle_selected = view in ["prison", "oath"]
+	_castle_selected = view == "prison"
 	_selected_ruin = ""
 	_side_view = view
 	_last_result = ""
@@ -1473,10 +1424,6 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
 	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.base_ground(cell) == "N":  # 아직 안 열린 땅 (C-210)
 		_close_selection()
 		_prompt.text = TerritoryLogic.DARK_FOREST
-		return
-	if button == MOUSE_BUTTON_LEFT and _mode == Mode.SELECT and _t.is_swamp_cell(cell):  # 보라 늪 (C-018): 정보만
-		_close_selection()
-		_prompt.text = "보라 늪 — 짓기·벌목·채석은 안 됩니다."  # C-019: 마녀의 집 안내 꺼 둠
 		return
 	if _day_done:
 		return
@@ -2164,7 +2111,6 @@ func play_map_scene(data: CutsceneData, then: Callable) -> void:
 		layer.queue_free()
 		_map_scene = null
 		_people.visible = true
-		_look_free = false
 		_refresh()
 		then.call())
 	layer.add_child(_map_scene)
@@ -2752,7 +2698,7 @@ func can_skip_to_dusk() -> bool:
 		return false
 	if _day_done or _leaving or _t.dusk_day == _t.day or _t.minute >= _t.rules.dusk_minute or not (_opening_free() or _opening_rising()):
 		return false
-	return not _window_open() and not _windows_up() and not is_instance_valid(_shop_screen) and not _witch.visible and not _guide.hard_active() and not GameState.guide_busy()
+	return not _window_open() and not _windows_up() and not is_instance_valid(_shop_screen) and not _guide.hard_active() and not GameState.guide_busy()
 
 
 func _opening_free() -> bool:
@@ -3169,8 +3115,6 @@ func _dawn_lines() -> Array[String]:
 		lines.append("어젯밤 영주님은 피가 모자라 굶으셨습니다 (최대 HP −%d%%)." % _t.hunger_pct())
 	if _t.castle.is_market_day():
 		lines.append("오늘은 장날입니다. 상점에 금색 특별 물건이 들어왔습니다 (22:00까지).")
-	if _t.castle.is_oath_day():
-		lines.append("오늘은 서약의 밤입니다. 피의 서약을 올릴 수 있습니다 (영주 집 → 피의 서약).")
 	return lines
 
 
@@ -3614,14 +3558,8 @@ func _refresh_side() -> void:
 	if _side_view.begins_with("sup:"):
 		SupSide.build(self, _side_view.substr(4))
 		return
-	if _side_view.begins_with("ghoul:"):
-		_ghoul_view(int(_side_view.get_slice(":", 1)))
-		return
 	if _side_view == "prison":
 		_prison_view()
-		return
-	if _side_view == "oath":
-		_oath_view()
 		return
 	if _selected_ruin != "" and _t.cleared_ruins.has(_selected_ruin):
 		_selected_ruin = ""  # 뒤지기가 끝나 치워진 폐허는 창을 닫음
@@ -4261,10 +4199,7 @@ func _select_person(key: String) -> void:
 		_side_view = ("hunter:" if key.begins_with("h:") else "sup:") + key.substr(2)
 		_refresh()
 		return
-	if key.begins_with("k:"):  # 목욕하러 가는 혈족 → 큰 창 관리인 탭 (혈족 기분, C-014)
-		_open_people("sup", key.substr(2))
-		return
-	_side_view = ("resident:" if key.begins_with("p:") else "ghoul:") + key.get_slice(":", 1)
+	_side_view = "resident:" + key.get_slice(":", 1)
 	_refresh()
 
 
@@ -4744,21 +4679,6 @@ func _grid_label(grid: GridContainer, text: String, color: Color = CozyTheme.INK
 	grid.add_child(l)
 
 
-func _ghoul_view(id: int) -> void:
-	var g: Dictionary = {}
-	for one in _t.book.ghouls:
-		if one.id == id:
-			g = one
-	if g.is_empty():
-		_side_label("이 구울은 이제 없어요.", 14)
-		_back_to("residents")
-		return
-	_side_label(g.name, 20)
-	_side_label("구울 · 예전: %s\n말없이 일만 해요. 건축 · 채집 1명. 해 질 녘 피 %d을 먹어요.\n%s" % [g.former, _t.rules.meal_ghoul,
-		"배부름" if g.fed else "굶은 지 %d일 (%d일이면 날뜀)" % [g.hungry_days, _t.rules.ghoul_rampage_days]], 13)
-	_back_to("residents")
-
-
 func _back_to(view: String) -> void:
 	var back := Button.new()
 	back.text = "◂ 목록으로"
@@ -4836,54 +4756,6 @@ func _prisoner_tip(action: String, p: Dictionary) -> String:
 		"execute":
 			return "피 +%d, 저울 −%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.scale_execute, r.faith_execute_loyalty]
 	return ""
-
-
-## 피의 서약 (thralls.md, C-022 꺼 둠): 서약의 밤 새벽, 구울 최대 3명 또는 혈족 1명
-func _oath_view() -> void:
-	var castle: CastleLogic = _t.castle
-	_side_label("피의 서약", 20)
-	_side_label("서약의 밤 새벽에 한 번: 구울(피 %d, 최대 %d명) 또는 혈족 1명(피 %d). 구울 %d/%d명" % [_t.rules.ghoul_cost, _t.rules.oath_ghoul_max,
-		_t.rules.kin_cost, _t.book.ghouls.size(), castle.ghoul_cap()], 12)
-	if _last_result != "":
-		_side_label(_last_result, 13)
-	_side_label("구울로 만들기", 16)
-	var reason: String = castle.ghoul_block_reason()
-	if reason != "":
-		_side_label("못 함: " + reason, 12)
-	for c in castle.ghoul_candidates(_oath_all):
-		var button := Button.new()
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "%s (%s)" % [c.name, c.note]
-		button.disabled = reason != "" or _day_done
-		var kind: String = c.kind
-		var id: int = c.id
-		button.pressed.connect(func() -> void:
-			_last_result = castle.make_ghoul(kind, id)
-			_refresh())
-		_side.add_child(button)
-	var all := Button.new()
-	all.text = "후보만 보기" if _oath_all else "직접 고르기 (영지민 전부)"
-	all.pressed.connect(func() -> void:
-		_oath_all = not _oath_all
-		_refresh())
-	_side.add_child(all)
-	_side_label("혈족으로 만들기 (동료, %d/%d명)" % [_run.kin.size(), _t.stage], 16)
-	for unit_id: String in _t.companions:
-		if not Units.exists(unit_id):  # 혈족은 이름 있는 동료만 (무작위 감독 제외, C-099)
-			continue
-		var unit: UnitData = Units.of(unit_id)
-		var why: String = _run.kin_block_reason(unit_id)
-		var forced: bool = why.begins_with("충성") and _run.kin_block_reason(unit_id, true) == ""
-		var button := Button.new()
-		button.text = "%s (충성 %d)%s" % [unit.display_name, int(_t.companions[unit_id].get("loyalty", 50)),
-			" — 억지로 (피 %d)" % _t.rules.kin_forced_cost if forced else (" (%s)" % why if why != "" else "")]
-		button.tooltip_text = "전투 HP +20%%, 공격 +15%%, 흡혈. 영지 적성 한 단계 ↓. 다음 밤 영주 최대 HP −%d%%.\n다른 인간 동료 충성 −5 (신앙형 −15, 두려움형 +5)" % _t.rules.kin_hp_pct
-		button.disabled = (why != "" and not forced) or _day_done
-		button.pressed.connect(func() -> void:
-			_last_result = _run.make_kin(unit_id, forced)
-			_refresh())
-		_side.add_child(button)
-	_back_to_castle()
 
 
 ## 병원 사혈 정책 (residents.md 5장)
@@ -5242,18 +5114,7 @@ func _build_ui() -> void:
 	_portal_box.custom_minimum_size = Vector2(400, 0)
 	_portal_box.z_index = 20
 	_portal_box.visible = false
-	_sun_edge = Control.new()  # 햇빛 받는 동안 화면 가장자리 노랑 (C-017)
-	_sun_edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sun_edge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_sun_edge.draw.connect(_draw_sun_edge)
-	_ui_root.add_child(_sun_edge)
 	_ui_root.add_child(_portal_box)
-	_witch = WitchPanel.new(_run)
-	_witch.logged.connect(func(text: String) -> void:
-		if text != "":
-			_log(text)
-			_hud.refresh())
-	_ui_root.add_child(_witch)
 	_manager = ResidentManager.new(self)  # 영지민 관리창 (C-107): 가운데 큰 창
 	_ui_root.add_child(_manager)
 	# 건물 툴팁 (C-011): 맨 위, 마우스를 막지 않음
@@ -5298,97 +5159,10 @@ func _set_pref(key: String, value: bool) -> void:
 # ── 영주 걷기 · 낮 햇빛 · 영지 사건 전투 (C-017) ─────────
 ## 웹으로 치면: 매 프레임(_process) 키 상태를 읽어 "다음 칸" 하나를 정하고, 그 칸까지는 CSS transition처럼 그림만 보간.
 
-var _lord_from: Vector2i = Vector2i.ZERO
-var _lord_step_now: float = 0.18
-var _lord_goal_kind: String = ""
 
 
 func _ui_blocking() -> bool:
-	return _modal_up() or _report_box.visible or _witch.visible or _game_over
-
-
-func _walk_lord(delta: float) -> void:
-	if _lord_dir != Vector2i.ZERO:
-		_lord_t += delta / maxf(_lord_step_now, 0.01)
-		var from: Vector2 = Vector2(_lord_from) + Vector2(0.5, 0.5)
-		var to: Vector2 = from + Vector2(_lord_dir)
-		if _lord_t < 1.0:
-			_lord_draw = from.lerp(to, _lord_t)
-			return
-		_lord_draw = to
-		_t.lord_cell = _lord_from + _lord_dir
-		_lord_dir = Vector2i.ZERO
-		_on_lord_step()
-		if _ui_blocking():
-			return
-	if _ui_blocking():
-		return
-	var key := Vector2i(int(Input.is_action_pressed("move_right")) - int(Input.is_action_pressed("move_left")),
-		int(Input.is_action_pressed("move_down")) - int(Input.is_action_pressed("move_up")))
-	var next: Vector2i = Vector2i(-1, -1)
-	var here: Vector2i = _t.lord_at()
-	if key != Vector2i.ZERO:
-		_lord_path.clear()
-		_lord_goal_kind = ""
-		var lw: Callable = _t.logistics.lord_walkable
-		for d: Vector2i in [key, Vector2i(key.x, 0), Vector2i(0, key.y)]:  # 대각선이 막히면 한 축으로 미끄러짐
-			if d != Vector2i.ZERO and lw.call(here + d) and (d.x == 0 or d.y == 0 or (lw.call(here + Vector2i(d.x, 0)) and lw.call(here + Vector2i(0, d.y)))):
-				next = here + d
-				break
-		if next.x < 0 and _t.is_swamp_cell(here + key) and not _t.swamp_open():
-			_prompt.text = "짙은 보라 안개 — 아직 길이 보이지 않는다. (%d일부터)" % _t.rules.witch_open_day
-	elif not _lord_path.is_empty():
-		next = _lord_path.pop_front()
-		if not _t.logistics.lord_walkable(next):  # 길이 막혔으면 (건물을 지었으면) 다시 찾기
-			var goal: Vector2i = _lord_path.back() if not _lord_path.is_empty() else next
-			_lord_path = _t.logistics.path_for_lord(here, goal)
-			next = _lord_path.pop_front() if not _lord_path.is_empty() else Vector2i(-1, -1)
-	if next.x < 0:
-		return
-	_lord_from = here
-	_lord_dir = next - here
-	_lord_t = 0.0
-	# 진흙 (C-018): 이 걸음은 1.5배 느림
-	_lord_step_now = _lord_step_seconds * (Logistics.MUD_SLOW if _t.map.tile(next) == "U" or _t.map.tile(here) == "U" else 1.0)
-	_look_free = false  # 움직이면 카메라가 다시 영주를 따라감
-
-
-## 한 칸 닿음: 사건 자리면 전투 준비, 길 끝이면 도착
-func _on_lord_step() -> void:
-	var event_cell: Vector2i = _t.battle_event_cell()
-	if event_cell.x >= 0 and not _day_done and absi(_t.lord_cell.x - event_cell.x) <= 1 and absi(_t.lord_cell.y - event_cell.y) <= 1:
-		_lord_path.clear()
-		_lord_goal_kind = ""
-		_show_battle_picker()
-		return
-	if _lord_path.is_empty():
-		_on_lord_arrived()
-
-
-func _on_lord_arrived() -> void:
-	var kind: String = _lord_goal_kind
-	_lord_goal_kind = ""
-	if kind == "" and _t.lord_cell == _t.logistics.door(Logistics.CASTLE):
-		kind = "castle"
-	elif kind == "" and _t.lord_cell == _t.logistics.portal_door():
-		kind = "portal"
-	elif kind == "" and _t.lord_cell == _t.map.witch_door():
-		kind = "witch"
-	match kind:
-		"castle":
-			_select_castle()
-		"portal":
-			_show_portal()
-		"witch":
-			if _t.near_witch(_t.lord_cell):
-				_open_witch()
-
-
-## 마녀의 집 문 앞 (C-018): 마녀 창 (떠 있는 동안 시계 멈춤)
-func _open_witch() -> void:
-	_lord_path.clear()
-	_hud.close_popup()
-	_witch.open()
+	return _modal_up() or _report_box.visible
 
 
 ## 가운데 창 (포탈 창과 같은 틀, 떠 있는 동안 시계 멈춤): 제목 + 내용 상자
@@ -5483,82 +5257,3 @@ func _show_overflow() -> void:
 	box.add_child(ok)
 
 
-## 사건 자리에 닿음: 데려갈 동료 고르기 (영주 + 최대 4명). 낮엔 혈족 못 나옴, 부상이면 못 나옴
-func _show_battle_picker() -> void:
-	var e: Dictionary = _t.battle_event
-	var foes: PackedStringArray = []
-	for id: String in e.enemies:
-		var data: UnitData = load("res://data/enemies/%s.tres" % id)
-		foes.append(data.display_name if data != null else id)
-	var box: VBoxContainer = _open_modal("⚔ %s" % e.text)
-	var info := Label.new()
-	info.text = "적: %s (Lv %d) · 영주 HP %d%% (이어짐) · 기한 %s" % [", ".join(foes), int(e.level), roundi(_run.lord_hp_ratio() * 100), _t._clock(int(e.deadline))]
-	info.add_theme_font_size_override("font_size", 13)
-	info.add_theme_color_override("font_color", CozyTheme.INK2)
-	box.add_child(info)
-	var hint := Label.new()
-	hint.text = "데려갈 동료 (최대 %d명, 전투 피로 +%d)" % [_t.rules.battle_party_max, _t.rules.fatigue_battle]
-	box.add_child(hint)
-	var picked: Array[String] = []
-	var checks: Array[CheckBox] = []
-	for choice: Dictionary in _run.territory_battle_choices(not _day_done):
-		var check := CheckBox.new()
-		var reason: String = String(choice.reason)
-		check.text = String(choice.name) + ("  (%s)" % reason if reason != "" else "")
-		check.disabled = reason != ""
-		check.set_meta("id", String(choice.id))
-		checks.append(check)
-		box.add_child(check)
-	var limit := func() -> void:
-		var on: int = checks.filter(func(c: CheckBox) -> bool: return c.button_pressed).size()
-		for c in checks:
-			if not c.button_pressed and not c.text.ends_with(")"):
-				c.disabled = on >= _t.rules.battle_party_max
-	for c in checks:
-		c.toggled.connect(func(_on: bool) -> void: limit.call())
-	# 처음엔 나올 수 있는 동료를 앞에서부터 채워 둠
-	for c in checks:
-		if not c.disabled and picked.size() < _t.rules.battle_party_max:
-			c.button_pressed = true
-			picked.append(String(c.get_meta("id")))
-	limit.call()
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 24)
-	box.add_child(row)
-	var go := Button.new()
-	go.text = "싸운다 ⚔"
-	go.pressed.connect(func() -> void:
-		var ids: Array = []
-		for c in checks:
-			if c.button_pressed:
-				ids.append(String(c.get_meta("id")))
-		_start_territory_battle(ids))
-	row.add_child(go)
-	var back := Button.new()
-	back.text = "나중에"
-	back.pressed.connect(func() -> void: _portal_box.visible = false)
-	row.add_child(back)
-
-
-## 전투 화면으로 (낮 시계는 이 화면이 없는 동안 멈춤 — _t.minute 그대로)
-func _start_territory_battle(party_ids: Array) -> void:
-	_portal_box.visible = false
-	GameState.field_encounter = _run.make_territory_encounter(party_ids)
-	GameState.territory_battle = true
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
-
-
-## 화면 가장자리 노랑 (햇빛 받는 중)
-func _draw_sun_edge() -> void:
-	if not _lord_burning:
-		return
-	var s: Vector2 = _sun_edge.size
-	var a: float = 0.22 + 0.08 * sin(Time.get_ticks_msec() / 300.0)
-	for i in 6:
-		var w: float = 6.0 + i * 6.0
-		var c := Color(1.0, 0.8, 0.2, a * (1.0 - i / 6.0) * 0.5)
-		_sun_edge.draw_rect(Rect2(Vector2.ZERO, Vector2(s.x, w)), c)
-		_sun_edge.draw_rect(Rect2(Vector2(0, s.y - w), Vector2(s.x, w)), c)
-		_sun_edge.draw_rect(Rect2(Vector2.ZERO, Vector2(w, s.y)), c)
-		_sun_edge.draw_rect(Rect2(Vector2(s.x - w, 0), Vector2(w, s.y)), c)

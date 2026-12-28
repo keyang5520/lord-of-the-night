@@ -105,7 +105,7 @@ func _win() -> void:
 		_fight(night, String(SITE[named]))
 		var encounter: EncounterData = run.night_encounter(asks[0])
 		_check(encounter.dark_kind == "rescue" and encounter.beats != null and String(encounter.party[-1].id) == RunState.RESCUE_GUEST_ID, "%s: 구출 전투 · 손님으로 갇힌 동료" % named)
-		night.resolve_battle(BattleOutcome.Result.VICTORY)
+		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		_check(run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == SKILL[named]) and run.gear_rack.exclusives.get(named, "") == "core" and run.rescue_log.oath_scenes.is_empty(), "%s: 스킬 · 전용 재료 한 번 · 서약 장면은 다시 안 보임" % named)
 		run.rescue_log.on_rescued("oath:" + named)
 		_check(run.hunter_list.size() == 3, "%s: 두 번 불러도 한 명" % named)
@@ -186,7 +186,7 @@ func _together() -> void:
 			var pin: Dictionary = night.pins[at]
 			if night.is_battle_pin(pin) and int(night.route(night.site, at).get("minutes", 0)) > 0 \
 					and night.minutes + int(night.route(night.site, at).minutes) + 60 + int(night.route(at, "castle").minutes) <= night.night_length:
-				fights.append(night.danger(pin))
+				fights.append(night.fight.danger(pin))
 		fights.sort()
 		_check(fights.filter(func(d: int) -> bool: return d <= 2).size() >= 2, "%s: 이 밤에 더 갈 수 있는 싸움 %d곳 (쉬운 순 해골 %s)" % [named, fights.size(), fights.slice(0, 12)])
 		var next: EncounterData = run.make_field_encounter(["wolf"], 1, 0)
@@ -209,7 +209,7 @@ func _lose() -> void:
 	var night: NightMapLogic = _night(run)
 	night.recruited.connect(run.rescue_log.on_rescued)
 	_fight(night, "e_t4")
-	night.resolve_battle(BattleOutcome.Result.DEFEAT)
+	night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 	_check(night.returned and not night.routed and run.hunter_list.size() == 2, "물러나고 그 밤 끝 (전리품 · 의심은 그대로)")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
 	_check(_here(loaded) == ["h_kas"] and String(loaded.pin_at("e_t4").get("oath_rescue", "")) == "h_kas", "밤을 저장하고 불러와도 자리가 남음")
@@ -228,17 +228,17 @@ func _hurt() -> void:
 	var pin: Dictionary = night.pin_at("e_t4")
 	_check(run.party_weakest() == 1.0 and night.party_weakest == 1.0, "모두 멀쩡하면 가장 낮은 HP 비율 1")
 	night.party_power = 99999.0
-	_check(night.danger(pin) == power.rescue_skulls and not night.warns(pin) and not night.can_instant(pin), "아주 강해도 구출은 해골 %d (0은 안 됨)" % power.rescue_skulls)
+	_check(night.fight.danger(pin) == power.rescue_skulls and not night.warns(pin) and not night.can_instant(pin), "아주 강해도 구출은 해골 %d (0은 안 됨)" % power.rescue_skulls)
 	var who: String = run.hunter_party_ids()[0]
 	var full: int = run.unit_view(who).max_hp
 	run.hp[who] = ceili(full * power.rescue_weak_hp)
 	night.party_weakest = run.party_weakest()
-	_check(night.danger(pin) == power.rescue_skulls, "동료 HP %d%%: 아직 안 물음" % roundi(power.rescue_weak_hp * 100.0))
+	_check(night.fight.danger(pin) == power.rescue_skulls, "동료 HP %d%%: 아직 안 물음" % roundi(power.rescue_weak_hp * 100.0))
 	run.hp[who] = maxi(floori(full * power.rescue_weak_hp) - 1, 1)
 	night.party_weakest = run.party_weakest()
-	_check(night.danger(pin) == NightMapLogic.DANGER_LEVEL and night.warns(pin), "동료 HP가 그 아래: 위험 · 싸우기 전에 물음")
+	_check(night.fight.danger(pin) == NightMapLogic.DANGER_LEVEL and night.warns(pin), "동료 HP가 그 아래: 위험 · 싸우기 전에 물음")
 	var other: Dictionary = {"kind": "beast", "site": "e_t3", "battles": ["wolf"], "index": 0, "level": 1}
-	_check(night.danger(other) == 0, "다른 전투의 해골은 그대로")
+	_check(night.fight.danger(other) == 0, "다른 전투의 해골은 그대로")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
 	_check(loaded.warns(loaded.pin_at("e_t4")), "밤을 저장하고 불러와도 위험")
 	run.hp.erase(who)
@@ -342,7 +342,6 @@ func _early_exp() -> void:
 		for u: BattleUnit in fight.units:
 			if u.team == BattleUnit.Team.ENEMY:
 				u.hp = 0
-				u.leave_field()
 		fight.step()
 		got.append(fight.get_reward_exp())
 	_check(int(got[0]) > 0 and got.all(func(n: int) -> bool: return n == int(got[0])), "같은 적 · 같은 레벨이면 1 · 5 · 9 · 12일 밤 경험치가 같음 %s" % [got])

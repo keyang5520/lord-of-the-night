@@ -55,10 +55,6 @@ func upgraded_for(lv: int) -> SkillData:
 	return self
 
 
-func deals_damage() -> bool:
-	return power > 0.0
-
-
 ## 이 종류의 효과 부품. 없으면 null
 func get_effect(kind_of: BattleTypes.Effect) -> SkillEffect:
 	for e in effects:

@@ -233,7 +233,7 @@ func _test_story_flow() -> void:
 	if at == "":
 		return
 	var pin: Dictionary = night.pins[at]
-	_check(String(pin.title).contains("사연") and not night.can_instant(pin) and night.pin_enemies(pin).size() == 5, "핀: 「%s」 · 즉결 잠김 · 거미 5" % String(pin.title))
+	_check(String(pin.title).contains("사연") and not night.can_instant(pin) and night.fight.pin_enemies(pin).size() == 5, "핀: 「%s」 · 즉결 잠김 · 거미 5" % String(pin.title))
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.site = at
@@ -248,7 +248,7 @@ func _test_story_flow() -> void:
 	# 이김 → 새벽 승급
 	var got: Array[String] = []
 	night.recruited.connect(func(id: String) -> void: got.append(id))
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(got == (["story:st_brann_1"] as Array[String]), "이기면 밤 지도가 사연 승리를 알림")
 	run.rescue_log.on_rescued("story:st_brann_1")
 	_check(run.stories.status("st_brann_1") == StoryQuests.PROMOTE and run.stories.choice_pending() == "", "★2 사연은 선택 없이 새벽 승급 대기")

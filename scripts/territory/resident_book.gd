@@ -6,7 +6,7 @@ extends RefCounted
 ##   job_pref(앉은 칸의 일 = 건물이 정함 (C-052): "build" 건축공 · "gather" 채집 · "food" 식량 · "cook" 요리 · "tax" 세금 · "owner" 주인 · "" 노는 영지민), work_pref(앉을 칸 건물 uid),
 ##   job(오늘 실제로 하는 일: job_pref 또는 "idle"), work(앉은 칸 건물 uid), gender("m"·"f"), satiety, fatigue(피로도 0~100, 높을수록 나쁨), down(쓰러져 자는 중), late_day(그날 오전 일 못 함), blood_vol, health, loyalty, memories: [{key, text, value, days}],
 ##   traits: [2], skills: {솜씨 id: 별}, family/friends/rivals: [id], taste, donate(""·"exclude"·"priority"), donations,
-##   donated_today, low_days, log: [문장], petition_day, rest_until, ghoul_candidate}
+##   donated_today, low_days, log: [문장], petition_day, rest_until}
 ## 영지 행복 = 영지민 기분 평균, 영지 공포 = 영지민 공포 평균 (구울·포로 제외, residents.md 2장).
 
 const TABLE_PATH: String = "res://data/territory/residents.tres"
@@ -28,7 +28,7 @@ const SKILL_FOR: Dictionary = {"canteen": "cook", "smithy": "smith", "quarry": "
 	"mill": "farm", "smokehouse": "cook", "fishing_hut": "farm", "tax_office": "int", "mana_grinder": "smith", "alchemy_lab": "int"}  # C-112
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 사혈을 받음", "worship_donated": "사혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 사혈을 너무 자주 받음",
-	"family_ghoul": "가족이 구울이 됨", "family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
+	"family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
 	"petition_no": "청원이 거절됨", "stubborn_no": "청원이 거절됨 (고집쟁이)", "dismissed": "알현에서 돌려보내짐", "praised": "영주의 칭찬",
 	"fight": "다툼", "prisoner_start": "갇혀 있던 기억", "todo": "세바스의 배려", "slave_start": "노예로 팔려 옴",
 	"dwarf_soup": "\"수프는 수프다\"", "execution_seen": "처형을 봄", "slept_rough": "바닥에서 잠",
@@ -47,8 +47,6 @@ var people: Array[Dictionary] = []
 ## attitude_now 캐시 (저장 안 함): 게임 분 도장 → {id: 태도}
 var _attitude_stamp: int = -1
 var _attitude_cache: Dictionary = {}
-## 구울: [{id, name, former, hungry_days, fed}] (thralls.md 4장)
-var ghouls: Array[Dictionary] = []
 var next_id: int = 1
 ## 사혈 정책 (병원 패널): light · normal · squeeze
 var policy: String = "normal"
@@ -101,7 +99,7 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 		"home": 0, "home_pref": 0, "job": "idle", "work": 0, "job_pref": String(special.get("job", "build")) if _rules().auto_jobs else "", "work_pref": 0, "shift": "day", "satiety": _rules().new_arrival_satiety, "fatigue": 0, "blood_vol": 100, "health": 100,
 		"loyalty": 30, "memories": [], "traits": [], "skills": {}, "family": [], "friends": [], "rivals": [], "spouse": 0,
 		"taste": _pick_weighted(_rules().taste_weights), "donate": "", "donations": 0, "donated_today": false, "low_days": 0,
-		"log": [], "petition_day": -99, "rest_until": -1, "ghoul_candidate": false}
+		"log": [], "petition_day": -99, "rest_until": -1}
 	next_id += 1
 	p.years = int(special.years) if special.has("years") else years_for(int(p.id), String(p.gender))  # 숫자 나이 (C-307): 정해진 인물은 늘 같은 값, 나머지는 그림에 맞는 범위에서 번호로 고정
 	p.age = table.age_band(int(p.years))
@@ -888,24 +886,6 @@ func unseat_last(uid: int) -> Dictionary:
 	return p
 
 
-## 건축 「+」: 쉬는 사람(일 없음 · 칸 없음) 한 명을 빈 건축소 칸으로. 빈 칸이 없거나 사람이 없으면 false
-func add_builder() -> bool:
-	for b in _terr().buildings:
-		if b.id == "carpenter" and b.days_left == 0 and free_seats(b) > 0:
-			return seat_best(b)
-	return false
-
-
-## 건축 「−」: 마지막 건축공을 일 없음으로. 없으면 false
-func remove_builder() -> bool:
-	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return p.job == "build")  # 칸에 앉은 건축공부터
-	if list.is_empty():
-		list = people.filter(func(p: Dictionary) -> bool: return p.job_pref == "build")
-	if list.is_empty():
-		return false
-	return set_job(list[-1], "")
-
-
 ## 놀고 있는 이유 (screens.md ⑧-1 「일 현황」): "rest" 쉬는 중 (피로 · 빈혈 · 쉬기) · "none" 일 없음 · "no_seat" 칸 없음 · "" 일하는 중
 func idle_reason(p: Dictionary) -> String:
 	if p.job != "idle":
@@ -1230,8 +1210,6 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": data.aura_text, "value": data.aura_mood + roundi(t.level_bonus(String(src.id)))})
 	if t.level_bonus("well") > 0.0:  # 우물 2 · 3레벨 (C-191)
 		list.append({"text": "맑은 물", "value": roundi(t.level_bonus("well"))})
-	if t.smells_swamp(home):  # 보라 늪 가장자리 (C-018)
-		list.append({"text": "늪 냄새", "value": r.swamp_smell_mood})
 	return list
 
 
@@ -1752,42 +1730,14 @@ func place_text_short(p: Dictionary) -> String:
 	return _terr().home_name(b) if not b.is_empty() else "노숙"
 
 
-# ── 구울 (thralls.md 4장) ─────────────────────────────
-
-## 오늘 일할 수 있는 구울 수 (굶은 구울은 쉼)
-func working_ghouls() -> int:
-	return ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()
-
-
-func add_ghoul(name: String, former: String) -> Dictionary:
-	var g: Dictionary = {"id": next_id, "name": name, "former": former, "hungry_days": 0, "fed": true}
-	next_id += 1
-	ghouls.append(g)
-	return g
-
-
-## 구울 식사 결과 (해 질 녘). fed_count명만 먹음 → 나머지 굶주림, 3일이면 날뜀
-func feed_ghouls(fed_count: int, report: Array[String]) -> void:
-	var r: TerritoryRules = _rules()
-	for i in ghouls.size():
-		var g: Dictionary = ghouls[i]
-		g.fed = i < fed_count
-		g.hungry_days = 0 if g.fed else g.hungry_days + 1
-	for g in ghouls.duplicate():
-		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0 and not g.get("rampage", false):  # 구울 우리가 있으면 안 날뜀 (C-011)
-			g.rampage = true  # 다음 날 낮 전투 사건 「날뛰는 구울」 (C-017): 영주가 가서 말려야 함
-			report.append("굶주린 구울 %s의 눈이 뒤집혔습니다. 내일 낮에 날뛸 겁니다." % g.name)
-
-
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"people": people.duplicate(true), "ghouls": ghouls.duplicate(true), "next_id": next_id, "policy": policy}
+	return {"people": people.duplicate(true), "next_id": next_id, "policy": policy}
 
 
 func load_dict(d: Dictionary) -> void:
 	people.clear()
-	ghouls.clear()
 	next_id = int(d.get("next_id", 1))
 	policy = String(d.get("policy", "normal"))
 	for raw: Dictionary in d.get("people", []):
@@ -1803,9 +1753,6 @@ func load_dict(d: Dictionary) -> void:
 		p.erase("_old_spouse")
 	for raw: Dictionary in d.get("children", []):  # C-062 전 저장: 아이는 바로 어른 영지민으로
 		people.append(_adult_from_child(raw))
-	for raw: Dictionary in d.get("ghouls", []):
-		ghouls.append({"id": int(raw.id), "name": String(raw.name), "former": String(raw.get("former", "")), "hungry_days": int(raw.get("hungry_days", 0)),
-			"fed": bool(raw.get("fed", true))})
 
 
 ## 옛 저장의 아이 → 어른 영지민 (솜씨는 부모 중 하나를 닮음 ★1, 집 · 일은 아직 없음, C-062)
@@ -1889,7 +1836,6 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 		memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})
 	p.memories = memories
 	p.donated_today = bool(p.get("donated_today", false))
-	p.ghoul_candidate = bool(p.get("ghoul_candidate", false))
 	p.shift = String(p.get("shift", "day"))
 	p.favorite = String(p.get("favorite", "bread" if int(p.id) % 2 == 0 else "canteen"))  # C-059 전 저장: id로 반반
 	p.work_pref = int(p.get("work_pref", 0))
@@ -2073,12 +2019,6 @@ func average_fatigue() -> int:
 	return roundi(float(total) / people.size())
 
 
-## 밤에 짓는 사람 수 (밤·연속 근무 건축공 + 배부른 구울)
-func night_workers() -> int:
-	var count: int = builders("night").size()
-	return count + ghouls.filter(func(g: Dictionary) -> bool: return g.fed).size()
-
-
 ## 밤의 미사 (핏빛 예배당, C-011): 숭배자가 아닌 영지민 n명(신자 빼고)이 숭배자로 (공포 → 충성은 통치 저울 +5, C-157). 바뀐 이름들
 func chapel_mass(n: int) -> Array[String]:
 	var names: Array[String] = []
@@ -2088,3 +2028,11 @@ func chapel_mass(n: int) -> Array[String]:
 		p.traits.append("worshipper")
 		names.append(p.name)
 	return names
+
+
+## 건축 「+」: 쉬는 사람(일 없음 · 칸 없음) 한 명을 빈 건축소 칸으로. 빈 칸이 없거나 사람이 없으면 false
+func add_builder() -> bool:
+	for b in _terr().buildings:
+		if b.id == "carpenter" and b.days_left == 0 and free_seats(b) > 0:
+			return seat_best(b)
+	return false

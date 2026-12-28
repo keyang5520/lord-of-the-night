@@ -333,7 +333,7 @@ func _test_strong() -> void:
 	var site_mult: Array = rules.strong_site_mult.get("e_t5", [rules.strong_hp_mult, rules.strong_atk_mult])  # 자리마다 따로 정한 배율이 먼저
 	_check(rules.strong_site_mult.has("e_t5") and enc.stage == "east_boss_01" and is_equal_approx(enc.enemy_hp_mult, float(site_mult[0])) and is_equal_approx(enc.enemy_atk_mult, float(site_mult[1])), "무대 east_boss_01 · 그 자리의 강적 배율")
 	# 이기면 처치 기록 · 지면 물러남 (핀 그대로)
-	night.resolve_battle(BattleOutcome.Result.DEFEAT)
+	night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 	_check(night.returned and not night.routed and not night.pin_at("e_t5").is_empty() and not night.flags.has("slain:e_t5"), "지면 물러나고 그놈은 제자리에 (쫓겨 돌아옴의 전리품 벌은 없음 — 옛 규칙 그대로)")
 	var run2 := RunState.new(load("res://data/run/stage1_field.tres"))
 	run2.rng.seed = 5
@@ -345,7 +345,7 @@ func _test_strong() -> void:
 	night2.battle_requested.connect(func(_r: Dictionary) -> void: pass)
 	night2.site = "e_t5"
 	night2.act("fight")
-	night2.resolve_battle(BattleOutcome.Result.VICTORY)
+	night2.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(night2.flags.has("slain:e_t5"), "이기면 처치 깃발 slain:e_t5 (승급 조건 · 분노 · 길 열림이 보는 값)")
 	run2.end_night_map(night2)
 	_check(run2.field_flags.has("slain:e_t5"), "런의 밤 기록에 남음")
@@ -421,9 +421,9 @@ func _test_finale() -> void:
 	night.act("fight")
 	_check(not asks.is_empty() and String(asks[-1].get("dark_stage", "")) == "finale_1" and (asks[-1].get("dark_mult", []) as Array).size() == 2, "첫 판 요청: 무대 finale_1 · 결전 배율")
 	if not asks.is_empty():
-		night.resolve_battle(BattleOutcome.Result.VICTORY)
+		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		if asks.size() < 2:
 			night.act("fight")
 		_check(asks.size() >= 2 and String(asks[-1].get("dark_stage", "")) == "finale_2", "이기면 다음 판은 finale_2")
-		night.resolve_battle(BattleOutcome.Result.DEFEAT)
+		night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 		_check(night.finale_result == "lost" and night.returned and not night.routed, "지면 결전 패배 (2일 뒤 반격 규칙으로 이어짐 — 옛 규칙 그대로)")

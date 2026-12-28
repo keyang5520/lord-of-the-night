@@ -284,7 +284,6 @@ func _test_witness() -> void:
 	_check(not logic.is_lit(near.pos) and logic.snatch(near) and hp_before - near.hp == 60, "어둠에 들어선 목격자는 낚아챌 수 있음 · 받는 피해 +50% (60)")
 	logic.run_for(2.0)
 	_check(near.escaped and not near.is_active() and logic.witness_escaped == 1 and logic.get_suspicion() == 4, "무대 끝에 닿으면 빠져나감 (처치 아님) · 의심 +4")
-	_check(not logic.get_defeated_enemies().has(near) and logic.get_escaped_enemies().has(near), "빠져나간 적은 쓰러뜨린 적이 아님 (전리품 없음)")
 	logic.witness_escaped = 5
 	_check(logic.get_suspicion() == 8, "한 전투 최대 +8")
 	# 기절하면 멈춤 · 새벽빛만 있는 곳은 목격 판정 없음
@@ -657,7 +656,6 @@ func _test_rewards() -> void:
 	logic.gold_mult = 1.5
 	logic.blood_mult = 1.5
 	_check(logic.get_reward_gold() == 14 and logic.get_reward_blood() == 11, "방향 배율 (금화 · 피 ×1.5)도 같음")
-	_check(logic.get_escaped_enemies().size() == 1 and logic.get_looted_enemies().size() == 2 and logic.get_injured_companions().size() == 1, "밖이 읽는 목록: 빠져나감 1 · 전리품 2 · 부상 1")
 	# 영지 단계 표 (C-050)도 같은 함수
 	logic.blood_stage = 2
 	logic.blood_mult = 1.0

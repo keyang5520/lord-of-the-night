@@ -105,7 +105,7 @@ func edict_value(card_id: String) -> float:
 func edict_battle_values() -> Dictionary:
 	var run: RunState = _r()
 	var values: Dictionary = {}
-	for card_id: String in ["sharp_fangs", "dread_aura", "cold_gaze", "blood_cycle", "blood_pact", "night_march", "shadow_back"]:
+	for card_id: String in ["sharp_fangs", "dread_aura", "cold_gaze", "blood_cycle", "blood_pact"]:
 		if has_edict(card_id):
 			values[card_id] = edict_value(card_id)
 	if has_edict("undying_coffin") and not run.coffin_spent:
@@ -422,18 +422,6 @@ func unequip_edict(card_id: String) -> bool:
 	return true
 
 
-## 장착 칙령 자리 옮기기 (같은 쪽 안에서, 거울 칙령은 바로 왼쪽 칸을 복사): step −1 = 왼쪽
-func move_edict(card_id: String, step: int) -> bool:
-	var row: Array[String] = edict_set.cells(edict_set.side_of(card_id))
-	var index: int = row.find(card_id)
-	var to: int = index + step
-	if index < 0 or to < 0 or to >= row.size():
-		return false
-	row[index] = row[to]
-	row[to] = card_id
-	return true
-
-
 ## 장착 칙령을 side 쪽 칸 index로 (C-113 · C-297): 다른 칙령이 있으면 자리 바꿈, 빈 칸이면 맨 뒤 칸으로.
 ## 쪽을 넘는 것은 두 칙령이 모두 상대 쪽에 들어갈 수 있을 때만
 func place_edict(card_id: String, side: CardData.Slot, index: int) -> bool:
@@ -500,15 +488,6 @@ func use_decree(decree_id: String) -> String:
 	return "%s: %s" % [decree.name, decree.text]
 
 
-## 서랍에 든 포고 id
-func drawer_decrees() -> Array[String]:
-	var list: Array[String] = []
-	for entry: String in edict_set.drawer:
-		if EdictSet.is_decree(entry):
-			list.append(entry.trim_prefix(EdictSet.DECREE_PREFIX))
-	return list
-
-
 ## 칸이 차서 새 카드를 버림 (고르기는 쓴 것으로)
 func discard_edict() -> void:
 	_end_pick()
@@ -543,14 +522,11 @@ func _end_pick() -> void:
 	edict_offer.clear()
 
 
-## 보상으로 나올 수 있는 칙령: 40장 중 「+」까지 끝난 것 빼고 (가진 것은 「+」로 나옴)
+## 보상으로 나올 수 있는 칙령: 「+」까지 끝난 것 빼고 (가진 것은 「+」로 나옴)
 func _edict_pool() -> Array[CardData]:
 	var list: Array[CardData] = []
-	var off_cards: PackedStringArray = PackedStringArray()
-	if not NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205): 거기에만 걸린 칙령은 후보에서 빠짐 (데이터 · 가진 것은 그대로)
-		off_cards = (load("res://data/field/rules.tres") as FieldRules).map_ability_cards
 	for card in all_edicts():
-		if not edict_set.is_plus(card.id) and not off_cards.has(card.id):
+		if not edict_set.is_plus(card.id):
 			list.append(card)
 	return list
 
@@ -568,7 +544,7 @@ func _draw_spoils() -> PackedStringArray:
 	var edict_count: int = kinds.count("edict")
 	var drawn: PackedStringArray = _draw_edicts(edict_count)
 	var decrees: Array = run.plan.decrees.keys()
-	run._shuffle(decrees)
+	run.pins_maker._shuffle(decrees)
 	var out: PackedStringArray = []
 	var ci: int = 0
 	for kind: String in kinds:
@@ -829,6 +805,7 @@ func load_dict(d: Dictionary) -> void:
 	picks_left = int(d.get("picks_left", 0))
 	if d.has("edict_set"):
 		edict_set.load_dict(d.edict_set)
+		edict_set.keep_only(func(id: String) -> bool: return id.contains(":") or load_edict(id) != null)  # 데이터에서 없어진 칙령은 버림
 	else:  # 예전 저장: 장착한 것만
 		edict_set.legacy.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
 	edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x) if String(x).contains(":") or String(x) == "refine" else "edict:" + String(x)))

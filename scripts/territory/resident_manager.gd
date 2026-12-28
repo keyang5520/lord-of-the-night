@@ -57,7 +57,6 @@ var _head: HBoxContainer
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 var _multi: HBoxContainer
-var _ghouls: VBoxContainer
 var _detail: VBoxContainer
 
 
@@ -168,8 +167,6 @@ func _init(p_scene: Node) -> void:
 	_rows.name = "ResidentRows"
 	_rows.add_theme_constant_override("separation", 2)
 	list.add_child(_rows)
-	_ghouls = VBoxContainer.new()
-	list.add_child(_ghouls)
 	_multi = HBoxContainer.new()
 	_multi.name = "MultiBar"
 	_multi.add_theme_constant_override("separation", 8)
@@ -253,7 +250,7 @@ func refresh() -> void:
 		scene._lord_menu.refresh()
 	_fill_tabs()
 	if tab != "residents":
-		for box: Node in [_chips, _filter_row, _head, _rows, _ghouls, _multi, _detail]:
+		for box: Node in [_chips, _filter_row, _head, _rows, _multi, _detail]:
 			_clear(box)
 		_multi.visible = false
 		(tables[tab] as CompanionTable).fill()
@@ -283,7 +280,6 @@ func refresh() -> void:
 		none.text = "  맞는 영지민이 없어요."
 		none.add_theme_color_override("font_color", CozyTheme.INK2)
 		_rows.add_child(none)
-	_fill_ghouls()
 	_fill_multi()
 	_fill_detail(int(moods.get(pick, 0)))
 
@@ -790,26 +786,6 @@ func _state_icon(p: Dictionary) -> Control:
 
 
 # ── 아래: 구울 · 여러 명 고르기 ────────────────────────
-
-func _fill_ghouls() -> void:
-	_clear(_ghouls)
-	var book: ResidentBook = scene._t.book
-	if book.ghouls.is_empty():
-		return
-	var title := Label.new()
-	title.text = "구울 %d명 (건축 · 채집, 영지민 수에는 안 셈)" % book.ghouls.size()
-	title.add_theme_font_size_override("font_size", 13)
-	title.add_theme_color_override("font_color", CozyTheme.INK2)
-	_ghouls.add_child(title)
-	for g in book.ghouls:
-		var button := Button.new()
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text = "· %s%s" % [g.name, "" if g.fed else " (굶음 %d일)" % g.hungry_days]
-		button.icon = PixelArt.character("ghoul")
-		var gid: int = g.id
-		button.pressed.connect(func() -> void: scene._select_person("g:%d" % gid))
-		_ghouls.add_child(button)
-
 
 func _fill_multi() -> void:
 	_clear(_multi)

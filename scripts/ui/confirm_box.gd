@@ -7,8 +7,6 @@ extends CanvasLayer
 ##   ConfirmBox.ask("식당을 철거하시겠습니까?", ["나무 15를 돌려받습니다"], func(): ...)
 ## 떠 있는 동안 영지 시계는 멈춤 (territory_scene이 is_open()을 봄). 아래 화면 클릭 · 단축키는 막힘.
 
-const BG: Color = Color(0.1, 0.07, 0.14, 0.97)
-const BORDER: Color = Color(0.65, 0.4, 0.95)
 
 ## 지금 떠 있는 창 (없으면 null)
 static var current: ConfirmBox = null

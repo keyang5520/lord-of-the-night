@@ -572,14 +572,7 @@ func _sup_detail(id: String) -> void:
 	var place: Dictionary = t.assigned_building(id)
 	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
 	var hunger: int = t.companion_hunger_stage(id)
-	if bool(c.get("kin", false)):  # 혈족: 갈증 · 기분과 까닭 (C-014 · C-015)
-		m._detail_label(t.kin_thirst_tip(id), 13, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2).name = "DetailThirst"
-		var mood: int = t.kin_mood(id)
-		var reasons: PackedStringArray = []
-		for r in t.kin_mood_reasons(id):
-			reasons.append("· %s %+d" % [r.text, r.value])
-		m._detail_label("혈족 기분 %d (기본 %d)\n%s" % [mood, t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "· 특별한 일 없음"], 13, CozyTheme.INK).name = "DetailKinMood"
-	elif hunger > 0:
+	if hunger > 0:
 		m._detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)

@@ -384,7 +384,6 @@ func applicant_change(day: int) -> int:
 	return 0
 
 
-
 # ── 감찰 이야기 (C-136): 개간 신청 · 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 ──
 
 ## 에버른 가 공부 3장 (3~6일, 하루 한 번): 정답 · 보기 · 틀렸을 때 · 맞혔을 때 · 7일 신분 확인 질문
@@ -418,11 +417,6 @@ func place_name() -> String:
 		return "잿불 마을" if ledger_told else "이름 없는 마을"  # C-150: 이름은 장부 대화 뒤에
 	var name: String = _terr().secret.estate_name
 	return name if name != "" else "잿불령"
-
-
-## 영주를 부르는 말 (할 일 상자 · 세바스): 「마을 주인」 → 등록 뒤 「영주」
-func lord_title() -> String:
-	return "영주" if registered() else "마을 주인"
 
 
 ## [에버른 가 공부]를 못 하는 이유 ("" = 됨): 3~6일 · 하루 한 번 · 다 외움

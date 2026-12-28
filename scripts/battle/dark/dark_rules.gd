@@ -13,16 +13,16 @@ extends Resource
 
 @export_group("스킬마다 다른 한 가지 (J-1)")
 ## 장막: 불이 꺼지는 순간 빛 속에 있던 적이 휘청이는 초 (강한 적은 빼고)
-@export var veil_startle: float = 1.0
+@export var veil_startle: float = 0.6
 ## 속삭임: 어둠에 닿으면 굳는 초 · 홀린 등이 남는 초 · 다음 낚아채기 배율
-@export var whisper_hold: float = 1.5
+@export var whisper_hold: float = 1.1
 @export var charm_seconds: float = 3.0
 @export var charm_mult: float = 1.5
 ## 올가미: 끌려온 적과 부딪힌 적이 휘청이는 초 · 부딪히는 거리
 @export var tether_stagger: float = 0.8
 @export var tether_bump: float = 55.0
 ## 피의 가호로 노림을 버티면: 때린 적이 기절하는 초
-@export var parry_stun: float = 2.0
+@export var parry_stun: float = 1.5
 ## 서약의 잔: 피를 내준 동료의 공격 +% · 초
 @export var oath_fury: int = 40
 @export var oath_fury_seconds: float = 6.0
@@ -183,7 +183,7 @@ extends Resource
 @export var early_power: Dictionary = {}
 ## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
 ## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
-@export var night_ease: Array = [[3, 0.75, 0.75], [4, 0.9, 1.6], [5, 0.95, 1.5], [6, 1.0, 1.1], [7, 1.0, 1.35], [99, 1.0, 1.35]]
+@export var night_ease: Array = [[3, 0.8, 0.9], [4, 0.95, 1.8], [5, 0.95, 1.6], [6, 1.0, 1.15], [7, 1.0, 1.55], [99, 1.0, 1.45]]
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
 @export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
@@ -217,8 +217,6 @@ extends Resource
 ## 반격 방어전 (C-119)만의 적 배율 [HP, 공격력]. 교단의 진격은 위의 crusade_* 값
 @export var counter_hp_mult: float = 1.0
 @export var counter_atk_mult: float = 1.0
-## 낮 사건 전투: 그 자리에서 챙기는 지닌 피 (창고에서, 있는 만큼)
-@export var day_carry: int = 5
 
 @export_group("서장 전투 4 (6-1, 전부 임시 값)")
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)

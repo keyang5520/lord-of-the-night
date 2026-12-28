@@ -477,9 +477,9 @@ func _nearest_hunt(night: NightMapLogic) -> String:
 	for id: String in night.pins:
 		var pin: Dictionary = night.pins[id]
 		if id == night.site or not night.is_battle_pin(pin) or String(pin.kind) in ["boss", "core"] or int(pin.get("index", 0)) > 0 \
-				or _tried.has("%d:%s" % [night.day, id]) or night.pin_level(pin) > _lord_level() + 1:
+				or _tried.has("%d:%s" % [night.day, id]) or night.fight.pin_level(pin) > _lord_level() + 1:
 			continue
-		var cost: int = _path(night, id).size() * 10 - night.pin_level(pin) * 4
+		var cost: int = _path(night, id).size() * 10 - night.fight.pin_level(pin) * 4
 		if cost < best_cost and _path(night, id).size() > 1:
 			best_cost = cost
 			best = id

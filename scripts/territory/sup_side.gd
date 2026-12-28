@@ -32,9 +32,7 @@ static func build(scene: Node, id: String) -> void:
 	side.add_child(_traits(info.traits))
 	# 배고픔 (큰 창 관리인 상세와 같은 조건 · 같은 글)
 	var hunger: int = t.companion_hunger_stage(id)
-	if bool(t.companions[id].get("kin", false)):
-		HunterSide._line(side, t.kin_thirst_tip(id), 13, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2, "SupHunger")
-	elif hunger > 0:
+	if hunger > 0:
 		HunterSide._line(side, "%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN, "SupHunger")
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 6)

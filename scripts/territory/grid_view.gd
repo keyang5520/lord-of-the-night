@@ -15,9 +15,6 @@ const OVERVIEW_COLORS: Dictionary = {".": Color(0.22, 0.52, 0.26), "F": Color(0.
 	"=": Color(0.6, 0.45, 0.25), "#": Color(0.05, 0.05, 0.08), "L": Color(0.42, 0.42, 0.46), "N": Color(0.04, 0.09, 0.08), "C": Color(0.55, 0.22, 0.62), "P": Color(0.8, 0.55, 1.0), "H": Color(0.5, 0.85, 0.3),
 	"M": Color(0.85, 0.3, 0.6), "I": Color(0.35, 0.6, 1.0),
 	"V": Color(0.36, 0.16, 0.43), "U": Color(0.5, 0.3, 0.55), "K": Color(0.55, 0.4, 0.3), "D": Color(0.8, 0.78, 0.85), "T": Color(0.45, 0.95, 0.4), "J": Color(0.3, 1.0, 0.35)}
-## 보라 늪 색 (C-018, B안 팔레트 안에서 보라만 튀게: #5b2a6e 계열 + 형광 초록)
-const SWAMP_WATER := Color(0.42, 0.2, 0.52)
-const SWAMP_MUD := Color(0.2, 0.13, 0.18)
 
 ## 늪 칸 하나 (지도 칸 그림 단계: 도형). 마녀의 집 칸은 진흙만 (집은 사람 층이 그림)
 ## 성벽 · 성문 한 칸 (도형, 옛 성벽 지도): 회색 돌 + 줄눈. 성문은 나무 문짝, 해 질 녘엔 문틈이 보라빛 (밤 사냥 출발)
@@ -41,41 +38,6 @@ func _wall_tile(gate: bool, rect: Rect2) -> void:
 	draw_line(Vector2(rect.position.x + s * 0.75, rect.position.y + s * 0.5), Vector2(rect.position.x + s * 0.75, rect.end.y), line, w)
 	draw_rect(rect, Color(0.22, 0.22, 0.25), false, w)
 
-func _swamp_tile(ch: String, cell: Vector2i, rect: Rect2) -> void:
-	var shade: float = 0.92 + 0.08 * float((cell.x * 7 + cell.y * 13) % 5) / 4.0
-	var mud: Color = SWAMP_MUD * shade
-	mud.a = 1.0
-	match ch:
-		"V":
-			var water: Color = SWAMP_WATER * shade
-			water.a = 1.0
-			draw_rect(rect, water)
-			draw_line(rect.position + rect.size * Vector2(0.15, 0.35 + 0.3 * ((cell.x + cell.y) % 2)), rect.position + rect.size * Vector2(0.55, 0.35 + 0.3 * ((cell.x + cell.y) % 2)), Color(0.7, 0.5, 0.85, 0.6), maxf(1.0, rect.size.x / 16.0))
-		"K":
-			draw_rect(rect, mud)
-			var plank := Color(0.45, 0.32, 0.22)
-			for i in 3:
-				var y: float = rect.position.y + rect.size.y * (0.18 + i * 0.3)
-				draw_rect(Rect2(rect.position.x + rect.size.x * 0.08, y, rect.size.x * 0.84, rect.size.y * 0.22), plank)
-		"D":
-			draw_rect(rect, mud)
-			var foot: Vector2 = rect.position + rect.size * Vector2(0.5, 0.95)
-			var w: float = maxf(1.5, rect.size.x / 8.0)
-			var bone := Color(0.85, 0.83, 0.88)
-			draw_line(foot, foot - Vector2(0, rect.size.y * 0.9), bone, w)
-			draw_line(foot - Vector2(0, rect.size.y * 0.55), foot + Vector2(rect.size.x * 0.3, -rect.size.y * 0.85), bone, w * 0.7)
-			draw_line(foot - Vector2(0, rect.size.y * 0.4), foot + Vector2(-rect.size.x * 0.3, -rect.size.y * 0.7), bone, w * 0.7)
-			draw_line(foot + Vector2(rect.size.x * 0.2, -rect.size.y * 0.75), foot + Vector2(rect.size.x * 0.2, -rect.size.y * 0.45), Color(0.4, 0.6, 0.35, 0.8), w * 0.5)  # 이끼 줄
-		"T":
-			draw_rect(rect, mud)
-			for i in 3:
-				var at: Vector2 = rect.position + rect.size * Vector2(0.25 + i * 0.25, 0.7 - (i % 2) * 0.2)
-				draw_line(at, at + Vector2(0, rect.size.y * 0.15), Color(0.85, 0.85, 0.75), maxf(1.0, rect.size.x / 16.0))
-				draw_circle(at, rect.size.x * 0.12, Color(0.6, 0.25, 0.75) if i != 1 else Color(0.45, 0.95, 0.4))
-		_:
-			draw_rect(rect, mud)
-			if (cell.x * 5 + cell.y) % 6 == 0:  # 발자국 같은 얼룩
-				draw_circle(rect.position + rect.size * 0.5, rect.size.x * 0.12, Color(0.2, 0.1, 0.22))
 ## 키보드·가장자리 이동 속도 (픽셀/초)
 const PAN_SPEED: float = 700.0
 ## 분지 밖에 깔 어두운 숲 칸 수 (가장자리 너머)
@@ -162,9 +124,6 @@ func _draw_research_badge(d: ResearchData, at: Vector2) -> void:
 func art_scale() -> float:
 	return zoom_px / MapGrid.ART_CELL
 
-func cell_center(cell: Vector2) -> Vector2:
-	return cell_to_screen(cell + Vector2(0.5, 0.5))
-
 ## 짓기 그림자 아래 비용 줄 (C-081): 「나무 6 · 돌 2」, 모자란 것만 빨강, 하나라도 모자라면 끝에 「· 예비로 놓기」
 func _draw_cost_line(t: TerritoryLogic, data: BuildingData, foot: Rect2) -> void:
 	var font: Font = ThemeDB.fallback_font
@@ -217,7 +176,6 @@ func fit_view() -> void:
 	if m.x > 40 or m.y > 40:
 		_fit_px = start_zoom()
 		zoom_px = _fit_px
-		scene._look_free = false  # 처음엔 영주가 가운데 (C-017)
 		set_origin(size / 2.0 - MapGrid.to_screen(scene._lord_draw, zoom_px))
 		return
 	var avail: Vector2 = size - Vector2(80, 190)
@@ -280,7 +238,6 @@ func set_origin(value: Vector2) -> void:
 
 ## 이 칸이 화면 가운데에 오게
 func focus_cell(cell: Vector2) -> void:
-	scene._look_free = true  # 경고·건물 찾기: 잠깐 그쪽을 봄 (영주가 움직이면 돌아옴, C-017)
 	origin = size / 2.0 - MapGrid.to_screen(cell, zoom_px)
 	_clamp()
 
@@ -298,7 +255,6 @@ func _gui_input(event: InputEvent) -> void:
 		if _drag_button != 0:
 			_drag_moved += motion.relative.length()
 			if _drag_moved > 5.0:
-				scene._look_free = true
 				pan(motion.relative)
 		var cell: Vector2i = screen_to_cell(motion.position)
 		var pick: Vector2i = demolish_pick(motion.position) if scene._mode == TerritoryScene.Mode.DEMOLISH else Vector2i(-1, -1)
@@ -667,9 +623,6 @@ func _draw() -> void:
 			var cell := Vector2i(x, y)
 			var rect := cell_rect(Vector2(cell))
 			var ch: String = t.base_ground(cell) if x >= 0 and y >= 0 and x < map_size.x and y < map_size.y else "#"
-			if TerritoryMapData.SWAMP.contains(ch):  # 보라 늪 (C-018, 도형)
-				_swamp_tile(ch, cell, rect)
-				continue
 			if ch == "L" or (ch == "P" and t.map.walled):  # 옛 성벽 지도 · 성문 (2026-12-11, 도형)
 				_wall_tile(ch == "P", rect)
 				continue
@@ -964,3 +917,7 @@ func _draw_storage_overlay(t: TerritoryLogic) -> void:
 			if tex != null:
 				draw_texture_rect(tex, Rect2(box.position.x + 3.0, y, 14.0, 14.0), false)
 			draw_string(font, Vector2(box.position.x + 20.0, y + 12.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lines[i][2])
+
+
+func cell_center(cell: Vector2) -> Vector2:
+	return cell_to_screen(cell + Vector2(0.5, 0.5))

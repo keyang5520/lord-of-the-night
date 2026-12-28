@@ -198,3 +198,9 @@ func load_dict(d: Dictionary) -> void:
 	for key: String in saved:
 		growth[key] = int(saved[key])
 	drawer_bought = int(d.get("drawer_bought", 0))
+
+
+## 조건에 맞는 것만 남김
+func keep_only(ok: Callable) -> void:
+	for list: Array[String] in [battle, home, drawer, plus, legacy]:
+		list.assign(list.filter(ok))

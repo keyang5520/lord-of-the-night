@@ -18,15 +18,15 @@ const KINDS: Dictionary = {
 }
 ## 칙령마다 하는 일이 보이는 그림 (assets/pixel/icons). 없으면 두루마리
 const EDICT_ICONS: Dictionary = {
-	"accomplice_village": "suspicion", "apprenticeship": "craft", "artisan_pride": "special", "bat_swarm": "bat_whistle",
-	"benevolent_lord": "black_rose", "blood_cycle": "blood", "blood_feast": "bloodlust_draught", "blood_hound": "bone",
+	"accomplice_village": "suspicion", "apprenticeship": "craft", "artisan_pride": "special", 
+	"benevolent_lord": "black_rose", "blood_cycle": "blood", "blood_feast": "bloodlust_draught", 
 	"blood_oath": "companion", "blood_pact": "thick_blood", "bonfire_festival": "ember_core", "busy_hands": "craft",
 	"cold_gaze": "suspicion", "dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold",
 	"guild_charter": "servants", "hungry_night": "food", "hunt_journal": "orders", "iron_curfew": "demolish",
 	"late_return": "fatigue", "legion_of_dread": "fear", "lord_of_thirst": "blood", "mirror_edict": "edict",
-	"night_atlas": "old_map_piece", "night_march": "dispatch", "night_workshop": "mana_lantern", "oath_of_loyalty": "royal_medal",
+	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "royal_medal",
 	"outside_dawn": "fatigue", "plant_banner": "royal_medal", "quiet_hand": "smoke_bomb", "sebas_wit": "menu",
-	"shadow_back": "companion", "shadow_lord": "fatigue", "sharp_fangs": "wolf_fang", "stone_roads": "stone",
+	"shadow_lord": "fatigue", "sharp_fangs": "wolf_fang", "stone_roads": "stone",
 	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "wide_storage": "material",
 }
 const KIND_ICONS: Dictionary = {"decree": "orders", "refine": "whetstone", "blueprint": "old_map_piece", "trinket": "accessory", "visitor": "companion", "skill": "special"}

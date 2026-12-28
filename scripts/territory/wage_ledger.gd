@@ -271,7 +271,7 @@ func paid_sups() -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var list: Array[String] = []
 	for id: String in t.companions:
-		if id != "lord" and not bool(t.companions[id].get("kin", false)):
+		if id != "lord":
 			list.append(id)
 	return list
 

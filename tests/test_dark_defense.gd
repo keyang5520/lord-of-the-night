@@ -15,7 +15,6 @@ func _init() -> void:
 	_run("방어 시설 다섯 + 함정 + 경비", _test_facilities)
 	_run("예비 칸", _test_reserves)
 	_run("런: 교단의 진격을 새 전투로 (시작 → 웨이브 → 결과)", _test_run_crusade)
-	_run("낮 사건 전투: 햇빛과 그늘 · 박쥐 장막 · 지닌 피 · 결과", _test_day)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
@@ -97,9 +96,7 @@ func _foes(logic: DarkBattleLogic) -> Array:
 
 func _test_data() -> void:
 	var yard: DarkStageData = DarkStageData.find("crusade_yard")
-	var day: DarkStageData = DarkStageData.find("day_yard")
 	_check(yard != null and yard.light_spots.is_empty() and yard.ally_spots[0].x < 300.0 and yard.enemy_spots[0].x > 700.0, "무대 crusade_yard: 고정 빛 없음 · 동료는 왼쪽 (영주 집 앞) · 적은 오른쪽 끝")
-	_check(day != null and day.flags.has("sun") and day.shade_spots.size() == 3, "무대 day_yard: 햇빛 + 그늘 셋")
 	var barrel: BuildingData = TerritoryLogic.building_data("torch_pillar")
 	_check(barrel != null and barrel.display_name == "빗물통" and TerritoryLogic.DEFENSE_IDS.get("torch_pillar", "") == "torch", "횃불 기둥 → 「빗물통」 (건물 id · 방어 시설 열쇠는 그대로)")
 
@@ -266,62 +263,3 @@ func _test_run_crusade() -> void:
 	_check((held == 3) == (run.act_over == ""), "셋 다 막아야 1막이 이어짐 (막은 웨이브 %d → %s)" % [held, "이어짐" if run.act_over == "" else "들킨 영주"])
 
 
-func _test_day() -> void:
-	var enc := EncounterData.new()
-	var party: Array[UnitData] = [_data("영주", 150, 20, {"is_lord": true}), _data("전사", 5000, 0, {"speed": 0.001})]
-	enc.party = party
-	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper"])
-	var foes: Array[UnitData] = [_man("도둑", 1000, {"speed": 0.001, "faction": "bandit"}), _man("망보는 도둑", 1000, {"speed": 0.001, "faction": "bandit"})]
-	enc.enemies = foes
-	enc.carried_blood = 5
-	enc.stage = "day_yard"
-	enc.dark_kind = "day_event"
-	enc.no_enrage = true
-	var logic := DarkBattleLogic.from_encounter(enc, null, _dark())
-	logic.rng.seed = 1
-	logic.start()
-	var shade: Vector2 = logic.stage.shade_spots[0]
-	_check(logic.is_lit(Vector2(700, 250)) and logic.is_lit(Vector2(100, 450)) and not logic.is_lit(shade) and not logic.is_lit(logic.stage.shade_spots[1]), "낮: 온 무대가 햇빛 · 그늘 안만 어둠")
-	var veil: SkillData = DarkLordAi.skill_of(logic, "dh_veil")
-	_check(logic.skill_block_reason(veil) != "" and not logic.use_skill(veil) and logic.is_lit(Vector2(700, 250)), "박쥐 장막이 안 통함 (끌 불이 없음)")
-	var a: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == E)[0]
-	var b: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == E)[1]
-	a.pos = Vector2(700, 250)
-	b.pos = Vector2(730, 280)
-	_check(logic.would_expose(a) and logic.witnesses_for(a).size() == 1, "햇빛 아래에서 낚아채면 드러남 · 같은 햇빛 아래의 사람 적이 봄")
-	a.pos = shade
-	_check(not logic.would_expose(a) and logic.witnesses_for(a).is_empty(), "그늘 안의 적은 안 드러나고 낚아챔")
-	logic.snatch(a)
-	_check(logic.carried_blood == 5 + 1 and is_equal_approx(logic.lord_exposed, 0.0), "그늘에서 낚아채면 지닌 피가 참")
-	# 런: 그 자리에서 지닌 피를 챙기고, 끝나면 돌려줌. 영주가 쓰러지면 나쁜 결과 (게임 오버 아님)
-	var run := RunState.new(load("res://data/run/stage1_field.tres"))
-	run.rng.seed = 6
-	run.start()
-	run.opening.skip()
-	run.prologue = false
-	run.territory.blood = 8
-	run.territory.battle_event = {"kind": "thief", "enemies": ["bandit"], "level": 1}
-	var day_enc: EncounterData = run.make_territory_encounter([])
-	_check(day_enc.dark_kind == "day_event" and day_enc.stage == "day_yard" and day_enc.no_enrage and day_enc.carried_blood == 5 and run.territory.blood == 3, "낮 사건 전투: 새 전투 · 낮 무대 · 창고에서 지닌 피 5를 챙김 (8 → 3)")
-	var day_logic: DarkBattleLogic = run.dark_battle(day_enc, 3)
-	day_logic.start()
-	day_logic.carried_blood = 2
-	day_logic.get_lord().hp = 0
-	day_logic.lord_down = true
-	day_logic._check_over()
-	var lines: Array[String] = run.finish_day_battle(day_logic)
-	_check(day_logic.get_result() == BattleOutcome.Result.DEFEAT and run.territory.blood == 5 and run.territory.battle_event.is_empty() and not lines.is_empty(), "영주 HP 0 = 사건의 나쁜 결과 (사건이 닫힘 · 남은 지닌 피 2는 창고로 · 게임 오버 아님)")
-	run.territory.blood = 2
-	run.territory.battle_event = {"kind": "thief", "enemies": ["bandit"], "level": 1}
-	var poor: EncounterData = run.make_territory_encounter([])
-	_check(poor.carried_blood == 2 and run.territory.blood == 0, "창고 피가 모자라면 있는 만큼만 (2)")
-	var win: DarkBattleLogic = run.dark_battle(poor, 3)
-	win.ai_policy = DarkTypes.Policy.CAREFUL
-	win.start()
-	for u in win.stage_units:
-		if u.team == E:
-			win._damage(u, 99999, null, {})
-	win._check_over()
-	var blood: int = run.territory.blood
-	var won: Array[String] = run.finish_day_battle(win)
-	_check(win.get_result() == BattleOutcome.Result.VICTORY and run.territory.battle_event.is_empty() and run.territory.blood >= blood + win.carried_blood, "이기면 사건 해결 · 전리품과 남은 지닌 피가 창고로 (%s)" % (won[0] if not won.is_empty() else ""))

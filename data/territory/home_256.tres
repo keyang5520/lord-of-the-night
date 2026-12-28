@@ -83,4 +83,3 @@ zones = Array[Dictionary]([{
 "y": 168
 }])
 legacy_offset = Vector2i(108, 108)
-swamp_radius = 12.0

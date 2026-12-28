@@ -1651,9 +1651,6 @@ func _show_result() -> void:
 	if GameState.hunters_battle and GameState.run != null:  # 성 앞 방어: 결과 → 새벽 (못 막으면 1막 끝 / 게임 오버 규칙은 런이)
 		_defense_result(box)
 		return
-	if GameState.territory_battle and GameState.run != null:  # 낮 사건 전투: 영지로 돌아감
-		_day_result(box)
-		return
 	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-204)
 		var known: Array = GameState.run.rescue_log.rescued_tonight.duplicate()
 		var settled: PackedStringArray = settle_lines(_logic, encounter, GameState.run, GameState.night_map)
@@ -1828,16 +1825,6 @@ func _defense_result(box: VBoxContainer) -> void:
 		_result_body(box, lines, "…", func() -> void: get_tree().change_scene_to_file(GameState.ENDING_SCENE))
 	else:
 		_result_body(box, lines, "새벽으로", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
-
-
-## 낮 사건 전투 결과 (6-4): 이기면 사건 해결, 영주가 쓰러지면 나쁜 결과. 어느 쪽이든 영지로
-func _day_result(box: VBoxContainer) -> void:
-	var run: RunState = GameState.run
-	var lines: PackedStringArray = run.battle_done_lines(_logic, encounter)
-	GameState.territory_battle = false
-	GameState.field_encounter = null
-	lines.append_array(run.finish_day_battle(_logic))
-	_result_body(box, lines, "영지로 돌아갑니다", func() -> void: get_tree().change_scene_to_file(GameState.TERRITORY_SCENE))
 
 
 func _result_tip() -> String:

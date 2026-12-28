@@ -77,7 +77,7 @@ func _site_fight(run: RunState, night: NightMapLogic, at: String, seed_value: in
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.site = at
-	night._request_pin_battle(night.pin_at(at))
+	night.fight._request_pin_battle(night.pin_at(at))
 	return _play(run.dark_battle(run.night_encounter(asked[0]), seed_value * 13))
 
 
@@ -114,7 +114,7 @@ func _finale(seed_value: int, level: int) -> int:
 	night.act("finale")
 	for i in 3:
 		if asked.size() <= i:
-			night._request_pin_battle(night.pin_at(core))
+			night.fight._request_pin_battle(night.pin_at(core))
 		var enc: EncounterData = run.night_encounter(asked[-1])
 		var logic: DarkBattleLogic = run.dark_battle(enc, seed_value * 13 + i)
 		if not _play(logic):
@@ -122,6 +122,6 @@ func _finale(seed_value: int, level: int) -> int:
 		run.record_battle(logic, enc)
 		if _a.has("show"):
 			print("   · 다음 판 HP %s (%s)" % [run.hp, enc.stage])
-		night.add_battle_loot(logic)
-		night.resolve_battle(BattleOutcome.Result.VICTORY)
+		night.fight.add_battle_loot(logic)
+		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	return 3

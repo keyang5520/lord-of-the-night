@@ -255,12 +255,6 @@ func _queue_spot(lg: Logistics, agent: Dictionary, at: Vector2) -> Vector2:
 func _walk_pos(agent: Dictionary) -> Vector2:
 	return scene._t.logistics.draw_pos(agent, _frac())
 
-## 걸을 때 위아래로 통통 (화면 픽셀, 쉬면 0)
-func _bob(agent: Dictionary, salt: int, cs: float) -> Vector2:
-	if agent.is_empty() or not scene._t.logistics.is_walking(agent) or scene._speed <= 0 or scene._day_done:
-		return Vector2.ZERO
-	return Vector2(0, -absf(sin(_time * 9.0 + salt)) * cs * 0.08)
-
 ## 자는 집 (C-188): 지붕 위로 떠오르는 z (창 불은 꺼짐)
 func _draw_sleepers(t: TerritoryLogic, grid: GridView, cs: float, sleepers: Dictionary) -> void:
 	for uid: int in sleepers:
@@ -473,7 +467,7 @@ func _draw() -> void:
 		if guest in ["wait", "eat"] and head in ["starving", "hungry"]:  # 먹으러 와 있는 사람은 배고픔 대신 시계 (C-213)
 			head = ""
 		if head in ["starving", "hungry"]:
-			_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
+			_hunger_mark(pos, cs, t.hunger_stage(p), p.id)
 		elif head != "":
 			_head_mark(pos, cs, head)
 		if "p:%d" % int(p.id) == lie_key:
@@ -526,22 +520,6 @@ func _draw() -> void:
 			return Vector2.INF
 		return grid.cell_to_screen(WorkMotion.spot(t, uid, 0, (seats[uid] as Array).size())) - Vector2(0, cs * 2.3))
 	_draw_bubbles(cs)
-	# 구울: 잿빛. 일하는 구울은 건축 영지민처럼 걷고, 굶은 구울은 갈림길 옆
-	for g in book.ghouls:
-		var key: String = "g:%d" % g.id
-		var agent: Dictionary = lg.agents.get(key, {})
-		var at: Vector2 = _walk_pos(agent) if not agent.is_empty() else gate + Vector2(1.2 + 0.3 * (g.id % 3), 0.2)
-		var gact: Dictionary = lg.action(agent)
-		var gmove: Dictionary = _glide(key, at, "walk")
-		if gact.has("half"):
-			_face_target(gmove, gact)
-		var pos: Vector2 = grid.cell_to_screen(at) + _bob(agent, g.id * 7, cs) + _work_dip(gact, g.id * 7, cs, grid.cell_to_screen(at))
-		_work_tool(gact, g.id * 7, pos, cs, true)
-		_person(PixelArt.character("ghoul"), pos, cs, Color.WHITE if g.fed else Color(0.6, 0.6, 0.6), at, gmove.flip, gmove.look, _walk_frame(gmove, int(g.id)), key)
-		_work_tool(gact, g.id * 7, pos, cs)
-		_load(agent, pos, cs)
-		_spots[key] = pos - Vector2(0, cs * 0.75)
-		_mark_body(key, pos, cs)
 	# 감독하는 동료 (C-052 · C-074): 그 건물로 걸어가 앞에 서 있음. 머리 위 표시 없음 (제복 · 자기 도트로 알아봄)
 	for key: String in lg.agents:
 		if not key.begins_with("c:"):
@@ -569,18 +547,14 @@ func _draw() -> void:
 		_spots[key] = pos - Vector2(0, cs * 0.75)
 		_mark_body(key, pos, cs)
 	_draw_resting_companions(t, grid, cs)
-	_draw_bathers(t, grid, cs, gate)
-	_draw_castle_thirst(t, grid, cs)
 	_draw_festival_lanterns(t, grid, cs)
 	if scene.departure_shown() and not t.map.crossroads.is_empty() and scene._land_fx.is_empty():
 		_draw_torches(grid, cross, cs)
 	if t.gate.waiting() > 0 and not scene._day_done and scene._land_fx.is_empty():
 		scene._bell.draw_call_out(self, grid, t, cs, _time)  # 면접 종 위 「면접 n명」 (C-220)
-	_draw_swamp(t, grid, cs)  # 보라 늪 · 마녀의 집 (C-018)
 	# 갈림길 집사 세바스: 2026-12-09 지도에서 안 보이게 함 (다시 켤 때 아래 두 줄 주석 해제)
 	#var sebas: Vector2 = gate + Vector2(0.9, 0.3)
 	#_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
-	#_draw_lord(t, grid, cs)  # C-019: 낮 영주 걷기 꺼 둠
 
 ## 나갈 시간 (C-253): 이정표 둘레 금빛이 천천히 숨쉼
 func _draw_sign_glow(grid: GridView, cross: Rect2i, cs: float) -> void:
@@ -903,53 +877,6 @@ func _load(agent: Dictionary, pos: Vector2, cs: float) -> void:
 	if int(agent.carry_n) > 1:
 		draw_string(ThemeDB.fallback_font, box.position + Vector2(box.size.x + 1, box.size.y), str(agent.carry_n), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
 
-## 피의 목욕탕 문 칸 가운데 (C-014)
-func lg_bath_door(t: TerritoryLogic, b: Dictionary) -> Vector2:
-	return Vector2(t.logistics.door(int(b.uid))) + Vector2(0.5, 0.5)
-
-
-## 오늘 새벽 목욕한 혈족의 지도 위치 (갈림길 → 목욕탕 → 머묾 → 갈림길, 영지민 걷기 속도). 끝났으면 빈 배열.
-## 돌려주는 것: [{id, at(칸 좌표), bathing}]
-func bath_walk(t: TerritoryLogic, door: Vector2, gate: Vector2) -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	var ids: Array[String] = t.bathed_this_morning()
-	if ids.is_empty():
-		return list
-	var now: float = scene._minute - TerritoryHud.DAY_START
-	var walk: float = gate.distance_to(door) * t.rules.walk_minutes
-	var stay: float = t.rules.bath_stay_minutes
-	for i in ids.size():
-		var offset := Vector2((i - (ids.size() - 1) / 2.0) * 0.5, 0)
-		var at: Vector2
-		var bathing: bool = false
-		if now < walk:
-			at = gate.lerp(door, now / maxf(walk, 0.01))
-		elif now < walk + stay:
-			at = door
-			bathing = true
-		elif now < walk * 2 + stay:
-			at = door.lerp(gate, (now - walk - stay) / maxf(walk, 0.01))
-		else:
-			continue  # 성으로 들어가 관에 듦
-		list.append({"id": ids[i], "at": at + offset, "bathing": bathing})
-	return list
-
-
-## 목욕하러 가는 혈족 그리기 (목욕 중엔 욕조 안이라 안 보임)
-func _draw_bathers(t: TerritoryLogic, grid: GridView, cs: float, gate: Vector2) -> void:
-	var baths: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "blood_bath" and b.days_left == 0)
-	if baths.is_empty():
-		return
-	for e: Dictionary in bath_walk(t, lg_bath_door(t, baths[0]), gate):
-		if e.bathing:
-			continue
-		var tex: Texture2D = PixelArt.unit(e.id)
-		_person(tex, grid.cell_to_screen(e.at), cs, Color(1.0, 0.85, 0.85), e.at, 1.0, 0, 0, "k:" + String(e.id))
-		_hunger_mark(grid.cell_to_screen(e.at), cs, t.kin_thirst_stage(String(e.id)), true, String(e.id).hash())
-		_spots["k:" + String(e.id)] = grid.cell_to_screen(e.at) - Vector2(0, cs * 0.75)
-		_mark_body("k:" + String(e.id), grid.cell_to_screen(e.at), cs)
-
-
 const OVERSEER_MARK_Y: float = 1.95  # 쉬는 관리인 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
 
 ## 근무가 끝난 뒤 쉬는 관리인 (C-052 · 낮에는 돌아다님 C-290): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
@@ -989,116 +916,17 @@ func _head_mark(foot: Vector2, cs: float, key: String) -> void:
 	draw_string(ThemeDB.fallback_font, at, String(mark[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, mark[1])
 
 ## 머리 위 배고픔 표시 (C-015): 작은 표정 + 아이콘 (빈 그릇 · 핏방울). 2단계는 깜빡, 인간은 가끔 "꼬르륵"
-func _hunger_mark(foot: Vector2, cs: float, stage: int, kin: bool, seed: int) -> void:
+func _hunger_mark(foot: Vector2, cs: float, stage: int, seed: int) -> void:
 	if stage <= 0:
 		return
 	var head: Vector2 = foot - Vector2(0, cs * 2.05)
 	var s: float = maxf(cs * 0.42, 8.0)
-	draw_texture_rect(HungerFace.face(stage, kin), Rect2(head + Vector2(-s, -s / 2.0), Vector2(s, s)), false)
+	draw_texture_rect(HungerFace.face(stage), Rect2(head + Vector2(-s, -s / 2.0), Vector2(s, s)), false)
 	if stage == 1 or fmod(_time * 2.0, 1.0) < 0.65:
-		draw_texture_rect(HungerFace.icon(stage, kin), Rect2(head + Vector2(1, -s / 2.0), Vector2(s, s)), false)
-	if stage == 2 and not kin and fmod(_time + seed * 0.37, 9.0) < 1.4:
+		draw_texture_rect(HungerFace.icon(stage), Rect2(head + Vector2(1, -s / 2.0), Vector2(s, s)), false)
+	if stage == 2 and fmod(_time + seed * 0.37, 9.0) < 1.4:
 		draw_string(ThemeDB.fallback_font, head + Vector2(-s, -s * 0.8), "꼬르륵", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.9, 0.8))
 
-## 영주 (C-017): 걷는 자리. 햇빛을 받으면 연기, HP가 낮으면 그늘 쪽 화살표. 전투 사건 자리엔 빨간 "!"
-func _draw_lord(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-	var at: Vector2 = scene._lord_draw
-	var foot: Vector2 = grid.cell_to_screen(at)
-	var walking: bool = scene._lord_dir != Vector2i.ZERO
-	var bob: Vector2 = Vector2(0, -absf(sin(_time * 14.0)) * cs * 0.08) if walking else Vector2.ZERO
-	_person(PixelArt.character("lord"), foot + bob, cs, Color(1.0, 0.85, 0.7) if scene._lord_burning else Color.WHITE, at)
-	if scene._lord_burning:
-		for i in 4:
-			var k: float = fmod(_time * 0.8 + i * 0.25, 1.0)
-			draw_circle(foot + Vector2(sin(_time * 3.0 + i) * cs * 0.2, -cs * (1.0 + k * 1.2)), cs * (0.08 + k * 0.12), Color(0.75, 0.72, 0.7, 0.6 * (1.0 - k)))
-		if scene._run.lord_hp_ratio() < t.rules.lord_sun_warn_ratio:
-			var shade: Vector2 = grid.cell_to_screen(t.nearest_shade(at))
-			var dir: Vector2 = (shade - foot).normalized()
-			var tip: Vector2 = foot - Vector2(0, cs * 2.4) + dir * cs * 1.2
-			var base: Vector2 = foot - Vector2(0, cs * 2.4)
-			draw_line(base, tip, Color(1.0, 0.85, 0.3), 3.0)
-			draw_colored_polygon(PackedVector2Array([tip + dir * cs * 0.35, tip + dir.orthogonal() * cs * 0.2, tip - dir.orthogonal() * cs * 0.2]), Color(1.0, 0.85, 0.3))
-	var cell: Vector2i = t.battle_event_cell()
-	if cell.x >= 0:
-		var mark: Vector2 = grid.cell_to_screen(Vector2(cell) + Vector2(0.5, 0.5)) - Vector2(0, cs * 1.6 + absf(sin(_time * 4.0)) * cs * 0.3)
-		draw_circle(mark, cs * 0.45, Color(0.75, 0.05, 0.08))
-		draw_string(ThemeDB.fallback_font, mark + Vector2(-cs * 0.1, cs * 0.25), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, int(maxf(cs * 0.8, 12.0)), Color.WHITE)
-		var foes: Array = t.battle_event.get("enemies", [])
-		for i in mini(foes.size(), 3):
-			var spot: Vector2 = Vector2(cell) + Vector2(0.5 + (i - 1) * 0.7, 0.6)
-			var tex: Texture2D = PixelArt.unit(String(foes[i]))
-			if tex != null:
-				_person(tex, grid.cell_to_screen(spot), cs, Color(1.0, 0.75, 0.75), spot)
-
-## 보라 늪 (C-018): 낮게 흐르는 보라 안개 (낮엔 더 짙게) · 밤엔 반딧불 · 독버섯 빛 · 마녀의 집 (기운 오두막 · 굴뚝 초록 연기 · 가마솥 · 문 앞 등불).
-## 3일 06:00 전엔 늪 전체가 짙은 안개 (못 들어감)
-const WITCH_OFF: bool = true  # C-019: 마녀의 집 꺼 둠 (다시 켤 때 false)
-var _mushrooms: Array[Vector2] = []
-var _mushrooms_of: TerritoryMapData = null
-
-func _draw_swamp(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-	var hut: Rect2i = t.map.witch_rect()
-	if hut.size == Vector2i.ZERO or t.map.swamp_radius <= 0.0:
-		return
-	var center: Vector2 = t.map.swamp_center()
-	var radius: float = t.map.swamp_radius
-	var mid: Vector2 = grid.cell_to_screen(center)
-	if not Rect2(Vector2.ZERO, size).grow(radius * cs + cs * 4).has_point(mid):
-		return
-	var night: bool = scene._day_done
-	if not t.swamp_open():
-		for i in 4:
-			draw_circle(mid + Vector2(sin(_time * 0.3 + i) * cs, cos(_time * 0.2 + i * 2) * cs), radius * cs * (1.05 - i * 0.12), Color(0.35, 0.18, 0.45, 0.35))
-		if WITCH_OFF:  # C-019: 마녀의 집 꺼 둠 → 아래 "길이 보이지 않는다" 글 안 씀
-			return
-		var font: Font = ThemeDB.fallback_font
-		var text: String = "짙은 보라 안개 — 아직 길이 보이지 않는다 (%d일부터)" % t.rules.witch_open_day
-		var fs: int = int(clampf(cs * 0.5, 11.0, 18.0))
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		draw_string_outline(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color.BLACK)
-		draw_string(font, mid - Vector2(w / 2.0, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.85, 0.7, 1.0))
-		return
-	#_draw_witch_hut(t, grid, cs)  # C-019: 마녀의 집 꺼 둠
-	# 낮게 흐르는 안개 띠 (반투명 보라 타원이 천천히 옆으로)
-	var fog_a: float = 0.16 if not night else 0.09
-	for i in 7:
-		var phase: float = _time * 0.05 + i * 0.37
-		var off := Vector2(sin(phase * TAU) * radius * 0.55, (i - 3) * radius * 0.26)
-		var at: Vector2 = grid.cell_to_screen(center + off)
-		draw_set_transform(at, 0.0, Vector2(1.0, 0.35))
-		draw_circle(Vector2.ZERO, radius * cs * 0.45, Color(0.55, 0.3, 0.7, fog_a))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	if not night:
-		return
-	# 밤: 독버섯 빛 + 반딧불 (보라 · 초록 점)
-	if _mushrooms_of != t.map:
-		_mushrooms_of = t.map
-		_mushrooms.clear()
-		var r: int = ceili(radius) + 3
-		for y in range(int(center.y) - r, int(center.y) + r):
-			for x in range(int(center.x) - r, int(center.x) + r):
-				if t.map.tile(Vector2i(x, y)) == "T":
-					_mushrooms.append(Vector2(x, y) + Vector2(0.5, 0.6))
-	for m in _mushrooms:
-		var glow: float = 0.25 + 0.15 * sin(_time * 2.0 + m.x)
-		draw_circle(grid.cell_to_screen(m), cs * 0.45, Color(0.45, 1.0, 0.4, glow * 0.5))
-	for i in 14:
-		var k: float = float(i) * 1.7
-		var p: Vector2 = center + Vector2(sin(_time * 0.4 + k) * radius * 0.8 * fmod(k, 1.0), cos(_time * 0.33 + k * 1.3) * radius * 0.7 * fmod(k * 0.7, 1.0))
-		var blink: float = 0.5 + 0.5 * sin(_time * 3.0 + k * 5.0)
-		var fly: Color = Color(0.8, 0.55, 1.0, blink) if i % 2 == 0 else Color(0.6, 1.0, 0.45, blink)
-		draw_circle(grid.cell_to_screen(p), maxf(cs * 0.3, 4.0), Color(fly.r, fly.g, fly.b, blink * 0.25))
-		draw_circle(grid.cell_to_screen(p), maxf(cs * 0.1, 2.0), fly)
-
-## 혈족이 하나라도 갈증이면 성 위에 빨간 핏방울 (혈족은 낮에 관에서 자서 잘 안 보임)
-func _draw_castle_thirst(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-	if not t.kin_ids().any(func(id: String) -> bool: return t.kin_thirst_stage(id) == 2):
-		return
-	if fmod(_time * 2.0, 1.0) >= 0.65:
-		return
-	var top: Vector2 = grid.cell_to_screen(t.castle_center()) - Vector2(0, cs * 4.2)
-	var s: float = maxf(cs * 0.7, 12.0)
-	draw_texture_rect(HungerFace.icon(2, true), Rect2(top - Vector2(s / 2.0, s / 2.0), Vector2(s, s)), false)
 
 ## 지도 위 꾸밈 (C-059: 텃밭 싹은 없앰). 남겨 둔 자리
 func _draw_props(t: TerritoryLogic, grid: GridView, cs: float) -> void:

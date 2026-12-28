@@ -30,13 +30,7 @@ extends Resource
 @export var start_village: Array[Dictionary] = []
 ## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
 @export var legacy_offset: Vector2i = Vector2i.ZERO
-## 보라 늪 반경 (마녀의 집 가운데부터, C-018). 0이면 늪 없음
-@export var swamp_radius: float = 0.0
 
-## 늪 글자 (짓기·개간 안 됨, 영지민 길 아님)
-const SWAMP: String = "VUKDTJ"
-## 늪 안에서 영주만 걸을 수 있는 글자
-const SWAMP_WALK: String = "UKT"
 
 ## 지금 열린 단계 (0 = 단계 없는 지도이거나 아직 안 엶)
 var open_stage: int = 0
@@ -51,7 +45,6 @@ var _full_ruins: Array[Dictionary] = []
 
 var _portal: Rect2i = Rect2i(-1, -1, 0, 0)
 var _castle: Rect2i = Rect2i(-1, -1, 0, 0)
-var _witch: Rect2i = Rect2i(-1, -1, 0, 0)
 
 
 ## 영지 하나가 쓸 지도: 단계로 열리는 지도면 사본 (영지마다 열린 만큼이 달라서), 아니면 그대로
@@ -158,32 +151,6 @@ func keeps_for_bell(c: Vector2i) -> bool:
 		if Rect2i(crossroads[i].position + BELL_AT, Vector2i(2, 2)).has_point(c):
 			return true
 	return false
-
-
-## 마녀의 집 자리 (지도 글자 J, 3×3, C-018). 없으면 크기 0
-func witch_rect() -> Rect2i:
-	if _witch.position.x == -1:
-		_witch = _rect_of("J")
-	return _witch
-
-
-## 마녀의 집 문 앞 칸 (아래 가운데). 집이 없으면 (-1, -1)
-func witch_door() -> Vector2i:
-	var r: Rect2i = witch_rect()
-	if r.size == Vector2i.ZERO:
-		return Vector2i(-1, -1)
-	return Vector2i(r.position.x + r.size.x / 2, r.end.y)
-
-
-## 늪 가운데 (마녀의 집 가운데)
-func swamp_center() -> Vector2:
-	var r: Rect2i = witch_rect()
-	return Vector2(r.position) + Vector2(r.size) / 2.0
-
-
-## 늪 범위 안인가 (보라 안개 · 그늘)
-func in_swamp(pos: Vector2) -> bool:
-	return swamp_radius > 0.0 and witch_rect().size != Vector2i.ZERO and pos.distance_to(swamp_center()) <= swamp_radius
 
 
 ## 성 자리 (지도 글자 C, 4×4). 없으면 크기 0

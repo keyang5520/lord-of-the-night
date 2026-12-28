@@ -186,7 +186,6 @@ extends Resource
 	"torch_pillar": ["빗물통", "큰 빗물통", "빗물 저수조"],  # C-203 6-3: 옛 횃불 기둥 (id는 그대로, 이름 임시)
 	"blast_furnace": ["드워프식 용광로", "큰 용광로", "대용광로"],
 	"artisan_workshop": ["장인의 공방", "명장의 공방", "거장의 공방"],
-	"bat_nest": ["박쥐 둥지", "큰 박쥐 둥지", "박쥐 탑"],
 	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
 	"lord_statue": ["영주의 동상", "은빛 동상", "금빛 동상"],
 	"herb_hut": ["치료소", "큰 치료소", "요양원"],
@@ -214,7 +213,6 @@ extends Resource
 	"shop": 1.0,  # 늘 파는 물건 수량
 	"bathhouse": 4.0,  # 들르는 사람
 	"artisan_workshop": 0.25,  # 일 경험 배율
-	"bat_nest": 1.0,  # 박쥐 정찰
 	"lord_hall": 2.0,  # 연회 기분 · 의심 −
 	"blast_furnace": 0.25,  # 강철 덤
 	"blast_enhance": 0.1,  # 강화 금화 −
@@ -386,8 +384,6 @@ extends Resource
 @export var meal_lord: int = 3
 ## 영주 식사 = 영지 단계 1 · 2 · 3 (승급 의식)마다 3 · 5 · 10 (C-050)
 @export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 4, 10])
-@export var meal_kin: int = 5
-@export var meal_ghoul: int = 1
 ## 영주 굶주림 단계 (C-032): 연속 굶은 날 1 · 2 · 3↑ → 그 밤 최대 HP −15 · −30 · −45%. 2일째부터 「목마른 영주」(눈빛 의심 ×2)
 @export var lord_hunger_steps: PackedInt32Array = PackedInt32Array([15, 30, 45])
 ## 참지 못한 밤 (사흘째 굶을 날 낮): 이 시각에 · [참는다] 의심 +5 (그 밤 −45%) / [문다] 피 +10 · 의심 +20 · 표적 피로 +40 · 표적과 가족 기분 −15 (5일)
@@ -398,29 +394,12 @@ extends Resource
 @export var hunger_bite_fatigue: int = 40
 @export var hunger_bite_mood: int = -15
 @export var hunger_bite_days: int = 5
-## 구울: 피 20, 영지 단계 × 5까지. 3일 굶으면 날뛰어 근처 영지민 건강 −10 → 쓰러짐
-@export var ghoul_cost: int = 20
 
 @export_group("영주 각성 (C-050, 지하실 피의 제단 C-201)")
 ## 차례로 피 60 → 100 → 150 (1막 최대 3번): ① 최대 HP +20% ② 영주 스킬 칸 +1 ③ 갈증 구간 +10%p (50→60 · 30→40)
 @export var awaken_costs: PackedInt32Array = PackedInt32Array([60, 100, 150])
 @export var awaken_hp_pct: int = 20
 @export var awaken_thirst_shift: float = 0.1
-@export var ghouls_per_stage: int = 5
-@export var ghoul_rampage_days: int = 3
-## 혈족: 피 100 (강제 150, 충성 70 미만), 영지 단계만큼. 영주 최대 HP −10% (다음 밤)
-@export var kin_cost: int = 100
-@export var kin_forced_cost: int = 150
-@export var kin_loyalty: int = 70
-@export var kin_hp_pct: int = 10
-## 혈족 전투: 최대 HP +20%, 공격력 +15%, 흡혈 10%
-@export var kin_hp_bonus: float = 0.2
-@export var kin_atk_bonus: float = 0.15
-@export var kin_drain: int = 10
-## 의식 한 번에 구울 최대 3명, 후보 3명 (충성 60↑ 또는 공포 70↑ 영지민 · 포로 · 노예 출신)
-@export var oath_ghoul_max: int = 3
-@export var oath_candidates: int = 3
-@export var ghoul_loyalty: int = 60
 
 @export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
 ## 지하실 무너진 벽이 같이 치워지는 승급 단계 (C-200 · C-202: 연구 뒤쪽은 2단계 몫)
@@ -714,9 +693,6 @@ extends Resource
 @export var rare_blood_distill_mult: float = 2.0
 ## 장미 물약: 검은 장미 2 + 피 5 → 1개 (밤 출발 때 마시면 흡혈 +15%p, 보너스 id drain_plus_15)
 @export var rose_potion_cost: Dictionary = {"black_rose": 2, "blood": 5}
-## 구울 우리: 한 채마다 구울 상한 +5, 있으면 구울 식사 0.5 (반올림 올림)·안 날뜀
-@export var ghoul_pen_cap: int = 5
-@export var ghoul_pen_meal: float = 0.5
 ## 심문실: 심문 1번에 정보 2, 설득 +20%, 처형 피 +5 더
 @export var interrogation_intel: int = 2
 @export var interrogation_persuade: float = 0.2
@@ -731,20 +707,12 @@ extends Resource
 ## 가면 무도회장: 연회 7일에 1번, 피 30 + 금화 100 → 라이벌 긴장도 −10, 동료 충성 +3
 @export var banquet_every: int = 7
 @export var banquet_cost: Dictionary = {"blood": 30, "gold": 100}
-@export var banquet_tension: int = 10
-@export var banquet_loyalty: int = 3
-## 관 안치소: 혈족 상한 +1 (여러 채여도 +1)
-@export var crypt_kin_cap: int = 1
 
 @export_group("피의 목욕탕 · 혈족 기분 (C-014, 제안값)")
 ## 혈족 기분 기본값 (혈족이 될 때). 지금은 표시만 (영지 행복·공포 평균에 안 들어감)
 @export var kin_mood_base: int = 50
 ## 피의 목욕: 새벽 06:00에 쿨타임이 끝난 혈족이 자동으로 → 기분 +N, 효과·쿨타임 (게임 분)
 @export var bath_mood: int = 10
-@export var bath_effect_minutes: int = 1440
-@export var bath_cooldown_minutes: int = 1440
-## 지도: 목욕탕에 머무는 게임 분 (오가는 길은 영지민 걷기 속도)
-@export var bath_stay_minutes: int = 10
 
 @export_group("배고픔 표정 (C-015)")
 ## 인간(영지민 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
@@ -754,8 +722,6 @@ extends Resource
 @export_group("처음 3일 (day-play.md 12장, C-020)")
 ## 처음 3일 잠금이 끝나는 날 (이 날이 끝나면 = 4일부터 열림, C-087). 그 전엔 사혈 · 밤 근무 · 지침 · 알현 · 지하 감옥 · 서약 · 장터는 잠김 (다음 날부터 열림)
 @export var inspection_day: int = 3
-## 처음 3일 경제 리포트가 3일 인구를 재는 때 (06:00부터 분, economy_report.gd)
-@export var inspection_minute: int = 720
 ## 처음 일을 저절로 줄까 (2026-12-09: false = 시작 5명 · 새로 온 사람 모두 일 없음, 영주가 정해야 일함).
 ## true면 예전처럼 residents.tres special의 job, 없으면 건축 (규칙 테스트용)
 @export var auto_jobs: bool = false
@@ -1102,9 +1068,6 @@ extends Resource
 @export var scale_light: int = 1
 ## 옛 공포 출처를 저울로 옮긴 것 (C-157 임시, C-004): 포로가 굶어 · 짜여 죽음 · 영지민을 구울로 · 혈족 의식 · 억지 혈족
 @export var scale_prisoner_died: int = 1
-@export var scale_ghoul_resident: int = 2
-@export var scale_kin: int = 3
-@export var scale_kin_forced: int = 10
 
 @export_group("저울과 게임 연결 (C-160, 임시)")
 ## 공포 쪽 「늦은 근무」 (영주 지침): 저울이 이 값 이하면 켤 수 있음 (넘으면 자동으로 꺼짐) · 근무 끝 + 분 · 생산 + · 일한 사람 피로 하루 + · 켠 날마다 저울 −
@@ -1429,46 +1392,14 @@ extends Resource
 @export var minutes_per_second: float = 1.5
 
 @export_group("영주 걷기 · 낮 햇빛 (C-017)")
-## 낮(06~18시)에 그늘 밖이면 게임 N분마다 영주 최대 HP의 M% (필드와 같음)
-@export var lord_sun_every: int = 10
-## 성 그림자: 성 둘레 이 칸 안은 안전 (검은 장막탑 반경은 건물 aura_radius)
-@export var castle_shade_radius: float = 12.0  # C-178: 칸 2배
-## HP가 이 비율 아래면 경고 + 그늘 쪽 화살표
-@export var lord_sun_warn_ratio: float = 0.3
 ## 첫 검은 장막탑은 무료 (0일 튜토리얼, 세바스의 선물)
 @export var first_veil_free: bool = true
 
 @export_group("영지 사건 전투 (C-017)")
-## 하루 최대 1번. 날뛰는 구울이 아니면 이 확률로 그날 전투 사건이 하나 (1단계 3일에 1번꼴)
-@export var battle_event_chance: float = 0.34
-## 나타나는 때 (06:00부터 분): 이 사이 무작위. 안 가면 이만큼 뒤 나쁜 결과
-@export var battle_event_from: int = 60
-@export var battle_event_to: int = 480
-@export var battle_event_deadline: int = 120
-## 영주 + 영지에 있는 동료 최대 N명
-@export var battle_party_max: int = 4
-## 날뛰는 구울: 이기면 통치 저울 −N, 안 가면 영지민 하나 부상(구울에 물림) + 저울 −N (C-157)
-@export var rampage_win_scale: int = 3
-@export var rampage_fail_scale: int = 5
-## 탈옥: 포로가 있으면 사건 후보. 도와준 영지민이 낄 확률 (충성이 가장 낮은 영지민)
-@export var jailbreak_helper_chance: float = 0.5
-@export var jailbreak_fail_tension: int = 5
-## 사냥꾼 첩자: 이 단계부터 · 라이벌 긴장도 이상. 안 가면 다음 보복 점수 +N% (보복은 구현 전: 기록만)
-@export var spy_stage: int = 2
-@export var spy_tension: int = 50
-@export var spy_fail_raid_pct: int = 20
 ## 늑대 떼: 숲(F)이 이 칸 안에 있는 농장 (2단계). 안 가면 그날 그 농장 산출 ×
-@export var wolves_forest_range: int = 6  # C-178: 칸 2배
 @export var wolves_fail_output: float = 0.5
-## 적 레벨 = 영지 단계 × 이 값 + 1
-@export var battle_level_per_stage: int = 2
 
 @export_group("보라 늪 · 마녀의 집 (C-018)")
-## 이 날 06:00부터 늪에 들어갈 수 있음 (그 전엔 짙은 안개)
-@export var witch_open_day: int = 3
-## 늪 경계 + N칸 안의 영지민 집: 기분 (늪 냄새)
-@export var swamp_smell_range: float = 8.0  # C-178: 칸 2배
-@export var swamp_smell_mood: int = -2
 
 
 ## 피로 단계 (C-052): 0 쌩쌩 · 1 지침 · 2 녹초 · 3 쓰러지기 직전

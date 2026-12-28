@@ -75,7 +75,6 @@ func _test_request() -> void:
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	_check(night.dark_kind(night.pins.w_t2) == "night" and night.dark_kind(night._make_pin("boss", "w_t17", [])) == "strong" and night.dark_kind({"kind": "core"}) == "finale", "스위치 종류: 보통 전투 night · 강한 몹 strong · 결전 finale")
-	night.shadow_ready = true
 	night.move_to("w_t2")
 	if asks.is_empty():
 		night.act("fight")
@@ -89,7 +88,7 @@ func _test_request() -> void:
 	_check(enc.stage == run.night_encounter(asks[0]).stage, "같은 자리 = 같은 무대")
 	_check(enc.night_hour >= 18.0 and is_equal_approx(enc.night_hour, night.night_hour()), "밤 시계를 전투에 넘김 (%.1f시)" % enc.night_hour)
 	_check(is_equal_approx(enc.left_dark, 0.0), "불 꺼진 땅 옆이 아니면 왼쪽 어둠 없음")
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(night.flags.has("held:w_t2"), "이긴 자리 = 불 꺼진 땅 (확보한 길과 같은 표시)")
 	# 불 꺼진 땅과 이웃한 자리
 	night.pins["w_t3"] = _pin("beast", "w_t3", ["wolf"])
@@ -102,7 +101,7 @@ func _test_request() -> void:
 	logic.rng.seed = 1
 	logic.start()
 	_check(is_equal_approx(logic.left_dark, 150.0) and not logic.is_lit(Vector2(100, 250)), "… 전투에 들어감")
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	# 동쪽 · 옛 전투로 남은 종류
 	night.site = "castle"
 	night.move_to("e_t1")
@@ -110,13 +109,13 @@ func _test_request() -> void:
 		night.act("fight")
 	var east: EncounterData = run.night_encounter(asks[-1])
 	_check(DarkStageData.find(east.stage).region == "east" and not DarkStageData.find(east.stage).moon, "동쪽 자리 → 모닥불 무대 (%s)" % east.stage)
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	# 전투력 (C-265)
 	var plain: NightMapLogic = _night_with(run, {})
 	plain.party_power = 1000.0
 	var scout_pin: Dictionary = _pin("bandit", "e_t1", ["bandit|empire_scout"])
 	var bandit_pin: Dictionary = _pin("bandit", "e_t1", ["bandit|bandit"])
-	_check(plain.power_ratio(scout_pin) > 0.0 and plain.power_ratio(bandit_pin) > 0.0, "추적자가 섞인 무리는 ×1.1 (추적자 한 명마다)")
+	_check(plain.fight.power_ratio(scout_pin) > 0.0 and plain.fight.power_ratio(bandit_pin) > 0.0, "추적자가 섞인 무리는 ×1.1 (추적자 한 명마다)")
 
 
 func _test_carry() -> void:

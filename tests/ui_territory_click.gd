@@ -105,7 +105,6 @@ func _rect(c: Control) -> Rect2:
 
 
 func _run() -> void:
-	NightMapLogic.abilities_override = true
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	var plan: RunPlan = load(gs.FIELD_PLAN)
@@ -124,9 +123,7 @@ func _run() -> void:
 
 	scene._t.first_days = false  # 처음 3일 잠금(C-020)은 여기서 안 봄 — 성 메뉴 · 짓기 목록을 다 누름
 	scene._t.unlocks.open_all()  # 열림 사슬 (C-148)도 다 연 채로
-	scene._t.rules.battle_event_chance = 0.0  # 무작위 전투 사건(C-017)이 클릭 중간에 끼지 않게 (C-017 묶음은 직접 만듦)
 	scene._t.plank = 10  # 오두막 판자 2 (C-021)
-	scene._t.battle_plan = {}
 	scene._refresh()
 	await process_frame
 	_o = scene._t.map.legacy_offset
@@ -443,7 +440,6 @@ func _run() -> void:
 	await _drag(at, at + Vector2(60, 30), MOUSE_BUTTON_RIGHT)
 	_check(grid.origin.distance_to(before + Vector2(60, 30)) < 1.0 and scene._mode == 0, "오른쪽 드래그 → 지도 이동 (오른쪽 클릭으로 안 침)")
 	await _key(KEY_HOME)
-	_check(grid.cell_size() == 32.0 and grid.cell_to_screen(scene._lord_draw).distance_to(grid.size / 2.0) < 2.0 and not scene._look_free, "Home → 갈림길 가운데 2배로 (C-019 · C-073)")
 	var cam_before: Vector2 = grid.origin
 	Input.action_press("camera_down")
 	await process_frame
@@ -620,7 +616,6 @@ func _run() -> void:
 	scene._t.buildings = scene._t.buildings.filter(func(b: Dictionary) -> bool: return not (b.get("start", false) and scene._t.is_home(b)))
 	for p in scene._t.book.people:
 		p.home = 0
-	scene._t.book.add_builder()  # 건축소 칸에 한 명 (C-059: 건축공만 지음)
 	scene._minute += 180  # 낮 시계 3시간: 건축공이 현장까지 걸어가 지음 (오두막 120분, C-153)
 	scene._run_hours()
 	_check(built.days_left == 0, "3시간 뒤: 건축공이 오두막 완공 (C-059 · C-153 120분)")
@@ -1010,10 +1005,7 @@ func _run() -> void:
 	await _test_blueprint_ui(scene)
 	await _test_lord_menu(scene)
 	await _test_meal_sleep(scene)
-	#await _test_blood_bath(scene)  # C-022: 피의 목욕탕 · 혈족 없앰
 	# C-019: 마녀의 집 · 낮 영주 걷기 꺼 둠 → 테스트도 꺼 둠 (다시 켤 때 주석 해제)
-	#await _test_witch_hut(scene)
-	#await _test_lord_walk(scene)
 
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
@@ -1528,50 +1520,6 @@ func _view16(grid: Control) -> void:
 
 
 ## C-014: 오늘 새벽 목욕한 혈족이 지도에서 갈림길 → 목욕탕으로 걸어감, 동료 창에 혈족 기분
-func _test_blood_bath(scene: Control) -> void:
-	print("[C-014 피의 목욕탕]")
-	var t: TerritoryLogic = scene._t
-	var gate: Vector2 = Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
-	var spot: Vector2i = Vector2i(-1, -1)
-	for r in range(4, 30):  # 갈림길 근처 3×3 빈 땅
-		for dy in range(-r, r + 1):
-			for dx in [-r, r]:
-				var p := Vector2i(gate) + Vector2i(dx, dy)
-				var ok: bool = true
-				for y in 3:
-					for x in 3:
-						if t.ground(p + Vector2i(x, y)) != ".":
-							ok = false
-				if ok:
-					spot = p
-					break
-			if spot.x >= 0:
-				break
-		if spot.x >= 0:
-			break
-	t.buildings.append({"uid": t.next_uid, "id": "blood_bath", "pos": spot, "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
-	t.next_uid += 1
-	t.logistics.dirty = true
-	var run: RunState = scene._run
-	var kin_id: String = "hunter"
-	if not run.roster().has(kin_id):  # 0일엔 동료가 없음: 리라를 합류시킨 것으로
-		run.night_index = maxi(run.night_index, 3)
-		run.recruited.append(kin_id)
-	run.kin.append(kin_id)
-	run.sync_companions_to_territory()
-	t._kin_baths([] as Array[String])
-	t._kin(kin_id).bath_at = t.day * 1440 + 360  # 오늘 새벽
-	scene._minute = TerritoryHud.DAY_START + 1.0
-	await process_frame
-	await process_frame
-	_check(scene._people._spots.has("k:" + kin_id), "목욕하러 가는 혈족이 지도에 보임")
-	scene._select_person("k:" + kin_id)
-	await process_frame
-	var kin_mgr: ResidentManager = scene._manager
-	_check(kin_mgr.visible and kin_mgr.tab == "sup" and _find_label(kin_mgr._detail, "혈족 기분") != null, "지도의 혈족 → 관리인 탭 · 상세에 혈족 기분 줄")
-	scene._close_selection()
-
-
 func _find_label(parent: Node, part: String) -> Label:
 	for child in parent.get_children():
 		if child is Label and (child as Label).text.contains(part):
@@ -1583,140 +1531,7 @@ func _find_label(parent: Node, part: String) -> Label:
 
 
 ## C-017: 영주 걷기 · 카메라 · 햇빛 · 사건 "!" → 파티 고르기 → 전투 화면 (맨 끝: 화면이 바뀜)
-func _test_lord_walk(scene: Control) -> void:
-	print("[C-017 영주 걷기 · 햇빛 · 영지 사건 전투]")
-	var t: TerritoryLogic = scene._t
-	scene._portal_box.visible = false
-	scene._report_box.visible = false
-	scene._speed = 0
-	var gate: Vector2i = t.logistics.door(Logistics.CASTLE)
-	t.lord_cell = gate
-	scene._lord_draw = Vector2(gate) + Vector2(0.5, 0.5)
-	scene._lord_path.clear()
-	scene._grid.focus_cell(Vector2(0, 0))
-	_check(scene._look_free, "경고로 다른 데를 보면 따라가기 멈춤")
-	Input.action_press("move_down")
-	await create_timer(0.6).timeout
-	Input.action_release("move_down")
-	await create_timer(0.3).timeout
-	_check(t.lord_cell.y > gate.y and not scene._look_free, "S(move_down) → 영주가 걸음 (%s → %s) + 카메라가 다시 영주에게" % [gate, t.lord_cell])
-	await create_timer(0.5).timeout
-	_check(scene._grid.cell_to_screen(scene._lord_draw).distance_to(scene._grid.size / 2.0) < 24.0, "카메라가 영주를 가운데로 따라감")
-	var goal: Vector2i = t.lord_cell + Vector2i(4, 1)
-	await _click(scene._grid.global_position + scene._grid.cell_to_screen(Vector2(goal) + Vector2(0.5, 0.5)), MOUSE_BUTTON_RIGHT)
-	_check(not scene._lord_path.is_empty() or scene._lord_dir != Vector2i.ZERO, "땅 오른쪽 클릭 → 길을 따라 걸어감")
-	await create_timer(2.0).timeout
-	_check(t.lord_cell == goal, "그 자리에 도착 (%s)" % t.lord_cell)
-	# 햇빛: 성에서 먼 곳
-	var far: Vector2 = t.castle_center() + Vector2(0, 30)
-	scene._lord_draw = far
-	scene._sun_check()
-	var hp: float = scene._run.lord_hp_ratio()
-	scene._t.minute += 10
-	scene._sun_check()
-	_check(scene._lord_burning and is_equal_approx(scene._run.lord_hp_ratio(), hp - 0.1), "그늘 밖 10분 → HP −10%% (%.2f → %.2f), 연기·화면 가장자리" % [hp, scene._run.lord_hp_ratio()])
-	scene._run.hp.clear()
-	scene._lord_draw = Vector2(gate) + Vector2(0.5, 0.5)
-	scene._sun_check()
-	_check(not scene._lord_burning, "성 그림자로 돌아오면 멈춤")
-	# 사건 → 닿으면 파티 고르기 → 전투 화면
-	t.start_battle_event("wolves" if not t.battle_kinds_possible().has("wolves") else "wolves")
-	if t.battle_event.is_empty():
-		t.castle.add_prisoner("bandit")
-		t.start_battle_event("jailbreak")
-	var ev: Vector2i = t.battle_event_cell()
-	_check(ev.x >= 0, "사건이 지도에 \"!\" (%s)" % t.battle_event.get("text", ""))
-	t.lord_cell = ev + Vector2i(1, 0)
-	scene._lord_draw = Vector2(t.lord_cell) + Vector2(0.5, 0.5)
-	scene._on_lord_step()
-	var fight: Button = _find_button(scene._portal_box, "싸운다")
-	_check(scene._portal_box.visible and fight != null, "닿으면 동료 고르기 창")
-	var checks: Array = scene._portal_box.find_children("*", "CheckBox", true, false)
-	_check(checks.filter(func(c: CheckBox) -> bool: return c.button_pressed).size() <= t.rules.battle_party_max, "동료 최대 %d명" % t.rules.battle_party_max)
-	var minute: int = t.minute
-	await process_frame  # 새로 만든 창이 자리를 잡을 때까지
-	await process_frame
-	var gs: Node = get_root().get_node("GameState")
-	await _press(fight)
-	_check(gs.territory_battle and gs.field_encounter != null and gs.field_encounter.title.contains("일 낮"), "「싸운다」 → 영지 전투 준비 (%s)" % (gs.field_encounter.title if gs.field_encounter != null else "없음"))
-	for i in 5:
-		await process_frame
-	_check(current_scene != null and current_scene.scene_file_path == GameState.BATTLE_SCENE, "전투 화면으로 (%s)" % (current_scene.scene_file_path if current_scene != null else "없음"))
-	_check(t.minute == minute, "전투 동안 낮 시계 멈춤")
-	# 이긴 척: 적을 모두 쓰러뜨리고 결과 → 「확인」 (영지로)
-	var battle: Node = current_scene
-	for unit in battle._logic.units:
-		if unit.team == BattleUnit.Team.ENEMY:
-			unit.hp = 0
-	var prisoners: int = gs.run.territory.castle.prisoners.size()
-	var helped: int = 1 if gs.run.territory.battle_event.has("helper") else 0  # 도운 영지민은 50%
-	for i in 10:  # 화면이 끝난 것을 알아채고 결과 창을 띄울 때까지
-		await process_frame
-	var back: Button = battle.find_child("ResultOk", true, false)
-	_check(back != null and back.text == "영지로 돌아갑니다" and not gs.territory_battle and gs.run.territory.battle_event.is_empty(), "이김 → 사건 끝 + 「영지로 돌아갑니다」")
-	_check(gs.run.territory.castle.prisoners.size() == prisoners + helped, "탈옥: 포로 그대로 + 도운 영지민(%d)도 감옥 (%d → %d)" % [helped, prisoners, gs.run.territory.castle.prisoners.size()])
-	await _press(back)
-	for i in 5:
-		await process_frame
-	_check(current_scene.scene_file_path == GameState.TERRITORY_SCENE and current_scene._t.minute == minute, "영지로 돌아옴, 낮 시계는 그 시각부터")
-
-
 ## C-018: 보라 늪 · 마녀의 집 — 3일 전엔 못 들어감, 3일엔 문 앞에 닿으면 마녀 창 (시계 멈춤) → 상점에서 사기 → 떠나기
-func _test_witch_hut(scene: Control) -> void:
-	print("[C-018 보라 늪 · 마녀의 집]")
-	var t: TerritoryLogic = scene._t
-	var run: RunState = scene._run
-	scene._portal_box.visible = false
-	scene._report_box.visible = false
-	scene._speed = 1
-	var door: Vector2i = t.map.witch_door()
-	var start: Vector2i = door + Vector2i(1, 3)
-	while not t.logistics.lord_walkable(start) and start.y < door.y + 8:
-		start += Vector2i(0, 1)
-	var saved_day: int = t.day
-	t.day = 2
-	t.lord_cell = t.logistics.door(Logistics.CASTLE) + Vector2i(0, 1)
-	scene._lord_draw = Vector2(t.lord_cell) + Vector2(0.5, 0.5)
-	scene._lord_walk_to(door)
-	_check(scene._lord_path.is_empty() and scene._prompt.text.contains("아직 길이 보이지 않는다"), "2일: 마녀 집을 눌러도 짙은 안개 (%s)" % scene._prompt.text)
-	t.day = 3
-	t.gold = 100
-	t.lord_cell = start
-	scene._lord_draw = Vector2(start) + Vector2(0.5, 0.5)
-	scene._lord_walk_to(t.map.witch_rect().position)  # 집을 누르면 문 앞으로
-	_check(not scene._lord_path.is_empty() and scene._lord_path[-1] == door, "3일: 집을 오른쪽 클릭 → 문 앞까지 길 (%d칸)" % scene._lord_path.size())
-	for i in 40:
-		await create_timer(0.1).timeout
-		if scene._witch.visible:
-			break
-	_check(scene._witch.visible and t.lord_cell == door, "문 앞에 닿으면 마녀 창")
-	var minute: float = scene._minute
-	await create_timer(0.5).timeout
-	_check(scene._minute == minute, "마녀 창이 떠 있는 동안 시계 멈춤")
-	_check(t.in_shade(scene._lord_draw) and not scene._lord_burning, "늪 안은 그늘 (햇빛 없음)")
-	var shop: Button = _find_button(scene._witch, "상점")
-	await _press(shop)
-	await process_frame
-	var buy: Button = _find_button(scene._witch, "금화 20")
-	_check(buy != null, "상점: 치유 물약 금화 20 버튼")
-	if buy != null:
-		await _press(buy)
-	await process_frame
-	_check(run.inventory.get("witch_heal", 0) >= 1 and t.gold == 80, "치유 물약 · 금화 −20 (영지 금화 %d)" % t.gold)
-	await _key(KEY_ESCAPE)
-	_check(not scene._witch.visible, "Esc → 마녀 창 닫힘")
-	await _key(KEY_E)
-	_check(scene._witch.visible, "문 앞에서 E → 다시 마녀 창")
-	await _press(_find_button(scene._witch, "떠나기"))
-	_check(not scene._witch.visible, "「떠나기」 → 닫힘")
-	# 같은 틀의 동료 고르기 창에서 Enter는 「포탈 예」가 아님 (C-017 버그)
-	scene._open_modal("시험 창")
-	_check(scene._modal_kind == "modal", "동료 고르기·게임 오버 창은 Enter로 포탈 출발하지 않음")
-	scene._portal_box.visible = false
-	t.day = saved_day
-	scene._speed = 0
-
-
 ## 시험용: 빈 땅 칸들에 숲을 심음 (지도 글자를 바꾸고 길찾기 · 그림을 다시)
 func _plant(t: TerritoryLogic, cells: Array) -> void:
 	for c: Vector2i in cells:
@@ -1794,8 +1609,6 @@ func _test_fell(scene: Control) -> void:
 	await _drag(at_corner, grid.global_position + grid.cell_to_screen(Vector2(corner) + Vector2(1.5, 1.5)), MOUSE_BUTTON_LEFT)
 	_check(t.clear_jobs.size() == 1, "끌기 → 사각형 안 나무 하나 표시 (%d)" % t.clear_jobs.size())
 	_check(scene._queue_name(t.work_queue().filter(func(i: Dictionary) -> bool: return i.kind == "clear")[0]) == "나무", "공사 줄 이름 「나무」 (C-234)")
-	if t.book.builders().is_empty():
-		t.book.add_builder()
 	scene._minute += 240  # 건축공이 걸어가 나무 하나 60분
 	scene._run_hours()
 	_check(t.clear_jobs.is_empty() and t.ground(corner) == "." and t.ground(corner + Vector2i(1, 1)) == "." and t.wood >= wood_was + 4, "건축공이 다 치움 → 네 칸 빈 땅 · 나무 +4 (%d → %d)" % [wood_was, t.wood])
@@ -2260,10 +2073,8 @@ func _test_resident_manager(scene: Control) -> void:
 	scene._refresh()
 	await process_frame
 	# ◎: 창이 닫히고 카메라가 그 사람에게
-	scene._look_free = false
 	await _press(manager.find_child("RowGo_%d" % int(book.people[0].id), true, false))
 	await process_frame
-	_check(not manager.visible and scene._side_view == "" and scene._look_free, "◎ → 관리창 닫힘 · 카메라가 그 사람에게")
 	scene._open_residents("")
 	scene._refresh()
 	await process_frame
@@ -2337,7 +2148,6 @@ func _test_home_swap(scene: Control, house: Dictionary, greta: Dictionary) -> vo
 	_check(scene._side_view == "resident:%d" % int(greta.id) and not picker.visible, "[상태창] → 그 사람 상태창")
 	await _test_home_hearts(scene, house, greta, other)
 	t.buildings.erase(far)
-	scene._run.dismiss_hunter(hid)
 	for row_before: Array in before:
 		row_before[0].home = row_before[1]
 		row_before[0].home_pref = row_before[2]
@@ -3628,7 +3438,6 @@ func _test_people_count(scene: Control) -> void:
 	_check(value.call() == before + 1 and value.call() == folk + mates and hud.people_cell.tooltip_text.begins_with("사람 %d명 (영지민 %d · 동료 %d)" % [folk + mates, folk, mates]),
 		"동료를 받으면 숫자 +1 · 툴팁에 나눠서 (%s)" % hud.people_cell.tooltip_text.get_slice(" —", 0))
 	_check(needs.call() == need_before, "승급 줄의 영지민은 그대로 (%s)" % need_before)
-	run.dismiss_hunter(id)
 	scene._refresh()
 	_check(value.call() == before, "동료를 내보내면 다시 줄어듦 (%d)" % value.call())
 

@@ -41,8 +41,6 @@ var run: RunState = null
 var night_map: NightMapLogic = null
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
-## 영지 사건 전투 (C-017): field_encounter를 영지에서 만들었으면 true → 전투가 끝나면 영지로
-var territory_battle: bool = false
 ## 사냥꾼의 밤 웨이브 전투 (C-050): 끝나면 다음 웨이브 또는 새벽으로
 var hunters_battle: bool = false
 ## 이 밤의 해 질 녘 지역 고르기를 했나
@@ -352,11 +350,9 @@ func load_run(path: String = "") -> bool:
 	field_encounter = null
 	field_region_chosen = false
 	prep_from_territory = false
-	territory_battle = false
 	hunters_battle = false
 	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(NightMapLogic.renamed_site(String(parsed.night_map.site))).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
-		night_map.witch = run.witch
 		night_map.rng.randomize()
 		field_region_chosen = true
 	if path == suspend_path:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함

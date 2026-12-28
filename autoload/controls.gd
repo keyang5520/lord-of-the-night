@@ -11,9 +11,6 @@ const DEFAULTS: Dictionary = {
 	"move_right": [KEY_D, KEY_RIGHT],
 	"move_click": ["mouse:1"],
 	"interact": [KEY_E],
-	"ability_1": [KEY_1],
-	"ability_2": [KEY_2],
-	"ability_3": [KEY_3],
 	"open_map": [KEY_M],
 	"open_menu": [KEY_ESCAPE, KEY_TAB],
 	# 밤 지도 (controls.md 1장, C-049): R 귀환 · 핀 정보 (마우스는 올리기 / 오른쪽 클릭)

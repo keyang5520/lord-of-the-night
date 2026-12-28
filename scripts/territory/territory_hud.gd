@@ -432,7 +432,7 @@ func refresh() -> void:
 ## ① 영지민 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
-	_people_rows[0].text = "행복 %d │ 영지민 %d · 구울 %d" % [_t.happiness, book.population(), book.ghouls.size()]
+	_people_rows[0].text = "행복 %d │ 영지민 %d" % [_t.happiness, book.population()]
 	_people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
 	_scale_bar.value = _t.rule_scale
 	_scale_label.text = "%+d %s" % [_t.rule_scale, _t.secret.scale_name()]
@@ -452,7 +452,7 @@ func _refresh_people() -> void:
 	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
 	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 갈림길에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
-	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸. 구울은 따로
+	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸.
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
 	var idle: Array[Dictionary] = _t.idle_people()
 	var eating: int = 0
@@ -461,9 +461,8 @@ func _refresh_people() -> void:
 			eating += 1
 			continue
 		count[p.job] = int(count.get(p.job, 0)) + 1
-	var ghouls: int = book.working_ghouls()
-	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s%s" % [
-		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else "", " · 구울 %d" % ghouls if ghouls > 0 else ""]
+	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s" % [
+		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else ""]
 	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = _t.resident_warnings()

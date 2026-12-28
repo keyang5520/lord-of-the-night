@@ -419,7 +419,7 @@ func exodus_people() -> Array[Dictionary]:
 ## 🦇 뱀파이어 건물 (피 · 혈족 유지비가 있는 건물)
 static func is_vampire(building_id: String) -> bool:
 	var d: BuildingData = TerritoryLogic.building_data(building_id)
-	return d != null and (d.upkeep_blood > 0 or d.upkeep_kin > 0)
+	return d != null and (d.upkeep_blood > 0)
 
 
 ## 순회 수사 [쉬게 한다]: 오늘 멈춘 건물인가

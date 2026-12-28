@@ -1671,8 +1671,6 @@ func lights_at(p: Vector2) -> Array[Dictionary]:
 
 ## 달빛 아래인가: 달이 뜬 무대에서 구름 그림자 밖
 func moon_lit(p: Vector2) -> bool:
-	if stage_flag("sun"):  # 낮 전투 (6-4): 온 무대가 햇빛, 그늘만 어둠
-		return not in_shade(p)
 	if not moon:
 		return false
 	for cloud in clouds:
@@ -1820,16 +1818,6 @@ func _smoke_slow(p: Vector2) -> float:
 ## 무대 깃발 (사연 전투의 특별 규칙, stages.csv flags): trap_shade 덫에 걸린 적 발밑은 그늘 · no_veil 박쥐 장막이 모닥불을 못 끔
 func stage_flag(flag: String) -> bool:
 	return stage != null and stage.flags.has(flag)
-
-
-## 낮 전투의 그늘 (stages.csv shades: 건물 · 나무 아래의 고정 어둠) 안인가
-func in_shade(p: Vector2) -> bool:
-	if stage == null:
-		return false
-	for i in stage.shade_spots.size():
-		if p.distance_to(stage.shade_spots[i]) < stage.shade_radii[i]:
-			return true
-	return false
 
 
 # ── 성 앞 방어 (교단의 진격 · 반격 방어전, 6-3) ───────────────

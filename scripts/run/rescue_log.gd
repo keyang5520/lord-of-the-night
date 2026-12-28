@@ -141,16 +141,6 @@ static func rescue_data(id: String) -> RescueData:
 	return null
 
 
-## 이 판에서 쓸 수 있는 구출인가 (모험가는 그 직업의 틀 유닛이 있어야, 수인 · 힐러는 아직 없음)
-func rescue_usable(r: RescueData) -> bool:
-	var run: RunState = _r()
-	if r.site == "":  # 명인 계약서 ★5는 핀이 아님 (어둠의 상인)
-		return false
-	if r.kind == "sup":  # 감독은 전투 데이터가 없어도 됨 (루 · 오스릭)
-		return true
-	return Units.exists(String(run._territory_rules().hunter_jobs.get(r.job, "")))
-
-
 ## 조건 한 줄 → 모자란 것 (맞으면 "")
 func _need_gap(part: String, day: int) -> String:
 	var run: RunState = _r()

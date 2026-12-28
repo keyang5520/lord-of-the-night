@@ -108,13 +108,6 @@ func refresh() -> void:
 	_mat.set_shader_parameter("lights", lights)
 	_send_zones("darks", "dark_count", logic.dark_zones, 24)
 	_send_zones("eclipses", "eclipse_count", logic.eclipse_zones, 8)
-	var sun: bool = logic.stage_flag("sun")
-	var shades: Array[Dictionary] = []
-	if sun:
-		for i in logic.stage.shade_spots.size():
-			shades.append({"pos": logic.stage.shade_spots[i], "radius": logic.stage.shade_radii[i]})
-	_send_zones("shades", "shade_count", shades, 12)
-	_mat.set_shader_parameter("sun", sun)
 	_mat.set_shader_parameter("moon", logic.moon)
 	var clouds: PackedVector2Array = []
 	for cloud in logic.clouds:

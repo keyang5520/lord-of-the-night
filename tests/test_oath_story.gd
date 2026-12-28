@@ -164,7 +164,7 @@ func _party_slots() -> void:
 
 
 func _win(night: NightMapLogic, run: RunState) -> void:
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	run.opening.tick({"night": night})
 
 
@@ -277,8 +277,8 @@ func _side_path(run: RunState, night: NightMapLogic, asks: Array) -> void:
 		for u: UnitData in run.tonight_party():
 			run.hp[u.id] = roundi(run.unit_view(u.id).max_hp * h)
 		night.party_power = run.party_power()
-		var skulls: Array = ["w_b0_1", "w_b0_3"].map(func(at: String) -> int: return night.danger(night.pin_at(at)))
-		_check(h < 1.0 or skulls.max() <= 1, "옆길 해골 (HP %d%%): %s · 파티 %d · 적 %d" % [roundi(h * 100.0), skulls, roundi(night.party_power), roundi(night.foe_power(night.pin_at("w_b0_3")))])
+		var skulls: Array = ["w_b0_1", "w_b0_3"].map(func(at: String) -> int: return night.fight.danger(night.pin_at(at)))
+		_check(h < 1.0 or skulls.max() <= 1, "옆길 해골 (HP %d%%): %s · 파티 %d · 적 %d" % [roundi(h * 100.0), skulls, roundi(night.party_power), roundi(night.fight.foe_power(night.pin_at("w_b0_3")))])
 	for u: UnitData in run.tonight_party():
 		run.hp.erase(u.id)
 	for at: String in ["w_b0_1", "w_b0_3"]:
@@ -294,7 +294,7 @@ func _side_path(run: RunState, night: NightMapLogic, asks: Array) -> void:
 		for group: String in [String((NightMapLogic.SIDE_PATH[at] as Dictionary).foes)]:  # 나올 수 있는 무리마다
 			var ask: Dictionary = (asks[-1] as Dictionary).duplicate(true)
 			ask.enemies = Array(group.split("|"))
-			ask["dark_mult"] = night.foe_mult({"site": at, "kind": String(night.pin_at(at).kind), "battles": [group], "level": ask.enemy_level, "index": 0, "done": false})
+			ask["dark_mult"] = night.fight.foe_mult({"site": at, "kind": String(night.pin_at(at).kind), "battles": [group], "level": ask.enemy_level, "index": 0, "done": false})
 			var r: Array = _many(run, ask, DarkTypes.Policy.CAREFUL)
 			_check(r[0] >= 17, "  %s: %d / 20판 · 한 판 %.1f초" % [group, r[0], r[1]])
 		_win(night, run)

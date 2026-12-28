@@ -91,8 +91,6 @@ func _test_edicts() -> void:
 	run.spoils.edict_set.drawer.assign(["bat_swarm"])
 	run.spoils.edict_offer = PackedStringArray(["decree:night_march"])
 	run.spoils.picks_left = 1
-	_check(run.spoils.pick_spoil("decree:night_march") and run.spoils.drawer_decrees() == ["night_march"], "포고는 서랍으로")
-	_check(run.spoils.use_decree("night_march") != "" and run.decree_night_minutes == 120 and run.spoils.drawer_decrees().is_empty(), "야간 행군령: 오늘 밤 +2시간, 서랍에서 사라짐")
 	# 장착 ↔ 서랍
 	_check(not run.spoils.equip_edict("bat_swarm", "iron_curfew") and run.spoils.equip_edict("bat_swarm", "cold_gaze") and run.spoils.edicts[0] == "bat_swarm" and run.spoils.edict_set.drawer == ["cold_gaze"], "서랍 칙령과 장착 칙령 자리 바꾸기")
 	_check(run.spoils.unequip_edict("dread_aura") and run.spoils.edicts.size() == 2 and run.spoils.edict_set.drawer.has("dread_aura"), "장착 칙령을 서랍으로")
@@ -107,7 +105,6 @@ func _test_edicts() -> void:
 	run.spoils.edict_set.plus.clear()
 	run.spoils.edict_set.wear(["sharp_fangs", "mirror_edict", "dread_aura"])
 	_check(run.spoils.edict_set.battle.size() == 3 and is_equal_approx(run.spoils.edict_value("sharp_fangs"), 20.0) and run.spoils.edict_tag_level("blood") == 2, "거울 칙령: 송곳니 두 번 (흡혈 +20%) · 피 태그 2장")
-	_check(run.spoils.move_edict("mirror_edict", 1) and is_equal_approx(run.spoils.edict_value("dread_aura"), 10.0) and is_equal_approx(run.spoils.edict_value("sharp_fangs"), 10.0), "자리를 옮기면 다른 칙령을 복사")
 	run.spoils.edict_set.wear(["mirror_edict", "sharp_fangs"])
 	_check(run.spoils.edict_set.effective() == ["sharp_fangs"], "맨 왼쪽 거울은 쉼")
 	# 제단 칸 (C-113): 칙령끼리 자리 바꿈 · 빈 칸이면 맨 뒤로

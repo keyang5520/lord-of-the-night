@@ -35,15 +35,15 @@ func _init() -> void:
 	var dark: DarkRules = DarkBattleLogic.load_rules()
 	for site: String in ["e_t5", "e_t17"]:
 		var pin: Dictionary = {"kind": "boss", "site": site, "battles": [String(map.strong[site].group)], "level": int(map.strong[site].level), "index": 0}
-		_check(night.foe_mult(pin) == dark.strong_site_mult[site], "강한 몹 %s: 자리마다의 적 배율" % site)
+		_check(night.fight.foe_mult(pin) == dark.strong_site_mult[site], "강한 몹 %s: 자리마다의 적 배율" % site)
 		night.party_power = 99999.0
-		_check(night.danger(pin) == 1, "강한 몹 %s: 아주 강해지면 해골 1 (0은 안 됨)" % site)
-		night.party_power = night.foe_power(pin) * 0.9
-		_check(night.danger(pin) == 4 and night.warns(pin), "강한 몹 %s: 파티가 더 약하면 위험 · 싸우기 전에 물음" % site)
-		_check(night.power_line(pin).begins_with("[개발용]"), "개발용 한 줄: %s" % night.power_line(pin))
+		_check(night.fight.danger(pin) == 1, "강한 몹 %s: 아주 강해지면 해골 1 (0은 안 됨)" % site)
+		night.party_power = night.fight.foe_power(pin) * 0.9
+		_check(night.fight.danger(pin) == 4 and night.warns(pin), "강한 몹 %s: 파티가 더 약하면 위험 · 싸우기 전에 물음" % site)
+		_check(night.fight.power_line(pin).begins_with("[개발용]"), "개발용 한 줄: %s" % night.fight.power_line(pin))
 	var core: Dictionary = {"kind": "core", "site": "e_t23", "battles": ["bandit"], "level": 1, "index": 0}
 	night.party_power = 99999.0
-	_check(night.danger(core) == 3, "핵심부 결전은 적어도 해골 3")
+	_check(night.fight.danger(core) == 3, "핵심부 결전은 적어도 해골 3")
 	# 초반 자리 (C-266): 2일 밤 영주 + 브람이면 어느 영지로 가도 1 ~ 4칸은 해골 2까지
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
@@ -65,16 +65,16 @@ func _init() -> void:
 		for group: String in String(map.zone(String(site_data.zone)).encounters).split(";"):
 			for kind: String in ["beast", "elite"]:
 				var early: Dictionary = {"kind": kind, "site": String(site_data.id), "battles": [group], "level": int(site_data.enemy_level) + (2 if kind == "elite" else 0), "index": 0}
-				if night.danger(early) > 2:
-					print("    ", early, " ", night.power_line(early))
-				worst = maxi(worst, night.danger(early))
+				if night.fight.danger(early) > 2:
+					print("    ", early, " ", night.fight.power_line(early))
+				worst = maxi(worst, night.fight.danger(early))
 				checked += 1
 	_check(checked > 100 and worst <= 2 and worst >= 1, "1 ~ 4칸 무리 %d가지: 가장 위험해도 해골 %d" % [checked, worst])
 	var near: Dictionary = {"kind": "beast", "site": "w_t3", "battles": ["wolf|wolf|wolf"], "level": 2, "index": 0}
-	var before: Array = night.foe_mult(near)
+	var before: Array = night.fight.foe_mult(near)
 	night.party_power = 99999.0
-	_check(night.foe_mult(near) == before and night.danger(near) == 0 and night.can_instant(near), "적의 세기는 자리마다 고정 · 강해지면 해골 0 = 싸우지 않고 이기기")
+	_check(night.fight.foe_mult(near) == before and night.fight.danger(near) == 0 and night.can_instant(near), "적의 세기는 자리마다 고정 · 강해지면 해골 0 = 싸우지 않고 이기기")
 	near.kind = "baron"
-	_check(night.foe_mult(near) == [1.0, 1.0], "나중에 오는 무리 (남작군)는 안 낮춤")
+	_check(night.fight.foe_mult(near) == [1.0, 1.0], "나중에 오는 무리 (남작군)는 안 낮춤")
 	print("전투력: %d개 중 %d개 실패" % [_count, _failed])
 	quit(1 if _failed > 0 else 0)

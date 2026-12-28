@@ -19,9 +19,6 @@ extends Resource
 @export var light_kinds: PackedStringArray = []
 @export var light_spots: PackedVector2Array = []
 @export var light_radii: PackedFloat32Array = []
-## 그늘 (낮 전투의 고정 어둠 구역, 단계 5에서 씀)
-@export var shade_spots: PackedVector2Array = []
-@export var shade_radii: PackedFloat32Array = []
 ## 달빛 (서쪽): 무대 전체가 불빛 · 구름 그림자 (가운데 x 자리들) 아래만 어둠
 @export var moon: bool = false
 @export var cloud_spots: PackedFloat32Array = []

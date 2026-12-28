@@ -103,11 +103,6 @@ func get_looted_enemies() -> Array[BattleUnit]:
 	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and not u.is_active() and not u.escaped and not u.subdued)
 
 
-## 스스로 도망친 · 빠져나간 적 (전리품 없음)
-func get_escaped_enemies() -> Array[BattleUnit]:
-	return _filter(units, func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.escaped)
-
-
 # ── 보상 (옛 · 새 전투가 같은 식) ─────────────────────
 
 ## 보상을 받는 결과인가: 승리. 새 전투는 철수도 (그때까지 쓰러뜨린 적의 몫만)

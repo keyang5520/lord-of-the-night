@@ -26,13 +26,8 @@ var petitions_day: int = -1
 var summon_day: int = -1
 
 
-
 ## 상점에서 산 장비 (런이 가져감): [{id, grade}]
 var bought_gear: Array[Dictionary] = []
-## 피의 서약: 이번 서약의 밤에 한 것 ("" · "ghoul" · "kin")과 만든 구울 수, 그날
-var oath_kind: String = ""
-var oath_count: int = 0
-var oath_day: int = -1
 ## 집사 보고에 넣을 새벽 일 (advance_day가 가져감)
 var lines: Array[String] = []
 var next_id: int = 1
@@ -64,53 +59,19 @@ func take_lines() -> Array[String]:
 
 # ── 뱀파이어 식사 (resources.md 2-3) ──────────────────
 
-## 하루 피: 영주 (단계별 3 · 5 · 10) + 혈족 5 × n + 구울 1 × n
-func meal_cost(kin_count: int) -> int:
-	var r: TerritoryRules = _rules()
-	return _terr().lord_meal() + r.meal_kin * kin_count + ghoul_meal(_book().ghouls.size())
+## 하루 피: 영주 (단계별)
+func meal_cost() -> int:
+	return _terr().lord_meal()
 
 
-## 구울 n명 식사 피 (구울 우리가 있으면 0.5씩, 올림, C-011)
-func ghoul_meal(n: int) -> int:
-	var r: TerritoryRules = _rules()
-	return ceili(n * r.meal_ghoul * (r.ghoul_pen_meal if _terr().count_on("ghoul_pen") > 0 else 1.0) - 0.0001)
-
-
-## 해 질 녘 식사: 영주 → 혈족 → 구울 순으로 먹고, 모자라면 굶주림. {lord_fed, kin_fed, ghouls_fed, eaten}
-func vampire_meal(kin_count: int) -> Dictionary:
+## 해 질 녘 식사. 모자라면 굶주림. {lord_fed, eaten}
+func vampire_meal() -> Dictionary:
 	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = _rules()
-	var result: Dictionary = {"lord_fed": false, "kin_fed": 0, "ghouls_fed": 0, "eaten": 0}
-	var lord_cost: int = t.lord_meal()
-	if t.blood >= lord_cost:
-		t.blood -= lord_cost
-		result.eaten += lord_cost
-		result.lord_fed = true
-	for i in kin_count:
-		if t.blood >= r.meal_kin:
-			t.blood -= r.meal_kin
-			result.eaten += r.meal_kin
-			result.kin_fed += 1
-		elif int(t.items.get("thick_blood", 0)) > 0:  # 피가 모자라면 진한 피 1 = 피 5 (C-011)
-			t.items.thick_blood -= 1
-			result.kin_fed += 1
-			result.thick_used = int(result.get("thick_used", 0)) + 1
-	var report: Array[String] = []
-	var ghoul_count: int = _book().ghouls.size()
-	var all_cost: int = ghoul_meal(ghoul_count)
-	if t.blood >= all_cost:
-		t.blood -= all_cost
-		result.eaten += all_cost
-		result.ghouls_fed = ghoul_count
-	else:  # 먹을 수 있는 만큼만 (한 명 몫씩)
-		while result.ghouls_fed < ghoul_count and ghoul_meal(result.ghouls_fed + 1) <= t.blood:
-			result.ghouls_fed += 1
-		var cost: int = ghoul_meal(result.ghouls_fed)
-		t.blood -= cost
-		result.eaten += cost
-	_book().feed_ghouls(result.ghouls_fed, report)
-	lines.append_array(report)
-	return result
+	var cost: int = t.lord_meal()
+	if t.blood < cost:
+		return {"lord_fed": false, "eaten": 0}
+	t.blood -= cost
+	return {"lord_fed": true, "eaten": cost}
 
 
 # ── 지하 감옥 (dungeon.md) ────────────────────────────
@@ -530,18 +491,6 @@ func price_of(entry: Dictionary) -> int:
 	return ceili(entry.price * price_mult() - 0.0001)
 
 
-
-# ── 피의 서약: 구울 (thralls.md 2~4장) ─────────────────
-
-## C-022: 피의 서약 꺼 둠 (영지의 뱀파이어는 영주 하나 · 구울 · 혈족 없음). 다시 켤 때 서약의 밤을 언제로 할지부터 정할 것 (달 주기는 C-118에서 없앰)
-func is_oath_day() -> bool:
-	return false
-
-
-func ghoul_cap() -> int:
-	return _rules().ghouls_per_stage * _terr().stage + _rules().ghoul_pen_cap * _terr().count_on("ghoul_pen")
-
-
 # ── 성 안 시설 (심문실, C-011) ─────────────────────────
 
 ## 지은 성 안 시설: id → 다 지어지는 날
@@ -550,18 +499,6 @@ var parts: Dictionary = {}
 
 func has_part(id: String) -> bool:
 	return parts.has(id) and _terr().day >= int(parts[id])
-
-
-func part_block_reason(id: String) -> String:
-	var t: TerritoryLogic = _terr()
-	var data: BuildingData = TerritoryLogic.building_data(id)
-	if parts.has(id):
-		return "이미 있음" if has_part(id) else "짓는 중 (%d일 완성)" % int(parts[id])
-	if data.unlock_stage > t.stage:
-		return "영지 %d단계부터" % data.unlock_stage
-	if not t.can_pay(data.cost()):
-		return "비용 부족 (%s)" % TerritoryLogic.cost_text(data.cost())
-	return ""
 
 
 ## 설득 확률: 기본 + 통치 저울 엄격 +10%p (C-157) + 심문실 +20% + (교회 포로) 핏빛 예배당 +30%
@@ -577,108 +514,13 @@ func persuade_chance(p: Dictionary) -> float:
 	return minf(chance, 1.0)
 
 
-## 구울 후보: 포로 전원 + 노예 출신·충성 60↑·후보에 오른 영지민 중 3명 (그날 고정). [{kind: prisoner·resident, id, name, note}]
-func ghoul_candidates(all: bool = false) -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = _rules()
-	var book: ResidentBook = _book()
-	var list: Array[Dictionary] = []
-	for p in prisoners:
-		list.append({"kind": "prisoner", "id": p.id, "name": p.name, "note": "지하 감옥 포로"})
-	var residents: Array[Dictionary] = []
-	for p in book.people:
-		var note: String = ""
-		if p.origin == "slave":
-			note = "노예 출신"
-		elif p.ghoul_candidate:
-			note = "스스로 원함" if p.traits.has("worshipper") else "후보에 오름"
-		elif p.loyalty >= r.ghoul_loyalty:
-			note = "충성 %d" % p.loyalty
-		if note != "" or all:
-			residents.append({"kind": "resident", "id": p.id, "name": p.name, "note": note if note != "" else "직접 고름"})
-	if not all and residents.size() > r.oath_candidates:
-		var rng := RandomNumberGenerator.new()
-		rng.seed = t.day * 7919 + 13  # 같은 날엔 같은 후보
-		while residents.size() > r.oath_candidates:
-			residents.remove_at(rng.randi_range(0, residents.size() - 1))
-	list.append_array(residents)
-	return list
-
-
-func ghoul_block_reason() -> String:
-	var t: TerritoryLogic = _terr()
-	if not is_oath_day():
-		return "서약의 밤 새벽에만"
-	if oath_day == t.day and oath_kind == "kin":
-		return "이번 서약의 밤엔 혈족을 만들었음"
-	if oath_day == t.day and oath_count >= _rules().oath_ghoul_max:
-		return "한 번에 구울 %d명까지" % _rules().oath_ghoul_max
-	if _book().ghouls.size() >= ghoul_cap():
-		return "구울은 영지 단계 × %d명까지" % _rules().ghouls_per_stage
-	if t.blood < _rules().ghoul_cost:
-		return "피 %d 필요" % _rules().ghoul_cost
-	return ""
-
-
-## 구울 만들기 (kind: prisoner · resident). 결과 문장
-func make_ghoul(kind: String, id: int) -> String:
-	var reason: String = ghoul_block_reason()
-	if reason != "":
-		return reason
-	var t: TerritoryLogic = _terr()
-	var book: ResidentBook = _book()
-	var name: String = ""
-	var former: String = ""
-	if kind == "prisoner":
-		var p: Dictionary = prisoner_by_id(id)
-		if p.is_empty():
-			return "포로가 없음"
-		prisoners.erase(p)
-		name = String(p.name).get_slice(" ", 1)
-		former = "예전엔 %s" % BattleTypes.josa(String(p.name).get_slice(" ", 0), "이었다", "였다")
-	else:
-		var p: Dictionary = book.by_id(id)
-		if p.is_empty():
-			return "영지민이 없음"
-		name = p.name
-		former = "예전엔 %s 영지민이었다" % book.table.origins.get(p.origin, "")
-		for fid: int in p.family + p.friends:
-			var other: Dictionary = book.by_id(fid)
-			if not other.is_empty():
-				book.add_memory(other, "family_ghoul")
-		book.remove(p)
-		t.add_scale(-_rules().scale_ghoul_resident, "구울")
-	t.blood -= _rules().ghoul_cost
-	book.add_ghoul(name, former)
-	if oath_day != t.day:
-		oath_count = 0
-	oath_day = t.day
-	oath_kind = "ghoul"
-	oath_count += 1
-	return _note_oath("%s 영주님의 피를 마시고 구울이 되었습니다. (피 −%d%s) 구울들은 불평하지 않습니다. 말을 못 하니까요." % [
-		BattleTypes.josa(name, "이", "가"), _rules().ghoul_cost, ", 저울 −%d" % _rules().scale_ghoul_resident if kind == "resident" else ""])
-
-
-## 혈족 의식을 기록 (동료 쪽은 RunState.make_kin)
-func record_kin() -> void:
-	oath_day = _terr().day
-	oath_kind = "kin"
-	oath_count = 1
-	_terr().add_scale(-_rules().scale_kin, "혈족 의식")
-
-
-func _note_oath(text: String) -> String:
-	lines.append("피의 서약: " + text)
-	return text
-
-
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
 	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed, "dwarf_returned": dwarf_returned,
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"bought_gear": bought_gear.duplicate(true),
-		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
+		"lines": lines.duplicate(), "next_id": next_id,
 		"parts": parts.duplicate()}
 
 
@@ -709,9 +551,6 @@ func load_dict(d: Dictionary) -> void:
 	bought_gear.clear()
 	for g: Dictionary in d.get("bought_gear", []):
 		bought_gear.append({"id": String(g.id), "grade": int(g.grade)})
-	oath_kind = String(d.get("oath_kind", ""))
-	oath_count = int(d.get("oath_count", 0))
-	oath_day = int(d.get("oath_day", -1))
 	lines.clear()
 	for line in d.get("lines", []):
 		lines.append(String(line))

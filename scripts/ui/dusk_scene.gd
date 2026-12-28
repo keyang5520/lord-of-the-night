@@ -4,10 +4,6 @@ extends Control
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
-## 동료 지도 능력 (C-053, 출전 고르는 화면의 동료 카드에만): 파티에 있으면 늘 켜짐
-const MAP_ABILITIES: Dictionary = {"hunter": "멀리 보기 — 핀의 적 구성이 보임", "blacksmith": "길 뚫기 — 바위로 막힌 길을 엶",
-	"cook": "자물쇠 — 보물 금고까지 (2배)", "tax_officer": "뇌물 — 금화 30으로 경비 통과 (호송대 · 상단 · 창고)",
-	"wolf_child": "늑대 길 — 늑대 · 짐승 위험 −1", "alchemist": "야영 — 파티 HP 25%, +1시간 (밤에 1번)"}
 
 var _run: RunState
 var _region: String = ""
@@ -148,13 +144,13 @@ func _refresh() -> void:
 		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
 			hunger = _run.territory.companion_hunger_stage(unit.id)
 			if hunger > 0:
-				text += " · " + (TerritoryLogic.THIRST_NAMES if _run.kin.has(unit.id) else TerritoryLogic.HUNGER_NAMES)[hunger]
+				text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
 		_label("· " + text, 14, Color(1, 1, 1, 0.9))
 		if hunger >= 0:
 			var label: Label = _box.get_child(_box.get_child_count() - 1)
 			var row := HBoxContainer.new()
 			var face := TextureRect.new()
-			face.texture = HungerFace.face(hunger, _run.kin.has(unit.id))
+			face.texture = HungerFace.face(hunger)
 			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			face.custom_minimum_size = Vector2(20, 20)
 			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -164,8 +160,6 @@ func _refresh() -> void:
 			row.add_child(label)
 			_box.add_child(row)
 		if not unit.is_lord:
-			if MAP_ABILITIES.has(unit.id) and NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 줄이 안 보임
-				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 13, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
 		_trinket_button(unit.id)
 	_lord_skills_panel()

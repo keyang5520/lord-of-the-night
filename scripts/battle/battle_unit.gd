@@ -20,27 +20,14 @@ var subdued: bool = false
 var escaped: bool = false
 ## 스킬 → 남은 재사용 · 대기 (초). 영주 카드도 여기
 var cooldowns: Dictionary = {}
-## 예고 바 (적의 큰 스킬): 쏠 스킬 · 대상 · 남은 초. cast_skill이 null이면 예고 중 아님
-var cast_skill: SkillData = null
-var cast_target: BattleUnit = null
-var cast_left: float = 0.0
-var cast_total: float = 0.0
-## 「도망칠 셈이다!」 바 남은 초 (0이면 없음) · 바 전체 길이. 다 차면 전장에서 빠짐
-var flee_left: float = 0.0
 ## 목격자 (C-127): 0 아님 · 1 👁 (봤지만 아직 모름) · 2 🔴 (본색을 봄) · 목격자로서 도망 중인가
 var witness: int = 0
-## 웅크림: 다음 자기 행동까지 받는 피해 감소
-var crouching: bool = false
 ## 받는 피해 -N% (피의 갑옷), 남은 초
 var damage_cut: int = 0
-## 매혹 내성 (C-125): 이 전투 시각까지 다시 매혹 안 됨
-var damage_cut_left: float = 0.0
 ## 동료 성향 (battle.md 0장). 영주·적은 쓰지 않음
 var stance: BattleTypes.Stance = BattleTypes.Stance.BALANCED
 ## 지명 (C-156): 다음 행동을 이 스킬 · 대상으로 고정 {skill, target}. 비면 없음
 var forced: Dictionary = {}
-## 남은 회피 횟수: 다음 공격 1번 무효 (최대 evade_seconds초)
-var evade_charges: int = 0
 ## 대신 맞아주는 아군 (수호)과 남은 초
 var covering: BattleUnit = null
 ## 지속형 상태: Status → 남은 초
@@ -108,13 +95,6 @@ func tick_statuses(dt: float) -> void:
 			remove_status(status)
 
 
-func cancel_cast() -> void:
-	cast_skill = null
-	cast_target = null
-	cast_left = 0.0
-	cast_total = 0.0
-
-
 ## 보호막 (「영지의 기도」 C-160): 피해를 HP보다 먼저 받음
 func take_damage(amount: int) -> void:
 	if shield > 0:
@@ -135,16 +115,3 @@ func hp_ratio() -> float:
 	return float(hp) / data.max_hp
 
 
-## 쓰러지거나 제압되어 전장에서 빠질 때
-func leave_field() -> void:
-	slot = -1
-	crouching = false
-	damage_cut = 0
-	damage_cut_left = 0.0
-	evade_charges = 0
-	covering = null
-	last_target = null
-	flee_left = 0.0
-	cancel_cast()
-	statuses.clear()
-	status_values.clear()

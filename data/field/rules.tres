@@ -3,6 +3,5 @@
 [ext_resource type="Script" path="res://scripts/field/field_rules.gd" id="1_s"]
 
 [resource]
-map_abilities_on = false
 script = ExtResource("1_s")
 band_ends = PackedInt32Array(7, 14, 17)

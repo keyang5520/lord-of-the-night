@@ -36,7 +36,6 @@ func _ids(list: Array) -> Array:
 
 
 func _test_night() -> void:
-	NightMapLogic.abilities_override = true
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 4
 	run.start()
@@ -45,21 +44,16 @@ func _test_night() -> void:
 	run.night_index = 3
 	var night: NightMapLogic = run.make_night_map()
 	night.blood_pool = 50
-	night.use_shadow()
-	night.chain = 2
-	night.chain_hot = true
 	var saved: Dictionary = night.to_dict()
 	var rules: FieldRules = night.rules
-	NightMapLogic.abilities_override = null
-	_check(bool(saved.shadow_ready) and int(saved.chain) == 2, "옛 밤 중단 저장: 그림자 걸음을 켠 채 · 연쇄 2")
 	saved.erase("story_pins")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(saved, rules)
-	_check(loaded != null and not loaded.shadow_ready and loaded.chain == 0 and not loaded.chain_hot, "불러오면 지도 능력 값은 무시 (꺼 둠, C-205)")
+	_check(loaded != null and loaded.blood_pool == 50, "불러와짐 · 영지 피 그대로")
 	_check(loaded.site == night.site and loaded.pins.size() == night.pins.size() and loaded.minutes == night.minutes, "자리 · 핀 · 시계는 그대로")
-	_check(loaded.use_scout() == "" and loaded.story_pins.is_empty(), "능력은 안 걸림 · 사연 자리 값은 빈 채")
+	_check(loaded.story_pins.is_empty(), "사연 자리 값은 빈 채")
 	_check(not loaded.returned, "값이 없는 옛 저장 · 안 끝난 밤: 돌아온 표시 없음")
 	# 쫓겨 돌아온 밤 (영주 HP 0)을 저장하고 불러와도 끝난 밤으로 남음
-	night._rout()
+	night.fight._rout()
 	var routed_night: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), rules)
 	_check(night.returned and routed_night.returned and routed_night.routed and routed_night.site == night.site, "쫓겨 돌아온 밤: 저장 → 불러오기 뒤에도 돌아온 채 (성 · 쫓김)")
 	_check(routed_night.movable_neighbors().is_empty(), "불러온 뒤 더 움직일 수 없음 (이 밤은 여기까지)")

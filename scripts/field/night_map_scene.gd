@@ -3,7 +3,7 @@ extends Control
 ## 웹으로 치면 상태 스토어(NightMapLogic)를 읽어 그리는 컴포넌트. 이웃 자리를 누르면 → 1.5초 날아가는 연출 → move_to() → 도착하면 바로 그 자리 일.
 ## C-117 · C-175: 성이 가운데, 이웃 영지 4곳 (줄기 · 가지 · 잔가지 · 영지끼리 닿는 길) · 띠 4개 (성 둘레 원). 지도는 지금 자리를 가운데로 확대해 보여 주고, M = 확대 3단계 (가까이 → 둘레 → 전체 지도).
 ##
-## 조작 (controls.md 1장): 이웃 자리 클릭 = 한 칸 이동 (이웃이 아니면 못 가는 이유만). 오른쪽 클릭 = 살펴보기 (정보 + 「여기로 이동」 · 핀치의 뇌물).
+## 조작 (controls.md 1장): 이웃 자리 클릭 = 한 칸 이동 (이웃이 아니면 못 가는 이유만). 오른쪽 클릭 = 살펴보기 (정보 + 「여기로 이동」).
 ## 1 그림자 걸음 · 2 박쥐 정찰 · 3 피 냄새 · R 귀환 · 피의 귀환 (버튼) · M 전체 지도. 마우스만으로도 전부 (핀 창 · 아래 버튼)
 ## 화면 (C-116 · C-214 그림 = NightMapArt): 지도 = 화면 전체 (배경 그림 + 어둠). 늘 떠 있는 것 = 왼쪽 위 영주 판 · 위 가운데 시계 판 · 오른쪽 아래 [귀환 n분] (+ 능력 버튼 묶음) · 메뉴 · 기록.
 ## 할 일 줄 (★ · ✦ · ⚠, C-141) · 「✦ n」 · 핀 창 · 한 줄 알림 · 야영 · 시체 꾸미기는 있을 때만. 핀은 아이콘만 + 마우스 상자, 고른 길만 금색
@@ -71,7 +71,7 @@ var _night: NightMapLogic
 var _leaving: bool = false
 ## 즉결 결과 창이 떠 있음 (C-163): [확인]을 누를 때까지 핀 창 · 이동을 막음
 var _instant_open: bool = false
-## 날아가는 연출: 지나갈 점들 (화면 좌표) · 0~1 · 도착할 자리 · 귀환인가 (가장 빠른 길로 한 번에) · 도착해서 할 일 ("bribe" = 핀치의 뇌물)
+## 날아가는 연출: 지나갈 점들 (화면 좌표) · 0~1 · 도착할 자리 · 귀환인가 (가장 빠른 길로 한 번에) · 자동 이동의 한 칸인가 ("pass" 지나감 · "auto" 마지막 칸)
 var _fly_points: PackedVector2Array = []
 var _fly_t: float = 0.0
 var _fly_to: String = ""
@@ -115,7 +115,6 @@ var _vis: Dictionary = {}
 var _familiar: Dictionary = {}
 ## 서장 안개 장벽 자리 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝 {자리: true}
 var _walls: Dictionary = {}
-var _camp_button: Button
 var _map_view: MapView
 ## 보기만 (C-222 낮에 보는 지도 DayMapWindow): 갈 수 있는 이웃 표시 · 확대 글자 없이, 자리를 모두 밝게
 var _view_only: bool = false
@@ -167,11 +166,6 @@ var _toast_tween: Tween
 ## 아래 가운데: 능력 묶음 + [귀환] (늘) · 그 위 줄: 야영 · 시체 꾸미기 (있을 때만)
 var _bar: HBoxContainer
 var _extra: HBoxContainer
-var _scout_button: Button
-var _abilities: HBoxContainer
-var _shadow_button: Button
-var _blood_return_button: Button
-var _scent_button: Button
 var _fake_button: Button
 var _home_button: Button
 ## 테스트 자동 사냥 (C-177, F9 · 에디터에서만): 화면 위 한 줄 · 다음 판단까지 남은 초
@@ -254,10 +248,8 @@ func _ready() -> void:
 		_show_pin()
 	if not _night.is_waiting_battle():  # 불러온 중단 저장은 지워졌으니 그 자리에서 다시 (C-224). 막 나선 밤도 바로: 첫 핀 전에 꺼도 같은 지도로 이어짐
 		GameState.save_suspend()
-	# 처음 안내 (C-061): 첫 밤 지도 → 지도 능력
+	# 처음 안내 (C-061): 첫 밤 지도
 	GameState.first("first_night_map", _nearest_pin_rect)
-	if _night.map_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 안내도 안 함
-		GameState.first("first_map_ability", "Abilities")
 	if _night.flags.has("clue:west_tutorial:1"):  # 첫 흔적 뒤 (C-120): 강한 몹 아이콘 설명
 		GameState.first("first_strong", func() -> Rect2: return _site_rect("w_t5"))
 	if not _night.west_only:  # 서장이 끝난 첫 밤 (C-139): 네 영지 마커가 다 보임 → 주인 넷 · 포탈 거점 · 문지기 · 핵심부
@@ -299,7 +291,7 @@ func _first_pin(at: String) -> void:
 	if pin.is_empty():
 		return
 	var spot := func() -> Rect2: return Rect2(get_global_transform() * _site_pos(at) - Vector2(SITE_RADIUS, SITE_RADIUS * 2.0), Vector2(SITE_RADIUS * 2.0, SITE_RADIUS)) if is_instance_valid(self) else Rect2()
-	if _night.is_battle_pin(pin) and _night.danger(pin) > 0:
+	if _night.is_battle_pin(pin) and _night.fight.danger(pin) > 0:
 		GameState.first("first_danger", spot)
 	match String(pin.kind):
 		"event":
@@ -352,18 +344,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if _night == null or _leaving or _fly_to != "" or is_instance_valid(_journal):
 		return
-	if not _night.map_on() and (event.is_action_pressed("ability_1") or event.is_action_pressed("ability_2") or event.is_action_pressed("ability_3")):
-		return  # 지도 능력을 꺼 둠 (C-205): 단축키도 안 먹음
-	if event.is_action_pressed("ability_1"):
-		_night.use_shadow()
-		_after_action()
-	elif event.is_action_pressed("ability_2"):
-		_night.use_scout()
-		_after_action()
-	elif event.is_action_pressed("ability_3"):
-		_night.use_scent()
-		_after_action()
-	elif event.is_action_pressed("map_return"):
+	if event.is_action_pressed("map_return"):
 		_go_home()
 	elif event.is_action_pressed("open_map"):
 		if not _view_locked():
@@ -864,7 +845,7 @@ func _ask_late(at: String, then: Callable) -> void:
 		then.call())
 
 
-## 살펴보기 (오른쪽 클릭): 오른쪽 창에 그 자리 정보와 「여기로 이동 (n분)」 · 핀치의 뇌물
+## 살펴보기 (오른쪽 클릭): 오른쪽 창에 그 자리 정보와 「여기로 이동 (n분)」
 func _select(at: String) -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
 		return
@@ -882,10 +863,9 @@ func _select(at: String) -> void:
 	go.name = "MoveHere"
 	go.focus_mode = Control.FOCUS_NONE
 	var m: int = _night.step_minutes(at) if _night.step_minutes(at) >= 0 else _night.two_step_minutes(at)  # 마차 두 칸 (C-112 ③)
-	var sneak_here: bool = _night.shadow_ready and _night.can_move(at) and _night._fights_on_arrival(_night.pin_at(at))  # 그림자 걸음 (C-118): 기습 / 지나치기
 	var far: Dictionary = {} if _night.can_move(at) else _night.auto_route(at)  # 먼 칸 = 자동 이동 (C-174)
 	if _night.can_move(at):
-		go.text = "여기로 이동 (%s → %s 도착)%s" % [NightMapLogic.duration_text(m), _night.clock_text(_night.minutes + m), " — 그림자 기습" if sneak_here else (" — 사냥 연쇄" if _night.chain_target(at) else "")]
+		go.text = "여기로 이동 (%s → %s 도착)" % [NightMapLogic.duration_text(m), _night.clock_text(_night.minutes + m)]
 		go.pressed.connect(_ask_late.bind(at, _ask_danger.bind(at, _fly.bind(at))))
 	elif int(far.get("minutes", -1)) >= 0:
 		go.text = ("그래도 출발 (" if bool(far.late) else "출발 (") + "%d칸 · %s 도착)" % [(far.path as Array).size() - 1, _night.clock_text(_night.minutes + int(far.minutes))]
@@ -896,25 +876,6 @@ func _select(at: String) -> void:
 		go.text = "갈 수 없음 (%s)" % auto_block_text(at)
 		go.disabled = true
 	_pin_box.add_child(go)
-	if sneak_here:
-		var sneak := Button.new()
-		sneak.name = "MoveSneak"
-		sneak.focus_mode = Control.FOCUS_NONE
-		sneak.text = "그림자로 지나치기 (전투 없음 · 핀은 남음)"
-		sneak.pressed.connect(_fly.bind(at, "sneak"))
-		_pin_box.add_child(sneak)
-	var pin: Dictionary = _night.pin_at(at)
-	if _night.can_move(at) and _night.in_party(NightMapLogic.FINCH) and String(pin.get("kind", "")) in ["convoy", "caravan", "depot"] and int(pin.get("index", 0)) == 0:
-		var bribe := Button.new()  # 핀치 뇌물 (C-053): 도착하면 싸우지 않고 경비 통과
-		bribe.name = "MoveBribe"
-		bribe.focus_mode = Control.FOCUS_NONE
-		bribe.text = "핀치의 뇌물로 지나가기 (금화 %d)" % _night.rules.bribe_gold
-		if _night.can_bribe(pin):
-			bribe.pressed.connect(_fly.bind(at, "bribe"))
-		else:
-			bribe.text += " — 오늘 밤 모은 금화가 모자람"
-			bribe.disabled = true
-		_pin_box.add_child(bribe)
 	_redraw()
 
 
@@ -949,8 +910,8 @@ func _press_option(option: String) -> void:
 	_act(option)
 
 
-## 이웃 자리로 1.5초 날아가는 연출 → 도착하면 move_to (plan "bribe" = 핀치의 뇌물로 통과 · "sneak" = 그림자 걸음으로 지나치기)
-func _fly(at: String, plan: String = "") -> void:
+## 이웃 자리로 1.5초 날아가는 연출 → 도착하면 move_to
+func _fly(at: String) -> void:
 	if _fly_to != "" or not _night.can_move(at):
 		return
 	_selected = ""
@@ -960,7 +921,7 @@ func _fly(at: String, plan: String = "") -> void:
 	_fly_points = PackedVector2Array([_site_pos(_night.site), _site_pos(at)]) if mid == "" else PackedVector2Array([_site_pos(_night.site), _site_pos(mid), _site_pos(at)])
 	_fly_t = 0.0
 	_fly_to = at
-	_fly_plan = plan
+	_fly_plan = ""
 	_fly_secs = 0.0
 
 
@@ -1649,8 +1610,8 @@ func _draw_hover_box(c: Control) -> void:
 ## 마우스 상자에 적을 줄들
 func _hover_lines(id: String) -> PackedStringArray:
 	var lines: PackedStringArray = _night.hover_lines(id)
-	if OS.is_debug_build() and not lines.is_empty() and _night.power_line(_night.pin_at(id)) != "":  # 에디터 실행에서만 (C-265)
-		lines.append(_night.power_line(_night.pin_at(id)))
+	if OS.is_debug_build() and not lines.is_empty() and _night.fight.power_line(_night.pin_at(id)) != "":  # 에디터 실행에서만 (C-265)
+		lines.append(_night.fight.power_line(_night.pin_at(id)))
 	return lines
 
 
@@ -2289,32 +2250,11 @@ func _build_ui() -> void:
 	_pin_box.custom_minimum_size = Vector2(306, 0)
 	_pin_box.add_theme_constant_override("separation", 6)
 	_pin_panel.add_child(_pin_box)
-	# 오른쪽 아래 (늘, C-214): 능력 묶음 (C-118, 1 · 2 · 3 + 피의 귀환) + [귀환 n분]
+	# 오른쪽 아래 (늘, C-214): [귀환 n분]
 	_bar = HBoxContainer.new()
 	_bar.name = "NightBar"
 	_bar.add_theme_constant_override("separation", 8)
 	add_child(_bar)
-	var abilities := HBoxContainer.new()
-	abilities.name = "Abilities"
-	abilities.size_flags_vertical = Control.SIZE_SHRINK_END
-	abilities.visible = _night == null or _night.map_on()  # 지도 능력을 꺼 둠 (C-205): 버튼 묶음이 안 보임
-	_abilities = abilities
-	abilities.add_theme_constant_override("separation", 4)
-	_bar.add_child(abilities)
-	_shadow_button = _small_button(abilities, "Shadow", func() -> void:
-		_night.use_shadow()
-		_after_action())
-	_shadow_button.tooltip_text = "그림자 걸음: 켜 두면 다음 전투 칸에서 고름 — 싸우지 않고 지나치기 (핀은 남음) 또는 기습 (선제로 시작). 다시 누르면 취소 (피 돌려받음)"
-	_scout_button = _small_button(abilities, "Scout", func() -> void:
-		_night.use_scout()
-		_after_action())
-	_scout_button.tooltip_text = "박쥐 정찰: 두 칸 안의 안개를 걷고 핀 속 (적 구성 · 보상 · 잔가지 끝 등급)을 미리 봄"
-	_scent_button = _small_button(abilities, "Scent", func() -> void:
-		_night.use_scent()
-		_after_action())
-	_scent_button.tooltip_text = "피 냄새: 두 칸 안의 자리를 드러내고 핀마다 피 양 (마우스 상자에)"
-	_blood_return_button = _small_button(abilities, "BloodReturn", _blood_return)
-	_blood_return_button.tooltip_text = "피의 귀환: 어디서든 바로 성으로. 남은 밤은 버리고, 이 밤 얻은 것은 가져감"
 	_home_button = _button(_bar, "Home", _go_home)
 	_home_button.custom_minimum_size = Vector2(72, 72)
 	NightMapArt.set_font(_home_button, 15)
@@ -2325,15 +2265,11 @@ func _build_ui() -> void:
 	_home_button.add_theme_constant_override("h_separation", 2)
 	for look: Array in [["normal", MoonTheme.PARCH, MoonTheme.SILVER], ["hover", MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI], ["pressed", MoonTheme.BUTTON_ON, MoonTheme.SILVER_HI]]:
 		_home_button.add_theme_stylebox_override(look[0], MoonTheme.box(look[1], look[2], 2, 8, 36))
-	# 그 위 줄 (있을 때만): 오스릭 야영 · 시체 꾸미기
+	# 그 위 줄 (있을 때만): 시체 꾸미기
 	_extra = HBoxContainer.new()
 	_extra.name = "NightExtra"
 	_extra.add_theme_constant_override("separation", 8)
 	add_child(_extra)
-	_camp_button = _button(_extra, "Camp", func() -> void:  # 오스릭 야영 (C-053)
-		_night.camp()
-		_after_action())
-	_camp_button.text = "오스릭 야영 (+1시간)"
 	_fake_button = _button(_extra, "FakeHunt", func() -> void:  # 가짜 뱀파이어 사냥 (C-057)
 		if _night.fake_hunt():
 			_add_log("시체를 꾸몄다. 내일 마을에 「뱀파이어를 잡았다」는 소문이 돌 것이다.")
@@ -2542,14 +2478,6 @@ func _legend_icons() -> HFlowContainer:
 	return flow
 
 
-## 능력 묶음의 작은 버튼 (글자 12)
-func _small_button(parent: Node, node_name: String, on_press: Callable) -> Button:
-	var button := _button(parent, node_name, on_press)
-	button.custom_minimum_size = Vector2(0, 34)
-	NightMapArt.set_font(button, 15)
-	return button
-
-
 ## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
 func _go_home() -> void:
 	_close_instant()
@@ -2565,18 +2493,6 @@ func _go_home() -> void:
 	if _night.home_late():
 		notes.append("🌅 " + _night.late_note(_night.minutes + _night.home_minutes()))
 	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now)
-
-
-## 피의 귀환 (C-118) → 확인 창
-func _blood_return() -> void:
-	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
-		return
-	if _night.choice_asking():  # C-310
-		_add_log(_night.choice_line())
-		return
-	ConfirmBox.ask("피안개가 되어 바로 성으로 돌아가시겠습니까?", ["영지 피 −%d · 남은 밤은 버립니다 · 이 밤 얻은 것은 가져갑니다" % _night.rules.blood_return_blood], func() -> void:
-		_night.use_blood_return()
-		_after_action())
 
 
 func _go_home_now() -> void:
@@ -2625,11 +2541,10 @@ func _refresh() -> void:
 			parts.append("%s %d" % [_night._item_name(key), _night.loot[key]])
 			if key != "blood":
 				carried += int(_night.loot[key])
-	var chain: String = "  ⚔ 연쇄 %d" % _night.chain if _night.chain > 0 else ("  ⚔ 옆 칸 전투로 가면 사냥 연쇄" if _night.chain_hot else "")
 	_blood_label.text = str(_night.blood_left())
 	_bag_label.text = str(carried)
 	_portrait.level = int(_run.levels.get("lord", 1))
-	_info.text = "%d일 밤%s%s%s%s" % [_night.day, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "", chain,
+	_info.text = "%d일 밤%s%s%s" % [_night.day, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "",
 		"  · " + _run.defense.counter_text() if _run.defense.counter_text() != "" else "",
 		" · 포탈 %d/%d" % [_night.portal_hops_left, _night.portal_hops_max] if _night.portal_hops_max > 0 else ""]  # 포탈 건너가기 (C-171)
 	var tip: PackedStringArray = ["%d일 밤 · %s" % [_night.day, _night.map.display_name], "영지 피 %d" % _night.blood_left(),
@@ -2650,23 +2565,12 @@ func _refresh() -> void:
 		if String(_night.pins.get(at, {}).get("kind", "")) == "side" and String(_night.pins[at].get("event", "")) != "":
 			GameState.first("first_night_encounter")
 			break
-	_shadow_button.text = "1 그림자 걸음 피%d (%d)%s" % [_night.rules.shadow_blood, _night.shadow_left, " ✓" if _night.shadow_ready else ""]
-	_shadow_button.disabled = (_night.shadow_left <= 0 or _night.blood_left() < _night.rules.shadow_blood) and not _night.shadow_ready
-	_scout_button.text = "2 박쥐 정찰 피%d (%d)" % [_night.rules.bat_scout_blood, _night.scout_left]
-	_scout_button.disabled = _night.scout_left <= 0 or _night.blood_left() < _night.rules.bat_scout_blood
-	_blood_return_button.text = "피의 귀환 피%d (%d)" % [_night.rules.blood_return_blood, _night.blood_return_left]
-	_blood_return_button.disabled = _night.blood_return_left <= 0 or _night.blood_left() < _night.rules.blood_return_blood
-	_scent_button.text = "3 피 냄새 피%d (%d)" % [_night.rules.scent_blood, _night.scent_left]
-	_scent_button.disabled = _night.scent_left <= 0 or _night.blood_left() < _night.rules.scent_blood
-	_abilities.visible = _night.map_on()
-	_camp_button.visible = _night.has_map_skill(NightMapLogic.OSRIC)
-	_camp_button.disabled = not _night.can_camp()
 	_home_button.text = "귀환
 %s" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	_bar.reset_size()
 	_bar.position = Vector2(map_rect.end.x - 10 - 36 - 42 - 8 - _bar.size.x, map_rect.end.y - 8 - _bar.size.y)
-	_extra.visible = _camp_button.visible or _fake_button.visible
+	_extra.visible = _fake_button.visible
 	_extra.reset_size()
 	_extra.position = Vector2(roundf((map_rect.size.x - _extra.size.x) / 2.0), map_rect.end.y - 8 - 34 - 6 - _extra.size.y)
 	var now: int = (_night.start_clock + _night.minutes) % (24 * 60)
@@ -2719,7 +2623,7 @@ func quest_rows() -> Array[Dictionary]:
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
 			out.append({"text": "♥ %s 구하기 (%s쪽)" % [String(info.name), String(NightMapData.REALMS.get(_night.site_realm(String(info.site)), {}).get("name", "")).left(1)], "at": String(info.site)})
-	var lanes: Dictionary = _night.lanes()
+	var lanes: Dictionary = _night.pins_maker.lanes()
 	for at: String in lanes:  # 오늘 밤의 옆길 둘
 		out.append({"text": "◇ %s — %s (%s쪽)" % [String(lanes[at].name), String(lanes[at].text), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)], "at": at})
 	for at: String in _night.pins:  # 결전 준비 (C-260)

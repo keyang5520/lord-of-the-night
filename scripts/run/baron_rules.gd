@@ -23,7 +23,7 @@ extends Resource
 @export_group("검문소 대장 (4일부터)")
 ## 경계 종 장치가 붙은 만큼 낮춘 배율 [HP, 공격력]
 @export var captain_site: String = "e_t5"
-@export var captain_mult: Array[float] = [0.19, 0.66]
+@export var captain_mult: Array[float] = [0.2, 0.84]
 
 @export_group("8일 선발대")
 ## 웨이브마다 들어오는 순서대로 (모자라면 앞에서부터 셈)
@@ -31,7 +31,7 @@ extends Resource
 @export var vanguard_size: int = 3
 @export var vanguard_least: int = 2
 @export var vanguard_level: int = 4
-@export var vanguard_mult: Array[float] = [0.2, 0.62]
+@export var vanguard_mult: Array[float] = [0.27, 1.3]
 ## 문에 이만큼 닿으면 짐
 @export var vanguard_door: int = 2
 ## 깃발이 선 뒤 걷기 시작하는 새벽까지의 날 수
@@ -51,14 +51,14 @@ extends Resource
 @export var varg_base: String = "e_t14"
 @export var varg_site: String = "e_t17"
 @export var varg_level: int = 7
-@export var varg_mult: Array[float] = [0.13, 0.6]
+@export var varg_mult: Array[float] = [0.155, 0.88]
 
 @export_group("12일 결전")
 @export var finale_battles: PackedStringArray = ["empire_scout|road_patrol|crossbowman", "powder_bandit|bandit_raider|road_patrol", "baron|crossbowman"]
 @export var finale_stages: PackedStringArray = ["finale_1", "finale_2", "finale_lamp"]
 @export var finale_level: int = 8
 ## 판마다 [HP, 공격력] 배율 (성벽 · 안뜰 · 영주)
-@export var finale_mult: Array = [[0.6, 0.72], [0.48, 0.64], [0.17, 0.53]]
+@export var finale_mult: Array = [[0.65, 1.0], [0.55, 0.95], [0.18, 0.61]]
 ## 2판에서 목격자를 놓치면 3판에 더 오는 적 · 서쪽 늑대와 거래했을 때의 원군
 @export var finale_extra: String = "road_patrol"
 ## 남작군 깃발이 이만큼 걸어왔으면 [첫, 둘째] 전투에 finale_extra가 하나 더. 한 칸도 못 걸었으면 첫 전투에서 하나 빠짐

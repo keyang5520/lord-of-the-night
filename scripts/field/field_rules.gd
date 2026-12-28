@@ -36,9 +36,6 @@ extends Resource
 @export var min_night_minutes: int = 60
 ## 핀 하나 끝낼 때 드는 시간 (분): 채집 · 피 냄새 (전투는 minutes_battle)
 @export var gather_minutes: int = 20
-@export var scent_map_minutes: int = 10
-## 피 냄새가 드러내는 거리 (지금 자리에서 길 n칸 안, C-085)
-@export var scent_steps: int = 2
 ## 자리 종류마다 핀 묶음 비율 (C-117): 줄기 · 가지 · 잔가지 가운데 (사냥 · 강적 · 글 이벤트 · 채집 · 보물)
 @export var pin_ratio_trunk: String = "battle:60|elite:10|event:10|gather:10|treasure:10"
 @export var pin_ratio_branch: String = "battle:45|event:20|gather:25|treasure:10"
@@ -96,17 +93,6 @@ extends Resource
 @export var jonas_sites: Dictionary = {4: "w_t3", 5: "e_t1", 6: "w_t1"}
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
-## 지도 능력 비용 = 영지 피 (C-053 · C-118): 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새. 횟수는 아래 *_uses
-@export var bat_scout_blood: int = 3
-@export var shadow_blood: int = 5
-@export var blood_return_blood: int = 10
-@export var scent_blood: int = 3
-## 박쥐 정찰 (C-118): 지금 자리에서 길 n칸 안의 안개를 걷고 핀 속을 봄 · +분
-@export var bat_scout_steps: int = 2
-@export var bat_scout_minutes: int = 10
-## 사냥 연쇄 (C-118): 전투를 이긴 바로 다음 이동이 옆 칸 전투 핀이면 이동 0분 · 연쇄마다 그 전투 피 +N% (최대 chain_max)
-@export var chain_max: int = 3
-@export var chain_blood_pct: int = 10
 
 @export_group("강한 몹 · 흔적 · 영지 분노 · 결전 (C-119, 임시)")
 ## 문지기를 여는 흔적 수 · 흔적 핀을 지키는 적이 있을 확률 · 살피는 시간 (분)
@@ -321,8 +307,6 @@ extends Resource
 @export var spring_minutes: int = 60
 @export var altar_blood: int = 20
 @export var peddler_gold: int = 30
-## 동료 지도 능력: 핀치 뇌물 금화 30 · 오스릭 야영 HP 25% · +1시간
-@export var bribe_gold: int = 30
 ## 장인 · 설계도 (C-054): 나올 확률 (마을 빼 오기 · 호송대 · 상단 50% / 늑대인간 숲 30% / 도적 25% / 수수께끼 15%) · 설계도 30% · 행상 설계도 금화 60
 @export var artisan_chance_high: float = 0.5
 @export var artisan_chance_mid: float = 0.3
@@ -332,19 +316,10 @@ extends Resource
 @export var peddler_blueprint_gold: int = 60
 ## 장신구 (C-056): 보물상자에서 나올 확률
 @export var trinket_chest_chance: float = 0.25
-@export var camp_heal_pct: int = 25
-@export var camp_minutes: int = 60
-@export var bat_scout_uses: int = 2
 ## 지도 능력 스위치 (C-205): false = 영주 지도 능력 5 · 모험가 지도 능력을 꺼 둠 (버튼 · 단축키 · 출발 준비 능력 줄이 안 보이고 규칙이 안 걸림). true면 예전 그대로
-@export var map_abilities_on: bool = false
 ## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
-@export var map_ability_cards: PackedStringArray = PackedStringArray(["blood_hound", "bat_swarm", "shadow_back", "night_march"])
-@export var map_ability_buildings: PackedStringArray = PackedStringArray(["bat_nest"])
 ## 밤에 나가서 벌어 오는 영지 피의 비율 (C-321): 전투 · 나그네 · 글 이벤트 · 숨은 자리의 피, 챙겨 간 것보다 많이 남은 지닌 피에 곱함. 1 = 다 받음 · 0 = 밤에는 안 들어옴
 @export var night_blood_mult: float = 1.0 / 3.0
-@export var shadow_uses: int = 2
-@export var blood_return_uses: int = 1
-@export var scent_uses: int = 1
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시). 방향마다 다름 (C-320), 영지 없는 자리는 gather_options
 @export var gather_options: String = "wood:12|herb:4"
 @export var gather_by_realm: Dictionary = {"west": "herb:6|meat:3|moon_herb:2", "east": "grain:10|gold:20|alch_oil:2",
@@ -354,7 +329,6 @@ extends Resource
 ## 보물 핀: 금화 최소~최대, 마르타가 없으면 절반 (C-004 임시)
 @export var treasure_gold_min: int = 30
 @export var treasure_gold_max: int = 60
-@export var treasure_item: String = "whetstone"
 ## 보물 핀에서 강화석 1이 나올 확률 % (C-172, 마르타 없이도 · 안 나오면 지금처럼 숫돌 규칙, C-004 임시)
 @export var treasure_temper_chance: int = 20
 ## 화약 도적을 쓰러뜨리면 화약 1이 나올 확률 % (C-172, C-004 임시)
@@ -391,9 +365,6 @@ extends Resource
 @export var back_bite_enemies: String = "wolf|wolf_alpha"
 
 @export_group("이동")
-## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
-## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로
-@export var player_step_seconds: float = 0.18
 
 ## 드워프 호감 (C-099 8장, 분노와 따로, 값은 임시 C-004)
 @export var favor_start: int = 20

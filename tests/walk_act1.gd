@@ -88,7 +88,38 @@ func _battle_pins(night: NightMapLogic) -> int:
 	return night.pins.keys().filter(func(at: String) -> bool: return night.site_open(at) and night.is_battle_pin(night.pin_at(at))).size()
 
 
-func _night(_run: RunState, night: NightMapLogic, day: int, run_seed: int) -> void:
+## 길을 따라 한 칸씩. 도착할 때마다 거기 일을 끝냄
+func _go(night: NightMapLogic, to: String, st: Dictionary) -> void:
+	for step in 40:
+		if night.site == to or night.returned:
+			return
+		var path: Array = night.route(night.site, to).path
+		if path.size() < 2 or night.move_to(String(path[1])) == "":
+			return
+		_work(night, st)
+
+
+func _work(night: NightMapLogic, st: Dictionary) -> void:
+	for turn in 12:
+		if night.returned:
+			return
+		if night.is_waiting_battle():
+			st.fights = int(st.fights) + 1
+			night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+			continue
+		night.story_pending = ""
+		var pick: String = ""
+		for o: Dictionary in night.pin_options():
+			if bool(o.get("enabled", true)) and not String(o.id) in ["pass", "leave", "surrender", "end_night", "home", "sleep"] and not String(o.id).begins_with("rest"):
+				pick = String(o.id)
+				break
+		if pick == "" or night.act(pick) == "":
+			return
+		if not night.is_waiting_battle():
+			st.acts = int(st.acts) + 1
+
+
+func _night(run: RunState, night: NightMapLogic, day: int, run_seed: int) -> void:
 	var open: Array[String] = _open_sites(night)
 	var lost: Array[String] = []
 	for at: String in open:
@@ -135,34 +166,3 @@ func _night(_run: RunState, night: NightMapLogic, day: int, run_seed: int) -> vo
 	for i in 7:
 		row[i] += float(now[i])
 	print("시드 %d · %2d일: 열린 자리 %3d (서동남북 %s) 전투 핀 %2d → %2d · 전투 %2d · 일 %2d · %d분" % [run_seed, day, now[0], per, now[1], now[2], now[3], now[4], now[5]])
-
-
-## 길을 따라 한 칸씩. 도착할 때마다 거기 일을 끝냄
-func _go(night: NightMapLogic, to: String, st: Dictionary) -> void:
-	for step in 40:
-		if night.site == to or night.returned:
-			return
-		var path: Array = night.route(night.site, to).path
-		if path.size() < 2 or night.move_to(String(path[1])) == "":
-			return
-		_work(night, st)
-
-
-func _work(night: NightMapLogic, st: Dictionary) -> void:
-	for turn in 12:
-		if night.returned:
-			return
-		if night.is_waiting_battle():
-			st.fights = int(st.fights) + 1
-			night.resolve_battle(BattleOutcome.Result.VICTORY)
-			continue
-		night.story_pending = ""
-		var pick: String = ""
-		for o: Dictionary in night.pin_options():
-			if bool(o.get("enabled", true)) and not String(o.id) in ["pass", "leave", "surrender", "end_night", "home", "sleep"] and not String(o.id).begins_with("rest"):
-				pick = String(o.id)
-				break
-		if pick == "" or night.act(pick) == "":
-			return
-		if not night.is_waiting_battle():
-			st.acts = int(st.acts) + 1

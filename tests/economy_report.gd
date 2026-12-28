@@ -174,7 +174,7 @@ func _run(seed_value: int) -> Dictionary:
 			_design(t)
 		t.advance_day()  # d일 낮 끝 → 날짜 d+1
 		# d일 밤: 해 질 녘 식사 (영주 피 3), 사냥은 1일 밤부터 (C-064)
-		if not t.castle.vampire_meal(0).lord_fed:
+		if not t.castle.vampire_meal().lord_fed:
 			hungry += 1
 		if d >= 1:
 			_night_income(t, d)

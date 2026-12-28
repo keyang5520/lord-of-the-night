@@ -203,7 +203,6 @@ func _run() -> void:
 			var plain: String = gs.run.add_hunter(1, job, "누군가")
 			var art: String = fx._art(plain).resource_path
 			_check(art != "" and not art.contains("residents/"), "이름 없는 %s → 관리인 그림 (%s)" % [job, art.get_file()])
-			gs.run.dismiss_hunter(plain)
 	scene._people.queue_redraw()
 	await _frames(2)
 	bodies = scene._people._bodies

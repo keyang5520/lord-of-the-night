@@ -92,23 +92,23 @@ func _row(map: NightMapData, pin: Dictionary, realm: String, level: int, count: 
 		night.party_power = run.party_power()
 		night.party_ids = run.tonight_party_ids()
 		var kind: String = night.dark_kind(pin)
-		var request: Dictionary = {"enemies": night.pin_enemies(pin), "enemy_level": pin.level, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": kind,
+		var request: Dictionary = {"enemies": night.fight.pin_enemies(pin), "enemy_level": pin.level, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": kind,
 			"realm": realm, "pin_kind": pin.kind, "stage_seed": hash("stage|%s" % pin.site)}
-		request["dark_mult"] = night.foe_mult(pin)
+		request["dark_mult"] = night.fight.foe_mult(pin)
 		var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(request), seed_value * 13)
 		logic.ai_policy = DarkTypes.Policy.CAREFUL
 		logic.run_to_end()
 		_hp_left += logic.get_lord().hp_ratio()
 		_battles += 1
 		wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
-	var ratio: float = night.power_ratio(pin)
-	var level_now: int = night.danger(pin)
+	var ratio: float = night.fight.power_ratio(pin)
+	var level_now: int = night.fight.danger(pin)
 	var real: float = wins / _args.runs
 	var marks: Array = [1.01, 0.95, 0.8, 0.6, 0.4, -0.01]
 	var sum: Array = _sums.get(level_now, [0, 0.0, 0])
 	_sums[level_now] = [sum[0] + 1, sum[1] + real, sum[2] + (1 if real <= marks[level_now] and real >= marks[level_now + 1] else 0)]
-	print("%s | %s | %d | %d | %d | %d%% | %d | %d | %.2f | %s | %d%% | %d%%" % [pin.site, pin.battles[0], pin.level, level, count, roundi(hp * 100.0), roundi(night.party_power), roundi(night.foe_power(pin)), ratio,
-			"☠%d" % night.danger(pin), roundi(BattlePower.rules().win_chance(ratio) * 100.0), roundi(100.0 * wins / _args.runs)])
+	print("%s | %s | %d | %d | %d | %d%% | %d | %d | %.2f | %s | %d%% | %d%%" % [pin.site, pin.battles[0], pin.level, level, count, roundi(hp * 100.0), roundi(night.party_power), roundi(night.fight.foe_power(pin)), ratio,
+			"☠%d" % night.fight.danger(pin), roundi(BattlePower.rules().win_chance(ratio) * 100.0), roundi(100.0 * wins / _args.runs)])
 
 
 ## 영주 + 1막 동료 count명이 level 레벨인 런 (mate_level = 동료만 다른 레벨. 갓 구한 브람은 1레벨)

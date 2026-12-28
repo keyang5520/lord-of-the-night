@@ -142,7 +142,6 @@ func _button(parent: Node, node_name: String) -> Button:
 
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
-	NightMapLogic.abilities_override = true  # 능력 버튼 · 사냥 연쇄 검사는 스위치를 켠 채 (C-205). 꺼진 화면은 맨 끝에서 봄
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.opening.skip()  # 서장 (C-139)은 ui_prologue_click에서 — 여기선 보통 밤 (전리품 포함)
@@ -178,22 +177,6 @@ func _run() -> void:
 	var pill: Control = scene.find_child("ClockPill", true, false)
 	var pill_mid: float = pill.global_position.x + pill.size.x / 2.0 if pill != null else -1.0
 	_check(pill != null and pill.is_visible_in_tree() and absf(pill_mid - 576.0) <= 2.0 and pill.global_position.y < 40.0, "위 가운데 시계 알약 (가운데 %.0f)" % pill_mid)
-	var abilities: Control = scene.find_child("Abilities", true, false)
-	_check(abilities != null and abilities.is_visible_in_tree() and abilities.global_position.y > 590.0 and _button(scene, "Scent") != null and _button(scene, "Home").global_position.y > 560.0, "아래 능력 묶음 (C-118대로 4개) + 둥근 [귀환] (C-214: 오른쪽 아래)")
-	NightMapLogic.abilities_override = null  # 기본값 (C-205): 지도 능력을 꺼 둠 → 버튼 묶음이 안 보이고 단축키도 안 먹음
-	scene._refresh()
-	await _frames(2)
-	var blood_before: int = scene._night.blood_left()
-	var key := InputEventAction.new()
-	key.action = "ability_2"
-	key.pressed = true
-	Input.parse_input_event(key)
-	await _frames(2)
-	_check(not abilities.is_visible_in_tree() and _button(scene, "Home").is_visible_in_tree() and scene._night.blood_left() == blood_before, "지도 능력을 꺼 둠 (기본값): 능력 버튼 묶음이 안 보임 · [귀환]은 그대로 · 단축키 2가 안 먹음")
-	NightMapLogic.abilities_override = true
-	scene._refresh()
-	await _frames(2)
-	_check(abilities.is_visible_in_tree(), "스위치를 켜면 다시 보임")
 	var log_button: Button = _button(scene, "LogButton")
 	var log_panel: Control = scene.find_child("LogPanel", true, false)
 	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
@@ -251,7 +234,7 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.field_encounter != null and gs.field_encounter.dark_kind == "prologue", "도착 → 확인 창 없이 전투 화면 (1일 밤 = 서장 종류 → 새 전투, C-203 3-다) (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
 	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
-	night.resolve_battle(BattleOutcome.Result.VICTORY)
+	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	gs.field_encounter = null
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
@@ -259,11 +242,8 @@ func _run() -> void:
 	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
 	_check(night.site_visible("w_t2") and night.movable_neighbors().has("w_t2") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
 	var home: Button = _button(scene, "Home")
-	_check(home != null and home.text == "귀환 15분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
-	var shadow: Button = _button(scene, "Shadow")
-	var scout: Button = _button(scene, "Scout")
-	var blood_back: Button = _button(scene, "BloodReturn")
-	_check(shadow != null and shadow.text.contains("그림자 걸음") and scout != null and scout.text.contains("박쥐 정찰") and blood_back != null and blood_back.text.contains("피의 귀환") and _button(scene, "Bat") == null and _button(scene, "Dark") == null, "능력 버튼 (C-118): 그림자 걸음 · 박쥐 정찰 · 피 냄새 · 피의 귀환")
+	_check(home != null and home.text == "귀환
+15분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
 	_check(scene._info.text.contains("사냥 연쇄"), "전투를 이긴 뒤 정보 줄에 사냥 연쇄 안내 (%s)" % scene._info.text)
 
 	# 중단 저장에서 이어하기

@@ -19,7 +19,7 @@ const CHIPS: Array[Array] = [
 	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
-	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "bat_nest", "lord_hall", "portal"]],
+	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "lord_hall", "portal"]],
 	["monument", "기념물", ["lord_statue"]],
 ]
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
@@ -147,7 +147,7 @@ const DOCK_LOOKS: Array[Array] = [
 const DOCK_TOOLS: Dictionary = {"road": ["route", "도로"], "demolish": ["bulldozer", "철거"]}
 ## 칩 버튼 그림 = 대표 건물
 const CHIP_ART: Dictionary = {"house": "house", "food": "farm", "material": "lumber_yard", "village": "well", "hunt": "hunters_guild",
-	"welfare": "herb_hut", "decor": "fountain", "blueprint": "bat_nest", "monument": "lord_statue"}
+	"welfare": "herb_hut", "decor": "fountain", "blueprint": "portal", "monument": "lord_statue"}
 const DOCK_BUTTON: Vector2 = Vector2(62, 74)
 ## 건물 창이 열렸을 때 좁힌 칸 (C-181) · 아래 바 왼쪽 끝 (영주 탭이 왼쪽 위로 가서 화면 끝까지, C-218)
 const DOCK_BUTTON_NARROW: Vector2 = Vector2(44, 74)

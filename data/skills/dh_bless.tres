@@ -7,7 +7,7 @@
 script = ExtResource("2_qenp0")
 id = "dh_bless"
 display_name = "피의 가호"
-description = "군림 · 지닌 피 3. 동료 전원 HP +60, 5초 동안 공격 간격 −30%. 그동안 노림을 맞으면 버티고 되받아쳐 2초 기절"
+description = "군림 · 지닌 피 3. 동료 전원 HP +45, 5초 동안 공격 간격 −30%. 그동안 노림을 맞으면 버티고 되받아쳐 1.5초 기절"
 owner = "lord"
 weight = 0
 cost_type = 2

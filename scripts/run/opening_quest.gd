@@ -21,8 +21,6 @@ const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks
 const HOME_SITE: String = "castle"
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
-## 낮에 밤 단계가 다음일 때 줄 글 (C-150)
-const WAIT_DUSK: String = "18:00부터 출발 · 그전에는 영지 돌보기 (▶▶ 빨리 돌리기)"
 ## 새 이야기: 시계 옆 [해 질 녘까지 ▶▶] 버튼이 있음 (territory_scene.can_skip_to_dusk)
 const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보기 (시계 옆 [해 질 녘까지 ▶▶]로 넘김)"
 

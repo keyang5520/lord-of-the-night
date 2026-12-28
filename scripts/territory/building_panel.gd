@@ -112,7 +112,7 @@ func fill_castle() -> void:
 	pill.add_child(_text("● " + String(status[0]), 12, status[1]))
 	pill_row.add_child(pill)
 	col.add_child(pill_row)
-	var lines: PackedStringArray = ["아가씨의 집. 피 · 금고 · 승급", "피 상한 %d · 해 질 녘 식사 피 %d" % [_t.blood_cap(), _t.castle.meal_cost(scene._run.kin.size() if scene._run != null else 0)]]
+	var lines: PackedStringArray = ["아가씨의 집. 피 · 금고 · 승급", "피 상한 %d · 해 질 녘 식사 피 %d" % [_t.blood_cap(), _t.castle.meal_cost()]]
 	if _t.castle.intel > 0:
 		lines.append("심문으로 얻은 정보 %d개: 다음 밤 지도에서 숨은 곳이 보여요." % _t.castle.intel)
 	var about := _text("\n".join(lines), 13, CozyTheme.INK2)

@@ -64,36 +64,12 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	OpeningCutscene.skip_next = true
 	_clean()
-	_test_flags()
 	await _test_reward()
 	await _test_ending()
 	_test_broken_files()
 	_clean()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
-
-
-func _test_flags() -> void:
-	print("[브람을 구한 뒤 불러오기: 밤 지도 진행이 남음]")
-	var intros: Array[String] = (load(RunState.FRONTIER_MAP) as NightMapData).intro_ids()
-	_check(intros.has("bram_rescue"), "서장 지도의 연출 id: %s" % [intros])
-	gs.start_test_run("res://data/run/test_mid_day6.json")
-	var flags: Dictionary = gs.run.field_flags
-	for key: String in ["seen:bram_rescue", "seen:e_t1", "slain:e_t5", "clue:east:1", "base_open:e_t7", "held:e_t2"]:
-		flags[key] = true
-	var before: Array = flags.keys()
-	gs.run.deploy_site = "e_t7"
-	gs.save_run()
-	gs.load_run()
-	_check(before.all(func(key: String) -> bool: return gs.run.field_flags.has(key)) and gs.run.deploy_site == "e_t7", "깃발 %d개 · 출전 위치가 그대로 (%d개)" % [before.size(), gs.run.field_flags.size()])
-	gs.run.field_flags["seen:village:wolf_village"] = true  # 자리가 아닌 깃발이 섞여도 안 지움
-	gs.save_run()
-	gs.load_run()
-	_check(gs.run.field_flags.has("seen:village:wolf_village") and before.all(func(key: String) -> bool: return gs.run.field_flags.has(key)), "마을 첫 방문 깃발이 있어도 진행 그대로")
-	gs.run.field_flags = {"seen:castle": true, "seen:bandit_camp": true}
-	gs.save_run()
-	gs.load_run()
-	_check(gs.run.field_flags.is_empty(), "정말 옛 지도의 저장은 전처럼 비움")
 
 
 func _test_reward() -> void:

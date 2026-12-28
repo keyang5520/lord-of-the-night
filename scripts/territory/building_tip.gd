@@ -59,19 +59,7 @@ static func _body(lines: PackedStringArray, t: TerritoryLogic, data: BuildingDat
 		upkeep.append("피 %d/일" % data.upkeep_blood)
 	if data.upkeep_gold > 0:  # C-186
 		upkeep.append("금화 %d/일" % data.upkeep_gold)
-	if data.upkeep_kin > 0:
-		upkeep.append("혈족 1명당 피 %d/일 (지금 혈족 %d명)" % [data.upkeep_kin, t.kin_count()])
 	if not upkeep.is_empty():
 		lines.append("[color=%s]유지비: %s (모자라면 그날 꺼짐)[/color]" % [RED, " · ".join(upkeep)])
 
 
-## 피의 목욕탕: 혈족별 "카샤: 다시 목욕까지 hh:mm" (C-014)
-static func bath_text(t: TerritoryLogic) -> String:
-	var ids: Array[String] = t.kin_ids()
-	if ids.is_empty():
-		return "혈족이 없습니다"
-	var rows: PackedStringArray = []
-	for unit_id in ids:
-		var left: int = t.bath_cooldown_left(unit_id)
-		rows.append("%s: %s" % [t._unit_name(unit_id), "다음 새벽에 목욕" if left == 0 else "다시 목욕까지 %02d:%02d" % [left / 60, left % 60]])
-	return " · ".join(rows)

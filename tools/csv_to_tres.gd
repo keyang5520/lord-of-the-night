@@ -528,7 +528,6 @@ func _make_building(row: Dictionary) -> void:
 	building.category = row.get("category", "")
 	building.upkeep_blood = int(row.get("upkeep_blood", "0"))
 	building.upkeep_gold = int(row.get("upkeep_gold", "0"))
-	building.upkeep_kin = int(row.get("upkeep_kin", "0"))
 	building.aura_radius = float(row.get("aura_radius", "0"))
 	building.aura_mood = int(row.get("aura_mood", "0"))
 	building.aura_text = row.get("aura_text", "")
@@ -1076,13 +1075,6 @@ func _make_stage(row: Dictionary) -> void:
 		stage.enemy_roles.append(role)
 	stage.tracker_entry = _stage_point(row.id, "tracker_entry", row.tracker_entry) if row.tracker_entry != "" else Vector2(-1, -1)
 	stage.tracker_spot = _stage_point(row.id, "tracker_spot", row.tracker_spot) if row.tracker_spot != "" else Vector2(-1, -1)
-	for part in _split(row.shades):
-		var f: PackedStringArray = part.split(":")
-		if f.size() != 3:
-			_error("무대 %s: shades '%s' (x:y:반지름)" % [row.id, part])
-			continue
-		stage.shade_spots.append(Vector2(float(f[0]), float(f[1])))
-		stage.shade_radii.append(float(f[2]))
 	stage.flags = PackedStringArray(_split(row.get("flags", "")))
 	for part in _split(row.get("webs", "")):
 		var w: PackedStringArray = part.split(":")
