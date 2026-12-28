@@ -92,17 +92,18 @@ func _run() -> void:
 		quit(1)
 		return
 	await _snap("evening_1_prep")
-	_check(panel.find_child("Prep_powder", true, false) != null and panel.find_child("Prep_wolf", true, false) != null and panel.find_child("Prep_bond_h_kas", true, false) != null, "화약 · 늑대 · 동료의 부탁")
+	_check(panel.find_child("Prep_powder", true, false) == null and panel.find_child("Prep_wolf", true, false) == null and panel.find_child("Prep_bond_h_kas", true, false) != null, "북쪽은 정해짐 · 고르는 것은 부탁 들을 동료뿐")
 	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
 	await _frames(3)
-	_check(not is_instance_valid(scene._cutscene) and not run.field_flags.has("prep10_pick") and not scene._dusk_busy, "미루면 그냥 횃불이 켜짐")
+	_check(not is_instance_valid(scene._cutscene) and String(run.field_flags.get("prep10_pick", "")) == "powder" and not scene._dusk_busy, "부탁을 안 들어도 북쪽은 감, 횃불이 켜짐")
+	run.field_flags.erase("prep10_pick")
 	scene._prep_asked = 0
 	scene._open_gate()
 	await _frames(3)
 	((scene._cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene._cutscene), "카스의 부탁을 고름")
-	_check(String(BaronPlan.prep_pin(run.field_flags).get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
+	_check(String(BaronPlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
 	print("[12일 저녁]")
 	run.field_flags["gate:east"] = true
 	scene._open_gate()

@@ -218,7 +218,9 @@ func _lose() -> void:
 	var loaded: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
 	_check(_here(loaded) == ["h_kas"] and String(loaded.pin_at("e_t4").get("oath_rescue", "")) == "h_kas", "밤을 저장하고 불러와도 자리가 남음")
 	_next_dawn(run, night)
-	_check(_here(_night(run)) == ["h_kas", "h_sera"], "다음 밤: 카스가 남고 세라도 나옴 %s" % [_here(_night(run))])
+	_check(_here(_night(run)) == ["h_kas"], "다음 밤: 카스가 남음, 이야기가 하루 밀려 세라는 아직 (C-325) %s" % [_here(_night(run))])
+	_next_dawn(run, _night(run))
+	_check(_here(_night(run)) == ["h_kas", "h_sera"], "그다음 밤: 세라도 나옴 %s" % [_here(_night(run))])
 
 
 ## 구출 전투의 위험 표시 (자동 플레이 점검 r3): 전투 중에 적이 더 몰려오니 적어도 해골 1 · 동료가 다쳤거나 HP가 낮으면 위험 (확인 창)

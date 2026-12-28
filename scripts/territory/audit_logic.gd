@@ -524,7 +524,7 @@ func meet_envoy(choice: String) -> Array[String]:
 	envoy_choice = choice
 	if choice == "bold":
 		_terr().secret.add(_rules().audit_envoy_bold_suspicion, "남작의 사자")
-		lines.append("미라벨: 「콜록… 남작님께 전해 주세요. 도망 농노는 없고, 아픈 계집애 하나뿐이라고요. 그 계집애가 7일에 감찰관님께 차를 대접할 거라고요.」")
+		lines.append("미라벨: 「콜록… 남작님께 전해 주세요. 도망 농노는 없고, 아픈 계집애 하나뿐이라고요. 그 계집애가 %d일에 감찰관님께 차를 대접할 거라고요.」" % _rules().audit_day)
 		lines.append("사자가 얼굴을 붉히고 돌아갑니다. (의심 +%d) 케일 성읍 어딘가의 일지: 「계집이 맹랑하다.」" % _rules().audit_envoy_bold_suspicion)
 	else:
 		lines.append("세바스가 사자에게 물 한 잔을 내주고 정중히 돌려보냈습니다.")

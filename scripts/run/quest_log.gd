@@ -179,7 +179,9 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 		"c2a":
 			return String(_flag_text("vanguard", nf)) == "held"
 		"c2c":
-			return Array(BaronPlan.PREPS).any(func(kind: String) -> bool: return _has("prep10:" + kind, nf))
+			return _has("prep10:powder", nf)  # 북쪽 화약이 메인 (C-325)
+		"c1g":
+			return _has("slain:e_t5", nf)
 		"c3a":
 			return _has("gate:east", nf)
 		"c4a":
@@ -256,7 +258,7 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 ## 지금 큰 목표가 있는 밤 지도 자리 ("" = 없음, C-308)
 const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4a": "e_t17", "m5a": "e_t20", "m5b": "e_t23"}
 
-const OATH_SITES: Dictionary = {"c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
+const OATH_SITES: Dictionary = {"c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
 
 func main_site(nf: Dictionary = {}) -> String:
 	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
@@ -295,6 +297,9 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 		"c2a":  # 바르그를 먼저 이기면 선발대는 오지 않음
 			if _flag_text("vanguard", nf) == "lost" or (_has("gate:east", nf) and not bool(run().counter.get("vanguard", false))):
 				return "closed"
+		"c1g":  # 바르그를 먼저 이기면 큰길이 빔 (C-325)
+			if _has("gate:east", nf):
+				return "closed"
 		"c2c":
 			if _flag_text("prep10_pick", nf) == "none" or _has("act_won", nf):
 				return "closed"
@@ -307,8 +312,8 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 ## 열리는 날: 구출은 RescueData가 맞음 (표의 from은 읽는 사람을 위한 것)
 func _open_day(row: Dictionary) -> int:
 	if String(row.who) != "":
-		return RunState.rescue_data(String(row.who)).night_day
-	return int(row.from)
+		return run().story_date(RunState.rescue_data(String(row.who)).night_day)
+	return run().story_date(int(row.from))
 
 
 ## 열려 있지만 지금은 할 수 없어 ★ · 남은 일에서 빼는 단계
@@ -368,7 +373,7 @@ func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
 ## 끝 조건 글: 지금 사정에 맞춤 (깃발이 막은 구출 · 밀린 선발대 · 고른 준비 · 낮에 보는 밤 단계)
 func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> String:
 	var r: RunState = run()
-	var goal: String = String(row.goal)
+	var goal: String = r.story_text(String(row.goal))
 	if String(row.who) != "" and r._rescue_blocked(RunState.rescue_data(String(row.who))):
 		goal = "검문소 앞 남작군 깃발부터 물리기"
 	elif String(row.id) == "c2a" and ((not r.counter.is_empty() and not bool(r.counter.get("vanguard", false))) or _t().secret.hunters_tonight):
@@ -376,7 +381,7 @@ func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> S
 	elif String(row.id) == "c2c" and _flag_text("prep10_pick", nf) != "":
 		var pin_now: Dictionary = BaronPlan.prep_pin({"prep10_pick": _flag_text("prep10_pick", nf)})
 		if not pin_now.is_empty():
-			goal = "밤 지도의 『%s』에서 이기기" % String(pin_now.title)
+			goal = "북쪽 고개 『%s』에서 이기기" % String(pin_now.title)
 	return "해 질 녘부터 · " + goal if not at_night and String(row.when) == "night" else goal
 
 

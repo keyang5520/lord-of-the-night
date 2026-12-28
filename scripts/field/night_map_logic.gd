@@ -261,6 +261,8 @@ var wins: int = 0
 var _battle: Dictionary = {}
 ## 쫓겨 돌아옴 (C-203 2-9 · C-204 덧붙임): 새 전투에서 영주 HP 0으로 성으로 쫓겨 옴 (그 밤 전리품 절반 · 의심 +, 런이 지닌 피를 버림)
 var routed: bool = false
+## 이 밤을 끝낸 패배가 있었나 (C-325): 메인 전투를 못 이긴 채면 런이 이야기 날짜를 하루 미룸
+var main_lost: bool = false
 var witch: WitchLogic = null
 ## 영지 단계 1~3 (C-050): 글 이벤트의 단계별 값 "15/25/40" 중 고름
 var stage: int = 1
@@ -1779,12 +1781,18 @@ func place_oath_rescues(list: Array[Dictionary]) -> void:
 		pins[at] = pin
 
 
-## 10일 준비 (C-260): 고른 준비 하나의 전투 핀. 끝낼 때까지 밤마다 그 자리에
+## 10일 준비 (C-260 · C-325): 북쪽 화약 (메인)과 옆길 둘 (늑대 거래 · 동료의 부탁)의 전투 핀. 끝낼 때까지 밤마다 그 자리에
 func place_prep() -> void:
-	var info: Dictionary = BaronPlan.prep_pin(flags) if oath_story else {}
-	if info.is_empty() or map.site(String(info.site)).is_empty():
+	if not oath_story:
 		return
+	for info: Dictionary in BaronPlan.prep_pins(flags):
+		_place_prep_pin(info)
+
+
+func _place_prep_pin(info: Dictionary) -> void:
 	var at: String = String(info.site)
+	if map.site(at).is_empty() or at in [baron_site(), siege_site] or String((pins.get(at, {}) as Dictionary).get("kind", "")) == "rescue":
+		return
 	var pin: Dictionary = _make_pin("rescue", at, [])
 	pin.battles = [String(info.enemies)]
 	pin.level = int(info.level)
@@ -4829,6 +4837,8 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				message.emit("욕심이 과했다. 이 자리에서 얻은 것을 모두 잃었다.")
 			if was_dark and not pin.has("guest") and not pin.has("oath_rescue") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-203 2-9 · C-204)
 				_rout()
+			if returned:
+				main_lost = true
 		BattleOutcome.Result.VICTORY:
 			_spend(rules.minutes_battle + extra_minutes)
 			wins += 1
@@ -4846,7 +4856,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				return
 			pin.index = int(pin.index) + 1
 			if pin.has("prep"):  # 10일 준비를 끝냄 (C-260)
-				BaronPlan.prep_done(flags)
+				BaronPlan.prep_done(flags, String(pin.prep))
 				message.emit(String(pin.prep_won))
 				notes.append(String(pin.prep_won))
 			if pin.has("ostep") and int(pin.index) == 1:  # 서장 단계 (C-139): 그 핀의 첫 전투를 이김
@@ -5594,7 +5604,7 @@ func _small_ambush() -> String:
 
 func to_dict() -> Dictionary:
 	return {"map": map.resource_path, "day": day, "rage": rage.duplicate(), "rage_gains": rage_gains.duplicate(), "realms_visited": realms_visited.duplicate(), "finale_result": finale_result, "finale_realm": finale_realm, "start_clock": start_clock,
-		"minutes": minutes, "routed": routed, "returned": returned, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(), "guide_wolf": guide_wolf, "smoke_ready": smoke_ready, "crypt_lamp": crypt_lamp, "village_junk": village_junk.duplicate(true),
+		"minutes": minutes, "routed": routed, "main_lost": main_lost, "returned": returned, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(), "guide_wolf": guide_wolf, "smoke_ready": smoke_ready, "crypt_lamp": crypt_lamp, "village_junk": village_junk.duplicate(true),
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "oath_rescues": oath_rescues.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "scout_left": scout_left, "shadow_left": shadow_left, "blood_return_left": blood_return_left, "scent_left": scent_left,
 		"shadow_ready": shadow_ready, "chain": chain, "chain_hot": chain_hot, "walked": walked.duplicate(), "scent_used": scent_used, "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "wins": wins,
@@ -5648,6 +5658,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	var night := NightMapLogic.new(load(String(d.map)), p_rules, int(d.day), int(d.start_clock))
 	night.rage = d.get("rage", {"north": int(d.get("dwarf_rage", 0))})
 	night.routed = bool(d.get("routed", false))
+	night.main_lost = bool(d.get("main_lost", false))
 	night.returned = bool(d.get("returned", false))  # 쫓겨 돌아온 밤은 불러와도 끝난 밤 (다시 못 움직임)
 	night.rage_gains = d.get("rage_gains", {"north": int(d.get("rage_gain", 0))})
 	for r in d.get("realms_visited", []):

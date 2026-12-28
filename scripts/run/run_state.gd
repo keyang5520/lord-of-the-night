@@ -3634,9 +3634,10 @@ func deploy_options() -> Array[Dictionary]:
 	var night := NightMapLogic.new(load(FRONTIER_MAP), null, next_night_day())  # 포위로 닫힌 포탈은 그 밤 기준 (C-119)
 	night.flags = field_flags
 	var list: Array[Dictionary] = [{"id": "castle", "name": "성"}]
-	if oath_story and portal_level() < 1:  # 새 이야기 (C-320): 성의 포탈을 고쳐야 열린 거점에서 출발
-		return list
+	var road_only: bool = oath_story and portal_level() < 1  # 새 이야기 (C-320): 성의 포탈을 고쳐야 열린 거점에서 출발
 	for at in night.home_targets():
+		if road_only and not (field_flags.has("varg_road") and at == BaronPlan.rules().varg_base):  # 바르그가 내려온 길 (C-325): 포탈이 없어도 방앗간 마을에서 출발 (성에서 걸으면 밤이 모자람)
+			continue
 		if at != "castle":
 			var s: Dictionary = night.map.site(at)
 			var realm: String = String(s.get("realm", ""))
@@ -4001,7 +4002,7 @@ func _baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bo
 		return
 	if baron_flag.is_empty():
 		var grade: String = String(territory.audit.result.get("grade", ""))
-		var appear: int = r.baron_late_day if grade in ["S", "A"] and not oath_story else r.baron_appear_day
+		var appear: int = r.baron_late_day if grade in ["S", "A"] and not oath_story else story_date(r.baron_appear_day)
 		if dawn_day < appear:
 			return
 		var k: int = r.baron_c_start_k if grade == "C" else r.baron_start_k
@@ -4095,7 +4096,7 @@ func _call_vanguard(dawn_day: int) -> void:
 ## 10일 밤이 지난 새벽 (C-260): 바르그가 큰길로 내려옴 → 동 14칸 거점이 비어 열리고, 흔적 없이도 바르그에게 갈 수 있음
 func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	var r: BaronRules = BaronPlan.rules()
-	if dawn_day <= r.prep_day or field_flags.has("varg_road") or field_flags.has("gate:east") or not field_flags.has("vanguard"):
+	if dawn_day < story_date(r.prep_day + 1) or field_flags.has("varg_road") or field_flags.has("gate:east") or not field_flags.has("vanguard"):
 		return
 	field_flags["varg_road"] = true
 	if not field_flags.has("base_open:" + r.varg_base):
@@ -4429,6 +4430,9 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 		notes.append_array(territory.quest_board.on_night(night.quest_kills, night.quest_humans, night.quest_church, night.quest_rescued, night.quest_missed_lost()))
 		_recruit_dawn(notes)  # 영입 쪽지: 끝낸 사람이 아침에 합류 (C-123)
 		_story_dawn(notes)
+	if night.main_lost and story_fight_left(night.day):  # C-325
+		_delay_story(night.day + 1)
+		notes.append("세바스: 「서두르실 것 없습니다, 아가씨. 하루 늦춰 다시 가시지요. 다음 일도 그만큼 기다려 줄 겁니다.」 (이야기 날짜가 하루 밀림)")
 	_rescue_dawn(night.day + 1, notes)
 	if bool(hunters.get("skipped", false)) and territory != null:  # 군대가 오는 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050 · C-119)
 		if hunters.has("counter"):
@@ -5439,7 +5443,7 @@ func to_dict() -> Dictionary:
 		"cards": cards.duplicate(true),
 		"exclusives": exclusives.duplicate(),
 		"oath_story": oath_story, "oath_done": oath_done.duplicate(), "oath_scenes": oath_scenes.duplicate(),
-		"rescue_days": rescue_days.duplicate(), "rescue_cores": rescue_cores.duplicate(), "rescue_core_day": rescue_core_day, "oath_swap": oath_swap, "rescued_tonight": rescued_tonight.duplicate(), "rescue_talks": rescue_talks.duplicate(),
+		"rescue_days": rescue_days.duplicate(), "story_delays": story_delays.duplicate(), "rescue_cores": rescue_cores.duplicate(), "rescue_core_day": rescue_core_day, "oath_swap": oath_swap, "rescued_tonight": rescued_tonight.duplicate(), "rescue_talks": rescue_talks.duplicate(),
 		"skill_done": skill_done.duplicate(), "skill_offer": skill_offer.duplicate(true), "boss_skills": boss_skills, "path_choices": path_choices.duplicate(true), "perks": perks.duplicate(true), "lord_refines": lord_refines.duplicate(true), "lord_loadout": lord_loadout.duplicate(), "lord_bonus_hp": lord_bonus_hp,
 		"hp": hp.duplicate(),
 		"injured": injured.duplicate(),
@@ -5477,6 +5481,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.exclusives = (d.get("exclusives", {}) as Dictionary).duplicate()
 	run.oath_done.assign(d.get("oath_done", []))
 	run.oath_scenes.assign(d.get("oath_scenes", []))
+	for v in d.get("story_delays", []):  # C-325
+		run.story_delays.append(int(v))
 	for named: String in d.get("rescue_days", {}):  # 동료 구출 (C-259)
 		run.rescue_days[named] = int(d.rescue_days[named])
 	for named: String in d.get("rescue_late", []):  # C-292 전 저장: 스스로 찾아온 사람의 안 본 서약 장면 (스킬은 이미 받음, 이제 새벽 장면이 없음)
@@ -5635,6 +5641,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		var saved: Dictionary = d.get("territory", {})
 		var map: TerritoryMapData = load(p_plan.territory_map)
 		var rules: TerritoryRules = load("res://data/territory/rules.tres")
+		if not run.story_delays.is_empty():  # 밀린 이야기 날짜 (C-325): 불러오는 동안에도 맞는 날짜를 보게
+			rules = run.story_rules()
 		run.territory = TerritoryLogic.from_dict(map, rules, saved) if not saved.is_empty() else TerritoryLogic.new(map, rules)
 		run.territory.rng.randomize()
 		if run.oath_story:  # 새 이야기인데 영지 살림 (C-308)이 꺼진 채 저장된 런을 바로잡음
@@ -5985,6 +5993,75 @@ var rescued_tonight: Array[String] = []
 var _guest_ratio: float = 1.0
 
 
+## 메인 전투에서 진 밤 다음 새벽의 날들 (C-325, 새 이야기만): 그 새벽부터의 이야기 날짜가 하루씩 밀림
+var story_delays: Array[int] = []
+
+
+## 이야기 날짜 (기획의 날) → 이 런의 날. 이미 지난 날은 안 바뀜
+func story_date(base: int) -> int:
+	var at: int = base
+	for dawn: int in story_delays:
+		if at >= dawn:
+			at += 1
+	return at
+
+
+## 글 속의 「n일」 (4 ~ 12일)을 이 런의 날로
+func story_text(text: String) -> String:
+	if story_delays.is_empty():
+		return text
+	var find := RegEx.create_from_string("(?<![0-9])([4-9]|1[0-2])일")
+	var out: String = ""
+	var from: int = 0
+	for m: RegExMatch in find.search_all(text):
+		out += text.substr(from, m.get_start() - from) + "%d일" % story_date(int(m.get_string(1)))
+		from = m.get_end()
+	return out + text.substr(from)
+
+
+## 이 런의 밤 → 이야기로 몇 번째 밤 (0 = 옛 이야기)
+func story_night(day: int) -> int:
+	if not oath_story:
+		return 0
+	return maxi(day - story_delays.filter(func(dawn: int) -> bool: return dawn <= day).size(), 1)
+
+
+## 오늘 밤의 메인 전투를 아직 못 이겼나: 가장 늦게 열린 것 하나만 봄. 6 · 7 · 8 · 11 · 12일은 밀 것이 없음
+const STORY_FIGHTS: Dictionary = {1: "h_brann", 2: "slain:w_t5", 3: "h_kas", 4: "h_sera", 5: "slain:e_t5", 9: "h_elin", 10: "prep10:powder"}
+
+
+func story_fight_left(day: int) -> bool:
+	if not oath_story or field_flags.has("varg_road") or field_flags.has("gate:east") or field_flags.has("act_won"):
+		return false
+	var key: String = String(STORY_FIGHTS.get(story_night(day), ""))
+	if key == "" or oath_done.has(key) or field_flags.has(key):
+		return false
+	return not (key == "prep10:powder" and String(field_flags.get("prep10_pick", "")) == "none")
+
+
+## 메인 전투를 못 이기고 쫓겨 온 새벽: 남은 이야기가 모두 하루 밀림
+func _delay_story(dawn_day: int) -> void:
+	story_delays.append(dawn_day)
+	if territory != null:
+		territory.rules = story_rules()
+
+
+## 밀린 날짜를 영지 규칙에 (영지 코드는 rules의 날짜를 그대로 읽음). 원본 규칙은 안 건드림
+const STORY_DAY_KEYS: Array[String] = ["audit_day", "audit_trap_day", "audit_envoy_day", "audit_refugee_day", "reason_cough_day", "hunters_from_day"]
+
+
+func story_rules() -> TerritoryRules:
+	var base: TerritoryRules = load("res://data/territory/rules.tres")
+	var out: TerritoryRules = base.duplicate()
+	for key: String in STORY_DAY_KEYS:
+		out.set(key, story_date(int(base.get(key))))
+	var skips := PackedInt32Array()
+	for d: int in base.scene_skip_days:
+		skips.append(story_date(d))
+	out.scene_skip_days = skips
+	return out
+
+
 ## 그날 밤 구출할 수 있는 사람들. 앞 이야기 (잿빛 송곳니)가 끝나야 나오고, 앞사람을 못 구했어도 제 날에는 나옴
 func oath_rescues(day: int) -> Array[RescueData]:
 	var out: Array[RescueData] = []
@@ -5992,7 +6069,7 @@ func oath_rescues(day: int) -> Array[RescueData]:
 		return out
 	for named: String in RESCUES:
 		var data: RescueData = rescue_data(named)
-		if data == null or data.night_day <= 0 or day < data.night_day or _has_named(named) or oath_done.has(named):
+		if data == null or data.night_day <= 0 or day < story_date(data.night_day) or _has_named(named) or oath_done.has(named):
 			continue
 		out.append(data)
 	return out

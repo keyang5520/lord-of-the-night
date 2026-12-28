@@ -99,7 +99,7 @@ func _run() -> void:
 	run.territory.guide_on = true
 	day._report_box.visible = false
 	day._refresh()
-	_check(_left_text("MainLeft_0") == "남은 일 · 브란 구하기 | 서쪽" and _left_text("MainLeft_1").begins_with("남은 일 2개"), "남은 일 두 줄 (%s / %s)" % [_left_text("MainLeft_0"), _left_text("MainLeft_1")])
+	_check(_left_text("MainLeft_0") == "남은 일 · 브란 구하기 | 서쪽" and _left_text("MainLeft_1").begins_with("남은 일 3개"), "남은 일 두 줄 (%s / %s)" % [_left_text("MainLeft_0"), _left_text("MainLeft_1")])
 	var banner: bool = await _until(func() -> bool:
 		return _find("ChapterBanner") != null, 4.0)
 	_check(banner and (_find("ChapterTitle") as Label).text == "2장 · 꺼지지 않는 등불", "장 제목 큰 글")
@@ -115,7 +115,7 @@ func _run() -> void:
 	run.territory.audit.studied.assign(AuditLogic.STUDY_ORDER)
 	run.field_flags.erase("vanguard")
 	day._refresh()
-	_check(_left_text("MainQuest").begins_with("감찰 준비 | ✔") and _find("MainTonight") != null and (_find("MainTonight") as Label).text == "오늘 밤: 세라 구하기 · 서쪽", "감찰 준비 · 오늘 밤 세라")
+	_check(_left_text("MainQuest").begins_with("감찰 준비 | ✔") and _find("MainTonight") != null and (_find("MainTonight") as Label).text == "오늘 밤: 종지기 대장", "감찰 준비 · 오늘 밤 검문소 대장")
 	await _snap("5_day5")
 	day.queue_free()
 	await _wait(0.3)
@@ -131,7 +131,7 @@ func _run() -> void:
 	_check(banner and (_find("ChapterTitle") as Label).text == "1장 · 이름을 빌린 영애", "밤 지도의 장 제목")
 	await _until(func() -> bool: return _find("ChapterBanner") == null, 4.0)
 	var lines: String = night.quest_lines()
-	_check(lines.begins_with("★ 값이 매겨진 사냥꾼 — 서쪽 오두막에서 세라 구하기") and not lines.contains("♥ 세라") and lines.contains("♥ 브란") and lines.contains("♥ 카스"), "★ 줄과 겹치는 ♥는 빠짐\n%s" % lines)
+	_check(lines.begins_with("★ 종지기 대장 — 동쪽 검문소 대장 쓰러뜨리기") and lines.contains("♥ 세라") and lines.contains("♥ 브란") and lines.contains("♥ 카스"), "5일 밤 ★은 검문소 대장, 못 구한 셋은 ♥\n%s" % lines)
 	await _wait(0.5)
 	await _snap("6_night")
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

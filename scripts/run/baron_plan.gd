@@ -8,13 +8,13 @@ extends RefCounted
 const RULES_PATH: String = "res://data/run/baron_rules.tres"
 const PREPS: PackedStringArray = ["powder", "wolf", "bond"]
 
-## 10일 준비 고르기: 이름 · 하는 일 · 결전에서 · 밤 지도 핀 제목 · 이겼을 때
+## 10일 준비 (C-325: 북쪽 화약은 정해진 메인, 나머지 둘은 옆길): 이름 · 하는 일 · 결전에서 · 밤 지도 핀 제목 · 이겼을 때
 const PREP_TEXT: Dictionary = {
 	"powder": {"title": "북쪽 화약을 끊는다", "do": "북쪽 고개의 화약 수레를 턴다", "gain": "두 번째 전투에서 화약병이 빠집니다", "pin": "남작의 화약 수레",
 		"won": "화약통을 눈 속에 쏟아 버렸다. 남작의 안뜰에는 이제 터질 것이 없다."},
-	"wolf": {"title": "서쪽 늑대와 거래한다", "do": "늑대 숲에서 그들의 사냥을 돕는다", "gain": "마지막 전투에 늑대인간 하나가 옵니다", "pin": "늑대들의 사냥감",
+	"wolf": {"title": "서쪽 늑대와 거래한다", "do": "10 · 11일 밤 아무 때나 늑대 숲에서 그들의 사냥을 돕는다", "gain": "마지막 전투에 늑대인간 하나가 옵니다", "pin": "늑대들의 사냥감",
 		"won": "늑대인간이 코를 킁킁거리다 고개를 끄덕였다. 「성문이 열리면 부르시오. 그 등불 냄새는 우리도 싫소.」"},
-	"bond": {"title": "동료의 부탁을 듣는다", "do": "동료 하나와 못 끝낸 일을 하러 간다", "gain": "그 동료의 이름을 부르면 성문 등이 두 칸 줄고, 그 동료가 받는 피해가 크게 줄어듭니다", "pin": "%s의 부탁",
+	"bond": {"title": "동료의 부탁을 듣는다", "do": "10 · 11일 밤 아무 때나 동료 하나와 못 끝낸 일을 하러 간다", "gain": "그 동료의 이름을 부르면 성문 등이 두 칸 줄고, 그 동료가 받는 피해가 크게 줄어듭니다", "pin": "%s의 부탁",
 		"won": "%s 말없이 곁에 섰다. 이제 그 약속은 두 사람 것이다."},
 }
 ## 동료의 부탁 한마디 (3성 사연, C-259가 들어오면 그 장면이 대신함)
@@ -69,7 +69,7 @@ static func vanguard_waves(run: RunState) -> Array[Dictionary]:
 
 ## 해 질 녘에 준비를 물을 때인가: 10일부터, 아직 안 골랐고 결전이 안 끝났을 때
 static func prep_due(run: RunState) -> bool:
-	return run.oath_story and run.next_night_day() >= rules().prep_day and not run.field_flags.has("prep10_pick") and not run.field_flags.has("act_won") and not run.opening.west_phase()
+	return run.oath_story and run.next_night_day() >= run.story_date(rules().prep_day) and not run.field_flags.has("prep10_pick") and not run.field_flags.has("act_won") and not run.opening.west_phase()
 
 
 ## 부탁을 들어 줄 수 있는 동료 (서약했고 지금 곁에 있는 다섯)
@@ -83,7 +83,7 @@ static func bond_list(run: RunState) -> Array[String]:
 
 
 static func pick_prep(run: RunState, id: String) -> void:
-	run.field_flags["prep10_pick"] = id  # powder · wolf · bond:<동료> · none
+	run.field_flags["prep10_pick"] = id  # powder (부탁은 안 들음) · bond:<동료> (화약 + 그 동료의 부탁) · none (옛 저장)
 
 
 ## 고른 뒤 기록에 남길 말
@@ -91,7 +91,8 @@ static func pick_lines(pick: String) -> Array[String]:
 	var kind: String = pick.get_slice(":", 0)
 	if not PREP_TEXT.has(kind):
 		return []
-	var out: Array[String] = ["결전 준비: %s. 밤 지도에 「%s」 표시가 생깁니다." % [PREP_TEXT[kind].title, String(prep_pin({"prep10_pick": pick}).get("title", ""))]]
+	var out: Array[String] = ["결전 준비: %s. 밤 지도에 「%s」 표시가 생깁니다." % [PREP_TEXT.powder.title, PREP_TEXT.powder.pin],
+		"옆길: 「%s」%s. 안 가도 되고, 결전 전까지 언제든 갈 수 있습니다." % [PREP_TEXT.wolf.pin, " · 「%s」" % String(PREP_TEXT.bond.pin) % String(GimmickLamp.NAMES.get(pick.get_slice(":", 1), "")) if kind == "bond" else ""]]
 	if kind == "bond":
 		var who: String = pick.get_slice(":", 1)
 		out.append("%s: 「%s」" % [String(GimmickLamp.NAMES.get(who, "")), String(BOND_ASK.get(who, ""))])
@@ -107,7 +108,7 @@ static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작의 봉급 줄에 7년째 같은 돈이 나가. 받는 사람 칸만 긁혀 있고.」"],
 		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
 		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],
-		["powder_road", new_day == rules().prep_day and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
+		["powder_road", new_day == run.story_date(rules().prep_day) and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
 	]
 	var out: Array[String] = []
 	for row: Array in rows:
@@ -117,11 +118,20 @@ static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 	return out
 
 
-## 오늘 밤 지도에 놓을 준비 핀 ({} = 없음): 고른 준비를 아직 안 끝냈으면 끝낼 때까지 밤마다
-static func prep_pin(flags: Dictionary) -> Dictionary:
+## 오늘 밤 지도에 놓을 준비 핀 모두 (C-325): 북쪽 화약 (메인)이 맨 앞, 옆길 둘은 뒤. 끝낸 것은 빠짐
+static func prep_pins(flags: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for kind: String in PREPS:
+		var pin: Dictionary = prep_pin(flags, kind)
+		if not pin.is_empty():
+			out.append(pin)
+	return out
+
+
+## 준비 하나의 핀 ({} = 없음). 해 질 녘에 준비 이야기를 들은 뒤부터
+static func prep_pin(flags: Dictionary, kind: String = "powder") -> Dictionary:
 	var pick: String = String(flags.get("prep10_pick", ""))
-	var kind: String = pick.get_slice(":", 0)
-	if not PREPS.has(kind) or flags.has("prep10:" + kind) or flags.has("act_won"):
+	if not PREPS.has(pick.get_slice(":", 0)) or flags.has("prep10:" + kind) or flags.has("act_won") or (kind == "bond" and pick.get_slice(":", 0) != "bond"):
 		return {}
 	var row: Dictionary = rules().preps.get(kind, {})
 	if row.is_empty():
@@ -142,11 +152,9 @@ static func prep_pin(flags: Dictionary) -> Dictionary:
 
 
 ## 준비를 끝냄 (밤 지도에서 그 핀을 이김) → 깃발
-static func prep_done(flags: Dictionary) -> void:
-	var pick: String = String(flags.get("prep10_pick", ""))
-	var kind: String = pick.get_slice(":", 0)
+static func prep_done(flags: Dictionary, kind: String) -> void:
 	if PREPS.has(kind):
-		flags["prep10:" + kind] = pick.get_slice(":", 1) if kind == "bond" else true
+		flags["prep10:" + kind] = String(flags.get("prep10_pick", "")).get_slice(":", 1) if kind == "bond" else true
 
 
 # ── 12일 결전 ─────────────────────────────────────────

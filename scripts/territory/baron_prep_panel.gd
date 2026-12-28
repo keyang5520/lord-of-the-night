@@ -1,7 +1,7 @@
 class_name BaronPrepPanel
 extends Control
-## 10일 해 질 녘: 결전 준비 셋 중 하나 (C-260 5장). 카드 셋을 나란히: 하는 일 · 결전에서 달라지는 것 · [이걸로].
-## 고르면 done("powder" · "wolf" · "bond:<동료>"), 미루면 done("") → 다음 날 해 질 녘에 다시 물음
+## 10일 해 질 녘: 결전 준비 (C-260 5장 · C-325). 북쪽 화약은 오늘 갈 길로 정해져 있고, 늑대 거래와 동료의 부탁은 옆길.
+## 부탁을 들을 동료를 누르면 done("bond:<동료>"), 안 들으면 done("powder")
 
 signal done(pick: String)
 
@@ -33,7 +33,7 @@ func _ready() -> void:
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
 	_text(box, "결전 준비", 22, CozyTheme.INK)
-	_text(box, "세바스: 「남작의 성으로 가기 전에, 하나는 손쓸 틈이 있습니다. 무엇부터 할까요?」", 15, CozyTheme.INK2)
+	_text(box, "세바스: 「오늘 밤은 북쪽입니다. 화약 수레가 고개를 넘기 전에요. 힘이 남으시면 옆길도 둘 있습니다.」", 15, CozyTheme.INK2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
@@ -41,10 +41,10 @@ func _ready() -> void:
 		_card(row, id)
 	var later := Button.new()
 	later.name = "PrepLater"
-	later.text = "내일 다시 생각한다 (안 해도 결전은 할 수 있습니다)"
+	later.text = "북쪽으로 간다 (동료의 부탁은 듣지 않음)"
 	later.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(later, CozyTheme.PAPER2, 8.0)
-	later.pressed.connect(_pick.bind(""))
+	later.pressed.connect(_pick.bind("powder"))
 	box.add_child(later)
 
 
@@ -70,10 +70,10 @@ func _card(row: Container, id: String) -> void:
 	box.add_theme_constant_override("separation", 6)
 	card.add_child(box)
 	_text(box, String(info.title), 18, CozyTheme.INK, 250.0)
-	_text(box, "오늘 밤: " + String(info.do), 14, CozyTheme.INK2, 250.0)
+	_text(box, ("오늘 밤: " if id == "powder" else "옆길: ") + String(info.do), 14, CozyTheme.INK2, 250.0)
 	_text(box, "결전: " + String(info.gain), 14, CozyTheme.GOOD, 250.0).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if id != "bond":
-		_button(box, "Prep_" + id, "이걸로", _pick.bind(id))
+		_text(box, "정해진 길" if id == "powder" else "안 가도 됩니다", 14, CozyTheme.INK2, 250.0)
 		return
 	if _bonds.is_empty():
 		_button(box, "Prep_bond", "곁에 있는 동료가 없습니다", Callable()).disabled = true

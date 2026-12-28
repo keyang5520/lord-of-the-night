@@ -2055,7 +2055,7 @@ func _draw_done_dot(c: Control, pos: Vector2, close: bool) -> void:
 
 ## 오늘의 목표 자리 (C-320): 동료 구출 → 메인 퀘스트 → 결전 준비 → 고정한 서브. 보이는 곳 하나만 ("" = 없음)
 func goal_site() -> String:
-	for start: String in ["♥", "★", "◆", "✦"]:
+	for start: String in ["★", "♥", "◆", "✦"]:  # 메인이 먼저 (C-325): 못 구한 동료가 남아 있어도 그날의 메인을 가리킴
 		for row: Dictionary in quest_rows():
 			var at: String = String(row.at)
 			if not String(row.text).begins_with(start) or at == "" or at == _night.site or _night.map.site(at).is_empty() or not _night.prologue_site(at):
@@ -2682,8 +2682,8 @@ func quest_rows() -> Array[Dictionary]:
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
 			out.append({"text": "♥ %s 구하기 (%s쪽)" % [String(info.name), String(NightMapData.REALMS.get(_night.site_realm(String(info.site)), {}).get("name", "")).left(1)], "at": String(info.site)})
 	for at: String in _night.pins:  # 결전 준비 (C-260)
-		if _night.pins[at].has("prep") and not bool(_night.pins[at].get("done", false)) and String(star.get("id", "")) != "c2c":
-			out.append({"text": "◆ 결전 준비: %s (%s쪽)" % [String(_night.pins[at].title), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)], "at": at})
+		if _night.pins[at].has("prep") and not bool(_night.pins[at].get("done", false)) and not (String(star.get("id", "")) == "c2c" and String(_night.pins[at].prep) == "powder"):
+			out.append({"text": "◆ %s: %s (%s쪽)" % ["결전 준비" if String(_night.pins[at].prep) == "powder" else "옆길", String(_night.pins[at].title), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)], "at": at})
 	var shown: Array[String] = q.pinned_ids()
 	for id: String in q.active_ids():
 		if not shown.has(id):

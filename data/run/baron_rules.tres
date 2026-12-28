@@ -25,7 +25,7 @@ preps = {
 }
 }
 bond_spots = {
-"h_bram": ["w_t8", "wolf|sigil_wolf|wolf"],
+"h_bram": ["w_b2_2", "wolf|sigil_wolf|wolf"],
 "h_brann": ["e_t3", "bandit_raider|bandit_archer|bandit_raider"],
 "h_elin": ["s_t3", "ghoul|wraith|ghoul"],
 "h_kas": ["e_t4", "road_patrol|crossbowman|road_patrol"],

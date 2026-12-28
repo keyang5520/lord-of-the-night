@@ -444,7 +444,7 @@ func show_refugees() -> void:
 	var r: TerritoryRules = _t.rules
 	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
 	_label(box, "갈림길에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
-	_label(box, "세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」", 13, SEBAS)
+	_label(box, scene._run.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
 	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d)" % [r.refugee_suspicion_all, r.refugee_mood]],
 		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d)" % r.refugee_suspicion_some],
 		["away", "돌려보낸다 (마을 기분 −%d)" % r.refugee_mood]]
@@ -495,5 +495,5 @@ func add_ledger(parent: Container) -> void:
 			var pay: Button = scene.todo_button(line, "TaxButton", "%d %s" % [audit.tax_due(), "더 내기" if audit.tax_paid_gold > 0 else "내기"], func() -> void:
 				scene._log(audit.pay_tax())
 				scene._refresh())
-			pay.tooltip_text = "제국 세금 금화 %d\n영지민 %d명 × %d (7일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [audit.tax_due(), _t.book.population(), audit.tax_rate()]
+			pay.tooltip_text = "제국 세금 금화 %d\n영지민 %d명 × %d (%d일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [audit.tax_due(), _t.book.population(), audit.tax_rate(), _t.rules.audit_day]
 			pay.disabled = _t.gold < audit.tax_due()

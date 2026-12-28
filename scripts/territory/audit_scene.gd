@@ -92,7 +92,7 @@ func arrive() -> CutsceneData:
 	inward[-1] = _road[0] + Vector2(0, 2.2)
 	if inward.size() > 2:  # 문 앞 두 칸은 이미 지났으면 뺌
 		inward = inward.filter(func(p: Vector2) -> bool: return p == inward[-1] or p.distance_to(_road[0]) > 2.4)
-	var steps: Array = [{"do": "tone", "color": EVENING}, {"do": "caption", "text": "7일 저녁 · 제국 감찰"}]
+	var steps: Array = [{"do": "tone", "color": EVENING}, {"do": "caption", "text": "%d일 저녁 · 제국 감찰" % _t.rules.audit_day}]
 	steps.append_array(_stand(false))
 	steps.append_array([{"do": "actor", "id": "luka", "at": inward[0] + Vector2(0.8, 0.8), "sprite": "luka"},
 		{"do": "actor", "id": "otto", "at": inward[0], "sprite": "otto"},
@@ -196,7 +196,7 @@ func _night_end(lines: Array) -> Array:
 
 func farewell() -> CutsceneData:
 	var res: Dictionary = _t.audit.result
-	var steps: Array = [{"do": "tone", "color": Color(0, 0, 0, 0)}, {"do": "caption", "text": "8일 아침 · 감찰 결과"}]
+	var steps: Array = [{"do": "tone", "color": Color(0, 0, 0, 0)}, {"do": "caption", "text": "%d일 아침 · 감찰 결과" % (_t.rules.audit_day + 1)}]
 	steps.append_array(_stand(true))
 	steps.append({"do": "camera", "at": _road[0] + Vector2(0, 1)})
 	steps.append(_say("otto", "하룻밤 잘 묵었소. 장부는 다 적었습니다."))

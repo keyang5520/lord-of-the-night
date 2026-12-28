@@ -1951,6 +1951,7 @@ func _check_baron_envoy() -> void:
 		"[사자] 케일 남작님의 말씀이오. 이 마을은 본디 케일 남작령이다. 감찰청에 무단 정착과 도망 농노를 숨긴 죄로 고발했으니, 7일에 끝장날 줄 알라. 도망 농노도 돌려보내라."]
 	if _run.oath_story:  # C-260: 등불 이야기의 첫 씨앗
 		lines.append("[사자] 남작님께서는 이웃의 등불이 밤마다 꺼져 있는 것을 걱정하십니다.")
+	lines.assign(lines.map(_run.story_text))
 	_talk.setup(lines, [{"name": "EnvoyPolite", "text": "정중히 돌려보낸다", "main": true}, {"name": "EnvoyBold", "text": "「병약한 영애」가 직접 나선다 (의심 +%d)" % _t.rules.audit_envoy_bold_suspicion, "main": false}])
 	_talk.chosen.connect(func(choice: String) -> void:
 		layer.queue_free()
