@@ -1,0 +1,72 @@
+diff --git a/scripts/territory/resident_book.gd b/scripts/territory/resident_book.gd
+index 972905a..60c1dfd 100644
+--- a/scripts/territory/resident_book.gd
++++ b/scripts/territory/resident_book.gd
+@@ -528,6 +528,7 @@ func assign_jobs() -> void:
+ 			var b: Dictionary = t.by_uid(uid)
+ 			if b.is_empty() or seats_of(b, kind) <= 0:
+ 				p.work_pref = 0  # 건물이 없어졌거나 그 일 칸이 없는 건물 → 칸 풀기
++				p.seat_lock = false
+ 				uid = 0
+ 		if kind == "build" and uid == 0:  # 칸 없이 고른 건축 → 빈 건축소 칸이 생기면 앉음 (C-059)
+ 			for shop in t.buildings:
+@@ -579,6 +580,7 @@ func set_job(p: Dictionary, kind: String, uid: int = 0) -> bool:
+ 		p.self_off_day = _terr().day
+ 	p.job_pref = kind
+ 	p.work_pref = uid
++	p.seat_lock = false  # C-342: 자물쇠는 seat_by_hand만 검. 칸에서 빼거나 저절로 앉으면 풀림
+ 	assign_jobs()
+ 	return true
+ 
+@@ -682,7 +684,7 @@ func seat(p: Dictionary, uid: int) -> bool:
+ func seat_by_hand(p: Dictionary, uid: int) -> bool:
+ 	if not seat(p, uid):
+ 		return false
+-	p.seat_lock = uid != 0
++	p.seat_lock = uid != 0  # set_job이 푼 자물쇠를 다시 검
+ 	return true
+ 
+ 
+@@ -862,12 +864,14 @@ func swap_seat(old_p: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
+ 		return false
+ 	var job: String = String(old_p.get("job_pref", ""))
+ 	var off_day: int = int(old_p.get("self_off_day", -1))
++	var locked: bool = bool(old_p.get("seat_lock", false))
+ 	unseat(old_p)  # 꽉 찬 칸은 set_job이 거절하므로 먼저 비움
+ 	if seat_by_hand(new_p, uid):
+ 		return true
+ 	old_p.job_pref = job
+ 	old_p.work_pref = uid
+ 	old_p.self_off_day = off_day
++	old_p.seat_lock = locked
+ 	assign_jobs()
+ 	return false
+ 
+diff --git a/tests/test_people_c308.gd b/tests/test_people_c308.gd
+index cb7b389..ce35dc3 100644
+--- a/tests/test_people_c308.gd
++++ b/tests/test_people_c308.gd
+@@ -128,6 +128,23 @@ func _auto_seats() -> void:
+ 	_check(int(cook.work_pref) == int(canteen.uid), "자물쇠를 풀면 솜씨 좋은 사람으로")
+ 	_check(t.book.plan_seats(true).is_empty(), "한 번 더 눌러도 안 바뀜")
+ 	_check(int(lumber.uid) > 0, "벌목장")
++	# C-342: 자물쇠는 「지금 직접 앉힌 자리」에만. 칸에서 빼면 풀리고, 저절로 앉은 사람은 안 잠김
++	for p in t.book.people:
++		t.book.unseat(p)
++	t.book.seat_by_hand(hand, int(canteen.uid))
++	t.book.unseat(hand)
++	_check(not bool(hand.get("seat_lock", false)), "칸에서 빼면 자물쇠도 풀림")
++	t.book.apply_seats(t.book.plan_seats(false))
++	_check(int(hand.work_pref) != 0 and t.book.locked_people().is_empty(), "뺀 사람을 「빈자리 채우기」로 앉혀도 안 잠김")
++	t.book.unseat(hand)
++	hand["seat_lock"] = true  # 옛 저장: 빼 둔 사람에게 자물쇠가 남아 있음
++	t.book.seat(hand, int(canteen.uid) if t.book.free_seats(canteen) > 0 else int(lumber.uid))
++	_check(int(hand.work_pref) != 0 and t.book.locked_people().is_empty(), "옛 저장에 남은 자물쇠도 저절로 앉으면 풀림")
++	t.book.unseat(hand)
++	t.book.seat_by_hand(hand, int(canteen.uid) if t.book.free_seats(canteen) > 0 else int(lumber.uid))
++	var at: Dictionary = t.by_uid(int(hand.work_pref))
++	var other: Dictionary = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.work_pref) != int(at.uid))[0]
++	_check(t.book.swap_seat(hand, other, at) and not bool(hand.seat_lock) and bool(other.seat_lock), "바꿔 앉히면 새 사람만 잠김")
+ 
+ 
+ ## C-328: 찾아온 ★4 관리인은 숙소 · 4명 제한 없이 바로 합류, 기다리던 사람도 합류

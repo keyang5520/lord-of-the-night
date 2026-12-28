@@ -159,16 +159,19 @@ static func order_tool(t: TerritoryLogic) -> bool:
 	return true
 
 
-## 이 영지민이 도구를 들고 채집하나: 채집 칸에 앉은 사람을 uid · id 순으로 줄 세워 앞에서 도구 수만큼
-static func has_tool(t: TerritoryLogic, p: Dictionary) -> bool:
+## 도구를 쓰는 영지민 (C-341): 재료 칸 (slots_gather)에 앉은 낮 일꾼을 id 순으로 앞에서 도구 수만큼. 효과 · 얼굴의 망치 · 대장간 창이 모두 씀
+static func tool_users(t: TerritoryLogic) -> Array[Dictionary]:
+	var line: Array[Dictionary] = []
 	var n: int = int(t.items.get("tool", 0))
 	if n <= 0:
-		return false
-	var line: Array = []
+		return line
 	for b in t.buildings:
 		if int(b.days_left) == 0 and TerritoryLogic.building_data(String(b.id)).slots_gather > 0:
-			for q in t.book.seated(b.uid, "day"):
-				line.append(int(q.id))
-	line.sort()
-	var at: int = line.find(int(p.id))
-	return at >= 0 and at < n
+			line.append_array(t.book.seated(b.uid, "day"))
+	line.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return int(a.id) < int(c.id))
+	return line.slice(0, n)
+
+
+## 이 영지민이 도구를 들고 채집하나
+static func has_tool(t: TerritoryLogic, p: Dictionary) -> bool:
+	return tool_users(t).any(func(q: Dictionary) -> bool: return int(q.id) == int(p.id))

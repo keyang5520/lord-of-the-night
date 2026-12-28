@@ -1,0 +1,50 @@
+diff --git a/scripts/territory/people_layer.gd b/scripts/territory/people_layer.gd
+index 1bbc87c..7f61945 100644
+--- a/scripts/territory/people_layer.gd
++++ b/scripts/territory/people_layer.gd
+@@ -20,6 +20,10 @@ var _heads_at: float = -1.0
+ 
+ 
+ func _process(delta: float) -> void:
++	if scene.modal_up():  # 묻는 창이 떠 있으면 사람도 그 자리에 (시계와 같이 멈춤)
++		_step_t = 0.0
++		queue_redraw()
++		return
+ 	time += delta
+ 	_step_t = delta
+ 	if scene.day_speed > 0 and not scene.day_done:
+diff --git a/scripts/territory/territory_scene.gd b/scripts/territory/territory_scene.gd
+index 271aad2..b55cba6 100644
+--- a/scripts/territory/territory_scene.gd
++++ b/scripts/territory/territory_scene.gd
+@@ -294,6 +294,8 @@ func _ready() -> void:
+ 
+ ## 영지민 혼잣말: 시계가 갈 때만 CHATTER_GAP초마다 한 명 (떠 있는 말이 CHATTER_MAX개 아래일 때). 말풍선은 PeopleLayer가 그림
+ func _update_chatter(delta: float) -> void:
++	if modal_up():  # 묻는 창이 떠 있으면 말풍선도 그대로
++		delta = 0.0
+ 	for pop: Dictionary in ClearWork.take_clear_pops(terr):
+ 		pops.append({"cell": pop.cell, "text": pop.text, "left": POP_SECONDS})
+ 	for pop in pops:
+diff --git a/tests/ui_new_story_click.gd b/tests/ui_new_story_click.gd
+index 04839bb..9c836fc 100644
+--- a/tests/ui_new_story_click.gd
++++ b/tests/ui_new_story_click.gd
+@@ -217,6 +217,9 @@ func _run() -> void:
+ 			break
+ 	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and not ConfirmBox.current.no_button.visible and ConfirmBox.current.find_child("Alibi_sick", true, false) != null and not EveningFlow.can_skip_to_dawn(scene), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
+ 	await _snap("1_depart")
++	var still: Array[float] = [scene.minute, scene.people.time, scene.people._work_time]
++	await create_timer(1.0).timeout
++	_check(scene.day_speed > 0 and still == ([scene.minute, scene.people.time, scene.people._work_time] as Array[float]), "나가는 선택지가 떠 있는 동안 시계 · 사람 몸짓이 멈춤")
+ 	var went: Array[int] = []  # 저절로 뜨는 창이라 Esc · 창 밖 클릭으로는 안 나감 (버튼만)
+ 	ConfirmBox.current.when_no = func() -> void: went.append(1)
+ 	var esc_key := InputEventKey.new()
+@@ -230,6 +233,7 @@ func _run() -> void:
+ 	ConfirmBox.close_any()
+ 	await _frames_n(2)
+ 	_check(not ConfirmBox.is_open() and went.is_empty() and current_scene == scene, "다른 창이 밀어내도 출발하지 않음")
++	_check(scene.people.time > still[1], "창이 닫히면 사람이 다시 움직임")
+ 	print("  해 질 녘 나무 %d · 빵 %d · 굶음 %d" % [t.wood, t.logistics.stock("food"), t.kitchen.missed])
+ 	Engine.time_scale = 1.0
+ 	EveningFlow.leave_by_gate(scene, false)

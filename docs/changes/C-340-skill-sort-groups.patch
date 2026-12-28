@@ -1,0 +1,206 @@
+diff --git a/scripts/territory/resident_manager.gd b/scripts/territory/resident_manager.gd
+index 018d520..b323c2e 100644
+--- a/scripts/territory/resident_manager.gd
++++ b/scripts/territory/resident_manager.gd
+@@ -332,7 +332,7 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
+ 	return p.job == filter
+ 
+ 
+-## 노는 사람은 늘 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순
++## 노는 사람은 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순. 솜씨순만 노는 사람도 제 솜씨 묶음 안에 (C-340)
+ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
+ 	var t: TerritoryLogic = scene.terr
+ 	var idle: Dictionary = {}
+@@ -341,12 +341,12 @@ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
+ 	var desc: bool = bool(FIRST_DESC.get(sort_key, false)) != sort_rev
+ 	var skill_order: Array = t.book.table.skills.keys()
+ 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
++		if sort_key == "skill":
++			return _skill_less(a, b, desc, skill_order)
+ 		var ia: bool = idle.has(a.id)
+ 		var ib: bool = idle.has(b.id)
+ 		if ia != ib:
+ 			return ia
+-		if sort_key == "skill":
+-			return _skill_less(a, b, desc, skill_order)
+ 		var ka: Variant = _key(a, moods)
+ 		var kb: Variant = _key(b, moods)
+ 		if ka != kb:
+@@ -373,8 +373,8 @@ static func _name_less(a: Dictionary, b: Dictionary) -> bool:
+ 	return String(a.name) < String(b.name) if String(a.name) != String(b.name) else int(a.id) < int(b.id)
+ 
+ 
+-## 솜씨순 (C-107): 가장 높은 솜씨의 별 많은 순 → 별이 같으면 솜씨 종류끼리 (솜씨 표 순서) → 이름순. 솜씨 없는 사람은 늘 맨 아래.
+-## 다시 누르면 (desc = false) 별 적은 순, 「—」는 그래도 맨 아래
++## 솜씨순 (C-340): 가장 높은 솜씨의 종류끼리 (솜씨 표 순서) → 그 안에서 별 많은 순 → 이름순. 솜씨 없는 사람은 늘 맨 아래.
++## 다시 누르면 (desc = false) 묶음 순서는 그대로, 묶음 안만 별 적은 순. 「—」는 그래도 맨 아래
+ static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array) -> bool:
+ 	var sa: String = GateLogic.top_skill(a)
+ 	var sb: String = GateLogic.top_skill(b)
+@@ -382,12 +382,12 @@ static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array)
+ 	var nb: int = int((b.skills as Dictionary).get(sb, 0)) if sb != "" else 0
+ 	if (na == 0) != (nb == 0):
+ 		return nb == 0
+-	if na != nb:
+-		return (na > nb) if desc else (na < nb)
+ 	var oa: int = order.find(sa)
+ 	var ob: int = order.find(sb)
+-	if oa != ob:
++	if na > 0 and oa != ob:
+ 		return oa < ob
++	if na != nb:
++		return (na > nb) if desc else (na < nb)
+ 	return _name_less(a, b)
+ 
+ 
+diff --git a/tests/ui_resident_sort_click.gd b/tests/ui_resident_sort_click.gd
+new file mode 100644
+index 0000000..15cc45d
+--- /dev/null
++++ b/tests/ui_resident_sort_click.gd
+@@ -0,0 +1,105 @@
++extends SceneTree
++## 영지민 창 「솜씨」 머리글: 같은 솜씨끼리 묶이는가 (C-340). 9일 아침 테스트 영지에서 진짜 마우스 클릭으로
++## 실행: Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/ui_resident_sort_click.gd
++
++var _failures: int = 0
++var s: Control
++
++
++func _initialize() -> void:
++	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
++	create_timer(60.0).timeout.connect(func() -> void:
++		print("  FAIL 시간 초과")
++		quit(2))
++	_run.call_deferred()
++
++
++func _check(cond: bool, label: String) -> void:
++	print("  %s %s" % ["ok  " if cond else "FAIL", label])
++	if not cond:
++		_failures += 1
++
++
++func _frames(n: int = 3) -> void:
++	for i in n:
++		await process_frame
++
++
++func _click(control: Control) -> void:
++	var pos: Vector2 = control.get_global_rect().get_center()
++	var move := InputEventMouseMotion.new()
++	move.position = pos
++	move.global_position = pos
++	root.push_input(move)
++	await process_frame
++	for down in [true, false]:
++		var e := InputEventMouseButton.new()
++		e.button_index = MOUSE_BUTTON_LEFT
++		e.pressed = down
++		e.position = pos
++		e.global_position = pos
++		root.push_input(e)
++		await process_frame
++	await _frames()
++
++
++## 표에 보이는 순서대로 [솜씨 id ("" = 없음), 별, 이름, 노는 사람인가]
++func _shown() -> Array:
++	var idle: Array = s.terr.idle_people()
++	var list: Array = []
++	for row: Node in s.manager.rows.get_children():
++		var p: Dictionary = s.terr.book.by_id(int(String(row.name).get_slice("_", 1)))
++		var top: String = GateLogic.top_skill(p)
++		var stars: int = int(p.skills[top]) if top != "" else 0
++		list.append([top if stars > 0 else "", stars, String(p.name), idle.has(p)])
++	return list
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	var gs: Node = root.get_node("GameState")
++	gs.start_test_run("res://data/run/test_mid_day9.json")
++	gs.run.territory.guide_on = false
++	change_scene_to_file(gs.TERRITORY_SCENE)
++	await _frames(10)
++	s = current_scene
++	s.report_box.visible = false
++	s.hud.close_popup()
++	s.day_speed = 0
++	var book: ResidentBook = s.terr.book
++	var kinds: Array = book.table.skills.keys()
++	# 별이 섞이게 하고, 솜씨 있는 사람 하나는 놀게 · 하나는 솜씨 없게
++	for i in book.people.size():
++		var p: Dictionary = book.people[i]
++		var top: String = GateLogic.top_skill(p)
++		if top != "":
++			p.skills = {top: 1 + i % 3}
++	book.people[0].skills = {}
++	var idle_p: Dictionary = book.people[-1]
++	idle_p.skills = {"farm": 1}
++	book.set_job(idle_p, "")
++	s.open_residents("")
++	await _frames()
++	print("[영지민 창 「솜씨」 C-340]")
++	for rev: bool in [false, true]:
++		await _click(s.manager.find_child("SortHead_skill", true, false))
++		var list: Array = _shown()
++		print("    " + " / ".join(list.map(func(e: Array) -> String: return "%s%s%s" % [book.table.skills.get(e[0], "—"), "★%d" % e[1] if e[1] > 0 else "", "(노는)" if e[3] else ""])))
++		var grouped: bool = list.size() == book.people.size()
++		var stars_ok: bool = true
++		for i in range(1, list.size()):
++			var a: Array = list[i - 1]
++			var b: Array = list[i]
++			if a[0] == "":
++				grouped = grouped and b[0] == ""
++			elif b[0] != "":
++				grouped = grouped and kinds.find(a[0]) <= kinds.find(b[0])
++				if a[0] == b[0]:
++					stars_ok = stars_ok and (a[1] <= b[1] if rev else a[1] >= b[1])
++		_check(s.manager.sort_key == "skill" and s.manager.sort_rev == rev, "머리글 %s 누름" % ["한 번", "다시"][int(rev)])
++		_check(grouped, "같은 솜씨끼리 한 덩어리 (노는 사람도 제 덩어리 안) · 「—」 맨 아래")
++		_check(stars_ok, "덩어리 안은 별 %s 순" % ["많은", "적은"][int(rev)])
++	await _click(s.manager.find_child("SortHead_name", true, false))
++	_check(_shown()[0][3], "이름순에서는 노는 사람이 그대로 맨 위")
++	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(1 if _failures > 0 else 0)
+diff --git a/tests/ui_territory_click.gd b/tests/ui_territory_click.gd
+index a8b59a4..adf2fcf 100644
+--- a/tests/ui_territory_click.gd
++++ b/tests/ui_territory_click.gd
+@@ -1927,30 +1927,26 @@ func _test_resident_manager(scene: Control) -> void:
+ 		var job_cell: Control = row.find_child("Cell_RowJob_%d" % id, true, false)
+ 		columns_ok = columns_ok and absf(job_cell.size.x - ResidentManager._width("work")) <= 0.5
+ 	_check(columns_ok, "일터 글 길이가 달라도 모든 줄의 일터 · 솜씨 · 막대 · 집 · ◎ 칸이 같은 x · 같은 폭, 머리글이 바로 위 (C-107)")
+-	# 솜씨순: 별 많은 순 → 같은 솜씨끼리 → 이름순, 「—」 맨 아래 / 다시 누르면 별 적은 순 (「—」은 그래도 아래). 노는 사람은 늘 맨 위
++	# 솜씨순 (C-340): 같은 솜씨끼리 → 별 많은 순 → 이름순, 「—」 맨 아래 / 다시 누르면 묶음 안만 별 적은 순. 노는 사람도 제 묶음 안
+ 	for rev: bool in [false, true]:
+ 		await _press(manager.find_child("SortHead_skill", true, false))
+ 		await process_frame
+ 		var order: Array = manager.rows.get_children().map(func(r: Node) -> Dictionary: return book.by_id(int(String(r.name).get_slice("_", 1))))
+-		var idle: Array = scene.terr.idle_people()
+-		var ok: bool = manager.sort_rev == rev and not idle.is_empty() and idle.has(order[0])
++		var ok: bool = manager.sort_rev == rev
+ 		for i in range(0, order.size() - 1):
+ 			var a: Dictionary = order[i]
+ 			var b: Dictionary = order[i + 1]
+-			if idle.has(a) != idle.has(b):  # 노는 사람 → 나머지 (한 번만 바뀜)
+-				ok = ok and idle.has(a)
+-				continue
+ 			var sa: String = GateLogic.top_skill(a)
+ 			var sb: String = GateLogic.top_skill(b)
+ 			var na: int = int(a.skills.get(sa, 0)) if sa != "" else 0
+ 			var nb: int = int(b.skills.get(sb, 0)) if sb != "" else 0
+ 			if na == 0 and nb > 0:
+ 				ok = false
+-			elif na > 0 and nb > 0 and na != nb and ((na < nb) if not rev else (na > nb)):
++			elif na > 0 and nb > 0 and kinds.find(sa) > kinds.find(sb):
+ 				ok = false
+-			elif na == nb and na > 0 and kinds.find(sa) > kinds.find(sb):
++			elif na > 0 and sa == sb and na != nb and ((na < nb) if not rev else (na > nb)):
+ 				ok = false
+-		_check(ok, "「솜씨」 %s: 노는 사람 맨 위 → 별 %s 순 → 같은 솜씨끼리, 「—」 맨 아래" % [["한 번", "다시"][int(rev)], ["많은", "적은"][int(rev)]])
++		_check(ok, "「솜씨」 %s: 같은 솜씨끼리 → 별 %s 순, 「—」 맨 아래 (C-340)" % [["한 번", "다시"][int(rev)], ["많은", "적은"][int(rev)]])
+ 	await _press(manager.find_child("SortHead_name", true, false))
+ 	await process_frame
+ 	var idle_now: Array = scene.terr.idle_people()

@@ -45,7 +45,7 @@ const COOK_GOAL: String = "식당 요리사 칸에 1명 앉히기 (노는 사람
 ## 「뿌릴 땅」 · 「송곳니 목걸이」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
 const HAND_STEPS: Dictionary = {"p_field": "farm", "p_necklace": "smithy"}
 const NO_HAND_HINT: String = " (노는 사람이 없으면 벌목장에서 빼기)"
-## 「누울 자리」 (p_beds): 모두 재우고도 남겨야 하는 빈 침대 수 (아침에 오는 사람은 빈 침대만큼만 들어옴, GateLogic.morning_plan)
+## 「누울 자리」 (p_beds): 모두 재우고도 남겨야 하는 빈 침대 수 (내일 새로 오는 사람 몫. 침대가 없어도 오지만 바닥에서 잠, C-339)
 const SPARE_BEDS: int = 1
 const BEDS_STEP: String = "p_beds"
 ## 「누울 자리」 할 일 줄 끝에 붙는 지금 수: 지은 집 + 짓는 집의 침대 / 필요한 침대

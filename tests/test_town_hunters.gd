@@ -104,6 +104,14 @@ func _test_gear_smithy() -> void:
 	var digger: Dictionary = t.book.people[1]
 	t.book.seat(digger, quarry.uid)
 	_check(SmithyWork.has_tool(t, digger) and not SmithyWork.has_tool(t, t.book.people[2]), "채집 칸에 앉은 사람만 도구 (앞에서부터 도구 수만큼)")
+	_check(SmithyWork.tool_users(t).size() == 1, "도구 쓰는 사람 목록 = 1명 (C-341)")
+	var bare: float = float(t.daily_yield(quarry).stone)
+	_check(is_equal_approx(float(t.daily_yield(quarry, true).stone), bare * 1.5) and bare > 0.0, "하루 약 n개: 도구 몫 ×1.5, 기본값은 도구 빼고 (계약 수량용)")
+	var had: Dictionary = digger.skills
+	digger.skills = {"stone": 3}
+	var star: float = t.book.star_speed(digger, "stone", quarry)
+	_check(star > 1.0 and is_equal_approx(float(t.daily_yield(quarry, false, true).stone), bare * star) and is_equal_approx(float(t.daily_yield(quarry).stone), bare), "하루 약 n개: 솜씨 ★ 몫까지 (×%.1f), 기본값은 ★ 빼고 (계약 수량용)" % star)
+	digger.skills = had
 	run.sync_companions_to_territory()
 	Foremen.assign(t, "blacksmith", SmithyWork.smithy(t).uid)
 	_check(SmithyWork.craft_grade(t) == BattleTypes.Grade.UNCOMMON, "볼크 배치: 고급 제작")

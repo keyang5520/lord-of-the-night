@@ -15,6 +15,7 @@ signal show_exclusive(data: ExclusiveData)
 ## [일할 사람 앉히기] (C-281): 영지 화면이 이 창을 닫고 대장간 건물 창을 엶
 signal seat_wanted
 
+const TOOL_ROWS: int = 4  ## 도구 쓰는 사람을 보이는 줄 수 (C-341)
 const WINDOW: Vector2 = Vector2(1080, 600)
 const FRAME: float = 6.0
 const LIST_W: float = 266.0
@@ -613,10 +614,31 @@ func _info_craft(e: Dictionary) -> void:
 	else:
 		_title("도구", "")
 		_label(_info, "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), 14)
-		_label(_info, "벌목장 · 채석장 · 광산 일꾼이 씀 · 지금 %d개" % int(_t.items.get("tool", 0)), 13, CozyTheme.INK2)
+		_tool_users()
 		cost = SmithyWork.tool_cost(_t)
 	_cost_box(cost)
 	_ready_line("오늘 밤" if _quiet() else "내일 새벽 06:00")
+
+
+## 도구를 쓰는 사람 (C-341): 「쓰는 중 3 / 3」 + 얼굴 · 이름 · 건물, 넷까지 보이고 나머지는 「외 n명」
+func _tool_users() -> void:
+	var have: int = int(_t.items.get("tool", 0))
+	if have <= 0:
+		_label(_info, "재료 건물의 낮 일꾼이 저절로 씀", 13, CozyTheme.INK2)
+		return
+	var users: Array[Dictionary] = SmithyWork.tool_users(_t)
+	_label(_info, "쓰는 중 %d / %d" % [users.size(), have], 15, CozyTheme.LEAF if users.size() == have else CozyTheme.WARN).name = "ToolUse"
+	if users.is_empty():
+		_label(_info, "재료 건물에 일꾼을 앉히면 저절로 씀", 13, CozyTheme.INK2)
+	for p: Dictionary in users.slice(0, TOOL_ROWS):
+		var line := HBoxContainer.new()
+		line.name = "ToolUser_%d" % int(p.id)
+		line.add_theme_constant_override("separation", 6)
+		_info.add_child(line)
+		line.add_child(_picture(PixelArt.servant(p.id, String(p.get("gender", ""))), 26))
+		_label(line, "%s · %s" % [p.name, TerritoryLogic.building_data(String(_t.by_uid(int(p.work)).id)).display_name], 13, CozyTheme.INK, false)
+	if users.size() > TOOL_ROWS:
+		_label(_info, "외 %d명" % (users.size() - TOOL_ROWS), 13, CozyTheme.INK2)
 
 
 func _info_exclusive(data: ExclusiveData) -> void:

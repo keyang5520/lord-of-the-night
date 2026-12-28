@@ -1927,30 +1927,26 @@ func _test_resident_manager(scene: Control) -> void:
 		var job_cell: Control = row.find_child("Cell_RowJob_%d" % id, true, false)
 		columns_ok = columns_ok and absf(job_cell.size.x - ResidentManager._width("work")) <= 0.5
 	_check(columns_ok, "일터 글 길이가 달라도 모든 줄의 일터 · 솜씨 · 막대 · 집 · ◎ 칸이 같은 x · 같은 폭, 머리글이 바로 위 (C-107)")
-	# 솜씨순: 별 많은 순 → 같은 솜씨끼리 → 이름순, 「—」 맨 아래 / 다시 누르면 별 적은 순 (「—」은 그래도 아래). 노는 사람은 늘 맨 위
+	# 솜씨순 (C-340): 같은 솜씨끼리 → 별 많은 순 → 이름순, 「—」 맨 아래 / 다시 누르면 묶음 안만 별 적은 순. 노는 사람도 제 묶음 안
 	for rev: bool in [false, true]:
 		await _press(manager.find_child("SortHead_skill", true, false))
 		await process_frame
 		var order: Array = manager.rows.get_children().map(func(r: Node) -> Dictionary: return book.by_id(int(String(r.name).get_slice("_", 1))))
-		var idle: Array = scene.terr.idle_people()
-		var ok: bool = manager.sort_rev == rev and not idle.is_empty() and idle.has(order[0])
+		var ok: bool = manager.sort_rev == rev
 		for i in range(0, order.size() - 1):
 			var a: Dictionary = order[i]
 			var b: Dictionary = order[i + 1]
-			if idle.has(a) != idle.has(b):  # 노는 사람 → 나머지 (한 번만 바뀜)
-				ok = ok and idle.has(a)
-				continue
 			var sa: String = GateLogic.top_skill(a)
 			var sb: String = GateLogic.top_skill(b)
 			var na: int = int(a.skills.get(sa, 0)) if sa != "" else 0
 			var nb: int = int(b.skills.get(sb, 0)) if sb != "" else 0
 			if na == 0 and nb > 0:
 				ok = false
-			elif na > 0 and nb > 0 and na != nb and ((na < nb) if not rev else (na > nb)):
+			elif na > 0 and nb > 0 and kinds.find(sa) > kinds.find(sb):
 				ok = false
-			elif na == nb and na > 0 and kinds.find(sa) > kinds.find(sb):
+			elif na > 0 and sa == sb and na != nb and ((na < nb) if not rev else (na > nb)):
 				ok = false
-		_check(ok, "「솜씨」 %s: 노는 사람 맨 위 → 별 %s 순 → 같은 솜씨끼리, 「—」 맨 아래" % [["한 번", "다시"][int(rev)], ["많은", "적은"][int(rev)]])
+		_check(ok, "「솜씨」 %s: 같은 솜씨끼리 → 별 %s 순, 「—」 맨 아래 (C-340)" % [["한 번", "다시"][int(rev)], ["많은", "적은"][int(rev)]])
 	await _press(manager.find_child("SortHead_name", true, false))
 	await process_frame
 	var idle_now: Array = scene.terr.idle_people()

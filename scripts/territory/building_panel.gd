@@ -459,12 +459,17 @@ func _production(b: Dictionary) -> Control:
 	col.add_theme_constant_override("separation", 0)
 	col.add_child(_text("다음 " + Goods.title(res), 13, CozyTheme.INK))
 	var sub: String = ""
+	var tool_more: int = roundi(float(_t.daily_yield(b, true, true).get(res, 0.0))) - roundi(float(_t.daily_yield(b, false, true).get(res, 0.0)))  # 도구 몫 (C-341)
 	if String(b.assigned) != "":
 		sub = "%s 감독" % Foremen.companion_name(_t, String(b.assigned))
 	else:
-		var per_day: float = float(_t.daily_yield(b).get(res, 0.0))
+		var per_day: float = float(_t.daily_yield(b, true, true).get(res, 0.0))  # 실제 생산처럼 도구 · 솜씨 ★까지
 		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else ("동료가 일하면 시작" if b.id == "hunting_lodge" else "일꾼을 앉히면 시작")
 	col.add_child(_text(sub, 13, CozyTheme.INK2))
+	if tool_more > 0:
+		var tool_line := _text(("도구 덕에 +%d" if String(b.assigned) == "" else "도구 덕에 하루 +%d") % tool_more, 13, CozyTheme.LEAF)
+		tool_line.name = "ToolMore"
+		col.add_child(tool_line)
 	row.add_child(col)
 	var bar := ProgressBar.new()
 	bar.name = "ProductionBar"
@@ -670,6 +675,9 @@ func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 		var mb := event as InputEventMouseButton
 		if mb != null and mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT and not scene.day_done:
 			scene.unseat_hand(p, b))
+	if SmithyWork.has_tool(_t, p):  # 도구를 쓰는 중 (C-341)
+		slot.tooltip_text += "\n도구 사용 중 · 속도 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100)
+		slot.add_child(_tool_badge())
 	col.add_child(_center(slot))
 	col.add_child(_text(String(p.name), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	if ranked:
@@ -678,6 +686,33 @@ func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	col.add_child(_text(String(doing[0]), 10, doing[1], HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_fatigue_bar(int(p.fatigue)))
 	return card
+
+
+## 얼굴 오른쪽 아래 동그란 망치 (C-341)
+func _tool_badge() -> Control:
+	var badge := Panel.new()
+	badge.name = "ToolBadge"
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 얼굴 누르기를 안 막음
+	var disc := StyleBoxFlat.new()
+	disc.bg_color = CozyTheme.HONEY
+	disc.border_color = CozyTheme.INK
+	disc.set_border_width_all(1)
+	disc.set_corner_radius_all(11)
+	badge.add_theme_stylebox_override("panel", disc)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	badge.offset_left = -18
+	badge.offset_top = -18
+	badge.offset_right = 4
+	badge.offset_bottom = 4
+	var pic := TextureRect.new()
+	pic.texture = PixelArt.icon("craft")
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	badge.add_child(pic)
+	return badge
 
 
 ## 하는 일 한 마디: 「벌목 중」 · 「오는 중」 · 「쉬는 중」

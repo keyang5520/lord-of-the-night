@@ -20,6 +20,10 @@ var _heads_at: float = -1.0
 
 
 func _process(delta: float) -> void:
+	if scene.modal_up():  # 묻는 창이 떠 있으면 사람도 그 자리에 (시계와 같이 멈춤)
+		_step_t = 0.0
+		queue_redraw()
+		return
 	time += delta
 	_step_t = delta
 	if scene.day_speed > 0 and not scene.day_done:
