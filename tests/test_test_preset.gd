@@ -15,6 +15,8 @@ func _initialize() -> void:
 	var list: Array[Dictionary] = TestPreset.list()
 	_check(list.size() >= 1 and list[0].path == PRESET and String(list[0].title).contains("6일 아침") and (list[0].info as Array).size() == 2,
 		"data/run/test_*.json → 메뉴 줄 (%d개, 맨 앞 %s)" % [list.size(), list[0].get("title", "?") if not list.is_empty() else "없음"])
+	var act: TerritoryRules = load("res://data/territory/rules.tres")  # 납품 계약은 2막 몫: 여기서만 켬
+	act.act1_off = PackedStringArray()
 	var run := RunState.new(load(PLAN))
 	run.rng.seed = 7
 	run.start()

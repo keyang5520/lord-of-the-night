@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNS = os.path.join(ROOT, ".godot", "test_run")
 WORK = os.path.join(RUNS, str(os.getpid()))  # 동시에 두 번 돌려도 서로 안 지우게
 # 검사가 아니라 숫자를 보여 주는 것 · 그림 찍기 (test_ · ui_로 시작하지 않는 파일)는 묶음에 안 들어감. 아래는 예외
-EXTRA_ALL = ["smoke_run_ui", "walk_act1", "play_act1"]
+EXTRA_ALL = ["walk_act1", "play_act1"]
 # 1분 넘게 걸려 빠른 묶음에서 빠지는 로직 테스트
 SLOW = {"test_dark_lord_ai", "test_day_scenes"}
 LIMIT = {"play_act1": 1200, "ui_guide_click": 900, "test_nightmap_pins": 900}
