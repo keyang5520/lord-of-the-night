@@ -3291,7 +3291,7 @@ func _test_journal(scene: Control) -> void:
 	_check(scene.find_child("JournalButton", true, false) != null and (scene.find_child("JournalButton", true, false) as Button).text.contains("•"), "「일지」 버튼에 새 서브 점")
 	await _key(KEY_J)
 	await process_frame
-	var w: JournalWindow = scene._journal
+	var w: JournalWindow = scene.journal
 	_check(is_instance_valid(w) and w.find_child("JournalTab_main", true, false) != null and not q.dot, "J → 일지 창 (탭 셋) · 점 사라짐")
 	if not is_instance_valid(w):
 		return
@@ -3339,12 +3339,12 @@ func _test_journal(scene: Control) -> void:
 		_check(labels.all(func(l: Node) -> bool: return (l as Label).get_global_rect().end.x <= panel.get_global_rect().end.x) and root.get_visible_rect().encloses(panel.get_global_rect()), "일지 %s: 창 안에 다 들어옴" % id)
 	await _key(KEY_ESCAPE)
 	await process_frame
-	_check(not is_instance_valid(scene._journal), "Esc → 닫힘")
+	_check(not is_instance_valid(scene.journal), "Esc → 닫힘")
 	(scene.find_child("SideTodo_sq_south", true, false) as Button).pressed.emit()
 	await process_frame
-	_check(is_instance_valid(scene._journal) and scene._journal.tab == "sub" and scene._journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
-	if is_instance_valid(scene._journal):
-		scene._journal.close()
+	_check(is_instance_valid(scene.journal) and scene.journal.tab == "sub" and scene.journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
+	if is_instance_valid(scene.journal):
+		scene.journal.close()
 	await process_frame
 
 

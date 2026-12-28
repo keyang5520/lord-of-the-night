@@ -75,6 +75,7 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	await _guide_toggle()
 	gs.start_test_run("res://data/run/test_mid_day6.json")
+	gs.run = RunState.from_dict(gs.run.plan, JSON.parse_string(JSON.stringify(gs.run.to_dict())))  # 테스트 영지의 옛 값 (브란 ★1 …)은 불러올 때 지금 규칙으로 바뀌므로 먼저 한 번 거침
 	gs.run.territory.guide_on = false
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(6)

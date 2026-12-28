@@ -265,8 +265,7 @@ var sleep_now_day: int = -1
 var sleep_now_minute: int = 0
 ## 식사 기준 (영주 지침, C-116): 포만감이 이 값 아래면 하던 일을 마치고 먹으러 감. 30~80, 10씩, 영지 전체 하나 (저장)
 var meal_line: int = 50
-## 「늦은 근무」 (영주 지침, C-160): 저울 −20↓에서만 켬 · 근무 +2시간 · 생산 + · 피로 + · 켠 날마다 저울 −1 (저장)
-var late_shift: bool = false
+
 ## 이 날은 모든 영지민이 일을 쉼 (교단의 진격 「영지민을 숨긴다」, C-050)
 var holiday_day: int = -1
 ## 쓰러뜨린 경계 강적 (서장 잿빛 송곳니는 빼고) · 문지기 수 (승급 조건, C-202). RunState가 밤 깃발에서 세어 넣음
@@ -1287,31 +1286,14 @@ func add_scale(amount: int, why: String = "기타") -> int:
 	var moved: int = rule_scale - before
 	if moved != 0:
 		scale_ledger[why] = int(scale_ledger.get(why, 0)) + moved
-	if late_shift and not can_late_shift():  # 「늦은 근무」 (C-160): 저울이 −20을 넘으면 자동으로 꺼짐
-		late_shift = false
-		day_report.append("저울이 %+d을 넘어 「늦은 근무」가 꺼졌습니다." % rules.late_shift_scale)
 	return moved
 
 
 # ── 저울과 게임 연결 (C-160) ──────────────────────────
 
-## 「늦은 근무」를 켤 수 있나: 저울 −20↓
-## 오늘 늦게까지 일하나: 지침을 켰거나 공포의 길
+## 오늘 늦게까지 일하나: 공포의 길 (RulePath)
 func works_late() -> bool:
-	return late_shift or RulePath.of(self) == "fear"
-
-
-func can_late_shift() -> bool:
-	return rule_scale <= rules.late_shift_scale
-
-
-## 「늦은 근무」 켜기 · 끄기 (영지민 관리창 · 서재). 저울이 −20을 넘으면 못 켬. 바뀌었으면 true
-func set_late_shift(on: bool) -> bool:
-	if on == late_shift or (on and not can_late_shift()):
-		return false
-	late_shift = on
-	evening_day = -1  # 늘려서 다시 일하면 그날 퇴근을 한 번 더
-	return true
+	return RulePath.of(self) == "fear"
 
 
 ## 자애 쪽 「자발적 일손」 · 공사 거들기가 도나: 저울 +50↑
@@ -1330,8 +1312,6 @@ func _scale_daily(report: Array[String]) -> void:
 		if book.average_mood() >= rules.scale_mood_at and rule_scale >= 0:
 			add_scale(rules.scale_mood_day, "기분 좋은 마을")
 	wages.daily_scale()  # 세율 (C-186): 무겁게 · 가볍게
-	if late_shift:  # 「늦은 근무」를 켠 날 (C-160)
-		add_scale(-rules.late_shift_scale_day, "늦은 근무")
 	var drift: int = mini(rules.scale_drift, absi(rule_scale)) if rule_scale > 0 and secret.scale_stage() < 2 else 0  # 자애 · 공포에 들어서면 저절로 식지 않음 (선택으로만 바뀜)
 	if drift > 0:
 		add_scale(-drift, "하루")
@@ -1381,8 +1361,6 @@ func efficiency(b: Dictionary) -> float:
 
 func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + zone_bonus(b) + minf(float(secret.scale_effect("eff", 0.0)), 0.0)  # 통치 저울: 얼어붙은 마을 −10% (C-157). 공포의 길 +10%는 「겁먹음」 영지민만 (C-158, ResidentBook.efficiency)
-	if late_shift:
-		base += rules.late_shift_eff  # 「늦은 근무」 생산 +15% (C-160)
 	if b.id == "smithy":
 		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
@@ -1418,7 +1396,7 @@ func sleep_minute() -> int:
 
 
 ## 근무 시간 끝 (통치 저울 「엄격」: 1시간 일찍 = 22시 → 21시, C-157). 최소 근무 시간은 지킴.
-## 「늦은 근무」 (C-160)를 켜면 근무 시간 + 2시간 (엄격의 1시간 일찍은 안 받음, 최대 근무 시간까지)
+## 공포의 길은 근무 시간 + 2시간 (엄격의 1시간 일찍은 안 받음, 최대 근무 시간까지)
 func _work_end_base() -> int:
 	if works_late():
 		return mini(work_hours * 60 + rules.late_shift_minutes, rules.work_hours_max * 60)
@@ -1788,7 +1766,7 @@ func _close_work_day() -> void:
 			continue
 		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency + (rules.sup_careful_crit if Foremen.sup_trait_on(self, b, "careful") else 0.0) + (rules.volunteer_crit if volunteers_on() else 0.0)  # 꼼꼼함 +5%p (C-099) · 자발적 일손 +5%p (C-160)
 		_produce(b, eff, "day", crit, lines, 0.0, true)
-	if works_late():  # 「늦은 근무」 (C-160) · 공포의 길: 오늘 일한 사람 피로 하루 +6 더
+	if works_late():  # 공포의 길: 오늘 일한 사람 피로 하루 +6 더
 		for p: Dictionary in book.people:
 			if String(p.job) != "idle" and book.works_in(p, "day"):
 				p.fatigue = clampi(int(p.fatigue) + rules.late_shift_fatigue, 0, 100)

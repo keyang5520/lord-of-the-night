@@ -104,7 +104,7 @@ func _test_suspicion_rule() -> void:
 	t.rule_scale = -60
 	t.suspicion = 0
 	sec.add(10)
-	_check(sec.scale_stage() == -2 and sec.scale_name() == "공포" and t.suspicion == 7, "공포의 길: 의심 오름 −30%% (10 → 7)")
+	_check(sec.scale_stage() == -2 and sec.scale_name() == "공포" and t.suspicion == 10, "공포의 길: 의심이 덜 오르지 않음 (이득은 피와 일손)")
 	for p in t.book.people:
 		t.book.add_memory_text(p, "test_joy", "기쁨", 40, 3)
 	t.rule_scale = 60
@@ -113,7 +113,7 @@ func _test_suspicion_rule() -> void:
 	sec.ledger.clear()
 	report.clear()
 	sec.daily(report)
-	_check(t.suspicion == 30 + t.book.people.size() / 20 - 5, "자애의 길: 하루 감소 −5 (%d)" % t.suspicion)
+	_check(t.suspicion == 30 + t.book.people.size() / 20 - int(sec.scale_effect("sus_decay")) and int(sec.scale_effect("sus_decay")) > t.rules.suspicion_decay and sec.scale_text().contains("의심 하루 −%d" % int(sec.scale_effect("sus_decay"))), "자애의 길: 하루 감소가 더 큼 · 설명 글도 같은 수 (%d)" % t.suspicion)
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.secret.fake_hunt_days.size() == 2 and copy.secret.trials_done == 1 and copy.secret.tithe_day == sec.tithe_day, "저장: 헌금 · 재판 · 가짜 사냥")
 
@@ -294,13 +294,13 @@ func _test_rule_scale() -> void:
 	var sec: SecretLogic = t.secret
 	_check(t.rule_scale == 0 and sec.scale_stage() == 0 and sec.scale_name() == "보통", "새 게임: 저울 0 「보통」")
 	# 7단계 경계
-	var bounds: Dictionary = {-100: -3, -70: -3, -69: -2, -30: -2, -29: -1, -10: -1, -9: 0, 0: 0, 14: 0, 15: 1, 29: 1, 30: 2, 69: 2, 70: 3, 100: 3}
+	var bounds: Dictionary = {-100: -3, -70: -3, -69: -2, -20: -2, -19: -1, -10: -1, -9: 0, 0: 0, 14: 0, 15: 1, 29: 1, 30: 2, 69: 2, 70: 3, 100: 3}
 	var wrong: Array = []
 	for v: int in bounds:
 		t.rule_scale = v
 		if sec.scale_stage() != int(bounds[v]):
 			wrong.append(v)
-	_check(wrong.is_empty(), "7단계 경계 (−70 · −30 · −10 · +15 · +30 · +70), 틀린 값 %s" % [wrong])
+	_check(wrong.is_empty(), "7단계 경계 (−70 · −20 · −10 · +15 · +30 · +70), 틀린 값 %s" % [wrong])
 	t.rule_scale = 0
 	_check(t.add_scale(150, "시험") == 100 and t.rule_scale == 100 and t.add_scale(-300, "시험") == -200 and t.rule_scale == -100, "저울은 −100 ~ +100 안")
 	# 보통: 의심 오름 −10% · 새벽 내역에 보임
@@ -317,7 +317,11 @@ func _test_rule_scale() -> void:
 	_check(t.rule_scale == 25 - t.rules.scale_drift and report[-1].begins_with("저울 +25 → +%d (보통)" % t.rule_scale) and report[-1].contains("하루 -%d" % t.rules.scale_drift), "새벽: 0 쪽으로 2 (%s)" % report[-1])
 	t.rule_scale = -1
 	t._scale_daily(report)
-	_check(t.rule_scale == 0, "0을 넘어가지 않음 (−1 → 0)")
+	_check(t.rule_scale == -1, "공포 쪽은 저절로 안 식음 (−1 그대로)")
+	t.rule_scale = 60
+	t._scale_daily(report)
+	_check(t.rule_scale == 60 and sec.drift_text() == "고르는 일로만 움직임", "자애에 들어서면 저절로 안 식음 · 툴팁도 그렇게 말함")
+	t.rule_scale = -1
 	# 교수대 + 처형 → 엄격 (퇴근 1시간 일찍 · 눈빛 5시간 · 설득 +10%p)
 	var h := _flat()
 	h.food = 999
@@ -328,7 +332,8 @@ func _test_rule_scale() -> void:
 	var gallows: Dictionary = _put_building(h, "gallows", Vector2i(6, 0))
 	h._on_completed(gallows, "완공", [] as Array[String])
 	h.castle.prisoner_action(int(h.castle.prisoners[0].id), "execute")
-	_check(h.rule_scale == -20 and h.secret.scale_stage() == -1, "교수대 −10 + 처형 −10 → −20 「엄격」 (%d)" % h.rule_scale)
+	_check(h.rule_scale == -20 and RulePath.of(h) == "fear", "교수대 −10 + 처형 −10 → −20 공포의 길 (%d)" % h.rule_scale)
+	h.rule_scale = -15
 	_check(h.work_end() == h.work_hours * 60 - 60 and h.life.gaze_minutes() == h.rules.gaze_minutes + 60, "엄격: 근무 끝 1시간 일찍 (22 → 21시) · 창가의 눈빛 4 → 5시간")
 	h.castle.add_prisoner("bandit")
 	_check(is_equal_approx(h.castle.persuade_chance(h.castle.prisoners[0]), h.rules.persuade_base + 0.1), "엄격: 포로 설득 +10%p")

@@ -53,7 +53,7 @@ func _run() -> void:
 	await _wait(0.6)
 	await _snap("3_fang")
 	var fang: DarkUnit = battle.battle.bare_at_half
-	battle.battle._damage(fang, 9999, null, {"snatch": true, "lit": false})
+	battle.battle.damage(fang, 9999, null, {"snatch": true, "lit": false})
 	await _frames(3)
 	_check(fang.hp == ceili(fang.data.max_hp / 2.0) and battle.battle.clouds.is_empty(), "한 방에 깎여도 절반에서 멈추고 구름이 걷힘")
 	_check(battle.form_button.visible and battle.time_scale() == 0.0 and gs.guide_busy(), "본모습 버튼이 처음 보임 · 멈춤 · 세바스 한마디")

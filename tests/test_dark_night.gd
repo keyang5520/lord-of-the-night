@@ -151,12 +151,12 @@ func _test_carry() -> void:
 	var left: int = run.carried_blood
 	var before: int = stored.call()
 	var back: int = run.return_carry(false)
-	_check(back == mini(left, 6) + roundi(maxi(left - 6, 0) / 3.0) and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d → 챙겨 간 6까지는 그대로, 더 찬 몫은 1/3 (%d, C-321)" % [left, back])
+	_check(back == mini(left, 6) + roundi(maxi(left - 6, 0) * NightMapLogic.blood_share()) and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d → 챙겨 간 6까지는 그대로, 더 찬 몫은 밤 피 비율로 (%d, C-321)" % [left, back])
 	run.carry_pick = 3
 	run.take_carry()
 	run.carried_blood = 10  # 낚아채서 더 참
 	var again: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(again.carried_taken == 3 and again.return_carry(false) == 5, "챙겨 간 양이 저장에 들어감: 3 챙겨 10 남으면 3 + 2 = 5")
+	_check(again.carried_taken == 3 and again.return_carry(false) == 3 + roundi(7 * NightMapLogic.blood_share()), "챙겨 간 양이 저장에 들어감: 3 챙겨 10 남으면 3 + 더 찬 7의 비율")
 	var old_save: Dictionary = run.to_dict()
 	old_save.erase("carried_taken")
 	_check(RunState.from_dict(run.plan, old_save).return_carry(false) == 10, "옛 밤 중단 저장: 지닌 만큼 다 돌아옴")

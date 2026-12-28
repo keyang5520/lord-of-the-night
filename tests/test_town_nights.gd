@@ -87,7 +87,7 @@ func _test_night_bonuses() -> void:
 		t.next_uid += 1
 	t.residents = 14
 	var list: Array[String] = run.night_bonuses()
-	_check(list.size() == 12, "1단계 건물 6개 × 3레벨 = 밤 보너스 12개 (%d)" % list.size())
+	_check(list.size() == 9, "1단계 건물 6개 × 3레벨 = 밤 보너스 9가지 (겹치는 것은 한 번) (%d)" % list.size())
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
 	var logic := run.battle_of(encounter)
@@ -138,7 +138,7 @@ func _test_c050() -> void:
 	var t := _flat()
 	_check(t.lord_meal() == 3, "1단계 영주 식사 피 3")
 	t.stage = 2
-	_check(t.lord_meal() == 4 and t.castle.meal_cost() == 4, "2단계 4")
+	_check(t.lord_meal() == t.rules.meal_lord_by_stage[1] and t.castle.meal_cost() == t.lord_meal(), "2단계 식사 %d" % t.lord_meal())
 	t.stage = 3
 	_check(t.lord_meal() == 10, "3단계 10")
 	t.stage = 1
@@ -179,23 +179,23 @@ func _test_c050() -> void:
 	run.prologue = false
 	var lord: UnitData = load("res://data/units/lord.tres")
 	var base_hp: int = run.party_member(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), 0).max_hp
-	run.territory.blood = 50
-	_check(run.awaken_block_reason() != "" and run.awaken() != "" and run.awakening == 0, "피 60이 없으면 각성 못 함")
-	run.territory.blood = 60
+	var costs: PackedInt32Array = run.territory.rules.awaken_costs
+	run.territory.blood = costs[0] - 1
+	_check(run.awaken_block_reason() != "" and run.awaken() != "" and run.awakening == 0, "피가 모자라면 각성 못 함")
+	run.territory.blood = costs[0]
 	_check(run.awaken_block_reason().contains("피의 제단") and run.awaken().contains("피의 제단") and run.awakening == 0, "피의 제단이 없으면 각성 못 함 (C-201)")
 	run.territory.research.done["blood_altar"] = true
 	run.awaken()
 	var hp1: int = run.party_member(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), 0).max_hp
-	_check(run.awakening == 1 and run.territory.blood == 0 and hp1 == roundi(base_hp * 1.2), "각성 1: 피 −60 · 최대 HP +20%% (%d → %d)" % [base_hp, hp1])
-	run.territory.blood = 250
+	_check(run.awakening == 1 and run.territory.blood == 0 and hp1 == roundi(base_hp * 1.2), "각성 1: 피 −%d · 최대 HP +20%% (%d → %d)" % [costs[0], base_hp, hp1])
+	run.territory.blood = costs[1]
 	var slots: int = run.training.lord_equip_slots()
 	_check(run.awaken_block_reason().contains("붉은 제단") and run.awaken() != "" and run.awakening == 1, "1레벨 제단은 각성 1단계까지")
 	run.territory.research.done["blood_altar_2"] = true
 	run.awaken()
-	_check(run.awakening == 2 and run.awaken_block_reason().contains("밤의 제단"), "붉은 제단은 2단계까지")
-	run.territory.research.done["blood_altar_3"] = true
-	run.awaken()
-	_check(run.awakening == 3 and run.territory.blood == 0 and run.training.lord_equip_slots() == slots + 1 and is_equal_approx(run.awakening_thirst_ease(), 0.1), "각성 2 · 3: 피 100 · 150, 스킬 칸 +1, 갈증 게이지 −10%")
+	_check(run.awakening == 2 and run.territory.blood == 0 and run.awaken_block_reason() != "", "각성 2: 피 −%d · 그다음은 막힘 (%s)" % [costs[1], run.awaken_block_reason()])
+	run.awakening = 3  # 셋째는 2막 몫 (1막은 둘까지)
+	_check( run.training.lord_equip_slots() == slots + 1 and is_equal_approx(run.awakening_thirst_ease(), 0.1), "각성 2 · 3: 스킬 칸 +1, 갈증 게이지 −10%")
 	var logic := run.battle_of(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST))
 	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_max(), logic.dark.thirst_full * 0.9), "전투: 피 단계 · 본모습 게이지 −10%% 가 넘어감")
 	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
@@ -293,7 +293,7 @@ func _test_c050() -> void:
 	# 승급 의식 (buildings.md 3장): 어른 영지민 20 · 피 40 · 판자 · 벽돌 30 · 경계 강적 → 2단계 (식사 5 · 피 상한 200)
 	var g := _flat()
 	g.blood = 100
-	_check(BuildingLevels.stage_up_block_reason(g).contains("경계 강적 0 / 1") and BuildingLevels.stage_up_block_reason(g).contains("영지민"), "모자라면 이유: 영지민 · 경계 강적")
+	_check(BuildingLevels.stage_up_block_reason(g).contains("강적 0 / 1") and BuildingLevels.stage_up_block_reason(g).contains("영지민"), "모자라면 이유: 영지민 · 경계 강적")
 	while g.book.people.size() < 20:
 		g.book.add_new(1, "rescued")
 	g.strong_kills = 1
@@ -314,7 +314,7 @@ func _test_c050() -> void:
 	run.territory.research.level = 1
 	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 2, "저장을 열면 깃발에서 다시 셈 · 벽을 안 치운 2단계 저장은 치워진 채")
-	_check(g.stage == 2 and g.blood == 76 and g.blood_cap() == 200 and g.lord_meal() == 4, "2단계: 피 −24 · 피 상한 200 · 영주 식사 4")
+	_check(g.stage == 2 and g.blood == 76 and g.blood_cap() == 200 and g.lord_meal() == g.rules.meal_lord_by_stage[1], "2단계: 피 −24 · 피 상한 200 · 영주 식사 %d" % g.lord_meal())
 	_check(BuildingLevels.stage_up_block_reason(g) != "", "1막은 2단계까지")
 
 

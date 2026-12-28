@@ -235,9 +235,9 @@ func _test_dawn() -> void:
 	_check("".join(BaronPlan.dawn_lines(run, 3)).contains("하나 매단답니다") and BaronPlan.dawn_lines(run, 3).is_empty(), "3일: 교수형 소문 한 번")
 	run.add_hunter(3, "assassin", "카스", "h_kas", [])
 	run.add_hunter(3, "archer", "세라", "h_sera", [])
-	var said: String = "".join(BaronPlan.dawn_lines(run, 6))
-	_check(said.contains("받는 사람 칸만 긁혀") and said.contains("태양 도장") and said.contains("마차가 두 대"), "카스의 장부 · 세라의 수배서 · 마차 두 대")
-	_check("".join(BaronPlan.dawn_lines(run, 10)).contains("북쪽 고개"), "10일: 화약 수레 소문")
+	var first: Array[String] = BaronPlan.dawn_lines(run, 6)
+	var second: Array[String] = BaronPlan.dawn_lines(run, 7)
+	_check(first.size() == 1 and first[0].contains("큰돈이 들어왔어") and second.size() == 1 and second[0].contains("서명 꼬리"), "카스의 장부 이야기 둘은 하루에 하나씩")
 	run.field_flags["gate:east"] = true
 	run.field_flags.erase("clue:east:1")
 	_check(run.main_quest_stage() == 5, "바르그 뒤 = 마지막 목표")

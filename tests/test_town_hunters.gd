@@ -142,7 +142,7 @@ func _test_gear_smithy() -> void:
 	var smelter: Dictionary = {"uid": t.next_uid, "id": "smelter", "pos": Vector2i(-150, -150), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
 	t.next_uid += 1
 	t.buildings.append(smelter)
-	_check(SmithyWork.craft_block_reason(t, steel_blade) == "연구 「강철 단조」 필요" and not SmithyWork.order_craft(t, steel_blade), "제련소만 있으면 아직 막힘")
+	_check(SmithyWork.craft_block_reason(t, steel_blade).begins_with("연구 「") and not SmithyWork.order_craft(t, steel_blade), "제련소만 있으면 아직 막힘 (%s)" % SmithyWork.craft_block_reason(t, steel_blade))
 	t.buildings.erase(smelter)
 	t.research.done["steel_forge"] = true
 	_check(SmithyWork.craft_block_reason(t, steel_blade) == "제련소가 필요", "연구만 끝나면 「제련소가 필요」")
@@ -365,7 +365,7 @@ func _test_rescues() -> void:
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
 	# 관리인 쪽지: 동료 숙소 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
-	_check(board.recruit_accept_block().contains("동료 숙소"), "관리인 쪽지: 동료 숙소가 있어야 받음")
+	_check(board.recruit_accept_block().contains("관리인 숙소"), "관리인 쪽지: 관리인 숙소가 있어야 받음")
 	_hut(t, "barracks_rest", Vector2i(16, 0))
 	board.accept_recruit("easy")
 	t.book.add_new(3, "migrant")

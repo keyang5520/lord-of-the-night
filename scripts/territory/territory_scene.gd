@@ -696,36 +696,6 @@ func change_meal_line(step: int) -> void:
 	hud.refresh()
 
 
-## 영주 지침 「늦은 근무」 (C-160): 저울 −20↓에서만 켬. 켜면 근무 +2시간 · 생산 +15% · 피로 하루 +6 · 켠 날마다 저울 −1
-func toggle_late_shift() -> void:
-	if day_done or not terr.set_late_shift(not terr.late_shift):
-		return
-	if terr.late_shift:
-		add_event("늦은 근무: 오늘부터 %02d:00까지 일합니다. (생산 +%d%% · 피로 하루 +%d · 켠 날마다 저울 −%d)" % [(6 + terr.work_end() / 60) % 24, roundi(terr.rules.late_shift_eff * 100), terr.rules.late_shift_fatigue, terr.rules.late_shift_scale_day])
-	else:
-		add_event("늦은 근무를 껐습니다.")
-	refresh()
-
-
-## 「늦은 근무」 버튼 글 · 툴팁 · 못 켜는 이유 ("" = 누를 수 있음)
-func late_shift_text() -> String:
-	return "늦은 근무 %s" % ("켬" if terr.late_shift else "끔")
-
-
-func late_shift_tip() -> String:
-	return "영주 지침 「늦은 근무」 (공포 쪽): 근무 06:00 ~ 24:00 (+%d시간) · 생산 +%d%% · 일한 사람 피로 하루 +%d · 켠 날마다 저울 −%d\n저울이 %+d을 넘으면 저절로 꺼집니다" % [terr.rules.late_shift_minutes / 60, roundi(terr.rules.late_shift_eff * 100), terr.rules.late_shift_fatigue, terr.rules.late_shift_scale_day, terr.rules.late_shift_scale]
-
-
-func late_shift_block() -> String:
-	if day_done:
-		return "오늘은 끝났어요"
-	if RulePath.of(terr) == "fear":
-		return "공포의 길: 시키지 않아도 늦게까지 일해요"
-	if not terr.late_shift and not terr.can_late_shift():
-		return "저울 %+d 아래에서 켤 수 있어요" % terr.rules.late_shift_scale
-	return ""
-
-
 ## [즉시 취침] (C-116): 확인 창 → [예] = 오늘 근무 끝을 지금 시각으로 (내일은 원래대로). 영주의 18:00 순서는 그대로
 func ask_sleep_now() -> void:
 	if day_done or not terr.can_sleep_now():

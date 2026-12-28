@@ -388,9 +388,9 @@ func _test_scale_battle_paths() -> void:
 		var logic: DarkBattleLogic = run.battle_of(run.night_encounter(asks[0]))
 		logic.start()
 		var foes: Array = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
-		_check(not foes.is_empty() and foes.all(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN)), "저울 −60 %s: 칙령 없이 적 전원 약화 3초" % ("영주 차례 멈춤" if stop else "실시간"))
+		_check(not foes.is_empty() and not foes.any(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN)), "저울 −60 %s: 칙령이 없으면 적은 겁먹지 않음 (공포는 영지민의 것)" % ("영주 차례 멈춤" if stop else "실시간"))
 	var quick: DarkBattleLogic = run.instant_battle(run.night_encounter(asks[0]), 11)
-	_check(is_equal_approx(float(quick.edicts.get("dread_aura", 0.0)), 3.0), "즉결도 같은 시작 효과 (공포의 기운 3초)")
+	_check(not quick.edicts.has("dread_aura"), "즉결도 같음")
 	run.territory.rule_scale = 60
 	var kind: DarkBattleLogic = run.instant_battle(run.night_encounter(asks[0]), 11)
 	_check(int(kind.edicts.get("land_prayer", 0)) == 10 and not kind.edicts.has("dread_aura"), "저울 +60: 영지의 기도가 전투에 넘어감")

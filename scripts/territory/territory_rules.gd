@@ -1073,12 +1073,9 @@ static func act_off(key: String) -> bool:
 @export var scale_prisoner_died: int = 1
 
 @export_group("저울과 게임 연결 (C-160, 임시)")
-## 공포 쪽 「늦은 근무」 (영주 지침): 저울이 이 값 이하면 켤 수 있음 (넘으면 자동으로 꺼짐) · 근무 끝 + 분 · 생산 + · 일한 사람 피로 하루 + · 켠 날마다 저울 −
-@export var late_shift_scale: int = -20
+## 공포의 길의 늦은 근무 (TerritoryLogic.works_late): 근무 끝 + 분 · 일한 사람 피로 하루 +
 @export var late_shift_minutes: int = 120
-@export var late_shift_eff: float = 0.15
 @export var late_shift_fatigue: int = 6
-@export var late_shift_scale_day: int = 1
 ## 자애 쪽 「자발적 일손」 · 공사 거들기: 저울이 이 값 이상이면 매 시각 노는 영지민 1명이 빈 칸에 스스로 앉음 · 대성공 + · 건축공이 짓는 현장마다 노는 영지민 1명이 거들면 공사 속도 +
 @export var volunteer_scale: int = 30
 @export var volunteer_crit: float = 0.05

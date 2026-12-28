@@ -131,7 +131,7 @@ func _test_days() -> void:
 	_check(run.quests.main_line({}, true) == "오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로", "구하면 기다리는 글")
 	var gold: int = run.territory.gold
 	run.night_done = true
-	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold + 15, "새벽: 금화 15")
+	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold, "새벽: 완료 줄 (금화는 장이 끝날 때)")
 	_at(run, 4)
 	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
 	audit.studied.assign(AuditLogic.STUDY_ORDER)
@@ -214,13 +214,10 @@ func _test_leftover() -> void:
 	_check(_left(run).has("c1b") and run.quests.stage() == 3, "2장에서도 남아 있음 %s" % [_left(run)])
 	_join(run, "h_kas")
 	var gold: int = run.territory.gold
-	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold + 15 and not _left(run).has("c1b"), "9일에 구하면 그때 금화 15")
-	var late: RunState = _story(4, false)  # 서장에서 브란을 못 구함: 1장의 남은 일로, 구하면 그때 금화
+	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and not _left(run).has("c1b"), "9일에 구하면 그때 완료")
+	var late: RunState = _story(4, false)  # 브란은 서장 몫: 못 구한 동안은 서장이 계속됨
 	_night(late, 4)
-	_check(_left(late, true).has("c1a"), "서장에서 못 구한 브란은 남은 일")
-	_join(late, "h_brann")
-	gold = late.territory.gold
-	_check(_count(_update(late), "완료: 거미줄의 용병") == 1 and late.territory.gold == gold + 15, "1장에서 구하면 그때 금화 15")
+	_check(late.opening.active() and not _left(late, true).has("c1a"), "못 구한 브란은 1장의 남은 일이 아니라 서장에")
 
 
 func _test_fail_all() -> void:

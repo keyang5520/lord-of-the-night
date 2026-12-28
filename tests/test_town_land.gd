@@ -47,7 +47,7 @@ func _test_start() -> void:
 		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
-	_check(BuildingLevels.stage_up_text(t) == "2단계: 영지민 12 + 피 24 + 판자 15 + 벽돌 15 + 경계 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % BuildingLevels.stage_up_text(t))
+	_check(BuildingLevels.stage_up_text(t) == "2단계: 영지민 12 + 피 24 + 판자 15 + 벽돌 15 + 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % BuildingLevels.stage_up_text(t))
 	t.stage = 2
 	_check(BuildingLevels.stage_up_text(t) == "더 오를 단계 없음", "1막은 2단계까지")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
@@ -296,7 +296,7 @@ func _test_move_people_stay() -> void:
 
 ## C-305: 숨긴 다섯 · 불러올 때 셋을 거두고 재료 전부 · 두 번 안 돌려줌 · 방어 시설 안내
 func _test_hidden_buildings() -> void:
-	_check(["veil_tower", "school", "mana_plant", "fence", "torch_pillar"].all(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)) and not TerritoryLogic.build_hidden("watchtower"), "숨긴 다섯 · 망루는 그대로")
+	_check(["veil_tower", "school", "mana_plant", "stable", "alchemy_lab"].all(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)) and not ["watchtower", "fence", "torch_pillar"].any(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)), "뺀 건물 · 2막 건물은 숨김, 망루 · 울타리 · 빗물통은 보임")
 
 
 func _test_walled_start() -> void:
@@ -498,6 +498,9 @@ func _test_smooth_agents() -> void:
 func _test_territory_reasons() -> void:
 	var t := _flat()
 	t.day = t.rules.reason_cough_day
+	_check(not t.reasons.cough_due(t.day), "우물 옆 기침은 1막에서 쉼")
+	var act: TerritoryRules = load("res://data/territory/rules.tres")  # 2막 몫: 이 검사에서만 켬
+	act.act1_off = PackedStringArray()
 	_check(t.reasons.cough_due(t.day) and not t.reasons.cough_due(t.day - 1), "우물 옆 기침은 6일")
 	_check(t.reasons.cough_auto() == "", "치료소가 없으면 고르기")
 	t.reasons.choose_cough("ignore")

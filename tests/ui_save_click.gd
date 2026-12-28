@@ -120,14 +120,14 @@ func _test_ending() -> void:
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.ENDING_SCENE and gs.run.act_over == "won:east", "결전 승리 → 엔딩")
 	await _restart()
-	_check(current_scene.scene_file_path == gs.ENDING_SCENE and (_find("EndingText") as Label).text.contains("베르톨트 케일"), "남작 처리를 고르기 전에 꺼도 엔딩부터")
+	_check(current_scene.scene_file_path == gs.ENDING_SCENE and not gs.run.field_flags.keys().any(func(k: String) -> bool: return k.begins_with("act1_baron:")), "남작 처리를 고르기 전에 꺼도 엔딩부터")
 	(_find("EndingNext") as Button).pressed.emit()
 	(_find("EndingChoice_jailed") as Button).pressed.emit()
 	await _frames(2)
 	await _restart()
 	(_find("EndingNext") as Button).pressed.emit()
 	await _frames(2)
-	_check((_find("EndingText") as Label).text.contains("지하 감옥") and not (_find("EndingChoices") as Control).visible, "고른 뒤에 끄면 다시 묻지 않음")
+	_check(gs.run.field_flags.has("act1_baron:jailed") and not (_find("EndingChoices") as Control).visible, "고른 뒤에 끄면 다시 묻지 않음")
 	var next: Button = _find("EndingNext")
 	for i in 20:
 		if next.text != "▶":
@@ -137,12 +137,12 @@ func _test_ending() -> void:
 	await _frames(8)
 	_check(current_scene.scene_file_path == TITLE and (_find("TitleContinue") as Button).text.contains("1막 완료"), "타이틀: %s" % (_find("TitleContinue") as Button).text)
 	await _restart()
-	_check((_find("EndingTitle") as Label).text == "1막 완료" and (_find("EndingText") as Label).text.contains("지하 감옥"), "이어하기 → 「1막 완료」 화면")
+	_check(_find("ActDoneCard") != null and (_find("ActDoneCard") as Control).is_visible_in_tree(), "이어하기 → 「1막 완료」 화면")
 	var view := Rect2(Vector2.ZERO, Vector2(root.size))
 	_check(view.encloses((_find("EndingText") as Control).get_global_rect()) and view.encloses((_find("EndingNext") as Control).get_global_rect()), "글 · 버튼이 화면 안")
 	(_find("EndingAgain") as Button).pressed.emit()
 	await _frames(2)
-	_check((_find("EndingText") as Label).text.contains("베르톨트 케일") and not (_find("EndingAgain") as Button).visible, "[엔딩 다시 보기] → 처음부터")
+	_check((_find("ActDoneCard") == null or not (_find("ActDoneCard") as Control).is_visible_in_tree()) and not (_find("EndingAgain") as Button).visible, "[엔딩 다시 보기] → 처음부터")
 
 
 func _damage(path: String) -> void:

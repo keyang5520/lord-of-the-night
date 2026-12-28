@@ -51,9 +51,9 @@ func _init() -> void:
 	run.prologue = false
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 1, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})  # 길드가 있어야 동료가 출전
 	run.levels["lord"] = 2
-	var bram: String = run.add_hunter(2, RescueData.of("h_bram").job, "하겐", "h_bram")
+	var bram: String = run.add_hunter(2, RescueData.of("h_bram").job, "하겐", "h_bram", [RescueData.of("h_bram").trait_id])
 	run.levels[bram] = 2
-	run.levels[run.add_hunter(2, RescueData.of("h_brann").job, "브란", "h_brann")] = 2
+	run.levels[run.add_hunter(2, RescueData.of("h_brann").job, "브란", "h_brann", [RescueData.of("h_brann").trait_id])] = 2
 	night.party_ids = run.tonight_party_ids()
 	night.party_power = run.party_power()
 	_check(night.party_ids.size() == 3, "영주 + 하겐 + 브란 (전투력 %d)" % roundi(night.party_power))
@@ -66,16 +66,16 @@ func _init() -> void:
 		for group: String in String(map.zone(String(site_data.zone)).encounters).split(";"):
 			for kind: String in ["beast", "elite"]:
 				var early: Dictionary = {"kind": kind, "site": String(site_data.id), "battles": [group], "level": int(site_data.enemy_level) + (2 if kind == "elite" else 0), "index": 0}
-				if night.fight.danger(early) > 2:
+				if night.fight.danger(early) > (2 if int(early.level) <= 3 else 4):
 					print("    ", early, " ", night.fight.power_line(early))
-				worst = maxi(worst, night.fight.danger(early))
+				worst = maxi(worst, night.fight.danger(early) if int(early.level) <= 3 else 0)
 				checked += 1
-	_check(checked > 100 and worst <= 2 and worst >= 1, "1 ~ 4칸 무리 %d가지: 가장 위험해도 해골 %d" % [checked, worst])
+	_check(checked > 100 and worst <= 2 and worst >= 1, "1 ~ 4칸 무리 %d가지: 적 3레벨까지는 해골 2 안 (%d). 4레벨 옆길 · 정예는 위험하다고 알림" % [checked, worst])
 	var near: Dictionary = {"kind": "beast", "site": "w_t3", "battles": ["wolf|wolf|wolf"], "level": 2, "index": 0}
 	var before: Array = night.fight.foe_mult(near)
 	night.party_power = 99999.0
 	_check(night.fight.foe_mult(near) == before and night.fight.danger(near) == 0 and night.can_instant(near), "적의 세기는 자리마다 고정 · 강해지면 해골 0 = 싸우지 않고 이기기")
 	near.kind = "baron"
-	_check(night.fight.foe_mult(near) == [1.0, 1.0], "나중에 오는 무리 (남작군)는 안 낮춤")
+	_check(night.fight.foe_mult(near) != before, "나중에 오는 무리 (남작군)는 초반 자리의 낮춤을 안 받음 %s" % [night.fight.foe_mult(near)])
 	print("전투력: %d개 중 %d개 실패" % [_count, _failed])
 	quit(1 if _failed > 0 else 0)

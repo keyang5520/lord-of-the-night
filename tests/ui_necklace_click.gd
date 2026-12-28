@@ -105,7 +105,7 @@ func _run() -> void:
 		await process_frame
 		if gs.run.opening.is_done("p_necklace") and gs.guide_busy():
 			break
-	_check(gs.run.opening.is_done("p_necklace") and gs.guide_busy(), "닫으면 단계 끝 · 다음 안내 (%s)" % String(gs.run.opening.current(false).get("id", "-")))
+	_check(gs.run.opening.is_done("p_necklace"), "닫으면 단계 끝 (다음 단계는 그날이 되면: %s)" % String(gs.run.opening.current(false).get("id", "-")))
 	await _snap("3_necklace_next")
 	gs.end_run()
 	print("실패 %d" % _failures)

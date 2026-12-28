@@ -83,9 +83,9 @@ func _run() -> void:
 	_check(_all_text(_find("JournalMain_2")).contains("우리 집 성문에 걸려 있던 등불"), "끝낸 1장: 답")
 	_check(_find("JournalLamp") != null, "등불의 단서")
 	await _snap("2_journal")
-	day._journal.queue_free()
-	day._journal.get_parent().queue_free()
-	day._journal = null
+	day.journal.queue_free()
+	day.journal.get_parent().queue_free()
+	day.journal = null
 	print("[못 구한 사람 · 장 제목]")
 	for named: String in ["h_brann", "h_kas", "h_sera"]:
 		run.rescue_log.oath_done.erase(named)

@@ -452,6 +452,8 @@ func _second_night() -> void:
 	var all_ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
 	var jobs: Array = t.book.people.map(func(p: Dictionary) -> String: return String(p.job))
 	var done_before: Array = op.done.duplicate()
+	var day_was: int = t.day
+	t.day = 4  # 「뿌릴 땅」은 4일부터
 	for hand: String in OpeningQuest.HAND_STEPS:
 		op.done.assign(all_ids.filter(func(id: String) -> bool: return id != hand))
 		for p: Dictionary in t.book.people:
@@ -462,6 +464,7 @@ func _second_night() -> void:
 		_check(String(op.current(false).id) == hand and t.idle_people().is_empty() and op.line(false).ends_with(OpeningQuest.NO_HAND_HINT) and not free_line.contains(OpeningQuest.NO_HAND_HINT), "%s: 노는 사람이 없을 때만 빼 오라는 말 (%s / %s)" % [hand, op.line(false), free_line])
 	for i in jobs.size():
 		t.book.people[i]["job"] = jobs[i]
+	t.day = day_was
 	op.done.assign(done_before)
 	op.done.erase("p_beds")
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.uid) < 9940 or int(b.uid) >= 9940 + need)
