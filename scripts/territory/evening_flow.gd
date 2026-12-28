@@ -109,9 +109,11 @@ static func dusk(scene: TerritoryScene) -> void:
 		scene.the_run.field_flags[Flags.FIRST_MEAL_TOLD] = true  # 서장 첫 식사 (C-150): 피 칸이 붉게 3번 · 세바스 한 줄 ([혼자 하기]도)
 		scene.hud.flash_cell("blood")
 		var left: int = scene.terr.blood
+		var home: WeakRef = weakref(scene)  # 그 사이 출발하면 영지 화면이 닫힘
 		scene.get_tree().create_timer(1.1).timeout.connect(func() -> void:
-			if is_instance_valid(scene):
-				var days: int = left / maxi(scene.terr.lord_meal(), 1)
+			var here: TerritoryScene = home.get_ref() as TerritoryScene
+			if here != null:
+				var days: int = left / maxi(here.terr.lord_meal(), 1)
 				var word: String = "하루도 못 갈" if days <= 0 else (TerritoryScene.DAY_WORDS[days] if days < TerritoryScene.DAY_WORDS.size() else "%d일" % days)
 				GameStore.now.first_guide.say([TerritoryScene.FIRST_MEAL_LINE % [left, word]] as Array[String]))
 	if not scene.the_run.is_quiet_day() and scene.the_run.defense.hunters_due():  # 사냥꾼의 밤 (C-050): 출발 준비 화면이 저절로

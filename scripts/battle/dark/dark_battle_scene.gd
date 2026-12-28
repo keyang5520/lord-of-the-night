@@ -644,9 +644,8 @@ func _show_form_ring() -> void:
 	var beat: Tween = ring.create_tween().set_loops()
 	beat.tween_property(ring, "modulate:a", 0.25, 0.4)
 	beat.tween_property(ring, "modulate:a", 1.0, 0.4)
-	battle.true_form_changed.connect(func(_on: bool) -> void:
-		if is_instance_valid(ring):
-			ring.queue_free())
+	# 한 번만: 본모습이 풀릴 때 또 불리면 이미 지운 테를 붙잡고 있어 오류
+	battle.true_form_changed.connect(func(_on: bool) -> void: ring.queue_free(), CONNECT_ONE_SHOT)
 
 
 ## 스킬 칸을 이 id들만 보이게

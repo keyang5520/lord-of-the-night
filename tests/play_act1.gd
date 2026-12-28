@@ -167,7 +167,7 @@ func _close_territory_window(scene: Node) -> bool:
 	elif scene.report_box.visible:
 		var debt: Button = scene.report_box.find_child("LedgerDebt", true, false)
 		var go: Button = scene.ledger_ui._go if is_instance_valid(scene.ledger_ui._go) else null
-		if go != null and go.disabled and debt != null:
+		if debt != null and (go == null or go.disabled):  # 돈이 모자란 날엔 「하루 시작」이 없음
 			debt.pressed.emit()
 		elif not scene.ledger_ui.accept() and not _press_first(scene.report_panel, ["거절", "나가", "그만"]):
 			_press_first(scene.report_panel)
@@ -343,6 +343,20 @@ func _manage(t: TerritoryLogic) -> void:
 		for entry: String in run.spoils.edict_set.drawer.duplicate():
 			if run.spoils.equip_edict(entry):
 				break
+	if fear:
+		_fear_edicts(run.spoils)
+
+
+## 공포로 가는 사람은 저울을 자애로 미는 번영 칙령을 내리고 군림을 검
+func _fear_edicts(spoils: Object) -> void:
+	for down: String in ["bonfire_festival", "benevolent_lord", "supply_line", "forge_ember"]:
+		if not spoils.edict_set.worn.has(down):
+			continue
+		var up: Array = spoils.edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e) and EdictSet.load_card(e).tags.has("dominion"))
+		if not up.is_empty():
+			spoils.equip_edict(up[0], down)
+		elif down == "bonfire_festival" or spoils.edict_set.tag_level("prosperity") >= EdictSet.TITLE:
+			spoils.unequip_edict(down)
 
 
 ## 오늘 찾아온 사람에게 답함 (말은 늘 맞춤)
@@ -560,6 +574,8 @@ func _act_here(scene: Node, night: NightMapLogic) -> bool:
 func _next_goal(night: NightMapLogic) -> String:
 	var f: Dictionary = night.flags
 	if gs.run.opening.west_phase():
+		if String(night.pin_at(NightMapLogic.HAGEN_SITE).get("oath_rescue", "")) != "" and night.site != NightMapLogic.HAGEN_SITE and night.north_open():  # 2일 밤: 하겐부터
+			return NightMapLogic.HAGEN_SITE
 		var west: Dictionary = {"w_t1": ["opening:p_wolves", "clue:west_tutorial:1"], "w_t2": ["clue:west_tutorial:1"], "w_t3": ["clue:west_tutorial:2"], "w_t4": ["clue:west_tutorial:3"], "w_t5": []}
 		for at: String in west:
 			if at != night.site and not f.has("slain:" + at) and not (west[at] as Array).any(func(flag: String) -> bool: return f.has(flag)):

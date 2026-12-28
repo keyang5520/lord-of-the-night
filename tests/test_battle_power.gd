@@ -44,7 +44,7 @@ func _init() -> void:
 	var core: Dictionary = {"kind": "core", "site": "e_t23", "battles": ["bandit"], "level": 1, "index": 0}
 	night.party_power = 99999.0
 	_check(night.fight.danger(core) == 3, "핵심부 결전은 적어도 해골 3")
-	# 초반 자리 (C-266): 2일 밤 영주 + 하겐이면 어느 영지로 가도 1 ~ 4칸은 해골 2까지
+	# 초반 자리 (C-266): 사방으로 나가는 첫 밤 (3일, 영주 2레벨 + 브란 · 하겐)에 1 ~ 4칸의 보통 무리는 해골 2까지. 2일 밤은 서쪽 서장뿐
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.opening.skip()
@@ -52,10 +52,11 @@ func _init() -> void:
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 1, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})  # 길드가 있어야 동료가 출전
 	run.levels["lord"] = 2
 	var bram: String = run.add_hunter(2, RescueData.of("h_bram").job, "하겐", "h_bram")
-	run.levels[bram] = 1
+	run.levels[bram] = 2
+	run.levels[run.add_hunter(2, RescueData.of("h_brann").job, "브란", "h_brann")] = 2
 	night.party_ids = run.tonight_party_ids()
 	night.party_power = run.party_power()
-	_check(night.party_ids.size() == 2, "영주 + 하겐 (전투력 %d)" % roundi(night.party_power))
+	_check(night.party_ids.size() == 3, "영주 + 하겐 + 브란 (전투력 %d)" % roundi(night.party_power))
 	var worst: int = 0
 	var checked: int = 0
 	for site_data: Dictionary in map.sites:

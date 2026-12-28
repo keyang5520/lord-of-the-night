@@ -3,13 +3,14 @@ extends SceneTree
 ## 영주의 손 = 「조심스러운 손」이 3초에 한 번 (-- hand=0.3처럼 바꿈). 파티 = 이름 있는 동료, 챙긴 피 5.
 ## 실행: Godot --headless --path . --script res://tests/power_report.gd -- runs=10 shard=0 of=4 (넷으로 나눠 동시에)
 ##   oath=1   새 이야기 규칙 (영주가 무대에 보이고 가까우면 맞음, C-306) · hidden=1  그 규칙만 끔 (견주기)
+##   elite=1  early=1과 함께: 1 ~ 4칸에 정예 (적 레벨 +2)가 섞였을 때
 ##   early=1  성에서 1 ~ 7칸의 무리를 빠짐없이, 그때 있을 파티 (1 ~ 4칸 = 2레벨 영주 + 1레벨 하겐 · 5 ~ 7칸 = 동료 둘 · 셋)로
 ## 마지막 줄 = 해골 단계마다 조건 수 · 실제 승률 평균 · 기준에 든 조건 수
 
 const COMPANIONS: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
 const PIN_KINDS: Dictionary = {"west": "beast", "east": "bandit", "south": "ruin", "north": "patrol"}
 const REALMS: Dictionary = {"w": "west", "e": "east", "s": "south", "n": "north"}
-var _args: Dictionary = {"runs": 10.0, "shard": 0.0, "of": 1.0, "hand": 3.0, "early": 0.0, "oath": 0.0, "hidden": 0.0}
+var _args: Dictionary = {"runs": 10.0, "shard": 0.0, "of": 1.0, "hand": 3.0, "early": 0.0, "elite": 0.0, "oath": 0.0, "hidden": 0.0}
 var _sums: Dictionary = {}
 var _hp_left: float = 0.0
 var _battles: int = 0
@@ -57,11 +58,11 @@ func _early(map: NightMapData) -> void:
 	for site_data: Dictionary in map.sites:
 		var site: String = String(site_data.id)
 		var k: int = int(site_data.get("near_k", 0))
-		if not site.contains("_t") or site.contains("tw") or k < 1 or k > 7 or site == "w_t5":
+		if (not site.contains("_t") and _args.elite == 0.0) or site.contains("tw") or k < 1 or k > (4 if _args.elite > 0.0 else 7) or site == "w_t5":
 			continue
 		var strong: bool = map.strong.has(site)
 		var groups: PackedStringArray = [String(map.strong[site].group)] if strong else String(map.zone(String(site_data.zone)).encounters).split(";")
-		var parties: Array = [[2, 1, 1.0, 1], [2, 1, 0.6, 1], [3, 2, 1.0]] if k <= 4 else [[3, 2, 1.0], [4, 3, 1.0], [5, 3, 0.8]]
+		var parties: Array = [[2, 1, 1.0, 1]] if _args.elite > 0.0 else [[2, 1, 1.0, 1], [2, 1, 0.6, 1], [3, 2, 1.0]] if k <= 4 else [[3, 2, 1.0], [4, 3, 1.0], [5, 3, 0.8]]
 		var seen: Dictionary = {}
 		for group: String in groups:
 			if seen.has(group):
@@ -71,7 +72,7 @@ func _early(map: NightMapData) -> void:
 				index += 1
 				if index % int(_args.of) == int(_args.shard):
 					var realm: String = REALMS.get(site.left(1), "west")
-					_row(map, {"kind": "boss" if strong else PIN_KINDS[realm], "site": site, "battles": [group], "level": int(map.strong[site].level) if strong else int(site_data.enemy_level), "index": 0}, realm, int(row[0]), int(row[1]), float(row[2]), int(row[3]) if row.size() > 3 else 0)
+					_row(map, {"kind": "boss" if strong else "elite" if _args.elite > 0.0 else PIN_KINDS[realm], "site": site, "battles": [group], "level": int(map.strong[site].level) if strong else int(site_data.enemy_level) + (2 if _args.elite > 0.0 else 0), "index": 0}, realm, int(row[0]), int(row[1]), float(row[2]), int(row[3]) if row.size() > 3 else 0)
 
 
 func _finish() -> void:

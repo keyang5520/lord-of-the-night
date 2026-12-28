@@ -738,6 +738,7 @@ func _test_loot_more() -> void:
 	_check(camp.battles.size() == 1 + night.rules.loot_more_max, "도적 야영지: 첫 전투 + 더 털기 %d번" % night.rules.loot_more_max)
 	camp.level = 3
 	night.pins = {"e_b0_1": camp}
+	night.party_power = 1.0  # 해골 0이면 싸우기 전에 「싸우지 않고 이기기」를 물으니 약한 파티로
 	_stand(night, "e_t3")
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))

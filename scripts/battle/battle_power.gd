@@ -35,6 +35,13 @@ const PATH: String = "res://data/battle/power_rules.tres"
 ## 동료가 적을수록 더 까다로운 적 (불빛을 든 순찰병 · 사제). 음수 = 동료가 적을 때 덜 까다로움 → 전투력 × (3 ÷ 동료 수) ^ (이 값 × 무리 가운데 그 적의 몫)
 @export var lone_weight: Dictionary = {}
 
+@export_group("해골에만")
+## 적 id → 해골을 셀 때만 더 곱하는 값 (무리 평균). foe_weight를 바꾸면 초반 자리의 실제 적 세기 (NightFight._early_mult)까지 바뀌어서 따로 둠.
+## 2026-12-28 574조건 × 10 ~ 12판 (tests/power_report.gd)에 맞춤. 없으면 1
+@export var skull_weight: Dictionary = {}
+## 동료가 하나뿐일 때 해골 셈에 곱함
+@export var skull_solo: float = 1.0
+
 @export_group("승률")
 ## 비율 → 승률 곡선의 가파름
 @export var win_steep: float = 12.95
@@ -98,6 +105,14 @@ func foes(ids: Array[String], level: int, mult: Array = [1.0, 1.0], night: bool 
 	if rows.is_empty():
 		return 0.0
 	return sqrt(maxf(_stand(rows, foe_order, 0.0), 0.0)) * foe_scale * pow(3.0 / maxi(companions, 1), lone / rows.size())
+
+
+## 해골에만 걸리는 보정 (실제 전투의 적 세기는 그대로)
+func skull_mult(ids: Array[String], companions: int) -> float:
+	var sum: float = 0.0
+	for id in ids:
+		sum += log(float(skull_weight.get(id, 1.0)))
+	return exp(sum / maxi(ids.size(), 1)) * (skull_solo if companions == 1 else 1.0)
 
 
 ## Σ 한 명의 버티는 양 × 그때 서 있는 편의 초당 피해 (무른 쪽부터 쓰러짐). steady = 끝까지 때리는 몫 (영주)

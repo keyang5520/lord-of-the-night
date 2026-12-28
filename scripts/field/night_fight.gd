@@ -54,7 +54,8 @@ func power_ratio(pin: Dictionary) -> float:
 func foe_power(pin: Dictionary) -> float:
 	var night: NightMapLogic = _n()
 	var kind: String = night.dark_kind(pin)
-	var power: float = BattlePower.rules().foes(pin_enemies(pin), pin_level(pin), foe_mult(pin), kind == "night", night.party_ids.filter(func(id: String) -> bool: return id != "lord").size())
+	var mates: int = night.party_ids.filter(func(id: String) -> bool: return id != "lord").size()
+	var power: float = BattlePower.rules().foes(pin_enemies(pin), pin_level(pin), foe_mult(pin), kind == "night", mates) * BattlePower.rules().skull_mult(pin_enemies(pin), mates)
 	for id in pin_enemies(pin):  # 추적자 한 명마다 × (C-203 8-1)
 		var foe: UnitData = load("res://data/enemies/%s.tres" % id)
 		if foe != null and foe.light_role == "tracker":
