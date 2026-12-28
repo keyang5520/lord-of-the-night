@@ -2850,6 +2850,8 @@ func quest_rows() -> Array[Dictionary]:
 			for at: String in _night.pins:
 				if String((_night.pins[at] as Dictionary).get("kind", "")) == "trap_box" and not bool((_night.pins[at] as Dictionary).get("done", false)):
 					main_at = at
+		if bool(star.get("wait", false)):  # 할 일을 끝냈으면 더 사냥할 까닭을 (QuestLog.wait_line)
+			main = q.wait_line(main, _night.loot, _night.sus.spy and not _night.sus.fought.has("east"))
 		out.append({"text": "★ " + main, "at": main_at})
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:

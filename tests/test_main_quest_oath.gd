@@ -129,6 +129,10 @@ func _test_days() -> void:
 	_check(_star(run, true) == "c1b", "3일 밤 카스")
 	_join(run, "h_kas")
 	_check(run.quests.main_line({}, true) == "오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로", "구하면 기다리는 글")
+	var wait: String = run.quests.main_line({}, true)
+	run.territory.blood = 4
+	_check(run.quests.wait_line(wait, {"blood": 5}).begins_with("오늘 밤 할 일은 끝났다. 더 사냥하면: 승급까지 피 15"), "더 사냥할 까닭: 모자란 것 (%s)" % run.quests.wait_line(wait, {"blood": 5}))
+	_check(run.quests.wait_line("오늘은 돌아가자") == "오늘은 돌아가자", "다른 기다림 글은 그대로")
 	var gold: int = run.territory.gold
 	run.night_done = true
 	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold, "새벽: 완료 줄 (금화는 장이 끝날 때)")

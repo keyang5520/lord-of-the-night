@@ -219,6 +219,8 @@ func daily_output(id: String) -> float:
 
 
 func _offer() -> void:
+	if TerritoryRules.act_off("contract"):
+		return
 	var r: TerritoryRules = _rules()
 	var made: Array[String] = makeable()
 	if made.is_empty():

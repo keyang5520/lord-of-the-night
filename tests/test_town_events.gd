@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_switch_on(["wanted_hide"])
 	_run("C-030 · C-087: 7일 감찰 (장부 · 마을 · 밤 · 등급 · 취향, 예비 점검 없음)", _test_inspection)
 	_run("C-136 감찰 이야기: 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 · 붉은달 성 질문", _test_inspection_story)
 	_run("C-137 감찰 선택: 피난민 행렬 · 수색 명단 숨기기 · 진단서 · 남작의 덫", _test_inspection_choices)

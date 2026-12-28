@@ -1013,12 +1013,12 @@ func instant_asking() -> bool:
 func choice_asking() -> bool:
 	if returned or is_waiting_battle():
 		return false
-	return pin_here().has("village_after") or must_choose_event(pin_here()) != null  # 부탁 전투 뒤 고르기 (C-322)도
+	return pin_here().has("village_after") or pin_here().has("road_after") or must_choose_event(pin_here()) != null  # 부탁 전투 뒤 고르기 (C-322)도
 
 
 ## 고르기 전에 떠나려 할 때 한 줄
 func choice_line() -> String:
-	return "여기서 어떻게 할지 먼저 고르세요" if pin_here().has("village_after") else CHOICE_ASK_LINE
+	return "여기서 어떻게 할지 먼저 고르세요" if pin_here().has("village_after") or pin_here().has("road_after") else CHOICE_ASK_LINE
 
 
 ## 그 핀이 꼭 골라야 하는 글 이벤트면 그 이벤트, 아니면 null
@@ -1564,6 +1564,8 @@ func fang_too_early() -> bool:
 
 ## 숨 고르기를 할 수 있나: 서장 서쪽 밤 · 구출 자리 · 하겐 동행 · 송곳니 전 · 이 밤 아직 안 함 · 그 자리 전투가 남아 있지 않음
 func breath_ready() -> bool:
+	if pin_here().has("road_fire"):  # 카스의 교수대 앞 모닥불 (3일 밤)
+		return not breath_used and not returned and not is_waiting_battle()
 	if not west_only or fang_too_early() or breath_used or returned or site != BREATH_SITE or is_waiting_battle():
 		return false
 	if bram_id == "" or not party_ids.has(bram_id) or flags.has(Flags.SLAIN + FANG_SITE):
@@ -1837,7 +1839,7 @@ func arrive(to: String, m: int, text: String, home: bool = false) -> String:
 
 ## 도착하면 바로 (C-085 「한 칸 이동 · 도착」): 전투 핀 → 곧장 전투 · 보물 → 바로 받음. 글 이벤트 · 채집 · 샘 등은 pin_options()가 핀 창에
 func arrive_pin(plan: String = "") -> void:
-	if not west_only and site == BRANDED_SITE and not flags.has(Flags.STORY + "branded_horse"):  # C-139 7장
+	if not west_only and site == BRANDED_SITE and not flags.has(Flags.STORY + "branded_horse") and not TerritoryRules.act_off("branded_horse"):  # C-139 7장
 		flags[Flags.STORY + "branded_horse"] = true
 		story_pending = BRANDED_HORSE
 		return  # 장면을 먼저 (전투는 핀 창에서)
@@ -2226,6 +2228,8 @@ func pin_title() -> String:
 	if pin.kind == "base":
 		var town_text: String = String(SmallVillageData.of(site).get("text", ""))
 		return "%s\n%s%s" % [String(map.site(site).name), town_text + "\n" if town_text != "" else "", role_note(site)]
+	if pin.has("road_after"):
+		return "%s\n%s" % [String(pin.title), String(pin.prep_won)]
 	if pin.has("village_after"):
 		return "%s\n%s" % [String(pin.title), String(village_data(String(pin.village_quest)).quest.after_scene)]
 	if pin.kind == "village_task":

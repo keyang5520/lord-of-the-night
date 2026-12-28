@@ -561,6 +561,12 @@ func _test_call() -> void:
 	wave.later_waves = [[_man("다음")]]
 	wave._spawn_wave()
 	_check(wave.calls_left == 1, "방어전: 다음 웨이브에 다시 참")
+	var four := _logic([_ally_data("aid", ""), _ally_data("grab", ""), _ally_data("trap", ""), _ally_data("pull", "")], [_man("산적")])
+	_check(four.calls_left == 2, "동료 넷: 두 번 부름")
+	_ally(four).hp = 1
+	_check(four.call_ally(_ally(four)) == "" and four.calls_left == 1 and four.call_ally(_ally(four)).contains("이미 불렀어요"), "같은 동료는 한 번만")
+	_foe(four, 0).fleeing = true
+	_check(four.call_ally(_ally(four, 1)) == "" and four.calls_left == 0, "다른 동료를 한 번 더")
 
 
 ## 카드가 반짝이는 때: 까닭이 있고 대기가 한참 남았을 때만 · 하나만. 알린 때에 부르면 꼭 나감

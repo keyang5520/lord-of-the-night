@@ -2,7 +2,9 @@ class_name FinalePlan
 extends RefCounted
 ## 10일 준비와 12일 결전의 구성: 깃발만 보고 셈 (밤 지도가 부름). 런에 묻는 것은 BaronPlan
 
-const PREPS: PackedStringArray = ["powder", "wolf", "bond"]
+const PREPS: PackedStringArray = ["powder", "wolf", "love", "fear", "bond"]
+## 옆길 하나는 다스리는 길마다 다름 (Flags.ROAD10): 보통 wolf · 자애 love · 공포 fear
+const ROADS: PackedStringArray = ["wolf", "love", "fear"]
 ## 10일 준비 (C-325: 북쪽 화약은 정해진 메인, 나머지 둘은 옆길): 이름 · 하는 일 · 결전에서 · 밤 지도 핀 제목 · 이겼을 때
 static var PREP_TEXT: Dictionary = GameText.dict("baron_plan", "PREP_TEXT")
 ## 부탁을 마치고 나란히 서서 하는 말 (PREP_TEXT.bond.won 대신)
@@ -12,7 +14,43 @@ const WALK_KEY: String = "baron_walk"
 const GOLD_KEY: String = "prep10:gold"
 
 
-## 오늘 밤 지도에 놓을 준비 핀 모두 (C-325): 북쪽 화약 (메인)이 맨 앞, 옆길 둘은 뒤. 끝낸 것은 빠짐
+## 이 판의 준비 셋: 북쪽 화약 · 길의 옆길 · 동료의 부탁
+static func kinds(road: String) -> PackedStringArray:
+	return PackedStringArray(["powder", road if ROADS.has(road) else "wolf", "bond"])
+
+
+static func road_of(flags: Dictionary) -> String:
+	return String(flags.get(Flags.ROAD10, "wolf"))
+
+
+static func road_rules() -> Dictionary:
+	return (load("res://data/territory/rules.tres") as TerritoryRules).road10
+
+
+## 이긴 옆길에서 고를 것 [{id, label}] (늑대는 고를 것 없음)
+static func road_after(kind: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var after: Dictionary = (road_rules().get(kind, {}) as Dictionary).get("after", {})
+	for id: String in after:
+		var fx: Dictionary = after[id]
+		var parts: PackedStringArray = []
+		if fx.has("blood"):
+			parts.append("피 +%d" % int(fx.blood))
+		if fx.has("suspicion"):
+			parts.append("의심 %+d" % int(fx.suspicion))
+		if fx.has("baron"):
+			parts.append("결전 셋째 판 적 HP −%d%%" % roundi((1.0 - float(fx.baron)) * 100.0))
+		out.append({"id": id, "label": "%s (%s)" % [String(PREP_TEXT[kind].after[id][0]), " · ".join(parts)]})
+	return out
+
+
+## 옆길에서 고른 것이 결전 판의 적 HP에 거는 배율
+static func road_soft(flags: Dictionary, index: int) -> float:
+	var after: Dictionary = (road_rules().get(road_of(flags), {}) as Dictionary).get("after", {})
+	return float((after.get(String(flags.get(Flags.ROAD10_END, "")), {}) as Dictionary).get("baron", 1.0)) if index == 2 else 1.0
+
+
+## 오늘 밤 지도에 놓을 준비 핀 모두 (C-325): 북쪽 화약 (메인)이 맨 앞, 옆길 둘 (길의 옆길 · 동료의 부탁)은 뒤. 끝낸 것은 빠짐
 static func prep_pins(flags: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for kind: String in PREPS:
@@ -25,9 +63,9 @@ static func prep_pins(flags: Dictionary) -> Array[Dictionary]:
 ## 준비 하나의 핀 ({} = 없음). 해 질 녘에 준비 이야기를 들은 뒤부터
 static func prep_pin(flags: Dictionary, kind: String = "powder") -> Dictionary:
 	var pick: String = String(flags.get(Flags.PREP10_PICK, ""))
-	if not PREPS.has(pick.get_slice(":", 0)) or flags.has(Flags.PREP10 + kind) or flags.has(Flags.ACT_WON) or (kind == "bond" and pick.get_slice(":", 0) != "bond"):
+	if not PREPS.has(pick.get_slice(":", 0)) or flags.has(Flags.PREP10 + kind) or flags.has(Flags.ACT_WON) or (ROADS.has(kind) and (kind != road_of(flags) or flags.has(Flags.ROAD10_END))) or (kind == "bond" and pick.get_slice(":", 0) != "bond"):
 		return {}
-	var row: Dictionary = BaronRules.kept().preps.get(kind, {})
+	var row: Dictionary = road_rules()[kind] if road_rules().has(kind) else BaronRules.kept().preps.get(kind, {})
 	if row.is_empty():
 		return {}
 	var who: String = pick.get_slice(":", 1) if kind == "bond" else ""

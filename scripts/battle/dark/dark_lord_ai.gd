@@ -73,7 +73,7 @@ static func _extras(logic: DarkBattleLogic) -> bool:
 	if oath != null and logic.carried_blood <= 2 and logic.use_skill(oath):  # 피가 바닥나면 동료의 피를 받음
 		return true
 	var snuff: SkillData = skill_of(logic, "dh_snuff")
-	if snuff != null and logic.skill_block_reason(snuff) == "":
+	if snuff != null and dark_list.is_empty() and logic.skill_block_reason(snuff) == "":  # 어둠 속에 이미 먹이가 있으면 아낌
 		for unit: DarkUnit in all:
 			if unit.torch_radius > 0.0 and unit.torch_off <= 0.0 and logic.use_skill(snuff, unit):
 				return true
@@ -167,7 +167,7 @@ static func _bless(logic: DarkBattleLogic) -> bool:
 			max_hp += unit.data.max_hp
 	var one_low: bool = false
 	for unit in logic.stage_units:
-		if unit.is_ally() and unit.on_stage() and unit.hp_ratio() < logic.dark.ai_bless_one_ratio:
+		if unit.is_ally() and unit.talent != "" and unit.on_stage() and unit.hp_ratio() < logic.dark.ai_bless_one_ratio:  # 용병 · 민병 하나 때문에는 안 씀
 			one_low = true
 	if max_hp <= 0 or (float(hp) / max_hp >= logic.dark.ai_bless_hp_ratio and not one_low):
 		return false

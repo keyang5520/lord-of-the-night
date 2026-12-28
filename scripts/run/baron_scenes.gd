@@ -69,11 +69,16 @@ static func varg_ledger(run: RunState) -> StoryScript:
 
 # ── 12일 저녁: 마지막 식사 ────────────────────────────
 
+const ELIN_MISSING: String = "한 가지만 여쭙겠습니다. 상처를 볼 사람이 없습니다. 성벽에서 남작 앞까지 세 번을 이어 싸우셔야 하는데, 싸우는 동안에는 아무도 못 고쳐 드립니다. 저는 바느질만 합니다. 남쪽 묘지에 환자를 부르는 수녀가 있다지요. 하루 늦게 가셔도 등은 도망가지 않습니다."
+
+
 static func supper(run: RunState) -> StoryScript:
 	var pages: Array[Dictionary] = [{"bg": "supper", "left": "sebas", "right": "mirabel", "lines": [
 		_narr("식당에 불을 다 켰다. 오늘은 자리가 모자란다."),
 		_say("sebas", "밤 일은 밤에 하시고, 우선 앉으시지요. 식은 국은 아무도 용서하지 않습니다.", "smile"),
 	]}]
+	if not run.has_named("h_elin"):  # 결전이 쉬워지고 어려워지는 가장 큰 까닭: 미리 알려 줌
+		(pages[0].lines as Array).append(_say("sebas", ELIN_MISSING, "worried"))
 	var mates: Array = Array(BaronPlan.bond_list(run))
 	mates.sort_custom(func(a: String, b: String) -> bool: return run.stories.wins_of(a) < run.stories.wins_of(b))  # 가장 오래 함께 싸운 사람이 마지막에, 다음 이야기를 꺼내다 맒
 	for named: String in mates:

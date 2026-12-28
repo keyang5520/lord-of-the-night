@@ -436,6 +436,8 @@ func rescue_dawn(new_day: int, notes: Array) -> void:
 	var run: RunState = _r()
 	notes.append_array(SebasErrand.dawn(run, new_day))
 	notes.append_array(RulePath.dawn(run.territory, run.field_flags))
+	if run.territory != null:
+		notes.append_array(BaronPlan.road_dawn(run, new_day))
 	for named: String in rescue_talks:
 		for line: String in RescueData.of(named).dawn_lines.split("|", false):
 			notes.append("%s: 「%s」" % [line.get_slice(": ", 0), line.get_slice(": ", 1)])

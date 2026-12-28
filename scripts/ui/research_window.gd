@@ -57,6 +57,11 @@ var _gate_note: Label
 var _node_w: float = 118.0
 var _pitch: float = 130.0
 var start_button: Button
+## 첫 연구를 끝내기 전: 나무 전체 (잠긴 칸 20여 개) 대신 지금 할 수 있는 것만 이름 · 하는 일로 한 줄씩
+var _first: bool = false
+const FIRST_STUDY: String = "farming"
+const FIRST_ROW_H: float = 64.0
+const FIRST_NOTE: String = "연구를 하나 끝내면 다음 칸들이 나무로 펼쳐집니다."
 ## 낮 지도를 열 수 있나 (첫 밤을 다녀온 뒤)
 var _map_ok: bool = false
 
@@ -65,8 +70,11 @@ func setup(territory: TerritoryLogic, map_ok: bool = false) -> void:
 	_t = territory
 	_map_ok = map_ok
 	var r: ResearchLogic = _t.research
+	_first = r.done.is_empty()
 	if r.current != "":
 		selected = r.current
+	elif _first and r.available(FIRST_STUDY):
+		selected = FIRST_STUDY
 	else:
 		for id: String in ResearchLogic.order():
 			if r.available(id):
@@ -187,6 +195,9 @@ func _strip_style(margin: float) -> StyleBoxFlat:
 
 ## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
 func _layout_tree(width: float) -> void:
+	if _first:
+		_layout_first(width)
+		return
 	_steps = GATE_STEP
 	for id: String in ResearchLogic.order().filter(_t.research.shown):
 		var shown: ResearchData = ResearchLogic.data(id)
@@ -239,18 +250,46 @@ func _layout_tree(width: float) -> void:
 	# 연구 칸
 	for id: String in ResearchLogic.order().filter(_t.research.shown):
 		var d: ResearchData = ResearchLogic.data(id)
-		var b := Button.new()
-		b.name = "Node_" + id
-		b.focus_mode = Control.FOCUS_NONE
-		b.position = _node_pos(d.lane, d.lane_row, d.step)
-		b.size = Vector2(_node_w, NODE_H)
-		b.custom_minimum_size = b.size
-		b.pressed.connect(func() -> void:
-			selected = id
-			rebuild())
-		_tree.add_child(b)
-		node_buttons[id] = b
-		_node_parts[id] = _fill_node(b, PixelArt.research_art(d), d.glyph, d.display_name, "", MoonTheme.INK2)
+		_add_node(id, d, _node_pos(d.lane, d.lane_row, d.step))
+
+
+## 지금 보일 칸인가 (첫 연구 전에는 할 수 있는 것 · 하는 중인 것만)
+func _seen(id: String) -> bool:
+	return _t.research.shown(id) and (not _first or state_of(id) != "locked")
+
+
+func _layout_first(width: float) -> void:
+	_node_w = 158.0
+	var ids: Array = ResearchLogic.order().filter(_seen)
+	if ids.has(FIRST_STUDY):  # 세바스가 시키는 것이 맨 위
+		ids.erase(FIRST_STUDY)
+		ids.push_front(FIRST_STUDY)
+	var y: float = 24.0
+	for id: String in ids:
+		var d: ResearchData = ResearchLogic.data(id)
+		var b := _add_node(id, d, Vector2(40.0, y))
+		var words: Label = _add_label(_tree, ("" if d.opens_building.is_empty() else "새 건물: ") + ResearchLogic.opens_text(id), Rect2(b.position.x + _node_w + 24.0, y, width - _node_w - 104.0, NODE_H), MoonTheme.INK, 15)
+		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		y += FIRST_ROW_H
+	var note: Label = _add_label(_tree, FIRST_NOTE, Rect2(40.0, y + 8.0, width - 80.0, 28.0), MoonTheme.INK2, 14)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_tree.custom_minimum_size = Vector2(width, y + 44.0)
+
+
+func _add_node(id: String, d: ResearchData, at: Vector2) -> Button:
+	var b := Button.new()
+	b.name = "Node_" + id
+	b.focus_mode = Control.FOCUS_NONE
+	b.position = at
+	b.size = Vector2(_node_w, NODE_H)
+	b.custom_minimum_size = b.size
+	b.pressed.connect(func() -> void:
+		selected = id
+		rebuild())
+	_tree.add_child(b)
+	node_buttons[id] = b
+	_node_parts[id] = _fill_node(b, PixelArt.research_art(d), d.glyph, d.display_name, "", MoonTheme.INK2)
+	return b
 
 
 func _rows_of(lane: Array) -> int:
@@ -398,7 +437,7 @@ func rebuild() -> void:
 	_level_label.text = "연구자 세바스 · 연구대 %d레벨" % r.level
 	_rebuild_top()
 	# 갈래마다 끝낸 수
-	for lane: Array in LANES:
+	for lane: Array in LANES if not _first else [] as Array[Array]:
 		var n_all: int = 0
 		var n_done: int = 0
 		for id: String in ResearchLogic.order():
@@ -406,8 +445,9 @@ func rebuild() -> void:
 				n_all += 1
 				n_done += 1 if r.done.has(id) else 0
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
-	_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
-	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
+	if _gate_note != null:
+		_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
+		_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
 		var d: ResearchData = ResearchLogic.data(id)
@@ -461,7 +501,7 @@ func _rebuild_top() -> void:
 	var r: ResearchLogic = _t.research
 	for c in _top_box.get_children():
 		c.queue_free()
-	for look: String in LOOKS:
+	for look: String in LOOKS if not _first else {}:
 		var l := Label.new()
 		l.text = String(LOOKS[look][0])
 		l.add_theme_font_size_override("font_size", 13)
@@ -481,7 +521,7 @@ func _rebuild_top() -> void:
 	for id: String in ResearchLogic.order():
 		if r.done.has(id):
 			continue  # 남은 연구에 드는 재료만
-		if not r.shown(id):
+		if not _seen(id):
 			continue
 		for key: String in ResearchLogic.data(id).cost:
 			if not key in ["wood", "stone", "gold", "plank", "brick"]:  # 자원 바에 있는 것은 빼고 연구 재료만
@@ -490,7 +530,7 @@ func _rebuild_top() -> void:
 	for key: String in have:
 		parts.append("%s %d" % [_t.material_label(key), _t.amount_of(key)])
 	var mats := Label.new()
-	mats.text = "연구 재료  " + "  ".join(parts)
+	mats.text = "연구 재료  " + "  ".join(parts) if not parts.is_empty() else "지금 할 수 있는 연구"
 	mats.clip_text = true  # 길면 잘림 (창 폭을 밀어내지 않게)
 	mats.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -707,6 +747,8 @@ func _bar(ratio: float, width: float) -> ProgressBar:
 
 ## 갈래 띠 · 칸막이 · 칸끼리 꺾인 줄 (앞 칸이 끝났으면 청록)
 func _draw_tree() -> void:
+	if _first:
+		return
 	var w: float = _tree.size.x
 	for lane: Array in LANES:
 		var ly: Vector2 = _lane_y[lane[0]]

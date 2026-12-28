@@ -114,7 +114,8 @@ func start_day(lines: Array[String], rng: RandomNumberGenerator) -> void:
 	var before: int = offers.size()
 	fill(rng)
 	if offers.size() > before:  # 새 쪽지가 붙은 아침 (C-141)
-		lines.append(NEW_LINE)
+		if not TerritoryRules.act_off("board_news"):
+			lines.append(NEW_LINE)
 		fresh = true
 	if not recruit_active.is_empty():  # 손님방 식량 1 (C-123)
 		t.food = maxi(t.food - GUEST_FOOD, 0)

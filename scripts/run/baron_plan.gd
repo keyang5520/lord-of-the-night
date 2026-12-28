@@ -95,21 +95,47 @@ static func open_vault(run: RunState, id: String) -> String:
 	return "남작 성의 횃불지기 둘이 병가를 냈습니다. 세바스: 「전염병이라더군요. 금화로 옮는.」 (금화 −%d · 결전 첫 · 둘째 전투의 적 하나씩 빠짐)" % BaronRules.kept().gold_bribe_cost
 
 
+## 옆길 하나는 지금 다스리는 길의 일로 굳음 (그 뒤 저울이 바뀌어도 그대로)
+static func road_now(run: RunState) -> String:
+	var path: String = RulePath.of(run.territory)
+	return path if path != "" else "wolf"
+
+
 static func pick_prep(run: RunState, id: String) -> void:
+	run.field_flags[Flags.ROAD10] = road_now(run)
+	run.field_flags[Flags.ROAD10_DAY] = run.next_night_day()
 	run.field_flags[Flags.PREP10_PICK] = id  # powder (부탁은 안 들음) · bond:<동료> (화약 + 그 동료의 부탁) · none (옛 저장)
 
 
 ## 고른 뒤 기록에 남길 말
-static func pick_lines(pick: String) -> Array[String]:
+static func pick_lines(pick: String, road: String = "wolf") -> Array[String]:
 	var kind: String = pick.get_slice(":", 0)
 	if not FinalePlan.PREP_TEXT.has(kind):
 		return []
 	var out: Array[String] = ["결전 준비: %s. 밤 지도에 「%s」 표시가 생깁니다." % [FinalePlan.PREP_TEXT.powder.title, FinalePlan.PREP_TEXT.powder.pin],
-		"옆길: 「%s」%s. 안 가도 되고, 결전 전까지 언제든 갈 수 있습니다." % [FinalePlan.PREP_TEXT.wolf.pin, " · 「%s」" % String(FinalePlan.PREP_TEXT.bond.pin) % String(Vows.NAMES.get(pick.get_slice(":", 1), "")) if kind == "bond" else ""]]
+		"옆길: 「%s」%s. %s" % [FinalePlan.PREP_TEXT[road].pin, " · 「%s」" % String(FinalePlan.PREP_TEXT.bond.pin) % String(Vows.NAMES.get(pick.get_slice(":", 1), "")) if kind == "bond" else "", String((FinalePlan.PREP_TEXT[road] as Dictionary).get("when", "안 가도 되고, 결전 전까지 언제든 갈 수 있습니다."))]]
 	if kind == "bond":
 		var who: String = pick.get_slice(":", 1)
 		out.append("%s: 「%s」" % [String(Vows.NAMES.get(who, "")), String(BOND_ASK.get(who, ""))])
 	return out
+
+
+## 새벽: 길의 옆길을 이틀 밤 안에 안 갔으면 뒤탈 ([] = 없음)
+static func road_dawn(run: RunState, new_day: int) -> Array[String]:
+	var f: Dictionary = run.field_flags
+	var road: String = FinalePlan.road_of(f)
+	if not FinalePlan.road_rules().has(road) or f.has(Flags.PREP10 + road) or f.has(Flags.ROAD10_END) or f.has(Flags.ACT_WON) or new_day < int(f.get(Flags.ROAD10_DAY, new_day)) + run.territory.rules.road10_nights:
+		return []
+	f[Flags.ROAD10_END] = "missed"
+	var miss: Dictionary = FinalePlan.road_rules()[road].miss
+	var tail: PackedStringArray = []
+	var people: Array[Dictionary] = run.territory.book.people
+	if int(miss.lost) > 0 and people.size() > 1:
+		var gone: Dictionary = people[-1]
+		run.territory.book.remove(gone)
+		tail.append("%s 돌아오지 않음" % BattleTypes.josa(String(gone.name), "이", "가"))
+	tail.append("의심 %+d" % LieThread.move(run, int(miss.suspicion), String(FinalePlan.PREP_TEXT[road].pin)))
+	return ["%s (%s)" % [String(FinalePlan.PREP_TEXT[road].miss), " · ".join(tail)]]
 
 
 # ── 새벽 소식 ─────────────────────────────────────────

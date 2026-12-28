@@ -300,9 +300,30 @@ func _side_path(run: RunState, night: NightMapLogic, asks: Array) -> void:
 		_win(night, run)
 	_check(night.home_minutes() + night.minutes < night.night_length, "다 돌아도 해 뜨기 전에 돌아옴 (%s)" % night.clock_text())
 
+## 「장부에 오르기」: 2일에는 안 나오고, 3일 대장간 뒤 또는 12:00부터 한 번
+func _ledger_when() -> void:
+	var run: RunState = _new_run()
+	var t: TerritoryLogic = run.territory
+	run.opening.done.append("p_canteen")
+	t.day = 2
+	t.minute = 700
+	_check(not OpeningFlow.ledger_due(run.opening, t), "2일에는 장부 이야기 없음")
+	t.day = 3
+	t.minute = 60
+	_check(not OpeningFlow.ledger_due(run.opening, t), "3일 아침에도 아직")
+	run.opening.done.append("p_smithy")
+	_check(OpeningFlow.ledger_due(run.opening, t), "3일 대장간을 놓으면 장부 이야기")
+	run.opening.done.erase("p_smithy")
+	t.minute = 360
+	_check(OpeningFlow.ledger_due(run.opening, t), "대장간이 늦어도 12:00에는 나옴")
+	t.audit.ledger_told = true
+	_check(not OpeningFlow.ledger_due(run.opening, t), "한 번만")
+
+
 ## 1일 밤을 못 끝내고 (바로 귀환) 맞은 2일 낮: 낮 단계 (식당 · 창고 · 농사)는 그대로 나아가고, 남은 1일 밤 단계는 2일 밤에 이어짐
 func _late_first_night() -> void:
 	print("[1일 밤을 못 끝낸 2일 낮]")
+	_ledger_when()
 	var run: RunState = _new_run()
 	var night: NightMapLogic = _night_of(run, [])
 	run.opening.tick({"returned": true, "night": night})
@@ -326,16 +347,16 @@ func _late_first_night() -> void:
 	t.research.current = "farming"
 	run.opening.tick()
 	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_beds" and run.opening.line(false).contains("누울 자리"), "농사 다음은 누울 자리 (%s)" % run.opening.line(false))
-	_check(run.opening.line(false).ends_with(OpeningQuest.BEDS_COUNT % [t.housing(), t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS]), "누울 자리 줄 끝에 지금 침대 / 필요한 침대 (%s)" % run.opening.line(false))
-	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()  # 움막은 1인용: 모자란 침대 = 더 놓을 움막
-	_check(beds_short >= 2 and BuildUnlocks.STEP_BUILDINGS["p_beds"] == ["hovel"], "사는 사람보다 침대가 모자람 (%d칸)" % beds_short)
+	_check(run.opening.line(false).ends_with(OpeningQuest.BEDS_COUNT % [t.housing(), OpeningQuest.BEDS_GOAL]), "누울 자리 줄 끝에 지금 침대 / 필요한 침대 (%s)" % run.opening.line(false))
+	var beds_short: int = OpeningQuest.BEDS_GOAL - t.housing()  # 움막은 1인용: 첫날 움막 + 하나 더
+	_check(beds_short >= 1 and BuildUnlocks.STEP_BUILDINGS["p_beds"] == ["hovel"], "침대가 모자람 (%d칸)" % beds_short)
 	for i in beds_short - 1:
 		t.buildings.append({"uid": 9920 + i, "id": "hovel", "pos": Vector2i(8 + i * 2, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
-	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_beds"), "모두 누울 만큼만 지으면 안 끝남 (빈 침대 1칸이 더 있어야)")
+	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_beds"), "목표보다 하나 모자라면 안 끝남")
 	grain = t.logistics.stock("grain")
 	t.buildings.append({"uid": 9919, "id": "hovel", "pos": Vector2i(8, 4), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	run.opening.tick()
-	_check(run.opening.is_done("p_beds") and t.logistics.stock("grain") == grain + 5, "공사 중인 움막까지 세어 빈 침대 1칸이면 끝 · 곡식 5")
+	_check(run.opening.is_done("p_beds") and t.logistics.stock("grain") == grain + 5, "공사 중인 움막까지 세어 둘이면 끝 · 곡식 5")
 	var old_save := OpeningQuest.new(run)
 	old_save.load_dict({"done": ["p_farm", "p_spoils"]})
 	_check(old_save.is_done("p_beds"), "누울 자리가 생기기 전에 3일로 넘어간 저장: 지나간 것으로")
@@ -430,7 +451,7 @@ func _second_night() -> void:
 	op.note("spoils")
 	var ids: Array = op.tick().map(func(s: Dictionary) -> String: return String(s.id))
 	_check(ids.has("p_spoils") and not ids.has("p_beds"), "첫 전리품은 끝나고 누울 자리는 남음 %s" % [ids])
-	var need: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS
+	var need: int = OpeningQuest.BEDS_GOAL
 	for i in need:
 		t.buildings.append({"uid": 9940 + i, "id": "hovel", "pos": Vector2i(8 + i * 2, 8), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	ids = op.tick().map(func(s: Dictionary) -> String: return String(s.id))

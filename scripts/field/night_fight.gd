@@ -68,6 +68,8 @@ func foe_mult(pin: Dictionary) -> Array:
 	var night: NightMapLogic = _n()
 	var mult: Array = _site_mult(pin)
 	var soft: float = ErrandEffects.soften(night.flags, "finale_%d" % int(pin.get("index", 0)) if night.dark_kind(pin) == "finale" else night.pin_site(pin))  # 세바스가 낮에 손을 써 둔 자리
+	if night.dark_kind(pin) == "finale":  # 10일 옆길에서 손을 써 둔 것
+		soft *= FinalePlan.road_soft(night.flags, int(pin.get("index", 0)))
 	if pin.has("lane") and night.dark_kind(pin) == "night" and mult.size() == 2:  # 이름 붙은 옆길: 보통 무리보다 한 단계 어렵게
 		var lane: Array = DarkRules.kept().lane_mult
 		mult = [float(mult[0]) * float(lane[0]), float(mult[1]) * float(lane[1])]

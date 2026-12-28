@@ -256,7 +256,7 @@ static func baron_evening(scene: TerritoryScene) -> bool:
 		scene.cutscene = null
 		if pick != "":
 			BaronPlan.pick_prep(scene.the_run, pick)
-			for line: String in BaronPlan.pick_lines(pick):
+			for line: String in BaronPlan.pick_lines(pick, FinalePlan.road_of(scene.the_run.field_flags)):
 				scene.add_event(line)
 		scene.open_gate())
 	layer.add_child(panel)

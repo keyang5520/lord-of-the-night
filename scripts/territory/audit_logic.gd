@@ -307,7 +307,7 @@ func finish() -> Array[String]:
 	return lines
 
 
-## C등급 뒤 「아침 식사에 모실까요?」: 예 = 감찰관 사라짐 · 피 +20 · 의심 +30 · 5일 동안 면접 −2 / 아니오 = 의심 +15 · 등록 보류
+## C등급 뒤 「아침 식사에 모실까요?」: 예 = 감찰관 사라짐 · 피 +20 · 의심 +20 · 5일 동안 면접 −2 / 아니오 = 의심 +15 · 등록 보류
 func breakfast(yes: bool) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -502,7 +502,7 @@ func take_refugees(choice: String) -> Array[String]:
 
 ## 7일 감찰관 눈에 안 띄는가: 밤 근무 · 채집 칸 · 지하 창고에 숨김 (그날)
 func hidden_from_audit(p: Dictionary) -> bool:
-	return String(p.get("shift", "")) == "night" or String(p.get("job", "")) == "gather" or int(p.get("hide_day", -1)) == _terr().day
+	return String(p.get("shift", "")) == "night" or String(p.get("job", "")) == "gather" or int(p.get("hide_day", -1)) == _terr().day or TerritoryRules.act_off("wanted_hide")
 
 
 ## 정화령에 쫓기는 피난민 모두 (숨었든 아니든, C-308)

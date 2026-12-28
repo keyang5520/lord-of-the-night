@@ -203,7 +203,19 @@ func _together() -> void:
 		_check(run.rescue_log.rescued_tonight.is_empty() and run.hunter_party_ids().size() <= run.hunter_slots(), "%s: 돌아오면 다시 칸대로" % named)
 
 
+## 3일 밤 교수대 길: 둘째 칸은 비고 셋째 칸 모닥불에서 한 번 HP 가득. 저장해도 그대로
+func _gallows_road() -> void:
+	print("[교수대로 가는 길]")
+	var night: NightMapLogic = _night(_run_at(3))
+	_check(night.pin_at("e_t2").is_empty() and String(night.pin_at("e_t3").get("kind", "")) == "breath", "동 2칸은 비고 동 3칸은 모닥불")
+	_check(night.is_battle_pin(night.pin_at("e_t1")) and night.is_battle_pin(night.pin_at("e_t4")), "첫 칸과 교수대는 전투")
+	night = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
+	night.site = "e_t3"
+	_check(night.breath_ready() and night.site_work.act("breath").contains("모두 HP 가득") and night.party_floor_pct == 100 and not night.breath_ready(), "숨 고르기는 한 번 · 모두 가득")
+
+
 func _lose() -> void:
+	_gallows_road()
 	print("[짐]")
 	var run: RunState = _run_at(3)
 	var night: NightMapLogic = _night(run)

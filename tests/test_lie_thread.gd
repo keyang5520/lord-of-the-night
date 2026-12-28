@@ -38,6 +38,7 @@ func _story(day: int, alibi: String = "sick") -> RunState:
 	run.rng.seed = 7
 	run.start()
 	run.territory.day = day
+	run.territory.minute = 420
 	run.territory.suspicion = 20
 	for i in 3:
 		run.territory.book.add(run.territory.book.make("native", "human"))
@@ -56,6 +57,9 @@ func _test_alibi() -> void:
 
 func _test_talks() -> void:
 	var run: RunState = _story(2)
+	run.territory.minute = 60
+	_check(LieThread.today(run).is_empty(), "2일 아침에는 아직 안 물음 (오후부터)")
+	run.territory.minute = 420
 	var now: Dictionary = LieThread.today(run)
 	_check(now.get("id", "") == "window" and String(run.territory.book.by_id(int(now.who)).name) == "토빈", "2일: 토빈의 죽 (%s)" % [now])
 	var res: Dictionary = LieThread.answer_talk(run, "window", "sick")

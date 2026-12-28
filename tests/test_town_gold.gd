@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_switch_on(["contract"])
 	_run("C-186: 금화 장부 (세율 · 급료 · 유지비 · 외상 → 태업 · 피의 압박 · 저장)", _test_wages)
 	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 떠나보내기) · 빵 팔기", _test_hiring)
 	_run("C-187: 상인 시세 (3일 · 찾는 것 · 장날 · 많이 팖) · 납품 계약 · 단골 · 저장", _test_shop_prices)

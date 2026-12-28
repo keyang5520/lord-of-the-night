@@ -86,6 +86,16 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 		TodoCard.note(scene.todo_box, "AwakenLine", ("영주 각성까지 피 %d" % lack if lack > 0 else "영주 각성을 할 수 있음 · 지하실 제단") + " (하루 식사 피 %d)" % scene.terr.lord_meal(), 13)
 	if RulePath.line(scene.terr) != "" and not scene.day_done:
 		TodoCard.note(scene.todo_box, "RuleLine", RulePath.line(scene.terr), 13)
+	if scene.terr.secret.watch_line() != "" and not scene.day_done:  # 감찰 뒤: 의심은 손을 써야 내려감
+		TodoCard.note(scene.todo_box, "WatchLine", scene.terr.secret.watch_line(), 13)
+	if not scene.day_done and scene.terr.secret.watched() and scene.terr.suspicion >= scene.terr.rules.suspicion_todo_from and scene.terr.secret.tithe_day != scene.terr.day:
+		var why: String = scene.terr.secret.tithe_block_reason()
+		var alms: Button = todo_row(scene, scene.todo_box, "TitheTodo", "교회 헌금 · 의심 −%d" % scene.terr.rules.tithe_value, "", CozyTheme.ROSE, Callable(), "하루 한 번. 의심이 100이 되면 다음 날 밤 교단이 옵니다")
+		var pay: Button = todo_button(scene, alms, "TithePay", "금화 %d" % scene.terr.secret.tithe_cost(), func() -> void:
+			scene.add_event(scene.terr.secret.pay_tithe())
+			scene.refresh())
+		pay.disabled = why != ""
+		pay.tooltip_text = why
 	var ahead: String = SebasErrand.tomorrow(scene.the_run)
 	if ahead != "":
 		TodoCard.note(scene.todo_box, "TomorrowLine", ahead, 13)

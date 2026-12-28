@@ -70,19 +70,19 @@ static func kept() -> BaronRules:
 @export var finale_stages: PackedStringArray = ["finale_1", "finale_2", "finale_lamp"]
 @export var finale_level: int = 8
 ## 판마다 [HP, 공격력] 배율 (성벽 · 안뜰 · 영주)
-@export var finale_mult: Array = [[0.65, 1.17], [0.6, 1.14], [0.193, 0.53]]
-## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력
-@export var finale_crowd: Array[float] = [0.12, 0.045]
+@export var finale_mult: Array = [[0.65, 1.17], [0.6, 1.14], [0.185, 0.53]]
+## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력 (작게: 더 데려온 사람이 손해 보지 않게)
+@export var finale_crowd: Array[float] = [0.04, 0.01]
 ## 파티 평균 레벨이 이 기준에서 1 벗어날 때마다 결전의 HP · 공격력이 이만큼 (비율) 따라감
 @export var finale_par: float = 7.25
 @export var finale_lean: float = 0.04
 ## 결전 한 판을 이기고 다음 판까지 되찾는 HP (최대 HP의 비율)
 @export var finale_rest: float = 0.25
 ## 응급 처치를 하는 동료 (엘린) 없이 온 파티가 대신 되찾는 HP: 싸우는 동안 못 고친 몫
-@export var finale_rest_alone: float = 0.5
+@export var finale_rest_alone: float = 0.6
 ## 하룻밤 용병 (상점): HP · 공격력 = [바탕, 영주 레벨마다]
-@export var hired_hp: Array[float] = [54.0, 8.5]
-@export var hired_atk: Array[float] = [5.5, 1.2]
+@export var hired_hp: Array[float] = [30.0, 4.5]
+@export var hired_atk: Array[float] = [3.0, 0.65]
 ## 다음 판을 시작할 때 지닌 피의 최소 (앞 판의 적이 적었어도 스킬로 답할 수 있게)
 @export var finale_blood: int = 10
 ## 2판에서 목격자를 놓치면 3판에 더 오는 적 · 서쪽 늑대와 거래했을 때의 원군

@@ -55,6 +55,16 @@ func _lit() -> void:
 	_check(is_equal_approx(logic.snatch_cd, logic.dark.lit_snatch_cooldown) and logic.lord_exposed > 0.0 and eyes >= 0, "손은 늦게 돌아오고 드러남 (볼 적 %d)" % eyes)
 	logic._tick_exposed(0.1)
 	_check(logic.get_lord().hp == hp, "바로는 안 맞음 (벌은 조금 뒤)")
+	_check(foe.wary and logic.lit_snatch_damage(foe) == maxi(roundi(plain * logic.dark.lit_wary_power), 1), "버틴 적은 손을 외움: 다음 빛 속 손은 %d" % logic.lit_snatch_damage(foe))
+	foe.pos = Vector2(60, 480)
+	logic.step()
+	_check(not logic.unit_lit(foe) and not foe.wary, "어둠에 한 번 들면 잊음")
+	logic = _make()
+	foe = _in_fire(logic)
+	foe.tag = "wraith"
+	foe.hp = 9999
+	logic.snatch(foe)
+	_check(not foe.wary, "망령은 안 외움 (빛 속에서만 잡히니)")
 	logic = _make()
 	foe = _in_fire(logic)
 	foe.hp = 1

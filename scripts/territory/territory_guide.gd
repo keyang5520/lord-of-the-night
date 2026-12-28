@@ -382,7 +382,7 @@ func _not_yet(s: Dictionary) -> bool:
 	if not op.passed(after) or scene.report_box.visible or is_instance_valid(scene.cutscene) or is_instance_valid(scene.talk) or scene.in_cellar:
 		return true
 	var cur: Dictionary = op.current(false)
-	return (op.active() and not cur.is_empty() and not bool(cur.night) and int(cur.chapter) > op.chapter_shown) or (op.is_done("p_canteen") and not _t.audit.ledger_told)
+	return (op.active() and not cur.is_empty() and not bool(cur.night) and int(cur.chapter) > op.chapter_shown) or OpeningFlow.ledger_due(op, _t)
 
 
 ## 이 서장 단계를 꼭 따라가기가 대신 안내하나 (새 이야기 2일 식당 · 창고): 세바스 한 줄 · 고리를 두 번 안 띄움

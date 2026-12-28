@@ -104,7 +104,12 @@ func _rect(c: Control) -> Rect2:
 	return Rect2(c.global_position, c.size)
 
 
+## 1막에서 꺼 둔 일을 이 테스트에서만 켬 (붙잡고 있어야 캐시가 안 풀림)
+var _act_rules: TerritoryRules = load("res://data/territory/rules.tres")
+
+
 func _run() -> void:
+	_act_rules.act1_off = PackedStringArray(Array(_act_rules.act1_off).filter(func(id: String) -> bool: return not ["board_news", "contract", "wanted_hide"].has(id)))
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	var plan: RunPlan = load(gs.FIELD_PLAN)

@@ -319,7 +319,7 @@ static func dead_lamp(ci: CanvasItem) -> void:
 
 
 ## 낚아채기 메달 (79 × 87, 가운데 39.5): 붉은 고리 = 재사용. lit = 불빛 속의 적을 가리키는 중 → 손이 불꽃을 쥔 손으로 바뀌고 보는 눈의 수가 뜸
-static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes: int) -> void:
+static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes: int, power: float = 2.0) -> void:
 	var ready: bool = ratio >= 1.0
 	if ready:
 		art(ci, "ui/glow_%s" % ("gold" if lit else "red"), 0, 0)
@@ -339,7 +339,7 @@ static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes:
 		text(ci, Vector2(39.5, 26), "%.1f" % seconds, INK, "m", 0)
 	box(ci, 9, 62, 61, 14, Color("5a1020") if lit else WELL, GOLD if lit else (SILVER if ready else SILVER_LOW))
 	if lit:
-		text(ci, Vector2(39.5, 63.5), "×2 · 눈 %d" % eyes, GOLD, "s", 0, false)
+		text(ci, Vector2(39.5, 63.5), "×%s · 눈 %d" % [String.num(power, 1).trim_suffix(".0"), eyes], GOLD, "s", 0, false)
 	else:
 		text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
 

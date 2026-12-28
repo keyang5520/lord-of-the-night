@@ -81,6 +81,10 @@ func _say(line: String) -> void:
 
 # ── 의심 ──────────────────────────────────────────────
 
+## 경고마다 붙는 낮추는 길
+const LOWER_TEXT: String = "낮추는 길: 영주 집 서재에서 헌금 −10 · 마녀 재판 −30"
+
+
 ## 의심 더하기 (빼기는 음수), source = 새벽 내역에 쓸 출처 (C-057). 100에 닿으면: 8일 전 처음이면 공공연한 비밀 → 60,
 ## 8일부터는 **다음 날 밤 교단의 진격** 예고 (그때까지 100에서 멈춤), 그 밖 (8일 전 두 번째 · 진 뒤 쉬는 날)은 99에서 멈춤
 func add(amount: int, source: String = "기타") -> void:
@@ -108,7 +112,12 @@ func add(amount: int, source: String = "기타") -> void:
 		ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)
 		_say("세바스: 아가씨, 마을 사람들이 교회 사람들 앞에서 입을 모아 영주님을 감쌌습니다. (의심 → %d, 한 번뿐)" % t.suspicion)
 		return
-	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
+	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until and hunters_warned_day < 0 and before < t.rules.hunters_warn:
+		hunters_warned_day = t.day  # 경고 한 번 없이 단숨에 닿았으면 하루를 줌
+		t.suspicion = 95
+		ledger[source] = int(ledger.get(source, 0)) - 5
+		_say("세바스: 아가씨, 교단이 말에 안장을 얹었습니다. 아직 떠나지는 않았습니다. 기도가 길어지는 모양입니다. (%s 95 — 100이 되면 다음 날 밤 교단이 옵니다. %s)" % [gauge_name(), LOWER_TEXT])
+	elif t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		crusade_day = t.day + 1
 		_say("세바스: 아가씨, 교단이 움직였습니다. **내일 밤** 도착합니다. (교단의 진격%s)" % (" — 방어 시설을 손보시죠" if t.defense_ready() else ""))  # C-305
 	elif not open_secret and t.day < t.rules.hunters_from_day:
@@ -190,7 +199,7 @@ const SCALE_TEXT: Dictionary = {
 	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍 · 포로 설득 +10%p",
 	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
 	1: "떠나기 기준 3 → 4일 · 치료소에서 사혈 받은 사람 기분 +2 더",
-	2: "안 시킨 숨기기를 마을이 대신 함 · 결전에 마을 사람이 따라나섬 · 의심 하루 −%d · 「경애」 영지민 (기분 70↑) 효율 +5% · 면접 지원자 +1 · 사혈을 받아도 기분 안 상함 · 진격 민병 2칸 (「경애」 수까지)",
+	2: "안 시킨 숨기기를 마을이 대신 함 · 결전에 마을 사람이 따라나섬 · 의심 하루 −%d (감찰 뒤에도 혼자 식음) · 「경애」 영지민 (기분 70↑) 효율 +5% · 면접 지원자 +1 · 사혈을 받아도 기분 안 상함 · 진격 민병 2칸 (「경애」 수까지)",
 	3: "자애의 길 + 의심 100이 되는 날 한 번 「마을이 감싸 줌」 → 90 · 마녀 재판 못 함 · 스스로 사혈을 받으러 옴 (병원 자리 +2, 기분 +2) · 민병 3칸",
 }
 
@@ -350,8 +359,8 @@ const BAND_REALMS: Array[String] = [
 	"장날 값 +10%",
 	"장날 +10% · 남작의 끄나풀 (동 첫 전투 적 +1, 잡으면 의심 −5)",
 	"끄나풀",
-	"남작군 ⚑ 2칸 · 수도원 교회 핀 · 늑대 거래 (서재) · 끄나풀",
-	"⚑ 2칸 · 남작의 보고서 · 수도원 적 +1레벨 · 늑대 거래",
+	"남작군 ⚑ 2칸 · 수도원 교회 핀 · 끄나풀",
+	"⚑ 2칸 · 남작의 보고서 · 수도원 적 +1레벨",
 	"현상 수배서 (4영지 첫 전투에 현상금 사냥꾼) · 수도원 순찰대 · 늑대 굴 피난",
 	"수배서 · 남작의 최후통첩 · 수도원의 종 (밤마다 순찰대 +1)",
 	"1~7일 공공연한 비밀 · 8일부터 다음 날 밤 교단의 진격",
@@ -407,7 +416,7 @@ static func band_realm_line(value: int, realm: String, fr: FieldRules, tr: Terri
 			if value >= fr.bell_from:
 				parts.append("종 — 순찰대 +1")
 		"west":
-			if value >= tr.wolf_trade_from:
+			if value >= tr.wolf_trade_from and not TerritoryRules.act_off("wolf_trade"):
 				parts.append("늑대인간이 말을 섞음 (늑대 거래)")
 		"north":
 			if value >= fr.tribute_steel_block_from:
@@ -592,7 +601,7 @@ func _rumors() -> PackedStringArray:
 	return table.rumors[mini(stage(), table.rumors.size() - 1)] if not table.rumors.is_empty() else PackedStringArray()
 
 
-## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 (자애의 길 −8) → 새벽 소식 의심 내역 한 줄 (C-057 · C-157)
+## 하루 끝 (advance_day): 성장 (영지민 ÷ 20) · 밀고 (공포의 길 · 얼어붙은 마을 ×2) · 하루 감소 · 남작의 눈 → 새벽 소식 의심 내역 한 줄 (C-057 · C-157)
 func daily(report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
@@ -608,7 +617,9 @@ func daily(report: Array[String]) -> void:
 				report.append("%s 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [BattleTypes.josa(String(p.name), "이", "가"), scale_name()])
 				t.book.remove(p)
 	_band_leave(report)  # 의심 구간 떠남 (C-161): 밀고 다음 (공포의 길↓은 밀고만)
-	add(-int(scale_effect("sus_decay", r.suspicion_decay)), "하루")
+	add(-decay_today(), "하루")
+	if watched():
+		add(r.suspicion_watch, "남작의 눈")
 	var total: int = 0
 	for key: String in ledger:
 		total += int(ledger[key])
@@ -624,6 +635,24 @@ func daily(report: Array[String]) -> void:
 		var line: String = lines[t.rng.randi_range(0, lines.size() - 1)]
 		t.book.add_log(t.book.people[t.rng.randi_range(0, t.book.people.size() - 1)], line)
 		report.append("영지민들 사이 소문: 「%s」" % line)
+
+
+## 남작의 눈: 감찰 뒤로는 소문을 캐묻는 사람이 마을에 남아, 의심이 저절로 식지 않고 새벽마다 오름
+func watched() -> bool:
+	return _terr().day >= _terr().rules.suspicion_watch_day
+
+
+## 하루 끝에 저절로 식는 의심 (감찰 뒤에는 자애만)
+func decay_today() -> int:
+	return int(scale_effect("sus_decay", 0 if watched() else _terr().rules.suspicion_decay))
+
+
+## 할 일 상자 한 줄: 새벽마다 의심이 얼마나 움직이나 ("" = 감찰 전)
+func watch_line() -> String:
+	if not watched():
+		return ""
+	var net: int = _terr().rules.suspicion_watch - decay_today()
+	return "남작의 눈: 새벽마다 의심 +%d%s" % [_terr().rules.suspicion_watch, " · 마을이 덮어 −%d" % decay_today() if net < _terr().rules.suspicion_watch else ""]
 
 
 ## 새벽 소식 의심 내역: "의심 42 → 47 (소문) · 성장 +3 · 나그네 +10 · 헌금 −10 · 하루 −3"
@@ -795,6 +824,10 @@ func morning(lines: Array[String]) -> void:
 		var before: int = t.suspicion
 		add(-v, "가짜 뱀파이어")
 		lines.append("마을에 「뱀파이어의 시체」 소문이 돕니다. 영주님이 잡으셨다고. (의심 %+d)" % (t.suspicion - before))
+	if t.day == r.audit_day and TerritoryRules.act_off("wanted_hide") and not t.audit.wanted_people().is_empty():
+		lines.append("세바스: 피난민들은 새벽에 지하 창고로 모셨습니다. 감찰관이 갈 때까지 기침은 아가씨 몫입니다.")
+	if t.day == r.suspicion_watch_day:
+		lines.append("세바스: 감찰은 끝났는데 남작의 하인 둘은 안 돌아갔더군요. 우물가에서 물은 안 긷고 말만 긷습니다. (남작의 눈: 이제 의심은 저절로 식지 않고 새벽마다 +%d. 서재에서 헌금하면 −%d)" % [r.suspicion_watch, r.tithe_value])
 	if crusade_day == t.day:  # 교단의 진격: 오늘 밤 (C-057)
 		hunters_tonight = true
 		lines.append("세바스: 오늘 밤입니다. 교단이 국경을 넘었습니다. (교단의 진격 — 18:00에 [성을 지킨다])")
@@ -803,7 +836,7 @@ func morning(lines: Array[String]) -> void:
 	# 수배 단계 경고 (80↑): 하루 한 번
 	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight and not crusade_pending():
 		hunters_warned_day = t.day
-		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다)" % [gauge_name(), t.suspicion, stage_name()])
+		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다. %s)" % [gauge_name(), t.suspicion, stage_name(), LOWER_TEXT])
 	if trial_open():
 		lines.append("세바스: 마을이 술렁입니다. 마녀 재판을 열면 의심을 크게 덜 수 있습니다. (영주 집 → 서재, 7일에 한 번)")
 

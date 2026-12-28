@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_switch_on(["board_news"])
 	_run("장비: 장착·능력치", _test_gear_equip)
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
 	_run("C-056: 동료 방향 · 완성 보너스 · 특기 · 영주 카드 다듬기 · 장신구", _test_growth_paths)

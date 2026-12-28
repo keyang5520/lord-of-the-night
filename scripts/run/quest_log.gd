@@ -364,6 +364,37 @@ func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> S
 	return "해 질 녘부터 · " + goal if not at_night and String(row.when) == "night" else goal
 
 
+const SPARE: String = "더 사냥하거나 성으로"
+
+
+## 오늘 밤 메인을 끝낸 뒤의 한 줄: 더 사냥하면 무엇에 닿는지 (모자란 것만). loot = 이 밤에 모은 것, spy = 동쪽 첫 싸움에 끄나풀이 섞임
+func wait_line(goal: String, loot: Dictionary = {}, spy: bool = false) -> String:
+	if not goal.ends_with(SPARE):
+		return goal
+	var r: RunState = run()
+	var t: TerritoryLogic = _t()
+	var want: PackedStringArray = []
+	for need: Dictionary in BuildingLevels.stage_up_needs(t):
+		var lack: int = int(need.want) - int(need.have) - int(loot.get(need.key, 0))
+		if lack > 0 and not String(need.key) in ["residents", "strong", "gate"]:
+			want.append("승급까지 %s %d" % [need.name, lack])
+	if r.awaken_cost() > 0 and t.research.facility_level("altar") > r.awakening:
+		var short: int = r.awaken_cost() - t.blood - int(loot.get("blood", 0))
+		want.append("각성까지 피 %d" % short if short > 0 else "각성할 피가 모였다")
+	elif r.awakening < 2:  # 제단 연구에 모자란 방향 재료: 어느 쪽에서 사냥할지
+		var altar: String = String(ResearchLogic.FACILITIES.altar[r.awakening])
+		var cost: Dictionary = ResearchLogic.data(altar).cost
+		for mat: String in cost:
+			var few: int = int(cost[mat]) - t.amount_of(mat) - int(loot.get(mat, 0))
+			if few > 0 and ResearchLogic.SWAP_MATS.has(mat) and t.research.current != altar and not t.research.done.has(altar):
+				want.append("각성 연구에 %s %d (%s쪽)" % [Goods.title(mat), few, String(t.rules.material_dir.get(mat, ""))])
+	if spy:
+		want.append("동쪽에서 남작의 끄나풀을 잡으면 의심 −%d" % t.rules.spy_value)
+	if want.is_empty():
+		return goal.trim_suffix(SPARE) + "성으로 돌아가도 좋다"
+	return goal.trim_suffix(SPARE) + "더 사냥하면: " + " · ".join(want.slice(0, 2))
+
+
 ## 짧은 이름 (「오늘 밤」 · 「남은 일」 줄): 구출이면 「카스 구하기」
 func sub_label(row: Dictionary) -> String:
 	return "%s 구하기" % RescueData.of(String(row.who)).display_name if String(row.get("who", "")) != "" else String(row.get("title", ""))
@@ -1004,7 +1035,7 @@ func _update_villages(lines: Array[String]) -> void:
 
 func _update_home(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _t()
-	if t.audit.refugee_choice in ["all", "no_priest"]:  # 정화령 피난민
+	if t.audit.refugee_choice in ["all", "no_priest"] and (not TerritoryRules.act_off("wanted_hide") or sides.has("sq_refugees")):  # 정화령 피난민
 		_start("sq_refugees", lines)
 		if bool(t.audit.result.get("done", false)):
 			var caught: bool = int(((((t.audit.result as Dictionary).get("walk", {}) as Dictionary) as Dictionary).get("minus", {}) as Dictionary).get("수색 명단", 0)) > 0 if (t.audit.result as Dictionary).get("walk", {}) is Dictionary else false

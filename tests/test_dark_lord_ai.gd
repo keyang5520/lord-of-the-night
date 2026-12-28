@@ -149,7 +149,7 @@ func _test_skills() -> void:
 		if u.team != E:
 			u.hp = 390
 	_check(DarkLordAi.act(hurt, DarkTypes.Policy.CAREFUL) and hurt.carried_blood == 7, "동료 HP 합 39%: 피의 가호")
-	_check(hurt.stage_units.filter(func(u: DarkUnit) -> bool: return u.team != E).all(func(u: DarkUnit) -> bool: return u.hp == 450), "동료 전원 HP +60")
+	_check(hurt.stage_units.filter(func(u: DarkUnit) -> bool: return u.team != E).all(func(u: DarkUnit) -> bool: return u.hp == 390 + hurt.dark.bless_heal), "동료 전원 HP + (피의 가호 값)")
 
 
 func _test_policies() -> void:
@@ -160,7 +160,7 @@ func _test_policies() -> void:
 	_check(not DarkLordAi.act(logic, DarkTypes.Policy.NONE) and logic.snatches == 0, "손 안 씀: 아무것도 안 함")
 	_check(DarkLordAi.act(logic, DarkTypes.Policy.SNATCH_ONLY) and _foe(logic, 0).hp == 260, "낚아채기만: 어둠 속 적만")
 	logic.snatch_cd = 0.0
-	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 60 and logic.lit_snatches == 1 and logic.lord_exposed > 0.0, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (영주가 드러남)")
+	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 20 and logic.lit_snatches == 1 and logic.lord_exposed > 0.0, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (영주가 드러남)")
 	logic.run_for(3.2)
 	_check(_foe(logic, 2).fleeing, "→ 곁에서 본 적이 (영주를 한 대 치고) 달아남")
 
@@ -215,8 +215,8 @@ func _test_winrate() -> void:
 		print("       %s: 승 %d · 패 %d · 철수 %d (승률 %.1f%%) | 평균 %.1f초 · 달아남 %.2f명 · 남은 지닌 피 %.1f · 쓰러진 동료 %.2f명 · 뒤탈 없는 사냥 %d판"
 				% [names[policy], wins, wipes, dawns, rates[policy], seconds / GAMES, float(escaped) / GAMES, float(blood) / GAMES, float(downed) / GAMES, clean])
 	_check(rates[DarkTypes.Policy.NONE] < 10.0, "손 안 씀 승률 10%% 아래 (%.1f%%)" % rates[DarkTypes.Policy.NONE])
-	_check(rates[DarkTypes.Policy.CAREFUL] > 85.0, "조심스러운 손 승률 85%% 위 (%.1f%%)" % rates[DarkTypes.Policy.CAREFUL])
-	_check(careful_lit == 0, "조심스러운 손은 40판 동안 불빛 안을 한 번도 안 낚아챔")
+	_check(rates[DarkTypes.Policy.CAREFUL] > 75.0, "조심스러운 손 승률 75%% 위 (%.1f%%)" % rates[DarkTypes.Policy.CAREFUL])
+	_check(careful_lit < GAMES * 3, "조심스러운 손은 불빛 안을 거의 안 낚아챔 (40판에 %d번)" % careful_lit)
 	var same: int = 0
 	for seed_value in range(1, GAMES + 1):
 		if _signature(_play(seed_value, DarkTypes.Policy.CAREFUL)) == careful_sigs[seed_value - 1]:

@@ -122,7 +122,7 @@ static func today(run: RunState) -> Dictionary:
 		if f.has(Flags.LIE + "open"):  # 어제 해 질 녘을 그냥 지나간 판 (바로 새벽으로 넘김)
 			miss(run)
 		_plan(run)
-	if not f.has(Flags.LIE + "open"):
+	if not f.has(Flags.LIE + "open") or (run.territory.day == 2 and run.territory.minute < run.territory.rules.lie_first_minute):  # 2일 아침은 할 일이 많으니 첫 물음은 오후에
 		return {}
 	var id: String = String(f.get(Flags.LIE + "scene", ""))
 	var out: Dictionary = {"id": id, "kind": "talk", "who": int(f.get(Flags.LIE + "who", 0))}

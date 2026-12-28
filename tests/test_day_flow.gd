@@ -144,7 +144,7 @@ func _fear() -> void:
 	RulePath.dawn(run.territory, run.field_flags)
 	_check(t.blood == 6 and t.suspicion == 2, "새벽마다 피 %d · 의심 %d" % [t.blood, t.suspicion])
 	t.suspicion = 45
-	_check(is_equal_approx(RulePath.eff(t), 0.25) and int(t.rules.fear_blood[RulePath.band(t)]) == 9, "의심 40부터 더 크게")
+	_check(is_equal_approx(RulePath.eff(t), 0.25) and int(t.rules.fear_blood[RulePath.band(t)]) == 7, "의심 40부터 더 크게")
 	t.rule_scale = 40
 	_check(RulePath.eff(t) == 0.0 and RulePath.line(t).begins_with("자애"), "자애는 그대로")
 	run.awakening = 1

@@ -1,6 +1,6 @@
 class_name BaronPrepPanel
 extends Control
-## 10일 해 질 녘: 결전 준비 (C-260 5장 · C-325). 북쪽 화약은 오늘 갈 길로 정해져 있고, 늑대 거래와 동료의 부탁은 옆길.
+## 10일 해 질 녘: 결전 준비 (C-260 5장 · C-325). 북쪽 화약은 오늘 갈 길로 정해져 있고, 다스리는 길마다 다른 일 하나 (보통은 늑대 거래)와 동료의 부탁은 옆길.
 ## 부탁을 들을 동료를 누르면 done("bond:<동료>"), 안 들으면 done("powder")
 
 signal done(pick: String)
@@ -40,7 +40,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
-	for id: String in FinalePlan.PREPS:
+	for id: String in FinalePlan.kinds(BaronPlan.road_now(_run) if _run != null else "wolf"):
 		_card(row, id)
 	if _run != null:
 		_vault(box)
@@ -110,12 +110,17 @@ func _card(row: Container, id: String) -> void:
 	_text(box, ("오늘 밤: " if id == "powder" else "옆길: ") + String(info.do), 14, CozyTheme.INK2, 250.0)
 	_text(box, "결전: " + String(info.gain), 14, CozyTheme.GOOD, 250.0).size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if id != "bond":
-		_text(box, "정해진 길" if id == "powder" else "안 가도 됩니다", 14, CozyTheme.INK2, 250.0)
+		_text(box, "정해진 길" if id == "powder" else String(info.get("due", "안 가도 됩니다")), 14, CozyTheme.INK2, 250.0)
 		return
 	if _bonds.is_empty():
 		_button(box, "Prep_bond", "곁에 있는 동료가 없습니다", Callable()).disabled = true
+	var grid := GridContainer.new()  # 다섯이면 세로로 길어 아래 단추가 화면 밖으로 나감
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 6)
+	box.add_child(grid)
 	for named: String in _bonds:
-		var b: Button = _button(box, "Prep_bond_" + named, "%s의 부탁" % String(Vows.NAMES.get(named, named)), _pick.bind("bond:" + named))
+		var b: Button = _button(grid, "Prep_bond_" + named, "%s의 부탁" % String(Vows.NAMES.get(named, named)), _pick.bind("bond:" + named))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.tooltip_text = "%s: 「%s」" % [String(Vows.NAMES.get(named, named)), String(BaronPlan.BOND_ASK.get(named, ""))]
 
 

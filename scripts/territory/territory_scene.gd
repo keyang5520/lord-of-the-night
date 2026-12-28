@@ -1028,7 +1028,7 @@ func opening_check() -> void:
 		prompt.text = said
 	if not done.is_empty():
 		refresh()
-	if op.is_done("p_canteen") and not terr.audit.ledger_told:  # 「장부에 오르기」 (감찰 신청)는 2일 식당 뒤 (C-228)
+	if OpeningFlow.ledger_due(op, terr):  # 「장부에 오르기」 (감찰 신청)는 3일 대장간 뒤
 		_show_ledger(refresh)
 		return
 	var guide: bool = GameStore.now.guide_is_on()
