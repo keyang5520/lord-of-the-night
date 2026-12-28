@@ -23,3 +23,5 @@ extends Resource
 @export var steps: Array = []
 ## 건너뛰면 갈 장면 ("cellar" · "territory"). territory면 다음 고르기 · 창까지만 건너뜀
 @export var end_view: String = "cellar"
+## 단계의 고르기 · 부르기가 속한 것 (AuditScene …). 연출이 끝날 때까지 쥐고 있어야 함: 놓치면 고르는 순간 부를 곳이 사라져 화면이 멈춤
+var maker: RefCounted

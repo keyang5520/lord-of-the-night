@@ -47,6 +47,7 @@ func _data(steps: Array) -> CutsceneData:
 	d.walk_speed = 3.2
 	d.end_view = "territory"
 	d.steps = steps
+	d.maker = self
 	return d
 
 
