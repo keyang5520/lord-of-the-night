@@ -189,7 +189,6 @@ var hunger_event: Dictionary = {}
 var guide_done: Array[String] = []
 ## 과일 덤불 (지도 Y, C-020): 칸 "x,y" → 다시 열리는 날 (없으면 열려 있음)
 var bush_ripe_day: Dictionary = {}
-var _bushes: Array[String] = []
 ## 가진 설계도 (C-054): 건물 id. 있어야 그 설계도 건물을 지음 (영지에 하나씩)
 var blueprints: Array[String] = []
 ## 설계도와 같이 마법 재료를 이미 받은 건물 (C-173, 처음 한 번만) · 방금 준 재료 글 「 + 그림자 비단 3」 (화면 · 보고가 씀)
@@ -655,13 +654,6 @@ func home_name(b: Dictionary, level: int = 0) -> String:
 	return String(home_tier(b, level).get("name", building_data(b.id).display_name))
 
 
-## 창고 한 채가 늘리는 상한 한 줄 (C-190): 「상한 나무 · 돌 +150 · 판자 · 벽돌 +75 · 쇠 · 재료 +50 · 식량 +75」
-func store_text(b: Dictionary, level: int = 0) -> String:
-	var data: BuildingData = building_data(b.id)
-	var lv: int = level if level > 0 else int(b.get("level", 1))
-	return "상한 나무 · 돌 +%d · 판자 · 벽돌 +%d · 쇠 · 재료 +%d · 식량 +%d" % [data.storage_cap("wood", lv), data.storage_cap("plank", lv), data.storage_cap("ore", lv), data.storage_cap("grain", lv)]
-
-
 ## 다 지은 이 건물 가운데 가장 높은 레벨 (없으면 0, C-191)
 func best_level(id: String) -> int:
 	var best: int = 0
@@ -818,21 +810,6 @@ func food_need_exact() -> float:
 	return book.people.size() * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
 
 
-## C-026 · C-064: 영지민으로 살던 동료 후보 중 받은 날이 before_day 전인 사람을 명단에서 빼고 돌려줌 (받은 다음 날 18:00에 드러남)
-## [{unit, seat (주인 칸에 앉아 있던 건물 uid, 0 = 없음), fatigue, name}]. 런이 동료로 받고 주인 칸에 다시 앉힘
-func reveal_companions(before_day: int = 999) -> Array[Dictionary]:
-	var list: Array[Dictionary] = []
-	for p in book.people.duplicate():
-		var unit: String = String(p.get("companion_id", ""))
-		if unit == "" or int(p.get("companion_since", 0)) >= before_day:
-			continue
-		var seat: int = int(p.work) if p.job in ResidentBook.OWNER_JOBS and int(p.work) != 0 else 0
-		list.append({"unit": unit, "seat": seat, "fatigue": int(p.fatigue), "name": String(p.name)})
-		book.remove(p)
-		companions_revealed = true
-	return list
-
-
 ## 건물 잠금 (C-148 열림 사슬, buildings.md 1장): "" 지을 수 있음 · 아니면 열리는 조건 한 줄 (「판자를 처음 만들면 열립니다」)
 func build_lock(id: String) -> String:
 	var bdata: BuildingData = building_data(id)
@@ -987,35 +964,9 @@ func feature_lock() -> String:
 	return "감찰관이 다녀간 뒤에 (%d일부터)" % (rules.inspection_day + 1) if first_days and day <= rules.inspection_day else ""
 
 
-## 지도의 과일 덤불 칸 "x,y" (처음 한 번 지도에서 찾아 둠)
-func fruit_bushes() -> Array[String]:
-	if _bushes.is_empty():
-		for y in map.rows.size():
-			var x: int = map.rows[y].find("Y")
-			while x >= 0:
-				_bushes.append("%d,%d" % [x, y])
-				x = map.rows[y].find("Y", x + 1)
-		if _bushes.is_empty():
-			_bushes.append("")  # 덤불 없는 지도: 다시 찾지 않게
-	return _bushes.filter(func(k: String) -> bool: return k != "")
-
-
-## 지금 딸 수 있는 덤불
-func ripe_bushes() -> Array[String]:
-	return fruit_bushes().filter(func(k: String) -> bool: return day >= int(bush_ripe_day.get(k, -1)))
-
-
 ## 식당이 밥을 주나 (완공 · 켜짐 · 주인 있음, residents.md 7-1)
 func canteen_serving() -> bool:
 	return buildings.any(func(b: Dictionary) -> bool: return b.id == "canteen" and efficiency(b) > 0.0)
-
-
-## 이 자리에서 반경 안의 완공된 건물 하나 (없으면 {})
-func nearest_built(id: String, pos: Vector2, radius: float) -> Dictionary:
-	for b in buildings:
-		if b.id == id and b.days_left == 0 and center_of(b).distance_to(pos) <= radius:
-			return b
-	return {}
 
 
 func center_of(b: Dictionary) -> Vector2:
@@ -1030,20 +981,10 @@ func castle_center() -> Vector2:
 	return _castle_center
 
 
-## 공사 현장 자리 (지도 위 영지민 걷기용)
-func work_sites() -> Array[Vector2]:
-	var sites: Array[Vector2] = []
-	for b in buildings:
-		if b.days_left > 0 or b.get("upgrading", false):
-			sites.append(center_of(b))
-	return sites
-
-
 ## 영주 하루 식사 피: 영지 단계별 3 · 5 · 10 (C-050, resources.md 2-3)
 func lord_meal() -> int:
 	var list: PackedInt32Array = rules.meal_lord_by_stage
 	return list[clampi(stage - 1, 0, list.size() - 1)] if not list.is_empty() else rules.meal_lord
-
 
 
 # ── 폐허 (day-play.md 9-1) ────────────────────────────
@@ -1409,14 +1350,6 @@ func set_directive(id: String) -> void:
 		directive_day = day
 
 
-
-
-
-
-
-
-
-
 func todo_met(todo: Dictionary) -> bool:
 	var arg: String = String(todo.get("arg", ""))
 	match String(todo.check):
@@ -1454,12 +1387,6 @@ func todo_met(todo: Dictionary) -> bool:
 		"blood":
 			return blood >= int(arg)
 	return false
-
-
-
-
-
-
 
 
 # ── 새벽: 설계 ────────────────────────────────────────
@@ -2488,8 +2415,6 @@ static func roll_sup_traits(r: TerritoryRules, star: int, roll: RandomNumberGene
 
 # ── 낮 진행 ───────────────────────────────────────────
 
-## 낮 근무 시간 수 (06:00 ~ 18:00, day-cycle.md 0장). 하루 산출을 1시간마다 1/12씩
-const HOURS: int = 12
 
 # ── 도로 (C-040) ──────────────────────────────────
 
@@ -2920,8 +2845,6 @@ func upcoming_events() -> Array[Dictionary]:
 	return list
 
 
-
-
 ## 영지민 한 시간 (06:00부터 hour번째, R-09): 1분씩 60번 (영지민이 걷고·캐고·나르고·짓고, C-009) + 징세소 1/12 · 영지민 피로도.
 ## 첫 시간에 새벽 정리 (지난밤 근무·새벽 사건·일자리). 하루 한 번 일 (대성공·사혈 …) + 보고 줄은 재울 때 (advance_day → _close_work_day).
 ## 이 시간에 생긴 일 (완공 등) 문장을 돌려줌 — 낮 시계가 사건 기록에 씀. 하루 보고는 advance_day가 모아서
@@ -3266,15 +3189,6 @@ func _accrue(key: String, res: String, amount: float) -> int:
 		gain(res, n)
 		_got[key] = int(_got.get(key, 0)) + n
 	return n
-## 식당이 줄이는 식량 비율: 효율 10%마다 2% (최대 20%)
-func _canteen_saving() -> float:
-	var best: float = 0.0
-	for b in buildings:
-		if b.id == "canteen" and b.days_left == 0:
-			best = maxf(best, clampf((efficiency(b) - 1.0) * 0.2, 0.0, 0.2))
-	return best
-
-
 static func _key(pos: Vector2i) -> String:
 	return "%d,%d" % [pos.x, pos.y]
 
@@ -3888,6 +3802,8 @@ func _free_cell_quietly(c: Vector2i) -> void:
 ## 다음 단계 승급 조건 (buildings.md 3장). 없으면 {} (1막 마지막 단계)
 func stage_up_cost() -> Dictionary:
 	var index: int = stage - 1
+	if realm_money and stage >= rules.act1_last_stage:  # 새 이야기 1막은 2단계까지
+		return {}
 	return rules.stage_up[index] if index >= 0 and index < rules.stage_up.size() else {}
 
 
@@ -4318,7 +4234,6 @@ func tutorial_hint() -> String:
 	return _todo_list.tutorial_done
 
 
-
 ## 「일 현황」 칸 (screens.md ⑧-1, C-020 9-2): 0이 아닌 줄만 [{id, icon, text, count, red, targets, builder_plus}].
 ## 쉬는 중 (일 없음 · 칸 없음) · 주인 없는 건물 · 빈 채집 칸 · 빈 식량 칸 · 건축공을 기다리는 현장 (건축 칸이 비었으면 「건축공 1명 더?」)
 func work_status() -> Array[Dictionary]:
@@ -4435,10 +4350,6 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 		"free":  # 노는 영지민 (칸 없음 · 반경에 할 일이 떨어짐, 「일 현황」, C-052)
 			return idle_people().has(p)
 	return true
-
-
-
-
 
 
 # ── 뱀파이어 건물 (buildings.md 2-4, C-011) ───────────
@@ -4678,14 +4589,6 @@ const THIRST_NAMES: Array[String] = ["괜찮음", "목마름", "갈증"]
 
 ## 어제 해 질 녘 피를 못 마신 혈족 (런이 식사 뒤 넣음)
 var kin_unfed: Array[String] = []
-
-
-## 지금 가진 자원으로 지을 수 있는 건물이 하나라도 있나 (자리는 안 봄, C-031 ⑦)
-func anything_buildable() -> bool:
-	for data in buildable_list(stage):
-		if build_lock(data.id) == "" and not data.ruin_only and can_pay(data.cost()):
-			return true
-	return false
 
 
 ## 바로 먹을 수 있는 것 (C-067, 자원 바 식량 숫자): 음식 인분 + 과일 개수

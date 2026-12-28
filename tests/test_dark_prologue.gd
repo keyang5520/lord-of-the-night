@@ -169,7 +169,7 @@ func _encounter(run: RunState, i: int) -> EncounterData:
 				level = int(entry.get("level", 1))
 				if entry.has("guest"):
 					extra = {"guest": String(entry.guest), "intro": String(entry.get("intro", ""))}
-	var request: Dictionary = {"enemies": Array(group.split("|")), "enemy_level": level, "initiative": FieldLogic.Initiative.PLAYER_FIRST, "dark_kind": "prologue",
+	var request: Dictionary = {"enemies": Array(group.split("|")), "enemy_level": level, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": "prologue",
 		"dark_stage": String(rules.prologue_stages[site]), "dark_mult": rules.prologue_mult[site], "lesson": i + 1}
 	request.merge(extra)
 	var enc: EncounterData = run.night_encounter(request)

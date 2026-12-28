@@ -206,10 +206,6 @@ func current_kind() -> String:
 	return _kind
 
 
-func current_speaker() -> String:
-	return _speaker
-
-
 func _next() -> void:
 	var lines: Array = script_data.pages[_page].get("lines", []) if _page >= 0 else []
 	if _page >= 0 and _line + 1 < lines.size():

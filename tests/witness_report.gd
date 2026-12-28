@@ -58,7 +58,7 @@ func _logic(c: Array, seed_value: int) -> BattleLogic:
 		party.append(run.add_hunter(int(h[0]), String(h[1])))
 	for id in party:
 		run.levels[id] = int(c[3])
-	var encounter: EncounterData = run.make_field_encounter(String(c[1]).split("|"), int(c[2]), FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(String(c[1]).split("|"), int(c[2]), EncounterData.Initiative.PLAYER_FIRST)
 	encounter.witnesses = 2
 	var logic := BattleLogic.from_encounter(encounter, run)
 	logic.rng.seed = seed_value

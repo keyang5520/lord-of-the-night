@@ -6,6 +6,7 @@
 script = ExtResource("1_hyjj1")
 steps = Array[Dictionary]([{
 "chapter": 1,
+"from": 0,
 "goal": "토빈을 건축소 칸에 앉히기",
 "id": "p_carpenter",
 "night": false,
@@ -16,6 +17,7 @@ steps = Array[Dictionary]([{
 "title": "수다쟁이 목수"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "움막 놓기",
 "id": "p_hut",
 "night": false,
@@ -28,6 +30,7 @@ steps = Array[Dictionary]([{
 "title": "지붕 하나"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "창고 놓기",
 "id": "p_storage",
 "night": false,
@@ -40,6 +43,7 @@ steps = Array[Dictionary]([{
 "title": "쌓아 둘 곳"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "벌목장 놓기",
 "id": "p_lumber",
 "night": false,
@@ -50,6 +54,7 @@ steps = Array[Dictionary]([{
 "title": "나무가 필요하다"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "갈림길 종을 눌러 1명 이상 받기",
 "id": "p_interview",
 "night": false,
@@ -62,6 +67,7 @@ steps = Array[Dictionary]([{
 "title": "갈림길의 손님"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "벌목장 칸에 누구든 1명",
 "id": "p_worker",
 "night": false,
@@ -74,6 +80,7 @@ steps = Array[Dictionary]([{
 "title": "일할 손"
 }, {
 "chapter": 1,
+"from": 0,
 "goal": "식당 놓기 + 요리사 칸 1명 (공사 중에도)",
 "id": "p_canteen",
 "night": false,
@@ -86,6 +93,7 @@ steps = Array[Dictionary]([{
 "title": "따뜻한 한 끼"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "갈림길을 눌러 출발",
 "id": "p_depart",
 "night": true,
@@ -96,6 +104,7 @@ steps = Array[Dictionary]([{
 "title": "해 질 녘"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 1칸 늑대 2 이기기",
 "id": "p_wolves",
 "night": true,
@@ -106,6 +115,7 @@ steps = Array[Dictionary]([{
 "title": "숲의 굶주림"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 2칸 늑대 우두머리 이기기 (흔적 ① 잿빛 털)",
 "id": "p_alpha",
 "night": true,
@@ -116,6 +126,7 @@ steps = Array[Dictionary]([{
 "title": "무리의 우두머리"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 3칸 흔적을 살피기 (흔적 ② 큰 발자국)",
 "id": "p_tracks",
 "night": true,
@@ -126,6 +137,7 @@ steps = Array[Dictionary]([{
 "title": "큰 발자국"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 4칸 늑대 떼에서 사냥꾼 구하기 (흔적 ③)",
 "id": "p_rescue",
 "night": true,
@@ -136,6 +148,7 @@ steps = Array[Dictionary]([{
 "title": "몰린 사냥꾼"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 4칸에서 숨 고르기 (+10분) — 건너뛰어도 됨",
 "id": "p_rest",
 "night": true,
@@ -146,6 +159,7 @@ steps = Array[Dictionary]([{
 "title": "숨 고르기"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "서 5칸 잿빛 송곳니 쓰러뜨리기 (브람과 함께)",
 "id": "p_fang",
 "night": true,
@@ -156,6 +170,7 @@ steps = Array[Dictionary]([{
 "title": "잿빛 송곳니"
 }, {
 "chapter": 2,
+"from": 0,
 "goal": "성으로 귀환",
 "id": "p_return1",
 "night": true,
@@ -166,6 +181,7 @@ steps = Array[Dictionary]([{
 "title": "해 뜨기 전에"
 }, {
 "chapter": 3,
+"from": 0,
 "goal": "밤의 전리품 1장 고르기 (이번만 칙령 3장)",
 "id": "p_spoils",
 "night": false,
@@ -176,6 +192,7 @@ steps = Array[Dictionary]([{
 "title": "첫 전리품"
 }, {
 "chapter": 3,
+"from": 0,
 "goal": "송곳니 이빨을 영주나 브람의 장신구 칸에 장착",
 "id": "p_equip",
 "night": false,
@@ -186,6 +203,7 @@ steps = Array[Dictionary]([{
 "title": "장비 장착"
 }, {
 "chapter": 3,
+"from": 0,
 "goal": "칙령 1장을 제단 칸에 장착",
 "id": "p_edict",
 "night": false,
@@ -198,6 +216,7 @@ steps = Array[Dictionary]([{
 "title": "칙령 장착"
 }, {
 "chapter": 3,
+"from": 0,
 "goal": "지하 연구실 「농사」 연구 → 농장 완공 + 칸 1명",
 "id": "p_farm",
 "night": false,
@@ -210,6 +229,7 @@ steps = Array[Dictionary]([{
 "title": "곡식은 자라야 한다"
 }, {
 "chapter": 3,
+"from": 0,
 "goal": "길드 완공",
 "id": "p_guild",
 "night": false,

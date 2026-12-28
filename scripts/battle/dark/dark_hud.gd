@@ -301,29 +301,48 @@ static func skill(ci: ArtButton, d: Dictionary) -> void:
 	key(ci, -2, -4, str(d.number), not off)
 
 
-static func empty_slot(ci: CanvasItem, number: int) -> void:
+## 빈 칸. dead = 꺼진 서약등 (새 이야기): 되찾을 자리라는 것이 보이게
+static func empty_slot(ci: CanvasItem, number: int, dead: bool = false) -> void:
 	block(ci, 0, 0, 51, 60, Color(DARK, 0.7), 3)
 	box(ci, 1, 1, 49, 58, Color("17121f"), Color("342e42"))
-	text(ci, Vector2(25.5, 25), "빈 칸", Color(DIM, 0.6), "s", 0, false)
+	if dead:
+		dead_lamp(ci)
+	else:
+		text(ci, Vector2(25.5, 25), "빈 칸", Color(DIM, 0.6), "s", 0, false)
 	key(ci, -2, -4, str(number), false)
 
 
-## 낚아채기 메달 (79 × 87, 가운데 39.5): 붉은 고리 = 재사용, 금색 고리 = 참은 만큼
-static func medal(ci: CanvasItem, ratio: float, seconds: float, charge: float, mult: float) -> void:
+## 꺼진 서약등 (칸 가운데) + 이름
+static func dead_lamp(ci: CanvasItem) -> void:
+	art(ci, "ui/lamp_dead", 18, 12)
+	text(ci, Vector2(25.5, 43), "꺼진 서약", Color(DIM, 0.85), "s", 0, false)
+
+
+## 낚아채기 메달 (79 × 87, 가운데 39.5): 붉은 고리 = 재사용. lit = 불빛 속의 적을 가리키는 중 → 손이 불꽃을 쥔 손으로 바뀌고 보는 눈의 수가 뜸
+static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes: int) -> void:
 	var ready: bool = ratio >= 1.0
 	if ready:
-		art(ci, "ui/glow_%s" % ("gold" if charge > 0.0 else "red"), 0, 0)
+		art(ci, "ui/glow_%s" % ("gold" if lit else "red"), 0, 0)
 	art(ci, "ui/medal_%s" % ("on" if ready else "off"), 8, 8)
 	radial(ci, "ui/ring_%s" % ("red" if ready else "dim"), 8, 8, ratio)
-	if charge > 0.0:
-		radial(ci, "ui/ring_gold", 8, 8, charge)
-	art(ci, "ui/hand", 25, 15 if charge > 0.0 else 22, Color.WHITE if ready else Color(1, 1, 1, 0.3))
+	if lit and ready:
+		var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 110.0)
+		for i in 8:  # 톱니 테: 색을 못 가려도 모양이 다르게
+			var way := Vector2.from_angle(TAU * i / 8.0)
+			var mid := Vector2(39.5, 39.5) * U
+			var side: Vector2 = way.orthogonal() * 5.0 * U
+			ci.draw_colored_polygon(PackedVector2Array([mid + way * 33.0 * U + side, mid + way * (40.0 + 3.0 * beat) * U, mid + way * 33.0 * U - side]), GOLD)
+		art(ci, "ui/hand_lit", 25, 19)
+	else:
+		art(ci, "ui/hand", 25, 22, Color.WHITE if ready else Color(1, 1, 1, 0.3))
 	if not ready:
 		text(ci, Vector2(39.5, 26), "%.1f" % seconds, INK, "m", 0)
-	elif charge > 0.0:
-		text(ci, Vector2(39.5, 45), "×%.1f" % mult, GOLD, "m", 0)
-	box(ci, 14, 62, 51, 14, WELL, GOLD if charge > 0.0 else (SILVER if ready else SILVER_LOW))
-	text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
+	box(ci, 9, 62, 61, 14, Color("5a1020") if lit else WELL, GOLD if lit else (SILVER if ready else SILVER_LOW))
+	if lit:
+		text(ci, Vector2(13, 63.5), "빛 속 ×2", INK, "s", -1, false)
+		text(ci, Vector2(67, 63.5), "눈%d" % eyes, GOLD, "s", 1, false)
+	else:
+		text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
 
 
 ## 동료 카드 58 × 70. pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중) · lamp = 이름을 부를 수 있음 (금색 서약등) · lift = 방금 불려 떠오른 도트

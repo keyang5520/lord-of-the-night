@@ -21,6 +21,10 @@ const LAMP_HUNG: String = "동료들이 잿불 마을 문에 등을 단다. 이�
 const DIARY_LAST: String = "젖어 붙어 있던 어머니의 일기, 마지막 장이 떨어진다. 「오늘 밤이 마지막이라면, 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」 미라벨은 한참 동안 넘길 장이 없는 일기를 들고 서 있다."
 
 
+## 진 판의 마지막 장: 되돌아갈 새벽이 남아 있을 때만
+const REWIND: String = "관 뚜껑이 열린다. 세바스가 식은 차를 치우고 새 차를 내려놓는다. \"악몽을 꾸셨습니까, 아가씨. …꿈이었다면, 아직 고칠 수 있겠군요.\""
+
+
 ## 끝 종류 (RunState.act_over: won:<영지> · exposed · conquered:<영지>)마다 넘겨 볼 글
 ## story = 새 이야기 (C-260): 빼앗은 등 · 등을 문에 검 · 어머니의 일기 마지막 장을 더함
 static func lines_for(over: String, day: int, story: bool = false) -> PackedStringArray:

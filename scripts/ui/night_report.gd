@@ -76,7 +76,7 @@ static func battle_loot(logic: BattleOutcome) -> Control:
 	if logic.get_result() != BattleOutcome.Result.DEFEAT:
 		for line: String in logic.get_reward_items():
 			var named: String = line.rsplit(" ", true, 1)[0]
-			var id: String = FieldLogic._item_id_by_name(named)
+			var id: String = ItemData.id_by_name(named)
 			entries.append({"id": id if id != "" else named, "name": named, "count": int(line.rsplit(" ", true, 1)[1])})
 	entries = entries.filter(func(e: Dictionary) -> bool: return int(e.count) > 0)
 	if entries.is_empty():

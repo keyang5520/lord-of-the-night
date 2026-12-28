@@ -35,8 +35,6 @@ extends Resource
 @export var lamp_bond_guard: float = 0.35
 ## 성문 밖에서 목소리가 들리는 남작의 HP 비율
 @export var lamp_voices: PackedFloat32Array = [0.75, 0.5, 0.25]
-## 등을 들고 걸어오기 시작하는 HP 비율
-@export var lamp_walk_hp: float = 0.5
 ## 등을 빼앗긴 뒤 굳는 초 · 받는 피해 배율
 @export var lamp_taken_freeze: float = 3.0
 @export var lamp_taken_mult: float = 1.5

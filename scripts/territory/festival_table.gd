@@ -9,7 +9,6 @@ extends Resource
 @export var no_line: String = "알겠습니다. 오늘은 일찍 재우겠습니다."
 ## 축제 중 머리 위 말풍선 (모인 사람만, 화면에 동시 bubble_max개)
 @export var bubbles: Array[String] = []
-@export var bubble_max: int = 3
 ## 고백 컷인 대사 [[왼쪽, 오른쪽], …] (무작위)
 @export var confess_lines: Array = []
 ## 연출 (초): 오픈 첫 번째 · 두 번째부터 / 고백 컷인 첫 쌍 · 두 번째 쌍부터 · 등불 수 · 폭죽 수

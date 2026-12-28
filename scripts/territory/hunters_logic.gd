@@ -132,16 +132,6 @@ static func _center(b: Dictionary) -> Vector2:
 	return Vector2(b.pos) + Vector2(data.size) / 2.0
 
 
-## 건설비 = 나무 · 돌 · 판자 · 벽돌 · 철 합 (금화 · 피는 뺌)
-static func _cost_sum(b: Dictionary) -> int:
-	var total: int = 0
-	var cost: Dictionary = TerritoryLogic.building_data(String(b.id)).cost()
-	for key: String in cost:
-		if not Logistics.IMMEDIATE.has(key):
-			total += int(cost[key])
-	return total
-
-
 ## 정비 공사에 드는 것 = 원래 재료의 30% (금화 · 피 빼고, 저마다 1 이상)
 static func repair_cost(t: TerritoryLogic, data: BuildingData) -> Dictionary:
 	var need: Dictionary = {}

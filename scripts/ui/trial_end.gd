@@ -30,7 +30,7 @@ func _ready() -> void:
 	box.add_child(row)
 	row.add_child(_button("1일 밤 다시", "TrialAgain", func() -> void:
 		GameState.start_oath_trial()
-		get_tree().change_scene_to_file(GameState.field_scene())))
+		get_tree().change_scene_to_file(GameState.NIGHT_MAP_SCENE)))
 	var out: Button = _button("시작 화면으로", "TrialTitle", func() -> void:
 		GameState.end_run()
 		get_tree().change_scene_to_file(TITLE_SCENE))

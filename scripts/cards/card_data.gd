@@ -13,7 +13,6 @@ enum Special { NONE, GROWTH, COST, COPY }
 enum Slot { BATTLE, HOME, EITHER }
 
 const SIDE_NAMES: Array[String] = ["전투", "영지", "전투 · 영지"]
-const SPECIAL_NAMES: Array[String] = ["", "성장", "대가", "복사"]
 ## 태그 4종 (cards.md 5장)
 const TAG_NAMES: Dictionary = {"blood": "피", "prosperity": "번영", "shadow": "그림자", "dominion": "군림"}
 const TAG_ICONS: Dictionary = {"blood": "🩸", "prosperity": "⚒", "shadow": "🌑", "dominion": "👑"}

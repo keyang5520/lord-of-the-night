@@ -168,7 +168,7 @@ func _castle_stages(reason: String) -> Control:
 	col.add_theme_constant_override("separation", 6)
 	col.add_child(_text("영지 단계", 15, CozyTheme.INK))
 	var cost: Dictionary = _t.stage_up_cost()
-	var top: int = _t.rules.stage_up.size() + 1
+	var top: int = maxi(_t.rules.act1_last_stage, _t.stage) if _t.realm_money else _t.rules.stage_up.size() + 1
 	var line := HBoxContainer.new()
 	line.name = "StageLine"
 	for lv in range(1, top + 1):

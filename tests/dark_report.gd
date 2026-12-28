@@ -267,7 +267,7 @@ func _finale() -> void:
 			run.carried_tonight = true
 			var battles: Array = map.finale[realm].battles
 			for i in battles.size():
-				var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": int(map.finale[realm].level), "initiative": FieldLogic.Initiative.PLAYER_FIRST,
+				var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": int(map.finale[realm].level), "initiative": EncounterData.Initiative.PLAYER_FIRST,
 					"dark_kind": "finale", "dark_stage": stages[mini(i, stages.size() - 1)], "finale": true,
 					"dark_mult": [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]}
 				var enc: EncounterData = run.night_encounter(request)
@@ -327,7 +327,7 @@ func _curve_cell(level: int, count: int, request: Dictionary) -> Dictionary:
 		var run: RunState = _party_run(seed_value, level, count)
 		run.carried_blood = 5
 		run.carried_tonight = true
-		request["initiative"] = FieldLogic.Initiative.PLAYER_FIRST
+		request["initiative"] = EncounterData.Initiative.PLAYER_FIRST
 		request["stage_seed"] = seed_value
 		var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(request), seed_value * 13)
 		logic.ai_policy = DarkTypes.Policy.CAREFUL

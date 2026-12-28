@@ -9,8 +9,6 @@ const COMPANION_FILES: Dictionary = {
 	"blacksmith": "volk", "hunter": "lira", "tax_officer": "finch", "cook": "martha", "wolf_child": "lu",
 	"alchemist": "osric", "priest": "abel", "guard_captain": "garet", "mage": "niel",
 }
-## 영지 지도 땅 기호 → 타일 ("." 빈 땅은 grass / grass2를 칸마다 섞음)
-const GROUND_TILES: Dictionary = {"H": "herb", "M": "mushroom", "F": "forest", "R": "rock", "C": "castle_ground", "X": "ruin"}
 
 static var _cache: Dictionary = {}
 
@@ -24,13 +22,6 @@ static func texture(folder: String, file: String) -> Texture2D:
 
 static func tile(file: String) -> Texture2D:
 	return texture("tiles", file)
-
-
-## 영지 칸 하나의 땅 타일 ("B" 건물 자리는 풀)
-static func ground_tile(ch: String, cell: Vector2i) -> Texture2D:
-	if GROUND_TILES.has(ch):
-		return tile(GROUND_TILES[ch])
-	return tile("grass2" if (cell.x * 7 + cell.y * 13) % 5 == 0 else "grass")
 
 
 static func building(id: String) -> Texture2D:
@@ -200,25 +191,7 @@ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float,
 ## 영지민 움직임 시트 (Aseprite 원본: assets/pixel/characters/src/*_anim.aseprite, 16×24 × 10칸 가로)
 ## 0 서기 · 1 숨 내쉼 · 2~5 걷기 (발 듦 · 지나감 · 반대 발 · 지나감) · 6 들어 올림 · 7 내리침 · 8 쪼그림 · 9 만세
 enum Pose { IDLE, BREATH, WALK1, PASS1, WALK2, PASS2, WIND_UP, STRIKE, CROUCH, CHEER }
-const SERVANT_FRAMES: int = 10
 static var _frames: Dictionary = {}
-
-
-## 그 영지민의 움직임 한 칸 (시트가 없으면 예전 한 장 그림)
-static func servant_frame(id: int, pose: int) -> Texture2D:
-	var file: String = ("servant2" if id % 2 == 1 else "servant") + "_anim"
-	var key: String = "%s:%d" % [file, pose]
-	if not _frames.has(key):
-		var sheet: Texture2D = character(file)
-		if sheet == null:
-			_frames[key] = servant(id)
-		else:
-			var atlas := AtlasTexture.new()
-			atlas.atlas = sheet
-			var w: float = sheet.get_width() / float(SERVANT_FRAMES)
-			atlas.region = Rect2(w * clampi(pose, 0, SERVANT_FRAMES - 1), 0, w, sheet.get_height())
-			_frames[key] = atlas
-	return _frames[key]
 
 
 ## 전투·필드 유닛 그림: 영주 · 동료 · 적 (없으면 null)
@@ -300,9 +273,3 @@ static func hunter(h: Dictionary) -> Texture2D:
 	return texture("companions", named) if named != "" else null
 
 
-## 그림을 상자 안에 비율 유지로 넣고 바닥에 붙인 자리 (서 있는 사람·짐승)
-static func fit_bottom(tex: Texture2D, box: Rect2) -> Rect2:
-	var s: Vector2 = Vector2(tex.get_size())
-	var k: float = minf(box.size.x / s.x, box.size.y / s.y)
-	var size: Vector2 = s * k
-	return Rect2(Vector2(box.position.x + (box.size.x - size.x) / 2.0, box.end.y - size.y), size)

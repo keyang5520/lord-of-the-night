@@ -1,0 +1,135 @@
+class_name LieUi
+extends RefCounted
+## 「거짓말 한 줄기」를 영지 화면에 붙이는 곳 (LieThread): 1일 저녁 핑계 창 · 할 일 줄 · 지도 위 사람 누르기 · 말풍선 · 문 앞의 가족 · 해 질 녘.
+
+const VISIT_KEY: String = "visit"
+
+
+static func now() -> Dictionary:
+	return LieThread.today(GameState.run)
+
+
+# ── 1일 저녁: 핑계 ─────────────────────────────────────
+
+## [출발한다] 자리에서 핑계를 고르게 함. 고를 차례가 아니면 false (그대로 출발)
+static func ask_alibi(scene: Node, then: Callable) -> bool:
+	var run: RunState = GameState.run
+	if not LieThread.alibi_due(run):
+		return false
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	var face := TextureRect.new()
+	face.name = "AlibiFace"
+	face.texture = Portraits.texture("cough")
+	face.custom_minimum_size = Vector2(280, 300)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	row.add_child(face)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.alignment = BoxContainer.ALIGNMENT_CENTER
+	list.add_theme_constant_override("separation", 4)
+	row.add_child(list)
+	for id: String in LieThread.ALIBIS:
+		var b := Button.new()
+		b.name = "Alibi_" + id
+		b.text = String(LieThread.ALIBI[id].pick)
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(300, 44)
+		b.add_theme_font_size_override("font_size", 16)
+		CozyTheme.style_button(b, CozyTheme.PEACH, 8.0)
+		b.mouse_entered.connect(func() -> void: face.texture = Portraits.texture({"sick": "cough", "pray": "troubled", "sleep": "yawn"}[id]))
+		b.pressed.connect(func() -> void:
+			ConfirmBox.close_any()
+			var line: String = LieThread.pick_alibi(run, id)
+			scene._log(line)
+			then.call())
+		list.add_child(b)
+		var word := Label.new()
+		word.text = "세바스: %s" % LieThread.ALIBI[id].sebas
+		word.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		word.add_theme_font_size_override("font_size", 13)
+		word.add_theme_color_override("font_color", CozyTheme.INK2)
+		list.add_child(word)
+	var box: ConfirmBox = ConfirmBox.ask("세바스: 「마을에서 물으면, 오늘 밤 아가씨는 어디 계신 걸로 할까요?」", ["고른 말은 일지에 남습니다. 누가 다시 물으면, 같은 말을 하십시오."], Callable(), Callable(),
+		{"no_only": true, "no_name": "AlibiBack", "no_text": "아직 안 나간다", "locked": scene.must_depart(), "width": 660, "extra": [row, scene._portal_info()]})
+	box.no_button.visible = not scene.must_depart()
+	return true
+
+
+# ── 낮: 오늘의 사람 ────────────────────────────────────
+
+static func todos(scene: Node, box: Container) -> void:
+	if scene._day_done:
+		return
+	var who: Dictionary = now()
+	if who.is_empty():
+		return
+	scene.todo_row(box, "LieTodo", String(who.todo), "만나기", CozyTheme.ROSE, func() -> void: open(scene), "이 사람이 할 말이 있답니다. 해 질 녘까지 그냥 두면 말이 저절로 퍼집니다 (의심이 오를 수 있음)")
+
+
+## 지도에서 그 사람을 눌렀나
+static func press(scene: Node, key: String) -> bool:
+	if key == "" or scene._day_done:
+		return false
+	var who: Dictionary = now()
+	if who.is_empty() or key != key_of(who):
+		return false
+	return open(scene)
+
+
+static func key_of(who: Dictionary) -> String:
+	return VISIT_KEY if String(who.kind) == "visit" else "p:%d" % int(who.who)
+
+
+static func open(scene: Node) -> bool:
+	if not scene._calm() or scene._day_done:
+		return false
+	var data: CutsceneData = LieScenes.new(scene, scene._t).build(now())
+	if data == null:
+		return false
+	scene.play_map_scene(data, func() -> void: scene._refresh())
+	return true
+
+
+## 말풍선 {key, text} ({} = 없음)
+static func say() -> Dictionary:
+	var who: Dictionary = now()
+	return {"key": key_of(who), "text": String(who.bubble)} if not who.is_empty() else {}
+
+
+## 해 질 녘: 안 만난 사람의 말이 퍼짐
+static func dusk(scene: Node) -> void:
+	if now().is_empty():
+		return
+	var line: String = LieThread.miss(GameState.run)
+	if line != "":
+		scene._log(line)
+		scene._prompt.text = line
+
+
+# ── 지도 그림 (PeopleLayer가 부름) ────────────────────────
+
+## 오늘의 사람 머리 위 느낌표 (들썩임)
+static func draw_mark(ci: CanvasItem, foot: Vector2, cs: float, time: float) -> void:
+	var c: Vector2 = foot + Vector2(0, -cs * (2.55 + 0.08 * sin(time * 4.0)))
+	ci.draw_circle(c, cs * 0.32, Color(0.2, 0.1, 0.12))
+	ci.draw_circle(c, cs * 0.26, Color(0.95, 0.42, 0.4))
+	ci.draw_rect(Rect2(c + Vector2(-cs * 0.045, -cs * 0.16), Vector2(cs * 0.09, cs * 0.19)), Color.WHITE)
+	ci.draw_rect(Rect2(c + Vector2(-cs * 0.045, cs * 0.08), Vector2(cs * 0.09, cs * 0.08)), Color.WHITE)
+
+
+## 영주 집 문 앞에 서 있는 가족 [{tex, cell}] (없으면 [])
+static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
+	var who: Dictionary = now()
+	var out: Array[Dictionary] = []
+	if who.is_empty() or String(who.kind) != "visit":
+		return out
+	var door: Vector2 = Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.7)
+	var rows: Array = [["hanna", Vector2(-0.5, 1.7)], ["liese", Vector2(0.5, 1.8)]]
+	if String(GameState.run.field_flags.get("jonas", "")) != "drank":
+		rows.push_front(["jonas", Vector2(-1.5, 1.6)])
+	for row: Array in rows:
+		out.append({"tex": PixelArt.character(row[0]), "cell": door + row[1]})
+	return out

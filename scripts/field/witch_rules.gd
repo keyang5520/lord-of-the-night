@@ -51,14 +51,11 @@ extends Resource
 ## 1 잃어버린 책장 (검은 숲의 witch_page 지점, 영지 2단계부터) · 2 묘지의 이름 (검은 숲의 보스 witch_step 2) · 3 붉은 가마솥 (피, C-018)
 @export var chain_titles: Array[String] = ["잃어버린 책장", "묘지의 이름", "붉은 가마솥"]
 @export var chain_pages: int = 3
-@export var chain_page_stage: int = 2
 @export var chain_blood: int = 50
 ## 마지막 보상 카드 (card-list.md에서 효과를 정하면). 지금은 이름만
 @export var chain_card_name: String = "마녀의 계약"
 
 @export_group("필드")
-## 늑대 미끼: 다음 풀숲 조우를 이 무리로
-@export var bait_group: String = "wolf|wolf"
 
 @export_group("대사 (임시 — writer가 바꿈)")
 @export var greeting: String = "(임시) 늙은 마녀: 어서 오렴, 밤의 손님. 송곳니 달린 손님은 언제나 환영이란다. 돈을 안 깎거든."

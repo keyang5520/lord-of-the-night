@@ -22,25 +22,6 @@ static func for_build(t: TerritoryLogic, data: BuildingData) -> String:
 	return "\n".join(lines)
 
 
-## 성 안 시설 (심문실): 짓기 전이면 비용, 지었으면 상태
-static func for_part(t: TerritoryLogic, id: String) -> String:
-	var data: BuildingData = TerritoryLogic.building_data(id)
-	var lines: PackedStringArray = [_head(data, 0)]
-	if not t.castle.parts.has(id):
-		lines.append(_cost_line(t, data))
-	lines.append(LINE)
-	_body(lines, t, data)
-	if t.castle.has_part(id):
-		lines.append(LINE)
-		lines.append("지금: 문을 엶")
-	elif t.castle.parts.has(id):
-		lines.append(LINE)
-		lines.append("지금: 짓는 중 (%d일 아침에 문을 엶)" % int(t.castle.parts[id]))
-	elif data.unlock_stage > t.stage:
-		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
-	return "\n".join(lines)
-
-
 static func _head(data: BuildingData, level: int, name: String = "") -> String:
 	var where: String = "성 안" if data.castle_part else "%d×%d" % [data.size.x, data.size.y]
 	var lv: String = " · Lv%d" % level if level > 0 and data.max_level > 1 else ""

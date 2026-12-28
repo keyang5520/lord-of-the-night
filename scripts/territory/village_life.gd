@@ -416,10 +416,6 @@ func wish_text() -> String:
 	return text
 
 
-func wish_action() -> String:
-	return String(WISHES[wish.kind][1]) if not wish.is_empty() else ""
-
-
 func _canteen_far(p: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	if int(p.work) == 0:

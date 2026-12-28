@@ -92,7 +92,7 @@ func _row(map: NightMapData, pin: Dictionary, realm: String, level: int, count: 
 		night.party_power = run.party_power()
 		night.party_ids = run.tonight_party_ids()
 		var kind: String = night.dark_kind(pin)
-		var request: Dictionary = {"enemies": night.pin_enemies(pin), "enemy_level": pin.level, "initiative": FieldLogic.Initiative.PLAYER_FIRST, "dark_kind": kind,
+		var request: Dictionary = {"enemies": night.pin_enemies(pin), "enemy_level": pin.level, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": kind,
 			"realm": realm, "pin_kind": pin.kind, "stage_seed": hash("stage|%s" % pin.site)}
 		request["dark_mult"] = night.foe_mult(pin)
 		var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(request), seed_value * 13)

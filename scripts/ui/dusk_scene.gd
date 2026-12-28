@@ -326,10 +326,6 @@ func _edict_panel() -> void:
 	EdictPanel.build(_box, _run, _edict_state, _refresh)
 
 
-func _edict_name(card_id: String) -> String:
-	return EdictPanel.edict_name(_run, card_id)
-
-
 ## 장신구 끼우기 (C-056): 누를 때마다 가진 장신구를 차례로 (없음 → 하나씩)
 func _trinket_button(unit_id: String) -> void:
 	var owned: Array = _run.gear.filter(func(g: Dictionary) -> bool: return RunState.gear_data(g).slot == EquipmentData.Slot.ACCESSORY)

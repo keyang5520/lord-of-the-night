@@ -7,7 +7,7 @@ extends Control
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 ## 접힌 창 기억 (할 일 · 사건 기록 · 일자리 목록). 이 컴퓨터에만
-const PREFS_PATH: String = "user://territory_ui.cfg"
+var _prefs_path: String = GameState.user_file("territory_ui.cfg")
 
 const GROUND_COLORS: Dictionary = {
 	".": Color("3f9a48"),
@@ -246,7 +246,6 @@ var _lord_step_seconds: float = 0.18
 var _look_free: bool = false
 var _sun_minute: int = -1
 var _lord_burning: bool = false
-var _battle_box: PanelContainer
 var _sun_edge: Control
 var _game_over: bool = false
 ## 포탈 창 틀에 지금 뜬 것: "portal"(Enter = 예) · "modal"(동료 고르기 · 게임 오버)
@@ -447,12 +446,6 @@ func _ask_dismiss() -> void:
 			_log(said)
 			_prompt.text = said
 			_refresh(), {"no_only": true, "no_text": "새 사람을 돌려보낸다", "no_name": "DismissNone", "extra": [list]})
-
-
-## 안내 고리에 알림 (면접 카드의 일 · 집 고르기, C-027)
-func guide_note(kind: String) -> void:
-	if _guide != null:
-		_guide.note(kind)
 
 
 ## C-076: 1일 떠돌이 3명이 갈림길에 옴 (벌목장 놓기 · [혼자 하기]는 첫 완공 또는 10:00). [안내 받기]는 꼭 따라가기 ④가 대화창 · 종 고리,
@@ -2021,7 +2014,6 @@ func open_shop(tab: String = "buy") -> void:
 	layer.add_child(_shop_screen)
 
 
-
 ## 창고 창 (C-140): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. 여는 곳 = 창고 건물 창 [창고] 탭 (C-188) · 영주 집 보관함 · 자원 바 · I 키
 func open_storage(tab: String = "") -> void:
 	if is_instance_valid(_storage_screen):
@@ -2796,7 +2788,7 @@ func _rest_at_home() -> void:
 		return
 	_run.rest_night()
 	GameState.field_region_chosen = false
-	GameState.save_run()
+	GameState.save_dawn()  # 쉰 밤의 새벽도 되돌아갈 새벽
 	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
 
 
@@ -3031,15 +3023,6 @@ func _show_portal_pick() -> void:
 ## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)
 func _modal_up() -> bool:
 	return _portal_box.visible or ConfirmBox.is_open()
-
-
-func _portal_button(text: String, on_press: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.custom_minimum_size = Vector2(110, 36)
-	button.focus_mode = Control.FOCUS_NONE
-	button.pressed.connect(on_press)
-	return button
 
 
 ## 「예」: 저녁이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 18:00 순서 (축제 질문이 걸리면 물어봄) → 출발
@@ -3663,16 +3646,6 @@ func _ask_upgrade(b: Dictionary) -> void:
 		_refresh())
 
 
-## 집 단계 값 한 줄 (C-188): 「어른 2명 · 잠 회복 −7/시간 · 기분 +5 · 유지비 금화 1/일」
-static func home_tier_text(tier: Dictionary) -> String:
-	var parts: PackedStringArray = ["어른 %d명" % int(tier.beds), "잠 회복 −%d/시간" % int(tier.sleep)]
-	if int(tier.mood) != 0:
-		parts.append("기분 %+d" % int(tier.mood))
-	if int(tier.upkeep) > 0:
-		parts.append("유지비 금화 %d/일" % int(tier.upkeep))
-	return " · ".join(parts)
-
-
 ## 비용 · 돌려받는 것 글: 「나무 15 · 돌 5」 (자원 · 아이템)
 func _cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
@@ -3745,15 +3718,6 @@ const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하�
 	"wolf_child": "반경 안 묘목 자람 ×2"}
 
 
-## 감독 칸 옆 작은 글 한 줄 (C-074)
-func _box_text(text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	return label
-
-
 ## 건물 창 칸의 영지민을 바로 뺌 (오른쪽 클릭, C-116). 노는 영지민이 됨
 func unseat_hand(p: Dictionary, b: Dictionary) -> void:
 	_t.book.unseat(p)
@@ -3789,31 +3753,9 @@ func _ruin_view(ruin_id: String) -> void:
 	_side.add_child(clear)
 
 
-## 공사 줄 수 (C-153): x = 짓는 중 (건축공이 닿아 일하는 중), y = 기다림
-func queue_counts() -> Vector2i:
-	var busy: int = 0
-	var list: Array[Dictionary] = _t.work_queue()
-	for item: Dictionary in list:
-		if (item.kind == "site" and _t.logistics.crew_on(int(item.b.uid), false) > 0) or (item.kind == "clear" and _t.logistics.crew_on_clear(String(item.job.key), false) > 0):
-			busy += 1
-	return Vector2i(busy, list.size() - busy)
-
-
 ## 건축소 창이 열려 있나 (지도 위 치울 곳 순번을 보임)
 func queue_open() -> bool:
 	return _selected_uid != 0 and String(_t.by_uid(_selected_uid).get("id", "")) == "carpenter"
-
-
-## 할 일 상자 「🔨 공사 …」 → 건축소 창 (공사 줄)
-func open_queue() -> void:
-	for b in _t.buildings:
-		if b.id == "carpenter" and int(b.days_left) == 0:
-			_selected_uid = int(b.uid)
-			_selected_ruin = ""
-			_castle_selected = false
-			_side_view = ""
-			_refresh()
-			return
 
 
 ## 펼친 치울 곳 묶음 (첫 key)
@@ -4222,16 +4164,6 @@ func _castle_view() -> void:
 	BuildingPanel.new(self).fill_castle()
 
 
-func _view_button(text: String, view: String) -> void:
-	var button := Button.new()
-	button.text = text
-	button.pressed.connect(func() -> void:
-		if view == "residents":  # 성 → 영지민 목록은 늘 전부
-			_resident_filter = ""
-		_open_view(view))  # 영주 집 창에서 다른 창으로 (영주 집 선택을 풂, 감옥은 그대로)
-	_side.add_child(button)
-
-
 ## 낮 사건 자리를 눌렀나 (C-309): 발자국 끝 (한 칸 둘레) → 다음 토막 · 숨어 살던 사람 → 창
 func press_day_scene(cell: Vector2i, who: String) -> bool:
 	if _mode != Mode.SELECT or _day_done or who != "" and who != "hider":
@@ -4321,11 +4253,6 @@ func _mini_bar(value: int, high_good: bool, width: float = RES_BAR_W) -> Control
 	fill.anchor_right = clampf(value / 100.0, 0.04, 1.0)
 	back.add_child(fill)
 	return back
-
-
-func _bar_text(label: String, value: int) -> String:
-	var filled: int = clampi(roundi(value / 10.0), 0, 10)
-	return "%s %s %d" % [label, "■".repeat(filled) + "□".repeat(10 - filled), value]
 
 
 ## 영지민 상태창 (residents.md 2·3장, screens.md ⑮)
@@ -4752,7 +4679,6 @@ func _grid_label(grid: GridContainer, text: String, color: Color = CozyTheme.INK
 	grid.add_child(l)
 
 
-
 func _ghoul_view(id: int) -> void:
 	var g: Dictionary = {}
 	for one in _t.book.ghouls:
@@ -4974,18 +4900,6 @@ func _item_name(item_id: String) -> String:
 	return TerritoryLogic.resource_name(item_id)  # 아이템 · 식량 · 마법 재료 (C-112)
 
 
-## 선택 창 버튼 하나: 누르면 할 일을 하고 새로 그림 (밤이 끝났으면 잠김)
-func _action_button(text: String, disabled: bool, on_press: Callable) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.disabled = disabled or _day_done
-	button.pressed.connect(func() -> void:
-		on_press.call()
-		_refresh())
-	_side.add_child(button)
-	return button
-
-
 ## 예비 현장 창 (C-116): 「예비 현장 · 3번째」 · 비용 줄마다 창고 / 비용 (모자란 줄은 빨강) · 「먼저 ▲」
 func _blueprint_section(b: Dictionary) -> void:
 	var rank: int = _t.pending_rank(b)
@@ -5025,7 +4939,7 @@ func _side_label(text: String, font_size: int) -> void:
 
 
 func _build_ui() -> void:
-	_prefs.load(PREFS_PATH)
+	_prefs.load(_prefs_path)
 	var background := ColorRect.new()
 	background.color = Color(0.04, 0.05, 0.06)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -5307,7 +5221,7 @@ func _pref(key: String, default: bool) -> bool:
 
 func _set_pref(key: String, value: bool) -> void:
 	_prefs.set_value("ui", key, value)
-	_prefs.save(PREFS_PATH)
+	_prefs.save(_prefs_path)
 
 
 # ── 영주 걷기 · 낮 햇빛 · 영지 사건 전투 (C-017) ─────────
@@ -5429,30 +5343,6 @@ func _open_witch() -> void:
 	_lord_path.clear()
 	_hud.close_popup()
 	_witch.open()
-
-
-## 마녀의 집 툴팁 (C-011 규칙: 왼쪽 클릭·마우스는 정보만, 창은 영주가 걸어가서)
-func _witch_tip() -> String:
-	var w: WitchLogic = _run.witch
-	var lines: PackedStringArray = ["마녀의 집 (보라 늪)", "늙은 마녀 · 친분 %d (%s)" % [w.friendship, w.tier_name()], "상점 (매일 06:00에 바뀜) · 의뢰 · 이야기"]
-	if not w.quest.is_empty():
-		lines.append(_run.witch_quest_text())
-	if not _t.swamp_open():
-		lines.append("아직 짙은 안개 (%d일부터)" % _t.rules.witch_open_day)
-	else:
-		lines.append("영주가 걸어가 문 앞에 닿으면 들어감 (오른쪽 클릭: 그리로 걷기 · 옆에서 E)")
-	lines.append("늪 안은 그늘 (낮에도 햇빛 피해 없음)")
-	return "\n".join(lines)
-
-
-## 카메라: 다른 데를 보는 중이 아니면 영주를 화면 가운데로 부드럽게
-func _follow_lord(delta: float) -> void:
-	if _look_free or _grid == null or _grid.size == Vector2.ZERO:
-		return
-	var target: Vector2 = _grid.size / 2.0 - MapGrid.to_screen(_lord_draw, _grid.zoom_px)
-	if _grid.origin.distance_to(target) < 0.5:
-		return
-	_grid.set_origin(_grid.origin.lerp(target, minf(delta * 8.0, 1.0)))
 
 
 ## 낮 햇빛: 게임 시계가 흐른 만큼 (시계가 멈추면 피해도 멈춤). 그늘 밖이면 연기 + 화면 가장자리 노랑
@@ -7562,10 +7452,6 @@ class PeopleLayer extends Control:
 		return list
 
 
-	func _bath_busy(t: TerritoryLogic, door: Vector2, gate: Vector2) -> bool:
-		return bath_walk(t, door, gate).any(func(e: Dictionary) -> bool: return e.bathing)
-
-
 	## 목욕하러 가는 혈족 그리기 (목욕 중엔 욕조 안이라 안 보임)
 	func _draw_bathers(t: TerritoryLogic, grid: GridView, cs: float, gate: Vector2) -> void:
 		var baths: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "blood_bath" and b.days_left == 0)
@@ -7720,49 +7606,6 @@ class PeopleLayer extends Control:
 			var fly: Color = Color(0.8, 0.55, 1.0, blink) if i % 2 == 0 else Color(0.6, 1.0, 0.45, blink)
 			draw_circle(grid.cell_to_screen(p), maxf(cs * 0.3, 4.0), Color(fly.r, fly.g, fly.b, blink * 0.25))
 			draw_circle(grid.cell_to_screen(p), maxf(cs * 0.1, 2.0), fly)
-
-	## 마녀의 집: 기운 나무 오두막 + 굴뚝 초록 연기 + 가마솥 (피 연출이면 가끔 손) + 문 앞 등불 (C-016 그림을 영지 칸 크기로)
-	func _draw_witch_hut(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-		var hut: Rect2i = t.map.witch_rect()
-		var door: Vector2 = grid.cell_to_screen(Vector2(t.map.witch_door()) + Vector2(0.5, 0.0))
-		var base: Vector2 = door  # 집 아래 끝 (문 앞 칸 위쪽 가장자리)
-		var w: float = cs * hut.size.x
-		var h: float = cs * 1.9
-		var k: float = cs / 32.0
-		var wood := Color(0.32, 0.22, 0.14)
-		draw_colored_polygon(PackedVector2Array([base + Vector2(-w / 2, 0), base + Vector2(w / 2, 0), base + Vector2(w / 2 + 6 * k, -h), base + Vector2(-w / 2 + 10 * k, -h)]), wood)
-		for i in 4:
-			var y: float = -h * (i + 1) / 5.0
-			draw_line(base + Vector2(-w / 2 + 2 * (i + 1) * k, y), base + Vector2(w / 2 + 1.5 * (i + 1) * k, y), wood.darkened(0.35), maxf(1.0, 1.5 * k))
-		var roof_l: Vector2 = base + Vector2(-w / 2 - 6 * k, -h)
-		var roof_r: Vector2 = base + Vector2(w / 2 + 14 * k, -h)
-		draw_colored_polygon(PackedVector2Array([roof_l, roof_r, base + Vector2(8 * k, -h - cs * 1.4)]), Color(0.22, 0.14, 0.26))
-		var chimney: Vector2 = base + Vector2(w * 0.25, -h - cs * 0.9)
-		draw_rect(Rect2(chimney - Vector2(5, 14) * k, Vector2(10, 16) * k), Color(0.3, 0.28, 0.3))
-		draw_rect(Rect2(base + Vector2(-8, -24) * k, Vector2(16, 24) * k), Color(0.12, 0.08, 0.05))
-		draw_rect(Rect2(base + Vector2(-w * 0.32, -h * 0.65), Vector2(12, 10) * k), Color(0.95, 0.8, 0.35))
-		for i in 4:  # 초록 연기
-			var s: float = fmod(_time * 0.5 + i * 0.25, 1.0)
-			draw_circle(chimney + Vector2(sin(_time + i) * 6.0 + s * 10.0, -16 - s * 40.0) * k, (4.0 + s * 6.0) * k, Color(0.45, 0.9, 0.4, 0.55 * (1.0 - s)))
-		var lamp: Vector2 = base + Vector2(-cs * 0.9, cs * 0.1)  # 문 앞 등불
-		draw_line(lamp, lamp + Vector2(0, -18 * k), Color(0.2, 0.2, 0.2), maxf(1.0, 2.0 * k))
-		draw_circle(lamp + Vector2(0, -20 * k), (4.0 + sin(_time * 6.0) * 0.6) * k, Color(1.0, 0.75, 0.3))
-		var pot: Vector2 = grid.cell_to_screen(Vector2(hut.end.x, hut.end.y) + Vector2(0.4, -0.2))  # 가마솥 (집 오른쪽 아래)
-		draw_circle(pot, 11.0 * k, Color(0.08, 0.08, 0.1))
-		draw_set_transform(pot + Vector2(0, -6 * k), 0.0, Vector2(1.0, 0.4))
-		draw_circle(Vector2.ZERO, 10.0 * k, Color(0.35, 0.75, 0.3))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		for i in 3:
-			var s: float = fmod(_time * 0.9 + i * 0.33, 1.0)
-			draw_circle(pot + Vector2(-5 + i * 5, -8 - s * 6.0) * k, 2.0 * k, Color(0.55, 0.95, 0.45, 1.0 - s))
-
-	## 검은 장막탑 반경: 보라빛 그늘 (낮에만 뜻이 있지만 늘 살짝)
-	func _draw_veil_shade(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-		for b in t.buildings:
-			if b.id != "veil_tower" or b.days_left > 0:
-				continue
-			var r: float = TerritoryLogic.building_data(b.id).aura_radius * cs
-			draw_circle(grid.cell_to_screen(t.center_of(b)), r, Color(0.25, 0.1, 0.35, 0.18))
 
 	## 혈족이 하나라도 갈증이면 성 위에 빨간 핏방울 (혈족은 낮에 관에서 자서 잘 안 보임)
 	func _draw_castle_thirst(t: TerritoryLogic, grid: GridView, cs: float) -> void:

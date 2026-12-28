@@ -333,7 +333,6 @@ func build_dock(parent: Control) -> void:
 	road_bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 
-
 ## 카드 창 높이 = 가장 큰 카드 (아래 줄 있는 카드) + 가로 스크롤바 + 여백 (C-080, 화면 크기와 상관없음)
 func card_row_height() -> float:
 	var bar_h: float = 0.0
@@ -470,21 +469,6 @@ static func _round_style(button: Button, s: float, big: bool) -> void:
 	button.add_theme_stylebox_override("disabled", _box(Color(bg, 0.7), CozyTheme.FADED, border, s / 2.0, pad))
 	if not big:  # 흰 선 아이콘은 코코아색으로. 큰 동그라미 (영주 얼굴)는 도트 그림이라 그대로
 		CozyTheme.ink_button(button, true)
-
-
-## 칩 (집 · 먹거리 …): 글자만, 고른 것은 금색 글자 + 아래 금색 줄
-static func _chip_style(button: Button) -> void:
-	var off := _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0, 3, 4)
-	var on := _box(Color(1, 1, 1, 0.06), TerritoryHud.CLOCK_ON, 0, 3, 4)
-	on.border_width_bottom = 2
-	button.add_theme_stylebox_override("normal", off)
-	button.add_theme_stylebox_override("hover", _box(Color(1, 1, 1, 0.05), Color(0, 0, 0, 0), 0, 3, 4))
-	button.add_theme_stylebox_override("pressed", on)
-	button.add_theme_stylebox_override("hover_pressed", on)
-	button.add_theme_color_override("font_color", Color(TerritoryHud.CLOCK_CREAM, 0.7))
-	button.add_theme_color_override("font_hover_color", TerritoryHud.CLOCK_CREAM)
-	button.add_theme_color_override("font_pressed_color", TerritoryHud.CLOCK_ON)
-	button.add_theme_color_override("font_hover_pressed_color", TerritoryHud.CLOCK_ON)
 
 
 ## 지금 고른 칩이 든 묶음의 바탕색
@@ -846,7 +830,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		var study_why: String = _t.audit.study_block(_t.day)
 		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)
 		study.name = "StudyButton"
-	if run != null and run.is_field():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
+	if run != null and run.is_field() and run.rage_on():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
 		hud._popup_line(box, "영향력 %d — 이웃 영지 분노 바닥 %d" % [run.influence(), run.rage_floor()])
 		var inf_label: Label = box.get_child(box.get_child_count() - 1)
 		inf_label.name = "Influence"
@@ -1019,7 +1003,6 @@ func _refresh_urgent() -> void:
 	_urgent_item = list[0]
 	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else ("▲" if list[0].get("progress", false) else "⚠"), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
 	scene._layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
-
 
 
 ## 급한 일을 누름: 관련 탭을 열고 그곳으로 (경고와 같은 바로 가기)

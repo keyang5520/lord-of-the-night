@@ -3,6 +3,9 @@ extends Resource
 ## 전투 한 판의 구성: 아군·적 배치, 가져간 아이템.
 ## *_slots는 같은 순서의 유닛이 설 칸 (0~2 앞줄, 3~4 뒷줄).
 
+## 누가 먼저 움직이나: 아군 먼저 · 적이 덮침 · 그림자 속에서 덮침 (선제)
+enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
+
 @export var title: String = ""
 ## 이 전투에서 새로 배우는 것 (battle.md 12장)
 @export var lesson: String = ""

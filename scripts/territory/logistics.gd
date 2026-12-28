@@ -990,15 +990,6 @@ func _lord_builds() -> void:
 			return
 
 
-## 건축공이 맡을 다음 현장: 주문 순서대로, 다른 건축공이 맡지 않은 것. 없으면 {}
-func next_site(a: Dictionary) -> Dictionary:
-	var t: TerritoryLogic = _terr()
-	for b in t.build_queue():
-		if crew_on(int(b.uid)) == 0 or int(a.task.get("uid", -1)) == int(b.uid):
-			return b
-	return {}
-
-
 ## 이 현장을 맡은 건축공 수 (가는 중 포함 · going = false면 도착해서 짓는 사람만). 현장 하나에 한 명
 func crew_on(uid: int, going: bool = true) -> int:
 	var n: int = 0

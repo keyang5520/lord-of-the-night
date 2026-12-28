@@ -21,7 +21,6 @@ extends Resource
 @export var start_steel: int = 0
 ## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 밤에 버는 피는 1/3 (C-321)
 @export var start_blood: int = 9
-@export var start_happiness: int = 50
 
 ## 시작 재료 아이템
 @export var start_items: Dictionary = {}
@@ -101,13 +100,6 @@ extends Resource
 @export var bakery_crit_mood: int = 2
 
 @export_group("땅")
-## 우물 (buildings.md 2-2): 행복 +5 (C-109: 반경 효과 없음)
-@export var well_happiness: int = 5
-## 밭 (C-052): 물(W)에서 이 반경까지 젖은 땅 · 씨 뿌리기 · 거두기 분 · 한 칸 수확 곡식
-@export var wet_water_radius: float = 6.0  # C-178: 칸 2배
-@export var field_sow_minutes: int = 20
-@export var field_harvest_minutes: int = 20
-@export var field_yield: int = 3
 ## 철거하면 돌려받는 비율
 @export var demolish_refund: float = 0.5
 
@@ -118,9 +110,6 @@ extends Resource
 @export var food_per_companion: float = 1.6
 ## 포로 1명당 하루 식량 (dungeon.md 2장)
 @export var food_per_prisoner: float = 0.5
-## 행복(영지민 기분 평균) 50 이상이면 매일 이주민 +2명 (주거지 수용량까지)
-@export var migrate_happiness: int = 50
-@export var migrate_per_day: int = 2
 ## 식량 부족 3일 연속이면 기분 나쁜 영지민 2명이 떠남 (territory.md 6장)
 @export var hunger_leave_days: int = 3
 @export var leave_per_day: int = 2
@@ -398,7 +387,7 @@ extends Resource
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)
 @export var meal_lord: int = 3
 ## 영주 식사 = 영지 단계 1 · 2 · 3 (승급 의식)마다 3 · 5 · 10 (C-050)
-@export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 5, 10])
+@export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 4, 10])
 @export var meal_kin: int = 5
 @export var meal_ghoul: int = 1
 ## 영주 굶주림 단계 (C-032): 연속 굶은 날 1 · 2 · 3↑ → 그 밤 최대 HP −15 · −30 · −45%. 2일째부터 「목마른 영주」(눈빛 의심 ×2)
@@ -421,7 +410,6 @@ extends Resource
 @export var awaken_thirst_shift: float = 0.1
 @export var ghouls_per_stage: int = 5
 @export var ghoul_rampage_days: int = 3
-@export var ghoul_rampage_damage: int = 10
 ## 혈족: 피 100 (강제 150, 충성 70 미만), 영지 단계만큼. 영주 최대 HP −10% (다음 밤)
 @export var kin_cost: int = 100
 @export var kin_forced_cost: int = 150
@@ -472,7 +460,12 @@ extends Resource
 
 @export_group("승급 의식 (buildings.md 3장)")
 ## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3] (C-202): residents 어른 영지민 · strong 경계 강적 (5칸 ♛, 서장 잿빛 송곳니는 빼고) · gate 문지기 처치 수 · 나머지는 내는 자원 (임시 값)
-@export var stage_up: Array[Dictionary] = [{"residents": 20, "blood": 40, "plank": 30, "brick": 30, "strong": 1}, {"residents": 45, "blood": 80, "gold": 300, "steel": 15, "gate": 1}]
+@export var stage_up: Array[Dictionary] = [{"residents": 15, "blood": 30, "plank": 20, "brick": 20, "strong": 1}, {"residents": 45, "blood": 80, "gold": 300, "steel": 15, "gate": 1}]
+
+## 새 이야기 1막에서 오를 수 있는 마지막 단계. 그 위 단계와, 거기서만 열리는 연구는 화면에서도 안 보임 (진행을 막지 않음)
+@export var act1_last_stage: int = 2
+## 1막에 다 볼 수 없는 연구: 숨겨서 끝낼 수 있는 나무로 보이게 (이미 끝냈거나 연구 중이면 보임)
+@export var act1_hidden_research: PackedStringArray = PackedStringArray(["mana", "noble", "ash_furnace", "ash_furnace_2"])
 
 @export_group("상점 · 장날 (merchant.md, C-086)")
 ## 상인 방문: 처음 3일이 끝난 뒤 (inspection_day 다음 날부터) 다 지은 건물이 이만큼이면 · 「나중에」면 며칠 뒤 다시
@@ -510,9 +503,6 @@ extends Resource
 @export var regular_weapon_slots: int = 2
 ## 밤 재료 1종 2개 (40~60)
 @export var market_night_items: PackedStringArray = ["silver_shard", "powder"]
-## 노예: 종족 → 값, 나오는 영지 단계 (인간 1, 드워프 2, 늑대인간 3). 1막엔 안 나옴 (C-086, 데이터만 남김)
-@export var slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
-@export var slave_stage: Dictionary = {"human": 1, "dwarf": 2, "werewolf": 3}
 ## 포로를 팔면 (금화)
 @export var prisoner_sale: Dictionary = {"bandit": 25, "bandit_archer": 25, "priest": 45, "silver_monk": 55, "dwarf": 100, "hunter_knight": 150}
 ## 장비 2개 (그 단계 + 1등급) 값 80~200
@@ -550,7 +540,6 @@ extends Resource
 @export var enhance_gold_per_plus: int = 20
 ## 대장간 효율 120%↑ +5%p, 150%↑ +10%p / 150%↑ 하루 주문 2개·재료 -10%
 @export var smithy_bonus_eff: Array[float] = [1.2, 1.5]
-@export var smithy_bonus_chance: Array[float] = [0.05, 0.1]
 ## 속성 부여는 +N부터
 @export var element_min_plus: int = 3
 ## 속성 재료 (equipment.md 5장): 화염 잔불의 핵, 은 은 조각, 어둠 피 30
@@ -836,6 +825,25 @@ extends Resource
 @export var dine_suspicion: int = 30
 @export var refuse_suspicion: int = 15
 
+## 거짓말 한 줄기 (LieThread): 물음이 나오는 날 · 말이 맞음 의심 − · 어긋남 + · 해 질 녘까지 안 만남 + · 거울 값
+@export var lie_days: Dictionary = {"window": 2, "wine": 3, "mirror": 6}
+@export var lie_match_cut: int = 2
+@export var lie_slip_suspicion: int = 4
+@export var lie_miss_suspicion: int = 3
+@export var lie_mirror_gold: int = 20
+## 어젯밤 나쁜 짓의 반응: 웃어넘김 의심 − · 겁을 줌 의심 − (저울 −)
+@export var lie_react_cut: int = 3
+@export var lie_hard_cut: int = 6
+@export var lie_hard_scale: int = 2
+## 요나스의 가족: 사실을 말함 + · 노자 · 살려 준 가족의 소문 − · 살려 준 사람에게 말함 + (두 사람 기분 +)
+@export var lie_truth_suspicion: int = 8
+@export var lie_send_gold: int = 20
+@export var lie_spared_cut: int = 4
+@export var lie_hint_suspicion: int = 3
+@export var lie_known_mood: int = 8
+## 7일 식탁에서 말을 바꿈
+@export var lie_table_suspicion: int = 8
+
 @export_group("갈림길 면접 (residents.md 9장, C-020)")
 ## 지원자 수: 1 · 2 · 3일 4 · 6 · 8명, 4일부터 2~4명 (기분 평균 60↑이면 +1). 1일은 남 2 · 여 2
 ## C-033: 기본 1 · 2 · 3일 2 · 3 · 4 (4일부터 min~max) + 아침에 빈 어른 침대 N개당 +1 (최대) + 어제 포만 평균 ↑ +1
@@ -846,8 +854,6 @@ extends Resource
 @export var gate_fed_bonus: int = 1
 @export var gate_applicants_min: int = 2
 @export var gate_applicants_max: int = 4
-@export var gate_happy_at: int = 60
-@export var gate_happy_bonus: int = 1
 ## 감찰 통과 뒤 7일 +2 · 감찰관을 저녁 식사에 초대했으면 5일 −2 (감찰 다음 날부터)
 @export var gate_pass_bonus: int = 2
 @export var gate_pass_days: int = 7
@@ -905,8 +911,6 @@ extends Resource
 @export var hunters_knight_max: int = 3
 ## 결과 (막은 웨이브 0 · 1 · 2 · 3): 의심 → · 반파 · 전소 · 떠나는 영지민 (2 = 2명, 1 = 5% 최소 3, 0 = 10%) · 영지 공포
 @export var hunters_suspicion_after: PackedInt32Array = PackedInt32Array([60, 60, 60, 40])
-@export var hunters_half: PackedInt32Array = PackedInt32Array([0, 0, 1, 0])
-@export var hunters_burn: PackedInt32Array = PackedInt32Array([2, 1, 0, 0])
 @export var hunters_leave_pct: PackedFloat32Array = PackedFloat32Array([0.10, 0.05, 0.0, 0.0])
 @export var hunters_leave_min: PackedInt32Array = PackedInt32Array([1, 3, 2, 0])
 ## 진격 결과 (지킨 웨이브 0 · 1 · 2 · 3) → 통치 저울 − (C-157)
@@ -919,17 +923,14 @@ extends Resource
 @export var hunters_win_mood: int = 5
 @export var hunters_win_mood_days: int = 3
 ## 불탈 건물 찾는 반경 (영주 집에서, 「창가의 눈빛」과 같은 10칸) · 전소한 창고가 잃는 몫 · 다시 짓는 비용 비율
-@export var hunters_radius: float = 20.0  # C-178: 칸 2배
 @export var hunters_store_loss: float = 0.3
 @export var hunters_rebuild_ratio: float = 0.5
 ## 정비 (C-057): 반파 건물 · 부서진 시설은 원래 재료의 이만큼으로 고치는 공사 (그동안 일 멈춤)
 @export var hunters_repair_ratio: float = 0.3
-## 1레벨 건물 반파 = 일 멈춤: 고치는 공사 (1명 기준 분, C-004 임시)
-@export var hunters_repair_minutes: float = 240.0
 
 @export_group("의심 (residents.md 10장, C-020)")
-## 하루 끝 자연 감소 −5. 우물을 처음 지으면 −5
-@export var suspicion_decay: int = 5
+## 하루 끝 자연 감소 −3. 우물을 처음 지으면 −5
+@export var suspicion_decay: int = 3
 @export var suspicion_well: int = 5
 ## 영주의 동상 (C-044): 처음 지으면 의심 −10 (한 번만)
 @export var suspicion_lord_statue: int = 10
@@ -940,11 +941,9 @@ extends Resource
 @export var suspicion_donation: int = 1
 ## 의심 사건 (day-events.md 8장): 창문의 그림자는 이 날 고정, 그다음 날부터 하루 이 확률로 하나. 이 사이(06:00부터 분) 무작위 시각에 뜸
 @export var secret_window_day: int = 2
-@export var secret_event_chance: float = 0.5
 @export var secret_event_from: int = 60
 @export var secret_event_to: int = 660
 @export var secret_mirror_population: int = 15
-@export var secret_mirror_gold: int = 20
 
 @export_group("사람 · 장인 · 설계도 (C-054)")
 ## 영지민 성장: 칸에서 일한 날마다 그 일(솜씨)의 경험 +10. ★2 30 · ★3 80 · ★4 160 · ★5 300 (★5는 장인 밑에서만, 장인과 같은 건물이면 경험 ×2)
@@ -969,7 +968,6 @@ extends Resource
 ## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3 (영지에서 배운 장인은 절반)
 @export var masterwork_tax: float = 0.5
 @export var nun_suspicion: int = 3
-@export var crone_sapling: float = 3.0
 ## 설계도 건물: 용광로 철 ×1.5 · 강화 비용 −30% / 피의 분수는 효과 없음 (C-109) / 영주의 연회장 7일마다 기분 +10 · 의심 −10
 @export var furnace_iron: float = 0.5
 ## 짝이 되는 건물이 서 있어야 보상으로 나오는 설계도 (C-307): 설계도 → 건물
@@ -1065,7 +1063,6 @@ extends Resource
 
 @export_group("통치 저울 (C-157, residents.md 10-2장)")
 ## 저울 하나 −100 (공포) ~ +100 (자애), 새 게임 0. 새벽마다 0 쪽으로 scale_drift
-@export var start_scale: int = 0
 @export var scale_drift: int = 2
 ## 옛 저장 (영지민마다 공포 0~100): 저울 = −평균 × 이 값 (임시)
 @export var scale_from_old_fear: float = 0.8
@@ -1082,8 +1079,8 @@ extends Resource
 	{"stage": -1, "min": -49, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
 	{"stage": 0, "min": -19, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 20, "name": "고마움", "icon": "♥", "excuse": 0.1, "leave_days": 1, "checkup_mood": 2},
-	{"stage": 2, "min": 50, "name": "자애의 길", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 2},
-	{"stage": 3, "min": 80, "name": "성녀 영주", "icon": "♥", "sus_decay": 8, "applicants": 1, "donate_no_mood": true, "militia": 3,
+	{"stage": 2, "min": 50, "name": "자애의 길", "icon": "♥", "sus_decay": 5, "applicants": 1, "donate_no_mood": true, "militia": 2},
+	{"stage": 3, "min": 80, "name": "성녀 영주", "icon": "♥", "sus_decay": 5, "applicants": 1, "donate_no_mood": true, "militia": 3,
 		"embrace": 90, "no_trial": true, "hospital_slots": 2, "volunteer_mood": 2},
 ]
 ## 저울을 움직이는 것 (− 공포 쪽 / + 자애 쪽, 크기만): 의심 사건 [입을 막는다] · 알현 경고 · 칭찬 · 청원 들어줌
@@ -1296,15 +1293,6 @@ extends Resource
 @export var attitude_scared_walk: float = 0.3
 
 @export_group("아이 (residents.md 8장, C-020)")
-## 방에 남녀 딱 두 명 · 둘 다 집에서 잠 · 포만감 50↑ · 피로 80↓면 그 밤 80% (한스 · 그레타 첫 아이 100%). 7일 뒤 어른. 아이 식량 하루 0.25
-@export var birth_chance: float = 0.8
-## C-033: 모닥불 밤엔 이 확률 · 아이가 태어난 방(엄마)은 N밤 쉼
-@export var birth_chance_bonfire: float = 0.95
-@export var birth_rest_nights: int = 3
-@export var birth_satiety: int = 50
-@export var birth_fatigue: int = 80
-@export var child_days: int = 7
-@export var food_per_child: float = 0.25
 
 @export_group("건설 시간 (buildings.md 2-0, C-020)")
 ## 건축공 한 명이 짓는 시간 (buildings.csv build_seconds = 게임 분, 크기 기준 60 ~ 480 (C-153), 건축 솜씨 ★ 배율로 나눔, C-059): 업그레이드 = 건물 시간 × 1.5 (2레벨) · × 2 (3레벨)

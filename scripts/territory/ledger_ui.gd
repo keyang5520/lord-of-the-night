@@ -382,7 +382,7 @@ func show_ledger(then: Callable) -> void:
 	safe.name = "LedgerSafe"
 	_row(col, "RowIncome", "어제 번 돈", income, [], true)
 	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), _detail(y, "spent"), true)
-	_row(col, "RowOut", "오늘 나갈 돈", -out, [], true)
+	_row(col, "RowOut", "오늘 나갈 돈" if not _t.realm_money else "오늘 살림", -out, [], true)
 	if not alerts.is_empty():
 		var more: Button = _button(col, "LedgerDetail", "◂ 챙길 일 보기" if details else "내역 펼치기", func() -> void:
 			_detail_open = not _detail_open
@@ -404,10 +404,11 @@ func show_ledger(then: Callable) -> void:
 	var row := HBoxContainer.new()  # 품삯 지침 (왼쪽, C-205) · 하루 시작 (오른쪽)은 한 줄에
 	row.add_theme_constant_override("separation", 6)
 	foot.add_child(row)
-	var said: Label = _label(row, "품삯", 15, CozyTheme.INK2)
-	said.autowrap_mode = TextServer.AUTOWRAP_OFF
-	said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for key: String in WageLedger.PAY_NAMES:
+	if not _t.realm_money:
+		var said: Label = _label(row, "품삯", 15, CozyTheme.INK2)
+		said.autowrap_mode = TextServer.AUTOWRAP_OFF
+		said.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for key: String in WageLedger.PAY_NAMES if not _t.realm_money else {}:  # 새 이야기: 새벽엔 「오늘 살림 −n」 한 줄만, 품삯 지침은 금고 창에서
 		var on: bool = w.pay_rule == key
 		var chip: Button = _button(row, "LedgerPay_" + key, ("✓ " if on else "") + String(WageLedger.PAY_NAMES[key]), func() -> void:
 			w.pay_rule = key
@@ -433,6 +434,7 @@ func show_ledger(then: Callable) -> void:
 	debt.tooltip_text = "낼 수 있는 만큼 내고 (유지비 먼저) 나머지는 빚으로. 못 받은 사람 기분 %d · 의심 +%d\n빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]
 	if int(d.empire) + int(d.empire_debt) > 0:  # 제국 세금도 있는 날 (C-308): 무엇부터 낼지
 		debt.tooltip_text = "유지비와 품삯을 먼저 주고 제국 세금은 남는 만큼만.\n세금이 밀리면 의심 +%d, 내일 새벽에도 남으면 세리가 창고에서 물건으로 가져감 (먹을 것은 빼고)" % _t.rules.empire_short_suspicion
+	if int(d.empire) + int(d.empire_debt) > 0 and not _t.realm_money:
 		var tax: Button = _button(row, "LedgerEmpire", "세금 먼저", func() -> void: _settle("empire", then))
 		tax.custom_minimum_size = Vector2(150, 42)
 		tax.tooltip_text = "유지비와 제국 세금을 먼저 내고 품삯은 남는 만큼만.\n못 받은 사람 기분 %d · 의심 +%d, 빚이 생긴 지 %d일째 새벽에도 남아 있으면 태업" % [_t.rules.wage_unpaid_mood, _t.rules.wage_unpaid_suspicion, _t.rules.strike_after_days]

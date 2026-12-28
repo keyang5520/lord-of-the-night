@@ -121,7 +121,7 @@ func _run() -> void:
 	t.guide_on = false
 	run.quests.sides.clear()
 	run.quests.update([] as Array[String])
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(12)
 	var map: Control = current_scene
 	var list: Node = map.find_child("NightQuests", true, false)

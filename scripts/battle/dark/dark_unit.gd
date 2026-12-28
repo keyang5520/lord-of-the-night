@@ -101,11 +101,6 @@ var puppet_resist_until: float = -1.0
 var flash: float = 0.0
 
 
-## 짐승인가 (목격 대신 울음)
-func is_beast() -> bool:
-	return team == BattleUnit.Team.ENEMY and not data.humanoid and data.faction in ["beast", "werewolf"]
-
-
 func _init(p_data: UnitData, p_team: BattleUnit.Team) -> void:
 	super(p_data, p_team, 0)
 

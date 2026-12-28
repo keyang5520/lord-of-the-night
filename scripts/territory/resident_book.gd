@@ -801,8 +801,6 @@ func seat_best(b: Dictionary) -> bool:
 	return set_job(pool[0], kind, b.uid)
 
 
-
-
 # ── 칸 「+」 목록 (C-065) ─────────────────────────────
 
 ## 목록 정렬: 능률순 (기본) · 피로 낮은 순 · 이름순
@@ -1135,11 +1133,6 @@ func add_memory_text(p: Dictionary, key: String, text: String, value: int, days:
 			m.days = days
 			return
 	p.memories.append(_memory(key, text, value, days))
-
-
-func add_memory_all(key: String, value: Variant = null, days: int = -1) -> void:
-	for p in people:
-		add_memory(p, key, value, days)
 
 
 ## 이 영지민의 기분 이유 목록 [{text, value}] (상태창의 중심)
@@ -1479,16 +1472,6 @@ func home_center(p: Dictionary) -> Vector2:
 	return t.center_of(b) if not b.is_empty() else t.castle_center()
 
 
-## 일터 (앉은 칸 건물, 없으면 집)
-func work_center(p: Dictionary) -> Vector2:
-	var t: TerritoryLogic = _terr()
-	if p.work != 0:
-		var b: Dictionary = t.by_uid(p.work)
-		if not b.is_empty():
-			return t.center_of(b)
-	return home_center(p)
-
-
 ## 지금 하는 일 (상태창·지도)
 func activity(p: Dictionary) -> String:
 	if p.get("down", false):
@@ -1528,11 +1511,6 @@ func job_text(p: Dictionary) -> String:
 
 
 # ── 하루 ──────────────────────────────────────────────
-
-## 한 사람의 하루 식량 (대식가 ×1.5)
-func food_of(p: Dictionary) -> float:
-	return _rules().food_per_resident * (1.5 if has_trait(p, "glutton") else 1.0)
-
 
 ## 하루 식량 (대식가 ×1.5)
 func food_need() -> float:
@@ -1797,7 +1775,6 @@ func feed_ghouls(fed_count: int, report: Array[String]) -> void:
 		if g.hungry_days >= r.ghoul_rampage_days and _terr().count_on("ghoul_pen") == 0 and not g.get("rampage", false):  # 구울 우리가 있으면 안 날뜀 (C-011)
 			g.rampage = true  # 다음 날 낮 전투 사건 「날뛰는 구울」 (C-017): 영주가 가서 말려야 함
 			report.append("굶주린 구울 %s의 눈이 뒤집혔습니다. 내일 낮에 날뛸 겁니다." % g.name)
-
 
 
 # ── 저장 ──────────────────────────────────────────────
@@ -2069,19 +2046,6 @@ func night_sleep(bed: int) -> Dictionary:
 
 # ── 집 (residents.md 8장, C-020 · C-062) ──────────────
 
-## 집의 방마다 사는 어른 [[방 0 사람들], [방 1 …]] (id 순으로 방 정원만큼 채움. 대저택 = 방 2개 × 2명)
-func home_rooms(b: Dictionary) -> Array:
-	var data: BuildingData = TerritoryLogic.building_data(b.id)
-	var rooms: int = maxi(data.rooms, 1)
-	var per: int = maxi(_terr().home_beds(b) / rooms, 1)
-	var living: Array[Dictionary] = residents_of(b.uid)
-	living.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.id < c.id)
-	var list: Array = []
-	for i in rooms:
-		list.append(living.slice(i * per, (i + 1) * per))
-	return list
-
-
 ## 영지민 수 (감찰 · 화면 위 인구 · 세금)
 func population() -> int:
 	return people.size()
@@ -2095,22 +2059,6 @@ func average_satiety() -> int:
 	for p in people:
 		total += int(p.satiety)
 	return roundi(float(total) / people.size())
-
-
-## 가장 나쁜 3명 (화면 위 피로 · 포만감 툴팁): key "fatigue" 높은 순 · "satiety" 낮은 순 → "피로 92 · 한스 — 노숙 중"
-func worst_three(key: String) -> Array[String]:
-	var list: Array[Dictionary] = people.duplicate()
-	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ka: int = -int(a.fatigue) if key == "fatigue" else int(a.satiety)
-		var kb: int = -int(b.fatigue) if key == "fatigue" else int(b.satiety)
-		return ka < kb if ka != kb else a.id < b.id)
-	var lines: Array[String] = []
-	for p in list.slice(0, 3):
-		var note: String = activity(p)
-		if key == "fatigue" and sleeps_rough(p):
-			note = "집 없음 (노숙)"
-		lines.append("%s %d · %s — %s" % ["피로" if key == "fatigue" else "포만감", int(p.fatigue) if key == "fatigue" else int(p.satiety), p.name, note])
-	return lines
 
 
 ## 영지 피로도 평균 (screens.md ⑧-1)

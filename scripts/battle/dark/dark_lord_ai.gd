@@ -23,6 +23,8 @@ static func act(logic: DarkBattleLogic, policy: DarkTypes.Policy) -> bool:
 static func _careful(logic: DarkBattleLogic) -> bool:
 	if logic.gimmick != null and logic.gimmick.ai():  # 강한 몹의 장치부터 푼다 (C-260)
 		return true
+	if logic.menace != null and logic.menace.answer():  # 동료를 노리는 적부터 끊는다
+		return true
 	if _extras(logic):
 		return true
 	if _snatch_dark(logic):

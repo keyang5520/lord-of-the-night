@@ -106,7 +106,7 @@ func _logic(b: Array, rules: FieldRules, seed_value: int) -> BattleLogic:
 			party.append(unit_id)
 	for unit_id: String in party:
 		run.levels[unit_id] = LEVEL
-	var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), FieldLogic.Initiative.ENEMY_FIRST if b[2] else FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), EncounterData.Initiative.ENEMY_FIRST if b[2] else EncounterData.Initiative.PLAYER_FIRST)
 	if guest:
 		run.add_guest_ally(encounter, "h_bram")
 	_prologue(encounter, b)
@@ -180,7 +180,7 @@ func _report_chain(battles: Array, rules: FieldRules, idle: bool) -> bool:
 				run.add_hunter(2, "archer", "브람", "h_bram")
 				run.heal_party_floor_pct(NightMapLogic.BREATH_PCT)
 				lord_level += int(run.levels.get("lord", 1))
-			var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), FieldLogic.Initiative.ENEMY_FIRST if b[2] else FieldLogic.Initiative.PLAYER_FIRST)
+			var encounter: EncounterData = run.make_field_encounter(String(b[0]).split("|"), int(b[1]), EncounterData.Initiative.ENEMY_FIRST if b[2] else EncounterData.Initiative.PLAYER_FIRST)
 			encounter.lesson = "tutorial_%d" % int(b[5])
 			if (b[3] as Array).has("bram_guest"):
 				run.add_guest_ally(encounter, "h_bram")

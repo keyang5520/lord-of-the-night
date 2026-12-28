@@ -9,11 +9,7 @@ extends Resource
 ## 실시간 시계: 실제 1초에 흐르는 게임 분 (day-cycle.md 0장, R-09: 1초 = 1분, 서 있어도 흐름)
 @export var minutes_per_second: float = 1.0
 ## 한 칸 걸을 때마다 더 드는 시간 (분). 2026-12-04 걸음 수 시계는 없앰 → 0 (실시간 시계로)
-@export var minutes_per_tile: int = 0
 @export var minutes_battle: int = 30
-@export var minutes_instant_kill: int = 5
-@export var minutes_gather: int = 10
-@export var minutes_lost_person: int = 10
 ## 새벽 경고 (밤 시작부터 분): 04:00, 05:30
 @export var warn_minutes: int = 10 * 60
 @export var strong_warn_minutes: int = 11 * 60 + 30
@@ -28,31 +24,10 @@ extends Resource
 @export var dawn_loss_max: float = 0.6
 
 @export_group("적")
-## 수풀: N칸 걸을 때마다 조우 확률 (2026-12-04 순찰 적을 없애며 15% → 30%, 평균 약 13칸에 한 번)
-@export var brush_steps: int = 4
-@export var brush_chance: float = 0.3
-## 튜토리얼 밤 (act1-tutorial.md 1일 밤): 이 밤엔 수풀 무리가 파티 수보다 크지 않음 (혼자면 늑대 1, 볼크와 2). 0이면 끔
-@export var tutorial_night: int = 1
-## 약한 적 즉시 처치 (걷는 필드, 꺼 둠): 적 레벨이 파티 평균보다 N 이상 낮으면
-@export var instant_kill_level_gap: int = 5
 
 @export_group("영주 능력 (field-play.md 5장)")
-## (꺼 둔 걷는 필드) 기척 숨기기: N초 동안 수풀 조우 없음 (2026-12-04, 포켓몬 벌레 퇴치 스프레이 자리), 재사용 대기, 최대 HP N%
-@export var dark_walk_seconds: float = 5.0
-@export var dark_walk_cooldown: float = 30.0
-@export var dark_walk_hp_pct: int = 3
-## (꺼 둔 걷는 필드) 박쥐로 건너기: 밤 시간 +N분
-@export var bat_minutes: int = 10
-## 피 냄새: 반경 N칸의 숨은 물건·길 잃은 사람을 N초 동안 표시, 밤 시간 +N분
-@export var scent_radius: int = 15
-@export var scent_seconds: float = 60.0
-@export var scent_minutes: int = 5
-## 박쥐 탑 순간 이동 (field.md 2장)
-@export var tower_minutes: int = 30
 
 @export_group("밤 지도 (C-049, field-play.md)")
-## 걷는 필드 대신 밤 지도를 쓴다 (걷기 장면은 코드만 남김)
-@export var use_night_map: bool = true
 ## 핀으로 날아가는 연출 (초). C-049: 1.5초 고정
 @export var move_anim_seconds: float = 1.5
 ## 이 밤 지나온 길로 되돌아갈 때 칸마다 드는 시간 비율 (C-118: 30분 → 15분). [귀환] · 🌅 범위도 이 기준
@@ -117,6 +92,8 @@ extends Resource
 ## 가짜 뱀파이어 사냥 (C-057): 시체를 꾸미는 데 쓰는 밤 시간 (분)
 @export var fake_hunt_minutes: int = 60
 @export var traveler_chance: float = 0.5
+## 요나스 (LieThread): 밤 → 모닥불 자리. 4일 밤 나가는 길목에 꼭 있고, 못 만났으면 다음 밤 길목에
+@export var jonas_sites: Dictionary = {4: "w_t3", 5: "e_t1", 6: "w_t1"}
 ## 자리마다 자주 나오는 종류 (그 자리 목록의 첫 종류)에 주는 가중치 (나머지 1). C-004 임시
 @export var favored_weight: int = 4
 ## 지도 능력 비용 = 영지 피 (C-053 · C-118): 박쥐 정찰 · 그림자 걸음 · 피의 귀환 · 피 냄새. 횟수는 아래 *_uses
@@ -377,14 +354,10 @@ extends Resource
 @export var rage_retaliate: int = 60
 @export var rage_siege_held: int = 30
 ## 분노 내려가기: 하루 −5 (드워프 핀을 안 건드린 밤 −10) · 포위된 거점을 잃으면 −10 · 공물 금화 50 / 철 20 → −15 · 보복은 예고 이틀 뒤 밤
-@export var rage_decay: int = 5
-@export var rage_decay_quiet: int = 10
-@export var rage_outpost_lost: int = 10
 @export var rage_tribute: int = 15
 @export var rage_prisoner_return: int = 20
 @export var tribute_gold: int = 50
 @export var tribute_iron: int = 20
-@export var siege_delay_days: int = 2
 ## 보상: 상단 금화 80 · 판자 10 / 보급 창고 판자 20 · 철 10 · 고기 10 / 공방 철 10 + 설계도 / 호송대 영지민 2 또는 피 20 (의심 +3)
 @export var caravan_gold: int = 80
 @export var caravan_goods: int = 10
@@ -473,8 +446,6 @@ extends Resource
 ## 영주가 한 칸 움직이는 실제 시간 (초) — 화면용. 그동안 칸 사이를 미끄러지고, 도착하면 칸이 바뀜 (C-012).
 ## 대각선은 ×1.41 (거리 √2). 밤 시간은 칸마다 minutes_per_tile 그대로
 @export var player_step_seconds: float = 0.18
-## 카메라가 보이는 영주 자리를 따라가는 늦음 (초, C-012)
-@export var camera_follow_seconds: float = 0.1
 
 ## 드워프 호감 (C-099 8장, 분노와 따로, 값은 임시 C-004)
 @export var favor_start: int = 20
@@ -494,7 +465,6 @@ extends Resource
 @export var favor_loot: int = -30
 @export var favor_scout_caught: int = -10
 ## 호감 30: 드워프 교역 마을에서 강철 사기 (금화 / 개, 밤마다 상한)
-@export var favor_steel_at: int = 30
 @export var favor_steel_price: int = 8
 @export var favor_steel_max: int = 10
 ## 호감 60 · 100: ★5 감독 (드워프 갱도장 · 화덕장)

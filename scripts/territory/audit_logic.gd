@@ -297,6 +297,8 @@ func questions() -> Array[Dictionary]:
 		if list.size() == 2 and result.has("baron"):  # 새 이야기 (C-260): 셋째는 남작이 직접 물음. 답은 고르는 대로
 			ok = String(result.baron) in ["", "safe"]
 		list.append({"q": String(q.q), "answer": String(q.ok if ok else q.bad), "ok": ok})
+	if result.has("baron"):  # 새 이야기: 첫 물음은 남작이 첫날 밤 핑계를 (LieThread), 마늘 수프는 세바스가 조용히 비움
+		return [{"q": "", "answer": "", "ok": bool(result.get("alibi", true))}, list[0], list[2]] as Array[Dictionary]
 	return list
 
 
@@ -510,10 +512,15 @@ func castle_slip() -> String:
 ## 7일 식탁에서 남작의 질문에 답함 (C-260): "safe" · "odd" 모르는 척 (의심) · "bold" 되물음 (의심). 밤 점수를 다시 매김
 func answer_baron(answer: String, suspicion: int) -> void:
 	result["baron"] = answer
-	if String(result.get("night", "")) == "dine":
-		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
+	rescore_dine()
 	if suspicion > 0:
 		_terr().secret.add(suspicion, "남작의 질문")
+
+
+## 식탁의 대답이 바뀔 때마다 밤 점수를 다시 셈
+func rescore_dine() -> void:
+	if String(result.get("night", "")) == "dine":
+		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
 
 
 ## 4일 새벽 남작의 사자 (세바스 대화창): "polite" 정중히 돌려보냄 · "bold" 「병약한 영애」가 직접 나섬 (의심 +3 · 남작 일지). 대사 목록

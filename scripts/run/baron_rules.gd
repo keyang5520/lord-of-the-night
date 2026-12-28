@@ -61,6 +61,8 @@ extends Resource
 @export var finale_mult: Array = [[0.6, 0.72], [0.48, 0.64], [0.17, 0.53]]
 ## 2판에서 목격자를 놓치면 3판에 더 오는 적 · 서쪽 늑대와 거래했을 때의 원군
 @export var finale_extra: String = "road_patrol"
+## 남작군 깃발이 이만큼 걸어왔으면 [첫, 둘째] 전투에 finale_extra가 하나 더. 한 칸도 못 걸었으면 첫 전투에서 하나 빠짐
+@export var walk_extra: PackedInt32Array = PackedInt32Array([2, 4])
 @export var wolf_ally: String = "were_scout"
 ## 결전에 온 원군의 [HP, 공격력] 배율 (한 명이 결전을 다 이겨 주지 않게)
 @export var ally_mult: Array[float] = [0.4, 0.35]

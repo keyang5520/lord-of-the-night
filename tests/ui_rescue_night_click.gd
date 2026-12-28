@@ -88,7 +88,7 @@ func _run() -> void:
 		(run.cards.get_or_add("lord", []) as Array).append(id)
 		run._auto_equip("lord", id)
 	_check(run.lord_equipped().size() == 4, "되찾은 스킬까지 네 칸이 참 %s" % [run.lord_equipped()])
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _until(func() -> bool: return gs.night_map != null and current_scene != null)
 	var map: Control = current_scene
 	print("[밤 지도]")

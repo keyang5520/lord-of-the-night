@@ -105,7 +105,7 @@ func _run() -> void:
 	var view: Dictionary = scene.day_view_now()
 	await _esc()
 	await _press("PauseSave")
-	_check(FileAccess.file_exists(gs.MANUAL_PATH) and _find("PauseNote").text.begins_with("저장했어요"), "낮 저장 → 「%s」" % _find("PauseNote").text)
+	_check(FileAccess.file_exists(gs.manual_path) and _find("PauseNote").text.begins_with("저장했어요"), "낮 저장 → 「%s」" % _find("PauseNote").text)
 	await _shot("pause_saved")
 	var before: Dictionary = JSON.parse_string(_snapshot())
 	await _press("PauseSettings")
@@ -156,7 +156,7 @@ func _run() -> void:
 	_check(gs.run.territory.gold == gold or absi(gs.run.territory.gold - gold) < 30, "아침 정산이 두 번 안 됨 (금화 %d → %d)" % [gold, gs.run.territory.gold])
 
 	print("[나갈 때 저장 (C-242)]")
-	var manual_md5: String = FileAccess.get_md5(gs.MANUAL_PATH)
+	var manual_md5: String = FileAccess.get_md5(gs.manual_path)
 	scene._speed = 1
 	while scene._minute < 360 + 330:
 		scene._minute += 10
@@ -176,7 +176,7 @@ func _run() -> void:
 	await _press("ConfirmYes")
 	await _frames(4)
 	_check(current_scene.scene_file_path.ends_with("title.tscn"), "타이틀로 나감")
-	_check(FileAccess.get_md5(gs.MANUAL_PATH) == manual_md5, "「직접 저장」 파일은 안 바뀜")
+	_check(FileAccess.get_md5(gs.manual_path) == manual_md5, "「직접 저장」 파일은 안 바뀜")
 	await _press("TitleContinue")
 	await _frames(6)
 	scene = current_scene
@@ -196,14 +196,14 @@ func _run() -> void:
 	await _press("PauseButton")
 	_check(root.find_child("PausePanel", true, false) != null and _find("PauseWhen").text.contains("밤"), "[메뉴] → 일시정지 메뉴 (%s)" % (_find("PauseWhen").text if _find("PauseWhen") != null else ""))
 	await _press("PauseSave")
-	_check(FileAccess.file_exists(gs.SUSPEND_PATH), "밤 저장 = 지금 자리")
+	_check(FileAccess.file_exists(gs.suspend_path), "밤 저장 = 지금 자리")
 	await _shot("pause_night")
 	await _press("PauseLoad")
 	_check(_find("Load_auto") != null and _find("Load_auto").text.contains("밤 출발"), "자동 저장 줄: %s" % _find("Load_auto").text.replace("\n", " / "))
 	await _press("Load_manual")
 	await _press("ConfirmYes")
 	await _frames(6)
-	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and not FileAccess.file_exists(gs.SUSPEND_PATH) and gs.night_map == null, "밤에 낮 저장을 불러옴 → 영지, 밤 저장은 지움")
+	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and not FileAccess.file_exists(gs.suspend_path) and gs.night_map == null, "밤에 낮 저장을 불러옴 → 영지, 밤 저장은 지움")
 
 	print("[전투]")
 	gs.end_run()

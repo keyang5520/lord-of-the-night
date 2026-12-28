@@ -90,14 +90,6 @@ func pin_kinds(site_id: String) -> PackedStringArray:
 	return String(site(site_id).get("pins", "")).split("|", false)
 
 
-## 줄기 칸 → 구역 [id 뒷말, 이름]
-static func part_of(k: int) -> Array:
-	for p: Array in PARTS:
-		if k <= int(p[0]):
-			return [p[1], p[2]]
-	return [PARTS[-1][1], PARTS[-1][2]]
-
-
 ## 자리 사이 최소 간격 (지도 기준 0~1, C-147 · C-175): 가까이 · 둘레 보기에서 마커가 안 겹침 (C-175 지도 최소 약 0.0107, C-004)
 const MIN_SITE_GAP: float = 0.010
 

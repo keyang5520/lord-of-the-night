@@ -176,6 +176,8 @@ func scale_effect(key: String, fallback: Variant = null) -> Variant:
 
 
 func scale_name() -> String:
+	if _terr().realm_money:  # 새 이야기: 이름은 셋만 (안쪽 단계 · 효과는 그대로)
+		return "공포" if scale_stage() <= -2 else ("자애" if scale_stage() >= 2 else "보통")
 	return String(scale_data().get("name", "보통"))
 
 
@@ -184,6 +186,19 @@ func scale_next_text() -> String:
 	var t: TerritoryLogic = _terr()
 	var rows: Array[Dictionary] = t.rules.scale_stages
 	var parts: PackedStringArray = []
+	if t.realm_money:
+		var fear: int = 0
+		var love: int = 0
+		for row: Dictionary in rows:
+			if int(row.stage) == -1:
+				fear = int(row.min) - 1
+			elif int(row.stage) == 2:
+				love = int(row.min)
+		if t.rule_scale > fear:
+			parts.append("공포까지 %+d" % (fear - t.rule_scale))
+		if t.rule_scale < love:
+			parts.append("자애까지 %+d" % (love - t.rule_scale))
+		return " · ".join(parts)
 	for i in rows.size():
 		if int(rows[i].stage) != scale_stage():
 			continue
@@ -584,7 +599,7 @@ func daily(report: Array[String]) -> void:
 		report.append("영지민들 사이 소문: 「%s」" % line)
 
 
-## 새벽 소식 의심 내역: "의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 헌금 −10 · 하루 −5"
+## 새벽 소식 의심 내역: "의심 42 → 47 (소문) · 성장 +3 · 나그네 +10 · 헌금 −10 · 하루 −3"
 func ledger_line() -> String:
 	var t: TerritoryLogic = _terr()
 	var parts: PackedStringArray = []
@@ -794,7 +809,7 @@ func morning(lines: Array[String]) -> void:
 	var band_ev: BandEvents = t.band_events
 	band_ev.begin_day()
 	# 하루 0~1개 자리 (C-162): 2일 창문의 그림자 → 예고된 순회 수사 → 확률이 맞은 날 구간 사건 (후보가 있으면) → 옛 의심 사건
-	if t.first_days and t.day == r.secret_window_day:
+	if t.first_days and t.day == r.secret_window_day and not t.realm_money:  # 새 이야기는 LieThread가 토빈의 입으로
 		id = "window"
 	elif band_ev.forced(lines):
 		return

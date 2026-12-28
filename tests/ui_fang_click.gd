@@ -22,8 +22,8 @@ func _run() -> void:
 		await _realms(gs, run)
 		quit(1 if _failures > 0 else 0)
 		return
-	change_scene_to_file(gs.field_scene())
-	await _until(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
+	await _until(gs.NIGHT_MAP_SCENE)
 	for i in 600:  # 장 제목 → 지도가 길목으로 옮겨 감 → 세바스 한마디
 		if gs.guide_busy() and current_scene._tour_on:
 			break
@@ -73,7 +73,7 @@ func _run() -> void:
 	await _snap("6_result")
 	_check(_find("OathLines") != null, "이긴 뒤 브람과의 말")
 	_find("ResultOk").pressed.emit()
-	await _until(gs.field_scene())
+	await _until(gs.NIGHT_MAP_SCENE)
 	print("[옆길]")
 	for i in 600:  # 돌아가는 길: 새로 열린 옆길을 지도에서 가리킴 (C-269)
 		if gs.guide_busy() and current_scene._tour_on and current_scene._tour_marks.size() == 3:
@@ -110,8 +110,8 @@ func _realms(gs: Node, run: RunState) -> void:
 			run.opening.done.append(String(s.id))
 	run.reward_pending = false
 	gs.night_map = null
-	change_scene_to_file(gs.field_scene())
-	await _until(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
+	await _until(gs.NIGHT_MAP_SCENE)
 	var seen: Array[String] = []
 	for k in 4:
 		for i in 900:

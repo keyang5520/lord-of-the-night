@@ -10,15 +10,9 @@ extends Resource
 ## 「공공연한 비밀」이 된 날의 영지민 회의 · 그 뒤 일지 줄
 @export var open_secret_lines: PackedStringArray = []
 @export var open_secret_log: String = ""
-## 감찰관 이름과 장면 줄
-@export var inspector: String = ""
-@export var arrival_lines: PackedStringArray = []
 ## 질문 3개 [{check, q, ok, bad}] — check = 체크리스트 id. ✔면 ok, ✖면 bad 답만 고를 수 있음
 @export var questions: Array[Dictionary] = []
 ## 통과 · 6칸 전부 · 실패 · 저녁 식사 예 / 아니오 · 포탈 열림 줄
-@export var pass_line: String = ""
-@export var perfect_line: String = ""
-@export var fail_line: String = ""
 @export var dine_yes_line: String = ""
 @export var dine_no_line: String = ""
 @export var after_line: String = ""

@@ -39,11 +39,11 @@ blood_jar,피 항아리,항,1,1.3,,,,blood_cap:50,stone:10|brick:4,6,1,피 상�
 blood_altar,피의 제단,제,2,1.4,blood_jar,,,altar_level:1,beast_sinew:4|ledger_scrap:4,8,1,영주 각성 1단계까지,1,blood,1,2,1
 blood_jar_2,큰 피 항아리,큰,5,1.3,blood_jar,,,blood_cap:50,stone:15|brick:10,12,2,피 상한 +100,1,blood,0,5,1
 blood_altar_2,붉은 제단,붉,5,1.4,blood_altar,,,altar_level:1,gold:30|soul_ash:2|faded_scripture:4,12,2,영주 각성 2단계까지,1,blood,1,5,1
-ash_furnace,소각로,소,5,1.5,blood_jar,,,traveler_cut:3,ore_husk:3|brick:8,12,2,나그네 피 의심 +8 → +5,1,blood,2,5,1
-ash_furnace_2,깊은 소각로,깊,6,1.5,ash_furnace,,,traveler_cut:1,ore_husk:5|brick:12,13,2,나그네 피 의심 +5 → +4,1,blood,2,6,1
+ash_furnace,소각로,소,5,1.5,blood_jar,,,traveler_cut:3,ore_husk:3|brick:8,12,2,나그네 피 의심 +10 → +7,1,blood,2,5,1
+ash_furnace_2,깊은 소각로,깊,6,1.5,ash_furnace,,,traveler_cut:1,ore_husk:5|brick:12,13,2,나그네 피 의심 +7 → +6,1,blood,2,6,1
 blood_jar_3,피의 저수조,저,7,1.3,blood_jar_2,,,blood_cap:50,gold:40|brick:16|steel:4,14,2,피 상한 +150,1,blood,0,7,3
 blood_altar_3,밤의 제단,밤,7,1.4,blood_altar_2,,,altar_level:1,gold:60|moon_fang:1|votive_wax:2,16,2,영주 각성 3단계까지,1,blood,1,7,3
-ash_furnace_3,잿빛 화로,잿,7,1.5,ash_furnace_2,,,traveler_cut:1,gold:40|steel:3|soul_ash:2,14,2,나그네 피 의심 +4 → +3,1,blood,2,7,3
+ash_furnace_3,잿빛 화로,잿,7,1.5,ash_furnace_2,,,traveler_cut:1,gold:40|steel:3|soul_ash:2,14,2,나그네 피 의심 +6 → +5,1,blood,2,7,3
 temper,담금질,담,4,0.12,bellows,,smithy_enhance,,beast_sinew:4|ledger_scrap:4,10,1,장비 강화 +1 ~ +3 (C-280),1,material,1,4,1
 steel_forge,강철 단조,단,6,0.26,smelting,,steel_weapons,,gold:30|ore_husk:10,14,2,강철 무기 3종 (C-280),1,material,1,6,1
 rune_etch,속성 새김,새,7,0.26,steel_forge,,weapon_element,,gold:40|rune_stone:2|soul_ash:1,16,2,+3 무기에 화염 · 은 · 어둠 (C-280),1,material,1,7,1

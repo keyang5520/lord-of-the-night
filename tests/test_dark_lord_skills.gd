@@ -435,7 +435,7 @@ func _test_run_skills() -> void:
 	_check(run.place_lord_skill(fifth, 0) and run.lord_equipped()[0] == fifth and run.set_lord_equip(fifth, false) and not run.lord_equipped().has(fifth), "장착 화면의 바꿔 끼기 · 빼기가 그대로 됨")
 	run.set_lord_equip("dh_veil", true)
 	# 전투에 들고 나감
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var lord_data: UnitData = run.party_member(enc, enc.party.find(load("res://data/units/lord.tres")))
 	_check(_ids(lord_data.skills) == Array(run.lord_equipped()), "새 전투: 장착한 스킬을 칸 순서대로 들고 나감 (%s)" % ", ".join(PackedStringArray(_ids(lord_data.skills))))
@@ -484,7 +484,7 @@ func _test_migrate() -> void:
 	_check(RunState.new_lord_skill("blood_surge") == "dh_stroke" and RunState.new_lord_skill("blood_chain") == "dh_tether" and RunState.new_lord_skill("blood_mist") == "dh_mist" and RunState.new_lord_skill("blood_frenzy") == "dh_frenzy",
 			"나머지 대응: 혈액 역류 → 한 획 · 피의 사슬 → 그림자 올가미 · 핏빛 안개 → 밤안개 · 광란 → 붉은 밤")
 	# 옛 전투로 남은 종류 (서장 · 강한 몹 …)에는 옛 카드로
-	var old_enc: EncounterData = loaded.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var old_enc: EncounterData = loaded.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var old_lord: UnitData = loaded.party_member(old_enc, old_enc.party.find(load("res://data/units/lord.tres")))
 	var old_ids: Array = _ids(old_lord.skills)
 	_check(old_ids == ["drain_slash", "blood_armor", "charm_eye", "blood_stab"], "옛 전투 (dark_kind 없음)에 나갈 때: 장착한 새 스킬에 맞는 옛 카드 (%s)" % ", ".join(PackedStringArray(old_ids)))

@@ -125,7 +125,7 @@ func _run() -> void:
 	_check(_in("res://scenes/ui/title.tscn") and gs.dungeon == null, "타이틀로 · 던전 비움")
 	_check(gs.has_save() == had, "저장 파일은 그대로")
 	# 던전 도중 본편 저장을 불러오면 던전은 끝 (제 임시 파일만 쓰고 지움)
-	var path: String = "user://dungeon_test.json"
+	var path: String = gs.user_file("dungeon_test.json")
 	gs.start_new_run()
 	var data: Dictionary = gs.run.to_dict()
 	data["plan"] = gs.run.plan.resource_path

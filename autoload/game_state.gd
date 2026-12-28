@@ -4,12 +4,12 @@ extends Node
 ##
 ## 저장: 밤 출발 시 자동 저장 (day-cycle.md) → user://save.json. 웹의 localStorage 같은 곳으로,
 ## Windows에서는 %APPDATA%/Godot/app_userdata/<프로젝트 이름>/ 아래에 생긴다.
+## 테스트 (--script로 뜬 실행)는 user://test/<스크립트 이름>/ 아래에만 쓴다: 플레이 저장을 못 건드리게 (user_file())
 
 ## 새 게임 = 필드 런. 전투만 런(고정 전투 10개)은 빠른 확인용
 const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
 const RUN_PLAN: String = "res://data/run/stage1_run.tres"
-## 걷는 필드 (C-049로 꺼 둠, 코드만 남김) · 밤 지도 (C-049). 어느 쪽인지는 field_scene() — rules.tres의 use_night_map
-const FIELD_SCENE: String = "res://scenes/field/field.tscn"
+## 밤 지도 (C-049)
 const NIGHT_MAP_SCENE: String = "res://scenes/field/night_map.tscn"
 const FIELD_RULES: String = "res://data/field/rules.tres"
 const BATTLE_SCENE: String = "res://scenes/battle/dark_battle.tscn"
@@ -20,13 +20,16 @@ const DUSK_SCENE: String = "res://scenes/ui/dusk.tscn"
 const ENDING_SCENE: String = "res://scenes/ui/ending.tscn"
 ## 귀환 보상 화면 (C-055)
 const REWARD_SCENE: String = "res://scenes/ui/reward.tscn"
-const SAVE_PATH: String = "user://save.json"
+var save_path: String = user_file("save.json")
 ## 밤 지도: 핀 하나를 끝낼 때마다 중단 저장 (field-play.md 8장). 귀환하거나 쓰러지면 지움
-const SUSPEND_PATH: String = "user://suspend.json"
+var suspend_path: String = user_file("suspend.json")
 ## 귀환한 새벽 자동 저장의 사본: 밤에 영주가 쓰러지면 여기로 (마지막 새벽, C-049)
-const DAWN_PATH: String = "user://dawn.json"
+var dawn_path: String = user_file("dawn.json")
+## 그 하루 앞 새벽의 사본: 1막을 진 뒤 「앞선 새벽으로」 (엔딩 화면)
+var dawn_prev_path: String = user_file("dawn_prev.json")
 ## 메뉴 「저장하기」로 직접 저장한 것의 사본 (C-207): 자동 저장이 덮어쓰지 않음
-const MANUAL_PATH: String = "user://manual.json"
+var manual_path: String = user_file("manual.json")
+const TEST_DIR: String = "user://test/"
 
 ## 테스트 전투 메뉴에서 고른 전투 (런이 아닐 때). 전투 씬이 시작할 때 읽는다.
 var selected_encounter: EncounterData = null
@@ -35,8 +38,6 @@ var dungeon: DungeonRun = null
 const DUNGEON_SCENE: String = "res://scenes/dungeon/dungeon.tscn"
 ## 지금 하는 런. null이면 테스트 전투
 var run: RunState = null
-## 필드 모드: 지금 밤의 필드 (전투에 갔다 와도 그대로 이어짐)
-var field: FieldLogic = null
 ## 밤 지도 모드: 지금 밤 (전투에 갔다 와도 그대로 이어짐, C-049)
 var night_map: NightMapLogic = null
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
@@ -54,7 +55,7 @@ var battle_auto: bool = false
 ## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
 var test_auto: bool = false
 ## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
-const SETTINGS_PATH: String = "user://settings.cfg"
+var settings_path: String = user_file("settings.cfg")
 ## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
 var instant_no_ask: bool = false
 var fx_shake: bool = true
@@ -67,7 +68,32 @@ var bgm_on: bool = true
 var first_guide: FirstGuide
 
 
+## 사용자 파일의 경로. 게임은 user://이름, 테스트 · 도구 (--script · -s)는 user://test/<스크립트 이름>/이름
+static func user_file(file_name: String) -> String:
+	return _user_dir() + file_name
+
+
+static func _user_dir() -> String:
+	var args: PackedStringArray = OS.get_cmdline_args()
+	for i in args.size():
+		if args[i] in ["--script", "-s"]:
+			var who: String = args[i + 1].get_file().get_basename() if i + 1 < args.size() else ""
+			return TEST_DIR + (who if who != "" else "script") + "/"
+	return "user://"
+
+
+## 테스트 실행이면 제 폴더를 만들고 지난 실행의 파일을 비움 (늘 같은 상태에서 시작)
+func _prepare_test_dir() -> void:
+	var dir: String = _user_dir()
+	if not dir.begins_with(TEST_DIR):
+		return
+	DirAccess.make_dir_recursive_absolute(dir)
+	for file_name: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir + file_name)
+
+
 func _ready() -> void:
+	_prepare_test_dir()
 	_set_fallback_fonts()
 	first_guide = FirstGuide.new()
 	first_guide.state = self
@@ -88,7 +114,7 @@ func _set_fallback_fonts() -> void:
 ## 전투 설정 불러오기 · 저장 (C-124 연출)
 func load_settings() -> void:
 	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) != OK:
+	if cfg.load(settings_path) != OK:
 		return
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
 	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
@@ -99,13 +125,13 @@ func load_settings() -> void:
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
-	cfg.load(SETTINGS_PATH)
+	cfg.load(settings_path)
 	cfg.set_value("battle", "shake", fx_shake)
 	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "bgm", bgm_on)
-	cfg.save(SETTINGS_PATH)
+	cfg.save(settings_path)
 
 
 # ── 처음 하는 일 안내 (C-061, screens.md ⑧-2) ──────────
@@ -166,7 +192,6 @@ func start_oath_trial() -> void:
 	run.start()
 	OathTrial.to_first_night(run)
 	selected_encounter = null
-	field = null
 	night_map = null
 	field_encounter = null
 	territory_battle = false
@@ -184,10 +209,9 @@ func start_new_run(plan_path: String = FIELD_PLAN, story: bool = false) -> void:
 	if story and run.territory != null:
 		run.territory.wood = run.territory.rules.oath_start_wood
 	selected_encounter = null
-	field = null
 	night_map = null
 	field_encounter = null
-	for path: String in [SUSPEND_PATH, DAWN_PATH, MANUAL_PATH]:
+	for path: String in [suspend_path, dawn_path, dawn_prev_path, manual_path]:
 		_remove_save(path)
 	save_run()
 
@@ -198,12 +222,6 @@ func start_test_run(path: String) -> Array[String]:
 	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(path))
 	save_run()
 	return warn
-
-
-## 밤 화면: 밤 지도 (C-049) 또는 꺼 둔 걷는 필드
-func field_scene() -> String:
-	var rules: FieldRules = load(FIELD_RULES)
-	return NIGHT_MAP_SCENE if rules.use_night_map else FIELD_SCENE
 
 
 ## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
@@ -220,7 +238,7 @@ func run_scene() -> String:
 		field_encounter = run.hunters_encounter()
 		hunters_battle = true
 		return BATTLE_SCENE
-	return field_scene() if run != null and run.is_field() else BATTLE_SCENE
+	return NIGHT_MAP_SCENE if run != null and run.is_field() else BATTLE_SCENE
 
 
 # ── 저장 파일 (C-224) ─────────────────────────────────
@@ -288,12 +306,12 @@ func _remove_save(path: String) -> void:
 
 ## 「이어하기」가 읽을 저장: 밤 중단 저장 → 자동 저장 → (둘 다 못 열면) 마지막 새벽 · 직접 저장 중 나중 것. 없으면 ""
 func _continue_path() -> String:
-	for path: String in [SUSPEND_PATH, SAVE_PATH]:
+	for path: String in [suspend_path, save_path]:
 		if _readable_save(path) != "":
 			return path
 	var best: String = ""
 	var best_time: int = -1
-	for path: String in [DAWN_PATH, MANUAL_PATH]:
+	for path: String in [dawn_path, manual_path]:
 		var real: String = _readable_save(path)
 		if real != "" and FileAccess.get_modified_time(real) > best_time:
 			best = path
@@ -314,7 +332,6 @@ func load_run(path: String = "") -> bool:
 	run = RunState.from_dict(load(String(parsed.get("plan", RUN_PLAN))), parsed)
 	run.rng.randomize()
 	selected_encounter = null
-	field = null
 	night_map = null
 	field_encounter = null
 	field_region_chosen = false
@@ -326,7 +343,7 @@ func load_run(path: String = "") -> bool:
 		night_map.witch = run.witch
 		night_map.rng.randomize()
 		field_region_chosen = true
-	if path == SUSPEND_PATH:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함
+	if path == suspend_path:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함
 		clear_suspend()
 	saved_mark = progress_mark()  # 불러온 그대로면 「저장 안 한 진행」 없음
 	return true
@@ -338,8 +355,8 @@ func load_last_dawn() -> bool:
 		start_oath_trial()
 		return true
 	clear_suspend()
-	var dawn: bool = _readable_save(DAWN_PATH) != "" and _saved_day(DAWN_PATH) <= _saved_day(SAVE_PATH)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
-	return load_run(DAWN_PATH if dawn else SAVE_PATH) or load_run()
+	var dawn: bool = _readable_save(dawn_path) != "" and _saved_day(dawn_path) <= _saved_day(save_path)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
+	return load_run(dawn_path if dawn else save_path) or load_run()
 
 
 ## 핀 하나를 끝낼 때마다 (field-play.md 8장): 런 + 지금 밤 지도
@@ -349,18 +366,55 @@ func save_suspend() -> bool:
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
 	data["night_map"] = night_map.to_dict()
-	return _write_save(SUSPEND_PATH, JSON.stringify(data, "\t"))
+	return _write_save(suspend_path, JSON.stringify(data, "\t"))
 
 
 func clear_suspend() -> void:
-	_remove_save(SUSPEND_PATH)
+	_remove_save(suspend_path)
 
 
 ## 귀환한 새벽 자동 저장 (field.md 6장) + 사본 (밤에 쓰러지면 여기로)
+## 1막을 진 판이면 새벽 사본은 그대로 둠: 거기로 되돌아가야 함
 func save_dawn() -> void:
-	if save_run():
-		clear_suspend()
-		_write_save(DAWN_PATH, FileAccess.get_file_as_string(SAVE_PATH))
+	if not save_run():
+		return
+	clear_suspend()
+	if run.act_over != "":
+		return
+	_keep_dawn_prev()
+	_write_save(dawn_path, FileAccess.get_file_as_string(save_path))
+
+
+## 새 새벽을 쓰기 직전: 하루라도 이른 새벽이면 「앞선 새벽」으로 남김. 옛 저장을 불러와 날이 되돌아갔으면 앞날의 사본은 지움
+func _keep_dawn_prev() -> void:
+	var day: int = _saved_day(save_path)
+	var last: int = _saved_day(dawn_path)
+	if last > 0 and last < day:
+		_write_save(dawn_prev_path, FileAccess.get_file_as_string(_readable_save(dawn_path)))
+	elif _saved_day(dawn_prev_path) >= day:
+		_remove_save(dawn_prev_path)
+
+
+## 1막을 진 뒤 되돌아갈 수 있는 새벽들 (이른 날부터). {path, day}
+func rewind_dawns() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	var over_day: int = _saved_day(save_path)
+	for path: String in [dawn_prev_path, dawn_path]:
+		var day: int = _saved_day(path)
+		if day <= 0 or day > over_day or String(_parse_save(_readable_save(path)).get("act_over", "")) != "":  # 진 채로 덮인 옛 사본 · 다른 시간의 새벽은 뺌
+			continue
+		if list.is_empty() or int(list[-1].day) < day:
+			list.append({"path": path, "day": day})
+	return list
+
+
+## 그 새벽으로 되돌아가 거기서부터 다시 (자동 저장 · 마지막 새벽도 그날로). 직접 저장은 그대로
+func rewind_to(path: String) -> bool:
+	if not load_run(path):
+		return false
+	clear_suspend()
+	save_dawn()
+	return true
 
 
 ## 해 질 녘 출발: 지역을 정하고 자동 저장 → 밤 (해 질 녘 준비 「출발」 · 영지 포탈 「예」 공통, screens.md ①⑱)
@@ -370,7 +424,7 @@ func depart_to_field(region_id: String) -> void:
 	night_map = null
 	clear_suspend()
 	save_run()
-	get_tree().change_scene_to_file(field_scene())
+	get_tree().change_scene_to_file(NIGHT_MAP_SCENE)
 
 ## 밤 출발 시 자동 저장. 이 밤에 지면 여기로 돌아온다 (영주 사망 = 마지막 저장으로)
 func save_run() -> bool:
@@ -378,7 +432,7 @@ func save_run() -> bool:
 		return false
 	var data: Dictionary = run.to_dict()
 	data["plan"] = run.plan.resource_path
-	if not _write_save(SAVE_PATH, JSON.stringify(data, "\t")):
+	if not _write_save(save_path, JSON.stringify(data, "\t")):
 		return false
 	saved_mark = progress_mark()
 	saved_clock = Time.get_time_string_from_system().left(5)
@@ -392,7 +446,7 @@ func save_manual() -> bool:
 		run.day_view = scene.day_view_now()
 	if not save_run():
 		return false
-	return _write_save(MANUAL_PATH, FileAccess.get_file_as_string(SAVE_PATH))
+	return _write_save(manual_path, FileAccess.get_file_as_string(save_path))
 
 
 ## 지금 화면이 낮 영지면 그 화면 (C-242), 아니면 null
@@ -425,7 +479,7 @@ func _notification(what: int) -> void:
 func save_slots() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	var seen: Array[String] = []
-	for entry: Array in [["manual", MANUAL_PATH, "직접 저장"], ["dawn", DAWN_PATH, "마지막 새벽"], ["auto", SAVE_PATH, "자동 저장"]]:
+	for entry: Array in [["manual", manual_path, "직접 저장"], ["dawn", dawn_path, "마지막 새벽"], ["auto", save_path, "자동 저장"]]:
 		var path: String = entry[1]
 		var real: String = _readable_save(path)
 		if real == "" or seen.has(FileAccess.get_md5(real)):
@@ -444,15 +498,16 @@ func continue_info() -> String:
 	var path: String = _continue_path()
 	if path == "":
 		return ""
-	var night: bool = path == SUSPEND_PATH
+	var night: bool = path == suspend_path
 	var data: Dictionary = _parse_save(_readable_save(path))
 	var t: Dictionary = data.get("territory", {})
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
 	var out: bool = night or bool(data.get("reward_pending", false)) or (not bool(data.get("prologue", false)) and not bool(data.get("night_done", false)))  # 밤에 나가면 영지는 이미 다음 날이라 밤 날짜로 (출발 자동 저장도, _slot_when과 같은 조건)
 	var text: String = "제 %d일차%s" % [int(data.get("night_index", 0)) + 1 if out else int(t.get("day", 1)), " 밤" if out else ""]
-	if String(data.get("act_over", "")).begins_with("won"):  # 결전을 이긴 저장 (C-224)
-		text = "1막 완료"
+	var over: String = String(data.get("act_over", ""))
+	if over != "":  # 1막이 끝난 저장 (C-224): 이긴 판 · 진 판 (엔딩에서 새벽을 고름)
+		text = "1막 완료" if over.begins_with("won") else "제 %d일차 · 무너진 밤" % int(t.get("day", 1))
 	var land: String = _saved_place(t)
 	return text if land == "" else "%s · %s" % [text, land]
 
@@ -510,24 +565,22 @@ func unsaved_progress() -> bool:
 
 
 func has_save() -> bool:
-	return FileAccess.file_exists(SAVE_PATH) or _continue_path() != ""
+	return FileAccess.file_exists(save_path) or _continue_path() != ""
 
 
 func delete_save() -> void:
-	for path: String in [SAVE_PATH, MANUAL_PATH]:
+	for path: String in [save_path, manual_path, dawn_prev_path]:
 		_remove_save(path)
 
 
-## 마지막 새벽 사본을 지움 (진 판의 엔딩: 1막 처음부터)
 func delete_dawn() -> void:
-	_remove_save(DAWN_PATH)
+	_remove_save(dawn_path)
 
 
 func end_run() -> void:
 	dungeon = null
 	trial = false
 	run = null
-	field = null
 	night_map = null
 	field_encounter = null
 

@@ -213,7 +213,7 @@ func _test_story_flow() -> void:
 	var bram: String = _join(run, "h_bram")
 	_check(int(run.hunter(brann).star) == 1 and int(run.hunter(bram).star) == 2, "브란 ★1 · 브람 ★2로 합류")
 	# 실제 전투 기록으로 세는지
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 3) as DarkBattleLogic
 	run.record_battle(logic, enc)
@@ -326,7 +326,7 @@ func _test_star3() -> void:
 	var again: RunState = RunState.from_dict(loaded.plan, loaded.to_dict())
 	var sera3: Dictionary = again.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) == "h_sera")[0]
 	_check(int(sera3.star) == 3 and String(sera3.get("branch", "")) == "b" and Units.of(String(sera3.id)).talent_branch == "b" and again.stories.status("st_sera") == StoryQuests.DONE, "저장 왕복: ★3 · 갈래가 남음")
-	var enc: EncounterData = again.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = again.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic := DarkBattleLogic.from_encounter(enc, again)
 	var unit: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.talent == "torch_shot")[0]
@@ -367,7 +367,7 @@ func _test_all_stories() -> void:
 		_check(opened and prepped and pins.size() == 1 and chose and int(run.hunter(hid).star) == story.to_star and (not story.has_choice() or String(run.hunter(hid).get("branch", "")) == "a"),
 				"%s 「%s」: 열림 %s · 준비 %s · 자리 %d · 선택 %s → ★%d" % [story.hunter, story.title, opened, prepped, pins.size(), chose, int(run.hunter(hid).star)])
 		# 전투가 그 무대 · 그 적으로 열리고 끝까지 돎
-		var enc: EncounterData = run.night_encounter({"enemies": Array(story.enemies), "enemy_level": 6, "initiative": FieldLogic.Initiative.PLAYER_FIRST, "dark_kind": "night", "dark_stage": story.stage})
+		var enc: EncounterData = run.night_encounter({"enemies": Array(story.enemies), "enemy_level": 6, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": "night", "dark_stage": story.stage})
 		var logic := DarkBattleLogic.from_encounter(enc, run)
 		logic.rng.seed = 1
 		logic.ai_policy = DarkTypes.Policy.CAREFUL
@@ -705,7 +705,7 @@ func _test_misc() -> void:
 	_build(run, "hunters_guild", 1)
 	var bram: String = _join(run, "h_bram")
 	run.territory.stage = 1
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic := DarkBattleLogic.from_encounter(enc, run)
 	logic.start()
@@ -726,7 +726,7 @@ func _test_misc() -> void:
 	_build(run2, "hunters_guild", 1)
 	var bram2: String = _join(run2, "h_bram")
 	run2.territory.stage = 2
-	var enc2: EncounterData = run2.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc2: EncounterData = run2.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc2.dark_kind = "night"
 	var logic2 := DarkBattleLogic.from_encounter(enc2, run2)
 	logic2.start()

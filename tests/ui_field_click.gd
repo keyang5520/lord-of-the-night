@@ -149,7 +149,7 @@ func _run() -> void:
 	gs.run.prologue = false
 	gs.run.recruit("blacksmith")
 	gs.run.recruit("cook")
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
 	print("[밤 지도 화면 · 1일 첫 밤]")
@@ -253,7 +253,7 @@ func _run() -> void:
 	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	gs.field_encounter = null
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	scene = current_scene
 	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
@@ -269,7 +269,7 @@ func _run() -> void:
 	# 중단 저장에서 이어하기
 	gs.save_suspend()
 	_check(gs.load_run() and gs.night_map != null and gs.night_map.site == "w_t1" and gs.run_scene() == gs.NIGHT_MAP_SCENE, "이어하기: 중단 저장의 그 자리에서")
-	_check(not FileAccess.file_exists(gs.SUSPEND_PATH), "불러오면 중단 저장은 지워짐 (전투 되돌리기 방지)")
+	_check(not FileAccess.file_exists(gs.suspend_path), "불러오면 중단 저장은 지워짐 (전투 되돌리기 방지)")
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
 	scene = current_scene
@@ -305,8 +305,8 @@ func _run() -> void:
 	await create_timer(1.8).timeout
 	await create_timer(1.2).timeout
 	await _frames(5)
-	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.SUSPEND_PATH),
-		"귀환 → 보상 화면, 중단 저장 지움 (%s · 밤 지도 %s · 중단 저장 %s)" % [current_scene.scene_file_path, gs.night_map != null, FileAccess.file_exists(gs.SUSPEND_PATH)])
+	_check(current_scene.scene_file_path == "res://scenes/ui/reward.tscn" and gs.night_map == null and not FileAccess.file_exists(gs.suspend_path),
+		"귀환 → 보상 화면, 중단 저장 지움 (%s · 밤 지도 %s · 중단 저장 %s)" % [current_scene.scene_file_path, gs.night_map != null, FileAccess.file_exists(gs.suspend_path)])
 	# 전리품 카드 (C-115 · C-267): 뒷면으로 깔렸다가 저절로 뒤집힘 (누를 것 없음)
 	await create_timer(1.2).timeout
 	var fronts: Array[Node] = current_scene.find_children("Spoil_*", "Button", true, false)
@@ -350,7 +350,7 @@ func _instant_part(gs: Node) -> void:
 	gs.run.prologue = false
 	gs.run.night_index = 5
 	gs.night_map = null
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
 	var night: NightMapLogic = gs.night_map
@@ -404,7 +404,7 @@ func _auto_part(gs: Node) -> void:
 	gs.run.prologue = false
 	gs.run.night_index = 5
 	gs.night_map = null
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
 	var night: NightMapLogic = gs.night_map

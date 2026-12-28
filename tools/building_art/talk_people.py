@@ -323,9 +323,78 @@ def cart(face):
     p.px({(4, y) for y in range(33, 44)} | {(11, y) for y in range(33, 44)}, K); p.part(box(3, 31, 12, 32), HD); p.part(box(3, 44, 12, 44), HD)
     return p.im
 
+BROWN = ('b0744c', '7a4634', '482634')
+def ears(p, sk):
+    for s in (0, 1):
+        ear = ell(10, 27, 14, 33); p.part(mir(ear) if s else ear, (sk[0], sk[0], sk[1]), right=1)
+def tobin():
+    """폐가를 고치던 토빈 (40대): 헝클어진 갈색 머리 · 짧은 수염 · 가죽 앞치마 · 허리춤의 망치"""
+    p = Pic(); dx = 1; sk = SKIN
+    neck(p, sk); coat(p, ('8fb07a', '55764e', '304a38'))
+    ap = poly((18, 48), (37, 48), (39, 59), (16, 59)); p.part(ap, ('c08a5c', '8a5838', '5a3428'), hi=box(19, 49, 30, 49))
+    p.px({(x, 54) for x in range(22, 34, 2)}, '5a3428')
+    ears(p, sk); head(p, sk, dx, 42); cheeks(p, sk, dx)
+    beard = poly((14, 33), (17, 36), (23, 35), (28, 37), (33, 35), (39, 36), (42, 33), (40, 40), (35, 45), (21, 45), (16, 40)); p.part(beard, BROWN, hi=box(18, 38, 24, 38))
+    eyes(p, 'open', dx); brows(p, 'sad', dx, BROWN[2], 25); p.art(26, 39, '.KKKK.\nK....K', r=K)
+    hr = poly((11, 28), (9, 20), (12, 12), (9, 9), (17, 8), (20, 3), (27, 7), (34, 3), (37, 8), (45, 9), (43, 14), (47, 21), (44, 28), (41, 22), (37, 18), (33, 22), (29, 17), (24, 22), (20, 18), (15, 23))
+    p.part(hr, BROWN, hi={(x, y) for x, y in hr if 11 <= y - abs(x - 25) // 5 <= 13 and 15 <= x <= 32 and x % 6})
+    p.part(box(41, 44, 43, 59), ('d89a60', 'b0744c', '7a4634'), right=1); p.part(box(37, 39, 48, 44), ('b8b2c8', '7d7692', '4a4460'), hi=box(37, 39, 46, 39)); fist(p, 39, 51, sk, 7, 5)
+    return p.im
+def finch():
+    """세금 징수관 핀치: 둥근 안경 · 가르마 · 남색 조끼 · 장부"""
+    p = Pic(); dx = 1; sk = SKIN; H = ('e8c078', 'b5833d', '7a5228')
+    neck(p, sk); coat(p, ('6f7aa8', '3c4670', '262c4c'), -1)
+    p.part(poly((22, 44), (33, 44), (30, 54), (25, 54)), ('fff4dc', 'fff4dc', 'cdb7b8')); p.part(poly((26, 47), (29, 47), (30, 53), (27, 57), (25, 53)), WINE, right=1)
+    ears(p, sk); head(p, sk, dx); cheeks(p, sk, dx); eyes(p, 'open', dx); mouth(p, 'small', dx, 38)
+    hr = poly((11, 29), (9, 20), (12, 11), (20, 6), (32, 5), (41, 9), (46, 17), (45, 28), (42, 25), (40, 18), (30, 17), (20, 12), (17, 19), (14, 24))
+    p.part(hr, H, hi={(x, y) for x, y in hr if y in (10, 11) and 23 < x < 36}); brows(p, 'up', dx, H[2], 25)
+    for x in (17 + dx, 33 + dx):
+        p.px(box(x - 1, 26, x + 6, 26) | box(x - 1, 35, x + 6, 35) | {(x - 2, y) for y in range(27, 35)} | {(x + 7, y) for y in range(27, 35)}, 'ffd75e'); p.px([(x + 5, 28), (x + 4, 27)], 'ffffff')
+    p.px(box(26, 29, 30, 29), 'ffd75e')
+    p.part(box(15, 51, 34, 59), ('d0608a', '94305c', '5e1c44'), hi=box(15, 51, 34, 51)); p.part(box(20, 54, 29, 56), ('fff4dc', 'fff4dc', 'cdb7b8')); fist(p, 11, 53, sk, 6, 5); fist(p, 33, 53, sk, 6, 5)
+    p.part(poly((44, 28), (49, 20), (51, 22), (46, 31)), ('ffffff', 'eceaf4', 'b8b2c8'), right=1)
+    return p.im
+def martha():
+    """요리사 마르타: 높은 흰 모자 · 붉은 머리 · 앞치마 · 국자"""
+    p = Pic(); dx = 1; sk = SKIN; H = ('e87a4a', 'b04a32', '702a2a'); WH = ('ffffff', 'f2ece2', 'c4b8c4')
+    for s in (0, 1): m = ell(5, 24, 16, 42); p.part(mir(m) if s else m, H, hi={(8, y) for y in range(28, 36)})
+    neck(p, sk); coat(p, ('d0606a', '9c3a48', '5e2034'), 1)
+    p.part(poly((19, 47), (36, 47), (39, 59), (16, 59)), WH); p.part(poly((21, 44), (34, 44), (28, 50)), WH)
+    head(p, sk, dx, 43); cheeks(p, sk, dx, 1); eyes(p, 'happy', dx); brows(p, 'up', dx, H[2], 26); mouth(p, 'laugh', dx, 36)
+    p.part(poly((12, 27), (11, 20), (28, 16), (44, 20), (43, 27), (39, 21), (29, 19), (17, 22)), H, hi=box(16, 19, 24, 20))
+    p.part(ell(9, 1, 26, 15) | ell(18, 0, 37, 15) | ell(29, 1, 46, 15) | box(14, 9, 41, 18), WH, hi=ell(13, 3, 22, 9)); p.part(box(13, 16, 42, 20), WH, line=False)
+    p.px({(20, y) for y in range(8, 15)} | {(28, y) for y in range(7, 15)} | {(36, y) for y in range(8, 15)}, WH[2])
+    p.part(box(8, 34, 9, 55), ('d8d2e4', '8a84a0', '5a546e'), right=1); p.part(ell(4, 27, 13, 35), ('d8d2e4', '8a84a0', '5a546e'), hi=box(6, 29, 8, 30)); fist(p, 6, 49, sk, 7, 5)
+    return p.im
+def baron(face=''):
+    """케일 남작: 잿빛 긴 머리 · 금 머리띠 · 다듬은 수염 · 한쪽만 올라간 눈썹 · 털 망토 · 어깨 갑옷. 웃는 표정이 없음"""
+    p = Pic(); dx = 1; sk = ('f0bc92', 'b87a68', 'd88a78'); H = ('c9c6cc', '8b8893', '53505f'); ST = ('8d92b4', '4a4d6c', '282a42'); FUR = ('c8b898', '8d7c66', '54483e')
+    p.part(poly((14, 12), (41, 12), (46, 24), (47, 40), (50, 52), (5, 52), (8, 40), (9, 24)), H, right=3, hi={(x, y) for x, y in box(11, 34, 11, 48) | box(44, 36, 44, 46)})
+    neck(p, sk); coat(p, ST, 3)
+    p.px({(28, y) for y in range(52, 60)}, GOLD[1]); p.px(box(20, 56, 35, 56), GOLD[2])
+    for s in (0, 1):
+        q = ell(2, 45, 18, 60); p.part(mir(q) if s else q, ST, hi={(x, y) for x, y in q if (x, y - 1) not in q and 5 < x < 14} if not s else None)
+        b = {(x, y) for x, y in q if y in (51, 55)}; p.px(mir(b) if s else b, GOLD[1])
+    fur = poly((13, 46), (18, 42), (37, 42), (42, 46), (44, 51), (39, 49), (36, 54), (33, 49), (28, 53), (24, 49), (20, 54), (17, 49), (11, 51)); p.part(fur, FUR, right=1, hi={(x, y) for x, y in fur if (x * 2 + y) % 7 == 0})
+    ears(p, sk); head(p, sk, dx, 42)
+    p.px({(17 + dx, 34), (18 + dx, 35), (38 + dx, 34), (37 + dx, 35)}, sk[1])          # 팬 볼
+    eyes(p, 'half', dx, '5a7a9c', dark='33506e')
+    p.px(box(16, 27, 21, 28), H[2]); p.px([(22, 29), (15, 26)], H[2]); p.px(box(34, 25, 39, 26), H[2]); p.px([(33, 27), (40, 27)], H[2])   # 한쪽 눈썹만 올림
+    p.px([(28, 33), (28, 34), (29, 34)], sk[1])
+    p.part(poly((19, 38), (24, 36), (28, 37), (33, 36), (38, 38), (36, 40), (28, 39), (21, 40)), H, right=1); p.px(box(25, 41, 31, 41), K)
+    p.part(poly((23, 43), (34, 43), (32, 49), (28, 52), (25, 49)), H, right=1, hi={(26, y) for y in range(44, 49)})
+    hr = poly((11, 34), (9, 20), (13, 9), (20, 4), (35, 4), (42, 9), (47, 20), (45, 34), (43, 38), (41, 28), (40, 21), (34, 15), (28, 13), (21, 15), (16, 21), (15, 28), (13, 38))
+    p.part(hr, H, right=2, hi={(x, y) for x, y in hr if 8 <= y - abs(x - 25) // 4 <= 9 and 16 <= x <= 34 and x % 6})
+    for a in (((23, 6), (21, 9), (19, 13), (17, 17)), ((33, 6), (36, 9), (38, 13), (40, 17)), ((12, 24), (12, 27), (12, 30))): p.px(a, H[2])
+    band = {(x, 17 + abs(x - 28) // 6) for x in range(11, 46)} | {(x, 18 + abs(x - 28) // 6) for x in range(11, 46)}; p.part(band, GOLD, right=0); p.part(box(26, 16, 29, 20), ('9fe0d8', '3f9c98', '1f5a60'), right=1)
+    return p.im
+
 ALL = {**{'mirabel_' + f: (lambda f=f: mirabel(f)) for f in ('pout', 'angry', 'laugh', 'troubled', 'flustered', 'smug', 'cough', 'yawn')},
        **{('sebas_' + f).rstrip('_'): (lambda f=f: sebas(f)) for f in ('', 'smile', 'stern', 'surprised', 'sigh', 'worried')}, 'otto': otto, 'luka': luka,
-       'merchant': lambda: merchant(''), 'merchant_happy': lambda: merchant('happy'), 'merchant_sorry': lambda: merchant('sorry'), 'cart': lambda: cart(''), 'cart_happy': lambda: cart('happy')}
+       'merchant': lambda: merchant(''), 'merchant_happy': lambda: merchant('happy'), 'merchant_sorry': lambda: merchant('sorry'), 'cart': lambda: cart(''), 'cart_happy': lambda: cart('happy'),
+       'tobin': tobin, 'finch': finch, 'martha': martha, 'baron': baron}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
-    for n, f in ALL.items(): f().resize((W * 6, H * 6), Image.NEAREST).save(f'{out}/{n}.png')   # 한 칸 = 6픽셀 (화면 높이 360)
+    only = sys.argv[2:]   # 이름을 주면 그것만
+    for n, f in ALL.items():
+        if not only or n in only: f().resize((W * 6, H * 6), Image.NEAREST).save(f'{out}/{n}.png')   # 한 칸 = 6픽셀 (화면 높이 360)

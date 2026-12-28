@@ -2,14 +2,15 @@ class_name BaronAuditScene
 extends AuditScene
 ## 새 이야기의 7일 저녁 (C-260 2장): 감찰관의 마차 뒤로 케일 남작이 꺼지지 않는 등불을 들고 옴.
 ## 신분 확인 · 장부 · 마을은 AuditScene 그대로. 밤에는 식탁에서 속인다 / 남작의 마차를 뒤진다 / 일찍 잔다. 셋 다 8일로 이어짐.
-## 남긴 깃발 (field_flags): audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 남작에게 되물음
+## 식탁의 첫 물음은 1일 저녁에 고른 핑계 (LieThread). 미라벨은 자기 집 등불을 보자마자 알아보지만 말하지 못함.
+## 남긴 깃발 (field_flags): audit7:alibi vouched · kept · broken · audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 남작에게 되물음
 
-const DIARY: String = "미라벨의 일기: 「저 등불을 어디서 봤지.」"
+const DIARY: String = "미라벨의 일기: 「우리 집 등이 우리 집에 왔다. 남의 손에 들려서. 나는 따뜻해 보인다고 말해 주었다.」"
 ## 마차에서 뒤질 곳: 깃발 · 본 것
 const CART: Array[Dictionary] = [
 	{"id": "orders", "find": "접힌 명령서 한 장. 「8일 밤, 잿불령 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
 	{"id": "powder", "find": "판자 틈에 검은 가루. 화약입니다. 큰길 쪽 진흙도 묻어 있습니다.", "gain": "세바스가 그 길목에 덫을 놓아 두겠답니다. (8일 밤 덫 2개)"},
-	{"id": "lamp", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "붉은달. 우리 집 문장입니다."},
+	{"id": "lamp", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "지운다고 남의 것이 되지는 않습니다. 이제 증거가 있습니다."},
 ]
 
 
@@ -59,6 +60,8 @@ func _baron_comes() -> Array:
 		_say("", "바람이 붑니다. 남작이 든 등불은 흔들리지 않습니다."),
 		_say("baron", "기사단에서 받은 귀한 등입니다. 어떤 바람에도 안 꺼지지요."),
 		{"do": "panel", "build": _lamp_panel.bind("gold", "받침에 문장이 있던 자리가 긁혀 나가 있습니다.")},
+		_say("mirabel", "(…우리 집 성문에 걸려 있던 등이다.)", "angry"),
+		_say("", "세바스가 찻잔을 내려놓습니다. 받침과 부딪히는 소리가 납니다. 삼십 년 동안 한 번도 난 적 없는 소리입니다."),
 		_say("mirabel", "콜록… 참, 따뜻해 보이네요.", "cough"),
 		_say("baron", "이런 깊은 숲에서 길을 찾는 건 제 특기였지요."),
 		_say("", "미라벨은 아무 대답도 하지 않습니다.")]
@@ -82,10 +85,10 @@ func _night_options() -> Array:
 	var audit: AuditLogic = _t.audit
 	var r: BaronRules = BaronPlan.rules()
 	return [
-		{"name": "NightDine", "text": "식탁에서 속인다: 질문 셋에 답합니다 (밤 점수 최대 20 · 서툰 답은 의심)", "on": func() -> Array:
+		{"name": "NightDine", "text": "식탁에서 속인다: 남작 곁에 앉아 질문 셋에 답합니다 (밤 점수 최대 20 · 말이 어긋나면 위험)", "on": func() -> Array:
 			audit.choose_night("dine")
 			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + _question(0)},
-		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 창가의 등불 빛을 피해 세 곳을 뒤집니다 (들킬 때마다 의심 +%d)" % r.cart_suspicion, "on": func() -> Array:
+		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 창가의 등불 빛을 피해 세 곳을 뒤집니다 (들키면 위험)", "on": func() -> Array:
 			_log(audit.choose_night("cart"))
 			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
 			if _kas():
@@ -115,15 +118,19 @@ func _part() -> Array:
 	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron"},
 		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
 		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
-		_say("mirabel", "…저 등불을 어디서 봤지."), {"do": "caption", "text": ""}]
+		_say("mirabel", "저 등 밑에서 숙제를 했어. 바람이 불어도 안 꺼지니까.", "troubled"),
+		_say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다. …오늘 드시면, 감찰관이 시신을 하나 더 적습니다.", "stern"),
+		_say("mirabel", "알아. …그래서 따뜻해 보인다고 했잖아.", "angry"), {"do": "caption", "text": ""}]
 
 
 # ── 식탁 ──────────────────────────────────────────────
 
 ## 오토의 질문 둘은 AuditScene 그대로, 셋째는 남작이 물음
 func _question(i: int) -> Array:
-	if i < 2:
-		return super(i)
+	if i == 0:
+		return _alibi_question()
+	if i == 1:
+		return [_say("", "마늘 수프가 나옵니다. 세바스가 아가씨 몫까지 조용히 비웁니다. 두 그릇째에도 표정이 없습니다.")] + super(i)
 	if i > 2:
 		_log("오토와 남작과 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
 		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."
@@ -133,18 +140,58 @@ func _question(i: int) -> Array:
 	var steps: Array = [_say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
 	if _kas():
 		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
-	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 붉은달 성이 불타던 밤, 영애께서는 어디 계셨습니까?", "options": [
+	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": [
 		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」", "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
 			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough"), _say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
-		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」 (의심 +%d)" % r.odd_suspicion, "on": func() -> Array:
+		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」 (위험)", "on": func() -> Array:
 			_t.audit.answer_baron("odd", r.odd_suspicion)
 			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다.")] + _question(3)},
-		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (의심 +%d)" % r.ask_suspicion, "on": func() -> Array:
+		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (위험)", "on": func() -> Array:
 			_t.audit.answer_baron("bold", r.ask_suspicion)
 			_flags()["audit7:asked"] = true
 			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]})
 	return steps
+
+
+## 첫 물음: 남작이 첫날 밤 핑계를 글자 그대로 되물음. 지키면 토빈이 거들고, 바꾸면 두 말을 나란히 읊음
+func _alibi_question() -> Array:
+	var run: RunState = GameState.run
+	var mine: String = LieThread.alibi(run) if LieThread.ALIBI.has(LieThread.alibi(run)) else "sick"
+	var steps: Array = [_say("", "오토가 수저를 들기도 전에, 남작이 먼저 입을 엽니다.")]
+	var options: Array = []
+	for id: String in LieThread.ALIBIS:
+		options.append({"name": "Alibi_" + id, "text": "「%s」" % {"sick": "네. 열이 나서 누워 있었어요.", "pray": "네. 밤새 기도했어요." if mine == "pray" else "기도하고 있었어요.", "sleep": "네. 일찍 잠들었어요." if mine == "sleep" else "일찍 잠들었어요."}[id] if id == mine or id != "sick" else "「열이 나서 누워 있었어요.」",
+			"on": _alibi_answer.bind(id)})
+	steps.append({"do": "choice", "who": "baron", "text": "(질문 1/3) " + LieThread.table_question(run), "options": options})
+	return steps
+
+
+func _alibi_answer(id: String) -> Array:
+	var run: RunState = GameState.run
+	var other: String = LieThread.slipped(run)
+	var res: Dictionary = LieThread.answer_table(run, id)
+	var steps: Array = []
+	if bool(res.vouch):
+		_log("식탁: 첫날 한 말을 지켰고, 토빈이 거들었습니다. (의심 %+d)" % int(res.suspicion))
+		steps = [_say("mirabel", {"sick": "콜록… 정말이에요. 천장이 빙빙 돌았어요.", "pray": "정말이에요. 무릎이 아직 아파요.", "sleep": "정말이에요. 꿈도 안 꿨어요."}[id], "cough"),
+			_say("", "부엌 문이 벌컥 열립니다."),
+			_say("tobin", "맞습니다! 제가 문 앞에 죽도 갖다 놨는걸요! 한 숟갈도 안 드셨어요! 그만큼… 그만큼 그러셨다고요!"),
+			_say("baron", "…영주님은 좋은 마을을 두셨군."),
+			_say("", "등불은 흔들리지 않습니다. 남작의 숟가락은 조금 흔들립니다.")]
+	elif bool(res.ok):
+		_log("식탁: 첫날 한 말을 지켰지만, 거드는 사람은 없었습니다.")
+		steps = [_say("mirabel", "콜록… 첫날 한 말이 맞아요. 저는 자주 헷갈려요.", "cough"),
+			_say("", "부엌 문틈에서 토빈이 입을 벌렸다가, 다시 닫습니다. 두 말을 다 들은 얼굴입니다."),
+			_say("baron", "그러시겠지요. 앓는 분들은 원래 말이 여럿이니.")]
+	else:
+		_log("식탁: 남작 앞에서 말을 바꿨습니다. (의심 %+d)" % int(res.suspicion))
+		steps = [_say("mirabel", "%s." % {"sick": "콜록, 열이 나서 누워 있었어요", "pray": "그게… 기도하고 있었어요", "sleep": "그게… 일찍 잠들었어요"}[id], "flustered"),
+			_say("baron", "적어 두시오, 서기관. 첫날에는 「%s」." % LieThread.said(run)),
+			_say("baron", "오늘은 「%s」." % LieThread.ALIBI[id].said),
+			_say("luka", "저, 저는… 네. 두 줄로 적을게요."),
+			_say("", "펜 긁는 소리만 납니다. 부엌 쪽은 조용합니다.")]
+	return steps + _question(1)
 
 
 # ── 마차 ──────────────────────────────────────────────

@@ -380,7 +380,7 @@ func _test_finale() -> void:
 	var results: Array = []
 	var prev: DarkBattleLogic = null
 	for i in battles.size():
-		var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": 6, "initiative": FieldLogic.Initiative.PLAYER_FIRST, "dark_kind": "finale",
+		var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": 6, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": "finale",
 			"dark_stage": rules.finale_stages[i], "finale": true, "dark_mult": [0.3, 0.3]}
 		var enc: EncounterData = run.night_encounter(request)
 		var logic: DarkBattleLogic = run.dark_battle(enc, 7 + i)

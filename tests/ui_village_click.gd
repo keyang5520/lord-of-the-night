@@ -51,7 +51,7 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.prologue = false
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
 	var night: NightMapLogic = gs.night_map

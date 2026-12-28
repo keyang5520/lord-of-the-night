@@ -87,7 +87,7 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	print("[저장 없음]")
 	gs.delete_save()
-	for path: String in [gs.SUSPEND_PATH, gs.DAWN_PATH]:
+	for path: String in [gs.suspend_path, gs.dawn_path]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	await _open_title()

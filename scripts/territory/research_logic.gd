@@ -90,7 +90,7 @@ func parents_done(id: String) -> bool:
 ## 「연구 가능」 딱지: 지하실이 열렸고 · 안 끝났고 · 앞 칸 ✓ · 연구실 레벨 ✓ (재료 · 지금 연구는 안 봄)
 func available(id: String) -> bool:
 	var r: ResearchData = data(id)
-	return r != null and open and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
+	return r != null and open and not _put_off(id) and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
 
 
 ## 「연구하기」가 초록인가: 연구 가능 + 재료 다 있음 + 지금 다른 연구 없음
@@ -194,6 +194,19 @@ const REALM_STUDY: String = "ledger"
 const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
 
 
+## 새 이야기 1막에서 안 보이는 연구인가: 3단계에만 열리는 것 · 표에서 미뤄 둔 것
+static func _put_off(id: String) -> bool:
+	if not _realm():
+		return false
+	var rules: TerritoryRules = load("res://data/territory/rules.tres")
+	return data(id).need_stage > rules.act1_last_stage or rules.act1_hidden_research.has(id)
+
+
+## 연구 창에 그릴까: 미뤄 둔 것도 이미 끝냈거나 연구 중이면 보임
+func shown(id: String) -> bool:
+	return not _put_off(id) or done.has(id) or current == id
+
+
 static func _realm() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null
@@ -240,14 +253,6 @@ func facility_level(facility: String) -> int:
 static func facility_data(facility: String, at_level: int) -> ResearchData:
 	var ids: Array = FACILITIES[facility]
 	return data(ids[at_level - 1]) if at_level >= 1 and at_level <= ids.size() else null
-
-
-## 이 연구가 놓는 시설 ("" = 시설 아님)
-static func facility_of(id: String) -> String:
-	for f: String in FACILITIES:
-		if (FACILITIES[f] as Array).has(id):
-			return f
-	return ""
 
 
 ## 업그레이드 열림 (steel_upgrades · clinic_lv2): 그 연구가 끝났나

@@ -5,15 +5,17 @@ extends RefCounted
 ## 이어지는 상태 (홀림 · 표식 · 붙듦 …)는 매 프레임 유닛 상태에서 읽음.
 ## 그림: assets/pixel/battle/fx/ · 장 시간표 DarkFxSheets. 원본과 만드는 법은 art/source/battle_fx/README.md. 그림 1칸 = 인물 도트 1칸
 
-## 낚아채기가 닿는 순간 (C-227): 화면이 멈추는 초 · 흔들리는 초 · 흔들림 (도트, 참은 만큼 두 배까지) · 적이 밀리는 거리 (무대 칸) · 휘청이는 초
-const HIT_STOP: float = 0.05
+## 낚아채기가 닿는 순간 (C-227): 화면이 멈추는 초 · 흔들리는 초 · 흔들림 (도트, 센 한 방이면 두 배까지) · 적이 밀리는 거리 (무대 칸) · 휘청이는 초
+const HIT_STOP: float = 0.06
+## 쓰러뜨린 순간 · 불빛 속 한 방은 더 오래 멈춤
+const KILL_STOP: float = 0.1
+const LIT_STOP: float = 0.13
 const SHAKE_SECONDS: float = 0.18
 const SHAKE_DOTS: float = 1.5
 const REEL: float = 9.0
 const REEL_SECONDS: float = 0.42
-## 참은 정도 (0 ~ 1)가 이만큼을 넘을 때마다 한 단계 큰 손톱자국
+## 손톱자국 크기: 쓰러뜨리면 한 단계, 불빛 속이면 가장 크게
 const CLAWS: Array[String] = ["claw", "claw_2", "claw_3", "claw_4"]
-const CLAW_STEPS: Array[float] = [0.25, 0.55, 0.9]
 ## 본모습 변신 (vamp_in)에서 고치가 터지는 장
 const BURST_FRAME: int = 9
 ## 풀림 (vamp_off)에서 피 껍질이 깨지고 소녀가 나타나는 장
@@ -316,13 +318,11 @@ func _on_stroked(from: Vector2, to: Vector2, hits: int) -> void:
 ## 불빛 안에서 낚아채거나 포로로 잡으면 지닌 피가 없음
 func on_snatch(target: DarkUnit, lit: bool, killed: bool, lord_pos: Vector2) -> void:
 	var fang: bool = _target == target  # 「남김없이」는 손톱 대신 송곳니
-	var held: float = 0.0 if fang else view._logic().snatch_wait_ratio()  # 아직 0으로 돌아가기 전
+	var held: float = 1.0 if lit else (0.45 if killed else 0.0)  # 한 방의 무게
 	var way: Vector2 = (target.pos - lord_pos).normalized()
 	let_go()
 	if not fang:
-		var size: int = 0
-		for step in CLAW_STEPS:
-			size += 1 if held >= step else 0
+		var size: int = 3 if lit else (2 if killed else 1)
 		if form != "":
 			size = CLAWS.size() - 1
 			_set_form("hit")
@@ -330,12 +330,14 @@ func on_snatch(target: DarkUnit, lit: bool, killed: bool, lord_pos: Vector2) -> 
 		shot(CLAWS[size], _at.bind(target, "chest"), -0.05, false, 0.0, mirror)
 		if form != "":
 			shot(CLAWS[2], _at.bind(target, "chest"), 0.07, false, 0.0, Vector2(-mirror.x, 1.0))  # 본모습: 두 손으로
-	_stop_left = HIT_STOP
+		if lit:
+			shot("lit_burst", _at.bind(target, "chest"))
+	_stop_left = LIT_STOP if lit else (KILL_STOP if killed else HIT_STOP)
 	_shake(1.0 + held)
 	_reel[target] = {"way": way, "t": 0.0, "power": 1.0 + held * 0.8}
 	sfx.play("claw", 1.0 - held * 0.2, held * 3.0)
 	sfx.play("thud", 1.0 - held * 0.25, held * 4.0)
-	if not lit and not target.subdued and view._logic().has_blood(target):
+	if (not lit or killed) and not target.subdued and view._logic().has_blood(target):
 		_give_blood(_at(target, "chest"), 2 if killed else 1, 0.08)
 
 

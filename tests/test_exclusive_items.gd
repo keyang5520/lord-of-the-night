@@ -91,11 +91,16 @@ func _steps() -> void:
 	var bram: String = _join(run, "h_bram")
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
 	_check(ids.size() == 27 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
-	_check(ids.find("p_field") == ids.find("p_edict") + 1 and ids.find("p_field") == ids.find("p_smithy") - 1, "칙령 → 농장 → 대장간 (C-285)")
+	_check(ids.find("p_smithy") == ids.find("p_edict") + 1 and ids.find("p_field") == ids.find("p_necklace") + 1 and ids.find("p_guild") == ids.find("p_field") + 1, "칙령 → 대장간 → 목걸이 (3일) → 농장 → 길드 (4일)")
 	var saved := OpeningQuest.new(run)
 	saved.load_dict({"done": ids.filter(func(id: String) -> bool: return id != "p_field")})
 	_check(not saved.active(), "서장을 끝낸 옛 저장은 다시 서장이 안 됨")
 	saved.load_dict({"done": ids.slice(0, ids.find("p_field"))})
+	run.territory.day = 3
+	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+	_check(saved.current(false).is_empty() and saved.resting(), "3일 오후: 농장 · 길드는 아직 (4일부터)")
+	run.field_flags.erase("slain:" + OpeningQuest.FANG_SITE)
+	run.territory.day = 4
 	_check(String(saved.current(false).id) == "p_field" and BuildUnlocks.STEP_BUILDINGS["p_field"] == ["farm"], "칙령까지 끝낸 저장은 농장부터")
 	_check(int(OpeningQuest.step_of("p_edict").reward.get("wood", 0)) == 20, "칙령 보상에 나무 20 (농장 값)")
 	_check(ids.find("p_spoils") < ids.find("p_smithy") and ids.find("p_smithy") < ids.find("p_necklace"), "전리품 → 대장간 → 목걸이")

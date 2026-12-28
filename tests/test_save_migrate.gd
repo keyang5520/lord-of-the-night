@@ -68,7 +68,7 @@ func _test_old_run() -> void:
 	_check(run.stories != null and run.stories.wins.is_empty() and run.carried_blood == 0 and not run.carried_tonight, "새 값 (사연 · 지닌 피)은 빈 채로 시작")
 	var night: NightMapLogic = run.make_night_map()
 	_check(night != null and not night.pins.is_empty(), "불러온 런으로 밤 지도를 만들 수 있음")
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 5) as DarkBattleLogic
 	_check(logic.is_over() and logic.lord_skills.size() == 4 and logic.lord_skills[0].id == "dh_fang", "새 전투를 끝까지 돌릴 수 있음 (%s)" % logic.result_title())
@@ -121,7 +121,7 @@ func _test_hunters() -> void:
 	_check(run.sup_list.size() == sup_before + 1 and run.hunter_list.size() == 3, "도착 예정이던 모험가는 관리인으로 들어옴")
 	run.stories.note_victory(run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id)))
 	_check(run.stories.wins_of("h_sera") == 1 and not run.stories.wins.has(""), "함께 이긴 횟수는 이름 있는 동료만 셈")
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 2) as DarkBattleLogic
 	_check(logic.is_over(), "그 동료들로 새 전투가 끝까지 돎 (%s)" % logic.result_title())

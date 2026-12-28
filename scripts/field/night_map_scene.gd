@@ -1186,7 +1186,7 @@ func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victor
 		var entries: Array[Dictionary] = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
 		for entry: String in logic.get_reward_items():
 			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
-			var item_id: String = FieldLogic._item_id_by_name(parts[0])
+			var item_id: String = ItemData.id_by_name(parts[0])
 			entries.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
 		var grid: HFlowContainer = LootGrid.build(entries)
 		grid.alignment = FlowContainer.ALIGNMENT_CENTER

@@ -44,10 +44,6 @@ func _rules() -> TerritoryRules:
 	return _terr().rules
 
 
-static func is_ingredient(res: String) -> bool:
-	return INGREDIENTS.has(res)
-
-
 # ── 음식 ──────────────────────────────────────────────
 
 ## 음식 정보 {name, satiety, mood, mood_text} (레시피 또는 세바스의 빵 · 수상한 국)
@@ -175,16 +171,6 @@ func dishes_text(uid: int = -1) -> String:
 	for id: String in sum:
 		parts.append("%s %d" % [dish_name(id), int(sum[id])])
 	return " · ".join(parts) if not parts.is_empty() else "없음"
-
-
-## 재료 한 줄 ("곡식 10 · 생선 3")
-func ingredients_text() -> String:
-	var parts: Array[String] = []
-	for res: String in INGREDIENTS:
-		var n: int = _terr().logistics.stock(res)
-		if n > 0:
-			parts.append("%s %d" % [_rules().ingredient_names.get(res, res), n])
-	return " · ".join(parts) if not parts.is_empty() else "재료 없음"
 
 
 # ── 먹기 ──────────────────────────────────────────────
@@ -644,7 +630,8 @@ func to_dict() -> Dictionary:
 	var d: Dictionary = {}
 	for uid: int in dishes:
 		d[str(uid)] = (dishes[uid] as Dictionary).duplicate()
-	return {"dishes": d, "lots": lots.duplicate(true), "made_ever": made_ever.keys(), "told_raw": told_raw, "sits": _sits.duplicate(true)}
+	return {"dishes": d, "lots": lots.duplicate(true), "made_ever": made_ever.keys(), "told_raw": told_raw, "sits": _sits.duplicate(true),
+		"today": {"eaten": eaten, "raw_eaten": raw_eaten, "sick_today": sick_today, "missed": missed, "made": made.duplicate(), "missed_ids": _missed_ids.keys()}}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -665,6 +652,17 @@ func load_dict(d: Dictionary) -> void:
 	for id: String in d.get("made_ever", []):
 		made_ever[id] = true
 	told_raw = bool(d.get("told_raw", false))
+	var today: Dictionary = d.get("today", {})  # 그날의 식사 집계 (새벽 보고에 씀). 없으면 0부터
+	eaten = int(today.get("eaten", 0))
+	raw_eaten = int(today.get("raw_eaten", 0))
+	sick_today = int(today.get("sick_today", 0))
+	missed = int(today.get("missed", 0))
+	made.clear()
+	for id: String in today.get("made", {}):
+		made[id] = int(today.made[id])
+	_missed_ids.clear()
+	for id: Variant in today.get("missed_ids", []):
+		_missed_ids[String(id)] = true
 	_sits.clear()  # 식당에 앉은 것으로 치는 자리 (C-242)
 	for s: Dictionary in d.get("sits", []):
 		_sits.append({"uid": int(s.uid), "until": int(s.until)})

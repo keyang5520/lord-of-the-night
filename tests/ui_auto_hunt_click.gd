@@ -53,7 +53,7 @@ func _run() -> void:
 	gs.run.prologue = false
 	gs.run.recruit("blacksmith")
 	gs.run.recruit("cook")
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	print("[테스트 자동 사냥 F9 · C-177]")
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and not gs.test_auto, "밤 지도 · 자동 사냥 꺼짐")

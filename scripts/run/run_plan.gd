@@ -5,7 +5,7 @@ extends Resource
 
 @export var title: String = ""
 ## 필드 모드: 이 지도를 밤마다 돌아다닌다 (비우면 night_encounters의 고정 전투 런)
-@export var field_map: String = ""
+@export var night_map: bool = false
 ## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
 @export var regions: String = ""
 ## 0일 낮 오프닝 대사 (act1-tutorial.md 0일차, 대사는 미확정 — writer 몫)
@@ -46,7 +46,6 @@ extends Resource
 @export var first_card: String = "charm_eye"
 @export var first_card_lesson: String = "tutorial_2"
 @export var first_card_slot: int = 1
-@export var lord_exhausted_hp: int = 5
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3
 ## 새 이야기: 이날 새벽에 칙령 칸 +1 (C-308)

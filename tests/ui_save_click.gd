@@ -103,7 +103,7 @@ func _test_reward() -> void:
 	_check(night != null, "밤 지도")
 	gs.save_suspend()
 	await _restart()
-	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and FileAccess.file_exists(gs.SUSPEND_PATH), "밤 이어하기 → 그 자리 · 바로 다시 꺼도 남게 중단 저장")
+	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and FileAccess.file_exists(gs.suspend_path), "밤 이어하기 → 그 자리 · 바로 다시 꺼도 남게 중단 저장")
 	night = gs.night_map
 	night.flags["slain:e_t5"] = true
 	night.loot["gold"] = 123
@@ -184,17 +184,17 @@ func _test_broken_files() -> void:
 	gs.save_run()
 	gs.run.territory.gold = 222
 	gs.save_run()
-	_damage(gs.SAVE_PATH)
+	_damage(gs.save_path)
 	_check(gs.load_run() and gs.run.territory.gold == 111, "자동 저장이 깨지면 바로 앞 저장으로 (금화 %d)" % gs.run.territory.gold)
 	gs.run.territory.gold = 333
 	gs.save_dawn()
 	gs.save_run()
-	_damage(gs.SAVE_PATH)
-	_damage(gs.SAVE_PATH + ".bak")
+	_damage(gs.save_path)
+	_damage(gs.save_path + ".bak")
 	_check(gs.continue_info() != "" and gs.load_run() and gs.run.territory.gold == 333, "그것도 깨지면 마지막 새벽으로 (%s)" % gs.continue_info())
 	_check(gs.save_slots().any(func(slot: Dictionary) -> bool: return slot.id == "dawn"), "불러오기 목록에도 마지막 새벽")
 	gs.save_run()
-	DirAccess.rename_absolute(gs.SAVE_PATH, gs.SAVE_PATH + ".tmp")
+	DirAccess.rename_absolute(gs.save_path, gs.save_path + ".tmp")
 	gs.delete_dawn()
 	_check(gs.load_run() and gs.run.territory.gold == 333, "바꿔치기 도중에 꺼져도 새 저장을 읽음")
 	gs.save_run()

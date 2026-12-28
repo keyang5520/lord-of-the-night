@@ -151,6 +151,8 @@ func current(night: bool) -> Dictionary:
 			continue
 		if night and not bool(s.night):
 			continue
+		if _too_early(s):  # 며칠부터인 단계 (농장 · 길드는 4일): 그날까지 줄이 비고, 할 일 상자는 메인을 보임
+			continue
 		if night and oath and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
 			return {}
 		if _first_night_left(s, night) or _beds_left(s, night):
@@ -161,6 +163,17 @@ func current(night: bool) -> Dictionary:
 			return held
 		return s
 	return held
+
+
+## 아직 그 단계의 날 (표의 from)이 안 됐나
+func _too_early(s: Dictionary) -> bool:
+	var run: RunState = _r()
+	return run != null and run.territory != null and run.territory.day < int(s.get("from", 0))
+
+
+## 송곳니를 잡고 오늘 몫을 다 해, 남은 단계가 다른 날 것뿐인가 (3일 오후 ~ 4일 아침): 그동안은 1장 (구출)이 메인
+func resting() -> bool:
+	return oath and active() and not west_phase() and current(false).is_empty()
 
 
 ## 1일 밤 귀환 뒤에 나선 밤이 있었나 (RunState가 밤을 만들 때 깃발을 남김)
@@ -535,7 +548,7 @@ func load_dict(d: Dictionary) -> void:
 		done.append("p_farm")
 	if oath and done.has("p_spoils") and not done.has("p_beds"):  # 「누울 자리」가 2일 낮에 들어오기 전 저장: 이미 지나간 날은 끝난 것으로
 		done.append("p_beds")
-	if oath and done.has("p_smithy") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게)
+	if oath and done.has("p_guild") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게). 지금은 농장이 길드 바로 앞 (4일)이라 길드로 봄
 		done.append("p_field")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()
 	chapter_shown = int(d.get("chapter_shown", 0))

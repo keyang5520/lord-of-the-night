@@ -24,7 +24,6 @@ const GAP: float = 12.0
 ## 배경 그림 칸 수 · 그 안의 자리 (칸): 가운데 축 · 모루 위 물건 왼쪽 위 · 주인 왼쪽 x · 관리인 왼쪽 x · 두 사람 발 y · 이름표 y
 const STAGE_ROWS: float = 117.0
 const WALL_COLS: float = 280.0
-const AXIS_X: float = 132.0
 const ITEM_AT: Vector2 = Vector2(124, 76)
 const OWNER_X: float = 98.0
 const OVERSEER_X: float = 150.0

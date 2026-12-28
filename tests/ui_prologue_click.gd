@@ -112,7 +112,7 @@ func _run() -> void:
 	await _close_sebas(gs)
 	print("[밤 지도: 서쪽만]")
 	gs.run.leave_territory()
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	var night_scene: Control = current_scene
 	var night: NightMapLogic = gs.night_map
@@ -189,7 +189,7 @@ func _run() -> void:
 	_check(gs.first_guide.busy() and String(" ".join(gs.first_guide._dialog._lines)).contains("공식적으로 이 동네의 괴물"), "세바스 「이제 아가씨는 공식적으로 이 동네의 괴물이십니다」")
 	gs.first_guide.clear()
 	await _dark_scene_part(gs)
-	for path in ["user://save.json", "user://suspend.json", "user://dawn.json"]:
+	for path in [gs.save_path, gs.suspend_path, gs.dawn_path]:
 		if FileAccess.file_exists(path):
 			DirAccess.remove_absolute(path)
 	print("결과: %s" % ("통과 (실패 0)" if _failures == 0 else "실패 (실패 %d)" % _failures))
@@ -257,7 +257,7 @@ func _todo_opens_gear(gs: Node, day: Control, op: OpeningQuest) -> void:
 func _first_fight(gs: Node) -> void:
 	print("[서장 전투 1: 누를 곳]")
 	var saved: EncounterData = gs.field_encounter
-	gs.field_encounter = gs.run.night_encounter({"enemies": ["wolf", "wolf"], "enemy_level": 1, "initiative": FieldLogic.Initiative.PLAYER_FIRST,
+	gs.field_encounter = gs.run.night_encounter({"enemies": ["wolf", "wolf"], "enemy_level": 1, "initiative": EncounterData.Initiative.PLAYER_FIRST,
 		"dark_kind": "prologue", "dark_stage": "pro_wolves", "dark_mult": [0.3, 0.6], "lesson": 1})
 	change_scene_to_file("res://scenes/battle/dark_battle.tscn")
 	await create_timer(0.8).timeout
@@ -281,7 +281,7 @@ func _dark_scene_part(gs: Node) -> void:
 	gs.run.leave_territory()
 	gs.run.depart()
 	gs.night_map = null
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	for z in 40:  # 장 제목 (1.5초) → 세바스 → 처음 안내
 		await create_timer(0.1).timeout
@@ -289,7 +289,7 @@ func _dark_scene_part(gs: Node) -> void:
 		_check(not night_say.contains("카드"), "밤 지도 안내에 옛 전투 말 (카드)이 없음 (%s)" % night_say.left(20)) if night_say != "" else null
 	var night: NightMapLogic = gs.night_map
 	await _first_fight(gs)
-	change_scene_to_file(gs.field_scene())
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	await _close_sebas(gs)
 	_check(gs.run.carried_blood == DarkBattleLogic.load_rules().prologue_carry, "서장 밤: 지닌 피 3을 챙긴 채")
@@ -331,5 +331,5 @@ func _dark_scene_part(gs: Node) -> void:
 	await _frames(10)
 	await _close_sebas(gs)
 	gs.run.opening.tick({"night": gs.night_map})
-	_check(current_scene.scene_file_path == gs.field_scene() and gs.run.opening.is_done("p_rescue") and gs.run.opening.bram_id() != "", "밤 지도로 돌아옴 · 브람이 동료로 동행")
+	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and gs.run.opening.is_done("p_rescue") and gs.run.opening.bram_id() != "", "밤 지도로 돌아옴 · 브람이 동료로 동행")
 	gs.first_guide.clear()

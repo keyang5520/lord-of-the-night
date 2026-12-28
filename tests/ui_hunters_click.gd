@@ -75,7 +75,7 @@ func _run() -> void:
 			if wave == 0:  # 웨이브 저장 뒤 이어 하기: 저장된 런은 2웨이브부터
 				var saved: RunState = RunState.from_dict(run.plan, run.to_dict())
 				var again: DarkBattleLogic = saved.dark_defense(saved.hunters_encounter(), 3)
-				_check(FileAccess.file_exists(gs.SAVE_PATH) and int(saved.hunters.wave) == 1 and again.later_waves.size() == 1 and again.waves_total() == 3 and saved.hunters_encounter().title.contains("2 / 3"), "웨이브를 넘길 때 저장됨 → 이어 하면 2웨이브부터 (남은 1웨이브 대기) [%s · wave %d · later %d · %s]" % [FileAccess.file_exists(gs.SAVE_PATH), int(saved.hunters.get("wave", -1)), again.later_waves.size(), saved.hunters_encounter().title])
+				_check(FileAccess.file_exists(gs.save_path) and int(saved.hunters.wave) == 1 and again.later_waves.size() == 1 and again.waves_total() == 3 and saved.hunters_encounter().title.contains("2 / 3"), "웨이브를 넘길 때 저장됨 → 이어 하면 2웨이브부터 (남은 1웨이브 대기) [%s · wave %d · later %d · %s]" % [FileAccess.file_exists(gs.save_path), int(saved.hunters.get("wave", -1)), again.later_waves.size(), saved.hunters_encounter().title])
 		else:
 			logic.run_for(0.2)
 			await _frames(4)

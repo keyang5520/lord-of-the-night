@@ -276,7 +276,7 @@ func _build_all() -> void:
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
 	_make_opening(_read_csv("prologue.csv"), "res://data/story/prologue.tres", PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"]))  # 서장 퀘스트 (C-139 · C-143: 3장)
-	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 용병", "숲의 주인", "돌아온 아침"]))  # 새 이야기 24단계 (C-228: 5장)
+	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 용병", "숲의 주인", "돌아온 아침", "나눌 빵, 나갈 자리"]))  # 새 이야기 27단계 (C-228: 6장, 6장은 4일부터)
 	_make_main_quest(_read_csv("main_quest.csv"), "res://data/story/main_quest.tres")  # 메인 퀘스트 하위 단계 (C-141)
 	_make_main_quest(_read_csv("main_quest_oath.csv"), "res://data/story/main_quest_oath.tres")  # 새 이야기의 메인 퀘스트 (C-321)
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
@@ -594,7 +594,7 @@ func _make_building(row: Dictionary) -> void:
 
 ## 밤 지도 글 이벤트 (C-049, field-play.md 6장). 효과 칸 "피:+15;의심_다음날:+8" → {blood: 15, suspicion: 8}
 const NIGHT_EVENT_EFFECTS: Dictionary = {"피": "blood", "금화": "gold", "의심_다음날": "suspicion", "영주HP%": "lord_hp_pct",
-	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report", "서브": "side"}
+	"영지민_다음날": "residents", "전투": "battle", "매복": "ambush", "포로": "captive", "충성": "loyalty", "보고": "report", "서브": "side", "요나스": "jonas"}
 const NIGHT_EVENT_CONDITIONS: Array[String] = ["", "traveler", "pin", "sidequest"]
 
 
@@ -629,7 +629,7 @@ func _make_night_event(row: Dictionary) -> void:
 				continue
 			var effect: String = NIGHT_EVENT_EFFECTS[key]
 			match effect:
-				"battle", "captive", "report", "side":
+				"battle", "captive", "report", "side", "jonas":
 					effects[effect] = value
 				"residents":
 					effects[effect] = [int(value.get_slice("~", 0)), int(value.get_slice("~", 1)) if value.contains("~") else int(value)]
@@ -1401,7 +1401,7 @@ func _make_opening(rows: Array[Dictionary], path: String, chapters: PackedString
 		if not String(row.when) in ["day", "night"]:
 			_error("서장 %s: when '%s'" % [row.id, row.when])
 		table.steps.append({"id": row.id, "chapter": int(row.chapter), "night": String(row.when) == "night", "title": row.title, "goal": row.goal,
-			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring})
+			"reward": reward, "reward_text": row.reward_text, "sebas": row.sebas, "ring": row.ring, "from": int(row.get("from", "0"))})
 	table.chapters = chapters
 	_save(table, path)
 

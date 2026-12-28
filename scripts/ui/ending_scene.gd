@@ -4,7 +4,7 @@ extends Control
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
 ## 이긴 판을 끝까지 본 저장을 다시 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] (C-224)
-## 글을 한 장씩 넘기고, 끝에 [메뉴로] (진 판은 저장을 지움 = 1막 처음부터 · 이긴 판의 저장은 그대로)
+## 글을 한 장씩 넘기고, 끝에 [메뉴로]. 진 판은 저장을 지우지 않고 마지막 장에서 「앞선 새벽으로」 되돌아감 (하루 앞 · 그날 새벽)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
@@ -20,6 +20,8 @@ var _choices: HBoxContainer
 const SEEN_FLAG: String = "act1_ending_seen"
 var _again: Button
 var _lamp: GateLampArt
+## 진 판의 되돌아가기 버튼들 (마지막 장에서만 보임)
+var _dawns: VBoxContainer
 
 
 func _ready() -> void:
@@ -27,11 +29,9 @@ func _ready() -> void:
 	var over: String = run.act_over if run != null else ""
 	_won = over.begins_with("won")
 	_read_lines()
-	if not _won:  # 진 판: 1막 처음부터 (저장 · 중단 저장 · 새벽 저장을 지움)
-		GameState.delete_save()
-		GameState.clear_suspend()
-		GameState.delete_dawn()
 	_build_ui(over)
+	if not _won:
+		_build_dawns()
 	if _won and run.field_flags.has(SEEN_FLAG):
 		_show_done()
 	else:
@@ -134,6 +134,33 @@ func _build_ui(over: String) -> void:
 		_choices.add_child(pick)
 
 
+## 되돌아갈 새벽 버튼 (GameState.rewind_dawns): 하루 앞 새벽부터. 하나라도 있으면 끝에 세바스의 한 장을 더함
+func _build_dawns() -> void:
+	_dawns = VBoxContainer.new()
+	_dawns.name = "EndingDawns"
+	_dawns.add_theme_constant_override("separation", 8)
+	_dawns.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_dawns.visible = false
+	_next.get_parent().add_child(_dawns)
+	_next.get_parent().move_child(_dawns, _next.get_index())
+	var list: Array[Dictionary] = GameState.rewind_dawns()
+	for i in list.size():
+		var back := Button.new()
+		back.name = "EndingDawn_%d" % int(list[i].day)
+		back.text = "%s 새벽으로 (%d일)" % ["앞선" if i == 0 and list.size() > 1 else "마지막", int(list[i].day)]
+		back.focus_mode = Control.FOCUS_NONE
+		back.custom_minimum_size = Vector2(280, 40)
+		back.pressed.connect(_rewind.bind(String(list[i].path)))
+		_dawns.add_child(back)
+	if not list.is_empty():
+		_lines.append(EndingText.REWIND)
+
+
+func _rewind(path: String) -> void:
+	if GameState.rewind_to(path):
+		get_tree().change_scene_to_file(GameState.run_scene())
+
+
 func _show() -> void:
 	var line: String = _lines[_index] if _index < _lines.size() else ""
 	var choosing: bool = line == EndingText.CHOICE
@@ -142,7 +169,9 @@ func _show() -> void:
 	_choices.visible = choosing
 	_next.visible = not choosing
 	var last: bool = _index >= _lines.size() - 1
-	_next.text = ("메뉴로" if _won else "메뉴로 (1막 처음부터)") if last else "▶"
+	_next.text = "메뉴로" if last else "▶"
+	if _dawns != null:
+		_dawns.visible = last
 
 
 ## 성문 등 그림 (C-260): 제목과 글 사이

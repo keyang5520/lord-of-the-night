@@ -286,7 +286,7 @@ func _test_tutorial_night1() -> void:
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.move_to("w_t1")
-	_check(requests.size() == 1 and int(requests[0].lesson) == 1 and requests[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "서 1칸: 바로 전투 (늑대 2 · 전투 1)")
+	_check(requests.size() == 1 and int(requests[0].lesson) == 1 and requests[0].initiative == EncounterData.Initiative.PLAYER_FIRST, "서 1칸: 바로 전투 (늑대 2 · 전투 1)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.flags.has("opening:p_wolves"), "이기면 서장 「숲의 굶주림」 깃발")
 	_check(float(requests[0].get("back_bite", 1.0)) == 0.0 and bool(requests[0].get("no_enrage", false)) and float(requests[0].get("enemy_hp_mult", 1.0)) < 1.0 and float(requests[0].get("enemy_atk_mult", 1.0)) < 1.0,
@@ -294,7 +294,7 @@ func _test_tutorial_night1() -> void:
 	_check(night.move_block_reason("w_t2") == "" and night.move_block_reason("w_t3") == NightMapLogic.PROLOGUE_LOCK_LINE, "서 1칸을 이기면 서 2칸 열림 · 서 3칸은 우두머리 전엔 잠김")
 	_check(night.site_visible("w_t2") and not night.site_visible("w_tw2_1") and not night.site_visible("w_b1_1"), "서 1칸에서도 옆길 (잔가지 · 가지)은 안 보임")
 	night.move_to("w_t2")
-	_check(requests.size() == 2 and requests[1].enemies == ["wolf_alpha"] and requests[1].initiative == FieldLogic.Initiative.ENEMY_FIRST and int(requests[1].lesson) == 2, "서 2칸 줄기에서 우두머리 (정예라 적 선제 · 전투 2)")
+	_check(requests.size() == 2 and requests[1].enemies == ["wolf_alpha"] and requests[1].initiative == EncounterData.Initiative.ENEMY_FIRST and int(requests[1].lesson) == 2, "서 2칸 줄기에서 우두머리 (정예라 적 선제 · 전투 2)")
 	_check(night.move_block_reason("w_tw2_1") == NightMapLogic.PROLOGUE_SIDE_LINE, "서 2칸 옆 잔가지로는 못 감")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.tutorial_clue_count() == 1 and not night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("id", "")) == "wolf_tooth"), "흔적 ① 잿빛 털 · 우두머리 장신구 없음")
@@ -980,7 +980,7 @@ func _test_small_events() -> void:
 	var requests: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.small_event()
-	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST and (requests[0].enemies as Array).size() <= 2, "기습: 그 구역 약한 적 1~2마리, 적 선제")
+	_check(requests.size() == 1 and requests[0].initiative == EncounterData.Initiative.ENEMY_FIRST and (requests[0].enemies as Array).size() <= 2, "기습: 그 구역 약한 적 1~2마리, 적 선제")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(night.pin_here().is_empty() and not night.is_waiting_battle(), "기습을 이기면 다시 빈 칸")
 	var early: NightMapLogic = _night(3)
@@ -2132,7 +2132,7 @@ func _test_abilities() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	night.pins["w_t1"] = _pin("beast", "w_t1", ["wolf"])
 	night.move_to("w_t1")
-	_check(int(requests[0].initiative) == FieldLogic.Initiative.AMBUSH and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸은 선제로 시작 (한 번 쓰면 꺼짐)")
+	_check(int(requests[0].initiative) == EncounterData.Initiative.AMBUSH and not night.shadow_ready, "그림자 걸음 → 다음 전투 칸은 선제로 시작 (한 번 쓰면 꺼짐)")
 	night.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(not night.site_visible("w_t3") and not night.site_visible("w_tw2_1"), "피 냄새 전: 두 칸 너머는 안 보임 (서 · 짙은 숲은 한 칸)")
 	var before: int = night.minutes
@@ -2588,7 +2588,7 @@ func _test_faces() -> void:
 	hunt.move_to("w_t1")
 	_check(hunt.pins.has("w_t3") and hunt.pins.w_t3.kind == "wolfpack" and requests.is_empty(), "영주가 서쪽에서 움직이면 늑대 무리가 한 칸 다가옴 (4칸 → 3칸)")
 	hunt.move_to("w_t2")
-	_check(requests.size() == 1 and requests[0].initiative == FieldLogic.Initiative.ENEMY_FIRST and hunt.pins.has("w_t2") and hunt.pins.w_t2.kind == "wolfpack", "영주 자리로 들어오면 덮침 (적 선제)")
+	_check(requests.size() == 1 and requests[0].initiative == EncounterData.Initiative.ENEMY_FIRST and hunt.pins.has("w_t2") and hunt.pins.w_t2.kind == "wolfpack", "영주 자리로 들어오면 덮침 (적 선제)")
 	hunt.resolve_battle(BattleLogic.Result.VICTORY)
 	var calm: NightMapLogic = _night(6)
 	var pack2: Dictionary = calm._make_pin("wolfpack", "w_t4", no_events)
@@ -2624,7 +2624,7 @@ func _test_faces() -> void:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터
-	var enc: EncounterData = run.make_field_encounter(["bandit", "bandit"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["bandit", "bandit"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var plain: BattleLogic = BattleLogic.from_encounter(enc, run)
 	enc.gold_mult = 1.5
 	enc.blood_mult = 2.25
@@ -2672,7 +2672,7 @@ func _test_back_bite() -> void:
 		var back: int = 0
 		var all: int = 0
 		for seed_value in 30:
-			var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+			var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 			enc.back_bite_chance = chance
 			enc.back_bite_enemies = PackedStringArray(["wolf", "wolf_alpha"])
 			var logic := BattleLogic.from_encounter(enc)
@@ -2869,7 +2869,7 @@ func _test_strong() -> void:
 	next.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	_stand(next, "n_t16")
 	next.move_to("n_t17")
-	_check(asks.size() == 1 and (asks[0].enemies as Array).has("dwarf_commander") and int(asks[0].enemy_level) == 10 and asks[0].initiative == FieldLogic.Initiative.PLAYER_FIRST, "열린 문지기: 도착하면 전투 (국경 사령관 Lv10)")
+	_check(asks.size() == 1 and (asks[0].enemies as Array).has("dwarf_commander") and int(asks[0].enemy_level) == 10 and asks[0].initiative == EncounterData.Initiative.PLAYER_FIRST, "열린 문지기: 도착하면 전투 (국경 사령관 Lv10)")
 	next.resolve_battle(BattleLogic.Result.VICTORY)
 	_check(next.flags.has("slain:n_t17") and next.gate_cleared("north") and next.strong_state("n_t17") == "slain" and next.strong_state("n_t23") == "locked" and next.rage_now("north") == next.rules.rage_gate_kill + next.rules.rage_battle, "문지기 처치: 다시 안 나옴 · 안쪽 길 · (북 핵심부는 1막 잠김, C-133) · 분노 +25 (+ 전투 +3)")
 	var third: NightMapLogic = _night(8)
@@ -3806,7 +3806,7 @@ func _test_missing_drops() -> void:
 	var want: Dictionary = {"dwarf_commander": "ember_core", "gold_tooth_varg": "gold_tooth_shard", "bron": "steel_beard"}
 	for enemy: String in want:
 		var data: UnitData = load("res://data/enemies/%s.tres" % enemy)
-		var ids: Array = Array(data.reward_items).map(func(e: String) -> String: return FieldLogic._item_id_by_name(e.rsplit(" ", true, 1)[0]))
+		var ids: Array = Array(data.reward_items).map(func(e: String) -> String: return ItemData.id_by_name(e.rsplit(" ", true, 1)[0]))
 		_check(ids.has(want[enemy]), "%s 전리품에 %s (%s)" % [enemy, want[enemy], data.reward_items])
 	var night := _night(10)
 	_stand(night, "e_t3")

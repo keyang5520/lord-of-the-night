@@ -155,7 +155,6 @@ func _run() -> void:
 	ConfirmBox.close_any()
 	await _pick_one(gs, "동료")
 
-	if FileAccess.file_exists("user://save.json"):
-		DirAccess.remove_absolute("user://save.json")
+	gs.delete_save()
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(0 if _failures == 0 else 1)

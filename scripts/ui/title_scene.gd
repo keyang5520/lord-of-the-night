@@ -170,7 +170,7 @@ func _dungeon_trial() -> void:
 ## 새 이야기 (C-228) 1일 밤: 서약 규칙을 먼저 해 보는 시험판. 「새 게임 시작」과 그 저장은 안 건드림
 func _oath_trial() -> void:
 	GameState.start_oath_trial()
-	get_tree().change_scene_to_file(GameState.field_scene())
+	get_tree().change_scene_to_file(GameState.NIGHT_MAP_SCENE)
 
 
 ## 고른 줄 바탕: 옅은 핏빛 띠 + 왼쪽 줄

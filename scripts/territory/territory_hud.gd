@@ -525,9 +525,6 @@ func _refresh_resources() -> void:
 	people_cell.tooltip_text = "사람 %d명 (영지민 %d · 동료 %d) — 누르면 영지민 · 동료 · 관리인 창 (2 · 동료는 6)" % [folk + mates, folk, mates]
 
 
-
-
-
 ## 자원 바 칸 하나를 붉게 n번 깜빡임 (C-150: 1일 18:00 첫 식사 때 피 칸). 칸이 없으면 아무것도 안 함
 func flash_cell(key: String, times: int = 3) -> void:
 	if not _cells.has(key):
@@ -626,11 +623,6 @@ func show_gains(list: Array[Dictionary]) -> void:
 		tween.tween_property(label, "global_position:y", label.global_position.y + 18.0, 1.2)
 		tween.tween_property(label, "modulate:a", 0.0, 1.2).set_delay(0.4)
 		tween.chain().tween_callback(label.queue_free)
-
-
-func _delta_text(key: String) -> String:
-	var d: int = int(_t.day_delta.get(key, 0))
-	return "어제 낮 %+d" % d if d != 0 else "어제 낮 ±0"
 
 
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
@@ -1474,13 +1466,8 @@ func _icon_cell(parent: Container, tex: Texture2D, tint: Color) -> VBoxContainer
 	return cell
 
 
-
-
 ## 어두운 창 · 영주 동그라미가 쓰는 시계 색 (C-180 달밤의 성채, 시계 자신은 C-211부터 CozyTheme): 짙은 자두색 바탕 + 달빛 은테, 밝은 글 · 고른 것은 밝은 보라
-const CLOCK_BG := Color(0.118, 0.09, 0.161, 0.98)
-const CLOCK_GOLD := Color(0.79, 0.83, 0.9)
 const CLOCK_CREAM := Color(0.925, 0.9, 0.96)
-const CLOCK_ON := Color(0.78, 0.66, 1.0)
 
 
 ## 속도 줄 · 근무 줄 · 24시간 시계 (C-039, screens.md ⑧ ③)

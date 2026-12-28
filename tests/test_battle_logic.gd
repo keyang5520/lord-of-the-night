@@ -1418,7 +1418,7 @@ func _test_levelup_skills() -> void:
 	var fifth: String = run.cards_of("lord")[2]
 	_check(not run.lord_equipped().has(fifth) and not run.set_lord_equip(fifth, true), "칸이 차면 장착 못 함")
 	_check(run.set_lord_equip("blood_armor", false) and run.set_lord_equip(fifth, true) and run.lord_equipped().has(fifth) and not run.lord_equipped().has("blood_armor"), "하나 빼고 장착")
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord: BattleUnit = BattleLogic.from_encounter(encounter, run).get_lord()
 	var ids: Array = lord.data.skills.map(func(s: SkillData) -> String: return s.id)
 	_check(ids.size() == 4 and not ids.has("blood_armor"), "전투에는 장착한 4개만 (%s)" % ", ".join(ids))
@@ -1757,9 +1757,9 @@ func _test_lord_cards_c125() -> void:
 	_check(run.grant_first_card() and run.cards_of("lord").has("charm_eye") and run.lord_equipped().find("charm_eye") == run.plan.first_card_slot and not run.grant_first_card(), "첫 스킬 카드: 매혹의 눈 → 3번 칸 (두 번은 안 줌, %s)" % [run.lord_equipped()])
 	run.lord_row = "back"
 	run.levels["lord"] = 5
-	var enc5: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc5: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	run.levels["lord"] = 6
-	var enc6: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc6: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_slot: Callable = func(enc: EncounterData) -> int:
 		for i in enc.party.size():
 			if enc.party[i].is_lord:
@@ -2047,8 +2047,8 @@ func _test_puppet_true_form() -> void:
 	run.prologue = false
 	var fight := _logic([_unit(P, 1, _data("영주", 200, 10, 0, {"is_lord": true})), _unit(E, 0, _data("적", 10, 1, 0))])
 	fight.thirst_gauge = 55.0
-	run.record_battle(fight, run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST))
-	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	run.record_battle(fight, run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST))
+	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	_check(run.thirst_gauge == 55.0 and enc.thirst == 55.0 and BattleLogic.from_encounter(enc, run).thirst_gauge == 55.0, "전투가 끝나도 게이지는 이 밤 동안 이어짐")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.thirst_gauge == 55.0, "저장 (중단 저장)에도 남음")

@@ -4,6 +4,30 @@ extends Resource
 ## 전부 임시 값 (docs/changes/C-004). 거리는 무대 단위 (900 × 500), 시간은 초.
 ## 피해 공식 · 적 레벨 · 상태 값은 옛 BattleRules에서 옮겨 온 것 (단계 6에서 BattleRules를 지움).
 
+@export_group("불빛 속 낚아채기")
+## 피해 배율 · 쓰러뜨렸을 때 지닌 피 · 손이 돌아오는 초 (어둠 속은 snatch_cooldown) · 드러난 뒤 맞기 시작할 때까지의 초
+@export var lit_snatch_power: float = 2.0
+@export var lit_kill_blood: int = 2
+@export var lit_snatch_cooldown: float = 2.5
+@export var lit_penalty_delay: float = 0.5
+
+@export_group("노림 (DarkMenace)")
+## 나오는 전투 종류 · 첫 번째까지 · 그다음 사이 · 자세를 잡는 초 · 손에 끊겼을 때 휘청이는 초
+@export var menace_kinds: PackedStringArray = PackedStringArray(["night"])
+@export var menace_first: float = 7.0
+@export var menace_every: float = 8.0
+@export var menace_seconds: float = 3.5
+@export var menace_stagger: float = 1.0
+## 맞으면 잃는 HP (동료 최대 HP의 비율, 적 1레벨 → 8레벨) · 피의 가호를 받는 중이면 곱함
+@export var menace_hurt_low: float = 0.14
+@export var menace_hurt_high: float = 0.24
+@export var menace_bless_mult: float = 0.4
+## 치켜든 횃불: 빛 반지름 배율 · 초
+@export var kindle_mult: float = 1.6
+@export var kindle_seconds: float = 8.0
+## 영주 AI가 답하기까지 보는 초 (사람의 반응 시간)
+@export var menace_ai_wait: float = 0.9
+
 @export_group("무대와 시간 (2-1)")
 @export var stage_width: float = 900.0
 @export var stage_height: float = 500.0
@@ -41,9 +65,6 @@ extends Resource
 @export var snatch_cooldown: float = 1.5
 ## 낚아채기 피해 = 영주 공격력 × N (방어 무시)
 @export var snatch_power: float = 2.0
-## 참았다 낚아채기: 재사용이 끝난 뒤 안 쓰고 참으면 낚아채기 피해가 점점 세짐. 다 찼을 때 더해지는 배율 (1.0 = 최대 ×2, 0 = 없음) · 다 차는 데 걸리는 초
-@export var snatch_wait_max: float = 0.0
-@export var snatch_wait_seconds: float = 3.0
 ## 클릭 반지름 (화면이 이 안의 가장 가까운 적을 고름)
 @export var snatch_click_radius: float = 26.0
 ## 어둠 속에서 맞히면 + · 그 타격으로 쓰러뜨리면 (합쳐서) +
@@ -324,8 +345,8 @@ extends Resource
 @export var witness_freeze: float = 0.7
 @export var flee_speed_mult: float = 0.8
 @export var flee_damage_mult: float = 1.5
-@export var witness_suspicion: int = 5
-@export var witness_suspicion_max: int = 15
+@export var witness_suspicion: int = 4
+@export var witness_suspicion_max: int = 8
 ## 짐승은 목격 대신 울음: 불빛 안에서 낚아챈 자리의 이 거리 안에 짐승이 있으면 짐승 무리 공격 +% · 초
 @export var howl_radius: float = 120.0
 @export var howl_attack: int = 15
@@ -438,7 +459,6 @@ func dawn_from_at(night_hour: float) -> float:
 @export_group("아이템 (2-12)")
 @export var item_cooldown: float = 5.0
 ## 피 주머니: 지닌 피 + · 성수: 지닌 피 − · 화염병: 반지름 · 불길 (빛) 초
-@export var pouch_blood: int = 3
 @export var holy_blood_cost: int = 1
 @export var flask_radius: float = 110.0
 @export var flask_fire_seconds: float = 4.0
@@ -467,10 +487,6 @@ func dawn_from_at(night_hour: float) -> float:
 ## 쫓겨 돌아옴 (영주 HP 0): 그 밤 전리품이 남는 비율 · 의심 +
 @export var rout_loot_ratio: float = 0.5
 @export var rout_suspicion: int = 5
-## 「영지의 기도」: 그 밤 지닌 피 + (공짜, 상한 안에서) · 「핏빛 계약」: 챙길 수 있는 피 · 교단 0웨이브 벌칙: 다음 밤 챙길 수 있는 피
-@export var prayer_blood: int = 2
-@export var pact_carry: int = 8
-@export var penalty_carry: int = 7
 ## 영주 스킬 재사용은 전투 시작 때 이 비율만큼 남은 채 (0 = 찬 채 시작). 칙령 「밤의 행군」 · 밤 보너스 cards_ready면 선제 전투에서 늘 찬 채
 @export var skill_start_ratio: float = 0.0
 ## 서장을 끝낸 영주가 아는 스킬 (3-1 「서장 전투 2를 이기면 1」. 단계 3에서 배우는 흐름을 넣기 전까지)

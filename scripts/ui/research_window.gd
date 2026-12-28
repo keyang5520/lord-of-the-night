@@ -226,7 +226,7 @@ func _layout_tree(width: float) -> void:
 		names.add_child(c)
 		_lane_counts[lane[0]] = c
 	# 연구 칸
-	for id: String in ResearchLogic.order():
+	for id: String in ResearchLogic.order().filter(_t.research.shown):
 		var d: ResearchData = ResearchLogic.data(id)
 		var b := Button.new()
 		b.name = "Node_" + id
@@ -387,7 +387,7 @@ func rebuild() -> void:
 		var n_all: int = 0
 		var n_done: int = 0
 		for id: String in ResearchLogic.order():
-			if ResearchLogic.data(id).lane == lane[0]:
+			if ResearchLogic.data(id).lane == lane[0] and r.shown(id):
 				n_all += 1
 				n_done += 1 if r.done.has(id) else 0
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
@@ -466,6 +466,8 @@ func _rebuild_top() -> void:
 	for id: String in ResearchLogic.order():
 		if r.done.has(id):
 			continue  # 남은 연구에 드는 재료만
+		if not r.shown(id):
+			continue
 		for key: String in ResearchLogic.data(id).cost:
 			if not key in ["wood", "stone", "gold", "plank", "brick"]:  # 자원 바에 있는 것은 빼고 연구 재료만
 				have[key] = true
@@ -697,6 +699,8 @@ func _draw_tree() -> void:
 		var d: ResearchData = ResearchLogic.data(id)
 		var to: Control = node_buttons[id]
 		for p in d.parents:
+			if not node_buttons.has(String(p)):
+				continue
 			_elbow(node_buttons[String(p)], to, _t.research.done.has(String(p)))
 
 

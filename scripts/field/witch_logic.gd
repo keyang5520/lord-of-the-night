@@ -171,20 +171,6 @@ func note_victory(enemy_ids: Array) -> void:
 			quest.have = int(quest.have) + enemy_ids.count(quest.enemy)
 
 
-## 사냥 밤 필드에 보일 것: 책장 지점 · 묘지 보스 (마녀의 부탁 1 · 2단계는 그대로 필드에서)
-func pages_active(territory_stage: int) -> bool:
-	return chain_step == 1 and not quest.is_empty() and territory_stage >= rules.chain_page_stage
-
-
-func battle_active() -> bool:
-	return chain_step == 2 and not quest.is_empty() and not chain_battle_won
-
-
-func take_page(point_id: String) -> void:
-	if not chain_pages.has(point_id):
-		chain_pages.append(point_id)
-
-
 ## 지금 진행 수 (모아 오기는 가진 수를 넘겨 받음)
 func progress(holding: int) -> int:
 	if quest.is_empty():

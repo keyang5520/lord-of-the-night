@@ -163,7 +163,42 @@ static func finale_battles(flags: Dictionary) -> Array:
 	var out: Array = Array(rules().finale_battles)
 	if flags.has("prep10:powder"):
 		out[1] = "|".join(PackedStringArray(Array(String(out[1]).split("|", false)).filter(func(id: String) -> bool: return id != "powder_bandit")))
+	var walked: int = int(flags.get(WALK_KEY, 1))  # 남작군 깃발이 바르그를 이길 때까지 걸어온 칸
+	if walked <= 0:
+		out[0] = _drop_last(String(out[0]))
+	for i in 2:
+		if walked >= int(rules().walk_extra[i]):
+			out[i] = "%s|%s" % [out[i], rules().finale_extra]
+		for n in SebasErrand.finale_less(flags, i):
+			out[i] = _drop_last(String(out[i]))
 	return out
+
+
+const WALK_KEY: String = "baron_walk"
+
+
+## 결전 한 판에서 맨 뒤 적 하나를 뺌 (적어도 하나는 남김)
+static func _drop_last(line: String) -> String:
+	var list: PackedStringArray = line.split("|", false)
+	return "|".join(list.slice(0, maxi(list.size() - 1, 1)))
+
+
+## 깃발이 출발 칸에서 걸어온 칸을 적어 둠 (바르그를 이기면 그 자리에서 굳음)
+static func note_walk(flags: Dictionary, walked: int) -> void:
+	flags[WALK_KEY] = maxi(walked, 0)
+
+
+## 「결전 적 +1」: 깃발이 지금 자리에서 멈추면 결전이 어떻게 되나 ("" = 그대로)
+static func walk_text(flags: Dictionary) -> String:
+	if not flags.has(WALK_KEY):
+		return ""
+	var walked: int = int(flags[WALK_KEY])
+	if walked <= 0:
+		return "결전 적 −1"
+	var more: int = 0
+	for n: int in rules().walk_extra:
+		more += int(walked >= n)
+	return "결전 적 +%d" % more if more > 0 else ""
 
 
 ## 이번 판 전투에 결전의 사정을 얹음: 못 온 동료 · 부탁을 들어 준 동료

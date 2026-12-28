@@ -109,7 +109,7 @@ func _finish(gs: Node) -> void:
 			break
 		await process_frame
 	ok.pressed.emit()
-	await _until(gs.field_scene())
+	await _until(gs.NIGHT_MAP_SCENE)
 
 
 func _run() -> void:
@@ -118,7 +118,7 @@ func _run() -> void:
 	gs.start_new_run()  # 사용자의 「새 게임」 저장이 있는 상태
 	gs.save_dawn()
 	gs.end_run()
-	var before: Array = [gs.SAVE_PATH, gs.DAWN_PATH].map(func(p: String) -> String: return FileAccess.get_md5(p))
+	var before: Array = [gs.save_path, gs.dawn_path].map(func(p: String) -> String: return FileAccess.get_md5(p))
 	print("[시작 화면 → 1일 밤]")
 	change_scene_to_file(TITLE)
 	await _frames(8)
@@ -126,7 +126,7 @@ func _run() -> void:
 	var button: Button = _find("TitleOath")
 	_check(button != null, "시작 화면에 따로 버튼")
 	await _click(button.get_global_rect().get_center())
-	_check(await _until(gs.field_scene()) and gs.trial and gs.run.oath_story, "밤 지도로 바로 · 새 이야기 규칙")
+	_check(await _until(gs.NIGHT_MAP_SCENE) and gs.trial and gs.run.oath_story, "밤 지도로 바로 · 새 이야기 규칙")
 	await _wait(1.8)
 	await _hush(gs)
 	await _snap("2_map")
@@ -197,8 +197,8 @@ func _run() -> void:
 	await _frames(4)
 	_check(_find("TrialEnd") != null, "시험판 끝 화면 (영지로 안 감)")
 	await _snap("14_end")
-	var after: Array = [gs.SAVE_PATH, gs.DAWN_PATH].map(func(p: String) -> String: return FileAccess.get_md5(p))
-	_check(before == after and not FileAccess.file_exists(gs.SUSPEND_PATH), "사용자의 저장 파일은 그대로 · 중단 저장도 안 남음")
+	var after: Array = [gs.save_path, gs.dawn_path].map(func(p: String) -> String: return FileAccess.get_md5(p))
+	_check(before == after and not FileAccess.file_exists(gs.suspend_path), "사용자의 저장 파일은 그대로 · 중단 저장도 안 남음")
 	(_find("TrialTitle") as Button).pressed.emit()
 	_check(await _until(TITLE) and gs.run == null and not gs.trial, "시작 화면으로")
 	print("")

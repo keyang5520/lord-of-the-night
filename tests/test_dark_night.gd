@@ -82,7 +82,7 @@ func _test_request() -> void:
 	_check(asks.size() == 1 and String(asks[0].get("dark_kind", "")) == "night", "밤 지도 보통 전투 → 새 전투 (dark_kind night)")
 	if asks.is_empty():
 		return
-	_check(int(asks[0].initiative) == FieldLogic.Initiative.AMBUSH, "그림자 걸음 = 선제")
+	_check(int(asks[0].initiative) == EncounterData.Initiative.AMBUSH, "그림자 걸음 = 선제")
 	var enc: EncounterData = run.night_encounter(asks[0])
 	var stage: DarkStageData = DarkStageData.find(enc.stage)
 	_check(enc.dark_kind == "night" and stage != null and stage.region == "west" and stage.moon and enc.ambush, "서쪽 자리 → 달빛 무대 (%s) · 선제" % enc.stage)

@@ -39,10 +39,6 @@ enum Status { BLEED, STUN, CHARM, WEAKEN, VULNERABLE, ARMOR_BREAK, ATK_UP, DEF_U
 ## 나쁜 상태 (정화로 지우는 것)
 const DEBUFFS: Array[Status] = [Status.BLEED, Status.STUN, Status.CHARM, Status.WEAKEN,
 	Status.VULNERABLE, Status.ARMOR_BREAK]
-## 화면에 아이콘으로 띄우는 상태 8개 (battle.md 8장): 나쁜 상태 4 + 버프·디버프 4.
-## 나머지(방어 깨기 · 재생)는 스킬 고유 효과라 설명에만
-const ICON_STATUSES: Array[Status] = [Status.BLEED, Status.STUN, Status.WEAKEN, Status.CHARM,
-	Status.ATK_UP, Status.DEF_UP, Status.VULNERABLE, Status.TAUNT]
 ## 적 AI: 누구를 노리는가 (enemies.md 4장). 동료도 성향에 따라 같은 함수를 쓴다 (battle.md 0장)
 enum Ai { RANDOM, WEAKEST, FRONT, BACK, LORD_FIRST, COUNTER_HUNTER, FLEE, SUPPORT }
 ## 동료 성향 (battle.md 4-2, C-045 · C-156): 공격 · 균형(기본) · 보호 · 끊기 (예고 바 · 도망 바를 띄운 적 먼저)
@@ -101,11 +97,6 @@ const ELEMENT_NAMES: Dictionary = {
 	Element.DARK: "어둠",
 }
 
-const ROW_NAMES: Dictionary = {
-	Row.ANY: "아무 줄",
-	Row.FRONT: "앞줄",
-	Row.BACK: "뒷줄",
-}
 
 const STATUS_NAMES: Dictionary = {
 	Status.BLEED: "출혈",

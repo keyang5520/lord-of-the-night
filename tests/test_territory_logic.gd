@@ -177,7 +177,6 @@ func _check(cond: bool, label: String) -> void:
 func _test_c307_food() -> void:
 	for id: String in ["tax_office", "hospital", "smithy", "carpenter"]:
 		var t := _flat()
-		t.rules.migrate_per_day = 0
 		t.food = 999
 		var p: Dictionary = t.book.people[0]
 		p.satiety = 100
@@ -484,7 +483,7 @@ func _test_start() -> void:
 		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
-	_check(t.stage_up_text() == "2단계: 영지민 20 + 피 40 + 판자 30 + 벽돌 30 + 경계 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
+	_check(t.stage_up_text() == "2단계: 영지민 15 + 피 30 + 판자 20 + 벽돌 20 + 경계 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % t.stage_up_text())
 	t.stage = 2
 	_check(t.stage_up_text() == "3단계: 영지민 45 + 피 80 + 금화 300 + 강철 15 + 문지기 1", "승급 조건 2 → 3: 영지민 45 (C-202)")
 	_check(t.blood_cap() == 200, "2단계 = 영주 집 2레벨 → 피 상한 200 (C-022)")
@@ -740,7 +739,6 @@ func _test_build() -> void:
 ## 농장 · 빵집 · 낚시터 · 좋아하는 음식 (buildings.md 2장, C-059 5 · 6장)
 func _test_new_food() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	_rich(t)
 	var farm := _put_building(t, "farm", Vector2i(0, 0))
 	var g: Dictionary = t.book.people[0]
@@ -780,7 +778,6 @@ func _test_new_food() -> void:
 func _test_children() -> void:
 	var t := _flat()
 	_plain(t)
-	t.rules.migrate_per_day = 0
 	t.day = 0
 	t.food = 99
 	var hans: Dictionary = t.book.people[0]
@@ -1149,7 +1146,6 @@ func _test_first_minutes() -> void:
 	var t := _flat()
 	t.first_days = true
 	t.day = 1
-	t.rules.migrate_per_day = 0
 	_rich(t)
 	t.food = 999
 	var grain: int = t.logistics.stock("grain")
@@ -1282,9 +1278,8 @@ func _test_run_link() -> void:
 	run.depart()
 	run.depart()
 	_check(run.tonight_party_ids() == ["lord"] and run.fatigue.is_empty(), "면접에서 안 받았으면 첫 밤은 영주 혼자 (볼크 · 마르타는 갈림길 면접으로, C-020 ⑥)")
-	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 3)
-	field.recruit_points = run.recruit_points()
-	_check(field.recruit_points.is_empty(), "필드 모닥불에 숨은 동료 없음 (볼크는 2일 갈림길 면접)")
+	_check(run.recruit_points().is_empty(), "밤 지도에 숨은 동료 없음 (볼크는 2일 갈림길 면접)")
+	var field: NightMapLogic = run.make_night_map()
 	run.recruit("blacksmith")  # 관리인는 밤 기한 구출로 (C-099 ⑤, _test_rescues)
 	run.recruit("cook")
 	t.day = 1
@@ -1298,7 +1293,7 @@ func _test_run_link() -> void:
 	lonely.rest_night()
 	_check(not lonely.roster().has("blacksmith") and lonely.last_night.joined.is_empty(), "면접에서 안 받으면 볼크는 새벽에 찾아오지 않음")
 	field.loot = {"blood": 100, "gold": 30, "wood": 8, "stone": 2, "meat": 2, "hide": 1, "residents": 3, "potion_small": 1}
-	run.end_field_night(field)
+	run.end_night_map(field)
 	_check(t.blood == 100 and t.gold == t.rules.start_gold + 30 and t.wood == t.rules.start_wood + 8 and t.stone == t.rules.start_stone + 2 and t.food == t.rules.start_bread and t.logistics.stock("meat") == 6, "피(상한 100까지, C-022)·금화는 바로, 나무·돌은 창고 (60칸), 식량은 급식소가 없어 땅 더미 (피 %d 금화 %d 나무 %d 돌 %d 식량 %d, C-021)" % [t.blood, t.gold, t.wood, t.stone, t.food])
 	var portal: Vector2i = t.logistics.portal_door()
 	_check(t.logistics.stock("meat") >= 6 and t.kitchen.store_total(Logistics.CASTLE) == t.rules.start_bread, "고기 2 → 고기 재료 6은 바로 자원에, 세바스의 빵 8인분 그대로 (C-024 · C-059, 포탈 %s)" % portal)
@@ -1323,11 +1318,10 @@ func _test_run_link() -> void:
 		b.days_left = 0
 	t.assign("tax_officer", t.buildings[0].uid)
 	t.assign("hunter", t.buildings[1].uid)
-	_check(run.enemy_sight_penalty() == 1, "리라가 사냥막에: 다음 밤 적 시야 -1칸")
 	var gold: int = t.gold
-	var night := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 4)
+	var night: NightMapLogic = run.make_night_map()
 	night.loot = {"gold": 100}
-	run.end_field_night(night)
+	run.end_night_map(night)
 	_check(t.gold == gold + 110, "핀치가 징세소에: 밤에 얻은 금화 +10%")
 	run.fatigue["tax_officer"] = 50
 	run.run_day()
@@ -1496,7 +1490,7 @@ func _test_night_bonuses() -> void:
 	t.residents = 14
 	var list: Array[String] = run.night_bonuses()
 	_check(list.size() == 12, "1단계 건물 6개 × 3레벨 = 밤 보너스 12개 (%d)" % list.size())
-	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
 	var logic := BattleLogic.from_encounter(encounter, run)
 	var lord: BattleUnit = logic.get_lord()
@@ -1506,7 +1500,6 @@ func _test_night_bonuses() -> void:
 	_check(logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.has_status(BattleTypes.Status.WEAKEN)), "교수대 3레벨: 적 전원 약화")
 	run.depart()
 	_check(int(run.fatigue.get("blacksmith", 0)) == 0, "출정 피로 0 (C-052, 숙소 2레벨 보너스도 0)")
-	_check(is_equal_approx(run.enemy_sight_scale(), 0.9), "사냥막 2레벨: 적 시야 ×0.9")
 
 
 func _field_run() -> RunState:
@@ -1543,10 +1536,10 @@ func _test_edict_effects() -> void:
 	_check(t.edict_blood(20) == 23 and t.blood == mini(23, t.blood_cap()), "피 태그 2장: 피 획득 +15%")
 	# 전투: 송곳니 · 공포의 기운 · 차가운 눈빛 · 불사의 관 (밤에 한 번)
 	run.edict_set.wear([])
-	var plain: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var plain: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var atk_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.attack
 	run.edict_set.wear(["sharp_fangs", "dread_aura", "undying_coffin"])
-	var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	_check(is_equal_approx(float(enc.edicts.get("sharp_fangs", 0)), 10.0) and enc.edicts.has("dread_aura") and enc.edicts.has("undying_coffin") and int(enc.edicts.tag_blood) == 2, "전투에 칙령 수치 · 태그 단계")
 	var logic := BattleLogic.from_encounter(enc, run)
 	logic.start()
@@ -1557,27 +1550,27 @@ func _test_edict_effects() -> void:
 	logic._undying_coffin(lord)
 	_check(lord.hp == maxi(floori(lord.data.max_hp * 0.3), 1) and logic.coffin_used, "불사의 관: 쓰러지면 HP 30%%로 (%d)" % lord.hp)
 	run.record_battle(logic, enc)
-	_check(run.has_edict("undying_coffin") and not run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "불사의 관은 부서지지 않고 그 밤엔 다시 안 걸림")
+	_check(run.has_edict("undying_coffin") and not run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "불사의 관은 부서지지 않고 그 밤엔 다시 안 걸림")
 	run._reset_night_edicts()
-	_check(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "다음 밤엔 다시")
+	_check(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST).edicts.has("undying_coffin"), "다음 밤엔 다시")
 	# 갈증의 군주: 영지 피 50마다 +3%
 	run.edict_set.wear(["lord_of_thirst"])
 	t.blood = 100
-	var atk: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var atk: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	_check(atk == roundi(atk_plain * 1.06), "갈증의 군주: 피 100 → 영주 공격력 +6%% (%d → %d)" % [atk_plain, atk])
 	# 굶주린 밤: 그날 밤 첫 전투만 +20%
 	run.edict_set.wear(["hungry_night"])
 	t.blood = 0
 	run.battles_tonight = 0
-	var hungry: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var hungry: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	run.battles_tonight = 1
-	var later: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var later: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	_check(hungry == roundi(atk_plain * 1.2) and later == atk_plain, "굶주린 밤: 첫 전투만 +20%% (%d · %d)" % [hungry, later])
 	# 핏빛 계약: 영주 최대 HP −20% · 카드 재사용 −30%
 	run.edict_set.wear([])
 	var hp_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.max_hp
 	run.edict_set.wear(["blood_pact"])
-	var pact_logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run)
+	var pact_logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
 	_check(pact_logic.get_lord().data.max_hp < hp_plain and is_equal_approx(pact_logic.edict_cooldown_cut(), 0.3), "핏빛 계약: 최대 HP ↓ · 재사용 −30%")
 	# 밤 지도: 박쥐 떼 · 그림자 군주 · 새벽 지각생 · 피 냄새 맡는 개 · 관 밖의 새벽 · 그림자 4장
 	run.edict_set.wear([])
@@ -1628,7 +1621,7 @@ func _test_edict_sides() -> void:
 	var t: TerritoryLogic = run.territory
 	var B := CardData.Slot.BATTLE
 	var H := CardData.Slot.HOME
-	var attack: Callable = func() -> int: return BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var attack: Callable = func() -> int: return BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	var put: Callable = func(battle: Array, home: Array) -> void:
 		run.edict_set.battle.assign(battle)
 		run.edict_set.home.assign(home)
@@ -1773,7 +1766,7 @@ func _edict_numbers(card_id: String, side: CardData.Slot) -> String:
 		t.sup_bonus(String(run.sup_list[-1].id), _hut(t, "mill", Vector2i(16, 0))), run._quiet_rage(20), t.secret.excuse_chance(), t.book.leave_days_needed()]
 	for scale: int in [-60, 60]:
 		t.rule_scale = scale
-		var enc: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+		var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 		out.append(enc.edicts)
 		for u: BattleUnit in BattleLogic.from_encounter(enc, run).units:
 			out.append([u.data.id, u.data.attack, u.data.max_hp])
@@ -1811,7 +1804,6 @@ func _test_road_speed() -> void:
 
 func _test_suspicion_rule() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	t.day = 9
 	t.first_days = false
 	t.residents = 40
@@ -1916,7 +1908,7 @@ func _test_growth_paths() -> void:
 	_check(Array(pick.ids).size() == 2 and String(pick.ids[0]).begins_with("perk:"), "8레벨: 특기 2장 중 1장")
 	run.choose_skill(String(pick.ids[0]))
 	_check(Array(run.perks[hb]).size() == 1, "특기를 고름")
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var base: UnitData = load("res://data/units/blacksmith.tres")
 	var volk: UnitData = run.party_member(encounter, encounter.party.find(Units.of(hb)))
 	_check(volk.max_hp >= roundi(base.at_level(8).max_hp * 1.2), "완성 보너스 ①: 최대 HP +20%% (%d)" % volk.max_hp)
@@ -1953,7 +1945,7 @@ func _test_gear_equip() -> void:
 	_check(run.equip_block_reason("hunter", bow) == "" and run.equip_block_reason("lord", plate).begins_with("갑옷 없음"), "리라: 활은 됨 · 갑옷은 아무도 못 낌 (C-056)")
 	var ring: Dictionary = run.add_gear("iron_ring")
 	_check(run.equip("lord", blade.uid) and not run.equip("lord", plate.uid) and run.equip("lord", ring.uid), "영주 칼 + 장신구 (쇠 반지)")
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord: UnitData = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
 	var base: UnitData = load("res://data/units/lord.tres")
 	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp and lord.defense == base.defense + 3, "영주: 철 칼 공격 +3 · 쇠 반지 방어 +3")
@@ -2180,9 +2172,9 @@ func _test_day_flow() -> void:
 	var day: int = run.current_day()
 	run.leave_territory()
 	_check(run.current_day() == day + 1 and not run.night_done, "쉬어도 하루가 지나 다음 밤으로")
-	var field := FieldLogic.new(load(run.plan.field_map), load("res://data/field/rules.tres"), run.current_day())
+	var field: NightMapLogic = run.make_night_map()
 	field.loot = {"gold": 10}
-	run.end_field_night(field)
+	run.end_night_map(field)
 	_check(run.last_night.gained.get("gold", 0) == 10 and not run.last_night.rested and run.dawn_pending, "귀환: 어젯밤 얻은 것 기록")
 
 
@@ -2536,12 +2528,12 @@ func _test_meal_and_capture() -> void:
 	run.finish_return()
 	t.blood = 2
 	run.depart()
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord: UnitData = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
 	var base: UnitData = (load("res://data/units/lord.tres") as UnitData).at_level(lord.level)
 	_check(t.blood == 2 and run.lord_hp_penalty == 15 and lord.max_hp == roundi(base.max_hp * 0.85), "피가 모자라면 영주 굶주림: 이 밤 최대 HP −15%")
 	# 포로 잡기: 제압한 도적 → 귀환하면 감옥
-	var battle_encounter: EncounterData = run.make_field_encounter(["bandit", "wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var battle_encounter: EncounterData = run.make_field_encounter(["bandit", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var battle := BattleLogic.from_encounter(battle_encounter, run)
 	for u in battle.units:
 		if u.team == BattleUnit.Team.ENEMY:
@@ -2551,8 +2543,7 @@ func _test_meal_and_capture() -> void:
 				u.hp = 0
 	run.record_battle(battle, battle_encounter)
 	_check(run.captives == ["bandit"], "제압한 도적 = 포로 (전리품 없음)")
-	var field := FieldLogic.new(load(run.plan.field_map), load("res://data/field/rules.tres"), run.current_day())
-	run.end_field_night(field)
+	run.end_night_map(run.make_night_map())
 	_check(t.castle.prisoners.size() == 1 and run.last_night.prisoners.size() == 1, "귀환: 포로는 지하 감옥으로, 새벽 소식에 한 줄")
 	# C-022: 혈족 · 피의 서약 꺼 둠 → 혈족 테스트는 _test_oath와 같이 뺌
 	_check(run.meal_cost() == 3, "식사: 영주 피 3 (혈족 없음, C-022)")
@@ -2562,7 +2553,6 @@ func _test_lumber_yard() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var t := _open(TerritoryLogic.new(m, _rules2()))
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0  # 이주민이 오면 결과가 흔들림
 	t.food = 99
 	# 숲 바로 옆 빈 땅 찾기
 	var spot := Vector2i(-1, -1)
@@ -2599,7 +2589,6 @@ func _test_shifts() -> void:
 	var t := _open(TerritoryLogic.new(m, shift_rules))
 	_real_cellar(t)
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	t.food = 99
 	t.day = 0  # 0일 낮부터 (아직 밤이 없었음)
 	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(30, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
@@ -2675,7 +2664,6 @@ func _test_hours() -> void:
 	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
 	var t := _open(TerritoryLogic.new(m, _rules2()))
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	t.food = 99
 	t.day = 0
 	t.buildings.append({"uid": t.next_uid, "id": "sawmill", "pos": Vector2i(30, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
@@ -2945,7 +2933,6 @@ func _test_logistics() -> void:
 	var t := _flat()
 	_real_cellar(t)
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	t.food = 999
 	t.plank = 0  # _flat의 판자 · 벽돌 200 (상한 밖)
 	t.brick = 0
@@ -3019,7 +3006,6 @@ func _test_hauling_hands() -> void:
 	var t := _flat()
 	_rich(t)
 	t.food = 999
-	t.rules.migrate_per_day = 0
 	t.book.set_job(t.book.people[0], "build")
 	t.book.set_job(t.book.people[1], "build")
 	var lg: Logistics = t.logistics
@@ -3045,7 +3031,6 @@ func _test_builder_react() -> void:
 	var t := _flat()
 	_rich(t)
 	t.food = 999
-	t.rules.migrate_per_day = 0
 	var p: Dictionary = t.book.people[0]
 	t.book.set_job(p, "build")
 	var lg: Logistics = t.logistics
@@ -3122,7 +3107,6 @@ func _test_builder_react() -> void:
 func _test_mine() -> void:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	t.food = 999
 	_check(t.place_block_reason("mine", Vector2i(0, 0)) == "", "광산: 1단계 · 빈 땅 아무 데나")
 	var mine := _put_building(t, "mine", Vector2i(0, 0))
@@ -3203,7 +3187,6 @@ func _test_bonds() -> void:
 	_check(back.life.bond_of(int(hans.id)).get("kind", "") == "spouse", "옛 저장의 부부도 되살림")
 	# 서로 좋아함 → 같은 집 → 연인
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	t.book.people.clear()
 	var mk := func(gender: String, fatigue: int) -> Dictionary:
 		var p: Dictionary = t.book.make("migrant", "human", {"gender": gender})
@@ -3272,7 +3255,6 @@ func _test_bonds() -> void:
 ## C-078: 집이 완공되면 노숙하던 사람이 바로 들어감 (♥? → 남녀 쌍 → 피로 순) · 자동 이사 없음 · 내보낸 날만 제외 · 걸어가기 · 퇴근 걷기
 func _test_auto_move_in() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	t.book.people.clear()
 	var mk := func(gender: String, fatigue: int) -> Dictionary:
 		var p: Dictionary = t.book.make("migrant", "human", {"gender": gender})
@@ -3338,7 +3320,6 @@ func _test_auto_move_in() -> void:
 func _test_craft_count() -> void:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	t.rules.produce_minutes = t.rules.produce_minutes.merged({"smelter": 30}, true)
 	var saw := _built(t, "smelter", Vector2i(8, 0))
 	t.logistics._put("ore", 100)
@@ -3379,7 +3360,6 @@ func _test_craft_count() -> void:
 	# 빵집 (칸 2, C-130): 가공 주문이 아니라 목표량. 두 사람이 한 판을 같이 구움 → 목표 6이면 두 판 (빵 6인분) 뒤 쉼
 	var f := _flat()
 	f.rules.critical_per_efficiency = 0.0
-	f.rules.migrate_per_day = 0
 	f.food = 999
 	var bakery := _put_building(f, "bakery", Vector2i(0, 8))
 	f.logistics.new_craft(bakery)
@@ -3410,7 +3390,6 @@ func _test_craft_count() -> void:
 func _test_keep_filled() -> void:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	var saw := _built(t, "sawmill", Vector2i(8, 0))
 	t.food = 999
 	var lg: Logistics = t.logistics
@@ -3501,7 +3480,6 @@ func _test_keep_filled() -> void:
 func _keep_yard(n: int) -> TerritoryLogic:
 	var t := _flat()
 	t.rules.critical_per_efficiency = 0.0
-	t.rules.migrate_per_day = 0
 	for i in n:
 		var saw := _built(t, "sawmill", Vector2i(8 + i * 18, 0))
 		t.book.set_job(t.book.people[i], "gather", saw.uid)
@@ -3675,7 +3653,6 @@ func _test_early_days() -> void:
 	var t := _open(TerritoryLogic.new(m, r))
 	t.rng.seed = 7
 	t.day = 1
-	t.rules.migrate_per_day = 0
 	var hans: Dictionary = t.book.people[0]
 	var greta: Dictionary = t.book.people[1]
 	t.book.set_job(greta, "build")  # 그레타가 건축공
@@ -3832,7 +3809,7 @@ func _test_vampire_run() -> void:
 	_put_building(t, "bat_roost", o + Vector2i(2, 8))
 	_check(t.kin_cap_bonus() == 1 and run.night_bonuses().has("lord_max_hp_10") and run.night_bonuses().has("bat_scout"), "관 안치소: 혈족 상한 +1 · 밤 보너스, 박쥐 둥지 정찰")
 	_check(t.upkeep_total() == 1, "유지비 합: 관 안치소 피 1")
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
 	var lord: BattleUnit = BattleLogic.from_encounter(encounter, run).get_lord()
 	_check(lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "관 안치소: 영주 최대 HP +10%% (%d)" % lord.data.max_hp)
@@ -3842,9 +3819,6 @@ func _test_vampire_run() -> void:
 	run.depart()
 	_check(run.night_bonuses().has("hp_cost_minus_2") and run.night_bonuses().has("drain_plus_15") and not t.items.has("thick_blood") and int(t.items.rose_potion) == 1,
 		"출발 때 진한 피 · 장미 물약을 하나씩 마심 → 이 밤 보너스")
-	var field := FieldLogic.new(load("res://data/field/black_forest.tres"), load("res://data/field/rules.tres"), 1)
-	t.castle.intel = 0
-	_check(run.reveal_intel(field) == 1, "박쥐 정찰: 정보가 없어도 숨은 곳 1곳 표시")
 	_check(run.card_slots("blacksmith") == run.plan.companion_learned_slots, "혈족 회랑이 없으면 스킬 칸 그대로")
 
 
@@ -4228,7 +4202,7 @@ func _test_witch_day() -> void:
 	run.witch.friendship = 70
 	var last: Dictionary = run.witch.visible_stock()[-1]
 	_check(last.name == "저주 장신구" and run.witch_buy_block(last, false) == "구현 전", "밤의 벗: 저주 장신구 칸 (구현 전)")
-	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	_check(Array(encounter.items).any(func(i: ItemData) -> bool: return i.id == "witch_heal"), "산 물약은 다음 전투 아이템에")
 
 
@@ -4676,7 +4650,6 @@ func _test_work_hours() -> void:
 ## work_until(720)이 퇴근 (logistics.end_day)을 안 불러 일터에 서 있었음
 func _test_work_end_dusk() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	t.food = 999
 	var p: Dictionary = t.book.people[0]
 	var yard: Dictionary = _put_building(t, "lumber_yard", Vector2i(28, 4))
@@ -4693,7 +4666,6 @@ func _test_work_end_dusk() -> void:
 ## C-116 ③ 식사 기준 = 영주 지침 (30~80, 저장) · ④ 즉시 취침 (오늘 근무 끝 = 지금, 내일은 원래대로) · ② 칸 빼기
 func _test_meal_line_sleep_now() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	t.food = 999
 	_check(t.meal_line == t.rules.eat_below and t.meal_line == 50, "식사 기준 처음 50")
 	_check(not t.set_meal_line(20) and not t.set_meal_line(90) and t.set_meal_line(80) and t.meal_line == 80, "30~80만")
@@ -4719,7 +4691,6 @@ func _test_meal_line_sleep_now() -> void:
 	_check(copy.meal_line == 50, "식사 기준 저장")
 	# ④ 즉시 취침
 	var u := _flat()
-	u.rules.migrate_per_day = 0
 	u.food = 999
 	var q: Dictionary = u.book.people[0]
 	var yard2: Dictionary = _put_building(u, "lumber_yard", Vector2i(28, 4))
@@ -4915,14 +4886,14 @@ func _test_c050() -> void:
 	run.start()
 	run.prologue = false
 	var lord: UnitData = load("res://data/units/lord.tres")
-	var base_hp: int = run.party_member(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), 0).max_hp
+	var base_hp: int = run.party_member(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), 0).max_hp
 	run.territory.blood = 50
 	_check(run.awaken_block_reason() != "" and run.awaken() != "" and run.awakening == 0, "피 60이 없으면 각성 못 함")
 	run.territory.blood = 60
 	_check(run.awaken_block_reason().contains("피의 제단") and run.awaken().contains("피의 제단") and run.awakening == 0, "피의 제단이 없으면 각성 못 함 (C-201)")
 	run.territory.research.done["blood_altar"] = true
 	run.awaken()
-	var hp1: int = run.party_member(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), 0).max_hp
+	var hp1: int = run.party_member(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), 0).max_hp
 	_check(run.awakening == 1 and run.territory.blood == 0 and hp1 == roundi(base_hp * 1.2), "각성 1: 피 −60 · 최대 HP +20%% (%d → %d)" % [base_hp, hp1])
 	run.territory.blood = 250
 	var slots: int = run.lord_equip_slots()
@@ -4933,7 +4904,7 @@ func _test_c050() -> void:
 	run.territory.research.done["blood_altar_3"] = true
 	run.awaken()
 	_check(run.awakening == 3 and run.territory.blood == 0 and run.lord_equip_slots() == slots + 1 and is_equal_approx(run.awakening_thirst_shift(), 0.1), "각성 2 · 3: 피 100 · 150, 스킬 칸 +1, 갈증 구간 +10%p")
-	var logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST), run)
+	var logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
 	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_shift, 0.1), "전투: 피 단계 · 갈증 이동이 넘어감")
 	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
 
@@ -5035,13 +5006,13 @@ func _test_c050() -> void:
 		g.book.add_new(1, "rescued")
 	g.strong_kills = 1
 	g.logistics.remove("plank", g.logistics.stock("plank"))
-	_check(g.stage_up_block_reason().contains("판자 0 / 30"), "재료 (판자 · 벽돌 30)도 있어야 (C-202)")
+	_check(g.stage_up_block_reason().contains("판자 0 / 20"), "재료 (판자 · 벽돌 20)도 있어야 (C-202)")
 	g.gain("plank", 200)
 	g.gain("brick", 200)
 	_check(g.stage_up_block_reason() == "", "조건을 채우면 가능")
 	var planks: int = g.amount_of("plank")
 	g.stage_up()
-	_check(g.amount_of("plank") == planks - 30 and g.research.level == 2, "승급: 판자 30을 냄 · 지하실 벽이 같이 치워짐 (값 없음)")
+	_check(g.amount_of("plank") == planks - 20 and g.research.level == 2, "승급: 판자 20을 냄 · 지하실 벽이 같이 치워짐 (값 없음)")
 	# 경계 강적은 밤 깃발에서 (C-202): 잿빛 송곳니는 안 셈
 	run.field_flags = {"slain:w_t5": true}
 	run.count_strong_kills()
@@ -5319,7 +5290,6 @@ func _test_resource_bar_groups() -> void:
 func _test_blueprint() -> void:
 	var t := _flat()
 	t.food = 999
-	t.rules.migrate_per_day = 0
 	t.book.set_job(t.book.people[0], "build")
 	var cost: Dictionary = t.build_cost("house")
 	_check(int(cost.get("wood", 0)) == 6 and int(cost.get("stone", 0)) == 3, "오두막 = 나무 6 · 돌 3 (%s)" % [cost])
@@ -5583,7 +5553,6 @@ func _test_guest_seats() -> void:
 	var t := _flat()
 	_rich(t)
 	t.rules = t.rules.duplicate(true)  # 다른 테스트와 같이 쓰는 규칙은 그대로
-	t.rules.migrate_per_day = 0
 	t.rules.guest_seats["canteen"] = [2, 4, 6]
 	while t.book.people.size() < 8:
 		t.book.add(t.book.make("native"))
@@ -6889,7 +6858,6 @@ func _swap(t: TerritoryLogic, r: ResearchLogic) -> void:
 ## C-191: 낚시터 7×7 (옛 저장은 빈자리로) · 일 배정은 지금 자리에서 걷기 · 장식을 뺀 건물 3레벨 (이름 · 효과) · 중형 · 대형 창고 연구
 func _test_levels_all() -> void:
 	var t := _flat()
-	t.rules.migrate_per_day = 0
 	# 일 배정: 지금 서 있는 자리에서
 	t.book.people.clear()
 	var p: Dictionary = t.book.make("migrant", "human", {"gender": "m"})
@@ -8829,7 +8797,6 @@ func _test_resume_spots() -> void:
 	_rich(t)
 	t.food = 999
 	t.rules = t.rules.duplicate(true)
-	t.rules.migrate_per_day = 0
 	t.rules.guest_seats["canteen"] = [1, 2, 3]  # 줄이 서게
 	while t.book.people.size() < 10:
 		t.book.add(t.book.make("native"))

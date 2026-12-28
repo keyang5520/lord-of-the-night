@@ -22,11 +22,6 @@ static func to_cell(pos: Vector2, cs: float) -> Vector2i:
 	return Vector2i(floori(pos.x / cs), floori(pos.y / cs))
 
 
-## 화면 → 칸 (가운데 기준: 반올림, 필드)
-static func to_cell_round(pos: Vector2, cs: float) -> Vector2i:
-	return Vector2i(roundi(pos.x / cs), roundi(pos.y / cs))
-
-
 ## 그리는 순서 키: 바닥 아래 끝 줄(bottom)이 큰 것이 나중, 같은 줄은 왼쪽부터
 static func sort_key(bottom: float, x: float) -> float:
 	return bottom * 1000.0 + x

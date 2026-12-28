@@ -137,12 +137,12 @@ var trail_left: float = 0.0
 var eclipse_zones: Array[Dictionary] = []
 ## 낚아채기 재사용 남은 초 · 스킬 칸 (최대 4) · 스킬 id → 재사용 남은 초
 var snatch_cd: float = 0.0
+## 이번 재사용이 시작된 길이 (화면의 고리가 차오르는 기준)
+var snatch_cd_from: float = 0.0
 ## 이름 부르기 (C-223): 남은 횟수 (방어전은 웨이브마다 다시 참)
 var calls_left: int = 0
 ## 어둠 속에 낚아챌 적이 하나도 없이 지난 초 (부를 만한 순간 알림에만 씀)
 var no_prey_for: float = 0.0
-## 재사용이 끝난 뒤 낚아채지 않고 참은 초 (참았다 낚아채기)
-var snatch_wait: float = 0.0
 var lord_skills: Array[SkillData] = []
 var skill_cd: Dictionary = {}
 ## 붉은 눈 (커서 자리). 화면이 넣음
@@ -209,6 +209,8 @@ var _spawn_index: Dictionary = {}
 var beats: DarkBeatRunner = null
 ## 강한 몹의 고유 장치 (C-260). null = 없음
 var gimmick: DarkGimmick = null
+## 보통 밤 전투의 「노림」 (불빛 안에서 동료를 노리는 적). 없는 전투는 null
+var menace: DarkMenace = null
 ## 문에 이만큼 닿으면 못 막음 (0 = 규칙 값 door_limit, 8일 선발대는 둘)
 var door_most: int = 0
 
@@ -303,6 +305,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 			logic.beats = DarkBeatRunner.new(logic, encounter.beats, encounter.enemies)
 	if encounter.gimmicks:
 		logic.gimmick = DarkGimmick.find(logic, encounter)
+	if DarkMenace.fits(logic):
+		logic.menace = DarkMenace.new(logic)
 	return logic
 
 
@@ -557,7 +561,6 @@ func step() -> void:
 	time += dt
 	if beats != null:
 		beats.step(dt)
-	snatch_wait = snatch_wait + dt if snatch_cd <= 0.0001 else 0.0
 	snatch_cd = maxf(snatch_cd - dt, 0.0)
 	flare_cd = maxf(flare_cd - dt, 0.0)
 	item_cd = maxf(item_cd - dt, 0.0)
@@ -572,6 +575,8 @@ func step() -> void:
 	_tick_realm(dt)
 	if gimmick != null:
 		gimmick.step(dt)
+	if menace != null:
+		menace.step(dt)
 	_tick_defense(dt)
 	if _check_over():
 		return
@@ -733,6 +738,8 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 	if unit.role == DarkTypes.Role.PRIEST or unit.role == DarkTypes.Role.TURRET:  # 사제는 서서 기도 · 포탑은 안 움직임
 		return
 	if unit.wind_left > 0.0:  # 큰 기술을 모으는 중
+		return
+	if menace != null and menace.by == unit:  # 노리는 중: 그 자리에서 자세를 잡음
 		return
 	if gimmick != null and gimmick.act(unit, dt):  # 강한 몹의 장치 (C-260)
 		return
@@ -2036,18 +2043,6 @@ func thirst_bonus() -> float:
 	return dark.thirst_bonus(carried_blood)
 
 
-## 참았다 낚아채기: 지금 얼마나 찼나 0 ~ 1
-func snatch_wait_ratio() -> float:
-	if dark.snatch_wait_max <= 0.0 or snatch_cd > 0.0001:
-		return 0.0
-	return clampf(snatch_wait / maxf(dark.snatch_wait_seconds, 0.1), 0.0, 1.0)
-
-
-## 참았다 낚아채기의 피해 배율 (×1 ~ ×(1 + snatch_wait_max)). 낚아채기 한 대에만 걸림 (한 획 · 남김없이에는 안 걸림)
-func snatch_wait_mult() -> float:
-	return 1.0 + dark.snatch_wait_max * snatch_wait_ratio()
-
-
 ## 낚아채기 피해 (방어 무시): 영주 공격력 × 배율 × 갈증. 달아나는 적은 +50%
 func snatch_damage(target: DarkUnit = null) -> int:
 	var lord: BattleUnit = get_lord()
@@ -2144,11 +2139,37 @@ func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	return list
 
 
+## 불빛 속 낚아채기가 줄 피해 (누르기 전에 보여 줌)
+func lit_snatch_damage(target: DarkUnit) -> int:
+	return maxi(roundi(snatch_damage(target) * (dark.mark_mult if target.marked > 0.0 else 1.0) * dark.lit_snatch_power), 1)
+
+
+## 지금 불빛 속에서 낚아채면 나를 볼 적 모두 (머리 위에 눈): 볼 사람 + 덤빌 적
+func eyes_on(target: DarkUnit) -> Array[DarkUnit]:
+	var out: Array[DarkUnit] = witnesses_for(target)
+	for unit in attackers_for(target):
+		if not out.has(unit):
+			out.append(unit)
+	return out
+
+
+## 빛이 영주에게 닿음 (치켜든 횃불): 낚아채지 않았어도 드러나, 그 빛 안의 적이 덤빔
+func reveal_lord(by: DarkUnit) -> void:
+	lord_exposed = dark.lord_exposed_sec
+	_lord_attackers = attackers_for(by)
+	if not _lord_attackers.has(by):
+		_lord_attackers.append(by)
+	message.emit("치켜든 횃불에 영주가 드러났다!")
+
+
 ## 드러난 동안: 칠 수 있는 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때만)
 func _tick_exposed(dt: float) -> void:
 	if lord_exposed <= 0.0:
 		return
 	var lord: BattleUnit = get_lord()
+	if dark.lord_exposed_sec - lord_exposed < dark.lit_penalty_delay - 0.0001:  # 낚아챈 손맛이 먼저, 맞는 것은 조금 뒤
+		lord_exposed -= dt
+		return
 	var waiting: Array[DarkUnit] = []
 	var runners: Array[DarkUnit] = []
 	for unit in _lord_attackers:
@@ -2227,8 +2248,8 @@ func snatch(target: DarkUnit) -> bool:
 	if snatch_block_reason(target) != "":
 		return false
 	snatches += 1
-	_snatch_hit(target, snatch_wait_mult(), false)
-	snatch_wait = 0.0
+	var lit: bool = would_expose(target)
+	_snatch_hit(target, 1.0, false)
 	if _free_snatch:  # 선제: 첫 낚아채기는 재사용 없음
 		snatch_cd = 0.0
 	elif true_form_left > 0.0:
@@ -2236,11 +2257,12 @@ func snatch(target: DarkUnit) -> bool:
 	elif frenzy_left > 0.0:
 		snatch_cd = dark.frenzy_snatch_cd
 	else:
-		snatch_cd = snatch_cooldown()
+		snatch_cd = maxf(snatch_cooldown(), dark.lit_snatch_cooldown) if lit else snatch_cooldown()  # 드러난 손은 늦게 돌아옴
 	if _snatch_again:  # 전용 아이템 「끊어진 밧줄」 (카스)
 		snatch_cd = 0.0
 		_snatch_again = false
 	_free_snatch = false
+	snatch_cd_from = snatch_cd
 	_check_over()
 	changed.emit()
 	return true
@@ -2260,7 +2282,7 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 			for unit in stage_units:
 				if unit != target and unit.on_stage() and not unit.fleeing and _may_witness(unit):
 					seen.append(unit)
-	var amount: int = maxi(roundi(snatch_damage(target) * power * (dark.mark_mult if target.marked > 0.0 else 1.0)), 1)
+	var amount: int = maxi(roundi(snatch_damage(target) * power * (dark.mark_mult if target.marked > 0.0 else 1.0) * (dark.lit_snatch_power if lit and not fang else 1.0)), 1)
 	if beats != null and beats.one_blow(target):
 		amount = maxi(amount, target.hp + target.shield)
 	_exclusive_on_snatch(target)
@@ -2288,6 +2310,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	else:
 		_damage(target, amount, null, {"snatch": true, "lit": lit})
 	var killed: bool = not target.is_active()
+	if menace != null:
+		menace.touched(target)
 	if target.tag == "silver" and not killed and carried_blood > 0:  # 은 수도사: 낚아채면 손이 덴다
 		carried_blood = maxi(carried_blood - dark.silver_burn, 0)
 		message.emit("은에 손이 데었다 (지닌 피 −%d)" % dark.silver_burn)
@@ -2296,6 +2320,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	if killed and not captured and has_blood(target) and edicts.has("sharp_fangs") and rng.randf() < float(edicts.sharp_fangs) / 100.0:
 		_gain_blood(1)  # 칙령 「날카로운 송곳니」: 낚아채기로 쓰러뜨릴 때 N%로 지닌 피 +1 더
 		message.emit("날카로운 송곳니 — 지닌 피 +1")
+	if lit and killed and has_blood(target) and not captured:  # 불빛 속 한 방: 쓰러뜨렸을 때만 피가 참
+		_gain_blood(dark.lit_kill_blood)
 	if fang and killed and skill_cd.has("dh_stroke"):  # 「남김없이」로 쓰러뜨리면 한 획 재사용이 바로 참
 		skill_cd["dh_stroke"] = 0.0
 	if trail_left > 0.0:  # 「붉은 자국」: 낚아챈 자리에 어둠이 남음
@@ -2552,8 +2578,8 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 			if _allies_left() == 0:
 				return "동료가 없어요"
 		"dh_dread":
-			if not stage_units.any(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.on_stage() and u.fleeing):
-				return "달아나는 적이 없어요"
+			if not stage_units.any(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.on_stage() and u.fleeing) and (menace == null or menace.by == null):
+				return "달아나거나 노리는 적이 없어요"
 		"dh_oath":
 			var giver: DarkUnit = _oath_giver(target)
 			if giver == null:
@@ -2640,11 +2666,11 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 		"dh_dread":
 			var held: int = 0
 			for unit in stage_units:
-				if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.fleeing:
+				if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and (unit.fleeing or (menace != null and menace.by == unit)):
 					freeze(unit, dark.dread_seconds * k)
 					unit.shrouded = dark.dread_seconds * k
 					held += 1
-			message.emit("돌아보지 마: 달아나던 %d명이 굳었다" % held)
+			message.emit("돌아보지 마: %d명이 굳었다" % held)
 		"dh_frenzy":
 			frenzy_left = dark.frenzy_seconds * k
 			snatch_cd = minf(snatch_cd, dark.frenzy_snatch_cd)
@@ -2816,6 +2842,8 @@ func _stroke(from: Vector2, to: Vector2, k: float) -> void:
 	for unit in hits:
 		var amount: int = maxi(roundi(snatch_damage(unit) * dark.stroke_power * k * (dark.mark_mult if unit.marked > 0.0 else 1.0)), 1)
 		_damage(unit, amount, null, {"snatch": true, "stroke": true})
+		if menace != null:
+			menace.touched(unit)
 	cycle_pending = 0.0
 	if hits.size() >= 2:
 		_gain_blood(hits.size() * dark.stroke_multi_blood)

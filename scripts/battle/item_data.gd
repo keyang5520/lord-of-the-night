@@ -36,3 +36,18 @@ enum Kind { CONSUMABLE, MATERIAL, UPGRADE, VALUABLE }
 ## carried_blood 지닌 피 + · smoke 찍은 자리 어둠 구역 · damage_fire 찍은 자리 피해 + 불길 …  (DarkBattleLogic.ITEM_TARGETS)
 @export var dark_effect: String = ""
 @export var dark_value: int = 0
+
+
+static var _name_to_id: Dictionary = {}
+
+
+## 아이템 이름 → id, 없으면 "" (enemies.csv의 reward_items가 이름으로 적혀 있어서). "포션"은 하급 회복약
+static func id_by_name(item_name: String) -> String:
+	if _name_to_id.is_empty():
+		_name_to_id["포션"] = "potion_small"
+		for file_name in DirAccess.get_files_at("res://data/items/"):
+			var path: String = "res://data/items/" + file_name.trim_suffix(".remap")
+			if path.ends_with(".tres"):
+				var item: ItemData = load(path)
+				_name_to_id[item.display_name] = item.id
+	return _name_to_id.get(item_name, "")
