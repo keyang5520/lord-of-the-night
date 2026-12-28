@@ -423,7 +423,7 @@ func _night() -> void:
 func _act_here(scene: Node, night: NightMapLogic) -> bool:
 	var in_finale: bool = night.finale_fighting()
 	var hurt: bool = gs.run.lord_hp_ratio() < 0.35
-	for option: Dictionary in night.pin_options():
+	for option: Dictionary in night.site_work.pin_options():
 		var id: String = String(option.id)
 		var key: String = "%d:%s:%s" % [night.day, night.site, id]
 		if not bool(option.enabled) or SKIP_OPTIONS.has(id) or (id == "finale" and _lord_level() < 10):

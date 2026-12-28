@@ -65,7 +65,7 @@ func _here(night: NightMapLogic) -> Array:
 ## 그 자리에 서서 싸움을 검
 func _fight(night: NightMapLogic, at: String) -> void:
 	night.site = at
-	night.act("fight")
+	night.site_work.act("fight")
 
 
 func _next_dawn(run: RunState, night: NightMapLogic) -> Array:

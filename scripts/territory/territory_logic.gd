@@ -2266,8 +2266,6 @@ func efficiency(b: Dictionary) -> float:
 		return 0.0
 	if band_events.resting(b):  # 순회 수사 [🦇 건물을 쉬게 한다] (C-162)
 		return 0.0
-	if int(b.get("wolf_day", -1)) == day:  # 늑대 떼를 막지 못한 날 (C-017)
-		return _efficiency_raw(b) * rules.wolves_fail_output
 	return _efficiency_raw(b)
 
 
@@ -3170,7 +3168,7 @@ func to_dict() -> Dictionary:
 		"cleared_ruins": cleared_ruins.keys(), "ruin_searches": ruin_searches.duplicate(),
 		"prev_amounts": prev_amounts.duplicate(), "day_delta": day_delta.duplicate(), "pinned": pinned.duplicate(), "hour": hour,
 		"day_started": day_started, "today_snaps": today_snaps.duplicate(true), "yesterday_snaps": yesterday_snaps.duplicate(true),
-		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), "last_banquet": last_banquet, 
+		"day_report": _day_report.duplicate(), "acc": _acc.duplicate(), "got": _got.duplicate(), 
 		"lord_cell": [lord_cell.x, lord_cell.y], 
 		"veil_freebie_used": veil_freebie_used,
 		"quests": quest_board.to_dict(),
@@ -3368,7 +3366,6 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			"order": int(j.order), "min": float(j.min), "work_min": float(j.get("work_min", 0.0)), "blocked": false})
 	for key: String in d.get("clear_tally", {}):
 		t.clear_tally[key] = int(d.clear_tally[key])
-	t.last_banquet = int(d.get("last_banquet", -100))
 	var lc: Array = d.get("lord_cell", [-1, -1])
 	t.lord_cell = Vector2i(int(lc[0]), int(lc[1]))
 	t.veil_freebie_used = bool(d.get("veil_freebie_used", false))
@@ -4264,8 +4261,6 @@ func resident_matches(p: Dictionary, filter: String) -> bool:
 
 # ── 뱀파이어 건물 (buildings.md 2-4, C-011) ───────────
 
-## 마지막 연회 날 (가면 무도회장, 7일에 1번)
-var last_banquet: int = -100
 ## 치료소 (C-069): 오늘 사혈한 사람 수 (창 「오늘 사혈 n/3」) · 지금까지 사혈 수 (처음 안내 first_checkup)
 var checkups_today: int = 0
 var checkups_total: int = 0
@@ -4329,27 +4324,6 @@ func aura_sources() -> Array[Dictionary]:
 			if data.has_aura():
 				list.append({"id": id, "data": data, "center": castle_center(), "global": true})
 	return list
-
-
-## 장미 물약 (피의 장미 정원): 검은 장미 2 + 피 5 → 1개. 못 하면 이유
-func rose_potion_block_reason() -> String:
-	if count_on("blood_rose_garden") == 0:
-		return "피의 장미 정원이 필요"
-	for key: String in rules.rose_potion_cost:
-		if amount_of(key) < int(rules.rose_potion_cost[key]):
-			return "%s 부족" % resource_name(key)
-	return ""
-
-
-## 연회 (가면 무도회장, 7일에 1번): 피 30 + 금화 100 → 라이벌 긴장도 −10, 동료 충성 +3
-func banquet_block_reason() -> String:
-	if count_on("masquerade_hall") == 0:
-		return "가면 무도회장이 필요"
-	if day - last_banquet < rules.banquet_every:
-		return "%d일에 다시 열 수 있음" % (last_banquet + rules.banquet_every)
-	if not can_pay(rules.banquet_cost):
-		return "비용 부족 (%s)" % cost_text(rules.banquet_cost)
-	return ""
 
 
 ## 밤의 미사 (핏빛 예배당): 영지민 2명이 숭배자로, 공포가 충성으로 = 통치 저울 +5 (C-157), 아벨 충성 −5

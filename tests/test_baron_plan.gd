@@ -167,7 +167,7 @@ func _test_prep() -> void:
 		_check(String(pin.get("prep", "")) == id.get_slice(":", 0) and night.is_battle_pin(pin) and pin.level > 0, "%s → %s에 「%s」" % [id, info.site, pin.get("title", "")])
 		night.site = String(info.site)
 		night.fight._request_pin_battle(pin)
-		_check(night._battle.size() > 0 and (night._battle.dark_mult as Array).size() == 2, "전투가 열림")
+		_check(night.fight._battle.size() > 0 and (night.fight._battle.dark_mult as Array).size() == 2, "전투가 열림")
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		_check(night.flags.has("prep10:" + id.get_slice(":", 0)) and BaronPlan.prep_pin(night.flags, id.get_slice(":", 0)).is_empty(), "이기면 준비가 끝남")
 	BaronPlan.pick_prep(run, "none")
@@ -204,7 +204,7 @@ func _test_finale() -> void:
 	_check(pin.battles == ["empire_scout|road_patrol|crossbowman", "bandit_raider|road_patrol", "baron|crossbowman"], "세 판 구성 (화약병이 빠짐) %s" % str(pin.battles))
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
-	night.act("finale")
+	night.site_work.act("finale")
 	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직 (%s)" % [asked])
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	if asked.size() < 2:

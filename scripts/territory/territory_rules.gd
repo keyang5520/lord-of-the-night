@@ -692,7 +692,6 @@ extends Resource
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
 ## 장미 물약: 검은 장미 2 + 피 5 → 1개 (밤 출발 때 마시면 흡혈 +15%p, 보너스 id drain_plus_15)
-@export var rose_potion_cost: Dictionary = {"black_rose": 2, "blood": 5}
 ## 심문실: 심문 1번에 정보 2, 설득 +20%, 처형 피 +5 더
 @export var interrogation_intel: int = 2
 @export var interrogation_persuade: float = 0.2
@@ -706,13 +705,10 @@ extends Resource
 @export var mist_farm: float = -0.1
 ## 가면 무도회장: 연회 7일에 1번, 피 30 + 금화 100 → 라이벌 긴장도 −10, 동료 충성 +3
 @export var banquet_every: int = 7
-@export var banquet_cost: Dictionary = {"blood": 30, "gold": 100}
 
 @export_group("피의 목욕탕 · 혈족 기분 (C-014, 제안값)")
 ## 혈족 기분 기본값 (혈족이 될 때). 지금은 표시만 (영지 행복·공포 평균에 안 들어감)
-@export var kin_mood_base: int = 50
 ## 피의 목욕: 새벽 06:00에 쿨타임이 끝난 혈족이 자동으로 → 기분 +N, 효과·쿨타임 (게임 분)
-@export var bath_mood: int = 10
 
 @export_group("배고픔 표정 (C-015)")
 ## 인간(영지민 · 인간 동료): 포만감이 이 값 아래면 배고픔 / 굶주림. 오늘 식량이 저녁 끼니에 모자랄 것 같아도 배고픔 (식량 예고)
@@ -1397,7 +1393,6 @@ extends Resource
 
 @export_group("영지 사건 전투 (C-017)")
 ## 늑대 떼: 숲(F)이 이 칸 안에 있는 농장 (2단계). 안 가면 그날 그 농장 산출 ×
-@export var wolves_fail_output: float = 0.5
 
 @export_group("보라 늪 · 마녀의 집 (C-018)")
 

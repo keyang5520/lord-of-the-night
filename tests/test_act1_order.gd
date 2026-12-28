@@ -43,7 +43,7 @@ func _lose(run: RunState, at: String) -> Array:
 	var night: NightMapLogic = _night(run)
 	night.site = at
 	night.fight._request_pin_battle(night.pin_at(at))
-	night._battle["dark_kind"] = "night"
+	night.fight._battle["dark_kind"] = "night"
 	night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 	var saved: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), load("res://data/field/rules.tres"))
 	_check(night.returned and saved.main_lost, "%s에서 지고 돌아옴 (저장해도 남음)" % at)

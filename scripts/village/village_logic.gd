@@ -80,7 +80,7 @@ func play_why() -> String:
 ## 놀이가 끝남 (C-322): 얻는 것 · 호감 (내 마을이면 안 오름) · 처음 이기면 거점 포탈
 func play_result(loot: Dictionary, favor_up: int, won: bool) -> void:
 	for res: String in loot:
-		night._add_loot(res, int(loot[res]))
+		night.site_work._add_loot(res, int(loot[res]))
 	var base: String = night.village_site(data.id)
 	var opens: bool = won and not night.base_open(base)
 	if favor_up != 0 and not occupied():
@@ -361,7 +361,7 @@ func act(bid: String, option: String) -> String:
 	elif option.begins_with("gift:"):
 		var res: String = option.trim_prefix("gift:")
 		var n: int = r.favor_gift_gold if res == "gold" and data.race == "dwarf" else (r.favor_gift_steel if data.race == "dwarf" else int(data.gifts[res]))
-		night._add_loot(res, -n)
+		night.site_work._add_loot(res, -n)
 		if data.race == "dwarf":
 			night.favor_gifted = true
 		else:
@@ -371,9 +371,9 @@ func act(bid: String, option: String) -> String:
 	elif option == "quest":
 		night._spend(r.village_quest_minutes)
 		if data.race == "dwarf":
-			night.take_dwarf_quest()
+			night.site_work.take_dwarf_quest()
 		else:
-			night.place_village_quest(data)
+			night.pins_maker.place_village_quest(data)
 		text = "의뢰를 받았다. 지도에 의뢰 핀이 생겼다."
 		if data.quest.has("ask"):
 			text = "「%s」 (지도에 부탁 핀이 생겼다)" % String(data.quest.ask)
@@ -386,12 +386,12 @@ func act(bid: String, option: String) -> String:
 		var b: Dictionary = data.barter[int(option.get_slice(":", 1))]
 		var n: int = _price(int(b.n))
 		var key: String = tonight("barter") + ":" + option.get_slice(":", 1)
-		night._add_loot(String(b.give), -n)
-		night._add_loot(String(b.get), 1)
+		night.site_work._add_loot(String(b.give), -n)
+		night.site_work._add_loot(String(b.get), 1)
 		night.flags[key] = int(night.flags.get(key, 0)) + 1
 		text = "%s %d → %s 1. 저울도 말도 없다. 냄새만 맡고 고개를 끄덕인다." % [_name(String(b.give)), n, _name(String(b.get))]
 	elif option == "guide_wolf":
-		night._add_loot("meat", -_price(r.guide_wolf_meat))
+		night.site_work._add_loot("meat", -_price(r.guide_wolf_meat))
 		night.call_guide_wolf()
 		text = "늙은 늑대 한 마리가 고기를 물고 일어나 앞장선다. 이 밤 서쪽 숲이 조금 더 멀리 보인다."
 	elif option == "rumor":
@@ -400,27 +400,27 @@ func act(bid: String, option: String) -> String:
 		night.flags["rumor:%s:%d" % [data.id, night.day]] = true
 		text = _rumor()
 	elif option == "beer":
-		night._add_loot("gold", -_price(r.beer_gold))
+		night.site_work._add_loot("gold", -_price(r.beer_gold))
 		night.flags[tonight("beer")] = true
 		if not occupied():
 			night.village_favor_add(data.id, r.beer_favor, "교대 맥주")
 		text = "미라벨: 「…쓰다.」 드워프: 「그게 맛이오.」\n" + _rumor()
 	elif option == "carve":
-		night._add_loot("rune_stone", -_price(r.carve_rune))
-		night._add_loot("gold", -_price(r.carve_gold))
-		night._add_loot("temper_stone", 1)
+		night.site_work._add_loot("rune_stone", -_price(r.carve_rune))
+		night.site_work._add_loot("gold", -_price(r.carve_gold))
+		night.site_work._add_loot("temper_stone", 1)
 		night.flags[tonight("carve")] = true
 		text = "룬 새김이가 돌 둘을 맞대고 줄 하나를 긋는다. 돌이 하나가 되었다. (%s +1)" % _name("temper_stone")
 	elif option == "order":
 		var order: Dictionary = order_today()
-		night._add_loot(String(order.res), -1)
-		night._add_loot("gold", int(order.gold))
+		night.site_work._add_loot(String(order.res), -1)
+		night.site_work._add_loot("gold", int(order.gold))
 		night.flags[tonight("order")] = int(night.flags.get(tonight("order"), 0)) + 1
 		text = "주문판의 줄 하나가 지워진다. 값은 적힌 대로다. (금화 +%d)" % int(order.gold)
 	elif option.begins_with("story:"):
 		night._spend(_price(r.story_minutes))
 		var res: String = option.get_slice(":", 1)
-		night._add_loot(res, 1)
+		night.site_work._add_loot(res, 1)
 		night.flags[tonight("stories")] = int(night.flags.get(tonight("stories"), 0)) + 1
 		var told: int = int(night.flags.get("stories:" + data.id, 0))
 		night.flags["stories:" + data.id] = told + 1
@@ -434,25 +434,25 @@ func act(bid: String, option: String) -> String:
 			junk[i].asks = int(junk[i].asks) + 1
 			text = "고블린이 값표를 고쳐 쓴다. 「이건 팔수록 손해야!」 (금화 %d)" % junk_price(i)
 	elif option == "buy:steel":
-		night._add_loot("gold", -_price(r.favor_steel_price))
-		night._add_loot("steel", 1)
+		night.site_work._add_loot("gold", -_price(r.favor_steel_price))
+		night.site_work._add_loot("steel", 1)
 		night.steel_bought += 1
 		text = "강철 한 덩이를 샀다. (금화 −%d)" % _price(r.favor_steel_price)
 	elif option.begins_with("buy:"):
 		var res: String = option.trim_prefix("buy:")
 		var price: int = _price(int(data.market[res][0]))
-		night._add_loot("gold", -price)
-		night._add_loot(res, 1)
+		night.site_work._add_loot("gold", -price)
+		night.site_work._add_loot(res, 1)
 		text = "%s 1을 샀다. (금화 −%d)" % [_name(res), price]
 	elif option.begins_with("sell:"):
 		var res: String = option.trim_prefix("sell:")
-		night._add_loot(res, -1)
-		night._add_loot("gold", int(data.market[res][1]))
+		night.site_work._add_loot(res, -1)
+		night.site_work._add_loot("gold", int(data.market[res][1]))
 		text = "%s 1을 팔았다. (금화 +%d)" % [_name(res), int(data.market[res][1])]
 	elif option == "refine":
-		night._add_loot("mana_ore", -2)
-		night._add_loot("gold", -_price(r.village_refine_gold))
-		night._add_loot("mana_stone", 1)
+		night.site_work._add_loot("mana_ore", -2)
+		night.site_work._add_loot("gold", -_price(r.village_refine_gold))
+		night.site_work._add_loot("mana_stone", 1)
 		text = "대장장이가 원석 두 덩이를 갈아 맑은 마석 하나를 내민다."
 	elif option == "moon_rite":
 		night._pay_blood(r.moon_rite_blood)
@@ -462,17 +462,17 @@ func act(bid: String, option: String) -> String:
 		var j: Dictionary = junk[int(option.get_slice(":", 1))]
 		var paid: int = junk_price(int(option.get_slice(":", 1)))
 		var on_sale: bool = int(option.get_slice(":", 1)) == sale_index()
-		night._add_loot("gold", -paid)
-		night._add_loot(String(j.res), 1)
+		night.site_work._add_loot("gold", -paid)
+		night.site_work._add_loot(String(j.res), 1)
 		j.sold = true
 		text = "고블린이 %s 던져 준다. %s (금화 −%d)" % [BattleTypes.josa(String(_name(String(j.res))), "을", "를"), "「해 뜨면 못 팔아! 가져가, 가져가!」" if on_sale else "「반품 없어!」", paid]
 	elif option.begins_with("fence:"):
 		var res: String = option.trim_prefix("fence:")
-		night._add_loot(res, -1)
-		night._add_loot("gold", fence_price(res))
+		night.site_work._add_loot(res, -1)
+		night.site_work._add_loot("gold", fence_price(res))
 		text = "장물아비가 %s 품에 넣는다. (금화 +%d)" % [BattleTypes.josa(String(_name(res)), "을", "를"), fence_price(res)]
 	elif option == "buy_map":
-		night._add_loot("gold", -r.map_price)
+		night.site_work._add_loot("gold", -r.map_price)
 		night.reveal_hidden("goblin_den")  # 숨은 칸이 드러남 (C-176)
 		night.flags["map:goblin_den"] = true
 		text = "기름 얼룩투성이 지도. 상단 큰길 근처에 동그라미가 쳐져 있다."
@@ -484,7 +484,7 @@ func act(bid: String, option: String) -> String:
 		text = "소리 없는 종이 울린다. 마을 사람들이 오늘 밤 일을 조금 잊는다. (내일 의심 −%d)" % bell
 	elif option == "abbot":
 		night.flags["abbot_portal"] = true
-		night._blueprint("portal")
+		night.site_work._blueprint("portal")
 		text = "옛 부원장의 망령이 누런 양피지를 내민다. 「돌문의 설계도요. 우리는 더 갈 곳이 없으니.」"
 	if text != "":
 		night.message.emit(text)

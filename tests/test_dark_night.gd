@@ -74,10 +74,10 @@ func _test_request() -> void:
 	var night: NightMapLogic = _night_with(run, {"w_t2": _pin("beast", "w_t2", ["wolf|wolf"]), "e_t1": _pin("bandit", "e_t1", ["bandit|bandit_archer"])})
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
-	_check(night.dark_kind(night.pins.w_t2) == "night" and night.dark_kind(night._make_pin("boss", "w_t17", [])) == "strong" and night.dark_kind({"kind": "core"}) == "finale", "스위치 종류: 보통 전투 night · 강한 몹 strong · 결전 finale")
+	_check(night.dark_kind(night.pins.w_t2) == "night" and night.dark_kind(night.pins_maker._make_pin("boss", "w_t17", [])) == "strong" and night.dark_kind({"kind": "core"}) == "finale", "스위치 종류: 보통 전투 night · 강한 몹 strong · 결전 finale")
 	night.move_to("w_t2")
 	if asks.is_empty():
-		night.act("fight")
+		night.site_work.act("fight")
 	_check(asks.size() == 1 and String(asks[0].get("dark_kind", "")) == "night", "밤 지도 보통 전투 → 새 전투 (dark_kind night)")
 	if asks.is_empty():
 		return
@@ -94,7 +94,7 @@ func _test_request() -> void:
 	night.pins["w_t3"] = _pin("beast", "w_t3", ["wolf"])
 	night.move_to("w_t3")
 	if asks.size() < 2:
-		night.act("fight")
+		night.site_work.act("fight")
 	var near: EncounterData = run.night_encounter(asks[-1])
 	_check(night.next_to_held("w_t3") and is_equal_approx(near.left_dark, 150.0), "불 꺼진 땅과 이웃한 자리: 무대 왼쪽 150이 못 밝히는 어둠")
 	var logic := DarkBattleLogic.from_encounter(near, run)
@@ -106,7 +106,7 @@ func _test_request() -> void:
 	night.site = "castle"
 	night.move_to("e_t1")
 	if asks.size() < 3:
-		night.act("fight")
+		night.site_work.act("fight")
 	var east: EncounterData = run.night_encounter(asks[-1])
 	_check(DarkStageData.find(east.stage).region == "east" and not DarkStageData.find(east.stage).moon, "동쪽 자리 → 모닥불 무대 (%s)" % east.stage)
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
@@ -141,7 +141,7 @@ func _test_carry() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.move_to("w_t2")
 	if asks.is_empty():
-		night.act("fight")
+		night.site_work.act("fight")
 	var enc: EncounterData = run.night_encounter(asks[0])
 	_check(enc.carried_blood == 6, "전투가 지닌 피 6으로 시작")
 	var logic: DarkBattleLogic = run.instant_battle(enc, 3) as DarkBattleLogic
@@ -189,7 +189,7 @@ func _test_instant() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.move_to("w_t2")
 	if asks.is_empty():
-		night.act("fight")
+		night.site_work.act("fight")
 	var enc: EncounterData = _join(run.night_encounter(asks[0]), run, [bram, brann])
 	var a: BattleOutcome = run.instant_battle(enc, 11)
 	var b: BattleOutcome = run.instant_battle(_join(run.night_encounter(asks[0]), run, [bram, brann]), 11)
@@ -252,7 +252,7 @@ func _test_rout_retreat() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.move_to("w_t2")
 	if asks.is_empty():
-		night.act("fight")
+		night.site_work.act("fight")
 	var enc: EncounterData = _join(run.night_encounter(asks[0]), run, [bram])
 	# 빛에 밀려남
 	var slow: DarkBattleLogic = DarkBattleLogic.from_encounter(enc, run)
@@ -275,7 +275,7 @@ func _test_rout_retreat() -> void:
 	_check(run.battles_tonight == 1 and int(run.fatigue.get(bram, 0)) > 0 and not run.injured.has(bram) and night.wins == 0, "빛에 밀려남도 정산됨: 전투 수 · 동료 피로 (부상 · 승리 수는 아님)")
 	_check(not night.pin_at("w_t2").is_empty() and int(night.pins["w_t2"].index) == 0 and not night.flags.has("held:w_t2") and not night.is_waiting_battle(), "자리는 못 얻음 (핀 그대로 — 다시 올 수 있음)")
 	# 쫓겨 돌아옴: 동료가 다 쓰러진 뒤 영주 HP 0
-	night.act("fight")
+	night.site_work.act("fight")
 	var lost: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[-1]), run, [bram]), run)
 	lost.rng.seed = 1
 	lost.start()
@@ -308,7 +308,7 @@ func _test_rout_retreat() -> void:
 	night2.battle_requested.connect(func(r: Dictionary) -> void: asks2.append(r))
 	night2.move_to("e_t1")
 	if asks2.is_empty():
-		night2.act("fight")
+		night2.site_work.act("fight")
 	var enc2: EncounterData = run2.night_encounter(asks2[0])
 	var down: DarkBattleLogic = DarkBattleLogic.from_encounter(enc2, run2)
 	down.rng.seed = 1

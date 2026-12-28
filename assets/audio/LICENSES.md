@@ -38,7 +38,6 @@
 | `music/strong_loop.wav` | 강적 · 본모습 · 방어전 (E단조 7/8, 63초) | `music_strong()` | 자체 |
 | `music/finale_loop.wav` | 결전 · 시작 전투 뒷부분 (C단조 3/4, 65초) | `music_finale()` | 자체 |
 | `music/supper_loop.wav` | 식탁 · 결말 (F장조와 D단조, 74초) | `music_supper()` | 자체 |
-| `../sfx/*.wav` 7개 (hit · slash · crit · drain · cast_warn · break · down) | 옛 전투 효과음 이름 그대로 새로 합성 (지금 쓰는 곳 없음) | `sfx_old_battle()` | 자체 |
 
-음악 여섯 곡과 `../sfx/` 7개, `sfx/skill_*.wav` · `menace.wav`는 2026-12-28에 만들었습니다. 선율 · 화성 · 편곡은 `tools/make_audio.py`에 적은 대로 새로 지었고,
+음악 여섯 곡과 `sfx/skill_*.wav` · `menace.wav`는 2026-12-28에 만들었습니다. 선율 · 화성 · 편곡은 `tools/make_audio.py`에 적은 대로 새로 지었고,
 기존 곡 · 샘플 · 사운드폰트 · MIDI 등 외부 소재는 쓰지 않았습니다. 다시 만들기: `python tools/make_audio.py music` (numpy 필요) · `python tools/make_audio.py sfx`

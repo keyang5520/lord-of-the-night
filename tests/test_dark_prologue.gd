@@ -35,7 +35,7 @@ func _init() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.move_to("w_t1")
 	if asks.is_empty():
-		night.act("fight")
+		night.site_work.act("fight")
 	_check(not asks.is_empty() and String(asks[0].get("dark_kind", "")) == "prologue" and String(asks[0].get("dark_stage", "")) == "pro_wolves", "서 1칸 늑대: 새 전투 요청 · 무대 pro_wolves")
 	if not asks.is_empty():
 		var enc: EncounterData = run.night_encounter(asks[0])

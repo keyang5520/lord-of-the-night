@@ -334,34 +334,6 @@ def pad(freqs, dur, vol=0.12, kind="tri"):
     return lowpass(out, 0.15)
 
 
-def sfx_old_battle():
-    """assets/sfx/ 7개 (옛 전투 효과음 이름 그대로 새로 합성, 2026-12-28)."""
-    out = "../sfx/"
-    write_wav(out + "hit.wav", tone(150, 0.12, "sin", f1=60, a=0.001, d=0.09, s=0.0, r=0.01))
-    x = noise(0.16, 0.002, 0.13, 0.0, 0.01, 0.8, 0.8)
-    mix_into(x, tone(1400, 0.12, "tri", f1=500, a=0.001, d=0.1, s=0.0, r=0.01, vol=0.3), 0.0)
-    write_wav(out + "slash.wav", x)
-    x = [0.0] * int(0.3 * SR)
-    mix_into(x, tone(180, 0.2, "sin", f1=50, a=0.001, d=0.16, s=0.0, r=0.02), 0.0)
-    mix_into(x, bell(1244, 0.28, 0.5), 0.01)
-    write_wav(out + "crit.wav", x)
-    x = [0.0] * int(0.35 * SR)
-    mix_into(x, tone(420, 0.33, "sin", f1=190, a=0.05, d=0.1, s=0.6, r=0.1, vol=0.7, vib=0.03), 0.0)
-    mix_into(x, noise(0.3, 0.1, 0.15, 0.0, 0.02, 0.4, 0.2), 0.0)
-    write_wav(out + "drain.wav", x)
-    x = [0.0] * int(0.22 * SR)
-    for at in (0.0, 0.1):
-        mix_into(x, tone(740, 0.09, "tri", a=0.004, d=0.05, s=0.3, r=0.02, vol=0.7), at)
-    write_wav(out + "cast_warn.wav", x)
-    x = noise(0.32, 0.001, 0.1, 0.0, 0.01, 0.7, 0.9)
-    for k in range(4):
-        mix_into(x, tone(900 - 170 * k, 0.07, "tri", a=0.001, d=0.05, s=0.0, r=0.01, vol=0.5), 0.02 + k * 0.05)
-    write_wav(out + "break.wav", x)
-    x = tone(110, 0.4, "sin", f1=38, a=0.002, d=0.3, s=0.1, r=0.05)
-    mix_into(x, noise(0.12, 0.002, 0.1, 0.0, 0.01, 0.5, 0.2), 0.05)
-    write_wav(out + "down.wav", x)
-
-
 # ---------- 음악 (numpy, 가산 합성) ----------
 # 여섯 곡이 「서약」 동기 하나를 나눠 씀: 1 - 5 - b6 - b3 - 2 - 7 - 1 (낮에는 장조로). 선율 · 화성 · 편곡 모두 여기 적은 대로 새로 지은 것.
 
@@ -621,7 +593,6 @@ if __name__ == "__main__":
         sfx_all()
         sfx_gate_bell()
         sfx_skills()
-        sfx_old_battle()
     if want != "sfx":
         for song in (music_day, music_night, music_battle, music_strong, music_finale, music_supper):
             song()

@@ -200,7 +200,7 @@ func next_skill_pick() -> Dictionary:
 				if not cards_of(unit_id).has(skill_id):
 					candidates.append(skill_id)
 			if candidates.size() >= 2:
-				run.pins_maker._shuffle(candidates)
+				run._shuffle(candidates)
 				skill_offer = {"unit_id": unit_id, "level": lv, "ids": candidates.slice(0, DarkBattleLogic.load_rules().lord_offer_size)}
 				return skill_offer
 			skill_done[unit_id] = lv
@@ -222,13 +222,13 @@ func _refine_offer() -> Array[String]:
 	var run: RunState = _r()
 	var ids: Array[String] = []
 	var known: Array = lord_known()
-	run.pins_maker._shuffle(known)
+	run._shuffle(known)
 	for skill: SkillData in known.slice(0, 2):
 		ids.append(("refine_cd:" if run.rng.randf() < 0.5 else "refine_pow:") + skill.id)
 	var ups: Array = ["refine_cd:" + SNATCH, "refine_pow:" + SNATCH]
 	if int((lord_refines.get(SNATCH, {}) as Dictionary).get("blood", 0)) == 0:  # 피 +1은 한 번만
 		ups.append("refine_blood:" + SNATCH)
-	run.pins_maker._shuffle(ups)
+	run._shuffle(ups)
 	for id: String in ups:
 		if ids.size() < DarkBattleLogic.load_rules().lord_offer_size:
 			ids.append(id)
@@ -245,7 +245,7 @@ func _boss_skill_pick() -> Dictionary:
 	if pool.is_empty():
 		boss_skills = run.territory.strong_kills
 		return {}
-	run.pins_maker._shuffle(pool)
+	run._shuffle(pool)
 	for at: String in RunState.BOSS_SKILLS:  # 그 강적에게서 빼앗은 힘은 꼭 셋 안에 (C-320)
 		if run.field_flags.has("slain:" + at) and pool.has(RunState.BOSS_SKILLS[at]):
 			pool.erase(RunState.BOSS_SKILLS[at])

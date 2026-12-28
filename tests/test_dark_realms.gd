@@ -324,7 +324,7 @@ func _test_strong() -> void:
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.site = "e_t5"
-	night.act("fight")
+	night.site_work.act("fight")
 	_check(not asks.is_empty() and String(asks[0].get("dark_kind", "")) == "strong" and (asks[0].get("dark_mult", []) as Array).size() == 2 and not bool(asks[0].get("auto_ok", true)), "전투 요청: 새 전투 · 강한 몹 배율 · [자동] 잠김")
 	if asks.is_empty():
 		return
@@ -344,7 +344,7 @@ func _test_strong() -> void:
 	var night2: NightMapLogic = run2.make_night_map()
 	night2.battle_requested.connect(func(_r: Dictionary) -> void: pass)
 	night2.site = "e_t5"
-	night2.act("fight")
+	night2.site_work.act("fight")
 	night2.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(night2.flags.has("slain:e_t5"), "이기면 처치 깃발 slain:e_t5 (승급 조건 · 분노 · 길 열림이 보는 값)")
 	run2.end_night_map(night2)
@@ -418,12 +418,12 @@ func _test_finale() -> void:
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.site = core
-	night.act("fight")
+	night.site_work.act("fight")
 	_check(not asks.is_empty() and String(asks[-1].get("dark_stage", "")) == "finale_1" and (asks[-1].get("dark_mult", []) as Array).size() == 2, "첫 판 요청: 무대 finale_1 · 결전 배율")
 	if not asks.is_empty():
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		if asks.size() < 2:
-			night.act("fight")
+			night.site_work.act("fight")
 		_check(asks.size() >= 2 and String(asks[-1].get("dark_stage", "")) == "finale_2", "이기면 다음 판은 finale_2")
 		night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 		_check(night.finale_result == "lost" and night.returned and not night.routed, "지면 결전 패배 (2일 뒤 반격 규칙으로 이어짐 — 옛 규칙 그대로)")

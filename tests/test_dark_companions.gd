@@ -237,7 +237,7 @@ func _test_story_flow() -> void:
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.site = at
-	night.act("fight")
+	night.site_work.act("fight")
 	_check(not asks.is_empty() and String(asks[0].get("dark_stage", "")) == "story_brann_1", "전투 요청에 사연 무대가 실림")
 	if asks.is_empty():
 		return

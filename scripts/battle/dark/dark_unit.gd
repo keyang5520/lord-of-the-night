@@ -81,6 +81,8 @@ var hunting: bool = false
 var tag: String = ""
 ## 성 앞 방어: 나무 울타리 앞에서 멈춰 있을 남은 초
 var fence_left: float = 0.0
+## 영주 집 문을 부수기까지 남은 초 (-1 = 아직 안 두드림)
+var door_left: float = -1.0
 var pray_break: float = 0.0
 var beam_angle: float = PI
 var judge_cd: float = 6.0

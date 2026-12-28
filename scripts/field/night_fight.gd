@@ -156,25 +156,25 @@ func _pin_won(pin: Dictionary) -> void:
 		return
 	match String(pin.kind):
 		"elite":  # 강적 무리 (C-117): 보물상자
-			night.message.emit(night._open_treasure(1.0))
+			night.message.emit(night.site_work._open_treasure(1.0))
 		"base_quest":
 			night.message.emit("의뢰를 마쳤다.")
 			night._open_base(String(pin.get("base", "")))
 		"clue":
 			if not pin.has("tclue"):
-				night.message.emit(night._take_clue(pin))
+				night.message.emit(night.site_work._take_clue(pin))
 				night._use_up(at)
 		"twig_small", "twig_good", "twig_great":
-			night.message.emit(night._twig_reward(pin))
+			night.message.emit(night.site_work._twig_reward(pin))
 		"wanted":
 			night.flags["wanted:" + String(pin.get("wanted", ""))] = true
-			night._blueprint("crossbow_tower")
-			night._add_loot("gold", int(pin.get("gold", 50)))
+			night.site_work._blueprint("crossbow_tower")
+			night.site_work._add_loot("gold", int(pin.get("gold", 50)))
 			night.message.emit("현상수배 %s 처치! 현상금 금화 +%d" % [String(pin.get("wanted_name", "")), int(pin.get("gold", 50))])
 		"caravan":
-			night._add_loot("gold", night.rules.caravan_gold)
-			night._add_loot("plank", night.rules.caravan_goods)
-			night._add_loot("alch_oil", night.rules.caravan_alch_oil)
+			night.site_work._add_loot("gold", night.rules.caravan_gold)
+			night.site_work._add_loot("plank", night.rules.caravan_goods)
+			night.site_work._add_loot("alch_oil", night.rules.caravan_alch_oil)
 			night.pins_maker._maybe_artisan("miller", night.rules.artisan_chance_high)
 			night.message.emit("상단의 짐: 금화 +%d · 판자 +%d · 연금 기름 +%d" % [night.rules.caravan_gold, night.rules.caravan_goods, night.rules.caravan_alch_oil])
 		"convoy":
@@ -183,17 +183,17 @@ func _pin_won(pin: Dictionary) -> void:
 			return
 		"workshop":
 			night.specials.append({"type": "blueprint", "id": "blast_furnace"})
-			night._add_loot("steel", night.rules.workshop_iron)
+			night.site_work._add_loot("steel", night.rules.workshop_iron)
 			night.message.emit("공방: 설계도 1 · 강철 +%d" % night.rules.workshop_iron)
 		"baron":
 			night.baron_pushed = true
-			night._add_loot("gold", night.rules.baron_gold)
+			night.site_work._add_loot("gold", night.rules.baron_gold)
 			night.message.emit("남작군을 밀어냈다. 금빛 깃발이 %d칸으로 물러간다. (금화 +%d)" % [int(night.baron.get("base", night.rules.baron_start_k)), night.rules.baron_gold])
 		"siege":
 			night.siege_result = "held"
 			night.message.emit("거점을 지켜 냈다. 포위하던 군대가 물러간다.")
-	night._magic_site_bonus(at)
-	night._finish_pin(pin)
+	night.site_work._magic_site_bonus(at)
+	night.site_work._finish_pin(pin)
 
 
 ## instant: [즉결] (C-163) — 털기 정예 굴림 뒤에도 즉결 조건이면 요청에 "instant" (화면이 전투 화면 없이 끝까지 돌림), 아니면 보통 전투
@@ -203,7 +203,7 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	var index: int = int(pin.index)
 	if pin.has("hidden_reward") and not bool(pin.get("paid", false)):  # 숨은 자리 여는 값 (C-176): 등불 · 강철
 		pin.paid = true
-		var paid: String = night._pay_hidden(String(pin.hidden_reward))
+		var paid: String = night.site_work._pay_hidden(String(pin.hidden_reward))
 		if paid != "":
 			night.message.emit("숨은 자리로 들어간다. (%s)" % paid)
 	if night.loot_more_count(pin) >= night.rules.loot_more_elite_from and int(pin.get("elite_roll", 0)) < index and not bool(pin.get("safe_loot", false)):  # 털기 위험 (C-118): n번째 털기부터 정예가 섞일 수 있음
@@ -364,7 +364,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 			if pin.has("ostep") and int(pin.index) == 1:  # 서장 단계 (C-139): 그 핀의 첫 전투를 이김
 				night.flags["opening:" + String(pin.ostep)] = true
 			if pin.has("tclue") and int(pin.index) == 1 and not night.flags.has("clue:west_tutorial:%d" % int(pin.tclue)):  # 튜토리얼 송곳니 흔적 (C-120): 첫 전투를 이기면
-				night.message.emit(night._take_tutorial_clue(pin))
+				night.message.emit(night.site_work._take_tutorial_clue(pin))
 			if pin.has("oath_rescue") and night.west_only and at == NightMapLogic.BREATH_SITE:  # 새 이야기 1일 밤: 브란을 구하면 숲 안쪽에서 울음소리
 				night.flags["opening:p_howl"] = true
 			elif pin.has("guest") and night.west_only and at == NightMapLogic.BREATH_SITE:  # 서장 구출을 이김 (C-143): 그 자리는 숨 고르기 자리로 (끝난 구출 핀은 버림)
@@ -414,7 +414,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					"dwarf_quest":  # 드워프 의뢰 (C-099)
 						pin.village_quest = "dwarf_village"  # 이긴 자리에서 고름 (C-322)
 					"ruin":
-						night.message.emit(night._open_treasure(1.0))
+						night.message.emit(night.site_work._open_treasure(1.0))
 				if pin.kind == "abduct" and bool(pin.get("abduct_force", false)):
 					if night._village_dwarf(at):
 						night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_force})
@@ -423,17 +423,17 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					elif night.village_data(at) != null:  # 다른 마을 습격 (C-112 ⑥)
 						var raided: Dictionary = night.village_data(at).raid_loot
 						for key: String in raided:
-							night._add_loot(key, int(raided[key]))
+							night.site_work._add_loot(key, int(raided[key]))
 						night.message.emit("마을을 털었다: %s" % night._loot_text(raided))
 				night._hold(at, String(pin.kind))  # 확보한 길 (C-174 ④)
 				if pin.has("hidden_reward"):  # 숨은 자리 (C-112 ⑦)
-					night._hidden_reward(String(pin.hidden_reward))
+					night.site_work._hidden_reward(String(pin.hidden_reward))
 				if pin.has("side"):  # 서브 퀘스트 (C-141)
 					night._side_won(pin)
 				if pin.has("village_quest") and not night.village_data(String(pin.village_quest)).quest.get("after", []).is_empty():  # 이긴 뒤 고르기 (C-322): 옛 저장의 핀도
 					pin.village_after = true
 				elif pin.has("village_quest"):  # 마을 의뢰 (C-112 ⑥)
-					night._village_quest_done(String(pin.village_quest), String(pin.get("vq", "")))
+					night.site_work._village_quest_done(String(pin.village_quest), String(pin.get("vq", "")))
 					if pin.has("vq"):
 						night.message.emit(String(night.village_data(String(pin.village_quest)).quest_choice(String(pin.vq)).get("text", "")))
 					elif night.village_data(String(pin.village_quest)).quest.has("text"):
@@ -450,7 +450,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 				if pin.kind == "beast" and String(night.map.site(at).get("zone", "")) == "west_deep":
 					night.pins_maker._maybe_artisan("were_hunter", night.rules.artisan_chance_mid)
 				if pin.kind == "ruin" and String(night.map.site(at).get("zone", "")) == "south_entry" and night.rng.randf() < night.rules.blueprint_chance:
-					night._blueprint("donor_fountain")
+					night.site_work._blueprint("donor_fountain")
 				if pin.kind == "boss" and night.site_realm(at) == "west" and night.site_role(at) == "elite":
 					var fang_gain: int = night._gain_blood(NightMapLogic.FANG_BLOOD)  # 새 이야기 (C-228 단계 4): 설계도 대신 피 6 · 은빛 인장 이야기
 					night.message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % fang_gain if fang_gain > 0 else ""))
@@ -470,7 +470,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					night.specials.append({"type": "trinket", "id": String(pin.trinket)})
 					night.message.emit("우두머리의 송곳니를 뽑았다. (장신구: 늑대 이빨 목걸이)")
 				if NightMapLogic.LOOT_MORE_KINDS.has(String(pin.kind)) and int(pin.index) > night.rules.loot_more_max and night.rng.randf() < night.rules.loot_more_good_chance:  # 끝까지 턺: 좋은 보상 (C-118)
-					night.message.emit("가장 안쪽에서 찾았다: " + night._good_reward(at))
+					night.message.emit("가장 안쪽에서 찾았다: " + night.site_work._good_reward(at))
 				_pin_won(pin)
 				if pin.kind in ["abduct", "base"] and is_same(night.pins.get(at), pin):  # 마을 · 거점 핀은 늘 있음 (C-112 ⑤)
 					night.pins[at] = night.pins_maker._make_pin(String(pin.kind), at, [])
@@ -513,13 +513,13 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 		night.suspicion += seen
 		night.message.emit("목격자가 마을로 달아났다. (내일 의심 +%d)" % seen)
 	var blood: int = logic.get_blood_full()
-	night._add_loot("blood", BattleOutcome.blood_step(night.blood_full, blood, NightMapLogic.blood_share(night.rules)), blood)  # C-321
-	night._add_loot("gold", logic.get_reward_gold())
+	night.site_work._add_loot("blood", BattleOutcome.blood_step(night.blood_full, blood, NightMapLogic.blood_share(night.rules)), blood)  # C-321
+	night.site_work._add_loot("gold", logic.get_reward_gold())
 	for entry in logic.get_reward_items():
 		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
 		var item_id: String = ItemData.id_by_name(parts[0])
 		if item_id != "":
-			night._add_loot(item_id, int(parts[1]) if parts.size() == 2 else 1)
+			night.site_work._add_loot(item_id, int(parts[1]) if parts.size() == 2 else 1)
 	add_magic_loot(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
 	for u: BattleUnit in logic.get_defeated_enemies():  # 의뢰 게시판 (C-114): 처치 · 지킬 조건
 		night.quest_kills[u.data.id] = int(night.quest_kills.get(u.data.id, 0)) + 1
@@ -538,14 +538,14 @@ func add_magic_loot(defeated: Array) -> void:
 		kill[entry.get_slice(":", 0)] = entry.get_slice(":", 1)
 	for id in defeated:
 		if kill.has(String(id)):
-			night._add_loot(String(kill[id]), 1)
+			night.site_work._add_loot(String(kill[id]), 1)
 		if String(id) == "powder_bandit" and night.rng.randi_range(1, 100) <= night.rules.powder_drop_chance:  # 화약 (C-172)
-			night._add_loot("powder", 1)
+			night.site_work._add_loot("powder", 1)
 	var s: Dictionary = night.map.site(night.site)
 	if s.has("depth"):
-		night._add_loot("soul_ash", _crypt_ash(s))
+		night.site_work._add_loot("soul_ash", _crypt_ash(s))
 	if bool(s.get("dwarf", false)):
-		night._add_loot("rune_stone", night.rules.dwarf_rune_stone)
+		night.site_work._add_loot("rune_stone", night.rules.dwarf_rune_stone)
 	_research_loot(s)
 
 
@@ -558,13 +558,13 @@ func _crypt_ash(s: Dictionary) -> int:
 ## 연구 재료 (C-154): 그 영지 자리에서 이긴 전투마다. 대각선 포탈 거점 (영지 없음)은 없음. 전투 결과엔 얻은 이름만, 얻는 칸은 연구 창에서 연 지도에 (C-318)
 func _research_loot(s: Dictionary) -> void:
 	var night: NightMapLogic = _n()
-	var mat: String = night._realm_entry(night.rules.research_mat, String(s.get("realm", "")))
+	var mat: String = night.site_work._realm_entry(night.rules.research_mat, String(s.get("realm", "")))
 	if mat == "" or String(s.get("kind", "")) == "cross":
 		return
 	var pin: Dictionary = night.pin_here()
-	night._add_loot(mat, _research_amount(s, String(pin.get("kind", "")), int(pin.get("index", 0))))
+	night.site_work._add_loot(mat, _research_amount(s, String(pin.get("kind", "")), int(pin.get("index", 0))))
 	if String(pin.get("kind", "")) == "boss":  # 경계의 표식 (C-320): 먼 곳 연구 · 포탈 수리
-		night._add_loot("realm_mark", 1)
+		night.site_work._add_loot("realm_mark", 1)
 
 
 ## 그 자리에서 이긴 전투 한 번의 연구 재료 수 (kind = 핀 종류, index = 그 핀의 몇 번째 전투)
@@ -656,13 +656,13 @@ func _loot_inner(pin: Dictionary) -> void:
 		return
 	pin.inner_done = true
 	if pin.kind == "bandit":
-		night._add_loot("gold", night.rules.bandit_vault_gold)
-		night._add_loot("alch_oil", night.rules.vault_alch_oil)  # C-112
+		night.site_work._add_loot("gold", night.rules.bandit_vault_gold)
+		night.site_work._add_loot("alch_oil", night.rules.vault_alch_oil)  # C-112
 		night.message.emit("도적의 금고: 금화 +%d · 연금 기름 +%d" % [night.rules.bandit_vault_gold, night.rules.vault_alch_oil])
 	else:
-		night._add_loot("plank", night.rules.depot_plank)
-		night._add_loot("steel", night.rules.depot_iron)
-		night._add_loot("meat", night.rules.depot_food)
+		night.site_work._add_loot("plank", night.rules.depot_plank)
+		night.site_work._add_loot("steel", night.rules.depot_iron)
+		night.site_work._add_loot("meat", night.rules.depot_food)
 		night.message.emit("보급 창고: 판자 +%d · 강철 +%d · 고기 +%d" % [night.rules.depot_plank, night.rules.depot_iron, night.rules.depot_food])
 
 
@@ -671,7 +671,7 @@ func witness_count(at: String, pin: Dictionary) -> int:
 	var night: NightMapLogic = _n()
 	if night.in_tutorial() or String(pin.get("kind", "")) in ["boss", "core"]:
 		return 0
-	var weights: PackedStringArray = night._realm_entry(night.rules.witness_weights, night.site_realm(at)).split(",", false)
+	var weights: PackedStringArray = night.site_work._realm_entry(night.rules.witness_weights, night.site_realm(at)).split(",", false)
 	if weights.is_empty():
 		return 0
 	var roll := RandomNumberGenerator.new()

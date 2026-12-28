@@ -2360,7 +2360,7 @@ func make_night_map() -> NightMapLogic:
 		night.home_site = start_site
 	night.site = night.home_site
 	portal_pick = ""
-	night.set_portal_level(portal_level())  # 포탈 건물 (C-171): 밤 도중 열린 거점끼리 건너가기
+	night.site_work.set_portal_level(portal_level())  # 포탈 건물 (C-171): 밤 도중 열린 거점끼리 건너가기
 	night.blood_pool = territory.blood if territory != null else blood
 	if territory != null:  # 숨은 자리 여는 값 (C-176): 마석 등불 · 강철
 		night.stock_have = {"mana_lantern": int(territory.items.get("mana_lantern", 0)), "steel": territory.amount_of("steel")}

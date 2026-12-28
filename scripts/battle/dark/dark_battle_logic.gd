@@ -52,6 +52,7 @@ signal lord_alone()
 signal wave_cleared(index: int)
 signal wave_started(index: int)
 signal door_reached(unit: DarkUnit)
+signal door_knocked(unit: DarkUnit)
 ## 강한 몹이 큰 기술을 모으기 시작 / 끝 (쏘았거나 끊김)
 signal cast_changed(unit: DarkUnit, on: bool)
 
@@ -797,6 +798,13 @@ func _act_ally(unit: DarkUnit, dt: float) -> void:
 		_retreat(unit, dt)
 		_attack_in_reach(unit)
 		return
+	if defense_mode and focus_target == null:  # 성 앞 방어: 빠져나가 문으로 가는 적부터 막고, 웨이브 사이에는 막는 줄로 돌아옴
+		var loose: DarkUnit = _loose_foe(unit)
+		if loose != null:
+			foe = loose
+		elif foe == null and rest_left > 0.0:
+			_move_to(unit, _guard_post(unit), dt)
+			return
 	use_role(unit)
 	if unit.pulling > 0.0:  # 끌어내기: 도발한 적을 달고 어둠으로 물러남
 		unit.pulling = maxf(unit.pulling - dt, 0.0)
@@ -1954,6 +1962,28 @@ func door_limit() -> int:
 	return door_most if door_most > 0 else dark.door_limit
 
 
+## 막는 줄에서 이 동료의 자리 (웨이브 사이에 돌아올 곳): 문과 앞마당 사이에 위아래로 나란히
+func _guard_post(unit: DarkUnit) -> Vector2:
+	var line: Array[DarkUnit] = stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage())
+	var i: int = line.find(unit)
+	return Vector2(dark.stage_width * (dark.guard_line - (0.08 if unit.ranged else 0.0)), dark.stage_height * lerpf(0.3, 0.75, (i + 0.5) / maxf(line.size(), 1.0)))
+
+
+## 나보다 문에 가까운 적 가운데 내가 가장 가까운 동료인 것 (빠져나간 적은 한 사람만 쫓음). 없으면 null
+func _loose_foe(unit: DarkUnit) -> DarkUnit:
+	var best: DarkUnit = null
+	for foe in stage_units:
+		if foe.is_ally() or not foe.on_stage() or foe.fleeing or foe.pos.distance_to(door) >= unit.pos.distance_to(door):
+			continue
+		var mine: bool = true
+		for other in stage_units:
+			if other != unit and other.is_ally() and other.on_stage() and other.pos.distance_to(foe.pos) < unit.pos.distance_to(foe.pos):
+				mine = foe.door_left >= 0.0  # 문을 두드리는 적에게는 모두 달려감
+		if mine and (best == null or foe.pos.distance_to(door) < best.pos.distance_to(door)):
+			best = foe
+	return best
+
+
 ## 방어전의 적: 가까이 (defense_aggro)에 동료가 없으면 영주 집 문으로 감. 문에 닿으면 사라지고 닿은 수 +1 (3명이면 못 막음)
 func _march_to_door(unit: DarkUnit, dt: float) -> bool:
 	if unit.fence_left > 0.0 and unit.pos.x <= dark.stage_width * dark.fence_x:  # 나무 울타리: 행렬이 울타리 앞에서 멈춤
@@ -1963,6 +1993,14 @@ func _march_to_door(unit: DarkUnit, dt: float) -> bool:
 	if foe != null and unit.pos.distance_to(foe.pos) <= dark.defense_aggro:
 		return false
 	if unit.pos.distance_to(door) <= dark.door_reach:
+		if unit.door_left < 0.0:  # 문을 두드리기 시작: 부수기까지 막을 틈이 있음
+			unit.door_left = dark.door_seconds + dark.door_seconds_gate * int(defense.get("gate", 0))
+			unit.attack_cd = maxf(unit.data.beat, 0.2)
+			message.emit("%s 영주 집 문을 두드린다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+			door_knocked.emit(unit)
+		unit.door_left -= dt
+		if unit.door_left > 0.0:
+			return true
 		door_hits += 1
 		unit.escaped = true
 		message.emit("%s 영주 집 문에 닿았다! (%d / %d)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), door_hits, door_limit()])

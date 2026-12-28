@@ -149,7 +149,7 @@ func _run() -> void:
 	current_scene._show_pin()
 	await _wait(0.3)
 	await _snap("06b_next_pin")
-	night.act("fight")
+	night.site_work.act("fight")
 	_check(await _until(func() -> bool: return current_scene != null and current_scene.get("_logic") != null and _find("Rescue") == null), "다음 전투가 열림")
 	battle = current_scene
 	var hurt: Array = battle._logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.data.id in ["lord", sera])

@@ -20,7 +20,7 @@ func _init() -> void:
 		for i in NIGHTS:
 			var night := NightMapLogic.new(load("res://data/field/maps/frontier.tres"), load("res://data/field/rules.tres"), 9)
 			night.rng.seed = i * 7 + stage
-			night.place_pins(events)
+			night.pins_maker.place_pins(events)
 			for at: String in night.pins:
 				var pin: Dictionary = night.pins[at]
 				match String(pin.kind):

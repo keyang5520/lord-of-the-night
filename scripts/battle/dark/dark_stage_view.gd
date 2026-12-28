@@ -772,6 +772,8 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 			var cut: int = logic.lit_snatch_damage(unit) if logic.would_expose(unit) else logic.snatch_damage(unit)
 			var part: float = minf(float(cut) / unit.data.max_hp, unit.hp_ratio())
 			draw_rect(Rect2(top + Vector2(2.0 * w * (unit.hp_ratio() - part), 0) * d, Vector2(2.0 * w * part, 3.0) * d), Color(1, 1, 1, 0.55 + 0.35 * sin(Time.get_ticks_msec() / 120.0)))
+	if unit.door_left > 0.0:  # 문을 부수는 중: 남은 초
+		_say(top + Vector2(w * d, -10.0 * d), "문! %d" % ceili(unit.door_left), EYE, "m")
 	if unit.fleeing:
 		_say(top + Vector2(w * d, -7.0 * d), "!", GOLD, "m")
 	if unit.on_stage() and unit.wind_left > 0.0:  # 큰 기술을 모으는 강한 몹 (예고 테)

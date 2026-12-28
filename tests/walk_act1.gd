@@ -109,11 +109,11 @@ func _work(night: NightMapLogic, st: Dictionary) -> void:
 			continue
 		night.story_pending = ""
 		var pick: String = ""
-		for o: Dictionary in night.pin_options():
+		for o: Dictionary in night.site_work.pin_options():
 			if bool(o.get("enabled", true)) and not String(o.id) in ["pass", "leave", "surrender", "end_night", "home", "sleep"] and not String(o.id).begins_with("rest"):
 				pick = String(o.id)
 				break
-		if pick == "" or night.act(pick) == "":
+		if pick == "" or night.site_work.act(pick) == "":
 			return
 		if not night.is_waiting_battle():
 			st.acts = int(st.acts) + 1
@@ -145,7 +145,7 @@ func _night(run: RunState, night: NightMapLogic, day: int, run_seed: int) -> voi
 		if night.site != main and not night.returned:
 			_bad("시드 %d · %d일: 메인 자리 %s에 못 감 (지금 %s, %s)" % [run_seed, day, main, night.site, night.move_block_reason(main)])
 		elif not night.pin_at(main).is_empty() and night.is_battle_pin(night.pin_at(main)):
-			_bad("시드 %d · %d일: 메인 자리 %s를 못 끝냄 (%s)" % [run_seed, day, main, night.pin_options()])
+			_bad("시드 %d · %d일: 메인 자리 %s를 못 끝냄 (%s)" % [run_seed, day, main, night.site_work.pin_options()])
 	var skip: Dictionary = {}
 	while not night.returned and int(st.fights) < FIGHTS:
 		var best: String = ""

@@ -95,7 +95,7 @@ func _to_fight(gs: Node, at: String) -> bool:
 	await _hush(gs)
 	gs.night_map.move_to(at)
 	if not gs.night_map.is_waiting_battle():
-		gs.night_map.act("fight")
+		gs.night_map.site_work.act("fight")
 	return await _until(gs.BATTLE_SCENE)
 
 
@@ -143,7 +143,7 @@ func _run() -> void:
 	await _frames(20)
 	_check(current_scene._here_button.is_visible_in_tree() and current_scene._here_button.text != "", "흔적 자리: 가운데 큰 금색 단추 (C-306) (%s)" % current_scene._here_button.text)
 	await _snap("3_search")
-	gs.night_map.act("search")
+	gs.night_map.site_work.act("search")
 	current_scene._after_action()
 	_check(await _to_fight(gs, "w_t4") and current_scene._skills_box.visible and current_scene._logic.lord_skills.is_empty() and not current_scene._hold_button.visible and not current_scene._form_button.visible, "브란 구출: 스킬 칸은 꺼진 서약등 · 태도 · 본모습 버튼 없음")
 	print("[구출 전투 안의 서약]")

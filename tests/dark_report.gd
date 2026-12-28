@@ -419,7 +419,7 @@ func _nights() -> void:
 				night.site = String(entry[1])
 				night._spend(30)
 				asks.clear()
-				night.act("fight")
+				night.site_work.act("fight")
 				if asks.is_empty():
 					continue
 				var enc: EncounterData = run.night_encounter(asks[0])

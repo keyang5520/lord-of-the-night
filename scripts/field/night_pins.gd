@@ -144,7 +144,7 @@ func _take_lane(pin: Dictionary) -> void:
 	if int(pin.lane.blood) > 0:
 		night._gain_drink(int(pin.lane.blood))
 	for key: String in pin.lane.loot:
-		night._add_loot(key, int(pin.lane.loot[key]))
+		night.site_work._add_loot(key, int(pin.lane.loot[key]))
 	night.message.emit("%s: %s" % [String(pin.lane.name), String(pin.lane.text)])
 
 
@@ -835,7 +835,7 @@ func _place_side_pins(events: Array[NightEventData]) -> void:
 			continue
 		if bool(cfg.get("baron", false)) and (night.baron.is_empty() or bool(night.baron.get("gone", false))):
 			continue
-		if night._event(id) == null:
+		if night.site_work._event(id) == null:
 			continue
 		meet.append(id)
 	if not meet.is_empty() and night.rng.randf() < NightMapLogic.SIDE_MEET_CHANCE:
@@ -845,7 +845,7 @@ func _place_side_pins(events: Array[NightEventData]) -> void:
 			var pin: Dictionary = _make_pin("side", at, events)
 			pin.event = id
 			pin.side = id
-			pin.title = night._event(id).display_name
+			pin.title = night.site_work._event(id).display_name
 			night.pins[at] = pin
 	for id: String in NightMapLogic.SIDE_FIGHTS:
 		var cfg: Dictionary = NightMapLogic.SIDE_FIGHTS[id]
@@ -923,12 +923,12 @@ func _side_miner(give: bool) -> String:
 	night.reveal_hidden("forgotten_forge", "지도 조각 뒷면에 무너진 갱도 벽이 그려져 있다.")  # 광부의 지도 (C-176)
 	night.flags["side:%s:share" % NightMapLogic.SIDE_MINER] = "give" if give else "keep"
 	if give:
-		night._add_loot("steel", night.rules.side_miner_give_steel)
-		night._add_loot("rune_stone", night.rules.side_miner_give_rune)
+		night.site_work._add_loot("steel", night.rules.side_miner_give_steel)
+		night.site_work._add_loot("rune_stone", night.rules.side_miner_give_rune)
 		night._add_favor(night.rules.side_miner_favor, "광부의 몫")
 		return "광부의 동생이 지도 조각을 쥐고 오래 울었다. (강철 +%d · 룬 돌 +%d · 드워프 호감 +%d)" % [night.rules.side_miner_give_steel, night.rules.side_miner_give_rune, night.rules.side_miner_favor]
-	night._add_loot("steel", night.rules.side_miner_keep_steel)
-	night._add_loot("rune_stone", night.rules.side_miner_keep_rune)
+	night.site_work._add_loot("steel", night.rules.side_miner_keep_steel)
+	night.site_work._add_loot("rune_stone", night.rules.side_miner_keep_rune)
 	return "몫은 다 챙겼다. 동생은 끝내 형의 소식을 듣지 못한다. (강철 +%d · 룬 돌 +%d)" % [night.rules.side_miner_keep_steel, night.rules.side_miner_keep_rune]
 
 

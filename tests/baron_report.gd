@@ -111,7 +111,7 @@ func _finale(seed_value: int, level: int) -> int:
 	night.site = core
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
-	night.act("finale")
+	night.site_work.act("finale")
 	for i in 3:
 		if asked.size() <= i:
 			night.fight._request_pin_battle(night.pin_at(core))

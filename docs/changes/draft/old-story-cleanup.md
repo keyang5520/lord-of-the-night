@@ -5,8 +5,10 @@
 - `run_state.gd`에서 나눔 (저마다 `to_dict` · `load_dict`): `baron_front.gd` (남작 깃발 · 포위) · `night_defense.gd` (방어전 · 선발대 · 반격) · `rescue_log.gd` (구출 · 서약 · 이야기 날짜) · `spoils.gd` (귀환 보상 · 칙령) · `gear_rack.gd` (장비 · 전용 아이템) · `lord_training.gd` (스킬)
 - `territory_scene.gd`에서 `grid_view.gd` · `people_layer.gd`로 옮김
 
+- 낮 사건 전투 · 지도 능력 (C-205) · 낮 영주 걷기 · 늪과 마녀의 집 · 혈족 · 구울 · 피의 서약 (C-022)의 꺼 둔 코드와 데이터를 지움
+- `night_map_logic.gd`에서 나눔: `night_pins.gd` (핀 놓기, `night.pins_maker`) · `night_sites.gd` (자리에서 하는 일, `night.site_work`) · `night_fight.gd` (전투 요청 · 세기 · 정산, `night.fight`)
+
 ## 남은 것
-1. **아무도 안 부르는 낮 전투**: `TerritoryLogic.plan_battle_event` · `start_battle_event`를 테스트만 부름 → `finish_day_battle` · `make_territory_encounter` · 전투 화면의 낮 결과까지 함께 지울지, 낮 사건으로 되살릴지
-2. **지도 능력** (C-205, `map_abilities_on = false`): 스위치만 꺼 둠. 되살리지 않으면 `night_map_logic.gd`에서 수백 줄이 빠짐
-3. **무작위 모험가**: 길드 대기 (`hunter_waiting`) · 동료 방향 (`path_choices`) · 특기 (`perks`)는 새 이야기에서 채워지지 않음
-4. `night_map_logic.gd` (약 5,900줄): 핀 만들기 · 자리 일 · 전투 정산으로 나누기
+1. **무작위 모험가**: 길드 대기 (`hunter_waiting`) · 동료 방향 (`path_choices`) · 특기 (`perks`)는 새 이야기에서 채워지지 않음
+2. 뱀파이어 건물 (C-022로 짓기 목록에서 빠진 것)의 효과 코드가 영지 쪽에 조금 남음
+3. `territory_scene.gd` (약 5,200줄) · `territory_logic.gd` (약 4,600줄)는 아직 큼

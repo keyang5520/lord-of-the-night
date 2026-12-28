@@ -108,8 +108,8 @@ func _night(run: RunState, day: int) -> NightMapLogic:
 	var night := NightMapLogic.new(load(RunState.FRONTIER_MAP), load("res://data/field/rules.tres"), day)
 	night.flags = run.field_flags.duplicate()
 	night.rng.seed = 3
-	night.place_pins()
-	night.place_jonas()
+	night.pins_maker.place_pins()
+	night.pins_maker.place_jonas()
 	return night
 
 
@@ -118,13 +118,13 @@ func _test_night() -> void:
 	var night: NightMapLogic = _night(run, 4)
 	_check(String(night.pins.w_t3.get("event", "")) == "traveler_jonas" and night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "traveler").size() == 1, "4일 밤 서쪽 길목에 늘 있음 · 나그네는 하나")
 	night.site = "w_t3"
-	_check(night.must_choose_event(night.pin_here()) != null and night.pin_options().size() == 3, "꼭 하나를 고름")
-	night.act("choice:0")
+	_check(night.must_choose_event(night.pin_here()) != null and night.site_work.pin_options().size() == 3, "꼭 하나를 고름")
+	night.site_work.act("choice:0")
 	_check(night.flags.jonas == "drank" and int(night.flags.jonas_day) == 4 and int(night.loot.blood) == 10 and night.suspicion == 10, "마심: 피 10 · 의심 +10")
 	_check(LieThread.jonas_site({}, 5, night.rules) == "e_t1" and LieThread.jonas_site(night.flags, 5, night.rules) == "", "못 만났으면 5일 밤 동쪽 길목")
 	var other: NightMapLogic = _night(run, 4)
 	other.site = "w_t3"
-	other.act("choice:2")
+	other.site_work.act("choice:2")
 	_check(other.flags.jonas == "spared" and other.suspicion == 0, "살려 둠")
 
 

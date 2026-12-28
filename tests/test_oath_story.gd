@@ -99,7 +99,7 @@ func _rules() -> void:
 	for seed_value in 12:
 		var full: RunState = _new_run(seed_value + 1)
 		var order: Array = FIVE.keys()
-		full._shuffle(order)
+		full.pins_maker._shuffle(order)
 		var picks: Array[int] = []
 		var bad: int = 0
 		for lv in range(1, 13):
@@ -179,8 +179,8 @@ func _night_of(run: RunState, asks: Array) -> NightMapLogic:
 ## 그 자리로 가서 싸움이 걸릴 때까지
 func _go(night: NightMapLogic, at: String) -> void:
 	night.move_to(at)
-	if not night.is_waiting_battle() and night.pin_options().any(func(o: Dictionary) -> bool: return o.id == "fight"):
-		night.act("fight")
+	if not night.is_waiting_battle() and night.site_work.pin_options().any(func(o: Dictionary) -> bool: return o.id == "fight"):
+		night.site_work.act("fight")
 
 
 func _night() -> void:
@@ -197,7 +197,7 @@ func _night() -> void:
 		_win(night, run)
 	night.move_to("w_t3")
 	_check(run.quests.main_site(night.flags) == "w_t3", "우두머리 뒤: 큰 발자국은 서 3칸 (%s)" % run.quests.main_site(night.flags))
-	night.act("search")
+	night.site_work.act("search")
 	_check(_known(run).is_empty(), "우두머리를 이겨도 새 스킬을 안 줌")
 	_go(night, "w_t4")
 	var first: Dictionary = asks[-1]
@@ -353,7 +353,7 @@ func _late_first_night() -> void:
 		_go(night2, at)
 		_win(night2, run2)
 	night2.move_to("w_t3")
-	night2.act("search")
+	night2.site_work.act("search")
 	run2.opening.tick({"night": night2})
 	_go(night2, "w_t4")
 	_win(night2, run2)
@@ -402,7 +402,7 @@ func _second_night() -> void:
 	_check(run.opening.is_done("p_pack") and not night.prologue_locked("w_t4"), "이기면 서 4칸이 열림 (%s)" % run.opening.current(true).id)
 	night.move_to("w_t4")
 	_check(night.breath_ready(), "서 4칸 숨 고르기")
-	night.act("breath")
+	night.site_work.act("breath")
 	run.opening.tick({"night": night})
 	_go(night, "w_t5")
 	_check(int(asks[-1].lesson) == 4 and String(asks[-1].dark_stage) == "pro_fang", "잿빛 송곳니: 안내 4")
@@ -532,7 +532,7 @@ func _prologue_levels() -> void:
 	for at: String in ["w_t1", "w_t2", "w_t3", "w_t4"]:
 		if at == "w_t3":
 			night.move_to(at)
-			night.act("search")
+			night.site_work.act("search")
 			continue
 		_go(night, at)
 		_earn(run, night, asks)

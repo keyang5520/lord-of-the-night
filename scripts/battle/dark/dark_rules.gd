@@ -199,6 +199,11 @@ extends Resource
 ## 웨이브 사이 숨 고르기 초 · 문에 닿으면 못 막는 적 수 · 문에 닿는 거리 · 이 거리 안에 동료가 있으면 문 대신 그 동료와 싸움
 @export var wave_rest: float = 5.0
 @export var door_limit: int = 3
+## 웨이브 사이에 동료가 돌아와 서는 줄 (무대 폭의 비율)
+@export var guard_line: float = 0.6
+## 문에 닿은 적이 문을 부수는 초 · 튼튼한 성문이 더해 주는 초
+@export var door_seconds: float = 12.0
+@export var door_seconds_gate: float = 4.0
 @export var door_reach: float = 26.0
 @export var defense_aggro: float = 170.0
 ## 나무 울타리: 행렬이 멈추는 초 (+ 레벨마다) · 울타리 자리 (무대 폭의 비율) / 망루: 시설 하나가 웨이브마다 떨구는 횃불 수 /

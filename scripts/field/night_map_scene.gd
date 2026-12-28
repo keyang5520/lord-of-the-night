@@ -410,7 +410,7 @@ func _test_auto_tick(delta: float) -> void:
 		_act("fight")
 		return
 	if String(_night.pin_here().get("kind", "")) == "event" or _night.choice_asking():  # 글 이벤트: 첫 선택지
-		for option: Dictionary in _night.pin_options():
+		for option: Dictionary in _night.site_work.pin_options():
 			if bool(option.enabled):
 				_act(String(option.id))
 				return
@@ -1008,23 +1008,23 @@ func _act(option: String) -> void:
 		notes.append_array(_night.finale_notes(realm))
 		ConfirmBox.ask("%s 결전을 시작합니까? (돌아갈 수 없음)" % BattleTypes.josa(String(_night.map.finale.get(realm, {}).get("lord", "영주")), "과", "와"), notes, func() -> void:
 			_clear_pin_box()
-			_night.act(option)
+			_night.site_work.act(option)
 			_after_action())
 		return
 	_clear_pin_box()
-	_night.act(option)
+	_night.site_work.act(option)
 	_after_action()
 
 
 ## 포탈로 건너가기 (C-171): 열린 거점 목록 (이름 · 영지 · 칸) → 고르면 0분 이동
 func _ask_portal_hop() -> void:
-	if ConfirmBox.is_open() or not _night.can_portal_hop():
+	if ConfirmBox.is_open() or not _night.site_work.can_portal_hop():
 		return
 	var picks: Array[String] = []
 	var list := VBoxContainer.new()
 	list.name = "PortalHopList"
 	list.add_theme_constant_override("separation", 4)
-	for id: String in _night.portal_hop_targets():
+	for id: String in _night.site_work.portal_hop_targets():
 		var b := Button.new()
 		b.name = "Hop_" + id
 		b.focus_mode = Control.FOCUS_NONE
@@ -1038,7 +1038,7 @@ func _ask_portal_hop() -> void:
 		if picks.is_empty():
 			return
 		_clear_pin_box()
-		_night.portal_hop(picks[0])
+		_night.site_work.portal_hop(picks[0])
 		_after_action(), {"no_only": true, "no_text": "그만두기", "no_name": "PortalHopCancel", "extra": [list]})
 
 
@@ -1225,7 +1225,7 @@ func _show_game_over() -> void:
 
 func _show_pin() -> void:
 	_clear_pin_box()
-	var options: Array[Dictionary] = _night.pin_options()
+	var options: Array[Dictionary] = _night.site_work.pin_options()
 	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
 		GameState.first("first_raid_more")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)

@@ -4259,7 +4259,7 @@ func _test_c050() -> void:
 	night.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	night.move_to("w_t1")
 	NightMapLogic.blood_override = 1.0  # 비율 전 값 (C-321: 게임은 1/3)
-	night.act("choice:0")
+	night.site_work.act("choice:0")
 	NightMapLogic.blood_override = null
 	_check(int(night.loot.get("blood", 0)) == 25, "2단계 나그네 피 +25")
 	_check(night.suspicion == 8, "소각로가 없으면 내일 의심 +8")
@@ -4267,7 +4267,7 @@ func _test_c050() -> void:
 		night.suspicion = 0
 		night.traveler_cut = want[0]
 		night.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
-		night.act("choice:%d" % want[1])
+		night.site_work.act("choice:%d" % want[1])
 		_check(night.suspicion == want[2], "소각로 −%d · 선택 %d → 내일 의심 +%d (%d)" % [want[0], want[1], want[2], night.suspicion])
 
 	# 영주 각성
@@ -5389,7 +5389,7 @@ func _test_rescues() -> void:
 	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9)
 	night.party_ids = ["lord"]
 	night.rescue_pins = pins
-	night.place_pins()
+	night.pins_maker.place_pins()
 	_check(night.pins.w_tw13_3.kind == "rescue" and night.recruit_points.get("w_tw13_3", "") == "note:rc_h_sera" and String(night.pins.w_tw13_3.title).contains("세라"), "밤 지도: ☠ 영입 전투 핀")
 	run.rescue_log.on_rescued("note:rc_h_sera")
 	_check(bool(board.recruit_active.ready) and run.rescue_log.rescue_pins(10).is_empty(), "이기면 끝 (핀 없어짐)")
@@ -5506,13 +5506,13 @@ func _test_dark_merchant() -> void:
 	# 밤 지도: 성 칸에 마차 → 들르면 +30분 · 화면 신호
 	var night := NightMapLogic.new(load(run.night_map_path()), load("res://data/field/rules.tres"), 9)
 	night.cart = true
-	night.place_pins()
+	night.pins_maker.place_pins()
 	var opened: Array[bool] = []
 	night.cart_opened.connect(func() -> void: opened.append(true))
 	var before: int = night.minutes
-	_check(night.pin_here().kind == "black_cart" and night.pin_options()[0].id == "cart", "성 칸에 검은 마차 핀 (출발 직후 들를 수 있음)")
-	night.act("cart")
-	night.act("cart")
+	_check(night.pin_here().kind == "black_cart" and night.site_work.pin_options()[0].id == "cart", "성 칸에 검은 마차 핀 (출발 직후 들를 수 있음)")
+	night.site_work.act("cart")
+	night.site_work.act("cart")
 	_check(opened.size() == 2 and night.minutes == before + 30 and night.cart_visited, "들르면 +30분은 한 번만 · 상점 화면 신호")
 
 

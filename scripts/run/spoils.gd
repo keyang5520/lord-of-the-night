@@ -544,7 +544,7 @@ func _draw_spoils() -> PackedStringArray:
 	var edict_count: int = kinds.count("edict")
 	var drawn: PackedStringArray = _draw_edicts(edict_count)
 	var decrees: Array = run.plan.decrees.keys()
-	run.pins_maker._shuffle(decrees)
+	run._shuffle(decrees)
 	var out: PackedStringArray = []
 	var ci: int = 0
 	for kind: String in kinds:
