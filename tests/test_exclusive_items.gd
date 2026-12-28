@@ -72,7 +72,7 @@ func _items() -> void:
 	run.territory.book.seat(smith, 9901)
 	var wood: int = run.territory.available("wood")
 	_check(run.gear_rack.exclusive_of(id) == null and run.gear_rack.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "만들면 나무 10만 빠짐")
-	_check(run.gear_rack.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "브람에게 바로 끼워짐 (영주는 아님)")
+	_check(run.gear_rack.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "하겐에게 바로 끼워짐 (영주는 아님)")
 	_check(not run.gear_rack.craft_exclusive(bram), "두 번 못 만듦")
 	var back: RunState = _reload(run)
 	_check(back.gear_rack.exclusive_of(id) == bram and not back.gear_rack.give_exclusive_core("h_bram"), "저장하고 불러와도 그대로")
@@ -181,11 +181,11 @@ func _battle() -> void:
 		var foe: DarkUnit = _prey(logic)
 		var plain: int = logic.snatch_damage(foe)
 		foe.rooted = 3.0
-		_check(absf(float(logic.snatch_damage(foe)) / plain - (1.5 if on else 1.0)) < 0.03, "%s · 브람: 덫에 걸린 적 피해 %d → %d" % [word, plain, logic.snatch_damage(foe)])
+		_check(absf(float(logic.snatch_damage(foe)) / plain - (1.5 if on else 1.0)) < 0.03, "%s · 하겐: 덫에 걸린 적 피해 %d → %d" % [word, plain, logic.snatch_damage(foe)])
 		var bram: DarkUnit = _mate(logic, "trap")
 		var hp: int = bram.hp
 		bram.hp = 0
-		_check(logic.snatch_damage(foe) == plain, "%s · 브람이 쓰러지면 효과 없음" % word)
+		_check(logic.snatch_damage(foe) == plain, "%s · 하겐이 쓰러지면 효과 없음" % word)
 		bram.hp = hp
 		foe.rooted = 0.0
 		var brann: DarkUnit = _mate(logic, "pull")

@@ -2,7 +2,7 @@
 	"_comment": "새 이야기 (서약) 9일 아침 테스트 영지 (개발용, C-289). TestPreset이 읽어 게임 함수로 런을 채움. 숫자는 C-004 임시",
 	"title": "🏰 테스트 영지 · 9일 아침",
 	"info": [
-		"감찰 · 선발대를 넘긴 9일 06:00. 영주 Lv5 · 브람 · 브란 · 카스 · 세라 · 영지민 32명",
+		"감찰 · 선발대를 넘긴 9일 06:00. 영주 Lv5 · 하겐 · 브란 · 카스 · 세라 · 영지민 32명",
 		"오늘 밤 남쪽 묘지에서 엘린을 구함 · 지금 저장을 덮어씀"
 	],
 	"day": 9,
@@ -16,7 +16,7 @@
 		"memory": ""
 	},
 	"hunters": [
-		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5, "traits": ["h_nimble"]},
+		{"star": 2, "job": "archer", "name": "하겐", "named": "h_bram", "level": 5, "traits": ["h_nimble"]},
 		{"star": 2, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4, "traits": ["h_sturdy"]},
 		{"star": 2, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4, "traits": ["h_vampiric"]},
 		{"star": 2, "job": "archer", "name": "세라", "named": "h_sera", "level": 4, "traits": ["h_vital"]}

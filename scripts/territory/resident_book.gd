@@ -1271,11 +1271,11 @@ func efficiency(p: Dictionary) -> float:
 		eff += r.gaze_speed
 	if has_trait(p, "lazy"):
 		eff -= r.eff_diligent
-	var att: String = attitude(p, m)  # 태도 (C-158): 경애 +5% · 겁먹음만 공포의 길 효율 +10%를 받음
+	var att: String = attitude(p, m)  # 태도 (C-158): 경애 +5%. 공포의 길은 일하는 사람 모두 (RulePath)
 	if att == "adore":
 		eff += r.attitude_adore_eff
-	elif att == "scared" and _terr() != null:
-		eff += maxf(float(_terr().secret.scale_effect("eff", 0.0)), 0.0)
+	if _terr() != null:
+		eff += RulePath.eff(_terr())
 	eff += band_efficiency(p, m)
 	if _terr() != null and home_level(p, "big_house") >= 2:  # 귀족의 관저 (C-188)
 		eff += r.home_noble_eff

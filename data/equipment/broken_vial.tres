@@ -8,5 +8,5 @@ id = "broken_vial"
 display_name = "깨진 성수병"
 slot = 2
 grade = 2
-option = "silver_damage_cut_30"
+option = "church_cut_30"
 source = "chest"

@@ -7,7 +7,7 @@
 script = ExtResource("2_aheng")
 id = "dh_eclipse"
 display_name = "달 가리기"
-description = "장막 · 지닌 피 4. 찍은 자리 반지름 120을 6초 동안 가림 — 못 끄는 빛 (달빛 · 새벽빛)까지 (이름 임시)"
+description = "장막 · 지닌 피 4. 찍은 자리 반지름 120을 6초 동안 가림 — 못 끄는 빛 (달빛 · 새벽빛)까지"
 owner = "lord"
 weight = 0
 cost_type = 2

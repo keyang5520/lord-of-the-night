@@ -8,5 +8,5 @@ id = "blood_ring"
 display_name = "피 맺힌 반지"
 slot = 2
 grade = 3
-option = "drain_plus_15"
+option = "start_blood_2"
 source = "chest"

@@ -9,6 +9,9 @@ var next_gear_uid: int = 1
 ## 동료 전용 아이템 (C-264): 동료 (hunters.csv id) → "core" 핵심 재료를 가짐 · "made" 만들어 끼움. 없으면 아직
 var exclusives: Dictionary = {}
 
+## 없앤 장신구 → 옛 저장에서 대신 갖는 것 (효과가 있는 여덟만 남김, 2026-12-28)
+const GONE_TRINKETS: Dictionary = {"old_rosary": "broken_vial", "thief_gloves": "blood_ring", "tax_abacus": "bat_brooch", "empty_vial": "broken_vial", "powder_scarf": "dwarf_earplug", "gold_tooth": "skull_ring", "bron_seal": "dwarf_earplug", "powder_pouch": "wolf_tooth", "night_cloak": "skull_ring", "iron_ring": "dwarf_earplug"}
+
 var _run: WeakRef
 
 
@@ -112,8 +115,7 @@ func equip_block_reason(unit_id: String, g: Dictionary) -> String:
 		EquipmentData.Slot.ARMOR:
 			return "갑옷 없음 (장비는 무기 1 + 장신구 1, C-056)"
 		EquipmentData.Slot.ACCESSORY:
-			if data.id == "tax_abacus" and job != "buffer":
-				return "버퍼 전용"
+			pass
 	return ""
 
 
@@ -172,10 +174,6 @@ func apply_gear(data: UnitData) -> void:
 		data.gear_options = options
 		data.max_hp = roundi(data.max_hp * (1.0 + 0.05 * int(accessory.plus)))  # 장신구 「+」: 최대 HP +5%씩 (C-056 임시)
 		match option:  # 능력치 장신구 (C-056)
-			"max_hp_15":
-				data.max_hp = roundi(data.max_hp * 1.15)
-			"def_3":
-				data.defense += 3
 			"night_atk_10":
 				data.attack = roundi(data.attack * 1.1)
 			"basic_attack_bleed_50":
@@ -184,8 +182,6 @@ func apply_gear(data: UnitData) -> void:
 				fx.append(SkillEffect.make(BattleTypes.Effect.BLEED, 0, 15, 0.5))
 				b2.effects = fx
 				data.basic_attack = b2
-			"battle_start_def_5_no_counter":
-				data.defense += 5
 	var own: ExclusiveData = exclusive_of(data.id)  # 동료 전용 아이템 (C-264): 전투가 id로 읽음
 	if own != null:
 		var with_own: PackedStringArray = data.gear_options.duplicate()
@@ -365,6 +361,7 @@ func to_dict() -> Dictionary:
 func load_dict(d: Dictionary) -> void:
 	exclusives = (d.get("exclusives", {}) as Dictionary).duplicate()
 	for g: Dictionary in d.get("gear", []):
+		g.id = GONE_TRINKETS.get(String(g.id), g.id)
 		if GearRack.gear_data(g) == null:  # 데이터에서 없어진 장비: 저장을 살리고 그 장비만 버림 (끼고 있던 칸은 빈 칸)
 			continue
 		gear.append({"uid": int(g.uid), "id": g.id, "grade": int(g.grade), "plus": int(g.plus), "element": g.element,

@@ -140,7 +140,7 @@ static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작 장부엔 평생 푼돈만 들어와. 그런데 7년 전에 한 번, 큰돈이 들어왔어. 준 사람 칸만 긁혀 있고.」"],
 		["kas_valere", new_day >= 5 and new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「그 긁힌 칸 밑에 서명 꼬리는 남았더군. 끝을 위로 올려 써. 글씨 배울 때 누가 말려 줬어야 할 버릇이지.」 아무도 웃지 않습니다. 세바스가 차를 새로 내오겠다고 합니다. 차는 아직 뜨거웠습니다."],
 		["brann_debt", new_day >= 4 and new_day < 11 and BaronScenes.has_named(run, "h_brann"), "브란이 새벽부터 칼을 갈고 있습니다. 「거미줄에서 내려 준 값, 아직 안 냈어.」 얼마냐고 묻자 한참 셉니다. 「…비싸. 평생 갚아야겠는데.」"],
-		["bram_ground", new_day >= 6 and new_day < 11 and BaronScenes.has_named(run, "h_bram"), "브람이 옛 사냥터에 다녀왔습니다. 덫은 놓지 않았답니다. 「개 밥그릇이 아직 있더군. 물만 채워 두고 왔소.」"],
+		["bram_ground", new_day >= 6 and new_day < 11 and BaronScenes.has_named(run, "h_bram"), "하겐이 옛 사냥터에 다녀왔습니다. 덫은 놓지 않았답니다. 「개 밥그릇이 아직 있더군. 물만 채워 두고 왔소.」"],
 		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
 		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],
 		["powder_road", new_day == run.rescue_log.story_date(rules().prep_day) and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
@@ -212,8 +212,6 @@ static func finale_battles(flags: Dictionary) -> Array:
 	for i in 2:
 		if walked >= int(rules().walk_extra[i]):
 			out[i] = "%s|%s" % [out[i], rules().finale_extra]
-		if i == 0 and String(flags.get(RulePath.KEY, "")) == "fear":  # 공포: 소문을 들은 적 하나가 달아남
-			out[i] = _drop_last(String(out[i]))
 		if String(flags.get(GOLD_KEY, "")) == "bribe":
 			out[i] = _drop_last(String(out[i]))
 		for n in SebasErrand.finale_less(flags, i):

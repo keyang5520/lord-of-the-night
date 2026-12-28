@@ -134,6 +134,8 @@ static func today(run: RunState) -> Dictionary:
 	elif id.begins_with("late:"):
 		var late: Dictionary = LateDays.ROWS[id.trim_prefix("late:")]
 		out.merge({"kind": "visit", "who": 0, "todo": late.todo, "bubble": late.bubble}, true)
+	elif id == "march":
+		out.merge({"kind": "visit", "who": 0, "todo": "큰길의 행렬", "bubble": "저 마을, 불이 켜져 있어."}, true)
 	elif id.begins_with("jonas"):
 		var drank: bool = String(f.get("jonas", "")) == "drank"
 		out.merge({"kind": "visit", "who": 0, "todo": "문 앞의 두 사람" if drank else "문 앞의 세 사람", "bubble": "아빠, 여기 있어?" if drank else "여기 맞지? 제일 따뜻한 집."}, true)
@@ -169,7 +171,9 @@ static func _plan(run: RunState) -> void:
 	var talk: String = _next_talk(run)
 	var id: String = ""
 	if f.has("jonas") and not f.has("jonas_end") and t.day > int(f.get("jonas_day", 0)):
-		id = "jonas"
+		id = "jonas"  # 5일이면 피난민 행렬 끝에 섞여 옴 (LieScenes)
+	elif t.audit.refugee_due(t.day):
+		id = "march"
 	elif talk != "" and t.day <= int(t.rules.lie_days.wine):
 		id = talk
 	elif LateDays.due(run) != "":  # 감찰 뒤 8 ~ 11일: 문 앞에 오는 사람
@@ -180,7 +184,7 @@ static func _plan(run: RunState) -> void:
 			id = talk if talk != "" else id
 	if id == "":
 		return
-	var at_door: bool = id == "jonas" or id.begins_with("late:")
+	var at_door: bool = id in ["jonas", "march"] or id.begins_with("late:")
 	var who: int = 0 if at_door else _pick_person(run, id)
 	if not at_door and who == 0:
 		return
@@ -206,7 +210,7 @@ static func last_kind(run: RunState) -> String:
 	var worst: String = NightMemo.worst(run.field_flags, yesterday)
 	if worst != "":
 		return worst
-	return "lit" if NightMemo.count(run.field_flags, yesterday, NightMemo.LIT) >= run.territory.rules.lie_lit_from else ""
+	return "lit" if not TerritoryRules.act_off("lit") and NightMemo.count(run.field_flags, yesterday, NightMemo.LIT) >= run.territory.rules.lie_lit_from else ""
 
 
 ## 어젯밤 한 짓 → 반응 하나 ("witness:1"). 같은 말이 이어지지 않게 차례로. 불빛 이야기는 며칠에 한 번만
@@ -302,6 +306,11 @@ static func sees_back_door(run: RunState) -> bool:
 ## 칙령 「연습한 기침」: 핑계가 통할 때 의심이 더 내려가는 만큼
 static func cough(run: RunState) -> int:
 	return roundi(run.spoils.edict_value("practiced_cough"))
+
+
+## 가족 없이 행렬만 온 5일의 끝
+static func end_march(run: RunState) -> void:
+	_close(run)
 
 
 static func _sus(run: RunState, amount: int, why: String) -> int:
@@ -415,6 +424,14 @@ static func miss(run: RunState) -> String:
 	var r: TerritoryRules = run.territory.rules
 	if id.begins_with("late:"):
 		return _note(run, LateDays.miss(run, id.trim_prefix("late:")))
+	var march: String = ""
+	if run.territory.audit.refugee_due(run.territory.day):  # 대답이 없자 마을이 문을 엶
+		march = "대답이 없자 토빈이 문을 열었습니다. %s " % " ".join(run.territory.audit.take_refugees("all"))
+	if id == "march":
+		_close(run)
+		return _note(run, march.strip_edges())
+	if march != "":
+		_note(run, march.strip_edges())
 	if id == "jonas":
 		if String(f.get("jonas", "")) != "drank":
 			return "세 사람은 묻지 않고 짐을 풀었습니다. " + answer_visit(run, "dream")

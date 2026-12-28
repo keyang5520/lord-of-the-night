@@ -5,7 +5,7 @@ extends RefCounted
 
 ## 잃은 순서 (시작 전투의 칸 순서와 같음): [스킬, 돌려주는 이 — 동료 id 또는 강적의 자리]
 const LOST: Array[Array] = [["dh_stroke", "h_bram"], ["dh_snuff", "h_sera"], ["dh_whisper", "s_t5"], ["dh_dread", "e_t5"]]
-const GIVER_NAMES: Dictionary = {"h_bram": "브람의 약속", "h_sera": "세라의 약속", "s_t5": "은도끼 수도사단의 피", "e_t5": "검문소 대장의 피"}
+const GIVER_NAMES: Dictionary = {"h_bram": "하겐의 약속", "h_sera": "세라의 약속", "s_t5": "은도끼 수도사단의 피", "e_t5": "검문소 대장의 피"}
 
 ## 강적마다의 글 (story). 줄은 [말하는 사람 ("" = 해설), 글].
 ## before 핀 설명 · open 전투 시작 · drink 피를 마심 · memory 스치는 기억 · back 힘이 돌아온 뒤 · dawn 새벽 고르기 창의 글

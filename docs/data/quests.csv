@@ -34,7 +34,7 @@ rc_h_odo,오도,recruit,wanderer,,,,false,3,1,false,동쪽 물레방아를 도�
 rc_h_kas,카스,recruit,wanderer,,,,false,3,1,false,동쪽 검문소에 목에 현상금 붙은 자가 갇혔답니다. 순찰병들이 교수대를 짓는 중이라는군요.,named:h_kas,2,fetch:gold:150,h_vital|h_nimble,fight:guard,h_vital|h_gale,2,빚은 목으로 갚지. 남의 목으로.,
 rc_h_grey,그레이,recruit,wanderer,,,,false,3,1,false,서쪽 박쥐 동굴에서 짐승 같은 사람이 울부짖는답니다.,named:h_grey,2,fetch:gold:150,h_sturdy|h_vampiric,fight:guard,h_vampiric|h_undying,1,(코를 킁킁) …피 냄새. 같은 편이군.,
 rc_h_elin,엘린,recruit,wanderer,,,,false,3,1,false,남쪽 묘지 야영지에 구울에 둘러싸인 수녀가 있답니다.,named:h_elin,2,fetch:gold:150,h_quick_heal|h_vital,fight:guard,h_vital|h_blood_oath,2,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?,
-rc_h_hargan,하르간,recruit,wanderer,,,,false,10,1,false,국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요.,named:h_hargan,3,fetch:gold:300,h_gale|h_sturdy|h_nimble,fight:guard,h_gale|h_undying|h_nimble,1,감옥에서 나가게 해 주면 칼을 빌려 드리지.,
+rc_h_hargan,그림발트,recruit,wanderer,,,,false,10,1,false,국경 사령관 요새 감옥에 「전설」의 용병 그림발트이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요.,named:h_hargan,3,fetch:gold:300,h_gale|h_sturdy|h_nimble,fight:guard,h_gale|h_undying|h_nimble,1,감옥에서 나가게 해 주면 칼을 빌려 드리지.,
 rc_h_nia,니아,recruit,wanderer,,,,false,10,1,false,달그림자 빈터에 달빛으로 활을 쏘는 사냥꾼이 산답니다.,named:h_nia,3,fetch:gold:300,h_gale|h_vital|h_nimble,fight:guard,h_gale|h_blood_oath|h_vital,1,달이 보는 건 저도 봐요.,
 rc_m_training,뼈 교관,recruit,wanderer,,,,false,10,1,false,달빛 제단에서 해골이 칼 쓰는 법을 가르친답니다. 사람도 받아 준다는군요.,named:m_training,3,fetch:gold:300,legend_hand|workaholic|mentor,fight:guard,legend_hand|charisma|workaholic,1,살은 약하다. 뼈부터 단련해라.,
 rc_m_lodge,짐승 무덤지기,recruit,wanderer,,,,false,10,1,false,서쪽 짐승 무덤을 지키는 노인이 있답니다. 늑대들이 그를 왕처럼 따른다는군요.,named:m_lodge,3,fetch:gold:300,legend_hand|workaholic|careful,fight:guard,legend_hand|two_buildings|workaholic,1,짐승은 무덤에서도 사냥을 기억하지.,

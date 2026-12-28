@@ -90,7 +90,7 @@ func tick(lines: Array[String]) -> void:
 func _bet_day_ok() -> bool:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	return t.day >= r.bet_from_day and not r.scene_skip_days.has(t.day) and (bet_day < 0 or t.day - bet_day >= r.bet_gap)
+	return not TerritoryRules.act_off("bet") and t.day >= r.bet_from_day and not r.scene_skip_days.has(t.day) and (bet_day < 0 or t.day - bet_day >= r.bet_gap)
 
 
 ## 같은 건물에서 같은 일을 하는 두 사람 가운데 빠르기가 가장 비슷한 쌍
@@ -243,6 +243,8 @@ func _bread_morning(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	if bread.is_empty():
+		if TerritoryRules.act_off("bread"):
+			return
 		var first: int = r.bread_days[bread_done] if bread_done < r.bread_days.size() and bread_done < HIDERS.size() else 9999
 		if t.day < maxi(first, bread_from) or r.scene_skip_days.has(t.day) or t.kitchen.total() < r.bread_min_food:
 			return

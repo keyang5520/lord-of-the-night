@@ -158,8 +158,11 @@ static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 			var art: Texture2D = PixelArt.character(row[0])
 			out.append({"tex": art if art != null else PixelArt.texture("companions", row[0]), "cell": door + (row[1] as Vector2)})
 		return out
-	var rows: Array = [["hanna", Vector2(-0.5, 1.7)], ["liese", Vector2(0.5, 1.8)]]
-	if String(GameStore.now.run.field_flags.get("jonas", "")) != "drank":
+	var rows: Array = [["hanna", Vector2(-0.5, 1.7)], ["liese", Vector2(0.5, 1.8)]] if String(who.id) == "jonas" else []
+	if t.audit.refugee_due(t.day):
+		for i in LieScenes.MARCH.size():
+			rows.append([LieScenes.MARCH[i], Vector2(-1.8 + i * 1.2, 2.6 + (i % 2) * 0.5)])
+	if String(who.id) == "jonas" and String(GameStore.now.run.field_flags.get("jonas", "")) != "drank":
 		rows.push_front(["jonas", Vector2(-1.5, 1.6)])
 	for row: Array in rows:
 		out.append({"tex": PixelArt.character(row[0]), "cell": door + row[1]})

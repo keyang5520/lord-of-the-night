@@ -12,7 +12,7 @@ const LEFT: float = 48.0
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
 ## 시험판 줄의 나머지 셋: 단추 이름 · 글 · 전투
-const RESCUES: Array[Array] = [["TitleRescueBram", "브람", "bram"], ["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
+const RESCUES: Array[Array] = [["TitleRescueBram", "하겐", "bram"], ["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
 
 ## 시험판 · 개발용 줄을 보일지. 보통은 숨기고, 개발 빌드에서 debug_menu (F10)로 켜고 끔. --dev나 --script (테스트)로 뜨면 처음부터 보임
 static var dev_lines: bool = OS.is_debug_build() and _asked_for_dev()

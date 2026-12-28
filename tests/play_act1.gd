@@ -507,7 +507,7 @@ func _act_here(scene: Node, night: NightMapLogic) -> bool:
 		await _frames(4)
 		return true
 	var in_finale: bool = night.finale_fighting()
-	if boost == 0 and night.flags.has("gate:east") and night.site_role(night.site) == "base":  # 결전 길: 마을 일로 힘 빼지 않음
+	if boost == 0 and night.flags.has("gate:east") and night.site_role(night.site) == "base" and not night.instant_asking():  # 결전 길: 마을 일로 힘 빼지 않음
 		_tried["%d:%s" % [night.day, night.site]] = 1
 		return false
 	var hurt: bool = gs.run.lord_hp_ratio() < 0.35

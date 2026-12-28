@@ -2,6 +2,8 @@ class_name LieScenes
 extends AuditScene
 ## 「거짓말 한 줄기」의 낮 장면 (LieThread): 지도에서 그 사람을 누르면 그 자리에서 벌어지는 짧은 대화. 규칙 · 결과는 LieThread, 여기는 단계표만.
 
+## 피난민 행렬 네 사람의 그림
+const MARCH: PackedStringArray = ["residents/farmer", "residents/herbwife", "residents/elder", "residents/guard"]
 const PORTRAIT: Dictionary = {"토빈": "tobin", "한나": "hanna", "요나스": "jonas"}
 
 var _run: RunState
@@ -103,16 +105,49 @@ func _react(id: String, p: Dictionary) -> Array:
 # ── 5일 낮: 요나스의 가족 ──────────────────────────────────
 
 func _visit() -> Array:
+	var here: Array = [{"do": "camera", "at": _road[0] + Vector2(0, 1)}, {"do": "caption", "text": "%d일 낮 · 영주 집 문 앞" % _t.day}, {"do": "actor", "id": "mirabel", "at": _road[0], "sprite": "lord"}]
+	if _t.audit.refugee_due(_t.day):
+		return here + _march()
+	return here + _family()
+
+
+## 가족 셋 (또는 둘). 5일이면 행렬이 들어간 뒤 문 앞에 남은 사람들
+func _family() -> Array:
 	var drank: bool = String(_run.field_flags.get("jonas", "")) == "drank"
-	var steps: Array = [{"do": "camera", "at": _road[0] + Vector2(0, 1)}, {"do": "caption", "text": "%d일 낮 · 영주 집 문 앞" % _t.day},
-		{"do": "actor", "id": "mirabel", "at": _road[0], "sprite": "lord"},
-		{"do": "actor", "id": "hanna", "at": _road[0] + Vector2(-0.5, 1.7), "sprite": "hanna"},
-		{"do": "actor", "id": "liese", "at": _road[0] + Vector2(0.5, 1.8), "sprite": "liese"}]
-	return steps + (_widow() if drank else _spared())
+	return [{"do": "actor", "id": "hanna", "at": _road[0] + Vector2(-0.5, 1.7), "sprite": "hanna"}, {"do": "actor", "id": "liese", "at": _road[0] + Vector2(0.5, 1.8), "sprite": "liese"}] + (_widow() if drank else _spared())
+
+
+## 5일 피난민 행렬: 받을지 고르면 행렬이 들어가고, 요나스의 가족이 있으면 그 자리에 남음
+func _march() -> Array:
+	var r: TerritoryRules = _t.rules
+	var steps: Array = []
+	for i in MARCH.size():
+		steps.append({"do": "actor", "id": "march%d" % i, "at": _road[0] + Vector2(-1.8 + i * 1.2, 2.6 + (i % 2) * 0.5), "sprite": MARCH[i]})
+	steps.append_array([_say("", "진흙투성이 사람들이 큰길을 따라 왔습니다. 수인 가족 둘, 신을 잃은 사제, 도망친 농노."),
+		_say("사제", "정화령에 쫓기는 사람들입니다. 받아 주시면 감찰관의 명단과 겹칠 겁니다.", face_of_art("elder")), _say("sebas", "(작게) 받으시면 7일까지 숨겨야 합니다, 아가씨.")])
+	var options: Array = []
+	for row: Array in [["all", "「모두 들어와.」 (영지민 +4 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_all, int(r.refugee_scale.all)]],
+			["no_priest", "「사제만 빼고.」 (영지민 +3 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_some, int(r.refugee_scale.no_priest)]],
+			["away", "「다른 마을로 가.」 (마을 기분 −%d · 저울 %+d)" % [r.refugee_mood, int(r.refugee_scale.away)]]]:
+		options.append({"name": "Refugee_" + String(row[0]), "text": row[1], "on": _march_answer.bind(String(row[0]))})
+	return steps + [{"do": "choice", "who": "사제", "portrait": face_of_art("elder"), "text": "저희는 네 사람입니다. 아이는 없습니다. 오는 길에 없어졌습니다.", "options": options}]
+
+
+func _march_answer(how: String) -> Array:
+	var steps: Array = []
+	for line: String in _t.audit.take_refugees(how):
+		_log(line)
+		steps.append(_say("", line))
+	for i in MARCH.size():
+		steps.append({"do": "leave", "id": "march%d" % i})
+	if String(LieThread.today(_run).get("id", "")) != "jonas":
+		LieThread.end_march(_run)
+		return steps
+	return steps + [_say("", "행렬이 떠난 자리에, 아직 서 있는 사람들이 있습니다.")] + _family()
 
 
 func _widow() -> Array:
-	return [_say("", "여자와 아이가 문 앞에 서 있습니다. 아이는 숯으로 글씨를 쓴 판자를 안고 있습니다."),
+	return [_say("", "여자와 아이입니다. 아이는 숯으로 글씨를 쓴 판자를 안고 있습니다."),
 		_say("한나", "남편을 찾으러 왔어요. 하루 먼저 떠났거든요. 요나스라고요. 키가 크고, 왼쪽 장갑이 없어요.", "hanna"),
 		_say("리제", "모닥불 자리에 아빠 글씨는 있는데, 아빠는 없었어요. 그래서 글씨만 가져왔어요.", "liese"),
 		_say("", "판자에는 「제일 따뜻한 집 맡아 둘게」라고 쓰여 있습니다. 미라벨은 어젯밤 그것을 한 번 읽었습니다."),
@@ -182,7 +217,7 @@ func _sera() -> Array:
 func _spared() -> Array:
 	var sipped: bool = String(_run.field_flags.get("jonas", "")) == "sipped"
 	var steps: Array = [{"do": "actor", "id": "jonas", "at": _road[0] + Vector2(-1.5, 1.6), "sprite": "jonas"},
-		_say("", "키 큰 남자가 문 앞에 서 있습니다. 양손에 장갑을 끼고 있습니다. 왼쪽은 색이 조금 다릅니다."),
+		_say("", "키 큰 남자가 여자와 아이를 데리고 있습니다. 양손에 장갑을 끼고 있습니다. 왼쪽은 색이 조금 다릅니다."),
 		_say("요나스", "여기가 잿불 마을이지요? 요나스라고 합니다. 이쪽은 아내 한나, 딸 리제.", "jonas"),
 		_say("리제", "아빠가 제일 따뜻한 집 맡아 놓는댔는데, 길에서 자고 있었어요. 우리가 깨웠어요.", "liese")]
 	if sipped:

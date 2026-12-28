@@ -7,7 +7,7 @@
 script = ExtResource("2_5cioo")
 id = "dh_snuff"
 display_name = "불씨 삼키기"
-description = "장막 · 지닌 피 0. 든 횃불 하나 (8초) 또는 꽂힌 횃불 하나를 눌러 끔. 지닌 피 +1, 낚아채기가 바로 돌아옴 (이름 임시)"
+description = "장막 · 지닌 피 0. 든 횃불 하나 (8초) 또는 꽂힌 횃불 하나를 눌러 끔. 지닌 피 +1, 낚아채기가 바로 돌아옴"
 owner = "lord"
 weight = 0
 cost_type = 2

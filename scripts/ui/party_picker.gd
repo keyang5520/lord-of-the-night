@@ -130,7 +130,7 @@ func build() -> void:
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 
-## 다친 동료마다 「브람 · 부상 2일 [피로 치료 · 피 30]」 (C-306): 카드보다 위라 굴리지 않아도 보임
+## 다친 동료마다 「하겐 · 부상 2일 [피로 치료 · 피 30]」 (C-306): 카드보다 위라 굴리지 않아도 보임
 func _heal_rows() -> void:
 	for h: Dictionary in run.hunter_list:
 		var id: String = String(h.id)

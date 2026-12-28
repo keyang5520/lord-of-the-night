@@ -19,7 +19,7 @@ const LAMP := Color("ff4a5e")
 const LAMP_HI := Color("ffd9c0")
 ## 지하의 등 수 = 1막에 서약하는 동료 수
 const LAMPS: int = 5
-## 서약 뒤 동료가 덧붙이는 한 줄 (브람만: 첫 목격자, C-166)
+## 서약 뒤 동료가 덧붙이는 한 줄 (하겐만: 첫 목격자, C-166)
 const AFTER: Dictionary = {"h_bram": "…오늘 밤 본 건, 밤에 묻겠소."}
 ## 스킬 설명이 길어 한 줄로 안 들어가는 것만 짧게
 const SKILL_LINES: Dictionary = {"dh_stroke": "끌어서 선을 그으면, 선에 닿은 어둠 속 적을 한 번에 벤다."}

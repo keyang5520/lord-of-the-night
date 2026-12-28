@@ -143,7 +143,7 @@ func village_quest_done(vid: String, result: String = "") -> void:
 
 
 func _breath_option() -> Dictionary:
-	return _option("breath", "숨 고르기 (+%d분 · 영주 · 브람 HP 가득, 한 번)" % NightMapLogic.BREATH_MINUTES)
+	return _option("breath", "숨 고르기 (+%d분 · 영주 · 하겐 HP 가득, 한 번)" % NightMapLogic.BREATH_MINUTES)
 
 
 func take_tutorial_clue(pin: Dictionary) -> String:
@@ -831,7 +831,7 @@ func _act_base(option: String, pin: Dictionary) -> String:
 		night.party_floor_pct = maxi(night.party_floor_pct, NightMapLogic.BREATH_PCT)
 		night.spend(NightMapLogic.BREATH_MINUTES)
 		night.flags["opening:p_rest"] = true
-		text = "브람: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 브람 HP 가득)"
+		text = "하겐: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 하겐 HP 가득)"
 		if String(pin.kind) == "breath":
 			finish_pin(pin)
 	elif option == "rest":

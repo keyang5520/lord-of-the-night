@@ -24,7 +24,7 @@ accomplice_village,공범의 마을,night,rare,shadow,,50,2,「마을이 믿는 
 shadow_lord,그림자 군주,night,rare,shadow,,60,,밤 +1시간. 안개가 없어 열린 자리가 처음부터 다 보인다,
 mirror_edict,비치지 않는 거울,both,unique,shadow,copy,0,,바로 앞 칸의 칙령을 한 번 더 건다 (태그도). 첫 칸에서는 쉰다,
 iron_curfew,철의 통금,both,common,dominion,,25,10,밤에 오르는 의심 −25%. 처음 건 새벽에 통치 저울 −10 (공포 쪽),
-willing_tribute,자진 헌납,day,common,dominion,,12,3,새벽마다 금화 +12 · 피 +1 (공포의 길이면 두 배). 통치 저울 −3,
+willing_tribute,자진 헌납,day,common,dominion,,12,3,새벽마다 금화 +12 · 피 +1. 통치 저울 −3,
 blood_oath,피의 서약,night,common,dominion,cost,12,10,동료 공격력 +12%. 대가: 동료가 받는 피해 +10%,
 oath_of_loyalty,충성의 맹세,both,uncommon,dominion,,50,,관리인이 더해 주는 효율 +50%. 밤에 한 번 쓰러질 동료가 HP 1로 버틴다,
 dread_aura,공포의 기운,night,uncommon,dominion,,5,,전투 시작 때 적 모두 약화 5초 (공포의 길이면 3초 더),

@@ -13,7 +13,7 @@ const VOWS: Dictionary = {
 	"h_sera": "여기선 아무도 값으로 세지 않는다.",
 	"h_elin": "데리러 가자. 산 사람부터, 하나도 안 두고.",
 }
-const NAMES: Dictionary = {"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린"}
+const NAMES: Dictionary = {"h_bram": "하겐", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린"}
 ## 약속을 못 맺은 동료 (길드에서 온 사람)를 부를 때
 const PLAIN_VOW: String = "같이 가자."
 

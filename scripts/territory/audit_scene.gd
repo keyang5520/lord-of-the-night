@@ -87,6 +87,26 @@ func _stand(with_guests: bool) -> Array:
 	return steps
 
 
+# ── 6일 저녁: 식탁 연습 ─────────────────────────────────
+
+## 세바스가 감찰관 흉내로 에버른 가 셋을 물음. 외운 것은 7일 신분 확인에서 저절로 맞음
+func practice() -> CutsceneData:
+	var steps: Array = [{"do": "tone", "color": EVENING}, {"do": "caption", "text": "%d일 저녁 · 식탁 연습" % _t.day}, {"do": "camera", "at": _road[0]},
+		_say("sebas", "내일은 식탁에서 물을 겁니다. 제가 감찰관을 해 보겠습니다."), _say("", "세바스가 콧수염 자리에 손가락을 하나 얹습니다. 놀랄 만큼 닮았습니다.")]
+	return _data(steps + _practice_ask(0))
+
+
+func _practice_ask(i: int) -> Array:
+	if i >= AuditLogic.STUDY_ORDER.size():
+		var line: String = _t.audit.finish_study(_t.day)
+		_log(line)
+		return [_say("sebas", "됐습니다. 이제 에버른 가를 아가씨보다 잘 아는 사람은 죽은 사람들뿐입니다." if _t.audit.studied.size() == i else "모르는 것은 기침으로 넘기십시오. 세 번까지입니다."), _say("", line), {"do": "caption", "text": ""}]
+	var card: String = AuditLogic.STUDY_ORDER[i]
+	var s: Dictionary = AuditLogic.STUDY[card]
+	return [{"do": "choice", "who": "sebas", "text": String(s.q), "options": (s.options as Array).map(func(o: String) -> Dictionary:
+		return {"name": "Study_%d" % (s.options as Array).find(o), "text": o, "on": func() -> Array: return [_line(_t.audit.study(card, o))] + _practice_ask(i + 1)})}]
+
+
 # ── 7일 18:00 ─────────────────────────────────────────
 
 func arrive() -> CutsceneData:

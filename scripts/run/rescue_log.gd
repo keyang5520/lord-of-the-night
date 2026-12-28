@@ -71,7 +71,7 @@ func grant_oath(named: String) -> String:
 	return data.oath_skill
 
 
-## 브람의 서약이 속삭임이던 저장 (C-267 전): 한 획으로 바꿈. 속삭임은 다음 동료 브란이 돌려주니, 둘 다 만난 뒤면 그대로
+## 하겐의 서약이 속삭임이던 저장 (C-267 전): 한 획으로 바꿈. 속삭임은 다음 동료 브란이 돌려주니, 둘 다 만난 뒤면 그대로
 func swap_bram_oath() -> void:
 	var run: RunState = _r()
 	var known: Array = run.training.cards.get("lord", [])
@@ -426,7 +426,7 @@ func win_oath_rescue(named: String) -> void:
 		oath_swap = skill_id
 	if rescue_core_day == run.current_day():  # 전용 재료는 하룻밤에 하나: 둘째 것은 다음 새벽에 건넴
 		rescue_cores.append(named)
-	elif named != OpeningQuest.BRAM and run.gear_rack.give_exclusive_core(named):  # 브람의 재료는 그 밤 송곳니에게서
+	elif named != OpeningQuest.BRAM and run.gear_rack.give_exclusive_core(named):  # 하겐의 재료는 그 밤 송곳니에게서
 		rescue_core_day = run.current_day()
 
 

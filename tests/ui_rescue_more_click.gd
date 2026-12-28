@@ -1,5 +1,5 @@
 extends "res://tests/ui_rescue_click.gd"
-## 동료 구출 시험판 화면 (C-259) 브람 · 카스 · 세라 · 엘린: 시작 화면 → 대사 → 풀려남 → 약속 → 되찾은 스킬 → 결과.
+## 동료 구출 시험판 화면 (C-259) 하겐 · 카스 · 세라 · 엘린: 시작 화면 → 대사 → 풀려남 → 약속 → 되찾은 스킬 → 결과.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_rescue_more_click.gd (화면 찍기는 -- shot=폴더)
 
 const MORE: Array[Array] = [["TitleRescueBram", "bram", "dh_stroke"], ["TitleRescueKas", "kas", "dh_veil"], ["TitleRescueSera", "sera", "dh_snuff"], ["TitleRescueElin", "elin", "dh_oath"]]

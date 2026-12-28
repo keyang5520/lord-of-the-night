@@ -1,5 +1,5 @@
 extends "res://tests/ui_oath_click.gd"
-## 새 이야기 2일 밤 화면 테스트 (C-267): 길목의 브람 구출 (C-320) → 잿빛 송곳니 HP 절반에서 구름이 걷히고 첫 본모습 → 결과 → 귀환 화면 → 3일 새벽.
+## 새 이야기 2일 밤 화면 테스트 (C-267): 길목의 하겐 구출 (C-320) → 잿빛 송곳니 HP 절반에서 구름이 걷히고 첫 본모습 → 결과 → 귀환 화면 → 3일 새벽.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_fang_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 
 
@@ -37,11 +37,11 @@ func _run() -> void:
 	gs.night_map.move_to("w_t1")
 	gs.night_map.move_to("w_t2")
 	print("[길목]")
-	_check(await _to_fight(gs, "w_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene.battle.lord_skills[0].id == "dh_bless" and current_scene.hold_button.visible and not current_scene.form_button.visible, "브람 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
+	_check(await _to_fight(gs, "w_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene.battle.lord_skills[0].id == "dh_bless" and current_scene.hold_button.visible and not current_scene.form_button.visible, "하겐 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
 	await _snap("2_pack")
 	await _finish(gs)
 	await _hush(gs)
-	_check(gs.run.hunter_list.size() == 2 and gs.run.training.lord_equipped() == (["dh_bless", "dh_stroke"] as Array[String]), "브람 합류 · 한 획")
+	_check(gs.run.hunter_list.size() == 2 and gs.run.training.lord_equipped() == (["dh_bless", "dh_stroke"] as Array[String]), "하겐 합류 · 한 획")
 	gs.night_map.move_to("w_t4")
 	print("[잿빛 송곳니]")
 	_check(await _to_fight(gs, "w_t5"), "송곳니 굴")
@@ -72,7 +72,7 @@ func _run() -> void:
 		await process_frame
 	await _wait(1.2)
 	await _snap("6_result")
-	_check(_find("OathLines") != null, "이긴 뒤 브람과의 말")
+	_check(_find("OathLines") != null, "이긴 뒤 하겐과의 말")
 	_find("ResultOk").pressed.emit()
 	await _until(gs.NIGHT_MAP_SCENE)
 	print("[옆길]")

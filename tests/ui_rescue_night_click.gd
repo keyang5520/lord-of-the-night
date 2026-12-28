@@ -59,7 +59,7 @@ func _snap(file: String) -> void:
 	root.get_texture().get_image().save_png(_shot.path_join(file + ".png"))
 
 
-## 4일 밤을 앞둔 새 이야기: 브람 · 브란 · 카스와 함께, 스킬 네 칸이 참
+## 4일 밤을 앞둔 새 이야기: 하겐 · 브란 · 카스와 함께, 스킬 네 칸이 참
 func _story_run(gs: Node, day: int, joined: Array) -> RunState:
 	gs.start_new_run()
 	TestPreset.to_first_night(gs.run)

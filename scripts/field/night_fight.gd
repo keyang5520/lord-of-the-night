@@ -458,7 +458,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					night.site_work.blueprint("donor_fountain")
 				if pin.kind == "boss" and night.site_realm(at) == "west" and night.site_role(at) == "elite":
 					var fang_gain: int = night.gain_blood(NightMapLogic.FANG_BLOOD)  # 새 이야기 (C-228 단계 4): 설계도 대신 피 6 · 은빛 인장 이야기
-					night.message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % fang_gain if fang_gain > 0 else ""))
+					night.message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 하겐: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % fang_gain if fang_gain > 0 else ""))
 				if pin.kind == "boss" and night.site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
 					night.clear_gate(night.site_realm(at))
 					if night.site_realm(at) == NightMapLogic.ACT1_FINALE_REALM:  # 금니의 장부 (C-133 메인퀘스트 4단계 끝): 글 장면 + 새벽 소식 맨 위 일기
@@ -467,8 +467,8 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 						night.reveal_hidden("vampire_keep", "세바스: 「장부 끝장에 옛 지도가 끼워져 있었습니다. 남과 서 사이 — 붉은 문장이 그려진 자리입니다.」")  # C-176
 				if pin.kind == "boss":
 					if night.map.strong.has(at) and String(night.map.strong[at].unit) == "ash_fang":  # 잿빛 송곳니 (C-139 서장 21): 정해진 장신구
-						night.specials.append({"type": "exclusive", "id": "h_bram"})  # 새 이야기 (C-264): 브람 전용 아이템의 핵심 재료 (장신구 대신)
-						night.message.emit("송곳니의 이빨을 뽑았다. (브람 전용 아이템 재료)")
+						night.specials.append({"type": "exclusive", "id": "h_bram"})  # 새 이야기 (C-264): 하겐 전용 아이템의 핵심 재료 (장신구 대신)
+						night.message.emit("송곳니의 이빨을 뽑았다. (하겐 전용 아이템 재료)")
 					else:
 						night.specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
 				if pin.has("trinket"):  # 정해진 장신구 (C-098 늑대 우두머리 → 늑대 이빨 목걸이)

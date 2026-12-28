@@ -20,7 +20,7 @@ const PEOPLE: Dictionary = {
 	"jonas": ["요나스", Color(0.4, 0.5, 0.36)],
 	"finch": ["핀치", Color(0.35, 0.45, 0.62)],
 	"martha": ["마르타", Color(0.66, 0.36, 0.26)],
-	"h_bram": ["브람", Color(0.45, 0.36, 0.26)],
+	"h_bram": ["하겐", Color(0.45, 0.36, 0.26)],
 	"h_brann": ["브란", Color(0.5, 0.3, 0.26)],
 	"h_kas": ["카스", Color(0.3, 0.32, 0.4)],
 	"h_sera": ["세라", Color(0.3, 0.46, 0.32)],

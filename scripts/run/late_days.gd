@@ -20,7 +20,7 @@ static func due(run: RunState) -> String:
 		return "after" if String(f.vanguard) == "held" else "door"
 	if not f.has("late:eyes") and day >= run.rescue_log.story_date(BaronPlan.rules().prep_day):
 		return "eyes"
-	if f.has("prep10:powder") and not f.has("late:mule"):
+	if not TerritoryRules.act_off("mule") and f.has("prep10:powder") and not f.has("late:mule"):
 		return "mule"
 	return ""
 

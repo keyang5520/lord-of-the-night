@@ -227,10 +227,12 @@ func _test_star() -> void:
 	run.stories.check_open()
 	_check(run.stories.state.is_empty() and run.stories.journal().is_empty() and not run.stories.more_to_tell("h_brann"), "30번을 함께 이겨도 1막에는 사연 · 승급이 없음")
 	run.hunter_list[0].star = 1  # ★1로 합류하던 때의 저장
+	run.hunter_list[1].name = "브람"  # 하겐의 옛 이름
 	run.stories.state = {"st_brann_1": "ready", "st_sera": "open"}
 	var steel: int = run.territory.amount_of("steel")
 	var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(int(back.hunter_list[0].star) == 2, "옛 ★1 브란은 불러올 때 ★2")
+	_check(String(back.hunter_list[1].name) == "하겐", "옛 저장의 이름도 하겐으로")
 	var notes: Array[String] = []
 	back.stories.dawn(notes)
 	_check(back.stories.state.is_empty() and back.stories.night_pins().is_empty() and back.territory.amount_of("steel") > steel and notes.is_empty(), "열려 있던 사연은 말없이 접힘 · 낮 준비 값은 돌려줌")

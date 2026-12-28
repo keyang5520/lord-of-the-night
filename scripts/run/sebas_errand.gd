@@ -22,7 +22,7 @@ static func row_on(run: RunState, day: int) -> Dictionary:
 	var again: Dictionary = {}
 	for row: Dictionary in table().rows:
 		var need: String = String(row.get("need", ""))
-		if need != "" and not run.field_flags.has(need):
+		if table().off.has(String(row.id)) or (need != "" and not run.field_flags.has(need)):
 			continue
 		if int(row.day) == 0:
 			if again.is_empty() and day >= run.rescue_log.story_date(12) and (not bool(row.get("once", false)) or String(run.field_flags.get("errand_day:" + String(row.id), str(day))) == str(day)):
@@ -52,6 +52,12 @@ static func picked(flags: Dictionary, id: String) -> String:
 	return String(flags.get(KEY + id, ""))
 
 
+## 4일 심부름이 남작의 사자를 맞음 (따로 뜨던 대화창 대신): 사자는 정중히 돌아간 것으로
+static func _met(run: RunState, row: Dictionary) -> void:
+	if String(row.id) == "d4" and run.territory.audit.envoy_choice == "":
+		run.territory.audit.envoy_choice = "polite"
+
+
 ## 시킴. 기록에 남길 말
 static func pick(run: RunState, side: String) -> Array[String]:
 	var row: Dictionary = open_row(run)
@@ -59,6 +65,7 @@ static func pick(run: RunState, side: String) -> Array[String]:
 		return []
 	run.field_flags[KEY + String(row.id)] = side
 	run.field_flags["errand_day:" + String(row.id)] = str(run.territory.day)
+	_met(run, row)
 	return ["세바스: 「%s」" % String(row[side].say)]
 
 
@@ -69,6 +76,7 @@ static func dusk(run: RunState) -> Array[String]:
 		return []
 	run.field_flags[KEY + String(row.id)] = "a"
 	run.field_flags["errand_day:" + String(row.id)] = str(run.territory.day)
+	_met(run, row)
 	return ["세바스: 「분부가 없으셔서 제 판단대로 했습니다. %s.」" % String(row.a.title)]
 
 
@@ -114,15 +122,14 @@ static func dawn(run: RunState, new_day: int) -> Array[String]:
 	var did: Dictionary = row[side]
 	var left: Dictionary = row["b" if side == "a" else "a"]
 	_apply(run, did.get("fx", {}), String(did.title))
-	var squeezed: String = RulePath.squeeze(run)  # 공포: 마을을 부려 금화 · 피
-	if squeezed != "":
-		out.append(squeezed)
 	if String(did.get("dawn", "")) != "":
 		out.append(String(did.dawn))
 	var miss: Dictionary = left.get("miss_fx", {})
-	if int(miss.get("suspicion", 0)) > 0 and RulePath.covers(run, String(left.title)) != "":  # 자애: 안 시킨 숨기기를 마을이 대신
-		out.append(RulePath.covers(run, String(left.title)))
-		return out
+	if int(miss.get("suspicion", 0)) > 0:  # 자애: 안 시킨 숨기기를 마을이 대신
+		var covered: String = RulePath.covers(run, String(left.title))
+		if covered != "":
+			out.append(covered)
+			return out
 	if String(left.get("miss", "")) != "":
 		var said: String = String(left.miss)
 		if int(miss.get("hunted", 0)) > 0:

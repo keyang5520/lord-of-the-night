@@ -2,6 +2,11 @@ class_name TerritoryRules
 extends Resource
 ## 영지 규칙 수치 (territory.md, resources.md, buildings.md 7장, companions.md). data/territory/rules.tres에서 조정한다.
 
+## 1막에서 끈 사건인가 (act1_off)
+static func act_off(key: String) -> bool:
+	return (load("res://data/territory/rules.tres") as TerritoryRules).act1_off.has(key)
+
+
 @export_group("시작 (영지민 5명, C-022: residents.md 1장, 나머지 임시값)")
 ## 처음부터 있는 영지민 (2026-12-09: 0 — 1일 아침 갈림길에 떠돌이 start_wanderers명이 옴). 규칙 테스트는 늘림
 @export var start_residents: int = 0
@@ -432,6 +437,10 @@ extends Resource
 
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 그 위 단계와, 거기서만 열리는 연구는 화면에서도 안 보임 (진행을 막지 않음)
 @export var act1_last_stage: int = 2
+## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
+## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · mule 노새 장면 · lit 불빛 낚아채기 반응 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · 나머지는 길 위 서브 퀘스트 id
+@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "mule", "lit", "envoy",
+	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
 ## 1막에 다 볼 수 없는 연구: 숨겨서 끝낼 수 있는 나무로 보이게 (이미 끝냈거나 연구 중이면 보임)
@@ -583,18 +592,18 @@ extends Resource
 @export var hunter_star_mult: PackedFloat32Array = [0.8, 0.9, 1.0, 1.1, 1.25]
 ## 모험가 특성 (이름 · 수치 임시 C-004): id → {name, tier, text}. 효과가 있는 것: 튼튼함 · 날쌘 · 굼뜸 · 회복 빠름
 @export var hunter_traits: Dictionary = {
-	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 스킬 대신 웅크림"},
+	"h_coward": {"name": "겁쟁이", "tier": "bad", "text": "HP 30%↓면 어둠으로 물러남"},
 	"h_slow": {"name": "굼뜸", "tier": "bad", "text": "박자 +0.3초"},
 	"h_glutton": {"name": "먹보", "tier": "bad", "text": "음식을 하루 1인분 더 먹음 (없으면 피로 +10)"},
 	"h_sturdy": {"name": "튼튼함", "tier": "normal", "text": "HP +10%"},
-	"h_calm": {"name": "침착함", "tier": "normal", "text": "예고 바를 끊는 스킬이 1초 일찍 준비됨"},
+	"h_calm": {"name": "침착함", "tier": "normal", "text": "적의 노림을 받으면 1초를 더 범"},
 	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 반나절)"},
 	"h_nimble": {"name": "날쌘", "tier": "good", "text": "박자 −0.2초"},
 	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복"},
 	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10%"},
 	"h_undying": {"name": "불사", "tier": "best", "text": "전투마다 한 번 HP 1로 버팀"},
 	"h_gale": {"name": "질풍", "tier": "best", "text": "전투 시작 때 스킬 대기 0"},
-	"h_blood_oath": {"name": "피의 맹세", "tier": "best", "text": "영주 HP 50%↓면 공격 +30%"},
+	"h_blood_oath": {"name": "피의 맹세", "tier": "best", "text": "지닌 피 3 이하면 공격 +30%"},
 }
 @export var hunter_sturdy_hp: float = 0.1
 @export var hunter_nimble_beat: float = -0.2
@@ -634,7 +643,7 @@ extends Resource
 @export var wound_heal_clinic: int = 15
 @export var wound_heal_hospital: int = 30
 ## 어둠의 상인 「검은 마차」 (C-099 9장, 값 임시 C-004): 8일부터 · 성에서 출전한 밤 30% · 들른 뒤 2밤은 안 옴
-@export var dark_from_day: int = 8
+@export var dark_from_day: int = 9
 @export var dark_chance: float = 0.3
 @export var dark_rest_nights: int = 2
 ## 노예 종족이 열리는 날 · 값 (금화)
@@ -748,6 +757,8 @@ extends Resource
 @export var audit_envoy_day: int = 4
 ## 감찰 선택 (C-137, 임시): 5일 피난민 행렬 (모두 받으면 의심 +8 · 셋이면 +4 · 기분 ±3 n일) · 진단서 금화 · 6일 밤 상자를 못 치우면 의심 +
 @export var audit_refugee_day: int = 5
+## 6일 저녁 식탁 연습 (가문 공부 셋을 한 번에)을 마치면 의심 −
+@export var audit_study_cut: int = 8
 @export var refugee_suspicion_all: int = 8
 @export var refugee_suspicion_some: int = 4
 @export var refugee_mood: int = 3
@@ -784,9 +795,19 @@ extends Resource
 @export var lie_hard_cut: int = 6
 @export var lie_hard_scale: int = 12
 @export var lie_soft_scale: int = 6
-## 공포의 길: 심부름마다 마을에서 짜내는 것 (RulePath)
-@export var fear_errand_gold: int = 25
-@export var fear_errand_blood: int = 3
+## 공포의 길 (RulePath): 이득도 대가도 영지민에게서
+## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
+@export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
+@export var fear_eff: Array[float] = [0.15, 0.25, 0.35]  # 일하는 사람마다 효율 (생산 · 공사)
+@export var fear_blood: PackedInt32Array = PackedInt32Array([4, 6, 8])  # 새벽마다 거두는 피의 합 (일하는 사람 한 명에 1까지)
+@export var fear_shut: PackedInt32Array = PackedInt32Array([1, 1, 2])  # 문을 더 잠그는 사람
+@export var fear_word: PackedInt32Array = PackedInt32Array([2, 3, 4])  # 새벽마다 오르는 의심 (밀고)
+@export var fear_levy: Dictionary = {"plank": 3, "brick": 3, "food": 2}  # 문을 잠근 집 하나마다 거두는 것
+@export var fear_flee: float = 0.3  # 의심 70부터 새벽에 한 명이 달아날 확률
+@export var fear_flee_suspicion: int = 5
+## 2단계 승급: 영지민이 이만큼이면 되고, 표에서 모자란 한 명마다 피를 더 냄
+@export var fear_stage_residents: int = 8
+@export var fear_stage_blood: int = 6
 ## 5일 피난민: 모두 · 사제만 빼고 · 돌려보냄 → 저울
 @export var refugee_scale: Dictionary = {"all": 12, "no_priest": 4, "away": -12}
 ## 요나스의 가족: 사실을 말함 + · 노자 · 살려 준 가족의 소문 − · 살려 준 사람에게 말함 + (두 사람 기분 +)
@@ -1018,14 +1039,14 @@ extends Resource
 ##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 사혈 기분 안 상함
 ##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
-	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "eff": -0.1, "sus_gain": -0.5, "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
+	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "haggle": 0.2},
-	{"stage": -2, "min": -69, "name": "공포의 길", "icon": "☠", "eff": 0.1, "sus_gain": -0.3, "no_leave": true, "inform": 1.0, "tax": 0.1, "donation": 0.1, "haggle": 0.2},
-	{"stage": -1, "min": -29, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
+	{"stage": -2, "min": -69, "name": "공포의 길", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 1.0, "tax": 0.1, "donation": 0.1, "haggle": 0.2},
+	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
 	{"stage": 0, "min": -9, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 15, "name": "고마움", "icon": "♥", "leave_days": 1, "checkup_mood": 2},
-	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 5, "applicants": 1, "donate_no_mood": true, "militia": 2},
-	{"stage": 3, "min": 70, "name": "성녀 영주", "icon": "♥", "sus_decay": 5, "applicants": 1, "donate_no_mood": true, "militia": 3,
+	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 4, "applicants": 1, "donate_no_mood": true, "militia": 2},
+	{"stage": 3, "min": 70, "name": "성녀 영주", "icon": "♥", "sus_decay": 4, "applicants": 1, "donate_no_mood": true, "militia": 3,
 		"embrace": 90, "no_trial": true, "hospital_slots": 2, "volunteer_mood": 2},
 ]
 ## 하루 (새벽): 굶주린 영지민이 있으면 − · 노숙 0 · 굶주림 0이면 + · 기분 평균 scale_mood_at↑ + · 떠나려는 사람을 보내 줌 +
@@ -1077,10 +1098,10 @@ extends Resource
 @export var attitude_adore_scale_pious: int = 60
 ## 눈치: 기분 이 값↓ · 저울 attitude_wary_scale ~ (attitude_fear_scale + 1) (−20 ~ −49)
 @export var attitude_wary_mood: int = 40
-@export var attitude_wary_scale: int = -20
+@export var attitude_wary_scale: int = -10
 ## 겁먹음 · 원망: 저울 이 값↓ (겁쟁이는 겁먹음만 _coward↓부터). 원망 = 기분 mood_low↓ (30↓), 겁먹음 = 그 위
-@export var attitude_fear_scale: int = -30
-@export var attitude_fear_scale_coward: int = -20
+@export var attitude_fear_scale: int = -20
+@export var attitude_fear_scale_coward: int = -15
 ## 경애 효율 + · 겁먹음: 영주 집 gaze_radius칸 안에서 걷는 속도 ×(1 + 이 값)
 @export var attitude_adore_eff: float = 0.05
 @export var attitude_scared_walk: float = 0.3

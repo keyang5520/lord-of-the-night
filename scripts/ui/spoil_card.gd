@@ -27,9 +27,9 @@ const EDICT_ICONS: Dictionary = {
 	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "willing_tribute": "gold_ring", "wind_excuse": "smoke_bomb",
 }
 const KIND_ICONS: Dictionary = {"decree": "orders", "refine": "whetstone", "blueprint": "old_map_piece", "trinket": "accessory", "visitor": "companion", "skill": "special"}
-const TRINKET_ICONS: Dictionary = {"ashen_fang_tooth": "wolf_fang", "wolf_tooth": "wolf_fang", "fang_necklace": "wolf_fang", "gold_tooth": "gold_tooth_shard",
-	"blood_ring": "gold_ring", "iron_ring": "gold_ring", "skull_ring": "fear", "bat_brooch": "bat_whistle", "powder_pouch": "powder", "silvermane_fur": "ash_fur",
-	"empty_vial": "holy_water", "broken_vial": "holy_water"}
+const TRINKET_ICONS: Dictionary = {"ashen_fang_tooth": "wolf_fang", "wolf_tooth": "wolf_fang", "fang_necklace": "wolf_fang", "dwarf_earplug": "support",
+	"blood_ring": "gold_ring", "skull_ring": "fear", "bat_brooch": "bat_whistle", "silvermane_fur": "ash_fur",
+	"broken_vial": "holy_water"}
 
 
 ## 전리품 한 장의 그림. 없으면 null

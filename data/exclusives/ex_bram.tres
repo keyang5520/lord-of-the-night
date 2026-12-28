@@ -6,7 +6,7 @@
 script = ExtResource("1_7n02b")
 id = "ex_bram"
 owner = "h_bram"
-owner_name = "브람"
+owner_name = "하겐"
 display_name = "송곳니 목걸이"
 core = "송곳니의 이빨"
 core_from = "2일 밤 잿빛 송곳니"

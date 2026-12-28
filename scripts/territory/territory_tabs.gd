@@ -888,10 +888,6 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 			scene.refresh()
 			refresh(), note_why != "" or scene.day_done, note_why)
 		note.name = "SunNote"
-	if _t.audit.study_card() != "" and _t.day >= 3 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 3~6일 하루 한 번)
-		var study_why: String = _t.audit.study_block(_t.day)
-		var study: Button = hud.popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: TownWindows.open_study(scene), study_why != "" or scene.day_done, study_why)
-		study.name = "StudyButton"
 	if run != null and run.threat_text() != "":  # 남작군 · 포위 · 진격 예고
 		hud.popup_line(box, run.threat_text(), hud.WARN)
 	_fill_band_trades(box, sec)

@@ -22,7 +22,7 @@ buildings = Array[Dictionary]([{
 "cell": Vector2i(9, 1),
 "size": Vector2i(6, 4),
 "favor": 0,
-"tip": "대화 · 선물 · 의뢰"
+"tip": "대화 · 선물"
 }, {
 "id": "rune_room",
 "name": "룬 새김방",

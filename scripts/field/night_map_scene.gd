@@ -1106,7 +1106,7 @@ func _run_instant(encounter: EncounterData) -> void:
 			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
 		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
 		if not injured.is_empty():
-			lines.append("부상: %s (영지 병원으로)" % ", ".join(PackedStringArray(injured)))
+			lines.append("부상: %s (영지에서 치료)" % ", ".join(PackedStringArray(injured)))
 		lines.append_array(_run.battle_done_lines(logic, encounter))
 		var hero: BattleUnit = logic.get_lord()
 		if hero != null:
@@ -2542,6 +2542,9 @@ func _legend_icons() -> HFlowContainer:
 func _go_home() -> void:
 	_close_instant()
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
+		return
+	if _night.instant_asking():  # 무리가 앞을 막음: 눌러도 아무 일 없던 것을 말로
+		_add_log("무리가 앞을 막고 있다. 싸우거나, 싸우지 않고 이겨야 지나간다")
 		return
 	if _night.choice_asking():  # 꼭 골라야 하는 이벤트 앞 (C-310): 확인 창 대신 안내 한 줄
 		_add_log(_night.choice_line())

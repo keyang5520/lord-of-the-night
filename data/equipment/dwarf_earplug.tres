@@ -8,5 +8,5 @@ id = "dwarf_earplug"
 display_name = "드워프 귀마개"
 slot = 2
 grade = 3
-option = "stun_immune"
+option = "menace_half"
 source = "chest"

@@ -75,7 +75,7 @@ const FIXED: Dictionary = {
 
 ## 강한 몹 (C-119): 자리 (role elite 경계 강적 · gate 문지기) → [적 id, 이름, 무리, 레벨]. 늘 지도에 있고 날짜 마감 없음
 const STRONG: Dictionary = {
-	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 1, [0.7, 0.9]],  # C-139: 서장 영주 + 브람 (Lv1, 혼자 나오고 늑대를 부름). 다섯째 = 서장 동안 [HP · 공격력 배율] (C-146)
+	"w_t5": ["ash_fang", "잿빛 송곳니", "ash_fang", 1, [0.7, 0.9]],  # C-139: 서장 영주 + 하겐 (Lv1, 혼자 나오고 늑대를 부름). 다섯째 = 서장 동안 [HP · 공격력 배율] (C-146)
 	"e_t5": ["checkpoint_captain", "검문소 대장", "road_patrol|checkpoint_captain|road_patrol", 4],
 	"s_t5": ["axe_prior", "은도끼 수도사단", "silver_monk|axe_prior|silver_monk", 4],
 	"n_t5": ["mine_golem", "광산 골렘", "ore_beast|mine_golem|ore_beast", 4],
@@ -96,8 +96,8 @@ const FINALE: Dictionary = {
 		"battles": ["dwarf_shield|turret|dwarf_gunner|dwarf_shield", "dwarf_shield|dwarf_gunner|turret", "dwarf_shield|bron|dwarf_gunner"]},
 }
 
-## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 브람 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
-## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 모험가 (브람)
+## 서장 튜토리얼 밤 1 (C-139 · C-143): 서 1~4칸 (흔적 셋 · 하겐 구출) → 숨 고르기 (서 4칸, NightMapLogic) → 서 5칸 잿빛 송곳니 (STRONG).
+## tclue = 이 핀의 첫 전투를 이기면 (전투가 없으면 살피면) 얻는 송곳니 흔적 번호 · ostep = 끝내는 서장 단계 · guest = 그 전투만 함께 싸우는 모험가 (하겐)
 ## intro = 도착하면 바로 전투 앞 연출 (C-167 몰린 사냥꾼).
 ## 서장 (C-146): 서 줄기 1~5칸 한 줄, 앞 칸을 끝내야 다음 칸. tmult = [적 HP 배율, 적 공격력 배율] — 카드 · 아이템 · [자동] 없이도 이기게 (tests/balance_night_map.gd, C-004)
 const TUTORIAL: Dictionary = {

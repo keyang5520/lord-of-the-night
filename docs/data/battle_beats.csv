@@ -68,29 +68,31 @@ rescue_brann,28,after,0,브란,talk,,"그 용병대, 도적한테 말을 샀어.
 rescue_brann,29,after,0,미라벨,talk,,누구 말인데.
 rescue_brann,30,after,0,브란,talk,,몰라. 비싼 말이었지.
 rescue_brann,31,after,0,,end,,
-rescue_bram,1,after,0,브람,talk,,가까이 오지 마시오. 거기 덫이 있소. …거기도.
+rescue_bram,1,after,0,하겐,talk,,가까이 오지 마시오. 거기 덫이 있소. …거기도.
 rescue_bram,2,after,0,브란,talk,,…나 걸렸는데.
-rescue_bram,3,after,0,브람,talk,,사흘 만에 하나 잡았군.
+rescue_bram,3,after,0,하겐,talk,,사흘 만에 하나 잡았군.
 rescue_bram,4,after,0,,hint,,사냥꾼이 늑대 떼에 몰렸어요. 불 밖으로 나온 놈부터 낚아채세요
 rescue_bram,5,after,0,,spawn,wolf:600:170|wolf:620:330,
 rescue_bram,6,after,4,,spawn,wolf:700:200|wolf:720:300,
 rescue_bram,7,clear,0.6,,hint,,
-rescue_bram,8,after,0,브람,free,540:300:camp,
-rescue_bram,9,after,0,브람,talk,,"개도, 같이 다니던 사람도 저놈이 물어 갔소. 그래서 혼자 왔소. 더 잃을 게 없게."
+rescue_bram,8,after,0,하겐,free,540:300:camp,
+rescue_bram,9,after,0,하겐,talk,,"개도, 같이 다니던 사람도 저놈이 물어 갔소. 그래서 혼자 왔소. 더 잃을 게 없게."
 rescue_bram,10,after,0,미라벨,talk,,다시는 혼자 숲에 두지 않겠다.
-rescue_bram,11,after,0,브람,talk,,…사람이 아니시군.
+rescue_bram,11,after,0,하겐,talk,,…사람이 아니시군.
 rescue_bram,12,after,0,미라벨,talk,,그래서?
-rescue_bram,13,after,0,브람,talk,,다행이오. 사람은 저놈한테 다 졌소.
+rescue_bram,13,after,0,하겐,talk,,다행이오. 사람은 저놈한테 다 졌소.
 rescue_bram,14,after,0,dh_stroke,oath,,"끌어서 선을 그으면, 선에 닿은 어둠 속 적을 한 번에 벱니다"
 rescue_bram,15,after,0,,rule,ally_floor=0.3,
 rescue_bram,16,after,0,,spawn,wolf:455:165|wolf:440:245|wolf:455:325,
 rescue_bram,17,after,0,dh_stroke,learn,,"{칸}번을 누르고, 금색 선을 따라 끌어서 늑대 셋을 한 번에 그으세요"
 rescue_bram,18,after,0,,hint,,둘 이상 베면 피도 차요. 불 곁의 적은 어둠으로 나왔을 때 그으세요
 rescue_bram,19,clear,0.8,,rule,ally_floor=0,
-rescue_bram,20,after,0,브람,talk,,"저 너머 굴이 놈의 집이오. 무리를 부르는 놈이라, 혼자선 못 이겨요."
-rescue_bram,21,after,0,미라벨,talk,,셋이면?
-rescue_bram,22,after,0,브람,talk,,…안 해 봤소.
-rescue_bram,23,after,0,,end,,
+rescue_bram,20,after,0,하겐,talk,,"저 너머 굴이 놈의 집이오. 무리를 부르는 놈이라, 혼자선 못 이겨요."
+rescue_bram,21,after,0,미라벨,talk,,이름은.
+rescue_bram,22,after,0,하겐,talk,,"하겐. 부를 사람이 없어서, 오래 안 썼소."
+rescue_bram,23,after,0,미라벨,talk,,"셋이면 어때, 하겐."
+rescue_bram,24,after,0,하겐,talk,,…안 해 봤소.
+rescue_bram,25,after,0,,end,,
 rescue_kas,1,after,0,순찰병,talk,,해 뜨면 매단다. 남작님 명이다.
 rescue_kas,2,after,0,카스,talk,,밧줄은 굵은 걸로 하지. 내 목에 걸린 빚이 무거워서.
 rescue_kas,3,after,0,,hint,,횃불이 많아 숨을 어둠이 없어요. 브란이 끌어내거나 불빛을 벗어난 적만 낚아채세요

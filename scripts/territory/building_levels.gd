@@ -71,13 +71,13 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 			add.call("seats", "자리", "%d" % at.call(t.rules.training_seats))
 			add.call("spar", "받는 경험", pct.call(at.call(t.rules.spar_ratio)))
 		"fence":
-			add.call("hold", "앞줄 적 묶음", "%d초" % roundi(br.fence_hold + br.fence_hold_lv * up))
+			add.call("hold", "적 묶음", "%d초" % roundi(DarkBattleLogic.load_rules().fence_hold + DarkBattleLogic.load_rules().fence_hold_lv * up))
 		"watchtower":
-			add.call("hit", "적 하나 피해", "HP " + pct.call(br.tower_damage_pct + br.tower_damage_lv * up))
+			add.call("hit", "떨어뜨리는 횃불", "%d개" % (DarkBattleLogic.load_rules().tower_torch_shots + up))
 		"crossbow_tower":
 			add.call("hit", "적 모두 피해", "HP " + pct.call(br.crossbow_damage_pct + br.crossbow_damage_lv * up))
 		"torch_pillar":
-			add.call("atk", "우리 편 공격", "+" + pct.call(br.torch_attack + br.torch_attack_lv * up))
+			add.call("mud", "문 앞 물벼락", "%d번" % (1 + up))
 		"castle_gate":
 			add.call("gate", "적 −1인 웨이브", "%d웨이브까지" % level)
 		"blast_furnace":
@@ -329,7 +329,7 @@ static func stage_up_cost(t: TerritoryLogic) -> Dictionary:
 	var index: int = t.stage - 1
 	if t.stage >= t.rules.act1_last_stage:  # 새 이야기 1막은 2단계까지
 		return {}
-	return t.rules.stage_up[index] if index >= 0 and index < t.rules.stage_up.size() else {}
+	return RulePath.stage_cost(t, t.rules.stage_up[index]) if index >= 0 and index < t.rules.stage_up.size() else {}
 
 
 ## 승급 조건 줄 (C-202): [{key, name, have, want, ok}] — 창 · 급한 일 줄 · 막힌 까닭이 모두 이것을 씀

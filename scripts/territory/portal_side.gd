@@ -40,7 +40,7 @@ static func show_portal(scene: TerritoryScene, from_portal: bool = false) -> voi
 	box.yes_button.disabled = region.is_empty()
 
 
-## 「검은 숲 · 미라벨 + 브람 · 18:00 · 남은 밤 12시간」 한 줄 (갈림길 창 · 18:00 물음)
+## 「검은 숲 · 미라벨 + 하겐 · 18:00 · 남은 밤 12시간」 한 줄 (갈림길 창 · 18:00 물음)
 static func portal_info(scene: TerritoryScene) -> Label:
 	var region: Dictionary = scene.the_run.departure_region(scene.the_run.next_night_day())
 	var names: PackedStringArray = []

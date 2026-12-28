@@ -5,11 +5,11 @@
 [resource]
 script = ExtResource("1_yxmct")
 id = "rc_h_hargan"
-title = "하르간"
+title = "그림발트"
 kind = "recruit"
 requester = "wanderer"
 day_from = 1
-text = "국경 사령관 요새 감옥에 「전설」의 용병 하르간이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요."
+text = "국경 사령관 요새 감옥에 「전설」의 용병 그림발트이 갇혀 있답니다. 사령관을 쓰러뜨려야 문이 열리겠지요."
 recruit = "named:h_hargan"
 stage = 3
 easy = "fetch:gold:300"

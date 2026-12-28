@@ -2,7 +2,7 @@
 	"_comment": "C-264 동료 전용 아이템을 만들어 보는 테스트 영지 (개발용). TestPreset이 읽어 게임 함수로 런을 채움. data/run/test_*.json마다 시작 메뉴에 한 줄",
 	"title": "🏰 테스트 영지 · 전용 아이템",
 	"info": [
-		"동료 다섯 (브람 · 브란 · 카스 · 세라 · 엘린)과 핵심 재료 다섯 · 대장간이 있는 6일 아침",
+		"동료 다섯 (하겐 · 브란 · 카스 · 세라 · 엘린)과 핵심 재료 다섯 · 대장간이 있는 6일 아침",
 		"대장간을 눌러 전용 아이템을 만들고, 밤에 나가 효과를 봄 · 지금 저장을 덮어씀"
 	],
 	"day": 6,
@@ -15,7 +15,7 @@
 		"memory": ""
 	},
 	"hunters": [
-		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
+		{"star": 2, "job": "archer", "name": "하겐", "named": "h_bram", "level": 5},
 		{"star": 2, "job": "warrior", "name": "브란", "named": "h_brann", "level": 5},
 		{"star": 1, "job": "assassin", "name": "카스", "named": "h_kas", "level": 5},
 		{"star": 1, "job": "archer", "name": "세라", "named": "h_sera", "level": 5},

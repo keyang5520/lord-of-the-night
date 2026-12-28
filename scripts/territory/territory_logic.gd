@@ -1258,6 +1258,11 @@ func add_scale(amount: int, why: String = "기타") -> int:
 # ── 저울과 게임 연결 (C-160) ──────────────────────────
 
 ## 「늦은 근무」를 켤 수 있나: 저울 −20↓
+## 오늘 늦게까지 일하나: 지침을 켰거나 공포의 길
+func works_late() -> bool:
+	return late_shift or RulePath.of(self) == "fear"
+
+
 func can_late_shift() -> bool:
 	return rule_scale <= rules.late_shift_scale
 
@@ -1282,16 +1287,16 @@ func _scale_daily(report: Array[String]) -> void:
 		var starving: bool = book.people.any(func(p: Dictionary) -> bool: return hunger_stage(p) == 2)
 		if starving:
 			add_scale(-rules.scale_hungry_day, "굶주림")
-		elif book.homeless().is_empty() and secret.scale_stage() > -2:  # 공포의 길에서는 배부른 것이 고마움이 안 됨
+		elif book.homeless().is_empty() and rule_scale >= 0:  # 무서운 영주에게는 배부른 것이 고마움이 안 됨
 			add_scale(rules.scale_fed_day, "노숙 · 굶주림 없음")
-		if book.average_mood() >= rules.scale_mood_at and secret.scale_stage() > -2:
+		if book.average_mood() >= rules.scale_mood_at and rule_scale >= 0:
 			add_scale(rules.scale_mood_day, "기분 좋은 마을")
 	wages.daily_scale()  # 세율 (C-186): 무겁게 · 가볍게
 	if late_shift:  # 「늦은 근무」를 켠 날 (C-160)
 		add_scale(-rules.late_shift_scale_day, "늦은 근무")
-	var drift: int = mini(rules.scale_drift, absi(rule_scale)) if absi(secret.scale_stage()) < 2 else 0  # 자애 · 공포에 들어서면 저절로 식지 않음 (선택으로만 바뀜)
+	var drift: int = mini(rules.scale_drift, absi(rule_scale)) if rule_scale > 0 and secret.scale_stage() < 2 else 0  # 자애 · 공포에 들어서면 저절로 식지 않음 (선택으로만 바뀜)
 	if drift > 0:
-		add_scale(-drift if rule_scale > 0 else drift, "하루")
+		add_scale(-drift, "하루")
 	report.append(scale_line())
 	scale_ledger.clear()
 	scale_from = rule_scale
@@ -1382,7 +1387,7 @@ func sleep_minute() -> int:
 ## 근무 시간 끝 (통치 저울 「엄격」: 1시간 일찍 = 22시 → 21시, C-157). 최소 근무 시간은 지킴.
 ## 「늦은 근무」 (C-160)를 켜면 근무 시간 + 2시간 (엄격의 1시간 일찍은 안 받음, 최대 근무 시간까지)
 func _work_end_base() -> int:
-	if late_shift:
+	if works_late():
 		return mini(work_hours * 60 + rules.late_shift_minutes, rules.work_hours_max * 60)
 	var shift: int = int(secret.scale_effect("work_end", 0)) if secret != null else 0
 	return maxi(work_hours * 60 + shift, rules.work_hours_min * 60)
@@ -1470,7 +1475,7 @@ func _edicts_new_day(report: Array[String]) -> void:
 		curfew_scaled = true
 		add_scale(-roundi(edict_set.value2("iron_curfew")), "철의 통금")
 	if has_edict("willing_tribute"):  # 자진 헌납
-		var twice: int = 2 if RulePath.of(self) == "fear" else 1
+		var twice: int = 1
 		var coins: int = roundi(edict_value("willing_tribute")) * twice
 		gold += coins
 		blood = mini(blood + edict_blood(rules.edict_tribute_blood * twice), maxi(blood_cap(), blood))
@@ -1743,7 +1748,7 @@ func _close_work_day() -> void:
 			continue
 		var crit: bool = rng.randf() < eff * rules.critical_per_efficiency + (rules.sup_careful_crit if Foremen.sup_trait_on(self, b, "careful") else 0.0) + (rules.volunteer_crit if volunteers_on() else 0.0)  # 꼼꼼함 +5%p (C-099) · 자발적 일손 +5%p (C-160)
 		_produce(b, eff, "day", crit, lines, 0.0, true)
-	if late_shift:  # 「늦은 근무」 (C-160): 오늘 일한 사람 피로 하루 +6 더
+	if works_late():  # 「늦은 근무」 (C-160) · 공포의 길: 오늘 일한 사람 피로 하루 +6 더
 		for p: Dictionary in book.people:
 			if String(p.job) != "idle" and book.works_in(p, "day"):
 				p.fatigue = clampi(int(p.fatigue) + rules.late_shift_fatigue, 0, 100)

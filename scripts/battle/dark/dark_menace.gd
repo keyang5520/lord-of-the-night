@@ -140,7 +140,7 @@ func hurt() -> int:
 	if at == null:
 		return 0
 	var ratio: float = lerpf(logic.dark.menace_hurt_low, logic.dark.menace_hurt_high, clampf((logic.enemy_level - 1) / 7.0, 0.0, 1.0))
-	return maxi(roundi(at.data.max_hp * ratio * (logic.dark.menace_bless_mult if at.haste > 0.0 else 1.0)), 1)
+	return maxi(roundi(at.data.max_hp * ratio * (logic.dark.menace_bless_mult if at.haste > 0.0 else 1.0) * (logic.dark.trinket_menace if at.data.gear_options.has("menace_half") else 1.0)), 1)
 
 
 ## 다음 노림까지 쉬는 초: 적이 많을수록 짧음
@@ -176,6 +176,8 @@ func _begin() -> bool:
 		kind = Kind.KINDLE if torch_turn and logic.lord_walks and _holds_torch(best) else Kind.STRIKE
 	at = victim if kind == Kind.STRIKE else null
 	total = lerpf(logic.dark.menace_seconds, logic.dark.menace_seconds_late, clampf((logic.enemy_level - 1) / 7.0, 0.0, 1.0))
+	if at != null and at.data.gear_options.has("h_calm"):  # 특성 「침착함」
+		total += logic.dark.calm_seconds
 	left = total
 	begun += 1
 	_last = by

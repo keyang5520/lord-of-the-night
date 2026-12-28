@@ -449,6 +449,10 @@ static func reward_text(qd: QuestData) -> String:
 				parts.append("영지민 기분 +%d" % n)
 			"loyalty":
 				parts.append("충성 +%d" % n)
+			"people":
+				parts.append("영지민 +%d" % n)
+			"baron_back":
+				parts.append("남작군 깃발 %d칸 물러남" % n)
 			_:
 				if key.begins_with("discount:"):
 					parts.append("%s 업그레이드 −%d%%" % [TerritoryLogic.building_data(key.trim_prefix("discount:")).display_name, n])

@@ -72,13 +72,13 @@ func _rules() -> void:
 		_join(one, named)
 		_check(_known(one) == [FIVE[named]] and one.rescue_log.oath_scenes == ([named] as Array[String]), "%s 합류 → %s 하나 · 장면 하나" % [named, FIVE[named]])
 	_join(run, "h_bram")
-	_check(run.training.lord_equipped() == (["dh_stroke"] as Array[String]), "브람 합류: 한 획 하나만 (1번 칸) %s" % [run.training.lord_equipped()])
+	_check(run.training.lord_equipped() == (["dh_stroke"] as Array[String]), "하겐 합류: 한 획 하나만 (1번 칸) %s" % [run.training.lord_equipped()])
 	_check(run.rescue_log.grant_oath("h_bram") == "" and run.rescue_log.grant_oath("h_odo") == "" and run.rescue_log.grant_oath("") == "", "같은 사람 두 번 · 1막 다섯이 아닌 사람 · 이름 없는 동료는 없음")
 	var back: RunState = _reload(run)
 	_check(_known(back) == _known(run) and back.rescue_log.oath_done == run.rescue_log.oath_done and back.rescue_log.grant_oath("h_bram") == "", "저장하고 불러와도 그대로 · 두 번 안 줌")
 	var old: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()).replace("dh_stroke", "dh_whisper"))
 	var moved: RunState = RunState.from_dict(run.plan, old)
-	_check(_known(moved) == _known(run) and moved.training.lord_equipped() == run.training.lord_equipped(), "브람에게 속삭임을 받은 옛 저장 → 한 획 %s" % [_known(moved)])
+	_check(_known(moved) == _known(run) and moved.training.lord_equipped() == run.training.lord_equipped(), "하겐에게 속삭임을 받은 옛 저장 → 한 획 %s" % [_known(moved)])
 	_join(moved, "h_brann")
 	_check(_known(moved).has("dh_bless") and _known(moved).has("dh_stroke"), "그다음 브란 → 피의 가호")
 	var before: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))  # 순서를 바꾸기 전 저장 (C-320 전): 브란이 속삭임을 줌
@@ -221,10 +221,10 @@ func _night() -> void:
 	_check(run.opening.is_done("p_return1") and not run.opening.is_done("p_depart2") and String(run.opening.current(false).id) == "p_canteen", "귀환 → 다음은 2일 낮 식당 (4장 단계는 아직)")
 	_check(run.opening.tick({"night": night}).is_empty() and not run.opening.is_done("p_depart2"), "귀환을 끝낸 그 밤에는 다음 밤의 출발 단계가 안 끝남")
 	night.flags[NightMapLogic.READY_FLAG] = true
-	_check(night.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE and not night.breath_ready(), "2일 낮 준비를 끝냈으면 굴이 열림 (숨 고르기는 브람을 구한 뒤)")
+	_check(night.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE and not night.breath_ready(), "2일 낮 준비를 끝냈으면 굴이 열림 (숨 고르기는 하겐을 구한 뒤)")
 
 
-## 스킬 없이 낚아채기만으로 이기나 (1일 밤, 브람의 서약 전)
+## 스킬 없이 낚아채기만으로 이기나 (1일 밤, 하겐의 서약 전)
 func _solo(run: RunState, ask: Dictionary, label: String) -> void:
 	var logic: DarkBattleLogic = run.dark_battle(run.night_encounter(ask), 1)
 	_check(logic.lord_skills.is_empty(), "%s: 전투에도 스킬이 없음 (%d)" % [label, logic.lord_skills.size()])
@@ -364,7 +364,7 @@ func _late_first_night() -> void:
 
 
 
-## 2일 밤 (C-267 · C-320): 길목에서 브람 구출 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환
+## 2일 밤 (C-267 · C-320): 길목에서 하겐 구출 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환
 func _second_run(named: String) -> RunState:
 	var run: RunState = _new_run()
 	_join(run, named)
@@ -382,23 +382,23 @@ func _second_run(named: String) -> RunState:
 func _second_night() -> void:
 	print("[2일 밤]")
 	var old_night: NightMapLogic = _night_of(_second_run("h_bram"), [])
-	_check(String(old_night.pin_at("w_t3").get("title", "")) == "길목의 무리" and old_night.pin_at("w_t4").get("oath_rescue", "") != "h_brann", "브람을 이미 구한 옛 저장: 길목은 전처럼 늑대 넷")
+	_check(String(old_night.pin_at("w_t3").get("title", "")) == "길목의 무리" and old_night.pin_at("w_t4").get("oath_rescue", "") != "h_brann", "하겐을 이미 구한 옛 저장: 길목은 전처럼 늑대 넷")
 	var run: RunState = _second_run("h_brann")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	night.recruited.connect(run.rescue_log.on_rescued)
 	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack", "출발 → 길목 (%s)" % run.opening.current(true).id)
-	_check(night.pin_at("w_t1").is_empty() and night.pin_at("w_t2").is_empty() and String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram", "끝낸 자리는 비고 서 3칸에 브람 (%s)" % night.pin_at("w_t3").get("title", ""))
+	_check(night.pin_at("w_t1").is_empty() and night.pin_at("w_t2").is_empty() and String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram", "끝낸 자리는 비고 서 3칸에 하겐 (%s)" % night.pin_at("w_t3").get("title", ""))
 	_check(night.prologue_locked("w_t4"), "길목을 이겨야 서 4칸으로")
 	night.move_to("w_t1")
 	night.move_to("w_t2")
 	_go(night, "w_t3")
-	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 브람 구출 전투")
+	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 하겐 구출 전투")
 	for policy: Array in [["낚아채기만", DarkTypes.Policy.SNATCH_ONLY], ["조심스러운 손", DarkTypes.Policy.CAREFUL]]:
 		var r: Array = _many(run, asks[-1], policy[1])
 		_check(r[0] == 20, "길목 %s: %d / 20판 · 한 판 %.1f초" % [policy[0], r[0], r[1]])
 	_win(night, run)
-	_check(_known(run) == ["dh_bless", "dh_stroke"] and run.opening.bram == "joined" and run.opening.bram_id() != "" and night.party_ids.size() == 3 and not run.gear_rack.exclusives.has("h_bram"), "브람 합류 · 한 획 · 셋이 함께 · 그의 재료는 송곳니에게서 %s" % [night.party_ids])
+	_check(_known(run) == ["dh_bless", "dh_stroke"] and run.opening.bram == "joined" and run.opening.bram_id() != "" and night.party_ids.size() == 3 and not run.gear_rack.exclusives.has("h_bram"), "하겐 합류 · 한 획 · 셋이 함께 · 그의 재료는 송곳니에게서 %s" % [night.party_ids])
 	_check(run.opening.is_done("p_pack") and not night.prologue_locked("w_t4"), "이기면 서 4칸이 열림 (%s)" % run.opening.current(true).id)
 	night.move_to("w_t4")
 	_check(night.breath_ready(), "서 4칸 숨 고르기")
@@ -467,7 +467,7 @@ func _second_night() -> void:
 	_check(String(op.current(false).id) == "p_beds" and op.active() and op.line(false).contains(OpeningQuest.BEDS_COUNT % [0, need]), "나머지를 다 하면 줄은 다시 누울 자리 · 침대 수 (%s)" % op.line(false))
 
 
-## 식당 · 창고를 안 짓고 맞은 2일 밤: 브람 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)
+## 식당 · 창고를 안 짓고 맞은 2일 밤: 하겐 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)
 func _unready_second_night() -> void:
 	print("[준비 없이 맞은 2일 밤]")
 	var run: RunState = _new_run()
@@ -480,23 +480,23 @@ func _unready_second_night() -> void:
 		run.field_flags[flag] = true
 	var t: TerritoryLogic = run.territory
 	t.day = 2
-	_check(String(run.day_map().pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and not run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG), "낮 지도에도 길목의 브람 (런은 안 바뀜)")
+	_check(String(run.day_map().pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and not run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG), "낮 지도에도 길목의 하겐 (런은 안 바뀜)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	night.recruited.connect(run.rescue_log.on_rescued)
 	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack" and run.opening.line(true).contains("덫을 놓는 사냥꾼"), "창고 없이도 출발 → 길목 (%s)" % run.opening.line(true))
-	_check(String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and run.quests.main_site(night.flags) == "w_t3", "창고 없이 맞은 2일 밤에도 서 3칸에 브람 · 목표 자리도 거기 (%s)" % night.pin_at("w_t3").get("title", ""))
+	_check(String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and run.quests.main_site(night.flags) == "w_t3", "창고 없이 맞은 2일 밤에도 서 3칸에 하겐 · 목표 자리도 거기 (%s)" % night.pin_at("w_t3").get("title", ""))
 	_check(night.fang_too_early() and night.move_block_reason("w_t5") != "", "송곳니 굴은 잠김")
 	night.move_to("w_t1")
 	night.move_to("w_t2")
 	_go(night, "w_t3")
-	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 브람 구출 전투")
+	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 하겐 구출 전투")
 	if asks.is_empty():
 		return
 	var r: Array = _many(run, asks[-1], DarkTypes.Policy.CAREFUL)
 	_check(r[0] == 20, "길목 조심스러운 손: %d / 20판" % r[0])
 	_win(night, run)
-	_check(run.opening.is_done("p_pack") and run.opening.bram_id() != "" and night.party_ids.size() == 3, "브람 합류 · 셋이 함께 %s" % [night.party_ids])
+	_check(run.opening.is_done("p_pack") and run.opening.bram_id() != "" and night.party_ids.size() == 3, "하겐 합류 · 셋이 함께 %s" % [night.party_ids])
 	_check(run.opening.current(true).is_empty() and run.opening.line(true).contains("식당과 창고를") and run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE, "그 뒤 ★ 줄: 남은 건물 · 자리는 성 (%s)" % run.opening.line(true))
 	night.move_to("w_t4")
 	_check(not night.breath_ready() and night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "숨 고르기 · 굴은 아직 (「%s」)" % night.move_block_reason("w_t5"))
@@ -522,7 +522,7 @@ func _unready_second_night() -> void:
 
 
 ## 서장 고정 핀을 다 이겼을 때 영주 레벨 (C-323): 1일 밤 끝 1레벨 · 길목 뒤 2레벨 · 송곳니 뒤에도 2레벨
-## 실제 흐름 그대로: 구한 사람은 합류하고 (1일 브란 · 2일 브람), 밤 사이는 귀환 (HP · 부상이 새 밤으로 넘어가지 않음)
+## 실제 흐름 그대로: 구한 사람은 합류하고 (1일 브란 · 2일 하겐), 밤 사이는 귀환 (HP · 부상이 새 밤으로 넘어가지 않음)
 func _prologue_levels() -> void:
 	print("[서장 레벨]")
 	var run: RunState = _new_run()

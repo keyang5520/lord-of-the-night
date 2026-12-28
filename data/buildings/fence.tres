@@ -8,11 +8,11 @@ id = "fence"
 display_name = "나무 울타리"
 cost_wood = 4
 build_seconds = 60
-effect_text = "교단의 진격: 웨이브 처음 3 / 4 / 5초 앞줄 적이 못 다가옴 (원거리만). 방어선(영주 집 8칸) 안에 있어야 (C-057)"
+effect_text = "성 앞 방어: 웨이브마다 적이 울타리 앞에서 6 / 7 / 8초 멈춤. 방어선(영주 집 16칸) 안에 있어야"
 proto = true
 category = "defense"
-purpose = "교단의 진격 때 앞줄 적을 잠깐 막음"
-tooltip = PackedStringArray("교단의 진격: 웨이브마다 앞줄 적 3초 묶임", "영주 집 반경 8칸 = 방어선 안에서만 싸움", "못 막은 웨이브마다 시설이 먼저 부서짐")
+purpose = "성 앞 방어 때 적을 울타리 앞에 붙듦"
+tooltip = PackedStringArray("성 앞 방어: 웨이브마다 적 6초 묶임", "영주 집 반경 16칸 = 방어선 안에서만 싸움", "못 막은 웨이브마다 시설이 먼저 부서짐")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {}])
 night_bonuses = PackedStringArray("", "")

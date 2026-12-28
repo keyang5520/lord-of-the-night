@@ -3,14 +3,14 @@ extends RefCounted
 ## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 길드까지 22단계 한 줄 (C-150).
 ## 단계 글 · 보상은 data/story/prologue_oath.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
-## 브람 (C-143 · C-204): 서 4칸에서 구하면 바로 정식 동료 · 서장 동안 늘 동행. 잠은 다른 모험가처럼 빈 집에서
+## 하겐 (C-143 · C-204): 서 4칸에서 구하면 바로 정식 동료 · 서장 동안 늘 동행. 잠은 다른 모험가처럼 빈 집에서
 
-## 브람 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
+## 하겐 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
 const BRAM: String = "h_bram"
-const BRAM_NAME: String = "브람"
+const BRAM_NAME: String = "하겐"
 const BRAM_JOB: String = "archer"
 const BRAM_STAR: int = 2
-## 새 이야기 (C-320): 첫 동료는 근접인 브란 (1일 서 4칸), 브람은 2일 길목 (서 3칸). 둘 다 구출 전투 (DarkRescueRunner)로 합류
+## 새 이야기 (C-320): 첫 동료는 근접인 브란 (1일 서 4칸), 하겐은 2일 길목 (서 3칸). 둘 다 구출 전투 (DarkRescueRunner)로 합류
 const BRANN: String = "h_brann"
 const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 ## 송곳니 굴 (서 5칸 경계 강적)
@@ -28,9 +28,9 @@ const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보
 const FIRST_NIGHT_CHAPTER: int = 2
 const RETURN_STEPS: Array[String] = ["p_return1", "p_return2"]
 const READY_STEPS: Array[String] = ["p_return1", "p_storage"]
-## 2일 낮 준비 (식당 · 창고)가 끝나야 나아가는 밤 단계: 숨 고르기 · 송곳니 · 그 밤의 귀환. 출발 · 브람 구출 (p_depart2 · p_pack)은 준비 없이도 됨
+## 2일 낮 준비 (식당 · 창고)가 끝나야 나아가는 밤 단계: 숨 고르기 · 송곳니 · 그 밤의 귀환. 출발 · 하겐 구출 (p_depart2 · p_pack)은 준비 없이도 됨
 const NEED_READY: Array[String] = ["p_fang", "p_return2"]
-## 준비 없이 나온 밤, 브람까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
+## 준비 없이 나온 밤, 하겐까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
 const NOT_READY_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 %s 갖추세요 (지금은 성으로 귀환)"
 const READY_NAMES: Dictionary = {"p_canteen": "식당", "p_storage": "창고"}
 ## 준비 단계의 건물: 줄은 단계가 아니라 놓인 건물을 보고 말함 (식당에 요리사가 없으면 창고를 놓아도 단계는 식당에 멈춰 있음)
@@ -67,13 +67,13 @@ var done: Array[String] = []
 var notes: Dictionary = {}
 ## 장 제목을 띄운 마지막 장 (0 = 아직)
 var chapter_shown: int = 0
-## 브람: "" 아직 · "joined" 동료 (옛 저장의 "guest" = 영주 집 앞은 tick이 "joined"로, C-204)
+## 하겐: "" 아직 · "joined" 동료 (옛 저장의 "guest" = 영주 집 앞은 tick이 "joined"로, C-204)
 var bram: String = ""
 ## 송곳니 처치 → 다음 밤 지도를 처음 열 때 마커 공개 연출 (C-143 5장)
 var reveal_pending: bool = false
 ## 서장 끝 장면을 보여 줬나 (영지 화면)
 var end_shown: bool = false
-## 화면에 보여 줄 문장 (브람 동행 등, take_messages로 비움)
+## 화면에 보여 줄 문장 (하겐 동행 등, take_messages로 비움)
 var messages: Array[String] = []
 ## 꺼짐 (옛 저장 · 테스트가 서장을 건너뜀)
 var skipped: bool = false
@@ -144,7 +144,7 @@ func current(night: bool) -> Dictionary:
 			continue
 		if _too_early(s):  # 며칠부터인 단계 (농장 · 길드는 4일): 그날까지 줄이 비고, 할 일 상자는 메인을 보임
 			continue
-		if night and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
+		if night and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 하겐 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
 			return {}
 		if _first_night_left(s, night) or _beds_left(s, night):
 			if held.is_empty():
@@ -333,7 +333,7 @@ func _stock_smithy() -> void:
 		messages.append(SMITHY_STOCK_LINE)
 
 
-## 옛 저장 (C-204 전)의 영주 집 앞 브람 → 바로 정식 동료. C-139 손님방 저장은 동료 목록에도 넣음
+## 옛 저장 (C-204 전)의 영주 집 앞 하겐 → 바로 정식 동료. C-139 손님방 저장은 동료 목록에도 넣음
 func _settle_old_guest() -> void:
 	var run: RunState = _r()
 	if bram != "guest" or run == null:
@@ -344,7 +344,7 @@ func _settle_old_guest() -> void:
 	bram = "joined"
 
 
-## 정식 동료가 된 브람의 모험가 id ("" = 아직)
+## 정식 동료가 된 하겐의 모험가 id ("" = 아직)
 func bram_id() -> String:
 	return mate_id(BRAM)
 
@@ -430,7 +430,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("clue:west_tutorial:2", ctx)
 		"p_rescue":
 			return _has_flag("clue:west_tutorial:3", ctx)
-		"p_pack":  # 길목에서 브람을 구함 (C-320, 전에 브람을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
+		"p_pack":  # 길목에서 하겐을 구함 (C-320, 전에 하겐을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
 			return _has_flag("opening:p_pack", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
 		"p_return1", "p_return2":
 			return bool(ctx.get("returned", false))
@@ -464,7 +464,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 	return false
 
 
-## 단계 완료: 보상 (자원은 바로, xp_bram = 브람 경험치) · 브람 동행 · 지도 공개 표시
+## 단계 완료: 보상 (자원은 바로, xp_bram = 하겐 경험치) · 하겐 동행 · 지도 공개 표시
 func _on_done(id: String, ctx: Dictionary = {}) -> void:
 	var run: RunState = _r()
 	var s: Dictionary = step_of(id)
@@ -489,7 +489,7 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 		if night != null and not night.party_ids.has(hid):
 			night.party_ids.append(hid)
 			night.bram_id = hid
-		messages.append("브람이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
+		messages.append("하겐이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
 	if READY_STEPS.has(id) and READY_STEPS.all(func(need: String) -> bool: return done.has(need)):  # 1일 밤 귀환 + 2일 낮 준비 끝 (C-228): 송곳니 굴이 열림
 		run.field_flags[NightMapLogic.READY_FLAG] = true
 	if id == "p_fang":

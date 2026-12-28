@@ -470,7 +470,7 @@ func _test_levels() -> void:
 	cd_logic.lord_level = 12
 	_check(is_equal_approx(cd_logic.skill_cooldown(_skill(cd_logic, "dh_veil")), 7.2), "12레벨: 스킬 재사용 −10% (7.2초)")
 	_check(run.level_cap() == 12 and RunState.level_cap_now() == 12 and DarkBattleLogic.load_rules().level_cap == 12, "1막 레벨 상한 12")
-	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	var bram: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	run.levels["lord"] = 5
 	run.levels[bram] = 5
 	_check(run.level_cap_of("lord") == 12 and run.level_cap_of(bram) == 5, "동료 최대 레벨 = 영주 레벨 (5)")

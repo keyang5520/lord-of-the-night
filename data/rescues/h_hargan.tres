@@ -6,7 +6,7 @@
 script = ExtResource("1_fgpqy")
 id = "h_hargan"
 kind = "hunter"
-display_name = "하르간"
+display_name = "그림발트"
 job = "warrior"
 star = 5
 act = 2

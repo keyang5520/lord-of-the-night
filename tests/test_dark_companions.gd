@@ -73,9 +73,9 @@ func _test_data() -> void:
 	act1.sort()
 	var want: Array[String] = ACT1.duplicate()
 	want.sort()
-	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 브람 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
+	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 하겐 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
 	_check(RescueLog.rescue_data("h_brann").join_star == 2 and RescueLog.rescue_data("h_sera").join_star == 2 and RescueLog.rescue_data("h_kas").join_star == 2 and RescueLog.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
-	_check(RescueLog.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "브람은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
+	_check(RescueLog.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "하겐은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
 	_check(stories.size() == 7, "사연 7개")
 	var bad: PackedStringArray = []
@@ -127,7 +127,7 @@ func _test_notes() -> void:
 	var hunters_offered: Array = offered.filter(func(id: String) -> bool: return String(QuestBoard.recruit_info(QuestBoard.data(id)).kind) == "hunter")
 	_check(hunters_offered.all(func(id: String) -> bool: return ACT1.has(String(QuestBoard.recruit_info(QuestBoard.data(id)).named))), "걸릴 수 있는 동료 쪽지는 1막 다섯뿐 (단계 %d: %s)" % [stage_now, ", ".join(PackedStringArray(hunters_offered))])
 	_check(not board._recruit_can_offer(QuestBoard.data("rc_debt_archer"), stars) and not board._recruit_can_offer(QuestBoard.data("rc_h_odo"), QuestBoard.STAGE_STARS[3]) and not board._recruit_can_offer(QuestBoard.data("rc_h_hargan"), QuestBoard.STAGE_STARS[3]),
-			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 하르간) 쪽지는 안 걸림")
+			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 그림발트) 쪽지는 안 걸림")
 	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "관리인 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 1 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 1 · 세라 2)")
 	# 메인 보상 후보
@@ -148,7 +148,7 @@ func _test_story_flow() -> void:
 	_build(run, "hunters_guild", 3)
 	var brann: String = _join(run, "h_brann")
 	var bram: String = _join(run, "h_bram")
-	_check(int(run.hunter(brann).star) == 1 and int(run.hunter(bram).star) == 2, "브란 ★1 · 브람 ★2로 합류")
+	_check(int(run.hunter(brann).star) == 1 and int(run.hunter(bram).star) == 2, "브란 ★1 · 하겐 ★2로 합류")
 	# 실제 전투 기록으로 세는지
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
@@ -159,7 +159,7 @@ func _test_story_flow() -> void:
 	_check(run.stories.status("st_brann_1") == "" and run.stories.wins_of("h_brann") == 3, "3번: 아직 안 열림")
 	_win(run, [brann])
 	_check(run.stories.status("st_brann_1") == StoryQuests.OPEN and not run.stories.news.is_empty(), "4번: 사연 「거미줄 값」이 열림 + 세바스 한 줄")
-	_check(run.stories.status("st_bram_1") == "", "브람은 ★2로 합류해 ★1 → ★2 사연 「옛 사냥터」이 안 열림")
+	_check(run.stories.status("st_bram_1") == "", "하겐은 ★2로 합류해 ★1 → ★2 사연 「옛 사냥터」이 안 열림")
 	var row: Dictionary = run.stories.journal()[0]
 	_check(String(row.title).begins_with("✦ 👤 사연 · 브란") and String(row.line).begins_with("낮 준비"), "일지: %s — %s" % [String(row.title), String(row.line)])
 	_check(run.stories.night_pins().is_empty(), "낮 준비 전에는 밤 지도에 사연 자리가 없음")
@@ -384,15 +384,15 @@ func _test_branches() -> void:
 	_check(DarkTypes.branch_name("trap", "a") == "길들인 이빨" and DarkTypes.branch_name("aid", "b") == "살아 계시죠" and DarkTypes.BRANCH_NAMES.size() == 5, "갈래 이름 10 (재주 5 × 가 · 나)")
 	var plain := _logic([_ally_data("trap", "", {"star": 2})], [_man("도적")])
 	_check(_ally(plain).talent_branch == "" and _ally(plain).talent_star == 2, "★2는 갈래 없음")
-	# 브람 가: 길들인 이빨
+	# 하겐 가: 길들인 이빨
 	var tame := _logic([_ally_data("trap", "a")], [_man("도적")])
 	var foe: DarkUnit = _foe(tame, 0)
 	foe.pos = FIRE + Vector2(-140, 0)
 	tame.traps.append({"pos": foe.pos, "root": tame.dark.trap_tame_root, "branch": "a", "attack": 20})
 	var x0: float = foe.pos.x
 	tame._spring_traps()
-	_check(is_equal_approx(foe.rooted, 6.0) and foe.pos.distance_to(Vector2(x0, 250)) > 39.0 and not tame.is_lit(foe.pos), "브람 가 「길들인 이빨」: 덫에 걸린 적을 어둠 쪽으로 40 끌어옴 · 발 묶임 6초")
-	# 브람 나: 터지는 덫
+	_check(is_equal_approx(foe.rooted, 6.0) and foe.pos.distance_to(Vector2(x0, 250)) > 39.0 and not tame.is_lit(foe.pos), "하겐 가 「길들인 이빨」: 덫에 걸린 적을 어둠 쪽으로 40 끌어옴 · 발 묶임 6초")
+	# 하겐 나: 터지는 덫
 	var blast := _logic([_ally_data("trap", "b")], [_man("하나"), _man("둘"), _man("셋"), _man("멀리")])
 	for i in 3:
 		_foe(blast, i).pos = FIRE + Vector2(20 * i, 0)
@@ -400,7 +400,7 @@ func _test_branches() -> void:
 	var bram: DarkUnit = _ally(blast)
 	bram.pos = Vector2(430, 250)
 	bram.traps_left = 2
-	_check(blast.is_lit(FIRE) and blast._lay_trap(bram, 2) and blast.is_lit(blast.traps[0].pos), "브람 나 「터지는 덫」: 불빛 안으로 던져 깖")
+	_check(blast.is_lit(FIRE) and blast._lay_trap(bram, 2) and blast.is_lit(blast.traps[0].pos), "하겐 나 「터지는 덫」: 불빛 안으로 던져 깖")
 	blast.traps[0].pos = FIRE
 	var hp0: int = _foe(blast, 0).hp
 	blast._spring_traps()
@@ -522,7 +522,7 @@ func _test_call() -> void:
 		foe.pos = Vector2(420, 250)  # 어둠 속
 		if id == "trap":  # 대상 없음: 적이 하나도 없음
 			foe.hp = 0
-			_check(logic.use_role(who, true) == false, "브람: 적이 없으면 안 나감")
+			_check(logic.use_role(who, true) == false, "하겐: 적이 없으면 안 나감")
 			foe.hp = foe.data.max_hp
 		else:
 			_check(logic.call_ally(who) == String(DarkTypes.CALL_MISS[id]) and logic.calls_left == 1 and heard.is_empty(), "%s: 대상이 없으면 이유만, 횟수 그대로 (%s)" % [id, DarkTypes.CALL_MISS[id]])

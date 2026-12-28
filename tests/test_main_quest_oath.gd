@@ -2,7 +2,7 @@ extends SceneTree
 ## 새 이야기의 메인 퀘스트 「꺼지지 않는 등불」 (C-321): 장 1~4 · ★ 한 줄 고르기 · 남은 일 · 보상 한 번씩 · 놓침 · 「큰길의 주인」 · 옛 저장. 화면 없이.
 ## 실행: Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/test_main_quest_oath.gd
 
-const ROWS: Dictionary = {"h_bram": [2, "archer", "브람"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
+const ROWS: Dictionary = {"h_bram": [2, "archer", "하겐"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
 var _failures: int = 0
 
 
@@ -31,7 +31,7 @@ func _check(cond: bool, label: String) -> void:
 		_failures += 1
 
 
-## bran = 서장 (1일 밤 브란 · 2일 밤 브람, C-320)에서 둘을 구한 것으로
+## bran = 서장 (1일 밤 브란 · 2일 밤 하겐, C-320)에서 둘을 구한 것으로
 func _story(day: int, skip: bool = true, bran: bool = true) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7

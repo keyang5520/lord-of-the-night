@@ -65,7 +65,7 @@ func _hunters_panel() -> void:
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
-		["trap", "함정 (판자 %d · 강철 %d): 웨이브마다 앞줄 적 출혈" % [r.hunters_trap_plank, r.hunters_trap_iron]],
+		["trap", "함정 (판자 %d · 강철 %d): 웨이브마다 덫 2개" % [r.hunters_trap_plank, r.hunters_trap_iron]],
 		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
 	_label(_run.defense.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
@@ -198,7 +198,7 @@ func _refresh() -> void:
 		var away := Button.new()
 		away.name = "HuntAnyway"
 		away.text = "사냥을 나간다 (영지 무방비)"
-		away.tooltip_text = "사냥은 평소대로. 귀환하면 0웨이브 결과: 건물 2채 전소 · 영지민 10%% 떠남 · 공포 +10 · 다음 밤 영주 최대 HP −%d%%" % _run.territory_rules().hunters_zero_lord_hp_pct
+		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · 저울 −10 · 다음 밤 영주 최대 HP −%d%%%s" % [_run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
 		away.custom_minimum_size = Vector2(240, 48)
 		away.disabled = _region == ""
 		away.pressed.connect(func() -> void:

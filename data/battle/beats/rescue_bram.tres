@@ -11,7 +11,7 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "가까이 오지 마시오. 거기 덫이 있소. …거기도.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
@@ -25,7 +25,7 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "사흘 만에 하나 잡았군.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
@@ -60,14 +60,14 @@ rows = Array[Dictionary]([{
 "do": "free",
 "text": "",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "talk",
 "text": "개도, 같이 다니던 사람도 저놈이 물어 갔소. 그래서 혼자 왔소. 더 잃을 게 없게.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
@@ -81,7 +81,7 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "…사람이 아니시군.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
@@ -95,7 +95,7 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "다행이오. 사람은 저놈한테 다 졌소.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
@@ -144,12 +144,26 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "저 너머 굴이 놈의 집이오. 무리를 부르는 놈이라, 혼자선 못 이겨요.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "talk",
-"text": "셋이면?",
+"text": "이름은.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "하겐. 부를 사람이 없어서, 오래 안 썼소.",
+"when": "after",
+"who": "하겐"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "셋이면 어때, 하겐.",
 "when": "after",
 "who": "미라벨"
 }, {
@@ -158,7 +172,7 @@ rows = Array[Dictionary]([{
 "do": "talk",
 "text": "…안 해 봤소.",
 "when": "after",
-"who": "브람"
+"who": "하겐"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,

@@ -140,7 +140,7 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 	var t: TerritoryLogic = _t()
 	match id:
 		"m2a":
-			return t != null and (t.audit.studied.size() >= 3 or _day() >= t.rules.audit_day)
+			return t != null and (t.audit.study_day >= 0 or _day() >= t.rules.audit_day)
 		"m2b":
 			return t != null and bool(t.audit.result.get("done", false))
 		"m3a":
@@ -156,7 +156,7 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 		"m5b":
 			return run().act_over.begins_with("won") or _has("act_won", nf)
 		"c1s":
-			return t != null and t.audit.studied.size() >= 3
+			return t != null and t.audit.study_day >= 0
 		"c1l":
 			return t != null and not t.audit.result.is_empty()
 		"c1d":
@@ -188,8 +188,6 @@ func _flag_text(key: String, nf: Dictionary = {}) -> String:
 func sub_progress(id: String, nf: Dictionary = {}) -> String:
 	var t: TerritoryLogic = _t()
 	match id:
-		"m2a", "c1s":
-			return "%d/3" % (t.audit.studied.size() if t != null else 0)
 		"m2b", "c1l":
 			if t == null:
 				return ""
@@ -294,8 +292,8 @@ func _open_day(row: Dictionary) -> int:
 ## 열려 있지만 지금은 할 수 없어 ★ · 남은 일에서 빼는 단계
 func _not_now(row: Dictionary, nf: Dictionary, at_night: bool) -> bool:
 	match String(row.id):
-		"c1s":  # 오늘 이미 공부함
-			return at_night or _t().audit.study_day == _t().day
+		"c1s":  # 낮 · 해 질 녘에만
+			return at_night
 		"c2c":  # 준비는 해 질 녘에 고름: 안 고른 밤에는 할 것이 없음
 			return at_night and _flag_text("prep10_pick", nf) == ""
 		"c4b":  # 저녁을 먹기 전에는 돌아가자고 (결전에 가는 것을 막지는 않음)
@@ -984,7 +982,7 @@ func _update_villages(lines: Array[String]) -> void:
 	var r: RunState = run()
 	for vid: String in VILLAGE_SIDES:
 		var id: String = String(VILLAGE_SIDES[vid])
-		if not _has("entered:" + vid):
+		if not _has("entered:" + vid) or (TerritoryRules.act_off("village_quest") and not sides.has(id)):
 			continue
 		_start(id, lines)
 		var favor: int = r.dwarf_favor if vid == "dwarf_village" else int(r.field_flags.get("favor:" + vid, 20))

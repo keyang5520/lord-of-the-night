@@ -74,7 +74,7 @@ func _check_day9() -> void:
 		var t: TerritoryLogic = r.territory
 		print("  — ", "적용 뒤" if r == run else "저장 · 읽기 뒤")
 		_check(r.territory_day() == 9 and t.minute == 0 and not r.opening.active() and t.stage == 2, "9일 06:00 · 새 이야기 · 서장 끝 · 영지 2단계")
-		_check(r.hunter_list.map(func(h: Dictionary) -> String: return String(h.named)) == ["h_bram", "h_brann", "h_kas", "h_sera"], "동료 = 브람 · 브란 · 카스 · 세라 (이름 없는 동료 없음)")
+		_check(r.hunter_list.map(func(h: Dictionary) -> String: return String(h.named)) == ["h_bram", "h_brann", "h_kas", "h_sera"], "동료 = 하겐 · 브란 · 카스 · 세라 (이름 없는 동료 없음)")
 		_check(r.guild_level() == 3 and r.hunter_slots() == 5 and r.tonight_party().size() == 5, "길드 Lv3 → 넷이 다 파티에 (영주까지 5명)")
 		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.defense.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
 		_check(r.rescue_log.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
@@ -100,7 +100,7 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(run.hunter_list.size() == 3 and run.sup_list.size() == 2 and run.hunter_slots() == 4 and run.hunter_cap() == 5,
 		"모험가 3 · 관리인 2 · 파티 칸 4 (길드 Lv2, C-168) · 둘 수 있는 수 5 (%d · %d · %d · %d)" % [run.hunter_list.size(), run.sup_list.size(), run.hunter_slots(), run.hunter_cap()])
 	var bram: String = run.opening.bram_id()
-	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "브람 Lv5 · 숙소에 입주 (%s)" % bram)
+	_check(bram != "" and int(run.levels.get(bram, 0)) == 5 and run.opening.bram == "joined", "하겐 Lv5 · 숙소에 입주 (%s)" % bram)
 	var supervised: int = t.buildings.filter(func(b: Dictionary) -> bool: return String(b.assigned) != "").size()
 	_check(supervised == 2, "관리인 2명이 벌목장 · 농장을 감독 (%d)" % supervised)
 	run.sync_companions_to_territory()  # 저장을 읽은 뒤엔 영지 화면이 부름

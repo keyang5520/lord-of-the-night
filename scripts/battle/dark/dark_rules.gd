@@ -34,6 +34,17 @@ extends Resource
 ## 영주 AI 「조심스러운 손」이 어둠 속에 적이 없을 때 참는 초
 @export var ai_dare_after: float = 7.0
 
+@export_group("장신구 (equipment.csv option)")
+## 늑대 이빨: 묶이거나 굳은 적 피해 + · 깨진 성수병: 교회 피해 − · 송곳니 목걸이: 쓰러뜨린 뒤 손 (초) · 피 맺힌 반지: 시작 피 · 리본: 영주 회복 · 귀마개: 노림 피해 배율
+@export var trinket_held: float = 0.25
+@export var trinket_church: float = 0.3
+@export var trinket_haste: float = 0.4
+@export var trinket_blood: int = 2
+@export var trinket_ribbon: float = 0.2
+@export var trinket_menace: float = 0.5
+## 특성 「침착함」: 노림을 받을 때 버는 초
+@export var calm_seconds: float = 1.0
+
 @export_group("노림 (DarkMenace)")
 ## 불빛 속 손이 노림을 늦추는 초 (한 번) · 영주가 드러난 동안 다음 노림이 다가오는 빠르기
 @export var menace_lit_delay: float = 1.0
@@ -80,6 +91,8 @@ extends Resource
 @export var attack_start_jitter: float = 1.0
 ## 서로 밀어내는 거리 (두 사람 사이가 이보다 가까우면 밀려남)
 @export var body_gap: float = 29.0
+## 맞붙은 적과 아군이 겹칠 때 아군이 비켜서는 정도 (0 ~ 1)
+@export var foe_gap: float = 0.5
 
 @export_group("빛과 어둠 (2-2)")
 @export var campfire_radius: float = 150.0
@@ -132,7 +145,7 @@ extends Resource
 @export var bless_interval_cut: float = 0.3
 
 @export_group("동료 ★3 갈래 10 (4-2, 전부 임시 값)")
-## 브람 가 「길들인 이빨」: 발 묶임 초 · 어둠 쪽으로 끌어오는 거리 / 나 「터지는 덫」: 던지는 거리 · 피해 (공격력 ×) · 주변 기절 수 · 반지름 · 초
+## 하겐 가 「길들인 이빨」: 발 묶임 초 · 어둠 쪽으로 끌어오는 거리 / 나 「터지는 덫」: 던지는 거리 · 피해 (공격력 ×) · 주변 기절 수 · 반지름 · 초
 @export var trap_tame_root: float = 6.0
 @export var trap_tame_pull: float = 40.0
 @export var trap_throw: float = 220.0
@@ -189,7 +202,7 @@ extends Resource
 ## 밤의 보통 전투 (스위치 종류 night)에서만 곱하는 적별 배율 [HP, 공격력] (적 id → 배율). 강한 몹 · 결전 · 방어전 · 서장에는 안 걸림
 @export var night_unit_mult: Dictionary = {}
 ## 초반 자리의 적 세기 (C-266): 성에서 몇 칸 (near_k) → [가장 약하게, 가장 세게, 맞서는 동료 수]. 무리의 전투력 (BattlePower)이 이 사이에 들게 HP · 공격력을 같이 곱함.
-## 1 ~ 4칸 = 2일 밤 영주 2레벨 + 브람 1레벨 (전투력 약 101), 5 ~ 7칸 = 3 ~ 5일 밤 동료 2 ~ 3명 (182 ~ 230)에게 해골 1 ~ 2
+## 1 ~ 4칸 = 2일 밤 영주 2레벨 + 하겐 1레벨 (전투력 약 101), 5 ~ 7칸 = 3 ~ 5일 밤 동료 2 ~ 3명 (182 ~ 230)에게 해골 1 ~ 2
 @export var early_power: Dictionary = {}
 ## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
 ## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
@@ -244,14 +257,14 @@ extends Resource
 ## 서장 밤 자리 → 무대 틀 · 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함. 「낚아채기만」으로 이기게 맞춤)
 @export var prologue_stages: Dictionary = {"w_t1": "pro_wolves", "w_t2": "pro_alpha", "w_t3": "pro_wolves", "w_t4": "pro_bram", "w_t5": "pro_fang"}
 @export var prologue_mult: Dictionary = {"w_t1": [0.3, 0.6], "w_t2": [0.3, 0.6], "w_t3": [0.4, 0.5], "w_t4": [0.4, 0.5], "w_t5": [1.2, 0.7]}
-## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 브람이 먼저 물린 HP 비율
+## 서장 밤에 챙긴 채 시작하는 지닌 피 · 몰린 사냥꾼의 하겐이 먼저 물린 HP 비율
 @export var prologue_carry: int = 3
 @export var prologue_bram_bite: float = 0.3
-## 몰린 브람이 서는 곳: 모닥불 반지름 × 이만큼 왼쪽. 새 이야기는 불빛 가장자리 밖에서 안 움직이고 쏨 — 영주에게 낚아채기밖에 없으니, 늑대가 브람을 따라 어둠으로 나와야 함
+## 몰린 하겐이 서는 곳: 모닥불 반지름 × 이만큼 왼쪽. 새 이야기는 불빛 가장자리 밖에서 안 움직이고 쏨 — 영주에게 낚아채기밖에 없으니, 늑대가 하겐을 따라 어둠으로 나와야 함
 @export var prologue_bram_corner: float = 0.5
 @export var oath_bram_corner: float = 1.25
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
+@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 하겐이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
 @export var oath_lines: Dictionary = {"tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 화면을 누르거나 6번을 눌러 본모습을 드러내세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
@@ -259,10 +272,10 @@ extends Resource
 ## 새 이야기: 첫 본모습을 안 쓰고 버티면 구름이 돌아올 때까지의 초 (임시 값, C-004)
 @export var bare_moon_seconds: float = 12.0
 ## 새 이야기: 잿빛 송곳니를 이긴 뒤의 글 (임시 · 미확정)
-@export var oath_fang_after: PackedStringArray = PackedStringArray(["브람: 「…그게, 진짜 모습이오?」", "미라벨: 「무서우면 도망가도 된다.」", "브람: 「혼자 두지 않겠다고 한 건 아가씨요.」"])
-## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (브람 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
-@export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "브람: 「…젠장, 화살이 모자라.」"])
-@export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 브람은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "브람: 「…방금 그거, 사람 손이 아니었소.」", "브람: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 브람: 밤의 서약"])
+@export var oath_fang_after: PackedStringArray = PackedStringArray(["하겐: 「…그게, 진짜 모습이오?」", "미라벨: 「무서우면 도망가도 된다.」", "하겐: 「혼자 두지 않겠다고 한 건 아가씨요.」"])
+## 몰린 사냥꾼: 전투 앞 · 이긴 뒤의 글 (하겐 = 첫 목격자 → 밤의 서약. 대사는 임시 · 미확정)
+@export var prologue_bram_before: PackedStringArray = PackedStringArray(["모닥불 곁, 사냥꾼 하나가 늑대 셋에 몰려 있다.", "하겐: 「…젠장, 화살이 모자라.」"])
+@export var prologue_bram_after: PackedStringArray = PackedStringArray(["불빛 속에서 하겐은 그 손을 똑똑히 보았다. 활이 천천히 올라온다.", "하겐: 「…방금 그거, 사람 손이 아니었소.」", "하겐: 「…늑대보다는 낫겠지. 잘 곳만 주면 활은 영주님 거요. 본 건 밤에 묻겠소.」", "🩸 하겐: 밤의 서약"])
 
 @export_group("이름 부르기 (C-223): 동료 카드를 눌러 그 동료의 재주를 바로")
 ## 전투마다 (방어전은 웨이브마다) 부를 수 있는 횟수. 0 = 끔
@@ -454,7 +467,7 @@ func dawn_from_at(night_hour: float) -> float:
 @export var role_by_job: Dictionary = {"warrior": "pull", "archer": "trap", "assassin": "grab", "healer": "aid"}
 ## 재주 대기는 전투 시작 때 이 비율만큼 남은 채 (특성 「질풍」이면 0)
 @export var talent_start_ratio: float = 0.5
-## 덫 놓기 (브람): 전투에 놓는 수 · 발 묶임 초 · 대기 · 자기 앞 거리 · 밟는 반지름
+## 덫 놓기 (하겐): 전투에 놓는 수 · 발 묶임 초 · 대기 · 자기 앞 거리 · 밟는 반지름
 @export var trap_count: PackedInt32Array = PackedInt32Array([2, 3])
 @export var trap_root: PackedFloat32Array = PackedFloat32Array([3.0, 4.0])
 @export var trap_cooldown: float = 10.0

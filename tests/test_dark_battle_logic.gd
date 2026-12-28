@@ -807,8 +807,8 @@ func _item(effect: String, value: int, target: String = "ally") -> ItemData:
 
 
 func _test_talents() -> void:
-	# 덫 놓기 (궁수 · 브람)
-	var trap := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
+	# 덫 놓기 (궁수 · 하겐)
+	var trap := _logic2([_data("하겐", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
 	var bram: DarkUnit = _ally(trap, 0)
 	var foe: DarkUnit = _foe(trap, 0)
 	bram.pos = Vector2(200, 250)
@@ -823,7 +823,7 @@ func _test_talents() -> void:
 	var held_at: Vector2 = foe.pos
 	_check(trap.traps.is_empty() and foe.rooted > 2.8, "밟으면 발 묶임 3초")
 	_check(foe.hp <= foe.data.max_hp - 15 and foe.has_status(BattleTypes.Status.STUN), "… + 피해 (공격력 10 × 1.5) · 1.5초 기절 (C-263, HP %d / %d)" % [foe.hp, foe.data.max_hp])
-	var close := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
+	var close := _logic2([_data("하겐", 300, 10, {"job": "archer", "ranged": true, "speed": 0.001})], [_still("도적")])
 	_ally(close, 0).pos = Vector2(200, 250)
 	_foe(close, 0).pos = Vector2(250, 250)
 	close.run_for(0.2)
@@ -833,7 +833,7 @@ func _test_talents() -> void:
 	_check(foe.pos.distance_to(held_at) < 13.0, "발 묶인 동안 못 움직임 (%.1f)" % foe.pos.distance_to(held_at))
 	trap.run_for(2.0)
 	_check(foe.pos.distance_to(held_at) > 20.0, "3초 뒤 풀림")
-	var trap2 := _logic2([_data("브람", 300, 10, {"job": "archer", "ranged": true, "star": 2})], [_still("도적")])
+	var trap2 := _logic2([_data("하겐", 300, 10, {"job": "archer", "ranged": true, "star": 2})], [_still("도적")])
 	_check(_ally(trap2, 0).traps_left == 3 and is_equal_approx(DarkRules.by_star_f(trap2.dark.trap_root, 2), 4.0), "★2: 덫 3개 · 발 묶임 4초")
 	# 끌어내기 (전사 · 브란)
 	var pull := _logic2([_data("브란", 500, 10, {"job": "warrior"})], [_still("도적 하나"), _still("도적 둘"), _still("도적 셋"), _still("어둠 속 도적")])

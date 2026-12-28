@@ -334,6 +334,8 @@ func _gift_options(list: Array[Dictionary]) -> void:
 
 
 func _quest_options(list: Array[Dictionary]) -> void:
+	if TerritoryRules.act_off("village_quest"):  # 1막: 포탈은 선물 · 놀이로 열림
+		return
 	var r: FieldRules = night.rules
 	if data.race == "dwarf":
 		if night.favor_quest_open and String(((night.pins as Dictionary).get(r.favor_quest_site, {}) as Dictionary).get("kind", "")) != "dwarf_quest" and not night.favor_quest_done:

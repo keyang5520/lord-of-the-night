@@ -573,7 +573,7 @@ func _test_resume_spots() -> void:
 	var rt: TerritoryLogic = run.territory
 	_rich(rt)
 	rt.food = 999
-	var hid: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	var hid: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	run.recruit("blacksmith")
 	var shop := _hut(rt, "lumber_yard", Vector2i(rt.lord_at().x + 6, rt.lord_at().y + 6))
 	run.sync_companions_to_territory()

@@ -76,10 +76,6 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 	var job: String = String(h.get("job", ""))
 	var effect: Array[String] = []
 	var unit: UnitData = Units.of(id) if Units.exists(id) else null
-	if unit != null and not unit.skills.is_empty():
-		effect.append("고유: " + unit.skills[0].display_name)
-	else:
-		effect.append("고유: 없음")
 	var map_text: String = String(JOB_MAP_TEXT.get(job, ""))
 	map_text = "반격" if map_text.contains("반격") else ""  # 지도 능력을 꺼 둔 동안 (C-205)은 지도 쪽 글이 안 보임 (반격만)
 	effect.append(map_text)

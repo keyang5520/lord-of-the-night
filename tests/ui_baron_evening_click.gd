@@ -110,7 +110,7 @@ func _run() -> void:
 	var story: StoryScene = scene.cutscene as StoryScene
 	_check(story != null, "마지막 저녁 장면")
 	var text: String = await _read(story, "하루 더 있어", "evening_2_supper")
-	_check(text.contains("카스: 떠나도 된다길래") and text.contains("브람: 숲에서") and text.contains("세라: ") and not text.contains("엘린"), "있는 동료만 한마디")
+	_check(text.contains("카스: 떠나도 된다길래") and text.contains("하겐: 숲에서") and text.contains("세라: ") and not text.contains("엘린"), "있는 동료만 한마디")
 	await _frames(3)
 	_check(not is_instance_valid(scene.cutscene) and run.field_flags.has("supper12") and not BaronPlan.supper_due(run), "한 번만")
 	print("[금니의 장부]")

@@ -65,11 +65,11 @@ var sup_exp: Dictionary = {}
 ## 모험가 (C-099): [{id, name, job, star, traits, named}] · 다음 id 번호
 var hunter_list: Array[Dictionary] = []
 var hunter_seq: int = 1
-## 밤 파티로 고른 동료 id, 칸 순서 (C-168, 영주 메뉴 「파티」 창). 영주 · 서장 브람은 안 넣음 (브람은 서장이 끝날 때 맨 앞에)
+## 밤 파티로 고른 동료 id, 칸 순서 (C-168, 영주 메뉴 「파티」 창). 영주 · 서장 하겐은 안 넣음 (하겐은 서장이 끝날 때 맨 앞에)
 var party_pick: Array[String] = []
 ## 플레이어가 파티에서 뺀 동료: 길드 칸이 늘 때 저절로 다시 넣지 않음
 var party_out: Array[String] = []
-## 지난번에 본 길드 칸 수 (늘면 늘어난 칸만 저절로 채움) · 서장이 끝나 브람을 맨 앞에 넣었나
+## 지난번에 본 길드 칸 수 (늘면 늘어난 칸만 저절로 채움) · 서장이 끝나 하겐을 맨 앞에 넣었나
 var party_slots_known: int = 0
 var party_bram_set: bool = false
 ## 영지 화면이 기록에 옮길 파티 알림 (새 동료 합류 · 칸이 늘어 들어감)
@@ -143,7 +143,7 @@ var meal_penalty: int = 0
 ## 영지에서 갈림길로 나간 시각 (0시부터 분, C-068). 밤 지도 시계가 여기서 시작. -1 = 해 질 녘 (18:00)
 var depart_clock: int = -1
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
-## 서장 퀘스트 (C-139): 잿빛 송곳니까지 24단계 · 브람
+## 서장 퀘스트 (C-139): 잿빛 송곳니까지 24단계 · 하겐
 var opening: OpeningQuest
 ## 동료 승급 · 사연 퀘스트 (C-203 4-2 · 4-3)
 var stories: StoryQuests
@@ -733,7 +733,7 @@ func injury_length(id: String) -> int:
 	return days
 
 
-## 밤에서 돌아올 때 (C-263): 쓰러지지는 않았지만 많이 다친 동료는 피로가 쌓이고 다음 밤을 줄어든 HP로 시작. 서장의 브람은 빼고 (늘 동행).
+## 밤에서 돌아올 때 (C-263): 쓰러지지는 않았지만 많이 다친 동료는 피로가 쌓이고 다음 밤을 줄어든 HP로 시작. 서장의 하겐은 빼고 (늘 동행).
 ## 쓰러진 동료는 부상 (며칠 못 나감)이 따로 있어 안 겹침
 func _wound_dawn(notes: Array) -> void:
 	if opening != null and opening.active():
@@ -1003,7 +1003,7 @@ func hunter_exp(id: String, amount: int, report: Array[String]) -> void:
 	levels[id] = level
 
 
-## 오늘 나갈 모험가 id (영주 빼고, 칸만큼): (서장이면 브람) + 고른 동료 중 지금 있고 · 안 다치고 · 피로 80 아래인 사람을 앞에서부터 (C-168)
+## 오늘 나갈 모험가 id (영주 빼고, 칸만큼): (서장이면 하겐) + 고른 동료 중 지금 있고 · 안 다치고 · 피로 80 아래인 사람을 앞에서부터 (C-168)
 func hunter_party_ids() -> Array[String]:
 	sync_party()  # 길드가 막 완공됐거나 동료가 떠났을 때도 맞게
 	var ids: Array[String] = []
@@ -1024,7 +1024,7 @@ func hunter_party_ids() -> Array[String]:
 
 # ── 밤 파티 고르기 (C-168) ────────────────────────────
 
-## 서장 동안 늘 동행하는 사람들 (브람 · 새 이야기는 브란도, C-320). 서장이 아니면 없음
+## 서장 동안 늘 동행하는 사람들 (하겐 · 새 이야기는 브란도, C-320). 서장이 아니면 없음
 func prologue_mates() -> Array[String]:
 	var out: Array[String] = []
 	if opening == null or not opening.active():
@@ -1059,7 +1059,7 @@ func guild_level() -> int:
 	return level
 
 
-## 고를 수 있는 동료 칸 수 (길드 칸, 서장 브람이 한 칸)
+## 고를 수 있는 동료 칸 수 (길드 칸, 서장 하겐이 한 칸)
 func party_capacity() -> int:
 	var slots: int = hunter_slots()
 	var fixed: int = prologue_mates().size()
@@ -1090,7 +1090,7 @@ func party_toggle(id: String) -> String:
 	return "in"
 
 
-## 빈 칸을 저절로 채움 (C-168): 목록 위부터, 못 나가는 사람 · 플레이어가 뺀 사람 · 서장 브람은 빼고. at_most칸까지. 들어간 id
+## 빈 칸을 저절로 채움 (C-168): 목록 위부터, 못 나가는 사람 · 플레이어가 뺀 사람 · 서장 하겐은 빼고. at_most칸까지. 들어간 id
 func fill_party_slots(at_most: int = 99) -> Array[String]:
 	var added: Array[String] = []
 	var fixed: Array[String] = prologue_mates()
@@ -1117,7 +1117,7 @@ func _party_join(id: String) -> void:
 		party_notes.append("파티 칸이 찼습니다 — 영주 메뉴 「파티」에서 바꿀 수 있어요")
 
 
-## 파티 맞추기 (영지 화면이 시간마다 · 창을 열 때 부름): 떠난 동료 지우기 · 서장이 끝나면 브람을 맨 앞에 · 길드 칸이 늘면 늘어난 칸만 채움
+## 파티 맞추기 (영지 화면이 시간마다 · 창을 열 때 부름): 떠난 동료 지우기 · 서장이 끝나면 하겐을 맨 앞에 · 길드 칸이 늘면 늘어난 칸만 채움
 func sync_party() -> void:
 	sync_duties()
 	party_pick = party_pick.filter(func(id: String) -> bool: return not hunter(id).is_empty())
@@ -1143,7 +1143,7 @@ func sync_party() -> void:
 	party_slots_known = slots
 
 
-## 불러오기 (C-168). 옛 저장 (party_pick 없음): 옛 규칙 (출정 표시 · 목록 위부터 칸만큼, 서장 브람 빼고)으로 채움
+## 불러오기 (C-168). 옛 저장 (party_pick 없음): 옛 규칙 (출정 표시 · 목록 위부터 칸만큼, 서장 하겐 빼고)으로 채움
 func load_party(d: Dictionary) -> void:
 	party_out.assign(Array(d.get("party_out", [])).map(func(x: Variant) -> String: return String(x)))
 	if d.has("party_pick"):
@@ -1278,13 +1278,14 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.auto_lock_text = String(request.get("auto_lock_text", ""))
 	if String(request.get("oath_rescue", "")) != "":  # 동료 구출 (C-259)
 		_rescue_encounter(encounter, RescueLog.rescue_data(String(request.oath_rescue)))
-	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 브람이 함께 (C-139)
+	add_guest_ally(encounter, String(request.get("guest", "")))  # 서장 몰린 사냥꾼: 하겐이 함께 (C-139)
 	if encounter.dark_kind != "":  # 결전의 원군 (C-119): 새 전투에서는 전투원으로 함께 섬 (C-260)
 		for id: String in encounter.reserve_ids:
 			_add_reserve_ally(encounter, id)
+	add_hired(encounter)
 	if encounter.finale:
 		BaronPlan.fit_finale(self, encounter)
-	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 브람 구출)
+	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 하겐 구출)
 	if int(request.get("lesson", 0)) > 0 and encounter.dark_kind != "rescue":  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		encounter.lesson = "tutorial_%d" % int(request.lesson)
 	return encounter
@@ -1578,7 +1579,7 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named})  # 영입 쪽지는 쪽지의 특성 (C-123)
 	levels[id] = join_level()  # C-122: 영주 레벨 − 2로 합류 (지나간 고르기는 귀환 정산에서)
 	refresh_hunter_units()
-	if named != OpeningQuest.BRAM:  # 밤의 서약 띠 (C-166). 브람은 서장 구출 장면에서
+	if named != OpeningQuest.BRAM:  # 밤의 서약 띠 (C-166). 하겐은 서장 구출 장면에서
 		if named == "":  # 무작위 동료: 길드 계약서 한 줄
 			party_notes.append("길드 계약서: 「%s」" % OATH_RULE)
 		party_notes.append(RescueLog.oath_banner(hunter_name))
@@ -1888,12 +1889,10 @@ func pull_companions_from_territory() -> void:
 
 const SLOT_KEYS: Array[String] = ["weapon", "armor", "accessory"]
 ## 장신구 효과 글 (C-056, equipment.csv option → 화면)
-const TRINKET_TEXT: Dictionary = {"holy_damage_cut_20": "교회 · 은 피해 −20%", "bleed_target_damage_10": "출혈 중인 적에게 피해 +10%", "loot_gold_10": "전투 금화 +10%",
-	"card_cd_10": "영주 카드 재사용 −10%", "loan_interest_2": "시간 대출 이자 없음 (핀치)", "bleed_minus_5s": "받는 출혈 −5초", "survive_once": "한 번은 HP 1로 버팀",
-	"fire_damage_cut_30": "화염 피해 −30%", "counter_damage_30": "반격 피해 +30%", "drain_plus_15": "영주 흡혈 +15%p", "basic_attack_bleed_50": "기본 공격 출혈 50%",
-	"battle_start_def_5_no_counter": "방어력 +5 · 반격 안 함", "kill_haste": "처치하면 다음 행동 0.5초 빨리", "silver_damage_cut_30": "은 피해 −30%",
-	"basic_boom_5": "기본 공격 5번마다 적 전체 화염 배율 0.5", "stun_immune": "기절 면역", "fallen_lord_heal_20": "끼운 동료가 쓰러지면 영주 HP 20%",
-	"night_atk_10": "공격력 +10%", "max_hp_15": "최대 HP +15%", "def_3": "방어력 +3"}
+const TRINKET_TEXT: Dictionary = {"held_bite_25": "묶이거나 굳은 적에게 피해 +25%", "card_cd_10": "영주가 끼면 스킬 재사용 −10%", "survive_once": "싸움마다 한 번 HP 1로 버팀",
+	"start_blood_2": "싸움을 지닌 피 +2로 시작", "kill_haste": "쓰러뜨리면 바로 다시 침 (영주는 손이 0.4초 만에)", "menace_half": "노림에 맞아도 절반만",
+	"church_cut_30": "교회 적에게 받는 피해 −30%", "fallen_lord_heal_20": "끼운 동료가 쓰러지면 영주 HP 20% 회복",
+	"basic_attack_bleed_50": "기본 공격 출혈 50%", "night_atk_10": "공격력 +10%"}
 ## 무기군 (equipment.md 2장): 직업 → 무기군. 영주는 근접
 const WEAPON_GROUPS: Dictionary = {"warrior": "melee", "berserker": "melee", "assassin": "melee", "beast": "melee",
 	"archer": "ranged", "mage": "magic", "healer": "magic", "debuffer": "magic", "buffer": "magic"}
@@ -2364,7 +2363,7 @@ func make_night_map() -> NightMapLogic:
 	return night
 
 
-## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 길목에 브람 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
+## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 길목에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
 ## keep = 진짜 밤 (런에도 남겨 서장 줄이 그 밤의 출발 · 구출 단계로 넘어감), false = 낮에 보는 지도 (런은 안 바뀜)
 func _open_pack(night: NightMapLogic, keep: bool) -> void:
 	if opening.active() and opening.done.has(OpeningQuest.RETURN_STEPS[0]):
@@ -2749,7 +2748,8 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		entry.traits = Array(entry.get("traits", []))
 		for key in ["home", "home_pref", "post"]:
 			entry[key] = int(entry.get(key, 0))
-		if String(entry.get("named", "")) != "":  # ★1로 합류하던 때의 저장 (브란): 합류 ★까지 올려 둠
+		if String(entry.get("named", "")) != "":  # ★1로 합류하던 때의 저장 (브란): 합류 ★까지 올려 둠 · 이름은 늘 표의 것 (하겐의 옛 이름)
+			entry.name = RescueLog.rescue_data(String(entry.named)).display_name
 			entry.star = maxi(int(entry.get("star", 1)), RescueLog.rescue_data(String(entry.named)).join_star)
 		run.hunter_list.append(entry)
 	for w: Dictionary in d.get("hunter_waiting", []):
@@ -3051,7 +3051,7 @@ func _village_tribute(notes: Array[String]) -> void:
 		notes.append("%s에서 공물이 왔습니다: %s." % [data.display_name, " · ".join(parts)])
 
 
-## 서장 몰린 사냥꾼 (C-139): 그 전투만 함께 싸우는 브람 (아직 동료가 아님). 뒷줄 빈 칸 (없으면 앞줄), 레벨 = 합류 레벨
+## 서장 몰린 사냥꾼 (C-139): 그 전투만 함께 싸우는 하겐 (아직 동료가 아님). 뒷줄 빈 칸 (없으면 앞줄), 레벨 = 합류 레벨
 const GUEST_ID: String = "guest_bram"
 const WOLF_GUEST_ID: String = "guest_wolf"
 const RESCUE_GUEST_ID: String = "guest_rescue"
@@ -3088,6 +3088,38 @@ func add_guest_ally(encounter: EncounterData, who: String) -> void:
 
 
 ## 결전의 원군 (C-119 · C-260): 이웃 영지의 병사나 늑대인간 하나가 이 전투만 우리 편으로. 이름은 못 부름 (재주 없음)
+## 하룻밤 용병 (낮에 금화로 삼): 그 밤의 싸움마다 파티 밖 한 자리. 구출 · 서장 전투에는 안 옴. 쓰러지면 그 밤은 끝
+const HIRED_ID: String = "guest_hired"
+const HIRED_KEY: String = "hired_night"
+
+
+## 오늘 밤 용병을 부름 (파는 쪽이 값을 받고 부름)
+func hire_tonight() -> void:
+	field_flags[HIRED_KEY] = current_day()
+	hp.erase(HIRED_ID)
+	injured.erase(HIRED_ID)
+
+
+func has_hired() -> bool:
+	return int(field_flags.get(HIRED_KEY, 0)) == current_day() and int(hp.get(HIRED_ID, 1)) > 0
+
+
+func add_hired(encounter: EncounterData) -> void:
+	if not has_hired() or not encounter.dark_kind in ["night", "strong", "finale"]:
+		return
+	var level: int = int(levels.get("lord", 1))
+	var guest: UnitData = (Units.of("militia") as UnitData).duplicate()
+	guest.id = HIRED_ID
+	guest.display_name = "용병"
+	guest.max_hp = 90 + 14 * level
+	guest.attack = 9 + 2 * level
+	guest.defense = 3 + level / 2
+	Units.extra[guest.id] = guest
+	encounter.party.append(guest)
+	encounter.party_slots.append(encounter.party_slots.size())
+	encounter.party_levels.append(1)
+
+
 func _add_reserve_ally(encounter: EncounterData, enemy_id: String) -> void:
 	var ours: bool = Units.exists(enemy_id)  # 민병 (자애의 길)은 우리 편 유닛
 	var base: UnitData = Units.of(enemy_id) if ours else load("res://data/enemies/%s.tres" % enemy_id) as UnitData
@@ -3127,7 +3159,7 @@ func _add_rescue_guest(encounter: EncounterData, data: RescueData) -> void:
 
 ## 손님 아군은 전투가 끝나면 기록에서 지움 (경험 · HP · 피로 · 부상)
 func _forget_guest() -> void:
-	for id: String in [GUEST_ID, WOLF_GUEST_ID, RESCUE_GUEST_ID, RESERVE_GUEST_ID]:
+	for id: String in [GUEST_ID, WOLF_GUEST_ID, RESCUE_GUEST_ID, RESERVE_GUEST_ID, HIRED_ID]:
 		for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
 			table.erase(id)
 		injured.erase(id)

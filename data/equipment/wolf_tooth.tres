@@ -7,5 +7,5 @@ script = ExtResource("1_tvnws")
 id = "wolf_tooth"
 display_name = "늑대 이빨 목걸이"
 slot = 2
-option = "bleed_target_damage_10"
+option = "held_bite_25"
 source = "chest"

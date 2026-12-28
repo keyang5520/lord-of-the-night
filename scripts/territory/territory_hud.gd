@@ -21,6 +21,8 @@ const SIDE_MARGIN: float = 8.0
 ## 왼쪽 아래 사건 기록 창 (C-219): 화면 가장자리 여백 · 목록이 가장 낮을 때의 높이
 const LOG_MARGIN: float = 8.0
 const LOG_MIN_HEIGHT: float = 54.0
+## 기록 한 줄의 폭 (넘으면 다음 줄로)
+const LOG_TEXT_W: float = 344.0
 const DAY_START: int = 360
 const DAY_END: int = 1080
 ## 도구 바: Tabler 아이콘 이름 → 도트 아이콘 (assets/pixel/icons, R-11)
@@ -1271,10 +1273,11 @@ func _log_popup(box: VBoxContainer) -> void:
 	popup_title(box, "오늘의 기록 (%d일)" % _t.day)
 	var scroll := ScrollContainer.new()
 	scroll.name = "LogScroll"
-	scroll.custom_minimum_size = Vector2(360, mini(18 * maxi(scene.event_lines.size(), 1), 300))
-	scroll.set_meta("full_height", scroll.custom_minimum_size.y)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tall: float = 0.0
 	scroll.add_child(list)
 	if scene.event_lines.is_empty():
 		var empty := Label.new()
@@ -1284,7 +1287,12 @@ func _log_popup(box: VBoxContainer) -> void:
 		var label := Label.new()
 		label.text = line
 		label.add_theme_font_size_override("font_size", 13)
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = LOG_TEXT_W
 		list.add_child(label)
+		tall += label.get_theme_font("font").get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, LOG_TEXT_W, 13).y + 4.0
+	scroll.custom_minimum_size = Vector2(LOG_TEXT_W + 16.0, clampf(tall, 24.0, 300.0))
+	scroll.set_meta("full_height", scroll.custom_minimum_size.y)
 
 
 func _calendar_popup(box: VBoxContainer) -> void:

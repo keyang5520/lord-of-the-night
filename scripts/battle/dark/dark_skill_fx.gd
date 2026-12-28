@@ -388,7 +388,7 @@ func _torch(unit: DarkUnit) -> Vector2:
 func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 	var target: DarkUnit = info.get("target")
 	match kind:
-		"trap":  # 브람: 덫을 던져 놓음
+		"trap":  # 하겐: 덫을 던져 놓음
 			var spot: Vector2 = info.at
 			_new_traps.append({"at": spot, "t": 0.0})
 			_fly("trap_fly", view.chest(unit), func() -> Vector2: return view.foot_at(spot), 0.28, 0.0, 34.0)

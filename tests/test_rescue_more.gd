@@ -1,10 +1,10 @@
 extends SceneTree
-## 동료 구출 (C-259) 브람 · 카스 · 세라 · 엘린: 순서 · 되찾은 스킬 한 번 · 그 밤의 장치 (종 · 날아오는 횃불 · 마른 피) · 끝까지 돌리기.
+## 동료 구출 (C-259) 하겐 · 카스 · 세라 · 엘린: 순서 · 되찾은 스킬 한 번 · 그 밤의 장치 (종 · 날아오는 횃불 · 마른 피) · 끝까지 돌리기.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_rescue_more.gd
 
 const E := BattleUnit.Team.ENEMY
 const SKILL: Dictionary = {"bram": "dh_stroke", "kas": "dh_veil", "sera": "dh_snuff", "elin": "dh_oath"}
-const NAMES: Dictionary = {"bram": "브람", "kas": "카스", "sera": "세라", "elin": "엘린"}
+const NAMES: Dictionary = {"bram": "하겐", "kas": "카스", "sera": "세라", "elin": "엘린"}
 var _failures: int = 0
 
 

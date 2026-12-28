@@ -202,7 +202,7 @@ steps = Array[Dictionary]([{
 "id": "p_pack",
 "night": true,
 "reward": {},
-"reward_text": "브람의 서약 · 한 획",
+"reward_text": "하겐의 서약 · 한 획",
 "ring": "",
 "sebas": "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
 "title": "덫을 놓는 사냥꾼"
@@ -270,13 +270,13 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 5,
 "from": 0,
-"goal": "대장간에 한 명 앉히고 브람의 송곳니 목걸이 만들기",
+"goal": "대장간에 한 명 앉히고 하겐의 송곳니 목걸이 만들기",
 "id": "p_necklace",
 "night": false,
 "reward": {
 "grain": 5
 },
-"reward_text": "브람 전용 아이템 · 곡식 5",
+"reward_text": "하겐 전용 아이템 · 곡식 5",
 "ring": "",
 "sebas": "대장간에 사람부터 하나 앉히시지요. 망치는 혼자 움직이지 않습니다. 만들면 사냥꾼이 바로 목에 겁니다.",
 "title": "송곳니 목걸이"

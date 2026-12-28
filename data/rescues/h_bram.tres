@@ -6,7 +6,7 @@
 script = ExtResource("1_h4g28")
 id = "h_bram"
 kind = "hunter"
-display_name = "브람"
+display_name = "하겐"
 job = "archer"
 star = 2
 site = "w_t3"
@@ -20,5 +20,5 @@ night_title = "덫을 놓는 사냥꾼"
 night_hint = "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요."
 oath_answer = "다행이오. 사람은 저놈한테 다 졌소."
 wait_line = "숲의 덫이 하나 더 늘었답니다. 사냥꾼은 아직 거기 있고요."
-dawn_lines = "브람: 문밖이 편하오. 숲이 보이니까."
+dawn_lines = "하겐: 문밖이 편하오. 숲이 보이니까."
 trait_id = "h_nimble"

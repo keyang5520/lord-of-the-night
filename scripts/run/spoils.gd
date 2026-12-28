@@ -122,8 +122,8 @@ func edict_battle_values() -> Dictionary:
 	var path: String = RulePath.of(run.territory)
 	if path == "love" and has_edict("benevolent_lord"):  # 자애로운 영주: 자애의 길일 때만
 		values["benevolent_lord"] = edict_value("benevolent_lord")
-	if path == "fear":  # 「공포의 기운」 기본 (C-160): 칙령 없이 약화 3초, 칙령이 있으면 +3초
-		values["dread_aura"] = float(values.get("dread_aura", 0.0)) + run.plan.scale_dread_bonus if values.has("dread_aura") else run.plan.scale_dread_seconds
+	if path == "fear" and values.has("dread_aura"):  # 「공포의 기운」: 칙령을 걸었을 때만 +3초
+		values["dread_aura"] = float(values.dread_aura) + run.plan.scale_dread_bonus
 	elif path == "love" and (not run.prayer_spent or values.has("benevolent_lord")):  # 「영지의 기도」 (C-160): 밤에 한 번 (자애로운 영주면 전투마다) 영주 HP 30%↓ 보호막
 		values["land_prayer"] = run.plan.scale_prayer_shield
 	for tag: String in EdictSet.BONUS:

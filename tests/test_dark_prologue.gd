@@ -1,5 +1,5 @@
 extends SceneTree
-## 서장 전투 4를 새 전투로 (C-203 6-1): 무대 · 배율이 실리는지 · 영주 혼자인 전투도 적이 덤비는지 · 동료 HP 바닥 · 브람 구출 시작 ·
+## 서장 전투 4를 새 전투로 (C-203 6-1): 무대 · 배율이 실리는지 · 영주 혼자인 전투도 적이 덤비는지 · 동료 HP 바닥 · 하겐 구출 시작 ·
 ## 지닌 피 3 · 「낚아채기만」 100판 100% (확정 파일의 확인 기준). 숫자 표도 같이 찍음.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_prologue.gd  (-- runs=20 으로 줄일 수 있음)
 
@@ -8,7 +8,7 @@ var RUNS: int = 100
 var _failures: int = 0
 ## [자리, 이름, 가르치는 것]
 const BATTLES: Array = [["w_t1", "1 굶주린 늑대 2", "낚아채기 · 재사용 1.5초 · 피가 참"], ["w_t2", "2 늑대 우두머리", "불빛 안은 드러나 맞음 → 나올 때를 기다림"],
-	["w_t4", "3 몰린 사냥꾼 (늑대 3 · + 브람)", "동료는 알아서 싸움 · 속삭임 · 박쥐 장막"], ["w_t5", "4 잿빛 송곳니 (+ 브람)", "달빛과 구름 그림자 · 덫"]]
+	["w_t4", "3 몰린 사냥꾼 (늑대 3 · + 하겐)", "동료는 알아서 싸움 · 속삭임 · 박쥐 장막"], ["w_t5", "4 잿빛 송곳니 (+ 하겐)", "달빛과 구름 그림자 · 덫"]]
 
 
 func _init() -> void:
@@ -91,19 +91,19 @@ func _init() -> void:
 				spam.snatch(spam.stage_units[0])
 		spam_wins += 1 if spam.get_result() == BattleOutcome.Result.VICTORY else 0
 	_check(spam_wins == 20, "불빛을 가리지 않고 낚아채기만 눌러도 이김 (서장은 지는 일 없음, %d / 20판)" % spam_wins)
-	print("[몰린 사냥꾼: 브람 (손님) · HP 바닥]")
+	print("[몰린 사냥꾼: 하겐 (손님) · HP 바닥]")
 	var enc3: EncounterData = _encounter(_prologue_run(), 2)
 	var rescue := DarkBattleLogic.from_encounter(enc3, null)
 	var bram: DarkUnit = null
 	for u in rescue.stage_units:
 		if u.is_ally():
 			bram = u
-	_check(bram != null and bram.data.id == RunState.GUEST_ID and rescue.cornered == bram and bram.hp == bram.data.max_hp - roundi(bram.data.max_hp * rules.prologue_bram_bite), "브람이 손님 아군으로 · 한 입 물린 HP 70%로 시작")
+	_check(bram != null and bram.data.id == RunState.GUEST_ID and rescue.cornered == bram and bram.hp == bram.data.max_hp - roundi(bram.data.max_hp * rules.prologue_bram_bite), "하겐이 손님 아군으로 · 한 입 물린 HP 70%로 시작")
 	rescue.start()
-	_check(bram.pos.distance_to(rescue.fires[0].pos) < float(rescue.fires[0].radius), "브람은 불 곁에 몰린 채 시작")
+	_check(bram.pos.distance_to(rescue.fires[0].pos) < float(rescue.fires[0].radius), "하겐은 불 곁에 몰린 채 시작")
 	rescue.damage(bram, 99999, null, {})
 	_check(bram.hp == 1 and bram.on_stage() and not rescue.lord_hunted(), "서장: 동료 HP는 1 아래로 안 내려감 (쓰러지지 않음)")
-	_check(bram.talent == "trap", "브람의 재주 = 덫 놓기")
+	_check(bram.talent == "trap", "하겐의 재주 = 덫 놓기")
 	print("[「낚아채기만」 %d판 (목표 100%%)]" % RUNS)
 	print("  전투                                  무대          적                         승률   한 판    끝 영주 HP  가르치는 것")
 	for i in BATTLES.size():
@@ -147,7 +147,7 @@ func _prologue_run() -> RunState:
 	return run
 
 
-## 서장 전투 i (0 ~ 3)의 전투 데이터: 지도의 서장 핀 그대로 (적 · 레벨) + 새 전투 무대 · 배율. 3 = 손님 브람, 4 = 동행 브람
+## 서장 전투 i (0 ~ 3)의 전투 데이터: 지도의 서장 핀 그대로 (적 · 레벨) + 새 전투 무대 · 배율. 3 = 손님 하겐, 4 = 동행 하겐
 func _encounter(run: RunState, i: int) -> EncounterData:
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
 	var rules: DarkRules = DarkBattleLogic.load_rules()

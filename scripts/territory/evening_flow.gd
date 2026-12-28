@@ -36,6 +36,9 @@ static func _ask_depart(scene: TerritoryScene) -> void:
 		return
 	scene.ask_at = int(scene.terr.minute) + scene.terr.rules.depart_ask_minutes
 	scene.hud.close_popup()
+	if TownWindows.open_study(scene):  # 감찰 전날 해 질 녘: 식탁 연습
+		scene.ask_at = int(scene.terr.minute)
+		return
 	if LieUi.ask_alibi(scene, func() -> void: PortalSide.portal_go(scene)):  # 1일 저녁: [출발한다] 자리에서 핑계를 고름
 		return
 	if _ask_cook(scene):
@@ -174,7 +177,7 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 
 ## 4일 새벽 「남작의 사자」 (C-136): 새벽 소식 · 면접 · 알현 창이 다 닫힌 뒤 한 번. 세바스 대화창 (이름 줄 [사자])
 static func check_baron_envoy(scene: TerritoryScene) -> void:
-	if scene.terr.day != scene.terr.rules.audit_envoy_day or scene.terr.audit.envoy_choice != "" or scene.day_done or scene.leaving:
+	if TerritoryRules.act_off("envoy") or scene.terr.day != scene.terr.rules.audit_envoy_day or scene.terr.audit.envoy_choice != "" or scene.day_done or scene.leaving:
 		return
 	if not scene.calm():  # 안내 고리 · 영주 메뉴를 보는 중엔 기다림 (C-231)
 		return

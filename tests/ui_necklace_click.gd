@@ -1,5 +1,5 @@
 extends "res://tests/ui_new_story_click.gd"
-## 송곳니 목걸이를 만들면 브람의 상태창이 「전용」 칸으로 열리는지 (C-264). 3일 낮, 대장간이 선 뒤부터.
+## 송곳니 목걸이를 만들면 하겐의 상태창이 「전용」 칸으로 열리는지 (C-264). 3일 낮, 대장간이 선 뒤부터.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_necklace_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
@@ -39,7 +39,7 @@ func _run() -> void:
 	await _frames_n(5)
 	var t: TerritoryLogic = scene.terr
 	print("[3일 낮: 송곳니 목걸이]")
-	var bram: String = gs.run.add_hunter(RescueLog.rescue_data("h_bram").join_star, RescueLog.rescue_data("h_bram").job, "브람", "h_bram")
+	var bram: String = gs.run.add_hunter(RescueLog.rescue_data("h_bram").join_star, RescueLog.rescue_data("h_bram").job, "하겐", "h_bram")
 	gs.run.gear_rack.exclusives["h_bram"] = "core"
 	scene._opening_said = "p_necklace"
 	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 1, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
@@ -97,7 +97,7 @@ func _run() -> void:
 	await _snap("3_necklace")
 	var status: StatusScreen = scene.lord_menu.status
 	var own: Button = status.slot_buttons["armor"]
-	_check(gs.run.gear_rack.exclusive_of(bram) != null and status.is_visible_in_tree() and status.unit_id == bram and own.text == "송곳니 목걸이" and own.icon != null, "만들면 브람의 상태창이 열리고 「전용」 칸에 목걸이 (%s)" % own.text)
+	_check(gs.run.gear_rack.exclusive_of(bram) != null and status.is_visible_in_tree() and status.unit_id == bram and own.text == "송곳니 목걸이" and own.icon != null, "만들면 하겐의 상태창이 열리고 「전용」 칸에 목걸이 (%s)" % own.text)
 	await create_timer(2.0).timeout
 	_check(status.is_visible_in_tree() and not gs.guide_busy() and not gs.run.opening.is_done("p_necklace"), "보는 동안엔 다음 안내가 안 끼어듦")
 	scene.lord_menu.close()

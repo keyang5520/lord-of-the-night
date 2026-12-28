@@ -6,7 +6,7 @@
 [resource]
 script = ExtResource("1_u")
 id = "test_bram"
-display_name = "브람"
+display_name = "하겐"
 job = "archer"
 talent = "trap"
 basic_attack = ExtResource("a0")

@@ -1374,7 +1374,7 @@ func _quest_pairs(id: String, text: String) -> Dictionary:
 	return d
 
 
-## 서장 퀘스트 단계표 (C-139 · C-228): prologue.csv · prologue_oath.csv → data/story/*.tres. reward = "wood:5;gold:10" (xp_bram = 브람 경험치)
+## 서장 퀘스트 단계표 (C-139 · C-228): prologue.csv · prologue_oath.csv → data/story/*.tres. reward = "wood:5;gold:10" (xp_bram = 하겐 경험치)
 func _make_opening(rows: Array[Dictionary], path: String, chapters: PackedStringArray) -> void:
 	var table := OpeningTable.new()
 	var seen: Dictionary = {}

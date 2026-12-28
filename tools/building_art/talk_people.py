@@ -1,4 +1,4 @@
-"""대화창 초상 (영지민 도트 느낌, 56×60칸 → 336×360): 미라벨 8 · 세바스 6 표정 + 오토 · 루카 · 브람 · 상점 상인 3 · 어둠의 상인 2.
+"""대화창 초상 (영지민 도트 느낌, 56×60칸 → 336×360): 미라벨 8 · 세바스 6 표정 + 오토 · 루카 · 하겐 · 상점 상인 3 · 어둠의 상인 2.
 표정 id → 파일 표는 data/ui/portraits.json.
 python tools/building_art/talk_people.py assets/portraits"""
 import sys, os
@@ -245,7 +245,7 @@ def luka():
     f = poly((41, 52), (43, 44), (47, 38), (48, 44), (45, 50), (42, 53)); p.part(f, ('ffffff', 'eceaf4', 'b8b2c8'), hi={(44, y) for y in range(44, 50)})
     return p.im
 
-# 브람 대화창 초상은 카드 초상과 같은 그림 (C-232): art/source/town_companions/draw_portraits.py의 h_bram → assets/portraits/bram.png
+# 하겐 대화창 초상은 카드 초상과 같은 그림 (C-232): art/source/town_companions/draw_portraits.py의 h_bram → assets/portraits/bram.png
 
 WINE = ('d0608a', '94305c', '5e1c44')
 MUST = ('ffd98a', 'd6943a', '96582c')

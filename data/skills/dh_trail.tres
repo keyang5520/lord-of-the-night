@@ -7,7 +7,7 @@
 script = ExtResource("2_63fee")
 id = "dh_trail"
 display_name = "붉은 자국"
-description = "송곳니 · 지닌 피 2. 8초 동안 한 획이 지난 선과 낚아챈 자리에 폭 60의 어둠이 4초 남음 (이름 임시)"
+description = "송곳니 · 지닌 피 2. 8초 동안 한 획이 지난 선과 낚아챈 자리에 폭 60의 어둠이 4초 남음"
 owner = "lord"
 weight = 0
 cost_type = 2

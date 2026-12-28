@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_eetlf")
 id = "pro_stroke"
-display_name = "브람의 야영 불 (서약 뒤 싸움)"
+display_name = "하겐의 야영 불 (서약 뒤 싸움)"
 region = "prologue"
 site = "prologue"
 pin_kinds = PackedStringArray()

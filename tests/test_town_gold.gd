@@ -597,7 +597,7 @@ func _test_gate() -> void:
 	t.day = 2
 	list = t.gate.open_today()
 	var volk: int = list.find_custom(func(x: Dictionary) -> bool: return x.kind == "companion")
-	_check(list.size() == 1 and volk >= 0 and list[volk].unit == "blacksmith" and not list.any(func(x: Dictionary) -> bool: return x.kind == "hunter"), "2일 아침: 볼크 (첫 동료 두 장은 없음 — 첫 동료는 서장 브람, C-139)")
+	_check(list.size() == 1 and volk >= 0 and list[volk].unit == "blacksmith" and not list.any(func(x: Dictionary) -> bool: return x.kind == "hunter"), "2일 아침: 볼크 (첫 동료 두 장은 없음 — 첫 동료는 서장 하겐, C-139)")
 	_check(t.gate.companion_due("cook") == false, "마르타는 3일 · 식당이 있어야 옴")
 	# 저장: 남은 지원자 (영지민 사전은 int로)
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))

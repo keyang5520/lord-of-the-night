@@ -1,16 +1,16 @@
 extends SceneTree
-## 동료 재주 이펙트 (C-227 ②): 브람 · 브란 · 세라 · 카스 · 엘린의 재주와 갈래를 실제 전투 화면에서 하나씩 써 봄 — 그림이 뜨고, 끝나면 남지 않는지
+## 동료 재주 이펙트 (C-227 ②): 하겐 · 브란 · 세라 · 카스 · 엘린의 재주와 갈래를 실제 전투 화면에서 하나씩 써 봄 — 그림이 뜨고, 끝나면 남지 않는지
 ## 실행: Godot --headless --path . --script res://tests/ui_party_fx.gd
 ## 화면도 찍기: --headless 없이, 끝에 `-- shot=<폴더 전체 경로> [only=trap_a,grab]` → 재주마다 네 순간을 이어 붙인 PNG
 
 const BATTLE: String = "res://scenes/battle/dark_battle.tscn"
 ## 재주 → [동료, 갈래, 떠야 하는 그림, 찍을 순간 (초)]
 const CASES: Dictionary = {
-	"arrow": ["브람", "", ["pierce"], [0.03, 0.08, 0.16, 0.3]],
-	"trap": ["브람", "", ["trap_set"], [0.15, 0.4, 0.6, 1.2]],
-	"snap": ["브람", "", ["maw"], [0.1, 0.29, 0.6, 1.3]],
-	"snap_a": ["브람", "a", ["trap_snap", "trap_wolf"], [0.06, 0.2, 0.35, 0.6]],
-	"snap_b": ["브람", "b", ["maw", "trap_blast"], [0.1, 0.32, 0.5, 0.9]],
+	"arrow": ["하겐", "", ["pierce"], [0.03, 0.08, 0.16, 0.3]],
+	"trap": ["하겐", "", ["trap_set"], [0.15, 0.4, 0.6, 1.2]],
+	"snap": ["하겐", "", ["maw"], [0.1, 0.29, 0.6, 1.3]],
+	"snap_a": ["하겐", "a", ["trap_snap", "trap_wolf"], [0.06, 0.2, 0.35, 0.6]],
+	"snap_b": ["하겐", "b", ["maw", "trap_blast"], [0.1, 0.32, 0.5, 0.9]],
 	"pull": ["브란", "", ["aegis_back", "aegis"], [0.12, 0.3, 0.7, 1.05]],
 	"torch": ["세라", "", ["gather", "gale"], [0.05, 0.12, 0.3, 0.8]],
 	"torch_b": ["세라", "b", ["gale", "expose"], [0.12, 0.3, 0.6, 0.9]],

@@ -6,7 +6,7 @@ func _go() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.opening.skip()
-	gs.run.add_hunter(2, "archer", "브람", "h_bram")
+	gs.run.add_hunter(2, "archer", "하겐", "h_bram")
 	gs.run.add_hunter(1, "warrior", "브란", "h_brann")
 	gs.run.levels["lord"] = 6
 	for day in 13:

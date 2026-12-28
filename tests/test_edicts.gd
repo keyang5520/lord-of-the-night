@@ -151,7 +151,7 @@ func _test_all_effects() -> void:
 			seen[id] = true
 	var dawn: Callable = func() -> void: t._edicts_new_day([] as Array[String])
 	var attack: Callable = func(lord: bool) -> int:
-		var data: UnitData = _data("미라벨" if lord else "브람", 100, 100, {"is_lord": lord})
+		var data: UnitData = _data("미라벨" if lord else "하겐", 100, 100, {"is_lord": lord})
 		run._apply_edict_stats(data)
 		return data.attack
 	var plain: NightMapLogic = run.make_night_map()
@@ -292,7 +292,7 @@ func _fight(edicts: Dictionary, foe_hp: PackedInt32Array) -> DarkBattleLogic:
 	d.enemy_hp_mult = 1.0
 	d.unnoticed_seconds = 999.0
 	var enc := EncounterData.new()
-	enc.party.assign([_data("영주", 150, 20, {"is_lord": true, "gear_options": []}), _data("브람", 100, 10)])
+	enc.party.assign([_data("영주", 150, 20, {"is_lord": true, "gear_options": []}), _data("하겐", 100, 10)])
 	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper|dh_bless"])
 	for i in foe_hp.size():
 		enc.enemies.append(_data("도적%d" % i, foe_hp[i], 10))

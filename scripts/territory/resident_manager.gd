@@ -23,7 +23,7 @@ const COLUMNS: Array = [
 	["mood", "기분", 54.0, true],
 	["fatigue", "피로", 54.0, true],
 	["hunger", "배고픔", 54.0, true],
-	["home", "집", 52.0, true],
+	["home", "집", 76.0, true],
 	["go", "", 30.0, false],
 ]
 const GAP: int = 4

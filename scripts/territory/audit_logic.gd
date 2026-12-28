@@ -364,42 +364,32 @@ func place_name() -> String:
 	return name if name != "" else "잿불령"
 
 
-## [에버른 가 공부]를 못 하는 이유 ("" = 됨): 3~6일 · 하루 한 번 · 다 외움
+## [식탁 연습] (에버른 가 공부)을 못 하는 이유 ("" = 됨): 감찰 전날 한 번
 func study_block(day: int) -> String:
-	if studied.size() >= STUDY_ORDER.size():
-		return "다 외움"
-	if day < 3 or day > _rules().audit_day - 1:
-		return "3~6일에만"
-	if study_day == day:
-		return "오늘은 공부함 (내일 다시)"
-	return ""
+	if study_day >= 0:
+		return "연습을 마침"
+	return "" if day == _rules().audit_day - 1 else "감찰 전날에"
 
 
-## 오늘 공부할 장 (아직 안 외운 것 중 첫째)
-func study_card() -> String:
-	for key: String in STUDY_ORDER:
-		if not studied.has(key):
-			return key
-	return ""
-
-
-## 공부 답: 맞히면 외움 ✓. 대사 목록 (틀린 줄 · 맞힌 줄 · 다 외웠을 때 세바스)
-func study(card: String, answer: String, day: int) -> Array[String]:
-	var lines: Array[String] = []
-	if not STUDY.has(card) or study_block(day) != "":
-		return lines
-	study_day = day
+## 연습 답 하나: 맞히면 외움 (7일 신분 확인에서 저절로 맞음). 대사 한 줄
+func study(card: String, answer: String) -> String:
+	if not STUDY.has(card) or studied.has(card):
+		return ""
 	var s: Dictionary = STUDY[card]
-	if answer == String(s.answer):
-		studied.append(card)
-		lines.append("%s — 외움 ✓ (%d/3)" % [String(s.title), studied.size()])
-		lines.append(String(s.right))
-		if studied.size() >= STUDY_ORDER.size():
-			lines.append("세바스: 「이제 아가씨보다 에버른 가를 잘 아는 사람은 죽은 사람들뿐입니다.」")
-	else:
-		lines.append(String(s.wrong))
-		lines.append("(내일 다시 — %s)" % String(s.title))
-	return lines
+	if answer != String(s.answer):
+		return String(s.wrong)
+	studied.append(card)
+	return String(s.right)
+
+
+## 세 문제를 다 묻고 난 뒤: 연습한 만큼 의심이 덜함. 결과 한 줄
+func finish_study(day: int) -> String:
+	if study_block(day) != "":
+		return ""
+	study_day = day
+	var before: int = _terr().suspicion
+	_terr().secret.add(-_rules().audit_study_cut, "식탁 연습")
+	return "식탁 연습: 셋 가운데 %d개를 외웠습니다. (의심 %+d)" % [studied.size(), _terr().suspicion - before]
 
 
 ## 7일 신분 확인 (장부 단계 끝, 점수 없음): 셋 중 무작위 하나 (result.identity에 저장)

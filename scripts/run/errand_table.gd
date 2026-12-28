@@ -6,5 +6,7 @@ extends Resource
 ## fx: drop 적 하나가 빠지는 자리 (선발대 vanguard) / soft 자리 (선발대 vanguard · 결전 finale_0 ~ 2) · soft_hp 배율 (그 전투 적 HP) / suspicion / gold · plank · grain … / satiety · fatigue (모두) / finale 적이 하나 빠지는 결전 판 (0부터) / flag 남작군 깃발 (−1 = 그 새벽 멈춤, 1 = 한 칸 더) / hunted 끌려가는 피난민
 
 @export var rows: Array[Dictionary] = []
+## 쉬는 심부름의 id: 문 앞에 사람이 오는 날 (5 · 8 · 9 · 10일)과 식탁 연습을 하는 6일. 하루에 고르는 일은 하나
+@export var off: PackedStringArray = PackedStringArray(["d5", "d6", "d8", "d9", "d10"])
 ## 이야기의 날 → 전날 할 일 상자 맨 아래 한 줄
 @export var tomorrow: Dictionary = {}

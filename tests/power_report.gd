@@ -3,7 +3,7 @@ extends SceneTree
 ## 영주의 손 = 「조심스러운 손」이 3초에 한 번 (-- hand=0.3처럼 바꿈). 파티 = 이름 있는 동료, 챙긴 피 5.
 ## 실행: Godot --headless --path . --script res://tests/power_report.gd -- runs=10 shard=0 of=4 (넷으로 나눠 동시에)
 ##   oath=1   새 이야기 규칙 (영주가 무대에 보이고 가까우면 맞음, C-306) · hidden=1  그 규칙만 끔 (견주기)
-##   early=1  성에서 1 ~ 7칸의 무리를 빠짐없이, 그때 있을 파티 (1 ~ 4칸 = 2레벨 영주 + 1레벨 브람 · 5 ~ 7칸 = 동료 둘 · 셋)로
+##   early=1  성에서 1 ~ 7칸의 무리를 빠짐없이, 그때 있을 파티 (1 ~ 4칸 = 2레벨 영주 + 1레벨 하겐 · 5 ~ 7칸 = 동료 둘 · 셋)로
 ## 마지막 줄 = 해골 단계마다 조건 수 · 실제 승률 평균 · 기준에 든 조건 수
 
 const COMPANIONS: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
@@ -111,7 +111,7 @@ func _row(map: NightMapData, pin: Dictionary, realm: String, level: int, count: 
 			"☠%d" % night.fight.danger(pin), roundi(BattlePower.rules().win_chance(ratio) * 100.0), roundi(100.0 * wins / _args.runs)])
 
 
-## 영주 + 1막 동료 count명이 level 레벨인 런 (mate_level = 동료만 다른 레벨. 갓 구한 브람은 1레벨)
+## 영주 + 1막 동료 count명이 level 레벨인 런 (mate_level = 동료만 다른 레벨. 갓 구한 하겐은 1레벨)
 func _party_run(seed_value: int, level: int, count: int, mate_level: int = 0) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = seed_value

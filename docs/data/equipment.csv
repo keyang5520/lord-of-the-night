@@ -14,23 +14,13 @@ dwarf_leather,드워프 사슬 조끼,armor,light,3,common,0,50,3,,smithy,130,st
 iron_plate,철 판갑,armor,heavy,1,common,0,10,2,,smithy,30,steel:2,영주·전사·버서커
 steel_plate,강철 판갑,armor,heavy,2,common,0,20,4,,smithy,70,steel:5,영주·전사·버서커
 dwarf_plate,드워프강 판갑,armor,heavy,3,common,0,35,6,,smithy,130,steel:6|powder:1,영주·전사·버서커
-old_rosary,낡은 묵주,accessory,,0,common,0,0,0,holy_damage_cut_20,chest,,,영주가 쥐면 따끔함
-wolf_tooth,늑대 이빨 목걸이,accessory,,0,common,0,0,0,bleed_target_damage_10,chest,,,
-thief_gloves,도적의 장갑,accessory,,0,common,0,0,0,loot_gold_10,chest,,,
-bat_brooch,박쥐 날개 브로치,accessory,,0,uncommon,0,0,0,card_cd_10,chest,,,
-tax_abacus,세무관의 주판,accessory,,0,uncommon,0,0,0,loan_interest_2,chest,,,버퍼 전용
-empty_vial,사제의 성수병 (빈 병),accessory,,0,uncommon,0,0,0,bleed_minus_5s,chest,,,
-skull_ring,해골 반지,accessory,,0,uncommon,0,0,0,survive_once,chest,,,전투당 1번
-powder_scarf,화약 냄새 스카프,accessory,,0,rare,0,0,0,fire_damage_cut_30,chest,,,
-gold_tooth,금니,accessory,,0,rare,0,0,0,counter_damage_30,boss,,,바르그 보상 후보
-blood_ring,피 맺힌 반지,accessory,,0,rare,0,0,0,drain_plus_15,chest,,,
+wolf_tooth,늑대 이빨 목걸이,accessory,,0,common,0,0,0,held_bite_25,chest,,,묶이거나 굳은 적에게 피해 +25%
+bat_brooch,박쥐 날개 브로치,accessory,,0,uncommon,0,0,0,card_cd_10,chest,,,영주가 끼면 스킬 재사용 −10%
+skull_ring,해골 반지,accessory,,0,uncommon,0,0,0,survive_once,chest,,,전투마다 한 번 HP 1로 버팀
+blood_ring,피 맺힌 반지,accessory,,0,rare,0,0,0,start_blood_2,chest,,,전투를 지닌 피 +2로 시작
 ashen_fang_tooth,잿빛 송곳니의 이빨,accessory,,0,unique,0,0,0,basic_attack_bleed_50,boss,,,잿빛 송곳니 보상
-bron_seal,강철수염의 인장,accessory,,0,unique,0,0,0,battle_start_def_5_no_counter,boss,,,브론 보상
-fang_necklace,늑대 송곳니 목걸이,accessory,,0,uncommon,0,0,0,kill_haste,chest,0,,처치하면 다음 행동이 0.5초 빨라짐 (C-056)
-broken_vial,깨진 성수병,accessory,,0,uncommon,0,0,0,silver_damage_cut_30,chest,0,,받는 은 피해 −30% (C-056)
-powder_pouch,화약 주머니,accessory,,0,rare,0,0,0,basic_boom_5,chest,0,,기본 공격 5번마다 적 전체 화염 배율 0.5 (C-056)
-dwarf_earplug,드워프 귀마개,accessory,,0,rare,0,0,0,stun_immune,chest,0,,기절 면역 (C-056)
-bloody_ribbon,피 묻은 리본,accessory,,0,uncommon,0,0,0,fallen_lord_heal_20,chest,0,,끼운 동료가 쓰러지면 영주 HP 20% 회복 (C-056)
+fang_necklace,늑대 송곳니 목걸이,accessory,,0,uncommon,0,0,0,kill_haste,chest,0,,쓰러뜨리면 바로 다시 침 (영주는 손이 0.4초 만에)
+broken_vial,깨진 성수병,accessory,,0,uncommon,0,0,0,church_cut_30,chest,0,,교회 · 은 적에게 받는 피해 −30%
+dwarf_earplug,드워프 귀마개,accessory,,0,rare,0,0,0,menace_half,chest,0,,노림에 맞아도 절반만
+bloody_ribbon,피 묻은 리본,accessory,,0,uncommon,0,0,0,fallen_lord_heal_20,chest,0,,끼운 동료가 쓰러지면 영주 HP 20% 회복
 silvermane_fur,은갈기 털,accessory,,0,rare,0,0,0,night_atk_10,boss,0,,공격력 +10% (C-056 · C-118 임시)
-night_cloak,밤 망토,accessory,,0,common,0,0,0,max_hp_15,chest,0,,최대 HP +15% (C-056 임시)
-iron_ring,쇠 반지,accessory,,0,common,0,0,0,def_3,chest,0,,방어력 +3 (C-056 임시)

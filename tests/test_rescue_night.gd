@@ -30,7 +30,7 @@ func _check(cond: bool, label: String) -> void:
 	print("  ok   " if cond else "  FAIL ", label)
 
 
-## day일 밤을 앞둔 새 이야기. 송곳니를 잡았고 브란 · 브람이 있음 (joined = 이미 구한 사람)
+## day일 밤을 앞둔 새 이야기. 송곳니를 잡았고 브란 · 하겐이 있음 (joined = 이미 구한 사람)
 func _run_at(day: int, joined: Array = []) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7

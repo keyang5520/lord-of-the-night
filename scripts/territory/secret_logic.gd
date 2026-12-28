@@ -288,7 +288,7 @@ const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈�
 func shut_in(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var pool: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle" and int(p.work) != 0 and not bool(p.get("down", false)))
-	for i in mini(int(band_effect("shut", 0)) + (1 if scale_stage() <= -2 else 0), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
+	for i in mini(int(band_effect("shut", 0)) + RulePath.shut(t), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
 		var free: Array[Dictionary] = pool.filter(func(q: Dictionary) -> bool: return String(t.by_uid(int(q.work)).get("id", "")) != "canteen")  # 요리사는 맨 나중에 (마을이 굶지 않게)
 		var from: Array[Dictionary] = free if not free.is_empty() else pool
 		var p: Dictionary = from[t.rng.randi_range(0, from.size() - 1)]

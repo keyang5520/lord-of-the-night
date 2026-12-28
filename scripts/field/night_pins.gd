@@ -765,8 +765,8 @@ func _place_clues(events: Array[NightEventData]) -> void:
 				night.pins[at] = pin
 
 
-## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 길목 (서 3칸)이 브람 구출 (낮 준비가 덜 됐어도).
-## 브람을 이미 구한 전 저장 (C-228 ~ C-309)은 길목에 늑대 넷
+## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 길목 (서 3칸)이 하겐 구출 (낮 준비가 덜 됐어도).
+## 하겐을 이미 구한 전 저장 (C-228 ~ C-309)은 길목에 늑대 넷
 func first_night_entries() -> Array:
 	var night: NightMapLogic = _n()
 	var list: Array = night.map.tutorial.get(1, [])
@@ -848,7 +848,7 @@ func _place_side_pins(events: Array[NightEventData]) -> void:
 	for id: String in NightMapLogic.SIDE_MEET:
 		var s: Dictionary = night.side_of(id)
 		var cfg: Dictionary = NightMapLogic.SIDE_MEET[id]
-		if String(s.get("status", "")) != "" or int(s.get("passes", 0)) >= 2 or night.day < int(cfg.day):
+		if TerritoryRules.act_off(id) or String(s.get("status", "")) != "" or int(s.get("passes", 0)) >= 2 or night.day < int(cfg.day):
 			continue
 		if bool(cfg.get("baron", false)) and (night.baron.is_empty() or bool(night.baron.get("gone", false))):
 			continue

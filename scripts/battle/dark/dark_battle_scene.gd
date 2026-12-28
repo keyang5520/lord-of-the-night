@@ -19,7 +19,7 @@ const TEXT_DIM := Color("a79db3")
 const SKILL_X: Array[float] = [247.0, 299.0, 418.0, 470.0, 522.0]
 const SKILL_Y: float = 366.0
 const SKILL_LIFT: float = 5.0
-const FACE_BY_NAME: Dictionary = {"브람": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
+const FACE_BY_NAME: Dictionary = {"하겐": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
 ## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (전투 시간 초, run_to_end와 같음)
 const CALL_LIFT_SECONDS: float = 0.3
 ## 부를 만한 순간의 카드 반짝임: 한 번 깜빡이는 초 · 서서히 켜지고 꺼지는 초
@@ -584,7 +584,7 @@ func _setup_lesson() -> void:
 		_show_skills(battle.dark.prologue_skills_shown[_lesson_no])
 	hold_button.visible = _lesson_no >= 3
 	form_button.visible = _lesson_no >= 4
-	if _oath_story():  # 새 이야기 (C-228): 낀 스킬만 칸이 보임 (브람 전에는 없음), 아이템 · 태도는 2일 밤부터
+	if _oath_story():  # 새 이야기 (C-228): 낀 스킬만 칸이 보임 (하겐 전에는 없음), 아이템 · 태도는 2일 밤부터
 		var _shown: Array = battle.lord_skills.map(func(s: SkillData) -> String: return s.id)
 		item_box.visible = false
 		hold_button.visible = _lesson_no in [4, 6]  # 태도 버튼은 2일 밤 길목부터
@@ -668,7 +668,7 @@ func _skill_of(id: String) -> SkillData:
 
 ## 처음 「한 획」을 배울 때 무대에 보이는 금색 선 [시작, 끝]. 기다리는 중이 아니면 빈 것
 func guide_line() -> PackedVector2Array:
-	if rescue != null and rescue.waiting() and rescue.runner.learning == "dh_stroke":  # 브람의 서약 (C-320)
+	if rescue != null and rescue.waiting() and rescue.runner.learning == "dh_stroke":  # 하겐의 서약 (C-320)
 		return battle.best_stroke()
 	return PackedVector2Array()
 
@@ -1278,10 +1278,10 @@ func _use_true_form() -> void:
 		_say("본모습: " + battle.true_form_block_reason())
 
 
-## 태도 (F1 들어가라 · F2 기다려라). 「기다려라」는 사냥 길드 2레벨부터
+## 태도 (F1 들어가라 · F2 기다려라). 「기다려라」는 길드 2레벨부터
 func _set_hold(on: bool) -> void:
 	if not battle.set_hold(on):
-		_say("「기다려라」는 사냥 길드 2레벨부터")
+		_say("「기다려라」는 길드 2레벨부터")
 
 
 ## 아이템 버튼 (· Q): 대상이 없으면 바로, 적 · 자리 · 동료는 고르기. 동료는 고를 사람이 하나면 바로, 고르는 중에 또 누르면 알아서 (가장 다친 동료)
@@ -1446,7 +1446,7 @@ func _refresh() -> void:
 	auto_button.text = "[자동] 켜짐 (A)" if auto else ("[자동] 잠김" if in_night() and not encounter.auto_ok else "[자동] 꺼짐 (A)")
 	auto_button.tooltip_text = "켜면 영주의 손을 「조심스러운 손」이 대신 써요 (불빛 안은 안 건드림)" + ("\n" + encounter.auto_lock_text if in_night() and not encounter.auto_ok else "")
 	hold_button.text = "태도: 기다려라 (F1 들어가라)" if battle.hold else "태도: 들어가라 (F2 기다려라)"
-	hold_button.tooltip_text = "동료의 태도 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 사냥 길드 2레벨부터)")
+	hold_button.tooltip_text = "동료의 태도 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 길드 2레벨부터)")
 	if _lesson_no == 0 and opening == null:  # 제압할 수 있는 적이 있는 전투에서만 (C-223)
 		subdue_button.visible = _has_subduable()
 	subdue_button.text = "제압: 켬" if battle.subdue_mode else "제압: 끔"
@@ -1524,7 +1524,7 @@ func _ally_tip_text(unit: DarkUnit) -> String:
 		if unit.data.gear_options.has(item_id):
 			lines.append("%s — %s" % [ExclusiveData.of(item_id).display_name, ExclusiveData.of(item_id).effect])
 	if unit.hp <= 0:
-		lines.append("쓰러졌어요. 전투가 끝나면 병원으로 가요")
+		lines.append("쓰러졌어요. 싸움이 끝나면 영지에서 치료해요")
 	elif unit.talent != "":
 		lines.append("재주는 스스로 써요 · " + ("지금 쓸 수 있음" if unit.talent_cd <= 0.0 else "%d초 뒤" % ceili(unit.talent_cd)))
 	if is_ally_aim():
@@ -1795,7 +1795,7 @@ func _play_blood() -> void:
 	shown.finished.connect(shown.queue_free)
 
 
-## 이긴 뒤에 나누는 말: 몰린 사냥꾼 (브람 = 첫 목격자, 6-1) · 새 이야기의 잿빛 송곳니 (첫 본모습을 본 뒤, C-267). 대사 임시
+## 이긴 뒤에 나누는 말: 몰린 사냥꾼 (하겐 = 첫 목격자, 6-1) · 새 이야기의 잿빛 송곳니 (첫 본모습을 본 뒤, C-267). 대사 임시
 func _after_lines() -> PackedStringArray:
 	if battle.get_result() != BattleOutcome.Result.VICTORY:
 		return []

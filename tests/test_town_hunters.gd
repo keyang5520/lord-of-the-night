@@ -632,7 +632,7 @@ func _test_town_hunters() -> void:
 	var hid: String = "h%d" % int(p.id)  # int("h1") = 1이라 영지민과 번호가 같은 동료
 	var hk: String = "h:" + hid
 	var pk: String = "p:%d" % int(p.id)
-	var h: Dictionary = {"id": hid, "name": "브람", "job": "archer", "star": 2, "named": "h_bram", "doing": "rest", "duty": "rest", "home": 0, "post": 0}
+	var h: Dictionary = {"id": hid, "name": "하겐", "job": "archer", "star": 2, "named": "h_bram", "doing": "rest", "duty": "rest", "home": 0, "post": 0}
 	t.hunters = [h, {"id": "hx", "name": "누군가", "job": "archer", "star": 1, "named": "", "doing": "rest"}]
 	var lg: Logistics = t.logistics
 	var seen: Dictionary = {}
@@ -750,7 +750,7 @@ func _test_sparring() -> void:
 	var t := _flat()
 	_rich(t)
 	var yard: Dictionary = _put_building(t, "training_yard", Vector2i(8, 8))
-	t.hunters = [{"id": "h1", "name": "브람", "job": "archer", "star": 2, "named": "h_bram", "doing": "train", "duty": "train", "home": 0, "post": 0},
+	t.hunters = [{"id": "h1", "name": "하겐", "job": "archer", "star": 2, "named": "h_bram", "doing": "train", "duty": "train", "home": 0, "post": 0},
 		{"id": "h2", "name": "브란", "job": "warrior", "star": 1, "named": "h_brann", "doing": "train", "duty": "train", "home": 0, "post": 0}]
 	var lg: Logistics = t.logistics
 	lg._sync_agents()
@@ -773,7 +773,7 @@ func _test_companion_portraits() -> void:
 	var mixed: Texture2D = PortraitArt.hunter("h3", "", "archer")
 	_check(Vector2i(odo.get_size()) == Vector2i(24, 24) and Vector2i(mixed.get_size()) == Vector2i(24, 24) and PortraitArt.filter_for(mixed) == CanvasItem.TEXTURE_FILTER_NEAREST,
 		"그림 없는 이름 있는 동료 · 무작위 동료는 조합 얼굴 24×24 (도트는 또렷하게)")
-	var one: Control = CardTile.create().setup({"id": "a", "star": 2, "name": "브람", "chips": [{"text": "회복 빠름", "color": Color.GRAY}], "art": PortraitArt.hunter("h1", "h_bram", "archer")})
+	var one: Control = CardTile.create().setup({"id": "a", "star": 2, "name": "하겐", "chips": [{"text": "회복 빠름", "color": Color.GRAY}], "art": PortraitArt.hunter("h1", "h_bram", "archer")})
 	var two: Control = CardTile.create().setup({"id": "b", "star": 2, "name": "누구", "chips": [{"text": "가", "color": Color.GRAY}, {"text": "나", "color": Color.GRAY}]})
 	var c1: HFlowContainer = one.find_child("Chips", true, false)
 	var c2: HFlowContainer = two.find_child("Chips", true, false)

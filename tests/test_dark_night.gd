@@ -176,10 +176,10 @@ func _test_carry() -> void:
 
 func _test_instant() -> void:
 	var run: RunState = _new_run()
-	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	var bram: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	var brann: String = run.add_hunter(1, "warrior", "브란", "h_brann")
 	run.sync_party()
-	_check(Units.of(bram).talent == "trap" and Units.of(brann).talent == "pull", "동료 재주: 브람 = 덫 놓기 · 브란 = 끌어내기 (이름 있는 동료 표)")
+	_check(Units.of(bram).talent == "trap" and Units.of(brann).talent == "pull", "동료 재주: 하겐 = 덫 놓기 · 브란 = 끌어내기 (이름 있는 동료 표)")
 	var sera: String = run.add_hunter(2, "archer", "세라", "h_sera")
 	_check(Units.of(sera).talent == "torch_shot", "세라 = 횃불 쏘기 (같은 궁수여도 이름으로)")
 	run.carried_blood = 5
@@ -237,7 +237,7 @@ func _test_instant() -> void:
 
 func _test_rout_retreat() -> void:
 	var run: RunState = _new_run()
-	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	var bram: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	run.sync_party()
 	run.carried_blood = 4
 	run.carried_tonight = true
@@ -294,7 +294,7 @@ func _test_rout_retreat() -> void:
 	_check((run.territory.blood if run.territory != null else run.blood) <= before + 5 + 1, "잃은 지닌 피는 창고로 안 돌아옴 (들어온 것은 전리품 피뿐)")
 	# 쫓겨 돌아옴: 영주 HP 0
 	var run2: RunState = _new_run()
-	var _bram2: String = run2.add_hunter(2, "archer", "브람", "h_bram")
+	var _bram2: String = run2.add_hunter(2, "archer", "하겐", "h_bram")
 	run2.carried_blood = 4
 	run2.carried_tonight = true
 	var night2: NightMapLogic = _night_with(run2, {"e_t1": _pin("bandit", "e_t1", ["bandit|bandit_archer"])})
@@ -331,12 +331,12 @@ func _test_rout_retreat() -> void:
 
 func _test_card_lines() -> void:
 	var run: RunState = _new_run()
-	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
+	var bram: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	run.stories.wins["h_bram"] = 1
 	var rules: TerritoryRules = load("res://data/territory/rules.tres")
 	var effect: Array = CompanionCards.info_hunter(run, rules, bram).effect
 	_check(effect.has("함께 이긴 전투 1") and effect.any(func(l: String) -> bool: return l.begins_with("재주: ") and not l.contains("함께")) and not effect.any(func(l: String) -> bool: return l.begins_with("갈래: ")),
-		"브람: 「재주: …」 · 「함께 이긴 전투 1」이 따로 한 줄 · 갈래가 없으면 그 줄 없음 (%s)" % [effect])
+		"하겐: 「재주: …」 · 「함께 이긴 전투 1」이 따로 한 줄 · 갈래가 없으면 그 줄 없음 (%s)" % [effect])
 	run.hunter(bram).branch = "a"
 	effect = CompanionCards.info_hunter(run, rules, bram).effect
 	_check(effect.has("갈래: 길들인 이빨") and effect.has("함께 이긴 전투 1"), "갈래를 고르면 「갈래: 길들인 이빨」 한 줄 (%s)" % [effect])

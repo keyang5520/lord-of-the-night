@@ -158,9 +158,7 @@ static func _skill_tab(side: Control, id: String, info: Dictionary) -> void:
 			continue
 		add_line(side, line, 13, CozyTheme.INK, "")
 		var help: String = ""
-		if line.begins_with("고유: ") and unit != null and not unit.skills.is_empty():
-			help = unit.skills[0].description
-		elif line.begins_with("재주: ") and unit != null:
+		if line.begins_with("재주: ") and unit != null:
 			help = String(DarkHud.TALENT_HELP.get(unit.talent, ""))
 		if help != "":
 			add_line(side, help, 13, CozyTheme.INK2, "")

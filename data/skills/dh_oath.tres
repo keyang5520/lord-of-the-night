@@ -7,7 +7,7 @@
 script = ExtResource("2_05rsm")
 id = "dh_oath"
 display_name = "서약의 잔"
-description = "군림 · 지닌 피 0. 동료 한 명 (안 고르면 HP가 가장 많은 동료)의 지금 HP 30%를 받아 지닌 피 +3, 피를 준 동료는 6초 동안 공격 +40%. HP 30% 아래인 동료에게는 못 씀 (이름 임시)"
+description = "군림 · 지닌 피 0. 동료 한 명 (안 고르면 HP가 가장 많은 동료)의 지금 HP 30%를 받아 지닌 피 +3, 피를 준 동료는 6초 동안 공격 +40%. HP 30% 아래인 동료에게는 못 씀"
 owner = "lord"
 weight = 0
 cost_type = 2

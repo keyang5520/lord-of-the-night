@@ -375,25 +375,6 @@ func show_cough() -> void:
 		b.name = "Cough_" + String(c[0])
 
 
-## 5일 낮 「피난민 행렬」 (C-137, 중대 사건 틀 · 갈림길): 모두 받음 · 사제만 빼고 · 돌려보냄
-func show_refugees() -> void:
-	var box: VBoxContainer = _box()
-	var r: TerritoryRules = _t.rules
-	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
-	_label(box, "갈림길에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
-	_label(box, scene.the_run.rescue_log.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
-	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d · 저울 +%d)" % [r.refugee_suspicion_all, r.refugee_mood, int(r.refugee_scale.all)]],
-		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d · 저울 +%d)" % [r.refugee_suspicion_some, int(r.refugee_scale.no_priest)]],
-		["away", "돌려보낸다 (마을 기분 −%d · 저울 −%d)" % [r.refugee_mood, -int(r.refugee_scale.away)]]]
-	for c: Array in choices:
-		var b: Button = _button(box, String(c[1]), func() -> void:
-			for line in _t.audit.take_refugees(String(c[0])):
-				_said(line)
-			box.visible = false
-			scene.refresh())
-		b.name = "Refugee_" + String(c[0])
-
-
 # ── ⑳ 제국 감찰 (day-play.md 12장, C-209): 지도 위 연출로 시작해 연출로 끝남 ──
 
 ## 7일 18:00: 오토 도착 → 신분 확인 → 장부 · 마을 → 밤 고르기 → (저녁 식사)

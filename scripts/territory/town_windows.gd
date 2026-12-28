@@ -3,64 +3,24 @@ extends RefCounted
 ## 영지 화면 가운데에 뜨는 창 열기: 서재 · 상점 · 창고 · 금고 · 연구 · 대장간 · 제단 · 일지 · 낮 지도 · 퀘스트
 
 
-## 할 일 상자의 「에버른 가 공부」 줄: 누르면 바로 세바스 대화창으로 공부 시작. 지금 못 하면 까닭을 한 줄로
+## 6일의 「식탁 연습」 줄: 낮에 눌러 미리 할 수도 있음. 지금 못 하면 까닭을 한 줄로
 static func press_study(scene: TerritoryScene) -> void:
-	var why: String = "낮에만" if scene.day_done else scene.terr.audit.study_block(scene.terr.day)
+	var why: String = scene.terr.audit.study_block(scene.terr.day)
 	if why != "":
-		scene.prompt.text = "에버른 가 공부: %s" % why
-		return
-	open_study(scene)
+		scene.prompt.text = "식탁 연습: %s" % why
+	elif not open_study(scene):
+		scene.prompt.text = "하던 이야기부터 마치고 하세요"
 
 
-## 에버른 가 공부 (C-136, 할 일 상자 · 서재 → 세바스 대화창): 안 외운 장 하나를 묻고 보기 셋 → 맞히면 외움 ✓, 틀리면 내일 다시
-static func open_study(scene: TerritoryScene) -> void:
-	var card: String = scene.terr.audit.study_card()
-	if card == "" or scene.terr.audit.study_block(scene.terr.day) != "" or is_instance_valid(scene.talk):
-		return
-	var s: Dictionary = AuditLogic.STUDY[card]
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	scene.add_child(layer)
-	scene.talk = SebasDialog.new()
-	var lines: Array[String] = ["에버른 가 공부입니다, 아가씨. 감찰관은 서류와 다른 말 한마디를 기다립니다. (%s · %d/3)" % [String(s.title), scene.terr.audit.studied.size()], String(s.q)]
-	var choices: Array = []
-	for i in (s.options as Array).size():
-		choices.append({"name": "Study_%d" % i, "text": String(s.options[i]), "main": false})
-	scene.talk.setup(lines, choices)
-	scene.talk.chosen.connect(func(choice: String) -> void:
-		layer.queue_free()
-		scene.talk = null
-		var picked: String = String(s.options[int(choice.get_slice("_", 1))]) if choice.begins_with("Study_") else ""
-		var said: Array[String] = scene.terr.audit.study(card, picked, scene.terr.day)
-		for line in said:
-			scene.add_event(line)
-		scene.refresh()
-		_show_study_result(scene, card, said))
-	layer.add_child(scene.talk)
-
-
-## 공부 답을 고른 바로 뒤: 같은 대화창으로 「정답 · 틀림」 → 그 장의 한마디. 클릭하면 닫힘
-static func _show_study_result(scene: TerritoryScene, card: String, said: Array[String]) -> void:
-	var title: String = String(AuditLogic.STUDY[card].title)
-	var lines: Array[String] = []
-	if scene.terr.audit.studied.has(card):
-		lines.append("{smile} 정답입니다, 아가씨! (%s · 외움 %d/3)" % [title, scene.terr.audit.studied.size()])
-	else:
-		lines.append("{worried} 틀렸습니다, 아가씨. 내일 다시 여쭙겠습니다. (%s)" % title)
-	for line in said:
-		var parts: PackedStringArray = line.split(": 「", true, 1)
-		if parts.size() == 2:  # 「세바스: 「…」」 → 대화창 이름 줄
-			lines.append(("" if parts[0] == "세바스" else "[%s] " % parts[0]) + parts[1].trim_suffix("」"))
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	scene.add_child(layer)
-	scene.talk = SebasDialog.new()
-	scene.talk.setup(lines)
-	scene.talk.chosen.connect(func(_choice: String) -> void:
-		layer.queue_free()
-		scene.talk = null
+## 연습 장면을 엶 (감찰 전날 해 질 녘엔 저절로, EveningFlow). 못 열면 false
+static func open_study(scene: TerritoryScene) -> bool:
+	if scene.terr.audit.study_block(scene.terr.day) != "" or not scene.calm():
+		return false
+	scene.study_maker = AuditScene.new(scene, scene.terr)
+	scene.play_map_scene(scene.study_maker.practice(), func() -> void:
+		scene.study_maker = null
 		scene.refresh())
-	layer.add_child(scene.talk)
+	return true
 
 
 ## 상점 화면 (C-086 5장). 문 닫은 시간엔 한 줄만. tab "sell"이면 팔기 탭으로 (넘친 물건 창에서), "deal"이면 의뢰 탭으로 (할 일 상자에서, C-298)

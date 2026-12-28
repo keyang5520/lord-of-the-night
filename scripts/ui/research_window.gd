@@ -22,8 +22,8 @@ const LANES: Array[Array] = [
 ]
 const LABEL_W: float = 132.0
 const GATE_W: float = 92.0
-const NODE_H: float = 48.0
-const ROW_PITCH: float = 62.0
+const NODE_H: float = 44.0
+const ROW_PITCH: float = 52.0
 const COL_HEAD_H: float = 26.0
 const STEPS: int = 7
 ## 지금 보이는 칸 수 · 갈래마다 줄 수: 2막으로 미룬 칸을 빼고 남은 만큼만 그림
@@ -123,6 +123,9 @@ func _ready() -> void:
 	bottom.add_child(_detail)
 	_layout_tree(box_size.x - 4.0)
 	rebuild()
+	await get_tree().process_frame
+	if node_buttons.has(selected):  # 고른 칸이 아래 갈래 (주거 · 피)면 보이게 굴림
+		scroll.ensure_control_visible(node_buttons[selected])
 
 
 ## 머리 띠: 세바스 · 「지하 연구실 · 연구 나무」 · 영지 시계 멈춤 | 연구대 n레벨 · ✕
@@ -255,7 +258,7 @@ func _rows_of(lane: Array) -> int:
 
 
 func _lane_h(rows: int) -> float:
-	return 84.0 if rows == 1 else 22.0 + rows * ROW_PITCH
+	return 68.0 if rows == 1 else 14.0 + rows * ROW_PITCH
 
 
 ## 칸 왼쪽 x (칸막이 뒤 칸은 칸막이 폭만큼 오른쪽)
@@ -273,7 +276,7 @@ func _node_pos(lane: String, row: int, step: int) -> Vector2:
 	for l: Array in LANES:
 		if l[0] == lane:
 			rows = _rows_of(l)
-	var y: float = ly.x + ((ly.y - NODE_H) / 2.0 if rows == 1 else 12.0 + row * ROW_PITCH)
+	var y: float = ly.x + ((ly.y - NODE_H) / 2.0 if rows == 1 else 11.0 + row * ROW_PITCH)
 	return Vector2(_col_x(step) + (_pitch - _node_w) / 2.0, y)
 
 

@@ -372,8 +372,6 @@ func _process(delta: float) -> void:
 		_run_hours()
 		_first_day_moments()
 		_check_reasons()  # 기침 · 방어 권유 · 유품 (C-138)
-		if not report_box.visible and terr.audit.refugee_due(terr.day) and terr.minute >= terr.rules.wanderers_minute:  # 5일 피난민 행렬 (C-137)
-			first_ui.show_refugees()
 		if not report_box.visible and terr.wages.strike_due():  # 07:00 태업 (C-186)
 			ledger_ui.show_strike()
 		if the_run.manual_bedtime():  # 첫 사냥 전: 18:00 뒤에도 영지 그대로 → 근무가 끝나면 자동으로 잠 (C-039, residents.md 7-2)
@@ -713,6 +711,8 @@ func late_shift_tip() -> String:
 func late_shift_block() -> String:
 	if day_done:
 		return "오늘은 끝났어요"
+	if RulePath.of(terr) == "fear":
+		return "공포의 길: 시키지 않아도 늦게까지 일해요"
 	if not terr.late_shift and not terr.can_late_shift():
 		return "저울 %+d 아래에서 켤 수 있어요" % terr.rules.late_shift_scale
 	return ""
@@ -1475,6 +1475,8 @@ static var ask_depart_on: bool = true
 
 
 ## 서장: 식당은 있는데 요리사 칸이 빈 채 나가려 함 → 한 번 물어 바로 앉힘 (안 앉히면 송곳니 굴이 안 열리고 마을이 굶음). 물었으면 true
+## 식탁 연습 장면을 만든 것 (단계표의 함수가 부르므로 끝날 때까지 들고 있음)
+var study_maker: AuditScene
 var cook_asked: int = 0
 func windows_up() -> bool:
 	return is_instance_valid(vault_screen) or is_instance_valid(quest_screen) or is_instance_valid(storage_screen) or is_instance_valid(journal) or is_instance_valid(quest_reward) or is_instance_valid(research_screen) or is_instance_valid(smithy_screen) or is_instance_valid(map_scene) or is_instance_valid(day_map)
@@ -1977,7 +1979,7 @@ func refresh() -> void:
 		prompt.text = " / ".join(finished)
 		for line in finished:
 			add_event(line)
-	if the_run != null:  # 밤 파티 (C-168): 떠난 동료 지우기 · 서장 끝 브람 · 길드 칸이 늘면 채움 → 알림은 기록으로
+	if the_run != null:  # 밤 파티 (C-168): 떠난 동료 지우기 · 서장 끝 하겐 · 길드 칸이 늘면 채움 → 알림은 기록으로
 		the_run.sync_party()
 		for line: String in the_run.take_party_notes():
 			add_event(line)

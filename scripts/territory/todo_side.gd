@@ -54,8 +54,8 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 			studying = _add_main_line(scene, quests, more, more)
 	if not job.is_empty() and not job_first:
 		TodoCard.errand(scene, more, job)
-	if not studying and not scene.day_done and scene.terr.day >= 3 and scene.terr.day < scene.terr.rules.audit_day and scene.terr.audit.study_card() != "" and scene.terr.audit.study_day != scene.terr.day:  # 에버른 가 공부 (C-136): 메인 줄이 이미 공부면 안 겹치게 · 오늘 한 것은 안 보임 (C-180)
-		todo_row(scene, more, "StudyTodo", "에버른 가 공부", "%d/3" % scene.terr.audit.studied.size(), CozyTheme.GRAPE, (func() -> void: TownWindows.press_study(scene)), "누르면 바로 공부 (하루 한 번)")
+	if not studying and not scene.day_done and scene.terr.audit.study_block(scene.terr.day) == "":  # 감찰 전날: 메인 줄이 이미 연습이면 안 겹치게
+		todo_row(scene, more, "StudyTodo", "식탁 연습", "해 질 녘", CozyTheme.GRAPE, (func() -> void: TownWindows.press_study(scene)), "누르면 지금 합니다. 그냥 두면 해 질 녘에 세바스가 부릅니다")
 	if scene.first_ui != null and not scene.day_done:  # 4~7일 감찰 장부 (day-play.md 12-1)
 		scene.first_ui.add_ledger(more)
 	var wanted: Array[Dictionary] = []
@@ -81,6 +81,8 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 		_todo_note(scene, "TodoHint", hint)
 	scene.todo_box.add_child(more)
 	TodoCard.fold(scene, scene.todo_box, more)
+	if RulePath.line(scene.terr) != "" and not scene.day_done:
+		TodoCard.note(scene.todo_box, "RuleLine", RulePath.line(scene.terr), 13)
 	var ahead: String = SebasErrand.tomorrow(scene.the_run)
 	if ahead != "":
 		TodoCard.note(scene.todo_box, "TomorrowLine", ahead, 13)
@@ -120,10 +122,8 @@ static func _add_main_line(scene: TerritoryScene, quests: QuestLog, box: VBoxCon
 	if sub.is_empty():
 		todo_row(scene, box, "MainQuest", title, "보기 ›", CozyTheme.GRAPE, (func() -> void: TownWindows.open_journal(scene)), tip)
 		return false
-	var study: bool = String(sub.title).begins_with("에버른 가 공부")
+	var study: bool = String(sub.title).begins_with("식탁 연습")
 	var progress: String = quests.sub_progress(String(sub.id))
-	if study and scene.terr.audit.study_day == scene.terr.day:
-		progress += " · 내일"
 	todo_row(scene, box, "MainQuest", String(sub.title), progress.replace(" / ", "/") if progress != "" else "보기 ›", CozyTheme.GRAPE, (func() -> void: TownWindows.press_study(scene)) if study else (func() -> void: TownWindows.open_journal(scene)), tip)
 	return study
 

@@ -106,7 +106,7 @@ func roll_festival(blocked: bool = false) -> bool:
 	if festival_rolled_day == t.day:
 		return false
 	festival_rolled_day = t.day
-	if blocked or t.count_built("plaza") == 0 or t.day == _rules().audit_day or t.day >= _rules().festival_last_day:
+	if TerritoryRules.act_off("festival") or blocked or t.count_built("plaza") == 0 or t.day == _rules().audit_day or t.day >= _rules().festival_last_day:
 		return false
 	return t.rng.randf() < _rules().festival_chance
 
@@ -378,7 +378,7 @@ func tick(lines: Array[String]) -> void:
 		if t.minute == festival_end_minute():
 			lines.append(_disperse())
 	# 고백한 다음 날 07:00: 「같은 방을 쓰고 싶어요」가 먼저 (C-068)
-	if wish.is_empty() and not together_queue.is_empty() and t.minute >= r.together_wish_minute and t.minute < t.work_end():
+	if not TerritoryRules.act_off("wish") and wish.is_empty() and not together_queue.is_empty() and t.minute >= r.together_wish_minute and t.minute < t.work_end():
 		var pair: Array = together_queue.pop_front()
 		var i: int = crush_of(int(pair[0]))
 		if i >= 0 and (crushes[i] as Array).has(int(pair[1])):
@@ -395,7 +395,7 @@ func tick(lines: Array[String]) -> void:
 			t.book.add_log(p, "바람이 이뤄졌다. 영주님께 고마워했다.")
 			lines.append("%s: 고맙습니다, 영주님! (기분 +%d 「바람이 이뤄짐」)" % [p.name, r.wish_mood])
 			wish = {}
-	elif _now() >= next_wish and t.minute >= 60 and t.minute < mini(900, t.work_end()) and not evening():
+	elif not TerritoryRules.act_off("wish") and _now() >= next_wish and t.minute >= 60 and t.minute < mini(900, t.work_end()) and not evening():
 		var pick: Dictionary = _pick_wish()
 		next_wish = _now() + r.wish_every
 		if not pick.is_empty():

@@ -44,14 +44,16 @@ static func supervisor(id: String, master: String, fit: String) -> Texture2D:
 	return _mixed(id, Array(BUILDING_PROPS.get(fit, ["", "beard", "hood", "hat", "long"])))
 
 
-## 그린 초상 (C-232): 이름 있는 동료 다섯 (브람 · 브란 · 세라 · 카스 · 엘린), 336×360 · 투명 배경. 줄여 보이므로 LINEAR_WITH_MIPMAPS로 (is_drawn)
+## 그린 초상 (C-232): 이름 있는 동료 다섯 (하겐 · 브란 · 세라 · 카스 · 엘린), 336×360 · 투명 배경. 줄여 보이므로 LINEAR_WITH_MIPMAPS로 (is_drawn)
 const DRAWN_PATH: String = "res://assets/portraits/companions/%s.png"
 
 
 ## 모험가 얼굴: 그린 초상 (named id) / 이름 있는 모험가 조합 / 무작위 (id · 직업으로)
 static func hunter(id: String, named: String, job: String) -> Texture2D:
 	if named != "" and ResourceLoader.exists(DRAWN_PATH % named):
-		return load(DRAWN_PATH % named)
+		if not _cache.has("drawn:" + named):  # 쥐고 있어야 함: 그리는 함수 (상태창 무대)에서만 부르면 놓는 순간 그림이 지워져 흰 네모가 됨
+			_cache["drawn:" + named] = load(DRAWN_PATH % named)
+		return _cache["drawn:" + named]
 	if NAMED.has(named):
 		return _named(named)
 	return _mixed(id, Array(JOB_PROPS.get(job, [""])))

@@ -46,7 +46,7 @@ func _has_clinic(built_only: bool) -> bool:
 # ── ① 우물 옆 기침 (6일) ──
 
 func cough_due(day: int) -> bool:
-	return cough == "" and day == _terr().rules.reason_cough_day
+	return not TerritoryRules.act_off("cough") and cough == "" and day == _terr().rules.reason_cough_day
 
 
 ## 이미 치료소가 있으면 고르지 않고 지나감 → 문장 (없으면 "")

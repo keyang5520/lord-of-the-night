@@ -152,7 +152,7 @@ func _run() -> void:
 	print("[인물 그림 (C-225)]")
 	var view: Node = scene.stage_view  # 타입을 적으면 오토로드보다 먼저 컴파일돼 실패함
 	_check(view.actor(allies[1]) == null, "그림이 없는 동료는 동그라미")
-	for n: String in ["브람", "브란", "세라", "카스", "엘린"]:
+	for n: String in ["하겐", "브란", "세라", "카스", "엘린"]:
 		allies[1].data = allies[1].data.duplicate()
 		allies[1].data.display_name = n
 		view._actors.clear()

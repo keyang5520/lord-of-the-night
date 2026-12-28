@@ -43,7 +43,7 @@ func _story(day: int, mates: Array = ["h_bram", "h_brann"]) -> RunState:
 	run.levels["lord"] = 6
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	for named: String in mates:
-		var row: Dictionary = {"h_bram": [2, "archer", "브람"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
+		var row: Dictionary = {"h_bram": [2, "archer", "하겐"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
 		run.add_hunter(int(row[named][0]), String(row[named][1]), String(row[named][2]), named, [])
 		if not run.rescue_log.oath_done.has(named):
 			run.rescue_log.oath_done.append(named)

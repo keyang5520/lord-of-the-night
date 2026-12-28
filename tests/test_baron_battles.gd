@@ -10,7 +10,7 @@ func _init() -> void:
 	_run("경계 종 (검문소 대장)", _test_bell)
 	_run("금화 던지기 (금니 바르그)", _test_coins)
 	_run("성문 등 (남작)", _test_lamp)
-	_run("성문 등: 브람 하나만 있을 때 · 못 온 동료의 목소리", _test_lamp_alone)
+	_run("성문 등: 하겐 하나만 있을 때 · 못 온 동료의 목소리", _test_lamp_alone)
 	_run("기도 · 돌 껍질", _test_pray_shell)
 	_run("달빛 · 뼈 · 방패 줄", _test_far)
 	_run("AI가 끝까지", _test_ai)
@@ -163,12 +163,12 @@ func _test_lamp() -> void:
 func _test_lamp_alone() -> void:
 	var logic: DarkBattleLogic = _battle("baron", true, "h_bram", {"absent": PackedStringArray(["h_brann", "h_kas"])})
 	var g: GimmickLamp = logic.gimmick
-	_check(logic.call_ally(logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())[0]) == "" and g.steps == 4, "브람의 이름을 부름 (4칸)")
+	_check(logic.call_ally(logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())[0]) == "" and g.steps == 4, "하겐의 이름을 부름 (4칸)")
 	_hurt(logic, g.boss, 0.74)
 	_check(g.kept.has("h_brann") and g.steps == 3, "HP 75%: 못 온 브란의 목소리")
 	_hurt(logic, g.boss, 0.49)
 	_check(g.kept.has("h_kas") and g.shaking and g.walking, "HP 50%: 카스의 목소리 → 흔들림 · 남작이 걸어옴")
-	_check(_grab(logic, g.boss) and g.taken, "브람 하나로도 등을 빼앗을 수 있음")
+	_check(_grab(logic, g.boss) and g.taken, "하겐 하나로도 등을 빼앗을 수 있음")
 	var bare: DarkBattleLogic = _battle("baron", true, "h_bram")
 	_hurt(bare, bare.gimmick.boss, 0.24)
 	_check((bare.gimmick as GimmickLamp).shaking, "약속이 하나뿐이어도 HP 25%면 흔들림 (막히지 않음)")

@@ -126,7 +126,7 @@ var trap_night: bool = false
 var trap_cleared: bool = false
 ## 이 밤 검문소 대장 (동 경계 강적)을 쓰러뜨렸나 (C-138 큰길 열기)
 var checkpoint_slain: bool = false
-## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 브람이 파티에 있어야
+## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 하겐이 파티에 있어야
 var west_only: bool = false
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 ## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
@@ -584,8 +584,8 @@ func move_block_reason(to: String) -> String:
 		return PROLOGUE_LOCK_LINE
 	if fang_too_early() and to == FANG_SITE:  # 새 이야기 (C-228)
 		return TOO_EARLY_LINE
-	if west_only and to == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):  # 서장: 송곳니 굴은 브람과 함께
-		return "브람 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
+	if west_only and to == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):  # 서장: 송곳니 굴은 하겐과 함께
+		return "하겐 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	if not site_visible(to):
 		return "안개 너머 — 가 본 자리 옆까지만 보임"
 	if step_minutes(to) < 0 and two_step_mid(to) != "":  # 마차 두 칸 (C-112 ③)
@@ -1478,11 +1478,11 @@ func in_tutorial() -> bool:
 	return map.tutorial.has(tutorial_step if tutorial_step > 0 else day)
 
 
-## 서장의 송곳니 흔적 (C-139, 모두 1일 밤): ① 서 2칸 늑대 우두머리의 잿빛 털 · ② 서 3칸 큰 발자국 · ③ 서 4칸 브람의 증언
+## 서장의 송곳니 흔적 (C-139, 모두 1일 밤): ① 서 2칸 늑대 우두머리의 잿빛 털 · ② 서 3칸 큰 발자국 · ③ 서 4칸 하겐의 증언
 const TUTORIAL_CLUES: Array[String] = [
 	"우두머리의 목덜미에 낯선 잿빛 털이 엉겨 있다. 이 숲엔 더 큰 것이 산다.",
 	"진흙에 찍힌 큰 발자국. 손바닥 둘을 합친 것보다 크다. 굴 쪽으로 이어진다.",
-	"브람이 아가씨 입가의 피를 본다. 「…당신, 사람이 아니군.」 미라벨: 「살려 준 값이야. 입을 다물어.」 브람: 「개도, 동료도 저놈한테 다 잃었소. 사람이든 아니든, 놈을 잡는 쪽에 서겠소.」 🩸 브람: 밤의 서약 — 브람: 「…고맙소. 저 너머 굴이 놈의 집이오. 놈은 무리를 불러요. 혼자선 못 이겨요. …나도 그랬으니까.」 「…따라가겠소. 놈의 굴까지.」",  # C-166 서약 장면 (대사 가안 · writer)
+	"하겐이 아가씨 입가의 피를 본다. 「…당신, 사람이 아니군.」 미라벨: 「살려 준 값이야. 입을 다물어.」 하겐: 「개도, 동료도 저놈한테 다 잃었소. 사람이든 아니든, 놈을 잡는 쪽에 서겠소.」 🩸 하겐: 밤의 서약 — 하겐: 「…고맙소. 저 너머 굴이 놈의 집이오. 놈은 무리를 불러요. 혼자선 못 이겨요. …나도 그랬으니까.」 「…따라가겠소. 놈의 굴까지.」",  # C-166 서약 장면 (대사 가안 · writer)
 ]
 
 
@@ -1490,7 +1490,7 @@ const TUTORIAL_CLUES: Array[String] = [
 const OATH_CLUE: String = "브란: 「거미만 있는 숲이 아니야. 밤마다 저 안쪽에서 뭐가 울어. 거미들이 그때마다 숨더군.」"
 
 
-## 서장 숨 고르기 (C-143): 구출 자리 (서 4칸)에서 한 번, +10분 · 영주 · 브람 HP 가득 (기획 50% → 균형 때 100%, C-004)
+## 서장 숨 고르기 (C-143): 구출 자리 (서 4칸)에서 한 번, +10분 · 영주 · 하겐 HP 가득 (기획 50% → 균형 때 100%, C-004)
 const BREATH_SITE: String = "w_t4"
 const BREATH_MINUTES: int = 10
 const BREATH_PCT: int = 100
@@ -1499,7 +1499,7 @@ const BREATH_PCT: int = 100
 ## 새 이야기 (C-228): 2일 낮 준비 (식당 · 창고) 전에는 송곳니 굴에 못 감. 숨 고르기 자리도 그때부터
 const READY_FLAG: String = "opening:day2_ready"
 const TOO_EARLY_LINE: String = "브란: 굶고는 못 싸워. 내일 든든히 먹고 가."
-## 새 이야기: 1일 밤 귀환 (p_return1)을 끝낸 뒤에 나선 밤 — 길목 (서 3칸)에 브람 구출. 식당 · 창고 준비와 상관없음 (RunState가 밤을 만들 때 넣음)
+## 새 이야기: 1일 밤 귀환 (p_return1)을 끝낸 뒤에 나선 밤 — 길목 (서 3칸)에 하겐 구출. 식당 · 창고 준비와 상관없음 (RunState가 밤을 만들 때 넣음)
 const PACK_OPEN_FLAG: String = "opening:pack_open"
 
 
@@ -1507,7 +1507,7 @@ func fang_too_early() -> bool:
 	return west_only and not flags.has(READY_FLAG)
 
 
-## 숨 고르기를 할 수 있나: 서장 서쪽 밤 · 구출 자리 · 브람 동행 · 송곳니 전 · 이 밤 아직 안 함 · 그 자리 전투가 남아 있지 않음
+## 숨 고르기를 할 수 있나: 서장 서쪽 밤 · 구출 자리 · 하겐 동행 · 송곳니 전 · 이 밤 아직 안 함 · 그 자리 전투가 남아 있지 않음
 func breath_ready() -> bool:
 	if not west_only or fang_too_early() or breath_used or returned or site != BREATH_SITE or is_waiting_battle():
 		return false
@@ -1587,7 +1587,7 @@ func footprint_sites() -> Array[String]:
 	return list
 
 
-## 2일 밤 길목 (서 3칸)의 늑대 (전 이야기에서 브람을 이미 구한 저장만) · 그 서장 단계
+## 2일 밤 길목 (서 3칸)의 늑대 (전 이야기에서 하겐을 이미 구한 저장만) · 그 서장 단계
 const PACK_SITE: String = "w_t3"
 const PACK_FOES: String = "wolf|wolf|wolf|wolf"
 const PACK_STEP: String = "p_pack"
@@ -1869,7 +1869,7 @@ func first_way_text(to: String) -> String:
 	return "" if way.is_empty() else FIRST_WAY_LINE % [int(way.steps), duration_text(int(way.minutes))]
 
 
-## 자리 하나가 자동 이동 길에 들어갈 수 있나 (지금 자리와 상관없는 막힘: 서장 안개 장벽 · 앞 칸 일부터 · 브람). "" = 됨
+## 자리 하나가 자동 이동 길에 들어갈 수 있나 (지금 자리와 상관없는 막힘: 서장 안개 장벽 · 앞 칸 일부터 · 하겐). "" = 됨
 func _auto_block(id: String) -> String:
 	if not site_open(id):
 		return "없는 자리"
@@ -1882,7 +1882,7 @@ func _auto_block(id: String) -> String:
 	if fang_too_early() and id == FANG_SITE:
 		return TOO_EARLY_LINE
 	if west_only and id == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):
-		return "브람 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
+		return "하겐 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	return ""
 
 

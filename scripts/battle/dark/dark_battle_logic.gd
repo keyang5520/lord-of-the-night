@@ -94,6 +94,7 @@ var _lord_attackers: Array[DarkUnit] = []
 var lord_hits: int = 0
 ## 영주가 쓰러져 끝났나 (HP 0 = 쫓겨 돌아옴. 지는 조건은 이것 하나)
 var lord_down: bool = false
+var lord_survived: bool = false
 ## 영주 자리가 정해졌나 (한 번이라도 낚아챔) · 「혼자 남았다」를 알렸나
 var _lord_placed: bool = false
 ## 영주가 숨지 않고 무대에 서 있는 전투 (시작 전투 · 5인 테스트 전투): 늘 보이고, 가까운 적이 언제든 침
@@ -177,7 +178,7 @@ var moon: bool = false
 var clouds: Array[Dictionary] = []
 ## 잠깐 켜지는 빛: 화염병 불길 · 화약 섬광 {kind, pos, radius, life, smoke (꺼진 뒤 연기 초)}
 var temp_lights: Array[Dictionary] = []
-## 덫 (브람): {pos, root (발 묶임 초)}
+## 덫 (하겐): {pos, root (발 묶임 초)}
 var traps: Array[Dictionary] = []
 ## 이번 낚아채기는 재사용 없이 바로 다시 (전용 아이템 「끊어진 밧줄」, C-264)
 var _snatch_again: bool = false
@@ -285,7 +286,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.lord_walks = encounter.lord_stands or (run != null and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
 	logic.lord_stands = logic.lord_walks or encounter.dark_kind == "opening"
 	logic.lesson = encounter.lesson
-	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 브람은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
+	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 하겐은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
 		for ally in logic.stage_units:
 			if ally.is_ally() and ally.data.id == RunState.GUEST_ID:
 				ally.hp = ally.data.max_hp - roundi(ally.data.max_hp * logic.dark.prologue_bram_bite)
@@ -479,6 +480,8 @@ func _surround() -> void:
 
 ## 전투 시작 효과: 교수대 · 칙령 「공포의 기운」 · 「바람 탓」 · 「고개를 들지 마라」 (8-3)
 func _start_effects() -> void:
+	if beats == null and units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.is_active() and _opt(u, "start_blood_2")):  # 장신구 「피 맺힌 반지」
+		carried_blood = mini(carried_blood + dark.trinket_blood, dark.blood_max)
 	wind_left = roundi(float(edicts.get("wind_excuse", 0.0)))
 	var foes: Array[DarkUnit] = []
 	for unit in stage_units:
@@ -1446,9 +1449,24 @@ func _push_apart() -> void:
 			var b: DarkUnit = list[k]
 			var d: float = a.pos.distance_to(b.pos)
 			if d < dark.body_gap and d > 0.01:
-				var push: Vector2 = (a.pos - b.pos) / d * (dark.body_gap - d) / 2.0
-				a.pos += push
-				b.pos -= push
+				var push: Vector2 = (a.pos - b.pos) / d * (dark.body_gap - d)
+				if a.team != b.team:  # 맞붙은 적과 아군: 비켜서는 쪽은 늘 아군 (동료 둘이 붙었다고 적이 불빛 밖으로 밀려나지 않게)
+					if a.is_ally():
+						a.pos += push * dark.foe_gap
+					else:
+						b.pos -= push * dark.foe_gap
+				else:
+					_nudge(a, push / 2.0)
+					_nudge(b, -push / 2.0)
+
+
+## 밀려남. 불빛 속의 적은 제 편에 밀려도 어둠으로 나가지는 않음
+func _nudge(unit: DarkUnit, push: Vector2) -> void:
+	var was: Vector2 = unit.pos
+	var lit: bool = not unit.is_ally() and unit_lit(unit)
+	unit.pos += push
+	if lit and not unit_lit(unit):
+		unit.pos = was
 
 
 ## 가장 가까운 상대 (서 있고 무대에 들어온). 같은 거리면 앞 순서
@@ -1505,6 +1523,10 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 		raw *= dark.enemy_damage_mult
 	if victim.fleeing:  # 달아나는 등: 받는 피해 +50%
 		raw *= dark.flee_damage_mult
+	if _opt(attacker, "held_bite_25") and (victim.is_held() or victim.rooted > 0.0):  # 장신구 「늑대 이빨 목걸이」
+		raw *= 1.0 + dark.trinket_held
+	if _opt(victim, "church_cut_30") and attacker.data.faction == "church":  # 장신구 「깨진 성수병」
+		raw *= 1.0 - dark.trinket_church
 	if victim.has_status(BattleTypes.Status.VULNERABLE):
 		raw *= 1.0 + victim.status_value(BattleTypes.Status.VULNERABLE) / 100.0
 	if victim.is_ally():
@@ -1521,6 +1543,8 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 	if _opt(attacker, "h_vampiric") and attacker.is_active():  # 흡혈: 준 피해 % 회복
 		attacker.heal(floori(amount * dark.trait_vampiric_pct / 100.0))
 	if not victim.is_active():
+		if _opt(attacker, "kill_haste"):  # 장신구 「늑대 송곳니 목걸이」
+			attacker.attack_cd = 0.0
 		return
 	if attacker.next_bleed:  # 숫돌: 다음 공격에 출혈 확정
 		attacker.next_bleed = false
@@ -1637,6 +1661,9 @@ func knock_out(unit: DarkUnit) -> void:
 	var last: bool = unit.team == BattleUnit.Team.ENEMY and foes_left() == 0
 	message.emit("%s 쓰러졌다" % BattleTypes.josa(unit.get_display_name(), "이", "가") if unit.team == BattleUnit.Team.ENEMY
 			else "%s 쓰러졌다 (부상)" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
+	if unit.is_ally() and _opt(unit, "fallen_lord_heal_20") and get_lord() != null and get_lord().hp > 0:  # 장신구 「피 묻은 리본」
+		get_lord().heal(roundi(get_lord().data.max_hp * dark.trinket_ribbon))
+		message.emit("피 묻은 리본이 풀린다. 영주 HP +%d%%" % roundi(dark.trinket_ribbon * 100.0))
 	knocked_out.emit(unit, last)
 
 
@@ -2100,12 +2127,14 @@ func snatch_damage(target: DarkUnit = null) -> int:
 		raw *= 1.0 + cycle_pending / 100.0
 	if target != null and target.fleeing:
 		raw *= dark.flee_damage_mult
-	if target != null and target.rooted > 0.0:  # 전용 아이템 「송곳니 목걸이」 (브람, C-264): 덫에 걸린 적
+	if target != null and target.rooted > 0.0:  # 전용 아이템 「송곳니 목걸이」 (하겐, C-264): 덫에 걸린 적
 		raw *= 1.0 + _exclusive_value("ex_bram")
 	if target != null and target.tag == "golem":  # 석상: 낚아채기 피해 절반
 		raw *= dark.golem_snatch_mult
 	if target != null and target.tag == "shield" and not shield_engaged(target):  # 방패: 동료와 싸우고 있지 않으면 막음
 		raw *= dark.shield_snatch_mult
+	if target != null and _opt(lord, "held_bite_25") and (target.is_held() or target.rooted > 0.0):
+		raw *= 1.0 + dark.trinket_held
 	if target != null and target.charmed > 0.0:  # 속삭임에 홀린 등
 		raw *= dark.charm_mult
 	if beats != null:
@@ -2257,7 +2286,7 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 	var weak: bool = skill.element != BattleTypes.Element.NONE and lord.data.weaknesses.has(skill.element)
 	var crit: bool = rng.randf() < dark.crit_chance
 	var raw: float = hit_damage(attack * skill.power, roll, dark.weakness_multiplier if weak else 1.0, dark.crit_multiplier if crit else 1.0,
-			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult * mult
+			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult * mult * (1.0 - dark.trinket_church if _opt(lord, "church_cut_30") and attacker.data.faction == "church" else 1.0)
 	var amount: int = maxi(roundi(raw), 1)
 	lord.take_damage(amount)
 	if beats != null:
@@ -2275,6 +2304,10 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 		lord.hp = maxi(floori(lord.data.max_hp * float(edicts.undying_coffin) / 100.0), 1)
 		_fill_thirst(thirst_max())
 		message.emit("불사의 관이 삐걱이며 영주를 일으킨다! 목이 탄다. (HP %d · 갈증 가득)" % lord.hp)
+	if lord.hp <= 0 and not lord_survived and _opt(lord, "survive_once"):  # 장신구 「해골 반지」
+		lord_survived = true
+		lord.hp = 1
+		message.emit("해골 반지에 금이 간다. 영주는 쓰러지지 않는다! (HP 1)")
 	if lord.hp <= 0:
 		lord_down = true
 		message.emit("영주가 쓰러졌다 — 세바스가 영주를 끌고 달아난다")
@@ -2314,6 +2347,8 @@ func snatch(target: DarkUnit) -> bool:
 	if killed and not lit and int(edicts.get("tag_blood", 0)) >= EdictSet.TITLE:  # 칭호 「피의 군주」: 손이 바로 돌아옴
 		snatch_cd = minf(snatch_cd, dark.edict_blood3_snatch_cd)
 	_free_snatch = false
+	if killed and _opt(get_lord(), "kill_haste"):
+		snatch_cd = minf(snatch_cd, dark.trinket_haste)
 	snatch_cd_from = snatch_cd
 	check_over()
 	changed.emit()
@@ -2427,7 +2462,7 @@ func _exclusive_value(id: String) -> float:
 	return ExclusiveData.of(id).value if _exclusive_owner(id) != null else 0.0
 
 
-## 낚아챈 적 (쓰러지기 전)을 보고 브람 · 브란 · 카스 · 엘린의 효과를 냄 (브람의 피해는 snatch_damage에서 이미 셈)
+## 낚아챈 적 (쓰러지기 전)을 보고 하겐 · 브란 · 카스 · 엘린의 효과를 냄 (하겐의 피해는 snatch_damage에서 이미 셈)
 func _exclusive_on_snatch(target: DarkUnit) -> void:
 	var bram: DarkUnit = _exclusive_owner("ex_bram") if target.rooted > 0.0 else null
 	if bram != null:
