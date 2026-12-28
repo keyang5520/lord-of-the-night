@@ -159,10 +159,20 @@ tests/       run_tests.py · test_* 로직 · ui_* 화면 클릭 · *_report 밸
 ### 테스트
 
 ```
-python tests/run_tests.py              빠른 묶음 (로직, 1~2분)
-python tests/run_tests.py save dark    이름에 이 글자가 든 것만 ← 평소에는 고친 곳만
+python tests/run_tests.py changed      커밋 안 한 변경과 관련된 것만 (뒤에 파일을 적으면 그 파일만)
+python tests/run_tests.py              빠른 묶음 (로직, 5분쯤)
+python tests/run_tests.py save dark    이름에 이 글자가 든 것만
 python tests/run_tests.py all          전체 (화면 클릭 · 1막 자동 플레이까지, 오래 걸림)
 ```
+
+**언제 무엇을 돌리나** (사용자 2026-12-29)
+
+| 언제 | 돌릴 것 |
+| --- | --- |
+| 구현하는 중 | `changed`만 |
+| 확정 파일 하나를 끝낼 때 | 빠른 묶음 1번 |
+| 푸시 전 | `all` 1번 |
+| 문서나 글만 고침 | 안 돌림 |
 
 - Godot은 `G:/Godot` 아래에서 가장 높은 버전을 저절로 찾음 (4.8을 쓸 것). 다른 곳이면 환경 변수 `GODOT`. 하나만 직접: `<콘솔 exe> --headless --path . --script res://tests/<이름>.gd`
 - 테스트의 저장은 플레이 저장과 따로. 출력 전문은 `.godot/test_run/`
