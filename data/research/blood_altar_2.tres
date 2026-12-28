@@ -18,9 +18,9 @@ effect = {
 "altar_level": 1
 }
 cost = {
-"beast_sinew": 4,
+"beast_sinew": 2,
 "gold": 20,
-"ledger_scrap": 4
+"ledger_scrap": 2
 }
 hours = 12
 lab_level = 2
