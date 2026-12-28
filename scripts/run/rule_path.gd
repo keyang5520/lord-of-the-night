@@ -117,7 +117,8 @@ static func _collect(t: TerritoryLogic) -> Array[String]:
 static func line(t: TerritoryLogic) -> String:
 	match of(t):
 		"fear":
-			return "공포: 일 +%d%% · 새벽 피 %d / 잠긴 문 %d · 새벽 의심 +%d" % [roundi(eff(t) * 100.0), _blood_due(t), _shut_today(t), int(t.rules.fear_word[band(t)])]
+			return "공포: 일 +%d%% · 새벽 피 +%d
+잠긴 문 %d · 새벽 의심 +%d" % [roundi(eff(t) * 100.0), _blood_due(t), _shut_today(t), int(t.rules.fear_word[band(t)])]
 		"love":
 			return "자애: 의심이 하루 %d 식음 · 결전에 마을 사람이 따라나섬" % int(t.secret.scale_effect("sus_decay", 0))
 	return ""

@@ -18,6 +18,7 @@ const HP_FOE := Color("e0384c")
 ## 인물 그림: 도트 1 = 배경 도트의 절반 (기본 창에서 1픽셀) · 발이 유닛 자리에서 아래로 몇 배경 도트인가 (전에 있던 동그라미의 아래 끝쯤)
 const HERO_DOT: float = 0.5
 const HERO_FOOT: float = 8.0
+const GUEST_RING := Color("7ab8ff")
 const HERO_OF: Dictionary = {"h_bram": "bram", "h_brann": "bran", "h_sera": "sera", "h_kas": "kas", "h_elin": "elin"}
 ## 어둠 속 · 불빛 안의 인물 색
 const TINT_DARK := Color(0.72, 0.75, 0.92)
@@ -153,6 +154,8 @@ func actor(unit: DarkUnit) -> DarkActor:
 	if not _actors.has(unit):
 		var id: String = String(HERO_OF.get(scene.ally_named(unit), ""))
 		var made: DarkActor = DarkActor.new(id) if id != "" else null
+		if made == null and id == "":
+			made = DarkFoeActor.guest(unit)
 		_actors[unit] = made if made != null and made.tex != null else null
 	return _actors[unit]
 
@@ -629,7 +632,7 @@ func _draw_unit(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
 	var up: Vector2 = to_view(fx.seen_pos(unit))
 	var ally: bool = unit.is_ally()
 	var who: DarkActor = actor(unit)
-	if who is DarkFoeActor:
+	if who is DarkFoeActor and not ally:
 		if unit.hp > 0:
 			_draw_foe(unit, who, d)
 		return
@@ -718,6 +721,8 @@ func _draw_ally(unit: DarkUnit, who: DarkActor, d: float) -> void:
 		if gone < 1.0:
 			draw_actor(who, who.shown, Color(TINT_DARK, 1.0 - gone), false)
 		return
+	if who is DarkFoeActor and not down:  # 적과 같은 옷을 입은 우리 편
+		foot_ring(who.shown, 15.0, GUEST_RING, 1.5)
 	if scene.can_pick(unit):
 		foot_ring(who.shown, 17.0, GOLD, 1.5)
 	if scene.hover_ally == unit:

@@ -516,7 +516,8 @@ func _build_allies() -> void:
 	cards.alignment = BoxContainer.ALIGNMENT_END
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var allies: Array[DarkUnit] = battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
-	var step: float = minf(59.0, 236.0 / maxi(allies.size(), 1))  # 다섯 명부터는 조금씩 겹침
+	var room: float = 761.0 - (SKILL_X[3] + 51.0 + 4.0)  # 4번 스킬 앞까지
+	var step: float = minf(59.0, (room - 58.0) / maxi(allies.size() - 1, 1))  # 다섯 명부터는 겹침
 	cards.add_theme_constant_override("separation", roundi((step - 58.0) * DarkHud.U))
 	var w: float = maxf(allies.size() - 1, 0.0) * step + 58.0
 	_place(cards, "br", 761.0 - w, 358, w, 70)

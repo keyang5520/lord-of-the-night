@@ -3211,6 +3211,7 @@ func _add_reserve_ally(encounter: EncounterData, enemy_id: String) -> void:
 		return
 	var guest: UnitData = base.duplicate()
 	guest.id = GuestIds.RESERVE
+	guest.set_meta(GuestIds.LOOK, enemy_id)
 	guest.display_name = base.display_name + " (원군)"
 	var mult: Array[float] = BaronRules.kept().militia_mult if ours else BaronRules.kept().ally_mult
 	guest.max_hp = roundi(guest.max_hp * mult[0])
