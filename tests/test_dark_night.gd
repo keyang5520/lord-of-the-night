@@ -74,7 +74,7 @@ func _test_request() -> void:
 	var night: NightMapLogic = _night_with(run, {"w_t2": _pin("beast", "w_t2", ["wolf|wolf"]), "e_t1": _pin("bandit", "e_t1", ["bandit|bandit_archer"])})
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
-	_check(night.dark_kind(night.pins.w_t2) == "night" and night.dark_kind(night.pins_maker._make_pin("boss", "w_t17", [])) == "strong" and night.dark_kind({"kind": "core"}) == "finale", "스위치 종류: 보통 전투 night · 강한 몹 strong · 결전 finale")
+	_check(night.dark_kind(night.pins.w_t2) == "night" and night.dark_kind(night.pins_maker.make_pin("boss", "w_t17", [])) == "strong" and night.dark_kind({"kind": "core"}) == "finale", "스위치 종류: 보통 전투 night · 강한 몹 strong · 결전 finale")
 	night.move_to("w_t2")
 	if asks.is_empty():
 		night.site_work.act("fight")
@@ -129,9 +129,9 @@ func _test_carry() -> void:
 	run.set_carry_pick(14)
 	_check(run.carry_pick == 10, "0 ~ 10만 고를 수 있음")
 	run.set_carry_pick(6)
-	run._take_carry()
+	run.take_carry()
 	_check(run.carried_blood == 6 and stored.call() == 24 and run.carried_tonight, "출정: 창고 피 30 → 24, 지닌 피 6")
-	run._take_carry()
+	run.take_carry()
 	_check(run.carried_blood == 6 and stored.call() == 24, "밤에 한 번만 (다시 못 챙김)")
 	var saved: Dictionary = run.to_dict()
 	var loaded: RunState = RunState.from_dict(run.plan, saved)
@@ -150,27 +150,27 @@ func _test_carry() -> void:
 	RunState.settle_night_battle(logic, night)
 	var left: int = run.carried_blood
 	var before: int = stored.call()
-	var back: int = run._return_carry(false)
+	var back: int = run.return_carry(false)
 	_check(back == mini(left, 6) + roundi(maxi(left - 6, 0) / 3.0) and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d → 챙겨 간 6까지는 그대로, 더 찬 몫은 1/3 (%d, C-321)" % [left, back])
 	run.carry_pick = 3
-	run._take_carry()
+	run.take_carry()
 	run.carried_blood = 10  # 낚아채서 더 참
 	var again: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(again.carried_taken == 3 and again._return_carry(false) == 5, "챙겨 간 양이 저장에 들어감: 3 챙겨 10 남으면 3 + 2 = 5")
+	_check(again.carried_taken == 3 and again.return_carry(false) == 5, "챙겨 간 양이 저장에 들어감: 3 챙겨 10 남으면 3 + 2 = 5")
 	var old_save: Dictionary = run.to_dict()
 	old_save.erase("carried_taken")
-	_check(RunState.from_dict(run.plan, old_save)._return_carry(false) == 10, "옛 밤 중단 저장: 지닌 만큼 다 돌아옴")
+	_check(RunState.from_dict(run.plan, old_save).return_carry(false) == 10, "옛 밤 중단 저장: 지닌 만큼 다 돌아옴")
 	run.carried_blood = 1  # 스킬에 씀
-	_check(run._return_carry(false) == 1, "쓰고 남은 것이 적으면 남은 만큼만")
+	_check(run.return_carry(false) == 1, "쓰고 남은 것이 적으면 남은 만큼만")
 	run.carry_pick = 6
-	run._take_carry()
+	run.take_carry()
 	var held: int = stored.call()
-	_check(run._return_carry(true) == 0 and stored.call() == held, "쫓겨 돌아오면 지닌 피를 전부 잃음")
+	_check(run.return_carry(true) == 0 and stored.call() == held, "쫓겨 돌아오면 지닌 피를 전부 잃음")
 	if run.territory != null:
 		run.territory.blood = 3
 	else:
 		run.blood = 3
-	run._take_carry()
+	run.take_carry()
 	_check(run.carried_blood == 3 and stored.call() == 0, "창고가 모자라면 있는 만큼만")
 
 
@@ -207,25 +207,20 @@ func _test_instant() -> void:
 	for u in DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run).stage_units:
 		if u.data.id == bram:
 			plain_ally = u.data.attack
-	run.spoils.edict_set.drawer.append("hungry_night")
-	run.spoils.equip_edict("hungry_night")
-	run.spoils.edict_set.drawer.append("blood_oath")
-	run.spoils.equip_edict("blood_oath")
+	run.spoils.edict_set.wear(["golden_ledger", "blood_oath"])
+	run.territory.gold = 500
 	run.battles_tonight = 0
 	var buffed: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run)
 	var buffed_ally: int = 0
 	for u in buffed.stage_units:
 		if u.data.id == bram:
 			buffed_ally = u.data.attack
-	_check(run.spoils.has_edict("hungry_night") and buffed.get_lord().data.attack == roundi(plain_atk * 1.2), "칙령 「굶주린 밤」: 그 밤 첫 전투 영주 공격력 +20%% (%d → %d)" % [plain_atk, buffed.get_lord().data.attack])
+	_check(run.spoils.has_edict("golden_ledger") and buffed.get_lord().data.attack == roundi(plain_atk * 1.1), "칙령 「황금 장부」: 금화 500 → 공격력 +10%% (%d → %d)" % [plain_atk, buffed.get_lord().data.attack])
 	buffed.rng.seed = 1
 	buffed.start()
 	_check(buffed.snatch_damage() > DarkRules.new().snatch_power * plain_atk, "… 그대로 낚아채기 피해가 됨 (%d)" % buffed.snatch_damage())
 	_check(run.spoils.has_edict("blood_oath") and buffed_ally > plain_ally, "칙령 「피의 서약」: 동료 공격력 + (%d → %d)" % [plain_ally, buffed_ally])
-	run.battles_tonight = 1
-	_check(DarkBattleLogic.from_encounter(run.night_encounter(asks[0]), run).get_lord().data.attack == plain_atk, "둘째 전투부터는 「굶주린 밤」이 안 걸림")
-	run.spoils.unequip_edict("hungry_night")
-	run.spoils.unequip_edict("blood_oath")
+	run.spoils.edict_set.wear([])
 	# 영주 HP가 밤 내내 이어짐
 	run.hp["lord"] = 77
 	var carried: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram, brann]), run)
@@ -281,7 +276,7 @@ func _test_rout_retreat() -> void:
 	lost.start()
 	for u in lost.stage_units:
 		if u.is_ally():
-			lost._damage(u, 99999, null, {})
+			lost.damage(u, 99999, null, {})
 	lost.run_for(0.1)
 	_check(lost.get_result() == BattleOutcome.Result.ONGOING and not lost.is_routed() and lost.lord_hunted(), "동료가 다 쓰러져도 안 끝남 (남은 적이 영주에게 덤빔)")
 	lost.get_lord().hp = 1
@@ -289,7 +284,7 @@ func _test_rout_retreat() -> void:
 	_check(lost.get_result() == BattleOutcome.Result.DEFEAT and lost.is_routed() and lost.lord_down, "영주 HP 0 = 쫓겨 돌아옴")
 	run.battle_done_lines(lost, enc)
 	RunState.settle_night_battle(lost, night)
-	_check(night.routed and night.returned and night.site == night._castle(), "강제 귀환 (게임 오버 아님)")
+	_check(night.routed and night.returned and night.site == night.castle(), "강제 귀환 (게임 오버 아님)")
 	_check(int(night.loot.get("gold", 0)) == 20 and int(night.loot.get("blood", 0)) == 5 and int(night.loot.get("hide", 0)) == 1, "그 밤 전리품 절반 (금화 41 → 20 · 피 10 → 5 · 가죽 3 → 1)")
 	_check(night.suspicion == 5, "의심 +5")
 	_check(run.injured.has(bram), "참가 동료 부상")

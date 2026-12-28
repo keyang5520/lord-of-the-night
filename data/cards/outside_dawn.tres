@@ -6,10 +6,8 @@
 script = ExtResource("1_fnolp")
 id = "outside_dawn"
 display_name = "관 밖의 새벽"
-when = 1
-side = 0
 tags = PackedStringArray("shadow")
-special = 2
+special = 1
 value = 120.0
 value2 = 3.0
-effect_text = "밤 +2시간. 대가: 매일 의심 +3"
+effect_text = "밤 +2시간. 대가: 새벽마다 의심 +3"

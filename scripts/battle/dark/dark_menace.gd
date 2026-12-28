@@ -5,6 +5,7 @@ extends RefCounted
 ## 웹으로 치면 전투 로직에 끼우는 플러그인. DarkBattleLogic.step()이 부르고, 화면은 아래 시그널과 by · at · left만 읽음. 값은 DarkRules 「노림」.
 
 signal started(by: DarkUnit, at: DarkUnit)
+signal delayed(by: DarkUnit)
 signal broken(by: DarkUnit, why: String)
 signal landed(by: DarkUnit, at: DarkUnit)
 
@@ -33,6 +34,8 @@ var _wait: float = 0.0
 ## 불빛 안에서 시작했나 (어둠에서 시작한 노림은 빛을 잃어서 끊기지 않음: 낚아채면 됨)
 var _lit_start: bool = true
 var _last: DarkUnit = null
+## 이번 노림을 불빛 속 손으로 이미 늦췄나
+var _delayed: bool = false
 ## 치켜든 횃불: 유닛 → {left, radius (원래)}
 var _bright: Dictionary = {}
 
@@ -57,7 +60,7 @@ static func fits(p_logic: DarkBattleLogic) -> bool:
 func step(dt: float) -> void:
 	_tick_bright(dt)
 	if by == null:
-		_wait -= dt
+		_wait -= dt * (logic.dark.menace_exposed_rate if logic.lord_exposed > 0.0 else 1.0)  # 드러난 영주는 적을 대담하게 함
 		if _wait <= 0.0 and not _begin():
 			_wait = 0.5
 		return
@@ -70,9 +73,16 @@ func step(dt: float) -> void:
 		_land()
 
 
-## 영주의 손 (낚아채기 · 한 획)이 닿음: 끊기고 잠깐 휘청임
-func touched(unit: DarkUnit) -> void:
+## 영주의 손 (낚아채기 · 한 획)이 닿음: 어둠 속이면 끊기고 휘청임. 불빛 속이면 (다 보이는 손이라) 한 번만 조금 늦출 뿐 — 쓰러뜨려야 끊김
+func touched(unit: DarkUnit, lit: bool = false) -> void:
 	if by == null or unit != by:
+		return
+	if lit and by.is_active():
+		if not _delayed:
+			_delayed = true
+			left += logic.dark.menace_lit_delay
+			total = maxf(total, left)
+			delayed.emit(by)
 		return
 	if by.is_active():
 		logic.freeze(by, logic.dark.menace_stagger)
@@ -135,7 +145,7 @@ func hurt() -> int:
 
 ## 다음 노림까지 쉬는 초: 적이 많을수록 짧음
 func _rest() -> float:
-	return lerpf(logic.dark.menace_every, logic.dark.menace_every_many, clampf((logic._foes_left() - 2) / 3.0, 0.0, 1.0))
+	return lerpf(logic.dark.menace_every, logic.dark.menace_every_many, clampf((logic.foes_left() - 2) / 3.0, 0.0, 1.0))
 
 
 func _begin() -> bool:
@@ -157,6 +167,7 @@ func _begin() -> bool:
 	by = best
 	by.noticed = true
 	_lit_start = logic.unit_lit(by)
+	_delayed = false
 	if best.tag == "priest":
 		kind = Kind.HYMN
 	elif best.tag == "wraith":
@@ -271,10 +282,10 @@ func _land() -> void:
 	else:
 		if not who.ranged and who.data.speed > 0.0:  # 근접은 덮쳐 옴 → 불 밖으로 나온 셈이라 되갚을 틈이 생김
 			var way: Vector2 = (who.pos - victim.pos).normalized() if who.pos.distance_to(victim.pos) > 1.0 else Vector2.RIGHT
-			who.pos = logic._clamp_stage(victim.pos + way * who.attack_range)
+			who.pos = logic.clamp_stage(victim.pos + way * who.attack_range)
 		who.acted_at = logic.time
 		who.attack_cd = maxf(who.data.beat, 0.2)
-		logic._damage(victim, amount, who, {"cast": true, "menace": true})
+		logic.damage(victim, amount, who, {"cast": true, "menace": true})
 		if braced and victim.is_active() and who.on_stage():  # 가호를 받은 채 버팀: 되받아쳐 넘어뜨림
 			logic.add_status(who, BattleTypes.Status.STUN, logic.dark.parry_stun)
 			logic.skill_felt.emit(who, "parry", "되받아쳤다! %s초" % String.num(logic.dark.parry_stun, 0))

@@ -69,9 +69,9 @@ func _find(id: String) -> Control:
 ## 처음 한 번 뜨는 세바스 말 (새 건물 · 의심 …)을 닫음
 func _quiet() -> void:
 	for i in 5:
-		if is_instance_valid(_scene._talk):
-			_scene._talk.get_parent().queue_free()
-			_scene._talk = null
+		if is_instance_valid(_scene.talk):
+			_scene.talk.get_parent().queue_free()
+			_scene.talk = null
 		await _frames(2)
 
 
@@ -140,17 +140,16 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	_scene = current_scene
-	var t: TerritoryLogic = _scene._t
+	var t: TerritoryLogic = _scene.terr
 	var m: MarketLogic = t.shop.market
 	t.gate.applicants.clear()
-	t.castle.make_petitions().clear()
 	print("[6일 아침 결산 창의 상인 줄]")
 	_check(_text("LedgerMarket").begins_with("상인: 이번엔") and _text("LedgerMarket").contains("계약 제안"), "결산 창: %s" % _text("LedgerMarket"))
-	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_box.get_global_rect()), "창이 화면 안 (%s)" % _scene._report_box.get_global_rect())
+	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_box.get_global_rect()), "창이 화면 안 (%s)" % _scene.report_box.get_global_rect())
 	await _shot("market_ledger")
 	await _press("LedgerGo")
 	await _quiet()
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 	# 무작위 시세 대신 정해진 값으로
 	m.wanted.assign([{"id": "brick", "mult": 1.8}, {"id": "ore", "mult": 1.5}])
 	m.glut = {"id": "wood", "mult": 0.6}
@@ -159,13 +158,13 @@ func _run() -> void:
 	t.brick = 60
 	t.plank = 20
 	t.wood = 40
-	_scene._set_pref("todo_more", true)
-	_scene._refresh()
+	_scene.set_pref("todo_more", true)
+	_scene.refresh()
 	await _frames(3)
 	print("[할 일 줄 → 상점]")
 	_check(_todo("ContractTodo") == "상인의 계약 제안|보기 ›", "할 일: 제안 줄")
 	await _press("ContractTodo")
-	var screen: ShopScreen = _scene._shop_screen
+	var screen: ShopScreen = _scene.shop_screen
 	_check(is_instance_valid(screen), "누르면 상점 화면")
 	if not is_instance_valid(screen):
 		quit(1)
@@ -266,11 +265,11 @@ func _run() -> void:
 	print("[다음 장부의 「상인 계약」 줄]")
 	t.wages.yesterday = t.wages.today
 	t.wages.pending = true
-	_scene._after_dawn()
+	EveningFlow.after_dawn(_scene)
 	await _frames(3)
 	var row: Control = _find("RowContract")
 	_check(row != null and (row.find_child("Amount", true, false) as Label).text == "+120", "결산 창 「상인 계약」 +120")
-	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_box.get_global_rect()), "줄이 늘어도 화면 안 (%s)" % _scene._report_box.get_global_rect())
+	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_box.get_global_rect()), "줄이 늘어도 화면 안 (%s)" % _scene.report_box.get_global_rect())
 	await _shot("market_ledger2")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

@@ -4,13 +4,16 @@ extends Control
 ## 부탁을 들을 동료를 누르면 done("bond:<동료>"), 안 들으면 done("powder")
 
 signal done(pick: String)
+signal told(line: String)
 
 var _bonds: Array[String] = []
+var _run: RunState
 var _chosen: bool = false
 
 
-func setup(bonds: Array[String]) -> void:
+func setup(bonds: Array[String], run: RunState = null) -> void:
 	_bonds = bonds
+	_run = run
 
 
 func _ready() -> void:
@@ -39,6 +42,8 @@ func _ready() -> void:
 	box.add_child(row)
 	for id: String in BaronPlan.PREPS:
 		_card(row, id)
+	if _run != null:
+		_vault(box)
 	var later := Button.new()
 	later.name = "PrepLater"
 	later.text = "북쪽으로 간다 (동료의 부탁은 듣지 않음)"
@@ -46,6 +51,38 @@ func _ready() -> void:
 	CozyTheme.style_button(later, CozyTheme.PAPER2, 8.0)
 	later.pressed.connect(_pick.bind("powder"))
 	box.add_child(later)
+
+
+## 금고를 엶: 모아 둔 금화를 피나 결전으로 바꿈 (하나만). 고른 뒤에도 갈 길은 따로 고름
+func _vault(box: VBoxContainer) -> void:
+	var r: BaronRules = BaronPlan.rules()
+	var card := PanelContainer.new()
+	card.name = "PrepVault"
+	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 12.0))
+	box.add_child(card)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	card.add_child(col)
+	_text(col, "금고를 연다 (하나만) · 가진 금화 %d" % _run.territory.gold, 18, CozyTheme.INK)
+	_text(col, "세바스: 「금화는 베고 자기엔 딱딱합니다. 모레까지 쓰지 않으시면 남작의 것이 될 수도 있고요.」", 14, CozyTheme.INK2, 780.0)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	for pair: Array in [["blood", "장의사의 지하 통을 산다 (금화 %d → 피 %d)" % [r.gold_blood_cost, r.gold_blood]], ["bribe", "남작의 횃불지기를 매수한다 (금화 %d → 결전 첫 · 둘째 전투 적 하나씩 빠짐)" % r.gold_bribe_cost]]:
+		var id: String = pair[0]
+		var b: Button = _button(row, "PrepGold_" + id, pair[1], func() -> void:
+			var line: String = BaronPlan.open_vault(_run, id)
+			if line == "":
+				return
+			told.emit(line)
+			for c: Node in col.get_children():
+				c.queue_free()
+			_text(col, line, 15, CozyTheme.INK, 780.0))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var why: String = BaronPlan.gold_block(_run, id)
+		b.disabled = why != ""
+		b.tooltip_text = why
 
 
 func _text(box: Container, text: String, px: int, color: Color, wide: float = 0.0) -> Label:

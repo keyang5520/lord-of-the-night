@@ -35,10 +35,10 @@ func _run() -> void:
 	for i in 10:
 		await process_frame
 	var scene: Control = current_scene
-	scene._report_box.visible = false
-	var grid: Control = scene._grid
+	scene.report_box.visible = false
+	var grid: Control = scene.grid_view
 	# 256 지도 길찾기 (C-010): 전체 다시 만들기 · 성 → 먼 곳 길 하나
-	var lt: TerritoryLogic = scene._t
+	var lt: TerritoryLogic = scene.terr
 	start = Time.get_ticks_usec()
 	lt.logistics.dirty = true
 	lt.logistics.walkable(Vector2i(128, 128))

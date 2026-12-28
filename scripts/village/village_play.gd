@@ -38,7 +38,7 @@ func begin() -> bool:
 		return false
 	var night: NightMapLogic = village.night
 	night.flags[village.tonight("played")] = true
-	night._spend(minutes_of(village.data.play, night.rules))
+	night.spend(minutes_of(village.data.play, night.rules))
 	_start(night.rng)
 	night.changed.emit()
 	return true

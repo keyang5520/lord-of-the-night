@@ -114,7 +114,7 @@ func _test_waves() -> void:
 	logic.wave_cleared.connect(func(i: int) -> void: cleared.append(i))
 	logic.wave_started.connect(func(i: int) -> void: started.append(i))
 	for u: DarkUnit in _foes(logic):
-		logic._damage(u, 99999, null, {})
+		logic.damage(u, 99999, null, {})
 	logic.run_for(0.2)
 	_check(logic.get_result() == BattleOutcome.Result.ONGOING and cleared == [0] and logic.rest_left > 4.5, "1웨이브를 막음 → 안 끝나고 숨 고르기 5초")
 	logic.run_for(3.0)
@@ -122,11 +122,11 @@ func _test_waves() -> void:
 	logic.run_for(2.2)
 	_check(started == [1] and logic.wave_index == 1 and _foes(logic).size() == 2 and (_foes(logic)[0] as DarkUnit).pos.x > 800.0, "5초 뒤 2웨이브가 오른쪽 끝에서 들어옴")
 	for u: DarkUnit in _foes(logic):
-		logic._damage(u, 99999, null, {})
+		logic.damage(u, 99999, null, {})
 	logic.run_for(5.4)
 	_check(logic.wave_index == 2 and _foes(logic).size() == 1 and logic.later_waves.is_empty(), "3웨이브")
 	for u: DarkUnit in _foes(logic):
-		logic._damage(u, 99999, null, {})
+		logic.damage(u, 99999, null, {})
 	logic.run_for(0.2)
 	_check(logic.get_result() == BattleOutcome.Result.VICTORY and cleared == [0, 1], "마지막 웨이브까지 막으면 승리")
 
@@ -207,7 +207,7 @@ func _test_facilities() -> void:
 	_check(trap.traps.size() == 2, "준비 「함정」: 덫 2개가 깔린 채 시작")
 	trap.traps.clear()
 	for u: DarkUnit in _foes(trap):
-		trap._damage(u, 99999, null, {})
+		trap.damage(u, 99999, null, {})
 	trap.run_for(5.4)
 	_check(trap.traps.size() == 2 and trap.wave_index == 1, "다음 웨이브에도 2개")
 
@@ -218,7 +218,7 @@ func _test_reserves() -> void:
 	var allies: Callable = func() -> Array: return logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage())
 	logic.run_for(3.0)
 	_check((allies.call() as Array).size() == 1 and logic.reserves.size() == 2, "동료가 서 있는 동안 예비 칸은 기다림")
-	logic._damage((allies.call() as Array)[0], 99999, null, {})
+	logic.damage((allies.call() as Array)[0], 99999, null, {})
 	logic.run_for(1.5)
 	_check((allies.call() as Array).is_empty(), "쓰러진 직후엔 아직 (2초 뒤)")
 	logic.run_for(0.8)

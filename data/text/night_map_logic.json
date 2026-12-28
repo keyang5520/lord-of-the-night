@@ -1,0 +1,225 @@
+{
+	"KIND_NAMES": {
+		"beast": "짐승 무리",
+		"bandit": "도적 야영지",
+		"ruin": "유적 · 예배당",
+		"church": "교회 야영지",
+		"traveler": "나그네",
+		"event": "글 이벤트",
+		"gather": "채집",
+		"treasure": "보물",
+		"boss": "강한 몹",
+		"elite": "강적 무리",
+		"wanted": "현상수배 정예",
+		"wolfpack": "늑대 무리 이동",
+		"caravan": "상단 행렬",
+		"convoy": "포로 호송대",
+		"breath": "숨 고르기",
+		"spring": "피의 샘",
+		"altar": "달빛 제단",
+		"peddler": "떠돌이 행상",
+		"lost": "길 잃은 사람",
+		"grave": "무덤 도굴꾼",
+		"trap": "함정 숲길",
+		"scout": "드워프 국경 정찰",
+		"depot": "드워프 보급 창고",
+		"abduct": "종족 마을",
+		"workshop": "드워프 공방",
+		"siege": "포위된 거점",
+		"baron": "남작군 ⚑",
+		"patrol": "순찰대",
+		"dwarf_quest": "드워프 의뢰",
+		"black_cart": "어둠의 상인 「검은 마차」",
+		"rescue": "영입 쪽지 전투",
+		"rescue_wait": "붙잡힌 사람 (?)",
+		"ambush": "기습",
+		"village_task": "마을의 부탁",
+		"core": "핵심부 결전",
+		"clue": "흔적",
+		"trap_box": "수상한 상자",
+		"side": "서브 퀘스트",
+		"side_fight": "서브 퀘스트 전투",
+		"base": "포탈 거점",
+		"base_quest": "거점 의뢰",
+		"twig_small": "잔가지 끝 · 작은 보상",
+		"twig_good": "잔가지 끝 · 좋은 보상",
+		"twig_great": "잔가지 끝 · 아주 좋은 보상"
+	},
+	"WANTED": [
+		{
+			"id": "black_powder",
+			"name": "검은 화약",
+			"group": "bandit_raider|powder_bandit|powder_bandit",
+			"level": 10,
+			"gold": 120
+		},
+		{
+			"id": "iron_howl",
+			"name": "쇠울음",
+			"group": "were_scout|were_scout|wolf",
+			"level": 11,
+			"gold": 180
+		},
+		{
+			"id": "rust_beard",
+			"name": "녹슨 수염",
+			"group": "dwarf_shield|dwarf_gunner|turret",
+			"level": 12,
+			"gold": 200
+		},
+		{
+			"id": "one_eye",
+			"name": "외눈 그르렁",
+			"group": "wolf|sigil_wolf|wolf",
+			"level": 4,
+			"gold": 60
+		},
+		{
+			"id": "red_ledger",
+			"name": "붉은 장부",
+			"group": "bandit|bandit_accountant|bandit_archer",
+			"level": 4,
+			"gold": 80
+		}
+	],
+	"CLUE_TEXT": {
+		"west": [
+			"나무 껍질에 사람 키보다 높이 긁힌 발톱 자국.",
+			"달빛이 고인 웅덩이 가에 은빛 털 한 줌.",
+			"빈터 한가운데, 무릎 꿇은 늑대들의 발자국이 둥글게 나 있다."
+		],
+		"east": [
+			"불 꺼진 야영지에 금니 자국이 난 금화 한 닢.",
+			"통행세 장부에서 찢겨 나간 한 장. 이름마다 줄이 그어져 있다.",
+			"초소로 가는 수레 자국. 화약 냄새가 난다."
+		],
+		"south": [
+			"묘비 뒤에 뼈로 엮은 묵주가 걸려 있다.",
+			"촛농이 흘러 굳은 계단. 아래에서 기도 소리가 올라온다.",
+			"납골 벽의 빈 칸 하나. 안쪽에 수도원장의 인장이 찍혀 있다."
+		],
+		"north": [
+			"바위에 박힌 제식 쇠뇌 살.",
+			"갱도 벽에 분필로 적은 교대 시각.",
+			"국경 사령부의 봉인이 찍힌 명령서 조각."
+		]
+	},
+	"HIDDEN": {
+		"goblin_den": {
+			"name": "고블린 비밀 굴",
+			"site": "h_goblin_den",
+			"realm": "east",
+			"band": 1,
+			"open": "",
+			"lock": "",
+			"battles": [
+				"bandit_raider|powder_bandit|bandit_accountant"
+			],
+			"loot": {
+				"gold": 150,
+				"alch_oil": 4
+			},
+			"blueprint": false,
+			"rumor": "「큰길 갈림목 바위 밑에 고블린들이 비상금을 숨긴 굴이 있다더군.」",
+			"clues": "고블린 지도 장수의 지도 · 동 큰길 나그네",
+			"text": "고블린들의 비상금이 쏟아진다. 주인들은 아마 화가 많이 날 것이다."
+		},
+		"fairy_ring": {
+			"name": "요정 고리",
+			"site": "h_fairy_ring",
+			"realm": "west",
+			"band": 2,
+			"open": "solo",
+			"lock": "혼자 오라는 웃음소리 — 동료를 두고 영주 혼자 와야 열린다",
+			"battles": [
+				"spider|bat_swarm|spider"
+			],
+			"loot": {
+				"moon_herb": 8,
+				"shadow_silk": 6
+			},
+			"blueprint": true,
+			"rumor": "「숲 북쪽 끝에서 아이 웃음소리를 들었소. 혼자일 때만 들린다더군.」",
+			"clues": "박쥐 정찰 (2칸 안) · 길 잃은 사람",
+			"text": "요정들이 웃으며 흩어진다. 버섯 고리 안에 짐승들이 두고 간 것이 가득하다."
+		},
+		"moon_gate": {
+			"name": "달의 문",
+			"site": "h_moon_gate",
+			"realm": "west",
+			"band": 2,
+			"open": "midnight",
+			"lock": "달빛 빈터 — 자정에만 열린다 (0~2시)",
+			"battles": [
+				"sigil_wolf|wolf_alpha|sigil_wolf"
+			],
+			"loot": {
+				"moon_fang": 4
+			},
+			"blueprint": false,
+			"title": "달의 늑대",
+			"rumor": "「달빛 빈터 한가운데, 자정이면 문이 열린다.」",
+			"clues": "늑대인간 주술사 소문 · 덫에 걸린 사냥꾼을 풀어 줌",
+			"text": "늙은 달의 늑대가 쓰러지며 은빛 송곳니를 남긴다."
+		},
+		"saint_tomb": {
+			"name": "잠든 성자의 묘",
+			"site": "h_saint_tomb",
+			"realm": "south",
+			"band": 3,
+			"open": "steel:5",
+			"lock": "계단이 무너졌다. 받침을 대야 내려갈 수 있다 (강철 5를 씀)",
+			"battles": [
+				"wraith|ruin_golem|wraith"
+			],
+			"loot": {
+				"soul_ash": 10,
+				"votive_wax": 4
+			},
+			"blueprint": false,
+			"title": "잠든 성자의 파수꾼",
+			"rumor": "「묘소 맨 아래층보다 더 아래가 있소. 계단이 무너진 뒤로 아무도 못 내려갔지.」",
+			"clues": "망령 수도원 의뢰 끝 · 수도원 소문",
+			"text": "성자의 관 위에 누군가의 이름이 새겨져 있다. 영지 어딘가에 그 이름을 아는 장인이 있을 것이다."
+		},
+		"forgotten_forge": {
+			"name": "잊힌 대장간",
+			"site": "h_forgotten_forge",
+			"realm": "north",
+			"band": 3,
+			"open": "companion:blacksmith|steel:10",
+			"lock": "무너진 벽 — 볼크라면 뚫을 텐데… (또는 강철 10)",
+			"battles": [
+				"ore_beast|ruin_golem|ore_beast"
+			],
+			"loot": {
+				"rune_stone": 5,
+				"mana_stone": 3,
+				"steel": 1
+			},
+			"blueprint": true,
+			"rumor": "「무너진 갱도 안쪽 벽 너머에서 망치 소리가 들린대.」",
+			"clues": "드워프 소문 · 광부의 지도",
+			"text": "식은 화덕 옆에 드워프식 설계도가 말려 있다."
+		},
+		"vampire_keep": {
+			"name": "옛 뱀파이어 성터",
+			"site": "h_vampire_keep",
+			"realm": "south",
+			"band": 4,
+			"open": "",
+			"lock": "",
+			"battles": [
+				"hunter_knight|silver_monk|vigilante"
+			],
+			"loot": {
+				"blood": 40
+			},
+			"blueprint": true,
+			"trinket": true,
+			"rumor": "「남과 서 사이, 옛 성이 무너진 자리에 붉은 문장이 남아 있다지.」",
+			"clues": "망령 수도원 소문 · 금니의 장부 뒤 세바스 · 그레이 길잡이",
+			"text": "무너진 성벽에 붉은 문장이 남아 있다. 미라벨은 그 문장을 오래 바라보았다."
+		}
+	}
+}

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_dbsc7"]
+
+[resource]
+script = ExtResource("1_dbsc7")
+id = "practiced_cough"
+display_name = "연습한 기침"
+when = 0
+tags = PackedStringArray("shadow")
+value = 3.0
+effect_text = "핑계가 통할 때마다 의심이 3 더 내려간다 (사람들의 물음 · 세바스의 심부름)"

@@ -91,18 +91,18 @@ func _run() -> void:
 	for i in 12:
 		await process_frame
 	var scene: Control = current_scene
-	t = scene._t
-	scene._speed = 0
-	scene._report_box.visible = false
-	if is_instance_valid(scene._talk):
-		scene._talk.get_parent().queue_free()
-		scene._talk = null
+	t = scene.terr
+	scene.day_speed = 0
+	scene.report_box.visible = false
+	if is_instance_valid(scene.talk):
+		scene.talk.get_parent().queue_free()
+		scene.talk = null
 	t.dusk_day = 7
 	var worry: int = t.suspicion
 	var done: Array = []
-	scene._first_ui.show_audit(func() -> void: done.append(true))
+	scene.first_ui.show_audit(func() -> void: done.append(true))
 	await process_frame
-	var cut: MapCutscene = scene._map_scene
+	var cut: MapCutscene = scene.map_scene
 	print("[7일 저녁 · %s]" % branch)
 	var b: Button = null
 	b = await _until(cut, "Night" + branch.capitalize(), "어떤 바람에도", "baron_1_lamp")
@@ -175,12 +175,12 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(_said.contains("mirabel: 저 등 밑에서 숙제를 했어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 창밖의 등불로 끝남")
-	_check(not done.is_empty() and scene._audit_stay(), "연출이 끝나고 손님이 묵는 밤 (사냥 없음)")
+	_check(not done.is_empty() and scene.audit_stay(), "연출이 끝나고 손님이 묵는 밤 (사냥 없음)")
 	var notes: Array[String] = t.audit.finish()
 	_check(bool(t.audit.result.done) and String(t.audit.result.grade) != "", "8일 아침 등급이 나옴 (%s · 밤 %d점)" % [t.audit.result.grade, t.audit.result.night_score])
 	_check(not notes.is_empty(), "결과 글이 있음")
-	scene._first_ui.show_grade()
+	scene.first_ui.show_grade()
 	await process_frame
-	_check(not (scene._map_scene as MapCutscene).data.steps.any(func(s: Dictionary) -> bool: return String(s.get("id", "")) == "baron"), "8일 아침에는 남작이 없음")
+	_check(not (scene.map_scene as MapCutscene).data.steps.any(func(s: Dictionary) -> bool: return String(s.get("id", "")) == "baron"), "8일 아침에는 남작이 없음")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

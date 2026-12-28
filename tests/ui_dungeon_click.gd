@@ -69,12 +69,12 @@ func _win() -> void:
 		await _frames(40)
 		await _shot("battle_" + gs.dungeon.at)
 	if gs.dungeon.at == "keeper":
-		var boss: DarkUnit = battle._logic.gimmick.boss
+		var boss: DarkUnit = battle.battle.gimmick.boss
 		boss.hp = boss.data.max_hp / 2
 		await _frames(50)
 		await _shot("battle_keeper_half")
-	battle._logic._result = BattleOutcome.Result.VICTORY
-	battle._finish()
+	battle.battle._result = BattleOutcome.Result.VICTORY
+	battle.finish()
 	await _frames(4)
 	if gs.dungeon.at == "stairs" or gs.dungeon.finished:
 		await _shot("result")

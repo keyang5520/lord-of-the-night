@@ -1,3 +1,4 @@
+> → 2막으로 옮김. 큰 방향은 `act2-companion-stars.md`, 여기는 구현 제안만.
 > 초안 (구현 금지). 2026-12-24 제안, 사용자 확인 대기. 장면 · 대사 원본: https://claude.ai/artifact/FFcuv5mSZTrcnHgEkRDs7K 「동료 3성 사연」 절. 확정되면 대사 전체를 여기로 옮기고 C-259 6 · 7장을 고칠 것.
 
 # 동료 3성 사연: 구현할 때 볼 것

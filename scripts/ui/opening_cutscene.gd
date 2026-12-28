@@ -57,25 +57,25 @@ func _ready() -> void:
 	add_child(_art)
 	# 자막 상자 (아래)
 	_box = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.05, 0.03, 0.06, 0.82)
-	style.border_color = Color(0.85, 0.68, 0.32, 0.7)
-	style.border_width_top = 2
-	style.set_content_margin_all(14)
+	var style: StyleBoxTexture = MoonTheme.talk(16.0)
 	style.content_margin_left = 28
 	style.content_margin_right = 28
 	_box.add_theme_stylebox_override("panel", style)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_box.custom_minimum_size = Vector2(0, 112)
+	_box.offset_left = DialogBox.BOX_MARGIN
+	_box.offset_right = -DialogBox.BOX_MARGIN
+	_box.offset_bottom = -DialogBox.BOX_BOTTOM
+	_box.offset_top = -DialogBox.BOX_BOTTOM - DialogBox.BOX_H
+	_box.custom_minimum_size = Vector2(0, DialogBox.BOX_H)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(col)
 	_name = Label.new()
-	_name.add_theme_font_size_override("font_size", 15)
-	_name.add_theme_color_override("font_color", Color(1.0, 0.8, 0.35))
+	GameTheme.title(_name, 20)
+	_name.add_theme_color_override("font_color", GameTheme.GOLD)
 	col.add_child(_name)
 	_text = Label.new()
 	_text.name = "CutsceneText"
@@ -127,8 +127,8 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _done or not is_visible_in_tree():
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if skip_button.get_global_rect().has_point(event.position):
+	if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if skip_button.get_global_rect().has_point((event as InputEventMouse).position):
 			skip()
 		else:
 			advance()
@@ -208,7 +208,7 @@ func _finish() -> void:
 
 func _draw_art() -> void:
 	var size_px: Vector2 = _art.size
-	var avail: Vector2 = Vector2(size_px.x, size_px.y - _box.size.y)  # 자막 상자 위만 그림 (땅이 안 가리게)
+	var avail: Vector2 = size_px  # 화면을 다 덮고, 자막 상자는 그 위에 뜸
 	var k: float = maxf(avail.x / VIEW.x, avail.y / VIEW.y)
 	var off: Vector2 = Vector2((avail.x - VIEW.x * k) / 2.0, avail.y - VIEW.y * k)  # 넘치면 하늘(위)을 자름
 	_art.draw_rect(Rect2(Vector2.ZERO, size_px), Color.BLACK)

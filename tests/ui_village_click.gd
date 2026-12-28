@@ -60,7 +60,7 @@ func _run() -> void:
 	night.flags["seen:n_t7"] = true
 	night.dwarf_favor = 20
 	night.loot = {"gold": 60}
-	night.pins["n_t7"] = night.pins_maker._make_pin("abduct", "n_t7", [])
+	night.pins["n_t7"] = night.pins_maker.make_pin("abduct", "n_t7", [])
 	night.site_work.act("enter_village")
 	await _frames(3)
 	var screen: VillageScreen = scene._village_screen
@@ -119,7 +119,7 @@ func _wolf(_gs: Node, scene: Control, night: NightMapLogic) -> void:
 	print("[늑대인간 부락]")
 	night.site = "w_t7"
 	night.flags["seen:w_t7"] = true
-	night.pins["w_t7"] = night.pins_maker._make_pin("abduct", "w_t7", [])
+	night.pins["w_t7"] = night.pins_maker.make_pin("abduct", "w_t7", [])
 	night.loot = {"meat": 12, "moon_herb": 1}
 	night.site_work.act("enter_village")
 	await _frames(3)
@@ -173,7 +173,7 @@ func _wolf(_gs: Node, scene: Control, night: NightMapLogic) -> void:
 			night.site = at
 			night.flags["seen:" + at] = true
 			night.flags["seen:village:" + night.village_id(at)] = true
-			night.pins[at] = night.pins_maker._make_pin("abduct", at, [])
+			night.pins[at] = night.pins_maker.make_pin("abduct", at, [])
 			night.site_work.act("enter_village")
 			await _frames(40)
 			await _shoot(at)
@@ -185,7 +185,7 @@ func _enter(scene: Control, night: NightMapLogic, at: String, loot: Dictionary) 
 	night.site = at
 	night.flags["seen:" + at] = true
 	night.flags["seen:village:" + night.village_id(at)] = true
-	night.pins[at] = night.pins_maker._make_pin("abduct", at, [])
+	night.pins[at] = night.pins_maker.make_pin("abduct", at, [])
 	night.loot = loot
 	night.site_work.act("enter_village")
 	await _frames(3)
@@ -318,9 +318,9 @@ func _towns(scene: Control, night: NightMapLogic) -> void:
 	for at: String in ["w_t14", "e_t14", "s_t14", "n_t14", "p_ne", "p_es", "p_sw", "p_wn"]:
 		night.site = at
 		night.flags["seen:" + at] = true
-		night.pins[at] = night.pins_maker._make_pin("base", at, [])
+		night.pins[at] = night.pins_maker.make_pin("base", at, [])
 		if at in ["s_t14", "p_wn"]:
-			night._open_base(at)
+			night.open_base(at)
 		scene._show_pin()
 		await _frames(4)
 		var picture: Control = scene.find_child("TownPicture", true, false)

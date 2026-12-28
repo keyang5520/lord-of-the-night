@@ -57,7 +57,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 		for id: String in BuildUnlocks.REALM_BUILDINGS:
 			t.unlocks.opened.erase(id)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
-	run.levels["lord"] = int(p.lord.get("level", 1))  # 동료 · 관리인 합류 레벨 (영주 −2)이 이 값을 봄
+	run.levels["lord"] = int((p.lord as Dictionary).get("level", 1))  # 동료 · 관리인 합류 레벨 (영주 −2)이 이 값을 봄
 	run.exp["lord"] = 0
 	for entry: Dictionary in p.get("buildings", []):
 		_build(t, entry, warn)
@@ -85,7 +85,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	t.book.assign_homes()
 	t.book.assign_jobs()
 	t.events.clear()  # 세운 동안 쌓인 완공 · 입주 문장은 버림 (첫 화면 기록 · 하루 보고에 안 나오게)
-	t._day_report.clear()
+	t.day_report.clear()
 	t.move_in_text = ""
 	t.just_completed = 0
 	for line in warn:
@@ -229,7 +229,7 @@ static func _fits(t: TerritoryLogic, pos: Vector2i, size: Vector2i, clear_trees:
 			var g: String = t.ground(c)
 			if g in ["B", "C", "P"]:
 				return false
-			if inside and (t.is_road(c) or not (g == "." or (clear_trees and g in ["F", "R"]))):
+			if inside and (ClearWork.is_road(t, c) or not (g == "." or (clear_trees and g in ["F", "R"]))):
 				return false
 	return true
 
@@ -261,7 +261,7 @@ static func _ledger(t: TerritoryLogic, d: Dictionary) -> void:
 	for p: Dictionary in t.book.people:
 		if left <= 0:
 			break
-		if String(p.get("grade", "")) != "" or p.skills.is_empty():
+		if String(p.get("grade", "")) != "" or (p.skills as Dictionary).is_empty():
 			continue
 		p.skills[GateLogic.top_skill(p)] = 3
 		p.grade = "skilled"
@@ -282,7 +282,7 @@ static func _add_hunters(run: RunState, entries: Array, fatigue: int) -> void:
 	run.sync_companions_to_territory()
 
 
-## 레벨업 고르기를 다 함 (보기 첫 번째 = 동료는 방향 ①, auto_pick_by_story와 같은 셈). 칸이 차면 가장 먼저 배운 것을 잊음
+## 레벨업 고르기를 다 함 (보기 첫 번째)
 static func _settle_picks(run: RunState, warn: Array[String]) -> void:
 	for i in 200:
 		var pick: Dictionary = run.training.next_skill_pick()
@@ -290,13 +290,9 @@ static func _settle_picks(run: RunState, warn: Array[String]) -> void:
 			break
 		var unit_id: String = String(pick.unit_id)
 		var choice: String = String((pick.ids as Array)[0])
-		var forget: String = ""
-		if not choice.begins_with("perk:") and run.training.slots_full(unit_id) and not run.training.cards_of(unit_id).is_empty():
-			forget = run.training.cards_of(unit_id)[0]
-		if not run.training.choose_skill(choice, forget):
+		if not run.training.choose_skill(choice):
 			warn.append("레벨업 고르기 못 함: %s %s" % [unit_id, choice])
-			run.training.discard_skill_pick()
-	run.training.skill_notes.clear()
+			break
 
 
 ## 관리인 ★ → 그 종류 건물 첫 채에 감독
@@ -307,8 +303,8 @@ static func _add_supervisors(run: RunState, t: TerritoryLogic, entries: Array, w
 		run.sync_companions_to_territory()
 		for b: Dictionary in t.buildings:
 			if String(b.id) == building and int(b.days_left) == 0 and String(b.assigned) == "":
-				if not t.assign(sid, int(b.uid)):
-					warn.append("감독 못 함: %s → %s (%s)" % [sid, building, t.assign_block_reason(sid, int(b.uid))])
+				if not Foremen.assign(t, sid, int(b.uid)):
+					warn.append("감독 못 함: %s → %s (%s)" % [sid, building, Foremen.assign_block_reason(t, sid, int(b.uid))])
 				break
 
 
@@ -329,7 +325,7 @@ static func _gear(run: RunState, lord: Dictionary, warn: Array[String]) -> void:
 
 ## 칙령: 장착 칸 · 서랍 (영지와 같은 EdictSet)
 static func _edicts(run: RunState, d: Dictionary, warn: Array[String]) -> void:
-	for card_id: String in run.spoils.edict_set.wear(d.get("equipped", []), run.spoils.edict_slots_of(CardData.Slot.BATTLE), run.spoils.edict_slots_of(CardData.Slot.HOME)):  # 제 쪽 칸에 (C-297)
+	for card_id: String in run.spoils.edict_set.wear(d.get("equipped", []), run.spoils.edict_slots()):
 		warn.append(("없는 칙령 %s" if EdictSet.load_card(card_id) == null else "칙령 장착 못 함: %s") % card_id)
 	for card_id: String in d.get("drawer", []):
 		run.spoils.edict_set.drawer.append(card_id)
@@ -442,7 +438,7 @@ static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[
 	if t.stage >= 2:
 		t.reasons.on_stage(2)  # 승급 유품: 받은 것으로 (장면은 비움)
 		t.reasons.relic_queue.clear()
-		t.open_cellar_wall()
+		BuildingLevels.open_cellar_wall(t)
 		if not t.blueprints.has("portal"):
 			t.blueprints.append("portal")
 	t.reasons.cough = String(d.get("cough", ""))

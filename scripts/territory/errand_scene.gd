@@ -5,9 +5,9 @@ extends AuditScene
 var _run: RunState
 
 
-func _init(scene: Node, territory: TerritoryLogic) -> void:
+func _init(scene: TerritoryScene, territory: TerritoryLogic) -> void:
 	super(scene, territory)
-	_run = scene._run
+	_run = scene.the_run
 
 
 ## 지금 물을 것이 없으면 null
@@ -28,9 +28,9 @@ func _answer(side: String, said: String) -> Array:
 	return [_say("sebas", said, "smile")]
 
 
-static func open(scene: Node) -> void:
-	if not scene._calm() or scene._day_done:
+static func open(scene: TerritoryScene) -> void:
+	if not scene.calm() or scene.day_done:
 		return
-	var data: CutsceneData = ErrandScene.new(scene, scene._t).build()
+	var data: CutsceneData = ErrandScene.new(scene, scene.terr).build()
 	if data != null:
-		scene.play_map_scene(data, func() -> void: scene._refresh())
+		scene.play_map_scene(data, func() -> void: scene.refresh())

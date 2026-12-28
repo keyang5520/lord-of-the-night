@@ -86,13 +86,13 @@ func add_dish(uid: int, id: String, n: int) -> void:
 		return
 	if not dishes.has(uid):
 		dishes[uid] = {}
-	dishes[uid][id] = int(dishes[uid].get(id, 0)) + n
+	dishes[uid][id] = int((dishes[uid] as Dictionary).get(id, 0)) + n
 
 
 func _take_dish(uid: int, id: String, n: int = 1) -> void:
 	dishes[uid][id] = int(dishes[uid][id]) - n
 	if int(dishes[uid][id]) <= 0:
-		dishes[uid].erase(id)
+		(dishes[uid] as Dictionary).erase(id)
 	if (dishes[uid] as Dictionary).is_empty():
 		dishes.erase(uid)
 
@@ -226,7 +226,7 @@ func eat(p: Dictionary, src: Dictionary) -> bool:
 		p.satiety = mini(int(p.satiety) + int(info.satiety), 100)
 		eaten += 1
 		if adult:
-			if t.special(t.by_uid(uid), "cook"):  # 마르타 감독 식당: 먹은 영지민 기분 +3 (C-052)
+			if Foremen.special(t, t.by_uid(uid), "cook"):  # 마르타 감독 식당: 먹은 영지민 기분 +3 (C-052)
 				t.book.add_memory_text(p, "marta_meal", "마르타의 손맛", r.supervise_meal_mood, 1)
 			if int(info.get("mood", 0)) != 0:
 				t.book.add_memory_text(p, "dish:" + id, String(info.get("mood_text", info.name)), int(info.mood), 1)
@@ -253,7 +253,7 @@ func eat(p: Dictionary, src: Dictionary) -> bool:
 			sick_today += 1
 		if res in ["fish", "meat"] and not told_raw:
 			told_raw = true
-			t._day_report.append("세바스: 인간은 날생선을 먹으면 고장 납니다. 굽는 사람이 필요합니다. (식당을 짓고 요리사를)")
+			t.day_report.append("세바스: 인간은 날생선을 먹으면 고장 납니다. 굽는 사람이 필요합니다. (식당을 짓고 요리사를)")
 	return true
 
 
@@ -481,7 +481,7 @@ func choose_recipe(b: Dictionary) -> Dictionary:
 	if not urgent.is_empty():
 		cands = urgent
 	for rec in cands:
-		if here == 0 or int(dishes.get(int(b.uid), {}).get(rec.id, 0)) * 2 <= here:
+		if here == 0 or int((dishes.get(int(b.uid), {}) as Dictionary).get(rec.id, 0)) * 2 <= here:
 			return rec
 	return cands[0]
 
@@ -491,7 +491,7 @@ func finish_cooking(b: Dictionary, cook: Dictionary) -> void:
 	var t: TerritoryLogic = _terr()
 	var id: String = String(b.cooking.dish)
 	var out: int = int(dish(id).get("out", 1))
-	var big: bool = b.id == "canteen" and (int(cook.get("skills", {}).get("cook", 0)) >= 3 or String(b.get("assigned", "")) == "cook")
+	var big: bool = b.id == "canteen" and (int((cook.get("skills", {}) as Dictionary).get("cook", 0)) >= 3 or String(b.get("assigned", "")) == "cook")
 	if big and t.rng.randf() < _rules().big_hand_chance:
 		out += 1
 	add_dish(int(b.uid), id, mini(out, maxi(cap(b) - store_total(int(b.uid)), 0)))  # 보관 상한 넘게는 안 쌓임

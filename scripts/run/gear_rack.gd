@@ -122,9 +122,9 @@ func equip(unit_id: String, uid: int) -> bool:
 	if g.is_empty() or equip_block_reason(unit_id, g) != "":
 		return false
 	for other: String in equipped:  # 다른 사람이 끼고 있었으면 벗김
-		for key: String in equipped[other].keys():
+		for key: String in (equipped[other] as Dictionary).keys():
 			if equipped[other][key] == uid:
-				equipped[other].erase(key)
+				(equipped[other] as Dictionary).erase(key)
 	var slots: Dictionary = equipped.get(unit_id, {})
 	slots[slot_key(gear_data(g))] = uid
 	equipped[unit_id] = slots
@@ -133,15 +133,15 @@ func equip(unit_id: String, uid: int) -> bool:
 
 func unequip(unit_id: String, key: String) -> void:
 	if equipped.has(unit_id):
-		equipped[unit_id].erase(key)
+		(equipped[unit_id] as Dictionary).erase(key)
 
 
 func equipped_gear(unit_id: String, key: String) -> Dictionary:
-	return gear_by_uid(equipped.get(unit_id, {}).get(key, 0))
+	return gear_by_uid((equipped.get(unit_id, {}) as Dictionary).get(key, 0))
 
 
 ## 장비 능력치를 전투 데이터에 (equipment.md 3·5장)
-func _apply_gear(data: UnitData) -> void:
+func apply_gear(data: UnitData) -> void:
 	var weapon: Dictionary = equipped_gear(data.id, "weapon")
 	if not weapon.is_empty():
 		var w: EquipmentData = gear_data(weapon)
@@ -218,7 +218,7 @@ func exclusive_list() -> Array[ExclusiveData]:
 	var list: Array[ExclusiveData] = []
 	for item_id: String in ExclusiveData.ALL:
 		var data: ExclusiveData = ExclusiveData.of(item_id)
-		if data != null and (exclusives.has(data.owner) or run._has_named(data.owner)):
+		if data != null and (exclusives.has(data.owner) or run.has_named(data.owner)):
 			list.append(data)
 	return list
 
@@ -230,9 +230,9 @@ func exclusive_block_reason(data: ExclusiveData) -> String:
 		return "만들었음"
 	if not exclusives.has(data.owner):
 		return "%s 필요: %s" % [data.core, data.core_from]
-	if not run._has_named(data.owner):
+	if not run.has_named(data.owner):
 		return "%s 아직 합류하지 않음" % BattleTypes.josa(data.owner_name, "이", "가")
-	var no_smith: String = run.territory.smithy_block() if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
 	if no_smith != "":
 		return no_smith
 	for key: String in data.cost:
@@ -254,22 +254,22 @@ func craft_exclusive(data: ExclusiveData) -> bool:
 ## 강화 성공 확률 (C-056: +1~+3 실패 없음)
 func enhance_chance(g: Dictionary) -> float:
 	var run: RunState = _r()
-	return 0.0 if int(g.plus) >= run._territory_rules().enhance_max else 1.0
+	return 0.0 if int(g.plus) >= run.territory_rules().enhance_max else 1.0
 
 
 ## 강화 금화: +n마다 20, 드워프식 용광로 (설계도, C-054)가 있으면 −30%
 func enhance_gold(g: Dictionary) -> int:
 	var run: RunState = _r()
-	var cost: int = int(g.plus) * run._territory_rules().enhance_gold_per_plus
+	var cost: int = int(g.plus) * run.territory_rules().enhance_gold_per_plus
 	if run.territory != null and run.territory.count_built("blast_furnace") > 0:
-		cost = ceili(cost * (1.0 - run._territory_rules().furnace_enhance_cut - run.territory.level_bonus("blast_furnace", 0, "blast_enhance")))
+		cost = ceili(cost * (1.0 - run.territory_rules().furnace_enhance_cut - run.territory.level_bonus("blast_furnace", 0, "blast_enhance")))
 	return cost
 
 
 func enhance_block_reason(g: Dictionary) -> String:
 	var run: RunState = _r()
-	var rules: TerritoryRules = run._territory_rules()
-	var no_smith: String = run.territory.smithy_block() if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var rules: TerritoryRules = run.territory_rules()
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
 	if no_smith != "":
 		return no_smith
 	if gear_data(g).slot == EquipmentData.Slot.ACCESSORY:
@@ -298,20 +298,20 @@ func enhance(uid: int) -> String:
 	if run.rng.randf() < chance:
 		g.plus += 1
 		g.fails = 0
-		if run.territory.special_on("smithy", "blacksmith") and run.territory.masterwork_day != run.territory.day and g.plus < run._territory_rules().enhance_max \
+		if Foremen.special_on(run.territory, "smithy", "blacksmith") and run.territory.masterwork_day != run.territory.day and g.plus < run.territory_rules().enhance_max \
 				and gear_data(g).slot == EquipmentData.Slot.WEAPON:  # 볼크 감독 걸작: 무기 강화 하루 1번 +1 더 (C-052)
 			g.plus += 1
 			run.territory.masterwork_day = run.territory.day
 			return "강화 성공 + 볼크의 걸작! %s" % gear_name(g)
 		return "강화 성공! %s" % gear_name(g)
 	g.fails += 1
-	return "강화 실패… (확률 %d%%, 다음엔 +%d%%p)" % [roundi(chance * 100), roundi(g.fails * run._territory_rules().enhance_fail_bonus * 100)]
+	return "강화 실패… (확률 %d%%, 다음엔 +%d%%p)" % [roundi(chance * 100), roundi(g.fails * run.territory_rules().enhance_fail_bonus * 100)]
 
 
 func element_block_reason(g: Dictionary, element: String) -> String:
 	var run: RunState = _r()
-	var rules: TerritoryRules = run._territory_rules()
-	var no_smith: String = run.territory.smithy_block() if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var rules: TerritoryRules = run.territory_rules()
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
 	if no_smith != "":
 		return no_smith
 	if gear_data(g).slot != EquipmentData.Slot.WEAPON:
@@ -335,7 +335,7 @@ func add_element(uid: int, element: String) -> bool:
 	var g: Dictionary = gear_by_uid(uid)
 	if element_block_reason(g, element) != "":
 		return false
-	var cost: String = run._territory_rules().element_costs[element]
+	var cost: String = run.territory_rules().element_costs[element]
 	var item: String = cost.get_slice(":", 0)
 	var amount: int = int(cost.get_slice(":", 1))
 	if item == "blood":

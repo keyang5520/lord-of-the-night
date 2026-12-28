@@ -72,9 +72,7 @@ static func box_rect(view: Vector2) -> Rect2:
 ## 초상 없이 상자 폭을 다 쓰는 대사 (식탁: 두 얼굴은 상자 위에 따로 섬). 이름은 상자 안 위, 글은 그 아래. 상자를 돌려줌
 static func draw_wide_say(canvas: CanvasItem, view: Vector2, who: String, text: String, shown: float) -> Rect2:
 	var box: Rect2 = box_rect(view)
-	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.96) if not GameTheme.contrast() else Color(0.02, 0.01, 0.03))
-	canvas.draw_rect(box, MoonTheme.SILVER, false, 2.0)
-	canvas.draw_rect(box.grow(-5.0), MoonTheme.LINE, false, 1.0)
+	canvas.draw_style_box(MoonTheme.talk(), box)
 	if who != "":
 		canvas.draw_string(GameTheme.pixel(20), box.position + Vector2(28, 32), String(NAMES.get(who, who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameTheme.GOLD)
 	canvas.draw_multiline_string(ThemeDB.fallback_font, box.position + Vector2(28, 62 if who != "" else 44), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 56.0, GameTheme.read_size(18), -1, ink(who, false))
@@ -86,9 +84,7 @@ static func draw_panel(canvas: CanvasItem, box: Rect2) -> void:
 	if CozyTheme.above_ground():
 		canvas.draw_style_box(CozyTheme.window(), box)
 		return
-	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.95))
-	canvas.draw_rect(box, MoonTheme.SILVER, false, 2.0)
-	canvas.draw_rect(box.grow(-5.0), MoonTheme.LINE, false, 1.0)
+	canvas.draw_style_box(MoonTheme.talk(), box)
 
 
 ## 초상: 상자 위로 서서 아래가 상자에 살짝 겹침. 그린 네모를 돌려줌 (그림이 없으면 도형)

@@ -5,7 +5,7 @@ extends RefCounted
 var picks_left: int = 0
 ## 가진 칙령: 장착 칸 · 서랍 · 「+」 · 성장 (cards.md, C-055). 영지와 같은 객체
 var edict_set: EdictSet = EdictSet.new()
-## 장착한 칙령 id 전부 (전투 칸 → 영지 칸, 읽기만) = edict_set.equipped()
+## 제단에 건 칙령 id 전부 (칸 순서, 읽기만) = edict_set.equipped()
 var edicts: Array[String]:
 	get:
 		return edict_set.equipped()
@@ -26,6 +26,8 @@ var quest_spoil_now: Dictionary = {}
 ## 이번 귀환 전리품이 서장 첫 전리품인가 (칙령 3장, 피 태그 1장 포함)
 var opening_spoils: bool = false
 
+## 칸을 여는 일 셋 (locked_slots)
+const SLOT_FROM: Array[String] = ["%d일 새벽", "영지 승급", "금니 바르그를 이김"]
 static var _edict_cache: Array[CardData] = []
 var _run: WeakRef
 
@@ -39,34 +41,33 @@ func _r() -> RunState:
 
 
 ## 귀환 보상 고르기 수 (rewards.md 3장): 이긴 전투가 없으면 0, 문지기를 잡은 밤 (밤 지도) · 보스 밤 (고정 전투 런)은 2 — 최대 2
-func _picks_for_night(boss: bool) -> int:
+func picks_for_night(boss: bool) -> int:
 	if night_wins <= 0:
 		return 0
 	return 2 if boss else 1
 
 
-## 칙령 총 칸: 3으로 시작 → 2단계 승급 4 → 3단계 승급 5 → 처음으로 문지기를 잡으면 6 (cards.md 2장, C-129)
+## 칙령 칸 (한 줄): 2로 시작 → 5일 새벽 · 승급 · 처음으로 문지기를 잡으면 하나씩 → 최대 5 (cards.md 2장)
 func edict_slots() -> int:
+	return _r().plan.edict_slots_base + SLOT_FROM.size() - locked_slots().size()
+
+
+## 아직 안 열린 칸을 여는 일 (열리는 차례대로, 제단의 자물쇠 툴팁)
+func locked_slots() -> Array[String]:
 	var run: RunState = _r()
-	var slots: int = run.plan.edict_slots_base
-	if run.territory != null:
-		slots += mini(maxi(run.territory.stage - 1, 0), 2)
-		if run.territory.day >= run.plan.edict_slot_day:  # 새 이야기 (C-308): 감찰 준비가 시작되는 5일 새벽에 하나
-			slots += 1
-	if run.field_flags.keys().any(func(k: String) -> bool: return k.begins_with("gate:")):
-		slots += 1
-	return slots
+	var out: Array[String] = []
+	if run.territory == null or run.territory.day < run.plan.edict_slot_day:
+		out.append(SLOT_FROM[0] % run.plan.edict_slot_day)
+	if run.territory == null or run.territory.stage < 2:
+		out.append(SLOT_FROM[1])
+	if not run.field_flags.keys().any(func(k: String) -> bool: return k.begins_with("gate:")):
+		out.append(SLOT_FROM[2])
+	return out
 
 
-## 그 쪽 칸 수 (C-297): 전투 = 총 칸의 절반을 올림, 영지 = 나머지 (3 → 2+1 · 4 → 2+2 · 5 → 3+2 · 6 → 3+3)
-func edict_slots_of(side: CardData.Slot) -> int:
-	return ceili(edict_slots() / 2.0) if side == CardData.Slot.BATTLE else floori(edict_slots() / 2.0)
-
-
-## 칸 수 한 줄: 「전투 1/2 · 영지 1/1 · 서랍 2/4」 (귀환 · 퀘스트 보상 화면)
+## 칸 수 한 줄: 「2/3 · 서랍 2/4」 (귀환 · 퀘스트 보상 화면이 앞에 「칙령 칸」을 붙임)
 func edict_count_text() -> String:
-	return "전투 %d/%d · 영지 %d/%d · 서랍 %d/%d" % [edict_set.battle.size(), edict_slots_of(CardData.Slot.BATTLE), edict_set.home.size(), edict_slots_of(CardData.Slot.HOME),
-		edict_set.drawer.size(), drawer_slots()]
+	return "%d/%d · 서랍 %d/%d" % [edict_set.worn.size(), edict_slots(), edict_set.drawer.size(), drawer_slots()]
 
 
 ## 서랍 칸: 4 → 영주 집 서재에서 피 30 → 5 · 피 60 → 6 (C-306: 피 상한 100인 1단계에서도 살 수 있게)
@@ -86,7 +87,7 @@ func drawer_slot_cost() -> int:
 func buy_drawer_slot() -> bool:
 	var run: RunState = _r()
 	var cost: int = drawer_slot_cost()
-	if cost < 0 or not run._take_blood(cost):
+	if cost < 0 or not run.take_blood(cost):
 		return false
 	edict_set.drawer_bought += 1
 	return true
@@ -105,26 +106,41 @@ func edict_value(card_id: String) -> float:
 func edict_battle_values() -> Dictionary:
 	var run: RunState = _r()
 	var values: Dictionary = {}
-	for card_id: String in ["sharp_fangs", "dread_aura", "cold_gaze", "blood_cycle", "blood_pact"]:
+	for card_id: String in ["sharp_fangs", "dread_aura", "blood_cycle", "blood_pact", "lord_of_thirst", "wind_excuse", "kneel"]:
 		if has_edict(card_id):
 			values[card_id] = edict_value(card_id)
 	if has_edict("undying_coffin") and not run.coffin_spent:
 		values["undying_coffin"] = edict_value("undying_coffin")
-	if has_edict("blood_oath"):  # 피의 서약의 대가: 동료가 받는 피해 + (C-297)
+	if has_edict("quiet_hand") and not run.quiet_spent:
+		values["quiet_hand"] = 1
+	if has_edict("oath_of_loyalty") and not run.loyal_spent:
+		values["oath_of_loyalty"] = 1
+	if has_edict("blood_oath"):  # 피의 서약의 대가: 동료가 받는 피해 +
 		values["blood_oath_cost"] = edict_set.value2("blood_oath")
-	if edict_set.has("benevolent_lord", CardData.Slot.BATTLE) and run.territory != null and run.territory.secret.scale_stage() >= 2:  # 자애로운 영주: 통치 저울 +50↑ (C-157)
-		values["benevolent_lord"] = edict_set.value("benevolent_lord", CardData.Slot.BATTLE)
-	var stage: int = run.territory.secret.scale_stage() if run.territory != null else 0
-	if stage <= -2:  # 「공포의 기운」 기본 (C-160): 저울 −50↓이면 칙령 없이 약화 3초, 칙령이 있으면 +3초
+	if has_edict("rumor_master"):  # 소문의 주인: 의심 10마다
+		values["rumor_master"] = minf(edict_value("rumor_master") * floori((run.territory.suspicion if run.territory != null else 0) / 10.0), edict_set.value2("rumor_master"))
+	var path: String = RulePath.of(run.territory)
+	if path == "love" and has_edict("benevolent_lord"):  # 자애로운 영주: 자애의 길일 때만
+		values["benevolent_lord"] = edict_value("benevolent_lord")
+	if path == "fear":  # 「공포의 기운」 기본 (C-160): 칙령 없이 약화 3초, 칙령이 있으면 +3초
 		values["dread_aura"] = float(values.get("dread_aura", 0.0)) + run.plan.scale_dread_bonus if values.has("dread_aura") else run.plan.scale_dread_seconds
-	elif stage >= 2 and not run.prayer_spent:  # 「영지의 기도」 (C-160): 저울 +50↑, 밤에 한 번 영주 HP 30%↓ 보호막
+	elif path == "love" and (not run.prayer_spent or values.has("benevolent_lord")):  # 「영지의 기도」 (C-160): 밤에 한 번 (자애로운 영주면 전투마다) 영주 HP 30%↓ 보호막
 		values["land_prayer"] = run.plan.scale_prayer_shield
-	values["tag_blood"] = edict_tag_level("blood")
+	for tag: String in EdictSet.BONUS:
+		values["tag_" + tag] = edict_tag_level(tag)
 	return values
 
 
+## 밤에 오른 의심에 곱할 값: 철의 통금 · 공범의 마을 (마을이 믿는 말 2 이상)
+func night_suspicion_mult() -> float:
+	var mult: float = 1.0 - edict_value("iron_curfew") / 100.0
+	if has_edict("accomplice_village") and LieThread.trust(_r()) >= roundi(edict_set.value2("accomplice_village")):
+		mult *= 1.0 - edict_value("accomplice_village") / 100.0
+	return maxf(mult, 0.0)
+
+
 ## 영지가 칙령을 보게 함 (같은 객체를 나눠 씀: 고르면 영지에도 바로)
-func _link_edicts() -> void:
+func link_edicts() -> void:
 	var run: RunState = _r()
 	edict_set.plus_mult = run.plan.edict_plus_mult
 	if run.territory != null:
@@ -136,7 +152,7 @@ func edict_tag_counts() -> Dictionary:
 	return edict_set.tag_counts()
 
 
-## 태그 보너스 단계 (cards.md 5장): 0 · 2 · 4 · 6
+## 태그 보너스 단계 (cards.md 4장): 0 · 2 버릇 · 3 칭호
 func edict_tag_level(tag: String) -> int:
 	return edict_set.tag_level(tag)
 
@@ -156,7 +172,7 @@ func is_bonus_pick() -> bool:
 
 
 ## 귀환 정산 (C-129): 이 밤에 새로 생긴 깃발로 금색 보장 · 문지기 이름을 셈 (field_flags에 합치기 전에 부름)
-func _spoils_night_marks(night: NightMapLogic) -> void:
+func spoils_night_marks(night: NightMapLogic) -> void:
 	var run: RunState = _r()
 	for key: String in night.flags:
 		if run.field_flags.has(key):
@@ -165,9 +181,8 @@ func _spoils_night_marks(night: NightMapLogic) -> void:
 			spoils_gold_night = true
 			var at: String = key.get_slice(":", 1)
 			if String(night.map.site(at).get("role", "")) == "gate":
-				gatekeeper_tonight = String(night.map.strong.get(at, {}).get("name", "문지기"))
+				gatekeeper_tonight = String(((night.map.strong as Dictionary).get(at, {}) as Dictionary).get("name", "문지기"))
 		elif key.begins_with("base_open:"):  # 영지 가장 깊은 거점 (20칸)을 처음 엶 (교차 마을 · 다른 거점은 아님)
-			edict_set.grow("plant_banner")  # 칙령 「깃발 꽂기」: 새로 연 거점마다 (C-297)
 			var s: Dictionary = night.map.site(key.get_slice(":", 1))
 			if String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == 20:
 				spoils_gold_night = true
@@ -216,14 +231,14 @@ func spoil_info(entry: String) -> Dictionary:
 			info.plus = run.gear_rack.gear.any(func(g: Dictionary) -> bool: return g.id == id)
 		"blueprint":  # 설계도 (C-054) + 그 건물 마법 재료 (C-173)
 			var data: BuildingData = TerritoryLogic.building_data(id)
-			info.name = (data.display_name if data != null else id) + (run.territory.blueprint_bonus_text(id) if run.territory != null else "")
-			info.text = (" · ".join(run.territory.tip_plain(data, 1)) if run.territory != null else " · ".join(data.tooltip)) if data != null else ""
+			info.name = (data.display_name if data != null else id) + (BuildingLevels.blueprint_bonus_text(run.territory, id) if run.territory != null else "")
+			info.text = (" · ".join(WorkReport.tip_plain(run.territory, data, 1)) if run.territory != null else " · ".join(data.tooltip)) if data != null else ""
 		"visitor":  # 찾아온 사람 (C-054): 숙련 ★3, 드물게 장인
 			if id == "sup" or id == "hunter":  # 감독 ★2 · 모험가 ★3 (C-099)
 				var star: int = int(entry.get_slice(":", 2))
 				var who: Dictionary = _visitor_sup_info(entry)
 				if id == "sup" and String(who.fit) != "":  # 누구인지 · 무엇을 잘하는지 (C-307)
-					var tr: TerritoryRules = run._territory_rules()
+					var tr: TerritoryRules = run.territory_rules()
 					info.name = "관리인 %s %s" % [who.name, "★".repeat(star)]
 					var lines: PackedStringArray = ["%s 효율 +%d%%%s" % [TerritoryLogic.building_data(String(who.fit)).display_name, roundi(tr.sup_fit_bonus[star - 1] * 100.0), " (아직 없는 건물)" if run.territory == null or run.territory.count_built(String(who.fit)) == 0 else ""]]
 					for tid: String in who.traits:
@@ -235,7 +250,7 @@ func spoil_info(entry: String) -> Dictionary:
 				info.text = "내일 아침 성에 옵니다. " + ("건물 하나를 잘 감독합니다." if id == "sup" else "밤에 데려갈 수 있습니다 (길드 자리 1).")
 				return info
 			var artisan: String = entry.get_slice(":", 2) if entry.get_slice_count(":") > 2 else ""
-			var r: TerritoryRules = run._territory_rules()
+			var r: TerritoryRules = run.territory_rules()
 			info.name = String(r.artisans[artisan][0]) if artisan != "" else "숙련 일꾼 (%s ★3)" % id_skill_name(id)
 			info.text = ("장인 — %s에 앉히면 「명품」" % TerritoryLogic.building_data(String(r.artisans[artisan][1])).display_name) if artisan != "" else "갈림길에 숙련 일꾼이 찾아왔습니다. 바로 영지민으로."
 	return info
@@ -255,7 +270,7 @@ func spoil_needs_target(entry: String) -> bool:
 		"refine":
 			return true
 		"edict":
-			return not info.plus and edict_room(String(info.id)) == CardData.Slot.EITHER and edict_set.drawer.size() >= drawer_slots()
+			return not info.plus and not edict_room() and edict_set.drawer.size() >= drawer_slots()
 		"decree":
 			return edict_set.drawer.size() >= drawer_slots()
 	return false
@@ -286,7 +301,7 @@ func pick_spoil(entry: String, target: String = "") -> bool:
 				return false
 			edict_set.plus.append(target)
 		"blueprint":
-			if run.territory == null or run.territory.grant_blueprint(run.rng, id) == "":
+			if run.territory == null or BuildingLevels.grant_blueprint(run.territory, run.rng, id) == "":
 				return false
 		"trinket":
 			run.gear_rack.add_trinket(id)
@@ -298,9 +313,9 @@ func pick_spoil(entry: String, target: String = "") -> bool:
 				come.merge(_visitor_sup_info(entry))
 				run.territory.arrivals.append(come)
 				var said: Array[String] = []
-				run._take_arrivals(said)  # 새벽 = 아침: 바로 성에
+				run.take_arrivals(said)  # 새벽 = 아침: 바로 성에
 				if run.last_night.has("notes"):
-					run.last_night.notes.append_array(said)
+					(run.last_night.notes as Array).append_array(said)
 			else:
 				_welcome_visitor(id, String(entry.get_slice(":", 2)) if entry.get_slice_count(":") > 2 else "")
 		_:
@@ -321,45 +336,28 @@ func refine_targets() -> Array[String]:
 	return list
 
 
-## 이 칙령이 들어갈 빈 칸이 있는 쪽 (「둘 다」는 전투 먼저). 없으면 EITHER
-func edict_room(card_id: String) -> CardData.Slot:
-	for side: CardData.Slot in EdictSet.sides_for(card_id):
-		if edict_set.cells(side).size() < edict_slots_of(side):
-			return side
-	return CardData.Slot.EITHER
+## 제단에 빈 칸이 있나
+func edict_room() -> bool:
+	return edict_set.worn.size() < edict_slots()
 
 
-## 자리가 없을 때 불태울 수 있는 것 (C-297): 새 칙령 = 같은 쪽에 낀 칙령 + 서랍 · 포고 = 서랍
+## 자리가 없을 때 불태울 수 있는 것: 새 칙령 = 건 칙령 + 서랍 · 포고 = 서랍
 func burn_targets(info: Dictionary) -> Array[String]:
-	var list: Array[String] = []
-	if String(info.kind) == "edict":
-		for side: CardData.Slot in EdictSet.sides_for(String(info.id)):
-			list.append_array(edict_set.cells(side))
-	list.append_array(edict_set.drawer)
-	return list
+	return edict_set.worn + edict_set.drawer if String(info.kind) == "edict" else edict_set.drawer.duplicate()
 
 
 func _place_edict(card_id: String, burn: String) -> bool:
-	var room: CardData.Slot = edict_room(card_id)
-	if room != CardData.Slot.EITHER:
-		edict_set.cells(room).append(card_id)
+	if edict_room():
+		edict_set.worn.append(card_id)
+		edict_set.note_up(card_id, now())
 		return true
-	if edict_set.drawer.size() < drawer_slots():
-		edict_set.drawer.append(card_id)
-		return true
-	var worn: CardData.Slot = edict_set.side_of(burn)
-	if worn != CardData.Slot.EITHER:
-		if not EdictSet.sides_for(card_id).has(worn):
-			return false
-		var index: int = edict_set.cells(worn).find(burn)
-		burn_edict(burn)
-		edict_set.cells(worn).insert(index, card_id)
-		return true
-	if edict_set.drawer.has(burn):
-		burn_edict(burn)
-		edict_set.drawer.append(card_id)
-		return true
-	return false
+	if not edict_set.worn.has(burn):
+		return _place_in_drawer(card_id, burn)
+	var index: int = edict_set.worn.find(burn)
+	burn_edict(burn)
+	edict_set.worn.insert(index, card_id)
+	edict_set.note_up(card_id, now())
+	return true
 
 
 func _place_in_drawer(entry: String, burn: String) -> bool:
@@ -376,85 +374,84 @@ func _place_in_drawer(entry: String, burn: String) -> bool:
 ## 칙령 · 포고를 불태움 (칸 · 서랍에서 사라짐, 피 +10). 받은 피 (없으면 0)
 func burn_edict(entry: String) -> int:
 	var run: RunState = _r()
-	if edicts.has(entry):
-		edict_set.cells(edict_set.side_of(entry)).erase(entry)
+	if edict_set.worn.has(entry):
+		edict_set.worn.erase(entry)
 	elif edict_set.drawer.has(entry):
 		edict_set.drawer.erase(entry)
 	else:
 		return 0
 	if not EdictSet.is_decree(entry):
 		edict_set.plus.erase(entry)
-		edict_set.growth.erase(entry)
-	run._give_blood(run.plan.edict_burn_blood)
+	run.give_blood(run.plan.edict_burn_blood)
 	return run.plan.edict_burn_blood
 
 
-## 서랍 칙령을 제 쪽 빈 칸에 장착 (해 질 녘 · 새벽, C-297). to = 이 쪽에만 (제단에서 누른 줄).
-## 그 쪽이 차 있으면 replace_id와 자리를 바꿈 (다른 쪽 칙령과는 못 바꿈). 성공하면 true
-func equip_edict(card_id: String, replace_id: String = "", to: CardData.Slot = CardData.Slot.EITHER) -> bool:
+## 지금 (게임 분, 날 × 1440 + 시각): 칙령을 걸고 내린 때를 적는 데 씀
+func now() -> int:
+	var run: RunState = _r()
+	return run.territory.day * 1440 + run.territory.minute if run.territory != null else run.current_day() * 1440
+
+
+## 걸려 있는 칙령을 지금 내릴 수 있나: 하루에 한 장 (방금 건 것은 언제나)
+func can_take_down(card_id: String) -> bool:
+	return edict_set.can_take_down(card_id, now())
+
+
+## 오늘 내릴 몫이 남았나 (제단의 표시)
+func swap_left() -> bool:
+	return edict_set.down_day != now() / 1440
+
+
+## 서랍 칙령을 제단에 걺. 빈 칸이 있으면 그냥, 없으면 replace_id를 내리고 그 자리에 (하루에 한 장). 성공하면 true
+func equip_edict(card_id: String, replace_id: String = "") -> bool:
 	if not edict_set.drawer.has(card_id) or EdictSet.is_decree(card_id):
 		return false
-	var worn: CardData.Slot = edict_set.side_of(replace_id)
-	if worn != CardData.Slot.EITHER:
-		to = worn
-	if to == CardData.Slot.EITHER:
-		to = edict_room(card_id)
-	if to == CardData.Slot.EITHER or not EdictSet.sides_for(card_id).has(to):
-		return false
-	var row: Array[String] = edict_set.cells(to)
-	if row.size() < edict_slots_of(to):
+	if edict_room():
 		edict_set.drawer.erase(card_id)
-		row.append(card_id)
-		return true
-	if worn == CardData.Slot.EITHER:
-		return false
-	row[row.find(replace_id)] = card_id
-	edict_set.drawer[edict_set.drawer.find(card_id)] = replace_id
+		edict_set.worn.append(card_id)
+	else:
+		if not can_take_down(replace_id):
+			return false
+		edict_set.note_down(replace_id, now())
+		edict_set.worn[edict_set.worn.find(replace_id)] = card_id
+		edict_set.drawer[edict_set.drawer.find(card_id)] = replace_id
+	edict_set.note_up(card_id, now())
 	return true
 
 
-## 장착 칙령을 서랍으로 (서랍에 자리가 있을 때)
+## 건 칙령을 서랍으로 (서랍에 자리가 있고, 오늘 아직 안 내렸을 때)
 func unequip_edict(card_id: String) -> bool:
-	if not edicts.has(card_id) or edict_set.drawer.size() >= drawer_slots():
+	if not can_take_down(card_id) or edict_set.drawer.size() >= drawer_slots():
 		return false
-	edict_set.cells(edict_set.side_of(card_id)).erase(card_id)
+	edict_set.note_down(card_id, now())
+	edict_set.worn.erase(card_id)
 	edict_set.drawer.append(card_id)
 	return true
 
 
-## 장착 칙령을 side 쪽 칸 index로 (C-113 · C-297): 다른 칙령이 있으면 자리 바꿈, 빈 칸이면 맨 뒤 칸으로.
-## 쪽을 넘는 것은 두 칙령이 모두 상대 쪽에 들어갈 수 있을 때만
-func place_edict(card_id: String, side: CardData.Slot, index: int) -> bool:
-	var from: CardData.Slot = edict_set.side_of(card_id)
-	if from == CardData.Slot.EITHER or index < 0 or index >= edict_slots_of(side) or not EdictSet.sides_for(card_id).has(side):
-		return false
-	var old: Array[String] = edict_set.cells(from)
-	var row: Array[String] = edict_set.cells(side)
-	var at: int = old.find(card_id)
-	if from == side and index == at:
+## 건 칙령을 칸 index로: 다른 칙령이 있으면 자리 바꿈, 빈 칸이면 맨 뒤로 (거울의 「앞 칸」을 고를 때. 내리는 것이 아니라 언제나)
+func place_edict(card_id: String, index: int) -> bool:
+	var row: Array[String] = edict_set.worn
+	var at: int = row.find(card_id)
+	if at < 0 or index < 0 or index >= edict_slots() or index == at:
 		return false
 	if index < row.size():
-		var other: String = row[index]
-		if not EdictSet.sides_for(other).has(from):
-			return false
-		old[at] = other
+		row[at] = row[index]
 		row[index] = card_id
 	else:
-		old.remove_at(at)
+		row.remove_at(at)
 		row.append(card_id)
 	return true
 
 
-## C-297 전 저장 (장착이 한 묶음): 순서대로 제 쪽 칸 → 넘치면 서랍 → 서랍도 넘치면 「+」 없는 낮은 등급부터 불태움 (피 +10)
-func migrate_edicts() -> void:
+## 칸보다 많이 걸린 저장: 뒤에서부터 서랍으로 → 서랍도 넘치면 「+」 없는 낮은 등급부터 불태움 (피 +10)
+func fit_slots() -> void:
 	var run: RunState = _r()
-	if edict_set.legacy.is_empty():
-		return
-	edict_set.drawer.append_array(edict_set.wear(edict_set.legacy, edict_slots_of(CardData.Slot.BATTLE), edict_slots_of(CardData.Slot.HOME)))
-	edict_set.legacy.clear()
+	while edict_set.worn.size() > edict_slots():
+		edict_set.drawer.append(edict_set.worn.pop_back())
 	var burned: PackedStringArray = []
 	while edict_set.drawer.size() > drawer_slots():
-		var list: Array = edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e) and load_edict(e) != null)
+		var list: Array = edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e))
 		if list.is_empty():
 			break
 		var rank: Callable = func(e: String) -> int: return load_edict(e).grade + (100 if edict_set.is_plus(e) else 0)
@@ -462,7 +459,35 @@ func migrate_edicts() -> void:
 		burned.append("「%s」" % load_edict(worst).display_name)
 		burn_edict(worst)
 	if not burned.is_empty() and run.territory != null:
-		run.territory.castle.lines.append("칙령 칸이 전투와 영지로 나뉘었습니다. 서랍에 다 들어가지 않는 %s 불태웠습니다. (피 +%d)" % [BattleTypes.josa(" · ".join(burned), "을", "를"), burned.size() * run.plan.edict_burn_blood])
+		run.territory.castle.lines.append("제단이 좁아져 서랍에도 다 들어가지 않는 %s 불태웠습니다. (피 +%d)" % [BattleTypes.josa(" · ".join(burned), "을", "를"), burned.size() * run.plan.edict_burn_blood])
+
+
+## 이 칙령을 걸면 지금 빌드가 어떻게 되나 한 줄 (전리품 카드 · 제단 설명 칸)
+func fit_line(card_id: String) -> String:
+	var card: CardData = load_edict(card_id)
+	if card == null:
+		return ""
+	if edict_set.owns(card_id) and edict_set.is_plus(card_id):
+		return ""
+	if card_id == EdictSet.MIRROR:
+		return "거울은 앞 칸을 따라 합니다" if not edicts.is_empty() else "앞에 비출 칙령이 아직 없습니다"
+	var tag: String = card.tags[0]
+	var name: String = String(CardData.TAG_NAMES[tag])
+	var n: int = int(edict_tag_counts().get(tag, 0))
+	if edicts.has(card_id):
+		return "%s %d장째 걸려 있음" % [name, n]
+	match n + 1:
+		EdictSet.HABIT:
+			return "걸면 %s 2장 — %s" % [name, EdictSet.BONUS[tag].habit]
+		EdictSet.TITLE:
+			return "걸면 칭호 「%s」" % EdictSet.BONUS[tag].title
+	if n >= EdictSet.TITLE:
+		return "이미 「%s」" % EdictSet.BONUS[tag].title
+	var top: String = ""
+	for other: String in edict_tag_counts():
+		if int(edict_tag_counts()[other]) >= EdictSet.HABIT:
+			top = other
+	return "%s 첫 장%s" % [name, " (지금은 %s %d장)" % [CardData.TAG_NAMES[top], int(edict_tag_counts()[top])] if top != "" else ""]
 
 
 ## 서랍의 포고를 쓴다 (한 번 쓰면 사라짐). 결과 문장 ("" = 못 씀)
@@ -503,14 +528,14 @@ func skip_edict() -> void:
 	var run: RunState = _r()
 	if not can_skip_spoils():
 		return
-	run._add_gold(run.plan.edict_skip_gold)
+	run.add_gold(run.plan.edict_skip_gold)
 	_end_pick()
 
 
 ## 다시 뽑기: 피 20으로 3장을 새로. 피가 모자라면 false
 func reroll_edict() -> bool:
 	var run: RunState = _r()
-	if not run._take_blood(run.plan.edict_reroll_blood):
+	if not run.take_blood(run.plan.edict_reroll_blood):
 		return false
 	edict_offer.clear()
 	return true
@@ -531,7 +556,7 @@ func _edict_pool() -> Array[CardData]:
 	return list
 
 
-## 전리품 3장 (C-055): 종류 확률 (칙령 55 · 포고 20 · 다듬기 10 …) → 최소 1장은 칙령 → 칙령은 등급 확률 · 금색 보장 · 같은 태그 보장
+## 전리품 3장 (C-055): 종류 확률 (칙령 55 · 포고 20 · 다듬기 10 …) → 최소 2장은 칙령 → 칙령은 등급 확률 · 금색 보장 · 같은 태그 보장
 func _draw_spoils() -> PackedStringArray:
 	var run: RunState = _r()
 	if opening_spoils:  # 서장 첫 전리품 (C-139): 이번만 칙령 3장, 피 태그 1장 포함
@@ -539,12 +564,13 @@ func _draw_spoils() -> PackedStringArray:
 	var kinds: Array[String] = []
 	for i in run.plan.edict_offer_size:
 		kinds.append(_pick_spoil_kind(kinds))
-	if not kinds.has("edict"):
-		kinds[0] = "edict"
+	for i in kinds.size():  # 적어도 edict_offer_min장은 칙령
+		if kinds.count("edict") < run.plan.edict_offer_min and kinds[i] != "edict":
+			kinds[i] = "edict"
 	var edict_count: int = kinds.count("edict")
 	var drawn: PackedStringArray = _draw_edicts(edict_count)
 	var decrees: Array = run.plan.decrees.keys()
-	run._shuffle(decrees)
+	run.shuffle(decrees)
 	var out: PackedStringArray = []
 	var ci: int = 0
 	for kind: String in kinds:
@@ -577,14 +603,14 @@ func _random_blueprint(already: PackedStringArray) -> String:
 	var run: RunState = _r()
 	if run.territory == null:
 		return ""
-	var options: Array[String] = run.territory.blueprint_options().filter(func(bid: String) -> bool: return not already.has("blueprint:" + bid))  # 받는 쪽 (grant_blueprint)과 같은 목록 (C-307)
+	var options: Array[String] = BuildingLevels.blueprint_options(run.territory).filter(func(bid: String) -> bool: return not already.has("blueprint:" + bid))  # 받는 쪽 (grant_blueprint)과 같은 목록 (C-307)
 	return options[run.rng.randi_range(0, options.size() - 1)] if not options.is_empty() else ""
 
 
 ## 찾아온 사람 (C-054): 20%는 아직 없는 종류의 장인, 아니면 숙련 일꾼 (솜씨 무작위). "visitor:<솜씨>" / "visitor:<솜씨>:<장인>"
 func _random_visitor() -> String:
 	var run: RunState = _r()
-	var r: TerritoryRules = run._territory_rules()
+	var r: TerritoryRules = run.territory_rules()
 	if run.territory != null and run.rng.randf() < run.plan.visitor_artisan_chance:
 		var kinds: Array = r.artisans.keys().filter(func(k: String) -> bool: return not run.territory.artisan_kinds().has(k))
 		if not kinds.is_empty():
@@ -636,16 +662,12 @@ func _pick_spoil_kind(already: Array[String]) -> String:
 	return "edict"
 
 
-## 칙령 n장 뽑기 (cards.md 4장): 등급 확률 → 금색 보장 → 장착 카드와 같은 태그 1장 보장
+## 칙령 n장 뽑기 (cards.md 4장): 등급 확률 → 금색 보장 → 가장 많이 건 태그 1장 보장
 func _draw_edicts(count: int) -> PackedStringArray:
 	var run: RunState = _r()
 	var pool: Array[CardData] = _edict_pool()
 	var gold_night: bool = edict_gold_guaranteed()
 	var weights: PackedInt32Array = run.plan.edict_weights_gold if gold_night else run.plan.edict_weights
-	weights = weights.duplicate()
-	if night_wins <= run.plan.edict_low_wins_max and not gold_night:  # 1~3승: 금색 확률 낮음 (희귀 · 유니크 절반, C-129 · C-004 임시)
-		for i in range(2, weights.size()):
-			weights[i] = maxi(roundi(weights[i] * run.plan.edict_low_wins_gold_mult), 1)
 	var picked: Array[CardData] = []
 	var remaining: Array[CardData] = pool.duplicate()
 	# 등급 먼저 (C-115): 표 값 = 등급 확률. 남은 카드가 없는 등급은 빼고 다시 나눔 → 그 등급 안에서 한 장
@@ -655,7 +677,7 @@ func _draw_edicts(count: int) -> PackedStringArray:
 			var index: int = _grade_index(card, weights)
 			if not by_grade.has(index):
 				by_grade[index] = []
-			by_grade[index].append(card)
+			(by_grade[index] as Array).append(card)
 		var total: int = 0
 		for index: int in by_grade:
 			total += maxi(weights[index], 1)
@@ -673,8 +695,12 @@ func _draw_edicts(count: int) -> PackedStringArray:
 		if not golds.is_empty():
 			picked[picked.size() - 1] = golds[run.rng.randi_range(0, golds.size() - 1)]
 			remaining.erase(picked[picked.size() - 1])
-	# 같은 태그 보장: 장착한 카드가 있는데 태그가 하나도 안 겹치면, 금색이 아닌 장을 같은 태그 카드로
+	# 같은 태그 보장: 가장 많이 건 태그 (같으면 모두)가 하나도 없으면, 금색이 아닌 장을 그 태그 카드로
 	var owned_tags: Dictionary = edict_tag_counts()
+	var most: int = owned_tags.values().max() if not owned_tags.is_empty() else 0
+	for tag: String in owned_tags.keys():
+		if int(owned_tags[tag]) < most:
+			owned_tags.erase(tag)
 	if not owned_tags.is_empty() and not picked.is_empty() and not picked.any(func(c: CardData) -> bool: return _shares_tag(c, owned_tags)):
 		var matching: Array[CardData] = remaining.filter(func(c: CardData) -> bool: return _shares_tag(c, owned_tags))
 		if not matching.is_empty():
@@ -805,13 +831,13 @@ func load_dict(d: Dictionary) -> void:
 	picks_left = int(d.get("picks_left", 0))
 	if d.has("edict_set"):
 		edict_set.load_dict(d.edict_set)
-		edict_set.keep_only(func(id: String) -> bool: return id.contains(":") or load_edict(id) != null)  # 데이터에서 없어진 칙령은 버림
-	else:  # 예전 저장: 장착한 것만
-		edict_set.legacy.assign(Array(d.get("edicts", [])).map(func(x: Variant) -> String: return String(x)))
-	edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x) if String(x).contains(":") or String(x) == "refine" else "edict:" + String(x)))
+		edict_set.keep_only(func(id: String) -> bool: return EdictSet.is_decree(id) or load_edict(id) != null)  # 데이터에서 없어진 칙령은 버림
+	edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x)))
+	if Array(edict_offer).any(func(e: String) -> bool: return e.begins_with("edict:") and load_edict(e.trim_prefix("edict:")) == null):  # 없어진 칙령이 섞인 3장은 다시 뽑음
+		edict_offer.clear()
 	night_wins = int(d.get("night_wins", 0))
 	bounty_tonight = bool(d.get("bounty_tonight", false))
 	spoils_gold_night = bool(d.get("spoils_gold_night", false))
 	gatekeeper_tonight = String(d.get("gatekeeper_tonight", ""))
-	quest_spoil_now = d.get("quest_spoil_now", {}).duplicate()
+	quest_spoil_now = (d.get("quest_spoil_now", {}) as Dictionary).duplicate()
 	opening_spoils = bool(d.get("opening_spoils", false))

@@ -52,7 +52,7 @@ func _story(day: int, mates: Array = ["h_bram", "h_brann"]) -> RunState:
 
 func _dawn(run: RunState, day: int, expanded: bool = false) -> Array[String]:
 	var notes: Array[String] = []
-	run.baron_front._baron_dawn(day, expanded, notes)
+	run.baron_front.baron_dawn(day, expanded, notes)
 	return notes
 
 
@@ -118,9 +118,9 @@ func _finish(held: int) -> RunState:
 func _test_portal_offer() -> void:
 	var run: RunState = _finish(2)
 	_check(run.territory.blueprints.has("portal"), "선발대를 이기면 포탈 설계도")
-	_check(run.deploy_options().size() == 1 and run._base_start_text("e_t14", "").begins_with("성의 포탈을 고치면"), "포탈이 없으면 성에서만 출발 · 글도 그렇게")
+	_check(run.deploy_options().size() == 1 and run.base_start_text("e_t14", "").begins_with("성의 포탈을 고치면"), "포탈이 없으면 성에서만 출발 · 글도 그렇게")
 	run.territory.buildings.append({"id": "portal", "uid": 9901, "level": 1, "days_left": 0, "assigned": "", "cell": Vector2i(1, 1)})
-	_check(run.deploy_options().size() > 1 and run._base_start_text("e_t14", "").begins_with("이제 "), "포탈을 고치면 거점에서 출발")
+	_check(run.deploy_options().size() > 1 and run.base_start_text("e_t14", "").begins_with("이제 "), "포탈을 고치면 거점에서 출발")
 
 
 func _test_results() -> void:
@@ -132,7 +132,7 @@ func _test_results() -> void:
 		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "" and not lost.field_flags.has("base_open:e_t7"), "%d웨이브만 막음: 게임 오버 아님 · 거점은 안 열림" % held)
 	var away: RunState = _story(8)
 	away.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
-	away.defense._finish_counter(0, {})
+	away.defense.finish_counter(0, {})
 	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "", "사냥을 나가도 이야기는 이어짐")
 
 
@@ -166,8 +166,8 @@ func _test_prep() -> void:
 		var pin: Dictionary = night.pin_at(String(info.site))
 		_check(String(pin.get("prep", "")) == id.get_slice(":", 0) and night.is_battle_pin(pin) and pin.level > 0, "%s → %s에 「%s」" % [id, info.site, pin.get("title", "")])
 		night.site = String(info.site)
-		night.fight._request_pin_battle(pin)
-		_check(night.fight._battle.size() > 0 and (night.fight._battle.dark_mult as Array).size() == 2, "전투가 열림")
+		night.fight.request_pin_battle(pin)
+		_check(night.fight.battle.size() > 0 and (night.fight.battle.dark_mult as Array).size() == 2, "전투가 열림")
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		_check(night.flags.has("prep10:" + id.get_slice(":", 0)) and BaronPlan.prep_pin(night.flags, id.get_slice(":", 0)).is_empty(), "이기면 준비가 끝남")
 	BaronPlan.pick_prep(run, "none")
@@ -180,7 +180,7 @@ func _test_varg() -> void:
 	run.field_flags["vanguard"] = "lost"
 	_check(not "".join(_dawn(run, 10, true)).contains("바르그"), "10일 새벽엔 아직")
 	_check("".join(_dawn(run, 11, true)).contains("바르그가 제 성을 비우고") and run.field_flags.has("base_open:e_t14"), "10일 밤이 지나면 14칸 거점이 열림")
-	_check(run._base_start_text("e_t14", "").begins_with("이제 ") and run.territory.blueprints.has("portal"), "바르그가 내려온 길은 포탈 없이도 출발 (C-325) · 글도 그렇게")
+	_check(run.base_start_text("e_t14", "").begins_with("이제 ") and run.territory.blueprints.has("portal"), "바르그가 내려온 길은 포탈 없이도 출발 (C-325) · 글도 그렇게")
 	run.night_index = 10
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.strong_lock_reason("e_t17") == "" and night.home_targets().has("e_t14"), "흔적 없이도 바르그에게 · 14칸에서 출발")
@@ -208,7 +208,7 @@ func _test_finale() -> void:
 	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직 (%s)" % [asked])
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	if asked.size() < 2:
-		night.fight._request_pin_battle(night.pin_at(core))
+		night.fight.request_pin_battle(night.pin_at(core))
 	var enc: EncounterData = run.night_encounter(asked[-1])
 	var logic: DarkBattleLogic = run.dark_battle(enc, 3)
 	logic.start()
@@ -218,7 +218,7 @@ func _test_finale() -> void:
 	_check(String(night.pin_at(core).battles[2]).ends_with("|road_patrol"), "안뜰의 목격자를 놓치면 마지막 판 적 +1")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	if asked.size() < 3:
-		night.fight._request_pin_battle(night.pin_at(core))
+		night.fight.request_pin_battle(night.pin_at(core))
 	_check(asked[-1].dark_stage == "finale_lamp" and asked[-1].reserves == ["were_scout"], "3판: 성문 등 무대 · 늑대인간 원군")
 	enc = run.night_encounter(asked[-1])
 	_check(enc.gimmicks and enc.bond == "h_kas", "장치 켜짐 · 부탁을 들어 준 동료 = 카스")

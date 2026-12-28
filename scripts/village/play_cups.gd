@@ -37,7 +37,7 @@ func _round() -> void:
 	_can_pick = false
 	_coin_seen = false
 	_hand = -1.0
-	_text("세 컵 — %d번째 판 (맞히면 금화 +%d)" % [play.step + 1, play.village.night.rules.cup_wins[play.step]], 20, GOLD)
+	_text("세 컵 — %d번째 판 (맞히면 금화 +%d)" % [_game().step + 1, _game().village.night.rules.cup_wins[_game().step]], 20, GOLD)
 	_table = Control.new()
 	_table.name = "CupTable"
 	_table.custom_minimum_size = TABLE
@@ -57,36 +57,36 @@ func _round() -> void:
 ## 보여 주기 → 섞기 → (셋째 판) 속임수 → 고르기
 func _run_round() -> void:
 	var token: int = _token
-	var r: FieldRules = play.village.night.rules
-	_coin_at = play.start
+	var r: FieldRules = _game().village.night.rules
+	_coin_at = _game().start
 	_coin_seen = true
-	await _move(func(t: float) -> void: _lift[play.start] = t, 0.3)
+	await _move(func(t: float) -> void: _lift[_game().start] = t, 0.3)
 	await _wait(0.6)
-	await _move(func(t: float) -> void: _lift[play.start] = 1.0 - t, 0.3)
+	await _move(func(t: float) -> void: _lift[_game().start] = 1.0 - t, 0.3)
 	if token != _token:
 		return
 	_coin_seen = false
 	_hint.text = "섞습니다…"
 	var cup_in: Array[int] = [0, 1, 2]  # 자리 → 컵
-	for pair: Vector2i in play.swaps:
+	for pair: Vector2i in _game().swaps:
 		var a: int = cup_in[pair.x]
 		var b: int = cup_in[pair.y]
 		_front = a
 		await _move(func(t: float) -> void:
 			_at[a] = lerpf(pair.x, pair.y, t)
 			_at[b] = lerpf(pair.y, pair.x, t)
-			_arc = sin(t * PI), r.cup_seconds[play.step])
+			_arc = sin(t * PI), r.cup_seconds[_game().step])
 		if token != _token:
 			return
 		cup_in[pair.x] = b
 		cup_in[pair.y] = a
 	_front = -1
-	var before: int = play.coin
-	if play.step >= VillageCups.ROUNDS - 1:
+	var before: int = _game().coin
+	if _game().step >= VillageCups.ROUNDS - 1:
 		await _wait(r.cup_trick_seconds[0])
 		if token != _token:
 			return
-		var to: int = play.trick()
+		var to: int = _game().trick()
 		_hand_from = before
 		_coin_at = to
 		await _move(func(t: float) -> void: _hand = t, r.cup_trick_seconds[1])
@@ -103,21 +103,21 @@ func _run_round() -> void:
 	_hint.text = "금화가 든 컵을 고르세요."
 	_row_button("CupQuit", "그만둔다 (판돈을 잃음)", func() -> void:
 		_token += 1
-		play.quit()
+		_game().quit()
 		_finish())
 
 
 func _catch() -> void:
-	if play.catch_hand():
+	if _game().catch_hand():
 		_token += 1
 		_finish()
 
 
 func _on_table(event: InputEvent) -> void:
-	if not _can_pick or not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not _can_pick or not (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
 		return
 	for i in 3:
-		if absf(event.position.x - CUP_X[i]) < 60.0:
+		if absf((event as InputEventMouse).position.x - CUP_X[i]) < 60.0:
 			_table.accept_event()
 			choose(i)
 			return
@@ -131,25 +131,25 @@ func choose(i: int) -> void:
 	_token += 1
 	var token: int = _token
 	_empty_row()
-	_coin_at = play.coin
+	_coin_at = _game().coin
 	_coin_seen = true
-	var right: bool = play.pick(i)
+	var right: bool = _game().pick(i)
 	await _move(func(t: float) -> void: _lift_slot(i, t), 0.25)
 	if not right:
 		await _wait(0.35)
-		await _move(func(t: float) -> void: _lift_slot(play.coin, t), 0.25)
+		await _move(func(t: float) -> void: _lift_slot(_game().coin, t), 0.25)
 	await _wait(0.7)
 	if token != _token:
 		return
-	if play.over:
+	if _game().over:
 		_finish()
 		return
 	_hint.text = "맞혔습니다!"
-	_row_button("CupTake", "가져간다 (금화 +%d)" % play.village.night.rules.cup_wins[play.step], func() -> void:
-		play.take()
+	_row_button("CupTake", "가져간다 (금화 +%d)" % _game().village.night.rules.cup_wins[_game().step], func() -> void:
+		_game().take()
 		_finish())
-	_row_button("CupAgain", "한 판 더 (맞히면 금화 +%d)" % play.village.night.rules.cup_wins[play.step + 1], func() -> void:
-		play.again()
+	_row_button("CupAgain", "한 판 더 (맞히면 금화 +%d)" % _game().village.night.rules.cup_wins[_game().step + 1], func() -> void:
+		_game().again()
 		_round())
 
 
@@ -243,3 +243,7 @@ func _hand_at(p: Vector2) -> void:
 	for i in 4:
 		_table.draw_rect(Rect2(p.x - 20 + i * 10, p.y - 18, 8, 20 - (i % 2) * 4), Color("2b1524"))
 		_table.draw_rect(Rect2(p.x - 18 + i * 10, p.y - 20, 5, 18 - (i % 2) * 4), Color("9cc25c"))
+
+
+func _game() -> VillageCups:
+	return play as VillageCups

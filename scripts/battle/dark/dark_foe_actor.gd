@@ -79,7 +79,7 @@ func _times() -> Array:
 
 
 func windup() -> float:
-	return _sum(_secs.slice(_first("attack"), _first("attack") + _hit), _hit)
+	return sum(_secs.slice(_first("attack"), _first("attack") + _hit), _hit)
 
 
 func frame() -> int:
@@ -88,7 +88,7 @@ func frame() -> int:
 	var times: Array = _times()
 	var left: float = minf(t, windup() - 0.001) if act == "attack" and not _struck else t
 	if act in LOOPS:
-		left = fmod(t, _sum(times, times.size()))
+		left = fmod(t, sum(times, times.size()))
 	for i in times.size():
 		left -= float(times[i])
 		if left < 0.0:

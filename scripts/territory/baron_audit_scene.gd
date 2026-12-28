@@ -15,11 +15,11 @@ const CART: Array[Dictionary] = [
 
 
 func _flags() -> Dictionary:
-	return GameState.run.field_flags
+	return GameStore.now.run.field_flags
 
 
 func _kas() -> bool:
-	return GameState.run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_kas")
+	return GameStore.now.run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_kas")
 
 
 ## 문 앞에 섬 + 남작
@@ -96,7 +96,7 @@ func _night_options() -> Array:
 			return steps + _search()},
 		{"name": "NightRest", "text": "일찍 잔다: 아무 일도 없습니다 (다음 밤 영주 최대 HP +%d%%)" % r.sleep_hp_pct, "on": func() -> Array:
 			var line: String = audit.choose_night("rest")
-			GameState.run.pending_hp_penalty -= r.sleep_hp_pct
+			GameStore.now.run.pending_hp_penalty -= r.sleep_hp_pct
 			_log(line)
 			return [{"do": "tone", "color": NIGHT}] + _go_in() + [_say("mirabel", "콜록… 저는 먼저 누울게요.", "cough"), _say("", "세바스가 손님방 문을 하나씩 닫습니다.")] + _part()},
 	]
@@ -113,14 +113,14 @@ func _go_in() -> Array:
 ## 세 갈래가 모이는 끝: 남작의 마차가 먼저 떠나고, 미라벨은 창가에서 등불을 봄
 func _part() -> Array:
 	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
-	_t._day_report.append(DIARY)
+	_t.day_report.append(DIARY)
 	_log(DIARY)
 	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"},
 		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
 		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
 		_say("mirabel", "저 등 밑에서 숙제를 했어. 바람이 불어도 안 꺼지니까.", "troubled"),
 		_say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다. …오늘 드시면, 감찰관이 시신을 하나 더 적습니다.", "stern"),
-		_say("mirabel", "알아. …그래서 따뜻해 보인다고 했잖아.", "angry"), {"do": "caption", "text": ""}]
+		_say("mirabel", "알아. …그래서 따뜻해 보인다고 했잖아.", "angry")] + road("window") + [{"do": "caption", "text": ""}]
 
 
 # ── 식탁 ──────────────────────────────────────────────
@@ -137,14 +137,14 @@ func _question(i: int) -> Array:
 		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
 		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), {"do": "backdrop", "bg": ""}] + _part()
 	var r: BaronRules = BaronPlan.rules()
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	var steps: Array = [{"do": "backdrop", "bg": "supper", "lamp": "table"}, _say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
 	if _kas():
 		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
 	var options: Array = [
 		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」", "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
-			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough"), _say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
+			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough")] + road("table") + [_say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
 		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」 (위험)", "on": func() -> Array:
 			_t.audit.answer_baron("odd", r.odd_suspicion)
 			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다.")] + _question(3)},
@@ -161,30 +161,30 @@ func _question(i: int) -> Array:
 			return [_say("mirabel", "저는 자주 헷갈려서요. 마을 사람들에게 물어보세요.", "smug"), _say("", "부엌 문이 열립니다. 문 뒤에 온 마을이 서 있습니다. 귀를 대고 있던 모양 그대로."),
 				_say("tobin", "그 밤이요? 「%s」!" % LieThread.said(run)), _say("", "「그 전날도요!」 「태어나실 때부터요!」 아무도 시키지 않은 말까지 나옵니다."),
 				_say("tobin", "그런데 남작님은 그 밤에 어디 계셨어요?"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다. 오토의 펜이 그것을 적습니다. (의심 %+d)" % down)] + _question(3)})
-	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": options})
+	steps.append({"do": "choice", "who": "baron", "ask": 3, "text": "하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": options})
 	return steps
 
 
 ## 첫 물음: 남작이 첫날 밤 핑계를 글자 그대로 되물음. 지키면 토빈이 거들고, 바꾸면 두 말을 나란히 읊음
 func _alibi_question() -> Array:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	var steps: Array = [_say("", "오토가 수저를 들기도 전에, 남작이 먼저 입을 엽니다.")]
 	var words: Dictionary = {"sick": "「열이 나서 누워 있었어요. 뒷문은 모르겠어요.」", "pray": "「기도하러 뒤뜰에 나갔어요.」", "sleep": "「일찍 잠들어서, 저는 모르는 일이에요.」"}
 	var options: Array = []
 	for id: String in LieThread.ALIBIS:
 		options.append({"name": "Alibi_" + id, "text": words[id], "on": _alibi_answer.bind(id)})
-	steps.append({"do": "choice", "who": "baron", "text": "(질문 1/3) " + LieThread.table_question(run), "options": options})
+	steps.append({"do": "choice", "who": "baron", "ask": 1, "text": LieThread.table_question(run), "options": options})
 	return steps
 
 
 ## 놓친 목격자가 있으면 (전투 → 낮의 반응 → 식탁): 남작이 세어 온 수와 부엌의 반응
 func _seen_hands() -> Array:
-	var said: Array[String] = LieThread.table_witness(GameState.run)
+	var said: Array[String] = LieThread.table_witness(GameStore.now.run)
 	return [_say("baron", said[0]), _say("", said[1])] if not said.is_empty() else []
 
 
 func _alibi_answer(id: String) -> Array:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	var res: Dictionary = LieThread.answer_table(run, id)
 	var steps: Array = []
 	if bool(res.vouch):

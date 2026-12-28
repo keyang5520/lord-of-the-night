@@ -25,7 +25,7 @@ const CHIPS: Array[Array] = [
 ## 칩마다 보여 줄 잠긴 건물 수 (전부 다 보이지 않게)
 const LOCKED_SHOWN: int = 2
 
-var scene: Node
+var scene: TerritoryScene
 var hud: TerritoryHud
 var _t: TerritoryLogic
 
@@ -48,10 +48,10 @@ var urgent: Button
 var _urgent_item: Dictionary = {}
 
 
-func _init(p_scene: Node, p_hud: TerritoryHud) -> void:
+func _init(p_scene: TerritoryScene, p_hud: TerritoryHud) -> void:
 	scene = p_scene
 	hud = p_hud
-	_t = scene._t
+	_t = scene.terr
 
 
 # ── 만들기 ────────────────────────────────────────────
@@ -207,6 +207,7 @@ func build_dock(parent: Control) -> void:
 		title.add_theme_color_override("font_color", CozyTheme.INK)
 		title_row.add_child(title)
 		column.add_child(title_row)
+		_dock_heads.append(title_row)
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
 		column.add_child(row)
@@ -227,6 +228,7 @@ func build_dock(parent: Control) -> void:
 			button.add_theme_constant_override("icon_max_width", 48)
 			CozyTheme.style_button(button, DOCK_LOOKS[gi][2], 5.0)
 			row.add_child(button)
+			button.set_meta("label", button.text)
 			_dock_buttons[id] = button
 			if tool:  # 도구: 다시 누르면 선택으로
 				if id == "road":  # 도로 = 마을 묶음의 다른 칩과 같은 모양 (C-198)
@@ -238,8 +240,8 @@ func build_dock(parent: Control) -> void:
 					var on: bool = button.button_pressed  # 카드 창을 접으며 눌림 표시가 다시 그려지기 전에 읽음
 					if active == "build":
 						toggle("")  # 도구를 고르면 카드 창은 접힘
-					scene._pick_tool(id if on else "select"))
-				hud._tool_buttons[id] = button  # 눌림 표시는 hud._refresh_tools가
+					scene.pick_tool(id if on else "select"))
+				hud.tool_buttons[id] = button  # 눌림 표시는 hud._refresh_tools가
 			else:
 				button.pressed.connect(open_chip.bind(id))
 				chip_buttons[id] = button
@@ -317,8 +319,8 @@ func build_dock(parent: Control) -> void:
 	var road_row := HBoxContainer.new()
 	road_row.add_theme_constant_override("separation", 6)
 	road_bar.add_child(road_row)
-	for kind: String in scene._t.rules.road_kinds:
-		var card: Button = _card(road_row, String(scene._t.rules.road_kind_names.get(kind, kind)), RoadArt.card_texture(kind), "route", false, false, func() -> void:
+	for kind: String in scene.terr.rules.road_kinds:
+		var card: Button = _card(road_row, String(scene.terr.rules.road_kind_names.get(kind, kind)), RoadArt.card_texture(kind), "route", false, false, func() -> void:
 			road_kind = kind
 			_sync_road_bar())
 		card.name = "RoadCard_" + kind
@@ -355,13 +357,34 @@ func _on_cards_wheel(event: InputEvent) -> void:
 		_cards_scroll.accept_event()
 
 
+## 마을이 자리를 잡으면 (SLIM_FROM_DAY) 건설 띠를 얇게: 이름 · 묶음 머리 없이 그림만. 카드 창을 열거나 마우스를 올리면 다시 펴짐
+const SLIM_FROM_DAY: int = 5
+const DOCK_SLIM := Vector2(46, 42)
+var _dock_heads: Array[Control] = []
+var _dock_near: bool = false
+
+
+func slim() -> bool:
+	return _t.day >= SLIM_FROM_DAY and active != "build" and not _dock_near
+
+
+## 매 프레임: 마우스가 띠 위에 있나 (접히는 동안 깜빡이지 않게 조금 넉넉히)
+func tick_dock() -> void:
+	if dock_panel == null or not dock_panel.is_visible_in_tree():
+		return
+	var near: bool = dock_panel.get_global_rect().grow(6.0).has_point(dock_panel.get_global_mouse_position())
+	if near != _dock_near:
+		_dock_near = near
+		layout_bottom()
+
+
 ## 아래 줄 · 카드 창 자리: 화면 크기에 맞춰 (카드 창은 아이콘 줄 바로 위, 가로는 화면 − 양옆 200까지)
-func _layout_bottom() -> void:
+func layout_bottom() -> void:
 	if dock_panel == null:
 		return
 	var view: Vector2 = scene.get_viewport_rect().size
 	# 오른쪽 건물 창이 열리면 (C-181) 아래 바를 조금 좁혀 그 왼쪽으로 비킴 → 건물 창은 화면 아래까지
-	var side: Control = scene._select_panel
+	var side: Control = scene.select_panel
 	var side_open: bool = side != null and side.visible
 	var narrow: bool = false
 	var side_left: float = view.x
@@ -369,16 +392,22 @@ func _layout_bottom() -> void:
 	if side_open:
 		side_left = view.x - DOCK_MARGIN - maxf(side.size.x, side.get_combined_minimum_size().x)
 		narrow = true
-	for button: Button in _dock_buttons.values():
-		button.custom_minimum_size = DOCK_BUTTON
+	var full: Vector2 = DOCK_SLIM if slim() else DOCK_BUTTON
+	for id: String in _dock_buttons:
+		var button: Button = _dock_buttons[id]
+		button.custom_minimum_size = full
+		button.text = "" if slim() else String(button.get_meta("label"))
+		button.tooltip_text = String(button.get_meta("label"))
+	for head: Control in _dock_heads:
+		head.visible = not slim()
 	dock_panel.reset_size()
 	var dock_w: float = dock_panel.get_combined_minimum_size().x
 	if narrow and (view.x - dock_w) / 2.0 + dock_w > side_left - 6.0:  # 칸 폭을 줄여 화면 왼쪽 끝과 건물 창 사이에 맞춤 (44 ~ 62)
-		var count: int = _dock_buttons.size()
-		var fixed: float = dock_w - DOCK_BUTTON.x * count
-		var w: float = clampf(floorf((side_left - 6.0 - left_min - fixed) / count), DOCK_BUTTON_NARROW.x, DOCK_BUTTON.x)
+		var count: int = _dock_buttons.values().filter(func(b: Button) -> bool: return b.visible).size()
+		var fixed: float = dock_w - full.x * count
+		var w: float = clampf(floorf((side_left - 6.0 - left_min - fixed) / count), minf(DOCK_BUTTON_NARROW.x, full.x), full.x)
 		for button: Button in _dock_buttons.values():
-			button.custom_minimum_size = Vector2(w, DOCK_BUTTON.y)
+			button.custom_minimum_size = Vector2(w, full.y)
 		dock_panel.reset_size()
 		dock_w = dock_panel.get_combined_minimum_size().x
 	var left: float = (view.x - dock_w) / 2.0
@@ -408,7 +437,7 @@ func _layout_bottom() -> void:
 func _sync_road_bar() -> void:
 	if road_bar == null:
 		return
-	road_bar.visible = scene._mode == scene.Mode.ROAD
+	road_bar.visible = scene.tool_mode == scene.Mode.ROAD
 	for kind: String in road_buttons:
 		var card: Button = road_buttons[kind]
 		card.set_pressed_no_signal(kind == road_kind)
@@ -418,20 +447,20 @@ func _sync_road_bar() -> void:
 
 ## 이 도로 한 칸 값이 모자란가
 func road_short(kind: String) -> bool:
-	var cost: Dictionary = scene._t.road_cost(kind)
+	var cost: Dictionary = ClearWork.road_cost(scene.terr, kind)
 	for key: String in cost:
-		if scene._t.available(key) < int(cost[key]):
+		if scene.terr.available(key) < int(cost[key]):
 			return true
 	return false
 
 
 ## 도로 카드 툴팁 한 줄 (C-089): 「나무길 · 칸마다 나무 1」, 모자라면 비용 빨강
 func _road_tip(kind: String) -> String:
-	var cost: Dictionary = scene._t.road_cost(kind)
+	var cost: Dictionary = ClearWork.road_cost(scene.terr, kind)
 	var price: String = "칸마다 " + TerritoryLogic.cost_text(cost) if not cost.is_empty() else "무료"
 	if road_short(kind):
 		price = "[color=#ff7060]%s[/color]" % price
-	return "%s · %s" % [String(scene._t.rules.road_kind_names.get(kind, kind)), price]
+	return "%s · %s" % [String(scene.terr.rules.road_kind_names.get(kind, kind)), price]
 
 
 ## 아래에서 비워 둘 높이 (안내 한 줄 · 급한 일 한 줄이 아이콘 줄 · 카드 창 위에 뜨게)
@@ -458,7 +487,7 @@ static func _box(bg: Color, border: Color, width: int, radius: float, margin: fl
 
 
 ## 둥근 버튼: 남색 바탕 + 금색 테두리, 누른 것 = 밝은 금색 테두리 · 조금 밝은 바탕
-static func _round_style(button: Button, s: float, big: bool) -> void:
+static func round_style(button: Button, s: float, big: bool) -> void:
 	var pad: float = s * (0.24 if big else 0.26)
 	var border: int = 3 if big else 2
 	var bg: Color = CozyTheme.PAPER  # 밝은 종이 (C-217)
@@ -474,7 +503,7 @@ static func _round_style(button: Button, s: float, big: bool) -> void:
 ## 지금 고른 칩이 든 묶음의 바탕색
 func _chip_tint() -> Color:
 	for gi in DOCK_GROUPS.size():
-		if DOCK_GROUPS[gi][1].has(chip):
+		if (DOCK_GROUPS[gi][1] as Array).has(chip):
 			return DOCK_LOOKS[gi][2]
 	return CozyTheme.PAPER2
 
@@ -543,11 +572,11 @@ static func fallback_art(chip_id: String) -> Texture2D:
 
 ## 예전 영지민 패널 (3줄 · 일 현황): 패널에서 떼어 영지민 명단 맨 위로
 func _build_static() -> void:
-	var people_box: Control = hud._people_rows[0].get_parent()
+	var people_box: Control = hud.people_rows[0].get_parent()
 	var old_panel: Control = people_box.get_parent()
 	old_panel.remove_child(people_box)
 	old_panel.queue_free()
-	scene._people_box = people_box  # 영지민 명단(오른쪽 창) 맨 위에 붙임 (2026-12-08: 영지민 탭 없앰)
+	scene.people_box = people_box  # 영지민 명단(오른쪽 창) 맨 위에 붙임 (2026-12-08: 영지민 탭 없앰)
 
 
 ## 패널 높이 = 내용 높이 (화면의 70%까지 · 아래 바 위까지, 넘치면 패널 안에서 스크롤)
@@ -556,7 +585,7 @@ func _fit_scroll() -> void:
 	limit = minf(limit, scene.get_viewport_rect().size.y - bottom_space() - _scroll.global_position.y - 14.0)  # 건설 바와 안 겹치게 (C-217)
 	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, maxf(limit, 120.0))
 	panel.reset_size()
-	scene._layout_dock_stack.call_deferred()
+	scene.layout_dock_stack.call_deferred()
 
 
 ## 아래 가운데 「지금 가장 급한 일」 한 줄 (parent = UI 층)
@@ -669,18 +698,18 @@ func _art_of(building_id: String) -> Texture2D:
 
 ## 탭을 엶 (같은 탭이면 닫음, "" = 닫기). 잠긴 탭은 이유만 안내
 func toggle(id: String) -> void:
-	if id != "" and scene._in_cellar:  # 지하실 지도엔 짓기 · 탭 없음 (C-154)
+	if id != "" and scene.in_cellar:  # 지하실 지도엔 짓기 · 탭 없음 (C-154)
 		return
 	if id != "" and id == active:
 		id = ""
 	if id != "" and lock_reason(id) != "":
-		scene._prompt.text = "%s — %s" % [_tab_name(id), lock_reason(id)]
+		scene.prompt.text = "%s — %s" % [_tab_name(id), lock_reason(id)]
 		(tab_buttons[id] as Button).set_pressed_no_signal(false)
 		return
 	active = id
 	if id == "build":
-		if scene._mode != scene.Mode.SELECT and scene._mode != scene.Mode.BUILD:
-			scene._pick_tool("select")  # 도로 · 철거 도구를 쥔 채 건설 → 도구를 놓음 (아래 줄은 한 번에 하나만)
+		if scene.tool_mode != scene.Mode.SELECT and scene.tool_mode != scene.Mode.BUILD:
+			scene.pick_tool("select")  # 도로 · 철거 도구를 쥔 채 건설 → 도구를 놓음 (아래 줄은 한 번에 하나만)
 		scene.call_deferred("guide_first", "first_build")  # 처음 건설 (C-061)
 	hud.close_popup()
 	refresh()
@@ -688,15 +717,15 @@ func toggle(id: String) -> void:
 
 func open(id: String) -> void:
 	if id == "todo":  # 할 일은 탭이 아니라 오른쪽 위 상자 (2026-12-08): 펼침
-		scene.open_todos()
+		TodoSide.open_todos(scene)
 		return
 	if id == "residents":  # 영지민 명단 (오른쪽 창)
-		scene._open_residents("")
+		scene.open_residents("")
 		return
 	if id == "canteen":  # 음식 부족 → 식당 창 (없으면 건설 카드)
 		for b in _t.buildings:
 			if b.id == "canteen":
-				scene._focus_building(int(b.uid))
+				scene.focus_building(int(b.uid))
 				return
 		toggle("build")
 		return
@@ -740,7 +769,7 @@ func refresh() -> void:
 	for id: String in _pages:
 		(_pages[id] as Control).visible = id == active
 	if active == "":
-		_layout_bottom()
+		layout_bottom()
 		_refresh_urgent()
 		return
 	_title.text = _tab_name(active)
@@ -754,7 +783,7 @@ func refresh() -> void:
 			_fill_build(dyn)
 		"library":
 			_fill_library(dyn)
-	_layout_bottom()
+	layout_bottom()
 	_refresh_urgent()
 
 
@@ -790,10 +819,10 @@ func _fill_build(box: Container) -> void:
 	for id: String in open_ids + locked_ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
 		var locked: bool = locked_ids.has(id)
-		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene._day_done, func() -> void:
+		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene.day_done, func() -> void:
 			_t.unlocks.fresh.erase(id)  # 새로 열린 기록만 지움 (카드에는 이름만 나옴)
 			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
-			scene._start_build(id))
+			scene.start_build(id))
 		button.name = "BuildItem_" + id
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 비용 · 쓸모 · 잠긴 이유는 툴팁에
 
@@ -803,77 +832,77 @@ func _fill_library(box: VBoxContainer) -> void:
 	var life: VillageLife = _t.life
 	life.unread = false
 	_fill_suspicion(box)
-	hud._popup_title(box, "영주의 일기")
+	hud.popup_title(box, "영주의 일기")
 	if life.diary.is_empty():
-		hud._popup_line(box, "아직 비어 있다. 밤이 지나면 한 장씩.", hud.DIM)
+		hud.popup_line(box, "아직 비어 있다. 밤이 지나면 한 장씩.", hud.DIM)
 	for i in range(life.diary.size() - 1, maxi(life.diary.size() - 6, 0) - 1, -1):
 		var e: Dictionary = life.diary[i]
-		hud._popup_line(box, "%d일: %s" % [int(e.day), String(e.text)])
-	hud._popup_title(box, "책장 (%d쪽)" % life.pages.size())
+		hud.popup_line(box, "%d일: %s" % [int(e.day), String(e.text)])
+	hud.popup_title(box, "책장 (%d쪽)" % life.pages.size())
 	for id: String in life.pages:
 		var page: Dictionary = life.page(id)
-		hud._popup_line(box, "「%s」" % String(page.get("title", id)), hud.WARN)
-		hud._popup_line(box, String(page.get("text", "")))
+		hud.popup_line(box, "「%s」" % String(page.get("title", id)), hud.WARN)
+		hud.popup_line(box, String(page.get("text", "")))
 
 
 ## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
 func _fill_suspicion(box: VBoxContainer) -> void:
 	var sec: SecretLogic = _t.secret
-	hud._popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
-	hud._popup_line(box, sec.scale_next_text(), hud.DIM)
+	hud.popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
+	hud.popup_line(box, sec.scale_next_text(), hud.DIM)
 	var scale_label: Label = box.get_child(box.get_child_count() - 1)
 	scale_label.name = "ScaleNext"
 	scale_label.tooltip_text = sec.scale_text()
 	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hud._popup_line(box, sec.scale_text())
+	hud.popup_line(box, sec.scale_text())
 	var late_why: String = scene.late_shift_block()  # 영주 지침 「늦은 근무」 (C-160)
-	var late: Button = hud._popup_button(box, scene.late_shift_text() + ("" if late_why == "" else " — " + late_why), func() -> void:
+	var late: Button = hud.popup_button(box, scene.late_shift_text() + ("" if late_why == "" else " — " + late_why), func() -> void:
 		scene.toggle_late_shift()
 		refresh(), late_why != "", scene.late_shift_tip() + ("\n" + late_why if late_why != "" else ""))
 	late.name = "LateShift"
-	hud._popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
-	hud._popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
+	hud.popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
+	hud.popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
 	var band_label: Label = box.get_child(box.get_child_count() - 1)
 	band_label.name = "BandLine"
 	band_label.tooltip_text = sec.band_tooltip()
 	band_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	var reason: String = sec.tithe_block_reason()
-	var tithe: Button = hud._popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
+	var tithe: Button = hud.popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
 		var line: String = sec.pay_tithe()
 		if line != "":
-			scene._log(line)
-			scene._prompt.text = line
-		scene._refresh()
-		refresh(), reason != "" or scene._day_done, reason)
+			scene.add_event(line)
+			scene.prompt.text = line
+		scene.refresh()
+		refresh(), reason != "" or scene.day_done, reason)
 	tithe.name = "TitheButton"
-	var run: RunState = scene._run
+	var run: RunState = scene.the_run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
-		hud._popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
+		hud.popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
 	if not _t.audit.sun_note and _t.audit.result.is_empty() and _t.day <= _t.rules.audit_day:  # 햇빛 병 진단서 (C-137, 감찰 전 한 번)
 		var note_why: String = _t.audit.note_block()
-		var note: Button = hud._popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:
+		var note: Button = hud.popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:
 			var said: String = _t.audit.write_note()
 			if said != "":
-				scene._log(said)
-				scene._prompt.text = said
-			scene._refresh()
-			refresh(), note_why != "" or scene._day_done, note_why)
+				scene.add_event(said)
+				scene.prompt.text = said
+			scene.refresh()
+			refresh(), note_why != "" or scene.day_done, note_why)
 		note.name = "SunNote"
 	if _t.audit.study_card() != "" and _t.day >= 3 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 3~6일 하루 한 번)
 		var study_why: String = _t.audit.study_block(_t.day)
-		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)
+		var study: Button = hud.popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: TownWindows.open_study(scene), study_why != "" or scene.day_done, study_why)
 		study.name = "StudyButton"
 	if run != null and run.threat_text() != "":  # 남작군 · 포위 · 진격 예고
-		hud._popup_line(box, run.threat_text(), hud.WARN)
+		hud.popup_line(box, run.threat_text(), hud.WARN)
 	_fill_band_trades(box, sec)
 	if not sec.trial.is_empty():
 		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
-		hud._popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
+		hud.popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
 	elif sec.trial_due() and sec.trial_block() != "":  # 성녀 영주: 회색 버튼 (C-157)
-		var no_trial: Button = hud._popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
+		var no_trial: Button = hud.popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
 		no_trial.name = "TrialButton"
 	elif sec.trial_open():
-		hud._popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
+		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
 		var pick := OptionButton.new()
 		pick.name = "TrialPick"
 		pick.focus_mode = Control.FOCUS_NONE
@@ -883,13 +912,13 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 			pick.add_item("%s (기분 %d%s)" % [p.name, _t.book.mood(p), tag])
 			ids.append(int(p.id))
 		box.add_child(pick)
-		var go: Button = hud._popup_button(box, "이 사람을 재판에 세운다", func() -> void:
+		var go: Button = hud.popup_button(box, "이 사람을 재판에 세운다", func() -> void:
 			if pick.selected >= 0:
 				var line: String = sec.schedule_trial(ids[pick.selected])
-				scene._log(line)
-				scene._prompt.text = line
-			scene._refresh()
-			refresh(), scene._day_done)
+				scene.add_event(line)
+				scene.prompt.text = line
+			scene.refresh()
+			refresh(), scene.day_done)
 		go.name = "TrialButton"
 
 
@@ -898,45 +927,27 @@ func _fill_band_trades(box: VBoxContainer, sec: SecretLogic) -> void:
 	var r: TerritoryRules = _t.rules
 	var act: Callable = func(line: String) -> void:
 		if line != "":
-			scene._log(line)
-			scene._prompt.text = line
-		scene._refresh()
+			scene.add_event(line)
+			scene.prompt.text = line
+		scene.refresh()
 		refresh()
 	if _t.suspicion >= r.wolf_trade_from:
 		var tonight: String = sec.wolf_tonight()
 		if tonight != "":
-			hud._popup_line(box, "늑대 거래: 오늘 밤 %s" % ("서 영지 시야 +1칸" if tonight == "sight" else "서 전투 한 번 늑대 지원"), hud.WARN)
+			hud.popup_line(box, "늑대 거래: 오늘 밤 %s" % ("서 영지 시야 +1칸" if tonight == "sight" else "서 전투 한 번 늑대 지원"), hud.WARN)
 		else:
 			var why: String = sec.wolf_trade_block()
 			for pick: String in ["sight", "ally"]:
-				var b: Button = hud._popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [sec.wolf_trade_cost(), "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
-					func() -> void: act.call(sec.wolf_trade(pick)), why != "" or scene._day_done, why)
+				var b: Button = hud.popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [sec.wolf_trade_cost(), "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
+					func() -> void: act.call(sec.wolf_trade(pick)), why != "" or scene.day_done, why)
 				b.name = "WolfTrade_" + pick
 	if _t.suspicion >= r.wolf_den_from or sec.wolf_den_used:
 		var den_why: String = sec.wolf_den_block()
-		var den: Button = hud._popup_button(box, "늑대 굴 피난 (피 %d → 교단의 진격 하루 미룸, 한 번)" % r.wolf_den_blood, func() -> void: act.call(sec.wolf_den()), den_why != "" or scene._day_done, den_why)
+		var den: Button = hud.popup_button(box, "늑대 굴 피난 (피 %d → 교단의 진격 하루 미룸, 한 번)" % r.wolf_den_blood, func() -> void: act.call(sec.wolf_den()), den_why != "" or scene.day_done, den_why)
 		den.name = "WolfDen"
-	var band_ev: BandEvents = _t.band_events
-	if not band_ev.spy.is_empty():  # 수도원 밀정 (C-162): 일지 단서를 보고 한 사람을 지목 (하루 한 번)
-		var spy_why: String = band_ev.accuse_block()
-		var left: int = int(band_ev.spy.from) + r.band_spy_days - 1 - _t.day
-		hud._popup_line(box, "수도원 밀정: 최근 들어온 사람 중 하나 · 일지의 단서를 살피세요 (%s)" % ("오늘이 마지막" if left <= 0 else "%d일 남음" % (left + 1)), hud.WARN)
-		var cands: Array[Dictionary] = band_ev.accuse_candidates()
-		var spy_pick := OptionButton.new()
-		spy_pick.name = "SpyPick"
-		spy_pick.focus_mode = Control.FOCUS_NONE
-		var spy_ids: Array[int] = []
-		for p in cands:
-			spy_pick.add_item("%s (%d일에 옴)" % [p.name, int(p.get("arrived", 0))])
-			spy_ids.append(int(p.id))
-		box.add_child(spy_pick)
-		var accuse: Button = hud._popup_button(box, "밀정을 지목한다", func() -> void:
-			if spy_pick.selected >= 0:
-				act.call(band_ev.accuse(spy_ids[spy_pick.selected])), spy_why != "" or scene._day_done, spy_why)
-		accuse.name = "SpyAccuse"
 	if sec.bounty_scraps > 0:
 		var burn_why: String = sec.burn_scraps_block()
-		var burn: Button = hud._popup_button(box, "현상 수배서 조각 태우기 (%d/%d → 의심 −%d)" % [sec.bounty_scraps, r.bounty_scraps_burn, r.bounty_burn_value], func() -> void: act.call(sec.burn_scraps()), burn_why != "" or scene._day_done, burn_why)
+		var burn: Button = hud.popup_button(box, "현상 수배서 조각 태우기 (%d/%d → 의심 −%d)" % [sec.bounty_scraps, r.bounty_scraps_burn, r.bounty_burn_value], func() -> void: act.call(sec.burn_scraps()), burn_why != "" or scene.day_done, burn_why)
 		burn.name = "BurnScraps"
 
 
@@ -949,7 +960,7 @@ func urgent_items() -> Array[Dictionary]:
 	var book: ResidentBook = _t.book
 	var starving: int = book.people.filter(func(p: Dictionary) -> bool: return _t.hunger_stage(p) == 2).size()
 	if starving > 0 or _t.food_short():  # 재료까지 센 까닭 (C-307)
-		var why: PackedStringArray = [_t.food_short_text()] if _t.food_short() else []
+		var why: PackedStringArray = [WorkReport.food_short_text(_t)] if _t.food_short() else []
 		if starving > 0:
 			why.append("굶주림 %d명" % starving)
 		list.append({"text": " · ".join(why), "tab": "canteen"})
@@ -964,13 +975,13 @@ func urgent_items() -> Array[Dictionary]:
 	var homeless: int = book.homeless().size()
 	if homeless > 0 and _t.minute >= 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
-	for w: Dictionary in _t.work_status():
+	for w: Dictionary in WorkReport.work_status(_t):
 		if w.id in ["no_owner", "idle", "waiting"]:
 			list.append({"text": "%s %d" % [w.text, int(w.count)], "tab": "build" if w.id == "waiting" else "residents", "warning": w})
-	for w: Dictionary in _t.warnings():
+	for w: Dictionary in WorkReport.warnings(_t):
 		if String(w.id).begins_with("full_"):
 			list.append({"text": String(w.text), "tab": "build", "warning": w})
-	for w: Dictionary in _t.craft_notices():  # 가공 주문 끝 알림 (C-077): ✓, 누르면 그 건물
+	for w: Dictionary in WorkReport.craft_notices(_t):  # 가공 주문 끝 알림 (C-077): ✓, 누르면 그 건물
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
@@ -984,11 +995,11 @@ func urgent_items() -> Array[Dictionary]:
 
 ## 승급 진행 한 줄 「승급: 영지민 12/20 · 피 40/100 · 경계 강적 0/1」 (모자란 것만) (C-148, 대장간 첫 완공 뒤 · 더 오를 단계가 있을 때). 아니면 ""
 func stage_progress() -> String:
-	var cost: Dictionary = _t.stage_up_cost()
+	var cost: Dictionary = BuildingLevels.stage_up_cost(_t)
 	if not _t.unlocks.stage_line or cost.is_empty():
 		return ""
 	var parts: PackedStringArray = []
-	for n: Dictionary in _t.stage_up_needs():  # 모자란 것만 (C-202: 조건이 늘어 줄이 길어짐)
+	for n: Dictionary in BuildingLevels.stage_up_needs(_t):  # 모자란 것만 (C-202: 조건이 늘어 줄이 길어짐)
 		if not n.ok:
 			parts.append("%s %d/%d" % [n.name, n.have, n.want])
 	if parts.is_empty():
@@ -1000,13 +1011,13 @@ func _refresh_urgent() -> void:
 	if urgent == null:
 		return
 	var list: Array[Dictionary] = urgent_items()
-	urgent.visible = not list.is_empty() and not scene._day_done and not scene._in_cellar  # 안내 한 줄과 같이 떠도 쌓기 줄에서 따로 (C-102) · 지하실엔 없음
+	urgent.visible = not list.is_empty() and not scene.day_done and not scene.in_cellar  # 안내 한 줄과 같이 떠도 쌓기 줄에서 따로 (C-102) · 지하실엔 없음
 	if list.is_empty():
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
 	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else ("▲" if list[0].get("progress", false) else "⚠"), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
-	scene._layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
+	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 
 ## 급한 일을 누름: 관련 탭을 열고 그곳으로 (경고와 같은 바로 가기)
@@ -1019,11 +1030,11 @@ func _on_urgent() -> void:
 	elif _urgent_item.has("bell"):
 		scene.focus_bell()
 	elif _urgent_item.has("castle"):
-		scene._select_castle()
+		scene.select_castle()
 	elif _urgent_item.has("warning"):
-		scene._on_warning(_urgent_item.warning)
+		scene.on_warning(_urgent_item.warning)
 	elif _urgent_item.has("filter"):
-		scene._open_residents(String(_urgent_item.filter))
+		scene.open_residents(String(_urgent_item.filter))
 
 
 ## 카드 그림: 도트 그림이 있으면 그것, 없으면 칩 색 작은 집

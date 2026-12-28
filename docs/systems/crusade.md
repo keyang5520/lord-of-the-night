@@ -3,7 +3,7 @@
 > ⚠ C-203 반영 전 (단계 5 구현): 교단의 진격 · 반격 방어전은 새 전투 「어둠 속의 손」으로 치름 — 거꾸로 된 무대 (왼쪽 = 영주 집 문, 적은 오른쪽에서 횃불 행렬로), 3웨이브 · 숨 고르기 5초 · 웨이브마다 저장은 그대로. **못 막음 = 적 3명이 문에 닿음 또는 영주 HP 0** (동료가 다 쓰러져도 안 끝남). 방어 시설의 새 효과: 망루 = 웨이브마다 든 횃불 2개를 쏴 떨어뜨림 / 성문 = 적 −1 (그대로) / 석궁 망대 = 전원 피해 (그대로). 준비 「함정」 = 웨이브마다 덫 2개. 결과 표 · 준비 비용 · 방어선은 그대로. 아래 전투 설명은 옛 전투 기준.
 
 > 의심 게이지 · 단계 · 내리는 방법은 `residents.md` 10장, 피 값은 `resources.md` 2-1, 전투는 `battle.md` (실시간). 「성 앞 방어 전투」는 둘: 이 문서의 교단의 진격 (의심 100)과 이웃 영지의 **반격 방어전** (영지 분노 100 · 결전 패배, 7장 · `rivals.md`).
-> 코드: 규칙 `scripts/territory/hunters_logic.gd` · 의심 100 · 예고 `secret_logic.gd` · 방어선 `TerritoryLogic.defense_counts` · 진행 `RunState` (`start_hunters` · `hunters_encounter` · `finish_hunters`) · 배경 `scripts/battle/crusade_backdrop.gd` · 값 `data/territory/rules.tres` 「교단의 진격」 · 시설 효과 `data/battle/rules.tres`. 테스트 `test_territory_logic.gd` · `ui_hunters_click.gd`.
+> 코드: 규칙 `scripts/territory/hunters_logic.gd` · 의심 100 · 예고 `secret_logic.gd` · 방어선 `TerritoryLogic.defense_counts` · 진행 `RunState` (`start_hunters` · `hunters_encounter` · `finish_hunters`) · 배경 `scripts/battle/crusade_backdrop.gd` · 값 `data/territory/rules.tres` 「교단의 진격」 · 시설 효과 `data/battle/rules.tres`. 테스트 `test_town_*.gd` · `ui_hunters_click.gd`.
 
 ## 1. 언제
 

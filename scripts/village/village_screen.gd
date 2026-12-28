@@ -195,7 +195,7 @@ func _show_first() -> void:
 	panel.add_child(label)
 	var step: Array[int] = [0]
 	_intro.gui_input.connect(func(event: InputEvent) -> void:
-		if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		if not (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
 			return
 		_intro.accept_event()
 		step[0] += 1
@@ -207,9 +207,9 @@ func _show_first() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+	if not (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
 		return
-	var pos: Vector2 = event.position - view.position
+	var pos: Vector2 = (event as InputEventMouse).position - view.position
 	if not Rect2(Vector2.ZERO, view.size).has_point(pos):
 		return
 	accept_event()

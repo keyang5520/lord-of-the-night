@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_x1l4x"]
+
+[resource]
+script = ExtResource("1_x1l4x")
+id = "kneel"
+display_name = "고개를 들지 마라"
+when = 1
+grade = 4
+tags = PackedStringArray("dominion")
+value = 4.0
+effect_text = "무리에서 가장 센 적을 낚아채 쓰러뜨리면 남은 적이 모두 4초 굳는다"

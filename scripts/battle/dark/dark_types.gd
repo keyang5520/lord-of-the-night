@@ -52,7 +52,5 @@ const CALL_HINT_ORDER: Array[String] = ["aid", "grab", "trap", "torch_shot", "pu
 const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
 ## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
 enum Start { FIRST, AMBUSH, ENEMY_FIRST }
-## 빛 종류 이름 (밤 지도 「적 구성 보기」 · 무대 설명)
-const LIGHT_NAMES: Dictionary = {"campfire": "모닥불", "moon": "달빛과 구름 그림자"}
 ## stages.csv lights의 종류 → 값 (무대에 놓는 고정 빛)
 const LIGHT_IDS: Dictionary = {"campfire": Light.CAMPFIRE, "moon": Light.MOON, "forge": Light.FORGE}

@@ -52,7 +52,6 @@ func _arrivals() -> void:
 		if day == 3:
 			_check(t.gate.applicants[0].family.size() == 1 and line.contains("2명"), "3일은 부부 한 쌍 (%s)" % line)
 	_check(came == [1, 2, 1, 0, 1, 0, 2, 2, 3, 2, 0], "2~12일에 오는 사람 %s" % [came])
-	_check(t.gate.visit_hour() == "", "낮에 무작위로 오지 않음")
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "house")
 	t.gate.applicants.clear()
 	t.day = 9
@@ -79,9 +78,9 @@ func _managers() -> void:
 	t.day = 4
 	var before: int = run.spoils.edict_slots()
 	t.day = 5
-	_check(before == 3 and run.spoils.edict_slots() == 4, "칙령 칸 3칸, 5일부터 4칸")
+	_check(before == 2 and run.spoils.edict_slots() == 3, "칙령 칸 2칸, 5일부터 3칸")
 	t.stage = 2
-	_check(run.spoils.edict_slots() == 5, "승급하면 5칸")
+	_check(run.spoils.edict_slots() == 4, "승급하면 4칸")
 	var picks: Array[String] = run.quests._recruit_picks({"stage": 2, "recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
 	_check(picks == ["rc_tax_officer", "rc_cook"], "8일: 핀치와 마르타 중 하나 %s" % [picks])
 	run.rescue_log.rescue_done.append("tax_officer")

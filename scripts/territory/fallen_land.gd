@@ -39,6 +39,15 @@ static func things(t: TerritoryLogic) -> Array[Dictionary]:
 	return _list
 
 
+## 영주 집 앞마당 (돌 광장): 마을이 자리를 잡으면 깔림. 그림의 이 점이 영주 집 아래 가운데
+const YARD_FROM_DAY: int = 3
+const YARD_FOOT := Vector2(136, 150)
+
+
+static func yard(t: TerritoryLogic) -> Texture2D:
+	return PixelArt.texture("td/fallen", "lord_yard") if t.day >= YARD_FROM_DAY and not t.map.land.is_empty() else null
+
+
 ## 그 자리가 다 빈 풀밭인가 (건물 · 도로 · 나무 · 흙길이 없음)
 static func _free(t: TerritoryLogic, area: Rect2i) -> bool:
 	var trail: Dictionary = LandArt.trail(t.map, t.stage)

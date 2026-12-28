@@ -179,7 +179,7 @@ func entry_name(entry: Dictionary) -> String:
 		"slave":
 			var p: Dictionary = entry.person
 			var race: String = {"human": "인간", "dwarf": "드워프", "werewolf": "늑대인간"}.get(String(p.race), String(p.race))
-			var skill: String = String(p.skills.keys()[0]) if not (p.skills as Dictionary).is_empty() else ""
+			var skill: String = String((p.skills as Dictionary).keys()[0]) if not (p.skills as Dictionary).is_empty() else ""
 			return "노예 %s (%s · %s ★★)" % [p.name, race, _terr().book.table.skills.get(skill, skill)]
 		"contract":
 			var m: RescueData = RescueLog.rescue_data(String(entry.id))

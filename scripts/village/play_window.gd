@@ -96,7 +96,7 @@ func _show_result(title: String, close_text: String) -> void:
 	_text(title, 20, GOLD)
 	_text(String(r.line), 18)
 	var parts: PackedStringArray = []
-	var loot_text: String = play.village.night._loot_text(r.loot)
+	var loot_text: String = play.village.night.loot_text(r.loot)
 	if loot_text != "":
 		parts.append(loot_text)
 	if int(r.favor) > 0:

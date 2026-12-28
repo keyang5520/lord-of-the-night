@@ -14,8 +14,8 @@ func late(name: String) -> CutsceneData:
 			steps.append_array(_after())
 		"door":
 			steps.append_array(_door())
-		"elin":
-			steps.append_array(_elin())
+		"eyes":
+			steps.append_array(_eyes())
 		"mule":
 			steps.append_array(_mule())
 	steps.append({"do": "caption", "text": ""})
@@ -96,17 +96,31 @@ func _door() -> Array:
 	return steps
 
 
-# ── 10일: 맥을 짚는 수녀 ────────────────────────────────
+# ── 10일: 남작이 보낸 의사 ───────────────────────────────
 
-func _elin() -> Array:
-	return [_say("", "엘린이 문 앞에 의자를 놓자 줄이 생겼습니다. 묘지에서 온 수녀에게, 마을 사람들이 살아 있는지 물어봅니다."),
-		_say("h_elin", "뛰네요. 좋은 날이에요. 다음 분."), _say("tobin", "영주님도 짚어 보세요! 맨날 기침하시잖아요!"),
-		_say("", "줄이 조용해집니다. 모두가 봅니다. 엘린이 미라벨의 손목을 잡습니다. 오래 잡고 있습니다."),
-		_say("h_elin", "…"), {"do": "choice", "who": "h_elin", "text": "(아주 작게) 없네요. 뭐라고 할까요?", "options": [
-			_pick("Late_fine", "「느리다고 해. 아주.」", "elin", "fine", [_say("mirabel", "(작게) 느리다고 해. 아주.", "troubled"), _say("h_elin", "아주… 아주 느리신 분이네요. 많이 주무셔야겠어요."),
-				_say("", "수녀의 귀가 빨개집니다. 태어나서 처음 하는 거짓말 같습니다."), _say("h_elin", "(작게) 저 방금 죄를 지었어요."), _say("mirabel", "(작게) 하나쯤은 괜찮아. 나는 세다가 그만뒀어.", "smug")]),
-			_pick("Late_truth", "「본 대로 말해.」 (위험)", "elin", "truth", [_say("mirabel", "(작게) 본 대로 말해. 너는 그런 거 하지 마.", "pout"), _say("h_elin", "살아 계세요."),
-				_say("", "엘린은 큰 소리로 말합니다. 기도할 때보다 큽니다."), _say("h_elin", "(작게) 본 대로 말한 거예요. 맥은 못 봤지만, 다른 걸 봤으니까요.")])]}]
+## 조심한 사람도 피할 수 없는 날. 엘린이 있으면 엘린이, 없으면 커튼 뒤의 토빈이 대신 막아 줌
+func _eyes() -> Array:
+	var elin: bool = _mate("h_elin")
+	var steps: Array = [_say("", "검은 가방을 든 의사가 문 앞에 의자를 놓습니다. 가방에는 남작의 태양 도장이 찍혀 있습니다."),
+		_say("의사", "남작님의 병문안입니다. 장부가 너무 깨끗해서 걱정이 되신답니다. 이렇게 아픈 분의 마을이, 이렇게 멀쩡하다니요.", "doctor"),
+		_say("의사", "맥만 짚겠습니다. 여기서요. 다들 보시는 데서.", "doctor"), _say("", "마을 사람들이 모여듭니다. 응원하러 온 얼굴입니다. 그래서 더 곤란합니다.")]
+	var cover: Array = [_say("h_elin", "제가 먼저 짚을게요. 저도 병자를 보는 사람이니까요."), _say("", "엘린이 미라벨의 손목을 잡습니다. 오래 잡고 있습니다."), _say("h_elin", "(아주 작게) 없네요."), _say("mirabel", "(작게) 느리다고 해. 아주.", "troubled"),
+		_say("h_elin", "아주… 아주 느리신 분이네요. 많이 주무셔야겠어요."), _say("", "수녀의 귀가 빨개집니다. 태어나서 처음 하는 거짓말 같습니다. 의사는 수녀의 귀까지 적습니다."), _say("h_elin", "(작게) 저 방금 죄를 지었어요."), _say("mirabel", "(작게) 하나쯤은 괜찮아. 나는 세다가 그만뒀어.", "smug")] if elin else [
+		_say("sebas", "아가씨는 볕을 못 보십니다. 커튼 사이로 손만 내밀게 하시지요.", "stern"), _say("", "커튼 사이로 손이 나옵니다. 못이 박이고, 톱밥이 묻은 손입니다."), _say("의사", "…맥이 아주 힘차십니다. 손도, 아주 크시고.", "doctor"),
+		_say("", "커튼 뒤에서 토빈이 가늘게 기침합니다. 연습을 많이 한 기침입니다.")]
+	var love: bool = RulePath.of(_t) == "love"
+	if love:  # 자애: 마을이 줄을 섬
+		cover = [_say("tobin", "선생님! 저부터요! 저 어제부터 팔꿈치가 웃겨요!"), _say("", "의사가 고개를 드니 줄이 생겨 있습니다. 모두 소매를 걷고 있습니다. 아픈 데가 없는 사람들이 아픈 데를 의논하고 있습니다."),
+			_say("의사", "저는 영애님의 맥을…", "doctor"), _say("", "해가 집니다. 줄은 아직 깁니다. 맨 앞은 또 토빈입니다."), _say("mirabel", "콜록… 나는 다음에 할게.", "smug")]
+	var options: Array = [_pick("Late_cover", "「…다들 왜 소매를 걷고 있어?」 (조금 위험)" if love else "「엘린. 네가 먼저 짚어 줘.」 (조금 위험)" if elin else "「세바스. 커튼.」 (조금 위험)", "eyes", "cover", cover),
+		_pick("Late_scare", "「짚어 봐. 천천히.」 (아주 위험 · 결전 첫 전투 적 하나가 달아남)", "eyes", "scare", [_say("mirabel", "짚어 봐. 천천히.", "smug"), _say("", "의사가 손목을 잡습니다. 자리를 옮겨 다시 잡습니다. 자기 맥을 짚어 봅니다. 자기 것은 아주 빠릅니다."),
+			_say("mirabel", "(작게) 있어? 나도 가끔 찾아봐.", "troubled"), _say("", "의사는 가방을 두고 갔습니다. 의자도 두고 갔습니다. 신발도 한 짝 두고 갔습니다.")])]
+	if _t.gold >= _t.rules.late_eyes_gold:
+		options.append(_pick("Late_bribe", "「먼 길 오셨는데, 진찰비는 넉넉히.」 (금화 −%d)" % _t.rules.late_eyes_gold, "eyes", "bribe", [_say("sebas", "진찰비입니다. 짚지 않으신 맥까지 쳐서 넣었습니다.", "smile"),
+			_say("의사", "…건강하십니다. 눈으로 봐도 알겠군요.", "doctor"), _say("sebas", "명의십니다.", "smile")]))
+	steps.append_array(road("doctor"))
+	steps.append({"do": "choice", "who": "의사", "portrait": "doctor", "text": "자, 영애. 손목을.", "options": options})
+	return steps
 
 
 # ── 11일: 화약 수레의 노새 ──────────────────────────────

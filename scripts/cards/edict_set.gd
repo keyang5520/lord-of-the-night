@@ -1,28 +1,34 @@
 class_name EdictSet
 extends RefCounted
-## 영주가 가진 칙령 (cards.md, C-055): 전투 칸 · 영지 칸 (C-297, 순서 = 칸 자리) · 서랍 · 「+」 · 성장 카드 누적.
-## RunState와 TerritoryLogic이 같은 객체를 나눠 써서, 고르면 영지에도 바로 걸린다 (웹으로 치면 공유 스토어).
-## 효과 수치는 edict_value(id): 장착 안 했으면 0, 「+」면 ×plus_mult, 거울 칙령이 복사하면 그만큼 한 번 더.
+## 영주가 가진 칙령 (cards.md): 제단에 건 것 (한 줄, 순서 = 칸 자리) · 서랍 · 「+」 · 오늘 내린 칙령.
+## RunState와 TerritoryLogic이 같은 객체를 나눠 써서, 걸면 영지에도 바로 듣는다 (웹으로 치면 공유 스토어).
+## 규칙 한 문장: 걸려 있던 칙령은 하루에 한 장만 내릴 수 있다 (빈 칸에 거는 것 · 자리 옮기기는 언제나).
+## 방금 건 칙령은 INK분 동안 먹이 안 말라 그냥 뗄 수 있고, 방금 내린 칙령도 그 안에 다시 걸면 안 내린 것으로 친다 (잘못 눌렀을 때).
 
 const MIRROR: String = "mirror_edict"
 const DECREE_PREFIX: String = "decree:"
+## 먹이 마르는 시간 (게임 분)
+const INK: int = 30
+## 태그 보너스가 켜지는 장수: 2장 「버릇」 · 3장 「칭호」
+const HABIT: int = 2
+const TITLE: int = 3
+## 태그 → 칭호 · 2장 · 3장 글 · 칭호를 얻었을 때 세바스의 말. 수치는 TerritoryRules edict_* · DarkRules edict_*
+static var BONUS: Dictionary = GameText.dict("edict_set", "BONUS")
 
-const SIDES: Array[CardData.Slot] = [CardData.Slot.BATTLE, CardData.Slot.HOME]
-
-## 전투 칸 · 영지 칸에 끼운 칙령 id (칸 순서대로)
-var battle: Array[String] = []
-var home: Array[String] = []
-## C-297 전 저장의 장착 목록 (한 묶음): 칸 수를 아는 RunState.migrate_edicts가 나눠 끼우고 비움
-var legacy: Array[String] = []
+## 제단에 건 칙령 id (칸 순서대로)
+var worn: Array[String] = []
 ## 서랍: 칙령 id 또는 "decree:포고id"
 var drawer: Array[String] = []
 ## 「+」 강화한 칙령 id (한 번만)
 var plus: Array[String] = []
-## 성장 카드 id → 쌓인 횟수
-var growth: Dictionary = {}
 ## 서재에서 넓힌 서랍 칸 수
 var drawer_bought: int = 0
 var plus_mult: float = 1.5
+## 오늘 건 칙령 id → 건 때 (게임 분) · 마지막으로 내린 날과 때와 칙령
+var hung: Dictionary = {}
+var down_day: int = -1
+var down_at: int = -1
+var down_id: String = ""
 
 
 static func load_card(card_id: String) -> CardData:
@@ -34,137 +40,75 @@ static func is_decree(entry: String) -> bool:
 	return entry.begins_with(DECREE_PREFIX)
 
 
-## 장착한 칙령 전부 (전투 칸 + 영지 칸, 읽기만: 바꾸려면 battle · home이나 RunState의 함수로)
+## 제단에 건 칙령 전부 (읽기만: 바꾸려면 RunState.spoils의 함수로)
 func equipped() -> Array[String]:
-	var list: Array[String] = battle + home
+	var list: Array[String] = worn.duplicate()
 	list.make_read_only()
 	return list
 
 
-## 그 쪽 칸의 목록 (EITHER는 없음 → 빈 목록)
-func cells(side: CardData.Slot) -> Array[String]:
-	if side == CardData.Slot.BATTLE:
-		return battle
-	return home if side == CardData.Slot.HOME else [] as Array[String]
-
-
-## 이 칙령이 끼워진 쪽. 안 끼웠으면 EITHER
-func side_of(card_id: String) -> CardData.Slot:
-	if battle.has(card_id):
-		return CardData.Slot.BATTLE
-	return CardData.Slot.HOME if home.has(card_id) else CardData.Slot.EITHER
-
-
-## 이 칙령을 넣을 수 있는 쪽 (표의 side, 「둘 다」면 전투 먼저)
-static func sides_for(card_id: String) -> Array[CardData.Slot]:
-	var card: CardData = load_card(card_id)
-	var list: Array[CardData.Slot] = []
-	for side: CardData.Slot in SIDES:
-		if card != null and card.fits(side):
-			list.append(side)
-	return list
-
-
-## 목록을 처음부터 제 쪽 칸에 나눠 끼움 (「둘 다」는 자리가 있는 쪽, 전투 먼저). 자리가 없어 남은 것 (옛 저장 · 테스트 영지)
-func wear(ids: Array, battle_slots: int = 99, home_slots: int = 99) -> Array[String]:
-	battle.clear()
-	home.clear()
+## 목록을 처음부터 다시 걺. 없는 칙령 · 자리가 없어 남은 것을 돌려줌 (옛 저장 · 테스트 영지)
+func wear(ids: Array, slots: int = 99) -> Array[String]:
+	worn.clear()
+	hung.clear()
 	var left: Array[String] = []
 	for id: String in ids:
-		var put: bool = false
-		for side: CardData.Slot in sides_for(id):
-			if cells(side).size() < (battle_slots if side == CardData.Slot.BATTLE else home_slots):
-				cells(side).append(id)
-				put = true
-				break
-		if not put:
+		if load_card(id) != null and worn.size() < slots:
+			worn.append(id)
+		else:
 			left.append(id)
 	return left
 
 
-## 거울 칙령을 왼쪽 칸 카드로 바꾼 실제로 걸리는 목록. 쪽마다 따로 풂 (그 쪽 맨 왼쪽 거울 · 거울 옆 거울은 아무것도 안 함)
-func effective(side: CardData.Slot = CardData.Slot.EITHER) -> Array[String]:
-	if side == CardData.Slot.EITHER:
-		return effective(CardData.Slot.BATTLE) + effective(CardData.Slot.HOME)
-	var row: Array[String] = cells(side)
+## 거울을 바로 앞 칸의 칙령으로 바꾼, 실제로 걸리는 목록 (첫 칸의 거울은 쉼)
+func effective() -> Array[String]:
 	var list: Array[String] = []
-	for i in row.size():
-		if row[i] != MIRROR:
-			list.append(row[i])
-		elif i > 0 and row[i - 1] != MIRROR:
-			list.append(row[i - 1])
+	for i in worn.size():
+		if worn[i] != MIRROR:
+			list.append(worn[i])
+		elif i > 0:
+			list.append(worn[i - 1])
 	return list
 
 
-## side를 주면 그 쪽 칸에 걸린 것만 (「둘 다」 칙령은 놓은 쪽 효과만, C-297). 안 주면 아무 쪽
-func has(card_id: String, side: CardData.Slot = CardData.Slot.EITHER) -> bool:
-	return effective(side).has(card_id)
+func has(card_id: String) -> bool:
+	return copies(card_id) > 0
 
 
 ## 몇 장 걸렸나 (거울 복사 포함)
-func copies(card_id: String, side: CardData.Slot = CardData.Slot.EITHER) -> int:
-	return effective(side).count(card_id)
+func copies(card_id: String) -> int:
+	return effective().count(card_id)
 
 
 func owns(card_id: String) -> bool:
-	return battle.has(card_id) or home.has(card_id) or drawer.has(card_id)
+	return worn.has(card_id) or drawer.has(card_id)
 
 
 func is_plus(card_id: String) -> bool:
 	return plus.has(card_id)
 
 
-## 효과 첫 수치 (장착 안 했으면 0). 성장 카드는 쌓인 만큼 (최대치까지)
-func value(card_id: String, side: CardData.Slot = CardData.Slot.EITHER) -> float:
-	var n: int = copies(card_id, side)
-	if n == 0:
-		return 0.0
-	var card: CardData = load_card(card_id)
-	if card == null:
-		return 0.0
-	var mult: float = plus_mult if is_plus(card_id) else 1.0
-	if card.special == CardData.Special.GROWTH:
-		return minf(int(growth.get(card_id, 0)) * card.value * mult, card.value2 * mult) * n
-	return card.value * mult * n
+## 효과 첫 수치 (안 걸었으면 0)
+func value(card_id: String) -> float:
+	var n: int = copies(card_id)
+	var card: CardData = load_card(card_id) if n > 0 else null
+	return card.value * (plus_mult if is_plus(card_id) else 1.0) * n if card != null else 0.0
 
 
-## 효과 둘째 수치 (조건 · 대가 · 둘째 효과, 「+」 안 받음). 장착 안 했으면 0
-func value2(card_id: String, side: CardData.Slot = CardData.Slot.EITHER) -> float:
-	if not has(card_id, side):
-		return 0.0
-	var card: CardData = load_card(card_id)
+## 효과 둘째 수치 (조건 · 대가 · 둘째 효과, 「+」 안 받음). 안 걸었으면 0
+func value2(card_id: String) -> float:
+	var card: CardData = load_card(card_id) if has(card_id) else null
 	return card.value2 if card != null else 0.0
 
 
-## 「둘 다」 칙령의 둘째 효과: 거울이 복사하면 그만큼 한 번 더 (C-297)
-func value2_all(card_id: String, side: CardData.Slot) -> float:
-	return value2(card_id, side) * copies(card_id, side)
-
-
-## 백분율 효과를 배율로: value 10 → 0.1
-func pct(card_id: String) -> float:
-	return value(card_id) / 100.0
-
-
-## 성장 카드에 한 번 쌓기 (장착했을 때만, 최대치를 넘으면 더 안 쌓음). 쌓였으면 true
-func grow(card_id: String, times: int = 1) -> bool:
-	if not has(card_id) or times <= 0:
-		return false
-	var card: CardData = load_card(card_id)
-	if card == null or card.value <= 0.0:
-		return false
-	var cap: int = ceili(card.value2 / card.value)
-	var now: int = int(growth.get(card_id, 0))
-	if now >= cap:
-		return false
-	growth[card_id] = mini(now + times, cap)
-	return true
-
-
-## 태그별 장수: 두 쪽을 합쳐 (거울 복사는 복사한 카드의 태그)
+## 태그별 장수 (거울은 복사한 카드의 태그)
 func tag_counts() -> Dictionary:
+	return _count_tags(effective())
+
+
+static func _count_tags(ids: Array[String]) -> Dictionary:
 	var counts: Dictionary = {}
-	for card_id: String in effective():
+	for card_id: String in ids:
 		var card: CardData = load_card(card_id)
 		if card == null:
 			continue
@@ -173,34 +117,75 @@ func tag_counts() -> Dictionary:
 	return counts
 
 
-## 태그 보너스 단계 0 · 2 · 4 · 6 (cards.md 5장)
+## 태그 보너스 단계: 0 · 2 (버릇) · 3 (칭호)
 func tag_level(tag: String) -> int:
-	var n: int = int(tag_counts().get(tag, 0))
-	return 6 if n >= 6 else (4 if n >= 4 else (2 if n >= 2 else 0))
+	return level_of(int(tag_counts().get(tag, 0)))
+
+
+static func level_of(n: int) -> int:
+	return TITLE if n >= TITLE else (HABIT if n >= HABIT else 0)
+
+
+## 지금 부르는 이름 ("" = 아직 없음)
+func title() -> String:
+	for tag: String in BONUS:
+		if tag_level(tag) >= TITLE:
+			return String(BONUS[tag].title)
+	return ""
+
+
+# ── 하루에 한 장 ──────────────────────────────────────
+
+## 이 칙령을 지금 내릴 수 있나. now = 게임 분 (날 × 1440 + 시각)
+func can_take_down(card_id: String, now: int) -> bool:
+	return worn.has(card_id) and (_wet(card_id, now) or down_day != now / 1440)
+
+
+## 방금 걸어 먹이 안 마름
+func _wet(card_id: String, now: int) -> bool:
+	return hung.has(card_id) and now - int(hung[card_id]) < INK and now >= int(hung[card_id])
+
+
+## 내림 (칸에서는 부른 쪽이 뺌)
+func note_down(card_id: String, now: int) -> void:
+	if not _wet(card_id, now):
+		down_day = now / 1440
+		down_at = now
+		down_id = card_id
+	hung.erase(card_id)
+
+
+## 걺. 방금 내린 것을 다시 걸면 안 내린 것으로
+func note_up(card_id: String, now: int) -> void:
+	if card_id == down_id and now - down_at < INK and now >= down_at:
+		down_day = -1
+		down_id = ""
+	else:
+		hung[card_id] = now
 
 
 func to_dict() -> Dictionary:
-	return {"battle": battle.duplicate(), "home": home.duplicate(), "drawer": drawer.duplicate(), "plus": plus.duplicate(), "growth": growth.duplicate(), "drawer_bought": drawer_bought}
+	return {"worn": worn.duplicate(), "drawer": drawer.duplicate(), "plus": plus.duplicate(), "drawer_bought": drawer_bought,
+		"hung": hung.duplicate(), "down_day": down_day, "down_at": down_at, "down_id": down_id}
 
 
+## 전투 칸 · 영지 칸이 따로이던 저장은 이어서 한 줄로 (넘치는 것은 Spoils.fit_slots가 서랍으로)
 func load_dict(d: Dictionary) -> void:
-	battle.assign(Array(d.get("battle", [])).map(func(x: Variant) -> String: return String(x)))
-	home.assign(Array(d.get("home", [])).map(func(x: Variant) -> String: return String(x)))
-	legacy.assign(Array(d.get("equipped", [])).map(func(x: Variant) -> String: return String(x)))
-	drawer.clear()
-	plus.clear()
-	for id in d.get("drawer", []):
-		drawer.append(String(id))
-	for id in d.get("plus", []):
-		plus.append(String(id))
-	growth = {}
-	var saved: Dictionary = d.get("growth", {})
-	for key: String in saved:
-		growth[key] = int(saved[key])
+	var row: Array = d.get("worn", Array(d.get("battle", [])) + Array(d.get("home", [])))
+	worn.assign(row.map(func(x: Variant) -> String: return String(x)))
+	drawer.assign(Array(d.get("drawer", [])).map(func(x: Variant) -> String: return String(x)))
+	plus.assign(Array(d.get("plus", [])).map(func(x: Variant) -> String: return String(x)))
 	drawer_bought = int(d.get("drawer_bought", 0))
+	hung = {}
+	var saved: Dictionary = d.get("hung", {})
+	for key: String in saved:
+		hung[key] = int(saved[key])
+	down_day = int(d.get("down_day", -1))
+	down_at = int(d.get("down_at", -1))
+	down_id = String(d.get("down_id", ""))
 
 
-## 조건에 맞는 것만 남김
+## 조건에 맞는 것만 남김 (데이터에서 없어진 칙령을 조용히 버릴 때)
 func keep_only(ok: Callable) -> void:
-	for list: Array[String] in [battle, home, drawer, plus, legacy]:
+	for list: Array[String] in [worn, drawer, plus]:
 		list.assign(list.filter(ok))

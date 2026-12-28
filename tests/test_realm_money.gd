@@ -117,7 +117,7 @@ func _new_game() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	var run: RunState = gs.run
-	_check(run.territory.audit.taste != AuditLogic.TASTES[AuditLogic.TASTES.size() - 1], "새 이야기: 감찰 취향에 「세금」이 없음 (%s)" % run.territory.audit.taste)
+	_check(not AuditLogic.TASTES.has("tax") and AuditLogic.TASTES.has(run.territory.audit.taste), "감찰 취향에 「세금」이 없음 (%s)" % run.territory.audit.taste)
 	_check(run.territory.wood == run.territory.rules.oath_start_wood, "새 이야기: 시작 나무 %d" % run.territory.wood)
 	var first: Dictionary = run.territory.book.people[0]  # 1일 새벽에는 지난밤이 없음: 밤 근무 · 수면 정산을 안 함
 	var fed: int = int(first.satiety)

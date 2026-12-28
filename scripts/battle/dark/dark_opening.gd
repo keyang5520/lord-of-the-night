@@ -42,7 +42,7 @@ var _bearer := DarkActor.new("bram")
 
 func _init(p_scene: DarkBattleScene) -> void:
 	scene = p_scene
-	runner = scene._logic.beats
+	runner = scene.battle.beats
 	name = "Opening"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -50,18 +50,18 @@ func _init(p_scene: DarkBattleScene) -> void:
 
 
 func _ready() -> void:
-	for node: Control in [scene._dawn_bar, scene._dawn_label, scene._witness, scene._item_box, scene._form_button, scene._auto_button, scene._hold_button, scene._subdue_button]:
+	for node: Control in [scene.dawn_bar, scene.dawn_label, scene.witness, scene.item_box, scene.form_button, scene.auto_button, scene.hold_button, scene.subdue_button]:
 		node.visible = false
 	for extra: String in ["AiFinishButton", "Portraits"]:
 		var found: Node = scene.find_child(extra, true, false)
 		if found != null:
 			(found as Control).visible = false
-	_line = scene._line_label("OpeningLine", Color(1.0, 0.92, 0.7))
+	_line = scene.line_label("OpeningLine", Color(1.0, 0.92, 0.7))
 	_line.add_theme_font_override("font", DarkHud.font("t"))
 	_line.add_theme_font_size_override("font_size", DarkHud.font_size("t"))
-	_line.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.8)))
-	scene._center(_line, "tc", 46.0)
-	scene._lesson_label = _line
+	_line.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.8)))
+	scene.center(_line, "tc", 46.0)
+	scene.lesson_label = _line
 	add_child(GameTheme.skip_button("SkipButton", skip_all, ""))
 	_shade = ColorRect.new()
 	_shade.name = "EndShade"
@@ -80,7 +80,7 @@ func _ready() -> void:
 	add_child(_mother)
 	runner.beat.connect(_on_beat)
 	_show_slots()
-	scene._stage_view._mat.set_shader_parameter("red_night", RED_NIGHT)
+	scene.stage_view.ground_mat.set_shader_parameter("red_night", RED_NIGHT)
 
 
 ## 이 동안 시간이 멈춤 (배우는 것을 쓸 때까지)
@@ -94,22 +94,22 @@ func _on_beat(id: String, row: Dictionary) -> void:
 			_said = ("%s 「%s」" % [row.who, row.text]) if row.who != "" else String(row.text)
 			_say_left = SAY_SECONDS
 		"shake":
-			scene._stage_view.fx._shake(3.0, 0.7)
+			scene.stage_view.fx.shake(3.0, 0.7)
 		"learn":
-			scene._cancel_aim()
+			scene.cancel_aim()
 			_show_slots()
 		"skill_off":
-			if scene._aim != null and scene._aim.id == row.who:
-				scene._cancel_aim()
+			if scene.aim != null and scene.aim.id == row.who:
+				scene.cancel_aim()
 			var knight: DarkUnit = runner.keeper_of(row.who)
 			if knight != null:
-				scene._float(knight.pos + Vector2(0, -60), "서약이 끊겼다", LAMP, 2.0, "m")
+				scene.show_float(knight.pos + Vector2(0, -60), "서약이 끊겼다", LAMP, 2.0, "m")
 
 
 ## 처음엔 손만. 스킬 칸은 배울 때 하나씩 켜지고, 서약이 끊겨도 꺼진 채 남음
 func _show_slots() -> void:
-	for i in scene._logic.lord_skills.size():
-		scene._skill_buttons[i].visible = runner.skills.has(scene._logic.lord_skills[i].id)
+	for i in scene.battle.lord_skills.size():
+		scene.skill_buttons[i].visible = runner.skills.has(scene.battle.lord_skills[i].id)
 
 
 ## 지금 배우는 것의 안내 글
@@ -121,21 +121,21 @@ func _lesson() -> String:
 
 
 func skip_all() -> void:
-	if scene._over:
+	if scene.over:
 		return
 	runner.skip()
-	scene._logic._check_over()
-	scene._finish()
+	scene.battle.check_over()
+	scene.finish()
 
 
 ## 전투 끝: 결과 창 대신 검은 화면 → 어머니 → 세바스 → 「7년 뒤」 → 밝은 영지 (새 게임이 아니면 시작 화면)
 func finish() -> void:
-	scene._stage_view.fx.clear()
+	scene.stage_view.fx.clear()
 	_line.visible = false
 	(get_node("SkipButton") as Control).visible = false
 	_shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	_shade.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed:
+		if event is InputEventMouseButton and event.is_pressed():
 			leave())
 
 
@@ -159,13 +159,13 @@ func _turn_page() -> void:
 	if _left:
 		return
 	_left = true
-	var new_game: bool = GameState.opening_battle_due()
-	GameState.opening_battle_done()
-	get_tree().change_scene_to_file(GameState.run_scene() if new_game else TITLE_SCENE)
+	var new_game: bool = GameStore.now.opening_battle_due()
+	GameStore.now.opening_battle_done()
+	get_tree().change_scene_to_file(GameStore.now.run_scene() if new_game else TITLE_SCENE)
 
 
 func _process(delta: float) -> void:
-	if scene._over:
+	if scene.over:
 		_after += delta
 		_shade.color.a = clampf(_after / FADE_SECONDS, 0.0, 1.0)
 		_page_t += delta
@@ -173,11 +173,11 @@ func _process(delta: float) -> void:
 			_turn_page()
 		_mother.modulate.a = clampf(_page_t / PAGE_FADE, 0.0, 1.0)
 	else:
-		_say_left = maxf(_say_left - delta * (0.0 if scene._paused else 1.0), 0.0)
+		_say_left = maxf(_say_left - delta * (0.0 if scene.paused else 1.0), 0.0)
 		_line.text = _lesson() if waiting() else (_said if _say_left > 0.0 else "")
 		_line.visible = _line.text != ""
 		_line.add_theme_color_override("font_color", DarkHud.GOLD if waiting() else Color(1.0, 0.92, 0.7))
-		if runner.lamp_arrive > 0.0 and not scene._paused and not waiting():
+		if runner.lamp_arrive > 0.0 and not scene.paused and not waiting():
 			_bearer.t += delta * 0.7
 	queue_redraw()
 
@@ -185,12 +185,12 @@ func _process(delta: float) -> void:
 # ── 서약등 (스킬 칸 위) ───────────────────────────────
 
 func _draw() -> void:
-	if scene._over:
+	if scene.over:
 		return
 	var u: float = DarkHud.U
-	for i in scene._logic.lord_skills.size():
-		var id: String = scene._logic.lord_skills[i].id
-		var slot: Control = scene._skill_buttons[i]
+	for i in scene.battle.lord_skills.size():
+		var id: String = scene.battle.lord_skills[i].id
+		var slot: Control = scene.skill_buttons[i]
 		var at: Vector2 = slot.global_position - global_position
 		var state: String = String(runner.skills.get(id, ""))
 		if state == "":  # 아직 안 배움: 칸도 등도 없음
@@ -208,7 +208,7 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 		var knight: DarkUnit = runner.keeper_of(id)
 		if blink and knight != null:  # 곧 끊어질 서약: 기사와 등을 잇는 붉은 줄
-			var from: Vector2 = scene._stage_view.global_position - global_position + scene._stage_view.unit_top(knight) + Vector2(0, 26.0 * scene._stage_view.dot())
+			var from: Vector2 = scene.stage_view.global_position - global_position + scene.stage_view.unit_top(knight) + Vector2(0, 26.0 * scene.stage_view.dot())
 			draw_line(from, at + Vector2(25.5, -13) * u, Color(LAMP, 0.35 + 0.5 * float(lit)), 2.0)
 
 
@@ -241,7 +241,7 @@ func make_actor(unit: DarkUnit) -> DarkActor:
 ## 미라벨의 붉은 빛: 남은 서약등만큼 진함 (다섯 → 없음)
 func draw_lord_glow(view: DarkStageView, at: Vector2) -> void:
 	var left: int = runner.lamps_left()
-	var body: Vector2 = view._foot(at) - Vector2(0, 22.0 * view.dot())
+	var body: Vector2 = view.foot_of(at) - Vector2(0, 22.0 * view.dot())
 	for i in left:
 		view.draw_circle(body, (12.0 + 6.0 * i) * view.dot(), Color(1.0, 0.12, 0.2, 0.07))
 
@@ -250,7 +250,7 @@ func draw_lord_glow(view: DarkStageView, at: Vector2) -> void:
 func draw_bearer(view: DarkStageView) -> void:
 	if not runner.lamp_carried or _bearer.tex == null:
 		return
-	var at: Vector2 = scene._logic.fires[0].pos
+	var at: Vector2 = scene.battle.fires[0].pos
 	_bearer.flat = Color("0a070e")
 	_bearer.size = 1.2
 	_bearer.face = -1
@@ -258,8 +258,8 @@ func draw_bearer(view: DarkStageView) -> void:
 		_bearer.play("idle")
 	else:
 		_bearer.play("walk")
-	view._draw_actor(_bearer, at, Color.WHITE, false)
-	var hand: Vector2 = view._foot(at) + Vector2(-13.0, -20.0) * view.dot()
+	view.draw_actor(_bearer, at, Color.WHITE, false)
+	var hand: Vector2 = view.foot_of(at) + Vector2(-13.0, -20.0) * view.dot()
 	for r: float in [13.0, 8.0, 4.0]:
 		view.draw_circle(hand, r * view.dot(), Color(0.95, 0.97, 1.0, 0.22))
 	view.draw_rect(Rect2(hand - Vector2(2, 3) * view.dot(), Vector2(4, 6) * view.dot()), Color.WHITE)

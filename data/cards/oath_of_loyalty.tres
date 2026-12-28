@@ -6,8 +6,7 @@
 script = ExtResource("1_jo5ds")
 id = "oath_of_loyalty"
 display_name = "충성의 맹세"
-side = 1
 grade = 2
 tags = PackedStringArray("dominion")
 value = 50.0
-effect_text = "관리인이 더해 주는 효율 +50%"
+effect_text = "관리인이 더해 주는 효율 +50%. 밤에 한 번 쓰러질 동료가 HP 1로 버틴다"

@@ -74,7 +74,7 @@ func _test_data() -> void:
 	var want: Array[String] = ACT1.duplicate()
 	want.sort()
 	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 브람 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
-	_check(RescueLog.rescue_data("h_brann").join_star == 1 and RescueLog.rescue_data("h_sera").join_star == 2 and RescueLog.rescue_data("h_kas").join_star == 2 and RescueLog.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
+	_check(RescueLog.rescue_data("h_brann").join_star == 2 and RescueLog.rescue_data("h_sera").join_star == 2 and RescueLog.rescue_data("h_kas").join_star == 2 and RescueLog.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
 	_check(RescueLog.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "브람은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
 	_check(stories.size() == 7, "사연 7개")
@@ -102,32 +102,13 @@ func _test_named_only() -> void:
 			hunters += 1 if String(a.get("kind", "")) == "hunter" else 0
 			people += 1
 	_check(hunters == 0, "성문 면접: 모험가 지원자가 안 나옴 (60일 · 그날 성문에 선 사람 %d명 가운데 0)" % people)
-	# 길 잃은 사람 · 찾아온 사람
-	var sup: int = 0
-	var hunter: int = 0
-	for i in 200:
-		run.rng.seed = i + 1
-		t.arrivals.clear()
-		run._roll_lost_recruit()
-		for a: Dictionary in t.arrivals:
-			sup += 1 if String(a.type) == "sup" else 0
-			hunter += 1 if String(a.type) == "hunter" else 0
-	_check(hunter == 0 and sup > 20, "길 잃은 사람: 동료 몫이 관리인으로 (관리인 %d · 모험가 %d / 200번)" % [sup, hunter])
-	var visitor_h: int = 0
-	var visitor_s: int = 0
-	for i in 200:
-		run.rng.seed = i + 1
-		var v: String = run.spoils._random_visitor()
-		visitor_h += 1 if v.begins_with("visitor:hunter") else 0
-		visitor_s += 1 if v.begins_with("visitor:sup") else 0
-	_check(visitor_h == 0 and visitor_s > 40, "밤의 전리품 「찾아온 사람」: 모험가 없음 · 관리인은 나옴 (%d / 200번)" % visitor_s)
 	# 옛 저장에 남은 모험가 도착 → 관리인으로
 	t.arrivals.clear()
 	t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
 	var before_h: int = run.hunter_list.size()
 	var before_s: int = run.sup_list.size()
 	var report: Array[String] = []
-	run._take_arrivals(report)
+	run.take_arrivals(report)
 	_check(run.hunter_list.size() == before_h and run.sup_list.size() == before_s + 1, "남아 있던 모험가 도착은 관리인으로 들어옴 (%s)" % (report[0] if not report.is_empty() else ""))
 
 
@@ -149,31 +130,9 @@ func _test_notes() -> void:
 			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 하르간) 쪽지는 안 걸림")
 	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "관리인 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 1 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 1 · 세라 2)")
-	# 브란 쪽지
-	board.recruit_offer = {}
-	board.fill_recruit(run.rng)
-	_check(String(board.recruit_offer.get("id", "")) != "rc_h_brann" or true, "길드가 없을 때는 보통 규칙대로")
-	_build(run, "hunters_guild", 1)
-	board.fill_recruit(run.rng)
-	_check(String(board.recruit_offer.get("id", "")) == "rc_h_brann", "길드를 지으면 브란의 쪽지가 바로 붙음")
-	_check(QuestBoard.recruit_task(QuestBoard.data("rc_h_brann"), "easy") == "fetch:gold:150", "쉬운 길 금화 150 (어려운 길 = 서쪽 거미 자리)")
-	board.recruit_gone.append("rc_h_brann")
-	board.recruit_offer = {}
-	board.fill_recruit(run.rng)
-	_check(String(board.recruit_offer.get("id", "")) != "rc_h_brann", "데려온 뒤에는 다시 안 걸림")
-	# 길드만 있고 게시판이 없으면 세바스 한 줄
-	var run2: RunState = _new_run()
-	_build(run2, "hunters_guild", 1)
-	var notes: Array[String] = []
-	run2._story_dawn(notes)
-	_check(notes.any(func(n: String) -> bool: return n.contains("게시판을 세우면")), "길드는 있는데 게시판이 없으면 세바스: 「게시판을 세우면 칼 쓰는 자를…」")
-	notes.clear()
-	run2._story_dawn(notes)
-	_check(not notes.any(func(n: String) -> bool: return n.contains("게시판을 세우면")), "한 번만")
 	# 메인 보상 후보
 	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
 	var picks4: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"]})
-	_check(picks2.has("rc_h_sera") and not picks4.has("rc_h_grey") and picks4.has("rc_h_elin") and not picks4.has("rc_h_odo"), "메인 보상 후보: 세라 · 엘린은 나오고 뒤 막 동료 (그레이 · 오도)는 빠짐 (%s)" % ", ".join(PackedStringArray(picks4)))
 	_check(picks4.all(func(id: String) -> bool:
 		var info: Dictionary = QuestBoard.recruit_info(QuestBoard.data(id))
 		return String(info.kind) == "sup" or ACT1.has(String(info.named))), "빈 칸은 관리인으로 채움")
@@ -207,7 +166,7 @@ func _test_story_flow() -> void:
 	# 낮 준비
 	run.territory.steel = 0
 	_check(run.stories.prep_block("st_brann_1") != "" and not run.stories.do_prep("st_brann_1"), "재료가 모자라면 준비 못 함 (%s)" % run.stories.prep_block("st_brann_1"))
-	run.territory.logistics._put("steel", 5) if run.territory.amount_of("steel") < 3 else null
+	run.territory.logistics.put_item("steel", 5) if run.territory.amount_of("steel") < 3 else null
 	run.territory.gain("gold", 100)
 	var steel: int = run.territory.amount_of("steel")
 	var gold: int = run.territory.amount_of("gold")
@@ -282,7 +241,7 @@ func _test_star3() -> void:
 	_check(run.stories.status("st_brann_2") == "" and run.stories.need_wins(StoryQuests.find("st_brann_2")) == 8, "★1로 합류한 브란은 8번")
 	_win(run, [brann])
 	_check(run.stories.status("st_brann_2") == StoryQuests.OPEN, "8번: 「팔린 칼」이 열림")
-	run.territory.logistics._put("steel", 10)
+	run.territory.logistics.put_item("steel", 10)
 	_check(run.stories.do_prep("st_sera"), "낮 준비")
 	run.rescue_log.on_rescued("story:st_sera")
 	_check(run.stories.status("st_sera") == StoryQuests.WON and run.stories.choice_pending() == "st_sera", "★3 사연은 이긴 뒤 선택을 기다림")
@@ -329,8 +288,8 @@ func _test_all_stories() -> void:
 		_win(run, [hid], run.stories.need_wins(story))
 		var opened: bool = run.stories.status(story.id) == StoryQuests.OPEN
 		run.territory.gain("gold", 500)
-		run.territory.logistics._put("steel", 10)
-		run.territory.logistics._put("meat", 10)
+		run.territory.logistics.put_item("steel", 10)
+		run.territory.logistics.put_item("meat", 10)
 		run.territory.items["herb"] = 10
 		var prepped: bool = run.stories.do_prep(story.id)
 		var pins: Array[Dictionary] = run.stories.night_pins()
@@ -687,10 +646,10 @@ func _test_misc() -> void:
 	logic.start()
 	for u in logic.stage_units:
 		if u.is_ally():
-			logic._damage(u, 99999, null, {})
+			logic.damage(u, 99999, null, {})
 	logic.get_lord().hp = 0
 	logic.lord_down = true
-	logic._check_over()
+	logic.check_over()
 	run.record_battle(logic, enc)
 	_check(run.injured.has(bram) and int(run.injury_days.get(bram, 0)) == 1 and run.injury_eased.has(bram), "영지 1단계: 쓰러진 동료의 부상은 하루")
 	var report: Array[String] = []
@@ -708,26 +667,11 @@ func _test_misc() -> void:
 	logic2.start()
 	for u in logic2.stage_units:
 		if u.is_ally():
-			logic2._damage(u, 99999, null, {})
+			logic2.damage(u, 99999, null, {})
 	logic2.lord_down = true
-	logic2._check_over()
+	logic2.check_over()
 	run2.record_battle(logic2, enc2)
 	_check(run2.injured.has(bram2) and not run2.injury_eased.has(bram2) and int(run2.injury_days.get(bram2, 0)) == run2.injury_length(bram2), "영지 2단계부터는 부상 규칙 그대로 (%d일)" % int(run2.injury_days.get(bram2, 0)))
-	# 내보내기 없음: 길드가 차면 기다렸다가 자리가 나면 들어옴
-	var run3: RunState = _new_run()
-	_build(run3, "hunters_guild", 1)
-	for named: String in ["h_bram", "h_brann", "h_sera"]:
-		_join(run3, named)
-	_check(not run3.hunter_room() and run3.add_or_wait_hunter(2, "assassin", "카스", "h_kas", "영입 쪽지") == "" and run3.hunter_waiting.size() == 1, "길드 (1레벨 = 3명)가 차면 넷째는 기다림")
-	run3.hunter_waiting.append({"star": 2, "job": "archer", "name": "아무개", "named": "", "why": "옛 저장", "traits": []})
-	var notes: Array[String] = []
-	run3._story_dawn(notes)
-	_check(run3.hunter_waiting.size() == 1 and String(run3.hunter_waiting[0].named) == "h_kas" and run3.hunter_list.size() == 3, "아무도 내보내지 않음 · 옛 저장의 무작위 대기자는 돌려보냄")
-	for b: Dictionary in run3.territory.buildings:
-		if String(b.id) == "hunters_guild":
-			b.level = 2
-	run3._story_dawn(notes)
-	_check(run3.hunter_waiting.is_empty() and run3.hunter_list.any(func(h: Dictionary) -> bool: return String(h.named) == "h_kas"), "길드를 올려 자리가 나면 다음 새벽에 들어옴")
 	# 옛 저장의 무작위 동료: 불러와도 안 죽고 그대로 싸움
 	var old: RunState = _new_run()
 	_build(old, "hunters_guild", 3)

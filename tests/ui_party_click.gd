@@ -72,9 +72,9 @@ func _card(scene: Control, id: String) -> Button:
 
 
 func _portal_point(scene: Control) -> Vector2:
-	var r: Rect2i = scene._t.map.portal_rect()
-	scene._grid.focus_cell(Vector2(r.position) + Vector2(r.size) / 2.0)
-	return scene._grid.global_position + scene._grid.cell_to_screen(Vector2(r.position) + Vector2(r.size) / 2.0)
+	var r: Rect2i = scene.terr.map.portal_rect()
+	scene.grid_view.focus_cell(Vector2(r.position) + Vector2(r.size) / 2.0)
+	return scene.grid_view.global_position + scene.grid_view.cell_to_screen(Vector2(r.position) + Vector2(r.size) / 2.0)
 
 
 func _run() -> void:
@@ -106,26 +106,26 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
-	if is_instance_valid(scene._talk):
-		scene._talk.get_parent().queue_free()
-		scene._talk = null
-	scene._report_box.visible = false
-	if is_instance_valid(scene._map_scene):
-		scene._map_scene.queue_free()
+	if is_instance_valid(scene.talk):
+		scene.talk.get_parent().queue_free()
+		scene.talk = null
+	scene.report_box.visible = false
+	if is_instance_valid(scene.map_scene):
+		scene.map_scene.queue_free()
 	await _frames(3)
 	print("[합류: 빈 칸 둘은 저절로, 셋째부터 밖]")
 	_check(run.party_pick == [a, b] and run.hunter_slots() == 2, "길드 1레벨 = 2칸, 먼저 온 둘이 파티 (%s)" % [run.party_pick])
-	_check(scene._events.any(func(l: String) -> bool: return l.contains("파티 칸이 찼습니다")), "칸이 차서 밖 → 기록 「파티 칸이 찼습니다」")
+	_check(scene.event_lines.any(func(l: String) -> bool: return l.contains("파티 칸이 찼습니다")), "칸이 차서 밖 → 기록 「파티 칸이 찼습니다」")
 
 	print("[영주 동그라미 → 「파티」]")
 	var lord_button: Button = _find(scene, "LordButton")
 	await _press(lord_button)
 	var item: Button = _find(scene, "LordItem_party")
 	_check(item != null and item.visible, "작은 동그라미 「파티」가 보임")
-	var order: Array = scene._lord_menu.ITEMS.map(func(e: Array) -> String: return String(e[0]))
+	var order: Array = scene.lord_menu.ITEMS.map(func(e: Array) -> String: return String(e[0]))
 	_check(order.find("party") == order.find("companions") + 1, "「파티」는 동료 바로 다음 (%s)" % [order])
 	await _press(item)
-	_check(scene._lord_menu.window.visible and scene._lord_menu.current == "party", "가운데 파티 창이 열림")
+	_check(scene.lord_menu.window.visible and scene.lord_menu.current == "party", "가운데 파티 창이 열림")
 	_check(_find(scene, "PartySlot_lord") != null and _find(scene, "PartySlot_" + a) != null and _find(scene, "PartySlot_" + b) != null, "칸 줄: 미라벨 + 고른 둘")
 	_check(_find(scene, "PartySlot_locked") != null, "다음 레벨 칸 🔒")
 	var head: Label = _find(scene, "PartyHead")
@@ -144,25 +144,25 @@ func _run() -> void:
 	await _press(_card(scene, d))
 	_check(run.party_pick == [b, c], "다친 동료는 눌러도 안 들어감")
 	await _press(_card(scene, b), MOUSE_BUTTON_RIGHT)
-	_check(scene._lord_menu.status.visible, "오른쪽 클릭 → 상태창")
+	_check(scene.lord_menu.status.visible, "오른쪽 클릭 → 상태창")
 
 	print("[P 키]")
-	scene._lord_menu.status.visible = false
-	scene._lord_menu.window.visible = false
-	scene._lord_menu.current = ""
+	scene.lord_menu.status.visible = false
+	scene.lord_menu.window.visible = false
+	scene.lord_menu.current = ""
 	await _key(KEY_P)
 	await _frames(2)
-	_check(scene._lord_menu.window.visible and scene._lord_menu.current == "party", "P → 파티 창")
+	_check(scene.lord_menu.window.visible and scene.lord_menu.current == "party", "P → 파티 창")
 	await _key(KEY_P)
 	await _frames(2)
-	_check(not scene._lord_menu.window.visible, "P 다시 → 닫힘")
+	_check(not scene.lord_menu.window.visible, "P 다시 → 닫힘")
 
 	print("[갈림길 확인 창: 링크 둘]")
-	scene._fast_to_dusk()
+	scene.fast_to_dusk()
 	await _frames(3)
-	scene._t.gate.applicants.clear()  # 낮 나그네 면접 (확률)은 ui_gate_click에서 봄
+	scene.terr.gate.applicants.clear()  # 낮 나그네 면접 (확률)은 ui_gate_click에서 봄
 	for i in 3:  # 저녁에 이어서 뜨는 사건 창
-		scene._report_box.visible = false
+		scene.report_box.visible = false
 		await _frames(2)
 	await _click(_portal_point(scene))  # 펼친 영주 동그라미 메뉴는 첫 클릭에 접힘
 	await _click(_portal_point(scene))
@@ -174,9 +174,9 @@ func _run() -> void:
 	_check(party_link != null and party_link.text == "파티 바꾸기 ›" and prep_link != null and prep_link.text == "출발 준비 ›", "「파티 바꾸기 ›」 · 「출발 준비 ›」")
 	if party_link != null:
 		await _press(party_link)
-	_check(not ConfirmBox.is_open() and scene._lord_menu.window.visible and scene._lord_menu.current == "party", "「파티 바꾸기 ›」 → 확인 창 닫고 파티 창")
-	scene._lord_menu.window.visible = false
-	scene._lord_menu.current = ""
+	_check(not ConfirmBox.is_open() and scene.lord_menu.window.visible and scene.lord_menu.current == "party", "「파티 바꾸기 ›」 → 확인 창 닫고 파티 창")
+	scene.lord_menu.window.visible = false
+	scene.lord_menu.current = ""
 	await _click(_portal_point(scene))
 	await _frames(2)
 	await _key(KEY_ENTER)

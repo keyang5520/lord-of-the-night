@@ -80,28 +80,28 @@ func _run() -> void:
 	await _frames(6)
 	var scene: Node = current_scene
 	print("[영지]")
-	scene._speed = 0  # 무작위 낮 사건 창이 끼어들지 않게
-	scene._report_box.visible = false
+	scene.day_speed = 0  # 무작위 낮 사건 창이 끼어들지 않게
+	scene.report_box.visible = false
 	gs.run.dawn_pending = false
 	gs.run.territory.wages.settle("normal")
-	while scene._minute < 360 + 200:  # 낮 09:20까지
-		scene._minute += 10
+	while scene.minute < 360 + 200:  # 낮 09:20까지
+		scene.minute += 10
 		scene._run_hours()
-	scene._report_box.visible = false
+	scene.report_box.visible = false
 	await _frames(3)
-	scene._hud.close_popup()
-	scene._close_selection()
+	scene.hud.close_popup()
+	scene.close_selection()
 	await _esc()
 	_check(root.find_child("PausePanel", true, false) != null and paused, "Esc → 일시정지 메뉴 · 게임 멈춤")
-	var shown: float = scene._minute
+	var shown: float = scene.minute
 	await _frames(20)
-	_check(scene._minute == shown, "메뉴가 떠 있는 동안 시계 멈춤")
+	_check(scene.minute == shown, "메뉴가 떠 있는 동안 시계 멈춤")
 	_check(_find("PauseWhen").text.begins_with("제 6일차 · 09:"), "머리: %s" % _find("PauseWhen").text)
 	await _shot("pause_main")
 	await _press("PauseResume")  # 카메라를 옮기고 확대한 채 저장 (C-242): 불러오면 가운데 칸 · 확대 · 배속이 같음
-	scene._grid.zoom_px = 48.0
-	scene._grid.focus_cell(Vector2(scene._t.lord_at()) + Vector2(7.5, -4.25))
-	scene._speed = 0
+	scene.grid_view.zoom_px = 48.0
+	scene.grid_view.focus_cell(Vector2(scene.terr.lord_at()) + Vector2(7.5, -4.25))
+	scene.day_speed = 0
 	var view: Dictionary = scene.day_view_now()
 	await _esc()
 	await _press("PauseSave")
@@ -126,11 +126,11 @@ func _run() -> void:
 	_check(root.find_child("ConfirmPanel", true, false) == null and root.find_child("PausePanel", true, false) != null, "Esc → 확인 창만 닫힘")
 	await _press("PauseResume")
 	_check(root.find_child("PausePanel", true, false) == null and not paused, "돌아가기 → 게임 흐름")
-	while scene._minute < 360 + 300:
-		scene._minute += 10
+	while scene.minute < 360 + 300:
+		scene.minute += 10
 		scene._run_hours()
 	gs.run.territory.gold += 777
-	scene._report_box.visible = false
+	scene.report_box.visible = false
 	await _esc()
 	await _press("PauseLoad")
 	_check(_find("Load_manual") != null and _find("Load_manual").text.contains("제 6일차 · 09:"), "불러오기 목록: %s" % _find("Load_manual").text.replace("\n", " / "))
@@ -146,10 +146,10 @@ func _run() -> void:
 	_check(current_scene != scene and not paused and current_scene.scene_file_path == gs.TERRITORY_SCENE, "불러오기 → 영지 새로 뜸")
 	_check(diff.is_empty(), "저장한 그대로 돌아옴 (다른 곳 %d: %s)" % [diff.size(), str(diff.slice(0, 12))])
 	scene = current_scene
-	_check(int(scene._minute) == int(shown) or absf(scene._minute - shown) < 3.0, "시계도 그 시각 (%d → %d)" % [shown, scene._minute])
+	_check(int(scene.minute) == int(shown) or absf(scene.minute - shown) < 3.0, "시계도 그 시각 (%d → %d)" % [shown, scene.minute])
 	var back: Dictionary = scene.day_view_now()
 	_check(is_equal_approx(float(back.zoom), 48.0) and absf(float(back.center[0]) - float(view.center[0])) < 0.05 and absf(float(back.center[1]) - float(view.center[1])) < 0.05
-		and int(back.speed) == 0 and is_equal_approx(scene._minute, float(view.minute)), "카메라 · 확대 · 배속 · 시계 소수까지 그대로 (%s → %s)" % [view, back])
+		and int(back.speed) == 0 and is_equal_approx(scene.minute, float(view.minute)), "카메라 · 확대 · 배속 · 시계 소수까지 그대로 (%s → %s)" % [view, back])
 	_check(not gs.run.dawn_pending and not gs.run.territory.wages.pending, "낮에 불러오면 새벽 창이 다시 안 뜸")
 	var gold: int = gs.run.territory.gold
 	await _frames(30)
@@ -157,11 +157,11 @@ func _run() -> void:
 
 	print("[나갈 때 저장 (C-242)]")
 	var manual_md5: String = FileAccess.get_md5(gs.manual_path)
-	scene._speed = 1
-	while scene._minute < 360 + 330:
-		scene._minute += 10
+	scene.day_speed = 1
+	while scene.minute < 360 + 330:
+		scene.minute += 10
 		scene._run_hours()
-	scene._report_box.visible = false
+	scene.report_box.visible = false
 	await _frames(3)
 	var spots: Dictionary = {}
 	for k: String in gs.run.territory.logistics.agents:
@@ -252,19 +252,19 @@ func _guide_toggle() -> void:
 	change_scene_to_file(gs.run_scene())
 	await _frames(10)
 	var scene: Node = current_scene
-	scene._talk.skip_to_end()
+	scene.talk.skip_to_end()
 	await _frames(2)
-	for b in scene._talk.find_children("*", "Button", true, false):
+	for b in scene.talk.find_children("*", "Button", true, false):
 		if (b as Button).text.begins_with("혼자"):
 			b.name = "AloneButton"
 	await _press("AloneButton")
 	await _frames(3)
-	_check(not scene._t.guide_on and not gs.guide_busy() and not paused, "혼자 하기 → 안내 꺼짐")
+	_check(not scene.terr.guide_on and not gs.guide_busy() and not paused, "혼자 하기 → 안내 꺼짐")
 	await _esc()
 	await _press("PauseSettings")
 	await _press("GuideToggle")
 	_check(not PauseMenu.is_open() and _find("PausePanel") == null, "안내 켬 → 메뉴가 통째로 닫힘")
-	_check(gs.guide_busy() and paused and scene._guide.step.get("id", "") == "h_builder", "안내 켬 → 첫 단계 대화창 · 게임 멈춤 (%s)" % scene._guide.step.get("id", ""))
+	_check(gs.guide_busy() and paused and scene.guide_flow.step.get("id", "") == "h_builder", "안내 켬 → 첫 단계 대화창 · 게임 멈춤 (%s)" % scene.guide_flow.step.get("id", ""))
 	for i in 40:
 		if not gs.guide_busy():
 			break
@@ -278,11 +278,11 @@ func _guide_toggle() -> void:
 			await process_frame
 	await _frames(2)
 	_check(not gs.guide_busy() and not paused and not PauseMenu.is_open(), "대사를 다 넘김 → 멈춤 풀림 · 메뉴 없음")
-	_check(scene._guide.target.size != Vector2.ZERO, "건축소에 고리")
+	_check(scene.guide_flow.target.size != Vector2.ZERO, "건축소에 고리")
 	await _esc()
 	await _press("PauseSettings")
 	await _press("GuideToggle")
-	_check(PauseMenu.is_open() and _find("GuideToggle") != null and paused and not scene._t.guide_on, "안내 끔 → 환경설정 창은 그대로 · 게임 멈춤")
+	_check(PauseMenu.is_open() and _find("GuideToggle") != null and paused and not scene.terr.guide_on, "안내 끔 → 환경설정 창은 그대로 · 게임 멈춤")
 	await _press("PauseBack")
 	await _press("PauseResume")
 	_check(not PauseMenu.is_open() and not paused, "돌아가기 → 게임 흐름")

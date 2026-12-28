@@ -25,7 +25,7 @@ var _pending_msg: String = ""
 
 func setup(p_run: RunState, p_tip_on: Callable = Callable()) -> PartyPicker:
 	run = p_run
-	rules = run._territory_rules()
+	rules = run.territory_rules()
 	tip_on = p_tip_on
 	name = "PartyPicker"
 	add_theme_constant_override("separation", 8)
@@ -92,8 +92,7 @@ func build() -> void:
 			_right_click(slot, id)
 			slot_row.add_child(slot)
 		else:
-			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "아래에서
-고르기"], Color(0.1, 0.1, 0.12))
+			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "아래에서\n고르기"], Color(0.1, 0.1, 0.12))
 			empty.disabled = true
 			slot_row.add_child(empty)
 	if level < (rules.guild_slots_story.size() - 1):  # 다음 레벨에 열리는 칸 하나

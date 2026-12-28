@@ -2,7 +2,7 @@ class_name StageUpScene
 extends RefCounted
 ## 승급 연출 (C-210 · C-308): 땅이 울리고 → 옛 경계에서 바깥으로 빛이 퍼지며 어두운 숲의 나무가 한 그루씩 꺼지고 →
 ## 영주 집이 다시 지어지고 (HouseBuildFx) → 갈림길 이정표가 더 남쪽에 다시 섬 (MapCutscene 재생).
-## 땅은 이미 열려 있음 (TerritoryLogic.stage_up). 여기는 그 앞 모습에서 뒤 모습으로 넘어가는 그림만. 대사는 미확정.
+## 땅은 이미 열려 있음 (BuildingLevels.stage_up). 여기는 그 앞 모습에서 뒤 모습으로 넘어가는 그림만. 대사는 미확정.
 
 ## 의식이 시작될 때 화면 톤 (숲이 물러나며 걷힘)
 const RITUAL: Color = Color(0.08, 0.03, 0.22, 0.5)

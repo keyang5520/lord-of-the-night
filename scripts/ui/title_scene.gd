@@ -26,7 +26,7 @@ var _bgm: Button
 
 
 func _ready() -> void:
-	GameState.dungeon = null  # 일시정지 메뉴로 나온 던전 시험판도 여기서 끝 (C-324)
+	GameStore.now.dungeon = null  # 일시정지 메뉴로 나온 던전 시험판도 여기서 끝 (C-324)
 	_art = TitleArt.new()
 	_art.name = "TitleArt"
 	add_child(_art)
@@ -66,18 +66,18 @@ func _make_menu() -> void:
 	_menu.position = Vector2(LEFT, 192 if dev_lines else 218)
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
-	var info: String = GameState.continue_info()
-	if info == "" and GameState.has_old_story_save():
+	var info: String = GameStore.now.continue_info()
+	if info == "" and GameStore.now.has_old_story_save():
 		info = "지난 이야기의 저장은 열 수 없습니다"
 	var resume: Button = _item("이어하기" + (" (%s)" % info if info != "" else ""), "TitleContinue", _continue)
-	resume.disabled = GameState.continue_info() == ""
+	resume.disabled = GameStore.now.continue_info() == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
 	if dev_lines:
 		_item("초기 전투", "TitleOpening", _opening_battle)
 		_rescue_row()
 		_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
-	load_item.disabled = GameState.save_slots().is_empty()
+	load_item.disabled = GameStore.now.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
 	if dev_lines:
 		_item("개발자 테스트 영지 (개발용)", "TitleDev", _open_dev)
@@ -151,24 +151,24 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 
 ## 시작 전투만 봄: 저장은 안 건드리고, 끝나면 시작 화면으로
 func _opening_battle() -> void:
-	GameState.end_run()
-	GameState.selected_encounter = load(OPENING_BATTLE)
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	GameStore.now.end_run()
+	GameStore.now.selected_encounter = load(OPENING_BATTLE)
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
 ## 동료 구출 (C-259): 전투 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, 끝나면 시작 화면으로
 func _rescue_trial(who: String) -> void:
-	GameState.end_run()
-	GameState.selected_encounter = load(RESCUE_BATTLE % who)
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	GameStore.now.end_run()
+	GameStore.now.selected_encounter = load(RESCUE_BATTLE % who)
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
 ## 던전 (C-324): 남쪽 던전 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, [타이틀로]를 누르면 사라짐
 func _dungeon_trial() -> void:
-	GameState.end_run()
-	GameState.selected_encounter = null
-	GameState.dungeon = DungeonRun.begin()
-	get_tree().change_scene_to_file(GameState.DUNGEON_SCENE)
+	GameStore.now.end_run()
+	GameStore.now.selected_encounter = null
+	GameStore.now.dungeon = DungeonRun.begin()
+	get_tree().change_scene_to_file(GameStore.DUNGEON_SCENE)
 
 
 ## 고른 줄 바탕: 옅은 핏빛 띠 + 왼쪽 줄
@@ -201,6 +201,19 @@ func _make_corner() -> void:
 	version.position += Vector2(LEFT, -20)
 	version.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(version)
+	var rights := Button.new()  # 글꼴 (OFL) · 아이콘 (MIT) 표기
+	rights.name = "TitleLicense"
+	rights.text = "저작권 · 라이선스"
+	rights.flat = true
+	rights.focus_mode = Control.FOCUS_NONE
+	rights.add_theme_font_size_override("font_size", 13)
+	rights.add_theme_color_override("font_color", MoonTheme.INK3)
+	rights.add_theme_color_override("font_hover_color", MoonTheme.INK)
+	rights.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	rights.position += Vector2(LEFT + 130, -14)
+	rights.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	rights.pressed.connect(_open_page.bind("license"))
+	add_child(rights)
 	_bgm = Button.new()
 	_bgm.name = "TitleBgm"
 	_bgm.focus_mode = Control.FOCUS_NONE
@@ -219,8 +232,8 @@ func _make_corner() -> void:
 	_bgm.offset_top = -18.0
 	_bgm.offset_bottom = -18.0
 	_bgm.pressed.connect(func() -> void:
-		GameState.bgm_on = not GameState.bgm_on
-		GameState.save_settings()
+		GameStore.now.bgm_on = not GameStore.now.bgm_on
+		GameStore.now.save_settings()
 		_show_bgm())
 	add_child(_bgm)
 
@@ -244,27 +257,27 @@ func day_amount() -> float:
 
 
 func _show_bgm() -> void:
-	_bgm.text = "BGM ON" if GameState.bgm_on else "BGM OFF"
-	_bgm.icon = PixelArt.texture("title", "bgm_on" if GameState.bgm_on else "bgm_off")
+	_bgm.text = "BGM ON" if GameStore.now.bgm_on else "BGM OFF"
+	_bgm.icon = PixelArt.texture("title", "bgm_on" if GameStore.now.bgm_on else "bgm_off")
 
 
 # ── 누르면 ────────────────────────────────────────────
 
 func _continue() -> void:
-	if GameState.load_run():
-		get_tree().change_scene_to_file(GameState.run_scene())
+	if GameStore.now.load_run():
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
 
 
 func _new_game() -> void:
-	if GameState.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨)
+	if GameStore.now.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨)
 		ConfirmBox.ask("새 게임을 시작하시겠습니까?", ["지금 저장은 지워집니다"], _start_new_game)
 		return
 	_start_new_game()
 
 
 func _start_new_game() -> void:
-	GameState.start_new_game()  # 새 이야기 · 시작 전투부터
-	get_tree().change_scene_to_file(GameState.run_scene())
+	GameStore.now.start_new_game()  # 새 이야기 · 시작 전투부터
+	get_tree().change_scene_to_file(GameStore.now.run_scene())
 
 
 func _open_page(page: String) -> void:

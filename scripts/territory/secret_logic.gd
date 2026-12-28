@@ -20,25 +20,10 @@ var well_done: bool = false
 var statue_done: bool = false
 ## 의심을 이미 올린 건물 uid (🦇 뱀파이어 건물 · 교수대)
 var counted: Dictionary = {}
-## 오늘 의심 사건 {id, minute, person: 영지민 id (0 = 없음), done}. 없으면 {}
-var event: Dictionary = {}
-var event_day: int = -1
-var last_event: String = ""
 ## 세바스 핑계가 먹힌 날 (C-132 공범 줄): 그날 하루 끝에 영지민 하나가 일지에 그 핑계를 따라 함. 0 = 없음
 var accomplice_day: int = 0
 ## 공범 줄 (C-132, story/act1.md): 핑계를 들은 영지민이 일지에 스스로 믿기로 한 한 줄
-const ACCOMPLICE_LINES: Array[String] = [
-	"영주님 창에 또 불이 켜졌다. 책을 읽으시는 거겠지. 우리는 그렇게 정했다.",
-	"아가씨는 몸이 약하셔서 낮에 못 나오신다. 누가 물으면 그렇게 말하기로 했다.",
-	"밤에 성 쪽에서 비명 같은 게 들렸다. 부엉이였다. 다들 부엉이라고 했다.",
-	"세바스 어르신 말씀이 맞다. 귀한 집 아가씨는 원래 창백하시다.",
-	"옆집 사람이 영주님 이야기를 꺼내려다 말았다. 요즘 그런 일이 잦다.",
-	"영주님이 우리를 먹여 살리신다. 밤에 뭘 하시든 그건 영주님 일이다.",
-	"교회 사람이 뭘 물었다. 햇빛 병이라고 했다. 내가 말해 놓고도 그럴듯했다.",
-	"아이가 영주님 이가 뾰족하다고 했다. 잘못 본 거라고 일러 줬다.",
-	"닭이 또 한 마리 없어졌다. 여우 짓이다. 여우 짓이어야 한다.",
-	"오늘도 아무 일 없었다. 아무 일도 없었다고, 다들 그렇게 말한다.",
-]
+static var ACCOMPLICE_LINES: Array[String] = GameText.texts("secret_logic", "ACCOMPLICE_LINES")
 ## 제국 서기 출신이 알려 준 질문 ("" = 없음)
 var clerk_hint: String = ""
 ## 감찰 통과 뒤 정한 영지 이름
@@ -90,7 +75,7 @@ func _terr() -> TerritoryLogic:
 ## 보고 · 화면 사건 기록에 한 줄
 func _say(line: String) -> void:
 	var t: TerritoryLogic = _terr()
-	t._day_report.append(line)
+	t.day_report.append(line)
 	t.events.append(line)
 
 
@@ -164,7 +149,7 @@ func scale_data(value: int = 999) -> Dictionary:
 
 
 ## 군림 태그 2장 (C-297)이 키우는 저울 효과 → 이로운 쪽 부호 (생산 · 의심 덜 오름 · 사혈 · 세금 · 핑계)
-const SCALE_BOOST: Dictionary = {"eff": 1.0, "sus_gain": -1.0, "donation": 1.0, "tax": 1.0, "excuse": 1.0}
+const SCALE_BOOST: Dictionary = {"eff": 1.0, "sus_gain": -1.0, "donation": 1.0, "tax": 1.0}
 
 
 ## 지금 단계의 효과 값 (없으면 fallback). 군림 2장이면 이로운 값만 ×1.5
@@ -200,12 +185,12 @@ func scale_next_text() -> String:
 
 ## 단계 효과 글 (영지 화면 막대 · 서재 마우스 올림)
 const SCALE_TEXT: Dictionary = {
-	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 장부소 금화 · 사혈 피 +15% · 청원 없음 · 상인 값 −20%",
-	-2: "겁먹은 영지민 효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 장부소 금화 · 사혈 피 +10% · 상인 값 −20%",
+	-3: "효율 −10% · 의심 오름 −50% · 면접 지원자 −1 · 떠나지 못함 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 장부소 금화 · 사혈 피 +15% · 상인 값 −20%",
+	-2: "심부름마다 금화 · 피를 짜냄 · 결전 첫 전투에서 적 하나가 달아남 · 문 잠그는 사람 +1 · 겁먹은 영지민 효율 +10% · 의심 오름 −30% · 떠나지 못함 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 장부소 금화 · 사혈 피 +10% · 상인 값 −20%",
 	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍 · 포로 설득 +10%p",
 	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
-	1: "세바스 [둘러댄다] 성공 +10%p · 떠나기 기준 3 → 4일 · 치료소에서 사혈 받은 사람 기분 +2 더",
-	2: "의심 하루 −8 · 「경애」 영지민 (기분 70↑) 효율 +5% · 의심 사건에 안 낌 · 면접 지원자 +1 · 사혈을 받아도 기분 안 상함 · 진격 민병 2칸 (「경애」 수까지)",
+	1: "떠나기 기준 3 → 4일 · 치료소에서 사혈 받은 사람 기분 +2 더",
+	2: "안 시킨 숨기기를 마을이 대신 함 · 결전에 마을 사람이 따라나섬 · 의심 하루 −5 · 「경애」 영지민 (기분 70↑) 효율 +5% · 면접 지원자 +1 · 사혈을 받아도 기분 안 상함 · 진격 민병 2칸 (「경애」 수까지)",
 	3: "자애의 길 + 의심 100이 되는 날 한 번 「마을이 감싸 줌」 → 90 · 마녀 재판 못 함 · 스스로 사혈을 받으러 옴 (병원 자리 +2, 기분 +2) · 민병 3칸",
 }
 
@@ -233,7 +218,6 @@ func path_name() -> String:
 
 func _become_open() -> void:
 	open_secret = true
-	event = {}
 	for line in table.open_secret_lines:
 		_say(line)
 	var book: ResidentBook = _terr().book
@@ -276,6 +260,27 @@ func stage_name() -> String:
 	return "곁눈질" if stage() == 0 and _terr().suspicion >= 10 else STAGE_NAMES[stage()]
 
 
+## 오늘 문을 걸어 잠근 사람 수 (건물 하나면 그 칸 사람만)
+func shut_count(uid: int = 0) -> int:
+	var t: TerritoryLogic = _terr()
+	return t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("shut_day", -1)) == t.day and (uid == 0 or int(p.work) == uid)).size()
+
+
+## 새벽: 수다쟁이 요리사는 손도 안 댄 영주님 접시를 세어 말함 (서장의 요리사 고르기, 한 사람에 한 번)
+func cook_talk(lines: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	if t.day < 3:
+		return
+	for b: Dictionary in t.buildings:
+		if String(b.id) != "canteen":
+			continue
+		for p: Dictionary in t.book.sent_to(int(b.uid)):
+			if t.book.has_trait(p, "chatty") and not bool(p.get("cook_told", false)):
+				p["cook_told"] = true
+				add(t.rules.cook_talk_suspicion, "수다쟁이 요리사")
+				lines.append("%s: 「영주님 접시가요, 사흘째 그대로 나와요. 핥은 자국도 없어요.」 우물가에서 세 번 말했답니다. (의심 +%d · 요리사를 바꿀 수 있음)" % [String(p.name), t.rules.cook_talk_suspicion])
+
+
 const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈으로 이쪽을 보고 있습니다.", "「오늘은 해가 너무 밝아서요.」 핑계까지 옮았습니다.", "대답 대신 빗장 거는 소리가 두 번 났습니다."]
 
 
@@ -283,8 +288,11 @@ const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈�
 func shut_in(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var pool: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle" and int(p.work) != 0 and not bool(p.get("down", false)))
-	for i in mini(int(band_effect("shut", 0)), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
-		var p: Dictionary = pool.pop_at(t.rng.randi_range(0, pool.size() - 1))
+	for i in mini(int(band_effect("shut", 0)) + (1 if scale_stage() <= -2 else 0), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
+		var free: Array[Dictionary] = pool.filter(func(q: Dictionary) -> bool: return String(t.by_uid(int(q.work)).get("id", "")) != "canteen")  # 요리사는 맨 나중에 (마을이 굶지 않게)
+		var from: Array[Dictionary] = free if not free.is_empty() else pool
+		var p: Dictionary = from[t.rng.randi_range(0, from.size() - 1)]
+		pool.erase(p)
 		p["shut_day"] = t.day
 		lines.append("%s 오늘 문을 걸어 잠갔습니다. %s (의심 %d · 하루 일 안 함)" % [BattleTypes.josa(String(p.name), "이", "가"), SHUT_SAY[(t.day + i) % SHUT_SAY.size()], t.suspicion])
 
@@ -322,19 +330,7 @@ const BAND_REALMS: Array[String] = [
 	"1~7일 공공연한 비밀 · 8일부터 다음 날 밤 교단의 진격",
 ]
 ## 구간에 들어선 날 새벽 한 줄 뒤에 붙는 말 (가안)
-const BAND_NEWS: Array[String] = [
-	"마을 사람들이 영주님을 칭찬합니다",
-	"웃으며 인사하고, 돌아서서 문을 잠급니다",
-	"새로 온 사람에게 이 마을은 어떠냐고 물으면 잠깐 말이 없습니다",
-	"장날 값이 오릅니다 · 신앙심 깊은 사람들이 기도 시간을 늘립니다",
-	"남작이 경계에 끄나풀을 둡니다",
-	"마을이 불안해합니다",
-	"수도원 교회 핀이 섭니다 · 늑대인간이 거래를 제안할 수 있어요",
-	"남작이 보고서를 씁니다 · 수도원 적이 강해집니다 · 짐 싸는 집이 생깁니다",
-	"현상 수배서가 붙었습니다 · 늑대 굴에 숨을 수 있어요",
-	"수도원의 종이 웁니다 · 드워프는 금화만 받습니다",
-	"모두가 압니다",
-]
+static var BAND_NEWS: Array[String] = GameText.texts("secret_logic", "BAND_NEWS")
 
 
 ## 영지민 줄 (표에서): "기분 −5 · 모두 효율 −10% · 기분 30↓ 하루 10% 떠남 · 지원자 −1"
@@ -405,7 +401,7 @@ func _band_leave(report: Array[String]) -> void:
 		return
 	var most: int = int(band_effect("leave_max", 0))
 	var gone: int = 0
-	for p in t.book.people.duplicate():
+	for p: Dictionary in t.book.people.duplicate():
 		if most > 0 and gone >= most:
 			break
 		if t.book.by_id(int(p.id)).is_empty():  # 앞 가족과 같이 이미 떠남
@@ -585,7 +581,6 @@ func daily(report: Array[String]) -> void:
 				report.append("%s 교회에 영주님 이야기를 일러바치고 영지를 떠났습니다. (%s · 밀고)" % [BattleTypes.josa(String(p.name), "이", "가"), scale_name()])
 				t.book.remove(p)
 	_band_leave(report)  # 의심 구간 떠남 (C-161): 밀고 다음 (공포의 길↓은 밀고만)
-	t.band_events.daily(report)  # 구간 사건 (C-162): 헌금 약속 기한 · 밀정 단서 / 기한 · 유인했는데 안 나감
 	add(-int(scale_effect("sus_decay", r.suspicion_decay)), "하루")
 	var total: int = 0
 	for key: String in ledger:
@@ -628,8 +623,6 @@ func tithe_cost() -> int:
 	var t: TerritoryLogic = _terr()
 	var costs: PackedInt32Array = t.rules.tithe_gold
 	var cost: int = costs[clampi(stage(), 0, costs.size() - 1)]
-	if t.band_events != null and t.band_events.promise_until >= t.day:  # 안부 편지 [헌금 약속] (C-162): 다음 헌금 1번 값 −50%
-		cost = roundi(cost * t.rules.band_promise_cut)
 	return cost
 
 
@@ -654,7 +647,6 @@ func pay_tithe() -> String:
 	t.wages.tag("spent", "헌금")
 	t.gold -= cost
 	tithe_day = t.day
-	t.band_events.promise_until = -1  # 약속한 헌금을 냄 (C-162)
 	var before: int = t.suspicion
 	add(-t.rules.tithe_value, "헌금")
 	return "교회에 금화 %d을 헌금했습니다. 신부님이 영주님의 신앙심을 칭찬했습니다. (의심 %+d)" % [cost, t.suspicion - before]
@@ -762,26 +754,6 @@ func on_built(b: Dictionary, report: Array[String]) -> void:
 
 # ── 의심 사건 (day-events.md 8장) ─────────────────────
 
-## 오늘 나올 수 있는 사건 id
-func possible_events() -> Array[String]:
-	var t: TerritoryLogic = _terr()
-	var list: Array[String] = ["window"]
-	if not t.book.people.is_empty():
-		list.append("noise")
-	if t.day >= 3:
-		list.append("wine")
-	if t.count_built("canteen") > 0 and not _pious().is_empty():
-		list.append("garlic_soup")
-	if t.book.population() >= t.rules.secret_mirror_population:
-		list.append("mirror")
-	return list
-
-
-func _pious() -> Array[Dictionary]:
-	var book: ResidentBook = _terr().book
-	return book.people.filter(func(p: Dictionary) -> bool: return book.has_trait(p, "pious"))
-
-
 ## 새벽 (start_day): 3일 아침 30명 칭찬 · 오늘 의심 사건 정하기 (창문의 그림자는 2일 고정, 그 뒤 하루 50%)
 func morning(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
@@ -790,8 +762,6 @@ func morning(lines: Array[String]) -> void:
 		crowd_paid = true
 		t.gold += r.crowd_gold
 		lines.append(table.crowd_line)
-	event = {}
-	event_day = t.day
 	if fake_hunt_pending > 0:  # 어젯밤 가짜 뱀파이어 사냥 (C-057)
 		var v: int = fake_hunt_pending
 		fake_hunt_pending = 0
@@ -809,124 +779,6 @@ func morning(lines: Array[String]) -> void:
 		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다)" % [gauge_name(), t.suspicion, stage_name()])
 	if trial_open():
 		lines.append("세바스: 마을이 술렁입니다. 마녀 재판을 열면 의심을 크게 덜 수 있습니다. (영주 집 → 서재, 7일에 한 번)")
-	var id: String = ""
-	var chances: PackedFloat32Array = r.secret_event_chances
-	var band_ev: BandEvents = t.band_events
-	band_ev.begin_day()
-	# 하루 0~1개 자리 (C-162): 2일 창문의 그림자 → 예고된 순회 수사 → 확률이 맞은 날 구간 사건 (후보가 있으면) → 옛 의심 사건
-	if band_ev.forced(lines):
-		return
-	elif t.day > r.secret_window_day and (r.random_day_windows) and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
-		if band_ev.pick(lines):
-			return
-		var list: Array[String] = possible_events()
-		if list.size() > 1:
-			list.erase(last_event)
-		id = list[t.rng.randi_range(0, list.size() - 1)]
-	if id == "":
-		return
-	var person: int = 0
-	var village: float = t.edict_set.value2("accomplice_village")  # 칙령 「공범의 마을」: 기분 70↑도 안 낌 (C-297)
-	var calm: Callable = func(q: Dictionary) -> bool:  # 태도 숭배 · 경애는 의심 사건에 안 낌 (C-158)
-		return not t.book.attitude(q) in ["worship", "adore"] and (village <= 0.0 or t.book.mood(q) < village)
-	match id:
-		"wine":
-			var owners: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.job in ResidentBook.OWNER_JOBS)
-			var pool: Array = (owners if not owners.is_empty() else t.book.people).filter(calm)
-			if not pool.is_empty():
-				person = int(pool[t.rng.randi_range(0, pool.size() - 1)].id)
-		"garlic_soup":
-			var pious: Array = _pious().filter(calm)
-			person = int(pious[0].id) if not pious.is_empty() else 0
-	if person == 0:  # 입막음할 사람: 성 가까이 사는 영지민 중 아무나
-		var pool: Array = t.book.people.filter(calm)
-		if not pool.is_empty():
-			person = int(pool[t.rng.randi_range(0, pool.size() - 1)].id)
-	event = {"id": id, "minute": t.rng.randi_range(r.secret_event_from, r.secret_event_to), "person": person, "done": false}
-
-
-## 지금 띄울 사건 (시각이 지났고 아직 안 고름): 표 한 줄 + {person_name}. 없으면 {}
-func due_event() -> Dictionary:
-	var t: TerritoryLogic = _terr()
-	if event.is_empty() or bool(event.done) or event_day != t.day or t.minute < int(event.minute) or open_secret:
-		return {}
-	var data: Dictionary = event_data(String(event.id)).duplicate()
-	var p: Dictionary = t.book.by_id(int(event.person))
-	data.person_name = String(p.name) if not p.is_empty() else ""
-	return data
-
-
-func event_data(id: String) -> Dictionary:
-	for e: Dictionary in table.events:
-		if e.id == id:
-			return e
-	return {}
-
-
-## 고를 수 없는 이유 ("" = 고를 수 있음). 세바스 핑계 3선택 (C-057): excuse 둘러댐 · ignore 못 본 척 · hush 입막음
-func choice_block_reason(choice: String) -> String:
-	if not choice in ["excuse", "ignore", "hush"]:
-		return "없는 선택"
-	if choice == "hush" and _terr().book.by_id(int(event.get("person", 0))).is_empty():
-		return "입을 막을 사람이 없음"
-	return ""
-
-
-## 이 사건의 원래 의심 값. 지금 사건의 영지민이 태도 「눈치」면 −1 (못 본 척해 줌, C-158)
-func event_base(id: String = "") -> int:
-	var t: TerritoryLogic = _terr()
-	var base: int = int(t.rules.secret_event_base.get(id if id != "" else String(event.get("id", "")), 5))
-	if (id == "" or id == String(event.get("id", ""))) and not event.is_empty():
-		var p: Dictionary = t.book.by_id(int(event.get("person", 0)))
-		if not p.is_empty() and t.book.attitude(p) == "wary":
-			base = maxi(base - 1, 0)
-	return base
-
-
-## [둘러댐] 성공 확률: 단계별 (평온 80 · 소문 65 · 감시 50 · 수배 35%), 칙령 「세바스의 입담」 +20%p
-func excuse_chance() -> float:
-	var t: TerritoryLogic = _terr()
-	var list: PackedFloat32Array = t.rules.excuse_success
-	var c: float = list[clampi(stage(), 0, list.size() - 1)]
-	if t.has_edict("sebas_wit"):
-		c += t.rules.excuse_wit_bonus
-	c += float(scale_effect("excuse", 0.0))  # 통치 저울 고마움 +10%p (C-157)
-	return clampf(c, 0.0, 1.0)
-
-
-## 사건에 답함. 결과 문장
-func answer_event(choice: String) -> String:
-	var t: TerritoryLogic = _terr()
-	if event.is_empty() or bool(event.done) or choice_block_reason(choice) != "":
-		return ""
-	var id: String = String(event.id)
-	var book: ResidentBook = t.book
-	var p: Dictionary = book.by_id(int(event.person))
-	var before: int = t.suspicion
-	var base: int = event_base(id)
-	var how: String = ""
-	match choice:
-		"excuse":
-			if t.rng.randf() < excuse_chance():
-				add(-t.rules.excuse_success_value, "핑계")
-				how = "세바스가 그럴듯하게 둘러댔습니다"
-				accomplice_day = t.day
-			else:
-				add(roundi(base * t.rules.excuse_fail_mult), "의심 사건")
-				how = "둘러댄 말이 오히려 의심을 샀습니다"
-		"ignore":
-			add(base, "의심 사건")
-			how = "못 본 척했습니다"
-		"hush":
-			t.add_scale(-t.rules.scale_hush, "입을 막음")
-			book.add_memory_text(p, "hushed", "입막음 당함", -t.rules.hush_mood, 3)
-			how = "%s의 입을 막았습니다 (저울 −%d · 기분 −%d)" % [p.name, t.rules.scale_hush, t.rules.hush_mood]
-	event.done = true
-	last_event = id
-	var data: Dictionary = event_data(id)
-	var line: String = "%s → %s (의심 %+d)" % [data.get("text", ""), how, t.suspicion - before]
-	t._day_report.append(line)
-	return line
 
 
 # ── 감찰 (day-play.md 12장) ──────────────────────────
@@ -960,8 +812,8 @@ func give_clerk_hint() -> String:
 func to_dict() -> Dictionary:
 	return {"ledger": ledger.duplicate(), "ledger_from": ledger_from, "crusade_day": crusade_day, "tithe_day": tithe_day, "trial": trial.duplicate(), "trials_done": trials_done, "last_trial_day": last_trial_day,
 		"high_seen_day": high_seen_day, "fake_hunt_days": fake_hunt_days.duplicate(), "fake_hunt_pending": fake_hunt_pending,
-		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), "event": event.duplicate(), "event_day": event_day,
-		"last_event": last_event, "clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced,
+		"open_secret": open_secret, "hunters_tonight": hunters_tonight, "hunters_rest_until": hunters_rest_until, "hunters_count": hunters_count, "hunters_warned_day": hunters_warned_day, "well_done": well_done, "statue_done": statue_done, "counted": counted.keys(), 
+		"clerk_hint": clerk_hint, "estate_name": estate_name, "crowd_paid": crowd_paid, "accomplice_day": accomplice_day, "embraced": embraced,
 		"band_seen": band_seen, "baron_report": baron_report, "ultimatum_done": ultimatum_done, "wolf_day": wolf_day, "wolf_pick": wolf_pick, "wolf_den_used": wolf_den_used, "wolf_offered": wolf_offered, "wolf_traded": wolf_traded, "bounty_scraps": bounty_scraps}
 
 
@@ -999,10 +851,6 @@ func load_dict(d: Dictionary) -> void:
 	statue_done = bool(d.get("statue_done", false))
 	for key in d.get("counted", []):
 		counted[int(key)] = true
-	var e: Dictionary = d.get("event", {})
-	event = {} if e.is_empty() else {"id": String(e.id), "minute": int(e.minute), "person": int(e.get("person", 0)), "done": bool(e.get("done", false))}
-	event_day = int(d.get("event_day", -1))
-	last_event = String(d.get("last_event", ""))
 	clerk_hint = String(d.get("clerk_hint", ""))
 	# 옛 저장의 "inspection" (3일 예비 점검, C-087에서 없앰)은 무시
 	estate_name = String(d.get("estate_name", ""))

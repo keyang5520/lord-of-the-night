@@ -76,27 +76,27 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(10)
 	var scene: Control = current_scene
-	if is_instance_valid(scene._talk):
-		scene._talk.get_parent().queue_free()
-		scene._talk = null
-	scene._report_box.visible = false
-	var t: TerritoryLogic = scene._t
+	if is_instance_valid(scene.talk):
+		scene.talk.get_parent().queue_free()
+		scene.talk = null
+	scene.report_box.visible = false
+	var t: TerritoryLogic = scene.terr
 	print("[서장 끝 → 지도 위 연출 「관과 책상」]")
 	for i in 40:
-		if is_instance_valid(scene._map_scene):
+		if is_instance_valid(scene.map_scene):
 			break
 		await _frames(3)
-	var cut: MapCutscene = scene._map_scene
+	var cut: MapCutscene = scene.map_scene
 	_check(cut != null and t.research.open, "서장이 끝나면 지하실이 열리고 연출이 시작됨")
 	if cut == null:
 		quit(1)
 		return
 	var minute: int = t.minute
-	_check(scene._in_cellar and scene._cellar.visible and not scene._grid.visible and cut._actors.is_empty() and cut._props.is_empty(), "연출은 처음부터 지하실 지도 (영지 · 마차 없음)")
-	_check(bool((scene._cellar.actors.get("sebas", {}) as Dictionary).get("carry", false)) and not scene._cellar.show_desk, "첫 장면: 계단의 세바스가 관을 메고 있음 · 연구대 자리는 빔")
-	var start: Vector2 = (scene._cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	_check(scene.in_cellar and scene.cellar.visible and not scene.grid_view.visible and cut._actors.is_empty() and cut._props.is_empty(), "연출은 처음부터 지하실 지도 (영지 · 마차 없음)")
+	_check(bool((scene.cellar.actors.get("sebas", {}) as Dictionary).get("carry", false)) and not scene.cellar.show_desk, "첫 장면: 계단의 세바스가 관을 메고 있음 · 연구대 자리는 빔")
+	var start: Vector2 = (scene.cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
 	await _frames(20)
-	var now: Vector2 = (scene._cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
+	var now: Vector2 = (scene.cellar.actors.get("sebas", {}) as Dictionary).get("cell", Vector2.ZERO)
 	_check(start != Vector2.ZERO and now != start and cut._tone.a > 0.0, "새벽 톤 · 세바스가 관을 메고 걸어감 (%s → %s)" % [start, now])
 	_check(t.minute == minute, "연출 중엔 시계 멈춤")
 	# C-155: 대사마다 일러스트 초상 (세바스 왼쪽 · 미라벨 오른쪽 · 표정)
@@ -123,15 +123,15 @@ func _run() -> void:
 	_check(String(cut._say.get("face", "")) == "sebas" and Portraits.on_left(String(cut._say.get("who", ""))), "첫 대사 「병약한 소녀 집에…」 중엔 왼쪽 세바스 초상")
 	await _key(KEY_ESCAPE)
 	await _frames(5)
-	_check(not is_instance_valid(scene._map_scene) and scene._in_cellar and scene._cellar.show_desk and scene._cellar_exit.visible, "Esc → 끝 상태로 바로: 지하실 지도 · 연구대 · [영지로]")
-	_check(scene._prompt.text == "영주 집: 지하실이 열렸습니다" and t.research.visited, "알림 줄 「영주 집: 지하실이 열렸습니다」 + 세바스 말풍선")
-	_check(scene._cellar.badge_text("desk") == "연구 · 쉼", "연구대 배지 「연구 · 쉼」")
+	_check(not is_instance_valid(scene.map_scene) and scene.in_cellar and scene.cellar.show_desk and scene._cellar_exit.visible, "Esc → 끝 상태로 바로: 지하실 지도 · 연구대 · [영지로]")
+	_check(scene.prompt.text == "영주 집: 지하실이 열렸습니다" and t.research.visited, "알림 줄 「영주 집: 지하실이 열렸습니다」 + 세바스 말풍선")
+	_check(scene.cellar.badge_text("desk") == "연구 · 쉼", "연구대 배지 「연구 · 쉼」")
 	print("[연구 창]")
-	var cellar: CellarView = scene._cellar
+	var cellar: CellarView = scene.cellar
 	await _click(cellar.cell_to_screen(Vector2(6.5, 4.0)))
 	await _frames(3)
-	var win: ResearchWindow = scene._research_screen
-	_check(win != null and scene._windows_up(), "연구대 클릭 → 연구 창 (시계 멈춤)")
+	var win: ResearchWindow = scene.research_screen
+	_check(win != null and scene.windows_up(), "연구대 클릭 → 연구 창 (시계 멈춤)")
 	if win == null:
 		quit(1)
 		return
@@ -181,7 +181,7 @@ func _run() -> void:
 	var looks: Array = ResearchWindow.LOOKS.values().map(func(v: Array) -> String: return String(v[0]))
 	_check(looks.all(func(word: String) -> bool: return _all_text(win).contains(word)), "맨 위 범례 다섯 (%s)" % [looks])
 	await _material_map(scene, win)
-	win = scene._research_screen
+	win = scene.research_screen
 	win.selected = "woodwork"
 	win.node_buttons["woodwork"].pressed.emit()
 	await _frames(2)
@@ -203,14 +203,14 @@ func _run() -> void:
 	win.rebuild()
 	await _key(KEY_ESCAPE)
 	await _frames(3)
-	_check(not is_instance_valid(scene._research_screen) and scene._in_cellar, "Esc → 연구 창 닫힘 · 지하실 지도 그대로")
+	_check(not is_instance_valid(scene.research_screen) and scene.in_cellar, "Esc → 연구 창 닫힘 · 지하실 지도 그대로")
 	_check(cellar.badge_text("desk").begins_with("연구 · 목공"), "배지 「연구 · 목공 6h」 (%s)" % cellar.badge_text("desk"))
 	print("[무너진 벽]")
 	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
 	await _frames(2)
-	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계로 승급하면 치워져요」 (C-202)")
+	_check(is_instance_valid(scene.wall_box) and _all_text(scene.wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계로 승급하면 치워져요」 (C-202)")
 	t.stage = 2
-	t.open_cellar_wall()
+	BuildingLevels.open_cellar_wall(t)
 	await _frames(2)
 	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "2단계 → 벽이 사라짐")
 	print("[뱀파이어 시설 (C-201)]")
@@ -219,28 +219,28 @@ func _run() -> void:
 		t.research.done[id] = true
 	await _click(cellar.cell_to_screen(Vector2(6.0, 8.0)))
 	await _frames(2)
-	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("피 상한 +50") and scene._wall_box.find_child("AltarAwaken", true, false) == null, "피 항아리 → 작은 창 (효과 · 다음 연구)")
+	_check(is_instance_valid(scene.wall_box) and _all_text(scene.wall_box).contains("피 상한 +50") and scene.wall_box.find_child("AltarAwaken", true, false) == null, "피 항아리 → 작은 창 (효과 · 다음 연구)")
 	await _click(cellar.cell_to_screen(Vector2(14.0, 4.0)))
 	await _frames(2)
-	_check(_all_text(scene._wall_box).contains("소각로"), "소각로 → 작은 창")
+	_check(_all_text(scene.wall_box).contains("소각로"), "소각로 → 작은 창")
 	t.blood = 60
 	await _click(cellar.cell_to_screen(Vector2(9.0, 8.0)))
 	await _frames(2)
-	var altar: Button = scene._wall_box.find_child("AltarAwaken", true, false)
-	_check(altar != null and not altar.disabled and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses((scene._wall_box as Control).get_global_rect()), "피의 제단 → [각성한다] · 창이 화면 안")
+	var altar: Button = scene.wall_box.find_child("AltarAwaken", true, false)
+	_check(altar != null and not altar.disabled and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses((scene.wall_box as Control).get_global_rect()), "피의 제단 → [각성한다] · 창이 화면 안")
 	await _press(altar)
 	await _frames(3)
-	altar = scene._wall_box.find_child("AltarAwaken", true, false)
-	_check(run.awakening == 1 and t.blood == 0 and altar != null and altar.disabled and _all_text(scene._wall_box).contains("붉은 제단"), "[각성한다] → 각성 1 · 피 −60 · 다음은 붉은 제단 연구 뒤")
-	await _press(scene._wall_box.find_child("FacilityClose", true, false))
+	altar = scene.wall_box.find_child("AltarAwaken", true, false)
+	_check(run.awakening == 1 and t.blood == 0 and altar != null and altar.disabled and _all_text(scene.wall_box).contains("붉은 제단"), "[각성한다] → 각성 1 · 피 −60 · 다음은 붉은 제단 연구 뒤")
+	await _press(scene.wall_box.find_child("FacilityClose", true, false))
 	await _frames(2)
 	print("[영지로]")
 	await _click(cellar.cell_to_screen(Vector2(2.0, 2.0)))
 	await _frames(3)
-	_check(not scene._in_cellar and scene._grid.visible, "계단 클릭 → 영지 지도")
-	scene._select_castle()
+	_check(not scene.in_cellar and scene.grid_view.visible, "계단 클릭 → 영지 지도")
+	scene.select_castle()
 	await _frames(2)
-	_check(_find(scene._side, "CellarButton") != null and _all_text(scene._side).contains("목공 · 남은"), "영주 집 창 [지하실] 상자 「목공 · 남은 …」 (C-243: 툴팁 대신)")
+	_check(_find(scene.side_box, "CellarButton") != null and _all_text(scene.side_box).contains("목공 · 남은"), "영주 집 창 [지하실] 상자 「목공 · 남은 …」 (C-243: 툴팁 대신)")
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -248,7 +248,7 @@ func _run() -> void:
 ## C-318: 빨간 밤 재료 → 얻는 칸 지도 → Esc → 연구 창이 그대로 · 영지 재료는 설명 한 줄
 func _material_map(scene: Control, win: ResearchWindow) -> void:
 	print("[빨간 재료 → 밤 지도 (C-318)]")
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var center: Callable = func(c: Control) -> Vector2: return c.global_position + c.size / 2.0
 	await _click(center.call(win.node_buttons["millstone"]))
 	await _frames(2)
@@ -257,10 +257,10 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	if sinew == null:
 		return
 	await _snap("research_material")
-	var minute: float = scene._minute
+	var minute: float = scene.minute
 	await _click(center.call(sinew))
 	await _frames(3)
-	var map: Control = scene._day_map
+	var map: Control = scene.day_map
 	_check(is_instance_valid(map) and not map._marks.is_empty(), "누르면 지도 · 얻는 칸 고리")
 	if not is_instance_valid(map):
 		return
@@ -273,16 +273,16 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 		map._set_zoom(i)
 		await _frames(2)
 		await _snap("material_zoom_%d" % i)
-	_check(scene._minute == minute, "보는 동안 시계 멈춤")
+	_check(scene.minute == minute, "보는 동안 시계 멈춤")
 	await _key(KEY_ESCAPE)
 	await _frames(3)
-	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen) and win.selected == "millstone", "Esc → 지도만 닫히고 연구 창은 맷돌 그대로")
+	_check(not is_instance_valid(scene.day_map) and is_instance_valid(scene.research_screen) and win.selected == "millstone", "Esc → 지도만 닫히고 연구 창은 맷돌 그대로")
 	sinew = _find(win, "MatMap_beast_sinew")
 	await _click(center.call(sinew))
 	await _frames(3)
 	await _key(KEY_M)
 	await _frames(3)
-	_check(not is_instance_valid(scene._day_map) and is_instance_valid(scene._research_screen), "M → 지도만 닫힘")
+	_check(not is_instance_valid(scene.day_map) and is_instance_valid(scene.research_screen), "M → 지도만 닫힘")
 	# 보이는 칸에 없는 재료: 화살표
 	win.selected = "horses"
 	win.rebuild()
@@ -291,7 +291,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	_check(fang != null, "말 다루기: 달의 송곳니도 버튼")
 	await _click(center.call(fang))
 	await _frames(3)
-	map = scene._day_map
+	map = scene.day_map
 	_check(is_instance_valid(map) and map._marks.is_empty() and map._arrow_at != "" and (_find(map, "LegendText") as Label).text.ends_with("아직 밝힌 칸에는 없습니다. 서쪽 길을 더 밝혀 보세요."), "달의 송곳니: 고리 대신 화살표 (%s)" % [map._arrow_at if is_instance_valid(map) else "-"])
 	await _snap("material_arrow")
 	await _key(KEY_ESCAPE)
@@ -306,7 +306,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	_check(wood != null and wood.tooltip_text == "벌목장에서", "목공: 모자란 나무에 설명")
 	await _click(center.call(wood))
 	await _frames(2)
-	_check(not is_instance_valid(scene._day_map) and (wood as LinkButton).text.ends_with("벌목장에서"), "누르면 설명 한 줄 · 지도는 안 열림")
+	_check(not is_instance_valid(scene.day_map) and (wood as LinkButton).text.ends_with("벌목장에서"), "누르면 설명 한 줄 · 지도는 안 열림")
 	await _snap("material_hint")
 	t.wood = kept
 	# 끝난 연구의 재료 줄은 흐린 글자

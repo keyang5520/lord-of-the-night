@@ -47,11 +47,11 @@ func _init(p_manager: ResidentManager, p_kind: String) -> void:
 
 
 func _run() -> RunState:
-	return m.scene._run
+	return m.scene.the_run
 
 
 func _t() -> TerritoryLogic:
-	return m.scene._t
+	return m.scene.terr
 
 
 ## 이 탭 사람 id 전부 (★ 높은 순 → 이름순)
@@ -60,7 +60,7 @@ func all_ids() -> Array[String]:
 
 
 func display_name(id: String) -> String:
-	return String(_run().hunter(id).get("name", id)) if kind == "hunter" else _t().companion_name(id)
+	return String(_run().hunter(id).get("name", id)) if kind == "hunter" else Foremen.companion_name(_t(), id)
 
 
 # ── 거르기 · 정렬 ─────────────────────────────────────
@@ -79,7 +79,7 @@ func matches(id: String, key: String) -> bool:
 			"down":
 				return run.injury_days.has(id) or not run.can_go_out(id)
 		return true
-	var working: bool = not _t().assigned_building(id).is_empty()
+	var working: bool = not Foremen.assigned_building(_t(), id).is_empty()
 	match key:
 		"work":
 			return working
@@ -113,14 +113,14 @@ func _sort_value(id: String) -> Variant:
 		"name":
 			return display_name(id)
 		"star":
-			return int(run.hunter(id).get("star", 1)) if kind == "hunter" else _t().sup_star(id)
+			return int(run.hunter(id).get("star", 1)) if kind == "hunter" else Foremen.sup_star(_t(), id)
 		"job":
 			var job: String = String(run.hunter(id).get("job", ""))
 			return String(_t().rules.hunter_job_names.get(job, job))
 		"level":
 			return int(run.levels.get(id, 1))
 		"fatigue":
-			return int(run.fatigue.get(id, 0)) if kind == "hunter" else int(_t().companions.get(id, {}).get("fatigue", 0))
+			return int((run.fatigue as Dictionary).get(id, 0)) if kind == "hunter" else int(((_t().companions as Dictionary).get(id, {}) as Dictionary).get("fatigue", 0))
 	return 0
 
 
@@ -149,7 +149,7 @@ func fill() -> void:
 	_fill_chips()
 	_fill_filters()
 	_fill_head()
-	var rows: VBoxContainer = m._rows
+	var rows: VBoxContainer = m.rows
 	if all_ids().is_empty():
 		_empty(rows)
 	else:
@@ -166,7 +166,7 @@ func fill() -> void:
 		else:
 			_sup_detail(pick)
 	elif not all_ids().is_empty():
-		m._detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
+		m.detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
 
 
 ## 0명: 표 자리에 「아직 … 없습니다」 + 얻는 법 한 줄 (상세는 비움)
@@ -193,14 +193,14 @@ func _fill_chips() -> void:
 	var run: RunState = _run()
 	var t: TerritoryLogic = _t()
 	if kind == "hunter":
-		var bonuses: Array[String] = t.night_bonuses()
+		var bonuses: Array[String] = BuildingLevels.night_bonuses(t)
 		var bonus_text: String = "밤 보너스: " + (", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))) if not bonuses.is_empty() else "없음 (건물을 2레벨로 올리면 생겨요)")
 		var room: String = "동료 %d" % run.hunter_list.size()  # 새 이야기: 서약한 다섯은 길드 자리를 안 차지 (C-259)
 		_chip("sword", room, "동료 %d명 (서약한 동료는 길드 자리를 차지하지 않음)\n%s" % [run.hunter_list.size(), bonus_text], CozyTheme.INK, Callable()).name = "HunterCountChip"
 		var going: int = run.hunter_party_ids().size()
 		var cap: int = maxi(run.hunter_slots(), run.prologue_mates().size())
 		var level: int = run.guild_level()
-		var party := _chip("users", "오늘 밤 파티 %d / %d%s" % [going, cap, " (길드 %d레벨)" % level if level > 0 else ""], "누르면 파티 창 (밤 파티 고르기)", CozyTheme.INK, func() -> void: m.scene._lord_menu.open("party"))
+		var party := _chip("users", "오늘 밤 파티 %d / %d%s" % [going, cap, " (길드 %d레벨)" % level if level > 0 else ""], "누르면 파티 창 (밤 파티 고르기)", CozyTheme.INK, func() -> void: m.scene.lord_menu.open("party"))
 		party.name = "HunterPartyChip"
 		return
 	var resting: int = all_ids().filter(func(id: String) -> bool: return matches(id, "rest")).size()
@@ -225,7 +225,7 @@ func _chip(icon: String, text: String, tip: String, color: Color, on_press: Call
 	else:
 		chip.mouse_filter = Control.MOUSE_FILTER_PASS
 		chip.mouse_default_cursor_shape = Control.CURSOR_ARROW
-	m._chips.add_child(chip)
+	m.chips.add_child(chip)
 	return chip
 
 
@@ -240,7 +240,7 @@ func _fill_filters() -> void:
 		button.add_theme_font_size_override("font_size", 13)
 		button.set_pressed_no_signal(filter == key)
 		button.pressed.connect(set_filter.bind(key))
-		m._filter_row.add_child(button)
+		m.filter_row.add_child(button)
 
 
 func _columns() -> Array:
@@ -263,7 +263,7 @@ func _fill_head() -> void:
 			label.text = String(col[1])
 			label.add_theme_font_size_override("font_size", 13)
 			label.add_theme_color_override("font_color", CozyTheme.INK2)
-			m._head.add_child(ResidentManager._cell(label, width, ResidentManager.HEAD_H))
+			m.head_row.add_child(ResidentManager.make_cell(label, width, ResidentManager.HEAD_H))
 			continue
 		var button := Button.new()
 		button.name = "SortHead_" + key
@@ -279,8 +279,8 @@ func _fill_head() -> void:
 		button.add_theme_color_override("font_color", ResidentManager.GOLD if sort_key == key else CozyTheme.INK2)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
-		ResidentManager._no_pad(button)
-		m._head.add_child(ResidentManager._cell(button, width, ResidentManager.HEAD_H))
+		ResidentManager.no_pad(button)
+		m.head_row.add_child(ResidentManager.make_cell(button, width, ResidentManager.HEAD_H))
 
 
 # ── 표 한 줄 ──────────────────────────────────────────
@@ -291,7 +291,7 @@ func _row_frame(id: String, tip: String) -> Array:
 	button.name = "CompanionRow_" + id
 	button.custom_minimum_size.y = ResidentManager.ROW_H
 	button.focus_mode = Control.FOCUS_NONE
-	ResidentManager._row_style(button, false, id == pick)
+	ResidentManager.row_style(button, false, id == pick)
 	button.tooltip_text = tip
 	button.pressed.connect(func() -> void:
 		pick = id
@@ -314,7 +314,7 @@ func _text_cell(row: HBoxContainer, key: String, node_name: String, text: String
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
-	row.add_child(ResidentManager._cell(label, _width(key), ResidentManager.ROW_H))
+	row.add_child(ResidentManager.make_cell(label, _width(key), ResidentManager.ROW_H))
 	return label
 
 
@@ -336,14 +336,14 @@ func _name_cell(row: HBoxContainer, id: String, face_tex: Texture2D, text: Strin
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.add_theme_font_size_override("font_size", 14)
 	cell.add_child(label)
-	row.add_child(ResidentManager._cell(cell, _width("name"), ResidentManager.ROW_H))
+	row.add_child(ResidentManager.make_cell(cell, _width("name"), ResidentManager.ROW_H))
 
 
 func _bar_cell(row: HBoxContainer, id: String, value: int) -> void:
 	var cell := CenterContainer.new()
 	cell.name = "RowBar_fatigue_" + id
-	cell.add_child(m.scene._mini_bar(value, false, BAR_W))
-	row.add_child(ResidentManager._cell(cell, _width("fatigue"), ResidentManager.ROW_H))
+	cell.add_child(m.scene.mini_bar(value, false, BAR_W))
+	row.add_child(ResidentManager.make_cell(cell, _width("fatigue"), ResidentManager.ROW_H))
 
 
 func _go_cell(row: HBoxContainer, id: String, enabled: bool, tip: String, on_press: Callable) -> Button:
@@ -355,7 +355,7 @@ func _go_cell(row: HBoxContainer, id: String, enabled: bool, tip: String, on_pre
 	go.disabled = not enabled
 	go.tooltip_text = tip
 	go.pressed.connect(on_press)
-	row.add_child(ResidentManager._cell(go, _width("go"), ResidentManager.ROW_H))
+	row.add_child(ResidentManager.make_cell(go, _width("go"), ResidentManager.ROW_H))
 	return go
 
 
@@ -373,7 +373,7 @@ func _sup_face(id: String) -> Texture2D:
 		return PixelArt.overseer_face(id)
 	if PixelArt.is_foreman(id, info):  # 이름 없는 ★1~3도 지도와 같은 도트
 		return PixelArt.overseer_face(id, info)
-	var fits: Array[String] = CompanionCards._fit_buildings(_t(), id)
+	var fits: Array[String] = CompanionCards.fit_buildings(_t(), id)
 	return PortraitArt.supervisor(id, String(info.get("master", "")), fits[0] if not fits.is_empty() else "")
 
 
@@ -409,50 +409,50 @@ func _hunter_row(id: String) -> Button:
 	_text_cell(row, "job", "RowJob_" + id, String(t.rules.hunter_job_names.get(job, job)))
 	_text_cell(row, "level", "RowLevel_" + id, str(int(run.levels.get(id, 1))))
 	_text_cell(row, "state", "RowState_" + id, String(state[0]), state[1])
-	var duty: OptionButton = CompanionCards.duty_pick(run, id, m.scene._refresh, _width("duty"), "")
+	var duty: OptionButton = CompanionCards.duty_pick(run, id, m.scene.refresh, _width("duty"), "")
 	duty.name = "RowDuty_" + id
 	duty.flat = true
-	ResidentManager._no_pad(duty)
+	ResidentManager.no_pad(duty)
 	duty.custom_minimum_size.x = 0
-	row.add_child(ResidentManager._cell(duty, _width("duty"), ResidentManager.ROW_H))
+	row.add_child(ResidentManager.make_cell(duty, _width("duty"), ResidentManager.ROW_H))
 	keep.append(duty)
 	_bar_cell(row, id, int(run.fatigue.get(id, 0)))
 	var home: int = int(h.get("home", 0))
 	_text_cell(row, "home", "RowHome_" + id, t.home_name(t.by_uid(home)) if home != 0 and not t.by_uid(home).is_empty() else "없음", CozyTheme.INK if home != 0 else CozyTheme.INK2)
 	keep.append(_go_cell(row, id, hunter_cell(id).x > -9000.0, "창을 닫고 이 동료에게로", look_at.bind(id)))
-	m._ignore_mouse(row, keep)
+	m.ignore_mouse(row, keep)
 	return button
 
 
 func _sup_row(id: String) -> Button:
 	var t: TerritoryLogic = _t()
 	var info: Dictionary = t.companions.get(id, {})
-	var place: Dictionary = t.assigned_building(id)
-	var star: int = clampi(t.sup_star(id), 1, 5)
-	var frame: Array = _row_frame(id, "%s · 관리인 Lv%d · 피로 %d" % [t.companion_name(id), int(info.get("level", 1)), int(info.get("fatigue", 0))])
+	var place: Dictionary = Foremen.assigned_building(t, id)
+	var star: int = clampi(Foremen.sup_star(t, id), 1, 5)
+	var frame: Array = _row_frame(id, "%s · 관리인 Lv%d · 피로 %d" % [Foremen.companion_name(t, id), int(info.get("level", 1)), int(info.get("fatigue", 0))])
 	var button: Button = frame[0]
 	var row: HBoxContainer = frame[1]
 	var keep: Array[Control] = []
-	_name_cell(row, id, _sup_face(id), ("명인 " if star >= 5 else "") + t.companion_name(id))
+	_name_cell(row, id, _sup_face(id), ("명인 " if star >= 5 else "") + Foremen.companion_name(t, id))
 	_text_cell(row, "star", "RowStar_" + id, "★".repeat(star), ResidentManager.GOLD)
-	var fits: Array[String] = CompanionCards._fit_buildings(t, id)
+	var fits: Array[String] = CompanionCards.fit_buildings(t, id)
 	_text_cell(row, "fit", "RowFit_" + id, TerritoryLogic.building_data(fits[0]).display_name if not fits.is_empty() else "—", CozyTheme.INK if not fits.is_empty() else CozyTheme.INK2)
 	_text_cell(row, "place", "RowPlace_" + id, t.home_name(place) if not place.is_empty() else "쉬는 중", CozyTheme.INK if not place.is_empty() else CozyTheme.WARN)
 	_text_cell(row, "effect", "RowEffect_" + id, sup_effect(id))
 	_bar_cell(row, id, int(info.get("fatigue", 0)))
 	keep.append(_go_cell(row, id, not place.is_empty(), "맡은 건물로" if not place.is_empty() else "맡은 건물이 없어요", _show_building.bind(id)))
-	m._ignore_mouse(row, keep)
+	m.ignore_mouse(row, keep)
 	return button
 
 
 ## 관리인 효과 칸: 맡은 건물이 맞는 건물이면 맞는 보너스, 아니면 다른 건물 보너스, 쉬면 —
 func sup_effect(id: String) -> String:
 	var t: TerritoryLogic = _t()
-	var place: Dictionary = t.assigned_building(id)
+	var place: Dictionary = Foremen.assigned_building(t, id)
 	if place.is_empty():
 		return "—"
-	var star: int = clampi(t.sup_star(id), 1, 5)
-	var fit: bool = CompanionCards._fit_buildings(t, id).has(String(place.id))
+	var star: int = clampi(Foremen.sup_star(t, id), 1, 5)
+	var fit: bool = CompanionCards.fit_buildings(t, id).has(String(place.id))
 	return "+%d%%" % roundi((t.rules.sup_fit_bonus[star - 1] if fit else t.rules.sup_other_bonus[star - 1]) * 100.0)
 
 
@@ -470,14 +470,14 @@ func look_at(id: String) -> void:
 	var at: Vector2 = hunter_cell(id)
 	if at.x <= -9000.0:
 		return
-	m.scene._close_selection()
-	m.scene._grid.focus_cell(at + Vector2(0.5, 0.5))
+	m.scene.close_selection()
+	m.scene.grid_view.focus_cell(at + Vector2(0.5, 0.5))
 
 
 func _show_building(id: String) -> void:
-	var place: Dictionary = _t().assigned_building(id)
+	var place: Dictionary = Foremen.assigned_building(_t(), id)
 	if not place.is_empty():
-		m.scene._focus_building(int(place.uid))
+		m.scene.focus_building(int(place.uid))
 
 
 # ── 오른쪽 상세 ───────────────────────────────────────
@@ -491,7 +491,7 @@ func _card(info: Dictionary, face: Texture2D) -> void:
 	pad.add_theme_constant_override("margin_top", 10)
 	pad.add_child(card)
 	holder.add_child(pad)
-	m._detail.add_child(holder)
+	m.detail.add_child(holder)
 	var text := RichTextLabel.new()  # 카드 툴팁에만 있던 특성 · 고유 글
 	text.name = "DetailTraits"
 	text.bbcode_enabled = true
@@ -502,7 +502,7 @@ func _card(info: Dictionary, face: Texture2D) -> void:
 	text.add_theme_font_size_override("bold_font_size", 13)
 	text.add_theme_color_override("default_color", CozyTheme.INK)
 	text.text = CompanionCards.tip(info)
-	m._detail.add_child(text)
+	m.detail.add_child(text)
 
 
 func _hunter_detail(id: String) -> void:
@@ -515,11 +515,11 @@ func _hunter_detail(id: String) -> void:
 	var day := VBoxContainer.new()
 	day.name = "DetailDay"
 	day.add_theme_constant_override("separation", 2)
-	day.add_child(CompanionCards.duty_pick(run, id, m.scene._refresh, 200.0))
-	day.add_child(CompanionCards.home_pick(run, id, m.scene._refresh, 200.0))
-	m._detail.add_child(day)
+	day.add_child(CompanionCards.duty_pick(run, id, m.scene.refresh, 200.0))
+	day.add_child(CompanionCards.home_pick(run, id, m.scene.refresh, 200.0))
+	m.detail.add_child(day)
 	var state: Array = hunter_state(id)
-	m._detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1]).name = "DetailFatigue"
+	m.detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1]).name = "DetailFatigue"
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
 	var in_party: bool = run.party_pick.has(id) or run.prologue_mates().has(id)
@@ -532,7 +532,7 @@ func _hunter_detail(id: String) -> void:
 	party.tooltip_text = why if why != "" else "오늘 밤 파티 (파티 창과 같음)"
 	party.pressed.connect(func() -> void:
 		run.party_toggle(id)
-		m.scene._refresh())
+		m.scene.refresh())
 	buttons.add_child(party)
 	var go := Button.new()
 	go.name = "DetailGo"
@@ -542,9 +542,9 @@ func _hunter_detail(id: String) -> void:
 	go.pressed.connect(look_at.bind(id))
 	buttons.add_child(go)
 	_status_button(buttons, id)
-	m._detail.add_child(buttons)
+	m.detail.add_child(buttons)
 	if why != "":
-		m._detail_label(why, 13, CozyTheme.INK2).name = "DetailPartyWhy"
+		m.detail_label(why, 13, CozyTheme.INK2).name = "DetailPartyWhy"
 
 
 ## 파티에 넣기 · 빼기를 못 하는 까닭 ("" = 됨). RunState.party_toggle과 같은 차례, 상태는 안 바꿈
@@ -569,11 +569,11 @@ func _sup_detail(id: String) -> void:
 	var info: Dictionary = CompanionCards.info_supervisor(t, id)
 	var c: Dictionary = t.companions.get(id, {})
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
-	var place: Dictionary = t.assigned_building(id)
-	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
+	var place: Dictionary = Foremen.assigned_building(t, id)
+	m.detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:
-		m._detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)
+		m.detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
 	var see := Button.new()
@@ -585,7 +585,7 @@ func _sup_detail(id: String) -> void:
 	see.pressed.connect(_show_building.bind(id))
 	buttons.add_child(see)
 	_status_button(buttons, id)
-	m._detail.add_child(buttons)
+	m.detail.add_child(buttons)
 
 
 ## [상태창 ▸]: 유닛 데이터가 있는 사람만 (무작위 관리인은 전투 유닛이 없음)

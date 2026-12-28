@@ -132,14 +132,14 @@ func _test_holy() -> void:
 	_check(priest.pos == at, "사제는 서서 기도 (안 움직임)")
 	logic.use_skill(DarkLordAi.skill_of(logic, "dh_veil"))
 	_check(logic.is_lit(Vector2(300, 250)) and not logic.is_lit(FIRE), "박쥐 장막: 모닥불은 꺼지지만 성광은 안 꺼짐")
-	logic._damage(priest, 10, null, {})
+	logic.damage(priest, 10, null, {})
 	_check(not logic.praying(priest) and not logic.is_lit(Vector2(300, 250)), "맞으면 기도가 끊김 → 성광이 꺼짐")
 	logic.run_for(4.2)
 	_check(logic.praying(priest) and logic.is_lit(Vector2(300, 250)), "4초 뒤 다시 기도")
 	logic.add_status(priest, BattleTypes.Status.STUN, 3.0)
 	_check(not logic.is_lit(Vector2(300, 250)), "기절해도 꺼짐")
 	logic.run_for(3.2)
-	logic._damage(priest, 99999, null, {})
+	logic.damage(priest, 99999, null, {})
 	_check(not logic.is_lit(Vector2(300, 250)), "처치하면 꺼짐")
 
 
@@ -158,7 +158,7 @@ func _test_search() -> void:
 	var at: Vector2 = turret.pos
 	logic.run_for(1.0)
 	_check(turret.pos == at, "포탑은 안 움직임")
-	logic._damage(turret, 99999, null, {})
+	logic.damage(turret, 99999, null, {})
 	_check(not logic.is_lit(Vector2(450, 300)) and not logic.is_lit(Vector2(450, 200)), "포탑을 처치하면 탐조등이 꺼짐")
 
 
@@ -188,7 +188,7 @@ func _test_forge() -> void:
 	_check(logic.is_lit(forge.pos), "박쥐 장막으로 못 끔")
 	logic.run_for(0.2)
 	_check(logic.is_lit(forge.pos), "풀무지기가 서 있는 동안은 켜져 있음")
-	logic._damage(keeper, 99999, null, {})
+	logic.damage(keeper, 99999, null, {})
 	logic.run_for(0.2)
 	_check(not logic.is_lit(forge.pos) and bool(forge.off), "풀무지기를 쓰러뜨리면 용광로가 식음")
 	logic.run_for(20.0)

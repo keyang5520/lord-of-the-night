@@ -20,6 +20,9 @@ func _init() -> void:
 		r.finale_mult = [m, m, m]
 		for key: String in r.preps:
 			r.preps[key].mult = m
+	for i in 2:  # m0 · m1 = 첫 · 둘째 판 배율
+		if _a.has("m%d" % i):
+			r.finale_mult[i] = [float(String(_a["m%d" % i]).get_slice(",", 0)), float(String(_a["m%d" % i]).get_slice(",", 1))]
 	if _a.has("last"):  # 결전 마지막 판만
 		r.finale_mult[2] = [float(_a.last.get_slice(",", 0)), float(_a.last.get_slice(",", 1))]
 	for lv: String in _a.levels.split(","):
@@ -48,6 +51,10 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = maxi(level - 1, 1)
 	if _a.has("show"):
 		print("   · 스킬 %s · 맺은 서약 %s" % [run.training.lord_known().map(func(s: SkillData) -> String: return s.id), run.rescue_log.oath_done])
+	if _a.has("edicts"):  # edicts=sharp_fangs,forge_ember (칸 순서대로) · sus=의심
+		run.spoils.edict_set.wear(Array(String(_a.edicts).split(",", false)))
+	run.territory.suspicion = int(_a.get("sus", run.territory.suspicion))
+	run.territory.blood = maxi(run.territory.blood, 30)
 	run.carried_blood = 5
 	run.carried_tonight = true
 	return run
@@ -77,7 +84,7 @@ func _site_fight(run: RunState, night: NightMapLogic, at: String, seed_value: in
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.site = at
-	night.fight._request_pin_battle(night.pin_at(at))
+	night.fight.request_pin_battle(night.pin_at(at))
 	return _play(run.dark_battle(run.night_encounter(asked[0]), seed_value * 13))
 
 
@@ -104,6 +111,10 @@ func _finale(seed_value: int, level: int) -> int:
 	var run: RunState = _party(seed_value, 12, level)
 	run.night_index = 11
 	run.field_flags["gate:east"] = true
+	for pair: String in String(_a.get("flags", "")).split(",", false):  # flags=baron_walk:3,rule_path:love,late:eyes/scare,prep10:gold/bribe
+		var cut: int = pair.rfind("/") if pair.contains("/") else pair.rfind(":")
+		var value: String = pair.substr(cut + 1)
+		run.field_flags[pair.left(cut)] = int(value) if value.is_valid_int() else value
 	for id: String in _a.with.split(",", false):
 		run.field_flags["prep10:" + id.get_slice("/", 0)] = id.get_slice("/", 1) if id.contains("/") else true
 	var night: NightMapLogic = run.make_night_map()
@@ -114,7 +125,7 @@ func _finale(seed_value: int, level: int) -> int:
 	night.site_work.act("finale")
 	for i in 3:
 		if asked.size() <= i:
-			night.fight._request_pin_battle(night.pin_at(core))
+			night.fight.request_pin_battle(night.pin_at(core))
 		var enc: EncounterData = run.night_encounter(asked[-1])
 		var logic: DarkBattleLogic = run.dark_battle(enc, seed_value * 13 + i)
 		if not _play(logic):

@@ -3,22 +3,16 @@ extends RefCounted
 ## 7일 제국 감찰 (day-play.md 12장, C-030). 세 겹: A 장부 (숫자) 40 · B 마을을 둘러봄 (영지 전체) 40 · C 7일 밤 20 → 8일 06:00 등급 S~C.
 ## 감찰관 취향 (새 게임 때 무작위)이 장부 점수의 한 칸을 ×2 (C-087).
 
-const LEDGER: Array[String] = ["population", "housed", "fed_rest", "suspicion", "tax"]
-const LEDGER_TEXT: Dictionary = {"population": "사람이 사는 영지", "housed": "집이 있는 영지", "fed_rest": "먹고 쉬는 영지", "suspicion": "수상하지 않은 영지", "tax": "제국 세금"}
-const TASTES: Array[String] = ["clean", "plenty", "diligent", "tax"]
-const TASTE_TEXT: Dictionary = {"clean": "깔끔함", "plenty": "풍요", "diligent": "근면", "tax": "세금"}
+const LEDGER: Array[String] = ["population", "housed", "fed_rest", "suspicion"]
+const LEDGER_TEXT: Dictionary = {"population": "사람이 사는 영지", "housed": "집이 있는 영지", "fed_rest": "먹고 쉬는 영지", "suspicion": "수상하지 않은 영지"}
+const TASTES: Array[String] = ["clean", "plenty", "diligent"]
+const TASTE_TEXT: Dictionary = {"clean": "깔끔함", "plenty": "풍요", "diligent": "근면"}
 
 var _t: WeakRef
 ## 「장부에 오르기」 대화를 들었나 (C-150: 1일 첫 면접 창이 닫힌 뒤). 그 전엔 이름 칸 「…」 · 감찰 D-n 안 보임
 var ledger_told: bool = false
 ## 감찰관 취향 (TASTES 중 하나)
 var taste: String = ""
-## 낸 세금 (금화). 세금은 7일 18:00 그때 영지민 수로 매겨서, 낸 뒤 사람이 늘면 모자란 만큼 더 냄 (C-035)
-var tax_paid_gold: int = 0
-## 세금을 다 냈나 (지금 영지민 수 기준)
-var tax_paid: bool:
-	get:
-		return tax_paid_gold > 0 and tax_paid_gold >= tax_amount()
 ## 7일 18:00 판정: {ledger: {id: ok}, ledger_score, walk: {minus: {}, plus: {}}, walk_score, night: "" · "dine" · "rest" · "sneak", night_score, caught, total, grade, done}
 var result: Dictionary = {}
 
@@ -37,7 +31,7 @@ func _rules() -> TerritoryRules:
 
 ## 새 게임: 취향 무작위
 func pick_taste() -> void:
-	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - (2))]  # 새 이야기 (C-308)는 감찰 세금이 없어 「세금」 취향도 없음
+	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - 1)]
 
 
 ## 화면에 보일 감찰 D-n (C-150): 「장부에 오르기」 대화 (1일 첫 면접 뒤) 전엔 -1
@@ -51,38 +45,6 @@ func days_left() -> int:
 	if not t.first_days or not result.is_empty():
 		return -1
 	return _rules().audit_day - t.day
-
-
-## 제국 세금 (C-035): 지금 영지민 수 × 2, 「세금」 취향이면 × 4. 7일 18:00 판정 때의 수로 매김 (감찰이 끝나면 그때 금액 그대로)
-func tax_amount() -> int:
-	var people: int = int(result.get("people", _terr().book.population())) if not result.is_empty() else _terr().book.population()
-	return maxi(people, 0) * tax_rate()
-
-
-## 영지민 한 명당 세금 (2, 「세금」 취향이면 4)
-func tax_rate() -> int:
-	return _rules().audit_tax_per_resident * (2 if taste == "tax" else 1)
-
-
-## 아직 낼 금화 (사람이 늘었으면 모자란 만큼)
-func tax_due() -> int:
-	return maxi(tax_amount() - tax_paid_gold, 0)
-
-
-## [납부]: 모자란 만큼 냄 (4일부터 · 7일 18:00 전까지). 결과 문장
-func pay_tax() -> String:
-	var t: TerritoryLogic = _terr()
-	var due: int = tax_due()
-	if due <= 0:
-		return "이미 냈습니다."
-	if t.gold < due:
-		return "금화가 모자랍니다 (%d 필요)." % due
-	t.gold -= due
-	var more: bool = tax_paid_gold > 0
-	tax_paid_gold += due
-	if more:
-		return "늘어난 영지민 몫 제국 세금 금화 %d를 더 냈습니다. (모두 %d)" % [due, tax_paid_gold]
-	return "제국 세금 금화 %d를 냈습니다. 세바스: \"영수증은 액자에 넣어 두겠습니다.\"" % due
 
 
 func due() -> bool:
@@ -100,8 +62,6 @@ func ledger() -> Array[Dictionary]:
 	var fatigue_max: int = r.audit_fatigue - (5 if taste == "diligent" else 0)
 	var list: Array[Dictionary] = []
 	for id: String in LEDGER:
-		if id == "tax":  # 1~7일은 제국 세금 없음 (C-308)
-			continue
 		var ok: bool = false
 		var value: String = ""
 		var short: Array = []  # 할 일 상자 한 줄 [이름, 값] — 모자란 것만 (C-208)
@@ -128,12 +88,7 @@ func ledger() -> Array[Dictionary]:
 				ok = t.suspicion <= limit
 				value = "%s %d / %d↓%s" % [t.secret.gauge_name(), t.suspicion, limit, " (남작의 보고서)" if limit != r.audit_suspicion else ""]
 				short = [["의심", "%d → %d↓" % [t.suspicion, limit]]]
-			"tax":
-				ok = tax_paid
-				value = "영지민 %d × %d = 금화 %d · %s" % [tax_amount() / tax_rate(), tax_rate(), tax_amount(),
-					"납부 ✔" if tax_paid else ("%d 더 내야 함" % tax_due() if tax_paid_gold > 0 else "미납")]
-				short = [["세금", ""]]
-		var mult: int = 2 if (taste == "plenty" and id == "fed_rest") or (taste == "tax" and id == "tax") else 1
+		var mult: int = 2 if taste == "plenty" and id == "fed_rest" else 1
 		list.append({"id": id, "text": LEDGER_TEXT[id], "ok": ok, "value": value, "short": [] if ok else short, "mult": mult})
 	return list
 
@@ -150,7 +105,7 @@ func ledger_score(list: Array[Dictionary]) -> int:
 	var t: TerritoryLogic = _terr()
 	if taste == "plenty" and t.food >= 50:
 		score += 4
-	if taste == "diligent" and not t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle"):
+	if taste == "diligent" and not WorkReport.work_status(t).any(func(w: Dictionary) -> bool: return w.id == "idle"):
 		score += 8
 	return score
 
@@ -289,7 +244,7 @@ func questions() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	for q: Dictionary in _terr().secret.table.questions:
 		var check: String = {"population": "population", "housed": "housed", "satiety": "fed_rest", "fatigue": "fed_rest", "suspicion": "suspicion", "craft": "tax"}.get(String(q.check), "tax")
-		var ok: bool = bool(result.get("ledger", {}).get(check, false))
+		var ok: bool = bool((result.get("ledger", {}) as Dictionary).get(check, false))
 		if list.is_empty() and sun_note:  # 햇빛 병 진단서 (C-137): 첫 질문은 저절로 좋은 답
 			ok = true
 		if list.size() == 2 and result.has("castle_slip"):  # 셋째 (붉은달 성)에 일부러 나쁜 답 (C-136)
@@ -362,10 +317,10 @@ func breakfast(yes: bool) -> String:
 	if yes:
 		t.blood = mini(t.blood + r.dine_blood, t.blood_cap())
 		t.secret.add(r.dine_suspicion, "감찰")
-		t._day_report.append("감찰관 오토를 아침 식사에 모심 (피 +%d · 의심 +%d). 제국 장부에 「행방불명」이 한 줄 늘었습니다." % [r.dine_blood, r.dine_suspicion])
+		t.day_report.append("감찰관 오토를 아침 식사에 모심 (피 +%d · 의심 +%d). 제국 장부에 「행방불명」이 한 줄 늘었습니다." % [r.dine_blood, r.dine_suspicion])
 		return t.secret.table.dine_yes_line
 	t.secret.add(r.refuse_suspicion, "감찰")
-	t._day_report.append("감찰 C등급 → 영지 등록 보류 (의심 +%d)" % r.refuse_suspicion)
+	t.day_report.append("감찰 C등급 → 영지 등록 보류 (의심 +%d)" % r.refuse_suspicion)
 	return t.secret.table.dine_no_line
 
 
@@ -387,17 +342,7 @@ func applicant_change(day: int) -> int:
 # ── 감찰 이야기 (C-136): 개간 신청 · 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 ──
 
 ## 에버른 가 공부 3장 (3~6일, 하루 한 번): 정답 · 보기 · 틀렸을 때 · 맞혔을 때 · 7일 신분 확인 질문
-const STUDY: Dictionary = {
-	"crest": {"title": "가문 문장", "q": "에버른 가의 문장은?", "answer": "은 백합과 물레방아", "options": ["은 백합과 물레방아", "붉은 달과 박쥐", "황금 사자"],
-		"wrong": "세바스: 「…그건 아가씨 댁 문장입니다. 감찰관 앞에서 그러시면 둘 다 끝납니다.」", "right": "미라벨: 「흥, 물레방아라니. 시골 냄새가 나는군.」",
-		"ask": "오토: 「에버른 가 문장이 무엇이었지요? 서류 봉인이 번져서 말입니다.」"},
-	"mother": {"title": "어머니", "q": "어머니의 이름은? (자수를 좋아하셨음)", "answer": "엘레오노라 에버른", "options": ["엘레오노라 에버른", "이사벨라 에버른", "기억 안 남"],
-		"wrong": "미라벨: 「인간 어머니 이름은 다 비슷하게 생겼어.」", "right": "미라벨: 「…자수라. 나도 한 번 해 볼까.」",
-		"ask": "오토: 「어머님 성함이… 서류에 얼룩이 져서요.」"},
-	"river": {"title": "고향 강", "q": "고향 마을 옆을 흐르던 강은?", "answer": "은여울 강", "options": ["은여울 강", "피의 강", "강이 있었나?"],
-		"wrong": "세바스: 「강 이름에 피를 넣는 인간은 없습니다.」", "right": "미라벨의 일기: 「오늘 남의 고향을 외웠다. 내 고향보다 평화로워 보인다.」",
-		"ask": "오토: 「남쪽 어느 강가 출신이시라고요?」"},
-}
+static var STUDY: Dictionary = GameText.dict("audit_logic", "STUDY")
 const STUDY_ORDER: Array[String] = ["crest", "mother", "river"]
 ## 외운 장 (STUDY 키) · 마지막으로 공부한 날 (하루 한 번)
 var studied: Array[String] = []
@@ -541,10 +486,11 @@ func take_refugees(choice: String) -> Array[String]:
 	if refugee_choice != "":
 		return lines
 	refugee_choice = choice
+	t.add_scale(int(r.refugee_scale.get(choice, 0)), "피난민 행렬")
 	if choice == "away":
 		for p in t.book.people:
 			t.book.add_memory_text(p, "refugees_away", "돌려보낸 피난민들", -r.refugee_mood, r.refugee_mood_days)
-		t._day_report.append("일지: 「다음 날 남작의 사냥꾼들이 그들을 끌고 갔다.」")
+		t.day_report.append("일지: 「다음 날 남작의 사냥꾼들이 그들을 끌고 갔다.」")
 		lines.append("피난민들을 돌려보냈습니다. 마을이 조용해졌습니다. (기분 −%d)" % r.refugee_mood)
 		return lines
 	var names: PackedStringArray = []
@@ -617,14 +563,13 @@ func write_note() -> String:
 	return "치료소 주인이 「햇빛 병 — 볕에 살이 짓무름, 어릴 때부터」 진단서를 써 주었습니다. (금화 −%d) 감찰관이 낮 이야기를 꺼내면 세바스가 내밀 겁니다." % _rules().audit_note_gold
 
 func to_dict() -> Dictionary:
-	return {"ledger_told": ledger_told, "taste": taste, "tax_paid_gold": tax_paid_gold, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice, "refugee_choice": refugee_choice, "sun_note": sun_note, "trap": trap}
+	return {"ledger_told": ledger_told, "taste": taste, "result": result.duplicate(true), "studied": studied.duplicate(), "study_day": study_day, "envoy_choice": envoy_choice, "refugee_choice": refugee_choice, "sun_note": sun_note, "trap": trap}
 
 
 func load_dict(d: Dictionary) -> void:
 	ledger_told = bool(d.get("ledger_told", true))  # 옛 저장 (C-150 전)은 오프닝에서 이미 들음
 	taste = String(d.get("taste", ""))
 	result = (d.get("result", {}) as Dictionary).duplicate(true)
-	tax_paid_gold = int(d.get("tax_paid_gold", 0))
 	studied.clear()
 	for key in d.get("studied", []):
 		studied.append(String(key))
@@ -633,8 +578,6 @@ func load_dict(d: Dictionary) -> void:
 	refugee_choice = String(d.get("refugee_choice", ""))
 	sun_note = bool(d.get("sun_note", false))
 	trap = String(d.get("trap", ""))
-	if bool(d.get("tax_paid", false)) and tax_paid_gold == 0:  # 옛 저장 (금화 50 정액 시절): 다 낸 것으로
-		tax_paid_gold = tax_amount()
 	if not result.is_empty():
 		for key in ["day", "ledger_score", "walk_score", "night_score", "total"]:
 			result[key] = int(result.get(key, 0))

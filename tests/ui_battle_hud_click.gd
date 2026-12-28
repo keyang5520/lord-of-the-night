@@ -52,10 +52,10 @@ func _run() -> void:
 	for i in 4:
 		await process_frame
 	var scene: Node = current_scene
-	var logic: DarkBattleLogic = scene._logic
+	var logic: DarkBattleLogic = scene.battle
 	scene.set_process(false)  # 시간을 세워 두고 반응만 봄
 	var cards: Array[Node] = scene.find_child("Portraits", true, false).get_children()
-	var allies: Array = scene._ally_cards.keys()
+	var allies: Array = scene.ally_cards.keys()
 	var potion: Button = scene.find_child("Item_potion_small", true, false)
 
 	print("[올리기]")
@@ -74,10 +74,10 @@ func _run() -> void:
 	scene._advance_hint(1.0)
 	scene._refresh()
 	_check(scene._hint_ally == allies[1] and float(scene._hint_glow[allies[1]]) == 1.0 and float(scene._hint_glow[allies[0]]) == 0.0 and scene._ally_tip.text.contains("지금 부르면 좋아요: 적이 달아나고 있어요"), "달아나는 적 → 그 카드만 반짝이고 설명에 까닭")
-	scene._paused = true
+	scene.paused = true
 	await _mouse(_center(cards[1]))
 	_check(logic.calls_left == 1, "일시정지 중엔 못 부름")
-	scene._paused = false
+	scene.paused = false
 	await _mouse(_center(cards[1]))
 	_check(logic.calls_left == 0 and allies[1].grab_target == runner and not scene.is_aiming(), "평소에 누름 → 그 동료의 재주가 바로")
 	_check(float(scene._called.get(allies[1], 0.0)) > 0.0, "카드가 떠오름")
@@ -132,14 +132,14 @@ func _run() -> void:
 	allies[1].hp = 100
 	allies[2].hp = 90
 	scene._press_skill(2)
-	_check(scene._aim == oath and scene.is_ally_aim() and scene.time_scale() < 1.0, "조준 → 동료 고르기 (시간 느려짐)")
+	_check(scene.aim == oath and scene.is_ally_aim() and scene.time_scale() < 1.0, "조준 → 동료 고르기 (시간 느려짐)")
 	await _mouse(_center(cards[2]))
-	_check(allies[2].hp < 90 and allies[1].hp == 100 and scene._aim == null, "고른 동료가 피를 냄 (HP %d · 지닌 피 %d)" % [allies[2].hp, logic.carried_blood])
+	_check(allies[2].hp < 90 and allies[1].hp == 100 and scene.aim == null, "고른 동료가 피를 냄 (HP %d · 지닌 피 %d)" % [allies[2].hp, logic.carried_blood])
 	logic.skill_cd.clear()
 	allies[2].hp = 90
 	scene._press_skill(2)
 	scene._press_skill(2)
-	_check(allies[1].hp < 100 and allies[2].hp == 90 and scene._aim == null, "한 번 더 누름 → HP가 가장 많은 동료")
+	_check(allies[1].hp < 100 and allies[2].hp == 90 and scene.aim == null, "한 번 더 누름 → HP가 가장 많은 동료")
 	logic.skill_cd.clear()
 	scene._press_skill(2)
 	var esc := InputEventAction.new()
@@ -150,7 +150,7 @@ func _run() -> void:
 	_check(not scene.is_aiming(), "Esc → 고르기 취소")
 
 	print("[인물 그림 (C-225)]")
-	var view: Node = scene._stage_view  # 타입을 적으면 오토로드보다 먼저 컴파일돼 실패함
+	var view: Node = scene.stage_view  # 타입을 적으면 오토로드보다 먼저 컴파일돼 실패함
 	_check(view.actor(allies[1]) == null, "그림이 없는 동료는 동그라미")
 	for n: String in ["브람", "브란", "세라", "카스", "엘린"]:
 		allies[1].data = allies[1].data.duplicate()
@@ -163,7 +163,7 @@ func _run() -> void:
 	_check(it != null and it.face == -1 and it.source(false).size == it.cell, "적도 그림 (왼쪽을 봄)")
 	view.advance(0.02)
 	_check(scene.enemy_at(foe.pos) != null, "발밑을 누르면 그 적")
-	var chest: Vector2 = view.to_stage(view._foot(it.shown) - Vector2(0, it.tall * 0.8) * view.dot() * view.HERO_DOT)
+	var chest: Vector2 = view.to_stage(view.foot_of(it.shown) - Vector2(0, it.tall * 0.8) * view.dot() * view.HERO_DOT)
 	_check(scene.enemy_at(chest) != null, "머리께를 눌러도 적")
 	print("[겹치면 비켜 그리기 (C-229)]")
 	var foes: Array = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage())
@@ -181,10 +181,10 @@ func _run() -> void:
 	for u: DarkUnit in foes:
 		_check(scene.enemy_at(view.seat(u)) == u, "비켜 그린 발밑을 누르면 그 적")
 	print("[이름 · HP 바 (C-223)]")
-	scene._mouse_on = false
+	scene.mouse_on = false
 	view._pointed = null
 	var plain: DarkUnit = foes.filter(func(u: DarkUnit) -> bool: return not u.data.is_boss and u.role == DarkTypes.Role.FIGHTER)[0]
-	var was: Array = [plain.hp, scene._paused, logic.kind]
+	var was: Array = [plain.hp, scene.paused, logic.kind]
 	plain.hp = plain.data.max_hp
 	_check(not view._name_shown(plain) and not view._hp_shown(plain), "멀쩡한 보통 적: 이름 · HP 바 없음")
 	view._pointed = plain
@@ -192,13 +192,13 @@ func _run() -> void:
 	view._pointed = null
 	plain.hp -= 1
 	_check(view._hp_shown(plain) and not view._name_shown(plain), "다치면 HP 바만")
-	scene._paused = true
+	scene.paused = true
 	_check(view._name_shown(plain), "일시정지: 이름 모두")
-	scene._paused = false
+	scene.paused = false
 	logic.kind = "prologue"
 	_check(view._name_shown(plain), "서장: 이름 모두")
 	logic.kind = was[2]
-	scene._paused = was[1]
+	scene.paused = was[1]
 	plain.hp = was[0]
 	for i in foes.size():
 		foes[i].pos = before[i]

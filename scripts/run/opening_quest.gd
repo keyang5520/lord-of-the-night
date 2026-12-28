@@ -16,20 +16,20 @@ const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 ## 송곳니 굴 (서 5칸 경계 강적)
 const FANG_SITE: String = "w_t5"
 ## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
-const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks": "w_t3", "p_rescue": "w_t4", "p_pack": "w_t3", "p_rest": "w_t4", "p_fang": "w_t5"}
+const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks": "w_t3", "p_rescue": "w_t4", "p_pack": "w_t3", "p_fang": "w_t5"}
 ## 귀환 단계가 가리키는 자리 (밤 지도의 성)
 const HOME_SITE: String = "castle"
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
-## 새 이야기: 시계 옆 [해 질 녘까지 ▶▶] 버튼이 있음 (territory_scene.can_skip_to_dusk)
-const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보기 (시계 옆 [해 질 녘까지 ▶▶]로 넘김)"
+## 새 이야기: 시계 옆 [저녁까지 ▶▶] 버튼이 있음 (territory_scene.can_skip_to_dusk)
+const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보기 (시계 옆 [저녁까지 ▶▶]로 넘김)"
 
 ## 새 이야기의 1일 밤 장 · 귀환 단계 · 송곳니 굴을 여는 두 단계 (1일 밤 귀환 + 창고)
 const FIRST_NIGHT_CHAPTER: int = 2
 const RETURN_STEPS: Array[String] = ["p_return1", "p_return2"]
 const READY_STEPS: Array[String] = ["p_return1", "p_storage"]
 ## 2일 낮 준비 (식당 · 창고)가 끝나야 나아가는 밤 단계: 숨 고르기 · 송곳니 · 그 밤의 귀환. 출발 · 브람 구출 (p_depart2 · p_pack)은 준비 없이도 됨
-const NEED_READY: Array[String] = ["p_rest", "p_fang", "p_return2"]
+const NEED_READY: Array[String] = ["p_fang", "p_return2"]
 ## 준비 없이 나온 밤, 브람까지 구한 뒤의 할 일 줄 (%s = 남은 건물)
 const NOT_READY_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 %s 갖추세요 (지금은 성으로 귀환)"
 const READY_NAMES: Dictionary = {"p_canteen": "식당", "p_storage": "창고"}
@@ -237,6 +237,10 @@ func _no_hand(building: String) -> bool:
 
 
 ## 식당은 놓았는데 요리사 칸이 비어 「따뜻한 한 끼」가 안 끝났나
+func cook_missing() -> bool:
+	return active() and _cook_missing()
+
+
 func _cook_missing() -> bool:
 	return not done.has(COOK_STEP) and _placed(String(READY_BUILDINGS[COOK_STEP]))
 
@@ -426,10 +430,6 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag("clue:west_tutorial:2", ctx)
 		"p_rescue":
 			return _has_flag("clue:west_tutorial:3", ctx)
-		"p_rest":  # 숨 고르기를 했거나, 안 하고 송곳니 굴로 감 (C-143)
-			return _has_flag("opening:p_rest", ctx) or _has_flag("slain:" + FANG_SITE, ctx) or (night != null and night.site == FANG_SITE)
-		"p_howl":  # 구하고 나면 숲 안쪽에서 울음소리 (C-228 · C-320)
-			return _has_flag("opening:p_howl", ctx) or _has_flag("clue:west_tutorial:3", ctx)
 		"p_pack":  # 길목에서 브람을 구함 (C-320, 전에 브람을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
 			return _has_flag("opening:p_pack", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
 		"p_return1", "p_return2":
@@ -451,7 +451,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return notes.has("spoils")
 		"p_equip":
 			for unit_id: String in run.gear_rack.equipped:
-				var g: Dictionary = run.gear_rack.gear_by_uid(int(run.gear_rack.equipped[unit_id].get("accessory", 0)))
+				var g: Dictionary = run.gear_rack.gear_by_uid(int((run.gear_rack.equipped[unit_id] as Dictionary).get("accessory", 0)))
 				if String(g.get("id", "")) == FANG_TOOTH:
 					return true
 			return false
@@ -472,7 +472,7 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 	for key: String in reward:
 		if key == "xp_bram":
 			if bram_id() != "":
-				run._hunter_exp(bram_id(), int(reward[key]), [] as Array[String])
+				run.hunter_exp(bram_id(), int(reward[key]), [] as Array[String])
 		elif run.territory != null:
 			var n: int = int(reward[key])
 			if Logistics.STORED.has(key):  # 서장 보상은 상한까지만 (넘친 물건 창이 안내 중에 뜨지 않게, act1-tutorial.md)

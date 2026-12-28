@@ -10,7 +10,7 @@ signal finished
 const FADE_SECONDS: float = 0.35
 const BAR_H: float = DialogBox.BAR_H  # 대화창 · 띠 그리기는 DialogBox (C-167 전투 앞 연출과 같이 씀)
 
-var scene: Node
+var scene: TerritoryScene
 var data: CutsceneData
 var step: int = -1
 ## 지금 단계가 끝났나 (걷기 · 기다리기 · 대사)
@@ -51,11 +51,15 @@ var _backdrop: String = ""
 var _backdrop_opts: Dictionary = {}
 var _pair: Array[Dictionary] = [{}, {}]
 var _clock: float = 0.0
+## 식탁의 몇 번째 물음인가 (1~3, 0 = 아직): 왼쪽 위에 걸린 등이 하나씩 켜짐
+var _asked: int = 0
+var _asked_at: float = 0.0
+const ASKS: int = 3
 var _shake_rng := RandomNumberGenerator.new()
 var _shake_left: float = 0.0
 
 
-func setup(p_scene: Node, p_data: CutsceneData) -> void:
+func setup(p_scene: TerritoryScene, p_data: CutsceneData) -> void:
 	scene = p_scene
 	data = p_data
 
@@ -76,15 +80,15 @@ func _ready() -> void:
 	add_child(next_button)
 	if CozyTheme.day():
 		CozyTheme.style_button(next_button)
-	if data.end_view != "territory" and is_instance_valid(scene._ui_root):  # 「관과 책상」: 검은 띠 사이에 자원 바 · 할 일이 끼지 않게
-		scene._ui_root.visible = false
+	if data.end_view != "territory" and is_instance_valid(scene.ui_root):  # 「관과 책상」: 검은 띠 사이에 자원 바 · 할 일이 끼지 않게
+		scene.ui_root.visible = false
 	_next()
 
 
 func _exit_tree() -> void:
 	_stop_shake()
-	if data.end_view != "territory" and is_instance_valid(scene) and is_instance_valid(scene._ui_root):
-		scene._ui_root.visible = true
+	if data.end_view != "territory" and is_instance_valid(scene) and is_instance_valid(scene.ui_root):
+		scene.ui_root.visible = true
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -146,7 +150,7 @@ func _skip_ahead() -> void:
 			_finish_walk()
 		if not _pan.is_empty():
 			_camera = _pan.to
-			scene._grid.focus_cell(_camera)
+			scene.grid_view.focus_cell(_camera)
 			_pan = {}
 		_end_land()
 		_wait_left = 0.0
@@ -157,7 +161,7 @@ func _skip_ahead() -> void:
 func _end_land() -> void:
 	_rumble = {}
 	if not _land.is_empty():
-		scene._land_fx[_land.key] = 1.0
+		scene.land_fx[_land.key] = 1.0
 		if _land.key == "t":
 			_tone.a = 0.0
 		_land = {}
@@ -203,7 +207,7 @@ func _process(delta: float) -> void:
 			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, data.walk_speed * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
 		if _view == "territory" and bool(_walk.follow):
 			_camera = a.cell
-			scene._grid.focus_cell(a.cell)
+			scene.grid_view.focus_cell(a.cell)
 		if (a.cell as Vector2).distance_to(to) < 0.01:
 			path.remove_at(0)
 			if path.is_empty():
@@ -214,7 +218,7 @@ func _process(delta: float) -> void:
 		_pan.t += delta
 		var k: float = clampf(_pan.t / maxf(_pan.sec, 0.01), 0.0, 1.0)
 		_camera = (_pan.from as Vector2).lerp(_pan.to, smoothstep(0.0, 1.0, k))
-		scene._grid.focus_cell(_camera)
+		scene.grid_view.focus_cell(_camera)
 		if k >= 1.0:
 			_pan = {}
 			_busy = false
@@ -222,11 +226,11 @@ func _process(delta: float) -> void:
 		_land.t += delta
 		if _land.key == "t":  # 숲이 물러나는 만큼 화면 톤도 밝아짐
 			_tone.a = float(_land.tone) * (1.0 - clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0))
-		scene._land_fx[_land.key] = clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0)
+		scene.land_fx[_land.key] = clampf(_land.t / maxf(_land.sec, 0.01), 0.0, 1.0)
 		if _land.t >= _land.sec:
 			_end_land()
 			_busy = false
-		scene._grid.queue_redraw()
+		scene.grid_view.queue_redraw()
 	if not _rumble.is_empty():
 		_rumble.t += delta
 		if _rumble.t >= _rumble.sec:
@@ -249,7 +253,7 @@ func _process(delta: float) -> void:
 
 ## 지금 흔들림 세기 (1배에서 픽셀). 「화면 흔들림」이 꺼져 있으면 늘 0 (C-308)
 func shake_level() -> float:
-	var gs: Node = get_node_or_null("/root/GameState")  # 이름으로 부르면 화면 없는 테스트에서 이 스크립트가 컴파일이 안 됨
+	var gs: GameStore = GameStore.now
 	if _done or (gs != null and not bool(gs.get("fx_shake"))):
 		return 0.0
 	if not _rumble.is_empty():
@@ -270,7 +274,7 @@ func shake_level() -> float:
 
 ## 지도 · 사람 층을 같이 흔듦 (GridView.shake — origin은 안 건드림). 대화창 · 검은 띠 · 자막은 안 흔들림
 func _apply_shake(delta: float) -> void:
-	var grid: Control = scene._grid
+	var grid: GridView = scene.grid_view
 	var level: float = shake_level()
 	if level <= 0.0:
 		_shake_left = 0.0
@@ -284,14 +288,14 @@ func _apply_shake(delta: float) -> void:
 	var px: float = float(grid.zoom_px) / 16.0
 	grid.shake = Vector2(_shake_rng.randf_range(-level, level), _shake_rng.randf_range(-level, level) * 0.7).round() * px
 	grid.queue_redraw()
-	scene._people.queue_redraw()
+	scene.people.queue_redraw()
 
 
 func _stop_shake() -> void:
-	if is_instance_valid(scene) and is_instance_valid(scene._grid):
-		scene._grid.shake = Vector2.ZERO
-		scene._grid.queue_redraw()
-		scene._people.queue_redraw()
+	if is_instance_valid(scene) and is_instance_valid(scene.grid_view):
+		scene.grid_view.shake = Vector2.ZERO
+		scene.grid_view.queue_redraw()
+		scene.people.queue_redraw()
 
 
 ## 다음 단계를 시작 (바로 끝나는 단계면 _busy = false 그대로)
@@ -303,7 +307,7 @@ func _next() -> void:
 		finished.emit()
 		return
 	var s: Dictionary = data.steps[step]
-	var cellar: CellarView = scene._cellar
+	var cellar: CellarView = scene.cellar
 	match String(s.do):
 		"tone":
 			_tone = s.color as Color
@@ -314,14 +318,16 @@ func _next() -> void:
 				_fade = 1.0
 				_pair = [{"who": String(s.get("guest", "")), "face": ""}, {"who": "mirabel", "face": Portraits.MIRABEL_DEFAULT}]
 			_backdrop = String(s.bg)
-			var gs: Node = get_node_or_null("/root/GameState")
+			if _backdrop == "":
+				_asked = 0
+			var gs: GameStore = GameStore.now
 			if gs != null:
 				gs.music.hold(self, "supper" if _backdrop != "" else "")
 			_backdrop_opts = {"lamp": String(s.get("lamp", "")), "shadow": 1.0}
 		"hide_people":
-			scene._people.visible = false
+			scene.people.visible = false
 		"show_people":
-			scene._people.visible = true
+			scene.people.visible = true
 		"prop":
 			if s.has("at"):
 				_props[String(s.id)] = _cell(s.at as Vector2)
@@ -334,13 +340,13 @@ func _next() -> void:
 			a.carry = bool(s.get("carry", false))
 			a.sprite = String(s.get("sprite", ""))
 		"leave":
-			(scene._cellar.actors if _view == "cellar" else _actors).erase(String(s.id))
+			(scene.cellar.actors if _view == "cellar" else _actors).erase(String(s.id))
 		"carry":
 			_actor_dict(String(s.id)).carry = bool(s.on)
 		"camera":
 			if _view == "territory":
 				_camera = _cell(s.at as Vector2)
-				scene._grid.focus_cell(_camera)
+				scene.grid_view.focus_cell(_camera)
 		"pan":
 			_pan = {"from": _camera, "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec)}
 			_busy = true
@@ -350,6 +356,9 @@ func _next() -> void:
 			_insert((s.on as Callable).call())
 		"choice":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
+			if int(s.get("ask", 0)) > _asked:
+				_asked = int(s.ask)
+				_asked_at = _clock
 			_seat()
 			_shown = 0.0
 			_busy = true
@@ -387,8 +396,8 @@ func _next() -> void:
 			_wait_left = float(s.sec)
 			_busy = true
 		"zoom":
-			scene._grid.zoom_px = float(s.px)
-			scene._grid.focus_cell(_camera if _camera != Vector2.ZERO else scene._t.castle_center())
+			scene.grid_view.zoom_px = float(s.px)
+			scene.grid_view.focus_cell(_camera if _camera != Vector2.ZERO else scene.terr.castle_center())
 		"land", "cross", "house":
 			_land = {"key": "t" if String(s.do) == "land" else String(s.do), "t": 0.0, "sec": float(s.sec), "tone": _tone.a, "shake": float(s.get("shake", 0.0))}
 			_busy = true
@@ -509,13 +518,13 @@ func _close_box(more: Variant = null) -> void:
 ## 배우 칸 (영지 = 영주 집 가운데에서 떨어진 칸)
 func _cell(at: Vector2) -> Vector2:
 	if _view == "territory":
-		return scene._t.castle_center() + at
+		return scene.terr.castle_center() + at
 	return at
 
 
 ## 배우 사전: 지하실이면 CellarView의 것 (같은 그림 순서), 영지면 여기 것
 func _actor_dict(id: String) -> Dictionary:
-	var pool: Dictionary = scene._cellar.actors if _view == "cellar" else _actors
+	var pool: Dictionary = scene.cellar.actors if _view == "cellar" else _actors
 	if not pool.has(id):
 		pool[id] = {"cell": Vector2.ZERO, "carry": false}
 	return pool[id]
@@ -524,7 +533,7 @@ func _actor_dict(id: String) -> Dictionary:
 func _draw() -> void:
 	var view: Vector2 = size
 	if _view == "territory":
-		var grid: Control = scene._grid
+		var grid: GridView = scene.grid_view
 		var cs: float = grid.cell_size()
 		var px: float = cs / 16.0  # 그림 도트 하나 (영지 건물 · 영지민과 같은 배율)
 		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
@@ -588,6 +597,7 @@ func _draw_table(view: Vector2) -> void:
 			StoryArt.person(self, view, String(_pair[i].who), String(_pair[i].face), i == 0, box.position.y + DialogBox.PORTRAIT_SINK, minf(300.0, view.y * 0.48), who == "" or who == String(_pair[i].who), 0.02)
 	if _fade > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, _fade))
+	_draw_asks()
 	if not is_instance_valid(_box):
 		DialogBox.draw_caption(self, view, _caption, 40.0)
 	if _say.is_empty():
@@ -597,8 +607,24 @@ func _draw_table(view: Vector2) -> void:
 	next_button.position = area.end - Vector2(70, 40)
 
 
+## 물음의 수: 천장에 걸린 작은 등 셋. 물을 때마다 하나씩 켜짐 (말 속에 「질문 3/3」을 넣지 않게)
+func _draw_asks() -> void:
+	if _asked <= 0:
+		return
+	var cell: Vector2 = StoryArt.OATH_CELL
+	for i in ASKS:
+		var at := Vector2(18.0 + i * 52.0, -64.0)
+		var lit: bool = i < _asked
+		var since: float = _clock - _asked_at if i == _asked - 1 else 9.0
+		var frame: int = 0
+		if lit:
+			frame = 1 + int(since / 0.12) if since < 0.8 else 8 + (int(_clock / 0.14) + i * 3) % 8
+			StoryArt.glow(self, at + Vector2(cell.x / 2.0, 102.0), 44.0, StoryArt.EMBER, 0.55 * clampf(since / 0.8, 0.0, 1.0))
+		draw_texture_rect_region(PixelArt.texture("story", "oath_lamp"), Rect2(at, cell), Rect2(Vector2(frame * cell.x, 0), cell))
+
+
 ## 마차 그림이 놓일 자리: 바퀴가 그 칸 바닥, 뒷문이 그 칸 왼쪽
-func _cart_rect(grid: Control, tex: Texture2D) -> Rect2:
+func _cart_rect(grid: GridView, tex: Texture2D) -> Rect2:
 	var cs: float = grid.cell_size()
 	var ts: Vector2 = Vector2(tex.get_size()) * cs / 16.0
 	return Rect2(grid.cell_to_screen(_props.cart as Vector2) + Vector2(-0.4 * cs, 0.4 * cs - ts.y), ts)

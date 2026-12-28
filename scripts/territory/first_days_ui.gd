@@ -7,19 +7,19 @@ const SEBAS: Color = CozyTheme.GRAPE
 const GOLD: Color = CozyTheme.WARN
 const PURPLE: Color = CozyTheme.GRAPE
 
-var scene: Node
+var scene: TerritoryScene
 var _t: TerritoryLogic
 ## 지금 감찰 연출 (단계표의 함수가 부르는 동안 살아 있게 잡아 둠, C-209)
 var _audit_scene: AuditScene
 
 
-func _init(p_scene: Node, territory: TerritoryLogic) -> void:
+func _init(p_scene: TerritoryScene, territory: TerritoryLogic) -> void:
 	scene = p_scene
 	_t = territory
 
 
 func _box() -> VBoxContainer:
-	var box: VBoxContainer = scene._report_box
+	var box: VBoxContainer = scene.report_box
 	for child in box.get_children():
 		child.queue_free()
 	box.visible = true
@@ -62,11 +62,11 @@ func show_hunger() -> void:
 	_button(row, "참는다 (그 밤 최대 HP −%d%% · 의심 +%d)" % [_t.rules.lord_hunger_steps[-1], _t.rules.hunger_resist_suspicion], func() -> void:
 		_said(_t.answer_hunger("resist"))
 		box.visible = false
-		scene._refresh())
+		scene.refresh())
 	_button(row, "문다 (피 +%d · 의심 +%d · 그 사람 피로 +%d)" % [_t.rules.hunger_bite_blood, _t.rules.hunger_bite_suspicion, _t.rules.hunger_bite_fatigue], func() -> void:
 		_said(_t.answer_hunger("bite"))
 		box.visible = false
-		scene._refresh())
+		scene.refresh())
 
 
 # ── ⑲ 갈림길 면접 ──────────────────────────────────────
@@ -108,7 +108,7 @@ func show_gate(then: Callable) -> void:
 			show_gate(then))
 		return
 	if a.kind == "hunter":  # 모험가 지원자 (C-099): 길드가 있어야 받음
-		var take: Button = _button(buttons, ("동료로 받기" if scene._run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, 0))
+		var take: Button = _button(buttons, ("동료로 받기" if scene.the_run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, 0))
 		take.name = "GateHunterAccept"
 		take.disabled = not gate.hunter_room_free()
 		var away: Button = _button(buttons, "돌려보내기", func() -> void:
@@ -141,8 +141,8 @@ func show_gate(then: Callable) -> void:
 	var all: Button = _button(buttons, "모두 받기", func() -> void:
 		_said("%d명을 받았습니다." % gate.accept_all())
 		for unit_id: String in _t.gate.take_joined():
-			scene._run.recruit(unit_id)
-		scene._refresh()
+			scene.the_run.recruit(unit_id)
+		scene.refresh()
 		show_gate(then))
 	all.name = "GateAcceptAll"
 	all.tooltip_text = "남은 보통 · 부부 카드를 모두 받음. 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어감. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
@@ -166,7 +166,7 @@ func _gate_head(box: Container, title: String, tip: String, then: Callable) -> v
 		then.call()
 		var left: int = _t.gate.waiting()
 		if left > 0:
-			scene._prompt.text = "면접 볼 사람이 %d명 기다립니다. 종을 누르면 이어서 봅니다." % left)
+			scene.prompt.text = "면접 볼 사람이 %d명 기다립니다. 종을 누르면 이어서 봅니다." % left)
 	x.name = "GateClose"
 	x.flat = true
 	x.custom_minimum_size = Vector2(32, 0)
@@ -175,9 +175,9 @@ func _gate_head(box: Container, title: String, tip: String, then: Callable) -> v
 
 ## Esc로 면접 창 닫기 (C-296). 보고 창은 결산 · 사건 · 감찰도 같이 쓰므로 [✕]가 있을 때만. 닫았으면 true
 func close_gate() -> bool:
-	if not scene._report_box.visible:
+	if not scene.report_box.visible:
 		return false
-	for x: Node in scene._report_box.find_children("GateClose*", "Button", true, false):
+	for x: Node in scene.report_box.find_children("GateClose*", "Button", true, false):
 		var parent: Node = x.get_parent()
 		if not x.is_queued_for_deletion() and not parent.is_queued_for_deletion():
 			(x as Button).pressed.emit()
@@ -223,7 +223,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
 		for key: String in p.skills:
 			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
-		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not p.traits.is_empty() else "없음"
+		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not (p.traits as Array).is_empty() else "없음"
 		if int(a.get("fee", 0)) == 0 and _t.wages.started():  # 숙련 지원자는 아래 금색 띠에 (C-317)
 			var pay: Label = _card_line(inner, "일하면 품삯 하루 %d" % _t.wages.star_wage(p), 13, Color(1, 1, 1, 0.6))
 			pay.name = "GateWage"
@@ -260,7 +260,7 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 		for line in _t.gate.accept_wanderers():
 			_said(line)
 		box.visible = false
-		scene._refresh()
+		scene.refresh()
 		then.call(), true)
 	go.name = "WandererGo"
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -276,9 +276,7 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 		back.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		back.size = CARD_SIZE
 		back.pivot_offset = CARD_SIZE / 2.0
-		back.text = "☾
-
-?"
+		back.text = "☾\n\n?"
 		back.add_theme_font_size_override("font_size", 34)
 		CozyTheme.ink_button(back)
 		for state in ["normal", "hover", "pressed", "disabled"]:
@@ -329,85 +327,24 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 func _accept(then: Callable, home: int) -> void:
 	_said(_t.gate.accept(0, home))
 	for h: Dictionary in _t.gate.take_hunters():  # 모험가 지원자 (C-099)
-		scene._run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "갈림길 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
+		scene.the_run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "갈림길 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
 	for unit_id: String in _t.gate.take_joined():
-		scene._run.recruit(unit_id)  # 합류만 (식당 · 건물에는 영주가 앉힘, C-241)
-	scene._refresh()
+		scene.the_run.recruit(unit_id)  # 합류만 (식당 · 건물에는 영주가 앉힘, C-241)
+	scene.refresh()
 	show_gate(then)
 
 
 func _said(text: String) -> void:
 	if text == "":
 		return
-	scene._log(text)
-	scene._prompt.text = text
+	scene.add_event(text)
+	scene.prompt.text = text
 
-
-# ── 의심 사건 (day-events.md 8장) ─────────────────────
-
-func show_secret_event(e: Dictionary) -> void:
-	var box: VBoxContainer = _box()
-	_label(box, "낮 사건 · 의심 %d" % _t.suspicion, 20, PURPLE)
-	var text: String = String(e.text)
-	if String(e.get("person_name", "")) != "" and String(e.id) in ["wine", "garlic_soup"]:
-		text += " (%s)" % e.person_name
-	_label(box, text)
-	var sec: SecretLogic = _t.secret
-	var base: int = sec.event_base(String(e.id))
-	var labels: Dictionary = {"excuse": "둘러댄다: %s  (성공 %d%% → 의심 −%d / 실패 +%d)" % [e.get("a", "세바스에게 맡긴다"), roundi(sec.excuse_chance() * 100), _t.rules.excuse_success_value, roundi(base * _t.rules.excuse_fail_mult)],
-		"ignore": "못 본 척한다  (의심 +%d)" % base,
-		"hush": "입을 막는다%s  (저울 −%d · 그 사람 기분 −%d)" % [" (%s)" % e.person_name if String(e.get("person_name", "")) != "" else "", _t.rules.scale_hush, _t.rules.hush_mood]}
-	for choice: String in ["excuse", "ignore", "hush"]:
-		var reason: String = sec.choice_block_reason(choice)
-		var b: Button = _button(box, String(labels[choice]), func() -> void:
-			_said(_t.secret.answer_event(choice))
-			box.visible = false
-			scene._refresh())
-		b.disabled = reason != ""
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if reason != "":
-			b.tooltip_text = reason
-
-
-## 저울 사건 (C-159, day-events.md 9장): 통치 저울이 기운 쪽의 낮 사건, 선택 2개
-func show_scale_event(e: Dictionary) -> void:
-	var box: VBoxContainer = _box()
-	_label(box, "낮 사건 · %s · 저울 %+d (%s)" % [e.name, _t.rule_scale, _t.secret.scale_name()], 20, PURPLE)
-	_label(box, String(e.text))
-	for c: Dictionary in e.get("choices", []):
-		var reason: String = _t.scale_events.choice_block_reason(c)
-		var b: Button = _button(box, "%s  (%s)" % [c.label, ScaleEvents.effect_text(c)], func() -> void:
-			_said(_t.scale_events.answer(String(c.id)))
-			box.visible = false
-			scene._refresh())
-		b.name = "Scale_" + String(c.id)
-		b.disabled = reason != ""
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if reason != "":
-			b.tooltip_text = reason
-
-
-## 의심 구간 사건 (C-162, day-events.md 8-1): 의심 10구간마다 이웃 영지 · 영지민 사건, 선택 1~3개
-func show_band_event(e: Dictionary) -> void:
-	var box: VBoxContainer = _box()
-	_label(box, "낮 사건 · %s · 의심 %d (%s)" % [e.name, _t.suspicion, _t.secret.stage_name()], 20, PURPLE)
-	_label(box, String(e.text))
-	for c: Dictionary in e.get("choices", []):
-		var reason: String = _t.band_events.choice_block_reason(c)
-		var b: Button = _button(box, "%s  (%s)" % [c.label, _t.band_events.effect_text(c)], func() -> void:
-			_said(_t.band_events.answer(String(c.id)))
-			box.visible = false
-			scene._refresh())
-		b.name = "Band_" + String(c.id)
-		b.disabled = reason != ""
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if reason != "":
-			b.tooltip_text = reason
 
 
 ## 수도원 부탁의 반지 (C-322): 이긴 다음 새벽, 갈림길의 노파
 func show_ring() -> void:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	var quest: Dictionary = run.ring_quest()
 	var box: VBoxContainer = _box()
 	_label(box, "낮 사건 · " + String(quest.dawn_title), 20, PURPLE)
@@ -416,7 +353,7 @@ func show_ring() -> void:
 		var b: Button = _button(box, String(c.label), func() -> void:
 			_said(run.choose_ring(String(c.id)))
 			box.visible = false
-			scene._refresh())
+			scene.refresh())
 		b.name = "Ring_" + String(c.id)
 
 
@@ -434,7 +371,7 @@ func show_cough() -> void:
 			box.visible = false
 			if String(c[0]) == "clinic":
 				scene.open_build_chip("welfare")
-			scene._refresh())
+			scene.refresh())
 		b.name = "Cough_" + String(c[0])
 
 
@@ -444,16 +381,16 @@ func show_refugees() -> void:
 	var r: TerritoryRules = _t.rules
 	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
 	_label(box, "갈림길에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
-	_label(box, scene._run.rescue_log.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
-	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d)" % [r.refugee_suspicion_all, r.refugee_mood]],
-		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d)" % r.refugee_suspicion_some],
-		["away", "돌려보낸다 (마을 기분 −%d)" % r.refugee_mood]]
+	_label(box, scene.the_run.rescue_log.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
+	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d · 저울 +%d)" % [r.refugee_suspicion_all, r.refugee_mood, int(r.refugee_scale.all)]],
+		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d · 저울 +%d)" % [r.refugee_suspicion_some, int(r.refugee_scale.no_priest)]],
+		["away", "돌려보낸다 (마을 기분 −%d · 저울 −%d)" % [r.refugee_mood, -int(r.refugee_scale.away)]]]
 	for c: Array in choices:
 		var b: Button = _button(box, String(c[1]), func() -> void:
 			for line in _t.audit.take_refugees(String(c[0])):
 				_said(line)
 			box.visible = false
-			scene._refresh())
+			scene.refresh())
 		b.name = "Refugee_" + String(c[0])
 
 
@@ -461,14 +398,14 @@ func show_refugees() -> void:
 
 ## 7일 18:00: 오토 도착 → 신분 확인 → 장부 · 마을 → 밤 고르기 → (저녁 식사)
 func show_audit(then: Callable) -> void:
-	scene._report_box.visible = false
+	scene.report_box.visible = false
 	_audit_scene = BaronAuditScene.new(scene, _t)
 	scene.play_map_scene(_audit_scene.arrive(), then)
 
 
 ## 8일 아침: 등급 → 이름 짓기 / 아침 식사 → 오토가 떠남
 func show_grade() -> void:
-	scene._report_box.visible = false
+	scene.report_box.visible = false
 	_audit_scene = BaronAuditScene.new(scene, _t)
 	scene.play_map_scene(_audit_scene.farewell(), func() -> void: pass)
 
@@ -482,13 +419,5 @@ func add_ledger(parent: Container) -> void:
 	for row: Dictionary in audit.ledger():
 		var tip: String = "제국 감찰 장부 — %s\n%s%s" % [row.text, row.value, "\n감찰관이 두 배로 봅니다" if int(row.mult) > 1 else ""]
 		for part: Array in row.short:
-			var go: Callable = scene._select_castle if row.id == "suspicion" else scene._open_residents.bind("")
-			if row.id != "tax":
-				scene.todo_row(parent, "Audit_" + String(row.id), "감찰 · " + String(part[0]), String(part[1]), CozyTheme.ROSE, go, tip, CozyTheme.ROSE)
-				continue
-			var line: Button = scene.todo_row(parent, "Audit_tax", "감찰 · " + String(part[0]), "", CozyTheme.ROSE, Callable(), tip)
-			var pay: Button = scene.todo_button(line, "TaxButton", "%d %s" % [audit.tax_due(), "더 내기" if audit.tax_paid_gold > 0 else "내기"], func() -> void:
-				scene._log(audit.pay_tax())
-				scene._refresh())
-			pay.tooltip_text = "제국 세금 금화 %d\n영지민 %d명 × %d (%d일 18:00 그때 수로 매김 — 사람이 늘면 모자란 만큼 더 냄)" % [audit.tax_due(), _t.book.population(), audit.tax_rate(), _t.rules.audit_day]
-			pay.disabled = _t.gold < audit.tax_due()
+			var go: Callable = scene.select_castle if row.id == "suspicion" else scene.open_residents.bind("")
+			TodoSide.todo_row(scene, parent, "Audit_" + String(row.id), "감찰 · " + String(part[0]), String(part[1]), CozyTheme.ROSE, go, tip, CozyTheme.ROSE)

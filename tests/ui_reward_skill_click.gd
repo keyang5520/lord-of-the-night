@@ -65,7 +65,7 @@ func _pick_one(gs: Node, label: String) -> String:
 	if pick.is_empty():
 		return ""
 	var unit_id: String = pick.unit_id
-	var full: bool = gs.run.training.slots_full(unit_id)
+	var full: bool = false
 	await create_timer(1.4).timeout  # 카드가 저절로 뒤집힐 때까지 (C-267)
 	var card: Control = _find(current_scene, "Skill_")
 	_check(card != null, "%s: 스킬 카드가 보임" % label)

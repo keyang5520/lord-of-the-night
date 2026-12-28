@@ -78,7 +78,7 @@ var _ghosts: Array[Dictionary] = []
 var _pull: Dictionary = {}
 var _bless_left: float = 0.0
 ## 멈춤 · 흔들림 (남은 초, 세기) · 휘청이는 적 {유닛: {way, t, power}}
-var _stop_left: float = 0.0
+var stop_left: float = 0.0
 var _shake_left: float = 0.0
 var _shake_power: float = 0.0
 var _shake_time: float = SHAKE_SECONDS
@@ -113,10 +113,10 @@ func listen(logic: DarkBattleLogic) -> void:
 			view.lord_pose("reveal")
 			sfx.play("bell")
 			_form_at = view.lord_at()
-			_set_form("in")
+			set_form("in")
 		elif form != "":
 			_form_at = view.lord_at()
-			_set_form("off")
+			set_form("off")
 			sfx.play("bell", 1.35, -6.0))
 
 
@@ -128,9 +128,9 @@ func clear() -> void:
 	_bound.clear()
 	_new_traps.clear()
 	_pull = {}
-	_stop_left = 0.0
+	stop_left = 0.0
 	_shake_left = 0.0
-	form = "on" if view._logic().true_form_left > 0.0 else ""
+	form = "on" if view.battle_logic().true_form_left > 0.0 else ""
 	form_t = 0.0
 
 
@@ -195,20 +195,20 @@ func _at(unit: DarkUnit, spot: String) -> Vector2:
 		"foot":
 			return view.unit_foot(unit)
 		"chest":
-			return view._chest(unit)
+			return view.chest(unit)
 		"mark":  # HP 바 위 (홀림보다 높이)
 			return view.unit_top(unit) - Vector2(0, 26.0 * _px())
 	return view.unit_top(unit) - Vector2(0, 10.0 * _px())
 
 
 ## 영주 판의 핏방울 줄 (왼쪽 아래)
-func _blood_row() -> Vector2:
+func blood_row() -> Vector2:
 	return Vector2(75.0 * DarkHud.U, view.size.y - 34.0 * DarkHud.U)
 
 
 func _give_blood(from: Vector2, count: int, delay: float = 0.0) -> void:
 	for i in count:
-		_fly("blood_fly", from + Vector2(_rng.randf_range(-12, 12), _rng.randf_range(-10, 8)) * _px(), _blood_row, 0.55, delay + i * 0.09, 70.0 + i * 24.0)
+		_fly("blood_fly", from + Vector2(_rng.randf_range(-12, 12), _rng.randf_range(-10, 8)) * _px(), blood_row, 0.55, delay + i * 0.09, 70.0 + i * 24.0)
 	_flies[-1]["drain"] = true  # 첫 방울이 닿을 때 피 얻는 소리
 	for i in count - 1:
 		_flies[-2 - i].erase("drain")
@@ -222,7 +222,7 @@ func _lord_chest() -> Vector2:
 
 ## 스킬이 듣기 직전 (불이 아직 켜져 있고 적이 끌려오기 전)
 func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
-	var logic: DarkBattleLogic = view._logic()
+	var logic: DarkBattleLogic = view.battle_logic()
 	var d: float = view.dot()
 	_target = target
 	let_go()
@@ -231,22 +231,22 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 	match id:  # 스킬마다 제 소리 · 제 울림
 		"dh_veil":
 			sfx.play("veil")
-			_shake(1.2, 0.5)
+			shake(1.2, 0.5)
 		"dh_snuff":
 			sfx.play("snuff")
-			_shake(0.5)
+			shake(0.5)
 		"dh_whisper", "dh_puppet":
 			sfx.play("whisper", 1.0 if id == "dh_whisper" else 0.8)
 		"dh_tether":
 			sfx.play("tether")
-			_shake(1.5, 0.25)
+			shake(1.5, 0.25)
 		"dh_bless", "dh_frenzy":
 			sfx.play("bless", 1.0 if id == "dh_bless" else 0.8)
-			_shake(0.6, 0.35)
+			shake(0.6, 0.35)
 		"dh_dread":
 			sfx.play("dread")
-			_stop_left = KILL_STOP
-			_shake(2.0, 0.4)
+			stop_left = KILL_STOP
+			shake(2.0, 0.4)
 		"dh_oath":
 			sfx.play("oath")
 		"dh_mist", "dh_eclipse", "dh_trail", "dh_mark":
@@ -269,7 +269,7 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 					var to: Vector2 = p + Vector2(_rng.randf_range(-40, 40), _rng.randf_range(-34, 26)) * _px()
 					_fly("bat_fly", _lord_chest() + Vector2(_rng.randf_range(-30, 30), _rng.randf_range(-30, 30)) * _px(), func() -> Vector2: return to, 0.4, i * 0.03, _rng.randf_range(-40, 60))
 		"dh_snuff":
-			var found: Dictionary = logic._snuff_target(target, spot)
+			var found: Dictionary = logic.snuff_target(target, spot)
 			var flame: Vector2 = Vector2.ZERO
 			if found.has("unit"):
 				flame = _torch(found.unit)
@@ -287,7 +287,7 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 		"dh_fang":
 			shot_on("fang", target, "chest")
 		"dh_oath":
-			_giver = logic._oath_giver(target)
+			_giver = logic.oath_giver(target)
 		"dh_dread":
 			shot("dread", func() -> Vector2: return view.size * EYE_AT)
 		"dh_trail":
@@ -296,7 +296,7 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 
 ## 스킬이 들은 뒤 (새로 생긴 구역 · 표식 · 실이 있음)
 func _on_used(id: String) -> void:
-	var logic: DarkBattleLogic = view._logic()
+	var logic: DarkBattleLogic = view.battle_logic()
 	match id:
 		"dh_mist":
 			_zones.append({"zone": logic.dark_zones.back(), "t": 0.0, "kind": "mist"})
@@ -327,7 +327,7 @@ func _on_stroked(from: Vector2, to: Vector2, hits: int) -> void:
 	sfx.play("stroke")
 	if hits > 0:
 		sfx.play("thud", 0.9)
-		_shake(0.7)
+		shake(0.7)
 	var a: Vector2 = view.to_view(from)
 	var b: Vector2 = view.to_view(to)
 	var turn: float = (b - a).angle()
@@ -348,19 +348,19 @@ func on_snatch(target: DarkUnit, lit: bool, killed: bool, lord_pos: Vector2) -> 
 		var size: int = 3 if lit else (2 if killed else 1)
 		if form != "":
 			size = CLAWS.size() - 1
-			_set_form("hit")
+			set_form("hit")
 		var mirror := Vector2(-1.0 if way.x < 0.0 else 1.0, 1.0)  # 피는 맞은 쪽으로 튐
 		shot(CLAWS[size], _at.bind(target, "chest"), -0.05, false, 0.0, mirror)
 		if form != "":
 			shot(CLAWS[2], _at.bind(target, "chest"), 0.07, false, 0.0, Vector2(-mirror.x, 1.0))  # 본모습: 두 손으로
 		if lit:
 			shot("lit_burst", _at.bind(target, "chest"))
-	_stop_left = LIT_STOP if lit else (KILL_STOP if killed else HIT_STOP)
-	_shake(1.0 + held)
+	stop_left = LIT_STOP if lit else (KILL_STOP if killed else HIT_STOP)
+	shake(1.0 + held)
 	_reel[target] = {"way": way, "t": 0.0, "power": 1.0 + held * 0.8}
 	sfx.play("claw", 1.0 - held * 0.2, held * 3.0)
 	sfx.play("thud", 1.0 - held * 0.25, held * 4.0)
-	if (not lit or killed) and not target.subdued and view._logic().has_blood(target):
+	if (not lit or killed) and not target.subdued and view.battle_logic().has_blood(target):
 		_give_blood(_at(target, "chest"), 2 if killed else 1, 0.08)
 
 
@@ -370,7 +370,7 @@ func on_stroke_hit(unit: DarkUnit) -> void:
 	_reel[unit] = {"way": Vector2(0.0, -0.6), "t": 0.0, "power": 0.7}
 
 
-func _shake(power: float, seconds_long: float = SHAKE_SECONDS) -> void:
+func shake(power: float, seconds_long: float = SHAKE_SECONDS) -> void:
 	_shake_left = seconds_long
 	_shake_time = seconds_long
 	_shake_power = power
@@ -391,7 +391,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 		"trap":  # 브람: 덫을 던져 놓음
 			var spot: Vector2 = info.at
 			_new_traps.append({"at": spot, "t": 0.0})
-			_fly("trap_fly", view._chest(unit), func() -> Vector2: return view.foot_at(spot), 0.28, 0.0, 34.0)
+			_fly("trap_fly", view.chest(unit), func() -> Vector2: return view.foot_at(spot), 0.28, 0.0, 34.0)
 			shot("trap_set", func() -> Vector2: return view.foot_at(spot), 0.26, true)
 		"snap":
 			var at: Vector2 = info.at
@@ -429,7 +429,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 		"grab":  # 카스: 덮쳐서 사슬로 묶음
 			shot_on("execute", target, "chest")  # 다섯 번 베고 사슬 · 자물쇠
 			_quake(LOCK_SHUT, 1.4)
-			_shake(0.6)
+			shake(0.6)
 			if not _bound.has(target):
 				_bound.append(target)
 			if info.branch == "a":  # 남의 목: 어둠으로 끌고 옴
@@ -440,7 +440,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			shot(_elin("rose_back"), _at.bind(target, "foot"), 0.0, true)  # 장미창 후광은 인물 뒤
 			shot_on(_elin("rose"), target, "foot")
 			if target != unit:
-				_fly(_elin("ember"), view._chest(unit), _at.bind(target, "chest"), 0.3, 0.0, 40.0)
+				_fly(_elin("ember"), view.chest(unit), _at.bind(target, "chest"), 0.3, 0.0, 40.0)
 		"revive":
 			if red_light:
 				shot("revive_back_red", _at.bind(target, "foot"), 0.0, true)
@@ -450,7 +450,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			shot("censer", _at.bind(unit, "foot"), 0.0, false, 0.0, Vector2(side, 1.0))
 			var goal: Vector2 = view.to_view(info.zone.pos)
 			for i in 6:
-				_fly("puff_fly", view._chest(unit), func() -> Vector2: return goal + Vector2((i - 2.5) * 16.0, (i % 3 - 1) * 14.0) * _px(), 0.55, 0.16 + i * 0.05, 40.0 + i * 8.0)
+				_fly("puff_fly", view.chest(unit), func() -> Vector2: return goal + Vector2((i - 2.5) * 16.0, (i % 3 - 1) * 14.0) * _px(), 0.55, 0.16 + i * 0.05, 40.0 + i * 8.0)
 			_zones.append({"zone": info.zone, "t": -0.45, "kind": "mist", "sheet": "incense"})
 
 
@@ -485,7 +485,7 @@ func arrow(by: DarkUnit, at: DarkUnit) -> void:
 		id = "arrow_teal"
 	elif who != null and who.id == "elin":
 		id = _elin("ember")
-	shot_on("pierce", at, "chest", _loose(id, view._chest(by, 30.0), _at.bind(at, "chest")))
+	shot_on("pierce", at, "chest", _loose(id, view.chest(by, 30.0), _at.bind(at, "chest")))
 
 
 ## 바닥에 놓인 덫 (DarkStageView._draw_ground가 부름). 놓이는 중이면 trap_set이 대신 그림
@@ -515,8 +515,8 @@ func pace(delta: float, flow: float) -> Array[float]:
 	_shake_left = maxf(_shake_left - delta, 0.0)  # 전투가 끝나거나 멈춰도 흔들림은 잦아듦
 	if flow <= 0.0:
 		return [0.0, 0.0]
-	if _stop_left > 0.0:  # 맞는 순간: 모두 멈춤
-		_stop_left -= delta
+	if stop_left > 0.0:  # 맞는 순간: 모두 멈춤
+		stop_left -= delta
 		return [0.0, 0.0]
 	if form == "in":  # 변신하는 동안: 전투는 멈추고 그림만 (본모습 8초를 안 깎아 먹게)
 		return [0.0, delta]
@@ -538,10 +538,10 @@ func let_go() -> void:
 		return
 	var at: Vector2 = _form_at
 	shot("vamp_off", func() -> Vector2: return view.foot_at(at), -form_t, false, 0.0, Vector2(view.lord_face(), 1.0))
-	_set_form("")
+	set_form("")
 
 
-func _set_form(to: String) -> void:
+func set_form(to: String) -> void:
 	form = to
 	form_t = 0.0
 
@@ -557,22 +557,22 @@ func _tick_form(dt: float) -> void:
 			for i in BURST_FRAME:
 				burst += float(DarkFxSheets.SHEETS["vamp_in"][4][i])
 			if before < burst and form_t >= burst:
-				_shake(2.6, 0.5)
-				_stop_left = HIT_STOP
+				shake(2.6, 0.5)
+				stop_left = HIT_STOP
 			if form_t >= seconds("vamp_in"):
-				_set_form("on")
+				set_form("on")
 		"hit":
 			if form_t >= seconds("vamp_hit") - _hit_from():
-				_set_form("on")
+				set_form("on")
 		"off":
 			var back: float = 0.0
 			for i in RETURN_FRAME:
 				back += float(DarkFxSheets.SHEETS["vamp_off"][4][i])
 			if before < back and form_t >= back:  # 껍질이 깨지고 지친 소녀가 남음
-				_shake(1.0, 0.25)
+				shake(1.0, 0.25)
 				view.lord_spent(_form_at)
 			if form_t >= seconds("vamp_off"):
-				_set_form("")
+				set_form("")
 
 
 ## 할큄은 닿는 장 (2)부터
@@ -609,7 +609,7 @@ func form_spot() -> Vector2:
 
 
 func advance(dt: float) -> void:
-	var logic: DarkBattleLogic = view._logic()
+	var logic: DarkBattleLogic = view.battle_logic()
 	clock += dt
 	_tick_form(dt)
 	for unit: DarkUnit in _reel.keys():
@@ -624,7 +624,7 @@ func advance(dt: float) -> void:
 		one.t = float(one.t) + dt
 		if one.has("quake") and float(one.t) >= float(one.quake):
 			one.erase("quake")
-			_shake(one.power)
+			shake(one.power)
 	_shots.assign(_shots.filter(func(o: Dictionary) -> bool: return float(o.t) < seconds(o.id)))
 	for one in _flies:
 		one.t = float(one.t) + dt
@@ -685,7 +685,7 @@ func _state(unit: DarkUnit, key: String, on: bool, dt: float) -> void:
 
 ## 바닥 층: 인물 뒤
 func draw_under() -> void:
-	var logic: DarkBattleLogic = view._logic()
+	var logic: DarkBattleLogic = view.battle_logic()
 	if _moon_t >= 0.0:  # 붉은 밤
 		var fade: float = clampf(logic.frenzy_left / 0.6, 0.0, 1.0)  # 화면의 붉은 기만 옅어짐
 		view.draw_rect(Rect2(Vector2.ZERO, view.size), Color(RED_NIGHT, RED_NIGHT.a * minf(_moon_t / 0.5, 1.0) * fade))
@@ -710,7 +710,7 @@ func draw_under() -> void:
 
 ## 인물 앞 층 (HP 바 · 이름은 이 위)
 func draw_over() -> void:
-	var logic: DarkBattleLogic = view._logic()
+	var logic: DarkBattleLogic = view.battle_logic()
 	_draw_mist(1)
 	_draw_rope()
 	_draw_states(false)

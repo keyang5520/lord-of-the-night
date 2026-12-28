@@ -345,6 +345,7 @@ func _build_oath_main(q: QuestLog, now: int) -> void:
 		for l: Dictionary in left:
 			box.add_child(_line("·", String(l.title), String(l.progress), BODY))
 			box.add_child(_line(" ", String(l.goal), "", BODY, "soft"))
+	_build_lost()
 	var words: Array[String] = LieThread.journal(_run)
 	if not words.is_empty():
 		var said: VBoxContainer = _card(_body, false, "JournalSaid")
@@ -357,6 +358,31 @@ func _build_oath_main(q: QuestLog, now: int) -> void:
 		lamp.add_child(_label("등불의 단서", ROW))
 		for text: String in clues:
 			lamp.add_child(_line("·", text, "", BODY))
+
+
+## 「그날 밤 잃은 것」 네 칸 (BloodReturn): 되찾은 것은 켜진 등 · 준 이, 아직인 것은 꺼진 등
+func _build_lost() -> void:
+	var slots: Array[Dictionary] = BloodReturn.lost(_run)
+	var back: int = slots.filter(func(s: Dictionary) -> bool: return bool(s.lit)).size()
+	var card: VBoxContainer = _card(_body, false, "JournalLost")
+	card.add_child(_line("", "그날 밤 잃은 것", "%d / %d" % [back, slots.size()], ROW))
+	card.add_child(_label("동료는 약속으로, 강적은 피로 돌려준다.", BODY, "soft"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	card.add_child(row)
+	for s: Dictionary in slots:
+		var box: VBoxContainer = _card(row, bool(s.lit), "JournalLost_" + String(s.id), 8.0)
+		var lamp := TextureRect.new()
+		lamp.texture = PixelArt.texture("ui", "lamp_mark") if bool(s.lit) else PixelArt.texture("battle/ui", "lamp_dead")
+		lamp.custom_minimum_size = Vector2(0, 44)
+		lamp.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		lamp.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		lamp.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		box.add_child(lamp)
+		for part: Array in [[String(s.name), ROW, "ink" if bool(s.lit) else "soft"], [String(s.from) if bool(s.lit) else "아직 꺼져 있다", TAG, "soft"]]:
+			var l: Label = _label(part[0], part[1], part[2])
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			box.add_child(l)
 
 
 ## 서장 (지금 단계를 맨 위에 크게 → 장마다 남은 단계). 끝낸 단계는 접어 두고 버튼으로 펼침
@@ -430,7 +456,7 @@ func _build_hidden() -> void:
 		if state == "unknown":
 			item.add_child(_line("?", "아직 모르는 곳", "", ROW, "soft"))
 		else:
-			var place: String = "%s · %d띠" % [String(NightMapData.REALMS.get(String(row.realm), {}).get("short", "")), int(row.band)]
+			var place: String = "%s · %d띠" % [String(((NightMapData.REALMS as Dictionary).get(String(row.realm), {}) as Dictionary).get("short", "")), int(row.band)]
 			item.add_child(_line("✓" if state == "cleared" else "?", String(row.name), place, ROW, "ink", "good" if state == "cleared" else "grape"))
 			if state == "known" and String(row.lock) != "":
 				item.add_child(_line(" ", String(row.lock), "", BODY, "soft"))

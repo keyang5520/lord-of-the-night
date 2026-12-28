@@ -9,14 +9,7 @@ const RULES_PATH: String = "res://data/run/baron_rules.tres"
 const PREPS: PackedStringArray = ["powder", "wolf", "bond"]
 
 ## 10일 준비 (C-325: 북쪽 화약은 정해진 메인, 나머지 둘은 옆길): 이름 · 하는 일 · 결전에서 · 밤 지도 핀 제목 · 이겼을 때
-const PREP_TEXT: Dictionary = {
-	"powder": {"title": "북쪽 화약을 끊는다", "do": "북쪽 고개의 화약 수레를 턴다", "gain": "두 번째 전투에서 화약병이 빠집니다", "pin": "남작의 화약 수레",
-		"won": "화약통을 눈 속에 쏟아 버렸다. 남작의 안뜰에는 이제 터질 것이 없다."},
-	"wolf": {"title": "서쪽 늑대와 거래한다", "do": "10 · 11일 밤 아무 때나 늑대 숲에서 그들의 사냥을 돕는다", "gain": "마지막 전투에 늑대인간 하나가 옵니다", "pin": "늑대들의 사냥감",
-		"won": "늑대인간이 미라벨의 냄새를 맡고 웃었다. 「낮에는 감기 걸린 냄새를 풍긴다며?」 「연습 많이 했어.」 「성문이 열리면 부르시오. 그 등불 냄새는 우리도 싫소.」"},
-	"bond": {"title": "동료의 부탁을 듣는다", "do": "10 · 11일 밤 아무 때나 동료 하나와 못 끝낸 일을 하러 간다", "gain": "그 동료의 이름을 부르면 성문 등이 두 칸 줄고, 그 동료가 받는 피해가 크게 줄어듭니다", "pin": "%s의 부탁",
-		"won": "%s 말없이 곁에 섰다. 이제 그 약속은 두 사람 것이다."},
-}
+static var PREP_TEXT: Dictionary = GameText.dict("baron_plan", "PREP_TEXT")
 ## 동료의 부탁 한마디 (3성 사연, C-259가 들어오면 그 장면이 대신함)
 const BOND_ASK: Dictionary = {
 	"h_bram": "개들 무덤에 늑대가 꼬였소. 혼자 가려 했는데… 같이 가 주시겠소.",
@@ -26,13 +19,7 @@ const BOND_ASK: Dictionary = {
 	"h_elin": "묘지에 아직 인사를 못 한 환자들이 있어요. 같이 가 주실래요?",
 }
 ## 부탁을 마치고 나란히 서서 하는 말 (PREP_TEXT.bond.won 대신)
-const BOND_WON: Dictionary = {
-	"h_bram": "브람이 개 무덤에 돌을 하나씩 다시 쌓는다. 미라벨도 하나 올린다. 「저건 토끼의 돌이오. 제일 못 짖던 놈.」 「그럼 큰 걸로 올릴걸.」",
-	"h_brann": "도망치는 옛 동료들 등에 대고 브란이 소리친다. 「야! 미끼 살았다!」 그러고는 조금 운다. 「거미줄이 눈에 들어갔어.」 「여기 거미 없어.」 「알아.」",
-	"h_kas": "빚 문서가 한 장씩 탄다. 마지막 장에서 카스의 손이 멈춘다. 「이건 내 이름이군.」 미라벨이 대신 불에 넣는다. 「이제 없는 이름이야.」 「그럼 나는 누구지.」 「저녁 당번.」",
-	"h_sera": "세라가 옛 동료들의 활줄을 끊어 모닥불에 던진다. 「마흔에서 하나 빼면요?」 「…서른아홉?」 「틀렸어요. 저는 이제 그 셈에 없어요.」",
-	"h_elin": "엘린은 무덤마다 이름을 부르고 안녕히 주무시라고 한다. 대답이 하나 온다. 미라벨은 못 들은 척한다. 「방금 고맙다고 하셨어요.」 「…예의 바르네.」",
-}
+static var BOND_WON: Dictionary = GameText.dict("baron_plan", "BOND_WON")
 ## 12일 저녁 식탁의 한마디 (결전에서 미라벨이 외치는 약속 = GimmickLamp.VOWS와 짝)
 const SUPPER: Dictionary = {
 	"h_bram": "숲에서 혼자 먹던 것보다 맛이 없소. …그런데 더 먹게 되는군.",
@@ -40,6 +27,16 @@ const SUPPER: Dictionary = {
 	"h_kas": "떠나도 된다길래. 하루 더 있어 봤지.",
 	"h_sera": "여기 밥값은 정말 안 세는 거죠?",
 	"h_elin": "다녀오시면 기침부터 봐 드릴게요. 다 살아 계시죠?",
+}
+
+
+## 마지막 저녁에 꺼내다 마는 다음 이야기 (2막의 동료 사연, docs/changes/draft/act2-companion-stars.md). 한 사람만
+const SUPPER_NEXT: Dictionary = {
+	"h_bram": "…그 굴 앞에서 말이오. 새끼 우는 소리를 들었소. …아니, 다녀와서 말하겠소.",
+	"h_brann": "야, 그 용병대 말인데. 다음에 누굴 팔 건지 내가 들은 게… 아니다. 밥 먹어.",
+	"h_kas": "태운 문서 말이야. 그게 사본이면… 국이 식는군.",
+	"h_sera": "그 가죽, 아직 제가 갖고 있어요. 주인이 누구냐면요. …나중에요. 셈이 길어요.",
+	"h_elin": "병동에, 아직 못 재운 분들이… 아니에요. 오늘은 다 드시고 이야기해요.",
 }
 
 
@@ -60,7 +57,7 @@ static func vanguard_count(run: RunState) -> int:
 			n += 1
 	if run.field_flags.has("audit7:orders"):
 		n -= 1
-	return maxi(n, r.vanguard_least)
+	return maxi(maxi(n, r.vanguard_least) - SebasErrand.drops(run.field_flags, "vanguard"), 1)
 
 
 static func vanguard_waves(run: RunState) -> Array[Dictionary]:
@@ -90,6 +87,29 @@ static func bond_list(run: RunState) -> Array[String]:
 	return out
 
 
+## 금고를 엶 (10일, 하나만): blood 피를 통째로 삼 · bribe 횃불지기 매수 (결전 첫 · 둘째 전투에서 적 하나씩 빠짐)
+const GOLD_KEY: String = "prep10:gold"
+
+
+static func gold_block(run: RunState, id: String) -> String:
+	if run.field_flags.has(GOLD_KEY):
+		return "금고는 이미 열었습니다"
+	var cost: int = rules().gold_blood_cost if id == "blood" else rules().gold_bribe_cost
+	return "" if run.territory.gold >= cost else "금화 %d 필요 (지금 %d)" % [cost, run.territory.gold]
+
+
+static func open_vault(run: RunState, id: String) -> String:
+	if gold_block(run, id) != "":
+		return ""
+	run.field_flags[GOLD_KEY] = id
+	if id == "blood":
+		run.territory.gold -= rules().gold_blood_cost
+		run.territory.gain("blood", rules().gold_blood)
+		return "장의사의 지하 통을 통째로 사들였습니다. 세바스: 「연도는 묻지 않았습니다. 향으로 보아 좋은 해였던 듯합니다.」 (금화 −%d · 피 +%d)" % [rules().gold_blood_cost, rules().gold_blood]
+	run.territory.gold -= rules().gold_bribe_cost
+	return "남작 성의 횃불지기 둘이 병가를 냈습니다. 세바스: 「전염병이라더군요. 금화로 옮는.」 (금화 −%d · 결전 첫 · 둘째 전투의 적 하나씩 빠짐)" % rules().gold_bribe_cost
+
+
 static func pick_prep(run: RunState, id: String) -> void:
 	run.field_flags["prep10_pick"] = id  # powder (부탁은 안 들음) · bond:<동료> (화약 + 그 동료의 부탁) · none (옛 저장)
 
@@ -110,21 +130,17 @@ static func pick_lines(pick: String) -> Array[String]:
 # ── 새벽 소식 ─────────────────────────────────────────
 
 ## 4일 밤 모닥불 (LieThread 요나스)을 두고 동료마다 한마디: [마셨을 때, 살렸을 때]. 새벽마다 한 사람씩
-const JONAS_SAID: Dictionary = {
-	"h_brann": ["브란: 「네가 뭘 먹고 사는지 알고 따라왔어. …그래도 다음엔 나쁜 놈으로 해. 널렸잖아.」", "브란: 「장작을 넣고 왔다고? 배고프다면서? …야, 내 빵 먹어. 못 먹지? 알아. 그냥 받아.」"],
-	"h_bram": ["브람이 숲길 모닥불 자리를 치우고 왔습니다. 재는 묻고 신발은 가지런히 두었답니다. 「짐승은 안 그러는데. 사람만 신발을 남기오.」", "브람: 「그 모닥불, 새벽까지 타고 있더군. 장작 놓는 솜씨가 엉망이었소. …잘했소.」"],
-	"h_kas": ["카스: 「나도 남의 돈으로 저녁을 먹은 적이 있어. 맛있었지. 그게 제일 오래가더군.」", "카스: 「훔칠 수 있는데 안 훔친 밤이라. 이 바닥에선 그걸 허세라고 불러. …나쁘지 않은 허세야.」"],
-	"h_sera": ["세라가 화살을 세다가 멈춥니다. 「모닥불 하나에 사람 하나. 빼기 하나. …답은 아는데, 적을 칸이 없어요.」", "세라: 「한나 씨네 신발이 세 켤레예요. 세 켤레가 맞아요. 아침마다 세어 보고 있어요.」"],
-	"h_elin": ["엘린이 저녁마다 초를 하나 더 켭니다. 누구 것이냐고 묻자 이름을 모른다고 합니다. 미라벨이 말해 줍니다. 「…요나스.」", "엘린: 「요나스 씨 목의 자국은 다 나았어요. 모기 물린 데라고 하셔서, 저도 그렇게 적었어요.」"],
-}
+static var JONAS_SAID: Dictionary = GameText.dict("baron_plan", "JONAS_SAID")
 
 
 ## 새벽마다 한 번씩만 나오는 이음매 말 (3 ~ 10일). 말한 것은 field_flags의 told:<이름>
 static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 	var rows: Array = [
 		["gallows", new_day == 3 and not run.rescue_log.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
-		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작의 봉급 줄에 7년째 같은 돈이 나가. 받는 사람 칸만 긁혀 있고.」"],
-		["kas_valere", new_day >= 5 and new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「그 봉급 줄, 서명은 읽었어. 발레르. 은서약 기사단장이라던데.」 미라벨이 농담을 하려다 맙니다. 세바스가 차를 새로 내오겠다고 합니다. 차는 아직 뜨거웠습니다."],
+		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작 장부엔 평생 푼돈만 들어와. 그런데 7년 전에 한 번, 큰돈이 들어왔어. 준 사람 칸만 긁혀 있고.」"],
+		["kas_valere", new_day >= 5 and new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「그 긁힌 칸 밑에 서명 꼬리는 남았더군. 끝을 위로 올려 써. 글씨 배울 때 누가 말려 줬어야 할 버릇이지.」 아무도 웃지 않습니다. 세바스가 차를 새로 내오겠다고 합니다. 차는 아직 뜨거웠습니다."],
+		["brann_debt", new_day >= 4 and new_day < 11 and BaronScenes.has_named(run, "h_brann"), "브란이 새벽부터 칼을 갈고 있습니다. 「거미줄에서 내려 준 값, 아직 안 냈어.」 얼마냐고 묻자 한참 셉니다. 「…비싸. 평생 갚아야겠는데.」"],
+		["bram_ground", new_day >= 6 and new_day < 11 and BaronScenes.has_named(run, "h_bram"), "브람이 옛 사냥터에 다녀왔습니다. 덫은 놓지 않았답니다. 「개 밥그릇이 아직 있더군. 물만 채워 두고 왔소.」"],
 		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
 		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],
 		["powder_road", new_day == run.rescue_log.story_date(rules().prep_day) and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
@@ -191,9 +207,15 @@ static func finale_battles(flags: Dictionary) -> Array:
 	var walked: int = int(flags.get(WALK_KEY, 1))  # 남작군 깃발이 바르그를 이길 때까지 걸어온 칸
 	if walked <= 0:
 		out[0] = _drop_last(String(out[0]))
+	if String(flags.get("late:eyes", "")) == "scare":  # 10일 의사가 퍼뜨린 이야기에 병사 하나가 달아남 (LateDays)
+		out[0] = _drop_last(String(out[0]))
 	for i in 2:
 		if walked >= int(rules().walk_extra[i]):
 			out[i] = "%s|%s" % [out[i], rules().finale_extra]
+		if i == 0 and String(flags.get(RulePath.KEY, "")) == "fear":  # 공포: 소문을 들은 적 하나가 달아남
+			out[i] = _drop_last(String(out[i]))
+		if String(flags.get(GOLD_KEY, "")) == "bribe":
+			out[i] = _drop_last(String(out[i]))
 		for n in SebasErrand.finale_less(flags, i):
 			out[i] = _drop_last(String(out[i]))
 	return out
@@ -202,10 +224,10 @@ static func finale_battles(flags: Dictionary) -> Array:
 const WALK_KEY: String = "baron_walk"
 
 
-## 결전 한 판에서 맨 뒤 적 하나를 뺌 (적어도 하나는 남김)
+## 결전 한 판에서 맨 뒤 적 하나를 뺌 (적어도 둘은 남김: 준비를 다 겹쳐도 싸움은 싸움)
 static func _drop_last(line: String) -> String:
 	var list: PackedStringArray = line.split("|", false)
-	return "|".join(list.slice(0, maxi(list.size() - 1, 1)))
+	return "|".join(list.slice(0, maxi(list.size() - 1, mini(list.size(), 2))))
 
 
 ## 깃발이 출발 칸에서 걸어온 칸을 적어 둠 (바르그를 이기면 그 자리에서 굳음)

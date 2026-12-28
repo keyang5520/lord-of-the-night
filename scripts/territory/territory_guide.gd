@@ -22,7 +22,7 @@ const START_RESOURCES: Array[String] = ["blood", "gold", "wood", "stone", "food"
 ## 처음 다 지으면 안내가 뜨는 건물 → 안내 id
 const FIRST_BUILT: Dictionary = {"tax_office": "first_tax", "smithy": "first_smithy", "hospital": "first_hospital", "bakery": "first_bakery"}
 
-var scene: Node
+var scene: TerritoryScene
 var _t: TerritoryLogic
 var table: GuideTable
 ## 지금 단계 ({} = 없음) · 고리 자리 (화면 좌표, 크기 0 = 지도 아무 데나)
@@ -50,9 +50,9 @@ var _lead_gate: bool = false
 const HOLDING_TEXT: String = "빈 땅에 놓으시죠. 그만두시려면 오른쪽 클릭이나 Esc입니다."
 
 
-func setup(p_scene: Node) -> void:
+func setup(p_scene: TerritoryScene) -> void:
 	scene = p_scene
-	_t = scene._t
+	_t = scene.terr
 	table = load(TABLE_PATH)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -81,8 +81,8 @@ func setup(p_scene: Node) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or scene.edict_guiding() or scene._leaving or is_instance_valid(scene._map_scene) or (is_instance_valid(scene._smithy_screen) and scene._smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
-	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene))  # 고리가 그 위에 겹치지 않게 (C-270)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or OpeningFlow.edict_guiding(scene) or scene.leaving or is_instance_valid(scene.map_scene) or (is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
+	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (is_instance_valid(scene.talk) or is_instance_valid(scene.cutscene) or is_instance_valid(scene.map_scene))  # 고리가 그 위에 겹치지 않게 (C-270)
 
 
 func _exit_tree() -> void:
@@ -104,7 +104,7 @@ func _input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click == null or not click.pressed or click.button_index != MOUSE_BUTTON_LEFT or not _lead_gate or _gs().guide_busy():
 		return
-	if not scene.portal_rect().grow(8.0).has_point(click.position):
+	if not PortalSide.portal_rect(scene).grow(8.0).has_point(click.position):
 		_lead_gate = false
 
 
@@ -126,18 +126,18 @@ func _leading_to_gate() -> bool:
 func lead_to_gate(lines: Array[String]) -> void:
 	show_gate()
 	_lead_gate = true
-	_gs().first_guide.say_ring(lines, func() -> Rect2: return scene.portal_rect() if is_instance_valid(self) else Rect2(), GATE_RING_SECONDS)
+	_gs().first_guide.say_ring(lines, func() -> Rect2: return PortalSide.portal_rect(scene) if is_instance_valid(self) else Rect2(), GATE_RING_SECONDS)
 
 
 ## 화면을 갈림길로 (짓기 · 도로 · 옮기기 도구 끄기 → 카드 창 접기 → 고른 창 닫기, C-253 「출정 가능 ›」도 씀)
 func show_gate() -> void:
-	if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD, scene.Mode.MOVE]:
-		scene._set_mode(scene.Mode.SELECT)
-	scene._tabs.toggle("")
-	if scene._selection_open():
-		scene._close_selection()
+	if scene.tool_mode in [scene.Mode.BUILD, scene.Mode.ROAD, scene.Mode.MOVE]:
+		scene.set_mode(scene.Mode.SELECT)
+	scene.tabs.toggle("")
+	if scene.selection_open():
+		scene.close_selection()
 	var portal: Rect2i = _t.map.portal_rect()
-	scene._grid.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
+	scene.grid_view.focus_cell(Vector2(portal.position) + Vector2(portal.size) / 2.0)
 
 
 ## 1일 꼭 따라가기 중인가
@@ -177,7 +177,7 @@ func _process(delta: float) -> void:
 ## 지금 단계 고르기 · 끝난 단계 넘기기 · 고리 자리 · 어두운 판
 func _refresh() -> void:
 	step = {}
-	if _t == null or not _t.guide_on or scene._day_done:
+	if _t == null or not _t.guide_on or scene.day_done:
 		_hide_all()
 		return
 	for s: Dictionary in _steps():
@@ -189,7 +189,7 @@ func _refresh() -> void:
 		if _done(id):
 			_t.guide_done.append(id)
 			if id == "h_owner" and not _oath():
-				scene._log("세바스: 저녁부터 따뜻한 밥이 나옵니다. 갈림길을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
+				scene.add_event("세바스: 저녁부터 따뜻한 밥이 나옵니다. 갈림길을 누르면 해 질 녘까지 넘깁니다.")  # 서장 7단계 끝 (C-139 · C-150)
 			_pending_say.append_array(_on_step_done(s))
 			continue
 		step = s
@@ -199,7 +199,7 @@ func _refresh() -> void:
 			var lines: Array[String] = _pending_say.duplicate()
 			_pending_say.clear()
 			if _oath():  # 지켜보느라 빨리 돌린 시계를 되돌림
-				scene._set_speed(1)
+				scene.set_speed(1)
 			if scene.gate_lit() or not _oath():
 				lead_to_gate(lines)
 			else:  # 18:00 전에는 갈림길로 안 이끎 (C-306). 때가 되면 화면이 물음
@@ -212,19 +212,19 @@ func _refresh() -> void:
 		_dim.restart()
 	_in_picker = false
 	target = _target_rect(String(step.id))
-	_hole = scene._picker.get_global_rect() if _in_picker else target
+	_hole = scene.picker.get_global_rect() if _in_picker else target
 	var dark: bool = target.size != Vector2.ZERO and holds_clock()
 	if step.id == "h_place":
 		dark = false  # 움막 자리 고르기: 지도 아무 데나 (C-061 ③)
 	if dark and not get_viewport_rect().has_point(target.get_center()):
 		dark = false  # 고리가 화면 밖 (갈림길 종): 지도를 움직여 찾아갈 수 있게
-	if dark and scene._report_box.is_visible_in_tree() and not scene._report_panel.get_global_rect().encloses(target):
+	if dark and scene.report_box.is_visible_in_tree() and not scene.report_panel.get_global_rect().encloses(target):
 		dark = false  # 가운데 창이 떠 있으면 그 창부터 누를 수 있게 어둡게 안 함
 	_layout_shades(dark and not _gs().guide_busy())
 	var text: String = String(step.text)
 	if _in_picker and String(step.get("text_pick", "")) != "":
 		text = String(step.text_pick)  # 칸 「+」 목록이 열린 뒤 (C-101)
-	elif scene._mode == scene.Mode.BUILD:
+	elif scene.tool_mode == scene.Mode.BUILD:
 		text = HOLDING_TEXT
 	elif not _empty_post(String(step.id)).is_empty():
 		text = "건축소가 비었습니다. 빈 칸 「+」에 한 사람 앉히셔야 공사가 이어집니다." if String(step.id) in ["h_yard_up", "h_hut_up"] else "벌목장이 비었습니다. 빈 칸 「+」에 한 사람 앉히셔야 나무가 모입니다."
@@ -245,18 +245,18 @@ func _place_say() -> void:
 		_say.position = _say_pos(_say.get_combined_minimum_size())
 		return
 	scene.dock_top = _say
-	scene._layout_dock_stack()
+	scene.layout_dock_stack()
 
 
 ## 고리가 있을 때 말풍선 자리 (C-101): 고리 · 그 창(건물 창 · 칸 목록)과 화면의 바 · 알림 · 상자를 가리지 않는 곳, 왼쪽 → 위 → 오른쪽 → 아래 순
 func _say_pos(box: Vector2) -> Vector2:
 	var view: Vector2 = get_viewport_rect().size
 	var avoid: Rect2 = ring_bounds()
-	for window: Control in [scene._picker, scene._select_panel]:
+	for window: Control in [scene.picker, scene.select_panel]:
 		if window != null and window.is_visible_in_tree() and window.get_global_rect().intersects(target.grow(2.0)):
 			avoid = avoid.merge(window.get_global_rect())
-	if _in_picker and scene._select_panel.is_visible_in_tree():
-		avoid = avoid.merge(scene._select_panel.get_global_rect())  # 목록은 건물 창 옆에 붙음: 둘 다 피함
+	if _in_picker and scene.select_panel.is_visible_in_tree():
+		avoid = avoid.merge(scene.select_panel.get_global_rect())  # 목록은 건물 창 옆에 붙음: 둘 다 피함
 	var gap: float = 14.0
 	var cx: float = clampf(target.get_center().x - box.x / 2.0, 8.0, view.x - box.x - 8.0)
 	var cy: float = clampf(target.get_center().y - box.y / 2.0, 8.0, view.y - box.y - 8.0)
@@ -281,11 +281,11 @@ func _say_pos(box: Vector2) -> Vector2:
 
 ## 말풍선이 가리면 안 되는 것들의 화면 사각형: 아래 바 · 카드 창 · 급한 일 · 안내 줄 · 자원 바 · 시계 · 할 일 · 영주 탭 · 열린 창
 func _bar_rects() -> Array[Rect2]:
-	var tabs: TerritoryTabs = scene._tabs
-	var hud: TerritoryHud = scene._hud
+	var tabs: TerritoryTabs = scene.tabs
+	var hud: TerritoryHud = scene.hud
 	var out: Array[Rect2] = []
-	for c: Control in [tabs.dock_panel, tabs.build_panel, tabs.road_bar, tabs.urgent, tabs.panel, scene._prompt_panel, scene._unlock_bubble,
-			hud.res_strip, hud.time_panel, hud.popup, scene._todo_panel, scene._lord_menu.card, scene._select_panel, scene._picker, scene._report_panel]:
+	for c: Control in [tabs.dock_panel, tabs.build_panel, tabs.road_bar, tabs.urgent, tabs.panel, scene.prompt_panel, scene.unlock_bubble,
+			hud.res_strip, hud.time_panel, hud.popup, scene.todo_panel, scene.lord_menu.card, scene.select_panel, scene.picker, scene.report_panel]:
 		if c != null and c.is_visible_in_tree():
 			out.append(c.get_global_rect())
 	return out
@@ -346,7 +346,7 @@ func _second_look(id: String) -> bool:
 		"h_decide":  # 1일 떠돌이 카드
 			return find_target("WandererCards") != null
 		"h_builder":
-			return not _carpenter().is_empty() and scene._selected_uid == int(_carpenter().uid)
+			return not _carpenter().is_empty() and scene.selected_uid == int(_carpenter().uid)
 		"h_lumber":  # 한 명 앉힌 뒤: 두 번째 칸
 			return not _first_of("lumber_yard").is_empty() and not _t.book.sent_to(int(_first_of("lumber_yard").uid)).is_empty()
 		"h_canteen":
@@ -379,7 +379,7 @@ func _not_yet(s: Dictionary) -> bool:
 	if after == "" or is_done(String(s.id)):
 		return false
 	var op: OpeningQuest = _gs().run.opening
-	if not op.passed(after) or scene._report_box.visible or is_instance_valid(scene._cutscene) or is_instance_valid(scene._talk) or scene._in_cellar:
+	if not op.passed(after) or scene.report_box.visible or is_instance_valid(scene.cutscene) or is_instance_valid(scene.talk) or scene.in_cellar:
 		return true
 	var cur: Dictionary = op.current(false)
 	return (op.active() and not cur.is_empty() and not bool(cur.night) and int(cur.chapter) > op.chapter_shown) or (op.is_done("p_canteen") and not _t.audit.ledger_told)
@@ -442,9 +442,9 @@ func _hovel_line() -> void:
 		_t.book.set_home(p, int(hut.uid))
 	var home: Dictionary = _t.by_uid(int(p.home)) if int(p.home) != 0 else {}
 	if not home.is_empty() and not home.get("start", false):
-		scene._log("%s 새 움막에 들어갔다." % BattleTypes.josa(String(p.name), "이", "가"))
-	scene._log("[%s] %s" % [String(p.name), HOVEL_LINE])
-	scene._bubbles.append({"pid": int(p.id), "text": HOVEL_LINE, "left": scene.CHATTER_SECONDS})
+		scene.add_event("%s 새 움막에 들어갔다." % BattleTypes.josa(String(p.name), "이", "가"))
+	scene.add_event("[%s] %s" % [String(p.name), HOVEL_LINE])
+	scene.bubbles.append({"pid": int(p.id), "text": HOVEL_LINE, "left": scene.CHATTER_SECONDS})
 
 
 ## 꼭 따라가기 새 단계: 지난 단계에 연 창을 닫고, 세바스 대화창 (say) → 그 단계가 대신하는 처음 안내는 본 것으로
@@ -453,23 +453,23 @@ func _on_new_step(s: Dictionary) -> void:
 	for first_id: String in {"h_decide": ["first_interview"], "h_gate": ["first_wanderers"], "h_builder": ["first_carpenter"], "h_place": ["first_build"], "h_site": ["first_build"], "h_yard": ["first_build"], "h_hut": ["first_build"], "h_lumber": ["first_slot"]}.get(id, []):
 		_gs().guide_mark(first_id)
 	if id not in ["h_decide", "h_place"]:
-		if scene._mode in [scene.Mode.BUILD, scene.Mode.ROAD]:  # 지난 단계의 짓기 · 도로 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
-			scene._set_mode(scene.Mode.SELECT)
-		if id not in ["h_storage", "h_yard", "h_canteen", "h_hut"] and scene._tabs.active == "build":
-			scene._tabs.toggle("")
-		if scene._selection_open():
-			scene._close_selection()
+		if scene.tool_mode in [scene.Mode.BUILD, scene.Mode.ROAD]:  # 지난 단계의 짓기 · 도로 도구를 내려놓음 (새 단계 대화창이 ESC를 먹으니)
+			scene.set_mode(scene.Mode.SELECT)
+		if id not in ["h_storage", "h_yard", "h_canteen", "h_hut"] and scene.tabs.active == "build":
+			scene.tabs.toggle("")
+		if scene.selection_open():
+			scene.close_selection()
 	if id == "h_gate":  # C-076 ④: 갈림길이 화면 밖일 수 있으니 카메라를 종으로 (C-220)
 		scene.focus_bell()
 	elif id == "h_lumber" and not _first_of("lumber_yard").is_empty():  # 면접 뒤: 카메라를 갈림길에서 벌목장으로 되돌림
-		scene._grid.focus_cell(_t.center_of(_first_of("lumber_yard")))
+		scene.grid_view.focus_cell(_t.center_of(_first_of("lumber_yard")))
 	elif id == "h_owner" and not _canteen().is_empty():  # C-153: 공사 중 식당을 눌러 칸을 열므로 식당을 화면 가운데로 (할 일 상자에 가리지 않게)
-		scene._grid.focus_cell(_t.center_of(_canteen()))
+		scene.grid_view.focus_cell(_t.center_of(_canteen()))
 	var watch: Dictionary = _first_new(String({"h_yard_up": "lumber_yard", "h_wood": "lumber_yard", "h_hut_up": "hovel", "h_canteen_up": "canteen"}.get(id, "")))
 	if not watch.is_empty():  # 짓고 일하는 모습을 화면 가운데서 지켜봄 (C-267)
-		scene._grid.focus_cell(_t.center_of(watch))
+		scene.grid_view.focus_cell(_t.center_of(watch))
 	if _oath():
-		scene._set_speed(int(s.get("speed", 1)))
+		scene.set_speed(int(s.get("speed", 1)))
 	var lines: Array[String] = _pending_say.duplicate()
 	_pending_say.clear()
 	lines.append_array(_lines(s.get("say", [])))
@@ -522,7 +522,7 @@ func _layout_shades(on: bool) -> void:
 
 ## 어두운 판이 켜진 단계 (이미 55%) · 칸 목록 · 가운데 창 · 고리가 화면 밖이면 없음
 func _follow_dim(delta: float) -> void:
-	var off: bool = step.is_empty() or _shades[0].visible or _in_picker or scene._report_box.is_visible_in_tree() or not get_viewport_rect().has_point(target.get_center())
+	var off: bool = step.is_empty() or _shades[0].visible or _in_picker or scene.report_box.is_visible_in_tree() or not get_viewport_rect().has_point(target.get_center())
 	_dim.follow(Rect2() if off else target, delta, _gs().guide_busy())
 
 
@@ -619,9 +619,9 @@ func _target_rect(id: String) -> Rect2:
 			return _build_path("house", "hovel")
 		"h_decide":
 			if find_target("WandererCards") != null:  # 1일 떠돌이 3명: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」
-				return _node_rect("WandererBack_*") if find_target("WandererBack_*") != null else _node_rect("WandererGo")
-			var a: Rect2 = _node_rect("GateAccept")
-			var r: Rect2 = _node_rect("GateReject")
+				return node_rect("WandererBack_*") if find_target("WandererBack_*") != null else node_rect("WandererGo")
+			var a: Rect2 = node_rect("GateAccept")
+			var r: Rect2 = node_rect("GateReject")
 			if a.size == Vector2.ZERO:
 				return scene.bell_rect()  # 면접 창이 닫혀 있으면 다시 종 (C-220)
 			return a.merge(r) if r.size != Vector2.ZERO else a
@@ -655,22 +655,22 @@ func _target_rect(id: String) -> Rect2:
 func _seat_path(b: Dictionary, slot_name: String) -> Rect2:
 	if b.is_empty():
 		return Rect2()
-	if scene._picker.visible and scene._picker.uid == int(b.uid) and not scene._picker.is_swap():  # 바꾸기 목록 (C-282)은 빈 칸이 안 채워짐
+	if scene.picker.visible and scene.picker.uid == int(b.uid) and not scene.picker.is_swap():  # 바꾸기 목록 (C-282)은 빈 칸이 안 채워짐
 		_in_picker = true
 		return pick_rows_rect()
-	if scene._selected_uid == int(b.uid):
-		return _node_rect(slot_name)
+	if scene.selected_uid == int(b.uid):
+		return node_rect(slot_name)
 	return building_rect(b)
 
 
 ## 건설 탭 → 칩 → 건물 줄 (고리가 세 번 움직임, C-028 5장). 짓기 도구를 쥐었으면 지도 (자리는 플레이어가)
 func _build_path(chip: String, building: String) -> Rect2:
-	if scene._mode == scene.Mode.BUILD and scene._build_id == building:
+	if scene.tool_mode == scene.Mode.BUILD and scene.building_now == building:
 		return Rect2()
-	var tabs: TerritoryTabs = scene._tabs
+	var tabs: TerritoryTabs = scene.tabs
 	if tabs.active != "build" or tabs.chip != chip:  # 아래 바 칩 버튼이 곧 건설 (C-180)
-		return _node_rect("BuildChip_" + chip)
-	return _node_rect("BuildItem_" + building)
+		return node_rect("BuildChip_" + chip)
+	return node_rect("BuildItem_" + building)
 
 
 ## 건물 짓는 길에 고리 (서장 단계, C-240): 그 건물이 든 칩 → 카드 → 짓기 도구를 쥐면 없음.
@@ -690,7 +690,7 @@ func ring_build(building: String) -> Callable:
 
 
 ## 이름으로 찾은 보이는 UI의 화면 사각형 (지워지는 중인 옛 노드는 건너뜀)
-func _node_rect(node_name: String) -> Rect2:
+func node_rect(node_name: String) -> Rect2:
 	var found: Control = find_target(node_name)
 	return found.get_global_rect() if found != null else Rect2()
 
@@ -705,12 +705,12 @@ func find_target(node_name: String) -> Control:
 
 ## 건물의 화면 사각형
 func building_rect(b: Dictionary) -> Rect2:
-	return _world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
+	return world_rect(Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size))
 
 
 ## 지도 칸 사각형 → 화면 좌표
-func _world_rect(cell: Vector2, size: Vector2) -> Rect2:
-	var grid: Control = scene._grid
+func world_rect(cell: Vector2, size: Vector2) -> Rect2:
+	var grid: GridView = scene.grid_view
 	var a: Vector2 = grid.global_position + grid.cell_to_screen(cell)
 	var b: Vector2 = grid.global_position + grid.cell_to_screen(cell + size)
 	return Rect2(a, b - a)
@@ -732,10 +732,10 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 	return func() -> Rect2:
 		if not is_instance_valid(self):
 			return Rect2()
-		if scene._picker.visible and scene._picker.uid == uid and not scene._picker.is_swap():
+		if scene.picker.visible and scene.picker.uid == uid and not scene.picker.is_swap():
 			return pick_rows_rect()
-		if scene._selected_uid == uid and find_target(slot_name) != null:
-			return _node_rect(slot_name)
+		if scene.selected_uid == uid and find_target(slot_name) != null:
+			return node_rect(slot_name)
 		return ring_building(uid).call()
 
 
@@ -743,13 +743,13 @@ func ring_seat(uid: int, slot_name: String) -> Callable:
 
 ## 영지에서 살피는 처음 안내 (CHECK_SECONDS마다). 창이 떠 있거나 하루가 끝났으면 쉼. 안내를 꺼 둔 동안 일어난 일도 본 것으로 (_gs().first)
 func _check_firsts() -> void:
-	if _t == null or _gs().guide_busy() or is_instance_valid(scene._talk) or is_instance_valid(scene._cutscene) or is_instance_valid(scene._map_scene):
+	if _t == null or _gs().guide_busy() or is_instance_valid(scene.talk) or is_instance_valid(scene.cutscene) or is_instance_valid(scene.map_scene):
 		return
-	if scene._leaving:  # 이미 떠나는 중 (낮에 갈림길 「예」): 「갈림길을 누르십시오」는 안 함
+	if scene.leaving:  # 이미 떠나는 중 (낮에 갈림길 「예」): 「갈림길을 누르십시오」는 안 함
 		return
-	if scene._mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
+	if scene.tool_mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
 		_gs().first("first_road", null, func() -> void: pass)
-	if scene._day_done or scene._ui_blocking():
+	if scene.day_done or scene.ui_blocking():
 		return
 	var sites: Array[Dictionary] = []
 	for b in _t.buildings:
@@ -780,14 +780,16 @@ func _check_firsts() -> void:
 			"input":
 				_first("first_no_input", ring_building(int(b.uid)))
 	if is_done("h_owner") or (is_done("h_hut_up") and _oath()) or not _t.guide_on:
-		if _t.work_status().any(func(w: Dictionary) -> bool: return w.id == "idle"):
+		if WorkReport.work_status(_t).any(func(w: Dictionary) -> bool: return w.id == "idle"):
 			_first("first_idle", "PeopleButton")
 	for res: String in _t.logistics.stock_of:
 		if res not in START_RESOURCES and _t.logistics.stock(res) > 0:
 			_first("first_new_resource", "ResourceBar")
 			break
-	if _t.stage_up_block_reason() == "" and not _t.stage_up_cost().is_empty():
-		_first("first_promote", func() -> Rect2: return _world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3)) if is_instance_valid(self) else Rect2())
+	if _t.day >= TerritoryHud.CALM_FROM_DAY:  # 5일 아침: 재료 칸이 묶이고 건설 띠가 얇아짐
+		_first("first_calm", null)
+	if BuildingLevels.stage_up_block_reason(_t) == "" and not BuildingLevels.stage_up_cost(_t).is_empty():
+		_first("first_promote", func() -> Rect2: return world_rect(_t.castle_center() - Vector2(1.5, 1.5), Vector2(3, 3)) if is_instance_valid(self) else Rect2())
 	if _t.checkups_total > 0:  # 치료소가 처음 사혈한 뒤 (C-069)
 		_first("first_checkup")
 	if _t.kitchen.missed > 0:
@@ -817,14 +819,14 @@ func _first(id: String, ring: Variant = null) -> void:
 	_gs().first(id, ring)
 
 
-## 전역 상태 (GameState 오토로드). 화면 테스트 스크립트가 이 클래스를 먼저 컴파일하므로 이름 대신 노드 경로로
-func _gs() -> Node:
-	return get_node("/root/GameState")
+## 전역 상태
+func _gs() -> GameStore:
+	return GameStore.now
 
 
 ## 칸 「+」 목록의 고를 수 있는 줄 전체를 합친 네모 (C-101, 스크롤 밖으로 나간 부분은 잘라냄). 없으면 목록 창 전체
 func pick_rows_rect() -> Rect2:
-	var rows: Node = scene._picker.find_child("PickerRows", true, false)
+	var rows: Node = scene.picker.find_child("PickerRows", true, false)
 	var out := Rect2()
 	if rows != null:
 		for row: Node in rows.get_children():
@@ -834,4 +836,4 @@ func pick_rows_rect() -> Rect2:
 		var view: Node = rows.get_parent()
 		if out.size != Vector2.ZERO and view is ScrollContainer:
 			out = out.intersection((view as Control).get_global_rect())
-	return out if out.size != Vector2.ZERO else scene._picker.get_global_rect()
+	return out if out.size != Vector2.ZERO else scene.picker.get_global_rect()

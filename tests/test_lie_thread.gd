@@ -15,6 +15,7 @@ func _init() -> void:
 	_run("7일 식탁", _test_table)
 	_run("감찰 뒤 8 ~ 11일", _test_late)
 	_run("믿는 말 · 움막 · 결말", _test_trust)
+	_run("동료 3성 사연은 2막", _test_star)
 	_run("저장 · 옛 저장", _test_save)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -185,6 +186,11 @@ func _test_late() -> void:
 	var n: int = run.territory.book.people.size()
 	LateDays.answer(run, "after", "stay")
 	_check(run.territory.book.people.size() == n + 1, "니코가 남음")
+	run.territory.day = 10
+	_check(LieThread.today(run).get("id", "") == "late:eyes", "10일 낮: 남작이 보낸 의사 (누구나)")
+	var worry: int = run.territory.suspicion
+	LateDays.answer(run, "eyes", "scare")
+	_check(run.territory.suspicion > worry + 10 and String(BaronPlan.finale_battles(run.field_flags)[0]).split("|").size() < String(BaronPlan.finale_battles({})[0]).split("|").size(), "진짜로 짚게 하면 의심이 크게 · 결전 첫 판 적 −1")
 	run.field_flags["prep10:powder"] = true
 	run.territory.day = 11
 	_check(LieThread.today(run).get("id", "") == "late:mule" and LieThread.miss(run).contains("노새"), "11일 낮: 노새 · 안 만나도 지나감")
@@ -209,6 +215,26 @@ func _test_trust() -> void:
 	var other: String = "|".join(EndingText.lines_for("won:east", 12, run))
 	_check(good.contains("모두가 맞다고") and good.contains("붉은 장갑") and other.contains("요정이다") and not other.contains("모두가 맞다고"), "결말 두 장이 판마다 다름")
 	_check(EndingText.done_text("잿불령", 12, 8, 20, "jailed", run).contains("내가 한 말"), "1막 완료 화면에 이 판의 거짓말")
+
+
+func _test_star() -> void:
+	var run: RunState = _story(12)
+	for named: String in ["h_brann", "h_bram", "h_sera", "h_kas", "h_elin"]:
+		var d: RescueData = RescueLog.rescue_data(named)
+		_check(d.join_star == 2, "%s: ★2로 합류" % d.display_name)
+		run.levels[run.add_hunter(d.join_star, d.job, d.display_name, named)] = 8
+		run.stories.wins[named] = 30
+	run.stories.check_open()
+	_check(run.stories.state.is_empty() and run.stories.journal().is_empty() and not run.stories.more_to_tell("h_brann"), "30번을 함께 이겨도 1막에는 사연 · 승급이 없음")
+	run.hunter_list[0].star = 1  # ★1로 합류하던 때의 저장
+	run.stories.state = {"st_brann_1": "ready", "st_sera": "open"}
+	var steel: int = run.territory.amount_of("steel")
+	var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(int(back.hunter_list[0].star) == 2, "옛 ★1 브란은 불러올 때 ★2")
+	var notes: Array[String] = []
+	back.stories.dawn(notes)
+	_check(back.stories.state.is_empty() and back.stories.night_pins().is_empty() and back.territory.amount_of("steel") > steel and notes.is_empty(), "열려 있던 사연은 말없이 접힘 · 낮 준비 값은 돌려줌")
+	_check(str(BaronScenes.supper(run).pages).count("다녀와서 들을게") == 1, "마지막 저녁: 한 사람만 다음 이야기를 꺼내다 맒")
 
 
 func _test_save() -> void:

@@ -59,8 +59,8 @@ func _one(id: String, out: String) -> void:
 	for i in 4:
 		await process_frame
 	var scene: Node = current_scene
-	var logic: DarkBattleLogic = scene._logic
-	var view: Node = scene._stage_view
+	var logic: DarkBattleLogic = scene.battle
+	var view: Node = scene.stage_view
 	var fx: RefCounted = view.fx
 	scene.set_process(false)
 	for i in 20:
@@ -87,7 +87,7 @@ func _one(id: String, out: String) -> void:
 				break
 	who.talent_branch = CASES[id][1]
 	var foes: Array[DarkUnit] = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage())
-	scene._fx.clear()
+	scene.skill_fx.clear()
 	fx.clear()
 	var foe: DarkUnit = foes[0]
 	who.pos = Vector2(300, 260)

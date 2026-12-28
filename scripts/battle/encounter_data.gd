@@ -28,6 +28,8 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var enemy_first: bool = false
 ## 밤 지도 방향 규칙 (C-097): 이긴 전투의 금화 · 피 배율 (동 큰길 금화 ×1.5 · 남 지하 층마다 피 ×1.5)
 @export var gold_mult: float = 1.0
+## 이기면 모두에게 더 주는 경험 (밤 지도의 옆길)
+@export var exp_bonus: int = 0
 @export var blood_mult: float = 1.0
 ## 밤에 버는 영지 피의 비율 · 이 밤에 이미 모은 (비율 전) 피 (C-321). 반올림을 밤 전체로 하려고 전투가 앎
 @export var blood_share: float = 1.0
@@ -58,6 +60,8 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var memory_skill: String = ""
 ## 갈증 게이지 (C-128): 이 밤 지금까지 찬 양 (런이 넣고, 전투가 끝나면 런이 받아 감)
 @export var thirst: float = 0.0
+## 영주 각성 ③: 본모습에 드는 갈증 게이지가 이만큼 (비율) 덜 듦
+@export var thirst_ease: float = 0.0
 ## 전투 앞 연출 (C-167): data/battle/intros/<id>.tres. "" = 없음. 밤 지도가 런에 한 번만 실어 보냄
 @export var intro: String = ""
 ## [자동]을 켤 수 있나 (C-163 익숙해진 땅). 밤 지도가 익숙하지 않은 땅 · 강한 몹 · 결전 · 서장 전투면 false + 툴팁 한 줄.

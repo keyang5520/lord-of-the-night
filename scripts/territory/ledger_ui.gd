@@ -14,7 +14,7 @@ const LEDGER_WIDTH: float = 920.0
 const SAFE_WIDTH: float = 320.0
 const BOX_WIDTH: float = 520.0
 
-var scene: Node
+var scene: TerritoryScene
 var _t: TerritoryLogic
 ## 결산 창의 「하루 시작」 (고르는 버튼 둘일 땐 null → ui_accept가 안 먹음)
 var _go: Button = null
@@ -30,13 +30,13 @@ var _sus_line: String = ""
 var _scale_line: String = ""
 
 
-func _init(p_scene: Node, territory: TerritoryLogic) -> void:
+func _init(p_scene: TerritoryScene, territory: TerritoryLogic) -> void:
 	scene = p_scene
 	_t = territory
 
 
 func _box() -> VBoxContainer:
-	var box: VBoxContainer = scene._report_box
+	var box: VBoxContainer = scene.report_box
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
@@ -68,8 +68,8 @@ func _button(box: Container, id: String, text: String, on_press: Callable) -> Bu
 
 func _said(text: String) -> void:
 	if text != "":
-		scene._log(text)
-		scene._prompt.text = text
+		scene.add_event(text)
+		scene.prompt.text = text
 
 
 # ── 새벽 결산 창 ──────────────────────────────────────
@@ -105,9 +105,9 @@ static func tip_of(list: Array) -> String:
 	return "\n".join(tips) if not tips.is_empty() else "없음"
 
 
-static func _detail(flow: Dictionary, line: String) -> Array:
+static func detail(flow: Dictionary, line: String) -> Array:
 	var list: Array = []
-	var d: Dictionary = flow.detail.get(line, {})
+	var d: Dictionary = (flow.detail as Dictionary).get(line, {})
 	for why: String in d:
 		list.append([why, d[why]])
 	return list
@@ -132,9 +132,9 @@ func set_news(lines: Array[String]) -> void:
 
 ## 매 프레임 (영지 화면): 뒤 배경 어둡게 · 「하루 시작」 뒤 면접 · 알현까지 끝나면 카드에서 고른 곳으로
 func tick() -> void:
-	if _open and not scene._report_box.visible:
+	if _open and not scene.report_box.visible:
 		_close_look()
-	if _goto.is_valid() and not scene._report_box.visible and not scene._modal_up() and not is_instance_valid(scene._talk):
+	if _goto.is_valid() and not scene.report_box.visible and not scene.modal_up() and not is_instance_valid(scene.talk):
 		var go: Callable = _goto
 		_goto = Callable()
 		go.call()
@@ -143,16 +143,16 @@ func tick() -> void:
 ## 결산 창 모양 (넓게 · 안 비치게 · 뒤는 어둡게) ↔ 다른 보고 창 모양
 func _open_look() -> void:
 	_open = true
-	scene._report_panel.add_theme_stylebox_override("panel", CozyTheme.window(6.0))
-	scene._report_box.custom_minimum_size.x = LEDGER_WIDTH
+	scene.report_panel.add_theme_stylebox_override("panel", CozyTheme.window(6.0))
+	scene.report_box.custom_minimum_size.x = LEDGER_WIDTH
 	if _dim == null:
 		_dim = ColorRect.new()
 		_dim.name = "LedgerDim"
 		_dim.color = Color(0.04, 0.03, 0.07, 0.72)
 		_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		scene._report_panel.add_sibling(_dim)
-		scene._report_panel.get_parent().move_child(_dim, scene._report_panel.get_index())
+		scene.report_panel.add_sibling(_dim)
+		scene.report_panel.get_parent().move_child(_dim, scene.report_panel.get_index())
 	_dim.visible = true
 
 
@@ -160,13 +160,13 @@ func _close_look() -> void:
 	_open = false
 	if _dim != null:
 		_dim.visible = false
-	scene._report_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
-	scene._report_box.custom_minimum_size.x = BOX_WIDTH
+	scene.report_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
+	scene.report_box.custom_minimum_size.x = BOX_WIDTH
 
 
 ## 카드의 바로가기 [글, 툴팁, 하루를 시작하고 가나, 할 일]. 없으면 빈 배열
 func _shortcut(a: Dictionary) -> Array:
-	var run: RunState = scene._run
+	var run: RunState = scene.the_run
 	match String(a.go):
 		"deploy":  # 포위된 거점: 출전 위치를 그 자리에서 정함 (창은 그대로)
 			var site: String = String(run.baron_front.siege.get("site", "")) if run != null else ""
@@ -184,25 +184,25 @@ func _shortcut(a: Dictionary) -> Array:
 		"home":
 			return ["집 짓기", "집 짓기 목록으로", true, func() -> void: scene.open_build_chip("house")]
 		"lower":
-			return ["의심 낮추기", "영주 집 서재로 (헌금 · 마녀 재판 …)", true, func() -> void: scene._tabs.open("library")]
+			return ["의심 낮추기", "영주 집 서재로 (헌금 · 마녀 재판 …)", true, func() -> void: scene.tabs.open("library")]
 		"person":
 			for p in _t.book.people:
 				if String(p.name) == String(a.name):
 					var id: int = int(p.id)
-					return ["만나 보기", "%s의 상태창으로" % p.name, true, func() -> void: scene._select_person("p:%d" % id)]
+					return ["만나 보기", "%s의 상태창으로" % p.name, true, func() -> void: scene.select_person("p:%d" % id)]
 		"repair":
 			for b in _t.buildings:
 				if String(b.get("damaged", "")) != "":
 					var uid: int = int(b.uid)
-					return ["고치러 가기", "부서진 건물로", true, func() -> void: scene._focus_building(uid)]
+					return ["고치러 가기", "부서진 건물로", true, func() -> void: scene.focus_building(uid)]
 		"prison", "oath":
 			var view: String = String(a.go)
-			return ["감옥 보기" if view == "prison" else "서약하기", "", true, func() -> void: scene._open_view(view)]
+			return ["감옥 보기" if view == "prison" else "서약하기", "", true, func() -> void: scene.open_view(view)]
 		"companions", "party":
 			var page: String = String(a.go)
 			if page == "companions":  # 큰 창 동료 탭 (C-238)
-				return ["동료 보기", "", true, func() -> void: scene._open_people("hunter")]
-			return ["파티 보기", "", true, func() -> void: scene._lord_menu.open(page)]
+				return ["동료 보기", "", true, func() -> void: scene.open_people("hunter")]
+			return ["파티 보기", "", true, func() -> void: scene.lord_menu.open(page)]
 	return []
 
 
@@ -257,17 +257,17 @@ func _news(box: Container, short: bool, then: Callable) -> void:
 ## 왼쪽: 돈 내역 (줄에 마우스 = 누구 · 얼마)
 func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_label(box, "어제", 17, CozyTheme.INK2)
-	_row(box, "RowTax", "장부소에서 판 돈 (%s)" % _t.wages.rate_names()[_t.wages.rate], int(y.tax), _detail(y, "tax"))
-	_row(box, "RowSale", "상점에 판 돈 (장날 포함)", int(y.sale), _detail(y, "sale"))
+	_row(box, "RowTax", "장부소에서 판 돈 (%s)" % _t.wages.rate_names()[_t.wages.rate], int(y.tax), detail(y, "tax"))
+	_row(box, "RowSale", "상점에 판 돈 (장날 포함)", int(y.sale), detail(y, "sale"))
 	if int(y.contract) > 0:  # 납품 계약 (C-187)
-		_row(box, "RowContract", "상인 계약", int(y.contract), _detail(y, "contract"))
-	_row(box, "RowOther", "의뢰 · 몸값 · 밤 전리품", int(y.other), _detail(y, "other"))
-	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), _detail(y, "spent"))
+		_row(box, "RowContract", "상인 계약", int(y.contract), detail(y, "contract"))
+	_row(box, "RowOther", "의뢰 · 몸값 · 밤 전리품", int(y.other), detail(y, "other"))
+	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), detail(y, "spent"))
 	box.add_child(HSeparator.new())
 	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)
 	_row(box, "RowWages", "영지민 품삯 (%d명)" % int(d.wage_count), -int(d.wages), d.wage_list)
-	_row(box, "RowSups", "관리인 품삯 (%d명)" % d.sup_list.size(), -int(d.sups), d.sup_list)
-	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % d.upkeep_list.size(), -int(d.upkeep), d.upkeep_list)
+	_row(box, "RowSups", "관리인 품삯 (%d명)" % (d.sup_list as Array).size(), -int(d.sups), d.sup_list)
+	_row(box, "RowUpkeep", "큰 건물 유지비 (%d채)" % (d.upkeep_list as Array).size(), -int(d.upkeep), d.upkeep_list)
 	if int(d.empire) > 0:  # C-308
 		_row(box, "RowEmpire", "제국 세금 (%d명)" % _t.book.people.size(), -int(d.empire), [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, d.empire]])
 	if int(d.empire_debt) > 0:
@@ -308,7 +308,7 @@ static func _arrow(change: int) -> String:
 	return "" if change == 0 else "%s%d" % ["▲" if change > 0 else "▼", absi(change)]
 
 
-static func _pad(child: Control, x: int, y: int) -> MarginContainer:
+static func pad(child: Control, x: int, y: int) -> MarginContainer:
 	var m := MarginContainer.new()
 	for side: String in ["left", "right"]:
 		m.add_theme_constant_override("margin_" + side, x)
@@ -356,7 +356,7 @@ func show_ledger(then: Callable) -> void:
 	var body := HBoxContainer.new()
 	body.name = "LedgerPage"
 	body.add_theme_constant_override("separation", 20)
-	box.add_child(_pad(body, 20, 10))
+	box.add_child(pad(body, 20, 10))
 	var left := VBoxContainer.new()
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_theme_constant_override("separation", 8)
@@ -379,7 +379,7 @@ func show_ledger(then: Callable) -> void:
 	var safe: Label = _label(col, "%d → %d" % [_t.gold, _t.gold - out] if not short else "%d · %d 모자람" % [_t.gold, out - _t.gold], 30, CozyTheme.ROSE if short else CozyTheme.INK)
 	safe.name = "LedgerSafe"
 	_row(col, "RowIncome", "어제 번 돈", income, [], true)
-	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), _detail(y, "spent"), true)
+	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), detail(y, "spent"), true)
 	_row(col, "RowOut", "오늘 살림", -out, [], true)
 	if not alerts.is_empty():
 		var more: Button = _button(col, "LedgerDetail", "◂ 챙길 일 보기" if details else "내역 펼치기", func() -> void:
@@ -394,7 +394,7 @@ func show_ledger(then: Callable) -> void:
 	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, CozyTheme.ROSE if _t.food < need else CozyTheme.INK2, "오늘 먹을 양 약 %d" % need)
 	var foot := VBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
-	var under: MarginContainer = _pad(foot, 20, 0)
+	var under: MarginContainer = pad(foot, 20, 0)
 	under.add_theme_constant_override("margin_bottom", 16)
 	box.add_child(under)
 	if _t.shop.market.news() != "":  # 시세가 바뀐 날 · 장날 (C-187)
@@ -448,8 +448,8 @@ func _settle(choice: String, then: Callable) -> void:
 		_said(line)
 	alerts.clear()
 	_close_look()
-	scene._report_box.visible = false
-	scene._refresh()
+	scene.report_box.visible = false
+	scene.refresh()
 	then.call()
 
 
@@ -470,7 +470,7 @@ func show_strike() -> void:
 	var debt: int = w.total_debt()
 	var box: VBoxContainer = _box()
 	_label(box, "낮 사건 · 태업 ✊", 20, FirstDaysUi.PURPLE)
-	_label(box, "%s %s에 모여 섰습니다. (%s)\n%s: 「손은 둘인데 품삯은 이틀째 하나도 없습니다.」" % ["일을 멈춘 영지민이", "광장" if not scene._plaza().is_empty() else "영주 집 앞", " · ".join(names), leader.get("name", "앞장선 사람")], 14)
+	_label(box, "%s %s에 모여 섰습니다. (%s)\n%s: 「손은 둘인데 품삯은 이틀째 하나도 없습니다.」" % ["일을 멈춘 영지민이", "광장" if not scene.plaza_cell().is_empty() else "영주 집 앞", " · ".join(names), leader.get("name", "앞장선 사람")], 14)
 	var pay: Button = _button(box, "StrikePay", "밀린 품삯을 다 준다  (금화 %d · 모인 사람 기분 +%d)" % [debt, _t.rules.strike_pay_mood], _answer.bind("pay"))
 	pay.disabled = _t.gold < debt
 	if pay.disabled:
@@ -482,8 +482,8 @@ func show_strike() -> void:
 
 func _answer(choice: String) -> void:
 	_said(_t.wages.answer_strike(choice))
-	scene._report_box.visible = false
-	scene._refresh()
+	scene.report_box.visible = false
+	scene.refresh()
 
 
 # ── 건물 창: 징세소 세율 · 선술집 구인 공고 ───────────
@@ -501,9 +501,9 @@ func tax_section() -> Control:
 		var per_day: float = w.tax_per_day(key)
 		var chip: Button = _button(row, "Tax_" + key, String(w.rate_names()[key]), func() -> void:
 			w.rate = key
-			scene._refresh())
+			scene.refresh())
 		CozyTheme.style_button(chip, CozyTheme.PEACH, 5.0)
-		chip.disabled = keep == key or scene._day_done
+		chip.disabled = keep == key or scene.day_done
 		chip.tooltip_text = ("일하는 사람 %d명 · 하루 약 +%d" % [_t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size(), roundi(per_day)]) + String({"light": "\n%d일 이어지면 저울 +%d" % [r.tax_light_days, r.tax_light_scale],
 			"heavy": "\n매일 저울 %d · 영지민 모두 기분 %d 「%s」" % [r.tax_heavy_scale, r.tax_heavy_mood, "쓸 것까지 내다 팖"]}.get(key, ""))
 		if keep == key:
@@ -530,14 +530,14 @@ func notice_section() -> Control:
 	pick.select(maxi(ids.find(_notice_skill), 0))
 	pick.item_selected.connect(func(i: int) -> void:
 		_notice_skill = ids[i]
-		scene._refresh())
+		scene.refresh())
 	col.add_child(pick)
 	var why: String = gate.notice_block(_notice_skill)
 	var post: Button = _button(col, "NoticePost", "구인 공고 (금화 %d)" % gate.notice_cost(_notice_skill), func() -> void:
 		_said(gate.post_notice(_notice_skill))
-		scene._refresh())
+		scene.refresh())
 	CozyTheme.style_button(post, CozyTheme.PEACH)
-	post.disabled = why != "" or scene._day_done
+	post.disabled = why != "" or scene.day_done
 	var people: Array[int] = gate.notice_people(gate.notices_today())
 	post.tooltip_text = why if why != "" else "%d시간 안에 갈림길에 지원자 %d~%d명. %d%%는 숙련 지원자 (계약금 %d)" % [r.hire_notice_hours, people[0], people[1], roundi(gate.notice_skilled() * 100), r.skilled_signing_fee]
 	if gate.notice_at >= 0 and gate.notice_day == _t.day:

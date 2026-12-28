@@ -16,7 +16,7 @@ var won_round: bool = false
 
 
 func _start(rng: RandomNumberGenerator) -> void:
-	village.night.site_work._add_loot("gold", -village.night.rules.gamble_bet)
+	village.night.site_work.add_loot("gold", -village.night.rules.gamble_bet)
 	_shuffle(rng)
 
 

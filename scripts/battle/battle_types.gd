@@ -62,12 +62,6 @@ const ELEMENT_IDS: Dictionary = {
 	"none": Element.NONE, "physical": Element.PHYSICAL, "fire": Element.FIRE,
 	"silver": Element.SILVER, "dark": Element.DARK,
 }
-const AI_CONDITION_IDS: Dictionary = {
-	"always": AiCondition.ALWAYS, "ally_hp_below": AiCondition.ALLY_HP_BELOW,
-	"lord_hp_below": AiCondition.LORD_HP_BELOW, "enemy_count_from": AiCondition.ENEMY_COUNT_FROM,
-	"enemy_hp_below": AiCondition.ENEMY_HP_BELOW, "target_has": AiCondition.TARGET_HAS,
-	"enemy_casting": AiCondition.ENEMY_CASTING, "lord_targeted": AiCondition.LORD_TARGETED, "enemy_fleeing": AiCondition.ENEMY_FLEEING,
-}
 const STANCE_NAMES: Dictionary = {
 	Stance.AGGRESSIVE: "공격",
 	Stance.BALANCED: "균형",
@@ -125,3 +119,11 @@ static func fill_name(text: String, word: String) -> String:
 	for pair: Array in [["이랑", "랑"], ["과", "와"], ["은", "는"], ["이", "가"], ["을", "를"]]:
 		text = text.replace("%s" + pair[1] + " ", josa(word, pair[0], pair[1]) + " ")
 	return text.replace("%s", word)
+
+
+const AI_CONDITION_IDS: Dictionary = {
+	"always": AiCondition.ALWAYS, "ally_hp_below": AiCondition.ALLY_HP_BELOW,
+	"lord_hp_below": AiCondition.LORD_HP_BELOW, "enemy_count_from": AiCondition.ENEMY_COUNT_FROM,
+	"enemy_hp_below": AiCondition.ENEMY_HP_BELOW, "target_has": AiCondition.TARGET_HAS,
+	"enemy_casting": AiCondition.ENEMY_CASTING, "lord_targeted": AiCondition.LORD_TARGETED, "enemy_fleeing": AiCondition.ENEMY_FLEEING,
+}

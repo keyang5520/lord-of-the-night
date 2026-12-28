@@ -87,7 +87,7 @@ func _steps() -> void:
 	var run: RunState = _new_run()
 	var bram: String = _join(run, "h_bram")
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
-	_check(ids.size() == 27 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
+	_check(ids.size() == 25 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
 	_check(ids.find("p_smithy") == ids.find("p_edict") + 1 and ids.find("p_field") == ids.find("p_necklace") + 1 and ids.find("p_guild") == ids.find("p_field") + 1, "칙령 → 대장간 → 목걸이 (3일) → 농장 → 길드 (4일)")
 	var saved := OpeningQuest.new(run)
 	saved.load_dict({"done": ids.filter(func(id: String) -> bool: return id != "p_field")})
@@ -131,7 +131,7 @@ func _preset() -> void:
 	run.start()
 	var warn: Array[String] = TestPreset.apply(run, TestPreset.read("res://data/run/test_mid_day6_exclusive.json"))
 	_check(warn.is_empty(), "경고 없음 %s" % [warn])
-	_check(run.gear_rack.exclusive_list().size() == 5 and not run.territory.smithy().is_empty(), "다섯 · 대장간")
+	_check(run.gear_rack.exclusive_list().size() == 5 and not SmithyWork.smithy(run.territory).is_empty(), "다섯 · 대장간")
 	for data in run.gear_rack.exclusive_list():
 		_check(run.gear_rack.craft_exclusive(data), "%s 만듦 %s" % [data.display_name, run.gear_rack.exclusive_block_reason(data)])
 

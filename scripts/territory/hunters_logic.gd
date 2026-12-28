@@ -151,7 +151,7 @@ static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> S
 	b.build_min = float(data.build_seconds)
 	b.work_min = 0.0
 	b.damaged = "broken" if facility else "half"
-	t._open_site(b, need)
+	t.open_site(b, need)
 	return "%s %s: 정비 공사 (재료 %d%%)까지 일이 멈춥니다." % [data.display_name, "부서짐" if facility else "반파", roundi(t.rules.hunters_repair_ratio * 100)]
 
 
@@ -178,7 +178,7 @@ static func _burn(t: TerritoryLogic, b: Dictionary) -> String:
 	b.upgrading = false
 	b.build_min = float(data.build_seconds)
 	b.damaged = "burned"
-	t._open_site(b, half)
+	t.open_site(b, half)
 	return text
 
 

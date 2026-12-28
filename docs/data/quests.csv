@@ -11,7 +11,7 @@ wolf_quiet,늑대만 조용히,kill,resident,wolf|wolf_alpha|sigil_wolf:2,no_hum
 bandit_toll,도적 혼내 주기,kill,wanderer,bandit|bandit_archer|bandit_raider|powder_bandit:3,no_church,baron_back:1,true,8,6,false,큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오.,,,,,,,,,2
 bakery_build,빵집을 지어 주세요,build,resident,bakery:1,,happy:3,false,8,4,false,갓 구운 빵 냄새가 나는 마을에서 살고 싶어요.,,,,,,,,,2
 lodge_level,사냥막 넓히기,build,owner:hunting_lodge,hunting_lodge:2,,mood:5,false,6,6,false,사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요.,,,,,,,,,2
-elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,card:hunt_journal,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.,,,,,,,,,3
+elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,card:blood_cycle,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.,,,,,,,,,3
 rc_debt_archer,빚진 활잡이,recruit,wanderer,,,,false,10,1,false,도적에게 빚이 있어요. 갚아 주시면 활은 영주님 것.,hunter:2:archer,0,fetch:gold:60,h_calm,kill:bandit|bandit_archer|bandit_raider|powder_bandit:3,h_vital,1,"빚은 갚았으니, 이제 화살을 갚을 차례네요.",
 rc_sword,떠돌이 검사,recruit,wanderer,,,,false,10,1,false,주인을 찾는 칼이 하나 있소. 칼 쓰는 주인이면 좋겠는데.,hunter:2:warrior,0,kill:wolf|wolf_alpha|sigil_wolf|bandit|bandit_archer:5,h_sturdy,fight:bandit_raider|bandit_raider@east,h_nimble,1,"그 칼, 다시 보고 싶소. 옆에서.",
 rc_maid,도망친 하녀,recruit,wanderer,,,,false,10,1,false,쫓기고 있어요. 숨겨만 주시면 무엇이든 할게요.,hunter:2:assassin,0,fetch:gold:40,h_quick_heal,fight:road_patrol|crossbowman|road_patrol@east,h_vampiric,2,…아무것도 못 봤어요. 앞으로도요.,

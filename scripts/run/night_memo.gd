@@ -16,7 +16,7 @@ const LIT_KILLS: String = "lit_kills"
 static func add(flags: Dictionary, night_day: int, what: String, n: int = 1) -> void:
 	if n <= 0:
 		return
-	var note: Dictionary = flags.get(KEY, {}).duplicate()  # 밤 지도의 flags는 런의 얕은 사본이라, 안쪽 사전을 같이 고치지 않게
+	var note: Dictionary = (flags.get(KEY, {}) as Dictionary).duplicate()  # 밤 지도의 flags는 런의 얕은 사본이라, 안쪽 사전을 같이 고치지 않게
 	if int(note.get("day", 0)) != night_day:
 		note = {"day": night_day}
 	note[what] = int(note.get(what, 0)) + n

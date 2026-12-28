@@ -11,7 +11,7 @@ need = {
 "starving_ghoul|ghoul": 2
 }
 reward = {
-"card:hunt_journal": 1
+"card:blood_cycle": 1
 }
 suspicion = true
 weight = 4

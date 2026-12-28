@@ -54,6 +54,22 @@ static func refresh() -> void:
 ## 게임이 켜질 때 한 번 (GameState)
 static func apply(tree: SceneTree) -> void:
 	tree.root.theme = theme()
+	tree.node_added.connect(_on_node)
+
+
+## 「글자 크게」: 창 안의 줄 바꿈이 되는 글 (설명 · 문장)도 3 크게. 자리가 정해진 짧은 글 · 버튼은 그대로 (넘침 방지)
+static func _on_node(node: Node) -> void:
+	if node is Label and _setting("big_text"):
+		_grow.call_deferred(node)
+
+
+static func _grow(node: Label) -> void:
+	if not is_instance_valid(node) or node.autowrap_mode == TextServer.AUTOWRAP_OFF or node.has_meta("grown"):
+		return
+	var px: int = node.get_theme_font_size("font_size")
+	if px >= 13 and px <= 18:
+		node.set_meta("grown", true)
+		node.add_theme_font_size_override("font_size", px + 3)
 
 
 ## 대사 · 도움말처럼 읽는 글의 크기: 설정 「글자 크게」면 4 더 큼
@@ -68,7 +84,7 @@ static func contrast() -> bool:
 
 static func _setting(key: String) -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
-	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null  # 이름으로 부르면 화면 없는 테스트에서 컴파일이 안 됨
+	var gs: GameStore = GameStore.now
 	return gs != null and bool(gs.get(key))
 
 

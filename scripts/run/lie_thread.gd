@@ -8,68 +8,20 @@ extends RefCounted
 
 const ALIBIS: PackedStringArray = ["sick", "pray", "sleep"]
 ## 핑계: 고르는 말 · 남이 옮기는 말 (남작이 글자 그대로 되물음) · 세바스의 한마디
-const ALIBI: Dictionary = {
-	"sick": {"pick": "「열이 나서 누워 있었다고 해.」", "said": "열이 나서 누워 있었다", "sebas": "열이라. 손부터 녹이셔야겠습니다. 얼음장이라서요."},
-	"pray": {"pick": "「밤새 기도했다고 해.」", "said": "밤새 기도했다", "sebas": "기도라. 들으시는 쪽이 놀라시겠군요."},
-	"sleep": {"pick": "「일찍 잠들었다고 해.」", "said": "일찍 잠들었다", "sebas": "해 뜰 때부터 세시면, 거짓말도 아니지요."},
-}
+static var ALIBI: Dictionary = GameText.dict("lie_thread", "ALIBI")
+## 「7년 뒤」의 공백 (떠돌며 숨는 법을 배운 시간)을 짐작하게 하는 조각: 7일 식탁 table · 창가 window · 10일 doctor · 12일 supper. [사람, 글, 표정]
+static var ROAD: Dictionary = GameText.dict("lie_thread", "ROAD")
 ## 정해진 사람들의 물음 (차례대로 하나씩). hole = 핑계마다 어긋나 보이는 구석 · answers = 핑계마다 맞는 대답
-const TALKS: Dictionary = {
-	"window": {"todo": "토빈의 식은 죽", "bubble": "영주님, 그 죽 말인데요…",
-		"hole": {
-			"sick": "영주님! 열이 나셨다면서요. 문 앞에 죽을 갖다 놨는데, 아침까지 그대로던데요. 창가엔 서 계시던데.",
-			"pray": "영주님! 밤새 기도하셨다면서요. 방해될까 봐 문 앞에 죽만 놓고 갔는데, 아침까지 그대로던데요. 방에 촛불도 없고.",
-			"sleep": "영주님! 일찍 주무셨다면서요. 깨시면 드시라고 문 앞에 죽을 놨는데, 아침까지 그대로던데요. 창가엔 서 계시던데."},
-		"answers": {"sick": "「열에 들떠서… 창문을 열고 있었어. 죽은 못 봤고.」", "pray": "「기도할 땐 불을 끄고 창가에 서. 배고픔도 바치는 거야.」", "sleep": "「내가 자다가 걷는 버릇이 있어. 죽은 못 봤네.」"},
-		"fine": "아… 그러셨구나. 오늘은 더 묽게 끓일게요! 마을에도 그렇게 말해 둘게요. 제가 말은 잘 옮기거든요.",
-		"slip": "어…? 세바스 님은 어젯밤 「%s」고 하시던데. 제가 잘못 들었나 봐요. 제가… 말은 잘 옮기는데."},
-	"wine": {"todo": "잔을 핥아 본 사람", "bubble": "쇠 맛이 났는데…",
-		"hole": {"": "설거지하다가 영주님 잔을 핥아 봤어요. 아니, 닦다가요. 닦다가 혀가. …쇠 맛이 나던데요."},
-		"answers": {"sick": "「약이야. 쇳가루를 타서 먹으면 열이 내린대.」", "pray": "「제단에 올렸던 포도주야. 오래 두면 그래.」", "sleep": "「잠 오라고 마시는 술이야. 아주 비싸.」"},
-		"fine": "어쩐지! 핥고 나서 힘이 펄펄 나더라고요. 어제 접시를 세 번씩 닦았어요. …한 번 더 핥으면 안 되겠지요?",
-		"slip": "어… 첫날 밤엔 「%s」고 하셨다면서요. 그거랑은 상관없는 잔인가요? 아니, 아니에요. 접시나 닦을게요."},
-	"mirror": {"todo": "거울을 찾는 사람", "bubble": "못 자국만 열두 개야…",
-		"hole": {"": "집 안을 쓸다가 봤는데요. 거울이 하나도 없어요. 하나도요. 벽에 못 자국만 열두 개예요."},
-		"answers": {"sick": "「앓는 얼굴은 안 보기로 했어. 다 나으면 걸게.」", "pray": "「기도하는 집이잖아. 거울은 사치야.」", "sleep": "「자다 깨서 눈이 마주치면 무섭잖아. 그래서 떼었어.」"},
-		"fine": "아, 저희 할머니도 그러셨어요. 못 자국은 제가 메워 놓을게요. 열두 개 다요.",
-		"slip": "그런가요…? 첫날 밤 「%s」는 얘기랑은 어째 다른 분 같아서요. 제가 사람을 잘 못 알아봐요."},
-}
+static var TALKS: Dictionary = GameText.dict("lie_thread", "TALKS")
 const TRUST_MAX: int = 3
 ## 움막 창에서 뒷문이 보일 때 (2일): 첫마디가 하나 더. 어긋나면 의심이 더 큼
 const BACK_DOOR: String = "아, 그리고요. 저희 움막 창에서 영주 집 뒷문이 바로 보이더라고요. 새벽에 문이 열리던데… 맨발이셨어요."
 ## 정해진 날의 차례
 const TALK_ORDER: PackedStringArray = ["window", "wine", "mirror"]
 ## 어젯밤 나쁜 짓의 반응: 사람의 말 → 웃어넘김 (soft) · 겁을 줌 (hard, 저울 −)
-const REACTS: Dictionary = {
-	"witness": [
-		{"todo": "떨면서 온 손님 이야기", "bubble": "손만 나왔대, 손만…", "say": "큰길에서 온 사람이 우물가에서 떨고 있어요. 어젯밤 그늘에서 손이 나와서 옆 사람을 데려갔대요. 손만요.",
-			"soft": "「손만? 나머지는 많이 부끄러웠나 보네.」", "soft_end": "우물가에서 웃음이 터집니다. 떨던 사람만 웃지 않습니다.",
-			"hard": "「세바스, 그 손님께 차를 한 잔 대접해.」", "hard_end": "차는 식을 때까지 식탁에 있었습니다. 손님은 그 전에 떠났다고 합니다. 짐은 두고."},
-		{"todo": "발이 떠오른 이야기", "bubble": "사람이 위로 떨어졌대…", "say": "어젯밤 도망쳐 온 사람이 그래요. 동료가 떨어졌대요. 위로요. 사람이 위로도 떨어지나요, 영주님?",
-			"soft": "「술은 뭐든 거꾸로 보이게 해. 나도 콜록, 한 모금에 천장을 걸었어.」", "soft_end": "모두 고개를 끄덕입니다. 천장 이야기는 농담인 줄 압니다.",
-			"hard": "「그 말, 한 번 더 하면 직접 확인하게 될 거야.」", "hard_end": "그 뒤로 우물가에서는 날씨 이야기만 합니다."},
-		{"todo": "문을 두 번 잠그는 사람", "bubble": "두 번 잠갔는지 봐야지.", "say": "어젯밤 숲에서 살아 온 사람이 마을 문을 두 번 잠그고 있어요. 뭐가 따라왔냐고 물었더니, 따라온 게 아니라 여기 산대요.",
-			"soft": "「그럼 문은 안에서 잠가야겠네. 나도 무서우니까.」", "soft_end": "그 사람이 미라벨의 방문까지 두 번 잠가 줍니다. 고맙다고 해야 했습니다.",
-			"hard": "「열쇠는 세바스가 갖고 있을 거야. 전부.」", "hard_end": "그날 밤, 마을에서 문을 잠그는 소리가 하나도 나지 않습니다."},
-	],
-	"drank": [
-		{"todo": "주인 없는 주전자", "bubble": "물이 아직 따뜻했는데.", "say": "숲길 모닥불에 주전자만 남아 있었어요. 물이 아직 따뜻하던데. 주인이 급한 일이 있었나 봐요.",
-			"soft": "「찾으러 올지도 모르니까, 선반에 올려 둬.」", "soft_end": "주전자는 부엌 선반에 올라갔습니다. 매일 누군가 닦아 둡니다. 아무도 찾으러 오지 않습니다.",
-			"hard": "「주인 없는 물건이야. 묻어.」", "hard_end": "주전자를 묻은 자리에, 누가 꽃을 꽂아 두었습니다."},
-		{"todo": "신발 한 켤레", "bubble": "신발만 있더라고…", "say": "길가에 신발 한 켤레가 가지런히 놓여 있었어요. 영주님, 숲에서 신발을 벗을 일이 뭐가 있을까요?",
-			"soft": "「발이 아팠나 보지. 맞는 사람 있으면 신어.」", "soft_end": "신발은 누구 발에도 맞지 않습니다. 다들 신어 보지도 않고 그렇게 말합니다.",
-			"hard": "「그런 걸 세고 다닐 시간에 나무를 세.」", "hard_end": "그날 벤 나무는 여느 날보다 많습니다. 아무도 숲 쪽을 보지 않았습니다."},
-	],
-}
+static var REACTS: Dictionary = GameText.dict("lie_thread", "REACTS")
 ## 불빛 속에서 여러 번 낚아챈 밤 (목격자는 놓치지 않음): 멀리서 본 빛 이야기
-const LIT: Array[Dictionary] = [
-	{"todo": "횃불을 세던 사람", "bubble": "하나씩 꺼지더라니까…", "say": "잠이 안 와서 숲 쪽 횃불을 셌거든요. 하나씩 꺼지더라고요. 바람도 없었는데. 꺼지기 전마다 그림자가 하나 더 있었고요.",
-		"soft": "「나도 잠이 안 올 땐 세. 양으로 세 봐, 안 꺼지니까.」", "soft_end": "그날 밤부터 그 사람은 양을 셉니다. 가끔 한 마리가 모자란다고 합니다.",
-		"hard": "「그림자를 세는 사람은, 그림자도 그 사람을 세.」", "hard_end": "그 집 창문에 판자가 붙었습니다. 안에서 못질한 것입니다."},
-	{"todo": "지붕만 한 손 이야기", "bubble": "손이 지붕만 했어.", "say": "어젯밤 언덕에 불빛이 번쩍하더니, 구름에 손 그림자가 비쳤어요. 지붕만 했어요. 손톱도 있었고요.",
-		"soft": "「세바스가 새 그림자놀이를 배웠거든. 토끼는 아직 연습 중이야.」", "soft_end": "저녁에 아이들이 세바스를 찾아옵니다. 세바스는 토끼를 만듭니다. 아주 무서운 토끼입니다.",
-		"hard": "「그래서, 그 손이 너를 가리켰어?」", "hard_end": "그 사람은 해가 질 때마다 두 손을 주머니에 넣습니다."},
-]
+static var LIT: Array[Dictionary] = GameText.rows("lie_thread", "LIT")
 ## 정해진 물음의 날에도 어젯밤이 묻어남: 첫마디 앞에 붙는 말 (놓친 목격자 · 불빛)
 const LEAD: Dictionary = {
 	"witness": "그보다 영주님, 새벽에 웬 사람이 신발도 없이 뛰어왔어요. 숲에 손이 있대요. 빵을 줬더니 울더라고요.",
@@ -347,6 +299,11 @@ static func sees_back_door(run: RunState) -> bool:
 	return false
 
 
+## 칙령 「연습한 기침」: 핑계가 통할 때 의심이 더 내려가는 만큼
+static func cough(run: RunState) -> int:
+	return roundi(run.spoils.edict_value("practiced_cough"))
+
+
 static func _sus(run: RunState, amount: int, why: String) -> int:
 	var before: int = run.territory.suspicion
 	run.territory.secret.add(amount, why)
@@ -354,7 +311,7 @@ static func _sus(run: RunState, amount: int, why: String) -> int:
 
 
 static func _note(run: RunState, line: String) -> String:
-	run.territory._day_report.append(line)
+	run.territory.day_report.append(line)
 	return line
 
 
@@ -367,7 +324,9 @@ static func answer_talk(run: RunState, id: String, pick: String) -> Dictionary:
 	run.field_flags["lie:said:" + id] = pick
 	_close(run)
 	if ok:
-		var down: int = _sus(run, -r.lie_match_cut, "말이 맞음")
+		if (TALKS[id] as Dictionary).has("trap"):  # 말은 지켰지만 그 말 때문에 손거울이 나옴
+			return {"ok": true, "line": _note(run, "%s: 첫날 한 말은 지켰지만, 손거울에 아무도 비치지 않았습니다. (%s · 의심 %+d)" % [TALKS[id].todo, trust_text(run), _sus(run, r.lie_trap_suspicion, "손거울")])}
+		var down: int = _sus(run, -r.lie_match_cut - cough(run), "말이 맞음")
 		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다. (%s%s)" % [TALKS[id].todo, trust_text(run), " · 의심 %+d" % down if down != 0 else ""])}
 	var worse: int = r.lie_door_suspicion if id == "window" and sees_back_door(run) else 0
 	if not run.field_flags.has("alibi_slip"):
@@ -400,8 +359,9 @@ static func answer_react(run: RunState, id: String, hard: bool) -> String:
 	run.field_flags["lie:end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
 	if hard:
 		t.add_scale(-t.rules.lie_hard_scale, "입을 다물게 함")
-		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut, "겁을 줌"), t.rules.lie_hard_scale])
-	return _note(run, "%s: 웃어넘겼습니다. (의심 %+d)" % [row.todo, _sus(run, -t.rules.lie_react_cut, "웃어넘김")])
+		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut - cough(run), "겁을 줌"), t.rules.lie_hard_scale])
+	t.add_scale(t.rules.lie_soft_scale, "웃어넘김")
+	return _note(run, "%s: 웃어넘겼습니다. (의심 %+d · 저울 +%d)" % [row.todo, _sus(run, -t.rules.lie_react_cut - cough(run), "웃어넘김"), t.rules.lie_soft_scale])
 
 
 ## 요나스의 가족 · 요나스에게. 마셨으면 lied · truth · sent, 살렸으면 dream · known. 결과 문장
@@ -441,7 +401,7 @@ static func _join(t: TerritoryLogic, names: Array, memory: String, mood: int) ->
 			t.book.add_memory_text(p, "jonas", memory, mood, 9)
 		for q: Dictionary in made:
 			if q != p:
-				p.family.append(int(q.id))
+				(p.family as Array).append(int(q.id))
 	if names.size() == 1 and not made.is_empty():
 		t.book.add_log(made[0], "저녁밥을 두 그릇 펐다. 한 그릇은 덮어 두었다.")
 
@@ -513,5 +473,5 @@ static func answer_table(run: RunState, pick: String) -> Dictionary:
 	if not ok:
 		moved = _sus(run, run.territory.rules.lie_table_suspicion, "식탁에서 말을 바꿈")
 	elif vouch:
-		moved = _sus(run, -run.territory.rules.lie_match_cut, "마을이 거듦")
+		moved = _sus(run, -run.territory.rules.lie_match_cut - cough(run), "마을이 거듦")
 	return {"ok": ok, "vouch": vouch, "suspicion": moved}

@@ -96,8 +96,8 @@ func _run() -> void:
 		for e: Dictionary in list:
 			run.territory.guide_done.append(String(e.id))
 	run.territory.guide_on = true
-	day._report_box.visible = false
-	day._refresh()
+	day.report_box.visible = false
+	day.refresh()
 	_check(_left_text("MainLeft_0") == "남은 일 · 브란 구하기 | 서쪽" and _left_text("MainLeft_1").begins_with("남은 일 3개"), "남은 일 두 줄 (%s / %s)" % [_left_text("MainLeft_0"), _left_text("MainLeft_1")])
 	var banner: bool = await _until(func() -> bool:
 		return _find("ChapterBanner") != null, 4.0)
@@ -113,7 +113,7 @@ func _run() -> void:
 	run.territory.day = 5
 	run.territory.audit.studied.assign(AuditLogic.STUDY_ORDER)
 	run.field_flags.erase("vanguard")
-	day._refresh()
+	day.refresh()
 	_check(_left_text("MainQuest").begins_with("감찰 준비 | ✔") and _find("MainTonight") != null and (_find("MainTonight") as Label).text == "오늘 밤: 종지기 대장", "감찰 준비 · 오늘 밤 검문소 대장")
 	await _snap("5_day5")
 	day.queue_free()

@@ -39,7 +39,7 @@ func _foes(logic: DarkBattleLogic) -> Array:
 func _kill_all(logic: DarkBattleLogic) -> void:
 	for foe: DarkUnit in _foes(logic):
 		foe.hp = 0
-		logic._knock_out(foe)
+		logic.knock_out(foe)
 
 
 ## 배우는 멈춤까지: 대사는 넘기고, kill이면 약속 전의 적을 바로 치움
@@ -150,7 +150,7 @@ func _flare() -> void:
 			break
 	var tracker: DarkUnit = run.find("empire_scout")
 	_check(tracker != null and absf(logic.time - 8.0) < 0.5, "8초에 추적자")
-	logic._damage(tracker, 9999, null, {})
+	logic.damage(tracker, 9999, null, {})
 	_check(tracker.hp > 0, "약속 전에는 안 쓰러짐")
 	logic._tracker_throw(Vector2(400, 200))
 	logic.flare_cd = 0.0
@@ -162,7 +162,7 @@ func _flare() -> void:
 			logic.step()
 		else:
 			run.go_on()
-	logic._damage(tracker, 9999, null, {})
+	logic.damage(tracker, 9999, null, {})
 	_check(tracker.hp <= 0, "약속 뒤에는 쓰러짐")
 
 

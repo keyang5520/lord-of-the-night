@@ -74,7 +74,7 @@ func _next_dawn(run: RunState, night: NightMapLogic) -> Array:
 	run.night_done = false
 	run.night_index += 1
 	run.injured.clear()
-	run._carry_injuries()
+	run.carry_injuries()
 	return notes
 
 
@@ -119,7 +119,7 @@ func _win() -> void:
 	for id: String in ["dh_step", "dh_smoke", "dh_nail", "dh_fang", "dh_mist", "dh_mark"]:
 		if ResourceLoader.exists("res://data/skills/%s.tres" % id) and full.training.lord_equipped().size() < 4:
 			(full.training.cards.get_or_add("lord", []) as Array).append(id)
-			full.training._auto_equip("lord", id)
+			full.training.auto_equip("lord", id)
 	_check(full.training.lord_equipped().size() == 4, "네 칸이 참 %s" % [full.training.lord_equipped()])
 	var night2: NightMapLogic = _night(full)
 	full.rescue_log.win_oath_rescue("h_sera")
@@ -276,7 +276,7 @@ func _late() -> void:
 	var night4: NightMapLogic = _night(flag)
 	_check(night4.baron_site() == "e_t4" and String(night4.pin_at("e_t4").get("kind", "")) == "baron" and not _here(night4).has("h_kas") and not flag.rescue_log.rescue_days.has("h_kas"), "깃발이 동 4칸이면 깃발 전투가 남고 카스 핀은 안 섬")
 	var notes: Array = []
-	flag.rescue_log._rescue_rumors(9, notes)
+	flag.rescue_log.rescue_rumors(9, notes)
 	_check(notes.size() == 1 and String(notes[0]).contains("깃발부터 치워야 카스에게"), "그 새벽 소식 = 까닭")
 	flag.baron_front.baron_flag["k"] = 3
 	_check(_here(_night(flag)) == ["h_kas"], "깃발이 옮겨 가면 다시 나옴")

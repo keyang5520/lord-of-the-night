@@ -77,24 +77,24 @@ func _frames(count: int) -> void:
 ## 로직만 빨리 돌림: 멈추는 줄이 오거나 다 돌 때까지
 func _play(scene: Control, steps: int) -> void:
 	for i in steps:
-		if not scene.rescue.runner.held.is_empty() or scene._logic.is_over():
+		if not scene.rescue.runner.held.is_empty() or scene.battle.is_over():
 			break
-		scene._logic.step()
+		scene.battle.step()
 	await _frames(3)
 
 
 func _foes(scene: Control) -> Array:
-	return scene._logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == E and u.on_stage())
+	return scene.battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == E and u.on_stage())
 
 
 func _kill(scene: Control) -> void:
 	for foe: DarkUnit in _foes(scene):
 		foe.hp = 0
-		scene._logic._knock_out(foe)
+		scene.battle.knock_out(foe)
 
 
 func _screen(scene: Control, at: Vector2) -> Vector2:
-	return scene._stage_view.global_position + scene._stage_view.to_view(at)
+	return scene.stage_view.global_position + scene.stage_view.to_view(at)
 
 
 func _run() -> void:
@@ -110,16 +110,16 @@ func _run() -> void:
 	var scene: Control = current_scene
 	var rescue: Control = scene.rescue
 	_check(rescue != null and rescue.waiting() and scene.time_scale() == 0.0, "대사로 시작, 시간이 멈춤")
-	_check(scene._skill_buttons.size() == 5 and not scene._skills_box.visible, "스킬 칸은 아직 안 보임")
-	_check(scene._ally_cards.keys().filter(func(u: DarkUnit) -> bool: return scene._ally_cards[u].visible).is_empty(), "동료 카드는 아직 없음")
+	_check(scene.skill_buttons.size() == 5 and not scene._skills_box.visible, "스킬 칸은 아직 안 보임")
+	_check(scene.ally_cards.keys().filter(func(u: DarkUnit) -> bool: return scene.ally_cards[u].visible).is_empty(), "동료 카드는 아직 없음")
 	await _key(KEY_1)
-	_check(scene._aim == null and rescue.runner.held.who == "브란", "대사 동안은 스킬 키가 안 먹음")
+	_check(scene.aim == null and rescue.runner.held.who == "브란", "대사 동안은 스킬 키가 안 먹음")
 	rescue._shown = 999.0
 	await _snap("1_talk")
 	await _click(Vector2(576, 300))
 	_check(rescue.runner.held.get("who", "") == "미라벨", "클릭하면 다음 대사")
 	await _key(KEY_SPACE)
-	_check(not scene._paused, "Space는 일시정지가 아니라 대사를 넘김")
+	_check(not scene.paused, "Space는 일시정지가 아니라 대사를 넘김")
 	await _key(KEY_SPACE)
 	_check(rescue.runner.held.is_empty() and scene.time_scale() == 1.0, "대사가 끝나면 싸움 시작")
 
@@ -131,7 +131,7 @@ func _run() -> void:
 	_kill(scene)
 	await _play(scene, 12)
 	_check(rescue._talking() and rescue.runner.freed.has("브란"), "셋을 잡으면 브란이 내려와 말함")
-	_check(scene._ally_cards.keys().all(func(u: DarkUnit) -> bool: return scene._ally_cards[u].visible), "브란 카드가 나타남")
+	_check(scene.ally_cards.keys().all(func(u: DarkUnit) -> bool: return scene.ally_cards[u].visible), "브란 카드가 나타남")
 	rescue._shown = 999.0
 	await _snap("3_freed")
 	await _frames(40)
@@ -149,7 +149,7 @@ func _run() -> void:
 	rescue._oath.advance()
 	await _frames(3)
 	_check(rescue._oath == null and rescue.runner.held.is_empty(), "서약이 끝나면 싸움으로")
-	_check(scene._skill_buttons[0].visible and scene._logic.lord_skills[0].id == "dh_bless", "첫 칸에 피의 가호")
+	_check(scene.skill_buttons[0].visible and scene.battle.lord_skills[0].id == "dh_bless", "첫 칸에 피의 가호")
 	await _snap("7_mother")
 
 	print("[피의 가호]")
@@ -178,11 +178,11 @@ func _run() -> void:
 
 	print("[끝]")
 	for i in 400:
-		if scene._over or (rescue._talking() and String(rescue.runner.held.text).contains("늑대 머리")):
+		if scene.over or (rescue._talking() and String(rescue.runner.held.text).contains("늑대 머리")):
 			break
 		if rescue._talking():
 			rescue.runner.go_on()
-		scene._logic.step()
+		scene.battle.step()
 		_kill(scene)
 	await _frames(3)
 	_check(rescue._talking() and rescue.runner.held.text.contains("늑대 머리"), "끝 대사: 늑대 머리 낙인")
@@ -190,7 +190,7 @@ func _run() -> void:
 	await _snap("11_end_talk")
 	await _click(rescue._skip.get_global_rect().get_center())
 	await _frames(30)
-	_check(scene._over and scene._logic.get_result() == BattleOutcome.Result.VICTORY, "건너뛰면 결과 창")
+	_check(scene.over and scene.battle.get_result() == BattleOutcome.Result.VICTORY, "건너뛰면 결과 창")
 	await _snap("12_result")
 	await _click((root.find_child("ResultOk", true, false) as Button).get_global_rect().get_center())
 	await _frames(6)
@@ -202,7 +202,7 @@ func _run() -> void:
 	scene = current_scene
 	scene._ai_finish()
 	await _frames(5)
-	_check(scene._over and scene.rescue._oath == null and scene._skill_buttons[0].visible, "대사 중에 눌러도 끝까지 계산됨")
+	_check(scene.over and scene.rescue._oath == null and scene.skill_buttons[0].visible, "대사 중에 눌러도 끝까지 계산됨")
 	print("")
 	print("실패 %d" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)

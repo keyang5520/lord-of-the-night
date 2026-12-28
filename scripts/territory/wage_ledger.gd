@@ -72,10 +72,10 @@ func note(delta: int) -> void:
 	if delta == 0 or line == "wage":
 		return
 	today[line] = int(today[line]) + (-delta if line == "spent" else delta)
-	if not today.detail.has(line):
+	if not (today.detail as Dictionary).has(line):
 		today.detail[line] = {}
 	var key: String = why if why != "" else "그 밖에"
-	today.detail[line][key] = int(today.detail[line].get(key, 0)) + absi(delta)
+	today.detail[line][key] = int((today.detail[line] as Dictionary).get(key, 0)) + absi(delta)
 
 
 ## 장부를 비움 (새 게임 · 테스트 영지를 채운 뒤)
@@ -298,32 +298,32 @@ func dues(on_day: int = -1) -> Dictionary:
 		d.wages += pay
 		d.wage_count += 1
 		if bool(p.get("paid", false)):
-			d.wage_list.append([String(p.name), pay])
+			(d.wage_list as Array).append([String(p.name), pay])
 		else:
 			common[0] += 1
 			common[1] += pay
 	if common[0] > 0:
-		d.wage_list.append(["보통 영지민 %d명" % common[0], common[1]])
+		(d.wage_list as Array).append(["보통 영지민 %d명" % common[0], common[1]])
 	for p in debtors():
 		d.debt += int(p.debt)
-		d.debt_list.append([String(p.name), int(p.debt)])
+		(d.debt_list as Array).append([String(p.name), int(p.debt)])
 	for id in paid_sups():
 		var n: int = _due(_sup_wage(id))
 		d.sups += n
-		d.sup_list.append(["%s ★%d" % [t.companion_name(id), int(t.companions[id].get("star", 1))], n])
+		(d.sup_list as Array).append(["%s ★%d" % [Foremen.companion_name(t, id), int((t.companions[id] as Dictionary).get("star", 1))], n])
 		if sup_debt.has(id):
 			d.debt += int(sup_debt[id].n)
-			d.debt_list.append([t.companion_name(id), int(sup_debt[id].n)])
+			(d.debt_list as Array).append([Foremen.companion_name(t, id), int(sup_debt[id].n)])
 	for b in t.buildings:
 		if upkeep_of(b) > 0:
 			d.upkeep += upkeep_of(b)
-			d.upkeep_list.append([t.home_name(b), upkeep_of(b)])
+			(d.upkeep_list as Array).append([t.home_name(b), upkeep_of(b)])
 	d.total = d.wages + d.sups + d.upkeep + d.debt + d.empire + d.empire_debt
 	return d
 
 
 func _sup_wage(id: String) -> int:
-	return int(_terr().companions[id].get("star", 1)) * _terr().rules.wage_supervisor_per_star
+	return int((_terr().companions[id] as Dictionary).get("star", 1)) * _terr().rules.wage_supervisor_per_star
 
 
 ## 웃돈: 오늘 급료 (유지비 · 빚 빼고)에 더 얹을 금화

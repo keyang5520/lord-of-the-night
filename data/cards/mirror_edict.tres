@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_716na")
 id = "mirror_edict"
-display_name = "거울 칙령"
+display_name = "비치지 않는 거울"
 grade = 4
-tags = PackedStringArray("dominion")
-special = 3
-effect_text = "전투 칸: 바로 왼쪽 전투 칸을 복사 (태그도). 영지 칸: 바로 왼쪽 영지 칸을 복사 (태그도)"
+tags = PackedStringArray("shadow")
+special = 2
+effect_text = "바로 앞 칸의 칙령을 한 번 더 건다 (태그도). 첫 칸에서는 쉰다"

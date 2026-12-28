@@ -401,7 +401,7 @@ func _nights() -> void:
 			else:
 				run.blood = 30
 			run.carry_pick = 5
-			run._take_carry()
+			run.take_carry()
 			var night: NightMapLogic = run.make_night_map()
 			night.rng.seed = seed_value * 17 + day
 			night.no_fog = true
@@ -417,7 +417,7 @@ func _nights() -> void:
 				if night.returned or night.is_dawn():
 					break
 				night.site = String(entry[1])
-				night._spend(30)
+				night.spend(30)
 				asks.clear()
 				night.site_work.act("fight")
 				if asks.is_empty():
@@ -485,7 +485,7 @@ func _defense() -> void:
 				(run.defense.hunters["prep"] as Dictionary)["trap"] = true
 			if int((row[3] as Dictionary).get("gate", 0)) > 0:
 				(run.defense.hunters["prep"] as Dictionary)["gate"] = 1
-				run.defense.hunters["waves"] = HuntersLogic.waves(run._territory_rules(), run.territory.stage, 1, run.defense.hunters["prep"])
+				run.defense.hunters["waves"] = HuntersLogic.waves(run.territory_rules(), run.territory.stage, 1, run.defense.hunters["prep"])
 			if String(row[1]) != "":
 				run.defense.counter = {"realm": String(row[1])}
 				run.defense.hunters["counter"] = String(row[1])

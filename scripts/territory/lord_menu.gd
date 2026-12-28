@@ -19,7 +19,7 @@ const ITEMS: Array[Array] = [
 ]
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
 
-var scene: Node
+var scene: TerritoryScene
 ## 영주 동그라미 (이름 LordButton, 안내 고리 대상) · 작은 동그라미 id → Button (이름 LordItem_<id>)
 var lord_button: Button
 ## 영주 레벨 패 (이름 LordLevel, C-144): 누르면 상태창
@@ -41,14 +41,14 @@ var _close_button: Button
 var _scroll: ScrollContainer
 var _content: VBoxContainer
 ## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
-var _edict_state: Dictionary = {}
+var edict_state: Dictionary = {}
 ## 동료 카드 창에서 보는 탭 (C-275): "hunter" 동료 · "sup" 관리인. 열 때마다 동료부터
 var _comp_tab: String = "hunter"
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
 
 
-func _init(p_scene: Node) -> void:
+func _init(p_scene: TerritoryScene) -> void:
 	scene = p_scene
 	name = "LordMenu"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -114,7 +114,7 @@ func _init(p_scene: Node) -> void:
 func _ready() -> void:
 	_place_bar()
 	get_viewport().size_changed.connect(_place_bar)
-	(func() -> void: level_badge.show_run(scene._run)).call_deferred()  # 붙은 뒤 한 번 (오른 경험치는 차오름)
+	(func() -> void: level_badge.show_run(scene.the_run)).call_deferred()  # 붙은 뒤 한 번 (오른 경험치는 차오름)
 
 
 func _place_bar() -> void:
@@ -150,10 +150,10 @@ func toggle() -> void:
 
 
 func expand() -> void:
-	if scene._tabs != null and scene._tabs.active == "library":  # 왼쪽 서재 창과 자리가 겹침 → 서재를 접음
-		scene._tabs.toggle("")
-	if scene._hud.log_visible():  # 왼쪽 아래 사건 기록과도 (C-219)
-		scene._hud.close_popup()
+	if scene.tabs != null and scene.tabs.active == "library":  # 왼쪽 서재 창과 자리가 겹침 → 서재를 접음
+		scene.tabs.toggle("")
+	if scene.hud.log_visible():  # 왼쪽 아래 사건 기록과도 (C-219)
+		scene.hud.close_popup()
 	refresh()
 	_items_box.visible = true
 	lord_button.set_pressed_no_signal(true)
@@ -178,7 +178,7 @@ func close() -> void:
 	window.visible = false
 	status.visible = false
 	current = ""
-	_edict_state.clear()
+	edict_state.clear()
 	lord_button.set_pressed_no_signal(false)
 	_place_bar.call_deferred()
 
@@ -198,8 +198,8 @@ func open(id: String) -> void:
 		expand()
 	current = id
 	_comp_tab = "hunter"
-	_edict_state.clear()
-	scene._run.see_menu(id)
+	edict_state.clear()
+	scene.the_run.see_menu(id)
 	if id == "status":
 		window.visible = false
 		show_status("lord")
@@ -230,16 +230,16 @@ func show_status(unit_id: String, slot: String = "", pick_uid: int = 0, from_car
 
 ## 사람 큰 창 (C-238)이 열려 있으면 닫음: 영주 메뉴 창과 겹치지 않게
 func _close_people() -> void:
-	if scene._side_view == "residents":
-		scene._close_selection()
+	if scene.side_view == "residents":
+		scene.close_selection()
 
 
 ## 할 일 줄에서 바로 장비 칸으로 (C-235): 상태창 + 그 칸 격자, uid가 있으면 그 장비를 고른 채
 func open_gear(unit_id: String, slot: String, uid: int = 0) -> void:
 	if not expanded():
 		expand()
-	_edict_state.clear()
-	scene._run.see_menu("status")
+	edict_state.clear()
+	scene.the_run.see_menu("status")
 	show_status(unit_id, slot, uid)
 
 
@@ -248,11 +248,10 @@ var _mask: int = -1
 
 
 func _show_mask() -> void:
-	var secret: SecretLogic = scene._t.secret
+	var secret: SecretLogic = scene.terr.secret
 	var now: int = MaskFace.index(secret)
 	level_badge.show_mask("미라벨 · %s" % MaskFace.label(secret), MaskFace.color(secret))
-	lord_button.tooltip_text = "영주 메뉴 (C)
-가면: %s · 마을은 지금 「%s」" % [MaskFace.label(secret), MaskFace.stage_name(secret)]
+	lord_button.tooltip_text = "영주 메뉴 (C)\n가면: %s · 마을은 지금 「%s」" % [MaskFace.label(secret), MaskFace.stage_name(secret)]
 	if now == _mask:
 		return
 	lord_button.icon = MaskFace.icon(secret)
@@ -289,7 +288,7 @@ func _input(event: InputEvent) -> void:
 # ── 다시 그리기 ───────────────────────────────────────
 
 func refresh() -> void:
-	var run: RunState = scene._run
+	var run: RunState = scene.the_run
 	level_badge.show_run(run)
 	_show_mask()
 	var news: Array[String] = run.menu_news()
@@ -319,9 +318,9 @@ func refresh() -> void:
 		"inventory":
 			_fill_inventory()
 		"edicts":
-			EdictPanel.build(_content, run, _edict_state, func() -> void:
+			EdictPanel.build(_content, run, edict_state, func() -> void:
 				run.see_menu("edicts")
-				scene._refresh(), false)
+				scene.refresh(), false)
 		"companions":
 			_fill_companions()
 		"party":
@@ -344,8 +343,8 @@ func _fit_window() -> void:
 
 ## 인벤토리: 물건 · 안 낀 장비 · 설계도 · 귀중품. 칸 그리드, 마우스 = 이름 · 효과 툴팁
 func _fill_inventory() -> void:
-	var run: RunState = scene._run
-	var t: TerritoryLogic = scene._t
+	var run: RunState = scene.the_run
+	var t: TerritoryLogic = scene.terr
 	var goods: Array[Dictionary] = []
 	var valuables: Array[Dictionary] = []
 	var counts: Dictionary = {}
@@ -416,20 +415,20 @@ func _cell(cell: Dictionary) -> Button:
 
 ## 파티 창 (C-168): 밤 파티 고르기 부품 (출발 준비 ①과 같음). 오른쪽 클릭 · 미라벨 칸 = 상태창
 func _fill_party() -> void:
-	var picker := PartyPicker.new().setup(scene._run, scene.tip_on)
+	var picker := PartyPicker.new().setup(scene.the_run, scene.tip_on)
 	picker.status_requested.connect(func(unit_id: String) -> void: show_status(unit_id))
 	picker.changed.connect(func() -> void:
-		scene._refresh()
+		scene.refresh()
 		_fit_window.call_deferred())
 	_content.add_child(picker)
-	get_node("/root/GameState").first("first_party")  # 처음 파티 창 (class_name 스크립트라 오토로드 이름 대신 경로)
+	GameStore.now.first("first_party")  # 처음 파티 창 (class_name 스크립트라 오토로드 이름 대신 경로)
 
 
 ## 동료 창: 맨 위 탭 「동료 n」 · 「관리인 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
 ## 동료 카드 창 (C-275): 탭 「동료 n · 관리인 n」 + 별 등급 카드 (한 줄 5장). 동료 카드 = 장비창 (무기 고르기가 펼쳐진 상태창), 관리인 카드 = 상태창 정보
 func _fill_companions() -> void:
-	var run: RunState = scene._run
-	var t: TerritoryLogic = scene._t
+	var run: RunState = scene.the_run
+	var t: TerritoryLogic = scene.terr
 	var sups: Array[String] = CompanionCards.supervisor_ids(run, t)
 	var hunters: Array[String] = CompanionCards.hunter_ids(run)
 	var is_sup: bool = _comp_tab == "sup"
@@ -482,7 +481,7 @@ func _fill_companions() -> void:
 		else:  # 낮 일 · 집 (C-195): 바꾸면 지도도 같이 (큰 창과 같은 길)
 			var cell := VBoxContainer.new()
 			cell.add_child(button)
-			cell.add_child(CompanionCards.duty_row(run, id, scene._refresh))
+			cell.add_child(CompanionCards.duty_row(run, id, scene.refresh))
 			grid.add_child(cell)
 	_content.add_child(pad)
 	_content.add_child(CompanionCards.legend())
@@ -538,7 +537,7 @@ func _round(icon_id: String, s: float) -> Button:
 	button.custom_minimum_size = Vector2(s, s)
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	TerritoryTabs._round_style(button, s, s >= BIG)
+	TerritoryTabs.round_style(button, s, s >= BIG)
 	return button
 
 

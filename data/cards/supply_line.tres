@@ -6,7 +6,7 @@
 script = ExtResource("1_8ve4b")
 id = "supply_line"
 display_name = "보급선"
-side = 1
+when = 1
 grade = 2
 tags = PackedStringArray("prosperity")
 value = 30.0

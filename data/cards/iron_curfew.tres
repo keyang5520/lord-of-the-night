@@ -6,9 +6,7 @@
 script = ExtResource("1_xu62n")
 id = "iron_curfew"
 display_name = "철의 통금"
-when = 0
-side = 1
 tags = PackedStringArray("dominion")
-value = 10.0
-value2 = 50.0
-effect_text = "통치 저울 −10. 떠나는 영지민 −50%"
+value = 25.0
+value2 = 10.0
+effect_text = "밤에 오르는 의심 −25%. 처음 건 새벽에 통치 저울 −10 (공포 쪽)"

@@ -185,8 +185,7 @@ const ITEM_KINDS: Dictionary = {
 }
 const ITEM_PLACES: Array[String] = ["battle", "field", "territory", "smithy", "shop"]
 const CARD_WHEN: Dictionary = {"day": CardData.When.DAY, "night": CardData.When.NIGHT, "both": CardData.When.BOTH}
-const CARD_SIDES: Dictionary = {"battle": CardData.Slot.BATTLE, "home": CardData.Slot.HOME, "either": CardData.Slot.EITHER}
-const CARD_SPECIALS: Dictionary = {"": CardData.Special.NONE, "growth": CardData.Special.GROWTH, "cost": CardData.Special.COST, "copy": CardData.Special.COPY}
+const CARD_SPECIALS: Dictionary = {"": CardData.Special.NONE, "cost": CardData.Special.COST, "copy": CardData.Special.COPY}
 ## 칙령 카드 태그 4종 (cards.md 5장: 피 · 번영 · 그림자 · 군림)
 const CARD_TAGS: Array[String] = ["blood", "prosperity", "shadow", "dominion"]
 const EQUIP_SLOTS: Dictionary = {
@@ -721,7 +720,6 @@ func _make_card(row: Dictionary) -> void:
 	card.id = row.id
 	card.display_name = row.name
 	card.when = _lookup(CARD_WHEN, row.when, "when", row.id)
-	card.side = _lookup(CARD_SIDES, row.side, "side", row.id)
 	card.grade = _lookup(RARITIES, row.rarity, "rarity", row.id)
 	card.special = _lookup(CARD_SPECIALS, row.special, "special", row.id)
 	var tags := PackedStringArray(_split(row.tags))
@@ -1145,7 +1143,7 @@ func _describe(skill: SkillData, note: String) -> String:
 			parts.append("아군 1명")
 		BattleTypes.Target.SELF:
 			parts.append("자신")
-	if skill.deals_damage():
+	if skill.power > 0.0:
 		var reach: String = "근접" if skill.reach == BattleTypes.Reach.MELEE else "원거리"
 		parts.append("%s %s 공격 (배율 %s)" % [BattleTypes.element_name(skill.element), reach, skill.power])
 	for e in skill.effects:

@@ -1,17 +1,11 @@
 class_name LateDays
 extends RefCounted
 ## 감찰 뒤 (8 ~ 11일) 낮에 문 앞으로 오는 사람들. LieThread의 하루 한 사람 자리에 들어감 (LieThread.today → id "late:<이름>").
-## 8일 바르그가 남작의 답장을 들고 옴 → 9일 어젯밤 방어전의 뒤 (첫날 한 거짓말이 마을의 입으로 돌아옴) → 10일 엘린이 맥을 짚음 → 11일 화약 수레를 끌던 노새.
+## 8일 바르그가 남작의 답장을 들고 옴 → 9일 어젯밤 방어전의 뒤 (첫날 한 거짓말이 마을의 입으로 돌아옴) → 10일 남작이 보낸 의사가 모두 앞에서 맥을 짚으려 함 (누구나 겪는 의심) → 11일 화약 수레를 끌던 노새.
 ## 화면을 모름 (장면은 LateScenes). 남기는 것 (field_flags): late:<이름> 어떻게 끝났나 · varg_coin "back" · "kept" · "asked"
 
-const ORDER: PackedStringArray = ["varg", "after", "elin", "mule"]
-const ROWS: Dictionary = {
-	"varg": {"todo": "금니를 한 손님", "bubble": "문은 비싼 걸 쓰시는군.", "miss": "문이 열리지 않자 바르그는 금화 한 닢을 문틈에 끼워 놓고 갔습니다. 「선금이오.」"},
-	"after": {"todo": "문 앞의 어린 병사", "bubble": "저, 저는 북만 쳤어요…", "miss": "해가 질 때까지 아무도 말을 걸지 않자, 어린 병사는 투구를 벗어 두고 숲으로 걸어갔습니다."},
-	"door": {"todo": "부서진 문짝", "bubble": "경첩은 살았는데 말이죠.", "miss": "토빈은 혼자 문짝을 세워 놓고 갔습니다. 조금 기울었습니다."},
-	"elin": {"todo": "맥을 짚는 수녀", "bubble": "다음 분, 손목 주세요.", "miss": "엘린은 마을 사람 모두의 맥을 짚었습니다. 한 사람 몫만 빈칸으로 남겨 두었습니다."},
-	"mule": {"todo": "따라온 노새", "bubble": "…히힝.", "miss": "노새는 이름 없이 마구간에 들어갔습니다. 별로 신경 쓰지 않는 것 같습니다."},
-}
+const ORDER: PackedStringArray = ["varg", "after", "eyes", "mule"]
+static var ROWS: Dictionary = GameText.dict("late_days", "ROWS")
 
 
 ## 오늘 올 사람 이름 ("" = 없음)
@@ -24,8 +18,8 @@ static func due(run: RunState) -> String:
 		return "varg"
 	if f.has("vanguard") and not f.has("late:after") and day <= run.rescue_log.story_date(run.territory.rules.audit_day + 2) + 1:
 		return "after" if String(f.vanguard) == "held" else "door"
-	if BaronScenes.has_named(run, "h_elin") and not f.has("late:elin") and day >= run.rescue_log.story_date(9):
-		return "elin"
+	if not f.has("late:eyes") and day >= run.rescue_log.story_date(BaronPlan.rules().prep_day):
+		return "eyes"
 	if f.has("prep10:powder") and not f.has("late:mule"):
 		return "mule"
 	return ""
@@ -43,6 +37,8 @@ static func _mood(run: RunState, key: String, text: String, value: int) -> void:
 
 static func miss(run: RunState, name: String) -> String:
 	_done(run, name, "missed")
+	if name == "eyes":
+		return "%s (의심 %+d)" % [ROWS[name].miss, LieThread.move(run, run.territory.rules.late_eyes_miss, "남작이 보낸 의사")]
 	return String(ROWS[name].miss)
 
 
@@ -69,7 +65,8 @@ static func answer(run: RunState, name: String, how: String) -> String:
 			line = "어린 병사를 집으로 보냈습니다. %s (의심 %+d)" % ["본 것을 다 말했지만 아무도 믿지 않았답니다." if held else "본 것을 다 말했고, 몇 사람은 믿었답니다.", LieThread.move(run, -r.lie_react_cut if held else r.late_risk, "돌아간 병사")]
 		"after:stay":
 			t.book.add(t.book.make("rescued", "human", {"name": "니코", "gender": "m", "years": 15, "traits": ["diligent"], "skills": {"wood": 1}}))
-			line = "니코가 마을에 남았습니다. 투구는 화분이 됐습니다. (영지민 +1)"
+			t.add_scale(r.late_scale, "어린 병사를 받아 줌")
+			line = "니코가 마을에 남았습니다. 투구는 화분이 됐습니다. (영지민 +1 · 저울 +%d)" % r.late_scale
 		"after:drink":
 			t.add_scale(-r.lie_hard_scale, "어린 병사를 마심")
 			t.blood = mini(t.blood + r.late_blood, t.blood_cap())
@@ -81,14 +78,20 @@ static func answer(run: RunState, name: String, how: String) -> String:
 			for p: Dictionary in t.book.people:
 				p.fatigue = maxi(int(p.fatigue) - r.late_rest, 0)
 			line = "문은 내일 고치기로 하고 모두 쉬었습니다. (모두 피로 −%d)" % r.late_rest
-		"elin:fine":
-			line = "엘린이 처음으로 거짓말을 했습니다. 마을 사람들은 아가씨가 「아주 느린 분」인 줄 압니다. (의심 %+d)" % LieThread.move(run, -r.lie_react_cut, "엘린의 거짓말")
-		"elin:truth":
-			t.add_scale(r.late_scale, "엘린의 진단")
-			line = "엘린은 진단서에 「살아 계심」이라고만 적었습니다. (저울 +%d · 의심 %+d)" % [r.late_scale, LieThread.move(run, r.lie_match_cut, "느린 맥")]
+		"eyes:cover" when RulePath.of(t) == "love":  # 자애: 마을 사람들이 차례로 제 손목을 내밂
+			line = "의사의 수첩에는 맥이 마을 사람 수만큼 적혀 있습니다. 한 사람 것만 없습니다. (자애 · 의심 %+d)" % LieThread.move(run, r.late_eyes_bribe, "마을이 줄을 섬")
+		"eyes:scare" when RulePath.of(t) == "fear":  # 공포: 아무도 의사에게 말을 걸지 않음
+			line = "의사는 달아나며 물었습니다. 저 집에 무엇이 사느냐고. 아무도 대답하지 않았습니다. 창문만 하나씩 닫혔습니다. (공포 · 의심 %+d · 결전 첫 전투 적 −1)" % LieThread.move(run, r.late_eyes_cover, "맥이 없음")
+		"eyes:cover":
+			line = "의사는 「맥이 아주 느림」이라고 적어 갔습니다. (의심 %+d)" % LieThread.move(run, r.late_eyes_cover, "남작이 보낸 의사")
+		"eyes:scare":
+			line = "의사는 가방을 두고 달아났습니다. 남작 성의 병사 하나도 그 이야기를 듣고 짐을 쌌답니다. (의심 %+d · 결전 첫 전투 적 −1)" % LieThread.move(run, r.late_eyes_scare, "맥이 없음")
+		"eyes:bribe":
+			t.gold = maxi(t.gold - r.late_eyes_gold, 0)
+			line = "의사는 진찰비를 받고 「건강함」이라고 적었습니다. (금화 −%d · 의심 %+d)" % [r.late_eyes_gold, LieThread.move(run, r.late_eyes_bribe, "너무 후한 진찰비")]
 		"mule:powder", "mule:quiet":
 			_mood(run, "mule", "노새가 생김", r.late_mood)
 			line = "노새의 이름은 「%s」입니다. 아이들이 줄을 서서 탑니다. (모두 기분 +%d)" % ["화약" if how == "powder" else "조용이", r.late_mood]
 	if line != "":
-		t._day_report.append(line)
+		t.day_report.append(line)
 	return line

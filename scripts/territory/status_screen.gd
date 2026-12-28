@@ -31,7 +31,7 @@ const GOLD: Color = CozyTheme.WARN
 ## 빈 칸 · 채워진 칸 바탕
 const EMPTY_BG: Color = CozyTheme.PAPER2
 
-var scene: Node
+var scene: TerritoryScene
 var run: RunState
 ## 지금 보는 캐릭터 · 오른쪽 모드 ("info" · "weapon" · "armor" · "accessory" · "skill")
 var unit_id: String = "lord"
@@ -56,7 +56,7 @@ var _flash: Dictionary = {}
 var _flash_left: float = 0.0
 
 
-func _init(p_scene: Node) -> void:
+func _init(p_scene: TerritoryScene) -> void:
 	scene = p_scene
 	name = "StatusScreen"
 	visible = false
@@ -91,7 +91,7 @@ func _init(p_scene: Node) -> void:
 	close.text = "✕"
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size = Vector2(30, 0)
-	close.pressed.connect(func() -> void: scene._lord_menu.close())
+	close.pressed.connect(func() -> void: scene.lord_menu.close())
 	band_row.add_child(close)
 	_right = VBoxContainer.new()
 	_right.name = "StatusRight"
@@ -114,7 +114,7 @@ func _process(delta: float) -> void:
 ## draw = false면 그리지 않음 (부르는 쪽이 곧 refresh, C-233: 열 때 두 번 그리던 것)
 ## slot이 장비 칸 (SLOT_POS)이면 그 격자로 바로 · pick_uid > 0이면 그 장비를 고른 채 (C-235, 할 일 「장비 장착」)
 func show_unit(id: String, draw: bool = true, slot: String = "", pick_uid: int = 0) -> void:
-	run = scene._run
+	run = scene.the_run
 	unit_id = id
 	mode = slot if SLOT_POS.has(slot) else "info"
 	picked = "gear:%d" % pick_uid if pick_uid > 0 else ""
@@ -156,7 +156,7 @@ func _open_mode(next: String, at: int = 0) -> void:
 func refresh() -> void:
 	if not visible:
 		return
-	run = scene._run
+	run = scene.the_run
 	_refresh_stage()
 	for box: Container in [_head, _right]:
 		for child in box.get_children():
@@ -215,7 +215,7 @@ func _refresh_stage() -> void:
 		_round_style(c, CozyTheme.PINK if skill != null else EMPTY_BG, RED if mode == "skill" and skill_at == i else (CozyTheme.INK3 if fixed else Color(GOLD, 0.6)), skill == null and not locked)
 	_skill_count.text = "장착 스킬 %d / %d" % [view_skills.size(), slots]
 	_diary.visible = is_lord()
-	_diary.text = "일기%s" % (" !" if scene._t.life.unread else "")
+	_diary.text = "일기%s" % (" !" if scene.terr.life.unread else "")
 	_layout_circles()
 
 
@@ -285,7 +285,7 @@ func _fill_info() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_right.add_child(spacer)
 	if not is_lord() and run.blood_heal_cost(unit_id) > 0:  # 피로 치료하기 (C-306)
-		_right.add_child(heal_button(run, unit_id, func() -> void: scene._refresh()))
+		_right.add_child(heal_button(run, unit_id, func() -> void: scene.refresh()))
 	if not is_lord():  # 「◂ 목록으로」: 온 곳으로 — 카드 창 (C-275) 또는 사람 큰 창의 같은 탭 · 같은 사람 (C-238)
 		var back := Button.new()
 		back.name = "BackToPeople"
@@ -296,9 +296,9 @@ func _fill_info() -> void:
 		var who: String = unit_id
 		back.pressed.connect(func() -> void:
 			if from_cards:
-				scene._lord_menu.back_to_cards()
+				scene.lord_menu.back_to_cards()
 				return
-			scene._open_people("hunter" if not scene._run.hunter(who).is_empty() else "sup", who))
+			scene.open_people("hunter" if not scene.the_run.hunter(who).is_empty() else "sup", who))
 		_right.add_child(back)
 	if is_lord():
 		var awaken := Button.new()
@@ -326,8 +326,8 @@ func _fill_info() -> void:
 			next.name = "AwakenNext"
 			next.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		awaken.pressed.connect(func() -> void:
-			scene._lord_menu.close()
-			scene.open_altar())
+			scene.lord_menu.close()
+			TownWindows.open_altar(scene))
 		_right.add_child(awaken)
 
 
@@ -390,19 +390,17 @@ func _level_flash() -> void:
 	_flash_left = 1.2
 
 
-## 「자세히」 상자 줄 [이름, 값]: 박자 · 갈증 구간 · 각성 단계 · 의심 / 동료는 박자 · 피로
+## 「자세히」 상자 줄 [이름, 값]: 박자 · 본모습 게이지 · 각성 단계 · 의심 / 동료는 박자 · 피로
 func _details() -> Array[Array]:
 	var data: UnitData = run.unit_view(unit_id)
 	var lines: Array[Array] = [["박자", "%.1f초마다 행동" % data.beat]]
 	if is_lord():
-		var rules: BattleRules = load("res://data/battle/rules.tres")
-		var shift: float = run.awakening_thirst_shift()
-		lines.append(["갈증", "HP %d%% 이하 공격 +%d%% · %d%% 이하 +%d%%" % [roundi((rules.thirst_ratio_1 + shift) * 100), roundi(rules.thirst_bonus_1 * 100),
-			roundi((rules.thirst_ratio_2 + shift) * 100), roundi(rules.thirst_bonus_2 * 100)]])
+		var dark: DarkRules = load("res://data/battle/dark_rules.tres")
+		lines.append(["본모습", "갈증 게이지 %d이 차면 6번 키" % roundi(dark.thirst_full * (1.0 - run.awakening_thirst_ease()))])
 		lines.append(["영주 각성", "%d / 3%s" % [run.awakening, (" · " + " · ".join(RunState.AWAKEN_TEXT.slice(0, run.awakening))) if run.awakening > 0 else ""]])
-		lines.append(["의심", str(scene._t.suspicion)])
+		lines.append(["의심", str(scene.terr.suspicion)])
 	else:
-		var info: Dictionary = scene._t.companions.get(unit_id, {})
+		var info: Dictionary = scene.terr.companions.get(unit_id, {})
 		lines.append(["피로", str(int(info.get("fatigue", 0)))])
 	return lines
 
@@ -485,7 +483,7 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 		_corner(cell, BattleTypes.element_name(BattleTypes.ELEMENT_IDS[g.element]), Vector2(CELL.x - 32, 1), Color(1.0, 0.7, 0.4))
 	if not worn_here and wearer != "":
 		var face := TextureRect.new()
-		face.texture = _portrait(wearer)
+		face.texture = portrait(wearer)
 		face.texture_filter = PortraitArt.filter_for(face.texture)  # 그린 초상은 부드럽게 줄임 (C-232)
 		face.custom_minimum_size = Vector2(18, 18)
 		face.size = Vector2(18, 18)
@@ -526,7 +524,7 @@ func gear_act(uid: int, key: String) -> void:
 	_flash = {"HP": after.max_hp - before.max_hp, "공격": after.attack - before.attack, "방어": after.defense - before.defense}
 	_flash_left = 1.2
 	picked = "gear:%d" % uid
-	scene._refresh()
+	scene.refresh()
 
 
 func _compare_box(key: String) -> void:
@@ -588,7 +586,7 @@ func _fill_skill_grid() -> void:
 	var grid: GridContainer = _grid("SkillGrid")
 	var count: int = 0
 	var offer: Dictionary = run.training.skill_offer
-	if not offer.is_empty() and String(offer.unit_id) == unit_id and not run.training.slots_full(unit_id):
+	if not offer.is_empty() and String(offer.unit_id) == unit_id:
 		var pick := Button.new()
 		pick.name = "SkillOffer"
 		pick.text = "강화\n고르기 !" if String(offer.ids[0]).begins_with("refine_") else "새 스킬\n고르기 !"
@@ -642,7 +640,7 @@ func skill_act(skill_id: String) -> void:
 	else:
 		run.training.place_lord_skill(skill_id, mini(skill_at, run.training.lord_equipped().size()))
 	picked = "skill:" + skill_id
-	scene._refresh()
+	scene.refresh()
 
 
 func _skill_box() -> void:
@@ -659,7 +657,7 @@ func _skill_box() -> void:
 			choose.pressed.connect(func() -> void:
 				run.training.choose_skill(option_id)
 				picked = ""
-				scene._refresh())
+				scene.refresh())
 			box.add_child(choose)
 		return
 	if not picked.begins_with("skill:"):
@@ -718,7 +716,7 @@ func circle_drop(at: int, data: Variant) -> void:
 	var list: Array[String] = run.training.lord_equipped()
 	var skill_id: String = String(data.skill)
 	run.training.place_lord_skill(skill_id, mini(at, list.size() - 1) if list.has(skill_id) else mini(at, list.size()))
-	scene._refresh()
+	scene.refresh()
 
 
 # ── 무대 만들기 ───────────────────────────────────────
@@ -730,8 +728,8 @@ func _build_stage() -> void:
 	_diary.position = Vector2(10, 10)
 	_diary.add_theme_font_size_override("font_size", BODY)
 	_diary.pressed.connect(func() -> void:
-		scene._lord_menu.close()
-		scene._tabs.open("library"))
+		scene.lord_menu.close()
+		scene.tabs.open("library"))
 	stage.add_child(_diary)
 	for key: String in SLOT_POS:
 		var button := Button.new()
@@ -891,7 +889,7 @@ static func _plain_text(text: String) -> String:
 
 
 ## 무대 · 작은 얼굴 그림: 도트 유닛 그림, 없으면 동료 카드와 같은 얼굴 (무작위 동료)
-func _portrait(id: String) -> Texture2D:
+func portrait(id: String) -> Texture2D:
 	var tex: Texture2D = PixelArt.unit(id)
 	if tex != null or id == "lord":
 		return tex
@@ -1003,7 +1001,7 @@ class Stage extends Control:
 	func _process(delta: float) -> void:
 		if not is_visible_in_tree():
 			return
-		texture_filter = PortraitArt.filter_for(screen._portrait(screen.unit_id))  # 큰 모습: 그린 초상 (C-232)은 부드럽게 줄임, 도트는 또렷하게
+		texture_filter = PortraitArt.filter_for(screen.portrait(screen.unit_id))  # 큰 모습: 그린 초상 (C-232)은 부드럽게 줄임, 도트는 또렷하게
 		_time += delta
 		_beam_left = maxf(_beam_left - delta, 0.0)
 		queue_redraw()
@@ -1034,7 +1032,7 @@ class Stage extends Control:
 			var p := center + Vector2(cos(a) * 88, sin(a) * 20)
 			draw_circle(p, 3.0, Color(CozyTheme.ROSE, 0.8))
 		_ellipse_line(center, 108, 26, Color(CozyTheme.ROSE, 0.6))
-		var tex: Texture2D = screen._portrait(screen.unit_id)
+		var tex: Texture2D = screen.portrait(screen.unit_id)
 		var bob: float = round(sin(_time * 2.0))  # 숨쉬기 1픽셀
 		if tex != null:
 			var s: float = 160.0 / maxf(tex.get_height(), 1.0)

@@ -7,9 +7,9 @@ const PORTRAIT: Dictionary = {"토빈": "tobin", "한나": "hanna", "요나스":
 var _run: RunState
 
 
-func _init(scene: Node, territory: TerritoryLogic) -> void:
+func _init(scene: TerritoryScene, territory: TerritoryLogic) -> void:
 	super(scene, territory)
-	_run = GameState.run
+	_run = GameStore.now.run
 
 
 ## 오늘의 사람 장면 (today가 {}면 null)
@@ -30,7 +30,7 @@ func build(now: Dictionary) -> CutsceneData:
 
 func _at_person(now: Dictionary) -> Array:
 	var at: Vector2 = _t.life.person_cell(_t.book.by_id(int(now.who))) - _t.castle_center()
-	return [{"do": "camera", "at": at}, {"do": "caption", "text": "내가 한 말: 「%s」" % LieThread.said(_run)}]
+	return [{"do": "camera", "at": at}, {"do": "caption", "text": "내가 한 말: 「%s」" % LieThread.said(_run) if _t.day < int(_t.rules.lie_days.mirror) else ""}]  # 6일부터는 일지에서만
 
 
 ## 그 영지민의 대사: 정해진 초상이 없으면 그 사람의 도트 얼굴을 크게
@@ -44,11 +44,11 @@ static func face_for(p: Dictionary) -> String:
 		return PORTRAIT[name]
 	var art: String = PixelArt.servant_art(int(p.id), String(p.get("gender", "")))
 	var key: String = "servant:" + art
-	if not Portraits._cache.has(key):
+	if not Portraits.cache.has(key):
 		var bust := AtlasTexture.new()
 		bust.atlas = PixelArt.servant(int(p.id), String(p.get("gender", "")))
 		bust.region = Rect2(0, 0, 18, 19)
-		Portraits._cache[key] = bust
+		Portraits.cache[key] = bust
 	return key
 
 
@@ -79,6 +79,8 @@ func _talk_answer(id: String, p: Dictionary, pick: String) -> Array:
 		return []
 	_log(String(res.line))
 	var words: String = String(row.answers[pick]).trim_prefix("「").trim_suffix("」")
+	if bool(res.ok) and row.has("trap"):  # 첫날 한 말을 지킨 것이 화가 됨 (손거울)
+		return [_say("mirabel", words, "cough"), _by(p, String(row.fine)), _say("", String(row.trap)), _say("", String(res.line))]
 	if bool(res.ok):
 		return [_say("mirabel", words, "cough"), _by(p, String(row.fine)), _say("", String(res.line))]
 	return [_say("mirabel", words, "flustered"), _by(p, String(row.slip) % LieThread.said(_run)), _say("", String(res.line))]
@@ -91,7 +93,7 @@ func _react(id: String, p: Dictionary) -> Array:
 	var options: Array = []
 	for hard: bool in [false, true]:
 		var words: String = String(row.hard if hard else row.soft)
-		options.append({"name": "React_hard" if hard else "React_soft", "text": words + (" (겁을 준다 · 저울 −%d)" % _t.rules.lie_hard_scale if hard else ""), "on": func() -> Array:
+		options.append({"name": "React_hard" if hard else "React_soft", "text": words + (" (겁을 준다 · 저울 −%d)" % _t.rules.lie_hard_scale if hard else " (웃어넘긴다 · 저울 +%d)" % _t.rules.lie_soft_scale), "on": func() -> Array:
 			var line: String = LieThread.answer_react(_run, id, hard)
 			_log(line)
 			return [_say("mirabel", words.trim_prefix("「").trim_suffix("」"), "smug" if hard else "cough"), _say("", String(row.hard_end if hard else row.soft_end)), _say("", line)]})

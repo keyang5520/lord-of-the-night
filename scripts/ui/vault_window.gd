@@ -69,7 +69,7 @@ func rebuild() -> void:
 	var body := VBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 10)
-	var pad: MarginContainer = LedgerUi._pad(body, 18, 12)
+	var pad: MarginContainer = LedgerUi.pad(body, 18, 12)
 	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(pad)
 	body.add_child(_tiles(f))
@@ -217,21 +217,21 @@ func _flows(f: Dictionary) -> Control:
 	var d: Dictionary = f.dues
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	var got: Array[Array] = [["VaultTax", "장부소", "물건을 판 돈", int(w.today.tax), LedgerUi._detail(w.today, "tax")]]
+	var got: Array[Array] = [["VaultTax", "장부소", "물건을 판 돈", int(w.today.tax), LedgerUi.detail(w.today, "tax")]]
 	for l: Array in [["VaultSale", "판 돈", "sale"], ["VaultContract", "상인 계약", "contract"], ["VaultOther", "그 밖", "other"]]:
-		var list: Array = LedgerUi._detail(w.today, l[2])
+		var list: Array = LedgerUi.detail(w.today, l[2])
 		got.append([l[0], l[1], _names(list), int(w.today[l[2]]), list])
 	row.add_child(_flow_card("VaultIn", "오늘 들어온 돈", got, WageLedger.income(w.today)))
-	var wage_note: String = "영지민 %d명" % int(d.wage_count) if not d.wage_list.is_empty() else ""
-	var wages: Array = d.wage_list.duplicate()
+	var wage_note: String = "영지민 %d명" % int(d.wage_count) if not (d.wage_list as Array).is_empty() else ""
+	var wages: Array = (d.wage_list as Array).duplicate()
 	if int(f.extra) > 0:
 		wage_note = "%s웃돈 %d" % [wage_note + " · " if wage_note != "" else "", f.extra]
 		wages.append(["웃돈 (관리인 몫까지)", f.extra])
 	var out: Array[Array] = [
 		["VaultWages", "품삯", wage_note, -int(d.wages) - int(f.extra), wages],
-		["VaultSups", "관리인", "%d명" % d.sup_list.size() if not d.sup_list.is_empty() else "", -int(d.sups), d.sup_list],
+		["VaultSups", "관리인", "%d명" % (d.sup_list as Array).size() if not (d.sup_list as Array).is_empty() else "", -int(d.sups), d.sup_list],
 		["VaultUpkeep", "유지비", _names(d.upkeep_list), -int(d.upkeep), d.upkeep_list],
-		["VaultDebt", "밀린 품삯", "%d명" % d.debt_list.size() if not d.debt_list.is_empty() else "", -int(d.debt), d.debt_list]]
+		["VaultDebt", "밀린 품삯", "%d명" % (d.debt_list as Array).size() if not (d.debt_list as Array).is_empty() else "", -int(d.debt), d.debt_list]]
 	out.insert(3, ["VaultEmpire", "제국 세금", "밀린 %d 더해서" % d.empire_debt if int(d.empire_debt) > 0 else ("영지민 %d명" % _t.book.people.size() if int(d.empire) > 0 else "%d일 새벽부터" % (w.realm_day() + 1)),  # C-308
 		-int(d.empire) - int(d.empire_debt), [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, int(d.empire)]]])
 	row.add_child(_flow_card("VaultOut", "내일 06:00에 나갈 돈", out, -int(f.out)))

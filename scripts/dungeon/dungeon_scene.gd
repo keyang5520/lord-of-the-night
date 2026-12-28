@@ -20,10 +20,10 @@ var _party: VBoxContainer
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if GameState.dungeon == null:  # 씬만 따로 열었을 때 (F6)
-		GameState.dungeon = DungeonRun.begin()
-	run = GameState.dungeon
-	GameState.selected_encounter = null
+	if GameStore.now.dungeon == null:  # 씬만 따로 열었을 때 (F6)
+		GameStore.now.dungeon = DungeonRun.begin()
+	run = GameStore.now.dungeon
+	GameStore.now.selected_encounter = null
 	var back := ColorRect.new()
 	back.color = Color("0f0c17")
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,7 +44,7 @@ func _ready() -> void:
 	leave.offset_bottom = 54
 	MoonTheme.style_button(leave)
 	leave.pressed.connect(func() -> void:
-		GameState.end_run()
+		GameStore.now.end_run()
 		get_tree().change_scene_to_file(TITLE_SCENE))
 	add_child(leave)
 	_map = Control.new()
@@ -178,7 +178,7 @@ func _show_room() -> void:
 		_text(run.data.clear_line)
 		_text("본편이라면 받을 것: " + " / ".join(run.data.rewards))
 		_action("DungeonAgain", "처음부터 다시", func() -> void:
-			GameState.dungeon = DungeonRun.begin()
+			GameStore.now.dungeon = DungeonRun.begin()
 			get_tree().reload_current_scene())
 		return
 	_label(_panel, String(room.name), 20, MoonTheme.SILVER_HI)
@@ -261,8 +261,8 @@ func _show_party() -> void:
 
 
 func _fight() -> void:
-	GameState.selected_encounter = run.encounter()
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	GameStore.now.selected_encounter = run.encounter()
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

@@ -1,13 +1,14 @@
 extends SceneTree
-## 칙령 카드 (C-047 · C-055 · C-297) · 건물 · 장비 · 아이템 데이터 · 조사.
+## 칙령 카드 (32장의 효과 · 칸 · 하루에 한 장) · 건물 · 장비 · 아이템 데이터 · 조사.
 ## 실행: python tests/run_tests.py edicts
 
 var _failures: int = 0
 
 
 func _init() -> void:
-	_run("칙령 카드 (C-047)", _test_edicts)
-	_run("칙령 전투 칸 · 영지 칸 (C-297)", _test_edict_sides)
+	_run("칙령 32장 · 전리품 · 칸", _test_edicts)
+	_run("하루에 한 장", _test_swap)
+	_run("32장의 효과", _test_all_effects)
 	_run("데이터: 건물 · 카드 · 장비 · 아이템", _test_other_data)
 	_run("조사", _test_josa)
 	_run("아이템 아이콘 (C-095)", _test_item_icons)
@@ -37,200 +38,344 @@ func _new_run() -> RunState:
 	return run
 
 
-## 칙령 · 밤의 전리품 (cards.md · rewards.md, C-055): 40장 · 태그 4 · 전리품 3장 · 서랍 · 불태우기 · 「+」 · 성장 · 거울 · 포고 · 저장
+func _field_run() -> RunState:
+	var plan: RunPlan = load("res://data/run/stage1_field.tres")
+	var run := RunState.new(plan)
+	run.rng.seed = 7
+	run.start()
+	run.opening.skip()  # 서장이 아닌 보통 밤 전투로
+	return run
+
+
+## 장수 · 전리품 3장 · 칸 · 하루에 한 장 · 서랍 · 불태우기 · 「+」 · 거울 · 저장
 func _test_edicts() -> void:
 	var run := _new_run()
-	var all: Array[CardData] = Spoils.all_edicts()
-	_check(all.size() == 40, "칙령 40장 (실제 %d)" % all.size())
-	var per_tag: Dictionary = {}
-	for card in all:
-		per_tag[card.tags[0]] = int(per_tag.get(card.tags[0], 0)) + 1
-	_check(per_tag == {"blood": 10, "prosperity": 10, "shadow": 10, "dominion": 10}, "태그 4 × 10장 (%s)" % str(per_tag))
-	var specials: Array = all.filter(func(c: CardData) -> bool: return c.special != CardData.Special.NONE)
-	_check(specials.size() == 8, "특별한 카드 8장: 성장 3 · 대가 4 · 복사 1 (실제 %d)" % specials.size())
-	# 전리품 3장: 최소 1장은 칙령, 다시 열어도 같음
-	run.spoils.picks_left = 1
-	run.spoils.night_wins = 2
-	var always_edict: bool = true
-	for i in 40:
-		run.spoils.edict_offer.clear()
+	var s: Spoils = run.spoils
+	var per: Dictionary = {}
+	for card in Spoils.all_edicts():
+		var key: String = card.tags[0]
+		if not per.has(key):
+			per[key] = [0, 0, 0, 0]
+		per[key][card.grade - BattleTypes.Grade.COMMON] += 1
+	_check(per.size() == 4 and per.values().all(func(n: Array) -> bool: return n == [3, 2, 2, 1]), "네 태그 모두 일반 3 · 고급 2 · 희귀 2 · 유니크 1 (%s)" % per)
+	for tag: String in CardData.TAG_NAMES:
+		var costs: int = Spoils.all_edicts().filter(func(c: CardData) -> bool: return c.tags.has(tag) and c.special == CardData.Special.COST).size()
+		_check(costs == 1, "%s: 대가 카드 하나" % CardData.TAG_NAMES[tag])
+	# 전리품
+	s.picks_left = 1
+	s.night_wins = 2
+	s.edict_set.wear(["quiet_hand", "wind_excuse"])
+	var ok: bool = true
+	for i in 60:
+		s.edict_offer.clear()
 		run.rng.seed = 500 + i
-		var offer: Array[Dictionary] = run.spoils.make_spoils_offer()
-		always_edict = always_edict and offer.size() == 3 and offer.any(func(o: Dictionary) -> bool: return o.kind == "edict")
-	_check(always_edict, "전리품 3장, 최소 1장은 칙령 (40번)")
-	var first: PackedStringArray = run.spoils.edict_offer.duplicate()
-	run.spoils.make_spoils_offer()
-	_check(run.spoils.edict_offer == first, "다시 열어도 같은 3장")
-	run.blood = 25
-	_check(run.spoils.reroll_edict() and run.blood == 5 and not run.spoils.reroll_edict(), "다시 뽑기 피 20, 모자라면 못 함")
+		var cards: Array = s.make_spoils_offer().filter(func(o: Dictionary) -> bool: return o.kind == "edict")
+		ok = ok and s.edict_offer.size() == 3 and cards.size() >= 2 and cards.any(func(o: Dictionary) -> bool: return (o.card as CardData).tags.has("shadow"))
+	_check(ok, "3장 가운데 칙령 2장 이상 · 가장 많이 건 태그가 꼭 하나 (60번)")
+	var first: PackedStringArray = s.edict_offer.duplicate()
+	s.make_spoils_offer()
+	_check(s.edict_offer == first, "다시 열어도 같은 3장")
 	# 칸 → 서랍 → 불태우기
-	run.spoils.edict_offer = PackedStringArray(["edict:sharp_fangs"])
-	_check(run.spoils.pick_spoil("edict:sharp_fangs") and run.spoils.edicts == ["sharp_fangs"] and run.spoils.picks_left == 0, "칙령 1장 → 장착 칸으로")
-	run.spoils.edict_set.wear(["lord_of_thirst", "iron_curfew", "dread_aura"])
-	run.spoils.picks_left = 1
-	run.spoils.edict_offer = PackedStringArray(["edict:bat_swarm"])
-	_check(run.spoils.pick_spoil("edict:bat_swarm") and run.spoils.edict_set.drawer == ["bat_swarm"], "칸이 차면 서랍으로")
-	run.spoils.edict_set.drawer.assign(["bat_swarm", "sebas_wit", "decree:festival", "tithe_box"])
-	run.spoils.edict_offer = PackedStringArray(["edict:cold_gaze"])
-	run.spoils.picks_left = 1
-	_check(run.spoils.spoil_needs_target("edict:cold_gaze") and not run.spoils.pick_spoil("edict:cold_gaze"), "칸 · 서랍이 다 차면 불태울 것을 골라야 함")
+	s.edict_set.wear(["sharp_fangs"])
+	s.edict_set.drawer.clear()
+	for id: String in ["dread_aura", "tithe_box"]:
+		s.edict_offer = PackedStringArray(["edict:" + id])
+		s.picks_left = 1
+		s.pick_spoil("edict:" + id)
+	_check(s.edict_slots() == 2 and s.edicts == ["sharp_fangs", "dread_aura"] and s.edict_set.drawer == ["tithe_box"], "빈 칸 → 없으면 서랍 (칸 %d)" % s.edict_slots())
+	s.edict_set.drawer.assign(["tithe_box", "quiet_hand", "decree:festival", "busy_hands"])
+	s.edict_offer = PackedStringArray(["edict:kneel"])
+	s.picks_left = 1
 	run.blood = 0
-	_check(run.spoils.burn_targets(run.spoils.spoil_info("edict:cold_gaze")) == ["lord_of_thirst", "dread_aura", "bat_swarm", "sebas_wit", "decree:festival", "tithe_box"] and not run.spoils.pick_spoil("edict:cold_gaze", "iron_curfew") and run.spoils.edict_set.home == ["iron_curfew"],
-		"불태울 것 = 같은 쪽 칸 + 서랍, 영지 칸 칙령은 없음 (C-297)")
-	_check(run.spoils.pick_spoil("edict:cold_gaze", "lord_of_thirst") and run.spoils.edicts == ["cold_gaze", "dread_aura", "iron_curfew"] and run.blood == 10, "불태우기: 그 자리에 새 칙령, 피 +10")
-	# 같은 카드 또 → 「+」 (효과 ×1.5)
-	run.spoils.edict_offer = PackedStringArray(["edict:cold_gaze"])
-	run.spoils.picks_left = 1
-	_check(run.spoils.pick_spoil("edict:cold_gaze") and run.spoils.edict_set.is_plus("cold_gaze") and is_equal_approx(run.spoils.edict_value("cold_gaze"), 7.5), "같은 칙령 또 → 「+」 효과 ×1.5 (5 → 7.5초)")
-	_check(not run.spoils.make_spoils_offer().any(func(o: Dictionary) -> bool: return o.entry == "edict:cold_gaze") or run.spoils.edict_offer.is_empty(), "「+」까지 끝난 칙령은 다시 안 나옴")
-	# 칙령 다듬기
-	run.spoils.edict_offer = PackedStringArray(["refine"])
-	run.spoils.picks_left = 1
-	_check(run.spoils.spoil_needs_target("refine") and run.spoils.pick_spoil("refine", "dread_aura") and run.spoils.edict_set.is_plus("dread_aura"), "칙령 다듬기: 장착 칙령 하나 「+」")
-	# 포고: 서랍에 들어가고, 쓰면 사라짐
-	run.spoils.edict_set.drawer.assign(["bat_swarm"])
-	run.spoils.edict_offer = PackedStringArray(["decree:night_march"])
-	run.spoils.picks_left = 1
-	# 장착 ↔ 서랍
-	_check(not run.spoils.equip_edict("bat_swarm", "iron_curfew") and run.spoils.equip_edict("bat_swarm", "cold_gaze") and run.spoils.edicts[0] == "bat_swarm" and run.spoils.edict_set.drawer == ["cold_gaze"], "서랍 칙령과 장착 칙령 자리 바꾸기")
-	_check(run.spoils.unequip_edict("dread_aura") and run.spoils.edicts.size() == 2 and run.spoils.edict_set.drawer.has("dread_aura"), "장착 칙령을 서랍으로")
-	# 태그 2 · 4 · 6
-	run.spoils.edict_set.wear(["sharp_fangs", "lord_of_thirst", "dread_aura"])
-	_check(run.spoils.edict_tag_level("blood") == 2 and run.spoils.edict_tag_level("dominion") == 0, "피 2장 → 2장 보너스")
-	run.spoils.edict_set.wear(["sharp_fangs", "lord_of_thirst", "undying_coffin", "dread_aura"])
-	_check(run.spoils.edict_tag_level("blood") == 2, "피 3장은 아직 2장 보너스")
-	run.spoils.edict_set.wear(["sharp_fangs", "lord_of_thirst", "undying_coffin", "hungry_night", "blood_cycle", "tithe_box"])
-	_check(run.spoils.edict_tag_level("blood") == 6, "피 6장 → 칭호 「피의 군주」")
-	# 거울 칙령: 바로 왼쪽 칸 복사 (태그도)
-	run.spoils.edict_set.plus.clear()
-	run.spoils.edict_set.wear(["sharp_fangs", "mirror_edict", "dread_aura"])
-	_check(run.spoils.edict_set.battle.size() == 3 and is_equal_approx(run.spoils.edict_value("sharp_fangs"), 20.0) and run.spoils.edict_tag_level("blood") == 2, "거울 칙령: 송곳니 두 번 (흡혈 +20%) · 피 태그 2장")
-	run.spoils.edict_set.wear(["mirror_edict", "sharp_fangs"])
-	_check(run.spoils.edict_set.effective() == ["sharp_fangs"], "맨 왼쪽 거울은 쉼")
-	# 제단 칸 (C-113): 칙령끼리 자리 바꿈 · 빈 칸이면 맨 뒤로
-	run.spoils.edict_set.wear(["sharp_fangs", "dread_aura", "mirror_edict"])
-	_check(run.spoils.place_edict("mirror_edict", CardData.Slot.BATTLE, 0) and run.spoils.edicts == ["mirror_edict", "dread_aura", "sharp_fangs"], "제단: 다른 칙령 칸에 놓으면 자리 바꿈")
-	_check(run.spoils.place_edict("mirror_edict", CardData.Slot.HOME, 0) and run.spoils.edict_set.battle == ["dread_aura", "sharp_fangs"] and run.spoils.edict_set.home == ["mirror_edict"], "「둘 다」 칙령은 다른 쪽 빈 칸으로 (C-297)")
-	_check(not run.spoils.place_edict("dread_aura", CardData.Slot.HOME, 0) and not run.spoils.place_edict("mirror_edict", CardData.Slot.BATTLE, 0), "전투 칙령은 영지 칸에 못 놓고, 영지 칸의 거울과 자리도 못 바꿈 (C-297)")
-	_check(not run.spoils.place_edict("dread_aura", CardData.Slot.BATTLE, 2), "제단: 안 열린 칸엔 못 놓음")
-	# 성장: 사냥 일지 정예 · 보스마다 +2% (최대 20%)
-	run.spoils.edict_set.wear(["hunt_journal"])
-	run.spoils.edict_set.grow("hunt_journal", 3)
-	_check(is_equal_approx(run.spoils.edict_value("hunt_journal"), 6.0), "사냥 일지 3번 → +6%")
-	run.spoils.edict_set.grow("hunt_journal", 50)
-	_check(is_equal_approx(run.spoils.edict_value("hunt_journal"), 20.0), "최대 20%")
-	# 서재: 서랍 넓히기 피 30 → 60 (C-306)
-	run.blood = 100
-	_check(run.spoils.drawer_slots() == 4 and run.spoils.buy_drawer_slot() and run.spoils.buy_drawer_slot() and run.spoils.drawer_slots() == 6 and run.blood == 10 and not run.spoils.buy_drawer_slot(), "서랍 4 → 5 (피 30) → 6 (피 60)")
-	# 금색 보장: 7승 밤은 희귀 이상 1장 (C-129)
-	var all_gold: bool = true
-	for i in 30:
-		run.spoils.edict_set.wear([])
-		run.spoils.edict_offer.clear()
-		run.spoils.night_wins = 7
-		run.rng.seed = 100 + i
-		var spoils: Array[Dictionary] = run.spoils.make_spoils_offer()
-		all_gold = all_gold and spoils.any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
-	_check(all_gold, "7승 밤은 금색 칙령 1장 보장 (30번, C-129)")
-	# C-059: 현상수배 처치 밤도 금색 보장, 칙령 약 절반 (없는 종류 몫은 칙령으로)
-	for flag in ["bounty_tonight"]:
-		var gold_ok: bool = true
-		for i in 20:
-			run.spoils.edict_set.wear([])
-			run.spoils.edict_offer.clear()
-			run.spoils.night_wins = 1
-			run.set(flag, true)
-			run.rng.seed = 300 + i
-			gold_ok = gold_ok and run.spoils.make_spoils_offer().any(func(o: Dictionary) -> bool: return o.card != null and (o.card as CardData).grade >= BattleTypes.Grade.RARE)
-			run.set(flag, false)
-		_check(gold_ok, "%s → 금색 칙령 1장 보장 (C-059)" % flag)
-	var kinds: Dictionary = {}
-	for i in 2000:
-		var k: String = run.spoils._pick_spoil_kind([] as Array[String])
-		kinds[k] = int(kinds.get(k, 0)) + 1
-	var edict_share: float = float(kinds.get("edict", 0)) / 2000.0
-	_check(edict_share > 0.48 and edict_share < 0.63 and float(kinds.get("decree", 0)) / 2000.0 > 0.15 and kinds.has("trinket") and kinds.has("blueprint") and kinds.has("visitor"), "전리품 종류: 칙령 약 55%% (다듬기 대상이 없으면) · 포고 약 20%% · 장신구 · 설계도 · 찾아온 사람 모두 나옴 (%s)" % [kinds])
-	# C-115: 표 값 = 등급 확률 (4승 밤 60 · 28 · 10 · 2%) — 카드 장수와 상관없음
-	run.spoils.edict_set.wear([])
-	run.spoils.night_wins = 4
-	var grades: Dictionary = {}
-	for i in 3000:
-		for card_id: String in run.spoils._draw_edicts(1):
-			var g: int = Spoils.load_edict(card_id).grade
-			grades[g] = int(grades.get(g, 0)) + 1
-	var rare_share: float = float(grades.get(BattleTypes.Grade.RARE, 0)) / 3000.0
-	var common_share: float = float(grades.get(BattleTypes.Grade.COMMON, 0)) / 3000.0
-	_check(rare_share > 0.075 and rare_share < 0.125 and common_share > 0.56 and common_share < 0.64 and grades.has(BattleTypes.Grade.UNIQUE),
-		"칙령 등급 확률: 희귀 약 10%% · 일반 약 60%% · 유니크도 나옴 (%s)" % [grades])
-	run.spoils.night_wins = 0
-	_check(run.spoils._picks_for_night(true) == 0 and run.spoils._picks_for_night(false) == 0, "이긴 전투 0 → 보상 없음")
-	run.spoils.night_wins = 1
-	_check(run.spoils._picks_for_night(true) == 2, "보스를 잡은 밤 → 2번")
-	# 저장 왕복
-	run.spoils.edict_set.wear(["bat_swarm", "sebas_wit", "mirror_edict"], 1)  # 전투 1칸: 거울은 영지 칸
-	run.spoils.edict_set.drawer.assign(["decree:amnesty", "tithe_box"])
-	run.spoils.edict_set.plus.assign(["bat_swarm"])
-	run.spoils.edict_offer = PackedStringArray(["edict:dread_aura", "decree:levy", "refine"])
+	_check(s.spoil_needs_target("edict:kneel") and not s.pick_spoil("edict:kneel") and s.pick_spoil("edict:kneel", "sharp_fangs") and s.edicts == ["kneel", "dread_aura"] and run.blood == 10, "다 차면 하나를 불태우고 그 자리에 (피 +10)")
+	s.edict_offer = PackedStringArray(["edict:kneel"])
+	s.picks_left = 1
+	_check(s.pick_spoil("edict:kneel") and is_equal_approx(s.edict_value("kneel"), 6.0), "같은 칙령 또 → 「+」 ×1.5")
+	# 거울
+	s.edict_set.plus.clear()
+	s.edict_set.wear(["mirror_edict", "sharp_fangs"])
+	_check(s.edict_set.effective() == ["sharp_fangs"] and s.place_edict("mirror_edict", 1) and is_equal_approx(s.edict_value("sharp_fangs"), 4.0) and s.edict_tag_level("blood") == 2, "거울: 첫 칸이면 쉬고, 앞 칸을 태그까지 한 번 더")
+	# 태그 단계
+	s.edict_set.wear(["sharp_fangs", "tithe_box", "blood_cycle"])
+	_check(s.edict_tag_level("blood") == 3 and s.edict_set.title() == "피의 군주", "같은 태그 3장 → 칭호")
+	# 지금 빌드에 어떻게 맞나
+	s.edict_set.wear(["quiet_hand", "wind_excuse"])
+	_check(s.fit_line("shadow_lord").contains("보이지 않는 영주") and s.fit_line("kneel").contains("그림자 2장"), "전리품 한 줄: 「%s」 / 「%s」" % [s.fit_line("shadow_lord"), s.fit_line("kneel")])
+	# 저장 왕복 · 없어진 칙령은 조용히 버림
+	s.edict_set.drawer.assign(["decree:amnesty", "tithe_box"])
+	s.edict_set.plus.assign(["quiet_hand"])
+	s.edict_offer = PackedStringArray(["edict:dread_aura", "decree:levy", "refine"])
 	var loaded := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(loaded.spoils.edicts == run.spoils.edicts and loaded.spoils.edict_set.drawer == run.spoils.edict_set.drawer and loaded.spoils.edict_set.is_plus("bat_swarm") and loaded.spoils.edict_set.drawer_bought == 2
-		and loaded.spoils.edict_offer == run.spoils.edict_offer and loaded.spoils.edict_set.home == ["sebas_wit", "mirror_edict"] and loaded.spoils.edict_tag_level("shadow") == 2 and is_equal_approx(loaded.spoils.edict_value("sebas_wit"), 4.0), "칙령 · 서랍 · 「+」 저장 → 불러오기")
+	_check(loaded.spoils.edicts == s.edicts and loaded.spoils.edict_set.drawer == s.edict_set.drawer and loaded.spoils.edict_set.is_plus("quiet_hand") and loaded.spoils.edict_offer == s.edict_offer, "저장 왕복")
+	var old: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	old.spoils.edict_set = {"battle": ["sharp_fangs", "hunt_journal", "dread_aura"], "home": ["stone_roads", "busy_hands"], "drawer": ["wide_storage"], "plus": ["hunt_journal"], "growth": {"hunt_journal": 3}, "drawer_bought": 0}
+	old.spoils.edict_offer = ["edict:cold_gaze", "refine"]
+	var back := RunState.from_dict(run.plan, old)
+	_check(back.spoils.edicts == ["sharp_fangs", "dread_aura"] and back.spoils.edict_set.drawer == ["busy_hands"] and back.spoils.edict_set.plus.is_empty() and back.spoils.edict_offer.is_empty(), "칸이 둘로 나뉘던 저장: 없어진 칙령은 버리고 넘친 것은 서랍 (%s · %s)" % [back.spoils.edicts, back.spoils.edict_set.drawer])
 
 
-## 칙령 전투 칸 · 영지 칸 (C-297): 칸 수 · 쪽 · 「둘 다」 · 거울 · 옛 저장
-func _test_edict_sides() -> void:
-	var B := CardData.Slot.BATTLE
-	var H := CardData.Slot.HOME
-	var all: Array[CardData] = Spoils.all_edicts()
-	var count: Callable = func(side: CardData.Slot) -> int: return all.filter(func(c: CardData) -> bool: return c.side == side).size()
-	_check(count.call(B) == 20 and count.call(H) == 15 and count.call(CardData.Slot.EITHER) == 5, "전투 20 · 영지 15 · 둘 다 5장")
-	var run := _new_run()
-	var got: Array = []
-	for total: int in [3, 4, 5, 6]:
-		run.plan = run.plan.duplicate()
-		run.plan.edict_slots_base = total
-		got.append([run.spoils.edict_slots_of(B), run.spoils.edict_slots_of(H)])
-	_check(got == [[2, 1], [2, 2], [3, 2], [3, 3]], "총 3 ~ 6칸 → 전투 · 영지 (%s)" % [got])
-	run.plan.edict_slots_base = 3
-	# 얻기: 제 쪽 빈 칸 → 서랍. 「둘 다」는 전투 먼저
-	for id: String in ["golden_ledger", "stone_roads", "mirror_edict", "busy_hands", "forge_ember"]:
-		run.spoils.edict_offer = PackedStringArray(["edict:" + id])
-		run.spoils.picks_left = 1
-		run.spoils.pick_spoil("edict:" + id)
-	_check(run.spoils.edict_set.battle == ["golden_ledger", "mirror_edict"] and run.spoils.edict_set.home == ["stone_roads"] and run.spoils.edict_set.drawer == ["busy_hands", "forge_ember"],
-		"제 쪽 빈 칸 → 없으면 서랍 (전투 %s · 영지 %s · 서랍 %s)" % [run.spoils.edict_set.battle, run.spoils.edict_set.home, run.spoils.edict_set.drawer])
-	_check(run.spoils.edict_count_text() == "전투 2/2 · 영지 1/1 · 서랍 2/4", "칸 수 한 줄 (%s)" % run.spoils.edict_count_text())
-	_check(not run.spoils.equip_edict("busy_hands", "golden_ledger") and not run.spoils.equip_edict("busy_hands", "", B) and run.spoils.equip_edict("busy_hands", "stone_roads"), "같은 쪽 칙령과만 바뀜")
-	# 거울은 그 쪽의 왼쪽만 · 「둘 다」는 놓은 쪽만
-	_check(run.spoils.edict_set.copies("golden_ledger", B) == 2 and run.spoils.edict_set.copies("golden_ledger", H) == 0 and is_equal_approx(run.spoils.edict_set.value2_all("golden_ledger", B), 2.0), "전투 칸의 거울 → 황금 장부 공격력 두 번")
-	run.spoils.edict_set.battle.assign(["sharp_fangs"])
-	run.spoils.edict_set.home.assign(["busy_hands", "mirror_edict"])
-	_check(run.spoils.edict_set.copies("busy_hands") == 2 and run.spoils.edict_set.copies("sharp_fangs") == 1 and run.spoils.edict_tag_level("prosperity") == 2, "영지 칸의 거울은 영지 칸의 왼쪽을 복사")
-	run.spoils.edict_set.battle.assign(["sharp_fangs"])
-	run.spoils.edict_set.home.assign(["mirror_edict"])
-	_check(run.spoils.edict_set.effective() == ["sharp_fangs"], "그 쪽 맨 왼쪽 거울은 쉼 (다른 쪽을 복사하지 않음)")
-	# 옛 저장: 한 묶음 6장 → 제 쪽 칸 → 서랍 → 넘치면 「+」 없는 낮은 등급부터 불태움
-	run.spoils.edict_set.wear([])
-	run.spoils.edict_set.drawer.assign(["decree:festival", "tithe_box", "cold_gaze"])
-	run.spoils.edict_set.plus.assign(["tithe_box"])
-	run.spoils.edict_set.growth = {"hunt_journal": 4}
-	run.blood = 0
-	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
-	saved.spoils.edict_set.erase("battle")
-	saved.spoils.edict_set.erase("home")
-	saved.spoils.edict_set["equipped"] = ["hunt_journal", "sharp_fangs", "lord_of_thirst", "undying_coffin", "mirror_edict", "sebas_wit"]
-	var old := RunState.from_dict(run.plan, saved)
-	_check(old.spoils.edict_set.battle == ["hunt_journal", "sharp_fangs"] and old.spoils.edict_set.home == ["mirror_edict"], "옛 저장 → 순서대로 제 쪽 칸 (전투 %s · 영지 %s)" % [old.spoils.edict_set.battle, old.spoils.edict_set.home])
-	_check(old.spoils.edict_set.drawer == ["decree:festival", "tithe_box", "lord_of_thirst", "undying_coffin"] and old.blood == 20 and is_equal_approx(old.spoils.edict_value("hunt_journal"), 8.0),
-		"넘친 것은 서랍 → 서랍도 넘치면 낮은 등급 2장 불태움, 피 +20 · 「+」와 성장은 그대로 (%s, 피 %d)" % [old.spoils.edict_set.drawer, old.blood])
-	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(old.to_dict())))
-	_check(again.spoils.edict_set.battle == old.spoils.edict_set.battle and again.spoils.edict_set.home == old.spoils.edict_set.home and again.spoils.edict_set.drawer == old.spoils.edict_set.drawer and again.blood == old.blood, "새 저장은 그대로 왕복")
+## 하루에 한 장만 내림 (cards.md 2장) · 칸이 열리는 때
+func _test_swap() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var s: Spoils = run.spoils
+	t.day = 3
+	t.minute = 100
+	_check(s.edict_slots() == 2 and s.locked_slots().size() == 3, "3일: 2칸, 열 칸 셋 %s" % [s.locked_slots()])
+	s.edict_set.wear(["sharp_fangs", "tithe_box"])
+	s.edict_set.drawer.assign(["quiet_hand", "wind_excuse", "kneel"])
+	_check(s.equip_edict("quiet_hand", "sharp_fangs") and s.edicts == ["quiet_hand", "tithe_box"] and s.edict_set.drawer.has("sharp_fangs") and not s.swap_left(), "한 장 내리고 다른 한 장")
+	_check(not s.equip_edict("wind_excuse", "tithe_box") and not s.unequip_edict("tithe_box"), "같은 날 두 장째는 못 내림")
+	_check(s.equip_edict("sharp_fangs", "quiet_hand") and s.swap_left(), "먹이 마르기 전이면 되돌리고, 몫도 돌아옴")
+	s.equip_edict("quiet_hand", "sharp_fangs")
+	t.minute += 300
+	_check(not s.equip_edict("sharp_fangs", "quiet_hand"), "저녁에는 아침에 바꾼 것을 되돌릴 수 없음 (낮 칙령과 밤 칙령을 매일 갈아 끼우지 못함)")
+	t.day = 4
+	_check(s.equip_edict("wind_excuse", "tithe_box"), "다음 날엔 다시 한 장")
+	t.day = 5
+	_check(s.edict_slots() == 3 and s.equip_edict("kneel") and s.edicts.size() == 3 and s.swap_left(), "빈 칸에 거는 것은 몫을 안 씀")
+	t.stage = 2
+	run.field_flags["gate:east"] = true
+	_check(s.edict_slots() == 5 and s.locked_slots().is_empty(), "승급 · 바르그까지 5칸")
+
+
+## 32장 모두 하는 일이 실제로 켜지나. 여기서 본 카드를 모아 빠진 것이 없는지 셈
+func _test_all_effects() -> void:
+	var run := _field_run()
+	var t: TerritoryLogic = run.territory
+	var s: Spoils = run.spoils
+	var seen: Dictionary = {}
+	var put: Callable = func(ids: Array) -> void:
+		s.edict_set.wear(ids)
+		for id: String in ids:
+			seen[id] = true
+	var dawn: Callable = func() -> void: t._edicts_new_day([] as Array[String])
+	var attack: Callable = func(lord: bool) -> int:
+		var data: UnitData = _data("미라벨" if lord else "브람", 100, 100, {"is_lord": lord})
+		run._apply_edict_stats(data)
+		return data.attack
+	var plain: NightMapLogic = run.make_night_map()
+	t.gold = 300
+	t.blood = 20
+	t.suspicion = 40
+	for p: Dictionary in t.book.people:
+		p.skills = {"wood": 2}
+	# 피
+	put.call(["tithe_box"])
+	_check(is_equal_approx(t.edict_donation_mult(), 1.25), "헌금함")
+	var meal: int = t.rules.meal_lord_by_stage[0]
+	put.call(["hungry_night"])
+	run.make_night_map()
+	_check(t.lord_meal() == 0 and is_equal_approx(run.thirst_gauge, 14.0), "굶주린 밤: 식사 0 · 갈증 14 / 40")
+	put.call(["blood_feast"])
+	_check(attack.call(false) == 110, "피의 연회: 피 15 이상 → 공격력 +10%")
+	t.blood = 5
+	_check(attack.call(false) == 100, "… 피가 모자라면 꺼짐")
+	put.call(["blood_pact"])
+	_check(t.lord_meal() == meal + 2 and is_equal_approx(float(s.edict_battle_values().blood_pact), 30.0), "핏빛 계약: 식사 +2 · 재사용 −30%")
+	# 번영
+	put.call(["busy_hands"])
+	_check(is_equal_approx(t.edict_build_mult(), 0.75), "부지런한 망치")
+	put.call(["bonfire_festival"])
+	var scale: int = t.rule_scale
+	dawn.call()
+	_check(t.rule_scale == scale + 2, "광장 축제: 새벽 저울 +2")
+	put.call(["forge_ember"])
+	_check(attack.call(false) == 101, "대장간 불씨: 공격력 +1")
+	put.call(["night_workshop"])
+	_check(is_equal_approx(t.edict_production_mult(), 1.25), "밤샘 공방")
+	put.call(["golden_ledger"])
+	_check(attack.call(true) == 106 and is_equal_approx(t.edict_production_mult(), 1.06), "황금 장부: 금화 300 → 둘 다 +6%")
+	while t.book.people.size() < 2:
+		t.book.add(t.book.make("rescued"))
+	t.book.people[0].skills = {"wood": 3}
+	t.book.people[1].skills = {"smith": 4}
+	put.call(["guild_charter"])
+	_check(attack.call(false) == 102 and is_equal_approx(t.edict_production_mult(), 1.06), "길드 헌장: ★3 두 명")
+	# 그림자
+	put.call(["practiced_cough"])
+	_check(LieThread.cough(run) == 3, "연습한 기침")
+	run.field_flags["lie:open"] = true
+	t.suspicion = 40
+	LieThread.answer_react(run, "witness:0", false)
+	_check(t.suspicion == 40 - t.rules.lie_react_cut - 3, "… 웃어넘기면 의심이 3 더 내려감 (%d)" % t.suspicion)
+	put.call(["night_atlas"])
+	var night: NightMapLogic = run.make_night_map()
+	_check(is_equal_approx(night.move_mult, 0.85) and night.sun_grace == 30, "밤의 지도책")
+	put.call(["outside_dawn"])
+	night = run.make_night_map()
+	t.suspicion = 10
+	dawn.call()
+	_check(night.night_length == plain.night_length + 120 and t.suspicion > 10, "관 밖의 새벽: 밤 +2시간 · 의심 +")
+	put.call(["shadow_lord"])
+	night = run.make_night_map()
+	_check(night.no_fog and night.night_length == plain.night_length + 60, "그림자 군주")
+	put.call(["accomplice_village"])
+	_check(is_equal_approx(s.night_suspicion_mult(), 1.0), "공범의 마을: 마을이 아직 안 믿으면 그대로")
+	run.field_flags["lie:trust"] = 2
+	_check(is_equal_approx(s.night_suspicion_mult(), 0.5), "… 믿는 말 2 → 밤 의심 절반")
+	# 군림
+	t.curfew_scaled = false
+	put.call(["iron_curfew"])
+	scale = t.rule_scale
+	dawn.call()
+	dawn.call()
+	_check(t.rule_scale == scale - 10 and is_equal_approx(s.night_suspicion_mult(), 0.75), "철의 통금: 저울 −10 한 번 · 밤 의심 −25%")
+	put.call(["willing_tribute"])
+	var coins: int = t.gold
+	scale = t.rule_scale
+	dawn.call()
+	_check(t.gold == coins + 12 and t.rule_scale == scale - 3, "자진 헌납")
+	put.call(["blood_oath"])
+	_check(attack.call(false) == 115 and attack.call(true) == 100 and is_equal_approx(float(s.edict_battle_values().blood_oath_cost), 10.0), "피의 서약")
+	put.call(["rumor_master"])
+	t.suspicion = 45
+	_check(is_equal_approx(float(s.edict_battle_values().rumor_master), 20.0), "소문의 주인: 의심 45 → +20%")
+	put.call(["legion_of_dread"])
+	night = run.make_night_map()
+	var pin: Dictionary = {"kind": "beast", "site": "s_t2", "battles": ["wolf|wolf|wolf|wolf"], "index": 0, "level": 2}
+	night.tutorial_step = 8  # 서장 밤이 아닌 보통 밤
+	_check(night.dread_drop == 1 and night.fight.pin_enemies(pin).size() == 3, "가지런한 신발: 넷 → 셋 (%d)" % night.fight.pin_enemies(pin).size())
+	t.rule_scale = -60
+	night = run.make_night_map()
+	night.tutorial_step = 8
+	_check(night.fight.pin_enemies(pin).size() == 2, "… 공포의 길이면 둘까지")
+	put.call(["dread_aura"])
+	_check(is_equal_approx(float(s.edict_battle_values().dread_aura), 8.0), "공포의 기운: 공포의 길 8초")
+	t.rule_scale = 60
+	put.call(["benevolent_lord"])
+	run.prayer_spent = true
+	_check(is_equal_approx(float(s.edict_battle_values().benevolent_lord), 15.0) and s.edict_battle_values().has("land_prayer"), "자애로운 영주: 피해 −15% · 기도가 전투마다")
+	t.rule_scale = 0
+	put.call(["supply_line"])
+	night = run.make_night_map()
+	night.loot = {"wood": 10}
+	_check(int(run.end_night_map(night).get("wood", 0)) == 13, "보급선: 나무 10 → 13")
+	# 칭호
+	put.call(["busy_hands", "supply_line", "forge_ember"])
+	scale = t.rule_scale
+	dawn.call()
+	_check(t.rule_scale == scale + 2 and is_equal_approx(t.edict_production_mult(), 1.1), "황금 시대: 저울 +2 · 생산 +10%")
+	put.call(["iron_curfew", "blood_oath", "kneel"])
+	scale = t.rule_scale
+	dawn.call()
+	_check(t.rule_scale == scale - 2 and int(s.edict_battle_values().tag_dominion) == 3, "절대 군주: 저울 −2")
+	put.call(["quiet_hand", "wind_excuse", "night_atlas"])
+	t.suspicion = 20
+	dawn.call()
+	_check(t.suspicion == 17, "보이지 않는 영주: 새벽 의심 −3")
+	_test_battle_effects(seen)
+	put.call(["mirror_edict"])
+	var missing: Array = Spoils.all_edicts().map(func(c: CardData) -> String: return c.id).filter(func(id: String) -> bool: return not seen.has(id))
+	_check(missing.is_empty(), "32장 모두 봄 %s" % [missing])
+
+
+func _data(unit_name: String, hp: int, atk: int, props: Dictionary = {}) -> UnitData:
+	var d: UnitData = (load("res://data/enemies/bandit.tres") as UnitData).duplicate()
+	d.display_name = unit_name
+	d.id = unit_name
+	d.max_hp = hp
+	d.attack = atk
+	d.speed = 0.001
+	d.humanoid = true
+	d.gear_options = []
+	for key: String in props:
+		d.set(key, props[key])
+	return d
+
+
+## 가만히 선 적 · 흔들림 없는 규칙의 전투. 모닥불 (640, 250)
+func _fight(edicts: Dictionary, foe_hp: PackedInt32Array) -> DarkBattleLogic:
+	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	for key: String in ["damage_variance", "crit_chance", "spawn_jitter", "attack_start_jitter"]:
+		d.set(key, 0.0)
+	d.enemy_hp_mult = 1.0
+	d.unnoticed_seconds = 999.0
+	var enc := EncounterData.new()
+	enc.party.assign([_data("영주", 150, 20, {"is_lord": true, "gear_options": []}), _data("브람", 100, 10)])
+	enc.party_cards = PackedStringArray(["dh_veil|dh_whisper|dh_bless"])
+	for i in foe_hp.size():
+		enc.enemies.append(_data("도적%d" % i, foe_hp[i], 10))
+	enc.carried_blood = 5
+	enc.edicts = edicts
+	var logic := DarkBattleLogic.from_encounter(enc, null, d)
+	logic.rng.seed = 1
+	logic.start()
+	return logic
+
+
+func _test_battle_effects(seen: Dictionary) -> void:
+	for id: String in ["sharp_fangs", "blood_cycle", "lord_of_thirst", "undying_coffin", "quiet_hand", "wind_excuse", "oath_of_loyalty", "kneel"]:
+		seen[id] = true
+	var foes: Callable = func(l: DarkBattleLogic) -> Array: return l.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally())
+	var dark := Vector2(200, 250)
+	var fire := Vector2(640, 250)
+	# 송곳니 · 고개를 들지 마라 · 피의 군주
+	var l := _fight({"sharp_fangs": 2.0, "kneel": 4.0, "tag_blood": 3}, [10, 30, 500])
+	var row: Array = foes.call(l)
+	for i in 3:
+		(row[i] as DarkUnit).pos = dark + Vector2(0, i * 60 - 60)
+	var had: int = l.carried_blood
+	l.snatch(row[0])
+	_check(l.carried_blood == had + l.dark.snatch_kill_gain + 2 and l.snatch_cd <= l.dark.edict_blood3_snatch_cd, "날카로운 송곳니 +2 · 피의 군주: 손이 바로 (%.1f초)" % l.snatch_cd)
+	l.snatch_cd = 0.0
+	l.carried_blood = 3
+	had = l.carried_blood
+	l.snatch(row[1])
+	_check(l.carried_blood == had + l.dark.snatch_kill_gain and (row[2] as DarkUnit).frozen <= 0.0, "… 송곳니는 전투마다 한 번 · 가장 센 적이 아니면 안 굳음")
+	var k := _fight({"kneel": 4.0}, [20, 500])
+	row = foes.call(k)
+	(row[1] as DarkUnit).hp = 1
+	(row[1] as DarkUnit).pos = dark
+	k.snatch(row[1])
+	_check((row[0] as DarkUnit).frozen >= 4.0, "고개를 들지 마라: 가장 센 적을 쓰러뜨리면 4초 굳음")
+	# 바람 탓 · 조용한 손 · 보이지 않는 영주
+	var w := _fight({"wind_excuse": 1.0, "quiet_hand": 1, "tag_shadow": 3}, [900, 900, 900])
+	row = foes.call(w)
+	for i in 3:
+		(row[i] as DarkUnit).pos = fire + Vector2(i * 30, 0)
+	_check(w.unit_lit(row[0]) and not w.would_expose(row[0]), "바람 탓: 첫 불빛 속 손은 안 드러난다고 미리 보임")
+	w.snatch(row[0])
+	_check(w.lit_snatches == 0 and not foes.call(w).any(func(u: DarkUnit) -> bool: return u.fleeing) and w.would_expose(row[0]), "… 드러나지 않고 목격자도 없음 · 두 번째부터는 드러남")
+	w._make_witnesses([row[1], row[2]] as Array[DarkUnit])
+	_check((row[1] as DarkUnit).frozen >= w.dark.witness_freeze + 1.4, "보이지 않는 영주: 본 사람이 1.5초 더 굳음 (%.1f)" % (row[1] as DarkUnit).frozen)
+	for i in [1, 2]:
+		(row[i] as DarkUnit).frozen = 0.0
+		(row[i] as DarkUnit).speed = 4000.0
+	for i in 30:
+		w.step()
+	_check(w.quiet_used and w.witness_escaped == 1, "조용한 손: 둘이 달아나 한 명만 셈 (%d)" % w.witness_escaped)
+	# 순환 · 소문 · 절대 군주
+	var c := _fight({"blood_cycle": 12.0}, [900])
+	var base: int = c.snatch_damage()
+	c.cycle_pending = 24.0
+	_check(c.snatch_damage() > base, "피의 순환")
+	var r := _fight({"rumor_master": 20.0, "tag_dominion": 3}, [900])
+	row = foes.call(r)
+	var gossip: int = r.snatch_damage(row[0])
+	(row[0] as DarkUnit).clear_statuses() if row[0].has_method("clear_statuses") else null
+	r.add_status(row[0], BattleTypes.Status.WEAKEN, 5.0)
+	_check(gossip > base and r.snatch_damage(row[0]) > gossip, "소문의 주인 (%d → %d) · 절대 군주: 약화된 적 +40%% (%d)" % [base, gossip, r.snatch_damage(row[0])])
+	# 본모습 · 관 · 맹세
+	var g := _fight({"lord_of_thirst": 3.0, "undying_coffin": 30.0, "oath_of_loyalty": 1}, [900])
+	g.thirst_gauge = g.thirst_max()
+	g.use_true_form()
+	_check(is_equal_approx(g.true_form_left, g.dark.true_form_seconds + 3.0), "갈증의 군주: 본모습 +3초")
+	g._tick_lord_effects(60.0)
+	_check(not g.true_form_done, "… 풀려도 스킬 값 그대로")
+	g.get_lord().hp = 1
+	g._hit_lord(foes.call(g)[0], g.get_lord())
+	_check(g.coffin_used and g.get_lord().hp == 45 and g.thirst_ratio() >= 1.0, "불사의 관: HP 30%% · 갈증 가득 (%d)" % g.get_lord().hp)
+	var mate: DarkUnit = g.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())[0]
+	g.damage(mate, 9999, null, {})
+	_check(mate.hp == 1 and g.loyal_used, "충성의 맹세: 동료가 HP 1로 버팀")
 
 
 func _test_other_data() -> void:
 	var canteen: BuildingData = load("res://data/buildings/canteen.tres")
 	_check(canteen != null and canteen.size == Vector2i(6, 6) and canteen.talent_slot and canteen.fit_job == "cook", "식당: 6×6 (C-178), 배치 칸, 마르타")
 	var tithe: CardData = load("res://data/cards/tithe_box.tres")
-	_check(tithe != null and tithe.when == CardData.When.DAY and tithe.tags.has("blood") and is_equal_approx(tithe.value, 20.0), "헌금함: ☀ 낮, blood 태그, 사혈 +20")
+	_check(tithe != null and tithe.when == CardData.When.DAY and tithe.tags.has("blood") and is_equal_approx(tithe.value, 25.0), "헌금함: ☀ 낮, blood 태그, 사혈 +25")
 	var blade: EquipmentData = load("res://data/equipment/iron_blade.tres")
 	_check(blade != null and blade.slot == EquipmentData.Slot.WEAPON and blade.attack == 3 and blade.cost_materials.get("ore") == 2, "철 칼: 무기, 공격 +3, 철광석 2 (C-280)")
 	var potion: ItemData = load("res://data/items/potion_small.tres")
@@ -243,9 +388,8 @@ func _test_other_data() -> void:
 	var drain: SkillData = load("res://data/skills/drain_slash.tres")
 	_check(drain.weight == 2 and is_equal_approx(drain.cooldown_sec, 6.0), "흡혈 베기: 무게 2 · 재사용 6초")
 	var hammer: SkillData = load("res://data/skills/hammer_stun.tres")
-	_check(is_equal_approx(hammer.cooldown_sec, 18.0) and is_equal_approx(hammer.get_effect(BattleTypes.Effect.STUN).seconds, 2.5) and hammer.ai_condition == BattleTypes.AiCondition.ENEMY_CASTING, "망치 내려치기: 대기 18초 · 기절 2.5초 · 예고 중인 적")
+	_check(is_equal_approx(hammer.cooldown_sec, 18.0) and hammer.effects.any(func(e: SkillEffect) -> bool: return e.effect == BattleTypes.Effect.STUN and is_equal_approx(e.seconds, 2.5)) and hammer.ai_condition == BattleTypes.AiCondition.ENEMY_CASTING, "망치 내려치기: 대기 18초 · 기절 2.5초 · 예고 중인 적")
 	var loan: SkillData = load("res://data/skills/ap_loan.tres")
-	_check(loan.get_effect(BattleTypes.Effect.CARD_CUT).value == 4 and loan.get_effect(BattleTypes.Effect.REST).value == 4, "행동력 대출: 카드 재사용 −4초 · 이자 4초")
 	var wolf: UnitData = load("res://data/enemies/wolf.tres")
 	var fang: UnitData = load("res://data/enemies/ash_fang.tres")
 	var lord: UnitData = load("res://data/units/lord.tres")

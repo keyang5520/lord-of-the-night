@@ -35,7 +35,7 @@ func _run() -> void:
 	var title: Label = current_scene.find_child("EndingTitle", true, false)
 	var text: Label = current_scene.find_child("EndingText", true, false)
 	var next: Button = current_scene.find_child("EndingNext", true, false)
-	_check(title != null and text != null and next != null and text.text.contains("베르톨트 케일") and next.text == "▶", "엔딩 화면: 제목 · 글 (무릎 꿇은 남작) · [▶]")
+	_check(title != null and text != null and next != null and text.text.contains("성문 등") and next.text == "▶", "엔딩 화면: 제목 · 글 (되찾은 등) · [▶]")
 	_check(Rect2(Vector2.ZERO, Vector2(root.size)).encloses(text.get_global_rect()) and Rect2(Vector2.ZERO, Vector2(root.size)).encloses(next.get_global_rect()), "글 · 버튼이 화면 안")
 	var seen: String = text.text
 	var steps: int = 0
@@ -57,9 +57,15 @@ func _run() -> void:
 	await _frames(10)
 	text = current_scene.find_child("EndingText", true, false)
 	next = current_scene.find_child("EndingNext", true, false)
-	_check(text.text.contains("베르톨트 케일") and text.text.contains("카시안이 질렀다"), "① 남작이 인장 반지를 내려놓음 · 「불은 카시안이 질렀다!」")
-	next.pressed.emit()
+	next.pressed.emit()  # 되찾은 등 다음 장
 	await _frames(2)
+	_check(text.text.contains("베르톨트 케일") and text.text.contains("카시안이 질렀다"), "① 남작이 인장 반지를 내려놓음 · 「불은 카시안이 질렀다!」")
+	var talk: String = ""
+	for i in EndingText.BARON_TALK.size() + 1:  # 7년을 쫓은 사람과의 대화 → 고르기
+		next.pressed.emit()
+		await _frames(2)
+		talk += text.text
+	_check(talk.contains("나도 흔들었소"), "고르기 앞의 대화")
 	var jail: Button = current_scene.find_child("EndingChoice_jailed", true, false)
 	_check(jail != null and jail.is_visible_in_tree() and not next.visible and current_scene.find_child("EndingChoice_drank", true, false).is_visible_in_tree(),
 		"② 고르기: [피를 마신다] · [감옥에 가둔다] ([▶] 숨김)")

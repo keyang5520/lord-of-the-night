@@ -37,7 +37,7 @@ func _run() -> void:
 	gs.night_map.move_to("w_t1")
 	gs.night_map.move_to("w_t2")
 	print("[길목]")
-	_check(await _to_fight(gs, "w_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene._logic.lord_skills[0].id == "dh_bless" and current_scene._hold_button.visible and not current_scene._form_button.visible, "브람 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
+	_check(await _to_fight(gs, "w_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene.battle.lord_skills[0].id == "dh_bless" and current_scene.hold_button.visible and not current_scene.form_button.visible, "브람 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
 	await _snap("2_pack")
 	await _finish(gs)
 	await _hush(gs)
@@ -46,25 +46,25 @@ func _run() -> void:
 	print("[잿빛 송곳니]")
 	_check(await _to_fight(gs, "w_t5"), "송곳니 굴")
 	var battle: Node = current_scene
-	_check(battle._logic.bare_at_half != null and not battle._form_button.visible, "처음엔 본모습 버튼 없음")
+	_check(battle.battle.bare_at_half != null and not battle.form_button.visible, "처음엔 본모습 버튼 없음")
 	await _wait(0.6)
 	await _snap("3_fang")
-	var fang: DarkUnit = battle._logic.bare_at_half
-	battle._logic._damage(fang, 9999, null, {"snatch": true, "lit": false})
+	var fang: DarkUnit = battle.battle.bare_at_half
+	battle.battle._damage(fang, 9999, null, {"snatch": true, "lit": false})
 	await _frames(3)
-	_check(fang.hp == ceili(fang.data.max_hp / 2.0) and battle._logic.clouds.is_empty(), "한 방에 깎여도 절반에서 멈추고 구름이 걷힘")
-	_check(battle._form_button.visible and battle.time_scale() == 0.0 and gs.guide_busy(), "본모습 버튼이 처음 보임 · 멈춤 · 세바스 한마디")
+	_check(fang.hp == ceili(fang.data.max_hp / 2.0) and battle.battle.clouds.is_empty(), "한 방에 깎여도 절반에서 멈추고 구름이 걷힘")
+	_check(battle.form_button.visible and battle.time_scale() == 0.0 and gs.guide_busy(), "본모습 버튼이 처음 보임 · 멈춤 · 세바스 한마디")
 	await _hush(gs)
 	_check(battle.time_scale() == 0.0, "대사를 닫아도 누를 때까지 멈춤")
 	await _snap("4_moon")
-	await _click(battle._form_button.get_global_rect().get_center())
+	await _click(battle.form_button.get_global_rect().get_center())
 	await _frames(2)
-	_check(battle._logic.true_form_left > 0.0 and battle.time_scale() > 0.0, "누르면 본모습 · 시간이 흐름")
+	_check(battle.battle.true_form_left > 0.0 and battle.time_scale() > 0.0, "누르면 본모습 · 시간이 흐름")
 	await _wait(1.5)
 	await _snap("5_form")
-	battle._logic.true_form_left = 0.01
+	battle.battle.true_form_left = 0.01
 	await _wait(0.6)
-	_check(not battle._logic.clouds.is_empty() or battle._over, "풀리면 구름이 돌아옴")
+	_check(not battle.battle.clouds.is_empty() or battle.over, "풀리면 구름이 돌아옴")
 	battle._ai_finish()
 	for i in 200:
 		if _find("ResultOk") != null:

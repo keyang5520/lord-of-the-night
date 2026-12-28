@@ -33,7 +33,7 @@ static func begin(path: String = SOUTH) -> DungeonRun:
 		if int(one.get("candle", 0)) > 0:
 			made.candles[int(one.candle)] = true
 	made.party = made._party()
-	made._enter_night()
+	made.enter_night()
 	return made
 
 
@@ -49,7 +49,7 @@ func _party() -> Array[UnitData]:
 	return list
 
 
-func _enter_night() -> void:
+func enter_night() -> void:
 	at = String(data.rooms[0].id)
 	seen[at] = true
 	minutes = 0
@@ -67,7 +67,7 @@ func max_hp(unit: UnitData) -> int:
 ## 나갔다가 다음 밤에 다시: HP는 가득, 이긴 방 · 인장 · 촛대 · 지름길은 그대로
 func next_night() -> void:
 	night += 1
-	_enter_night()
+	enter_night()
 
 
 func room() -> Dictionary:

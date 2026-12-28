@@ -6,10 +6,9 @@
 script = ExtResource("1_83ir6")
 id = "accomplice_village"
 display_name = "공범의 마을"
-when = 0
-side = 1
+when = 1
 grade = 3
 tags = PackedStringArray("shadow")
-value = 10.0
-value2 = 70.0
-effect_text = "기분 70↑ 영지민은 의심 사건에 끼지 않음. 사혈 피 +10%"
+value = 50.0
+value2 = 2.0
+effect_text = "「마을이 믿는 말」이 2 이상이면 밤에 오르는 의심 절반"

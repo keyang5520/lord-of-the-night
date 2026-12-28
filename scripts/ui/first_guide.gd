@@ -27,7 +27,7 @@ const RING_LONG: float = 1.3
 const RING_CORNER: float = 10.0
 
 ## 전역 상태 (GameState 오토로드). 오토로드가 만들 때 넣어 줌 — 이 스크립트는 GameState보다 먼저 컴파일돼 이름으로 못 부름
-var state: Node
+var state: GameStore
 
 var table: GuideTable
 ## 줄: [{id, lines, ring, then, still}]
@@ -228,7 +228,7 @@ func _process(delta: float) -> void:
 
 ## 고리를 누르면 (그 일을 했음) 사라짐. 입력은 막지 않음
 func _input(event: InputEvent) -> void:
-	if _ring != null and not covered() and event is InputEventMouseButton and event.pressed and ring_rect().grow(8.0).has_point(event.position):
+	if _ring != null and not covered() and event is InputEventMouseButton and event.is_pressed() and ring_rect().grow(8.0).has_point((event as InputEventMouse).position):
 		pressed_frame = Engine.get_process_frames()
 		if _ring_follow:
 			_ring_left = _ring_total

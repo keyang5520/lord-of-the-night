@@ -42,7 +42,7 @@ static var _theme: Theme = null
 
 ## 큰 상자 (할 일 · 건설 바 · 카드 창): 나무 테두리 + 꿀색 안쪽 테 + 아래 그림자
 static func window(margin: float = 8.0) -> StyleBoxTexture:
-	return _patch(PAPER, WOOD, HONEY, 4, true, margin)
+	return patch(PAPER, WOOD, HONEY, 4, true, margin)
 
 
 ## 지금 화면이 낮 영지인가: 밤 지도 · 시작 화면과 같이 쓰는 창 (일지 · 일시정지 · 동료 카드 · 칙령 제단)이 밝게 그릴지 정함
@@ -91,7 +91,7 @@ static func ink_bbcode(text: String) -> String:
 
 ## 작은 상자 (칩 · 버튼 · 줄): 둥근 도트 모서리 + 위쪽 밝은 줄
 static func tile(bg: Color, border: Color, margin: float = 4.0) -> StyleBoxTexture:
-	return _patch(bg, border, bg.lightened(0.55), 2, false, margin)
+	return patch(bg, border, bg.lightened(0.55), 2, false, margin)
 
 
 ## 파스텔 바탕에 어울리는 테두리: 회색으로 죽지 않게 더 진하고 조금 어둡게
@@ -275,7 +275,7 @@ static func mark_rect(id: String, color: Color) -> TextureRect:
 
 
 ## 도트 상자 그림 → 9조각 상자. radius = 모서리 도트 수, shadow = 아래 그림자 한 도트
-static func _patch(bg: Color, border: Color, inner: Color, radius: int, shadow: bool, margin: float) -> StyleBoxTexture:
+static func patch(bg: Color, border: Color, inner: Color, radius: int, shadow: bool, margin: float) -> StyleBoxTexture:
 	var key: String = "%s %s %s %d %s" % [bg.to_html(), border.to_html(), inner.to_html(), radius, shadow]
 	if not _cache.has(key):
 		_cache[key] = _draw_patch(bg, border, inner, radius, shadow)

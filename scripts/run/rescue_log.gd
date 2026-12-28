@@ -63,7 +63,7 @@ func grant_oath(named: String) -> String:
 	var list: Array = run.training.cards.get("lord", [])
 	list.append(data.oath_skill)
 	run.training.cards["lord"] = list
-	run.training._auto_equip("lord", data.oath_skill)
+	run.training.auto_equip("lord", data.oath_skill)
 	if not run.training.lord_equipped().has(data.oath_skill):
 		var skill_name: String = RunState.load_card(data.oath_skill).display_name
 		run.party_notes.append("「%s」%s 돌아왔습니다. 장착 칸이 찼으니 출발 준비에서 낄 수 있어요" % [skill_name, BattleTypes.josa(skill_name, "이", "가").trim_prefix(skill_name)])
@@ -72,7 +72,7 @@ func grant_oath(named: String) -> String:
 
 
 ## 브람의 서약이 속삭임이던 저장 (C-267 전): 한 획으로 바꿈. 속삭임은 다음 동료 브란이 돌려주니, 둘 다 만난 뒤면 그대로
-func _swap_bram_oath() -> void:
+func swap_bram_oath() -> void:
 	var run: RunState = _r()
 	var known: Array = run.training.cards.get("lord", [])
 	if not oath_done.has("h_bram") or oath_done.has("h_brann") or known.has("dh_stroke") or not known.has("dh_whisper"):
@@ -83,14 +83,14 @@ func _swap_bram_oath() -> void:
 
 
 ## 서약 순서를 바꾸기 전 저장 (C-320 전): 이미 서약한 사람이 이제 돌려주는 스킬이 없으면 그것도 줌 (전에 받은 스킬은 그대로)
-func _fill_oath_skills() -> void:
+func fill_oath_skills() -> void:
 	var run: RunState = _r()
 	for named: String in oath_done:
 		var data: RescueData = rescue_data(named)
 		if data == null or data.oath_skill == "" or run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == data.oath_skill):
 			continue
 		(run.training.cards.get_or_add("lord", []) as Array).append(data.oath_skill)
-		run.training._auto_equip("lord", data.oath_skill)
+		run.training.auto_equip("lord", data.oath_skill)
 
 
 ## 서약으로만 돌려받는 스킬 id들 (레벨업 고르기에서 늘 빠짐, C-228)
@@ -104,7 +104,7 @@ static func oath_skill_ids() -> Array[String]:
 
 
 ## 밤 지도에 넘기는 구출 자리 (C-259)
-func _rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
+func rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for data: RescueData in list:
 		out.append(rescue_info(data))
@@ -343,7 +343,7 @@ func story_fight_left(day: int) -> bool:
 
 
 ## 서장이 밀렸나: 이야기로 첫 밤에 브란을, 둘째 밤에 송곳니를 못 끝냄 (졌든 · 쉬었든 · 준비가 덜 됐든). 남작의 날짜도 같이 하루씩 밀림
-func _opening_behind(day: int) -> bool:
+func opening_behind(day: int) -> bool:
 	var run: RunState = _r()
 	if run.opening.skipped or not run.opening.active():
 		return false
@@ -356,7 +356,7 @@ func _opening_behind(day: int) -> bool:
 
 
 ## 메인 전투를 못 이기고 쫓겨 온 새벽: 남은 이야기가 모두 하루 밀림
-func _delay_story(dawn_day: int) -> void:
+func delay_story(dawn_day: int) -> void:
 	var run: RunState = _r()
 	story_delays.append(dawn_day)
 	if run.territory != null:
@@ -383,26 +383,26 @@ func oath_rescues(day: int) -> Array[RescueData]:
 		return out
 	for named: String in RESCUES:
 		var data: RescueData = rescue_data(named)
-		if data == null or data.night_day <= 0 or day < story_date(data.night_day) or run._has_named(named) or oath_done.has(named):
+		if data == null or data.night_day <= 0 or day < story_date(data.night_day) or run.has_named(named) or oath_done.has(named):
 			continue
 		out.append(data)
 	return out
 
 
 ## 남작군 깃발이 그 자리에 서 있나 (C-292): 그 밤은 구출 핀 대신 깃발 전투. 깃발이 옮겨 가면 다시 나옴
-func _rescue_blocked(data: RescueData) -> bool:
+func rescue_blocked(data: RescueData) -> bool:
 	var run: RunState = _r()
 	return NightMapLogic.flag_site(load(run.night_map_path()), run.baron_front.baron_flag) == data.night_site
 
 
 ## 밤이 시작됨 (나가든 쉬든 성을 지키든): 처음 나온 밤을 적어 둠
-func _open_rescues(day: int) -> Array[RescueData]:
+func open_rescues(day: int) -> Array[RescueData]:
 	var run: RunState = _r()
 	if not run.opening.west_phase():  # 송곳니를 잡은 뒤 처음 시작하는 밤 = 1장 (C-321)
 		run.field_flags["main:open1"] = true
 	var list: Array[RescueData] = oath_rescues(day)
 	for data: RescueData in list:
-		if not rescue_days.has(data.id) and not _rescue_blocked(data):
+		if not rescue_days.has(data.id) and not rescue_blocked(data):
 			rescue_days[data.id] = day
 	return list
 
@@ -410,15 +410,15 @@ func _open_rescues(day: int) -> Array[RescueData]:
 ## 구출 전투를 이김: 바로 합류 · 스킬 · 전용 재료. 서약 장면은 전투 안에서 봤으니 다시 안 보임
 func win_oath_rescue(named: String) -> void:
 	var run: RunState = _r()
-	if run._has_named(named):
+	if run.has_named(named):
 		return
 	var told: int = run.party_notes.size()
 	var id: String = _join_rescued(named)
 	run.party_notes.assign(run.party_notes.slice(0, told) + run.party_notes.slice(told).filter(func(n: String) -> bool: return not n.begins_with("파티 칸이 찼습니다")))
 	if not run.night_done:
 		rescued_tonight.append(id)
-	run.hp[id] = clampi(ceili(run.unit_view(id).max_hp * run._guest_ratio), 1, run.unit_view(id).max_hp)  # 구출 전투에서 남은 HP 그대로
-	run._guest_ratio = 1.0
+	run.hp[id] = clampi(ceili(run.unit_view(id).max_hp * run.guest_ratio), 1, run.unit_view(id).max_hp)  # 구출 전투에서 남은 HP 그대로
+	run.guest_ratio = 1.0
 	rescue_talks.append(named)
 	oath_scenes.erase(named)
 	var skill_id: String = rescue_data(named).oath_skill
@@ -456,9 +456,10 @@ func place_oath_skill(at: int) -> void:
 
 
 ## 새벽 (new_day = 밝아 온 날): 어젯밤 구한 사람의 한마디 · 밀린 전용 재료 · 남작 이야기
-func _rescue_dawn(new_day: int, notes: Array) -> void:
+func rescue_dawn(new_day: int, notes: Array) -> void:
 	var run: RunState = _r()
 	notes.append_array(SebasErrand.dawn(run, new_day))
+	notes.append_array(RulePath.dawn(run))
 	for named: String in rescue_talks:
 		for line: String in rescue_data(named).dawn_lines.split("|", false):
 			notes.append("%s: 「%s」" % [line.get_slice(": ", 0), line.get_slice(": ", 1)])
@@ -473,16 +474,16 @@ func _rescue_dawn(new_day: int, notes: Array) -> void:
 
 ## 새벽: 오늘 밤 구할 사람의 소문 (C-259 · C-292). 처음 나오는 날 = 알림 줄, 그 뒤로는 「아직 기다리는 줄」, 깃발이 막고 있으면 까닭.
 ## 남작군 깃발이 움직인 뒤 (_baron_dawn)에 부를 것
-func _rescue_rumors(new_day: int, notes: Array) -> void:
+func rescue_rumors(new_day: int, notes: Array) -> void:
 	for data: RescueData in oath_rescues(new_day):
 		var line: String = data.wait_line if rescue_days.has(data.id) else data.night_hint
-		if _rescue_blocked(data):
+		if rescue_blocked(data):
 			line = "검문소 앞에 남작군이 진을 쳤습니다. 깃발부터 치워야 %s에게 갑니다." % data.display_name
 		notes.append("세바스: 「%s」" % line)
 
 
 ## 아침 (C-123): 조건 길은 맞았는지 보고, 끝낸 손님방 사람을 데려옴. 새벽 소식 문장
-func _recruit_dawn(notes: Array[String]) -> void:
+func recruit_dawn(notes: Array[String]) -> void:
 	var run: RunState = _r()
 	if run.territory == null:
 		return

@@ -99,25 +99,28 @@ rescue_kas,5,clear,0.6,,hint,,
 rescue_kas,6,after,0,카스,free,715:240:rope,
 rescue_kas,7,after,0,미라벨,talk,,빚이 얼마지.
 rescue_kas,8,after,0,카스,talk,,목 하나.
-rescue_kas,9,after,0,미라벨,talk,,빚으로 묶지 않겠다. 떠나도 좋다.
-rescue_kas,10,after,0,카스,talk,,…문 열어 주고 안 잡는 건 처음이군. 해 뜨면 죽을 뻔했어. 밤이 낫지.
-rescue_kas,11,after,0,dh_veil,oath,,무대의 불이 모두 6초 동안 꺼집니다
-rescue_kas,12,after,0,,rule,ally_floor=0.3,
-rescue_kas,13,after,0,,spawn,road_patrol:560:170:hp0.5|road_patrol:520:245:hp0.5|road_patrol:570:340:hp0.5|road_patrol:650:240:hp0.5,
-rescue_kas,14,after,0.6,카스,talk,,밝네. 매달기 좋은 날씨야.
-rescue_kas,15,after,0,미라벨,talk,,그럼 끄면 되겠네.
-rescue_kas,16,after,0,dh_veil,learn,,{칸}번을 누르세요. 횃불도 모닥불도 한꺼번에 꺼져요
-rescue_kas,17,after,0,,hint,,불이 꺼진 동안은 모두 어둠이에요. 마음껏 낚아채세요
-rescue_kas,18,after,0.3,카스,say,,불이 꺼지면 다들 문부터 찾지. 나는 목부터 찾고.
-rescue_kas,19,clear,0.4,,spawn,road_patrol:560:250:dark:bell:hp0.5,
-rescue_kas,20,after,0,카스,say,,하나 깼다! 종을 치러 간다!
-rescue_kas,21,after,0.5,카스,role,,
-rescue_kas,22,after,0.3,카스,say,,갈 데를 정했어. 저놈 뒤.
-rescue_kas,23,clear,0.8,,rule,ally_floor=0,
-rescue_kas,24,after,0,카스,talk,,빚 때문에 매달리는 게 아니야. 장부를 봤거든.
-rescue_kas,25,after,0,미라벨,talk,,무슨 장부.
-rescue_kas,26,after,0,카스,talk,,그걸 말하면 진짜 목이 없어지지.
-rescue_kas,27,after,0,,end,,
+rescue_kas,9,after,0,미라벨,talk,,그럼 그 목은 이제 내 거네.
+rescue_kas,10,after,0,카스,talk,,…다들 그렇게 시작하지. 남작도 그랬고.
+rescue_kas,11,after,0.6,미라벨,talk,,…방금 건 취소.
+rescue_kas,12,after,0,미라벨,talk,,빚으로 묶지 않겠다. 떠나도 좋다.
+rescue_kas,13,after,0,카스,talk,,…문 열어 주고 안 잡는 건 처음이군. 해 뜨면 죽을 뻔했어. 밤이 낫지.
+rescue_kas,14,after,0,dh_veil,oath,,무대의 불이 모두 6초 동안 꺼집니다
+rescue_kas,15,after,0,,rule,ally_floor=0.3,
+rescue_kas,16,after,0,,spawn,road_patrol:560:170:hp0.5|road_patrol:520:245:hp0.5|road_patrol:570:340:hp0.5|road_patrol:650:240:hp0.5,
+rescue_kas,17,after,0.6,카스,talk,,밝네. 매달기 좋은 날씨야.
+rescue_kas,18,after,0,미라벨,talk,,그럼 끄면 되겠네.
+rescue_kas,19,after,0,dh_veil,learn,,{칸}번을 누르세요. 횃불도 모닥불도 한꺼번에 꺼져요
+rescue_kas,20,after,0,,hint,,불이 꺼진 동안은 모두 어둠이에요. 마음껏 낚아채세요
+rescue_kas,21,after,0.3,카스,say,,불이 꺼지면 다들 문부터 찾지. 나는 목부터 찾고.
+rescue_kas,22,clear,0.4,,spawn,road_patrol:560:250:dark:bell:hp0.5,
+rescue_kas,23,after,0,카스,say,,하나 깼다! 종을 치러 간다!
+rescue_kas,24,after,0.5,카스,role,,
+rescue_kas,25,after,0.3,카스,say,,갈 데를 정했어. 저놈 뒤.
+rescue_kas,26,clear,0.8,,rule,ally_floor=0,
+rescue_kas,27,after,0,카스,talk,,빚 때문에 매달리는 게 아니야. 장부를 봤거든.
+rescue_kas,28,after,0,미라벨,talk,,무슨 장부.
+rescue_kas,29,after,0,카스,talk,,그걸 말하면 진짜 목이 없어지지.
+rescue_kas,30,after,0,,end,,
 rescue_sera,1,after,0,제국 사냥꾼,talk,,마지막 한 장을 못 채웠지. 이번엔 네가 그 한 장이다.
 rescue_sera,2,after,0,세라,talk,,못 채운 게 아니라 안 채웠어요. 셈은 정확해요.
 rescue_sera,3,after,0,,hint,,횃불 든 자경단이 오두막을 뒤져요

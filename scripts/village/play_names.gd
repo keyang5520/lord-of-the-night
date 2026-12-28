@@ -18,18 +18,18 @@ func _show_start() -> void:
 		card.focus_mode = Control.FOCUS_NONE
 		card.custom_minimum_size = STONE
 		card.draw.connect(func() -> void: _draw_stone(card, card.size))
-		card.add_child(_epitaph(play.stone(i), 14, Rect2(34, 66, STONE.x - 68, 120)))
+		card.add_child(_epitaph(_game().stone(i), 14, Rect2(34, 66, STONE.x - 68, 120)))
 		card.pressed.connect(_read.bind(i))
 		row.add_child(card)
 	_text("묘비를 누르면 크게 읽습니다.", 14, INK_DIM)
 	_button("NamesQuit", "그만둔다", func() -> void:
-		play.quit()
+		_game().quit()
 		_finish())
 
 
 func _head() -> void:
-	_text("잃은 이름 찾기 — %d / %d" % [VillageNames.found(play.village.night) + 1, (play.village.data.play_data.ghosts as Array).size()], 20, GOLD)
-	_text("「%s」" % String(play.ghost.say), 17, Color("c9c0ff"))
+	_text("잃은 이름 찾기 — %d / %d" % [VillageNames.found(_game().village.night) + 1, (_game().village.data.play_data.ghosts as Array).size()], 20, GOLD)
+	_text("「%s」" % String(_game().ghost.say), 17, Color("c9c0ff"))
 
 
 func _read(i: int) -> void:
@@ -40,10 +40,10 @@ func _read(i: int) -> void:
 	big.custom_minimum_size = Vector2(440, 236)
 	big.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	big.draw.connect(func() -> void: _draw_stone(big, big.size))
-	big.add_child(_epitaph(play.stone(i), 21, Rect2(70, 70, 300, 120)))
+	big.add_child(_epitaph(_game().stone(i), 21, Rect2(70, 70, 300, 120)))
 	_box.add_child(big)
 	_button("StonePick", "이 무덤이다", func() -> void:
-		play.pick(i)
+		_game().pick(i)
 		_finish())
 	_button("StoneBack", "다른 묘비를 본다", _show_start)
 
@@ -83,3 +83,7 @@ func _draw_stone(c: Control, area: Vector2) -> void:
 	c.draw_rect(Rect2(8, bottom, area.x - 16, 14), Color("4a3a4a"))
 	c.draw_rect(Rect2(area.x / 2 - 4, bottom - 6, 8, 14), Color("fff4dc"))
 	c.draw_rect(Rect2(area.x / 2 - 3, bottom - 16, 6, 10), Color("ffc44d"))
+
+
+func _game() -> VillageNames:
+	return play as VillageNames

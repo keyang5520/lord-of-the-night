@@ -171,7 +171,7 @@ func _make(q: QuestData, rng: RandomNumberGenerator) -> Dictionary:
 		var cid: String = q.requester.trim_prefix("companion:")
 		entry.who = "companion"
 		entry.who_id = cid
-		entry.who_name = t.companion_name(cid)
+		entry.who_name = Foremen.companion_name(t, cid)
 	elif q.requester == "resident" or q.requester.begins_with("owner:"):
 		var p: Dictionary = t.book.people[rng.randi_range(0, t.book.people.size() - 1)]
 		entry.who = "resident"
@@ -488,19 +488,19 @@ func to_dict() -> Dictionary:
 func load_dict(d: Dictionary) -> void:
 	offers.clear()
 	active.clear()
-	for q in d.get("offers", []):
+	for q: Dictionary in d.get("offers", []):
 		if data(String(q.get("id", ""))) != null:
 			offers.append(q)
-	for q in d.get("active", []):
+	for q: Dictionary in d.get("active", []):
 		if data(String(q.get("id", ""))) != null:
 			active.append(q)
 	seq = int(d.get("seq", 1))
-	discounts = d.get("discounts", {}).duplicate()
+	discounts = (d.get("discounts", {}) as Dictionary).duplicate()
 	done_count = int(d.get("done", 0))
 	failed_count = int(d.get("failed", 0))
 	first_filled = bool(d.get("first", false))
-	recruit_offer = d.get("recruit_offer", {}).duplicate()
-	recruit_active = d.get("recruit_active", {}).duplicate()
+	recruit_offer = (d.get("recruit_offer", {}) as Dictionary).duplicate()
+	recruit_active = (d.get("recruit_active", {}) as Dictionary).duplicate()
 	for key: Dictionary in [recruit_offer, recruit_active]:
 		if not key.is_empty() and data(String(key.get("id", ""))) == null:
 			key.clear()
@@ -509,7 +509,7 @@ func load_dict(d: Dictionary) -> void:
 		recruit_gone.append(String(id))
 	named_joined = int(d.get("named_joined", 0))
 	star5_done = bool(d.get("star5_done", false))
-	history = d.get("history", {}).duplicate(true)
+	history = (d.get("history", {}) as Dictionary).duplicate(true)
 	recruit_done.clear()
 	for id in d.get("recruit_done", []):
 		recruit_done.append(String(id))
@@ -697,7 +697,7 @@ static func recruit_task_text(qd: QuestData, path: String) -> String:
 		"fight":
 			if String(task.group) == "guard":
 				return "그 영지 ★4 자리 (바깥 잔가지 끝)에서 지키는 적과 싸우기"
-			return "밤에 %s 쪽 자리에서 그를 노리는 무리와 싸우기" % String(NightMapData.REALMS.get(String(task.realm), {}).get("short", "어딘가"))
+			return "밤에 %s 쪽 자리에서 그를 노리는 무리와 싸우기" % String(((NightMapData.REALMS as Dictionary).get(String(task.realm), {}) as Dictionary).get("short", "어딘가"))
 	return String(task.type)
 
 
@@ -796,5 +796,5 @@ func trait_names(qd: QuestData, path: String) -> String:
 	var table: Dictionary = t.rules.hunter_traits if String(info.get("kind", "")) == "hunter" else t.rules.sup_traits
 	var names: PackedStringArray = []
 	for id in recruit_traits(qd, path):
-		names.append(String(table.get(id, {}).get("name", id)))
+		names.append(String((table.get(id, {}) as Dictionary).get("name", id)))
 	return " · ".join(names) if not names.is_empty() else "고유 효과"

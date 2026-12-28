@@ -8,7 +8,7 @@ const TABLE_PATH: String = "res://data/run/errands.tres"
 const KEY: String = "errand:"
 const SETTLED: String = "errand_done:"
 ## 자원 이름이 아니라 규칙으로 처리하는 fx
-const RULE_FX: Array[String] = ["soft", "soft_hp", "suspicion", "satiety", "fatigue", "flag", "hunted", "finale"]
+const RULE_FX: Array[String] = ["soft", "soft_hp", "suspicion", "drop", "scale", "satiety", "fatigue", "flag", "hunted", "finale"]
 
 
 static func table() -> ErrandTable:
@@ -83,6 +83,23 @@ static func picked_row(run: RunState, day: int) -> Dictionary:
 	return {}
 
 
+## 이 자리 (또는 선발대 "vanguard")에서 빠지는 적 수
+static func drops(flags: Dictionary, at: String) -> int:
+	return _fx_of(flags, "drop").filter(func(fx: Dictionary) -> bool: return String(fx.drop) == at).size()
+
+
+## 무리에서 뒤쪽 졸개부터 n명을 뺌 (두목은 남기고 적어도 하나는 남김)
+static func drop_from(ids: Array[String], n: int) -> Array[String]:
+	var out: Array[String] = ids.duplicate()
+	for i in range(out.size() - 1, -1, -1):
+		if n <= 0 or out.size() <= 1:
+			break
+		if not (load("res://data/enemies/%s.tres" % out[i]) as UnitData).is_boss:
+			out.remove_at(i)
+			n -= 1
+	return out
+
+
 ## 새벽 (new_day = 밝아 온 날): 어제 시킨 일과 안 시킨 일이 돌아옴
 static func dawn(run: RunState, new_day: int) -> Array[String]:
 	var out: Array[String] = []
@@ -97,9 +114,15 @@ static func dawn(run: RunState, new_day: int) -> Array[String]:
 	var did: Dictionary = row[side]
 	var left: Dictionary = row["b" if side == "a" else "a"]
 	_apply(run, did.get("fx", {}), String(did.title))
+	var squeezed: String = RulePath.squeeze(run)  # 공포: 마을을 부려 금화 · 피
+	if squeezed != "":
+		out.append(squeezed)
 	if String(did.get("dawn", "")) != "":
 		out.append(String(did.dawn))
 	var miss: Dictionary = left.get("miss_fx", {})
+	if int(miss.get("suspicion", 0)) > 0 and RulePath.covers(run, String(left.title)) != "":  # 자애: 안 시킨 숨기기를 마을이 대신
+		out.append(RulePath.covers(run, String(left.title)))
+		return out
 	if String(left.get("miss", "")) != "":
 		var said: String = String(left.miss)
 		if int(miss.get("hunted", 0)) > 0:
@@ -114,11 +137,14 @@ static func _apply(run: RunState, fx: Dictionary, why: String) -> void:
 	for key: String in fx:
 		match key:
 			"suspicion":
-				var spare: int = -(t.suspicion + int(fx[key]))
-				t.secret.add(int(fx[key]), "못 챙긴 일" if int(fx[key]) > 0 else why)
+				var change: int = int(fx[key]) - (LieThread.cough(run) if int(fx[key]) < 0 else 0)
+				var spare: int = -(t.suspicion + change)
+				t.secret.add(change, "못 챙긴 일" if change > 0 else why)
 				if spare > 0:  # 더 내릴 의심이 없으면 그만큼 마을이 영주를 믿음
 					LieThread.add_trust(run)
 					t.add_scale(ceili(spare / 2.0), why)
+			"scale":
+				t.add_scale(int(fx[key]), why)
 			"satiety", "fatigue":
 				for p: Dictionary in t.book.people:
 					p[key] = clampi(int(p[key]) + int(fx[key]), 0, 100)
@@ -145,7 +171,7 @@ static func _fx_of(flags: Dictionary, key: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for row: Dictionary in table().rows:
 		var side: String = picked(flags, String(row.id))
-		if side != "" and (row[side].get("fx", {}) as Dictionary).has(key):
+		if side != "" and ((row[side] as Dictionary).get("fx", {}) as Dictionary).has(key):
 			out.append(row[side].fx)
 	return out
 
@@ -165,7 +191,9 @@ static func site_note(flags: Dictionary, at: String) -> String:
 		var side: String = picked(flags, String(row.id))
 		if side == "":
 			continue
-		var fx: Dictionary = row[side].get("fx", {})
+		var fx: Dictionary = (row[side] as Dictionary).get("fx", {})
+		if String(fx.get("drop", "")) == at:
+			return "세바스가 낮에 다녀감 — %s (%s)" % [String(row[side].title), String(row[side].gain)]
 		if String(fx.get("soft", "")) == at:
 			return "세바스가 낮에 다녀감 — %s (적 HP −%d%%)" % [String(row[side].title), roundi((1.0 - float(fx.get("soft_hp", 1.0))) * 100.0)]
 	return ""
@@ -188,7 +216,7 @@ static func flag_push(run: RunState, new_day: int) -> int:
 	var side: String = picked(run.field_flags, String(row.id))
 	if side == "":
 		return 0
-	return int((row[side].get("fx", {}) as Dictionary).get("flag", 0)) + int((row["b" if side == "a" else "a"].get("miss_fx", {}) as Dictionary).get("flag", 0))
+	return int((((row[side] as Dictionary).get("fx", {}) as Dictionary) as Dictionary).get("flag", 0)) + int((((row["b" if side == "a" else "a"] as Dictionary).get("miss_fx", {}) as Dictionary) as Dictionary).get("flag", 0))
 
 
 ## 「내일: …」 한 줄 ("" = 없음)

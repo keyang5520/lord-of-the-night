@@ -90,19 +90,19 @@ func _enter(from_new: bool) -> Control:
 
 ## 진행표의 시각이 at이 될 때까지 로직만 빨리 돌림 (배우는 중이면 멈춤)
 func _until(scene: Control, at: float) -> void:
-	var logic: DarkBattleLogic = scene._logic
+	var logic: DarkBattleLogic = scene.battle
 	for i in 3000:
 		if logic.is_over() or logic.beats.clock >= at or logic.beats.learning != "":
 			break
 		logic.step()
 		if i % 8 == 0:
-			scene._stage_view.advance(0.1)
+			scene.stage_view.advance(0.1)
 	for i in 6:
 		await process_frame
 
 
 func _foe(scene: Control, want: Callable) -> DarkUnit:
-	for u in scene._logic.stage_units:
+	for u in scene.battle.stage_units:
 		if u.team == E and u.on_stage() and want.call(u):
 			return u
 	return null
@@ -117,14 +117,14 @@ func _run() -> void:
 	if scene != null and scene.get("opening") != null:  # 여덟 모두 제 그림 (C-229): 실루엣이 아님
 		var bare: Array = ["op_soldier", "op_torch", "op_archer", "op_judge", "op_knight1", "op_knight2", "op_knight3", "op_knight4"].filter(func(id: String) -> bool:
 			return not ResourceLoader.exists("res://assets/pixel/battle/foe/%s.png" % id))
-		_check(bare.is_empty() and scene._logic.stage_units.all(func(u: DarkUnit) -> bool: return scene._stage_view.actor(u) is DarkFoeActor), "은서약 · 서약기사 모두 제 그림 %s" % [bare])
+		_check(bare.is_empty() and scene.battle.stage_units.all(func(u: DarkUnit) -> bool: return scene.stage_view.actor(u) is DarkFoeActor), "은서약 · 서약기사 모두 제 그림 %s" % [bare])
 	if scene == null or scene.get("opening") == null:
 		quit(1)
 		return
-	var logic: DarkBattleLogic = scene._logic
+	var logic: DarkBattleLogic = scene.battle
 	_check(scene.time_scale() == 0.0 and scene.first_target() != null, "멈춘 채 시작 · 첫 적에 고리")
-	_check(scene._skill_buttons.all(func(b: Button) -> bool: return not b.visible), "처음에는 손 버튼만")
-	_check(not (scene._auto_button.visible or scene._form_button.visible or scene._dawn_bar.is_visible_in_tree() or scene._witness.is_visible_in_tree()), "자동 · 본모습 · 새벽 · 목격자 칸은 숨김")
+	_check(scene.skill_buttons.all(func(b: Button) -> bool: return not b.visible), "처음에는 손 버튼만")
+	_check(not (scene.auto_button.visible or scene.form_button.visible or scene.dawn_bar.is_visible_in_tree() or scene.witness.is_visible_in_tree()), "자동 · 본모습 · 새벽 · 목격자 칸은 숨김")
 	await _snap("1_snatch")
 
 	print("[배우기]")
@@ -133,7 +133,7 @@ func _run() -> void:
 	await _snap("2_after_snatch")
 	await _until(scene, 8.0)
 	_check(logic.beats.learning == "dh_stroke" and scene.time_scale() == 0.0, "한 획을 배우며 멈춤")
-	_check(scene._skill_buttons[0].visible and not scene._skill_buttons[1].visible, "배우는 칸만 켜짐")
+	_check(scene.skill_buttons[0].visible and not scene.skill_buttons[1].visible, "배우는 칸만 켜짐")
 	await _key(KEY_1)
 	await _snap("3_stroke")
 	await _move(scene.stage_to_screen(Vector2(540, 205)))
@@ -168,12 +168,12 @@ func _run() -> void:
 	await _until(scene, 49.0)
 	await _snap("10_blink")
 	await _until(scene, 51.0)
-	_check(not scene._form_button.visible and logic.true_form_left <= 0.0, "본모습은 안 나옴")
+	_check(not scene.form_button.visible and logic.true_form_left <= 0.0, "본모습은 안 나옴")
 	await _snap("11_first_loss")
 	await _key(KEY_4)
 	_check(logic.skill_block_reason(logic.lord_skills[3]) == "서약이 끊겼어요" and scene._toast.text.contains("서약이 끊겼어요"), "꺼진 스킬은 까닭을 말함")
 	await _until(scene, 74.0)
-	_check(logic.beats.lamps_left() == 0 and scene._ally_cards.keys().all(func(u: DarkUnit) -> bool: return u.hp <= 0), "기사 넷이 다 쓰러지고 등 다섯이 다 꺼짐")
+	_check(logic.beats.lamps_left() == 0 and scene.ally_cards.keys().all(func(u: DarkUnit) -> bool: return u.hp <= 0), "기사 넷이 다 쓰러지고 등 다섯이 다 꺼짐")
 	await _snap("12_alone")
 	await _until(scene, 87.0)
 	await _snap("13_lamp")
@@ -182,7 +182,7 @@ func _run() -> void:
 		if scene.opening._mother.visible:
 			break
 		await process_frame
-	_check(scene._over and scene._result == null and scene.opening._mother.visible, "결과 창 없이 어머니의 말")
+	_check(scene.over and scene._result == null and scene.opening._mother.visible, "결과 창 없이 어머니의 말")
 	await create_timer(0.7).timeout
 	await _snap("14_mother")
 	print("[도중에 끄고 이어하기]")
@@ -191,7 +191,7 @@ func _run() -> void:
 	_check(scene.get("opening") != null and gs.run != null, "끝나기 전에 껐으면 이어하기 = 이 전투 처음부터")
 	print("[건너뛰기 → 7년 뒤 → 영지]")
 	await _click((scene.opening.get_node("SkipButton") as Control).get_global_rect().get_center())
-	_check(scene._over, "건너뛰기 → 바로 마지막")
+	_check(scene.over, "건너뛰기 → 바로 마지막")
 	for page in 3:
 		for i in 300:
 			if scene.opening._page == page and scene.opening._page_t > 0.55:
@@ -204,7 +204,7 @@ func _run() -> void:
 	for i in 12:
 		await process_frame
 	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and not gs.opening_battle_due() and gs.selected_encounter == null, "영지로 이어짐")
-	_check(is_instance_valid(current_scene._cutscene) and current_scene._cutscene.lines.size() == 2, "성의 밤을 되풀이하지 않는 짧은 자막")
+	_check(is_instance_valid(current_scene.cutscene) and current_scene.cutscene.lines.size() == 2, "성의 밤을 되풀이하지 않는 짧은 자막")
 	await create_timer(1.5).timeout
 	await _snap("16_village")
 	gs.end_run()

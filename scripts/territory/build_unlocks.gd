@@ -18,27 +18,12 @@ const LABEL_RES: Dictionary = {"wood": 1, "stone": 1, "plank": 2, "brick": 2, "o
 const NEEDS_RES: Dictionary = {"plank": "sawmill", "brick": "brick_kiln", "ore": "mine", "steel": "smelter", "flour": "mill", "mana_stone": "mana_grinder"}
 const NEEDS_PEAK: Dictionary = {"ore": "mine", "grain": "farm"}
 ## 세바스 한 줄 (가안, writer가 다듬음): 조건 키 → 말. 처음 한 번
-const SEBAS: Dictionary = {
-	"first_res:wood": "나무가 들어왔습니다. 쌓아 둘 곳부터 마련하시지요.",
-	"first_res:stone": "돌이군요. 무거운 건 인간들이 나르면 됩니다.",
-	"research:home_expand_1": "두 사람이 살 집입니다. 인간은 붙어 살면 덜 울더군요.",  # C-188
-	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
-	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
-	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
-	"realm": "이제 정식 영지입니다. 장부소에서 판 돈을 적고, 게시판에는 부탁을 붙이시지요.",  # C-308
-	"first_prisoner": "…본보기가 필요하시다면.",
-	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
-}
+static var SEBAS: Dictionary = GameText.dict("build_unlocks", "SEBAS")
 ## 설계도 알림의 키 머리 (C-307)
 const BLUEPRINT_KEY: String = "blueprint:"
 ## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320), 제재소는 연구 「목공」 (C-326)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_beds": ["hovel"], "p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
-## 옛 저장 (C-148 전): 영지 2단계에 열리던 2차 생산 · 3일까지 지을 수 있던 건물 · 날짜로 열리던 건물
-const OLD_STAGE2: Array[String] = ["smelter", "mana_grinder", "mill", "bakery", "mana_plant", "alchemy_lab", "hospital", "bathhouse", "big_house", "plaza", "lord_statue"]
-const OLD_EARLY: Array[String] = ["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge", "well", "lumber_yard", "quarry", "mine",
-	"storehouse", "forager_hut", "sawmill", "brick_kiln", "flowerbed", "fountain", "hunters_guild"]
-const OLD_OPEN_DAY: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4, "smithy": 5, "gallows": 5}
 
 ## 처음 얻은 자원 (재고 · 마법 재료 모두): 자원 → true
 var got: Dictionary = {}
@@ -126,9 +111,9 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 		"res_peak":
 			return int(peak.get(arg.get_slice(":", 0), 0)) >= int(arg.get_slice(":", 1))
 		"built":
-			return _built_level(t, arg) >= 1
+			return built_level(t, arg) >= 1
 		"level":
-			return _built_level(t, arg.get_slice(":", 0)) >= int(arg.get_slice(":", 1))
+			return built_level(t, arg.get_slice(":", 0)) >= int(arg.get_slice(":", 1))
 		"first_cook", "night_return", "fang":
 			return events.has(data.unlock_by)
 		"first_prisoner":
@@ -150,7 +135,7 @@ static func realm_locked(t: TerritoryLogic, id: String) -> bool:
 
 
 ## 그 종류 완공된 건물 중 가장 높은 레벨 (없으면 0)
-static func _built_level(t: TerritoryLogic, id: String) -> int:
+static func built_level(t: TerritoryLogic, id: String) -> int:
 	var best: int = 0
 	for b in t.buildings:
 		if b.id == id and int(b.get("days_left", 0)) == 0 and String(b.get("ruin", "")) == "":
@@ -167,7 +152,7 @@ func check(t: TerritoryLogic) -> Array[String]:
 	_items_seen = t.items.duplicate()
 	if t.castle != null and not t.castle.prisoners.is_empty():
 		events["first_prisoner"] = true
-	if not stage_line and _built_level(t, "smithy") >= 1:
+	if not stage_line and built_level(t, "smithy") >= 1:
 		stage_line = true
 	var fresh_ids: Array[String] = []
 	var by_key: Dictionary = {}
@@ -255,9 +240,9 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 			var res: String = arg.get_slice(":", 0)
 			return "%s 한 번이라도 %s개 쌓이면 열립니다 (지금까지 %d)" % [josa(TerritoryLogic.resource_name(res), "이", "가"), arg.get_slice(":", 1), int(peak.get(res, 0))]
 		"built":
-			return "%s 처음 지으면 열립니다" % josa(_name(arg), "을", "를")
+			return "%s 처음 지으면 열립니다" % josa(name_now(arg), "을", "를")
 		"level":
-			return "%s %s레벨로 올리면 열립니다" % [josa(_name(arg.get_slice(":", 0)), "을", "를"), arg.get_slice(":", 1)]
+			return "%s %s레벨로 올리면 열립니다" % [josa(name_now(arg.get_slice(":", 0)), "을", "를"), arg.get_slice(":", 1)]
 		"first_cook":
 			return "식당에서 처음 요리가 나오면 열립니다"
 		"night_return":
@@ -306,30 +291,9 @@ func open_all() -> void:
 		opened[id] = true
 
 
-static func _name(id: String) -> String:
+static func name_now(id: String) -> String:
 	var data: BuildingData = TerritoryLogic.building_data(id)
 	return data.display_name if data != null else id
-
-
-## 옛 저장 (C-148 전, 「열린 건물」이 없음): 옛 규칙으로 그 날짜 · 단계에 열려 있던 건물 + 지금 영지에 있는 건물을 모두 엶. 처음 얻은 자원은 지금 가진 것으로
-func from_old_save(t: TerritoryLogic) -> void:
-	opened.clear()
-	var first_days: bool = t.first_days and t.day <= t.rules.inspection_day
-	for id: String in chain():
-		var data: BuildingData = chain()[id]
-		var stage_need: int = 2 if OLD_STAGE2.has(id) else 1
-		var ok: bool = t.stage >= stage_need and t.day >= int(OLD_OPEN_DAY.get(id, 0))
-		if first_days and not OLD_EARLY.has(id):
-			ok = false
-		if ok or data.unlock_by == "start":
-			opened[id] = true
-	for b in t.buildings:
-		if chain().has(String(b.id)):
-			opened[String(b.id)] = true
-	for res: String in t.logistics.stock_of:
-		note_res(res, t.logistics.stock(res))
-	for res: String in t.items:
-		note_res(res, int(t.items[res]))
 
 
 func to_dict() -> Dictionary:

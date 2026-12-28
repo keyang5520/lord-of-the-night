@@ -101,7 +101,7 @@ func _init() -> void:
 	_check(bram != null and bram.data.id == RunState.GUEST_ID and rescue.cornered == bram and bram.hp == bram.data.max_hp - roundi(bram.data.max_hp * rules.prologue_bram_bite), "브람이 손님 아군으로 · 한 입 물린 HP 70%로 시작")
 	rescue.start()
 	_check(bram.pos.distance_to(rescue.fires[0].pos) < float(rescue.fires[0].radius), "브람은 불 곁에 몰린 채 시작")
-	rescue._damage(bram, 99999, null, {})
+	rescue.damage(bram, 99999, null, {})
 	_check(bram.hp == 1 and bram.on_stage() and not rescue.lord_hunted(), "서장: 동료 HP는 1 아래로 안 내려감 (쓰러지지 않음)")
 	_check(bram.talent == "trap", "브람의 재주 = 덫 놓기")
 	print("[「낚아채기만」 %d판 (목표 100%%)]" % RUNS)

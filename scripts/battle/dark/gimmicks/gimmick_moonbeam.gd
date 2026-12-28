@@ -44,7 +44,7 @@ func tick(dt: float) -> void:
 func act(unit: DarkUnit, dt: float) -> bool:
 	if unit != boss or unit.hp_ratio() > 0.7 or in_beam(unit) or not can_act(unit):
 		return false
-	logic._move_to(unit, spot, dt)
+	logic.move_to_now(unit, spot, dt)
 	return true
 
 
@@ -56,7 +56,7 @@ func snatched(target: DarkUnit, killed: bool) -> void:
 	if killed or not in_beam(target):
 		return
 	var away: Vector2 = (target.pos - spot).normalized() if target.pos.distance_to(spot) > 1.0 else Vector2.LEFT
-	target.pos = logic._clamp_stage(spot + away * rules.beam_pull)
+	target.pos = logic.clamp_stage(spot + away * rules.beam_pull)
 	logic.freeze(target, 1.0)
 	happened.emit("stop", target.pos)
 

@@ -113,7 +113,12 @@ func _menace() -> void:
 	var hand: DarkUnit = logic.menace.by
 	hand.hp = 9999
 	logic.snatch(hand)
-	_check(logic.menace.by == null and hand.frozen > 0.0, "불빛 속에서 낚아채도 끊김 (대신 드러남)")
+	_check(logic.menace.by == hand and logic.menace._delayed, "불빛 속 손은 노림을 한 번 늦출 뿐")
+	hand.hp = 1
+	logic.snatch_cd = 0.0
+	logic.snatch(hand)
+	logic.menace.step(0.1)
+	_check(logic.menace.by != hand, "쓰러뜨리면 끊김")
 	logic = _make()
 	var old: float = 0.0
 	for foe in _foes(logic):

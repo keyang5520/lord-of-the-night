@@ -45,7 +45,7 @@ func play(sound: String, pitch: float = 1.0, louder: float = 0.0) -> void:
 	played[sound] = int(played.get(sound, 0)) + 1
 	if not enabled or not _streams.has(sound):
 		return
-	var volume: float = GameState.sfx_volume
+	var volume: float = GameStore.now.sfx_volume
 	if volume <= 0.001:
 		return
 	var now: int = Time.get_ticks_msec()

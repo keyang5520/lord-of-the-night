@@ -79,7 +79,7 @@ func step(dt: float) -> void:
 		logic.snatch_cd = minf(logic.snatch_cd, rule.snatch)
 	if _lord_fell and rule.fall_to > clock:
 		_jump(rule.fall_to)
-	if rule.pull > 0.0 and _next < rows.size() and logic._foes_left() == 0:  # 빨리 잡으면 다음 일을 앞당김
+	if rule.pull > 0.0 and _next < rows.size() and logic.foes_left() == 0:  # 빨리 잡으면 다음 일을 앞당김
 		clock = maxf(clock, float(rows[_next].at) - PULL_LEAD)
 	_run_due()
 	_send_more(dt)
@@ -167,7 +167,7 @@ func _do(row: Dictionary) -> void:
 					if not other.is_ally() and other.data.is_boss and other.on_stage() and other.pos.distance_to(unit.pos) < 80.0:
 						by = other
 				logic.hit.emit(by, unit, amount, {"crit": true})
-				logic._knock_out(unit)
+				logic.knock_out(unit)
 		"carry_lamp":
 			lamp_carried = true
 		"light_move":
@@ -193,10 +193,10 @@ func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 	var unit := DarkUnit.new(data, BattleUnit.Team.ENEMY)
 	unit.role = DarkTypes.ROLE_IDS.get(data.light_role, DarkTypes.Role.FIGHTER)
 	unit.tag = data.light_role
-	unit.pos = logic._clamp_stage(at)
+	unit.pos = logic.clamp_stage(at)
 	unit.noticed = true
-	logic._fit_unit(unit)
-	unit.home_fire = logic._nearest_fire(unit.pos)
+	logic.fit_unit(unit)
+	unit.home_fire = logic.nearest_fire(unit.pos)
 	if unit.role == DarkTypes.Role.TORCH:
 		unit.torch_radius = data.light_radius if data.light_radius > 0.0 else logic.dark.torch_radius
 	if flags.has("stand"):  # 제 불빛 안에서 버팀
@@ -212,7 +212,7 @@ func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 ## 적이 모자라면 오른쪽 끝에서 하나씩 더 (병사 셋마다 석궁병 하나)
 func _send_more(dt: float) -> void:
 	_keep_wait = maxf(_keep_wait - dt, 0.0)
-	if rule.keep <= 0.0 or _keep_wait > 0.0 or logic._foes_left() >= int(rule.keep):
+	if rule.keep <= 0.0 or _keep_wait > 0.0 or logic.foes_left() >= int(rule.keep):
 		return
 	_keep_wait = rule.keep_wait
 	_sent += 1

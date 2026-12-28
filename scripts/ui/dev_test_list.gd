@@ -102,15 +102,15 @@ func _add_row(parent: Container, node_name: String, text: String, info_text: Str
 
 
 func _test_preset(path: String) -> void:
-	if GameState.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨와 같은 말)
+	if GameStore.now.has_save():  # 저장이 있으면 확인 창 (C-071 ⑨와 같은 말)
 		ConfirmBox.ask("테스트 영지로 시작하시겠습니까?", ["지금 저장은 지워집니다"], _start_test_preset.bind(path))
 		return
 	_start_test_preset(path)
 
 
 func _start_test_preset(path: String) -> void:
-	GameState.start_test_run(path)
-	get_tree().change_scene_to_file(GameState.run_scene())
+	GameStore.now.start_test_run(path)
+	get_tree().change_scene_to_file(GameStore.now.run_scene())
 
 
 func _open_setup() -> void:
@@ -121,9 +121,9 @@ func _open_setup() -> void:
 
 
 func _start(encounter: EncounterData) -> void:
-	GameState.end_run()
-	GameState.selected_encounter = encounter
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	GameStore.now.end_run()
+	GameStore.now.selected_encounter = encounter
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

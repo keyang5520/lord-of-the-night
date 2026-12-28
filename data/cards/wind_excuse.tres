@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_hjotm"]
+
+[resource]
+script = ExtResource("1_hjotm")
+id = "wind_excuse"
+display_name = "바람 탓"
+when = 1
+grade = 2
+tags = PackedStringArray("shadow")
+value = 1.0
+effect_text = "전투마다 첫 불빛 속 낚아채기는 드러나지 않고 본 사람도 없다"

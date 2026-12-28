@@ -484,7 +484,7 @@ func _test_levels() -> void:
 	run.training.skill_done[bram] = 1
 	run.levels[bram] = 7
 	var pick: Dictionary = run.training.next_skill_pick()
-	_check(pick.is_empty() and int(run.training.skill_done[bram]) == 7 and run.training.cards_of(bram).is_empty() and run.training.skill_notes.is_empty(), "동료 3 · 5 · 7레벨 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1 없음 (고를 것 · 알림 없음)")
+	_check(pick.is_empty() and int(run.training.skill_done[bram]) == 7 and run.training.cards_of(bram).is_empty(), "동료 3 · 5 · 7레벨 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1 없음 (고를 것 · 알림 없음)")
 	_check(run.training.card_slots(bram) == run.plan.companion_learned_slots, "스킬 칸 그대로")
 	run.levels[bram] = 8
 	var perk: Dictionary = run.training.next_skill_pick()

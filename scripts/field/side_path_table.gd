@@ -4,6 +4,8 @@ extends Resource
 ## rows: {id, realm, name, why 한 줄, blood 실제로 받는 피 (0 = 피 아님), loot {자원: 수}, text 보상 글}. 규칙은 NightMapLogic.place_lanes
 
 @export var from_day: int = 3
+## 옆길을 이기면 파티 모두가 더 받는 경험 (이야기 길 말고도 들를 까닭 · 11일 레벨 7 ~ 8)
+@export var exp_bonus: int = 90
 ## 성에서 이만큼의 칸 안에서, near에 가장 가까운 자리
 @export var reach: int = 6
 @export var near: int = 3

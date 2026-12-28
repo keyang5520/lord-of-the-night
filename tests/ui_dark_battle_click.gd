@@ -109,7 +109,7 @@ func _run() -> void:
 
 	print("새 전투 화면")
 	var scene: Node = current_scene
-	var logic: DarkBattleLogic = scene.get("_logic") as DarkBattleLogic
+	var logic: DarkBattleLogic = scene.get("battle") as DarkBattleLogic
 	_check(scene.name == "DarkBattle" and logic != null, "새 전투 씬이 열림")
 	if logic == null:
 		quit(1)
@@ -195,23 +195,23 @@ func _run() -> void:
 	print("2번 키: 속삭임 조준 (시간 30%)")
 	_check(is_equal_approx(float(scene.call("time_scale")), 1.0), "보통 때 시간 100%")
 	await _key(KEY_2)
-	_check(scene.get("_aim") != null and (scene.get("_aim") as SkillData).id == "dh_whisper", "대상을 찍는 스킬은 조준 상태로")
+	_check(scene.get("aim") != null and (scene.get("aim") as SkillData).id == "dh_whisper", "대상을 찍는 스킬은 조준 상태로")
 	_check(is_equal_approx(float(scene.call("time_scale")), 0.3), "조준 중엔 시간이 30%로")
 	_check(logic.carried_blood == 3, "조준만으로는 지닌 피를 안 씀")
 	await _key(KEY_ESCAPE)
-	_check(scene.get("_aim") == null and is_equal_approx(float(scene.call("time_scale")), 1.0), "Esc로 취소")
+	_check(scene.get("aim") == null and is_equal_approx(float(scene.call("time_scale")), 1.0), "Esc로 취소")
 	await _key(KEY_2)
 	var lure: DarkUnit = foes[1]
 	await _click(scene.call("stage_to_screen", lure.pos))
-	_check(lure.lured > 0.0 and scene.get("_aim") == null and logic.carried_blood == 0, "적을 클릭 → 속삭임 (지닌 피 3 → 0) · 조준이 풀림")
+	_check(lure.lured > 0.0 and scene.get("aim") == null and logic.carried_blood == 0, "적을 클릭 → 속삭임 (지닌 피 3 → 0) · 조준이 풀림")
 	_check(logic.snatches == 1, "조준 중의 클릭은 낚아채기가 아님")
 	await _key(KEY_2)
-	_check(scene.get("_aim") == null, "지닌 피가 모자라면 조준에 안 들어감")
+	_check(scene.get("aim") == null, "지닌 피가 모자라면 조준에 안 들어감")
 
 	print("Space: 일시정지")
 	await _key(KEY_SPACE)
 	var pause_label: Label = scene.find_child("PauseLabel", true, false)
-	_check(bool(scene.get("_paused")) and pause_label.visible and is_equal_approx(float(scene.call("time_scale")), 0.0), "Space → 일시정지")
+	_check(bool(scene.get("paused")) and pause_label.visible and is_equal_approx(float(scene.call("time_scale")), 0.0), "Space → 일시정지")
 	var t: float = logic.time
 	for i in 10:
 		await process_frame
@@ -221,7 +221,7 @@ func _run() -> void:
 	await _click(scene.call("stage_to_screen", lit_foe.pos))
 	_check(lit_foe.hp == hp, "멈춘 동안은 볼 수만 있음 (낚아채기 안 나감)")
 	await _key(KEY_SPACE)
-	_check(not bool(scene.get("_paused")) and not pause_label.visible, "Space → 다시 흐름")
+	_check(not bool(scene.get("paused")) and not pause_label.visible, "Space → 다시 흐름")
 	await create_timer(0.5).timeout
 	_check(logic.time > t, "전투 시간이 다시 흐름 (%.1f → %.1f초)" % [t, logic.time])
 
@@ -247,7 +247,7 @@ func _run() -> void:
 	cut_b.pos = Vector2(260, 190)
 	var hp_a: int = cut_a.hp
 	scene.call("_press_skill", logic.lord_skills.size() - 1)
-	_check(scene.get("_aim") == stroke, "한 획 칸을 누르면 조준 (끌어 긋기 대기)")
+	_check(scene.get("aim") == stroke, "한 획 칸을 누르면 조준 (끌어 긋기 대기)")
 	var from: Vector2 = scene.call("stage_to_screen", Vector2(100, 185))
 	var to: Vector2 = scene.call("stage_to_screen", Vector2(320, 185))
 	await _move(from)
@@ -259,7 +259,7 @@ func _run() -> void:
 	root.push_input(down)
 	await process_frame
 	await _move(to)
-	_check(bool(scene.get("_line_on")) and is_equal_approx(float(scene.call("time_scale")), logic.dark.stroke_time_scale), "누른 채 끌면 긋는 중 · 시간 15%")
+	_check(bool(scene.get("line_on")) and is_equal_approx(float(scene.call("time_scale")), logic.dark.stroke_time_scale), "누른 채 끌면 긋는 중 · 시간 15%")
 	_check(String(scene.call("_hint_text")).contains("벨 적 2명"), "미리보기: %s" % String(scene.call("_hint_text")))
 	var up := InputEventMouseButton.new()
 	up.button_index = MOUSE_BUTTON_LEFT
@@ -268,7 +268,7 @@ func _run() -> void:
 	up.global_position = to
 	root.push_input(up)
 	await process_frame
-	_check(cut_a.hp < hp_a and scene.get("_aim") == null and not bool(scene.get("_line_on")) and float(logic.skill_cd[stroke.id]) > 0.0, "놓으면 그음: 선 위의 어둠 속 적이 베임 (%d → %d)" % [hp_a, cut_a.hp])
+	_check(cut_a.hp < hp_a and scene.get("aim") == null and not bool(scene.get("line_on")) and float(logic.skill_cd[stroke.id]) > 0.0, "놓으면 그음: 선 위의 어둠 속 적이 베임 (%d → %d)" % [hp_a, cut_a.hp])
 	var form_button: Button = scene.find_child("TrueFormButton", true, false)
 	_check(form_button != null and form_button.is_visible_in_tree() and form_button.text.begins_with("갈증"), "갈증 게이지 버튼 「%s」" % (form_button.text if form_button != null else "없음"))
 	var form_key := InputEventAction.new()
@@ -295,7 +295,7 @@ func _run() -> void:
 	await process_frame
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	_check(title != null and title.text == logic.result_title(), "결과 창 제목 「%s」" % (title.text if title != null else "없음"))
-	_check(bool(scene.get("_over")) and is_equal_approx(float(scene.call("time_scale")), 0.0), "화면도 끝난 상태")
+	_check(bool(scene.get("over")) and is_equal_approx(float(scene.call("time_scale")), 0.0), "화면도 끝난 상태")
 	_check((scene.find_child("ResultNext", true, false) != null) == (logic.get_result() == BattleOutcome.Result.VICTORY), "이겼을 때만 「다음 단계」")
 	_check(scene.find_child("ResultSetup", true, false) != null, "결과 창에서도 스킬 셋팅")
 	var ok: Button = scene.find_child("ResultOk", true, false)

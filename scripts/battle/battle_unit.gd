@@ -11,8 +11,6 @@ var hp: int
 ## 0~2 앞줄, 3~4 뒷줄. 쓰러지거나 제압되면 -1
 var slot: int
 
-## 다음 행동까지 남은 초 (박자 시계). 0 이하가 되면 행동
-var beat_timer: float = 0.0
 
 ## 제압됨 (HP는 남아 있지만 전장에서 빠짐)
 var subdued: bool = false

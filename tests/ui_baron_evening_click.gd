@@ -77,16 +77,16 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	var scene: Control = current_scene
-	t = scene._t
-	scene._speed = 0
-	scene._report_box.visible = false
+	t = scene.terr
+	scene.day_speed = 0
+	scene.report_box.visible = false
 	t.dusk_day = 10
 	print("[10일 해 질 녘]")
 	_check(BaronPlan.prep_due(run), "준비를 물을 때 (%d일 밤)" % run.next_night_day())
-	scene._open_gate()
+	scene.open_gate()
 	await _frames(4)
-	var panel: BaronPrepPanel = scene._cutscene as BaronPrepPanel
-	_check(panel != null and scene._window_open(), "고르기 창 (시계 멈춤)")
+	var panel: BaronPrepPanel = scene.cutscene as BaronPrepPanel
+	_check(panel != null and scene.window_open(), "고르기 창 (시계 멈춤)")
 	if panel == null:
 		quit(1)
 		return
@@ -94,25 +94,25 @@ func _run() -> void:
 	_check(panel.find_child("Prep_powder", true, false) == null and panel.find_child("Prep_wolf", true, false) == null and panel.find_child("Prep_bond_h_kas", true, false) != null, "북쪽은 정해짐 · 고르는 것은 부탁 들을 동료뿐")
 	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
 	await _frames(3)
-	_check(not is_instance_valid(scene._cutscene) and String(run.field_flags.get("prep10_pick", "")) == "powder" and not scene._dusk_busy, "부탁을 안 들어도 북쪽은 감, 횃불이 켜짐")
+	_check(not is_instance_valid(scene.cutscene) and String(run.field_flags.get("prep10_pick", "")) == "powder" and not scene.dusk_busy, "부탁을 안 들어도 북쪽은 감, 횃불이 켜짐")
 	run.field_flags.erase("prep10_pick")
-	scene._prep_asked = 0
-	scene._open_gate()
+	scene.prep_asked = 0
+	scene.open_gate()
 	await _frames(3)
-	((scene._cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
+	((scene.cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
 	await _frames(3)
-	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene._cutscene), "카스의 부탁을 고름")
+	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene.cutscene), "카스의 부탁을 고름")
 	_check(String(BaronPlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
 	print("[12일 저녁]")
 	run.field_flags["gate:east"] = true
-	scene._open_gate()
+	scene.open_gate()
 	await _frames(3)
-	var story: StoryScene = scene._cutscene as StoryScene
+	var story: StoryScene = scene.cutscene as StoryScene
 	_check(story != null, "마지막 저녁 장면")
 	var text: String = await _read(story, "하루 더 있어", "evening_2_supper")
 	_check(text.contains("카스: 떠나도 된다길래") and text.contains("브람: 숲에서") and text.contains("세라: ") and not text.contains("엘린"), "있는 동료만 한마디")
 	await _frames(3)
-	_check(not is_instance_valid(scene._cutscene) and run.field_flags.has("supper12") and not BaronPlan.supper_due(run), "한 번만")
+	_check(not is_instance_valid(scene.cutscene) and run.field_flags.has("supper12") and not BaronPlan.supper_due(run), "한 번만")
 	print("[금니의 장부]")
 	run.field_flags["audit7:asked"] = true
 	var layer := CanvasLayer.new()

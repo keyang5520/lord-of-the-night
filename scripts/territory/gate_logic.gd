@@ -71,26 +71,7 @@ func pending() -> bool:
 	return not applicants.is_empty()
 
 
-## 오늘 지원자 수 (동료 · 수상한 지원자 빼고): 1~3일 4 · 6 · 8, 4일부터 2~4 (+ 기분 평균 60↑ +1) + 감찰 결과 (통과 뒤 +2 · 저녁 식사 뒤 −2)
-func applicant_count(day: int) -> int:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	var n: int = 0
-	if day >= 1 and day <= r.gate_applicants.size():
-		n = r.gate_applicants[day - 1]
-	else:
-		n = t.rng.randi_range(r.gate_applicants_min, r.gate_applicants_max)
-	n += mini(t.free_adult_beds() / maxi(r.gate_bed_per, 1), r.gate_bed_max)  # 집을 미리 지어 두면 사람이 더 옴 (C-033)
-	if t.yesterday_satiety >= r.gate_fed_at:
-		n += r.gate_fed_bonus
-	n += t.secret.applicant_change(day)
-	if day > r.inspection_day:  # 의심 구간 (C-161): 0~29 +1 · 70↑ −1 · 90↑ −2 · 통치 저울 (C-157) 얼어붙은 −1 · 자애의 길 이상 +1 (처음 3일 튜토리얼 인원은 그대로)
-		n += int(t.secret.band_effect("applicants", 0))
-		n += int(t.secret.scale_effect("applicants", 0))
-	return maxi(n, 0)
-
-
-## 오늘 아침 면접을 엶 (하루 한 번). 1일만 보통 지원자가 옴 (튜토리얼), 다른 날은 올 날이 된 동료만 — 나머지는 낮에 확률로 (visit_hour). 지원자 목록
+## 오늘 면접을 엶 (하루 한 번): 1일은 떠돌이를 기다리고, 다른 날은 올 날이 된 동료를 앞에. 보통 지원자는 morning_plan. 지원자 목록
 func open_today() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	if gate_day == t.day:
@@ -101,29 +82,6 @@ func open_today() -> Array[Dictionary]:
 	if t.day == 1 and t.rules.start_wanderers > 0:  # 1일: 정해진 떠돌이 3명만 (2026-12-09). 아침엔 아직 안 옴 (C-076)
 		wanderers_waiting = not t.book.wanderer_specials().is_empty()
 		return applicants
-	var n: int = applicant_count(t.day) if t.day == 1 else 0
-	var genders: Array = []
-	if t.day == 1:  # 1일은 남녀 반반 (residents.md 9장)
-		for i in n:
-			genders.append("m" if i % 2 == 0 else "f")
-		for i in range(genders.size() - 1, 0, -1):
-			var j: int = t.rng.randi_range(0, i)
-			var tmp: Variant = genders[i]
-			genders[i] = genders[j]
-			genders[j] = tmp
-	for i in n:
-		applicants.append(_make_normal(String(genders[i]) if i < genders.size() else ""))
-	_merge_couples()
-	if t.band_events != null and t.band_events.pilgrim_day == t.day - 1:  # 어제 순례자를 재움 (C-162): 신앙심 깊은 지원자 +1
-		var pilgrim: Dictionary = _make_normal("")
-		var traits: Array = pilgrim.person.traits
-		if not traits.has("pious"):
-			if traits.size() >= 2:
-				traits[0] = "pious"
-			else:
-				traits.append("pious")
-		pilgrim.tip = "어제 묵어 간 순례자 일행에서 남았습니다"
-		applicants.append(pilgrim)
 	for unit_id: String in offers:
 		if companion_due(unit_id):
 			offered.append(unit_id)
@@ -155,12 +113,6 @@ func first_interview_pending() -> bool:
 	return wanderers_waiting or applicants.any(func(a: Dictionary) -> bool: return a.kind == "wanderer")
 
 
-## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 갈림길에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
-func visit_hour() -> String:
-	open_today()
-	return ""
-
-
 ## 오늘 아침 빈 침대가 없어 돌아간 지원자 문장 ("" = 없음). 저장되는 turned_away로 만들어 불러온 뒤의 새벽 결산 창에도 나옴
 func full_line() -> String:
 	return "빈 침대가 없어 %d명이 발길을 돌렸습니다. 집을 지으면 내일 다시 옵니다." % turned_away if turned_away > 0 else ""
@@ -175,6 +127,7 @@ func morning_plan() -> String:
 	var plan: int = r.gate_plan[t.day - 1] if t.day <= r.gate_plan.size() else r.gate_plan_after
 	if plan > 0:
 		plan = maxi(plan + clampi(int(t.secret.scale_effect("applicants", 0)) + mini(int(t.secret.band_effect("applicants", 0)), 0), -1, 1), 0)
+	plan = maxi(plan + t.secret.applicant_change(t.day), 0)  # 감찰 등급 (S · A면 이레 동안 더, C 아침 식사 다음 날은 덜)
 	plan += turned_away
 	turned_away = 0
 	open_today()
@@ -196,24 +149,6 @@ func morning_plan() -> String:
 	total_today = applicants.size()
 	_stamp()
 	return ("갈림길에 %s 사람이 %d명 왔습니다. " % [r.gate_plan_why.get(t.day, "일자리를 찾는"), n] + full).strip_edges()
-
-
-## C-031 ④: 처음 3일은 남녀를 부부 카드로 묶어 카드 수를 줄임 (사람 수는 그대로). 부부는 받으면 한 집에 (♥)
-func _merge_couples() -> void:
-	var t: TerritoryLogic = _terr()
-	if not t.first_days or t.day < 1 or t.day > t.rules.inspection_day or t.rules.gate_couple_every <= 0:
-		return
-	var merges: int = applicants.size() / t.rules.gate_couple_every
-	while merges > 0:
-		var m: int = applicants.find_custom(func(a: Dictionary) -> bool: return a.kind == "normal" and a.person.gender == "m" and Array(a.get("family", [])).is_empty())
-		var f: int = applicants.find_custom(func(a: Dictionary) -> bool: return a.kind == "normal" and a.person.gender == "f" and Array(a.get("family", [])).is_empty())
-		if m < 0 or f < 0:
-			return
-		var wife: Dictionary = applicants[f]
-		applicants[m].family = [wife.person]
-		applicants[m].quote = _pick(Array(table.stories)) if not table.stories.is_empty() else applicants[m].quote
-		applicants.remove_at(f)
-		merges -= 1
 
 
 ## 카드 한 장의 사람 수 (부부 카드 2)
@@ -246,10 +181,10 @@ func _make_skilled(skill: String = "") -> Dictionary:
 	var a: Dictionary = _make_normal("")
 	a.person.skills = {id: 3}
 	a.person.grade = "skilled"
-	while a.person.traits.size() > 1:
-		a.person.traits.pop_back()
-	if a.person.traits.is_empty():
-		a.person.traits.append("diligent")
+	while (a.person.traits as Array).size() > 1:
+		(a.person.traits as Array).pop_back()
+	if (a.person.traits as Array).is_empty():
+		(a.person.traits as Array).append("diligent")
 	a.quote = _pick(table.quotes.get(id, []))
 	a.fee = t.rules.skilled_signing_fee
 	return a
@@ -341,7 +276,7 @@ func notice_tick() -> String:
 		var want: String = notice_skill if i == 0 else ""
 		var a: Dictionary = _make_skilled(want) if not opening and t.rng.randf() < skilled else _make_normal("")
 		if want != "":
-			a.person.skills[want] = maxi(int(a.person.skills.get(want, 0)), 2)
+			a.person.skills[want] = maxi(int((a.person.skills as Dictionary).get(want, 0)), 2)
 		a.notice = true
 		applicants.append(a)
 	total_today += n
@@ -380,8 +315,8 @@ func accept_wanderers() -> Array[String]:
 		var pair: Array = couples[key]
 		for x: Dictionary in pair:
 			for y: Dictionary in pair:
-				if x != y and not x.family.has(y.id):
-					x.family.append(y.id)
+				if x != y and not (x.family as Array).has(y.id):
+					(x.family as Array).append(y.id)
 		if pair.size() == 2 and String(pair[0].gender) != String(pair[1].gender):  # 부부 (C-256)
 			pair[0].spouse = int(pair[1].id)
 			pair[1].spouse = int(pair[0].id)
@@ -404,9 +339,9 @@ func take_hunters() -> Array[Dictionary]:
 func _make_suspicious(data: Dictionary) -> Dictionary:
 	var p: Dictionary = _terr().book.make("migrant")
 	var trait_id: String = String(data.get("trait", ""))
-	if trait_id != "" and not p.traits.has(trait_id):
-		if p.traits.is_empty():
-			p.traits.append(trait_id)
+	if trait_id != "" and not (p.traits as Array).has(trait_id):
+		if (p.traits as Array).is_empty():
+			(p.traits as Array).append(trait_id)
 		else:
 			p.traits[0] = trait_id
 	var skill: String = top_skill(p)

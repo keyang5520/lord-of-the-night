@@ -29,7 +29,6 @@ extends Resource
 ## 시작 마을 자리 (영주 집 기준 칸, 비면 rules.start_village). 성벽 지도는 영주 집과 3칸 띄움 (2026-12-12)
 @export var start_village: Array[Dictionary] = []
 ## 옛 20×20 본 분지 저장을 이 지도로 옮길 때 더하는 칸 (옛 분지를 이 자리에 그대로 놓음)
-@export var legacy_offset: Vector2i = Vector2i.ZERO
 
 
 ## 지금 열린 단계 (0 = 단계 없는 지도이거나 아직 안 엶)
@@ -40,8 +39,8 @@ const BELL_AT := Vector2i(4, -1)
 const SIGN_AT := Vector2i(-2, -2)
 const SIGN_SIZE := Vector2i(3, 3)
 ## 원본 땅 · 폐허 (rows · ruins는 지금 열린 만큼만 보이는 것)
-var _full_rows: PackedStringArray = []
-var _full_ruins: Array[Dictionary] = []
+var full_rows: PackedStringArray = []
+var full_ruins: Array[Dictionary] = []
 
 var _portal: Rect2i = Rect2i(-1, -1, 0, 0)
 var _castle: Rect2i = Rect2i(-1, -1, 0, 0)
@@ -52,29 +51,29 @@ func for_play() -> TerritoryMapData:
 	if land.is_empty():
 		return self
 	var m: TerritoryMapData = duplicate()
-	m._full_rows = _full_rows if not _full_rows.is_empty() else rows
-	m._full_ruins = _full_ruins if not _full_ruins.is_empty() else ruins
+	m.full_rows = full_rows if not full_rows.is_empty() else rows
+	m.full_ruins = full_ruins if not full_ruins.is_empty() else ruins
 	return m
 
 
 ## 영지 단계만큼 땅을 엶 (C-210): 안 열린 칸은 N, 갈림길은 그 단계 자리에 P. 바뀌었으면 true
 func open_land(stage: int) -> bool:
-	if _full_rows.is_empty() or stage == open_stage:
+	if full_rows.is_empty() or stage == open_stage:
 		return false
 	open_stage = stage
 	var cross: Rect2i = crossroad_at(stage)
 	var out: PackedStringArray = []
-	for y in _full_rows.size():
+	for y in full_rows.size():
 		var row: String = ""
-		for x in _full_rows[y].length():
+		for x in full_rows[y].length():
 			if cross.has_point(Vector2i(x, y)):
 				row += "P"
 			else:
-				row += _full_rows[y][x] if _opens_at(x, y, stage) else "N"
+				row += full_rows[y][x] if _opens_at(x, y, stage) else "N"
 		out.append(row)
 	rows = out
 	var seen: Array[Dictionary] = []
-	for r: Dictionary in _full_ruins:
+	for r: Dictionary in full_ruins:
 		if _opens_at(int(r.x), int(r.y), stage):  # 지도를 만들 때 폐허 하나는 한 단계 땅 안에만 놓음
 			seen.append(r)
 	ruins = seen

@@ -40,7 +40,7 @@ func counter_text() -> String:
 	var run: RunState = _r()
 	if counter.is_empty():
 		return ""
-	var army: String = String((load(RunState.FRONTIER_MAP) as NightMapData).finale.get(String(counter.realm), {}).get("army", "이웃 군대"))
+	var army: String = String((((load(RunState.FRONTIER_MAP) as NightMapData).finale as Dictionary).get(String(counter.realm), {}) as Dictionary).get("army", "이웃 군대"))
 	if vanguard_tonight() and not run.territory.secret.hunters_tonight:
 		return "오늘 밤 남작의 선발대가 옵니다"
 	var days: int = int(counter.day) - run.next_night_day()
@@ -74,7 +74,7 @@ func _hunters_day() -> int:
 ## 준비 비용을 못 내면 이유 ("" = 가능): barrier 피 20 · donation 금화 100 · hide (다음 날 일 쉼)
 func hunters_prep_block(key: String) -> String:
 	var run: RunState = _r()
-	var r: TerritoryRules = run._territory_rules()
+	var r: TerritoryRules = run.territory_rules()
 	match key:
 		"barrier":
 			return "" if run.territory.blood >= r.hunters_barrier_blood else "피 %d 필요" % r.hunters_barrier_blood
@@ -88,7 +88,7 @@ func hunters_prep_block(key: String) -> String:
 
 
 ## 방어 시설을 말하는 글 (C-305): 손볼 시설이 있을 때만
-func _defense_hint(text: String) -> String:
+func defense_hint(text: String) -> String:
 	var run: RunState = _r()
 	return text if run.territory != null and run.territory.defense_ready() else ""
 
@@ -126,7 +126,7 @@ func _reserve_companions() -> Array[String]:
 ## [성을 지킨다]: 준비 비용을 내고 3웨이브 방어 시작. 식사 · HP 가득 · 사냥 없음
 func start_hunters(prep: Dictionary) -> void:
 	var run: RunState = _r()
-	var r: TerritoryRules = run._territory_rules()
+	var r: TerritoryRules = run.territory_rules()
 	var paid: Dictionary = {}
 	for key: String in ["barrier", "donation", "hide", "trap", "call_all"]:
 		if bool(prep.get(key, false)) and hunters_prep_block(key) == "":
@@ -144,10 +144,10 @@ func start_hunters(prep: Dictionary) -> void:
 	if paid.has("call_all"):  # 동료 모두 부르기: 감독을 멈추고 예비 칸으로 (C-057)
 		reserves = _reserve_companions()
 		for unit_id in reserves:
-			run.territory.unassign(unit_id)
+			Foremen.unassign(run.territory, unit_id)
 	for i in run.territory.secret.militia_count():  # 통치 저울 자애의 길 2칸 · 성녀 영주 3칸, 「경애」 영지민 수까지 (예비 뒤, C-157 · C-158)
 		reserves.append("militia")
-	run._apply_duties()
+	run.apply_duties()
 	var defense: Dictionary = run.territory.defense_counts()
 	var guards: int = run.territory.guard_count()  # 경비 서는 모험가 (C-195): 방어 시설 효과 +
 	if guards > 0:
@@ -158,13 +158,13 @@ func start_hunters(prep: Dictionary) -> void:
 		paid["informant"] = true
 	if run.territory.masterwork_of("fishing_hut") >= 1.0:  # 늑대인간 어부 (C-054): 1웨이브 적 −1
 		paid["lodge_master"] = true
-	run._dinner()
+	run.dinner()
 	run.departed = true
 	run.hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
-	run._apply_start_hp()  # 어젯밤 다친 동료만 빼고 (C-263)
+	run.apply_start_hp()  # 어젯밤 다친 동료만 빼고 (C-263)
 	run.injured.clear()
-	run._carry_injuries()
-	run._take_carry()  # 새 전투: 출발 준비에서 고른 만큼 지닌 피를 챙김 (끝나면 남은 것은 창고로)
+	run.carry_injuries()
+	run.take_carry()  # 새 전투: 출발 준비에서 고른 만큼 지닌 피를 챙김 (끝나면 남은 것은 창고로)
 	hunters = {"active": true, "wave": 0, "held": 0, "prep": paid, "defense": defense, "reserves": reserves, "day": _hunters_day(),
 		"waves": HuntersLogic.waves(r, run.territory.stage, run.territory.secret.hunters_count, paid)}
 	if counter_tonight():  # 반격 방어전 (C-119): 그 영지 군대 3웨이브 (교단의 진격 화면을 씀)
@@ -189,7 +189,7 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	var w: Dictionary = hunters.waves[index]
 	var enemies: Array = w.enemies
 	var encounter: EncounterData = run.make_field_encounter(enemies, int(w.level), EncounterData.Initiative.PLAYER_FIRST)
-	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [run.current_day(), defense_title(), index + 1, hunters.waves.size()]
+	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [run.current_day(), defense_title(), index + 1, (hunters.waves as Array).size()]
 	var kind: String = "counter" if hunters.has("counter") else "crusade"
 	var dark_rules: DarkRules = DarkBattleLogic.load_rules()  # 성 앞 방어를 새 전투로 (C-203 6-3): 영주 집 앞마당 · 새벽빛 없음 · 방어전 적 배율
 	encounter.dark_kind = kind
@@ -206,7 +206,7 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	for enemy_id in enemies:
 		full.append(load("res://data/enemies/%s.tres" % String(enemy_id)))
 	encounter.enemies = full
-	run._dark_items(encounter)
+	run.dark_items(encounter)
 	return encounter
 
 
@@ -240,7 +240,7 @@ func hunters_battle_done(result: BattleOutcome.Result) -> bool:
 	if result == BattleOutcome.Result.VICTORY:
 		hunters.held = int(hunters.held) + 1
 		hunters.wave = int(hunters.wave) + 1
-		return int(hunters.wave) < hunters.waves.size()
+		return int(hunters.wave) < (hunters.waves as Array).size()
 	return false
 
 
@@ -252,7 +252,7 @@ func finish_hunters() -> Array[String]:
 	var gained: Dictionary = {}
 	var held: int = int(hunters.get("held", 0))
 	if hunters.has("counter"):
-		lines = _finish_counter(held, hunters.get("prep", {}))
+		lines = finish_counter(held, hunters.get("prep", {}))
 	else:
 		var res: Dictionary = HuntersLogic.apply_result(run.territory, held, hunters.get("prep", {}))
 		run.pending_hp_penalty += int(res.lord_hp_penalty)
@@ -261,20 +261,20 @@ func finish_hunters() -> Array[String]:
 		if held < 3:
 			run.act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
-	run._return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
-	run.baron_front._baron_dawn(run.current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
+	run.return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
+	run.baron_front.baron_dawn(run.current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
 	if run.territory != null and not run.baron_front.baron_flag.is_empty():  # C-138
 		run.territory.reasons.baron_seen = true
 	if run.territory != null and run.territory.audit.trap == "" and run.current_day() == run.territory.rules.audit_trap_day:  # C-137
-		run._trap_dawn(false, lines)
-	run.rescue_log._open_rescues(run.current_day())  # 방어전 밤도 하룻밤으로 셈 (C-259)
-	run.rescue_log._rescue_dawn(run.current_day() + 1, lines)
-	run.rescue_log._rescue_rumors(run.current_day() + 1, lines)
+		run.trap_dawn(false, lines)
+	run.rescue_log.open_rescues(run.current_day())  # 방어전 밤도 하룻밤으로 셈 (C-259)
+	run.rescue_log.rescue_dawn(run.current_day() + 1, lines)
+	run.rescue_log.rescue_rumors(run.current_day() + 1, lines)
 	hunters = {}
 	run.night_done = true
 	run.departed = true
 	run.spoils.picks_left = 0
-	run.last_night = {"rested": false, "hunters": true, "gained": gained, "dawn_loss": false, "prisoners": run._jail_captives(), "notes": lines, "joined": [], "night_work": run._night_work()}
+	run.last_night = {"rested": false, "hunters": true, "gained": gained, "dawn_loss": false, "prisoners": run.jail_captives(), "notes": lines, "joined": [], "night_work": run.night_work()}
 	run.dawn_pending = true
 	return lines
 
@@ -304,18 +304,18 @@ func _counter_waves() -> Array[Dictionary]:
 
 
 ## 반격 방어전 결과 (C-119): 다 막으면 분노 0 · 전리품. 못 막으면 건물 · 영지민 피해 + 그 영지 포탈 닫힘 — 결전 패배 뒤의 반격이면 1막 끝 (게임 오버)
-func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
+func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 	var run: RunState = _r()
 	if bool(counter.get("vanguard", false)):
 		return _finish_vanguard(held, prep)
 	var r: FieldRules = load("res://data/field/rules.tres")
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	var realm: String = String(counter.get("realm", hunters.get("counter", "")))
-	var army: String = String(map.finale.get(realm, {}).get("army", "이웃 군대"))
+	var army: String = String(((map.finale as Dictionary).get(realm, {}) as Dictionary).get("army", "이웃 군대"))
 	var lines: Array[String] = []
 	if held >= 3:
 		if realm == "east":  # 남작군 ⚑ (C-134): 출발 칸으로
-			run.baron_front._baron_reset()
+			run.baron_front.baron_reset()
 		run.territory.gold += r.counter_win_gold
 		lines.append("%s을 갈림길에서 물리쳤습니다. 그 영지는 당분간 조용할 겁니다. (%s전리품 금화 +%d)" % [army, "깃발은 출발 칸으로 · " if realm == "east" else "", r.counter_win_gold])
 		if bool(counter.get("finale", false)):
@@ -333,7 +333,7 @@ func _finish_counter(held: int, prep: Dictionary) -> Array[String]:
 		if String(map.site(run.deploy_site).get("realm", "")) == realm:
 			run.deploy_site = "castle"
 		if realm == "east":  # 남작군 ⚑ (C-134): 군대는 돌아가 다시 출발 칸에서 (임시)
-			run.baron_front._baron_reset()
+			run.baron_front.baron_reset()
 		lines.append("그 영지의 포탈이 %d일 동안 닫힙니다." % r.portal_closed_days)
 	counter = {}
 	return lines
@@ -354,9 +354,8 @@ func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 		var at: String = BaronPlan.rules().vanguard_base
 		if not run.field_flags.has("base_open:" + at):
 			run.field_flags["base_open:" + at] = true
-			run.spoils.edict_set.grow("plant_banner")
-			lines.append("버리고 간 야영지를 차지했습니다. %s" % run._base_start_text(at, "고블린 땅굴 시장"))
-			run.territory.offer_portal()  # C-320: 거점을 연 다음 날
+			lines.append("버리고 간 야영지를 차지했습니다. %s" % run.base_start_text(at, "고블린 땅굴 시장"))
+			BuildingLevels.offer_portal(run.territory)  # C-320: 거점을 연 다음 날
 	else:
 		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
 		lines.append_array(HuntersLogic.apply_damage(run.territory, held + 1, prep))

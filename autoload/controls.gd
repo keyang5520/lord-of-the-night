@@ -68,9 +68,9 @@ func _ready() -> void:
 			continue
 		InputMap.add_action(action)
 		for key in DEFAULTS[action]:
-			if key is String and key.begins_with("mouse:"):
+			if key is String and String(key).begins_with("mouse:"):
 				var click := InputEventMouseButton.new()
-				click.button_index = int(key.get_slice(":", 1)) as MouseButton
+				click.button_index = int(String(key).get_slice(":", 1)) as MouseButton
 				InputMap.action_add_event(action, click)
 			else:
 				var event := InputEventKey.new()

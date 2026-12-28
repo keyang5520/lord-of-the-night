@@ -17,7 +17,7 @@
 	},
 	"hunters": [
 		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5, "traits": ["h_nimble"]},
-		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4, "traits": ["h_sturdy"]},
+		{"star": 2, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4, "traits": ["h_sturdy"]},
 		{"star": 2, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4, "traits": ["h_vampiric"]},
 		{"star": 2, "job": "archer", "name": "세라", "named": "h_sera", "level": 4, "traits": ["h_vital"]}
 	],
@@ -78,7 +78,7 @@
 		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
 	"research": {"open": true, "level": 2, "done": ["farming", "woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid", "forage", "fishing", "trapping", "millstone", "mine_shaft", "bellows", "blood_jar", "oven", "sparring"]},
-	"edicts": {"equipped": ["sharp_fangs", "stone_roads", "hunt_journal"], "drawer": ["busy_hands", "wide_storage"]},
+	"edicts": {"equipped": ["practiced_cough", "wind_excuse", "sharp_fangs"], "drawer": ["busy_hands", "blood_cycle"]},
 	"night": {
 		"reveal": [
 			{"realm": "west", "trunk_to": 6, "branches": true},

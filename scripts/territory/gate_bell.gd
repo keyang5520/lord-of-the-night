@@ -14,17 +14,17 @@ var _left: float = 0.0
 var _player: AudioStreamPlayer
 
 
-func ring(scene: Node) -> void:
+func ring(scene: TerritoryScene) -> void:
 	rings += 1
 	_left = RING_SECONDS
-	if DisplayServer.get_name() == "headless" or GameState.sfx_volume <= 0.001 or not ResourceLoader.exists(SOUND):
+	if DisplayServer.get_name() == "headless" or GameStore.now.sfx_volume <= 0.001 or not ResourceLoader.exists(SOUND):
 		return
 	if _player == null:
 		_player = AudioStreamPlayer.new()
 		_player.stream = load(SOUND)
 		_player.process_mode = Node.PROCESS_MODE_ALWAYS  # 처음 안내가 게임을 멈춰도 끝까지 울림
 		scene.add_child(_player)
-	_player.volume_db = linear_to_db(GameState.sfx_volume)
+	_player.volume_db = linear_to_db(GameStore.now.sfx_volume)
 	_player.play()
 
 
@@ -47,7 +47,7 @@ func frame() -> int:
 
 
 ## 종 위에 떠 있는 「면접 n명」 (사람 층이 그림, 살짝 오르내림)
-func draw_call_out(ci: CanvasItem, grid: Control, t: TerritoryLogic, cs: float, time: float) -> void:
+func draw_call_out(ci: CanvasItem, grid: GridView, t: TerritoryLogic, cs: float, time: float) -> void:
 	var r: Rect2i = t.map.bell_rect()
 	if r.size == Vector2i.ZERO:
 		return

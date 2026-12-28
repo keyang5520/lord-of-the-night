@@ -87,7 +87,7 @@ func _until(path: String, seconds: float = 20.0) -> bool:
 
 
 func _shown_slots(battle: Node) -> Array:
-	return range(battle._skill_buttons.size()).filter(func(i: int) -> bool: return battle._skill_buttons[i].is_visible_in_tree())
+	return range(battle.skill_buttons.size()).filter(func(i: int) -> bool: return battle.skill_buttons[i].is_visible_in_tree())
 
 
 ## 그 자리로 가서 싸움이 걸리면 전투 화면까지
@@ -131,10 +131,10 @@ func _run() -> void:
 	await _hush(gs)
 	await _snap("2_map")
 	print("[싸움마다 새것 하나]")
-	_check(await _to_fight(gs, "w_t1") and current_scene._logic.lord_skills.is_empty() and not current_scene._item_box.visible, "늑대 둘: 스킬 없음 (꺼진 서약등만)")
+	_check(await _to_fight(gs, "w_t1") and current_scene.battle.lord_skills.is_empty() and not current_scene.item_box.visible, "늑대 둘: 스킬 없음 (꺼진 서약등만)")
 	await _finish(gs)
-	_check(await _to_fight(gs, "w_t2") and current_scene._logic.lord_skills.is_empty() and not current_scene._item_box.visible, "우두머리: 스킬 없음 (꺼진 서약등만)")
-	_check(current_scene.time_scale() > 0.0 and current_scene._lesson_label.text.contains("불 밖으로"), "멈추지 않고, 불 밖으로 나올 때를 기다리라는 안내 (%s)" % current_scene._lesson_label.text)
+	_check(await _to_fight(gs, "w_t2") and current_scene.battle.lord_skills.is_empty() and not current_scene.item_box.visible, "우두머리: 스킬 없음 (꺼진 서약등만)")
+	_check(current_scene.time_scale() > 0.0 and current_scene.lesson_label.text.contains("불 밖으로"), "멈추지 않고, 불 밖으로 나올 때를 기다리라는 안내 (%s)" % current_scene.lesson_label.text)
 	await _snap("3_alpha")
 	await _finish(gs)
 	await _hush(gs)
@@ -145,7 +145,7 @@ func _run() -> void:
 	await _snap("3_search")
 	gs.night_map.site_work.act("search")
 	current_scene._after_action()
-	_check(await _to_fight(gs, "w_t4") and current_scene._skills_box.visible and current_scene._logic.lord_skills.is_empty() and not current_scene._hold_button.visible and not current_scene._form_button.visible, "브란 구출: 스킬 칸은 꺼진 서약등 · 태도 · 본모습 버튼 없음")
+	_check(await _to_fight(gs, "w_t4") and current_scene._skills_box.visible and current_scene.battle.lord_skills.is_empty() and not current_scene.hold_button.visible and not current_scene.form_button.visible, "브란 구출: 스킬 칸은 꺼진 서약등 · 태도 · 본모습 버튼 없음")
 	print("[구출 전투 안의 서약]")
 	var battle: Node = current_scene
 	var rescue: Control = battle.rescue
@@ -158,11 +158,11 @@ func _run() -> void:
 		if rescue._talking():
 			rescue.runner.go_on()
 			continue
-		battle._logic.step()
-		for foe: DarkUnit in battle._logic.stage_units:
+		battle.battle.step()
+		for foe: DarkUnit in battle.battle.stage_units:
 			if foe.team == E and foe.on_stage() and not rescue.runner.freed.has("브란"):
 				foe.hp = 0
-				battle._logic._knock_out(foe)
+				battle.battle.knock_out(foe)
 		if i % 5 == 0:
 			await process_frame
 	await _frames(3)
@@ -171,7 +171,7 @@ func _run() -> void:
 	await _snap("5_lamp")
 	rescue._oath.close()
 	await _frames(4)
-	_check(battle._skills_box.visible and _shown_slots(battle)[0] == 0 and battle._logic.lord_skills[0].id == "dh_bless", "첫 스킬 칸에 피의 가호")
+	_check(battle._skills_box.visible and _shown_slots(battle)[0] == 0 and battle.battle.lord_skills[0].id == "dh_bless", "첫 스킬 칸에 피의 가호")
 	await _snap("6_bless")
 	await _finish(gs)
 	await _frames(6)

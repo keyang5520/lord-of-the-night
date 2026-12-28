@@ -3,11 +3,11 @@ extends RefCounted
 ## 낮 사건 (C-309)의 글과 단추: 할 일 줄 · 영지민 / 동료 상태창의 한 칸 · 숨어 살던 사람 창. 규칙은 DayScenes.
 
 
-static func _press(scene: Node, text: String) -> void:
+static func _press(scene: TerritoryScene, text: String) -> void:
 	if text != "":
-		scene._log(text)
-		scene._prompt.text = text
-	scene._refresh()
+		scene.add_event(text)
+		scene.prompt.text = text
+	scene.refresh()
 
 
 static func _button(box: Container, node_name: String, text: String, tip: String, why: String, on_press: Callable) -> void:
@@ -22,37 +22,37 @@ static func _button(box: Container, node_name: String, text: String, tip: String
 	box.add_child(b)
 
 
-static func _go(scene: Node, key: String, cell: Vector2) -> void:
-	scene._grid.focus_cell(cell)
-	scene._select_person(key)
+static func _go(scene: TerritoryScene, key: String, cell: Vector2) -> void:
+	scene.grid_view.focus_cell(cell)
+	scene.select_person(key)
 
 
 # ── 할 일 줄 ─────────────────────────────────────────
 
-static func todos(scene: Node, box: Container) -> void:
-	var t: TerritoryLogic = scene._t
+static func todos(scene: TerritoryScene, box: Container) -> void:
+	var t: TerritoryLogic = scene.terr
 	var d: DayScenes = t.day_scenes
-	if scene._day_done or not d.on():
+	if scene.day_done or not d.on():
 		return
 	if d.bet_running():
 		var a: Dictionary = t.book.by_id(int(d.bet.a))
 		var b: Dictionary = t.book.by_id(int(d.bet.b))
 		if not a.is_empty() and not b.is_empty():
 			var mine: Dictionary = b if int(d.bet.pick) == int(b.id) else a
-			scene.todo_row(box, "BetTodo", "일 내기: %s 대 %s" % [a.name, b.name], "" if int(d.bet.pick) == 0 else "%s 편" % mine.name, CozyTheme.LEAF,
+			TodoSide.todo_row(scene, box, "BetTodo", "일 내기: %s 대 %s" % [a.name, b.name], "" if int(d.bet.pick) == 0 else "%s 편" % mine.name, CozyTheme.LEAF,
 				func() -> void: _go(scene, "p:%d" % int(mine.id), t.life.person_cell(mine)), "둘이 누가 많이 하나 겨룹니다. 누르면 그 사람을 봅니다")
 	if not d.bread.is_empty():
 		if bool(d.bread.found):
-			scene.todo_row(box, "BreadTodo", String(d.hider().title), "만나기", CozyTheme.ROSE, func() -> void:
-				scene._grid.focus_cell(Vector2(d.hider_cell()))
-				scene._open_view("hider"))
+			TodoSide.todo_row(scene, box, "BreadTodo", String(d.hider().title), "만나기", CozyTheme.ROSE, func() -> void:
+				scene.grid_view.focus_cell(Vector2(d.hider_cell()))
+				scene.open_view("hider"))
 		else:
-			var row: Button = scene.todo_row(box, "BreadTodo", "줄어드는 음식", "지키는 중" if int(d.bread.guard) != 0 else "", CozyTheme.ROSE,
-				func() -> void: scene._grid.focus_cell(Vector2(d.trail_end())), "밤마다 음식이 없어집니다. 발자국의 끝을 눌러 따라가거나, 밤에 한 사람을 세워 지킵니다")
+			var row: Button = TodoSide.todo_row(scene, box, "BreadTodo", "줄어드는 음식", "지키는 중" if int(d.bread.guard) != 0 else "", CozyTheme.ROSE,
+				func() -> void: scene.grid_view.focus_cell(Vector2(d.trail_end())), "밤마다 음식이 없어집니다. 발자국의 끝을 눌러 따라가거나, 밤에 한 사람을 세워 지킵니다")
 			if int(d.bread.guard) == 0:
-				scene.todo_button(row, "BreadGuard", "지키기", func() -> void: _press(scene, d.set_guard())).tooltip_text = "가장 덜 지친 한 사람이 밤새 음식을 지킵니다. 새벽에 꼭 잡고, 그 사람은 내일 피로 +%d" % t.rules.bread_guard_fatigue
+				TodoSide.todo_button(scene, row, "BreadGuard", "지키기", func() -> void: _press(scene, d.set_guard())).tooltip_text = "가장 덜 지친 한 사람이 밤새 음식을 지킵니다. 새벽에 꼭 잡고, 그 사람은 내일 피로 +%d" % t.rules.bread_guard_fatigue
 	if not d.mate.is_empty() and int(d.mate.pick) == 0 and not d.helpers().is_empty() and t.logistics.agents.has("h:" + String(d.mate.id)):
-		scene.todo_row(box, "MateTodo", "%s의 낮" % d.mate_name(), "보기", CozyTheme.GRAPE, func() -> void:
+		TodoSide.todo_row(scene, box, "MateTodo", "%s의 낮" % d.mate_name(), "보기", CozyTheme.GRAPE, func() -> void:
 			var a: Dictionary = t.logistics.agents.get("h:" + String(d.mate.id), {})
 			if not a.is_empty():
 				_go(scene, "h:" + String(d.mate.id), Vector2(a.cell)), "%s %s" % [BattleTypes.josa(d.mate_name(), "이", "가"), String(d.mate_info().act)])
@@ -61,14 +61,14 @@ static func todos(scene: Node, box: Container) -> void:
 # ── 상태창 ───────────────────────────────────────────
 
 ## 영지민 상태창: 겨루는 사람이면 점수와 [걸기] · [새참]
-static func bet_section(scene: Node, p: Dictionary) -> void:
-	var d: DayScenes = scene._t.day_scenes
+static func bet_section(scene: TerritoryScene, p: Dictionary) -> void:
+	var d: DayScenes = scene.terr.day_scenes
 	var id: int = int(p.id)
 	if not d.in_bet(id):
 		return
-	var r: TerritoryRules = scene._t.rules
+	var r: TerritoryRules = scene.terr.rules
 	var rival: Dictionary = d.rival_of(id)
-	scene._side_label("일 내기: %s %.1f, %s %.1f (%s까지)" % [p.name, d.bet_score(id), rival.get("name", "?"), d.bet_score(int(rival.get("id", 0))), TerritoryLogic.clock_text(r.bet_end)], 13)
+	scene.side_label("일 내기: %s %.1f, %s %.1f (%s까지)" % [p.name, d.bet_score(id), rival.get("name", "?"), d.bet_score(int(rival.get("id", 0))), TerritoryLogic.clock_text(r.bet_end)], 13)
 	var row := HFlowContainer.new()
 	row.name = "BetRow"
 	if int(d.bet.pick) == 0:
@@ -76,54 +76,54 @@ static func bet_section(scene: Node, p: Dictionary) -> void:
 	elif int(d.bet.pick) == id:
 		_button(row, "BetSnack", "새참 주기", "음식 1인분. 밥 먹으러 자리를 비우지 않고 %d분 동안 더 빨리 일합니다. 창가의 눈빛도 도움이 됩니다" % r.bet_snack_minutes, d.snack_block(id), func() -> void: _press(scene, d.snack(id)))
 	else:
-		scene._side_label("%s에게 걸었습니다." % rival.get("name", "?"), 12)
+		scene.side_label("%s에게 걸었습니다." % rival.get("name", "?"), 12)
 	if row.get_child_count() > 0:
-		scene._side.add_child(row)
+		scene.side_box.add_child(row)
 
 
 ## 동료 상태창: 오늘 하는 일과 옆에 붙일 사람
-static func mate_section(scene: Node, id: String) -> void:
-	var t: TerritoryLogic = scene._t
+static func mate_section(scene: TerritoryScene, id: String) -> void:
+	var t: TerritoryLogic = scene.terr
 	var d: DayScenes = t.day_scenes
 	if d.mate_uid(id) == 0:
 		return
 	var name_text: String = d.mate_name()
 	var place: String = TerritoryLogic.building_data(t.by_uid(int(d.mate.uid)).id).display_name
 	if int(d.mate.pick) != 0:
-		scene._side_label("%s에서 %s 함께 일합니다. 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다." % [place, BattleTypes.josa(String(t.book.by_id(int(d.mate.pick)).get("name", "영지민")), "과", "와"), name_text], 13)
+		scene.side_label("%s에서 %s 함께 일합니다. 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다." % [place, BattleTypes.josa(String(t.book.by_id(int(d.mate.pick)).get("name", "영지민")), "과", "와"), name_text], 13)
 		return
-	scene._side_label("%s에서 %s. 누구를 옆에 붙일까요?" % [place, String(d.mate_info().act)], 13)
+	scene.side_label("%s에서 %s. 누구를 옆에 붙일까요?" % [place, String(d.mate_info().act)], 13)
 	var row := HFlowContainer.new()
 	row.name = "MateRow"
 	var skill: String = d.mate_skill()
 	for p: Dictionary in d.helpers():
-		var label: String = String(p.name) + (" (%s ★%d)" % [t.book.table.skills.get(skill, skill), maxi(int(p.skills.get(skill, 0)), 1)] if skill != "" else "")
+		var label: String = String(p.name) + (" (%s ★%d)" % [(t.book.table.skills as Dictionary).get(skill, skill), maxi(int((p.skills as Dictionary).get(skill, 0)), 1)] if skill != "" else "")
 		_button(row, "MatePick_%d" % int(p.id), label, "이 사람이 옆에서 배웁니다%s. %s 오늘 %d%% 빨라지고, 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다" % [" (솜씨 경험 +%d)" % t.rules.mate_exp if skill != "" else "", BattleTypes.josa(place, "이", "가"), roundi(t.rules.mate_speed * 100), name_text],
 			"", func() -> void: _press(scene, d.join(int(p.id))))
-	scene._side.add_child(row)
+	scene.side_box.add_child(row)
 
 
 ## 숨어 살던 사람 창 (오른쪽 선택 창)
-static func hider_view(scene: Node) -> void:
-	var t: TerritoryLogic = scene._t
+static func hider_view(scene: TerritoryScene) -> void:
+	var t: TerritoryLogic = scene.terr
 	var d: DayScenes = t.day_scenes
 	if d.bread.is_empty() or not bool(d.bread.found):
-		scene._close_selection()
+		scene.close_selection()
 		return
 	var h: Dictionary = d.hider()
 	var parts: Array = scene.side_head(hider_texture(d), String(h.title))
-	scene._side.add_child(parts[0])
-	scene._side_label("「%s」" % h.hello, 14)
+	scene.side_box.add_child(parts[0])
+	scene.side_label("「%s」" % h.hello, 14)
 	var row := VBoxContainer.new()
 	row.name = "HiderRow"
 	_button(row, "HiderIn", "받아 준다", "영지민 +1, 통치 저울 +%d. %s" % [t.rules.bread_scale, h.join], "", func() -> void: _answer(scene, true))
 	_button(row, "HiderOut", "빵을 쥐여 보낸다", "음식 1인분, 의심 −%d" % t.rules.bread_send_suspicion, "", func() -> void: _answer(scene, false))
-	scene._side.add_child(row)
+	scene.side_box.add_child(row)
 
 
-static func _answer(scene: Node, take_in: bool) -> void:
-	var text: String = scene._t.day_scenes.answer(take_in)
-	scene._close_selection()
+static func _answer(scene: TerritoryScene, take_in: bool) -> void:
+	var text: String = scene.terr.day_scenes.answer(take_in)
+	scene.close_selection()
 	_press(scene, text)
 
 
@@ -134,7 +134,7 @@ static func hider_texture(d: DayScenes) -> Texture2D:
 # ── 지도 그림 (PeopleLayer가 부름) ────────────────────
 
 ## 발자국: 길 방향으로 왼발 오른발. 끝자리는 작게 반짝임
-static func draw_trail(ci: CanvasItem, grid: Control, d: DayScenes, cs: float, time: float) -> void:
+static func draw_trail(ci: CanvasItem, grid: GridView, d: DayScenes, cs: float, time: float) -> void:
 	var cells: Array[Vector2i] = d.trail_cells()
 	for i in cells.size():
 		var to: Vector2 = Vector2(cells[mini(i + 1, cells.size() - 1)] - cells[maxi(i - 1, 0)])

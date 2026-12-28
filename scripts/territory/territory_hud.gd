@@ -55,11 +55,11 @@ const GROUPS: Array[Dictionary] = [
 	{"id": "ruin", "label": "잔해", "icon": "tool"},
 ]
 
-var scene: Node
+var scene: TerritoryScene
 var _t: TerritoryLogic
 
 # ① 영지민 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
-var _people_rows: Array[Button] = []
+var people_rows: Array[Button] = []
 ## 통치 저울 막대 · 「+35 고마움」 (C-157)
 var _scale_bar: ScaleBar
 var _scale_label: Label
@@ -74,6 +74,13 @@ var _cells: Dictionary = {}
 var res_strip: PanelContainer
 ## 자원 바 끝 사람 칸 (이름 PeopleButton): 영지민 + 동료 수 (C-248)
 var people_cell: VBoxContainer
+## 재료 묶음 칸 (누르면 나무 · 돌 · 쇠 · 마법 칸이 펴짐)
+var materials_cell: VBoxContainer
+const MATERIALS: Array[String] = ["wood", "stone", "metal", "magic"]
+const CALM_FROM_DAY: int = 5
+## 지침 줄 (근무 · 식사 · 즉시 취침)과 펴는 버튼
+var _orders_rows: Array[Control] = []
+var _orders_button: Button
 # ③ 날짜·시간
 var time_panel: PanelContainer
 var _day_label: Label
@@ -98,7 +105,7 @@ var depart_button: Button
 var _log_button: Button
 var _log_toggle: Button
 # ⑥ 도구 바
-var _tool_buttons: Dictionary = {}
+var tool_buttons: Dictionary = {}
 var _group_buttons: Dictionary = {}
 ## 지금 떠 있는 작은 창 (묶음 목록 · 자원 펼치기 · 성 메뉴 …)과 그 열쇠
 ## 시계 옆 ≡ (메뉴에서 연 작은 창의 자리)
@@ -115,9 +122,9 @@ var dawn_button: Button
 var dusk_button: Button
 
 
-func _init(p_scene: Node) -> void:
+func _init(p_scene: TerritoryScene) -> void:
 	scene = p_scene
-	_t = scene._t
+	_t = scene.terr
 
 
 static func icon(id: String) -> Texture2D:
@@ -144,9 +151,9 @@ func build_top(parent: Container) -> void:
 		var button := _flat_button(["mood-smile", "home", "hammer"][i], 12)
 		button.clip_text = true
 		var filter: String = ["", "homeless", "job"][i]
-		button.pressed.connect(func() -> void: scene._open_residents(filter))
+		button.pressed.connect(func() -> void: scene.open_residents(filter))
 		people.add_child(button)
-		_people_rows.append(button)
+		people_rows.append(button)
 		if i == 0:  # 통치 저울 (C-157): 가운데 0에서 양쪽으로 차는 막대 + 「+35 고마움」, 마우스를 올리면 단계 효과
 			var scale_row := HBoxContainer.new()
 			scale_row.name = "ScaleRow"
@@ -210,12 +217,22 @@ func build_top(parent: Container) -> void:
 			continue
 		cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		cell.gui_input.connect(func(event: InputEvent) -> void:
-			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 				if key == "gold":
-					scene.open_vault()
+					TownWindows.open_vault(scene)
 				else:
 					toggle_drop(key)
 				cell.accept_event())
+	materials_cell = _icon_cell(strip, PixelArt.icon("material"), CozyTheme.PEACH)  # 5일부터 재료 넷 (나무 · 돌 · 쇠 · 마법)을 한 칸으로
+	materials_cell.name = "MaterialsCell"
+	materials_cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	materials_cell.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			scene.set_pref("materials_open", not scene.pref("materials_open", false))
+			close_drops()
+			_refresh_resources()
+			_refresh_states()
+			materials_cell.accept_event())
 	var sep := VSeparator.new()
 	sep.add_theme_constant_override("separation", 8)
 	CozyTheme.style_separator(sep)
@@ -231,8 +248,8 @@ func build_top(parent: Container) -> void:
 	people_cell.name = "PeopleButton"
 	people_cell.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	people_cell.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			scene._open_view("" if scene._side_view == "residents" else "residents")
+		if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+			scene.open_view("" if scene.side_view == "residents" else "residents")
 			people_cell.accept_event())
 	# ③
 	var time := VBoxContainer.new()
@@ -263,18 +280,23 @@ func build_top(parent: Container) -> void:
 	CozyTheme.style_button(dawn_button, CozyTheme.LILAC, 3.0)
 	dawn_button.add_theme_font_size_override("font_size", 13)
 	dawn_button.visible = false
-	dawn_button.pressed.connect(func() -> void: scene.ask_skip_to_dawn())
+	dawn_button.pressed.connect(func() -> void: EveningFlow.ask_skip_to_dawn(scene))
 	line1.add_child(dawn_button)
 	dusk_button = Button.new()  # 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때만 (새벽까지 ▶▶와 같은 자리 · 같이 보이지 않음)
 	dusk_button.name = "DuskSkip"
-	dusk_button.text = "해 질 녘까지 ▶▶"
+	dusk_button.text = "저녁까지 ▶▶"
 	dusk_button.tooltip_text = "18:00까지 빨리 감기 (도중에 일이 생기면 멈춤 · 출발은 18:00에 물음)"
 	dusk_button.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(dusk_button, CozyTheme.LILAC, 3.0)
 	dusk_button.add_theme_font_size_override("font_size", 13)
 	dusk_button.visible = false
-	dusk_button.pressed.connect(func() -> void: scene.ask_skip_to_dusk())
+	dusk_button.pressed.connect(func() -> void: EveningFlow.ask_skip_to_dusk(scene))
 	line1.add_child(dusk_button)
+	_orders_button = _clock_square("지침", "OrdersToggle", "근무 시간 · 식사 기준 · 즉시 취침")
+	_orders_button.add_theme_font_size_override("font_size", 13)
+	_orders_button.pressed.connect(func() -> void:
+		scene.set_pref("orders_open", not scene.pref("orders_open", false))
+		_refresh_time())
 	var menu_small := _icon_button("menu-2", "메뉴 [Esc]: 저장 · 불러오기 · 설정 · 나가기")
 	menu_small.name = "MenuButton"
 	menu_small.pressed.connect(open_menu)
@@ -297,7 +319,7 @@ func build_top(parent: Container) -> void:
 	depart_button.focus_mode = Control.FOCUS_NONE
 	depart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	depart_button.visible = false
-	depart_button.pressed.connect(func() -> void: scene._guide.show_gate())
+	depart_button.pressed.connect(func() -> void: scene.guide_flow.show_gate())
 	time.add_child(depart_button)
 	var line3 := HBoxContainer.new()
 	line3.add_theme_constant_override("separation", 2)
@@ -307,13 +329,14 @@ func build_top(parent: Container) -> void:
 	CozyTheme.ink_button(_countdown, true)
 	_countdown.pressed.connect(func() -> void: toggle_popup("calendar", _countdown, false, _calendar_popup))
 	line3.add_child(_countdown)
+	line3.add_child(_orders_button)
 	map_button = _icon_button("map-2", "밤의 땅 지도 [M]: 오늘 밤 갈 곳을 미리 보기")
 	map_button.name = "MapButton"
 	map_button.text = "지도 (M)"
 	map_button.add_theme_font_size_override("font_size", 13)
 	map_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	map_button.visible = false
-	map_button.pressed.connect(func() -> void: scene.open_day_map())
+	map_button.pressed.connect(func() -> void: TownWindows.open_day_map(scene))
 	line3.add_child(map_button)
 	# ⑤
 	crest = Button.new()
@@ -349,7 +372,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	_log_toggle.focus_mode = Control.FOCUS_NONE
 	_log_toggle.add_theme_font_size_override("font_size", 13)
 	_log_toggle.pressed.connect(func() -> void:
-		scene._set_pref("log_open", not scene._pref("log_open", true))
+		scene.set_pref("log_open", not scene.pref("log_open", true))
 		refresh())
 	log_box.add_child(_log_toggle)
 	_log_button = Button.new()
@@ -377,8 +400,8 @@ func build_bottom(parent: Container) -> HBoxContainer:
 		var id: String = entry[0]
 		var button := _tool_button(tool_row, entry[1], entry[2], entry[3])
 		button.toggle_mode = true
-		button.pressed.connect(func() -> void: scene._pick_tool(id))
-		_tool_buttons[id] = button
+		button.pressed.connect(func() -> void: scene.pick_tool(id))
+		tool_buttons[id] = button
 	tools.add_child(VSeparator.new())
 	var build_row: HBoxContainer = _tool_group(tools, "건물")
 	for g: Dictionary in GROUPS:
@@ -391,14 +414,14 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	tools.add_child(VSeparator.new())
 	var manage_row: HBoxContainer = _tool_group(tools, "관리")
 	var residents := _tool_button(manage_row, "users", "영지민", "영지민 목록 (정렬·거르기)")
-	residents.pressed.connect(func() -> void: scene._open_residents(""))
+	residents.pressed.connect(func() -> void: scene.open_residents(""))
 	var companions := _tool_button(manage_row, "sword", "동료", "동료 · 관리인 목록 (6)")
-	companions.pressed.connect(func() -> void: scene._open_people("hunter"))
+	companions.pressed.connect(func() -> void: scene.open_people("hunter"))
 	var dispatch := _tool_button(manage_row, "route", "파견", "낮 파견 (아직 없음 — 연결 단계)")
 	dispatch.disabled = true
 	var directive := _tool_button(manage_row, "clipboard-list", "지침", "집사 지침: 낮 사건을 세바스가 이 경향대로 처리")
 	directive.pressed.connect(func() -> void: toggle_popup("directive", directive, true, _directive_popup))
-	_tool_buttons["directive"] = directive
+	tool_buttons["directive"] = directive
 	var menu := _tool_button(manage_row, "menu-2", "메뉴", "설정 · 저장 · 나가기")
 	menu.pressed.connect(open_menu)
 	popup = PanelContainer.new()
@@ -407,7 +430,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	popup.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	popup.visible = false
 	popup.z_index = 10
-	scene._ui_root.add_child(popup)  # 지도 위 UI 층 (C-006)
+	scene.ui_root.add_child(popup)  # 지도 위 UI 층 (C-006)
 	return tools
 
 
@@ -419,10 +442,10 @@ func refresh() -> void:
 	_refresh_drops()
 	_refresh_time()
 	_refresh_tools()
-	var log_open: bool = scene._pref("log_open", true)
-	_log_toggle.text = "%s 사건 기록 (%d)" % ["▾" if log_open else "▸", scene._events.size()]
+	var log_open: bool = scene.pref("log_open", true)
+	_log_toggle.text = "%s 사건 기록 (%d)" % ["▾" if log_open else "▸", scene.event_lines.size()]
 	_log_button.visible = log_open
-	_log_button.text = "\n".join(scene._events.slice(maxi(scene._events.size() - 5, 0))) if not scene._events.is_empty() else "(아직 없음)"
+	_log_button.text = "\n".join(scene.event_lines.slice(maxi(scene.event_lines.size() - 5, 0))) if not scene.event_lines.is_empty() else "(아직 없음)"
 	_refresh_status()
 	_refresh_states()
 	if popup.visible and popup_key != "":  # 떠 있는 창의 숫자도 새로
@@ -432,8 +455,8 @@ func refresh() -> void:
 ## ① 영지민 패널 3줄 + 경고
 func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
-	_people_rows[0].text = "행복 %d │ 영지민 %d" % [_t.happiness, book.population()]
-	_people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
+	people_rows[0].text = "행복 %d │ 영지민 %d" % [_t.happiness, book.population()]
+	people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
 	_scale_bar.value = _t.rule_scale
 	_scale_label.text = "%+d %s" % [_t.rule_scale, _t.secret.scale_name()]
 	var scale_tip: String = "통치 저울 %+d · %s (− 공포 · + 자애, 새벽마다 0 쪽으로 %d)\n%s\n%s" % [_t.rule_scale, _t.secret.scale_name(), _t.rules.scale_drift, _t.secret.scale_text(), _t.secret.scale_next_text()]
@@ -448,9 +471,9 @@ func _refresh_people() -> void:
 			var x: Dictionary = book.by_id(int(pair[0]))
 			if _t.life.bond_of(int(x.id)).kind != "crush" and int(x.home) != 0 and int(x.home) == int(book.by_id(int(pair[1])).home):
 				hearts += 1
-	_people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, _t.free_adult_beds(), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
-	_people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
-	_people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 갈림길에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
+	people_rows[1].text = "정원 %d · 빈자리 %d · 집없음 %d%s" % [room, _t.free_adult_beds(), homeless, " · ♥%d" % hearts if hearts > 0 else ""]
+	people_rows[1].add_theme_color_override("font_color", Color(1.0, 0.4, 0.4) if homeless > 0 else Color.WHITE)
+	people_rows[1].tooltip_text = "정원 = 집마다 어른 자리의 합 (1인용 1 · 2인용 2 · 여관 4 / 6 / 8 · 최고급 4)\n집이 없으면 갈림길에서 노숙 (잠 회복 −%d/시간 · 기분 %d)\n누르면 집 없는 영지민만" % [
 		_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 	# 일 = 건물 칸 (residents.md 7-1, C-052). 노는 영지민 = 칸 없음 + 반경에 할 일이 떨어진 채집 칸.
 	var count: Dictionary = {"build": 0, "gather": 0, "food": 0, "cook": 0, "tax": 0, "owner": 0, "idle": 0}
@@ -461,11 +484,11 @@ func _refresh_people() -> void:
 			eating += 1
 			continue
 		count[p.job] = int(count.get(p.job, 0)) + 1
-	_people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s" % [
+	people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else ""]
-	_people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
-	var w: Dictionary = _t.resident_warnings()
+	var w: Dictionary = WorkReport.resident_warnings(_t)
 	var parts: PackedStringArray = []
 	for key: String in ["hungry", "anemia", "tired"]:
 		if int(w[key]) > 0:
@@ -518,7 +541,7 @@ func _refresh_resources() -> void:
 		var cell: Dictionary = _cells[group]
 		var full: bool = lg.group_rows(group).any(func(res: String) -> bool: return lg.stock(res) >= lg.capacity(res))
 		cell.value.text = str(lg.group_total(group))
-		cell.value.add_theme_color_override("font_color", CozyTheme.FULL if full else CozyTheme.INK)
+		(cell.value as Label).add_theme_color_override("font_color", CozyTheme.FULL if full else CozyTheme.INK)
 		cell.panel.modulate.a = 0.45 if lg.group_empty(group) else 1.0
 		var parts: PackedStringArray = []
 		for res: String in lg.group_rows(group):
@@ -531,9 +554,20 @@ func _refresh_resources() -> void:
 			cell.panel.tooltip_text += "\n기다리는 현장에 필요 %d" % tied
 	for group: String in _cells:
 		_open_cell(group, _cells[group].panel, group in ["blood", "gold", "wood", "food"] or (_t.logistics.group_total(group) > 0 and _t.day >= 2) or _t.day >= 5)
+	var tidy: bool = _t.day >= CALM_FROM_DAY
+	var spread: bool = scene.pref("materials_open", false)
+	materials_cell.visible = tidy
+	var sum: int = 0
+	var each: PackedStringArray = []
+	for group: String in MATERIALS:
+		sum += lg.group_total(group)
+		each.append("%s %d" % [Logistics.GROUP_NAMES.get(group, group), lg.group_total(group)])
+		_cells[group].panel.visible = (spread or not tidy) and bool(_open_cells.get(group, false))
+	(materials_cell.get_meta("value") as Label).text = "◂" if spread else "재료 %d ▸" % sum
+	materials_cell.tooltip_text = " · ".join(each) + "\n누르면 칸이 " + ("접힘" if spread else "펴짐")
 	var edible: int = _t.edible()
 	_cells.food.value.text = str(edible)
-	_cells.food.value.add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
+	(_cells.food.value as Label).add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
 	_cells.food.panel.tooltip_text = food_tooltip()
 	var folk: int = _t.book.people.size()
 	var mates: int = _t.hunters.size()  # 동료도 사람 수에 (C-248). 승급 · 세금은 영지민만
@@ -609,7 +643,7 @@ func food_tooltip() -> String:
 	lines.append("재료 (요리사가 씀): " + _ingredients_line())
 	lines.append("하루에 먹는 양 약 %d" % _t.food_need())
 	if _t.food_short():
-		lines.append(_t.food_short_text())
+		lines.append(WorkReport.food_short_text(_t))
 	return "\n".join(lines)
 ## 보관 건물에 짐이 들어올 때 자원 칸 위로 "+2 나무"가 떠오름 (C-009). 같은 자원은 0.4초 안이면 합침
 func show_gains(list: Array[Dictionary]) -> void:
@@ -621,7 +655,7 @@ func show_gains(list: Array[Dictionary]) -> void:
 		if cell_key == "":
 			continue
 		var panel: Control = _cells[cell_key].panel
-		var row: Control = _drops[cell_key].find_child("Row_" + res, true, false) if _drops.has(cell_key) else null
+		var row: Control = (_drops[cell_key] as Control).find_child("Row_" + res, true, false) if _drops.has(cell_key) else null
 		if row != null:  # 펼쳐 있으면 그 줄 옆 (C-079)
 			panel = row
 		var label := Label.new()
@@ -643,36 +677,42 @@ func show_gains(list: Array[Dictionary]) -> void:
 
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
-	_day_label.text = "%d일 · %s · %d단계 " % [_t.day, _t.audit.place_name(), _t.stage]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
-	var counter: String = scene._run.defense.counter_text() if scene._run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
+	_day_label.text = "%d일 · %s" % [_t.day, _t.audit.place_name()]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
+	var counter: String = scene.the_run.defense.counter_text() if scene.the_run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
 	_counter_label.text = "⚔ " + counter
 	_counter_label.visible = counter != ""
-	_day_label.tooltip_text = _day_label.text.strip_edges()
+	_day_label.tooltip_text = "%s · 영지 %d단계" % [_day_label.text, _t.stage]
+	var orders: bool = scene.pref("orders_open", false) or _t.day < 2
+	for row: Control in _orders_rows:
+		row.visible = orders
+	_orders_button.visible = _t.day >= 2
+	_orders_button.text = "지침 ▴" if orders else "지침 ▾"
+	_dial.custom_minimum_size = Vector2(60, 60) if orders else Vector2(44, 44)
 	for i in _speed_buttons.size():
-		_speed_buttons[i].set_pressed_no_signal(i == scene._speed)
-	var events: Array[Dictionary] = _t.upcoming_events()
+		_speed_buttons[i].set_pressed_no_signal(i == scene.day_speed)
+	var events: Array[Dictionary] = WorkReport.upcoming_events(_t)
 	_countdown.text = "달력"  # 다가오는 큰 일이 없으면 (C-118: 달 줄 없음)
 	if not events.is_empty():
 		var first: Dictionary = events[0]
-		_countdown.text = "%s %s" % [first.text.get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
+		_countdown.text = "%s %s" % [(first.text as String).get_slice(" ", 0), "오늘" if first.days == 0 else "까지 %d일" % first.days]
 	if _t.audit.shown_days_left() >= 0:  # 감찰 D-n (C-030 · C-150 장부 대화 뒤)
 		_countdown.text = "감찰 %s" % ("오늘 18:00" if _t.audit.shown_days_left() == 0 else "D-%d" % _t.audit.shown_days_left())
 	_countdown.tooltip_text = "다음 큰 일 (누르면 달력)\n" + "\n".join(events.map(func(e: Dictionary) -> String: return "  %s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 뒤" % e.days]))
-	dawn_button.visible = scene.can_skip_to_dawn()
-	dawn_button.disabled = scene._to_dawn
-	dawn_button.text = "넘기는 중 ▶▶" if scene._to_dawn else "새벽까지 ▶▶"
-	map_button.visible = scene._run != null and scene._run.day_map_open()
+	dawn_button.visible = EveningFlow.can_skip_to_dawn(scene)
+	dawn_button.disabled = scene.to_dawn
+	dawn_button.text = "넘기는 중 ▶▶" if scene.to_dawn else "새벽까지 ▶▶"
+	map_button.visible = scene.the_run != null and scene.the_run.day_map_open()
 
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게
 func _refresh_tools() -> void:
-	var mode_tool: String = ["select", "build", "", "", "demolish", "road", ""][scene._mode]  # MOVE (C-072)는 도구 바에 없음
+	var mode_tool: String = ["select", "build", "", "", "demolish", "road", ""][scene.tool_mode]  # MOVE (C-072)는 도구 바에 없음
 	for id: String in ["select", "demolish", "road"]:
-		if not _tool_buttons.has(id):
+		if not tool_buttons.has(id):
 			continue
-		var button: Button = _tool_buttons[id]
+		var button: Button = tool_buttons[id]
 		button.set_pressed_no_signal(id == mode_tool)
-		button.disabled = scene._day_done and id != "select"
+		button.disabled = scene.day_done and id != "select"
 	var all: Array[BuildingData] = _all_buildings()
 	for g: Dictionary in GROUPS:
 		var button: Button = _group_buttons[g.id]
@@ -689,7 +729,7 @@ func _refresh_tools() -> void:
 					open = open or (data.unlock_stage <= _t.stage and _t.unlocks.is_open(data.id))  # 열림 사슬 (C-148)
 		button.tooltip_text = "%s: %s" % [g.label, ", ".join(names) if not names.is_empty() else "없음"]
 		button.modulate = Color.WHITE if open else Color(1, 1, 1, 0.4)
-		button.disabled = scene._day_done
+		button.disabled = scene.day_done
 		button.set_pressed_no_signal(popup_key == "group:" + g.id)
 
 
@@ -705,13 +745,13 @@ func work_text(clock: float) -> String:
 
 ## 매 프레임: 시계 + 피가 넘칠 때 깜빡임
 func tick(delta: float) -> void:
-	var minute: int = int(scene._minute)
-	var to_dusk: bool = scene._to_dusk or scene.can_skip_to_dusk()  # 창 · 안내가 뜨고 닫힐 때 바로 따라가게 매 프레임
-	if to_dusk != dusk_button.visible or scene._to_dusk != dusk_button.disabled:
+	var minute: int = int(scene.minute)
+	var to_dusk: bool = scene.to_dusk or EveningFlow.can_skip_to_dusk(scene)  # 창 · 안내가 뜨고 닫힐 때 바로 따라가게 매 프레임
+	if to_dusk != dusk_button.visible or scene.to_dusk != dusk_button.disabled:
 		dusk_button.visible = to_dusk
-		dusk_button.disabled = scene._to_dusk
-		dusk_button.text = "넘기는 중 ▶▶" if scene._to_dusk else "해 질 녘까지 ▶▶"
-	var depart: bool = scene.departure_shown() and not scene._to_dawn and not scene._leaving
+		dusk_button.disabled = scene.to_dusk
+		dusk_button.text = "넘기는 중 ▶▶" if scene.to_dusk else "저녁까지 ▶▶"
+	var depart: bool = scene.departure_shown() and not scene.to_dawn and not scene.leaving
 	if depart != depart_button.visible:  # 「출정 가능 ›」 (C-253): 새로 보일 때 한 번 밝게 3번 깜빡임
 		depart_button.visible = depart
 		if depart:
@@ -722,27 +762,26 @@ func tick(delta: float) -> void:
 	# 18:00 전은 해 질 녘까지, 18:00 뒤는 새벽까지 (C-068). 사냥 없는 날은 근무가 끝나 잠드는 시각 (C-039)
 	var end: int = DAY_END
 	var end_name: String = "해 질 녘"
-	if scene._run.manual_bedtime():
+	if scene.the_run.manual_bedtime():
 		end = int(scene.bed_minute())
 		end_name = "근무 끝"
 	elif _t.dusk_day == _t.day:
 		end = DAY_START + TerritoryLogic.NIGHT_END
 		end_name = "새벽"
 	var left: int = maxi(end - minute, 0)
-	_dial.minute = scene._minute
+	_dial.minute = scene.minute
 	_dial.work_end = scene.bed_minute()
-	_dial.late = left <= 120 and not scene._day_done
+	_dial.late = left <= 120 and not scene.day_done
 	_dial.queue_redraw()
-	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d
-근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, end_name, left / 60, left % 60,
+	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d\n근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, end_name, left / 60, left % 60,
 		(6 + _t.work_hours) % 24, _t.work_hours]
-	_hours_label.text = work_text(scene._minute)
-	_hours_less.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours - 1)
-	_hours_more.disabled = scene._day_done or not _t.can_work_hours(_t.work_hours + 1)
+	_hours_label.text = work_text(scene.minute)
+	_hours_less.disabled = scene.day_done or not _t.can_work_hours(_t.work_hours - 1)
+	_hours_more.disabled = scene.day_done or not _t.can_work_hours(_t.work_hours + 1)
 	_meal_label.text = "식사 %d" % _t.meal_line
-	_meal_less.disabled = scene._day_done or _t.meal_line - _t.rules.meal_line_step < _t.rules.meal_line_min
-	_meal_more.disabled = scene._day_done or _t.meal_line + _t.rules.meal_line_step > _t.rules.meal_line_max
-	_sleep_button.disabled = scene._day_done or not _t.can_sleep_now()
+	_meal_less.disabled = scene.day_done or _t.meal_line - _t.rules.meal_line_step < _t.rules.meal_line_min
+	_meal_more.disabled = scene.day_done or _t.meal_line + _t.rules.meal_line_step > _t.rules.meal_line_max
+	_sleep_button.disabled = scene.day_done or not _t.can_sleep_now()
 	var blood: Control = _cells.blood.panel
 	if _t.blood >= _t.blood_cap() * 0.9:
 		_blink += delta
@@ -784,14 +823,14 @@ func _fill_popup() -> void:
 	(popup.get_meta("fill") as Callable).call(box)
 	popup.reset_size()
 	if log_visible():  # 다시 채워도 왼쪽 아래 자리 그대로
-		scene._layout_dock_stack()
+		scene.layout_dock_stack()
 
 
 func _place_popup() -> void:
 	if not popup.visible or _popup_anchor == null:
 		return
 	if popup_key == "log":  # 왼쪽 아래 (C-219)
-		scene._layout_dock_stack()
+		scene.layout_dock_stack()
 		return
 	popup.reset_size()
 	var view: Vector2 = scene.get_viewport_rect().size
@@ -803,7 +842,7 @@ func _place_popup() -> void:
 	popup.position = pos
 
 
-func _popup_title(box: VBoxContainer, text: String) -> void:
+func popup_title(box: VBoxContainer, text: String) -> void:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 14)
@@ -811,7 +850,7 @@ func _popup_title(box: VBoxContainer, text: String) -> void:
 	box.add_child(label)
 
 
-func _popup_line(box: VBoxContainer, text: String, color: Color = Color.WHITE) -> void:
+func popup_line(box: VBoxContainer, text: String, color: Color = Color.WHITE) -> void:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 13)
@@ -819,7 +858,7 @@ func _popup_line(box: VBoxContainer, text: String, color: Color = Color.WHITE) -
 	box.add_child(label)
 
 
-func _popup_button(box: VBoxContainer, text: String, on_press: Callable, disabled: bool = false, tip: String = "") -> Button:
+func popup_button(box: VBoxContainer, text: String, on_press: Callable, disabled: bool = false, tip: String = "") -> Button:
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -835,7 +874,7 @@ func _popup_button(box: VBoxContainer, text: String, on_press: Callable, disable
 ## 건물 묶음 목록: 누르면 짓기 모드
 ## 아직 없는 기능 자리 (흐린 버튼)
 func _popup_off(box: VBoxContainer, text: String, tip: String = "") -> void:
-	_popup_button(box, text, _noop, true, tip)
+	popup_button(box, text, _noop, true, tip)
 
 
 func _noop() -> void:
@@ -844,18 +883,18 @@ func _noop() -> void:
 
 func _group_popup(box: VBoxContainer, group: String) -> void:
 	var g: Dictionary = GROUPS.filter(func(e: Dictionary) -> bool: return e.id == group)[0]
-	_popup_title(box, g.label)
+	popup_title(box, g.label)
 	if group == "ruin":
 		var ruins: Array[Dictionary] = _ruins_left()
 		if ruins.is_empty():
-			_popup_line(box, "남은 폐허가 없어요.", DIM)
+			popup_line(box, "남은 폐허가 없어요.", DIM)
 		for r in ruins:
 			var ruin_id: String = r.id
 			var pick := func() -> void:
 				close_popup()
-				scene._select_ruin(ruin_id)
-			_popup_button(box, "%s (잔해 뒤지기)" % r.name,
-				pick, scene._day_done, "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)")
+				scene.select_ruin(ruin_id)
+			popup_button(box, "%s (잔해 뒤지기)" % r.name,
+				pick, scene.day_done, "누르면 지도에서 이 폐허를 고름 (잔해 뒤지기 → 치워짐)")
 		return
 	for data in _all_buildings():
 		if data.category != group:
@@ -868,17 +907,17 @@ func _group_popup(box: VBoxContainer, group: String) -> void:
 		var pick := func() -> void:
 			_t.unlocks.fresh.erase(id)
 			close_popup()
-			scene._start_build(id)
+			scene.start_build(id)
 		var time: String = "%d초 · 건축 1명" % data.build_seconds
-		var button := _popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
+		var button := popup_button(box, "%s  %d×%d · %s · %s%s" % [data.display_name, data.size.x, data.size.y,
 			TerritoryLogic.cost_text(data.cost()), time, "  (%s)" % lock if lock != "" else ("  (영지 %d단계)" % data.unlock_stage if data.unlock_stage > _t.stage else "")],
-			pick, locked or scene._day_done)
+			pick, locked or scene.day_done)
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 0.4초 뒤 건물 툴팁 (C-011)
 		if locked:
 			button.icon = icon("lock")
 			button.add_theme_constant_override("icon_max_width", 14)
 	if box.get_child_count() == 1:
-		_popup_line(box, "아직 지을 수 있는 건물이 없어요.", DIM)
+		popup_line(box, "아직 지을 수 있는 건물이 없어요.", DIM)
 
 
 # ── 자원 바 묶음 펼침 (C-079): 누른 묶음만 그 칸 바로 아래로, 여러 개 동시에 ──────────
@@ -900,7 +939,7 @@ func toggle_drop(group: String) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP  # 목록 위에서는 지도 클릭이 안 됨
 	panel.z_index = 10
 	panel.add_theme_stylebox_override("panel", CozyTheme.window(7.0))
-	scene._ui_root.add_child(panel)
+	scene.ui_root.add_child(panel)
 	_drops[group] = panel
 	_fill_drop(group)
 
@@ -979,7 +1018,7 @@ func _fill_drop(group: String) -> void:
 	CozyTheme.ink_button(open_store)
 	open_store.pressed.connect(func() -> void:
 		close_drop(group)
-		scene.open_storage())
+		TownWindows.open_storage(scene))
 	if not group in ["blood", "gold"]:
 		box.add_child(open_store)
 	box.add_child(fold)
@@ -1070,7 +1109,7 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 	if res != "" and not _t.logistics.producers(res).is_empty():
 		row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	row.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_go_producer(res)
 			row.accept_event())
 	box.add_child(row)
@@ -1131,26 +1170,26 @@ func _go_producer(res: String) -> void:
 		return
 	var i: int = int(_row_turn.get(res, 0)) % list.size()
 	_row_turn[res] = i + 1
-	scene._grid.focus_cell(_t.center_of(_t.by_uid(list[i])))
+	scene.grid_view.focus_cell(_t.center_of(_t.by_uid(list[i])))
 
 
 ## ⑤ 성 메뉴
 func _castle_popup(box: VBoxContainer) -> void:
 	var castle: CastleLogic = _t.castle
-	_popup_title(box, "영주 집")
-	_popup_button(box, "영주 집 정보 · 식사", func() -> void:
+	popup_title(box, "영주 집")
+	popup_button(box, "영주 집 정보 · 식사", func() -> void:
 		close_popup()
-		scene._select_castle())
+		scene.select_castle())
 	if _t.research.open:  # 지하실 (C-154): 감옥 · 연구대
-		_popup_button(box, "지하실 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], func() -> void:
+		popup_button(box, "지하실 (포로 %d/%d)" % [castle.prisoners.size(), castle.prison_cells()], func() -> void:
 			close_popup()
 			scene.enter_cellar())
 	# C-022: 피의 서약 버튼 없앰 (구울 · 혈족 없음)
 	_awaken_button(box)
 	_popup_off(box, "라이벌 정보판 (아직 없음)")
 	_popup_off(box, "카드 보관함 (아직 없음)")
-	var ritual_block: String = _t.stage_up_block_reason()
-	var ritual: Button = _popup_button(box, "승급 의식 — %s" % _t.stage_up_text(), func() -> void:
+	var ritual_block: String = BuildingLevels.stage_up_block_reason(_t)
+	var ritual: Button = popup_button(box, "승급 의식 — %s" % BuildingLevels.stage_up_text(_t), func() -> void:
 		close_popup()
 		scene.do_stage_up(), ritual_block != "", ritual_block if ritual_block != "" else "피 · 금화를 쓰고 영지 단계 +1: 피 상한 +100 · 다음 건물 · 영주 식사가 늘어남")
 	ritual.name = "StageUp"
@@ -1158,7 +1197,7 @@ func _castle_popup(box: VBoxContainer) -> void:
 
 ## 영주 각성 (C-050): 피 60 → 100 → 150 차례로, 1막 최대 3번. 하는 곳은 지하실 피의 제단 (C-201) — 여기선 그리로 데려감
 func _awaken_button(box: VBoxContainer) -> void:
-	var run: RunState = scene._run
+	var run: RunState = scene.the_run
 	if run == null:
 		return
 	if run.awaken_cost() == 0:
@@ -1166,25 +1205,25 @@ func _awaken_button(box: VBoxContainer) -> void:
 		return
 	var next: String = RunState.AWAKEN_TEXT[run.awakening]
 	var reason: String = run.awaken_block_reason()
-	var button: Button = _popup_button(box, "영주 각성 %d/3 — 피 %d: %s" % [run.awakening, run.awaken_cost(), next], func() -> void:
+	var button: Button = popup_button(box, "영주 각성 %d/3 — 피 %d: %s" % [run.awakening, run.awaken_cost(), next], func() -> void:
 		close_popup()
-		scene.open_altar(), _t.research.facility_level("altar") == 0, reason if reason != "" else "지하실 피의 제단으로 (피를 써서 영주가 강해집니다)")
+		TownWindows.open_altar(scene), _t.research.facility_level("altar") == 0, reason if reason != "" else "지하실 피의 제단으로 (피를 써서 영주가 강해집니다)")
 	button.name = "Awaken"
 
 
 ## 집사 지침 (day-events.md 1장)
 func _directive_popup(box: VBoxContainer) -> void:
-	_popup_title(box, "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)"))
-	_popup_line(box, "낮 사건을 세바스가 이 경향대로 처리해요.", DIM)
+	popup_title(box, "집사 지침: %s" % TerritoryLogic.DIRECTIVES.get(_t.directive, "(안 고름)"))
+	popup_line(box, "낮 사건을 세바스가 이 경향대로 처리해요.", DIM)
 	if _t.feature_lock() != "":
-		_popup_line(box, "세바스: 감찰관이 다녀간 뒤에. 그때까지 사건은 아가씨가 직접 고르시죠. (%s)" % _t.feature_lock(), DOWN_COLOR)
+		popup_line(box, "세바스: 감찰관이 다녀간 뒤에. 그때까지 사건은 아가씨가 직접 고르시죠. (%s)" % _t.feature_lock(), DOWN_COLOR)
 	for id: String in TerritoryLogic.DIRECTIVES:
 		var choose := func() -> void:
 			_t.set_directive(id)
-			scene._log("집사 지침: " + TerritoryLogic.DIRECTIVES[id])
+			scene.add_event("집사 지침: " + TerritoryLogic.DIRECTIVES[id])
 			close_popup()
-			scene._refresh()
-		var button := _popup_button(box, TerritoryLogic.DIRECTIVES[id], choose, scene._day_done or _t.feature_lock() != "")
+			scene.refresh()
+		var button := popup_button(box, TerritoryLogic.DIRECTIVES[id], choose, scene.day_done or _t.feature_lock() != "")
 		button.toggle_mode = true
 		button.set_pressed_no_signal(_t.directive == id)
 
@@ -1195,20 +1234,20 @@ func open_menu() -> void:
 	var links: Array = [
 		["사건 기록", open_log, "MenuLog"],
 		["집사 지침%s" % (" !" if _t.directive == "" and _t.feature_lock() == "" else ""), func() -> void: toggle_popup("directive", _menu_anchor, false, _directive_popup), "DirectiveButton"],
-		["서재%s" % (" ●" if _t.life.unread else ""), func() -> void: scene._tabs.open("library"), "MenuLibrary"],
+		["서재%s" % (" ●" if _t.life.unread else ""), func() -> void: scene.tabs.open("library"), "MenuLibrary"],
 	]
-	var minute: int = int(scene._minute)
+	var minute: int = int(scene.minute)
 	PauseMenu.open("territory", "제 %d일차 · %02d:%02d" % [_t.day, minute / 60 % 24, minute % 60], {
-		"links": links, "on_change": scene._refresh,
-		"save_block": "하루를 닫는 중이라 잠시 뒤에 저장할 수 있어요" if scene._day_done else ""})
+		"links": links, "on_change": scene.refresh,
+		"save_block": "하루를 닫는 중이라 잠시 뒤에 저장할 수 있어요" if scene.day_done else ""})
 
 
 ## 사건 기록은 왼쪽 아래에 (C-219). 왼쪽을 쓰는 서재 창 · 영주 메뉴는 접음
 func open_log() -> void:
-	if scene._tabs.active == "library":
-		scene._tabs.toggle("")
-	if scene._lord_menu.is_open():
-		scene._lord_menu.close()
+	if scene.tabs.active == "library":
+		scene.tabs.toggle("")
+	if scene.lord_menu.is_open():
+		scene.lord_menu.close()
 	toggle_popup("log", _menu_anchor, false, _log_popup)
 
 
@@ -1229,19 +1268,19 @@ func place_log(top: float, bottom: float) -> Rect2:
 
 ## ④ 오늘 전체 기록
 func _log_popup(box: VBoxContainer) -> void:
-	_popup_title(box, "오늘의 기록 (%d일)" % _t.day)
+	popup_title(box, "오늘의 기록 (%d일)" % _t.day)
 	var scroll := ScrollContainer.new()
 	scroll.name = "LogScroll"
-	scroll.custom_minimum_size = Vector2(360, mini(18 * maxi(scene._events.size(), 1), 300))
+	scroll.custom_minimum_size = Vector2(360, mini(18 * maxi(scene.event_lines.size(), 1), 300))
 	scroll.set_meta("full_height", scroll.custom_minimum_size.y)
 	box.add_child(scroll)
 	var list := VBoxContainer.new()
 	scroll.add_child(list)
-	if scene._events.is_empty():
+	if scene.event_lines.is_empty():
 		var empty := Label.new()
 		empty.text = "아직 아무 일도 없었어요."
 		list.add_child(empty)
-	for line: String in scene._events:
+	for line: String in scene.event_lines:
 		var label := Label.new()
 		label.text = line
 		label.add_theme_font_size_override("font_size", 13)
@@ -1249,10 +1288,10 @@ func _log_popup(box: VBoxContainer) -> void:
 
 
 func _calendar_popup(box: VBoxContainer) -> void:
-	_popup_title(box, "달력 (%d일)" % _t.day)
-	for e in _t.upcoming_events():
-		_popup_line(box, "%s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 (%d일 뒤)" % [_t.day + e.days, e.days]])
-	_popup_line(box, "보복 공격 예고 · 의뢰 기한은 아직 없음 (라이벌·의뢰 구현 때)", DIM)
+	popup_title(box, "달력 (%d일)" % _t.day)
+	for e in WorkReport.upcoming_events(_t):
+		popup_line(box, "%s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 (%d일 뒤)" % [_t.day + e.days, e.days]])
+	popup_line(box, "보복 공격 예고 · 의뢰 기한은 아직 없음 (라이벌·의뢰 구현 때)", DIM)
 
 
 # ── 일자리 목록 (① 3줄째 펼침, C-006 3장) ────────────
@@ -1262,7 +1301,7 @@ func _refresh_status() -> void:
 	for child in _status_box.get_children():
 		_status_box.remove_child(child)
 		child.queue_free()
-	var rows: Array[Dictionary] = _t.work_status()
+	var rows: Array[Dictionary] = WorkReport.work_status(_t)
 	if rows.is_empty():
 		var done := Label.new()
 		done.text = "모두 일하는 중 ✔"
@@ -1282,7 +1321,7 @@ func _refresh_status() -> void:
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
 			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 모였는데 건축공을 기다리는 현장 → 누르면 차례로",
 			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (창고에 다 모이면 놓은 순서대로 한꺼번에 차감) → 누르면 차례로"}.get(w.id, "")
-		button.pressed.connect(scene._on_warning.bind(w))
+		button.pressed.connect(scene.on_warning.bind(w))
 		line.add_child(button)
 		_status_box.add_child(line)
 
@@ -1306,11 +1345,14 @@ func _refresh_states() -> void:
 				color = CozyTheme.GOOD if v < 30 else (CozyTheme.WARN if v < 50 else CozyTheme.BAD)
 			_:
 				color = CozyTheme.GOOD if v >= 50 else (CozyTheme.WARN if v >= 30 else CozyTheme.BAD)
-		cell.value.add_theme_color_override("font_color", color)
+		(cell.value as Label).add_theme_color_override("font_color", color)
 		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v]  # 숫자만 (2026-12-08)
 		if key == "suspicion":  # 의심 10구간 (C-161): 지금 구간 효과 + 다음 구간까지 · 눈금 다시 그림
 			cell.panel.tooltip_text = _t.secret.band_tooltip()
 			(cell.ticks as Control).queue_redraw()
+	var room: bool = not (_t.day >= CALM_FROM_DAY and scene.pref("materials_open", false))  # 재료를 펴면 피로 · 포만은 잠깐 자리를 내줌 (줄이 화면 밖으로 안 밀리게)
+	for key: String in ["fatigue", "satiety"]:
+		(_state_cells[key].panel as Control).visible = room and bool(_open_cells.get("state:" + key, false))
 
 
 ## ②-1 한 칸: 아이콘 + 숫자, 보기 전용 (툴팁 「피로 12 / 100」)
@@ -1476,7 +1518,7 @@ func _icon_cell(parent: Container, tex: Texture2D, tint: Color) -> VBoxContainer
 	value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(value)
-	var pad2 := pad.duplicate()
+	var pad2 := pad.duplicate() as Control
 	pad2.custom_minimum_size = Vector2(4, 0)
 	row.add_child(pad2)
 	cell.set_meta("value", value)
@@ -1514,13 +1556,14 @@ func _build_clock(parent: Container) -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 			button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-		button.pressed.connect(func() -> void: scene._set_speed(speed))
+		button.pressed.connect(func() -> void: scene.set_speed(speed))
 		speeds.add_child(button)
 		_speed_buttons.append(button)
 	# 근무 시간: − + 「16 h」
 	var hours := HBoxContainer.new()
 	hours.add_theme_constant_override("separation", 4)
-	left.add_child(_clock_strip(hours))
+	_orders_rows.append(_clock_strip(hours))
+	left.add_child(_orders_rows[-1])
 	var tip: String = "근무 시간 (2~20시간): 영지민은 06:00부터 이만큼 일하고 알아서 잠\n줄이면 오래 자서 피로가 더 풀림 · 늘리면 더 일함 (오늘부터 바로, 지금 시각보다 짧게는 못 줄임)"
 	_hours_less = _clock_square("−", "WorkHoursLess", tip)
 	_hours_less.pressed.connect(func() -> void: scene.change_work_hours(-1))
@@ -1540,7 +1583,8 @@ func _build_clock(parent: Container) -> void:
 	# 식사 기준 (영주 지침, C-116): 「식사 50」 [−][+] · [즉시 취침]
 	var meal := HBoxContainer.new()
 	meal.add_theme_constant_override("separation", 4)
-	left.add_child(_clock_strip(meal))
+	_orders_rows.append(_clock_strip(meal))
+	left.add_child(_orders_rows[-1])
 	var meal_tip: String = "식사 기준 (영주 지침, %d~%d): 영지민은 포만감이 이 아래로 떨어지면 하던 일을 마치고 밥 먹으러 감\n높이면 자주 먹어 덜 지침 · 낮추면 일을 덜 끊음 (영지 전체 하나)" % [_t.rules.meal_line_min, _t.rules.meal_line_max]
 	_meal_less = _clock_square("−", "MealLineLess", meal_tip)
 	_meal_less.pressed.connect(func() -> void: scene.change_meal_line(-1))

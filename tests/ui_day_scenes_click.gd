@@ -78,45 +78,45 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	s = current_scene
-	t = s._t
+	t = s.terr
 	var d: DayScenes = t.day_scenes
-	s._speed = 0
-	s._report_box.visible = false
-	if is_instance_valid(s._talk):
-		s._talk.get_parent().queue_free()
-		s._talk = null
+	s.day_speed = 0
+	s.report_box.visible = false
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
 	print("[동료의 낮] %s" % [d.mate])
 	t.work_until(170)
-	s._minute = TerritoryHud.DAY_START + t.minute
-	s._set_pref("todo_more", true)
-	s._refresh()
+	s.minute = TerritoryHud.DAY_START + t.minute
+	s.set_pref("todo_more", true)
+	s.refresh()
 	await _frames(4)
-	_check(await _press("MateTodo") and s._side_view.begins_with("hunter:"), "할 일 줄을 누르면 그 동료를 봄")
+	_check(await _press("MateTodo") and s.side_view.begins_with("hunter:"), "할 일 줄을 누르면 그 동료를 봄")
 	await _snap("c309_1_mate")
 	var id: int = int(d.helpers()[0].id) if not d.helpers().is_empty() else 0
 	_check(await _press("MatePick_%d" % id) and int(d.mate.pick) == id, "옆에 붙일 사람을 고름")
 	await _snap("c309_2_mate_done")
-	s._close_selection()  # 선택 창이 열려 있으면 할 일이 숨음
+	s.close_selection()  # 선택 창이 열려 있으면 할 일이 숨음
 	await _frames(3)
 	print("[일 내기] %s" % [d.bet])
-	_check(await _press("BetTodo") and s._side_view.begins_with("resident:"), "할 일 줄을 누르면 겨루는 사람을 봄")
+	_check(await _press("BetTodo") and s.side_view.begins_with("resident:"), "할 일 줄을 누르면 겨루는 사람을 봄")
 	await _snap("c309_3_bet")
 	_check(await _press("BetPick") and int(d.bet.pick) != 0, "이 사람에게 걺")
 	_check(await _press("BetSnack") and int(d.bet.snack) >= 0, "새참을 줌")
 	await _snap("c309_4_bet_done")
-	s._close_selection()
+	s.close_selection()
 	await _frames(2)
 	print("[줄어드는 빵] 발자국 %d칸" % (d.bread.path.size() if not d.bread.is_empty() else 0))
 	_check(await _press("BreadTodo"), "할 일 줄을 누르면 발자국을 봄")
 	await _snap("c309_5_trail")
 	for i in 3:
-		s._grid.focus_cell(Vector2(d.trail_end()))
+		s.grid_view.focus_cell(Vector2(d.trail_end()))
 		await _frames(2)
-		await _click(s._grid.global_position + s._grid.cell_center(Vector2(d.trail_end())))
+		await _click(s.grid_view.global_position + preload("res://tests/support/town_help.gd").cell_center(s.grid_view, Vector2(d.trail_end())))
 		await _frames(2)
 		if i == 0:
 			await _snap("c309_6_trail_more")
-	_check(bool(d.bread.get("found", false)) and s._side_view == "hider", "발자국 끝을 세 번 눌러 찾음")
+	_check(bool(d.bread.get("found", false)) and s.side_view == "hider", "발자국 끝을 세 번 눌러 찾음")
 	await _snap("c309_7_found")
 	var n: int = t.book.people.size()
 	_check(await _press("HiderIn") and t.book.people.size() == n + 1 and d.bread.is_empty(), "받아 줌")

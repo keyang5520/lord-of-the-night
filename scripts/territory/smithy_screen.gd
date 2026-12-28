@@ -221,9 +221,9 @@ func entries() -> Array[Dictionary]:
 	var list: Array[Dictionary] = []
 	match tab:
 		"gear":
-			for data: EquipmentData in _t.craft_list():
-				list.append({"id": data.id, "name": data.display_name, "sub": "공격 +%d" % data.attack, "reason": _t.craft_block_reason(data), "gear": data, "locked": _t.craft_lock_reason(data) != ""})
-			list.append({"id": "tool", "name": "도구", "sub": "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), "reason": _t.tool_block_reason()})
+			for data: EquipmentData in SmithyWork.craft_list(_t):
+				list.append({"id": data.id, "name": data.display_name, "sub": "공격 +%d" % data.attack, "reason": SmithyWork.craft_block_reason(_t, data), "gear": data, "locked": SmithyWork.craft_lock_reason(_t, data) != ""})
+			list.append({"id": "tool", "name": "도구", "sub": "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), "reason": SmithyWork.tool_block_reason(_t)})
 		"exclusive":
 			for data: ExclusiveData in _run.gear_rack.exclusive_list():
 				list.append({"id": data.id, "name": data.display_name, "sub": data.owner_name, "reason": _run.gear_rack.exclusive_block_reason(data), "ex": data})
@@ -292,9 +292,9 @@ func act() -> void:
 	if e.has("g"):
 		_result = _run.gear_rack.enhance(int(e.g.uid))
 	elif e.has("gear"):
-		_t.order_craft(e.gear)
+		SmithyWork.order_craft(_t, e.gear)
 	else:
-		_t.order_tool()
+		SmithyWork.order_tool(_t)
 	changed.emit()
 	refresh()
 
@@ -517,7 +517,7 @@ func _row_state(e: Dictionary) -> Array:
 			return ["만들 수 있음", CozyTheme.LEAF]
 	if e.has("g") and int(e.g.plus) >= _t.rules.enhance_max:
 		return ["최대", CozyTheme.LEAF]
-	if String(e.reason) == _t.smithy_block():  # 주인 없음은 줄마다 되풀이하지 않음 (큰 단추 위 한 줄, C-281)
+	if String(e.reason) == SmithyWork.smithy_block(_t):  # 주인 없음은 줄마다 되풀이하지 않음 (큰 단추 위 한 줄, C-281)
 		return ["", CozyTheme.ROSE]
 	if e.has("ex"):
 		return ["재료 없음", CozyTheme.ROSE]
@@ -543,7 +543,7 @@ func _fill_orders() -> void:
 	line.add_theme_constant_override("separation", 10)
 	_orders.add_child(line)
 	if _t.orders.is_empty():
-		_label(line, "오늘 주문 0 / %d" % _t.max_orders(), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(line, "오늘 주문 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_label(line, "만드는 것 없음", 13, CozyTheme.INK2, false)
 		_orders.reset_size()
 		return
@@ -561,7 +561,7 @@ func _fill_orders() -> void:
 	bar.step = 0.001
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(0, 10)
-	bar.value = _t.order_progress(_order_end)
+	bar.value = SmithyWork.order_progress(_t, _order_end)
 	col.add_child(bar)
 	_orders.reset_size()
 
@@ -579,9 +579,9 @@ func _quiet() -> bool:
 
 func _fill_info(e: Dictionary) -> void:
 	_clear(_info)
-	var no_smith: String = _t.smithy_block()  # 주인 없음은 무엇을 골라도 먼저 (C-281)
+	var no_smith: String = SmithyWork.smithy_block(_t)  # 주인 없음은 무엇을 골라도 먼저 (C-281)
 	_warn.text = "하루가 끝났습니다" if _day_done else no_smith
-	_seat.visible = no_smith != "" and not _t.smithy().is_empty() and not _day_done
+	_seat.visible = no_smith != "" and not SmithyWork.smithy(_t).is_empty() and not _day_done
 	_action.text = "강화 (Enter)" if tab == "enhance" else "만들기 (Enter)"
 	if e.is_empty():
 		_action.disabled = true
@@ -604,17 +604,17 @@ func _info_craft(e: Dictionary) -> void:
 	var cost: Dictionary
 	if e.has("gear"):
 		var data: EquipmentData = e.gear
-		var grade: int = _t.craft_grade()
+		var grade: int = SmithyWork.craft_grade(_t)
 		_title(data.display_name, GRADES[grade])
 		if grade <= BattleTypes.Grade.COMMON:
 			_label(_info, "볼크를 감독으로 두면 고급", 13, CozyTheme.INK2)
 		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 14)
-		cost = _t.craft_cost(data)
+		cost = SmithyWork.craft_cost(_t, data)
 	else:
 		_title("도구", "")
 		_label(_info, "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), 14)
 		_label(_info, "벌목장 · 채석장 · 광산 일꾼이 씀 · 지금 %d개" % int(_t.items.get("tool", 0)), 13, CozyTheme.INK2)
-		cost = _t.tool_cost()
+		cost = SmithyWork.tool_cost(_t)
 	_cost_box(cost)
 	_ready_line("오늘 밤" if _quiet() else "내일 새벽 06:00")
 
@@ -646,9 +646,11 @@ func _info_enhance(g: Dictionary) -> void:
 		_ready_line("바로")
 	if not weapon:
 		return
+	if _t.research.later_act("weapon_element"):  # 속성 새김은 2막
+		return
 	_info.add_child(HSeparator.new())
 	_label(_info, "속성 (+%d부터)" % _t.rules.element_min_plus, 13, CozyTheme.INK2)
-	if _t.smithy_block() == "" and int(g.plus) >= _t.rules.element_min_plus and not _t.research.upgrade_open("weapon_element"):  # 단추 셋이 회색인 까닭 (C-280)
+	if SmithyWork.smithy_block(_t) == "" and int(g.plus) >= _t.rules.element_min_plus and not _t.research.upgrade_open("weapon_element"):  # 단추 셋이 회색인 까닭 (C-280)
 		_label(_info, _t.research.need_text("weapon_element"), 13, CozyTheme.ROSE).name = "ElementWarn"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -759,7 +761,7 @@ func _draw_stage() -> void:
 	var dot: float = _dot()
 	var origin := Vector2(roundf((s.x - WALL_COLS * dot) / 2.0), s.y - STAGE_ROWS * dot)  # 배경 (0, 0) 칸 자리: 가로 가운데 · 아래 맞춤
 	_stage.draw_rect(Rect2(Vector2.ZERO, s), Color("a8683c"))
-	var b: Dictionary = _t.smithy()
+	var b: Dictionary = SmithyWork.smithy(_t)
 	var owners: Array[Dictionary] = _t.book.seated(int(b.uid)) if not b.is_empty() else ([] as Array[Dictionary])
 	var origin_owner: Vector2 = origin
 	var back: Texture2D = PixelArt.texture("smithy", "forge" if not owners.is_empty() or not _t.orders.is_empty() else "forge_cold")  # 만드는 중이면 주인이 없어도 불 (C-281)
@@ -784,7 +786,7 @@ func _draw_stage() -> void:
 ## 이름 있는 관리인은 이름 (볼크), 없으면 영지에서 부르는 이름
 func _overseer_name(id: String) -> String:
 	var data: RescueData = RescueLog.rescue_data(id)
-	return data.display_name if data != null else _t.companion_name(id)
+	return data.display_name if data != null else Foremen.companion_name(_t, id)
 
 
 ## 서 있는 사람: 그림에서 몸만 잘라 (빈 둘레를 뺌) 왼쪽 x · 발 높이에 맞춤 + 발밑 이름표

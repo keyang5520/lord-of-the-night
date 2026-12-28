@@ -3,7 +3,6 @@ extends RefCounted
 ## 성의 일 (buildings.md 3장): 지하 감옥(dungeon.md) · 알현(audience.md) · 흥정 배율 (상점은 ShopLogic, merchant.md) · 피의 서약 구울(thralls.md) · 뱀파이어 식사(resources.md 2-3).
 ## TerritoryLogic이 들고 있고, 화면을 모른다. 동료(혈족)·장비처럼 런이 가진 것은 RunState가 이어서 처리한다.
 
-const PETITION_PATH: String = "res://data/territory/petitions.tres"
 const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "ransom": "몸값", "persuade": "설득", "keep": "보관",
 	"sell": "팔기", "execute": "처형"}
 
@@ -19,11 +18,6 @@ var church_ransomed: int = 0
 var dwarf_returned: int = 0
 ## 드워프 식탁 (알현 3번)
 var dwarf_table: bool = false
-## 오늘 새벽 청원: [{petition, resident id}]
-var petitions: Array[Dictionary] = []
-var petitions_day: int = -1
-## 상태창 "알현에 부르기"를 쓴 날 (하루 1명)
-var summon_day: int = -1
 
 
 ## 상점에서 산 장비 (런이 가져감): [{id, grade}]
@@ -32,7 +26,6 @@ var bought_gear: Array[Dictionary] = []
 var lines: Array[String] = []
 var next_id: int = 1
 var _t: WeakRef
-var _petitions: PetitionList
 
 
 func _init(territory: TerritoryLogic) -> void:
@@ -198,7 +191,7 @@ func prisoner_action(id: int, action: String) -> String:
 			elif t.rng.randf() < chance:
 				prisoners.erase(p)
 				var person: Dictionary = _book().add(_book().make("prisoner"))
-				person.name = p.name.get_slice(" ", 1)
+				person.name = (p.name as String).get_slice(" ", 1)
 				text = "%s 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "이", "가"), person.name, roundi(chance * 100)]
 				t.rng.randf()  # 동료 · 관리인을 가르던 주사위: 뒤의 굴림 순서가 안 바뀌게
 				pass  # 새 이야기 (C-308): 관리인은 정해진 사람만
@@ -234,7 +227,7 @@ var faith_loyalty_change: int = 0
 func daily(fed: bool, report: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var guarded: bool = t.count_built("military") > 0 or not t.assigned_building("guard_captain").is_empty()
+	var guarded: bool = t.count_built("military") > 0 or not Foremen.assigned_building(t, "guard_captain").is_empty()
 	for p in prisoners.duplicate():
 		if not fed:
 			p.health -= 20
@@ -253,220 +246,6 @@ func daily(fed: bool, report: Array[String]) -> void:
 
 # ── 알현 (audience.md) ────────────────────────────────
 
-func _petition_list() -> Array[Dictionary]:
-	if _petitions == null:
-		_petitions = load(PETITION_PATH)
-	return _petitions.petitions
-
-
-func petition_data(id: String) -> Dictionary:
-	for p in _petition_list():
-		if p.id == id:
-			return p
-	return {}
-
-
-## 이 영지민이 이 청원을 낼 조건이 되나
-func petition_matches(id: String, p: Dictionary) -> bool:
-	var book: ResidentBook = _book()
-	var t: TerritoryLogic = _terr()
-	match id:
-		"terrified":  # 통치 저울 공포의 길 이하 (C-157: 개인 공포 70↑ 대신, 임시)
-			return t.secret.scale_stage() <= -2
-		"family_donated":
-			return p.family.any(func(fid: int) -> bool: return book.by_id(fid).get("donations", 0) >= 3)
-		"anemic":
-			return p.blood_vol <= t.rules.severe_anemia_threshold
-		"fight":
-			return p.memories.any(func(m: Dictionary) -> bool: return m.key == "fight")
-		"prisoner_friend":
-			return p.origin == "prisoner" and not prisoners.is_empty()
-		"rare_blood":
-			return p.taste == "rare" and p.donations > 0
-		"pious":
-			return p.traits.has("pious")
-		"migrant":
-			return p.origin == "migrant"
-		"woodcutter":
-			return p.skills.get("wood", 0) > 0 and t.buildings.any(func(b: Dictionary) -> bool: return b.id == "lumber_yard" and b.days_left == 0)
-	return false
-
-
-## 새벽 청원 1~2명 (1일부터). 기분 40↓·수다쟁이가 먼저, 같은 영지민은 5일에 한 번, 태도 「겁먹음」은 안 냄 (C-158)
-func make_petitions() -> Array[Dictionary]:
-	var t: TerritoryLogic = _terr()
-	if petitions_day == t.day:
-		return petitions
-	petitions.clear()
-	petitions_day = t.day
-	if t.day < 1 or t.feature_lock() != "":  # 알현은 감찰 뒤부터 (C-020)
-		return petitions
-	if bool(t.secret.scale_effect("no_petitions", false)):  # 얼어붙은 마을: 청원 없음 (C-157)
-		return petitions
-	if not _rules().audience_on:  # 청원은 지금 꺼 둠 (2026-12-09)
-		return petitions
-	var book: ResidentBook = _book()
-	var pool: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return t.day - p.petition_day >= _rules().petition_cooldown and book.attitude(p) != "scared")  # 겁먹음은 청원 안 냄 (C-158)
-	var scores: Dictionary = {}
-	for p in pool:
-		scores[p.id] = (100 if book.mood(p) <= 40 else 0) + (50 if p.traits.has("chatty") else 0) + t.rng.randi_range(0, 30)
-	pool.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return scores[a.id] > scores[b.id])
-	var want: int = t.rng.randi_range(1, _rules().petitions_max)
-	for p in pool:
-		if petitions.size() >= want:
-			break
-		for data in _petition_list():
-			if petition_matches(data.id, p):
-				petitions.append({"petition": data.id, "resident": p.id})
-				break
-	return petitions
-
-
-## 청원에 답하기: choice "a" · "b" · "skip" (세바스가 돌려보냄, 기분 −2). 결과 문장
-func answer_petition(index: int, choice: String) -> String:
-	if index < 0 or index >= petitions.size():
-		return ""
-	var entry: Dictionary = petitions[index]
-	petitions.remove_at(index)
-	var t: TerritoryLogic = _terr()
-	var book: ResidentBook = _book()
-	var p: Dictionary = book.by_id(entry.resident)
-	if p.is_empty():
-		return ""
-	p.petition_day = t.day
-	if choice == "skip":
-		book.add_memory(p, "dismissed")
-		return _note("세바스가 %s 돌려보냈습니다. (기분 −2)" % BattleTypes.josa(String(p.name), "을", "를"))
-	var a: bool = choice == "a"
-	var text: String = ""
-	match String(entry.petition):
-		"terrified":
-			if a:
-				book.add_memory(p, "petition_yes", 3)
-				text = "떨던 %s 돌려보냈습니다. 문을 나서자마자 주저앉았다고 합니다." % BattleTypes.josa(String(p.name), "을", "를")
-			else:
-				_scare(5)
-				text = "%s 한참 바라보셨습니다. 그는 그날 밤 잠을 못 잤습니다." % BattleTypes.josa(String(p.name), "을", "를")
-		"family_donated":
-			if a:
-				for fid: int in p.family:
-					var other: Dictionary = book.by_id(fid)
-					if not other.is_empty() and other.donations >= 3:
-						other.donate = "exclude"
-				p.donate = "priority"
-				_accept(p)
-				text = "%s의 청을 들어주셨습니다. 가족 대신 그가 병원에 갑니다." % p.name
-			else:
-				_scare(5)
-				t.gain("blood", 2)
-				_reject(p)
-				text = "\"둘 다 뽑지.\" %s 고개를 숙였습니다. (피 +2)" % BattleTypes.josa(String(p.name), "은", "는")
-		"anemic":
-			if a:
-				p.rest_until = t.day + 3
-				_accept(p)
-				text = "%s 사흘 동안 사혈을 쉽니다." % BattleTypes.josa(String(p.name), "은", "는")
-			else:
-				t.food = maxi(t.food - 1, 0)
-				_scare(3)
-				_reject(p)
-				text = "\"피가 모자라면 더 먹어라.\" 세바스가 빵 한 조각을 쥐여 보냈습니다."
-		"fight":
-			if a:
-				book.move_home(p)
-				_accept(p)
-				text = "%s 다른 집으로 옮겼습니다. 코피가 줄겠지요." % BattleTypes.josa(String(p.name), "을", "를")
-			else:
-				_scare(4)
-				_reject(p)
-				text = "앙숙 둘을 교수대 앞에 세워 두셨습니다. 둘 다 갑자기 사이가 좋아졌습니다."
-		"prisoner_friend":
-			if a and not prisoners.is_empty():
-				var freed: Dictionary = prisoners.pop_front()
-				t.add_scale(_rules().scale_release, "포로 풀어 줌")
-				var person: Dictionary = book.add(book.make("prisoner"))
-				person.name = String(freed.name).get_slice(" ", 1)
-				_accept(p)
-				text = "감옥의 %s 풀어 영지민으로 삼았습니다." % BattleTypes.josa(String(freed.name), "을", "를")
-			else:
-				_scare(5)
-				_reject(p)
-				text = "%s에게 감옥 구경을 시켜 주었습니다. 친구 얘기는 다시 안 꺼낼 겁니다." % p.name
-		"rare_blood":
-			if a:
-				_scare(10)
-				text = "\"네 피가 맛있어서다.\" %s 그 말을 듣고 한동안 말이 없었습니다." % BattleTypes.josa(String(p.name), "은", "는")
-			else:
-				t.gold -= mini(10, t.gold)
-				book.add_memory(p, "petition_yes", 5)
-				text = "%s에게 금화 10을 주었습니다. 다음 사혈 날까지는 행복할 겁니다." % p.name
-		"pious":
-			if a:
-				book.add_memory(p, "petition_yes", 10)
-				text = "%s에게 마늘을 허락했습니다. 그 집 근처는 피해 다니셔야겠습니다." % p.name
-			else:
-				_scare(3)
-				_reject(p)
-				text = "마늘은 금지입니다. %s 몰래 한 쪽을 베개 밑에 넣었다는 소문입니다." % BattleTypes.josa(String(p.name), "은", "는")
-		"migrant":
-			if a:
-				var room: int = 2  # 집이 없어도 옴 → 노숙 (C-020)
-				for person in book.add_new(maxi(room, 0), "migrant"):
-					person.family.append(p.id)
-					p.family.append(person.id)
-				_accept(p)
-				text = "%s의 가족 %d명이 왔습니다.%s" % [p.name, maxi(room, 0), "" if room >= 2 else " (살 곳이 모자라 나머지는 돌아갔습니다)"]
-			else:
-				_reject(p)
-				text = "%s의 가족은 오지 못합니다." % p.name
-		"woodcutter":
-			if a:
-				book.add_memory(p, "petition_yes", 5)
-				text = "벌목장 도끼를 하루 쉬게 했습니다. %s 나무에게 무언가 속삭였다고 합니다." % BattleTypes.josa(String(p.name), "이", "가")
-			else:
-				_reject(p)
-				text = "\"내년은 네 걱정이 아니다.\" 맞는 말이었습니다."
-	return _note(text)
-
-
-func _accept(p: Dictionary) -> void:
-	_terr().add_scale(_rules().scale_petition_yes, "청원 들어줌")  # 통치 저울 + (C-157)
-	_book().add_memory(p, "petition_yes")
-	_book().write_log(p, "petition_yes")
-
-
-## 청원 겁주기 (C-157): 옛 공포 값 그대로 저울 −
-func _scare(amount: int) -> void:
-	_terr().add_scale(-amount, "청원 겁주기")
-
-
-func _reject(p: Dictionary) -> void:
-	_book().add_memory(p, "stubborn_no" if p.traits.has("stubborn") else "petition_no")
-	_book().write_log(p, "petition_no")
-
-
-func _note(text: String) -> String:
-	lines.append("알현: " + text)
-	return text
-
-
-## 상태창 "알현에 부르기" (하루 1명): praise 기분 +5 · 저울 +2 / warn 저울 −3 (C-157)
-func summon(resident_id: int, praise: bool) -> String:
-	var t: TerritoryLogic = _terr()
-	var p: Dictionary = _book().by_id(resident_id)
-	if p.is_empty() or summon_day == t.day:
-		return "오늘은 이미 불렀습니다." if not p.is_empty() else ""
-	summon_day = t.day
-	if praise:
-		_book().add_memory(p, "praised")
-		_book().write_log(p, "praised")
-		t.add_scale(_rules().scale_praise, "칭찬")
-		return _note("%s 불러 칭찬하셨습니다. (기분 +5 · 저울 +%d)" % [BattleTypes.josa(String(p.name), "을", "를"), _rules().scale_praise])
-	t.add_scale(-_rules().scale_warn, "경고")
-	_book().write_log(p, "warned")
-	return _note("%s 불러 경고하셨습니다. (저울 −%d)" % [BattleTypes.josa(String(p.name), "을", "를"), _rules().scale_warn])
-
-
 # ── 장날 (merchant.md) ────────────────────────────────
 
 ## 장날 (C-086): 상점이 있을 때만 (상점에 금색 장날 칸 · 포로 팔기)
@@ -479,7 +258,7 @@ func price_mult() -> float:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var mult: float = 1.0
-	if t.special_on("tax_office", "tax_officer"):
+	if Foremen.special_on(t, "tax_office", "tax_officer"):
 		mult *= 1.0 - r.haggle_finch
 	mult *= 1.0 - float(t.secret.scale_effect("haggle", 0.0))
 	if t.secret.stage() >= 1:  # 소문 이상: 장날 +10% (C-057)
@@ -518,7 +297,7 @@ func persuade_chance(p: Dictionary) -> float:
 
 func to_dict() -> Dictionary:
 	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed, "dwarf_returned": dwarf_returned,
-		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
+		"dwarf_table": dwarf_table, 
 		"bought_gear": bought_gear.duplicate(true),
 		"lines": lines.duplicate(), "next_id": next_id,
 		"parts": parts.duplicate()}
@@ -541,13 +320,6 @@ func load_dict(d: Dictionary) -> void:
 	church_ransomed = int(d.get("church_ransomed", 0))
 	dwarf_returned = int(d.get("dwarf_returned", 0))
 	dwarf_table = bool(d.get("dwarf_table", false))
-	petitions.clear()
-	for e: Dictionary in d.get("petitions", []):
-		if petition_data(String(e.petition)).is_empty():  # 없어진 청원 (C-317 전 저장)
-			continue
-		petitions.append({"petition": String(e.petition), "resident": int(e.resident)})
-	petitions_day = int(d.get("petitions_day", -1))
-	summon_day = int(d.get("summon_day", -1))
 	bought_gear.clear()
 	for g: Dictionary in d.get("bought_gear", []):
 		bought_gear.append({"id": String(g.id), "grade": int(g.grade)})

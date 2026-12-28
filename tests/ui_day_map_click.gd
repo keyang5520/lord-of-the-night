@@ -83,16 +83,16 @@ func _run() -> void:
 	var scene: Control = current_scene
 	_check(_map_button(scene) != null and not _map_button(scene).visible, "1일 낮: 「지도 (M)」 숨김")
 	await _key(KEY_M)
-	_check(not is_instance_valid(scene._day_map), "1일 낮: M을 눌러도 안 열림")
+	_check(not is_instance_valid(scene.day_map), "1일 낮: M을 눌러도 안 열림")
 	await _shot("1_day1.png")
 	gs.run.territory.unlocks.note("night_return")
 	gs.run.field_flags["seen:w_t1"] = true
-	scene._refresh()
+	scene.refresh()
 	await _frames(2)
 	_check(_map_button(scene).visible, "첫 밤을 다녀온 뒤: 버튼 보임")
 	await _key(KEY_M)
 	await _frames(3)
-	_check(is_instance_valid(scene._day_map) and scene._day_map._night.west_only and scene._day_map._night.pins.keys().all(func(id: String) -> bool: return scene._day_map._night.prologue_site(id)), "서장 동안: 서쪽 다섯 칸만")
+	_check(is_instance_valid(scene.day_map) and scene.day_map._night.west_only and scene.day_map._night.pins.keys().all(func(id: String) -> bool: return scene.day_map._night.prologue_site(id)), "서장 동안: 서쪽 다섯 칸만")
 	await _shot("2_prologue.png")
 	await _key(KEY_M)
 
@@ -103,8 +103,8 @@ func _run() -> void:
 	await _frames(10)
 	scene = current_scene
 	gs.first_guide.clear()
-	scene._report_box.visible = false
-	for box: Node in [scene._talk, scene._map_scene, scene._cutscene]:
+	scene.report_box.visible = false
+	for box: Node in [scene.talk, scene.map_scene, scene.cutscene]:
 		if is_instance_valid(box):
 			box.queue_free()
 	await _frames(3)
@@ -112,16 +112,16 @@ func _run() -> void:
 	run.field_flags["seen:w_t6"] = true
 	run.field_flags["seen:e_t3"] = true
 	var button: Button = _map_button(scene)
-	var day: Control = scene._hud._countdown
+	var day: Control = scene.hud._countdown
 	_check(button.visible and button.get_global_rect().position.x >= day.get_global_rect().end.x - 1.0 and absf(button.get_global_rect().get_center().y - day.get_global_rect().get_center().y) < 6.0, "「달력」 바로 옆 (%s · %s)" % [day.get_global_rect(), button.get_global_rect()])
-	_check(scene._hud.time_panel.size.x <= TerritoryHud.SIDE_INNER + TerritoryHud.SIDE_MARGIN * 2.0 + 6.0 and scene._hud.time_panel.get_global_rect().encloses(button.get_global_rect()), "시계 상자 너비 그대로, 버튼이 안에 들어감 (%s)" % scene._hud.time_panel.size)
+	_check(scene.hud.time_panel.size.x <= TerritoryHud.SIDE_INNER + TerritoryHud.SIDE_MARGIN * 2.0 + 6.0 and scene.hud.time_panel.get_global_rect().encloses(button.get_global_rect()), "시계 상자 너비 그대로, 버튼이 안에 들어감 (%s)" % scene.hud.time_panel.size)
 	await _shot("3_day6.png")
 	var before: String = JSON.stringify(run.to_dict())
 	var dice: int = run.rng.state
 	run.day_map()
 	_check(JSON.stringify(run.to_dict()) == before and run.rng.state == dice, "봐도 아무것도 안 바뀜 (저장 내용 · 주사위)")
 	await _press(button)
-	var w: Control = scene._day_map
+	var w: Control = scene.day_map
 	_check(is_instance_valid(w), "버튼 → 지도")
 	if not is_instance_valid(w):
 		quit(1)
@@ -129,9 +129,9 @@ func _run() -> void:
 	await _frames(3)
 	_check((_find(w, "DayMapLine") as Label).text == "18:00부터 출정", "위에 「18:00부터 출정」")
 	_check(w._marks.is_empty() and w._arrow_at == "" and _find(w, "MaterialMarks") == null and (_find(w, "LegendText") as Label).text == w.LEGEND, "「지도 (M)」로 열면 재료 고리 없음 (C-318)")
-	var minute: float = scene._minute
+	var minute: float = scene.minute
 	await _frames(10)
-	_check(scene._minute == minute, "보는 동안 시계 멈춤")
+	_check(scene.minute == minute, "보는 동안 시계 멈춤")
 	_check(w._night.pins.values().all(func(p: Dictionary) -> bool: return String(p.kind) in ["boss", "core", "clue", "base", "abduct"]), "정해진 것만 (무작위 무리 없음)")
 	await _shot("4_map_mid.png")
 	await _click(w.get_global_transform() * w._site_pos("w_t1"))
@@ -150,13 +150,13 @@ func _run() -> void:
 	_check(legend.get_global_rect().grow(1.0).encloses(last.get_global_rect()), "버튼 넷이 아래 설명 판 안에 다 들어감")
 	w._set_zoom(0)
 	# D를 누르면 이 지도만 옮겨지고 뒤의 영지 카메라는 그대로 (C-309)
-	var land_origin: Vector2 = scene._grid.origin
+	var land_origin: Vector2 = scene.grid_view.origin
 	var look: Vector2 = w._look
 	Input.action_press("camera_right")
 	await _frames(12)
 	Input.action_release("camera_right")
 	await _frames(1)
-	_check(w._look.x > look.x and scene._grid.origin == land_origin, "D → 지도만 오른쪽으로 · 영지 카메라는 그대로")
+	_check(w._look.x > look.x and scene.grid_view.origin == land_origin, "D → 지도만 오른쪽으로 · 영지 카메라는 그대로")
 	# 휠: 마우스 아래 점이 그 자리에
 	var mouse: Vector2 = w.map_rect.get_center() + Vector2(-90, 40)
 	var under: Vector2 = (mouse - w._origin()) / w._span()
@@ -190,20 +190,20 @@ func _run() -> void:
 	_check(w._look.x < cam.x and not w._dragging, "끌면 옮겨 봄")
 	await _key(KEY_ESCAPE)
 	await _frames(2)
-	_check(not is_instance_valid(scene._day_map) and _find(root, "PauseMenu") == null, "Esc → 지도만 닫힘")
+	_check(not is_instance_valid(scene.day_map) and _find(root, "PauseMenu") == null, "Esc → 지도만 닫힘")
 	await _key(KEY_M)
 	await _frames(2)
-	_check(is_instance_valid(scene._day_map), "M → 열림")
-	await _press(_find(scene._day_map, "DayMapClose"))
-	_check(not is_instance_valid(scene._day_map), "✕ → 닫힘")
+	_check(is_instance_valid(scene.day_map), "M → 열림")
+	await _press(_find(scene.day_map, "DayMapClose"))
+	_check(not is_instance_valid(scene.day_map), "✕ → 닫힘")
 
 	print("[18:00 뒤 · 큰 창]")
-	scene._t.dusk_day = scene._t.day
+	scene.terr.dusk_day = scene.terr.day
 	root.size = Vector2i(1920, 1080)
 	await _frames(4)
-	scene.open_day_map()
+	TownWindows.open_day_map(scene)
 	await _frames(3)
-	w = scene._day_map
+	w = scene.day_map
 	_check((_find(w, "DayMapLine") as Label).text.begins_with("지금 출정할 수 있음"), "18:00 뒤엔 「지금 출정할 수 있음」")
 	var view: Vector2 = w.get_viewport_rect().size
 	_check(absf(w.get_global_rect().size.x * 1.0 - view.x) < 2.0 or absf(w.get_global_rect().size.y - view.y) < 2.0, "큰 창에서도 화면에 꽉 참 (%s / %s)" % [w.get_global_rect(), view])

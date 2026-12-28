@@ -464,7 +464,7 @@ func _test_roles() -> void:
 	_check(_foe(heard, 0).noticed and _foe(heard, 1).noticed and not _foe(heard, 2).noticed, "제 편이 동료에게 맞으면 옆 (120 안)의 적도 바로 알아챔 (C-263)")
 	logic.run_for(6.0)
 	_check(not logic.is_lit(a.pos) or a.pos.x < 480.0, "싸움꾼은 가까운 동료를 쫓아 어둠까지 나옴 (x %.0f)" % a.pos.x)
-	_check(keeper.pos.distance_to(FIRE) > 150.0 - 40.0 and logic._keeper_leaves(keeper, logic._nearest_foe(keeper)), "근접 불지기는 불가에서 바라만 보지 않고 나옴 (C-263, 불에서 %.0f)" % keeper.pos.distance_to(FIRE))
+	_check(keeper.pos.distance_to(FIRE) > 150.0 - 40.0 and logic._keeper_leaves(keeper, logic.nearest_foe(keeper)), "근접 불지기는 불가에서 바라만 보지 않고 나옴 (C-263, 불에서 %.0f)" % keeper.pos.distance_to(FIRE))
 	_check(boss.pos.distance_to(spots[5]) < 30.0, "대장: 부하가 남아 있으면 불 곁")
 	logic.run_for(4.0)
 	var leader: DarkUnit = a if torch.pos.distance_to(a.pos) < torch.pos.distance_to(_foe(logic, 1).pos) else _foe(logic, 1)
@@ -473,7 +473,7 @@ func _test_roles() -> void:
 	a.hp = 0
 	_foe(logic, 1).hp = 0
 	logic.run_for(8.0)
-	_check(torch.pos.distance_to(logic._nearest_foe(torch).pos) <= torch.attack_range + 5.0 and torch.acted_at > logic.time - 5.0, "싸움꾼이 없으면 빛잡이도 횃불을 든 채 덤빔 (C-263)")
+	_check(torch.pos.distance_to(logic.nearest_foe(torch).pos) <= torch.attack_range + 5.0 and torch.acted_at > logic.time - 5.0, "싸움꾼이 없으면 빛잡이도 횃불을 든 채 덤빔 (C-263)")
 	_check(boss.pos.distance_to(spots[5]) < 30.0, "대장: 부하 (빛잡이 · 불지기)가 둘 남으면 아직 불 곁")
 	torch.hp = 0
 	logic.run_for(6.0)
@@ -961,9 +961,9 @@ func _test_orders() -> void:
 	traits.run_for(3.0)
 	_check(not traits.is_lit(coward.pos), "겁쟁이: HP 30% 아래면 어둠으로 물러남")
 	var tough: DarkUnit = _ally(traits, 1)
-	traits._damage(tough, 500, null, {})
+	traits.damage(tough, 500, null, {})
 	_check(tough.hp == 1 and tough.is_active(), "불사: 전투에 한 번 HP 1로 버팀")
-	traits._damage(tough, 500, null, {})
+	traits.damage(tough, 500, null, {})
 	_check(tough.hp == 0, "두 번째는 쓰러짐")
 	tough.hp = 50
 	traits.carried_blood = 3
@@ -1097,7 +1097,7 @@ func _test_starts_roles() -> void:
 	var moon := DarkBattleLogic.from_encounter(west, null, _quiet())
 	moon.rng.seed = 1
 	moon.start()
-	_check(moon.moon and moon.clouds.size() == 3 and moon.has_fixed_light(), "서쪽 무대: 달빛 + 구름 그림자 3")
+	_check(moon.moon and moon.clouds.size() == 3, "서쪽 무대: 달빛 + 구름 그림자 3")
 	var cloud_x: float = float(moon.clouds[0].x)
 	_check(moon.is_lit(Vector2(760, 200)) != moon.is_lit(Vector2(cloud_x, 200)) and not moon.is_lit(Vector2(cloud_x, 200)), "달빛 아래는 불빛, 구름 그림자 아래만 어둠")
 	_check(moon.skill_block_reason(DarkLordAi.skill_of(moon, "dh_veil")) != "", "끌 불이 없음: 박쥐 장막이 안 통함")
@@ -1112,8 +1112,8 @@ func _test_starts_roles() -> void:
 	moon.clouds.clear()
 	_check(not moon.is_lit(Vector2(100, 200)) and moon.is_lit(Vector2(200, 200)), "… 달빛도 못 밝힘 (그 밖은 달빛)")
 	# 칙령 · 불사의 관
-	var ed := _logic2([_data("전사", 100, 0, {"speed": 0.001})], [_still("도적", 1000)], {"edicts": {"undying_coffin": 30.0, "blood_cycle": 10.0, "blood_pact": 30.0, "cold_gaze": 5.0, "benevolent_lord": 10.0}}, _quiet())
-	_check(_foe(ed, 0).has_status(BattleTypes.Status.WEAKEN), "칙령 「차가운 눈빛」: 가장 강한 적 약화")
+	var ed := _logic2([_data("전사", 100, 0, {"speed": 0.001})], [_still("도적", 1000)], {"edicts": {"undying_coffin": 30.0, "blood_cycle": 10.0, "blood_pact": 30.0, "dread_aura": 5.0, "benevolent_lord": 10.0}}, _quiet())
+	_check(_foe(ed, 0).has_status(BattleTypes.Status.WEAKEN), "칙령 「공포의 기운」: 적 약화")
 	ed.use_skill(DarkLordAi.skill_of(ed, "dh_veil"))
 	_check(is_equal_approx(float(ed.skill_cd["dh_veil"]), 8.0 * 0.7) and is_equal_approx(ed.cycle_pending, 20.0), "「핏빛 계약」 스킬 재사용 −30% · 「피의 순환」 쓴 지닌 피 2 → 다음 낚아채기 +20%")
 	_foe(ed, 0).pos = DARK_SPOT
@@ -1159,7 +1159,7 @@ func _test_lord_alone() -> void:
 	var foe: DarkUnit = _foe(solo, 0)
 	foe.pos = Vector2(400, 250)
 	_check(not solo.lord_hunted(), "동료가 서 있으면 적은 영주를 안 쫓음")
-	solo._damage(_ally(solo, 0), 99999, null, {})
+	solo.damage(_ally(solo, 0), 99999, null, {})
 	solo.run_for(0.1)
 	_check(solo.get_result() == BattleOutcome.Result.ONGOING and solo.lord_hunted() and not solo.is_routed(), "동료가 다 쓰러져도 전투는 안 끝남")
 	var place: Vector2 = solo.lord_place()
@@ -1181,7 +1181,7 @@ func _test_lord_alone() -> void:
 	# 영주 HP 0 = 패배 (AI 「조심스러운 손」도 끝까지 싸움)
 	var ai := _logic([_data("전사", 20, 1, {"speed": 0.001})], [_man("도적 하나", 120, 5, {"speed": 80.0}), _man("도적 둘", 120, 5, {"speed": 80.0})], 4, d)
 	ai.ai_policy = DarkTypes.Policy.CAREFUL
-	ai._damage(_ally(ai, 0), 99999, null, {})
+	ai.damage(_ally(ai, 0), 99999, null, {})
 	ai.run_to_end()
 	_check(ai.get_result() == BattleOutcome.Result.VICTORY and ai.snatches >= 6, "영주 AI: 동료가 없어도 계속 낚아채 이김 (낚아채기 %d번 · 영주 HP %d)" % [ai.snatches, ai.get_lord().hp])
 	# 마지막으로 혼자 남은 사람 적

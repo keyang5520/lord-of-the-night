@@ -6,10 +6,9 @@
 script = ExtResource("1_t1yrs")
 id = "blood_pact"
 display_name = "핏빛 계약"
-side = 0
 grade = 3
 tags = PackedStringArray("blood")
-special = 2
+special = 1
 value = 30.0
-value2 = 20.0
-effect_text = "영주 카드 재사용 −30%. 대가: 영주 최대 HP −20%"
+value2 = 2.0
+effect_text = "영주 스킬 재사용 −30%. 대가: 저녁 식사 피 +2"

@@ -124,7 +124,7 @@ func open_festival() -> String:
 		if p.get("down", false) or t.book.is_sick(p) or not t.book.can_rest_work(p):  # 휴식 중 (피로 80↑ · 심한 빈혈)은 집에
 			continue
 		p.festival_day = t.day
-		var mood: int = r.festival_mood + roundi(t.edict_value("bonfire_festival"))  # 칙령 「광장 축제」
+		var mood: int = r.festival_mood
 		if Array(p.get("traits", [])).has("drunkard"):
 			mood += r.festival_drunk_mood
 		t.book.add_memory_text(p, "festival", "축제", mood, r.festival_mood_days)

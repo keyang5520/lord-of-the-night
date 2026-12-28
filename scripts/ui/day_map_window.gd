@@ -76,7 +76,7 @@ func setup(run: RunState, evening: bool, p_material: String = "", have: int = 0,
 func _find_marks(dir: String) -> void:
 	_dir = dir
 	_marks = _night.material_sites(_mat)
-	var castle: String = _night._castle()
+	var castle: String = _night.castle()
 	var realm: String = String(DIR_REALMS.get(dir, ""))
 	_look = _clamped(_spread_pos(castle))
 	if _marks.is_empty():
@@ -247,7 +247,7 @@ func _redraw() -> void:
 
 ## 흐리게 그릴 칸인가: 재료 지도에서 얻는 칸이 아닌 칸 (성은 그대로)
 func _dimmed(id: String) -> bool:
-	return _dim_layer != null and not _marks.has(id) and id != _night._castle()
+	return _dim_layer != null and not _marks.has(id) and id != _night.castle()
 
 
 func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
@@ -289,7 +289,7 @@ func _draw_marks(c: Control) -> void:
 				c.draw_arc(pos, r, TAU * i / 8.0, TAU * (i + 0.6) / 8.0, 4, MARK_COLOR, 1.5, true)
 	if _arrow_at != "":
 		var at: Vector2 = _site_pos(_arrow_at)
-		var out: Vector2 = (at - _site_pos(_night._castle())).normalized()
+		var out: Vector2 = (at - _site_pos(_night.castle())).normalized()
 		var side: Vector2 = out.orthogonal()
 		var tail: Vector2 = at + out * (r + 4.0)
 		var neck: Vector2 = tail + out * 22.0

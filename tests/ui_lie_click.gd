@@ -40,7 +40,7 @@ func _snap(file: String) -> void:
 ## 고르기 · 창이 뜰 때까지 대사를 넘김
 func _until(node_name: String) -> Button:
 	for i in 900:
-		var cut: MapCutscene = s._map_scene
+		var cut: MapCutscene = s.map_scene
 		if not is_instance_valid(cut) or cut._done:
 			return null
 		var b: Button = cut.find_child(node_name, true, false) as Button
@@ -65,12 +65,12 @@ func _run() -> void:
 	await _frames(12)
 	s = current_scene
 	ui = load("res://scripts/territory/lie_ui.gd")
-	var t: TerritoryLogic = s._t
-	s._speed = 0
-	s._report_box.visible = false
-	if is_instance_valid(s._talk):
-		s._talk.get_parent().queue_free()
-		s._talk = null
+	var t: TerritoryLogic = s.terr
+	s.day_speed = 0
+	s.report_box.visible = false
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
 	ConfirmBox.close_any()
 	await _frames(3)
 	var left: Array = []
@@ -82,7 +82,7 @@ func _run() -> void:
 	_check(run.field_flags.alibi == "sick" and left.size() == 1 and not ConfirmBox.is_open(), "고르면 바로 출발")
 	t.minute = 300
 	run.field_flags.erase("lie:day")  # 실제로는 1일에 고르고 다음 날 정해짐
-	s._refresh()
+	s.refresh()
 	await _frames(4)
 	_check(s.find_child("LieTodo", true, false) != null, "할 일에 오늘의 사람")
 	var key: String = ui.key_of(ui.now())
@@ -93,22 +93,22 @@ func _run() -> void:
 	b.pressed.emit()
 	await _until("없음")
 	await _frames(3)
-	_check(run.field_flags.get("lie:said:window", "") == "sick" and not is_instance_valid(s._map_scene), "대답이 남고 장면이 끝남")
+	_check(run.field_flags.get("lie:said:window", "") == "sick" and not is_instance_valid(s.map_scene), "대답이 남고 장면이 끝남")
 	gs.first_guide.clear()
-	if is_instance_valid(s._talk):
-		s._talk.get_parent().queue_free()
-		s._talk = null
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
 	t.day = 5
 	run.field_flags.merge({"jonas": "drank", "jonas_day": 4}, true)
-	s._refresh()
-	s._grid.focus_cell(Vector2(t.logistics.door(Logistics.CASTLE)))
+	s.refresh()
+	s.grid_view.focus_cell(Vector2(t.logistics.door(Logistics.CASTLE)))
 	await _frames(4)
 	await _snap("lie_3_door")
-	_check(s._people._bodies.has("visit"), "문 앞에 가족이 서 있음")
+	_check(s.people._bodies.has("visit"), "문 앞에 가족이 서 있음")
 	gs.first_guide.clear()
-	if is_instance_valid(s._talk):
-		s._talk.get_parent().queue_free()
-		s._talk = null
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
 	_check(ui.press(s, "visit"), "누르면 장면")
 	b = await _until("PanelNext")
 	await _snap("lie_4_glove")
@@ -119,12 +119,12 @@ func _run() -> void:
 	await _until("없음")
 	await _frames(3)
 	_check(run.field_flags.get("jonas_end", "") == "truth", "말함")
-	for name: String in ["varg", "after", "elin", "mule"]:  # 감찰 뒤 문 앞의 사람들
+	for name: String in ["varg", "after", "eyes", "mule"]:  # 감찰 뒤 문 앞의 사람들
 		run.field_flags.merge({"lie:day": t.day, "lie:scene": "late:" + name, "lie:open": true}, true)
-		s._refresh()
+		s.refresh()
 		await _frames(2)
 		_check(ui.open(s), "장면: " + name)
-		b = await _until({"varg": "Late_asked", "after": "Late_stay", "elin": "Late_fine", "mule": "Late_powder"}[name])
+		b = await _until({"varg": "Late_asked", "after": "Late_stay", "eyes": "Late_cover", "mule": "Late_powder"}[name])
 		await _snap("lie_late_" + name)
 		b.pressed.emit()
 		await _until("없음")

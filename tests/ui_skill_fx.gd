@@ -67,8 +67,8 @@ func _one(id: String, out: String) -> void:
 	for i in 4:
 		await process_frame
 	var scene: Node = current_scene
-	var logic: DarkBattleLogic = scene._logic
-	var view: Node = scene._stage_view
+	var logic: DarkBattleLogic = scene.battle
+	var view: Node = scene.stage_view
 	scene.set_process(false)
 	for i in 25:  # 서로 다가설 때까지
 		logic.step()
@@ -86,7 +86,7 @@ func _one(id: String, out: String) -> void:
 		foes[0].pos = Vector2(330, 260)
 		dark = [foes[0]]
 		lit.erase(foes[0])
-	scene._fx.clear()
+	scene.skill_fx.clear()
 	view.fx.clear()
 	var ok: bool = false
 	if id == "snatch":
@@ -112,7 +112,7 @@ func _one(id: String, out: String) -> void:
 			_check(view.fx.form == "" and view._lord.act == "attack", "풀리는 도중 낚아채도 본모습으로 안 돌아감")
 			view.fx.clear()
 			view.fx._form_at = view.lord_at()
-			view.fx._set_form("off")
+			view.fx.set_form("off")
 		if id == "true_form_hit":
 			for i in 40:
 				view.advance(0.05)
@@ -183,7 +183,7 @@ func _one(id: String, out: String) -> void:
 		logic.frenzy_left = 0.0
 		logic.true_form_left = 0.0
 		if view.fx.form == "on":
-			view.fx._set_form("off")
+			view.fx.set_form("off")
 		logic.eclipse_zones.clear()
 		for zone in view.fx._zones:
 			zone.zone.life = 0.0

@@ -102,13 +102,13 @@ func _test_open() -> void:
 	_join(run, "h_brann")  # 1일 밤 서장에서 구함
 	var gold: int = run.territory.gold
 	_check(_count(_update(run), "거미줄의 용병") == 0 and run.territory.gold == gold and run.quests.main_done.has("c1a"), "서장에서 구한 브란: 줄 · 금화 없이 끝난 것으로")
-	run.rescue_log._open_rescues(2)
+	run.rescue_log.open_rescues(2)
 	_check(not run.field_flags.has("main:open1"), "송곳니를 잡기 전 밤에는 안 적힘")
 	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
 	_at(run, 3)
 	_check(run.main_quest_stage() == 1, "잡은 다음 날 낮은 아직 서장")
 	_night(run, 3)
-	run.rescue_log._open_rescues(3)
+	run.rescue_log.open_rescues(3)
 	_check(run.main_quest_stage() == 2 and _star(run, true) == "c1b" and run.opening.active(), "3일 밤: ★ 새벽의 밧줄, 서장은 안 끝남")
 	_check(run.quests.main_line({}, true) == "★ 새벽의 밧줄 — 동쪽 교수대에서 카스 구하기".trim_prefix("★ "), "밤 줄: %s" % run.quests.main_line({}, true))
 	_check(_count(_update(run), "거미줄의 용병") == 0 and run.territory.gold == gold, "1장이 열려도 브란 완료 줄 · 금화는 안 뜸")
@@ -200,7 +200,7 @@ func _test_leftover() -> void:
 	_night(run, 3)
 	_check(_star(run, true) == "c1b" and _left(run, true).is_empty(), "3일 밤: ★ 카스")
 	run.baron_front.baron_flag = {"k": 4, "base": 8, "day": 8}
-	if run.rescue_log._rescue_blocked(RescueLog.rescue_data("h_kas")):
+	if run.rescue_log.rescue_blocked(RescueLog.rescue_data("h_kas")):
 		_check(String(run.quests.main_now({}, true).goal).begins_with("검문소 앞"), "깃발이 막으면 글이 바뀜")
 	else:
 		_check(false, "깃발이 검문소 자리에 있어야 함")

@@ -88,9 +88,9 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	s = current_scene
-	s._report_box.visible = false
-	s._hud.close_popup()
-	s._speed = 1
+	s.report_box.visible = false
+	s.hud.close_popup()
+	s.day_speed = 1
 	run.gear_rack.exclusives.clear()
 	t.orders.clear()
 	print("[피로 치료]")
@@ -100,8 +100,8 @@ func _run() -> void:
 	t.blood = 20
 	_check(run.blood_heal_cost(id) == 2 * t.rules.blood_heal_per_day and not run.blood_heal(id) and t.blood == 20, "피가 모자라면 못 고침 (값 %d)" % run.blood_heal_cost(id))
 	t.blood = 80
-	s._refresh()
-	s._lord_menu.open("party")
+	s.refresh()
+	s.lord_menu.open("party")
 	await _frames(6)
 	await _snap("party_injured")
 	_check(_find("BloodHeal") != null, "파티 창 카드에 [피로 치료]")
@@ -110,24 +110,24 @@ func _run() -> void:
 	_check(not run.injury_days.has(id) and not run.injured.has(id) and t.blood == 80 - 2 * t.rules.blood_heal_per_day and run.blood_heal_cost(id) == 0, "바로 나음 · 피 %d" % t.blood)
 	run.wounds[id] = 50
 	_check(run.blood_heal_cost(id) == t.rules.blood_heal_wound and run.blood_heal(id) and run.wound_start_pct(id) == 100, "다친 채 돌아온 동료도 (피 %d)" % t.rules.blood_heal_wound)
-	s._lord_menu.close()
+	s.lord_menu.close()
 	print("[칙령 창 · 서랍 값]")
-	s._lord_menu.open("edicts")
+	s.lord_menu.open("edicts")
 	await _frames(6)
 	await _snap("edicts")
-	s._lord_menu.close()
+	s.lord_menu.close()
 	print("[관리인은 일꾼과 따로]")
 	var yard: Dictionary = {}
 	for b: Dictionary in t.buildings:
 		if b.id == "lumber_yard" and int(b.days_left) == 0:
 			yard = b
 	if not yard.is_empty():
-		s._focus_building(int(yard.uid))
-		s._refresh()
+		s.focus_building(int(yard.uid))
+		s.refresh()
 		await _frames(4)
 		_check(_find("SupervisePart") != null and not _find("WorkCards").is_ancestor_of(_find("SuperviseSlot")), "관리인은 가로줄 아래 따로")
 		await _snap("lumber")
-		s._close_selection()
+		s.close_selection()
 	print("[연구 끝 알림]")
 	s._show_done_card("farming")
 	await create_timer(0.6).timeout

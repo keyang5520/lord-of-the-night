@@ -95,16 +95,23 @@ func restock() -> void:
 			var data: EquipmentData = gear.pop_at(rng.randi_range(0, gear.size() - 1))
 			var grade: int = data.grade if data.slot == EquipmentData.Slot.ACCESSORY else mini(data.grade + 1, BattleTypes.Grade.RARE)
 			stock.append(_entry("gear", data.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, true, grade))
-		var night_item: String = r.market_night_items[rng.randi_range(0, r.market_night_items.size() - 1)]
+		var night_item: String = _night_items()[rng.randi_range(0, _night_items().size() - 1)]
 		stock.append(_entry("item", night_item, 1, rng.randi_range(40, 60), 2, true))
 		for bundle: Dictionary in r.shop_festival_bundles:
+			if ActGoods.mat(String(bundle.key)) != String(bundle.key):
+				continue  # 2막 재료
 			stock.append(_entry("bundle", String(bundle.key), int(bundle.amount), int(bundle.price), int(bundle.get("count", 1)), true))
 	var weapons: Array[EquipmentData] = _gear_pool(false)
 	for k in mini(market.weapon_slots(), weapons.size()):  # 단골이면 2 (C-187)
 		var w: EquipmentData = weapons.pop_at(rng.randi_range(0, weapons.size() - 1))
 		stock.append(_entry("gear", w.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, false, w.grade))
 	for s: Dictionary in r.shop_stock:
-		stock.append(_entry(String(s.kind), String(s.id), int(s.amount), int(s.price), int(s.count) + roundi(t.level_bonus("shop")), false))  # 상점 레벨마다 수량 +1 (C-191)
+		stock.append(_entry(String(s.kind), ActGoods.mat(String(s.id)), int(s.amount), int(s.price), int(s.count) + roundi(t.level_bonus("shop")), false))  # 상점 레벨마다 수량 +1 (C-191)
+
+
+## 장날에 놓는 밤 재료 (2막 재료는 뺌)
+func _night_items() -> Array:
+	return Array(_rules().market_night_items).filter(func(id: String) -> bool: return ActGoods.mat(id) == id)
 
 
 ## 장날 = 그 단계 대장간 무기 (+1등급) · 상자 출처 고급 · 희귀 장신구, 기본 = 그 단계 대장간 무기 (등급 그대로)
@@ -149,7 +156,7 @@ func price_reasons() -> Array[String]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var list: Array[String] = []
-	if t.special_on("tax_office", "tax_officer"):
+	if Foremen.special_on(t, "tax_office", "tax_officer"):
 		list.append("핀치의 흥정 −%d%%" % roundi(r.haggle_finch * 100))
 	var haggle: float = float(t.secret.scale_effect("haggle", 0.0))
 	if haggle > 0.0:  # 통치 저울 공포의 길 이하 (C-157)

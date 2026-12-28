@@ -28,8 +28,8 @@ func _one(item: String, who: String, skill: String) -> void:
 	await _snap(who + "_1_talk")
 	await _key(KEY_ESCAPE)
 	await _frames(20)
-	while rescue.runner.held.is_empty() and rescue.runner.freed.is_empty() and scene._logic.time < 1.0:  # 엘린의 빛
-		scene._logic.step()
+	while rescue.runner.held.is_empty() and rescue.runner.freed.is_empty() and scene.battle.time < 1.0:  # 엘린의 빛
+		scene.battle.step()
 	if rescue._talking():
 		await _snap(who + "_1b_glow")
 		await _key(KEY_ESCAPE)
@@ -38,9 +38,9 @@ func _one(item: String, who: String, skill: String) -> void:
 	for i in 600:
 		if rescue._talking():
 			break
-		if scene._logic.time > 12.0:
+		if scene.battle.time > 12.0:
 			_kill(scene)
-		scene._logic.step()
+		scene.battle.step()
 	await _frames(40)
 	_check(rescue._talking() and rescue.runner.freed.size() == 1, "풀려나 말함")
 	rescue._shown = 999.0
@@ -58,34 +58,34 @@ func _one(item: String, who: String, skill: String) -> void:
 			await _key(KEY_ESCAPE)
 		await _play(scene, 3)
 	_check(rescue.runner.learning == skill and rescue.waiting(), "배우는 동안 멈춤")
-	_check(rescue._line.text.begins_with("%d번" % scene._logic.lord_skills.size()) and (skill == "dh_stroke" or not rescue.lesson_targets().is_empty()), "안내와 금색 고리")
+	_check(rescue._line.text.begins_with("%d번" % scene.battle.lord_skills.size()) and (skill == "dh_stroke" or not rescue.lesson_targets().is_empty()), "안내와 금색 고리")
 	await _frames(20)
 	await _snap(who + "_5_learn")
-	await _key(KEY_0 + scene._logic.lord_skills.size())
+	await _key(KEY_0 + scene.battle.lord_skills.size())
 	if skill == "dh_stroke":
 		var line: PackedVector2Array = scene.guide_line()
-		_check(scene._aim != null and line.size() == 2, "금색 선이 보임")
+		_check(scene.aim != null and line.size() == 2, "금색 선이 보임")
 		await _move(_screen(scene, line[0]))
 		await _button(_screen(scene, line[0]), true)
 		await _move(_screen(scene, line[1]), true)
 		await _snap(who + "_5b_line")
 		await _button(_screen(scene, line[1]), false)
 	elif skill != "dh_veil":
-		_check(scene._aim != null, "번호로 조준")
+		_check(scene.aim != null, "번호로 조준")
 		await _click(_screen(scene, rescue.lesson_targets()[0].pos) - Vector2(0, 14))
 	await _frames(3)
 	_check(rescue.runner.learning == "" and not rescue.waiting(), "쓰면 시간이 다시 흐름")
 	await _play(scene, 12)
 	await _snap(who + "_6_used")
 	for i in 600:
-		if rescue._talking() or scene._over:
+		if rescue._talking() or scene.over:
 			break
 		_kill(scene)
-		scene._logic.step()
+		scene.battle.step()
 	await _frames(3)
 	await _key(KEY_ESCAPE)
 	await _frames(30)
-	_check(scene._over and scene._logic.get_result() == BattleOutcome.Result.VICTORY, "결과 창")
+	_check(scene.over and scene.battle.get_result() == BattleOutcome.Result.VICTORY, "결과 창")
 	await _click((root.find_child("ResultOk", true, false) as Button).get_global_rect().get_center())
 	await _frames(6)
 	_check(current_scene.scene_file_path == TITLE, "확인 → 시작 화면")

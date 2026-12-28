@@ -86,11 +86,35 @@ func note_victory(unit_ids: Array) -> void:
 	check_open()
 
 
+## 뒤 막으로 미룬 사연인가 (TerritoryRules.act1_last_star · 이미 그 ★로 합류함). 1막의 다섯은 모두 ★2로 합류해 열리는 사연이 없음. 이미 이긴 것은 그대로 끝맺음
+func put_off(story: StoryData) -> bool:
+	var run: RunState = _r()
+	var last: int = run.territory.rules.act1_last_star if run.territory != null else 2
+	return (story.to_star > last or int(hunter_of(story).get("star", 0)) >= story.to_star) and status(story.id) in ["", OPEN, READY]
+
+
+## 이 막에 아직 들을 사연이 있나 (없으면 동료 창은 함께 이긴 수를 안 보임)
+func more_to_tell(named: String) -> bool:
+	return all().any(func(story: StoryData) -> bool: return story.hunter == named and not put_off(story) and status(story.id) != DONE and int(hunter_of(story).get("star", 9)) < story.to_star)
+
+
+## 미룬 사연이 열린 채로 저장된 판: 말없이 접고, 낮 준비에 치른 값은 돌려줌
+func _fold() -> void:
+	for story in all():
+		if not state.has(story.id) or not put_off(story):
+			continue
+		if status(story.id) == READY and story.prep.begins_with("pay:") and not story.prep.contains("|") and _r().territory != null:
+			var cost: Dictionary = _cost(story.prep)
+			for res: String in cost:
+				_r().territory.gain(res, int(cost[res]))
+		state.erase(story.id)
+
+
 ## 조건이 찬 사연을 엶 (동료가 있고 · 그 ★ 바로 아래이고 · 함께 이긴 수 · 레벨). 새로 열린 사연 id들
 func check_open() -> Array[String]:
 	var opened: Array[String] = []
 	for story in all():
-		if status(story.id) != "":
+		if status(story.id) != "" or put_off(story):
 			continue
 		var h: Dictionary = hunter_of(story)
 		if h.is_empty() or int(h.star) != story.to_star - 1:
@@ -109,7 +133,7 @@ func check_open() -> Array[String]:
 func active() -> Array[StoryData]:
 	var list: Array[StoryData] = []
 	for story in all():
-		if status(story.id) in [OPEN, READY, WON, PROMOTE]:
+		if status(story.id) in [OPEN, READY, WON, PROMOTE] and not put_off(story):
 			list.append(story)
 	return list
 
@@ -186,7 +210,7 @@ func night_pins() -> Array[Dictionary]:
 	var party: Array[String] = _r().tonight_party_ids()
 	for story in all():
 		var h: Dictionary = hunter_of(story)
-		if status(story.id) != READY or h.is_empty() or not party.has(String(h.id)):
+		if status(story.id) != READY or put_off(story) or h.is_empty() or not party.has(String(h.id)):
 			continue
 		out.append({"id": story.id, "title": "사연 · %s 「%s」" % [String(h.name), story.title], "name": String(h.name), "realm": story.realm, "band": story.band,
 			"enemies": "|".join(story.enemies), "stage": story.stage})
@@ -253,6 +277,7 @@ func _apply(effect: String) -> PackedStringArray:
 
 ## 새벽: 끝낸 사연의 동료를 승급 (★ · 갈래). 보고 문장을 notes에 넣음
 func dawn(notes: Array[String]) -> void:
+	_fold()
 	var changed: bool = false
 	for story in all():
 		if status(story.id) != PROMOTE:
@@ -267,7 +292,7 @@ func dawn(notes: Array[String]) -> void:
 		changed = true
 		notes.append("%s 승급: %s%s" % [String(h.name), "★".repeat(int(h.star)), " — " + (story.a_name if String(picks[story.id]) == "a" else story.b_name) if picks.has(story.id) else ""])
 	if changed:
-		_r()._refresh_hunter_units()
+		_r().refresh_hunter_units()
 		_r().sync_companions_to_territory()
 	check_open()
 	notes.append_array(news)
@@ -300,12 +325,12 @@ func to_dict() -> Dictionary:
 
 
 func load_dict(d: Dictionary) -> void:
-	wins = d.get("wins", {}).duplicate()
+	wins = (d.get("wins", {}) as Dictionary).duplicate()
 	for key: String in wins:
 		wins[key] = int(wins[key])
-	state = d.get("state", {}).duplicate()
-	picks = d.get("picks", {}).duplicate()
-	flags = d.get("flags", {}).duplicate()
+	state = (d.get("state", {}) as Dictionary).duplicate()
+	picks = (d.get("picks", {}) as Dictionary).duplicate()
+	flags = (d.get("flags", {}) as Dictionary).duplicate()
 	news.clear()
 	for line in d.get("news", []):
 		news.append(String(line))

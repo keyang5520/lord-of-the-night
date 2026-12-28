@@ -55,10 +55,10 @@ func _process(delta: float) -> void:
 		if float(mix[id]) > 0.0 and not _players.has(id):
 			_make(id)
 	for id: String in _players.keys():
-		var goal: float = float(mix.get(id, 0.0)) if get_parent().bgm_on else 0.0
+		var goal: float = float(mix.get(id, 0.0)) if _store().bgm_on else 0.0
 		_level[id] = move_toward(float(_level[id]), goal, delta / FADE)
 		var player: AudioStreamPlayer = _players[id]
-		player.volume_db = linear_to_db(maxf(sqrt(float(_level[id])) * get_parent().music_volume * float(TRACKS[id][1]), 0.0001))
+		player.volume_db = linear_to_db(maxf(sqrt(float(_level[id])) * _store().music_volume * float(TRACKS[id][1]), 0.0001))
 		if float(_level[id]) <= 0.0 and goal <= 0.0:  # 다 잦아든 곡은 내려놓음 (다음엔 처음부터)
 			player.queue_free()
 			_players.erase(id)
@@ -72,12 +72,12 @@ func _choose() -> Dictionary:
 	var scene: Node = get_tree().current_scene
 	if scene == null:
 		return mix
-	match scene.scene_file_path:  # 화면 이름만 봄 (클래스로 부르면 오토로드가 먼저 컴파일될 때 서로 물림)
+	match scene.scene_file_path:
 		"res://scenes/ui/title.tscn":
-			var day: float = scene.day_amount()
+			var day: float = (scene as TitleScene).day_amount()
 			return {"day": day, "night": 1.0 - day}
 		"res://scenes/battle/dark_battle.tscn":
-			return _battle(scene)
+			return _battle(scene as DarkBattleScene)
 		"res://scenes/territory/territory.tscn":
 			return {"day": 1.0}
 		"res://scenes/ui/ending.tscn":
@@ -85,11 +85,11 @@ func _choose() -> Dictionary:
 	return {"night": 1.0}
 
 
-func _battle(scene: Node) -> Dictionary:
-	var logic: DarkBattleLogic = scene.get("_logic")
+func _battle(scene: DarkBattleScene) -> Dictionary:
+	var logic: DarkBattleLogic = scene.battle
 	if logic == null:
 		return mix
-	var over: bool = scene.get("_over")
+	var over: bool = scene.over
 	if logic.kind == "opening":  # 붉은달 성의 밤: 성문이 열리면 결전의 곡, 검은 화면은 고요
 		if over:
 			return {}
@@ -117,3 +117,7 @@ func _make(id: String) -> void:
 	player.play()
 	_players[id] = player
 	_level[id] = 0.0
+
+
+func _store() -> GameStore:
+	return get_parent() as GameStore

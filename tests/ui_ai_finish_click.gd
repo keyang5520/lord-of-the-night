@@ -51,10 +51,10 @@ func _finish_dark(encounter: EncounterData, label: String, pause_first: bool) ->
 		e.global_position = e.position
 		root.push_input(e)
 	await process_frame
-	var logic: DarkBattleLogic = scene.get("_logic")
+	var logic: DarkBattleLogic = scene.get("battle")
 	_check(logic.is_over(), "누르자마자 전투 끝 (%s · 전투 시간 %s · 계산 %dms · 스킬 뒤 지닌 피 %d)" % [logic.result_title(), logic.time_text(), Time.get_ticks_msec() - from, logic.carried_blood])
 	_check(scene.find_child("ResultTitle", true, false) != null, "결과 창이 뜸")
-	_check(bool(scene.get("_over")) and not bool(scene.get("_paused")) and not bool(scene.get("_auto")), "화면도 끝난 상태 · 일시정지 풀림 · [자동]은 그대로 꺼짐")
+	_check(bool(scene.get("over")) and not bool(scene.get("paused")) and not bool(scene.get("auto")), "화면도 끝난 상태 · 일시정지 풀림 · [자동]은 그대로 꺼짐")
 
 
 func _run() -> void:

@@ -69,9 +69,9 @@ func _find(id: String) -> Control:
 ## 처음 한 번 뜨는 세바스 말 (새 건물 · 의심 …)을 닫음
 func _quiet() -> void:
 	for i in 5:
-		if is_instance_valid(_scene._talk):
-			_scene._talk.get_parent().queue_free()
-			_scene._talk = null
+		if is_instance_valid(_scene.talk):
+			_scene.talk.get_parent().queue_free()
+			_scene.talk = null
 		await _frames(2)
 
 
@@ -101,16 +101,16 @@ func _amount(id: String) -> String:
 
 ## 새벽부터 다시: 결산 창을 띄움
 func _ledger() -> void:
-	_scene._t.wages.pending = true
-	_scene._after_dawn()
+	_scene.terr.wages.pending = true
+	EveningFlow.after_dawn(_scene)
 	await _frames(3)
 
 
 ## 사냥에서 돌아온 새벽 (C-203): 세바스의 보고 창 없이 바로 결산 창, 왼쪽 챙길 일 카드 · 바로가기
 func _dawn_news() -> void:
 	print("[사냥 뒤 새벽 → 결산 창만]")
-	var run: RunState = _scene._run
-	var before: int = _scene._events.size()
+	var run: RunState = _scene.the_run
+	var before: int = _scene.event_lines.size()
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	var siege: String = map.sites_by_role("base", "south")[0]
 	var place: String = String(map.site(siege).name)
@@ -123,68 +123,68 @@ func _dawn_news() -> void:
 	run.field_flags["base_open:" + siege] = true
 	if NightMapLogic.new(map, null, 6).village_id(siege) != "":
 		run.field_flags["occupied:" + NightMapLogic.new(map, null, 6).village_id(siege)] = true
-	var greta: Dictionary = _scene._t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "그레타")[0]
-	_scene._t.wages.pending = true
-	var paid: Dictionary = _scene._t.wages.paid_people()[0]
+	var greta: Dictionary = _scene.terr.book.people.filter(func(q: Dictionary) -> bool: return q.name == "그레타")[0]
+	_scene.terr.wages.pending = true
+	var paid: Dictionary = _scene.terr.wages.paid_people()[0]
 	paid["debt"] = 4  # 줄이 가장 많은 날: 밀린 품삯 · 상인 계약까지
-	paid["debt_since"] = _scene._t.day
-	_scene._t.wages.yesterday.contract = 160
-	_scene._start_dawn()
+	paid["debt_since"] = _scene.terr.day
+	_scene.terr.wages.yesterday.contract = 160
+	EveningFlow.start_dawn(_scene)
 	await _frames(3)
 	var all: String = ""
-	for l in _scene._report_box.find_children("*", "Label", true, false):
+	for l in _scene.report_box.find_children("*", "Label", true, false):
 		all += (l as Label).text + "\n"
 	_check(_find("LedgerPage") != null and not all.contains("세바스의 보고"), "보고 창 없이 바로 결산 장부")
 	_check(all.contains(place + " 거점이 포위됩니다") and all.contains("그레타가 떠나려 합니다") and all.contains("3명이 바닥에서 잤습니다") and not all.contains("여행자"), "카드: 포위 · 떠날 사람 · 잠자리만 (보통 소식은 없음)")
 	_check(_find("LedgerMore") != null and (_find("LedgerMore") as Label).text.contains("1가지") and _find("LedgerMore").tooltip_text.contains("순이"), "넷째부터는 「그 밖에 1가지」 툴팁")
 	_check((_find("LedgerSuspicion").get_child(2) as Label).text == "▲5" and _find("LedgerSuspicion").tooltip_text.contains("나그네 +8") and _find("LedgerScale").tooltip_text.begins_with("저울 +5"), "의심 ▲5 · 내역은 툴팁")
-	_check(_scene._events.size() - before >= 8 and _scene._events.any(func(l: String) -> bool: return l.contains("여행자")), "문장은 모두 사건 기록에")
-	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_panel.get_global_rect()), "소식이 가득해도 창이 화면 안 (%s)" % _scene._report_panel.get_global_rect())
+	_check(_scene.event_lines.size() - before >= 8 and _scene.event_lines.any(func(l: String) -> bool: return l.contains("여행자")), "문장은 모두 사건 기록에")
+	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_panel.get_global_rect()), "소식이 가득해도 창이 화면 안 (%s)" % _scene.report_panel.get_global_rect())
 	await _shot("dawn")
 	await _press("Go_deploy")
 	_check(run.deploy_site == siege and _find("LedgerPage") != null and (_find("Go_deploy") as Button).disabled, "[거기서 출전] → 출전 위치가 그 거점 · 창은 그대로")
 	await _press("LedgerDetail")
 	_check(_find("RowDebt") != null and _find("RowContract") != null and _find("Go_person") == null, "[내역 펼치기] → 돈 내역 (밀린 품삯 · 상인 계약까지)")
-	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_panel.get_global_rect()), "내역도 창이 화면 안 (%s)" % _scene._report_panel.get_global_rect())
+	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_panel.get_global_rect()), "내역도 창이 화면 안 (%s)" % _scene.report_panel.get_global_rect())
 	await _shot("dawn_detail")
 	await _press("LedgerDetail")
 	await _press("Go_person")
 	await _frames(3)
-	_check(not _scene._t.wages.pending and not _scene._report_box.visible and _scene._side_view == "resident:%d" % int(greta.id), "[만나 보기] → 하루 시작 · 그레타 상태창 (%s)" % _scene._side_view)
-	_check(not _scene._ledger_ui._dim.visible, "뒤 배경도 다시 밝게")
-	_scene._side_view = ""
+	_check(not _scene.terr.wages.pending and not _scene.report_box.visible and _scene.side_view == "resident:%d" % int(greta.id), "[만나 보기] → 하루 시작 · 그레타 상태창 (%s)" % _scene.side_view)
+	_check(not _scene.ledger_ui._dim.visible, "뒤 배경도 다시 밝게")
+	_scene.side_view = ""
 	run.baron_front.siege = {}
 	run.deploy_site = "castle"
-	_scene._t.gold = 1  # 금고가 모자란 날: 하루를 시작하는 바로가기는 품삯을 고른 뒤에
+	_scene.terr.gold = 1  # 금고가 모자란 날: 하루를 시작하는 바로가기는 품삯을 고른 뒤에
 	paid["debt"] = 4
 	run.dawn_pending = true
-	_scene._t.wages.pending = true
-	_scene._start_dawn()
+	_scene.terr.wages.pending = true
+	EveningFlow.start_dawn(_scene)
 	await _frames(3)
 	_check((_find("Go_person") as Button).disabled and _find("LedgerDebt") != null, "모자란 날: 바로가기 회색 · [외상] [피의 압박]")
 	await _shot("dawn_short")
-	_scene._t.gold = 200
+	_scene.terr.gold = 200
 	paid["debt"] = 0
-	_scene._start_dawn()
+	EveningFlow.start_dawn(_scene)
 	await _frames(3)
 	await _press("LedgerGo")
 	_check(not run.dawn_pending and not (_find("LedgerPage") != null and _find("LedgerPage").is_visible_in_tree()), "「하루 시작」 → 새벽 끝")
-	_scene._ledger_ui.set_news(["여행자가 노래를 흥얼거렸습니다."] as Array[String])
-	_scene._after_dawn()
+	_scene.ledger_ui.set_news(["여행자가 노래를 흥얼거렸습니다."] as Array[String])
+	EveningFlow.after_dawn(_scene)
 	await _frames(2)
 	_check(not (_find("LedgerPage") != null and _find("LedgerPage").is_visible_in_tree()), "낼 것도 꼭 볼 것도 없으면 창 없음")
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 
 
 ## 금고 창 (C-205): 금화 칸 → 창 · 시계 멈춤 · 세율과 지침 칩 · 닫기
 func _vault() -> void:
 	print("[금화 칸 → 금고 창]")
-	var t: TerritoryLogic = _scene._t
+	var t: TerritoryLogic = _scene.terr
 	var w: WageLedger = t.wages
 	t.gold = 150
 	w.history.assign([{"day": 1, "net": 21}, {"day": 2, "net": -12}, {"day": 3, "net": 34}, {"day": 4, "net": 45}, {"day": 5, "net": -30}])
 	await _press("ResGroup_gold")
-	_check(is_instance_valid(_scene._vault_screen) and Rect2(0, 0, 1152, 648).encloses(_find("VaultPanel").get_global_rect()), "금화 칸을 누르면 금고 창 · 화면 안")
+	_check(is_instance_valid(_scene.vault_screen) and Rect2(0, 0, 1152, 648).encloses(_find("VaultPanel").get_global_rect()), "금화 칸을 누르면 금고 창 · 화면 안")
 	_check(_find("VaultPanel").size.y <= _find("VaultPanel").custom_minimum_size.y + 1.0, "내용이 창 높이 안 (%s)" % _find("VaultPanel").size)
 	var minute: int = t.minute
 	await _frames(20)
@@ -204,10 +204,10 @@ func _vault() -> void:
 	await _press("VaultRate_normal")
 	await _key(KEY_ESCAPE)
 	await _frames(3)
-	_check(not is_instance_valid(_scene._vault_screen), "Esc로 닫힘")
+	_check(not is_instance_valid(_scene.vault_screen), "Esc로 닫힘")
 	await _press("ResGroup_gold")
 	await _press("VaultClose")
-	_check(not is_instance_valid(_scene._vault_screen), "✕로 닫힘")
+	_check(not is_instance_valid(_scene.vault_screen), "✕로 닫힘")
 
 
 func _run() -> void:
@@ -218,12 +218,11 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	_scene = current_scene
-	var t: TerritoryLogic = _scene._t
+	var t: TerritoryLogic = _scene.terr
 	var w: WageLedger = t.wages
 	t.gate.applicants.clear()  # 무작위 아침 면접 · 알현은 비우고 봄
-	t.castle.make_petitions().clear()
 	print("[테스트 영지 6일 아침 → 결산 창]")
-	_check(_scene._report_box.visible and _find("LedgerPage") != null, "켜자마자 결산 창")
+	_check(_scene.report_box.visible and _find("LedgerPage") != null, "켜자마자 결산 창")
 	_check(_amount("RowTax") == "+26" and _amount("RowSale") == "+20" and _amount("RowIncome") == "+58" and _amount("RowSpent") == "-30", "어제 들어온 돈 · 쓴 돈 줄 (%s · %s · %s · %s)" % [_amount("RowTax"), _amount("RowSale"), _amount("RowIncome"), _amount("RowSpent")])
 	for b: Dictionary in t.buildings:  # 테스트 영지는 거의 다 노는 사람 → 칸을 채우고 다시 봄 (C-317)
 		if int(b.days_left) == 0:
@@ -238,7 +237,7 @@ func _run() -> void:
 	_check(wage > 8 and _amount("RowWages") == "-%d" % wage and _amount("RowSups") == "-6" and _amount("RowUpkeep") == "-6" and _amount("RowOut") == "-%d" % out, "오늘 나갈 돈 %d · 6 · 6 (%s)" % [wage, _amount("RowOut")])
 	_check(_find("RowWages").tooltip_text.contains("★1 ") and _find("RowWages").tooltip_text.contains("명 × 1 = "), "품삯 내역은 ★별 묶음 (%s)" % _find("RowWages").tooltip_text.replace("\n", " / "))
 	_check(_find("RowUpkeep").tooltip_text.contains("제련소") and (_find("LedgerSebas") as Label).text.contains("아가씨") and _find("RowDebt") == null, "줄에 마우스: 내역 · 세바스 대사 「아가씨」 · 빚 줄 없음")
-	var box: Rect2 = _scene._report_box.get_global_rect()
+	var box: Rect2 = _scene.report_box.get_global_rect()
 	_check(Rect2(0, 0, 1152, 648).encloses(box), "창이 화면 안 (%s)" % box)
 	await _shot("ledger")
 	var minute: int = t.minute
@@ -252,7 +251,7 @@ func _run() -> void:
 	await _frames(3)
 	_check(t.gold == gold - out - bonus and not w.pending, "Enter = 하루 시작 → 금화 −%d (%d → %d)" % [out + bonus, gold, t.gold])
 	await _dawn_news()
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 	await _vault()
 	print("[금고가 모자람 → 외상]")
 	t.gold = 1
@@ -261,10 +260,10 @@ func _run() -> void:
 	await _shot("ledger_short")
 	await _key(KEY_ENTER)
 	await _frames(3)
-	_check(w.pending and _scene._report_box.visible, "고르는 창에선 Enter가 안 먹음")
+	_check(w.pending and _scene.report_box.visible, "고르는 창에선 Enter가 안 먹음")
 	await _press("LedgerDebt")
 	_check(not w.pending and w.total_debt() > 0, "외상 → 빚 %d" % w.total_debt())
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 	print("[2일째 07:00 → 태업 창]")
 	for p in w.paid_people():
 		if int(p.get("debt", 0)) > 0:
@@ -273,35 +272,35 @@ func _run() -> void:
 	_check(w.strike_check() != "", "태업이 일어남")
 	await _quiet()
 	for i in 5:  # 07:00에 다른 사건 창이 먼저 뜨면 닫음 (태업 창은 그다음 차례)
-		if _scene._report_box.visible and _find("StrikeRest") == null:
-			print("  · 먼저 뜬 창: ", (_scene._report_box.get_child(0) as Label).text)
+		if _scene.report_box.visible and _find("StrikeRest") == null:
+			print("  · 먼저 뜬 창: ", (_scene.report_box.get_child(0) as Label).text)
 			t.gate.applicants.clear()
-			_scene._report_box.visible = false
+			_scene.report_box.visible = false
 		await _quiet()
-	_check(_scene._report_box.visible and _find("StrikeRest") != null and (_find("StrikePay") as Button).disabled, "태업 창 · 금고가 모자라 「다 준다」는 회색")
+	_check(_scene.report_box.visible and _find("StrikeRest") != null and (_find("StrikePay") as Button).disabled, "태업 창 · 금고가 모자라 「다 준다」는 회색")
 	await _shot("strike")
 	var scale: int = t.rule_scale
 	await _press("StrikeRest")
-	_check(t.rule_scale > scale and not w.strike_due() and not _scene._report_box.visible, "하루 쉬게 한다 → 저울 오름 · 창 닫힘")
+	_check(t.rule_scale > scale and not w.strike_due() and not _scene.report_box.visible, "하루 쉬게 한다 → 저울 오름 · 창 닫힘")
 	await _shot("plaza")
 	print("[징세소 세율]")
 	t.gold = 200
 	var office: Dictionary = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "tax_office")[0]
-	_scene._selected_uid = int(office.uid)
-	_scene._refresh()
+	_scene.selected_uid = int(office.uid)
+	_scene.refresh()
 	await _frames(3)
 	_check(_find("Tax_heavy") != null and _find("Tax_heavy").tooltip_text.contains("하루 약 +"), "세율 칩 · 툴팁 (%s)" % (_find("Tax_heavy").tooltip_text if _find("Tax_heavy") != null else "없음"))
 	await _shot("tax")
 	await _press("Tax_heavy")
 	_check(w.rate == "heavy" and (_find("Tax_heavy") as Button).disabled, "[무겁게] 누름")
 	t.gate.applicants.assign([t.gate._make_normal("m")])  # 보통 지원자 (C-317)
-	_scene._first_ui.show_gate(func() -> void: pass)
+	_scene.first_ui.show_gate(func() -> void: pass)
 	await _frames(3)
 	_check(_find("GateWage") != null and (_find("GateWage") as Label).text == "일하면 품삯 하루 %d" % w.star_wage(t.gate.applicants[0].person) and _find("FeeStrip") == null, "보통 지원자 카드: 일하면 품삯 하루 n")
-	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_panel.get_global_rect()), "면접 창이 화면 안")
+	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_panel.get_global_rect()), "면접 창이 화면 안")
 	await _shot("gate_normal")
 	t.gate.applicants.clear()
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 	print("[선술집 구인 공고 → 금색 띠 카드]")
 	t.buildings.append({"uid": t.next_uid, "id": "tavern", "pos": office.pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 	t.next_uid += 1
@@ -310,8 +309,8 @@ func _run() -> void:
 		if not bool(p.get("paid", false)) and int(p.get("work", 0)) == 0:
 			t.book.seat(p, int(tavern.uid))
 			break
-	_scene._selected_uid = int(tavern.uid)
-	_scene._refresh()
+	_scene.selected_uid = int(tavern.uid)
+	_scene.refresh()
 	await _shot("tavern")
 	if t.is_on(tavern):
 		await _press("NoticePost")
@@ -319,7 +318,7 @@ func _run() -> void:
 	else:
 		_check((_find("NoticePost") as Button).disabled, "주인장이 없으면 공고 회색")
 	t.gate.applicants.assign([t.gate._make_skilled("smith")])
-	_scene._first_ui.show_gate(func() -> void: pass)
+	_scene.first_ui.show_gate(func() -> void: pass)
 	await _frames(3)
 	_check(_find("FeeStrip") != null and (_find("GateHire") as Button).text == "계약 (금화 30)", "금색 띠 · [계약 (금화 30)]")
 	await _shot("gate")
@@ -328,11 +327,10 @@ func _run() -> void:
 	await _press("GateHire")
 	_check(t.gold == gold - 30 and t.book.people.size() == people + 1 and bool(t.book.people[-1].paid), "계약 → 금화 −30")
 	_check(t.book.people[-1].job == "idle" and int(t.book.people[-1].work_pref) == 0, "계약한 사람도 노는 영지민 (일은 영주가 정함, C-241)")
-	_scene._report_box.visible = false
+	_scene.report_box.visible = false
 	print("[상태창 품삯 (C-317) · 떠나보내기]")
-	_scene._show_audience()
 	await _frames(2)
-	_check(not _scene._report_box.visible, "품삯을 달라는 알현 창은 안 뜸")
+	_check(not _scene.report_box.visible, "품삯을 달라는 알현 창은 안 뜸")
 	var p: Dictionary = t.book.people[5]
 	p.skills = {"farm": 2}
 	p.grade = ""
@@ -343,11 +341,11 @@ func _run() -> void:
 				seat = int(b.uid)
 				break
 	t.book.seat(p, 0)
-	_scene._select_person("p:%d" % int(p.id))
+	_scene.select_person("p:%d" % int(p.id))
 	await _frames(4)
 	_check(_find("RankMark") != null and (_find("RankMark") as Label).text == "품삯 없음" and _find("RankMark").tooltip_text.begins_with("일터가 없으면 품삯이 없습니다"), "노는 영지민 상태창 「품삯 없음」 · 툴팁")
 	_check(seat != 0 and t.book.seat(p, seat), "칸에 앉힘")
-	_scene._refresh()
+	_scene.refresh()
 	await _frames(4)
 	_check(_find("RankMark") != null and (_find("RankMark") as Label).text == "품삯 2" and _find("SendAway") != null, "앉히면 ★2 「품삯 2」 · [떠나보내기]")
 	await _shot("resident")

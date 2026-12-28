@@ -10,24 +10,24 @@ const COOLDOWN_MIN: int = 120
 const WEIGHT: Dictionary = {"need": 6, "suspicion": 3, "event": 3, "mood": 1}
 
 var table: ChatterTable
-var _t: WeakRef
+var terr: WeakRef
 ## 사람 id → 마지막으로 말한 때 (날 × 10000 + 분)
 var _last: Dictionary = {}
 
 
 func _init(territory: TerritoryLogic) -> void:
-	_t = weakref(territory)
+	terr = weakref(territory)
 	table = load(TABLE_PATH)
 
 
 func _now() -> int:
-	var t: TerritoryLogic = _t.get_ref()
+	var t: TerritoryLogic = terr.get_ref()
 	return t.day * 10000 + t.minute
 
 
 ## 이 사람이 지금 할 수 있는 말의 열쇠들: [{key, group, name (%s에 들어갈 이름, 없으면 "")}]
 func topics(p: Dictionary) -> Array[Dictionary]:
-	var t: TerritoryLogic = _t.get_ref()
+	var t: TerritoryLogic = terr.get_ref()
 	var book: ResidentBook = t.book
 	var out: Array[Dictionary] = []
 	# 살림살이 문제
@@ -48,6 +48,9 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 	var sus_key: String = String(t.secret.band_effect("chatter", ""))  # 의심 구간 (C-161): 0~9 sus0 「좋은 분」 · 30 sus1 · 60 sus2 · 80 sus3
 	if sus_key != "":
 		out.append({"key": sus_key, "group": "suspicion"})
+	var path: String = RulePath.of(t)  # 자애 · 공포 (J-4)
+	if path != "":
+		out.append({"key": "path_" + path, "group": "suspicion"})
 	# 관계 · 사건
 	var bond: Dictionary = t.life.bond_of(int(p.id))  # 서로 좋아함 · 연인 · 부부 → 진짜 상대 이름 (C-256)
 	if not bond.is_empty():
@@ -72,7 +75,7 @@ func topics(p: Dictionary) -> Array[Dictionary]:
 
 ## 이 사람의 한마디 {key, text} (말할 게 없으면 {}). 문제가 있으면 문제 말이 먼저
 func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
-	var t: TerritoryLogic = _t.get_ref()
+	var t: TerritoryLogic = terr.get_ref()
 	if t.life.evening() and t.life.attending(p):  # 광장 축제 말풍선 (C-068, festival.tres)
 		var bubbles: Array[String] = t.life.festival_table().bubbles if t.life.festival_table() != null else ([] as Array[String])
 		if not bubbles.is_empty():
@@ -100,7 +103,7 @@ func line_for(p: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 ## 말할 사람 하나를 골라 한마디 {pid, key, text} ({} = 아무도 안 함). busy: 지금 말풍선이 떠 있는 사람 id
 ## 문제가 있는 사람일수록 뽑힐 확률이 높음. 말하면 그 사람은 COOLDOWN_MIN분 동안 조용
 func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
-	var t: TerritoryLogic = _t.get_ref()
+	var t: TerritoryLogic = terr.get_ref()
 	if bool(t.secret.scale_effect("no_chatter", false)):  # 통치 저울 얼어붙은 마을: 혼잣말 없음 (C-157)
 		return {}
 	var now: int = _now()

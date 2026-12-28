@@ -4,14 +4,17 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --fixed-fps 30 --path . --script res://tests/play_act1.gd -- reload=1 boost=8
 ##   seed=1     무작위 씨앗
 ##   reload=1   전투 · 보상 · 엔딩 화면이 바뀔 때마다 껐다 켜고 「이어하기」
-##   boost=8    영주 · 동료 레벨을 「날짜 + 8」까지 올리고 HP · 금화 · 의심 · 동료 · 거점 열기를 도움 (0 = 도움 없음)
-##   story=1   새 이야기 (서약 · 남작, C-228 · C-260)로
+##   boost=8    영주 · 동료 레벨을 「날짜 + 8」까지 올리고 HP · 금화 · 의심 · 동료 · 거점 열기를 도움 (0 = 도움 없음, 사람처럼)
+##   bold=1     대담하게: 심부름은 공격 쪽, 나그네를 마심 (0 = 조심하게)
+##   path=love | fear  찾아온 사람 · 피난민에게 자애 (기본) 또는 공포로 답함
+##   load=<파일>  그 저장 파일에서 이어서
 ##   days=30    이 날을 넘기면 멈춤
-## 주의: user:// 의 저장 파일을 새로 만든다. 5분쯤 걸림.
+## 날마다 새벽에 한 줄 (■): 의심 · 피 · 금화 · 인구 · 레벨 · 남작군 깃발. 저장은 테스트 폴더에. 5분쯤 걸림.
 
-const BUILD_ORDER: Array[Array] = [["hovel", 1], ["storehouse", 1], ["lumber_yard", 1], ["canteen", 1], ["hunters_guild", 1], ["farm", 1], ["quarry", 1], ["smithy", 1],
-	["forager_hut", 1], ["tax_office", 1], ["sawmill", 1], ["farm", 2], ["hospital", 1], ["storehouse", 2]]
-const SEAT_ORDER: Array[String] = ["canteen", "farm", "forager_hut", "lumber_yard", "quarry", "tax_office", "smithy"]
+const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8],
+	["sawmill", 1], ["tax_office", 1], ["quarry", 1], ["brick_kiln", 1], ["farm", 2], ["hovel", 12], ["hunting_lodge", 1], ["hovel", 16]]
+## 앞에서부터 한 명씩 (벌목장만 둘). 뒤 칸 사람을 빼서라도 앞 칸을 채움
+const SEAT_ORDER: Array[String] = ["canteen", "farm", "lumber_yard", "herb_hut", "forager_hut", "smithy", "quarry", "tax_office", "sawmill", "brick_kiln"]
 ## 도울 때 7일부터 함께하는 동료
 const HELP_COMPANIONS: Array[String] = ["h_brann", "h_sera", "h_elin"]
 ## 밤 지도에서 자동으로 고르지 않는 것 (charm · force · raid = 마을 약탈: 적대가 되어 그 마을 포탈이 안 열림)
@@ -22,7 +25,9 @@ var seed_value: int = 1
 var reload: bool = false
 var max_day: int = 30
 var boost: int = 0
-var story: bool = false
+var bold: bool = false
+var from_save: String = ""
+var fear: bool = false
 
 var _stuck: String = ""
 var _tried: Dictionary = {}
@@ -40,7 +45,9 @@ func _initialize() -> void:
 			"reload": reload = value == 1
 			"days": max_day = value
 			"boost": boost = value
-			"story": story = value == 1
+			"path": fear = arg.ends_with("fear")
+			"load": from_save = arg.get_slice("=", 1)
+			"bold": bold = value == 1
 	_run.call_deferred()
 
 
@@ -110,7 +117,7 @@ func _restart() -> void:
 # ── 창 넘기기 ─────────────────────────────────────────
 
 func _clear_windows(scene: Node) -> void:
-	for i in 60:
+	for i in 240:
 		if not is_instance_valid(scene) or current_scene != scene:
 			return
 		if gs.guide_busy():
@@ -122,7 +129,7 @@ func _clear_windows(scene: Node) -> void:
 			if not _press_confirm(i % 7 != 6):
 				ConfirmBox.close_any()
 			await _frames(2)
-		elif not scene.has_method("_window_open") or not await _close_territory_window(scene):
+		elif not scene.has_method("window_open") or not await _close_territory_window(scene):
 			return
 	_stop("창이 안 닫힘")
 
@@ -137,31 +144,40 @@ func _press_confirm(yes: bool) -> bool:
 
 ## 영지에 떠 있는 창 하나를 답하고 넘김. 떠 있는 것이 없으면 false
 func _close_territory_window(scene: Node) -> bool:
-	if is_instance_valid(scene._cutscene):
-		scene._cutscene.skip()
-	elif is_instance_valid(scene._map_scene):
-		_answer_map_scene(scene._map_scene)
-	elif is_instance_valid(scene._talk):
-		if scene._talk is SebasDialog:
-			scene._talk._finish("")
-		elif not _press_first(scene._talk, ["건너뛰기"]) and scene._talk.has_method("skip"):
-			scene._talk.skip()
-	elif scene._report_box.visible:
-		var debt: Button = scene._report_box.find_child("LedgerDebt", true, false)
-		var go: Button = scene._ledger_ui._go if is_instance_valid(scene._ledger_ui._go) else null
+	if scene.cutscene is BaronPrepPanel:  # 10일 준비: 살 수 있으면 금고 (피) · 첫 동료의 부탁
+		for want: String in ["PrepGold_blood", "PrepGold_bribe"]:
+			var gold: Button = scene.cutscene.find_child(want, true, false) as Button
+			if gold != null and not gold.disabled:
+				gold.pressed.emit()
+				await _frames(2)
+				break
+		var bonds: Array[Button] = _buttons(scene.cutscene).filter(func(b: Button) -> bool: return String(b.name).begins_with("Prep_bond_"))
+		(bonds[0] if not bonds.is_empty() else scene.cutscene.find_child("PrepLater", true, false)).pressed.emit()
+	elif is_instance_valid(scene.cutscene):
+		scene.cutscene.skip()
+	elif is_instance_valid(scene.map_scene):
+		_answer_map_scene(scene.map_scene)
+	elif is_instance_valid(scene.talk):
+		if scene.talk is SebasDialog:
+			scene.talk._finish("")
+		elif not _press_first(scene.talk, ["건너뛰기"]) and scene.talk.has_method("skip"):
+			scene.talk.skip()
+	elif scene.report_box.visible:
+		var debt: Button = scene.report_box.find_child("LedgerDebt", true, false)
+		var go: Button = scene.ledger_ui._go if is_instance_valid(scene.ledger_ui._go) else null
 		if go != null and go.disabled and debt != null:
 			debt.pressed.emit()
-		elif not scene._ledger_ui.accept() and not _press_first(scene._report_panel, ["거절", "나가", "그만"]):
-			_press_first(scene._report_panel)
-	elif scene._portal_box.visible:
+		elif not scene.ledger_ui.accept() and not _press_first(scene.report_panel, ["거절", "나가", "그만"]):
+			_press_first(scene.report_panel)
+	elif scene.portal_box.visible:
 		var store: Logistics = gs.run.territory.logistics
 		if store.overflowing():
 			for row: Dictionary in store.overflow_rows():
 				store.discard(String(row.res), int(row.over))
-			scene._show_overflow()
+			scene.show_overflow()
 			await _frames(2)
-		_press_first(scene._portal_box, ["−", "버리기", "팔기"])
-	elif scene._windows_up():
+		_press_first(scene.portal_box, ["−", "버리기", "팔기"])
+	elif scene.windows_up():
 		var escape := InputEventAction.new()
 		escape.action = "ui_cancel"
 		escape.pressed = true
@@ -181,7 +197,8 @@ func _answer_map_scene(cut: MapCutscene) -> void:
 		cut.skip()
 		return
 	var list: Array[Button] = _buttons(cut._box)
-	if list.is_empty():
+	if list.is_empty():  # 물음이 찍히는 중 (답은 그 뒤에 나옴)
+		cut._advance_say()
 		return
 	var pick: Button = list[0]
 	for b: Button in list:
@@ -203,8 +220,6 @@ func _day() -> void:
 	if current_scene != scene or _stuck != "":
 		return
 	_manage(t)
-	if t.audit.days_left() in [0, 1] and t.audit.tax_due() > 0:
-		t.audit.pay_tax()
 	_ready_party(run)
 	if _said_day != t.day:
 		_said_day = t.day
@@ -214,32 +229,63 @@ func _day() -> void:
 	for i in 1500:
 		if not is_instance_valid(scene) or current_scene != scene or _stuck != "":
 			return
-		scene._speed = 40
-		if scene._leaving:
+		scene.day_speed = 40
+		if scene.leaving:
 			await _frames(4)
 			continue
-		if scene._window_open() or gs.guide_busy() or scene._windows_up():
+		if scene.window_open() or gs.guide_busy() or scene.windows_up():
 			await _clear_windows(scene)
 			continue
-		if scene._minute < 1070:  # 한 시간씩 (낮 사건은 그대로 뜸)
-			scene._minute = minf(scene._minute + 60, 1070)
+		if scene.minute < 1070:  # 한 시간씩 (낮 사건은 그대로 뜸)
+			scene.minute = minf(scene.minute + 60, 1070)
 			scene._run_hours()
 			_manage(t)
 		await _frames(4)
-		if is_instance_valid(scene) and current_scene == scene and not scene._leaving and scene.gate_lit():
-			scene._portal_go()
+		if is_instance_valid(scene) and current_scene == scene and not scene.leaving and scene.departure_shown():  # 감찰 · 식사 같은 18:00 순서가 다 끝난 뒤
+			PortalSide.portal_go(scene)
 			await _frames(4)
 	_stop("낮이 안 끝남 (%d일 %d분)" % [t.day, t.minute])
 
 
-## 면접 · 건설 · 자리 · 승급 · 서장 장비와 칙령
+var _dawn_day: int = -1
+var _night_fights: int = 0
+
+
+func _dawn_line(t: TerritoryLogic) -> void:
+	if _dawn_day == t.day:
+		return
+	_dawn_day = t.day
+	var run: RunState = gs.run
+	if _night_fights > 0 or t.day > 1:
+		print("      어젯밤 전투 %d · 경험 %d" % [_night_fights, run.night_exp])
+	_night_fights = 0
+	print("■ %d일 저울 %+d(%s) 의심 %d(%s) 피 %d 금 %d 음식 %d 인구 %d/%d 문잠금 %d 단계 %d | Lv %d 동료 %d | 서장 %s | 승급 %s | 믿음 %d 등급 %s | %s" % [t.day, t.rule_scale, t.secret.scale_name(), t.suspicion, t.secret.stage_name(), t.blood, t.gold, t.food, t.book.people.size(), t.housing(),
+		t.secret.shut_count(), t.stage, _lord_level(), run.hunter_list.size(), run.opening.current(false).get("id", "끝"), BuildingLevels.stage_up_block_reason(t), LieThread.trust(run), t.audit.result.get("grade", "-"), run.baron_front.baron_text()])
+
+
+## 안내를 따르는 사람처럼: 핑계 · 심부름 · 낮 사람 · 공부 · 면접 · 건설 · 자리 · 승급
 func _manage(t: TerritoryLogic) -> void:
-	for i in 40:
-		if t.gate.open_today().is_empty():
+	var run: RunState = gs.run
+	_dawn_line(t)
+	if LieThread.alibi_due(run):
+		LieThread.pick_alibi(run, "sick")
+	if not SebasErrand.open_row(run).is_empty():
+		SebasErrand.pick(run, "b" if bold else "a")
+	var who: Dictionary = LieThread.today(run)
+	if not who.is_empty():
+		print("      낮 사람 %s: %s" % [who.id, _meet(run, who).left(120)])
+	if t.audit.refugee_due(t.day):
+		for line: String in t.audit.take_refugees("away" if fear else "all"):
+			print("      " + line.left(90))
+	if t.audit.study_block(t.day) == "":
+		var page: String = t.audit.study_card()
+		t.audit.study(page, String(AuditLogic.STUDY[page].answer), t.day)
+	for i in 12:
+		var list: Array = t.gate.open_today()
+		if list.is_empty() or t.gate.waiting() == 0:
 			break
-		var a: Dictionary = t.gate.open_today()[0]
-		if int(a.get("fee", 0)) <= t.gold and (t.day <= 3 or t.residents < t.housing() + 2):
-			t.gate.accept(0, t.gate.default_home(a))
+		if int(list[0].get("fee", 0)) <= t.gold:
+			t.gate.accept(0, t.gate.default_home(list[0]))
 		else:
 			t.gate.reject(0)
 	t.gate.take_joined()
@@ -250,35 +296,63 @@ func _manage(t: TerritoryLogic) -> void:
 	_gather(t, "wood", "F")
 	if t.research.current == "":
 		for id: String in ResearchLogic.order():
-			if (id == "farming" or gs.run.opening.is_done("p_farm")) and t.research.start(t, id):
+			if (id == "farming" or run.opening.is_done("p_farm")) and t.research.start(t, id):
 				break
-	if t.housing() <= t.residents:
+	if t.housing() < t.book.people.size() + 2 and t.housing() > 2:
 		_build(t, "hovel")
 	for want: Array in BUILD_ORDER:
+		var data: BuildingData = TerritoryLogic.building_data(String(want[0]))
+		if data == null or not TerritoryLogic.buildable_list(t.stage).has(data) or not t.unlocks.is_open(String(want[0])) or (want[0] == "hovel" and int(want[1]) > 3 and t.housing() >= t.book.people.size() + 3):
+			continue
 		if t.buildings.filter(func(b: Dictionary) -> bool: return b.id == want[0] and String(b.get("ruin", "")) == "").size() < int(want[1]):
 			_build(t, String(want[0]))
-	while t.book.builders().size() < 2 and t.book.add_builder():
-		pass
-	var seats: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id != "carpenter")
-	seats.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _seat_rank(a.id) < _seat_rank(b.id))
-	for b: Dictionary in seats:
-		while t.book.free_seats(b) > 0 and t.book.seat_best(b):
-			pass
-	t.book.assign_jobs()
-	if t.stage_up_block_reason() == "":
-		t.stage_up()
-	var run: RunState = gs.run
 	_build(t, "portal")  # 새 이야기 (C-320): 포탈이 있어야 거점에서 출발
+	if t.book.builders().is_empty():
+		preload("res://tests/support/town_help.gd").add_builder(t)
+	for id: String in SEAT_ORDER:
+		for b: Dictionary in t.buildings:
+			if String(b.id) == id:
+				_fill_seat(t, b, 2 if id == "lumber_yard" else 1)
+	t.book.assign_jobs()
+	if BuildingLevels.stage_up_block_reason(t) == "":
+		print("  ★ 승급 %d일 %02d시" % [t.day, 6 + t.minute / 60])
+		BuildingLevels.stage_up(t)
 	for data: ExclusiveData in run.gear_rack.exclusive_list():  # 서장 「송곳니 목걸이」와 동료 전용 아이템 (C-264)
 		run.gear_rack.craft_exclusive(data)
-	if run.opening.active():
-		for g: Dictionary in run.gear_rack.gear:
-			if String(g.id) == "ashen_fang_tooth" and run.gear_rack.gear_wearer(int(g.uid)) == "":
-				run.gear_rack.equip("lord", int(g.uid))
-		if run.spoils.edicts.all(func(e: String) -> bool: return e == ""):
-			for entry: String in run.spoils.edict_set.drawer.duplicate():
-				if run.spoils.equip_edict(entry):
-					break
+	if run.spoils.edicts.all(func(e: String) -> bool: return e == ""):
+		for entry: String in run.spoils.edict_set.drawer.duplicate():
+			if run.spoils.equip_edict(entry):
+				break
+
+
+## 오늘 찾아온 사람에게 답함 (말은 늘 맞춤)
+func _meet(run: RunState, who: Dictionary) -> String:
+	match String(who.kind):
+		"talk":
+			return str(LieThread.answer_talk(run, who.id, LieThread.alibi(run)).get("line", ""))
+		"react":
+			return LieThread.answer_react(run, who.id, fear)
+	if String(who.id) == "jonas":
+		return LieThread.answer_visit(run, "truth" if String(run.field_flags.get("jonas", "")) == "drank" else "dream")
+	var late: String = String(who.id).trim_prefix("late:")
+	return LateDays.answer(run, late, String({"varg": "kept", "after": "drink", "door": "rest", "elin": "fine", "eyes": "scare", "mule": "quiet"}[late] if fear else {"varg": "back", "after": "stay", "door": "mine", "elin": "fine", "eyes": "cover", "mule": "quiet"}[late]))
+
+
+## 노는 사람이 없으면 덜 급한 칸에서 한 명을 옮겨 옴
+func _fill_seat(t: TerritoryLogic, b: Dictionary, need: int) -> void:
+	for i in 6:
+		if t.book.sent_to(int(b.uid)).size() >= need or t.book.free_seats(b) <= 0:
+			return
+		if t.book.seat_best(b):
+			continue
+		var moved: bool = false
+		for k in range(SEAT_ORDER.size() - 1, _seat_rank(String(b.id)), -1):
+			for o: Dictionary in t.buildings:
+				if not moved and String(o.id) == SEAT_ORDER[k] and not t.book.sent_to(int(o.uid)).is_empty():
+					t.book.unseat_last(int(o.uid))
+					moved = true
+		if not moved:
+			return
 
 
 func _seat_rank(id: String) -> int:
@@ -302,7 +376,7 @@ func _gather(t: TerritoryLogic, res: String, ground: String) -> void:
 			if left <= 0 or t.amount_of(res) >= 30:
 				return
 			if t.ground(c + at) == ground:
-				t.clear_cell_now(c + at)
+				ClearWork.clear_cell_now(t, c + at)
 				left -= 1
 
 
@@ -337,9 +411,9 @@ func _ready_party(run: RunState) -> void:
 	var deploy: String = "castle"
 	if f.has("base_open:e_t20"):
 		deploy = "e_t20"
-	elif f.has("base_open:e_t14") and f.has("clue:east:1"):
+	elif f.has("base_open:e_t14") and (boost == 0 or f.has("clue:east:1")):
 		deploy = "e_t14"
-	elif f.has("base_open:e_t7"):
+	elif f.has("base_open:e_t7") and boost > 0:
 		deploy = "e_t7"
 	run.set_deploy(deploy)
 	if boost > 0:
@@ -400,7 +474,7 @@ func _night() -> void:
 	if boost > 0 and not run.opening.active():
 		run.hp.clear()  # 가득
 		if night.site_role(night.site) == "base" and not night.flags.has("base_open:" + night.site) and night.site != "e_t20":
-			night._open_base(night.site)  # 마을 일은 건너뜀
+			night.open_base(night.site)  # 마을 일은 건너뜀
 	if await _act_here(scene, night):
 		return
 	var to: String = _next_goal(night)
@@ -412,6 +486,7 @@ func _night() -> void:
 		scene._after_action()
 		await _frames(3)
 		return
+	print("      %d일 밤 귀환: %s에서 · 다음 목표 「%s」 · 남은 %d분 · HP %d%% · 옆길 %s" % [night.day, night.site, to, night.night_length - night.minutes, roundi(run.lord_hp_ratio() * 100.0), night.pins_maker.lanes().keys()])
 	if night.go_home() == "" and not night.returned:
 		_stop("귀환이 안 됨 (%d일, %s)" % [night.day, night.site])
 		return
@@ -421,12 +496,25 @@ func _night() -> void:
 
 ## 지금 자리에서 할 수 있는 일 하나 (자리마다 두 번까지). 했으면 true
 func _act_here(scene: Node, night: NightMapLogic) -> bool:
+	if boost == 0 and String(night.pin_here().get("kind", "")) == "traveler":  # 나그네: 대담하면 마시고, 조심하면 보내 줌
+		if _tried.has("t%d:%s" % [night.day, night.site]):
+			return false
+		_tried["t%d:%s" % [night.day, night.site]] = 1
+		var ways: Array = night.site_work.pin_options()
+		var way: Dictionary = ways[0] if bold else ways[2] if ways.size() > 2 else ways[-1]
+		print("      %d일 밤 나그네: %s" % [night.day, way.get("label", way.id)])
+		scene._act(String(way.id))
+		await _frames(4)
+		return true
 	var in_finale: bool = night.finale_fighting()
+	if boost == 0 and night.flags.has("gate:east") and night.site_role(night.site) == "base":  # 결전 길: 마을 일로 힘 빼지 않음
+		_tried["%d:%s" % [night.day, night.site]] = 1
+		return false
 	var hurt: bool = gs.run.lord_hp_ratio() < 0.35
 	for option: Dictionary in night.site_work.pin_options():
 		var id: String = String(option.id)
 		var key: String = "%d:%s:%s" % [night.day, night.site, id]
-		if not bool(option.enabled) or SKIP_OPTIONS.has(id) or (id == "finale" and _lord_level() < 10):
+		if not bool(option.enabled) or SKIP_OPTIONS.has(id) or (id == "finale" and boost > 0 and _lord_level() < 10):
 			continue
 		if not in_finale and (int(_tried.get(key, 0)) >= 2 or (id == "fight" and (hurt or int(night.pin_here().get("index", 0)) > 0))):
 			continue
@@ -453,6 +541,16 @@ func _next_goal(night: NightMapLogic) -> String:
 		return ""
 	if gs.run.lord_hp_ratio() < 0.35:
 		return ""
+	if boost == 0:  # 사람처럼: 지도가 가리키는 목표 → 옆길 → 가까운 싸움
+		var star: String = String(current_scene.goal_site())
+		for at: String in [star] + night.pins_maker.lanes().keys():
+			if at == "" or at == "castle" or at == night.site or _tried.has("%d:%s" % [night.day, at]):
+				continue
+			var step: String = _step_to(night, at)
+			if step != "" and night.move_block_reason(step) == "":
+				return at
+			_tried["%d:%s" % [night.day, at]] = 1
+		return _nearest_hunt(night)
 	var lv: int = _lord_level()
 	var goals: Array[Array] = []
 	if night.gate_cleared("east"):
@@ -530,10 +628,11 @@ func _battle() -> void:
 		_stop("전투 결과 창이 안 뜸")
 		return
 	var kind: String = scene.encounter.dark_kind
+	_night_fights += 1
 	var counts: Dictionary = _fights.get_or_add(kind, {})
 	counts[title.text] = int(counts.get(title.text, 0)) + 1
-	if kind != "night":
-		print("  전투 (%s) %s → %s" % [kind, scene.encounter.title, title.text])
+	if kind != "night" or gs.run.lord_hp_ratio() < 0.05 or title.text.contains("쓰러졌다"):
+		print("  전투 (%s) %s → %s · 영주 HP %d%%" % [kind, scene.encounter.title, title.text, roundi(gs.run.lord_hp_ratio() * 100.0)])
 	ok.pressed.emit()
 	await _frames(6)
 
@@ -579,10 +678,11 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	DepartureFx.skip_all = true
 	OpeningCutscene.skip_next = true
-	if story:
-		gs.start_new_run()
-	else:
-		gs.start_new_run()
+	gs.start_new_run()
+	if from_save != "":  # 이어서: 다른 판의 저장에서 시작
+		DirAccess.copy_absolute(from_save, ProjectSettings.globalize_path(gs.save_path))
+		if not gs.load_run():
+			_stop("저장을 못 엶: " + from_save)
 	gs.run.rng.seed = seed_value
 	gs.run.territory.rng.seed = seed_value
 	gs.run.territory.guide_on = false

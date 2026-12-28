@@ -52,35 +52,35 @@ func _frames(n: int = 3) -> void:
 
 ## 그 자리의 툴팁 글. 화면 없이 돌리면 엔진의 마우스 자리가 늘 (0, 0)이라, _update_tip이 쓰는 두 함수를 그 자리로 바로 부름
 func _tip_at(pos: Vector2) -> String:
-	var who: String = s._grid.person_pick(pos - s._grid.global_position)
+	var who: String = s.grid_view.person_pick(pos - s.grid_view.global_position)
 	return "" if who == "" else s._person_tip(who)
 
 
 ## 창을 닫고 그 사람이 화면 가운데 오게
 func _look_at(key: String) -> bool:
-	s._close_selection()
-	s._hud.close_popup()
+	s.close_selection()
+	s.hud.close_popup()
 	await _frames()
-	if not s._people._bodies.has(key):
+	if not s.people._bodies.has(key):
 		return false
-	var grid: Control = s._grid
-	grid.focus_cell((s._people._bodies[key].box as Rect2).get_center() / grid.zoom_px - grid.origin / grid.zoom_px)
+	var grid: Control = s.grid_view
+	grid.focus_cell((s.people._bodies[key].box as Rect2).get_center() / grid.zoom_px - grid.origin / grid.zoom_px)
 	await _frames()
 	return true
 
 
 func _at(key: String, foot: bool = false) -> Vector2:
-	var b: Dictionary = s._people._bodies[key]
-	return s._grid.global_position + (Vector2((b.box as Rect2).get_center().x, float(b.y) - 1.0) if foot else (b.box as Rect2).get_center())
+	var b: Dictionary = s.people._bodies[key]
+	return s.grid_view.global_position + (Vector2((b.box as Rect2).get_center().x, float(b.y) - 1.0) if foot else (b.box as Rect2).get_center())
 
 
 ## 몸 (발)에서 앞에 선 다른 사람이 안 가린 점. 다 가렸으면 가운데
 func _clear_point(key: String, foot: bool) -> Vector2:
-	var box: Rect2 = s._people._bodies[key].box
+	var box: Rect2 = s.people._bodies[key].box
 	var base: Vector2 = _at(key, foot)
 	for dx: float in [0.0, -0.2, 0.2, -0.4, 0.4]:
 		var pos: Vector2 = base + Vector2(box.size.x * dx, 0)
-		if s._grid.person_pick(pos - s._grid.global_position) == key:
+		if s.grid_view.person_pick(pos - s.grid_view.global_position) == key:
 			return pos
 	return base
 
@@ -93,21 +93,21 @@ func _click_person(key: String, want: String, label: String) -> void:
 			return
 		var pos: Vector2 = _clear_point(key, foot)
 		for i in 240:  # 동료 · 관리인은 걸어 다님 (C-290): 앞사람에게 다 가렸으면 비켜날 때까지 기다림
-			if s._grid.person_pick(pos - s._grid.global_position) == key:
+			if s.grid_view.person_pick(pos - s.grid_view.global_position) == key:
 				break
-			s._speed = 1
+			s.day_speed = 1
 			await _look_at(key)
-			s._speed = 0
+			s.day_speed = 0
 			await _look_at(key)
 			pos = _clear_point(key, foot)
-		var who: String = s._grid.person_pick(pos - s._grid.global_position)
+		var who: String = s.grid_view.person_pick(pos - s.grid_view.global_position)
 		await _click(pos)
-		_check(who == key and s._side_view == want and s._selected_uid == 0 and s._select_panel.visible, "%s %s → 상태창 (%s · 눌린 사람 %s)" % [label, "발" if foot else "몸", s._side_view, who])
+		_check(who == key and s.side_view == want and s.selected_uid == 0 and s.select_panel.visible, "%s %s → 상태창 (%s · 눌린 사람 %s)" % [label, "발" if foot else "몸", s.side_view, who])
 
 
 ## 사람도 앞 건물도 없는, 그 건물 칸의 한 점
 func _bare_spot(b: Dictionary) -> Vector2:
-	var grid: Control = s._grid
+	var grid: Control = s.grid_view
 	var area := Rect2i(b.pos, TerritoryLogic.building_data(b.id).size)
 	for y in area.size.y:
 		for x in area.size.x:
@@ -118,7 +118,7 @@ func _bare_spot(b: Dictionary) -> Vector2:
 
 
 func _workers(b_id: String) -> Array:
-	return s._people._bodies.keys().filter(func(k: String) -> bool:
+	return s.people._bodies.keys().filter(func(k: String) -> bool:
 		var agent: Dictionary = t.logistics.agents.get(k, {})
 		return k.begins_with("p:") and not agent.is_empty() and String(t.logistics.action(agent).get("b", "")) == b_id and WorkMotion.at_building(t.logistics.action(agent)))
 
@@ -129,7 +129,7 @@ func _stand(key: String, at: Vector2) -> void:
 	agent.cell = Vector2i(at.floor())
 	agent.path = [agent.cell]  # 걷는 중으로 두면 서 있는 사람끼리 벌리기 (_spread)를 안 탐
 	agent.task = {}
-	s._people._moves.erase(key)
+	s.people._moves.erase(key)
 	await _frames()
 
 
@@ -138,12 +138,12 @@ func _sign_first(who: String, label: String, r: Rect2i) -> void:
 	_check(r.size != Vector2i.ZERO, label + " 있음")
 	await _stand(who, Vector2(r.position) + Vector2(r.size) / 2.0)
 	await _look_at(who)
-	var body_box: Rect2 = s._people._bodies[who].box
-	var spot_box := Rect2(s._grid.cell_to_screen(Vector2(r.position)), Vector2(r.size) * s._grid.zoom_px)
+	var body_box: Rect2 = s.people._bodies[who].box
+	var spot_box := Rect2(s.grid_view.cell_to_screen(Vector2(r.position)), Vector2(r.size) * s.grid_view.zoom_px)
 	var at: Vector2 = body_box.intersection(spot_box).get_center()
 	_check(body_box.intersects(spot_box), "%s 앞에 사람이 겹쳐 섬" % label)
-	await _click(s._grid.global_position + at)
-	_check(s._grid.person_pick(at) == "" and not s._side_view.begins_with("resident:"), "%s 칸은 사람보다 먼저" % label)
+	await _click(s.grid_view.global_position + at)
+	_check(s.grid_view.person_pick(at) == "" and not s.side_view.begins_with("resident:"), "%s 칸은 사람보다 먼저" % label)
 	await _key(KEY_ESCAPE)
 	ConfirmBox.close_any()
 	await _frames()
@@ -167,16 +167,16 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(10)
 	s = current_scene
-	s._report_box.visible = false
-	s._hud.close_popup()
-	s._speed = 3
+	s.report_box.visible = false
+	s.hud.close_popup()
+	s.day_speed = 3
 	for i in 60:
 		await create_timer(0.5).timeout
-		s._report_box.visible = false
-		if s._day_done or ["lumber_yard", "canteen", "fishing_hut"].all(func(id: String) -> bool: return not _workers(id).is_empty()) and t.logistics.agents.has("h:" + hunter) \
+		s.report_box.visible = false
+		if s.day_done or ["lumber_yard", "canteen", "fishing_hut"].all(func(id: String) -> bool: return not _workers(id).is_empty()) and t.logistics.agents.has("h:" + hunter) \
 				and (t.logistics.agents["h:" + hunter].path as Array).is_empty():
 			break
-	s._speed = 0
+	s.day_speed = 0
 	await _frames()
 
 	print("[일하는 영지민]")
@@ -192,59 +192,59 @@ func _run() -> void:
 		await _look_at(key)
 		var roof: Vector2 = _bare_spot(b)
 		await _click(roof)
-		_check(roof.x >= 0.0 and s._side_view == "" and s._selected_uid == int(b.uid), "%s에서 사람 없는 곳 → 건물 창" % name)
+		_check(roof.x >= 0.0 and s.side_view == "" and s.selected_uid == int(b.uid), "%s에서 사람 없는 곳 → 건물 창" % name)
 
 	print("[관리인 · 동료]")
-	var sup: String = t.companions.keys().filter(func(id: String) -> bool: return not t.assigned_building(id).is_empty())[0]
+	var sup: String = t.companions.keys().filter(func(id: String) -> bool: return not Foremen.assigned_building(t, id).is_empty())[0]
 	for resting in [false, true]:
 		if resting:
-			t.unassign(sup)
-			s._refresh()
+			Foremen.unassign(t, sup)
+			s.refresh()
 			await _frames()
 		await _click_person("c:" + sup, "sup:" + sup, "쉬는 관리인" if resting else "감독 중인 관리인")
-		_check(s._people._selected_key == "c:" + sup and (s._side.find_child("SupBuilding", true, false) as Button).disabled == resting, "관리인 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
-		s._close_selection()
+		_check(s.people._selected_key == "c:" + sup and (s.side_box.find_child("SupBuilding", true, false) as Button).disabled == resting, "관리인 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
+		s.close_selection()
 		await _frames()
 		var tip: String = _tip_at(_at("c:" + sup))
 		_check(tip.contains("(관리인)") and tip.contains("쉬는 중" if resting else "감독:") and not tip.contains("구울"), "관리인 툴팁 (%s)" % tip.replace("\n", " / "))
 	await _look_at("c:" + sup)
 	await _click(_at("c:" + sup))
-	(s._side.find_child("SupBack", true, false) as Button).pressed.emit()
+	(s.side_box.find_child("SupBack", true, false) as Button).pressed.emit()
 	await _frames()
-	_check(s._manager.visible and s._manager.tab == "sup", "「◂ 목록으로」 → 큰 창 관리인 탭")
+	_check(s.manager.visible and s.manager.tab == "sup", "「◂ 목록으로」 → 큰 창 관리인 탭")
 	_check(duty_why == "" and run.duty_of(hunter) == "lodge", "동료가 사냥막 일을 함 (%s)" % duty_why)
 	await _click_person("h:" + hunter, "hunter:" + hunter, "사냥막 앞 동료")
 
 	print("[확대 · 툴팁]")
 	var worker: String = _workers("canteen")[0]
 	for zoom: float in [16.0, 64.0]:
-		s._grid.set_zoom(zoom, s._grid.size / 2.0)
+		s.grid_view.set_zoom(zoom, s.grid_view.size / 2.0)
 		await _click_person(worker, "resident:" + worker.substr(2), "확대 %d: 식당 일꾼" % int(zoom))
-	s._grid.set_zoom(32.0, s._grid.size / 2.0)
+	s.grid_view.set_zoom(32.0, s.grid_view.size / 2.0)
 	await _look_at(worker)
 	_check(_tip_at(_at(worker)).begins_with(String(t.book.by_id(int(worker.substr(2))).name)), "툴팁 = 눌리는 사람")
 
 	print("[건물이 먼저인 곳]")
 	var canteen: Dictionary = t.by_uid(int(t.logistics.action(t.logistics.agents[worker]).uid))
 	var stroller: String = ""
-	for k: String in s._people._bodies:
+	for k: String in s.people._bodies:
 		if k.begins_with("p:") and String(t.logistics.agents.get(k, {}).get("task", {}).get("type", "")) == "stroll":
 			stroller = k
 	var hidden: bool = false
 	for b: Dictionary in t.buildings:  # 지붕 뒤에 몸이 가려지는 자리를 찾음
 		await _stand(stroller, Vector2(b.pos) + Vector2(1, -1))
-		if s._people._bodies.has(stroller) and s._people._bodies[stroller].behind:
+		if s.people._bodies.has(stroller) and s.people._bodies[stroller].behind:
 			await _look_at(stroller)
 			var at: Vector2 = Vector2.ZERO
 			for dy in range(-24, 25, 4):  # 지붕 그림이 덮은 몸의 한 점
 				var pos: Vector2 = _at(stroller) + Vector2(0, dy)
-				if (s._people._bodies[stroller].box as Rect2).has_point(pos - s._grid.global_position) and s._grid.sprite_cell(pos - s._grid.global_position).x >= 0 and s._grid.person_pick(pos - s._grid.global_position) == "":
+				if (s.people._bodies[stroller].box as Rect2).has_point(pos - s.grid_view.global_position) and s.grid_view.sprite_cell(pos - s.grid_view.global_position).x >= 0 and s.grid_view.person_pick(pos - s.grid_view.global_position) == "":
 					at = pos
 			if at == Vector2.ZERO:
 				continue
 			await _click(at)
 			hidden = true
-			_check(s._side_view == "" and (s._selected_uid != 0 or s._selected_ruin != ""), "%s 지붕 뒤에 가려진 사람 → 건물 · 잔해 창 (%s · %d · %s)" % [TerritoryLogic.building_data(b.id).display_name, s._side_view, s._selected_uid, s._selected_ruin])
+			_check(s.side_view == "" and (s.selected_uid != 0 or s.selected_ruin != ""), "%s 지붕 뒤에 가려진 사람 → 건물 · 잔해 창 (%s · %d · %s)" % [TerritoryLogic.building_data(b.id).display_name, s.side_view, s.selected_uid, s.selected_ruin])
 			break
 	_check(hidden, "가려진 사람을 시험함")
 	await _sign_first(stroller, "갈림길", t.map.portal_rect())
@@ -254,13 +254,13 @@ func _run() -> void:
 	# 일꾼 몸이 그 건물 칸 위에 걸친 점
 	await _look_at(worker)
 	var on_house := Vector2.ZERO
-	var body: Rect2 = s._people._bodies[worker].box
+	var body: Rect2 = s.people._bodies[worker].box
 	for y in range(0, int(body.size.y), 2):
 		var pt: Vector2 = Vector2(body.get_center().x, body.position.y + y)
-		if int(t.building_at(s._grid.screen_to_cell(pt)).get("uid", 0)) == int(canteen.uid) and s._grid.person_pick(pt) == worker:
-			on_house = s._grid.global_position + pt
+		if int(t.building_at(s.grid_view.screen_to_cell(pt)).get("uid", 0)) == int(canteen.uid) and s.grid_view.person_pick(pt) == worker:
+			on_house = s.grid_view.global_position + pt
 	_check(on_house != Vector2.ZERO, "일꾼 몸이 식당 칸에 걸침")
-	var guide: TerritoryGuide = s._guide
+	var guide: TerritoryGuide = s.guide_flow
 	t.guide_on = true
 	guide.step = {"id": "test"}
 	guide.target = Rect2(on_house - Vector2(40, 40), Vector2(80, 80))
@@ -270,23 +270,23 @@ func _run() -> void:
 	guide.target = Rect2()
 	_press(on_house, false)
 	await _frames()
-	_check(s._side_view == "" and s._selected_uid == int(canteen.uid), "꼭 따라가기 고리 안 → 건물 창")
+	_check(s.side_view == "" and s.selected_uid == int(canteen.uid), "꼭 따라가기 고리 안 → 건물 창")
 	await _look_at(worker)
 	var first: FirstGuide = gs.first_guide
 	first._ring = func() -> Rect2: return Rect2(on_house - Vector2(40, 40), Vector2(80, 80))
 	first._ring_scene = s
 	first._ring_left = 15.0
 	await _click(on_house)
-	_check(not first.ringing() and s._side_view == "" and s._selected_uid == int(canteen.uid), "처음 안내 고리 안 → 건물 창")
+	_check(not first.ringing() and s.side_view == "" and s.selected_uid == int(canteen.uid), "처음 안내 고리 안 → 건물 창")
 	await _look_at(worker)
 	await _click(on_house)
-	_check(s._side_view == "resident:" + worker.substr(2), "고리가 없으면 같은 점 → 그 사람")
+	_check(s.side_view == "resident:" + worker.substr(2), "고리가 없으면 같은 점 → 그 사람")
 	await _look_at(worker)
-	s._set_mode(s.Mode.DEMOLISH)
+	s.set_mode(s.Mode.DEMOLISH)
 	await _click(on_house)
-	_check(s._side_view == "" and ConfirmBox.is_open(), "철거 도구로 일꾼 → 건물 철거 확인 창")
+	_check(s.side_view == "" and ConfirmBox.is_open(), "철거 도구로 일꾼 → 건물 철거 확인 창")
 	ConfirmBox.close_any()
-	s._set_mode(s.Mode.SELECT)
+	s.set_mode(s.Mode.SELECT)
 	await _sign_first(stroller, "면접 종", t.map.bell_rect())  # 면접 창이 화면을 멈추므로 맨 끝
 
 	gs.delete_save()

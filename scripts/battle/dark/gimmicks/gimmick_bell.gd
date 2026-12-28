@@ -44,7 +44,7 @@ func act(unit: DarkUnit, dt: float) -> bool:
 	if unit != boss or not walking:
 		return false
 	if unit.pos.distance_to(bell) > rules.bell_reach:
-		logic._move_to(unit, bell, dt, rules.bell_walk)
+		logic.move_to_now(unit, bell, dt, rules.bell_walk)
 		return true
 	_ringing += dt
 	if _ringing >= rules.bell_ring:

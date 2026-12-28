@@ -27,7 +27,17 @@ extends Resource
 @export var oath_fury: int = 40
 @export var oath_fury_seconds: float = 6.0
 
+## 거듭 드러나면: 한 번마다 받는 피해 +비율 · 상한 배율
+@export var lit_again: float = 0.35
+@export var lit_again_most: float = 2.4
+
+## 영주 AI 「조심스러운 손」이 어둠 속에 적이 없을 때 참는 초
+@export var ai_dare_after: float = 7.0
+
 @export_group("노림 (DarkMenace)")
+## 불빛 속 손이 노림을 늦추는 초 (한 번) · 영주가 드러난 동안 다음 노림이 다가오는 빠르기
+@export var menace_lit_delay: float = 1.0
+@export var menace_exposed_rate: float = 2.5
 ## 망령이 지닌 피를 빼앗는 양 (이보다 적게 지녔으면 안 노림) · 사제의 찬송이 낫게 하는 적 최대 HP 비율
 @export var drain_blood: int = 3
 ## 피를 써서 헛손질하게 하면 망령의 형체가 드러나는 초 (어둠 속에서도 낚아챌 수 있음)
@@ -183,7 +193,7 @@ extends Resource
 @export var early_power: Dictionary = {}
 ## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
 ## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
-@export var night_ease: Array = [[3, 0.8, 0.9], [4, 0.95, 1.8], [5, 0.95, 1.6], [6, 1.0, 1.15], [7, 1.0, 1.55], [99, 1.0, 1.45]]
+@export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.4], [4, 1.0, 2.7], [5, 1.0, 2.3], [6, 1.0, 1.35], [7, 1.0, 1.7], [99, 1.0, 1.55]]
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
 @export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
@@ -201,6 +211,13 @@ extends Resource
 @export var door_limit: int = 3
 ## 웨이브 사이에 동료가 돌아와 서는 줄 (무대 폭의 비율)
 @export var guard_line: float = 0.6
+## 석궁 망대: 웨이브가 들어올 때 적이 꿰여 서는 초 · 빗물통: 문을 두드리는 적이 굳는 초 (웨이브마다 통 수만큼)
+@export var crossbow_pin: float = 3.0
+@export var barrel_soak: float = 6.0
+@export var barrel_reach: float = 230.0
+## 빗물통이 만든 진창: 문에서 무대 폭의 여기까지 · 걸음 배율
+@export var mud_x: float = 0.6
+@export var mud_slow: float = 0.4
 ## 문에 닿은 적이 문을 부수는 초 · 튼튼한 성문이 더해 주는 초
 @export var door_seconds: float = 12.0
 @export var door_seconds_gate: float = 4.0
@@ -371,6 +388,10 @@ extends Resource
 @export_group("목격자 (2-6)")
 ## 굳음 초 → 걸음 배율로 달아남 · 달아나는 중 받는 피해 × · 빠져나가면 의심 + (한 전투 최대)
 @export var witness_freeze: float = 0.7
+## 칙령 칭호 (EdictSet.BONUS): 피 3장 어둠 속에서 쓰러뜨린 뒤 손 재사용 (초) · 그림자 3장 본 사람이 더 굳는 초 · 군림 3장 약화된 적 낚아채기 피해 +
+@export var edict_blood3_snatch_cd: float = 0.3
+@export var edict_shadow3_freeze: float = 1.5
+@export var edict_dominion3_snatch: float = 0.15
 @export var flee_speed_mult: float = 0.8
 @export var flee_damage_mult: float = 1.5
 @export var witness_suspicion: int = 4

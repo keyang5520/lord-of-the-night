@@ -13,7 +13,7 @@ var see_through: bool = false:
 	set(value):
 		see_through = value
 		if has_node("Dim"):
-			get_node("Dim").visible = not value
+			(get_node("Dim") as CanvasItem).visible = not value
 var _corner: Button
 
 const TYPE_SPEED: float = 40.0  # 초당 글자
@@ -97,21 +97,12 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(MoonTheme.PARCH, 0.95)
-	style.border_color = MoonTheme.SILVER
-	style.set_border_width_all(2)
-	style.content_margin_left = 22
-	style.content_margin_right = 22
-	style.content_margin_top = 12
-	style.content_margin_bottom = 10
-	_style = style
 	_bright = CozyTheme.above_ground()
 	if _bright:
 		panel.theme = CozyTheme.theme()
-		_style = CozyTheme.window(22.0)
-		_style.content_margin_top = 12
-		_style.content_margin_bottom = 10
+	_style = CozyTheme.window(22.0) if _bright else MoonTheme.talk(22.0)
+	_style.content_margin_top = 12
+	_style.content_margin_bottom = 10
 	panel.add_theme_stylebox_override("panel", _style)
 	band.add_child(panel)
 	var col := VBoxContainer.new()
@@ -121,8 +112,8 @@ func _ready() -> void:
 	_who.name = "SebasName"
 	var who: Label = _who
 	who.text = "세바스"
-	who.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else MoonTheme.BLOOD_HI)
-	who.add_theme_font_size_override("font_size", 15)
+	who.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else GameTheme.GOLD)
+	GameTheme.title(who, 20)
 	var head := HBoxContainer.new()
 	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(head)
@@ -249,11 +240,11 @@ func _finish(name: String) -> void:
 func _input(event: InputEvent) -> void:
 	if _done or not is_visible_in_tree():
 		return
-	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point(event.position):
+	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point((event as InputEventMouse).position):
 		return  # 고를 버튼 위 (누름 · 뗌 · 움직임)는 버튼이 받음
-	if event is InputEventMouse and _corner != null and _corner.get_global_rect().has_point(event.position):
+	if event is InputEventMouse and _corner != null and _corner.get_global_rect().has_point((event as InputEventMouse).position):
 		return  # 「안내 그만 보기」도 버튼이 받음
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		advance()
 	elif event.is_action_pressed("ui_accept"):
 		advance()

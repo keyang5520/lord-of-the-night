@@ -11,13 +11,13 @@ const NIGHT: Color = Color(0.1, 0.12, 0.35, 0.38)
 const WALK_CELLS: int = 9
 const NAMES: Dictionary = {"오토": "otto", "루카": "luka", "세바스": "sebas", "미라벨": "mirabel"}
 
-var _scene: Node
+var _scene: TerritoryScene
 var _t: TerritoryLogic
 ## 영주 집 문 앞에서 밖으로 가는 길 (영주 집 가운데에서 떨어진 칸, 문 앞이 처음)
 var _road: Array = []
 
 
-func _init(scene: Node, territory: TerritoryLogic) -> void:
+func _init(scene: TerritoryScene, territory: TerritoryLogic) -> void:
 	_scene = scene
 	_t = territory
 	_road = _find_road()
@@ -54,6 +54,11 @@ func _say(who: String, text: String, face: String = "") -> Dictionary:
 	return {"do": "say", "who": who, "portrait": face, "text": text}
 
 
+## 「7년 뒤」의 조각 (LieThread.ROAD) → 대사 단계
+func road(key: String) -> Array:
+	return (LieThread.ROAD[key] as Array).map(func(l: Array) -> Dictionary: return _say(String(l[0]), String(l[1]), String(l[2])))
+
+
 ## 「이름: 「말」」 줄 → 그 사람 대사 (이름이 없으면 해설)
 func _line(line: String) -> Dictionary:
 	for n: String in NAMES:
@@ -65,7 +70,7 @@ func _line(line: String) -> Dictionary:
 ## 문 앞 자리 중 건물에 안 겹치는 첫 곳 (다 막혔으면 첫 곳)
 func _spot(offs: Array) -> Vector2:
 	for off: Vector2 in offs:
-		var cell := Vector2i((_road[0] + off + _t.castle_center()).floor())
+		var cell := Vector2i(((_road[0] as Vector2) + off + _t.castle_center()).floor())
 		if _t.logistics.lord_walkable(cell):
 			return _road[0] + off
 	return _road[0] + offs[0]
@@ -113,7 +118,7 @@ func arrive() -> CutsceneData:
 			return {"name": "Identity_" + o, "text": o, "on": func() -> Array: return audit.answer_identity(o).map(_line)})})
 	steps.append(_say("", "오토가 장부를 넘깁니다."))
 	steps.append({"do": "panel", "build": _ledger_panel.bind(res)})
-	if GameState.run != null and GameState.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
+	if GameStore.now.run != null and GameStore.now.run.recruited.has(NightMapLogic.VOLK):  # 볼크 (C-132): 점수 영향 없음, 한 줄만
 		steps.append(_say("otto", "대장장이는 어디 갔소? 징집 명부엔 있던데."))
 		steps.append(_say("", "세바스가 장부 한 장을 조용히 넘깁니다."))
 	steps.append(_say("otto", "좋소. 이제 마을을 봅시다. 구석까지 전부."))
@@ -151,7 +156,7 @@ func _question(i: int) -> Array:
 	var list: Array[Dictionary] = _t.audit.questions()
 	var q: Dictionary = list[i]
 	return [_say("sebas", "아가씨… 아니, 주인님, 와인을 더 드릴까요?"), _say("otto", "…아가씨?"), _say("sebas", "집안 호칭입니다. 오래된 집안이라서요.", "sigh"),  # 세바스의 말실수 (C-060 2장)
-		{"do": "choice", "who": "otto", "text": "(질문 %d/%d) %s" % [i + 1, list.size(), String(q.q)],
+		{"do": "choice", "who": "otto", "text": String(q.q), "ask": i + 1,
 			"options": [{"name": "Answer", "text": String(q.answer) + ("" if q.ok else "  ✖"), "on": _question.bind(i + 1)}]}]
 
 
@@ -245,7 +250,7 @@ func _village_panel(box: VBoxContainer, done: Callable, res: Dictionary) -> void
 	_row(box, "기본", str(_t.rules.audit_walk_base), CozyTheme.INK2)
 	for side: String in ["plus", "minus"]:
 		for key: String in res.walk[side]:
-			var seen: int = int(res.get("seen", {}).get(side, {}).get(key, 0))
+			var seen: int = int(((res.get("seen", {}) as Dictionary).get(side, {}) as Dictionary).get(key, 0))
 			_row(box, key + (" %d" % seen if seen > 0 else ""), ("+%d" if side == "plus" else "−%d") % (step * int(res.walk[side][key]) * (clean if side == "plus" else 1)),
 				CozyTheme.GOOD if side == "plus" else CozyTheme.BAD)
 	_next(box, done)
@@ -313,4 +318,4 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 
 func _log(line: String) -> void:
 	if line != "":
-		_scene._log(line)
+		_scene.add_event(line)

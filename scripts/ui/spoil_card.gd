@@ -18,16 +18,13 @@ const KINDS: Dictionary = {
 }
 ## 칙령마다 하는 일이 보이는 그림 (assets/pixel/icons). 없으면 두루마리
 const EDICT_ICONS: Dictionary = {
-	"accomplice_village": "suspicion", "apprenticeship": "craft", "artisan_pride": "special", 
-	"benevolent_lord": "black_rose", "blood_cycle": "blood", "blood_feast": "bloodlust_draught", 
+	"accomplice_village": "house", "benevolent_lord": "black_rose", "blood_cycle": "blood", "blood_feast": "bloodlust_draught",
 	"blood_oath": "companion", "blood_pact": "thick_blood", "bonfire_festival": "ember_core", "busy_hands": "craft",
-	"cold_gaze": "suspicion", "dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold",
-	"guild_charter": "servants", "hungry_night": "food", "hunt_journal": "orders", "iron_curfew": "demolish",
-	"late_return": "fatigue", "legion_of_dread": "fear", "lord_of_thirst": "blood", "mirror_edict": "edict",
-	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "royal_medal",
-	"outside_dawn": "fatigue", "plant_banner": "royal_medal", "quiet_hand": "smoke_bomb", "sebas_wit": "menu",
-	"shadow_lord": "fatigue", "sharp_fangs": "wolf_fang", "stone_roads": "stone",
-	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "wide_storage": "material",
+	"dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold", "guild_charter": "servants", "hungry_night": "food",
+	"iron_curfew": "demolish", "kneel": "royal_medal", "legion_of_dread": "dispatch", "lord_of_thirst": "blood", "mirror_edict": "silver_shard",
+	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "support", "outside_dawn": "fatigue",
+	"practiced_cough": "herb", "quiet_hand": "select", "rumor_master": "suspicion", "shadow_lord": "fatigue", "sharp_fangs": "wolf_fang",
+	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "willing_tribute": "gold_ring", "wind_excuse": "smoke_bomb",
 }
 const KIND_ICONS: Dictionary = {"decree": "orders", "refine": "whetstone", "blueprint": "old_map_piece", "trinket": "accessory", "visitor": "companion", "skill": "special"}
 const TRINKET_ICONS: Dictionary = {"ashen_fang_tooth": "wolf_fang", "wolf_tooth": "wolf_fang", "fang_necklace": "wolf_fang", "gold_tooth": "gold_tooth_shard",
@@ -88,7 +85,7 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 	var kind_label: Label = _label(top, String(face.get("band", kind[0])), 13, tint)
 	kind_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for mark: String in face.get("marks", []):  # 칙령을 끼우는 쪽: 칼 = 전투 · 집 = 영지 (C-297)
-		top.add_child(EdictPanel._mark(mark))
+		top.add_child(EdictPanel.side_mark(mark))
 	if grade_name != "":
 		_label(top, grade_name, 13, grade_color).name = "GradeBadge"
 
@@ -123,7 +120,7 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 	body.text = "[center]%s[/center]" % mark_numbers(wrap_words(String(face.body), body.get_theme_font("normal_font"), body_size))
 	box.add_child(body)
 	if String(face.get("foot", "")) != "":
-		var foot: Label = _wrap(box, String(face.foot), 12, MoonTheme.INK3)
+		var foot: Label = _wrap(box, String(face.foot), 13, face.get("foot_color", MoonTheme.INK3))
 		foot.name = "CardFoot"
 	return card
 

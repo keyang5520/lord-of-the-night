@@ -27,7 +27,7 @@ const COLUMNS: Array = [
 	["go", "", 30.0, false],
 ]
 const GAP: int = 4
-## 줄 · 머리줄 높이: 칸 상자(_cell)는 글 길이와 상관없이 이 크기로 고정
+## 줄 · 머리줄 높이: 칸 상자(make_cell)는 글 길이와 상관없이 이 크기로 고정
 const ROW_H: float = 30.0
 const HEAD_H: float = 24.0
 ## 처음 누를 때 방향: true = 큰 값(또는 나쁜 쪽)이 위. 다시 누르면 반대
@@ -38,7 +38,7 @@ const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"
 ## 탭: [id, 글]
 const TABS: Array = [["residents", "영지민"], ["hunter", "동료"], ["sup", "관리인"]]
 
-var scene: Node
+var scene: TerritoryScene
 ## 보이는 탭 · 동료 · 관리인 탭 내용 {"hunter": CompanionTable, "sup": CompanionTable}
 var tab: String = "residents"
 var tables: Dictionary = {}
@@ -50,17 +50,17 @@ var pick: int = 0
 var checked: Dictionary = {}
 
 var _tabs: HBoxContainer
-var _chips: HBoxContainer
+var chips: HBoxContainer
 var _search_box: LineEdit
-var _filter_row: HBoxContainer
-var _head: HBoxContainer
-var _rows: VBoxContainer
+var filter_row: HBoxContainer
+var head_row: HBoxContainer
+var rows: VBoxContainer
 var _scroll: ScrollContainer
 var _multi: HBoxContainer
-var _detail: VBoxContainer
+var detail: VBoxContainer
 
 
-func _init(p_scene: Node) -> void:
+func _init(p_scene: TerritoryScene) -> void:
 	scene = p_scene
 	name = "ResidentManager"
 	visible = false
@@ -110,16 +110,16 @@ func _init(p_scene: Node) -> void:
 	close.focus_mode = Control.FOCUS_NONE
 	close.custom_minimum_size.x = 32
 	close.tooltip_text = "닫기 (Esc)"
-	close.pressed.connect(func() -> void: scene._close_selection())
+	close.pressed.connect(func() -> void: scene.close_selection())
 	title_row.add_child(close)
 	outer.add_child(title_row)
 	# 위 줄: 요약 칩 · 이름 찾기
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 10)
-	_chips = HBoxContainer.new()
-	_chips.add_theme_constant_override("separation", 6)
-	_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(_chips)
+	chips = HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 6)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(chips)
 	_search_box = LineEdit.new()
 	_search_box.name = "ResidentSearch"
 	_search_box.placeholder_text = "이름 찾기"
@@ -133,9 +133,9 @@ func _init(p_scene: Node) -> void:
 		refresh())
 	top.add_child(_search_box)
 	outer.add_child(top)
-	_filter_row = HBoxContainer.new()
-	_filter_row.add_theme_constant_override("separation", 4)
-	outer.add_child(_filter_row)
+	filter_row = HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 4)
+	outer.add_child(filter_row)
 	# 아래: 왼쪽 표 70% · 오른쪽 상세 30%
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -149,10 +149,10 @@ func _init(p_scene: Node) -> void:
 	var head_margin := MarginContainer.new()  # 머리줄을 줄 안 칸과 같은 자리로 (줄 HBox는 왼쪽 4 · 오른쪽 6 안쪽)
 	head_margin.add_theme_constant_override("margin_left", 4)
 	head_margin.add_theme_constant_override("margin_right", 6)
-	_head = HBoxContainer.new()
-	_head.name = "ResidentHead"
-	_head.add_theme_constant_override("separation", GAP)
-	head_margin.add_child(_head)
+	head_row = HBoxContainer.new()
+	head_row.name = "ResidentHead"
+	head_row.add_theme_constant_override("separation", GAP)
+	head_margin.add_child(head_row)
 	left.add_child(head_margin)
 	_scroll = ScrollContainer.new()
 	_scroll.name = "ResidentScroll"
@@ -163,10 +163,10 @@ func _init(p_scene: Node) -> void:
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 2)
 	_scroll.add_child(list)
-	_rows = VBoxContainer.new()
-	_rows.name = "ResidentRows"
-	_rows.add_theme_constant_override("separation", 2)
-	list.add_child(_rows)
+	rows = VBoxContainer.new()
+	rows.name = "ResidentRows"
+	rows.add_theme_constant_override("separation", 2)
+	list.add_child(rows)
 	_multi = HBoxContainer.new()
 	_multi.name = "MultiBar"
 	_multi.add_theme_constant_override("separation", 8)
@@ -179,16 +179,16 @@ func _init(p_scene: Node) -> void:
 	var detail_scroll := ScrollContainer.new()
 	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	right_panel.add_child(detail_scroll)
-	_detail = VBoxContainer.new()
-	_detail.name = "ResidentDetail"
-	_detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_detail.add_theme_constant_override("separation", 4)
-	detail_scroll.add_child(_detail)
+	detail = VBoxContainer.new()
+	detail.name = "ResidentDetail"
+	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	detail.add_theme_constant_override("separation", 4)
+	detail_scroll.add_child(detail)
 
 
 ## 씬이 _refresh 때 부름: 열려 있어야 하면 다시 그리고 가운데에 둠
 func sync() -> void:
-	var want: bool = scene._side_view == "residents"
+	var want: bool = scene.side_view == "residents"
 	if not want:
 		if visible:
 			visible = false
@@ -232,9 +232,9 @@ func set_tab(id: String) -> void:
 
 
 func _fill_tabs() -> void:
-	var run: RunState = scene._run
-	var counts: Dictionary = {"residents": scene._t.book.people.size(), "hunter": run.hunter_list.size(),
-		"sup": CompanionCards.supervisor_ids(run, scene._t).size()}
+	var run: RunState = scene.the_run
+	var counts: Dictionary = {"residents": scene.terr.book.people.size(), "hunter": run.hunter_list.size(),
+		"sup": CompanionCards.supervisor_ids(run, scene.terr).size()}
 	var news: bool = run.menu_news().has("companions")
 	for entry: Array in TABS:
 		var id: String = entry[0]
@@ -245,17 +245,17 @@ func _fill_tabs() -> void:
 
 
 func refresh() -> void:
-	if tab == "hunter" and scene._run.menu_news().has("companions"):  # 동료 탭을 보면 새 동료 ● 가 사라짐
-		scene._run.see_menu("companions")
-		scene._lord_menu.refresh()
+	if tab == "hunter" and scene.the_run.menu_news().has("companions"):  # 동료 탭을 보면 새 동료 ● 가 사라짐
+		scene.the_run.see_menu("companions")
+		scene.lord_menu.refresh()
 	_fill_tabs()
 	if tab != "residents":
-		for box: Node in [_chips, _filter_row, _head, _rows, _multi, _detail]:
+		for box: Node in [chips, filter_row, head_row, rows, _multi, detail]:
 			_clear(box)
 		_multi.visible = false
 		(tables[tab] as CompanionTable).fill()
 		return
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var list: Array[Dictionary] = _visible_people()
 	var moods: Dictionary = {}
@@ -272,14 +272,14 @@ func refresh() -> void:
 	_fill_chips()
 	_fill_filters()
 	_fill_head()
-	_clear(_rows)
+	_clear(rows)
 	for p in list:
-		_rows.add_child(_row(p, int(moods[p.id])))
+		rows.add_child(_row(p, int(moods[p.id])))
 	if list.is_empty():
 		var none := Label.new()
 		none.text = "  맞는 영지민이 없어요."
 		none.add_theme_color_override("font_color", CozyTheme.INK2)
-		_rows.add_child(none)
+		rows.add_child(none)
 	_fill_multi()
 	_fill_detail(int(moods.get(pick, 0)))
 
@@ -293,10 +293,10 @@ static func _clear(box: Node) -> void:
 # ── 거르기 · 정렬 ─────────────────────────────────────
 
 func _visible_people() -> Array[Dictionary]:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var homeless: Array[Dictionary] = book.homeless()
-	var filter: String = scene._resident_filter
+	var filter: String = scene.resident_filter
 	var needle: String = search.to_lower()
 	return book.people.filter(func(p: Dictionary) -> bool:
 		if needle != "" and not String(p.name).to_lower().contains(needle):
@@ -305,16 +305,16 @@ func _visible_people() -> Array[Dictionary]:
 
 
 func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	match filter:
 		"":
 			return true
 		"homeless":
 			return homeless.has(p)
 		"free", "anemia":
-			return t.resident_matches(p, filter)
+			return WorkReport.resident_matches(t, p, filter)
 		"worn":  # 지침 · 배고픔
-			return t.resident_matches(p, "tired") or t.hunger_stage(p) > 0
+			return WorkReport.resident_matches(t, p, "tired") or t.hunger_stage(p) > 0
 		"unrest":  # 태도 원망 · 떠날 마음 (C-158)
 			return t.book.attitude(p) in ["grudge", "leaving"]
 		"bond":  # ♥ 관계가 있는 사람 (C-256, 위 칩)
@@ -324,7 +324,7 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 
 ## 노는 사람은 늘 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순
 func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var idle: Dictionary = {}
 	for p in t.idle_people():
 		idle[p.id] = true
@@ -347,7 +347,7 @@ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 func _key(p: Dictionary, moods: Dictionary) -> Variant:
 	match sort_key:
 		"work":
-			return scene._t.book.job_text(p)
+			return scene.terr.book.job_text(p)
 		"mood":
 			return int(moods[p.id])
 		"fatigue":
@@ -355,7 +355,7 @@ func _key(p: Dictionary, moods: Dictionary) -> Variant:
 		"hunger":
 			return int(p.satiety)
 		"home":
-			return scene._home_name(int(p.home))
+			return scene.home_name(int(p.home))
 	return String(p.name)
 
 
@@ -368,8 +368,8 @@ static func _name_less(a: Dictionary, b: Dictionary) -> bool:
 static func _skill_less(a: Dictionary, b: Dictionary, desc: bool, order: Array) -> bool:
 	var sa: String = GateLogic.top_skill(a)
 	var sb: String = GateLogic.top_skill(b)
-	var na: int = int(a.skills.get(sa, 0)) if sa != "" else 0
-	var nb: int = int(b.skills.get(sb, 0)) if sb != "" else 0
+	var na: int = int((a.skills as Dictionary).get(sa, 0)) if sa != "" else 0
+	var nb: int = int((b.skills as Dictionary).get(sb, 0)) if sb != "" else 0
 	if (na == 0) != (nb == 0):
 		return nb == 0
 	if na != nb:
@@ -394,8 +394,8 @@ func sort_by(key: String) -> void:
 # ── 위 줄 ─────────────────────────────────────────────
 
 func _fill_chips() -> void:
-	_clear(_chips)
-	var t: TerritoryLogic = scene._t
+	_clear(chips)
+	var t: TerritoryLogic = scene.terr
 	var homeless: int = t.book.homeless().size()
 	var free: int = t.idle_people().size()
 	_chip("users", "인구 %d" % t.book.people.size(), "영지민 수", CozyTheme.INK, "")
@@ -416,7 +416,7 @@ func _fill_chips() -> void:
 	late.pressed.connect(func() -> void:
 		scene.toggle_late_shift()
 		refresh())
-	_chips.add_child(late)
+	chips.add_child(late)
 	var bonds: int = t.life.bond_pairs().size()
 	if bonds > 0:  # 부부 · 연인 · 서로 좋아함 합친 쌍 수 (C-256)
 		_chip("", "♥ %d쌍" % bonds, "부부 · 연인 · 서로 좋아하는 쌍 (누르면 그 사람만)", HEART, "bond")
@@ -438,28 +438,28 @@ func _chip(icon: String, text: String, tip: String, color: Color, filter: String
 		chip.mouse_default_cursor_shape = Control.CURSOR_ARROW
 	else:
 		chip.name = "HeaderChip_" + filter
-		chip.pressed.connect(func() -> void: set_filter("" if scene._resident_filter == filter else filter))
-	_chips.add_child(chip)
+		chip.pressed.connect(func() -> void: set_filter("" if scene.resident_filter == filter else filter))
+	chips.add_child(chip)
 
 
 func _fill_filters() -> void:
-	_clear(_filter_row)
+	_clear(filter_row)
 	var filters: Array = FILTERS.duplicate()
-	if scene._resident_filter == "anemia":
+	if scene.resident_filter == "anemia":
 		filters.append(["anemia", "빈혈"])
-	var homeless: Array[Dictionary] = scene._t.book.homeless()
+	var homeless: Array[Dictionary] = scene.terr.book.homeless()
 	for entry: Array in filters:
 		var key: String = entry[0]
 		var button := Button.new()
 		button.name = "Filter_" + (key if key != "" else "all")
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
-		var count: int = scene._t.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, homeless)).size()
+		var count: int = scene.terr.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, homeless)).size()
 		button.text = "%s %d" % [entry[1], count]
 		button.add_theme_font_size_override("font_size", 13)
-		button.set_pressed_no_signal(scene._resident_filter == key)
+		button.set_pressed_no_signal(scene.resident_filter == key)
 		button.pressed.connect(func() -> void: set_filter(key))
-		_filter_row.add_child(button)
+		filter_row.add_child(button)
 	_fill_auto()
 
 
@@ -467,12 +467,12 @@ func _fill_filters() -> void:
 func _fill_auto() -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_filter_row.add_child(gap)
-	var locked: int = scene._t.book.locked_people().size()
+	filter_row.add_child(gap)
+	var locked: int = scene.terr.book.locked_people().size()
 	for entry: Array in [["AutoFill", "빈자리 채우기", "노는 사람을 빈 칸에. 솜씨가 맞는 사람부터, 식당과 건축소를 먼저", _ask_auto.bind(false)],
 			["AutoAll", "모두 다시 배치", "일하던 사람까지 다시 나눕니다. 직접 앉힌 사람은 그대로 둡니다", _ask_auto.bind(true)],
 			["AutoUnlock", "🔒 %d" % locked, "직접 앉힌 %d명은 자동으로 옮기지 않습니다. 누르면 자물쇠를 모두 풉니다" % locked, func() -> void:
-				for p: Dictionary in scene._t.book.locked_people():
+				for p: Dictionary in scene.terr.book.locked_people():
 					p.seat_lock = false
 				refresh()]]:
 		var b := Button.new()
@@ -484,15 +484,15 @@ func _fill_auto() -> void:
 		CozyTheme.style_button(b, CozyTheme.MINT if String(entry[0]) != "AutoUnlock" else CozyTheme.PAPER2, 5.0)
 		b.pressed.connect(entry[3])
 		b.visible = String(entry[0]) != "AutoUnlock" or locked > 0
-		_filter_row.add_child(b)
+		filter_row.add_child(b)
 
 
 ## 바뀔 것을 먼저 보여 주고 확인을 누르면 바꿈
 func _ask_auto(all: bool) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var moves: Array[Dictionary] = t.book.plan_seats(all)
 	if moves.is_empty():
-		scene._log("더 나은 자리가 없습니다. 지금 배치 그대로입니다." if all else "채울 빈자리나 노는 사람이 없습니다.")
+		scene.add_event("더 나은 자리가 없습니다. 지금 배치 그대로입니다." if all else "채울 빈자리나 노는 사람이 없습니다.")
 		return
 	const SHOWN: int = 6
 	var lines: Array[String] = []
@@ -503,18 +503,18 @@ func _ask_auto(all: bool) -> void:
 		lines.append("그 밖에 %d명" % (moves.size() - SHOWN))
 	ConfirmBox.ask("%d명의 자리를 바꿀까요?" % moves.size(), lines, func() -> void:
 		t.book.apply_seats(moves)
-		scene._refresh()
+		scene.refresh()
 		refresh())
 
 
 func set_filter(key: String) -> void:
-	scene._resident_filter = key
+	scene.resident_filter = key
 	checked.clear()
 	refresh()
 
 
 func _fill_head() -> void:
-	_clear(_head)
+	_clear(head_row)
 	for col: Array in COLUMNS:
 		var key: String = col[0]
 		var width: float = col[2]
@@ -524,7 +524,7 @@ func _fill_head() -> void:
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			label.add_theme_font_size_override("font_size", 13)
 			label.add_theme_color_override("font_color", CozyTheme.INK2)
-			_head.add_child(_cell(label, width, HEAD_H))
+			head_row.add_child(make_cell(label, width, HEAD_H))
 			continue
 		var button := Button.new()
 		button.name = "SortHead_" + key
@@ -540,22 +540,22 @@ func _fill_head() -> void:
 		button.add_theme_color_override("font_color", GOLD if sort_key == key else CozyTheme.INK2)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
-		_no_pad(button)  # 글 시작 x를 줄 안 값(Label · 일터 상자)과 같게
-		_head.add_child(_cell(button, width, HEAD_H))
+		no_pad(button)  # 글 시작 x를 줄 안 값(Label · 일터 상자)과 같게
+		head_row.add_child(make_cell(button, width, HEAD_H))
 
 
 # ── 표 한 줄 ──────────────────────────────────────────
 
 func _row(p: Dictionary, mood: int) -> Button:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var id: int = int(p.id)
-	var idle: bool = t.resident_matches(p, "free")
+	var idle: bool = WorkReport.resident_matches(t, p, "free")
 	var button := Button.new()
 	button.name = "ResidentRow_%d" % id
 	button.custom_minimum_size.y = 30
 	button.focus_mode = Control.FOCUS_NONE
-	_row_style(button, idle, id == pick)
+	row_style(button, idle, id == pick)
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
@@ -586,7 +586,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 		else:
 			checked.erase(id)
 		_fill_multi())
-	row.add_child(_cell(check, _width("check"), ROW_H))
+	row.add_child(make_cell(check, _width("check"), ROW_H))
 	interactive.append(check)
 	# 이름: 얼굴 + 이름 ♂/♀
 	var name_cell := HBoxContainer.new()
@@ -620,12 +620,12 @@ func _row(p: Dictionary, mood: int) -> Button:
 		heart.add_theme_font_size_override("font_size", 13)
 		heart.add_theme_color_override("font_color", HEART)
 		name_cell.add_child(heart)
-	row.add_child(_cell(name_cell, _width("name"), ROW_H))
+	row.add_child(make_cell(name_cell, _width("name"), ROW_H))
 	# 상태: 아이콘 하나
 	var state := CenterContainer.new()
 	state.name = "RowState_%d" % id
 	state.add_child(_state_icon(p))
-	row.add_child(_cell(state, _width("state"), ROW_H))
+	row.add_child(make_cell(state, _width("state"), ROW_H))
 	# 태도: 아이콘 + 이름 (C-158)
 	var att: String = book.attitude(p, mood)
 	var att_label := Label.new()
@@ -634,7 +634,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	att_label.text = "%s %s" % [book.attitude_icon(att), book.attitude_name(att)]
 	att_label.add_theme_font_size_override("font_size", 13)
 	att_label.add_theme_color_override("font_color", attitude_color(att))
-	row.add_child(_cell(att_label, _width("attitude"), ROW_H))
+	row.add_child(make_cell(att_label, _width("attitude"), ROW_H))
 	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
 	var job_pick := OptionButton.new()
 	job_pick.name = "RowJob_%d" % id
@@ -642,11 +642,11 @@ func _row(p: Dictionary, mood: int) -> Button:
 	job_pick.focus_mode = Control.FOCUS_NONE
 	job_pick.clip_text = true
 	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
-	_no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
+	no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
 	job_pick.add_theme_font_size_override("font_size", 13)
 	job_pick.tooltip_text = book.job_text(p)
-	job_pick.disabled = scene._day_done
-	var places: Array = scene._workplace_items(p, true)
+	job_pick.disabled = scene.day_done
+	var places: Array = ResidentSide.workplace_items(scene, p, true)
 	var job_keys: Array = []
 	for i in places.size():
 		job_keys.append(places[i][0])
@@ -659,8 +659,8 @@ func _row(p: Dictionary, mood: int) -> Button:
 		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
 	job_pick.item_selected.connect(func(index: int) -> void:
 		book.seat_by_hand(p, int(job_keys[index]))
-		scene._refresh())
-	row.add_child(_cell(job_pick, _width("work"), ROW_H))
+		scene.refresh())
+	row.add_child(make_cell(job_pick, _width("work"), ROW_H))
 	interactive.append(job_pick)
 	# 솜씨: 가장 높은 1개 (C-106)
 	var top: String = GateLogic.top_skill(p)
@@ -670,23 +670,23 @@ func _row(p: Dictionary, mood: int) -> Button:
 	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
 	skill_label.add_theme_font_size_override("font_size", 13)
 	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else CozyTheme.INK2)
-	row.add_child(_cell(skill_label, _width("skill"), ROW_H))
+	row.add_child(make_cell(skill_label, _width("skill"), ROW_H))
 	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
 	for entry: Array in [["mood", mood, true], ["fatigue", int(p.fatigue), false], ["hunger", int(p.satiety), true]]:
 		var cell := CenterContainer.new()
 		cell.name = "RowBar_%s_%d" % [entry[0], id]
-		cell.add_child(scene._mini_bar(int(entry[1]), bool(entry[2]), BAR_W))
-		row.add_child(_cell(cell, _width(entry[0]), ROW_H))
+		cell.add_child(scene.mini_bar(int(entry[1]), bool(entry[2]), BAR_W))
+		row.add_child(make_cell(cell, _width(entry[0]), ROW_H))
 	# 집
 	var home := Label.new()
 	home.name = "RowHome_%d" % id
 	home.clip_text = true
 	home.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var homeless: bool = book.homeless().has(p)
-	home.text = "노숙" if homeless else scene._home_name(int(p.home))
+	home.text = "노숙" if homeless else scene.home_name(int(p.home))
 	home.add_theme_font_size_override("font_size", 13)
 	home.add_theme_color_override("font_color", CozyTheme.BAD if homeless else CozyTheme.INK)
-	row.add_child(_cell(home, _width("home"), ROW_H))
+	row.add_child(make_cell(home, _width("home"), ROW_H))
 	# ◎ 위치
 	var go := Button.new()
 	go.name = "RowGo_%d" % id
@@ -695,9 +695,9 @@ func _row(p: Dictionary, mood: int) -> Button:
 	go.focus_mode = Control.FOCUS_NONE
 	go.tooltip_text = "창을 닫고 이 사람에게로"
 	go.pressed.connect(look_at_person.bind(id))
-	row.add_child(_cell(go, _width("go"), ROW_H))
+	row.add_child(make_cell(go, _width("go"), ROW_H))
 	interactive.append(go)
-	_ignore_mouse(row, interactive)
+	ignore_mouse(row, interactive)
 	return button
 
 
@@ -713,16 +713,16 @@ static func attitude_color(att: String) -> Color:
 	return CozyTheme.INK2
 
 
-func _ignore_mouse(node: Node, keep: Array[Control]) -> void:
+func ignore_mouse(node: Node, keep: Array[Control]) -> void:
 	for child in node.get_children():
 		if child is Control and not keep.has(child):
 			(child as Control).mouse_filter = Control.MOUSE_FILTER_IGNORE
-			_ignore_mouse(child, keep)
+			ignore_mouse(child, keep)
 
 
 ## 칸 상자: 폭 · 높이 고정, 넘치는 건 잘라 냄 (웹의 `width: Npx; overflow: hidden`).
 ## 그냥 Control은 자식 크기를 자기 최소 크기에 더하지 않아서, 안의 글이 길어도 칸 폭이 안 늘어남 → 머리줄과 모든 줄이 같은 x
-static func _cell(child: Control, width: float, height: float) -> Control:
+static func make_cell(child: Control, width: float, height: float) -> Control:
 	var box := Control.new()
 	box.name = "Cell_" + String(child.name)
 	box.custom_minimum_size = Vector2(width, height)
@@ -733,7 +733,7 @@ static func _cell(child: Control, width: float, height: float) -> Control:
 
 
 ## 버튼 안쪽 여백 없앰 (왼쪽 0 · 오른쪽 2): 머리글 · 일터 상자 글이 Label 값과 같은 x에서 시작
-static func _no_pad(button: Button) -> void:
+static func no_pad(button: Button) -> void:
 	for state: String in ["normal", "hover", "pressed", "focus", "disabled", "hover_pressed"]:
 		var pad := StyleBoxEmpty.new()
 		pad.content_margin_left = 0
@@ -749,7 +749,7 @@ static func _width(key: String) -> float:
 
 
 ## 줄 바탕: 노는 사람 레몬색, 고른 사람 초록 테두리
-static func _row_style(button: Button, idle: bool, picked: bool) -> void:
+static func row_style(button: Button, idle: bool, picked: bool) -> void:
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
 		style.bg_color = IDLE_BG if idle else Color(CozyTheme.PAPER2, 0.7)
@@ -766,21 +766,21 @@ static func _row_style(button: Button, idle: bool, picked: bool) -> void:
 
 ## 상태 칸 아이콘 하나 (앞이 먼저): 배고픔 표정 · 지쳐 쉼(빨강) · 노는 중(⏸ 노랑) · 걷는 중 · 일하는 중 (♥는 이름 옆, C-256)
 func _state_icon(p: Dictionary) -> Control:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var tips: PackedStringArray = [t.book.activity(p)]
 	var hunger: int = t.hunger_stage(p)
 	var icon: Control = null
 	if hunger > 0:
-		icon = scene._row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
-		tips.append(t.hunger_tip(p))
-	elif bool(p.get("down", false)) or t.resident_matches(p, "tired"):
-		icon = scene._row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
-	elif t.resident_matches(p, "free"):
-		icon = scene._row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")
+		icon = scene.row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
+		tips.append(WorkReport.hunger_tip(t, p))
+	elif bool(p.get("down", false)) or WorkReport.resident_matches(t, p, "tired"):
+		icon = scene.row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
+	elif WorkReport.resident_matches(t, p, "free"):
+		icon = scene.row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")
 	else:
 		var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
 		var walking: bool = not a.is_empty() and not Array(a.get("path", [])).is_empty()
-		icon = scene._row_icon(TerritoryHud.icon("route" if walking else "hammer"), CozyTheme.INK2, "WalkIcon" if walking else "WorkIcon")
+		icon = scene.row_icon(TerritoryHud.icon("route" if walking else "hammer"), CozyTheme.INK2, "WalkIcon" if walking else "WorkIcon")
 	icon.tooltip_text = "\n".join(tips)
 	return icon
 
@@ -799,8 +799,8 @@ func _fill_multi() -> void:
 	var work := OptionButton.new()
 	work.name = "MultiWork"
 	work.focus_mode = Control.FOCUS_NONE
-	work.disabled = scene._day_done
-	var places: Array = scene._workplace_items({"work_pref": -1})
+	work.disabled = scene.day_done
+	var places: Array = ResidentSide.workplace_items(scene, {"work_pref": -1})
 	work.add_item("일터 한꺼번에 ▾")
 	work.set_item_disabled(0, true)
 	for entry: Array in places:
@@ -814,7 +814,7 @@ func _fill_multi() -> void:
 	rest.name = "MultiRest"
 	rest.text = "쉬게 하기"
 	rest.focus_mode = Control.FOCUS_NONE
-	rest.disabled = scene._day_done
+	rest.disabled = scene.day_done
 	rest.tooltip_text = "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)"
 	rest.pressed.connect(rest_checked)
 	_multi.add_child(rest)
@@ -830,7 +830,7 @@ func _fill_multi() -> void:
 
 ## 고른 사람을 이 일터로 (빈 칸이 다 차면 거기서 멈춤). uid 0 = 노는 중
 func seat_checked(uid: int) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var moved: int = 0
 	for id: int in checked.keys():
@@ -841,42 +841,42 @@ func seat_checked(uid: int) -> void:
 			break
 		if book.seat_by_hand(p, uid):
 			moved += 1
-	scene._prompt.text = "%d명을 옮겼어요." % moved if moved == checked.size() else "%d명만 옮겼어요 (칸이 모자람)." % moved
+	scene.prompt.text = "%d명을 옮겼어요." % moved if moved == checked.size() else "%d명만 옮겼어요 (칸이 모자람)." % moved
 	checked.clear()
-	scene._refresh()
+	scene.refresh()
 
 
 func rest_checked() -> void:
-	var book: ResidentBook = scene._t.book
+	var book: ResidentBook = scene.terr.book
 	for id: int in checked.keys():
 		var p: Dictionary = book.by_id(id)
 		if not p.is_empty():
 			p.shift = "rest"
 	book.assign_jobs()
-	scene._prompt.text = "%d명을 쉬게 했어요." % checked.size()
+	scene.prompt.text = "%d명을 쉬게 했어요." % checked.size()
 	checked.clear()
-	scene._refresh()
+	scene.refresh()
 
 
 ## ◎: 창을 닫고 카메라를 그 사람에게
 func look_at_person(id: int) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var p: Dictionary = t.book.by_id(id)
 	if p.is_empty():
 		return
-	scene._close_selection()
-	scene._grid.focus_cell(t.life.person_cell(p) + Vector2(0.5, 0.5))
+	scene.close_selection()
+	scene.grid_view.focus_cell(t.life.person_cell(p) + Vector2(0.5, 0.5))
 
 
 # ── 오른쪽 상세 ───────────────────────────────────────
 
 func _fill_detail(mood: int) -> void:
-	_clear(_detail)
-	var t: TerritoryLogic = scene._t
+	_clear(detail)
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var p: Dictionary = book.by_id(pick)
 	if p.is_empty():
-		_detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
+		detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
 		return
 	var table: ResidentTable = book.table
 	var head := HBoxContainer.new()
@@ -922,9 +922,9 @@ func _fill_detail(mood: int) -> void:
 	job.add_theme_font_size_override("font_size", 13)
 	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(job)
-	var bond: Button = scene.bond_button(p, "DetailBond")  # 상태창과 같은 분홍 한 줄 (C-256), 누르면 상대를 고름
+	var bond: Button = ResidentSide.bond_button(scene, p, "DetailBond")  # 상태창과 같은 분홍 한 줄 (C-256), 누르면 상대를 고름
 	if bond != null:
-		var other: int = int(scene._t.life.bond_of(int(p.id)).id)
+		var other: int = int(scene.terr.life.bond_of(int(p.id)).id)
 		for c in bond.pressed.get_connections():
 			bond.pressed.disconnect(c.callable)
 		bond.tooltip_text = "누르면 %s" % book.by_id(other).name
@@ -933,15 +933,15 @@ func _fill_detail(mood: int) -> void:
 			refresh())
 		info.add_child(bond)
 	head.add_child(info)
-	_detail.add_child(head)
+	detail.add_child(head)
 	var traits: PackedStringArray = []
 	for id: String in p.get("traits", []):
 		traits.append(table.trait_name(id))
-	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
+	detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	_detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
+	detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
 	var bars := GridContainer.new()
 	bars.columns = 3
 	bars.add_theme_constant_override("h_separation", 6)
@@ -953,21 +953,21 @@ func _fill_detail(mood: int) -> void:
 		key.add_theme_font_size_override("font_size", 13)
 		key.add_theme_color_override("font_color", CozyTheme.INK2)
 		bars.add_child(key)
-		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 120.0))
+		bars.add_child(scene.mini_bar(int(stat[1]), bool(stat[2]), 120.0))
 		var num := Label.new()
 		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[3]), int(stat[1]))]).strip_edges()
 		num.add_theme_font_size_override("font_size", 13)
 		bars.add_child(num)
-	_detail.add_child(bars)
-	_detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, CozyTheme.INK)
+	detail.add_child(bars)
+	detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, CozyTheme.INK)
 	var att: String = book.attitude(p, mood)  # 태도와 그 이유 한 줄 (C-158)
-	_detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
+	detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
 	var reasons: Array[Dictionary] = book.mood_reasons(p)
 	for r in reasons.slice(0, 6):
-		_detail_label("· %s %+d" % [r.text, r.value], 13, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
+		detail_label("· %s %+d" % [r.text, r.value], 13, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
 	var memories: Array = p.get("memories", [])
 	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
-		_detail_label("「%s」" % String(memories[-1].get("text", "")), 13, CozyTheme.INK2).name = "DetailThought"
+		detail_label("「%s」" % String((memories[-1] as Dictionary).get("text", "")), 13, CozyTheme.INK2).name = "DetailThought"
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	var go := Button.new()
@@ -982,17 +982,17 @@ func _fill_detail(mood: int) -> void:
 	status.focus_mode = Control.FOCUS_NONE
 	status.tooltip_text = "일 · 집 / 기분 / 사람 탭"
 	var pid: int = int(p.id)
-	status.pressed.connect(func() -> void: scene._select_person("p:%d" % pid))
+	status.pressed.connect(func() -> void: scene.select_person("p:%d" % pid))
 	buttons.add_child(status)
-	_detail.add_child(buttons)
+	detail.add_child(buttons)
 
 
-func _detail_label(text: String, font_size: int, color: Color) -> Label:
+func detail_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = 200
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
-	_detail.add_child(label)
+	detail.add_child(label)
 	return label

@@ -10,20 +10,20 @@ func _show_start() -> void:
 	_clear()
 	_text("냄새 쫓기", 20, GOLD)
 	_text("족장이 땅에 코를 대더니, 한 번만 말한다.", 14, INK_DIM)
-	_text("「%s」" % String(play.beast.say), 18)
+	_text("「%s」" % String(_game().beast.say), 18)
 	_button("TrailHeard", "들었다", _show_fork.bind(""))
 
 
 func _show_fork(note: String) -> void:
 	_clear()
-	_text("갈림길 %d / %d" % [play.step + 1, VillageTrail.FORKS], 20, GOLD)
+	_text("갈림길 %d / %d" % [_game().step + 1, VillageTrail.FORKS], 20, GOLD)
 	_text((note + " " if note != "" else "") + "오늘 짐승의 발자국을 고르세요.", 14, INK_DIM)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_box.add_child(row)
-	var seen: PackedStringArray = VillageTrail.TRAIL_SEEN[play.step]
-	var prints: Array = play.forks[play.step].prints
+	var seen: PackedStringArray = VillageTrail.TRAIL_SEEN[_game().step]
+	var prints: Array = _game().forks[_game().step].prints
 	for i in prints.size():
 		var card := Button.new()
 		card.name = "Print%d" % i
@@ -33,20 +33,20 @@ func _show_fork(note: String) -> void:
 		card.pressed.connect(_pick.bind(i))
 		row.add_child(card)
 	_button("TrailQuit", "그만둔다", func() -> void:
-		play.quit()
+		_game().quit()
 		_finish())
 
 
 func _pick(i: int) -> void:
-	var right: bool = play.pick(i)
-	if play.over:
+	var right: bool = _game().pick(i)
+	if _game().over:
 		_finish()
 	else:
 		_show_fork("냄새가 짙어진다." if right else "냄새가 옅어진다.")
 
 
 func _finish() -> void:
-	_show_result("냄새 쫓기 — %d / %d" % [play.hits, VillageTrail.FORKS], "불가로 돌아간다")
+	_show_result("냄새 쫓기 — %d / %d" % [_game().hits, VillageTrail.FORKS], "불가로 돌아간다")
 
 
 ## 발자국 카드: 깊을수록 진하고 테두리가 두꺼움 · 바람 줄기와 발끝의 방향 · 냄새 색 방울. 아래에 글로도
@@ -77,3 +77,7 @@ func _draw_print(card: Button, p: Dictionary, seen: PackedStringArray) -> void:
 
 
 const WIND_INTO: String = "바람을 안고"
+
+
+func _game() -> VillageTrail:
+	return play as VillageTrail

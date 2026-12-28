@@ -26,7 +26,9 @@ const TINT_LIT := Color(1.0, 0.97, 0.88)
 ## 같은 편끼리 겹치면 비켜 그리기 (C-229): 그림 폭의 이만큼은 떨어짐 · 앞뒤로는 이만큼 (무대 좌표) · 한 유닛이 비켜 서는 한도 (옆 · 앞뒤)
 const ASIDE_WIDE: float = 0.62
 const ASIDE_DEEP: float = 30.0
-const ASIDE_MOST := Vector2(44.0, 22.0)
+const ASIDE_MOST := Vector2(62.0, 26.0)
+## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
+const ASIDE_FOE: float = 0.85
 
 var scene: DarkBattleScene
 ## 동료 → 인물 그림 (없으면 null = 동그라미) · 영주 · 영주가 마지막으로 낚아챈 자리 옆 (규칙의 영주 자리와 짝)
@@ -44,7 +46,7 @@ var fx := DarkSkillFx.new(self)
 ## 커서가 가리킨 유닛 (이름 · HP 바를 보여 줌)
 var _pointed: DarkUnit = null
 var _back: ColorRect
-var _mat: ShaderMaterial
+var ground_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -53,19 +55,19 @@ func _ready() -> void:
 	_back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_back.show_behind_parent = true
-	_mat = ShaderMaterial.new()
-	_mat.shader = load("res://scripts/battle/dark/dark_backdrop.gdshader")
-	var stage: DarkStageData = _logic().stage
+	ground_mat = ShaderMaterial.new()
+	ground_mat.shader = load("res://scripts/battle/dark/dark_backdrop.gdshader")
+	var stage: DarkStageData = battle_logic().stage
 	var art: String = stage.backdrop if stage != null else "camp"  # docs/data/stages.csv backdrop
-	_mat.set_shader_parameter("night_tex", DarkHud.tex("bg/%s_night" % art))
-	_mat.set_shader_parameter("lit_tex", DarkHud.tex("bg/%s_lit" % art))
-	_back.material = _mat
+	ground_mat.set_shader_parameter("night_tex", DarkHud.tex("bg/%s_night" % art))
+	ground_mat.set_shader_parameter("lit_tex", DarkHud.tex("bg/%s_lit" % art))
+	_back.material = ground_mat
 	add_child(_back)
 	add_child(fx.sfx)
 
 
-func _logic() -> DarkBattleLogic:
-	return scene._logic
+func battle_logic() -> DarkBattleLogic:
+	return scene.battle
 
 
 ## 배경 도트 하나의 화면 크기
@@ -92,44 +94,44 @@ static func _bg(p: Vector2) -> Vector2:
 
 ## 지금 빛 · 어둠을 배경 셰이더에 넘김 (장면이 매 프레임 부름)
 func refresh() -> void:
-	var logic: DarkBattleLogic = _logic()
-	if _mat == null or logic == null:
+	var logic: DarkBattleLogic = battle_logic()
+	if ground_mat == null or logic == null:
 		return
 	var lights: PackedVector4Array = []
 	for light in logic.lights():
 		var at: Vector2 = _bg(light.pos)
 		var holy: bool = int(light.kind) == DarkTypes.Light.HOLY or int(light.kind) == DarkTypes.Light.GATE or (scene.opening != null and int(light.kind) == DarkTypes.Light.FORGE)
 		lights.append(Vector4(at.x, at.y, float(light.radius) * K, 1.0 if holy else 0.0))
-	_mat.set_shader_parameter("view_size", size)
-	_mat.set_shader_parameter("origin", _origin())
-	_mat.set_shader_parameter("px", dot())
-	_mat.set_shader_parameter("light_count", mini(lights.size(), 32))
+	ground_mat.set_shader_parameter("view_size", size)
+	ground_mat.set_shader_parameter("origin", _origin())
+	ground_mat.set_shader_parameter("px", dot())
+	ground_mat.set_shader_parameter("light_count", mini(lights.size(), 32))
 	lights.resize(32)
-	_mat.set_shader_parameter("lights", lights)
+	ground_mat.set_shader_parameter("lights", lights)
 	_send_zones("darks", "dark_count", logic.dark_zones, 24)
 	_send_zones("eclipses", "eclipse_count", logic.eclipse_zones, 8)
-	_mat.set_shader_parameter("moon", logic.moon)
+	ground_mat.set_shader_parameter("moon", logic.moon)
 	var clouds: PackedVector2Array = []
 	for cloud in logic.clouds:
 		clouds.append(Vector2(BG_AT.x + float(cloud.x) * K, float(cloud.w) * K))
-	_mat.set_shader_parameter("cloud_count", mini(clouds.size(), 8))
+	ground_mat.set_shader_parameter("cloud_count", mini(clouds.size(), 8))
 	clouds.resize(8)
-	_mat.set_shader_parameter("clouds", clouds)
+	ground_mat.set_shader_parameter("clouds", clouds)
 	var beams: PackedVector4Array = []
 	for unit in logic.stage_units:
 		if logic.beam_on(unit):
 			var from: Vector2 = _bg(unit.pos)
 			beams.append(Vector4(from.x, from.y, unit.beam_angle, deg_to_rad(logic.dark.search_angle) / 2.0))
-	_mat.set_shader_parameter("beam_count", mini(beams.size(), 4))
+	ground_mat.set_shader_parameter("beam_count", mini(beams.size(), 4))
 	beams.resize(4)
-	_mat.set_shader_parameter("beams", beams)
-	_mat.set_shader_parameter("beam_length", logic.dark.search_length * K)
-	_mat.set_shader_parameter("left_dark", BG_AT.x + logic.left_dark * K if logic.left_dark > 0.0 else -1.0)
+	ground_mat.set_shader_parameter("beams", beams)
+	ground_mat.set_shader_parameter("beam_length", logic.dark.search_length * K)
+	ground_mat.set_shader_parameter("left_dark", BG_AT.x + logic.left_dark * K if logic.left_dark > 0.0 else -1.0)
 	var cover: float = logic.dawn_cover()
 	var from_left: bool = logic.stage.dawn_side == "left"
-	_mat.set_shader_parameter("dawn_left", from_left)
-	_mat.set_shader_parameter("dawn_edge", BG_AT.x + (cover if from_left else logic.dark.stage_width - cover) * K if cover > 0.0 else -1.0)
-	_mat.set_shader_parameter("aiming", scene.is_aiming())
+	ground_mat.set_shader_parameter("dawn_left", from_left)
+	ground_mat.set_shader_parameter("dawn_edge", BG_AT.x + (cover if from_left else logic.dark.stage_width - cover) * K if cover > 0.0 else -1.0)
+	ground_mat.set_shader_parameter("aiming", scene.is_aiming())
 	queue_redraw()
 
 
@@ -154,7 +156,7 @@ func actor(unit: DarkUnit) -> DarkActor:
 
 ## 동작을 dt초만큼 흘림 (장면이 매 프레임 부름. 일시정지면 0)
 func advance(dt: float) -> void:
-	var logic: DarkBattleLogic = _logic()
+	var logic: DarkBattleLogic = battle_logic()
 	_step_aside(logic, dt)
 	for unit in logic.stage_units:
 		var who: DarkActor = actor(unit)
@@ -212,18 +214,19 @@ func _step_aside(logic: DarkBattleLogic, dt: float) -> void:
 			for k in range(i + 1, list.size()):
 				var a: DarkUnit = list[i]
 				var b: DarkUnit = list[k]
-				if a.team != b.team:
-					continue
-				var reach := Vector2(maxf((actor(a).wide + actor(b).wide) * 0.5 * ASIDE_WIDE * HERO_DOT / K, 1.0), ASIDE_DEEP)
+				var foes: bool = a.team != b.team
+				var reach := Vector2(maxf((actor(a).wide + actor(b).wide) * 0.5 * ASIDE_WIDE * HERO_DOT / K, 1.0) * (ASIDE_FOE if foes else 1.0), ASIDE_DEEP)
 				var gap: Vector2 = ((a.pos + want[a]) - (b.pos + want[b])) / reach
 				var near: float = gap.length()
 				if near >= 1.0:
 					continue
 				var way: Vector2 = gap / near if near > 0.05 else Vector2(-1.0, 0.3).normalized()
+				if foes:  # 동료는 왼쪽, 적은 오른쪽으로
+					way = Vector2((-1.0 if a.is_ally() else 1.0) if absf(gap.x) < 0.35 else signf(gap.x), 0.0)
 				var push: Vector2 = way * (1.0 - near) * reach * 0.5
 				var share: float = _yields(b) / maxf(_yields(a) + _yields(b), 0.01)
-				want[a] = (want[a] + push * (1.0 - share) * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)
-				want[b] = (want[b] - push * share * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)
+				want[a] = ((want[a] as Vector2) + push * (1.0 - share) * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)
+				want[b] = ((want[b] as Vector2) - push * share * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)
 	for unit in list:
 		actor(unit).aside = actor(unit).aside.lerp(want[unit], 1.0 - exp(-dt * 6.0))
 
@@ -257,7 +260,7 @@ func on_hit(attacker: BattleUnit, victim: BattleUnit, lord_hit: bool) -> void:
 ## 낚아챔: 영주가 그 적 옆에 나타나 할큄 (어둠 속이면 곧 사라짐). 왼쪽이 먼저고, 누가 서 있거나 무대 끝이면 빈 쪽으로
 func on_snatch(target: DarkUnit, lit: bool, killed: bool) -> void:
 	_lord_dash = Vector2.INF
-	var logic: DarkBattleLogic = _logic()
+	var logic: DarkBattleLogic = battle_logic()
 	var best: float = -1.0
 	for side: Vector2 in [Vector2(-40, 0), Vector2(40, 0), Vector2(-34, 24), Vector2(34, 24)]:
 		var at: Vector2 = seat(target) + side
@@ -279,9 +282,9 @@ func on_snatch(target: DarkUnit, lit: bool, killed: bool) -> void:
 func lord_at() -> Vector2:
 	if fx.form == "in" or fx.form == "off":
 		return fx.form_spot()
-	if _lord_dash != Vector2.INF and not _lord_visible(_logic()):
+	if _lord_dash != Vector2.INF and not _lord_visible(battle_logic()):
 		return _lord_dash
-	return _lord_spot if _lord_for == _logic().lord_place() else scene.lord_mark()
+	return _lord_spot if _lord_for == battle_logic().lord_place() else scene.lord_mark()
 
 
 ## 영주가 스킬을 씀 (C-227): 어둠 속이면 그동안만 어둑하게 보임
@@ -310,43 +313,43 @@ func lord_dash(at: Vector2, toward_x: float) -> void:
 	_lord.strike(toward_x * 10.0)
 	fx.let_go()
 	if fx.form != "":
-		fx._set_form("hit")
+		fx.set_form("hit")
 
 
 ## 그림자도 HP 바도 없는 영주의 잔상 (한 색)
 func draw_ghost(p: Vector2, face: int, color: Color) -> void:
 	var k: float = dot() * HERO_DOT
-	draw_set_transform(_foot(p), 0.0, Vector2(k * face, k))
+	draw_set_transform(foot_of(p), 0.0, Vector2(k * face, k))
 	draw_texture_rect_region(_lord.tex, Rect2(-DarkActor.FOOT, DarkActor.CELL), Rect2(Vector2(5, 1 + DarkActor.WHITE_ROW) * DarkActor.CELL, DarkActor.CELL), color)
 	draw_set_transform(Vector2.ZERO)
 
 
 ## 이펙트가 붙는 자리 (화면): 무대 자리의 발 · 유닛의 발 · 유닛의 머리 위 HP 바
 func foot_at(p: Vector2) -> Vector2:
-	return _foot(p)
+	return foot_of(p)
 
 
 func unit_foot(unit: DarkUnit) -> Vector2:
 	var who: DarkActor = actor(unit)
-	return _foot(who.shown if who != null else fx.seen_pos(unit))
+	return foot_of(who.shown if who != null else fx.seen_pos(unit))
 
 
 func unit_top(unit: DarkUnit) -> Vector2:
 	var who: DarkActor = actor(unit)
 	if who != null:
-		return _foot(who.shown) - Vector2(0, who.tall * HERO_DOT * who.size + 5.0) * dot()
+		return foot_of(who.shown) - Vector2(0, who.tall * HERO_DOT * who.size + 5.0) * dot()
 	var big: bool = not unit.is_ally() and (unit.role == DarkTypes.Role.BOSS or unit.data.is_boss)
 	return to_view(fx.seen_pos(unit)) - Vector2(0, (12.0 if big else 9.0) + 6.0) * dot()
 
 
 ## 무대 자리 → 발이 놓일 화면 자리
-func _foot(p: Vector2) -> Vector2:
+func foot_of(p: Vector2) -> Vector2:
 	return (to_view(p) + Vector2(0, HERO_FOOT * dot())).round()
 
 
-func _draw_actor(who: DarkActor, p: Vector2, tint: Color, white: bool) -> void:
+func draw_actor(who: DarkActor, p: Vector2, tint: Color, white: bool) -> void:
 	var k: float = dot() * HERO_DOT
-	var foot: Vector2 = _foot(p)
+	var foot: Vector2 = foot_of(p)
 	var shadow: Texture2D = DarkHud.tex("hero/shadow")
 	draw_set_transform(foot, 0.0, Vector2(k, k))
 	draw_texture(shadow, Vector2(-30, -9), Color(1, 1, 1, tint.a))
@@ -362,21 +365,21 @@ func _draw_actor(who: DarkActor, p: Vector2, tint: Color, white: bool) -> void:
 
 
 ## 인물 발밑의 납작한 고리: r은 배경 도트
-func _foot_ring(p: Vector2, r: float, color: Color, width: float = 1.0, broken: bool = false) -> void:
-	draw_set_transform(_foot(p), 0.0, Vector2(1.0, 0.45))
+func foot_ring(p: Vector2, r: float, color: Color, width: float = 1.0, broken: bool = false) -> void:
+	draw_set_transform(foot_of(p), 0.0, Vector2(1.0, 0.45))
 	if broken:
-		_broken(Vector2.ZERO, r, color, width)
+		is_broken(Vector2.ZERO, r, color, width)
 	else:
-		_ring(Vector2.ZERO, r, color, width)
+		draw_ring(Vector2.ZERO, r, color, width)
 	draw_set_transform(Vector2.ZERO)
 
 
 ## 인물 가슴께 (화살이 나가고 꽂히는 자리). 동그라미 유닛이면 그 가운데
-func _chest(unit: DarkUnit, reach: float = 0.0) -> Vector2:
+func chest(unit: DarkUnit, reach: float = 0.0) -> Vector2:
 	var who: DarkActor = actor(unit)
 	if who == null:
 		return to_view(fx.seen_pos(unit))
-	return _foot(who.shown) + Vector2(reach * who.face, -who.tall * 0.476) * dot() * HERO_DOT
+	return foot_of(who.shown) + Vector2(reach * who.face, -who.tall * 0.476) * dot() * HERO_DOT
 
 
 func _send_zones(key: String, count_key: String, zones: Array, most: int) -> void:
@@ -384,9 +387,9 @@ func _send_zones(key: String, count_key: String, zones: Array, most: int) -> voi
 	for zone: Dictionary in zones:
 		var at: Vector2 = _bg(zone.pos)
 		list.append(Vector3(at.x, at.y, float(zone.radius) * K))
-	_mat.set_shader_parameter(count_key, mini(list.size(), most))
+	ground_mat.set_shader_parameter(count_key, mini(list.size(), most))
 	list.resize(most)
-	_mat.set_shader_parameter(key, list)
+	ground_mat.set_shader_parameter(key, list)
 
 
 # ── 그리기 도구 (좌표는 화면 픽셀, 크기는 배경 도트 d) ──────────
@@ -403,22 +406,22 @@ func _sprite(id: String, at: Vector2, hx: float, hy: float, src := Rect2()) -> v
 
 
 ## 고리: r은 배경 도트
-func _ring(at: Vector2, r: float, color: Color, width: float = 1.0) -> void:
+func draw_ring(at: Vector2, r: float, color: Color, width: float = 1.0) -> void:
 	draw_arc(at, r * dot(), 0.0, TAU, 40, color, width * dot())
 
 
 ## 끊어진 고리 (조준 · 커서)
-func _broken(at: Vector2, r: float, color: Color, width: float = 1.5) -> void:
+func is_broken(at: Vector2, r: float, color: Color, width: float = 1.5) -> void:
 	for i in 4:
 		draw_arc(at, r * dot(), PI / 4.0 + i * PI / 2.0 - 0.42, PI / 4.0 + i * PI / 2.0 + 0.42, 8, color, width * dot())
 
 
-func _say(at: Vector2, line: String, color: Color, kind: String = "s") -> void:
+func say(at: Vector2, line: String, color: Color, kind: String = "s") -> void:
 	DarkHud.text_px(self, at - Vector2(0, DarkHud.font_size(kind) * 0.6), line, color, kind, 0)
 
 
 func _draw() -> void:
-	var logic: DarkBattleLogic = _logic()
+	var logic: DarkBattleLogic = battle_logic()
 	if logic == null:
 		return
 	var d: float = dot()
@@ -428,8 +431,8 @@ func _draw() -> void:
 		scene.rescue.draw_on_stage(self)
 	if scene.gimmick_view != null:
 		scene.gimmick_view.draw_under(self)
-	var aim: SkillData = scene._aim
-	var hover: DarkUnit = scene.enemy_at(scene._mouse_stage) if scene._mouse_on and not scene._over else null
+	var aim: SkillData = scene.aim
+	var hover: DarkUnit = scene.enemy_at(scene.mouse_stage) if scene.mouse_on and not scene.over else null
 	_pointed = _find_pointed(hover)
 	var first_mark: DarkUnit = scene.first_target()
 	var units: Array[DarkUnit] = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.escaped and u.entered)
@@ -465,10 +468,10 @@ func _draw() -> void:
 		if unit.hp > 0 and not (unit.subdued and actor(unit) is DarkFoeActor) and _name_shown(unit):
 			var big: bool = not unit.is_ally() and (unit.role == DarkTypes.Role.BOSS or unit.data.is_boss)
 			var who: DarkActor = actor(unit)
-			var under: Vector2 = _foot(who.shown) + Vector2(0, 7.0 * d) if who != null else to_view(fx.seen_pos(unit)) + Vector2(0, (19.0 if big else 16.0) * d)
-			_say(under, unit.get_display_name(), Color("cfe2f8") if unit.is_ally() else (Color("ffdcc0") if logic.is_lit(unit.pos) else Color("c0a8b0")))
+			var under: Vector2 = foot_of(who.shown) + Vector2(0, 7.0 * d) if who != null else to_view(fx.seen_pos(unit)) + Vector2(0, (19.0 if big else 16.0) * d)
+			say(under, unit.get_display_name(), Color("cfe2f8") if unit.is_ally() else (Color("ffdcc0") if logic.is_lit(unit.pos) else Color("c0a8b0")))
 	_draw_menace(logic, d)
-	if scene.gimmick_view != null and not scene._over:
+	if scene.gimmick_view != null and not scene.over:
 		scene.gimmick_view.draw_over(self)
 	_draw_guide_line(d)
 	_draw_stroke(logic, aim, d)
@@ -478,7 +481,7 @@ func _draw() -> void:
 	if lure != null:  # 불빛 속의 적에 올리면: 나를 볼 적 모두의 머리 위에 눈
 		for seen in logic.eyes_on(lure):
 			_sprite("eye_watch", unit_top(seen) - Vector2(0, (9.0 + sin(Time.get_ticks_msec() / 140.0)) * d), 10, 12)
-	if not scene._over and not scene.is_ally_aim():  # 커서 자리: 붉은 눈, 불빛 속의 적이면 불꽃을 쥔 손
+	if not scene.over and not scene.is_ally_aim():  # 커서 자리: 붉은 눈, 불빛 속의 적이면 불꽃을 쥔 손
 		if lure != null:
 			_sprite("hand_lit", to_view(logic.eye), 14, 22)
 		else:
@@ -493,7 +496,7 @@ func _draw_ground(logic: DarkBattleLogic, d: float) -> void:
 		var web: Vector2 = to_view(logic.stage.web_spots[i])
 		var r: float = logic.stage.web_radii[i] * K
 		for ring: float in [0.35, 0.68, 1.0]:
-			_ring(web, r * ring, Color(0.86, 0.88, 1.0, 0.32), 0.6)
+			draw_ring(web, r * ring, Color(0.86, 0.88, 1.0, 0.32), 0.6)
 		for spoke in 8:
 			draw_line(web, web + Vector2.from_angle(spoke * PI / 4.0) * r * d, Color(0.86, 0.88, 1.0, 0.26), 0.6 * d)
 	for trap in logic.traps:
@@ -504,7 +507,7 @@ func _draw_ground(logic: DarkBattleLogic, d: float) -> void:
 		var fp: Vector2 = to_view(fire.pos)
 		_sprite("pit", fp, 17, 12)
 		if bool(fire.off):
-			_say(fp + Vector2(0, 16.0 * d), "꺼짐", DarkHud.SUB)
+			say(fp + Vector2(0, 16.0 * d), "꺼짐", DarkHud.SUB)
 		else:
 			_sprite("flame", fp + Vector2(0, 2.0 * d), 12, 26, Rect2(frame * 24, 0, 24, 30))
 	for light in logic.temp_lights:  # 화염병 불길
@@ -517,41 +520,41 @@ func _draw_ground(logic: DarkBattleLogic, d: float) -> void:
 			_sprite("torch", to_view(flare.from).lerp(to, t) + Vector2(0, -sin(t * PI) * 32.0 * d), 4, 5)
 			continue
 		_sprite("torch", to, 4, 14)
-		_say(to + Vector2(0, 9.0 * d), "%d초" % ceili(float(flare.life)), Color("ffdcc0"))
+		say(to + Vector2(0, 9.0 * d), "%d초" % ceili(float(flare.life)), Color("ffdcc0"))
 
 
 ## 「노림」: 노리는 적의 줄어드는 고리 + 맞을 동료까지의 줄 (횃불이면 커질 빛의 테)
 func _draw_menace(logic: DarkBattleLogic, d: float) -> void:
 	var menace: DarkMenace = logic.menace
-	if menace == null or menace.by == null or scene._over:
+	if menace == null or menace.by == null or scene.over:
 		return
 	var by: DarkUnit = menace.by
-	var from: Vector2 = _chest(by)
+	var from: Vector2 = chest(by)
 	var ratio: float = clampf(menace.left / maxf(menace.total, 0.1), 0.0, 1.0)
 	var beat: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / (60.0 + 90.0 * ratio))
 	if menace.at != null:
-		var to: Vector2 = _chest(menace.at)
+		var to: Vector2 = chest(menace.at)
 		draw_line(from, to, Color(DarkHud.DARK, 0.75), 4.0 * d)
 		draw_dashed_line(from, to, Color(EYE, beat), 2.0 * d, 7.0 * d)
 		draw_line(from, from.lerp(to, 1.0 - ratio), Color(1.0, 0.9, 0.7), 2.0 * d)
-		_foot_ring(seat(menace.at), 17.0 + 8.0 * ratio, EYE, 2.0, true)
+		foot_ring(seat(menace.at), 17.0 + 8.0 * ratio, EYE, 2.0, true)
 	elif menace.kind == DarkMenace.Kind.HYMN:  # 낫게 될 적마다 금빛 실
 		for unit in logic.stage_units:
 			if not unit.is_ally() and unit.on_stage() and unit != by:
-				draw_dashed_line(from, _chest(unit), Color(GOLD, beat), 1.5 * d, 6.0 * d)
-				_foot_ring(seat(unit), 16.0, Color(GOLD, 1.0 - ratio), 2.0)
+				draw_dashed_line(from, chest(unit), Color(GOLD, beat), 1.5 * d, 6.0 * d)
+				foot_ring(seat(unit), 16.0, Color(GOLD, 1.0 - ratio), 2.0)
 	elif menace.kind == DarkMenace.Kind.DRAIN:  # 영주 판의 핏방울에서 망령에게로 끌려가는 피
-		var row: Vector2 = fx._blood_row()
+		var row: Vector2 = fx.blood_row()
 		draw_dashed_line(row, from, Color(EYE, beat * 0.8), 2.0 * d, 7.0 * d)
 		for i in 5:
 			var u: float = fposmod(1.0 - ratio + i * 0.2 + Time.get_ticks_msec() / 1400.0, 1.0)
 			draw_circle(row.lerp(from, u), (3.0 - 1.5 * u) * d, Color("ff3b52"))
 	else:
-		_broken(to_view(seat(by)), by.torch_radius * logic.dark.kindle_mult * K * (1.0 - 0.35 * ratio), Color(GOLD, beat), 2.0)
+		is_broken(to_view(seat(by)), by.torch_radius * logic.dark.kindle_mult * K * (1.0 - 0.35 * ratio), Color(GOLD, beat), 2.0)
 	var top: Vector2 = unit_top(by) - Vector2(0, 13.0 * d)
 	draw_circle(top, 7.5 * d, DarkHud.DARK)
 	draw_arc(top, 6.0 * d, -PI / 2.0, -PI / 2.0 + TAU * ratio, 32, EYE if menace.at != null else GOLD, 2.5 * d)
-	_say(top - Vector2(0, d), "!", Color.WHITE, "s")
+	say(top - Vector2(0, d), "!", Color.WHITE, "s")
 
 
 ## 영주가 드러나 있나: 드러남 (C-204) · 적이 영주에게 덤비는 중 · 쓰러짐
@@ -562,13 +565,13 @@ func _lord_visible(logic: DarkBattleLogic) -> bool:
 
 
 ## 영주: 드러나 있으면 늘, 어둠 속에서 낚아챌 때는 할퀴는 동안만 어둑하게 나타났다 사라짐
-func _draw_lord(_logic: DarkBattleLogic) -> void:
+func _draw_lord(battle_logic: DarkBattleLogic) -> void:
 	if fx.form != "in":  # 변신 중이면 맨 위에 따로 (fx.draw_change)
 		draw_lord()
 
 
 func draw_lord() -> void:
-	var logic: DarkBattleLogic = _logic()
+	var logic: DarkBattleLogic = battle_logic()
 	var at: Vector2 = lord_at()
 	if not fx.girl_shows():
 		fx.draw_form(at, _lord.face)
@@ -577,19 +580,19 @@ func draw_lord() -> void:
 		if scene.opening != null:
 			scene.opening.draw_lord_glow(self, at)
 		else:
-			_foot_ring(at, 15.0, RED if not logic.lord_stands or logic.lord_exposed > 0.0 else HP_ALLY, 1.5)
-		_draw_actor(_lord, at, TINT_LIT if logic.is_lit(at) or logic.lord_exposed > 0.0 else TINT_DARK, _lord_flash > 0.0)
+			foot_ring(at, 15.0, RED if not logic.lord_stands or logic.lord_exposed > 0.0 else HP_ALLY, 1.5)
+		draw_actor(_lord, at, TINT_LIT if logic.is_lit(at) or logic.lord_exposed > 0.0 else TINT_DARK, _lord_flash > 0.0)
 	elif _lord.act in ["attack", "cast", "reveal", "spent"]:
 		var times: Array = DarkActor.TIMES[_lord.act]
-		var left: float = DarkActor._sum(times, times.size()) - _lord.t
-		_draw_actor(_lord, at, Color(TINT_DARK, clampf(left / 0.3, 0.0, 1.0)), false)
+		var left: float = DarkActor.sum(times, times.size()) - _lord.t
+		draw_actor(_lord, at, Color(TINT_DARK, clampf(left / 0.3, 0.0, 1.0)), false)
 	fx.draw_form(at, _lord.face)
 
 
 func _draw_lord_marks(d: float) -> void:
-	var foot: Vector2 = _foot(lord_at())
-	var logic: DarkBattleLogic = _logic()
-	_say(foot + Vector2(0, 7.0 * d), "영주", HP_ALLY if logic.lord_stands and logic.lord_exposed <= 0.0 else RED)
+	var foot: Vector2 = foot_of(lord_at())
+	var logic: DarkBattleLogic = battle_logic()
+	say(foot + Vector2(0, 7.0 * d), "영주", HP_ALLY if logic.lord_stands and logic.lord_exposed <= 0.0 else RED)
 	if logic.lord_stands:  # 무대에 서 있는 영주: 붉은 눈 대신 동료처럼 HP 바
 		var top: Vector2 = foot + Vector2(-14.0, -DarkActor.TALL * HERO_DOT - 6.0) * d
 		draw_rect(Rect2(top - Vector2(d, d), Vector2(30.0, 5.0) * d), DarkHud.DARK)
@@ -626,7 +629,7 @@ func _draw_unit(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
 	if unit.hp <= 0:
 		_sprite("unit_down", up, 9, 4)
 		if ally and scene.can_pick(unit):
-			_ring(up, 14.0, GOLD)
+			draw_ring(up, 14.0, GOLD)
 		return
 	var lit: bool = logic.is_lit(unit.pos)
 	var big: bool = not ally and (unit.role == DarkTypes.Role.BOSS or unit.data.is_boss)
@@ -642,11 +645,11 @@ func _draw_unit(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
 		else:
 			_sprite("torch", up + Vector2(r, 0) * d, 4, 12)
 	if unit.haste > 0.0:
-		_ring(up, r + 2.0, Color("9be0a0"))
+		draw_ring(up, r + 2.0, Color("9be0a0"))
 	if unit.has_status(BattleTypes.Status.STUN) or unit.frozen > 0.0:
-		_ring(up, r + 1.0, Color(1, 1, 1, 0.75))
+		draw_ring(up, r + 1.0, Color(1, 1, 1, 0.75))
 	if unit.lured > 0.0 or unit.puppet > 0.0:
-		_ring(up, r + 3.0, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
+		draw_ring(up, r + 3.0, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
 
 
 ## 그림이 있는 적의 발밑 고리 (낚아챌 수 있음 · 조준 · 올림). 모든 몸보다 먼저 그려 앞에 선 유닛을 안 가림
@@ -655,43 +658,43 @@ func _draw_foe_ring(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hove
 	var r: float = clampf(who.wide * HERO_DOT * 0.42, 14.0, 24.0)  # 몸이 길면 고리도 넓게
 	if aim != null:
 		if not scene.is_ally_aim() and logic.skill_block_reason(aim, unit) == "":
-			_foot_ring(who.shown, r + 1.0, GOLD, 1.5)
+			foot_ring(who.shown, r + 1.0, GOLD, 1.5)
 			if unit == hover:
-				_foot_ring(who.shown, r + 5.0, GOLD, 2.0, true)
+				foot_ring(who.shown, r + 5.0, GOLD, 2.0, true)
 	elif unit != scene.first_target() and logic.can_grab_unseen(unit):  # 안 드러나고 낚아챌 수 있음: 은색 (재사용이 차는 중이면 옅게, C-223)
-		_foot_ring(who.shown, r, Color(DarkHud.SILVER_HI, 1.0 if logic.snatch_cd <= 0.0 else 0.35), 1.5)
+		foot_ring(who.shown, r, Color(DarkHud.SILVER_HI, 1.0 if logic.snatch_cd <= 0.0 else 0.35), 1.5)
 	if unit == hover and aim == null:
-		_foot_ring(who.shown, r + 4.0, RED, 2.0, true)
+		foot_ring(who.shown, r + 4.0, RED, 2.0, true)
 
 
 ## 적 (C-229): 발밑 상태 고리 + 그림. 쓰러지면 누운 채 어두워지고, 제압되면 무릎 꿇음
 func _draw_foe(unit: DarkUnit, who: DarkFoeActor, d: float) -> void:
 	var tint: Color = TINT_DARK.lerp(TINT_LIT, who.glow)
 	if unit.hp <= 0:
-		_draw_actor(who, who.shown, Color(tint.darkened(0.4), who.fade()), false)
+		draw_actor(who, who.shown, Color(tint.darkened(0.4), who.fade()), false)
 		return
 	var at: Vector2 = who.shown + fx.seen_pos(unit) - unit.pos  # 낚아채여 휘청이면 같이 밀림
 	if unit.subdued:
-		_draw_actor(who, at, tint.darkened(0.2), false)
-		_say(_foot(who.shown) + Vector2(0, 7.0 * d), "제압", DarkHud.SUB)
+		draw_actor(who, at, tint.darkened(0.2), false)
+		say(foot_of(who.shown) + Vector2(0, 7.0 * d), "제압", DarkHud.SUB)
 		return
 	if unit.haste > 0.0:
-		_foot_ring(who.shown, 16.5, Color("9be0a0"))
+		foot_ring(who.shown, 16.5, Color("9be0a0"))
 	if unit.is_held() and unit.frozen < 100.0:
-		_foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
+		foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
 	if unit.lured > 0.0 or unit.puppet > 0.0:
-		_foot_ring(who.shown, 16.5, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
-	_draw_actor(who, at, tint, unit.flash > 0.0)
+		foot_ring(who.shown, 16.5, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
+	draw_actor(who, at, tint, unit.flash > 0.0)
 
 
 ## 이 무대 자리에 그려진 적의 몸 (C-229). 겹치면 앞에 선 적, 없으면 null
 func body_at(p: Vector2) -> DarkUnit:
 	var best: DarkUnit = null
-	for unit in _logic().stage_units:
+	for unit in battle_logic().stage_units:
 		if unit.is_ally() or not unit.on_stage() or not (actor(unit) is DarkFoeActor):
 			continue
 		var who: DarkFoeActor = actor(unit)
-		var at: Vector2 = (to_view(p) - _foot(who.shown)) / (dot() * HERO_DOT)
+		var at: Vector2 = (to_view(p) - foot_of(who.shown)) / (dot() * HERO_DOT)
 		if who.body.has_point(Vector2(at.x * who.face, at.y)) and (best == null or seat(unit).y > seat(best).y):
 			best = unit
 	return best
@@ -701,32 +704,32 @@ func body_at(p: Vector2) -> DarkUnit:
 func _draw_ally(unit: DarkUnit, who: DarkActor, d: float) -> void:
 	var down: bool = unit.hp <= 0
 	if down and not unit.is_ally():  # 쓰러진 적 (시작 전투의 실루엣): 잠깐 무릎 꿇었다 스러짐
-		var gone: float = clampf((_logic().time - unit.hit_at - 0.5) / 0.8, 0.0, 1.0)
+		var gone: float = clampf((battle_logic().time - unit.hit_at - 0.5) / 0.8, 0.0, 1.0)
 		if gone < 1.0:
-			_draw_actor(who, who.shown, Color(TINT_DARK, 1.0 - gone), false)
+			draw_actor(who, who.shown, Color(TINT_DARK, 1.0 - gone), false)
 		return
 	if scene.can_pick(unit):
-		_foot_ring(who.shown, 17.0, GOLD, 1.5)
+		foot_ring(who.shown, 17.0, GOLD, 1.5)
 	if scene.hover_ally == unit:
-		_foot_ring(who.shown, 20.0, GOLD if scene.is_ally_aim() else DarkHud.SILVER_HI, 2.0, true)
+		foot_ring(who.shown, 20.0, GOLD if scene.is_ally_aim() else DarkHud.SILVER_HI, 2.0, true)
 	if not down:
 		if unit.haste > 0.0:
-			_foot_ring(who.shown, 14.0, Color("9be0a0"))
+			foot_ring(who.shown, 14.0, Color("9be0a0"))
 		if unit.is_held() and unit.frozen < 100.0:
-			_foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
+			foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
 		if unit.lured > 0.0 or unit.puppet > 0.0:
-			_foot_ring(who.shown, 15.5, Color("e08cf0"))
+			foot_ring(who.shown, 15.5, Color("e08cf0"))
 	var tint: Color = TINT_DARK.lerp(TINT_LIT, who.glow)
 	var reel: Vector2 = Vector2.ZERO if unit.is_ally() else fx.seen_pos(unit) - unit.pos  # 낚아채여 휘청이는 적
-	_draw_actor(who, who.shown + reel, tint.darkened(0.3) if down else tint, unit.flash > 0.0 and not down)
+	draw_actor(who, who.shown + reel, tint.darkened(0.3) if down else tint, unit.flash > 0.0 and not down)
 	if unit.torch_radius > 0.0:  # 든 횃불 (실루엣 적)
-		var hand: Vector2 = _foot(who.shown) + Vector2(11.0 * who.face, -16.0) * d
+		var hand: Vector2 = foot_of(who.shown) + Vector2(11.0 * who.face, -16.0) * d
 		if unit.torch_off > 0.0:
 			draw_line(hand + Vector2(0, -2) * d, hand + Vector2(0, 5) * d, Color("6a4a30"), 2.0 * d)
 		else:
 			_sprite("torch", hand, 4, 12)
 	if down:
-		_say(_foot(who.shown) + Vector2(0, 7.0 * d), "부상" if scene.opening == null else "쓰러짐", DarkHud.SUB)
+		say(foot_of(who.shown) + Vector2(0, 7.0 * d), "부상" if scene.opening == null else "쓰러짐", DarkHud.SUB)
 
 
 ## 몸 위에 얹는 표시: 낚아채기 · 조준 · 표적 고리, HP 바, 도망 · 표식 · 큰 기술
@@ -741,51 +744,63 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 		pass  # 고리는 발밑에 (_draw_ally · _draw_foe_ring)
 	elif ally:
 		if scene.can_pick(unit):
-			_ring(up, r + 4.0, GOLD)
+			draw_ring(up, r + 4.0, GOLD)
 		if scene.hover_ally == unit:
-			_broken(up, r + 7.0, GOLD if scene.is_ally_aim() else DarkHud.SILVER_HI, 2.0)
+			is_broken(up, r + 7.0, GOLD if scene.is_ally_aim() else DarkHud.SILVER_HI, 2.0)
 	elif aim != null:
 		if not scene.is_ally_aim() and logic.skill_block_reason(aim, unit) == "":
-			_ring(up, r + 4.0, GOLD)
+			draw_ring(up, r + 4.0, GOLD)
 			if unit == hover:
-				_broken(up, r + 7.0, GOLD)
+				is_broken(up, r + 7.0, GOLD)
 	elif not first and logic.can_grab_unseen(unit):
-		_ring(up, r + 4.0, Color(DarkHud.SILVER_HI, 1.0 if logic.snatch_cd <= 0.0 else 0.35), 1.5)
+		draw_ring(up, r + 4.0, Color(DarkHud.SILVER_HI, 1.0 if logic.snatch_cd <= 0.0 else 0.35), 1.5)
 	if unit == hover and aim == null and not scene.is_ally_aim() and who == null:
-		_broken(up, r + 7.0, RED, 2.0)
+		is_broken(up, r + 7.0, RED, 2.0)
 	if unit == logic.focus_target:  # 표적
-		_broken(up, r + 9.0, Color("8fd0ff"))
+		is_broken(up, r + 9.0, Color("8fd0ff"))
 	if first:  # 서장 전투 1: 여기를 클릭 (금색 고리가 뜀)
-		var spot: Vector2 = _chest(unit)
-		_ring(spot, r + (14.0 if who != null else 9.0) + 2.5 * sin(Time.get_ticks_msec() / 200.0), GOLD, 2.0)
-		_say(spot + Vector2(0, -(r + (34.0 if who != null else 22.0)) * d), "클릭!", GOLD, "m")
-	var w: float = 16.0 if big else 12.0
+		var spot: Vector2 = chest(unit)
+		draw_ring(spot, r + (14.0 if who != null else 9.0) + 2.5 * sin(Time.get_ticks_msec() / 200.0), GOLD, 2.0)
+		say(spot + Vector2(0, -(r + (34.0 if who != null else 22.0)) * d), "클릭!", GOLD, "m")
+	var loud: bool = _bar_loud(logic, unit, hover)
+	var w: float = 16.0 if big else (12.0 if loud else 8.0)
+	var thick: float = 3.0 if loud or big else 1.5
 	var top: Vector2 = up + Vector2(-w, -r - 6.0) * d
 	if who != null:  # 인물은 머리 위
-		top = _foot(who.shown) + Vector2(-w, -who.tall * HERO_DOT * who.size - 5.0) * d
+		top = foot_of(who.shown) + Vector2(-w, -who.tall * HERO_DOT * who.size - 5.0) * d
 	if _hp_shown(unit):
-		draw_rect(Rect2(top - Vector2(d, d), Vector2(2.0 * w + 2.0, 5.0) * d), DarkHud.DARK)
-		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 3.0) * d), HP_ALLY if ally else HP_FOE)
-		_side_mark(top + Vector2(-5.0, 1.5) * d, ally, d)
+		draw_rect(Rect2(top - Vector2(d, d), Vector2(2.0 * w + 2.0, thick + 2.0) * d), Color(DarkHud.DARK, 1.0 if loud else 0.7))
+		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), thick) * d), HP_ALLY if ally else HP_FOE)
+		if loud:
+			_side_mark(top + Vector2(-5.0, 1.5) * d, ally, d)
 		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 1.0) * d), Color("b4f0b8") if ally else Color("ff8090"))
 		if unit == hover and aim == null and not scene.is_ally_aim() and unit.hp > 0:  # 지금 낚아채면 줄어들 만큼 (깜빡임)
 			var cut: int = logic.lit_snatch_damage(unit) if logic.would_expose(unit) else logic.snatch_damage(unit)
 			var part: float = minf(float(cut) / unit.data.max_hp, unit.hp_ratio())
 			draw_rect(Rect2(top + Vector2(2.0 * w * (unit.hp_ratio() - part), 0) * d, Vector2(2.0 * w * part, 3.0) * d), Color(1, 1, 1, 0.55 + 0.35 * sin(Time.get_ticks_msec() / 120.0)))
 	if unit.door_left > 0.0:  # 문을 부수는 중: 남은 초
-		_say(top + Vector2(w * d, -10.0 * d), "문! %d" % ceili(unit.door_left), EYE, "m")
+		say(top + Vector2(w * d, -10.0 * d), "문! %d" % ceili(unit.door_left), EYE, "m")
 	if unit.fleeing:
-		_say(top + Vector2(w * d, -7.0 * d), "!", GOLD, "m")
+		say(top + Vector2(w * d, -7.0 * d), "!", GOLD, "m")
 	if unit.on_stage() and unit.wind_left > 0.0:  # 큰 기술을 모으는 강한 몹 (예고 테)
 		draw_arc(up, (r + 6.0) * d, -PI / 2.0, -PI / 2.0 + TAU * unit.wind_left / maxf(logic.dark.boss_cast_seconds, 0.1), 32, EYE, 2.5 * d)
-		_say(top + Vector2(w * d, -10.0 * d), "큰 기술!", EYE, "m")
+		say(top + Vector2(w * d, -10.0 * d), "큰 기술!", EYE, "m")
+
+
+## 크게 보일 체력바: 노리는 적 · 맞을 동료 · 표적 · 가리킨 유닛 · 위급한 동료 · 강한 적. 나머지는 가는 줄
+func _bar_loud(logic: DarkBattleLogic, unit: DarkUnit, hover: DarkUnit) -> bool:
+	if unit == hover or unit == _pointed or unit == logic.focus_target or scene.hover_ally == unit or _strong(unit):
+		return true
+	if logic.menace != null and logic.menace.by != null and (logic.menace.by == unit or logic.menace.at == unit):
+		return true
+	return unit.is_ally() and unit.hp_ratio() < 0.35
 
 
 ## 이름 (C-223 단계 2): 올린 유닛 · 강한 적 · 추적자만. 일시정지 · 서장 전투 (배우는 중)는 모두, 시작 전투는 심판관만
 func _name_shown(unit: DarkUnit) -> bool:
 	if scene.opening != null:
 		return unit.data.is_boss
-	return _strong(unit) or unit.role == DarkTypes.Role.TRACKER or scene._paused or _logic().kind == "prologue" or scene.hover_ally == unit or unit == _pointed
+	return _strong(unit) or unit.role == DarkTypes.Role.TRACKER or scene.paused or battle_logic().kind == "prologue" or scene.hover_ally == unit or unit == _pointed
 
 
 ## HP 바: 다쳤거나 가리킨 유닛만
@@ -799,20 +814,20 @@ func _strong(unit: DarkUnit) -> bool:
 
 ## 커서가 가리킨 유닛 (적은 장면이 고른 그 적, 없으면 발밑이 가까운 동료)
 func _find_pointed(hover: DarkUnit) -> DarkUnit:
-	if hover != null or not scene._mouse_on:
+	if hover != null or not scene.mouse_on:
 		return hover
 	var best: DarkUnit = null
-	for unit in _logic().stage_units:
+	for unit in battle_logic().stage_units:
 		if unit.is_ally() and unit.on_stage():
 			var at: Vector2 = seat(unit) - Vector2(0, 18.0)  # 몸통께
-			if absf(at.x - scene._mouse_stage.x) < 24.0 and absf(at.y - scene._mouse_stage.y) < 44.0 and (best == null or seat(unit).y > seat(best).y):
+			if absf(at.x - scene.mouse_stage.x) < 24.0 and absf(at.y - scene.mouse_stage.y) < 44.0 and (best == null or seat(unit).y > seat(best).y):
 				best = unit
 	return best
 
 
 ## 처음 배우는 「한 획」: 그을 자리를 금색 화살표로 (C-267). 긋는 동안에는 숨김
 func _draw_guide_line(d: float) -> void:
-	var line: PackedVector2Array = scene.guide_line() if not scene._line_on else PackedVector2Array()
+	var line: PackedVector2Array = scene.guide_line() if not scene.line_on else PackedVector2Array()
 	if line.is_empty():
 		return
 	var from: Vector2 = to_view(line[0])
@@ -829,21 +844,21 @@ func _draw_guide_line(d: float) -> void:
 
 ## 한 획 미리보기 (벨 적 붉은 테 · 볼 적 금색 테)
 func _draw_stroke(logic: DarkBattleLogic, aim: SkillData, d: float) -> void:
-	if aim == null or logic.skill_target_kind(aim) != "line" or not scene._line_on:
+	if aim == null or logic.skill_target_kind(aim) != "line" or not scene.line_on:
 		return
-	var view: Dictionary = logic.stroke_preview(scene._line_from, scene._mouse_stage)
-	draw_line(to_view(scene._line_from), to_view(view.end), Color(DarkHud.DARK, 0.7), 4.0 * d)
-	draw_line(to_view(scene._line_from), to_view(view.end), EYE, 2.0 * d)
+	var view: Dictionary = logic.stroke_preview(scene.line_from, scene.mouse_stage)
+	draw_line(to_view(scene.line_from), to_view(view.end), Color(DarkHud.DARK, 0.7), 4.0 * d)
+	draw_line(to_view(scene.line_from), to_view(view.end), EYE, 2.0 * d)
 	for cut: DarkUnit in view.hits:
-		_ring(to_view(seat(cut)), 13.0, EYE, 1.5)
+		draw_ring(to_view(seat(cut)), 13.0, EYE, 1.5)
 	for saw: DarkUnit in view.seen:
-		_ring(to_view(seat(saw)), 13.0, GOLD, 1.5)
+		draw_ring(to_view(seat(saw)), 13.0, GOLD, 1.5)
 		_sprite("eye_on", unit_top(saw) - Vector2(0, 8.0 * d), 7, 5)
-	_say(to_view(view.end) + Vector2(0, -16.0 * d), "벨 적 %d · 볼 적 %d" % [(view.hits as Array).size(), (view.seen as Array).size()], Color.WHITE)
+	say(to_view(view.end) + Vector2(0, -16.0 * d), "벨 적 %d · 볼 적 %d" % [(view.hits as Array).size(), (view.seen as Array).size()], Color.WHITE)
 
 
 func _draw_fx(d: float) -> void:
-	for one: Dictionary in scene._fx:
+	for one: Dictionary in scene.skill_fx:
 		var life: float = one.life
 		var at: Vector2 = to_view(one.pos)
 		match String(one.kind):
@@ -854,13 +869,14 @@ func _draw_fx(d: float) -> void:
 				var pop: float = 1.0 + maxf(0.14 - age, 0.0) * 5.0 if big else 1.0  # 큰 글자는 튀어나왔다 자리 잡음
 				var tint: Color = one.color
 				draw_set_transform(at + Vector2(0, -(1.0 - life / total) * 10.0 * d), 0.0, Vector2(pop, pop))
-				_say(Vector2.ZERO, String(one.text), Color(tint, tint.a * minf(1.0, life * 2.5)), String(one.get("size", "s")))
+				say(Vector2.ZERO, String(one.text), Color(tint, tint.a * minf(1.0, life * 2.5)), String(one.get("size", "s")))
 				draw_set_transform(Vector2.ZERO)
 			"line":  # 이름을 부른 동료의 한마디 (C-223): 머리 위 말풍선, 그 동료를 따라감
 				var u: float = DarkHud.U
 				var w: float = DarkHud.text_width(String(one.text)) + 14.0
 				var head: Vector2 = unit_top(one.unit) / u - Vector2(w / 2.0, 24.0)
 				head.x = clampf(head.x, 4.0, size.x / u - w - 4.0)
+				head.y = maxf(head.y, 78.0 if scene.gimmick_view != null else 32.0)  # 위쪽 안내 줄 아래로
 				DarkHud.panel(self, head.x, head.y, w, 18, DarkHud.GOLD)
 				DarkHud.text(self, head + Vector2(w / 2.0, 3), String(one.text), DarkHud.INK, "s", 0)
 			"bite":  # 영주가 물림 · 맞음: 흰 이빨 자국 두 줄
@@ -874,7 +890,7 @@ func _draw_lit_warning(unit: DarkUnit, d: float) -> void:
 	if line == "":
 		return
 	var u: float = DarkHud.U
-	_foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
+	foot_ring(unit.pos if actor(unit) == null else actor(unit).shown, 26.0 + 3.0 * sin(Time.get_ticks_msec() / 110.0), EYE, 3.0)
 	var promise: String = scene.lit_promise(unit)
 	var wide: float = maxf(DarkHud.text_width(line), DarkHud.text_width(promise, "m")) + 20.0
 	var head: Vector2 = to_view(seat(unit)) / u

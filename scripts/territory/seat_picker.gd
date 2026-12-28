@@ -17,7 +17,7 @@ const DIM: Color = CozyTheme.INK2
 const REST_COLOR: Color = CozyTheme.LEAF
 const REST_BG: Color = CozyTheme.MINT
 
-var scene: Node
+var scene: TerritoryScene
 var uid: int = 0
 var kind: String = ""
 ## 바꿀 영지민 id (0 = 빈 칸 앉히기, C-282) · 바꿀 모험가 id (집에서만, C-287)
@@ -35,7 +35,7 @@ var _scroll: ScrollContainer
 var _drawn: String = ""
 
 
-func _init(p_scene: Node) -> void:
+func _init(p_scene: TerritoryScene) -> void:
 	scene = p_scene
 	name = "SeatPicker"
 	top_level = true  # 건물 창 옆 자리를 직접 정함 (컨테이너 배치 밖)
@@ -107,15 +107,15 @@ func _width() -> float:
 ## 바꿀 사람 (영지민 · 모험가). 없으면 {}
 func _swap_who() -> Dictionary:
 	if swap_hunter != "":
-		for h: Dictionary in scene._t.hunters:
+		for h: Dictionary in scene.terr.hunters:
 			if String(h.id) == swap_hunter:
 				return h
 		return {}
-	return scene._t.book.by_id(swap_id) if swap_id != 0 else {}
+	return scene.terr.book.by_id(swap_id) if swap_id != 0 else {}
 
 
 func _fatigue_of(who: Dictionary) -> int:
-	return int(scene._run.fatigue.get(String(who.id), 0)) if ResidentBook.is_hunter(who) else int(who.get("fatigue", 0))
+	return int(scene.the_run.fatigue.get(String(who.id), 0)) if ResidentBook.is_hunter(who) else int(who.get("fatigue", 0))
 
 
 func open(p_uid: int, p_kind: String, p_swap_id: int = 0, p_swap_hunter: String = "") -> void:
@@ -138,15 +138,15 @@ func hide_list() -> void:
 
 ## 정렬 바꾸기 (기억 · 저장: TerritoryLogic.pick_sort)
 func set_sort(sort: String) -> void:
-	scene._t.pick_sort = sort
+	scene.terr.pick_sort = sort
 	rebuild()
 
 
 ## 건물 창이 바뀌었으면 닫고, 아니면 다시 그림 (scene._refresh마다)
 func rebuild() -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var b: Dictionary = t.by_uid(uid)
-	if b.is_empty() or int(scene._selected_uid) != uid or bool(scene._day_done):
+	if b.is_empty() or int(scene.selected_uid) != uid or bool(scene.day_done):
 		hide_list()
 		return
 	_sort.visible = kind != "home"  # 집은 노숙하는 사람 → 기분이 많이 오르는 순
@@ -176,7 +176,7 @@ func rebuild() -> void:
 func _signature(b: Dictionary) -> String:
 	if kind == "supervise":
 		return ""
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	if kind == "home":
 		var who: Dictionary = _swap_who()
 		var homes: Array = [uid, kind, t.home_beds(b) - t.book.living_in(uid), swap_id, swap_hunter, _fatigue_of(who) if not who.is_empty() else -1, _home_mark(who), _bond_tip(who, uid)]
@@ -191,7 +191,7 @@ func _signature(b: Dictionary) -> String:
 
 
 func _fill_hands(b: Dictionary) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var old_p: Dictionary = book.by_id(swap_id) if swap_id != 0 else {}
 	if swap_id != 0:  # 바꾸기 (C-282): 꽉 찬 칸에서도 열림
@@ -213,7 +213,7 @@ func _fill_hands(b: Dictionary) -> void:
 		_empty("앉힐 사람이 없어요")
 		return
 	for p in list:
-		var stars: int = int(p.skills.get(skill, 0)) if skill != "" else 0
+		var stars: int = int((p.skills as Dictionary).get(skill, 0)) if skill != "" else 0
 		var where: String = ""
 		if int(p.get("work_pref", 0)) != 0:
 			var at: Dictionary = t.by_uid(int(p.get("work_pref", 0)))
@@ -224,40 +224,42 @@ func _fill_hands(b: Dictionary) -> void:
 		var resting: bool = int(p.get("work_pref", 0)) == 0  # 노는 사람 = 맨 위 (pick_list), 초록 「쉬는 중」 (C-116)
 		var skill_name: String = String(book.table.skills.get(skill, skill)) if skill != "" else ""  # 이 건물 일 솜씨 이름 + 별 (C-258: 이름 옆 별과 헷갈리지 않게)
 		var mark: String = ("%s %s" % [skill_name, "★".repeat(stars) if stars > 0 else "—"]).strip_edges()
+		if String(b.id) == "canteen" and book.has_trait(p, "chatty"):  # 빈 접시를 세어 말하는 요리사 (SecretLogic.cook_talk)
+			mark += " · 수다쟁이"
 		var rank: String = book.rank_label(p)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, mark, int(p.fatigue),
 			tip + ("\n" + reason if reason != "" else "") + ("\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""), reason != "", resting, "쉬는 중", rank)
 		row.pressed.connect(func() -> void:
 			if not old_p.is_empty():
 				if book.swap_seat(old_p, p, b):
-					scene._prompt.text = "%s: %s 대신 %s에 앉았어요." % [p.name, old_p.name, TerritoryLogic.building_data(b.id).display_name]
+					scene.prompt.text = "%s: %s 대신 %s에 앉았어요." % [p.name, old_p.name, TerritoryLogic.building_data(b.id).display_name]
 					hide_list()
 			elif book.seat_from_list(p, b):
-				scene._prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
-			scene._refresh())
+				scene.prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
+			scene.refresh())
 
 
 ## 집 「지금」 줄의 별 (C-300): 가장 높은 솜씨 「벌목 ★3」, 모험가는 모험가 별 「★2」
 func _home_mark(who: Dictionary) -> String:
 	if who.is_empty():
 		return ""
-	return "★%d" % int(who.get("star", 1)) if ResidentBook.is_hunter(who) else scene._t.book.skill_mark(who)
+	return "★%d" % int(who.get("star", 1)) if ResidentBook.is_hunter(who) else scene.terr.book.skill_mark(who)
 
 
 ## 「지금」 줄 이름 · 별의 툴팁 (C-300): 피로 + (일하는 칸) 효율, ★3부터 등급 줄
 func _current_tip(who: Dictionary, more: String = "") -> String:
 	var fatigue: int = _fatigue_of(who)
-	var tip: String = "피로 %d (%s)%s" % [fatigue, FATIGUE_TEXT[scene._t.rules.fatigue_stage(fatigue)], more]
+	var tip: String = "피로 %d (%s)%s" % [fatigue, FATIGUE_TEXT[scene.terr.rules.fatigue_stage(fatigue)], more]
 	if not ResidentBook.is_hunter(who):
-		var rank: String = scene._t.book.rank_label(who)
+		var rank: String = scene.terr.book.rank_label(who)
 		if rank != "":
-			tip += "\n%s: %s" % [rank, scene._t.book.rank_tip(who)]
+			tip += "\n%s: %s" % [rank, scene.terr.book.rank_tip(who)]
 	return tip
 
 
 ## 이 사람의 ♥ 상대 (C-256). 관계가 없거나 모험가면 {}
 func _partner(who: Dictionary) -> Dictionary:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	if t.life == null or who.is_empty() or ResidentBook.is_hunter(who):
 		return {}
 	var bond: Dictionary = t.life.bond_of(int(who.id))
@@ -289,8 +291,8 @@ func _bond_tip(who: Dictionary, home_uid: int) -> String:
 	if int(other.home) == home_uid:
 		at = "이 집에 삶"
 	elif int(other.home) != 0:
-		at = "%s에 삶" % scene._t.home_name(scene._t.by_uid(int(other.home)))
-	return "%s · %s" % [scene._t.life.bond_text(who), at]
+		at = "%s에 삶" % scene.terr.home_name(scene.terr.by_uid(int(other.home)))
+	return "%s · %s" % [scene.terr.life.bond_text(who), at]
 
 
 ## 바꾸기 목록 맨 위 (C-282 · C-287 · C-300): 「지금: 한스 · 벌목 ★3 ●」 [상태창] + 둘째 버튼 ([빼기] · [내보내기]). out_text가 비면 [상태창]만 (모험가)
@@ -315,7 +317,7 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	for l: Label in [label, love, mark]:  # 툴팁이 뜨게
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
 		l.tooltip_text = tip
-	_current.add_child(_text("●", 12, FATIGUE_COLORS[scene._t.rules.fatigue_stage(_fatigue_of(who))]))
+	_current.add_child(_text("●", 12, FATIGUE_COLORS[scene.terr.rules.fatigue_stage(_fatigue_of(who))]))
 	var gap := Control.new()  # 남는 자리: 버튼을 오른쪽 끝으로
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_current.add_child(gap)
@@ -323,9 +325,9 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	status.pressed.connect(func() -> void:
 		hide_list()
 		if ResidentBook.is_hunter(who):
-			scene._lord_menu.show_status(String(who.id))
+			scene.lord_menu.show_status(String(who.id))
 		else:
-			scene._select_person("p:%d" % int(who.id)))
+			scene.select_person("p:%d" % int(who.id)))
 	if out_text != "":
 		var out := _current_button(out_name, out_text)
 		out.pressed.connect(func() -> void:
@@ -349,7 +351,7 @@ func _current_button(node_name: String, text: String) -> Button:
 ## 이 집에 들일 수 있는 영지민 (C-204): 노숙하는 사람 먼저, 그다음 기분이 많이 오르는 순. [{person, mood, reasons, old_mood}]
 ## 바꾸기 (C-287)면 둘 다 옮긴 뒤의 기분으로 잼
 func _home_list(b: Dictionary) -> Array[Dictionary]:
-	var book: ResidentBook = scene._t.book
+	var book: ResidentBook = scene.terr.book
 	var who: Dictionary = _swap_who()
 	var list: Array[Dictionary] = []
 	for p in book.people:
@@ -367,7 +369,7 @@ func _home_list(b: Dictionary) -> Array[Dictionary]:
 
 
 func _fill_home(b: Dictionary) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var who: Dictionary = _swap_who()
 	if is_swap():  # 바꾸기 (C-287): 꽉 찬 집에서도 열림
 		if who.is_empty() or int(who.get("home", 0)) != int(b.uid):
@@ -415,68 +417,68 @@ func _fill_home(b: Dictionary) -> void:
 			if not who.is_empty():
 				_swap_home(who, p, b)
 			elif t.book.set_home(p, int(b.uid)):
-				scene._prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
+				scene.prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
 				_log_bonds()
-			scene._refresh())
+			scene.refresh())
 
 
 ## 줄을 누름 = 사는 사람 바꾸기 (C-287)
 func _swap_home(who: Dictionary, p: Dictionary, b: Dictionary) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	if not t.book.swap_home(who, p, b):
 		return
 	var name_is: String = BattleTypes.josa(String(who.name), "은", "는")
 	var went: String = "%s 잘 곳이 없어요." % name_is if int(who.home) == 0 else "%s %s." % [name_is, BattleTypes.josa(t.home_name(t.by_uid(int(who.home))), "으로", "로")]
-	scene._prompt.text = "%s: %s 대신 %s에 들어갔어요. %s" % [p.name, who.name, t.home_name(b), went]
+	scene.prompt.text = "%s: %s 대신 %s에 들어갔어요. %s" % [p.name, who.name, t.home_name(b), went]
 	_log_bonds()
 	hide_list()
 
 
 ## ♥ 둘이 같은 집이 됨 (C-256) → 사건 기록
 func _log_bonds() -> void:
-	for line in scene._t.life.take_notes():
-		scene._log(line)
+	for line in scene.terr.life.take_notes():
+		scene.add_event(line)
 
 
 func _fill_supervise(b: Dictionary) -> void:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	_title.text = "누가 감독할까요?"
 	var names: Dictionary = {}
 	for unit_id: String in t.companions:
-		names[unit_id] = t.companion_name(unit_id)
-	var ids: Array[String] = t.supervise_list(b, t.pick_sort, names)
+		names[unit_id] = Foremen.companion_name(t, unit_id)
+	var ids: Array[String] = Foremen.supervise_list(t, b, t.pick_sort, names)
 	if ids.is_empty():
 		_empty("감독할 동료가 없어요")
 		return
 	for unit_id in ids:
 		var info: Dictionary = t.companions[unit_id]
-		if t.sup_star(unit_id) >= 5 and not t.sup_fits(unit_id, String(b.id)):
+		if Foremen.sup_star(t, unit_id) >= 5 and not Foremen.sup_fits(t, unit_id, String(b.id)):
 			continue  # ★5는 그 건물 전용: 다른 건물 목록엔 안 뜸 (C-099)
-		var at: Dictionary = t.supervising(unit_id)
-		var reason: String = t.assign_block_reason(unit_id, int(b.uid))
+		var at: Dictionary = Foremen.supervising(t, unit_id)
+		var reason: String = Foremen.assign_block_reason(t, unit_id, int(b.uid))
 		var fatigue: int = int(info.get("fatigue", 0))
-		var fits: bool = t.sup_fits(unit_id, String(b.id))
-		var star: int = clampi(t.sup_star(unit_id), 1, 5)
+		var fits: bool = Foremen.sup_fits(t, unit_id, String(b.id))
+		var star: int = clampi(Foremen.sup_star(t, unit_id), 1, 5)
 		var bonus: float = t.rules.sup_fit_bonus[star - 1] if fits else t.rules.sup_other_bonus[star - 1]
-		var traits: String = t.sup_trait_names(unit_id)
+		var traits: String = Foremen.sup_trait_names(t, unit_id)
 		var tip: String = "★%d · 피로 %d (%s) · %s효율 +%d%%%s" % [star, fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: " if fits else "",
 			roundi(bonus * 100), ("\n특성: " + traits) if traits != "" else ""]
 		var row: Button = _row("Sup_" + unit_id, "%s %s" % [names[unit_id], "★".repeat(star)], "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
 			"◎" if fits else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
 		row.pressed.connect(func() -> void:
-			if t.assign_block_reason(unit_id, int(b.uid)) == "":
-				var from: Dictionary = t.supervising(unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
+			if Foremen.assign_block_reason(t, unit_id, int(b.uid)) == "":
+				var from: Dictionary = Foremen.supervising(t, unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
 				var here: String = TerritoryLogic.building_data(b.id).display_name
-				t.assign(unit_id, int(b.uid))
-				scene._prompt.text = "%s: %s → %s 감독으로 옮겼어요" % [names[unit_id], TerritoryLogic.building_data(from.id).display_name, here] \
+				Foremen.assign(t, unit_id, int(b.uid))
+				scene.prompt.text = "%s: %s → %s 감독으로 옮겼어요" % [names[unit_id], TerritoryLogic.building_data(from.id).display_name, here] \
 					if not from.is_empty() else "%s: %s 감독을 시작해요" % [names[unit_id], here]
 				hide_list()  # 감독은 1명: 고르면 닫힘
-			scene._refresh())
+			scene.refresh())
 
 
 ## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
 func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "") -> Button:
-	var t: TerritoryLogic = scene._t
+	var t: TerritoryLogic = scene.terr
 	var button := Button.new()
 	button.name = row_name
 	button.custom_minimum_size = Vector2(0, ROW_HEIGHT)
@@ -539,18 +541,18 @@ func _place() -> void:
 	if not visible:
 		return
 	var width: float = _width()
-	var panel: Control = scene._select_panel
+	var panel: Control = scene.select_panel
 	var rect: Rect2 = panel.get_global_rect()
 	var screen: Vector2 = get_viewport_rect().size
 	var x: float = rect.end.x + GAP
 	if x + width > screen.x:
 		x = rect.position.x - GAP - width
 	var height: float = rect.size.y
-	var dock: Control = scene._tabs.dock_panel if scene._tabs != null else null
+	var dock: Control = scene.tabs.dock_panel if scene.tabs != null else null
 	if dock != null and dock.is_visible_in_tree():  # 아래 건설 바 위까지만 (바와 옆으로 겹칠 때)
 		var dock_r: Rect2 = dock.get_global_rect()
 		if x < dock_r.end.x + GAP and x + width > dock_r.position.x - GAP:
-			height = minf(height, screen.y - scene._tabs.bottom_space() - rect.position.y)
+			height = minf(height, screen.y - scene.tabs.bottom_space() - rect.position.y)
 	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	_scroll.custom_minimum_size = Vector2(width - 12, maxf(height - head_h, ROW_HEIGHT * 2))
 	global_position = Vector2(x, rect.position.y)

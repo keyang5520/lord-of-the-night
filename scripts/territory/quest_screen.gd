@@ -200,13 +200,12 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	face.custom_minimum_size = Vector2(36, 36)
 	who.add_child(face)
 	var role: String = "동료 · %s" % String(QuestBoard.JOB_NAMES.get(String(info.job), info.job)) if String(info.kind) == "hunter" else "관리인 · %s" % (TerritoryLogic.building_data(String(info.fit)).display_name if String(info.fit) != "" else "이름 있는 사람")
-	who.add_child(_text("영입 · %s %s
-%s" % [String(q.name), "★".repeat(int(info.star)), role], 12, INK, w - 44))
+	who.add_child(_text("영입 · %s %s\n%s" % [String(q.name), "★".repeat(int(info.star)), role], 12, INK, w - 44))
 	box.add_child(who)
 	box.add_child(_text(qd.title, 15, CozyTheme.ROSE, w))
 	box.add_child(_text("「%s」" % qd.text, 13, Color(0.3, 0.22, 0.15), w))
-	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 13, INK, w))
-	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 13, Color(0.5, 0.12, 0.08), w))
+	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog.recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 13, INK, w))
+	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog.recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 13, Color(0.5, 0.12, 0.08), w))
 	if _board.recruit_wall_text() != "":
 		box.add_child(_text(_board.recruit_wall_text(), 13, Color(0.2, 0.3, 0.5), w))
 	var gap := Control.new()

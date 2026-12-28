@@ -33,9 +33,7 @@ extends Resource
 
 @export_group("혈통: 피의 권능")
 ## 갈증 (bloodlines.md 2장): HP 비율이 이하이면 공격력 보너스. 더 낮은 단계가 우선 (C-128: 반으로 +10% · +20%)
-@export var thirst_ratio_1: float = 0.5
 @export var thirst_bonus_1: float = 0.1
-@export var thirst_ratio_2: float = 0.3
 @export var thirst_bonus_2: float = 0.2
 ## 갈증 게이지 · 본모습 (C-128, 임시): 가득 = 영주 최대 HP × n (쓴 HP + 흡혈 회복으로 참, 밤 동안 이어짐) ·
 ## 흡혈 베기의 흡혈은 × · 혈액 역류는 가득의 n만큼 채움 · 본모습 초 · 끝난 뒤 그 전투 HP 비용 × · 본모습 카드 4장
@@ -54,7 +52,7 @@ extends Resource
 
 @export_group("경험치 (progression.md 1장)")
 ## 다음 레벨까지 필요 경험치 = 현재 레벨 × N
-@export var exp_per_level: int = 150
+@export var exp_per_level: int = 135
 @export var max_level: int = 8  # C-122: 1막 최대 레벨 (영주 · 동료)
 ## 쓰러진 동료가 받는 경험치 비율
 @export var exp_downed_ratio: float = 0.5
@@ -83,7 +81,7 @@ extends Resource
 ## 나무 울타리: 웨이브마다 앞줄 적이 처음 이만큼(초) 못 다가옴 · 망루: 웨이브마다 적 하나 (뒷줄 먼저) 최대 HP의 % · 석궁 망대: 적 전원 % · 횃불 기둥: 우리 편 공격 +% (2개까지)
 @export var fence_hold: float = 3.0
 @export var tower_damage_pct: float = 0.35
-@export var crossbow_damage_pct: float = 0.12
+@export var crossbow_damage_pct: float = 0.2
 @export var torch_attack: float = 0.05
 ## 방어 시설 레벨마다 더 (C-191, 임시): 울타리 초 · 망루 % · 석궁 망대 % · 횃불 %
 @export var fence_hold_lv: float = 1.0

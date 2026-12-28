@@ -49,42 +49,42 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(12)
 	var s: Control = current_scene
-	t = s._t
-	s._speed = 0
-	s._report_box.visible = false
-	if is_instance_valid(s._talk):
-		s._talk.get_parent().queue_free()
-		s._talk = null
+	t = s.terr
+	s.day_speed = 0
+	s.report_box.visible = false
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
 	print("[철거 끌기 · 마우스]")
-	var grid: Control = s._grid
+	var grid: Control = s.grid_view
 	var tree := Vector2i(-1, -1)
 	for y in t.map.size().y:
 		for x in t.map.size().x:
 			if tree.x < 0 and x > 4 and y > 4 and t.ground(Vector2i(x, y)) == "F" and t.building_at(Vector2i(x, y)).is_empty():
 				tree = Vector2i(x, y)
-	s._pick_tool("demolish")
+	s.pick_tool("demolish")
 	grid.focus_cell(Vector2(tree))
 	await _frames(2)
-	s._hover = tree
+	s.hover_cell = tree
 	grid.pick_hover = tree
 	grid.tool_look()
 	_check(grid.mouse_default_cursor_shape == ToolCursor.PICK, "나무 위: 곡괭이")
-	s._box_from = tree
-	s._hover = tree + Vector2i(7, 5)
+	s.box_from = tree
+	s.hover_cell = tree + Vector2i(7, 5)
 	grid.queue_redraw()
-	var n: Dictionary = t.count_clear_box(tree, s._hover)
+	var n: Dictionary = ClearWork.count_clear_box(t, tree, s.hover_cell)
 	await _snap("c308_1_box")
 	var want: int = 0
 	for key: String in n:
 		want += int(n[key])
-	s._box_from = Vector2i(-1, -1)
-	_check(want > 0 and t.mark_clear_box(tree, s._hover) == want, "보여 준 수 %s = 실제로 표시된 수" % [n])
-	_check(t.count_clear_box(tree, s._hover).is_empty() and not t.count_clear_box(tree, s._hover, true).is_empty(), "다시 끌면 취소할 수")
-	s._set_mode(s.Mode.BUILD, "house")
-	s._hover = t.map.castle_rect().position if t.map.has_method("castle_rect") else Vector2i(t.castle_center())
+	s.box_from = Vector2i(-1, -1)
+	_check(want > 0 and ClearWork.mark_clear_box(t, tree, s.hover_cell) == want, "보여 준 수 %s = 실제로 표시된 수" % [n])
+	_check(ClearWork.count_clear_box(t, tree, s.hover_cell).is_empty() and not ClearWork.count_clear_box(t, tree, s.hover_cell, true).is_empty(), "다시 끌면 취소할 수")
+	s.set_mode(s.Mode.BUILD, "house")
+	s.hover_cell = t.map.castle_rect().position if t.map.has_method("castle_rect") else Vector2i(t.castle_center())
 	grid.tool_look()
 	_check(grid.mouse_default_cursor_shape == ToolCursor.NO, "못 짓는 곳: 금지")
-	s._pick_tool("select")
+	s.pick_tool("select")
 	_check(grid.mouse_default_cursor_shape == Control.CURSOR_ARROW, "도구를 놓으면 화살표")
 	if DisplayServer.get_name() != "headless":
 		var sheet: Image = Image.create_empty(34 * 3, 34, false, Image.FORMAT_RGBA8)
@@ -92,7 +92,7 @@ func _run() -> void:
 			sheet.blit_rect(ToolCursor.picture((load("res://assets/icons/%s.svg" % ToolCursor.LOOKS[i][1]) as Texture2D).get_image(), ToolCursor.LOOKS[i][2]), Rect2i(0, 0, 34, 34), Vector2i(34 * i, 0))
 		sheet.save_png(_shot.path_join("c308_2_cursor.png"))
 	print("[쫓기는 피난민]")
-	s._refresh()
+	s.refresh()
 	await _frames(2)
 	var row: Button = s.find_child("SideTodo_sq_refugees", true, false) as Button
 	_check(row != null, "할 일 「쫓기는 피난민 숨기기」")
@@ -100,10 +100,10 @@ func _run() -> void:
 		_check((row.find_child("Left", true, false) as Label).text == "쫓기는 피난민 4명 숨기기", (row.find_child("Left", true, false) as Label).text)
 		row.pressed.emit()
 	await _frames(3)
-	_check(String(s._side_view).begins_with("resident:"), "누르면 그 사람 창 (%s)" % s._side_view)
+	_check(String(s.side_view).begins_with("resident:"), "누르면 그 사람 창 (%s)" % s.side_view)
 	await _snap("c308_3_refugee")
 	print("[자리 채우기]")
-	s._open_residents("")
+	s.open_residents("")
 	await _frames(4)
 	var fill: Button = root.find_child("AutoAll", true, false) as Button
 	_check(fill != null and root.find_child("AutoFill", true, false) != null, "단추 둘")

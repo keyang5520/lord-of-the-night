@@ -8,7 +8,13 @@
 - 낮 사건 전투 · 지도 능력 (C-205) · 낮 영주 걷기 · 늪과 마녀의 집 · 혈족 · 구울 · 피의 서약 (C-022)의 꺼 둔 코드와 데이터를 지움
 - `night_map_logic.gd`에서 나눔: `night_pins.gd` (핀 놓기, `night.pins_maker`) · `night_sites.gd` (자리에서 하는 일, `night.site_work`) · `night_fight.gd` (전투 요청 · 세기 · 정산, `night.fight`)
 
+- 꺼 둔 무작위 사건 창 (저울 사건 · 의심 구간 사건 · 의심 사건 · 알현 청원), 1~7일 감찰 세금, 동료 레벨업 방향 · 특기, 옛 저장 변환 (C-294 앞), 칙령 「세바스의 입담」을 지움
+- `territory_logic.gd`에서 나눔 (`Cls.f(t, …)`): `territory_save` · `work_report` · `building_levels` · `clear_work` · `smithy_work` · `evening_visits` · `foremen`
+- `territory_scene.gd`에서 나눔 (`Cls.f(scene, …)`): `town_windows` · `evening_flow` · `opening_flow` · `hud_builder` · `resident_side` · `work_side` · `todo_side` · `portal_side` · `prison_side`
+- 긴 대사 표는 `data/text/<스크립트>.json` (`GameText`). 다른 객체의 비공개 이름 · 타입 모르는 접근은 `tests/test_typed_access.gd`가 막음
+
 ## 남은 것
-1. **무작위 모험가**: 길드 대기 (`hunter_waiting`) · 동료 방향 (`path_choices`) · 특기 (`perks`)는 새 이야기에서 채워지지 않음
-2. 뱀파이어 건물 (C-022로 짓기 목록에서 빠진 것)의 효과 코드가 영지 쪽에 조금 남음
-3. `territory_scene.gd` (약 5,200줄) · `territory_logic.gd` (약 4,600줄)는 아직 큼
+1. 동료 대기 (`hunter_waiting`): 이름 있는 동료만 오는 지금은 길드가 안 차서 쓰일 일이 드묾
+2. 큰 파일: `dark_battle_logic.gd` (약 3,300줄) · `run_state.gd` · `night_map_scene.gd` (약 3,100줄)
+3. 화면 클릭 테스트 `ui_territory_click.gd` (3,500줄)는 옛 256 지도와 옛 규칙 기준. 화면마다 작은 파일로 다시 쓸 것
+4. `home_256.tres` · `home_walled.tres`는 그 테스트만 씀

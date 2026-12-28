@@ -19,23 +19,23 @@ const STEP_SECONDS: float = 0.15
 ## 화면 테스트: 연출 없이 바로 출발
 static var skip_all: bool = false
 
-var scene: Node
+var scene: TerritoryScene
 var party: PackedStringArray = []
 var _t: float = 0.0
 var _cross: Rect2i
 var _done: bool = false
 
 
-func setup(p_scene: Node, ids: PackedStringArray) -> void:
+func setup(p_scene: TerritoryScene, ids: PackedStringArray) -> void:
 	scene = p_scene
 	party = ids
-	_cross = scene._t.map.portal_rect()
+	_cross = scene.terr.map.portal_rect()
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	scene._grid.zoom_px = ZOOM
+	scene.grid_view.zoom_px = ZOOM
 	_look()
 
 
@@ -45,7 +45,7 @@ func length() -> float:
 
 func _look() -> void:
 	var y: float = _cross.position.y - BEFORE * 0.4 + minf(_t * SPEED * 0.35, 4.0)
-	scene._grid.focus_cell(Vector2(_cross.get_center().x, y))
+	scene.grid_view.focus_cell(Vector2(_cross.get_center().x, y))
 
 
 func _process(delta: float) -> void:
@@ -79,10 +79,10 @@ func _input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	var grid: Control = scene._grid
+	var grid: GridView = scene.grid_view
 	var cs: float = grid.cell_size()
 	var px: float = cs / 16.0
-	var sky: Color = scene._grid.modulate
+	var sky: Color = scene.grid_view.modulate
 	for i in range(party.size() - 1, -1, -1):
 		var walked: float = _t * SPEED - i * GAP
 		var cell := Vector2(_cross.end.x - 1.4 + (0.3 if i % 2 == 1 else 0.0), _cross.position.y - BEFORE + walked)
@@ -115,7 +115,7 @@ func _draw() -> void:
 func _art(id: String) -> Texture2D:
 	if id == "lord":
 		return PixelArt.character("lord")
-	var run: RunState = scene._run
+	var run: RunState = scene.the_run
 	var tex: Texture2D = PixelArt.hunter(run.hunter(id)) if run != null else null
 	if tex == null:
 		tex = PixelArt.unit(id)

@@ -349,7 +349,7 @@ func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
 func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> String:
 	var r: RunState = run()
 	var goal: String = r.rescue_log.story_text(String(row.goal))
-	if String(row.who) != "" and r.rescue_log._rescue_blocked(RescueLog.rescue_data(String(row.who))):
+	if String(row.who) != "" and r.rescue_log.rescue_blocked(RescueLog.rescue_data(String(row.who))):
 		goal = "검문소 앞 남작군 깃발부터 물리기"
 	elif String(row.id) == "c2a" and ((not r.defense.counter.is_empty() and not bool(r.defense.counter.get("vanguard", false))) or _t().secret.hunters_tonight):
 		goal = "다른 군대부터 막기 (선발대는 그다음 밤)"
@@ -370,7 +370,7 @@ func sub_side(row: Dictionary) -> String:
 	if String(row.get("who", "")) == "":
 		return ""
 	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RescueLog.rescue_data(String(row.who)).night_site)
-	return String(NightMapData.REALMS.get(String(site.get("realm", "")), {}).get("name", "")).left(1) + "쪽"
+	return String(((NightMapData.REALMS as Dictionary).get(String(site.get("realm", "")), {}) as Dictionary).get("name", "")).left(1) + "쪽"
 
 
 ## 남은 일: 서장의 지금 단계 → ★에 안 뽑힌 열린 단계 (지난 장 것부터). [{id, label, side, title, goal, progress, opening}]
@@ -397,8 +397,8 @@ func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictio
 func lamp_clues(nf: Dictionary = {}) -> Array[String]:
 	var out: Array[String] = []
 	for row: Array in [
-		[_has("told:kas_ledger", nf), "남작의 봉급 줄에 7년째 같은 돈. 받는 사람 칸만 긁혀 있다"],
-		[_has("told:kas_valere", nf), "그 봉급 줄의 서명은 발레르. 은서약 기사단장"],
+		[_has("told:kas_ledger", nf), "7년 전, 남작에게 한 번 들어온 큰돈. 준 사람 칸만 긁혀 있다"],
+		[_has("told:kas_valere", nf), "그 칸에 남은 서명은 끝을 위로 올려 쓴다"],
 		[_has("told:sun_seal", nf), "이름이 빈 수배서, 금화 500, 케일 남작의 도장"],
 		[sub_done("c1d", nf), "상자 속 은잔에 붉은 달 문장"],
 		[sub_done("c1e", nf), "우리 집 성문에 걸려 있던 등이 남작의 손에 있다"],
@@ -519,7 +519,7 @@ func info(id: String) -> Dictionary:
 		out.where = "의뢰 게시판"
 		if recruit:
 			var path: String = String(board.recruit_active.get("path", "easy")) if board != null else "easy"
-			out.grade = _recruit_grade(qd, path)
+			out.grade = recruit_grade(qd, path)
 			out.steps = [QuestBoard.recruit_task_text(qd, path)]
 			out.unique = "합류 (%s 길)" % ("어려운" if path == "hard" else "쉬운")
 		else:
@@ -542,7 +542,7 @@ func info(id: String) -> Dictionary:
 
 
 ## 영입 쪽지 난이도 (C-141 6-3): ★2 쉬운 1 · 어려운 2 / ★3 2 · 3 / ★4 3 · 4 / ★5 4 · 4
-static func _recruit_grade(qd: QuestData, path: String) -> int:
+static func recruit_grade(qd: QuestData, path: String) -> int:
 	var star: int = int(QuestBoard.recruit_info(qd).get("star", 2))
 	return clampi(star - 1 + (1 if path == "hard" else 0), 1, 4)
 
@@ -575,9 +575,9 @@ func _outrider_clues() -> Array[String]:
 func active_ids() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in sides:
-		if String(sides[id].get("status", "")) == "active" and not info(id).is_empty():
+		if String((sides[id] as Dictionary).get("status", "")) == "active" and not info(id).is_empty():
 			out.append(id)
-	out.sort_custom(func(a: String, b: String) -> bool: return int(sides[a].get("day", 0)) < int(sides[b].get("day", 0)))
+	out.sort_custom(func(a: String, b: String) -> bool: return int((sides[a] as Dictionary).get("day", 0)) < int((sides[b] as Dictionary).get("day", 0)))
 	return out
 
 
@@ -585,22 +585,22 @@ func active_ids() -> Array[String]:
 func ended_ids() -> Array[String]:
 	var out: Array[String] = []
 	for id: String in sides:
-		var st: String = String(sides[id].get("status", ""))
+		var st: String = String((sides[id] as Dictionary).get("status", ""))
 		if st != "" and st != "active" and not info(id).is_empty():
 			out.append(id)
-	out.sort_custom(func(a: String, b: String) -> bool: return int(sides[a].get("end_day", 0)) < int(sides[b].get("end_day", 0)))
+	out.sort_custom(func(a: String, b: String) -> bool: return int((sides[a] as Dictionary).get("end_day", 0)) < int((sides[b] as Dictionary).get("end_day", 0)))
 	return out
 
 
 func pinned_ids() -> Array[String]:
-	return active_ids().filter(func(id: String) -> bool: return bool(sides[id].get("pinned", false)))
+	return active_ids().filter(func(id: String) -> bool: return bool((sides[id] as Dictionary).get("pinned", false)))
 
 
 ## 고정 · 풀기 → "" 또는 못 하는 이유
 func pin(id: String, on: bool) -> String:
-	if not sides.has(id) or String(sides[id].get("status", "")) != "active":
+	if not sides.has(id) or String((sides[id] as Dictionary).get("status", "")) != "active":
 		return "진행 중인 이야기가 아님"
-	if on and pinned_ids().size() >= PIN_MAX and not bool(sides[id].get("pinned", false)):
+	if on and pinned_ids().size() >= PIN_MAX and not bool((sides[id] as Dictionary).get("pinned", false)):
 		return "할 일 상자엔 %d개까지 고정할 수 있어요" % PIN_MAX
 	sides[id].pinned = on
 	return ""
@@ -642,7 +642,7 @@ func threat() -> Dictionary:
 	if t.secret.crusade_day >= 0:
 		return {"text": "⚠ 교단의 진격 — %d일 밤 영지 앞마당" % t.secret.crusade_day, "kind": "crusade"}
 	if not r.defense.counter.is_empty() and r.defense.counter.has("day"):
-		return {"text": "⚠ 반격 예고 — %d일 밤%s" % [int(r.defense.counter.day), " (%s)" % String(NightMapData.REALMS.get(String(r.defense.counter.get("realm", "")), {}).get("short", "")) if r.defense.counter.has("realm") else ""], "kind": "counter"}
+		return {"text": "⚠ 반격 예고 — %d일 밤%s" % [int(r.defense.counter.day), " (%s)" % String(((NightMapData.REALMS as Dictionary).get(String((r.defense.counter as Dictionary).get("realm", "")), {}) as Dictionary).get("short", "")) if r.defense.counter.has("realm") else ""], "kind": "counter"}
 	if not r.baron_front.baron_flag.is_empty() and not bool(r.baron_front.baron_flag.get("gone", false)) and r.baron_front.baron_flag.has("k") and int(r.baron_front.baron_flag.k) <= 3:
 		return {"text": "⚠ 남작군 ⚑ 성까지 %d칸" % int(r.baron_front.baron_flag.k), "kind": "baron"}
 	if not r.baron_front.siege.is_empty():
@@ -776,7 +776,7 @@ func _sync_board(lines: Array[String]) -> void:
 	for qid: String in board.history:
 		var id: String = "sq_b_" + qid
 		_start(id, [])
-		_end(id, String(board.history[qid].get("status", "done")), [], false)
+		_end(id, String((board.history[qid] as Dictionary).get("status", "done")), [], false)
 	if not board.recruit_active.is_empty():
 		_start("sq_rc_" + String(board.recruit_active.id), lines)
 	for qid: String in board.recruit_gone:
@@ -817,7 +817,7 @@ func _end(id: String, status: String, lines: Array[String], give: bool = true, n
 
 
 func _step(id: String, step: int, lines: Array[String]) -> void:
-	if not sides.has(id) or int(sides[id].get("step", 0)) >= step:
+	if not sides.has(id) or int((sides[id] as Dictionary).get("step", 0)) >= step:
 		return
 	sides[id].step = step
 	var i: Dictionary = info(id)
@@ -1006,7 +1006,7 @@ func _update_home(lines: Array[String]) -> void:
 	if t.audit.refugee_choice in ["all", "no_priest"]:  # 정화령 피난민
 		_start("sq_refugees", lines)
 		if bool(t.audit.result.get("done", false)):
-			var caught: bool = int((t.audit.result.get("walk", {}) as Dictionary).get("minus", {}).get("수색 명단", 0)) > 0 if t.audit.result.get("walk", {}) is Dictionary else false
+			var caught: bool = int(((((t.audit.result as Dictionary).get("walk", {}) as Dictionary) as Dictionary).get("minus", {}) as Dictionary).get("수색 명단", 0)) > 0 if (t.audit.result as Dictionary).get("walk", {}) is Dictionary else false
 			if caught:
 				_end("sq_refugees", "done", lines, false, "감점 있음")
 			else:
@@ -1031,7 +1031,7 @@ func _update_home(lines: Array[String]) -> void:
 	if not t.reasons.relics_seen.is_empty():  # 붉은달 성의 유품 (유품마다 💀1)
 		_start("sq_relics", lines)
 		var n: int = t.reasons.relics_seen.size()
-		var given: int = int(sides["sq_relics"].get("given", 0))
+		var given: int = int((sides["sq_relics"] as Dictionary).get("given", 0))
 		for k in range(given, n):
 			lines.append("✦ 유품: %s %s → %s" % [String(ReasonEvents.RELIC_NAMES.get(t.reasons.relics_seen[k], "")), QuestRewards.skulls(1), ", ".join(QuestRewards.give_resources(t, 1))])
 		sides["sq_relics"].given = n
@@ -1082,10 +1082,10 @@ func to_dict() -> Dictionary:
 
 
 func load_dict(d: Dictionary) -> void:
-	sides = d.get("sides", {}).duplicate(true)
+	sides = (d.get("sides", {}) as Dictionary).duplicate(true)
 	for id: String in sides:
 		for key: String in ["step", "day", "end_day"]:
-			if sides[id].has(key):
+			if (sides[id] as Dictionary).has(key):
 				sides[id][key] = int(sides[id][key])
 	main_done.clear()
 	for id in d.get("main_done", []):
@@ -1097,10 +1097,10 @@ func load_dict(d: Dictionary) -> void:
 		rumors.append(String(t))
 	dot = bool(d.get("dot", false))
 	spoils.clear()
-	for s in d.get("spoils", []):
+	for s: Dictionary in d.get("spoils", []):
 		spoils.append({"title": String(s.get("title", "")), "grade": int(s.get("grade", 3))})
 	recruits.clear()
-	for r in d.get("recruits", []):
+	for r: Dictionary in d.get("recruits", []):
 		var picks: Array[String] = []
 		for p in r.get("picks", []):
 			picks.append(String(p))

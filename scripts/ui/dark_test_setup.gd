@@ -146,7 +146,7 @@ func _note(parent: Node) -> Label:
 
 
 func _skill_help(skill: SkillData) -> String:
-	return "%s (재사용 %s초): %s" % [skill.display_name, BattleOutcome._sec(skill.cooldown_sec), skill.description]
+	return "%s (재사용 %s초): %s" % [skill.display_name, BattleOutcome.sec(skill.cooldown_sec), skill.description]
 
 
 func _refresh() -> void:
@@ -187,7 +187,7 @@ func _go() -> void:
 
 ## 지금 셋팅으로 전투를 처음부터
 static func start_battle(tree: SceneTree) -> void:
-	var state: Node = tree.root.get_node("GameState")
+	var state: GameStore = GameStore.now
 	state.end_run()
 	state.selected_encounter = DarkTestPlan.build()
 	tree.change_scene_to_file(state.BATTLE_SCENE)

@@ -26,6 +26,9 @@ const NODE_H: float = 48.0
 const ROW_PITCH: float = 62.0
 const COL_HEAD_H: float = 26.0
 const STEPS: int = 7
+## 지금 보이는 칸 수 · 갈래마다 줄 수: 2막으로 미룬 칸을 빼고 남은 만큼만 그림
+var _steps: int = STEPS
+var _rows: Dictionary = {}
 ## 지하실 2레벨 칸이 시작되는 칸
 const GATE_STEP: int = 5
 ## 칸 상태 다섯 (C-307): 상태 → [이름, 테두리 · 글 색, 바탕]. 색만으로 나누지 않게 칸마다 ✓ · 막대 · 시간 · 재료 그림 · 🔒도 붙음
@@ -181,17 +184,22 @@ func _strip_style(margin: float) -> StyleBoxFlat:
 
 ## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
 func _layout_tree(width: float) -> void:
-	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(STEPS)
-	_node_w = minf(_pitch - 12.0, 140.0)
+	_steps = GATE_STEP
+	for id: String in ResearchLogic.order().filter(_t.research.shown):
+		var shown: ResearchData = ResearchLogic.data(id)
+		_steps = maxi(_steps, shown.step)
+		_rows[shown.lane] = maxi(int(_rows.get(shown.lane, 1)), shown.lane_row + 1)
+	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(_steps)
+	_node_w = minf(_pitch - 12.0, 158.0)
 	var y: float = COL_HEAD_H
 	for lane: Array in LANES:
-		_lane_y[lane[0]] = Vector2(y, _lane_h(int(lane[3])))
-		y += _lane_h(int(lane[3]))
+		_lane_y[lane[0]] = Vector2(y, _lane_h(_rows_of(lane)))
+		y += _lane_h(_rows_of(lane))
 	_tree.custom_minimum_size = Vector2(width, y + 6.0)
 	# 칸 머리 · 칸막이 글
 	_add_label(_tree, "② 다듬기 · 판자 · 벽돌 · 쇠", Rect2(LABEL_W, 2, _col_x(GATE_STEP) - GATE_W - LABEL_W, COL_HEAD_H - 4), MoonTheme.INK2, 12)
 	_add_label(_tree, "지하실 2레벨", Rect2(_gate_x(), 2, GATE_W, COL_HEAD_H - 4), Color("d9c8ff"), 12)
-	_add_label(_tree, "③ 돌의 성 · 강철 · 마력", Rect2(_col_x(GATE_STEP), 2, width - _col_x(GATE_STEP), COL_HEAD_H - 4), MoonTheme.INK2, 12)
+	_add_label(_tree, "③ 돌의 성 · 강철", Rect2(_col_x(GATE_STEP), 2, width - _col_x(GATE_STEP), COL_HEAD_H - 4), MoonTheme.INK2, 12)
 	_gate_note = _add_label(_tree, "", Rect2(_gate_x() + 4, COL_HEAD_H + 40, GATE_W - 8, 120), MoonTheme.INK, 12)
 	_gate_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	# 갈래 이름 칸
@@ -242,6 +250,10 @@ func _layout_tree(width: float) -> void:
 		_node_parts[id] = _fill_node(b, PixelArt.research_art(d), d.glyph, d.display_name, "", MoonTheme.INK2)
 
 
+func _rows_of(lane: Array) -> int:
+	return int(_rows.get(lane[0], lane[3]))
+
+
 func _lane_h(rows: int) -> float:
 	return 84.0 if rows == 1 else 22.0 + rows * ROW_PITCH
 
@@ -260,7 +272,7 @@ func _node_pos(lane: String, row: int, step: int) -> Vector2:
 	var rows: int = 1
 	for l: Array in LANES:
 		if l[0] == lane:
-			rows = int(l[3])
+			rows = _rows_of(l)
 	var y: float = ly.x + ((ly.y - NODE_H) / 2.0 if rows == 1 else 12.0 + row * ROW_PITCH)
 	return Vector2(_col_x(step) + (_pitch - _node_w) / 2.0, y)
 

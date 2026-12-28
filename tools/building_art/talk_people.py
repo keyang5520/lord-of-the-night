@@ -456,11 +456,24 @@ def niko():
     p.part(box(8, 19, 48, 22), GOLD, right=1); p.px({(x, 21) for x in range(11, 47, 5)}, GOLD[2]); p.part(box(26, 3, 30, 18), ST, right=1)
     return p.im
 
+def doctor():
+    """남작이 보낸 의사: 높은 검은 모자 · 흰 옆머리 · 눈이 안 보이는 둥근 안경 · 가는 콧수염 · 들고 있는 은 바늘"""
+    p = Pic(); dx = 1; sk = ('fbe0c8', 'd0a08c', 'e8b8a4'); G = ('5c5666', '35303c', '201c28'); H = ('ece8f0', 'b0aab8', '7a7484')
+    neck(p, sk); coat(p, ('5c5670', '3a3448', '221e2e'), -2); p.part(poly((21, 44), (34, 44), (30, 56), (25, 56)), ('ffffff', 'fff4dc', 'cdb7b8')); p.part(box(25, 46, 30, 49), ('94305c', '5e1c44', '3a1030'), right=1)
+    ears(p, sk); head(p, sk, dx, 43)
+    for s in (0, 1): m = box(11, 21, 15, 33); p.part(mir(m) if s else m, H, right=1)
+    for x in (16, 32): p.part(ell(x, 25, x + 9, 34), ('ffffff', 'dce4f0', 'a8b4c8'), right=2, hi={(x + 2, 28), (x + 3, 27), (x + 4, 26), (x + 5, 30), (x + 4, 31)})
+    p.px(box(26, 29, 31, 29), K); p.px([(28, 33), (28, 34), (29, 35)], sk[1])
+    p.px(box(20, 37, 27, 37) | box(30, 37, 37, 37) | {(19, 36), (38, 36)}, H[2]); mouth(p, 'flat', dx, 40)
+    p.part(box(14, 0, 41, 18), G, right=4, hi=box(17, 2, 19, 13)); p.part(box(14, 14, 41, 17), GOLD, right=1); p.part(box(6, 18, 49, 21), G, right=2, hi=box(8, 18, 34, 18))
+    p.part(box(46, 38, 47, 54), ('ffffff', 'c4cedc', '8a94aa'), right=1); fist(p, 42, 52, sk, 8, 6)
+    return p.im
+
 ALL = {**{'mirabel_' + f: (lambda f=f: mirabel(f)) for f in ('pout', 'angry', 'laugh', 'troubled', 'flustered', 'smug', 'cough', 'yawn')},
        **{('sebas_' + f).rstrip('_'): (lambda f=f: sebas(f)) for f in ('', 'smile', 'stern', 'surprised', 'sigh', 'worried')}, 'otto': otto, 'luka': luka,
        'merchant': lambda: merchant(''), 'merchant_happy': lambda: merchant('happy'), 'merchant_sorry': lambda: merchant('sorry'), 'cart': lambda: cart(''), 'cart_happy': lambda: cart('happy'),
        'tobin': tobin, 'finch': finch, 'martha': martha, 'baron_dot': baron,
-       'hanna': hanna, 'liese': liese, 'varg': varg, 'niko': niko, 'jonas': jonas}
+       'hanna': hanna, 'liese': liese, 'varg': varg, 'niko': niko, 'doctor': doctor, 'jonas': jonas}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     only = sys.argv[2:]   # 이름을 주면 그것만

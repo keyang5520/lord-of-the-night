@@ -47,7 +47,15 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 		var target: DarkUnit = _lowest(foes(logic).filter(func(u: DarkUnit) -> bool: return u.can_be_lured() and u.lured <= 0.0))
 		if target != null and logic.use_skill(whisper, target):
 			return true
-	return _bless(logic)
+	if _bless(logic):
+		return true
+	if logic.no_prey_for > logic.dark.ai_dare_after and logic.get_lord().hp_ratio() > 0.5:  # 다 불빛 속에만 있고 답할 스킬도 없음: 보는 눈이 가장 적은 놈을 하나 끊음
+		var best: DarkUnit = null
+		for foe: DarkUnit in foes(logic):
+			if foe.on_stage() and logic.snatch_cd <= 0.0 and (best == null or logic.eyes_on(foe).size() * 1000 + foe.hp < logic.eyes_on(best).size() * 1000 + best.hp):
+				best = foe
+		return best != null and logic.snatch(best)
+	return false
 
 
 ## 새 영주 스킬 12 (C-203 3-1): 끼고 있을 때만 쓰는 단순한 손 (리포트 · 즉결용). 기본 3개 (장막 · 속삭임 · 가호)만 든 판에서는 아무것도 안 함
@@ -126,7 +134,9 @@ static func _snatch_dark(logic: DarkBattleLogic) -> bool:
 	if logic.snatch_cd > 0.0001:
 		return false
 	var dark_list: Array = dark_foes(logic)
-	var runners: Array = dark_list.filter(func(u: DarkUnit) -> bool: return u.fleeing)
+	var runners: Array = dark_list.filter(func(u: DarkUnit) -> bool: return u.door_left >= 0.0)  # 문을 두드리는 적부터
+	if runners.is_empty():
+		runners = dark_list.filter(func(u: DarkUnit) -> bool: return u.fleeing)
 	var target: DarkUnit = _lowest(runners) if not runners.is_empty() else _lowest(dark_list)
 	return target != null and logic.snatch(target)
 

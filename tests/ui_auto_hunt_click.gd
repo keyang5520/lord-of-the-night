@@ -66,7 +66,7 @@ func _run() -> void:
 	if reached:
 		await _frames(5)
 		var battle: Node = current_scene
-		_check(battle._auto, "전투: [자동] 켜짐")
+		_check(battle.auto, "전투: [자동] 켜짐")
 		var back: bool = await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, 6000)
 		_check(back, "결과 창을 혼자 넘기고 밤 지도로 돌아옴")
 		if back:

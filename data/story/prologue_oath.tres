@@ -121,17 +121,6 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 2,
 "from": 0,
-"goal": "용병을 구하고 숲 안쪽 소리에 귀 기울이기",
-"id": "p_howl",
-"night": true,
-"reward": {},
-"reward_text": "피의 가호",
-"ring": "",
-"sebas": "서약이 돌아왔군요, 아가씨. …그런데 방금 그 울음은 거미가 아니었습니다.",
-"title": "큰 울음소리"
-}, {
-"chapter": 2,
-"from": 0,
 "goal": "성으로 귀환",
 "id": "p_return1",
 "night": true,
@@ -140,12 +129,12 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "자원 정산 · 밀린 짐마차 (나무 30)",
 "ring": "",
-"sebas": "오늘은 여기까지. 굴은 달아나지 않습니다. 해가 뜨면 아가씨는 바비큐가 되십니다.",
+"sebas": "서약이 돌아왔군요, 아가씨. …그런데 방금 그 울음은 거미가 아니었습니다. 오늘은 여기까지. 굴은 달아나지 않고, 해가 뜨면 아가씨는 바비큐가 되십니다.",
 "title": "해 뜨기 전에"
 }, {
 "chapter": 3,
 "from": 0,
-"goal": "식당 놓기 + 요리사 칸 1명 (공사 중에도)",
+"goal": "식당 놓기 + 요리사 1명 (수다쟁이는 빈 접시를 셉니다)",
 "id": "p_canteen",
 "night": false,
 "reward": {
@@ -154,7 +143,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "곡식 5 · 나무 5",
 "ring": "BuildItem_canteen",
-"sebas": "인간은 하루에도 몇 번씩 먹습니다. 참 손이 많이 가는 종족이지요. 요리사로 앉힐 노는 사람이 없으면 벌목장에서 한 명을 빼십시오.",
+"sebas": "인간은 하루에도 몇 번씩 먹습니다. 요리사는 아가씨 접시가 늘 그대로 돌아오는 것도 보게 되지요. 입이 무거운 사람으로 앉히십시오. 노는 사람이 없으면 벌목장에서 한 명 빼시고요.",
 "title": "따뜻한 한 끼"
 }, {
 "chapter": 3,
@@ -167,7 +156,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "나무 10 · 송곳니 굴이 열림",
 "ring": "BuildItem_storehouse",
-"sebas": "영주 집 광은 마흔이면 꽉 찹니다. 오늘 밤에 가져오실 것도 둘 데가 있어야지요. 쌓아 둘 곳을 지으시지요.",
+"sebas": "밤에 가져오신 것에는 가끔 피가 묻어 있습니다. 부엌 옆에 쌓아 둘 수는 없지요. 문이 달린 창고를 지으시지요.",
 "title": "쌓아 둘 곳"
 }, {
 "chapter": 3,
@@ -204,7 +193,7 @@ steps = Array[Dictionary]([{
 "reward": {},
 "reward_text": "",
 "ring": "",
-"sebas": "용병은 배를 채웠습니다. 아가씨는 여전히 거르셨지요. 오늘은 숲의 주인을 뵈러 가는 날입니다.",
+"sebas": "용병은 배를 채웠습니다. 아가씨는 여전히 거르셨지요. 오늘은 숲의 주인을 뵈러 가는 날입니다. 굴 앞 모닥불에서 숨을 고르셔도 됩니다.",
 "title": "다시, 해 질 녘"
 }, {
 "chapter": 4,
@@ -217,17 +206,6 @@ steps = Array[Dictionary]([{
 "ring": "",
 "sebas": "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
 "title": "덫을 놓는 사냥꾼"
-}, {
-"chapter": 4,
-"from": 0,
-"goal": "모닥불 자리에서 숨 고르기 (+10분) — 건너뛰어도 됨",
-"id": "p_rest",
-"night": true,
-"reward": {},
-"reward_text": "모두 HP 가득",
-"ring": "",
-"sebas": "굴 앞에서 숨이 차면 곤란하지요.",
-"title": "숨 고르기"
 }, {
 "chapter": 4,
 "from": 0,

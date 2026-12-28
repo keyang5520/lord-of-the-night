@@ -81,6 +81,11 @@ static func head_label(text: String, size: int = 12) -> Label:
 static var _theme: Theme = null
 
 
+## 밤의 대화 상자: 낮의 종이 상자 (CozyTheme.window)와 같은 도트 모양, 색만 자두 · 달빛 은색. 모든 밤 대사 · 알림이 이것 하나
+static func talk(margin: float = 16.0) -> StyleBoxTexture:
+	return CozyTheme.patch(Color(0.02, 0.01, 0.03) if GameTheme.contrast() else PARCH, SILVER, Color("4a3e66"), 4, true, margin)
+
+
 ## 어두운 창 하나에 통째로 거는 기본 모양 (CozyTheme.theme()의 밤 짝): 글 · 버튼 · 툴팁
 static func theme() -> Theme:
 	if _theme != null:

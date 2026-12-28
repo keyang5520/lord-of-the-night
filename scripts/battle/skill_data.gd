@@ -55,14 +55,6 @@ func upgraded_for(lv: int) -> SkillData:
 	return self
 
 
-## 이 종류의 효과 부품. 없으면 null
-func get_effect(kind_of: BattleTypes.Effect) -> SkillEffect:
-	for e in effects:
-		if e.effect == kind_of:
-			return e
-	return null
-
-
 ## 화면용 값 글자: 「HP 10%」 (옛 영주 카드) · 「지닌 피 2」 (새 전투 영주 스킬, 0이면 「지닌 피 0」) · 값이 없으면 ""
 func cost_label() -> String:
 	match cost_type:

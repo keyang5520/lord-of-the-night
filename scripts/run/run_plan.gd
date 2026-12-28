@@ -25,28 +25,23 @@ extends Resource
 ## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
 @export var companion_learned_slots: int = 1
 ## 동료 특기 고르는 레벨 (C-056): 5 · 10
-@export var companion_perk_levels: PackedInt32Array = [8]
 ## 새 동료 · 관리인의 합류 레벨 = 영주 레벨 − 이 값 (최소 1, C-122)
 @export var join_level_gap: int = 2
 ## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP
 @export var lord_equip_slots: int = 4
 ## 영주가 뒷줄에 설 수 있는 레벨 (C-125, 임시) · 튜토리얼 첫 스킬 카드 (늑대 우두머리 전투 = 튜토리얼 전투 2를 이기면) · 그 카드를 끼울 칸 (0부터)
 @export var lord_back_level: int = 6
-## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
-@export var edict_slots_base: int = 3
-## 새 이야기: 이날 새벽에 칙령 칸 +1 (C-308)
+## 칙령 카드 (cards.md · rewards.md): 시작 칸 (그 뒤 5일 새벽 · 승급 · 문지기 하나씩, 최대 5) · 이날 새벽에 칸 +1 · 전리품 3장 가운데 칙령이 적어도 몇 장
+@export var edict_slots_base: int = 2
 @export var edict_slot_day: int = 5
+@export var edict_offer_min: int = 2
 @export var edict_offer_size: int = 3
 ## 등급 확률 일반 · 고급 · 희귀 · 유니크: 보통 밤 / 금색 보장 밤 (cards.md 4장)
-@export var edict_weights: PackedInt32Array = [60, 28, 10, 2]
-@export var edict_weights_gold: PackedInt32Array = [40, 35, 20, 5]
-## edict_low_wins_max (3)승 이하 밤은 희귀 · 유니크 확률에 곱함 (「금색 확률 낮음」, C-004 임시)
-@export var edict_low_wins_gold_mult: float = 0.5
-## 금색 낮춤이 걸리는 승수 (이하) · 금색 보장 승수 (이상) — C-129: 한 밤 전투 5~6 (C-118)에 맞춤, 가안
-@export var edict_low_wins_max: int = 3
+@export var edict_weights: PackedInt32Array = [50, 28, 16, 6]
+@export var edict_weights_gold: PackedInt32Array = [25, 35, 26, 14]
 ## 통치 저울과 칙령 후보 (C-160, 임시): 저울 −50↓이면 공포 쪽 카드 · +50↑이면 자애 쪽 카드가 같은 등급 안에서 이 배수만큼 잘 나옴
-@export var edict_fear_cards: PackedStringArray = ["legion_of_dread", "dread_aura", "cold_gaze", "iron_curfew"]
-@export var edict_kind_cards: PackedStringArray = ["benevolent_lord", "bonfire_festival", "oath_of_loyalty", "accomplice_village"]
+@export var edict_fear_cards: PackedStringArray = ["legion_of_dread", "dread_aura", "willing_tribute", "iron_curfew"]
+@export var edict_kind_cards: PackedStringArray = ["benevolent_lord", "bonfire_festival", "guild_charter", "accomplice_village"]
 @export var edict_scale_mult: float = 1.5
 ## 밤 전투 기본 효과 (C-160, 임시): 저울 −50↓ 「공포의 기운」 칙령 없이 약화 초 · 칙령이 있으면 + 초 / +50↑ 「영지의 기도」 보호막 = 영주 최대 HP %
 @export var scale_dread_seconds: float = 3.0
@@ -61,14 +56,6 @@ extends Resource
 @export var drawer_slot_costs: PackedInt32Array = [30, 60]
 @export var edict_burn_blood: int = 10
 @export var edict_plus_mult: float = 1.5
-## 칙령 문구의 「영지 피 50마다 · 50↑」 · 「금화 100마다 (10번까지)」
-@export var edict_blood_step: int = 50
-@export var edict_gold_step: int = 100
-@export var edict_gold_max: int = 10
-## 태그 보너스 (C-297, C-004 임시): 군림 6장 열린 포탈 거점마다 파티 공격력 +2% (최대 20%) · 그림자 6장 밤에 오르는 의심 ×0.5
-@export var edict_dominion6_pct: float = 2.0
-@export var edict_dominion6_max: float = 20.0
-@export var edict_shadow6_night: float = 0.5
 ## 밤의 전리품 종류별 확률 (C-059): 칙령 50 · 장신구 5 · 포고 20 · 설계도 10 · 칙령 다듬기 10 · 찾아온 사람 5.
 ## 아직 없는 종류(spoils_ready에 없는 것)의 몫은 칙령으로
 @export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}

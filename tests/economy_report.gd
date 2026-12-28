@@ -181,7 +181,7 @@ func _run(seed_value: int) -> Dictionary:
 		t.night_work()  # 새벽: 영지민 밤 근무 · 수면
 		# 승급 점검 (C-058: 단계 7 · 7 · 14일 → 7 · 14일)
 		if d == 7 or d == 14:
-			var cost: Dictionary = t.stage_up_cost()
+			var cost: Dictionary = BuildingLevels.stage_up_cost(t)
 			if not cost.is_empty() and t.residents >= int(cost.residents) and t.blood >= int(cost.blood) and t.gold >= int(cost.get("gold", 0)):
 				t.blood -= int(cost.blood)
 				t.gold -= int(cost.get("gold", 0))  # 재료 · 강적은 안 봄 (C-202)
@@ -234,7 +234,7 @@ func _design(t: TerritoryLogic) -> void:
 	for kind: Array in [["stone", "R"], ["wood", "F"]]:
 		while t.amount_of(kind[0]) < CLICK_BELOW and t.clears_today < CLICKS_PER_DAY:
 			var spot: Vector2i = _find_ground(t, kind[1])
-			if spot.x < 0 or t.clear_cell_now(spot).begins_with("못 함"):
+			if spot.x < 0 or ClearWork.clear_cell_now(t, spot).begins_with("못 함"):
 				break
 	# 짓는 순서 (C-059: 벌목장 · 채석장 · 농장 1단계 처음, 시작 마을에 창고 · 건축소 · C-022: 2단계에 병원)
 	var want: Array = [["lumber_yard", 1], ["quarry", 1], ["sawmill", 1], ["tax_office", 1], ["forager_hut", 1], ["canteen", 1], ["farm", 1]]
@@ -253,7 +253,7 @@ func _design(t: TerritoryLogic) -> void:
 		if _count(t, pair[0]) < pair[1]:
 			_build(t, pair[0])
 	# 창고가 가득 차 쉬는 건물 → 창고 한 채 더 (C-059)
-	for w: Dictionary in t.warnings():
+	for w: Dictionary in WorkReport.warnings(t):
 		if String(w.id) == "store_full":
 			_build(t, "storehouse")
 	# 넘침은 넘친 만큼 버림 (사람은 넘침 창에서 고름)
@@ -270,7 +270,7 @@ func _staff(t: TerritoryLogic) -> void:
 	for b in t.buildings:  # 가공 건물 (C-077): 설계 규칙은 「∞ 계속」 (새로 지으면 0개라 안 돌아감)
 		if t.logistics.is_craft(b) and not t.logistics.is_keep(b) and t.logistics.craft(b).mode == "count" and int(t.logistics.craft(b).goal) == 0:
 			t.logistics.set_craft_loop(b, true)
-	while book.builders().size() < maxi(t.under_construction(), 1) and book.add_builder():
+	while book.builders().size() < maxi(t.under_construction(), 1) and preload("res://tests/support/town_help.gd").add_builder(t):
 		pass
 	var order: Array[String] = ["canteen", "bakery", "forager_hut", "fishing_hut", "farm", "tax_office", "lumber_yard", "quarry"]
 	var list: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return b.days_left == 0 and b.id != "carpenter")

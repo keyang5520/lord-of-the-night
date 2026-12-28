@@ -156,7 +156,7 @@ func _test_lamp() -> void:
 	_check(_grab(logic, baron) and g.taken and baron.frozen > 0.0, "흔들릴 때 낚아채면 등을 빼앗음")
 	_check(not logic.lights().any(func(l: Dictionary) -> bool: return int(l.kind) == DarkTypes.Light.GATE), "성문 등이 꺼짐")
 	var hp: int = baron.hp
-	logic._damage(baron, 100, null, {})
+	logic.damage(baron, 100, null, {})
 	_check(hp - baron.hp == 150, "등을 잃은 남작은 피해 1.5배")
 
 
@@ -179,7 +179,7 @@ func _test_pray_shell() -> void:
 	var g: GimmickPrayer = logic.gimmick
 	_check(_wait_until(logic, func() -> bool: return g.monk != null), "수도사가 기도함")
 	var hp: int = g.boss.hp
-	logic._damage(g.boss, 100, null, {})
+	logic.damage(g.boss, 100, null, {})
 	_check(g.boss.hp == hp, "기도하는 동안 단장은 안 다침")
 	_check(_grab(logic, g.monk) and g.monk == null, "기도하는 수도사를 낚아채면 끊김")
 	_hurt(logic, g.boss, 0.49)
@@ -188,11 +188,11 @@ func _test_pray_shell() -> void:
 	logic = _battle("mine_golem")
 	var s: GimmickShell = logic.gimmick
 	hp = s.boss.hp
-	logic._damage(s.boss, 100, null, {})
+	logic.damage(s.boss, 100, null, {})
 	_check(hp - s.boss.hp == 50, "돌 껍질: 피해 절반")
 	_check(_wait_until(logic, func() -> bool: return s.open_left > 0.0, 60.0), "큰 기술 뒤 등이 열림")
 	hp = s.boss.hp
-	logic._damage(s.boss, 100, null, {})
+	logic.damage(s.boss, 100, null, {})
 	_check(hp - s.boss.hp == 200, "열린 동안 두 배")
 
 
@@ -209,7 +209,7 @@ func _test_far() -> void:
 	logic = _battle("skeleton_soldier|bone_abbot|skeleton_soldier" if ResourceLoader.exists("res://data/enemies/skeleton_soldier.tres") else "ghoul|bone_abbot|ghoul")
 	var b: GimmickBones = logic.gimmick
 	var foe: DarkUnit = b.foes().filter(func(u: DarkUnit) -> bool: return u != b.boss)[0]
-	logic._damage(foe, 99999, null, {})
+	logic.damage(foe, 99999, null, {})
 	_check(b.waiting.size() == 1 and _wait_until(logic, func() -> bool: return b.waiting.is_empty(), 8.0), "쓰러진 부하가 다시 일어남")
 	var count: int = b.foes().size()
 	foe = b.foes().filter(func(u: DarkUnit) -> bool: return u != b.boss)[0]
@@ -217,16 +217,16 @@ func _test_far() -> void:
 	_grab(logic, foe)
 	_check(b.waiting.is_empty() and b.foes().size() == count - 1, "낚아채서 끝내면 안 일어남")
 	_hurt(logic, b.boss, 0.4)
-	logic._damage(b.boss, 99999, null, {})
+	logic.damage(b.boss, 99999, null, {})
 	_check(b.risen and b.boss.hp > 0, "HP 절반 뒤: 수도원장도 한 번 일어남")
-	logic._damage(b.boss, 99999, null, {})
+	logic.damage(b.boss, 99999, null, {})
 	_check(b.boss.hp <= 0, "두 번은 없음")
 	logic = _battle("dwarf_shield|dwarf_commander|dwarf_shield")
 	var w: GimmickShieldWall = logic.gimmick
 	for unit in w.foes():
 		unit.pos = w.boss.pos + Vector2(20, 0) if unit != w.boss else unit.pos
 	hp = w.boss.hp
-	logic._damage(w.boss, 100, null, {})
+	logic.damage(w.boss, 100, null, {})
 	_check(hp - w.boss.hp == 25, "방패 줄: 곁에 부하가 있으면 피해 1/4")
 	_hurt(logic, w.boss, 0.49)
 	_check(not w.covered(), "HP 절반: 줄을 버림")

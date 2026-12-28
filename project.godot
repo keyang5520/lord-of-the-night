@@ -26,6 +26,14 @@ GameState="*res://autoload/game_state.gd"
 
 ; 이 게임의 분 · 칸 셈은 일부러 몫만 씀
 gdscript/warnings/integer_division=0
+; 타입을 모르는 채 부르는 곳을 경고로 (tests/test_typed_access.gd가 0인지 지킴)
+gdscript/warnings/unsafe_property_access=1
+gdscript/warnings/unsafe_method_access=1
+gdscript/warnings/directory_rules={
+"res://addons": 0,
+"res://tests": 0,
+"res://tools": 0
+}
 
 [display]
 

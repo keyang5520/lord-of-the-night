@@ -28,9 +28,9 @@ static func supervisor_ids(run: RunState, t: TerritoryLogic) -> Array[String]:
 		if run.hunter(id).is_empty():
 			ids.append(id)
 	ids.sort_custom(func(a: String, b: String) -> bool:
-		var sa: int = t.sup_star(a)
-		var sb: int = t.sup_star(b)
-		return sa > sb if sa != sb else t.companion_name(a) < t.companion_name(b))
+		var sa: int = Foremen.sup_star(t, a)
+		var sb: int = Foremen.sup_star(t, b)
+		return sa > sb if sa != sb else Foremen.companion_name(t, a) < Foremen.companion_name(t, b))
 	return ids
 
 
@@ -46,27 +46,27 @@ static func hunter_ids(run: RunState) -> Array[String]:
 
 ## 감독 카드 내용: {id, star, name, role, traits: [{name, tier, text}], effect: [줄 2], fit, master}
 static func info_supervisor(t: TerritoryLogic, id: String) -> Dictionary:
-	var star: int = clampi(t.sup_star(id), 1, 5)
-	var fits: Array[String] = _fit_buildings(t, id)
+	var star: int = clampi(Foremen.sup_star(t, id), 1, 5)
+	var fits: Array[String] = fit_buildings(t, id)
 	var fit_name: String = TerritoryLogic.building_data(fits[0]).display_name if not fits.is_empty() else ""
-	var name: String = t.companion_name(id)
+	var name: String = Foremen.companion_name(t, id)
 	var effect: Array[String] = []
 	var bonus: int = roundi(t.rules.sup_fit_bonus[star - 1] * 100.0)
 	if star >= 5:
 		effect.append("%s +%d%% · 전용" % [fit_name, bonus] if fit_name != "" else "+%d%%" % bonus)
-		var special: String = t.sup_effect_text(id)
+		var special: String = Foremen.sup_effect_text(t, id)
 		effect.append("고유: " + special if special != "" else "%s 전용" % fit_name)
 	else:
 		effect.append("%s +%d%%" % [fit_name, bonus] if fit_name != "" else "맞는 건물 없음")
 		effect.append("고유: " + String(UNIQUE_TEXT[id]) if UNIQUE_TEXT.has(id) else "다른 건물 +%d%%" % roundi(t.rules.sup_other_bonus[star - 1] * 100.0))
 	var traits: Array[Dictionary] = []
-	for tid: String in t.sup_traits(id):
+	for tid: String in Foremen.sup_traits(t, id):
 		var entry: Dictionary = t.rules.sup_traits.get(tid, {})
 		traits.append({"name": String(entry.get("name", tid)), "tier": String(entry.get("tier", "normal")), "text": String(entry.get("text", ""))})
 	return {"id": id, "star": star, "name": ("명인 " + name) if star >= 5 else name,
 		"role": "%s · %s ◎" % [t.rules.sup_titles.get(id, "관리인"), fit_name] if fit_name != "" else String(t.rules.sup_titles.get(id, "관리인")), "traits": traits, "effect": effect,
-		"fit": fits[0] if not fits.is_empty() else "", "master": String(t.companions.get(id, {}).get("master", "")),
-		"art_id": String(t.companions.get(id, {}).get("master", "")) if String(t.companions.get(id, {}).get("master", "")) != "" else id}
+		"fit": fits[0] if not fits.is_empty() else "", "master": String(((t.companions as Dictionary).get(id, {}) as Dictionary).get("master", "")),
+		"art_id": String(((t.companions as Dictionary).get(id, {}) as Dictionary).get("master", "")) if String(((t.companions as Dictionary).get(id, {}) as Dictionary).get("master", "")) != "" else id}
 
 
 ## 모험가 카드 내용 (같은 모양)
@@ -87,7 +87,7 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 		effect.append("재주: %s (★%d)" % [String(DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent)), int(h.get("star", 1))])
 		if DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))) != "":
 			effect.append("갈래: " + DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))))
-		if String(h.get("named", "")) != "":
+		if String(h.get("named", "")) != "" and run.stories.more_to_tell(String(h.named)):
 			effect.append("함께 이긴 전투 %d" % run.stories.wins_of(String(h.named)))
 	var traits: Array[Dictionary] = []
 	for tid: String in h.get("traits", []):
@@ -101,9 +101,9 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 
 
 ## 맞는 건물: 건물 데이터의 맞는 동료 (이름 있는 동료) + 감독마다 정해진 건물 (★1~3 무작위 · 명인)
-static func _fit_buildings(t: TerritoryLogic, id: String) -> Array[String]:
+static func fit_buildings(t: TerritoryLogic, id: String) -> Array[String]:
 	var list: Array[String] = []
-	for b in Array(t.companions.get(id, {}).get("fit", [])):
+	for b in Array(((t.companions as Dictionary).get(id, {}) as Dictionary).get("fit", [])):
 		list.append(String(b))
 	for data: BuildingData in TerritoryLogic.buildable_list(9):
 		if data.fit_job == id and not list.has(data.id):

@@ -45,13 +45,13 @@ var _glow_color: Color = GLOW_GOLD
 
 func _init(p_scene: DarkBattleScene) -> void:
 	scene = p_scene
-	runner = scene._logic.beats
+	runner = scene.battle.beats
 	name = "Rescue"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for row in runner.rows:
 		if String(row["do"]) == "free":
-			_hung[String(row.who)] = DarkRescueRunner._point(row.args[0])
+			_hung[String(row.who)] = DarkRescueRunner.point(row.args[0])
 			_drop[String(row.who)] = -1.0
 			var look: String = String(row.args[0]).get_slice(":", 2)
 			_looks[String(row.who)] = look if look != "" and String(row.args[0]).count(":") > 1 else "cocoon"
@@ -61,14 +61,14 @@ func _init(p_scene: DarkBattleScene) -> void:
 
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	for node: Control in [scene._dawn_bar, scene._dawn_label]:  # 구출 전투는 새벽빛이 없음
+	for node: Control in [scene.dawn_bar, scene.dawn_label]:  # 구출 전투는 새벽빛이 없음
 		node.visible = false
-	_line = scene._line_label("RescueLine", Color(1.0, 0.92, 0.7))
+	_line = scene.line_label("RescueLine", Color(1.0, 0.92, 0.7))
 	_line.add_theme_font_override("font", DarkHud.font("t"))
 	_line.add_theme_font_size_override("font_size", DarkHud.font_size("t"))
-	_line.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.8)))
-	scene._center(_line, "tc", 46.0)
-	scene._lesson_label = _line
+	_line.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.8)))
+	scene.center(_line, "tc", 46.0)
+	scene.lesson_label = _line
 	_skip = GameTheme.skip_button("RescueSkip", skip_talk, "")
 	_skip.visible = false
 	add_child(_skip)
@@ -77,7 +77,7 @@ func _ready() -> void:
 
 ## 이 동안 시간이 멈춤: 대사 · 서약 · 되찾은 스킬을 쓸 때까지 ([자동]이면 기다리지 않음)
 func waiting() -> bool:
-	return not scene._over and not runner.held.is_empty() and not (scene._auto and _held() == "learn")
+	return not scene.over and not runner.held.is_empty() and not (scene.auto and _held() == "learn")
 
 
 func _held() -> String:
@@ -89,44 +89,44 @@ func _on_beat(id: String, row: Dictionary) -> void:
 		"talk":
 			_shown = 0.0
 			_t = 0.0
-			scene._cancel_aim()
+			scene.cancel_aim()
 		"hint":
 			_hint = row.text
 		"say":
 			_said = ("%s 「%s」" % [row.who, row.text]) if row.who != "" else String(row.text)
 			_say_left = SAY_SECONDS
 		"free":
-			_drop[String(row.who)] = DROP_SECONDS if scene._quick else 0.0
+			_drop[String(row.who)] = DROP_SECONDS if scene.quick else 0.0
 			_show_cards()
 		"oath":
 			scene.open_new_slots()
-			if not scene._quick:
+			if not scene.quick:
 				_open_oath(String(row.who), String(row.text))
 		"learn":
-			scene._cancel_aim()
+			scene.cancel_aim()
 		"glow":
 			_glow = 0.0
 			_glow_color = GLOW_RED if row.args[0] == "red" else GLOW_GOLD
 		"spawn":  # 이름을 따로 단 적 (어미 거미)은 크게
-			for unit in scene._logic.stage_units:
-				var who: DarkActor = scene._stage_view.actor(unit) if String(row.args[0]).contains("name=%s" % unit.data.display_name) else null
+			for unit in scene.battle.stage_units:
+				var who: DarkActor = scene.stage_view.actor(unit) if String(row.args[0]).contains("name=%s" % unit.data.display_name) else null
 				if who != null:
 					who.size = BIG
 
 
 ## 아직 매달린 동료의 카드는 숨김
 func _show_cards() -> void:
-	for unit: DarkUnit in scene._ally_cards:
-		(scene._ally_cards[unit] as Control).visible = unit.entered
+	for unit: DarkUnit in scene.ally_cards:
+		(scene.ally_cards[unit] as Control).visible = unit.entered
 
 
 ## 서약: 영주 집 지하에 등이 켜지고 스킬이 돌아옴 (OathScene의 두 쪽만. 약속의 말은 앞의 대사가 함)
 func _open_oath(skill_id: String, line: String) -> void:
-	scene._cancel_aim()
+	scene.cancel_aim()
 	_oath = OathScene.new()
 	_oath.name = "OathScene"
-	_oath._friend = DarkActor.new("bram")
-	_oath._lit = clampi(_oaths_before() + 1, 1, OathScene.LAMPS)
+	_oath.friend = DarkActor.new("bram")
+	_oath.lit = clampi(_oaths_before() + 1, 1, OathScene.LAMPS)
 	_oath.pages.assign([{"kind": "lamp"}, {"kind": "skill", "id": skill_id, "line": line}])
 	_oath.finished.connect(func() -> void:
 		_oath.queue_free()
@@ -137,10 +137,10 @@ func _open_oath(skill_id: String, line: String) -> void:
 
 ## 이 전투 전에 맺은 서약 수. 시험판 (런 없음)은 같이 온 동료 수
 func _oaths_before() -> int:
-	if scene._in_night():
-		return GameState.run.rescue_log.oath_done.size()
+	if scene.in_night():
+		return GameStore.now.run.rescue_log.oath_done.size()
 	var count: int = 0
-	for unit in scene._logic.stage_units:
+	for unit in scene.battle.stage_units:
 		if unit.is_ally() and not _hung.has(unit.get_display_name()):
 			count += 1
 	return count
@@ -149,7 +149,7 @@ func _oaths_before() -> int:
 # ── 대사 ──────────────────────────────────────────────
 
 func advance() -> void:
-	if _held() != "talk" or scene._over:
+	if _held() != "talk" or scene.over:
 		return
 	if _shown < String(runner.held.text).length():
 		_shown = 9999.0
@@ -164,7 +164,7 @@ func skip_talk() -> void:
 
 
 func _talking() -> bool:
-	return _held() == "talk" and not scene._over
+	return _held() == "talk" and not scene.over
 
 
 func _input(event: InputEvent) -> void:
@@ -197,12 +197,12 @@ func _process(delta: float) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if _talking() else Control.MOUSE_FILTER_IGNORE
 	_skip.visible = _talking()
 	_skip.position = _talk_box().position + Vector2(_talk_box().size.x - _skip.size.x, -_skip.size.y - 6.0)
-	if scene._over and _oath != null:  # 서약 중에 AI 자동전투로 끝낸 경우
+	if scene.over and _oath != null:  # 서약 중에 AI 자동전투로 끝낸 경우
 		_oath.queue_free()
 		_oath = null
-	_say_left = maxf(_say_left - (0.0 if scene._paused else delta), 0.0)
+	_say_left = maxf(_say_left - (0.0 if scene.paused else delta), 0.0)
 	_line.text = _lesson() if _held() == "learn" else (_said if _say_left > 0.0 else _hint)
-	_line.visible = _line.text != "" and not _talking() and not scene._over
+	_line.visible = _line.text != "" and not _talking() and not scene.over
 	_line.add_theme_color_override("font_color", DarkHud.GOLD if _held() == "learn" else Color(1.0, 0.92, 0.7))
 	queue_redraw()
 
@@ -213,8 +213,8 @@ func _lesson() -> String:
 
 
 func _slot_of(skill_id: String) -> int:
-	for i in scene._logic.lord_skills.size():
-		if scene._logic.lord_skills[i].id == skill_id:
+	for i in scene.battle.lord_skills.size():
+		if scene.battle.lord_skills[i].id == skill_id:
 			return i
 	return -1
 
@@ -222,9 +222,9 @@ func _slot_of(skill_id: String) -> int:
 ## 결과 창의 한 줄
 func result_tip() -> String:
 	var who: String = " · ".join(PackedStringArray(_hung.keys()))
-	if scene._logic.get_result() == BattleOutcome.Result.VICTORY:
+	if scene.battle.get_result() == BattleOutcome.Result.VICTORY:
 		return "%s 새벽까지 함께합니다. 더 싸워도, 힘들면 바로 성으로 돌아가도 됩니다." % BattleTypes.josa(who, "이", "가")
-	if scene._in_night():
+	if scene.in_night():
 		return "%s 아직 버티고 있어요. 구할 때까지 그 자리에 있으니 내일 밤 다시 가세요." % BattleTypes.josa(who, "은", "는")
 	return "%s 구하지 못했어요. 「다시 사냥」으로 처음부터 해 볼 수 있어요." % BattleTypes.josa(who, "을", "를")
 
@@ -232,7 +232,7 @@ func result_tip() -> String:
 # ── 그리기 ────────────────────────────────────────────
 
 func _draw() -> void:
-	if scene._over:
+	if scene.over:
 		return
 	if _talking():
 		_draw_talk()
@@ -249,8 +249,7 @@ func _draw_talk() -> void:
 	var who: String = String(runner.held.who)
 	var text: String = String(runner.held.text)
 	var box: Rect2 = _talk_box()
-	draw_rect(box, Color(DarkHud.PANEL, 0.96))
-	draw_rect(box, DarkHud.SILVER_LOW, false, 2.0)
+	draw_style_box(MoonTheme.talk(), box)
 	var pad: float = 22.0
 	var face: Texture2D = _face(who)
 	if face != null:
@@ -278,11 +277,11 @@ func _face(who: String) -> Texture2D:
 ## 배우는 스킬: 칸에 금색 테 + 부를 적에 금색 고리와 걸어 나올 길
 func _draw_lesson() -> void:
 	var slot: int = _slot_of(runner.learning)
-	if slot >= 0 and slot < scene._skill_buttons.size():
-		draw_set_transform(scene._skill_buttons[slot].global_position - global_position)
+	if slot >= 0 and slot < scene.skill_buttons.size():
+		draw_set_transform(scene.skill_buttons[slot].global_position - global_position)
 		DarkHud.glow(self, 0, 0, 51, 60, DarkHud.GOLD)
 		draw_set_transform(Vector2.ZERO)
-	var view: DarkStageView = scene._stage_view
+	var view: DarkStageView = scene.stage_view
 	var origin: Vector2 = view.global_position - global_position
 	for target in lesson_targets():
 		var from: Vector2 = origin + view.to_view(view.seat(target)) - Vector2(0.0, 18.0)
@@ -290,7 +289,7 @@ func _draw_lesson() -> void:
 		if runner.learning != "dh_whisper":
 			continue
 		var out: Vector2 = target.pos
-		while scene._logic.in_web(out):
+		while scene.battle.in_web(out):
 			out.x -= 10.0
 		var to: Vector2 = Vector2((origin + view.to_view(out - Vector2(60.0, 0.0))).x, from.y)
 		draw_dashed_line(from - Vector2(44.0, 0.0), to, Color(DarkHud.GOLD, 0.75), 3.0, 14.0)
@@ -300,11 +299,11 @@ func _draw_lesson() -> void:
 
 ## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 = 횃불 든 적 · 서약의 잔 = 피를 내줄 동료 · 박쥐 장막 = 횃불 든 적 모두 · 피의 가호 = 가장 다친 동료
 func lesson_targets() -> Array[DarkUnit]:
-	var logic: DarkBattleLogic = scene._logic
+	var logic: DarkBattleLogic = scene.battle
 	var out: Array[DarkUnit] = []
 	match runner.learning:
 		"dh_oath":
-			out.append(logic._oath_giver(null))
+			out.append(logic.oath_giver(null))
 		"dh_stroke":  # 금색 선이 대신 가리킴 (DarkBattleScene.guide_line)
 			return out
 		"dh_bless":  # 가장 많이 다친 동료
@@ -351,7 +350,7 @@ func draw_on_stage(view: DarkStageView) -> void:
 		if _glow >= 0.0:
 			var fade: float = sin(PI * _glow / GLOW_SECONDS)
 			for ring in 5:
-				view.draw_circle(view._foot(_hung[named]) - Vector2(0, 28.0) * view.dot(), (14.0 + ring * 13.0) * view.dot(), Color(_glow_color, 0.13 * fade))
+				view.draw_circle(view.foot_of(_hung[named]) - Vector2(0, 28.0) * view.dot(), (14.0 + ring * 13.0) * view.dot(), Color(_glow_color, 0.13 * fade))
 
 
 ## 아직 안 풀려난 동료의 서 있는 모습
@@ -362,12 +361,12 @@ func _draw_figure(view: DarkStageView, named: String, at: Vector2, tint: Color) 
 	who.t = _t
 	who.face = -1
 	if who.tex != null:
-		view._draw_actor(who, at, tint, false)
+		view.draw_actor(who, at, tint, false)
 
 
 func _draw_bell(view: DarkStageView) -> void:
 	var d: float = view.dot()
-	var foot: Vector2 = view._foot(DarkRescueRunner.BELL)
+	var foot: Vector2 = view.foot_of(DarkRescueRunner.BELL)
 	var swing: float = sin(_t * 14.0) * 5.0 if runner.rung else 0.0
 	view.draw_rect(Rect2(foot + Vector2(-13, -52) * d, Vector2(4, 52) * d), WOOD)
 	view.draw_rect(Rect2(foot + Vector2(9, -52) * d, Vector2(4, 52) * d), WOOD)
@@ -380,7 +379,7 @@ func _draw_bell(view: DarkStageView) -> void:
 ## 교수대: 기둥 · 가로대 · 목에 걸린 밧줄. 풀려나면 밧줄이 끊어져 흔들림
 func _draw_gallows(view: DarkStageView, named: String) -> void:
 	var d: float = view.dot()
-	var foot: Vector2 = view._foot(_hung[named])
+	var foot: Vector2 = view.foot_of(_hung[named])
 	var free: bool = float(_drop[named]) >= 0.0
 	view.draw_rect(Rect2(foot + Vector2(22, -92) * d, Vector2(6, 92) * d), WOOD)
 	view.draw_rect(Rect2(foot + Vector2(-8, -96) * d, Vector2(40, 6) * d), WOOD)
@@ -405,7 +404,7 @@ func _draw_hut(view: DarkStageView, named: String) -> void:
 func _draw_prop(view: DarkStageView, file: String, at: Vector2, foot: Vector2) -> void:
 	var tex: Texture2D = PixelArt.texture("battle/props", file)
 	if tex != null:
-		view.draw_texture_rect(tex, Rect2(view._foot(at) - foot * view.dot(), tex.get_size() * view.dot()), false)
+		view.draw_texture_rect(tex, Rect2(view.foot_of(at) - foot * view.dot(), tex.get_size() * view.dot()), false)
 
 
 ## 무덤 셋 곁의 엘린
@@ -417,7 +416,7 @@ func _draw_graves(view: DarkStageView, named: String) -> void:
 ## 모닥불 곁의 사냥꾼과 둘레에 깔린 덫 (C-320). 풀려나면 덫만 남음
 func _draw_traps(view: DarkStageView, named: String) -> void:
 	var d: float = view.dot()
-	var foot: Vector2 = view._foot(_hung[named])
+	var foot: Vector2 = view.foot_of(_hung[named])
 	for one: Vector2 in [Vector2(-44, 4), Vector2(-26, -30), Vector2(-20, 28), Vector2(30, 22)]:
 		var at: Vector2 = foot + one * d
 		view.draw_rect(Rect2(at + Vector2(-9, -2) * d, Vector2(18, 4) * d), STONE_LOW)
@@ -432,7 +431,7 @@ func _draw_cocoon(view: DarkStageView, named: String) -> void:
 	var d: float = view.dot()
 	var gone: float = float(_drop[named])
 	if gone < DROP_SECONDS:
-		var foot: Vector2 = view._foot(_hung[named])
+		var foot: Vector2 = view.foot_of(_hung[named])
 		var fall: float = clampf(gone / DROP_SECONDS, 0.0, 1.0) if gone >= 0.0 else 0.0
 		var sway: float = sin(_t * 1.7) * 3.0 + (sin(_t * 23.0) * 1.5 if fmod(_t, 3.2) < 0.5 else 0.0)
 		var mid: Vector2 = foot + Vector2(sway * d * (1.0 - fall), lerpf(-44.0, -20.0, fall) * d)

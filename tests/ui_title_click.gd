@@ -161,16 +161,16 @@ func _run() -> void:
 	await _frames(20)
 	var land: Node = current_scene
 	_check(land.scene_file_path == gs.TERRITORY_SCENE and gs.run.territory.day == 1, "목록에서 누름 → 1일 영지")
-	_check(not is_instance_valid(land._cutscene) and not is_instance_valid(land._talk) and not land._report_box.visible and not gs.guide_busy(), "컷신 · 대화창 없이 바로 영지")
+	_check(not is_instance_valid(land.cutscene) and not is_instance_valid(land.talk) and not land.report_box.visible and not gs.guide_busy(), "컷신 · 대화창 없이 바로 영지")
 	await _shot("solo_day1")
-	land._minute = TerritoryHud.DAY_START + 235.0  # 09:55 (떠돌이는 10:00)
+	land.minute = TerritoryHud.DAY_START + 235.0  # 09:55 (떠돌이는 10:00)
 	gs.run.territory.minute = 235
 	for i in 1500:
 		await process_frame
-		if gs.run.territory.gate.waiting() > 0 or is_instance_valid(land._cutscene) or is_instance_valid(land._talk):
+		if gs.run.territory.gate.waiting() > 0 or is_instance_valid(land.cutscene) or is_instance_valid(land.talk):
 			break
 	await _frames(5)
-	_check(gs.run.territory.gate.waiting() == 3 and not is_instance_valid(land._cutscene) and not is_instance_valid(land._talk) and not gs.guide_busy(),
+	_check(gs.run.territory.gate.waiting() == 3 and not is_instance_valid(land.cutscene) and not is_instance_valid(land.talk) and not gs.guide_busy(),
 		"떠돌이 도착: 대화창 없이 종만 (%d명, %d분)" % [gs.run.territory.gate.waiting(), gs.run.territory.minute])
 	gs.delete_save()
 	print("실패 %d" % _failures)

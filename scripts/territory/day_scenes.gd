@@ -213,9 +213,9 @@ func _finish_bet(lines: Array[String]) -> void:
 	var lost: Dictionary = b if won == a else a
 	bet.won = int(won.id)
 	for pair: Array in [[a, b], [b, a]]:  # 겨룬 둘은 친해짐
-		pair[0].rivals.erase(int(pair[1].id))
-		if not pair[0].friends.has(int(pair[1].id)) and not pair[0].family.has(int(pair[1].id)):
-			pair[0].friends.append(int(pair[1].id))
+		(pair[0].rivals as Array).erase(int(pair[1].id))
+		if not (pair[0].friends as Array).has(int(pair[1].id)) and not (pair[0].family as Array).has(int(pair[1].id)):
+			(pair[0].friends as Array).append(int(pair[1].id))
 		t.book.add_memory_text(pair[0], "bet", "신나게 겨룬 날", r.bet_mood, 2)
 	var text: String = "내기: %s %s 이겼습니다. 둘은 친구가 됐습니다." % [BattleTypes.josa(String(won.name), "이", "가"), BattleTypes.josa(String(lost.name), "을", "를")]
 	if int(bet.pick) == int(won.id):
@@ -227,13 +227,13 @@ func _finish_bet(lines: Array[String]) -> void:
 func _raise_star(p: Dictionary, building_id: String) -> String:
 	var r: TerritoryRules = _rules()
 	var skill: String = String(ResidentBook.SKILL_FOR.get(building_id, ""))
-	var star: int = maxi(int(p.skills.get(skill, 0)), 1)
+	var star: int = maxi(int((p.skills as Dictionary).get(skill, 0)), 1)
 	if skill == "" or star >= r.bet_star_max:
 		_terr().book.add_memory_text(p, "bet_won", "영주님이 나를 믿어 주셨다", r.bet_mood * 2, 3)
 		return "거신 대로입니다. (%s의 기분 +%d)" % [p.name, r.bet_mood * 2]
 	if not p.has("exp"):
 		p.exp = {}
-	p.exp[skill] = maxi(int(p.exp.get(skill, 0)), int(r.exp_thresholds[star - 1]))
+	p.exp[skill] = maxi(int((p.exp as Dictionary).get(skill, 0)), int(r.exp_thresholds[star - 1]))
 	return "거신 대로입니다. 오늘 밤 %s의 %s 솜씨가 ★%d이 됩니다." % [p.name, String(_terr().book.table.skills.get(skill, skill)), star + 1]
 
 
@@ -296,10 +296,10 @@ func _trail_from(from: Vector2i) -> Array:
 	for y in range(from.y - r.bread_far, from.y + r.bread_far + 1):
 		for x in range(from.x - r.bread_far, from.x + r.bread_far + 1):
 			var c := Vector2i(x, y)
-			if maxi(absi(x - from.x), absi(y - from.y)) < r.bread_near or not t.logistics.walkable(c) or t.is_road(c):
+			if maxi(absi(x - from.x), absi(y - from.y)) < r.bread_near or not t.logistics.walkable(c) or ClearWork.is_road(t, c):
 				continue
 			for d: Vector2i in [Vector2i.UP, Vector2i.LEFT, Vector2i.RIGHT]:
-				if t.base_ground(c + d) in ["F", "R", "N"] or not t.ruin_at(c + d).is_empty():
+				if t.base_ground(c + d) in ["F", "R", "N"] or not ClearWork.ruin_at(t, c + d).is_empty():
 					spots.append(c)
 					break
 	for i in mini(12, spots.size()):
@@ -473,7 +473,7 @@ func join(person_id: int) -> String:
 	if skill != "":
 		if not p.has("exp"):
 			p.exp = {}
-		p.exp[skill] = int(p.exp.get(skill, 0)) + r.mate_exp
+		p.exp[skill] = int((p.exp as Dictionary).get(skill, 0)) + r.mate_exp
 	t.book.add_memory_text(p, "mate", "%s 보낸 낮" % BattleTypes.josa(mate_name(), "과", "와"), r.mate_mood, 2)
 	return "%s %s 옆에서 거듭니다." % [BattleTypes.josa(String(p.name), "이", "가"), mate_name()]
 

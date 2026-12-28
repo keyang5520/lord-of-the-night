@@ -38,6 +38,16 @@ extends Resource
 ## 등을 빼앗긴 뒤 굳는 초 · 받는 피해 배율
 @export var lamp_taken_freeze: float = 3.0
 @export var lamp_taken_mult: float = 1.5
+## 약속과 약속 사이 · 남작이 되받아 큰 기술을 모으기까지의 초
+@export var lamp_call_gap: float = 5.5
+@export var lamp_answer: float = 1.2
+## 등을 빼앗긴 뒤: 등 기름을 던지는 간격 · 날아오는 초 · 불의 반지름 · 타는 초 · 맞은 동료가 잃는 최대 HP · 남작의 걸음
+@export var oil_every: float = 6.5
+@export var oil_warn: float = 1.5
+@export var oil_radius: float = 95.0
+@export var oil_seconds: float = 7.0
+@export var oil_hurt: float = 0.14
+@export var oil_speed: float = 1.35
 
 @export_group("기도 (은도끼 수도사단장)")
 @export var pray_first: float = 4.0

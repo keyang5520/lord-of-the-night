@@ -71,7 +71,7 @@ func is_placed() -> bool:
 	return _placed
 
 
-static func _sum(list: Array, count: int) -> float:
+static func sum(list: Array, count: int) -> float:
 	var total: float = 0.0
 	for i in count:
 		total += float(list[i])
@@ -80,7 +80,7 @@ static func _sum(list: Array, count: int) -> float:
 
 ## 공격 시작부터 닿기까지의 초
 func windup() -> float:
-	return _sum(TIMES["bow"], STRIKE_BOW) if BOWS.has(id) else _sum(TIMES["attack"], STRIKE)
+	return sum(TIMES["bow"], STRIKE_BOW) if BOWS.has(id) else sum(TIMES["attack"], STRIKE)
 
 
 func play(p_act: String) -> void:
@@ -92,7 +92,7 @@ func play(p_act: String) -> void:
 
 ## 한 번짜리 동작 (공격 · 맞음)이 끝났나
 func done() -> bool:
-	return t >= _sum(_times(), _times().size())
+	return t >= sum(_times(), _times().size())
 
 
 ## 방금 때림: 닿는 장부터 이어서 (규칙의 피해가 난 순간 = 닿는 장)
@@ -119,7 +119,7 @@ func frame() -> int:
 	var times: Array = _times()
 	var left: float = t if act != "attack" or _struck else minf(t, windup() - 0.001)  # 아직 안 때렸으면 닿기 직전 자세에서 기다림
 	if act == "idle" or act == "walk":
-		left = fmod(t, _sum(times, times.size()))
+		left = fmod(t, sum(times, times.size()))
 	for i in times.size():
 		left -= float(times[i])
 		if left < 0.0:

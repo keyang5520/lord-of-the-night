@@ -40,7 +40,7 @@ func _foes(logic: DarkBattleLogic) -> Array:
 func _kill_all(logic: DarkBattleLogic) -> void:
 	for foe: DarkUnit in _foes(logic):
 		foe.hp = 0
-		logic._knock_out(foe)
+		logic.knock_out(foe)
 
 
 ## 화면처럼: 멈춘 줄은 직접 넘기며 진행
@@ -64,7 +64,7 @@ func _order() -> void:
 	var out: Array = _foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.in_web(u.pos))
 	_check(logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == E).size() == 3 and not out.is_empty(), "거미 셋이 차례로, 거미줄 밖으로 내려옴")
 	_kill_all(logic)
-	_check(not logic._check_over(), "셋을 다 잡아도 아직 안 끝남")
+	_check(not logic.check_over(), "셋을 다 잡아도 아직 안 끝남")
 	for i in 7:
 		logic.step()
 	_check(bran.on_stage() and run.held.get("do", "") == "talk", "고치에서 풀려나 말함")

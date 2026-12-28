@@ -60,22 +60,21 @@ static func enlarge(row: Button) -> void:
 
 
 ## 심부름 카드: 누르면 세바스가 둘 중 하나를 물음 (ErrandScene). 정하면 카드가 사라짐
-static func errand(scene: Node, box: Container, row: Dictionary) -> void:
+static func errand(scene: TerritoryScene, box: Container, row: Dictionary) -> void:
 	var inner: VBoxContainer = card(box, "ErrandCard", "오늘 하나만", BELL)
-	var line: Button = scene.todo_row(inner, "ErrandTodo", "세바스에게 시킬 일", "고르기", CozyTheme.GRAPE, func() -> void: ErrandScene.open(scene),
-		"하나를 시키면 다른 하나는 못 합니다. 결과는 오늘 밤이나 내일 새벽에 보입니다.
-18:00까지 말씀이 없으면 세바스가 숨기는 쪽을 합니다")
+	var line: Button = TodoSide.todo_row(scene, inner, "ErrandTodo", "세바스에게 시킬 일", "고르기", CozyTheme.GRAPE, func() -> void: ErrandScene.open(scene),
+		"하나를 시키면 다른 하나는 못 합니다. 결과는 오늘 밤이나 내일 새벽에 보입니다.\n18:00까지 말씀이 없으면 세바스가 숨기는 쪽을 합니다")
 	enlarge(line)
 	note(inner, "ErrandPair", "%s / %s" % [row.a.title, row.b.title], 14, CozyTheme.INK)
 
 
 ## 어젯밤 가져온 것으로 오늘 할 수 있게 된 일 (전용 아이템 → 연구, 하나만). 할 일이 없으면 안 보임
-static func night_loot(scene: Node, box: Container) -> void:
-	var made: Dictionary = loot_use(scene._run)
+static func night_loot(scene: TerritoryScene, box: Container) -> void:
+	var made: Dictionary = loot_use(scene.the_run)
 	if made.is_empty():
 		return
-	scene.todo_row(box, "LootTodo", "어젯밤의 짐 · %s" % made.what, "%s ›" % made.use, CozyTheme.LEAF,
-		scene.open_smithy.bind("exclusive") if made.kind == "smithy" else scene.open_research, "%s: 어젯밤 가져온 것으로 지금 할 수 있습니다" % made.use)
+	TodoSide.todo_row(scene, box, "LootTodo", "어젯밤의 짐 · %s" % made.what, "%s ›" % made.use, CozyTheme.LEAF,
+		(func() -> void: TownWindows.open_smithy(scene, "exclusive")) if made.kind == "smithy" else (func() -> void: TownWindows.open_research(scene)), "%s: 어젯밤 가져온 것으로 지금 할 수 있습니다" % made.use)
 
 
 ## {kind: smithy · research, what 가져온 것, use 할 수 있는 일}. 없으면 {}
@@ -97,14 +96,14 @@ static func loot_use(run: RunState) -> Dictionary:
 
 
 ## 「그 밖에 n」 줄. more가 비었으면 안 보임
-static func fold(scene: Node, box: Container, more: VBoxContainer) -> void:
+static func fold(scene: TerritoryScene, box: Container, more: VBoxContainer) -> void:
 	var n: int = 0
 	for child: Node in more.get_children():
 		n += int(child is Button or child is PanelContainer)
 	if n == 0:
 		more.visible = false
 		return
-	var open: bool = bool(scene._pref("todo_more", false))
+	var open: bool = bool(scene.pref("todo_more", false))
 	more.visible = open
 	var b := Button.new()
 	b.name = "TodoMoreToggle"
@@ -116,8 +115,8 @@ static func fold(scene: Node, box: Container, more: VBoxContainer) -> void:
 	CozyTheme.ink_button(b)
 	b.tooltip_text = "급하지 않은 일입니다. 누르면 펼치기 · 접기"
 	b.pressed.connect(func() -> void:
-		scene._set_pref("todo_more", not open)
-		scene._refresh_todos())
+		scene.set_pref("todo_more", not open)
+		TodoSide.refresh_todos(scene))
 	box.add_child(b)
 	box.move_child(b, more.get_index())
 

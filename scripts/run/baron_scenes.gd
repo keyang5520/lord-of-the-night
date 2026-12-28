@@ -34,7 +34,7 @@ static func _say(who: String, text: String, face: String = "") -> Dictionary:
 
 static func varg_ledger(run: RunState) -> StoryScript:
 	var reader: String = "finch" if run.recruited.has("finch") else "h_kas" if has_named(run, "h_kas") else "sebas"
-	var opener: String = {"finch": "줄임말이네요. 잠깐만요… 읽을 수 있어요.", "h_kas": "이 숫자, 본 적 있어. 7년 전 줄이야. 받는 사람 칸이 여긴 안 긁혔군."}.get(reader, "군대에서 쓰는 줄임말입니다. 읽어 드리지요.")
+	var opener: String = {"finch": "줄임말이네요. 잠깐만요… 읽을 수 있어요.", "h_kas": "이 숫자, 본 적 있어. 7년 전에 한 번 들어온 그 큰돈이야. 준 사람 칸이 여긴 안 긁혔군."}.get(reader, "군대에서 쓰는 줄임말입니다. 읽어 드리지요.")
 	var ledger: Array = [
 		_narr("쓰러진 바르그의 품에서 기름에 전 장부 한 권이 떨어진다. 숫자와 줄임말뿐이다."),
 		_say(reader, opener),
@@ -78,8 +78,13 @@ static func supper(run: RunState) -> StoryScript:
 		_narr("식당에 불을 다 켰다. 오늘은 자리가 모자란다."),
 		_say("sebas", "밤 일은 밤에 하시고, 우선 앉으시지요. 식은 국은 아무도 용서하지 않습니다.", "smile"),
 	]}]
-	for named: String in BaronPlan.bond_list(run):
-		pages.append({"bg": "supper", "left": named, "right": "mirabel", "lines": [_say(named, String(BaronPlan.SUPPER[named]))]})
+	var mates: Array = Array(BaronPlan.bond_list(run))
+	mates.sort_custom(func(a: String, b: String) -> bool: return run.stories.wins_of(a) < run.stories.wins_of(b))  # 가장 오래 함께 싸운 사람이 마지막에, 다음 이야기를 꺼내다 맒
+	for named: String in mates:
+		var said: Array = [_say(named, String(BaronPlan.SUPPER[named]))]
+		if named == String(mates[-1]) and BaronPlan.SUPPER_NEXT.has(named):
+			said.append_array([_say(named, String(BaronPlan.SUPPER_NEXT[named])), _say("mirabel", "다녀와서 들을게. 꼭.", "troubled")])
+		pages.append({"bg": "supper", "left": named, "right": "mirabel", "lines": said})
 	for id: String in OVERSEERS:
 		if run.recruited.has(id):
 			pages.append({"bg": "supper", "left": id, "right": "mirabel", "lines": [_say(id, String(OVERSEERS[id][1]))]})
@@ -97,5 +102,6 @@ static func supper(run: RunState) -> StoryScript:
 	else:
 		last.append(_narr("밖에서 누군가 묻는다. 「내일도 여기서 밥 먹는 거죠?」"))
 	last.append(_say("mirabel", "콜록… 많이 먹어 둬. 다 같이 갈 거니까.", "cough"))
+	pages.append({"bg": "supper", "left": "sebas", "right": "mirabel", "lines": (LieThread.ROAD.supper as Array).map(func(l: Array) -> Dictionary: return _narr(String(l[1])) if String(l[0]) == "" else _say(String(l[0]), String(l[1]), String(l[2])))})  # 7년의 가방을 풂
 	pages.append({"bg": "supper", "left": "tobin" if last.size() > 2 else "sebas", "right": "mirabel", "lines": last})
 	return _story("supper12", "마지막 저녁 (새 이야기)", pages)

@@ -256,7 +256,7 @@ func _run() -> void:
 	night = gs.night_map
 
 	# 성을 누르면 귀환 확인 창 (C-307)
-	var castle_at: String = night._castle()
+	var castle_at: String = night.castle()
 	scene._click_site(castle_at)
 	await _frames(3)
 	var asked: bool = ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("성으로 돌아가시겠습니까")

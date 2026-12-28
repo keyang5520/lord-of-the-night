@@ -5,6 +5,7 @@ extends Control
 
 const TOLD_SECONDS: float = 2.6
 const SAID_SECONDS: float = 2.4
+const LINE_GAP: float = 2.2
 const MOON := Color("cfe0ff")
 const BONE := Color("d9d2bc")
 const IRON := Color("8f8aa0")
@@ -14,13 +15,15 @@ var gimmick: DarkGimmick
 var _hint: Label
 var _told: Label
 var _told_left: float = 0.0
+var _queue: Array[Dictionary] = []
+var _busy: float = 0.0
 ## 장치가 막 바뀐 자리에서 퍼지는 고리: {pos, color, left}
 var _waves: Array[Dictionary] = []
 
 
 func _init(p_scene: DarkBattleScene) -> void:
 	scene = p_scene
-	gimmick = scene._logic.gimmick
+	gimmick = scene.battle.gimmick
 	name = "GimmickView"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,8 +35,8 @@ func _init(p_scene: DarkBattleScene) -> void:
 
 
 func _line(node_name: String, color: Color, y: float) -> Label:
-	var label: Label = scene._line_label(node_name, color)
-	label.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.7)))
+	var label: Label = scene.line_label(node_name, color)
+	label.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.7)))
 	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label.position.y = y
@@ -42,17 +45,28 @@ func _line(node_name: String, color: Color, y: float) -> Label:
 
 
 func _say(unit: DarkUnit, text: String) -> void:
-	if scene._quick:
+	if scene.quick:
 		return
-	if unit != null and unit.on_stage():
-		scene._fx.append({"kind": "line", "unit": unit, "pos": unit.pos, "text": text, "life": SAID_SECONDS, "total": SAID_SECONDS})
+	_queue.append({"unit": unit, "text": text})
+
+
+## 말은 한 번에 하나 (해설 줄 · 머리 위 말 · 「들켰다!」 띠가 겹치지 않게)
+func _next_line() -> void:
+	if _queue.is_empty() or _busy > 0.0 or scene.banner_left > 0.0:
 		return
-	_told.text = text
+	var one: Dictionary = _queue.pop_front()
+	var unit: DarkUnit = one.unit
+	_busy = LINE_GAP
+	if unit != null:
+		if unit.on_stage():
+			scene.skill_fx.append({"kind": "line", "unit": unit, "pos": unit.pos, "text": one.text, "life": SAID_SECONDS, "total": SAID_SECONDS})
+		return
+	_told.text = one.text
 	_told_left = TOLD_SECONDS
 
 
 func _happen(what: String, at: Vector2) -> void:
-	if scene._quick:
+	if scene.quick:
 		return
 	var color: Color = DarkBattleScene.GOLD
 	match what:
@@ -66,13 +80,15 @@ func _happen(what: String, at: Vector2) -> void:
 			color = DarkBattleScene.RED
 	_waves.append({"pos": at, "color": color, "left": 0.7})
 	if what.begins_with("lamp"):
-		scene._stage_view.fx._shake(3.0 if what != "lamp_out" else 6.0)
+		scene.stage_view.fx.shake(3.0 if what != "lamp_out" else 6.0)
 
 
 func _process(delta: float) -> void:
-	if scene._over:
+	if scene.over:
 		visible = false
 		return
+	_busy = maxf(_busy - delta, 0.0)
+	_next_line()
 	var line: String = gimmick.hint()
 	if _hint.text != line:
 		_hint.text = line
@@ -99,7 +115,7 @@ func draw_under(view: DarkStageView) -> void:
 				view.draw_rect(Rect2(at + Vector2(-7, -3) * d, Vector2(6, 4) * d), IRON)
 				view.draw_rect(Rect2(at + Vector2(1, -4) * d, Vector2(7, 5) * d), IRON.darkened(0.25))
 			"moon":
-				view._broken(at, float(mark.radius) * DarkStageView.K, Color(MOON, 0.7))
+				view.is_broken(at, float(mark.radius) * DarkStageView.K, Color(MOON, 0.7))
 			"bones":
 				for bone: Vector2 in [Vector2(-6, 0), Vector2(0, -3), Vector2(5, 1)]:
 					view.draw_line(at + (bone + Vector2(-3, 1)) * d, at + (bone + Vector2(3, -1)) * d, BONE, 1.6 * d)
@@ -107,9 +123,13 @@ func draw_under(view: DarkStageView) -> void:
 				for coin: Vector2 in [Vector2(-9, 2), Vector2(-3, 5), Vector2(4, 4), Vector2(10, 1), Vector2(0, -2)]:
 					view.draw_circle(at + coin * d, 2.0 * d, DarkHud.DARK)
 					view.draw_circle(at + coin * d, 1.4 * d, DarkBattleScene.GOLD)
-				view._foot_ring(at_stage(view, mark), 19.0, DarkBattleScene.GOLD, 1.5, true)
+				view.foot_ring(at_stage(view, mark), 19.0, DarkBattleScene.GOLD, 1.5, true)
+			"oil":  # 날아오는 등 기름: 불이 될 자리
+				var beat: float = 0.5 + 0.5 * sin(Time.get_ticks_msec() / 60.0)
+				view.draw_circle(at, float(mark.radius) * DarkStageView.K * d, Color(1.0, 0.45, 0.1, 0.12 + 0.12 * beat))
+				view.is_broken(at, float(mark.radius) * DarkStageView.K, Color("ff7a2c"), 2.5)
 			"ring", "pray":
-				view._foot_ring(at_stage(view, mark), float(mark.get("radius", 19.0)), mark.get("color", Color("ffe9a0")), 1.5)
+				view.foot_ring(at_stage(view, mark), float(mark.get("radius", 19.0)), mark.get("color", Color("ffe9a0")), 1.5)
 
 
 func at_stage(view: DarkStageView, mark: Dictionary) -> Vector2:
@@ -127,12 +147,12 @@ func draw_over(view: DarkStageView) -> void:
 		elif String(mark.shape) == "candle":
 			_draw_candle(view, top + Vector2(-15, 16) * d, d)
 		elif String(mark.shape) == "pray":
-			view._say(top - Vector2(0, 12.0 * d), "기도 중", Color("ffe9a0"))
+			view.say(top - Vector2(0, 12.0 * d), "기도 중", Color("ffe9a0"))
 		elif String(mark.get("text", "")) != "":
-			view._say(top - Vector2(0, 12.0 * d), String(mark.text), DarkBattleScene.GOLD if String(mark.shape) != "moon" else MOON)
+			view.say(top - Vector2(0, 12.0 * d), String(mark.text), DarkBattleScene.GOLD if String(mark.shape) != "moon" else MOON)
 	for wave in _waves:
 		var t: float = 1.0 - float(wave.left) / 0.7
-		view._ring(view.to_view(wave.pos), 10.0 + 50.0 * t, Color(wave.color as Color, 1.0 - t), 2.0)
+		view.draw_ring(view.to_view(wave.pos), 10.0 + 50.0 * t, Color(wave.color as Color, 1.0 - t), 2.0)
 
 
 func _draw_bell(view: DarkStageView, at: Vector2, d: float, swing: bool) -> void:
@@ -144,7 +164,7 @@ func _draw_bell(view: DarkStageView, at: Vector2, d: float, swing: bool) -> void
 	view.draw_colored_polygon(PackedVector2Array([hang + Vector2(-2, 0) * d, hang + Vector2(2, 0) * d, hang + Vector2(5, 10) * d, hang + Vector2(-5, 10) * d]), Color("c79a3e"))
 	view.draw_rect(Rect2(hang + Vector2(-1, 10) * d, Vector2(2, 3) * d), DarkHud.DARK)
 	if swing:
-		view._say(at - Vector2(0, 38.0 * d), "종으로 가는 중", DarkBattleScene.RED)
+		view.say(at - Vector2(0, 38.0 * d), "종으로 가는 중", DarkBattleScene.RED)
 
 
 ## 성문 등: 등불 + 남은 빛 칸 (아래 점)

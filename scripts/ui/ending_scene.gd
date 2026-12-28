@@ -22,6 +22,7 @@ var _again: Button
 var _lamp: GateLampArt
 ## 뒤에 깔린 도트 배경 (StoryArt) · 흐른 초 · 어둠에서 밝아지기
 var _art: Control
+var _done_card: ActDoneCard
 var _panel: PanelContainer
 var _place: String = ""
 var _people: Array = []
@@ -35,7 +36,7 @@ var _dawns: VBoxContainer
 
 
 func _ready() -> void:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	var over: String = run.act_over if run != null else ""
 	_won = over.begins_with("won")
 	_read_lines()
@@ -50,32 +51,37 @@ func _ready() -> void:
 
 ## 넘겨 볼 글. 남작 처리를 이미 골랐으면 (보다가 끈 저장) 다시 묻지 않음
 func _read_lines() -> void:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0, run)
 	var chosen: String = _baron_choice()
-	var at: int = _lines.find(EndingText.CHOICE)
-	if at >= 0 and chosen != "":
-		_lines[at] = EndingText.choice_text(chosen)
+	if chosen != "":
+		_lines = EndingText.with_choice(_lines, chosen)
 
 
 ## 고른 남작 처리 id (아직이면 "")
 func _baron_choice() -> String:
-	if GameState.run != null:
+	if GameStore.now.run != null:
 		for c: Dictionary in EndingText.BARON_CHOICES:
-			if GameState.run.field_flags.has("act1_baron:" + String(c.id)):
+			if GameStore.now.run.field_flags.has("act1_baron:" + String(c.id)):
 				return String(c.id)
 	return ""
 
 
 ## 「1막 완료」 화면: 이 판의 결과 한 장
 func _show_done() -> void:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	_title.text = "1막 완료"
 	_place = "gate_home"
 	_hung = true
-	_people = ["sebas/smile", "mirabel/smug"]
-	_text.text = EndingText.done_text(run.territory.audit.place_name() if run.territory != null else "", run.current_day(),
-		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice(), run)
+	_people = []
+	var full: PackedStringArray = EndingText.done_text(run.territory.audit.place_name() if run.territory != null else "", run.current_day(),
+		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice(), run).split("\n")
+	_text.text = full[-1]
+	_title.visible = false
+	_done_card = ActDoneCard.new().setup(run, full[0] + "\n" + full[1].get_slice(" · 케일 남작", 0), full[1].get_slice("케일 남작: ", 1) if full[1].contains("케일 남작: ") else "", LieThread.summary(run))
+	_done_card.custom_minimum_size.x = 1040
+	add_child(_done_card)
+	_place_done()
 	_again.visible = true
 	_choices.visible = false
 	_next.visible = true
@@ -83,8 +89,27 @@ func _show_done() -> void:
 	_index = _lines.size() - 1
 
 
+## 결과 카드: 글 상자 위 빈자리 가운데
+func _place_done() -> void:
+	if not is_instance_valid(_done_card):
+		return
+	_text.custom_minimum_size.y = 0
+	for i in 2:  # 줄 바꿈이 자리 잡은 뒤
+		await get_tree().process_frame
+	if not is_instance_valid(_done_card):
+		return
+	_panel.offset_top = _panel.offset_bottom - _panel.get_combined_minimum_size().y
+	_done_card.reset_size()
+	var free: float = size.y - DialogBox.BOX_BOTTOM - _panel.get_combined_minimum_size().y
+	_done_card.position = Vector2(size.x - _done_card.size.x, maxf(free - _done_card.size.y, 0.0)) / 2.0
+
+
 func _watch_again() -> void:
 	_again.visible = false
+	if is_instance_valid(_done_card):
+		_done_card.queue_free()
+	_title.visible = true
+	_text.custom_minimum_size.y = 62
 	_title.text = "1막 · 피의 깃발"
 	_index = 0
 	_show()
@@ -104,10 +129,11 @@ func _build_ui(over: String) -> void:
 	_title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.06, 0.9))
 	_title.add_theme_constant_override("outline_size", 8)
 	_panel = PanelContainer.new()  # 아래 글 상자: 글 장면 (StoryScene)과 같은 자리 · 같은 모양
-	var look: StyleBoxFlat = MoonTheme.box(Color(MoonTheme.PARCH, 0.94), MoonTheme.SILVER, 0, 18.0)
-	look.border_width_top = 2
-	_panel.add_theme_stylebox_override("panel", look)
+	_panel.add_theme_stylebox_override("panel", MoonTheme.talk(16.0))
 	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_panel.offset_left = DialogBox.BOX_MARGIN
+	_panel.offset_right = -DialogBox.BOX_MARGIN
+	_panel.offset_bottom = -DialogBox.BOX_BOTTOM
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_panel)
 	var box := VBoxContainer.new()
@@ -122,7 +148,7 @@ func _build_ui(over: String) -> void:
 	_text.custom_minimum_size = Vector2(960, 62)
 	_text.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.add_theme_font_size_override("font_size", GameTheme.read_size(18))
+	_text.add_theme_font_size_override("font_size", GameTheme.read_size(21))
 	box.add_child(_text)
 	_next = Button.new()
 	_next.name = "EndingNext"
@@ -140,8 +166,12 @@ func _build_ui(over: String) -> void:
 	_again.visible = false
 	_again.pressed.connect(_watch_again)
 	MoonTheme.style_button(_again, 8.0)
-	box.add_child(_again)
-	box.add_child(_next)
+	var buttons := HBoxContainer.new()
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	buttons.add_theme_constant_override("separation", 16)
+	buttons.add_child(_again)
+	buttons.add_child(_next)
+	box.add_child(buttons)
 	_choices = HBoxContainer.new()
 	_choices.name = "EndingChoices"
 	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -166,9 +196,10 @@ func _build_dawns() -> void:
 	_dawns.add_theme_constant_override("separation", 8)
 	_dawns.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_dawns.visible = false
-	_next.get_parent().add_child(_dawns)
-	_next.get_parent().move_child(_dawns, _next.get_index())
-	var list: Array[Dictionary] = GameState.rewind_dawns()
+	var column: Node = _next.get_parent().get_parent()
+	column.add_child(_dawns)
+	column.move_child(_dawns, _next.get_parent().get_index())
+	var list: Array[Dictionary] = GameStore.now.rewind_dawns()
 	for i in list.size():
 		var back := Button.new()
 		back.name = "EndingDawn_%d" % int(list[i].day)
@@ -183,8 +214,8 @@ func _build_dawns() -> void:
 
 
 func _rewind(path: String) -> void:
-	if GameState.rewind_to(path):
-		get_tree().change_scene_to_file(GameState.run_scene())
+	if GameStore.now.rewind_to(path):
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
 
 
 func _show() -> void:
@@ -227,7 +258,7 @@ func _process(delta: float) -> void:
 
 
 func _draw_art() -> void:
-	var lit: int = GameState.run.rescue_log.oath_done.size() if GameState.run != null else 0
+	var lit: int = GameStore.now.run.rescue_log.oath_done.size() if GameStore.now.run != null else 0
 	StoryArt.draw(_art, _art.size, _place, _clock, {"shadow": 0.9, "lit": lit, "hung": _hung and _lamp == null})
 	for i in _people.size():
 		if String(_people[i]) != "":
@@ -240,26 +271,26 @@ func _draw_art() -> void:
 
 ## 케일 남작 처리 (C-132): 고른 것을 런에 남기고 (2막에 흔적) 그 뒷글로 바꿔 보임
 func _choose(id: String) -> void:
-	var run: RunState = GameState.run
+	var run: RunState = GameStore.now.run
 	if run != null:
 		for c: Dictionary in EndingText.BARON_CHOICES:
 			run.field_flags.erase("act1_baron:" + String(c.id))
 		run.field_flags["act1_baron:" + id] = true
-		GameState.save_run()
-	_lines[_index] = EndingText.choice_text(id)
+		GameStore.now.save_run()
+	_lines = EndingText.with_choice(_lines, id)
 	_show()
 
 
 func _advance() -> void:
 	if _index >= _lines.size() - 1:
-		if _won and not GameState.run.field_flags.has(SEEN_FLAG):
-			GameState.run.field_flags[SEEN_FLAG] = true
-			GameState.save_run()
-		GameState.night_map = null
-		GameState.field_encounter = null
-		GameState.hunters_battle = false
+		if _won and not GameStore.now.run.field_flags.has(SEEN_FLAG):
+			GameStore.now.run.field_flags[SEEN_FLAG] = true
+			GameStore.now.save_run()
+		GameStore.now.night_map = null
+		GameStore.now.field_encounter = null
+		GameStore.now.hunters_battle = false
 		if not _won:
-			GameState.run = null
+			GameStore.now.run = null
 		get_tree().change_scene_to_file(MENU_SCENE)
 		return
 	_index += 1

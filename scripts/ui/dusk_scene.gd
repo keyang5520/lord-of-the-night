@@ -17,17 +17,17 @@ var _from_territory: bool = false
 
 
 func _ready() -> void:
-	_run = GameState.run
+	_run = GameStore.now.run
 	if _run == null or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
-	_from_territory = GameState.prep_from_territory and _run.territory != null
-	GameState.prep_from_territory = false
+	_from_territory = GameStore.now.prep_from_territory and _run.territory != null
+	GameStore.now.prep_from_territory = false
 	_region = String(_run.departure_region(_night_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
 	if not _run.spoils.edicts.is_empty() or not _run.spoils.edict_set.drawer.is_empty():
-		GameState.first("first_edict")
+		GameStore.now.first("first_edict")
 
 
 ## 이 화면의 밤 (영지에서 열었으면 나가면 갈 밤)
@@ -47,18 +47,18 @@ func _depart() -> void:
 		if _run.is_finished():
 			get_tree().change_scene_to_file(MENU_SCENE)
 			return
-	GameState.depart_to_field(_region)
+	GameStore.now.depart_to_field(_region)
 
 
 ## [닫기]: 영지로 그대로 돌아감 (시각 · 축제 그대로)
 func _close() -> void:
 	_run.region = _region
-	get_tree().change_scene_to_file(GameState.TERRITORY_SCENE)
+	get_tree().change_scene_to_file(GameStore.TERRITORY_SCENE)
 
 
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
-	var r: TerritoryRules = _run._territory_rules()
+	var r: TerritoryRules = _run.territory_rules()
 	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.defense.counter_text(), "" if _run.defense.vanguard_tonight() else " — 반격 방어전"] if _run.defense.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
 	var vanguard: bool = _run.defense.counter_tonight() and _run.defense.vanguard_tonight()
 	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
@@ -83,11 +83,11 @@ func _hunters_panel() -> void:
 ## [성을 지킨다]: 준비 비용 → 자동 저장 → 1웨이브 전투
 func _defend() -> void:
 	_run.defense.start_hunters(_prep)
-	GameState.field_encounter = _run.defense.hunters_encounter()
-	GameState.hunters_battle = true
-	GameState.field_region_chosen = false
-	GameState.save_run()
-	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
+	GameStore.now.field_encounter = _run.defense.hunters_encounter()
+	GameStore.now.hunters_battle = true
+	GameStore.now.field_region_chosen = false
+	GameStore.now.save_run()
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
 ## 개간 신청 접수 소식 (C-136): 편지를 보낸 날 해 질 녘. 새 이야기 (C-228)는 2일 식당 뒤에 보내므로 2일, 아니면 1일
@@ -164,7 +164,7 @@ func _refresh() -> void:
 		_trinket_button(unit.id)
 	_lord_skills_panel()
 	_edict_panel()
-	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 13, Color(1, 1, 1, 0.55))
+	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run.territory_rules().fatigue_departure, 13, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
@@ -198,7 +198,7 @@ func _refresh() -> void:
 		var away := Button.new()
 		away.name = "HuntAnyway"
 		away.text = "사냥을 나간다 (영지 무방비)"
-		away.tooltip_text = "사냥은 평소대로. 귀환하면 0웨이브 결과: 건물 2채 전소 · 영지민 10%% 떠남 · 공포 +10 · 다음 밤 영주 최대 HP −%d%%" % _run._territory_rules().hunters_zero_lord_hp_pct
+		away.tooltip_text = "사냥은 평소대로. 귀환하면 0웨이브 결과: 건물 2채 전소 · 영지민 10%% 떠남 · 공포 +10 · 다음 밤 영주 최대 HP −%d%%" % _run.territory_rules().hunters_zero_lord_hp_pct
 		away.custom_minimum_size = Vector2(240, 48)
 		away.disabled = _region == ""
 		away.pressed.connect(func() -> void:
@@ -235,7 +235,7 @@ func _carry_row() -> void:
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
 	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)):
-		(func() -> void: GameState.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
+		(func() -> void: GameStore.now.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
 	var less := Button.new()
 	less.name = "CarryLess"

@@ -16,7 +16,7 @@
 	},
 	"hunters": [
 		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
-		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 5},
+		{"star": 2, "job": "warrior", "name": "브란", "named": "h_brann", "level": 5},
 		{"star": 1, "job": "assassin", "name": "카스", "named": "h_kas", "level": 5},
 		{"star": 1, "job": "archer", "name": "세라", "named": "h_sera", "level": 5},
 		{"star": 1, "job": "healer", "name": "엘린", "named": "h_elin", "level": 5}
@@ -49,8 +49,6 @@
 		{"id": "well", "count": 1},
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
-		{"id": "quest_board", "count": 1},
-		{"id": "tax_office", "count": 1},
 		{"id": "smelter", "count": 1},
 		{"id": "shop", "count": 1}
 	],
@@ -64,7 +62,7 @@
 		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
 	"research": {"open": true, "level": 1, "done": ["farming", "woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid"]},
-	"edicts": {"equipped": ["sharp_fangs", "stone_roads"], "drawer": ["busy_hands"]},
+	"edicts": {"equipped": ["sharp_fangs", "busy_hands"], "drawer": ["practiced_cough"]},
 	"night": {
 		"reveal": [
 			{"realm": "west", "trunk_to": 5, "branches": true},

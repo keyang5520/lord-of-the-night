@@ -32,7 +32,7 @@ func tick(dt: float) -> void:
 	if _wait <= 0.0 and can_act(boss):
 		_wait = rules.charge_every
 		_rush = rules.charge_seconds
-		_aim = logic._nearest_foe(boss)
+		_aim = logic.nearest_foe(boss)
 		happened.emit("charge", boss.pos)
 
 
@@ -40,7 +40,7 @@ func act(unit: DarkUnit, dt: float) -> bool:
 	if unit != boss or _rush <= 0.0 or _aim == null or not _aim.on_stage():
 		return false
 	if unit.pos.distance_to(_aim.pos) > unit.attack_range:
-		logic._move_to(unit, _aim.pos, dt, rules.charge_speed)
+		logic.move_to_now(unit, _aim.pos, dt, rules.charge_speed)
 		return true
 	_rush = 0.0
 	unit.attack_cd = 0.0

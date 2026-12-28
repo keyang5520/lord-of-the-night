@@ -55,11 +55,11 @@ func _run() -> void:
 	defend.pressed.emit()
 	await _frames(10)
 	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.hunters_battle and run.territory.blood <= 30, "→ 새 전투 화면으로 1웨이브 · 결계 피 −20 (%s)" % current_scene.scene_file_path)
-	var logic: DarkBattleLogic = current_scene.get("_logic")
+	var logic: DarkBattleLogic = current_scene.get("battle")
 	var foes: Callable = func() -> Array: return logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.on_stage())
 	_check(logic.defense_mode and logic.stage.id == "crusade_yard" and logic.no_dawn and logic.kind == "crusade", "성 앞 방어: 영주 집 앞마당 무대 · 새벽빛 없음")
 	_check(logic.later_waves.size() == 2 and logic.waves_total() == 3 and (foes.call() as Array).size() == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
-	_check(not bool(current_scene.get("_auto")), "교단의 진격: [자동] 없음")
+	_check(not bool(current_scene.get("auto")), "교단의 진격: [자동] 없음")
 	var first: DarkUnit = (foes.call() as Array)[0]
 	var x0: float = first.pos.x
 	logic.run_for(1.0)
@@ -67,7 +67,7 @@ func _run() -> void:
 	# 이긴 것으로 치고 세 웨이브를 넘김 (사이 숨 고르기 5초, HP 이어짐)
 	for wave in 3:
 		for u: DarkUnit in foes.call():
-			logic._damage(u, 99999, null, {})
+			logic.damage(u, 99999, null, {})
 		if wave < 2:
 			logic.run_for(5.4)
 			await _frames(3)

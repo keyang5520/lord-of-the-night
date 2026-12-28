@@ -65,6 +65,27 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "talk",
+"text": "그럼 그 목은 이제 내 거네.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "…다들 그렇게 시작하지. 남작도 그랬고.",
+"when": "after",
+"who": "카스"
+}, {
+"args": PackedStringArray(),
+"at": 0.6,
+"do": "talk",
+"text": "…방금 건 취소.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
 "text": "빚으로 묶지 않겠다. 떠나도 좋다.",
 "when": "after",
 "who": "미라벨"

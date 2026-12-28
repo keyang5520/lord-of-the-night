@@ -130,6 +130,11 @@ func called(_unit: DarkUnit) -> bool:
 	return false
 
 
+## 다음 이름을 부를 수 있을 때까지 (초)
+func call_wait() -> float:
+	return 0.0
+
+
 ## 지금 부르면 장치가 풀리는 동료 (카드가 반짝임)
 func call_hint() -> DarkUnit:
 	return null

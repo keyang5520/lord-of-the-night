@@ -6,8 +6,6 @@
 script = ExtResource("1_2te7x")
 id = "hungry_night"
 display_name = "굶주린 밤"
-when = 1
-side = 0
 tags = PackedStringArray("blood")
-value = 20.0
-effect_text = "그날 밤 첫 전투 영주 공격력 +20%"
+value = 35.0
+effect_text = "저녁을 거른다 (식사 피 0). 갈증 게이지가 35% 찬 채 밤을 시작한다"

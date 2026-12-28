@@ -1,0 +1,449 @@
+class_name WorkSide
+extends RefCounted
+## 오른쪽 창: 공사 줄 · 제작 주문 · 식당 메뉴 · 창고
+
+
+## 건물별 덧붙임 (대장간 제작 · 병원 사혈 · 치료소 사혈 · 연금술 등불): 건물 창 단계 줄 아래 (BuildingPanel이 부름)
+static func building_extras(scene: TerritoryScene, b: Dictionary) -> void:
+	if WorkReport.guest_text(scene.terr, b) != "":  # 손님 자리 (C-213)
+		scene.side_label(WorkReport.guest_text(scene.terr, b), 14)
+	if b.id == "smithy" and b.days_left == 0:
+		_smithy_section(scene)
+	if b.id == "tavern" and b.days_left == 0:  # 구인 공고 (C-186)
+		scene.side_box.add_child(scene.ledger_ui.notice_section())
+	if b.id == "hospital" and b.days_left == 0:  # C-022: 사혈은 병원 (예전 혈창고)
+		ResidentSide.donation_section(scene)
+	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 사혈 치료
+		ResidentSide.clinic_section(scene, b)
+	if b.id == "alchemy_lab" and b.days_left == 0:  # C-112: 마석 등불
+		var lamp := Button.new()
+		lamp.name = "LanternButton"
+		lamp.text = "마석 등불 만들기 (마석 1 · 연금 기름 1)"
+		lamp.tooltip_text = "밤 가방에 넣고 지하 묘소 3층에 가면 쓰는 등불" + ("\n(%s)" % SmithyWork.lantern_block(scene.terr) if SmithyWork.lantern_block(scene.terr) != "" else "")
+		lamp.disabled = SmithyWork.lantern_block(scene.terr) != "" or scene.day_done
+		lamp.pressed.connect(func() -> void:
+			if SmithyWork.craft_lantern(scene.terr):
+				scene.add_event("마석 등불을 만들었다.")
+			scene.refresh())
+		scene.side_box.add_child(lamp)
+
+
+## 건축소 창이 열려 있나 (지도 위 치울 곳 순번을 보임)
+static func queue_open(scene: TerritoryScene) -> bool:
+	return scene.selected_uid != 0 and String(scene.terr.by_uid(scene.selected_uid).get("id", "")) == "carpenter"
+
+
+## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · ▲ 맨 앞 · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침)
+static func queue_section(scene: TerritoryScene) -> void:
+	var list: Array[Dictionary] = scene.terr.work_queue()
+	scene.side_label("공사 줄 %d" % list.size() if not list.is_empty() else "공사 줄: 비어 있음", 14)
+	var box := VBoxContainer.new()
+	box.name = "WorkQueue"
+	box.add_theme_constant_override("separation", 2)
+	var i: int = 0
+	while i < list.size():
+		var item: Dictionary = list[i]
+		if item.kind == "clear":
+			var run: Array[Dictionary] = [item]
+			while i + run.size() < list.size() and list[i + run.size()].kind == "clear" and String(list[i + run.size()].job.kind) == String(item.job.kind) and String(item.job.kind) != "ruin":
+				run.append(list[i + run.size()])
+			if run.size() > 1 and not scene.queue_open_groups.has(String(item.job.key)):
+				box.add_child(_queue_group_row(scene, i + 1, run))
+				i += run.size()
+				continue
+		box.add_child(_queue_row(scene, i + 1, item))
+		i += 1
+	scene.side_box.add_child(box)
+
+
+static func queue_name(scene: TerritoryScene, item: Dictionary) -> String:
+	if item.kind == "site":
+		var b: Dictionary = item.b
+		return TerritoryLogic.building_data(b.id).display_name + (" (Lv%d로)" % (int(b.get("level", 1)) + 1) if b.get("upgrading", false) else "")
+	return {"F": "나무", "R": "돌"}.get(String(item.job.kind), "잔해")
+
+
+static func _queue_state(scene: TerritoryScene, item: Dictionary) -> String:
+	if item.kind == "site":
+		var b: Dictionary = item.b
+		if scene.terr.is_pending_site(b):
+			return "재료 기다림 (%s)" % scene.terr.blueprint_text(b)
+		if scene.terr.logistics.crew_on(int(b.uid), false) > 0:
+			return "짓는 중 · 남은 %s" % _hm(scene.terr.build_minutes_left(b))
+		return "건축공 기다림"
+	var job: Dictionary = item.job
+	if scene.terr.logistics.crew_on_clear(String(job.key), false) > 0:
+		return "치우는 중 · 남은 %s" % _hm(ClearWork.clear_minutes_left(scene.terr, job))
+	if bool(job.get("blocked", false)):
+		return "길이 막힘"
+	return "건축공 기다림"
+
+
+## 「1시간 20분」 · 「40분」
+static func _hm(minutes: int) -> String:
+	return "%d시간 %d분" % [minutes / 60, minutes % 60] if minutes >= 60 and minutes % 60 != 0 else ("%d시간" % (minutes / 60) if minutes >= 60 else "%d분" % minutes)
+
+
+static func _queue_row(scene: TerritoryScene, rank: int, item: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	var label := Button.new()
+	label.flat = true
+	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = "%d. %s — %s" % [rank, queue_name(scene, item), _queue_state(scene, item)]
+	label.add_theme_font_size_override("font_size", 13)
+	label.clip_text = true
+	label.tooltip_text = label.text + "\n누르면 그 자리로"
+	var cell: Vector2 = scene.terr.center_of(item.b) if item.kind == "site" else _clear_center(scene, item.job)
+	label.pressed.connect(func() -> void: scene.grid_view.focus_cell(cell))
+	row.add_child(label)
+	var up := Button.new()
+	up.text = "▲"
+	up.tooltip_text = "맨 앞으로"
+	up.disabled = scene.day_done or rank == 1
+	up.pressed.connect(func() -> void:
+		if item.kind == "site":
+			scene.terr.blueprint_first(int(item.b.uid))
+		else:
+			ClearWork.clear_first(scene.terr, String(item.job.key))
+		scene.terr.logistics.wake_builders()
+		scene.refresh())
+	row.add_child(up)
+	var x := Button.new()
+	x.text = "✕"
+	x.tooltip_text = "취소 (현장은 확인 창 · 낸 것 전부 돌려받음, 치울 곳은 바로)"
+	x.disabled = scene.day_done
+	x.pressed.connect(func() -> void:
+		if item.kind == "site":
+			scene.ask_demolish(item.b)
+		else:
+			ClearWork.unmark_clear(scene.terr, item.job.cell)
+			scene.refresh())
+	row.add_child(x)
+	return row
+
+
+## 치울 곳의 가운데 (카메라가 가는 곳): 나무 · 돌은 짝수 2×2칸 가운데 (C-234), 잔해는 첫 칸 가운데
+static func _clear_center(scene: TerritoryScene, job: Dictionary) -> Vector2:
+	var c: Vector2i = job.cell
+	if String(job.kind) == "ruin":
+		return Vector2(c) + Vector2(0.5, 0.5)
+	return Vector2(c.x - posmod(c.x, 2), c.y - posmod(c.y, 2)) + Vector2.ONE
+
+
+## 이어진 치울 곳 묶음 한 줄 「3. 나무 × 3 ▾」 (▲ · ✕는 묶음 전부)
+static func _queue_group_row(scene: TerritoryScene, rank: int, run: Array[Dictionary]) -> Control:
+	var row := HBoxContainer.new()
+	var first: Dictionary = run[0].job
+	var label := Button.new()
+	label.flat = true
+	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text = "%d. %s × %d ▾ — %s" % [rank, queue_name(scene, run[0]), run.size(), _queue_state(scene, run[0])]
+	label.add_theme_font_size_override("font_size", 13)
+	label.tooltip_text = "누르면 펼침"
+	label.pressed.connect(func() -> void:
+		scene.queue_open_groups[String(first.key)] = true
+		scene.grid_view.focus_cell(_clear_center(scene, first))
+		scene.refresh())
+	row.add_child(label)
+	var up := Button.new()
+	up.text = "▲"
+	up.disabled = scene.day_done or rank == 1
+	up.pressed.connect(func() -> void:
+		for k in range(run.size() - 1, -1, -1):
+			ClearWork.clear_first(scene.terr, String(run[k].job.key))
+		scene.terr.logistics.wake_builders()
+		scene.refresh())
+	row.add_child(up)
+	var x := Button.new()
+	x.text = "✕"
+	x.disabled = scene.day_done
+	x.pressed.connect(func() -> void:
+		for it: Dictionary in run:
+			ClearWork.unmark_clear(scene.terr, it.job.cell)
+		scene.refresh())
+	row.add_child(x)
+	return row
+
+
+## 공사 줄에서 몇 번째인가 (1부터, 없으면 0): 현장 key = "site:uid", 치울 곳 = 그 key
+static func queue_rank(scene: TerritoryScene, key: String) -> int:
+	var list: Array[Dictionary] = scene.terr.work_queue()
+	for i in list.size():
+		var item: Dictionary = list[i]
+		var k: String = "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
+		if k == key:
+			return i + 1
+	return 0
+
+
+## 대장간 패널: 제작 주문 (equipment.md 6장)
+## 창고: 늘려 주는 상한 · 생산 건물: 멈춘 이유 (C-059)
+## 가공 주문 (C-077): 「나무 2 → 판자 1 · 30분」 · 「만들 수 [−] n [+] [∞ 계속]」 · 진행 막대. 0개면 「만들 수」 줄이 깜빡.
+## 제재소 · 벽돌 가마 (C-303)는 「채울 수」: 자원마다 숫자 하나를 같이 쓰고, 막대 = 지금 영지에 있는 양 / 채울 수.
+## − / + 는 1씩, Shift + 누르기 = 5씩 (rules.craft_step_big). 숫자 칸을 눌러 직접 입력 (0 ~ 99, Enter로 적용)
+static func craft_section(scene: TerritoryScene, b: Dictionary) -> void:
+	var lg: Logistics = scene.terr.logistics
+	var keep: bool = lg.is_keep(b)
+	var made: String = lg.produce_res(b)
+	var c: Dictionary = {"mode": "loop" if lg.keep_of(made) < 0 else "count", "goal": maxi(lg.keep_of(made), 0), "done": lg.stock(made)} if keep else lg.craft(b)
+	c.told = true  # 건물 창을 열면 「다 만들었습니다」 알림은 봄
+	var need: Dictionary = scene.terr.rules.produce_input.get(b.id, {})
+	var ins: PackedStringArray = []
+	for res: String in need:
+		ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(need[res])])
+	var out: String = "%s 1" % TerritoryLogic.resource_name(lg.produce_res(b))
+	scene.side_label("%s → %s · %d분" % [" · ".join(ins), out, int(scene.terr.rules.produce_minutes.get(b.id, 0))], 13)
+	var loop: bool = c.mode == "loop"
+	var row := HBoxContainer.new()
+	row.name = "CraftRow"
+	row.add_theme_constant_override("separation", 4)
+	var title := Label.new()
+	title.text = "채울 수" if keep else "만들 수"
+	title.add_theme_font_size_override("font_size", 13)
+	row.add_child(title)
+	var big: int = scene.terr.rules.craft_step_big
+	var minus := Button.new()
+	minus.name = "CraftMinus"
+	minus.text = "−"
+	minus.tooltip_text = "1개 줄이기 (Shift + 누르기 = %d개)" % big
+	minus.focus_mode = Control.FOCUS_NONE
+	minus.disabled = loop
+	row.add_child(minus)
+	var amount := LineEdit.new()
+	amount.name = "CraftAmount"
+	amount.text = "∞" if loop else str(int(c.goal))
+	amount.editable = not loop
+	amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.custom_minimum_size = Vector2(44, 0)
+	amount.max_length = 2
+	amount.tooltip_text = "눌러서 직접 입력 (0 ~ %d) → Enter" % scene.terr.rules.craft_max
+	row.add_child(amount)
+	var plus := Button.new()
+	plus.name = "CraftPlus"
+	plus.text = "+"
+	plus.tooltip_text = "1개 늘리기 (Shift + 누르기 = %d개)" % big
+	plus.focus_mode = Control.FOCUS_NONE
+	plus.disabled = loop
+	row.add_child(plus)
+	var inf := Button.new()
+	inf.name = "CraftLoop"
+	inf.text = "∞ 계속"
+	inf.toggle_mode = true
+	inf.button_pressed = loop
+	inf.tooltip_text = ("창고가 찰 때까지 계속 만듦. 다시 누르면 %d개까지" % int(scene.terr.rules.keep_default[made])) if keep else "원료가 있는 한 계속 만듦. 다시 누르면 「n개 만들기」(마지막 수)로"
+	inf.focus_mode = Control.FOCUS_NONE
+	row.add_child(inf)
+	scene.side_box.add_child(row)
+	for pair: Array in [[minus, -1], [plus, 1]]:
+		var button: Button = pair[0]
+		var dir: int = pair[1]
+		button.gui_input.connect(func(event: InputEvent) -> void:  # Shift는 누른 마우스 이벤트에서 읽음 (키를 코드에 안 씀)
+			if event is InputEventMouseButton and event.is_pressed():
+				button.set_meta("shift", (event as InputEventMouseButton).shift_pressed))
+		button.pressed.connect(func() -> void:
+			var step: int = big if button.get_meta("shift", false) else 1
+			lg.set_craft_goal(b, (lg.keep_of(made) if keep else int(lg.craft(b).goal)) + dir * step)
+			scene.refresh())
+	amount.text_submitted.connect(func(text: String) -> void:  # 칸을 떠날 때는 적용 안 함 (창을 다시 그릴 때 빠지는 칸이 _refresh를 또 부르지 않게)
+		if text.strip_edges().is_valid_int():
+			lg.set_craft_goal(b, int(text.strip_edges()))
+		scene.refresh())
+	inf.toggled.connect(func(on: bool) -> void:
+		lg.set_craft_loop(b, on)
+		scene.refresh())
+	if not loop and int(c.goal) > 0:
+		var bar := ProgressBar.new()
+		bar.name = "CraftBar"
+		bar.show_percentage = false
+		bar.custom_minimum_size = Vector2(0, 8)
+		bar.max_value = int(c.goal)
+		bar.value = mini(int(c.done), int(c.goal))
+		scene.side_box.add_child(bar)
+	scene.side_label(lg.craft_status(b), 12)
+	if not loop and int(c.goal) == 0:  # 0개: 「만들 수」 줄이 깜빡
+		var blink: Tween = row.create_tween().set_loops()
+		blink.tween_property(row, "modulate:a", 0.35, 0.45)
+		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+
+
+## 식당 · 빵집 (C-130): 「목표 [−] n [+] 인분 · 지금 22 / 30 (보관 60)」 · 메뉴 체크 (다음 레벨은 🔒, 재료 없으면 흐린 「(고기 없음)」) · 만드는 중.
+## − / + 는 5씩, Shift + 누르기 = 20씩. 숫자 칸을 눌러 직접 입력 → Enter. 목표 0이면 줄이 깜빡 (C-077 「만들 수」와 같은 조작)
+static func dish_section(scene: TerritoryScene, b: Dictionary) -> void:
+	var k: Kitchen = scene.terr.kitchen
+	var here: int = k.store_total(int(b.uid))
+	var row := HBoxContainer.new()
+	row.name = "TargetRow"
+	row.add_theme_constant_override("separation", 4)
+	var title := Label.new()
+	title.text = "목표"
+	title.add_theme_font_size_override("font_size", 13)
+	row.add_child(title)
+	var step: int = scene.terr.rules.dish_target_step
+	var big: int = scene.terr.rules.dish_target_step_shift
+	var minus := Button.new()
+	minus.name = "TargetMinus"
+	minus.text = "−"
+	minus.tooltip_text = "%d인분 줄이기 (Shift + 누르기 = %d)" % [step, big]
+	minus.focus_mode = Control.FOCUS_NONE
+	row.add_child(minus)
+	var amount := LineEdit.new()
+	amount.name = "TargetAmount"
+	amount.text = str(k.target(b))
+	amount.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	amount.custom_minimum_size = Vector2(48, 0)
+	amount.max_length = 3
+	amount.tooltip_text = "눌러서 직접 입력 (0 ~ %d) → Enter" % k.cap(b)
+	row.add_child(amount)
+	var plus := Button.new()
+	plus.name = "TargetPlus"
+	plus.text = "+"
+	plus.tooltip_text = "%d인분 늘리기 (Shift + 누르기 = %d)" % [step, big]
+	plus.focus_mode = Control.FOCUS_NONE
+	row.add_child(plus)
+	var now := Label.new()
+	now.name = "TargetNow"
+	now.text = "인분 · 지금 %d / %d (보관 %d)" % [here, k.target(b), k.cap(b)]
+	now.tooltip_text = "이 건물에 늘 이만큼 쌓아 둠. 모자라면 재료가 있는 메뉴를 골라 만들고, 닿으면 쉼.\n요리 · 빵은 상하지 않지만 보관 상한 넘게는 안 쌓임"
+	now.mouse_filter = Control.MOUSE_FILTER_PASS
+	now.add_theme_font_size_override("font_size", 13)
+	row.add_child(now)
+	scene.side_box.add_child(row)
+	for pair: Array in [[minus, -1], [plus, 1]]:
+		var button: Button = pair[0]
+		var dir: int = pair[1]
+		button.gui_input.connect(func(event: InputEvent) -> void:  # Shift는 누른 마우스 이벤트에서 읽음 (키를 코드에 안 씀)
+			if event is InputEventMouseButton and event.is_pressed():
+				button.set_meta("shift", (event as InputEventMouseButton).shift_pressed))
+		button.pressed.connect(func() -> void:
+			k.set_target(b, k.target(b) + dir * (big if button.get_meta("shift", false) else step))
+			scene.refresh())
+	amount.text_submitted.connect(func(text: String) -> void:
+		if text.strip_edges().is_valid_int():
+			k.set_target(b, int(text.strip_edges()))
+		scene.refresh())
+	var quick := HBoxContainer.new()  # 목표 단추 (C-307): 1일치 · 2일치는 사람 수를, 최대는 보관 상한을 따라 저절로 늚
+	quick.name = "TargetModes"
+	quick.add_theme_constant_override("separation", 4)
+	for mode: String in Kitchen.TARGET_MODES:
+		var pick := Button.new()
+		pick.name = "Target_" + mode
+		pick.text = String(Kitchen.TARGET_MODES[mode])
+		pick.toggle_mode = true
+		pick.focus_mode = Control.FOCUS_NONE
+		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pick.add_theme_font_size_override("font_size", 13)
+		pick.set_pressed_no_signal(k.target_mode(b) == mode)
+		pick.tooltip_text = "보관 상한까지 채움 (지금 %d인분). 건물을 올리면 같이 늘어남" % k.cap(b) if mode == "max" else "영지민 %d명의 %s. 사람이 늘면 목표도 같이 늘어남" % [scene.terr.book.people.size(), pick.text]
+		pick.pressed.connect(func() -> void:
+			k.set_target_mode(b, mode)
+			scene.refresh())
+		quick.add_child(pick)
+	scene.side_box.add_child(quick)
+	if k.target(b) == 0:  # 0: 「목표」 줄이 깜빡
+		var blink: Tween = row.create_tween().set_loops()
+		blink.tween_property(row, "modulate:a", 0.35, 0.45)
+		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+	# 메뉴 켜기 / 끄기: 지금 레벨 것은 체크, 다음 레벨은 🔒 흐림
+	var menu := GridContainer.new()
+	menu.name = "MenuGrid"
+	menu.columns = 2
+	menu.add_theme_constant_override("h_separation", 8)
+	menu.add_theme_constant_override("v_separation", 0)
+	var level: int = int(b.get("level", 1))
+	for rec: Dictionary in k.menu(b):
+		var id: String = String(rec.id)
+		var check := CheckBox.new()
+		check.name = "Menu_" + id
+		check.focus_mode = Control.FOCUS_NONE
+		check.add_theme_font_size_override("font_size", 13)
+		var ins: PackedStringArray = []
+		for res: String in rec.input:
+			ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(rec.input[res])])
+		check.tooltip_text = "%s → %d인분 · 포만감 +%d%s · %d분" % [" + ".join(ins), int(rec.out), int(rec.satiety),
+			" · 기분 +%d 「%s」" % [int(rec.mood), String(rec.get("mood_text", ""))] if int(rec.get("mood", 0)) > 0 else "", int(rec.minutes)]
+		if int(rec.level) > level:
+			check.text = "%s 🔒%d레벨" % [rec.name, int(rec.level)]
+			check.disabled = true
+			check.modulate.a = 0.5
+		else:
+			var lack: String = k.lacking(rec)
+			check.text = String(rec.name) + (" (%s 없음)" % lack if lack != "" else "")
+			check.button_pressed = Kitchen.menu_on(b, id)
+			if lack != "":
+				check.add_theme_color_override("font_color", CozyTheme.INK2)
+				check.add_theme_color_override("font_pressed_color", CozyTheme.INK2)
+			check.toggled.connect(func(_on: bool) -> void:
+				k.toggle_menu(b, id)
+				scene.refresh())
+		menu.add_child(check)
+	scene.side_box.add_child(menu)
+	scene.side_label("음식: %s" % k.dishes_text(int(b.uid)), 12)
+	scene.side_label(k.status_line(b), 12)
+
+
+static func storage_section(scene: TerritoryScene, b: Dictionary) -> void:
+	var lg: Logistics = scene.terr.logistics
+	var data: BuildingData = TerritoryLogic.building_data(b.id)
+	var kinds: Array = data.storage.keys().filter(func(r: String) -> bool: return Logistics.STORED.has(r))
+	if not kinds.is_empty():
+		var parts: PackedStringArray = []
+		for res: String in ["wood", "plank", "ore", "grain"]:
+			if kinds.has(res):
+				parts.append("%s +%d" % [TerritoryLogic.resource_name(res), data.storage_cap(res, int(b.get("level", 1)))])
+		scene.side_label("영지 상한 " + " · ".join(parts) + " (같은 묶음도 같이)", 13)
+	match lg.stop_reason(b):
+		"order" when lg.is_keep(b):  # C-303
+			var goal: int = lg.keep_of(lg.produce_res(b))
+			scene.side_label("%d개를 다 채워 쉬는 중 (쓰면 바로 다시)" % goal if goal > 0 else "채울 수가 0이라 쉬는 중", 13)
+		"held":
+			scene.side_label("공사에 쓸 %s 남겨 두고 쉬는 중" % BattleTypes.josa(TerritoryLogic.resource_name(lg.held_raw(b)), "을", "를"), 13)
+		"order":
+			scene.side_label("주문 끝 — 일꾼은 자리에 앉아 쉬는 중 (만들 수를 올리면 바로)" if int(lg.craft(b).goal) > 0 else "만들 수가 0개라 쉬는 중", 13)
+		"full":
+			scene.side_label("창고가 가득 차 쉬는 중 — 창고를 짓거나 올리세요", 13)
+		"input":
+			scene.side_label("원료가 없어 쉬는 중", 13)
+
+
+## 대장간 건물 창 (C-278): 만들기 · 강화는 모두 대장간 창에서. 여기는 여는 단추와 만드는 중 한 줄만
+static func _smithy_section(scene: TerritoryScene) -> void:
+	var open := Button.new()
+	open.name = "SmithyOpen"
+	open.text = "제작하기"
+	open.custom_minimum_size = Vector2(0, 40)
+	CozyTheme.style_button(open, CozyTheme.MINT)
+	open.pressed.connect((func() -> void: TownWindows.open_smithy(scene)))
+	scene.side_box.add_child(open)
+	if not scene.terr.orders.is_empty():
+		scene.side_label("만드는 중: %s (%s)" % [SmithyScreen.order_names(scene.terr), "오늘 밤 완성" if scene.the_run != null and scene.the_run.manual_bedtime() else "새벽에 완성"], 13)
+
+
+## 예비 현장 창 (C-116): 「예비 현장 · 3번째」 · 비용 줄마다 창고 / 비용 (모자란 줄은 빨강) · 「먼저 ▲」
+static func blueprint_section(scene: TerritoryScene, b: Dictionary) -> void:
+	var rank: int = scene.terr.pending_rank(b)
+	scene.side_label("예비 현장 · %d번째 — 창고에 비용이 다 모이면 놓은 순서대로 한꺼번에 내고, 건축공이 와서 지어요" % rank, 13)
+	var got: Dictionary = scene.terr.bound(b)  # 옛 저장에서 이미 묶인 몫
+	var need: Dictionary = b.get("need", {})
+	var box := VBoxContainer.new()
+	box.name = "BlueprintCost"
+	box.add_theme_constant_override("separation", 0)
+	for key: String in b.get("cost", {}):
+		var label := Label.new()
+		label.name = "Need_" + key
+		var have: int = int(got.get(key, 0)) + (maxi(scene.terr.available(key), 0) if need.has(key) else 0)
+		label.text = "%s %d / %d" % [TerritoryLogic.resource_name(key), have, int(b.cost[key])]
+		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_color_override("font_color", CozyTheme.ROSE if need.has(key) and have < int(b.cost[key]) else CozyTheme.LEAF)
+		box.add_child(label)
+	scene.side_box.add_child(box)
+	var first := Button.new()
+	first.name = "BlueprintFirst"
+	first.text = "먼저 ▲"
+	first.tooltip_text = "이 현장이 창고의 재료를 가장 먼저 씀"
+	first.disabled = rank <= 1
+	first.pressed.connect(func() -> void:
+		scene.terr.blueprint_first(int(b.uid))
+		scene.refresh())
+	scene.side_box.add_child(first)

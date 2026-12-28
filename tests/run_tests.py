@@ -24,8 +24,8 @@ WORK = os.path.join(RUNS, str(os.getpid()))  # 동시에 두 번 돌려도 서�
 # 검사가 아니라 숫자를 보여 주는 것 · 그림 찍기 (test_ · ui_로 시작하지 않는 파일)는 묶음에 안 들어감. 아래는 예외
 EXTRA_ALL = ["smoke_run_ui", "walk_act1", "play_act1"]
 # 1분 넘게 걸려 빠른 묶음에서 빠지는 로직 테스트
-SLOW = {"test_territory_logic", "test_night_map_logic", "test_dark_lord_ai", "test_day_scenes"}
-LIMIT = {"play_act1": 1200, "test_territory_logic": 900, "ui_guide_click": 900}
+SLOW = {"test_dark_lord_ai", "test_day_scenes"}
+LIMIT = {"play_act1": 1200, "ui_guide_click": 900}
 DEFAULT_LIMIT = 420
 # 통과로 끝나도 이게 찍히면 실패 (중간에 함수가 멈춘 채 나머지 검사를 건너뛴 것)
 BROKEN = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script")

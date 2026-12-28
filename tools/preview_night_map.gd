@@ -19,14 +19,14 @@ func _go() -> void:
 	change_scene_to_file(game_state.run_scene())
 	await _frames(10)
 	while game_state.run.is_quiet_day():
-		current_scene._report_box.visible = false
-		current_scene._minute = current_scene.bed_minute()
+		current_scene.report_box.visible = false
+		current_scene.minute = current_scene.bed_minute()
 		current_scene._go_to_bed()
 		await _frames(5)
 		current_scene._sleep_quiet()
 		await _frames(10)
-	current_scene._report_box.visible = false
-	current_scene._minute = current_scene.bed_minute()
+	current_scene.report_box.visible = false
+	current_scene.minute = current_scene.bed_minute()
 	current_scene._go_to_bed()
 	await _frames(5)
 	current_scene._depart()  # → 해 질 녘

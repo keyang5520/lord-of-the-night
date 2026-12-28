@@ -16,47 +16,47 @@ func _snap(id: String) -> void:
 
 ## 안내 단계를 고리대로 눌러 끝까지 (until이 끝날 때까지). 본 단계 차례를 돌려줌
 func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
-	var t: TerritoryLogic = scene._t
-	var guide: TerritoryGuide = scene._guide
+	var t: TerritoryLogic = scene.terr
+	var guide: TerritoryGuide = scene.guide_flow
 	var seen: Array[String] = []
 	for i in 4000:
 		if i % 150 == 149:
-			print("    … %d %s 모드%d %s 나무%d %d분 배속%d 창%s" % [i, guide.step.get("id", "-"), scene._mode, guide.target, t.wood, t.minute, scene._speed, scene._report_box.visible])
+			print("    … %d %s 모드%d %s 나무%d %d분 배속%d 창%s" % [i, guide.step.get("id", "-"), scene.tool_mode, guide.target, t.wood, t.minute, scene.day_speed, scene.report_box.visible])
 		await process_frame
 		if guide.is_done(until):
 			break
 		if gs.guide_busy():
 			await _close_dialogs(gs)
 			continue
-		if is_instance_valid(scene._talk):
-			if scene._talk.name == "LedgerTalk" and not _talks.has("LedgerTalk"):  # 「업그레이드」 고리가 남은 채 대화창이 겹침 (C-270)
+		if is_instance_valid(scene.talk):
+			if scene.talk.name == "LedgerTalk" and not _talks.has("LedgerTalk"):  # 「업그레이드」 고리가 남은 채 대화창이 겹침 (C-270)
 				_check(not gs.first_guide.ringing() or gs.first_guide.covered(), "「장부에 오르기」 대화 동안 안내 고리가 가려짐")
-			_talks.append(scene._talk.name)
-			while is_instance_valid(scene._talk):
+			_talks.append(scene.talk.name)
+			while is_instance_valid(scene.talk):
 				await _click(Vector2(576, 560))
 				await process_frame
 			continue
-		if is_instance_valid(scene._cutscene):
+		if is_instance_valid(scene.cutscene):
 			_talks.append("chapter")
 			await _click(Vector2(576, 300))
 			continue
-		var later: Button = _find_button(scene._report_box, "나중에") if scene._report_box.visible else null
-		if later == null and scene._report_box.visible and find_dawn(scene) != null:  # 새벽 결산 창
+		var later: Button = _find_button(scene.report_box, "나중에") if scene.report_box.visible else null
+		if later == null and scene.report_box.visible and find_dawn(scene) != null:  # 새벽 결산 창
 			later = find_dawn(scene)
 		if later != null:
 			await _click(later.global_position + later.size / 2.0)
 			continue
-		if is_instance_valid(scene._map_scene):  # 「관과 책상」 (2일 창고 뒤): Esc로 건너뜀
+		if is_instance_valid(scene.map_scene):  # 「관과 책상」 (2일 창고 뒤): Esc로 건너뜀
 			if not _talks.has("coffin"):
 				_talks.append("coffin")
 				_talks.append("minute %d" % t.minute)
 			await _key(KEY_ESCAPE)
 			await _frames_n(6)
 			continue
-		if scene._in_cellar and t.research.current == "farming":  # 연구를 시켰으면 나감
-			if is_instance_valid(scene._research_screen):
+		if scene.in_cellar and t.research.current == "farming":  # 연구를 시켰으면 나감
+			if is_instance_valid(scene.research_screen):
 				await _snap("2_lab_done")
-				scene._research_screen.close()
+				scene.research_screen.close()
 			else:
 				scene.leave_cellar()
 			await _frames_n(6)
@@ -76,24 +76,24 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 				await process_frame
 			await _snap("%d_%s" % [t.day, id])
 			_texts[id] = guide._say_label.text
-		if scene._mode == scene.Mode.BUILD:
+		if scene.tool_mode == scene.Mode.BUILD:
 			if not _texts.has("hold"):
 				await process_frame
 				_texts["hold"] = guide._say_label.text
 				await _snap("%d_hold" % t.day)
 				await _right_click_cell(scene, _free_cell(scene))  # 오른쪽 클릭 = 내려놓음
-				_check(scene._mode != scene.Mode.BUILD, "짓기 도구: 오른쪽 클릭으로 취소")
+				_check(scene.tool_mode != scene.Mode.BUILD, "짓기 도구: 오른쪽 클릭으로 취소")
 				continue
 			await _click_cell(scene, _free_cell(scene))
 			await process_frame
-			if scene._mode == scene.Mode.BUILD:
+			if scene.tool_mode == scene.Mode.BUILD:
 				await _key(KEY_ESCAPE)
 			continue
 		var last: Button = _last_pick_row(scene)
 		if last != null and id in ["h_lumber", "h_owner"]:  # 토빈은 건축소에: 새로 온 사람을
 			for p: Dictionary in t.book.people:
-				if int(p.get("work", 0)) == 0 and scene._picker.find_child("Pick_%d" % int(p.id), true, false) != null and String(p.name) != "토빈":
-					last = scene._picker.find_child("Pick_%d" % int(p.id), true, false)
+				if int(p.get("work", 0)) == 0 and scene.picker.find_child("Pick_%d" % int(p.id), true, false) != null and String(p.name) != "토빈":
+					last = scene.picker.find_child("Pick_%d" % int(p.id), true, false)
 		if last != null:
 			await _click(last.get_global_rect().get_center())
 		elif id == "h_decide":
@@ -104,11 +104,11 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 				_texts["flipped"] = guide._say_label.text
 				await _snap("1_flipped")
 		elif id == "h_gate" and not Rect2(0, 0, 1152, 648).has_point(guide.target.get_center()):
-			scene._on_cell_clicked(t.map.bell_rect().position, MOUSE_BUTTON_LEFT)
+			scene.on_cell_clicked(t.map.bell_rect().position, MOUSE_BUTTON_LEFT)
 		elif guide.target.size != Vector2.ZERO:
 			await _click(guide.target.get_center())
 		elif id in ["h_yard_up", "h_wood", "h_hut_up"]:
-			_speeds[id] = scene._speed
+			_speeds[id] = scene.day_speed
 			if id == "h_wood" and not _texts.has("wood"):
 				_texts["wood"] = guide._say_label.text
 	return seen
@@ -117,7 +117,7 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 ## 새벽 결산 창의 닫는 단추
 func find_dawn(scene: Control) -> Button:
 	var last: Button = null
-	for b: Button in scene._report_box.find_children("*", "Button", true, false):
+	for b: Button in scene.report_box.find_children("*", "Button", true, false):
 		if b.is_visible_in_tree() and not b.disabled and not String(b.name).begins_with("Wanderer"):
 			last = b
 	return last
@@ -150,15 +150,15 @@ func _run() -> void:
 	OpeningCutscene.skip_next = true
 	gs.start_new_run()
 	var scene: Control = await _open(gs)
-	var t: TerritoryLogic = scene._t
-	var guide: TerritoryGuide = scene._guide
+	var t: TerritoryLogic = scene.terr
+	var guide: TerritoryGuide = scene.guide_flow
 	t.rules.suspicious_chance = 0.0
 	print("[1일 낮]")
 	create_timer(115.0, true, false, true).timeout.connect(func() -> void: quit(3))
 	_check(t.wood == t.rules.oath_start_wood, "새 이야기 · 시작 나무 %d" % t.wood)
-	scene._talk.skip_to_end()
+	scene.talk.skip_to_end()
 	await process_frame
-	var yes: Button = _find_button(scene._talk, "안내 받기")
+	var yes: Button = _find_button(scene.talk, "안내 받기")
 	await _click(yes.global_position + yes.size / 2.0)
 	Engine.time_scale = 6.0
 	var seen: Array[String] = await _follow(gs, scene, "h_hut_up")
@@ -171,54 +171,54 @@ func _run() -> void:
 	_check(not _talks.has("LedgerTalk") and not t.audit.ledger_told, "1일엔 장부 이야기 없음")
 	await _frames_n(3)
 	var said: String = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
-	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길") and scene._speed == 1, "18:00 전에는 나가라고 안 함 · 1배속으로 되돌림 (C-306)")
+	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길") and scene.day_speed == 1, "18:00 전에는 나가라고 안 함 · 1배속으로 되돌림 (C-306)")
 	gs.run.field_flags["dusk_auto"] = true  # 저절로 감기는 아래에서 따로 봄
 	await _close_dialogs(gs)
 	_check(not guide._leading_to_gate(), "갈림길 고리 없음")
 	await _snap("1_gate")
 	_check(gs.run.opening.current(false).id == "p_depart", "서장 1장 끝 (%s)" % gs.run.opening.current(false).id)
 	# 낮 할 일을 다 한 뒤: 저절로 해 질 녘까지 감음 (한 번) → 18:00에 멈춤 (저절로 나가지 않음)
-	var dusk_skip: Button = scene._hud.dusk_button
+	var dusk_skip: Button = scene.hud.dusk_button
 	gs.run.field_flags.erase("dusk_auto")
 	await process_frame
 	await process_frame
-	_check(scene._to_dusk and dusk_skip.is_visible_in_tree() and dusk_skip.disabled and scene._speed == 1 and t.minute < t.rules.dusk_minute, "안내가 끝나면 저절로 저녁으로 (%02d:%02d)" % [6 + t.minute / 60, t.minute % 60])
-	scene._show_portal()  # 창이 뜨면 (낮 사건 · 갈림길 …) 거기서 멈춤 → 닫으면 다시 누를 수 있음
+	_check(scene.to_dusk and dusk_skip.is_visible_in_tree() and dusk_skip.disabled and scene.day_speed == 1 and t.minute < t.rules.dusk_minute, "안내가 끝나면 저절로 저녁으로 (%02d:%02d)" % [6 + t.minute / 60, t.minute % 60])
+	PortalSide.show_portal(scene)  # 창이 뜨면 (낮 사건 · 갈림길 …) 거기서 멈춤 → 닫으면 다시 누를 수 있음
 	await _frames_n(2)
 	var stopped_at: int = t.minute
-	_check(not scene._to_dusk and stopped_at < t.rules.dusk_minute, "창이 뜨면 감기를 멈춤 (%02d:%02d)" % [6 + stopped_at / 60, stopped_at % 60])
+	_check(not scene.to_dusk and stopped_at < t.rules.dusk_minute, "창이 뜨면 감기를 멈춤 (%02d:%02d)" % [6 + stopped_at / 60, stopped_at % 60])
 	ConfirmBox.close_any()
 	await _frames_n(2)
 	_check(dusk_skip.is_visible_in_tree() and not dusk_skip.disabled, "창을 닫으면 다시 누를 수 있음")
 	await _click(dusk_skip.global_position + dusk_skip.size / 2.0)
-	_check(ConfirmBox.is_open() and not scene._to_dusk, "누르면 확인 창 (저절로 감는 것은 한 번뿐)")
+	_check(ConfirmBox.is_open() and not scene.to_dusk, "누르면 확인 창 (저절로 감는 것은 한 번뿐)")
 	ConfirmBox.close_any()
 	await _frames_n(2)
-	scene._start_dusk_skip()
+	EveningFlow.start_dusk_skip(scene)
 	var mid_seen: bool = false
 	for i in 900:
 		await process_frame
-		if scene._to_dusk and t.minute > stopped_at + 30 and t.minute < t.rules.dusk_minute:
+		if scene.to_dusk and t.minute > stopped_at + 30 and t.minute < t.rules.dusk_minute:
 			mid_seen = true
 		if t.dusk_day == t.day:
 			break
-	_check(mid_seen and t.dusk_day == t.day and t.minute == t.rules.dusk_minute and not scene._to_dusk and not scene._day_done and not scene._leaving and not scene._portal_after_report,
+	_check(mid_seen and t.dusk_day == t.day and t.minute == t.rules.dusk_minute and not scene.to_dusk and not scene.day_done and not scene.leaving and not scene.portal_after_report,
 		"감아서 18:00에 멈춤 · 저절로 나가지 않음 (%02d:%02d · 사이 시각을 거침 %s)" % [6 + t.minute / 60, t.minute % 60, mid_seen])
 	await _frames_n(2)
 	_check(not dusk_skip.visible, "18:00 뒤에는 버튼 없음")
 	print("[2일 낮]")
 	gs.first_guide.clear()
-	scene._fast_to_dusk()
+	scene.fast_to_dusk()
 	for i in 600:
 		await process_frame
 		if gs.guide_busy():
 			await _close_dialogs(gs)
 		if ConfirmBox.is_open():
 			break
-	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and not ConfirmBox.current.no_button.visible and ConfirmBox.current.find_child("Alibi_sick", true, false) != null and not scene.can_skip_to_dawn(), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
+	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and not ConfirmBox.current.no_button.visible and ConfirmBox.current.find_child("Alibi_sick", true, false) != null and not EveningFlow.can_skip_to_dawn(scene), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
 	await _snap("1_depart")
 	var went: Array[int] = []  # 저절로 뜨는 창이라 Esc · 창 밖 클릭으로는 안 나감 (버튼만)
-	ConfirmBox.current._on_no = func() -> void: went.append(1)
+	ConfirmBox.current.when_no = func() -> void: went.append(1)
 	var esc_key := InputEventKey.new()
 	esc_key.keycode = KEY_ESCAPE
 	esc_key.physical_keycode = KEY_ESCAPE
@@ -232,7 +232,7 @@ func _run() -> void:
 	_check(not ConfirmBox.is_open() and went.is_empty() and current_scene == scene, "다른 창이 밀어내도 출발하지 않음")
 	print("  해 질 녘 나무 %d · 빵 %d · 굶음 %d" % [t.wood, t.logistics.stock("food"), t.kitchen.missed])
 	Engine.time_scale = 1.0
-	scene._leave_by_gate(false)
+	EveningFlow.leave_by_gate(scene, false)
 	await _frames_n(12)  # 밤 지도 (전투는 ui_oath_click이 봄): 서약까지 끝낸 것으로 하고 귀환
 	await _close_dialogs(gs)
 	_check(current_scene.goal_site() == "w_t1" and String(current_scene.quest_rows()[0].at) == "w_t1", "1일 밤 출발 직후: 오늘의 목표 고리 · 할 일 ★ 줄이 서 1칸 늑대를 가리킴 (%s)" % current_scene.goal_site())
@@ -258,8 +258,8 @@ func _run() -> void:
 	_check(current_scene.scene_file_path.contains("territory"), "새벽 영지로")
 	_talks.clear()
 	scene = await _open(gs)
-	t = scene._t
-	guide = scene._guide
+	t = scene.terr
+	guide = scene.guide_flow
 	_check(t.day == 2 and t.minute < 60, "2일 06:00 (%d분)" % t.minute)
 	print("  %d일 아침 나무 %d" % [t.day, t.wood])
 	_check(gs.run.opening.is_done("p_return1") and not gs.run.opening.is_done("p_canteen"), "2일 아침: 할 일은 식당부터 (%s)" % gs.run.opening.current(false).id)
@@ -283,7 +283,7 @@ func _run() -> void:
 			said = " ".join(gs.first_guide._dialog._lines)
 			break
 		await process_frame
-	print("  지금 줄: %s · 고리 %s · 말함 %s · 꼭 %s · 창 %s" % [gs.run.opening.line(false), gs.first_guide.ringing(), scene._opening_said, scene._guide.hard_active(), scene._windows_up()])
+	print("  지금 줄: %s · 고리 %s · 말함 %s · 꼭 %s · 창 %s" % [gs.run.opening.line(false), gs.first_guide.ringing(), scene._opening_said, scene.guide_flow.hard_active(), scene.windows_up()])
 	_check(said.contains("빈 침대") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
 	await _close_dialogs(gs)
 	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()
@@ -325,7 +325,7 @@ func _run() -> void:
 			await _close_dialogs(gs)
 			if said.contains("왼쪽 위"):
 				break
-	_check(said.contains("왼쪽 위") and scene._lord_menu.window.visible and scene._lord_menu.current == "edicts", "세바스: 칙령이 있는 곳 → 칙령 창을 같이 엶 (C-306) (%s)" % said.left(60))
+	_check(said.contains("왼쪽 위") and scene.lord_menu.window.visible and scene.lord_menu.current == "edicts", "세바스: 칙령이 있는 곳 → 칙령 창을 같이 엶 (C-306) (%s)" % said.left(60))
 	var path: Array[String] = []
 	for i in 6:
 		await create_timer(0.5).timeout
@@ -349,7 +349,7 @@ func _run() -> void:
 	t.day = 4
 	t.audit.envoy_choice = "polite"
 	_check(gs.run.opening.current(false).id == "p_field", "다음 할 일 = 농장")
-	scene._lord_menu.close()
+	scene.lord_menu.close()
 	said = ""
 	for i in 600:
 		await process_frame
@@ -364,7 +364,7 @@ func _run() -> void:
 		await create_timer(0.4).timeout
 		if gs.run.opening.is_done("p_field"):
 			break
-		if scene._mode == scene.Mode.BUILD:
+		if scene.tool_mode == scene.Mode.BUILD:
 			await create_timer(1.2).timeout  # 자리를 고르는 동안 고리가 안 끝나야 함
 			_check(gs.first_guide.ringing() and not Rect2(0, 0, 1152, 648).intersects(gs.first_guide.ring_rect()), "자리를 고르는 동안 고리는 안 보이지만 안 끝남")
 			t.wood = maxi(t.wood, 20)
@@ -374,16 +374,16 @@ func _run() -> void:
 					var c := Vector2i(t.castle_center()) + Vector2i(x, y)
 					if (Vector2(c) - t.castle_center()).length() < (Vector2(spot) - t.castle_center()).length() and t.place_block_reason("farm", c) == "":
 						spot = c
-			scene._on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
-			scene._set_mode(scene.Mode.SELECT)
-			scene._grid.focus_cell(Vector2(spot) + Vector2(3, 3))
+			scene.on_cell_clicked(spot, MOUSE_BUTTON_LEFT)
+			scene.set_mode(scene.Mode.SELECT)
+			scene.grid_view.focus_cell(Vector2(spot) + Vector2(3, 3))
 			path.append("place")
 			continue
 		var at: Rect2 = gs.first_guide.ring_rect()
 		path.append(str(at.get_center().round()))
 		await _snap("3_field_%d" % i)
-		if scene._picker.visible:  # 목록 전체에 고리: 고를 수 있는 첫 줄
-			var rows: Array = scene._picker.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled and at.encloses(b.get_global_rect()))
+		if scene.picker.visible:  # 목록 전체에 고리: 고를 수 있는 첫 줄
+			var rows: Array = scene.picker.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and not b.disabled and at.encloses(b.get_global_rect()))
 			await _click((rows[0] as Button).get_global_rect().get_center() if not rows.is_empty() else at.get_center())
 		else:
 			await _click(at.get_center())

@@ -1,3 +1,4 @@
+class_name GameStore
 extends Node
 ## 전역 상태 (웹으로 치면 전역 스토어). project.godot의 [autoload]에 GameState로 등록되어
 ## 씬을 바꿔도 살아 있다. 지금 하는 런(run)과, 테스트 전투 메뉴에서 고른 전투를 들고 있다.
@@ -5,6 +6,9 @@ extends Node
 ## 저장: 밤 출발 시 자동 저장 (day-cycle.md) → user://save.json. 웹의 localStorage 같은 곳으로,
 ## Windows에서는 %APPDATA%/Godot/app_userdata/<프로젝트 이름>/ 아래에 생긴다.
 ## 테스트 (--script로 뜬 실행)는 user://test/<스크립트 이름>/ 아래에만 쓴다: 플레이 저장을 못 건드리게 (user_file())
+
+## 지금 떠 있는 전역 상태. 스크립트는 오토로드 이름 대신 이걸로 부름 (class_name 스크립트가 화면 없는 테스트에서도 컴파일되게)
+static var now: GameStore
 
 ## 새 게임 = 필드 런.
 const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
@@ -93,6 +97,10 @@ func _prepare_test_dir() -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	for file_name: String in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir + file_name)
+
+
+func _enter_tree() -> void:
+	now = self
 
 
 func _ready() -> void:
@@ -450,7 +458,7 @@ func save_run() -> bool:
 
 ## 메뉴 「저장하기」 (C-207): 낮이면 언제든. 이어하기가 읽는 저장 + 직접 저장 사본. 영지 화면이면 카메라 · 배속도 (C-242)
 func save_manual() -> bool:
-	var scene: Node = _day_scene()
+	var scene: TerritoryScene = _day_scene()
 	if scene != null:
 		run.day_view = scene.day_view_now()
 	if not save_run():
@@ -459,15 +467,14 @@ func save_manual() -> bool:
 
 
 ## 지금 화면이 낮 영지면 그 화면 (C-242), 아니면 null
-func _day_scene() -> Node:
-	var scene: Node = get_tree().current_scene if is_inside_tree() else null
-	return scene if scene != null and scene.has_method("day_view_now") else null
+func _day_scene() -> TerritoryScene:
+	return get_tree().current_scene as TerritoryScene if is_inside_tree() else null
 
 
 ## 나갈 때 저장할 수 있나 (C-242): 영지 화면이고 하루를 닫는 중 · 떠나는 중이 아님
 func can_save_leaving() -> bool:
-	var scene: Node = _day_scene()
-	return run != null and scene != null and not bool(scene.get("_day_done")) and not bool(scene.get("_leaving"))
+	var scene: TerritoryScene = _day_scene()
+	return run != null and scene != null and not scene.day_done and not scene.leaving
 
 
 ## 영지에서 타이틀 · 종료 · 창 ✕ (C-242): 지금 모습 그대로 자동 저장 (직접 저장 · 마지막 새벽은 안 덮음). 저장했으면 true

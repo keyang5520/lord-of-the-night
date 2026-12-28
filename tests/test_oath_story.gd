@@ -99,7 +99,7 @@ func _rules() -> void:
 	for seed_value in 12:
 		var full: RunState = _new_run(seed_value + 1)
 		var order: Array = FIVE.keys()
-		full.pins_maker._shuffle(order)
+		full.shuffle(order)
 		var picks: Array[int] = []
 		var bad: int = 0
 		for lv in range(1, 13):
@@ -186,7 +186,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 27 and OpeningQuest.table().chapters.size() == 6, "27단계 · 6장 (6장 = 4일 농장 · 길드)")
+	_check(OpeningQuest.steps().size() == 25 and OpeningQuest.table().chapters.size() == 6, "25단계 · 6장 (6장 = 4일 농장 · 길드)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))

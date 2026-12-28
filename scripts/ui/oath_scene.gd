@@ -38,9 +38,9 @@ var _page: int = -1
 var _t: float = 0.0
 var _shown: float = 0.0
 var _done: bool = false
-var _lit: int = 0  # 켜진 등 (이번 것 포함)
+var lit: int = 0  # 켜진 등 (이번 것 포함)
 var _lord: DarkActor
-var _friend: DarkActor
+var friend: DarkActor
 var _bg: Texture2D
 
 
@@ -49,8 +49,8 @@ static func oath(named: String, count: int) -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "OathScene"
 	var data: RescueData = RescueLog.rescue_data(named)
-	scene._friend = DarkActor.new(String(ACTORS.get(named, "")))
-	scene._lit = clampi(count, 1, LAMPS)
+	scene.friend = DarkActor.new(String(ACTORS.get(named, "")))
+	scene.lit = clampi(count, 1, LAMPS)
 	if data.oath_promise != "":
 		scene.pages.append({"kind": "scene", "lines": ["늑대들이 물러간 숲. %s 다친 다리로 겨우 서 있다." % BattleTypes.josa(data.display_name, "은", "는") if named == "h_bram" else "싸움이 그친 자리. %s 아직 숨을 고르고 있다." % BattleTypes.josa(data.display_name, "은", "는"),
 			"미라벨이 다가가 손을 내민다."]})
@@ -71,7 +71,7 @@ static func oath(named: String, count: int) -> OathScene:
 static func howl() -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "HowlScene"
-	scene._friend = DarkActor.new("bran")
+	scene.friend = DarkActor.new("bran")
 	scene.pages.assign(HOWL)
 	return scene
 
@@ -177,8 +177,7 @@ func _center(y: float, line: String, color: Color, kind: String) -> void:
 ## 아래 글 상자 (말하는 사람 없이 장면을 적음)
 func _story_box(lines: Array) -> void:
 	var box := Rect2(size.x * 0.14, size.y * 0.79, size.x * 0.72, 88)
-	draw_rect(box, Color(DarkHud.PANEL, 0.94))
-	draw_rect(box, DarkHud.SILVER_LOW, false, 2.0)
+	draw_style_box(MoonTheme.talk(), box)
 	for i in lines.size():
 		var show: float = clampf(_t * 2.0 - i * 1.4, 0.0, 1.0)
 		DarkHud.text_px(self, Vector2(size.x / 2.0, box.position.y + 14.0 + i * 32.0), String(lines[i]), Color(DarkHud.INK, show), "t", 0)
@@ -193,7 +192,7 @@ func _draw_meet() -> void:
 	var ground: float = size.y * 0.7
 	var walk: float = ease(clampf(_t / WALK_SECONDS, 0.0, 1.0), 0.6)
 	_person(_lord, Vector2(size.x * lerpf(0.1, 0.36, walk), ground), 1, true)
-	_person(_friend, Vector2(size.x * 0.64, ground), -1, true)
+	_person(friend, Vector2(size.x * 0.64, ground), -1, true)
 	_story_box(page().lines)
 
 
@@ -208,7 +207,7 @@ func _draw_vow() -> void:
 	for ring in 9:
 		draw_circle(hands, 24.0 + ring * 22.0, Color(LAMP, 0.045 * bind * (0.85 + 0.15 * sin(_t * 5.0))))
 	_person(_lord, Vector2(size.x * lerpf(0.36, 0.44, near), ground), 1, true)
-	_person(_friend, Vector2(size.x * lerpf(0.64, 0.56, near), ground), -1, true)
+	_person(friend, Vector2(size.x * lerpf(0.64, 0.56, near), ground), -1, true)
 	var thread := PackedVector2Array()  # 두 사람을 감는 실
 	var steps: int = int(90.0 * bind)
 	for i in steps + 1:
@@ -232,10 +231,9 @@ func _draw_talk() -> void:
 	var who: String = String(page().who)
 	var ground: float = size.y * 0.7
 	_person(_lord, Vector2(size.x * 0.36, ground), 1, who == "미라벨")
-	_person(_friend, Vector2(size.x * 0.64, ground), -1, who != "미라벨")
+	_person(friend, Vector2(size.x * 0.64, ground), -1, who != "미라벨")
 	var box := Rect2(size.x * 0.14, size.y * 0.77, size.x * 0.72, 104)
-	draw_rect(box, Color(DarkHud.PANEL, 0.94))
-	draw_rect(box, DarkHud.SILVER_LOW, false, 2.0)
+	draw_style_box(MoonTheme.talk(), box)
 	DarkHud.text_px(self, box.position + Vector2(22, 14), who, DarkHud.GOLD, "s")
 	DarkHud.text_px(self, box.position + Vector2(22, 44), "「%s」" % String(page().text).left(int(_shown)), DarkHud.INK, "t")
 	if _settled() and fmod(_t, 1.0) < 0.6:
@@ -254,7 +252,7 @@ func _person(who: DarkActor, at: Vector2, face: int, speaking: bool) -> void:
 
 ## 영주 집 지하: 걸린 등 다섯, 서약한 수만큼 켜짐. 마지막 하나가 지금 켜짐
 func _draw_cellar() -> void:
-	StoryArt.draw(self, size, "cellar", _t, {"lit": _lit, "fresh": clampf(_t / LAMP_SECONDS, 0.0, 1.0)})
+	StoryArt.draw(self, size, "cellar", _t, {"lit": lit, "fresh": clampf(_t / LAMP_SECONDS, 0.0, 1.0)})
 	_center(size.y * 0.86, "영주 집 지하. 꺼져 있던 등 하나가 저절로 켜진다.", DarkHud.INK, "t")
 
 

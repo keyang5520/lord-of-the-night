@@ -90,7 +90,7 @@ func parents_done(id: String) -> bool:
 ## 「연구 가능」 딱지: 지하실이 열렸고 · 안 끝났고 · 앞 칸 ✓ · 연구실 레벨 ✓ (재료 · 지금 연구는 안 봄)
 func available(id: String) -> bool:
 	var r: ResearchData = data(id)
-	return r != null and open and not _put_off(id) and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
+	return r != null and open and not put_off(id) and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
 
 
 ## 「연구하기」가 초록인가: 연구 가능 + 재료 다 있음 + 지금 다른 연구 없음
@@ -195,7 +195,7 @@ const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
 
 
 ## 새 이야기 1막에서 안 보이는 연구인가: 3단계에만 열리는 것 · 표에서 미뤄 둔 것
-static func _put_off(id: String) -> bool:
+static func put_off(id: String) -> bool:
 	if not _realm():
 		return false
 	var rules: TerritoryRules = load("res://data/territory/rules.tres")
@@ -204,12 +204,12 @@ static func _put_off(id: String) -> bool:
 
 ## 연구 창에 그릴까: 미뤄 둔 것도 이미 끝냈거나 연구 중이면 보임
 func shown(id: String) -> bool:
-	return not _put_off(id) or done.has(id) or current == id
+	return not put_off(id) or done.has(id) or current == id
 
 
 static func _realm() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
-	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null
+	var gs: GameStore = GameStore.now
 	return gs != null and gs.run != null and gs.run.territory != null
 
 
@@ -261,11 +261,24 @@ func upgrade_open(key: String) -> bool:
 		var r: ResearchData = data(id)
 		if r != null and r.opens_upgrade == key:
 			return true
-	return false
+	return done.has(_stand_in(key))
+
+
+## 여는 연구를 2막으로 미룬 업그레이드를 1막에서 대신 여는 연구 ("" = 없음, act1_opens_by)
+static func _stand_in(key: String) -> String:
+	var by: String = String((load("res://data/territory/rules.tres") as TerritoryRules).act1_opens_by.get(key, ""))
+	return by if by != "" and order().any(func(id: String) -> bool: return data(id).opens_upgrade == key and put_off(id)) else ""
+
+
+## 1막에는 열 수 없는 업그레이드인가 (화면에서 뺌): 여는 연구가 2막이고 대신할 것도 없음
+func later_act(key: String) -> bool:
+	return not upgrade_open(key) and _stand_in(key) == "" and order().any(func(id: String) -> bool: return data(id).opens_upgrade == key and put_off(id))
 
 
 ## 그 업그레이드를 여는 연구 이름 (툴팁)
 static func upgrade_research(key: String) -> String:
+	if _stand_in(key) != "":
+		return data(_stand_in(key)).display_name
 	for id: String in order():
 		if data(id).opens_upgrade == key:
 			return data(id).display_name
@@ -306,6 +319,8 @@ static func opens_text(id: String) -> String:
 	match r.opens_upgrade:
 		"steel_upgrades":
 			parts.append("강철 업그레이드")
+			if _stand_in("steel_weapons") == id:
+				parts.append(SMITHY_OPENS.steel_weapons)
 		"clinic_lv2":
 			parts.append("치료소 2레벨 → 병원 · 목욕탕")
 		"smithy_enhance", "steel_weapons", "weapon_element":
@@ -313,33 +328,6 @@ static func opens_text(id: String) -> String:
 	if r.note != "" and r.opens_building.is_empty() and r.opens_upgrade == "":
 		parts.append(r.note)
 	return " · ".join(parts)
-
-
-## 옛 저장 (C-154 전, 연구 기록 없음): 지금 열려 있는 건물을 여는 연구는 끝난 것으로 (+ 그 앞 칸). 서장이 끝났으면 지하실 열림
-func from_old_save(t: TerritoryLogic, prologue_done: bool) -> void:
-	for id: String in order():
-		var r: ResearchData = data(id)
-		if r.opens_building.is_empty():
-			continue
-		var all_open: bool = true
-		for b in r.opens_building:
-			if not t.unlocks.opened.has(String(b)):
-				all_open = false
-		if all_open and r.lane != "home":  # 집 연구는 TerritoryLogic._migrate_c188
-			_mark_with_parents(id)
-	if t.unlocks.got.has("steel"):
-		_mark_with_parents("smelting")
-	if prologue_done:
-		open_cellar(t)
-
-
-## 옛 저장: 이 연구와 앞 칸을 끝난 것으로 (C-188)
-func mark_done(id: String) -> void:
-	if current == id:
-		current = ""
-		left_min = 0.0
-	if data(id) != null:
-		_mark_with_parents(id)
 
 
 func _mark_with_parents(id: String) -> void:

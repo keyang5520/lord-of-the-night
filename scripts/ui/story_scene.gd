@@ -54,8 +54,8 @@ var _box: PanelContainer
 var _name: Label
 var _text: Label
 var _hint: Label
-var _say_style: StyleBoxFlat
-var _whisper_style: StyleBoxFlat
+var _say_style: StyleBoxTexture
+var _whisper_style: StyleBoxTexture
 var skip_button: Button
 var _lamp: GateLampArt
 
@@ -73,31 +73,30 @@ func _ready() -> void:
 	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_art.draw.connect(_draw_art)
 	add_child(_art)
-	_say_style = StyleBoxFlat.new()
-	_say_style.bg_color = Color(MoonTheme.PARCH, 0.95)
-	_say_style.border_color = MoonTheme.SILVER
-	_say_style.border_width_top = 2
-	_say_style.set_content_margin_all(14)
+	_say_style = MoonTheme.talk(16.0)
 	_say_style.content_margin_left = 28
 	_say_style.content_margin_right = 28
 	_whisper_style = _say_style.duplicate()
-	_whisper_style.bg_color = Color(0.08, 0.07, 0.1, 0.8)
-	_whisper_style.border_width_top = 0  # 점선 말풍선은 _over가 그림
+	_whisper_style.modulate_color = Color(0.7, 0.66, 0.8, 0.92)  # 점선 말풍선은 _over가 그림
 	_box = PanelContainer.new()
 	_box.name = "StoryBox"
 	_box.add_theme_stylebox_override("panel", _say_style)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_box.custom_minimum_size = Vector2(0, 124)
+	_box.offset_left = DialogBox.BOX_MARGIN
+	_box.offset_right = -DialogBox.BOX_MARGIN
+	_box.offset_bottom = -DialogBox.BOX_BOTTOM
+	_box.offset_top = -DialogBox.BOX_BOTTOM - DialogBox.BOX_H
+	_box.custom_minimum_size = Vector2(0, DialogBox.BOX_H)
 	add_child(_box)
 	var col := VBoxContainer.new()
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_box.add_child(col)
 	_name = Label.new()
 	_name.name = "StoryName"
-	_name.add_theme_font_size_override("font_size", 15)
-	_name.add_theme_color_override("font_color", Color(1.0, 0.8, 0.35))
+	GameTheme.title(_name, 20)
+	_name.add_theme_color_override("font_color", GameTheme.GOLD)
 	col.add_child(_name)
 	_text = Label.new()
 	_text.name = "StoryText"
@@ -153,8 +152,8 @@ func _process(delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if _done or not is_visible_in_tree():
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if skip_button.get_global_rect().has_point(event.position):
+	if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if skip_button.get_global_rect().has_point((event as InputEventMouse).position):
 			skip()
 		else:
 			advance()
@@ -210,7 +209,7 @@ func _next() -> void:
 		_line = 0
 		var page: Dictionary = script_data.pages[_page]
 		_bg = String(page.get("bg", ""))
-		var state: Node = get_node_or_null("/root/GameState")
+		var state: GameStore = GameStore.now
 		if state != null:
 			state.music.hold(self, "supper" if _bg in ["supper", "hall", "archive"] else ("finale" if _bg in ["burning", "march"] else ""))
 		_left = String(page.get("left", ""))
@@ -307,7 +306,7 @@ func _draw_art() -> void:
 		"supper":
 			opts = {"shadow": 1.0, "eyes": 1.0 if _face(_right) in ["angry", "fang", "smug"] else 0.0}
 		"cellar":
-			var gs: Node = get_node_or_null("/root/GameState")  # 이름으로 부르면 화면 테스트에서 이 스크립트가 컴파일이 안 됨
+			var gs: GameStore = GameStore.now
 			opts = {"lit": gs.run.rescue_log.oath_done.size() if gs != null and gs.run != null else 0}
 	StoryArt.draw(_art, view, _bg, _clock, opts)
 	_draw_person(_left, Vector2(view.x * 0.2, view.y * 0.48), true)
@@ -320,7 +319,7 @@ func _draw_person(slot: String, at: Vector2, left: bool) -> void:
 		return
 	var lit: bool = _speaker == "" or _speaker == who
 	var view: Vector2 = _art.size
-	var floor_y: float = view.y - maxf(_box.size.y, 124.0) + DialogBox.PORTRAIT_SINK
+	var floor_y: float = _box.position.y + DialogBox.PORTRAIT_SINK
 	if StoryArt.person(_art, view, who, _face(slot), left, floor_y, minf(StoryArt.CELL.y, view.y * 0.5), lit) or not PEOPLE.has(who):
 		return
 	var shade: float = 1.0 if lit else DIM  # 초상이 없는 사람: 이름표 달린 동그라미

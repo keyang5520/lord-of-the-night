@@ -7,7 +7,7 @@ const TABLE: String = "res://data/ui/portraits.json"
 const MIRABEL_DEFAULT: String = "troubled"
 
 static var _paths: Dictionary = {}
-static var _cache: Dictionary = {}
+static var cache: Dictionary = {}
 
 
 static func paths() -> Dictionary:
@@ -49,8 +49,8 @@ static func on_left(who: String) -> bool:
 
 
 static func texture(face: String) -> Texture2D:
-	if _cache.has(face):
-		return _cache[face]
+	if cache.has(face):
+		return cache[face]
 	var path: String = String(paths().get(face, ""))
 	var tex: Texture2D = null
 	if path != "":
@@ -60,5 +60,5 @@ static func texture(face: String) -> Texture2D:
 			var img := Image.load_from_file(ProjectSettings.globalize_path(path))
 			if img != null and not img.is_empty():
 				tex = ImageTexture.create_from_image(img)
-	_cache[face] = tex
+	cache[face] = tex
 	return tex

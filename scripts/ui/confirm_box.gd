@@ -15,11 +15,11 @@ var panel: PanelContainer
 var box: VBoxContainer
 var yes_button: Button
 var no_button: Button
-var _on_yes: Callable
-var _on_no: Callable
-var _closed: bool = false
+var when_yes: Callable
+var when_no: Callable
+var closed: bool = false
 ## 버튼으로만 닫힘 (Esc · 창 밖 클릭은 먹기만). 다른 창이 밀어내면 아무것도 안 부르고 닫힘
-var _locked: bool = false
+var locked: bool = false
 ## 창을 띄운 화면: 화면이 바뀌면 (밤 지도 → 영지 …) 아무것도 안 하고 닫힘
 var _scene: Node = null
 ## 밝은 종이로 그릴까 (낮 영지 위에서만, C-216): 띄운 화면의 bright_windows()가 정함. 밤 · 시작 화면은 어두운 쪽
@@ -39,7 +39,7 @@ static func obj(word: String) -> String:
 
 
 static func is_open() -> bool:
-	return current != null and is_instance_valid(current) and not current._closed
+	return current != null and is_instance_valid(current) and not current.closed
 
 
 ## 창을 띄움. opts: yes_text · no_text · yes_name · no_name · no_only (버튼 하나 = 「아니오」 자리, 글은 no_text) ·
@@ -50,9 +50,9 @@ static func ask(question: String, notes: Array = [], on_yes: Callable = Callable
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	var c := ConfirmBox.new()
 	c.name = "ConfirmBox"
-	c._on_yes = on_yes
-	c._on_no = on_no
-	c._locked = bool(opts.get("locked", false))
+	c.when_yes = on_yes
+	c.when_no = on_no
+	c.locked = bool(opts.get("locked", false))
 	c._bright = tree.current_scene != null and tree.current_scene.has_method("bright_windows") and bool(tree.current_scene.call("bright_windows"))
 	c._build(question, notes, opts)
 	c._scene = tree.current_scene
@@ -65,8 +65,8 @@ static func ask(question: String, notes: Array = [], on_yes: Callable = Callable
 static func close_any() -> void:
 	if not is_open():
 		return
-	if current._locked:
-		current._on_no = Callable()
+	if current.locked:
+		current.when_no = Callable()
 	current.close(false)
 
 
@@ -79,7 +79,7 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	shade.mouse_filter = Control.MOUSE_FILTER_STOP
 	shade.gui_input.connect(func(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not _locked:
+		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not locked:
 			close(false))
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -142,20 +142,20 @@ static func _button(text: String, button_name: String) -> Button:
 
 ## 닫고 고른 쪽을 부름 (yes = 예). 창을 먼저 없앤 뒤 부름 (「예」가 화면을 바꿔도 안전)
 func close(yes: bool) -> void:
-	if _closed:
+	if closed:
 		return
-	_closed = true
+	closed = true
 	if current == self:
 		current = null
-	var picked: Callable = _on_yes if yes and yes_button != null else _on_no
+	var picked: Callable = when_yes if yes and yes_button != null else when_no
 	queue_free()
 	if picked.is_valid():
 		picked.call()
 
 
 func _process(_delta: float) -> void:
-	if not _closed and get_tree().current_scene != _scene:
-		_closed = true
+	if not closed and get_tree().current_scene != _scene:
+		closed = true
 		if current == self:
 			current = null
 		queue_free()
@@ -163,7 +163,7 @@ func _process(_delta: float) -> void:
 
 ## 키: Enter = 예 (Space는 일시정지 키라 안 받음) · Esc = 아니오. 그 밖의 키는 아래 화면으로 안 감
 func _input(event: InputEvent) -> void:
-	if _closed or event.is_echo():
+	if closed or event.is_echo():
 		return
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause") and yes_button != null and not yes_button.disabled:
@@ -171,7 +171,7 @@ func _input(event: InputEvent) -> void:
 			close(true)
 		elif event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
-			if not _locked:
+			if not locked:
 				close(false)
 		elif event.is_pressed():
 			get_viewport().set_input_as_handled()

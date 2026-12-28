@@ -99,13 +99,6 @@ static func pick(realm: String, pin_kind: String, seed_value: int) -> String:
 	return ""
 
 
-## 이 무대의 빛 한 줄 (밤 지도 「적 구성 보기」): 달빛과 구름 그림자 / 모닥불 2
-func light_text() -> String:
-	if moon:
-		return String(DarkTypes.LIGHT_NAMES.moon)
-	return "%s %d" % [String(DarkTypes.LIGHT_NAMES.campfire), light_spots.size()]
-
-
 static func path_of(stage_id: String) -> String:
 	return "res://data/battle/stages/%s.tres" % stage_id
 
