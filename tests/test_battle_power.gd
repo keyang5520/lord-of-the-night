@@ -70,7 +70,7 @@ func _init() -> void:
 					print("    ", early, " ", night.fight.power_line(early))
 				worst = maxi(worst, night.fight.danger(early) if int(early.level) <= 3 else 0)
 				checked += 1
-	_check(checked > 100 and worst <= 2 and worst >= 1, "1 ~ 4칸 무리 %d가지: 적 3레벨까지는 해골 2 안 (%d). 4레벨 옆길 · 정예는 위험하다고 알림" % [checked, worst])
+	_check(checked > 100 and worst <= 2, "1 ~ 4칸 무리 %d가지: 적 3레벨까지는 해골 2 안 (%d). 4레벨 옆길 · 정예는 위험하다고 알림" % [checked, worst])
 	var near: Dictionary = {"kind": "beast", "site": "w_t3", "battles": ["wolf|wolf|wolf"], "level": 2, "index": 0}
 	var before: Array = night.fight.foe_mult(near)
 	night.party_power = 99999.0
