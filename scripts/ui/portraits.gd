@@ -25,7 +25,7 @@ static func paths() -> Dictionary:
 ## 세바스 표정 별칭 (글 장면 「sebas/cough」 같은 옛 이름 → 도트 표정)
 const SEBAS_ALIAS: Dictionary = {"cough": "sebas_stern", "happy": "sebas_smile", "weak": "sebas_worried"}
 ## 미라벨 표정 별칭 (글 장면의 옛 이름)
-const MIRABEL_ALIAS: Dictionary = {"fang": "smug", "cry": "troubled", "weak": "cough", "happy": "laugh"}
+const MIRABEL_ALIAS: Dictionary = {"cry": "troubled", "weak": "cough", "happy": "laugh"}
 
 
 ## 말하는 사람 · 표정 id → 쓸 표정 id (세바스는 sebas · sebas_<표정>, 미라벨은 없으면 기본)
