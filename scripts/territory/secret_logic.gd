@@ -260,10 +260,21 @@ func stage_name() -> String:
 	return "곁눈질" if stage() == 0 and _terr().suspicion >= 10 else STAGE_NAMES[stage()]
 
 
+## 문 잠그는 벌이 켜졌나: 이 날부터 · 마을이 이만큼 커진 뒤부터
+func shut_on() -> bool:
+	var t: TerritoryLogic = _terr()
+	return t.day >= t.rules.shut_from_day and t.book.people.size() >= t.rules.shut_from_people
+
+
+## 이 사람이 오늘 문을 걸어 잠갔나
+func is_shut(p: Dictionary) -> bool:
+	return int(p.get("shut_day", -1)) == _terr().day and shut_on()
+
+
 ## 오늘 문을 걸어 잠근 사람 수 (건물 하나면 그 칸 사람만)
 func shut_count(uid: int = 0) -> int:
 	var t: TerritoryLogic = _terr()
-	return t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("shut_day", -1)) == t.day and (uid == 0 or int(p.work) == uid)).size()
+	return t.book.people.filter(func(p: Dictionary) -> bool: return is_shut(p) and (uid == 0 or int(p.work) == uid)).size()
 
 
 ## 새벽: 수다쟁이 요리사는 손도 안 댄 영주님 접시를 세어 말함 (서장의 요리사 고르기, 한 사람에 한 번)
@@ -287,10 +298,15 @@ const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈�
 ## 새벽: 의심이 10을 넘으면 문을 걸어 잠그고 그날 일하러 안 나오는 사람 (구간 표 shut)
 func shut_in(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
+	if not shut_on():
+		return
 	var pool: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle" and int(p.work) != 0 and not bool(p.get("down", false)))
 	for i in mini(int(band_effect("shut", 0)) + RulePath.shut(t), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
 		var free: Array[Dictionary] = pool.filter(func(q: Dictionary) -> bool: return String(t.by_uid(int(q.work)).get("id", "")) != "canteen")  # 요리사는 맨 나중에 (마을이 굶지 않게)
 		var from: Array[Dictionary] = free if not free.is_empty() else pool
+		var plain: Array[Dictionary] = from.filter(func(q: Dictionary) -> bool: return not (q.get("skills", {}) as Dictionary).values().any(func(v: Variant) -> bool: return int(v) >= 3))  # 숙련공 (★3)도 맨 나중에
+		if not plain.is_empty():
+			from = plain
 		var p: Dictionary = from[t.rng.randi_range(0, from.size() - 1)]
 		pool.erase(p)
 		p["shut_day"] = t.day

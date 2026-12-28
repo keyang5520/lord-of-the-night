@@ -390,6 +390,9 @@ func _status(b: Dictionary, data: BuildingData) -> Array:
 		return ["일꾼 없음", CozyTheme.ROSE]
 	if b.id == "hunting_lodge" and _t.lodge_crew(int(b.uid)).is_empty():  # C-195
 		return ["동료 없음", CozyTheme.ROSE, "동료 창에서 동료의 낮 일을 「사냥막 일」로 정하면 고기를 잡습니다."]
+	var sent: int = _t.book.sent_to(int(b.uid)).size()
+	if sent > 0 and _t.secret.shut_count(int(b.uid)) >= sent:  # 의심 10↑: 까닭 없이 「쉬는 중」으로 보이지 않게
+		return ["문을 걸어 잠금", CozyTheme.ROSE, "의심 %d: 겁이 나 오늘은 집에서 안 나옵니다. 내일은 다시 나옵니다. 급하면 다른 사람을 앉히세요." % _t.suspicion]
 	if _t.logistics.stop_reason(b) != "":
 		return ["쉬는 중", CozyTheme.WARN]
 	return ["일하는 중", CozyTheme.LEAF]
@@ -645,9 +648,13 @@ func _doing(b: Dictionary, p: Dictionary) -> Array:
 	var lg: Logistics = _t.logistics
 	if b.days_left > 0:
 		return ["완공 기다림", CozyTheme.INK3]
+	if _t.secret.is_shut(p):
+		return ["오늘은 문을 잠금", CozyTheme.ROSE]
 	var a: Dictionary = lg.agents.get("p:%d" % int(p.id), {})
 	if a.is_empty() or int(a.get("home", 0)) != int(b.uid):
 		return ["쉬는 중", CozyTheme.GRAPE]
+	if String((a.task as Dictionary).get("type", "")) == "eat":
+		return ["밥 먹는 중", CozyTheme.INK2]
 	if not lg.action(a).is_empty():
 		var job: String = TerritoryLogic.building_data(b.id).worker
 		return ["%s 일하는 중" % job if job != "" else "일하는 중", CozyTheme.LEAF]

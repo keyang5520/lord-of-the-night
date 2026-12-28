@@ -1030,7 +1030,7 @@ func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
 	if phase == "day" and _terr() != null and _terr().wages != null and _terr().wages.striking(p):
 		return false  # 태업 (C-186)
-	if _terr() != null and int(p.get("shut_day", -1)) == _terr().day:
+	if _terr() != null and _terr().secret != null and _terr().secret.is_shut(p):
 		return false  # 의심 10↑: 문을 걸어 잠근 날 (SecretLogic.shut_in)
 	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p)
 
@@ -1382,7 +1382,7 @@ func head_icon(p: Dictionary) -> String:
 	var hunger: int = t.hunger_stage(p) if t != null else 0
 	var blood: int = int(p.get("blood_vol", 100))
 	var down: bool = bool(p.get("down", false)) or r.fatigue_stage(int(p.get("fatigue", 0))) >= 3
-	var have: Dictionary = {"leaving": att == "leaving", "strike": t != null and t.wages != null and t.wages.striking(p), "shut": t != null and int(p.get("shut_day", -1)) == t.day, "starving": hunger >= 2, "severe_anemia": blood <= r.severe_anemia_threshold, "down": down,
+	var have: Dictionary = {"leaving": att == "leaving", "strike": t != null and t.wages != null and t.wages.striking(p), "shut": t != null and t.secret != null and t.secret.is_shut(p), "starving": hunger >= 2, "severe_anemia": blood <= r.severe_anemia_threshold, "down": down,
 		"grudge": att == "grudge", "hungry": hunger == 1, "anemia": blood <= r.anemia_threshold, "scared": att == "scared", "adore": att == "adore"}
 	for key: String in HEAD_ICONS:
 		if bool(have[key]):

@@ -71,11 +71,11 @@ static func shut(t: TerritoryLogic) -> int:
 
 
 static func _shut_today(t: TerritoryLogic) -> int:
-	return t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("shut_day", -1)) == t.day).size()
+	return t.book.people.filter(func(p: Dictionary) -> bool: return t.secret.is_shut(p)).size()
 
 
 static func _blood_due(t: TerritoryLogic) -> int:
-	var hands: int = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("shut_day", -1)) != t.day).size()
+	var hands: int = t.book.people.filter(func(p: Dictionary) -> bool: return not t.secret.is_shut(p)).size()
 	return mini(int(t.rules.fear_blood[band(t)]), hands)
 
 

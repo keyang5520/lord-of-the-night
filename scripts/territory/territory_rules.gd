@@ -990,6 +990,9 @@ static func act_off(key: String) -> bool:
 @export var market_rumor_markup: float = 0.1
 
 @export_group("의심 10구간 (C-161, residents.md 10장)")
+## 문을 걸어 잠그는 벌 (shut)은 이 날부터 · 영지민이 이만큼 될 때부터: 안내를 따라가는 처음 며칠, 넷뿐인 일손에서 하나가 빠지면 고장처럼 보임
+@export var shut_from_day: int = 5
+@export var shut_from_people: int = 10
 ## 구간 = 의심 ÷ 10 (0~9, 100은 10). 줄 하나 = 구간 하나 (0~9). 값은 임시 (C-004). 키:
 ##   mood 영지민 기분 상시 (− 값은 저울 고마움↑이면 절반) · eff_pious 신앙심 특성 효율 · eff_all 모두 효율 (공포의 길↓은 안 받음)
 ##   leave 「기분 band_leave_mood↓」 영지민이 하루에 떠날 확률 (공포의 길↓은 떠남 대신 밀고) · leave_max 하루 최대 가족 수 (0 = 끝 없음)
