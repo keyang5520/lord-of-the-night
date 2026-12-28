@@ -27,9 +27,11 @@ static func prison_view(scene: TerritoryScene) -> void:
 			button.pressed.connect(func() -> void:
 				var run_it: Callable = func() -> void:
 					scene.last_result = castle.prisoner_action(id, action)
+					if action == "donate" and not castle.last_drain.is_empty():
+						_play_drain(scene, castle.last_drain)
 					scene.refresh()
-				# 포로가 사라지는 선택은 확인 창 (C-071 ⑤): 몸값 · 팔기 · 처형
-				var question: String = {"ransom": "포로 %s 몸값을 받고 돌려보내시겠습니까?", "sell": "포로 %s 상인에게 파시겠습니까?",
+				# 포로가 사라지는 선택은 확인 창 (C-071 ⑤): 팔기 · 처형
+				var question: String = {"sell": "포로 %s 상인에게 파시겠습니까?",
 					"execute": "포로 %s 처형하시겠습니까?"}.get(action, "")
 				if question == "":
 					run_it.call()
@@ -40,15 +42,28 @@ static func prison_view(scene: TerritoryScene) -> void:
 	scene.back_to_castle()
 
 
+## 피 뽑기 컷신 (C-314): 보는 동안 시계 멈춤 (scene.cutscene으로 셈). 숫자는 이미 끝났으니 건너뛰어도 그대로
+static func _play_drain(scene: TerritoryScene, info: Dictionary) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 24
+	scene.add_child(layer)
+	var cut := DrainScene.new()
+	cut.setup(info)
+	scene.cutscene = cut
+	cut.finished.connect(func() -> void:
+		if scene.cutscene == cut:
+			scene.cutscene = null
+		layer.queue_free())
+	layer.add_child(cut)
+
+
 static func _prisoner_tip(scene: TerritoryScene, action: String, p: Dictionary) -> String:
 	var r: TerritoryRules = scene.terr.rules
 	match action:
 		"interrogate":
 			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · 저울 −%d" % [r.interrogation_intel if scene.terr.castle.has_part("interrogation_room") else 1, r.scale_interrogate]
 		"donate":
-			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health]
-		"ransom":
-			return "금화 %d (풀어 줌)" % int(r.ransom.get(p.enemy, 0)) if r.ransom.has(p.enemy) else "몸값을 낼 곳이 없음"
+			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health] + ("\n이번에 뽑으면 죽어요" if int(p.health) <= r.prisoner_donate_health else "")
 		"persuade":
 			return "성공하면 영지민이 됨 (지금 확률 %d%%: 기본 %d%%, 통치 저울 엄격 +10%%p, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
 				roundi(scene.terr.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]

@@ -12,6 +12,7 @@ const VIEWS: Dictionary = {"trail": "play_trail", "cups": "play_cups", "names": 
 
 var play: VillagePlay
 var _box: VBoxContainer
+var backdrop: ColorRect  # 창 뒤를 덮는 어둠 (부르는 쪽이 색을 바꿀 수 있음)
 
 
 static func make(p_play: VillagePlay) -> PlayWindow:
@@ -31,6 +32,7 @@ func _ready() -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(dim)
+	backdrop = dim
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)

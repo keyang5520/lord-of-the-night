@@ -64,10 +64,29 @@ const BUILDING_FX: Dictionary = {
 	"smokehouse": [["smoke", 0.47, 0.38, 1.0]], "smithy": [["smoke", 0.2, 0.15, 1.0], ["glow", 0.77, 0.67, 8.0]],
 	"alchemy_lab": [["bubble", 0.8, 0.76, 1.0], ["smoke_green", 0.56, 0.12, 0.8]], "mana_plant": [["pulse", 0.51, 0.18, 10.0]],
 	"mana_grinder": [["spin", 0.73, 0.64, 9.0]], "sawmill": [["spin", 0.2, 0.66, 10.0]],
+	# 단계 그림 (C-329): <건물>_<레벨>. 없으면 1단계 줄
+	"canteen_2": [["smoke", 0.571, 0.047, 1.0]],
+	"canteen_3": [["smoke", 0.571, 0.064, 1.0], ["smoke", 0.133, 0.064, 1.0]],
+	"bakery_2": [["smoke", 0.294, 0.060, 0.8], ["smoke", 0.828, 0.440, 0.8], ["glow", 0.750, 0.872, 5.0]],
+	"bakery_3": [["smoke", 0.169, 0.207, 0.8], ["smoke", 0.844, 0.507, 1.0], ["glow", 0.750, 0.894, 5.0]],
+	"smelter_2": [["smoke", 0.703, 0.148, 1.2], ["smoke", 0.234, 0.164, 1.0], ["glow", 0.688, 0.747, 5.0]],
+	"smelter_3": [["smoke", 0.734, 0.122, 1.4], ["smoke", 0.156, 0.212, 1.0], ["smoke", 0.406, 0.147, 1.0], ["glow", 0.688, 0.792, 5.0], ["glow", 0.734, 0.462, 4.0]],
+	"brick_kiln_2": [["smoke", 0.731, 0.098, 1.0], ["smoke", 0.419, 0.223, 1.0], ["glow", 0.438, 0.820, 6.0]],
+	"brick_kiln_3": [["smoke", 0.250, 0.090, 1.0], ["smoke", 0.750, 0.090, 1.0], ["glow", 0.438, 0.860, 6.0]],
+	"smokehouse_2": [["smoke", 0.500, 0.100, 1.0]],
+	"smokehouse_3": [["smoke", 0.219, 0.136, 1.0], ["smoke", 0.500, 0.136, 1.0], ["smoke", 0.781, 0.136, 1.0]],
+	"smithy_2": [["smoke", 0.175, 0.083, 1.0], ["smoke", 0.487, 0.083, 1.0], ["smoke", 0.792, 0.250, 1.0], ["glow", 0.771, 0.718, 8.0]],
+	"smithy_3": [["smoke", 0.500, 0.048, 1.4], ["glow", 0.771, 0.766, 8.0]],
+	"alchemy_lab_2": [["bubble", 0.800, 0.805, 1.0], ["smoke_green", 0.575, 0.195, 0.8]],
+	"alchemy_lab_3": [["bubble", 0.800, 0.851, 1.0], ["bubble", 0.797, 0.655, 1.0]],
+	"mana_grinder_2": [["spin", 0.731, 0.723, 9.0]],
+	"mana_grinder_3": [["spin", 0.731, 0.782, 9.0], ["pulse", 0.781, 0.447, 7.0]],
+	"sawmill_2": [["spin", 0.200, 0.719, 10.0]],
+	"sawmill_3": [["spin", 0.200, 0.767, 10.0], ["smoke", 0.844, 0.079, 1.0]],
 }
 ## 방앗간 날개 (지도 그림 mill_body.png엔 날개가 없음): 그림 안 중심 비율 · 날개 길이 (그림 픽셀)
-const MILL_HUB: Vector2 = Vector2(0.5, 0.387)
-const MILL_SAIL: float = 26.0
+const MILL_HUB: Array[Vector2] = [Vector2(0.5, 0.387), Vector2(0.5, 0.324), Vector2(0.5, 0.291)]  # 1 · 2 · 3레벨
+const MILL_SAIL: Array[float] = [26.0, 26.0, 30.0]
 
 const OUTL := Color("1b1020")
 const WOOD := [Color("c07a48"), Color("95583b"), Color("5a2c28")]
@@ -1167,12 +1186,12 @@ static func _piece(ci: CanvasItem, shape: String, x: float, y: float, hi: Color,
 
 
 ## 건물 그림 위 움직임 (일하는 사람이 있을 때만) · 방앗간 날개 (늘 그림, 일하면 돎). rect = 건물 그림 화면 자리, u = 그림 배율
-static func draw_building(ci: CanvasItem, b_id: String, rect: Rect2, u: float, time: float, working: bool) -> void:
+static func draw_building(ci: CanvasItem, b_id: String, level: int, rect: Rect2, u: float, time: float, working: bool) -> void:
 	if b_id == "mill" and PixelArt.td_building("mill_body") != null:
-		_mill_sails(ci, rect, u, time if working else 0.0)
+		_mill_sails(ci, rect, u, time if working else 0.0, clampi(level, 1, 3) - 1)
 	if not working:
 		return
-	for fx: Array in BUILDING_FX.get(b_id, []):
+	for fx: Array in BUILDING_FX.get("%s_%d" % [b_id, level], BUILDING_FX.get(b_id, [])):
 		var at: Vector2 = rect.position + rect.size * Vector2(float(fx[1]), float(fx[2]))
 		var s: float = float(fx[3]) * u
 		match String(fx[0]):
@@ -1200,16 +1219,16 @@ static func draw_building(ci: CanvasItem, b_id: String, rect: Rect2, u: float, t
 
 
 ## 방앗간 날개 넷 (X자에서 돎): 나무 살 + 흰 돛 칸 (도트 그림 그대로의 모양)
-static func _mill_sails(ci: CanvasItem, rect: Rect2, u: float, time: float) -> void:
-	var hub: Vector2 = rect.size / u * MILL_HUB
+static func _mill_sails(ci: CanvasItem, rect: Rect2, u: float, time: float, step: int) -> void:
+	var hub: Vector2 = rect.size / u * MILL_HUB[step]
 	ci.draw_set_transform(rect.position, 0.0, Vector2(u, u))
 	var spin: float = time * 1.2
 	for i in 4:
 		var a: float = PI / 4.0 + TAU * float(i) / 4.0 + spin
 		var d := Vector2(cos(a), sin(a))
 		var side := Vector2(-d.y, d.x)
-		_line(ci, hub, hub + d * MILL_SAIL, WOOD[2])
-		for k in range(8, int(MILL_SAIL), 3):
+		_line(ci, hub, hub + d * MILL_SAIL[step], WOOD[2])
+		for k in range(8, int(MILL_SAIL[step]), 3):
 			var q: Vector2 = hub + d * float(k)
 			_px(ci, q.x + side.x * 2.0, q.y + side.y * 2.0, WHITE)
 			_px(ci, q.x + side.x * 4.0, q.y + side.y * 4.0, Color("ead6b0"))

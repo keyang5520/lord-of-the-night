@@ -9,7 +9,7 @@ var run: RunState
 
 
 func _initialize() -> void:
-	create_timer(100.0).timeout.connect(func() -> void:
+	create_timer(300.0).timeout.connect(func() -> void:
 		print("  FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -170,7 +170,7 @@ func _run() -> void:
 	s.report_box.visible = false
 	s.hud.close_popup()
 	s.day_speed = 3
-	for i in 60:
+	for i in 170:  # 테스트 영지의 출근길이 길어서 넉넉히
 		await create_timer(0.5).timeout
 		s.report_box.visible = false
 		if s.day_done or ["lumber_yard", "canteen", "fishing_hut"].all(func(id: String) -> bool: return not _workers(id).is_empty()) and t.logistics.agents.has("h:" + hunter) \

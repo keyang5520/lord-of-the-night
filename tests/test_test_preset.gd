@@ -92,8 +92,8 @@ func _check_state(run: RunState, when: String) -> void:
 	# ② 건물 · 영지민 · 동료 · 관리인
 	var built: int = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0).size()
 	var sites: Array[Dictionary] = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) > 0)
-	_check(built == 32 and sites.size() == 1 and String(sites[0].id) == "house" and absf(t.build_progress(sites[0]) - 0.5) < 0.01,
-		"완공 32채 + 짓는 중 오두막 1 (50%%) (완공 %d · 현장 %d)" % [built, sites.size()])
+	_check(built == 33 and sites.size() == 1 and String(sites[0].id) == "house" and absf(t.build_progress(sites[0]) - 0.5) < 0.01,
+		"완공 33채 (성의 포탈까지) + 짓는 중 오두막 1 (50%%) (완공 %d · 현장 %d)" % [built, sites.size()])
 	_check(_level_of(t, "carpenter") == 2 and _level_of(t, "storehouse") == 2 and _level_of(t, "hunters_guild") == 2 and _level_of(t, "hunters_quarters") == 0,
 		"건축소 · 창고 · 길드 Lv2 · 사냥꾼 숙소 없음")
 	_check(t.book.people.size() == 28 and t.book.homeless().size() == 2, "영지민 28 · 노숙 2 (%d · %d)" % [t.book.people.size(), t.book.homeless().size()])

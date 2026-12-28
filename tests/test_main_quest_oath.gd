@@ -136,7 +136,10 @@ func _test_days() -> void:
 	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
 	audit.studied.assign(AuditLogic.STUDY_ORDER)
 	audit.study_day = 6
-	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "4일 낮: 감찰 준비 · 오늘 밤 세라")
+	_check(_star(run) == "c1r" and run.quests.sub_state("c1p") == "later", "4일 낮: 부서진 포탈 고치기 (C-335) · 잇기는 아직")
+	run.territory.gate_building().erase("broken")
+	_check(run.quests.sub_state("c1p") == "open", "고치면 「꺼진 포탈 잇기」가 열림")
+	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "그다음 감찰 준비 · 오늘 밤 세라")
 	for row: Array in [[4, "c1c", "h_sera"], [5, "c1g", ""], [6, "c1d", ""]]:  # 5일 밤은 검문소 대장 (C-325)
 		_night(run, int(row[0]))
 		_check(_star(run, true) == String(row[1]), "%d일 밤 %s" % [row[0], row[1]])
@@ -146,7 +149,7 @@ func _test_days() -> void:
 			run.field_flags["slain:e_t5"] = true
 	audit.trap = "cleared"
 	_at(run, 7)
-	_check(_star(run) == "c1e" and _left(run) == ["c1l"], "7일: 등불을 든 손님 (남은 일 감찰 준비 %s)" % [_left(run)])
+	_check(_star(run) == "c1e" and _left(run) == ["c1p", "c1l"], "7일: 등불을 든 손님 (남은 일 감찰 준비 %s)" % [_left(run)])
 	_audit(run)
 	_at(run, 8)
 	var lines: Array[String] = _update(run)
@@ -188,7 +191,7 @@ func _test_days() -> void:
 	_check(_star(run, true) == "c4b", "12일 밤: 성문 등을 되찾다")
 	_update(run)
 	var subs: int = run.quests.main_done.filter(func(id: String) -> bool: return not id.contains(":") and not run.quests.main_table().row(id).is_empty() and int(run.quests.main_table().row(id).sub) > 0).size()
-	_check(subs == 13, "끝낸 하위 단계 13 (서장에서 구한 브란은 금화 없음, %d)" % subs)
+	_check(subs == 14, "끝낸 하위 단계 14 (포탈 고치기까지 · 서장에서 구한 브란은 금화 없음, %d)" % subs)
 	_check(run.quests.lamp_clues().size() == 3, "겪은 단서만 (%s)" % [run.quests.lamp_clues()])
 
 

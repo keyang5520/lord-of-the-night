@@ -44,9 +44,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 			add.call("aura", "영지 기분", "+%d" % (data.aura_mood + roundi(t.level_bonus(id, level))))
 		"stable":
 			add.call("ride", "마차 이동 시간", "−" + pct.call(t.level_bonus(id, level)))
-		"quest_board":
-			add.call("offers", "쪽지", "%d장" % at.call(QuestBoard.OFFERS))
-			add.call("active", "받을 수 있는 의뢰", "%d개" % at.call(QuestBoard.ACTIVE))
 		"herb_hut":
 			add.call("checkup", "하루 사혈", "%d명" % (at.call(t.rules.checkup_slots) + t.research.effect("clinic_checkup_plus")))
 			add.call("seats", "진료 자리", "%d" % t.guest_seats(id, level))
@@ -83,8 +80,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"blast_furnace":
 			add.call("steel", "강철", "×%s" % String.num(1.0 + t.rules.furnace_iron + t.level_bonus(id, level), 2))
 			add.call("enhance", "강화 금화", "−" + pct.call(t.rules.furnace_enhance_cut + t.level_bonus(id, level, "blast_enhance")))
-		"artisan_workshop":
-			add.call("exp", "일 경험", "×%s" % String.num(t.rules.workshop_exp_mult + t.level_bonus(id, level), 2))
 		"donor_fountain":
 			add.call("fountain", "새벽마다 피", "+%d" % t.rules.fountain_blood)
 		"lord_hall":
@@ -139,15 +134,6 @@ static func blueprint_options(t: TerritoryLogic) -> Array[String]:
 		if blueprint_useful(t, data.id):
 			list.append(data.id)
 	return list
-
-
-## 첫 포탈 거점을 연 다음 날 (C-320, 새 이야기): 성의 「불안정한 포탈」을 고칠 수 있게 됨. 새로 받았으면 true
-static func offer_portal(t: TerritoryLogic) -> bool:
-	if t.blueprints.has("portal"):
-		return false
-	_take_blueprint(t, "portal")
-	t.events.append("세바스: 거점의 문이 열리자 성의 낡은 돌문도 울리기 시작했습니다. 돌과 룬 돌, 그리고 경계의 표식 하나면 고칠 수 있겠습니다. 건설 목록에 「불안정한 포탈」을 올려 두었습니다.")
-	return true
 
 
 ## 설계도를 받음 → 재료 · 짓기 목록에 열림 · 아침 알림 (C-307)
@@ -242,6 +228,8 @@ static func upgrade_block_reason(t: TerritoryLogic, uid: int) -> String:
 		return "짓는 중"
 	if b.get("upgrading", false):
 		return "올리는 중"
+	if b.id == "portal" and not t.gate_lit:  # C-335
+		return "먼저 고쳐야 함" if bool(b.get("broken", false)) else "밤에 마을과 먼저 이어야 함"
 	var cost: Dictionary = upgrade_cost(t, b)
 	if cost.is_empty():
 		return "최고 레벨" if TerritoryLogic.building_data(b.id).max_level > 1 else "업그레이드 없음"
@@ -381,9 +369,6 @@ static func stage_up(t: TerritoryLogic) -> String:
 	t.events.append(line)
 	if open_cellar_wall(t):  # C-202: 승급하면 같이 치워짐
 		t.events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 마저 내려앉았습니다. 치워 두었습니다. 그 너머에 책장이 있더군요.")
-	if t.stage == 2 and not t.blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
-		_take_blueprint(t, "portal")
-		t.events.append("세바스: 서재 구석에서 낡은 설계도를 찾았습니다. 「불안정한 포탈」 — 돌문 하나로 밤의 땅 어디로든. 이론상으로는요.")
 	return line
 
 
@@ -395,7 +380,7 @@ static func open_cellar_wall(t: TerritoryLogic) -> bool:
 	return true
 
 
-## 다음 단계에 열리는 것 (C-200, 영주 집 창): [[이름, 내용]]. 2단계만 (3단계 몫은 아직 안 정함). 포탈 설계도는 승급이 바로 줌. 숫자 · 건물은 데이터에서
+## 다음 단계에 열리는 것 (C-200, 영주 집 창): [[이름, 내용]]. 2단계만 (3단계 몫은 아직 안 정함). 숫자 · 건물은 데이터에서
 static func stage_opens(t: TerritoryLogic) -> Array[Array]:
 	var list: Array[Array] = []
 	if t.stage != 1:

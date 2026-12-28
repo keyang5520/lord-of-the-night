@@ -356,8 +356,8 @@ func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 		var at: String = BaronRules.kept().vanguard_base
 		if not run.field_flags.has(Flags.BASE_OPEN + at):
 			run.field_flags[Flags.BASE_OPEN + at] = true
+			run.sync_portal()  # C-335
 			lines.append("버리고 간 야영지를 차지했습니다. %s" % run.base_start_text(at, "고블린 땅굴 시장"))
-			BuildingLevels.offer_portal(run.territory)  # C-320: 거점을 연 다음 날
 	else:
 		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
 		lines.append_array(HuntersLogic.apply_damage(run.territory, held + 1, prep))

@@ -1,6 +1,6 @@
 extends SceneTree
 ## 종족 마을 화면 UI 테스트 (C-112 ⑤, 기본 창 1152×648): 밤 지도 드워프 교역 마을 핀 → [마을로 들어간다] → 마을 지도가 화면 안,
-## 건물을 누르면 영주가 걸어가 창 (호감이 모자라면 잠김), 버튼으로 일 하기, [마을을 나간다] → 밤 지도.
+## 건물을 누르면 바로 창 (호감이 모자라면 잠김), 버튼으로 일 하기, [마을을 나간다] → 밤 지도.
 ## 실행: Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/ui_village_click.gd
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
@@ -31,6 +31,25 @@ func _click(pos: Vector2) -> void:
 		e.global_position = pos
 		root.push_input(e)
 		await process_frame
+
+
+func _move(pos: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = pos
+	e.global_position = pos
+	root.push_input(e)
+	await process_frame
+
+
+## 건물도 사람도 없는 땅 (view 안 좌표)
+func _empty_spot(view: VillageView) -> Vector2:
+	for y in range(300, 600, 12):
+		for x in range(380, 780, 12):
+			var pos := Vector2(x, y)
+			if view.building_at_point(pos).is_empty() and view.person_at_point(pos).is_empty() and view.prop_at_point(pos).is_empty() \
+					and view.people.all(func(p: Dictionary) -> bool: return view.to_view(p.pos).distance_to(pos) > 60.0):
+				return pos
+	return Vector2.ZERO
 
 
 func _button(parent: Node, node_name: String) -> Button:
@@ -77,28 +96,48 @@ func _run() -> void:
 	_check(screen.find_child("VillageFirst", true, false) == null, "또 누르면 닫힘")
 	var map_rect := Rect2(screen.view.position, screen.view.size)
 	var inside: bool = Rect2(Vector2.ZERO, Vector2(1152, 648)).grow(1).encloses(map_rect)
-	for node_name in ["VillageActions", "LeaveVillage"]:
+	for node_name in ["VillageTitle", "LeaveVillage"]:
 		var node: Control = screen.find_child(node_name, true, false)
 		if node == null or not Rect2(Vector2.ZERO, Vector2(1152, 648)).grow(1).encloses(Rect2(node.global_position, node.size)):
 			inside = false
 			print("    화면 밖: ", node_name)
-	_check(inside and map_rect.end.x <= screen.PANEL_X, "마을 지도 24×16 · 오른쪽 창 · 나가기 버튼이 화면 안 (%s)" % map_rect)
+	_check(inside and map_rect == Rect2(0, 0, 1152, 648) and VillageView.art("land/dwarf_village").get_size() == Vector2(576, 324), "풍경이 화면 전체 (도트 576×324의 2배) · 제목 상자 · 나가기 버튼이 화면 안 (%s)" % map_rect)
+	var log_box: Control = screen.find_child("VillageLog", true, false)
+	_check(not screen.panel_open() and log_box.visible and screen._log.text == VillageScreen.HINT and absf(log_box.position.x - VillageScreen.LOG_BOX.position.x) < 1.0, "처음: 건물 창 없음 · 아래 가운데에 안내 글 (%s · %s · %s)" % [log_box.visible, screen._log.text, log_box.position])
+	_check(_button(screen, "LeaveVillage").position == VillageScreen.LEAVE_BOX.position and (screen.find_child("VillageTitle", true, false) as Control).position == VillageScreen.TITLE_BOX.position
+		and screen._status.text.begins_with("호감 ") and screen._status.text.contains(" / 오늘 밤 금화 "), "제목 상자 둘째 줄 「호감 n · 단계 / 오늘 밤 금화 n」 (%s)" % screen._status.text)
 
 	var elder: Dictionary = screen.logic.data.building("elder_hall")
-	await _click(screen.view.position + screen.view.to_view(Vector2(elder.cell) + Vector2(1.5, 1.5)))
-	_check(screen.view.going_to == "elder_hall", "장로 회관 클릭 → 영주가 걸어감")
-	screen.view.arrive_now()  # 걷기는 위에서 확인 (헤드리스는 프레임이 빨라 바로 도착시킴)
+	await _click(screen.view.press_point("elder_hall"))
+	_check(screen._open_building == "elder_hall", "장로 회관 클릭 → 바로 창 (걷기 없음)")
+	await _frames(2)
+	var panel: Control = screen.find_child("VillagePanel", true, false)
+	var hall_x: float = screen.view.to_view(screen.view.spot("elder_hall")).x
+	_check(hall_x < 576.0 and panel.visible and panel.position == Vector2(VillageScreen.PANEL_RIGHT_X, VillageScreen.PANEL_Y) and absf(panel.size.x - VillageScreen.PANEL_W) < 1.0 and panel.size.y <= VillageScreen.PANEL_MAX_H,
+		"왼쪽 건물 → 창은 오른쪽 (x 832 · y 74 · 너비 308, %s %s)" % [panel.position, panel.size])
+	_check(elder.has("name") and not elder.has("cell"), "건물 데이터에 칸이 없음 (자리는 자리표)")
+	await _click(screen.view.press_point("market"))
+	await _frames(2)
+	_check(screen._open_building == "market" and panel.position.x == VillageScreen.PANEL_LEFT_X and not Rect2(panel.position, panel.size).has_point(screen.view.press_point("market")), "오른쪽 건물 → 창은 왼쪽 · 누른 건물을 안 가림")
+	await _move(panel.position + Vector2(40, 30))
+	_check(screen.view.hover == "", "마우스가 창 위에 있으면 뒤 건물이 안 밝아짐")
+	var esc := InputEventAction.new()
+	esc.action = "ui_cancel"
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await _frames(2)
+	_check(not screen.panel_open() and screen._open_building == "" and is_instance_valid(screen), "Esc → 창만 닫힘 (마을은 그대로)")
+	await _click(screen.view.press_point("elder_hall"))
 	await _frames(2)
 	var gift: Button = _button(screen, "Act_gift_gold")
-	_check(gift != null and not gift.disabled and _button(screen, "Act_talk") != null, "문 앞에 닿으면 창: 이야기 · 선물")
+	_check(gift != null and not gift.disabled and _button(screen, "Act_talk") != null, "창: 이야기 · 선물")
 	if gift != null:
 		gift.pressed.emit()
 		await _frames(2)
 	_check(night.favor_now() == 30 and int(night.loot.gold) == 10 and screen._log.text.contains("선물"), "선물 금화 50 → 호감 30 · 기록에 한 줄")
 
 	var smith: Dictionary = screen.logic.data.building("smith")
-	await _click(screen.view.position + screen.view.to_view(Vector2(smith.cell) + Vector2(1.5, 1.5)))
-	screen.view.arrive_now()
+	await _click(screen.view.press_point("smith"))
 	await _frames(2)
 	var closed: Button = _button(screen, "Act_closed")
 	_check(closed != null and closed.disabled and closed.text.contains("호감 50"), "대장장이: 호감 50에서 열림 (잠김)")
@@ -110,6 +149,7 @@ func _run() -> void:
 	await _wolf(gs, scene, night)
 	await _plays(scene, night)
 	await _towns(scene, night)
+	await _lands(scene, night)
 	await _ring(gs)
 	_end(gs)
 
@@ -130,13 +170,26 @@ func _wolf(_gs: Node, scene: Control, night: NightMapLogic) -> void:
 	await _frames(20)
 	await _shoot("wolf")
 	var tent: Dictionary = screen.logic.data.building("chief_tent")
-	await _click(screen.view.position + screen.view.to_view(Vector2(tent.cell) + Vector2(2.0, -0.5)))
-	_check(screen.view.going_to == "chief_tent", "솟은 천막 그림을 눌러도 그 건물")
-	screen.view.walk_to(Vector2i(0, 0))
-	_check(screen.view._path.is_empty() or screen.logic.data.walkable(Vector2i(screen.view._path[-1].floor())), "못 가는 칸 → 가장 가까운 갈 수 있는 칸")
+	await _click(screen.view.press_point("chief_tent"))
+	_check(screen._open_building == "chief_tent" and not tent.is_empty(), "천막 그림을 누르면 그 건물")
+	var gate_side: Vector2 = screen.view.press_point("hunter_tent")  # 창 (왼쪽)에 안 가린 건물로
+	await _move(screen.view.position + gate_side)
+	var edge: Texture2D = VillageView.edge_of("hunter_tent")
+	var edge_img: Image = edge.get_image()
+	_check(screen.view.hover == "hunter_tent" and screen.mouse_default_cursor_shape == Control.CURSOR_POINTING_HAND, "마우스를 올리면 밝아지고 손가락 커서")
+	_check(edge.get_size() == VillageView.art("hunter_tent").get_size() + Vector2(4, 4) and edge_img.get_pixel(0, 0).a == 0.0 and edge_img.get_used_rect().size.x > 8, "노란 테두리 그림: 사방 2도트 넓음 · 모양을 따라감 (네모 상자 아님)")
+	await _shoot("wolf_hover")
+	var ground: Vector2 = _empty_spot(screen.view)
+	await _move(screen.view.position + ground)
+	_check(screen.view.hover == "" and screen.mouse_default_cursor_shape == Control.CURSOR_ARROW, "빈 땅에선 보통 커서")
+	await _click(screen.view.position + ground)
+	_check(ground != Vector2.ZERO and screen._open_building == "" and not screen.panel_open(), "빈 땅을 누르면 창이 닫힘")
+	var bonfire: Dictionary = screen.logic.data.fire_spot()
+	await _click(screen.view.press_point(VillageData.FIRE))
+	_check(screen._open_building == String(bonfire.id), "큰 모닥불도 누르면 바로 창")
 	var trail: Dictionary = screen.logic.data.building("trail_head")
-	await _click(screen.view.position + screen.view.to_view(Vector2(trail.cell) + Vector2(1.5, 1.5)))
-	screen.view.arrive_now()
+	_check(not trail.is_empty(), "냄새 길 들머리 건물")
+	await _click(screen.view.press_point("trail_head"))
 	await _frames(2)
 	_button(screen, "Act_play").pressed.emit()
 	await _frames(2)
@@ -148,11 +201,11 @@ func _wolf(_gs: Node, scene: Control, night: NightMapLogic) -> void:
 		await _frames(2)
 		await _shoot("trail_%d" % (i + 1))
 		var panel: Control = view.find_child("PlayPanel", true, false)
-		_check(Rect2(16, 56, 800, 560).grow(1).encloses(Rect2(panel.global_position, panel.size)), "갈림길 %d 창이 지도 안 (%s)" % [i + 1, panel.size])
+		_check(VillageScreen.PLAY_BOX.grow(1).encloses(Rect2(panel.global_position, panel.size)) and screen.find_child("VillagePlayDim", true, false) != null, "갈림길 %d 창이 놀이 창 자리 (가운데 800×560) 안 · 뒤 풍경은 어둡게 (%s)" % [i + 1, panel.size])
 		await _click((_button(view, "Print%d" % int(view.play.forks[view.play.step].answer))).get_global_rect().get_center())
 	await _frames(2)
 	await _shoot("trail_result")
-	_check(view.play.over and view.play.hits == 3 and night.base_open("w_t7") and int(night.loot.meat) == 18, "셋 다 맞힘 → 고기 6 · 거점 포탈")
+	_check(view.play.over and view.play.hits == 3 and not night.base_open("w_t7") and int(night.loot.meat) == 18, "셋 다 맞힘 → 고기 · 포탈은 놀이로 안 열림 (직접 누름, C-335)")
 	_button(view, "PlayDone").pressed.emit()
 	await _frames(3)
 	_check(not is_instance_valid(screen._play) and not _button(screen, "LeaveVillage").disabled and _button(screen, "Act_play").disabled, "끝나면 건물 창 · 오늘 밤엔 한 번")
@@ -160,8 +213,8 @@ func _wolf(_gs: Node, scene: Control, night: NightMapLogic) -> void:
 	screen.view.refresh_props()
 	night.flags["favor:wolf_village"] = 70
 	var fire: Dictionary = screen.logic.data.building("trade_fire")
-	await _click(screen.view.position + screen.view.to_view(Vector2(fire.cell) + Vector2(1.5, 1.2)))
-	screen.view.arrive_now()
+	_check(not fire.is_empty(), "교환 모닥불 건물")
+	await _click(screen.view.press_point("trade_fire"))
 	screen._refresh()
 	await _frames(3)
 	await _shoot("wolf_open")
@@ -208,12 +261,60 @@ func _wait_button(view: Node, node_name: String, seconds: float) -> Button:
 
 
 func _open_play(screen: VillageScreen, bid: String) -> PlayWindow:
-	screen.view.walk_to(screen.logic.data.door(screen.logic.data.building(bid)), bid)
-	screen.view.arrive_now()
+	screen._show_building(bid)
 	await _frames(2)
 	_button(screen, "Act_play").pressed.emit()
 	await _frames(2)
 	return screen._play
+
+
+## 전체 화면 풍경 (C-337): 네 마을에서 모든 건물이 눌리고 · 열린 창이 누른 건물을 안 가리고 · 자리표의 그림이 다 있음
+func _lands(scene: Control, night: NightMapLogic) -> void:
+	print("[전체 화면 풍경 C-337]")
+	for at: String in ["w_t7", "e_t7", "s_t7", "n_t7"]:
+		var screen: VillageScreen = await _enter(scene, night, at, {"gold": 0})
+		var data: VillageData = screen.logic.data
+		var land: Dictionary = data.land_data()
+		var ground: Texture2D = VillageView.art("land/" + data.id)
+		_check(ground != null and ground.get_size() == VillageView.LAND and screen.view.size == Vector2(1152, 648), "%s: 땅 그림 576×324 → 화면 전체" % data.display_name)
+		var missing: Array[String] = []
+		for it: Dictionary in land.get("items", []):
+			if VillageView.item_art(String(it.art)) == null:
+				missing.append(String(it.art))
+		for row: Dictionary in land.get("people", []):
+			if VillageView.art("people/walk/" + String(row.file)) == null:
+				missing.append(String(row.file))
+		for b in data.buildings:
+			if VillageView.art(String(b.id)) == null or not data.spot(String(b.id)).is_finite():
+				missing.append(String(b.id))
+		_check(missing.is_empty() and (land.get("lights", []) as Array).size() <= VillageView.MAX_LIGHTS, "%s: 자리표의 그림 · 건물 자리가 다 있음 · 불빛 %d개 (%s)" % [data.display_name, (land.get("lights", []) as Array).size(), missing])
+		var bad: Array[String] = []
+		for b in data.clickables():
+			var bid: String = String(b.id)
+			var pos: Vector2 = screen.view.press_point(bid)
+			if not pos.is_finite():
+				bad.append(bid + " (눌릴 곳 없음)")
+				continue
+			if bid == VillageData.GATE:  # 포탈은 누르면 이어지므로 눌리는 자리만 봄 (ui_portal_link_click이 누름)
+				continue
+			screen.close_panel()
+			await _click(pos)
+			await _frames(2)
+			var panel: Control = screen.find_child("VillagePanel", true, false)
+			var side_ok: bool = panel.position.x == (VillageScreen.PANEL_RIGHT_X if screen.view.to_view(screen.view.spot(bid)).x < 576.0 else VillageScreen.PANEL_LEFT_X)
+			if screen._open_building != bid or not panel.visible or not side_ok or Rect2(panel.position, panel.size).has_point(screen.view.to_view(screen.view.spot(bid)) - Vector2(0, 8)) \
+					or panel.position.y + panel.size.y > 648.0:
+				bad.append("%s (창 %s %s)" % [bid, panel.position, panel.size])
+		_check(bad.is_empty(), "%s: 모든 건물이 눌리고 창이 그 건물 반대쪽 · 화면 안 (%s)" % [data.display_name, bad])
+		_check(screen.view.people.size() >= 8 and screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 마을 사람 %d명이 화면 안" % [data.display_name, screen.view.people.size()])
+		await _frames(30)
+		_check(screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 걸어도 화면 안 (자기 길 위)" % data.display_name)
+		await _shoot("land_" + data.id)
+		night.flags["link_told:" + at] = true
+		screen.close_panel()
+		await _leave(screen)
+		if is_instance_valid(scene._village_screen):
+			await _leave(scene._village_screen)
 
 
 ## 세 컵 · 잃은 이름 · 모루 박자를 화면으로 끝까지 (C-322 ③ ~ ⑤)
@@ -264,7 +365,7 @@ func _plays(scene: Control, night: NightMapLogic) -> void:
 	night.minutes = 24 * 60 + 10 - night.start_clock
 	screen.view.rebuild()
 	await _frames(20)
-	_check(screen.view.people.size() == 4 and screen.logic.gathering() and screen.view.candle_lit(Vector2i(6, 7)) and not screen.view.candle_lit(Vector2i(7, 12)), "망령 넷 · 촛대 하나 · 자정 미사")
+	_check(screen.view.people.size() == 11 and screen.logic.gathering() and screen.view.candle_lit(1) and not screen.view.candle_lit(2) and screen.view.candle_lit(0), "이름 하나를 찾음: 망령 열하나 (열둘 중 하나 떠남) · 번호 촛대 하나 · 자정 미사")
 	await _shoot("abbey_mass")
 	await _leave(screen)
 

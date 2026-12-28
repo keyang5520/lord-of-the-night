@@ -2,13 +2,8 @@ id,title,kind,requester,need,keep,reward,suspicion,weight,day_from,rare,text,rec
 lodge_hide,사냥막 주인의 부탁,fetch,owner:hunting_lodge,hide:5,,discount:hunting_lodge:30,false,10,4,false,가죽이 모자라 덫을 못 고쳐요. 다섯 장만 있으면 사냥막을 손볼 수 있는데.,,,,,,,,,1
 hungry_meat,배고픈 이웃,fetch,resident,meat:6,,happy:5,true,10,4,false,애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요.,,,,,,,,,1
 volk_ore,볼크의 부탁,fetch,companion:blacksmith,ore:4,,loyalty:5,false,8,4,false,좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다.,,,,,,,,,1
-abel_silver,아벨의 부탁,fetch,companion:priest,silver_shard:2,,loyalty:8;holy_water:3,true,6,99,false,은 조각 둘만 구해 주십시오. 축성할 데가 있습니다.,,,,,,,,,2
-niel_core,니엘의 부탁,fetch,companion:mage,ember_core:1;bone:2,,loyalty:5,false,6,99,false,잔불의 핵 하나와 뼈 둘. 실험이라고만 해 두죠.,,,,,,,,,2
 lost_family,길 잃은 가족 찾기,rescue,wanderer,lost:1,,happy:3;people:2,true,10,4,false,숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요.,,,,,,,,,2
-finch_valuable,핀치의 부탁,fetch,companion:tax_officer,gold_tooth_shard:1,,loyalty:5,false,6,4,false,금니 조각 하나만요. 장부에 구멍이 났거든요.,,,,,,,,,2
 wolf_pack,늑대를 치워 주세요,kill,resident,wolf|wolf_alpha|sigil_wolf:3,,mood:5,false,10,4,false,밤마다 울타리 밖에서 늑대가 울어요. 세 마리만 잡아 주시면 잠을 잘 것 같아요.,,,,,,,,,1
-wolf_quiet,늑대만 조용히,kill,resident,wolf|wolf_alpha|sigil_wolf:2,no_human,mood:5,true,6,4,false,늑대 두 마리만요. 그리고… 사람은 다치게 하지 말아 주세요. 소문이 무서워서요.,,,,,,,,,2
-bandit_toll,도적 혼내 주기,kill,wanderer,bandit|bandit_archer|bandit_raider|powder_bandit:3,no_church,baron_back:1,true,8,6,false,큰길 도적 셋. 교회 놈들 눈에 띄지 않게 부탁하오.,,,,,,,,,2
 bakery_build,빵집을 지어 주세요,build,resident,bakery:1,,happy:3,false,8,4,false,갓 구운 빵 냄새가 나는 마을에서 살고 싶어요.,,,,,,,,,2
 lodge_level,사냥막 넓히기,build,owner:hunting_lodge,hunting_lodge:2,,mood:5,false,6,6,false,사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요.,,,,,,,,,2
 elite_ghoul,무덤의 그것,kill,resident,starving_ghoul|ghoul:2,,card:blood_cycle,true,4,8,true,묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요.,,,,,,,,,3
@@ -23,7 +18,7 @@ rc_pilgrim,순례 수도사,recruit,wanderer,,,,false,10,1,false,성지 가는 �
 rc_beastgirl,굴에서 자란 아이,recruit,wanderer,,,,false,10,1,false,(으르렁) …고기. 늑대보다 센 사람이면 따라간다.,hunter:3:beast,1,kill:wolf|sigil_wolf|wolf_alpha:4,h_sturdy|h_nimble,fight:were_scout|wolf|wolf@west,h_nimble|h_vampiric,1,(꼬리를 흔든다) 무리.,
 rc_doctor,떠돌이 의원,recruit,wanderer,,,,false,10,1,false,약초만 넉넉하면 누구든 살려 드리지요. 값은 나중에.,hunter:3:healer,1,fetch:herb:6,h_quick_heal|h_vital,fight:ghoul|wraith|ghoul@south,h_vital|h_vampiric,1,"죽은 것도 살아 있는 것도, 피 냄새는 같더군요.",
 rc_blacksmith,볼크,recruit,wanderer,,,,false,3,1,false,세바스: 제국이 국경 대장장이들을 징집한답니다. 대장간이 제대로 서 있으면 그중 하나쯤은 우리 쪽으로 오겠지요.,named:blacksmith,2,need:level:smithy:2,,fight:guard,,2,잡아먹으실 거면 망치는 놔두고 잡아먹어 주십쇼.,
-rc_hunter,리라,recruit,wanderer,,,,false,3,1,false,세바스: 도적에게 잡힌 사냥꾼이 있답니다. 도적 야영지를 몇 번 흔들면 어디 숨겼는지 나오겠지요.,named:hunter,2,need:wins:e_t1:2,,fight:guard,,1,빚은 갚아요. 화살로.,
+rc_hunter,리라,recruit,wanderer,,,,false,3,1,false,세바스: 도적에게 잡힌 사냥꾼이 있답니다. 도적 야영지를 흔들면 어디 숨겼는지 나오겠지요.,named:hunter,2,need:wins:e_t1:1,,fight:guard,,1,빚은 갚아요. 화살로.,
 rc_tax_officer,핀치,recruit,wanderer,,,,false,3,1,false,도적 야영지에서 도적단 장부를 주웠습니다. 글씨가 지나치게 반듯하군요.,named:tax_officer,2,need:level:tax_office:2;gold:300,,fight:guard,,1,마침 세금 걷을 사람이 필요하셨다고요?,
 rc_cook,마르타,recruit,wanderer,,,,false,3,1,false,소문: 교회가 독살 혐의 요리사를 쫓는답니다. 남쪽 수도원에 가뒀다는군요.,named:cook,2,need:level:canteen:2;mood:60,,fight:guard,,1,재료는… 묻지 않겠습니다.,
 rc_wolf_child,루,recruit,wanderer,,,,false,3,1,false,늑대 굴에서 늑대와 함께 달리는 아이 그림자를 봤습니다. 달 밝은 밤이면 무리가 굴에 모인다지요.,named:wolf_child,2,need:visits:w_t4:2,,fight:guard,,2,(낮게 으르렁거리다 영주님 손을 핥는다),

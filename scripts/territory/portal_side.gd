@@ -86,17 +86,109 @@ static func portal_links(scene: TerritoryScene) -> HBoxContainer:
 	return links
 
 
-## 포탈 건물 (C-171, screens.md ⑱-2): 출전 위치는 갈림길에서만. 이 건물은 밤 도중 열린 거점끼리 건너가기 (한 밤 n번)
+## 성의 포탈 1레벨 그림 (C-335): 부서짐 · 꺼짐 (고치는 중에도) · 켜짐
+static func gate_art(t: TerritoryLogic, b: Dictionary) -> String:
+	if bool(b.get("broken", false)):
+		return "portal_broken"
+	return "portal_lit" if t.gate_lit and int(b.days_left) == 0 else "portal"
+
+
+static func _ask_repair_gate(scene: TerritoryScene) -> void:
+	var t: TerritoryLogic = scene.terr
+	var notes: Array[String] = ["성보다 오래된 돌문입니다. 아치에서 돌 몇 개가 빠졌습니다."]
+	if t.gate.opening:
+		notes.append("세바스: 「지붕부터 얹으시지요. 이 문은 수백 년을 기다렸습니다.」")
+		ConfirmBox.ask("부서진 포탈", notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
+		return
+	notes.append("드는 것: %s · 건축공 한 명이 %d시간" % [TerritoryLogic.cost_text(t.rules.gate_repair_cost), ceili(t.rules.gate_repair_minutes * t.edict_build_mult() / 60.0)])
+	notes.append("고친 뒤 밤에 마을의 포탈을 누르면 성과 이어집니다.")
+	ConfirmBox.ask("부서진 포탈을 고치시겠습니까?", notes, func() -> void:
+		t.repair_gate()
+		scene.refresh(), Callable(), {"yes_text": "고친다", "no_text": "나중에", "after": [_gate_move_link(scene)]})
+
+
+## 포탈 창 아래의 [옮기기] (C-335): 부서졌거나 꺼진 포탈은 건물 창이 없어서 여기서 옮김. 켜진 뒤엔 건물 창의 「이동」
+static func _gate_move_link(scene: TerritoryScene) -> Button:
+	var link := Button.new()
+	link.name = "GateMove"
+	link.text = "옮기기 ›"
+	link.flat = true
+	link.focus_mode = Control.FOCUS_NONE
+	link.size_flags_horizontal = Control.SIZE_SHRINK_END
+	link.add_theme_font_size_override("font_size", 13)
+	link.add_theme_color_override("font_color", CozyTheme.GRAPE)
+	link.tooltip_text = "포탈을 다른 자리로 옮김 (무료 · 바로)"
+	link.pressed.connect(func() -> void:
+		ConfirmBox.close_any()
+		scene.start_move(int(scene.terr.gate_building().uid)))
+	return link
+
+
+## 포탈 건물 (C-171 · C-335, screens.md ⑱-2): 부서짐 · 고치는 중 · 꺼짐 = 작은 창, 켜졌으면 나갈 수 있는 저녁엔 포탈 지도, 그 밖엔 안내 글
 static func show_portal_pick(scene: TerritoryScene) -> void:
 	scene.hud.close_popup()
+	var t: TerritoryLogic = scene.terr
+	var b: Dictionary = t.gate_building()
+	var shut: Dictionary = {"no_only": true, "no_text": "닫기"}
+	if bool(b.get("broken", false)):
+		_ask_repair_gate(scene)
+		return
+	if not t.gate_whole():
+		ConfirmBox.ask("포탈을 고치는 중", ["재료를 기다립니다: " + TerritoryLogic.cost_text(b.get("cost", {})) if t.is_pending_site(b) else "남은 공사 %d분 (건축공 한 명)" % t.build_minutes_left(b)], Callable(), Callable(), shut)
+		return
+	if not t.gate_lit:  # 고쳤지만 아직 안 이음
+		ConfirmBox.ask("꺼진 포탈", ["성보다 오래된 돌문입니다. 지금은 꺼져 있습니다.", "밤에 마을의 포탈을 누르면 이 포탈과 이어집니다."], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "after": [_gate_move_link(scene)]})
+		return
+	if scene.departure_shown() and not scene.the_run.defense.hunters_due():
+		_open_portal_map(scene)
+		return
 	var level: int = scene.the_run.portal_level()
 	var hops: int = (load("res://data/field/rules.tres") as FieldRules).portal_hops[clampi(level, 1, 3) - 1]
-	var notes: Array = ["출전 위치는 갈림길의 「출발 준비」에서 고르십시오."]
+	var notes: Array = ["해가 지고 갈림길에 횃불이 켜진 뒤 누르면, 이은 마을을 골라 거기서 밤을 시작합니다."]
 	if hops > 0:
-		notes.append("밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다]로 다른 열린 거점에 갑니다 (0분 · 전투 없음)" % hops)
+		notes.append("밤마다 건너가기 %d번: 이은 마을에서 포탈을 누르면 다른 이은 마을로 갑니다 (0분 · 전투 없음)" % hops)
 	else:
-		notes.append("밤에 거점끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
-	ConfirmBox.ask(scene.terr.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
+		notes.append("밤에 마을끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
+	ConfirmBox.ask(t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), shut)
+
+
+## 저녁에 켜진 성의 포탈 (C-335): 포탈 지도에서 마을을 고르면 갈림길을 걷지 않고 바로 거기서 밤 시작
+static func _open_portal_map(scene: TerritoryScene) -> void:
+	if is_instance_valid(scene.day_map) or scene.leaving:
+		return
+	var run: RunState = scene.the_run
+	var night: NightMapLogic = run.day_map()
+	night.site = night.castle()  # 보기만 하는 지도라 자리만 성으로
+	var targets: Dictionary = {}
+	for id: String in night.home_targets():
+		if id != night.site:
+			var realm: String = night.site_realm(id)
+			targets[id] = PackedStringArray([String(NightMapData.REALMS[realm].short) if realm != "" else "갈림길 마을", "걷지 않고 여기서 시작", "누르면 밤이 시작됨"])
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	scene.add_child(layer)
+	var dim := ColorRect.new()  # 지도 (1152×648 비율) 밖에 남는 곳
+	dim.color = Color(0.03, 0.03, 0.05)
+	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(dim)
+	var window := PortalMapWindow.new()
+	window.setup_portal(run, night, night.site, "어디서 밤을 시작할까요?", "보랏빛 마을을 누르십시오. 어두운 포탈은 아직 안 이은 마을입니다.", targets)
+	window.closed.connect(func() -> void:
+		layer.queue_free()
+		scene.day_map = null
+		scene.refresh())
+	window.picked.connect(func(id: String) -> void: _leave_through(scene, id))
+	scene.day_map = window
+	layer.add_child(window)
+
+
+## 포탈로 나감: 갈림길로 나갈 때처럼 핑계는 한 번 물음
+static func _leave_through(scene: TerritoryScene, id: String) -> void:
+	if TerritoryScene.ask_depart_on and not DepartureFx.skip_all and LieUi.ask_alibi(scene, func() -> void: _leave_through(scene, id)):
+		return
+	scene.leaving = true
+	scene.the_run.portal_pick = id
+	EveningFlow.leave_by_gate(scene, false)
 
 
 ## 「예」: 저녁이면 바로 출발, 낮이면 남은 낮 빨리 감기 → 18:00 순서 (축제 질문이 걸리면 물어봄) → 출발

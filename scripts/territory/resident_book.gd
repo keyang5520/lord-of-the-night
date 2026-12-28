@@ -759,10 +759,20 @@ func free_seats(b: Dictionary) -> int:
 
 
 ## 빈 칸 「+」를 눌렀을 때 고를 사람: 쉬는 중(일 없음 · 칸 없음) 먼저 → 그 칸에 맞는 솜씨 높은 순 → 이름순. 이미 그 칸에 있는 사람은 뺌
-## 솜씨 ★ 속도 배수: 맞는 솜씨 ★1 ×1 · ★2 ×1.5 … ★5 ×3, 솜씨 없음 ×1 (동료 · 세바스도 ×1)
-func star_speed(p: Dictionary, skill: String) -> float:
-	var stars: int = mini(int((p.get("skills", {}) as Dictionary).get(skill, 0)), _rules().skill_star_max) if skill != "" else 0
-	return 1.0 + _rules().skill_speed_per_star * maxi(stars - 1, 0)
+## 솜씨 ★ 속도 배수: 맞는 솜씨 ★1 ×1 · ★2 ×1.5 … ★5 ×3, 솜씨 없음 ×1 (동료 · 세바스도 ×1).
+## C-330: ★2 이하 영지민은 그 건물 감독의 「스승」이면 ×1.2, ★3 값을 넘지 않음. b = 일하는 건물 (비우면 지금 앉은 건물)
+func star_speed(p: Dictionary, skill: String, b: Dictionary = {}) -> float:
+	var r: TerritoryRules = _rules()
+	var stars: int = mini(int((p.get("skills", {}) as Dictionary).get(skill, 0)), r.skill_star_max) if skill != "" else 0
+	var speed: float = 1.0 + r.skill_speed_per_star * maxi(stars - 1, 0)
+	if stars > r.apprentice_star_max or not p.has("skills"):  # 동료 · 세바스 · 관리인은 덤 없음 (솜씨 표가 없음)
+		return speed
+	var t: TerritoryLogic = _terr()
+	if b.is_empty():
+		b = t.by_uid(int(p.get("work", 0)))
+	if b.is_empty() or not Foremen.sup_trait_on(t, b, "mentor"):
+		return speed
+	return minf(speed * r.apprentice_speed, maxf(speed, 1.0 + r.skill_speed_per_star * r.apprentice_star_max))
 
 
 func seat_candidates(b: Dictionary) -> Array[Dictionary]:
@@ -799,7 +809,7 @@ const PICK_SORT_TEXT: Dictionary = {"power": "능률순", "fatigue": "피로 낮
 
 ## 이 건물에서 낼 효율 (능률순 정렬 · 툴팁): 맞는 솜씨 ★ 속도 × 개인 효율 (기분 · 빈혈 · 피로 단계 …)
 func work_power(p: Dictionary, b: Dictionary) -> float:
-	return star_speed(p, String(SKILL_FOR.get(b.id, ""))) * efficiency(p)
+	return star_speed(p, String(SKILL_FOR.get(b.id, "")), b) * efficiency(p)
 
 
 ## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 피로 80↑
@@ -908,69 +918,10 @@ func skilled_count() -> int:
 	return people.filter(func(p: Dictionary) -> bool: return (p.skills as Dictionary).values().any(func(star: Variant) -> bool: return int(star) >= 3)).size()
 
 
-## 하루 끝 (advance_day): 칸에서 일한 사람마다 그 일의 경험 +10 → ★ 오름 · ★3 숙련공 (특성 2개 중 1개 · 직함) · ★4 달인 · ★5 장인 (장인 밑에서만, C-258)
-func daily_growth(report: Array[String]) -> void:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = _rules()
-	var mult: float = r.workshop_exp_mult + t.level_bonus("artisan_workshop") if t.count_built("artisan_workshop") > 0 else 1.0
-	for p in people:
-		var b: Dictionary = t.by_uid(int(p.get("work", 0)))
-		if b.is_empty() or int(b.days_left) > 0:
-			continue
-		var skill: String = SKILL_FOR.get(String(b.id), "")
-		if skill == "":
-			continue
-		var master: Dictionary = master_of(b)
-		var under: bool = not master.is_empty() and int(master.id) != int(p.id)
-		var gain: int = roundi(r.exp_per_day * mult * (r.artisan_exp_mult if under else 1.0) * (r.sup_mentor_exp if Foremen.sup_trait_on(t, b, "mentor") else 1.0))  # 스승 감독 ×1.5 (C-099)
-		if not p.has("exp"):
-			p.exp = {}
-		p.exp[skill] = int((p.exp as Dictionary).get(skill, 0)) + gain
-		var star: int = maxi(int((p.skills as Dictionary).get(skill, 0)), 1)
-		while star < r.skill_star_max and int(p.exp[skill]) >= r.exp_thresholds[mini(star - 1, r.exp_thresholds.size() - 1)]:
-			if star >= 4 and not under:
-				break  # ★5는 장인 밑에서만
-			star += 1
-			p.skills[skill] = star
-			var label: String = String(table.skills.get(skill, skill))
-			if star == 3 and String(p.get("grade", "")) == "":
-				p.grade = "skilled"
-				p.title = "%s %s" % [TerritoryLogic.building_data(String(b.id)).worker if TerritoryLogic.building_data(String(b.id)).worker != "" else label, p.name]
-				var pool: Array = Array(r.skilled_traits).filter(func(id: String) -> bool: return not (p.traits as Array).has(id))
-				var offer: Array = []
-				while offer.size() < 2 and not pool.is_empty():
-					offer.append(pool.pop_at(_rng().randi_range(0, pool.size() - 1)))
-				p.trait_offer = offer
-				report.append("%s: %s ★3 — 숙련공이 됐습니다! 「%s」. 특성 하나를 골라 주세요 (영지민 창)." % [p.name, label, p.title])
-			elif star == 3:
-				report.append("%s: %s ★3 — 숙련공이 됐습니다!" % [p.name, label])
-			elif star == 5 and under:
-				p.heir = String(master.artisan)
-				report.append("%s: %s ★5 — 장인이 됐습니다! %s의 제자라 명품 효과는 절반입니다." % [p.name, label, master.name])
-			elif star == 4:
-				report.append("%s: %s ★4 — 달인이 됐습니다!" % [p.name, label])
-			else:
-				report.append("%s: %s ★%d" % [p.name, label, star])
-
-
-## ★3 특성 고르기 (C-054): 제안된 2개 중 하나. 손재주 +1은 ★4까지 (C-258)
-func choose_trait(p: Dictionary, trait_id: String) -> bool:
-	if not (p.get("trait_offer", []) as Array).has(trait_id):
-		return false
-	(p.traits as Array).append(trait_id)
-	p.trait_offer = []
-	if trait_id == "handy" and not (p.skills as Dictionary).is_empty():
-		var first: String = (p.skills as Dictionary).keys()[0]
-		p.skills[first] = maxi(int(p.skills[first]), mini(int(p.skills[first]) + 1, _rules().handy_max))
-	return true
-
-
-## 등급 줄 (상태창 「기분」 탭, C-258): 숙련공 ★3 · 달인 ★4 · 장인 ★5 · 드워프 화덕장이 · 명품 / … 의 제자 · 명품 절반
+## 등급 줄 (상태창 「기분」 탭, C-258): 숙련공 ★3 · 달인 ★4 · 장인 ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
 func grade_text(p: Dictionary) -> String:
 	if String(p.get("artisan", "")) != "":
 		return "장인 ★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
-	if String(p.get("heir", "")) != "":
-		return "장인 ★%d · %s의 제자 · 명품 절반" % [top_star(p), String(_rules().artisans.get(p.heir, [p.heir])[0])]
 	if rank_name(p) != "":
 		return "%s ★%d" % [rank_name(p), top_star(p)]
 	return "보통"
@@ -1812,11 +1763,8 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 		var to: String = "farm" if key == "hunt" else key  # 사냥 솜씨는 없어짐 (C-195) → 농사
 		skills[to] = maxi(int(skills.get(to, 0)), int(p.skills[key]))
 	p.skills = skills
-	var exp: Dictionary = {}  # 일 경험 (C-054)
-	for key: String in p.get("exp", {}):
-		var to: String = "farm" if key == "hunt" else key
-		exp[to] = maxi(int(exp.get(to, 0)), int(p.exp[key]))
-	p.exp = exp
+	for gone: String in ["exp", "trait_offer", "heir"]:  # C-330: ★은 처음 받은 그대로 — 옛 저장의 경험 · 특성 고르기 · 배운 장인 표시는 버림
+		p.erase(gone)
 	var memories: Array = []
 	for m: Dictionary in p.get("memories", []):
 		memories.append({"key": String(m.key), "text": String(m.text), "value": int(m.value), "days": int(m.days)})

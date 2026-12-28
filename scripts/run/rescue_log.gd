@@ -198,6 +198,16 @@ func recruit_room(kind: String) -> String:
 	return "" if sups < RECRUIT_SUP_CAP else "관리인 자리가 가득 (%d명)" % RECRUIT_SUP_CAP
 
 
+## 찾아온 사람을 데려올지 묻는 창의 덧붙임 줄 (C-328): 밤 동료는 자리 · 관리인은 숙소 빈 침대가 없을 때만 잠자리
+func recruit_note(kind: String) -> Array:
+	var t: TerritoryLogic = _r().territory
+	if kind == "hunter":
+		return ["자리가 없으면 손님방에서 기다려요"]
+	if t == null or t.companions.size() < t.rules.lodging_capacity * t.count_built("barracks_rest"):
+		return []
+	return ["관리인 숙소에 빈 침대가 없으면 다른 건물에서 자요 (쉴 때 피로가 절반만 풀림)"]
+
+
 ## 손님방 사람의 밤 전투 자리 · 적 ({} = 없음): 어려운 길 「fight」만
 func recruit_fight() -> Dictionary:
 	var run: RunState = _r()
@@ -226,7 +236,7 @@ func recruit_fight() -> Dictionary:
 	var best: String = ""  # 그 영지 가지 칸 중 줄기 3칸부터 가장 가까운 빈 자리 (C-004)
 	var best_k: int = 999
 	for s in map.sites:
-		if String(s.get("realm", "")) == realm and String(s.get("kind", "")) == "branch" and String(s.get("role", "")) == "" and int(s.get("near_k", 0)) >= 3:
+		if String(s.get("realm", "")) == realm and String(s.get("kind", "")) == "branch" and String(s.get("role", "")) == "" and int(s.get("near_k", 0)) >= 3 and not run.field_flags.has(Flags.HELD + String(s.id)) and not run.field_flags.has(Flags.USED + String(s.id)):
 			var k: int = int(s.near_k)
 			if k < best_k or (k == best_k and String(s.id) < best):
 				best = String(s.id)
@@ -487,16 +497,17 @@ func recruit_dawn(notes: Array[String]) -> void:
 	notes.append("세바스: 손님방의 %s %s 짐을 풀었습니다. 이제 %s입니다.%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else ""])
 
 
-## 메인 영입 보상 (C-141 6-4): 이름 있는 ★4를 쉬운 길 특성으로 데려옴. 자리가 없으면 "" (손님방에서 기다림)
+## 메인 영입 보상 (C-141 6-4): 이름 있는 ★4를 쉬운 길 특성으로 데려옴. 밤 동료는 길드 자리가 없으면 "" (기다림) · 관리인은 바로 (C-328)
 func join_named_recruit(qid: String) -> String:
 	var run: RunState = _r()
 	var qd: QuestData = QuestBoard.data(qid)
 	if qd == null or run.territory == null:
 		return ""
 	var info: Dictionary = QuestBoard.recruit_info(qd)
-	if recruit_room(String(info.kind)) != "":
+	if String(info.kind) == "hunter" and recruit_room("hunter") != "":  # 관리인은 숙소 · 4명 제한을 안 봄 (C-328)
 		return ""
 	var traits: Array = QuestBoard.recruit_traits(qd, "easy")
+	var sup_id: String = ""
 	var person: String = String(info.name)
 	match String(info.kind):
 		"hunter":
@@ -506,14 +517,20 @@ func join_named_recruit(qid: String) -> String:
 			if String(info.named) != "" and String(info.fit) == "":
 				if not run.recruited.has(String(info.named)):
 					run.recruited.append(String(info.named))
+				sup_id = String(info.named)
 			else:
 				run.add_supervisor(int(info.star), person, String(info.fit), traits)
 				if String(info.named) != "":
 					run.sup_list[-1].master = String(info.named)
+				sup_id = String(run.sup_list[-1].get("id", ""))
 			run.sync_companions_to_territory()
 	if String(info.named) != "" and not rescue_done.has(String(info.named)):
 		rescue_done.append(String(info.named))
-	return "세바스: %s %s 짐을 풀었습니다. 이제 %s입니다.%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else ""]
+	var t: TerritoryLogic = run.territory
+	var sleep: String = ""  # 잠자리 (C-328): 막 합류한 사람은 영지에 옮긴 뒤에 물어야 나옴
+	if t.companions.has(sup_id) and not Foremen.sleep_bed(t, sup_id):
+		sleep = " 관리인 숙소가 %s %s에서 잡니다. (쉴 때 피로가 절반만 풀림)" % ["없어" if t.count_built("barracks_rest") == 0 else "가득 차", Foremen.sleep_name(t, sup_id)]
+	return "세바스: %s %s 짐을 풀었습니다. 이제 %s입니다.%s%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else "", sleep]
 
 
 func to_dict() -> Dictionary:

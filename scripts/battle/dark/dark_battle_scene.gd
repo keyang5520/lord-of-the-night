@@ -57,7 +57,7 @@ var _menace_box: StyleBoxFlat
 var _painted: Array[Control] = []
 ## 붙는 자리 6곳 (왼쪽 위 tl · 가운데 위 tc · 오른쪽 위 tr · 아래 bl bc br): 창 비율이 달라도 그 귀퉁이에 붙음
 var _corners: Dictionary = {}
-var _foe_line: DarkHud.Art
+var foe_line: DarkHud.Art
 var witness: DarkHud.Art
 var _orders: HBoxContainer
 var _lord_panel: DarkHud.Art
@@ -297,16 +297,16 @@ func line_box(line: Color) -> StyleBoxFlat:
 
 ## 위: 어디 · 누구 / 새벽까지 / 목격자 · 조작 단추
 func _build_top() -> void:
-	_foe_line = DarkHud.Art.new(func(ci: Control) -> void:
+	foe_line = DarkHud.Art.new(func(ci: Control) -> void:
 		var left: int = battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.hp > 0 and not u.escaped).size()
 		var w: float = ci.size.x / DarkHud.U
 		DarkHud.panel(ci, 0, 0, w, 34)
 		DarkHud.art(ci, DarkHud.GLYPH + "medal_battle.png", 5, 4)
 		DarkHud.text(ci, Vector2(35, 5), encounter.title, DarkHud.INK)
 		DarkHud.text(ci, Vector2(35, 19), "%s · 적 %d" % [battle.stage.display_name, left], DarkHud.SUB))
-	_foe_line.name = "PlacePanel"
+	foe_line.name = "PlacePanel"
 	var place_w: float = clampf(maxf(DarkHud.text_width(encounter.title), DarkHud.text_width(battle.stage.display_name + " · 적 00")) + 44.0, 120.0, 250.0)
-	_place(_foe_line, "tl", 8, 6, place_w, 34)
+	_place(foe_line, "tl", 8, 6, place_w, 34)
 
 	dawn_bar = DarkHud.Art.new(func(ci: Control) -> void:
 		DarkHud.dawn(ci, battle.dawn_seconds_left(), battle.dawn_from + battle.dark.stage_width / battle.dark.dawn_speed))
@@ -1502,7 +1502,7 @@ func _refresh() -> void:
 	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키는 동안은 숨김 (C-311, 불빛 안의 적은 머리 위 붉은 상자가 알림)
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or _menace_on() or (gimmick_view == null and enemy_at(mouse_stage) == null) or (gimmick_view == null and not mouse_on))
-	_hint.position.y = (72.0 if lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U
+	_hint.position.y = (72.0 if rescue == null and lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U
 	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else (_menace_box if _menace_on() else _plain_box))
 	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else (DarkHud.INK if _menace_on() else Color(DarkHud.SUB, 0.75)))
 	stage_view.refresh()

@@ -117,7 +117,7 @@ func _test_notes() -> void:
 	var run: RunState = _new_run()
 	var t: TerritoryLogic = run.territory
 	var board: QuestBoard = t.quest_board
-	_build(run, "quest_board", 1)
+	board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.day = 5
 	var stars: Array = QuestBoard.STAGE_STARS[0]
 	var offered: Array[String] = []

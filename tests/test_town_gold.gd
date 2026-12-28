@@ -702,8 +702,8 @@ func _test_prison() -> void:
 	castle.prisoner_action(a, "interrogate")
 	_check(castle.intel == 1 and castle.prisoner_block_reason(a, "donate") == "오늘은 이미 함", "심문: 다음 밤 정보 +1, 포로 1명당 하루 1개")
 	var gold: int = t.gold
-	castle.prisoner_action(castle.prisoners[1].id, "ransom")
-	_check(t.gold == gold + 20 and castle.prisoners.size() == 2, "몸값: 도적 금화 20")
+	_check(castle.prisoner_block_reason(castle.prisoners[1].id, "ransom") != "" and castle.prisoner_action(castle.prisoners[1].id, "ransom") != "" and t.gold == gold and castle.prisoners.size() == 3, "몸값은 없음 (C-312)")
+	castle.prisoners.remove_at(1)
 	var c: int = castle.prisoners[1].id
 	_check(castle.prisoner_block_reason(c, "sell") == "장날만", "팔기는 장날만")
 	t.residents = 10

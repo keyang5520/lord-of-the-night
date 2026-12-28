@@ -4,7 +4,7 @@ extends RefCounted
 ## 화면 없는 규칙만: 웨이브 구성 · 결과 (의심 · 건물 반파/전소 · 떠나는 영지민 · 보상). 전투 진행은 RunState가.
 
 ## 건물 피해에서 빼는 것 (영주 집 · 포탈은 지도에 붙은 자리라 건물 목록에 없음)
-const SPARED: Array[String] = ["well"]
+const SPARED: Array[String] = ["well", "portal"]
 
 
 ## 웨이브 3개 [{enemies: Array[String], level}]. C-119: 늘 가장 센 판 (심판관 최대 · 레벨 hunters_level)

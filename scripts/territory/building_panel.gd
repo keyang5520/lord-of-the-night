@@ -78,13 +78,19 @@ func _store_tabs() -> Control:
 ## 머리 · 그림 · 상태 · 용도 → 지하실 → 영지 단계 (승급 조건) → 맨 아래 「승급 의식」
 func fill_castle() -> void:
 	var side: VBoxContainer = scene.side_box
-	var art: String = HouseBuildFx.art(_t.stage)
+	var board: bool = _t.quest_board.is_up()
+	var art: String = HouseBuildFx.art(_t.stage, board)
 	var fake: Dictionary = {"id": "lord_hall", "level": _t.stage}
 	var head: Control = _head(fake, TerritoryLogic.building_data("lord_hall"))
 	(head.get_child(0) as Label).text = "영주 집"
 	var chip: PanelContainer = head.get_child(1)
 	(chip.get_child(0) as Label).text = "영주 집 · %d단계" % _t.stage
 	side.add_child(head)
+	if board:  # [영주 집] [의뢰 n] (C-336): 게시판이 붙기 전에는 탭 줄 자체가 없음
+		side.add_child(_castle_tabs())
+		if scene.castle_tab == "quests":
+			QuestTab.new(scene).fill(side)
+			return
 	var reason: String = BuildingLevels.stage_up_block_reason(_t)
 	var last: bool = BuildingLevels.stage_up_cost(_t).is_empty()
 	var row := HBoxContainer.new()
@@ -135,6 +141,37 @@ func fill_castle() -> void:
 	CozyTheme.style_button(up, CozyTheme.LILAC)
 	up.pressed.connect(scene.do_stage_up)
 	foot.add_child(up)
+
+
+## 영주 집 창의 탭 (C-336, 창고 탭과 같은 모양): [영주 집] [의뢰 n] — n = 걸린 쪽지 + 영입 쪽지, 받을 보상이 있으면 앞에 붉은 점
+func _castle_tabs() -> Control:
+	var row := HBoxContainer.new()
+	row.name = "CastleTabs"
+	row.add_theme_constant_override("separation", 6)
+	var quests: QuestBoard = _t.quest_board
+	var notes: int = quests.note_count()
+	for entry: Array in [["CastleTab_house", "영주 집", "house"], ["CastleTab_quests", ("● " if quests.any_ready() else "") + ("의뢰 %d" % notes if notes > 0 else "의뢰"), "quests"]]:
+		var tab := Button.new()
+		tab.name = entry[0]
+		tab.text = entry[1]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		CozyTheme.style_button(tab, CozyTheme.PAPER2, 5.0)
+		var on: bool = scene.castle_tab == entry[2] or (entry[2] == "house" and scene.castle_tab != "quests")
+		if on:
+			tab.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
+			tab.add_theme_color_override("font_color", CozyTheme.INK)
+		elif entry[2] == "quests" and quests.any_ready():
+			tab.add_theme_color_override("font_color", CozyTheme.ROSE)
+		if entry[2] == "quests":
+			tab.icon = PixelArt.td_building(QuestBoard.BUILDING)
+			tab.expand_icon = true
+			tab.add_theme_constant_override("icon_max_width", 18)
+			tab.tooltip_text = "걸린 쪽지 · 받은 의뢰 (그림 속 게시판을 눌러도 열려요)"
+		var key: String = entry[2]
+		tab.pressed.connect(func() -> void: scene.set_castle_tab(key))
+		row.add_child(tab)
+	return row
 
 
 ## 지하실 상자: 감옥 n/m · 지금 연구 + [내려가기]
@@ -603,7 +640,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	who.add_child(_text(("◎ " if fit else "") + _sup_pct(info, fit), 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(who)
 	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
-	var out := _small_button("해제", "감독 해제 (관리인 숙소에서 쉼)")
+	var out := _small_button("해제", "감독 해제 (쉬러 감)")
 	out.name = "SuperviseOut"
 	out.flat = true
 	out.add_theme_font_size_override("font_size", 13)

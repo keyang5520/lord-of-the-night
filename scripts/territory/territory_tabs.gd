@@ -14,7 +14,7 @@ const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery"]],  # 훈제막은 1막 꺼 둠 (C-177)
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
-	["village", "마을", ["shop", "well", "quest_board", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
+	["village", "마을", ["shop", "well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
 		"fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],  # 방어 시설은 마을 끝에 (C-180: 방어 칩 없앰)
 	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
@@ -681,7 +681,7 @@ func _sync_chips() -> void:
 			continue
 		for b: String in entry[2]:
 			var data: BuildingData = TerritoryLogic.building_data(b)
-			if data == null or TerritoryLogic.build_hidden(b) or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
+			if data == null or TerritoryLogic.build_hidden(b) or (_t.old_gate and b == "portal") or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
 				continue
 			if not _t.unlocks.is_open(b) and not _t.unlocks.is_next(data, _t):
 				continue  # 카드 줄에 안 보이는 건물은 세지 않음
@@ -816,7 +816,7 @@ func _fill_build(box: Container) -> void:
 	var locked_ids: Array[String] = []
 	for id: String in ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
-		if data == null or TerritoryLogic.build_hidden(id):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
+		if data == null or TerritoryLogic.build_hidden(id) or (_t.old_gate and id == "portal"):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
 			continue
 		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
@@ -991,6 +991,8 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
+	if _t.quest_board.fresh and _t.quest_board.is_up():  # 새 쪽지 (C-336): 누르면 영주 집 [의뢰] 탭
+		list.append({"text": QuestBoard.NEW_LINE, "tab": "", "quests": true, "plain": true})
 	if _t.research.any_startable(_t):  # 지하 연구 (C-154): 연구가 없고 「연구하기」가 초록인 칸이 있으면
 		list.append({"text": "세바스가 지하에서 놀고 있어요", "tab": "", "research": true})
 	var rise: String = stage_progress()
@@ -1022,7 +1024,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "%s %s%s" % ["✓" if list[0].get("notice", false) else ("▲" if list[0].get("progress", false) else "⚠"), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 
@@ -1035,6 +1037,8 @@ func _on_urgent() -> void:
 		scene.enter_cellar(true)
 	elif _urgent_item.has("bell"):
 		scene.focus_bell()
+	elif _urgent_item.has("quests"):
+		scene.select_castle_quests()
 	elif _urgent_item.has("castle"):
 		scene.select_castle()
 	elif _urgent_item.has("warning"):

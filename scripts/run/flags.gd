@@ -6,6 +6,9 @@ extends RefCounted
 # 밤 지도의 자리 (뒤에 자리 id)
 const SLAIN: String = "slain:"  # 강한 몹을 쓰러뜨림
 const BASE_OPEN: String = "base_open:"  # 포탈 거점이 열림
+const BASE_READY: String = "base_ready:"  # 마을 일은 풀었고 포탈만 누르면 됨 (C-335)
+const LINK_TOLD: String = "link_told:"  # 포탈을 안 누르고 떠난다고 한 번 알려 줌
+const RAIDED: String = "raided:"  # 털어 본 종족 마을 (한 번, C-332)
 const BASE_CLOSED: String = "base_closed:"  # 거점이 닫힌 날
 const HELD: String = "held:"  # 확보한 길 (어느 날까지)
 const CLEARED: String = "cleared:"  # 한 번 비운 자리
@@ -72,4 +75,5 @@ const MARKET_RECRUIT: String = "market_recruit"  # 장날에 온 사람
 const SUPPER12: String = "supper12"  # 12일 저녁을 먹음
 const FIRST_MEAL_TOLD: String = "first_meal_told"  # 첫 식사 안내를 봄
 const DUSK_AUTO: String = "dusk_auto"  # 저녁을 저절로 넘김
+const GATE_FIXED: String = "gate_fixed"  # 성의 부서진 포탈을 고침 (C-335)
 const ABBOT_PORTAL: String = "abbot_portal"  # 수도원 포탈

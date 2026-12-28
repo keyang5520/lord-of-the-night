@@ -571,6 +571,11 @@ func _sup_detail(id: String) -> void:
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = Foremen.assigned_building(t, id)
 	m.detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
+	var bed: bool = Foremen.sleep_bed(t, id)  # 잠자리 (C-328)
+	var sleep: Label = m.detail_label(Foremen.sleep_line(t, id), 13, CozyTheme.INK2 if bed else CozyTheme.WARN)
+	sleep.name = "DetailSleep"
+	sleep.mouse_filter = Control.MOUSE_FILTER_STOP
+	sleep.tooltip_text = "" if bed else Foremen.SLEEP_TIP
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:
 		m.detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)

@@ -18,6 +18,17 @@ func _tests() -> void:
 
 ## C-174 자동 이동: 가 본 칸을 따라 먼 칸까지 (한 칸씩 간 것과 같은 시간) · 멈추는 칸 · 🌅 · 확보한 길 · 되찾기
 ## C-117 포탈 거점: 걸어서 닿아 마을 일 (선물 · 의뢰 · 짧은 전투)을 풀면 열림 → 다음 밤 출전 위치 · 쉬기 · 거기서 밤 끝
+## 성의 포탈이 멀쩡한 밤에 마을의 포탈을 누름 (C-335). 이어졌으면 true — 작은 마을은 마을 일을 풀어야 눌림
+func _link(night: NightMapLogic, at: String) -> bool:
+	var stand: String = night.site
+	night.flags["gate_fixed"] = true
+	night.site = night.village_site(at) if NightMapLogic.VILLAGES.has(at) else at
+	night.link_base(night.site)
+	var open: bool = night.base_open(night.site)
+	night.site = stand
+	return open
+
+
 func _test_bases() -> void:
 	var night: NightMapLogic = _night(6)
 	night.pins_maker.place_pins()
@@ -30,7 +41,7 @@ func _test_bases() -> void:
 	night.map.site("w_t14")["task"] = "quest"
 	_stand(night, "w_t14")
 	var ids: Array = night.site_work.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
-	_check(ids == ["base_quest", "pass"] and night.pin_title().contains("닫힘"), "닫힌 거점 (14칸): 의뢰 / 지나간다")
+	_check(ids == ["base_quest", "pass"] and night.pin_title().contains("성의 포탈을 고치면"), "닫힌 거점 (14칸): 의뢰 / 지나간다")
 	var before: int = night.minutes
 	var said: String = night.site_work.act("base_quest")
 	var quests: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "base_quest")
@@ -45,7 +56,9 @@ func _test_bases() -> void:
 		night.move_to(String(path[i]))
 	_check(night.site == target and night.is_waiting_battle(), "의뢰 자리 도착 → 전투")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(night.base_open("w_t14") and night.flags.has("base_open:w_t14") and night.home_targets().has("w_t14"), "의뢰를 이기면 거점의 포탈이 열림")
+	_stand(night, "w_t14")
+	_check(night.site_work.pin_options()[0].id == "base_info", "마을 일을 풀어도 성의 포탈이 부서졌으면 못 이음 (C-335)")
+	_check(_link(night, "w_t14") and night.flags.has("base_open:w_t14") and night.home_targets().has("w_t14"), "의뢰를 이긴 뒤 누르면 거점의 포탈이 이어짐")
 	# 열린 거점: 쉬기 · 회복약 · 밤 끝
 	_stand(night, "w_t14")
 	night.loot["gold"] = 100
@@ -72,7 +85,7 @@ func _test_bases() -> void:
 	_check(g.id == "base_gift" and not g.enabled, "선물: 오늘 밤 모은 금화가 모자라면 못 고름")
 	gift.loot["gold"] = 50
 	gift.site_work.act("base_gift")
-	_check(gift.base_open("p_ne") and int(gift.loot.gold) == 50 - gift.rules.base_gift_gold, "선물 (금화 30) → 포탈 열림")
+	_check(_link(gift, "p_ne") and int(gift.loot.gold) == 50 - gift.rules.base_gift_gold, "선물 (금화 30) → 포탈 열림")
 	gift.site_work.act("end_night")
 	_check(gift.returned, "열린 거점에서 [여기서 밤을 끝낸다]")
 	var fight: NightMapLogic = _night(6)
@@ -83,25 +96,23 @@ func _test_bases() -> void:
 	fight.site_work.act("base_fight")
 	_check(fight.is_waiting_battle() and not fight.base_open("n_t20"), "진지를 치면 전투")
 	fight.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(fight.base_open("n_t20") and fight.pin_here().kind == "base", "이기면 포탈 열림 · 거점 핀은 남음")
+	_check(_link(fight, "n_t20") and fight.pin_here().kind == "base", "이기면 포탈 열림 · 거점 핀은 남음")
 	# 런: 출전 위치 = 성 + 열린 거점
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터
 	_check(run.deploy_options().size() == 1, "런: 처음엔 성만")
 	run.field_flags["base_open:n_t7"] = true
-	run.territory.buildings.append({"uid": 9001, "id": "portal", "pos": Vector2i(2, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})  # 성의 포탈을 고친 뒤 (C-320)
+	run.sync_portal()  # 거점이 이어졌으면 성의 포탈도 켜짐 (C-335)
 	run.set_deploy("n_t7")
 	_check(run.deploy_options().size() == 2 and run.deploy_site == "n_t7" and String(run.deploy_options()[1].name).contains("드워프 교역 마을"), "출전 위치: 성 / 드워프 교역 마을")
 	var from: NightMapLogic = run.make_night_map()
 	_check(from.site == "n_t7" and from.home_site == "n_t7" and from.minutes == 0 and from.home_minutes() == 0 and not from.is_waiting_battle() and not from.pin_here().is_empty(), "거점에서 출발: 이동 0분 · 전투 없음 · 거점 핀 그대로")
-	run.territory.buildings.pop_back()
 	run.set_deploy("n_t14")
 	_check(run.deploy_site == "castle", "안 열린 곳은 못 고름 → 성")
-	_check(from.portal_hops_max == 0 and not from.site_work.pin_options().any(func(o: Dictionary) -> bool: return o.id == "portal_hop"), "포탈 건물이 없으면 [포탈로 건너간다] 없음 (C-171)")
-	run.territory.buildings.append({"id": "portal", "uid": 99001, "days_left": 0, "level": 1, "pos": Vector2i(-50, -50)})
+	_check(from.portal_hops_max == 0 and not from.site_work.pin_options().any(func(o: Dictionary) -> bool: return o.id == "portal_hop"), "포탈 1레벨이면 [포탈로 건너간다] 없음 (C-171)")
 	_check(run.make_night_map().portal_hops_max == 0, "포탈 1레벨은 출전 위치만, 건너가기 없음 (C-320)")
-	run.territory.buildings[-1].level = 2
+	run.territory.gate_building().level = 2
 	run.set_deploy("n_t7")
 	var hop_to: String = String(from.map.sites_by_role("base", "east").filter(func(id: String) -> bool: return int(from.map.site(id).get("trunk_k", 0)) == 14 or String(id).begins_with("e_"))[0])
 	run.field_flags["base_open:" + hop_to] = true
@@ -144,7 +155,7 @@ func _test_villages_more() -> void:
 	var wolf := VillageLogic.new(night, night.village_data(WOLF))
 	_check(wolf.favor() == 20 and not wolf.is_open(wolf.data.building("trade_fire")), "호감 20에서 시작 · 교역 모닥불 (30) 닫힘")
 	wolf.act("chief_tent", "gift:meat")
-	_check(wolf.favor() == 30 and wolf.is_open(wolf.data.building("trade_fire")) and int(night.loot.get("meat", 0)) == 0 and night.base_open(WOLF), "고기 3 선물 → 호감 30 · 모닥불 열림 · 거점 포탈 열림")
+	_check(wolf.favor() == 30 and wolf.is_open(wolf.data.building("trade_fire")) and int(night.loot.get("meat", 0)) == 0 and _link(night, WOLF), "고기 3 선물 → 호감 30 · 모닥불 열림 · 거점 포탈 열림")
 	wolf.act("shaman_hut", "rumor")
 	_check(night.flags.has("heard:moon_gate") and night.site_visible("h_moon_gate") == night.site_visible("w_b2_2_w2") and night.pins.has("h_moon_gate"), "주술사 소문 → 달의 문 단서 (숨은 칸이 드러남 · 지키는 무리)")
 	var quest: Array = wolf.options("chief_tent").filter(func(o: Dictionary) -> bool: return o.id == "quest")
@@ -179,9 +190,9 @@ func _test_villages_more() -> void:
 	w.act("bell_tower", "bell")
 	_check(ab.suspicion_cut == ab.rules.bell_suspicion and not w.options("bell_tower")[0].enabled, "망령의 종: 내일 의심 −3 · 하룻밤 1번")
 	w.act("abbot_room", "abbot")
-	_check(ab.specials.any(func(s: Dictionary) -> bool: return s.get("id", "") == "portal"), "옛 부원장의 방: 불안정한 포탈 설계도")
+	_check(int(ab.loot.get("rune_stone", 0)) == ab.rules.abbot_runes, "옛 부원장의 방: 룬 돌 (C-335)")
 	ab.site_work.village_quest_done("wraith_abbey")
-	_check(ab.flags.has("heard:saint_tomb") and ab.village_favor("wraith_abbey") == 90 and ab.base_open(ABBEY), "죽은 자의 소원을 마침 → 호감 +20 · 성자의 묘 단서 · 거점 포탈 열림")
+	_check(ab.flags.has("heard:saint_tomb") and ab.village_favor("wraith_abbey") == 90 and _link(ab, ABBEY), "죽은 자의 소원을 마침 → 호감 +20 · 성자의 묘 단서 · 거점 포탈 열림")
 	ab.site = "s_t9"
 	ab.village_fight_favor({"kind": "church"})
 	_check(ab.village_favor(ABBEY) == 92 and ab.village_favor("wraith_abbey") == 92, "교회와 싸우면 망령 호감 +2 (자리 · 마을 id 어느 쪽으로 물어도)")
@@ -200,22 +211,37 @@ func _test_village_maps() -> void:
 	var night: NightMapLogic = _night(16)
 	for id: String in NightMapLogic.VILLAGES:
 		var data: VillageData = night.village_data(id)
-		var shape: bool = data.rows.size() == data.size.y and data.rows.all(func(row: String) -> bool: return row.length() == data.size.x)
-		var overlap: bool = false
-		for i in data.buildings.size():
-			for j in i:
-				overlap = overlap or Rect2i(data.buildings[i].cell, data.buildings[i].size).intersects(Rect2i(data.buildings[j].cell, data.buildings[j].size))
-		_check(shape and not overlap, "%s: 칸 지도 %s · 건물이 안 겹침" % [data.display_name, data.size])
-		var cut: PackedStringArray = []
-		for result: String in [""] + (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):  # 마을에 남는 것이 길을 막지 않나
-			var grid: AStarGrid2D = data.grid(VillageData.prop_cells(data.props_for(result)))
-			var spots: Array = data.buildings.duplicate()
-			if not data.fire_spot().is_empty():
-				spots.append(data.fire_spot())
-			for b: Dictionary in spots:
-				if grid.is_point_solid(data.door(b)) or grid.get_id_path(data.entry, data.door(b)).is_empty():
-					cut.append("%s %s" % [result, b.name])
-		_check(cut.is_empty(), "%s: 입구에서 모든 문까지 길이 이어짐 %s" % [data.display_name, cut])
+		var land: Dictionary = data.land_data()
+		var area := Rect2(0, 0, 576, 324)
+		var spots: Dictionary = {}
+		var off: PackedStringArray = []
+		for b: Dictionary in data.clickables():
+			var at: Vector2 = data.spot(String(b.id))
+			if not area.has_point(at) or spots.has(at) or b.has("cell"):
+				off.append(String(b.id))
+			spots[at] = true
+		_check(not land.is_empty() and off.is_empty() and data.buildings.all(func(b: Dictionary) -> bool: return data.spot(String(b.id)).is_finite()) and (land.buildings as Dictionary).size() == data.clickables().size(),
+			"%s: 자리표에 건물 %d곳이 다 있고 화면 (576×324) 안 · 겹친 자리 없음 %s" % [data.display_name, data.clickables().size(), off])
+		var lines: Array = land.get("walks", []) + ([land.pups] if land.has("pups") else [])
+		var stray: int = 0
+		for line: Array in lines:
+			for p: Array in line:
+				if not area.grow(1).has_point(Vector2(float(p[0]), float(p[1]))):
+					stray += 1
+		_check(stray == 0 and (land.get("people", []) as Array).size() >= 8 and (data.race == "wraith" or not lines.is_empty()), "%s: 걷는 길 %d줄이 화면 안 · 사람 %d명" % [data.display_name, lines.size(), (land.get("people", []) as Array).size()])
+		var said: PackedStringArray = []
+		for result: String in (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):  # 마을에 남는 것: 자리는 자리표, 말은 .tres
+			for prop: Dictionary in data.props_for(result):
+				if not area.has_point(prop.at):
+					said.append("%s %s 화면 밖" % [result, prop.art])
+		var with_say: int = data.props.filter(func(p: Dictionary) -> bool: return String(p.get("say", "")) != "").size()
+		var kept: Dictionary = {}
+		for result: String in (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):
+			for prop: Dictionary in data.props_for(result):
+				if String(prop.say) != "":
+					kept[prop.at] = true
+		_check(said.is_empty() and data.props.size() == (land.get("props", []) as Array).size() and kept.size() == with_say and data.props.all(func(p: Dictionary) -> bool: return not p.has("cell")),
+			"%s: 마을에 남는 것 %d개의 자리 · 말이 짝이 맞음 %s" % [data.display_name, data.props.size(), said])
 		_check(String(night.map.site(night.village_site(id)).name) == data.display_name, "지도 이름 = 마을 이름 (%s)" % data.display_name)
 		_check(data.stage_names.size() == 4 and data.stage_name(29) == data.stage_names[0] and data.stage_name(30) == data.stage_names[1] and data.stage_name(70) == data.stage_names[3] and data.first_text != "" and data.first_sebas != "", "호감 이름 넷 · 처음 글")
 		for b in data.buildings:
@@ -247,7 +273,7 @@ func _test_wolf_village() -> void:
 		for i in 3:
 			var answer: int = int(play.forks[i].answer)
 			play.pick(answer if i < hits else (answer + 1) % 3)
-		_check(play.over and play.hits == hits and n.minutes == 20 and v.favor() == 20 + [0, 0, 5, 10][hits] and int(n.loot.get("meat", 0)) == [0, 2, 4, 6][hits] and int(n.loot.get("hide", 0)) == [0, 0, 1, 3][hits] and n.base_open(WOLF) == (hits >= 2), "%d번 맞힘: 고기 · 가죽 · 호감 · 포탈 (2번부터 이긴 것)" % hits)
+		_check(play.over and play.hits == hits and n.minutes == 20 and v.favor() == 20 + [0, 0, 5, 10][hits] and int(n.loot.get("meat", 0)) == [0, 2, 4, 6][hits] and int(n.loot.get("hide", 0)) == [0, 0, 1, 3][hits] and not n.base_open(WOLF), "%d번 맞힘: 고기 · 가죽 · 호감 · 포탈은 놀이로 안 열림" % hits)
 		_check(not VillagePlay.make(v).begin() and not v.options("trail_head")[0].enabled, "밤에 한 번")
 	var quit: NightMapLogic = _wolf_night({})
 	var qp := VillagePlay.make(VillageLogic.new(quit, quit.village_data(WOLF)))
@@ -317,7 +343,7 @@ func _test_wolf_task() -> void:
 	calm.loot = {"moon_herb": 3}
 	var minutes: int = calm.minutes
 	calm.site_work.act("task:calm")
-	_check(calm.village_favor(WOLF) == 60 and calm.minutes == minutes + 30 and int(calm.loot.get("moon_herb", 0)) == 0 and calm.flags.get("vq:wolf_village") == "calm" and calm.base_open(WOLF) and calm.wins == 0, "재운다: 월광초 3 · +30분 · 호감 +30 · 포탈 · 전투 없음")
+	_check(calm.village_favor(WOLF) == 60 and calm.minutes == minutes + 30 and int(calm.loot.get("moon_herb", 0)) == 0 and calm.flags.get("vq:wolf_village") == "calm" and _link(calm, WOLF) and calm.wins == 0, "재운다: 월광초 3 · +30분 · 호감 +30 · 포탈 · 전투 없음")
 	var after := VillageLogic.new(calm, calm.village_data(WOLF))
 	var first: String = after.act("chief_tent", "talk")
 	_check(first.contains("빚") and not after.act("chief_tent", "talk").contains("빚") and not after.options("chief_tent").any(func(o: Dictionary) -> bool: return o.id == "quest"), "족장의 첫마디 한 번 · 부탁은 한 번뿐")
@@ -384,7 +410,7 @@ func _test_goblin_village() -> void:
 	_check(int(g.night.loot.gold) == 80 and g.night.minutes == 10 and not cups.catch_hand(), "판돈 20 · +10분 · 속임수 전엔 손목을 못 잡음")
 	cups.pick(cups.coin)
 	cups.take()
-	_check(int(g.night.loot.gold) == 110 and g.night.base_open(GOBLIN) and not g.options("gamble_den")[0].enabled, "첫 판에서 멈추면 +10 · 거점 포탈 · 밤에 한 번")
+	_check(int(g.night.loot.gold) == 110 and _link(g.night, GOBLIN) and not g.options("gamble_den")[0].enabled, "첫 판에서 멈추면 +10 · 거점 포탈 · 밤에 한 번")
 	var lose: VillageLogic = _in_village(GOBLIN, {"gold": 100}, 0)
 	var lp: VillageCups = VillagePlay.make(lose)
 	lp.begin()
@@ -399,7 +425,7 @@ func _test_goblin_village() -> void:
 		gp.pick(gp.coin)
 		gp.again()
 	gp.trick()
-	_check(gp.catch_hand() and int(grab.night.loot.gold) == 65 and grab.favor() == 10 and grab.night.base_open(GOBLIN), "손목을 잡음 → +45 · 호감 +10")
+	_check(gp.catch_hand() and int(grab.night.loot.gold) == 65 and grab.favor() == 10 and _link(grab.night, GOBLIN), "손목을 잡음 → +45 · 호감 +10")
 	_check(not VillagePlay.make(_in_village(GOBLIN, {"gold": 19}, 0)).begin(), "판돈이 모자라면 못 함")
 	# 흥정
 	var h: VillageLogic = _in_village(GOBLIN, {"gold": 500}, 30)
@@ -439,7 +465,7 @@ func _test_goblin_village() -> void:
 	_check(_ids(n.site_work.pin_options()) == ["task:raid", "task:swap", "pass"] and not n.is_waiting_battle(), "상단 수레 앞: 덮친다 / 바꿔치기 / 지나감 (%s)" % [_ids(n.site_work.pin_options())])
 	var at: int = n.minutes
 	n.site_work.act("task:swap")
-	_check(n.minutes == at + 40 and int(n.loot.get("alch_oil", 0)) == 2 and swap.favor() == 50 and n.wins == 0 and n.base_open(GOBLIN) and swap.quest_result() == "swap", "바꿔치기: +40분 · 연금 기름 2 · 호감 +20 · 포탈")
+	_check(n.minutes == at + 40 and int(n.loot.get("alch_oil", 0)) == 2 and swap.favor() == 50 and n.wins == 0 and _link(n, GOBLIN) and swap.quest_result() == "swap", "바꿔치기: +40분 · 연금 기름 2 · 호감 +20 · 포탈")
 	for c: Array in [["share", 40, 1, 50], ["all", 90, 2, 20]]:
 		var v: VillageLogic = _in_village(GOBLIN, {})
 		var m: NightMapLogic = _take_quest(v, "boss_den", "task:raid")
@@ -448,7 +474,7 @@ func _test_goblin_village() -> void:
 		_check(m.site_work.act("pass") == "" and m.choice_asking(), "고르기 전엔 못 지나감")
 		var had: Array[int] = [int(m.loot.get("gold", 0)), int(m.loot.get("alch_oil", 0))]
 		m.site_work.act("after:" + String(c[0]))
-		_check(int(m.loot.gold) == had[0] + int(c[1]) and int(m.loot.alch_oil) == had[1] + int(c[2]) and m.village_favor(GOBLIN) == int(c[3]) and m.base_open(GOBLIN) and m.flags.get("vq:goblin_market") == c[0] and not m.choice_asking(), "%s: 금화 %d · 기름 %d · 호감 %d · 포탈" % c)
+		_check(int(m.loot.gold) == had[0] + int(c[1]) and int(m.loot.alch_oil) == had[1] + int(c[2]) and m.village_favor(GOBLIN) == int(c[3]) and _link(m, GOBLIN) and m.flags.get("vq:goblin_market") == c[0] and not m.choice_asking(), "%s: 금화 %d · 기름 %d · 호감 %d · 포탈" % c)
 
 
 func _test_wraith_village() -> void:
@@ -470,7 +496,7 @@ func _test_wraith_village() -> void:
 		play.begin()
 		play.pick(play.order.find(0))
 		if i == 0:
-			_check(int(n.loot.soul_ash) == 2 and v.favor() == 10 and n.base_open(ABBEY) and n.suspicion_cut == 0, "맞힘: 영혼 재 2 · 호감 +10 · 포탈")
+			_check(int(n.loot.soul_ash) == 2 and v.favor() == 10 and _link(n, ABBEY) and n.suspicion_cut == 0, "맞힘: 영혼 재 2 · 호감 +10 · 포탈")
 	n.day += 1
 	_check(VillageNames.found(n) == 5 and int(n.loot.soul_ash) == 10 and int(n.loot.votive_wax) == 4 and n.suspicion_cut == 5 and not VillagePlay.make(v).begin() and v.play_why() != "", "다섯을 다 찾음: 촛농 4 · 내일 의심 −5 · 놀이 닫힘")
 	# 이야기 값
@@ -492,7 +518,7 @@ func _test_wraith_village() -> void:
 		if not m.is_waiting_battle():
 			m.site_work.act("fight")
 		m.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-		_check(q.favor() == 50 and m.flags.has("heard:saint_tomb") and m.flags.has("ring:pending") and m.base_open(ABBEY) and not m.choice_asking(), "반지를 되찾음: 호감 +20 · 성자의 묘 · 포탈")
+		_check(q.favor() == 50 and m.flags.has("heard:saint_tomb") and m.flags.has("ring:pending") and _link(m, ABBEY) and not m.choice_asking(), "반지를 되찾음: 호감 +20 · 성자의 묘 · 포탈")
 		var run := RunState.new(load("res://data/run/stage1_field.tres"))
 		run.start()
 		run.opening.skip()
@@ -534,7 +560,7 @@ func _test_dwarf_village() -> void:
 			left -= want
 			p.strike(p.zones[i] + [0.3, 0.08, 0.0][want] * (1.0 if p.zones[i] < 0.5 else -1.0) if want > 0 else -1.0)
 		var step: int = 2 if points >= 5 else (1 if points >= 3 else 0)
-		_check(p.over and p.total() == points and int(w.night.loot.get("steel", 0)) == [0, 1, 3][step] and w.favor() == [0, 5, 10][step] and w.night.base_open(DWARF) == (step > 0), "%d점: 강철 %d · 호감 +%d" % [points, [0, 1, 3][step], [0, 5, 10][step]])
+		_check(p.over and p.total() == points and int(w.night.loot.get("steel", 0)) == [0, 1, 3][step] and w.favor() == [0, 5, 10][step] and not w.night.base_open(DWARF), "%d점: 강철 %d · 호감 +%d" % [points, [0, 1, 3][step], [0, 5, 10][step]])
 	# 주문판: 되팔이로 금화가 안 늘어남
 	for day in 4:
 		var o: VillageLogic = _in_village(DWARF, {"gold": 100}, 100)
@@ -572,7 +598,7 @@ func _test_dwarf_village() -> void:
 		var at: int = m.minutes
 		var ore: int = int(m.loot.get("mana_ore", 0))
 		m.site_work.act("after:" + String(c[0]))
-		_check(m.minutes == at + int(c[1]) and m.favor_now() == int(c[2]) and int(m.loot.get("mana_ore", 0)) == ore + int(c[3]) and m.favor_quest_done and m.base_open(DWARF) and m.flags.get("vq:dwarf_village") == c[0], "%s: +%d분 · 호감 %d · 마석 원석 +%d · 포탈" % c)
+		_check(m.minutes == at + int(c[1]) and m.favor_now() == int(c[2]) and int(m.loot.get("mana_ore", 0)) == ore + int(c[3]) and m.favor_quest_done and _link(m, DWARF) and m.flags.get("vq:dwarf_village") == c[0], "%s: +%d분 · 호감 %d · 마석 원석 +%d · 포탈" % c)
 		var first: String = VillageLogic.new(m, m.village_data(DWARF)).act("elder_hall", "talk")
 		_check(first == String(q.data.quest_choice(String(c[0])).talk), "장로의 첫마디")
 
@@ -610,7 +636,7 @@ func _test_small_villages() -> void:
 			n.fight.request_pin_battle(n.pin_here())
 		if n.is_waiting_battle():
 			n.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-		_check(n.base_open(w[0]), "%s → 포탈이 열림" % w[1])
+		_check(_link(n, w[0]), "%s → 포탈이 열림" % w[1])
 	_check(not opt.call(at_town.call("e_t14", {}), "way:pay").enabled, "금화가 없으면 [대신 낸다] 막힘")
 	for at: String in ["p_ne", "p_es", "p_sw", "p_wn"]:
 		var n: NightMapLogic = at_town.call(at, {})
@@ -688,7 +714,7 @@ func _test_dwarf_favor() -> void:
 	quest.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(not quest.favor_quest_done and quest.choice_asking(), "이긴 자리에서 꼭 고름")
 	quest.site_work.act("after:people")
-	_check(quest.favor_quest_done and quest.base_open(DWARF), "드워프 의뢰를 마치면 호감 + · 드워프 교역 마을의 포탈이 열림")
+	_check(quest.favor_quest_done and _link(quest, DWARF), "드워프 의뢰를 마치면 호감 + · 드워프 교역 마을의 포탈이 열림")
 	# 런: 호감 60 → ★5 드워프 갱도장 (광산만)
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()

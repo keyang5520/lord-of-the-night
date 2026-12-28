@@ -37,7 +37,7 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		var raid: Dictionary = _option("raid", "습격한다 (전투 · %s)" % raid_gain)
 		if not night.village_raid_ready(night.site):
 			raid.enabled = false
-			raid.reason = "%d일마다" % night.rules.village_raid_every
+			raid.reason = "이미 털었음"
 		options.append(raid)
 		if data != null:
 			options.append(_option("occupy", "점령한다 (전투 %d번 · 이기면 내 마을%s)" % [data.occupy_battles.size(), ""]))
@@ -50,8 +50,12 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		options.append(_option("miner_keep", "✦ 몫을 다 가진다"))
 	if night.base_open(night.site):
 		_base_open_options(options)
-	else:
-		options.append({"id": "base_info", "label": "포탈 닫힘 — 마을 안에서 선물이나 의뢰를 하%s면 열림" % ("거나 놀이에서 이기" if data != null and data.play != "" else ""), "enabled": false, "reason": "마을로 들어가서"})
+	elif night.can_link(night.site):  # C-335: 마을 안의 포탈을 누름
+		options.append({"id": "base_info", "label": "포탈 꺼짐 — 마을 안의 포탈을 누르면 성과 이어짐", "enabled": false, "reason": "마을로 들어가서"})
+	elif night.gate_broken_here(night.site):
+		options.append({"id": "base_info", "label": "포탈 꺼짐 — 영지에서 성의 포탈부터 고쳐야 이어짐", "enabled": false, "reason": "성의 포탈이 부서짐"})
+	else:  # 포위 · 반격으로 닫힘 (C-119)
+		options.append({"id": "base_info", "label": "포탈 닫힘 — %d일 밤까지" % int(night.flags.get(Flags.BASE_CLOSED + night.site, 0)), "enabled": false, "reason": "며칠 뒤 다시 열림"})
 	if not night.flags.has(Flags.OCCUPIED + vid):
 		if dwarf:
 			options.append(_option("charm", "매혹해 데려온다 (드워프 %d명 · 영주 HP %d%% · 적대가 됨)" % [night.rules.abduct_charm, night.rules.abduct_hp_pct]))
@@ -136,7 +140,7 @@ func village_quest_done(vid: String, result: String = "") -> void:
 		night.flags[Flags.VQ + vid] = result
 	night.village_favor_add(vid, int(c.get("favor", night.rules.favor_quest)), "부탁" if not c.is_empty() else "의뢰", true)
 	if not night.village_hostile(vid):
-		night.open_base(night.village_site(vid))
+		night.deed_base(night.village_site(vid))
 	if vid != "wraith_abbey":
 		return
 	night.reveal_hidden("saint_tomb", "망령이 속삭인다. " + String(NightMapLogic.HIDDEN.saint_tomb.rumor))  # 숨은 자리 단서 (C-176)
@@ -359,7 +363,8 @@ func _quiet_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 			if night.blueprints_owned.has("artisan_workshop") or night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("type", "")) == "blueprint" and String(sp.get("id", "")) == "artisan_workshop"):
 				plan.enabled = false
 				plan.reason = "이미 가진 설계도"
-			options.append(plan)
+			if not TerritoryLogic.build_hidden("artisan_workshop"):  # 숨긴 건물의 설계도는 안 팖 (C-330)
+				options.append(plan)
 			options.append(_option("leave", "떠나기"))
 		"scout":
 			options.append(_option("scout", "몰래 정찰한다 (+%d분, %d%% 들킴)" % [night.rules.scout_minutes, roundi(night.rules.scout_caught * 100)]))
@@ -378,6 +383,14 @@ func _base_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		_base_open_options(options)
 		options.append(_option("pass", "지나간다"))
 		return
+	if night.can_link(night.site):  # 마을 일은 풀었고 포탈만 남음 (C-335)
+		options.append(_option("link_portal", "빛나는 포탈을 누른다 (성과 이어짐)"))
+		options.append(_option("pass", "지나간다"))
+		return
+	if night.gate_broken_here(night.site) and night.flags.has(Flags.BASE_READY + night.site):  # 마을 일은 풀었지만 성의 포탈이 부서짐
+		options.append({"id": "base_info", "label": "포탈을 누른다", "enabled": false, "reason": "성의 포탈부터 고쳐야 함"})
+		options.append(_option("pass", "지나간다"))
+		return
 	var town: Dictionary = SmallVillageData.of(night.site)
 	match String(night.map.site(night.site).get("task", "quest")):
 		"kiln", "toll", "regrave", "quiet":  # 14칸 마을 (C-322): 여는 법이 저마다
@@ -386,15 +399,15 @@ func _base_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 					continue
 				options.append(_way_option(pin, way))
 		"gift":
-			var gift: Dictionary = _option("base_gift", "선물을 건넨다 (금화 %d) — 포탈이 열림" % night.rules.base_gift_gold)
+			var gift: Dictionary = _option("base_gift", "선물을 건넨다 (금화 %d) — 포탈을 이을 수 있음" % night.rules.base_gift_gold)
 			if int(night.loot.get("gold", 0)) < night.rules.base_gift_gold:
 				gift.enabled = false
 				gift.reason = "오늘 밤 모은 금화 %d 필요" % night.rules.base_gift_gold
 			options.append(gift)
 		"fight":
-			options.append(_option("base_fight", "진지를 친다 (짧은 전투) — 이기면 포탈이 열림"))
+			options.append(_option("base_fight", "진지를 친다 (짧은 전투) — 이기면 포탈을 이을 수 있음"))
 		_:
-			var quest: Dictionary = _option("base_quest", "의뢰를 받는다 (+%d분) — 근처의 적을 쓰러뜨리면 포탈이 열림" % night.rules.base_quest_minutes)
+			var quest: Dictionary = _option("base_quest", "의뢰를 받는다 (+%d분) — 근처의 적을 쓰러뜨리면 포탈을 이을 수 있음" % night.rules.base_quest_minutes)
 			if bool(pin.get("quest_taken", false)):
 				quest.enabled = false
 				quest.reason = "이미 받았다"
@@ -410,7 +423,7 @@ func _way_option(pin: Dictionary, w: Dictionary) -> Dictionary:
 		var foe: Dictionary = pin.duplicate()
 		foe.merge({"kind": "base_quest", "battles": [String(w.group)], "index": 0}, true)
 		note = (note + " " + NightMapLogic.danger_text(night.fight.danger(foe))).strip_edges()
-	var o: Dictionary = _option("way:" + String(w.id), "%s (%s) — 포탈이 열림" % [String(w.label), note])
+	var o: Dictionary = _option("way:" + String(w.id), "%s (%s) — 포탈을 이을 수 있음" % [String(w.label), note])
 	if String(w.kind) == "pay" and int(night.loot.get("gold", 0)) < night.rules.town_pay_gold:
 		o.enabled = false
 		o.reason = "오늘 밤 모은 금화 %d 필요 · 지금 %d" % [night.rules.town_pay_gold, int(night.loot.get("gold", 0))]
@@ -438,7 +451,7 @@ func _open_way(pin: Dictionary, id: String) -> String:
 			night.spend(night.rules.town_work_minutes)
 		"pay":
 			add_loot("gold", -night.rules.town_pay_gold)
-	night.open_base(night.site)
+	night.deed_base(night.site)
 	return String(w.said)
 
 
@@ -654,7 +667,7 @@ func act(option: String) -> String:
 		text = _act_village(option, pin)
 		if text == "" or BUSY.has(text):
 			return text
-	elif verb in ["base_gift", "base_quest", "base_fight", "way", "perk", "breath", "rest", "base_buy", "end_night"]:
+	elif verb in ["link_portal", "base_gift", "base_quest", "base_fight", "way", "perk", "breath", "rest", "base_buy", "end_night"]:
 		text = _act_base(option, pin)
 		if text == "" or BUSY.has(text):
 			return text
@@ -740,7 +753,7 @@ func _act_pin(option: String, pin: Dictionary) -> String:
 		finish_pin(pin)
 	elif option == "scout":
 		night.spend(night.rules.scout_minutes)
-		night.flags[Flags.LOOTED + night.site] = night.day
+		night.use_up(night.site)
 		if night.rng.randf() < night.rules.scout_caught:
 			night.add_favor(night.rules.favor_scout_caught, "정찰하다 들킴")
 			pin.battles = [String(night.map.zone(String(night.map.site(night.site).get("zone", ""))).get("encounters", "dwarf_shield|dwarf_gunner")).split(";", false)[0]]
@@ -762,6 +775,7 @@ func _act_village(option: String, pin: Dictionary) -> String:
 		night.spend(night.rules.abduct_minutes)
 		night.add_favor(night.rules.favor_loot, "약탈 (마을 빼 오기)")
 		night.flags[Flags.LOOTED + night.village_id(night.site)] = night.day
+		night.flags[Flags.RAIDED + night.village_id(night.site)] = true  # 빼 오기 · 습격은 합쳐서 한 번 (C-332)
 		night.flags[Flags.HOSTILE + night.village_id(night.site)] = true  # 적대 (C-112 ⑤)
 		night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_charm})
 		night.pins_maker.maybe_artisan("forge_master", night.rules.artisan_chance_high)
@@ -817,7 +831,11 @@ func _act_base(option: String, pin: Dictionary) -> String:
 			return ""
 		add_loot("gold", -night.rules.base_gift_gold)
 		text = "마을 사람들에게 선물을 건넸다. 굳어 있던 얼굴들이 조금 풀린다. (금화 −%d)" % night.rules.base_gift_gold
-		night.open_base(night.site)
+		night.deed_base(night.site)
+	elif option == "link_portal":  # C-335
+		if not night.link_base(night.site):
+			return ""
+		text = "포탈이 보랏빛으로 차오른다. 문 너머로 성의 뜰이 보인다."
 	elif option == "base_quest":
 		if bool(pin.get("quest_taken", false)):
 			return ""
@@ -863,7 +881,7 @@ func _act_base(option: String, pin: Dictionary) -> String:
 		if not night.base_open(night.site):
 			return ""
 		night.returned = true
-		text = "%s의 포탈로 성에 돌아왔다." % String(night.map.site(night.site).name)
+		text = night.home_text(night.site)
 	return text
 
 

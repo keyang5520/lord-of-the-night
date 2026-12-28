@@ -33,27 +33,72 @@ static func queue_open(scene: TerritoryScene) -> bool:
 	return scene.selected_uid != 0 and String(scene.terr.by_uid(scene.selected_uid).get("id", "")) == "carpenter"
 
 
-## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · ▲ 맨 앞 · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침)
-static func queue_section(scene: TerritoryScene) -> void:
+## 공사 줄에서 화면에 보이는 줄들 (C-326): 줄 하나 = 일 하나, 접힌 치울 곳 묶음은 여럿이 한 줄.
+## {rank: 첫 일의 순번, items, fold: 펼친 묶음의 첫 줄이면 그 묶음의 key들}
+static func _queue_rows(scene: TerritoryScene) -> Array[Dictionary]:
 	var list: Array[Dictionary] = scene.terr.work_queue()
-	scene.side_label("공사 줄 %d" % list.size() if not list.is_empty() else "공사 줄: 비어 있음", 14)
+	var rows: Array[Dictionary] = []
+	var i: int = 0
+	while i < list.size():
+		var run: Array[Dictionary] = [list[i]]
+		if list[i].kind == "clear" and String(list[i].job.kind) != "ruin":
+			while i + run.size() < list.size() and list[i + run.size()].kind == "clear" and String(list[i + run.size()].job.kind) == String(list[i].job.kind):
+				run.append(list[i + run.size()])
+		var keys: Array = run.map(ClearWork.work_key)
+		if run.size() > 1 and keys.any(func(k: String) -> bool: return scene.queue_open_groups.has(k)):
+			for k in run.size():
+				rows.append({"rank": i + k + 1, "items": [run[k]], "fold": keys if k == 0 else []})
+		else:
+			rows.append({"rank": i + 1, "items": run, "fold": []})
+		i += run.size()
+	return rows
+
+
+## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · ▲ ▼ 한 칸씩 (C-326) · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침 · ▴ 접음)
+static func queue_section(scene: TerritoryScene) -> void:
+	var count: int = scene.terr.work_queue().size()
+	scene.side_label("공사 줄 %d" % count if count > 0 else "공사 줄: 비어 있음", 14)
 	var box := VBoxContainer.new()
 	box.name = "WorkQueue"
 	box.add_theme_constant_override("separation", 2)
-	var i: int = 0
-	while i < list.size():
-		var item: Dictionary = list[i]
-		if item.kind == "clear":
-			var run: Array[Dictionary] = [item]
-			while i + run.size() < list.size() and list[i + run.size()].kind == "clear" and String(list[i + run.size()].job.kind) == String(item.job.kind) and String(item.job.kind) != "ruin":
-				run.append(list[i + run.size()])
-			if run.size() > 1 and not scene.queue_open_groups.has(String(item.job.key)):
-				box.add_child(_queue_group_row(scene, i + 1, run))
-				i += run.size()
-				continue
-		box.add_child(_queue_row(scene, i + 1, item))
-		i += 1
+	var rows: Array[Dictionary] = _queue_rows(scene)
+	for i in rows.size():
+		box.add_child(_queue_row(scene, i, rows))
 	scene.side_box.add_child(box)
+
+
+## 보이는 줄 하나를 위 (−1) · 아래 (+1) 줄과 맞바꿈. 마우스로 눌렀으면 옮겨 간 줄의 같은 버튼으로 마우스도 따라감 (이어서 누르게)
+static func _queue_move(scene: TerritoryScene, index: int, step: int) -> void:
+	var rows: Array[Dictionary] = _queue_rows(scene)
+	if index + step < 0 or index + step >= rows.size():
+		return
+	var row: Dictionary = rows[index]
+	var moved: String = ClearWork.work_key((row.items as Array)[0])
+	rows[index] = rows[index + step]
+	rows[index + step] = row
+	var keys: Array[String] = []
+	for r in rows:
+		for item: Dictionary in r.items:
+			keys.append(ClearWork.work_key(item))
+	ClearWork.set_work_order(scene.terr, keys)
+	scene.terr.logistics.wake_builders()
+	scene.refresh()
+	_queue_follow(scene, moved, "Up" if step < 0 else "Down")
+
+
+static func _queue_follow(scene: TerritoryScene, key: String, button_name: String) -> void:
+	await scene.get_tree().process_frame  # 새 줄의 자리가 잡힌 뒤
+	var box: Node = scene.side_box.find_child("WorkQueue", false, false)
+	var rows: Array[Dictionary] = _queue_rows(scene)
+	for i in rows.size():
+		if box == null or i >= box.get_child_count() or not (rows[i].items as Array).any(func(it: Dictionary) -> bool: return ClearWork.work_key(it) == key):
+			continue
+		var button: Button = box.get_child(i).get_node(button_name)
+		scene.select_scroll.ensure_control_visible(button)
+		await scene.get_tree().process_frame
+		if is_instance_valid(button) and button.is_inside_tree():
+			button.warp_mouse(button.size / 2.0)
+		return
 
 
 static func queue_name(scene: TerritoryScene, item: Dictionary) -> String:
@@ -84,41 +129,52 @@ static func _hm(minutes: int) -> String:
 	return "%d시간 %d분" % [minutes / 60, minutes % 60] if minutes >= 60 and minutes % 60 != 0 else ("%d시간" % (minutes / 60) if minutes >= 60 else "%d분" % minutes)
 
 
-static func _queue_row(scene: TerritoryScene, rank: int, item: Dictionary) -> Control:
+static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary]) -> Control:
+	var items: Array = rows[index].items
+	var fold: Array = rows[index].fold
+	var item: Dictionary = items[0]
+	var many: bool = items.size() > 1
 	var row := HBoxContainer.new()
 	var label := Button.new()
 	label.flat = true
 	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text = "%d. %s — %s" % [rank, queue_name(scene, item), _queue_state(scene, item)]
+	label.text = "%d. %s%s — %s" % [rows[index].rank, queue_name(scene, item), " × %d ▾" % items.size() if many else (" ▴" if not fold.is_empty() else ""), _queue_state(scene, item)]
 	label.add_theme_font_size_override("font_size", 13)
 	label.clip_text = true
-	label.tooltip_text = label.text + "\n누르면 그 자리로"
+	label.tooltip_text = label.text + ("\n누르면 펼침" if many else ("\n누르면 접음" if not fold.is_empty() else "\n누르면 그 자리로"))
 	var cell: Vector2 = scene.terr.center_of(item.b) if item.kind == "site" else _clear_center(scene, item.job)
-	label.pressed.connect(func() -> void: scene.grid_view.focus_cell(cell))
+	label.pressed.connect(func() -> void:
+		scene.grid_view.focus_cell(cell)
+		if many:
+			for it: Dictionary in items:
+				scene.queue_open_groups[ClearWork.work_key(it)] = true
+			scene.refresh()
+		elif not fold.is_empty():
+			for k: String in fold:
+				scene.queue_open_groups.erase(k)
+			scene.refresh())
 	row.add_child(label)
-	var up := Button.new()
-	up.text = "▲"
-	up.tooltip_text = "맨 앞으로"
-	up.disabled = scene.day_done or rank == 1
-	up.pressed.connect(func() -> void:
-		if item.kind == "site":
-			scene.terr.blueprint_first(int(item.b.uid))
-		else:
-			ClearWork.clear_first(scene.terr, String(item.job.key))
-		scene.terr.logistics.wake_builders()
-		scene.refresh())
-	row.add_child(up)
+	for step: int in [-1, 1]:
+		var move := Button.new()
+		move.name = "Up" if step < 0 else "Down"
+		move.text = "▲" if step < 0 else "▼"
+		move.tooltip_text = "한 칸 위로" if step < 0 else "한 칸 아래로"
+		move.disabled = scene.day_done or index + step < 0 or index + step >= rows.size()
+		move.pressed.connect(func() -> void: _queue_move(scene, index, step))
+		row.add_child(move)
 	var x := Button.new()
+	x.name = "Cancel"
 	x.text = "✕"
 	x.tooltip_text = "취소 (현장은 확인 창 · 낸 것 전부 돌려받음, 치울 곳은 바로)"
 	x.disabled = scene.day_done
 	x.pressed.connect(func() -> void:
 		if item.kind == "site":
 			scene.ask_demolish(item.b)
-		else:
-			ClearWork.unmark_clear(scene.terr, item.job.cell)
-			scene.refresh())
+			return
+		for it: Dictionary in items:
+			ClearWork.unmark_clear(scene.terr, it.job.cell)
+		scene.refresh())
 	row.add_child(x)
 	return row
 
@@ -129,42 +185,6 @@ static func _clear_center(scene: TerritoryScene, job: Dictionary) -> Vector2:
 	if String(job.kind) == "ruin":
 		return Vector2(c) + Vector2(0.5, 0.5)
 	return Vector2(c.x - posmod(c.x, 2), c.y - posmod(c.y, 2)) + Vector2.ONE
-
-
-## 이어진 치울 곳 묶음 한 줄 「3. 나무 × 3 ▾」 (▲ · ✕는 묶음 전부)
-static func _queue_group_row(scene: TerritoryScene, rank: int, run: Array[Dictionary]) -> Control:
-	var row := HBoxContainer.new()
-	var first: Dictionary = run[0].job
-	var label := Button.new()
-	label.flat = true
-	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text = "%d. %s × %d ▾ — %s" % [rank, queue_name(scene, run[0]), run.size(), _queue_state(scene, run[0])]
-	label.add_theme_font_size_override("font_size", 13)
-	label.tooltip_text = "누르면 펼침"
-	label.pressed.connect(func() -> void:
-		scene.queue_open_groups[String(first.key)] = true
-		scene.grid_view.focus_cell(_clear_center(scene, first))
-		scene.refresh())
-	row.add_child(label)
-	var up := Button.new()
-	up.text = "▲"
-	up.disabled = scene.day_done or rank == 1
-	up.pressed.connect(func() -> void:
-		for k in range(run.size() - 1, -1, -1):
-			ClearWork.clear_first(scene.terr, String(run[k].job.key))
-		scene.terr.logistics.wake_builders()
-		scene.refresh())
-	row.add_child(up)
-	var x := Button.new()
-	x.text = "✕"
-	x.disabled = scene.day_done
-	x.pressed.connect(func() -> void:
-		for it: Dictionary in run:
-			ClearWork.unmark_clear(scene.terr, it.job.cell)
-		scene.refresh())
-	row.add_child(x)
-	return row
 
 
 ## 공사 줄에서 몇 번째인가 (1부터, 없으면 0): 현장 key = "site:uid", 치울 곳 = 그 key

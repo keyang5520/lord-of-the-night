@@ -202,7 +202,7 @@ func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	run.field_flags[Flags.VARG_ROAD] = true
 	if not run.field_flags.has(Flags.BASE_OPEN + r.varg_base):
 		run.field_flags[Flags.BASE_OPEN + r.varg_base] = true
-		BuildingLevels.offer_portal(run.territory)  # C-320: 거점을 연 다음 날
+		run.sync_portal()  # C-335
 	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (%s)" % run.base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
 
 

@@ -114,13 +114,11 @@ func _finish(held: int) -> RunState:
 	return run
 
 
-## 거점이 새로 열린 새벽: 포탈 설계도 · 안내 글은 실제 출발할 수 있는지에 맞춤 (C-320)
+## 이야기가 거점을 열어 주면 성의 부서진 포탈도 같이 고쳐져 켜짐 (C-335)
 func _test_portal_offer() -> void:
 	var run: RunState = _finish(2)
-	_check(run.territory.blueprints.has("portal"), "선발대를 이기면 포탈 설계도")
-	_check(run.deploy_options().size() == 1 and run.base_start_text("e_t14", "").begins_with("성의 포탈을 고치면"), "포탈이 없으면 성에서만 출발 · 글도 그렇게")
-	run.territory.buildings.append({"id": "portal", "uid": 9901, "level": 1, "days_left": 0, "assigned": "", "cell": Vector2i(1, 1)})
-	_check(run.deploy_options().size() > 1 and run.base_start_text("e_t14", "").begins_with("이제 "), "포탈을 고치면 거점에서 출발")
+	_check(run.territory.gate_whole() and run.territory.gate_lit, "선발대를 이기면 성의 포탈이 켜짐")
+	_check(run.deploy_options().size() == 2 and run.base_start_text("e_t7", "").begins_with("이제 "), "차지한 거점에서 출발 · 글도 그렇게")
 
 
 func _test_results() -> void:
@@ -180,7 +178,7 @@ func _test_varg() -> void:
 	run.field_flags["vanguard"] = "lost"
 	_check(not "".join(_dawn(run, 10, true)).contains("바르그"), "10일 새벽엔 아직")
 	_check("".join(_dawn(run, 11, true)).contains("바르그가 제 성을 비우고") and run.field_flags.has("base_open:e_t14"), "10일 밤이 지나면 14칸 거점이 열림")
-	_check(run.base_start_text("e_t14", "").begins_with("이제 ") and run.territory.blueprints.has("portal"), "바르그가 내려온 길은 포탈 없이도 출발 (C-325) · 글도 그렇게")
+	_check(run.base_start_text("e_t14", "").begins_with("이제 ") and run.territory.gate_lit, "바르그가 내려온 길: 성의 포탈이 켜져 거기서 출발 (C-325 · C-335)")
 	run.night_index = 10
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.strong_lock_reason("e_t17") == "" and night.home_targets().has("e_t14"), "흔적 없이도 바르그에게 · 14칸에서 출발")

@@ -6,7 +6,7 @@ extends RefCounted
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
-const REALM_BUILDINGS: Array[String] = ["quest_board", "tax_office", "fence", "torch_pillar"]
+const REALM_BUILDINGS: Array[String] = ["tax_office", "fence", "torch_pillar"]
 ## 연구 「장사」를 안 해도 그 다음 날 저절로 열리는 건물 (금화를 쓸 곳)
 const SHOP: String = "shop"
 

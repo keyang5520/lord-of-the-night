@@ -787,7 +787,8 @@ func _draw_work_buildings(t: TerritoryLogic, grid: GridView, cs: float, seats: D
 		var id: String = String(b.id)
 		if not (WorkMotion.PILE_RES.has(id) or WorkMotion.BUILDING_FX.has(id) or id == "mill"):
 			continue
-		var tex: Texture2D = PixelArt.td_building(id)
+		var level: int = int(b.get("level", 1))
+		var tex: Texture2D = PixelArt.td_map(id, level)
 		if tex == null:
 			continue
 		var rect: Rect2 = grid.sprite_rect(tex, Vector2(b.pos), Vector2(TerritoryLogic.building_data(id).size))
@@ -800,7 +801,7 @@ func _draw_work_buildings(t: TerritoryLogic, grid: GridView, cs: float, seats: D
 				break
 		var count: int = (seats.get(int(b.uid), []) as Array).size()
 		WorkMotion.draw_pile(self, t, id, grid.cell_to_screen(WorkMotion.pile_spot(t, int(b.uid), count)), cs / 16.0)
-		WorkMotion.draw_building(self, id, rect, grid.art_scale(), _work_time, working)
+		WorkMotion.draw_building(self, id, level, rect, grid.art_scale(), _work_time, working)
 
 ## 몸 움직임 (발 자리에 더함): 내리칠 때 앞으로 숙임 · 뒤지기·버섯은 쪼그려 들썩 · 과일은 발돋움
 func _work_dip(act: Dictionary, salt: int, cs: float, foot: Vector2) -> Vector2:
@@ -903,18 +904,20 @@ func _work_hands(act: Dictionary, salt: int, foot: Vector2, hand: Vector2, side:
 
 const OVERSEER_MARK_Y: float = 1.95  # 쉬는 관리인 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
 
-## 근무가 끝난 뒤 쉬는 관리인 (C-052 · 낮에는 돌아다님 C-290): 동료 숙소 앞 (없으면 영주 집 앞)에 나란히, 머리 위 💤
+## 근무가 끝난 뒤 쉬는 관리인 (C-052 · 낮에는 돌아다님 C-290): 각자 잠자리 건물 앞 (없으면 영주 집 앞, C-328)에 나란히, 머리 위 💤
 func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-	var lodges: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest" and int(b.days_left) == 0)
-	var house: Rect2 = Rect2(t.map.castle_rect()) if lodges.is_empty() else Rect2(Vector2(lodges[0].pos), Vector2(TerritoryLogic.building_data("barracks_rest").size))
-	var front := Vector2(house.get_center().x, house.end.y)  # 건물 앞 가운데 (logistics.door()는 옆 칸을 줄 때가 있어 안 씀)
-	var i: int = 0
+	var sleeps: Dictionary = Foremen.sleep_places(t)
+	var counts: Dictionary = {}  # 건물 uid (영주 집 0) → 그 앞에 선 사람 수
 	for unit_id: String in t.companions:
 		if not Foremen.assigned_building(t, unit_id).is_empty() or t.logistics.agents.has("c:" + unit_id):  # 낮에는 돌아다님 (C-290)
 			continue
+		var bed: Dictionary = (sleeps.get(unit_id, {}) as Dictionary).get("building", {})
+		var house: Rect2 = Rect2(t.map.castle_rect()) if bed.is_empty() else Rect2(Vector2(bed.pos), Vector2(TerritoryLogic.building_data(String(bed.id)).size))
+		var front := Vector2(house.get_center().x, house.end.y)  # 건물 앞 가운데 (logistics.door()는 옆 칸을 줄 때가 있어 안 씀)
+		var i: int = int(counts.get(int(bed.get("uid", 0)), 0))
+		counts[int(bed.get("uid", 0))] = i + 1
 		# 건물 앞에 넷씩 나란히, 문 앞은 비움 (C-274: 몸 폭 18도트 = 1.1칸이라 1.5칸 넘게 벌림)
 		var at: Vector2 = front + Vector2(0, 0.9) + Vector2([-1.5, 1.5, -3.0, 3.0][i % 4] + 0.4 * (i / 4 % 2), 1.6 * (i / 4))
-		i += 1
 		var pos: Vector2 = grid.cell_to_screen(at)
 		if "c:" + unit_id == _selected_key:
 			_pick_ring(pos, cs)

@@ -271,18 +271,7 @@ static func _resident_mood_tab(scene: TerritoryScene, p: Dictionary, mood: int) 
 	var att: String = book.attitude(p, mood)
 	scene.side_label("태도 %s %s — %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 13)
 	scene.side_label("병원 사혈 %d번 · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
-	var exp_parts: PackedStringArray = []  # 등급 · 일 경험 (C-054)
-	for skill: String in p.get("exp", {}):
-		exp_parts.append("%s %d" % [book.table.skills.get(skill, skill), int(p.exp[skill])])
-	scene.side_label("%s%s%s" % [book.grade_text(p), " · " + String(p.title) if String(p.get("title", "")) != "" else "", " · 경험 " + " · ".join(exp_parts) if not exp_parts.is_empty() else ""], 13)
-	for trait_id: String in p.get("trait_offer", []):  # ★3 특성 고르기 (C-054)
-		var pick := Button.new()
-		pick.name = "Trait_" + trait_id
-		pick.text = "★3 특성: %s — %s" % [book.table.trait_name(trait_id), book.table.trait_desc(trait_id)]
-		pick.pressed.connect(func() -> void:
-			book.choose_trait(p, trait_id)
-			scene.refresh())
-		scene.side_box.add_child(pick)
+	scene.side_label("%s%s" % [book.grade_text(p), " · " + String(p.title) if String(p.get("title", "")) != "" else ""], 13)  # 등급 (★은 처음 받은 그대로, C-330)
 
 
 ## 「사람」 탭: 관계 (가족 · 친구 · 앙숙, 누르면 그 사람) · 일지

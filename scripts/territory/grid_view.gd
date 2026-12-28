@@ -44,7 +44,6 @@ const PAN_SPEED: float = 700.0
 const OUTSIDE: int = 24
 ## 가려진 칸을 가리킬 때 앞 그림의 투명도
 const SEE_THROUGH: float = 0.35
-const HOME_TINTS: Array[Color] = [Color.WHITE, Color(1.0, 0.8, 0.62), Color(0.74, 0.8, 0.95)]  # 집 1 · 2 · 3단계 벽 색 (C-188)
 var scene: TerritoryScene
 var zoom_px: float = 32.0
 var origin: Vector2 = Vector2.ZERO
@@ -258,9 +257,11 @@ func _gui_input(event: InputEvent) -> void:
 				pan(motion.relative)
 		var cell: Vector2i = screen_to_cell(motion.position)
 		var pick: Vector2i = demolish_pick(motion.position) if scene.tool_mode == TerritoryScene.Mode.DEMOLISH else Vector2i(-1, -1)
-		if cell != scene.hover_cell or pick != pick_hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음 (가리키는 나무가 바뀌면 다시)
+		var on_board: bool = scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(motion.position)
+		if cell != scene.hover_cell or pick != pick_hover or on_board != board_hover:  # 같은 칸 안에서 움직이면 다시 그릴 필요 없음 (가리키는 나무가 바뀌면 다시)
 			scene.hover_cell = cell
 			pick_hover = pick
+			board_hover = on_board
 			if scene.tool_mode == TerritoryScene.Mode.MOVE:
 				scene.prompt.text = scene.move_prompt(cell)
 			tool_look()
@@ -324,6 +325,10 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		# 그다음 커서 아래 바닥 칸: 건물·폐허·성·포탈 칸이면 앞 그림이 덮고 있어도 그 칸 (C-008 2장)
+		if scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(click.position):  # 그림 속 의뢰 게시판 → 영주 집 [의뢰] 탭 (C-336)
+			scene.select_castle_quests()
+			accept_event()
+			return
 		if scene.tool_mode == TerritoryScene.Mode.SELECT and is_bare(cell):
 			# 빈 땅 위의 솟은 그림(지붕·벽, 투명한 곳 빼고)을 누르면 그 건물
 			var hit: Vector2i = sprite_cell(click.position)
@@ -414,6 +419,8 @@ func tool_look() -> void:
 		TerritoryScene.Mode.DEMOLISH:
 			var aim: Vector2i = pick_hover if pick_hover.x >= 0 else at
 			shape = ToolCursor.PICK if scene.box_from.x >= 0 or t.ground(aim) in ["F", "R"] or not t.building_at(aim).is_empty() or not ClearWork.ruin_at(t, aim).is_empty() or ClearWork.road_kind(t, aim) != "" else ToolCursor.NO
+	if board_hover and scene.tool_mode == TerritoryScene.Mode.SELECT:  # 영주 집의 의뢰 게시판 (C-336)
+		shape = Control.CURSOR_POINTING_HAND
 	mouse_default_cursor_shape = shape
 
 ## 철거로 끄는 동안 (C-308): 붉은 점선 네모 + 고른 수. 시작 칸이 이미 치울 곳이면 취소라 회색
@@ -581,9 +588,29 @@ func _draw_reveal(t: TerritoryLogic, fx: Dictionary, view: Rect2i) -> void:
 			ring.append(center + Vector2(cos(TAU * i / 64.0) * WAVE_WIDE, sin(TAU * i / 64.0)) * r)
 		draw_polyline(ring, Color(1.0, 0.88, 0.6, 0.8 * (1.0 - float(fx.t))), maxf(zoom_px * 0.25, 2.0), true)
 
+## 건물 그림: 성의 포탈은 1레벨이면 부서짐 · 꺼짐 · 켜짐 (C-335), 다 지은 건물은 레벨마다 (C-329)
+static func _building_tex(t: TerritoryLogic, b: Dictionary) -> Texture2D:
+	var level: int = int(b.get("level", 1))
+	if b.id == "portal" and t.old_gate and level == 1:
+		return PixelArt.td_building(PortalSide.gate_art(t, b))
+	return PixelArt.td_map(b.id, level) if b.days_left == 0 else PixelArt.td_level(b.id, level)
+
 ## 영주 집 그림: 1단계 큰 집 (manor) · 2단계 작은 돌성 (castle) · 3단계 밤의 성 (castle_3, C-308)
 static func lord_house_art(t: TerritoryLogic, stage: int = 0) -> String:
-	return HouseBuildFx.art(stage if stage > 0 else t.stage)
+	return HouseBuildFx.art(stage if stage > 0 else t.stage, t.quest_board.is_up())  # 게시판이 붙었으면 「_board」 (C-336)
+
+## 영주 집 그림 속 의뢰 게시판의 화면 네모 (C-336, 없으면 빈 네모): 그림 도트 자리 × 지도 배율. 3단계 그림은 바닥보다 넓어 칸으로 재면 안 맞음
+func board_rect(t: TerritoryLogic) -> Rect2:
+	var art: String = lord_house_art(t)
+	var tex: Texture2D = PixelArt.td_building(art)
+	if tex == null or not HouseBuildFx.BOARD_BOX.has(art):
+		return Rect2()
+	var castle: Rect2i = t.map.castle_rect()
+	var box: Rect2 = HouseBuildFx.BOARD_BOX[art]
+	return Rect2(sprite_rect(tex, Vector2(castle.position), Vector2(castle.size)).position + box.position * art_scale(), box.size * art_scale())
+
+## 마우스가 그 게시판 위에 있나 (고르기 도구일 때만)
+var board_hover: bool = false
 
 ## 그림을 바닥(칸 pos, cells칸)의 왼쪽 아래에 맞춘 화면 사각형 (그림 아래 끝 = 바닥 아래 끝, 위로 솟음)
 func sprite_rect(tex: Texture2D, pos: Vector2, cells: Vector2) -> Rect2:
@@ -745,7 +772,7 @@ func _gather_items(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, far: boo
 	for b in t.buildings:
 		var bsize: Vector2i = TerritoryLogic.building_data(b.id).size
 		items.append({"key": MapGrid.sort_key(b.pos.y + bsize.y, b.pos.x), "kind": "building", "b": b, "pos": Vector2(b.pos), "size": Vector2(bsize),
-			"cell": b.pos, "tex": PixelArt.td_building("mill_body") if b.id == "mill" and b.days_left == 0 and PixelArt.td_building("mill_body") != null else PixelArt.td_level(b.id, int(b.get("level", 1))), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
+			"cell": b.pos, "tex": _building_tex(t, b), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
 	items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.key < c.key)
 
 
@@ -773,7 +800,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 				var data: BuildingData = TerritoryLogic.building_data(b.id)
 				if not moving.is_empty() and b.uid == moving.uid:
 					alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
-				var tint: Color = HOME_TINTS[clampi(int(b.get("level", 1)), 1, 3) - 1] if t.rules.home_tiers.has(String(b.id)) and not PixelArt.has_level_art(String(b.id), int(b.get("level", 1))) else Color.WHITE  # 집 단계 (C-188): 단계 그림이 없을 때만 벽 색 (C-251)
+				var tint := Color.WHITE
 				tint.a = (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha
 				_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
 				if b.days_left == 0 and not scene.dark_homes.has(int(b.uid)):
@@ -838,6 +865,10 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 					continue
 				_draw_item(it, Color(1, 1, 1, alpha))
 				NightLights.draw(self, it.tex, it.rect, alpha)  # 밤 창 불빛
+				if board_hover and scene.tool_mode == TerritoryScene.Mode.SELECT:  # 눌리는 표시 (C-336): 게시판 테두리 + 이름표
+					var board: Rect2 = board_rect(t)
+					draw_rect(board, Color(1.0, 0.85, 0.3, 0.9), false, 2.0)
+					tags.append([board.position + Vector2(1, -15), "의뢰 게시판", Color(1.0, 0.88, 0.6)])
 				if it.tex != null:
 					VillageMood.gift(self, RulePath.of(t), it.rect, (it.rect as Rect2).size.x / (it.tex as Texture2D).get_width(), alpha)
 				if t.research.current != "":  # 지하 연구 중 (C-154): 영주 집 위 작은 진행 막대

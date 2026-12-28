@@ -201,6 +201,7 @@ func start() -> void:
 		territory.day = 1
 		territory.slept_day = territory.day  # 새 런의 1일 새벽에는 지난밤이 없음 (밤 근무 · 수면 정산을 건너뜀)
 		territory.first_days = true  # 처음 3일 잠금 (C-020)
+		sync_portal()
 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
 		wire_board()
 		prologue = true
@@ -2142,10 +2143,7 @@ func deploy_options() -> Array[Dictionary]:
 	var night := NightMapLogic.new(load(FRONTIER_MAP), null, next_night_day())  # 포위로 닫힌 포탈은 그 밤 기준 (C-119)
 	night.flags = field_flags
 	var list: Array[Dictionary] = [{"id": "castle", "name": "성"}]
-	var road_only: bool = portal_level() < 1  # 새 이야기 (C-320): 성의 포탈을 고쳐야 열린 거점에서 출발
 	for at in night.home_targets():
-		if road_only and not (field_flags.has(Flags.VARG_ROAD) and at == BaronRules.kept().varg_base):  # 바르그가 내려온 길 (C-325): 포탈이 없어도 방앗간 마을에서 출발 (성에서 걸으면 밤이 모자람)
-			continue
 		if at != "castle":
 			var s: Dictionary = night.map.site(at)
 			var realm: String = String(s.get("realm", ""))
@@ -2155,6 +2153,19 @@ func deploy_options() -> Array[Dictionary]:
 
 func set_deploy(site_id: String) -> void:
 	deploy_site = site_id if deploy_options().any(func(o: Dictionary) -> bool: return o.id == site_id) else "castle"
+
+
+## 성의 포탈 (C-335): 처음부터 영지에 부서진 채 서 있고, 고친 뒤 밤에 첫 거점을 이으면 켜짐.
+## 켜졌는지는 따로 저장하지 않고 열린 거점 깃발에서 읽음. 포탈이 없는 옛 저장엔 여기서 세움
+func sync_portal() -> void:
+	if territory == null:
+		return
+	if not territory.old_gate:  # 이 규칙 전 저장: 점령한 마을은 이미 이어져 있던 것으로
+		var probe := NightMapLogic.new(load(FRONTIER_MAP), null, 1)
+		for key: String in field_flags.keys():
+			if key.begins_with(Flags.OCCUPIED):
+				field_flags[Flags.BASE_OPEN + probe.village_site(key.get_slice(":", 1))] = true
+	territory.set_old_gate(field_flags.keys().any(func(k: String) -> bool: return k.begins_with(Flags.BASE_OPEN)))
 
 
 ## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 불안정한 포탈 · 2 포탈 · 3 밤의 관문 (C-191)
@@ -2266,10 +2277,9 @@ func trap_dawn(cleared: bool, notes: Array[String]) -> void:
 		notes.append("미라벨: 「손님이 오기도 전에 선물부터 보냈네.」")  # C-260
 
 
-## 거점이 열렸을 때 한 줄: 새 이야기는 성의 포탈 건물이 있어야 거점에서 출발 (C-320). 포탈 없이도 되는 곳 (C-325 방앗간 마을)은 deploy_options를 따름
+## 이야기가 거점을 열어 줬을 때 한 줄. 성의 포탈은 sync_portal이 같이 고쳐 둠 (C-335)
 func base_start_text(at: String, fallback: String) -> String:
-	var base_name: String = String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", fallback))
-	return ("성의 포탈을 고치면 %s에서 밤을 시작할 수 있습니다." if portal_level() < 1 and not deploy_options().any(func(o: Dictionary) -> bool: return o.id == at) else "이제 %s에서 밤을 시작할 수 있습니다.") % base_name
+	return "이제 %s에서 밤을 시작할 수 있습니다." % String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", fallback))
 
 
 ## 의심 70 · 90 경고 (C-119): 100이면 다음 날 밤 교단의 진격 — 사실상 끝
@@ -2335,6 +2345,8 @@ func make_night_map() -> NightMapLogic:
 	night.party_level = party_level()
 	night.party_power = party_power()
 	night.party_weakest = party_weakest()
+	if territory != null and territory.gate_whole():  # 성의 포탈이 멀쩡함 (C-335): 이 밤 마을과 이을 수 있음
+		field_flags[Flags.GATE_FIXED] = true
 	night.flags = field_flags.duplicate()
 	var start_site: String = portal_pick if portal_pick != "" else deploy_site  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
 	if night.home_targets().has(start_site):
@@ -2345,9 +2357,6 @@ func make_night_map() -> NightMapLogic:
 	night.blood_pool = territory.blood if territory != null else blood
 	if territory != null:  # 숨은 자리 여는 값 (C-176): 마석 등불 · 강철
 		night.stock_have = {"mana_lantern": int(territory.items.get("mana_lantern", 0)), "steel": territory.amount_of("steel")}
-	if territory != null and territory.castle.dwarf_returned > 0:  # 드워프 포로 돌려보내기 −20씩 (C-053 ⑥)
-		dwarf_favor = mini(dwarf_favor + territory.castle.dwarf_returned * night.rules.favor_prisoner, 100)
-		territory.castle.dwarf_returned = 0
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
 	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서 줄기 1~5칸 한 줄 (C-146), 분노 · ⚑ 멈춤
 	night.bram_id = opening.bram_id()
@@ -2380,6 +2389,7 @@ func make_night_map() -> NightMapLogic:
 	night.story_pins = stories.night_pins()  # 사연 자리 (C-203 4-3): 낮 준비를 끝냈고 그 동료가 파티에 있을 때
 	var points: Dictionary = rescue_log.recruit_points()
 	night.recruit_points = points
+	night.reserved = reserved_sites()
 	night.pins_maker.place_pins()
 	night.pins_maker.place_oath_rescues(rescue_log.rescue_pin_info(rescue_log.open_rescues(night.day)))
 	night.pins_maker.place_prep()
@@ -2387,6 +2397,20 @@ func make_night_map() -> NightMapLogic:
 	night.pins_maker.clear_east_road()
 	night.pins_maker.place_lanes()
 	return night
+
+
+## 한 번뿐인 이야기 전투가 기다리는 칸 (C-332): 끝날 때까지 다른 핀 · 작은 일을 안 놓음. 구출 자리 · 영입 쪽지 자리 (마을 의뢰 · 현상수배는 밤 지도가 앎)
+func reserved_sites() -> Array[String]:
+	var out: Array[String] = []
+	for named: String in RescueLog.RESCUES:
+		var data: RescueData = RescueData.of(named)
+		if data != null and data.night_day > 0 and not has_named(named) and not rescue_log.oath_done.has(named):
+			out.append(data.night_site)
+	if not field_flags.has(Flags.PREP10 + "powder"):  # 10일 화약 수레 (메인)
+		out.append(String((BaronRules.kept().preps.powder as Dictionary).site))
+	for at: String in rescue_log.rescue_pins(current_day()):
+		out.append(at)
+	return out
 
 
 ## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 길목에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
@@ -2462,7 +2486,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	for flag: String in night.flags:
 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
 	if territory != null and night.map.sites_by_role("base").any(func(at: String) -> bool: return night.base_open(at)):
-		BuildingLevels.offer_portal(territory)  # C-320
+		sync_portal()  # C-335
 	count_strong_kills()
 	captives.append_array(night.captives)
 	spoils.night_wins = night.wins
@@ -2851,6 +2875,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	LostPowers.fill(run)
 	run.spoils.fit_slots()  # 칸이 줄어든 저장: 넘친 칙령은 서랍으로
 	run.quests.migrate_main()  # 새 메인 퀘스트 표 전의 저장 (C-321)
+	run.sync_portal()  # 성의 포탈 (C-335): 켜짐 · 포탈이 없던 옛 저장
 	return run
 
 

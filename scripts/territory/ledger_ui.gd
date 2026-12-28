@@ -261,7 +261,7 @@ func _money(box: Container, y: Dictionary, d: Dictionary, extra: int) -> void:
 	_row(box, "RowSale", "상점에 판 돈 (장날 포함)", int(y.sale), detail(y, "sale"))
 	if int(y.contract) > 0:  # 납품 계약 (C-187)
 		_row(box, "RowContract", "상인 계약", int(y.contract), detail(y, "contract"))
-	_row(box, "RowOther", "의뢰 · 몸값 · 밤 전리품", int(y.other), detail(y, "other"))
+	_row(box, "RowOther", "의뢰 · 밤 전리품", int(y.other), detail(y, "other"))
 	_row(box, "RowSpentAll", "건설 · 연구 · 산 것 · 헌금 · 공고", -int(y.spent), detail(y, "spent"))
 	box.add_child(HSeparator.new())
 	_label(box, "오늘 나갈 돈", 17, CozyTheme.INK2)

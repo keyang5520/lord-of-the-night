@@ -557,6 +557,8 @@ func home_mood_of(b: Dictionary) -> Array:
 
 ## 건물 이름 (레벨 반영: 움막 → 판자집 → 석조 주택 · 창고 → 중형 창고 → 대형 창고, C-190). level을 안 주면 지금 레벨
 func home_name(b: Dictionary, level: int = 0) -> String:
+	if String(b.get("id", "")) == "portal" and level == 0 and not gate_lit:
+		return "부서진 포탈" if bool(b.get("broken", false)) else "꺼진 포탈"
 	var names: Array = rules.level_names.get(String(b.get("id", "")), [])
 	if not names.is_empty():
 		return String(names[clampi(level if level > 0 else int(b.get("level", 1)), 1, names.size()) - 1])
@@ -610,17 +612,11 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 그 장인에게 배운 장인 (heir)이면 0.5, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인 (밤에서 데려온)이 앉아 있으면 1, 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
-	if not book.master_of(b).is_empty():
-		return 1.0
-	for q in book.seated(int(b.uid)):
-		var kind: String = String(q.get("heir", ""))
-		if kind != "" and String(rules.artisans.get(kind, ["", ""])[1]) == String(b.id):
-			return 0.5  # 1이 되면 진짜 장인만 여는 것 (드워프강)이 열림
-	return 0.0
+	return 1.0 if not book.master_of(b).is_empty() else 0.0
 
 
 ## 그 종류 건물 중 가장 큰 명품 값
@@ -802,6 +798,62 @@ func over_capacity(cost: Dictionary) -> Array:
 			if cap >= 0 and int(cost[key]) > cap:
 				out.append([key, int(cost[key]), cap])
 	return out
+
+
+## 성의 포탈 (C-335): 지을 수 없고 처음부터 서 있는 포탈. 부서진 채 시작해 (건물의 broken) 고치면 꺼진 포탈. gate_lit = 밤에 거점과 이어져 켜졌나 (RunState.sync_portal이 넣음)
+var old_gate: bool = false
+var gate_lit: bool = true
+
+
+## 포탈을 세우고 (없을 때만) 켜짐을 맞춤. 정한 자리가 막혔으면 가까운 빈 자리
+func set_old_gate(lit: bool) -> void:
+	old_gate = true
+	gate_lit = lit
+	var b: Dictionary = gate_building()
+	if not b.is_empty():
+		if lit and (bool(b.get("broken", false)) or int(b.days_left) > 0):  # 이야기가 거점을 먼저 연 경우 (C-325): 다 고친 것으로
+			b.erase("broken")
+			b.erase("need")
+			b.days_left = 0
+			logistics.dirty = true
+		return
+	var home: Rect2i = map.castle_rect()
+	if home.size == Vector2i.ZERO:
+		return
+	var pos: Vector2i = _free_spot(home.position + rules.old_gate_at, building_data("portal").size)
+	if pos.x < 0:
+		return
+	buildings.append({"uid": next_uid, "id": "portal", "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true})
+	if not lit:
+		buildings[-1]["broken"] = true
+	next_uid += 1
+	logistics.dirty = true
+
+
+func gate_building() -> Dictionary:
+	for b in buildings:
+		if b.id == "portal":
+			return b
+	return {}
+
+
+## 성의 포탈이 멀쩡한가 (고치는 중이면 아직): 그래야 밤에 마을과 이을 수 있음
+func gate_whole() -> bool:
+	var b: Dictionary = gate_building()
+	return b.is_empty() or (not bool(b.get("broken", false)) and int(b.days_left) == 0)  # 세울 땅이 없던 옛 저장은 막지 않음
+
+
+## 부서진 포탈 고치기 (C-335): 보통 공사처럼 줄을 서고 건축공이 고침. 재료가 모자라면 예비 현장
+func repair_gate() -> bool:
+	var b: Dictionary = gate_building()
+	if b.is_empty() or not bool(b.get("broken", false)) or gate.opening:
+		return false
+	b.erase("broken")
+	b.days_left = 1
+	b.build_min = float(rules.gate_repair_minutes) * edict_build_mult()
+	open_site(b, rules.gate_repair_cost)
+	return true
 
 
 ## 현장 창 「먼저 ▲」: 이 예비 현장을 맨 앞으로
@@ -1202,7 +1254,7 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 
 func demolish(uid: int) -> bool:
 	var b: Dictionary = by_uid(uid)
-	if b.is_empty():
+	if b.is_empty() or (old_gate and b.id == "portal"):  # 성의 포탈은 다시 지을 수 없어 철거도 안 됨 (C-335)
 		return false
 	var back: Dictionary = demolish_refund(b)
 	if b.id == "gallows" and fear_applied.has(uid):
@@ -1536,9 +1588,7 @@ func advance_day() -> Array[String]:
 	if not book.self_found.is_empty():  # 자발적 일손 · 공사 거들기 (C-160)
 		report.append("스스로 일을 찾은 영지민 %d명" % book.self_found.size())
 		book.self_found.clear()
-	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련공 · 달인 · 배운 장인
-	book.daily_growth(report)
-	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (배운 장인 절반)
+	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3
 		secret.add(-roundi(rules.nun_suspicion * masterwork_of("hospital")), "수녀")
 	if count_built("donor_fountain") > 0:  # 피의 분수 (설계도, C-307): 새벽마다 피
 		var fountain: int = mini(rules.fountain_blood, maxi(blood_cap() - blood, 0))
@@ -1570,8 +1620,8 @@ func advance_day() -> Array[String]:
 ## 동료 피로 (C-052)와 감독 특성 기분 (C-099)
 func _rest_companions(report: Array[String]) -> void:
 	# 6. 피로
-	# 동료 (C-052): 감독 하루 +15 · 쉬면 숙소 −60 (침대가 모자라면 영주 집 바닥 −30)
-	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
+	# 관리인 (C-052 · C-328): 감독 하루 +15 · 쉬면 숙소 침대 −60, 침대가 없어 다른 건물에서 자면 −30
+	var sleeps: Dictionary = Foremen.sleep_places(self)  # 도는 중에 감독이 풀려도 안 바뀌게 먼저 한 번
 	for unit_id: String in companions:
 		var info: Dictionary = companions[unit_id]
 		var change: int = roundi(rules.fatigue_work * _sup_fatigue_mult(unit_id))
@@ -1585,8 +1635,7 @@ func _rest_companions(report: Array[String]) -> void:
 		if Foremen.sup_traits(self, unit_id).has("greedy"):  # 욕심쟁이: 하루 금화 −5
 			gold = maxi(gold - rules.sup_greedy_gold, 0)
 		if at.is_empty():
-			change = rules.fatigue_lodging if lodging_left > 0 else rules.fatigue_floor
-			lodging_left -= 1
+			change = rules.fatigue_lodging if bool((sleeps.get(unit_id, {}) as Dictionary).get("bed", false)) else rules.fatigue_floor
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
 		if info.fatigue >= rules.fatigue_no_work and not Foremen.assigned_building(self, unit_id).is_empty():  # 쓰러지기 직전: 감독 못 함 → 숙소로 (C-052)
 			Foremen.unassign(self, unit_id)
@@ -2014,7 +2063,10 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 저울 −10 (C-157)
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
-	report.append("%s: %s" % [label, building_data(b.id).display_name])
+	if b.id == "portal" and old_gate:  # 부서진 포탈을 다 고침 (C-335)
+		report.append("성의 포탈을 다 고쳤습니다. 세바스: 이제 맞은편만 있으면 됩니다. 밤에 마을의 포탈을 누르십시오.")
+	else:
+		report.append("%s: %s" % [label, building_data(b.id).display_name])
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "tax_office":  # 첫 징세소 (C-317): 다음 06:00부터 품삯. 밤 공사 때 day는 이미 다음 날
 		wages.open_wages(day if _night_working or not day_started else day + 1)

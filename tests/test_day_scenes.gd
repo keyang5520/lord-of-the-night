@@ -102,9 +102,7 @@ func _bet() -> void:
 	_check(float(d.bet.sb) > 0.5, "일한 만큼 점수가 쌓임")
 	t.work_until(605)
 	_check(bool(d.bet.done) and int(d.bet.won) == a and p.friends.has(int(d.bet.b)), "16:00에 끝나고 둘은 친구")
-	if star < 3:
-		t.book.daily_growth([] as Array[String])
-		_check(int(p.skills.get(skill, 0)) == star + 1, "이긴 사람의 솜씨 ★%d에서 ★%d" % [star, int(p.skills.get(skill, 0))])
+	_check(int(p.skills.get(skill, 0)) == (star if p.skills.has(skill) else 0) and p.memories.any(func(m: Dictionary) -> bool: return String(m.key) == "bet_won" and int(m.value) == t.rules.bet_mood * 2 and int(m.days) == 3), "이긴 사람: ★은 그대로 (★%d) · 기분 「영주님이 나를 믿어 주셨다」 (C-330)" % star)
 
 
 func _reload(t: TerritoryLogic) -> TerritoryLogic:

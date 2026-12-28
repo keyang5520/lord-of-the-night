@@ -152,7 +152,11 @@ func _head() -> Control:
 	band.add_child(head)
 	var pic := TextureRect.new()
 	pic.custom_minimum_size = Vector2(30, 30)
-	pic.texture = PixelArt.td_building("storehouse")
+	var level: int = 1  # 가장 높은 창고의 지금 모습 (C-329)
+	for b: Dictionary in _t.buildings:
+		if String(b.id) == "storehouse" and int(b.days_left) == 0:
+			level = maxi(level, int(b.get("level", 1)))
+	pic.texture = PixelArt.td_level("storehouse", level)
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

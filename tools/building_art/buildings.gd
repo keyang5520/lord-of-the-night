@@ -41,6 +41,8 @@ const KEEP_SMALL: Array[String] = ["fence", "streetlamp", "torch_pillar", "flowe
 var cur_id: String = ""
 ## 방앗간 날개를 그리나 (false = 지도용 몸 mill_body, C-179)
 var mill_sails: bool = true
+## 영주 집 앞에 의뢰 게시판을 그리나 (*_board 그림)
+var quest_board_on: bool = false
 
 
 func mk(w: int, h: int):
@@ -1351,6 +1353,41 @@ func _pot(p, x: int, yb: int) -> void:
 
 
 # ── 영주 집 (1단계, 48×70): 자주 기와 + 앞박공 둥근 창 + 박쥐 바람개비 + 붉은 커튼 ──
+# ── 영주 집에 붙은 의뢰 게시판: 옛 게시판과 같은 지붕 · 쪽지 + 등불 ──
+func _notice(p, x: int, y: int, w: int, h: int, foot: int, roof: Array, notes: Array, post: Array = P.WOOD) -> void:
+	p.rect(x - 1, y - 1, w + 2, h + 2, P.OUT)
+	for q in [x, x + w - 2]:
+		p.rect(q - 1, y + h, 4, foot - y - h + 1, P.OUT)
+		p.rect(q, y + h, 2, foot - y - h, post[1]); p.vline(q + 1, y + h, foot - y - h, post[2])
+	p.rect(x, y, w, h, P.WOOD[0]); p.rect(x + 1, y + 1, w - 2, h - 1, P.WOOD[1])
+	p.hline(x + 1, y + h - 1, w - 2, P.WOOD[2])
+	p.hline(x + 1, y + h / 2, w - 2, P.WOOD[2])
+	p.rect(x - 1, y - 5, w + 2, 5, P.OUT)
+	p.roof_side(x, y - 5, w, 5, roof, false)
+	for n in notes:
+		p.rect(x + n[0], y + n[1], 3, 4, n[2]); p.hline(x + n[0], y + n[1] + 3, 3, P.PLASTER[2])
+		p.px(x + n[0] + 1, y + n[1], P.RED[1]); p.px(x + n[0] + 1, y + n[1] + 2, P.DSTONE[1])
+
+
+func b_manor_board():
+	return _with_board(b_manor)
+
+
+func b_castle_board():
+	return _with_board(b_castle)
+
+
+func b_castle_3_board():
+	return _with_board(b_castle_3)
+
+
+func _with_board(draw: Callable):
+	quest_board_on = true
+	var p = draw.call()
+	quest_board_on = false
+	return p
+
+
 func b_manor():
 	var p = mk(48, 70)
 	p.chimney(36, 9, 9, P.STONE, true)
@@ -1371,7 +1408,11 @@ func b_manor():
 	p.rect(18, 65, 12, 2, P.STONE[0]); p.rect(18, 67, 12, 1, P.STONE[2])
 	p.rect(16, 68, 16, 1, P.STONE[0]); p.rect(16, 69, 16, 1, P.STONE[2])
 	p.rect(21, 65, 6, 2, Color("b04f4f"))
-	_pot(p, 10, 69); _pot(p, 35, 69)
+	_pot(p, 10, 69)
+	if not quest_board_on:
+		_pot(p, 35, 69)
+		return p
+	_notice(p, 33, 57, 12, 9, 69, P.RED, [[1, 1, P.WHITE], [5, 0, P.PLASTER[0]], [8, 2, P.GOLD], [2, 5, P.PLASTER[0]], [6, 5, P.WHITE]])
 	return p
 
 
@@ -1410,7 +1451,11 @@ func b_castle():
 	p.rect(24, 79, 16, 3, P.STONE[0]); p.hline(24, 81, 16, P.STONE[2])
 	p.rect(22, 82, 20, 3, P.STONE[0]); p.hline(22, 84, 20, P.STONE[2])
 	p.rect(28, 79, 8, 6, Color("b04f4f")); p.hline(28, 79, 8, Color("cf6a62"))
-	_pot(p, 17, 84); _pot(p, 44, 84)
+	_pot(p, 17, 84)
+	if not quest_board_on:
+		_pot(p, 44, 84)
+		return p
+	_notice(p, 43, 68, 15, 10, 84, P.RED, [[1, 1, P.WHITE], [5, 0, P.PLASTER[0]], [8, 1, P.WHITE], [11, 2, P.GOLD], [2, 6, P.PLASTER[0]], [6, 5, P.WHITE], [10, 6, P.PLASTER[0]]])
 	return p
 
 
@@ -1466,7 +1511,12 @@ func b_castle_3():
 	for k in 3:
 		p.rect(26 - k * 3, 112 + k * 3, 20 + k * 6, 3, st[0]); p.hline(26 - k * 3, 114 + k * 3, 20 + k * 6, st[2])
 	p.rect(32, 112, 8, 9, P.RED[1]); p.vline(32, 112, 9, P.RED[0]); p.hline(32, 114, 8, P.RED[2]); p.hline(32, 117, 8, P.RED[2]); p.hline(32, 120, 8, P.RED[2])
-	_pot(p, 12, 119); _pot(p, 55, 119)
+	_pot(p, 12, 119)
+	if not quest_board_on:
+		_pot(p, 55, 119)
+		return p
+	_notice(p, 54, 105, 16, 10, 120, rf, [[1, 1, P.WHITE], [5, 0, P.PLASTER[0]], [9, 1, P.WHITE], [12, 1, P.GOLD], [1, 6, P.PLASTER[0]], [5, 5, P.GOLD], [9, 6, P.WHITE], [12, 6, P.PLASTER[0]]], st)
+	p.lantern(50, 105)
 	return p
 
 

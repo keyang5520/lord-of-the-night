@@ -213,6 +213,7 @@ func _won_beast(at: String) -> void:
 func _won_village(pin: Dictionary, at: String) -> void:
 	var night: NightMapLogic = _n()
 	if bool(pin.get("abduct_force", false)):
+		night.flags[Flags.RAIDED + night.village_id(at)] = true  # 습격도 한 번 (C-332)
 		if night.village_dwarf(at):
 			night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_force})
 			night.message.emit("드워프 %d명을 끌고 간다." % night.rules.abduct_force)
@@ -244,7 +245,7 @@ func _extras(pin: Dictionary, at: String) -> void:
 	match String(pin.kind):
 		"base":  # 거점 마을 일 · 짧은 전투 (C-117)
 			if bool(pin.get("base_fight", false)):
-				night.open_base(at)
+				night.deed_base(at)
 		"abduct":
 			if bool(pin.get("occupy", false)):
 				_occupy(at)
@@ -266,7 +267,7 @@ func _occupy(at: String) -> void:
 	night.flags[Flags.OCCUPIED + night.village_id(at)] = true
 	night.home_cache.clear()
 	night.flags.erase(Flags.HOSTILE + night.village_id(at))
-	night.message.emit("%s 점령! 이제 내 마을이다. 매일 새벽 공물이 오고, 포탈로 여기서 출전할 수 있다." % String(night.map.site(at).name))
+	night.message.emit("%s 점령! 이제 내 마을이다. 매일 새벽 공물이 오고, %s." % [String(night.map.site(at).name), "마을 안의 포탈을 누르면 여기서 출전할 수 있다" if night.can_link(at) else "포탈로 여기서 출전할 수 있다"])
 
 
 ## 강한 몹이 남긴 것: 서쪽 송곳니의 인장 · 문지기 뒤의 길 · 장신구
@@ -301,7 +302,7 @@ func _reward(pin: Dictionary) -> void:
 			night.message.emit(night.site_work.open_treasure(1.0))
 		"base_quest":
 			night.message.emit("의뢰를 마쳤다.")
-			night.open_base(String(pin.get("base", "")))
+			night.deed_base(String(pin.get("base", "")))
 		"clue":
 			if not pin.has("tclue"):
 				night.message.emit(night.site_work.take_clue(pin))

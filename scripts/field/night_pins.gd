@@ -65,7 +65,7 @@ func place_pins(events: Array[NightEventData] = []) -> void:
 	if night.trap_night and not night.trap_cleared:  # 남작의 덫 (C-137)
 		_place_trap_box(events)
 	var flag_at: String = night.baron_site()
-	if flag_at != "" and flag_at != night.siege_site and String(((night.pins as Dictionary).get(flag_at, {}) as Dictionary).get("kind", "")) != "boss":  # 남작군 ⚑ (C-134): 밀어내기 전투 (강한 몹 핀은 안 덮음)
+	if flag_at != "" and flag_at != night.siege_site and not night.spent_site(flag_at) and String(((night.pins as Dictionary).get(flag_at, {}) as Dictionary).get("kind", "")) != "boss":  # 남작군 ⚑ (C-134): 밀어내기 전투 (강한 몹 핀은 안 덮음)
 		night.pins[flag_at] = make_pin("baron", flag_at, events)
 	_place_specials(events)
 	_place_frontier(events)
@@ -135,7 +135,7 @@ func _lane_sites(row: Dictionary, table: SidePathTable) -> Array[String]:
 		var pin: Dictionary = night.pins.get(at, {})
 		if night.site_realm(at) != String(row.realm) or _lane_step(s) > table.reach or String(s.get("role", "")) != "" or String(s.kind) == "hidden":
 			continue
-		if pin.is_empty() and not night.spent_site(at) and not bool(s.get("twig_end", false)):
+		if pin.is_empty() and not night.spent_site(at) and not night.site_reserved(at) and not bool(s.get("twig_end", false)):
 			out.append(at)
 		elif (NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) or (NightMapLogic.LANE_SPARE.has(String(pin.get("kind", ""))) and String(pin.get("event", "")) != "traveler_jonas")) 				and not ["title", "side", "village_quest", "lane", "guest", "prep", "oath_rescue", "story"].any(func(key: String) -> bool: return pin.has(key)):
 			out.append(at)
@@ -221,7 +221,7 @@ func _fill_open_sites(events: Array[NightEventData]) -> void:
 		for s in night.map.sites:
 			var sid: String = String(s.id)
 			if String(s.kind) == kind and not night.pins.has(sid) and String(s.get("role", "")) == "" and not bool(s.get("twig_end", false)):
-				if not night.spent_site(sid):  # 끝난 칸 (C-306 · C-323): 핀 없음
+				if night.can_place(sid):  # 끝난 칸 (C-306 · C-323) · 비워 둔 칸 (C-332): 핀 없음
 					open.append(sid)
 		if open.is_empty():
 			continue
@@ -394,6 +394,7 @@ func _place_rescues(events: Array[NightEventData]) -> void:
 		if not night.site_open(at):
 			continue
 		var info: Dictionary = night.rescue_pins[at]
+		night.reopen(at)
 		var pin: Dictionary = make_pin("rescue", at, events)
 		pin.battles = [String(info.guard)]
 		pin.level = int(pin.level) + 1
@@ -410,6 +411,7 @@ func place_oath_rescues(list: Array[Dictionary]) -> void:
 	night.oath_rescues = list.filter(func(info: Dictionary) -> bool: return not String(info.site) in [night.baron_site(), night.siege_site])  # 깃발 · 포위 전투가 선 자리면 이 밤은 안 놓음 (C-292)
 	for info: Dictionary in night.oath_rescues:
 		var at: String = String(info.site)
+		night.reopen(at)
 		var pin: Dictionary = make_pin("rescue", at, [])
 		pin.battles = [String(info.enemies)]
 		pin.level = int(info.level)
@@ -447,6 +449,12 @@ func _place_prep_pin(info: Dictionary) -> void:
 	var at: String = String(info.site)
 	if night.map.site(at).is_empty() or at in [night.baron_site(), night.siege_site] or String((night.pins.get(at, {}) as Dictionary).get("kind", "")) == "rescue":
 		return
+	if String(info.id) == "powder":  # 메인 퀘스트가 가리키는 자리라 옮기지 않음 (C-332, reserved_sites로 비워 둠)
+		night.reopen(at)
+	if night.spent_site(at):  # 끝난 칸이면 가까운 안 끝난 칸에서 (C-332)
+		at = night.open_near(at)
+		if at == "":
+			return
 	var pin: Dictionary = make_pin("rescue", at, [])
 	pin.battles = [String(info.enemies)]
 	pin.level = int(info.level)
@@ -487,7 +495,7 @@ func _place_wolfpack(events: Array[NightEventData]) -> void:
 	var near: Array[String] = []
 	for s in night.map.sites:
 		var sid: String = String(s.id)
-		if String(s.get("realm", "")) != "west" or String(s.get("role", "")) != "" or night.pins.has(sid) or bool(s.get("twig_end", false)):
+		if String(s.get("realm", "")) != "west" or String(s.get("role", "")) != "" or not night.can_place(sid) or bool(s.get("twig_end", false)):
 			continue
 		if int(s.near_k) >= 5 and int(s.near_k) <= 14:
 			far.append(sid)
@@ -519,6 +527,8 @@ func move_wolfpack() -> void:
 		if to == night.site and not night.pin_at(night.site).is_empty():
 			continue
 		if to != night.site and not night.pin_at(to).is_empty():
+			continue
+		if night.spent_site(to) or night.site_reserved(to):  # 끝난 칸엔 못 들어옴 (C-332): 그 앞에서 기다림
 			continue
 		night.pins.erase(at)
 		pin.site = to
@@ -662,10 +672,12 @@ func _place_specials(events: Array[NightEventData]) -> void:
 	for kind in options.slice(0, night.rng.randi_range(night.rules.special_min, night.rules.special_max)):
 		var at: String = _pick_site(kind)
 		if at != "":
+			if kind == "wanted":
+				night.reopen(at)
 			night.pins[at] = make_pin(kind, at, events)
 
 
-## 드워프 핀 (C-053 ⑤): 드워프 장소 (정찰 · 보급 창고 · 공방)는 다시 열리는 날이면. 마을 핀은 _place_bases가 놓음
+## 드워프 핀 (C-053 ⑤): 드워프 장소 (정찰 · 보급 창고 · 공방)는 한 번씩 (C-332). 마을 핀은 _place_bases가 놓음
 func _place_frontier(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()
 	for s in night.map.sites:
@@ -673,7 +685,7 @@ func _place_frontier(events: Array[NightEventData]) -> void:
 		if night.pins.has(at):
 			continue
 		for kind in NightMapLogic.DWARF_KINDS:
-			if night.map.pin_kinds(at).has(kind) and night.dwarf_site_ready(at, kind):
+			if night.map.pin_kinds(at).has(kind) and night.can_place(at):
 				night.pins[at] = make_pin(kind, at, events)
 				break
 
@@ -682,6 +694,7 @@ func _place_frontier(events: Array[NightEventData]) -> void:
 func place_village_quest(data: VillageData) -> void:
 	var night: NightMapLogic = _n()
 	var at: String = String(data.quest.site)
+	night.reopen(at)
 	var pin: Dictionary = make_pin(String(data.quest.kind), at, [])
 	pin.battles = [String(data.quest.group)]
 	pin.level = int(pin.level) + 1
@@ -718,6 +731,7 @@ func place_dwarf_quest(events: Array[NightEventData]) -> void:
 	var at: String = night.rules.favor_quest_site
 	if not night.favor_quest_open or not night.site_open(at):
 		return
+	night.reopen(at)
 	var pin: Dictionary = make_pin("dwarf_quest", at, events)
 	pin.battles = [night.rules.favor_quest_group]
 	pin.level = int(pin.level) + 1
@@ -897,11 +911,10 @@ func _place_side_pins(events: Array[NightEventData]) -> void:
 
 
 ## 조건에 맞는 빈 자리 하나 (무작위). kind twig = 잔가지 끝.
-## 끝난 칸 (spent_site, C-306 · C-323)이 아닌 자리를 먼저, 없을 때만 그런 칸도 (서브 퀘스트 · 동료 사연이 막히지 않게). fresh_only = 그런 칸엔 안 놓음
+## 끝난 칸 · 비워 둔 칸 (can_place)에는 안 놓음. 그 범위가 다 끝났으면 그 영지의 안 끝난 길 칸 아무 데나 (C-332). fresh_only = 그 범위만
 func side_site(cfg: Dictionary, fresh_only: bool = false) -> String:
 	var night: NightMapLogic = _n()
 	var list: Array[String] = []
-	var spent: Array[String] = []
 	for s in night.map.sites:
 		var at: String = String(s.id)
 		if night.pins.has(at) or String(s.get("role", "")) != "" or not night.site_open(at) or at == night.castle():
@@ -912,17 +925,18 @@ func side_site(cfg: Dictionary, fresh_only: bool = false) -> String:
 		if String(cfg.kind) == "twig":
 			if not bool(s.get("twig_end", false)):
 				continue
+		elif String(cfg.kind) == "any":
+			if not kind in ["trunk", "branch"]:
+				continue
 		elif kind != String(cfg.kind):
 			continue
 		var k: int = int(s.get("trunk_k", 0)) if kind == "trunk" else int(s.get("near_k", 0))
 		if k < int(cfg.kmin) or k > int(cfg.kmax):
 			continue
-		if night.spent_site(at):
-			spent.append(at)
-		else:
+		if night.can_place(at):
 			list.append(at)
-	if list.is_empty() and not fresh_only:
-		list = spent
+	if list.is_empty() and not fresh_only and String(cfg.kind) != "any":
+		return side_site({"realm": cfg.realm, "kind": "any", "kmin": 0, "kmax": 99}, true)
 	if list.is_empty():
 		return ""
 	list.sort()
@@ -966,7 +980,7 @@ func sound_alarm() -> void:
 	var best_m: int = -1
 	for s in night.map.sites:
 		var at: String = String(s.id)
-		if night.site_realm(at) != "north" or String(s.get("role", "")) != "" or at == night.site or not night.pin_at(at).is_empty():
+		if night.site_realm(at) != "north" or String(s.get("role", "")) != "" or at == night.site or not night.can_place(at):
 			continue
 		var m: int = int(night.route(night.site, at).minutes)
 		if m >= 0 and (best_m < 0 or m < best_m):
@@ -1075,7 +1089,7 @@ func _pick_site(kind: String, dry_run: bool = false) -> String:
 			continue
 		if kind == "wanted" and String(s.get("wanted", "")) != String(next_wanted().get("id", "-")):  # 현상수배는 그 정예의 자리에만
 			continue
-		if kind != "wanted" and night.spent_site(String(s.id)):  # 끝난 칸 (C-306 · C-323). 현상수배는 정해진 자리뿐이라 예외
+		if kind != "wanted" and not night.can_place(String(s.id)):  # 끝난 칸 (C-306 · C-323) · 비워 둔 칸 (C-332). 현상수배 자리는 잡을 때까지 비워 둠
 			continue
 		candidates.append(s.id)
 		weights.append(night.rules.favored_weight if kinds[0] == kind else 1)
@@ -1134,19 +1148,20 @@ func _shuffle(list: Array) -> void:
 		list[j] = tmp
 
 
-## 거점 의뢰를 놓을 자리: 거점에서 2칸 안의 보통 자리 (전투 핀이 없는 곳 먼저). 없으면 ""
+## 거점 의뢰를 놓을 자리: 거점에서 가까운 안 끝난 보통 자리 (전투 핀이 없는 곳 먼저, C-332). 없으면 ""
 func base_quest_site(base: String) -> String:
 	var night: NightMapLogic = _n()
 	var target: String = ""
-	for at in night.sites_within(base, 2):
-		if at != night.site and night.site_role(at) == "" and not bool(night.map.site(at).get("twig_end", false)) and night.site_realm(at) != "":
-			target = at
+	for at in night.sites_within(base, 99):
+		if at != night.site and night.site_role(at) == "" and not bool(night.map.site(at).get("twig_end", false)) and night.site_realm(at) != "" and not night.spent_site(at) and not night.site_reserved(at):
+			if target == "":
+				target = at
 			if night.pin_at(at).is_empty() or not night.is_battle_pin(night.pin_at(at)):
-				break
+				return at
 	return target
 
 
-## 거점 의뢰 (C-117): 거점에서 두 칸 안의 보통 자리 하나에 의뢰 핀 (그 구역 무리 · 레벨 +). 이기면 그 거점의 포탈이 열림
+## 거점 의뢰 (C-117): 거점에서 두 칸 안의 보통 자리 하나에 의뢰 핀 (그 구역 무리 · 레벨 +). 이기면 그 거점의 포탈을 이을 수 있음
 func place_base_quest(pin: Dictionary, group: String = "") -> String:
 	var night: NightMapLogic = _n()
 	var target: String = base_quest_site(night.site)

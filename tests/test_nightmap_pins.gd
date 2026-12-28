@@ -158,6 +158,7 @@ func _test_twig_ends() -> void:
 	great.pins_maker.place_pins()
 	great.night_length = 99999
 	_stand(great, "w_tw8_2")
+	great.pins.erase("w_tw8_2")  # 꼭 골라야 하는 글 이벤트가 서 있으면 못 떠남
 	var asked: Array[Dictionary] = []
 	great.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	_check(great.is_battle_pin(great.pins.w_tw8_3) and great.pin_tooltip("w_tw8_3").contains("좋은 보상 확정"), "3칸 끝은 전투 핀 (지키는 적) · 살펴보기에 보상 등급")
@@ -401,6 +402,17 @@ func _test_won_hunts() -> void:
 	var load_back: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())), load("res://data/field/rules.tres"))
 	_check(load_back.pin_at("w_t1").is_empty() and load_back.spent_site("w_t1") and load_back.pin_tooltip("w_t1").contains(NightMapLogic.SPENT_LINE), "밤 중간 저장의 반복 사냥 핀은 사라지고 회색 ✓")
 	_check(load_back.pins.has("w_t2") and load_back.pins.has("w_t4"), "「더 털기」 중 · 글에서 난 전투 핀은 남음")
+	# 끝난 칸엔 어떤 전투도 다시 안 놓임 (C-332): 남작군 ⚑ · 늑대 무리 · 창고도
+	var once: NightMapLogic = _night(9)
+	for s in once.map.sites:
+		if String(s.realm) in ["west", "east", "north"] and String(s.get("role", "")) == "" and not bool(s.get("twig_end", false)) and int(s.near_k) <= 13:
+			once.flags["held:" + String(s.id)] = "road"
+	once.baron = {"k": 4}
+	for i in 8:
+		once.rng.seed = i
+		once.pins_maker.place_pins()
+		var bad: Array = once.pins.keys().filter(func(at: String) -> bool: return once.is_battle_pin(once.pins[at]) and once.spent_site(at))
+		_check(bad.is_empty(), "씨앗 %d: 끝난 칸에 전투 핀 없음 %s" % [i, bad])
 
 
 ## C-154: 연구 재료 — 그 영지 자리에서 이긴 전투마다 그 영지 재료 (서 힘줄 · 동 쪽지 · 남 경전 · 북 껍질)

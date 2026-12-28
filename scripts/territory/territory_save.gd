@@ -10,6 +10,8 @@ static func write(t: TerritoryLogic) -> Dictionary:
 			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "work_min": float(b.get("work_min", 0.0)),
 			"cost": (b.get("cost", {}) as Dictionary).duplicate(), "order": int(b.get("order", 0)),
 			"start": b.get("start", false), "off_day": int(b.get("off_day", -1))})
+		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
+			list[-1]["broken"] = true
 		if b.has("cooking"):
 			list[-1]["cooking"] = (b.cooking as Dictionary).duplicate()
 		if b.has("craft"):  # 가공 주문 (C-077)
@@ -78,6 +80,8 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 			"off_day": int(b.get("off_day", -1))})
 		if b.has("build_min"):
 			t.buildings[-1]["build_min"] = float(b.build_min)
+		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
+			t.buildings[-1]["broken"] = true
 		if b.has("cooking"):  # 식당 조리 중 (C-024)
 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
 		if b.has("target"):  # 식당 · 빵집 목표량 (C-130)
@@ -119,10 +123,21 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.unlocks.baseline(t)
 	t.research.load_dict(d.get("research", {}))
 	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
+	_take_away_removed(t)
 	t.settling = false
 	t.settle_pending_sites(true)
 	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
 	return t
+
+
+## 없앤 건물 (C-330 장인의 공방 · C-336 의뢰 게시판)을 거두고 낸 것을 돌려줌
+static func _take_away_removed(t: TerritoryLogic) -> void:
+	for b: Dictionary in t.buildings.duplicate():
+		if not t.rules.removed_buildings.has(String(b.id)):
+			continue
+		if String(b.id) == QuestBoard.BUILDING and int(b.days_left) == 0:  # 이미 지어 쓰던 게시판 → 영주 집에 붙은 것으로
+			t.quest_board.built_before = true
+		t.demolish(int(b.uid))
 
 
 ## 다스리는 값: 저울 · 근무 시간 · 식사 기준 · 야근

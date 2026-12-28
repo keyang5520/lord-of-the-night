@@ -72,7 +72,7 @@ func _test_run_link() -> void:
 	run.run_day()
 	_check(run.fatigue.tax_officer == 65, "낮에 감독하면 피로 +15가 런에 반영")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.territory.buildings.size() == 2 and copy.territory.buildings[0].assigned == "tax_officer" and copy.fatigue.tax_officer == 65, "저장 → 불러오기: 영지·배치·피로")
+	_check(copy.territory.buildings.size() == run.territory.buildings.size() + 1 and not Foremen.assigned_building(copy.territory, "tax_officer").is_empty() and copy.fatigue.tax_officer == 65, "저장 → 불러오기: 영지·배치·피로")
 
 
 func _test_night_bonuses() -> void:

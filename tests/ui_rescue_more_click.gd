@@ -60,6 +60,8 @@ func _one(item: String, who: String, skill: String) -> void:
 	_check(rescue.runner.learning == skill and rescue.waiting(), "배우는 동안 멈춤")
 	_check(rescue._line.text.begins_with("%d번" % scene.battle.lord_skills.size()) and (skill == "dh_stroke" or not rescue.lesson_targets().is_empty()), "안내와 금색 고리")
 	await _frames(20)
+	var line_rect: Rect2 = rescue._line.get_global_rect()  # C-325: 안내 글은 맨 위, 양옆 칸 사이
+	_check(rescue._line.visible and line_rect.end.y < scene._orders.get_global_rect().position.y and not line_rect.intersects(scene.foe_line.get_global_rect()) and not line_rect.intersects(scene.witness.get_global_rect()), "안내 글이 명령 칸 위 · 이름 칸과 목격자 칸을 안 가림 (%s)" % line_rect)
 	await _snap(who + "_5_learn")
 	await _key(KEY_0 + scene.battle.lord_skills.size())
 	if skill == "dh_stroke":

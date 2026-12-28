@@ -316,9 +316,13 @@ static func open_quest_reward(scene: TerritoryScene) -> void:
 	scene.quest_reward = QuestRewardWindow.new()
 	scene.quest_reward.setup(scene.the_run)
 	scene.quest_reward.closed.connect(func() -> void:
+		var said: String = scene.quest_reward.last_note  # C-328: 창과 함께 사라지던 결과 글을 남김
 		layer.queue_free()
 		scene.quest_reward = null
-		scene.refresh())
+		scene.refresh()
+		if said != "":
+			scene.add_event(said)
+			scene.prompt.text = said)
 	scene.quest_reward.changed.connect(func() -> void: scene.hud.refresh())
 	layer.add_child(scene.quest_reward)
 
@@ -333,24 +337,3 @@ static func show_wanted(scene: TerritoryScene) -> void:
 	var home: int = int(list[scene.wanted_at].home)
 	scene.grid_view.focus_cell(scene.terr.logistics.door(home if home != 0 else Logistics.CASTLE))
 	scene.select_person("p:%d" % int(list[scene.wanted_at].id))
-
-
-## 의뢰 게시판 창 (C-114): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤
-static func open_quests(scene: TerritoryScene) -> void:
-	if scene.windows_up():
-		return
-	scene.hud.close_popup()
-	var layer := CanvasLayer.new()
-	layer.layer = 30
-	scene.add_child(layer)
-	scene.quest_screen = QuestScreen.new()
-	scene.terr.quest_board.ensure_first(scene.terr.rng)
-	scene.quest_screen.setup(scene.terr)
-	scene.quest_screen.acted.connect(func(text: String) -> void:
-		scene.add_event(text)
-		scene.refresh())
-	scene.quest_screen.closed.connect(func() -> void:
-		layer.queue_free()
-		scene.quest_screen = null
-		scene.refresh())
-	layer.add_child(scene.quest_screen)

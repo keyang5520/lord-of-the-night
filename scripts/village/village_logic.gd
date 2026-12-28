@@ -77,17 +77,19 @@ func play_why() -> String:
 	return _gold_why(night.rules.gamble_bet) if data.play == "cups" else ""
 
 
-## 놀이가 끝남 (C-322): 얻는 것 · 호감 (내 마을이면 안 오름) · 처음 이기면 거점 포탈
-func play_result(loot: Dictionary, favor_up: int, won: bool) -> void:
+## 놀이가 끝남 (C-322): 얻는 것 · 호감 (내 마을이면 안 오름)
+func play_result(loot: Dictionary, favor_up: int, _won: bool) -> void:
 	for res: String in loot:
 		night.site_work.add_loot(res, int(loot[res]))
-	var base: String = night.village_site(data.id)
-	var opens: bool = won and not night.base_open(base)
-	if favor_up != 0 and not occupied():
-		night.village_favor_add(data.id, favor_up, "놀이", opens)
-	if opens:  # 호감이 안 오르는 이김 (세 컵)도 포탈은 열림
-		night.open_base(base)
+	if favor_up != 0 and not occupied():  # 포탈은 직접 누름 (C-335)
+		night.village_favor_add(data.id, favor_up, "놀이")
 	night.changed.emit()
+
+
+## 마을의 포탈 상태 (C-335): open 이어짐 · ready 빛남 (누르면 이어짐) · off 꺼짐 (적대 · 옛 이야기의 닫힌 포탈)
+func gate_state() -> String:
+	var base: String = night.village_site(data.id)
+	return "open" if night.base_open(base) else ("ready" if night.can_link(base) else "off")
 
 
 ## 건물이 열렸나: 점령한 마을은 다 열림, 적대면 다 닫힘, 아니면 호감 단계
@@ -150,6 +152,12 @@ func options(bid: String) -> Array[Dictionary]:
 		return list
 	var r: FieldRules = night.rules
 	match bid:
+		VillageData.GATE:  # 누르는 순간 이어지므로 (VillageScreen) 여기는 설명 한 줄
+			if night.gate_broken_here(night.village_site(data.id)):
+				list.append(_opt("closed", "맞은편이 어둡다. 영지에서 성의 포탈부터 고쳐야 이어진다", "성의 포탈이 부서짐"))
+				return list
+			var state: String = gate_state()
+			list.append(_opt("closed", "성과 이어져 있다" if state == "open" else "꺼져 있다", {"open": "포탈을 다시 누르면 지도가 펼쳐진다", "ready": "누르면 성과 이어진다"}.get(state, "잠시 닫혔다")))
 		"elder_hall", "chief_tent", "boss_den", "confession":  # 우두머리: 대화 · 선물 · 의뢰
 			list.append(_opt("talk", "이야기한다"))
 			_gift_options(list)
@@ -254,7 +262,7 @@ func _craft_options(bid: String, list: Array[Dictionary]) -> void:
 			var rung: bool = night.flags.has(Flags.BELL + "%d" % night.day)
 			list.append(_opt("bell", "망령의 종을 울린다 (+%d분 · 내일 의심 −%d%s)" % [r.bell_minutes, bell_cut(), " · 자정 미사" if gathering() else ""], "오늘 밤엔 이미 울렸다" if rung else ""))
 		"abbot_room":
-			list.append(_opt("abbot", "옛 부원장의 설계도를 받는다 (불안정한 포탈)", "이미 받았다" if night.flags.has(Flags.ABBOT_PORTAL) else ""))
+			list.append(_opt("abbot", "옛 부원장의 룬 돌을 받는다 (룬 돌 %d)" % r.abbot_runes, "이미 받았다" if night.flags.has(Flags.ABBOT_PORTAL) else ""))
 
 
 const HAGGLE_FACES: Array[String] = ["고블린이 웃고 있다", "고블린이 실눈을 뜬다", "고블린이 이를 간다"]
@@ -511,8 +519,8 @@ func _deal(option: String) -> String:
 		text = "소리 없는 종이 울린다. 마을 사람들이 오늘 밤 일을 조금 잊는다. (내일 의심 −%d)" % bell
 	elif option == "abbot":
 		night.flags[Flags.ABBOT_PORTAL] = true
-		night.site_work.blueprint("portal")
-		text = "옛 부원장의 망령이 누런 양피지를 내민다. 「돌문의 설계도요. 우리는 더 갈 곳이 없으니.」"
+		night.site_work.add_loot("rune_stone", r.abbot_runes)  # 성에 돌문이 이미 있음 (C-335): 올릴 재료
+		text = "옛 부원장의 망령이 룬 돌 한 줌을 내민다. 「돌문의 돌이요. 우리는 더 갈 곳이 없으니.」"
 	return text
 
 

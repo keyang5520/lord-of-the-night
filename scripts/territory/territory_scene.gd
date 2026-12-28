@@ -102,8 +102,6 @@ var quest_reward: QuestRewardWindow
 var day_map: DayMapWindow
 ## 할 일 상자 머리의 「일지」 버튼 (새 서브 = 점)
 var journal_button: Button
-## 의뢰 게시판 창 (C-114)
-var quest_screen: QuestScreen
 ## 오프닝 대화창 (C-150: 한두 마디 + 안내 받을지. 감찰 이야기는 첫 면접 뒤 SEBAS_LEDGER로). 줄 앞 {표정} = 도트 초상 표정 (SebasDialog)
 const SEBAS_OPENING: Array[String] = [
 	"{smile} 짐 풀 곳은 정했습니다. 오늘은 지붕 · 나무 · 밥, 그리고 해가 지면 아가씨 식사입니다.",
@@ -165,6 +163,8 @@ var todo_box: VBoxContainer
 var day_done: bool = false
 ## 성을 골랐나 (성 패널)
 var castle_selected: bool = false
+## 영주 집 창의 탭 (C-336): "house" 영주 집 · "quests" 의뢰 (게시판이 붙은 뒤에만 보임)
+var castle_tab: String = "house"
 ## 고른 폐허 id (폐허 패널, day-play.md 9-1)
 var selected_ruin: String = ""
 ## 오른쪽 창: "" 없음 / "residents" 사람 큰 창 (가운데, 영지민 · 동료 · 관리인 탭, C-107 · C-238) / "resident:<id>" 영지민 상태창 / "hunter:<id>" 동료 상태창 (C-249) / "sup:<id>" 관리인 상태창 (C-276)
@@ -548,9 +548,17 @@ func _typing() -> bool:
 	return (focus is LineEdit and (focus as LineEdit).is_editing()) or focus is TextEdit
 
 
-## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 지도 연출 중 (C-291)이면 안 움직임
+## 연출 · 대화창이 화면을 덮고 있나 (C-327): 장 제목 · 글 장면 · 세바스 대화창 · 축제 · 지도 연출 · 출정. 그동안 뒤 지도가 안 움직임
+func _scene_up() -> bool:
+	for node: Variant in [cutscene, talk, _fx, map_scene, departure]:
+		if is_instance_valid(node):
+			return true
+	return false
+
+
+## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 연출 중 (C-291 · C-327)이면 안 움직임
 func _camera_keys(delta: float) -> void:
-	if report_box.visible or modal_up() or _typing() or is_instance_valid(map_scene) or is_instance_valid(day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
+	if report_box.visible or modal_up() or _typing() or _scene_up() or is_instance_valid(day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
 		return
 	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
@@ -773,7 +781,7 @@ func _input(event: InputEvent) -> void:
 	if report_box.visible and event.is_action_pressed("ui_accept") and not ConfirmBox.is_open() and ledger_ui.accept():  # 결산 창 「하루 시작」 (C-186)
 		get_viewport().set_input_as_handled()
 		return
-	if is_instance_valid(shop_screen) or windows_up():  # 상점 · 의뢰 게시판 화면이 키를 받음 (C-086 · C-114)
+	if is_instance_valid(shop_screen) or windows_up():  # 상점 · 가운데 창이 키를 받음 (C-086)
 		return
 	if _typing() and not event.is_action_pressed("ui_cancel"):  # 관리창 이름 찾기에 글자를 치는 중 (C-107)
 		return
@@ -789,6 +797,9 @@ func _input(event: InputEvent) -> void:
 		return
 	if in_cellar and event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and side_view == "" and not is_instance_valid(map_scene) and not is_instance_valid(wall_box):  # Esc = 영지로
 		leave_cellar()
+		get_viewport().set_input_as_handled()
+		return
+	if _scene_up() and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 연출 중엔 확대 · Home도 (C-327)
 		get_viewport().set_input_as_handled()
 		return
 	if in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
@@ -1207,8 +1218,29 @@ func select_ruin(ruin_id: String) -> void:
 func select_castle() -> void:
 	open_view("")
 	castle_selected = true
+	castle_tab = "house"
 	refresh()
 	GameStore.now.first("first_lord_house")  # 처음 영주 집 (C-061)
+
+
+## 영주 집 창을 [의뢰] 탭으로 (C-336): 그림 속 게시판 · 쌓기 줄 「📌 새 부탁이 붙었습니다」 · 탭 단추
+func select_castle_quests() -> void:
+	if not terr.quest_board.is_up():
+		select_castle()
+		return
+	open_view("")
+	set_mode(Mode.SELECT)
+	selected_uid = 0
+	selected_ruin = ""
+	castle_selected = true
+	castle_tab = "quests"
+	refresh()
+
+
+## 영주 집 창의 탭 단추
+func set_castle_tab(tab: String) -> void:
+	castle_tab = tab
+	refresh()
 
 
 # ── 입력 (지도 칸) ────────────────────────────────────
@@ -1262,14 +1294,15 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 			var b: Dictionary = terr.building_at(cell)
 			selected_uid = b.uid if not b.is_empty() else 0
 			castle_selected = b.is_empty() and terr.ground(cell) == "C"
+			castle_tab = "house"  # 집을 누르면 [영주 집], 그림 속 게시판은 GridView가 먼저 받아 [의뢰] (C-336)
 			var ruin: Dictionary = ClearWork.ruin_at(terr, cell)
 			selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
 			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
 				(func() -> void: TownWindows.open_shop(self)).call_deferred()
-			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
+			if not b.is_empty() and b.id == "portal" and (int(b.days_left) == 0 or not terr.gate_lit):  # 성의 포탈 (C-335)
 				(func() -> void: PortalSide.show_portal_pick(self)).call_deferred()
-			if not b.is_empty() and b.id == "quest_board" and int(b.days_left) == 0:  # 의뢰 게시판 클릭 → 의뢰 창 (C-114)
-				(func() -> void: TownWindows.open_quests(self)).call_deferred()
+				if not terr.gate_lit:  # 부서짐 · 고치는 중 · 꺼짐: 작은 창만 (건물 창은 이은 뒤부터)
+					selected_uid = 0
 			side_view = ""
 			if b.is_empty() and not castle_selected:
 				# 땅을 누르면 글 없음 (빈 땅 · 나무 · 돌 · 잔해)
@@ -1322,7 +1355,7 @@ func _move_here(cell: Vector2i) -> bool:
 		add_event("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
 		var uid: int = move_uid
 		set_mode(Mode.SELECT)
-		selected_uid = uid
+		selected_uid = 0 if mb.id == "portal" and not terr.gate_lit else uid  # 안 켜진 포탈은 건물 창이 없음 (C-335)
 		castle_selected = false
 		selected_ruin = ""
 		side_view = ""
@@ -1498,7 +1531,7 @@ static var ask_depart_on: bool = true
 var study_maker: AuditScene
 var cook_asked: int = 0
 func windows_up() -> bool:
-	return is_instance_valid(vault_screen) or is_instance_valid(quest_screen) or is_instance_valid(storage_screen) or is_instance_valid(journal) or is_instance_valid(quest_reward) or is_instance_valid(research_screen) or is_instance_valid(smithy_screen) or is_instance_valid(map_scene) or is_instance_valid(day_map)
+	return is_instance_valid(vault_screen) or is_instance_valid(storage_screen) or is_instance_valid(journal) or is_instance_valid(quest_reward) or is_instance_valid(research_screen) or is_instance_valid(smithy_screen) or is_instance_valid(map_scene) or is_instance_valid(day_map)
 
 
 ## 저절로 나오는 것 (연출 · 사자 · 상인 · 유품 글 장면)을 지금 시작해도 되나 (C-231): 창 · 연출 · 안내 (대화창 · 고리 · 기다리는 줄) · 하는 일이 하나도 없을 때만
@@ -2226,6 +2259,9 @@ func move_prompt(cell: Vector2i) -> String:
 
 
 func ask_demolish(b: Dictionary) -> void:
+	if b.id == "portal":  # C-335
+		prompt.text = "성의 포탈은 철거할 수 없습니다 (옮기기는 됨)"
+		return
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var unfinished: bool = b.days_left > 0
 	var notes: Array[String] = []

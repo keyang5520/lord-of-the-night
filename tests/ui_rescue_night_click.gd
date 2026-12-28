@@ -144,6 +144,8 @@ func _run() -> void:
 	for at: String in night.pins:
 		if String(night.pins[at].kind) == "bandit" and night.dark_kind(night.pins[at]) == "night" and at.begins_with("e_t"):
 			night.site = at
+			night.pins[at]["battles"] = ["road_patrol|road_patrol"]  # 핀은 판마다 달라서 (횃불이 없는 무리 · 깊은 칸의 센 무리면 세라가 못 쏨) 횃불 든 순찰병 둘로 정해 둠
+			night.pins[at]["level"] = 4
 			break
 	current_scene._refresh()
 	current_scene._show_pin()
@@ -154,7 +156,11 @@ func _run() -> void:
 	battle = current_scene
 	var hurt: Array = battle.battle.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.data.id in ["lord", sera])
 	_check(hurt.size() == 2 and hurt.all(func(u: BattleUnit) -> bool: return absf(u.hp_ratio() - 0.5) < 0.03), "HP 절반이던 둘은 절반으로 시작")
-	_check(await _until(func() -> bool: return _find("TalentLine") != null, 25.0), "세라가 재주를 처음 쓸 때 설명 한 줄")
+	var archer: DarkUnit = battle.battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.data.id == sera)[0]
+	var called: bool = false  # 세라가 알아서 쏘는 때는 판마다 달라서 (횃불 든 적이 혼자 밝히는 자리에 설 때), 8초 안에 안 쏘면 이름을 불러 바로 쏘게 함 (C-223)
+	if not await _until(func() -> bool: return _find("TalentLine") != null, 8.0):
+		called = await _until(func() -> bool: return _find("TalentLine") != null or battle.battle.call_ally(archer) == "", 20.0)
+	_check(await _until(func() -> bool: return _find("TalentLine") != null, 2.0), "세라가 재주를 처음 쓸 때 설명 한 줄%s" % (" (이름을 불러서)" if called else ""))
 	_check(_find("TalentLine") != null and String((_find("TalentLine") as Label).text).begins_with("세라의 재주"), "이미 싸워 본 셋은 안 나오고 막 영입한 세라만")
 	_check(is_equal_approx(battle.time_scale(), 0.3), "그동안 시간 30%")
 	await _snap("06c_talent")

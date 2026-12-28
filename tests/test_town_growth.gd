@@ -78,7 +78,7 @@ func _test_unlock_chain() -> void:
 	run.hunter_list.append({"id": "x2"})
 	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
 	run.sync_unlocks()
-	var lab_ids: Array[String] = ["sawmill", "brick_kiln", "tax_office", "quest_board", "streetlamp", "mine", "smelter", "mana_grinder", "training_yard", "stable"]
+	var lab_ids: Array[String] = ["sawmill", "brick_kiln", "tax_office", "streetlamp", "mine", "smelter", "mana_grinder", "training_yard", "stable"]
 	_check(not lab_ids.any(func(id: String) -> bool: return u.is_open(id)), "재료 · 사건으로는 ② · ③ 건물이 안 열림 (연구로, C-154)")
 	_check(["hovel", "lumber_yard", "quarry", "canteen", "storehouse", "farm", "hunters_guild"].all(func(id: String) -> bool: return u.is_open(id)) and TerritoryLogic.building_data("smithy").unlock_by == "fang", "기본 건물은 연구 없이 (대장간은 송곳니를 이기면, C-320)")
 	_check(t.build_lock("brick_kiln") == "지하 연구실: 「가마」 연구 뒤에 열립니다", "잠긴 까닭 = 그 연구 (%s)" % t.build_lock("brick_kiln"))
@@ -535,30 +535,26 @@ func _test_artisans() -> void:
 	p.skills = {"smith": 1}
 	p.traits = []
 	var smelter: Dictionary = _hut(t, "smelter", Vector2i(1, 1), [p])
-	var report: Array[String] = []
-	for i in 3:
-		t.book.daily_growth(report)
-	_check(int(p.skills.smith) == 2 and int(p.exp.smith) == 30, "칸에서 3일: 경험 30 → ★2")
-	for i in 5:
-		t.book.daily_growth(report)
-	_check(int(p.skills.smith) == 3 and p.grade == "skilled" and (p.trait_offer as Array).size() == 2 and String(p.title).begins_with("제련공"), "8일: ★3 숙련 · 특성 2개 제안 · 직함 「%s」" % p.get("title", ""))
-	var pick: String = p.trait_offer[0]
-	_check(t.book.choose_trait(p, pick) and p.traits.has(pick) and (p.trait_offer as Array).is_empty(), "특성 하나 고름")
+	# C-330: ★은 올라가지 않음 — 30일 일해도 솜씨 그대로, 새벽 보고에 솜씨 줄 없음
+	t.food = 9999
+	var base2: Dictionary = t.book.people[1]  # 30일 사이 떠나는 사람이 있어도 되게 먼저 잡아 둠
+	var three: Dictionary = t.book.people[2]
+	var day0: int = t.day
+	var grown: Array[String] = []
 	for i in 30:
-		t.book.daily_growth(report)
-	_check(int(p.skills.smith) == 4 and int(p.exp.smith) >= 300, "★4에서 멈춤: ★5는 장인 밑에서만 (경험 %d)" % int(p.exp.smith))
-	_check(report.any(func(l: String) -> bool: return l.ends_with("★4 — 달인이 됐습니다!")) and report.any(func(l: String) -> bool: return l.contains("★3 — 숙련공이 됐습니다! 「")) and t.book.rank_label(p) == "★4 달인",
-		"하루 보고: ★3 「숙련공이 됐습니다!」 · ★4 「달인이 됐습니다!」 · 이름 옆 「★4 달인」")
-	_check(not DawnAlerts.pick(report.filter(func(l: String) -> bool: return l.contains("★3 —"))).is_empty(), "새 ★3 보고 글로도 새벽 「특성을 골라 주세요」 알림")
-	# 손재주는 ★4까지 (C-258)
-	var handy: Dictionary = t.book.people[1]
-	handy.skills = {"wood": 4}
-	handy.trait_offer = ["handy", "sturdy"]
-	_check(t.book.choose_trait(handy, "handy") and int(handy.skills.wood) == 4, "손재주: ★4면 그대로 (★5는 장인 밑에서만)")
-	handy.skills = {"wood": 3}
-	handy.trait_offer = ["handy", "sturdy"]
-	handy.traits.erase("handy")
-	_check(t.book.choose_trait(handy, "handy") and int(handy.skills.wood) == 4, "손재주: ★3 → ★4")
+		grown.append_array(t.advance_day())
+	t.day = day0
+	_check(int(p.skills.smith) == 1 and not p.has("exp") and String(p.get("grade", "")) == "" and not grown.any(func(l: String) -> bool: return l.contains("숙련공이 됐습니다") or l.contains("달인이 됐습니다")), "칸에서 30일: 솜씨 ★1 그대로 · 경험 · 직함 · 보고 줄 없음")
+	# 스승: ★1 · ★2의 일 속도 ×1.2, ★3 값 (×2)까지
+	base2.skills = {"smith": 2}
+	three.skills = {"smith": 3}
+	_check(is_equal_approx(t.book.star_speed(p, "smith", smelter), 1.0) and is_equal_approx(t.book.star_speed(base2, "smith", smelter), 1.5), "덤 없음: ★1 ×1 · ★2 ×1.5")
+	t.companions["teacher"] = {"level": 1, "fatigue": 0, "traits": ["mentor"]}
+	Foremen.assign(t, "teacher", int(smelter.uid))
+	_check(is_equal_approx(t.book.star_speed(base2, "smith", smelter), 1.8) and is_equal_approx(t.book.star_speed(three, "smith", smelter), 2.0), "스승: ★2 ×1.8 · ★3은 그대로 ×2")
+	_check(is_equal_approx(t.book.star_speed(p, "smith", smelter), 1.2) and is_equal_approx(t.book.star_speed(p, "smith", {}), 1.2) and is_equal_approx(t.book.star_speed({"name": "세바스"}, "smith", smelter), 1.0), "스승만: ×1.2 (앉은 건물로도 셈) · 영지민이 아니면 덤 없음")
+	Foremen.unassign(t, "teacher")
+	t.companions.erase("teacher")
 	# 장인 포로: 「?」 → 다음 날 공개 → 설득 → 영지민 장인
 	t.castle.add_artisan_prisoner("forge_master")
 	var q: Dictionary = t.castle.prisoners[-1]
@@ -576,11 +572,9 @@ func _test_artisans() -> void:
 	t.steel = 0
 	t.logistics.produce_one(smelter, "day")
 	_check(t.steel == 2, "명품 제련소: 강철 ×2 (%d)" % t.steel)
-	t.book.daily_growth(report)
-	_check(int(p.skills.smith) == 5 and p.heir == "forge_master" and t.book.rank_label(p) == "★5 장인" and t.book.grade_text(p) == "장인 ★5 · 드워프 화덕장이의 제자 · 명품 절반"
-		and report.any(func(l: String) -> bool: return l.ends_with("★5 — 장인이 됐습니다! %s의 제자라 명품 효과는 절반입니다." % master.name)), "장인 밑에서 ★5 → 영지에서 배운 장인 (%s)" % t.book.grade_text(p))
+	_check(int(p.skills.smith) == 1 and t.book.grade_text(p) == "보통", "장인 밑에서 일해도 ★은 그대로 (배운 장인 없음, C-330)")
 	t.book.set_job(master, "")
-	_check(is_equal_approx(t.masterwork(smelter), 0.5), "데려온 장인이 없어도 배운 장인이 있으면 명품 절반")
+	_check(is_equal_approx(t.masterwork(smelter), 0.0), "장인이 자리를 비우면 명품 없음")
 	# 설계도
 	var silk: int = t.logistics.stock("soul_ash")
 	_check(t.build_lock("donor_fountain").contains("설계도") and t.unlocks.announce.is_empty() and BuildingLevels.grant_blueprint(t, t.rng, "donor_fountain") == "donor_fountain" and t.build_lock("donor_fountain") == "", "설계도를 얻으면 그 건물이 열림 (영지에 하나)")
@@ -596,8 +590,19 @@ func _test_artisans() -> void:
 	_check(t.last_blueprint_bonus == "", "마법 재료가 없는 설계도는 그대로")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.blueprint_mats.has("donor_fountain"), "재료 받은 기록 저장")
-	var cp: Dictionary = copy.book.by_id(int(p.id))
-	_check(int(cp.exp.smith) == int(p.exp.smith) and cp.heir == "forge_master" and copy.blueprints.has("donor_fountain"), "경험 · 배운 장인 · 설계도 저장")
+	_check(copy.blueprints.has("donor_fountain"), "설계도 저장")
+	t.book.add_new(1, "migrant")
+	var kid: int = int(t.book.people[-1].id)
+	var aged: Dictionary = t.to_dict()  # C-330 옛 저장: ★은 그대로 굳고 경험 · 특성 고르기 · 배운 장인 표시는 버림. 장인의 공방 · 의뢰 게시판은 거둠
+	for raw: Dictionary in aged.book.people:
+		if int(raw.id) == kid:
+			raw.merge({"exp": {"smith": 300}, "heir": "forge_master", "trait_offer": ["handy"], "skills": {"smith": 5}}, true)
+	for gone: String in ["artisan_workshop", "quest_board"]:
+		aged.buildings.append({"uid": 9400 + aged.buildings.size(), "id": gone, "x": 40, "y": 40, "days_left": 0, "assigned": "", "level": 1})
+	var aged_back := TerritoryLogic.from_dict(t.map, t.rules, aged)
+	var ap: Dictionary = aged_back.book.by_id(kid)
+	_check(int(ap.skills.smith) == 5 and not ap.has("exp") and not ap.has("heir") and not ap.has("trait_offer"), "옛 저장의 배운 장인: ★5 그대로 · 경험 · 표시는 버림")
+	_check(aged_back.count_built("artisan_workshop") == 0 and aged_back.count_built("quest_board") == 0 and aged_back.quest_board.is_up(), "옛 저장의 장인의 공방 · 의뢰 게시판은 거두고, 게시판은 영주 집에 붙은 채")
 	# 옛 저장: 밤에 데려온 장인 ★4 → ★5 (C-258)
 	var old: Dictionary = t.to_dict()
 	for raw: Dictionary in old.book.people:

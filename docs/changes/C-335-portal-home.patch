@@ -1,0 +1,2868 @@
+diff --git a/assets/pixel/td/buildings/portal_broken.png b/assets/pixel/td/buildings/portal_broken.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..53af5fc086eccf6b99d597e0fe9601fd5ac49f13
+GIT binary patch
+literal 1372
+zcmV-i1*7_jP)<h;3K|Lk000e1NJLTq002M$003kN1^@s6HdHqL000FeNkl<Zc%1EA
+zO>5jn7=E_w%@}m*WeZsdZ9<d77V-xws4l$-YTBiZby)v_#uT5DcH8u{6z3Nt2RA7(
+z*szE8vXsqFs0mweNeeO5m!1qEx5D<|j4O@i)y!x#Bdt8oWsyenp?RNqzh<<6hlhv9
+zB}T_}hrOV`EGj=ed+BscPCM%b{pF**r-jdqlA+T{=-Tc;CUL5ct4XlhNiXOx!zcy-
+z3<d)Lz|EW23+pTv$Jm{Wow1;D29%L_ov3sIL~H!<<Kk-`j47^QJOQgFaUMqNtQYi`
+z+dJdJXO51J0O(8Bl^%GjY{gZVJVU7&R*^hISq1=ZSfI@Smy+M!8C&m9O9|>oepR5%
+zfV$SaZ5Al4FB8c#&+prN_q6JLbN@bo|NVyfY-&Xxl(qt{VT%dYf}z>ZzW@LZ_n&Ch
+zTVD$R<QZejLzFV0N%r0b3kuhiD4LUjN&eOAGp&Iz$;;|}^4S-a`Ufkc18ku(9bjAX
+z42SzqaOKLo0I&qiQ)naunzZ&skfqjCA!I<>?lWIr2HTS7>jCGJFiM6->9dvB0bvxQ
+z7xb598EdQq%G!BT#xOtO>a`mPqZsqqRI5FPm1h9MqrIo4m_Ras`S7wV?%}>#M^#Cl
+z2lG!Bi(_o>jIlczYqj4R1~4#hQI!qWH%4qpz6j~ab$2qpm;{lv$T6Vl_Fora6oa|*
+zqIb(MKxOYv6|N*N(^0Ja_U$16<ot%#=>T0+t^?{=^Cs{NNMD?uz3hyV;S$JdQWdzC
+zd^#o&VX-*QTr>ZGw*)x`xIUrb5~6oA)&X@%zA9bebpTb+)I0!RPj=ow2G0PhfX@Q&
+zPR0nMICuZAKYmy0$aXZyK<!3T`2uAIm?RyV45<}R)ddvl()Oz760~$c7{%HNho(cz
+z3e0Cygi)--3RjYsjYU?j%mDWCZ3D>w7C$r0XVct0Ais<2dd;iuSsGh`H=7WukFN~0
+zlwi>$tgi)FUkmW+^_i9wP3xJ$dxBH}<zt6Yj8QVYP>6L$gQk9pHUrvb4U}U6Hq(5j
+z=uj~hV5pigyk%m{tvnWJE3C%?46b#Bl~|yS5GFu-L4Vo#=)KIn4?FJ*8<6D#Y)k&?
+zwHr$9Q726=Jp+`p!c5z$p80jP=BYK#?-_b4K!9Yx!_DtXHQ1DVzbY<014t{N>h3Zt
+zP*+Uw_B%bL=e-pmpdAbF_y76(6hM8^U^Ms`0Px_qpEA$g`QY=+wYLHUjAMbi_Xa8W
+zSU?fhV*v(RlJ~KIA(UeQYAw|r4LaKwXe&qt@OE^sdyu(K{@o~SxbB#M_X{X^22ce#
+z`+rMP{swjB{>s8LfGT)?>(9*f<oaCzsS}uk^Pjq-LD7yi06hEgYo&HP156umA^DS&
+z7i3v_x4O)?4!H?v+7}}yCok}D??C<_fKjqhI0>TvDAWF8gwM9hzSuCuC>dh${Fp4K
+ztUxZOxp~o^|6(K!>tBtzhVC(*)=a>&Uk{XY#a5Da;af8S07zX?<Slv~z~3-Ef3E{7
+zMo;fagi(wKKisu8hOWr&iw0KpxuE%MO0L<hWFt2TD($Hv{mxz9?vIk8a9~>!CqozW
+z*)+Fi(`%LT@zdZnewrzFzWSc5mwpeS5-b{6Q$Pudf!Fp7yb!zm_jN_kdDavveTlSw
+zT3DiQANh7`GlS=Ub|6-6F8{JGHv!bZYz(Ri|4k@lKobV$3Z2bQzid?atAirbr)suW
+e+7+(CH~9~GcE$0GHdeU+0000<MNUMnLSTX(!I9no
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/pixel/td/buildings/portal_broken.png.import b/assets/pixel/td/buildings/portal_broken.png.import
+new file mode 100644
+index 0000000..6cf903f
+--- /dev/null
++++ b/assets/pixel/td/buildings/portal_broken.png.import
+@@ -0,0 +1,43 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://4jmud4alhpdb"
++path="res://.godot/imported/portal_broken.png-dcc97b2a8ddc71f5ec7db9d0e200fc31.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/pixel/td/buildings/portal_broken.png"
++dest_files=["res://.godot/imported/portal_broken.png-dcc97b2a8ddc71f5ec7db9d0e200fc31.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/pixel/village/lights/old_gate.png b/assets/pixel/village/lights/old_gate.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..ac3529dc0fd783c6822cb1b8a1b25b2c9f1685d6
+GIT binary patch
+literal 418
+zcmV;T0bTxyP)<h;3K|Lk000e1NJLTq001%o002n{1^@s6f7*4k0004LNkl<Zc%1Fn
+zy;8zJ6b0amLupNI4c6)d@B%b+LWPy-Y^`YNVkMQ*+3*59fKsD1wUseSi&Zk{gt*C`
+z%kJ!)ZzeOz%(B^&-AjH%h=_=Yi2l()cJ}tP-BxMe?l)lPKSFin8Z1cF*{J)QeK;e&
+z2_{Gr)zRn2H>#^zf|(Hp@s0JJ_4)n_axb{JI<^{%b+M<3+ak{#Y-x2zE!F;2f)ovU
+zF@4uKRZb;{_MnRd^RLAk$)w3f(qtpuQ7hjs+UApWX*=gZGV{qg-|yX=7_~!ESz1*G
+zTNd1uvtr*JJYtqqg6zA(=)v!@e%5-3R*+|{VSH*e7PX}{7<WpK(bR%G-oEDhgK_8A
+zv4(>byLJc>g&=j75MtR`7khm90x9-rcJ61fi-=suXQjtToRPmYueJ$Tkh^GU+*TvB
+zlV`0ep-ln4qS(JnAn;Y!Hw@w%elqn9gZL(xAi><(iHL}Zh=^SI0pi(#H$A`FM*si-
+M07*qoM6N<$g5(;<;{X5v
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/pixel/village/lights/old_gate.png.import b/assets/pixel/village/lights/old_gate.png.import
+new file mode 100644
+index 0000000..0390887
+--- /dev/null
++++ b/assets/pixel/village/lights/old_gate.png.import
+@@ -0,0 +1,43 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://dg78kofmvmd2u"
++path="res://.godot/imported/old_gate.png-bf1af245940f2ae3a29c995a59db8125.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/pixel/village/lights/old_gate.png"
++dest_files=["res://.godot/imported/old_gate.png-bf1af245940f2ae3a29c995a59db8125.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/assets/pixel/village/old_gate.png b/assets/pixel/village/old_gate.png
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8112178fddd4e2bb8f83d1a2e1a3e739d8829c9
+GIT binary patch
+literal 792
+zcmV+z1LypSP)<h;3K|Lk000e1NJLTq001%o002n{1^@s6f7*4k0008tNkl<Zc%1E;
+zKX21O7{(tXZ&4)gSt2n|i46G+49rX@LmHv*1rSIKh?byk8S)VrN|9QLNEI6$Ix~7G
+z5)4RPx<{%yyVIMRv+w`w^m6qxIkC@ouYY;&-g}({4XBs(3)T6n)n&rnC;JV1S-<#l
+zc&xl;IvKGClXBfiM?rQyS3qn}W%uQqVmKTE00x5{<+T?Vf7ZwEKD=TX!y}HHgdnz`
+zR#`_!YL5^(PI(7n>kV0ZU$1yI?q&Vr?fV%3AkTBBCry6xoynX%;!A@2o=!ilG6^ox
+z+B2Pu3KufgM4BMM(T5e0CP;{KC1Xrv6C`~4G>X`S#9*+4&wG2O{Q>|!9UQDz`8>}7
+zRM(ird}cJ8MYFQA1!6;^+sV-FWYz>#(gt!L-f$U%a@Oi){o>j47i<ISb}|6K_07t-
+z4S91hpDAatXgtzL_A5$7f^sdIwZy$ldGDf<lt>8P5TzPZEfF!Rb(M=JWFoJgpPklv
+zrS%ADdGf9Doec?EOCCRY>NSq|iO}q!tB5R5?v8ytK{=M`EF~%$B5Z+lI~lHTR#r5K
+zAcrb}gt&f)svBb}UZAVn%H%?#+(zd`IzJwd091F7(RgGdxfY3Yr56<^k*n2ZGM$VH
+z;BFtlAr%ST%q6ZXi}?&dwZvK>(!|>&Zq<#^+ao4VTjdEZzr^X0vP}0Ot|Ub1-l^ym
+zKM}FwC#wYh`}=!+%#r=-`a3^6t!*Da5t6A_DEqaMNgEj%QSlRzk&u1woBis@>(0kd
+zgz|o!Y^(4<Jw4Mm!tJcZA)oBmRPhrr&3(ACU!NK?@DPZY=03|(u0?Xmxx`tLei3c1
+zMLJBs|Mz)5{s_RVHY<{FnYD<}>#zIT{(y%-#8koV*|)X!n}`><)_ylF@gH~5c%%&^
+zG_`?*rph|vTk*RurQ5J>$W$JC^7F^9tqr8Ccs%0zPlM1D4UsmG(3JXCFG5i?L~a2U
+W08#7P>L+Ia0000<MNUMnLSTZqlyqzW
+
+literal 0
+HcmV?d00001
+
+diff --git a/assets/pixel/village/old_gate.png.import b/assets/pixel/village/old_gate.png.import
+new file mode 100644
+index 0000000..f9e8fa3
+--- /dev/null
++++ b/assets/pixel/village/old_gate.png.import
+@@ -0,0 +1,43 @@
++[remap]
++
++importer="texture"
++type="CompressedTexture2D"
++uid="uid://ccgyq18yds75y"
++path="res://.godot/imported/old_gate.png-3a313a520333a7be83f21a253e7be292.ctex"
++metadata={
++"vram_texture": false
++}
++
++[deps]
++
++source_file="res://assets/pixel/village/old_gate.png"
++dest_files=["res://.godot/imported/old_gate.png-3a313a520333a7be83f21a253e7be292.ctex"]
++
++[params]
++
++compress/mode=0
++compress/high_quality=false
++compress/high_quality_mode=0
++compress/lossy_quality=0.7
++compress/uastc_level=0
++compress/rdo_quality_loss=0.0
++compress/hdr_compression=1
++compress/normal_map=0
++compress/channel_pack=0
++mipmaps/generate=false
++mipmaps/limit=-1
++mipmaps/preserve_alpha_test_coverage=false
++mipmaps/alpha_test_threshold=0.5
++roughness/mode=0
++roughness/src_normal=""
++process/channel_remap/red=0
++process/channel_remap/green=1
++process/channel_remap/blue=2
++process/channel_remap/alpha=3
++process/fix_alpha_border=true
++process/premult_alpha=false
++process/normal_map_invert_y=false
++process/hdr_as_srgb=false
++process/hdr_clamp_exposure=false
++process/size_limit=0
++detect_3d/compress_to=1
+diff --git a/data/buildings/portal.tres b/data/buildings/portal.tres
+index bcaf5c2..98e24b8 100644
+--- a/data/buildings/portal.tres
++++ b/data/buildings/portal.tres
+@@ -16,7 +16,7 @@ build_seconds = 240
+ effect_text = "성 · 열린 포탈 거점에서 출전 (C-117). 밤 도중 열린 거점끼리 건너가기는 2레벨 3번 · 3레벨 5번 (C-171 · C-191 · C-320)"
+ category = "special"
+ purpose = "밤 사냥 출전 위치를 고름"
+-tooltip = PackedStringArray("18:00 ~ 04:00에 누르면 출전 위치 고르기", "밤 지도에서 포탈 거점의", ">마을 일을 풀면 후보에 나옴")
++tooltip = PackedStringArray("18:00 ~ 04:00에 누르면 출전 위치 고르기", "밤 지도에서 포탈 거점의", ">마을의 포탈을 열면 후보에 나옴")
+ max_count = 1
+ blueprint = true
+ max_level = 3
+diff --git a/data/story/main_quest_oath.tres b/data/story/main_quest_oath.tres
+index b50a237..59f62bd 100644
+--- a/data/story/main_quest_oath.tres
++++ b/data/story/main_quest_oath.tres
+@@ -75,6 +75,40 @@ rows = Array[Dictionary]([{
+ }, {
+ "answer": "",
+ "done": "",
++"from": 4,
++"goal": "집 오른쪽 부서진 포탈을 눌러 고치기 (돌 20)",
++"grade": 0,
++"id": "c1r",
++"question": "",
++"recruit_pick": [],
++"sebas": "성보다 오래된 문입니다. 돌 몇 개가 빠졌을 뿐이지요. 사람보다 고치기 쉽습니다.",
++"stage": 2,
++"sub": 10,
++"title": "부서진 포탈 고치기",
++"unique": "",
++"wait": "",
++"when": "day",
++"who": ""
++}, {
++"answer": "",
++"done": "",
++"from": 4,
++"goal": "가까운 마을로 가서 그 마을의 포탈을 눌러 성의 포탈과 잇기",
++"grade": 0,
++"id": "c1p",
++"question": "",
++"recruit_pick": [],
++"sebas": "이제 고장은 아닙니다. 맞은편이 없을 뿐이지요.",
++"stage": 2,
++"sub": 9,
++"title": "꺼진 포탈 잇기",
++"unique": "",
++"wait": "",
++"when": "night",
++"who": ""
++}, {
++"answer": "",
++"done": "",
+ "from": 3,
+ "goal": "동쪽 교수대에서 카스 구하기",
+ "grade": 0,
+diff --git a/data/villages/dwarf_village.tres b/data/villages/dwarf_village.tres
+index 2fab0ea..df25d88 100644
+--- a/data/villages/dwarf_village.tres
++++ b/data/villages/dwarf_village.tres
+@@ -51,6 +51,13 @@ buildings = Array[Dictionary]([{
+ "size": Vector2i(4, 3),
+ "favor": 30,
+ "tip": "정찰제 · 오늘 찾는 것"
++}, {
++"id": "old_gate",
++"name": "포탈",
++"cell": Vector2i(6, 10),
++"size": Vector2i(3, 2),
++"favor": 0,
++"tip": "성으로 가는 문"
+ }])
+ people = 10
+ entry = Vector2i(12, 15)
+diff --git a/data/villages/goblin_market.tres b/data/villages/goblin_market.tres
+index 901225b..0ea6bf3 100644
+--- a/data/villages/goblin_market.tres
++++ b/data/villages/goblin_market.tres
+@@ -8,7 +8,7 @@ id = "goblin_market"
+ display_name = "고블린 땅굴 시장"
+ race = "goblin"
+ size = Vector2i(22, 13)
+-rows = Array[String](["######################", "#......#......#......#", "#......#......#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "###=######==######=###", "#......##....##......#", "#......#.c..c.#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "##########==##########"])
++rows = Array[String](["######################", "#......#......#......#", "#......#......#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "###=######==######=###", "#......##....##......#", "#......#.c....#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "##########==##########"])
+ buildings = Array[Dictionary]([{
+ "id": "junk_stall",
+ "name": "잡동사니 노점",
+@@ -44,6 +44,13 @@ buildings = Array[Dictionary]([{
+ "size": Vector2i(4, 3),
+ "favor": 50,
+ "tip": "수상한 지도"
++}, {
++"id": "old_gate",
++"name": "포탈",
++"cell": Vector2i(11, 8),
++"size": Vector2i(3, 2),
++"favor": 0,
++"tip": "성으로 가는 문"
+ }])
+ people = 9
+ entry = Vector2i(10, 12)
+diff --git a/data/villages/wolf_village.tres b/data/villages/wolf_village.tres
+index 6574e47..22abe59 100644
+--- a/data/villages/wolf_village.tres
++++ b/data/villages/wolf_village.tres
+@@ -51,6 +51,13 @@ buildings = Array[Dictionary]([{
+ "size": Vector2i(3, 3),
+ "favor": 70,
+ "tip": "피를 바쳐 늑대 무리를 달램"
++}, {
++"id": "old_gate",
++"name": "포탈",
++"cell": Vector2i(11, 10),
++"size": Vector2i(3, 2),
++"favor": 0,
++"tip": "성으로 가는 문"
+ }])
+ people = 8
+ entry = Vector2i(10, 13)
+diff --git a/data/villages/wraith_abbey.tres b/data/villages/wraith_abbey.tres
+index 8e20746..b00c4a6 100644
+--- a/data/villages/wraith_abbey.tres
++++ b/data/villages/wraith_abbey.tres
+@@ -8,7 +8,7 @@ id = "wraith_abbey"
+ display_name = "망령 수도원"
+ race = "wraith"
+ size = Vector2i(18, 18)
+-rows = Array[String](["##################", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#..============..#", "#.......==.......#", "#g.g..c.==....g.g#", "#.......==.......#", "#================#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.g.g...==...g.g.#", "########==########"])
++rows = Array[String](["##################", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#..============..#", "#.......==.......#", "#g.g..c.==....g.g#", "#.......==.......#", "#================#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.g.....==...g.g.#", "########==########"])
+ buildings = Array[Dictionary]([{
+ "id": "confession",
+ "name": "고해소",
+@@ -33,7 +33,7 @@ buildings = Array[Dictionary]([{
+ }, {
+ "id": "name_graves",
+ "name": "이름 없는 무덤 셋",
+-"cell": Vector2i(2, 11),
++"cell": Vector2i(2, 10),
+ "size": Vector2i(4, 2),
+ "favor": 0,
+ "tip": "묘비 셋"
+@@ -44,6 +44,13 @@ buildings = Array[Dictionary]([{
+ "size": Vector2i(4, 3),
+ "favor": 70,
+ "tip": "부원장의 오래된 설계도"
++}, {
++"id": "old_gate",
++"name": "포탈",
++"cell": Vector2i(4, 14),
++"size": Vector2i(3, 2),
++"favor": 0,
++"tip": "성으로 가는 문"
+ }])
+ people = 5
+ entry = Vector2i(9, 17)
+diff --git a/docs/data/buildings.csv b/docs/data/buildings.csv
+index 686f3d4..51a16a7 100644
+--- a/docs/data/buildings.csv
++++ b/docs/data/buildings.csv
+@@ -50,7 +50,7 @@ donor_fountain,피의 분수,새벽마다 피가 고이는 분수,2x2,20,0,15,0,
+ artisan_workshop,장인의 공방,영지민 일 경험을 늘림,4x4,30,4,6,0,0,120,1,false,,,"영지민 일 경험 ×1.5 / 1.75 / 2. 설계도 (떠돌이 행상, C-054)",0,true,3,,,,,C-054 설계도,,village,,,,0,,,,,0,0,0,0,0,영지민 일 경험 ×1.5 (★가 빨리 오름)|설계도가 있어야 · 영지에 하나,1,7,7,,0,,true,,,,,,
+ bat_nest,박쥐 둥지,밤 박쥐 정찰을 한 번 더,2x2,0,5,9,0,0,60,1,false,,,"밤 지도 박쥐 정찰 +1 / 2 / 3번 · 피 냄새 피 0. 설계도 (늑대 굴 보스, C-054)",0,true,3,,,,,C-054 설계도,,village,,,,0,,,,,0,0,0,0,0,박쥐 정찰 +1번 (밤마다)|피 냄새 비용 0|설계도가 있어야 · 영지에 하나,1,0,0,,0,,true,shadow_silk:3,,,,,
+ lord_hall,영주의 연회장,7일마다 연회를 엶,6x6,60,4,12,0,0,240,2,false,,,"7일마다 연회: 영지 전체 기분 +10 / 12 / 14 (3일) · 의심 −10 / 12 / 14. 설계도 (포로 호송대 귀족, C-054)",0,true,3,,,,,C-054 설계도,,welfare,,,,0,,,,,0,0,0,0,0,7일마다 연회: 기분 +10 · 의심 −10|설계도가 있어야 · 영지에 하나,1,12,18,,0,,true,votive_wax:3,,,,,
+-portal,포탈,밤 사냥 출전 위치를 고름,6x6,0,0,20,0,0,240,1,false,,,성 · 열린 포탈 거점에서 출전 (C-117). 밤 도중 열린 거점끼리 건너가기는 2레벨 3번 · 3레벨 5번 (C-171 · C-191 · C-320),0,false,3,,,,,C-112 ④ (비용 임시) · 설계도는 첫 포탈 거점을 연 다음 날 (늦어도 2단계 승급 때),,special,,,,0,,,,,0,0,0,0,0,18:00 ~ 04:00에 누르면 출전 위치 고르기|밤 지도에서 포탈 거점의|>마을 일을 풀면 후보에 나옴,1,0,0,,0,0,true,rune_stone:3;realm_mark:1,,,stage:2,,
++portal,포탈,밤 사냥 출전 위치를 고름,6x6,0,0,20,0,0,240,1,false,,,성 · 열린 포탈 거점에서 출전 (C-117). 밤 도중 열린 거점끼리 건너가기는 2레벨 3번 · 3레벨 5번 (C-171 · C-191 · C-320),0,false,3,,,,,C-112 ④ (비용 임시) · 설계도는 첫 포탈 거점을 연 다음 날 (늦어도 2단계 승급 때),,special,,,,0,,,,,0,0,0,0,0,18:00 ~ 04:00에 누르면 출전 위치 고르기|밤 지도에서 포탈 거점의|>마을의 포탈을 열면 후보에 나옴,1,0,0,,0,0,true,rune_stone:3;realm_mark:1,,,stage:2,,
+ torch_pillar,빗물통,성 앞 방어 때 꽂힌 횃불 · 성광탄을 일찍 끔,1x1,0,3,1,0,0,60,1,false,,,성 앞 방어: 가까이 꽂힌 횃불 · 성광탄을 4초 일찍 끔 (2개까지 · C-203 6-3). 방어선 안 (C-057),0,true,3,,,,,C-057 새로,,defense,,,,0,,,,,0,0,0,0,0,성 앞 방어: 꽂힌 횃불 · 성광탄을|>4초 일찍 끔 (2개까지)|방어선(영주 집 8칸) 안에서만,,0,0,,0,,,,,,,,
+ shop,상점,떠돌이 상인이 차린 가게. 물건을 사고팜,4x4,0,13,15,0,0,120,1,false,,,물건을 사고팜 · 장날 특별 물건 (C-086). 2 · 3레벨 늘 파는 물건 수량 +1 · +2,0,true,3,,,,,C-086 · C-189 연구 「장사」로 열림 · 첫 1채는 재료 절반,,gold,,,,0,,,,,0,0,0,0,0,물건을 사고팜|장날(4 · 11 · 18 · 25일)엔 특별 물건|06:00~22:00,1,4,0,,0,,,,research,trade,,,
+ hunters_guild,길드,밤에 데려갈 모험가 수를 정함,4x4,0,15,5,0,0,120,1,false,,,밤에 데려갈 모험가 2 / 3 / 4,0,true,3,,,,,C-099 레벨별 비용은 territory_rules upgrade_costs,,support,,,,0,,,,,0,0,0,0,0,밤에 데려갈 모험가 2 / 3 / 4명|모험가는 집에서 자고 낮 일을 하나씩 맡음,1,0,0,,0,,,,night_return,,companions:3,companions:4,
+diff --git a/docs/data/main_quest_oath.csv b/docs/data/main_quest_oath.csv
+index b6fa140..3906a1e 100644
+--- a/docs/data/main_quest_oath.csv
++++ b/docs/data/main_quest_oath.csv
+@@ -3,6 +3,8 @@ c0,1,0,,,,서장 · 잿빛 송곳니,서장의 마지막 단계 「길드 완공
+ c1,2,0,,,,1장 · 이름을 빌린 영애,7일 감찰 결과가 나옴 (등급 상관없이),2,감찰 등급 보상 그대로 · 이름 있는 관리인 1명,rc_tax_officer|rc_cook|rc_hunter,이름은 빌렸습니다. 이제 그 이름으로 이레를 버티시면 됩니다.,,오늘 밤 할 일은 끝났다. 더 사냥하거나 성으로,케일 남작은 무엇을 감추고 있나,"감찰관 뒤로 남작이 꺼지지 않는 등불을 들고 왔다. 저 등불을, 어디서 봤지."
+ c1s,2,1,day,2,,에버른 가 공부,하루에 하나씩 셋 다 외우기 (6일까지),,,,빌린 이름도 외워는 두셔야지요. 하루에 하나씩입니다.,,,,
+ c1a,2,2,night,1,h_brann,거미줄의 용병,서쪽 거미 숲에서 브란 구하기,,,,,,,,
++c1r,2,10,day,4,,부서진 포탈 고치기,집 오른쪽 부서진 포탈을 눌러 고치기 (돌 20),,,,성보다 오래된 문입니다. 돌 몇 개가 빠졌을 뿐이지요. 사람보다 고치기 쉽습니다.,,,,
++c1p,2,9,night,4,,꺼진 포탈 잇기,가까운 마을로 가서 그 마을의 포탈을 눌러 성의 포탈과 잇기,,,,이제 고장은 아닙니다. 맞은편이 없을 뿐이지요.,,,,
+ c1b,2,3,night,3,h_kas,새벽의 밧줄,동쪽 교수대에서 카스 구하기,,,,,,,,
+ c1l,2,4,day,4,,감찰 준비,감찰 장부 ✔ 채우기 (7일 18:00까지),,,,감찰관은 마을을 보러 오는 게 아닙니다. 장부와 다른 곳을 보러 오지요.,,,,
+ c1c,2,5,night,4,h_sera,값이 매겨진 사냥꾼,서쪽 오두막에서 세라 구하기,,,,,,,,
+diff --git a/scripts/field/field_rules.gd b/scripts/field/field_rules.gd
+index cf60eec..f89e5d8 100644
+--- a/scripts/field/field_rules.gd
++++ b/scripts/field/field_rules.gd
+@@ -318,6 +318,8 @@ extends Resource
+ ## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
+ @export var bell_suspicion: int = 3
+ @export var bell_minutes: int = 10
++## 옛 부원장의 방 (C-335, 새 이야기): 설계도 대신 주는 룬 돌 = 성의 포탈을 2레벨로 올리는 몫 (임시)
++@export var abbot_runes: int = 5
+ ## 망령 수도원 (C-322, 가안): 자정 미사 시각 · 그때 종의 의심 − / 이름 찾기 시간 · 하나마다 영혼 재 · 호감 · 다섯을 다 찾으면 촛농 · 의심 − / 이야기 값 시간 · 밤마다 수
+ @export var mass_hours: Vector2i = Vector2i(0, 1)
+ @export var mass_suspicion: int = 5
+diff --git a/scripts/field/night_map_logic.gd b/scripts/field/night_map_logic.gd
+index be08d04..58f7436 100644
+--- a/scripts/field/night_map_logic.gd
++++ b/scripts/field/night_map_logic.gd
+@@ -232,6 +232,8 @@ var lord_hp_cost_pct: int = 0
+ ## 06:00 이후 햇빛 피해 횟수 (런이 영주 HP에 적용)
+ var sun_hits: int = 0
+ var returned: bool = false
++## 이 밤을 마을 포탈로 끝냈으면 그 자리 (화면: 포탈을 건너는 모습). 걸어서 성에 왔으면 ""
++var portal_home: String = ""
+ ## 다음 날 의심 · 새벽 소식 한 줄 · 포로 · 동료 충성 변화 (귀환 때 런이 처리)
+ var suspicion: int = 0
+ ## 망령의 종 (C-112 ⑥): 다음 날 의심 −
+@@ -567,7 +569,7 @@ func _road_cost(a: String, b: String, road_minutes: int) -> int:
+ func base_open(site_id: String) -> bool:
+ 	var vid: String = village_id(site_id)
+ 	if vid != "":
+-		if flags.has("occupied:" + vid):
++		if flags.has("occupied:" + vid) and not oath_story:  # 새 이야기는 점령해도 포탈을 눌러야 이어짐 (C-335)
+ 			return true
+ 		if flags.has("hostile:" + vid):
+ 			return false
+@@ -576,12 +578,59 @@ func base_open(site_id: String) -> bool:
+ 	return flags.has("base_open:" + site_id)
+ 
+ 
++## 마을 일을 풀었음 (C-335). 새 이야기: 작은 마을은 포탈이 빛나기 시작할 뿐, 눌러야 이어짐 (종족 마을은 일과 상관없이 늘 누를 수 있음). 옛 이야기: 바로 열림
++func _deed_base(site_id: String) -> void:
++	if not oath_story:
++		_open_base(site_id)
++		return
++	if site_role(site_id) != "base" or village_id(site_id) != "" or flags.has("base_open:" + site_id) or flags.has("base_ready:" + site_id):
++		return
++	flags["base_ready:" + site_id] = true
++	message.emit(("%s의 꺼진 포탈이 빛나기 시작했다. %s성과 이어진다." % [String(map.site(site_id).name), "누르면 " if site == site_id else "돌아가서 누르면 "]) if flags.has("gate_fixed")
++		else "%s 사람들이 포탈을 쓰게 해 준다. 하지만 맞은편, 성의 포탈이 부서져 있다." % String(map.site(site_id).name))
++
++
++## 지금 눌러서 이을 수 있는 포탈인가 (C-335): 종족 마을 = 적대만 아니면 · 작은 마을 = 마을 일을 푼 뒤
++func can_link(site_id: String) -> bool:
++	if not flags.has("gate_fixed"):  # 성의 포탈부터 고쳐야 함 (낮, RunState.make_night_map이 넣음)
++		return false
++	if not oath_story or site_role(site_id) != "base" or flags.has("base_open:" + site_id):
++		return false
++	var vid: String = village_id(site_id)
++	return not flags.has("hostile:" + vid) if vid != "" else flags.has("base_ready:" + site_id)
++
++
++## 성의 포탈이 부서져서 못 잇는 자리인가 (C-335): 적대 · 이미 이은 곳은 아님
++func gate_broken_here(site_id: String) -> bool:
++	return oath_story and not flags.has("gate_fixed") and site_role(site_id) == "base" and not flags.has("base_open:" + site_id) and not village_hostile(site_id)
++
++
++## 마을의 포탈을 누름 (C-335, 0분)
++func link_base(site_id: String) -> bool:
++	if site != site_id or not can_link(site_id):
++		return false
++	flags.erase("base_ready:" + site_id)
++	_open_base(site_id)
++	changed.emit()
++	return true
++
++
++## 안 잇고 떠나려 함 (C-335): 마을마다 한 번만 true → 화면이 세바스 한마디를 띄움
++func take_link_reminder(site_id: String) -> bool:
++	if not can_link(site_id) or flags.has("link_told:" + site_id):
++		return false
++	flags["link_told:" + site_id] = true
++	return true
++
++
+ ## 거점의 포탈을 엶 (1막 동안)
+ func _open_base(site_id: String) -> void:
+ 	if site_role(site_id) != "base" or flags.has("base_open:" + site_id):
+ 		return
+ 	flags["base_open:" + site_id] = true
+-	message.emit("%s의 포탈이 열렸다! %s, 여기서 밤을 끝낼 수 있다." % [String(map.site(site_id).name), "성의 포탈을 고치면 여기서 출발할 수 있고" if oath_story else "다음 밤부터 갈림길에서 고를 수 있고"])
++	var town: String = String(map.site(site_id).name)
++	var first: bool = oath_story and not flags.keys().any(func(k: String) -> bool: return k.begins_with("base_open:") and k != "base_open:" + site_id)
++	message.emit(("성의 꺼진 포탈에 불이 들어왔다. " if first else "") + "%s의 포탈이 성과 이어졌다! 여기서 밤을 끝낼 수 있고, 다음 밤부터 여기서 출발할 수 있다." % town)  # 성의 포탈 (C-335)
+ 	var realm: String = site_realm(site_id)
+ 	if realm != "" and _band_key_base(realm) == site_id:  # 띠 2 열쇠 (C-163)
+ 		_note_familiar(realm, 2)
+@@ -1419,6 +1468,10 @@ func role_note(site_id: String) -> String:
+ 		"base":
+ 			if base_open(site_id):
+ 				return "포탈 거점 (열림) — 갈림길에서 여기로 출전 · 여기서 밤을 끝낼 수 있음"
++			if gate_broken_here(site_id):
++				return "포탈 거점 (꺼짐) — 영지에서 성의 포탈을 고치면 이을 수 있음"
++			if oath_story and (can_link(site_id) or village_id(site_id) != ""):  # C-335
++				return "포탈 거점 (꺼짐) — %s" % (("적대 마을이라 이을 수 없음" if village_hostile(site_id) else "잠시 닫힘") if not can_link(site_id) else ("마을에 들어가 포탈을 누르면 성과 이어짐" if village_id(site_id) != "" else "포탈이 빛나고 있음. 가서 누르면 성과 이어짐"))
+ 			return "포탈 거점 (닫힘) — 걸어서 닿아 마을 일 (%s)을 풀면 열림" % base_task_text(site_id)
+ 		"elite":
+ 			return "경계 강적 — 쓰러뜨렸다" if flags.has("slain:" + site_id) else "경계 강적의 자리"
+@@ -2104,6 +2157,12 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
+ 		options.append(_option("miner_keep", "✦ 몫을 다 가진다"))
+ 	if base_open(site):
+ 		_base_open_options(options)
++	elif can_link(site):  # C-335: 마을 안의 포탈을 누름
++		options.append({"id": "base_info", "label": "포탈 꺼짐 — 마을 안의 포탈을 누르면 성과 이어짐", "enabled": false, "reason": "마을로 들어가서"})
++	elif gate_broken_here(site):
++		options.append({"id": "base_info", "label": "포탈 꺼짐 — 영지에서 성의 포탈부터 고쳐야 이어짐", "enabled": false, "reason": "성의 포탈이 부서짐"})
++	elif oath_story:  # 포위 · 반격으로 닫힘 (C-119)
++		options.append({"id": "base_info", "label": "포탈 닫힘 — %d일 밤까지" % int(flags.get("base_closed:" + site, 0)), "enabled": false, "reason": "며칠 뒤 다시 열림"})
+ 	else:
+ 		options.append({"id": "base_info", "label": "포탈 닫힘 — 마을 안에서 선물이나 의뢰를 하%s면 열림" % ("거나 놀이에서 이기" if data != null and data.play != "" else ""), "enabled": false, "reason": "마을로 들어가서"})
+ 	if not flags.has("occupied:" + vid):
+@@ -2140,7 +2199,7 @@ func village_favor_add(at: String, amount: int, why: String, deed: bool = false)
+ 	if amount == 0 or vid == "":
+ 		return
+ 	if deed and amount > 0 and not village_hostile(vid):
+-		_open_base(village_site(vid))
++		_deed_base(village_site(vid))
+ 		_add_rage(rules.rage_base_deed, "거점 마을 일", site_realm(village_site(vid)))
+ 	if _village_dwarf(vid):
+ 		_add_favor(amount, why)
+@@ -2237,7 +2296,7 @@ func _village_quest_done(vid: String, result: String = "") -> void:
+ 		flags["vq:" + vid] = result
+ 	village_favor_add(vid, int(c.get("favor", rules.favor_quest)), "부탁" if not c.is_empty() else "의뢰", true)
+ 	if not village_hostile(vid):
+-		_open_base(village_site(vid))
++		_deed_base(village_site(vid))
+ 	if vid != "wraith_abbey":
+ 		return
+ 	reveal_hidden("saint_tomb", "망령이 속삭인다. " + String(HIDDEN.saint_tomb.rumor))  # 숨은 자리 단서 (C-176)
+@@ -3230,7 +3289,7 @@ func _arrive(to: String, m: int, text: String, home: bool = false) -> String:
+ 	_move_caravans()
+ 	if home:
+ 		returned = true
+-		text = ("성으로 돌아왔다." if to == _castle() else "%s의 포탈로 성에 돌아왔다." % String(map.site(to).name)) + (" (새벽 손실 %d%%)" % roundi(dawn_loss() * 100) if is_dawn() else "")
++		text = _home_text(to) + (" (새벽 손실 %d%%)" % roundi(dawn_loss() * 100) if is_dawn() else "")
+ 	else:
+ 		_move_wolfpack()
+ 	message.emit(text)
+@@ -3278,6 +3337,14 @@ func can_bribe(pin: Dictionary) -> bool:
+ 	return has_map_skill(FINCH) and String(pin.get("kind", "")) in ["convoy", "caravan", "depot"] and int(pin.get("index", 0)) == 0 and int(loot.get("gold", 0)) >= rules.bribe_gold
+ 
+ 
++## 밤이 끝난 글: 걸어서 성 / 마을 포탈로 성
++func _home_text(at: String) -> String:
++	if at == _castle():
++		return "성으로 돌아왔다."
++	portal_home = at
++	return "%s의 포탈을 지나 성에 돌아왔다." % String(map.site(at).name)
++
++
+ ## [귀환]: 가장 가까운 성 · 열린 거점까지 한 번에 — 이 밤 지나온 길은 칸마다 절반 (C-118). 지나는 자리의 핀 · 일은 그대로. 밤 끝
+ func go_home() -> String:
+ 	if returned or is_waiting_battle() or finale_fighting() or instant_asking() or choice_asking():
+@@ -3290,7 +3357,7 @@ func go_home() -> String:
+ 		return ""
+ 	if site == target:  # 성 · 열린 거점에 서 있으면 바로
+ 		returned = true
+-		var text: String = "돌아왔다."
++		var text: String = _home_text(site)
+ 		message.emit(text)
+ 		changed.emit()
+ 		return text
+@@ -3770,6 +3837,14 @@ func _base_options(pin: Dictionary, options: Array[Dictionary]) -> void:
+ 		_base_open_options(options)
+ 		options.append(_option("pass", "지나간다"))
+ 		return
++	if can_link(site):  # 마을 일은 풀었고 포탈만 남음 (C-335)
++		options.append(_option("link_portal", "빛나는 포탈을 누른다 (성과 이어짐)"))
++		options.append(_option("pass", "지나간다"))
++		return
++	if gate_broken_here(site) and flags.has("base_ready:" + site):  # 마을 일은 풀었지만 성의 포탈이 부서짐
++		options.append({"id": "base_info", "label": "포탈을 누른다", "enabled": false, "reason": "성의 포탈부터 고쳐야 함"})
++		options.append(_option("pass", "지나간다"))
++		return
+ 	var town: Dictionary = SmallVillageData.of(site)
+ 	match String(map.site(site).get("task", "quest")):
+ 		"kiln", "toll", "regrave", "quiet":  # 14칸 마을 (C-322): 여는 법이 저마다
+@@ -3778,15 +3853,15 @@ func _base_options(pin: Dictionary, options: Array[Dictionary]) -> void:
+ 					continue
+ 				options.append(_way_option(pin, way))
+ 		"gift":
+-			var gift: Dictionary = _option("base_gift", "선물을 건넨다 (금화 %d) — 포탈이 열림" % rules.base_gift_gold)
++			var gift: Dictionary = _option("base_gift", "선물을 건넨다 (금화 %d) — 포탈을 이을 수 있음" % rules.base_gift_gold)
+ 			if int(loot.get("gold", 0)) < rules.base_gift_gold:
+ 				gift.enabled = false
+ 				gift.reason = "오늘 밤 모은 금화 %d 필요" % rules.base_gift_gold
+ 			options.append(gift)
+ 		"fight":
+-			options.append(_option("base_fight", "진지를 친다 (짧은 전투) — 이기면 포탈이 열림"))
++			options.append(_option("base_fight", "진지를 친다 (짧은 전투) — 이기면 포탈을 이을 수 있음"))
+ 		_:
+-			var quest: Dictionary = _option("base_quest", "의뢰를 받는다 (+%d분) — 근처의 적을 쓰러뜨리면 포탈이 열림" % rules.base_quest_minutes)
++			var quest: Dictionary = _option("base_quest", "의뢰를 받는다 (+%d분) — 근처의 적을 쓰러뜨리면 포탈을 이을 수 있음" % rules.base_quest_minutes)
+ 			if bool(pin.get("quest_taken", false)):
+ 				quest.enabled = false
+ 				quest.reason = "이미 받았다"
+@@ -3801,7 +3876,7 @@ func _way_option(pin: Dictionary, w: Dictionary) -> Dictionary:
+ 		var foe: Dictionary = pin.duplicate()
+ 		foe.merge({"kind": "base_quest", "battles": [String(w.group)], "index": 0}, true)
+ 		note = (note + " " + danger_text(danger(foe))).strip_edges()
+-	var o: Dictionary = _option("way:" + String(w.id), "%s (%s) — 포탈이 열림" % [String(w.label), note])
++	var o: Dictionary = _option("way:" + String(w.id), "%s (%s) — 포탈을 이을 수 있음" % [String(w.label), note])
+ 	if String(w.kind) == "pay" and int(loot.get("gold", 0)) < rules.town_pay_gold:
+ 		o.enabled = false
+ 		o.reason = "오늘 밤 모은 금화 %d 필요 · 지금 %d" % [rules.town_pay_gold, int(loot.get("gold", 0))]
+@@ -3828,7 +3903,7 @@ func _open_way(pin: Dictionary, id: String) -> String:
+ 			_spend(rules.town_work_minutes)
+ 		"pay":
+ 			_add_loot("gold", -rules.town_pay_gold)
+-	_open_base(site)
++	_deed_base(site)
+ 	_add_rage(rules.rage_base_deed, "거점 마을 일", site_realm(site))
+ 	return String(w.said)
+ 
+@@ -4224,12 +4299,16 @@ func act(option: String) -> String:
+ 			cart_visited = true
+ 		cart_opened.emit()
+ 		text = "검은 천을 두른 마차의 문이 소리 없이 열린다."
++	elif option == "link_portal":  # C-335
++		if not link_base(site):
++			return ""
++		text = "포탈이 보랏빛으로 차오른다. 문 너머로 성의 뜰이 보인다."
+ 	elif option == "base_gift":  # 거점 마을 일 (C-117)
+ 		if int(loot.get("gold", 0)) < rules.base_gift_gold:
+ 			return ""
+ 		_add_loot("gold", -rules.base_gift_gold)
+ 		text = "마을 사람들에게 선물을 건넸다. 굳어 있던 얼굴들이 조금 풀린다. (금화 −%d)" % rules.base_gift_gold
+-		_open_base(site)
++		_deed_base(site)
+ 		_add_rage(rules.rage_base_deed, "거점 마을 선물", site_realm(site))
+ 	elif option == "base_quest":
+ 		if bool(pin.get("quest_taken", false)):
+@@ -4276,7 +4355,7 @@ func act(option: String) -> String:
+ 		if not base_open(site):
+ 			return ""
+ 		returned = true
+-		text = "%s의 포탈로 성에 돌아왔다." % String(map.site(site).name)
++		text = _home_text(site)
+ 	elif option == "leave":
+ 		text = "자리를 떴다."
+ 		_finish_pin(pin)
+@@ -4385,7 +4464,7 @@ func _pin_won(pin: Dictionary) -> void:
+ 			message.emit(_open_treasure(1.0))
+ 		"base_quest":
+ 			message.emit("의뢰를 마쳤다.")
+-			_open_base(String(pin.get("base", "")))
++			_deed_base(String(pin.get("base", "")))
+ 			_add_rage(rules.rage_base_deed, "거점 마을 의뢰", site_realm(String(pin.get("base", ""))))
+ 		"clue":
+ 			if not pin.has("tclue"):
+@@ -4941,7 +5020,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
+ 					elif village_data(String(pin.village_quest)).quest.has("text"):
+ 						message.emit(String(village_data(String(pin.village_quest)).quest.text))
+ 				if pin.kind == "base" and bool(pin.get("base_fight", false)):  # 거점 마을 일 · 짧은 전투 (C-117)
+-					_open_base(at)
++					_deed_base(at)
+ 				if pin.kind == "abduct" and bool(pin.get("occupy", false)):  # 점령 (C-112 ⑤): 내 마을 · 매일 새벽 공물 · 출전 위치
+ 					flags["occupied:" + village_id(at)] = true
+ 					_home_cache.clear()
+@@ -4949,7 +5028,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
+ 					var vd: VillageData = village_data(at)
+ 					if vd != null and vd.race == "dwarf":
+ 						_add_rage(rules.rage_occupy, "마을 점령")
+-					message.emit("%s 점령! 이제 내 마을이다. 매일 새벽 공물이 오고, 포탈로 여기서 출전할 수 있다." % String(map.site(at).name))
++					message.emit("%s 점령! 이제 내 마을이다. 매일 새벽 공물이 오고, %s." % [String(map.site(at).name), "마을 안의 포탈을 누르면 여기서 출전할 수 있다" if can_link(at) else "포탈로 여기서 출전할 수 있다"])
+ 				if pin.kind == "bandit":
+ 					_maybe_artisan("clerk", rules.artisan_chance_low)
+ 				if pin.kind == "beast" and String(map.site(at).get("zone", "")) == "west_deep":
+@@ -5399,9 +5478,9 @@ func _reward_text(pin: Dictionary) -> String:
+ 		"elite":
+ 			return "피 · 보물상자 (적 레벨 +%d)" % rules.elite_level_up
+ 		"base":
+-			return "쉼터 · 회복약 · 포탈" if base_open(_pin_site(pin)) else "마을 일 (%s)을 풀면 포탈이 열림" % base_task_text(_pin_site(pin))
++			return "쉼터 · 회복약 · 포탈" if base_open(_pin_site(pin)) else ("포탈을 누르면 성과 이어짐" if can_link(_pin_site(pin)) else "성의 포탈을 고친 뒤 이을 수 있음" if flags.has("base_ready:" + _pin_site(pin)) else "마을 일 (%s)을 풀면 포탈을 이을 수 있음" % base_task_text(_pin_site(pin)))
+ 		"base_quest":
+-			return "거점의 포탈이 열림"
++			return "거점의 포탈을 이을 수 있음"
+ 		"twig_small":
+ 			return "작은 보상 (그 영지 자원 · 금화)"
+ 		"twig_good":
+diff --git a/scripts/field/night_map_scene.gd b/scripts/field/night_map_scene.gd
+index fbedd8d..81a05e1 100644
+--- a/scripts/field/night_map_scene.gd
++++ b/scripts/field/night_map_scene.gd
+@@ -76,6 +76,9 @@ var _fly_points: PackedVector2Array = []
+ var _fly_t: float = 0.0
+ var _fly_to: String = ""
+ var _fly_home: bool = false
++## 포탈로 돌아가는 연출: 고리 크기 0 ~ 1 (-1 = 없음)
++const PORTAL_SECONDS: float = 0.6
++var _portal_t: float = -1.0
+ var _fly_plan: String = ""
+ ## 이번 날기 연출 길이 (초, 0 = rules.move_anim_seconds). 자동 이동은 한 칸 0.4초 (C-174)
+ var _fly_secs: float = 0.0
+@@ -415,7 +418,7 @@ func _test_auto_tick(delta: float) -> void:
+ 	if ConfirmBox.is_open():
+ 		ConfirmBox.close_any()
+ 		return
+-	if is_instance_valid(_journal) or is_instance_valid(_cart_screen) or is_instance_valid(_village_screen) or _night.is_waiting_battle():
++	if is_instance_valid(_journal) or is_instance_valid(_cart_screen) or is_instance_valid(_village_screen) or is_instance_valid(_portal_map) or _night.is_waiting_battle():
+ 		return
+ 	if _instant_open:  # 즉결 결과 창: [확인] (지면 끔)
+ 		var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+@@ -561,7 +564,7 @@ func _gui_input(event: InputEvent) -> void:
+ 
+ ## 휠 · 끌기 · WASD · M · 버튼을 안 받는 때: 날아가는 중 · 세바스가 자리를 가리키는 중 · 일지 창 · 확인 창
+ func _view_locked() -> bool:
+-	return _night == null or _leaving or _fly_to != "" or _tour_on or is_instance_valid(_journal) or ConfirmBox.is_open()
++	return _night == null or _leaving or _fly_to != "" or _tour_on or is_instance_valid(_journal) or is_instance_valid(_portal_map) or ConfirmBox.is_open()
+ 
+ 
+ ## 확대 단계를 바꿈. anchor (화면 좌표) 아래의 지도 점이 그 자리에 남게 (없으면 화면 가운데). 전체 지도는 늘 한가운데
+@@ -764,7 +767,7 @@ func _auto_start(sure: bool = false) -> void:
+ 	if _preview_to == "" or _fly_to != "":
+ 		return
+ 	var pick: Dictionary = _preview_route()
+-	if (pick.path as Array).size() < 2:
++	if (pick.path as Array).size() < 2 or _ask_link(_auto_start.bind(sure)):
+ 		return
+ 	if not sure and _warns_at(_preview_to):  # 끝 칸이 위험한 무리 (C-266): 가운데 칸은 싸우기 전에 멈춤
+ 		_ask_danger(_preview_to, _auto_start.bind(true))
+@@ -951,7 +954,7 @@ func _press_option(option: String) -> void:
+ 
+ ## 이웃 자리로 1.5초 날아가는 연출 → 도착하면 move_to (plan "bribe" = 핀치의 뇌물로 통과 · "sneak" = 그림자 걸음으로 지나치기)
+ func _fly(at: String, plan: String = "") -> void:
+-	if _fly_to != "" or not _night.can_move(at):
++	if _fly_to != "" or not _night.can_move(at) or _ask_link(_fly.bind(at, plan)):
+ 		return
+ 	_selected = ""
+ 	_clear_pin_box()
+@@ -1034,8 +1037,8 @@ func _apply_costs() -> void:
+ 
+ 
+ func _act(option: String) -> void:
+-	if option == "portal_hop":  # 포탈 건물 (C-171): 건너갈 열린 거점 고르기 작은 창
+-		_ask_portal_hop()
++	if option == "portal_hop":  # 포탈 건물 (C-171): 포탈 지도 (C-335)
++		_open_portal_map()
+ 		return
+ 	if option in ["finale", "surrender"]:  # 핵심부 결전 (C-119): 확인 창 — 돌아갈 수 없음
+ 		if ConfirmBox.is_open():
+@@ -1055,30 +1058,57 @@ func _act(option: String) -> void:
+ 	_after_action()
+ 
+ 
+-## 포탈로 건너가기 (C-171): 열린 거점 목록 (이름 · 영지 · 칸) → 고르면 0분 이동
+-func _ask_portal_hop() -> void:
+-	if ConfirmBox.is_open() or not _night.can_portal_hop():
++## 포탈 지도 (C-171 · C-335): 이은 마을에서 포탈을 누르거나 [포탈로 건너간다] → 전체 지도에서 고름. 마을 = 0분 건너가기, 성 = 되묻고 밤을 끝냄
++var _portal_map: PortalMapWindow
++
++
++func _open_portal_map() -> void:
++	if ConfirmBox.is_open() or is_instance_valid(_portal_map) or _night.returned or _night.is_waiting_battle() or not _night.base_open(_night.site):
+ 		return
+-	var picks: Array[String] = []
+-	var list := VBoxContainer.new()
+-	list.name = "PortalHopList"
+-	list.add_theme_constant_override("separation", 4)
++	var castle: String = _night._castle()
++	var targets: Dictionary = {castle: PackedStringArray(["포탈로 성에 돌아감", "오늘 밤을 끝냅니다"])}
++	var blocked: Dictionary = {}
++	var note: String = "보랏빛 포탈을 누르십시오. 오늘 밤 %d번 남음" % _night.portal_hops_left
++	var why: String = "오늘 밤 포탈은 다 썼다" if _night.portal_hops_max > 0 else "마을끼리 건너가기는 성의 포탈 2레벨부터"
++	if _night.portal_hops_left <= 0:
++		note = why + ". 성으로는 돌아갈 수 있습니다."
+ 	for id: String in _night.portal_hop_targets():
+-		var b := Button.new()
+-		b.name = "Hop_" + id
+-		b.focus_mode = Control.FOCUS_NONE
+-		var realm: String = _night.site_realm(id)
+-		b.text = "%s · %s%s" % [String(_night.map.site(id).name), String(NightMapData.REALMS[realm].name) if realm != "" else "교차 마을", (" · " + _night.kind_text(id)) if _night.kind_text(id) != "" else ""]
+-		b.pressed.connect(func() -> void:
+-			picks.append(id)
+-			ConfirmBox.close_any())
+-		list.add_child(b)
+-	ConfirmBox.ask("어느 거점으로 건너갈까요?", ["포탈 %d/%d · 0분 · 전투 없음" % [_night.portal_hops_left, _night.portal_hops_max]], Callable(), func() -> void:
+-		if picks.is_empty():
+-			return
+-		_clear_pin_box()
+-		_night.portal_hop(picks[0])
+-		_after_action(), {"no_only": true, "no_text": "그만두기", "no_name": "PortalHopCancel", "extra": [list]})
++		if _night.portal_hops_left > 0:
++			var realm: String = _night.site_realm(id)
++			targets[id] = PackedStringArray([String(NightMapData.REALMS[realm].short) if realm != "" else "갈림길 마을", "0분 · 전투 없음", "누르면 바로 건너감"])
++		else:
++			blocked[id] = why
++	var layer := CanvasLayer.new()
++	layer.layer = 34
++	add_child(layer)
++	_portal_map = PortalMapWindow.new()
++	_portal_map.setup_portal(_run, _night, _night.site, "어디로 건너갈까요?", note, targets, blocked)
++	_portal_map.closed.connect(func() -> void:
++		layer.queue_free()
++		_portal_map = null)
++	_portal_map.picked.connect(_portal_picked.bind(layer))
++	layer.add_child(_portal_map)
++
++
++func _portal_picked(id: String, layer: CanvasLayer) -> void:
++	if id == _night._castle():
++		ConfirmBox.ask("성으로 돌아가 밤을 끝내시겠습니까?", ["포탈을 지나 바로 성에 갑니다"], func() -> void:
++			_close_portal_map(layer)
++			_act("end_night"), Callable(), {"yes_text": "돌아간다", "no_text": "더 있는다"})
++		return
++	_close_portal_map(layer)
++	_clear_pin_box()
++	_night.portal_hop(id)
++	_after_action()
++
++
++## 포탈 지도와 그 아래 마을 화면을 같이 닫음 (마을을 떠나므로)
++func _close_portal_map(layer: CanvasLayer) -> void:
++	layer.queue_free()
++	_portal_map = null
++	if is_instance_valid(_village_screen):
++		_village_screen.get_parent().queue_free()
++		_village_screen = null
+ 
+ 
+ ## 어둠의 상인 「검은 마차」 (C-099): 상점 화면을 어두운 색 · 사기만으로. 산 장비는 런 가방으로, 사람 · 노예는 새벽에
+@@ -1116,6 +1146,7 @@ func _open_village(site_id: String) -> void:
+ 	_village_screen.closed.connect(func() -> void:
+ 		layer.queue_free()
+ 		_after_action())
++	_village_screen.portal_pressed.connect(_open_portal_map)
+ 	layer.add_child(_village_screen)
+ 
+ func _on_battle_requested(request: Dictionary) -> void:
+@@ -1235,13 +1266,39 @@ func _end_night() -> void:
+ 			parts.append("%s %d" % [_night._item_name(key), gained[key]])
+ 	_add_log("귀환! 오늘 얻은 것: %s" % (", ".join(parts) if not parts.is_empty() else "없음"))
+ 	_refresh()
+-	await get_tree().create_timer(1.0).timeout
++	if _night.portal_home != "":
++		await _play_portal_home()
++	else:
++		await get_tree().create_timer(1.0).timeout
+ 	if _run.act_over != "":  # 1막 끝 (C-119): 결전 승리 엔딩 · 무방비로 당한 밤
+ 		get_tree().change_scene_to_file(GameState.ENDING_SCENE)
+ 		return
+ 	get_tree().change_scene_to_file(REWARD_SCENE)
+ 
+ 
++## 마을 포탈로 밤을 끝냄: 마을에서 포탈이 열림 → 성에서 나옴 → 귀환 보상 화면
++func _play_portal_home() -> void:
++	_add_log("%s의 포탈을 지나 성으로 돌아갑니다." % String(_night.map.site(_night.portal_home).name))
++	await _portal_ring(true)
++	_night.site = _night._castle()  # 저장 · 정산은 끝난 뒤라 그림 자리만 옮김
++	_look_home()
++	_refresh()
++	_add_log("성에 도착했습니다.")
++	await _portal_ring(false)
++	await get_tree().create_timer(0.4).timeout
++
++
++## 영주 둘레의 보라 고리 (열림: 오므라듦 · 나옴: 퍼짐)
++func _portal_ring(closing: bool) -> void:
++	var tween: Tween = create_tween()
++	tween.tween_method(func(t: float) -> void:
++		_portal_t = 1.0 - t if closing else t
++		_redraw(), 0.0, 1.0, PORTAL_SECONDS)
++	await tween.finished
++	_portal_t = -1.0
++	_redraw()
++
++
+ func _show_game_over() -> void:
+ 	_clear_pin_box()
+ 	_pin_panel.visible = true
+@@ -1304,7 +1361,7 @@ func _show_pin() -> void:
+ 
+ ## 지금 자리의 큰 금색 단추 (C-306). 색은 안내 고리와 같은 금색
+ const HERE_GOLD: Color = Color(1.0, 0.84, 0.42)
+-const HERE_OPTIONS: Array[String] = ["search", "side_search", "inspect_box"]
++const HERE_OPTIONS: Array[String] = ["search", "side_search", "inspect_box", "link_portal"]
+ var _here_button: Button
+ var _here_option: String = ""
+ var _here_beat: Tween
+@@ -1845,6 +1902,8 @@ func _draw_mark(c: Control, s: Dictionary, fade: float) -> void:
+ 	var far: bool = _zoom_step >= ZOOM_AROUND  # 둘레 · 전체: 거점과 강한 몹은 절반 크기 (핵심부만 큰 그림, C-309)
+ 	if role == "base":
+ 		_draw_medal(c, "base" if _night.base_open(id) else "base_locked", pos, Color(1, 1, 1, 1.0 if _night.base_open(id) else maxf(fade, 0.85)), far)
++		if _night.flags.has("base_ready:" + id) and _night.can_link(id):  # 마을 일은 풀었고 포탈만 남음 (C-335)
++			c.draw_arc(pos, 18.0 if far else 30.0, 0.0, TAU, 40, Color(0.72, 0.5, 1.0, 0.9), 3.0, true)
+ 		return
+ 	if not role in ["core", "elite", "gate"]:
+ 		return
+@@ -2102,6 +2161,9 @@ func _draw_lord(c: Control) -> void:
+ 	if _fly_to != "" and _fly_points.size() >= 2:
+ 		pos = _along(_fly_points, _fly_t)
+ 	_draw_glow(c, pos, 14.0 if _full_map else 30.0, Color(0.7, 0.5, 1.0))  # 발밑 보랏빛 (C-214)
++	if _portal_t >= 0.0:
++		var ring: float = (0.5 if _full_map else 1.0) * (8.0 + 34.0 * _portal_t)
++		c.draw_arc(pos, ring, 0, TAU, 40, Color(0.78, 0.55, 1.0, 1.0 - 0.6 * _portal_t), 3.0)
+ 	var tex: Texture2D = PixelArt.character("lord")
+ 	if tex != null:
+ 		c.draw_texture_rect(tex, Rect2((pos + Vector2(-13.5, -30) * (0.5 if _full_map else 1.0)).round(), Vector2(27, 36) * (0.5 if _full_map else 1.0)), false)
+@@ -2513,6 +2575,14 @@ func _small_button(parent: Node, node_name: String, on_press: Callable) -> Butto
+ 	return button
+ 
+ 
++## 빛나는 포탈을 안 누르고 떠나려 함 (C-335, 작은 마을 · 자리마다 한 번): 물어봤으면 true. 종족 마을은 마을 화면의 [마을을 나간다]에서
++func _ask_link(leave: Callable) -> bool:
++	if GameState.test_auto or _night.village_id(_night.site) != "" or not _night.take_link_reminder(_night.site):
++		return false
++	ConfirmBox.ask("포탈을 잇지 않고 떠나시겠습니까?", ["세바스: 「눌러 두시면 돌아가실 때 걷지 않으셔도 됩니다.」"], leave, Callable(), {"yes_text": "그냥 떠난다", "no_text": "남는다"})
++	return true
++
++
+ ## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
+ func _go_home() -> void:
+ 	_close_instant()
+@@ -2521,7 +2591,14 @@ func _go_home() -> void:
+ 	if _night.choice_asking():  # 꼭 골라야 하는 이벤트 앞 (C-310): 확인 창 대신 안내 한 줄
+ 		_add_log(_night.choice_line())
+ 		return
+-	var notes: Array[String] = ["도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
++	if _ask_link(_go_home):
++		return
++	var at: String = _night.nearest_home(_night.site)
++	var notes: Array[String] = []
++	if at != "" and at != _night._castle():  # 마을 포탈로 돌아가는 길을 미리 알림
++		var town: String = String(_night.map.site(at).name)
++		notes.append("%s의 포탈을 지나 바로 성으로 갑니다" % town if at == _night.site else "%s까지 간 뒤 그 마을의 포탈로 성에 갑니다" % town)
++	notes.append("도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes()))
+ 	var left: int = _night.places_left()
+ 	if left > 0:
+ 		notes.append("아직 갈 수 있는 곳 %d곳" % left)
+@@ -2576,7 +2653,7 @@ func _refresh() -> void:
+ 	var home: int = _night.home_minutes()
+ 	var late: bool = _night.home_late()
+ 	var home_at: String = _night.nearest_home(_night.site)
+-	_home.text = "%s까지 %s → %s 도착%s" % ["성" if home_at == _night._castle() else String(_night.map.site(home_at).get("name", "거점")), NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
++	_home.text = "%s까지 %s → %s 도착%s" % ["성" if home_at == _night._castle() else "%s 포탈" % String(_night.map.site(home_at).get("name", "거점")), NightMapLogic.duration_text(home), _night.clock_text(_night.minutes + home), "  (해가 뜬다!)" if late else ""]
+ 	_home.add_theme_color_override("font_color", Color(1.0, 0.3, 0.3) if late else Color(0.8, 0.9, 1.0))
+ 	_pill.reset_size()
+ 	_pill.position = Vector2(roundf((map_rect.size.x - _pill.size.x) / 2.0), 8)
+diff --git a/scripts/run/quest_log.gd b/scripts/run/quest_log.gd
+index 288f4a2..04234af 100644
+--- a/scripts/run/quest_log.gd
++++ b/scripts/run/quest_log.gd
+@@ -182,6 +182,10 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
+ 			return _has("prep10:powder", nf)  # 북쪽 화약이 메인 (C-325)
+ 		"c1g":
+ 			return _has("slain:e_t5", nf)
++		"c1r":  # 부서진 포탈 고치기 (C-335)
++			return run().territory != null and run().territory.gate_whole()
++		"c1p":  # 성의 포탈 (C-335): 아무 마을이나 하나 이으면
++			return run().field_flags.keys().any(func(k: String) -> bool: return k.begins_with("base_open:")) or nf.keys().any(func(k: String) -> bool: return k.begins_with("base_open:"))
+ 		"c3a":
+ 			return _has("gate:east", nf)
+ 		"c4a":
+@@ -258,7 +262,7 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
+ ## 지금 큰 목표가 있는 밤 지도 자리 ("" = 없음, C-308)
+ const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4a": "e_t17", "m5a": "e_t20", "m5b": "e_t23"}
+ 
+-const OATH_SITES: Dictionary = {"c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
++const OATH_SITES: Dictionary = {"c1p": "w_t7", "c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
+ 
+ func main_site(nf: Dictionary = {}) -> String:
+ 	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
+@@ -297,7 +301,7 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
+ 		"c2a":  # 바르그를 먼저 이기면 선발대는 오지 않음
+ 			if _flag_text("vanguard", nf) == "lost" or (_has("gate:east", nf) and not bool(run().counter.get("vanguard", false))):
+ 				return "closed"
+-		"c1g":  # 바르그를 먼저 이기면 큰길이 빔 (C-325)
++		"c1g", "c1p", "c1r":  # 바르그를 먼저 이기면 큰길이 빔 (C-325) · 포탈도 그만 권함 (C-335)
+ 			if _has("gate:east", nf):
+ 				return "closed"
+ 		"c2c":
+@@ -306,6 +310,8 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
+ 		"c4a":
+ 			if _has("act_won", nf):
+ 				return "closed"
++	if id == "c1p" and not sub_done("c1r", nf):  # 고친 다음에 잇기 (C-335)
++		return "later"
+ 	return "open" if stage(nf) >= int(row.stage) and today >= _open_day(row) else "later"
+ 
+ 
+diff --git a/scripts/run/run_state.gd b/scripts/run/run_state.gd
+index ef04f0e..d30ddf6 100644
+--- a/scripts/run/run_state.gd
++++ b/scripts/run/run_state.gd
+@@ -279,6 +279,7 @@ func start() -> void:
+ 		territory.slept_day = territory.day  # 새 런의 1일 새벽에는 지난밤이 없음 (밤 근무 · 수면 정산을 건너뜀)
+ 		territory.first_days = true  # 처음 3일 잠금 (C-020)
+ 		territory.realm_money = oath_story  # 새 이야기의 영지 살림 (C-308)
++		sync_portal()
+ 		territory.audit.pick_taste()  # 7일 감찰관 취향 (C-030)
+ 		_wire_board()
+ 		prologue = true
+@@ -3634,10 +3635,7 @@ func deploy_options() -> Array[Dictionary]:
+ 	var night := NightMapLogic.new(load(FRONTIER_MAP), null, next_night_day())  # 포위로 닫힌 포탈은 그 밤 기준 (C-119)
+ 	night.flags = field_flags
+ 	var list: Array[Dictionary] = [{"id": "castle", "name": "성"}]
+-	var road_only: bool = oath_story and portal_level() < 1  # 새 이야기 (C-320): 성의 포탈을 고쳐야 열린 거점에서 출발
+ 	for at in night.home_targets():
+-		if road_only and not (field_flags.has("varg_road") and at == BaronPlan.rules().varg_base):  # 바르그가 내려온 길 (C-325): 포탈이 없어도 방앗간 마을에서 출발 (성에서 걸으면 밤이 모자람)
+-			continue
+ 		if at != "castle":
+ 			var s: Dictionary = night.map.site(at)
+ 			var realm: String = String(s.get("realm", ""))
+@@ -3649,6 +3647,19 @@ func set_deploy(site_id: String) -> void:
+ 	deploy_site = site_id if deploy_options().any(func(o: Dictionary) -> bool: return o.id == site_id) else "castle"
+ 
+ 
++## 성의 포탈 (C-335, 새 이야기): 처음부터 영지에 부서진 채 서 있고, 고친 뒤 밤에 첫 거점을 이으면 켜짐.
++## 켜졌는지는 따로 저장하지 않고 열린 거점 깃발에서 읽음. 포탈이 없는 옛 저장엔 여기서 세움
++func sync_portal() -> void:
++	if not oath_story or territory == null:
++		return
++	if not territory.old_gate:  # 이 규칙 전 저장: 점령한 마을은 이미 이어져 있던 것으로
++		var probe := NightMapLogic.new(load(FRONTIER_MAP), null, 1)
++		for key: String in field_flags.keys():
++			if key.begins_with("occupied:"):
++				field_flags["base_open:" + probe.village_site(key.get_slice(":", 1))] = true
++	territory.set_old_gate(field_flags.keys().any(func(k: String) -> bool: return k.begins_with("base_open:")))
++
++
+ ## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 불안정한 포탈 · 2 포탈 · 3 밤의 관문 (C-191)
+ func portal_level() -> int:
+ 	if territory == null:
+@@ -4101,6 +4112,7 @@ func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
+ 	field_flags["varg_road"] = true
+ 	if not field_flags.has("base_open:" + r.varg_base):
+ 		field_flags["base_open:" + r.varg_base] = true
++		sync_portal()  # C-335
+ 		edict_set.grow("plant_banner")
+ 	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (동쪽 %s에서 밤을 시작할 수 있습니다)" % String((load(FRONTIER_MAP) as NightMapData).site(r.varg_base).get("name", "방앗간 마을")))
+ 
+@@ -4183,6 +4195,8 @@ func make_night_map() -> NightMapLogic:
+ 	night.party_level = party_level()
+ 	night.party_power = party_power()
+ 	night.party_weakest = party_weakest()
++	if oath_story and territory != null and territory.gate_whole():  # 성의 포탈이 멀쩡함 (C-335): 이 밤 마을과 이을 수 있음
++		field_flags["gate_fixed"] = true
+ 	night.flags = field_flags.duplicate()
+ 	var start_site: String = portal_pick if portal_pick != "" else deploy_site  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
+ 	if night.home_targets().has(start_site):
+@@ -4373,7 +4387,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
+ 	for flag: String in night.flags:
+ 		field_flags[flag] = night.flags[flag]  # "looted:<자리>"는 날짜 (C-053)
+ 	if oath_story and territory != null and night.map.sites_by_role("base").any(func(at: String) -> bool: return night.base_open(at)):
+-		territory.offer_portal()  # C-320
++		sync_portal()  # C-335
+ 	count_strong_kills()
+ 	captives.append_array(night.captives)
+ 	night_wins = night.wins
+@@ -5712,6 +5726,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
+ 	run._fill_oath_skills()
+ 	run.migrate_edicts()  # 한 묶음이던 칙령 칸 → 전투 · 영지 (C-297)
+ 	run.quests.migrate_main()  # 새 메인 퀘스트 표 전의 저장 (C-321)
++	run.sync_portal()  # 성의 포탈 (C-335): 켜짐 · 포탈이 없던 옛 저장
+ 	return run
+ 
+ 
+diff --git a/scripts/run/test_preset.gd b/scripts/run/test_preset.gd
+index 4608655..ce320b3 100644
+--- a/scripts/run/test_preset.gd
++++ b/scripts/run/test_preset.gd
+@@ -84,6 +84,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
+ 	_resources(t, p.get("resources", {}), warn)
+ 	_canteen(t, p.get("canteen", {}), warn)
+ 	_ledger(t, p.get("ledger", {}))
++	run.sync_portal()  # 성의 포탈 (C-335)
+ 	run.sync_companions_to_territory()
+ 	t.book.assign_homes()
+ 	t.book.assign_jobs()
+diff --git a/scripts/territory/hunters_logic.gd b/scripts/territory/hunters_logic.gd
+index b858185..5559240 100644
+--- a/scripts/territory/hunters_logic.gd
++++ b/scripts/territory/hunters_logic.gd
+@@ -4,7 +4,7 @@ extends RefCounted
+ ## 화면 없는 규칙만: 웨이브 구성 · 결과 (의심 · 건물 반파/전소 · 떠나는 영지민 · 보상). 전투 진행은 RunState가.
+ 
+ ## 건물 피해에서 빼는 것 (영주 집 · 포탈은 지도에 붙은 자리라 건물 목록에 없음)
+-const SPARED: Array[String] = ["well"]
++const SPARED: Array[String] = ["well", "portal"]
+ 
+ 
+ ## 웨이브 3개 [{enemies: Array[String], level}]. C-119: 늘 가장 센 판 (심판관 최대 · 레벨 hunters_level)
+diff --git a/scripts/territory/territory_logic.gd b/scripts/territory/territory_logic.gd
+index 40232a1..8bc9659 100644
+--- a/scripts/territory/territory_logic.gd
++++ b/scripts/territory/territory_logic.gd
+@@ -649,6 +649,8 @@ func home_mood_of(b: Dictionary) -> Array:
+ 
+ ## 건물 이름 (레벨 반영: 움막 → 판자집 → 석조 주택 · 창고 → 중형 창고 → 대형 창고, C-190). level을 안 주면 지금 레벨
+ func home_name(b: Dictionary, level: int = 0) -> String:
++	if String(b.get("id", "")) == "portal" and level == 0 and not gate_lit:
++		return "부서진 포탈" if bool(b.get("broken", false)) else "꺼진 포탈"
+ 	var names: Array = rules.level_names.get(String(b.get("id", "")), [])
+ 	if not names.is_empty():
+ 		return String(names[clampi(level if level > 0 else int(b.get("level", 1)), 1, names.size()) - 1])
+@@ -908,12 +910,59 @@ func blueprint_options() -> Array[String]:
+ 	return list
+ 
+ 
+-## 첫 포탈 거점을 연 다음 날 (C-320, 새 이야기): 성의 「불안정한 포탈」을 고칠 수 있게 됨. 새로 받았으면 true
+-func offer_portal() -> bool:
+-	if blueprints.has("portal"):
++## 성의 포탈 (C-335, 새 이야기): 지을 수 없고 처음부터 서 있는 포탈. 부서진 채 시작해 (건물의 broken) 고치면 꺼진 포탈. gate_lit = 밤에 거점과 이어져 켜졌나 (RunState.sync_portal이 넣음)
++var old_gate: bool = false
++var gate_lit: bool = true
++
++
++## 포탈을 세우고 (없을 때만) 켜짐을 맞춤. 정한 자리가 막혔으면 가까운 빈 자리
++func set_old_gate(lit: bool) -> void:
++	old_gate = true
++	gate_lit = lit
++	for b in buildings:
++		if b.id == "portal":
++			if lit and (bool(b.get("broken", false)) or int(b.days_left) > 0):  # 이야기가 거점을 먼저 연 경우 (C-325): 다 고친 것으로
++				b.erase("broken")
++				b.erase("need")
++				b.days_left = 0
++				logistics.dirty = true
++			return
++	var home: Rect2i = map.castle_rect()
++	if home.size == Vector2i.ZERO:
++		return
++	var pos: Vector2i = _free_spot(home.position + rules.old_gate_at, building_data("portal").size)
++	if pos.x < 0:
++		return
++	buildings.append({"uid": next_uid, "id": "portal", "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
++		"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true})
++	if not lit:
++		buildings[-1]["broken"] = true
++	next_uid += 1
++	logistics.dirty = true
++
++
++func gate_building() -> Dictionary:
++	for b in buildings:
++		if b.id == "portal":
++			return b
++	return {}
++
++
++## 성의 포탈이 멀쩡한가 (고치는 중이면 아직): 그래야 밤에 마을과 이을 수 있음
++func gate_whole() -> bool:
++	var b: Dictionary = gate_building()
++	return b.is_empty() or (not bool(b.get("broken", false)) and int(b.days_left) == 0)  # 세울 땅이 없던 옛 저장은 막지 않음
++
++
++## 부서진 포탈 고치기 (C-335): 보통 공사처럼 줄을 서고 건축공이 고침. 재료가 모자라면 예비 현장
++func repair_gate() -> bool:
++	var b: Dictionary = gate_building()
++	if b.is_empty() or not bool(b.get("broken", false)) or gate.opening:
+ 		return false
+-	_take_blueprint("portal")
+-	events.append("세바스: 거점의 문이 열리자 성의 낡은 돌문도 울리기 시작했습니다. 돌과 룬 돌, 그리고 경계의 표식 하나면 고칠 수 있겠습니다. 건설 목록에 「불안정한 포탈」을 올려 두었습니다.")
++	b.erase("broken")
++	b.days_left = 1
++	b.build_min = float(rules.gate_repair_minutes) * edict_build_mult()
++	_open_site(b, rules.gate_repair_cost)
+ 	return true
+ 
+ 
+@@ -1886,7 +1935,7 @@ func _take_away_removed(back: Dictionary) -> void:
+ 
+ func demolish(uid: int) -> bool:
+ 	var b: Dictionary = by_uid(uid)
+-	if b.is_empty():
++	if b.is_empty() or (old_gate and b.id == "portal"):  # 성의 포탈은 다시 지을 수 없어 철거도 안 됨 (C-335)
+ 		return false
+ 	var back: Dictionary = demolish_refund(b)
+ 	if b.id == "gallows" and fear_applied.has(uid):
+@@ -2042,6 +2091,8 @@ func upgrade_block_reason(uid: int) -> String:
+ 		return "짓는 중"
+ 	if b.get("upgrading", false):
+ 		return "올리는 중"
++	if b.id == "portal" and not gate_lit:
++		return "먼저 고쳐야 함" if bool(b.get("broken", false)) else "밤에 마을과 먼저 이어야 함"
+ 	var cost: Dictionary = upgrade_cost(b)
+ 	if cost.is_empty():
+ 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
+@@ -3288,6 +3339,8 @@ func to_dict() -> Dictionary:
+ 			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "work_min": float(b.get("work_min", 0.0)),
+ 			"cost": b.get("cost", {}).duplicate(), "order": int(b.get("order", 0)),
+ 			"start": b.get("start", false), "off_day": int(b.get("off_day", -1))})
++		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
++			list[-1]["broken"] = true
+ 		if b.has("cooking"):
+ 			list[-1]["cooking"] = b.cooking.duplicate()
+ 		if b.has("craft"):  # 가공 주문 (C-077)
+@@ -3385,6 +3438,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
+ 			"off_day": int(b.get("off_day", -1))})  # 덜 지은 현장은 재료를 다 낸 것으로 (C-059)
+ 		if b.has("build_min"):  # 예전 저장(일수 공사)은 건물 데이터로 다시 셈 (build_minutes)
+ 			t.buildings[-1]["build_min"] = float(b.build_min)
++		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
++			t.buildings[-1]["broken"] = true
+ 		if b.has("cooking"):  # 식당 조리 중 (C-024)
+ 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
+ 		if b.has("target"):  # 식당 · 빵집 목표량 (C-130). 없으면 (옛 저장) 기본 30 · 메뉴 다 켜짐
+@@ -3940,7 +3995,7 @@ func stage_up() -> String:
+ 	events.append(line)
+ 	if open_cellar_wall():  # C-202: 승급하면 같이 치워짐
+ 		events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 마저 내려앉았습니다. 치워 두었습니다. 그 너머에 책장이 있더군요.")
+-	if stage == 2 and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
++	if stage == 2 and not old_gate and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
+ 		_take_blueprint("portal")
+ 		events.append("세바스: 서재 구석에서 낡은 설계도를 찾았습니다. 「불안정한 포탈」 — 돌문 하나로 밤의 땅 어디로든. 이론상으로는요.")
+ 	return line
+@@ -4171,7 +4226,10 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
+ ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 저울 −10 (C-157)
+ func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
+ 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
+-	report.append("%s: %s" % [label, building_data(b.id).display_name])
++	if b.id == "portal" and old_gate:  # 부서진 포탈을 다 고침 (C-335)
++		report.append("성의 포탈을 다 고쳤습니다. 세바스: 이제 맞은편만 있으면 됩니다. 밤에 마을의 포탈을 누르십시오.")
++	else:
++		report.append("%s: %s" % [label, building_data(b.id).display_name])
+ 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
+ 	if b.id == "tax_office":  # 첫 징세소 (C-317): 다음 06:00부터 품삯. 밤 공사 때 day는 이미 다음 날
+ 		wages.open_wages(day if _night_working or not day_started else day + 1)
+diff --git a/scripts/territory/territory_rules.gd b/scripts/territory/territory_rules.gd
+index eeadcbd..c420ed1 100644
+--- a/scripts/territory/territory_rules.gd
++++ b/scripts/territory/territory_rules.gd
+@@ -41,6 +41,11 @@ extends Resource
+ 	"faded_scripture": "남", "soul_ash": "남", "votive_wax": "남", "ore_husk": "북", "mana_ore": "북", "rune_stone": "북"}
+ ## 시작 마을 (C-021 · C-059 · C-063): 영주 집(지도의 C 칸) 오른쪽에 다 지어진 채로 놓는 건물 = 건축소만 (창고 없음). 지도에 start_village가 있으면 그쪽 (성벽 지도: 3칸 띄움)
+ @export var start_village: Array[Dictionary] = [{"id": "carpenter", "x": 7, "y": 2}]  # C-178: 성 6×6 오른쪽 (왼쪽은 포탈)
++## 성의 포탈 (C-335, 새 이야기): 영주 집 왼쪽 위 칸에서 잰 자리 (6×6, 건축소의 반대쪽). 처음 화면에 보이면서 2일 식당 (6×6)이 집과 포탈 사이에 들어감
++@export var old_gate_at: Vector2i = Vector2i(15, 4)
++## 부서진 포탈 고치기 (C-335, 임시): 드는 것 · 건축 ★1 한 명의 분
++@export var gate_repair_cost: Dictionary = {"stone": 20}
++@export var gate_repair_minutes: int = 180
+ ## 걷기 1칸 = 0.5분 (C-178: 칸이 2배로 잘아져 예전 1칸 = 1분과 같은 빠르기)
+ @export var walk_minutes: float = 0.5
+ ## 일 없는 영지민의 산책 (C-197): 한 곳에 서 있는 시간 (분, 최소 · 최대) · 걷는 시간 배수 · 근처를 돌 때 거리 (칸)
+diff --git a/scripts/territory/territory_scene.gd b/scripts/territory/territory_scene.gd
+index 95a9e75..bb1747b 100644
+--- a/scripts/territory/territory_scene.gd
++++ b/scripts/territory/territory_scene.gd
+@@ -1544,7 +1544,7 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+ 				_log("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
+ 				var uid: int = _move_uid
+ 				_set_mode(Mode.SELECT)
+-				_selected_uid = uid
++				_selected_uid = 0 if mb.id == "portal" and not _t.gate_lit else uid  # 안 켜진 포탈은 건물 창이 없음 (C-335)
+ 				_castle_selected = false
+ 				_selected_ruin = ""
+ 				_side_view = ""
+@@ -1564,8 +1564,10 @@ func _on_cell_clicked(cell: Vector2i, button: int) -> void:
+ 			_selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
+ 			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
+ 				open_shop.call_deferred()
+-			if not b.is_empty() and b.id == "portal" and int(b.days_left) == 0:  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
++			if not b.is_empty() and b.id == "portal" and (int(b.days_left) == 0 or not _t.gate_lit):  # 포탈 클릭 → 출전 위치 고르기 (C-112 ④)
+ 				_show_portal_pick.call_deferred()
++				if not _t.gate_lit:  # 부서짐 · 고치는 중 · 꺼짐 (C-335): 작은 창만 (건물 창은 이은 뒤부터)
++					_selected_uid = 0
+ 			if not b.is_empty() and b.id == "quest_board" and int(b.days_left) == 0:  # 의뢰 게시판 클릭 → 의뢰 창 (C-114)
+ 				open_quests.call_deferred()
+ 			_side_view = ""
+@@ -3015,19 +3017,100 @@ func _portal_links() -> HBoxContainer:
+ 	return links
+ 
+ 
+-## 포탈 건물 (C-171, screens.md ⑱-2): 출전 위치는 갈림길에서만. 이 건물은 밤 도중 열린 거점끼리 건너가기 (한 밤 n번)
++## 성의 포탈 1레벨 그림 (C-335): 부서짐 · 꺼짐 (고치는 중에도) · 켜짐
++func gate_art(b: Dictionary) -> String:
++	if bool(b.get("broken", false)):
++		return "portal_broken"
++	return "portal_lit" if _t.gate_lit and int(b.days_left) == 0 else "portal"
++
++
++func _ask_repair_gate() -> void:
++	var notes: Array[String] = ["성보다 오래된 돌문입니다. 아치에서 돌 몇 개가 빠졌습니다."]
++	if _t.gate.opening:
++		notes.append("세바스: 「지붕부터 얹으시지요. 이 문은 수백 년을 기다렸습니다.」")
++		ConfirmBox.ask("부서진 포탈", notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
++		return
++	notes.append("드는 것: %s · 건축공 한 명이 %d시간" % [_cost_text(_t.rules.gate_repair_cost), ceili(_t.rules.gate_repair_minutes * _t.edict_build_mult() / 60.0)])
++	notes.append("고친 뒤 밤에 마을의 포탈을 누르면 성과 이어집니다.")
++	ConfirmBox.ask("부서진 포탈을 고치시겠습니까?", notes, func() -> void:
++		_t.repair_gate()
++		_refresh(), Callable(), {"yes_text": "고친다", "no_text": "나중에", "after": [_gate_move_link()]})
++
++
++## 포탈 창 아래의 [옮기기] (C-335): 부서졌거나 꺼진 포탈은 건물 창이 없어서 여기서 옮김. 켜진 뒤엔 건물 창의 「이동」
++func _gate_move_link() -> Button:
++	var link := Button.new()
++	link.name = "GateMove"
++	link.text = "옮기기 ›"
++	link.flat = true
++	link.focus_mode = Control.FOCUS_NONE
++	link.size_flags_horizontal = Control.SIZE_SHRINK_END
++	link.add_theme_font_size_override("font_size", 12)
++	link.add_theme_color_override("font_color", CozyTheme.GRAPE)
++	link.tooltip_text = "포탈을 다른 자리로 옮김 (무료 · 바로)"
++	link.pressed.connect(func() -> void:
++		ConfirmBox.close_any()
++		_start_move(int(_t.gate_building().uid)))
++	return link
++
++
++## 포탈 건물 (C-171 · C-335, screens.md ⑱-2): 부서짐 · 고치는 중 · 꺼짐 = 작은 창, 켜졌으면 나갈 수 있는 저녁엔 포탈 지도, 그 밖엔 안내 글
+ func _show_portal_pick() -> void:
+ 	_hud.close_popup()
++	if bool(_t.gate_building().get("broken", false)):  # 성의 부서진 포탈 (C-335)
++		_ask_repair_gate()
++		return
++	if not _t.gate_whole():
++		ConfirmBox.ask("포탈을 고치는 중", ["%s" % ("재료를 기다립니다: " + _cost_text(_t.gate_building().get("cost", {})) if _t.is_pending_site(_t.gate_building()) else "남은 공사 %d분 (건축공 한 명)" % _t.build_minutes_left(_t.gate_building()))], Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
++		return
++	if not _t.gate_lit:  # 고쳤지만 아직 안 이음
++		ConfirmBox.ask("꺼진 포탈", ["성보다 오래된 돌문입니다. 지금은 꺼져 있습니다.", "밤에 마을의 포탈을 누르면 이 포탈과 이어집니다."], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "after": [_gate_move_link()]})
++		return
++	if _t.old_gate and departure_shown() and not _run.hunters_due():
++		_open_portal_map()
++		return
+ 	var level: int = _run.portal_level()
+ 	var hops: int = load("res://data/field/rules.tres").portal_hops[clampi(level, 1, 3) - 1]
+-	var notes: Array = ["출전 위치는 갈림길의 「출발 준비」에서 고르십시오."]
++	var notes: Array = ["해가 지고 갈림길에 횃불이 켜진 뒤 누르면, 이은 마을을 골라 거기서 밤을 시작합니다." if _t.old_gate else "출전 위치는 갈림길의 「출발 준비」에서 고르십시오."]
+ 	if hops > 0:
+-		notes.append("밤마다 건너가기 %d번: 밤 지도에서 열린 포탈 거점에 서면 [포탈로 건너간다]로 다른 열린 거점에 갑니다 (0분 · 전투 없음)" % hops)
++		notes.append("밤마다 건너가기 %d번: 이은 마을에서 포탈을 누르면 다른 이은 마을로 갑니다 (0분 · 전투 없음)" % hops)
+ 	else:
+-		notes.append("밤에 거점끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
++		notes.append("밤에 마을끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
+ 	ConfirmBox.ask(_t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
+ 
+ 
++## 저녁에 켜진 성의 포탈 (C-335): 포탈 지도에서 마을을 고르면 갈림길을 걷지 않고 바로 거기서 밤 시작
++func _open_portal_map() -> void:
++	if is_instance_valid(_day_map) or _leaving:
++		return
++	var night: NightMapLogic = _run.day_map()
++	night.site = night._castle()  # 보기만 하는 지도라 자리만 성으로
++	var targets: Dictionary = {}
++	for id: String in night.home_targets():
++		if id != night.site:
++			var realm: String = night.site_realm(id)
++			targets[id] = PackedStringArray([String(NightMapData.REALMS[realm].short) if realm != "" else "갈림길 마을", "걷지 않고 여기서 시작", "누르면 밤이 시작됨"])
++	var layer := CanvasLayer.new()
++	layer.layer = 30
++	add_child(layer)
++	var dim := ColorRect.new()  # 지도 (1152×648 비율) 밖에 남는 곳
++	dim.color = Color(0.03, 0.03, 0.05)
++	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
++	layer.add_child(dim)
++	var window := PortalMapWindow.new()
++	window.setup_portal(_run, night, night.site, "어디서 밤을 시작할까요?", "보랏빛 마을을 누르십시오. 어두운 포탈은 아직 안 이은 마을입니다.", targets)
++	window.closed.connect(func() -> void:
++		layer.queue_free()
++		_day_map = null
++		_refresh())
++	window.picked.connect(func(id: String) -> void:
++		_leaving = true
++		_run.set_portal_pick(id)
++		_leave_by_gate(false))
++	_day_map = window
++	layer.add_child(window)
++
++
+ ## 가운데 창이 떠 있나: 동료 고르기 · 넘친 물건 (_portal_box) 또는 공용 확인 창 (C-071)
+ func _modal_up() -> bool:
+ 	return _portal_box.visible or ConfirmBox.is_open()
+@@ -3614,6 +3697,9 @@ func _move_prompt(cell: Vector2i) -> String:
+ 
+ 
+ func _ask_demolish(b: Dictionary) -> void:
++	if _t.old_gate and b.id == "portal":  # C-335
++		_prompt.text = "성의 포탈은 철거할 수 없습니다 (옮기기는 됨)"
++		return
+ 	var data: BuildingData = TerritoryLogic.building_data(b.id)
+ 	var unfinished: bool = b.days_left > 0
+ 	var notes: Array[String] = []
+@@ -6423,7 +6509,7 @@ class GridView extends Control:
+ 		for b in t.buildings:
+ 			var bsize: Vector2i = TerritoryLogic.building_data(b.id).size
+ 			items.append({"key": MapGrid.sort_key(b.pos.y + bsize.y, b.pos.x), "kind": "building", "b": b, "pos": Vector2(b.pos), "size": Vector2(bsize),
+-				"cell": b.pos, "tex": PixelArt.td_building("mill_body") if b.id == "mill" and b.days_left == 0 and PixelArt.td_building("mill_body") != null else PixelArt.td_level(b.id, int(b.get("level", 1))), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
++				"cell": b.pos, "tex": PixelArt.td_building("mill_body") if b.id == "mill" and b.days_left == 0 and PixelArt.td_building("mill_body") != null else (PixelArt.td_building(scene.gate_art(b)) if b.id == "portal" and t.old_gate and int(b.get("level", 1)) == 1 else PixelArt.td_level(b.id, int(b.get("level", 1)))), "fallback": Color(0.6, 0.45, 0.25) if b.days_left == 0 else Color(0.4, 0.35, 0.3, 0.7)})
+ 		items.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return a.key < c.key)
+ 		# 그림 자리를 먼저 정해 두고 (가림 판정), 커서가 가리키는 칸(또는 지을 자리)을 덮는 앞 그림은 반투명
+ 		for it in items:
+diff --git a/scripts/territory/territory_tabs.gd b/scripts/territory/territory_tabs.gd
+index 11f5a37..5803158 100644
+--- a/scripts/territory/territory_tabs.gd
++++ b/scripts/territory/territory_tabs.gd
+@@ -625,7 +625,7 @@ func _sync_chips() -> void:
+ 			continue
+ 		for b: String in entry[2]:
+ 			var data: BuildingData = TerritoryLogic.building_data(b)
+-			if data == null or TerritoryLogic.build_hidden(b) or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
++			if data == null or TerritoryLogic.build_hidden(b) or (_t.old_gate and b == "portal") or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
+ 				continue
+ 			if not _t.unlocks.is_open(b) and not _t.unlocks.is_next(data, _t):
+ 				continue  # 카드 줄에 안 보이는 건물은 세지 않음
+@@ -760,7 +760,7 @@ func _fill_build(box: Container) -> void:
+ 	var locked_ids: Array[String] = []
+ 	for id: String in ids:
+ 		var data: BuildingData = TerritoryLogic.building_data(id)
+-		if data == null or TerritoryLogic.build_hidden(id):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
++		if data == null or TerritoryLogic.build_hidden(id) or (_t.old_gate and id == "portal"):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
+ 			continue
+ 		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
+ 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
+diff --git a/scripts/ui/day_map_window.gd b/scripts/ui/day_map_window.gd
+index 72e600d..9806823 100644
+--- a/scripts/ui/day_map_window.gd
++++ b/scripts/ui/day_map_window.gd
+@@ -141,29 +141,7 @@ func _view_locked() -> bool:
+ 
+ func _build_ui() -> void:
+ 	theme = NightMapArt.theme()
+-	var bg := ColorRect.new()
+-	bg.color = NightMapArt.OUTSIDE
+-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	bg.show_behind_parent = true
+-	add_child(bg)
+-	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
+-	add_child(_mask)
+-	var ground_clip := Control.new()
+-	ground_clip.name = "GroundClip"
+-	ground_clip.size = map_rect.size
+-	ground_clip.clip_contents = true
+-	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	add_child(ground_clip)
+-	_ground = NightMapArt.Ground.new(_mask.get_texture())
+-	ground_clip.add_child(_ground)
+-	_map_view = MapView.new()
+-	_map_view.name = "MapView"
+-	_map_view.scene = self
+-	_map_view.size = map_rect.size
+-	_map_view.clip_contents = true
+-	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+-	add_child(_map_view)
++	_build_map()
+ 	if _mat != "":
+ 		_dim_layer = _add_layer("DimSites", _draw_dim_sites)
+ 		_dim_layer.modulate.a = DIM_ALPHA
+@@ -227,6 +205,33 @@ func _build_ui() -> void:
+ 	_zoom_changed()
+ 
+ 
++## 배경 그림 · 어둠 · 지도 겹 (포탈 지도 C-335도 같이 씀)
++func _build_map() -> void:
++	var bg := ColorRect.new()
++	bg.color = NightMapArt.OUTSIDE
++	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	bg.show_behind_parent = true
++	add_child(bg)
++	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
++	add_child(_mask)
++	var ground_clip := Control.new()
++	ground_clip.name = "GroundClip"
++	ground_clip.size = map_rect.size
++	ground_clip.clip_contents = true
++	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	add_child(ground_clip)
++	_ground = NightMapArt.Ground.new(_mask.get_texture())
++	ground_clip.add_child(_ground)
++	_map_view = MapView.new()
++	_map_view.name = "MapView"
++	_map_view.scene = self
++	_map_view.size = map_rect.size
++	_map_view.clip_contents = true
++	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	add_child(_map_view)
++
++
+ func _add_layer(node_name: String, paint: Callable) -> MarkLayer:
+ 	var layer := MarkLayer.new()
+ 	layer.name = node_name
+diff --git a/scripts/ui/portal_map_window.gd b/scripts/ui/portal_map_window.gd
+new file mode 100644
+index 0000000..a61d45f
+--- /dev/null
++++ b/scripts/ui/portal_map_window.gd
+@@ -0,0 +1,330 @@
++class_name PortalMapWindow
++extends DayMapWindow
++## 포탈 지도 (C-335): 포탈을 누르면 뜨는 밤의 땅 전체 지도. 이은 마을만 보랏빛으로 빛나고, 누르면 그리로 감.
++## 저녁에 성의 포탈 = 그 마을에서 밤 시작 · 밤에 마을의 포탈 = 다른 마을로 건너감 · 성 = 귀환. 웹으로 치면 목적지 고르기 모달.
++## 여기서는 고르기만 하고 (picked), 실제로 옮기는 것은 부른 화면이 함. Esc · M · [그만두기] = 닫기
++
++signal picked(site_id: String)
++
++const VEIL: Color = Color(0.05, 0.03, 0.09, 0.32)
++const VIOLET: Color = Color("b47cff")
++const HERE: Color = Color("ffd36a")
++const LIT: Texture2D = preload("res://assets/pixel/td/buildings/portal_lit.png")
++const DARK: Texture2D = preload("res://assets/pixel/td/buildings/portal.png")
++const GATE_SIZE: Vector2 = Vector2(32, 50)
++const GATE_SMALL: Vector2 = Vector2(16, 25)
++const NOTE_WIDTH: float = 330.0
++## 누를 수 있는 반지름 (px)
++const PICK_RADIUS: float = 28.0
++## 고른 뒤 고리가 오므라들고 퍼지는 시간 (초). 테스트는 0으로
++static var ring_seconds: float = 0.45
++
++var here: String = ""
++var _title_text: String = ""
++var _note_text: String = ""
++## 갈 수 있는 곳 {자리: 마우스를 댔을 때 줄들}
++var _targets: Dictionary = {}
++## 이었지만 지금은 못 가는 곳 {자리: 까닭}
++var _blocked: Dictionary = {}
++var _labels: Dictionary = {}  # 자리 → 이름표 사각형
++var _tip: PanelContainer
++var _tip_box: VBoxContainer
++var _portals: MarkLayer
++var _going: String = ""
++## 고리 0 → 1 (오므라듦) → 2 (퍼짐)
++var _ring_t: float = -1.0
++
++
++func setup_portal(run: RunState, night: NightMapLogic, from: String, title: String, note: String, targets: Dictionary, blocked: Dictionary = {}) -> void:
++	_run = run
++	_night = night
++	here = from
++	_title_text = title
++	_note_text = note
++	_targets = targets
++	_blocked = blocked
++	_view_only = true
++	_zoom_step = ZOOMS.size() - 1
++
++
++func _ready() -> void:
++	super._ready()
++	name = "PortalMapWindow"
++	_familiar.clear()  # 익숙해진 땅 표시는 뺌 (고르는 데 안 쓰임)
++
++
++func _build_ui() -> void:
++	theme = NightMapArt.theme()
++	_build_map()
++	_portals = _add_layer("Portals", _draw_portals)
++	var head := PanelContainer.new()
++	head.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.96, 12.0))
++	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	head.position = Vector2(16, 14)
++	add_child(head)
++	var rows := VBoxContainer.new()
++	head.add_child(rows)
++	rows.add_child(_line("PortalMapTitle", _title_text, 24, MoonTheme.INK))
++	var note: Label = _line("PortalMapNote", _note_text, 15, MoonTheme.INK2)
++	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
++	note.custom_minimum_size.x = NOTE_WIDTH
++	rows.add_child(note)
++	_tip = PanelContainer.new()
++	_tip.name = "PortalMapTip"
++	_tip.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.96, 12.0))
++	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
++	_tip.visible = false
++	add_child(_tip)
++	_tip_box = VBoxContainer.new()
++	_tip.add_child(_tip_box)
++	var stop := _tool("그만두기", "닫기 [Esc]", close)
++	stop.name = "PortalMapClose"
++	stop.size = Vector2(110, 36)
++	stop.position = Vector2(map_rect.end.x - 16 - 110, map_rect.end.y - 14 - 36)
++	add_child(stop)
++	_place_labels()
++	_redraw()
++
++
++func _line(node_name: String, text: String, font_size: int, color: Color) -> Label:
++	var l := Label.new()
++	l.name = node_name
++	l.text = text
++	NightMapArt.set_font(l, font_size)
++	l.add_theme_color_override("font_color", color)
++	return l
++
++
++# 위에 포탈을 따로 그리므로 밤 지도의 이름표 · 목표 · 영주는 안 그림
++func _draw_name_tags(_c: Control) -> void:
++	pass
++
++
++func _draw_goal(_c: Control) -> void:
++	pass
++
++
++func _draw_first_step(_c: Control) -> void:
++	pass
++
++
++func _draw_footprints(_c: Control) -> void:
++	pass
++
++
++func _draw_baron_flag(_c: Control) -> void:
++	pass
++
++
++func _draw_lord(_c: Control) -> void:
++	pass
++
++
++func _draw_hover_box(_c: Control) -> void:
++	pass
++
++
++func _draw_range(_c: Control) -> void:
++	pass
++
++
++## 영지 규칙 줄도 안 그림
++func rule_realm() -> String:
++	return ""
++
++
++func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
++	if not _is_gate(s):
++		super._draw_site(c, s, near)
++
++
++func _draw_mark(c: Control, s: Dictionary, fade: float) -> void:
++	if not _is_gate(s):
++		super._draw_mark(c, s, fade)
++
++
++func _is_gate(s: Dictionary) -> bool:
++	return String(s.get("role", "")) == "base" or String(s.id) == _night._castle()
++
++
++## 보랏빛으로 그릴 곳 (이은 마을 · 성)
++func lit_sites() -> Array[String]:
++	var list: Array[String] = [here]
++	for id: String in _targets.keys() + _blocked.keys():
++		if not list.has(id):
++			list.append(id)
++	return list
++
++
++func _gate_rect(id: String) -> Rect2:
++	var p: Vector2 = _site_pos(id)
++	return Rect2((p - Vector2(GATE_SIZE.x / 2.0, GATE_SIZE.y * 0.54)).round(), GATE_SIZE)
++
++
++func _label_name(id: String) -> String:
++	return "성" if id == _night._castle() else String(_night.map.site(id).name)
++
++
++func _label_note(id: String) -> String:
++	if id == here:
++		return "지금 여기"
++	return "귀환" if id == _night._castle() else ""
++
++
++## 이름표 자리: 아래 · 위 · 오른쪽 · 왼쪽 · 대각선 가운데 다른 포탈 · 이름표와 가장 덜 겹치는 곳. 뒤에 놓인 것 때문에 막힌 것이 비키게 몇 번 되풀이
++func _place_labels() -> void:
++	_labels.clear()
++	var shining: Array[String] = lit_sites()
++	for turn in 4:
++		for id: String in shining:
++			var taken: Array[Rect2] = []
++			for other: String in shining:
++				taken.append(_gate_rect(other))
++				if other != id and _labels.has(other):
++					taken.append((_labels[other] as Rect2).grow(1))
++			_labels[id] = _best_label(id, taken)
++
++
++func _best_label(id: String, taken: Array[Rect2]) -> Rect2:
++	var gate: Rect2 = _gate_rect(id).grow(8.0 if id == here else 2.0)
++	var note: String = _label_note(id)
++	var w: float = maxf(NightMapArt.font(12).get_string_size(_label_name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, NightMapArt.font(10).get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
++	var s: Vector2 = Vector2(w + 14.0, 20.0 if note == "" else 34.0).round()
++	var mid: Vector2 = gate.get_center() - s / 2.0
++	var left: float = gate.position.x - s.x
++	var up: float = gate.position.y - s.y
++	var spots: Array[Vector2] = [Vector2(mid.x, gate.end.y), Vector2(mid.x, up), Vector2(gate.end.x, mid.y), Vector2(left, mid.y)]
++	for x: float in [gate.get_center().x, gate.get_center().x - s.x]:
++		spots.append(Vector2(x, gate.end.y))
++		spots.append(Vector2(x, up))
++	for y: float in [gate.position.y, gate.end.y - s.y]:
++		spots.append(Vector2(gate.end.x, y))
++		spots.append(Vector2(left, y))
++	var best: Rect2
++	var best_hit: float = INF
++	for at: Vector2 in spots:
++		var box := Rect2(at.round(), s)
++		var hit: float = 0.0
++		for other: Rect2 in taken:
++			hit += box.intersection(other).get_area()
++		if hit < best_hit:
++			best = box
++			best_hit = hit
++	return best
++
++
++func _draw_portals(c: Control) -> void:
++	c.draw_rect(map_rect, VEIL)
++	var shining: Array[String] = lit_sites()
++	for s in _night.map.sites:  # 아직 안 이은 마을: 작고 어두운 포탈
++		if String(s.role) == "base" and not shining.has(String(s.id)):
++			c.draw_texture_rect(DARK, Rect2((_site_pos(String(s.id)) - GATE_SMALL / 2.0).round(), GATE_SMALL), false, Color(0.6, 0.57, 0.68, 0.85))
++	var to: String = _going if _going != "" else _hover
++	if _targets.has(to):
++		c.draw_dashed_line(_site_pos(here), _site_pos(to), Color(VIOLET.lightened(0.2), 0.95), 3.0, 8.0)
++	for id: String in shining:
++		var p: Vector2 = _site_pos(id)
++		var fade: float = 0.45 if _blocked.has(id) else 1.0
++		_draw_glow(c, p, 44.0 if id == to else 32.0, Color(VIOLET, 0.95 * fade))
++		c.draw_texture_rect(LIT, _gate_rect(id), false, Color(fade, fade, fade))
++		if id == here or (id == to and _targets.has(id)):
++			c.draw_arc(p, 31.0, 0, TAU, 48, HERE if id == here else Color.WHITE, 2.0)
++	for id: String in shining:
++		if id != to:
++			_draw_label(c, id, false)
++	if _labels.has(to):  # 마우스를 댄 이름표가 맨 위
++		_draw_label(c, to, true)
++	if _ring_t >= 0.0:
++		var at: Vector2 = _site_pos(here if _ring_t < 1.0 else _going)
++		var t: float = 1.0 - _ring_t if _ring_t < 1.0 else _ring_t - 1.0
++		c.draw_arc(at, 8.0 + 60.0 * t, 0, TAU, 48, Color(VIOLET.lightened(0.3), 1.0 - 0.6 * t), 5.0)
++
++
++func _draw_label(c: Control, id: String, over: bool) -> void:
++	var box: Rect2 = _labels[id]
++	var edge: Color = HERE if id == here else (Color.WHITE if over else VIOLET)
++	c.draw_rect(box, Color(0.11, 0.08, 0.16, 0.96))
++	c.draw_rect(box.grow(-1), Color(edge, 0.5 if _blocked.has(id) else 1.0), false, 2.0)
++	c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 15), _label_name(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 12, MoonTheme.INK3 if _blocked.has(id) else MoonTheme.INK)
++	if _label_note(id) != "":
++		c.draw_string(NightMapArt.font(10), box.position + Vector2(0, 28), _label_note(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10, MoonTheme.INK2)
++
++
++## 그 점의 이은 포탈 (그림 · 이름표). 겹치면 가까운 쪽
++func gate_at(pos: Vector2) -> String:
++	var best: String = ""
++	var best_d: float = PICK_RADIUS
++	for id: String in lit_sites():
++		var d: float = _site_pos(id).distance_to(pos)
++		if d < best_d:
++			best = id
++			best_d = d
++	if best == "":
++		for id: String in _labels:
++			if (_labels[id] as Rect2).has_point(pos):
++				return id
++	return best
++
++
++func _hover_to(id: String) -> void:
++	if id == _hover:
++		return
++	_hover = id
++	mouse_default_cursor_shape = CURSOR_POINTING_HAND if _targets.has(id) else CURSOR_ARROW
++	for child in _tip_box.get_children():
++		_tip_box.remove_child(child)
++		child.queue_free()
++	var lines: PackedStringArray = _targets.get(id, PackedStringArray([String(_blocked[id])]) if _blocked.has(id) else PackedStringArray())
++	_tip.visible = not lines.is_empty()
++	if _tip.visible:
++		_tip_box.add_child(_line("TipName", _label_name(id), 24, MoonTheme.INK))
++		for text: String in lines:
++			_tip_box.add_child(_line("TipLine", text, 15, MoonTheme.INK2))
++		_tip.reset_size()
++		_tip.position = Vector2(map_rect.end.x - 16 - _tip.size.x, map_rect.end.y - 62 - _tip.size.y).round()
++	_portals.queue_redraw()
++
++
++func _gui_input(event: InputEvent) -> void:
++	accept_event()
++	if _going != "":
++		return
++	if event is InputEventMouseMotion:
++		_hover_to(gate_at((event as InputEventMouseMotion).position))
++	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
++		var id: String = gate_at((event as InputEventMouseButton).position)
++		_hover_to(id)
++		if _targets.has(id):
++			_pick(id)
++
++
++## 성으로 돌아가는 것은 부른 화면이 되묻고 연출도 있으므로 바로. 나머지는 여기 고리가 오므라들고 → 그 마을에서 퍼진 뒤
++func _pick(id: String) -> void:
++	if id != _night._castle():
++		_going = id
++		var tween: Tween = create_tween()
++		tween.tween_method(func(t: float) -> void:
++			_ring_t = t
++			_portals.queue_redraw(), 0.0, 2.0, ring_seconds * 2.0)
++		await tween.finished
++	picked.emit(id)
++
++
++func close() -> void:
++	if _going == "":
++		super.close()
++
++
++## 지도가 떠 있는 동안 아래 화면의 단축키는 막음
++func _unhandled_input(event: InputEvent) -> void:
++	super._unhandled_input(event)
++	if event is InputEventKey and is_inside_tree():
++		get_viewport().set_input_as_handled()
++
++
++func _process(_delta: float) -> void:
++	pass  # 늘 전체 지도: 옮겨 보기 없음
++
++
++func _zoom_changed() -> void:
++	pass
+diff --git a/scripts/village/village_data.gd b/scripts/village/village_data.gd
+index 057c224..2f61459 100644
+--- a/scripts/village/village_data.gd
++++ b/scripts/village/village_data.gd
+@@ -62,6 +62,7 @@ extends Resource
+ const WALKABLE: String = ".=r"
+ const STAGE_FAVORS: Array[int] = [0, 30, 50, 70]
+ const FIRE: String = "bonfire"
++const GATE: String = "old_gate"  # 마을의 포탈 (C-335)
+ 
+ 
+ func building(bid: String) -> Dictionary:
+diff --git a/scripts/village/village_logic.gd b/scripts/village/village_logic.gd
+index 6382074..5051ff0 100644
+--- a/scripts/village/village_logic.gd
++++ b/scripts/village/village_logic.gd
+@@ -82,7 +82,7 @@ func play_result(loot: Dictionary, favor_up: int, won: bool) -> void:
+ 	for res: String in loot:
+ 		night._add_loot(res, int(loot[res]))
+ 	var base: String = night.village_site(data.id)
+-	var opens: bool = won and not night.base_open(base)
++	var opens: bool = won and not night.oath_story and not night.base_open(base)  # 새 이야기는 포탈을 직접 누름 (C-335)
+ 	if favor_up != 0 and not occupied():
+ 		night.village_favor_add(data.id, favor_up, "놀이", opens)
+ 	if opens:  # 호감이 안 오르는 이김 (세 컵)도 포탈은 열림
+@@ -90,6 +90,12 @@ func play_result(loot: Dictionary, favor_up: int, won: bool) -> void:
+ 	night.changed.emit()
+ 
+ 
++## 마을의 포탈 상태 (C-335): open 이어짐 · ready 빛남 (누르면 이어짐) · off 꺼짐 (적대 · 옛 이야기의 닫힌 포탈)
++func gate_state() -> String:
++	var base: String = night.village_site(data.id)
++	return "open" if night.base_open(base) else ("ready" if night.can_link(base) else "off")
++
++
+ ## 건물이 열렸나: 점령한 마을은 다 열림, 적대면 다 닫힘, 아니면 호감 단계
+ func is_open(b: Dictionary) -> bool:
+ 	if occupied():
+@@ -150,6 +156,12 @@ func options(bid: String) -> Array[Dictionary]:
+ 		return list
+ 	var r: FieldRules = night.rules
+ 	match bid:
++		VillageData.GATE:  # 누르는 순간 이어지므로 (VillageScreen) 여기는 설명 한 줄
++			if night.gate_broken_here(night.village_site(data.id)):
++				list.append(_opt("closed", "맞은편이 어둡다. 영지에서 성의 포탈부터 고쳐야 이어진다", "성의 포탈이 부서짐"))
++				return list
++			var state: String = gate_state()
++			list.append(_opt("closed", "성과 이어져 있다" if state == "open" else "꺼져 있다", {"open": "포탈을 다시 누르면 지도가 펼쳐진다" if night.oath_story else "이 마을에서 밤을 끝내고, 다음 밤 여기서 출발할 수 있다", "ready": "누르면 성과 이어진다"}.get(state, "잠시 닫혔다" if night.oath_story else "마을 일을 풀면 열린다")))
+ 		"elder_hall", "chief_tent", "boss_den", "confession":  # 우두머리: 대화 · 선물 · 의뢰
+ 			list.append(_opt("talk", "이야기한다"))
+ 			_gift_options(list)
+@@ -244,7 +256,7 @@ func options(bid: String) -> Array[Dictionary]:
+ 			var rung: bool = night.flags.has("bell:%d" % night.day)
+ 			list.append(_opt("bell", "망령의 종을 울린다 (+%d분 · 내일 의심 −%d%s)" % [r.bell_minutes, bell_cut(), " · 자정 미사" if gathering() else ""], "오늘 밤엔 이미 울렸다" if rung else ""))
+ 		"abbot_room":
+-			list.append(_opt("abbot", "옛 부원장의 설계도를 받는다 (불안정한 포탈)", "이미 받았다" if night.flags.has("abbot_portal") else ""))
++			list.append(_opt("abbot", "옛 부원장의 룬 돌을 받는다 (룬 돌 %d)" % r.abbot_runes if night.oath_story else "옛 부원장의 설계도를 받는다 (불안정한 포탈)", "이미 받았다" if night.flags.has("abbot_portal") else ""))
+ 	return list
+ 
+ 
+@@ -484,8 +496,11 @@ func act(bid: String, option: String) -> String:
+ 		text = "소리 없는 종이 울린다. 마을 사람들이 오늘 밤 일을 조금 잊는다. (내일 의심 −%d)" % bell
+ 	elif option == "abbot":
+ 		night.flags["abbot_portal"] = true
+-		night._blueprint("portal")
+-		text = "옛 부원장의 망령이 누런 양피지를 내민다. 「돌문의 설계도요. 우리는 더 갈 곳이 없으니.」"
++		if night.oath_story:  # 성에 돌문이 이미 있음 (C-335): 설계도 대신 올릴 재료
++			night._add_loot("rune_stone", r.abbot_runes)
++		else:
++			night._blueprint("portal")
++		text = "옛 부원장의 망령이 %s 내민다. 「돌문의 %s요. 우리는 더 갈 곳이 없으니.」" % (["룬 돌 한 줌을", "돌이"] if night.oath_story else ["누런 양피지를", "설계도"])
+ 	if text != "":
+ 		night.message.emit(text)
+ 		night.changed.emit()
+diff --git a/scripts/village/village_screen.gd b/scripts/village/village_screen.gd
+index d702442..087a209 100644
+--- a/scripts/village/village_screen.gd
++++ b/scripts/village/village_screen.gd
+@@ -5,6 +5,8 @@ class_name VillageScreen
+ extends Control
+ 
+ signal closed
++## 이미 이은 포탈을 누름 (C-335): 밤 지도 화면이 포탈 지도를 띄움
++signal portal_pressed
+ 
+ const MAP_AREA := Rect2(16, 56, 800, 560)
+ const PANEL_X: float = 832.0
+@@ -89,10 +91,30 @@ func _on_message(text: String) -> void:
+ func _leave() -> void:
+ 	if is_instance_valid(_play):  # 놀이 중엔 못 나감
+ 		return
++	if logic.night.take_link_reminder(logic.night.village_site(logic.data.id)):  # 포탈을 안 잇고 나가려 함 (C-335): 한 번만 붙잡음
++		_say("포탈이 아직 빛나고 있습니다. 눌러 두시면 돌아가실 때 걷지 않으셔도 됩니다.")
++		return
+ 	closed.emit()
+ 	queue_free()
+ 
+ 
++## 지도 위쪽 종이에 세바스 한마디. 누르면 닫힘
++func _say(text: String) -> void:
++	if is_instance_valid(_intro):
++		_intro.queue_free()
++	_intro = Control.new()
++	_intro.name = "VillageSay"
++	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
++	add_child(_intro)
++	_paper_label("세바스: 「%s」" % text, 64.0)  # 위쪽: 빛나는 포탈을 안 가리게
++	_intro.gui_input.connect(func(event: InputEvent) -> void:
++		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
++			_intro.accept_event()
++			_intro.queue_free()
++			_intro = null)
++
++
+ func _refresh() -> void:
+ 	var state: String = "내 마을" if logic.occupied() else ("적대" if logic.hostile() else "우호")
+ 	_title.text = "%s · %s · %s" % [logic.data.display_name, state, logic.night.clock_text(logic.night.minutes)]
+@@ -166,32 +188,38 @@ func _start_play() -> void:
+ 	_refresh()
+ 
+ 
+-## 처음 들어간 마을 (런에 한 번): 글 한 줄 → 세바스 한 줄. 누르면 넘어감
+-func _show_first() -> void:
+-	var key: String = "seen:village:" + logic.data.id
+-	if logic.night.flags.has(key) or logic.data.first_text == "":
+-		return
+-	logic.night.flags[key] = true
+-	_intro = Control.new()
+-	_intro.name = "VillageFirst"
+-	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+-	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
+-	add_child(_intro)
++## _intro 위 종이 한 장 + 글
++func _paper_label(text: String, y: float = 480.0) -> Label:
+ 	var panel := PanelContainer.new()
+ 	panel.add_theme_stylebox_override("panel", PlayWindow.paper())
+-	panel.position = Vector2(MAP_AREA.position.x + 60, 480)
++	panel.position = Vector2(MAP_AREA.position.x + 60, y)
+ 	panel.custom_minimum_size = Vector2(MAP_AREA.size.x - 120, 110)
+ 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+ 	_intro.add_child(panel)
+ 	var label := Label.new()
+ 	label.name = "FirstText"
+-	label.text = logic.data.first_text
++	label.text = text
+ 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ 	label.custom_minimum_size = Vector2(MAP_AREA.size.x - 160, 0)
+ 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ 	label.add_theme_font_size_override("font_size", 16)
+ 	panel.add_child(label)
++	return label
++
++
++## 처음 들어간 마을 (런에 한 번): 글 한 줄 → 세바스 한 줄. 누르면 넘어감
++func _show_first() -> void:
++	var key: String = "seen:village:" + logic.data.id
++	if logic.night.flags.has(key) or logic.data.first_text == "":
++		return
++	logic.night.flags[key] = true
++	_intro = Control.new()
++	_intro.name = "VillageFirst"
++	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
++	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
++	add_child(_intro)
++	var label: Label = _paper_label(logic.data.first_text)
+ 	var step: Array[int] = [0]
+ 	_intro.gui_input.connect(func(event: InputEvent) -> void:
+ 		if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+@@ -227,6 +255,13 @@ func _gui_input(event: InputEvent) -> void:
+ func click_at(pos: Vector2) -> void:
+ 	var b: Dictionary = view.building_at_point(pos)
+ 	if not b.is_empty():
++		if String(b.id) == VillageData.GATE:
++			var base: String = logic.night.village_site(logic.data.id)
++			if logic.night.oath_story and logic.night.base_open(base):  # 이미 이은 포탈 (C-335): 포탈 지도
++				_show_building(VillageData.GATE)
++				portal_pressed.emit()
++				return
++			logic.night.link_base(base)  # 누르는 순간 성과 이어짐 (C-335)
+ 		_show_building(String(b.id))
+ 		return
+ 	var left: Dictionary = view.prop_at_point(pos)
+diff --git a/scripts/village/village_view.gd b/scripts/village/village_view.gd
+index 66ea033..5f82912 100644
+--- a/scripts/village/village_view.gd
++++ b/scripts/village/village_view.gd
+@@ -14,6 +14,7 @@ const FOLK: Dictionary = {"were": ["were_a", "were_b", "were_c"], "goblin": ["go
+ const FIRE_SEATS: Array[Vector2] = [Vector2(-1.3, 0.7), Vector2(3.3, 0.7), Vector2(-0.9, 2.1), Vector2(2.9, 2.2), Vector2(-0.5, -0.2)]
+ const LOOK_NEAR: float = 3.0  # 늑대 어른이 마우스 쪽으로 고개를 돌리는 거리 (칸)
+ const HOVER: float = 1.35  # 마우스를 올린 건물 밝기 (1.5부터는 셰이더 약속과 겹침)
++const GATE_GLOW := Color(0.72, 0.5, 1.0)  # 포탈 빛 (C-335)
+ const CART_EVERY: float = 20.0
+ ## 다 가진 뒤 (C-322 「무거운 짐」): 고블린이 마우스를 피해 주머니를 감싸는 거리 (칸)
+ const PURSE_NEAR: float = 2.4
+@@ -318,8 +319,11 @@ func _process(delta: float) -> void:
+ 
+ func _make_lights() -> void:
+ 	for b in logic.data.buildings:
+-		if art("lights/" + String(b.id)) != null:
++		if String(b.id) != VillageData.GATE and art("lights/" + String(b.id)) != null:
+ 			_lights.append({"at": Vector2(b.cell.x + b.size.x / 2.0, b.cell.y + b.size.y - 0.1), "r": b.size.x * 0.85 + 0.6, "k": 0.5, "color": logic.data.glow, "fire": String(b.id) in ["trade_fire", "smith", "anvil"], "bid": String(b.id)})
++	var gate: Dictionary = logic.data.building(VillageData.GATE)
++	if not gate.is_empty():  # 포탈 (C-335): 세기는 _push_lights에서
++		_lights.append({"at": Vector2(gate.cell) + Vector2(gate.size.x / 2.0, 0.0), "r": 3.4, "k": 0.7, "color": GATE_GLOW, "fire": false, "bid": "", "gate": true})
+ 	var fire: Dictionary = logic.data.fire_spot()
+ 	if not fire.is_empty():
+ 		_lights.append({"at": Vector2(fire.cell) + Vector2(1.0, 1.4), "r": 5.2, "k": 0.6, "color": logic.data.glow, "fire": true, "bid": ""})
+@@ -354,6 +358,8 @@ func _push_lights() -> void:
+ 		var k: float = float(l.k) * (_flicker() if bool(l.fire) else 1.0)
+ 		if String(l.bid) != "" and not logic.is_open(logic.data.building(String(l.bid))):
+ 			k *= 0.35
++		if l.has("gate"):
++			k *= gate_light()
+ 		var at: Vector2 = base + to_view(l.at)
+ 		spots.append(Vector4(at.x, at.y, float(l.r) * CELL, k))
+ 		var c: Color = l.color
+@@ -363,6 +369,16 @@ func _push_lights() -> void:
+ 	_mat.set_shader_parameter("light_colors", colors)
+ 
+ 
++## 포탈 빛 (C-335): 이어짐 = 늘 · 누를 수 있음 = 은은하게 숨 쉼 (2.4초에 한 번) · 꺼짐 = 0
++func gate_light() -> float:
++	match logic.gate_state():
++		"open":
++			return 1.0
++		"ready":
++			return 0.45 + 0.25 * sin(_clock * TAU / 2.4)
++	return 0.0
++
++
+ ## 모닥불 · 화로: 0.9 ~ 1.1로 일렁임
+ func _flicker() -> float:
+ 	return 1.0 + 0.1 * sin(_clock * 7.0) * sin(_clock * 3.1 + 1.0)
+@@ -468,7 +484,9 @@ func _draw_building(b: Dictionary) -> void:
+ 		mod = Color(mod.r * HOVER, mod.g * HOVER, mod.b * HOVER)
+ 	_stand.draw_texture_rect(tex, rect, false, mod)
+ 	var lit: Texture2D = art("lights/" + String(b.id))
+-	if lit != null and open:
++	if String(b.id) == VillageData.GATE:
++		_stand.draw_texture_rect(lit, rect, false, Color(1.0 + UNLIT, 1, 1, gate_light()))
++	elif lit != null and open:
+ 		var k: float = _flicker() if String(b.id) in [VillageData.FIRE, "trade_fire", "smith"] else 1.0
+ 		_stand.draw_texture_rect(lit, rect, false, Color(minf(k, 1.0) + UNLIT, k, k))
+ 
+diff --git a/tests/test_main_quest_oath.gd b/tests/test_main_quest_oath.gd
+index d8b3f01..f74e0f4 100644
+--- a/tests/test_main_quest_oath.gd
++++ b/tests/test_main_quest_oath.gd
+@@ -38,6 +38,7 @@ func _story(day: int, skip: bool = true, bran: bool = true) -> RunState:
+ 	run.rng.seed = 7
+ 	run.start()
+ 	run.oath_story = true
++	run.sync_portal()  # 성의 부서진 포탈 (C-335)
+ 	OpeningQuest.oath = true
+ 	if skip:
+ 		TestPreset._skip_opening(run, run.territory)
+@@ -142,7 +143,10 @@ func _test_days() -> void:
+ 	_check(_star(run) == "c1s", "4일 낮 공부")
+ 	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
+ 	audit.studied.assign(AuditLogic.STUDY_ORDER)
+-	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "다 외우면 감찰 준비 · 오늘 밤 세라")
++	_check(_star(run) == "c1r" and run.quests.sub_state("c1p") == "later", "다 외우면 부서진 포탈 고치기 (C-335) · 잇기는 아직")
++	run.territory.gate_building().erase("broken")
++	_check(run.quests.sub_state("c1p") == "open", "고치면 「꺼진 포탈 잇기」가 열림")
++	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "그다음 감찰 준비 · 오늘 밤 세라")
+ 	for row: Array in [[4, "c1c", "h_sera"], [5, "c1g", ""], [6, "c1d", ""]]:  # 5일 밤은 검문소 대장 (C-325)
+ 		_night(run, int(row[0]))
+ 		_check(_star(run, true) == String(row[1]), "%d일 밤 %s" % [row[0], row[1]])
+@@ -152,7 +156,7 @@ func _test_days() -> void:
+ 			run.field_flags["slain:e_t5"] = true
+ 	audit.trap = "cleared"
+ 	_at(run, 7)
+-	_check(_star(run) == "c1e" and _left(run) == ["c1l"], "7일: 등불을 든 손님 (남은 일 감찰 준비 %s)" % [_left(run)])
++	_check(_star(run) == "c1e" and _left(run) == ["c1p", "c1l"], "7일: 등불을 든 손님 (남은 일 감찰 준비 %s)" % [_left(run)])
+ 	_audit(run)
+ 	_at(run, 8)
+ 	var lines: Array[String] = _update(run)
+@@ -194,7 +198,7 @@ func _test_days() -> void:
+ 	_check(_star(run, true) == "c4b", "12일 밤: 성문 등을 되찾다")
+ 	_update(run)
+ 	var subs: int = run.quests.main_done.filter(func(id: String) -> bool: return not id.contains(":") and not run.quests.main_table().row(id).is_empty() and int(run.quests.main_table().row(id).sub) > 0).size()
+-	_check(subs == 13, "끝낸 하위 단계 13 (서장에서 구한 브란은 금화 없음, %d)" % subs)
++	_check(subs == 14, "끝낸 하위 단계 14 (포탈 고치기까지 · 서장에서 구한 브란은 금화 없음, %d)" % subs)
+ 	_check(run.quests.lamp_clues().size() == 3, "겪은 단서만 (%s)" % [run.quests.lamp_clues()])
+ 
+ 
+diff --git a/tests/test_night_map_logic.gd b/tests/test_night_map_logic.gd
+index 4742f01..05160b3 100644
+--- a/tests/test_night_map_logic.gd
++++ b/tests/test_night_map_logic.gd
+@@ -894,7 +894,7 @@ func _test_bases() -> void:
+ 	night.walked.clear()  # 의뢰 자리까지 걸은 길 (절반)이 섞이지 않게
+ 	_check(night.nearest_home("w_t16") == "w_t14" and night.home_minutes() == 60, "밤 끝은 가장 가까운 성 · 열린 거점 (16칸에서 거점 ②까지 1시간)")
+ 	night.go_home()
+-	_check(night.returned and night.site == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
++	_check(night.returned and night.site == "w_t14" and night.portal_home == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
+ 	# 선물 · 짧은 전투 (20칸)
+ 	var gift: NightMapLogic = _night(6)
+ 	gift.map = gift.map.duplicate(true)
+diff --git a/tests/test_old_gate.gd b/tests/test_old_gate.gd
+new file mode 100644
+index 0000000..1b1d3b0
+--- /dev/null
++++ b/tests/test_old_gate.gd
+@@ -0,0 +1,161 @@
++extends SceneTree
++## 성의 포탈 (C-335, 새 이야기): 처음부터 부서진 채 서 있음 · 고치기 · 첫 마을을 이으면 켜짐 · 귀환 / 출발 · 철거 안 됨 · 옛 저장 · 메인 단계
++## 실행: Godot --headless --path . --script res://tests/test_old_gate.gd
++
++var _failures: int = 0
++
++
++func _init() -> void:
++	_go()
++	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
++	quit(1 if _failures > 0 else 0)
++
++
++func _check(cond: bool, label: String) -> void:
++	print("  %s %s" % ["ok  " if cond else "FAIL", label])
++	if not cond:
++		_failures += 1
++
++
++func _story(oath: bool = true) -> RunState:
++	var run := RunState.new(load("res://data/run/stage1_field.tres"))
++	run.rng.seed = 7
++	run.oath_story = oath
++	run.start()
++	return run
++
++
++func _gates(run: RunState) -> Array:
++	return run.territory.buildings.filter(func(b: Dictionary) -> bool: return b.id == "portal")
++
++
++func _go() -> void:
++	var run: RunState = _story()
++	var t: TerritoryLogic = run.territory
++	_check(_gates(run).size() == 1 and int(_gates(run)[0].days_left) == 0 and not t.gate_lit and t.home_name(_gates(run)[0]) == "부서진 포탈" and bool(_gates(run)[0].broken) and run.portal_level() >= 0, "처음부터 부서진 포탈 한 채 %s" % _gates(run)[0].pos)
++	_check((_gates(run)[0].pos as Vector2i) == t.map.castle_rect().position + t.rules.old_gate_at, "정한 자리가 비어 있음")
++	_check(t.only_start_village(), "아직 아무것도 안 지은 것으로 침 (서장 안내)")
++	var uid: int = int(_gates(run)[0].uid)
++	_check(not t.demolish(uid) and _gates(run).size() == 1, "철거 안 됨")
++	_check(t.upgrade_block_reason(uid) == "먼저 고쳐야 함", "부서져 있으면 못 올림")
++	_check(run.deploy_options().size() == 1, "출발은 성에서만")
++	_check(_gates(_story(false)).is_empty(), "옛 이야기엔 없음")
++
++	run.opening.skip()
++	run.prologue = false
++	_repair(run, uid)
++	run.night_index = 3
++	var night: NightMapLogic = run.make_night_map()
++	night.west_only = false
++	_check(night.nearest_home("w_t9") == "castle", "이은 마을이 없으면 성까지 걸어서 (%d분)" % night.home_from("w_t9"))
++	var said: Array[String] = []
++	night.message.connect(func(text: String) -> void: said.append(text))
++	night._open_base("w_t7")
++	_check(night.nearest_home("w_t9") == "w_t7" and "".join(said).begins_with("성의 꺼진 포탈에 불이"), "이은 그 밤부터 그 마을로 귀환 (%s)" % "".join(said))
++	said.clear()
++	night._open_base("w_t14")
++	_check(not "".join(said).contains("꺼진 포탈"), "둘째 마을부터는 짧은 글")
++	night.site = "w_t7"
++	night.go_home()
++	run.end_night_map(night)
++	_check(t.gate_lit and t.home_name(_gates(run)[0]) == "불안정한 포탈" and run.portal_level() == 1, "다음 날 켜져 있음")
++	_check(run.deploy_options().any(func(o: Dictionary) -> bool: return o.id == "w_t7"), "다음 밤부터 그 마을에서 출발")
++	_check(run.quests.sub_done("c1p"), "메인 단계 「꺼진 포탈 잇기」 끝")
++	_check(not t.blueprints.has("portal"), "짓는 목록에 포탈 설계도가 안 생김")
++
++	_link()
++
++	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
++	var back: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
++	_check(_gates(back).size() == 1 and back.territory.gate_lit and back.territory.old_gate, "저장 → 불러오기: 한 채, 켜진 채")
++	for list: Array in [saved.territory.buildings]:
++		for b: Dictionary in list.duplicate():
++			if b.id == "portal":
++				list.erase(b)
++	var old: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
++	_check(_gates(old).size() == 1 and old.territory.gate_lit, "포탈이 없던 옛 저장: 세워지고, 연 마을이 있으니 켜짐")
++	var full: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
++	full.territory.buildings = full.territory.buildings.filter(func(b: Dictionary) -> bool: return b.id != "portal")
++	full.territory.buildings.append({"uid": 9001, "id": "house", "x": 60, "y": 31, "days_left": 0, "assigned": "", "level": 1})
++	var moved: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), full)
++	_check(_gates(moved).size() == 1 and not Rect2i(_gates(moved)[0].pos, Vector2i(6, 6)).intersects(Rect2i(60, 31, 4, 4)), "그 자리에 집이 있으면 옆 빈 자리로 %s" % _gates(moved)[0].pos)
++
++
++## 부서진 채로는 못 이음 → 고치기 (돌 20 · 공사 줄) → 꺼진 포탈
++func _repair(run: RunState, uid: int) -> void:
++	var t: TerritoryLogic = run.territory
++	run.night_index = 3
++	var n: NightMapLogic = run.make_night_map()
++	n.west_only = false
++	n.site = "w_t7"
++	n.pins["w_t7"] = n._make_pin("abduct", "w_t7", [])
++	_check(not n.can_link("w_t7") and not n.link_base("w_t7") and n.gate_broken_here("w_t7") and not n.take_link_reminder("w_t7"), "부서져 있으면 마을에서 못 잇고, 나갈 때 알림도 없음")
++	_check(n.pin_options().any(func(o: Dictionary) -> bool: return o.id == "base_info" and String(o.label).contains("성의 포탈부터")), "까닭을 알려 줌")
++	n.site = "w_t14"
++	n.pins["w_t14"] = n._make_pin("base", "w_t14", [])
++	n._deed_base("w_t14")
++	_check(not n.can_link("w_t14") and n.pin_options()[0].id == "base_info", "작은 마을 일을 먼저 풀어도 고칠 때까지 기다림")
++	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
++	var back: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
++	_check(bool(back.territory.gate_building().get("broken", false)) and not back.territory.gate_whole(), "부서진 채 저장 → 불러오기")
++	t.gate.opening = true
++	_check(not t.repair_gate(), "서장 동안엔 못 고침")
++	t.gate.opening = false
++	t.stone = 25
++	_check(t.repair_gate() and t.stone == 5 and t.is_build_site(t.by_uid(uid)) and not t.gate_whole() and t.home_name(t.by_uid(uid)) == "꺼진 포탈", "고치기: 돌 20을 내고 공사 줄에 섬 (돌 %d)" % t.stone)
++	_check(not t.repair_gate() and not t.demolish(uid), "고치는 중엔 또 못 누르고 취소도 안 됨")
++	var mid: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), JSON.parse_string(JSON.stringify(run.to_dict())))
++	_check(mid.territory.is_build_site(mid.territory.gate_building()) and not mid.territory.gate_whole(), "고치는 중 저장 → 불러오기")
++	mid.field_flags["base_open:e_t7"] = true
++	mid.sync_portal()
++	_check(mid.territory.gate_whole() and mid.territory.gate_lit, "이야기가 거점을 먼저 열면 (방앗간 마을) 다 고쳐진 것으로")
++	t.add_build_work(t.by_uid(uid), 500.0)
++	_check(t.gate_whole() and "".join(t.events).contains("성의 포탈을 다 고쳤습니다") and run.quests.sub_done("c1r"), "다 고침 · 메인 단계 「부서진 포탈 고치기」 끝")
++	_check(t.upgrade_block_reason(uid) == "밤에 마을과 먼저 이어야 함", "꺼져 있으면 못 올림")
++
++
++## 눌러야 이어짐: 종족 마을 (일 없이도) · 작은 마을 (일을 푼 뒤) · 적대 · 점령 · 세바스 한 번
++func _link() -> void:
++	var run: RunState = _story()
++	run.opening.skip()
++	run.prologue = false
++	run.territory.gate_building().erase("broken")
++	run.night_index = 3
++	var n: NightMapLogic = run.make_night_map()
++	n.west_only = false
++	n.site = "w_t7"
++	n.pins["w_t7"] = n._make_pin("abduct", "w_t7", [])
++	var v := VillageLogic.new(n, n.village_data("w_t7"))
++	_check(not n.base_open("w_t7") and n.can_link("w_t7") and v.gate_state() == "ready", "늑대 부락: 닿아도 저절로는 안 이어짐, 누를 수 있음")
++	n.village_favor_add("wolf_village", 5, "선물", true)
++	v.play_result({}, 5, true)
++	_check(not n.base_open("w_t7"), "선물 · 놀이를 해도 저절로는 안 이어짐")
++	_check(n.take_link_reminder("w_t7") and not n.take_link_reminder("w_t7"), "안 잇고 나가면 한 번만 알림")
++	n.flags["hostile:wolf_village"] = true
++	_check(not n.can_link("w_t7") and not n.link_base("w_t7"), "적대 마을은 못 이음")
++	n.flags.erase("hostile:wolf_village")
++	n.flags["occupied:wolf_village"] = true
++	_check(not n.base_open("w_t7") and n.can_link("w_t7"), "점령해도 눌러야 이어짐")
++	var before: float = n.minutes
++	_check(n.link_base("w_t7") and n.base_open("w_t7") and v.gate_state() == "open" and n.minutes == before and not n.can_link("w_t7"), "누르면 바로 이어짐 (0분)")
++	for at: String in ["w_t14", "w_t20", "p_sw"]:
++		n.site = at
++		n.pins[at] = n._make_pin("base", at, [])
++		_check(not n.can_link(at) and not n.link_base(at), "%s: 마을 일 전엔 못 이음" % at)
++		n._deed_base(at)
++		var ids: Array = n.pin_options().map(func(o: Dictionary) -> String: return o.id)
++		_check(not n.base_open(at) and ids == ["link_portal", "pass"], "%s: 마을 일 뒤엔 포탈만 남음 %s" % [at, ids])
++		n.act("link_portal")
++		_check(n.base_open(at) and not n.flags.has("base_ready:" + at), "%s: 누르면 이어짐" % at)
++	n._deed_base("e_t14")
++	n.site = "castle"
++	run.end_night_map(n)
++	_check(run.make_night_map().can_link("e_t14"), "빛나는 채 두고 온 포탈은 다음 밤에도 누를 수 있음")
++	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
++	saved.field_flags.erase("base_open:w_t7")
++	saved.territory.erase("old_gate")
++	var old: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), saved)
++	_check(old.field_flags.has("base_open:w_t7"), "옛 저장: 점령한 마을은 이어진 채")
++	var classic: NightMapLogic = _story(false).make_night_map()
++	classic._deed_base("w_t14")
++	_check(classic.base_open("w_t14") and not classic.can_link("w_t7"), "옛 이야기: 마을 일을 풀면 바로 열림")
+diff --git a/tests/ui_gate_repair_click.gd b/tests/ui_gate_repair_click.gd
+new file mode 100644
+index 0000000..55696fe
+--- /dev/null
++++ b/tests/ui_gate_repair_click.gd
+@@ -0,0 +1,91 @@
++extends "res://tests/ui_guide_click.gd"
++## 성의 부서진 포탈 고치기 화면 테스트 (C-335): 서장엔 못 고침 → 누르면 확인 창 → [고친다] → 건축공이 와서 고침 → 꺼진 포탈 → 켜진 그림
++## 실행: Godot --headless --path . --script res://tests/ui_gate_repair_click.gd
++## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
++
++
++func _shot(name: String) -> void:
++	if DisplayServer.get_name() != "headless":
++		for i in 3:
++			await process_frame
++		await RenderingServer.frame_post_draw
++		root.get_texture().get_image().save_png("/tmp/repair_%s.png" % name)
++
++
++func _texts() -> String:
++	var out: String = ""
++	if ConfirmBox.is_open():
++		for l: Node in ConfirmBox.current.find_children("*", "Label", true, false):
++			out += (l as Label).text + " / "
++	return out
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	var gs: Node = root.get_node("GameState")
++	OpeningCutscene.skip_next = true
++	gs.start_new_run(gs.FIELD_PLAN, true)
++	gs.run.opening.skip()
++	change_scene_to_file(gs.run_scene())
++	for i in 10:
++		await process_frame
++	var scene: Control = current_scene
++	var t: TerritoryLogic = scene._t
++	if is_instance_valid(scene._talk):
++		scene._talk.skip_to_end()
++		await process_frame
++		var alone: Button = _find_button(scene._talk, "혼자 하기")
++		if alone != null:
++			await _click(alone.global_position + alone.size / 2.0)
++	for i in 10:
++		await process_frame
++	await _close_dialogs(gs)
++	var b: Dictionary = t.gate_building()
++	var spot: Vector2 = scene._grid.global_position + scene._grid.cell_to_screen(Vector2(b.pos) + Vector2(3, 3))
++	_check(Rect2(0, 0, 1152, 520).has_point(spot) and scene.gate_art(b) == "portal_broken", "처음 화면에 부서진 포탈이 보임")
++	t.gate.opening = true
++	scene._show_portal_pick()
++	await process_frame
++	_check(_texts().contains("지붕부터") and not _texts().contains("고친다"), "서장 동안: 못 고침 (%s)" % _texts())
++	ConfirmBox.close_any()
++	t.gate.opening = false
++	await _click(spot)
++	for i in 4:
++		await process_frame
++	_check(_texts().contains("부서진 포탈을 고치") and _texts().contains("돌"), "누르면 확인 창 (%s)" % _texts())
++	await _shot("1")
++	if not ConfirmBox.is_open():
++		_done(gs)
++		return
++	var stone: int = t.stone
++	ConfirmBox.current.close(true)
++	for i in 4:
++		await process_frame
++	_check(t.is_build_site(b) and t.stone == stone - 20, "[고친다] → 공사 시작 (돌 %d → %d)" % [stone, t.stone])
++	_check(scene._selected_uid == 0, "건물 창은 안 뜸 (작은 창만)")
++	await _shot("2")
++	await _click(spot)
++	for i in 4:
++		await process_frame
++	_check(_texts().contains("고치는 중") and _texts().contains("남은 공사"), "고치는 동안 누르면 남은 시간 (%s)" % _texts())
++	ConfirmBox.close_any()
++	for i in 900:
++		if t.gate_whole():
++			break
++		t.advance(1.0) if t.has_method("advance") else t.add_build_work(b, 1.0)
++	_check(t.gate_whole() and scene.gate_art(b) == "portal", "다 고치면 꺼진 포탈")
++	scene._refresh()
++	await _shot("3")
++	gs.run.field_flags["base_open:w_t7"] = true
++	gs.run.sync_portal()
++	scene._refresh()
++	_check(scene.gate_art(b) == "portal_lit", "마을과 이으면 켜짐")
++	await _shot("4")
++	_done(gs)
++
++
++func _done(gs: Node) -> void:
++	gs.delete_save()
++	gs.clear_suspend()
++	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(1 if _failures > 0 else 0)
+diff --git a/tests/ui_portal_home_click.gd b/tests/ui_portal_home_click.gd
+new file mode 100644
+index 0000000..fd06130
+--- /dev/null
++++ b/tests/ui_portal_home_click.gd
+@@ -0,0 +1,81 @@
++extends SceneTree
++## 마을 포탈로 밤을 끝내는 화면 테스트 (C-335): 확인 창 글 · 마을 → 성 연출 · 보상 화면
++## 실행: Godot --headless --path . --script res://tests/ui_portal_home_click.gd
++## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
++
++var _failures: int = 0
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _check(cond: bool, label: String) -> void:
++	print("  %s %s" % ["ok  " if cond else "FAIL", label])
++	if not cond:
++		_failures += 1
++
++
++func _shot(name: String) -> void:
++	if DisplayServer.get_name() != "headless":
++		await process_frame
++		await RenderingServer.frame_post_draw
++		root.get_texture().get_image().save_png("/tmp/shot_%s.png" % name)
++
++
++## at에 서서 밤을 끝냄. button = 열린 거점의 [여기서 밤을 끝낸다] 대신 [귀환]
++func _night(at: String, by_pin: bool, label: String) -> void:
++	print("[%s]" % label)
++	var gs: Node = root.get_node("GameState")
++	gs.start_new_run()
++	gs.run.opening.skip()
++	gs.run.prologue = false
++	change_scene_to_file(gs.field_scene())
++	for i in 10:
++		await process_frame
++	var scene: Control = current_scene
++	var night: NightMapLogic = scene._night
++	night.flags["base_open:w_t14"] = true
++	night.site = at
++	night.pins.erase(at) if not by_pin else null
++	scene._refresh()
++	if by_pin:
++		scene._act("end_night")
++	else:
++		scene._go_home()
++		await process_frame
++		_check(ConfirmBox.is_open(), "확인 창")
++		var text: String = ""
++		for l: Node in ConfirmBox.current.find_children("*", "Label", true, false):
++			text += (l as Label).text + " / "
++		print("    ", text)
++		_check(text.contains("숯쟁이 마을") == (at != "castle") and text.contains("포탈") == (at != "castle"), "마을 포탈로 갈 때만 마을 이름과 포탈을 알림")
++		await _shot(label + "_1")
++		ConfirmBox.close_any()
++		scene._go_home_now()
++	var towns: bool = false
++	var home: bool = false
++	var start: int = Time.get_ticks_msec()
++	while current_scene == scene and Time.get_ticks_msec() - start < 8000:
++		if scene._portal_t > 0.3 and scene._portal_t < 0.7:
++			if night.site == "w_t14" and not towns:
++				towns = true
++				await _shot(label + "_2")
++			elif night.site == night._castle() and not home:
++				home = true
++				await _shot(label + "_3")
++		await process_frame
++	for i in 3:
++		await process_frame
++	_check(towns == (at != "castle") and home == (at != "castle"), "포탈 연출: 마을 → 성 (성으로 걸어오면 없음)")
++	_check(current_scene != null and current_scene.scene_file_path == "res://scenes/ui/reward.tscn", "보상 화면으로 (%d ms)" % (Time.get_ticks_msec() - start))
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	await _night("w_t16", false, "마을에서 두 칸")
++	await _night("w_t14", false, "마을에 서서 귀환")
++	await _night("w_t14", true, "마을에서 밤을 끝낸다")
++	await _night("castle", false, "성에 서서 귀환")
++	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(_failures)
+diff --git a/tests/ui_portal_link_click.gd b/tests/ui_portal_link_click.gd
+new file mode 100644
+index 0000000..247b621
+--- /dev/null
++++ b/tests/ui_portal_link_click.gd
+@@ -0,0 +1,162 @@
++extends SceneTree
++## 마을의 포탈을 눌러 성과 잇는 화면 테스트 (C-335): 네 종족 마을 (보임 · 빛 · 누르기 · 나갈 때 한 번 알림) · 작은 마을 (금색 단추 · 떠날 때 한 번 물음)
++## 실행: Godot --headless --path . --script res://tests/ui_portal_link_click.gd
++## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
++
++var _failures: int = 0
++
++
++func _initialize() -> void:
++	_run.call_deferred()
++
++
++func _check(cond: bool, label: String) -> void:
++	print("  %s %s" % ["ok  " if cond else "FAIL", label])
++	if not cond:
++		_failures += 1
++
++
++func _frames(n: int) -> void:
++	for i in n:
++		await process_frame
++
++
++func _click(pos: Vector2) -> void:
++	for pressed in [true, false]:
++		var e := InputEventMouseButton.new()
++		e.button_index = MOUSE_BUTTON_LEFT
++		e.pressed = pressed
++		e.position = pos
++		e.global_position = pos
++		root.push_input(e)
++		await process_frame
++
++
++func _shot(name: String) -> void:
++	if DisplayServer.get_name() != "headless":
++		await _frames(2)
++		await RenderingServer.frame_post_draw
++		root.get_texture().get_image().save_png("/tmp/link_%s.png" % name)
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	var gs: Node = root.get_node("GameState")
++	gs.start_new_run()
++	gs.run.oath_story = true
++	gs.run.opening.skip()
++	gs.run.prologue = false
++	gs.run.field_flags["gate_fixed"] = true
++	change_scene_to_file(gs.field_scene())
++	await _frames(10)
++	var scene: Control = current_scene
++	var night: NightMapLogic = scene._night
++	night.oath_story = true
++	night.flags["gate_fixed"] = true
++	night.west_only = false
++	for at: String in ["w_t7", "e_t7", "s_t7", "n_t7"]:
++		await _village(scene, night, at)
++	await _town(scene, night)
++	await _broken(scene, night)
++	gs.delete_save()
++	gs.clear_suspend()
++	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(1 if _failures > 0 else 0)
++
++
++func _village(scene: Control, night: NightMapLogic, at: String) -> void:
++	print("[%s]" % night.map.site(at).name)
++	night.site = at
++	night.flags["seen:" + at] = true
++	night.flags["seen:village:" + night.village_id(at)] = true
++	night.pins[at] = night._make_pin("abduct", at, [])
++	night.act("enter_village")
++	await _frames(3)
++	var screen: VillageScreen = scene._village_screen
++	var view: VillageView = screen.view
++	var gate: Dictionary = screen.logic.data.building(VillageData.GATE)
++	var spot: Vector2 = view.position + view.to_view(Vector2(gate.cell) + Vector2(1.5, 0.4))
++	_check(view.building_at_point(spot - view.position).get("id", "") == VillageData.GATE and Rect2(view.position, view.size).has_point(spot), "포탈이 화면 안에 보이고 눌림")
++	for b: Dictionary in screen.logic.data.buildings:
++		if b.id != VillageData.GATE:
++			_check(not Rect2i(b.cell, b.size).intersects(Rect2i(gate.cell, gate.size)), "%s와 안 겹침" % b.name)
++			_check(view.building_at_point(view.to_view(Vector2(b.cell) + Vector2(b.size) / 2.0)).get("id", "") == b.id, "%s 그대로 눌림" % b.name)
++	_check(view.gate_light() > 0.1 and view.gate_light() < 0.8, "안 이은 포탈은 은은하게 빛남")
++	await _shot(at + "_1")
++	screen._leave_button.pressed.emit()
++	await _frames(2)
++	_check(is_instance_valid(scene._village_screen) and screen.find_child("VillageSay", true, false) != null, "안 잇고 나가려 하면 세바스가 붙잡음")
++	await _shot(at + "_2")
++	await _click(Vector2(400, 300))
++	await _frames(2)
++	_check(screen.find_child("VillageSay", true, false) == null, "누르면 닫힘")
++	if at == "e_t7":  # 안 잇고 그냥 나감: 두 번째는 안 붙잡음
++		screen._leave_button.pressed.emit()
++		await _frames(3)
++		_check(not is_instance_valid(scene._village_screen) and not night.base_open(at), "또 나가려 하면 그냥 나감")
++		return
++	await _click(spot)
++	await _frames(2)
++	_check(night.base_open(at) and is_equal_approx(view.gate_light(), 1.0) and screen._log.text.contains("성과 이어졌다"), "포탈을 누르면 바로 이어짐 (%s)" % screen._log.text)
++	await _shot(at + "_3")
++	screen._leave_button.pressed.emit()
++	await _frames(3)
++	_check(not is_instance_valid(scene._village_screen), "이은 뒤엔 바로 나감")
++	_check(night.pin_options().any(func(o: Dictionary) -> bool: return o.id == "end_night"), "지도 창: 여기서 밤을 끝낼 수 있음")
++
++
++func _town(scene: Control, night: NightMapLogic) -> void:
++	print("[작은 마을]")
++	for at: String in ["w_t14", "s_t14"]:
++		night.site = at
++		night.flags["seen:" + at] = true
++		night.pins[at] = night._make_pin("base", at, [])
++		night._deed_base(at)
++		scene._show_pin()
++		await _frames(2)
++		_check(scene._here_button.visible and scene._here_option == "link_portal", "마을 일 뒤 금색 단추 「%s」" % scene._here_button.text)
++		await _shot(at + "_1")
++		if at == "w_t14":
++			scene._go_home()
++			await process_frame
++			_check(ConfirmBox.is_open() and ConfirmBox.current.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("잇지 않고")), "안 잇고 [귀환] → 한 번 물음")
++			await _shot(at + "_2")
++			ConfirmBox.close_any()
++			scene._go_home()
++			await process_frame
++			_check(ConfirmBox.current.find_children("*", "Label", true, false).all(func(l: Label) -> bool: return not l.text.contains("잇지 않고")), "두 번째는 보통 귀환 창")
++			ConfirmBox.close_any()
++			scene._act("link_portal")
++			await _frames(2)
++			_check(night.base_open(at), "누르면 이어짐")
++		else:
++			var to: String = String(night.map.neighbors(at)[0]) if night.map.has_method("neighbors") else "s_t13"
++			night.flags["seen:" + to] = true
++			scene._fly(to)
++			await process_frame
++			_check(ConfirmBox.is_open() and scene._fly_to == "", "안 잇고 옆 칸으로 → 한 번 물음")
++			ConfirmBox.current.close(true)
++			await _frames(2)
++			_check(scene._fly_to == to or night.site == to, "[그냥 떠난다] → 떠남 (%s)" % to)
++
++
++## 성의 포탈이 부서진 밤: 마을 포탈은 어둡고, 누르면 까닭, 나갈 때 안 붙잡음
++func _broken(scene: Control, night: NightMapLogic) -> void:
++	print("[성의 포탈이 부서진 밤]")
++	night.flags.erase("gate_fixed")
++	night.flags.erase("base_open:w_t7")
++	night.flags.erase("link_told:w_t7")
++	night.site = "w_t7"
++	night.pins["w_t7"] = night._make_pin("abduct", "w_t7", [])
++	night.act("enter_village")
++	await _frames(3)
++	var screen: VillageScreen = scene._village_screen
++	var gate: Dictionary = screen.logic.data.building(VillageData.GATE)
++	await _click(screen.view.position + screen.view.to_view(Vector2(gate.cell) + Vector2(1.5, 0.4)))
++	await _frames(2)
++	var why: Button = screen.find_child("Act_closed", true, false)
++	_check(screen.view.gate_light() == 0.0 and not night.base_open("w_t7") and why != null and why.text.contains("성의 포탈부터"), "어둡고, 누르면 성의 포탈부터 고치라고 함")
++	await _shot("broken")
++	screen._leave_button.pressed.emit()
++	await _frames(3)
++	_check(not is_instance_valid(scene._village_screen), "나갈 때 안 붙잡음")
+diff --git a/tests/ui_portal_map_click.gd b/tests/ui_portal_map_click.gd
+new file mode 100644
+index 0000000..4605b37
+--- /dev/null
++++ b/tests/ui_portal_map_click.gd
+@@ -0,0 +1,215 @@
++extends "res://tests/ui_guide_click.gd"
++## 포탈 지도 화면 테스트 (C-335): 부서진 포탈 옮기기 → 낮엔 안내 글 → 저녁엔 지도 → 마을을 눌러 거기서 밤 시작 → 밤에 이은 마을의 포탈 = 같은 지도 → 다른 마을 · 성
++## 실행: Godot --headless --path . --script res://tests/ui_portal_map_click.gd
++## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
++
++
++func _shot(name: String) -> void:
++	if DisplayServer.get_name() != "headless":
++		for i in 3:
++			await process_frame
++		await RenderingServer.frame_post_draw
++		root.get_texture().get_image().save_png("/tmp/pmap_%s.png" % name)
++
++
++func _wait(n: int) -> void:
++	for i in n:
++		await process_frame
++
++
++func _texts() -> String:
++	var out: String = ""
++	if ConfirmBox.is_open():
++		for l: Node in ConfirmBox.current.find_children("*", "Label", true, false):
++			out += (l as Label).text + " / "
++	return out
++
++
++func _point(pos: Vector2) -> void:
++	var e := InputEventMouseMotion.new()
++	e.position = pos
++	e.global_position = pos
++	root.push_input(e)
++	await process_frame
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	(load("res://scripts/ui/portal_map_window.gd") as GDScript).set("ring_seconds", 0.0 if DisplayServer.get_name() == "headless" else 0.05)
++	var gs: Node = root.get_node("GameState")
++	OpeningCutscene.skip_next = true
++	gs.start_new_run(gs.FIELD_PLAN, true)
++	gs.run.opening.skip()
++	change_scene_to_file(gs.run_scene())
++	await _wait(10)
++	var scene: Control = current_scene
++	var t: TerritoryLogic = scene._t
++	if is_instance_valid(scene._talk):
++		scene._talk.skip_to_end()
++		await process_frame
++		var alone: Button = _find_button(scene._talk, "혼자 하기")
++		if alone != null:
++			await _click(alone.global_position + alone.size / 2.0)
++	await _wait(10)
++	await _close_dialogs(gs)
++	print("[옮기기]")
++	var b: Dictionary = t.gate_building()
++	var old: Vector2i = b.pos
++	for lit_stage: String in ["부서진", "꺼진"]:
++		scene._show_portal_pick()
++		await process_frame
++		var move: Button = ConfirmBox.current.find_child("GateMove", true, false) as Button if ConfirmBox.is_open() else null
++		_check(move != null, "%s 포탈 창에 [옮기기]" % lit_stage)
++		if move == null:
++			_done(gs)
++			return
++		if lit_stage == "부서진":
++			await _shot("move")
++		move.pressed.emit()
++		await process_frame
++		var to: Vector2i = b.pos + Vector2i(0, 1) if t.move_block_reason(int(b.uid), b.pos + Vector2i(0, 1)) == "" else b.pos + Vector2i(1, 0)
++		scene._on_cell_clicked(to, MOUSE_BUTTON_LEFT)
++		await _wait(2)
++		_check(b.pos == to and scene._selected_uid == 0, "%s 채로 옮김 %s → %s, 건물 창은 안 뜸" % [lit_stage, old, b.pos])
++		b.erase("broken")
++	print("[포탈 열일곱 개를 다 이었을 때]")
++	var night: NightMapLogic = gs.run.day_map()
++	night.site = "castle"
++	var all: Dictionary = {}
++	for id: String in night.map.sites_by_role("base"):
++		all[id] = PackedStringArray(["-"])
++	var full: Variant = load("res://scripts/ui/portal_map_window.gd").new()
++	full.setup_portal(gs.run, night, "castle", "어디서 밤을 시작할까요?", "", all)
++	var top := CanvasLayer.new()
++	top.layer = 60
++	root.add_child(top)
++	top.add_child(full)
++	await _wait(2)
++	var hits: PackedStringArray = []
++	for id: String in full._labels:
++		for other: String in full._labels:
++			if id < other and (full._labels[id] as Rect2).intersects(full._labels[other]):
++				hits.append("%s=%s" % [id, other])
++			if id != other and (full._labels[id] as Rect2).intersection(full._gate_rect(other)).get_area() > 320.0:  # 포탈 그림의 5분의 1까지는 괜찮음
++				hits.append("%s>%s" % [id, other])
++		_check(full.gate_at(full._site_pos(id)) == id, "%s 눌림" % id)
++	_check(all.size() == 16 and hits.is_empty(), "이름표끼리 안 겹치고 포탈을 5분의 1 넘게 안 가림 %s" % [hits])
++	await _shot("all")
++	top.queue_free()
++	await _wait(2)
++	print("[성에서 고르기]")
++	for id: String in ["w_t7", "n_t7", "p_sw", "e_t14", "w_t14"]:
++		gs.run.field_flags["base_open:" + id] = true
++	gs.run.sync_portal()
++	scene._refresh()
++	scene._show_portal_pick()
++	await process_frame
++	_check(not is_instance_valid(scene._day_map) and _texts().contains("해가 지고"), "낮: 지도 대신 안내 글 (%s)" % _texts())
++	ConfirmBox.close_any()
++	t.dusk_day = t.day
++	t.minute = maxi(t.minute, t.rules.dusk_minute)
++	scene._minute = float(TerritoryHud.DAY_START + t.minute)
++	scene._dusk_busy = false
++	scene.ask_depart_on = false
++	_check(scene.departure_shown(), "저녁: 나갈 수 있음")
++	await _wait(5)
++	await _close_dialogs(gs)  # 횃불 첫 안내
++	scene._show_portal_pick()
++	await _wait(3)
++	var map: Variant = scene._day_map
++	_check(map != null, "저녁: 포탈 지도가 뜸")
++	if map == null:
++		_done(gs)
++		return
++	_check(map._targets.size() == 5 and not map._targets.has("castle") and map.here == "castle", "이은 마을 다섯만 고를 수 있음")
++	await _click(map._site_pos("s_t7"))
++	_check(is_instance_valid(map) and map._going == "" and scene._day_map == map, "안 이은 마을은 눌러도 그대로")
++	await _click(map._site_pos("castle"))
++	_check(map._going == "", "지금 자리도 그대로")
++	for id: String in map._labels:
++		for other: String in map._labels:
++			if id < other:
++				_check(not (map._labels[id] as Rect2).intersects(map._labels[other]), "이름표 안 겹침: %s · %s" % [id, other])
++	await _point(map._site_pos("e_t14"))
++	_check(map._tip.visible and map._tip_box.get_child_count() == 4, "마우스를 대면 설명")
++	await _shot("castle")
++	var esc := InputEventAction.new()
++	esc.action = "ui_cancel"
++	esc.pressed = true
++	root.push_input(esc)
++	await _wait(3)
++	_check(not is_instance_valid(scene._day_map) and current_scene == scene, "Esc = 닫기, 영지 그대로")
++	scene._show_portal_pick()
++	await _wait(3)
++	map = scene._day_map
++	await _click(map._site_pos("w_t7"))
++	for i in 120:
++		await process_frame
++		if current_scene != null and current_scene != scene and current_scene.get("_night") != null:
++			break
++	await _wait(10)
++	await _night(gs)
++	_done(gs)
++
++
++func _night(gs: Node) -> void:
++	print("[밤에 고르기]")
++	var scene: Control = current_scene
++	var night: NightMapLogic = scene.get("_night")
++	_check(night != null and night.site == "w_t7" and night.home_site == "w_t7", "늑대인간 부락에서 밤 시작")
++	if night == null:
++		return
++	_check(gs.run.portal_pick == "" and gs.run.deploy_site != "w_t7", "이 밤만 (다음 밤 출전 위치는 그대로)")
++	night.flags["seen:village:" + night.village_id("w_t7")] = true
++	for level: int in [1, 2]:
++		night.set_portal_level(level)
++		if not is_instance_valid(scene._village_screen):
++			scene._open_village("w_t7")
++			await _wait(3)
++		var screen: VillageScreen = scene._village_screen
++		var gate: Dictionary = screen.logic.data.building(VillageData.GATE)
++		await _click(screen.view.position + screen.view.to_view(Vector2(gate.cell) + Vector2(1.5, 0.4)))
++		await _wait(3)
++		var map: Variant = scene._portal_map
++		_check(is_instance_valid(map), "포탈 %d레벨: 이은 마을의 포탈을 누르면 지도" % level)
++		if not is_instance_valid(map):
++			return
++		if level == 1:
++			_check(map._targets.keys() == ["castle"] and map._blocked.size() == 4, "1레벨: 성만 고를 수 있고 마을은 흐림")
++			await _point(map._site_pos("e_t14"))
++			await _shot("night1")
++			await _click(map._site_pos("e_t14"))
++			_check(night.site == "w_t7" and is_instance_valid(map), "흐린 마을은 눌러도 그대로")
++			await _click(map._site_pos("castle"))
++			_check(_texts().contains("밤을 끝내시겠습니까"), "성은 되물음 (%s)" % _texts())
++			ConfirmBox.close_any()
++			await process_frame
++			_check(not night.returned and is_instance_valid(map), "[더 있는다] = 지도 그대로")
++			map.close()
++			await _wait(3)
++			_check(is_instance_valid(scene._village_screen), "지도를 닫으면 마을 화면")
++		else:
++			var at_min: int = night.minutes
++			await _point(map._site_pos("e_t14"))
++			await _shot("night2")
++			await _click(map._site_pos("e_t14"))
++			await _wait(12)
++			_check(night.site == "e_t14" and night.minutes == at_min and night.portal_hops_left == night.portal_hops_max - 1, "방앗간 마을로 0분에 건너감 (남은 %d)" % night.portal_hops_left)
++			_check(not is_instance_valid(scene._portal_map) and not is_instance_valid(scene._village_screen), "지도와 마을 화면이 닫힘")
++			await _shot("night3")
++	scene._act("portal_hop")
++	await _wait(3)
++	_check(is_instance_valid(scene._portal_map), "작은 마을 [포탈로 건너간다]도 같은 지도")
++	if not is_instance_valid(scene._portal_map):
++		return
++	await _click((scene._portal_map)._site_pos("castle"))
++	ConfirmBox.current.close(true)
++	await _wait(3)
++	_check(night.returned and night.portal_home == "e_t14" and not is_instance_valid(scene._portal_map), "[돌아간다] = 그 마을의 포탈로 귀환")
++
++
++func _done(gs: Node) -> void:
++	gs.delete_save()
++	gs.clear_suspend()
++	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(1 if _failures > 0 else 0)

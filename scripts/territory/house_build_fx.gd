@@ -27,11 +27,17 @@ const SHAKE_THUD: float = 3.0
 const STARS: int = 10
 
 
-## 영주 집 그림 이름: 1단계 큰 집 · 2단계 작은 돌성 · 3단계 밤의 성 (그림 파일이 없으면 2단계 성)
-static func art(stage: int) -> String:
-	if stage <= 1:
-		return "manor"
-	return "castle_3" if stage >= 3 and PixelArt.td_building("castle_3") != null else "castle"
+## 그림 속 의뢰 게시판 네모 (C-336): 그림 이름 → 왼쪽 x · 위 y · 폭 · 높이 (도트). 지도 배율을 곱해 누르는 자리로 씀
+const BOARD_BOX: Dictionary = {"manor_board": Rect2(62, 102, 32, 38), "castle_board": Rect2(82, 124, 38, 48), "castle_3_board": Rect2(98, 198, 46, 46)}
+
+
+## 영주 집 그림 이름: 1단계 큰 집 · 2단계 작은 돌성 · 3단계 밤의 성 (그림 파일이 없으면 2단계 성).
+## board = 의뢰 게시판이 붙었나 (C-336): 붙었으면 같은 크기의 「_board」 그림 (지도 · 영주 집 창 · 승급 연출 모두 이 함수로)
+static func art(stage: int, board: bool = false) -> String:
+	var base: String = "manor"
+	if stage > 1:
+		base = "castle_3" if stage >= 3 and PixelArt.td_building("castle_3") != null else "castle"
+	return base + "_board" if board and PixelArt.td_building(base + "_board") != null else base
 
 
 ## 진행 k (0 ~ 1)일 때 흔들림 세기

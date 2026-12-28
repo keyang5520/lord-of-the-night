@@ -107,6 +107,49 @@ static func sup_traits(t: TerritoryLogic, unit_id: String) -> Array:
 	return (t.companions.get(unit_id, {}) as Dictionary).get("traits", [])
 
 
+## 관리인의 잠자리 (C-328): 쉬는 사람부터 숙소 침대 (한 채 4), 없으면 맞는 건물 → 식당 → {} (영주 집)
+## {id: {"building": 건물 또는 {}, "bed": 숙소 침대인가}}. 다 지은 건물만 · 그 건물의 칸은 차지하지 않음
+static func sleep_places(t: TerritoryLogic) -> Dictionary:
+	var places: Dictionary = {}
+	var ready: Array = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0)
+	var lodges: Array = ready.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest")
+	var canteens: Array = ready.filter(func(b: Dictionary) -> bool: return b.id == "canteen")
+	var order: Array = t.companions.keys().filter(func(id: String) -> bool: return assigned_building(t, id).is_empty())
+	order.append_array(t.companions.keys().filter(func(id: String) -> bool: return not assigned_building(t, id).is_empty()))
+	var beds: int = 0
+	for unit_id: String in order:
+		if beds < lodges.size() * t.rules.lodging_capacity:
+			places[unit_id] = {"building": lodges[beds / t.rules.lodging_capacity], "bed": true}
+			beds += 1
+			continue
+		var fits: Array = ready.filter(func(b: Dictionary) -> bool: return sup_fits(t, unit_id, String(b.id))) + canteens
+		places[unit_id] = {"building": fits[0] if not fits.is_empty() else {}, "bed": false}
+	return places
+
+
+## 그 관리인이 자는 건물 ({} = 영주 집)
+static func sleep_building(t: TerritoryLogic, unit_id: String) -> Dictionary:
+	return (sleep_places(t).get(unit_id, {}) as Dictionary).get("building", {})
+
+
+## 잠자리 이름 (관리인 상세 · 합류 글): 「관리인 숙소」 / 「식당」 / 「영주 집」
+static func sleep_name(t: TerritoryLogic, unit_id: String) -> String:
+	var at: Dictionary = sleep_building(t, unit_id)
+	return t.home_name(at) if not at.is_empty() else "영주 집"
+
+
+static func sleep_bed(t: TerritoryLogic, unit_id: String) -> bool:
+	return bool((sleep_places(t).get(unit_id, {}) as Dictionary).get("bed", false))
+
+
+## 관리인 상세의 잠자리 한 줄 · 툴팁
+static func sleep_line(t: TerritoryLogic, unit_id: String) -> String:
+	return "잠자리: %s%s" % [sleep_name(t, unit_id), "" if sleep_bed(t, unit_id) else " · 쉴 때 피로가 절반만 풀림"]
+
+
+const SLEEP_TIP: String = "관리인 숙소를 지으면 피로가 다 풀려요 (연구 「객실」)"
+
+
 ## 맞는 건물 (◎): 건물 데이터의 맞는 동료 · 감독마다 정해진 건물 (★1~3 무작위, C-099)
 static func sup_fits(t: TerritoryLogic, unit_id: String, building_id: String) -> bool:
 	return TerritoryLogic.building_data(building_id).fit_job == unit_id or Array((t.companions.get(unit_id, {}) as Dictionary).get("fit", [])).has(building_id)

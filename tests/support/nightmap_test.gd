@@ -69,7 +69,7 @@ func _fixed_only(night: NightMapLogic) -> void:
 func _all_filled(night: NightMapLogic) -> bool:
 	for s in night.map.sites:
 		var at: String = String(s.id)
-		if String(s.get("role", "")) != "" or bool(s.get("twig_end", false)) or night.pins.has(at):
+		if String(s.get("role", "")) != "" or bool(s.get("twig_end", false)) or night.pins.has(at) or night.site_reserved(at):  # 비워 둔 칸 (C-332)
 			continue
 		for cat: String in ["battle", "gather"]:
 			for kind: String in NightMapLogic.FILL_KINDS[cat]:

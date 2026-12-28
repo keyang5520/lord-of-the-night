@@ -198,7 +198,7 @@ func _test_fog() -> void:
 	_check(night.site_visible("w_t1") and night.site_visible("n_t1") and night.site_visible("n_t2") and not night.site_visible("w_t2") and not night.site_visible("n_t3"), "처음엔 성 둘레만 (서는 1칸 · 다른 영지는 2칸)")
 	var marked: Array = night.map.sites.filter(func(s: Dictionary) -> bool: return night.site_marked(String(s.id)))
 	_check(marked.size() == 16 + 12 and night.site_marked("n_t7") and night.site_marked("w_t5") and night.site_marked("s_t17") and night.site_marked("e_t23") and not night.site_visible("e_t23") and not night.site_marked("w_tw8_3"), "처음부터 보이는 아이콘: 거점 16 · 강적 4 · 문지기 4 · 핵심부 4 (자리 자체는 안개)")
-	_check(night.role_note("n_t7").contains("닫힘") and night.role_note("w_t17").contains("문지기") and night.role_note("e_t23").contains("핵심부") and night.pin_tooltip("n_t14").contains("포탈 거점"), "아이콘을 살펴보면 무엇인지 · 어떻게 열리는지")
+	_check(night.role_note("n_t7").contains("꺼짐") and night.role_note("w_t17").contains("문지기") and night.role_note("e_t23").contains("핵심부") and night.pin_tooltip("n_t14").contains("포탈 거점"), "아이콘을 살펴보면 무엇인지 · 어떻게 열리는지")
 	night.move_to("w_t1")
 	_check(night.site_visible("w_t2") and not night.site_visible("w_t3") and night.flags.has("seen:w_t1"), "한 칸 가면 그 자리의 이웃이 드러남, 두 칸 너머는 안 보임")
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))

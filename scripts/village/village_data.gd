@@ -1,4 +1,4 @@
-## 종족 마을 한 곳 (C-112 ⑤): 밤 지도의 마을 자리에서 들어가는 작은 쿼터뷰 지도. 데이터 `data/villages/<id>.tres`
+## 종족 마을 한 곳 (C-112 ⑤): 밤 지도의 마을 자리에서 들어가는 전체 화면 풍경 (C-337). 규칙 = `data/villages/<id>.tres` · 그림 자리 = `data/villages/<id>_land.json` (도트 576×324)
 class_name VillageData
 extends Resource
 
@@ -7,19 +7,12 @@ extends Resource
 @export var display_name: String = ""
 ## 종족 (dwarf · were · goblin · wraith): 호감 · 분노 · 공물 규칙이 갈림
 @export var race: String = ""
-## 지도 크기 (칸). 마을마다 다름
-@export var size: Vector2i = Vector2i(24, 16)
-## 칸 지도 (C-322): . 땅 · = 길 · r 수레 길 (셋만 걸을 수 있음) · # 벽 · T 나무 · F 큰 모닥불 (2×2) · c 촛대 · g 무덤. 비면 모두 빈 땅
-@export var rows: Array[String] = []
-## 건물 [{id, name, cell: Vector2i, size: Vector2i, favor: int (열리는 호감), tip}]. 그림 = assets/pixel/village/<id>.png
+## 건물 [{id, name, favor: int (열리는 호감), tip}]. 그림 = assets/pixel/village/<id>.png · 자리는 자리표 `buildings`
 @export var buildings: Array[Dictionary] = []
-## 마을 사람 수
+## 마을 사람 수 (옛 칸 지도 때의 값. 지금은 자리표 `people`이 정함)
 @export var people: int = 8
-## 소품 [{art: 그림 이름 (cairn · sleeper · miner · plaque는 화면이 그림), cell, wide: 막는 칸 너비, when: 고른 부탁 결과 "a|b" ("" = 늘), say: 누르면 하는 말}] (C-322 「마을에 남는 것」)
+## 소품 [{art: 그림 이름 (cairn · sleeper · miner · plaque는 화면이 그림), when: 고른 부탁 결과 "a|b" ("" = 늘), say: 누르면 하는 말}] (C-322 「마을에 남는 것」). 자리는 자리표 `props` (같은 art · 같은 순서)
 @export var props: Array[Dictionary] = []
-## 밤빛 (그림에 곱하는 색) · 불빛 색
-@export var tint: Color = Color(0.5, 0.47, 0.58)
-@export var glow: Color = Color(1.0, 0.69, 0.23)
 ## 호감 단계 이름 넷 (0 · 30 · 50 · 70부터)
 @export var stage_names: Array[String] = []
 ## 처음 들어갔을 때 글 한 줄 · 세바스 한 줄 (런에 한 번)
@@ -34,8 +27,6 @@ extends Resource
 @export var stories: Array[String] = []
 ## 주문판 (드워프) [{res, gold}]: day % 수로 돌아감
 @export var orders: Array[Dictionary] = []
-## 영주가 들어서는 칸
-@export var entry: Vector2i = Vector2i(12, 15)
 ## 점령 전투 3 (경비 → 경비 정예 → 마을 우두머리)
 @export var occupy_battles: Array[String] = []
 ## 습격 전투 (적대 마을 · 「힘으로」)
@@ -59,9 +50,12 @@ extends Resource
 @export var raid_loot: Dictionary = {}
 
 
-const WALKABLE: String = ".=r"
 const STAGE_FAVORS: Array[int] = [0, 30, 50, 70]
 const FIRE: String = "bonfire"
+const GATE: String = "old_gate"  # 마을의 포탈 (C-335)
+const LAND_FILE: String = "res://data/villages/%s_land.json"
+
+var _land: Dictionary = {}
 
 
 func building(bid: String) -> Dictionary:
@@ -71,51 +65,53 @@ func building(bid: String) -> Dictionary:
 	return fire_spot() if bid == FIRE else {}
 
 
-## 칸에 있는 건물 · 큰 모닥불 ({} = 없음)
-func building_at(cell: Vector2i) -> Dictionary:
+## 자리표 (C-337): 건물 · 꾸밈 · 불빛 · 사람 · 길의 자리 (도트). 열쇠는 docs/systems/field-play.md 15장
+func land_data() -> Dictionary:
+	if _land.is_empty():
+		var path: String = LAND_FILE % id
+		if FileAccess.file_exists(path):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if parsed is Dictionary:
+				_land = parsed
+	return _land
+
+
+## 건물 · 큰 모닥불 · 포탈이 선 자리 (도트, 그림의 아래 가운데). 자리표에 없으면 INF
+func spot(bid: String) -> Vector2:
+	var at: Array = (land_data().get("buildings", {}) as Dictionary).get(bid, [])
+	return Vector2(float(at[0]), float(at[1])) if at.size() >= 2 else Vector2.INF
+
+
+## 눌리는 것 모두: 자리표에 자리가 있는 건물 + 큰 모닥불
+func clickables() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	for b in buildings:
-		if Rect2i(b.cell, b.size).has_point(cell):
-			return b
-	return fire_spot() if tile_at(cell) == "F" else {}
+		if spot(String(b.id)).is_finite():
+			out.append(b)
+	var fire: Dictionary = fire_spot()
+	if not fire.is_empty():
+		out.append(fire)
+	return out
 
 
-## 가운데 큰 모닥불 (칸 지도의 F, 없으면 {}): 건물처럼 누름
+## 가운데 큰 모닥불 (자리표 buildings의 bonfire, 없으면 {}): 건물처럼 누름
 func fire_spot() -> Dictionary:
-	for y in rows.size():
-		var x: int = rows[y].find("F")
-		if x >= 0:
-			return {"id": FIRE, "name": "큰 모닥불", "cell": Vector2i(x, y), "size": Vector2i(2, 2), "favor": 0, "tip": "달맞이"}
-	return {}
+	if not (land_data().get("buildings", {}) as Dictionary).has(FIRE):
+		return {}
+	return {"id": FIRE, "name": "큰 모닥불", "favor": 0, "tip": "달맞이"}
 
 
-func tile_at(cell: Vector2i) -> String:
-	if cell.y < 0 or cell.y >= rows.size() or cell.x < 0 or cell.x >= rows[cell.y].length():
-		return "."
-	return rows[cell.y][cell.x]
+## 밤빛 (그림에 곱하는 색) · 기본 불빛 색
+func tint() -> Color:
+	return _color(land_data().get("tint", []), Color(0.5, 0.47, 0.58))
 
 
-## 걸을 수 있는 칸인가 (칸 지도 · 건물)
-func walkable(cell: Vector2i) -> bool:
-	if not Rect2i(Vector2i.ZERO, size).has_point(cell) or not WALKABLE.contains(tile_at(cell)):
-		return false
-	return not buildings.any(func(b: Dictionary) -> bool: return Rect2i(b.cell, b.size).has_point(cell))
+func glow() -> Color:
+	return _color(land_data().get("glow", []), Color(1.0, 0.69, 0.23))
 
 
-## 건물 문 앞 칸 (아래 가운데)
-func door(b: Dictionary) -> Vector2i:
-	return Vector2i(b.cell.x + b.size.x / 2, mini(b.cell.y + b.size.y, size.y - 1))
-
-
-## 길 찾기 표 (대각선 없음). blocked = 더 막을 칸 (소품)
-func grid(blocked: Array[Vector2i] = []) -> AStarGrid2D:
-	var g := AStarGrid2D.new()
-	g.region = Rect2i(Vector2i.ZERO, size)
-	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
-	g.update()
-	for y in size.y:
-		for x in size.x:
-			g.set_point_solid(Vector2i(x, y), not walkable(Vector2i(x, y)) or blocked.has(Vector2i(x, y)))
-	return g
+static func _color(raw: Array, fallback: Color) -> Color:
+	return Color(float(raw[0]), float(raw[1]), float(raw[2])) if raw.size() >= 3 else fallback
 
 
 ## 호감 단계 이름 (C-322)
@@ -136,14 +132,18 @@ func quest_choice(choice: String) -> Dictionary:
 	return {}
 
 
-## 부탁 결과에 따라 마을에 있는 소품
+## 부탁 결과에 따라 마을에 있는 소품 [{art, at: Vector2 (도트), when, say}]: 자리는 자리표, 말은 .tres의 같은 art · 같은 순서
 func props_for(result: String) -> Array[Dictionary]:
-	return props.filter(func(p: Dictionary) -> bool: return String(p.get("when", "")) == "" or String(p.when).split("|").has(result))
-
-
-static func prop_cells(list: Array[Dictionary]) -> Array[Vector2i]:
-	var out: Array[Vector2i] = []
-	for p in list:
-		for x in int(p.get("wide", 1)):
-			out.append((p.cell as Vector2i) + Vector2i(x, 0))
+	var out: Array[Dictionary] = []
+	var nth: Dictionary = {}
+	for row: Dictionary in land_data().get("props", []):
+		var kind: String = String(row.art)
+		var same: Array[Dictionary] = props.filter(func(p: Dictionary) -> bool: return String(p.art) == kind)
+		var index: int = int(nth.get(kind, 0))
+		nth[kind] = index + 1
+		var when: String = String(row.get("when", ""))
+		if when != "" and not when.split("|").has(result):
+			continue
+		var at: Array = row.at
+		out.append({"art": kind, "at": Vector2(float(at[0]), float(at[1])), "when": when, "say": String(same[index].get("say", "")) if index < same.size() else ""})
 	return out

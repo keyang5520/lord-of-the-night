@@ -1,0 +1,213 @@
+diff --git a/scripts/field/night_map_scene.gd b/scripts/field/night_map_scene.gd
+index 5489e5c..c8a3da5 100644
+--- a/scripts/field/night_map_scene.gd
++++ b/scripts/field/night_map_scene.gd
+@@ -557,11 +557,19 @@ func _gui_input(event: InputEvent) -> void:
+ 			_click_site(at)
+ 
+ 
++## 화면을 덮는 장면이 떠 있나 (C-327): 글 장면 · 서약 · 울음소리 · 장 제목 · 마을 · 마차 상점. 그동안 뒤 지도가 안 움직임
++func _scene_up() -> bool:
++	for node: Variant in [_story_layer, _main_banner, _village_screen, _cart_screen]:
++		if is_instance_valid(node):
++			return true
++	return false
++
++
+ # ── 확대 · 옮겨 보기 (C-309) ──────────────────────────
+ 
+ ## 휠 · 끌기 · WASD · M · 버튼을 안 받는 때: 날아가는 중 · 세바스가 자리를 가리키는 중 · 일지 창 · 확인 창
+ func _view_locked() -> bool:
+-	return _night == null or _leaving or _fly_to != "" or _tour_on or is_instance_valid(_journal) or ConfirmBox.is_open()
++	return _night == null or _leaving or _fly_to != "" or _tour_on or _scene_up() or is_instance_valid(_journal) or ConfirmBox.is_open()
+ 
+ 
+ ## 확대 단계를 바꿈. anchor (화면 좌표) 아래의 지도 점이 그 자리에 남게 (없으면 화면 가운데). 전체 지도는 늘 한가운데
+@@ -2811,6 +2819,10 @@ func _side_sites(id: String) -> Array[String]:
+ 	return out
+ 
+ 
++## 글 장면 · 서약 장면이 올라간 층 (C-327: 떠 있는 동안 지도를 안 옮김)
++var _story_layer: CanvasLayer
++
++
+ ## 밤 로직이 남긴 글 장면 (C-133 금니의 장부): 지도 위에 덮어 띄움. 밤 시계는 행동할 때만 흐르니 보는 동안 그대로
+ func _play_pending_story() -> void:
+ 	var path: String = _night.story_pending
+@@ -2820,6 +2832,7 @@ func _play_pending_story() -> void:
+ 	var layer := CanvasLayer.new()
+ 	layer.layer = 40
+ 	add_child(layer)
++	_story_layer = layer
+ 	var story := StoryScene.new()
+ 	story.name = "NightStory"
+ 	story.setup(BaronScenes.varg_ledger(_run) if path == NightMapLogic.VARG_LEDGER and _run.oath_story else load(path))
+@@ -2853,6 +2866,7 @@ func _play_oath() -> void:
+ 	var layer := CanvasLayer.new()
+ 	layer.layer = 45
+ 	add_child(layer)
++	_story_layer = layer
+ 	GameState.first_guide.hold = func() -> bool: return is_instance_valid(layer) and not layer.is_queued_for_deletion()
+ 	scene.finished.connect(func() -> void:
+ 		GameState.first_guide.hold = Callable()
+diff --git a/scripts/territory/territory_scene.gd b/scripts/territory/territory_scene.gd
+index 59aa6c7..843dddd 100644
+--- a/scripts/territory/territory_scene.gd
++++ b/scripts/territory/territory_scene.gd
+@@ -612,9 +612,17 @@ func _typing() -> bool:
+ 	return (focus is LineEdit and (focus as LineEdit).is_editing()) or focus is TextEdit
+ 
+ 
+-## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 지도 연출 중 (C-291)이면 안 움직임
++## 연출 · 대화창이 화면을 덮고 있나 (C-327): 장 제목 · 글 장면 · 세바스 대화창 · 축제 · 지도 연출 · 출정. 그동안 뒤 지도가 안 움직임
++func _scene_up() -> bool:
++	for node: Variant in [_cutscene, _talk, _fx, _map_scene, _departure]:
++		if is_instance_valid(node):
++			return true
++	return false
++
++
++## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 연출 중 (C-291 · C-327)이면 안 움직임
+ func _camera_keys(delta: float) -> void:
+-	if _report_box.visible or _modal_up() or _typing() or is_instance_valid(_map_scene) or is_instance_valid(_day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
++	if _report_box.visible or _modal_up() or _typing() or _scene_up() or is_instance_valid(_day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
+ 		return
+ 	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
+ 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
+@@ -857,6 +865,9 @@ func _input(event: InputEvent) -> void:
+ 	#		_show_battle_picker()
+ 	#		get_viewport().set_input_as_handled()
+ 	#		return
++	if _scene_up() and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 연출 중엔 확대 · Home도 (C-327)
++		get_viewport().set_input_as_handled()
++		return
+ 	if _in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
+ 		if event.is_action_pressed("camera_home"):
+ 			_cellar.center()
+diff --git a/tests/ui_scene_camera_click.gd b/tests/ui_scene_camera_click.gd
+new file mode 100644
+index 0000000..7cb132f
+--- /dev/null
++++ b/tests/ui_scene_camera_click.gd
+@@ -0,0 +1,121 @@
++extends SceneTree
++## 연출 · 대화창이 떠 있는 동안 카메라 키 (WASD · Home · 확대)로 뒤 지도가 안 움직임 (C-327). 닫으면 다시 움직임.
++## 실행: Godot --headless --path . --script res://tests/ui_scene_camera_click.gd
++## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
++
++var _failures: int = 0
++
++
++func _init() -> void:
++	_run.call_deferred()
++
++
++func _check(ok: bool, text: String) -> void:
++	print("  %s %s" % ["ok  " if ok else "FAIL", text])
++	if not ok:
++		_failures += 1
++
++
++func _frames(n: int) -> void:
++	for i in n:
++		await process_frame
++
++
++## 진짜 키처럼 (Input 상태도 바뀌고 _input으로도 감)
++func _key(code: Key, frames: int = 1) -> void:
++	for pressed: bool in [true, false]:
++		var e := InputEventKey.new()
++		e.keycode = code
++		e.physical_keycode = code
++		e.pressed = pressed
++		Input.parse_input_event(e)
++		await _frames(frames)
++
++
++## S를 누르고 있기 → 확대 → Home. 하나라도 화면을 움직이면 true
++func _moved(look: Callable) -> bool:
++	var before: Array = look.call()
++	var hit: bool = false
++	for code: Key in [KEY_S, KEY_EQUAL, KEY_HOME]:
++		await _key(code, 6)
++		hit = hit or look.call() != before
++	return hit
++
++
++func _run() -> void:
++	root.size = Vector2i(1152, 648)
++	var gs: Node = root.get_node("GameState")
++	OpeningCutscene.skip_next = true
++	gs.start_new_run()
++	gs.run.opening.skip()
++	gs.run.prologue = false
++	change_scene_to_file(gs.TERRITORY_SCENE)
++	await _frames(10)
++	var scene: Control = current_scene
++	if is_instance_valid(scene._talk):
++		scene._talk.get_parent().queue_free()
++		scene._talk = null
++	scene._report_box.visible = false
++	while is_instance_valid(scene._cutscene):
++		scene._cutscene.finished.emit()
++		await _frames(3)
++	await _frames(3)
++	print("[영지]")
++	var grid: Control = scene._grid
++	var look: Callable = func() -> Array: return [grid.origin, grid.zoom_px]
++	grid.pan(Vector2(-40, -40))  # Home이 움직이면 알 수 있게
++	scene._play_story(load("res://data/scenes/relic_sword.tres"), func() -> void: pass)
++	await _frames(3)
++	_check(not await _moved(look), "글 장면: 뒤 지도가 안 움직임")
++	scene._cutscene.finished.emit()
++	await _frames(3)
++	scene._show_chapter("시험 장")
++	await _frames(2)
++	scene._cutscene._left = 60.0
++	_check(not await _moved(look), "장 제목: 뒤 지도가 안 움직임")
++	scene._cutscene.finished.emit()
++	await _frames(3)
++	scene._ask_festival()
++	await _frames(3)
++	_check(not await _moved(look), "세바스 대화창: 뒤 지도가 안 움직임")
++	scene._talk.chosen.emit("FestivalNo")
++	await _frames(3)
++	scene._play_fx(func(_fx: FestivalFx) -> void: pass, Callable())
++	scene._fx.set_process(false)
++	await _frames(2)
++	_check(not await _moved(look), "축제 연출: 뒤 지도가 안 움직임")
++	scene._fx.finished.emit()
++	await _frames(3)
++	var at: Vector2 = grid.origin
++	await _key(KEY_S, 6)
++	_check(grid.origin.y < at.y, "다 닫으면 S로 다시 내려감")
++
++	print("[밤 지도]")
++	change_scene_to_file(gs.field_scene())
++	await _frames(12)
++	scene = current_scene
++	look = func() -> Array: return [scene._cam_at(), scene._look_on, scene._zoom_step]
++	scene._night.story_pending = "res://data/scenes/relic_sword.tres"
++	scene._play_pending_story()
++	await _frames(3)
++	_check(not await _moved(look), "글 장면: 뒤 지도가 안 움직임")
++	var story: Node = scene.find_children("*", "StoryScene", true, false).front()
++	_check(story != null, "(준비) 글 장면이 떠 있음")
++	if story != null:
++		story.finished.emit()
++	await _frames(3)
++	scene._night.oath_story = true
++	scene._night.flags["opening:p_howl"] = true
++	scene._night.flags.erase("seen:p_howl")
++	scene._play_oath()
++	await _frames(3)
++	var howl: Node = scene.find_children("*", "OathScene", true, false).front()
++	_check(howl != null and not await _moved(look), "울음소리 장면: 뒤 지도가 안 움직임")
++	if howl != null:
++		howl.finished.emit()
++	await _frames(3)
++	await _key(KEY_S, 6)
++	_check(scene._look_on, "다 닫으면 S로 다시 내려감")
++	gs.delete_save()
++	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
++	quit(1 if _failures > 0 else 0)

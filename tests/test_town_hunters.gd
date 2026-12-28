@@ -314,7 +314,7 @@ func _test_rescues() -> void:
 	var notes: Array[QuestData] = QuestBoard.all().filter(func(q: QuestData) -> bool: return q.kind == "recruit")
 	var named: Array = notes.filter(func(q: QuestData) -> bool: return q.recruit.begins_with("named:") and int(QuestBoard.recruit_info(q).star) <= 4)
 	_check(notes.size() >= 24 and named.size() >= 9 and notes.all(func(q: QuestData) -> bool: return q.easy != "" and q.hard != "" and not QuestBoard.recruit_info(q).is_empty()), "영입 쪽지: 후보 ★2~3 · 이름 있는 ★4 12 · ★5 (%d장)" % notes.size())
-	_check(QuestBoard.data("abel_silver").day_from >= 99 and QuestBoard.data("niel_core").day_from >= 99, "아벨 · 니엘 쪽지는 2막까지 끔")
+	_check(["abel_silver", "niel_core", "finch_valuable", "wolf_quiet", "bandit_toll"].all(func(id: String) -> bool: return QuestBoard.data(id) == null), "이상한 의뢰 다섯은 없음 (C-336)")
 	# 단계
 	_check(run.rescue_log.recruit_stage() == 0, "단계 0: 송곳니 전")
 	run.field_flags["slain:w_t5"] = true
@@ -327,7 +327,7 @@ func _test_rescues() -> void:
 	for key: String in ["slain:w_t5", "clue:north:1", "clue:north:2", "clue:north:3", "slain:n_t17"]:
 		run.field_flags.erase(key)
 	# 게시판 → ★2 쪽지 · 숙소가 없으면 못 받음
-	_hut(t, "quest_board", Vector2i(0, 0))
+	board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.day = 4
 	board.fill_recruit(t.rng)
 	_check(not board.recruit_offer.is_empty() and int(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.id))).star) == 2 and board.offers.all(func(o: Dictionary) -> bool: return QuestBoard.data(String(o.id)).kind != "recruit"), "게시판을 지으면 영입 쪽지 1장 (★2, 일반 쪽지와 따로)")
@@ -442,7 +442,6 @@ func _test_no_hunter_sources() -> void:
 	var old: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
 	_check(dm.entry_name(old) == "관리인 후보 ★★★" and dm.price_of(old) == 150 and int(old.left) == 1, "옛 저장의 모험가 칸 → 관리인 후보, 값 · ★ · 남은 수 그대로 (%s)" % dm.entry_name(old))
 	# 게시판 (새 이야기): 단계 0 ~ 3 모두 관리인만
-	_hut(t, "quest_board", Vector2i(0, 16))
 	_hut(t, "hunters_guild", Vector2i(8, 16))
 	t.day = 12
 	var board: QuestBoard = t.quest_board
@@ -517,29 +516,43 @@ func _test_quest_board() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
 	var qb: QuestBoard = t.quest_board
-	t.day = 3
-	t.unlocks.opened.erase("quest_board")
-	_check(t.build_lock("quest_board").contains("8일 아침"), "게시판은 감찰 뒤 8일 아침에 저절로 (C-308, %s)" % t.build_lock("quest_board"))
 	t.unlocks.open_all()
 	t.day = 4
-	_check(qb.level() == 0 and qb.offer_slots() == 0, "게시판이 없으면 쪽지 없음")
-	var board: Dictionary = {}
-	for y in range(8, 40):
-		for x in range(8, 40):
-			if board.is_empty() and t.place_block_reason("quest_board", Vector2i(x, y)) == "" and t.place("quest_board", Vector2i(x, y)):
-				board = t.buildings[-1]
-	_check(not board.is_empty(), "게시판 짓기 (1×1)")
-	board.days_left = 0
+	_check(TerritoryLogic.build_hidden("quest_board") and not TerritoryLogic.buildable_list(3).any(func(d: BuildingData) -> bool: return d.id == "quest_board")
+		and not TerritoryTabs.CHIPS.any(func(chip: Array) -> bool: return (chip[2] as Array).has("quest_board")) and not BuildUnlocks.REALM_BUILDINGS.has("quest_board"), "짓지 않음: 건설 창 · 마을 칩에 없음 (C-336)")
+	_check(not qb.is_up() and qb.level() == 0 and qb.offer_slots() == 0 and HouseBuildFx.art(1, qb.is_up()) == "manor", "7일까지는 안 붙음 · 그림도 그대로")
+	_check(HouseBuildFx.art(1, true) == "manor_board" and HouseBuildFx.art(2, true) == "castle_board" and HouseBuildFx.art(3, true) == "castle_3_board", "그림 이름 「_board」")
+	var art_ok: bool = true
+	for id: String in ["manor", "castle", "castle_3"]:
+		var with: Texture2D = PixelArt.td_building(id + "_board")
+		if with == null or with.get_size() != PixelArt.td_building(id).get_size() or not Rect2(Vector2.ZERO, with.get_size()).encloses(HouseBuildFx.BOARD_BOX[id + "_board"]):
+			art_ok = false
+	_check(art_ok, "게시판 그림 셋: 크기는 그대로 · 게시판 네모가 그림 안")
+	t.day = t.wages.realm_day() - 1
+	_check(not qb.is_up(), "새 이야기: 7일까지는 안 붙음")
+	t.day = t.wages.realm_day()
+	var morning: Array[String] = []
+	qb.start_day(morning, t.rng)
+	_check(qb.is_up() and qb.first_filled and not qb.offers.is_empty() and morning.has(QuestBoard.NEW_LINE) and qb.fresh, "8일 아침에 붙고 첫 쪽지가 바로 (%d장 · %s)" % [qb.offers.size(), morning])
+	qb.offers.clear()
+	t.stage = 2
+	var two: Array[int] = [qb.level(), qb.offer_slots(), qb.active_slots()]
+	t.stage = 3
+	var three: Array[int] = [qb.level(), qb.offer_slots(), qb.active_slots()]
+	t.stage = 1
+	_check(two == ([2, 4, 2] as Array[int]) and three == ([3, 4, 3] as Array[int]) and qb.offer_slots() == 3 and qb.active_slots() == 2, "단계 = 영주 집 단계: 쪽지 3 / 4 / 4 · 받기 2 / 2 / 3")
 	qb.fill(t.rng)
-	_check(qb.offers.size() == 3 and qb.active_slots() == 2, "쪽지 3장 · 받기 2개 (%d)" % qb.offers.size())
+	_check(qb.offers.size() >= 1 and qb.offers.size() <= 3, "쪽지는 3장까지 (조건이 맞는 것만, %d)" % qb.offers.size())
 	# 가져오기: 가죽 5 → 넘기기 → 보상
 	qb.offers.clear()
 	qb.offers.append(qb._make(QuestBoard.data("lodge_hide"), t.rng))
-	qb.offers.append(qb._make(QuestBoard.data("wolf_quiet"), t.rng))
+	qb.offers.append(qb._make(QuestBoard.data("wolf_pack"), t.rng))
 	qb.offers.append(qb._make(QuestBoard.data("lost_family"), t.rng))
 	var hide_uid: int = int(qb.offers[0].uid)
 	var wolf_uid: int = int(qb.offers[1].uid)
 	var lost_uid: int = int(qb.offers[2].uid)
+	var regular: Dictionary = t.book.by_id(int(qb.offers[0].who_id))
+	_check(String(qb.offers[0].who) == "resident" and not regular.is_empty() and String(qb.offers[0].who_name) == "사냥막 단골 %s" % regular.name, "사냥막 의뢰한 사람 = 기분이 바뀌는 그 영지민 (%s)" % qb.offers[0].who_name)
 	_check(qb.accept(hide_uid) and qb.accept(wolf_uid) and not qb.accept(lost_uid) and qb.accept_block(lost_uid).contains("가득"), "받기 2개까지, 3개째는 못 받음")
 	t.items["hide"] = 3
 	_check(qb.turn_in_block(hide_uid).contains("모자람") and qb.progress_text(QuestBoard.find(qb.active, hide_uid)).contains("3 / 5"), "가죽 3 / 5 → 아직 못 넘김")
@@ -547,18 +560,29 @@ func _test_quest_board() -> void:
 	var gold: int = t.gold
 	var said: String = qb.turn_in(hide_uid)
 	_check(said.begins_with("의뢰 끝") and t.items.hide == 1 and t.gold == gold + QuestRewards.row(1).gold and int(qb.discounts.get("hunting_lodge", 0)) == 30, "넘기기 → 가죽 −5 · 💀1 기본 금화 · 사냥막 할인 (C-141, %s)" % said)
-	# 처치: 늑대 2 → 다음 새벽 자동 완료 → 보상 받기
-	var lines: Array[String] = qb.on_night({"wolf": 1, "wolf_alpha": 1}, 0, 0, 0, 0)
+	# 처치: 늑대 3 → 다음 새벽 자동 완료 → 보상 받기
+	var lines: Array[String] = qb.on_night({"wolf": 2, "wolf_alpha": 1}, 0, 0, 0, 0)
 	var wolf: Dictionary = QuestBoard.find(qb.active, wolf_uid)
-	_check(bool(wolf.ready) and lines.size() == 1, "늑대 2 처치 → 자동 완료 (보상 받기)")
+	_check(bool(wolf.ready) and lines.size() == 1 and lines[0].contains("영주 집에서 보상을 받으세요") and qb.any_ready(), "늑대 3 처치 → 자동 완료 (%s)" % [lines])
 	_check(qb.claim(wolf_uid).begins_with("의뢰 끝") and qb.active.is_empty(), "보상 받기")
-	# 지킬 조건: 「인간은 죽이지 말 것」 중 인간을 죽이면 실패 · 의심 +5
-	qb.offers.append(qb._make(QuestBoard.data("wolf_quiet"), t.rng))
+	# 지킬 조건: 「인간은 죽이지 말 것」 중 인간을 죽이면 실패 · 의심 +5 (쓰는 의뢰가 없어 테스트용 의뢰로, C-336)
+	var quiet := QuestData.new()
+	quiet.id = "t_quiet"
+	quiet.title = "테스트: 조용히"
+	quiet.kind = "kill"
+	quiet.requester = "resident"
+	quiet.need = {"wolf": 2}
+	quiet.keep = "no_human"
+	quiet.suspicion = true
+	QuestBoard.all().append(quiet)
+	qb.offers.append(qb._make(quiet, t.rng))
 	var quiet_uid: int = int(qb.offers[-1].uid)
 	qb.accept(quiet_uid)
 	var before: int = t.suspicion
 	lines = qb.on_night({"bandit": 1}, 1, 0, 0, 0)
 	_check(lines.size() == 1 and lines[0].contains("약속을 어겼") and qb.active.is_empty() and t.suspicion > before, "인간을 죽이면 실패 · 의심 %d → %d (%s)" % [before, t.suspicion, lines])
+	QuestBoard.all().erase(quiet)
+	qb.history.erase("t_quiet")
 	# 포기: 의뢰한 사람 기분 −5 · 👁 의심 +3
 	var lost: Dictionary = QuestBoard.find(qb.offers, lost_uid)
 	lost.who = "resident"

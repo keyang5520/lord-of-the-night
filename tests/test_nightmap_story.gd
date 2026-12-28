@@ -234,7 +234,7 @@ func _test_quests() -> void:
 	_check(q.info("sq_n_outrider").status == "missed", "척후를 12일까지 못 막음 → 놓침")
 	# 게시판: 받으면 ✦ · 포기하면 「포기」 · 다시 안 붙음
 	var t: TerritoryLogic = run.territory
-	t.buildings.append({"uid": t.next_uid, "id": "quest_board", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
+	t.quest_board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.next_uid += 1
 	t.quest_board.offers.clear()
 	t.quest_board.fill(t.rng)

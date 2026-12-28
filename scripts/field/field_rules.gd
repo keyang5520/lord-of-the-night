@@ -201,8 +201,6 @@ extends Resource
 ## 시간: 사고팔기 · 대화 0분 / 소문 · 의뢰 받기 +10분
 @export var village_rumor_minutes: int = 10
 @export var village_quest_minutes: int = 10
-## 적대 마을 습격 · 다시 털기는 n일마다
-@export var village_raid_every: int = 3
 ## 싸움에 따른 마을 호감 (C-112 ⑥): 늑대인간 숲 −5 · 교회 쪽 +2 (망령) · 지하 묘소 −2 (망령)
 @export var favor_were_fight: int = -5
 @export var favor_church_fight: int = 2
@@ -246,6 +244,8 @@ extends Resource
 ## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
 @export var bell_suspicion: int = 3
 @export var bell_minutes: int = 10
+## 옛 부원장의 방 (C-335, 새 이야기): 설계도 대신 주는 룬 돌 = 성의 포탈을 2레벨로 올리는 몫 (임시)
+@export var abbot_runes: int = 5
 ## 망령 수도원 (C-322, 가안): 자정 미사 시각 · 그때 종의 의심 − / 이름 찾기 시간 · 하나마다 영혼 재 · 호감 · 다섯을 다 찾으면 촛농 · 의심 − / 이야기 값 시간 · 밤마다 수
 @export var mass_hours: Vector2i = Vector2i(0, 1)
 @export var mass_suspicion: int = 5
@@ -291,7 +291,6 @@ extends Resource
 @export var scout_minutes: int = 30
 @export var scout_caught: float = 0.3
 @export var scout_reveal: int = 3
-@export var depot_every: int = 3
 @export var abduct_charm: int = 2
 @export var abduct_force: int = 4
 @export var abduct_hp_pct: int = 10
@@ -383,8 +382,7 @@ extends Resource
 @export var favor_quest_from: int = 30
 @export var favor_quest_site: String = "n_b2_1"
 @export var favor_quest_group: String = "ore_beast|ore_beast|ore_beast"
-## 드워프 포로 돌려보내기 · 기분 70↑ 드워프 영지민 1명당 하루
-@export var favor_prisoner: int = 15
+## 기분 70↑ 드워프 영지민 1명당 하루
 @export var favor_happy_mood: int = 70
 ## 약탈 (보급 창고 · 마을 빼 오기 · 공방) · 정찰 들킴
 @export var favor_loot: int = -30

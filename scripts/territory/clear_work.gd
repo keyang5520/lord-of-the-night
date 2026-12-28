@@ -210,12 +210,27 @@ static func take_clear_pops(t: TerritoryLogic) -> Array[Dictionary]:
 	return out
 
 
-## 치울 곳을 맨 앞으로 (공사 줄 ▲)
-static func clear_first(t: TerritoryLogic, key: String) -> void:
-	var job: Dictionary = clear_job(t, key)
-	if job.is_empty():
-		return
-	job.order = lowest_order(t) - 1
+## 공사 줄 한 칸의 이름표: 현장 "site:uid" · 치울 곳은 그 key
+static func work_key(item: Dictionary) -> String:
+	return "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
+
+
+## 공사 줄을 이 순서로 다시 세움 (공사 줄 ▲ ▼, C-326). keys에 없는 일은 순서대로 맨 뒤.
+## 예비 현장끼리 앞뒤가 바뀌면 재료를 먼저 쓰는 차례도 바뀌므로 바로 다시 정산
+static func set_work_order(t: TerritoryLogic, keys: Array[String]) -> void:
+	var by_key: Dictionary = {}
+	for item in t.work_queue():
+		by_key[work_key(item)] = item
+	var order: int = lowest_order(t)
+	var names: Array = keys.filter(func(k: String) -> bool: return by_key.has(k))
+	names.append_array(by_key.keys().filter(func(k: String) -> bool: return not keys.has(k)))
+	for k: String in names:
+		var item: Dictionary = by_key[k]
+		var work: Dictionary = item.b if item.kind == "site" else item.job
+		work.order = order
+		order += 1
+	t.site_seq = maxi(t.site_seq, order)  # 새로 놓는 것은 늘 맨 뒤
+	t.settle_pending_sites()
 
 
 static func lowest_order(t: TerritoryLogic) -> int:

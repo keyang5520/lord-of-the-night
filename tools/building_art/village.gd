@@ -23,7 +23,7 @@ func _init() -> void:
 	var ids: Array = Array(args.slice(1))
 	if ids.is_empty():
 		for m in get_method_list():
-			if String(m.name).begins_with("v_") or String(m.name).begins_with("t_"):
+			if String(m.name).begins_with("v_"):
 				ids.append(String(m.name))
 	for id: String in ids:
 		var p = call(id)
@@ -630,82 +630,318 @@ func v_post_lamp():
 	return p
 
 
-# ════════ 바닥 · 벽 (16×16, 벽 앞면 16×30) ════════
+# ════════ 드워프 마을 살림 (2026-12-28) ════════
 
-func t_cave_floor():
-	var p = tile(16, 16, Color("7a4c3c"))
-	for q in [[2, 3, 5, 2], [9, 10, 5, 2]]:
-		p.n_rect(q[0] + 1, q[1], q[2] - 2, q[3], Color("6b4036")); p.n_rect(q[0], q[1] + 1, q[2], 1, Color("6b4036"))
-	p.n_rect(11, 4, 2, 1, Color("95604a")); p.n_rect(3, 12, 2, 1, Color("95604a"))
+func _round_door(p, cx: float, by: int, r: float, m: Array) -> void:
+	p.circle(cx, by - r, r + 1.2, P.STONE[0], r + 1.2); p.circle(cx, by - r, r + 0.4, P.OUT, r + 0.4); p.circle(cx, by - r, r, m[1], r)
+	for k in range(-2, 3):
+		p.n_rect(int(cx * 2 + k * r * 0.8), int((by - r * 1.8) * 2), 1, int(r * 3.2), m[2])
+	p.n_rect(int((cx - r * 0.9) * 2), int((by - r * 1.25) * 2), int(r * 3.6), 2, IRON[2]); p.n_rect(int((cx + r * 0.4) * 2), int((by - r) * 2), 3, 3, P.GOLD)
+
+
+func v_home_a():   # 푸른 지붕 돌집
+	var p = mk(28, 44)
+	p.yard(1, 38, 26, 5, P.DSTONE)
+	p.chimney(19, 7, 10, P.STONE, true)
+	p.roof_side(3, 12, 22, 12, P.SLATE)
+	_dwarf_wall(p, 3, 24, 22, 17)
+	p.window(5, 29, 3, 4); p.window(20, 29, 3, 4)
+	_round_door(p, 14, 41, 5, P.WOOD)
+	p.barrel(23, 36)
 	return p
 
 
-func t_cave_path():
-	var p = tile(16, 16, Color("a8704e"))
-	p.n_rect(2, 4, 5, 2, Color("95604a")); p.n_rect(9, 11, 4, 2, Color("95604a")); p.n_rect(11, 3, 2, 1, Color("c48a62"))
+func v_home_b():   # 붉은 박공 통나무집
+	var p = mk(28, 50)
+	p.yard(1, 44, 26, 5, P.DIRT)
+	p.chimney(5, 10, 12, P.STONE, true)
+	p.wall_timber(4, 24, 20, 13); _dwarf_wall(p, 3, 35, 22, 12)
+	p.roof_gable(2, 9, 24, 17, P.RED)
+	p.window(12, 19, 4, 4); p.window(7, 29, 3, 4); p.window(18, 29, 3, 4)
+	p.door(16, 41, 4, 6, P.LOG); p.window(6, 39, 4, 4)
 	return p
 
 
-func t_cave_top():
-	var p = tile(16, 16, Color("2e1c26"))
-	p.n_rect(3, 4, 6, 1, Color("402832")); p.n_rect(10, 11, 4, 1, Color("402832")); p.n_rect(1, 13, 5, 1, Color("231520"))
+func v_home_c():   # 풀 지붕 언덕집
+	var p = mk(34, 34)
+	p.circle(17, 30, 16.4, P.GREEN[2], 24); p.circle(16.4, 29.4, 15.4, P.GREEN[1], 22.6); p.circle(14, 24, 9.5, P.GREEN[1].lerp(P.GREEN[0], 0.35), 12)
+	p.rect(0, 31, 34, 3, Color(0, 0, 0, 0))
+	for y in range(62, 68):
+		for x in 68:
+			p.img.set_pixel(x, y, Color(0, 0, 0, 0))
+	p.circle(17, 28, 11.6, P.OUT, 14.4); p.circle(17, 28, 11, Color("948580"), 13.8)
+	p.rect(5, 31, 24, 3, P.DSTONE[1]); p.hline(5, 31, 24, P.DSTONE[0])
+	for k in 9:
+		var a: float = PI + PI * (k + 0.5) / 9.0
+		p.circle(17 + cos(a) * 10, 28 + sin(a) * 12.6, 2.0, P.STONE[0] if k % 2 == 0 else P.STONE[1])
+	_round_door(p, 17, 31, 5, P.TEAL)
+	p.window(8, 24, 2, 3); p.window(24, 24, 2, 3); p.chimney(24, 6, 6, P.STONE, true)
+	p.flowers(3, 30, 4, [P.RED[0], P.GOLD]) 
 	return p
 
 
-func t_cave_face():
-	var p = tile(16, 24, EARTH[2])
-	p.n_rect(0, 0, 16, 2, P.OUT); p.n_rect(0, 2, 16, 2, EARTH[0]); p.n_rect(0, 4, 16, 9, EARTH[1])
-	for q in [[1, 8], [9, 6], [5, 15], [12, 14]]:
-		p.n_rect(q[0], q[1], 4, 3, P.STONE[2]); p.n_rect(q[0], q[1], 3, 1, P.STONE[1])
-	p.n_rect(7, 11, 1, 6, EARTH[2].darkened(0.2)); p.n_rect(0, 22, 16, 2, P.OUT)
+func v_wheel_house():   # 물레방앗간
+	var p = mk(44, 48)
+	p.yard(1, 41, 28, 6, P.DSTONE)
+	p.chimney(6, 6, 10, P.STONE, true)
+	p.roof_side(3, 11, 24, 13, P.TEAL)
+	_dwarf_wall(p, 3, 24, 24, 20)
+	p.window(6, 30, 3, 4); p.door(14, 38, 5, 6, P.LOG)
+	p.rect(25, 30, 6, 3, P.LOG[1])
+	p.circle(32, 32, 11.5, P.WOOD[2]); p.circle(32, 32, 10.6, P.WOOD[0]); p.circle(32, 32, 9.0, P.WOOD[2]); p.circle(32, 32, 8.2, P.DARK)
+	for k in 8:
+		var a: float = TAU * k / 8.0
+		p.n_line(64, 64, int(64 + cos(a) * 18), int(64 + sin(a) * 18), P.WOOD[1], 2)
+		p.circle(32 + cos(a) * 11.2, 32 + sin(a) * 11.2, 1.8, P.WOOD[1]); p.circle(32 + cos(a) * 11.2, 31.5 + sin(a) * 11.2, 1.0, P.WOOD[0])
+	p.circle(32, 32, 2.6, IRON[2]); p.circle(32, 32, 1.7, IRON[0])
 	return p
 
 
-func _slab(a: Color, hi: Color, lo: Color):
-	var p = tile(16, 16, a)
-	for row in 2:
-		p.n_rect(0, row * 8 + 7, 16, 1, lo)
-		for k in 2:
-			p.n_rect(row * 4 + k * 8 + 7 - (16 if row * 4 + k * 8 + 7 > 15 else 0), row * 8, 1, 8, lo); p.n_rect(row * 4 + k * 8 - (16 if row * 4 + k * 8 > 15 else 0), row * 8, 6, 1, hi)
+func v_mouth():   # 굴 입구
+	var p = mk(28, 26)
+	p.poly([Vector2(5, 25), Vector2(5, 9), Vector2(9, 6), Vector2(19, 6), Vector2(23, 9), Vector2(23, 25)], P.OUT)
+	p.poly([Vector2(8, 25), Vector2(8, 12), Vector2(11, 9), Vector2(17, 9), Vector2(20, 12), Vector2(20, 25)], Color("120a18"))
+	p.rect(4, 7, 3, 18, P.WOOD[1]); p.vline(4, 7, 18, P.WOOD[0]); p.rect(21, 7, 3, 18, P.WOOD[1]); p.vline(23, 7, 18, P.WOOD[2])
+	p.rect(2, 4, 24, 4, P.WOOD[1]); p.hline(2, 4, 24, P.WOOD[0]); p.hline(2, 7, 24, P.WOOD[2])
+	p.lantern(12, 9, P.LIT)
 	return p
 
 
-func t_abbey_floor(): return _slab(Color("5d5670"), Color("6c6584"), Color("463f58"))
-func t_abbey_path(): return _slab(Color("8d86a0"), Color("a29bb4"), Color("5d5670"))
-func t_dwarf_floor(): return _slab(Color("7a6a68"), Color("8c7c78"), Color("56474c"))
-func t_dwarf_path(): return _slab(Color("a89890"), Color("c4b4ac"), Color("74645f"))
-
-
-func t_abbey_top():
-	var p = tile(16, 16, Color("2c2440"))
-	p.n_rect(0, 15, 16, 1, Color("1f182e")); p.n_rect(8, 0, 1, 16, Color("1f182e")); p.n_rect(2, 3, 4, 1, Color("3a3152"))
+func v_table():   # 긴 탁자 + 잔
+	var p = mk(22, 13)
+	p.rect(2, 4, 18, 4, P.WOOD[0]); p.hline(2, 4, 18, P.WOOD[0].lightened(0.2)); p.rect(2, 7, 18, 2, P.WOOD[2]); p.rect(3, 9, 2, 4, P.WOOD[2]); p.rect(17, 9, 2, 4, P.WOOD[2])
+	for x in [4, 9, 14]:
+		p.rect(x, 2, 3, 4, P.THATCH[0]); p.rect(x, 1, 3, 1, P.WHITE); p.px(x + 3, 3, P.GOLD)
 	return p
 
 
-func t_abbey_face():
-	var p = tile(16, 28, P.DSTONE[1])
-	p.wall_stone(0, 2, 24, 26, [Color("a9a3c4"), Color("7e789c"), Color("4f4868")])
-	p.n_rect(0, 0, 16, 2, P.OUT); p.n_rect(0, 2, 16, 2, PALE[1]); p.n_rect(0, 26, 16, 2, P.OUT)
+func v_bench():
+	var p = mk(20, 6)
+	p.rect(1, 1, 18, 2, P.WOOD[0]); p.hline(1, 2, 18, P.WOOD[1]); p.rect(2, 3, 2, 3, P.WOOD[2]); p.rect(16, 3, 2, 3, P.WOOD[2])
 	return p
 
 
-func t_dwarf_face():
-	var p = tile(16, 28, P.DSTONE[1])
-	p.wall_stone(0, 2, 24, 26, [Color("c4b4ac"), Color("948580"), Color("5c4c54")])
-	p.n_rect(0, 0, 16, 2, P.OUT); p.n_rect(0, 2, 16, 3, P.THATCH[1]); p.n_rect(0, 2, 16, 1, P.GOLD); p.n_rect(0, 26, 16, 2, P.OUT)
+func v_goods():   # 통 · 상자 · 광석
+	var p = mk(20, 16)
+	p.crate(1, 8, 7); p.crate(4, 2, 6); p.barrel(9, 9); p.barrel(14, 10)
+	p.circle(3, 8, 1.6, P.WATER[1])
 	return p
 
 
-func t_dwarf_top():
-	var p = tile(16, 16, Color("34262e"))
-	p.n_rect(0, 15, 16, 1, Color("261a22")); p.n_rect(8, 0, 1, 16, Color("261a22")); p.n_rect(2, 3, 4, 1, Color("45343c"))
+func v_ore():
+	var p = mk(14, 10)
+	p.circle(4, 7, 3, P.DSTONE[1]); p.circle(9, 7, 3.2, P.DSTONE[0]); p.circle(6.5, 4, 2.8, P.STONE[1]); p.circle(9.5, 4.8, 1.4, P.WATER[0]); p.circle(4, 6.5, 1.2, P.THATCH[0])
 	return p
 
 
-func t_rail():
-	var p = _slab(Color("7a6a68"), Color("8c7c78"), Color("56474c"))
-	for x in [2, 10]:
-		p.n_rect(x, 2, 4, 13, P.WOOD[2]); p.n_rect(x, 2, 4, 1, P.WOOD[1])
-	for y in [4, 11]:
-		p.n_rect(0, y, 16, 1, IRON[0]); p.n_rect(0, y + 1, 16, 1, IRON[2])
+func v_flag():
+	var p = mk(8, 26)
+	p.vline(1, 1, 24, P.WOOD[1]); p.rect(2, 2, 6, 11, P.RED[1]); p.vline(2, 2, 11, P.RED[0]); p.poly([Vector2(2, 13), Vector2(8, 13), Vector2(5, 10)], Color(0, 0, 0, 0)); p.rect(4, 5, 3, 2, P.GOLD); p.vline(5, 6, 4, P.GOLD); p.rect(0, 0, 3, 2, P.GOLD)
+	return p
+
+
+func v_mushroom():
+	var p = mk(9, 8)
+	p.rect(3, 4, 2, 4, P.WHITE); p.circle(4, 3, 3.4, P.WATER[1], 2.4); p.circle(3.5, 2.5, 2.2, P.WATER[0], 1.4)
+	return p
+
+
+# ════════ 늑대인간 부락 살림 ════════
+
+func v_wtent_a():
+	var p = mk(22, 36)
+	p.yard(1, 31, 20, 4, P.DIRT)
+	_tent(p, 11, 34, 19, 27, HIDE, P.TEAL)
+	return p
+
+
+func v_wtent_b():
+	var p = mk(26, 40)
+	p.yard(1, 35, 24, 4, P.DIRT)
+	_tent(p, 13, 38, 23, 31, HIDE2, P.RED)
+	return p
+
+
+func v_wlodge():   # 통나무 긴 집: 풀 얹은 지붕 + 엇갈린 어금니
+	var p = mk(40, 42)
+	p.yard(1, 36, 38, 5, P.DIRT)
+	p.roof_side(3, 9, 34, 14, HIDE)
+	for x in [8, 18, 28]:
+		p.poly([Vector2(x, 12), Vector2(x + 6, 12), Vector2(x + 5, 20), Vector2(x + 1, 21)], HIDE2[1]); p.rect(x + 2, 14, 2, 3, HIDE2[0])
+	p.wall_planks(3, 23, 34, 15, P.LOG)
+	for x in [3, 19, 35]:
+		p.rect(x, 22, 2, 16, P.WOOD[1]); p.vline(x, 22, 16, P.WOOD[0])
+	p.rect(9, 26, 7, 12, P.DARK); p.rect(9, 26, 2, 11, HIDE[1]); p.rect(14, 26, 2, 11, HIDE[2]); p.rect(11, 32, 3, 6, P.FIRE[2]); p.rect(12, 34, 2, 4, P.LIT2)
+	p.window(25, 28, 5, 4)
+	p.n_line(74, 20, 66, 2, BONE[1], 3); p.n_line(66, 20, 74, 2, BONE[0], 3); p.n_line(6, 20, 14, 2, BONE[0], 3); p.n_line(14, 20, 6, 2, BONE[1], 3)
+	_skull(p, 21, 46, true)
+	return p
+
+
+func v_whide():   # 가죽 말리는 틀
+	var p = mk(16, 20)
+	p.vline(2, 1, 18, P.WOOD[1]); p.vline(13, 1, 18, P.WOOD[2]); p.rect(1, 2, 14, 1, P.WOOD[0]); p.rect(1, 15, 14, 1, P.WOOD[1])
+	p.n_poly([Vector2(9, 8), Vector2(23, 8), Vector2(21, 14), Vector2(24, 26), Vector2(17, 23), Vector2(8, 27), Vector2(11, 14)], HIDE[0]); p.n_poly([Vector2(12, 10), Vector2(20, 10), Vector2(18, 21), Vector2(13, 22)], HIDE[1])
+	for q in [[5, 5, 9, 9], [27, 5, 23, 9], [5, 30, 9, 26], [27, 30, 23, 25]]:
+		p.n_line(q[0], q[1], q[2], q[3], P.PLASTER[0], 1)
+	return p
+
+
+func v_wtotem():
+	var p = mk(14, 34)
+	p.rect(4, 4, 6, 29, P.WOOD[1]); p.vline(4, 4, 29, P.WOOD[0]); p.vline(9, 4, 29, P.WOOD[2])
+	p.poly([Vector2(3, 8), Vector2(3, 1), Vector2(6, 5)], IRON[1]); p.poly([Vector2(11, 8), Vector2(11, 1), Vector2(8, 5)], IRON[2]); p.rect(3, 6, 8, 8, IRON[1]); p.rect(3, 6, 8, 2, IRON[0]); p.rect(4, 9, 2, 1, P.LIT); p.rect(8, 9, 2, 1, P.LIT); p.rect(5, 11, 4, 4, IRON[0]); p.rect(6, 11, 2, 1, P.OUT)
+	p.rect(3, 17, 8, 2, P.RED[0]); p.rect(3, 19, 8, 1, P.RED[2]); p.rect(5, 22, 4, 4, P.TEAL[0]); p.rect(6, 23, 2, 2, P.OUT); p.rect(3, 28, 8, 2, P.THATCH[0]); p.rect(2, 32, 10, 2, P.DSTONE[1])
+	return p
+
+
+func v_wlog():   # 걸터앉는 통나무
+	var p = mk(18, 7)
+	p.rect(2, 1, 14, 5, P.LOG[1]); p.rect(2, 1, 14, 2, P.LOG[0]); p.hline(2, 5, 14, P.LOG[2]); p.circle(15.5, 3.5, 2.2, P.PLASTER[1], 2.6); p.circle(15.5, 3.5, 1.1, P.PLASTER[2], 1.4)
+	return p
+
+
+func v_wdrum():
+	var p = mk(10, 9)
+	p.rect(1, 3, 8, 5, P.RED[1]); p.vline(1, 3, 5, P.RED[0]); p.vline(8, 3, 5, P.RED[2]); p.circle(5, 3, 4, BONE[1], 1.8); p.circle(5, 2.7, 3.5, BONE[0], 1.4); p.n_line(4, 8, 8, 15, P.GOLD, 1); p.n_line(8, 15, 12, 8, P.GOLD, 1)
+	return p
+
+
+# ════════ 고블린 시장 살림 ════════
+
+func v_gshack_a():   # 이 층 누더기 판잣집
+	var p = mk(28, 50)
+	p.yard(1, 44, 26, 5, EARTH)
+	p.wall_planks(4, 28, 20, 18, P.WOOD); p.wall_planks(6, 15, 19, 13, P.LOG)
+	p.roof_side(4, 7, 21, 8, P.TEAL); p.rect(8, 9, 5, 4, P.RED[1]); p.rect(17, 9, 4, 5, P.THATCH[1])
+	_awning(p, 2, 27, 13, [P.RED, P.THATCH, P.RED])
+	p.window(9, 20, 3, 4); p.window(18, 19, 4, 5); p.rect(6, 38, 5, 8, P.DARK); p.rect(6, 38, 5, 3, P.PLUM[1]); p.window(17, 34, 4, 4)
+	p.line(15, 44, 24, 30, P.WOOD[2]); p.rect(22, 4, 2, 5, IRON[1]); p.rect(21, 3, 4, 1, IRON[0]); p.crate(20, 40, 5); p.lantern(3, 30, P.LIT)
+	return p
+
+
+func v_gshack_b():   # 통을 눕힌 집
+	var p = mk(28, 34)
+	p.yard(1, 28, 26, 5, EARTH)
+	p.circle(14, 17, 13, P.OUT); p.circle(14, 17, 12.4, P.WOOD[2]); p.circle(14, 17, 10.6, P.WOOD[1])
+	for x in [6, 10, 18, 22]:
+		p.vline(x, 9, 17, P.WOOD[2])
+	p.circle(14, 17, 13, Color(0, 0, 0, 0), 1); p.rect(2, 12, 24, 2, IRON[1]); p.rect(2, 22, 24, 2, IRON[2])
+	p.window(6, 15, 3, 4); p.door(13, 23, 5, 7, P.GREEN); p.window(20, 15, 3, 4)
+	p.rect(16, 2, 2, 5, IRON[1]); p.rect(15, 1, 4, 1, IRON[0]); p.rect(2, 29, 24, 1, EARTH[2])
+	return p
+
+
+func v_ghole():   # 작은 굴집
+	var p = mk(28, 30)
+	_mound(p, 14, 29, 14, 24)
+	_round_door(p, 14, 28, 6, P.RED)
+	p.window(5, 20, 2, 3); p.window(21, 20, 2, 3); p.lantern(13, 8, P.LIT2)
+	return p
+
+
+func v_gsacks():
+	var p = mk(18, 14)
+	for q in [[5, 9, P.PLASTER], [12, 9, HIDE], [8.5, 5, P.THATCH]]:
+		p.circle(q[0], q[1], 4, q[2][1], 3.8); p.circle(q[0] - 1, q[1] - 1, 2.4, q[2][0], 2.4); p.rect(int(q[0]) - 1, int(q[1]) - 5, 2, 2, q[2][2])
+	p.rect(14, 11, 3, 2, P.GOLD); p.rect(1, 12, 3, 1, P.GOLD)
+	return p
+
+
+func v_gcoins():
+	var p = mk(18, 10)
+	p.circle(9, 8, 8, P.THATCH[1], 3.4); p.circle(8.5, 6, 6, P.GOLD, 3); p.circle(8, 4, 3.4, P.THATCH[0], 2); p.rect(4, 6, 2, 1, P.WHITE); p.rect(10, 4, 1, 1, P.WHITE); p.rect(12, 7, 2, 1, P.WHITE); p.rect(7, 2, 3, 2, P.RED[0]); p.rect(7, 2, 1, 1, P.WHITE)
+	return p
+
+
+func v_glift():   # 도르래와 두레박
+	var p = mk(20, 40)
+	p.rect(2, 2, 2, 37, P.WOOD[1]); p.vline(2, 2, 37, P.WOOD[0]); p.rect(2, 2, 15, 2, P.WOOD[1]); p.hline(2, 2, 15, P.WOOD[0]); p.line(4, 12, 11, 4, P.WOOD[2])
+	p.circle(14, 6, 2.6, IRON[2]); p.circle(14, 6, 1.4, IRON[0]); p.vline(14, 8, 18, P.PLASTER[1]); p.rect(10, 26, 9, 7, P.WOOD[1]); p.rect(10, 26, 9, 2, P.WOOD[0]); p.rect(10, 30, 9, 1, IRON[1]); p.circle(13, 25.5, 2, P.WATER[0]); p.circle(16, 25.5, 1.8, P.GOLD)
+	return p
+
+
+# ════════ 망령 수도원 살림 ════════
+
+func v_anave():   # 무너진 큰 성당 앞면
+	var p = mk(74, 66)
+	p.yard(1, 58, 72, 7, P.DSTONE)
+	_abbey_wall(p, 14, 20, 46, 42); _abbey_wall(p, 3, 34, 11, 28); _abbey_wall(p, 60, 42, 10, 20)
+	p.poly([Vector2(14, 20), Vector2(37, 2), Vector2(60, 20)], Color("7e789c")); p.poly([Vector2(18, 20), Vector2(37, 5), Vector2(56, 20)], Color("4f4868"))
+	for q in [[46, 0, 16, 9], [54, 8, 12, 6], [58, 14, 6, 9]]:   # 무너져 나간 모서리
+		for y in range(q[1] * 2, (q[1] + q[3]) * 2):
+			for x in range(q[0] * 2, (q[0] + q[2]) * 2):
+				if x < p.W and (x + y) % 23 != 0:
+					p.img.set_pixel(x, y, Color(0, 0, 0, 0))
+	p.circle(37, 25, 10, P.STONE[0]); p.circle(37, 25, 8.8, P.DARK); p.circle(37, 25, 8, Color("8a6cd8"))   # 장미창
+	for k in 8:
+		var a: float = TAU * k / 8.0
+		p.circle(37 + cos(a) * 5.4, 25 + sin(a) * 5.4, 1.8, SPIRIT); p.n_line(74, 50, int(74 + cos(a + 0.39) * 16), int(50 + sin(a + 0.39) * 16), P.DARK, 1)
+	p.circle(37, 25, 2.2, P.WHITE)
+	for x in [14, 26, 45, 57]:   # 버팀 기둥
+		p.rect(x, 22, 3, 40, P.STONE[1]); p.vline(x, 22, 40, P.STONE[0]); p.vline(x + 2, 22, 40, P.STONE[2]); p.rect(x - 1, 38, 5, 2, P.STONE[0]); p.rect(x - 1, 60, 5, 2, P.STONE[1])
+	_lancet(p, 40, 84, 8, 28); _lancet(p, 100, 84, 8, 28); _lancet(p, 12, 82, 8, 26)
+	_arch(p, 62, 124, 24, 38, P.PLUM); p.rect(28, 62, 18, 1, P.STONE[0]); p.rect(26, 63, 22, 2, P.STONE[1])
+	for q in [[4, 33], [10, 35], [61, 42], [66, 44], [20, 40], [52, 30]]:
+		p.circle(q[0], q[1] + 1, 2.4, P.GREEN[2], 1.8); p.circle(q[0] - 0.5, q[1] + 0.5, 1.4, P.GREEN[1], 1.0)
+	p.rect(64, 58, 6, 4, P.STONE[1]); p.rect(68, 60, 5, 3, P.STONE[0])
+	_cross(p, 73, 0)
+	return p
+
+
+func v_acell():   # 수도사의 작은 방
+	var p = mk(28, 44)
+	p.yard(1, 37, 26, 6, P.DSTONE)
+	_chapel(p, 4, 6, 20, 35, P.PLUM)
+	_lancet(p, 13, 54, 5, 16); _arch(p, 28, 82, 11, 26, P.LOG); _candle(p, 46, 86, 7)
+	return p
+
+
+func v_aarch():   # 무너진 아치 회랑
+	var p = mk(40, 34)
+	for x in [2, 18, 34]:
+		p.rect(x, 12, 4, 21, P.STONE[1]); p.vline(x, 12, 21, P.STONE[0]); p.vline(x + 3, 12, 21, P.STONE[2]); p.rect(x - 1, 10, 6, 3, P.STONE[0]); p.rect(x - 1, 31, 6, 2, P.STONE[2])
+	for cx in [12, 28]:
+		for k in 24:
+			var a: float = PI + PI * k / 23.0
+			if cx == 28 and k > 8 and k < 16:
+				continue
+			p.rect(int(cx + cos(a) * 8) - 1, int(11 + sin(a) * 8) - 1, 3, 3, P.STONE[1] if k % 3 else P.STONE[0])
+	p.rect(2, 2, 14, 3, P.STONE[0]); p.rect(2, 4, 12, 1, P.STONE[2]); p.circle(4, 11, 2, P.GREEN[1], 1.6); p.circle(20, 30, 2.4, P.GREEN[2], 1.6)
+	return p
+
+
+func v_atree():   # 마른 나무
+	var p = mk(24, 38)
+	for q in [[24, 74, 24, 40, 5], [24, 46, 12, 28, 3], [24, 42, 36, 22, 3], [12, 28, 6, 14, 2], [12, 28, 18, 12, 2], [36, 22, 42, 10, 2], [36, 22, 30, 8, 2], [24, 42, 24, 20, 2], [14, 30, 4, 28, 2], [35, 24, 44, 24, 2]]:
+		p.n_line(q[0], q[1], q[2], q[3], Color("5d4a6a"), q[4]); p.n_line(q[0] - 1, q[1], q[2] - 1, q[3], Color("8a7498"), 1)
+	p.circle(12, 37, 5, Color("3a3148"), 1.5)
+	return p
+
+
+func v_aangel():   # 두 손 모은 석상
+	var p = mk(16, 32)
+	p.rect(3, 26, 10, 5, P.STONE[2]); p.rect(3, 26, 10, 2, P.STONE[0]); p.poly([Vector2(5, 26), Vector2(6, 12), Vector2(10, 12), Vector2(11, 26)], P.STONE[1]); p.vline(6, 13, 13, P.STONE[0])
+	p.circle(8, 9, 2.8, P.STONE[0], 3); p.poly([Vector2(5, 12), Vector2(0, 5), Vector2(1, 19), Vector2(5, 20)], PALE[1]); p.poly([Vector2(11, 12), Vector2(16, 5), Vector2(15, 19), Vector2(11, 20)], PALE[2]); p.rect(7, 14, 2, 4, P.STONE[0]); p.circle(8, 4.4, 2.6, P.GOLD, 0.9)
+	return p
+
+
+func v_acoffin():
+	var p = mk(18, 9)
+	p.poly([Vector2(1, 3), Vector2(4, 1), Vector2(16, 2), Vector2(17, 5), Vector2(16, 7), Vector2(4, 8), Vector2(1, 6)], P.WOOD[2]); p.poly([Vector2(2, 3), Vector2(4, 1.6), Vector2(15.5, 2.6), Vector2(16, 5), Vector2(4, 6), Vector2(2, 5)], P.WOOD[1]); p.rect(5, 3, 7, 1, P.GOLD); p.rect(7, 2, 1, 3, P.GOLD)
+	return p
+
+
+func v_agate():   # 쇠창살 문
+	var p = mk(40, 34)
+	for x in [2, 32]:
+		p.rect(x, 8, 6, 25, P.STONE[1]); p.vline(x, 8, 25, P.STONE[0]); p.vline(x + 5, 8, 25, P.STONE[2]); p.rect(x - 1, 6, 8, 3, P.STONE[0]); p.circle(x + 3, 4, 2.4, SPIRIT, 2.6)
+	for x in range(9, 32, 3):
+		if x > 15 and x < 24:
+			continue
+		p.vline(x, 12, 20, IRON[2]); p.px(x, 11, IRON[0])
+	p.rect(8, 15, 8, 1, IRON[1]); p.rect(24, 15, 8, 1, IRON[1]); p.rect(8, 27, 8, 1, IRON[1]); p.rect(24, 27, 8, 1, IRON[1])
+	for k in 20:
+		var a: float = PI + PI * k / 19.0
+		p.rect(int(20 + cos(a) * 12), int(11 + sin(a) * 8), 1, 1, IRON[1])
 	return p
