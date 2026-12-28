@@ -165,13 +165,13 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 4,
 "from": 0,
-"goal": "길목에서 늑대 떼에 몰린 사냥꾼 구하기",
+"goal": "북쪽 산길에서 늑대 떼에 몰린 사냥꾼 구하기",
 "id": "p_pack",
 "night": true,
 "reward": {},
 "reward_text": "하겐의 서약 · 한 획",
 "ring": "",
-"sebas": "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
+"sebas": "북쪽 산길에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
 "title": "덫을 놓는 사냥꾼"
 }, {
 "chapter": 4,

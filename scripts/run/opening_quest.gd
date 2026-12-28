@@ -10,13 +10,13 @@ const BRAM: String = "h_bram"
 const BRAM_NAME: String = "하겐"
 const BRAM_JOB: String = "archer"
 const BRAM_STAR: int = 2
-## 새 이야기 (C-320): 첫 동료는 근접인 브란 (1일 서 4칸), 하겐은 2일 길목 (서 3칸). 둘 다 구출 전투 (DarkRescueRunner)로 합류
+## 새 이야기 (C-320): 첫 동료는 근접인 브란 (1일 서 4칸), 하겐은 2일 북쪽 산길 (북 3칸). 둘 다 구출 전투 (DarkRescueRunner)로 합류
 const BRANN: String = "h_brann"
 const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 ## 송곳니 굴 (서 5칸 경계 강적)
 const FANG_SITE: String = "w_t5"
 ## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
-const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_rescue": "w_t4", "p_pack": "w_t3", "p_fang": "w_t5"}
+const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_rescue": "w_t4", "p_pack": "n_t3", "p_fang": "w_t5"}
 ## 귀환 단계가 가리키는 자리 (밤 지도의 성)
 const HOME_SITE: String = "castle"
 const FANG_TOOTH: String = "ashen_fang_tooth"
@@ -255,6 +255,13 @@ func night_site() -> String:
 		return HOME_SITE
 	if id == "p_rescue" and not _has_flag(Flags.CLUE + "west_tutorial:2", {}) and not _tracks_seen():  # 큰 발자국 앞을 지나 거미 숲으로
 		return "w_t3"
+	return step_site(id)
+
+
+## 그 밤 단계의 자리 ("" = 없음). 하겐을 이미 구한 옛 저장의 「덫을 놓는 사냥꾼」은 서쪽 길목의 늑대
+func step_site(id: String) -> String:
+	if id == "p_pack" and bram_id() != "" and not _has_flag(Flags.OPENING + "p_pack", {}):
+		return NightMapLogic.PACK_SITE
 	return String(STEP_SITES.get(id, ""))
 
 
@@ -434,7 +441,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return _has_flag(Flags.CLUE + "west_tutorial:1", ctx)
 		"p_rescue":
 			return _has_flag(Flags.CLUE + "west_tutorial:3", ctx)
-		"p_pack":  # 길목에서 하겐을 구함 (C-320, 전에 하겐을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
+		"p_pack":  # 산길에서 하겐을 구함 (C-320, 전에 하겐을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
 			return _has_flag(Flags.OPENING + "p_pack", ctx) or _has_flag(Flags.SLAIN + FANG_SITE, ctx)
 		"p_return1", "p_return2":
 			return bool(ctx.get("returned", false))

@@ -11,4 +11,4 @@ h_elo,엘로,buffer,5,n_b5_1,,ore_beast|ore_beast|bat_swarm,제 노래가 끝나
 h_rhea,레아,assassin,5,e_b5_2,wins:e_b5_2:1,powder_bandit|bandit_raider|crossbowman,현상금은 반씩 나누죠. 제 목에 붙은 것도.,0,2,9,,,,,,,,,,
 h_ironclaw,쇠발톱,beast,5,w_b5_2,,were_scout|were_scout|ash_fang,(쇠 발톱으로 땅을 긁는다),0,2,9,,,,,,,,,,
 h_cecil,세실,healer,5,s_b5_2,wins:s_b5_2:1,wraith|wraith|ghoul,…몇 년이나 잤나요? 피 냄새가 나는군요.,3,2,9,,,,,,,,,,
-h_bram,하겐,archer,2,w_t3,,wolf|wolf|wolf,잘 곳만 주면 활은 영주님 거요.,1,2,0,dh_stroke,다시는 혼자 숲에 두지 않겠다.,2,w_t3,덫을 놓는 사냥꾼,숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.,다행이오. 사람은 저놈한테 다 졌소.,숲의 덫이 하나 더 늘었답니다. 사냥꾼은 아직 거기 있고요.,h_nimble,하겐: 문밖이 편하오. 숲이 보이니까.
+h_bram,하겐,archer,2,n_t3,,wolf|wolf|wolf,잘 곳만 주면 활은 영주님 거요.,1,2,0,dh_stroke,다시는 혼자 숲에 두지 않겠다.,2,n_t3,덫을 놓는 사냥꾼,북쪽 산길에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.,다행이오. 사람은 저놈한테 다 졌소.,북쪽 산길의 덫이 하나 더 늘었답니다. 사냥꾼은 아직 거기 있고요.,h_nimble,하겐: 문밖이 편하오. 숲이 보이니까.

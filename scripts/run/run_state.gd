@@ -2413,11 +2413,13 @@ func reserved_sites() -> Array[String]:
 	return out
 
 
-## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 길목에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
+## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 북쪽 산길에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
 ## keep = 진짜 밤 (런에도 남겨 서장 줄이 그 밤의 출발 · 구출 단계로 넘어감), false = 낮에 보는 지도 (런은 안 바뀜)
 func _open_pack(night: NightMapLogic, keep: bool) -> void:
 	if opening.active() and opening.done.has(OpeningQuest.RETURN_STEPS[0]):
 		night.flags[NightMapLogic.PACK_OPEN_FLAG] = true
+		if night.north_open():  # 가 본 적 없는 땅이라 그 자리를 미리 밝힘
+			night.flags[Flags.SHOWN + NightMapLogic.HAGEN_SITE] = true
 		if keep:
 			field_flags[NightMapLogic.PACK_OPEN_FLAG] = true
 

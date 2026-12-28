@@ -131,6 +131,7 @@ var west_only: bool = false
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 ## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
 const PROLOGUE_TRUNK: int = 5
+const WEST_NORTH_LINE: String = "세바스: 오늘은 북쪽 산길과 서쪽 숲까지만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 const PROLOGUE_SIDE_LINE: String = "세바스: 오늘은 이 길만 따라가시지요. 옆길은 나중에 보셔도 됩니다."
 const PROLOGUE_LOCK_LINE: String = "세바스: 앞의 일부터 끝내시지요."
 ## 처음 가는 길 (first_way): 가 본 길이 없어 자동 이동이 안 되는 먼 자리 — 칸 수 · 한 칸씩 갈 때 시간
@@ -365,7 +366,7 @@ func visible_sites() -> Dictionary:
 				if i <= sight_of(other):
 					found[other] = true
 		frontier = next
-	if west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸만 보임
+	if west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸 (2일 밤부터 북쪽 산길 3칸도)만 보임
 		for id: String in found.keys():
 			if not prologue_site(id):
 				found.erase(id)
@@ -622,8 +623,8 @@ func move_block_reason(to: String) -> String:
 		return INSTANT_ASK_LINE
 	if choice_asking():  # 꼭 골라야 하는 글 이벤트 (C-310)
 		return choice_line()
-	if west_only and String(map.site(to).get("kind", "")) != "castle" and site_realm(to) != "west":  # 서장 (C-139): 안개 장벽
-		return WEST_ONLY_LINE
+	if west_only and site_realm(to) != "west" and not prologue_site(to):  # 서장 (C-139): 안개 장벽
+		return WEST_NORTH_LINE if north_open() else WEST_ONLY_LINE
 	if not prologue_site(to):  # 서장 (C-146): 서쪽 옆길 · 6칸 너머도 안개 장벽
 		return PROLOGUE_SIDE_LINE
 	if prologue_locked(to):  # 서장 (C-146): 앞 칸 일부터
@@ -1553,7 +1554,7 @@ const BREATH_PCT: int = 100
 ## 새 이야기 (C-228): 2일 낮 준비 (식당 · 창고) 전에는 송곳니 굴에 못 감. 숨 고르기 자리도 그때부터
 const READY_FLAG: String = "opening:day2_ready"
 const TOO_EARLY_LINE: String = "브란: 굶고는 못 싸워. 내일 든든히 먹고 가."
-## 새 이야기: 1일 밤 귀환 (p_return1)을 끝낸 뒤에 나선 밤 — 길목 (서 3칸)에 하겐 구출. 식당 · 창고 준비와 상관없음 (RunState가 밤을 만들 때 넣음)
+## 새 이야기: 1일 밤 귀환 (p_return1)을 끝낸 뒤에 나선 밤 — 북쪽 산길 (북 3칸)에 하겐 구출. 식당 · 창고 준비와 상관없음 (RunState가 밤을 만들 때 넣음)
 const PACK_OPEN_FLAG: String = "opening:pack_open"
 
 
@@ -1641,7 +1642,10 @@ func footprint_sites() -> Array[String]:
 	return list
 
 
-## 2일 밤 길목 (서 3칸)의 늑대 (전 이야기에서 하겐을 이미 구한 저장만) · 그 서장 단계
+## 2일 밤 하겐이 몰려 있는 자리 (북쪽 산길 3칸): 동료마다 다른 땅에서 만나게 서 3칸에서 옮김. 산길 2칸에서 서쪽 숲 2칸으로 오솔길이 이어져 그 밤에 송곳니까지 감
+const HAGEN_SITE: String = "n_t3"
+const NORTH_TRUNK: int = 3
+## 길목 (서 3칸)의 늑대 (전 이야기에서 하겐을 이미 구한 저장만) · 그 서장 단계
 const PACK_SITE: String = "w_t3"
 const PACK_FOES: String = "wolf|wolf|wolf|wolf"
 const PACK_STEP: String = "p_pack"
@@ -1660,7 +1664,12 @@ func tutorial_entry_done(entry: Dictionary) -> bool:
 	return entry.has("ostep") and tutorial_clue_count() > 0
 
 
-## 서장 동안 갈 수 있고 보이는 자리 (C-146): 성 + 서쪽 줄기 1~5칸. 서장이 아니면 다 됨
+## 서장에서 북쪽 산길이 열렸나: 1일 밤을 마친 뒤의 밤부터. 하겐을 이미 구한 옛 저장은 서쪽 길목에서 싸우니 안 열림
+func north_open() -> bool:
+	return west_only and (flags.has(READY_FLAG) or flags.has(PACK_OPEN_FLAG)) and (bram_id == "" or flags.has(Flags.OPENING + PACK_STEP))
+
+
+## 서장 동안 갈 수 있고 보이는 자리 (C-146): 성 + 서쪽 줄기 1~5칸 + 2일 밤부터 북쪽 산길 1~3칸. 서장이 아니면 다 됨
 func prologue_site(site_id: String) -> bool:
 	if not west_only:
 		return true
@@ -1668,7 +1677,10 @@ func prologue_site(site_id: String) -> bool:
 	if String(s.get("kind", "")) == "castle" or (SIDE_PATH.has(site_id) and side_open()):
 		return true
 	var k: int = int(s.get("trunk_k", 0))
-	return String(s.get("realm", "")) == "west" and String(s.get("kind", "")) == "trunk" and k >= 1 and k <= PROLOGUE_TRUNK
+	if String(s.get("kind", "")) != "trunk" or k < 1:
+		return false
+	var realm: String = String(s.get("realm", ""))
+	return (realm == "west" and k <= PROLOGUE_TRUNK) or (realm == "north" and k <= NORTH_TRUNK and north_open())
 
 
 ## 서장 줄기 칸이 아직 잠겼나 (C-146): 앞 줄기 칸의 고정 핀을 끝내야 열림. 성 쪽 (뒤로)은 늘 열림
@@ -1678,7 +1690,7 @@ func prologue_locked(site_id: String) -> bool:
 	var k: int = int(map.site(site_id).get("trunk_k", 0))
 	for entry: Dictionary in pins_maker.first_night_entries():
 		var at: String = String(entry.site)
-		if site_kind(at) == "trunk" and int(map.site(at).get("trunk_k", 0)) == k - 1 and not tutorial_entry_done(entry):
+		if site_kind(at) == "trunk" and site_realm(at) == "west" and int(map.site(at).get("trunk_k", 0)) == k - 1 and not tutorial_entry_done(entry):
 			return true
 	return false
 
@@ -1946,8 +1958,8 @@ func first_way_text(to: String) -> String:
 func _auto_block(id: String) -> String:
 	if not site_open(id):
 		return "없는 자리"
-	if west_only and String(map.site(id).get("kind", "")) != "castle" and site_realm(id) != "west":
-		return WEST_ONLY_LINE
+	if west_only and site_realm(id) != "west" and not prologue_site(id):
+		return WEST_NORTH_LINE if north_open() else WEST_ONLY_LINE
 	if not prologue_site(id):
 		return PROLOGUE_SIDE_LINE
 	if prologue_locked(id):
@@ -2662,9 +2674,23 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		if not night.visited.has(night.site):
 			night.visited.append(night.site)
 	_load_tally(d, night)
+	_move_hagen(night)
 	for pin in lost_quests:
 		night.move_quest_pin(pin)
 	return night
+
+
+## 하겐이 서 3칸에 있던 때의 밤 중단 저장: 아직 안 싸웠으면 북쪽 산길로 옮김
+static func _move_hagen(night: NightMapLogic) -> void:
+	var pin: Dictionary = night.pins.get(PACK_SITE, {})
+	if String(pin.get("oath_rescue", "")) != "h_bram" or bool(pin.get("done", false)) or night.site == PACK_SITE:
+		return
+	night.pins.erase(PACK_SITE)
+	pin.site = HAGEN_SITE
+	night.pins[HAGEN_SITE] = pin
+	night.recruit_points.erase(PACK_SITE)
+	night.recruit_points[HAGEN_SITE] = "oath:h_bram"
+	night.flags[Flags.SHOWN + HAGEN_SITE] = true
 
 
 ## 영지 사건 · 포탈 · 서브 퀘스트

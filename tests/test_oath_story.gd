@@ -364,7 +364,7 @@ func _late_first_night() -> void:
 
 
 
-## 2일 밤 (C-267 · C-320): 길목에서 하겐 구출 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환
+## 2일 밤 (C-267 · C-320): 북쪽 산길에서 하겐 구출 → 숨 고르기 → 잿빛 송곳니 (HP 절반에서 첫 본모습) → 귀환
 func _second_run(named: String) -> RunState:
 	var run: RunState = _new_run()
 	_join(run, named)
@@ -387,19 +387,23 @@ func _second_night() -> void:
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	night.recruited.connect(run.rescue_log.on_rescued)
-	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack", "출발 → 길목 (%s)" % run.opening.current(true).id)
-	_check(night.pin_at("w_t1").is_empty() and night.pin_at("w_t2").is_empty() and String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram", "끝낸 자리는 비고 서 3칸에 하겐 (%s)" % night.pin_at("w_t3").get("title", ""))
-	_check(night.prologue_locked("w_t4"), "길목을 이겨야 서 4칸으로")
-	night.move_to("w_t1")
-	night.move_to("w_t2")
-	_go(night, "w_t3")
-	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 하겐 구출 전투")
+	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack", "출발 → 북쪽 산길 (%s)" % run.opening.current(true).id)
+	_check(night.pin_at("w_t1").is_empty() and night.pin_at("w_t2").is_empty() and night.pin_at("w_t3").is_empty() and String(night.pin_at("n_t3").get("oath_rescue", "")) == "h_bram", "끝낸 자리는 비고 북 3칸에 하겐 (%s)" % night.pin_at("n_t3").get("title", ""))
+	_check(night.move_block_reason("n_t1") == "" and night.move_block_reason("e_t1") == NightMapLogic.WEST_NORTH_LINE and not night.prologue_site("n_t4"), "2일 밤: 북쪽 산길은 3칸까지, 동쪽은 아직")
+	_check(night.move_block_reason("w_t5").contains("하겐"), "송곳니 굴은 하겐과 함께 (%s)" % night.move_block_reason("w_t5"))
+	night.move_to("n_t1")
+	night.move_to("n_t2")
+	_go(night, "n_t3")
+	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "산길: 하겐 구출 전투")
 	for policy: Array in [["낚아채기만", DarkTypes.Policy.SNATCH_ONLY], ["조심스러운 손", DarkTypes.Policy.CAREFUL]]:
 		var r: Array = _many(run, asks[-1], policy[1])
-		_check(r[0] == 20, "길목 %s: %d / 20판 · 한 판 %.1f초" % [policy[0], r[0], r[1]])
+		_check(r[0] == 20, "산길 %s: %d / 20판 · 한 판 %.1f초" % [policy[0], r[0], r[1]])
 	_win(night, run)
 	_check(_known(run) == ["dh_bless", "dh_stroke"] and run.opening.bram == "joined" and run.opening.bram_id() != "" and night.party_ids.size() == 3 and not run.gear_rack.exclusives.has("h_bram"), "하겐 합류 · 한 획 · 셋이 함께 · 그의 재료는 송곳니에게서 %s" % [night.party_ids])
-	_check(run.opening.is_done("p_pack") and not night.prologue_locked("w_t4"), "이기면 서 4칸이 열림 (%s)" % run.opening.current(true).id)
+	_check(run.opening.is_done("p_pack") and not night.prologue_locked("w_t4"), "이기면 다음은 송곳니 (%s)" % run.opening.current(true).id)
+	for at: String in ["n_t2", "w_t2", "w_t3"]:  # 산길에서 오솔길로 서쪽 숲에
+		night.move_to(at)
+	_check(night.site == "w_t3", "북 2칸 → 서 2칸 오솔길로 그 밤에 서쪽으로 (%s, %d분)" % [night.site, night.minutes])
 	night.move_to("w_t4")
 	_check(night.breath_ready(), "서 4칸 숨 고르기")
 	night.site_work.act("breath")
@@ -480,23 +484,25 @@ func _unready_second_night() -> void:
 		run.field_flags[flag] = true
 	var t: TerritoryLogic = run.territory
 	t.day = 2
-	_check(String(run.day_map().pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and not run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG), "낮 지도에도 길목의 하겐 (런은 안 바뀜)")
+	_check(String(run.day_map().pin_at("n_t3").get("oath_rescue", "")) == "h_bram" and not run.field_flags.has(NightMapLogic.PACK_OPEN_FLAG), "낮 지도에도 북쪽 산길의 하겐 (런은 안 바뀜)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	night.recruited.connect(run.rescue_log.on_rescued)
-	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack" and run.opening.line(true).contains("덫을 놓는 사냥꾼"), "창고 없이도 출발 → 길목 (%s)" % run.opening.line(true))
-	_check(String(night.pin_at("w_t3").get("oath_rescue", "")) == "h_bram" and run.quests.main_site(night.flags) == "w_t3", "창고 없이 맞은 2일 밤에도 서 3칸에 하겐 · 목표 자리도 거기 (%s)" % night.pin_at("w_t3").get("title", ""))
+	_check(run.opening.is_done("p_depart2") and String(run.opening.current(true).id) == "p_pack" and run.opening.line(true).contains("덫을 놓는 사냥꾼"), "창고 없이도 출발 → 북쪽 산길 (%s)" % run.opening.line(true))
+	_check(String(night.pin_at("n_t3").get("oath_rescue", "")) == "h_bram" and run.quests.main_site(night.flags) == "n_t3", "창고 없이 맞은 2일 밤에도 북 3칸에 하겐 · 목표 자리도 거기 (%s)" % night.pin_at("n_t3").get("title", ""))
 	_check(night.fang_too_early() and night.move_block_reason("w_t5") != "", "송곳니 굴은 잠김")
-	night.move_to("w_t1")
-	night.move_to("w_t2")
-	_go(night, "w_t3")
-	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "길목: 하겐 구출 전투")
+	night.move_to("n_t1")
+	night.move_to("n_t2")
+	_go(night, "n_t3")
+	_check(not asks.is_empty() and run.night_encounter(asks[-1]).dark_kind == "rescue", "산길: 하겐 구출 전투")
 	if asks.is_empty():
 		return
 	var r: Array = _many(run, asks[-1], DarkTypes.Policy.CAREFUL)
-	_check(r[0] == 20, "길목 조심스러운 손: %d / 20판" % r[0])
+	_check(r[0] == 20, "산길 조심스러운 손: %d / 20판" % r[0])
 	_win(night, run)
 	_check(run.opening.is_done("p_pack") and run.opening.bram_id() != "" and night.party_ids.size() == 3, "하겐 합류 · 셋이 함께 %s" % [night.party_ids])
+	for at: String in ["n_t2", "w_t2", "w_t3"]:
+		night.move_to(at)
 	_check(run.opening.current(true).is_empty() and run.opening.line(true).contains("식당과 창고를") and run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE, "그 뒤 ★ 줄: 남은 건물 · 자리는 성 (%s)" % run.opening.line(true))
 	night.move_to("w_t4")
 	_check(not night.breath_ready() and night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "숨 고르기 · 굴은 아직 (「%s」)" % night.move_block_reason("w_t5"))
@@ -518,7 +524,7 @@ func _unready_second_night() -> void:
 	run.opening.tick()
 	_check(run.opening.is_done("p_storage") and run.field_flags.has(NightMapLogic.READY_FLAG) and String(run.opening.current(true).id) in ["p_depart2", "p_pack", "p_fang"], "창고를 놓으면 굴이 열리고 다음 밤은 숨 고르기부터 (%s)" % run.opening.current(true).get("id", ""))
 	var night3: NightMapLogic = _night_of(run, [])
-	_check(not night3.fang_too_early() and night3.pin_at("w_t3").is_empty() and night3.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE, "다음 밤: 길목은 비고 굴이 열림")
+	_check(not night3.fang_too_early() and night3.pin_at("n_t3").is_empty() and night3.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE, "다음 밤: 산길은 비고 굴이 열림")
 
 
 ## 서장 고정 핀을 다 이겼을 때 영주 레벨 (C-323): 1일 밤 끝 1레벨 · 길목 뒤 2레벨 · 송곳니 뒤에도 2레벨
@@ -546,11 +552,13 @@ func _prologue_levels() -> void:
 	run.finish_return()  # 2일 밤
 	night = _night_of(run, asks)
 	night.recruited.connect(run.rescue_log.on_rescued)
-	night.move_to("w_t1")
-	night.move_to("w_t2")
-	_go(night, "w_t3")
+	night.move_to("n_t1")
+	night.move_to("n_t2")
+	_go(night, "n_t3")
 	_earn(run, night, asks)
-	_check(int(run.levels.lord) == 2, "길목의 늑대 넷 뒤: 2레벨 (경험치 %d)" % int(run.exp.lord))
+	for at: String in ["n_t2", "w_t2", "w_t3"]:
+		night.move_to(at)
+	_check(int(run.levels.lord) == 2, "산길의 늑대 넷 뒤: 2레벨 (경험치 %d)" % int(run.exp.lord))
 	night.move_to("w_t4")
 	_go(night, "w_t5")
 	_earn(run, night, asks)

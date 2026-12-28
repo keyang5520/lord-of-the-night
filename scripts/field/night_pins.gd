@@ -779,8 +779,8 @@ func _place_clues(events: Array[NightEventData]) -> void:
 				night.pins[at] = pin
 
 
-## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 길목 (서 3칸)이 하겐 구출 (낮 준비가 덜 됐어도).
-## 하겐을 이미 구한 전 저장 (C-228 ~ C-309)은 길목에 늑대 넷
+## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 북쪽 산길 (북 3칸)이 하겐 구출 (낮 준비가 덜 됐어도).
+## 하겐을 이미 구한 전 저장 (C-228 ~ C-309)은 길목 (서 3칸)에 늑대 넷
 func first_night_entries() -> Array:
 	var night: NightMapLogic = _n()
 	var list: Array = night.map.tutorial.get(1, [])
