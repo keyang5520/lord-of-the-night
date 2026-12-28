@@ -46,7 +46,7 @@ static func build(scene: Node, id: String) -> void:
 	sub.text = "%s · Lv %d · 🩸" % [String(t.rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))]
 	sub.tooltip_text = RunState.OATH_TIP
 	sub.mouse_filter = Control.MOUSE_FILTER_STOP
-	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	box.add_child(sub)
 	var now := Label.new()
@@ -56,7 +56,7 @@ static func build(scene: Node, id: String) -> void:
 		now.add_theme_color_override("font_color", CozyTheme.BAD)
 	else:
 		now.text = "지금: " + String(scene._hunter_doing_text(id))
-	now.add_theme_font_size_override("font_size", 12)
+	now.add_theme_font_size_override("font_size", 13)
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(now)
 	side.add_child(head)
@@ -97,7 +97,7 @@ static func build(scene: Node, id: String) -> void:
 		actions.add_child(status)
 	side.add_child(actions)
 	if why != "":
-		_line(side, why, 12, CozyTheme.INK2, "HunterPartyWhy")
+		_line(side, why, 13, CozyTheme.INK2, "HunterPartyWhy")
 	# 탭 3 (마지막에 본 탭을 기억, 영지민 탭과 따로)
 	scene.side_tabs("HunterTab_", TAB_NAMES, scene._hunter_tab, func(key: String) -> void:
 		scene._hunter_tab = key
@@ -121,7 +121,7 @@ static func _work_tab(scene: Node, side: Control, run: RunState, id: String, h: 
 		var key := Label.new()
 		key.text = String(pick[0])
 		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 12)
+		key.add_theme_font_size_override("font_size", 13)
 		key.add_theme_color_override("font_color", CozyTheme.INK2)
 		row.add_child(key)
 		row.add_child(pick[1])
@@ -133,7 +133,7 @@ static func _work_tab(scene: Node, side: Control, run: RunState, id: String, h: 
 	traits.add_theme_constant_override("h_separation", 4)
 	var head := Label.new()
 	head.text = "특성:"
-	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", CozyTheme.INK2)
 	traits.add_child(head)
 	for tid: String in h.get("traits", []):
@@ -145,7 +145,7 @@ static func _work_tab(scene: Node, side: Control, run: RunState, id: String, h: 
 	if Array(h.get("traits", [])).is_empty():
 		var none := Label.new()
 		none.text = "없음"
-		none.add_theme_font_size_override("font_size", 12)
+		none.add_theme_font_size_override("font_size", 13)
 		traits.add_child(none)
 	side.add_child(traits)
 
@@ -163,7 +163,7 @@ static func _skill_tab(side: Control, id: String, info: Dictionary) -> void:
 		elif line.begins_with("재주: ") and unit != null:
 			help = String(DarkHud.TALENT_HELP.get(unit.talent, ""))
 		if help != "":
-			_line(side, help, 12, CozyTheme.INK2, "")
+			_line(side, help, 13, CozyTheme.INK2, "")
 
 
 ## 「사연」: 함께 이긴 전투 · 지금 사연 한 줄
@@ -179,10 +179,10 @@ static func _story_tab(side: Control, run: RunState, id: String, h: Dictionary) 
 		for entry: Dictionary in run.stories.journal():
 			if mine.has(String(entry.id)):
 				_line(side, String(entry.title), 13, CozyTheme.WARN, "")
-				_line(side, String(entry.line), 12, CozyTheme.INK2, "")
+				_line(side, String(entry.line), 13, CozyTheme.INK2, "")
 				told = true
 	if not told:
-		_line(side, "아직 들려준 이야기가 없어요.", 12, CozyTheme.INK2, "HunterNoStory")
+		_line(side, "아직 들려준 이야기가 없어요.", 13, CozyTheme.INK2, "HunterNoStory")
 
 
 static func _line(side: Control, text: String, font_size: int, color: Color, node_name: String) -> Label:

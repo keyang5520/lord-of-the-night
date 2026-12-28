@@ -159,7 +159,7 @@ func _run() -> void:
 			break
 	_check(seers > 0 and not logic.witnesses_for(lit_foe).has(lit_foe), "볼 사람은 그대로 셈 (%d명)" % seers)
 	stage.set("_pointed", lit_foe)
-	_check(lit_foe.hp == lit_foe.data.max_hp and not bool(stage.call("_hp_shown", lit_foe)), "안 다친 적에 올려도 HP 바가 안 나타남")
+	_check(lit_foe.hp == lit_foe.data.max_hp and bool(stage.call("_hp_shown", lit_foe)), "안 다친 적도 가리키면 HP 바")
 	_check(bool(stage.call("_name_shown", lit_foe)), "올린 적의 발밑 이름은 그대로")
 	lit_foe.hp -= 1
 	_check(bool(stage.call("_hp_shown", lit_foe)), "다친 적은 HP 바가 보임")

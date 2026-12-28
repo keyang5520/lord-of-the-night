@@ -5,7 +5,7 @@ class_name DialogBox
 
 const BAR_H: float = 56.0
 const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람", "otto": "감찰관 오토", "luka": "서기 루카", "baron": "케일 남작",
-	"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈"}
+	"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈", "hanna": "한나", "liese": "리제", "jonas": "요나스"}
 ## 대화창 (도트 초상, 달밤의 성채 색): 아래 넓은 상자 · 초상이 상자 위로 섬 · 이름표는 초상 아래
 const BOX_H: float = 132.0
 const BOX_MARGIN: float = 56.0  # 상자 왼 · 오른 여백
@@ -27,13 +27,13 @@ static func draw_bars(canvas: CanvasItem, view: Vector2, cover: float = 1.0) -> 
 
 
 ## 위 자막 (가운데)
-static func draw_caption(canvas: CanvasItem, view: Vector2, text: String) -> void:
+static func draw_caption(canvas: CanvasItem, view: Vector2, text: String, y: float = BAR_H + 34.0) -> void:
 	if text == "":
 		return
 	var font: Font = ThemeDB.fallback_font
 	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-	canvas.draw_string_outline(font, Vector2((view.x - w) / 2.0, BAR_H + 34.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0, 0, 0, 0.8))
-	canvas.draw_string(font, Vector2((view.x - w) / 2.0, BAR_H + 34.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.9, 1.0))
+	canvas.draw_string_outline(font, Vector2((view.x - w) / 2.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 6, Color(0, 0, 0, 0.8))
+	canvas.draw_string(font, Vector2((view.x - w) / 2.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(0.85, 0.9, 1.0))
 
 
 ## 대사 한 줄: who ("" = 해설, 이름표 · 초상 없음) · face (Portraits 표정 id) · 보일 글자 수.
@@ -56,6 +56,23 @@ static func draw_say(canvas: CanvasItem, view: Vector2, who: String, face: Strin
 		color = CozyTheme.INK if who != "" else CozyTheme.INK2
 	canvas.draw_multiline_string(font, text_rect.position + Vector2(0, 40), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, text_rect.size.x, 18, -1, color)
 	return text_rect
+
+
+## 아래 넓은 상자의 자리
+static func box_rect(view: Vector2) -> Rect2:
+	return Rect2(Vector2(BOX_MARGIN, view.y - BOX_BOTTOM - BOX_H), Vector2(view.x - BOX_MARGIN * 2.0, BOX_H))
+
+
+## 초상 없이 상자 폭을 다 쓰는 대사 (식탁: 두 얼굴은 상자 위에 따로 섬). 이름은 상자 안 위, 글은 그 아래. 상자를 돌려줌
+static func draw_wide_say(canvas: CanvasItem, view: Vector2, who: String, text: String, shown: float) -> Rect2:
+	var box: Rect2 = box_rect(view)
+	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.96))
+	canvas.draw_rect(box, MoonTheme.SILVER, false, 2.0)
+	canvas.draw_rect(box.grow(-5.0), MoonTheme.LINE, false, 1.0)
+	if who != "":
+		canvas.draw_string(GameTheme.pixel(20), box.position + Vector2(28, 32), String(NAMES.get(who, who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameTheme.GOLD)
+	canvas.draw_multiline_string(ThemeDB.fallback_font, box.position + Vector2(28, 62 if who != "" else 44), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 56.0, 18, -1, MoonTheme.INK if who != "" else MoonTheme.INK2)
+	return box
 
 
 ## 대사 상자 (자두색 바탕 · 달빛 은색 테두리 · 안쪽 가는 줄). 낮 영지의 땅 위에서는 밝은 종이 (C-217)

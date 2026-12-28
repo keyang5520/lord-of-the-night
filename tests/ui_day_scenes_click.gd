@@ -89,6 +89,7 @@ func _run() -> void:
 	print("[동료의 낮] %s" % [d.mate])
 	t.work_until(170)
 	s._minute = TerritoryHud.DAY_START + t.minute
+	s._set_pref("todo_more", true)
 	s._refresh()
 	await _frames(4)
 	_check(await _press("MateTodo") and s._side_view.begins_with("hunter:"), "할 일 줄을 누르면 그 동료를 봄")

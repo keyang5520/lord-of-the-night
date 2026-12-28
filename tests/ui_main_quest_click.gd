@@ -81,7 +81,7 @@ func _run() -> void:
 	await _wait(0.4)
 	var card: Node = _find("JournalMain_3")
 	_check(card != null and _all_text(card).contains("남작의 등불을 어떻게 이기나") and _all_text(card).contains("아직 ??? 1개"), "2장 카드: 질문 · ???")
-	_check(_all_text(_find("JournalMain_2")).contains("저 등불을, 어디서 봤지"), "끝낸 1장: 답")
+	_check(_all_text(_find("JournalMain_2")).contains("우리 집 성문에 걸려 있던 등불"), "끝낸 1장: 답")
 	_check(_find("JournalLamp") != null, "등불의 단서")
 	await _snap("2_journal")
 	day._journal.queue_free()

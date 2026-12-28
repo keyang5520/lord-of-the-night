@@ -1191,6 +1191,11 @@ func foe_mult(pin: Dictionary) -> Array:
 	return mult if soft == 1.0 or mult.size() < 2 else [float(mult[0]) * soft, mult[1]]
 
 
+## 세바스가 낮에 손을 써 둔 싸움 자리면 그 한 줄 (핀의 종 표시 · 설명 · 전투 앞 한마디가 같이 씀)
+func errand_note(site_id: String) -> String:
+	return SebasErrand.site_note(flags, site_id) if oath_story and is_battle_pin(pin_at(site_id)) else ""
+
+
 func _site_mult(pin: Dictionary) -> Array:
 	var r: DarkRules = DarkBattleLogic.load_rules()
 	var at: String = _pin_site(pin)
@@ -1367,6 +1372,8 @@ func pin_tooltip(site_id: String) -> String:
 			lines.append("열림 — 아무 밤에나 도전 (도착하면 바로 전투)")
 		elif is_battle_pin(pin):
 			lines.append("싸우지 않고 이길 수 있는 약한 무리" if can_instant(pin) else "도착하면 바로 전투")
+		if errand_note(site_id) != "":
+			lines.append(errand_note(site_id))
 		var hint: String = _reward_hint(pin)
 		if hint != "":
 			lines.append("보상: " + hint)
@@ -4109,8 +4116,7 @@ func pin_title() -> String:
 			head += "\n싸우면 북 영지 분노 %d → %d (60을 넘으면 보복)" % [dwarf_rage + rage_gain, dwarf_rage + rage_gain + rage_of(pin)]
 		if has_map_skill(LIRA):
 			head += "\n적: " + _group_text(pin_enemies(pin))
-			if DarkBattleLogic.switched(dark_kind(pin)):  # 새 전투 (C-203 8-1): 그 자리의 빛 종류도
-				head += "\n빛: " + pin_light_text(pin)
+			head += "\n빛: " + pin_light_text(pin)  # 새 전투 (C-203 8-1): 그 자리의 빛 종류도
 		if int(pin.index) > 0 and pin.kind == "bandit":
 			head += "\n야영지 안쪽에 금고가 보인다. 도적이 더 남아 있다."
 		return head
@@ -4358,7 +4364,7 @@ func act(option: String) -> String:
 				pin.battles[0] = "|".join(wall)
 			message.emit("거점 마을 사람들이 성벽 문지기 하나를 빼돌렸다. (성벽 적 −1)")
 		var calm: Array[String] = _calm_realms(realm)
-		if calm.size() >= 2:
+		if calm.size() >= 2 and not rage.is_empty():  # 이웃 분노가 꺼진 새 이야기 (rage_on)에서는 이 원군도 없음
 			pin.reserves = [String(REALM_GUARD.get(calm[0], "road_patrol"))]
 			message.emit("%s에서 원군 한 명이 왔다." % String(NightMapData.REALMS[calm[0]].short))
 		if flags.has("prep10:wolf"):  # 서쪽 늑대와 거래함 (C-260): 마지막 판에
@@ -4506,7 +4512,7 @@ func _choose(pin: Dictionary, i: int) -> String:
 		if pin.kind == "traveler" and staged(fx.blood) > 0:
 			drank_traveler = true
 			if not fx.has("lord_hp_pct") and not fx.has("jonas"):  # 다음 날 낮에 사람들이 말함 (LieThread)
-				LieThread.mark_night(flags, "drank", day)
+				NightMemo.add(flags, day, NightMemo.DRANK)
 	if fx.has("jonas"):
 		flags["jonas"] = String(fx.jonas)
 		flags["jonas_day"] = day
@@ -4730,33 +4736,32 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
 	var kind_switch: String = dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-203 10-3)
-	if DarkBattleLogic.switched(kind_switch):
-		_battle.dark_kind = kind_switch
-		_battle.realm = site_realm(site)
-		_battle.pin_kind = String(pin.kind)
-		_battle.stage_seed = hash("stage|%s" % site)
-		_battle.night_hour = night_hour()
-		_battle.left_dark = next_to_held(site) or smoke_ready
-		if smoke_ready:  # 숯 연기 한 단지 (C-322): 이 전투 한 번
-			smoke_ready = false
-			message.emit("단지 뚜껑을 열었다. 검은 연기가 왼쪽부터 땅을 덮는다.")
-		if pin.has("dark_stage"):  # 사연 전투: 정해진 무대
-			_battle.dark_stage = String(pin.dark_stage)
-		elif kind_switch == "prologue":  # 서장 전투 4 (C-203 6-1): 자리마다 정해진 무대 · 새 전투용 적 배율
-			var pro: DarkRules = DarkBattleLogic.load_rules()
-			_battle.dark_stage = String(pro.prologue_stages.get(site, ""))
-			_battle.dark_mult = foe_mult(pin) if pro.prologue_mult.has(site) else []
-		elif kind_switch == "finale":  # 핵심부 결전 (5-3): 연속 3판의 무대 (판마다 어둠이 좁아짐)
-			var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
-			if not fin.is_empty():
-				_battle.dark_stage = fin[clampi(index, 0, fin.size() - 1)]
-			if oath_story:
-				_battle.dark_stage = BaronPlan.rules().finale_stages[clampi(index, 0, 2)]
-				if index >= 2 and pin.has("wolf_ally"):
-					_battle.reserves = [String(pin.wolf_ally)]
-			_battle.dark_mult = foe_mult(pin)
-		else:  # 경계 강적 (5칸) · 문지기 (17칸) · 초반 자리 (C-266): 해골과 같은 배율
-			_battle.dark_mult = foe_mult(pin)
+	_battle.dark_kind = kind_switch
+	_battle.realm = site_realm(site)
+	_battle.pin_kind = String(pin.kind)
+	_battle.stage_seed = hash("stage|%s" % site)
+	_battle.night_hour = night_hour()
+	_battle.left_dark = next_to_held(site) or smoke_ready
+	if smoke_ready:  # 숯 연기 한 단지 (C-322): 이 전투 한 번
+		smoke_ready = false
+		message.emit("단지 뚜껑을 열었다. 검은 연기가 왼쪽부터 땅을 덮는다.")
+	if pin.has("dark_stage"):  # 사연 전투: 정해진 무대
+		_battle.dark_stage = String(pin.dark_stage)
+	elif kind_switch == "prologue":  # 서장 전투 4 (C-203 6-1): 자리마다 정해진 무대 · 새 전투용 적 배율
+		var pro: DarkRules = DarkBattleLogic.load_rules()
+		_battle.dark_stage = String(pro.prologue_stages.get(site, ""))
+		_battle.dark_mult = foe_mult(pin) if pro.prologue_mult.has(site) else []
+	elif kind_switch == "finale":  # 핵심부 결전 (5-3): 연속 3판의 무대 (판마다 어둠이 좁아짐)
+		var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
+		if not fin.is_empty():
+			_battle.dark_stage = fin[clampi(index, 0, fin.size() - 1)]
+		if oath_story:
+			_battle.dark_stage = BaronPlan.rules().finale_stages[clampi(index, 0, 2)]
+			if index >= 2 and pin.has("wolf_ally"):
+				_battle.reserves = [String(pin.wolf_ally)]
+		_battle.dark_mult = foe_mult(pin)
+	else:  # 경계 강적 (5칸) · 문지기 (17칸) · 초반 자리 (C-266): 해골과 같은 배율
+		_battle.dark_mult = foe_mult(pin)
 	var lock: String = auto_lock_text(pin, int(_battle.lesson))  # 익숙해진 땅 (C-163): 아니면 [자동] 잠김
 	_battle.auto_ok = lock == ""
 	_battle.auto_lock_text = lock
@@ -4773,6 +4778,8 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		message.emit("남작의 끄나풀이 섞여 있다!" if not sus_added.has("bounty") else "현상금 사냥꾼이 섞여 있다! 은 단검이 번뜩인다.")
 	if String(_battle.guest) == "" and not pin.has("oath_rescue"):  # 늑대 거래 지원 (C-161): 서 영지 전투 한 번
 		_battle.guest = sus.take_ally(site_realm(site))
+	if index == 0 and errand_note(site) != "":
+		message.emit(errand_note(site))
 	var intro: String = String(pin.get("intro", "")) if index == 0 else ""
 	if intro != "" and not flags.has("seen:" + intro):  # 전투 앞 연출 (C-167): 런에 한 번
 		flags["seen:" + intro] = true
@@ -5052,7 +5059,6 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 	if dark_logic != null:  # 새 전투 (C-203 2-6 · 5-1): 달아난 목격자 (한 전투 최대 +15) · 놓친 끄나풀
 		if dark_logic.get_suspicion() > 0:
 			suspicion += dark_logic.get_suspicion()
-			LieThread.mark_night(flags, "witness", day)  # 다음 날 낮에 사람들이 말함
 			message.emit("본 사람이 살아서 달아났다. (내일 의심 +%d)" % dark_logic.get_suspicion())
 		if dark_logic.spies_escaped() > 0 and site_realm(site) != "":
 			_add_rage(dark_logic.dark.spy_rage * dark_logic.spies_escaped(), "끄나풀을 놓침", site_realm(site))

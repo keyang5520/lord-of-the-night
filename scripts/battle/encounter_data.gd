@@ -56,7 +56,6 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var rules: BattleRules
 ## 피의 기억 (C-126): 들고 나가는 기억 카드 스킬 id ("" = 없음) · 보스 기억을 얻어도 되나 (밤마다 한 번)
 @export var memory_skill: String = ""
-@export var memory_boss_ok: bool = true
 ## 갈증 게이지 (C-128): 이 밤 지금까지 찬 양 (런이 넣고, 전투가 끝나면 런이 받아 감)
 @export var thirst: float = 0.0
 ## 전투 앞 연출 (C-167): data/battle/intros/<id>.tres. "" = 없음. 밤 지도가 런에 한 번만 실어 보냄

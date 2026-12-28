@@ -9,6 +9,7 @@ var _o: Vector2i = Vector2i.ZERO
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	# 마우스를 가만히 두면 툴팁 창이 떠서 다음 클릭을 가로챌 수 있음 → 테스트에선 툴팁 끔
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	# 멈추면(버튼을 못 찾는 등) 기다리지 말고 실패로 끝냄
@@ -105,7 +106,6 @@ func _rect(c: Control) -> Rect2:
 
 
 func _run() -> void:
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일은 옛 규칙의 영지 화면 (옛 영주 카드 · ★4 · 5 모험가 · 내보내기 창)을 봄. 새 규칙은 test_dark_lord_skills · test_dark_companions (C-203 단계 3)
 	NightMapLogic.abilities_override = true
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
@@ -1038,9 +1038,9 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(menu.lord_button.is_visible_in_tree() and lord_r.position.x <= 20.0 and lord_r.position.y <= 20.0 and lord_r.size.x >= 72.0,
 		"왼쪽 위 구석에 큰 영주 동그라미 (%s)" % lord_r)
 	var face_img: Image = (menu.lord_button.icon as Texture2D).get_image()
-	var corners_clear: bool = [Vector2i(0, 0), Vector2i(21, 0), Vector2i(0, 21), Vector2i(21, 21)].all(func(c: Vector2i) -> bool: return face_img.get_pixelv(c).a == 0.0)
-	var face_top: int = face_img.get_used_rect().position.y
-	_check(face_img.get_size() == Vector2i(22, 22) and corners_clear and face_top == 2, "영주 얼굴: 22×22 · 네 모서리 투명 (둥글게) · 맨 윗줄 2번째 칸 = 머리가 가운데 (C-237, 윗줄 %d)" % face_top)
+	var corners_clear: bool = [Vector2i(0, 0), Vector2i(37, 0), Vector2i(0, 37), Vector2i(37, 37)].all(func(c: Vector2i) -> bool: return face_img.get_pixelv(c).a == 0.0)
+	_check(face_img.get_size() == Vector2i(38, 38) and corners_clear, "영주 얼굴 「가면」: 38×38 · 네 모서리 투명 (둥글게)")
+	_check(menu.level_badge.mask_label.text.begins_with("미라벨 · "), "가면 단계 이름이 보임 (%s)" % menu.level_badge.mask_label.text)
 	var card_r: Rect2 = _rect(menu.card)
 	_check(card_r.position.x >= 0.0 and card_r.position.y >= 0.0 and card_r.encloses(lord_r) and card_r.encloses(_rect(menu.level_badge))
 		and not card_r.intersects(_rect(scene._hud.res_strip)) and not card_r.intersects(_rect(scene._tabs.dock_panel)), "영주 탭이 자원 바 · 아래 바와 안 겹침 (C-218, %s · 자원 바 %s)" % [card_r, _rect(scene._hud.res_strip)])

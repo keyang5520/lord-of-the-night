@@ -262,6 +262,64 @@ def sfx_gate_bell():
 
 
 # ---------- 음악 ----------
+def sfx_skills():
+    """영주 스킬마다 다른 소리 (J-1): 눈을 감아도 무엇을 썼는지 알게."""
+    # 박쥐 장막: 날개 떼가 파닥이며 낮아짐 + 불 꺼지는 바람
+    x = [0.0] * int(0.95 * SR)
+    for k in range(11):
+        mix_into(x, noise(0.07, 0.008, 0.05, 0.0, 0.01, 0.5, 0.30 - k * 0.018), k * 0.055)
+    mix_into(x, lowpass(noise(0.8, 0.05, 0.5, 0.0, 0.2, 0.9), 0.12), 0.12)
+    write_wav("sfx/skill_veil.wav", reverb(x, 0.2))
+    # 불씨 삼키기: 치익 + 꿀꺽
+    x = [0.0] * int(0.6 * SR)
+    mix_into(x, noise(0.24, 0.002, 0.2, 0.0, 0.02, 0.7, 0.9), 0.0)
+    mix_into(x, tone(260, 0.13, "sin", f1=90, a=0.01, d=0.05, s=0.5, r=0.05, vol=0.9), 0.24)
+    mix_into(x, tone(180, 0.11, "sin", f1=70, a=0.01, d=0.05, s=0.4, r=0.05, vol=0.8), 0.36)
+    write_wav("sfx/skill_snuff.wav", x)
+    # 속삭임: 숨소리 셋 + 높은 유리 떨림
+    x = [0.0] * int(1.1 * SR)
+    for k, at in enumerate((0.0, 0.2, 0.42)):
+        mix_into(x, noise(0.17, 0.04, 0.1, 0.0, 0.04, 0.45, 0.55 - k * 0.1), at)
+    mix_into(x, tone(880, 0.8, "sin", f1=660, a=0.15, d=0.2, s=0.5, r=0.3, vol=0.25, vib=0.02), 0.15)
+    mix_into(x, tone(1318, 0.6, "sin", f1=988, a=0.2, d=0.2, s=0.4, r=0.2, vol=0.15, vib=0.03), 0.3)
+    write_wav("sfx/skill_whisper.wav", reverb(x, 0.4))
+    # 올가미: 휘릭 + 팽팽한 줄 + 쿵
+    x = [0.0] * int(0.6 * SR)
+    mix_into(x, noise(0.12, 0.05, 0.05, 0.0, 0.01, 0.6, 0.6), 0.0)
+    mix_into(x, pluck(98, 0.4, 0.9, 0.8), 0.12)
+    mix_into(x, tone(90, 0.14, "sin", f1=45, a=0.002, d=0.1, s=0.0, r=0.02, vol=1.0), 0.24)
+    write_wav("sfx/skill_tether.wav", x)
+    # 피의 가호: 심장 두 번 + 낮은 화음
+    x = [0.0] * int(1.0 * SR)
+    for at in (0.0, 0.16):
+        mix_into(x, tone(74, 0.13, "sin", f1=48, a=0.004, d=0.1, s=0.0, r=0.02, vol=1.0), at)
+    for f in (220, 277, 330):
+        mix_into(x, tone(f, 0.7, "tri", a=0.08, d=0.2, s=0.5, r=0.3, vol=0.18), 0.22)
+    write_wav("sfx/skill_bless.wav", reverb(x, 0.3))
+    # 되받아침: 쇳소리
+    x = [0.0] * int(0.7 * SR)
+    for f, v in ((1850, 0.5), (2790, 0.35), (4110, 0.2)):
+        mix_into(x, bell(f, 0.55, v), 0.0)
+    mix_into(x, noise(0.04, 0.001, 0.03, 0.0, 0.005, 0.9, 1.0), 0.0)
+    write_wav("sfx/skill_parry.wav", x)
+    # 돌아보지 마: 숨이 거꾸로 빨려 들어가다 뚝
+    n = noise(0.45, 0.42, 0.01, 0.0, 0.01, 0.9, 0.35)
+    x = [0.0] * int(0.75 * SR)
+    mix_into(x, n, 0.0)
+    mix_into(x, tone(62, 0.28, "saw", f1=41, a=0.002, d=0.2, s=0.1, r=0.05, vol=0.7), 0.45)
+    write_wav("sfx/skill_dread.wav", lowpass(x, 0.5))
+    # 서약의 잔: 잔 울림 + 따르는 소리
+    x = [0.0] * int(1.0 * SR)
+    mix_into(x, bell(698, 0.9, 0.5), 0.0)
+    for k in range(6):
+        mix_into(x, tone(300 + 60 * k, 0.06, "sin", f1=380 + 70 * k, a=0.005, d=0.03, s=0.3, r=0.02, vol=0.4), 0.22 + k * 0.07)
+    write_wav("sfx/skill_oath.wav", reverb(x, 0.2))
+    # 노림이 시작됨: 활시위 · 이를 가는 긴장
+    x = [0.0] * int(0.6 * SR)
+    mix_into(x, tone(196, 0.5, "saw", f1=311, a=0.25, d=0.1, s=0.6, r=0.05, vol=0.35, vib=0.02), 0.0)
+    write_wav("sfx/menace.wav", lowpass(x, 0.25))
+
+
 def pad(freqs, dur, vol=0.12, kind="tri"):
     """천천히 부풀었다 사라지는 화음 (오르간 · 현 패드)."""
     n = int(dur * SR)
@@ -343,5 +401,6 @@ def music_night():
 if __name__ == "__main__":
     sfx_all()
     sfx_gate_bell()
+    sfx_skills()
     music_day()
     music_night()

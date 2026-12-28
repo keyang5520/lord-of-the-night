@@ -389,10 +389,53 @@ def baron(face=''):
     band = {(x, 17 + abs(x - 28) // 6) for x in range(11, 46)} | {(x, 18 + abs(x - 28) // 6) for x in range(11, 46)}; p.part(band, GOLD, right=0); p.part(box(26, 16, 29, 20), ('9fe0d8', '3f9c98', '1f5a60'), right=1)
     return p.im
 
+CLAY = ('cf9680', 'a86a5a', '6a3a40')
+WOOL = ('e07a5a', 'c0503c', '7c2c30')
+def hanna():
+    """요나스를 찾아온 아내 한나: 흙색 머릿수건 · 앞가르마 · 웃으려다 만 입 · 두 손에 털장갑 한 짝"""
+    p = Pic(); dx = 1; sk = SKIN
+    p.part(poly((9, 24), (46, 24), (49, 44), (43, 52), (12, 52), (6, 44)), CLAY, right=3)
+    neck(p, sk); coat(p, ('8794a6', '5a6478', '38405a'), -1)
+    head(p, sk, dx, 42); cheeks(p, sk, dx)
+    p.part(poly((13, 30), (14, 19), (28, 14), (42, 19), (43, 30), (39, 23), (28, 17), (17, 23)), BROWN, right=1, hi=box(18, 18, 24, 19))
+    eyes(p, 'open', dx, '6a4a3a', dark='3c2420'); brows(p, 'sad', dx, BROWN[2], 25); mouth(p, 'small', dx, 38)
+    p.px(box(18 + dx, 34, 21 + dx, 34) | box(34 + dx, 34, 37 + dx, 34), sk[1])
+    hood = poly((10, 34), (7, 22), (12, 10), (21, 4), (34, 4), (43, 10), (48, 22), (45, 34), (43, 24), (37, 16), (28, 13), (18, 16), (12, 24)); p.part(hood, CLAY, right=3, hi={(x, y) for x, y in hood if 9 <= y + abs(x - 24) // 5 <= 11 and 14 <= x <= 30})
+    p.part(poly((17, 43), (38, 43), (34, 49), (28, 52), (22, 49)), CLAY, right=2, hi=box(20, 44, 28, 44)); p.px([(27, 46), (28, 47), (29, 46)], CLAY[2])
+    p.part(poly((21, 50), (35, 50), (36, 59), (20, 59)), WOOL, right=2, hi={(x, y) for x, y in box(21, 51, 34, 58) if (x + y) % 4 == 0}); p.part(poly((36, 54), (39, 53), (40, 58), (36, 59)), WOOL, right=1)
+    fist(p, 15, 53, sk, 7, 6); fist(p, 38, 53, sk, 6, 6)
+    return p.im
+def liese():
+    """딸 리제 (일곱 살): 양 갈래 머리 · 붉은 끈 · 숯 글씨 판자를 안고 있음"""
+    p = Pic(); dx = 1; sk = SKIN; H = ('e8a86a', 'b0744c', '7a4634')
+    for s in (0, 1):
+        m = poly((8, 30), (3, 34), (1, 44), (6, 50), (11, 44), (12, 33)); p.part(mir(m) if s else m, H, hi={(5, y) for y in range(36, 44)})
+        t = box(8, 30, 12, 32); p.part(mir(t) if s else t, RED, right=1)
+    neck(p, sk); coat(p, ('ffda4b', 'e8a83e', '8b5c2b'), -4)
+    head(p, sk, dx, 43); cheeks(p, sk, dx, 1); eyes(p, 'open', dx, '4a6a9c', dark='2a3a60'); brows(p, 'up', dx, H[2], 26); mouth(p, 'small', dx, 39)
+    hr = poly((11, 32), (9, 22), (13, 13), (21, 8), (34, 8), (42, 13), (47, 22), (45, 32), (42, 25), (37, 24), (33, 19), (28, 24), (22, 24), (18, 20), (14, 26)); p.part(hr, H, hi={(x, y) for x, y in hr if 13 <= y - abs(x - 25) // 5 <= 15 and 15 <= x <= 32 and x % 6})
+    p.part(box(13, 49, 42, 59), ('d8b890', 'b89878', '7a5a48'), hi=box(13, 49, 42, 49)); p.px({(x, 54) for x in range(15, 41)}, '9a7a60')
+    p.art(17, 51, 'K..K.KKK.K.K.KK..KK\n.KK..K...K.K.K...K.\n.K...KK..KKK.KK..K.')
+    p.art(18, 56, 'KK.K.K.KK.KKK.K\nK..KKK.K..K.K.K')
+    fist(p, 9, 52, sk, 6, 5); fist(p, 41, 52, sk, 6, 5)
+    return p.im
+def jonas():
+    """모닥불 옆의 남자 요나스 (30대): 덥수룩한 갈색 머리와 수염 · 졸린 눈 · 목도리 · 짝이 다른 털장갑"""
+    p = Pic(); dx = 1; sk = ('f0bc92', 'b87a68', 'e08a78'); G = ('7a9a7c', '4a6a52', '2c4438'); H = ('a8704c', '7a4a32', '4a2a26')
+    neck(p, sk); coat(p, G, 2)
+    ears(p, sk); head(p, sk, dx, 43); cheeks(p, sk, dx, 1); eyes(p, 'half', dx); brows(p, 'up', dx, H[2], 26)
+    p.px([(28, 34), (28, 35), (29, 35)], sk[1])
+    p.part(poly((13, 32), (16, 37), (22, 36), (28, 38), (34, 36), (40, 37), (43, 32), (42, 41), (36, 48), (28, 50), (20, 48), (14, 41)), H, hi=box(17, 40, 24, 40)); mouth(p, 'smile', dx, 41)
+    hr = poly((11, 30), (8, 20), (11, 11), (17, 9), (22, 5), (29, 6), (35, 3), (38, 8), (45, 11), (48, 21), (45, 30), (42, 22), (38, 24), (34, 18), (29, 23), (23, 18), (19, 24), (14, 22)); p.part(hr, H, hi={(x, y) for x, y in hr if 11 <= y - abs(x - 25) // 5 <= 13 and 15 <= x <= 32 and x % 6})
+    p.part(poly((14, 47), (41, 47), (43, 53), (13, 53)), WOOL, right=2, hi={(x, 48) for x in range(16, 34, 2)})
+    p.part(ell(4, 50, 17, 62), WOOL, right=2, hi=box(7, 52, 11, 53)); p.part(ell(39, 50, 52, 62), ('f0a078', 'd8785a', '94463e'), right=2, hi=box(42, 52, 45, 53))
+    return p.im
+
 ALL = {**{'mirabel_' + f: (lambda f=f: mirabel(f)) for f in ('pout', 'angry', 'laugh', 'troubled', 'flustered', 'smug', 'cough', 'yawn')},
        **{('sebas_' + f).rstrip('_'): (lambda f=f: sebas(f)) for f in ('', 'smile', 'stern', 'surprised', 'sigh', 'worried')}, 'otto': otto, 'luka': luka,
        'merchant': lambda: merchant(''), 'merchant_happy': lambda: merchant('happy'), 'merchant_sorry': lambda: merchant('sorry'), 'cart': lambda: cart(''), 'cart_happy': lambda: cart('happy'),
-       'tobin': tobin, 'finch': finch, 'martha': martha, 'baron': baron}
+       'tobin': tobin, 'finch': finch, 'martha': martha, 'baron_dot': baron,
+       'hanna': hanna, 'liese': liese, 'jonas': jonas}
 if __name__ == '__main__':
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     only = sys.argv[2:]   # 이름을 주면 그것만

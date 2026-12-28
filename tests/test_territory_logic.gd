@@ -7,7 +7,7 @@ var _rules_keep: TerritoryRules  # 캐시가 풀리면 load가 새로 읽어 sta
 
 
 func _init() -> void:
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 이 파일의 성장 검사 (방향 고르기 · 옛 영주 카드 · 상한 8)는 옛 규칙 기준. 새 규칙은 test_dark_lord_skills (C-203 단계 3)
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	NightMapLogic.abilities_override = true  # 박쥐 둥지 등 지도 능력에 걸린 검사는 스위치를 켠 채 (C-205. 꺼진 것은 test_night_map_logic)
 	RunState.hunt_on = true  # C-037: 사냥 규칙까지 확인 (꺼 둔 상태는 _test_hunt_off)
 	_rules_keep = load("res://data/territory/rules.tres")
@@ -1492,7 +1492,7 @@ func _test_night_bonuses() -> void:
 	_check(list.size() == 12, "1단계 건물 6개 × 3레벨 = 밤 보너스 12개 (%d)" % list.size())
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
-	var logic := BattleLogic.from_encounter(encounter, run)
+	var logic := DarkBattleLogic.from_encounter(encounter, run)
 	var lord: BattleUnit = logic.get_lord()
 	_check(lord.data.attack == lord_base.attack + 1 and lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "대장간 공격력 +1, 식당 최대 HP +10%")
 	logic.start()
@@ -1537,11 +1537,11 @@ func _test_edict_effects() -> void:
 	# 전투: 송곳니 · 공포의 기운 · 차가운 눈빛 · 불사의 관 (밤에 한 번)
 	run.edict_set.wear([])
 	var plain: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
-	var atk_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.attack
+	var atk_plain: int = DarkBattleLogic.from_encounter(plain, run).get_lord().data.attack
 	run.edict_set.wear(["sharp_fangs", "dread_aura", "undying_coffin"])
 	var enc: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	_check(is_equal_approx(float(enc.edicts.get("sharp_fangs", 0)), 10.0) and enc.edicts.has("dread_aura") and enc.edicts.has("undying_coffin") and int(enc.edicts.tag_blood) == 2, "전투에 칙령 수치 · 태그 단계")
-	var logic := BattleLogic.from_encounter(enc, run)
+	var logic := DarkBattleLogic.from_encounter(enc, run)
 	logic.start()
 	var enemies: Array = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
 	_check(enemies.all(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN)), "공포의 기운: 전투 시작 적 전원 약화")
@@ -1556,21 +1556,21 @@ func _test_edict_effects() -> void:
 	# 갈증의 군주: 영지 피 50마다 +3%
 	run.edict_set.wear(["lord_of_thirst"])
 	t.blood = 100
-	var atk: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var atk: int = DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	_check(atk == roundi(atk_plain * 1.06), "갈증의 군주: 피 100 → 영주 공격력 +6%% (%d → %d)" % [atk_plain, atk])
 	# 굶주린 밤: 그날 밤 첫 전투만 +20%
 	run.edict_set.wear(["hungry_night"])
 	t.blood = 0
 	run.battles_tonight = 0
-	var hungry: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var hungry: int = DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	run.battles_tonight = 1
-	var later: int = BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var later: int = DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	_check(hungry == roundi(atk_plain * 1.2) and later == atk_plain, "굶주린 밤: 첫 전투만 +20%% (%d · %d)" % [hungry, later])
 	# 핏빛 계약: 영주 최대 HP −20% · 카드 재사용 −30%
 	run.edict_set.wear([])
-	var hp_plain: int = BattleLogic.from_encounter(plain, run).get_lord().data.max_hp
+	var hp_plain: int = DarkBattleLogic.from_encounter(plain, run).get_lord().data.max_hp
 	run.edict_set.wear(["blood_pact"])
-	var pact_logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
+	var pact_logic := DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
 	_check(pact_logic.get_lord().data.max_hp < hp_plain and is_equal_approx(pact_logic.edict_cooldown_cut(), 0.3), "핏빛 계약: 최대 HP ↓ · 재사용 −30%")
 	# 밤 지도: 박쥐 떼 · 그림자 군주 · 새벽 지각생 · 피 냄새 맡는 개 · 관 밖의 새벽 · 그림자 4장
 	run.edict_set.wear([])
@@ -1621,7 +1621,7 @@ func _test_edict_sides() -> void:
 	var t: TerritoryLogic = run.territory
 	var B := CardData.Slot.BATTLE
 	var H := CardData.Slot.HOME
-	var attack: Callable = func() -> int: return BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
+	var attack: Callable = func() -> int: return DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run).get_lord().data.attack
 	var put: Callable = func(battle: Array, home: Array) -> void:
 		run.edict_set.battle.assign(battle)
 		run.edict_set.home.assign(home)
@@ -1768,7 +1768,7 @@ func _edict_numbers(card_id: String, side: CardData.Slot) -> String:
 		t.rule_scale = scale
 		var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 		out.append(enc.edicts)
-		for u: BattleUnit in BattleLogic.from_encounter(enc, run).units:
+		for u: BattleUnit in DarkBattleLogic.from_encounter(enc, run).units:
 			out.append([u.data.id, u.data.attack, u.data.max_hp])
 	t.rule_scale = 0
 	var before: int = t.suspicion
@@ -1929,7 +1929,7 @@ func _test_growth_paths() -> void:
 	# 장신구 효과 (C-056)
 	var plug: Dictionary = run.add_gear("dwarf_earplug")
 	run.equip("lord", int(plug.uid))
-	var logic := BattleLogic.from_encounter(encounter, run)
+	var logic := DarkBattleLogic.from_encounter(encounter, run)
 	var lord_unit: BattleUnit = logic.get_lord()
 	_check(logic.is_immune(lord_unit, BattleTypes.Status.STUN), "드워프 귀마개: 기절 면역")
 	_check(run.random_trinket("boss") != "" and run.spoil_info("trinket:iron_ring").text.contains("방어력 +3"), "장신구 무작위 · 전리품 글")
@@ -1958,7 +1958,7 @@ func _test_gear_equip() -> void:
 	_check(lord.attack == base.attack + 6 and lord.basic_attack.element == BattleTypes.Element.FIRE, "+3 화염 칼: 공격 +6, 기본 공격 화염")
 	blade.element = "silver"
 	_check(run.equip_block_reason("lord", blade) == "은 무기는 영주가 못 쥠", "은 무기는 영주 불가 (C-056)")
-	var logic := BattleLogic.from_encounter(encounter, run)
+	var logic := DarkBattleLogic.from_encounter(encounter, run)
 	var lord_unit: BattleUnit = logic.get_lord()
 	logic.start()
 	for unit in logic.units:
@@ -2534,7 +2534,7 @@ func _test_meal_and_capture() -> void:
 	_check(t.blood == 2 and run.lord_hp_penalty == 15 and lord.max_hp == roundi(base.max_hp * 0.85), "피가 모자라면 영주 굶주림: 이 밤 최대 HP −15%")
 	# 포로 잡기: 제압한 도적 → 귀환하면 감옥
 	var battle_encounter: EncounterData = run.make_field_encounter(["bandit", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
-	var battle := BattleLogic.from_encounter(battle_encounter, run)
+	var battle := DarkBattleLogic.from_encounter(battle_encounter, run)
 	for u in battle.units:
 		if u.team == BattleUnit.Team.ENEMY:
 			if u.data.id == "bandit":
@@ -3811,7 +3811,7 @@ func _test_vampire_run() -> void:
 	_check(t.upkeep_total() == 1, "유지비 합: 관 안치소 피 1")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
-	var lord: BattleUnit = BattleLogic.from_encounter(encounter, run).get_lord()
+	var lord: BattleUnit = DarkBattleLogic.from_encounter(encounter, run).get_lord()
 	_check(lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "관 안치소: 영주 최대 HP +10%% (%d)" % lord.data.max_hp)
 	t.items["thick_blood"] = 1
 	t.items["rose_potion"] = 2
@@ -4325,8 +4325,8 @@ func _test_suspicion() -> void:
 	t.suspicion = 20
 	var report: Array[String] = []
 	t.secret.daily(report)
-	_check(t.suspicion == 15 and report.any(func(l: String) -> bool: return l.begins_with("의심 20 → 15") and not l.contains("성 이웃") and l.contains("하루 -5")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
-		"하루 끝: 성 옆집이어도 하루 −5만 = 15 (C-283), 새벽 내역 한 줄 「의심 20 → 15」 · 소문 한 줄 (C-057)")
+	_check(t.suspicion == 17 and report.any(func(l: String) -> bool: return l.begins_with("의심 20 → 17") and not l.contains("성 이웃") and l.contains("하루 -3")) and report.any(func(l: String) -> bool: return l.begins_with("영지민들 사이 소문")),
+		"하루 끝: 성 옆집이어도 하루 −3만 = 17 (C-283), 새벽 내역 한 줄 「의심 20 → 17」 · 소문 한 줄 (C-057)")
 	var rumor0: Array = Array(t.secret.table.rumors[0])
 	_check(t.book.people.any(func(p: Dictionary) -> bool: return p.log.any(func(l: String) -> bool: return rumor0.any(func(r: String) -> bool: return l.contains(r)))), "의심 0~29 소문이 일지에")
 	for p in t.book.people:
@@ -4856,11 +4856,11 @@ func _test_c050() -> void:
 	var priest: UnitData = load("res://data/enemies/priest.tres")
 	var sigil: UnitData = load("res://data/enemies/sigil_wolf.tres")
 	var fang: UnitData = load("res://data/enemies/ash_fang.tres")
-	_check(BattleLogic.stage_blood(wolf, 1, br) == 1 and BattleLogic.stage_blood(wolf, 3, br) == 2, "짐승 피 1 · 1 · 2")
-	_check(BattleLogic.stage_blood(bandit, 1, br) == 2 and BattleLogic.stage_blood(bandit, 2, br) == 3 and BattleLogic.stage_blood(bandit, 3, br) == 4, "인간 피 2 · 3 · 4")
-	_check(BattleLogic.stage_blood(priest, 3, br) == 6, "교회 피 3단계 6")
-	_check(BattleLogic.stage_blood(sigil, 1, br) == 3 and BattleLogic.stage_blood(fang, 1, br) == 30 and BattleLogic.stage_blood(fang, 2, br) == 50, "정예 짐승 ×3 · 보스 30 · 50")
-	_check(BattleLogic.stage_blood(wolf, 0, br) == wolf.reward_blood, "단계 0 = 데이터 값 (테스트 전투)")
+	_check(BattleOutcome.stage_blood(wolf, 1, br) == 1 and BattleOutcome.stage_blood(wolf, 3, br) == 2, "짐승 피 1 · 1 · 2")
+	_check(BattleOutcome.stage_blood(bandit, 1, br) == 2 and BattleOutcome.stage_blood(bandit, 2, br) == 3 and BattleOutcome.stage_blood(bandit, 3, br) == 4, "인간 피 2 · 3 · 4")
+	_check(BattleOutcome.stage_blood(priest, 3, br) == 6, "교회 피 3단계 6")
+	_check(BattleOutcome.stage_blood(sigil, 1, br) == 3 and BattleOutcome.stage_blood(fang, 1, br) == 30 and BattleOutcome.stage_blood(fang, 2, br) == 50, "정예 짐승 ×3 · 보스 30 · 50")
+	_check(BattleOutcome.stage_blood(wolf, 0, br) == wolf.reward_blood, "단계 0 = 데이터 값 (테스트 전투)")
 	var knight: UnitData = load("res://data/enemies/hunter_knight.tres")
 	_check(knight != null and knight.tier == BattleTypes.Tier.ELITE and load("res://data/enemies/vigilante.tres") != null and load("res://data/enemies/crossbowman.tres") != null, "새 적 3: 자경단 · 석궁병 · 사냥꾼 기사(정예)")
 	# 나그네 피는 단계별 (15 / 25 / 40)
@@ -4904,7 +4904,7 @@ func _test_c050() -> void:
 	run.territory.research.done["blood_altar_3"] = true
 	run.awaken()
 	_check(run.awakening == 3 and run.territory.blood == 0 and run.lord_equip_slots() == slots + 1 and is_equal_approx(run.awakening_thirst_shift(), 0.1), "각성 2 · 3: 피 100 · 150, 스킬 칸 +1, 갈증 구간 +10%p")
-	var logic := BattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
+	var logic := DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
 	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_shift, 0.1), "전투: 피 단계 · 갈증 이동이 넘어감")
 	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
 
@@ -4981,7 +4981,7 @@ func _test_c050() -> void:
 	_check(run.territory.blood <= 10 and bool(run.hunters.prep.get("barrier", false)) and not run.hunters.prep.has("donation"), "결계 피 20 (식사 포함) · 금화 없으면 헌금 안 됨")
 	var enc: EncounterData = run.hunters_encounter()
 	_check(enc.enemies.size() == 2, "1웨이브: 자경단 2 (결계)")
-	_check(run.hunters_battle_done(BattleLogic.Result.VICTORY) and run.hunters_battle_done(BattleLogic.Result.VICTORY) and not run.hunters_battle_done(BattleLogic.Result.VICTORY), "3웨이브까지")
+	_check(run.hunters_battle_done(BattleOutcome.Result.VICTORY) and run.hunters_battle_done(BattleOutcome.Result.VICTORY) and not run.hunters_battle_done(BattleOutcome.Result.VICTORY), "3웨이브까지")
 	var lines: Array[String] = run.finish_hunters()
 	_check(run.night_done and run.picks_left == 0 and bool(run.last_night.get("hunters", false)) and not lines.is_empty() and run.territory.suspicion == 40, "끝: 새벽으로 · 귀환 보상 없음 · 의심 40")
 	_check(run.act_over == "", "3웨이브를 다 막으면 1막은 이어짐")
@@ -6110,9 +6110,6 @@ func _test_rescues() -> void:
 
 ## C-277: 모험가는 밤에 구해서만. 어둠의 상인의 사람 칸 · 게시판 영입 쪽지는 관리인만 (새 전투 스위치가 켜진 런)
 func _test_no_hunter_sources() -> void:
-	var was: Variant = DarkBattleLogic.kinds_override
-	DarkBattleLogic.kinds_override = null
-	_check(RunState.named_only(), "새 전투 스위치가 켜져 있음")
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
 	var dm: DarkMerchantLogic = t.dark_merchant
@@ -6163,7 +6160,6 @@ func _test_no_hunter_sources() -> void:
 				var kind: String = String(QuestBoard.recruit_info(QuestBoard.data(String(board.recruit_offer.id))).kind)
 				kinds[kind] = int(kinds.get(kind, 0)) + 1
 		_check(kinds.keys() == ["sup"], "게시판 단계 %d: 영입 쪽지는 관리인만 (%s)" % [stage, kinds])
-	DarkBattleLogic.kinds_override = was
 
 
 func _test_dark_merchant() -> void:

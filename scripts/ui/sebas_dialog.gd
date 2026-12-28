@@ -134,7 +134,7 @@ func _ready() -> void:
 		_corner.text = corner_text
 		_corner.flat = true
 		_corner.focus_mode = Control.FOCUS_NONE
-		_corner.add_theme_font_size_override("font_size", 12)
+		_corner.add_theme_font_size_override("font_size", 13)
 		_corner.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else Color(0.8, 0.75, 0.9, 0.8))
 		_corner.pressed.connect(func() -> void: _finish("corner"))
 		head.add_child(_corner)

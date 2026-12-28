@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(200.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (200초)")

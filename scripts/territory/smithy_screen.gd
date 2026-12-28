@@ -503,7 +503,7 @@ func _add_row(e: Dictionary, at: int) -> void:
 	var under := HBoxContainer.new()
 	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_child(under)
-	_label(under, String(e.sub), 12, CozyTheme.INK2, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(under, String(e.sub), 13, CozyTheme.INK2, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var state: Array = _row_state(e)
 	_label(under, state[0], 12, state[1], false)
 
@@ -657,7 +657,7 @@ func _info_enhance(g: Dictionary) -> void:
 		var cost: String = _t.rules.element_costs[element]
 		var why: String = _run.element_block_reason(g, element)
 		var b := _button("Element_" + element, "%s\n%s %s" % [_element_name(element), TerritoryLogic.resource_name(cost.get_slice(":", 0)), cost.get_slice(":", 1)], func() -> void: add_element(element))
-		b.add_theme_font_size_override("font_size", 12)
+		b.add_theme_font_size_override("font_size", 13)
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.disabled = _day_done or why != ""
@@ -680,7 +680,7 @@ func _title(text: String, chip: String) -> void:
 	flat.content_margin_right = 8.0
 	tag.add_theme_stylebox_override("panel", flat)
 	line.add_child(tag)
-	_label(tag, chip, 12, CozyTheme.GRAPE, false)
+	_label(tag, chip, 13, CozyTheme.GRAPE, false)
 
 
 ## 드는 것: 재료마다 한 줄 (그림 · 이름 · 수 │ 가진 수). 모자란 줄만 빨강

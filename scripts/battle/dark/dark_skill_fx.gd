@@ -228,6 +228,29 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 	let_go()
 	if id != "dh_stroke" and id != "dh_fang":
 		view.lord_pose("cast")
+	match id:  # 스킬마다 제 소리 · 제 울림
+		"dh_veil":
+			sfx.play("veil")
+			_shake(1.2, 0.5)
+		"dh_snuff":
+			sfx.play("snuff")
+			_shake(0.5)
+		"dh_whisper", "dh_puppet":
+			sfx.play("whisper", 1.0 if id == "dh_whisper" else 0.8)
+		"dh_tether":
+			sfx.play("tether")
+			_shake(1.5, 0.25)
+		"dh_bless", "dh_frenzy":
+			sfx.play("bless", 1.0 if id == "dh_bless" else 0.8)
+			_shake(0.6, 0.35)
+		"dh_dread":
+			sfx.play("dread")
+			_stop_left = KILL_STOP
+			_shake(2.0, 0.4)
+		"dh_oath":
+			sfx.play("oath")
+		"dh_mist", "dh_eclipse", "dh_trail", "dh_mark":
+			sfx.play("veil", 0.75, -4.0)
 	match id:
 		"dh_veil":
 			var spots: Array[Vector2] = []

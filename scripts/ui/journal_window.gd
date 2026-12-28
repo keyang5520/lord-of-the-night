@@ -380,6 +380,12 @@ func _build_oath_main(q: QuestLog, now: int) -> void:
 		for l: Dictionary in left:
 			box.add_child(_line("·", String(l.title), String(l.progress), BODY))
 			box.add_child(_line(" ", String(l.goal), "", BODY, "soft"))
+	var words: Array[String] = LieThread.journal(_run)
+	if not words.is_empty():
+		var said: VBoxContainer = _card(_body, false, "JournalSaid")
+		said.add_child(_label("내가 한 말", ROW))
+		for text: String in words:
+			said.add_child(_line("·", text, "", BODY))
 	var clues: Array[String] = q.lamp_clues(_nf)
 	if not clues.is_empty():
 		var lamp: VBoxContainer = _card(_body, false, "JournalLamp")
@@ -577,8 +583,6 @@ func _side_row(i: Dictionary, ended: bool) -> Button:
 
 ## 동료 사연 (C-203 4-3): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · ★3 사연의 갈래 고르기 (한 번 정하면 못 바꿈)
 func _build_stories() -> void:
-	if not _run.dark_growth():
-		return
 	var rows: Array[Dictionary] = _run.stories.journal()
 	if rows.is_empty():
 		return

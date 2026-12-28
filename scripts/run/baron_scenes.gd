@@ -40,6 +40,9 @@ static func varg_ledger(run: RunState) -> StoryScript:
 		_say(reader, opener),
 		_narr("「길잡이 보상금. 붉은달 성 뒷길 안내, 금화 500. 지급인 은서약 기사단. 수령 베르톨트 케일.」"),
 	]
+	ledger.append_array([_narr("줄 끝에 확인 서명이 있다. 「C. 발레르」. 끝을 올려 쓰는 버릇."),
+		_say("sebas", "…제가 가르친 글씨입니다. 끝을 올려 쓰지 말라고, 몇 번이나 말했는데.", "worried"),
+		_say("mirabel", "목검에 새긴 C도 저랬지. 카시안은 어릴 때부터 말을 안 들었어.", "troubled")])
 	if has_named(run, "h_sera") or run.field_flags.has("told:sun_seal"):
 		ledger.append(_say("mirabel", "또 오백이네. 우리 집안 값은 늘 같구나.", "angry"))
 	ledger.append(_narr("그 아래 작은 글씨 한 줄. 「덤으로 성문 등 하나. 꺼지지 않음. 본인이 원함.」"))
@@ -71,6 +74,9 @@ static func supper(run: RunState) -> StoryScript:
 	for id: String in OVERSEERS:
 		if run.recruited.has(id):
 			pages.append({"bg": "supper", "left": id, "right": "mirabel", "lines": [_say(id, String(OVERSEERS[id][1]))]})
+	var guest: Array = LieThread.SUPPER.get(String(run.field_flags.get("jonas_end", "")), [])  # 요나스의 가족 (LieThread)
+	if not guest.is_empty() and run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.name) == String(guest[0])):
+		pages.append({"bg": "supper", "left": String(guest[1]), "right": "mirabel", "lines": [_say(String(guest[1]), String(guest[2]))]})
 	var last: Array = []
 	if run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "토빈"):
 		last.append(_say("tobin", "문은 제가 고쳐 놨어요. 등 걸 자리도 하나 만들어 뒀고요."))

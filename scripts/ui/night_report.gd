@@ -18,7 +18,7 @@ static func title_row(text: String, color: Color, size: int = 26) -> HBoxContain
 	var label := Label.new()
 	label.name = "ResultTitle"
 	label.text = text
-	label.add_theme_font_size_override("font_size", size)
+	GameTheme.title(label, size)
 	label.add_theme_color_override("font_color", color)
 	row.add_child(label)
 	row.add_child(_rule(color, false))

@@ -168,7 +168,7 @@ func setup(d: Dictionary) -> CardTile:
 	box.add_child(name_row)
 	var subs: Array = d.get("subs", [])
 	for i in subs.size():
-		var sub := _text(String(subs[i]), 11, Color(0.82, 0.8, 0.75), size_v.x - 12)
+		var sub := _text(String(subs[i]), 13, Color(0.82, 0.8, 0.75), size_v.x - 12)
 		sub.name = "Sub%d" % i
 		box.add_child(sub)
 	var chip_list: Array = d.get("chips", [])
@@ -189,7 +189,7 @@ func setup(d: Dictionary) -> CardTile:
 	for i in foots.size():
 		if String(foots[i]) == "":
 			continue
-		var foot := _text(String(foots[i]), 11, Color(1.0, 0.85, 0.5) if i == 0 else Color(0.85, 0.85, 0.9), size_v.x - 12)
+		var foot := _text(String(foots[i]), 13, Color(1.0, 0.85, 0.5) if i == 0 else Color(0.85, 0.85, 0.9), size_v.x - 12)
 		foot.name = "Foot%d" % i
 		box.add_child(foot)
 	if d.has("bottom_left") or d.has("bottom_right"):

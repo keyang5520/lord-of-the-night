@@ -8,7 +8,8 @@ signal started(by: DarkUnit, at: DarkUnit)
 signal broken(by: DarkUnit, why: String)
 signal landed(by: DarkUnit, at: DarkUnit)
 
-enum Kind { STRIKE, KINDLE }
+## STRIKE 동료 치기 · KINDLE 횃불 치켜들기 · HYMN 사제의 찬송 (적을 모두 낫게 함) · DRAIN 망령이 지닌 피를 노림
+enum Kind { STRIKE, KINDLE, HYMN, DRAIN }
 
 ## 장막 · 불씨 삼키기로 끌 수 있는 빛
 const DOUSABLE: Array[int] = [DarkTypes.Light.CAMPFIRE, DarkTypes.Light.TORCH, DarkTypes.Light.FLARE]
@@ -35,6 +36,9 @@ var _bright: Dictionary = {}
 func _init(p_logic: DarkBattleLogic) -> void:
 	logic = p_logic
 	_wait = logic.dark.menace_first
+	logic.skill_used.connect(func(id: String) -> void:  # 망령: 피를 써 버리면 빼앗을 것이 흐트러짐
+		if by != null and kind == Kind.DRAIN and _costs(id):
+			_stop("피는 이미 흘렀다"))
 
 
 ## 이 전투에 「노림」이 있나: 정한 종류이고, 진행표 · 강한 몹 장치가 이미 질문을 던지지 않는 전투
@@ -71,13 +75,15 @@ func touched(unit: DarkUnit) -> void:
 func answered_by(id: String) -> bool:
 	if by == null:
 		return false
+	if kind == Kind.DRAIN:
+		return _costs(id)
 	match id:
 		"dh_whisper":
 			return by.can_be_lured()
 		"dh_tether", "dh_puppet", "dh_mist", "dh_eclipse", "dh_dread", "dh_fang":
 			return true
 		"dh_veil":
-			return logic.lights_at(by.pos).all(func(l: Dictionary) -> bool: return DOUSABLE.has(int(l.kind)))
+			return kind != Kind.HYMN and logic.lights_at(by.pos).all(func(l: Dictionary) -> bool: return DOUSABLE.has(int(l.kind)))
 		"dh_snuff":  # 제가 든 횃불 하나에만 비칠 때
 			return logic.lights_at(by.pos).all(func(l: Dictionary) -> bool: return l.owner == by)
 		"dh_bless":
@@ -85,15 +91,23 @@ func answered_by(id: String) -> bool:
 	return false
 
 
+func _costs(id: String) -> bool:
+	var skill: SkillData = DarkLordAi.skill_of(logic, id)
+	return skill != null and logic.skill_cost(skill) > 0
+
+
 ## 영주 AI 「조심스러운 손」: 쓸 수 있는 답 하나를 씀. 썼으면 true
 func answer() -> bool:
 	if by == null or left > logic.dark.menace_seconds - logic.dark.menace_ai_wait:
 		return false
+	if kind == Kind.HYMN and logic.focus_target != by:  # 동료를 사제에게
+		logic.set_focus(by)
+		return true
 	for id in ANSWERS:
 		var skill: SkillData = DarkLordAi.skill_of(logic, id)
 		if skill == null or not answered_by(id) or logic.skill_block_reason(skill, by if logic.skill_target_kind(skill) == "enemy" else null) != "":
 			continue
-		if id == "dh_bless" and at.haste > left:  # 이미 버틸 준비가 됨
+		if id == "dh_bless" and at != null and at.haste > left:  # 이미 버틸 준비가 됨
 			return false
 		var spot: Vector2 = by.pos if logic.skill_target_kind(skill) == "spot" else Vector2(-1, -1)
 		if logic.use_skill(skill, by if logic.needs_target(skill) else null, spot):
@@ -119,25 +133,57 @@ func _begin() -> bool:
 	var torch_turn: bool = begun % 2 == 1  # 두 번에 한 번은 횃불 (든 적이 있을 때)
 	var best: DarkUnit = null
 	for unit in logic.stage_units:
-		if not _can_aim(unit):
+		if not (_can_aim(unit) or _can_pray(unit) or _can_drain(unit)):
 			continue
 		if best == null or _worth(unit, torch_turn) > _worth(best, torch_turn):
 			best = unit
 	if best == null:
 		return false
 	by = best
-	kind = Kind.KINDLE if torch_turn and logic.lord_walks and _holds_torch(best) else Kind.STRIKE
+	if best.tag == "priest":
+		kind = Kind.HYMN
+	elif best.tag == "wraith":
+		kind = Kind.DRAIN
+	else:
+		kind = Kind.KINDLE if torch_turn and logic.lord_walks and _holds_torch(best) else Kind.STRIKE
 	at = victim if kind == Kind.STRIKE else null
 	left = logic.dark.menace_seconds
 	begun += 1
 	_last = by
-	logic.message.emit("%s %s" % [BattleTypes.josa(by.get_display_name(), "이", "가"), "횃불을 치켜든다" if kind == Kind.KINDLE else "%s 노린다" % BattleTypes.josa(at.get_display_name(), "을", "를")])
+	logic.message.emit("%s %s" % [BattleTypes.josa(by.get_display_name(), "이", "가"), deed()])
 	started.emit(by, at)
 	return true
 
 
+## 무엇을 하려는가 (안내 줄 · 기록)
+func deed() -> String:
+	match kind:
+		Kind.KINDLE:
+			return "횃불을 치켜든다"
+		Kind.HYMN:
+			return "찬송을 높인다 — 적이 모두 낫는다"
+		Kind.DRAIN:
+			return "지닌 피를 노린다 (−%d)" % logic.dark.drain_blood
+	return "%s 노린다 (HP −%d)" % [BattleTypes.josa(at.get_display_name(), "을", "를"), hurt()]
+
+
+func _free(unit: DarkUnit) -> bool:
+	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.is_held() and not unit.fleeing and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0
+
+
+## 사제: 기도하는 중이고, 낫게 할 다친 적이 있을 때
+func _can_pray(unit: DarkUnit) -> bool:
+	return unit.tag == "priest" and _free(unit) and logic.praying(unit) \
+			and logic.stage_units.any(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and u.hp < u.data.max_hp)
+
+
+## 망령: 빼앗을 만큼 피를 지녔을 때. 어둠 속에서도 나섬 (손이 안 닿는 곳에서)
+func _can_drain(unit: DarkUnit) -> bool:
+	return unit.tag == "wraith" and _free(unit) and unit.noticed and logic.carried_blood >= logic.dark.drain_blood
+
+
 func _can_aim(unit: DarkUnit) -> bool:
-	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.noticed and not unit.data.is_boss \
+	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.noticed and not unit.data.is_boss and not unit.tag in ["wraith", "priest"] \
 			and unit.role in [DarkTypes.Role.FIGHTER, DarkTypes.Role.TORCH, DarkTypes.Role.KEEPER] and unit.data.basic_attack != null \
 			and not unit.is_held() and not unit.fleeing and not unit.hunting and unit.rooted <= 0.0 \
 			and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0 and logic.unit_lit(unit)
@@ -145,7 +191,7 @@ func _can_aim(unit: DarkUnit) -> bool:
 
 ## 누가 나서나: 횃불 차례면 횃불, 아니면 공격이 센 쪽. 방금 나선 적은 뒤로
 func _worth(unit: DarkUnit, torch_turn: bool) -> float:
-	return unit.data.attack + (1000.0 if torch_turn and _holds_torch(unit) else 0.0) - (500.0 if unit == _last else 0.0)
+	return unit.data.attack + (1000.0 if torch_turn and _holds_torch(unit) else 0.0) - (500.0 if unit == _last else 0.0) + (100.0 if unit.tag in ["priest", "wraith"] else 0.0)
 
 
 func _holds_torch(unit: DarkUnit) -> bool:
@@ -163,6 +209,10 @@ func _why_broken() -> String:
 		return "끌려 나왔다"
 	if by.is_held():
 		return "굳었다"
+	if kind == Kind.HYMN and by.pray_break > 0.0:
+		return "기도가 끊겼다"
+	if kind == Kind.DRAIN:
+		return "빼앗을 피가 없다" if logic.carried_blood < 1 else ""
 	if not logic.unit_lit(by):
 		return "빛을 잃었다"
 	if kind == Kind.STRIKE and not at.on_stage():
@@ -185,11 +235,20 @@ func _land() -> void:
 	var who: DarkUnit = by
 	var victim: DarkUnit = at
 	var amount: int = hurt()
+	var done: Kind = kind
+	var braced: bool = victim != null and victim.haste > 0.0
 	by = null
 	at = null
 	_wait = logic.dark.menace_every
 	landed_count += 1
-	if victim == null:
+	if done == Kind.DRAIN:
+		logic.carried_blood = maxi(logic.carried_blood - logic.dark.drain_blood, 0)
+		who.heal(roundi(who.data.max_hp * logic.dark.hymn_heal))
+	elif done == Kind.HYMN:
+		for unit in logic.stage_units:
+			if not unit.is_ally() and unit.on_stage():
+				unit.heal(roundi(unit.data.max_hp * logic.dark.hymn_heal))
+	elif done == Kind.KINDLE:
 		_kindle(who)
 	else:
 		if not who.ranged and who.data.speed > 0.0:  # 근접은 덮쳐 옴 → 불 밖으로 나온 셈이라 되갚을 틈이 생김
@@ -198,6 +257,9 @@ func _land() -> void:
 		who.acted_at = logic.time
 		who.attack_cd = maxf(who.data.beat, 0.2)
 		logic._damage(victim, amount, who, {"cast": true, "menace": true})
+		if braced and victim.is_active() and who.on_stage():  # 가호를 받은 채 버팀: 되받아쳐 넘어뜨림
+			logic.add_status(who, BattleTypes.Status.STUN, logic.dark.parry_stun)
+			logic.skill_felt.emit(who, "parry", "되받아쳤다! %s초" % String.num(logic.dark.parry_stun, 0))
 	landed.emit(who, victim)
 
 

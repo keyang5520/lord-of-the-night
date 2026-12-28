@@ -131,7 +131,7 @@ func rebuild() -> void:
 	_note.text = "상한은 창고 %d채 + 영주 집 광 기준이에요. 창고를 더 짓거나 올리면 늘어나요. 넘게 들어오면 넘친 물건 창이 떠요." % _store_count()
 	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_note.add_theme_font_size_override("font_size", 12)
+	_note.add_theme_font_size_override("font_size", 13)
 	_note.add_theme_color_override("font_color", CozyTheme.INK2)
 	foot.add_child(_note)
 	if _t.shop.built():  # 상점 링크 (C-086)
@@ -160,7 +160,7 @@ func _head() -> Control:
 	var title := Label.new()
 	title.name = "StorageTitle"
 	title.text = "창고" if _store_count() > 0 else "영주 집 보관함"
-	title.add_theme_font_size_override("font_size", 20)
+	GameTheme.title(title, 20)
 	title.add_theme_color_override("font_color", CozyTheme.INK)
 	head.add_child(title)
 	_tabs = HBoxContainer.new()
@@ -179,7 +179,7 @@ func _head() -> Control:
 	cap.name = "StorageCap"
 	cap.text = _cap_text()
 	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cap.add_theme_font_size_override("font_size", 12)
+	cap.add_theme_font_size_override("font_size", 13)
 	cap.add_theme_color_override("font_color", CozyTheme.INK2)
 	head.add_child(cap)
 	var pause := PanelContainer.new()
@@ -187,7 +187,7 @@ func _head() -> Control:
 	pause.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LILAC, CozyTheme.GRAPE, 4))
 	var pause_text := Label.new()
 	pause_text.text = "영지 시계 멈춤"
-	pause_text.add_theme_font_size_override("font_size", 11)
+	pause_text.add_theme_font_size_override("font_size", 13)
 	pause_text.add_theme_color_override("font_color", CozyTheme.INK)
 	pause.add_child(pause_text)
 	head.add_child(pause)
@@ -272,7 +272,7 @@ func _stat(node_name: String, icon: String, label: String, value: String, color:
 	row.add_child(frame)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
-	col.add_child(_label(label, 11, CozyTheme.INK2))
+	col.add_child(_label(label, 13, CozyTheme.INK2))
 	var big := _label(value, 20, color)
 	big.name = node_name + "Value"
 	col.add_child(big)
@@ -375,7 +375,7 @@ func _fill_table() -> void:
 	var placed: int = 0
 	for sec: Array in sections:
 		var target: VBoxContainer = left if placed < ceili(total / 2.0) or sections.size() == 1 else right
-		var label := _label(String(GROUP_LABELS[sec[0]]), 12, CozyTheme.INK2)
+		var label := _label(String(GROUP_LABELS[sec[0]]), 13, CozyTheme.INK2)
 		label.name = "Group_" + String(sec[0])
 		target.add_child(label)
 		for res: String in sec[1]:
@@ -388,7 +388,7 @@ func _table_head() -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	for h: Array in [["자원", 120], ["보유 / 상한", 150], ["오늘", 46], ["7일", 70]]:
-		var l := _label(String(h[0]), 12, CozyTheme.INK2)
+		var l := _label(String(h[0]), 13, CozyTheme.INK2)
 		l.custom_minimum_size = Vector2(float(h[1]), 0)
 		if String(h[0]) == "자원":
 			l.custom_minimum_size.x += 24
@@ -492,7 +492,7 @@ func _cell(res: String, _group: String) -> Control:
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		tag.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK, CozyTheme.ROSE, 3))
-		tag.add_child(_label("버리기", 11, CozyTheme.ROSE))
+		tag.add_child(_label("버리기", 13, CozyTheme.ROSE))
 		row.add_child(tag)
 	return b
 
@@ -541,7 +541,7 @@ func _drop_line(root: VBoxContainer) -> void:
 	if picked == "":
 		var hint := Label.new()
 		hint.text = "버릴 칸을 고르십시오."
-		hint.add_theme_font_size_override("font_size", 12)
+		hint.add_theme_font_size_override("font_size", 13)
 		_drop_row.add_child(hint)
 		return
 	var now: int = lg.stock(picked)
@@ -568,7 +568,7 @@ func _drop_line(root: VBoxContainer) -> void:
 	if _t.shop.built():  # 상점이 있으면 (C-086): 버리기 전에 팔기
 		var sell := _button("DropShop", "버리기 전에: 상점에 팔기", func() -> void: shop_requested.emit())
 		sell.flat = true
-		sell.add_theme_font_size_override("font_size", 11)
+		sell.add_theme_font_size_override("font_size", 13)
 		sell.disabled = not _t.shop.is_open()
 		sell.tooltip_text = "상점은 06~22시" if sell.disabled else ""
 		root.add_child(sell)

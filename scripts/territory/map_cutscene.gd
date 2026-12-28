@@ -46,6 +46,11 @@ const LAND_SHAKE_FADE: float = 0.6
 const CROSS_SHAKE_SECONDS: float = 0.25
 ## 이정표가 처음 땅에 닿는 때 (Tween TRANS_BOUNCE · EASE_OUT의 첫 구간 끝)
 const CROSS_HIT: float = 1.0 / 2.75
+## 도트 배경 (StoryArt, "" = 영지 지도): 7일 식탁. opts = 등불 자리 · 그림자, _pair = 마주 앉은 [왼쪽 손님, 오른쪽 미라벨] {who, face}
+var _backdrop: String = ""
+var _backdrop_opts: Dictionary = {}
+var _pair: Array[Dictionary] = [{}, {}]
+var _clock: float = 0.0
 var _shake_rng := RandomNumberGenerator.new()
 var _shake_left: float = 0.0
 
@@ -235,6 +240,7 @@ func _process(delta: float) -> void:
 		_wait_left -= delta
 		if _wait_left <= 0.0:
 			_busy = false
+	_clock += delta
 	_fade = move_toward(_fade, 0.0, delta / FADE_SECONDS)
 	if not _say.is_empty():
 		_shown += delta * data.chars_per_second
@@ -305,6 +311,12 @@ func _next() -> void:
 			_tone = s.color as Color
 		"caption":
 			_caption = String(s.text)
+		"backdrop":  # {bg, lamp, guest}: 식당 같은 도트 배경으로 (bg "" = 지도로 돌아감)
+			if _backdrop != String(s.bg):
+				_fade = 1.0
+				_pair = [{"who": String(s.get("guest", "")), "face": ""}, {"who": "mirabel", "face": Portraits.MIRABEL_DEFAULT}]
+			_backdrop = String(s.bg)
+			_backdrop_opts = {"lamp": String(s.get("lamp", "")), "shadow": 1.0}
 		"hide_people":
 			scene._people.visible = false
 		"show_people":
@@ -337,6 +349,7 @@ func _next() -> void:
 			_insert((s.on as Callable).call())
 		"choice":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
+			_seat()
 			_shown = 0.0
 			_busy = true
 			_open_choice(s.options)
@@ -349,6 +362,7 @@ func _next() -> void:
 			_busy = true
 		"say":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
+			_seat()
 			_shown = 0.0
 			next_button.visible = true
 			_busy = true
@@ -385,6 +399,12 @@ func _next() -> void:
 			_busy = true
 	if _view == "cellar":
 		cellar.tone = _tone
+
+
+## 식탁: 말하는 사람을 제 자리에 앉힘 (미라벨은 늘 오른쪽, 나머지는 왼쪽에 바꿔 앉음)
+func _seat() -> void:
+	if _backdrop != "" and String(_say.who) != "":
+		_pair[1 if String(_say.who) == "mirabel" else 0] = {"who": _say.who, "face": _say.face}
 
 
 ## 대화창: 글자가 다 안 나왔으면 다 보이고, 다 나왔으면 다음
@@ -425,7 +445,7 @@ func _open_choice(options: Array) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(480, 38)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if CozyTheme.above_ground():  # 지하실 장면은 어두운 쪽 (C-217)
+		if CozyTheme.above_ground() and _backdrop == "":  # 지하실 장면 · 식탁은 어두운 쪽 (C-217)
 			CozyTheme.style_button(b, CozyTheme.PAPER2, 8.0)
 		else:
 			MoonTheme.style_button(b, 8.0)
@@ -456,7 +476,9 @@ func _place_box(choice: bool) -> void:
 	if not is_instance_valid(_box):
 		return
 	_box.reset_size()
-	if choice:
+	if choice and _backdrop != "":  # 식탁: 두 얼굴 사이
+		_box.position = Vector2((size.x - _box.size.x) / 2.0, size.y - DialogBox.BOX_BOTTOM - DialogBox.BOX_H - 10.0 - _box.size.y).round()
+	elif choice:
 		_box.position = Vector2(size.x - DialogBox.BOX_MARGIN - _box.size.x, size.y - DialogBox.BOX_BOTTOM - DialogBox.BOX_H - 12.0 - _box.size.y)
 	else:
 		_box.position = ((size - _box.size) / 2.0).round()
@@ -526,6 +548,9 @@ func _draw() -> void:
 			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), Color(CozyTheme.PAPER, 0.97))
 			draw_rect(Rect2(p0, Vector2(w + 24.0, 32.0)), _mark.color as Color, false, 2.0)
 			draw_string(font, p0 + Vector2(12, 22), String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, _mark.color as Color)
+	if _backdrop != "":
+		_draw_table(view)
+		return
 	if _fade > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, _fade))
 	DialogBox.draw_bars(self, view)
@@ -535,6 +560,27 @@ func _draw() -> void:
 	var box: Rect2 = DialogBox.draw_say(self, view, String(_say.who), String(_say.get("face", "")), String(_say.text), _shown)
 	next_button.visible = not is_instance_valid(_box)
 	next_button.position = box.end - Vector2(70, 40)
+
+
+## 식탁: 도트 식당 + 두 사람의 얼굴이 늘 같이 보임 (말하지 않는 쪽은 어둡게). 미라벨이 속내를 드러낼 때 벽의 그림자가 눈을 뜸
+func _draw_table(view: Vector2) -> void:
+	var opts: Dictionary = _backdrop_opts.duplicate()
+	opts["eyes"] = 1.0 if String(_pair[1].get("face", "")) in ["angry", "smug", "fang", "flustered"] else 0.0
+	StoryArt.draw(self, view, _backdrop, _clock, opts)
+	var box: Rect2 = DialogBox.box_rect(view)
+	var who: String = String(_say.get("who", ""))
+	for i in 2:
+		if String(_pair[i].get("who", "")) != "":
+			StoryArt.person(self, view, String(_pair[i].who), String(_pair[i].face), i == 0, box.position.y + DialogBox.PORTRAIT_SINK, minf(300.0, view.y * 0.48), who == "" or who == String(_pair[i].who), 0.02)
+	if _fade > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, _fade))
+	if not is_instance_valid(_box):
+		DialogBox.draw_caption(self, view, _caption, 40.0)
+	if _say.is_empty():
+		return
+	var area: Rect2 = DialogBox.draw_wide_say(self, view, who, String(_say.text), _shown)
+	next_button.visible = not is_instance_valid(_box)
+	next_button.position = area.end - Vector2(70, 40)
 
 
 ## 마차 그림이 놓일 자리: 바퀴가 그 칸 바닥, 뒷문이 그 칸 왼쪽

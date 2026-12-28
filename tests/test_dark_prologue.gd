@@ -12,12 +12,12 @@ const BATTLES: Array = [["w_t1", "1 굶주린 늑대 2", "낚아채기 · 재사
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("runs="):
 			RUNS = int(arg.get_slice("=", 1))
 	print("[스위치 · 데이터]")
 	var rules: DarkRules = DarkBattleLogic.load_rules()
-	_check(DarkBattleLogic.switched("prologue"), "스위치에 prologue가 켜짐")
 	for site: String in rules.prologue_stages:
 		_check(DarkStageData.find(String(rules.prologue_stages[site])) != null and (rules.prologue_mult.get(site, []) as Array).size() == 2, "%s: 무대 %s · 배율 %s" % [site, String(rules.prologue_stages[site]), str(rules.prologue_mult.get(site, []))])
 	for id: String in ["tutorial_1", "tutorial_2", "tutorial_3", "tutorial_4"]:
@@ -77,8 +77,8 @@ func _init() -> void:
 	var lord: BattleUnit = bite.get_lord()
 	_check(bite.lord_solo() and bite.unit_lit(alpha) and bite.attackers_for(alpha).has(alpha), "영주 혼자: 불빛 안에서 낚아채인 우두머리도 때릴 적에 들어감 (미리보기 「때릴 적 1명」)")
 	bite.snatch(alpha)
-	bite.run_for(0.5)
-	_check(bite.lord_hits == 1 and lord.hp <= lord.data.max_hp - 5, "불빛 안에서 낚아채면 바로 물림 (영주 HP %d → %d)" % [lord.data.max_hp, lord.hp])
+	bite.run_for(bite.dark.lit_penalty_delay + 0.3)
+	_check(bite.lord_hits >= 1 and lord.hp <= lord.data.max_hp - 5, "불빛 안에서 낚아채면 바로 물림 (영주 HP %d → %d)" % [lord.data.max_hp, lord.hp])
 	var wait := DarkBattleLogic.from_encounter(_encounter(_prologue_run(), 1), null)
 	wait.rng.seed = 5
 	wait.run_for(20.0)

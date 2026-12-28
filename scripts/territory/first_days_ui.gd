@@ -313,7 +313,7 @@ func _wanderer_front(a: Dictionary) -> Control:
 	var inner: VBoxContainer = card.get_child(0)
 	(inner.get_child(1) as Control).custom_minimum_size = Vector2(80, 80)  # 얼굴을 조금 작게 (한마디 자리)
 	if String(a.get("quote", "")) != "":
-		var quote: Label = _card_line(inner, "「%s」" % a.quote, 12, Color(1, 1, 1, 0.75))
+		var quote: Label = _card_line(inner, "「%s」" % a.quote, 13, Color(1, 1, 1, 0.75))
 		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		quote.custom_minimum_size.x = CARD_SIZE.x - 30
 	return card

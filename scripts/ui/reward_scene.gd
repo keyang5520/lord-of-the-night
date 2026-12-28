@@ -64,7 +64,7 @@ func _ready() -> void:
 
 func _show_offer(note: String = "") -> void:
 	var offer: Array[Dictionary] = _run.make_spoils_offer()
-	var head: String = ("%s 쓰러뜨렸다 — 한 번 더 고른다. " % BattleTypes.josa(String(_run.gatekeeper_tonight), "을", "를") if _run.is_field() else "보스를 잡았다 — 한 번 더 고른다. ") if _run.is_bonus_pick() else ""
+	var head: String = ("%s 쓰러뜨렸다 — 한 번 더 고른다. " % BattleTypes.josa(String(_run.gatekeeper_tonight), "을", "를")) if _run.is_bonus_pick() else ""
 	if not _run.quest_spoil_now.is_empty():  # 퀘스트 전리품 (C-141): 💀4는 금색 1장 보장
 		head = "퀘스트 보상 — %s %s. " % [String(_run.quest_spoil_now.title), QuestRewards.skulls(int(_run.quest_spoil_now.grade))]
 	var more: String = "앞으로 %d번 고릅니다. " % _run.picks_left if _run.picks_left > 1 else ""
@@ -253,10 +253,10 @@ func _after_pick(text: String) -> void:
 	if _run.picks_left > 0:
 		_show_offer(text + " ")
 		return
-	if _run.is_field() and _run.quests != null and not _run.start_quest_spoil().is_empty():  # 퀘스트 전리품 (C-141): 밤의 전리품 다음
+	if _run.quests != null and not _run.start_quest_spoil().is_empty():  # 퀘스트 전리품 (C-141): 밤의 전리품 다음
 		_show_offer(text + " ")
 		return
-	if _run.is_field() and _run.quests != null and not _run.quests.recruits.is_empty():  # 「찾아온 사람들」 (C-141 6-4)
+	if _run.quests != null and not _run.quests.recruits.is_empty():  # 「찾아온 사람들」 (C-141 6-4)
 		_show_recruit_pick(text)
 		return
 	if _show_skill_pick(text):
@@ -275,7 +275,7 @@ func _after_pick(text: String) -> void:
 		return
 	GameState.save_run()
 	_clear(text + "\n\n낮이 지나고 다시 해가 진다. (자동 저장됨)")
-	var where: String = "검은 숲" if _run.is_field() else _run.current_encounter().title
+	var where: String = "검은 숲"
 	_main_choice("%d일 밤 출발 ▶" % _run.current_day(), where, _go_battle)
 	_add_choice("메뉴로", "", _go_menu)
 
@@ -654,7 +654,7 @@ func _build_ui() -> void:
 
 	var top: HBoxContainer = _band(root, MoonTheme.HEAD.darkened(0.25))
 	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 22)
+	GameTheme.title(_title, 22)
 	_title.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(_title)
@@ -683,7 +683,7 @@ func _build_ui() -> void:
 	_head = Label.new()
 	_head.name = "RewardHead"
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_head.add_theme_font_size_override("font_size", 26)
+	GameTheme.title(_head, 26)
 	_head.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
 	center.add_child(_head)
 	_prompt = Label.new()

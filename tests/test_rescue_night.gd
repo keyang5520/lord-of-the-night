@@ -351,11 +351,12 @@ func _early_exp() -> void:
 	var got: Array = []
 	for day: int in [1, 5, 9, 12]:
 		var at: RunState = _run_at(day)
-		var fight: BattleLogic = BattleLogic.from_encounter(at.night_encounter(ask), at)
+		var fight: DarkBattleLogic = DarkBattleLogic.from_encounter(at.night_encounter(ask), at)
 		for u: BattleUnit in fight.units:
 			if u.team == BattleUnit.Team.ENEMY:
 				u.hp = 0
 				u.leave_field()
+		fight.step()
 		got.append(fight.get_reward_exp())
 	_check(int(got[0]) > 0 and got.all(func(n: int) -> bool: return n == int(got[0])), "같은 적 · 같은 레벨이면 1 · 5 · 9 · 12일 밤 경험치가 같음 %s" % [got])
 	var run: RunState = _run_at(4, ["h_kas"])

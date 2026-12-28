@@ -26,7 +26,7 @@ func _kas() -> bool:
 func _stand(with_guests: bool) -> Array:
 	var steps: Array = super(with_guests)
 	if with_guests and not bool(_t.audit.result.get("done", false)):  # 8일 아침에는 남작의 마차가 먼저 떠나고 없음
-		steps.append({"do": "actor", "id": "baron", "at": _baron_spot(), "sprite": "baron"})
+		steps.append({"do": "actor", "id": "baron", "at": _baron_spot(), "sprite": "baron_day"})
 	return steps
 
 
@@ -53,7 +53,7 @@ func _baron_comes() -> Array:
 	inward = inward.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 3.4)
 	inward.append(_baron_spot())
 	return [{"do": "caption", "text": "마차가 한 대 더 섭니다"},
-		{"do": "actor", "id": "baron", "at": inward[0], "sprite": "baron"},
+		{"do": "actor", "id": "baron", "at": inward[0], "sprite": "baron_day"},
 		{"do": "walk", "id": "baron", "path": inward, "follow": false},
 		{"do": "caption", "text": ""},
 		_say("baron", "베르톨트 케일이오. 이웃이 될지도 모르는 분인데, 얼굴은 봐야지."),
@@ -61,7 +61,7 @@ func _baron_comes() -> Array:
 		_say("baron", "기사단에서 받은 귀한 등입니다. 어떤 바람에도 안 꺼지지요."),
 		{"do": "panel", "build": _lamp_panel.bind("gold", "받침에 문장이 있던 자리가 긁혀 나가 있습니다.")},
 		_say("mirabel", "(…우리 집 성문에 걸려 있던 등이다.)", "angry"),
-		_say("", "세바스가 찻잔을 내려놓습니다. 받침과 부딪히는 소리가 납니다. 삼십 년 동안 한 번도 난 적 없는 소리입니다."),
+		_say("", "세바스가 찻잔을 내려놓습니다. 받침과 부딪히는 소리가 납니다. 백 년 동안 한 번도 난 적 없는 소리입니다."),
 		_say("mirabel", "콜록… 참, 따뜻해 보이네요.", "cough"),
 		_say("baron", "이런 깊은 숲에서 길을 찾는 건 제 특기였지요."),
 		_say("", "미라벨은 아무 대답도 하지 않습니다.")]
@@ -87,7 +87,7 @@ func _night_options() -> Array:
 	return [
 		{"name": "NightDine", "text": "식탁에서 속인다: 남작 곁에 앉아 질문 셋에 답합니다 (밤 점수 최대 20 · 말이 어긋나면 위험)", "on": func() -> Array:
 			audit.choose_night("dine")
-			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + _question(0)},
+			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + [{"do": "backdrop", "bg": "supper", "lamp": "sill", "guest": "otto"}] + _question(0)},
 		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 창가의 등불 빛을 피해 세 곳을 뒤집니다 (들키면 위험)", "on": func() -> Array:
 			_log(audit.choose_night("cart"))
 			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
@@ -115,7 +115,7 @@ func _part() -> Array:
 	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
 	_t._day_report.append(DIARY)
 	_log(DIARY)
-	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron"},
+	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"},
 		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
 		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
 		_say("mirabel", "저 등 밑에서 숙제를 했어. 바람이 불어도 안 꺼지니까.", "troubled"),
@@ -130,14 +130,14 @@ func _question(i: int) -> Array:
 	if i == 0:
 		return _alibi_question()
 	if i == 1:
-		return [_say("", "마늘 수프가 나옵니다. 세바스가 아가씨 몫까지 조용히 비웁니다. 두 그릇째에도 표정이 없습니다.")] + super(i)
+		return [_say("", "마늘 수프가 나옵니다. 세바스가 아가씨 몫까지 조용히 비웁니다. 두 그릇째에도 표정이 없습니다.")] + _seen_hands() + super(i)
 	if i > 2:
 		_log("오토와 남작과 저녁을 함께했습니다. (밤 %d점)" % int(_t.audit.result.night_score))
 		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."
 		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
-		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka)] + _part()
+		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), {"do": "backdrop", "bg": ""}] + _part()
 	var r: BaronRules = BaronPlan.rules()
-	var steps: Array = [_say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
+	var steps: Array = [{"do": "backdrop", "bg": "supper", "lamp": "table"}, _say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
 	if _kas():
 		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
 	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": [
@@ -157,19 +157,23 @@ func _question(i: int) -> Array:
 ## 첫 물음: 남작이 첫날 밤 핑계를 글자 그대로 되물음. 지키면 토빈이 거들고, 바꾸면 두 말을 나란히 읊음
 func _alibi_question() -> Array:
 	var run: RunState = GameState.run
-	var mine: String = LieThread.alibi(run) if LieThread.ALIBI.has(LieThread.alibi(run)) else "sick"
 	var steps: Array = [_say("", "오토가 수저를 들기도 전에, 남작이 먼저 입을 엽니다.")]
+	var words: Dictionary = {"sick": "「열이 나서 누워 있었어요. 뒷문은 모르겠어요.」", "pray": "「기도하러 뒤뜰에 나갔어요.」", "sleep": "「일찍 잠들어서, 저는 모르는 일이에요.」"}
 	var options: Array = []
 	for id: String in LieThread.ALIBIS:
-		options.append({"name": "Alibi_" + id, "text": "「%s」" % {"sick": "네. 열이 나서 누워 있었어요.", "pray": "네. 밤새 기도했어요." if mine == "pray" else "기도하고 있었어요.", "sleep": "네. 일찍 잠들었어요." if mine == "sleep" else "일찍 잠들었어요."}[id] if id == mine or id != "sick" else "「열이 나서 누워 있었어요.」",
-			"on": _alibi_answer.bind(id)})
+		options.append({"name": "Alibi_" + id, "text": words[id], "on": _alibi_answer.bind(id)})
 	steps.append({"do": "choice", "who": "baron", "text": "(질문 1/3) " + LieThread.table_question(run), "options": options})
 	return steps
 
 
+## 놓친 목격자가 있으면 (전투 → 낮의 반응 → 식탁): 남작이 세어 온 수와 부엌의 반응
+func _seen_hands() -> Array:
+	var said: Array[String] = LieThread.table_witness(GameState.run)
+	return [_say("baron", said[0]), _say("", said[1])] if not said.is_empty() else []
+
+
 func _alibi_answer(id: String) -> Array:
 	var run: RunState = GameState.run
-	var other: String = LieThread.slipped(run)
 	var res: Dictionary = LieThread.answer_table(run, id)
 	var steps: Array = []
 	if bool(res.vouch):

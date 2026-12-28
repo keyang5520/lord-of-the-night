@@ -10,6 +10,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(120.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (120초) — 멈춤")
@@ -133,27 +134,6 @@ func _run() -> void:
 	gs.run.levels[hid0] = 3
 	gs.run.skill_offer = {}
 	_check(gs.run.next_skill_pick().is_empty(), "동료 3레벨: 새 규칙에선 방향 고르기가 없음 (4-4)")
-	DarkBattleLogic.kinds_override = PackedStringArray()  # 아래는 옛 규칙의 동료 방향 고르기 화면 (옛 전투와 함께 단계 6에서 지움)
-
-	# 동료: 3레벨 방향 고르기, 칸을 채워 둠
-	print("[동료 Lv3 · 칸 참]")
-	var hid: String = gs.run.add_hunter(2, "archer", "브람", "h_bram")
-	gs.run.levels[hid] = 3
-	var data: UnitData = gs.run.roster()[hid]
-	var have: Array = gs.run.cards_of(hid).duplicate()
-	for sid: String in data.levelup_skills:  # 칸이 찰 때까지 다른 스킬을 넣어 둠 (3레벨 방향 두 장은 빼고)
-		if have.size() >= gs.run.card_slots(hid):
-			break
-		if not have.has(sid) and data.levelup_skills.find(sid) % 3 != 0:
-			have.append(sid)
-	gs.run.cards[hid] = have
-	print("  (동료 칸 %d/%d, 참 = %s)" % [gs.run.cards_of(hid).size(), gs.run.card_slots(hid), gs.run.slots_full(hid)])
-	gs.run.skill_offer = {}
-	change_scene_to_file(REWARD_SCENE)
-	await _frames(5)
-	gs.first_guide.clear()
-	ConfirmBox.close_any()
-	await _pick_one(gs, "동료")
 
 	gs.delete_save()
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

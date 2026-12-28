@@ -1,6 +1,6 @@
 class_name TitleScene
 extends Control
-## 타이틀 화면 (C-212, screens.md 「타이틀 화면」): 이어하기 · 새 게임 시작 · 불러오기 · 환경설정 · 개발자 테스트 영지 · 게임 종료.
+## 타이틀 화면 (C-212, screens.md 「타이틀 화면」): 이어하기 · 새 게임 시작 · 불러오기 · 환경설정 · 게임 종료. 시험판 · 개발용 줄은 dev_lines (F10) 뒤에.
 ## 배경은 TitleArt (낮 ↔ 밤 폐허 저택). 불러오기 · 환경설정은 일시정지 메뉴 (PauseMenu)의 같은 창을 씀.
 ## 마우스를 올리거나 ↑ ↓ 로 고르고 (▶), 클릭 · Enter로 누름.
 
@@ -17,6 +17,9 @@ const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
 ## 시험판 줄의 나머지 셋: 단추 이름 · 글 · 전투
 const RESCUES: Array[Array] = [["TitleRescueBram", "브람", "bram"], ["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
+
+## 시험판 · 개발용 줄을 보일지. 보통은 숨기고, 개발 빌드에서 debug_menu (F10)로 켜고 끔. --dev나 --script (테스트)로 뜨면 처음부터 보임
+static var dev_lines: bool = OS.is_debug_build() and _asked_for_dev()
 
 var _art: TitleArt
 var _menu: VBoxContainer
@@ -71,22 +74,23 @@ func _make_logo() -> void:
 func _make_menu() -> void:
 	_menu = VBoxContainer.new()
 	_menu.name = "TitleMenu"
-	_menu.add_theme_constant_override("separation", 1)
-	_menu.position = Vector2(LEFT, 192)
+	_menu.add_theme_constant_override("separation", 1 if dev_lines else 8)
+	_menu.position = Vector2(LEFT, 192 if dev_lines else 218)
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
 	var info: String = GameState.continue_info()
 	var resume: Button = _item("이어하기" + (" (%s)" % info if info != "" else ""), "TitleContinue", _continue)
 	resume.disabled = info == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
-	_item("초기 전투", "TitleOpening", _opening_battle)
-	_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
-	_rescue_row()
-	_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
+	if dev_lines:
+		_item("초기 전투", "TitleOpening", _opening_battle)
+		_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
+		_rescue_row()
+		_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameState.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
-	if OS.is_debug_build():  # 내보낸 게임에는 안 보임
+	if dev_lines:
 		_item("개발자 테스트 영지 (개발용)", "TitleDev", _open_dev)
 	_item("게임 종료", "TitleQuit", func() -> void: get_tree().quit())
 	var usable: Array[Button] = _items.filter(func(b: Button) -> bool: return not b.disabled)
@@ -95,6 +99,16 @@ func _make_menu() -> void:
 		usable[i].focus_neighbor_bottom = usable[i].get_path_to(usable[(i + 1) % usable.size()])
 	_picked = usable[0]
 	_picked.grab_focus()
+
+
+static func _asked_for_dev() -> bool:
+	return OS.get_cmdline_args().has("--script") or OS.get_cmdline_args().has("-s") or OS.get_cmdline_user_args().has("--dev")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event.is_action_pressed("debug_menu"):
+		dev_lines = not dev_lines
+		get_tree().reload_current_scene()
 
 
 ## 동료 구출 시험판 다섯 전투를 한 줄에 (위아래 이동은 브란만, 나머지는 → 또는 마우스)
@@ -117,7 +131,8 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 38)
 	b.icon = _cursor(Color.TRANSPARENT)
 	b.add_theme_constant_override("h_separation", 12)
-	b.add_theme_font_size_override("font_size", 21)
+	b.add_theme_font_override("font", GameTheme.pixel(20 if dev_lines else 24))
+	b.add_theme_font_size_override("font_size", 20 if dev_lines else 24)
 	b.add_theme_constant_override("outline_size", 5)
 	b.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.09, 0.85))
 	b.add_theme_color_override("font_color", MoonTheme.INK2)
@@ -284,7 +299,7 @@ func _new_game() -> void:
 
 
 func _start_new_game() -> void:
-	GameState.start_new_run(GameState.FIELD_PLAN, true)  # 새 이야기로 (C-267). 옛 서장으로 되돌리려면 true만 지움
+	GameState.start_new_game()  # 새 이야기 · 시작 전투부터
 	get_tree().change_scene_to_file(GameState.run_scene())
 
 

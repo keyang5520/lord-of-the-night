@@ -10,6 +10,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 강한 몹 자리 배율을 봄
 	_run("데이터: 남 · 북 적 역할 · 무대 틀 · 스위치", _test_data)
 	_run("빛 1 성광 (사제 기도)", _test_holy)
 	_run("빛 2 탐조등 (포탑)", _test_search)
@@ -111,7 +112,6 @@ func _test_data() -> void:
 		if (load("res://data/enemies/%s.tres" % id) as UnitData).light_role != String(want[id]):
 			bad.append(id)
 	_check(bad.is_empty(), "enemies.csv light_role: 은 · 사제 · 화약 · 방패 · 포탑 · 석상 · 박쥐 · 망령 · 심판관 %s" % ", ".join(bad))
-	_check(DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale"), "스위치에 strong · finale")
 	_check(DarkStageData.find(DarkStageData.pick("south", "ruin", 1)).region == "south" and DarkStageData.find(DarkStageData.pick("north", "dwarf", 1)).region == "north", "남 · 북 무대 틀")
 	var all_boss: bool = true
 	for realm: String in ["west", "east", "south", "north"]:
@@ -253,7 +253,7 @@ func _test_roles() -> void:
 	_check(wraith.snatch_block_reason(w).contains("망령") and not wraith.snatch(w) and DarkLordAi.dark_foes(wraith).is_empty(), "망령: 어둠 속에서는 안 잡힘 (영주 AI도 안 노림)")
 	w.pos = FIRE
 	wraith.carried_blood = 5
-	_check(wraith.snatch(w) and w.hp == 960 and wraith.carried_blood == 5, "불빛 안에서만 낚아챌 수 있음 · 피 없음")
+	_check(wraith.snatch(w) and w.hp == 920 and wraith.carried_blood == 5, "불빛 안에서만 낚아챌 수 있음 · 피 없음")
 	# 박쥐 떼
 	var bat := _logic([_foe_data("박쥐 떼", "bat", {"faction": "beast", "speed": 60.0})], "", "dh_veil", [_data("전사", 500, 0, {"speed": 0.001}), _data("궁수", 500, 0, {"speed": 0.001, "ranged": true})])
 	var b: DarkUnit = _foe(bat, 0)

@@ -6,9 +6,8 @@ extends Node
 ## Windows에서는 %APPDATA%/Godot/app_userdata/<프로젝트 이름>/ 아래에 생긴다.
 ## 테스트 (--script로 뜬 실행)는 user://test/<스크립트 이름>/ 아래에만 쓴다: 플레이 저장을 못 건드리게 (user_file())
 
-## 새 게임 = 필드 런. 전투만 런(고정 전투 10개)은 빠른 확인용
+## 새 게임 = 필드 런.
 const FIELD_PLAN: String = "res://data/run/stage1_field.tres"
-const RUN_PLAN: String = "res://data/run/stage1_run.tres"
 ## 밤 지도 (C-049)
 const NIGHT_MAP_SCENE: String = "res://scenes/field/night_map.tscn"
 const FIELD_RULES: String = "res://data/field/rules.tres"
@@ -95,6 +94,7 @@ func _prepare_test_dir() -> void:
 func _ready() -> void:
 	_prepare_test_dir()
 	_set_fallback_fonts()
+	GameTheme.apply(get_tree())
 	first_guide = FirstGuide.new()
 	first_guide.state = self
 	add_child(first_guide)
@@ -199,8 +199,8 @@ func start_oath_trial() -> void:
 	field_region_chosen = true
 
 
-## story: 새 이야기 (C-228 · C-267)로 시작. 시작 화면의 「새 게임 시작」이 켬 (테스트 영지 · 테스트 스크립트는 기존 서장 그대로)
-func start_new_run(plan_path: String = FIELD_PLAN, story: bool = false) -> void:
+## story: 새 이야기 (C-228 · C-267)로 시작. 끄는 것은 옛 테스트 영지와 옛 테스트 (RunState.default_story)뿐
+func start_new_run(plan_path: String = FIELD_PLAN, story: bool = RunState.default_story) -> void:
 	trial = false
 	run = RunState.new(load(plan_path))
 	run.rng.randomize()
@@ -218,27 +218,54 @@ func start_new_run(plan_path: String = FIELD_PLAN, story: bool = false) -> void:
 
 ## 테스트 영지 (C-145, 개발용): 새 런 → data/run/test_*.json 상태로 채움 → 저장 (지금 저장을 덮어씀). 그 뒤는 보통 런과 같음
 func start_test_run(path: String) -> Array[String]:
-	start_new_run()
+	start_new_run(FIELD_PLAN, false)  # 이야기는 테스트 영지 파일이 정함
 	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(path))
 	save_run()
 	return warn
 
 
+## 새 게임의 맨 앞: 시작 전투 「붉은달 성의 밤」을 아직 안 끝냈나. 도중에 껐다 켜면 그 전투 처음부터
+const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
+const OPENING_DUE: String = "opening_battle"
+
+
+func opening_battle_due() -> bool:
+	return run != null and run.prologue and run.field_flags.has(OPENING_DUE)
+
+
+## 「새 게임 시작」: 새 이야기 + 맨 앞에 시작 전투
+func start_new_game() -> void:
+	start_new_run(FIELD_PLAN, true)
+	run.field_flags[OPENING_DUE] = true
+	save_run()
+
+
+## 시작 전투를 끝냄 (건너뛰기도): 다시 안 나옴
+func opening_battle_done() -> void:
+	selected_encounter = null
+	if run != null:
+		run.field_flags.erase(OPENING_DUE)
+		save_run()
+
+
 ## 런의 다음 화면 (필드 모드면 필드, 아니면 전투)
 func run_scene() -> String:
-	if run != null and run.is_field() and run.act_over != "":  # 1막이 끝난 저장 (C-224): 엔딩 · 「1막 완료」 화면
+	if run != null and run.act_over != "":  # 1막이 끝난 저장 (C-224): 엔딩 · 「1막 완료」 화면
 		return ENDING_SCENE
 	if run != null and run.reward_pending:  # 귀환 정산 도중에 끈 저장 (C-224): 보상 화면부터
 		return REWARD_SCENE
+	if opening_battle_due():
+		selected_encounter = load(OPENING_BATTLE)
+		return BATTLE_SCENE
 	if run != null and run.prologue:
 		return TERRITORY_SCENE  # 0일 낮부터
-	if run != null and run.is_field() and run.night_done and run.picks_left == 0:
+	if run != null and run.night_done and run.picks_left == 0:
 		return TERRITORY_SCENE  # 쉬기 뒤 저장 → 새벽 영지에서 이어하기
 	if run != null and bool(run.hunters.get("active", false)):  # 사냥꾼의 밤 도중 (C-050): 지금 웨이브부터
 		field_encounter = run.hunters_encounter()
 		hunters_battle = true
 		return BATTLE_SCENE
-	return NIGHT_MAP_SCENE if run != null and run.is_field() else BATTLE_SCENE
+	return NIGHT_MAP_SCENE if run != null else BATTLE_SCENE
 
 
 # ── 저장 파일 (C-224) ─────────────────────────────────
@@ -280,7 +307,7 @@ func _parse_save(path: String) -> Dictionary:
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
 		return {}
 	var data: Dictionary = json.data
-	if int(data.get("version", 0)) != RunState.SAVE_VERSION or not ResourceLoader.exists(String(data.get("plan", RUN_PLAN))):
+	if int(data.get("version", 0)) != RunState.SAVE_VERSION or not ResourceLoader.exists(String(data.get("plan", ""))):
 		return {}
 	return data
 
@@ -329,7 +356,7 @@ func load_run(path: String = "") -> bool:
 	trial = false
 	dungeon = null  # 던전 시험판 도중 불러오기 (C-324): 본편 전투가 던전으로 돌아가지 않게
 	var parsed: Dictionary = _parse_save(real)
-	run = RunState.from_dict(load(String(parsed.get("plan", RUN_PLAN))), parsed)
+	run = RunState.from_dict(load(String(parsed.plan)), parsed)
 	run.rng.randomize()
 	selected_encounter = null
 	night_map = null

@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="NightEventData" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/night_event_data.gd" id="1_3ipq2"]
+
+[resource]
+script = ExtResource("1_3ipq2")
+id = "traveler_jonas"
+display_name = "모닥불 옆의 남자"
+stage = 0
+weight = 0
+condition = "traveler"
+text = "한 남자가 모닥불 옆에 앉아 잠들어 있습니다. 오른손에는 털장갑, 왼손은 맨손입니다. 발치에 숯으로 쓴 판자가 있습니다. 「리제야, 아빠 먼저 간다. 잿불 마을 영주님은 사람을 받아 주신대. 제일 따뜻한 집 맡아 둘게.」 불이 꺼져 갑니다."
+choices = Array[Dictionary]([{
+"effects": {
+"blood": Array[int]([10, 14, 20]),
+"jonas": "drank",
+"report": "숲길 모닥불이 새벽에 저절로 꺼졌다고 합니다. 앉아 있던 분은 안 보이고요.",
+"suspicion": 10
+},
+"minutes": 10,
+"text": "피를 마신다"
+}, {
+"effects": {
+"blood": Array[int]([3, 5, 7]),
+"jonas": "sipped",
+"lord_hp_pct": -5,
+"suspicion": 2
+},
+"minutes": 10,
+"text": "깨우지 않고 조금만"
+}, {
+"effects": {
+"jonas": "spared"
+},
+"minutes": 10,
+"text": "장작을 하나 더 넣고 간다"
+}])
+must_choose = true

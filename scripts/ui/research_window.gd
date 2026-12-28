@@ -145,7 +145,7 @@ func _build_head() -> PanelContainer:
 	head.add_child(title)
 	var pause := Label.new()
 	pause.text = " 영지 시계 멈춤 "
-	pause.add_theme_font_size_override("font_size", 11)
+	pause.add_theme_font_size_override("font_size", 13)
 	pause.add_theme_color_override("font_color", MoonTheme.SILVER)
 	pause.add_theme_stylebox_override("normal", MoonTheme.box(Color(MoonTheme.DOING, 0.25), Color(MoonTheme.DOING, 0.8), 1, 2.0))
 	pause.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -154,7 +154,7 @@ func _build_head() -> PanelContainer:
 	fill.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(fill)
 	_level_label = Label.new()
-	_level_label.add_theme_font_size_override("font_size", 12)
+	_level_label.add_theme_font_size_override("font_size", 13)
 	_level_label.add_theme_color_override("font_color", MoonTheme.INK2)
 	_level_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(_level_label)
@@ -221,7 +221,7 @@ func _layout_tree(width: float) -> void:
 		n.add_theme_color_override("font_color", MoonTheme.INK)
 		names.add_child(n)
 		var c := Label.new()
-		c.add_theme_font_size_override("font_size", 11)
+		c.add_theme_font_size_override("font_size", 13)
 		c.add_theme_color_override("font_color", MoonTheme.INK3)
 		names.add_child(c)
 		_lane_counts[lane[0]] = c
@@ -308,7 +308,7 @@ func _fill_node(parent: Control, tex: Texture2D, glyph: String, title: String, s
 	var sub_label := Label.new()
 	sub_label.text = sub
 	sub_label.clip_text = true
-	sub_label.add_theme_font_size_override("font_size", 11)
+	sub_label.add_theme_font_size_override("font_size", 13)
 	sub_label.add_theme_color_override("font_color", sub_color)
 	sub_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sub_row := HBoxContainer.new()
@@ -416,7 +416,7 @@ func rebuild() -> void:
 				width = 3
 				(parts[4] as ProgressBar).value = r.progress()
 			"available":
-				sub.text = "가능 · %d시간" % d.hours
+				sub.text = "가능 %d시간" % d.hours
 			"short":
 				var key: String = _short_key(d)
 				(parts[3] as TextureRect).texture = BuildingPanel.res_icon(key)
@@ -449,14 +449,14 @@ func _rebuild_top() -> void:
 	for look: String in LOOKS:
 		var l := Label.new()
 		l.text = String(LOOKS[look][0])
-		l.add_theme_font_size_override("font_size", 12)
+		l.add_theme_font_size_override("font_size", 13)
 		l.add_theme_color_override("font_color", LOOKS[look][1] as Color)
 		_top_box.add_child(l)
 	if r.current != "":
 		var now := Label.new()
 		now.name = "ResearchNow"
 		now.text = "▶ %s %d%% · 남은 %d시간" % [ResearchLogic.data(r.current).display_name, int(round(r.progress() * 100.0)), r.hours_left()]
-		now.add_theme_font_size_override("font_size", 12)
+		now.add_theme_font_size_override("font_size", 13)
 		now.add_theme_color_override("font_color", Color("d9c8ff"))
 		_top_box.add_child(now)
 		var bar: Control = _bar(r.progress(), 120.0)
@@ -481,7 +481,7 @@ func _rebuild_top() -> void:
 	mats.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	mats.tooltip_text = mats.text
 	mats.mouse_filter = Control.MOUSE_FILTER_PASS
-	mats.add_theme_font_size_override("font_size", 12)
+	mats.add_theme_font_size_override("font_size", 13)
 	mats.add_theme_color_override("font_color", MoonTheme.INK2)
 	_top_box.add_child(mats)
 
@@ -532,13 +532,13 @@ func _rebuild_detail() -> void:
 	var title := Label.new()
 	title.name = "ResearchTitle"
 	title.text = d.display_name
-	title.add_theme_font_size_override("font_size", 20)
+	GameTheme.title(title, 20)
 	title.add_theme_color_override("font_color", MoonTheme.INK)
 	name_col.add_child(title)
 	var opens := Label.new()
 	opens.text = ResearchLogic.opens_text(selected)
 	opens.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	opens.add_theme_font_size_override("font_size", 12)
+	opens.add_theme_font_size_override("font_size", 13)
 	opens.add_theme_color_override("font_color", MoonTheme.INK2)
 	name_col.add_child(opens)
 	var need: Array = []
@@ -576,7 +576,7 @@ func _rebuild_detail() -> void:
 		swap.focus_mode = Control.FOCUS_NONE
 		swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		MoonTheme.style_button(swap)
-		swap.add_theme_font_size_override("font_size", 12)
+		swap.add_theme_font_size_override("font_size", 13)
 		swap.pressed.connect(func() -> void:
 			if _t.research.swap(_t, selected):
 				changed.emit()
@@ -654,7 +654,7 @@ func _column(label: String, lines: Array) -> void:
 	_detail.add_child(col)
 	var name_label := Label.new()
 	name_label.text = label
-	name_label.add_theme_font_size_override("font_size", 11)
+	name_label.add_theme_font_size_override("font_size", 13)
 	name_label.add_theme_color_override("font_color", MoonTheme.INK3)
 	col.add_child(name_label)
 	for l: Variant in lines:

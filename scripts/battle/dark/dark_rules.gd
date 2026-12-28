@@ -11,7 +11,26 @@ extends Resource
 @export var lit_snatch_cooldown: float = 2.5
 @export var lit_penalty_delay: float = 0.5
 
+@export_group("스킬마다 다른 한 가지 (J-1)")
+## 장막: 불이 꺼지는 순간 빛 속에 있던 적이 휘청이는 초 (강한 적은 빼고)
+@export var veil_startle: float = 1.0
+## 속삭임: 어둠에 닿으면 굳는 초 · 홀린 등이 남는 초 · 다음 낚아채기 배율
+@export var whisper_hold: float = 1.5
+@export var charm_seconds: float = 3.0
+@export var charm_mult: float = 1.5
+## 올가미: 끌려온 적과 부딪힌 적이 휘청이는 초 · 부딪히는 거리
+@export var tether_stagger: float = 0.8
+@export var tether_bump: float = 55.0
+## 피의 가호로 노림을 버티면: 때린 적이 기절하는 초
+@export var parry_stun: float = 2.0
+## 서약의 잔: 피를 내준 동료의 공격 +% · 초
+@export var oath_fury: int = 40
+@export var oath_fury_seconds: float = 6.0
+
 @export_group("노림 (DarkMenace)")
+## 망령이 지닌 피를 빼앗는 양 (이보다 적게 지녔으면 안 노림) · 사제의 찬송이 낫게 하는 적 최대 HP 비율
+@export var drain_blood: int = 3
+@export var hymn_heal: float = 0.08
 ## 나오는 전투 종류 · 첫 번째까지 · 그다음 사이 · 자세를 잡는 초 · 손에 끊겼을 때 휘청이는 초
 @export var menace_kinds: PackedStringArray = PackedStringArray(["night"])
 @export var menace_first: float = 7.0
@@ -19,7 +38,7 @@ extends Resource
 @export var menace_seconds: float = 3.5
 @export var menace_stagger: float = 1.0
 ## 맞으면 잃는 HP (동료 최대 HP의 비율, 적 1레벨 → 8레벨) · 피의 가호를 받는 중이면 곱함
-@export var menace_hurt_low: float = 0.14
+@export var menace_hurt_low: float = 0.1
 @export var menace_hurt_high: float = 0.24
 @export var menace_bless_mult: float = 0.4
 ## 치켜든 횃불: 빛 반지름 배율 · 초
@@ -204,7 +223,7 @@ extends Resource
 @export var prologue_bram_corner: float = 0.5
 @export var oath_bram_corner: float = 1.25
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 안의 적을 낚아채면 드러나 맞아요. 불 밖으로 나올 때를 기다리세요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
+@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 브람이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
 @export var oath_lines: Dictionary = {"tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 화면을 누르거나 6번을 눌러 본모습을 드러내세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개

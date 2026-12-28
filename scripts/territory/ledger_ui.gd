@@ -551,5 +551,5 @@ func notice_section() -> Control:
 	var people: Array[int] = gate.notice_people(gate.notices_today())
 	post.tooltip_text = why if why != "" else "%d시간 안에 갈림길에 지원자 %d~%d명. %d%%는 숙련 지원자 (계약금 %d)" % [r.hire_notice_hours, people[0], people[1], roundi(gate.notice_skilled() * 100), r.skilled_signing_fee]
 	if gate.notice_at >= 0 and gate.notice_day == _t.day:
-		_label(col, "공고를 붙였습니다. 곧 갈림길에 사람이 옵니다.", 12, CozyTheme.INK2)
+		_label(col, "공고를 붙였습니다. 곧 갈림길에 사람이 옵니다.", 13, CozyTheme.INK2)
 	return col

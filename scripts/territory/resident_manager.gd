@@ -96,7 +96,7 @@ func _init(p_scene: Node) -> void:
 		dot.text = "●"
 		dot.visible = false
 		dot.add_theme_color_override("font_color", CozyTheme.ROSE)
-		dot.add_theme_font_size_override("font_size", 12)
+		dot.add_theme_font_size_override("font_size", 13)
 		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		dot.offset_left = -14
@@ -526,7 +526,7 @@ func _fill_head() -> void:
 			var label := Label.new()
 			label.text = String(col[1])
 			label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			label.add_theme_font_size_override("font_size", 12)
+			label.add_theme_font_size_override("font_size", 13)
 			label.add_theme_color_override("font_color", CozyTheme.INK2)
 			_head.add_child(_cell(label, width, HEAD_H))
 			continue
@@ -540,7 +540,7 @@ func _fill_head() -> void:
 			arrow = " ▼" if (bool(FIRST_DESC.get(key, false)) != sort_rev) else " ▲"
 		button.text = String(col[1]) + arrow
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if key in ["mood", "fatigue", "hunger"] else HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 12)
+		button.add_theme_font_size_override("font_size", 13)
 		button.add_theme_color_override("font_color", GOLD if sort_key == key else CozyTheme.INK2)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
@@ -614,7 +614,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 		var rank_mark := Label.new()
 		rank_mark.name = "RowRank_%d" % id
 		rank_mark.text = rank
-		rank_mark.add_theme_font_size_override("font_size", 11)
+		rank_mark.add_theme_font_size_override("font_size", 13)
 		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
 		name_cell.add_child(rank_mark)
 	if bond_text != "":  # 이름 옆 ♥ (C-256)
@@ -636,7 +636,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	att_label.name = "RowAttitude_%d" % id
 	att_label.clip_text = true
 	att_label.text = "%s %s" % [book.attitude_icon(att), book.attitude_name(att)]
-	att_label.add_theme_font_size_override("font_size", 12)
+	att_label.add_theme_font_size_override("font_size", 13)
 	att_label.add_theme_color_override("font_color", attitude_color(att))
 	row.add_child(_cell(att_label, _width("attitude"), ROW_H))
 	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
@@ -647,7 +647,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	job_pick.clip_text = true
 	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
 	_no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
-	job_pick.add_theme_font_size_override("font_size", 12)
+	job_pick.add_theme_font_size_override("font_size", 13)
 	job_pick.tooltip_text = book.job_text(p)
 	job_pick.disabled = scene._day_done
 	var places: Array = scene._workplace_items(p, true)
@@ -672,7 +672,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	skill_label.name = "RowSkill_%d" % id
 	skill_label.clip_text = true
 	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
-	skill_label.add_theme_font_size_override("font_size", 12)
+	skill_label.add_theme_font_size_override("font_size", 13)
 	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else CozyTheme.INK2)
 	row.add_child(_cell(skill_label, _width("skill"), ROW_H))
 	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
@@ -688,7 +688,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	home.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var homeless: bool = book.homeless().has(p)
 	home.text = "노숙" if homeless else scene._home_name(int(p.home))
-	home.add_theme_font_size_override("font_size", 12)
+	home.add_theme_font_size_override("font_size", 13)
 	home.add_theme_color_override("font_color", CozyTheme.BAD if homeless else CozyTheme.INK)
 	row.add_child(_cell(home, _width("home"), ROW_H))
 	# ◎ 위치
@@ -931,19 +931,19 @@ func _fill_detail(mood: int) -> void:
 		rank_mark.text = rank
 		rank_mark.tooltip_text = book.rank_tip(p)
 		rank_mark.mouse_filter = Control.MOUSE_FILTER_STOP
-		rank_mark.add_theme_font_size_override("font_size", 11)
+		rank_mark.add_theme_font_size_override("font_size", 13)
 		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
 		name_line.add_child(rank_mark)
 		info.add_child(name_line)
 	var sub := Label.new()
 	sub.name = "DetailSub"
 	sub.text = "%s · %s" % [book.years_text(p), table.races.get(p.race, p.race)]
-	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	info.add_child(sub)
 	var job := Label.new()
 	job.text = book.job_text(p)
-	job.add_theme_font_size_override("font_size", 12)
+	job.add_theme_font_size_override("font_size", 13)
 	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(job)
 	var bond: Button = scene.bond_button(p, "DetailBond")  # 상태창과 같은 분홍 한 줄 (C-256), 누르면 상대를 고름
@@ -961,7 +961,7 @@ func _fill_detail(mood: int) -> void:
 	var traits: PackedStringArray = []
 	for id: String in p.get("traits", []):
 		traits.append(table.trait_name(id))
-	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 12, CozyTheme.INK)
+	_detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
@@ -974,13 +974,13 @@ func _fill_detail(mood: int) -> void:
 		var key := Label.new()
 		key.text = String(stat[0])
 		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 12)
+		key.add_theme_font_size_override("font_size", 13)
 		key.add_theme_color_override("font_color", CozyTheme.INK2)
 		bars.add_child(key)
 		bars.add_child(scene._mini_bar(int(stat[1]), bool(stat[2]), 120.0))
 		var num := Label.new()
 		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[3]), int(stat[1]))]).strip_edges()
-		num.add_theme_font_size_override("font_size", 12)
+		num.add_theme_font_size_override("font_size", 13)
 		bars.add_child(num)
 	_detail.add_child(bars)
 	_detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, CozyTheme.INK)
@@ -988,10 +988,10 @@ func _fill_detail(mood: int) -> void:
 	_detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
 	var reasons: Array[Dictionary] = book.mood_reasons(p)
 	for r in reasons.slice(0, 6):
-		_detail_label("· %s %+d" % [r.text, r.value], 12, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
+		_detail_label("· %s %+d" % [r.text, r.value], 13, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
 	var memories: Array = p.get("memories", [])
 	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
-		_detail_label("「%s」" % String(memories[-1].get("text", "")), 12, CozyTheme.INK2).name = "DetailThought"
+		_detail_label("「%s」" % String(memories[-1].get("text", "")), 13, CozyTheme.INK2).name = "DetailThought"
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	var go := Button.new()

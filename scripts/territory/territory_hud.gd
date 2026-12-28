@@ -155,7 +155,7 @@ func build_top(parent: Container) -> void:
 			scale_row.mouse_filter = Control.MOUSE_FILTER_PASS
 			var fear_mark := Label.new()
 			fear_mark.text = "☠"
-			fear_mark.add_theme_font_size_override("font_size", 11)
+			fear_mark.add_theme_font_size_override("font_size", 13)
 			fear_mark.add_theme_color_override("font_color", ScaleBar.FEAR_COLOR)
 			scale_row.add_child(fear_mark)
 			_scale_bar = ScaleBar.new()
@@ -164,17 +164,17 @@ func build_top(parent: Container) -> void:
 			scale_row.add_child(_scale_bar)
 			var kind_mark := Label.new()
 			kind_mark.text = "♥"
-			kind_mark.add_theme_font_size_override("font_size", 11)
+			kind_mark.add_theme_font_size_override("font_size", 13)
 			kind_mark.add_theme_color_override("font_color", ScaleBar.KIND_COLOR)
 			scale_row.add_child(kind_mark)
 			_scale_label = Label.new()
 			_scale_label.name = "ScaleLabel"
-			_scale_label.add_theme_font_size_override("font_size", 11)
+			_scale_label.add_theme_font_size_override("font_size", 13)
 			_scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
 			scale_row.add_child(_scale_label)
 			people.add_child(scale_row)
 	_warn = Label.new()
-	_warn.add_theme_font_size_override("font_size", 11)
+	_warn.add_theme_font_size_override("font_size", 13)
 	_warn.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
 	people.add_child(_warn)
 	_status_box = VBoxContainer.new()
@@ -261,7 +261,7 @@ func build_top(parent: Container) -> void:
 	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복, C-068)"
 	dawn_button.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(dawn_button, CozyTheme.LILAC, 3.0)
-	dawn_button.add_theme_font_size_override("font_size", 11)
+	dawn_button.add_theme_font_size_override("font_size", 13)
 	dawn_button.visible = false
 	dawn_button.pressed.connect(func() -> void: scene.ask_skip_to_dawn())
 	line1.add_child(dawn_button)
@@ -271,7 +271,7 @@ func build_top(parent: Container) -> void:
 	dusk_button.tooltip_text = "18:00까지 빨리 감기 (도중에 일이 생기면 멈춤 · 출발은 18:00에 물음)"
 	dusk_button.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(dusk_button, CozyTheme.LILAC, 3.0)
-	dusk_button.add_theme_font_size_override("font_size", 11)
+	dusk_button.add_theme_font_size_override("font_size", 13)
 	dusk_button.visible = false
 	dusk_button.pressed.connect(func() -> void: scene.ask_skip_to_dusk())
 	line1.add_child(dusk_button)
@@ -292,7 +292,7 @@ func build_top(parent: Container) -> void:
 	depart_button.name = "DepartReady"
 	depart_button.text = "출정 가능 ›"
 	depart_button.tooltip_text = "밤 사냥을 나갈 수 있습니다 (04:00까지). 누르면 화면이 갈림길로 갑니다."
-	depart_button.add_theme_font_size_override("font_size", 12)
+	depart_button.add_theme_font_size_override("font_size", 13)
 	CozyTheme.style_button(depart_button, CozyTheme.LEMON, 3.0)
 	depart_button.focus_mode = Control.FOCUS_NONE
 	depart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -310,7 +310,7 @@ func build_top(parent: Container) -> void:
 	map_button = _icon_button("map-2", "밤의 땅 지도 [M]: 오늘 밤 갈 곳을 미리 보기")
 	map_button.name = "MapButton"
 	map_button.text = "지도 (M)"
-	map_button.add_theme_font_size_override("font_size", 11)
+	map_button.add_theme_font_size_override("font_size", 13)
 	map_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	map_button.visible = false
 	map_button.pressed.connect(func() -> void: scene.open_day_map())
@@ -347,7 +347,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	_log_toggle.flat = true
 	_log_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_log_toggle.focus_mode = Control.FOCUS_NONE
-	_log_toggle.add_theme_font_size_override("font_size", 11)
+	_log_toggle.add_theme_font_size_override("font_size", 13)
 	_log_toggle.pressed.connect(func() -> void:
 		scene._set_pref("log_open", not scene._pref("log_open", true))
 		refresh())
@@ -358,7 +358,7 @@ func build_bottom(parent: Container) -> HBoxContainer:
 	_log_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	_log_button.clip_text = true
 	_log_button.custom_minimum_size = Vector2(220, 0)
-	_log_button.add_theme_font_size_override("font_size", 11)
+	_log_button.add_theme_font_size_override("font_size", 13)
 	_log_button.focus_mode = Control.FOCUS_NONE
 	_log_button.tooltip_text = "사건 기록: 누르면 오늘 전체 기록"
 	_log_button.pressed.connect(func() -> void: toggle_popup("log", _log_button, true, _log_popup))
@@ -798,7 +798,7 @@ func _popup_title(box: VBoxContainer, text: String) -> void:
 func _popup_line(box: VBoxContainer, text: String, color: Color = Color.WHITE) -> void:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", CozyTheme.ink(color))  # 이 줄들은 늘 크림 바탕 창 (서재 · 작은 창) 안
 	box.add_child(label)
 
@@ -807,7 +807,7 @@ func _popup_button(box: VBoxContainer, text: String, on_press: Callable, disable
 	var button := Button.new()
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_font_size_override("font_size", 12)
+	button.add_theme_font_size_override("font_size", 13)
 	button.disabled = disabled
 	button.tooltip_text = tip
 	button.focus_mode = Control.FOCUS_NONE
@@ -950,7 +950,7 @@ func _fill_drop(group: String) -> void:
 	fold.text = "▲"
 	fold.flat = true
 	fold.focus_mode = Control.FOCUS_NONE
-	fold.add_theme_font_size_override("font_size", 10)
+	fold.add_theme_font_size_override("font_size", 13)
 	fold.tooltip_text = "접기"
 	CozyTheme.ink_button(fold)
 	fold.pressed.connect(func() -> void: close_drop(group))
@@ -959,7 +959,7 @@ func _fill_drop(group: String) -> void:
 	open_store.text = "창고 열기 (I)"
 	open_store.flat = true
 	open_store.focus_mode = Control.FOCUS_NONE
-	open_store.add_theme_font_size_override("font_size", 11)
+	open_store.add_theme_font_size_override("font_size", 13)
 	CozyTheme.ink_button(open_store)
 	open_store.pressed.connect(func() -> void:
 		close_drop(group)
@@ -1069,7 +1069,7 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 	var label := Label.new()
 	label.name = "Text"
 	label.text = spec.text
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", spec.color)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1103,7 +1103,7 @@ func _drop_text(box: VBoxContainer, spec: Dictionary) -> void:
 	var label := Label.new()
 	label.name = spec.name
 	label.text = spec.text
-	label.add_theme_font_size_override("font_size", 11)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", CozyTheme.INK2)
 	box.add_child(label)
 
@@ -1228,7 +1228,7 @@ func _log_popup(box: VBoxContainer) -> void:
 	for line: String in scene._events:
 		var label := Label.new()
 		label.text = line
-		label.add_theme_font_size_override("font_size", 12)
+		label.add_theme_font_size_override("font_size", 13)
 		list.add_child(label)
 
 
@@ -1250,7 +1250,7 @@ func _refresh_status() -> void:
 	if rows.is_empty():
 		var done := Label.new()
 		done.text = "모두 일하는 중 ✔"
-		done.add_theme_font_size_override("font_size", 11)
+		done.add_theme_font_size_override("font_size", 13)
 		done.add_theme_color_override("font_color", Color(0.6, 0.9, 0.6))
 		_status_box.add_child(done)
 		return
@@ -1280,7 +1280,7 @@ func _refresh_states() -> void:
 		if key == "suspicion":  # 공공연한 비밀 뒤엔 이름이 「소문」 (C-050, 게이지는 계속)
 			cell.title = _t.secret.gauge_name()
 		var v: int = int(values[key])
-		cell.value.text = str(v)
+		cell.value.text = str(v) if key != "suspicion" else "%d %s" % [v, _t.secret.stage_name()]
 		var color: Color
 		match key:
 			"suspicion":
@@ -1380,7 +1380,7 @@ func _tool_group(parent: Container, title: String) -> HBoxContainer:
 	parent.add_child(group)
 	var label := Label.new()
 	label.text = title
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", DIM)
 	group.add_child(label)
 	var row := HBoxContainer.new()
@@ -1399,7 +1399,7 @@ func _tool_button(parent: Container, icon_id: String, text: String, tip: String)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.add_theme_constant_override("icon_max_width", 20)
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 13)
 	button.focus_mode = Control.FOCUS_NONE
 	parent.add_child(button)
 	return button
@@ -1517,7 +1517,7 @@ func _build_clock(parent: Container) -> void:
 	_hours_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hours_label.add_theme_font_size_override("font_size", 11)
+	_hours_label.add_theme_font_size_override("font_size", 13)
 	_hours_label.add_theme_color_override("font_color", CozyTheme.INK)
 	hours.add_child(_hours_label)
 	# 식사 기준 (영주 지침, C-116): 「식사 50」 [−][+] · [즉시 취침]
@@ -1537,11 +1537,11 @@ func _build_clock(parent: Container) -> void:
 	_meal_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_meal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_meal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_meal_label.add_theme_font_size_override("font_size", 11)
+	_meal_label.add_theme_font_size_override("font_size", 13)
 	_meal_label.add_theme_color_override("font_color", CozyTheme.INK)
 	meal.add_child(_meal_label)
 	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
-	_sleep_button.add_theme_font_size_override("font_size", 11)
+	_sleep_button.add_theme_font_size_override("font_size", 13)
 	_sleep_button.pressed.connect(func() -> void: scene.ask_sleep_now())
 	meal.add_child(_sleep_button)
 	_dial = DayDial.new()

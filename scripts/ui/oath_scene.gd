@@ -3,7 +3,7 @@ extends Control
 ## 밤의 서약 장면 · 큰 울음소리 (C-228): 밤 지도 위에 덮는 짧은 장면 (약 10초).
 ## 서약 = 손을 내미는 미라벨 → 약속 · 대답 → 손을 맞잡고 붉은 실이 묶임 (C-306) → 영주 집 지하에 등 하나가 켜짐 → 돌려받은 스킬. 웹으로 치면 전체 화면 모달 슬라이드.
 ## 클릭 · ui_accept (Space · Enter) = 다음 (글이 찍히는 중이면 먼저 다 보임), 「건너뛰기」 · Esc = 바로 끝. 끝나면 finished.
-## 인물은 전투 도트 (DarkActor), 지하 그림은 임시 도형. 대사는 임시 (hunters.csv oath_promise · quote · 아래 HOWL)
+## 인물은 전투 도트 (DarkActor), 지하 그림은 StoryArt. 대사는 임시 (hunters.csv oath_promise · quote · 아래 HOWL)
 
 signal finished
 
@@ -259,27 +259,10 @@ func _person(who: DarkActor, at: Vector2, face: int, speaking: bool) -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## 영주 집 지하 (임시 도형): 벽에 걸린 등 다섯, 서약한 수만큼 켜짐. 마지막 하나가 지금 켜짐
+## 영주 집 지하: 걸린 등 다섯, 서약한 수만큼 켜짐. 마지막 하나가 지금 켜짐
 func _draw_cellar() -> void:
-	var u: float = 6.0
-	for row in 14:  # 벽돌 벽
-		for col in 18:
-			var x: float = col * 72.0 - (36.0 if row % 2 == 1 else 0.0)
-			draw_rect(Rect2(x, row * 40.0, 69, 37), Color("17121f") if (row * 7 + col * 3) % 5 != 0 else Color("1c1626"))
-	draw_rect(Rect2(0, size.y * 0.8, size.x, size.y * 0.2), Color("0e0a14"))
-	draw_rect(Rect2(0, 96, size.x, 12), Color("2a2030"))  # 들보
-	var fresh: float = clampf(_t / LAMP_SECONDS, 0.0, 1.0)
-	for i in LAMPS:
-		var at := Vector2(size.x * (0.5 + (i - (LAMPS - 1) / 2.0) * 0.15), size.y * 0.42)
-		var glow: float = 0.0 if i >= _lit else (1.0 if i < _lit - 1 else fresh * (0.88 + 0.12 * sin(_t * 9.0)))
-		draw_line(Vector2(at.x, 108), at - Vector2(0, 7 * u), Color("3a3346"), 3.0)
-		for ring in 7:
-			draw_circle(at, (6.0 + ring * 5.0) * u * 0.8, Color(LAMP, 0.055 * glow))
-		draw_rect(Rect2(at - Vector2(5, 6) * u, Vector2(10, 13) * u), DarkHud.DARK)
-		draw_rect(Rect2(at - Vector2(4, 7) * u, Vector2(8, 1) * u), DarkHud.SILVER_LOW)
-		draw_rect(Rect2(at - Vector2(4, 5) * u, Vector2(8, 11) * u), Color("2b2733").lerp(LAMP, glow))
-		draw_rect(Rect2(at - Vector2(1, 2) * u, Vector2(2, 6) * u), Color("3c3746").lerp(LAMP_HI, glow))
-	_center(size.y * 0.84, "영주 집 지하. 꺼져 있던 등 하나가 저절로 켜진다.", DarkHud.SUB, "t")
+	StoryArt.draw(self, size, "cellar", _t, {"lit": _lit, "fresh": clampf(_t / LAMP_SECONDS, 0.0, 1.0)})
+	_center(size.y * 0.86, "영주 집 지하. 꺼져 있던 등 하나가 저절로 켜진다.", DarkHud.INK, "t")
 
 
 ## 돌려받은 스킬: 크게

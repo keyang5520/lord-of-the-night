@@ -425,12 +425,13 @@ func lamp_clues(nf: Dictionary = {}) -> Array[String]:
 		return out
 	for row: Array in [
 		[_has("told:kas_ledger", nf), "남작의 봉급 줄에 7년째 같은 돈. 받는 사람 칸만 긁혀 있다"],
+		[_has("told:kas_valere", nf), "그 봉급 줄의 서명은 발레르. 은서약 기사단장"],
 		[_has("told:sun_seal", nf), "이름이 빈 수배서, 금화 500, 케일 남작의 도장"],
 		[sub_done("c1d", nf), "상자 속 은잔에 붉은 달 문장"],
-		[sub_done("c1e", nf), "바람에도 흔들리지 않는 남작의 등불"],
+		[sub_done("c1e", nf), "우리 집 성문에 걸려 있던 등이 남작의 손에 있다"],
 		[_has("audit7:lamp", nf), "등 받침의 긁힌 자국 아래 붉은 초승달"],
 		[_has("audit7:asked", nf), "「남작님은 어디 계셨나요?」 남작이 잔을 내려놓았다"],
-		[_has("gate:east", nf), "길잡이 보상금 금화 500. 덤으로 성문 등 하나"],
+		[_has("gate:east", nf), "길잡이 보상금 금화 500. 덤으로 성문 등 하나. 확인 서명은 C. 발레르"],
 		[sub_done("c4b", nf), "등을 되찾았다. 이제 붉은 불빛으로 켜진다"],
 	]:
 		if bool(row[0]):
@@ -685,7 +686,7 @@ func threat() -> Dictionary:
 ## 상태를 읽어 시작 · 단계 · 끝 · 놓침을 정하고 보상. 쌓기 줄 문장을 lines에 더함. at_night = 새벽 정산 (퀘스트 전리품은 귀환 화면이)
 func update(lines: Array[String], _at_night: bool = false) -> void:
 	var r: RunState = run()
-	if r == null or not r.is_field() or r.territory == null:
+	if r == null or r.territory == null:
 		return
 	_update_main(lines)
 	_sync_board(lines)
@@ -767,7 +768,7 @@ func _recruit_picks(row: Dictionary) -> Array[String]:
 		return named != "" and (run().recruited.has(named) or run().rescue_done.has(named) or run().hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named))
 	var later: Callable = func(qid: String) -> bool:  # 뒤 막 · 예비 동료 (C-203 4-1: 1막 동료는 다섯뿐)
 		var who: Dictionary = QuestBoard.recruit_info(QuestBoard.data(qid)) if QuestBoard.data(qid) != null else {}
-		return RunState.named_only() and String(who.get("kind", "")) == "hunter" and int(who.get("act", 0)) != 1
+		return String(who.get("kind", "")) == "hunter" and int(who.get("act", 0)) != 1
 	var out: Array[String] = []
 	for qid in row.get("recruit_pick", []):
 		if not taken.call(String(qid)) and not later.call(String(qid)):

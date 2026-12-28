@@ -20,6 +20,8 @@ const LAMP_TAKEN: String = "불이 꺼진 성문 등을 미라벨이 들어 올�
 const LAMP_HUNG: String = "동료들이 잿불 마을 문에 등을 단다. 이제 붉은 불빛이 켜진다. \"여긴 어떤 바람에도 안 꺼지나?\" 미라벨이 웃는다. \"꺼지면 다시 켜면 되지.\""
 const DIARY_LAST: String = "젖어 붙어 있던 어머니의 일기, 마지막 장이 떨어진다. 「오늘 밤이 마지막이라면, 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」 미라벨은 한참 동안 넘길 장이 없는 일기를 들고 서 있다."
 
+## 카시안 (2일 목검 → 5일 서명 → 11일 장부)의 끝: 일기 다음, 「1막 끝」 앞
+const SWORD_LAST: String = "세바스가 묻는다. \"목검은 어떻게 할까요, 아가씨.\" 미라벨은 그것을 등 아래, 문 바로 안쪽에 세워 둔다. \"두어. 문을 열어 준 애니까, 닫는 법도 물어봐야지.\""
 
 ## 진 판의 마지막 장: 되돌아갈 새벽이 남아 있을 때만
 const REWIND: String = "관 뚜껑이 열린다. 세바스가 식은 차를 치우고 새 차를 내려놓는다. \"악몽을 꾸셨습니까, 아가씨. …꿈이었다면, 아직 고칠 수 있겠군요.\""
@@ -32,6 +34,7 @@ static func lines_for(over: String, day: int, story: bool = false) -> PackedStri
 	if not story or not over.begins_with("won"):
 		return lines
 	lines.insert(lines.size() - 1, DIARY_LAST)
+	lines.insert(lines.size() - 1, SWORD_LAST)
 	lines.insert(lines.find(CHOICE) + 1, LAMP_HUNG)
 	lines.insert(0, LAMP_TAKEN)
 	return lines
@@ -40,6 +43,21 @@ static func lines_for(over: String, day: int, story: bool = false) -> PackedStri
 ## 그 줄에 같이 보일 성문 등 (GateLampArt.look, 없으면 "")
 static func lamp_of(line: String) -> String:
 	return {LAMP_TAKEN: "out", LAMP_HUNG: "red"}.get(line, "")
+
+
+## 그 줄의 뒤에 깔 도트 배경 (StoryArt.BACKS) · 왼쪽 사람 · 오른쪽 사람 ("인물/표정", 없으면 ""). 못 찾으면 앞 장의 배경을 그대로
+const PLACES: Array[Array] = [["불이 꺼진 성문 등", "gate_stone", "", ""], ["무릎을 꿇고", "hall", "baron", "mirabel/fang"], ["@choice", "hall", "baron", "mirabel/fang"], ["남작의 목덜미", "hall", "", "mirabel/fang"],
+	["지하 감옥으로", "hall", "sebas/smile", "mirabel/smug"], ["마을 문에 등을", "gate_home", "", ""], ["세바스가 지도를", "supper", "sebas", "mirabel/smug"], ["봉인된 명령서", "hall", "sebas/worried", "mirabel/troubled"],
+	["수도 기록청", "archive", "", ""], ["카시안: ", "archive", "", ""], ["긴 행렬", "march", "", ""], ["나라를 지으", "gate_home", "sebas/smile", "mirabel/smug"], ["어머니의 일기", "cellar", "", "mirabel/troubled"],
+	["목검은", "gate_home", "sebas", "mirabel/pout"], ["갈림길을 넘었다", "burning", "", ""], ["영주 집 문을 부쉈다", "burning", "", ""], ["관 뚜껑이 열린다. 세바스", "cellar", "sebas", ""]]
+
+
+## 그 줄의 [배경, 왼쪽, 오른쪽] (없으면 빈 배열)
+static func place_of(line: String) -> Array:
+	for row: Array in PLACES:
+		if line.contains(row[0]):
+			return row.slice(1)
+	return []
 
 
 static func _lines_for(over: String, day: int) -> PackedStringArray:

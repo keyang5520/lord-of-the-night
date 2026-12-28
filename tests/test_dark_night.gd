@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 영주 스킬 · 밤 규칙을 봄
 	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆", _test_request)
 	_run("지닌 피 챙기기: 출정 때 창고에서 · 밤 동안 이어짐 · 귀환하면 돌아옴 · 저장", _test_carry)
 	_run("즉결 · 정산: 영주 AI 「조심스러운 손」 · 같은 씨앗 = 같은 결과 · 영주 HP · 재주", _test_instant)
@@ -111,14 +112,6 @@ func _test_request() -> void:
 	var east: EncounterData = run.night_encounter(asks[-1])
 	_check(DarkStageData.find(east.stage).region == "east" and not DarkStageData.find(east.stage).moon, "동쪽 자리 → 모닥불 무대 (%s)" % east.stage)
 	night.resolve_battle(BattleOutcome.Result.VICTORY)
-	DarkBattleLogic.kinds_override = PackedStringArray(["test"])
-	night.pins["w_t4"] = _pin("beast", "w_t4", ["wolf"])
-	night.site = "w_t3"
-	night.move_to("w_t4")
-	if String(asks[-1].get("site", "")) != "w_t4":
-		night.act("fight")
-	_check(String(asks[-1].get("dark_kind", "")) == "" and run.night_encounter(asks[-1]).dark_kind == "", "스위치에서 night을 빼면 옛 전투로 돌아감")
-	DarkBattleLogic.kinds_override = null
 	# 전투력 (C-265)
 	var plain: NightMapLogic = _night_with(run, {})
 	plain.party_power = 1000.0
@@ -129,7 +122,6 @@ func _test_request() -> void:
 
 func _test_carry() -> void:
 	var run: RunState = _new_run()
-	_check(run.uses_carry(), "새 전투로 넘긴 밤: 지닌 피를 챙김")
 	if run.territory != null:
 		run.territory.blood = 30
 	else:
@@ -154,7 +146,7 @@ func _test_carry() -> void:
 		night.act("fight")
 	var enc: EncounterData = run.night_encounter(asks[0])
 	_check(enc.carried_blood == 6, "전투가 지닌 피 6으로 시작")
-	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 3) as DarkBattleLogic
+	var logic: DarkBattleLogic = run.instant_battle(enc, 3) as DarkBattleLogic
 	run.battle_done_lines(logic, enc)
 	_check(run.carried_blood == logic.carried_blood, "전투가 끝나면 남은 지닌 피가 런으로 (밤 동안 이어짐: %d)" % run.carried_blood)
 	RunState.settle_night_battle(logic, night)
@@ -182,9 +174,6 @@ func _test_carry() -> void:
 		run.blood = 3
 	run._take_carry()
 	_check(run.carried_blood == 3 and stored.call() == 0, "창고가 모자라면 있는 만큼만")
-	DarkBattleLogic.kinds_override = PackedStringArray(["test"])
-	_check(not run.uses_carry(), "스위치에 night이 없으면 지닌 피를 안 챙김 (옛 전투)")
-	DarkBattleLogic.kinds_override = null
 
 
 func _test_instant() -> void:
@@ -204,8 +193,8 @@ func _test_instant() -> void:
 	if asks.is_empty():
 		night.act("fight")
 	var enc: EncounterData = _join(run.night_encounter(asks[0]), run, [bram, brann])
-	var a: BattleOutcome = run.instant_battle(enc, -1, 11)
-	var b: BattleOutcome = run.instant_battle(_join(run.night_encounter(asks[0]), run, [bram, brann]), -1, 11)
+	var a: BattleOutcome = run.instant_battle(enc, 11)
+	var b: BattleOutcome = run.instant_battle(_join(run.night_encounter(asks[0]), run, [bram, brann]), 11)
 	_check(a is DarkBattleLogic and (a as DarkBattleLogic).ai_policy == DarkTypes.Policy.CAREFUL, "즉결 = 새 전투를 「조심스러운 손」으로 끝까지")
 	_check(a.get_result() == b.get_result() and is_equal_approx(a.time, b.time) and a.get_lord().hp == b.get_lord().hp and (a as DarkBattleLogic).carried_blood == (b as DarkBattleLogic).carried_blood,
 			"같은 씨앗 = 같은 결과 (%s · %s)" % [(a as DarkBattleLogic).result_title(), a.time_text()])
@@ -338,7 +327,7 @@ func _test_rout_retreat() -> void:
 	archer.data = archer.data.duplicate()
 	archer.data.humanoid = false  # 보고 달아나지 않고 쏘게
 	down.snatch(target)
-	down.run_for(0.2)
+	down.run_for(1.0)
 	_check(down.lord_down and down.is_routed() and down.get_injured_companions().is_empty(), "불빛 안에서 낚아채다 영주 HP 0 = 쫓겨 돌아옴 (동료는 안 다침)")
 	run2.battle_done_lines(down, enc2)
 	RunState.settle_night_battle(down, night2)
@@ -348,7 +337,6 @@ func _test_rout_retreat() -> void:
 
 
 func _test_card_lines() -> void:
-	DarkBattleLogic.kinds_override = PackedStringArray(["night"])
 	var run: RunState = _new_run()
 	var bram: String = run.add_hunter(2, "archer", "브람", "h_bram")
 	run.stories.wins["h_bram"] = 1
@@ -361,7 +349,6 @@ func _test_card_lines() -> void:
 	_check(effect.has("갈래: 길들인 이빨") and effect.has("함께 이긴 전투 1"), "갈래를 고르면 「갈래: 길들인 이빨」 한 줄 (%s)" % [effect])
 	var nameless: String = run.add_hunter(1, "warrior")
 	_check(not CompanionCards.info_hunter(run, rules, nameless).effect.any(func(l: String) -> bool: return l.begins_with("함께 이긴 전투")), "이름 없는 동료는 「함께 이긴 전투」 없음")
-	DarkBattleLogic.kinds_override = null
 	var font: Font = ThemeDB.fallback_font
 	var wrapped: String = CardTile.wrap_words("재주: 덫 놓기 (★2) · 함께 이긴 전투 1", font, 11, 90.0)
 	var words_ok: bool = wrapped.replace("\n", " ") == "재주: 덫 놓기 (★2) · 함께 이긴 전투 1"

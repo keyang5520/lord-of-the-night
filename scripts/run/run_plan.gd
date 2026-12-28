@@ -1,10 +1,9 @@
 class_name RunPlan
 extends Resource
-## 한 판(런)의 밤 구성. data/run/stage1_run.tres에서 조정한다.
-## night_days[i]일 밤에 night_encounters[i]의 전투를 차례로 한다 ("1|2" → stage1_01, stage1_02).
+## 한 판(런)의 구성. data/run/stage1_field.tres에서 조정한다.
 
 @export var title: String = ""
-## 필드 모드: 이 지도를 밤마다 돌아다닌다 (비우면 night_encounters의 고정 전투 런)
+## 필드 모드: 이 지도를 밤마다 돌아다닌다
 @export var night_map: bool = false
 ## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
 @export var regions: String = ""
@@ -12,6 +11,9 @@ extends Resource
 @export var opening_lines: PackedStringArray = []
 ## 오프닝 컷씬에서 줄마다 보여 줄 장면 (0 불타는 성 · 1 마차 · 2 안개 숲 · 3 옛 마을, OpeningCutscene)
 @export var opening_scenes: PackedInt32Array = []
+## 새 이야기: 시작 전투 (DarkOpening)가 성의 밤을 보여 준 뒤라, 그다음 장면만
+@export var oath_opening_lines: PackedStringArray = []
+@export var oath_opening_scenes: PackedInt32Array = []
 ## 오프닝 컷씬 다음 · 1일 06:00 전에 보는 글 장면 (C-075 「지하의 토빈」, StoryScript 경로, 비우면 없음)
 @export var opening_story: String = ""
 ## 필드 모드: 영지 분지 지도 (비우면 영지 없음)
@@ -20,30 +22,16 @@ extends Resource
 @export var start_items: String = ""
 ## 첫 밤은 해 질 녘(18:00)에서 이만큼(분) 지나 출발 (C-020: 감찰 뒤 22:00에 재우고 첫 사냥 → 240 = 짧은 밤)
 @export var first_night_late_minutes: int = 0
-## 고정 전투 런 (stage1_run.tres)만 씀. 밤 지도 런은 날짜 끝이 없음 (C-119: 결전을 이기면 1막 끝)
-@export var night_days: PackedInt32Array = []
-@export var night_encounters: PackedStringArray = []
-## 고정 전투 런의 보스 밤: 귀환 보상을 한 번 더 고른다 (rewards.md 3장)
-@export var boss_nights: PackedInt32Array = []
 ## 레벨업 스킬 (skill-cards.md 4 · 6장, C-047): 동료가 배운 스킬 칸 (칸 2 = 고유 1 + 배운 것 1), 이 레벨부터 +1
 @export var companion_learned_slots: int = 1
-@export var companion_extra_slot_level: int = 4
-## 동료가 스킬을 고르는 레벨 (영주는 매 레벨)
-@export var companion_pick_levels: PackedInt32Array = [3, 5, 7]
 ## 동료 특기 고르는 레벨 (C-056): 5 · 10
 @export var companion_perk_levels: PackedInt32Array = [8]
-## 동료 고유 스킬 강화 (C-122): 이 레벨마다 자동으로 한 단계 — 배율 + step (배율이 없는 스킬은 재사용 대기 × (1 − step))
-@export var companion_unique_levels: PackedInt32Array = [2, 6]
-@export var companion_unique_step: float = 0.1
 ## 새 동료 · 관리인의 합류 레벨 = 영주 레벨 − 이 값 (최소 1, C-122)
 @export var join_level_gap: int = 2
-## 후보 중 보여 주는 수
-@export var skill_offer_size: int = 2
 ## 영주 스킬 장착 칸, 후보가 다 떨어진 뒤 레벨업마다 최대 HP
 @export var lord_equip_slots: int = 4
 ## 영주가 뒷줄에 설 수 있는 레벨 (C-125, 임시) · 튜토리얼 첫 스킬 카드 (늑대 우두머리 전투 = 튜토리얼 전투 2를 이기면) · 그 카드를 끼울 칸 (0부터)
 @export var lord_back_level: int = 6
-@export var first_card: String = "charm_eye"
 @export var first_card_lesson: String = "tutorial_2"
 @export var first_card_slot: int = 1
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
@@ -96,12 +84,3 @@ extends Resource
 	"amnesty": {"name": "사면령", "text": "의심 −15", "suspicion": -15},
 	"night_march": {"name": "야간 행군령", "text": "오늘 밤 +2시간 (해 질 녘에 씀)", "night_minutes": 120},
 }
-
-func night_count() -> int:
-	return night_days.size()
-
-
-func encounter_path(id: String) -> String:
-	return "res://data/encounters/stage1_%02d.tres" % int(id)
-
-

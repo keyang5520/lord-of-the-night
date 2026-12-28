@@ -261,7 +261,7 @@ func _fill_head() -> void:
 		if not bool(col[3]):
 			var label := Label.new()
 			label.text = String(col[1])
-			label.add_theme_font_size_override("font_size", 12)
+			label.add_theme_font_size_override("font_size", 13)
 			label.add_theme_color_override("font_color", CozyTheme.INK2)
 			m._head.add_child(ResidentManager._cell(label, width, ResidentManager.HEAD_H))
 			continue
@@ -275,7 +275,7 @@ func _fill_head() -> void:
 			arrow = " ▼" if (bool(FIRST_DESC.get(key, false)) != sort_rev) else " ▲"
 		button.text = String(col[1]) + arrow
 		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if key == "fatigue" else HORIZONTAL_ALIGNMENT_LEFT
-		button.add_theme_font_size_override("font_size", 12)
+		button.add_theme_font_size_override("font_size", 13)
 		button.add_theme_color_override("font_color", ResidentManager.GOLD if sort_key == key else CozyTheme.INK2)
 		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
@@ -544,7 +544,7 @@ func _hunter_detail(id: String) -> void:
 	_status_button(buttons, id)
 	m._detail.add_child(buttons)
 	if why != "":
-		m._detail_label(why, 12, CozyTheme.INK2).name = "DetailPartyWhy"
+		m._detail_label(why, 13, CozyTheme.INK2).name = "DetailPartyWhy"
 
 
 ## 파티에 넣기 · 빼기를 못 하는 까닭 ("" = 됨). RunState.party_toggle과 같은 차례, 상태는 안 바꿈
@@ -570,17 +570,17 @@ func _sup_detail(id: String) -> void:
 	var c: Dictionary = t.companions.get(id, {})
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = t.assigned_building(id)
-	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 12, CozyTheme.INK).name = "DetailPlace"
+	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
 	var hunger: int = t.companion_hunger_stage(id)
 	if bool(c.get("kin", false)):  # 혈족: 갈증 · 기분과 까닭 (C-014 · C-015)
-		m._detail_label(t.kin_thirst_tip(id), 12, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2).name = "DetailThirst"
+		m._detail_label(t.kin_thirst_tip(id), 13, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2).name = "DetailThirst"
 		var mood: int = t.kin_mood(id)
 		var reasons: PackedStringArray = []
 		for r in t.kin_mood_reasons(id):
 			reasons.append("· %s %+d" % [r.text, r.value])
-		m._detail_label("혈족 기분 %d (기본 %d)\n%s" % [mood, t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "· 특별한 일 없음"], 12, CozyTheme.INK).name = "DetailKinMood"
+		m._detail_label("혈족 기분 %d (기본 %d)\n%s" % [mood, t.rules.kin_mood_base, "\n".join(reasons) if not reasons.is_empty() else "· 특별한 일 없음"], 13, CozyTheme.INK).name = "DetailKinMood"
 	elif hunger > 0:
-		m._detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 12, CozyTheme.WARN)
+		m._detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
 	var see := Button.new()

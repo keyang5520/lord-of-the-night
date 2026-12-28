@@ -119,7 +119,7 @@ func _run() -> void:
 	_check(await _until(func() -> bool: return _find("ResultOk") != null, 20.0), "결과 창")
 	_check(battle._logic.get_result() == BattleOutcome.Result.VICTORY, "이김")
 	_check(run.hunter_list.size() == 4 and String(run.hunter_list[-1].named) == "h_sera" and run.exclusives.get("h_sera", "") == "core", "결과 창이 뜰 때 이미 합류 · 재료 (여기서 꺼도 안 잃음)")
-	_check(root.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).is_visible_in_tree() and (l as Label).text.contains("합류했다 (HP")), "결과 창: 오늘 밤 남은 싸움을 함께")
+	_check(root.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).is_visible_in_tree() and (l as Label).text.contains("오늘 밤부터 함께 싸웁니다 · HP")), "결과 창: 오늘 밤 남은 싸움을 함께")
 	await _wait(0.3)
 	await _snap("04_result")
 	await _press("ResultOk")

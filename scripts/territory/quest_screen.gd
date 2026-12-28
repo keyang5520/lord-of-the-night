@@ -108,9 +108,9 @@ func refresh() -> void:
 	if not _board.recruit_active.is_empty():
 		list.add_child(_recruit_row(_board.recruit_active))
 	if _board.active.is_empty() and _board.recruit_active.is_empty():
-		list.add_child(_text("없음 — 쪽지의 [받기]를 누르세요. 기한은 없어요.", 12, CozyTheme.INK2))
+		list.add_child(_text("없음 — 쪽지의 [받기]를 누르세요. 기한은 없어요.", 13, CozyTheme.INK2))
 	_body.add_child(list)
-	_body.add_child(_text("매일 06:00 빈 자리에만 새 쪽지가 붙어요. 받은 의뢰는 끝내거나 포기할 때까지 그대로예요.", 11, CozyTheme.INK2))
+	_body.add_child(_text("매일 06:00 빈 자리에만 새 쪽지가 붙어요. 받은 의뢰는 끝내거나 포기할 때까지 그대로예요.", 13, CozyTheme.INK2))
 	await get_tree().process_frame
 	if not is_instance_valid(self):
 		return
@@ -145,23 +145,23 @@ func _note(q: Dictionary) -> PanelContainer:
 	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	face.custom_minimum_size = Vector2(36, 36)
 	who.add_child(face)
-	var who_name := _text(String(q.who_name) + ("  👁" if qd.suspicion else ""), 12, INK)
+	var who_name := _text(String(q.who_name) + ("  👁" if qd.suspicion else ""), 13, INK)
 	who_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	who_name.custom_minimum_size = Vector2(NOTE_SIZE.x - 60, 0)
 	who.add_child(who_name)
 	box.add_child(who)
 	box.add_child(_text(("★ " if qd.rare else "") + qd.title + "  " + QuestRewards.skulls(qd.grade), 15, CozyTheme.ROSE, NOTE_SIZE.x - 20))
-	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), NOTE_SIZE.x - 20))
-	box.add_child(_text("할 일: " + QuestBoard.task_text(qd), 12, INK, NOTE_SIZE.x - 20))
-	box.add_child(_text("보상: %s%s" % [QuestRewards.text(qd.grade), " + " + QuestBoard.reward_text(qd) if QuestBoard.reward_text(qd) != "" else ""], 12, Color(0.25, 0.35, 0.1), NOTE_SIZE.x - 20))
+	box.add_child(_text("「%s」" % qd.text, 13, Color(0.3, 0.22, 0.15), NOTE_SIZE.x - 20))
+	box.add_child(_text("할 일: " + QuestBoard.task_text(qd), 13, INK, NOTE_SIZE.x - 20))
+	box.add_child(_text("보상: %s%s" % [QuestRewards.text(qd.grade), " + " + QuestBoard.reward_text(qd) if QuestBoard.reward_text(qd) != "" else ""], 13, Color(0.25, 0.35, 0.1), NOTE_SIZE.x - 20))
 	if qd.keep != "":
-		box.add_child(_text("지킬 것: " + String(QuestBoard.KEEP_TEXT.get(qd.keep, qd.keep)), 12, Color(0.6, 0.1, 0.08), NOTE_SIZE.x - 20))
+		box.add_child(_text("지킬 것: " + String(QuestBoard.KEEP_TEXT.get(qd.keep, qd.keep)), 13, Color(0.6, 0.1, 0.08), NOTE_SIZE.x - 20))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(gap)
 	var penalty: String = QuestBoard.penalty_text(qd, String(q.who))
 	if penalty != "":
-		box.add_child(_text(penalty, 10, Color(0.45, 0.3, 0.25), NOTE_SIZE.x - 20))
+		box.add_child(_text(penalty, 13, Color(0.45, 0.3, 0.25), NOTE_SIZE.x - 20))
 	var take := Button.new()
 	take.name = "Accept_%d" % int(q.uid)
 	take.text = "받기"
@@ -204,15 +204,15 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 %s" % [String(q.name), "★".repeat(int(info.star)), role], 12, INK, w - 44))
 	box.add_child(who)
 	box.add_child(_text(qd.title, 15, CozyTheme.ROSE, w))
-	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), w))
-	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 11, INK, w))
-	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 11, Color(0.5, 0.12, 0.08), w))
+	box.add_child(_text("「%s」" % qd.text, 13, Color(0.3, 0.22, 0.15), w))
+	box.add_child(_text("쉬운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "easy")), QuestBoard.recruit_task_text(qd, "easy"), _board.trait_names(qd, "easy")], 13, INK, w))
+	box.add_child(_text("어려운 길 %s: %s → %s" % [QuestRewards.skulls(QuestLog._recruit_grade(qd, "hard")), QuestBoard.recruit_task_text(qd, "hard"), _board.trait_names(qd, "hard")], 13, Color(0.5, 0.12, 0.08), w))
 	if _board.recruit_wall_text() != "":
-		box.add_child(_text(_board.recruit_wall_text(), 11, Color(0.2, 0.3, 0.5), w))
+		box.add_child(_text(_board.recruit_wall_text(), 13, Color(0.2, 0.3, 0.5), w))
 	var gap := Control.new()
 	gap.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(gap)
-	box.add_child(_text("받으면 성 손님방에 머묾 (식량 1/일) · 기한 없음 · 포기하면 떠남", 10, Color(0.45, 0.3, 0.25), w))
+	box.add_child(_text("받으면 성 손님방에 머묾 (식량 1/일) · 기한 없음 · 포기하면 떠남", 13, Color(0.45, 0.3, 0.25), w))
 	var why: String = _board.recruit_accept_block()
 	for path: String in ["easy", "hard"]:
 		var take := _button("RecruitAccept_" + path, "쉬운 길로 받기" if path == "easy" else "어려운 길로 받기", func() -> void:

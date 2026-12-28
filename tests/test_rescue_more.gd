@@ -129,7 +129,7 @@ func _bell() -> void:
 	for i in 200:
 		if run.held.is_empty():
 			logic.step()
-	_check(run.rung and logic.witness_escaped == 1 and logic.get_suspicion() == 5, "종에 닿으면 의심 +5 한 번")
+	_check(run.rung and logic.witness_escaped == 1 and logic.get_suspicion() == 4, "종에 닿으면 의심 +4 한 번")
 	while not logic.is_over():
 		run.go_on()
 		logic.step()

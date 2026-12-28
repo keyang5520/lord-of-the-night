@@ -2,10 +2,8 @@
 """이야기 장면 도트 그림: assets/pixel/story/*.png (모두 576×324 칸, 기본 창 1152×648에서 한 칸 = 2픽셀)
 
 실행: 저장소 맨 위에서 python tools/make_story_art.py   (Pillow 필요, 씨앗 고정이라 매번 같은 그림)
-- supper.png        식당 (7일 식탁 · 12일 저녁). art/source/story_art 의 dinner_* 시안을 좌우로 뒤집고 창을 가운데로 옮김 → 화덕이 왼쪽, 미라벨의 그림자가 오른쪽 벽에 짐
-- supper_fire · supper_candle  불 (가로 한 줄 8장)      - shadow.png  벽에 진 본모습 그림자 (날개, 4장)
-- lamp_<부품>.png   성문 등 작은 것 (96×112) · lampbig_<부품>.png  큰 것 (208×244)
-- cellar.png · oath_lamp.png  지하 · 서약의 등          - gate_stone · gate_home · march · archive · hall  1막 끝 배경
+식당 · 등 · 그림자 · 초상은 Aseprite로 그림 (art/source/story_art/src의 supper · shadow · gate_lamp · mask .lua).
+여기서는 1막 끝 배경 다섯 장만: gate_stone 남작의 성문 · hall 남작의 방 · gate_home 잿불 마을 문 · march 은빛 행렬 · archive 수도 기록청
 """
 import math
 import random
@@ -14,24 +12,11 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "art/source/story_art"
 PIXEL = ROOT / "assets/pixel"
 OUT = PIXEL / "story"
 W, H = 576, 324
 CLEAR = (0, 0, 0, 0)
 INK = (14, 10, 20, 255)
-
-
-def src(name: str) -> Image.Image:
-    return Image.open(SRC / f"{name}.png").convert("RGBA")
-
-
-def frame(sheet: Image.Image, width: int, i: int) -> Image.Image:
-    return sheet.crop((width * i, 0, width * (i + 1), sheet.height))
-
-
-def flip(img: Image.Image) -> Image.Image:
-    return img.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
 
 def save(img: Image.Image, name: str) -> None:
@@ -41,208 +26,6 @@ def save(img: Image.Image, name: str) -> None:
 
 def hexa(h: str, a: int = 255) -> tuple:
     return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (a,)
-
-
-# ── 식당 ──────────────────────────────────────────────
-
-def supper() -> None:
-    room = src("dinner_room")
-    room.alpha_composite(frame(src("dinner_dusk_sheet"), 94, 5), (124, 52))
-    window = room.crop((124, 50, 218, 150))
-    wall = room.crop((14, 50, 84, 150))
-    for x in range(124, 218, 70):  # 창이 있던 자리 = 옆 벽
-        part = wall if (x - 124) % 140 == 0 else flip(wall)
-        room.paste(part.crop((0, 0, min(70, 218 - x), 100)), (x, 50))
-    room = flip(room)
-    room.paste(flip(window), (241, 50))
-    chandelier(room)
-    room.alpha_composite(flip(src("dinner_table")))
-    dishes = flip(src("dinner_dishes"))
-    room.alpha_composite(dishes)
-    save(room, "supper")
-    save(src("dinner_candle_sheet"), "supper_candle")
-    fire = src("dinner_fire_sheet")
-    out = Image.new("RGBA", fire.size, CLEAR)
-    for i in range(8):
-        out.paste(flip(frame(fire, 64, i)), (64 * i, 0))
-    save(out, "supper_fire")
-
-
-def chandelier(img: Image.Image) -> None:
-    """들보에 매단 쇠 등걸이 + 초 여섯 (불은 게임에서 supper_candle로)"""
-    d = ImageDraw.Draw(img)
-    iron, lit, dark = hexa("2c2433"), hexa("6d5a5c"), hexa("120d18")
-    for x in (288,):
-        for y in range(0, 26, 4):
-            d.rectangle((x - 1, y, x + 1, y + 2), fill=lit if y % 8 else iron)
-    d.line((288, 24, 236, 40), fill=dark, width=3)
-    d.line((288, 24, 340, 40), fill=dark, width=3)
-    d.line((288, 24, 236, 40), fill=iron)
-    d.line((288, 24, 340, 40), fill=lit)
-    d.ellipse((228, 36, 348, 50), outline=dark, width=4)
-    d.ellipse((229, 37, 347, 49), outline=iron, width=2)
-    d.arc((229, 37, 347, 49), 20, 160, fill=lit)
-    for x, y in CHANDELIER:
-        d.rectangle((x - 3, y + 8, x + 3, y + 10), fill=dark)
-        d.rectangle((x - 2, y + 1, x + 1, y + 8), fill=hexa("d9c39a"))
-        d.line((x + 1, y + 1, x + 1, y + 8), fill=hexa("9a7a5c"))
-        d.point((x, y), fill=INK)
-
-
-CHANDELIER = [(236, 32), (262, 38), (288, 40), (314, 38), (340, 32)]
-
-
-# ── 벽에 진 그림자 ────────────────────────────────────
-
-def shadow() -> None:
-    """초상과 같은 머리 모양 (뾰족 귀 · 삐친 머리)에 날개만 더 달림. 4장 = 날개가 천천히 접혔다 펴짐"""
-    w, h = 248, 236
-    sheet = Image.new("RGBA", (w * 4, h), CLEAR)
-    for n in range(4):
-        up = math.sin(n / 4 * math.tau) * 6
-        im = Image.new("L", (w, h), 0)
-        d = ImageDraw.Draw(im)
-        cx = w // 2
-        # 몸 · 머리칼 · 귀 · 삐친 머리
-        d.polygon([(cx - 26, 92), (cx + 26, 92), (cx + 40, 150), (cx + 52, h), (cx - 52, h), (cx - 40, 150)], fill=255)
-        d.ellipse((cx - 31, 50, cx + 31, 116), fill=255)
-        for s in (-1, 1):
-            d.polygon([(cx + s * 26, 78), (cx + s * 44, 66), (cx + s * 29, 94)], fill=255)
-            d.polygon([(cx + s * 8, 56), (cx + s * 20, 30 + int(up / 3)), (cx + s * 23, 62)], fill=255)  # 뿔
-            # 날개: 어깨 → 팔목 → 끝, 아래는 박쥐처럼 패임
-            sh, wrist = (cx + s * 20, 128), (cx + s * 74, int(26 - up))
-            tips = [(cx + s * 122, int(64 - up * 1.6)), (cx + s * 112, int(120 - up)), (cx + s * 84, int(160 - up * .6)), (cx + s * 46, 182)]
-            d.polygon([sh, (cx + s * 46, 76), wrist, tips[0], tips[1], tips[2], tips[3]], fill=255)
-            for a, b in zip(tips, tips[1:]):  # 끝과 끝 사이를 파냄
-                mx, my = (a[0] + b[0]) / 2 + s * 7, (a[1] + b[1]) / 2 + 7
-                r = math.dist(a, b) / 2 * .92
-                d.ellipse((mx - r, my - r, mx + r, my + r), fill=0)
-            d.polygon([wrist, (wrist[0] - s * 7, wrist[1] - 14), (wrist[0] + s * 6, wrist[1] + 8)], fill=255)
-            for t in tips[:3]:  # 날개 뼈
-                d.line([wrist, t], fill=255, width=4)
-            d.polygon([sh, (cx + s * 46, 76), wrist, (wrist[0] + s * 3, wrist[1] + 12), (cx + s * 40, 150)], fill=255)
-        d.polygon([(cx - 26, 92), (cx + 26, 92), (cx + 40, 150), (cx + 52, h), (cx - 52, h), (cx - 40, 150)], fill=255)
-        im = im.resize((w // 2, h // 2), Image.Resampling.NEAREST).resize((w, h), Image.Resampling.NEAREST)
-        out = Image.new("RGBA", (w, h), CLEAR)
-        px, mp = out.load(), im.load()
-        for y in range(h):
-            for x in range(w):
-                if mp[x, y] > 127:
-                    edge = any(not (0 <= x + a < w and 0 <= y + b < h) or mp[x + a, y + b] <= 127 for a, b in ((2, 0), (-2, 0), (0, 2), (0, -2)))
-                    px[x, y] = (16, 6, 20, 130 if edge else 205)
-        sheet.paste(out, (w * n, 0))
-    save(sheet, "shadow")
-
-
-# ── 성문 등 ───────────────────────────────────────────
-
-IRON = [hexa(c) for c in ("a49bb8", "6f6786", "453f58", "2a2538")]
-
-
-def lamp(prefix: str, s: float) -> None:
-    """등 하나를 부품으로: body · scratch · moon · glass_gold · glass_red · flame_gold · flame_red (불은 6장)"""
-    w, h = (96, 112) if s == 1 else (208, 244)
-    cx = w // 2
-
-    def p(*pts) -> list:
-        return [(cx + round(x * s), round(y * s)) for x, y in pts]
-
-    def new() -> tuple:
-        im = Image.new("RGBA", (w, h), CLEAR)
-        return im, ImageDraw.Draw(im)
-
-    glass = [(-19, 34), (19, 34), (23, 82), (-23, 82)]
-    # 몸통
-    im, d = new()
-    t = max(1, round(s))
-    x0, y0 = p((-9, 1))[0]
-    x1, y1 = p((9, 19))[0]
-    for grow, col in ((t, INK), (0, IRON[2])):  # 고리
-        d.ellipse((x0 - grow, y0 - grow + t, x1 + grow, y1 + grow), outline=col, width=round(3 * s) + grow * 2)
-    d.arc((x0, y0 + t, x1, y1), 180, 270, fill=IRON[0], width=t)
-    hood = [(-7, 16), (7, 16), (13, 23), (28, 32), (30, 37), (-30, 37), (-28, 32), (-13, 23)]
-    d.polygon(p(*[(x * 1.05, y + (1 if y > 20 else -1)) for x, y in hood]), fill=INK)
-    d.polygon(p(*hood), fill=IRON[1])
-    d.polygon(p((3, 16), (7, 16), (13, 23), (28, 32), (30, 37), (10, 37)), fill=IRON[2])
-    d.polygon(p((-7, 16), (-3, 16), (-12, 30), (-24, 32), (-13, 23)), fill=IRON[0])
-    d.line(p((-29, 36), (29, 36)), fill=IRON[3], width=t)
-    d.polygon(p(*[(x * 1.06, y) for x, y in glass]), fill=INK)
-    d.polygon(p(*glass), fill=hexa("1d1a2a"))
-    d.polygon(p((-17, 36), (-9, 36), (-13, 80), (-21, 80)), fill=hexa("2c2a40"))
-    d.line(p((-14, 38), (-17, 70)), fill=hexa("55527a"), width=t)
-    # 심지 받침
-    d.rectangle((*p((-6, 76))[0], *p((6, 82))[0]), fill=IRON[3])
-    d.rectangle((*p((-1, 70))[0], *p((1, 77))[0]), fill=hexa("c9b48c"))
-    base = [(-27, 82), (27, 82), (32, 89), (32, 98), (24, 106), (-24, 106), (-32, 98), (-32, 89)]
-    d.polygon(p(*[(x * 1.05, y + (1 if y > 90 else -1)) for x, y in base]), fill=INK)
-    d.polygon(p(*base), fill=IRON[1])
-    d.polygon(p((-27, 82), (27, 82), (31, 88), (-31, 88)), fill=IRON[0])
-    d.polygon(p((18, 88), (32, 89), (32, 98), (24, 106), (14, 106)), fill=IRON[2])
-    d.line(p((-30, 98), (24, 105)), fill=IRON[2], width=t)
-    save(im, f"{prefix}_body")
-    # 앞 살 (유리 위에 다시 그림)
-    im, d = new()
-    for a, b in (((-20, 34), (-24, 82)), ((20, 34), (24, 82)), ((-7, 34), (-8, 82)), ((7, 34), (8, 82))):
-        d.line(p(a, b), fill=INK, width=round(4 * s))
-        d.line(p(a, b), fill=IRON[2], width=round(2 * s))
-        d.line([(x - t, y) for x, y in p(a, b)], fill=IRON[0] if a[0] < 0 else IRON[1], width=t)
-    d.line(p((-22, 58), (22, 58)), fill=INK, width=round(3 * s))
-    d.line(p((-22, 58), (22, 58)), fill=IRON[1], width=t)
-    save(im, f"{prefix}_bars")
-    # 문장 자리: 둥근 판
-    cxy = (0, 95)
-
-    def disk(d, r, col) -> None:
-        x, y = p(cxy)[0]
-        q = round(r * s)
-        d.ellipse((x - q, y - q, x + q, y + q), fill=col)
-
-    im, d = new()
-    disk(d, 13, INK)
-    disk(d, 12, IRON[0])
-    disk(d, 10.5, hexa("17121f"))
-    disk(d, 8.6, hexa("d8243c"))
-    x, y = p((-2.6, 92.6))[0]
-    q = round(6.8 * s)
-    d.ellipse((x - q + round(6 * s), y - q, x + q + round(6 * s), y + q), fill=hexa("17121f"))
-    x, y = p(cxy)[0]
-    d.arc((x - round(8.6 * s), y - round(8.6 * s), x + round(8.6 * s), y + round(8.6 * s)), 130, 250, fill=hexa("ff8a7a"), width=t)
-    save(im, f"{prefix}_moon")
-    im, d = new()
-    disk(d, 13, INK)
-    disk(d, 12, IRON[0])
-    disk(d, 10.5, IRON[2])
-    rng = random.Random(3)
-    for i in range(9 if s == 1 else 17):  # 칼로 긁은 자국
-        n = i / (8 if s == 1 else 16)
-        ax, ay = -10 + n * 15 + rng.uniform(-1, 1), 85.5 + rng.uniform(0, 3)
-        d.line(p((ax, ay + 1), (ax + 7, ay + 17)), fill=IRON[3], width=t)
-        d.line(p((ax, ay), (ax + 7, ay + 16)), fill=hexa("d9d3e6") if i % 2 else IRON[0], width=t)
-    save(im, f"{prefix}_scratch")
-    # 켜진 유리
-    for name, cols in (("gold", ("7a4a22", "c98a34", "ffd98a")), ("red", ("5c1226", "c42a42", "ff9a86"))):
-        im, d = new()
-        d.polygon(p(*glass), fill=hexa(cols[0]))
-        for r, col in ((20, cols[1]), (13, cols[2])):
-            m = Image.new("L", (w, h), 0)
-            md = ImageDraw.Draw(m)
-            md.polygon(p(*glass), fill=255)
-            e = Image.new("L", (w, h), 0)
-            ImageDraw.Draw(e).ellipse((*p((-r, 62 - r * 1.2))[0], *p((r, 62 + r * 1.2))[0]), fill=255)
-            both = Image.composite(e, Image.new("L", (w, h), 0), m)
-            im.paste(Image.new("RGBA", (w, h), hexa(col)), (0, 0), both)
-        save(im, f"{prefix}_glass_{name}")
-        sheet = Image.new("RGBA", (w * 6, h), CLEAR)
-        for n in range(6):
-            im, d = new()
-            sway = 0 if name == "gold" else (0, 2, 3, 1, -2, -3)[n]
-            tall = 0 if name == "gold" else (0, 2, -1, 3, 0, -2)[n]
-            outer = {"gold": "ffb43c", "red": "ff4a4e"}[name]
-            for k, col in ((1.0, outer), (.66, "ffd9a0"), (.36, "fffbe8")):
-                top = 76 - (30 + tall) * k
-                d.polygon(p((-9 * k, 76), (-10 * k, 76 - 12 * k), (sway * k * .6 - 3 * k, 76 - 20 * k), (sway * k, top), (6 * k + sway * k * .3, 76 - 19 * k), (10 * k, 76 - 10 * k), (8 * k, 76)), fill=hexa(col))
-            sheet.paste(im, (w * n, 0))
-        save(sheet, f"{prefix}_flame_{name}")
 
 
 # ── 1막 끝 배경 ───────────────────────────────────────
@@ -333,9 +116,9 @@ def gate_home() -> None:
     sky(img, "100c22", "33244c", 214)
     stars(img, 90, 150, 4)
     d = ImageDraw.Draw(img)
-    d.ellipse((96, 34, 140, 78), fill=hexa("c43a4e"))
-    d.ellipse((104, 42, 114, 50), fill=hexa("9c2a42"))
-    d.ellipse((118, 56, 130, 67), fill=hexa("9c2a42"))
+    d.ellipse((42, 48, 92, 98), fill=hexa("c43a4e"))
+    d.ellipse((52, 58, 64, 68), fill=hexa("9c2a42"))
+    d.ellipse((68, 74, 82, 87), fill=hexa("9c2a42"))
     pines(d, 214, (40, 74), "171230", 3)
     pines(d, 226, (24, 46), "0f0c20", 9, 11)
     d.rectangle((0, 214, W, H), fill=hexa("171a2a"))
@@ -380,11 +163,12 @@ def gate_home() -> None:
         d.line((a, 92, a + s * 44, 46), fill=INK, width=13)
         d.line((a, 92, a + s * 44, 46), fill=wood[1], width=8)
     d.rectangle((284, 46, 292, 56), fill=INK)
-    d.rectangle((286, 46, 290, 58), fill=IRON[1])
+    d.rectangle((286, 46, 290, 58), fill=IRON)
     save(img, "gate_home")
 
 
-HOUSES = [("house2", 60, 236), ("house", 60, 236), ("canteen", 520, 240), ("castle", 288, 238)]
+IRON = hexa("5a546e")
+HOUSES = [("house", 36, 226), ("hovel", 104, 246), ("castle", 288, 238), ("manor", 520, 238)]
 
 
 def march() -> None:
@@ -399,7 +183,8 @@ def march() -> None:
     while x < W:
         pts.append((x, rng.randint(96, 128) if (x // 40) % 2 else rng.randint(140, 160)))
         x += 40
-    d.polygon(pts + [(W, 150), (W, 200)], fill=hexa("5a5878"))
+    d.rectangle((0, 190, W, H), fill=hexa("8a7f9e"))
+    d.polygon(pts + [(W, 150), (W, 260), (0, 260)], fill=hexa("5a5878"))
     for (ax, ay), (bx, by) in zip(pts, pts[1:]):
         if ay < 130:
             d.polygon([(ax, ay), (ax - 9, ay + 13), (ax - 2, ay + 10), (ax + 5, ay + 15), (ax + 11, ay + 13)], fill=hexa("c8cce0"))
@@ -407,40 +192,42 @@ def march() -> None:
         d.rectangle((x, 178 - h, x + 12, 190), fill=hexa("34304e"))
         d.polygon([(x - 2, 178 - h), (x + 14, 178 - h), (x + 6, 158 - h)], fill=hexa("292540"))
         d.rectangle((x + 5, 186 - h, x + 6, 190 - h), fill=hexa("ffd27a"))
-    hill = [(0, 236), (90, 222), (200, 208), (320, 196), (430, 186), (W, 180), (W, H), (0, H)]
+    hill = [(-4, 238), (90, 222), (200, 208), (320, 196), (430, 186), (W, 180), (W, H), (0, H)]
     d.polygon(hill, fill=hexa("c3cbe0"))
     d.line(hill[:6], fill=hexa("f0f3fb"), width=3)
     for _ in range(170):
         x, y = rng.randrange(W), rng.randrange(212, 320)
         if y > 236 - x * .1 + 6:
             d.line((x, y, x + rng.randint(4, 18), y), fill=hexa(rng.choice(("aab4d0", "d9dfee", "97a1c2"))))
-    n = 17
-    for i in range(n):  # 뒤에서 앞으로 커지며 다가오는 줄
-        k = i / (n - 1)
-        x = 520 - k * 440
-        y = 190 + k * 58
-        s = .55 + k * 1.05
-        knight(d, x, y, s, lantern=i % 4 == 2, banner=i in (5, 11), lead=i == n - 1)
+    # 은빛 기사 (시작 전투의 심판관, op_judge) 여럿이 걸어 감: 뒷줄은 어둡고 멀리, 맨 앞에 하나
+    for i, (x, y) in enumerate(((470, 214), (424, 219), (378, 223), (330, 228), (282, 233), (232, 239))):
+        far(d, x, y)
+    for x, y, f, dim in ((22, 262, 22, .62), (112, 256, 25, .7), (204, 254, 20, .8), (300, 256, 24, .9), (430, 262, 21, 1.0)):
+        k = silver(f, dim)
+        ImageDraw.Draw(img).ellipse((x - 26, y - 4, x + 30, y + 3), fill=hexa("8f9abc"))
+        img.alpha_composite(k, (x - 78, y - FOOT_Y))
+    d = ImageDraw.Draw(img)
     pines(d, 334, (60, 104), "141627", 12, 30)
     save(img, "march")
 
 
-def knight(d: ImageDraw.ImageDraw, x: float, y: float, s: float, lantern: bool, banner: bool, lead: bool) -> None:
-    def r(a, b, c, e, col):
-        d.rectangle((round(x + a * s), round(y + b * s), round(x + c * s), round(y + e * s)), fill=hexa(col))
-    r(-13, 0, 15, 2, "8f9abc")
-    r(-9, -10, -6, 0, "1d2036"); r(5, -10, 8, 0, "1d2036")          # 말 다리
-    r(-12, -20, 9, -9, "2b2f4a"); r(-17, -30, -10, -16, "2b2f4a"); r(-21, -29, -15, -24, "2b2f4a")
-    r(-11, -20, 8, -13, "8a93b4"); r(-11, -20, 8, -19, "d5dcee")
-    r(-4, -38, 5, -19, "aab4d0"); r(-4, -38, -2, -19, "eef2fb"); r(3, -36, 5, -19, "6d769a")
-    r(-3, -47, 4, -38, "c6cee2"); r(-3, -47, -1, -39, "f6f8fd"); r(-3, -43, 1, -42, "23263c")
-    if lead:
-        r(-1, -53, 2, -47, "d8243c"); r(4, -36, 9, -14, "7a1c30")
-    r(-8, -66 if banner or lead else -58, -7, -18, "e4e8f4")
-    if banner:
-        r(-7, -66, 8, -48, "e9edf8"); r(-2, -62, 3, -52, "8a93b4")
-    if lantern:
-        r(-14, -40, -11, -35, "ffd27a"); r(-15, -41, -10, -41, "4a4664")
+FOOT_Y = 151
+
+
+def silver(frame: int, dim: float) -> Image.Image:
+    sheet = Image.open(PIXEL / "battle/foe/op_judge.png").convert("RGBA")
+    w, h = sheet.width // 7, sheet.height // 14
+    k = sheet.crop((frame % 7 * w, frame // 7 * h, frame % 7 * w + w, frame // 7 * h + h))
+    return night(k, (dim * .86, dim * .9, dim))
+
+
+def far(d: ImageDraw.ImageDraw, x: int, y: int) -> None:
+    """멀리 선 창병 하나 (한 색에 달빛 한 줄)"""
+    d.rectangle((x - 3, y - 20, x + 3, y), fill=hexa("4a5070"))
+    d.rectangle((x - 3, y - 20, x - 2, y - 2), fill=hexa("c6cee2"))
+    d.rectangle((x - 2, y - 26, x + 2, y - 21), fill=hexa("8a93b4"))
+    d.line((x + 6, y - 42, x + 6, y - 2), fill=hexa("6d769a"))
+    d.rectangle((x + 5, y - 45, x + 7, y - 41), fill=hexa("eef2fb"))
 
 
 def archive() -> None:
@@ -482,6 +269,9 @@ def archive() -> None:
         glow = Image.new("RGBA", (W, H), CLEAR)
         gd = ImageDraw.Draw(glow)
     d = ImageDraw.Draw(img)
+    # 책상 뒤에 선 은빛 기사단장
+    img.alpha_composite(silver(0, .8), (288 - 96, 262 - FOOT_Y - 8))
+    d = ImageDraw.Draw(img)
     # 책상 · 장부 더미
     d.rectangle((110, 212, 476, 226), fill=INK)
     d.rectangle((112, 213, 474, 218), fill=hexa("7a4c36"))
@@ -496,21 +286,6 @@ def archive() -> None:
     d.polygon([(248, 210), (288, 206), (328, 210), (330, 214), (246, 214)], fill=hexa("e8dcc0"))
     d.line((288, 206, 288, 213), fill=hexa("9a866a"))
     d.rectangle((388, 184, 395, 199), fill=hexa("e8d8b0"))
-    # 기사단장: 등을 보인 은빛 갑옷
-    d.polygon([(222, 262), (232, 186), (262, 166), (314, 166), (344, 186), (354, 262)], fill=INK)
-    d.polygon([(226, 262), (236, 188), (264, 169), (312, 169), (340, 188), (350, 262)], fill=hexa("7a7f9e"))
-    d.polygon([(312, 169), (340, 188), (350, 262), (318, 262)], fill=hexa("c8b49a"))
-    d.polygon([(262, 170), (314, 170), (326, 262), (250, 262)], fill=hexa("3a4270"))
-    d.polygon([(300, 170), (314, 170), (326, 262), (308, 262)], fill=hexa("56609a"))
-    for x0, x1, c in ((226, 262, "a9aec8"), (314, 350, "ecd8b4")):
-        d.ellipse((x0, 172, x1, 206), fill=INK)
-        d.ellipse((x0 + 2, 174, x1 - 2, 204), fill=hexa(c))
-        d.arc((x0 + 5, 178, x1 - 5, 210), 180, 360, fill=hexa("5a5f80"), width=2)
-    d.ellipse((264, 122, 312, 174), fill=INK)
-    d.ellipse((266, 124, 310, 172), fill=hexa("b9a377"))
-    d.pieslice((266, 124, 310, 172), 300, 80, fill=hexa("f0d79a"))
-    for x in (274, 282, 290, 298):
-        d.line((x, 128, x - 3, 168), fill=hexa("8a7450"))
     d.rectangle((0, 262, W, H), fill=hexa("0a0710"))
     save(img, "archive")
 
@@ -559,12 +334,6 @@ def hall() -> None:
 
 
 def main() -> None:
-    supper()
-    shadow()
-    lamp("lamp", 1)
-    lamp("lampbig", 2.2)
-    save(src("cellar_bg"), "cellar")
-    save(src("oath_lamp_sheet"), "oath_lamp")
     gate_stone()
     gate_home()
     march()

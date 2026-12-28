@@ -3,7 +3,7 @@ extends RefCounted
 ## 동료 · 관리인 별 등급 카드 (C-112, 큰 창 상세 · 파티 창, C-238). 카드 내용(글)은 화면 없이 만들 수 있게 info_* 함수로 나눔.
 ## 관리인 카드엔 관리인 정보만, 동료 카드엔 동료 정보만 (C-121: 밤 = 동료 · 낮 = 관리인). 피로는 카드에 없음 (상태창에서).
 
-const CARD_SIZE: Vector2 = Vector2(124, 222)
+const CARD_SIZE: Vector2 = Vector2(136, 252)
 ## 얼굴 그림 자리 (C-113 「그림 자리」, 없으면 PortraitArt 조합 도트). ★ 색은 CardTile.STAR_COLORS
 const PORTRAIT_PATH: String = "res://assets/ui/portraits/%s.png"
 ## 특성 등급 → 칩 색 (좋은 초록 · 보통 회색 · 나쁜 빨강 · 최상 금갈색)
@@ -84,7 +84,7 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 	if not NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 지도 쪽 글이 안 보임 (반격만)
 		map_text = "반격" if map_text.contains("반격") else ""
 	effect.append(map_text)
-	if run.dark_growth() and unit != null and unit.talent != "":  # 승급 단계 (C-203 4-2): 재주 · ★3 갈래 · 함께 이긴 전투, 한 줄씩 (C-245)
+	if unit != null and unit.talent != "":  # 승급 단계 (C-203 4-2): 재주 · ★3 갈래 · 함께 이긴 전투, 한 줄씩 (C-245)
 		effect.append("재주: %s (★%d)" % [String(DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent)), int(h.get("star", 1))])
 		if DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))) != "":
 			effect.append("갈래: " + DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))))
@@ -137,7 +137,7 @@ static func duty_pick(run: RunState, id: String, on_change: Callable, width: flo
 	pick.fit_to_longest_item = false  # 막힌 이유 글이 길어도 칸 폭 그대로
 	pick.clip_text = true
 	pick.custom_minimum_size.x = width
-	pick.add_theme_font_size_override("font_size", 12)
+	pick.add_theme_font_size_override("font_size", 13)
 	var now: String = String(run.hunter(id).get("duty", "rest"))
 	for i in RunState.DUTIES.size():
 		var duty: String = String(RunState.DUTIES[i][0])
@@ -165,7 +165,7 @@ static func home_pick(run: RunState, id: String, on_change: Callable, width: flo
 	homes.fit_to_longest_item = false
 	homes.clip_text = true
 	homes.custom_minimum_size.x = width
-	homes.add_theme_font_size_override("font_size", 12)
+	homes.add_theme_font_size_override("font_size", 13)
 	var uids: Array[int] = run.territory.book.home_options(h)
 	if int(h.get("home", 0)) == 0:
 		uids.push_front(0)
@@ -212,7 +212,7 @@ static func legend() -> HBoxContainer:
 	row.add_theme_constant_override("separation", 6)
 	var head := Label.new()
 	head.text = "특성:"
-	head.add_theme_font_size_override("font_size", 11)
+	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1, 1, 1, 0.6)))
 	row.add_child(head)
 	for tier: String in ["best", "good", "normal", "bad"]:

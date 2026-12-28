@@ -149,6 +149,6 @@ func _run() -> void:
 	var sorted: Array = order.duplicate()
 	sorted.sort()
 	_check(order == sorted and not order.has(-1), "장면 순서 %s" % [order])
-	_check(EndingText.lines_for("won:east", 12).size() == 9 and EndingText.lines_for("won:east", 12, true).size() == 12, "옛 이야기의 엔딩은 그대로")
+	_check(EndingText.lines_for("won:east", 12).size() == 9 and EndingText.lines_for("won:east", 12, true).size() == 13, "옛 이야기의 엔딩은 그대로")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

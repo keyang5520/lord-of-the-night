@@ -165,7 +165,7 @@ func _ready() -> void:
 	side.add_child(outer)
 	var title := Label.new()
 	title.text = "어둠의 상인 「검은 마차」" if dark else "상점" + (" · 장날" if _shop.festival_today() else "")
-	title.add_theme_font_size_override("font_size", 20)
+	GameTheme.title(title, 20)
 	outer.add_child(title)
 	_tabs = HBoxContainer.new()  # 이름 아래 탭 셋, 같은 너비 (C-298)
 	_tabs.name = "ShopTabs"

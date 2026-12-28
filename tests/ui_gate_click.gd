@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(90.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (90초)")
@@ -368,6 +369,9 @@ func _run() -> void:
 		await process_frame
 	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene._talk) and scene._events.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
 	_check((scene.find_child("StudyTodo", true, false) as Button).find_child("Right", true, false).text == "0/3", "할 일 상자: 에버른 가 공부 0/3")
+	scene._set_pref("todo_more", true)
+	scene._refresh_todos()
+	await process_frame
 	await _press(scene.find_child("StudyTodo", true, false))
 	await process_frame
 	var study: SebasDialog = scene._talk

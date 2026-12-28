@@ -18,8 +18,6 @@ var beat_timer: float = 0.0
 var subdued: bool = false
 ## 스스로 도망쳐 전장에서 빠짐 (전리품 없음)
 var escaped: bool = false
-## HP 조건을 넘어 페이즈 2 스킬·패시브가 붙었는가
-var phase_active: bool = false
 ## 스킬 → 남은 재사용 · 대기 (초). 영주 카드도 여기
 var cooldowns: Dictionary = {}
 ## 예고 바 (적의 큰 스킬): 쏠 스킬 · 대상 · 남은 초. cast_skill이 null이면 예고 중 아님
@@ -29,48 +27,28 @@ var cast_left: float = 0.0
 var cast_total: float = 0.0
 ## 「도망칠 셈이다!」 바 남은 초 (0이면 없음) · 바 전체 길이. 다 차면 전장에서 빠짐
 var flee_left: float = 0.0
-var flee_total: float = 0.0
 ## 목격자 (C-127): 0 아님 · 1 👁 (봤지만 아직 모름) · 2 🔴 (본색을 봄) · 목격자로서 도망 중인가
 var witness: int = 0
-var witness_flee: bool = false
 ## 웅크림: 다음 자기 행동까지 받는 피해 감소
 var crouching: bool = false
-## 직전 행동이 웅크림이었나 (웅크림과 공격을 번갈아)
-var crouched_last: bool = false
-## 기다리기 (C-164): 다음 자기 차례까지 받는 피해 −rules.wait_damage_cut
-var wait_guard: bool = false
 ## 받는 피해 -N% (피의 갑옷), 남은 초
 var damage_cut: int = 0
-## 피의 갑옷 (C-125): 막은 피해로 모은 다음 카드 위력 + (%) · 모을 수 있는 최대 (갑옷을 쓰면 정해짐)
-var armor_charge: float = 0.0
-var armor_store_max: int = 0
 ## 매혹 내성 (C-125): 이 전투 시각까지 다시 매혹 안 됨
-var charm_resist_until: float = -1.0
 var damage_cut_left: float = 0.0
-## 반격 패시브: 다시 반격할 수 있을 때까지 남은 초
-var counter_cd: float = 0.0
 ## 동료 성향 (battle.md 0장). 영주·적은 쓰지 않음
 var stance: BattleTypes.Stance = BattleTypes.Stance.BALANCED
-## 전체 명령 중에 이 동료만 성향을 따로 바꿈 (C-156): 그 전투 동안 개인 성향을 씀
-var stance_override: bool = false
 ## 지명 (C-156): 다음 행동을 이 스킬 · 대상으로 고정 {skill, target}. 비면 없음
 var forced: Dictionary = {}
 ## 남은 회피 횟수: 다음 공격 1번 무효 (최대 evade_seconds초)
 var evade_charges: int = 0
-var evade_left: float = 0.0
-## 「즉시 행동」을 다시 받을 수 있을 때까지 남은 초
-var haste_cd: float = 0.0
 ## 대신 맞아주는 아군 (수호)과 남은 초
 var covering: BattleUnit = null
-var cover_left: float = 0.0
 ## 지속형 상태: Status → 남은 초
 var statuses: Dictionary = {}
 ## 크기가 있는 상태의 값: Status → N (취약 25 → +25%, 방어 깨기 3 → 방어력 -3)
 var status_values: Dictionary = {}
 ## 출혈 · 재생 · 6초마다 효과의 다음 발동까지 남은 초
 var bleed_tick: float = 0.0
-var regen_tick: float = 0.0
-var periodic_tick: float = 0.0
 ## 마지막으로 노린 상대 (「노리는 적」 표시 · 보호 성향)
 var last_target: BattleUnit = null
 ## 방금 행동한 시각 (화면 연출: 0.3초 튀어 나감)
@@ -103,25 +81,6 @@ func is_active() -> bool:
 
 func is_front() -> bool:
 	return BattleTypes.is_front_slot(slot)
-
-
-func is_casting() -> bool:
-	return cast_skill != null
-
-
-## 지금 쓸 수 있는 스킬 목록 (페이즈 2면 추가 스킬 포함)
-func get_skills() -> Array[SkillData]:
-	var list: Array[SkillData] = data.skills.duplicate()
-	if phase_active:
-		list.append_array(data.phase_skills)
-	return list
-
-
-func get_passives() -> Array[SkillData]:
-	var list: Array[SkillData] = data.passives.duplicate()
-	if phase_active:
-		list.append_array(data.phase_passives)
-	return list
 
 
 func has_status(status: BattleTypes.Status) -> bool:

@@ -65,7 +65,9 @@ func _talk(id: String, p: Dictionary) -> Array:
 			_log(LieThread.buy_mirror(_run))
 			return [_say("sebas", "큰 것으로 사 오겠습니다. 손님이 많이 비치도록."), _by(p, "와, 영주님도 한번 서 보세요!"),
 				_say("mirabel", "콜록… 나는 됐어. 먼지가 나서.", "cough"), _say("sebas", "(작게) 아가씨는 비치지 않으시니, 장식입니다.", "smile")]})
-	return [{"do": "choice", "who": "tobin" if String(p.name) == "토빈" else String(p.name), "portrait": face_for(p), "text": ask, "options": options}]
+	var steps: Array = [_by(p, LieThread.lead(_run))] if LieThread.lead(_run) != "" else []  # 어젯밤이 묻어난 첫마디
+	steps.append({"do": "choice", "who": "tobin" if String(p.name) == "토빈" else String(p.name), "portrait": face_for(p), "text": ask, "options": options})
+	return steps
 
 
 func _talk_answer(id: String, p: Dictionary, pick: String) -> Array:

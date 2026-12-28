@@ -23,7 +23,7 @@
 
 > ⚠ 옛 말 정리 전 (`changes/draft/old-changes-leftovers.md`): 「혈창고 · 구울」 같은 옛 말이 남아 있음 (혈창고 → 병원 · 영주 집, 구울 없음, 일꾼 · 일손 → 건물 칸 일 (C-052)). 고칠 일은 `draft/early-game.md` 정할 것
 
-> 계산 스크립트: `docs/sim/econ.py`, `docs/sim/diff.py` (Python). 구현 뒤에는 Claude Code의 `tests/balance_report.gd`가 기준.
+> 계산 스크립트: `docs/sim/econ.py`, `docs/sim/diff.py` (Python). 구현 뒤에는 Claude Code의 `tests/dark_report.gd` · `tests/economy_report.gd`가 기준.
 
 > 기획 가이드 H1(하루 수입·지출 곡선) + H2(난이도 곡선).
 > 방법: 문서에 적힌 수치를 그대로 넣고 **옛 1막 마지막 날을 계산으로 돌려 봤어요** (계산 스크립트: `sim/econ.py`, `sim/diff.py`). 가정: 4일 밤부터 하룻밤 전투를 6번, 전투당 적 3 → 3.5 → 4마리, 길 잃은 사람 밤마다 2 → 4 → 1.5명.

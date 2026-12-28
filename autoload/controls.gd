@@ -61,6 +61,7 @@ const DEFAULTS: Dictionary = {
 	"village_strike": [KEY_SPACE, "mouse:1"],  # 종족 마을 「모루 박자」 내려침 (C-322)
 	# 테스트 전용 (C-177): 에디터에서 돌릴 때만 (OS.is_debug_build). 전투 = 잠금 무시 [자동] · 밤 지도 = 자동 사냥. 도움말 표에 안 넣음
 	"debug_auto_hunt": [KEY_F9],
+	"debug_menu": [KEY_F10],  # 타이틀의 시험판 · 개발용 줄 (개발 빌드만)
 }
 
 

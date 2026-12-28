@@ -208,7 +208,7 @@ func _test_finale() -> void:
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.act("finale")
-	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직")
+	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직 (%s)" % [asked])
 	night.resolve_battle(BattleOutcome.Result.VICTORY)
 	if asked.size() < 2:
 		night._request_pin_battle(night.pin_at(core))

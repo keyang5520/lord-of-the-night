@@ -1,7 +1,7 @@
 class_name SebasErrand
 extends RefCounted
 ## 세바스의 심부름: 새 이야기의 낮마다 둘 중 하나만 시킴 (「저는 하나뿐입니다」). 안 시킨 쪽은 그 밤이나 다음 새벽에 뒤탈이 됨.
-## 새 창 없이 할 일 상자의 단추 둘로 고르고, 18:00까지 말이 없으면 세바스가 숨기는 쪽 (a)을 함.
+## 할 일 상자에서 누르면 사람 사건과 같은 장면 (ErrandScene)으로 고르고, 18:00까지 말이 없으면 세바스가 숨기는 쪽 (a)을 함.
 ## 고른 것은 RunState.field_flags에 "errand:<id>" = "a" | "b" → 저장 · 밤 지도 (night.flags)가 그대로 봄. 화면을 모름.
 
 const TABLE_PATH: String = "res://data/run/errands.tres"
@@ -72,10 +72,21 @@ static func dusk(run: RunState) -> Array[String]:
 	return ["세바스: 「분부가 없으셔서 제 판단대로 했습니다. %s.」" % String(row.a.title)]
 
 
+## 그날 정해진 줄 ({} = 없음): 밤사이 사정 (바르그 승리 등)이 바뀌어도 고른 그 줄
+static func picked_row(run: RunState, day: int) -> Dictionary:
+	for row: Dictionary in table().rows:
+		for id: String in [String(row.id), "%s%d" % [row.id, day]]:
+			if String(run.field_flags.get("errand_day:" + id, "")) == str(day) and picked(run.field_flags, id) != "":
+				var made: Dictionary = row.duplicate()
+				made.id = id
+				return made
+	return {}
+
+
 ## 새벽 (new_day = 밝아 온 날): 어제 시킨 일과 안 시킨 일이 돌아옴
 static func dawn(run: RunState, new_day: int) -> Array[String]:
 	var out: Array[String] = []
-	var row: Dictionary = row_on(run, new_day - 1)
+	var row: Dictionary = picked_row(run, new_day - 1)
 	if run.territory == null or row.is_empty():
 		return out
 	var id: String = String(row.id)
@@ -144,6 +155,18 @@ static func soften(flags: Dictionary, at: String) -> float:
 	return mult
 
 
+## 밤 지도의 그 자리에 붙는 한 줄 ("" = 손쓴 것 없음)
+static func site_note(flags: Dictionary, at: String) -> String:
+	for row: Dictionary in table().rows:
+		var side: String = picked(flags, String(row.id))
+		if side == "":
+			continue
+		var fx: Dictionary = row[side].get("fx", {})
+		if String(fx.get("soft", "")) == at:
+			return "세바스가 낮에 다녀감 — %s (적 HP −%d%%)" % [String(row[side].title), roundi((1.0 - float(fx.get("soft_hp", 1.0))) * 100.0)]
+	return ""
+
+
 ## 결전에서 빠지는 적 수 (판 번호 → 수)
 static func finale_less(flags: Dictionary, index: int) -> int:
 	var n: int = 0
@@ -155,7 +178,7 @@ static func finale_less(flags: Dictionary, index: int) -> int:
 
 ## 이 새벽 남작군 깃발에 얹을 것: −1 = 멈춤, 1 = 한 칸 더, 0 = 없음
 static func flag_push(run: RunState, new_day: int) -> int:
-	var row: Dictionary = row_on(run, new_day - 1)
+	var row: Dictionary = picked_row(run, new_day - 1)
 	if row.is_empty():
 		return 0
 	var side: String = picked(run.field_flags, String(row.id))

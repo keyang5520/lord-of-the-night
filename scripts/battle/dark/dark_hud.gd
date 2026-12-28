@@ -339,8 +339,7 @@ static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes:
 		text(ci, Vector2(39.5, 26), "%.1f" % seconds, INK, "m", 0)
 	box(ci, 9, 62, 61, 14, Color("5a1020") if lit else WELL, GOLD if lit else (SILVER if ready else SILVER_LOW))
 	if lit:
-		text(ci, Vector2(13, 63.5), "빛 속 ×2", INK, "s", -1, false)
-		text(ci, Vector2(67, 63.5), "눈%d" % eyes, GOLD, "s", 1, false)
+		text(ci, Vector2(39.5, 63.5), "×2 · 눈 %d" % eyes, GOLD, "s", 0, false)
 	else:
 		text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
 

@@ -53,7 +53,7 @@ func refresh() -> void:
 		child.queue_free()
 	var w: WitchLogic = run.witch
 	_label("마녀의 집 · 친분 %d (%s)" % [w.friendship, w.tier_name()], 18, Color(0.75, 1.0, 0.7))
-	_label("가진 금화 %d · 피 %d   (창이 떠 있는 동안 시계는 멈춤 · 상점은 매일 06:00에 바뀜)" % [run.witch_money("gold"), run.witch_money("blood")], 12, Color(1, 1, 1, 0.6))
+	_label("가진 금화 %d · 피 %d   (창이 떠 있는 동안 시계는 멈춤 · 상점은 매일 06:00에 바뀜)" % [run.witch_money("gold"), run.witch_money("blood")], 13, Color(1, 1, 1, 0.6))
 	var tabs := HBoxContainer.new()
 	for pair: Array in [["shop", "상점"], ["quest", "의뢰"], ["talk", "이야기"], ["leave", "떠나기"]]:
 		var button := Button.new()
@@ -120,7 +120,7 @@ func _shop() -> void:
 			refresh())
 		_box.add_child(button)
 	if not any:
-		_label("팔 재료가 없다 (약초 · 뼈 · 늑대 송곳니 · 검은 장미)", 12, Color(1, 1, 1, 0.5))
+		_label("팔 재료가 없다 (약초 · 뼈 · 늑대 송곳니 · 검은 장미)", 13, Color(1, 1, 1, 0.5))
 
 
 func _quest() -> void:

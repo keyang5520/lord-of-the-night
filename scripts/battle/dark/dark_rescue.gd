@@ -276,7 +276,7 @@ func _face(who: String) -> Texture2D:
 	if who == LORD:
 		return DarkHud.tex("res://assets/portraits/mirabel_smug.png")
 	var id: String = String(DarkBattleScene.FACE_BY_NAME.get(who, ""))
-	return DarkHud.tex("ally/" + id) if id != "" else null
+	return DarkHud.tex("ally/face_" + id) if id != "" else null
 
 
 ## 배우는 스킬: 칸에 금색 테 + 부를 적에 금색 고리와 걸어 나올 길

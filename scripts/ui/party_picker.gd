@@ -101,7 +101,7 @@ func build() -> void:
 		slot_row.add_child(locked)
 	_msg = Label.new()
 	_msg.name = "PartyMsg"
-	_msg.add_theme_font_size_override("font_size", 12)
+	_msg.add_theme_font_size_override("font_size", 13)
 	_msg.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.6, 0.45)))
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
@@ -188,7 +188,7 @@ func _card(id: String, in_party: bool, guild: bool) -> Control:
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	state.custom_minimum_size.x = CompanionCards.CARD_SIZE.x
 	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.add_theme_font_size_override("font_size", 11)
+	state.add_theme_font_size_override("font_size", 13)
 	state.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.7)))
 	box.add_child(state)
 	return box
@@ -247,7 +247,7 @@ func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Bu
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = SLOT_SIZE
 	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 13)
 	button.text = "\n".join(lines.filter(func(l: Variant) -> bool: return String(l) != ""))
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -272,7 +272,7 @@ func _note(text: String, color: Color) -> Label:
 	var label := Label.new()
 	label.text = text
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
 	add_child(label)
 	return label

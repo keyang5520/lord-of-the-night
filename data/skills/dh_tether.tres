@@ -7,7 +7,7 @@
 script = ExtResource("2_u3mkc")
 id = "dh_tether"
 display_name = "그림자 올가미"
-description = "유혹 · 지닌 피 2. 어둠에서 140 안의 적 1명을 어둠 쪽으로 120 당김"
+description = "유혹 · 지닌 피 2. 어둠에서 140 안의 적 1명을 어둠 쪽으로 120 당김. 끌려온 적과 부딪힌 적이 0.8초 휘청임"
 owner = "lord"
 weight = 0
 cost_type = 2

@@ -172,20 +172,17 @@ func _run() -> void:
 	await _frames_n(3)
 	var said: String = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
 	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길") and scene._speed == 1, "18:00 전에는 나가라고 안 함 · 1배속으로 되돌림 (C-306)")
+	gs.run.field_flags["dusk_auto"] = true  # 저절로 감기는 아래에서 따로 봄
 	await _close_dialogs(gs)
 	_check(not guide._leading_to_gate(), "갈림길 고리 없음")
 	await _snap("1_gate")
 	_check(gs.run.opening.current(false).id == "p_depart", "서장 1장 끝 (%s)" % gs.run.opening.current(false).id)
-	# 낮 할 일을 다 한 뒤: 시계 옆 [해 질 녘까지 ▶▶] → 감아서 18:00에 멈춤 (저절로 나가지 않음)
-	await _frames_n(3)
+	# 낮 할 일을 다 한 뒤: 저절로 해 질 녘까지 감음 (한 번) → 18:00에 멈춤 (저절로 나가지 않음)
 	var dusk_skip: Button = scene._hud.dusk_button
-	var from_minute: int = t.minute
-	_check(dusk_skip.is_visible_in_tree() and not dusk_skip.disabled and not scene._hud.dawn_button.visible and from_minute < t.rules.dusk_minute, "안내가 끝나면 [해 질 녘까지 ▶▶] (%02d:%02d)" % [6 + from_minute / 60, from_minute % 60])
-	await _click(dusk_skip.global_position + dusk_skip.size / 2.0)
-	_check(ConfirmBox.is_open() and not scene._to_dusk, "누르면 확인 창")
-	await _click(ConfirmBox.current.yes_button.global_position + ConfirmBox.current.yes_button.size / 2.0)
-	await _frames_n(2)
-	_check(scene._to_dusk and dusk_skip.disabled and scene._speed == 1, "[예] → 넘기는 중")
+	gs.run.field_flags.erase("dusk_auto")
+	await process_frame
+	await process_frame
+	_check(scene._to_dusk and dusk_skip.is_visible_in_tree() and dusk_skip.disabled and scene._speed == 1 and t.minute < t.rules.dusk_minute, "안내가 끝나면 저절로 저녁으로 (%02d:%02d)" % [6 + t.minute / 60, t.minute % 60])
 	scene._show_portal()  # 창이 뜨면 (낮 사건 · 갈림길 …) 거기서 멈춤 → 닫으면 다시 누를 수 있음
 	await _frames_n(2)
 	var stopped_at: int = t.minute
@@ -193,6 +190,10 @@ func _run() -> void:
 	ConfirmBox.close_any()
 	await _frames_n(2)
 	_check(dusk_skip.is_visible_in_tree() and not dusk_skip.disabled, "창을 닫으면 다시 누를 수 있음")
+	await _click(dusk_skip.global_position + dusk_skip.size / 2.0)
+	_check(ConfirmBox.is_open() and not scene._to_dusk, "누르면 확인 창 (저절로 감는 것은 한 번뿐)")
+	ConfirmBox.close_any()
+	await _frames_n(2)
 	scene._start_dusk_skip()
 	var mid_seen: bool = false
 	for i in 900:
@@ -214,7 +215,7 @@ func _run() -> void:
 			await _close_dialogs(gs)
 		if ConfirmBox.is_open():
 			break
-	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and ConfirmBox.current.no_button.text == "출발한다" and not scene.can_skip_to_dawn(), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
+	_check(ConfirmBox.is_open() and ConfirmBox.current.yes_button == null and not ConfirmBox.current.no_button.visible and ConfirmBox.current.find_child("Alibi_sick", true, false) != null and not scene.can_skip_to_dawn(), "1일 18:00: 나가는 것만 (쉬기 · 새벽까지 없음, C-306)")
 	await _snap("1_depart")
 	var went: Array[int] = []  # 저절로 뜨는 창이라 Esc · 창 밖 클릭으로는 안 나감 (버튼만)
 	ConfirmBox.current._on_no = func() -> void: went.append(1)
@@ -277,11 +278,12 @@ func _run() -> void:
 	await _close_dialogs(gs)
 	print("[2일 낮: 누울 자리]")
 	said = ""
-	for i in 240:
+	for i in 900:
 		if gs.guide_busy():
 			said = " ".join(gs.first_guide._dialog._lines)
 			break
 		await process_frame
+	print("  지금 줄: %s · 고리 %s · 말함 %s · 꼭 %s · 창 %s" % [gs.run.opening.line(false), gs.first_guide.ringing(), scene._opening_said, scene._guide.hard_active(), scene._windows_up()])
 	_check(said.contains("빈 침대") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
 	await _close_dialogs(gs)
 	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()
@@ -340,7 +342,12 @@ func _run() -> void:
 	await _close_dialogs(gs)
 	await create_timer(0.8).timeout
 	_check(gs.run.opening.is_done("p_edict") and not gs.first_guide.ringing(), "끼우면 단계 끝 · 고리 사라짐")
-	print("[3일 낮: 뿌릴 땅]")
+	print("[3일 낮 → 4일 아침: 뿌릴 땅]")
+	_check(gs.run.opening.current(false).id == "p_smithy", "3일의 다음 할 일 = 대장간 (농장은 아직)")
+	gs.run.opening.done.append_array(["p_smithy", "p_necklace"])
+	_check(gs.run.opening.current(false).is_empty(), "목걸이까지 하면 3일 낮은 끝")
+	t.day = 4
+	t.audit.envoy_choice = "polite"
 	_check(gs.run.opening.current(false).id == "p_field", "다음 할 일 = 농장")
 	scene._lord_menu.close()
 	said = ""

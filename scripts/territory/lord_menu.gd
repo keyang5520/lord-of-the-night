@@ -9,9 +9,6 @@ extends Control
 const BIG: float = 76.0
 const SMALL: float = 44.0
 const MARGIN: float = 8.0
-## 영주 얼굴 (C-237): 오리는 칸 수 (가로 = 세로) · 머리 높이 (리본 ~ 턱). 그림의 머리 꼭대기를 찾아 머리를 가운데 두고 둥글게 오림
-const FACE_CELLS: int = 22
-const HEAD_ROWS: int = 18
 ## 작은 동그라미: [id, 아이콘, 이름] — 위(영주 탭 바로 아래)부터 아래로
 const ITEMS: Array[Array] = [
 	["inventory", "backpack", "인벤토리"],
@@ -100,14 +97,10 @@ func _init(p_scene: Node) -> void:
 	lord_button = _round("", BIG)
 	lord_button.name = "LordButton"
 	lord_button.tooltip_text = "영주 메뉴 (C)"
-	var whole: Texture2D = PixelArt.unit("lord")
-	if whole != null:
-		lord_button.icon = _round_face(whole)
-		lord_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도트는 또렷하게
-		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:  # 얼굴이 동그라미를 꽉 채우게 (22칸 × 3배)
-			lord_button.get_theme_stylebox(state).set_content_margin_all((BIG - FACE_CELLS * 3.0) / 2.0)
-	else:
-		lord_button.icon = TerritoryHud.icon("bat")
+	lord_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 도트는 또렷하게
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:  # 얼굴이 동그라미를 꽉 채우게 (38칸 × 2배)
+		lord_button.get_theme_stylebox(state).set_content_margin_all(0.0)
+	_show_mask()
 	lord_button.pressed.connect(toggle)
 	lord_row.add_child(lord_button)
 	lord_row.add_child(level_badge)
@@ -250,20 +243,25 @@ func open_gear(unit_id: String, slot: String, uid: int = 0) -> void:
 	show_status(unit_id, slot, uid)
 
 
-## 도트 그림에서 머리를 가운데 두고 둥글게 오린 그림 (C-237: 그림 위 빈 줄이 바뀌어도 머리 꼭대기를 찾아 맞춤)
-static func _round_face(whole: Texture2D) -> ImageTexture:
-	var src: Image = whole.get_image()
-	src.convert(Image.FORMAT_RGBA8)
-	var used: Rect2i = src.get_used_rect()
-	var from := Vector2i(roundi((src.get_width() - FACE_CELLS) / 2.0), used.position.y + floori((HEAD_ROWS - FACE_CELLS) / 2.0))
-	var out: Image = Image.create(FACE_CELLS, FACE_CELLS, false, Image.FORMAT_RGBA8)
-	out.blit_rect(src, Rect2i(from, Vector2i(FACE_CELLS, FACE_CELLS)), Vector2i.ZERO)
-	var mid: float = FACE_CELLS / 2.0
-	for y in FACE_CELLS:
-		for x in FACE_CELLS:
-			if Vector2(x + 0.5 - mid, y + 0.5 - mid).length() > mid:
-				out.set_pixel(x, y, Color.TRANSPARENT)
-	return ImageTexture.create_from_image(out)
+## 「가면」 (MaskFace): 영주 초상이 의심 단계를 따라감. 단계가 바뀌면 한 번 튐 (숫자를 안 봐도 알아채게)
+var _mask: int = -1
+
+
+func _show_mask() -> void:
+	var secret: SecretLogic = scene._t.secret
+	var now: int = MaskFace.index(secret)
+	level_badge.show_mask("미라벨 · %s" % MaskFace.label(secret), MaskFace.color(secret))
+	lord_button.tooltip_text = "영주 메뉴 (C)
+가면: %s · 마을은 지금 「%s」" % [MaskFace.label(secret), MaskFace.stage_name(secret)]
+	if now == _mask:
+		return
+	lord_button.icon = MaskFace.icon(secret)
+	if _mask >= 0 and is_inside_tree():
+		lord_button.pivot_offset = lord_button.size / 2.0
+		var pop := create_tween()
+		pop.tween_property(lord_button, "scale", Vector2(1.25, 1.25), 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		pop.tween_property(lord_button, "scale", Vector2.ONE, 0.25)
+	_mask = now
 
 
 func _place_status() -> void:
@@ -293,6 +291,7 @@ func _input(event: InputEvent) -> void:
 func refresh() -> void:
 	var run: RunState = scene._run
 	level_badge.show_run(run)
+	_show_mask()
 	var news: Array[String] = run.menu_news()
 	for id: String in item_buttons:
 		(_dots[id] as Control).visible = news.has(id) and current != id
@@ -397,7 +396,7 @@ func _fill_inventory() -> void:
 			grid.add_child(_cell(cell))
 		_content.add_child(grid)
 	if not any:
-		_label("가진 물건이 없어요.", 12, Color(1, 1, 1, 0.6))
+		_label("가진 물건이 없어요.", 13, Color(1, 1, 1, 0.6))
 
 
 func _cell(cell: Dictionary) -> Button:
@@ -406,7 +405,7 @@ func _cell(cell: Dictionary) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(76, 44)
 	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 13)
 	button.text = "%s%s" % [cell.name, "\n×%d" % int(cell.count) if int(cell.count) > 1 else ""]
 	if LootGrid.put_icon(button, String(cell.get("icon", ""))):  # 아이템 그림 (C-095): 위에 그림, 아래 이름
 		button.custom_minimum_size = Vector2(76, 76)
@@ -456,7 +455,7 @@ func _fill_companions() -> void:
 		var empty: Label = _label("아직 관리인이 없습니다" if is_sup else "아직 동료가 없습니다", 14, Color(1, 1, 1, 0.8))
 		empty.name = "CompanionsEmpty"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var how: Label = _label("관리인: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if is_sup else "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", 12, Color(1, 1, 1, 0.6))
+		var how: Label = _label("관리인: 밤에 길 잃은 사람 · 구출, 지하 감옥 포로 설득" if is_sup else "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", 13, Color(1, 1, 1, 0.6))
 		how.name = "CompanionsHow"
 		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		return

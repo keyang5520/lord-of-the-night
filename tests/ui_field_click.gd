@@ -8,6 +8,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run.call_deferred()
 
 
@@ -251,7 +252,7 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.field_encounter != null and gs.field_encounter.dark_kind == "prologue", "도착 → 확인 창 없이 전투 화면 (1일 밤 = 서장 종류 → 새 전투, C-203 3-다) (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
 	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
-	night.resolve_battle(BattleLogic.Result.VICTORY)
+	night.resolve_battle(BattleOutcome.Result.VICTORY)
 	gs.field_encounter = null
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)

@@ -11,6 +11,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run("데이터: 1막 다섯 · 합류 ★ · 사연 7 · 사연 무대 7", _test_data)
 	_run("밤 동료는 이름 있는 다섯만: 무작위 경로에 모험가가 안 나옴 · 관리인은 나옴", _test_named_only)
 	_run("영입 쪽지: 다섯만 걸림 · 브란 쪽지 (길드를 지으면) · 메인 보상 후보", _test_notes)
@@ -89,7 +90,6 @@ func _test_data() -> void:
 
 
 func _test_named_only() -> void:
-	_check(RunState.named_only(), "스위치 night가 켜져 있으면 이름 있는 다섯만")
 	var run: RunState = _new_run()
 	_build(run, "hunters_guild", 3)
 	var t: TerritoryLogic = run.territory
@@ -103,15 +103,6 @@ func _test_named_only() -> void:
 			hunters += 1 if String(a.get("kind", "")) == "hunter" else 0
 			people += 1
 	_check(hunters == 0, "성문 면접: 모험가 지원자가 안 나옴 (60일 · 그날 성문에 선 사람 %d명 가운데 0)" % people)
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	var old_hunters: int = 0
-	for i in 60:
-		t.day = 100 + i
-		t.rng.seed = i + 1
-		for a: Dictionary in t.gate.open_today():
-			old_hunters += 1 if String(a.get("kind", "")) == "hunter" else 0
-	DarkBattleLogic.kinds_override = null
-	_check(old_hunters > 0, "(스위치를 끈 옛 규칙에서는 나옴: %d명 — 검사가 빈 검사가 아님)" % old_hunters)
 	# 길 잃은 사람 · 찾아온 사람
 	var sup: int = 0
 	var hunter: int = 0
@@ -139,18 +130,6 @@ func _test_named_only() -> void:
 	var report: Array[String] = []
 	run._take_arrivals(report)
 	_check(run.hunter_list.size() == before_h and run.sup_list.size() == before_s + 1, "남아 있던 모험가 도착은 관리인으로 들어옴 (%s)" % (report[0] if not report.is_empty() else ""))
-	# 스위치를 끄면 옛 규칙
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	run.rng.seed = 3
-	var old_h: int = 0
-	for i in 200:
-		run.rng.seed = i + 1
-		t.arrivals.clear()
-		run._roll_lost_recruit()
-		for a: Dictionary in t.arrivals:
-			old_h += 1 if String(a.type) == "hunter" else 0
-	_check(not RunState.named_only() and old_h > 0, "스위치를 끈 옛 규칙에서는 그대로 (모험가 %d)" % old_h)
-	DarkBattleLogic.kinds_override = null
 
 
 func _test_notes() -> void:
@@ -215,7 +194,7 @@ func _test_story_flow() -> void:
 	# 실제 전투 기록으로 세는지
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
-	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 3) as DarkBattleLogic
+	var logic: DarkBattleLogic = run.instant_battle(enc, 3) as DarkBattleLogic
 	run.record_battle(logic, enc)
 	_check(logic.get_result() == BattleOutcome.Result.VICTORY and run.stories.wins_of("h_brann") == 1 and run.stories.wins_of("h_bram") == 1, "이긴 전투에 나간 동료마다 함께 이긴 횟수 +1")
 	_win(run, [brann], 2)

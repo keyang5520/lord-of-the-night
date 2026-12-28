@@ -30,6 +30,8 @@ var idle_for: float = 0.0
 
 ## 속삭임: 어둠으로 걸어 나오는 남은 초
 var lured: float = 0.0
+## 홀린 등: 속삭임에 끌려 어둠에 닿은 뒤 남은 초 (다음 낚아채기 한 번이 더 아픔)
+var charmed: float = 0.0
 ## 굳음 (목격 「!」): 남은 초 동안 못 움직이고 못 때림
 var frozen: float = 0.0
 ## 목격자로 달아나는 중

@@ -162,7 +162,7 @@ func _tiles(f: Dictionary) -> Control:
 		n.name = "Amount"
 		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		line.add_child(n)
-		var note: Label = _label(t[4], 11, CozyTheme.INK2)
+		var note: Label = _label(t[4], 13, CozyTheme.INK2)
 		note.size_flags_vertical = Control.SIZE_SHRINK_END
 		line.add_child(note)
 	(row.get_child(2) as Control).tooltip_text = "오늘 들어온 돈 + 더 들어올 장부소 금화 − 내일 품삯 · 유지비\n건설 · 연구 · 산 것과 밀린 품삯은 빼고 셈"
@@ -186,7 +186,7 @@ func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Con
 		var name_l: Label = _label(l[1], 14, CozyTheme.INK if n != 0 else CozyTheme.INK3)
 		name_l.custom_minimum_size.x = 90
 		row.add_child(name_l)
-		var more: Label = _label(l[2], 12, CozyTheme.INK2)
+		var more: Label = _label(l[2], 13, CozyTheme.INK2)
 		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		more.clip_text = true
 		more.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -319,7 +319,7 @@ func _week(f: Dictionary) -> Control:
 	col.add_theme_constant_override("separation", 0)
 	row.add_child(col)
 	col.add_child(_label("최근 7일 수지", 15, CozyTheme.INK))
-	col.add_child(_label("%d일 합계" % days.size(), 12, CozyTheme.INK2))
+	col.add_child(_label("%d일 합계" % days.size(), 13, CozyTheme.INK2))
 	var total: Label = _label(signed(sum), 20, tone(sum))
 	total.name = "VaultWeekSum"
 	col.add_child(total)

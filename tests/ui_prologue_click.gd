@@ -11,6 +11,7 @@ const CHAPTER_ONE: Array[String] = ["p_carpenter", "p_hut", "p_storage", "p_lumb
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run.call_deferred()
 
 
@@ -139,7 +140,7 @@ func _run() -> void:
 	fight.ai_policy = DarkTypes.Policy.SNATCH_ONLY
 	fight.run_to_end(600.0)
 	_check(fight.get_result() == BattleOutcome.Result.VICTORY and guest_unit.hp >= 1, "「낚아채기만」으로 끝까지 → 이김 (%s · 브람 HP %d)" % [fight.time_text(), guest_unit.hp])
-	night.resolve_battle(BattleLogic.Result.VICTORY)
+	night.resolve_battle(BattleOutcome.Result.VICTORY)
 	op.tick({"night": night})
 	var bram: String = op.bram_id()
 	_check(op.bram == "joined" and op.is_done("p_rescue") and bram != "" and night.party_ids.has(bram) and gs.run.hunter_list.size() == 1, "이기면 흔적 ③ → 브람이 동료로 이 밤부터 동행")

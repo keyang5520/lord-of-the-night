@@ -10,8 +10,8 @@ const GOLD: Color = Color(1.0, 0.82, 0.4)
 const BAR_SIZE: Vector2 = Vector2(90, 6)
 const FILL: Color = Color(0.75, 0.15, 0.2)  # 상태창 경험치 막대와 같은 색
 const GROW_SECONDS: float = 0.4
-## 크게 (C-218, 영지 영주 탭): 밝은 종이 위 코코아색 글자 + 「영주 미라벨」 · 「경험치 120 / 450」
-const BIG_SIZE: Vector2 = Vector2(118, 76)
+## 크게 (C-218, 영지 영주 탭): 밝은 종이 위 코코아색 글자 + 「미라벨 · 태연」 · 「경험치 120 / 450」
+const BIG_SIZE: Vector2 = Vector2(122, 76)
 
 ## 마지막으로 그린 값 (화면이 바뀌어도 남게 static: 영지 ↔ 밤 지도 ↔ 전투는 씬이 새로 만들어짐)
 static var _shown_level: int = 0
@@ -21,6 +21,8 @@ var level_label: Label
 var bar: ProgressBar
 ## 큰 패에만: 「경험치 n / m」 (작은 패는 null)
 var exp_label: Label
+## 큰 패에만: 「미라벨 · 태연」 (의심 단계 = 가면, LordMenu가 정함)
+var mask_label: Label
 var _tween: Tween
 
 
@@ -34,12 +36,10 @@ func _init(big: bool = false) -> void:
 	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(box)
-	if big:
-		box.add_child(_small_text("NameText", "영주 미라벨", 13, CozyTheme.INK2))
 	level_label = Label.new()
 	level_label.name = "LevelText"
 	level_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	level_label.add_theme_font_size_override("font_size", 22 if big else 16)
+	level_label.add_theme_font_size_override("font_size", 20 if big else 16)
 	level_label.add_theme_color_override("font_color", CozyTheme.INK if big else GOLD)
 	if not big:
 		level_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
@@ -61,10 +61,13 @@ func _init(big: bool = false) -> void:
 	box.add_child(bar)
 	custom_minimum_size = Vector2(BAR_SIZE.x, 40)
 	if big:
-		box.add_theme_constant_override("separation", 1)
+		box.add_theme_constant_override("separation", -1)
 		CozyTheme.style_bar(bar, CozyTheme.ROSE)
-		exp_label = _small_text("ExpText", "", 11, CozyTheme.INK2)
+		exp_label = _small_text("ExpText", "", 13, CozyTheme.INK2)
 		box.add_child(exp_label)
+		mask_label = _small_text("MaskText", "", 13, CozyTheme.GOOD)
+		box.add_child(mask_label)
+		box.move_child(mask_label, 0)
 		custom_minimum_size = BIG_SIZE
 
 
@@ -83,6 +86,12 @@ func _gui_input(event: InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		pressed.emit()
 		accept_event()
+
+
+func show_mask(text: String, color: Color) -> void:
+	if mask_label != null:
+		mask_label.text = text
+		mask_label.add_theme_color_override("font_color", color)
 
 
 ## 지금 값으로 다시 그림. 값이 지난번에 그린 것보다 오르면 차오름 (레벨이 올랐으면 글자가 튐)

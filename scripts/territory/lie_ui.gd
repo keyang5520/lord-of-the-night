@@ -3,6 +3,8 @@ extends RefCounted
 ## 「거짓말 한 줄기」를 영지 화면에 붙이는 곳 (LieThread): 1일 저녁 핑계 창 · 할 일 줄 · 지도 위 사람 누르기 · 말풍선 · 문 앞의 가족 · 해 질 녘.
 
 const VISIT_KEY: String = "visit"
+## 지금 장면을 만든 것: 단계표의 함수들이 부르므로 장면이 끝날 때까지 들고 있음
+static var _maker: LieScenes = null
 
 
 static func now() -> Dictionary:
@@ -66,7 +68,9 @@ static func todos(scene: Node, box: Container) -> void:
 	var who: Dictionary = now()
 	if who.is_empty():
 		return
-	scene.todo_row(box, "LieTodo", String(who.todo), "만나기", CozyTheme.ROSE, func() -> void: open(scene), "이 사람이 할 말이 있답니다. 해 질 녘까지 그냥 두면 말이 저절로 퍼집니다 (의심이 오를 수 있음)")
+	scene.todo_row(box, "LieTodo", String(who.todo), "만나기", CozyTheme.ROSE, func() -> void:
+		if not open(scene):
+			scene._prompt.text = "하던 이야기부터 마치고 만나세요", "이 사람이 할 말이 있답니다. 해 질 녘까지 그냥 두면 말이 저절로 퍼집니다 (의심이 오를 수 있음)")
 
 
 ## 지도에서 그 사람을 눌렀나
@@ -86,17 +90,25 @@ static func key_of(who: Dictionary) -> String:
 static func open(scene: Node) -> bool:
 	if not scene._calm() or scene._day_done:
 		return false
-	var data: CutsceneData = LieScenes.new(scene, scene._t).build(now())
+	_maker = LieScenes.new(scene, scene._t)
+	var data: CutsceneData = _maker.build(now())
 	if data == null:
 		return false
-	scene.play_map_scene(data, func() -> void: scene._refresh())
+	scene.play_map_scene(data, func() -> void:
+		_maker = null
+		scene._refresh())
 	return true
 
 
 ## 말풍선 {key, text} ({} = 없음)
 static func say() -> Dictionary:
 	var who: Dictionary = now()
-	return {"key": key_of(who), "text": String(who.bubble)} if not who.is_empty() else {}
+	if not who.is_empty():
+		return {"key": key_of(who), "text": String(who.bubble)}
+	var run: RunState = GameState.run
+	var people: Array[Dictionary] = run.territory.book.people if run != null and run.territory != null else [] as Array[Dictionary]
+	var word: String = LieThread.gossip(run, randi()) if not people.is_empty() and randf() < 0.6 else ""  # 만난 뒤에도 하루 종일 수군거림
+	return {"key": "p:%d" % int(people.pick_random().id), "text": word} if word != "" else {}
 
 
 ## 해 질 녘: 안 만난 사람의 말이 퍼짐
@@ -114,6 +126,12 @@ static func dusk(scene: Node) -> void:
 ## 오늘의 사람 머리 위 느낌표 (들썩임)
 static func draw_mark(ci: CanvasItem, foot: Vector2, cs: float, time: float) -> void:
 	var c: Vector2 = foot + Vector2(0, -cs * (2.55 + 0.08 * sin(time * 4.0)))
+	if String(now().get("kind", "")) == "react":  # 어젯밤을 본 사람: 전투의 「지켜보는 눈」 그대로
+		var eye: Texture2D = PixelArt.texture("battle/ui", "eye_watch")
+		if eye != null:
+			var size: Vector2 = Vector2(eye.get_size()) * cs / 16.0
+			ci.draw_texture_rect(eye, Rect2(c - size / 2.0, size), false)
+			return
 	ci.draw_circle(c, cs * 0.32, Color(0.2, 0.1, 0.12))
 	ci.draw_circle(c, cs * 0.26, Color(0.95, 0.42, 0.4))
 	ci.draw_rect(Rect2(c + Vector2(-cs * 0.045, -cs * 0.16), Vector2(cs * 0.09, cs * 0.19)), Color.WHITE)

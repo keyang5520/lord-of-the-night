@@ -271,7 +271,7 @@ func _finale() -> void:
 					"dark_kind": "finale", "dark_stage": stages[mini(i, stages.size() - 1)], "finale": true,
 					"dark_mult": [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]}
 				var enc: EncounterData = run.night_encounter(request)
-				var logic: DarkBattleLogic = run.instant_battle(enc, -1, seed_value * 13 + i) as DarkBattleLogic
+				var logic: DarkBattleLogic = run.instant_battle(enc, seed_value * 13 + i) as DarkBattleLogic
 				seconds += logic.time
 				run.battle_done_lines(logic, enc)
 				run.carried_blood = logic.carried_blood
@@ -492,7 +492,7 @@ func _nights() -> void:
 						levels.append(day)
 				enc.party = party
 				enc.party_levels = levels
-				var logic: DarkBattleLogic = run.instant_battle(enc, -1, seed_value * 101 + fights) as DarkBattleLogic
+				var logic: DarkBattleLogic = run.instant_battle(enc, seed_value * 101 + fights) as DarkBattleLogic
 				fights += 1
 				seconds += logic.time
 				wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0

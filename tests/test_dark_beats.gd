@@ -48,9 +48,7 @@ func _hand(logic: DarkBattleLogic) -> void:
 					break
 		"dh_dread":
 			logic.use_skill(logic.lord_skills[3])
-		"true_form":
-			logic.use_true_form()
-	if logic.beats.learning.begins_with("dh_") or logic.beats.learning == "true_form":
+	if logic.beats.learning.begins_with("dh_"):
 		return
 	for u in foes:
 		if not logic.unit_lit(u) and not u.data.is_boss and logic.snatch(u):
@@ -81,7 +79,7 @@ func _play(logic: DarkBattleLogic, hand: bool, greedy: bool = false) -> Dictiona
 				if logic.snatch(u):
 					break
 		logic.step()
-		if logic.beats.clock < 69.9:
+		if logic.beats.clock < 40.9:
 			out.blood_70 = mini(out.blood_70, logic.carried_blood)
 		for k in 4:
 			var knight: DarkUnit = logic.beats.find("op_knight%d" % (k + 1))
@@ -114,45 +112,18 @@ func _run() -> void:
 	print("[끝까지]")
 	for s: int in [1, 2, 3]:
 		var idle: Dictionary = _play(_make(s), false)
-		_check(idle.time > 120.0 and idle.time <= 150.1 and idle.off == ORDER and idle.early == 0, "아무것도 안 함 %d: 저절로 끝 (%.1f초) · 꺼진 순서 · 기사는 정해진 때만 · 영주 최저 %d%%" % [s, idle.time, roundi(idle.low * 100)])
+		_check(idle.time > 90.0 and idle.time <= 93.1 and idle.off == ORDER and idle.early == 0, "아무것도 안 함 %d: 저절로 끝 (%.1f초) · 꺼진 순서 · 기사는 정해진 때만 · 영주 최저 %d%%" % [s, idle.time, roundi(idle.low * 100)])
 		var good: Dictionary = _play(_make(s), true)
-		_check(good.learned == ["dh_stroke", "dh_snuff", "dh_whisper", "dh_dread", "true_form"] and good.off == ORDER and good.early == 0 and good.blood_70 == 10 and good.time > 90.0,
-				"사람처럼 %d: 여섯을 배우고 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, good.time, roundi(good.low * 100)])
+		_check(good.learned == ["dh_stroke", "dh_snuff", "dh_whisper", "dh_dread"] and good.off == ORDER and good.early == 0 and good.blood_70 == 10 and good.time > 60.0,
+				"사람처럼 %d: 다섯을 배우고 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, good.time, roundi(good.low * 100)])
 		var greedy: Dictionary = _play(_make(s), true, true)
-		_check(greedy.off == ORDER and greedy.early == 0 and greedy.time <= 150.1, "불빛 안도 마구 낚아챔 %d: 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, greedy.time, roundi(greedy.low * 100)])
+		_check(greedy.off == ORDER and greedy.early == 0 and greedy.time <= 93.1, "불빛 안도 마구 낚아챔 %d: 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, greedy.time, roundi(greedy.low * 100)])
 
-	print("[본모습]")
+	print("[본모습은 안 나옴]")
 	logic = _make()
-	_check(logic.true_form_block_reason() != "", "처음에는 못 씀")
-	var forms: Array = []
-	logic.true_form_changed.connect(func(on: bool) -> void: forms.append([on, logic.beats.clock]))
-	for i in 3000:
-		if logic.beats.learning == "true_form":
-			break
-		_hand(logic)
-		if logic.beats.learning == "":
-			logic.step()
-	_check(logic.beats.learning == "true_form" and logic.beats.lamp_carried and logic.true_form_block_reason() == "", "성문이 열린 뒤 (%.1f) 본모습을 배움" % logic.beats.clock)
-	var near: DarkUnit = _foes(logic)[0]
-	var knight: DarkUnit = logic.beats.find("op_knight2")
-	near.pos = logic.lord_place() + Vector2(35, 0)
-	knight.pos = logic.lord_place() + Vector2(-30, 0)
-	var stood: Vector2 = knight.pos
-	_check(logic.use_true_form() and near.pos.distance_to(logic.lord_place()) > 110.0 and knight.pos == stood, "변신하면 곁의 적이 밀려남 (%d) · 기사는 그대로" % roundi(near.pos.distance_to(logic.lord_place())))
-	_check( logic.beats.learning == "" and logic.true_form_left > 9.0, "쓰면 풀릴 때까지 %.1f초" % logic.true_form_left)
-	var gaps: Array[float] = []
-	logic.true_form_changed.connect(func(on: bool) -> void:
-		for u in _foes(logic):
-			if not on:
-				gaps.append(u.pos.distance_to(logic.lord_place())))
-	while logic.beats.clock < 84.0:
-		if logic.beats.clock > 81.7 and logic.beats.clock < 81.9:
-			for u in _foes(logic).slice(0, 3):
-				u.pos = logic.lord_place() + Vector2(30, 0)
-		logic.step()
-	_check(gaps.size() >= 3 and gaps.min() > 100.0, "풀릴 때도 밀려남 (가장 가까운 적 %d, 무대 끝에 막히면 조금 덜)" % roundi(gaps.min()))
-	_check(forms.size() == 2 and not bool(forms[1][0]) and absf(float(forms[1][1]) - 82.0) < 0.3 and logic.beats.find("op_knight1").hp <= 0, "첫 기사가 쓰러질 때 찢어짐 %s" % [forms])
-	_check(logic.true_form_block_reason() != "" and not logic.true_form_done, "다시는 못 씀 · 스킬 값은 그대로")
+	logic.thirst_gauge = logic.thirst_max()
+	logic.step()
+	_check(logic.true_form_block_reason() != "" and not logic.use_true_form(), "시작 전투에서는 본모습을 못 씀 (2일 밤이 처음)")
 
 	print("[한 방]")
 	logic = _make(5)
@@ -160,35 +131,17 @@ func _run() -> void:
 	logic.snatch(_foes(logic)[0])
 	logic.step()
 	_check(logic.snatch_cd <= 0.75, "강할 때 재사용 0.75초")
-	for charged: bool in [false, true]:  # 변신 전 (C-226): 병사는 2 ~ 3번, 오래 참아도 한 번에는 안 쓰러짐
-		var early: DarkBattleLogic = _make(5)
-		early.step()
-		early.beats.learning = ""
-		var man: DarkUnit = _foes(early)[0]
-		var hits: int = 0
-		while man.hp > 0 and hits < 9:
-			early.snatch_cd = 0.0
-			early.snatch_wait = early.dark.snatch_wait_seconds if charged else 0.0
-			early.snatch(man)
-			hits += 1
-		_check(hits >= 2 and hits <= 3, "변신 전: %d번에 쓰러짐%s" % [hits, " (끝까지 참았다 낚아챔)" if charged else ""])
-	while logic.beats.clock < 90.0:
-		logic.step()
-	var one: Array[DarkUnit] = _foes(logic).filter(func(u: DarkUnit) -> bool: return not u.data.is_boss)
-	logic.snatch_cd = 0.0
-	one[0].hp = one[0].data.max_hp
-	one[0].pos = Vector2(400, 440)
-	var blows: int = 0
-	while one[0].hp > 0 and blows < 9:
-		logic.snatch_cd = 0.0
-		logic.snatch_wait = 0.0
-		logic.snatch(one[0])
-		blows += 1
-	_check(blows >= 2 and blows <= 3 and is_equal_approx(logic.snatch_cd, 1.5), "본모습이 풀린 뒤: %d번에 쓰러짐 · 재사용 1.5초" % blows)
+	var man: DarkUnit = null
 	logic = _make(5)
-	while logic.beats.clock < 76.0:
-		logic.step()
-	_check(logic.beats.one_blow(_foes(logic).filter(func(u: DarkUnit) -> bool: return not u.data.is_boss)[0]) and not logic.beats.one_blow(logic.beats.find("op_judge")), "본모습 때만 한 방 · 심판관은 아님")
+	logic.step()
+	logic.beats.learning = ""
+	man = _foes(logic)[0]
+	var hits: int = 0
+	while man.hp > 0 and hits < 9:
+		logic.snatch_cd = 0.0
+		logic.snatch(man)
+		hits += 1
+	_check(hits >= 2 and hits <= 3, "%d번에 쓰러짐" % hits)
 
 	print("[적의 행동]")
 	logic = _make(3)
@@ -219,13 +172,13 @@ func _run() -> void:
 
 	print("[영주가 먼저 쓰러짐]")
 	logic = _make()
-	while logic.beats.clock < 124.0:
+	while logic.beats.clock < 75.0:
 		logic.step()
 	logic.get_lord().hp = 1
 	var foe: DarkUnit = _foes(logic)[0]
 	logic._hit_lord(foe, logic.get_lord())
 	logic.step()
-	_check(not logic.is_over() and logic.beats.clock >= 130.0 and logic.beats.skills.values().count("off") == 4 and logic.beats.lamp_arrive > 0.0 and logic.get_lord().hp >= 1,
+	_check(not logic.is_over() and logic.beats.clock >= 79.0 and logic.beats.skills.values().count("off") == 4 and logic.beats.lamp_arrive > 0.0 and logic.get_lord().hp >= 1,
 			"HP 0이어도 안 끝나고 등불 장면으로 (%.1f)" % logic.beats.clock)
 	var lamp: Vector2 = logic.fires[0].pos
 	logic.run_for(12.0)

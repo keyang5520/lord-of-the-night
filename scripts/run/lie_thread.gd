@@ -4,7 +4,7 @@ extends RefCounted
 ## 4일 밤의 나그네 (요나스)는 5일 낮에 가족으로 (마셨으면) 또는 제 발로 (살렸으면) 찾아옴. 그 밖의 날엔 어젯밤 나쁜 짓에 한 사람이 반응함.
 ## 하루 많아야 하나. 저절로 창이 뜨지 않고 지도에서 그 사람을 누름. 화면은 LieUi · LieScenes. 숫자는 TerritoryRules lie_*.
 ## 상태는 모두 RunState.field_flags (저장 · 밤 지도가 그대로 봄): alibi 고른 핑계 · alibi_slip 말이 어긋난 장면 / jonas "drank" · "sipped" · "spared" · jonas_day 그 밤 · jonas_end 끝맺음 /
-## lie:night "witness:<밤>" · "drank:<밤>" 어젯밤 한 짓 / lie:day 오늘 정한 날 · lie:scene 오늘 사람 · lie:who 그 영지민 · lie:open 아직 안 만남 / lie:said:<장면> 대답한 핑계
+## (어젯밤 한 짓은 NightMemo) lie:day 오늘 정한 날 · lie:scene 오늘 사람 · lie:who 그 영지민 · lie:open 아직 안 만남 / lie:said:<장면> 대답한 핑계 / lie:seen 놓친 목격자 합 · lie:end:<종류> 그 이야기를 어떻게 다뤘나 (soft · hard · none) · lie:lit_day 불빛 이야기를 들은 날
 
 const ALIBIS: PackedStringArray = ["sick", "pray", "sleep"]
 ## 핑계: 고르는 말 · 남이 옮기는 말 (남작이 글자 그대로 되물음) · 세바스의 한마디
@@ -57,6 +57,26 @@ const REACTS: Dictionary = {
 			"soft": "「발이 아팠나 보지. 맞는 사람 있으면 신어.」", "soft_end": "신발은 누구 발에도 맞지 않습니다. 다들 신어 보지도 않고 그렇게 말합니다.",
 			"hard": "「그런 걸 세고 다닐 시간에 나무를 세.」", "hard_end": "그날 벤 나무는 여느 날보다 많습니다. 아무도 숲 쪽을 보지 않았습니다."},
 	],
+}
+## 불빛 속에서 여러 번 낚아챈 밤 (목격자는 놓치지 않음): 멀리서 본 빛 이야기
+const LIT: Array[Dictionary] = [
+	{"todo": "횃불을 세던 사람", "bubble": "하나씩 꺼지더라니까…", "say": "잠이 안 와서 숲 쪽 횃불을 셌거든요. 하나씩 꺼지더라고요. 바람도 없었는데. 꺼지기 전마다 그림자가 하나 더 있었고요.",
+		"soft": "「나도 잠이 안 올 땐 세. 양으로 세 봐, 안 꺼지니까.」", "soft_end": "그날 밤부터 그 사람은 양을 셉니다. 가끔 한 마리가 모자란다고 합니다.",
+		"hard": "「그림자를 세는 사람은, 그림자도 그 사람을 세.」", "hard_end": "그 집 창문에 판자가 붙었습니다. 안에서 못질한 것입니다."},
+	{"todo": "지붕만 한 손 이야기", "bubble": "손이 지붕만 했어.", "say": "어젯밤 언덕에 불빛이 번쩍하더니, 구름에 손 그림자가 비쳤어요. 지붕만 했어요. 손톱도 있었고요.",
+		"soft": "「세바스가 새 그림자놀이를 배웠거든. 토끼는 아직 연습 중이야.」", "soft_end": "저녁에 아이들이 세바스를 찾아옵니다. 세바스는 토끼를 만듭니다. 아주 무서운 토끼입니다.",
+		"hard": "「그래서, 그 손이 너를 가리켰어?」", "hard_end": "그 사람은 해가 질 때마다 두 손을 주머니에 넣습니다."},
+]
+## 정해진 물음의 날에도 어젯밤이 묻어남: 첫마디 앞에 붙는 말 (놓친 목격자 · 불빛)
+const LEAD: Dictionary = {
+	"witness": "그보다 영주님, 새벽에 웬 사람이 신발도 없이 뛰어왔어요. 숲에 손이 있대요. 빵을 줬더니 울더라고요.",
+	"lit": "그보다 영주님, 어젯밤 숲 쪽 횃불이 하나씩 꺼지던데 보셨어요? 세다가 잠들었어요.",
+}
+## 그 이야기가 끝난 뒤에도 하루 종일 도는 말풍선
+const GOSSIP: Dictionary = {
+	"witness": ["손만 나왔대.", "문 잠갔어? 두 번?", "못 들은 걸로 하자."],
+	"drank": ["그 모닥불, 누가 껐대?", "신발은 왜 벗었을까.", "오늘은 숲에 안 가."],
+	"lit": ["횃불이 또 꺼졌대.", "구름에 손이 비쳤다니까.", "바람도 없었는데."],
 }
 ## 어젯밤 모닥불 옆의 사람 (4일 밤): 이름 있는 유일한 나그네. 가족 = 한나 · 딸 리제
 const JONAS_PEOPLE: Array[Dictionary] = [
@@ -160,7 +180,8 @@ static func today(run: RunState) -> Dictionary:
 
 
 static func react_row(id: String) -> Dictionary:
-	var list: Array = REACTS.get(id.get_slice(":", 0), [])
+	var kind: String = id.get_slice(":", 0)
+	var list: Array = LIT if kind == "lit" else REACTS.get(kind, [])
 	var i: int = int(id.get_slice(":", 1))
 	return list[i] if i < list.size() else {}
 
@@ -172,6 +193,8 @@ static func _plan(run: RunState) -> void:
 	f["lie:day"] = t.day
 	for key: String in ["lie:open", "lie:scene", "lie:who"]:
 		f.erase(key)
+	if last_kind(run) == "witness":  # 7일 식탁에서 남작이 셈
+		f["lie:seen"] = int(f.get("lie:seen", 0)) + NightMemo.count(f, t.day - 1, NightMemo.WITNESS)
 	var talk: String = _next_talk(run)
 	var id: String = ""
 	if f.has("jonas") and not f.has("jonas_end") and t.day > int(f.get("jonas_day", 0)):
@@ -203,15 +226,37 @@ static func _next_talk(run: RunState) -> String:
 	return ""
 
 
-## 어젯밤 한 짓 → 반응 하나 ("witness:1"). 같은 말이 이어지지 않게 차례로
+## 어젯밤 무엇을 남겼나: "witness" 놓친 목격자 · "drank" 마신 나그네 · "lit" 불빛 속 낚아채기를 여러 번 · "" 조용함
+static func last_kind(run: RunState) -> String:
+	var yesterday: int = run.territory.day - 1
+	var worst: String = NightMemo.worst(run.field_flags, yesterday)
+	if worst != "":
+		return worst
+	return "lit" if NightMemo.count(run.field_flags, yesterday, NightMemo.LIT) >= run.territory.rules.lie_lit_from else ""
+
+
+## 어젯밤 한 짓 → 반응 하나 ("witness:1"). 같은 말이 이어지지 않게 차례로. 불빛 이야기는 며칠에 한 번만
 static func _react_id(run: RunState) -> String:
-	var mark: String = String(run.field_flags.get("lie:night", ""))
-	var kind: String = mark.get_slice(":", 0)
-	if not REACTS.has(kind) or int(mark.get_slice(":", 1)) != run.territory.day - 1:
+	var kind: String = last_kind(run)
+	var f: Dictionary = run.field_flags
+	if kind == "" or (kind == "lit" and run.territory.day - int(f.get("lie:lit_day", -9)) < run.territory.rules.lie_lit_gap):
 		return ""
-	var n: int = int(run.field_flags.get("lie:n:" + kind, 0))
-	run.field_flags["lie:n:" + kind] = n + 1
-	return "%s:%d" % [kind, n % (REACTS[kind] as Array).size()]
+	if kind == "lit":
+		f["lie:lit_day"] = run.territory.day
+	var n: int = int(f.get("lie:n:" + kind, 0))
+	f["lie:n:" + kind] = n + 1
+	return "%s:%d" % [kind, n % (LIT if kind == "lit" else REACTS[kind] as Array).size()]
+
+
+## 정해진 물음 앞에 붙는 어젯밤 한마디 ("" = 없음)
+static func lead(run: RunState) -> String:
+	return String(LEAD.get(last_kind(run), ""))
+
+
+## 오늘의 사람을 만난 뒤에도 도는 말풍선 ("" = 조용한 밤이었음)
+static func gossip(run: RunState, roll: int) -> String:
+	var list: Array = GOSSIP.get(last_kind(run), []) if on(run) else []
+	return String(list[absi(roll) % list.size()]) if not list.is_empty() else ""
 
 
 static func _pick_person(run: RunState, id: String) -> int:
@@ -289,6 +334,7 @@ static func answer_react(run: RunState, id: String, hard: bool) -> String:
 		return ""
 	var t: TerritoryLogic = run.territory
 	_close(run)
+	run.field_flags["lie:end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
 	if hard:
 		t.add_scale(-t.rules.lie_hard_scale, "입을 다물게 함")
 		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut, "겁을 줌"), t.rules.lie_hard_scale])
@@ -354,6 +400,7 @@ static func miss(run: RunState) -> String:
 	if TALKS.has(id):
 		f["lie:said:" + id] = "none"
 		return _note(run, "%s 끝내 대답을 듣지 못했습니다. 우물가에서 제 나름의 답을 지어냅니다. (%s · 의심 %+d)" % [who, TALKS[id].todo, _sus(run, r.lie_miss_suspicion, "대답 안 함")])
+	f["lie:end:" + id.get_slice(":", 0)] = "none"
 	return _note(run, "%s 어젯밤 이야기를 해 질 녘까지 퍼뜨렸습니다. (%s · 의심 %+d)" % [who, react_row(id).get("todo", ""), _sus(run, r.lie_miss_suspicion, "어젯밤 이야기")])
 
 
@@ -364,13 +411,6 @@ static func jonas_site(flags: Dictionary, night_day: int, rules: FieldRules) -> 
 	return "" if flags.has("jonas") else String(rules.jonas_sites.get(night_day, ""))
 
 
-## 밤에 남기는 표시: 어젯밤 나쁜 짓 (목격자를 놓침이 마신 것보다 급함)
-static func mark_night(flags: Dictionary, kind: String, night_day: int) -> void:
-	if kind == "drank" and String(flags.get("lie:night", "")) == "witness:%d" % night_day:
-		return
-	flags["lie:night"] = "%s:%d" % [kind, night_day]
-
-
 # ── 7일 식탁 ──────────────────────────────────────────
 
 ## 남작의 첫 물음. 어긋난 말이 있었으면 두 말을 나란히
@@ -378,7 +418,23 @@ static func table_question(run: RunState) -> String:
 	var other: String = slipped(run)
 	if ALIBI.has(other) and other != alibi(run):
 		return "이 마을은 말이 많더군요. 첫날 밤 영애께서는 「%s」. 그런데 며칠 뒤엔 「%s」. …어느 쪽입니까?" % [said(run), ALIBI[other].said]
-	return "첫날 밤, 숲에서 늑대가 여럿 죽었습니다. 영애께서는 「%s」. 마을 사람마다 똑같이 말하더군요. …정말입니까?" % said(run)
+	return "첫날 밤 영애께서는 「%s」. 마을 사람마다 똑같이 말하더군요. 그런데 그 밤, 이 집 뒷문이 열리는 걸 본 사람이 있습니다. …다시 묻지요. 어디 계셨습니까?" % said(run)
+
+
+## 식탁에서 남작이 세어 온 목격자: [남작의 말, 돌아온 말] (놓친 적이 없으면 []). 낮에 어떻게 다뤘나에 따라 다름
+static func table_witness(run: RunState) -> Array[String]:
+	var seen: int = int(run.field_flags.get("lie:seen", 0))
+	if seen <= 0:
+		return []
+	var out: Array[String] = ["숲길에서 「손」을 봤다는 사람이 벌써 %s이오. 서기관, 그것도 적으시오." % ["하나", "둘", "셋", "넷", "다섯", "여섯"][clampi(seen, 1, 6) - 1]]
+	match String(run.field_flags.get("lie:end:witness", "none")):
+		"soft":
+			out.append("부엌에서 누가 킥킥 웃습니다. 「손만 있으면 설거지라도 시키지!」 오토의 펜이 멈춥니다. 웃긴 이야기는 장부에 칸이 없습니다.")
+		"hard":
+			out.append("부엌이 갑자기 조용해집니다. 접시 하나 부딪히지 않습니다. 오토가 고개를 들고, 그 조용함을 적습니다.")
+		_:
+			out.append("부엌에서 누가 말합니다. 「손톱이 길었대요.」 묻지도 않았는데, 아주 자세합니다.")
+	return out
 
 
 ## 식탁의 대답: "same" 첫날 한 말 그대로 (vouch = 마을이 거듦) · "changed" 말을 바꿈 → {ok, vouch, suspicion}

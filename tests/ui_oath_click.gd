@@ -11,6 +11,7 @@ var _shot: String = ""
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("shot="):
 			_shot = arg.trim_prefix("shot=")
@@ -131,9 +132,9 @@ func _run() -> void:
 	await _hush(gs)
 	await _snap("2_map")
 	print("[싸움마다 새것 하나]")
-	_check(await _to_fight(gs, "w_t1") and _shown_slots(current_scene) == [] and not current_scene._item_box.visible, "늑대 둘: 스킬 칸 없음")
+	_check(await _to_fight(gs, "w_t1") and current_scene._logic.lord_skills.is_empty() and not current_scene._item_box.visible, "늑대 둘: 스킬 없음 (꺼진 서약등만)")
 	await _finish(gs)
-	_check(await _to_fight(gs, "w_t2") and _shown_slots(current_scene) == [] and not current_scene._item_box.visible, "우두머리: 스킬 칸 없음")
+	_check(await _to_fight(gs, "w_t2") and current_scene._logic.lord_skills.is_empty() and not current_scene._item_box.visible, "우두머리: 스킬 없음 (꺼진 서약등만)")
 	_check(current_scene.time_scale() > 0.0 and current_scene._lesson_label.text.contains("불 밖으로"), "멈추지 않고, 불 밖으로 나올 때를 기다리라는 안내 (%s)" % current_scene._lesson_label.text)
 	await _snap("3_alpha")
 	await _finish(gs)
@@ -145,7 +146,7 @@ func _run() -> void:
 	await _snap("3_search")
 	gs.night_map.act("search")
 	current_scene._after_action()
-	_check(await _to_fight(gs, "w_t4") and not current_scene._skills_box.visible and not current_scene._hold_button.visible and not current_scene._form_button.visible, "브란 구출: 스킬 칸 · 태도 · 본모습 버튼 없음")
+	_check(await _to_fight(gs, "w_t4") and current_scene._skills_box.visible and current_scene._logic.lord_skills.is_empty() and not current_scene._hold_button.visible and not current_scene._form_button.visible, "브란 구출: 스킬 칸은 꺼진 서약등 · 태도 · 본모습 버튼 없음")
 	print("[구출 전투 안의 서약]")
 	var battle: Node = current_scene
 	var rescue: Control = battle.rescue

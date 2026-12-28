@@ -13,7 +13,6 @@ var _failures: int = 0
 func _init() -> void:
 	_run("빛 판정: 모닥불 · 든 횃불 · 꽂힌 횃불 · 어둠 구역 · 새벽빛 겹침 순서 (2-2)", _test_light)
 	_run("낚아채기: 피해 (방어 무시) · 재사용 3초 · 지닌 피 +1 / +2 · 상한 · 갈증 보너스 (2-3)", _test_snatch)
-	_run("참았다 낚아채기: 참은 만큼 세짐 (3초에 최대 ×2) · 쓰면 0부터 · 끄면 그대로", _test_snatch_wait)
 	_run("불빛 안 낚아채기: 드러남 → 그 빛 안의 적에게 맞음 · 영주 HP 0 = 쫓겨 돌아옴 (C-204)", _test_snatch_lit)
 	_run("드러남 (C-204): 불빛 안 낚아채기 → 그 빛 안의 적이 영주를 침 · 어둠 속은 안 맞음 · HP 0 = 쫓겨 돌아옴", _test_exposed)
 	_run("목격: 같은 빛 안의 사람 적만 · 굳음 0.7초 · 달아남 · 빠져나가면 의심 (2-6)", _test_witness)
@@ -61,6 +60,8 @@ func _dark() -> DarkRules:
 	d.attack_start_jitter = 0.0
 	d.lord_hit_mult = 1.0
 	d.lord_exposed_sec = 1.5
+	d.lit_penalty_delay = 0.0  # 맞는 때는 test_dark_menace에서
+	d.lit_snatch_cooldown = 1.5
 	d.ai_bless_one_ratio = 0.0
 	d.ai_spare_blood = 0
 	return d
@@ -226,36 +227,12 @@ func _test_snatch() -> void:
 	_check(thirsty.snatches == 2 and thirsty.lit_snatches == 0, "낚아챈 횟수를 셈")
 
 
-func _test_snatch_wait() -> void:
-	var logic := _logic([_dummy()], [_man("도적", 2000, 10, {"speed": 0.001})], 5)
-	var foe: DarkUnit = _foe(logic, 0)
-	foe.pos = DARK_SPOT
-	var usual: DarkRules = logic.dark
-	logic.dark = usual.duplicate()
-	logic.dark.snatch_wait_max = 1.0
-	logic.dark.snatch_wait_seconds = 3.0
-	_check(logic.snatch(foe) and foe.hp == 1960, "참지 않으면 그대로 (40)")
-	logic.run_for(1.5)
-	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0) and logic.snatch_block_reason(foe) == "", "재사용이 막 끝났을 때는 ×1")
-	logic.run_for(1.5)
-	_check(absf(logic.snatch_wait_mult() - 1.5) < 0.01, "1.5초 참으면 ×1.5 (×%.2f)" % logic.snatch_wait_mult())
-	logic.run_for(4.0)
-	_check(is_equal_approx(logic.snatch_wait_mult(), 2.0), "아무리 참아도 ×2까지")
-	logic.carried_blood = 5
-	var before: int = foe.hp
-	_check(logic.snatch(foe) and before - foe.hp == 80, "다 참은 낚아채기 피해 80")
-	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0) and logic.snatch_wait <= 0.0, "쓰면 0부터 다시")
-	logic.dark.snatch_wait_max = 0.0
-	logic.run_for(8.0)
-	_check(is_equal_approx(logic.snatch_wait_mult(), 1.0), "최대 배율 0이면 규칙이 꺼짐")
-
-
 func _test_snatch_lit() -> void:
 	var logic := _logic([_dummy()], [_man("도적", 1000, 10, {"speed": 0.001})], 4)
 	var foe: DarkUnit = _foe(logic, 0)
 	foe.pos = FIRE + Vector2(50, 0)
 	_check(logic.is_lit(foe.pos) and logic.snatch(foe), "불빛 안의 적도 낚아챌 수 있음 (지닌 피 4)")
-	_check(logic.carried_blood == 4 and foe.hp == 960 and logic.lit_snatches == 1, "지닌 피 값 없음 (C-204) · 피해는 그대로 · 피는 안 참")
+	_check(logic.carried_blood == 4 and foe.hp == 920 and logic.lit_snatches == 1, "지닌 피 값 없음 (C-204) · 불빛 속은 피해 두 배 · 못 쓰러뜨리면 피는 안 참")
 	logic.carried_blood = 1
 	logic.run_for(3.0)
 	_check(logic.snatch_block_reason(foe) == "" and is_equal_approx(logic.lord_exposed, 0.0), "지닌 피가 적어도 불빛 안을 낚아챌 수 있음 · 드러남은 1.5초 뒤 끝남")
@@ -303,14 +280,13 @@ func _test_witness() -> void:
 	# 달아나는 중: 받는 피해 +50%
 	var hp_before: int = near.hp
 	logic.snatch_cd = 0.0
-	logic.snatch_wait = 0.0
 	near.pos = Vector2(640, 460)
 	_check(not logic.is_lit(near.pos) and logic.snatch(near) and hp_before - near.hp == 60, "어둠에 들어선 목격자는 낚아챌 수 있음 · 받는 피해 +50% (60)")
 	logic.run_for(2.0)
-	_check(near.escaped and not near.is_active() and logic.witness_escaped == 1 and logic.get_suspicion() == 5, "무대 끝에 닿으면 빠져나감 (처치 아님) · 의심 +5")
+	_check(near.escaped and not near.is_active() and logic.witness_escaped == 1 and logic.get_suspicion() == 4, "무대 끝에 닿으면 빠져나감 (처치 아님) · 의심 +4")
 	_check(not logic.get_defeated_enemies().has(near) and logic.get_escaped_enemies().has(near), "빠져나간 적은 쓰러뜨린 적이 아님 (전리품 없음)")
 	logic.witness_escaped = 5
-	_check(logic.get_suspicion() == 15, "한 전투 최대 +15")
+	_check(logic.get_suspicion() == 8, "한 전투 최대 +8")
 	# 기절하면 멈춤 · 새벽빛만 있는 곳은 목격 판정 없음
 	var stop := _logic([_dummy()], [_man("표적", 1000), _man("곁", 300)], 10, d)
 	_foe(stop, 0).pos = FIRE
@@ -673,33 +649,19 @@ func _test_rewards() -> void:
 	logic.witness_escaped = 1
 	logic.run_for(0.1)
 	_check(logic.get_result() == BattleOutcome.Result.VICTORY, "남은 적이 빠져나가도 승리")
-	# 같은 결과의 옛 전투
-	var old_units: Array[BattleUnit] = []
-	for u in logic.units:
-		var copy := BattleUnit.new(u.data, u.team, 0 if u.team == P else 1)
-		copy.hp = u.hp
-		copy.escaped = u.escaped
-		old_units.append(copy)
-	var old := BattleLogic.new(old_units, logic.rules)
-	_check(old.get_result() == BattleOutcome.Result.VICTORY, "같은 판을 옛 전투로 (승리)")
-	_check(logic.get_reward_blood() == old.get_reward_blood() and logic.get_reward_blood() == 7, "피: 쓰러뜨린 적의 reward_blood 합 (옛 %d = 새 %d, 빠져나간 적은 없음)" % [old.get_reward_blood(), logic.get_reward_blood()])
-	_check(logic.get_blood_to_storage() == old.get_blood_to_storage(), "영지로 가는 피가 같음")
-	_check(logic.get_reward_gold() == old.get_reward_gold() and logic.get_reward_gold() == 9, "금화가 같음 (%d)" % logic.get_reward_gold())
-	_check(logic.get_reward_exp() == old.get_reward_exp() and logic.get_reward_exp() == 28, "경험치가 같음 (%d)" % logic.get_reward_exp())
-	_check(logic.get_reward_items() == old.get_reward_items() and logic.get_reward_items() == PackedStringArray(["가죽 2", "고기 2"]), "아이템이 같음 %s" % ", ".join(logic.get_reward_items()))
-	_check(logic.exp_for(_ally(logic, 1)) == old.exp_for(old_units[2]) and logic.exp_for(_ally(logic, 1)) == 14, "쓰러진 동료는 경험치 절반")
+	_check(logic.get_reward_blood() == 7, "피: 쓰러뜨린 적의 reward_blood 합 (%d, 빠져나간 적은 없음)" % logic.get_reward_blood())
+	_check(logic.get_reward_gold() == 9, "금화가 같음 (%d)" % logic.get_reward_gold())
+	_check(logic.get_reward_exp() == 28, "경험치가 같음 (%d)" % logic.get_reward_exp())
+	_check(logic.get_reward_items() == PackedStringArray(["가죽 2", "고기 2"]), "아이템이 같음 %s" % ", ".join(logic.get_reward_items()))
+	_check(logic.exp_for(_ally(logic, 1)) == 14, "쓰러진 동료는 경험치 절반")
 	logic.gold_mult = 1.5
 	logic.blood_mult = 1.5
-	old.gold_mult = 1.5
-	old.blood_mult = 1.5
-	_check(logic.get_reward_gold() == old.get_reward_gold() and logic.get_reward_blood() == old.get_reward_blood(), "방향 배율 (금화 · 피 ×1.5)도 같음")
+	_check(logic.get_reward_gold() == 14 and logic.get_reward_blood() == 11, "방향 배율 (금화 · 피 ×1.5)도 같음")
 	_check(logic.get_escaped_enemies().size() == 1 and logic.get_looted_enemies().size() == 2 and logic.get_injured_companions().size() == 1, "밖이 읽는 목록: 빠져나감 1 · 전리품 2 · 부상 1")
 	# 영지 단계 표 (C-050)도 같은 함수
 	logic.blood_stage = 2
-	old.blood_stage = 2
 	logic.blood_mult = 1.0
-	old.blood_mult = 1.0
-	_check(logic.get_reward_blood() == old.get_reward_blood() and logic.get_reward_blood() == 6, "영지 단계 2: 사람 3 × 2명 = 6 (옛 식 그대로)")
+	_check(logic.get_reward_blood() == 6, "영지 단계 2: 사람 3 × 2명 = 6 (옛 식 그대로)")
 	# 뒤탈 없는 사냥 +20%
 	var clean := _logic([_dummy()], [_man("도적", 30, 10, {"reward_blood": 10})], 4)
 	_foe(clean, 0).pos = DARK_SPOT
@@ -730,15 +692,9 @@ func _test_seed_switch() -> void:
 	_check(same == 5, "같은 씨앗 = 같은 결과 (HP · 자리 · 시간 · 지닌 피까지, 5 / 5)")
 	_check(seen.size() >= 4, "씨앗이 다르면 판이 달라짐 (%d가지)" % seen.size())
 	_check(_fight(3, DarkTypes.Policy.NONE) == _fight(3, DarkTypes.Policy.NONE), "손 안 씀도 같은 씨앗 = 같은 결과")
-	var rules: BattleRules = load("res://data/battle/rules.tres")
-	_check(rules.dark_kinds == PackedStringArray(["test", "night", "prologue", "strong", "finale", "crusade", "counter", "day_event"]), "스위치 dark_kinds = 여덟 종류 모두 (단계 5)")
-	_check(DarkBattleLogic.switched("test") and DarkBattleLogic.switched("night") and DarkBattleLogic.switched("prologue") and DarkBattleLogic.switched("strong") and DarkBattleLogic.switched("finale") and DarkBattleLogic.switched("crusade") and DarkBattleLogic.switched("counter") and DarkBattleLogic.switched("day_event") and not DarkBattleLogic.switched("없는_종류"), "모든 전투 종류가 새 전투 (옛 전투는 스위치를 끈 옛 테스트만)")
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	_check(not DarkBattleLogic.switched("night"), "테스트가 스위치를 고정할 수 있음 (옛 전투를 보는 옛 테스트용)")
-	DarkBattleLogic.kinds_override = null
 	var enc: EncounterData = load("res://tests/fixtures/dark_east_camp.tres")
-	var logic: BattleOutcome = DarkBattleLogic.from_encounter(enc)
-	_check(logic is BattleOutcome and BattleLogic.from_encounter(load("res://data/encounters/stage1_01.tres")) is BattleOutcome, "옛 · 새 전투 둘 다 BattleOutcome (밖이 읽는 결과 틀)")
+	var logic: DarkBattleLogic = DarkBattleLogic.from_encounter(enc)
+	_check(logic.stage_units.size() > 0, "고정 전투 데이터로 시작")
 
 
 func _exposed_logic() -> DarkBattleLogic:

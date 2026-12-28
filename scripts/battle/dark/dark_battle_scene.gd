@@ -53,6 +53,7 @@ var _toast: Label
 ## 안내 줄의 바탕: 조준 중 (금색 띠) · 평소 (옅은 어둠). 매 프레임 다시 그릴 그림 칸들
 var _aim_box: StyleBoxFlat
 var _plain_box: StyleBoxFlat
+var _menace_box: StyleBoxFlat
 var _painted: Array[Control] = []
 ## 붙는 자리 6곳 (왼쪽 위 tl · 가운데 위 tc · 오른쪽 위 tr · 아래 bl bc br): 창 비율이 달라도 그 귀퉁이에 붙음
 var _corners: Dictionary = {}
@@ -196,6 +197,7 @@ func _build_ui() -> void:
 
 	_hint = _line_label("HintLabel", DarkHud.INK)
 	_aim_box = _line_box(GOLD)
+	_menace_box = _line_box(EYE)
 	_plain_box = _line_box(Color.TRANSPARENT)
 	_plain_box.bg_color = Color(DarkHud.DARK, 0.55)
 	_plain_box.set_border_width_all(0)
@@ -479,8 +481,11 @@ func _paint_skill(ci: Button, i: int) -> void:
 			"cd": float(_logic.skill_cd.get(skill.id, 0.0)), "total": _logic.skill_cooldown(skill), "block": _logic.skill_block_reason(skill), "aiming": _aim == skill})
 	if _menace_on() and _aim != skill and _logic.menace.answered_by(skill.id) and _logic.skill_block_reason(skill) == "":  # 지금의 노림에 답이 되는 스킬
 		DarkHud.glow(ci, 0, 0, 51, 60, Color(DarkHud.READY, 0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0)))
-		DarkHud.box(ci, 8, -13, 35, 13, DarkHud.WELL, DarkHud.READY)
-		DarkHud.text(ci, Vector2(25.5, -12), "버티기" if skill.id == "dh_bless" else "끊기", DarkHud.READY, "s", 0, false)
+		var way: int = 2 if _logic.menace.kind == DarkMenace.Kind.DRAIN else (1 if skill.id == "dh_bless" else 0)
+		var tag: String = ["끊기", "버티기", "쓰기"][way]
+		DarkHud.box(ci, 1, -14, 49, 14, DarkHud.WELL, DarkHud.READY)
+		DarkHud.art(ci, "ui/" + ["tag_break", "tag_guard", "tag_spend"][way], 3, -12.5)
+		DarkHud.text(ci, Vector2(32, -12), tag, DarkHud.READY, "s", 0, false)
 
 
 ## 새 이야기: 아직 안 켜진 칸은 꺼진 서약등
@@ -545,11 +550,11 @@ func ally_named(unit: DarkUnit) -> String:
 	return named
 
 
-## 동료 얼굴: 이름 있는 동료의 일러스트. 없으면 조합 얼굴 (PortraitArt)
+## 동료 얼굴: 이름 있는 동료의 도트 초상 (대화창과 같은 그림). 없으면 조합 얼굴 (PortraitArt)
 func _ally_face(unit: DarkUnit) -> Texture2D:
 	var named: String = ally_named(unit)
 	var job: String = "" if GameState.run == null else String(GameState.run.hunter(unit.data.id).get("job", ""))
-	var face: Texture2D = DarkHud.tex("ally/" + named) if named != "" else null
+	var face: Texture2D = DarkHud.tex("ally/face_" + named) if named != "" else null
 	return face if face != null else PortraitArt.hunter(unit.data.id, named, job)
 
 
@@ -704,7 +709,7 @@ func _connect_fx() -> void:
 	_logic.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
-			_float(_stage_view.seat(u) + Vector2(0, -34), "" if not u.is_ally() else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
+			_float(_stage_view.seat(u) + Vector2(0, -34), "" if not u.is_ally() or opening != null else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
 			if u.is_ally() and _in_night() and rescue == null:  # 쓰러진 동료 (C-306): 어떻게 되는지 바로 알림
 				_banner("%s 쓰러졌다! 죽지는 않지만 오늘 밤은 더 못 싸운다" % BattleTypes.josa(u.get_display_name(), "이", "가"), RED, 3.0)
 				if not _quick:
@@ -712,14 +717,22 @@ func _connect_fx() -> void:
 	_logic.snatched.connect(func(target: DarkUnit, lit: bool, killed: bool) -> void:
 		_stage_view.on_snatch(target, lit, killed)
 		if lit:  # 얻은 것이 먼저, 치를 값은 조금 뒤
-			_float(_stage_view.seat(target) + Vector2(0, -66), "빛 속 한 방 ×%s%s" % [String.num(_logic.dark.lit_snatch_power, 1), " · 피 +%d" % _logic.dark.lit_kill_blood if killed and _logic.has_blood(target) else ""], GOLD, 1.1, "m")
+			_float(_stage_view.seat(target) + Vector2(0, -90), "빛 속 한 방 ×%s%s" % [String.num(_logic.dark.lit_snatch_power, 1), " · 피 +%d" % _logic.dark.lit_kill_blood if killed and _logic.has_blood(target) else ""], GOLD, 1.1, "m")
 			_later(PENALTY_AFTER, func() -> void: _float(_stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m")))
+	_logic.skill_felt.connect(func(unit: DarkUnit, kind: String, text: String) -> void:  # 스킬이 만든 한 가지
+		if kind == "parry":
+			_stage_view.fx.sfx.play("parry")
+			_stage_view.fx._stop_left = DarkSkillFx.LIT_STOP
+			_stage_view.fx._shake(2.2, 0.3)
+			_stage_view.fx.shot_on("pierce", unit, "chest")
+		_float(_stage_view.seat(unit) + Vector2(0, -56), text, GOLD if kind in ["parry", "charm", "fury"] else Color("c4b4ff"), 1.3, "m" if kind in ["parry", "charm"] else "s"))
 	if _logic.menace != null:
+		_logic.menace.started.connect(func(_by: DarkUnit, _at: DarkUnit) -> void: _stage_view.fx.sfx.play("menace"))
 		_logic.menace.broken.connect(func(by: DarkUnit, why: String) -> void:
 			_float(_stage_view.seat(by) + Vector2(0, -74), "끊었다! %s" % why, DarkHud.READY, 1.3, "m"))
 		_logic.menace.landed.connect(func(by: DarkUnit, at: DarkUnit) -> void:
 			_stage_view.fx._shake(1.6, 0.3)
-			_float(_stage_view.seat(at if at != null else by) + Vector2(0, -66), "막지 못했다" if at != null else "불길이 커졌다", RED, 1.2))
+			_float(_stage_view.seat(at if at != null else by) + Vector2(0, -66), ["막지 못했다", "불길이 커졌다", "상처가 아물었다", "피를 빼앗겼다 −%d" % _logic.dark.drain_blood][_logic.menace.kind], RED, 1.2))
 	_logic.role_used.connect(_tell_talent)
 	_logic.role_used.connect(_show_talent)
 	_logic.exclusive_used.connect(func(unit: DarkUnit, text: String) -> void:  # 동료 전용 아이템 (C-264): 주인 머리 위에
@@ -809,7 +822,7 @@ func _talent_lines() -> PackedStringArray:
 func _banner(text: String, color: Color, seconds: float) -> void:
 	if _banner_label == null:
 		_banner_label = _line_label("BannerLine", color)
-		_banner_label.add_theme_font_size_override("font_size", 26)
+		GameTheme.title(_banner_label, 26)
 		_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_center(_banner_label, "tc", 92)
@@ -970,7 +983,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_press_skill(i)
 			return
-	if opening != null and not event.is_action_pressed("battle_attack") and not (event.is_action_pressed("battle_true_form") and opening.waiting()):  # 시작 전투: 낚아채기와 스킬만 (본모습은 배울 때만 · 자동 · 태도 · 표적 없음)
+	if opening != null and not event.is_action_pressed("battle_attack"):  # 시작 전투: 낚아채기와 스킬만 (본모습은 2일 밤에 처음 · 자동 · 태도 · 표적 없음)
 		return
 	if event.is_action_pressed("battle_true_form"):  # 본모습 (6): 갈증 게이지가 가득일 때
 		get_viewport().set_input_as_handled()
@@ -1314,8 +1327,8 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 ## 일시정지 메뉴 (C-207): 전투는 도중에 저장 안 함
 func _open_menu() -> void:
 	var run: RunState = GameState.run
-	PauseMenu.open("battle", "제 %d일차 · 전투 중" % run.current_day() if run != null else ("초기 전투" if opening != null else "테스트 전투"), {
-		"save_block": "전투 중에는 저장할 수 없어요. 전투가 끝나면 저절로 저장돼요" if run != null else "테스트 전투는 저장되지 않아요"})
+	PauseMenu.open("battle", "붉은달 성의 밤" if opening != null else ("제 %d일차 · 전투 중" % run.current_day() if run != null else "테스트 전투"), {
+		"save_block": "이어하기를 누르면 이 밤의 처음부터 다시 시작해요" if opening != null and run != null else "전투 중에는 저장할 수 없어요. 전투가 끝나면 저절로 저장돼요" if run != null else "테스트 전투는 저장되지 않아요"})
 
 
 ## 5인 테스트 전투인가 (DarkTestPlan의 단계 · 스위치를 씀)
@@ -1450,8 +1463,8 @@ func _refresh() -> void:
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or _menace_on() or (gimmick_view == null and enemy_at(_mouse_stage) == null) or (gimmick_view == null and not _mouse_on))
 	_hint.position.y = (72.0 if _lesson_label != null and _lesson_label.visible else 46.0) * DarkHud.U
-	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else _plain_box)
-	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else Color(DarkHud.SUB, 0.75))
+	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else (_menace_box if _menace_on() else _plain_box))
+	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else (DarkHud.INK if _menace_on() else Color(DarkHud.SUB, 0.75)))
 	_stage_view.refresh()
 	for node: Control in _painted:
 		node.queue_redraw()
@@ -1539,8 +1552,12 @@ func _menace_text() -> String:
 		var skill: SkillData = _logic.lord_skills[i]
 		if menace.answered_by(skill.id) and _logic.skill_block_reason(skill) == "":
 			ways.append("%d %s" % [i + 1, skill.display_name])
-	var what: String = "횃불을 치켜든다 — 빛이 아가씨까지 닿아요" if menace.at == null else "%s 노린다 (HP −%d)" % [BattleTypes.josa(menace.at.get_display_name(), "을", "를"), menace.hurt()]
-	return "%s %s · %s" % [BattleTypes.josa(menace.by.get_display_name(), "이", "가"), what, " / ".join(ways) if not ways.is_empty() else "빛 속에서 낚아채 끊거나, 버티거나"]
+	var bare: String = "빛 속에서 낚아채 끊거나, 버티거나"
+	if menace.kind == DarkMenace.Kind.DRAIN:
+		bare = "빛 속에서만 손에 잡혀요"
+	elif menace.kind == DarkMenace.Kind.HYMN:
+		bare = "사제를 표적으로 찍거나 (오른쪽 클릭), 빛 속에서 낚아채요"
+	return "%s %s · %s" % [BattleTypes.josa(menace.by.get_display_name(), "이", "가"), menace.deed(), " / ".join(ways) if not ways.is_empty() else bare]
 
 
 ## 불빛 속 낚아채기의 몫 (머리 위 상자의 윗줄): 쓰러지나 · 피
@@ -1589,7 +1606,7 @@ func _show_result() -> void:
 	_result.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_result.grow_vertical = Control.GROW_DIRECTION_BOTH
 	var shade := ColorRect.new()  # 뒤의 무대를 눌러 결과만 눈에 들어오게 (C-267)
-	shade.color = Color(0.02, 0.01, 0.05, 0.55)
+	shade.color = Color(0.02, 0.01, 0.05, 0.74)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 	if _lesson_label != null:
@@ -1615,9 +1632,14 @@ func _show_result() -> void:
 		_day_result(box)
 		return
 	if _in_night():  # 밤 지도 전투: 정산 → 중단 저장 → 밤 지도로 (지든 밀려나든 같은 길, 2-9 · C-204)
+		var known: Array = GameState.run.rescued_tonight.duplicate()
 		var settled: PackedStringArray = settle_lines(_logic, encounter, GameState.run, GameState.night_map)
 		GameState.save_suspend()
 		GameState.field_encounter = null
+		for id: String in GameState.run.rescued_tonight:  # 구한 동료: 결과 창에서 가장 크게
+			if not known.has(id):
+				_join_card(box, id)
+				settled = PackedStringArray(Array(settled).filter(func(l: String) -> bool: return not l.contains("합류했다")))
 		var loot: Control = NightReport.battle_loot(_logic)
 		if loot != null:
 			box.add_child(loot)
@@ -1710,6 +1732,19 @@ func _show_result() -> void:
 				DarkTestSetup.start_battle(get_tree()))
 			buttons.add_child(next)
 			next.grab_focus()
+
+
+func _join_card(box: VBoxContainer, id: String) -> void:
+	var h: Dictionary = GameState.run.hunter(id)
+	var named: String = String(h.get("named", ""))
+	var data: RescueData = RunState.rescue_data(named) if named != "" else null
+	var job: String = String(GameState.run.territory.rules.hunter_job_names.get(String(h.get("job", "")), "")) if GameState.run.territory != null else ""
+	var unit: UnitData = GameState.run.unit_view(id)
+	var line: String = "%s오늘 밤부터 함께 싸웁니다 · HP %d/%d" % [job + " · " if job != "" else "", GameState.run.carried_hp(unit), unit.max_hp]
+	var card := JoinCard.new(named, unit.display_name, line, data.quote if data != null else "")
+	box.add_child(card)
+	box.move_child(card, 1)
+	box.add_theme_constant_override("separation", 9)
 
 
 ## 이긴 뒤에 나누는 말: 몰린 사냥꾼 (브람 = 첫 목격자, 6-1) · 새 이야기의 잿빛 송곳니 (첫 본모습을 본 뒤, C-267). 대사 임시

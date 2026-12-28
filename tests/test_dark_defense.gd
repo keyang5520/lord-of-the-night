@@ -9,6 +9,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run("데이터: 스위치 · 무대 둘 · 빗물통", _test_data)
 	_run("거꾸로 된 무대 · 3웨이브 · 숨 고르기", _test_waves)
 	_run("문에 닿음 = 패배 · 영주 HP 0 = 패배 · 막는 동료", _test_door)
@@ -96,7 +97,6 @@ func _foes(logic: DarkBattleLogic) -> Array:
 
 
 func _test_data() -> void:
-	_check(DarkBattleLogic.switched("crusade") and DarkBattleLogic.switched("counter") and DarkBattleLogic.switched("day_event"), "스위치에 crusade · counter · day_event")
 	var yard: DarkStageData = DarkStageData.find("crusade_yard")
 	var day: DarkStageData = DarkStageData.find("day_yard")
 	_check(yard != null and yard.light_spots.is_empty() and yard.ally_spots[0].x < 300.0 and yard.enemy_spots[0].x > 700.0, "무대 crusade_yard: 고정 빛 없음 · 동료는 왼쪽 (영주 집 앞) · 적은 오른쪽 끝")
@@ -265,12 +265,6 @@ func _test_run_crusade() -> void:
 	var lines: Array[String] = run.finish_hunters()
 	_check(run.night_done and not lines.is_empty() and run.carried_blood == 0 and run.territory.blood >= blood, "결과 적용 → 새벽 대기 · 남은 지닌 피는 창고로")
 	_check((held == 3) == (run.act_over == ""), "셋 다 막아야 1막이 이어짐 (막은 웨이브 %d → %s)" % [held, "이어짐" if run.act_over == "" else "들킨 영주"])
-	# 옛 규칙 (스위치를 끔)에서는 옛 전투 데이터
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	var old: RunState = _crusade_run()
-	old.start_hunters({})
-	_check(old.hunters_encounter().dark_kind == "" and old.carried_blood == 0, "스위치를 끄면 옛 전투 그대로")
-	DarkBattleLogic.kinds_override = null
 
 
 func _test_day() -> void:

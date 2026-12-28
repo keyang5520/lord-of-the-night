@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_rules()
 	_roof()
 	_night()
@@ -188,7 +189,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 27 and OpeningQuest.table().chapters.size() == 5, "27단계 · 5장")
+	_check(OpeningQuest.steps().size() == 27 and OpeningQuest.table().chapters.size() == 6, "27단계 · 6장 (6장 = 4일 농장 · 길드)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))

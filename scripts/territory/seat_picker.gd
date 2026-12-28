@@ -299,16 +299,16 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	for child in _current.get_children():
 		_current.remove_child(child)
 		child.queue_free()
-	var label: Label = _text("지금: %s" % who.name, 12, CozyTheme.INK)
+	var label: Label = _text("지금: %s" % who.name, 13, CozyTheme.INK)
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.name = "CurrentName"
 	_current.add_child(label)
-	var love: Label = _text(heart, 12, CozyTheme.ROSE)
+	var love: Label = _text(heart, 13, CozyTheme.ROSE)
 	love.name = "CurrentHeart"
 	love.visible = heart != ""
 	_current.add_child(love)
-	var mark: Label = _text("· " + star if star != "" else "", 11, CozyTheme.WARN)
+	var mark: Label = _text("· " + star if star != "" else "", 13, CozyTheme.WARN)
 	mark.name = "CurrentStar"
 	mark.visible = star != ""
 	_current.add_child(mark)
@@ -341,7 +341,7 @@ func _current_button(node_name: String, text: String) -> Button:
 	button.name = node_name
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 13)
 	_current.add_child(button)
 	return button
 
@@ -495,15 +495,15 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	line.add_child(name_box)
 	name_box.add_child(_text(who, 13, CozyTheme.INK))
 	if heart != "":  # 이름 옆 분홍 ♥ (집 목록, C-301): 안 자름
-		var love: Label = _text(heart, 12, CozyTheme.ROSE)
+		var love: Label = _text(heart, 13, CozyTheme.ROSE)
 		love.name = "PickHeart"
 		name_box.add_child(love)
 	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258): 안 자름
-		var rank_mark: Label = _text(rank, 11, CozyTheme.WARN)
+		var rank_mark: Label = _text(rank, 13, CozyTheme.WARN)
 		rank_mark.name = "PickRank"
 		name_box.add_child(rank_mark)
 	if where != "":  # 있는 곳은 모자라면 말줄임
-		var at: Label = _text(where, 10, DIM)
+		var at: Label = _text(where, 13, DIM)
 		at.clip_text = true
 		at.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -514,7 +514,7 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 		tag.name = "RestTag"
 		name_box.add_child(tag)
 		CozyTheme.style_button(button, REST_BG, 5.0)
-	line.add_child(_text(mark, 12, CozyTheme.WARN))
+	line.add_child(_text(mark, 13, CozyTheme.WARN))
 	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)
 	return button
@@ -531,7 +531,7 @@ func _text(text: String, size_px: int, color: Color) -> Label:
 
 
 func _empty(text: String) -> void:
-	_rows.add_child(_text(text, 12, DIM))
+	_rows.add_child(_text(text, 13, DIM))
 
 
 ## 건물 창 오른쪽에 붙임 (자리가 모자라면 왼쪽). 높이는 건물 창과 같게, 줄이 많으면 스크롤

@@ -84,7 +84,7 @@ func _ready() -> void:
 	col.add_child(_text)
 	_hint = Label.new()
 	_hint.text = "클릭 · Space ▶"
-	_hint.add_theme_font_size_override("font_size", 11)
+	_hint.add_theme_font_size_override("font_size", 13)
 	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	col.add_child(_hint)

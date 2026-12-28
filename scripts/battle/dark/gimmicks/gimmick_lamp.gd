@@ -10,7 +10,7 @@ const VOWS: Dictionary = {
 	"h_brann": "나는 내 사람을 미끼로 쓰지 않는다.",
 	"h_kas": "빚으로 묶지 않겠다. 떠나도 좋다.",
 	"h_sera": "여기선 아무도 값으로 세지 않는다.",
-	"h_elin": "데리러 가자. 이번엔 같이.",
+	"h_elin": "데리러 가자. 산 사람부터, 하나도 안 두고.",
 }
 const NAMES: Dictionary = {"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린"}
 ## 약속을 못 맺은 동료 (길드에서 온 사람)를 부를 때

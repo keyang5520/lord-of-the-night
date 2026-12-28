@@ -26,6 +26,8 @@ signal witnessed(witnesses: Array)
 signal escaped(unit: DarkUnit)
 signal knocked_out(unit: BattleUnit, last_enemy: bool)
 signal skill_used(skill_id: String)
+## 스킬이 만든 한 가지 (화면이 그 적 · 동료 머리 위에 띄움): 휘청 · 홀린 등 · 되받아침 …
+signal skill_felt(unit: DarkUnit, kind: String, text: String)
 ## 스킬이 듣기 바로 전 (보이는 것만: 불이 꺼지기 전 · 끌려오기 전의 자리를 화면이 읽음, C-227)
 signal skill_casting(skill_id: String, target: DarkUnit, spot: Vector2)
 ## 동료 재주가 듣는 순간 (보이는 것만, C-227): kind = trap · snap · pull · torch · douse · flare · chase · grab · aid · revive · incense
@@ -158,6 +160,7 @@ var enemy_level: int = 1
 ## 통계: 낚아챈 횟수 · 그중 불빛 안
 var snatches: int = 0
 var lit_snatches: int = 0
+var lit_kills: int = 0
 
 ## 시작 (2-8): 먼저 공격 · 선제 · 기습당함. 선제면 첫 낚아채기는 재사용 없음
 var start_mode: DarkTypes.Start = DarkTypes.Start.FIRST
@@ -308,19 +311,6 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	if DarkMenace.fits(logic):
 		logic.menace = DarkMenace.new(logic)
 	return logic
-
-
-## 넘기는 스위치 (10-3): 이 전투 종류 (test · night · prologue · strong · finale · crusade · counter · day_event)를 새 전투로 돌리나.
-## data/battle/rules.tres의 dark_kinds에 들어 있으면 true. 단계 6에서 스위치째 지움
-## kinds_override: 테스트가 스위치를 고정할 때 (null = rules.tres 그대로. 옛 전투를 보는 옛 테스트는 빈 목록을 넣음)
-static var kinds_override: Variant = null
-
-
-static func switched(kind: String, p_rules: BattleRules = null) -> bool:
-	if kinds_override != null and p_rules == null:
-		return (kinds_override as PackedStringArray).has(kind)
-	var r: BattleRules = p_rules if p_rules != null else load("res://data/battle/rules.tres") as BattleRules
-	return r != null and r.dark_kinds.has(kind)
 
 
 ## 전투 규칙 (C-233: 처음 한 번만 읽고 기억)
@@ -671,6 +661,7 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 	unit.haste = maxf(unit.haste - dt, 0.0)
 	unit.rooted = maxf(unit.rooted - dt, 0.0)
 	unit.seized = maxf(unit.seized - dt, 0.0)
+	unit.charmed = maxf(unit.charmed - dt, 0.0)
 	if unit.has_status(BattleTypes.Status.BLEED):  # 출혈: N초마다 최대 HP의 비율 (방어력 무시)
 		unit.bleed_tick -= dt
 		if unit.bleed_tick <= 0.0001:
@@ -725,6 +716,11 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		var center: Vector2 = fires[_nearest_fire(unit.pos)].pos if not fires.is_empty() else Vector2(dark.stage_width, unit.pos.y)
 		var away: Vector2 = (unit.pos - center).normalized() if unit.pos.distance_to(center) > 0.01 else Vector2.LEFT
 		_move_to(unit, unit.pos + Vector2((away.x - 0.8) * 100.0, away.y * 60.0), dt, dark.whisper_speed_mult)
+		if not unit_lit(unit) and not in_web(unit.pos):  # 어둠에 닿음: 멈춰 서서 등을 내줌
+			unit.lured = 0.0
+			unit.charmed = dark.charm_seconds
+			freeze(unit, dark.whisper_hold)
+			skill_felt.emit(unit, "charm", "홀린 등 ×%s" % String.num(dark.charm_mult, 1))
 		return
 	if not unit.noticed:  # 먼저 공격 (2-8): 처음 N초는 동료를 못 알아챔 (선제면 더 오래)
 		if time + 0.0001 < unnoticed_seconds():
@@ -2059,6 +2055,8 @@ func snatch_damage(target: DarkUnit = null) -> int:
 		raw *= dark.golem_snatch_mult
 	if target != null and target.tag == "shield" and not shield_engaged(target):  # 방패: 동료와 싸우고 있지 않으면 막음
 		raw *= dark.shield_snatch_mult
+	if target != null and target.charmed > 0.0:  # 속삭임에 홀린 등
+		raw *= dark.charm_mult
 	if beats != null:
 		raw *= beats.rule.snatch_power
 	return maxi(roundi(raw), 1)
@@ -2285,6 +2283,7 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	var amount: int = maxi(roundi(snatch_damage(target) * power * (dark.mark_mult if target.marked > 0.0 else 1.0) * (dark.lit_snatch_power if lit and not fang else 1.0)), 1)
 	if beats != null and beats.one_blow(target):
 		amount = maxi(amount, target.hp + target.shield)
+	target.charmed = 0.0
 	_exclusive_on_snatch(target)
 	eye = spot
 	if lit:  # 불빛 안 (C-204): 그 자리에 잠깐 드러남 → 같은 빛 안의 적이 영주를 침
@@ -2322,6 +2321,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 		message.emit("날카로운 송곳니 — 지닌 피 +1")
 	if lit and killed and has_blood(target) and not captured:  # 불빛 속 한 방: 쓰러뜨렸을 때만 피가 참
 		_gain_blood(dark.lit_kill_blood)
+	if lit and killed:
+		lit_kills += 1
 	if fang and killed and skill_cd.has("dh_stroke"):  # 「남김없이」로 쓰러뜨리면 한 획 재사용이 바로 참
 		skill_cd["dh_stroke"] = 0.0
 	if trail_left > 0.0:  # 「붉은 자국」: 낚아챈 자리에 어둠이 남음
@@ -2609,7 +2610,12 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 	skill_casting.emit(skill.id, target, spot)
 	match skill.id:
 		"dh_veil":
+			var caught: Array = stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not u.data.is_boss and u.role != DarkTypes.Role.BOSS and unit_lit(u))
 			_veil(k)
+			for unit: DarkUnit in caught:  # 불이 꺼지는 순간: 빛에 익은 눈이 멂
+				if not unit_lit(unit):
+					freeze(unit, dark.veil_startle)
+					skill_felt.emit(unit, "startle", "앞이 안 보인다!")
 		"dh_mist":
 			add_dark_zone(spot, dark.smoke_radius, dark.smoke_seconds * k)
 			message.emit("밤안개: 찍은 자리가 %s초 동안 어둠" % _sec(dark.smoke_seconds * k))
@@ -2623,6 +2629,7 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 			else:
 				flares.remove_at(int(found.flare))
 			_gain_blood(dark.snuff_blood)
+			snatch_cd = 0.0  # 삼킨 손으로 바로
 			message.emit("불씨 삼키기: 횃불 하나를 눌러 껐다 (지닌 피 +%d)" % dark.snuff_blood)
 		"dh_whisper":
 			target.lured = dark.whisper_seconds * k
@@ -2643,6 +2650,11 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 			var dir: Vector2 = _dark_dir(target.pos, dark.tether_reach)
 			target.pos = _clamp_stage(target.pos + dir * dark.tether_pull * k)
 			target.noticed = true
+			freeze(target, dark.tether_stagger)
+			for unit in stage_units:  # 끌려오며 부딪힌 적
+				if unit != target and not unit.is_ally() and unit.on_stage() and not unit.data.is_boss and unit.pos.distance_to(target.pos) < dark.tether_bump:
+					freeze(unit, dark.tether_stagger)
+					skill_felt.emit(unit, "bump", "부딪혔다!")
 			message.emit("그림자 올가미: %s 어둠 쪽으로 끌려왔다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
 		"dh_stroke":
 			_stroke(spot, spot2, k)
@@ -2681,6 +2693,8 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 			giver.hp -= paid
 			_gain_blood(roundi(dark.oath_blood * k))
 			hit.emit(null, giver, paid, {"oath": true})
+			add_status(giver, BattleTypes.Status.ATK_UP, dark.oath_fury_seconds, dark.oath_fury)
+			skill_felt.emit(giver, "fury", "피값을 받겠다! 공격 +%d%%" % dark.oath_fury)
 			message.emit("서약의 잔: %s의 피를 받았다 (HP −%d · 지닌 피 +%d)" % [giver.get_display_name(), paid, roundi(dark.oath_blood * k)])
 	carried_blood = maxi(carried_blood - cost, 0)
 	_fill_thirst(cost)

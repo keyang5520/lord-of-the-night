@@ -4,13 +4,15 @@ extends Control
 ## 웹으로 치면 게임 캔버스 위의 튜토리얼 오버레이. 규칙은 DarkBeatRunner, 여기서는 배우는 안내 · 서약등 · 대사 · 마지막 검은 화면만.
 
 const TITLE_SCENE: String = "res://scenes/ui/title.tscn"
-const MOTHER: String = "미라벨. 그 힘은 네 것이 아니었다.\n이제부터 네 것을 찾아라."
+## 전투 뒤 검은 화면의 쪽: [글, 저절로 넘어가는 초, 글자 크기 (DarkHud)]
+const PAGES: Array[Array] = [["미라벨. 그 힘은 네 것이 아니었다.\n이제부터 네 것을 찾아라.", 4.0, "t"],
+	["세바스 「아가씨, 짐은 다 챙겼습니다.\n성은… 못 챙겼습니다.」", 4.2, "t"], ["7년 뒤", 2.6, "l"]]
+const PAGE_FADE: float = 0.5
 const SAY_SECONDS: float = 3.0
 const BLINK_SECONDS: float = 2.0
 const FADE_SECONDS: float = 1.2
 const LAMP := Color("ff5a4a")
 const LAMP_HI := Color("ffd0a0")
-const ASH := Color("8a8494")
 ## 그림이 없을 때의 실루엣: 유닛 id → [그림, 색, 크기]. 지금은 여덟 모두 제 그림이 있음 (C-229, enemy_night의 op_*)
 const LOOKS: Dictionary = {
 	"op_knight1": ["bran", Color("c22c44"), 1.0],
@@ -32,6 +34,9 @@ var _said: String = ""
 var _shade: ColorRect
 var _mother: Label
 var _after: float = 0.0
+var _page: int = -1
+var _page_t: float = 0.0
+var _left: bool = false
 var _bearer := DarkActor.new("bram")
 
 
@@ -72,9 +77,6 @@ func _ready() -> void:
 	add_child(_shade)
 	_mother = Label.new()
 	_mother.name = "MotherLine"
-	_mother.text = MOTHER + "\n\n(클릭하면 시작 화면으로)"
-	_mother.add_theme_font_override("font", DarkHud.font("t"))
-	_mother.add_theme_font_size_override("font_size", DarkHud.font_size("t") + 4)
 	_mother.add_theme_color_override("font_color", Color("e8c8d0"))
 	_mother.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_mother.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_mother.visible = false
 	add_child(_mother)
 	runner.beat.connect(_on_beat)
+	_show_slots()
 	scene._stage_view._mat.set_shader_parameter("red_night", RED_NIGHT)
 
 
@@ -100,12 +103,19 @@ func _on_beat(id: String, row: Dictionary) -> void:
 			scene._stage_view.fx._shake(3.0, 0.7)
 		"learn":
 			scene._cancel_aim()
+			_show_slots()
 		"skill_off":
 			if scene._aim != null and scene._aim.id == row.who:
 				scene._cancel_aim()
 			var knight: DarkUnit = runner.keeper_of(row.who)
 			if knight != null:
 				scene._float(knight.pos + Vector2(0, -60), "서약이 끊겼다", LAMP, 2.0, "m")
+
+
+## 처음엔 손만. 스킬 칸은 배울 때 하나씩 켜지고, 서약이 끊겨도 꺼진 채 남음
+func _show_slots() -> void:
+	for i in scene._logic.lord_skills.size():
+		scene._skill_buttons[i].visible = runner.skills.has(scene._logic.lord_skills[i].id)
 
 
 ## 지금 배우는 것의 안내 글
@@ -124,7 +134,7 @@ func skip_all() -> void:
 	scene._finish()
 
 
-## 전투 끝: 결과 창 대신 검은 화면 → 어머니 → 클릭 → 시작 화면
+## 전투 끝: 결과 창 대신 검은 화면 → 어머니 → 세바스 → 「7년 뒤」 → 밝은 영지 (새 게임이 아니면 시작 화면)
 func finish() -> void:
 	scene._stage_view.fx.clear()
 	_line.visible = false
@@ -135,24 +145,43 @@ func finish() -> void:
 			leave())
 
 
-## 대사가 뜬 뒤에만 나감 (전투 끝의 클릭이 이어져 넘어가지 않게)
+## 다음 쪽 (클릭 · Enter). 화면이 다 어두워진 뒤에만 (전투 끝의 클릭이 이어져 넘어가지 않게)
 func leave() -> void:
-	if not _mother.visible or _after < FADE_SECONDS + 0.6:
+	if _page >= 0 and _page_t >= PAGE_FADE:
+		_turn_page()
+
+
+func _turn_page() -> void:
+	_page += 1
+	_page_t = 0.0
+	if _page < PAGES.size():
+		var kind: String = PAGES[_page][2]
+		_mother.text = PAGES[_page][0]
+		_mother.add_theme_font_override("font", DarkHud.font(kind))
+		_mother.add_theme_font_size_override("font_size", DarkHud.font_size(kind) + 4)
+		_mother.visible = true
 		return
-	GameState.selected_encounter = null
-	get_tree().change_scene_to_file(TITLE_SCENE)
+	_mother.visible = false
+	if _left:
+		return
+	_left = true
+	var new_game: bool = GameState.opening_battle_due()
+	GameState.opening_battle_done()
+	get_tree().change_scene_to_file(GameState.run_scene() if new_game else TITLE_SCENE)
 
 
 func _process(delta: float) -> void:
 	if scene._over:
 		_after += delta
 		_shade.color.a = clampf(_after / FADE_SECONDS, 0.0, 1.0)
-		_mother.visible = _after >= FADE_SECONDS
+		_page_t += delta
+		if _page < 0 and _after >= FADE_SECONDS or _page in range(PAGES.size()) and _page_t >= float(PAGES[_page][1]):
+			_turn_page()
+		_mother.modulate.a = clampf(_page_t / PAGE_FADE, 0.0, 1.0)
 	else:
 		_say_left = maxf(_say_left - delta * (0.0 if scene._paused else 1.0), 0.0)
 		_line.text = _lesson() if waiting() else (_said if _say_left > 0.0 else "")
 		_line.visible = _line.text != ""
-		scene._form_button.visible = runner.learning == "true_form" or scene._logic.true_form_left > 0.0
 		_line.add_theme_color_override("font_color", DarkHud.GOLD if waiting() else Color(1.0, 0.92, 0.7))
 		if runner.lamp_arrive > 0.0 and not scene._paused and not waiting():
 			_bearer.t += delta * 0.7
@@ -165,34 +194,22 @@ func _draw() -> void:
 	if scene._over:
 		return
 	var u: float = DarkHud.U
-	if runner.learning == "true_form":
-		draw_set_transform(scene._form_button.global_position - global_position)
-		DarkHud.glow(self, 0, 0, 128, 14, DarkHud.GOLD)
-		draw_set_transform(Vector2.ZERO)
-	var form_left: float = scene._logic.true_form_left
-	if form_left > 0.0 and form_left < BLINK_SECONDS and not scene._logic.lord_skills.is_empty():  # 곧 찢어질 본모습: 쓰러질 기사와 영주를 잇는 붉은 줄
-		var first: DarkUnit = runner.keeper_of("dh_dread")
-		if first != null:
-			var view: DarkStageView = scene._stage_view
-			var lift := Vector2(0, 26.0 * view.dot())
-			var origin: Vector2 = view.global_position - global_position
-			draw_line(origin + view.unit_top(first) + lift, origin + view.foot_at(view.lord_at()) - lift, Color(LAMP, 0.35 + 0.5 * float(fmod(form_left, 0.4) >= 0.2)), 3.0)
 	for i in scene._logic.lord_skills.size():
 		var id: String = scene._logic.lord_skills[i].id
 		var slot: Control = scene._skill_buttons[i]
 		var at: Vector2 = slot.global_position - global_position
 		var state: String = String(runner.skills.get(id, ""))
+		if state == "":  # 아직 안 배움: 칸도 등도 없음
+			continue
 		var left: float = runner.off_in(id)
 		var blink: bool = state == "on" and left < BLINK_SECONDS
 		draw_set_transform(at)
 		if state != "on":
-			DarkHud.block(self, 0, 0, 51, 60, Color(DarkHud.DARK, 0.62) if state == "" else Color("2c2a30", 0.9), 3)
-			if state == "off":
-				DarkHud.text(self, Vector2(25.5, 20), "서약이", ASH, "s", 0)
-				DarkHud.text(self, Vector2(25.5, 32), "끊겼다", ASH, "s", 0)
+			DarkHud.block(self, 0, 0, 51, 60, Color("1c1922"), 3)
+			DarkHud.dead_lamp(self)
 		elif runner.learning == id or (blink and fmod(left, 0.4) < 0.2):
 			DarkHud.glow(self, 0, 0, 51, 60, DarkHud.GOLD if not blink else LAMP)
-		var lit: bool = state != "off" and (not blink or fmod(left, 0.4) >= 0.2)
+		var lit: bool = state == "on" and (not blink or fmod(left, 0.4) >= 0.2)
 		_lamp(Vector2(25.5, -13), lit)
 		draw_set_transform(Vector2.ZERO)
 		var knight: DarkUnit = runner.keeper_of(id)

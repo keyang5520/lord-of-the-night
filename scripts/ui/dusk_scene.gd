@@ -22,7 +22,7 @@ var _from_territory: bool = false
 
 func _ready() -> void:
 	_run = GameState.run
-	if _run == null or not _run.is_field() or _run.is_finished():
+	if _run == null or _run.is_finished():
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	_from_territory = GameState.prep_from_territory and _run.territory != null
@@ -165,12 +165,12 @@ func _refresh() -> void:
 			_box.add_child(row)
 		if not unit.is_lord:
 			if MAP_ABILITIES.has(unit.id) and NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 줄이 안 보임
-				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 12, Color(0.7, 0.85, 1.0))
+				_label("    지도 능력: " + String(MAP_ABILITIES[unit.id]), 13, Color(0.7, 0.85, 1.0))
 			_stance_button(unit.id)
 		_trinket_button(unit.id)
 	_lord_skills_panel()
 	_edict_panel()
-	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 12, Color(1, 1, 1, 0.55))
+	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run._territory_rules().fatigue_departure, 13, Color(1, 1, 1, 0.55))
 	if _run.territory != null:
 		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
@@ -191,8 +191,7 @@ func _refresh() -> void:
 	if not bonuses.is_empty():
 		_label("성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))), 14, Color(1.0, 0.85, 0.5))
 
-	if _run.uses_carry():  # 지닌 피 챙기기 (C-203 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
-		_carry_row()
+	_carry_row()  # 지닌 피 챙기기 (C-203 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 16)
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)

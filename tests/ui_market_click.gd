@@ -160,6 +160,7 @@ func _run() -> void:
 	t.brick = 60
 	t.plank = 20
 	t.wood = 40
+	_scene._set_pref("todo_more", true)
 	_scene._refresh()
 	await _frames(3)
 	print("[할 일 줄 → 상점]")

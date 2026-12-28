@@ -13,6 +13,11 @@ local window, wall = cut(room, 124, 50, 94, 100), cut(room, 14, 50, 70, 100)
 room:drawImage(wall, Point(131, 50)); room:drawImage(flip(cut(wall, 53, 0, 17, 100)), Point(201, 50))
 for y = 140, 147 do for x = 126, 130 do room:drawPixel(x, y, room:getPixel(x - 1 - (x + y) % 3 - 90, y)) end end -- 창턱 끝
 room = flip(room); room:drawImage(cut(room, 342, 76, 13, 74), Point(330, 76)); room:drawImage(flip(window), Point(241, 50))
+-- 오른쪽 벽에 촛불 빛을 계단 네 단으로: 그림자가 또렷이 지게
+do local pc = app.pixelColor
+  for y = 36, 184 do for x = 332, 575 do local d = math.sqrt(((x-452)/132)^2 + ((y-104)/96)^2)
+    local k = d < .55 and 2.5 or d < .75 and 2.15 or d < .92 and 1.75 or d < 1.05 and 1.35 or 1
+    if k > 1 then local c = room:getPixel(x, y); room:drawPixel(x, y, pc.rgba(math.min(235, math.floor(pc.rgbaR(c)*k*1.08)), math.min(190, math.floor(pc.rgbaG(c)*k*.92)), math.min(150, math.floor(pc.rgbaB(c)*k*.66)), 255)) end end end end
 local spr = Sprite(W, H, ColorMode.RGB)
 local function lay(name, image) local l = spr.layers[1].name == "Layer 1" and spr.layers[1] or spr:newLayer(); l.name = name; spr:newCel(l, 1, image, Point(0, 0)); return l end
 lay("room", room)

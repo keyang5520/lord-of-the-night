@@ -27,8 +27,6 @@ var witness_escaped: int = 0
 ## 칙령 「불사의 관」 · 「영지의 기도」가 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
 var coffin_used: bool = false
 var prayer_used: bool = false
-## 옛 전투만 (C-126 피의 기억): 이 전투에서 얻은 기억 (적 종류 id)
-var memories_gained: Array[String] = []
 
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
 var gold_mult: float = 1.0
@@ -252,19 +250,6 @@ static func prologue_scale(data: UnitData, hp_mult: float, atk_mult: float) -> U
 	return weak
 
 
-## 적 사본: 적 HP 배율 (C-051 1장) + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
-static func scale_enemy(base: UnitData, level: int, p_rules: BattleRules) -> UnitData:
-	var lv: int = maxi(level, 1)
-	if lv <= 1 and is_equal_approx(p_rules.enemy_hp_mult, 1.0):
-		return base
-	var copy: UnitData = base.duplicate()
-	copy.level = lv
-	copy.max_hp = roundi(base.max_hp * p_rules.enemy_hp_mult * (1.0 + p_rules.enemy_hp_per_level * (lv - 1)))
-	copy.attack = roundi(base.attack * (1.0 + p_rules.enemy_atk_per_level * (lv - 1)))
-	copy.reward_exp = roundi(base.reward_exp * (1.0 + p_rules.enemy_exp_per_level * (lv - 1)))  # C-144
-	return copy
-
-
 ## 전투에 나가는 파티원 i: 그 밤의 레벨 + 장착한 스킬 카드
 static func party_member(encounter: EncounterData, i: int) -> UnitData:
 	var level: int = encounter.party_levels[i] if i < encounter.party_levels.size() else 1
@@ -299,10 +284,6 @@ static func _name_duplicates(list: Array[BattleUnit]) -> void:
 ## 장신구 효과가 있나 (C-056, UnitData.gear_options)
 func _opt(unit: BattleUnit, id: String) -> bool:
 	return unit != null and unit.data.gear_options.has(id)
-
-
-func _team_active(team: BattleUnit.Team) -> bool:
-	return units.any(func(u: BattleUnit) -> bool: return u.team == team and u.is_active())
 
 
 ## Array.filter()는 타입 없는 배열을 돌려줘서, typed 배열로 받으려면 이걸 쓴다

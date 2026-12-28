@@ -1,0 +1,182 @@
+extends SceneTree
+## 「거짓말 한 줄기」 규칙 (LieThread): 핑계 · 낮의 물음 · 어젯밤 반응 · 4일 밤 요나스와 그 가족 · 7일 식탁 · 저장. 화면 없이.
+## 실행: Godot --headless --path . --script res://tests/test_lie_thread.gd
+
+var _failures: int = 0
+
+
+func _init() -> void:
+	_run("핑계 한 번", _test_alibi)
+	_run("물음에 대답", _test_talks)
+	_run("해 질 녘까지 안 만남", _test_miss)
+	_run("어젯밤 나쁜 짓", _test_react)
+	_run("4일 밤 모닥불", _test_night)
+	_run("5일 낮 가족", _test_visit)
+	_run("7일 식탁", _test_table)
+	_run("저장 · 옛 저장", _test_save)
+	print("")
+	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
+	quit(1 if _failures > 0 else 0)
+
+
+func _run(test_name: String, test: Callable) -> void:
+	print("[%s]" % test_name)
+	test.call()
+
+
+func _check(cond: bool, label: String) -> void:
+	print("  %s %s" % ["ok  " if cond else "FAIL", label])
+	if not cond:
+		_failures += 1
+
+
+func _story(day: int, alibi: String = "sick") -> RunState:
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.rng.seed = 7
+	run.oath_story = true
+	run.start()
+	run.oath_story = true
+	run.territory.realm_money = true
+	run.territory.day = day
+	run.territory.suspicion = 20
+	for i in 3:
+		run.territory.book.add(run.territory.book.make("native", "human"))
+	if alibi != "":
+		run.field_flags["alibi"] = alibi
+	return run
+
+
+func _test_alibi() -> void:
+	var run: RunState = _story(1, "")
+	_check(LieThread.alibi_due(run) and LieThread.today(run).is_empty(), "1일 저녁: 고를 차례 · 낮에는 아무도 안 물음")
+	var line: String = LieThread.pick_alibi(run, "pray")
+	_check(run.field_flags.alibi == "pray" and line.contains("밤새 기도했다") and not LieThread.alibi_due(run), "한 번만 고름")
+	_check(LieThread.pick_alibi(run, "sick") == "" and LieThread.journal(run)[0].contains("밤새 기도했다"), "못 바꾸고, 일지에 남음")
+
+
+func _test_talks() -> void:
+	var run: RunState = _story(2)
+	var now: Dictionary = LieThread.today(run)
+	_check(now.get("id", "") == "window" and String(run.territory.book.by_id(int(now.who)).name) == "토빈", "2일: 토빈의 죽 (%s)" % [now])
+	var res: Dictionary = LieThread.answer_talk(run, "window", "sick")
+	_check(bool(res.ok) and run.territory.suspicion == 18 and LieThread.today(run).is_empty(), "맞으면 의심 −2 · 오늘은 끝")
+	run.territory.day = 3
+	now = LieThread.today(run)
+	_check(now.get("id", "") == "wine", "3일: 와인잔")
+	res = LieThread.answer_talk(run, "wine", "pray")
+	_check(not bool(res.ok) and run.territory.suspicion == 22 and String(res.line).contains("열이 나서") and LieThread.slipped(run) == "pray", "어긋나면 의심 +4 · 까닭이 적힘 · 남작이 들음")
+	run.territory.day = 4
+	_check(LieThread.today(run).is_empty(), "4일: 나쁜 짓이 없으면 안 뜸")
+	run.territory.day = 6
+	_check(LieThread.today(run).get("id", "") == "mirror", "6일: 거울")
+	run.territory.gold = 50
+	_check(LieThread.buy_mirror(run).contains("장식") and run.territory.gold == 30, "거울을 사서 넘어감")
+
+
+func _test_miss() -> void:
+	var run: RunState = _story(2)
+	LieThread.today(run)
+	var line: String = LieThread.miss(run)
+	_check(run.territory.suspicion == 23 and line.contains("토빈") and line.contains("+3"), "의심 +3 · 누구 때문인지 글로 (%s)" % line)
+	_check(LieThread.miss(run) == "" and LieThread.today(run).is_empty(), "한 번만")
+
+
+func _test_react() -> void:
+	var run: RunState = _story(8)
+	NightMemo.add(run.field_flags, 7, NightMemo.WITNESS)
+	NightMemo.add(run.field_flags, 7, NightMemo.DRANK)
+	var now: Dictionary = LieThread.today(run)
+	_check(String(now.get("id", "")) == "witness:0" and String(now.kind) == "react", "놓친 목격자가 먼저 · 하루 하나")
+	LieThread.answer_react(run, "witness:0", false)
+	_check(run.territory.suspicion == 17 and LieThread.today(run).is_empty(), "웃어넘기면 의심 −3")
+	_check(LieThread.gossip(run, 0) != "", "만난 뒤에도 하루 종일 수군거림")
+	_check(LieThread.table_witness(run)[1].contains("킥킥"), "식탁: 웃어넘긴 이야기로 돌아옴")
+	run.territory.day = 9
+	_check(LieThread.today(run).is_empty() and LieThread.gossip(run, 0) == "", "어젯밤 일이 없으면 안 뜸")
+	run.field_flags["last_night"] = {"day": 9.0, "lit": 4.0, "escaped": 0.0}
+	run.territory.day = 10
+	_check(String(LieThread.today(run).get("id", "")) == "lit:0", "불빛 속에서 여러 번 낚아챈 밤: 횃불을 세던 사람")
+	LieThread.answer_react(run, "lit:0", true)
+	run.field_flags["last_night"] = {"day": 10, "lit": 9}
+	run.territory.day = 11
+	_check(LieThread.today(run).is_empty(), "불빛 이야기는 사흘에 한 번")
+	var early: RunState = _story(3)
+	early.field_flags.merge({"lie:said:window": "sick", "last_night": {"day": 2, "escaped": 2}})
+	_check(String(LieThread.today(early).id) == "wine" and LieThread.lead(early).contains("손이 있대요") and int(early.field_flags["lie:seen"]) == 2, "정해진 물음의 날에도 첫마디에 어젯밤이 묻어남")
+
+
+func _night(run: RunState, day: int) -> NightMapLogic:
+	var night := NightMapLogic.new(load(RunState.FRONTIER_MAP), load("res://data/field/rules.tres"), day)
+	night.oath_story = true
+	night.flags = run.field_flags.duplicate()
+	night.rng.seed = 3
+	night.place_pins()
+	night.place_jonas()
+	return night
+
+
+func _test_night() -> void:
+	var run: RunState = _story(4)
+	var night: NightMapLogic = _night(run, 4)
+	_check(String(night.pins.w_t3.get("event", "")) == "traveler_jonas" and night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "traveler").size() == 1, "4일 밤 서쪽 길목에 늘 있음 · 나그네는 하나")
+	night.site = "w_t3"
+	_check(night.must_choose_event(night.pin_here()) != null and night.pin_options().size() == 3, "꼭 하나를 고름")
+	night.act("choice:0")
+	_check(night.flags.jonas == "drank" and int(night.flags.jonas_day) == 4 and int(night.loot.blood) == 10 and night.suspicion == 10, "마심: 피 10 · 의심 +10")
+	_check(LieThread.jonas_site({}, 5, night.rules) == "e_t1" and LieThread.jonas_site(night.flags, 5, night.rules) == "", "못 만났으면 5일 밤 동쪽 길목")
+	var other: NightMapLogic = _night(run, 4)
+	other.site = "w_t3"
+	other.act("choice:2")
+	_check(other.flags.jonas == "spared" and other.suspicion == 0, "살려 둠")
+
+
+func _visit(jonas: String, how: String) -> RunState:
+	var run: RunState = _story(5)
+	run.field_flags.merge({"jonas": jonas, "jonas_day": 4, "lie:said:window": "sick", "lie:said:wine": "sick"})
+	_check(String(LieThread.today(run).get("kind", "")) == "visit", "%s: 5일 낮 문 앞" % jonas)
+	LieThread.answer_visit(run, how)
+	return run
+
+
+func _names(run: RunState) -> Array:
+	return run.territory.book.people.map(func(p: Dictionary) -> String: return p.name)
+
+
+func _test_visit() -> void:
+	var run: RunState = _visit("drank", "lied")
+	_check(_names(run).has("한나") and not _names(run).has("요나스") and run.territory.suspicion == 20, "못 봤다고 함: 한나만 남아 기다림")
+	_check(BaronScenes.supper(run).pages.any(func(p: Dictionary) -> bool: return p.left == "hanna"), "12일 저녁에 한나의 한마디")
+	run = _visit("drank", "truth")
+	_check(_names(run).has("한나") and run.territory.suspicion == 27, "말함: 의심 +8 (저울 −10%) · 그래도 남음")
+	run = _visit("spared", "known")
+	_check(_names(run).has("요나스") and _names(run).has("한나"), "살렸으면 가족이 다 옴")
+	run = _story(5)
+	run.field_flags.merge({"jonas": "drank", "jonas_day": 4})
+	LieThread.today(run)
+	_check(LieThread.miss(run).contains("해가 질 때까지") and run.field_flags.jonas_end == "lied", "안 나가면 기다리다 남음")
+
+
+func _test_table() -> void:
+	var run: RunState = _story(7, "sleep")
+	var audit: AuditLogic = run.territory.audit
+	audit.start()
+	audit.result["baron"] = ""
+	audit.choose_night("dine")
+	_check(LieThread.table_question(run).contains("「일찍 잠들었다」"), "남작이 글자 그대로 되물음")
+	var before: int = int(audit.result.night_score)
+	var res: Dictionary = LieThread.answer_table(run, "sleep")
+	_check(bool(res.vouch) and run.territory.suspicion == 18, "맞으면 마을이 거듦")
+	res = LieThread.answer_table(run, "sick")
+	_check(not bool(res.ok) and run.territory.suspicion == 25 and int(audit.result.night_score) < before, "바꾸면 의심 +8 · 밤 점수 −")
+	run.field_flags.merge({"alibi_slip": "wine", "lie:said:wine": "pray"})
+	_check(LieThread.table_question(run).contains("일찍 잠들었다") and LieThread.table_question(run).contains("밤새 기도했다"), "어긋난 두 말을 나란히")
+	_check(not bool(LieThread.answer_table(run, "sleep").vouch), "이미 어긋났으면 거들지 않음")
+
+
+func _test_save() -> void:
+	var run: RunState = _story(2)
+	LieThread.today(run)
+	var back: RunState = RunState.from_dict(load("res://data/run/stage1_field.tres"), JSON.parse_string(JSON.stringify(run.to_dict())))
+	_check(back.field_flags.alibi == "sick" and LieThread.today(back).get("id", "") == "window", "저장했다 열어도 그대로")
+	var old: RunState = _story(6, "")
+	_check(LieThread.today(old).is_empty() and LieThread.said(old).contains("열이"), "핑계가 없던 옛 저장: 물음 없음 · 식탁은 앓아누움")

@@ -202,6 +202,9 @@ var _people: PeopleLayer
 var _last_result: String = ""
 ## 지도 위에 떠 있는 UI 층 (C-006): 빈 곳은 클릭이 지도로 지나감
 var _ui_root: Control
+var _shade: ColorRect
+const SHADE_ALPHA: float = 0.55
+const SHADE_SECONDS: float = 0.15
 ## ⑦ 선택 창 (고른 것이 있을 때만) · ⑧ 할 일 창 (접기) · ⑨ 경고 묶음 · 안내 말풍선 · 보고 창 배경
 var _select_panel: PanelContainer
 var _select_style_dark: int = -1  # 선택 창에 건 모양: 0 밝은 종이 · 1 지하실 (C-216)
@@ -333,7 +336,9 @@ func _update_chatter(delta: float) -> void:
 		return
 	_chatter_wait = CHATTER_GAP
 	if _chatter_rng.randf() < 0.35:  # 낮 사건에 낀 사람의 말 (C-309)
-		var scene_said: Dictionary = _t.day_scenes.say()
+		var scene_said: Dictionary = LieUi.say()
+		if scene_said.is_empty():
+			scene_said = _t.day_scenes.say()
 		if not scene_said.is_empty() and not _bubbles.any(func(b: Dictionary) -> bool: return String(b.get("key", "p:%d" % int(b.pid))) == String(scene_said.key)):
 			_bubbles.append({"pid": -1, "key": scene_said.key, "text": scene_said.text, "left": CHATTER_SECONDS})
 			return
@@ -370,8 +375,12 @@ func _process(delta: float) -> void:
 	_check_wanderers()
 	_check_bell()
 	_bell.tick(delta, _grid)
-	if not RunState.named_only() and not _run.hunter_waiting.is_empty() and not ConfirmBox.is_open() and not _modal_up() and not _report_box.visible and not is_instance_valid(_cutscene) and not is_instance_valid(_talk) and not is_instance_valid(_map_scene):
-		_ask_dismiss()  # 침대가 차서 기다리는 새 동료 (C-121): 「누구를 내보낼까요?」
+	if _to_dusk and TodoCard.new_thing(_dusk_seen, TodoCard.open_things(_run)):  # 새 사람 · 일이 생김
+		_to_dusk = false
+		_log("넘기기를 멈췄습니다. 새 일이 생겼습니다.")
+		_refresh()
+	if not _to_dusk and _t.day == 1 and _guide_dusk_due():
+		_start_dusk_skip()
 	if _to_dusk and not can_skip_to_dusk():  # 18:00이 됐거나 창 · 안내가 뜸 (낮 사건 · 넘침 …): 감기를 멈춤. 버튼은 다시 누를 수 있음
 		_to_dusk = false
 		_refresh()
@@ -411,6 +420,7 @@ func _process(delta: float) -> void:
 			WorkMotion.add_pops(_t.logistics.deposits)  # 일꾼 머리 위 +n (C-179)
 		_t.logistics.deposits.clear()
 	_report_panel.visible = _report_box.visible
+	_shade.color.a = move_toward(_shade.color.a, SHADE_ALPHA if _center_window_up() else 0.0, SHADE_ALPHA * delta / SHADE_SECONDS)
 	_ledger_ui.tick()
 	# C-019: 낮 영주 걷기 · 햇빛 · 카메라 추적 꺼 둠 (다시 켤 때 아래 주석 해제)
 	#if not _game_over:
@@ -420,32 +430,6 @@ func _process(delta: float) -> void:
 	_camera_keys(delta)
 	_update_prompt(delta)
 	_update_tip(delta)
-
-
-## 침대가 찼을 때 새 동료를 받으려면 (C-121 · C-166): 한 명을 골라 내보냄 (영지를 떠남) 또는 새 사람을 돌려보냄
-func _ask_dismiss() -> void:
-	var w: Dictionary = _run.hunter_waiting[0]
-	var r: TerritoryRules = _t.rules
-	var picks: Array = []
-	var list := VBoxContainer.new()
-	list.name = "DismissList"
-	list.add_theme_constant_override("separation", 6)
-	for h: Dictionary in _run.hunter_list:
-		var id: String = String(h.id)
-		var b := Button.new()
-		b.name = "Dismiss_" + id
-		b.focus_mode = Control.FOCUS_NONE
-		b.text = "%s %s %s Lv%d 내보내기" % [String(h.name), "★".repeat(int(h.star)), r.hunter_job_names.get(h.job, h.job), int(_run.levels.get(id, 1))]
-		b.pressed.connect(func() -> void:
-			picks.append(id)
-			ConfirmBox.close_any())
-		list.add_child(b)
-	ConfirmBox.ask("누구를 내보낼까요?", ["새 동료: %s %s %s (%s)" % [String(w.name), "★".repeat(int(w.star)), r.hunter_job_names.get(w.job, w.job), String(w.why)],
-		"길드가 찼습니다 (%d/%d). 내보낸 동료는 영지를 떠납니다 (서약은 지킵니다)." % [_run.hunter_list.size(), _run.hunter_cap()]], Callable(), func() -> void:
-			var said: String = _run.resolve_waiting(String(picks[0]) if not picks.is_empty() else "")
-			_log(said)
-			_prompt.text = said
-			_refresh(), {"no_only": true, "no_text": "새 사람을 돌려보낸다", "no_name": "DismissNone", "extra": [list]})
 
 
 ## C-076: 1일 떠돌이 3명이 갈림길에 옴 (벌목장 놓기 · [혼자 하기]는 첫 완공 또는 10:00). [안내 받기]는 꼭 따라가기 ④가 대화창 · 종 고리,
@@ -1671,7 +1655,7 @@ func _start_day() -> void:
 		child.queue_free()
 	var head := Label.new()
 	head.text = "집사 세바스의 %d일 보고" % _run.territory_day()
-	head.add_theme_font_size_override("font_size", 20)
+	GameTheme.title(head, 20)
 	_report_box.add_child(head)
 	for line in report:
 		if not show_day_report:
@@ -1764,6 +1748,8 @@ func _ask_depart() -> void:
 		return
 	_ask_at = int(_t.minute) + _t.rules.depart_ask_minutes
 	_hud.close_popup()
+	if LieUi.ask_alibi(self, _portal_go):  # 1일 저녁: [출발한다] 자리에서 핑계를 고름
+		return
 	if must_depart():
 		ConfirmBox.ask("해가 졌습니다. 사냥을 나가실 시간입니다.", ["세바스: 말을 준비해 두었습니다, 아가씨. 영지민들은 22:00까지 하던 일을 계속할 겁니다."], Callable(), _portal_go,
 			{"no_only": true, "no_text": "출발한다", "no_name": "DepartGo", "locked": true, "extra": [_portal_info()]})
@@ -1773,7 +1759,7 @@ func _ask_depart() -> void:
 	quiet.text = "오늘은 그만 묻기"
 	quiet.flat = true
 	quiet.focus_mode = Control.FOCUS_NONE
-	quiet.add_theme_font_size_override("font_size", 12)
+	quiet.add_theme_font_size_override("font_size", 13)
 	quiet.add_theme_color_override("font_color", CozyTheme.INK2)
 	quiet.tooltip_text = "나가실 때는 갈림길이나 시계 옆 「출정 가능 ›」을 누르시면 됩니다"
 	quiet.pressed.connect(func() -> void:
@@ -1790,6 +1776,9 @@ func must_depart() -> bool:
 
 ## 18:00 순서 (C-068): ① 영주 식사 (자동) → ② 그날 정해진 일 (사냥꾼의 밤 · 감찰) → ③ 광장 축제 → ④ 갈림길 횃불이 켜짐
 func _dusk() -> void:
+	LieUi.dusk(self)  # 안 만난 사람의 말이 퍼짐
+	for line: String in SebasErrand.dusk(_run):
+		_log(line)
 	_t.dusk_day = _t.day
 	_to_dusk = false
 	_dusk_busy = true
@@ -2056,6 +2045,11 @@ func open_vault() -> void:
 
 
 ## 영지 위 가운데 창이 열려 있나 (금고 · 의뢰 게시판 · 창고 · 대장간 · 일지 · 퀘스트 보상 · 낮 지도): 시계 멈춤 · 키는 그 창이
+## 제 어둠막이 없는 가운데 창 (영주 메뉴 · 상태창 · 보고 · 포탈 · 영지민 관리)이 떠 있나
+func _center_window_up() -> bool:
+	return _lord_menu.window.visible or _lord_menu.status.visible or _report_box.visible or _portal_box.visible or _manager.visible
+
+
 func _windows_up() -> bool:
 	return is_instance_valid(_vault_screen) or is_instance_valid(_quest_screen) or is_instance_valid(_storage_screen) or is_instance_valid(_journal) or is_instance_valid(_quest_reward) or is_instance_valid(_research_screen) or is_instance_valid(_smithy_screen) or is_instance_valid(_map_scene) or is_instance_valid(_day_map)
 
@@ -2733,13 +2727,40 @@ func can_skip_to_dawn() -> bool:
 	return not _run.manual_bedtime() and not _day_done and _t.dusk_day == _t.day and not must_depart()
 
 
-## [해 질 녘까지 ▶▶]를 보일까: 새 이야기 서장에서 낮 할 일을 다 해 다음 단계가 밤 (할 일 줄 「18:00부터 출발 …」)이고, 안내 · 창이 없는 18:00 전
-func can_skip_to_dusk() -> bool:
-	if _run == null or not _run.oath_story or _run.opening == null or not _run.opening.active() or _run.manual_bedtime():
+## 넘기기를 시작할 때 이미 열려 있던 일 (TodoCard.open_things)
+var _dusk_seen: Dictionary = {}
+
+
+## 1일 안내를 다 따라왔으면 빈 오후 없이 저녁으로 (한 번만, [혼자 하기]는 버튼으로)
+func _guide_dusk_due() -> bool:
+	if not _t.guide_on or _run.field_flags.has("dusk_auto") or _mode != Mode.SELECT or String(_run.opening.current(false).get("id", "")) != "p_depart" or not can_skip_to_dusk():
 		return false
-	if _day_done or _leaving or _t.dusk_day == _t.day or _t.minute >= _t.rules.dusk_minute or not bool(_run.opening.current(false).get("night", false)):
+	_run.field_flags["dusk_auto"] = true
+	return true
+
+
+## [해 질 녘까지 ▶▶]를 보일까: 새 이야기의 낮마다, 서장의 낮 할 일이 없고 (공사만 기다리는 것은 됨) 안내 · 창이 없는 18:00 전
+func can_skip_to_dusk() -> bool:
+	if _run == null or not _run.oath_story or _run.opening == null or _run.manual_bedtime():
+		return false
+	if _day_done or _leaving or _t.dusk_day == _t.day or _t.minute >= _t.rules.dusk_minute or not (_opening_free() or _opening_rising()):
 		return false
 	return not _window_open() and not _windows_up() and not is_instance_valid(_shop_screen) and not _witch.visible and not _guide.hard_active() and not GameState.guide_busy()
+
+
+func _opening_free() -> bool:
+	var cur: Dictionary = _run.opening.current(false)
+	return cur.is_empty() or bool(cur.get("night", false))
+
+
+## 서장 단계가 공사만 기다리나 (길드 · 대장간): 다 서면 그 단계가 바뀌어 넘기기가 멈춤
+func _opening_rising() -> bool:
+	match String(_run.opening.current(false).get("id", "")):
+		"p_guild":
+			return _t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "hunters_guild" and int(b.days_left) > 0)
+		"p_necklace":
+			return not _smithy_rising().is_empty() and _t.smithy().is_empty()
+	return false
 
 
 ## [해 질 녘까지 ▶▶] 확인 창: 순간이동 (_fast_to_dusk)이 아니라 감아서 일꾼 · 자원이 차는 것이 보임. 18:00에 멈추고 저절로 나가지는 않음
@@ -2747,12 +2768,13 @@ func ask_skip_to_dusk() -> void:
 	if not can_skip_to_dusk() or _to_dusk:
 		return
 	_hud.close_popup()
-	ConfirmBox.ask("해 질 녘까지 넘기시겠습니까?", ["18:00에 멈춥니다. 도중에 일이 생기면 거기서 멈춥니다."],
+	ConfirmBox.ask("해 질 녘까지 넘기시겠습니까?", TodoCard.skip_lines(_run),
 		_start_dusk_skip, Callable(), {"yes_name": "DuskYes"})
 
 
 func _start_dusk_skip() -> void:
 	_to_dusk = true
+	_dusk_seen = TodoCard.open_things(_run)
 	if _speed == 0:
 		_set_speed(1)
 	_log("해 질 녘까지 넘깁니다 ▶▶")
@@ -2821,7 +2843,10 @@ func _play_opening() -> void:
 	var test_skip: bool = OpeningCutscene.skip_next  # 화면 테스트가 오프닝을 건너뛰면 글 장면도 건너뜀
 	var cut := OpeningCutscene.new()
 	_cutscene = cut
-	cut.setup(_run.plan.opening_lines, _run.plan.opening_scenes)
+	if _run.oath_story and not _run.plan.oath_opening_lines.is_empty():
+		cut.setup(_run.plan.oath_opening_lines, _run.plan.oath_opening_scenes)
+	else:
+		cut.setup(_run.plan.opening_lines, _run.plan.opening_scenes)
 	cut.finished.connect(func() -> void:
 		layer.queue_free()
 		if test_skip or _run.plan.opening_story == "" or not ResourceLoader.exists(_run.plan.opening_story):
@@ -2977,7 +3002,7 @@ func _portal_info() -> Label:
 	info.text = "%s · %s · %02d:%02d · 남은 밤 %d시간%s" % [region.get("name", "갈 수 있는 곳 없음"), " + ".join(names), m / 60 % 24, m % 60,
 		left / 60, " %d분" % (left % 60) if left % 60 != 0 else ""]
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", CozyTheme.INK2)
 	return info
 
@@ -2999,7 +3024,7 @@ func _portal_links() -> HBoxContainer:
 		link.text = String(entry[1])
 		link.flat = true
 		link.focus_mode = Control.FOCUS_NONE
-		link.add_theme_font_size_override("font_size", 12)
+		link.add_theme_font_size_override("font_size", 13)
 		link.add_theme_color_override("font_color", CozyTheme.GRAPE)
 		link.tooltip_text = String(entry[2])
 		link.pressed.connect(entry[3] as Callable)
@@ -3057,6 +3082,8 @@ func _portal_change() -> void:
 
 ## 갈림길 출발 → 자동 저장 → 밤 지도 (지역 · 파티는 출발 준비에서 마지막으로 정한 그대로)
 func _portal_go() -> void:
+	if ask_depart_on and not DepartureFx.skip_all and LieUi.ask_alibi(self, _portal_go):  # 갈림길을 바로 눌러 나가도 핑계는 한 번
+		return
 	if _t.map.crossroads.is_empty() or DepartureFx.skip_all or _run.departure_region(_run.next_night_day()).is_empty():
 		_leave_by_gate(false)
 		return
@@ -3255,7 +3282,7 @@ func _refresh_warnings() -> void:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.custom_minimum_size = Vector2(300, 0)
 		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 12)
+		button.add_theme_font_size_override("font_size", 13)
 		var style := StyleBoxFlat.new()
 		style.bg_color = Color(0.18, 0.04, 0.05, 0.85)
 		style.border_color = Color(0.9, 0.25, 0.25)
@@ -3338,17 +3365,37 @@ func _refresh_todos() -> void:
 		_journal_button.text = "일지" + (" •" if _run != null and _run.quests != null and _run.quests.dot else "")
 	_todo_box.visible = open
 	var quests: QuestLog = _run.quests if _run != null else null
+	var story: bool = _run != null and _run.oath_story
+	var more: VBoxContainer = _todo_box  # 옛 이야기: 접지 않고 한 상자에
+	if story:
+		more = VBoxContainer.new()
+		more.name = "TodoMore"
+		more.add_theme_constant_override("separation", 3)
 	var threat: Dictionary = quests.threat() if quests != null and not _day_done else {}
 	if not threat.is_empty():  # ⚠ 위협 (C-141): 가장 급하니 맨 위
 		var parts: PackedStringArray = String(threat.text).trim_prefix("⚠ ").split(" — ")
 		todo_row(_todo_box, "ThreatTodo", parts[0], parts[1] if parts.size() > 1 else "", CozyTheme.ROSE, _select_castle, String(threat.text), CozyTheme.ROSE)
 	var studying: bool = false
+	if story and not _day_done:
+		LieUi.todos(self, _todo_box)  # 핑계를 묻는 사람 · 문 앞의 가족: 해 지면 사라지니 급한 줄
+	var job: Dictionary = SebasErrand.open_row(_run) if story and not _day_done else {}
+	var job_first: bool = not job.is_empty() and (_opening_free() or _opening_rising())
+	if job_first:
+		TodoCard.errand(self, _todo_box, job)
 	if quests != null and quests.main_line() != "":
-		studying = _add_main_line(quests)
+		if story and not job_first:
+			studying = _add_main_line(quests, TodoCard.card(_todo_box, "NowCard", "지금 할 일" if _t.dusk_day != _t.day else "오늘 밤", TodoCard.LAMP), more)
+			var now_row: Button = _todo_box.find_child("MainQuest", true, false) as Button
+			if now_row != null:
+				TodoCard.enlarge(now_row)
+		else:
+			studying = _add_main_line(quests, more, more)
+	if not job.is_empty() and not job_first:
+		TodoCard.errand(self, more, job)
 	if not studying and not _day_done and _t.day >= 2 and _t.day < _t.rules.audit_day and _t.audit.study_card() != "" and _t.audit.study_day != _t.day:  # 에버른 가 공부 (C-136): 메인 줄이 이미 공부면 안 겹치게 · 오늘 한 것은 안 보임 (C-180)
-		todo_row(_todo_box, "StudyTodo", "에버른 가 공부", "%d/3" % _t.audit.studied.size(), CozyTheme.GRAPE, _press_study, "누르면 바로 공부 (하루 한 번)")
+		todo_row(more, "StudyTodo", "에버른 가 공부", "%d/3" % _t.audit.studied.size(), CozyTheme.GRAPE, _press_study, "누르면 바로 공부 (하루 한 번)")
 	if _first_ui != null and not _day_done:  # 4~7일 감찰 장부 (day-play.md 12-1)
-		_first_ui.add_ledger(_todo_box)
+		_first_ui.add_ledger(more)
 	var wanted: Array[Dictionary] = []
 	if _t.day == _t.rules.audit_day and _t.audit.result.is_empty() and not _day_done:
 		wanted = _t.audit.wanted_seen()
@@ -3357,29 +3404,38 @@ func _refresh_todos() -> void:
 		todo_button(row, "WantedHide", "숨기기", func() -> void:
 			_log(_t.audit.hide_wanted())
 			_refresh()).tooltip_text = "지하 창고에 숨긴다: 오늘 감찰관 눈에 안 띔 (밤 근무 · 채집 칸에 둬도 안 보여요)"
-	DaySceneUi.todos(self, _todo_box)  # 낮 사건 (C-309)
+	if story and not _day_done:
+		TodoCard.night_loot(self, more)
+	DaySceneUi.todos(self, more)  # 낮 사건 (C-309)
 	if _t.reasons.road_todo() != "":  # 큰길 봉쇄 (C-138)
-		todo_row(_todo_box, "RoadTodo", "막힌 큰길 열기", "", CozyTheme.ROSE, open_journal, _t.reasons.road_todo())
+		todo_row(more, "RoadTodo", "막힌 큰길 열기", "", CozyTheme.ROSE, open_journal, _t.reasons.road_todo())
 	if quests != null and not _day_done:  # 고정한 서브 최대 3 (C-141)
-		_add_quest_lines(_todo_box)
+		_add_quest_lines(more)
 	if not _day_done and _t.shop.market.todo_text() != "":  # 상인의 납품 계약 (C-187): 누르면 상점
 		var deal: Array = _t.shop.market.todo_parts()
-		todo_row(_todo_box, "ContractTodo", deal[0], deal[1], CozyTheme.LEAF, open_shop.bind("deal"), _t.shop.market.todo_text(), CozyTheme.LEAF if _t.shop.market.offered() else CozyTheme.INK)
+		todo_row(more, "ContractTodo", deal[0], deal[1], CozyTheme.LEAF, open_shop.bind("deal"), _t.shop.market.todo_text(), CozyTheme.LEAF if _t.shop.market.offered() else CozyTheme.INK)
 	var hint: String = _t.tutorial_hint() if not _day_done else ""
 	if hint != "":  # 0일 세바스 안내 (act1-tutorial.md)
 		_todo_note("TodoHint", hint)
+	if story:
+		_todo_box.add_child(more)
+		TodoCard.fold(self, _todo_box, more)
+		var ahead: String = SebasErrand.tomorrow(_run)
+		if ahead != "":
+			TodoCard.note(_todo_box, "TomorrowLine", ahead, 13)
 	if _todo_box.get_child_count() == 0:
 		_todo_note("TodoEmpty", "급한 일이 없어요")
 
 
 ## 메인 퀘스트 한 줄 (C-133 · C-141 · C-208): 지금 하위 단계 이름 + 오른쪽 진행. 서장은 아래에 끝 조건 한 줄 (무엇을 할지 알아야 하니).
 ## 지금 단계가 「에버른 가 공부」면 true
-func _add_main_line(quests: QuestLog) -> bool:
-	if _run.oath_story and quests.stage() >= 2:
-		return _add_oath_main(quests)
+func _add_main_line(quests: QuestLog, box: VBoxContainer, more: VBoxContainer) -> bool:
+	var day_step: bool = _run.opening.active() and not _opening_free()  # 4일 농장 · 길드: 1장이 열렸어도 낮엔 이것부터
+	if _run.oath_story and quests.stage() >= 2 and not day_step:
+		return _add_oath_main(quests, box, more)
 	if _run.opening.active():  # 서장 (C-139): 누르면 그 단계의 세바스 한 줄 다시
 		var cur: Dictionary = _run.opening.current(false)
-		var parts: PackedStringArray = quests.main_line().split(" — ", true, 1)
+		var parts: PackedStringArray = _run.opening.line(false).split(" — ", true, 1)
 		var head: PackedStringArray = parts[0].split(" · ", true, 1)
 		var tip: String = String(cur.get("goal", ""))
 		match String(cur.get("id", "")):
@@ -3389,49 +3445,49 @@ func _add_main_line(quests: QuestLog) -> bool:
 				tip += "\n누르면 대장간이 열려요" if not _t.smithy().is_empty() else "\n대장간이 다 지어지면 만들 수 있어요 (누르면 짓는 곳을 보여 줘요)"
 			"p_edict":
 				tip += "\n누르면 칙령 창이 열려요"
-		var row: Button = todo_row(_todo_box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, tip)
+		var row: Button = todo_row(box, "MainQuest", head[1] if head.size() > 1 else parts[0], head[0] if head.size() > 1 else "", CozyTheme.GRAPE, _opening_replay, tip)
 		var block: bool = _guide.hard_active()  # 1장 꼭 따라가기 동안엔 고리 클릭을 가리지 않게
 		if block:
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if parts.size() > 1:
-			_todo_note("MainGoal", parts[1])
+			_todo_note("MainGoal", parts[1], box)
 		return false
 	var stage: Dictionary = quests.stage_row(quests.stage())
 	var sub: Dictionary = quests.current_sub()
 	var title: String = String(stage.get("title", ""))
 	var tip: String = "%s\n%s" % [quests.main_line(), quests.main_goal()]
 	if sub.is_empty():
-		todo_row(_todo_box, "MainQuest", title, "보기 ›", CozyTheme.GRAPE, open_journal, tip)
+		todo_row(box, "MainQuest", title, "보기 ›", CozyTheme.GRAPE, open_journal, tip)
 		return false
 	var study: bool = String(sub.title).begins_with("에버른 가 공부")
 	var progress: String = quests.sub_progress(String(sub.id))
 	if study and _t.audit.study_day == _t.day:
 		progress += " · 내일"
-	todo_row(_todo_box, "MainQuest", String(sub.title), progress.replace(" / ", "/") if progress != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal, tip)
+	todo_row(box, "MainQuest", String(sub.title), progress.replace(" / ", "/") if progress != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal, tip)
 	return study
 
 
 ## 새 이야기의 메인 (C-321): ★ 단계 + 진행 → 「오늘 밤: …」 (낮 단계일 때) 또는 끝 조건 한 줄 → 남은 일 최대 두 줄. ★이 공부면 true
 const LEFT_MAX: int = 2
-func _add_oath_main(quests: QuestLog) -> bool:
+func _add_oath_main(quests: QuestLog, box: VBoxContainer, more: VBoxContainer) -> bool:
 	var now: Dictionary = quests.main_now()
 	var study: bool = String(now.id) == "c1s"
 	var tip: String = "%s\n%s" % [String(quests.stage_row(quests.stage()).get("title", "")), String(now.goal)]
-	todo_row(_todo_box, "MainQuest", String(now.title), String(now.progress) if String(now.progress) != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal.bind("main"), tip)
+	todo_row(box, "MainQuest", String(now.title), String(now.progress) if String(now.progress) != "" else "보기 ›", CozyTheme.GRAPE, _press_study if study else open_journal.bind("main"), tip)
 	var tonight: Dictionary = now.tonight
 	if not tonight.is_empty():
 		var side: String = quests.sub_side(tonight)
-		_todo_note("MainTonight", "오늘 밤: %s%s" % [quests.sub_label(tonight), " · " + side if side != "" else ""])
+		_todo_note("MainTonight", "오늘 밤: %s%s" % [quests.sub_label(tonight), " · " + side if side != "" else ""], box)
 	elif String((now.row as Dictionary).get("when", "")) != "day":
-		_todo_note("MainGoal", String(now.goal))
+		_todo_note("MainGoal", String(now.goal), box)
 	var left: Array[Dictionary] = quests.main_leftovers().filter(func(l: Dictionary) -> bool: return String(l.id) != "c1s")  # 공부는 아래 「에버른 가 공부」 줄이 보임
 	for i in mini(left.size(), LEFT_MAX):
 		var node_name: String = "MainLeft_%d" % i
 		if i == LEFT_MAX - 1 and left.size() > LEFT_MAX:
-			todo_row(_todo_box, node_name, "남은 일 %d개" % (left.size() - i), "보기 ›", CozyTheme.INK2, open_journal.bind("main"), "\n".join(left.slice(i).map(func(l: Dictionary) -> String: return "%s — %s" % [l.title, l.goal])))
+			todo_row(more, node_name, "남은 일 %d개" % (left.size() - i), "보기 ›", CozyTheme.INK2, open_journal.bind("main"), "\n".join(left.slice(i).map(func(l: Dictionary) -> String: return "%s — %s" % [l.title, l.goal])))
 			break
 		var l: Dictionary = left[i]
-		todo_row(_todo_box, node_name, "남은 일 · " + String(l.label), String(l.side) if String(l.side) != "" else String(l.progress), CozyTheme.INK2,
+		todo_row(more, node_name, "남은 일 · " + String(l.label), String(l.side) if String(l.side) != "" else String(l.progress), CozyTheme.INK2,
 			_opening_replay if bool(l.opening) else open_journal.bind("main"), "%s\n%s" % [l.title, l.goal])
 	return study
 
@@ -3487,15 +3543,16 @@ func todo_button(line: Button, node_name: String, text: String, on_press: Callab
 	return b
 
 
-func _todo_note(node_name: String, text: String) -> void:
+func _todo_note(node_name: String, text: String, box: Container = null) -> void:
 	var l := Label.new()
 	l.name = node_name
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(TerritoryHud.SIDE_INNER, 0)
-	l.add_theme_font_size_override("font_size", 13)
-	l.add_theme_color_override("font_color", CozyTheme.INK2)
-	_todo_box.add_child(l)
+	var in_card: bool = box != null and box != _todo_box and box.name == "Inner"
+	l.custom_minimum_size = Vector2(TodoCard.INNER if in_card else TerritoryHud.SIDE_INNER, 0)
+	l.add_theme_font_size_override("font_size", 15 if in_card else 13)
+	l.add_theme_color_override("font_color", CozyTheme.INK if in_card else CozyTheme.INK2)
+	(box if box != null else _todo_box).add_child(l)
 
 
 func _reward_text(reward: Dictionary) -> String:
@@ -3819,7 +3876,7 @@ func _queue_row(rank: int, item: Dictionary) -> Control:
 	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text = "%d. %s — %s" % [rank, _queue_name(item), _queue_state(item)]
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.clip_text = true
 	label.tooltip_text = label.text + "\n누르면 그 자리로"
 	var cell: Vector2 = _t.center_of(item.b) if item.kind == "site" else _clear_center(item.job)
@@ -3868,7 +3925,7 @@ func _queue_group_row(rank: int, run: Array[Dictionary]) -> Control:
 	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text = "%d. %s × %d ▾ — %s" % [rank, _queue_name(run[0]), run.size(), _queue_state(run[0])]
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.tooltip_text = "누르면 펼침"
 	label.pressed.connect(func() -> void:
 		_queue_open_groups[String(first.key)] = true
@@ -4035,7 +4092,7 @@ func _dish_section(b: Dictionary) -> void:
 	now.text = "인분 · 지금 %d / %d (보관 %d)" % [here, k.target(b), k.cap(b)]
 	now.tooltip_text = "이 건물에 늘 이만큼 쌓아 둠. 모자라면 재료가 있는 메뉴를 골라 만들고, 닿으면 쉼.\n요리 · 빵은 상하지 않지만 보관 상한 넘게는 안 쌓임"
 	now.mouse_filter = Control.MOUSE_FILTER_PASS
-	now.add_theme_font_size_override("font_size", 12)
+	now.add_theme_font_size_override("font_size", 13)
 	row.add_child(now)
 	_side.add_child(row)
 	for pair: Array in [[minus, -1], [plus, 1]]:
@@ -4061,7 +4118,7 @@ func _dish_section(b: Dictionary) -> void:
 		pick.toggle_mode = true
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pick.add_theme_font_size_override("font_size", 12)
+		pick.add_theme_font_size_override("font_size", 13)
 		pick.set_pressed_no_signal(k.target_mode(b) == mode)
 		pick.tooltip_text = "보관 상한까지 채움 (지금 %d인분). 건물을 올리면 같이 늘어남" % k.cap(b) if mode == "max" else "영지민 %d명의 %s. 사람이 늘면 목표도 같이 늘어남" % [_t.book.people.size(), pick.text]
 		pick.pressed.connect(func() -> void:
@@ -4085,7 +4142,7 @@ func _dish_section(b: Dictionary) -> void:
 		var check := CheckBox.new()
 		check.name = "Menu_" + id
 		check.focus_mode = Control.FOCUS_NONE
-		check.add_theme_font_size_override("font_size", 12)
+		check.add_theme_font_size_override("font_size", 13)
 		var ins: PackedStringArray = []
 		for res: String in rec.input:
 			ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(rec.input[res])])
@@ -4166,6 +4223,8 @@ func _castle_view() -> void:
 
 ## 낮 사건 자리를 눌렀나 (C-309): 발자국 끝 (한 칸 둘레) → 다음 토막 · 숨어 살던 사람 → 창
 func press_day_scene(cell: Vector2i, who: String) -> bool:
+	if _mode == Mode.SELECT and LieUi.press(self, who):
+		return true
 	if _mode != Mode.SELECT or _day_done or who != "" and who != "hider":
 		return false
 	var d: DayScenes = _t.day_scenes
@@ -4274,7 +4333,7 @@ func side_head(face_tex: Texture2D, title: String) -> Array:
 	var name_label := Label.new()
 	name_label.name = "SideName"
 	name_label.text = title
-	name_label.add_theme_font_size_override("font_size", 20)
+	GameTheme.title(name_label, 20)
 	name_row.add_child(name_label)
 	info.add_child(name_row)
 	head.add_child(info)
@@ -4291,7 +4350,7 @@ func side_bars(stats: Array) -> void:
 		var key := Label.new()
 		key.text = String(stat[0])
 		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 12)
+		key.add_theme_font_size_override("font_size", 13)
 		key.add_theme_color_override("font_color", CozyTheme.INK2)
 		bars.add_child(key)
 		var bar: Control = _mini_bar(int(stat[1]), bool(stat[2]), 170.0)
@@ -4301,7 +4360,7 @@ func side_bars(stats: Array) -> void:
 		var num := Label.new()
 		num.name = String(stat[4])
 		num.text = String(stat[5])
-		num.add_theme_font_size_override("font_size", 12)
+		num.add_theme_font_size_override("font_size", 13)
 		bars.add_child(num)
 	_side.add_child(bars)
 
@@ -4363,7 +4422,7 @@ func _resident_view(id: int) -> void:
 			tips.append("밀린 품삯 %d" % owed)
 		mark.tooltip_text = "\n".join(tips)
 		mark.mouse_filter = Control.MOUSE_FILTER_STOP
-		mark.add_theme_font_size_override("font_size", 11)
+		mark.add_theme_font_size_override("font_size", 13)
 		mark.add_theme_color_override("font_color", CozyTheme.WARN)
 		name_row.add_child(mark)
 	var hunger: int = _t.hunger_stage(p)
@@ -4386,19 +4445,19 @@ func _resident_view(id: int) -> void:
 	sub.text = "%s · %s · %s" % [_t.book.years_text(p), table.races.get(p.race, p.race), table.origins.get(p.origin, p.origin)]
 	if bool(p.get("wanted", false)):  # 정화령 피난민 (C-137): 수색 명단
 		sub.text += " · 🔍 수색 명단%s" % (" (%s)" % String(p.refugee_role) if p.has("refugee_role") else "")
-	sub.add_theme_font_size_override("font_size", 12)
+	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	info.add_child(sub)
 	if String(p.get("quote", "")) != "":  # 정해진 사람의 한마디 (C-063 첫 건축공)
 		var quote := Label.new()
 		quote.name = "QuoteLine"
 		quote.text = "「%s」" % p.quote
-		quote.add_theme_font_size_override("font_size", 12)
+		quote.add_theme_font_size_override("font_size", 13)
 		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		info.add_child(quote)
 	var now := Label.new()
 	now.text = "지금: %s · 효율 %d%%" % [book.activity(p), roundi(book.efficiency(p) * 100)]
-	now.add_theme_font_size_override("font_size", 12)
+	now.add_theme_font_size_override("font_size", 13)
 	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	info.add_child(now)
 	var bond_line: Button = bond_button(p, "BondLine")  # ♥ 그레타와 서로 좋아함 (C-256)
@@ -4640,7 +4699,7 @@ func bond_button(p: Dictionary, node_name: String) -> Button:
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.text = text
 	b.tooltip_text = "누르면 %s의 상태창" % _t.book.by_id(other).name
-	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_font_size_override("font_size", 13)
 	for key: String in ["font_color", "font_hover_color", "font_pressed_color"]:
 		b.add_theme_color_override(key, CozyTheme.ROSE)
 	b.pressed.connect(func() -> void: _select_person("p:%d" % other))
@@ -4868,7 +4927,7 @@ func _show_audience() -> void:
 		child.queue_free()
 	var head := Label.new()
 	head.text = "알현 시간 · 청원 %d건" % list.size()
-	head.add_theme_font_size_override("font_size", 22)
+	GameTheme.title(head, 22)
 	_report_box.add_child(head)
 	var entry: Dictionary = list[0]
 	var data: Dictionary = _t.castle.petition_data(entry.petition)
@@ -5040,7 +5099,7 @@ func _build_ui() -> void:
 	badge_style.content_margin_right = 7
 	badge.add_theme_stylebox_override("panel", badge_style)
 	_todo_badge = Label.new()
-	_todo_badge.add_theme_font_size_override("font_size", 12)
+	_todo_badge.add_theme_font_size_override("font_size", 13)
 	_todo_badge.add_theme_color_override("font_color", CozyTheme.ROSE)
 	badge.add_child(_todo_badge)
 	todo_head.add_child(badge)
@@ -5054,7 +5113,7 @@ func _build_ui() -> void:
 	_journal_button.flat = true
 	_journal_button.focus_mode = Control.FOCUS_NONE
 	_journal_button.tooltip_text = "일지 (J) — 메인 · 서브 퀘스트"
-	_journal_button.add_theme_font_size_override("font_size", 12)
+	_journal_button.add_theme_font_size_override("font_size", 13)
 	CozyTheme.ink_button(_journal_button)
 	_journal_button.pressed.connect(open_journal)
 	todo_head.add_child(_journal_button)
@@ -5116,7 +5175,7 @@ func _build_ui() -> void:
 	_prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.add_child(_prompt_panel)  # 줄 배치 밖: 도구 바 바로 위에 떠 있음 (생겼다 사라져도 배치가 안 흔들리게)
 	_prompt = Label.new()
-	_prompt.add_theme_font_size_override("font_size", 12)
+	_prompt.add_theme_font_size_override("font_size", 13)
 	_prompt.add_theme_color_override("font_color", CozyTheme.INK)
 	_prompt_panel.add_child(_prompt)
 	_unlock_bubble = overlay_panel()  # 열림 사슬 세바스 한 줄 (C-148): 쌓기 줄에 올라감
@@ -5126,7 +5185,7 @@ func _build_ui() -> void:
 	_unlock_bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ui_root.add_child(_unlock_bubble)
 	var bubble_text := Label.new()
-	bubble_text.add_theme_font_size_override("font_size", 12)
+	bubble_text.add_theme_font_size_override("font_size", 13)
 	bubble_text.add_theme_color_override("font_color", CozyTheme.INK)
 	_unlock_bubble.add_child(bubble_text)
 	dock_extras.append(_unlock_bubble)
@@ -5138,6 +5197,12 @@ func _build_ui() -> void:
 	_hud.crest.visible = false
 	_tabs.build_urgent(_ui_root)
 	_tabs.build_dock(_ui_root)  # 아래 가운데: 둥근 아이콘 줄 + 건설 카드 창 (2026-12-08)
+	_shade = ColorRect.new()  # 가운데 창이 열리면 뒤의 지도 · 할 일 상자를 어둡게 (누르는 것은 안 막음)
+	_shade.name = "WindowShade"
+	_shade.color = Color(0.05, 0.02, 0.1, 0.0)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_ui_root.add_child(_shade)
 	_lord_menu = LordMenu.new(self)  # 왼쪽 위 「영주」 탭 (C-092 · C-218)
 	_ui_root.add_child(_lord_menu)
 	_tabs.refresh()
@@ -5423,7 +5488,7 @@ func _show_overflow() -> void:
 	hint.text = "상한을 넘은 만큼 버려야 들어옵니다 (창고에 있던 것이든 들어오려는 것이든). 창고를 더 지으면 상한이 늘어요."
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(440, 0)
-	hint.add_theme_font_size_override("font_size", 12)
+	hint.add_theme_font_size_override("font_size", 13)
 	box.add_child(hint)
 	for row: Dictionary in lg.overflow_rows():
 		var res: String = String(row.res)
@@ -5496,7 +5561,7 @@ func _show_battle_picker() -> void:
 	var box: VBoxContainer = _open_modal("⚔ %s" % e.text)
 	var info := Label.new()
 	info.text = "적: %s (Lv %d) · 영주 HP %d%% (이어짐) · 기한 %s" % [", ".join(foes), int(e.level), roundi(_run.lord_hp_ratio() * 100), _t._clock(int(e.deadline))]
-	info.add_theme_font_size_override("font_size", 12)
+	info.add_theme_font_size_override("font_size", 13)
 	info.add_theme_color_override("font_color", CozyTheme.INK2)
 	box.add_child(info)
 	var hint := Label.new()
@@ -6838,6 +6903,8 @@ class PeopleLayer extends Control:
 		var book: ResidentBook = t.book
 		var lg: Logistics = t.logistics
 		var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
+		var lie_now: Dictionary = LieUi.now() if not scene._day_done else {}
+		var lie_key: String = LieUi.key_of(lie_now) if not lie_now.is_empty() else ""
 		_prune_fades()
 		_draw_ground_marks(t, grid, cs)
 		_draw_clear_marks(t, grid, cs)
@@ -7003,7 +7070,9 @@ class PeopleLayer extends Control:
 				_hunger_mark(pos, cs, t.hunger_stage(p), false, p.id)
 			elif head != "":
 				_head_mark(pos, cs, head)
-			if t.day_scenes.in_bet(int(p.id)):  # 일 내기 (C-309)
+			if "p:%d" % int(p.id) == lie_key:
+				LieUi.draw_mark(self, pos, cs, _time)
+			elif t.day_scenes.in_bet(int(p.id)):  # 일 내기 (C-309)
 				DaySceneUi.draw_bet_tag(self, t.day_scenes, int(p.id), pos, cs)
 			elif head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만
 				pass
@@ -7030,6 +7099,14 @@ class PeopleLayer extends Control:
 				draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 2.15), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			_spots[key] = pos - Vector2(0, cs * 1.0)  # C-178: 16×32 몸 가운데
 			_mark_body(key, pos, cs)
+		if lie_key == LieUi.VISIT_KEY and not is_instance_valid(scene._map_scene):  # 문 앞의 가족 (LieThread)
+			for v: Dictionary in LieUi.visitors(t):
+				var v_foot: Vector2 = grid.cell_to_screen(v.cell)
+				_person(v.tex, v_foot, cs, Color.WHITE, v.cell)
+				_mark_body(LieUi.VISIT_KEY, v_foot, cs)
+				_spots[LieUi.VISIT_KEY] = v_foot - Vector2(0, cs)
+				if v.tex == PixelArt.character("hanna"):
+					LieUi.draw_mark(self, v_foot, cs, _time)
 		if t.day_scenes.hider_cell().x >= 0 and not scene._day_done:  # 숨어 살던 사람 (C-309)
 			var hid: Vector2 = Vector2(t.day_scenes.hider_cell()) + Vector2(0.5, 0.5)
 			var hid_foot: Vector2 = grid.cell_to_screen(hid)

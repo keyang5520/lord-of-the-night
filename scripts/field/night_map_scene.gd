@@ -203,7 +203,7 @@ const TOUR_SHIFT: Vector2 = Vector2(0, -90)
 
 func _ready() -> void:
 	_run = GameState.run
-	if _run == null or not _run.is_field():
+	if _run == null:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	var fresh: bool = GameState.night_map == null
@@ -1483,17 +1483,17 @@ func _draw_map(c: Control) -> void:
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(map_rect, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
 	if _full_map and not _familiar.is_empty():  # 범례 (C-163): 왼쪽 아래 [-] [+] 줄 (C-309) 위
-		c.draw_string(NightMapArt.font(10), map_rect.position + Vector2(16, map_rect.size.y - 96), FAMILIAR_LEGEND, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.95, 0.75, 0.75))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, map_rect.size.y - 96), FAMILIAR_LEGEND, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.95, 0.75, 0.75))
 	var realm: String = rule_realm()
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
-		c.draw_string(NightMapArt.font(10), map_rect.position + Vector2(16, 100), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, 520, 10, Color((info.color as Color).lightened(0.4), 0.9))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 100), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color((info.color as Color).lightened(0.4), 0.9))
 	var sus_line: String = sus_realm_line(realm)
 	if sus_line != "":  # 의심 효과 한 줄 (C-161): 규칙 줄 아래
-		c.draw_string(NightMapArt.font(10), map_rect.position + Vector2(16, 114), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 520, 10, Color(1.0, 0.6, 0.5, 0.8))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 120), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color(1.0, 0.6, 0.5, 0.8))
 	if _night.alarm > 0 or realm == "north":  # 북 경보 종 (C-097)
 		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
-		c.draw_string(NightMapArt.font(12), map_rect.position + Vector2(16, 130 if sus_line != "" else 116), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 12, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 140 if sus_line != "" else 120), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 15, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = []
 	if _fly_to == "" and not _night.returned and not _view_only:
@@ -1583,7 +1583,7 @@ func _draw_preview(c: Control) -> void:
 		c.draw_string(font, _site_pos(at) + Vector2(-6, -10), "⚠", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AUTO_LATE_COLOR)
 	if _zoom_step <= ZOOM_AROUND:
 		for at: String in pick.passes:
-			c.draw_string(NightMapArt.font(10), _site_pos(at) + Vector2(6, -6), "지나감", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.7))
+			c.draw_string(NightMapArt.font(15), _site_pos(at) + Vector2(6, -6), "지나감", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
 
 
 ## 위에 그릴 자리 (C-147): 역할 아이콘 (거점 · 강한 몹 · 핵심부) · 아직 안 끝낸 핀 · 갈 수 있는 이웃 · 지금 자리
@@ -1632,9 +1632,9 @@ func _draw_hover_box(c: Control) -> void:
 		return
 	var width: float = 0.0
 	for i in lines.size():
-		var fs: int = 12 if i == 0 else 10
+		var fs: int = 15
 		width = maxf(width, NightMapArt.font(fs).get_string_size(lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
-	var box := Vector2(ceilf(width) + 20.0, lines.size() * 16.0 + 12.0)
+	var box := Vector2(ceilf(width) + 20.0, lines.size() * 20.0 + 12.0)
 	var r: float = maxf(_radius(), 5.0)
 	var pos: Vector2 = _site_pos(_hover) + Vector2(r + 14.0, -box.y / 2.0)
 	if pos.x + box.x > map_rect.end.x - 8.0 or (_site_pos(_hover).x < _site_pos(_night.site).x - 4.0 and _site_pos(_hover).x - r - 14.0 - box.x > 8.0):  # 오른쪽에 자리가 없거나 지금 자리를 가리면 왼쪽
@@ -1643,7 +1643,7 @@ func _draw_hover_box(c: Control) -> void:
 	pos = pos.round()
 	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH, 0.95), MoonTheme.SILVER, 2, 0), Rect2(pos, box))
 	for i in lines.size():
-		c.draw_string(NightMapArt.font(12 if i == 0 else 10), pos + Vector2(10, 18 + i * 16), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 12 if i == 0 else 10, MoonTheme.SILVER_HI if i == 0 else MoonTheme.INK2)
+		c.draw_string(NightMapArt.font(15), pos + Vector2(10, 21 + i * 20), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MoonTheme.SILVER_HI if i == 0 else MoonTheme.INK2)
 
 
 ## 마우스 상자에 적을 줄들
@@ -1704,7 +1704,7 @@ func _draw_faces(c: Control) -> void:
 			c.draw_arc(mid_screen, radius, 0, TAU, 128, BAND_RING_COLOR, 1.5)
 		if _full_map:  # 띠 이름 (오른쪽 위 비스듬히)
 			var at: Vector2 = mid_screen + Vector2(cos(-PI / 4.0), sin(-PI / 4.0)) * radius
-			c.draw_string(NightMapArt.font(10), at + Vector2(4, -2), "%d띠" % (band + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.95, 0.8, 0.6))
+			c.draw_string(NightMapArt.font(15), at + Vector2(4, -2), "%d띠" % (band + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.95, 0.8, 0.6))
 	_draw_contacts(c)
 	if _rings.is_empty():
 		return
@@ -1721,7 +1721,7 @@ func _draw_faces(c: Control) -> void:
 		if _full_map:
 			_draw_realm_box(c, realm, String(info.short) + (" ☀" if label.ends_with("☀") else ""))
 		else:
-			c.draw_string(NightMapArt.font(12), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 12, Color((info.color as Color).lightened(0.3), 0.7))
+			c.draw_string(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, Color((info.color as Color).lightened(0.3), 0.7))
 
 
 ## 전체 지도 옆의 영지 상자: 「은갈기 부족령 · 가 본 곳 14 / 151」 (C-214)
@@ -1735,10 +1735,10 @@ func _draw_realm_box(c: Control, realm: String, label: String) -> void:
 		if _night.site_seen(String(s.id)):
 			seen += 1
 	var color: Color = (NightMapData.REALMS[realm].color as Color).lightened(0.3)
-	var box := Rect2((Vector2(REALM_BOXES[realm]) + map_rect.get_center() - BASE_SIZE / 2.0).round() - Vector2(66, 18), Vector2(132, 36))
+	var box := Rect2((Vector2(REALM_BOXES[realm]) + map_rect.get_center() - BASE_SIZE / 2.0).round() - Vector2(78, 21), Vector2(156, 42))
 	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.9), Color(color, 0.8), 1, 0), box)
-	c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 15), label, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 12, color)
-	c.draw_string(NightMapArt.font(10), box.position + Vector2(0, 29), "가 본 곳 %d / %d" % [seen, total], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10, MoonTheme.INK2)
+	c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 17), label, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, color)
+	c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 35), "가 본 곳 %d / %d" % [seen, total], HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, MoonTheme.INK2)
 
 
 ## 영지끼리 닿는 곳 (C-175): 닿는 길 (cross_link) 가운데 빨간 고리 · 포탈 길 (cross_portal)의 포탈 거점 금색 육각. 한쪽 끝이 보이면
@@ -1897,14 +1897,14 @@ func _draw_name_tags(c: Control) -> void:
 				text = String(s.get("name", "")) if _shown(id) and String(s.get("village", "")) != "" and not _full_map else ""
 		if text == "":
 			continue
-		var width: float = ceilf(NightMapArt.font(12).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 12.0
+		var width: float = ceilf(NightMapArt.font(15).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 12.0
 		var strong: bool = String(s.role) != "base" and _night.strong_state(id) != "slain"
 		var crowned: bool = strong and _night.strong_state(id) == "open" and _zoom_step < ZOOM_AROUND
-		var box: Rect2 = _tag_box(id, Vector2(width, 18), crowned)
+		var box: Rect2 = _tag_box(id, Vector2(width, 22), crowned)
 		if not map_rect.intersects(box):
 			continue
 		c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.88), MoonTheme.BLOOD if strong else MoonTheme.INK3, 1, 0), box)
-		c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 13), text, HORIZONTAL_ALIGNMENT_CENTER, width, 12, MoonTheme.INK if strong else MoonTheme.INK2)
+		c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 15, MoonTheme.INK if strong else MoonTheme.INK2)
 
 
 ## 이름표 자리 (C-309): 아래 → 위 (왕관이 있으면 왕관 위) → 오른쪽 → 왼쪽 가운데 다른 자리의 메달 칸을 안 덮고 화면 안에 드는 첫 자리. 다 겹치면 아래
@@ -2014,12 +2014,12 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			if close:
 				c.draw_circle(pos, 1.5, NightMapArt.INK)
 		if s.has("depth") and close:  # 지하 층 수
-			c.draw_string(NightMapArt.font(10), pos + Vector2(-r - 18, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.75, 0.95, 0.8, 0.9))
+			c.draw_string(NightMapArt.font(15), pos + Vector2(-r - 18, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.75, 0.95, 0.8, 0.9))
 	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at
 	if role != "castle" and (near.has(id) or id == _hover or id == _selected):
 		c.draw_arc(pos, r + ZOOM_RING[_zoom_step], 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
-		c.draw_string(NightMapArt.font(10), pos + Vector2(-10, -r - 8), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.85, 0.5))
+		c.draw_string(NightMapArt.font(15), pos + Vector2(-14, -r - 8), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.85, 0.5))
 	# 이름 · 🌅 · 해골 · 이동 시간 · 피 양은 마우스 상자 · 핀 창으로 (C-116)
 	if pin.is_empty():
 		if not _night.site_marked(id) and role != "castle" and spent:  # 끝낸 핀 · 끝난 칸: 회색 ✓ (끝난 칸은 1막 내내, C-306)
@@ -2036,8 +2036,11 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			c.draw_circle(pos, maxf(r - 2.0, 2.0), Color(GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY), 1.0 if bright else 0.55))
 	if not close:
 		return
+	if _night.errand_note(id) != "":  # 세바스가 낮에 손을 써 둔 자리: 작은 종
+		var bell: Texture2D = load(TodoCard.BELL)
+		c.draw_texture_rect(bell, Rect2(pos + Vector2(r - 6.0, -r - 14.0), Vector2(24, 24)), false)
 	if pin.has("oath_rescue") and not _tour_on:  # 구할 사람의 얼굴 (C-259). 세바스가 가리키는 동안엔 이름표가 그 자리에
-		var face: Texture2D = DarkHud.tex("ally/" + String(pin.oath_rescue))
+		var face: Texture2D = DarkHud.tex("ally/face_" + String(pin.oath_rescue))
 		if face != null:
 			var side: float = SITE_RADIUS * 2.0
 			var frame: Rect2 = _free_box(id, [pos + Vector2(-side / 2.0, -SITE_RADIUS - side - 6.0), pos + Vector2(-side / 2.0, SITE_RADIUS + 8.0)], Vector2(side, side))  # 위 → 아래, 옆 칸을 안 덮는 쪽 (C-309)
@@ -2086,15 +2089,15 @@ func _draw_goal(c: Control) -> void:
 	c.draw_arc(pos, r, 0, TAU, 32, NightMapArt.RING, 2.0)
 	c.draw_arc(pos, r + wave * (8.0 if _full_map else 16.0), 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave), 2.0)
 	var text: String = "오늘의 목표"
-	var width: float = ceilf(NightMapArt.font(12).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 12.0
+	var width: float = ceilf(NightMapArt.font(15).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 12.0
 	var below: bool = _night.pin_at(_goal_at).has("oath_rescue") or _night.strong_state(_goal_at) == "open"  # 위에 얼굴 · 왕관이 있으면 아래로
-	var box := Rect2((pos + Vector2(-width / 2.0, r + 6.0 if below else -r - 24.0)).round(), Vector2(width, 18))
+	var box := Rect2((pos + Vector2(-width / 2.0, r + 6.0 if below else -r - 24.0)).round(), Vector2(width, 22))
 	if below and _night.site_marked(_goal_at):  # 이름표 아래로
 		box.position.y = roundf(pos.y + 40.0)
 	if not map_rect.encloses(box):
 		return
 	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.92), NightMapArt.RING, 1, 0), box)
-	c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 13), text, HORIZONTAL_ALIGNMENT_CENTER, width, 12, NightMapArt.RING)
+	c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 16), text, HORIZONTAL_ALIGNMENT_CENTER, width, 15, NightMapArt.RING)
 
 
 func _draw_lord(c: Control) -> void:
@@ -2169,14 +2172,14 @@ func _build_ui() -> void:
 	card_box.add_child(name_row)
 	var lord_name := Label.new()
 	lord_name.text = "미라벨"
-	NightMapArt.set_font(lord_name, 12)
+	NightMapArt.set_font(lord_name, 15)
 	name_row.add_child(lord_name)
 	_blood_label = _count_label(name_row, "drop", MoonTheme.BLOOD_HI)
 	_bag_label = _count_label(name_row, "bag", Color("f0dca8"))
 	_info = Label.new()
 	_info.name = "NightInfo"
 	_info.mouse_filter = Control.MOUSE_FILTER_STOP
-	NightMapArt.set_font(_info, 10)
+	NightMapArt.set_font(_info, 15)
 	_info.add_theme_color_override("font_color", MoonTheme.INK2)
 	card_box.add_child(_info)
 	# 위 가운데 시계 판: 시계 · 해 뜨기까지 · 성까지 + 시간 칸
@@ -2203,10 +2206,10 @@ func _build_ui() -> void:
 	pill_row.add_child(pill_lines)
 	_until_dawn = Label.new()
 	_until_dawn.name = "UntilDawn"
-	NightMapArt.set_font(_until_dawn, 12)
+	NightMapArt.set_font(_until_dawn, 15)
 	pill_lines.add_child(_until_dawn)
 	_home = Label.new()
-	NightMapArt.set_font(_home, 10)
+	NightMapArt.set_font(_home, 15)
 	pill_lines.add_child(_home)
 	_hour_bar = NightMapArt.HourBar.new()
 	pill_box.add_child(_hour_bar)
@@ -2280,7 +2283,7 @@ func _build_ui() -> void:
 	_blood_return_button.tooltip_text = "피의 귀환: 어디서든 바로 성으로. 남은 밤은 버리고, 이 밤 얻은 것은 가져감"
 	_home_button = _button(_bar, "Home", _go_home)
 	_home_button.custom_minimum_size = Vector2(72, 72)
-	NightMapArt.set_font(_home_button, 10)
+	NightMapArt.set_font(_home_button, 15)
 	_home_button.icon = NightMapArt.glyph("home")
 	_home_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_home_button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
@@ -2330,7 +2333,7 @@ func _build_ui() -> void:
 	legend.text = _legend()
 	legend.custom_minimum_size = Vector2(524, 0)
 	legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	NightMapArt.set_font(legend, 10)
+	NightMapArt.set_font(legend, 15)
 	legend.add_theme_color_override("font_color", MoonTheme.INK2)
 	log_box.add_child(_legend_icons())
 	log_box.add_child(legend)
@@ -2386,7 +2389,7 @@ func _build_ui() -> void:
 	_zoom_name = Label.new()
 	_zoom_name.name = "ZoomName"
 	_zoom_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	NightMapArt.set_font(_zoom_name, 12)
+	NightMapArt.set_font(_zoom_name, 15)
 	_zoom_name.add_theme_color_override("font_color", Color(1, 1, 1, 0.85))
 	_zoom_name.add_theme_color_override("font_outline_color", NightMapArt.INK)
 	_zoom_name.add_theme_constant_override("outline_size", 4)
@@ -2442,7 +2445,7 @@ func _zoom_button(node_name: String, text: String, tip: String, on_press: Callab
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.size = Vector2(28, 28)
-	NightMapArt.set_font(b, 12)
+	NightMapArt.set_font(b, 15)
 	MoonTheme.style_button(b)
 	b.pressed.connect(on_press)
 	add_child(b)
@@ -2480,7 +2483,7 @@ func _glyph_rect(file: String) -> TextureRect:
 func _count_label(parent: Node, file: String, color: Color) -> Label:
 	parent.add_child(_glyph_rect(file))
 	var label := Label.new()
-	NightMapArt.set_font(label, 12)
+	NightMapArt.set_font(label, 15)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
@@ -2499,7 +2502,7 @@ func _legend_icons() -> HFlowContainer:
 		row.add_child(icon)
 		var word := Label.new()
 		word.text = entry[1]
-		NightMapArt.set_font(word, 10)
+		NightMapArt.set_font(word, 15)
 		row.add_child(word)
 		flow.add_child(row)
 	return flow
@@ -2509,7 +2512,7 @@ func _legend_icons() -> HFlowContainer:
 func _small_button(parent: Node, node_name: String, on_press: Callable) -> Button:
 	var button := _button(parent, node_name, on_press)
 	button.custom_minimum_size = Vector2(0, 34)
-	NightMapArt.set_font(button, 10)
+	NightMapArt.set_font(button, 15)
 	return button
 
 
@@ -3099,4 +3102,4 @@ func _draw_fog_walls(c: Control) -> void:
 		var pos: Vector2 = _site_pos(id)
 		for i in 3:
 			c.draw_circle(pos + Vector2((i - 1) * 9.0, sin(i * 2.0) * 4.0), SITE_RADIUS * 1.6, Color(0.45, 0.46, 0.6, 0.35))
-		c.draw_string(NightMapArt.font(12), pos + Vector2(-30, 5), "안개", HORIZONTAL_ALIGNMENT_CENTER, 60, 12, Color(0.95, 0.95, 1.0, 0.9))
+		c.draw_string(NightMapArt.font(15), pos + Vector2(-30, 5), "안개", HORIZONTAL_ALIGNMENT_CENTER, 60, 15, Color(0.95, 0.95, 1.0, 0.9))

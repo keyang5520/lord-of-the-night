@@ -59,7 +59,8 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 		e.confirm = true
 		stock.append(e)
 	var star: int = 3 if day >= r.dark_star3_day and rng.randf() < 0.5 else 2  # 사람 1
-	var who: String = "sup" if rng.randf() < 0.5 or RunState.named_only() else "hunter"  # 모험가는 밤에 구해서만 (C-277). 주사위는 그대로 굴림
+	rng.randf()  # 동료 · 관리인을 가르던 주사위: 뒤의 굴림 순서가 안 바뀌게 그대로 굴림
+	var who: String = "sup"  # 동료는 밤에 구해서만 (C-277)
 	var person: Dictionary = _entry("person", who, 1, r.dark_person_gold[star - 2], 1, false)
 	person.star = star
 	person.blood = r.dark_person_blood[star - 2]
@@ -205,7 +206,7 @@ func load_dict(d: Dictionary) -> void:
 	stock.clear()
 	for e: Dictionary in d.get("stock", []):
 		var id: String = String(e.id)
-		if String(e.kind) == "person" and id == "hunter" and RunState.named_only():  # 옛 저장에 진열된 모험가 칸은 관리인으로 (C-277)
+		if String(e.kind) == "person" and id == "hunter":  # 옛 저장에 진열된 모험가 칸은 관리인으로 (C-277)
 			id = "sup"
 		var entry: Dictionary = _entry(String(e.kind), id, int(e.amount), int(e.price), int(e.count), false, int(e.get("grade", 0)))
 		entry.left = int(e.get("left", e.count))

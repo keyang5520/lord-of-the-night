@@ -191,7 +191,7 @@ func _build_ui() -> void:
 		need.add_theme_color_override("font_color", MoonTheme.INK)
 		rows.add_child(need)
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.add_theme_font_size_override("font_size", 12)
+		line.add_theme_font_size_override("font_size", 13)
 		line.add_theme_color_override("font_color", MoonTheme.INK2)
 		rows.add_child(line)
 	pill.reset_size()
@@ -211,7 +211,7 @@ func _build_ui() -> void:
 	var legend := Label.new()
 	legend.name = "LegendText"
 	legend.text = LEGEND if _mat == "" else MARK_LEGEND + "\n" + _material_line()
-	legend.add_theme_font_size_override("font_size", 12)
+	legend.add_theme_font_size_override("font_size", 13)
 	legend.add_theme_color_override("font_color", MoonTheme.INK2)
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(legend)

@@ -73,7 +73,7 @@ func build(parent: Container) -> void:
 		button.text = entry[1]
 		button.toggle_mode = true
 		button.focus_mode = Control.FOCUS_NONE
-		button.add_theme_font_size_override("font_size", 12)
+		button.add_theme_font_size_override("font_size", 13)
 		button.add_theme_constant_override("icon_max_width", 16)
 		button.tooltip_text = String(entry[1])
 		button.pressed.connect(func() -> void: toggle(id))
@@ -203,7 +203,7 @@ func build_dock(parent: Control) -> void:
 		title_row.add_child(CozyTheme.mark_rect(DOCK_LOOKS[gi][0], DOCK_LOOKS[gi][1]))
 		var title := Label.new()
 		title.text = String(entry[0])
-		title.add_theme_font_size_override("font_size", 12)
+		title.add_theme_font_size_override("font_size", 13)
 		title.add_theme_color_override("font_color", CozyTheme.INK)
 		title_row.add_child(title)
 		column.add_child(title_row)
@@ -223,7 +223,7 @@ func build_dock(parent: Control) -> void:
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 			button.custom_minimum_size = DOCK_BUTTON
-			button.add_theme_font_size_override("font_size", 12)
+			button.add_theme_font_size_override("font_size", 13)
 			button.add_theme_constant_override("icon_max_width", 48)
 			CozyTheme.style_button(button, DOCK_LOOKS[gi][2], 5.0)
 			row.add_child(button)
@@ -273,7 +273,7 @@ func build_dock(parent: Control) -> void:
 	_panel_title.add_theme_color_override("font_color", CozyTheme.INK)
 	head.add_child(_panel_title)
 	_panel_note = Label.new()
-	_panel_note.add_theme_font_size_override("font_size", 12)
+	_panel_note.add_theme_font_size_override("font_size", 13)
 	_panel_note.add_theme_color_override("font_color", CozyTheme.INK2)
 	head.add_child(_panel_note)
 	var gap := Control.new()
@@ -491,7 +491,7 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 	card.focus_mode = Control.FOCUS_NONE
 	card.disabled = disabled
 	card.clip_text = true
-	card.add_theme_font_size_override("font_size", 12)
+	card.add_theme_font_size_override("font_size", 13)
 	CozyTheme.style_button(card, _chip_tint(), 8.0)  # 밝은 카드 (C-211): 바탕 = 지금 칩의 묶음 색
 	card.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
 	if tex == null:
@@ -830,7 +830,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		var study_why: String = _t.audit.study_block(_t.day)
 		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)
 		study.name = "StudyButton"
-	if run != null and run.is_field() and run.rage_on():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
+	if run != null and run.rage_on():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
 		hud._popup_line(box, "영향력 %d — 이웃 영지 분노 바닥 %d" % [run.influence(), run.rage_floor()])
 		var inf_label: Label = box.get_child(box.get_child_count() - 1)
 		inf_label.name = "Influence"

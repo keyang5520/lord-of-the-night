@@ -5,6 +5,7 @@ extends SceneTree
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run.call_deferred()
 
 

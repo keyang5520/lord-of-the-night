@@ -477,16 +477,16 @@ func _draw() -> void:
 			var under: Vector2 = _foot(who.shown) + Vector2(0, 7.0 * d) if who != null else to_view(fx.seen_pos(unit)) + Vector2(0, (19.0 if big else 16.0) * d)
 			_say(under, unit.get_display_name(), Color("cfe2f8") if unit.is_ally() else (Color("ffdcc0") if logic.is_lit(unit.pos) else Color("c0a8b0")))
 	_draw_menace(logic, d)
-	var lure: DarkUnit = scene.lit_hover()
-	if lure != null:  # 불빛 속의 적에 올리면: 나를 볼 적 모두의 머리 위에 눈
-		for seen in logic.eyes_on(lure):
-			_sprite("eye_watch", unit_top(seen) - Vector2(0, (9.0 + sin(Time.get_ticks_msec() / 140.0)) * d), 10, 12)
 	if scene.gimmick_view != null and not scene._over:
 		scene.gimmick_view.draw_over(self)
 	_draw_guide_line(d)
 	_draw_stroke(logic, aim, d)
 	if hover != null and not scene.is_aiming() and hover != first_mark:
 		_draw_lit_warning(hover, d)
+	var lure: DarkUnit = scene.lit_hover()
+	if lure != null:  # 불빛 속의 적에 올리면: 나를 볼 적 모두의 머리 위에 눈
+		for seen in logic.eyes_on(lure):
+			_sprite("eye_watch", unit_top(seen) - Vector2(0, (9.0 + sin(Time.get_ticks_msec() / 140.0)) * d), 10, 12)
 	if not scene._over and not scene.is_ally_aim():  # 커서 자리: 붉은 눈, 불빛 속의 적이면 불꽃을 쥔 손
 		if lure != null:
 			_sprite("hand_lit", to_view(logic.eye), 14, 22)
@@ -544,6 +544,17 @@ func _draw_menace(logic: DarkBattleLogic, d: float) -> void:
 		draw_dashed_line(from, to, Color(EYE, beat), 2.0 * d, 7.0 * d)
 		draw_line(from, from.lerp(to, 1.0 - ratio), Color(1.0, 0.9, 0.7), 2.0 * d)
 		_foot_ring(seat(menace.at), 17.0 + 8.0 * ratio, EYE, 2.0, true)
+	elif menace.kind == DarkMenace.Kind.HYMN:  # 낫게 될 적마다 금빛 실
+		for unit in logic.stage_units:
+			if not unit.is_ally() and unit.on_stage() and unit != by:
+				draw_dashed_line(from, _chest(unit), Color(GOLD, beat), 1.5 * d, 6.0 * d)
+				_foot_ring(seat(unit), 16.0, Color(GOLD, 1.0 - ratio), 2.0)
+	elif menace.kind == DarkMenace.Kind.DRAIN:  # 영주 판의 핏방울에서 망령에게로 끌려가는 피
+		var row: Vector2 = fx._blood_row()
+		draw_dashed_line(row, from, Color(EYE, beat * 0.8), 2.0 * d, 7.0 * d)
+		for i in 5:
+			var u: float = fposmod(1.0 - ratio + i * 0.2 + Time.get_ticks_msec() / 1400.0, 1.0)
+			draw_circle(row.lerp(from, u), (3.0 - 1.5 * u) * d, Color("ff3b52"))
 	else:
 		_broken(to_view(seat(by)), by.torch_radius * logic.dark.kindle_mult * K * (1.0 - 0.35 * ratio), Color(GOLD, beat), 2.0)
 	var top: Vector2 = unit_top(by) - Vector2(0, 13.0 * d)
@@ -860,9 +871,9 @@ func _draw_lit_warning(unit: DarkUnit, d: float) -> void:
 	var promise: String = scene.lit_promise(unit)
 	var wide: float = maxf(DarkHud.text_width(line), DarkHud.text_width(promise, "m")) + 20.0
 	var head: Vector2 = to_view(seat(unit)) / u
-	var top: float = head.y - 24.0 * d / u - 78.0
-	if top < 62.0:  # 위쪽 표시에 겹치면 아래로
-		top = head.y + 20.0 * d / u
+	var top: float = head.y + 22.0 * d / u  # 발밑: 머리 위의 눈 · HP 바를 안 가리게
+	if top > 310.0:  # 아래 칸들에 겹치면 위로
+		top = head.y - 24.0 * d / u - 88.0
 	var left: float = clampf(head.x - wide / 2.0, 4.0, size.x / u - wide - 4.0)
 	DarkHud.box(self, left, top, wide, 40, Color("3a0c18"), DarkHud.GOLD)
 	DarkHud.text(self, Vector2(left + wide / 2.0, top + 4), promise, DarkHud.GOLD, "m", 0)

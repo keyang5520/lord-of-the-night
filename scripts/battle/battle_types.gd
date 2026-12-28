@@ -55,7 +55,6 @@ enum Tier { NORMAL, ELITE, BOSS }
 ##   앞줄  0  1  2
 ##   뒷줄   3  4
 const FRONT_SLOTS: int = 3
-const SLOT_COUNT: int = 5
 
 ## CSV에 쓰는 id → 값 (부품 param, 패시브 조건 값)
 const STATUS_IDS: Dictionary = {
@@ -79,15 +78,6 @@ const STANCE_NAMES: Dictionary = {
 	Stance.PROTECT: "보호",
 	Stance.INTERRUPT: "끊기",
 }
-## 전체 명령 (C-156): 그 전투 동안 동료 전원의 성향을 덮어씀. 명령 = 성향 값
-const COMMAND_NAMES: Dictionary = {
-	Stance.AGGRESSIVE: "몰아쳐라",
-	Stance.PROTECT: "지켜라",
-	Stance.INTERRUPT: "끊어라",
-}
-## 조건만 맞으면 계속 효과를 내는 패시브 발동 조건 (전투 시작·자기 행동·N초부터처럼 "그때 한 번"인 것은 제외)
-const CONTINUOUS_TRIGGERS: Array[Trigger] = [Trigger.ALWAYS, Trigger.PARTY_HAS, Trigger.HP_BELOW, Trigger.IN_ROW,
-	Trigger.TARGET_HAS, Trigger.ON_ATTACK]
 
 const ELEMENT_NAMES: Dictionary = {
 	Element.NONE: "없음",

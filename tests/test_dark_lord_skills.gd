@@ -12,6 +12,7 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run("데이터: 영주 스킬 15 (skills.csv) · 지닌 피 · 재사용 · 찍는 것", _test_data)
 	_run("장막: 밤안개 · 달 가리기 · 불씨 삼키기", _test_veil_branch)
 	_run("유혹: 꼭두각시 · 그림자 올가미", _test_lure_branch)
@@ -262,7 +263,6 @@ func _test_fang_branch() -> void:
 	marked_one.lured = 0.0
 	marked_one.speed = 0.001
 	logic.snatch_cd = 0.0
-	logic.snatch_wait = 0.0  # 참았다 낚아채기 배율은 빼고 봄
 	var before: int = marked_one.hp
 	logic.snatch(marked_one)
 	_check(before - marked_one.hp == 80, "표식이 붙은 적: 낚아채기 피해 ×2 (80)")
@@ -409,7 +409,7 @@ func _ids(list: Array) -> Array:
 
 func _test_run_skills() -> void:
 	var run: RunState = _new_run()
-	_check(run.dark_growth(), "새 성장 규칙 (스위치 night)")
+
 	_check(_ids(run.lord_known()) == ["dh_veil", "dh_bless"] and run.lord_equipped() == (["dh_veil", "dh_bless"] as Array[String]), "시작: 박쥐 장막 · 피의 가호를 알고 끼고 있음")
 	_check(run.grant_first_card() and _ids(run.lord_known()).has("dh_whisper") and run.lord_equipped().has("dh_whisper") and not run.grant_first_card(), "서장 전투 2를 이기면 속삭임 (한 번만)")
 	_check(run.lord_equip_slots() == 4, "장착 4칸")
@@ -483,23 +483,6 @@ func _test_migrate() -> void:
 	_check(loaded2.lord_equipped() == (["dh_veil", "dh_bless"] as Array[String]), "없는 카드뿐이면 시작 2장으로")
 	_check(RunState.new_lord_skill("blood_surge") == "dh_stroke" and RunState.new_lord_skill("blood_chain") == "dh_tether" and RunState.new_lord_skill("blood_mist") == "dh_mist" and RunState.new_lord_skill("blood_frenzy") == "dh_frenzy",
 			"나머지 대응: 혈액 역류 → 한 획 · 피의 사슬 → 그림자 올가미 · 핏빛 안개 → 밤안개 · 광란 → 붉은 밤")
-	# 옛 전투로 남은 종류 (서장 · 강한 몹 …)에는 옛 카드로
-	var old_enc: EncounterData = loaded.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
-	var old_lord: UnitData = loaded.party_member(old_enc, old_enc.party.find(load("res://data/units/lord.tres")))
-	var old_ids: Array = _ids(old_lord.skills)
-	_check(old_ids == ["drain_slash", "blood_armor", "charm_eye", "blood_stab"], "옛 전투 (dark_kind 없음)에 나갈 때: 장착한 새 스킬에 맞는 옛 카드 (%s)" % ", ".join(PackedStringArray(old_ids)))
-	var old_logic := BattleLogic.from_encounter(old_enc, loaded)
-	_check(old_logic.get_cards().size() == 4 and old_logic.get_cards()[0].cost_type != BattleTypes.Cost.CARRIED_BLOOD, "옛 전투가 그 카드로 돎 (지닌 피 스킬이 안 섞임)")
-	loaded.lord_loadout = ["dh_eclipse_없음"] as Array[String]
-	loaded.cards["lord"] = ["dh_eclipse", "dh_oath"]
-	loaded.lord_loadout = ["dh_eclipse", "dh_oath"] as Array[String]
-	var bare: UnitData = loaded.party_member(old_enc, old_enc.party.find(load("res://data/units/lord.tres")))
-	_check(_ids(bare.skills) == ["drain_slash", "blood_armor"], "맞는 옛 카드가 없는 스킬만 끼었으면 옛 시작 2장")
-	# 스위치를 끄면 옛 규칙 그대로
-	DarkBattleLogic.kinds_override = PackedStringArray()
-	var old_run: RunState = _new_run()
-	_check(not old_run.dark_growth() and _ids(old_run.lord_known()) == ["drain_slash", "blood_armor"] and old_run.level_cap() == 8, "스위치를 끈 런 (옛 테스트): 옛 카드 · 상한 8 그대로")
-	DarkBattleLogic.kinds_override = null
 
 
 func _test_levels() -> void:
@@ -524,7 +507,7 @@ func _test_levels() -> void:
 	run.levels[bram] = 7
 	var pick: Dictionary = run.next_skill_pick()
 	_check(pick.is_empty() and int(run.skill_done[bram]) == 7 and run.cards_of(bram).is_empty() and run.skill_notes.is_empty(), "동료 3 · 5 · 7레벨 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1 없음 (고를 것 · 알림 없음)")
-	_check(run.unique_stage(7) == 0 and run.card_slots(bram) == run.plan.companion_learned_slots, "고유 스킬 강화 단계 0 · 스킬 칸 그대로")
+	_check(run.card_slots(bram) == run.plan.companion_learned_slots, "스킬 칸 그대로")
 	run.levels[bram] = 8
 	var perk: Dictionary = run.next_skill_pick()
 	_check(String(perk.get("unit_id", "")) == bram and (perk.ids as Array).size() == 2 and String(perk.ids[0]).begins_with("perk:"), "8레벨 특기 2장 중 1장은 그대로")

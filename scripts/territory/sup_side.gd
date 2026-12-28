@@ -21,8 +21,8 @@ static func build(scene: Node, id: String) -> void:
 	stars.add_theme_font_size_override("font_size", 14)
 	stars.add_theme_color_override("font_color", ResidentManager.GOLD)
 	(parts[2] as HBoxContainer).add_child(stars)
-	HunterSide._line(box, String(info.role), 12, CozyTheme.INK2, "SupRole")
-	HunterSide._line(box, "지금: " + doing(t, id), 12, CozyTheme.INK, "SupNow")
+	HunterSide._line(box, String(info.role), 13, CozyTheme.INK2, "SupRole")
+	HunterSide._line(box, "지금: " + doing(t, id), 13, CozyTheme.INK, "SupNow")
 	side.add_child(parts[0])
 	var tired: int = int(t.companions[id].get("fatigue", 0))
 	scene.side_bars([["피로", tired, false, "피로도 %d / 100 (높을수록 나쁨)" % tired, "SupBar_fatigue", str(tired)]])
@@ -33,9 +33,9 @@ static func build(scene: Node, id: String) -> void:
 	# 배고픔 (큰 창 관리인 상세와 같은 조건 · 같은 글)
 	var hunger: int = t.companion_hunger_stage(id)
 	if bool(t.companions[id].get("kin", false)):
-		HunterSide._line(side, t.kin_thirst_tip(id), 12, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2, "SupHunger")
+		HunterSide._line(side, t.kin_thirst_tip(id), 13, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2, "SupHunger")
 	elif hunger > 0:
-		HunterSide._line(side, "%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 12, CozyTheme.WARN, "SupHunger")
+		HunterSide._line(side, "%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN, "SupHunger")
 	var actions := HFlowContainer.new()
 	actions.add_theme_constant_override("h_separation", 6)
 	var see := Button.new()
@@ -70,7 +70,7 @@ static func _traits(list: Array) -> HFlowContainer:
 	row.add_theme_constant_override("h_separation", 4)
 	var head := Label.new()
 	head.text = "특성:" if not list.is_empty() else "특성: 없음"
-	head.add_theme_font_size_override("font_size", 12)
+	head.add_theme_font_size_override("font_size", 13)
 	head.add_theme_color_override("font_color", CozyTheme.INK2)
 	row.add_child(head)
 	for item: Dictionary in list:

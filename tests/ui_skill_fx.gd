@@ -194,22 +194,21 @@ func _one(id: String, out: String) -> void:
 	_check(left == 0, "%s: 끝나면 남은 그림 없음 (%d)" % [id, left])
 
 
-## 낚아채기의 손맛 (C-227): 멈춤 · 흔들림 · 휘청임 · 참은 만큼 큰 손톱 · 소리. 피해는 규칙 그대로
+## 낚아채기의 손맛 (C-227): 멈춤 · 흔들림 · 휘청임 · 손톱 · 소리. 피해는 규칙 그대로
 func _impact(_scene: Node, logic: DarkBattleLogic, view: Node, foe: DarkUnit) -> void:
 	var fx: RefCounted = view.fx
-	for case: Array in [[0.0, "claw"], [0.4, "claw_2"], [0.7, "claw_3"], [1.0, "claw_4"]]:
+	for turn in 4:
 		logic.snatch_cd = 0.0
-		logic.snatch_wait = logic.dark.snatch_wait_seconds * float(case[0])
-		var want: int = maxi(roundi(logic.snatch_damage(foe) * logic.snatch_wait_mult()), 1)
+		var want: int = logic.snatch_damage(foe)
 		var hp: int = foe.hp
 		logic.snatch(foe)
 		_check(hp - foe.hp == want, "피해는 그대로 (%d)" % want)
-		_check(fx._shots.any(func(o: Dictionary) -> bool: return o.id == case[1]), "참은 정도 %d%% → %s" % [roundi(case[0] * 100), case[1]])
+		_check(fx._shots.any(func(o: Dictionary) -> bool: return o.id == "claw_2"), "손톱자국")
 		_check(fx.pace(0.016, 0.016) == ([0.0, 0.0] as Array[float]), "맞는 순간 멈춤")
 		var still: float = 0.016
 		while fx.pace(0.016, 0.016)[0] <= 0.0:
 			still += 0.016
-		_check(still <= 0.066, "0.05초쯤 뒤에 다시 흐름 (%.3f)" % still)
+		_check(still <= 0.082, "0.06초쯤 뒤에 다시 흐름 (%.3f)" % still)
 		_check(fx.shake_offset().length() <= 4.0 * view.dot(), "흔들림은 약하게 (%.1f px)" % fx.shake_offset().length())
 		view.advance(0.03)
 		_check(fx.seen_pos(foe).distance_to(foe.pos) > 3.0, "적이 밀려 보임 (%.1f)" % fx.seen_pos(foe).distance_to(foe.pos))
@@ -219,5 +218,4 @@ func _impact(_scene: Node, logic: DarkBattleLogic, view: Node, foe: DarkUnit) ->
 	if fx.sfx.enabled:  # 창 모드: 소리 파일이 실제로 실리고 재생됨
 		_check(fx.sfx._streams.size() == 5 and fx.sfx._players.any(func(p: AudioStreamPlayer) -> bool: return p.playing), "소리 파일 재생 중")
 	logic.snatch_cd = 0.0
-	logic.snatch_wait = logic.dark.snatch_wait_seconds
 	fx.clear()

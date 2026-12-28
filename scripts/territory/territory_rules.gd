@@ -841,6 +841,9 @@ extends Resource
 @export var lie_spared_cut: int = 4
 @export var lie_hint_suspicion: int = 3
 @export var lie_known_mood: int = 8
+## 불빛 속 낚아채기가 한 밤에 이만큼이면 멀리서 본 사람이 생김 · 그 이야기는 며칠에 한 번
+@export var lie_lit_from: int = 3
+@export var lie_lit_gap: int = 3
 ## 7일 식탁에서 말을 바꿈
 @export var lie_table_suspicion: int = 8
 

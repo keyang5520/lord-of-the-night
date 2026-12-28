@@ -20,6 +20,16 @@ var _choices: HBoxContainer
 const SEEN_FLAG: String = "act1_ending_seen"
 var _again: Button
 var _lamp: GateLampArt
+## 뒤에 깔린 도트 배경 (StoryArt) · 흐른 초 · 어둠에서 밝아지기
+var _art: Control
+var _panel: PanelContainer
+var _place: String = ""
+var _people: Array = []
+## 붉은 등을 마을 문에 건 뒤인가 (그다음부터 문이 나오면 늘 켜져 있음)
+var _hung: bool = false
+var _clock: float = 0.0
+var _dark: float = 1.0
+const FADE_SECONDS: float = 0.6
 ## 진 판의 되돌아가기 버튼들 (마지막 장에서만 보임)
 var _dawns: VBoxContainer
 
@@ -61,6 +71,9 @@ func _baron_choice() -> String:
 func _show_done() -> void:
 	var run: RunState = GameState.run
 	_title.text = "1막 완료"
+	_place = "gate_home"
+	_hung = true
+	_people = ["sebas/smile", "mirabel/smug"]
 	_text.text = EndingText.done_text(run.territory.audit.place_name() if run.territory != null else "", run.current_day(),
 		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice())
 	_again.visible = true
@@ -78,28 +91,37 @@ func _watch_again() -> void:
 
 
 func _build_ui(over: String) -> void:
-	var back := ColorRect.new()
-	back.color = Color(0.05, 0.03, 0.07) if _won else Color(0.08, 0.02, 0.02)
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.custom_minimum_size = Vector2(720, 320)
-	box.position = Vector2(-360, -160)
-	box.add_theme_constant_override("separation", 24)
-	add_child(box)
+	_art = Control.new()
+	_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_art.draw.connect(_draw_art)
+	add_child(_art)
 	_title = Label.new()
 	_title.name = "EndingTitle"
 	_title.text = "1막 · 피의 깃발" if _won else ("들킨 영주" if over == "exposed" else "함락")
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_title.add_theme_font_size_override("font_size", 28)
-	_title.add_theme_color_override("font_color", Color("f1c40f") if _won else Color(0.9, 0.3, 0.3))
-	box.add_child(_title)
+	GameTheme.title(_title, 24)
+	_title.add_theme_color_override("font_color", GameTheme.GOLD if _won else MoonTheme.BLOOD_HI)
+	_title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.06, 0.9))
+	_title.add_theme_constant_override("outline_size", 8)
+	_title.position = Vector2(32, 24)
+	add_child(_title)
+	_panel = PanelContainer.new()  # 아래 글 상자: 글 장면 (StoryScene)과 같은 자리 · 같은 모양
+	var look: StyleBoxFlat = MoonTheme.box(Color(MoonTheme.PARCH, 0.94), MoonTheme.SILVER, 0, 18.0)
+	look.border_width_top = 2
+	_panel.add_theme_stylebox_override("panel", look)
+	_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	add_child(_panel)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 12)
+	_panel.add_child(box)
 	_text = Label.new()
 	_text.name = "EndingText"
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_text.custom_minimum_size = Vector2(720, 160)
+	_text.custom_minimum_size = Vector2(960, 62)
+	_text.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_text.add_theme_font_size_override("font_size", 18)
 	box.add_child(_text)
 	_next = Button.new()
@@ -108,6 +130,7 @@ func _build_ui(over: String) -> void:
 	_next.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_next.custom_minimum_size = Vector2(200, 40)
 	_next.pressed.connect(_advance)
+	MoonTheme.style_button(_next, 8.0)
 	_again = Button.new()
 	_again.name = "EndingAgain"
 	_again.text = "엔딩 다시 보기"
@@ -116,6 +139,7 @@ func _build_ui(over: String) -> void:
 	_again.custom_minimum_size = Vector2(200, 40)
 	_again.visible = false
 	_again.pressed.connect(_watch_again)
+	MoonTheme.style_button(_again, 8.0)
 	box.add_child(_again)
 	box.add_child(_next)
 	_choices = HBoxContainer.new()
@@ -131,6 +155,7 @@ func _build_ui(over: String) -> void:
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.custom_minimum_size = Vector2(220, 40)
 		pick.pressed.connect(_choose.bind(String(c.id)))
+		MoonTheme.style_button(pick, 8.0)
 		_choices.add_child(pick)
 
 
@@ -151,6 +176,7 @@ func _build_dawns() -> void:
 		back.focus_mode = Control.FOCUS_NONE
 		back.custom_minimum_size = Vector2(280, 40)
 		back.pressed.connect(_rewind.bind(String(list[i].path)))
+		MoonTheme.style_button(back, 8.0)
 		_dawns.add_child(back)
 	if not list.is_empty():
 		_lines.append(EndingText.REWIND)
@@ -166,6 +192,12 @@ func _show() -> void:
 	var choosing: bool = line == EndingText.CHOICE
 	_text.text = EndingText.CHOICE_PROMPT if choosing else line
 	_show_lamp(EndingText.lamp_of(line))
+	var row: Array = EndingText.place_of(line)
+	_people = row.slice(1)
+	_hung = _hung or _lines.find(EndingText.LAMP_HUNG) in range(0, _index)
+	if not row.is_empty() and row[0] != _place:
+		_place = row[0]
+		_dark = 1.0
 	_choices.visible = choosing
 	_next.visible = not choosing
 	var last: bool = _index >= _lines.size() - 1
@@ -174,18 +206,36 @@ func _show() -> void:
 		_dawns.visible = last
 
 
-## 성문 등 그림 (C-260): 제목과 글 사이
+## 성문 등 그림 (C-260): 빼앗은 등은 화면 가운데 크게 (불이 꺼지고 문장이 드러남), 다시 켠 등은 마을 문 들보에
 func _show_lamp(look: String) -> void:
 	if is_instance_valid(_lamp):
 		_lamp.queue_free()
 	_lamp = null
-	_text.custom_minimum_size.y = 160.0 if look == "" else 70.0  # 그림이 있으면 글 칸을 줄여 버튼이 화면 안에 남게
 	if look == "":
 		return
-	_lamp = GateLampArt.new(look)
-	_lamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_text.get_parent().add_child(_lamp)
-	_text.get_parent().move_child(_lamp, _text.get_index())
+	_lamp = GateLampArt.new(look, look != "red", false)
+	add_child(_lamp)
+	move_child(_lamp, _art.get_index() + 1)
+	_lamp.size = _lamp.custom_minimum_size
+	_lamp.position = Vector2((size.x - _lamp.size.x) / 2.0, 82.0 if look == "red" else 6.0)
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_dark = move_toward(_dark, 0.0, delta / FADE_SECONDS)
+	_art.queue_redraw()
+
+
+func _draw_art() -> void:
+	var lit: int = GameState.run.oath_done.size() if GameState.run != null else 0
+	StoryArt.draw(_art, _art.size, _place, _clock, {"shadow": 0.9, "lit": lit, "hung": _hung and _lamp == null})
+	for i in _people.size():
+		if String(_people[i]) != "":
+			StoryArt.person(_art, _art.size, String(_people[i]).get_slice("/", 0), String(_people[i]).get_slice("/", 1) if String(_people[i]).contains("/") else "", i == 0, _panel.position.y + DialogBox.PORTRAIT_SINK, minf(300.0, _art.size.y * 0.46), true, 0.05)
+	if _place == "":
+		_art.draw_rect(Rect2(Vector2.ZERO, _art.size), Color("120a18"))
+	if _dark > 0.0:
+		_art.draw_rect(Rect2(Vector2.ZERO, _art.size), Color(0, 0, 0, _dark))
 
 
 ## 케일 남작 처리 (C-132): 고른 것을 런에 남기고 (2막에 흔적) 그 뒷글로 바꿔 보임

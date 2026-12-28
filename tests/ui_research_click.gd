@@ -7,6 +7,7 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
+	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(120.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (120초)")
@@ -175,7 +176,7 @@ func _run() -> void:
 	t.logistics.stock_of["wood"] = wood_had
 	win.rebuild()
 	await _frames(2)
-	_check(win.look_of("woodwork") == "available" and not (part[3] as TextureRect).visible and (part[1] as Label).text.begins_with("가능 · "), "가능: 걸리는 시간 (%s)" % (part[1] as Label).text)
+	_check(win.look_of("woodwork") == "available" and not (part[3] as TextureRect).visible and (part[1] as Label).text.begins_with("가능 "), "가능: 걸리는 시간 (%s)" % (part[1] as Label).text)
 	var kiln_sub: String = (win._node_parts["kiln"][1] as Label).text
 	_check(win.look_of("kiln") == "locked" and kiln_sub == "🔒 앞 연구", "잠김: 까닭 (%s)" % kiln_sub)
 	var looks: Array = ResearchWindow.LOOKS.values().map(func(v: Array) -> String: return String(v[0]))
