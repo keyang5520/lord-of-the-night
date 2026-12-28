@@ -6,8 +6,6 @@ extends SceneTree
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
-	RunState.hunt_on = true  # C-037: 포탈 → 사냥 맵까지 확인
 	_run.call_deferred()
 
 
@@ -77,10 +75,10 @@ func _run() -> void:
 	current_scene._after_action()
 	await create_timer(1.5).timeout
 	await _frames(10)
-	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.picks_left)
+	print("귀환 후 화면: ", current_scene.name, " 남은 고르기 ", game_state.run.spoils.picks_left)
 
 	# 칙령은 건너뛰고 새벽 영지로 (새벽 소식) → 주거지 짓기 → 낮 시작 → 하루 닫기 → 나가지 않고 새벽 (쉰 밤, C-068)
-	game_state.run.skip_edict()
+	game_state.run.spoils.skip_edict()
 	change_scene_to_file(game_state.TERRITORY_SCENE)
 	await _frames(10)
 	var t: TerritoryLogic = game_state.run.territory

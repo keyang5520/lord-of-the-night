@@ -51,7 +51,7 @@ func _ready() -> void:
 ## 다음 보상 (없으면 닫음)
 func next(note: String) -> void:
 	changed.emit()
-	if not _run.start_quest_spoil().is_empty():
+	if not _run.spoils.start_quest_spoil().is_empty():
 		_show_spoils(note)
 	elif not _run.quests.recruits.is_empty():
 		_show_recruits(note)
@@ -86,36 +86,36 @@ func _button(text: String, tip: String, on_press: Callable, button_name: String 
 
 
 func _show_spoils(note: String) -> void:
-	var q: Dictionary = _run.quest_spoil_now
-	_clear("%s퀘스트 보상 — %s %s\n퀘스트 전리품 1장을 고르세요. (칙령 칸 %s)" % [note + "\n" if note != "" else "", String(q.title), QuestRewards.skulls(int(q.grade)), _run.edict_count_text()])
-	for info: Dictionary in _run.make_spoils_offer():
+	var q: Dictionary = _run.spoils.quest_spoil_now
+	_clear("%s퀘스트 보상 — %s %s\n퀘스트 전리품 1장을 고르세요. (칙령 칸 %s)" % [note + "\n" if note != "" else "", String(q.title), QuestRewards.skulls(int(q.grade)), _run.spoils.edict_count_text()])
+	for info: Dictionary in _run.spoils.make_spoils_offer():
 		var label: String = "%s%s — %s" % [String(info.name), " +" if bool(info.plus) else "", String(info.text)]
 		_button(label, String(info.text), func() -> void:
 			ConfirmBox.ask("「%s」%s 가져가시겠습니까?" % [String(info.name), ConfirmBox.obj(String(info.name))], [], _take.bind(info)), "QuestSpoil_" + String(info.entry).replace(":", "_"))
 	_button("건너뛰기 (금화 +%d)" % _run.plan.edict_skip_gold, "이번엔 아무것도 받지 않는다", func() -> void:
-		_run.skip_edict()
+		_run.spoils.skip_edict()
 		next("받지 않았다. (금화 +%d)" % _run.plan.edict_skip_gold), "QuestSpoilSkip")
 
 
 func _take(info: Dictionary) -> void:
 	var entry: String = String(info.entry)
-	if not _run.spoil_needs_target(entry):
-		_run.pick_spoil(entry)
+	if not _run.spoils.spoil_needs_target(entry):
+		_run.spoils.pick_spoil(entry)
 		next("%s 얻었다." % BattleTypes.josa("「%s」" % String(info.name), "을", "를"))
 		return
 	_clear("「%s」 — %s" % [String(info.name), "「+」로 다듬을 칙령을 고르세요." if String(info.kind) == "refine" else "칙령 칸과 서랍이 가득 찼어요. 하나를 불태우세요 (피 +%d)." % _run.plan.edict_burn_blood])
 	var targets: Array[String] = []
 	if String(info.kind) == "refine":
-		targets.append_array(_run.refine_targets())
+		targets.append_array(_run.spoils.refine_targets())
 	else:
-		targets.append_array(_run.burn_targets(info))
+		targets.append_array(_run.spoils.burn_targets(info))
 	for target: String in targets:
-		var card: CardData = _run.load_edict(target.get_slice(":", 1) if target.contains(":") else target)
+		var card: CardData = Spoils.load_edict(target.get_slice(":", 1) if target.contains(":") else target)
 		_button("「%s」%s" % [card.display_name if card != null else target, " 다듬기" if String(info.kind) == "refine" else " 불태우기"], "", func() -> void:
-			_run.pick_spoil(entry, target)
+			_run.spoils.pick_spoil(entry, target)
 			next("%s 얻었다." % BattleTypes.josa("「%s」" % String(info.name), "을", "를")))
 	_button("받지 않기", "", func() -> void:
-		_run.discard_edict()
+		_run.spoils.discard_edict()
 		next("%s 받지 않았다." % BattleTypes.josa("「%s」" % String(info.name), "은", "는")))
 
 

@@ -156,8 +156,6 @@ func _show(page: String) -> void:
 
 
 func _main(body: VBoxContainer) -> void:
-	if bool(_gs().trial):  # 새 이야기 시험판 (C-228)
-		_save_block = "시험판은 저장하지 않아요 (새 게임 저장은 그대로 있어요)"
 	_button(body, "게임으로 돌아가기", "PauseResume", close)
 	var save: Button = _button(body, "저장하기", "PauseSave", _save)
 	save.disabled = _save_block != ""
@@ -225,8 +223,6 @@ func _ask_leave(question: String, go: Callable) -> void:
 	var day_save: bool = _where == "territory" and _gs().can_save_leaving()
 	if _gs().run == null:
 		note = "테스트 전투는 저장되지 않습니다"
-	elif bool(_gs().trial):
-		note = "시험판은 저장되지 않아요. 새 게임 저장은 그대로 있어요"
 	elif _where == "night":
 		note = "지금 자리를 저장하고 나갑니다"
 	elif _where == "battle":
@@ -258,26 +254,11 @@ func _go(scene: String) -> void:
 
 func _settings(body: VBoxContainer) -> void:
 	body.add_child(_text("소리 · 화면", 13, MoonTheme.INK2))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	body.add_child(row)
-	row.add_child(_text("효과음", 15, MoonTheme.INK))
-	var volume := HSlider.new()
-	volume.name = "SetVolume"
-	volume.max_value = 1.0
-	volume.step = 0.05
-	volume.value = _gs().sfx_volume
-	volume.focus_mode = Control.FOCUS_NONE
-	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(volume)
-	var pct: Label = _text("%d%%" % roundi(_gs().sfx_volume * 100), 14, MoonTheme.INK2)
-	pct.custom_minimum_size = Vector2(44, 0)
-	row.add_child(pct)
-	volume.value_changed.connect(func(v: float) -> void:
-		_gs().sfx_volume = v
-		pct.text = "%d%%" % roundi(v * 100)
-		_gs().save_settings())
+	_volume(body, "배경음", "SetMusic", "music_volume")
+	_volume(body, "효과음", "SetVolume", "sfx_volume")
+	_check(body, "배경음 켜기", "SetBgm", "bgm_on")
+	_check(body, "대사 · 도움말 글자 크게", "SetBigText", "big_text")
+	_check(body, "또렷한 글자 (고대비)", "SetContrast", "high_contrast", "대사 상자는 검정 바탕에 흰 글, 전투의 편 표시는 더 크게")
 	_check(body, "화면 흔들림", "SetShake", "fx_shake")
 	_check(body, "피해 숫자", "SetNumbers", "fx_numbers")
 	body.add_child(HSeparator.new())
@@ -303,6 +284,32 @@ func _settings(body: VBoxContainer) -> void:
 		storage.toggled.connect(func(on: bool) -> void:
 			scene._set_pref("storage_toggle", on)
 			scene._storage_on = false)
+
+
+## 소리 크기 하나 (0 ~ 100%, 바꾸면 바로 settings.cfg에)
+func _volume(body: VBoxContainer, text: String, node_name: String, key: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	body.add_child(row)
+	var label: Label = _text(text, 15, MoonTheme.INK)
+	label.custom_minimum_size = Vector2(56, 0)
+	row.add_child(label)
+	var volume := HSlider.new()
+	volume.name = node_name
+	volume.max_value = 1.0
+	volume.step = 0.05
+	volume.value = float(_gs().get(key))
+	volume.focus_mode = Control.FOCUS_NONE
+	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(volume)
+	var pct: Label = _text("%d%%" % roundi(volume.value * 100), 14, MoonTheme.INK2)
+	pct.custom_minimum_size = Vector2(44, 0)
+	row.add_child(pct)
+	volume.value_changed.connect(func(v: float) -> void:
+		_gs().set(key, v)
+		pct.text = "%d%%" % roundi(v * 100)
+		_gs().save_settings())
 
 
 ## GameState의 켬 / 끔 설정 하나 (바꾸면 바로 settings.cfg에)

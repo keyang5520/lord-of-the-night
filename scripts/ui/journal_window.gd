@@ -285,43 +285,8 @@ func _style_button(b: Button) -> void:
 func _build_main() -> void:
 	var q: QuestLog = _run.quests
 	var now: int = q.stage(_nf)
-	if _run.oath_story:
-		_build_oath_main(q, now)
-		return
-	var over: bool = now == 0
-	var hidden_stages: int = 0
-	for st in range(1, 6):
-		var row: Dictionary = q.stage_row(st)
-		var name: String = String(row.get("title", "")) if st > 1 else String(RunState.MAIN_QUEST[0])
-		if over or st < now:  # 끝낸 단계: 한 줄
-			var past: HBoxContainer = _line("✓", "%d. %s" % [st, name], "끝", ROW, "soft", "good")
-			past.name = "JournalMain_%d" % st
-			_body.add_child(past)
-			continue
-		if st > now:
-			hidden_stages += 1
-			continue
-		var card: VBoxContainer = _card(_body, false, "JournalMain_%d" % st)
-		var grade: int = int(row.get("grade", 0))
-		card.add_child(_line("★", "%d. %s" % [st, name], QuestRewards.skulls(grade) if grade > 0 else "", BIG, "ink", "star"))
-		if st == 1:
-			_build_opening(card)
-			continue
-		card.add_child(_field("목표", String(row.get("goal", ""))))
-		var cur_sub: Dictionary = q.current_sub(_nf)
-		for sub: Dictionary in q.subs_of(st):
-			var ok: bool = q.sub_done(String(sub.id), _nf)
-			var here: bool = String(sub.id) == String(cur_sub.get("id", ""))
-			var prog: String = q.sub_progress(String(sub.id), _nf) if not ok else "끝"
-			var item: VBoxContainer = _card(card, here, "JournalSub_" + String(sub.id), 8.0)
-			item.add_theme_constant_override("separation", 2)
-			item.add_child(_line("✓" if ok else ("★" if here else "·"), String(sub.title), prog, ROW, "ink" if here else "soft", "good" if ok else ("star" if here else "soft")))
-			if not ok:
-				item.add_child(_line(" ", String(sub.goal), "", BODY, "ink" if here else "soft"))
-		if String(row.get("unique", "")) != "":
-			card.add_child(_field("보상", "%s\n%s" % [QuestRewards.text(int(row.grade)), String(row.unique)]))
-	if hidden_stages > 0:
-		_body.add_child(_line("·", "다음 이야기 %d개는 아직 ???" % hidden_stages, "", BODY, "soft"))
+	_build_oath_main(q, now)
+	return
 
 
 ## 새 이야기의 메인 (C-321): 끝낸 장 = 답 한 줄 · 지금 장 = 질문 + 단계 (✓ 끝 · ★ 지금 · · 열림 · ✕ 놓침 · 안 온 것은 ???) → 남은 일 → 등불의 단서

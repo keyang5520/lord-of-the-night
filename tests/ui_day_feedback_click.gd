@@ -91,7 +91,7 @@ func _run() -> void:
 	s._report_box.visible = false
 	s._hud.close_popup()
 	s._speed = 1
-	run.exclusives.clear()
+	run.gear_rack.exclusives.clear()
 	t.orders.clear()
 	print("[피로 치료]")
 	var id: String = String(run.hunter_list[0].id)

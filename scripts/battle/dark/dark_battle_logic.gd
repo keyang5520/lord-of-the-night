@@ -272,8 +272,8 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.no_dawn = encounter.no_enrage
 	logic.kind = encounter.dark_kind
 	if run != null:
-		logic.snatch_up = run.lord_refines.get(RunState.SNATCH, {})
-	logic.lord_walks = encounter.lord_stands or (run != null and run.oath_story and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
+		logic.snatch_up = run.training.lord_refines.get(LordTraining.SNATCH, {})
+	logic.lord_walks = encounter.lord_stands or (run != null and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
 	logic.lord_stands = logic.lord_walks or encounter.dark_kind == "opening"
 	logic.lesson = encounter.lesson
 	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 브람은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
@@ -281,7 +281,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 			if ally.is_ally() and ally.data.id == RunState.GUEST_ID:
 				ally.hp = ally.data.max_hp - roundi(ally.data.max_hp * logic.dark.prologue_bram_bite)
 				logic.cornered = ally
-				logic.corner_holds = run != null and run.oath_story
+				logic.corner_holds = run != null
 				logic.corner_at = logic.dark.oath_bram_corner if logic.corner_holds else logic.dark.prologue_bram_corner
 	logic.dawn_from = logic.dark.dawn_from_at(encounter.night_hour)
 	logic.thirst_gauge = encounter.thirst
@@ -352,7 +352,7 @@ func _pick_lord_skills(run: RunState = null) -> void:
 		for skill in lord.data.skills:
 			if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD and lord_skills.size() < 4:
 				lord_skills.append(skill)
-	if lord_skills.is_empty() and kind != "rescue" and (run == null or not run.oath_story):  # 구출 시험판도 새 이야기 (C-320)
+	if lord_skills.is_empty() and kind != "rescue" and (run == null):  # 구출 시험판도 새 이야기 (C-320)
 		var ids: Array = Array(dark.start_skills)
 		if run != null and dark.prologue_skill != "":
 			ids.insert(1, dark.prologue_skill)

@@ -9,7 +9,6 @@ var _o: Vector2i = Vector2i.ZERO
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	# 마우스를 가만히 두면 툴팁 창이 떠서 다음 클릭을 가로챌 수 있음 → 테스트에선 툴팁 끔
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	# 멈추면(버튼을 못 찾는 등) 기다리지 말고 실패로 끝냄
@@ -403,7 +402,7 @@ func _run() -> void:
 	await process_frame
 	var rows: Array = manager._rows.get_children().filter(func(c: Node) -> bool: return c.name.begins_with("ResidentRow_"))
 	_check(rows.size() == scene._t.book.people.size() and rows.all(func(r: Button) -> bool: return r.text == "" and r.tooltip_text.contains("기분")), "사람마다 한 줄 (숫자는 툴팁)")
-	await _test_people_count(scene)
+	_test_people_count(scene)
 	await _test_resident_manager(scene)
 	await _bond_ui(scene)
 	await _rank_ui(scene)
@@ -737,7 +736,7 @@ func _run() -> void:
 	scene._t.book.seat(sat2, lodge_uid)
 	scene._refresh()
 	_check(scene._flash_uid == 0, "칸이 다 차면 깜빡임 멈춤")
-	await _complete_quiet(scene, lodge_uid)
+	_complete_quiet(scene, lodge_uid)
 	scene._t.book.set_job(sat, sat_job[0], sat_job[1])  # 원래 일로 (뒤 테스트용)
 	scene._t.book.set_job(sat2, sat2_job[0], sat2_job[1])
 	scene._t.by_uid(lodge_uid).id = "hunting_lodge"  # 같은 자리 · 같은 크기 → 아래 업그레이드 테스트
@@ -784,13 +783,13 @@ func _run() -> void:
 	scene.show_day_report = true  # 창 없이 바로 넘어가면 장면이 바뀜 → 창을 띄워 두고 봄
 	scene._start_day()
 	await process_frame
-	_check(gs.run.gear.size() == 1, "낮이 지나면 철 칼 완성 (보고: %s)" % " / ".join(gs.run.last_report.filter(func(l: String) -> bool: return l.contains("대장간"))))
+	_check(gs.run.gear_rack.gear.size() == 1, "낮이 지나면 철 칼 완성 (보고: %s)" % " / ".join(gs.run.last_report.filter(func(l: String) -> bool: return l.contains("대장간"))))
 	scene._report_box.visible = false
 	scene._day_done = false
 	scene._selected_uid = 0
 	scene._refresh()
-	gs.run.equip("lord", int(gs.run.gear[0].uid))  # 장비 끼기는 상태창 장비 칸에서 (C-238: 옛 오른쪽 장비 창 없음, 클릭은 _test_status_screen)
-	_check(not gs.run.equipped_gear("lord", "weapon").is_empty(), "만든 철 칼 → 영주가 낌")
+	gs.run.gear_rack.equip("lord", int(gs.run.gear_rack.gear[0].uid))  # 장비 끼기는 상태창 장비 칸에서 (C-238: 옛 오른쪽 장비 창 없음, 클릭은 _test_status_screen)
+	_check(not gs.run.gear_rack.equipped_gear("lord", "weapon").is_empty(), "만든 철 칼 → 영주가 낌")
 
 	# 폐허 (day-play.md 9-1, C-038): 무너진 주거지 클릭 → 잔해 뒤지기만 (수리 없음), 성 클릭 → 지하 창고 뒤지기
 	scene._side_view = ""
@@ -1094,7 +1093,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(not menu.is_open(), "C 다시 → 접힘")
 	# 인벤토리
 	run.inventory["potion_small"] = 2
-	var spare: Dictionary = run.add_gear("iron_blade")
+	var spare: Dictionary = run.gear_rack.add_gear("iron_blade")
 	await _key(KEY_C)
 	await _press(menu.item_buttons.inventory)
 	await process_frame
@@ -1108,7 +1107,7 @@ func _test_lord_menu(scene: Control) -> void:
 	potion.mouse_exited.emit()
 	# 칙령: 낮에도 바꿈, 바로 효과 · ● 
 	run.see_menu("edicts")
-	run.edict_set.drawer.append("stone_roads")
+	run.spoils.edict_set.drawer.append("stone_roads")
 	scene._refresh()
 	_check((menu._dots.edicts as Control).visible and not (menu._dots.lord as Control).visible, "새 칙령 → 칙령 ● (창이 열려 있으면 영주 ●는 숨김)")
 	await _press(menu.item_buttons.edicts)
@@ -1121,9 +1120,9 @@ func _test_lord_menu(scene: Control) -> void:
 		and _rect(menu.window.find_child("Drawer_stone_roads", true, false)).end.y <= hint_r.position.y, "제단 · 서랍 · 설명 칸이 굴리지 않고 한눈에 (C-221 · C-295, %s)" % edict_r)
 	_check(_small_text(menu.window) == "", "칙령 창 글은 13 아래로 없음 (%s)" % _small_text(menu.window))
 	var speed: float = t.road_speed()
-	if run.edict_set.home.size() >= run.edict_slots_of(CardData.Slot.HOME):  # 돌길 장려가 들어갈 영지 칸 (C-297)
-		run.edict_set.home.pop_back()
-	run.edict_set.battle.assign(["sharp_fangs"])
+	if run.spoils.edict_set.home.size() >= run.spoils.edict_slots_of(CardData.Slot.HOME):  # 돌길 장려가 들어갈 영지 칸 (C-297)
+		run.spoils.edict_set.home.pop_back()
+	run.spoils.edict_set.battle.assign(["sharp_fangs"])
 	scene._refresh()
 	await process_frame
 	var altar: Control = menu.window.find_child("EdictSlots", true, false)
@@ -1133,26 +1132,26 @@ func _test_lord_menu(scene: Control) -> void:
 	for i in 6:
 		if altar.find_child("SlotLocked_%d" % i, false, false) != null:
 			locked += 1
-	_check(locked == 6 - run.edict_slots() and menu.window.find_child("EdictTags", true, false).get_child_count() == 4
+	_check(locked == 6 - run.spoils.edict_slots() and menu.window.find_child("EdictTags", true, false).get_child_count() == 4
 		and not menu.window.find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text.begins_with("1.")),
 		"칸 6개 중 안 열린 %d칸은 자물쇠 · 태그 칩 4개 · 칸 번호 없음" % locked)
 	await _press(drawer_button)
 	await process_frame
 	var info: Control = menu.window.find_child("EdictInfo", true, false)
-	_check(info != null and not run.edicts.has("stone_roads"), "서랍 카드 → 설명 칸 (아직 장착 안 됨)")
+	_check(info != null and not run.spoils.edicts.has("stone_roads"), "서랍 카드 → 설명 칸 (아직 장착 안 됨)")
 	altar = menu.window.find_child("EdictSlots", true, false)
-	_check((altar.find_child("Slot_%d" % (3 + run.edict_set.home.size()), false, false) as Button).text == "+" and altar.find_child("Slot_0", false, false) == null and altar.find_child("Slot_1", false, false) == null,
+	_check((altar.find_child("Slot_%d" % (3 + run.spoils.edict_set.home.size()), false, false) as Button).text == "+" and altar.find_child("Slot_0", false, false) == null and altar.find_child("Slot_1", false, false) == null,
 		"영지 칙령을 고르면 아래 줄만 「+」 (C-297)")
 	await _press(altar.find_child("Edict_sharp_fangs", true, false))
 	await process_frame
-	_check(not run.edicts.has("stone_roads") and String(menu._edict_state.get("from", "")) == "altar", "전투 칸 카드를 누르면 바뀌지 않고 그 카드를 고름 (C-297)")
+	_check(not run.spoils.edicts.has("stone_roads") and String(menu._edict_state.get("from", "")) == "altar", "전투 칸 카드를 누르면 바뀌지 않고 그 카드를 고름 (C-297)")
 	await _press(menu.window.find_child("Drawer_stone_roads", true, false))
 	await process_frame
 	altar = menu.window.find_child("EdictSlots", true, false)
-	await _press(altar.find_child("Slot_%d" % (3 + run.edict_set.home.size()), false, false))
+	await _press(altar.find_child("Slot_%d" % (3 + run.spoils.edict_set.home.size()), false, false))
 	await process_frame
-	_check(run.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "빈 칸 누르기 → 장착, 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
-	run.edict_set.battle.assign(["sharp_fangs", "dread_aura"])
+	_check(run.spoils.edicts.has("stone_roads") and t.has_edict("stone_roads") and t.road_speed() > speed, "빈 칸 누르기 → 장착, 바로 효과 (도로 걷기 %.2f → %.2f)" % [speed, t.road_speed()])
+	run.spoils.edict_set.battle.assign(["sharp_fangs", "dread_aura"])
 	scene._refresh()
 	await process_frame
 	await _press(menu.window.find_child("Edict_sharp_fangs", true, false))
@@ -1160,7 +1159,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(menu.window.find_child("EdictUnequip", true, false) != null, "제단 카드 → 설명 칸 + 「장착 해제」")
 	await _press(menu.window.find_child("Edict_dread_aura", true, false))
 	await process_frame
-	_check(run.edict_set.battle == ["dread_aura", "sharp_fangs"], "제단 카드끼리 누르기 → 자리 바꿈")
+	_check(run.spoils.edict_set.battle == ["dread_aura", "sharp_fangs"], "제단 카드끼리 누르기 → 자리 바꿈")
 	# 그림 자리: assets/ui/edicts/<id>.png를 넣으면 코드 수정 없이 그 그림
 	var art_path: String = "res://assets/ui/edicts/stone_roads.png"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://assets/ui/edicts"))
@@ -1335,12 +1334,12 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	var menu: LordMenu = scene._lord_menu
 	var run: RunState = scene._run
 	var screen: StatusScreen = menu.status
-	run.unequip("lord", "weapon")
-	run.cards["lord"] = ["charm_eye", "blood_stab", "fang_bite", "blood_storm"]
+	run.gear_rack.unequip("lord", "weapon")
+	run.training.cards["lord"] = ["charm_eye", "blood_stab", "fang_bite", "blood_storm"]
 	var known: Array[String] = []
-	for skill: SkillData in run.lord_known():
+	for skill: SkillData in run.training.lord_known():
 		known.append(skill.id)
-	run.lord_loadout.assign(known.slice(0, 3))  # 4칸 중 3칸만
+	run.training.lord_loadout.assign(known.slice(0, 3))  # 4칸 중 3칸만
 	# 레벨 패 (C-144): 영주 동그라미 오른쪽, 늘 보임, 누르면 상태창
 	menu.close()
 	await process_frame
@@ -1405,27 +1404,27 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	_check(_rect(screen).size.y <= r.size.y + 1.0 and _rect(act).end.y <= _rect(screen).end.y, "능력치 줄 + 격자 + 비교 상자가 창 안에 들어감 (C-144, %s)" % _rect(screen))
 	await _press(act)
 	await process_frame
-	_check(run.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and (screen.slot_buttons.weapon as Button).text != "+", "[장착] → 낌, 공격 %d → %d" % [attack, run.lord_view().attack])
+	_check(run.gear_rack.equipped_gear("lord", "weapon") == spare and run.lord_view().attack > attack and (screen.slot_buttons.weapon as Button).text != "+", "[장착] → 낌, 공격 %d → %d" % [attack, run.lord_view().attack])
 	var dbl := InputEventMouseButton.new()
 	dbl.button_index = MOUSE_BUTTON_LEFT
 	dbl.pressed = true
 	dbl.double_click = true
 	(screen.find_child("Gear_%d" % int(spare.uid), true, false) as Button).gui_input.emit(dbl)
 	await process_frame
-	_check(run.equipped_gear("lord", "weapon").is_empty() and (screen.slot_buttons.weapon as Button).text == "+", "낀 무기 더블클릭 → 해제, 무기 칸 「+」")
-	var silver: Dictionary = run.add_gear("iron_blade")
+	_check(run.gear_rack.equipped_gear("lord", "weapon").is_empty() and (screen.slot_buttons.weapon as Button).text == "+", "낀 무기 더블클릭 → 해제, 무기 칸 「+」")
+	var silver: Dictionary = run.gear_rack.add_gear("iron_blade")
 	silver.element = "silver"
 	screen.refresh()
 	await process_frame
 	var silver_cell: Button = screen.find_child("Gear_%d" % int(silver.uid), true, false)
-	_check(silver_cell != null and silver_cell.modulate.a < 1.0 and silver_cell.tooltip_text.contains("은 무기") and not run.equip("lord", int(silver.uid)), "은 무기: 영주 창에선 흐림 + 못 낌")
+	_check(silver_cell != null and silver_cell.modulate.a < 1.0 and silver_cell.tooltip_text.contains("은 무기") and not run.gear_rack.equip("lord", int(silver.uid)), "은 무기: 영주 창에선 흐림 + 못 낌")
 	await _key(KEY_ESCAPE)
 	_check(screen.visible and screen.mode == "info", "Esc → 격자에서 정보로 (창은 그대로)")
 	# 스킬 격자
 	await _press(screen.circles[0])
 	await process_frame
 	var off_id: String = known[4]
-	var old0: String = run.lord_equipped()[0]
+	var old0: String = run.training.lord_equipped()[0]
 	_check(screen.mode == "skill" and screen.find_child("SkillGrid", true, false) != null and screen.find_child("Skill_" + off_id, true, false) != null, "찬 스킬 동그라미 → 배운 스킬 격자")
 	await _press(screen.find_child("Skill_" + off_id, true, false))
 	await process_frame
@@ -1433,21 +1432,21 @@ func _test_status_screen(scene: Control, spare: Dictionary) -> void:
 	_check(act != null and act.text == "장착", "안 낀 스킬 → [장착]")
 	await _press(act)
 	await process_frame
-	_check(run.lord_equipped()[0] == off_id and not run.lord_equipped().has(old0), "[장착] → 누른 동그라미의 스킬과 바뀜 (%s → %s)" % [old0, off_id])
+	_check(run.training.lord_equipped()[0] == off_id and not run.training.lord_equipped().has(old0), "[장착] → 누른 동그라미의 스킬과 바뀜 (%s → %s)" % [old0, off_id])
 	var battle_ids: Array = run.battle_skills(load("res://data/units/lord.tres")).map(func(s: SkillData) -> String: return s.id)
 	_check(battle_ids.has(off_id) and not battle_ids.has(old0), "낮에 바꾼 스킬이 다음 전투 스킬에 그대로")
 	var drop_id: String = known[5]
 	screen.circle_drop(3, {"skill": drop_id})
-	_check(run.lord_equipped().size() == 4 and run.lord_equipped()[3] == drop_id, "격자 스킬을 빈 동그라미로 끌어 놓기 → 들어감")
-	var second: String = run.lord_equipped()[1]
+	_check(run.training.lord_equipped().size() == 4 and run.training.lord_equipped()[3] == drop_id, "격자 스킬을 빈 동그라미로 끌어 놓기 → 들어감")
+	var second: String = run.training.lord_equipped()[1]
 	screen.circle_drop(3, {"skill": second})
-	_check(run.lord_equipped()[3] == second and run.lord_equipped()[1] == drop_id, "동그라미끼리 끌기 → 자리 바꿈")
+	_check(run.training.lord_equipped()[3] == second and run.training.lord_equipped()[1] == drop_id, "동그라미끼리 끌기 → 자리 바꿈")
 	(screen.find_child("Skill_" + drop_id, true, false) as Button).gui_input.emit(dbl)
 	await process_frame
-	_check(not run.lord_equipped().has(drop_id), "낀 스킬 더블클릭 → 해제")
+	_check(not run.training.lord_equipped().has(drop_id), "낀 스킬 더블클릭 → 해제")
 	run.departed = true
 	run.night_done = false
-	_check(not run.place_lord_skill(drop_id, 0) and not run.set_lord_equip(drop_id, true), "밤 사냥 중엔 스킬을 못 바꿈")
+	_check(not run.training.place_lord_skill(drop_id, 0) and not run.training.set_lord_equip(drop_id, true), "밤 사냥 중엔 스킬을 못 바꿈")
 	run.departed = false
 	await _key(KEY_ESCAPE)
 	await _key(KEY_ESCAPE)
@@ -1729,9 +1728,9 @@ func _plant(t: TerritoryLogic, cells: Array) -> void:
 
 ## C-059 3장: 도구 바 「철거」 → 나무 칸 클릭 한 번 → 바로 빈 땅 + 나무 2
 ## C-236: 앞줄 그림의 칠해진 도트가 몸 다섯 점 중 셋 이상을 덮을 때만 가려짐 (그림 네모의 빈 모서리는 아님)
-func _test_body_covered(scene: Control) -> void:
+func _test_body_covered(_scene: Control) -> void:
 	print("[C-236 사람은 몸이 정말 가려질 때만 흐려짐]")
-	var layer: GDScript = (scene.get_script() as GDScript).PeopleLayer
+	var layer: GDScript = load("res://scripts/territory/people_layer.gd")
 	var cs: float = 32.0
 	var art: float = cs / MapGrid.ART_CELL
 	var tree: Texture2D = PixelArt.td_object("tree")
@@ -3093,7 +3092,6 @@ func _test_hunter_gate(scene: Control) -> void:
 	var run: RunState = scene._run
 	var before: int = run.hunter_list.size()
 	t.gate.gate_day = t.day
-	t.gate.applicants = [t.gate._make_hunter()]
 	t.gate.total_today = 1
 	t.hunter_room_free = 0
 	scene._first_ui.show_gate(func() -> void: pass)

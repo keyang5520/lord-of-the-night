@@ -1,21 +1,12 @@
-# 옛 이야기 걷어 내기 (소스 정리 다음 단계)
+# 소스 정리: 다음에 할 것
 
-## 정한 것
-- 걷는 필드 · 옛 전투 (BattleLogic) · 고정 전투 10개 런 · 옛 성장 갈림길은 2026-12-28에 지움. 되살리지 않음
-- 새 런의 기본값은 새 이야기 (`RunState.default_story = true`). 옛 이야기를 보는 테스트는 첫 줄에 `RunState.default_story = false` (`grep -l "default_story = false" tests`로 30개)
-- 밤이 다음 낮에 넘기는 값은 `NightMemo` 하나로. 새 `field_flags` 열쇠를 만들지 않음
-- 저장 바꾸기 전에 `tests/fixtures/saves` (개편 직전의 진짜 저장 5개)와 `test_save_migrate`가 통과해야 함
+## 끝난 것 (2026-12-28)
+- 옛 이야기 갈림길 (`oath_story` · `realm_money`), 옛 서장 · 메인 단계표, 옛 감찰 갈래, 이웃 영지 분노 (사신 · 공물 · 순찰대 · 되찾기 · 영향력), 1일 밤 시험판, 옛 저장 변환을 지움. 옛 이야기 저장은 타이틀에 한 줄로 알리고 안 엶
+- `run_state.gd`에서 나눔 (저마다 `to_dict` · `load_dict`): `baron_front.gd` (남작 깃발 · 포위) · `night_defense.gd` (방어전 · 선발대 · 반격) · `rescue_log.gd` (구출 · 서약 · 이야기 날짜) · `spoils.gd` (귀환 보상 · 칙령) · `gear_rack.gd` (장비 · 전용 아이템) · `lord_training.gd` (스킬)
+- `territory_scene.gd`에서 `grid_view.gd` · `people_layer.gd`로 옮김
 
-## 순서 (한 단계 = 커밋 하나)
-1. **옛 이야기 저장을 어떻게 할지**: 권함 = `GameState._parse_save()`에서 `oath_story`가 거짓인 저장은 「이 저장은 지난 판의 이야기입니다」로 알리고 안 엶. 이것을 정해야 2 ~ 5를 할 수 있음
-2. **테스트 영지**: `data/run/test_mid_day6*.json` · `test_solo_day1.json`을 `"oath_story": true`로. `ui_save_click` · `ui_ending_click` 등이 따라 바뀜
-3. **갈림길 접기 (`oath_story` 약 120곳)**: 함수 이름 기준
-   - run_state.gd (56곳): `night_encounter` `hunter_slots` `held_hunters` `cellar_due` `grant_oath` `lord_start_skills` `lord_known` `next_skill_pick` `pick_text` `_baron_dawn` `_finish_vanguard` `deploy_options` `rage_on` `make_night_map` `_random_visitor` `_wire_board` `story_night` `_rescue_dawn` `_story_dawn` `main_quest_stage` `main_quest_line`
-   - night_map_logic.gd (20곳): `foe_mult` `_site_mult` `place_jonas` `place_prep` `_make_pin` `_add_rage` `_place_strong` `fang_too_early` `side_open` `_first_night_entries` `resolve_battle` `add_battle_loot`
-   - territory_scene.gd (15곳) · dark_battle_scene.gd (8곳) · opening_quest.gd (`static var oath`, 14곳) · quest_log · companion_table · first_days_ui · reward_scene · dusk_scene · journal_window
-   - 데이터: `data/quests`의 옛 서장 · 옛 메인 단계 표, `main_quest.csv`, `prologue.csv`
-4. **접고 나면 아무도 안 부르는 것**: 이웃 영지 분노 (`rage_on()`이 늘 거짓 → `realm_rage` · 순찰대 · 포위 · 사신 · 반격), 옛 감찰 (`AuditScene`에서 남작이 아닌 갈래), 무작위 모험가 (면접 · 대기 · 내보내기), 동료 특기 (`PERKS`), 영주 카드 옛 id 옮기기 (`old_card_map`)
-5. **나누기**: 남은 `run_state.gd`에서 제 저장 (`to_dict` · `from_dict`)을 갖는 것부터 — 남작 깃발 · 결전 (`_baron_*`) → `BaronFlag`, 구출 (`rescue_*`) → `RescueLog`, 귀환 보상 → `Spoils`. `territory_scene.gd`는 안쪽 클래스 `GridView` · `PeopleLayer`를 파일로
-
-## 정할 것
-- 1번: 옛 이야기 저장을 버릴지
+## 남은 것
+1. **아무도 안 부르는 낮 전투**: `TerritoryLogic.plan_battle_event` · `start_battle_event`를 테스트만 부름 → `finish_day_battle` · `make_territory_encounter` · 전투 화면의 낮 결과까지 함께 지울지, 낮 사건으로 되살릴지
+2. **지도 능력** (C-205, `map_abilities_on = false`): 스위치만 꺼 둠. 되살리지 않으면 `night_map_logic.gd`에서 수백 줄이 빠짐
+3. **무작위 모험가**: 길드 대기 (`hunter_waiting`) · 동료 방향 (`path_choices`) · 특기 (`perks`)는 새 이야기에서 채워지지 않음
+4. `night_map_logic.gd` (약 5,900줄): 핀 만들기 · 자리 일 · 전투 정산으로 나누기

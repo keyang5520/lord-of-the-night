@@ -3,7 +3,7 @@
 
 실행: 저장소 맨 위에서 python tools/make_story_art.py   (Pillow 필요, 씨앗 고정이라 매번 같은 그림)
 식당 · 등 · 그림자 · 초상은 Aseprite로 그림 (art/source/story_art/src의 supper · shadow · gate_lamp · mask .lua).
-여기서는 1막 끝 배경 다섯 장만: gate_stone 남작의 성문 · hall 남작의 방 · gate_home 잿불 마을 문 · march 은빛 행렬 · archive 수도 기록청
+여기서는 1막 끝 배경 다섯 장만: gate_stone 남작의 성문 · hall 남작의 방 · gate_home 잿불 마을 문 · gate_arrive 7년 뒤 처음 닿은 같은 문 · march 은빛 행렬 · archive 수도 기록청
 """
 import math
 import random
@@ -168,7 +168,86 @@ def gate_home() -> None:
 
 
 IRON = hexa("5a546e")
+HOOK = "b0a8c4"
 HOUSES = [("house", 36, 226), ("hovel", 104, 246), ("castle", 288, 238), ("manor", 520, 238)]
+
+
+def gate_arrive() -> None:
+    """7년 뒤, 잿불 마을에 닿은 새벽: 끝 장면 (gate_home)과 같은 문. 들보는 기울고, 등 걸 고리는 비었고, 집은 다 헐었음.
+    오프닝 자막은 위쪽 60줄쯤을 자르므로 문은 y 66 아래"""
+    img = Image.new("RGBA", (W, H), CLEAR)
+    sky(img, "2c2a52", "f0a07a", 214, 26)
+    d = ImageDraw.Draw(img)
+    rng = random.Random(8)
+    for y, col in ((92, "6a4a70"), (112, "a0607a"), (134, "cf7e7c")):  # 새벽 구름 띠
+        for _ in range(7):
+            x, w = rng.randrange(-40, W), rng.randrange(60, 170)
+            for k in range(4):
+                d.rectangle((x + k * 7, y + k * 2 - 4, x + w - k * 11, y + k * 2 - 3), fill=hexa(col))
+    for r, col in ((30, "f6b886"), (22, "ffd29a"), (15, "fff0c4")):
+        d.ellipse((452 - r, 168 - r, 452 + r, 168 + r), fill=hexa(col))
+    pts = [(0, 214)] + [(x, 176 + int(16 * math.sin(x / 61) + 9 * math.sin(x / 23))) for x in range(0, W + 8, 8)] + [(W, 214)]
+    d.polygon(pts, fill=hexa("8a5a78"))
+    pines(d, 212, (34, 58), "5c4068", 3)
+    pines(d, 222, (22, 40), "43305a", 9, 11)
+    d.rectangle((0, 214, W, H), fill=hexa("4a4252"))
+    for _ in range(900):  # 마른 풀밭: 왼쪽 위 빛
+        x, y = rng.randrange(W), rng.randrange(216, H)
+        d.line((x, y, x + rng.randint(2, 7), y), fill=hexa(rng.choice(("564a52", "5e5448", "3e3848", "6e6250", "443c4c"))))
+    d.polygon([(268, 214), (308, 214), (430, H), (146, H)], fill=hexa("6a5250"))
+    for _ in range(260):
+        y = rng.randrange(216, H)
+        half = 20 + (y - 214) * 1.1
+        x = 288 + rng.uniform(-half, half)
+        d.line((x, y, x + rng.randint(3, 10), y), fill=hexa(rng.choice(("7c605a", "5a4648", "8a6c60"))))
+
+    def put(path: str, x: int, foot: int, k: tuple = (.62, .5, .6), flip: bool = False) -> None:
+        b = night(Image.open(PIXEL / path).convert("RGBA"), k)
+        if flip:
+            b = b.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
+        shade = Image.new("RGBA", (W, H), CLEAR)
+        ImageDraw.Draw(shade).ellipse((x - b.width // 2 - 10, foot - 7, x + b.width // 2 - 2, foot + 5), fill=(20, 14, 30, 110))
+        img.alpha_composite(shade)
+        img.alpha_composite(b, (x - b.width // 2, foot - b.height))
+    for path, x, foot in (("td/buildings/ruin_hall.png", 92, 240), ("td/buildings/ruin.png", 196, 226), ("td/buildings/ruin_arch.png", 500, 236), ("td/buildings/ruin.png", 402, 224)):
+        put(path, x, foot)
+    put("title/manor.png", 290, 246, (.66, .54, .66))
+    for x, foot in ((52, 262), (536, 268)):
+        put("td/objects/ruin_wall2.png", x, foot)
+    put("td/objects/ruin_pillar.png", 470, 272)
+    put("cellar/cart.png", 478, 306, (.6, .5, .62), True)
+    d = ImageDraw.Draw(img)
+    wood = [hexa(c) for c in ("8a5c4c", "5c3c38", "3c2830", "1e1420")]
+    for x, top, lean in ((134, 84, -4), (418, 76, 3)):  # 문기둥: 하나는 부러지고 기욺
+        d.polygon([(x - 3 + lean, top - 3), (x + 27 + lean, top - 9), (x + 27, H), (x - 3, H)], fill=INK)
+        d.polygon([(x + lean, top), (x + 24 + lean, top - 5), (x + 24, H), (x, H)], fill=wood[1])
+        d.polygon([(x + 18 + lean, top - 4), (x + 24 + lean, top - 5), (x + 24, H), (x + 18, H)], fill=wood[0])
+        d.polygon([(x + lean, top), (x + 5 + lean, top - 1), (x + 5, H), (x, H)], fill=wood[2])
+        for y in range(top + 12, H, 21):
+            d.line((x + 9, y, x + 10, y + 13), fill=wood[2])
+            d.line((x + 15, y + 8, x + 15, y + 18), fill=wood[2])
+    beam = [(104, 92), (300, 76), (300, 98), (104, 114)]
+    d.polygon([(x + (3 if x > 200 else -3), y + (3 if y > 94 else -3)) for x, y in beam], fill=INK)
+    d.polygon(beam, fill=wood[1])
+    d.line((104, 93, 300, 77), fill=wood[0], width=2)
+    d.polygon([(104, 109), (300, 93), (300, 98), (104, 114)], fill=wood[2])
+    for x in (300, 306, 311):  # 부러진 끝
+        d.polygon([(x - 6, 77), (x + 6, 80 + x % 5), (x - 2, 86), (x + 4, 91), (x - 6, 98)], fill=wood[0])
+    for x in range(114, 290, 19):
+        d.line((x, 101 - (x - 104) * 16 // 196, x + 10, 100 - (x - 104) * 16 // 196), fill=wood[2])
+    d.line((262, 100, 262, 112), fill=INK, width=5)  # 빈 등 고리 (끝 장면에서 등이 걸리는 자리)
+    d.line((262, 100, 262, 112), fill=hexa(HOOK), width=2)
+    d.arc((255, 108, 269, 124), 300, 200, fill=INK, width=5)
+    d.arc((255, 108, 269, 124), 300, 200, fill=hexa(HOOK), width=2)
+    for x, y, n in ((120, 116, 5), (430, 112, 4), (182, 108, 3)):  # 거미줄 · 덩굴
+        for k in range(n):
+            for j in range(rng.randint(8, 26)):
+                d.point((x + k * 5 + int(2 * math.sin(j / 3 + k)), y + j), fill=hexa(rng.choice(("4a5a44", "5e6e4c", "38463c"))))
+    for _ in range(46):  # 앞쪽 키 큰 잡초
+        x, h = rng.randrange(W), rng.randint(10, 26)
+        for j in range(h):
+            d.point((x + int(math.sin(j / 9 + x) * j / 7), H - 1 - j), fill=hexa("241c30" if j < h - 4 else "5e4a50"))
+    save(img, "gate_arrive")
 
 
 def march() -> None:
@@ -336,6 +415,7 @@ def hall() -> None:
 def main() -> None:
     gate_stone()
     gate_home()
+    gate_arrive()
     march()
     archive()
     hall()

@@ -34,6 +34,9 @@ const TALKS: Dictionary = {
 		"fine": "아, 저희 할머니도 그러셨어요. 못 자국은 제가 메워 놓을게요. 열두 개 다요.",
 		"slip": "그런가요…? 첫날 밤 「%s」는 얘기랑은 어째 다른 분 같아서요. 제가 사람을 잘 못 알아봐요."},
 }
+const TRUST_MAX: int = 3
+## 움막 창에서 뒷문이 보일 때 (2일): 첫마디가 하나 더. 어긋나면 의심이 더 큼
+const BACK_DOOR: String = "아, 그리고요. 저희 움막 창에서 영주 집 뒷문이 바로 보이더라고요. 새벽에 문이 열리던데… 맨발이셨어요."
 ## 정해진 날의 차례
 const TALK_ORDER: PackedStringArray = ["window", "wine", "mirror"]
 ## 어젯밤 나쁜 짓의 반응: 사람의 말 → 웃어넘김 (soft) · 겁을 줌 (hard, 저울 −)
@@ -93,7 +96,7 @@ const SUPPER: Dictionary = {
 
 
 static func on(run: RunState) -> bool:
-	return run != null and run.oath_story and run.territory != null
+	return run != null and run.territory != null
 
 
 static func alibi(run: RunState) -> String:
@@ -129,7 +132,7 @@ static func journal(run: RunState) -> Array[String]:
 	if not on(run):
 		return out
 	if alibi(run) != "":
-		out.append("첫날 밤에는 「%s」" % said(run))
+		out.append("첫날 밤에는 「%s」  — %s" % [said(run), trust_text(run)])
 	for id: String in TALK_ORDER:
 		var a: String = String(run.field_flags.get("lie:said:" + id, ""))
 		if ALIBI.has(a):
@@ -143,6 +146,19 @@ static func journal(run: RunState) -> Array[String]:
 			out.append("요나스에게: 「꿈이야」")
 		"known":
 			out.append("요나스에게: 「불이 꺼져 가길래」")
+	return out
+
+
+## 「1막 완료」 화면의 줄: 이 판의 거짓말 · 마신 사람
+static func summary(run: RunState) -> PackedStringArray:
+	var f: Dictionary = run.field_flags
+	var drunk: int = int(f.get("lie:drunk", 0)) + (1 if String(f.get("jonas", "")) == "drank" else 0)
+	var kept: String = {"vouched": "식탁에서도 지켰다", "kept": "식탁에서 겨우 지켰다", "broken": "식탁에서 바꿨다"}.get(String(f.get("audit7:alibi", "")), "")
+	var out: PackedStringArray = ["내가 한 말: 「%s」%s · %s" % [said(run), " (%s)" % kept if kept != "" else "", trust_text(run)],
+		"마신 나그네 %s · 놓친 목격자 %d명" % ["%d명" % drunk if drunk > 0 else "없음", int(f.get("lie:seen", 0))]]
+	var end: String = {"lied": "한나는 아직 밥을 한 그릇 더 뜬다", "truth": "한나는 장갑의 나머지 한 짝을 떠 주었다", "sent": "한나와 리제는 남쪽에서 기다린다", "dream": "요나스는 좋은 꿈을 꾸었다", "known": "요나스는 평생 꿈이라고 하기로 했다"}.get(String(f.get("jonas_end", "")), "")
+	if end != "":
+		out.append(end)
 	return out
 
 
@@ -163,6 +179,9 @@ static func today(run: RunState) -> Dictionary:
 	var out: Dictionary = {"id": id, "kind": "talk", "who": int(f.get("lie:who", 0))}
 	if TALKS.has(id):
 		out.merge({"todo": TALKS[id].todo, "bubble": TALKS[id].bubble})
+	elif id.begins_with("late:"):
+		var late: Dictionary = LateDays.ROWS[id.trim_prefix("late:")]
+		out.merge({"kind": "visit", "who": 0, "todo": late.todo, "bubble": late.bubble}, true)
 	elif id.begins_with("jonas"):
 		var drank: bool = String(f.get("jonas", "")) == "drank"
 		out.merge({"kind": "visit", "who": 0, "todo": "문 앞의 두 사람" if drank else "문 앞의 세 사람", "bubble": "아빠, 여기 있어?" if drank else "여기 맞지? 제일 따뜻한 집."}, true)
@@ -193,22 +212,25 @@ static func _plan(run: RunState) -> void:
 	f["lie:day"] = t.day
 	for key: String in ["lie:open", "lie:scene", "lie:who"]:
 		f.erase(key)
-	if last_kind(run) == "witness":  # 7일 식탁에서 남작이 셈
-		f["lie:seen"] = int(f.get("lie:seen", 0)) + NightMemo.count(f, t.day - 1, NightMemo.WITNESS)
+	f["lie:seen"] = int(f.get("lie:seen", 0)) + NightMemo.count(f, t.day - 1, NightMemo.WITNESS)  # 7일 식탁 · 1막 완료 화면이 셈
+	f["lie:drunk"] = int(f.get("lie:drunk", 0)) + NightMemo.count(f, t.day - 1, NightMemo.DRANK)
 	var talk: String = _next_talk(run)
 	var id: String = ""
 	if f.has("jonas") and not f.has("jonas_end") and t.day > int(f.get("jonas_day", 0)):
 		id = "jonas"
 	elif talk != "" and t.day <= int(t.rules.lie_days.wine):
 		id = talk
+	elif LateDays.due(run) != "":  # 감찰 뒤 8 ~ 11일: 문 앞에 오는 사람
+		id = "late:" + LateDays.due(run)
 	else:
 		id = _react_id(run)
 		if id == "" or (talk != "" and t.day == t.rules.audit_day):  # 7일 저녁 전에 마지막 물음까지
 			id = talk if talk != "" else id
 	if id == "":
 		return
-	var who: int = 0 if id == "jonas" else _pick_person(run, id)
-	if id != "jonas" and who == 0:
+	var at_door: bool = id == "jonas" or id.begins_with("late:")
+	var who: int = 0 if at_door else _pick_person(run, id)
+	if not at_door and who == 0:
 		return
 	f["lie:scene"] = id
 	f["lie:who"] = who
@@ -285,6 +307,46 @@ static func _close(run: RunState) -> void:
 	run.field_flags.erase("lie:open")
 
 
+## 의심을 바꾸고 실제로 바뀐 만큼 (LateDays도 씀)
+static func move(run: RunState, amount: int, why: String) -> int:
+	return _sus(run, amount, why)
+
+
+## 「마을이 믿는 말」 0 ~ 3: 첫날 한 말과 같게 대답한 수 + 심부름으로 얻은 것
+static func trust(run: RunState) -> int:
+	var n: int = int(run.field_flags.get("lie:trust", 0))
+	for id: String in TALK_ORDER:
+		if alibi(run) != "" and String(run.field_flags.get("lie:said:" + id, "")) == alibi(run):
+			n += 1
+	return clampi(n, 0, TRUST_MAX)
+
+
+static func add_trust(run: RunState) -> void:
+	run.field_flags["lie:trust"] = int(run.field_flags.get("lie:trust", 0)) + 1
+
+
+static func trust_text(run: RunState) -> String:
+	return "마을이 믿는 말 %d/%d" % [trust(run), TRUST_MAX]
+
+
+## 감찰 뒤 마을이 한목소리로 감싸 주는가: 둘 이상 믿게 했고, 식탁에서 말을 바꾸지 않음
+static func trusted(run: RunState) -> bool:
+	return trust(run) >= 2 and String(run.field_flags.get("audit7:alibi", "")) != "broken"
+
+
+static func lives(run: RunState, name: String) -> bool:
+	return run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == name)
+
+
+## 첫 움막이 영주 집에서 가까워 뒷문이 보이나 (2일 낮 토빈의 말이 달라짐)
+static func sees_back_door(run: RunState) -> bool:
+	var t: TerritoryLogic = run.territory
+	for b: Dictionary in t.buildings:
+		if String(b.id) == "hovel":  # 처음 지은 움막 = 토빈의 집
+			return t.center_of(b).distance_to(t.castle_center()) < t.rules.lie_door_cells
+	return false
+
+
 static func _sus(run: RunState, amount: int, why: String) -> int:
 	var before: int = run.territory.suspicion
 	run.territory.secret.add(amount, why)
@@ -306,10 +368,11 @@ static func answer_talk(run: RunState, id: String, pick: String) -> Dictionary:
 	_close(run)
 	if ok:
 		var down: int = _sus(run, -r.lie_match_cut, "말이 맞음")
-		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다.%s" % [TALKS[id].todo, " (의심 %+d)" % down if down != 0 else ""])}
+		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다. (%s%s)" % [TALKS[id].todo, trust_text(run), " · 의심 %+d" % down if down != 0 else ""])}
+	var worse: int = r.lie_door_suspicion if id == "window" and sees_back_door(run) else 0
 	if not run.field_flags.has("alibi_slip"):
 		run.field_flags["alibi_slip"] = id
-	return {"ok": false, "line": _note(run, "%s: 첫날에는 「%s」고 하셨습니다. 두 말이 마을에 같이 돕니다. (의심 %+d)" % [TALKS[id].todo, said(run), _sus(run, r.lie_slip_suspicion, "말이 어긋남")])}
+	return {"ok": false, "line": _note(run, "%s: 첫날에는 「%s」고 하셨습니다. 두 말이 마을에 같이 돕니다. (의심 %+d)" % [TALKS[id].todo, said(run), _sus(run, r.lie_slip_suspicion + worse, "말이 어긋남")])}
 
 
 ## 거울을 하나 사서 검 (금화): 말하지 않고 넘어감
@@ -390,6 +453,8 @@ static func miss(run: RunState) -> String:
 		return ""
 	var id: String = String(f.get("lie:scene", ""))
 	var r: TerritoryRules = run.territory.rules
+	if id.begins_with("late:"):
+		return _note(run, LateDays.miss(run, id.trim_prefix("late:")))
 	if id == "jonas":
 		if String(f.get("jonas", "")) != "drank":
 			return "세 사람은 묻지 않고 짐을 풀었습니다. " + answer_visit(run, "dream")

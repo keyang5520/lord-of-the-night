@@ -119,7 +119,7 @@ func morning(lines: Array[String]) -> void:
 			event = {"id": fid, "minute": t.rng.randi_range(r.scale_event_from, r.scale_event_to), "person": int(fp.get("id", 0)), "done": false}
 			return
 	var list: Array[String] = possible()
-	if t.realm_money and not r.random_day_windows:  # 새 이야기: 창이 뜨는 것은 뺌 (C-309)
+	if not r.random_day_windows:  # 새 이야기: 창이 뜨는 것은 뺌 (C-309)
 		list = list.filter(func(e_id: String) -> bool: return bool(data(e_id).get("auto", false)))
 	if list.is_empty() or t.rng.randf() >= r.scale_event_chance:
 		return

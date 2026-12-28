@@ -22,12 +22,16 @@ var by: DarkUnit = null
 var at: DarkUnit = null
 var kind: Kind = Kind.STRIKE
 var left: float = 0.0
+## 이번 노림이 자세를 잡는 초 (남은 비율의 기준)
+var total: float = 1.0
 ## 이 전투에서 시작한 · 끊은 · 맞은 횟수 (결과 · 리포트)
 var begun: int = 0
 var stopped: int = 0
 var landed_count: int = 0
 
 var _wait: float = 0.0
+## 불빛 안에서 시작했나 (어둠에서 시작한 노림은 빛을 잃어서 끊기지 않음: 낚아채면 됨)
+var _lit_start: bool = true
 var _last: DarkUnit = null
 ## 치켜든 횃불: 유닛 → {left, radius (원래)}
 var _bright: Dictionary = {}
@@ -81,6 +85,8 @@ func answered_by(id: String) -> bool:
 		return false
 	if kind == Kind.DRAIN:
 		return _costs(id)
+	if not _lit_start and id in ["dh_veil", "dh_snuff", "dh_mist", "dh_eclipse"]:
+		return false
 	match id:
 		"dh_whisper":
 			return by.can_be_lured()
@@ -102,7 +108,7 @@ func _costs(id: String) -> bool:
 
 ## 영주 AI 「조심스러운 손」: 쓸 수 있는 답 하나를 씀. 썼으면 true
 func answer() -> bool:
-	if by == null or left > logic.dark.menace_seconds - logic.dark.menace_ai_wait:
+	if by == null or left > total - logic.dark.menace_ai_wait:
 		return false
 	if kind == Kind.HYMN and logic.focus_target != by:  # 동료를 사제에게
 		logic.set_focus(by)
@@ -127,6 +133,11 @@ func hurt() -> int:
 	return maxi(roundi(at.data.max_hp * ratio * (logic.dark.menace_bless_mult if at.haste > 0.0 else 1.0)), 1)
 
 
+## 다음 노림까지 쉬는 초: 적이 많을수록 짧음
+func _rest() -> float:
+	return lerpf(logic.dark.menace_every, logic.dark.menace_every_many, clampf((logic._foes_left() - 2) / 3.0, 0.0, 1.0))
+
+
 func _begin() -> bool:
 	var victim: DarkUnit = null
 	for unit in logic.stage_units:
@@ -144,6 +155,8 @@ func _begin() -> bool:
 	if best == null:
 		return false
 	by = best
+	by.noticed = true
+	_lit_start = logic.unit_lit(by)
 	if best.tag == "priest":
 		kind = Kind.HYMN
 	elif best.tag == "wraith":
@@ -151,7 +164,8 @@ func _begin() -> bool:
 	else:
 		kind = Kind.KINDLE if torch_turn and logic.lord_walks and _holds_torch(best) else Kind.STRIKE
 	at = victim if kind == Kind.STRIKE else null
-	left = logic.dark.menace_seconds
+	total = lerpf(logic.dark.menace_seconds, logic.dark.menace_seconds_late, clampf((logic.enemy_level - 1) / 7.0, 0.0, 1.0))
+	left = total
 	begun += 1
 	_last = by
 	logic.message.emit("%s %s" % [BattleTypes.josa(by.get_display_name(), "이", "가"), deed()])
@@ -187,15 +201,15 @@ func _can_drain(unit: DarkUnit) -> bool:
 
 
 func _can_aim(unit: DarkUnit) -> bool:
-	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.noticed and not unit.data.is_boss and not unit.tag in ["wraith", "priest"] \
+	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.data.is_boss and not unit.tag in ["wraith", "priest"] \
 			and unit.role in [DarkTypes.Role.FIGHTER, DarkTypes.Role.TORCH, DarkTypes.Role.KEEPER] and unit.data.basic_attack != null \
 			and not unit.is_held() and not unit.fleeing and not unit.hunting and unit.rooted <= 0.0 \
-			and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0 and logic.unit_lit(unit)
+			and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0
 
 
 ## 누가 나서나: 횃불 차례면 횃불, 아니면 공격이 센 쪽. 방금 나선 적은 뒤로
 func _worth(unit: DarkUnit, torch_turn: bool) -> float:
-	return unit.data.attack + (1000.0 if torch_turn and _holds_torch(unit) else 0.0) - (500.0 if unit == _last else 0.0) + (100.0 if unit.tag in ["priest", "wraith"] else 0.0)
+	return unit.data.attack + (300.0 if logic.unit_lit(unit) else 0.0) + (1000.0 if torch_turn and _holds_torch(unit) else 0.0) - (500.0 if unit == _last else 0.0) + (100.0 if unit.tag in ["priest", "wraith"] else 0.0)
 
 
 func _holds_torch(unit: DarkUnit) -> bool:
@@ -217,7 +231,7 @@ func _why_broken() -> String:
 		return "기도가 끊겼다"
 	if kind == Kind.DRAIN:
 		return "빼앗을 피가 없다" if logic.carried_blood < 1 else ""
-	if not logic.unit_lit(by):
+	if _lit_start and not logic.unit_lit(by):
 		return "빛을 잃었다"
 	if kind == Kind.STRIKE and not at.on_stage():
 		return "노릴 이가 없다"
@@ -230,7 +244,7 @@ func _stop(why: String) -> void:
 	var who: DarkUnit = by
 	by = null
 	at = null
-	_wait = logic.dark.menace_every
+	_wait = _rest()
 	stopped += 1
 	broken.emit(who, why)
 
@@ -243,7 +257,7 @@ func _land() -> void:
 	var braced: bool = victim != null and victim.haste > 0.0
 	by = null
 	at = null
-	_wait = logic.dark.menace_every
+	_wait = _rest()
 	landed_count += 1
 	if done == Kind.DRAIN:
 		logic.carried_blood = maxi(logic.carried_blood - logic.dark.drain_blood, 0)

@@ -5,7 +5,6 @@ var _fails: int = 0
 
 
 func _init() -> void:
-	OpeningQuest.oath = true
 	_choice()
 	_dawns()
 	_walk()
@@ -25,7 +24,6 @@ func _check(ok: bool, what: String) -> void:
 
 func _run_on(day: int) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
-	run.oath_story = true
 	run.start()
 	run.prologue = false
 	run.opening.skip()
@@ -74,11 +72,11 @@ func _dawns() -> void:
 	SebasErrand.dawn(safe, 6)
 	_check(safe.territory.book.people.size() == people, "발자국을 지우면 아무도 안 잃음")
 	var d10: RunState = _run_on(10)
-	d10.baron_flag = {"k": 7, "base": 8, "day": 8}
+	d10.baron_front.baron_flag = {"k": 7, "base": 8, "day": 8}
 	d10.field_flags["vanguard"] = "held"
 	SebasErrand.pick(d10, "a")
-	d10._baron_dawn(11, false, [] as Array[String])
-	_check(int(d10.baron_flag.k) == 7, "다리 판자를 빼면 깃발이 멈춤 (%d)" % int(d10.baron_flag.k))
+	d10.baron_front._baron_dawn(11, false, [] as Array[String])
+	_check(int(d10.baron_front.baron_flag.k) == 7, "다리 판자를 빼면 깃발이 멈춤 (%d)" % int(d10.baron_front.baron_flag.k))
 	_check(SebasErrand.tomorrow(_run_on(6)).contains("감찰관") and SebasErrand.tomorrow(_run_on(11)) == "", "「내일」 한 줄 · 바르그 전엔 저녁 예고 없음")
 
 
@@ -93,13 +91,11 @@ func _walk() -> void:
 func _stage() -> void:
 	print("[승급 · 서장]")
 	var run: RunState = _run_on(8)
-	run.territory.realm_money = true
-	_check(int(run.territory.stage_up_cost().residents) == 15 and run.territory.lord_meal() == 3, "2단계 = 영지민 15")
+	_check(int(run.territory.stage_up_cost().residents) == 12 and run.territory.lord_meal() == 3, "2단계 = 영지민 12")
 	run.territory.stage = 2
 	_check(run.territory.stage_up_cost().is_empty() and run.territory.lord_meal() == 4, "3단계는 없음 · 식사 4")
-	_check(run.rage_floor() == 0 and not run.rage_on(), "이웃 영지 분노 없음")
 	run.last_night = {"gained": {}}
-	_check(TodoCard.loot_use(run).is_empty(), "빈손이면 짐 줄 없음")
+	_check(_card().loot_use(run).is_empty(), "빈손이면 짐 줄 없음")
 	run.territory.research.open = true
 	var key: String = ""
 	var cost: Dictionary = {}
@@ -120,7 +116,12 @@ func _stage() -> void:
 	for k: String in cost:
 		run.territory.gain(k, 60)
 	run.last_night = {"gained": {key: 3}}
-	_check(TodoCard.loot_use(run).get("kind", "") == "research", "밤에 얻은 %s → 낮 할 일 (%s)" % [key, TodoCard.loot_use(run)])
+	_check(_card().loot_use(run).get("kind", "") == "research", "밤에 얻은 %s → 낮 할 일 (%s)" % [key, _card().loot_use(run)])
 	var seen: Dictionary = {"wait": 1, "bet": 1}
-	var TodoCard: GDScript = load("res://scripts/territory/todo_card.gd")  # 전역 상태를 쓰는 화면 스크립트라 실행 중에 읽음
-	_check(TodoCard.new_thing(seen, {"wait": 2}) and TodoCard.new_thing(seen, {"bread": 1}) and not TodoCard.new_thing(seen, {"wait": 0}), "넘기기는 새 일에서만 멈춤")
+	var card_script: GDScript = load("res://scripts/territory/todo_card.gd")  # 전역 상태를 쓰는 화면 스크립트라 실행 중에 읽음
+	_check(card_script.new_thing(seen, {"wait": 2}) and card_script.new_thing(seen, {"bread": 1}) and not card_script.new_thing(seen, {"wait": 0}), "넘기기는 새 일에서만 멈춤")
+
+
+## 전역 상태를 쓰는 화면 스크립트라 실행 중에 읽음 (이름으로 부르면 테스트가 먼저 컴파일되다 멈춤)
+func _card() -> GDScript:
+	return load("res://scripts/territory/todo_card.gd")

@@ -92,7 +92,7 @@ func check_clinic_built(lines: Array[String]) -> void:
 
 ## 장날 목록: 새 이야기는 둘째 장이 10일 (C-260)
 func market_days() -> PackedInt32Array:
-	return _terr().rules.oath_market_days if OpeningQuest.oath else _terr().rules.market_days
+	return _terr().rules.oath_market_days
 
 
 ## 오늘 장날이 막혔나 (⚑ 뒤 첫 장날)

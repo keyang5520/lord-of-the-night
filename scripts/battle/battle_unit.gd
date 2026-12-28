@@ -79,10 +79,6 @@ func is_active() -> bool:
 	return hp > 0 and not subdued and not escaped
 
 
-func is_front() -> bool:
-	return BattleTypes.is_front_slot(slot)
-
-
 func has_status(status: BattleTypes.Status) -> bool:
 	return statuses.get(status, 0.0) > 0.0
 

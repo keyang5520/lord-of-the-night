@@ -24,8 +24,6 @@ var cross_day: int = -1
 var lure_day: int = -1
 ## 수도원 밀정 {person, from: 시작한 날, guessed: 마지막으로 지목한 날}. 없으면 {}
 var spy: Dictionary = {}
-## 이웃 영지 분노 변화 {영지: n} — 런이 밤 시작 때 가져감
-var rage: Dictionary = {}
 var _t: WeakRef
 
 
@@ -151,7 +149,7 @@ func forced(lines: Array[String]) -> bool:
 		return false
 	friar_day = -1
 	_start("friar", {})
-	lines.append("세바스: 순회 수사가 마을에 왔습니다. 오늘 낮에 한 바퀴 돈답니다. — 가안")
+	lines.append("세바스: 순회 수사가 마을에 왔습니다. 오늘 낮에 한 바퀴 돈답니다.")
 	return true
 
 
@@ -170,7 +168,7 @@ func pick(lines: Array[String]) -> bool:
 	match id:
 		"friar":
 			friar_day = t.day + 1
-			lines.append("세바스: 내일 수도원 수사가 마을을 한 바퀴 돈답니다. (순회 수사 방문 예고) — 가안")
+			lines.append("세바스: 내일 수도원 수사가 마을을 한 바퀴 돈답니다. (순회 수사 방문 예고)")
 			return false
 		"exodus":
 			if t.secret.scale_stage() <= -2:
@@ -251,9 +249,6 @@ func effect_text(choice: Dictionary) -> String:
 	if int(choice.get("mood", 0)) != 0:
 		var who: String = {"person": "그 사람", "family": "그 가족", "all": "모두"}.get(String(choice.get("mood_who", "all")), "")
 		parts.append("%s 기분 %+d (%d일)" % [who, int(choice.mood), int(choice.get("mood_days", 1))])
-	var rg: Dictionary = choice.get("rage", {})
-	for realm: String in rg:
-		parts.append("%s 분노 %+d" % [String(REALM_SHORT.get(realm, realm)), int(rg[realm])])
 	var risk: Dictionary = choice.get("risk", {})
 	if not risk.is_empty():
 		parts.append("%d%% 의심 %+d" % [roundi(float(risk.chance) * 100), int(risk.suspicion)])
@@ -262,9 +257,6 @@ func effect_text(choice: Dictionary) -> String:
 	if String(choice.get("note", "")) != "":
 		parts.append(String(choice.note))
 	return " · ".join(parts) if not parts.is_empty() else "아무 일 없음"
-
-
-const REALM_SHORT: Dictionary = {"west": "서 부족령", "east": "남작령", "south": "수도원령", "north": "드워프"}
 
 
 ## 사건에 답함 (choice = 선택 id). 결과 문장 (못 고르면 "")
@@ -319,9 +311,6 @@ func answer(choice_id: String) -> String:
 		else:
 			t.secret.add(roundi(int(choice.excuse) * r.excuse_fail_mult), name)
 			extra.append("둘러댄 말이 오히려 의심을 샀습니다")
-	var rg: Dictionary = choice.get("rage", {})
-	for realm: String in rg:
-		rage[realm] = int(rage.get(realm, 0)) + int(rg[realm])
 	match String(choice.get("leave", "")):
 		"person":
 			if not p.is_empty():
@@ -483,15 +472,14 @@ func accuse(person_id: int) -> String:
 		spy = {}
 		var before: int = t.suspicion
 		t.secret.add(-r.band_spy_right, "밀정")
-		rage["south"] = int(rage.get("south", 0)) - r.band_spy_rage
 		t.book.remove(p)
-		var line: String = "수도원 밀정은 %s. 묵주와 수첩을 두고 밤길로 떠났습니다. (의심 %+d · 수도원령 분노 −%d) — 가안" % [BattleTypes.josa(String(p.name), "이었습니다", "였습니다"), t.suspicion - before, r.band_spy_rage]
+		var line: String = "수도원 밀정은 %s. 묵주와 수첩을 두고 밤길로 떠났습니다. (의심 %+d)" % [BattleTypes.josa(String(p.name), "이었습니다", "였습니다"), t.suspicion - before]
 		t._day_report.append(line)
 		return line
 	spy.guessed = t.day
 	t.book.add_memory_text(p, "band_spy_wrong", "밀정으로 몰림", -r.band_spy_wrong_mood, r.band_spy_wrong_days)
 	t.add_scale(-r.band_spy_wrong_scale, "밀정 지목")
-	var wrong: String = "%s 밀정이 아니었습니다. 억울한 눈으로 영주 집을 봅니다. (그 사람 기분 −%d · 저울 −%d) — 가안" % [BattleTypes.josa(String(p.name), "은", "는"), r.band_spy_wrong_mood, r.band_spy_wrong_scale]
+	var wrong: String = "%s 밀정이 아니었습니다. 억울한 눈으로 영주 집을 봅니다. (그 사람 기분 −%d · 저울 −%d)" % [BattleTypes.josa(String(p.name), "은", "는"), r.band_spy_wrong_mood, r.band_spy_wrong_scale]
 	t._day_report.append(wrong)
 	return wrong
 
@@ -506,7 +494,7 @@ func daily(report: Array[String]) -> void:
 	if promise_until >= 0 and t.day >= promise_until:
 		promise_until = -1
 		sec.add(r.band_promise_miss, "헌금 약속")
-		report.append("수도원에 약속한 헌금을 내지 않았습니다. 다음 편지는 오지 않을 겁니다. (의심 +%d) — 가안" % r.band_promise_miss)
+		report.append("수도원에 약속한 헌금을 내지 않았습니다. 다음 편지는 오지 않을 겁니다. (의심 +%d)" % r.band_promise_miss)
 	if not spy.is_empty():
 		var k: int = t.day - int(spy.from)
 		if t.book.by_id(int(spy.person)).is_empty():
@@ -514,13 +502,13 @@ func daily(report: Array[String]) -> void:
 		elif k >= r.band_spy_days - 1:
 			spy = {}
 			sec.add(r.band_spy_miss, "밀정")
-			report.append("수도원 밀정을 끝내 찾지 못했습니다. 수도원에 편지가 갔답니다. (의심 +%d) — 가안" % r.band_spy_miss)
+			report.append("수도원 밀정을 끝내 찾지 못했습니다. 수도원에 편지가 갔답니다. (의심 +%d)" % r.band_spy_miss)
 		else:
 			_clue(k + 1)
 	if lure_day >= 0:  # 유인했는데 밤에 나가지 않음
 		lure_day = -1
 		sec.add(r.band_lure_miss, "현상금 사냥꾼")
-		report.append("유인한 현상금 사냥꾼을 만나지 않았습니다. 그가 마을에 소문을 퍼뜨렸습니다. (의심 +%d) — 가안" % r.band_lure_miss)
+		report.append("유인한 현상금 사냥꾼을 만나지 않았습니다. 그가 마을에 소문을 퍼뜨렸습니다. (의심 +%d)" % r.band_lure_miss)
 
 
 ## 오늘 밤에 걸리는 것 (런이 밤 시작 때): 늦게 나가는 분 · 은 십자가 · 유인 핀
@@ -547,24 +535,17 @@ func night_lure(won: bool, notes: Array[String]) -> void:
 	if won:
 		t.secret.add(-r.band_lure_win, "현상금 사냥꾼")
 		t.secret.bounty_scraps += 1
-		notes.append("유인한 현상금 사냥꾼을 쓰러뜨렸습니다. 품에서 수배서 조각이 나왔습니다. (의심 %+d · 조각 %d/%d) — 가안" % [t.suspicion - before, t.secret.bounty_scraps, r.bounty_scraps_burn])
+		notes.append("유인한 현상금 사냥꾼을 쓰러뜨렸습니다. 품에서 수배서 조각이 나왔습니다. (의심 %+d · 조각 %d/%d)" % [t.suspicion - before, t.secret.bounty_scraps, r.bounty_scraps_burn])
 	else:
 		t.secret.add(r.band_lure_miss, "현상금 사냥꾼")
-		notes.append("유인한 현상금 사냥꾼을 놓쳤습니다. (의심 %+d) — 가안" % (t.suspicion - before))
-
-
-## 이웃 영지 분노 변화를 가져감 (런)
-func take_rage() -> Dictionary:
-	var out: Dictionary = rage.duplicate()
-	rage.clear()
-	return out
+		notes.append("유인한 현상금 사냥꾼을 놓쳤습니다. (의심 %+d)" % (t.suspicion - before))
 
 
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
 	return {"event": event.duplicate(), "event_day": event_day, "last_day": last_day.duplicate(), "friar_day": friar_day, "pilgrim_day": pilgrim_day,
-		"promise_until": promise_until, "rest_day": rest_day, "cross_day": cross_day, "lure_day": lure_day, "spy": spy.duplicate(), "rage": rage.duplicate()}
+		"promise_until": promise_until, "rest_day": rest_day, "cross_day": cross_day, "lure_day": lure_day, "spy": spy.duplicate()}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -583,7 +564,3 @@ func load_dict(d: Dictionary) -> void:
 	lure_day = int(d.get("lure_day", -1))
 	var s: Dictionary = d.get("spy", {})
 	spy = {} if s.is_empty() else {"person": int(s.person), "from": int(s.from), "guessed": int(s.get("guessed", -1))}
-	rage.clear()
-	var rg: Dictionary = d.get("rage", {})
-	for key: String in rg:
-		rage[key] = int(rg[key])

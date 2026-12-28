@@ -116,15 +116,7 @@ func _ready() -> void:
 	_over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_over.draw.connect(_draw_over)
 	add_child(_over)
-	skip_button = Button.new()
-	skip_button.name = "StorySkip"
-	skip_button.text = "건너뛰기 ▶▶"
-	skip_button.focus_mode = Control.FOCUS_NONE
-	skip_button.tooltip_text = "장면 건너뛰기 (Esc)"
-	skip_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip_button.position = Vector2(-140, 16)
-	skip_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip_button.pressed.connect(skip)
+	skip_button = GameTheme.skip_button("StorySkip", skip)
 	add_child(skip_button)
 	_black = ColorRect.new()
 	_black.color = Color.BLACK
@@ -218,6 +210,9 @@ func _next() -> void:
 		_line = 0
 		var page: Dictionary = script_data.pages[_page]
 		_bg = String(page.get("bg", ""))
+		var state: Node = get_node_or_null("/root/GameState")
+		if state != null:
+			state.music.hold(self, "supper" if _bg in ["supper", "hall", "archive"] else ("finale" if _bg in ["burning", "march"] else ""))
 		_left = String(page.get("left", ""))
 		_right = String(page.get("right", ""))
 		_show_lamp(String(page.get("lamp", "")))
@@ -279,8 +274,8 @@ func _show_line(line: Dictionary) -> void:
 	_name.visible = _name.text != ""
 	_text.text = String(line.get("text", ""))
 	var size_px: int = 15 if _kind in ["whisper", "small"] else 18
-	_text.add_theme_font_size_override("font_size", size_px)
-	_text.add_theme_color_override("font_color", THOUGHT_COLOR if _kind == "thought" else (NARR_COLOR if _kind == "narr" else TEXT_COLOR))
+	_text.add_theme_font_size_override("font_size", GameTheme.read_size(size_px))
+	_text.add_theme_color_override("font_color", THOUGHT_COLOR if _kind == "thought" else (Color.WHITE if GameTheme.contrast() else (NARR_COLOR if _kind == "narr" else TEXT_COLOR)))
 	_box.add_theme_stylebox_override("panel", _whisper_style if _kind == "whisper" else _say_style)
 	_shown = 0.0
 	_text.visible_characters = 0
@@ -313,7 +308,7 @@ func _draw_art() -> void:
 			opts = {"shadow": 1.0, "eyes": 1.0 if _face(_right) in ["angry", "fang", "smug"] else 0.0}
 		"cellar":
 			var gs: Node = get_node_or_null("/root/GameState")  # 이름으로 부르면 화면 테스트에서 이 스크립트가 컴파일이 안 됨
-			opts = {"lit": gs.run.oath_done.size() if gs != null and gs.run != null else 0}
+			opts = {"lit": gs.run.rescue_log.oath_done.size() if gs != null and gs.run != null else 0}
 	StoryArt.draw(_art, view, _bg, _clock, opts)
 	_draw_person(_left, Vector2(view.x * 0.2, view.y * 0.48), true)
 	_draw_person(_right, Vector2(view.x * 0.8, view.y * 0.48), false)

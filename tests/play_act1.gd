@@ -269,15 +269,15 @@ func _manage(t: TerritoryLogic) -> void:
 		t.stage_up()
 	var run: RunState = gs.run
 	_build(t, "portal")  # 새 이야기 (C-320): 포탈이 있어야 거점에서 출발
-	for data: ExclusiveData in run.exclusive_list():  # 서장 「송곳니 목걸이」와 동료 전용 아이템 (C-264)
-		run.craft_exclusive(data)
+	for data: ExclusiveData in run.gear_rack.exclusive_list():  # 서장 「송곳니 목걸이」와 동료 전용 아이템 (C-264)
+		run.gear_rack.craft_exclusive(data)
 	if run.opening.active():
-		for g: Dictionary in run.gear:
-			if String(g.id) == "ashen_fang_tooth" and run.gear_wearer(int(g.uid)) == "":
-				run.equip("lord", int(g.uid))
-		if run.edicts.all(func(e: String) -> bool: return e == ""):
-			for entry: String in run.edict_set.drawer.duplicate():
-				if run.equip_edict(entry):
+		for g: Dictionary in run.gear_rack.gear:
+			if String(g.id) == "ashen_fang_tooth" and run.gear_rack.gear_wearer(int(g.uid)) == "":
+				run.gear_rack.equip("lord", int(g.uid))
+		if run.spoils.edicts.all(func(e: String) -> bool: return e == ""):
+			for entry: String in run.spoils.edict_set.drawer.duplicate():
+				if run.spoils.equip_edict(entry):
 					break
 
 
@@ -349,7 +349,7 @@ func _ready_party(run: RunState) -> void:
 		if run.territory_day() >= 7:
 			for named: String in HELP_COMPANIONS:
 				if not run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named):
-					var data: Variant = RunState.rescue_data(named)
+					var data: Variant = RescueLog.rescue_data(named)
 					run.add_hunter(2, data.job, data.display_name, named)
 			for b: Dictionary in run.territory.buildings:
 				if b.id == "hunters_guild":
@@ -580,7 +580,7 @@ func _run() -> void:
 	DepartureFx.skip_all = true
 	OpeningCutscene.skip_next = true
 	if story:
-		gs.start_new_run(gs.FIELD_PLAN, true)
+		gs.start_new_run()
 	else:
 		gs.start_new_run()
 	gs.run.rng.seed = seed_value
@@ -613,7 +613,7 @@ func _run() -> void:
 			"dark_battle": await _battle()
 			"reward": await _reward()
 			"dusk":
-				if gs.run.hunters_due():
+				if gs.run.defense.hunters_due():
 					current_scene._defend()
 				else:
 					current_scene._depart()

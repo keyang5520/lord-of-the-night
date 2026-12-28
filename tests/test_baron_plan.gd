@@ -14,7 +14,6 @@ func _init() -> void:
 	_run("10일 준비 핀", _test_prep)
 	_run("바르그가 내려옴", _test_varg)
 	_run("결전 구성 · 원군 · 못 온 동료", _test_finale)
-	_run("기존 새 게임은 그대로", _test_old)
 	_run("저장", _test_save)
 	_run("새벽 소식", _test_dawn)
 	print("")
@@ -34,11 +33,10 @@ func _check(cond: bool, label: String) -> void:
 
 
 ## 서장이 끝난 새 이야기의 n일
-func _story(day: int, story: bool = true, mates: Array = ["h_bram", "h_brann"]) -> RunState:
+func _story(day: int, mates: Array = ["h_bram", "h_brann"]) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7
 	run.start()
-	run.oath_story = story
 	TestPreset._skip_opening(run, run.territory)
 	run.night_index = day - 1
 	run.territory.day = day
@@ -47,36 +45,36 @@ func _story(day: int, story: bool = true, mates: Array = ["h_bram", "h_brann"]) 
 	for named: String in mates:
 		var row: Dictionary = {"h_bram": [2, "archer", "브람"], "h_brann": [3, "warrior", "브란"], "h_kas": [3, "assassin", "카스"], "h_sera": [3, "archer", "세라"], "h_elin": [3, "healer", "엘린"]}
 		run.add_hunter(int(row[named][0]), String(row[named][1]), String(row[named][2]), named, [])
-		if not run.oath_done.has(named):
-			run.oath_done.append(named)
+		if not run.rescue_log.oath_done.has(named):
+			run.rescue_log.oath_done.append(named)
 	return run
 
 
 func _dawn(run: RunState, day: int, expanded: bool = false) -> Array[String]:
 	var notes: Array[String] = []
-	run._baron_dawn(day, expanded, notes)
+	run.baron_front._baron_dawn(day, expanded, notes)
 	return notes
 
 
 func _test_flag() -> void:
 	var run: RunState = _story(8)
 	run.territory.audit.result = {"grade": "A", "done": true, "day": 7}
-	_check(_dawn(run, 7).is_empty() and run.baron_flag.is_empty(), "7일까지는 깃발 없음")
+	_check(_dawn(run, 7).is_empty() and run.baron_front.baron_flag.is_empty(), "7일까지는 깃발 없음")
 	var notes: Array[String] = _dawn(run, 8)
-	_check(int(run.baron_flag.get("k", 0)) == 8 and "".join(notes).contains("창을 보냈군요"), "감찰 A여도 8일 새벽에 8칸")
-	_check(bool(run.counter.get("vanguard", false)) and int(run.counter.day) == 8 and run.territory.reasons.defense_advice == "due", "오늘 밤 선발대 · 방어 시설 권유")
+	_check(int(run.baron_front.baron_flag.get("k", 0)) == 8 and "".join(notes).contains("창을 보냈군요"), "감찰 A여도 8일 새벽에 8칸")
+	_check(bool(run.defense.counter.get("vanguard", false)) and int(run.defense.counter.day) == 8 and run.territory.reasons.defense_advice == "due", "오늘 밤 선발대 · 방어 시설 권유")
 	_dawn(run, 9)
-	_check(int(run.baron_flag.k) == 8, "9일 새벽: 깃발이 서 있음")
+	_check(int(run.baron_front.baron_flag.k) == 8, "9일 새벽: 깃발이 서 있음")
 	_dawn(run, 10)
-	_check(int(run.baron_flag.k) < 8, "10일 새벽부터 걸어옴 (%d칸)" % int(run.baron_flag.k))
+	_check(int(run.baron_front.baron_flag.k) < 8, "10일 새벽부터 걸어옴 (%d칸)" % int(run.baron_front.baron_flag.k))
 	var low: RunState = _story(8)
 	low.territory.audit.result = {"grade": "C", "done": true, "day": 7}
-	low.counter = {"day": 9, "realm": "north", "finale": false}
+	low.defense.counter = {"day": 9, "realm": "north", "finale": false}
 	_dawn(low, 8)
-	_check(int(low.baron_flag.k) == 7 and not bool(low.counter.get("vanguard", false)), "C면 7칸 · 다른 반격이 잡혀 있으면 미룸")
-	low.counter = {}
+	_check(int(low.baron_front.baron_flag.k) == 7 and not bool(low.defense.counter.get("vanguard", false)), "C면 7칸 · 다른 반격이 잡혀 있으면 미룸")
+	low.defense.counter = {}
 	_dawn(low, 9)
-	_check(bool(low.counter.get("vanguard", false)) and int(low.counter.day) == 9, "빈 밤에 다시 잡힘")
+	_check(bool(low.defense.counter.get("vanguard", false)) and int(low.defense.counter.day) == 9, "빈 밤에 다시 잡힘")
 
 
 func _test_vanguard() -> void:
@@ -90,13 +88,13 @@ func _test_vanguard() -> void:
 	_check(size.call("B", false) == 3 and size.call("A", false) == 2 and size.call("C", false) == 4 and size.call("B", true) == 2 and size.call("S", true) == 2 and size.call("C", true) == 3, "적 수: B 3 · A 2 · C 4 · 명령서 −1 · 가장 적어도 2")
 	size.call("B", false)
 	run.field_flags["audit7:powder"] = true
-	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	run.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
 	run.night_index = 6
-	_check(run.vanguard_tonight() and run.defense_wave_count() == 2 and run.counter_text().contains("선발대"), "오늘 밤 = 선발대, 두 웨이브 (%s)" % run.counter_text())
-	run.start_hunters({})
-	_check((run.hunters.waves as Array).size() == 2 and bool(run.hunters.prep.get("trap", false)), "두 웨이브 · 화약 자국을 봤으면 덫이 깔림")
-	var enc: EncounterData = run.hunters_encounter()
-	var logic: DarkBattleLogic = run.dark_defense(enc, 5)
+	_check(run.defense.vanguard_tonight() and run.defense.defense_wave_count() == 2 and run.defense.counter_text().contains("선발대"), "오늘 밤 = 선발대, 두 웨이브 (%s)" % run.defense.counter_text())
+	run.defense.start_hunters({})
+	_check((run.defense.hunters.waves as Array).size() == 2 and bool(run.defense.hunters.prep.get("trap", false)), "두 웨이브 · 화약 자국을 봤으면 덫이 깔림")
+	var enc: EncounterData = run.defense.hunters_encounter()
+	var logic: DarkBattleLogic = run.defense.dark_defense(enc, 5)
 	_check(enc.title.contains("남작의 선발대") and logic.door_limit() == 2 and logic.waves_total() == 2, "문에 둘이 닿으면 짐 (%s)" % enc.title)
 	logic.start()
 	logic.door_hits = 2
@@ -108,11 +106,11 @@ func _finish(held: int) -> RunState:
 	var run: RunState = _story(8)
 	run.territory.audit.result = {"grade": "B", "done": true, "day": 7}
 	run.night_index = 6
-	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
-	run.start_hunters({})
+	run.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	run.defense.start_hunters({})
 	for i in held:
-		run.hunters_battle_done(BattleOutcome.Result.VICTORY)
-	run.finish_hunters()
+		run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)
+	run.defense.finish_hunters()
 	return run
 
 
@@ -127,14 +125,14 @@ func _test_portal_offer() -> void:
 
 func _test_results() -> void:
 	var won: RunState = _finish(2)
-	_check(won.field_flags.get("vanguard") == "held" and won.field_flags.has("base_open:e_t7") and won.act_over == "" and won.counter.is_empty(), "둘 다 막음: 7칸 거점이 열림")
+	_check(won.field_flags.get("vanguard") == "held" and won.field_flags.has("base_open:e_t7") and won.act_over == "" and won.defense.counter.is_empty(), "둘 다 막음: 7칸 거점이 열림")
 	_check("".join(won.last_night.notes).contains("이틀이면 본대가 온다"), "달아나던 병사의 한마디")
 	for held: int in [1, 0]:
 		var lost: RunState = _finish(held)
 		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "" and not lost.field_flags.has("base_open:e_t7"), "%d웨이브만 막음: 게임 오버 아님 · 거점은 안 열림" % held)
 	var away: RunState = _story(8)
-	away.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
-	away._finish_counter(0, {})
+	away.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	away.defense._finish_counter(0, {})
 	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "", "사냥을 나가도 이야기는 이어짐")
 
 
@@ -178,7 +176,7 @@ func _test_prep() -> void:
 
 func _test_varg() -> void:
 	var run: RunState = _story(11)
-	run.baron_flag = {"k": 8, "base": 8, "day": 8}
+	run.baron_front.baron_flag = {"k": 8, "base": 8, "day": 8}
 	run.field_flags["vanguard"] = "lost"
 	_check(not "".join(_dawn(run, 10, true)).contains("바르그"), "10일 새벽엔 아직")
 	_check("".join(_dawn(run, 11, true)).contains("바르그가 제 성을 비우고") and run.field_flags.has("base_open:e_t14"), "10일 밤이 지나면 14칸 거점이 열림")
@@ -192,9 +190,8 @@ func _test_varg() -> void:
 
 
 func _test_finale() -> void:
-	var run: RunState = _story(12, true, ["h_bram", "h_brann", "h_kas"])
+	var run: RunState = _story(12, ["h_bram", "h_brann", "h_kas"])
 	run.night_index = 11
-	run.realm_rage = {"west": 80, "south": 80, "north": 80, "east": 80}
 	run.field_flags["gate:east"] = true
 	_check(BaronPlan.supper_due(run), "12일 저녁: 결전에 나가기 전 마지막 저녁")
 	run.field_flags["prep10:powder"] = true
@@ -235,32 +232,14 @@ func _test_finale() -> void:
 			_check(GimmickLamp.VOWS.has(run.named_of(u.data.id)) and GimmickLamp.named(u) == run.named_of(u.data.id), "%s: 제 약속" % u.get_display_name())
 
 
-func _test_old() -> void:
-	var run: RunState = _story(8, false)
-	run.territory.audit.result = {"grade": "A", "done": true, "day": 7}
-	_dawn(run, 8)
-	_check(run.baron_flag.is_empty() and run.counter.is_empty(), "옛 이야기: 감찰 A면 10일 · 선발대 없음")
-	_check(run.territory.reasons.market_days().has(11), "옛 이야기: 장날 11일")
-	run.field_flags["gate:east"] = true
-	run.night_index = 11
-	var night: NightMapLogic = run.make_night_map()
-	var pin: Dictionary = night.pin_at(night.map.sites_by_role("core", "east")[0])
-	_check(int(pin.level) == 12 and String(pin.battles[2]) == "road_patrol|baron|crossbowman", "옛 이야기: 결전 그대로")
-	_check(not BaronPlan.prep_due(run) and not BaronPlan.supper_due(run), "준비 · 저녁 없음")
-
-
 func _test_dawn() -> void:
-	var run: RunState = _story(4, true, ["h_bram"])
+	var run: RunState = _story(4, ["h_bram"])
 	_check("".join(BaronPlan.dawn_lines(run, 3)).contains("하나 매단답니다") and BaronPlan.dawn_lines(run, 3).is_empty(), "3일: 교수형 소문 한 번")
 	run.add_hunter(3, "assassin", "카스", "h_kas", [])
 	run.add_hunter(3, "archer", "세라", "h_sera", [])
 	var said: String = "".join(BaronPlan.dawn_lines(run, 6))
 	_check(said.contains("받는 사람 칸만 긁혀") and said.contains("태양 도장") and said.contains("마차가 두 대"), "카스의 장부 · 세라의 수배서 · 마차 두 대")
 	_check("".join(BaronPlan.dawn_lines(run, 10)).contains("북쪽 고개"), "10일: 화약 수레 소문")
-	var notes: Array = []
-	var old: RunState = _story(4, false)
-	old._rescue_dawn(4, notes)
-	_check(notes.is_empty(), "옛 이야기에는 없음")
 	run.field_flags["gate:east"] = true
 	run.field_flags.erase("clue:east:1")
 	_check(run.main_quest_stage() == 5, "바르그 뒤 = 마지막 목표")
@@ -272,8 +251,8 @@ func _test_dawn() -> void:
 
 func _test_save() -> void:
 	var run: RunState = _story(8)
-	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	run.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
 	run.territory.reasons.vanguard = "wait"
 	run.field_flags["prep10_pick"] = "bond:h_brann"
 	var copy: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(bool(copy.counter.vanguard) and copy.territory.reasons.vanguard == "wait" and copy.field_flags.prep10_pick == "bond:h_brann", "선발대 · 준비가 저장됨")
+	_check(bool(copy.defense.counter.vanguard) and copy.territory.reasons.vanguard == "wait" and copy.field_flags.prep10_pick == "bond:h_brann", "선발대 · 준비가 저장됨")

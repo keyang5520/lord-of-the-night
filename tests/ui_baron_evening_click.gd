@@ -62,12 +62,11 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var run: RunState = gs.run
-	run.oath_story = true
 	run.opening.skip()
 	run.night_index = 8  # 10일 밤 앞
 	for named: String in ["h_bram", "h_kas", "h_sera"]:
 		if not BaronScenes.has_named(run, named):
-			var data: RescueData = RunState.rescue_data(named)
+			var data: RescueData = RescueLog.rescue_data(named)
 			run.add_hunter(2, data.job, data.display_name, named)
 	var t: TerritoryLogic = run.territory
 	t.day = 10
@@ -149,6 +148,5 @@ func _run() -> void:
 	var sorted: Array = order.duplicate()
 	sorted.sort()
 	_check(order == sorted and not order.has(-1), "장면 순서 %s" % [order])
-	_check(EndingText.lines_for("won:east", 12).size() == 9 and EndingText.lines_for("won:east", 12, true).size() == 13, "옛 이야기의 엔딩은 그대로")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

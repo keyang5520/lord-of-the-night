@@ -9,6 +9,7 @@ display_name = "도적 야영지 (테스트 판)"
 region = "test"
 site = "camp"
 pin_kinds = PackedStringArray()
+backdrop = "camp"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(640, 250)
 light_radii = PackedFloat32Array(150)

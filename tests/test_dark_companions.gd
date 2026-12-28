@@ -11,7 +11,6 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run("데이터: 1막 다섯 · 합류 ★ · 사연 7 · 사연 무대 7", _test_data)
 	_run("밤 동료는 이름 있는 다섯만: 무작위 경로에 모험가가 안 나옴 · 관리인은 나옴", _test_named_only)
 	_run("영입 쪽지: 다섯만 걸림 · 브란 쪽지 (길드를 지으면) · 메인 보상 후보", _test_notes)
@@ -56,7 +55,7 @@ func _build(run: RunState, id: String, level: int = 1) -> void:
 
 
 func _join(run: RunState, named: String) -> String:
-	var data: RescueData = RunState.rescue_data(named)
+	var data: RescueData = RescueLog.rescue_data(named)
 	return run.add_hunter(data.join_star, data.job, data.display_name, named)
 
 
@@ -75,8 +74,8 @@ func _test_data() -> void:
 	var want: Array[String] = ACT1.duplicate()
 	want.sort()
 	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 브람 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
-	_check(RunState.rescue_data("h_brann").join_star == 1 and RunState.rescue_data("h_sera").join_star == 2 and RunState.rescue_data("h_kas").join_star == 2 and RunState.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
-	_check(RunState.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "브람은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
+	_check(RescueLog.rescue_data("h_brann").join_star == 1 and RescueLog.rescue_data("h_sera").join_star == 2 and RescueLog.rescue_data("h_kas").join_star == 2 and RescueLog.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
+	_check(RescueLog.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "브람은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
 	_check(stories.size() == 7, "사연 7개")
 	var bad: PackedStringArray = []
@@ -118,7 +117,7 @@ func _test_named_only() -> void:
 	var visitor_s: int = 0
 	for i in 200:
 		run.rng.seed = i + 1
-		var v: String = run._random_visitor()
+		var v: String = run.spoils._random_visitor()
 		visitor_h += 1 if v.begins_with("visitor:hunter") else 0
 		visitor_s += 1 if v.begins_with("visitor:sup") else 0
 	_check(visitor_h == 0 and visitor_s > 40, "밤의 전리품 「찾아온 사람」: 모험가 없음 · 관리인은 나옴 (%d / 200번)" % visitor_s)
@@ -251,7 +250,7 @@ func _test_story_flow() -> void:
 	night.recruited.connect(func(id: String) -> void: got.append(id))
 	night.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(got == (["story:st_brann_1"] as Array[String]), "이기면 밤 지도가 사연 승리를 알림")
-	run.on_rescued("story:st_brann_1")
+	run.rescue_log.on_rescued("story:st_brann_1")
 	_check(run.stories.status("st_brann_1") == StoryQuests.PROMOTE and run.stories.choice_pending() == "", "★2 사연은 선택 없이 새벽 승급 대기")
 	var notes: Array[String] = []
 	run._story_dawn(notes)
@@ -285,7 +284,7 @@ func _test_star3() -> void:
 	_check(run.stories.status("st_brann_2") == StoryQuests.OPEN, "8번: 「팔린 칼」이 열림")
 	run.territory.logistics._put("steel", 10)
 	_check(run.stories.do_prep("st_sera"), "낮 준비")
-	run.on_rescued("story:st_sera")
+	run.rescue_log.on_rescued("story:st_sera")
 	_check(run.stories.status("st_sera") == StoryQuests.WON and run.stories.choice_pending() == "st_sera", "★3 사연은 이긴 뒤 선택을 기다림")
 	var notes: Array[String] = []
 	run._story_dawn(notes)
@@ -314,10 +313,8 @@ func _test_star3() -> void:
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 3)
 	_join(run2, "h_sera")
-	run2.realm_rage["west"] = 40
 	run2.stories.state["st_sera"] = StoryQuests.WON
 	run2.stories.choose("st_sera", "a")
-	_check(int(run2.realm_rage["west"]) == 25 and String(run2.stories.picks["st_sera"]) == "a", "「가죽을 돌려준다」: 서 분노 −15 · 갈래 가")
 
 
 func _test_all_stories() -> void:
@@ -337,7 +334,7 @@ func _test_all_stories() -> void:
 		run.territory.items["herb"] = 10
 		var prepped: bool = run.stories.do_prep(story.id)
 		var pins: Array[Dictionary] = run.stories.night_pins()
-		run.on_rescued("story:" + story.id)
+		run.rescue_log.on_rescued("story:" + story.id)
 		var chose: bool = true
 		if story.has_choice():
 			chose = run.stories.choice_pending() == story.id and not run.stories.choose(story.id, "a").is_empty()

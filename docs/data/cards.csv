@@ -25,7 +25,7 @@ outside_dawn,관 밖의 새벽,night,battle,common,shadow,cost,120,3,밤 +2시�
 late_return,새벽 지각생,night,battle,common,shadow,,30,,06시 뒤 30분 동안 햇빛 피해 없음,
 shadow_back,등 뒤의 그림자,night,battle,uncommon,shadow,,25,3,선제 전투 낚아채기 피해 +25%. 그림자 걸음 비용 피 3,그림자 걸음 피 비용은 아직 (C-004)
 bat_swarm,박쥐 떼,night,battle,uncommon,shadow,,1,,박쥐 정찰 +1번,
-quiet_hand,조용한 손,night,home,uncommon,shadow,,40,,밤에 오르는 영지 분노 −40%,내리는 값은 그대로 (C-297)
+quiet_hand,조용한 손,night,home,uncommon,shadow,,40,,밤에 오르는 의심 −40%,
 night_march,밤의 행군,night,battle,rare,shadow,,1,,선제 · 기습 전투에서 영주 카드가 모두 찬 채 시작,
 accomplice_village,공범의 마을,day,home,rare,shadow,,10,70,기분 70↑ 영지민은 의심 사건에 끼지 않음. 사혈 피 +10%,
 shadow_lord,그림자 군주,night,battle,unique,shadow,,60,,밤 +1시간. 안개 없음 (열린 자리가 처음부터 다 보임),

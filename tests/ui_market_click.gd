@@ -144,7 +144,6 @@ func _run() -> void:
 	var m: MarketLogic = t.shop.market
 	t.gate.applicants.clear()
 	t.castle.make_petitions().clear()
-	t.rules.gate_visit_chance = 0.0
 	print("[6일 아침 결산 창의 상인 줄]")
 	_check(_text("LedgerMarket").begins_with("상인: 이번엔") and _text("LedgerMarket").contains("계약 제안"), "결산 창: %s" % _text("LedgerMarket"))
 	_check(Rect2(0, 0, 1152, 648).encloses(_scene._report_box.get_global_rect()), "창이 화면 안 (%s)" % _scene._report_box.get_global_rect())

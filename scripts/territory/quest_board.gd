@@ -533,7 +533,7 @@ func recruit_stage() -> int:
 static func recruit_info(qd: QuestData) -> Dictionary:
 	var parts: PackedStringArray = qd.recruit.split(":")
 	if parts[0] == "named":
-		var r: RescueData = RunState.rescue_data(parts[1] if parts.size() > 1 else "")
+		var r: RescueData = RescueLog.rescue_data(parts[1] if parts.size() > 1 else "")
 		if r == null:
 			return {}
 		var star: int = r.join_star if r.kind == "hunter" else r.star  # 이름 있는 동료의 ★ = 합류 ★ (승급 단계의 시작, C-203 4-1)

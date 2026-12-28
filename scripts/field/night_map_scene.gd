@@ -224,7 +224,7 @@ func _ready() -> void:
 	_night.village_opened.connect(_open_village)  # 종족 마을 (C-112 ⑤)
 	_night.battle_requested.connect(_on_battle_requested)
 	_night.recruited.connect(func(unit_id: String) -> void:
-		_run.on_rescued(unit_id)  # 영입 쪽지 전투면 아침 합류 (C-123)
+		_run.rescue_log.on_rescued(unit_id)  # 영입 쪽지 전투면 아침 합류 (C-123)
 		_night.party_ids = _run.tonight_party_ids()
 		_night.party_level = _run.party_level()
 		_night.party_power = _run.party_power()
@@ -1093,7 +1093,7 @@ func _open_cart() -> void:
 	add_child(layer)
 	_cart_screen = ShopScreen.new()
 	_cart_screen.setup(_run.territory, "buy", _run.territory.dark_merchant)
-	_cart_screen.traded.connect(func() -> void: _run.collect_bought_gear())
+	_cart_screen.traded.connect(func() -> void: _run.gear_rack.collect_bought_gear())
 	_cart_screen.closed.connect(func() -> void:
 		layer.queue_free()
 		_refresh())
@@ -1487,7 +1487,7 @@ func _draw_map(c: Control) -> void:
 	var realm: String = rule_realm()
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
-		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 100), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color((info.color as Color).lightened(0.4), 0.9))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 100), "%s · %s" % [info.name, info.rule], HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x - 32.0, 15, Color((info.color as Color).lightened(0.4), 0.9))
 	var sus_line: String = sus_realm_line(realm)
 	if sus_line != "":  # 의심 효과 한 줄 (C-161): 규칙 줄 아래
 		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 120), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color(1.0, 0.6, 0.5, 0.8))
@@ -2015,7 +2015,9 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 				c.draw_circle(pos, 1.5, NightMapArt.INK)
 		if s.has("depth") and close:  # 지하 층 수
 			c.draw_string(NightMapArt.font(15), pos + Vector2(-r - 18, 4), "B%d" % int(s.depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.75, 0.95, 0.8, 0.9))
-	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at
+	var lane: bool = pin.has("lane") and not bool(pin.lane.get("taken", false))
+	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at or lane
+	var plain: bool = not bright and NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) and not pin.has("oath_rescue") and not pin.has("prep") and not pin.has("side")  # 이름 없는 무리는 점으로 물러남
 	if role != "castle" and (near.has(id) or id == _hover or id == _selected):
 		c.draw_arc(pos, r + ZOOM_RING[_zoom_step], 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
@@ -2029,15 +2031,21 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		return
 	var kind: String = String(pin.kind)
 	if not _night.site_marked(id):  # 그림은 다섯 종류, 상태는 밝기로 (C-320)
-		if close:
+		if plain:  # 이름 없는 무리: 옆길 · 목표보다 눈에 띄지 않게 작고 흐린 점
+			var speck: float = 4.0 if close else 2.0
+			c.draw_circle(pos, speck + 1.5, Color(NightMapArt.INK, 0.8))
+			c.draw_circle(pos, speck, Color(GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY), 0.5))
+		elif close:
 			_draw_medal(c, NightMapArt.pin_medal(kind, _night.is_battle_pin(pin)), pos, Color.WHITE if bright else FAR_TINT)
 		else:
 			c.draw_circle(pos, maxf(r - 1.0, 2.5), NightMapArt.INK)
 			c.draw_circle(pos, maxf(r - 2.0, 2.0), Color(GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY), 1.0 if bright else 0.55))
+	if lane:
+		_draw_lane(c, id, pin.lane, pos, r, close)
 	if not close:
 		return
 	if _night.errand_note(id) != "":  # 세바스가 낮에 손을 써 둔 자리: 작은 종
-		var bell: Texture2D = load(TodoCard.BELL)
+		var bell: Texture2D = PixelArt.texture("ui", "bell_mark")  # 들고 있는 그림 (그리다가 놓으면 흰 네모가 됨)
 		c.draw_texture_rect(bell, Rect2(pos + Vector2(r - 6.0, -r - 14.0), Vector2(24, 24)), false)
 	if pin.has("oath_rescue") and not _tour_on:  # 구할 사람의 얼굴 (C-259). 세바스가 가리키는 동안엔 이름표가 그 자리에
 		var face: Texture2D = DarkHud.tex("ally/face_" + String(pin.oath_rescue))
@@ -2047,6 +2055,32 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			c.draw_rect(frame.grow(2.0), NightMapArt.INK)
 			c.draw_texture_rect(face, frame, false)
 			c.draw_rect(frame, NightMapArt.RING, false, 2.0)
+
+
+## 오늘 밤의 옆길: 은빛 고리 두 겹 + 이름 · 보상 이름표 (멀리서도 고리는 보임)
+func _draw_lane(c: Control, id: String, row: Dictionary, pos: Vector2, r: float, close: bool) -> void:
+	var far: float = r + (9.0 if close else 4.0)  # 은빛 모서리 넷: 갈 수 있는 곳 · 목표의 둥근 고리와 모양부터 다르게
+	var arm: float = 9.0 if close else 4.0
+	for side: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var corner: Vector2 = (pos + side * far).round()
+		var hook := PackedVector2Array([corner - Vector2(side.x * arm, 0), corner, corner - Vector2(0, side.y * arm)])
+		c.draw_polyline(hook, NightMapArt.INK, 6.0 if close else 4.0)
+		c.draw_polyline(hook, MoonTheme.SILVER, 2.0)
+	if not close or _tour_on:
+		return
+	var font: Font = NightMapArt.font(15)
+	var blood: bool = int(row.blood) > 0
+	var icon: Texture2D = NightMapArt.glyph("drop" if blood else "bag")
+	var icon_w: float = 20.0 if icon != null else 0.0
+	var name_w: float = font.get_string_size(String(row.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+	var text_w: float = font.get_string_size(String(row.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + icon_w
+	var size := Vector2(ceilf(maxf(name_w, text_w)) + 18.0, 44.0)
+	var box: Rect2 = _free_box(id, [pos + Vector2(-size.x / 2.0, far + 6.0), pos + Vector2(-size.x / 2.0, -far - 6.0 - size.y)], size)
+	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.93), MoonTheme.SILVER, 1, 0), box)
+	c.draw_string(font, box.position + Vector2(9, 18), String(row.name), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MoonTheme.SILVER_HI)
+	if icon != null:  # 보상: 피 = 핏방울 · 그 밖 = 자루 (색을 못 가려도 읽히게)
+		c.draw_texture_rect(icon, Rect2(box.position + Vector2(8, 23), Vector2(16, 16)), false)
+	c.draw_string(font, box.position + Vector2(9 + icon_w, 37), String(row.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MoonTheme.BLOOD_HI if blood else GameTheme.GOLD)
 
 
 ## 끝낸 곳 (C-320): 어둡고 작은 점
@@ -2596,7 +2630,7 @@ func _refresh() -> void:
 	_bag_label.text = str(carried)
 	_portrait.level = int(_run.levels.get("lord", 1))
 	_info.text = "%d일 밤%s%s%s%s" % [_night.day, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "", chain,
-		"  · " + _run.counter_text() if _run.counter_text() != "" else "",
+		"  · " + _run.defense.counter_text() if _run.defense.counter_text() != "" else "",
 		" · 포탈 %d/%d" % [_night.portal_hops_left, _night.portal_hops_max] if _night.portal_hops_max > 0 else ""]  # 포탈 건너가기 (C-171)
 	var tip: PackedStringArray = ["%d일 밤 · %s" % [_night.day, _night.map.display_name], "영지 피 %d" % _night.blood_left(),
 		"오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")]
@@ -2627,7 +2661,8 @@ func _refresh() -> void:
 	_abilities.visible = _night.map_on()
 	_camp_button.visible = _night.has_map_skill(NightMapLogic.OSRIC)
 	_camp_button.disabled = not _night.can_camp()
-	_home_button.text = "귀환 %s" % NightMapLogic.duration_text(home)
+	_home_button.text = "귀환
+%s" % NightMapLogic.duration_text(home)
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	_bar.reset_size()
 	_bar.position = Vector2(map_rect.end.x - 10 - 36 - 42 - 8 - _bar.size.x, map_rect.end.y - 8 - _bar.size.y)
@@ -2673,7 +2708,7 @@ func quest_rows() -> Array[Dictionary]:
 		return out
 	var q: QuestLog = _run.quests
 	var main: String = q.main_line(_night.flags, true)
-	var star: Dictionary = q.main_now(_night.flags, true) if _run.oath_story and q.stage(_night.flags) >= 2 else {}  # ★과 같은 줄은 아래에서 뺌 (C-321)
+	var star: Dictionary = q.main_now(_night.flags, true) if q.stage(_night.flags) >= 2 else {}  # ★과 같은 줄은 아래에서 뺌 (C-321)
 	var star_who: String = String((star.get("row", {}) as Dictionary).get("who", ""))
 	if main != "":
 		var main_at: String = q.main_site(_night.flags)
@@ -2684,6 +2719,9 @@ func quest_rows() -> Array[Dictionary]:
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
 			out.append({"text": "♥ %s 구하기 (%s쪽)" % [String(info.name), String(NightMapData.REALMS.get(_night.site_realm(String(info.site)), {}).get("name", "")).left(1)], "at": String(info.site)})
+	var lanes: Dictionary = _night.lanes()
+	for at: String in lanes:  # 오늘 밤의 옆길 둘
+		out.append({"text": "◇ %s — %s (%s쪽)" % [String(lanes[at].name), String(lanes[at].text), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)], "at": at})
 	for at: String in _night.pins:  # 결전 준비 (C-260)
 		if _night.pins[at].has("prep") and not bool(_night.pins[at].get("done", false)) and not (String(star.get("id", "")) == "c2c" and String(_night.pins[at].prep) == "powder"):
 			out.append({"text": "◆ %s: %s (%s쪽)" % ["결전 준비" if String(_night.pins[at].prep) == "powder" else "옆길", String(_night.pins[at].title), String(NightMapData.REALMS.get(_night.site_realm(at), {}).get("name", "")).left(1)], "at": at})
@@ -2697,8 +2735,8 @@ func quest_rows() -> Array[Dictionary]:
 	var threat: Dictionary = q.threat()
 	if not threat.is_empty():
 		out.append({"text": String(threat.text), "at": ""})
-	if _run.baron_text() != "" and String(threat.get("kind", "")) != "baron":  # 남작군 ⚑ (C-134)
-		out.append({"text": "⚑ " + _run.baron_text() + ("" if _run.baron_waiting(_night.day) else " — 오늘 밤 영지를 넓히면 멈춤"), "at": ""})
+	if _run.baron_front.baron_text() != "" and String(threat.get("kind", "")) != "baron":  # 남작군 ⚑ (C-134)
+		out.append({"text": "⚑ " + _run.baron_front.baron_text() + ("" if _run.baron_front.baron_waiting(_night.day) else " — 오늘 밤 영지를 넓히면 멈춤"), "at": ""})
 	return out
 
 
@@ -2825,7 +2863,7 @@ func _play_pending_story() -> void:
 	add_child(layer)
 	var story := StoryScene.new()
 	story.name = "NightStory"
-	story.setup(BaronScenes.varg_ledger(_run) if path == NightMapLogic.VARG_LEDGER and _run.oath_story else load(path))
+	story.setup(BaronScenes.varg_ledger(_run) if path == NightMapLogic.VARG_LEDGER else load(path))
 	story.finished.connect(layer.queue_free)
 	layer.add_child(story)
 
@@ -2836,7 +2874,7 @@ var _say_after_oath: Callable = Callable()
 
 ## 아직 안 본 서약 장면 · 울음소리가 있나
 func _oath_due() -> bool:
-	return _night.oath_story and (not _run.oath_scenes.is_empty() or (_night.flags.has("opening:p_howl") and not _night.flags.has("seen:p_howl")))
+	return (not _run.rescue_log.oath_scenes.is_empty() or (_night.flags.has("opening:p_howl") and not _night.flags.has("seen:p_howl")))
 
 
 ## 새 이야기 (C-228 · C-320): 서 4칸에서 브란을 구하고 돌아오면 큰 울음소리. 안 본 서약 장면 (전 저장)이 있으면 그것부터.
@@ -2845,8 +2883,8 @@ func _play_oath() -> void:
 	if not _oath_due() or _leaving:
 		return
 	var scene: OathScene = null
-	if not _run.oath_scenes.is_empty():
-		scene = OathScene.oath(_run.oath_scenes[0], _run.oath_done.size())
+	if not _run.rescue_log.oath_scenes.is_empty():
+		scene = OathScene.oath(_run.rescue_log.oath_scenes[0], _run.rescue_log.oath_done.size())
 	else:
 		scene = OathScene.howl()
 	if GameState.test_auto:  # 테스트 자동 사냥 (C-177): 장면 없이
@@ -2873,7 +2911,7 @@ func _after_oath(was_howl: bool) -> void:
 		_night.flags["seen:p_howl"] = true
 		GameState.save_suspend()
 		return
-	_run.oath_scenes.pop_front()
+	_run.rescue_log.oath_scenes.pop_front()
 	GameState.save_suspend()
 
 
@@ -2896,7 +2934,7 @@ func _opening_tick() -> void:
 			var at: String = String(OpeningQuest.STEP_SITES.get(String(cur.id), ""))
 			if String(cur.id) == "p_return2" and _night.side_open():  # 송곳니 뒤에 열린 옆길 (C-269)
 				say_step = func() -> void: _tour([{"at": NightMapLogic.SIDE_PATH.keys(), "names": ["새로 열린 옆길", "", ""], "zoom": TOUR_CLOSE, "line": SIDE_PATH_LINE}])
-			elif _run.oath_story and at != "":  # 말하는 자리를 지도에서 바로 보여 줌 (C-267)
+			elif at != "":  # 말하는 자리를 지도에서 바로 보여 줌 (C-267)
 				say_step = func() -> void: _tour([{"at": [at], "names": [String(cur.title)], "zoom": TOUR_CLOSE, "line": String(cur.sebas)}])
 			else:
 				say_step = func() -> void: GameState.first_guide.say([String(cur.sebas)] as Array[String])
@@ -2924,7 +2962,7 @@ func _opening_tick() -> void:
 var _main_banner: ChapterBanner
 
 func _main_tick() -> void:
-	if _run == null or _run.quests == null or not _run.oath_story or _view_only or _leaving or _night.returned or is_instance_valid(_main_banner) or GameState.first_guide.hold.is_valid() or GameState.guide_busy():
+	if _run == null or _run.quests == null or _view_only or _leaving or _night.returned or is_instance_valid(_main_banner) or GameState.first_guide.hold.is_valid() or GameState.guide_busy():
 		return
 	var chapter: Dictionary = _run.quests.take_chapter(_night.flags)
 	if not chapter.is_empty():
@@ -3062,17 +3100,17 @@ func _tour_rescues() -> void:
 
 ## 되찾은 스킬을 끼울 칸이 없을 때: 지금 낀 것 중 하나와 바꿀지 물음. 고르면 이 밤 다음 전투부터 씀
 func _ask_oath_slot() -> void:
-	if _run.oath_swap == "" or _leaving:
+	if _run.rescue_log.oath_swap == "" or _leaving:
 		return
 	if GameState.test_auto:
-		_run.place_oath_skill(-1)
+		_run.rescue_log.place_oath_skill(-1)
 		return
-	var skill: SkillData = RunState.load_card(_run.oath_swap)
+	var skill: SkillData = RunState.load_card(_run.rescue_log.oath_swap)
 	var row := HBoxContainer.new()
 	row.name = "OathSlots"
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 8)
-	var equipped: Array[String] = _run.lord_equipped()
+	var equipped: Array[String] = _run.training.lord_equipped()
 	for i in equipped.size():
 		var now: SkillData = RunState.load_card(equipped[i])
 		var b := Button.new()
@@ -3083,16 +3121,17 @@ func _ask_oath_slot() -> void:
 		b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		b.tooltip_text = OathScene.skill_line(now).replace(" (이름 임시)", "")
 		b.custom_minimum_size = Vector2(118, 96)
+		MoonTheme.style_button(b, 8.0)
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func() -> void:
-			_run.place_oath_skill(i)
+			_run.rescue_log.place_oath_skill(i)
 			_add_log("%d번 칸에 「%s」%s 끼웠다." % [i + 1, skill.display_name, ConfirmBox.obj(skill.display_name)])
 			GameState.save_suspend()
 			ConfirmBox.close_any())
 		row.add_child(b)
 	ConfirmBox.ask("「%s」%s 어느 칸에 낄까요?" % [skill.display_name, ConfirmBox.obj(skill.display_name)], [OathScene.skill_line(skill).replace(" (이름 임시)", ""), "고른 칸의 스킬은 빠집니다. 낮에 영주 메뉴에서 다시 바꿀 수 있어요"],
 		Callable(), func() -> void:
-			_run.place_oath_skill(-1)
+			_run.rescue_log.place_oath_skill(-1)
 			GameState.save_suspend(), {"no_only": true, "no_text": "나중에", "no_name": "OathSlotLater", "extra": [row], "width": 560})
 
 

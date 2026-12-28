@@ -246,7 +246,7 @@ func build_dock(parent: Control) -> void:
 		if gi == 0:
 			dock.add_child(chips_box)
 	tab_buttons["build"] = chip_buttons["house"]  # 「건설」을 여는 버튼 = 첫 칩 (집)
-	dock_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
+	dock_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
 	dock_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# 카드 창: 머리 (칩 그림 · 이름 · 지을 수 있는 수 | ✕) + 카드 한 줄 (가로 스크롤, C-080)
@@ -304,7 +304,7 @@ func build_dock(parent: Control) -> void:
 	_cards.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST  # 건물 그림은 도트 그대로
 	_cards_scroll.add_child(_cards)
 	_dynamic["build"] = _cards
-	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, DOCK_MARGIN)
+	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
 	build_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	# 도로 카드 3장 (C-083 · C-089): 흙길 · 나무길 · 돌길, 건설 카드와 같은 틀 · 그림, 도로 도구를 든 동안만
@@ -594,8 +594,41 @@ func open_chip(id: String) -> void:
 		_cards_scroll.scroll_horizontal = 0  # 칩을 바꾸면 맨 왼쪽부터 (C-080)
 
 
+## 이 날부터 보임: 첫날엔 집 · 먹거리 · 재료만 (그 밖은 열린 건물이 생긴 날)
+const CHIP_FROM: Dictionary = {"road": 2, "demolish": 2, "decor": 3, "blueprint": 3, "monument": 3}
+var _chips_open: Dictionary = {}
+
+
+## 아직 지을 것이 없는 묶음은 숨김. 처음 열리면 한 번 반짝이고, 한 번 보인 것은 계속 보임
+func _open_chips() -> void:
+	for id: String in _dock_buttons:
+		if _chips_open.get(id, false):
+			continue
+		var on: bool = id in ["house", "food", "material"]
+		if not on and _t.day >= int(CHIP_FROM.get(id, 1)):
+			on = DOCK_TOOLS.has(id)
+			for entry: Array in CHIPS:
+				if entry[0] == id:
+					on = (entry[2] as Array).any(func(b: String) -> bool:
+						var data: BuildingData = TerritoryLogic.building_data(b)
+						return data != null and not TerritoryLogic.build_hidden(b) and data.unlock_stage <= _t.stage and _t.unlocks.is_open(b) and (not data.blueprint or _t.blueprints.has(b)))
+		var button: Button = _dock_buttons[id]
+		if on and _chips_open.has(id) and button.is_inside_tree():
+			button.modulate = Color(1.7, 1.6, 1.1)
+			button.create_tween().tween_property(button, "modulate", Color.WHITE, 1.0)
+		_chips_open[id] = on
+		button.visible = on
+	for gi in DOCK_GROUPS.size():
+		var column: Control = dock_panel.find_child("DockGroup_%d" % gi, true, false)
+		var any: bool = (DOCK_GROUPS[gi][1] as Array).any(func(id: String) -> bool: return bool(_chips_open.get(id, false)))
+		column.visible = any
+		if column.get_index() > 0 and column.get_parent().get_child(column.get_index() - 1) is VSeparator:  # 묶음 앞 칸막이도 같이
+			(column.get_parent().get_child(column.get_index() - 1) as Control).visible = any and (gi > 1 or bool(_chips_open.get("demolish", false)))
+
+
 ## 칩 버튼 눌림 = 카드 창이 열린 그 칩 · 카드 창 머리 (그림 · 이름 · 지을 수 있는 수)
 func _sync_chips() -> void:
+	_open_chips()
 	for id: String in chip_buttons:
 		(chip_buttons[id] as Button).set_pressed_no_signal(active == "build" and id == chip)
 	if _panel_title == null or active != "build":
@@ -826,41 +859,12 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 			scene._refresh()
 			refresh(), note_why != "" or scene._day_done, note_why)
 		note.name = "SunNote"
-	if _t.audit.study_card() != "" and _t.day >= 2 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 2~6일 하루 한 번)
+	if _t.audit.study_card() != "" and _t.day >= 3 and _t.day < _t.rules.audit_day:  # 에버른 가 공부 (C-136, 3~6일 하루 한 번)
 		var study_why: String = _t.audit.study_block(_t.day)
 		var study: Button = hud._popup_button(box, "에버른 가 공부 (%d/3) — 7일 신분 확인 대비" % _t.audit.studied.size(), func() -> void: scene.open_study(), study_why != "" or scene._day_done, study_why)
 		study.name = "StudyButton"
-	if run != null and run.rage_on():  # 영향력 (C-135): 서 · 남 · 북 분노 바닥
-		hud._popup_line(box, "영향력 %d — 이웃 영지 분노 바닥 %d" % [run.influence(), run.rage_floor()])
-		var inf_label: Label = box.get_child(box.get_child_count() - 1)
-		inf_label.name = "Influence"
-		inf_label.tooltip_text = run.influence_tip()
-		inf_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	if run != null and run.rage_text() != "":  # 영지 분노 (C-119) · 사신 통행료 · 드워프 공물
-		var fr: FieldRules = load("res://data/field/rules.tres")
-		hud._popup_line(box, run.rage_text(), hud.WARN)
-		for realm: String in run.envoys_waiting():
-			var toll_why: String = run.envoy_block(realm)
-			var toll: Button = hud._popup_button(box, "%s 사신에게 통행료 (금화 %d → 분노 −%d)" % [String(NightMapData.REALMS[realm].short), fr.envoy_toll_gold, fr.envoy_toll_rage], func() -> void:
-				var said: String = run.pay_envoy(realm)
-				if said != "":
-					scene._log(said)
-					scene._prompt.text = said
-				scene._refresh()
-				refresh(), toll_why != "" or scene._day_done, toll_why)
-			toll.name = "Envoy_" + realm
-	if run != null and (run.dwarf_rage > 0 or not run.siege.is_empty()):  # 드워프 공물 (C-053 ⑥): 북 영지 분노 −15, 하루 1번
-		for kind: String in ["gold", "steel"]:
-			var why: String = run.tribute_block(kind)
-			var label: String = "드워프에게 공물 (%s → 분노 −%d)" % ["금화 %d" % run.tribute_cost(kind) if kind == "gold" else "강철 %d" % run.tribute_cost(kind), run.tribute_rage()]  # 의심 구간 값 (C-161)
-			var b: Button = hud._popup_button(box, label, func() -> void:
-				var said: String = run.pay_tribute(kind)
-				if said != "":
-					scene._log(said)
-					scene._prompt.text = said
-				scene._refresh()
-				refresh(), why != "" or scene._day_done, why)
-			b.name = "Tribute_" + kind
+	if run != null and run.threat_text() != "":  # 남작군 · 포위 · 진격 예고
+		hud._popup_line(box, run.threat_text(), hud.WARN)
 	_fill_band_trades(box, sec)
 	if not sec.trial.is_empty():
 		var who: Dictionary = _t.book.by_id(int(sec.trial.person))

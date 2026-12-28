@@ -137,10 +137,11 @@ func _question(i: int) -> Array:
 		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
 		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), {"do": "backdrop", "bg": ""}] + _part()
 	var r: BaronRules = BaronPlan.rules()
+	var run: RunState = GameState.run
 	var steps: Array = [{"do": "backdrop", "bg": "supper", "lamp": "table"}, _say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
 	if _kas():
 		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
-	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": [
+	var options: Array = [
 		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」", "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
 			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough"), _say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
@@ -150,7 +151,17 @@ func _question(i: int) -> Array:
 		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (위험)", "on": func() -> Array:
 			_t.audit.answer_baron("bold", r.ask_suspicion)
 			_flags()["audit7:asked"] = true
-			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]})
+			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]
+	if LieThread.trust(run) >= LieThread.TRUST_MAX:  # 세 번 다 같은 말을 한 보람: 되물으면서도 다치지 않음
+		options.push_front({"name": "BaronVillage", "text": "「마을 사람들에게 물어보세요.」 (%s)" % LieThread.trust_text(run), "on": func() -> Array:
+			_t.audit.answer_baron("safe", 0)
+			_flags()["audit7:asked"] = true
+			var down: int = LieThread.move(run, -_t.rules.lie_hard_cut, "마을이 대신 답함")
+			_log("식탁: 마을이 대신 답했습니다. (의심 %+d)" % down)
+			return [_say("mirabel", "저는 자주 헷갈려서요. 마을 사람들에게 물어보세요.", "smug"), _say("", "부엌 문이 열립니다. 문 뒤에 온 마을이 서 있습니다. 귀를 대고 있던 모양 그대로."),
+				_say("tobin", "그 밤이요? 「%s」!" % LieThread.said(run)), _say("", "「그 전날도요!」 「태어나실 때부터요!」 아무도 시키지 않은 말까지 나옵니다."),
+				_say("tobin", "그런데 남작님은 그 밤에 어디 계셨어요?"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다. 오토의 펜이 그것을 적습니다. (의심 %+d)" % down)] + _question(3)})
+	steps.append({"do": "choice", "who": "baron", "text": "(질문 3/3) 하나 더. 붉은달 성이 불타던 밤에는, 어디 계셨습니까?", "options": options})
 	return steps
 
 

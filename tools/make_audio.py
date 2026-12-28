@@ -2,7 +2,7 @@
 
 외부 소리 파일을 하나도 쓰지 않음 (사인파 · 사각파 · 잡음 · Karplus-Strong 현).
 결과물은 이 프로젝트가 직접 만든 것이라 상업용으로 자유롭게 씀.
-실행: python tools/make_audio.py   (파이썬 표준 라이브러리만, numpy 필요 없음)
+실행: python tools/make_audio.py [music|sfx]   (음악은 numpy 필요, 효과음은 표준 라이브러리만)
 """
 import math
 import os
@@ -334,73 +334,294 @@ def pad(freqs, dur, vol=0.12, kind="tri"):
     return lowpass(out, 0.15)
 
 
+def sfx_old_battle():
+    """assets/sfx/ 7개 (옛 전투 효과음 이름 그대로 새로 합성, 2026-12-28)."""
+    out = "../sfx/"
+    write_wav(out + "hit.wav", tone(150, 0.12, "sin", f1=60, a=0.001, d=0.09, s=0.0, r=0.01))
+    x = noise(0.16, 0.002, 0.13, 0.0, 0.01, 0.8, 0.8)
+    mix_into(x, tone(1400, 0.12, "tri", f1=500, a=0.001, d=0.1, s=0.0, r=0.01, vol=0.3), 0.0)
+    write_wav(out + "slash.wav", x)
+    x = [0.0] * int(0.3 * SR)
+    mix_into(x, tone(180, 0.2, "sin", f1=50, a=0.001, d=0.16, s=0.0, r=0.02), 0.0)
+    mix_into(x, bell(1244, 0.28, 0.5), 0.01)
+    write_wav(out + "crit.wav", x)
+    x = [0.0] * int(0.35 * SR)
+    mix_into(x, tone(420, 0.33, "sin", f1=190, a=0.05, d=0.1, s=0.6, r=0.1, vol=0.7, vib=0.03), 0.0)
+    mix_into(x, noise(0.3, 0.1, 0.15, 0.0, 0.02, 0.4, 0.2), 0.0)
+    write_wav(out + "drain.wav", x)
+    x = [0.0] * int(0.22 * SR)
+    for at in (0.0, 0.1):
+        mix_into(x, tone(740, 0.09, "tri", a=0.004, d=0.05, s=0.3, r=0.02, vol=0.7), at)
+    write_wav(out + "cast_warn.wav", x)
+    x = noise(0.32, 0.001, 0.1, 0.0, 0.01, 0.7, 0.9)
+    for k in range(4):
+        mix_into(x, tone(900 - 170 * k, 0.07, "tri", a=0.001, d=0.05, s=0.0, r=0.01, vol=0.5), 0.02 + k * 0.05)
+    write_wav(out + "break.wav", x)
+    x = tone(110, 0.4, "sin", f1=38, a=0.002, d=0.3, s=0.1, r=0.05)
+    mix_into(x, noise(0.12, 0.002, 0.1, 0.0, 0.01, 0.5, 0.2), 0.05)
+    write_wav(out + "down.wav", x)
+
+
+# ---------- 음악 (numpy, 가산 합성) ----------
+# 여섯 곡이 「서약」 동기 하나를 나눠 씀: 1 - 5 - b6 - b3 - 2 - 7 - 1 (낮에는 장조로). 선율 · 화성 · 편곡 모두 여기 적은 대로 새로 지은 것.
+
+class Song:
+    """박자 위에 음을 얹는 도화지. 끝을 넘는 울림은 처음으로 접어 이음새 없이 돎."""
+
+    def __init__(self, bpm, bars, meter):
+        import numpy
+        self.np = numpy
+        self.beat = 60.0 / bpm
+        self.meter = meter
+        self.n = int(round(bars * meter * self.beat * SR))
+        self.x = numpy.zeros(self.n)
+        self.wet = numpy.zeros(self.n)
+        self.rnd = numpy.random.RandomState(11)
+
+    def put(self, wave_, at_beat, gain, send=0.3):
+        i = (int(at_beat * self.beat * SR) + self.np.arange(len(wave_))) % self.n
+        self.np.add.at(self.x, i, wave_ * gain)
+        self.np.add.at(self.wet, i, wave_ * gain * send)
+
+    def _t(self, sec):
+        return self.np.arange(int(sec * SR)) / SR
+
+    def _harm(self, f, t, amps, decay=0.0, vib=0.0):
+        np = self.np
+        ph = 2 * np.pi * f * t
+        if vib:
+            ph = ph + vib * np.sin(2 * np.pi * 5.1 * t) * np.minimum(t / 0.35, 1.0)
+        y = np.zeros(len(t))
+        for k, a in enumerate(amps, 1):
+            if f * k < SR * 0.45 and a:
+                y += a * np.sin(ph * k) * (np.exp(-decay * k * t) if decay else 1.0)
+        return y
+
+    def _edge(self, y, a, r):
+        np = self.np
+        na, nr = max(int(a * SR), 1), max(int(r * SR), 1)
+        y[:na] *= np.linspace(0, 1, na)[:len(y[:na])]
+        y[-nr:] *= np.linspace(1, 0, nr)[-len(y[-nr:]):]
+        return y
+
+    def pluck(self, note, at, gain, ring=1.6, bright=0.55):
+        t = self._t(ring)
+        amps = [bright ** k for k in range(9)]
+        self.put(self._edge(self._harm(note_hz(note), t, amps, 1.9), 0.003, 0.05), at, gain)
+
+    def strings(self, notes, at, beats, gain, dark=0.62, swell=0.35):
+        t = self._t(beats * self.beat + 0.5)
+        y = 0
+        for note in notes:
+            for cents in (-5, 6):
+                y = y + self._harm(note_hz(note) * 2 ** (cents / 1200), t + self.rnd.rand() * 0.01, [dark ** k / (1 + 0.3 * k) for k in range(8)], 0.0, 0.05)
+        self.put(self._edge(y, min(swell, beats * self.beat * 0.5), 0.5), at, gain / (2 * len(notes)), 0.5)
+
+    def lead(self, note, at, beats, gain, amps=(1, 0.12, 0.2, 0.03, 0.06), breath=0.0):
+        t = self._t(beats * self.beat * 0.97 + 0.1)
+        y = self._harm(note_hz(note), t, amps, 0.0, 0.16)
+        if breath:
+            y += self.np.convolve(self.rnd.randn(len(t)), self.np.ones(6) / 6, "same") * breath
+        self.put(self._edge(y, 0.05, 0.16), at, gain, 0.55)
+
+    def bell(self, note, at, gain, ring=3.2):
+        t = self._t(ring)
+        np = self.np
+        y = sum(a * np.sin(2 * np.pi * note_hz(note) * r * t) * np.exp(-d * t) for r, a, d in ((1, 1, 1.3), (2.01, 0.5, 2.1), (2.99, 0.3, 3.2), (4.2, 0.16, 4.5)))
+        self.put(self._edge(y, 0.003, 0.1), at, gain, 0.7)
+
+    def drum(self, at, gain, low=52, ring=0.34, snap=0.12):
+        t = self._t(ring)
+        np = self.np
+        y = np.sin(2 * np.pi * (low * t + low * 1.4 * (1 - np.exp(-28 * t)) / 28 * 2)) * np.exp(-11 * t)
+        y += np.convolve(self.rnd.randn(len(t)), np.ones(5) / 5, "same") * np.exp(-60 * t) * snap * 4
+        self.put(self._edge(y, 0.001, 0.03), at, gain, 0.25)
+
+    def tick(self, at, gain, ring=0.05):
+        t = self._t(ring)
+        y = self.np.diff(self.rnd.randn(len(t) + 1)) * self.np.exp(-85 * t)
+        self.put(y, at, gain, 0.15)
+
+    def save(self, rel, peak=0.72):
+        np = self.np
+        out = self.x.copy()
+        for sec, g in ((0.031, 0.32), (0.047, 0.28), (0.071, 0.24), (0.109, 0.2), (0.163, 0.16), (0.241, 0.12), (0.367, 0.08)):  # 고리로 도는 잔향
+            out += np.roll(self.wet, int(sec * SR)) * g
+        out = np.tanh(out / (np.abs(out).max() * 0.8)) 
+        write_wav("music/" + rel, list(out * peak), peak)
+
+
+def _motif(root, major=False):
+    """「서약」 동기 (MIDI)."""
+    return [root + d for d in ((0, 7, 9, 4, 2, -1, 0) if major else (0, 7, 8, 3, 2, -1, 0))]
+
+
 def music_day():
-    """낮 영지: C장조 6/8 느낌, 류트 아르페지오 + 피리 선율. 100bpm, 8마디 루프."""
-    bpm = 100
-    beat = 60 / bpm
-    bar = beat * 3  # 3/4
-    bars = 8
-    total = bar * bars
-    x = [0.0] * int(total * SR)
-    # 코드 진행 (근음 MIDI): C  Am  F  G  C  Em  F  G
-    chords = [(48, (0, 4, 7)), (45, (0, 3, 7)), (41, (0, 4, 7)), (43, (0, 4, 7)),
-              (48, (0, 4, 7)), (40, (0, 3, 7)), (41, (0, 4, 7)), (43, (0, 4, 7))]
-    for b, (root, iv) in enumerate(chords):
-        t0 = b * bar
-        # 베이스: 마디 첫 박
-        mix_into(x, pluck(note_hz(root - 12 + 12), bar * 0.95, 0.55, 0.3), t0)
-        # 류트 아르페지오: 8분음 6개
-        pat = [iv[0], iv[1], iv[2], iv[1] + 12, iv[2], iv[1]]
-        for k, s in enumerate(pat):
-            mix_into(x, pluck(note_hz(root + 12 + s), beat * 1.4, 0.32, 0.55), t0 + k * beat / 2)
-        mix_into(x, pad([note_hz(root + 12 + s) for s in iv], bar, 0.035), t0)
-    # 피리 선율 (박 단위: (MIDI, 시작 박, 길이 박)), 24박
-    mel = [(76, 0, 2), (74, 2, 1), (72, 3, 2), (76, 5, 1), (77, 6, 3), (76, 9, 1), (74, 10, 2),
-           (72, 12, 2), (71, 14, 1), (72, 15, 2), (74, 17, 1), (77, 18, 2), (76, 20, 1), (74, 21, 3)]
-    for n, st, ln in mel:
-        f = tone(note_hz(n), ln * beat * 0.95, "tri", a=0.04, d=0.1, s=0.7, r=0.12, vol=0.22, vib=0.006)
-        mix_into(x, lowpass(f, 0.5), st * beat)
-    x = x[: int(total * SR)]
-    write_wav("music/day_territory_loop.wav", reverb(x, 0.22, loop=True), 0.8)
+    """낮의 영지: G장조 3/4, 92bpm, 40마디 (약 78초). 뜯는 현 + 피리. A(16) B(8) A'(8) 쉼(8)."""
+    s = Song(92, 40, 3)
+    a = [(43, 0), (52, 1), (48, 0), (50, 0), (43, 0), (47, 1), (45, 1), (50, 0)]
+    b = [(52, 1), (47, 1), (48, 0), (43, 0), (45, 1), (52, 1), (48, 0), (50, 0)]
+    prog = a + a + b + a + [(48, 0), (43, 0), (45, 1), (50, 0)] * 2
+    shapes = [(0, 7, 12, 15, 12, 7), (0, 12, 7, 15, 19, 12), (0, 7, 15, 12, 7, 15)]
+    for bar, (root, minor) in enumerate(prog):
+        t = bar * 3
+        s.pluck(root - (12 if root > 47 else 0) + 12, t, 0.30, 2.0, 0.42)
+        if bar < 32 or bar % 2 == 0:
+            for k, d in enumerate(shapes[(bar // 4 + bar % 3) % 3]):
+                d = d - 1 if (minor and d == 15) else (d + 1 if (not minor and d == 15) else d)
+                if bar % 8 == 7 and k > 3:
+                    continue
+                s.pluck(root + 12 + d - (1 if minor and d == 16 else 0), t + k * 0.5, 0.11 + 0.03 * (k % 3 == 0), 1.2, 0.5)
+        third = 3 if minor else 4
+        s.strings([root + 12, root + 12 + third, root + 19], t, 3, 0.10 if bar >= 8 else 0.05)
+    m = _motif(67, True)
+    tune = [(m[0], 24, 2), (m[1], 26, 1), (m[2], 27, 3), (m[3], 30, 2), (m[4], 32, 1), (m[5], 33, 2), (m[6], 35, 1), (69, 36, 3), (71, 39, 2), (67, 41, 1), (66, 42, 2), (69, 44, 1), (74, 45, 3),
+            (76, 48, 2), (74, 50, 1), (71, 51, 3), (72, 54, 1), (71, 55, 1), (69, 56, 1), (67, 57, 3), (69, 60, 2), (72, 62, 1), (71, 63, 2), (67, 65, 1), (72, 66, 2), (76, 68, 1), (74, 69, 3)]
+    for note, at, ln in tune:
+        s.lead(note, at, ln, 0.15, breath=0.02)
+    for note, at, ln in tune[:13]:
+        s.lead(note + (12 if at in (24, 45) else 0), at + 48, ln, 0.11, breath=0.02)
+    for bar in (0, 8, 16, 24, 32, 36):
+        s.bell(79, bar * 3, 0.05)
+    s.save("day_territory_loop.wav")
 
 
 def music_night():
-    """밤: A단조, 느린 오르간 패드 + 하프시코드 아르페지오 + 멀리서 종. 72bpm, 8마디 루프."""
-    bpm = 72
-    beat = 60 / bpm
-    bar = beat * 4
-    bars = 8
-    total = bar * bars
-    x = [0.0] * int(total * SR)
-    # Am  F  Dm  E  Am  F  Dm  E(긴장)
-    chords = [(45, (0, 3, 7)), (41, (0, 4, 7)), (38, (0, 3, 7)), (40, (0, 4, 7)),
-              (45, (0, 3, 7)), (41, (0, 4, 7)), (38, (0, 3, 7)), (40, (0, 4, 8))]
-    for b, (root, iv) in enumerate(chords):
-        t0 = b * bar
-        mix_into(x, pad([note_hz(root + s) for s in iv] + [note_hz(root - 12)], bar * 1.05, 0.05, "saw"), t0)
-        # 하프시코드: 16분음 아르페지오 (위로 갔다 내려옴), 마디 뒤 절반만
-        seq = [iv[0], iv[1], iv[2], iv[0] + 12, iv[2], iv[1]]
-        for k in range(8):
-            s = seq[k % len(seq)]
-            mix_into(x, pluck(note_hz(root + 24 + s), beat, 0.22, 0.75), t0 + bar / 2 + k * beat / 4)
-        # 낮은 현 베이스
-        mix_into(x, pluck(note_hz(root - 12 + 12), bar, 0.5, 0.2), t0)
-    # 2마디마다 멀리서 종
-    for b in range(0, bars, 2):
-        mix_into(x, bell(note_hz(57), 3.0, 0.25), b * bar)
-    # 선율 (단음, 느린 첼로풍 톱니파 + 저역통과)
-    mel = [(69, 0, 3), (72, 3, 1), (71, 4, 4), (69, 8, 2), (65, 10, 2), (64, 12, 4),
-           (69, 16, 3), (72, 19, 1), (74, 20, 4), (72, 24, 2), (71, 26, 2), (68, 28, 4)]
-    for n, st, ln in mel:
-        f = tone(note_hz(n - 12), ln * beat * 0.97, "saw", a=0.15, d=0.2, s=0.75, r=0.3, vol=0.2, vib=0.01)
-        mix_into(x, lowpass(f, 0.08), st * beat)
-    x = x[: int(total * SR)]
-    write_wav("music/night_loop.wav", reverb(x, 0.4, loop=True), 0.8)
+    """밤 지도: D단조 4/4, 63bpm, 24마디 (약 91초). 낮은 현과 성긴 뜯음, 사이마다 비워 둠."""
+    s = Song(63, 24, 4)
+    prog = [(38, 1), (38, 1), (34, 0), (34, 0), (43, 1), (43, 1), (45, 0), (45, 0)]
+    prog = prog + [(38, 1), (41, 0), (36, 0), (34, 0), (43, 1), (38, 1), (45, 0), (45, 0)] + prog
+    for bar, (root, minor) in enumerate(prog):
+        t = bar * 4
+        third = 3 if minor else 4
+        s.strings([root, root + 12, root + 12 + third, root + 19], t, 4.2, 0.20, 0.5, 1.2)
+        order = [(0, 24), (1.5, 24 + third), (2.5, 31), (3.25, 36)] if bar % 2 == 0 else [(0.5, 31), (2, 24 + third)]
+        if bar % 8 != 7:
+            for at, d in order:
+                s.pluck(root + d, t + at, 0.10, 2.4, 0.4)
+    m = _motif(62)
+    for base, up in ((8, 0), (40, 12), (72, 0)):
+        for note, at, ln in zip(m, (0, 2, 4, 7, 8, 10, 12), (2, 2, 3, 1, 2, 2, 3)):
+            s.lead(note + up, base + at, ln, 0.12, (1, 0.35, 0.18, 0.1, 0.05))
+    for at in (0, 32, 64, 80):
+        s.bell(50, at, 0.10, 5.0)
+    s.save("night_loop.wav")
+
+
+def music_battle():
+    """보통 전투: D단조 4/4, 112bpm, 32마디 (약 69초). 발소리 같은 북 + 현의 짧은 되풀이."""
+    s = Song(112, 32, 4)
+    prog = ([(38, 1), (38, 1), (34, 0), (36, 0)] * 2 + [(43, 1), (38, 1), (34, 0), (45, 0)] * 2) * 2
+    for bar, (root, minor) in enumerate(prog):
+        t = bar * 4
+        third = 3 if minor else 4
+        part = bar // 8
+        cell = (0, 12, 7, 12, third + 12, 12, 7, 12) if part % 2 == 0 else (0, 7, 12, 7, 0, third + 12, 12, 7)
+        for k, d in enumerate(cell):
+            s.pluck(root + d, t + k * 0.5, 0.17 if k % 4 == 0 else 0.11, 0.5, 0.6)
+        s.drum(t, 0.42)
+        s.drum(t + 2.5, 0.26, 62)
+        if part:
+            s.drum(t + 1.5, 0.18, 74, 0.2)
+        for k in range(4):
+            s.tick(t + k + 0.5, 0.05)
+        if part != 2 or bar % 2 == 0:
+            s.strings([root + 12, root + 12 + third, root + 19], t, 4, 0.13 if part else 0.08, 0.6)
+        if bar % 8 == 7:
+            for k in range(4):
+                s.drum(t + 2 + k * 0.5, 0.2 + 0.05 * k, 80 - 6 * k, 0.18)
+    m = _motif(62)
+    for base, up, g in ((32, 0, 0.13), (96, 12, 0.12)):
+        for rep in (0, 16):
+            for note, at, ln in zip(m, (0, 1.5, 3, 6, 8, 10, 12), (1.5, 1.5, 3, 2, 2, 2, 3)):
+                s.lead(note + up, base + rep + at, ln, g, (1, 0.5, 0.33, 0.2, 0.12))
+    s.save("battle_loop.wav")
+
+
+def music_strong():
+    """강적 · 본모습 · 방어전: E단조 7/8로 절뚝이는 걸음, 40마디 (약 63초)."""
+    s = Song(134, 40, 3.5)
+    prog = [(40, 1), (40, 1), (41, 0), (40, 1), (36, 0), (38, 0), (35, 0), (35, 0)]
+    for bar in range(40):
+        root, minor = prog[bar % 8]
+        t = bar * 3.5
+        part = bar // 8
+        third = 3 if minor else 4
+        for k, d in enumerate((0, 0, 12, 0, 7, 0, third + 12)):
+            s.pluck(root + d - (12 if root > 40 else 0) + 12, t + k * 0.5, 0.19 if k in (0, 2, 4) else 0.10, 0.4, 0.68)
+        for at, g, low in ((0, 0.5, 46), (1, 0.28, 60), (2, 0.36, 52)):
+            s.drum(t + at, g, low)
+        if part != 3:
+            s.drum(t + 3, 0.2, 86, 0.16)
+            for k in range(7):
+                s.tick(t + k * 0.5, 0.05 if k % 2 else 0.03)
+        s.strings([root, root + 12, root + 12 + third], t, 3.5, 0.18 if part in (1, 2, 4) else 0.10, 0.72, 0.08)
+    m = _motif(64)
+    for start, up in ((8, 0), (16, 12), (32, 12)):
+        for note, at, ln in zip(m, (0, 3.5, 7, 12, 14, 17.5, 21), (3.5, 3.5, 5, 2, 3.5, 3.5, 6)):
+            s.lead(note + up, start * 3.5 + at, ln, 0.13, (1, 0.6, 0.42, 0.3, 0.2, 0.1))
+    s.save("strong_loop.wav")
+
+
+def music_finale():
+    """결전: C단조 3/4, 156bpm, 56마디 (약 65초). 무도회처럼 돌다가 무너지는 춤곡."""
+    s = Song(156, 56, 3)
+    a = [(36, 1), (36, 1), (44, 0), (44, 0), (41, 1), (41, 1), (43, 0), (43, 0)]
+    b = [(39, 0), (39, 0), (46, 0), (46, 0), (44, 0), (41, 1), (43, 0), (43, 0)]
+    for bar, (root, minor) in enumerate(a + a + b + a + b + a + a):
+        t = bar * 3
+        part = bar // 8
+        third = 3 if minor else 4
+        low = root - 12 if root > 41 else root
+        s.pluck(low, t, 0.34, 0.9, 0.55)
+        s.drum(t, 0.40 if part else 0.22, 48)
+        if part != 3:
+            for at in (1, 2):
+                for d in (12, 12 + third, 19):
+                    s.pluck(root + d, t + at, 0.075, 0.35, 0.6)
+                s.tick(t + at, 0.05)
+        if part in (2, 4, 6):
+            s.strings([low + 12, low + 12 + third, low + 19, low + 24], t, 3, 0.2, 0.68, 0.1)
+            s.drum(t + 1.5, 0.16, 70, 0.2)
+    m = _motif(60)
+    line = list(zip(m, (0, 3, 6, 11, 12, 15, 18), (3, 3, 5, 1, 3, 3, 5)))
+    for start, up in ((8, 12), (24, 12), (40, 12), (48, 24)):
+        for note, at, ln in line:
+            s.lead(note + up - (12 if up == 24 else 0), start * 3 + at, ln, 0.14, (1, 0.55, 0.3, 0.25, 0.1))
+    for start in (16, 32):
+        for k, note in enumerate((75, 74, 70, 72, 68, 67, 65, 67)):
+            s.lead(note, start * 3 + k * 3, 3, 0.13, (1, 0.5, 0.3, 0.2, 0.1))
+    for bar in (0, 24, 40):
+        s.bell(48, bar * 3, 0.16, 4.5)
+    s.save("finale_loop.wav")
+
+
+def music_supper():
+    """식탁 · 결말: F장조와 D단조 사이 4/4, 58bpm, 18마디 (약 74초). 현 하나와 유리잔."""
+    s = Song(58, 18, 4)
+    prog = [(41, 0), (38, 1), (34, 0), (36, 0), (41, 0), (45, 1), (43, 1), (36, 0), (38, 1), (38, 1), (34, 0), (45, 0), (38, 1), (34, 0), (43, 1), (36, 0), (41, 0), (41, 0)]
+    for bar, (root, minor) in enumerate(prog):
+        t = bar * 4
+        third = 3 if minor else 4
+        for at, d in ((0, 0), (1, 12), (2, 12 + third), (3, 19)) if bar % 3 else ((0, 0), (1.5, 19), (2.5, 24)):
+            s.pluck(root + d, t + at, 0.15, 2.6, 0.42)
+        if bar >= 4:
+            s.strings([root + 12, root + 12 + third, root + 19], t, 4.2, 0.09, 0.45, 1.0)
+        if bar % 4 == 2:
+            s.bell(root + 36 + third, t + 3, 0.035, 2.5)
+    for note, at, ln in zip(_motif(62), (32, 34, 36, 39, 40, 42, 44), (2, 2, 3, 1, 2, 2, 4)):
+        s.lead(note + 12, at, ln, 0.08, (1, 0.1, 0.05))
+    s.save("supper_loop.wav")
 
 
 if __name__ == "__main__":
-    sfx_all()
-    sfx_gate_bell()
-    sfx_skills()
-    music_day()
-    music_night()
+    import sys
+    want = sys.argv[1] if len(sys.argv) > 1 else ""
+    if want != "music":
+        sfx_all()
+        sfx_gate_bell()
+        sfx_skills()
+        sfx_old_battle()
+    if want != "sfx":
+        for song in (music_day, music_night, music_battle, music_strong, music_finale, music_supper):
+            song()

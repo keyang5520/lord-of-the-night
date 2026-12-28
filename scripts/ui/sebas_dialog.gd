@@ -142,7 +142,7 @@ func _ready() -> void:
 	_text.name = "SebasText"
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_text.add_theme_font_size_override("font_size", 19)
+	_text.add_theme_font_size_override("font_size", GameTheme.read_size(19))
 	_text.add_theme_color_override("font_color", CozyTheme.INK if _bright else Color(0.95, 0.92, 1.0))
 	col.add_child(_text)
 	var bottom := HBoxContainer.new()

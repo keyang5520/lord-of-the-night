@@ -11,6 +11,8 @@ extends Resource
 @export var site: String = ""
 ## 이 틀을 쓰는 밤 지도 핀 종류 (bandit · beast · patrol …). 비면 그 영지의 아무 전투나
 @export var pin_kinds: PackedStringArray = []
+## 배경 그림 이름 (assets/pixel/battle/bg/<이름>_night · _lit): camp · wood · gate · cloister · crypt · keep · hall · post · snow · village
+@export var backdrop: String = "wood"
 
 @export_group("빛")
 ## 같은 순서: 종류 id (DarkTypes.LIGHT_IDS) · 자리 · 반지름
@@ -47,6 +49,7 @@ static func fallback() -> DarkStageData:
 	var stage := DarkStageData.new()
 	stage.id = "fallback_camp"
 	stage.display_name = "야영지"
+	stage.backdrop = "camp"
 	stage.light_kinds = PackedStringArray(["campfire"])
 	stage.light_spots = PackedVector2Array([Vector2(640, 250)])
 	stage.light_radii = PackedFloat32Array([150.0])

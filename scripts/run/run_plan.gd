@@ -32,8 +32,6 @@ extends Resource
 @export var lord_equip_slots: int = 4
 ## 영주가 뒷줄에 설 수 있는 레벨 (C-125, 임시) · 튜토리얼 첫 스킬 카드 (늑대 우두머리 전투 = 튜토리얼 전투 2를 이기면) · 그 카드를 끼울 칸 (0부터)
 @export var lord_back_level: int = 6
-@export var first_card_lesson: String = "tutorial_2"
-@export var first_card_slot: int = 1
 ## 칙령 카드 (cards.md · rewards.md, C-047): 시작 칸, 한 번에 보여 주는 장수
 @export var edict_slots_base: int = 3
 ## 새 이야기: 이날 새벽에 칙령 칸 +1 (C-308)
@@ -67,10 +65,10 @@ extends Resource
 @export var edict_blood_step: int = 50
 @export var edict_gold_step: int = 100
 @export var edict_gold_max: int = 10
-## 태그 보너스 (C-297, C-004 임시): 군림 6장 열린 포탈 거점마다 파티 공격력 +2% (최대 20%) · 그림자 6장 밤에 오르는 분노 ×0.5
+## 태그 보너스 (C-297, C-004 임시): 군림 6장 열린 포탈 거점마다 파티 공격력 +2% (최대 20%) · 그림자 6장 밤에 오르는 의심 ×0.5
 @export var edict_dominion6_pct: float = 2.0
 @export var edict_dominion6_max: float = 20.0
-@export var edict_shadow6_rage: float = 0.5
+@export var edict_shadow6_night: float = 0.5
 ## 밤의 전리품 종류별 확률 (C-059): 칙령 50 · 장신구 5 · 포고 20 · 설계도 10 · 칙령 다듬기 10 · 찾아온 사람 5.
 ## 아직 없는 종류(spoils_ready에 없는 것)의 몫은 칙령으로
 @export var spoils_weights: Dictionary = {"edict": 50, "trinket": 5, "decree": 20, "blueprint": 10, "refine": 10, "visitor": 5}

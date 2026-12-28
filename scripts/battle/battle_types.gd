@@ -51,10 +51,6 @@ enum AiCondition { ALWAYS, ALLY_HP_BELOW, LORD_HP_BELOW, ENEMY_COUNT_FROM, ENEMY
 ## 적 등급 (enemies.md 1장)
 enum Tier { NORMAL, ELITE, BOSS }
 
-## 한 진영의 칸: 0~2 앞줄, 3~4 뒷줄
-##   앞줄  0  1  2
-##   뒷줄   3  4
-const FRONT_SLOTS: int = 3
 
 ## CSV에 쓰는 id → 값 (부품 param, 패시브 조건 값)
 const STATUS_IDS: Dictionary = {
@@ -100,10 +96,6 @@ const STATUS_NAMES: Dictionary = {
 	Status.TAUNT: "도발",
 	Status.REGEN: "재생",
 }
-
-
-static func is_front_slot(slot: int) -> bool:
-	return slot >= 0 and slot < FRONT_SLOTS
 
 
 static func element_name(element: int) -> String:

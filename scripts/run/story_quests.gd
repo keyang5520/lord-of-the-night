@@ -69,7 +69,7 @@ func status(id: String) -> String:
 
 ## 열리는 데 필요한 함께 이긴 전투 수 (★3 사연: ★2로 합류한 동료는 적게)
 func need_wins(story: StoryData) -> int:
-	var data: RescueData = RunState.rescue_data(story.hunter)
+	var data: RescueData = RescueLog.rescue_data(story.hunter)
 	return story.wins_star2 if data != null and data.join_star >= 2 else story.wins
 
 
@@ -233,9 +233,6 @@ func _apply(effect: String) -> PackedStringArray:
 				if t != null:
 					t.gain("gold", int(f[1]))
 				lines.append("금화 %+d" % int(f[1]))
-			"rage":
-				run.realm_rage[f[1]] = clampi(int(run.realm_rage.get(f[1], 0)) + int(f[2]), 0, 100)
-				lines.append("%s 영지 분노 %+d" % [{"west": "서", "east": "동", "south": "남", "north": "북"}.get(f[1], f[1]), int(f[2])])
 			"suspicion":
 				if t != null:
 					t.suspicion = clampi(t.suspicion + int(f[1]), 0, 100)

@@ -90,7 +90,7 @@ func _one(id: String, out: String) -> void:
 	view.fx.clear()
 	var ok: bool = false
 	if id == "snatch":
-		await _impact(scene, logic, view, dark[0])
+		_impact(scene, logic, view, dark[0])
 		ok = logic.snatch(dark[0])
 	elif id.begins_with("true_form"):
 		logic.thirst_gauge = logic.thirst_max()

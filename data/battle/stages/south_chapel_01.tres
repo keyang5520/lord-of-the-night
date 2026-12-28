@@ -9,6 +9,7 @@ display_name = "수도원 예배당 뜰"
 region = "south"
 site = "chapel"
 pin_kinds = PackedStringArray()
+backdrop = "cloister"
 light_kinds = PackedStringArray("campfire", "campfire")
 light_spots = PackedVector2Array(640, 170, 680, 330)
 light_radii = PackedFloat32Array(110, 110)

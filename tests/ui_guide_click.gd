@@ -7,7 +7,6 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(200.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (200초)")
@@ -201,7 +200,6 @@ func _run() -> void:
 	var said: int = 1
 	var gate_clicked: bool = false
 	var gate_off_screen: bool = false
-	var yard_minute: float = -1.0
 	var picked_other: bool = false
 	var ledger_lines: Array = []
 
@@ -212,7 +210,7 @@ func _run() -> void:
 			continue
 		if is_instance_valid(scene._talk) and scene._talk.name == "LedgerTalk":  # C-150: 첫 면접 뒤 「장부에 오르기」 대화창
 			ledger_lines = scene._talk._lines.duplicate()
-			_check(not t.audit.ledger_told and scene._hud._countdown.text.find("감찰") < 0 and scene._hud._day_label.text.begins_with("…"), "장부 대화 전: 이름 칸 「…」 · 감찰 D-n 없음 (%s / %s)" % [scene._hud._day_label.text, scene._hud._countdown.text])
+			_check(not t.audit.ledger_told and scene._hud._countdown.text.find("감찰") < 0 and scene._hud._day_label.text.contains("이름 없는 마을"), "장부 대화 전: 이름 칸 「…」 · 감찰 D-n 없음 (%s / %s)" % [scene._hud._day_label.text, scene._hud._countdown.text])
 			while is_instance_valid(scene._talk):
 				await _click(Vector2(576, 560))
 				await process_frame
@@ -326,7 +324,7 @@ func _run() -> void:
 		scene._close_selection()  # 식당 창 · 칸 목록을 닫음 (식당 요리사 칸이 둘이라 목록이 남음)
 	_check(t.has_owner(guide._canteen()) and scene._events.any(func(l: String) -> bool: return l.contains("제 집이요?")),
 		"완공되면 미리 앉힌 요리사가 일함 · 움막 완공 때 토빈 「제 집이요?」 한 줄 (C-153)")
-	_check(t.audit.ledger_told and not ledger_lines.is_empty() and String(ledger_lines[-1]).contains("한스") and scene._hud._countdown.text.contains("감찰") and scene._hud._day_label.text.begins_with("잿불 마을"),
+	_check(t.audit.ledger_told and not ledger_lines.is_empty() and String(ledger_lines[-1]).contains("한스") and scene._hud._countdown.text.contains("감찰") and scene._hud._day_label.text.contains("잿불 마을"),
 		"첫 면접이 닫힌 뒤 「장부에 오르기」 (끝 줄 한스) → 이름 칸 「잿불 마을」 · 감찰 D-n (%s)" % [ledger_lines.back() if not ledger_lines.is_empty() else ""])
 	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()
 	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene._events.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
@@ -478,15 +476,15 @@ func _no_cutscene_during_guide(gs: Node) -> void:
 	for i in 12:  # 장 제목 · 장비 대사
 		seen = seen or await _wait_seen(scene, 0.3)
 		await _close_dialogs(gs)
-	var tooth: Dictionary = run.add_gear(OpeningQuest.FANG_TOOTH)
-	_check(run.equip("lord", int(tooth.uid)), "송곳니 이빨을 영주에게")
+	var tooth: Dictionary = run.gear_rack.add_gear(OpeningQuest.FANG_TOOTH)
+	_check(run.gear_rack.equip("lord", int(tooth.uid)), "송곳니 이빨을 영주에게")
 	for i in 12:  # 장비 끝 → 칙령 대사 · 처음 안내 「칙령」
 		seen = seen or await _wait_seen(scene, 0.3)
 		await _close_dialogs(gs)
 	_check(not seen and not t.research.open, "장비 → 칙령 대사가 나오는 동안 지도 위 연출이 한 번도 안 생김")
 	scene._lord_menu.open("edicts")
 	await process_frame
-	_check(run.equip_edict(String(run.edict_set.drawer[0])), "칙령 1장 장착")
+	_check(run.spoils.equip_edict(String(run.spoils.edict_set.drawer[0])), "칙령 1장 장착")
 	seen = false
 	for i in 6:
 		seen = seen or await _wait_seen(scene, 0.3)
@@ -547,7 +545,7 @@ func _day_two(gs: Node, until: String = "") -> Control:
 	run.territory.guide_on = true
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
 	run.opening.done.assign(ids.slice(0, ids.find("p_spoils") + 1) if until == "" else ids.slice(0, ids.find(until)))
-	run.edict_set.drawer.append("stone_roads")
+	run.spoils.edict_set.drawer.append("stone_roads")
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	for i in 10:
 		await process_frame

@@ -10,7 +10,6 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 강한 몹 자리 배율을 봄
 	_run("데이터: 남 · 북 적 역할 · 무대 틀 · 스위치", _test_data)
 	_run("빛 1 성광 (사제 기도)", _test_holy)
 	_run("빛 2 탐조등 (포탑)", _test_search)
@@ -242,7 +241,6 @@ func _test_roles() -> void:
 	var golem := _logic([_foe_data("석상", "golem", {"faction": "undead"})])
 	var g: DarkUnit = _foe(golem, 0)
 	g.pos = Vector2(200, 200)
-	var blood: int = golem.carried_blood
 	golem.carried_blood = 5
 	golem.snatch(g)
 	_check(1000 - g.hp == 20 and golem.carried_blood == 5 and not golem.has_blood(g), "석상: 낚아채기 피해 절반 (20) · 피 없음")
@@ -297,7 +295,7 @@ func _test_strong() -> void:
 	boss.noticed = true
 	boss.wind_cd = 0.2
 	var casts: Array = []
-	logic.cast_changed.connect(func(u: DarkUnit, on: bool) -> void: casts.append(on))
+	logic.cast_changed.connect(func(_u: DarkUnit, on: bool) -> void: casts.append(on))
 	logic.run_for(0.4)
 	_check(is_equal_approx(boss.wind_left, 2.5) or (boss.wind_left > 2.2 and boss.wind_left <= 2.5), "강한 몹: 큰 기술 예고 2.5초 (%.1f)" % boss.wind_left)
 	_check(casts == [true], "예고 시작 신호")
@@ -366,7 +364,7 @@ func _test_finale() -> void:
 	run.levels["lord"] = 12
 	var ids: Array[String] = []
 	for named: String in ["h_bram", "h_brann", "h_sera", "h_elin"]:
-		var data: RescueData = RunState.rescue_data(named)
+		var data: RescueData = RescueLog.rescue_data(named)
 		var id: String = run.add_hunter(2, data.job, data.display_name, named)
 		run.levels[id] = 12
 		ids.append(id)

@@ -9,6 +9,7 @@ display_name = "핵심부 — 주인의 방 (결전 3)"
 region = "finale"
 site = "finale"
 pin_kinds = PackedStringArray()
+backdrop = "hall"
 light_kinds = PackedStringArray("campfire", "campfire", "campfire")
 light_spots = PackedVector2Array(560, 160, 660, 250, 580, 350)
 light_radii = PackedFloat32Array(140, 150, 140)

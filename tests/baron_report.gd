@@ -38,17 +38,16 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = seed_value
 	run.start()
-	run.oath_story = true
 	TestPreset._skip_opening(run, run.territory)
 	run.night_index = day - 1
 	run.territory.day = day
 	run.levels["lord"] = level
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	for named in MATES.slice(0, int(_a.mates)):
-		var data: RescueData = RunState.rescue_data(named)
+		var data: RescueData = RescueLog.rescue_data(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = maxi(level - 1, 1)
 	if _a.has("show"):
-		print("   · 스킬 %s · 맺은 서약 %s" % [run.lord_known().map(func(s: SkillData) -> String: return s.id), run.oath_done])
+		print("   · 스킬 %s · 맺은 서약 %s" % [run.training.lord_known().map(func(s: SkillData) -> String: return s.id), run.rescue_log.oath_done])
 	run.carried_blood = 5
 	run.carried_tonight = true
 	return run
@@ -66,9 +65,9 @@ func _vanguard(seed_value: int, level: int) -> int:
 	var run: RunState = _party(seed_value, 8, level)
 	run.night_index = 6
 	run.territory.audit.result = {"grade": _a.grade, "done": true, "day": 7}
-	run.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
-	run.start_hunters({})
-	var logic: DarkBattleLogic = run.dark_defense(run.hunters_encounter(), seed_value * 13)
+	run.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
+	run.defense.start_hunters({})
+	var logic: DarkBattleLogic = run.defense.dark_defense(run.defense.hunters_encounter(), seed_value * 13)
 	if _play(logic):
 		return 3
 	return 1 if logic.wave_index > 0 else 0
@@ -104,7 +103,6 @@ func _prep(seed_value: int, level: int) -> int:
 func _finale(seed_value: int, level: int) -> int:
 	var run: RunState = _party(seed_value, 12, level)
 	run.night_index = 11
-	run.realm_rage = {"west": 80, "south": 80, "north": 80, "east": 80}
 	run.field_flags["gate:east"] = true
 	for id: String in _a.with.split(",", false):
 		run.field_flags["prep10:" + id.get_slice("/", 0)] = id.get_slice("/", 1) if id.contains("/") else true

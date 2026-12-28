@@ -157,22 +157,8 @@ func first_interview_pending() -> bool:
 
 ## 한 시간마다 (2026-12-09): 확률로 나그네 몇 명이 갈림길에 옴 (1일은 아침 · 14:00 늦은 지원자로 충분). 면접이 밀려 있으면 안 옴. 왔으면 문장
 func visit_hour() -> String:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
 	open_today()
-	if t.realm_money or t.day <= 1 or not applicants.is_empty() or t.rng.randf() >= r.gate_visit_chance:
-		return ""
-	var n: int = t.rng.randi_range(r.gate_visit_min, maxi(r.gate_visit_min, r.gate_visit_max))
-	n = maxi(n + int(t.secret.scale_effect("applicants", 0)), 0)  # 통치 저울 (C-157): 얼어붙은 마을 −1 · 자애의 길 이상 +1
-	if n == 0:
-		return ""
-	for i in n:
-		applicants.append(_make_skilled() if not opening and t.rng.randf() < r.skilled_applicant_chance else _make_normal(""))  # 숙련 지원자 10% (C-186)
-	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance:
-		applicants.insert(t.rng.randi_range(0, applicants.size()), _make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
-	total_today += applicants.size()
-	_stamp()
-	return "갈림길에 일자리를 찾는 나그네가 %d명 왔습니다." % applicants.size()
+	return ""
 
 
 ## 오늘 아침 빈 침대가 없어 돌아간 지원자 문장 ("" = 없음). 저장되는 turned_away로 만들어 불러온 뒤의 새벽 결산 창에도 나옴
@@ -184,7 +170,7 @@ func full_line() -> String:
 func morning_plan() -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = t.rules
-	if not t.realm_money or t.day <= 1:
+	if t.day <= 1:
 		return ""
 	var plan: int = r.gate_plan[t.day - 1] if t.day <= r.gate_plan.size() else r.gate_plan_after
 	if plan > 0:
@@ -401,19 +387,6 @@ func accept_wanderers() -> Array[String]:
 			pair[1].spouse = int(pair[0].id)
 	t.book.assign_homes()
 	return lines
-
-
-## 모험가 지원자 (C-099 3장): ★1, 드물게 ★2. 직업은 데이터가 있는 직업 중 무작위 (같은 직업 여러 명 됨, C-121). want_job · want_star를 주면 그대로
-func _make_hunter(want_job: String = "", want_star: int = 0) -> Dictionary:
-	var t: TerritoryLogic = _terr()
-	var r: TerritoryRules = t.rules
-	var jobs: Array = r.hunter_jobs.keys().filter(func(j: String) -> bool: return Units.exists(String(r.hunter_jobs[j])))
-	var job: String = String(jobs[t.rng.randi_range(0, jobs.size() - 1)]) if not jobs.is_empty() else "warrior"
-	if want_job != "" and jobs.has(want_job):
-		job = want_job
-	var p: Dictionary = t.book.make("migrant", "human", {"skills": {}, "traits": []})
-	return {"kind": "hunter", "person": p, "unit": String(r.hunter_jobs.get(job, "blacksmith")), "job": job, "star": want_star if want_star > 0 else (2 if t.rng.randf() < 0.2 else 1),
-		"sus_id": "", "title": "", "quote": "밤길이라면 자신 있습니다. 칼 한 자루만 쥐여 주십쇼.", "whisper": "", "tip": "", "suspicion": 0}
 
 
 ## 모험가 지원자를 받을 수 있나: 길드가 있으면 (자리가 차 있으면 한 명을 내보내고 받음, C-121)

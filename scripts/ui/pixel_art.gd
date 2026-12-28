@@ -191,7 +191,6 @@ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float,
 ## 영지민 움직임 시트 (Aseprite 원본: assets/pixel/characters/src/*_anim.aseprite, 16×24 × 10칸 가로)
 ## 0 서기 · 1 숨 내쉼 · 2~5 걷기 (발 듦 · 지나감 · 반대 발 · 지나감) · 6 들어 올림 · 7 내리침 · 8 쪼그림 · 9 만세
 enum Pose { IDLE, BREATH, WALK1, PASS1, WALK2, PASS2, WIND_UP, STRIKE, CROUCH, CHEER }
-static var _frames: Dictionary = {}
 
 
 ## 전투·필드 유닛 그림: 영주 · 동료 · 적 (없으면 null)

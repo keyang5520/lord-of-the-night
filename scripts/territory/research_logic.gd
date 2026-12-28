@@ -210,7 +210,7 @@ func shown(id: String) -> bool:
 static func _realm() -> bool:
 	var tree := Engine.get_main_loop() as SceneTree
 	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null
-	return gs != null and gs.run != null and gs.run.territory != null and gs.run.territory.realm_money
+	return gs != null and gs.run != null and gs.run.territory != null
 
 
 ## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 사혈 요령」만)

@@ -9,6 +9,7 @@ display_name = "큰길 교수대"
 region = "rescue"
 site = "rescue"
 pin_kinds = PackedStringArray()
+backdrop = "post"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(630, 315)
 light_radii = PackedFloat32Array(140)

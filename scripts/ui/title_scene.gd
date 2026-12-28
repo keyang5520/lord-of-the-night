@@ -8,10 +8,6 @@ extends Control
 const VERSION: String = "v0.12 (Act 1)"
 const SUBTITLE: String = "- 쫓겨난 자들의 붉은 달이 뜨는 곳 -"
 const LEFT: float = 48.0
-## 배경음: 낮 · 밤 곡을 배경 밝기에 맞춰 섞음 (소리 크기 0~1)
-const BGM_DAY: String = "res://assets/audio/music/day_territory_loop.wav"
-const BGM_NIGHT: String = "res://assets/audio/music/night_loop.wav"
-const BGM_VOLUME: float = 0.45
 ## 「초기 전투」 (C-226): 새 게임과 따로 들어가서 보는 시작 전투
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
@@ -27,8 +23,6 @@ var _items: Array[Button] = []
 var _picked: Button = null
 var _dev: DevTestList = null
 var _bgm: Button
-var _day_player: AudioStreamPlayer
-var _night_player: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -39,16 +33,10 @@ func _ready() -> void:
 	_make_logo()
 	_make_menu()
 	_make_corner()
-	_day_player = _make_player(BGM_DAY)
-	_night_player = _make_player(BGM_NIGHT)
 	_show_bgm()
 
 
 func _process(_delta: float) -> void:
-	if _day_player != null and _night_player != null:
-		var day: float = _art.day_amount()
-		_day_player.volume_db = linear_to_db(maxf(day * BGM_VOLUME, 0.0001))
-		_night_player.volume_db = linear_to_db(maxf((1.0 - day) * BGM_VOLUME, 0.0001))
 	# 창이 닫힌 뒤 고르던 줄로 돌아옴
 	if _dev == null and not PauseMenu.is_open() and not ConfirmBox.is_open() and get_viewport().gui_get_focus_owner() == null:
 		_picked.grab_focus()
@@ -79,12 +67,13 @@ func _make_menu() -> void:
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
 	var info: String = GameState.continue_info()
+	if info == "" and GameState.has_old_story_save():
+		info = "지난 이야기의 저장은 열 수 없습니다"
 	var resume: Button = _item("이어하기" + (" (%s)" % info if info != "" else ""), "TitleContinue", _continue)
-	resume.disabled = info == ""
+	resume.disabled = GameState.continue_info() == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
 	if dev_lines:
 		_item("초기 전투", "TitleOpening", _opening_battle)
-		_item("새 이야기 · 1일 밤 (시험판)", "TitleOath", _oath_trial)
 		_rescue_row()
 		_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
@@ -182,12 +171,6 @@ func _dungeon_trial() -> void:
 	get_tree().change_scene_to_file(GameState.DUNGEON_SCENE)
 
 
-## 새 이야기 (C-228) 1일 밤: 서약 규칙을 먼저 해 보는 시험판. 「새 게임 시작」과 그 저장은 안 건드림
-func _oath_trial() -> void:
-	GameState.start_oath_trial()
-	get_tree().change_scene_to_file(GameState.NIGHT_MAP_SCENE)
-
-
 ## 고른 줄 바탕: 옅은 핏빛 띠 + 왼쪽 줄
 func _picked_box() -> StyleBoxFlat:
 	var s: StyleBoxFlat = MoonTheme.box(Color(MoonTheme.BLOOD, 0.16), MoonTheme.BLOOD, 0, 6)
@@ -255,33 +238,14 @@ func _label(text: String, px: int, color: Color) -> Label:
 
 # ── 배경음 ────────────────────────────────────────────
 
-func _make_player(path: String) -> AudioStreamPlayer:
-	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path):  # 테스트에선 소리 없음
-		return null
-	var wav: AudioStreamWAV = load(path) as AudioStreamWAV
-	if wav == null:
-		return null
-	wav = wav.duplicate() as AudioStreamWAV
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = int(wav.get_length() * wav.mix_rate)
-	var player := AudioStreamPlayer.new()
-	player.process_mode = Node.PROCESS_MODE_ALWAYS
-	player.stream = wav
-	player.volume_db = -80.0
-	add_child(player)
-	return player
+## 배경 그림이 얼마나 낮인가 (Music이 낮 · 밤 곡을 섞음)
+func day_amount() -> float:
+	return _art.day_amount()
 
 
 func _show_bgm() -> void:
 	_bgm.text = "BGM ON" if GameState.bgm_on else "BGM OFF"
 	_bgm.icon = PixelArt.texture("title", "bgm_on" if GameState.bgm_on else "bgm_off")
-	for player: AudioStreamPlayer in [_day_player, _night_player]:
-		if player == null:
-			continue
-		if GameState.bgm_on and not player.playing:
-			player.play()
-		player.stream_paused = not GameState.bgm_on
 
 
 # ── 누르면 ────────────────────────────────────────────

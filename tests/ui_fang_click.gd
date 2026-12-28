@@ -6,12 +6,13 @@ extends "res://tests/ui_oath_click.gd"
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
-	gs.start_oath_trial()
-	gs.trial = false
+	gs.start_new_run()
+	TestPreset.to_first_night(gs.run)
+	gs.field_region_chosen = true
 	var run: RunState = gs.run
-	var bran: RescueData = RunState.rescue_data(OpeningQuest.BRANN)
+	var bran: RescueData = RescueLog.rescue_data(OpeningQuest.BRANN)
 	run.add_hunter(bran.join_star, bran.job, bran.display_name, bran.id)
-	run.oath_scenes.clear()
+	run.rescue_log.oath_scenes.clear()
 	for s: Dictionary in OpeningQuest.steps():
 		if int(s.chapter) <= 3 and not run.opening.done.has(String(s.id)):
 			run.opening.done.append(String(s.id))
@@ -40,7 +41,7 @@ func _run() -> void:
 	await _snap("2_pack")
 	await _finish(gs)
 	await _hush(gs)
-	_check(gs.run.hunter_list.size() == 2 and gs.run.lord_equipped() == (["dh_bless", "dh_stroke"] as Array[String]), "브람 합류 · 한 획")
+	_check(gs.run.hunter_list.size() == 2 and gs.run.training.lord_equipped() == (["dh_bless", "dh_stroke"] as Array[String]), "브람 합류 · 한 획")
 	gs.night_map.move_to("w_t4")
 	print("[잿빛 송곳니]")
 	_check(await _to_fight(gs, "w_t5"), "송곳니 굴")

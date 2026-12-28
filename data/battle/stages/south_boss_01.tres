@@ -9,6 +9,7 @@ display_name = "수도원 종탑 아래"
 region = "south"
 site = "chapel"
 pin_kinds = PackedStringArray("boss", "elite")
+backdrop = "crypt"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(650, 250)
 light_radii = PackedFloat32Array(150)

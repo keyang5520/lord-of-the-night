@@ -107,7 +107,6 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	_check(_focused() == "TitleOpening", "↓ ↓ → 초기 전투 (C-226, 새 게임 바로 아래)")
 	await _key(KEY_DOWN)
-	_check(_focused() == "TitleOath", "↓ → 새 이야기 · 1일 밤 (C-228, 초기 전투 아래)")
 	await _key(KEY_DOWN)
 	_check(_focused() == "TitleRescue", "↓ → 동료 구출 · 브란 (C-259)")
 	await _key(KEY_DOWN)

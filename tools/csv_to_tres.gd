@@ -275,9 +275,7 @@ func _build_all() -> void:
 		_make_rescue("hunter", row.id, row.name, row.job, int(row.star), row, "")
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
-	_make_opening(_read_csv("prologue.csv"), "res://data/story/prologue.tres", PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"]))  # 서장 퀘스트 (C-139 · C-143: 3장)
 	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 용병", "숲의 주인", "돌아온 아침", "나눌 빵, 나갈 자리"]))  # 새 이야기 27단계 (C-228: 6장, 6장은 4일부터)
-	_make_main_quest(_read_csv("main_quest.csv"), "res://data/story/main_quest.tres")  # 메인 퀘스트 하위 단계 (C-141)
 	_make_main_quest(_read_csv("main_quest_oath.csv"), "res://data/story/main_quest_oath.tres")  # 새 이야기의 메인 퀘스트 (C-321)
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)
 	for row in _read_csv("night_events.csv"):
@@ -1046,6 +1044,9 @@ func _make_stage(row: Dictionary) -> void:
 	stage.display_name = row.name
 	stage.region = row.region
 	stage.site = row.site
+	stage.backdrop = row.backdrop
+	if not ResourceLoader.exists("res://assets/pixel/battle/bg/%s_night.png" % stage.backdrop) and not FileAccess.file_exists("res://assets/pixel/battle/bg/%s_night.png" % stage.backdrop):
+		_error("무대 %s: 배경 그림 '%s'이 없음" % [row.id, stage.backdrop])
 	stage.dawn_side = row.dawn_side if row.dawn_side != "" else "right"
 	if not stage.dawn_side in ["left", "right"]:
 		_error("무대 %s: dawn_side 값 '%s'을 모름 (left · right)" % [row.id, stage.dawn_side])

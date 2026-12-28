@@ -16,7 +16,7 @@ const BACKS: Dictionary = {
 	"march": ["res://assets/pixel/story/march.png", Color.WHITE],
 	"archive": ["res://assets/pixel/story/archive.png", Color.WHITE],
 	"bandit_camp": ["res://assets/pixel/battle/bg/camp_night.png", Color(0.7, 0.66, 0.78)],
-	"workshop_dawn": ["res://assets/cutscene/opening_3.png", Color.WHITE],
+	"workshop_dawn": ["res://assets/pixel/story/gate_arrive.png", Color.WHITE],
 	"burning": ["res://assets/cutscene/opening_0.png", Color.WHITE],
 }
 ## 식당: 초의 심지 · 화덕 (그림 도트) · 벽 그림자의 가운데와 바닥

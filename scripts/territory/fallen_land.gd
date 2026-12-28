@@ -1,0 +1,50 @@
+class_name FallenLand
+extends RefCounted
+## 몰락한 마을의 흔적: 영주 집 둘레의 헐린 집터 · 부서진 수레 · 잡초 (꾸미기, 규칙 없음). 날이 갈수록 하나씩 치워지고, 그 자리에 무엇을 지으면 바로 사라짐.
+## 그림은 assets/pixel/td/fallen (원본 art/source/ruins/fallen.lua). 땅에 납작하게 그림 (사람 · 건물이 위에 옴).
+
+## [그림, 영주 집 가운데에서 떨어진 칸 (그림의 왼쪽 위), 이 날부터 치워짐]
+const THINGS: Array[Array] = [
+	["house", Vector2i(9, -6), 6], ["house", Vector2i(-15, 6), 5], ["house", Vector2i(8, 9), 8], ["house", Vector2i(-22, -9), 7],
+	["cart", Vector2i(5, 3), 3], ["fence", Vector2i(-8, 7), 4], ["fence", Vector2i(9, 3), 5], ["well", Vector2i(-9, -9), 5], ["well", Vector2i(15, 4), 7],
+	["pot", Vector2i(-6, 4), 2], ["pot", Vector2i(7, -8), 4], ["fence", Vector2i(3, -10), 6], ["cart", Vector2i(-20, 2), 6],
+	["weed1", Vector2i(-7, 2), 3], ["weed2", Vector2i(5, -3), 3], ["weed1", Vector2i(11, 0), 4], ["weed2", Vector2i(-12, 3), 4], ["weed1", Vector2i(4, 7), 3], ["weed2", Vector2i(-5, 9), 5],
+	["weed1", Vector2i(-11, -4), 5], ["weed2", Vector2i(13, -8), 6], ["weed1", Vector2i(17, 9), 7], ["weed2", Vector2i(-17, -2), 6], ["weed1", Vector2i(-3, -9), 4], ["weed2", Vector2i(6, 6), 5],
+	["weed2", Vector2i(-6, -5), 3], ["weed1", Vector2i(16, -3), 6], ["weed1", Vector2i(-14, 12), 7], ["weed2", Vector2i(1, 12), 6],
+]
+const CELL: float = 16.0
+
+static var _key: String = ""
+static var _list: Array[Dictionary] = []
+
+
+## 지금 보일 것 {tex, cell, size (칸)}: 날짜 · 건물 수가 바뀔 때만 다시 셈
+static func things(t: TerritoryLogic) -> Array[Dictionary]:
+	var key: String = "%s:%d:%d:%d" % [t.map.id, t.day, t.buildings.size(), t.roads.size()]
+	if key == _key:
+		return _list
+	_key = key
+	_list = []
+	if t.map.land.is_empty():
+		return _list
+	var mid := Vector2i(t.castle_center().floor())
+	for row: Array in THINGS:
+		var tex: Texture2D = PixelArt.texture("td/fallen", row[0])
+		if tex == null or t.day >= int(row[2]):
+			continue
+		var size: Vector2 = tex.get_size() / CELL
+		var cell: Vector2i = mid + row[1]
+		if _free(t, Rect2i(cell, Vector2i(size.ceil()))):
+			_list.append({"tex": tex, "cell": cell, "size": size})
+	return _list
+
+
+## 그 자리가 다 빈 풀밭인가 (건물 · 도로 · 나무 · 흙길이 없음)
+static func _free(t: TerritoryLogic, area: Rect2i) -> bool:
+	var trail: Dictionary = LandArt.trail(t.map, t.stage)
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
+			var c := Vector2i(x, y)
+			if t.base_ground(c) != "." or trail.has(c) or t.roads.has("%d,%d" % [x, y]) or not t.building_at(c).is_empty():
+				return false
+	return true

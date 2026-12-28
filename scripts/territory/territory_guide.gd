@@ -366,7 +366,7 @@ func _hands_free() -> bool:
 ## 새 이야기 (C-228)의 표를 쓰나 (1일 벌목장 → 나무 → 움막, 2일 식당 → 창고)
 func _oath() -> bool:
 	var run: RunState = _gs().run
-	return run != null and run.oath_story
+	return run != null
 
 
 func _steps() -> Array[Dictionary]:
@@ -797,7 +797,7 @@ func _check_firsts() -> void:
 			_first("first_tired")
 			break
 	var run: RunState = _gs().run
-	if run != null and (not run.edicts.is_empty() or not run.edict_set.drawer.is_empty()):
+	if run != null and (not run.spoils.edicts.is_empty() or not run.spoils.edict_set.drawer.is_empty()):
 		_first("first_edict", "LordButton")  # 왼쪽 위 영주 동그라미 (C-092 · C-218)
 	if _t.companions_revealed or (_gs().run != null and not _gs().run.recruited.is_empty()):
 		_first("first_companion")

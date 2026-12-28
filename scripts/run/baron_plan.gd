@@ -13,7 +13,7 @@ const PREP_TEXT: Dictionary = {
 	"powder": {"title": "북쪽 화약을 끊는다", "do": "북쪽 고개의 화약 수레를 턴다", "gain": "두 번째 전투에서 화약병이 빠집니다", "pin": "남작의 화약 수레",
 		"won": "화약통을 눈 속에 쏟아 버렸다. 남작의 안뜰에는 이제 터질 것이 없다."},
 	"wolf": {"title": "서쪽 늑대와 거래한다", "do": "10 · 11일 밤 아무 때나 늑대 숲에서 그들의 사냥을 돕는다", "gain": "마지막 전투에 늑대인간 하나가 옵니다", "pin": "늑대들의 사냥감",
-		"won": "늑대인간이 코를 킁킁거리다 고개를 끄덕였다. 「성문이 열리면 부르시오. 그 등불 냄새는 우리도 싫소.」"},
+		"won": "늑대인간이 미라벨의 냄새를 맡고 웃었다. 「낮에는 감기 걸린 냄새를 풍긴다며?」 「연습 많이 했어.」 「성문이 열리면 부르시오. 그 등불 냄새는 우리도 싫소.」"},
 	"bond": {"title": "동료의 부탁을 듣는다", "do": "10 · 11일 밤 아무 때나 동료 하나와 못 끝낸 일을 하러 간다", "gain": "그 동료의 이름을 부르면 성문 등이 두 칸 줄고, 그 동료가 받는 피해가 크게 줄어듭니다", "pin": "%s의 부탁",
 		"won": "%s 말없이 곁에 섰다. 이제 그 약속은 두 사람 것이다."},
 }
@@ -24,6 +24,14 @@ const BOND_ASK: Dictionary = {
 	"h_kas": "빚 문서 몇 장이 아직 남아 있어. 태우는 데 손이 하나 더 필요하군.",
 	"h_sera": "옛 동료들이 사냥감 값을 또 매기고 있어요. 셈을 끝내고 싶어요.",
 	"h_elin": "묘지에 아직 인사를 못 한 환자들이 있어요. 같이 가 주실래요?",
+}
+## 부탁을 마치고 나란히 서서 하는 말 (PREP_TEXT.bond.won 대신)
+const BOND_WON: Dictionary = {
+	"h_bram": "브람이 개 무덤에 돌을 하나씩 다시 쌓는다. 미라벨도 하나 올린다. 「저건 토끼의 돌이오. 제일 못 짖던 놈.」 「그럼 큰 걸로 올릴걸.」",
+	"h_brann": "도망치는 옛 동료들 등에 대고 브란이 소리친다. 「야! 미끼 살았다!」 그러고는 조금 운다. 「거미줄이 눈에 들어갔어.」 「여기 거미 없어.」 「알아.」",
+	"h_kas": "빚 문서가 한 장씩 탄다. 마지막 장에서 카스의 손이 멈춘다. 「이건 내 이름이군.」 미라벨이 대신 불에 넣는다. 「이제 없는 이름이야.」 「그럼 나는 누구지.」 「저녁 당번.」",
+	"h_sera": "세라가 옛 동료들의 활줄을 끊어 모닥불에 던진다. 「마흔에서 하나 빼면요?」 「…서른아홉?」 「틀렸어요. 저는 이제 그 셈에 없어요.」",
+	"h_elin": "엘린은 무덤마다 이름을 부르고 안녕히 주무시라고 한다. 대답이 하나 온다. 미라벨은 못 들은 척한다. 「방금 고맙다고 하셨어요.」 「…예의 바르네.」",
 }
 ## 12일 저녁 식탁의 한마디 (결전에서 미라벨이 외치는 약속 = GimmickLamp.VOWS와 짝)
 const SUPPER: Dictionary = {
@@ -69,7 +77,7 @@ static func vanguard_waves(run: RunState) -> Array[Dictionary]:
 
 ## 해 질 녘에 준비를 물을 때인가: 10일부터, 아직 안 골랐고 결전이 안 끝났을 때
 static func prep_due(run: RunState) -> bool:
-	return run.oath_story and run.next_night_day() >= run.story_date(rules().prep_day) and not run.field_flags.has("prep10_pick") and not run.field_flags.has("act_won") and not run.opening.west_phase()
+	return run.next_night_day() >= run.rescue_log.story_date(rules().prep_day) and not run.field_flags.has("prep10_pick") and not run.field_flags.has("act_won") and not run.opening.west_phase()
 
 
 ## 부탁을 들어 줄 수 있는 동료 (서약했고 지금 곁에 있는 다섯)
@@ -101,21 +109,37 @@ static func pick_lines(pick: String) -> Array[String]:
 
 # ── 새벽 소식 ─────────────────────────────────────────
 
+## 4일 밤 모닥불 (LieThread 요나스)을 두고 동료마다 한마디: [마셨을 때, 살렸을 때]. 새벽마다 한 사람씩
+const JONAS_SAID: Dictionary = {
+	"h_brann": ["브란: 「네가 뭘 먹고 사는지 알고 따라왔어. …그래도 다음엔 나쁜 놈으로 해. 널렸잖아.」", "브란: 「장작을 넣고 왔다고? 배고프다면서? …야, 내 빵 먹어. 못 먹지? 알아. 그냥 받아.」"],
+	"h_bram": ["브람이 숲길 모닥불 자리를 치우고 왔습니다. 재는 묻고 신발은 가지런히 두었답니다. 「짐승은 안 그러는데. 사람만 신발을 남기오.」", "브람: 「그 모닥불, 새벽까지 타고 있더군. 장작 놓는 솜씨가 엉망이었소. …잘했소.」"],
+	"h_kas": ["카스: 「나도 남의 돈으로 저녁을 먹은 적이 있어. 맛있었지. 그게 제일 오래가더군.」", "카스: 「훔칠 수 있는데 안 훔친 밤이라. 이 바닥에선 그걸 허세라고 불러. …나쁘지 않은 허세야.」"],
+	"h_sera": ["세라가 화살을 세다가 멈춥니다. 「모닥불 하나에 사람 하나. 빼기 하나. …답은 아는데, 적을 칸이 없어요.」", "세라: 「한나 씨네 신발이 세 켤레예요. 세 켤레가 맞아요. 아침마다 세어 보고 있어요.」"],
+	"h_elin": ["엘린이 저녁마다 초를 하나 더 켭니다. 누구 것이냐고 묻자 이름을 모른다고 합니다. 미라벨이 말해 줍니다. 「…요나스.」", "엘린: 「요나스 씨 목의 자국은 다 나았어요. 모기 물린 데라고 하셔서, 저도 그렇게 적었어요.」"],
+}
+
+
 ## 새벽마다 한 번씩만 나오는 이음매 말 (3 ~ 10일). 말한 것은 field_flags의 told:<이름>
 static func dawn_lines(run: RunState, new_day: int) -> Array[String]:
 	var rows: Array = [
-		["gallows", new_day == 3 and not run.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
+		["gallows", new_day == 3 and not run.rescue_log.oath_done.has("h_kas"), "우물가 마을 사람: 「내일 새벽에 검문소에서 하나 매단답니다. 장부를 훔쳐봤다나요.」"],
 		["kas_ledger", new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「남작의 봉급 줄에 7년째 같은 돈이 나가. 받는 사람 칸만 긁혀 있고.」"],
 		["kas_valere", new_day >= 5 and new_day < 11 and BaronScenes.has_named(run, "h_kas"), "카스: 「그 봉급 줄, 서명은 읽었어. 발레르. 은서약 기사단장이라던데.」 미라벨이 농담을 하려다 맙니다. 세바스가 차를 새로 내오겠다고 합니다. 차는 아직 뜨거웠습니다."],
 		["sun_seal", new_day < 11 and BaronScenes.has_named(run, "h_sera"), "세라가 주워 온 수배서를 밝은 데서 봅니다. 이름 칸은 비었고 금화 500. 구석에 금빛 태양 도장이 찍혀 있습니다. 케일 남작의 도장입니다."],
 		["two_carts", new_day == run.territory.rules.audit_day - 1, "우물가 소문: 「내일은 마차가 두 대라던데요. 감찰관이 둘인가?」"],
-		["powder_road", new_day == run.story_date(rules().prep_day) and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
+		["powder_road", new_day == run.rescue_log.story_date(rules().prep_day) and not run.field_flags.has("act_won"), "우물가 소문: 「남작 성으로 가는 화약 수레는 북쪽 고개로 온답니다.」"],
 	]
 	var out: Array[String] = []
 	for row: Array in rows:
 		if bool(row[1]) and not run.field_flags.has("told:" + String(row[0])):
 			run.field_flags["told:" + String(row[0])] = true
 			out.append(String(row[2]))
+	if run.field_flags.has("jonas_end"):
+		for named: String in JONAS_SAID:
+			if BaronScenes.has_named(run, named) and not run.field_flags.has("told:jonas_" + named):
+				run.field_flags["told:jonas_" + named] = true
+				out.append(String(JONAS_SAID[named][0 if String(run.field_flags.get("jonas", "")) == "drank" else 1]))
+				break
 	return out
 
 
@@ -148,7 +172,7 @@ static func prep_pin(flags: Dictionary, kind: String = "powder") -> Dictionary:
 		pin.site = spot[0]
 		pin.enemies = spot[1]
 	pin.merge({"id": kind, "who": who, "title": String(text.pin) % name if kind == "bond" else String(text.pin),
-		"won": String(text.won) % BattleTypes.josa(name, "이", "가") if kind == "bond" else String(text.won)}, true)
+		"won": String(BOND_WON.get(who, String(text.won) % BattleTypes.josa(name, "이", "가"))) if kind == "bond" else String(text.won)}, true)
 	return pin
 
 
@@ -209,7 +233,7 @@ static func fit_finale(run: RunState, encounter: EncounterData) -> void:
 	for unit: UnitData in encounter.party:
 		here.append(run.named_of(unit.id))
 	var absent: PackedStringArray = []
-	for named: String in run.oath_done:
+	for named: String in run.rescue_log.oath_done:
 		if GimmickLamp.VOWS.has(named) and not here.has(named):
 			absent.append(named)
 	encounter.absent = absent
@@ -217,4 +241,4 @@ static func fit_finale(run: RunState, encounter: EncounterData) -> void:
 
 ## 12일 저녁 (다 함께 먹는 마지막 저녁)을 보여 줄 때인가: 바르그를 이겼고 결전에 처음 나가는 날
 static func supper_due(run: RunState) -> bool:
-	return run.oath_story and run.field_flags.has("gate:east") and not run.field_flags.has("supper12") and not run.field_flags.has("act_won")
+	return run.field_flags.has("gate:east") and not run.field_flags.has("supper12") and not run.field_flags.has("act_won")

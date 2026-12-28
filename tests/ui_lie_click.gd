@@ -58,8 +58,6 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var run: RunState = gs.run
-	run.oath_story = true
-	run.territory.realm_money = true
 	run.territory.day = 2
 	run.territory.minute = 300
 	run.territory.audit.ledger_told = true
@@ -121,5 +119,16 @@ func _run() -> void:
 	await _until("없음")
 	await _frames(3)
 	_check(run.field_flags.get("jonas_end", "") == "truth", "말함")
+	for name: String in ["varg", "after", "elin", "mule"]:  # 감찰 뒤 문 앞의 사람들
+		run.field_flags.merge({"lie:day": t.day, "lie:scene": "late:" + name, "lie:open": true}, true)
+		s._refresh()
+		await _frames(2)
+		_check(ui.open(s), "장면: " + name)
+		b = await _until({"varg": "Late_asked", "after": "Late_stay", "elin": "Late_fine", "mule": "Late_powder"}[name])
+		await _snap("lie_late_" + name)
+		b.pressed.emit()
+		await _until("없음")
+		await _frames(3)
+		_check(run.field_flags.has("late:" + name), "끝맺음: " + name)
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

@@ -9,6 +9,7 @@ display_name = "붉은달 성 성문 안"
 region = "castle"
 site = "gate"
 pin_kinds = PackedStringArray()
+backdrop = "gate"
 light_kinds = PackedStringArray("forge")
 light_spots = PackedVector2Array(690, 150)
 light_radii = PackedFloat32Array(135)

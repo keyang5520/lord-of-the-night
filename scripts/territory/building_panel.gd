@@ -168,7 +168,7 @@ func _castle_stages(reason: String) -> Control:
 	col.add_theme_constant_override("separation", 6)
 	col.add_child(_text("영지 단계", 15, CozyTheme.INK))
 	var cost: Dictionary = _t.stage_up_cost()
-	var top: int = maxi(_t.rules.act1_last_stage, _t.stage) if _t.realm_money else _t.rules.stage_up.size() + 1
+	var top: int = maxi(_t.rules.act1_last_stage, _t.stage)
 	var line := HBoxContainer.new()
 	line.name = "StageLine"
 	for lv in range(1, top + 1):
@@ -241,7 +241,7 @@ func _stage_opens_box(opens: Array[Array]) -> Control:
 # ── 머리 · 위 ───────────────────────────────────────
 
 ## 「벌목장 [재료 · 1레벨]」
-func _head(b: Dictionary, data: BuildingData) -> Control:
+func _head(b: Dictionary, _data: BuildingData) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "BuildingHead"
 	row.add_theme_constant_override("separation", 8)
@@ -1076,7 +1076,7 @@ static func _chip_name(building_id: String) -> String:
 	return "건물"
 
 
-func _card(card_name: String, border: Color, width: int) -> PanelContainer:
+func _card(card_name: String, border: Color, _width: int) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = card_name
 	card.custom_minimum_size = Vector2(CARD_W, 0)

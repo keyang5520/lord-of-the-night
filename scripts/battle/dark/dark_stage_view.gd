@@ -8,8 +8,6 @@ const BG_SIZE := Vector2(576, 324)
 ## 무대 왼쪽 위가 배경 그림의 어디인가 · 무대 1칸 = 배경 도트 몇 개
 const BG_AT := Vector2(54, 16)
 const K: float = 0.52
-## 모닥불 하나 있는 야영지 그림을 쓰는 무대. 나머지는 빈 숲 (불은 코드가 그림). 서 · 남 · 북 그림은 나중에
-const CAMP_STAGES: Array[String] = ["any_camp_01", "east_camp_01", "test_east_camp_01", "rescue_kas"]
 
 const RED := Color("ff5a6c")
 const EYE := Color("ff3b52")
@@ -58,7 +56,7 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://scripts/battle/dark/dark_backdrop.gdshader")
 	var stage: DarkStageData = _logic().stage
-	var art: String = "camp" if stage == null or CAMP_STAGES.has(stage.id) or stage.id == "" else "wood"
+	var art: String = stage.backdrop if stage != null else "camp"  # docs/data/stages.csv backdrop
 	_mat.set_shader_parameter("night_tex", DarkHud.tex("bg/%s_night" % art))
 	_mat.set_shader_parameter("lit_tex", DarkHud.tex("bg/%s_lit" % art))
 	_back.material = _mat
@@ -536,7 +534,7 @@ func _draw_menace(logic: DarkBattleLogic, d: float) -> void:
 		return
 	var by: DarkUnit = menace.by
 	var from: Vector2 = _chest(by)
-	var ratio: float = clampf(menace.left / maxf(logic.dark.menace_seconds, 0.1), 0.0, 1.0)
+	var ratio: float = clampf(menace.left / maxf(menace.total, 0.1), 0.0, 1.0)
 	var beat: float = 0.6 + 0.4 * sin(Time.get_ticks_msec() / (60.0 + 90.0 * ratio))
 	if menace.at != null:
 		var to: Vector2 = _chest(menace.at)
@@ -571,7 +569,7 @@ func _lord_visible(logic: DarkBattleLogic) -> bool:
 
 
 ## 영주: 드러나 있으면 늘, 어둠 속에서 낚아챌 때는 할퀴는 동안만 어둑하게 나타났다 사라짐
-func _draw_lord(logic: DarkBattleLogic) -> void:
+func _draw_lord(_logic: DarkBattleLogic) -> void:
 	if fx.form != "in":  # 변신 중이면 맨 위에 따로 (fx.draw_change)
 		draw_lord()
 
@@ -605,6 +603,19 @@ func _draw_lord_marks(d: float) -> void:
 		draw_rect(Rect2(top, Vector2(28.0 * logic.get_lord().hp_ratio(), 3.0) * d), HP_ALLY)
 		return
 	_sprite("eyes", foot + Vector2(0, -(DarkActor.TALL * HERO_DOT + 6.0) * d), 13, 5)
+
+
+## 어느 편인지 모양으로도 (색을 못 가려도 읽히게): 동료 = 파란 방패, 적 = 위로 솟은 붉은 뿔. 「또렷한 글자」면 더 크게
+func _side_mark(at: Vector2, ally: bool, d: float) -> void:
+	var s: float = d * (1.5 if GameTheme.contrast() else 1.0)
+	var shape: Array[Vector2] = [Vector2(-3, -3), Vector2(3, -3), Vector2(3, 1), Vector2(0, 4), Vector2(-3, 1)]
+	if not ally:
+		shape = [Vector2(-3, -4), Vector2(-1, -1), Vector2(1, -1), Vector2(3, -4), Vector2(3, 2), Vector2(0, 4), Vector2(-3, 2)]
+	for part: Array in [[1.45, DarkHud.DARK], [1.0, Color("9fd0ff") if ally else Color("ff5a6c")]]:
+		var points: PackedVector2Array = []
+		for p: Vector2 in shape:
+			points.append(at + p * s * float(part[0]))
+		draw_colored_polygon(points, part[1])
 
 
 ## 몸: 인물 그림 또는 동그라미 + 몸에 붙은 것 (활 · 횃불 · 상태 고리)
@@ -762,6 +773,7 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 	if _hp_shown(unit):
 		draw_rect(Rect2(top - Vector2(d, d), Vector2(2.0 * w + 2.0, 5.0) * d), DarkHud.DARK)
 		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 3.0) * d), HP_ALLY if ally else HP_FOE)
+		_side_mark(top + Vector2(-5.0, 1.5) * d, ally, d)
 		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 1.0) * d), Color("b4f0b8") if ally else Color("ff8090"))
 		if unit == hover and aim == null and not scene.is_ally_aim() and unit.hp > 0:  # 지금 낚아채면 줄어들 만큼 (깜빡임)
 			var cut: int = logic.lit_snatch_damage(unit) if logic.would_expose(unit) else logic.snatch_damage(unit)

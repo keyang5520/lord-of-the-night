@@ -37,7 +37,7 @@ func _rules() -> TerritoryRules:
 
 ## 새 게임: 취향 무작위
 func pick_taste() -> void:
-	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - (2 if _terr().realm_money else 1))]  # 새 이야기 (C-308)는 감찰 세금이 없어 「세금」 취향도 없음
+	taste = TASTES[_terr().rng.randi_range(0, TASTES.size() - (2))]  # 새 이야기 (C-308)는 감찰 세금이 없어 「세금」 취향도 없음
 
 
 ## 화면에 보일 감찰 D-n (C-150): 「장부에 오르기」 대화 (1일 첫 면접 뒤) 전엔 -1
@@ -100,7 +100,7 @@ func ledger() -> Array[Dictionary]:
 	var fatigue_max: int = r.audit_fatigue - (5 if taste == "diligent" else 0)
 	var list: Array[Dictionary] = []
 	for id: String in LEDGER:
-		if id == "tax" and t.realm_money:  # 1~7일은 제국 세금 없음 (C-308)
+		if id == "tax":  # 1~7일은 제국 세금 없음 (C-308)
 			continue
 		var ok: bool = false
 		var value: String = ""
@@ -302,9 +302,8 @@ func questions() -> Array[Dictionary]:
 	return list
 
 
-## 7일 밤 선택: "dine" 저녁 식사 (사냥 안 감) · "rest" 사냥 쉼 · "sneak" 몰래 사냥. 결과 문장
+## 7일 밤 선택: "dine" 저녁 식사 (사냥 안 감) · "rest" 사냥 쉼 · "cart" 남작의 마차. 결과 문장
 func choose_night(choice: String) -> String:
-	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	result.night = choice
 	match choice:
@@ -318,14 +317,7 @@ func choose_night(choice: String) -> String:
 		"cart":  # 새 이야기 (C-260): 남작의 마차를 뒤짐. 사냥은 안 감
 			result.night_score = r.audit_rest_score
 			return "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. (밤 %d점)" % result.night_score
-		_:
-			if t.rng.randf() < r.audit_sneak_caught:
-				result.caught = true
-				result.night_score = 0
-				t.secret.add(r.audit_sneak_suspicion, "감찰")
-				return "몰래 나가다… 복도에서 오토와 마주쳤습니다. \"산책이십니까, 이 시간에?\" (밤 0점 · 의심 +%d)" % r.audit_sneak_suspicion
-			result.night_score = r.audit_rest_score
-			return "오토는 코를 골며 잤습니다. 아무도 모릅니다. (밤 %d점)" % result.night_score
+	return ""
 
 
 ## 8일 06:00: 등급 · 보상 (C는 「아침 식사에 모실까요?」를 남김). 보고 문장
@@ -395,7 +387,7 @@ func applicant_change(day: int) -> int:
 
 # ── 감찰 이야기 (C-136): 개간 신청 · 호칭 · 남작의 사자 · 에버른 가 공부 · 신분 확인 ──
 
-## 에버른 가 공부 3장 (2~6일, 하루 한 번): 정답 · 보기 · 틀렸을 때 · 맞혔을 때 · 7일 신분 확인 질문
+## 에버른 가 공부 3장 (3~6일, 하루 한 번): 정답 · 보기 · 틀렸을 때 · 맞혔을 때 · 7일 신분 확인 질문
 const STUDY: Dictionary = {
 	"crest": {"title": "가문 문장", "q": "에버른 가의 문장은?", "answer": "은 백합과 물레방아", "options": ["은 백합과 물레방아", "붉은 달과 박쥐", "황금 사자"],
 		"wrong": "세바스: 「…그건 아가씨 댁 문장입니다. 감찰관 앞에서 그러시면 둘 다 끝납니다.」", "right": "미라벨: 「흥, 물레방아라니. 시골 냄새가 나는군.」",
@@ -423,7 +415,7 @@ func registered() -> bool:
 ## 영지 이름 칸: 등록 전 「잿불 마을」, 뒤 「잿불령」 (S · A · B 보상으로 정한 이름)
 func place_name() -> String:
 	if not registered():
-		return "잿불 마을" if ledger_told else "…"  # C-150: 이름은 장부 대화 뒤에
+		return "잿불 마을" if ledger_told else "이름 없는 마을"  # C-150: 이름은 장부 대화 뒤에
 	var name: String = _terr().secret.estate_name
 	return name if name != "" else "잿불령"
 
@@ -433,12 +425,12 @@ func lord_title() -> String:
 	return "영주" if registered() else "마을 주인"
 
 
-## [에버른 가 공부]를 못 하는 이유 ("" = 됨): 2~6일 · 하루 한 번 · 다 외움
+## [에버른 가 공부]를 못 하는 이유 ("" = 됨): 3~6일 · 하루 한 번 · 다 외움
 func study_block(day: int) -> String:
 	if studied.size() >= STUDY_ORDER.size():
 		return "다 외움"
-	if day < 2 or day > _rules().audit_day - 1:
-		return "2~6일에만"
+	if day < 3 or day > _rules().audit_day - 1:
+		return "3~6일에만"
 	if study_day == day:
 		return "오늘은 공부함 (내일 다시)"
 	return ""
@@ -495,18 +487,6 @@ func answer_identity(answer: String) -> Array[String]:
 		lines.append("오토: 「…서류엔 그렇게 안 적혀 있군요.」 (의심 +%d)" % _rules().audit_identity_suspicion)
 		lines.append("세바스: 「아가씨께서 열병 뒤로 기억이 흐려지셔서…」")
 	return lines
-
-
-## 7일 저녁 셋째 질문 (붉은달 성)에 일부러 나쁜 답: 0점 · 의심 +10 · 다음 날 일기
-func castle_slip() -> String:
-	if result.has("castle_slip"):
-		return ""
-	result["castle_slip"] = true
-	if String(result.get("night", "")) == "dine":
-		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
-	_terr().secret.add(_rules().audit_castle_suspicion, "감찰 (붉은달 성)")
-	_terr()._day_report.append("미라벨의 일기: 「오늘 처음으로 연기를 망쳤다. 그 이름을 들으니.」")
-	return "미라벨: 「…그 이야기는 하지 마시죠.」 오토의 펜이 잠깐 멈춥니다. (의심 +%d)" % _rules().audit_castle_suspicion
 
 
 ## 7일 식탁에서 남작의 질문에 답함 (C-260): "safe" · "odd" 모르는 척 (의심) · "bold" 되물음 (의심). 밤 점수를 다시 매김

@@ -13,6 +13,8 @@ func _init() -> void:
 	_run("4일 밤 모닥불", _test_night)
 	_run("5일 낮 가족", _test_visit)
 	_run("7일 식탁", _test_table)
+	_run("감찰 뒤 8 ~ 11일", _test_late)
+	_run("믿는 말 · 움막 · 결말", _test_trust)
 	_run("저장 · 옛 저장", _test_save)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -33,10 +35,7 @@ func _check(cond: bool, label: String) -> void:
 func _story(day: int, alibi: String = "sick") -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 7
-	run.oath_story = true
 	run.start()
-	run.oath_story = true
-	run.territory.realm_money = true
 	run.territory.day = day
 	run.territory.suspicion = 20
 	for i in 3:
@@ -107,7 +106,6 @@ func _test_react() -> void:
 
 func _night(run: RunState, day: int) -> NightMapLogic:
 	var night := NightMapLogic.new(load(RunState.FRONTIER_MAP), load("res://data/field/rules.tres"), day)
-	night.oath_story = true
 	night.flags = run.field_flags.duplicate()
 	night.rng.seed = 3
 	night.place_pins()
@@ -171,6 +169,46 @@ func _test_table() -> void:
 	run.field_flags.merge({"alibi_slip": "wine", "lie:said:wine": "pray"})
 	_check(LieThread.table_question(run).contains("일찍 잠들었다") and LieThread.table_question(run).contains("밤새 기도했다"), "어긋난 두 말을 나란히")
 	_check(not bool(LieThread.answer_table(run, "sleep").vouch), "이미 어긋났으면 거들지 않음")
+
+
+func _test_late() -> void:
+	var run: RunState = _story(8)
+	TestPreset._skip_opening(run, run.territory)
+	run.field_flags.merge({"lie:said:window": "sick", "lie:said:wine": "sick", "lie:said:mirror": "sick", "audit7:alibi": "vouched"})
+	run.defense.counter = {"day": 8, "vanguard": true}
+	_check(LieThread.today(run).get("id", "") == "late:varg", "8일 낮: 바르그")
+	_check(LateDays.answer(run, "varg", "asked") != "" and run.field_flags.varg_coin == "asked", "제 값을 물음")
+	run.defense.counter = {}
+	run.field_flags["vanguard"] = "held"
+	run.territory.day = 9
+	_check(LieThread.today(run).get("id", "") == "late:after" and LieThread.trusted(run), "9일 낮: 어린 병사 · 마을이 믿음")
+	var n: int = run.territory.book.people.size()
+	LateDays.answer(run, "after", "stay")
+	_check(run.territory.book.people.size() == n + 1, "니코가 남음")
+	run.field_flags["prep10:powder"] = true
+	run.territory.day = 11
+	_check(LieThread.today(run).get("id", "") == "late:mule" and LieThread.miss(run).contains("노새"), "11일 낮: 노새 · 안 만나도 지나감")
+	var text: String = str(BaronScenes.varg_ledger(run).pages)
+	_check(text.contains("정말이었네"), "11일 장부에 바르그의 값")
+
+
+func _test_trust() -> void:
+	var run: RunState = _story(12)
+	_check(LieThread.trust(run) == 0, "아직 0/3")
+	run.field_flags.merge({"lie:said:window": "sick", "lie:said:wine": "sick", "lie:said:mirror": "pray"})
+	LieThread.add_trust(run)
+	_check(LieThread.trust(run) == 3, "맞힌 말 둘 + 심부름 하나")
+	var hut: Dictionary = {"id": "hovel", "uid": 7001, "pos": Vector2i(run.territory.castle_center()) + Vector2i(3, 3), "days_left": 0, "level": 1}
+	run.territory.buildings.append(hut)
+	_check(LieThread.sees_back_door(run), "가까운 움막: 뒷문이 보임")
+	run.field_flags["jonas_end"] = "truth"
+	var good: String = "|".join(EndingText.lines_for("won:east", 12, run))
+	run.field_flags.erase("lie:trust")
+	run.field_flags["lie:said:wine"] = "pray"
+	run.field_flags["jonas_end"] = "dream"
+	var other: String = "|".join(EndingText.lines_for("won:east", 12, run))
+	_check(good.contains("모두가 맞다고") and good.contains("붉은 장갑") and other.contains("요정이다") and not other.contains("모두가 맞다고"), "결말 두 장이 판마다 다름")
+	_check(EndingText.done_text("잿불령", 12, 8, 20, "jailed", run).contains("내가 한 말"), "1막 완료 화면에 이 판의 거짓말")
 
 
 func _test_save() -> void:

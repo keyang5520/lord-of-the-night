@@ -25,6 +25,7 @@ func _init(named: String, display: String, job: String, quote: String) -> void:
 
 
 func _ready() -> void:
+	theme = NightMapArt.theme()
 	var words := VBoxContainer.new()
 	words.position = Vector2(272, 34)
 	words.custom_minimum_size = Vector2(312, 0)
@@ -39,7 +40,7 @@ func _ready() -> void:
 	_line(words, _job, MoonTheme.INK2).add_theme_font_size_override("font_size", 15)
 	if _quote != "":
 		var said: Label = _line(words, "「%s」" % _quote, MoonTheme.INK)
-		said.add_theme_font_size_override("font_size", 17)
+		said.add_theme_font_size_override("font_size", 15)
 
 
 func _line(box: Container, text: String, color: Color) -> Label:

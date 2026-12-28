@@ -19,18 +19,17 @@ func _check(cond: bool, label: String) -> void:
 	print("  ok   " if cond else "  FAIL ", label)
 
 
-func _run_at(day: int, story: bool = true) -> RunState:
+func _run_at(day: int) -> RunState:
 	var plan: RunPlan = load("res://data/run/stage1_field.tres")
 	var run := RunState.new(plan)
 	run.rng.seed = 5
-	run.oath_story = story
 	run.start()
 	run.opening.skip()
 	run.field_flags["slain:w_t5"] = true
 	run.prologue = false
 	run.night_index = day - 1
-	run.oath_done.append_array(["h_brann", "h_bram"])
-	run.oath_scenes.clear()
+	run.rescue_log.oath_done.append_array(["h_brann", "h_bram"])
+	run.rescue_log.oath_scenes.clear()
 	return run
 
 
@@ -63,28 +62,28 @@ func _test_delay() -> void:
 	var run: RunState = _run_at(4)
 	var base: TerritoryRules = load("res://data/territory/rules.tres")
 	var notes: Array = _lose(run, "w_t6")
-	_check(run.story_delays == [5] and notes.any(func(n: String) -> bool: return n.contains("하루 밀림")), "4일 세라에게서 지면 5일부터 하루 밀림")
+	_check(run.rescue_log.story_delays == [5] and notes.any(func(n: String) -> bool: return n.contains("하루 밀림")), "4일 세라에게서 지면 5일부터 하루 밀림")
 	_check(run.territory.rules.audit_day == base.audit_day + 1 and base.audit_day == 7 and run.territory.rules.audit_trap_day == base.audit_trap_day + 1, "감찰 8일 · 상자 7일, 원본 규칙은 그대로")
-	_check(run.story_date(4) == 4 and run.story_date(5) == 6 and run.story_date(10) == 11 and run.story_night(5) == 4 and run.story_night(6) == 5, "지난 날은 그대로, 앞날만")
-	_check(run.story_text("감찰 장부 채우기 (7일 18:00까지) 10일 밤") == "감찰 장부 채우기 (8일 18:00까지) 11일 밤", "글의 날짜도")
+	_check(run.rescue_log.story_date(4) == 4 and run.rescue_log.story_date(5) == 6 and run.rescue_log.story_date(10) == 11 and run.rescue_log.story_night(5) == 4 and run.rescue_log.story_night(6) == 5, "지난 날은 그대로, 앞날만")
+	_check(run.rescue_log.story_text("감찰 장부 채우기 (7일 18:00까지) 10일 밤") == "감찰 장부 채우기 (8일 18:00까지) 11일 밤", "글의 날짜도")
 	run.night_index = 4
 	_night(run)
 	_check(String(run.quests.main_now({}, true).id) != "c1g", "5일 밤은 아직 4일 이야기 (%s)" % run.quests.main_now({}, true).id)
 	var copy: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.story_delays == [5] and copy.territory.rules.audit_day == base.audit_day + 1, "저장 · 불러오기")
+	_check(copy.rescue_log.story_delays == [5] and copy.territory.rules.audit_day == base.audit_day + 1, "저장 · 불러오기")
 	notes = _lose(run, "w_t6")
-	_check(run.story_delays == [5, 6] and run.territory.rules.audit_day == base.audit_day + 2 and run.story_night(6) == 4, "또 지면 또 하루")
+	_check(run.rescue_log.story_delays == [5, 6] and run.territory.rules.audit_day == base.audit_day + 2 and run.rescue_log.story_night(6) == 4, "또 지면 또 하루")
 
 
 func _test_no_delay() -> void:
 	print("[안 미루는 밤]")
 	var run: RunState = _run_at(4)
-	run.oath_done.append("h_sera")
+	run.rescue_log.oath_done.append("h_sera")
 	_lose(run, "w_t3")
-	_check(run.story_delays.is_empty(), "메인을 이긴 뒤 다른 데서 지면 그대로")
+	_check(run.rescue_log.story_delays.is_empty(), "메인을 이긴 뒤 다른 데서 지면 그대로")
 	run = _run_at(4)
 	run.end_night_map(_night(run))
-	_check(run.story_delays.is_empty(), "스스로 돌아온 밤은 그대로")
+	_check(run.rescue_log.story_delays.is_empty(), "스스로 돌아온 밤은 그대로")
 	run = _run_at(6)
 	_lose(run, "w_t3")
-	_check(run.story_delays.is_empty(), "전투가 없는 6일은 그대로")
+	_check(run.rescue_log.story_delays.is_empty(), "전투가 없는 6일은 그대로")

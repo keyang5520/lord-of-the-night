@@ -90,15 +90,8 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	add_child(center)
 	panel = PanelContainer.new()
 	panel.name = "ConfirmPanel"
-	var style := StyleBoxFlat.new()
-	style.bg_color = BG
-	style.border_color = BORDER
-	style.set_border_width_all(2)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(16)
-	panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0) if _bright else style)
-	if _bright:
-		panel.theme = CozyTheme.theme()
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(18.0) if _bright else MoonTheme.window(0.98, 18.0))
+	panel.theme = CozyTheme.theme() if _bright else MoonTheme.theme()
 	panel.custom_minimum_size = Vector2(float(opts.get("width", 400)), 0)
 	center.add_child(panel)
 	box = VBoxContainer.new()

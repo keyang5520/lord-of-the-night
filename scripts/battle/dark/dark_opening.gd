@@ -62,13 +62,7 @@ func _ready() -> void:
 	_line.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.8)))
 	scene._center(_line, "tc", 46.0)
 	scene._lesson_label = _line
-	var skip := Button.new()
-	skip.name = "SkipButton"
-	skip.text = "건너뛰기"
-	skip.focus_mode = Control.FOCUS_NONE
-	skip.pressed.connect(skip_all)
-	add_child(skip)
-	skip.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 10)
+	add_child(GameTheme.skip_button("SkipButton", skip_all, ""))
 	_shade = ColorRect.new()
 	_shade.name = "EndShade"
 	_shade.color = Color(0.01, 0.0, 0.02, 0.0)

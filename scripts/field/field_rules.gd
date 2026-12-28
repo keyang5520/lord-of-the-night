@@ -113,8 +113,6 @@ extends Resource
 @export var clue_need: int = 3
 @export var clue_guard_chance: float = 0.5
 @export var clue_search_minutes: int = 10
-## 영지 분노 (영지마다 0~100): 그 영지 n칸부터의 전투 + · 흔적 + · 경계 강적 · 문지기 처치 + · 거점 마을 의뢰 · 선물 − · 안 간 밤 −
-@export var rage_from_k: int = 8
 ## 띠 (C-163 익숙해진 땅 · C-175 띠 4개): 줄기 칸 (가지 · 잔가지는 붙은 줄기 칸) 띠 1 · 2 · 3의 마지막 칸. 그 위는 띠 4 (늘 수동).
 ## 지도 데이터에 band가 있으면 그것을 씀 (이 값은 band 없는 지도용)
 @export var band_ends: PackedInt32Array = PackedInt32Array([7, 14, 17])
@@ -128,46 +126,19 @@ extends Resource
 @export var auto_total_max_seconds: float = 3.0
 ## 미리보기 A · B 길: 1등 길과 이 분 안쪽 차이인 다른 길
 @export var auto_alt_margin_minutes: int = 30
-## 되찾기 핀 수: 그 영지 분노 문턱:곳 (높은 것부터 맞는 것)
-@export var reclaim_anger_steps: String = "30:1|60:2"
-## 되찾기 핀이 나오는 날 (서장 · 그 전엔 없음)
-@export var reclaim_from_day: int = 4
-## 되찾기 무리 레벨 + · 치우면 금화
-@export var reclaim_level_bonus: int = 1
-@export var reclaim_gold: int = 30
-@export var rage_battle: int = 3
-@export var rage_clue: int = 5
-@export var rage_elite_kill: int = 10
-@export var rage_gate_kill: int = 25
-@export var rage_base_deed: int = -10
-@export var rage_quiet_night: int = 15
 ## 분노 단계: alert↑ 그 영지 적 +레벨 · 순찰대 핀 / rage_retaliate (60)↑ 다음 밤 거점 포위 (안 막으면 그 포탈 n일 닫힘) / counter (100) n일 뒤 밤 반격 방어전
-@export var rage_alert: int = 30
-@export var rage_alert_level: int = 1
-@export var rage_counter: int = 100
 @export var counter_delay_days: int = 2
 @export var portal_closed_days: int = 2
 ## 반격 방어전: 다 막으면 금화 · 못 막으면 그 영지 분노가 이 값으로
 @export var counter_win_gold: int = 150
-@export var rage_after_counter: int = 50
-## 사신 (분노 60↑에서 영지마다 한 번): 통행료 금화 → 분노 −
-@export var envoy_toll_gold: int = 80
-@export var envoy_toll_rage: int = 30
 ## 결전 준비 효과: 그 영지 거점 마을 호감 n↑ → 성벽 적 −1 / 다른 영지 분노 n 아래 둘 이상 → 원군 1 / 그 영지 분노 n 아래 → 항복 권고 (성벽 건너뜀)
 @export var finale_favor: int = 60
-@export var finale_calm_rage: int = 30
 
 @export_group("의심 10구간 · 이웃 영지 (C-161, 임시)")
 ## 남 수도원: 의심 이 값↑이면 안 간 밤 분노가 rage_quiet_south만 식음 · 이 값↑이면 남 영지 모든 적 +레벨 · 이 값↑ (종)이면 매일 밤 순찰대 핀 +1
-@export var south_cool_from: int = 50
-@export var rage_quiet_south: int = 10
 @export var south_level_from: int = 70
 @export var south_level: int = 1
 @export var bell_from: int = 90
-## 북 드워프: 의심 이 값↓ (0~9)이면 공물 분노 감소 + · 공물 값 [의심↑, 배율 +] (높은 쪽부터) · 이 값↑이면 강철 공물 안 받음 (금화만)
-@export var tribute_calm_below: int = 10
-@export var tribute_calm_bonus: int = 5
-@export var tribute_markups: Array[Vector2] = [Vector2(70, 0.2), Vector2(50, 0.1)]
 @export var tribute_steel_block_from: int = 90
 ## 동 남작: 끄나풀 · 현상금 사냥꾼 (첫 전투에 섞이는 적 id) · 남작의 보고서 뒤 ⚑ +n칸
 @export var spy_enemy: String = "baron_spy"
@@ -177,7 +148,6 @@ extends Resource
 @export_group("남작군 ⚑ (C-134, 임시)")
 ## 동 영지 분노 대신: 8일 06:00 동 줄기 8칸에 나타남 (감찰 S · A면 10일, C면 7칸). 넓히는 일을 안 한 새벽마다 성 쪽으로 1칸
 @export var baron_appear_day: int = 8
-@export var baron_late_day: int = 10
 @export var baron_start_k: int = 8
 @export var baron_c_start_k: int = 7
 ## 의심 이 값↑ (감시) 새벽은 2칸 · 영지민이 처음 이 수를 넘은 새벽 +1칸 (한 번) · 이 밤 동 영지 전투 n번↑이면 넓힌 셈
@@ -192,12 +162,6 @@ extends Resource
 @export var trap_box_minutes: int = 30
 
 @export_group("영향력 · 분노 바닥 (C-135, 임시)")
-## 영향력 = 열린 포탈 거점 + 쓰러뜨린 강한 몹 × slain + 영지민 people명마다 1. 서 · 남 · 북 분노 바닥 = 영향력 × floor
-@export var influence_slain: int = 2
-@export var influence_people: int = 25
-@export var influence_floor: int = 3
-## 바닥이 처음 이 값을 넘은 새벽에 세바스 경고 (영지마다 한 줄)
-@export var influence_warn: int = 30
 
 @export_group("목격자 (C-127, 임시)")
 ## 전투마다 목격자 수 0 · 1 · 2명 가중치 (영지마다). 동 · 남 (마을 근처)에 많고 서 · 북엔 거의 없음. 사람 적에게만 붙음
@@ -214,7 +178,6 @@ extends Resource
 @export var loot_more_elites: String = "bandit:bandit_raider|depot:turret"
 ## 마지막 털기를 이기면 좋은 보상이 나올 확률 · 털 때마다 그 영지 분노 +
 @export var loot_more_good_chance: float = 0.25
-@export var loot_more_rage: int = 5
 
 @export_group("포탈 거점 · 잔가지 끝 (C-117, 임시)")
 ## 거점 마을 일: 선물 금화 (그 밤 모은 금화) · 의뢰 받는 시간 (분) · 의뢰 적 레벨 +
@@ -250,8 +213,6 @@ extends Resource
 @export var village_quest_minutes: int = 10
 ## 적대 마을 습격 · 다시 털기는 n일마다
 @export var village_raid_every: int = 3
-## 드워프 교역 마을 점령 = 분노 +40
-@export var rage_occupy: int = 40
 ## 싸움에 따른 마을 호감 (C-112 ⑥): 늑대인간 숲 −5 · 교회 쪽 +2 (망령) · 지하 묘소 −2 (망령)
 @export var favor_were_fight: int = -5
 @export var favor_church_fight: int = 2
@@ -345,19 +306,6 @@ extends Resource
 @export var abduct_force: int = 4
 @export var abduct_hp_pct: int = 10
 @export var abduct_minutes: int = 60
-## 드워프의 분노: 정찰 +5 (들키면 +15) · 창고 +15 · 마을 +20 · 공방 +25 · 60↑ 보복 · 막으면 −30
-@export var rage_scout: int = 5
-@export var rage_scout_caught: int = 15
-@export var rage_depot: int = 15
-@export var rage_abduct: int = 20
-@export var rage_workshop: int = 25
-@export var rage_retaliate: int = 60
-@export var rage_siege_held: int = 30
-## 분노 내려가기: 하루 −5 (드워프 핀을 안 건드린 밤 −10) · 포위된 거점을 잃으면 −10 · 공물 금화 50 / 철 20 → −15 · 보복은 예고 이틀 뒤 밤
-@export var rage_tribute: int = 15
-@export var rage_prisoner_return: int = 20
-@export var tribute_gold: int = 50
-@export var tribute_iron: int = 20
 ## 보상: 상단 금화 80 · 판자 10 / 보급 창고 판자 20 · 철 10 · 고기 10 / 공방 철 10 + 설계도 / 호송대 영지민 2 또는 피 20 (의심 +3)
 @export var caravan_gold: int = 80
 @export var caravan_goods: int = 10
@@ -474,8 +422,6 @@ extends Resource
 @export var dark_visit_minutes: int = 30
 
 @export_group("서브 퀘스트 (C-141)")
-## 덫에 걸린 사냥꾼의 피를 마심: 서 분노 +
-@export var side_wolf_rage: int = 15
 ## 광부의 지도: 몫을 줌 (강철 · 룬 돌 · 드워프 호감) / 다 가짐
 @export var side_miner_give_steel: int = 8
 @export var side_miner_give_rune: int = 1

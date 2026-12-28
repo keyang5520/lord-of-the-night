@@ -148,14 +148,14 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	OpeningCutscene.skip_next = true
-	gs.start_new_run(gs.FIELD_PLAN, true)
+	gs.start_new_run()
 	var scene: Control = await _open(gs)
 	var t: TerritoryLogic = scene._t
 	var guide: TerritoryGuide = scene._guide
 	t.rules.suspicious_chance = 0.0
 	print("[1일 낮]")
 	create_timer(115.0, true, false, true).timeout.connect(func() -> void: quit(3))
-	_check(gs.run.oath_story and t.wood == t.rules.oath_start_wood, "새 이야기 · 시작 나무 %d" % t.wood)
+	_check(t.wood == t.rules.oath_start_wood, "새 이야기 · 시작 나무 %d" % t.wood)
 	scene._talk.skip_to_end()
 	await process_frame
 	var yes: Button = _find_button(scene._talk, "안내 받기")
@@ -239,7 +239,7 @@ func _run() -> void:
 	for flag: String in ["opening:p_wolves", "clue:west_tutorial:1", "clue:west_tutorial:2", "clue:west_tutorial:3", "opening:p_howl", "seen:p_howl"]:
 		gs.night_map.flags[flag] = true
 	gs.run.opening.tick({"night": gs.night_map})
-	gs.run.oath_scenes.clear()
+	gs.run.rescue_log.oath_scenes.clear()
 	current_scene._after_action()
 	gs.night_map.go_home()
 	current_scene._after_action()
@@ -305,15 +305,15 @@ func _run() -> void:
 		if int(s.chapter) <= 4 and not gs.run.opening.done.has(String(s.id)):
 			gs.run.opening.done.append(String(s.id))
 	gs.run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
-	gs.run.opening_spoils = true
-	var entry: String = String(gs.run.make_spoils_offer()[0].entry)
+	gs.run.spoils.opening_spoils = true
+	var entry: String = String(gs.run.spoils.make_spoils_offer()[0].entry)
 	var skip_gold: int = t.gold
-	gs.run.skip_edict()
-	_check(not gs.run.can_skip_spoils() and t.gold == skip_gold and gs.run.opening_spoils and gs.run.edict_offer.has(entry), "서장 첫 전리품은 건너뛸 수 없음 (금화 %d)" % t.gold)
-	gs.run.pick_spoil(entry)
+	gs.run.spoils.skip_edict()
+	_check(not gs.run.spoils.can_skip_spoils() and t.gold == skip_gold and gs.run.spoils.opening_spoils and gs.run.spoils.edict_offer.has(entry), "서장 첫 전리품은 건너뛸 수 없음 (금화 %d)" % t.gold)
+	gs.run.spoils.pick_spoil(entry)
 	t.unlocks.opened.erase("farm")  # 연구 「농사」가 덜 끝난 것으로: 농장 단계가 열어 줘야 함 (C-285)
 	t.research.done.erase("farming")
-	_check(gs.run.edicts.is_empty() and gs.run.edict_set.drawer.size() == 1, "첫 칙령은 서랍에 (%s)" % [gs.run.edict_set.drawer])
+	_check(gs.run.spoils.edicts.is_empty() and gs.run.spoils.edict_set.drawer.size() == 1, "첫 칙령은 서랍에 (%s)" % [gs.run.spoils.edict_set.drawer])
 	gs.first_guide.clear()
 	gs.run.opening.chapter_shown = 5
 	scene._opening_said = ""
@@ -329,13 +329,13 @@ func _run() -> void:
 	var path: Array[String] = []
 	for i in 6:
 		await create_timer(0.5).timeout
-		if not gs.run.edicts.is_empty():
+		if not gs.run.spoils.edicts.is_empty():
 			break
 		var r: Rect2 = gs.first_guide.ring_rect()
 		path.append(str(r.get_center().round()))
 		await _snap("3_edict_%d" % i)
 		await _click(r.get_center())
-	_check(gs.run.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
+	_check(gs.run.spoils.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
 	await create_timer(0.8).timeout
 	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
 	_check(said.contains("한 칸 넓히기") and said.contains("승급"), "끼우면 늘리는 법 (C-306) (%s)" % said.left(40))

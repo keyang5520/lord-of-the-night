@@ -33,7 +33,6 @@ func _bad(text: String) -> void:
 func _start(run_seed: int) -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = run_seed
-	run.oath_story = true
 	run.start()
 	run.opening.skip()
 	run.field_flags["slain:w_t5"] = true
@@ -41,11 +40,11 @@ func _start(run_seed: int) -> RunState:
 	run.night_index = 2
 	run.territory.buildings.append({"uid": 9902, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
 	for named: String in ["h_brann", "h_bram"]:
-		var d: RescueData = RunState.rescue_data(named)
+		var d: RescueData = RescueLog.rescue_data(named)
 		run.add_hunter(d.join_star, d.job, d.display_name, named)
 	for k in range(1, 6):
 		run.field_flags["seen:w_t%d" % k] = true
-	run.oath_scenes.clear()
+	run.rescue_log.oath_scenes.clear()
 	return run
 
 
@@ -71,7 +70,7 @@ func _walk(run_seed: int) -> void:
 		run.injured.clear()
 		var night: NightMapLogic = run.make_night_map()
 		night.instant_no_ask = false
-		night.recruited.connect(run.on_rescued)
+		night.recruited.connect(run.rescue_log.on_rescued)
 		_night(run, night, day, run_seed)
 		night.site = night.home_site
 		run.end_night_map(night)
@@ -89,7 +88,7 @@ func _battle_pins(night: NightMapLogic) -> int:
 	return night.pins.keys().filter(func(at: String) -> bool: return night.site_open(at) and night.is_battle_pin(night.pin_at(at))).size()
 
 
-func _night(run: RunState, night: NightMapLogic, day: int, run_seed: int) -> void:
+func _night(_run: RunState, night: NightMapLogic, day: int, run_seed: int) -> void:
 	var open: Array[String] = _open_sites(night)
 	var lost: Array[String] = []
 	for at: String in open:

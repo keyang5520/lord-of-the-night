@@ -57,11 +57,17 @@ var test_auto: bool = false
 var settings_path: String = user_file("settings.cfg")
 ## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
 var instant_no_ask: bool = false
+## 읽기 편하게 (설정 창): 대사 · 도움말 글자 크게 · 또렷한 글자 (고대비)
+var big_text: bool = false
+var high_contrast: bool = false
 var fx_shake: bool = true
 var fx_numbers: bool = true
 var sfx_volume: float = 0.8
 ## 타이틀 화면 배경음 켬 / 끔 (C-212). settings.cfg에 저장
 var bgm_on: bool = true
+## 배경음 크기 (0~1) · 곡을 고르고 잇는 것
+var music_volume: float = 0.6
+var music := Music.new()
 ## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
 
 var first_guide: FirstGuide
@@ -99,6 +105,8 @@ func _ready() -> void:
 	first_guide.state = self
 	add_child(first_guide)
 	load_settings()
+	music.name = "Music"
+	add_child(music)
 
 
 ## 한글 · 이모지 글꼴을 이름으로 정해 둠 (C-233): 안 정하면 Godot이 한글 · 🔒 ★ 🩸가 든 글마다 컴퓨터 글꼴을 다시 찾아 창이 끊김
@@ -117,20 +125,28 @@ func load_settings() -> void:
 	if cfg.load(settings_path) != OK:
 		return
 	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
+	big_text = bool(cfg.get_value("read", "big_text", big_text))
+	high_contrast = bool(cfg.get_value("read", "high_contrast", high_contrast))
+	GameTheme.refresh()
 	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
 	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
 	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
 	bgm_on = bool(cfg.get_value("audio", "bgm", bgm_on))
+	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 
 
 func save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.load(settings_path)
 	cfg.set_value("battle", "shake", fx_shake)
+	cfg.set_value("read", "big_text", big_text)
+	cfg.set_value("read", "high_contrast", high_contrast)
+	GameTheme.refresh()
 	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
 	cfg.set_value("battle", "numbers", fx_numbers)
 	cfg.set_value("audio", "sfx_volume", sfx_volume)
 	cfg.set_value("audio", "bgm", bgm_on)
+	cfg.set_value("audio", "music_volume", music_volume)
 	cfg.save(settings_path)
 
 
@@ -178,35 +194,11 @@ func guide_busy() -> bool:
 
 # ── 런 ────────────────────────────────────────────────
 
-## 새 이야기 시험판 (C-228, 시작 화면에서 따로 들어감): 켜진 동안 저장 파일을 쓰지도 지우지도 않음 (사용자의 「새 게임」 저장을 지킴).
-## 새 런 · 불러오기 · 런 끝에서 꺼짐
-var trial: bool = false
-
-
-## 새 이야기 · 1일 밤: 낮 일은 끝낸 것으로 하고 밤 지도부터. 저장 안 함
-func start_oath_trial() -> void:
-	trial = true
-	run = RunState.new(load(FIELD_PLAN))
-	run.rng.randomize()
-	run.oath_story = true  # start() 앞에서: 영지 살림 (C-308) · 감찰 취향이 새 이야기 기준으로 잡힘
-	run.start()
-	OathTrial.to_first_night(run)
-	selected_encounter = null
-	night_map = null
-	field_encounter = null
-	territory_battle = false
-	hunters_battle = false
-	field_region_chosen = true
-
-
-## story: 새 이야기 (C-228 · C-267)로 시작. 끄는 것은 옛 테스트 영지와 옛 테스트 (RunState.default_story)뿐
-func start_new_run(plan_path: String = FIELD_PLAN, story: bool = RunState.default_story) -> void:
-	trial = false
+func start_new_run(plan_path: String = FIELD_PLAN) -> void:
 	run = RunState.new(load(plan_path))
 	run.rng.randomize()
-	run.oath_story = story  # start() 앞에서: 영지 살림 (C-308) · 감찰 취향이 새 이야기 기준으로 잡힘
 	run.start()
-	if story and run.territory != null:
+	if run.territory != null:
 		run.territory.wood = run.territory.rules.oath_start_wood
 	selected_encounter = null
 	night_map = null
@@ -218,7 +210,7 @@ func start_new_run(plan_path: String = FIELD_PLAN, story: bool = RunState.defaul
 
 ## 테스트 영지 (C-145, 개발용): 새 런 → data/run/test_*.json 상태로 채움 → 저장 (지금 저장을 덮어씀). 그 뒤는 보통 런과 같음
 func start_test_run(path: String) -> Array[String]:
-	start_new_run(FIELD_PLAN, false)  # 이야기는 테스트 영지 파일이 정함
+	start_new_run()  # 이야기는 테스트 영지 파일이 정함
 	var warn: Array[String] = TestPreset.apply(run, TestPreset.read(path))
 	save_run()
 	return warn
@@ -235,7 +227,7 @@ func opening_battle_due() -> bool:
 
 ## 「새 게임 시작」: 새 이야기 + 맨 앞에 시작 전투
 func start_new_game() -> void:
-	start_new_run(FIELD_PLAN, true)
+	start_new_run()
 	run.field_flags[OPENING_DUE] = true
 	save_run()
 
@@ -259,10 +251,10 @@ func run_scene() -> String:
 		return BATTLE_SCENE
 	if run != null and run.prologue:
 		return TERRITORY_SCENE  # 0일 낮부터
-	if run != null and run.night_done and run.picks_left == 0:
+	if run != null and run.night_done and run.spoils.picks_left == 0:
 		return TERRITORY_SCENE  # 쉬기 뒤 저장 → 새벽 영지에서 이어하기
-	if run != null and bool(run.hunters.get("active", false)):  # 사냥꾼의 밤 도중 (C-050): 지금 웨이브부터
-		field_encounter = run.hunters_encounter()
+	if run != null and bool(run.defense.hunters.get("active", false)):  # 사냥꾼의 밤 도중 (C-050): 지금 웨이브부터
+		field_encounter = run.defense.hunters_encounter()
 		hunters_battle = true
 		return BATTLE_SCENE
 	return NIGHT_MAP_SCENE if run != null else BATTLE_SCENE
@@ -273,8 +265,6 @@ func run_scene() -> String:
 
 ## 저장 하나를 안전하게 씀. 못 쓰면 false (앞 저장은 그대로)
 func _write_save(path: String, text: String) -> bool:
-	if trial:
-		return true
 	var file := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if file == null:
 		push_error("저장 실패: %s" % FileAccess.get_open_error())
@@ -309,6 +299,8 @@ func _parse_save(path: String) -> Dictionary:
 	var data: Dictionary = json.data
 	if int(data.get("version", 0)) != RunState.SAVE_VERSION or not ResourceLoader.exists(String(data.get("plan", ""))):
 		return {}
+	if not bool(data.get("oath_story", false)):  # 지난 이야기의 저장은 안 엶 (타이틀이 한 줄로 알림)
+		return {}
 	return data
 
 
@@ -324,8 +316,6 @@ func _readable_save(path: String) -> String:
 
 
 func _remove_save(path: String) -> void:
-	if trial:
-		return
 	for each: String in [path, path + ".tmp", path + ".bak"]:
 		if FileAccess.file_exists(each):
 			DirAccess.remove_absolute(each)
@@ -353,7 +343,6 @@ func load_run(path: String = "") -> bool:
 	var real: String = _readable_save(path) if path != "" else ""
 	if real == "":
 		return false
-	trial = false
 	dungeon = null  # 던전 시험판 도중 불러오기 (C-324): 본편 전투가 던전으로 돌아가지 않게
 	var parsed: Dictionary = _parse_save(real)
 	run = RunState.from_dict(load(String(parsed.plan)), parsed)
@@ -378,9 +367,6 @@ func load_run(path: String = "") -> bool:
 
 ## 밤에 영주가 쓰러짐 (햇빛 · 전투): 마지막 새벽으로 (없으면 마지막 저장 = 이 밤 출발). 중단 저장은 지움
 func load_last_dawn() -> bool:
-	if trial:  # 시험판엔 저장이 없음 → 그 밤을 처음부터
-		start_oath_trial()
-		return true
 	clear_suspend()
 	var dawn: bool = _readable_save(dawn_path) != "" and _saved_day(dawn_path) <= _saved_day(save_path)  # 옛 저장을 불러와 다시 하는 중이면 (C-207) 나중 새벽으로 건너뛰지 않게
 	return load_run(dawn_path if dawn else save_path) or load_run()
@@ -606,8 +592,16 @@ func delete_dawn() -> void:
 
 func end_run() -> void:
 	dungeon = null
-	trial = false
 	run = null
 	night_map = null
 	field_encounter = null
 
+
+## 저장 파일은 있는데 지난 이야기의 것이라 못 여나 (타이틀 「이어하기」 글)
+func has_old_story_save() -> bool:
+	for path: String in [save_path, dawn_path, manual_path, suspend_path]:
+		if FileAccess.file_exists(path):
+			var json := JSON.new()
+			if json.parse(FileAccess.get_file_as_string(path)) == OK and json.data is Dictionary and not bool((json.data as Dictionary).get("oath_story", false)):
+				return true
+	return false

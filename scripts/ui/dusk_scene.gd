@@ -30,7 +30,7 @@ func _ready() -> void:
 	_region = String(_run.departure_region(_night_day()).get("id", ""))  # 지난번에 고른 곳 (screens.md ⑱)
 	_build_ui()
 	_refresh()
-	if not _run.edicts.is_empty() or not _run.edict_set.drawer.is_empty():
+	if not _run.spoils.edicts.is_empty() or not _run.spoils.edict_set.drawer.is_empty():
 		GameState.first("first_edict")
 
 
@@ -63,20 +63,20 @@ func _close() -> void:
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run._territory_rules()
-	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.counter_text(), "" if _run.vanguard_tonight() else " — 반격 방어전"] if _run.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
-	var vanguard: bool = _run.counter_tonight() and _run.vanguard_tonight()
+	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.defense.counter_text(), "" if _run.defense.vanguard_tonight() else " — 반격 방어전"] if _run.defense.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
+	var vanguard: bool = _run.defense.counter_tonight() and _run.defense.vanguard_tonight()
 	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
 		["trap", "함정 (판자 %d · 강철 %d): 웨이브마다 앞줄 적 출혈" % [r.hunters_trap_plank, r.hunters_trap_iron]],
 		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
-	_label(_run.defense_summary(), 13, Color(1.0, 0.85, 0.55))
+	_label(_run.defense.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
 		var key: String = option[0]
 		var check := CheckBox.new()
 		check.name = "Prep_" + key
-		var block: String = _run.hunters_prep_block(key)
+		var block: String = _run.defense.hunters_prep_block(key)
 		check.text = String(option[1]) + ("  (%s)" % block if block != "" else "")
 		check.disabled = block != ""
 		check.button_pressed = bool(_prep.get(key, false)) and block == ""
@@ -86,8 +86,8 @@ func _hunters_panel() -> void:
 
 ## [성을 지킨다]: 준비 비용 → 자동 저장 → 1웨이브 전투
 func _defend() -> void:
-	_run.start_hunters(_prep)
-	GameState.field_encounter = _run.hunters_encounter()
+	_run.defense.start_hunters(_prep)
+	GameState.field_encounter = _run.defense.hunters_encounter()
 	GameState.hunters_battle = true
 	GameState.field_region_chosen = false
 	GameState.save_run()
@@ -98,21 +98,21 @@ func _defend() -> void:
 func _letter_answered() -> bool:
 	if _run.territory == null:
 		return false
-	return _night_day() == (2 if _run.oath_story else 1) and (_run.territory.audit.ledger_told or not _run.oath_story)
+	return _night_day() == (2) and (_run.territory.audit.ledger_told)
 
 
 func _refresh() -> void:
 	for child in _box.get_children():
 		child.queue_free()
 	_label("%d일 밤 · 출발 준비" % _night_day(), 24, Color(1.0, 0.75, 0.45))
-	var hunters: bool = _run.hunters_due() and not _from_territory
+	var hunters: bool = _run.defense.hunters_due() and not _from_territory
 	if hunters:
 		_hunters_panel()
 	else:
 		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
 		if _letter_answered():
 			var hans: bool = _run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
-			_label(_run.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"), 14, Color(0.85, 0.8, 0.65))
+			_label(_run.rescue_log.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"), 14, Color(0.85, 0.8, 0.65))
 
 	var deploys: Array[Dictionary] = _run.deploy_options()
 	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
@@ -132,8 +132,8 @@ func _refresh() -> void:
 				_refresh())
 			flow.add_child(button)
 		_box.add_child(flow)
-	if _run.rage_text() != "":
-		_label(_run.rage_text(), 13, Color(1.0, 0.6, 0.4))
+	if _run.threat_text() != "":
+		_label(_run.threat_text(), 13, Color(1.0, 0.6, 0.4))
 	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
 
 	var party: Array[UnitData] = _party()
@@ -197,7 +197,7 @@ func _refresh() -> void:
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
 		var defend := Button.new()
 		defend.name = "Defend"
-		defend.text = "성을 지킨다 ▶ (영주 집 앞 %d웨이브)" % _run.defense_wave_count()
+		defend.text = "성을 지킨다 ▶ (영주 집 앞 %d웨이브)" % _run.defense.defense_wave_count()
 		defend.custom_minimum_size = Vector2(280, 48)
 		defend.pressed.connect(_defend)
 		buttons.add_child(defend)
@@ -208,7 +208,7 @@ func _refresh() -> void:
 		away.custom_minimum_size = Vector2(240, 48)
 		away.disabled = _region == ""
 		away.pressed.connect(func() -> void:
-			_run.skip_hunters()
+			_run.defense.skip_hunters()
 			_depart())
 		buttons.add_child(away)
 		_box.add_child(buttons)
@@ -278,8 +278,8 @@ func _carry_row() -> void:
 
 
 func _lord_skills_panel() -> void:
-	var known: Array[SkillData] = _run.lord_known()
-	var equipped: Array[String] = _run.lord_equipped()
+	var known: Array[SkillData] = _run.training.lord_known()
+	var equipped: Array[String] = _run.training.lord_equipped()
 	if _run.lord_back_open():  # 영주 자리 (C-125): 레벨 6부터 앞줄 · 뒷줄
 		_label("영주 자리", 16, Color(1.0, 0.75, 0.75))
 		var rows := HBoxContainer.new()
@@ -299,7 +299,7 @@ func _lord_skills_panel() -> void:
 				_refresh())
 			rows.add_child(b)
 		_box.add_child(rows)
-	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
+	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.training.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
 	var flow := HFlowContainer.new()
 	flow.name = "LordSkills"
 	for skill in known:
@@ -311,10 +311,10 @@ func _lord_skills_panel() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.text = ("● " if on else "○ ") + skill.display_name + (" · " + skill.cost_label() if skill.cost_label() != "" else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
 		button.tooltip_text = skill.description
-		button.disabled = not on and equipped.size() >= _run.lord_equip_slots()
+		button.disabled = not on and equipped.size() >= _run.training.lord_equip_slots()
 		button.custom_minimum_size = Vector2(150, 32)
 		button.pressed.connect(func() -> void:
-			_run.set_lord_equip(skill.id, not on)
+			_run.training.set_lord_equip(skill.id, not on)
 			_refresh())
 		flow.add_child(button)
 	_box.add_child(flow)
@@ -327,26 +327,26 @@ func _edict_panel() -> void:
 
 ## 장신구 끼우기 (C-056): 누를 때마다 가진 장신구를 차례로 (없음 → 하나씩)
 func _trinket_button(unit_id: String) -> void:
-	var owned: Array = _run.gear.filter(func(g: Dictionary) -> bool: return RunState.gear_data(g).slot == EquipmentData.Slot.ACCESSORY)
+	var owned: Array = _run.gear_rack.gear.filter(func(g: Dictionary) -> bool: return GearRack.gear_data(g).slot == EquipmentData.Slot.ACCESSORY)
 	if owned.is_empty():
 		return
 	var button := Button.new()
 	button.name = "Trinket_" + unit_id
 	button.focus_mode = Control.FOCUS_NONE
 	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	var current: Dictionary = _run.equipped_gear(unit_id, "accessory")
-	button.text = "    장신구: %s ▸" % (_run.gear_name(current) if not current.is_empty() else "없음")
+	var current: Dictionary = _run.gear_rack.equipped_gear(unit_id, "accessory")
+	button.text = "    장신구: %s ▸" % (_run.gear_rack.gear_name(current) if not current.is_empty() else "없음")
 	if not current.is_empty():
-		button.tooltip_text = String(RunState.TRINKET_TEXT.get(RunState.gear_data(current).option, ""))
+		button.tooltip_text = String(RunState.TRINKET_TEXT.get(GearRack.gear_data(current).option, ""))
 	button.pressed.connect(func() -> void:
 		var at: int = owned.find(current)
 		var next: int = at + 1
-		while next < owned.size() and _run.equip_block_reason(unit_id, owned[next]) != "":
+		while next < owned.size() and _run.gear_rack.equip_block_reason(unit_id, owned[next]) != "":
 			next += 1
 		if next >= owned.size():
-			_run.unequip(unit_id, "accessory")
+			_run.gear_rack.unequip(unit_id, "accessory")
 		else:
-			_run.equip(unit_id, int(owned[next].uid))
+			_run.gear_rack.equip(unit_id, int(owned[next].uid))
 		_refresh())
 	_box.add_child(button)
 

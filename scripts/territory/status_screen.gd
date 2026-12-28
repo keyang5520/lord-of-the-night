@@ -174,7 +174,7 @@ func refresh() -> void:
 
 ## 전용 칸 (C-264): 새 이야기에서는 늘 비어 있던 방어구 칸이 동료 전용 아이템 칸 (영주는 없음)
 func _own_slot(key: String) -> bool:
-	return key == "armor" and run != null and run.exclusive_open()
+	return key == "armor" and run != null
 
 
 func _refresh_stage() -> void:
@@ -187,7 +187,7 @@ func _refresh_stage() -> void:
 		caption.text = "전용" if own else SLOT_NAMES[key]
 		button.icon = null
 		if own:
-			var item: ExclusiveData = run.exclusive_of(unit_id)
+			var item: ExclusiveData = run.gear_rack.exclusive_of(unit_id)
 			button.text = "+" if item == null else item.display_name
 			button.icon = item.icon() if item != null else null
 			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -196,8 +196,8 @@ func _refresh_stage() -> void:
 			_cell_style(button, CozyTheme.LILAC if item != null else EMPTY_BG, RED if mode == key else Color(GOLD, 0.6), 3 if mode == key else 2)
 			button.tooltip_text = item.effect if item != null else ""
 			continue
-		var now: Dictionary = run.equipped_gear(unit_id, key)
-		button.text = "+" if now.is_empty() else run.gear_name(now)
+		var now: Dictionary = run.gear_rack.equipped_gear(unit_id, key)
+		button.text = "+" if now.is_empty() else run.gear_rack.gear_name(now)
 		button.add_theme_font_size_override("font_size", 24 if now.is_empty() else TAG)
 		_cell_style(button, _gear_color(now) if not now.is_empty() else EMPTY_BG, RED if mode == key else Color(GOLD, 0.6), 3 if mode == key else 2)
 		button.tooltip_text = ""
@@ -223,7 +223,7 @@ func _refresh_stage() -> void:
 func _circle_skills() -> Array:
 	if is_lord():
 		var list: Array = []
-		for skill_id: String in run.lord_equipped():
+		for skill_id: String in run.training.lord_equipped():
 			list.append(_known(skill_id))
 		return list
 	var data: UnitData = Units.of(unit_id)
@@ -233,13 +233,13 @@ func _circle_skills() -> Array:
 
 func _circle_slots() -> int:
 	if is_lord():
-		return run.lord_equip_slots()
-	return _base_skill_count() + run.card_slots(unit_id)
+		return run.training.lord_equip_slots()
+	return _base_skill_count() + run.training.card_slots(unit_id)
 
 
 ## 영주 각성 ② 전에는 5번째 칸이 자물쇠로 보임
 func _locked_circle_index() -> int:
-	return run.plan.lord_equip_slots if is_lord() and run.lord_equip_slots() <= run.plan.lord_equip_slots else -1
+	return run.plan.lord_equip_slots if is_lord() and run.training.lord_equip_slots() <= run.plan.lord_equip_slots else -1
 
 
 func _base_skill_count() -> int:
@@ -248,7 +248,7 @@ func _base_skill_count() -> int:
 
 
 func _known(skill_id: String) -> SkillData:
-	for skill: SkillData in run.lord_known():
+	for skill: SkillData in run.training.lord_known():
 		if skill.id == skill_id:
 			return skill
 	return RunState.load_card(skill_id)
@@ -428,7 +428,7 @@ func _fill_own() -> void:
 	art.custom_minimum_size = Vector2(64, 64)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.modulate = Color.WHITE if run.exclusive_made(data.owner) else Color(0.35, 0.35, 0.4)
+	art.modulate = Color.WHITE if run.gear_rack.exclusive_made(data.owner) else Color(0.35, 0.35, 0.4)
 	row.add_child(art)
 	var words := VBoxContainer.new()
 	words.custom_minimum_size = Vector2(BOX_W - 94.0, 0)
@@ -436,9 +436,9 @@ func _fill_own() -> void:
 	row.add_child(words)
 	_label_in(words, data.effect, BODY, Color.WHITE)
 	var state: String = "끼고 있음 · 효과는 저절로 나요"
-	if not run.exclusive_made(data.owner):
+	if not run.gear_rack.exclusive_made(data.owner):
 		_label_in(words, "아직 안 만들었어요 (지금은 효과 없음)", BODY, Color(1.0, 0.6, 0.5)).name = "OwnMissing"
-		state = "대장간에서 만들 수 있어요 (%s 1, %s)" % [data.core, TerritoryLogic.cost_text(data.cost)] if run.exclusives.has(data.owner) \
+		state = "대장간에서 만들 수 있어요 (%s 1, %s)" % [data.core, TerritoryLogic.cost_text(data.cost)] if run.gear_rack.exclusives.has(data.owner) \
 				else "아직 없음 · 핵심 재료 「%s」: %s" % [data.core, data.core_from]
 	_label_in(words, state, TAG, Color(1, 1, 1, 0.7))
 
@@ -448,10 +448,10 @@ func _fill_gear_grid(key: String) -> void:
 		_fill_own()
 		return
 	var list: Array[Dictionary] = []
-	for g: Dictionary in run.gear:
-		if RunState.slot_key(RunState.gear_data(g)) != key:
+	for g: Dictionary in run.gear_rack.gear:
+		if GearRack.slot_key(GearRack.gear_data(g)) != key:
 			continue
-		if run.equip_block_reason(unit_id, g) == "무기군이 다름":
+		if run.gear_rack.equip_block_reason(unit_id, g) == "무기군이 다름":
 			continue
 		list.append(g)
 	_grid_head("%s 고르기" % SLOT_NAMES[key], "가진 것 %d" % list.size())
@@ -472,12 +472,12 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 	cell.clip_text = true
 	cell.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cell.add_theme_font_size_override("font_size", TAG)
-	cell.text = RunState.gear_data(g).display_name
-	var wearer: String = run.gear_wearer(uid)
+	cell.text = GearRack.gear_data(g).display_name
+	var wearer: String = run.gear_rack.gear_wearer(uid)
 	var worn_here: bool = wearer == unit_id
 	var me: String = "gear:%d" % uid
 	_cell_style(cell, _gear_color(g), GOLD if picked == me else (RED if worn_here else CozyTheme.FADED), 3 if picked == me or worn_here else 1)
-	if RunState.gear_data(g).slot == EquipmentData.Slot.ACCESSORY:  # 장신구 공통 그림 (C-095)
+	if GearRack.gear_data(g).slot == EquipmentData.Slot.ACCESSORY:  # 장신구 공통 그림 (C-095)
 		LootGrid.put_icon(cell, "", "accessory", 24)
 		cell.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT  # 왼쪽 위 「+n 착용」과 안 겹치게
 	_corner(cell, "+%d%s" % [int(g.plus), " 착용" if worn_here else ""], Vector2(5, 1), Color(1.0, 0.5, 0.5) if worn_here else Color.WHITE)
@@ -494,7 +494,7 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		cell.add_child(face)
-	var reason: String = run.equip_block_reason(unit_id, g)
+	var reason: String = run.gear_rack.equip_block_reason(unit_id, g)
 	if reason != "":
 		cell.modulate = Color(1, 1, 1, 0.4)
 		cell.tooltip_text = "영주는 은 무기를 쥘 수 없다" if reason.begins_with("은 무기") else reason
@@ -513,14 +513,14 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 
 ## [장착] / [해제] · 더블클릭: 안 낀 것 = 장착 (다른 동료가 끼던 것도 가져옴), 낀 것 = 해제
 func gear_act(uid: int, key: String) -> void:
-	var g: Dictionary = run.gear_by_uid(uid)
-	if g.is_empty() or run.equip_block_reason(unit_id, g) != "":
+	var g: Dictionary = run.gear_rack.gear_by_uid(uid)
+	if g.is_empty() or run.gear_rack.equip_block_reason(unit_id, g) != "":
 		return
 	var before: UnitData = run.unit_view(unit_id)
-	if run.gear_wearer(uid) == unit_id:
-		run.unequip(unit_id, key)
+	if run.gear_rack.gear_wearer(uid) == unit_id:
+		run.gear_rack.unequip(unit_id, key)
 	else:
-		run.equip(unit_id, uid)
+		run.gear_rack.equip(unit_id, uid)
 		stage.beam(key)
 	var after: UnitData = run.unit_view(unit_id)
 	_flash = {"HP": after.max_hp - before.max_hp, "공격": after.attack - before.attack, "방어": after.defense - before.defense}
@@ -542,14 +542,14 @@ func _update_compare(key: String, uid: int) -> void:
 	for child in box.get_children():
 		box.remove_child(child)
 		child.queue_free()
-	var g: Dictionary = run.gear_by_uid(uid)
+	var g: Dictionary = run.gear_rack.gear_by_uid(uid)
 	if g.is_empty():
 		return
-	var data: EquipmentData = RunState.gear_data(g)
-	var worn_here: bool = run.gear_wearer(uid) == unit_id
-	_label_in(box, run.gear_name(g), ROW, Color.WHITE)
+	var data: EquipmentData = GearRack.gear_data(g)
+	var worn_here: bool = run.gear_rack.gear_wearer(uid) == unit_id
+	_label_in(box, run.gear_rack.gear_name(g), ROW, Color.WHITE)
 	var now: UnitData = run.unit_view(unit_id)
-	var then: UnitData = run.preview_gear(unit_id, 0, key) if worn_here else run.preview_gear(unit_id, uid)
+	var then: UnitData = run.gear_rack.preview_gear(unit_id, 0, key) if worn_here else run.gear_rack.preview_gear(unit_id, uid)
 	var text := RichTextLabel.new()
 	text.name = "CompareText"
 	text.bbcode_enabled = true
@@ -566,14 +566,14 @@ func _update_compare(key: String, uid: int) -> void:
 		parts.append(String(RunState.TRINKET_TEXT.get(data.option, "")))
 	if String(g.element) != "":
 		parts.append("속성: " + BattleTypes.element_name(BattleTypes.ELEMENT_IDS[g.element]))
-	var wearer: String = run.gear_wearer(uid)
+	var wearer: String = run.gear_rack.gear_wearer(uid)
 	if wearer != "" and wearer != unit_id and run.roster().has(wearer):
 		parts.append("[color=#b3730c]%s에게서 가져옴[/color]" % run.roster()[wearer].display_name)
 	text.text = "\n".join(parts) if not parts.is_empty() else "능력치 변화 없음"
 	box.add_child(text)
 	if picked != "gear:%d" % uid:
 		return
-	var reason: String = run.equip_block_reason(unit_id, g)
+	var reason: String = run.gear_rack.equip_block_reason(unit_id, g)
 	var act: Button = _act_button("해제" if worn_here else "장착")
 	act.disabled = reason != ""
 	act.pressed.connect(func() -> void: gear_act(uid, key))
@@ -587,8 +587,8 @@ func _fill_skill_grid() -> void:
 	_stats_block(false)  # 격자 위에도 능력치 줄 (C-144)
 	var grid: GridContainer = _grid("SkillGrid")
 	var count: int = 0
-	var offer: Dictionary = run.skill_offer
-	if not offer.is_empty() and String(offer.unit_id) == unit_id and not run.slots_full(unit_id):
+	var offer: Dictionary = run.training.skill_offer
+	if not offer.is_empty() and String(offer.unit_id) == unit_id and not run.training.slots_full(unit_id):
 		var pick := Button.new()
 		pick.name = "SkillOffer"
 		pick.text = "강화\n고르기 !" if String(offer.ids[0]).begins_with("refine_") else "새 스킬\n고르기 !"
@@ -602,7 +602,7 @@ func _fill_skill_grid() -> void:
 		grid.add_child(pick)
 		count += 1
 	var equipped: Array = _circle_skills()
-	var skills: Array = run.lord_known() if is_lord() else equipped
+	var skills: Array = run.training.lord_known() if is_lord() else equipped
 	for skill: SkillData in skills:
 		var cell := Button.new()
 		cell.name = "Skill_" + skill.id
@@ -637,10 +637,10 @@ func _fill_skill_grid() -> void:
 func skill_act(skill_id: String) -> void:
 	if not is_lord():
 		return
-	if run.lord_equipped().has(skill_id):
-		run.set_lord_equip(skill_id, false)
+	if run.training.lord_equipped().has(skill_id):
+		run.training.set_lord_equip(skill_id, false)
 	else:
-		run.place_lord_skill(skill_id, mini(skill_at, run.lord_equipped().size()))
+		run.training.place_lord_skill(skill_id, mini(skill_at, run.training.lord_equipped().size()))
 	picked = "skill:" + skill_id
 	scene._refresh()
 
@@ -649,21 +649,21 @@ func _skill_box() -> void:
 	var box: VBoxContainer = _pick_box("스킬을 누르면 효과가 보여요.")
 	if picked == "offer":
 		_label_in(box, "하나를 고르세요. 고른 건 바꿀 수 없어요.", BODY, GOLD)
-		for option_id: String in run.skill_offer.get("ids", []):
-			var info: Dictionary = run.pick_text(unit_id, option_id)
+		for option_id: String in run.training.skill_offer.get("ids", []):
+			var info: Dictionary = run.training.pick_text(unit_id, option_id)
 			var choose := Button.new()
 			choose.name = "OfferPick_" + option_id.replace(":", "_")
 			choose.text = "%s (%s)" % [info.name, info.text] if option_id.contains(":") else String(info.name)
 			choose.tooltip_text = String(info.text)
 			choose.focus_mode = Control.FOCUS_NONE
 			choose.pressed.connect(func() -> void:
-				run.choose_skill(option_id)
+				run.training.choose_skill(option_id)
 				picked = ""
 				scene._refresh())
 			box.add_child(choose)
 		return
 	if not picked.begins_with("skill:"):
-		if run.loadout_locked() and is_lord():
+		if run.training.loadout_locked() and is_lord():
 			_label_in(box, "밤 사냥 중에는 스킬을 바꿀 수 없어요.", BODY, Color(1.0, 0.6, 0.6))
 		return
 	var skill_id: String = picked.get_slice(":", 1)
@@ -677,9 +677,9 @@ func _skill_box() -> void:
 	_label_in(box, _plain_text(skill.description), BODY, Color.WHITE)
 	if not is_lord():
 		return
-	var on: bool = run.lord_equipped().has(skill_id)
+	var on: bool = run.training.lord_equipped().has(skill_id)
 	var act: Button = _act_button("해제" if on else "장착")
-	act.disabled = run.loadout_locked() or (on and run.lord_equipped().size() <= 1)
+	act.disabled = run.training.loadout_locked() or (on and run.training.lord_equipped().size() <= 1)
 	act.pressed.connect(func() -> void: skill_act(skill_id))
 	box.add_child(act)
 
@@ -687,7 +687,7 @@ func _skill_box() -> void:
 # ── 끌어 놓기 (영주 스킬, C-093) ──────────────────────
 
 func skill_drag(skill_id: String) -> Variant:
-	if not is_lord() or run.loadout_locked():
+	if not is_lord() or run.training.loadout_locked():
 		return null
 	var preview := Label.new()
 	preview.text = _known(skill_id).display_name
@@ -697,8 +697,8 @@ func skill_drag(skill_id: String) -> Variant:
 
 
 func circle_drag(at: int) -> Variant:
-	var list: Array[String] = run.lord_equipped()
-	if not is_lord() or run.loadout_locked() or at >= list.size():
+	var list: Array[String] = run.training.lord_equipped()
+	if not is_lord() or run.training.loadout_locked() or at >= list.size():
 		return null
 	var preview := Label.new()
 	preview.text = _known(list[at]).display_name
@@ -708,16 +708,16 @@ func circle_drag(at: int) -> Variant:
 
 
 func circle_can_drop(at: int, data: Variant) -> bool:
-	return is_lord() and data is Dictionary and Dictionary(data).has("skill") and at < run.lord_equip_slots() and not run.loadout_locked()
+	return is_lord() and data is Dictionary and Dictionary(data).has("skill") and at < run.training.lord_equip_slots() and not run.training.loadout_locked()
 
 
 ## 동그라미에 놓기: 격자 스킬 → 그 칸 (차 있으면 바꿈), 다른 동그라미 스킬 → 두 칸 자리 바꿈
 func circle_drop(at: int, data: Variant) -> void:
 	if not circle_can_drop(at, data):
 		return
-	var list: Array[String] = run.lord_equipped()
+	var list: Array[String] = run.training.lord_equipped()
 	var skill_id: String = String(data.skill)
-	run.place_lord_skill(skill_id, mini(at, list.size() - 1) if list.has(skill_id) else mini(at, list.size()))
+	run.training.place_lord_skill(skill_id, mini(at, list.size() - 1) if list.has(skill_id) else mini(at, list.size()))
 	scene._refresh()
 
 
@@ -927,7 +927,7 @@ func _pad_grid(grid: GridContainer, used: int) -> void:
 
 
 func _gear_color(g: Dictionary) -> Color:
-	var data: EquipmentData = RunState.gear_data(g)
+	var data: EquipmentData = GearRack.gear_data(g)
 	if data.slot == EquipmentData.Slot.ACCESSORY:
 		return CozyTheme.PEACH if data.source != "boss" else CozyTheme.LEMON
 	return TIER_COLORS.get(data.tier, EMPTY_BG)

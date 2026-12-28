@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SidePathTable" format=3]
+
+[ext_resource type="Script" path="res://scripts/field/side_path_table.gd" id="1_s"]
+
+[resource]
+script = ExtResource("1_s")
+blood = Array[Dictionary]([{"id": "boar", "realm": "west", "name": "멧돼지 목욕터", "why": "진흙이 아직 따뜻합니다. 주인도 그럴 겁니다.", "text": "피 6", "blood": 6, "loot": {}},
+{"id": "inn", "realm": "south", "name": "문 닫은 순례자 여관", "why": "빈방이라는데 코 고는 소리가 셋입니다.", "text": "피 6", "blood": 6, "loot": {}},
+{"id": "cellar", "realm": "north", "name": "광부들의 술 창고", "why": "취한 피는 조금 답니다. 많이는 말고요.", "text": "피 6", "blood": 6, "loot": {}}])
+goods = Array[Dictionary]([{"id": "sled", "realm": "north", "name": "눈에 박힌 보급 썰매", "why": "드워프가 욕만 남기고 간 짐입니다.", "text": "판자 12 · 벽돌 12", "blood": 0, "loot": {"plank": 12, "brick": 12}},
+{"id": "tax", "realm": "east", "name": "남작의 세금 걷이꾼", "why": "걷은 돈은 아직 남작 것이 아닙니다.", "text": "금화 45", "blood": 0, "loot": {"gold": 45}},
+{"id": "snare", "realm": "west", "name": "덫 놓는 이의 움막", "why": "주인은 자기 덫에 걸려 이사했습니다.", "text": "짐승 힘줄 4 · 가죽 4", "blood": 0, "loot": {"beast_sinew": 4, "hide": 4}},
+{"id": "wagon", "realm": "east", "name": "불타는 장부 마차", "why": "타기 전에 읽어 두면 값이 나갑니다.", "text": "장부 쪽지 4 · 금화 15", "blood": 0, "loot": {"ledger_scrap": 4, "gold": 15}},
+{"id": "chapel", "realm": "south", "name": "양초 꺼진 기도실", "why": "기도문만 남았습니다. 신자는 도망쳤고요.", "text": "빛바랜 경전 4 · 돌 15", "blood": 0, "loot": {"faded_scripture": 4, "stone": 15}}])

@@ -67,10 +67,6 @@ func get_effect(kind_of: BattleTypes.Effect) -> SkillEffect:
 	return null
 
 
-func has_effect(kind_of: BattleTypes.Effect) -> bool:
-	return get_effect(kind_of) != null
-
-
 ## 화면용 값 글자: 「HP 10%」 (옛 영주 카드) · 「지닌 피 2」 (새 전투 영주 스킬, 0이면 「지닌 피 0」) · 값이 없으면 ""
 func cost_label() -> String:
 	match cost_type:

@@ -73,12 +73,12 @@ func _check_day9() -> void:
 	for r: RunState in [run, loaded]:
 		var t: TerritoryLogic = r.territory
 		print("  — ", "적용 뒤" if r == run else "저장 · 읽기 뒤")
-		_check(r.territory_day() == 9 and t.minute == 0 and r.oath_story and not r.opening.active() and t.stage == 2, "9일 06:00 · 새 이야기 · 서장 끝 · 영지 2단계")
+		_check(r.territory_day() == 9 and t.minute == 0 and not r.opening.active() and t.stage == 2, "9일 06:00 · 새 이야기 · 서장 끝 · 영지 2단계")
 		_check(r.hunter_list.map(func(h: Dictionary) -> String: return String(h.named)) == ["h_bram", "h_brann", "h_kas", "h_sera"], "동료 = 브람 · 브란 · 카스 · 세라 (이름 없는 동료 없음)")
 		_check(r.guild_level() == 3 and r.hunter_slots() == 5 and r.tonight_party().size() == 5, "길드 Lv3 → 넷이 다 파티에 (영주까지 5명)")
-		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
-		_check(r.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
-		_check(r.oath_scenes.is_empty() and r.party_notes.is_empty() and t.reasons.relic_queue.is_empty() and r.next_skill_pick().is_empty(), "밀린 서약 장면 · 알림 · 유품 · 고르기 없음")
+		_check(bool(t.audit.result.get("done", false)) and int(t.audit.result.day) == 7 and r.field_flags.get("vanguard") == "held" and r.defense.counter.is_empty(), "7일 감찰 (%s등급) · 8일 선발대 막음" % t.audit.result.get("grade", ""))
+		_check(r.rescue_log.oath_rescues(9).map(func(d: RescueData) -> String: return d.id) == ["h_elin"], "9일 밤 구할 사람 = 엘린뿐")
+		_check(r.rescue_log.oath_scenes.is_empty() and r.party_notes.is_empty() and t.reasons.relic_queue.is_empty() and r.training.next_skill_pick().is_empty(), "밀린 서약 장면 · 알림 · 유품 · 고르기 없음")
 		_check(r.quests.main_stage == 3 and String(r.quests.stage_row(3).title) == "2장 · 꺼지지 않는 등불", "메인 퀘스트 = 3단계 「2장 · 꺼지지 않는 등불」")
 		_check(t.gold == 220 and t.blood == 60 and t.suspicion == 25 and t.book.people.size() == 32 and t.book.homeless().is_empty(), "금화 220 · 피 60 · 의심 25 · 영지민 32 · 노숙 0")
 
@@ -114,11 +114,11 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 9 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
 		"지하실 열림 · 농사 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154, %s · 힘줄 %d · 껍질 %d)" % [t.research.done.keys(), t.amount_of("beast_sinew"), t.amount_of("ore_husk")])
 	# ③ 영주
-	_check(int(run.levels.get("lord", 0)) == 6 and run.next_skill_pick().is_empty() and run.lord_known().size() >= 6, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.lord_known().size())
-	var weapon: Dictionary = run.equipped_gear("lord", "weapon")
-	var trinket: Dictionary = run.equipped_gear("lord", "accessory")
+	_check(int(run.levels.get("lord", 0)) == 6 and run.training.next_skill_pick().is_empty() and run.training.lord_known().size() >= 6, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.training.lord_known().size())
+	var weapon: Dictionary = run.gear_rack.equipped_gear("lord", "weapon")
+	var trinket: Dictionary = run.gear_rack.equipped_gear("lord", "accessory")
 	_check(not weapon.is_empty() and int(weapon.plus) == 1 and String(trinket.get("id", "")) == "ashen_fang_tooth", "무기 +1 · 장신구 송곳니 이빨")
-	_check(run.edict_set.battle == ["sharp_fangs"] and run.edict_set.home == ["stone_roads"] and run.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
+	_check(run.spoils.edict_set.battle == ["sharp_fangs"] and run.spoils.edict_set.home == ["stone_roads"] and run.spoils.edict_set.drawer.size() == 1, "칙령 2장 장착 · 서랍 1장")
 	# ④ 자원
 	var over: Array[String] = []
 	for key: String in Logistics.STORED:
@@ -128,8 +128,7 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(over.is_empty() and t.blood <= t.blood_cap() and t.gold == 150 and t.blood == 45 and t.wood == 60 and t.suspicion == 20,
 		"자원이 상한 안 · 금화 150 · 피 45 · 나무 60 · 의심 20 (넘침 %s)" % [over])
 	# 밤의 땅 · 감찰
-	_check(run.field_flags.has("seen:w_t5") and run.field_flags.has("seen:e_t3") and not run.field_flags.has("seen:e_t4") and run.field_flags.has("slain:w_t5")
-		and int(run.realm_rage.west) == 25, "서 1~5칸 · 동 1~3칸 밝힘 · 서 경계 강적 처치 · 서 분노 25")
+	_check(run.field_flags.has("seen:w_t5") and run.field_flags.has("seen:e_t3") and not run.field_flags.has("seen:e_t4") and run.field_flags.has("slain:w_t5"), "서 1~5칸 · 동 1~3칸 밝힘 · 서 경계 강적 처치")
 	_check(t.audit.studied.size() == 2 and t.audit.envoy_choice == "polite" and not t.audit.tax_paid, "에버른 가 공부 2/3 · 남작의 사자 정중히 · 세금 안 냄")
 
 

@@ -69,12 +69,8 @@ func _ready() -> void:
 	_line.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.8)))
 	scene._center(_line, "tc", 46.0)
 	scene._lesson_label = _line
-	_skip = Button.new()
-	_skip.name = "RescueSkip"
-	_skip.text = "건너뛰기 ▶▶"
-	_skip.focus_mode = Control.FOCUS_NONE
+	_skip = GameTheme.skip_button("RescueSkip", skip_talk, "")
 	_skip.visible = false
-	_skip.pressed.connect(skip_talk)
 	add_child(_skip)
 	_show_cards()
 
@@ -142,7 +138,7 @@ func _open_oath(skill_id: String, line: String) -> void:
 ## 이 전투 전에 맺은 서약 수. 시험판 (런 없음)은 같이 온 동료 수
 func _oaths_before() -> int:
 	if scene._in_night():
-		return GameState.run.oath_done.size()
+		return GameState.run.rescue_log.oath_done.size()
 	var count: int = 0
 	for unit in scene._logic.stage_units:
 		if unit.is_ally() and not _hung.has(unit.get_display_name()):
@@ -401,26 +397,20 @@ func _draw_gallows(view: DarkStageView, named: String) -> void:
 
 ## 사냥꾼 오두막: 세라가 처마 그늘에 서 있음
 func _draw_hut(view: DarkStageView, named: String) -> void:
-	var d: float = view.dot()
-	var foot: Vector2 = view._foot(_hung[named])
-	view.draw_rect(Rect2(foot + Vector2(-34, -52) * d, Vector2(68, 50) * d), WOOD_LOW)
-	for i in 4:
-		view.draw_line(foot + Vector2(-34, -42.0 + i * 11.0) * d, foot + Vector2(34, -42.0 + i * 11.0) * d, Color(WOOD, 0.45), 1.5 * d)
-	view.draw_colored_polygon(PackedVector2Array([foot + Vector2(-42, -50) * d, foot + Vector2(0, -80) * d, foot + Vector2(42, -50) * d]), WOOD)
-	view.draw_rect(Rect2(foot + Vector2(-11, -38) * d, Vector2(22, 36) * d), Color("15101c"))
+	_draw_prop(view, "hut", _hung[named], Vector2(60, 103))
 	_draw_figure(view, named, _hung[named], Color(0.5, 0.52, 0.66))
+
+
+## 무대에 놓인 물건 그림 (assets/pixel/battle/props, 배경 도트와 같은 크기). foot = 그림 안의 발밑 가운데
+func _draw_prop(view: DarkStageView, file: String, at: Vector2, foot: Vector2) -> void:
+	var tex: Texture2D = PixelArt.texture("battle/props", file)
+	if tex != null:
+		view.draw_texture_rect(tex, Rect2(view._foot(at) - foot * view.dot(), tex.get_size() * view.dot()), false)
 
 
 ## 무덤 셋 곁의 엘린
 func _draw_graves(view: DarkStageView, named: String) -> void:
-	var d: float = view.dot()
-	var foot: Vector2 = view._foot(_hung[named])
-	for one: Vector2 in [Vector2(-38, -6), Vector2(34, -12), Vector2(56, 6)]:
-		var at: Vector2 = foot + one * d
-		view.draw_rect(Rect2(at + Vector2(-8, -20) * d, Vector2(16, 20) * d), STONE_LOW)
-		view.draw_circle(at + Vector2(0, -20) * d, 8.0 * d, STONE_LOW)
-		view.draw_rect(Rect2(at + Vector2(-6, -19) * d, Vector2(11, 18) * d), STONE)
-		view.draw_circle(at + Vector2(-0.5, -19) * d, 5.6 * d, STONE)
+	_draw_prop(view, "graves", _hung[named], Vector2(64, 40))
 	_draw_figure(view, named, _hung[named], Color(0.75, 0.75, 0.88))
 
 

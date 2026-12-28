@@ -5,7 +5,7 @@ class_name DialogBox
 
 const BAR_H: float = 56.0
 const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "브람", "otto": "감찰관 오토", "luka": "서기 루카", "baron": "케일 남작",
-	"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈", "hanna": "한나", "liese": "리제", "jonas": "요나스"}
+	"h_bram": "브람", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈", "hanna": "한나", "liese": "리제", "jonas": "요나스", "varg": "바르그", "niko": "어린 병사"}
 ## 대화창 (도트 초상, 달밤의 성채 색): 아래 넓은 상자 · 초상이 상자 위로 섬 · 이름표는 초상 아래
 const BOX_H: float = 132.0
 const BOX_MARGIN: float = 56.0  # 상자 왼 · 오른 여백
@@ -38,6 +38,15 @@ static func draw_caption(canvas: CanvasItem, view: Vector2, text: String, y: flo
 
 ## 대사 한 줄: who ("" = 해설, 이름표 · 초상 없음) · face (Portraits 표정 id) · 보일 글자 수.
 ## 글 칸 네모를 돌려줌 (끝 = [다음] 버튼 자리, 초상에 가리지 않는 쪽)
+## 읽는 글의 색 (고대비면 흰색 · 검정)
+static func ink(who: String, bright: bool) -> Color:
+	if GameTheme.contrast():
+		return Color.BLACK if bright else Color.WHITE
+	if bright:
+		return CozyTheme.INK if who != "" else CozyTheme.INK2
+	return MoonTheme.INK if who != "" else MoonTheme.INK2
+
+
 static func draw_say(canvas: CanvasItem, view: Vector2, who: String, face: String, text: String, shown: float) -> Rect2:
 	var font: Font = ThemeDB.fallback_font
 	var box := Rect2(Vector2(BOX_MARGIN, view.y - BOX_BOTTOM - BOX_H), Vector2(view.x - BOX_MARGIN * 2.0, BOX_H))
@@ -51,10 +60,7 @@ static func draw_say(canvas: CanvasItem, view: Vector2, who: String, face: Strin
 			text_rect = Rect2(Vector2(pr.end.x + 20.0, box.position.y), Vector2(box.end.x - 28.0 - pr.end.x - 20.0, box.size.y))
 		else:
 			text_rect = Rect2(Vector2(box.position.x + 28.0, box.position.y), Vector2(pr.position.x - 20.0 - box.position.x - 28.0, box.size.y))
-	var color: Color = MoonTheme.INK if who != "" else MoonTheme.INK2
-	if CozyTheme.above_ground():
-		color = CozyTheme.INK if who != "" else CozyTheme.INK2
-	canvas.draw_multiline_string(font, text_rect.position + Vector2(0, 40), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, text_rect.size.x, 18, -1, color)
+	canvas.draw_multiline_string(font, text_rect.position + Vector2(0, 40), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, text_rect.size.x, GameTheme.read_size(18), -1, ink(who, CozyTheme.above_ground()))
 	return text_rect
 
 
@@ -66,12 +72,12 @@ static func box_rect(view: Vector2) -> Rect2:
 ## 초상 없이 상자 폭을 다 쓰는 대사 (식탁: 두 얼굴은 상자 위에 따로 섬). 이름은 상자 안 위, 글은 그 아래. 상자를 돌려줌
 static func draw_wide_say(canvas: CanvasItem, view: Vector2, who: String, text: String, shown: float) -> Rect2:
 	var box: Rect2 = box_rect(view)
-	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.96))
+	canvas.draw_rect(box, Color(MoonTheme.PARCH, 0.96) if not GameTheme.contrast() else Color(0.02, 0.01, 0.03))
 	canvas.draw_rect(box, MoonTheme.SILVER, false, 2.0)
 	canvas.draw_rect(box.grow(-5.0), MoonTheme.LINE, false, 1.0)
 	if who != "":
 		canvas.draw_string(GameTheme.pixel(20), box.position + Vector2(28, 32), String(NAMES.get(who, who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameTheme.GOLD)
-	canvas.draw_multiline_string(ThemeDB.fallback_font, box.position + Vector2(28, 62 if who != "" else 44), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 56.0, 18, -1, MoonTheme.INK if who != "" else MoonTheme.INK2)
+	canvas.draw_multiline_string(ThemeDB.fallback_font, box.position + Vector2(28, 62 if who != "" else 44), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 56.0, GameTheme.read_size(18), -1, ink(who, false))
 	return box
 
 

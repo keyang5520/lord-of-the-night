@@ -4,7 +4,7 @@
 외부 소리 파일 · 샘플 · 사운드폰트 · 악보를 하나도 쓰지 않았어요.
 그래서 저작권은 이 프로젝트에 있고, **상업용 게임에 제한 없이 쓸 수 있습니다** (표기 의무 없음).
 
-- 만든 도구: `tools/make_audio.py` (파이썬 표준 라이브러리만, 사인파 · 사각파 · 톱니파 · 잡음 · Karplus-Strong 현 합성)
+- 만든 도구: `tools/make_audio.py` (효과음은 파이썬 표준 라이브러리만, 음악은 numpy로 계산, 사인파 · 사각파 · 톱니파 · 잡음 · Karplus-Strong 현 합성)
 - 다시 만들기: `python tools/make_audio.py` (무작위 씨앗 고정이라 매번 같은 소리)
 - 형식: wav, 22050Hz, 16비트, 모노
 - 만든 날: 2026-12-21
@@ -32,7 +32,13 @@
 | `sfx/night_bell.wav` | 밤 시작 (낮은 종) | 자체 합성 | 자체 |
 | `sfx/gate_bell.wav` | 갈림길 면접 종 (C-220) | 자체 합성 | 자체 |
 | `sfx/skill_*.wav` · `sfx/menace.wav` | 영주 스킬 8개 · 전투의 「노림」 | 자체 합성 | 자체 |
-| `music/day_territory_loop.wav` | 낮 영지 음악 (C장조 3/4, 류트 + 피리, 14.4초 루프) | 자체 합성 | 자체 |
-| `music/night_loop.wav` | 밤 음악 (A단조, 오르간 + 하프시코드 + 종, 26.7초 루프) | 자체 합성 | 자체 |
+| `music/day_territory_loop.wav` | 낮 영지 · 타이틀 (G장조 3/4, 78초) | `music_day()` | 자체 |
+| `music/night_loop.wav` | 밤 지도 · 타이틀 (D단조 4/4, 91초) | `music_night()` | 자체 |
+| `music/battle_loop.wav` | 보통 전투 (D단조 4/4, 69초) | `music_battle()` | 자체 |
+| `music/strong_loop.wav` | 강적 · 본모습 · 방어전 (E단조 7/8, 63초) | `music_strong()` | 자체 |
+| `music/finale_loop.wav` | 결전 · 시작 전투 뒷부분 (C단조 3/4, 65초) | `music_finale()` | 자체 |
+| `music/supper_loop.wav` | 식탁 · 결말 (F장조와 D단조, 74초) | `music_supper()` | 자체 |
+| `../sfx/*.wav` 7개 (hit · slash · crit · drain · cast_warn · break · down) | 옛 전투 효과음 이름 그대로 새로 합성 (지금 쓰는 곳 없음) | `sfx_old_battle()` | 자체 |
 
-`assets/sfx/` (전투 효과음 7개, C-124)도 커밋 기록상 python으로 합성한 임시 소리라 외부 소스가 없어요 (합성 스크립트는 저장소에 남아 있지 않음).
+음악 여섯 곡과 `../sfx/` 7개, `sfx/skill_*.wav` · `menace.wav`는 2026-12-28에 만들었습니다. 선율 · 화성 · 편곡은 `tools/make_audio.py`에 적은 대로 새로 지었고,
+기존 곡 · 샘플 · 사운드폰트 · MIDI 등 외부 소재는 쓰지 않았습니다. 다시 만들기: `python tools/make_audio.py music` (numpy 필요) · `python tools/make_audio.py sfx`

@@ -53,7 +53,7 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 1,
 "from": 0,
-"goal": "벌목장이 나무를 모으면 움막 놓기",
+"goal": "움막 놓기 — 뒷문이 안 보이는 먼 자리에",
 "id": "p_hut",
 "night": false,
 "reward": {
@@ -61,7 +61,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "금화 10",
 "ring": "BuildItem_hovel",
-"sebas": "오늘 밤 저자가 잘 곳부터. 비는 좀 샙니다만, 사슬보다는 낫지요.",
+"sebas": "나무가 모이면 저자들이 잘 곳부터 지으시지요. 다만 아가씨는 밤마다 뒷문으로 나가십니다. 창에서 그 문이 보이는 자리는… 권하지 않겠습니다.",
 "title": "지붕 하나"
 }, {
 "chapter": 2,

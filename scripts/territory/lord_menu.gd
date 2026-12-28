@@ -356,7 +356,7 @@ func _fill_inventory() -> void:
 	for item_id: String in counts:
 		var path: String = "res://data/items/%s.tres" % item_id
 		var item: ItemData = load(path) if ResourceLoader.exists(path) else null
-		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else t.resource_name(item_id), "count": int(counts[item_id]),
+		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else TerritoryLogic.resource_name(item_id), "count": int(counts[item_id]),
 			"tip": item.description if item != null else ""}
 		if item != null and item.kind == ItemData.Kind.VALUABLE:
 			cell.tip = "%s\n[color=#c8b88a]팔면 금화 %d[/color]" % [cell.tip, item.price] if item.price > 0 else cell.tip
@@ -364,17 +364,17 @@ func _fill_inventory() -> void:
 		else:
 			goods.append(cell)
 	var worn: Array = []
-	for unit_id: String in run.equipped:
-		worn.append_array(Dictionary(run.equipped[unit_id]).values())
+	for unit_id: String in run.gear_rack.equipped:
+		worn.append_array(Dictionary(run.gear_rack.equipped[unit_id]).values())
 	var spare: Array[Dictionary] = []
-	for g: Dictionary in run.gear:
+	for g: Dictionary in run.gear_rack.gear:
 		if worn.has(g.uid):
 			continue
-		var data: EquipmentData = RunState.gear_data(g)
-		var tip: String = SLOT_NAMES.get(RunState.slot_key(data), "")
+		var data: EquipmentData = GearRack.gear_data(g)
+		var tip: String = SLOT_NAMES.get(GearRack.slot_key(data), "")
 		if data.slot == EquipmentData.Slot.ACCESSORY:
 			tip += "\n" + String(RunState.TRINKET_TEXT.get(data.option, ""))
-		spare.append({"key": "gear:%d" % int(g.uid), "icon": "accessory" if data.slot == EquipmentData.Slot.ACCESSORY else "", "name": run.gear_name(g), "count": 1, "tip": tip})
+		spare.append({"key": "gear:%d" % int(g.uid), "icon": "accessory" if data.slot == EquipmentData.Slot.ACCESSORY else "", "name": run.gear_rack.gear_name(g), "count": 1, "tip": tip})
 	var plans: Array[Dictionary] = []
 	for building_id: String in t.blueprints:
 		var b: BuildingData = TerritoryLogic.building_data(building_id)

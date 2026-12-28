@@ -17,7 +17,7 @@ static func table() -> ErrandTable:
 
 ## 그날의 줄 ({} = 없음). 12일 뒤로는 결전 준비 한 번, 그다음은 되풀이 (id에 날이 붙음)
 static func row_on(run: RunState, day: int) -> Dictionary:
-	if not run.oath_story or run.act_over != "" or run.field_flags.has("act_won"):
+	if run.act_over != "" or run.field_flags.has("act_won"):
 		return {}
 	var again: Dictionary = {}
 	for row: Dictionary in table().rows:
@@ -25,9 +25,9 @@ static func row_on(run: RunState, day: int) -> Dictionary:
 		if need != "" and not run.field_flags.has(need):
 			continue
 		if int(row.day) == 0:
-			if again.is_empty() and day >= run.story_date(12) and (not bool(row.get("once", false)) or String(run.field_flags.get("errand_day:" + String(row.id), str(day))) == str(day)):
+			if again.is_empty() and day >= run.rescue_log.story_date(12) and (not bool(row.get("once", false)) or String(run.field_flags.get("errand_day:" + String(row.id), str(day))) == str(day)):
 				again = row
-		elif day == run.story_date(int(row.day)) and (int(row.day) <= 2 or not run.opening.west_phase()):
+		elif day == run.rescue_log.story_date(int(row.day)) and (int(row.day) <= 2 or not run.opening.west_phase()):
 			return row
 	if again.is_empty() or run.opening.west_phase():
 		return {}
@@ -114,7 +114,11 @@ static func _apply(run: RunState, fx: Dictionary, why: String) -> void:
 	for key: String in fx:
 		match key:
 			"suspicion":
+				var spare: int = -(t.suspicion + int(fx[key]))
 				t.secret.add(int(fx[key]), "못 챙긴 일" if int(fx[key]) > 0 else why)
+				if spare > 0:  # 더 내릴 의심이 없으면 그만큼 마을이 영주를 믿음
+					LieThread.add_trust(run)
+					t.add_scale(ceili(spare / 2.0), why)
 			"satiety", "fatigue":
 				for p: Dictionary in t.book.people:
 					p[key] = clampi(int(p[key]) + int(fx[key]), 0, 100)
@@ -189,11 +193,11 @@ static func flag_push(run: RunState, new_day: int) -> int:
 
 ## 「내일: …」 한 줄 ("" = 없음)
 static func tomorrow(run: RunState) -> String:
-	if not run.oath_story or run.territory == null or run.act_over != "":
+	if run.territory == null or run.act_over != "":
 		return ""
 	var next: int = run.territory.day + 1
 	for base: Variant in table().tomorrow:
-		if run.story_date(int(base)) != next:
+		if run.rescue_log.story_date(int(base)) != next:
 			continue
 		if int(base) > 3 and run.opening.west_phase():
 			return ""

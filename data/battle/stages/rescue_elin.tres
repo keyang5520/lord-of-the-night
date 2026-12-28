@@ -9,6 +9,7 @@ display_name = "묘지 야영지"
 region = "rescue"
 site = "rescue"
 pin_kinds = PackedStringArray()
+backdrop = "cloister"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(640, 250)
 light_radii = PackedFloat32Array(120)

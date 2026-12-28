@@ -99,7 +99,7 @@ func _run() -> void:
 	s._report_box.visible = false
 	s._hud.close_popup()
 	s._speed = 1
-	run.exclusives.clear()
+	run.gear_rack.exclusives.clear()
 	t.orders.clear()
 	if t.smithy().is_empty():
 		t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 0, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
@@ -115,7 +115,7 @@ func _run() -> void:
 	t.gain("ore", 3 - t.available("ore"))
 	t.items["temper_stone"] = 2
 	t.items["hide"] = 0
-	var g: Dictionary = run.gear.filter(func(x: Dictionary) -> bool: return RunState.gear_data(x).slot == EquipmentData.Slot.WEAPON)[0]
+	var g: Dictionary = run.gear_rack.gear.filter(func(x: Dictionary) -> bool: return GearRack.gear_data(x).slot == EquipmentData.Slot.WEAPON)[0]
 	g.plus = 0
 
 	print("[건물 창 → 대장간 창]")
@@ -220,15 +220,15 @@ func _run() -> void:
 	for p: Dictionary in t.book.sent_to(int(smithy.uid)):
 		t.book.unseat(p)
 	t.orders.clear()
-	var bram: Dictionary = run.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_bram")[0]
-	run.exclusives["h_bram"] = "core"
+	var _bram: Dictionary = run.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_bram")[0]
+	run.gear_rack.exclusives["h_bram"] = "core"
 	t.gain("wood", 20)
 	s.open_smithy("exclusive")
 	await _frames()
 	_check(_up() and t.book.seated(int(smithy.uid)).is_empty() and _screen().tab == "exclusive", "주인이 없어도 열림 · 전용 탭으로 바로")
 	const NO_SMITH: String = "대장간에 일할 사람이 없습니다"
 	await _key(KEY_ENTER)
-	_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text == NO_SMITH and not run.exclusive_made("h_bram"), "큰 단추 회색 · 까닭 한 줄 · Enter로도 안 만들어짐 (C-281)")
+	_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text == NO_SMITH and not run.gear_rack.exclusive_made("h_bram"), "큰 단추 회색 · 까닭 한 줄 · Enter로도 안 만들어짐 (C-281)")
 	for id: String in ["enhance", "gear"]:
 		_screen().set_tab(id)
 		await _frames(2)
@@ -245,9 +245,9 @@ func _run() -> void:
 	_check(not (_find("SmithySeat") as Button).visible and not (_find("SmithyAction") as Button).disabled, "앉히고 다시 열면 만들 수 있음")
 	await _snap("exclusive")
 	await _key(KEY_ENTER)
-	_check(not run.exclusive_made("h_bram"), "전용 아이템은 Enter로 저절로 안 만들어짐 (C-306)")
+	_check(not run.gear_rack.exclusive_made("h_bram"), "전용 아이템은 Enter로 저절로 안 만들어짐 (C-306)")
 	await _press("SmithyAction")
-	_check(run.exclusive_made("h_bram") and _up() and s._smithy_screen.forging(), "[만들기] → 창은 그대로 · 벼리는 장면 (C-306)")
+	_check(run.gear_rack.exclusive_made("h_bram") and _up() and s._smithy_screen.forging(), "[만들기] → 창은 그대로 · 벼리는 장면 (C-306)")
 	await create_timer(1.3).timeout
 	await _snap("forge")
 	await create_timer(2.4).timeout

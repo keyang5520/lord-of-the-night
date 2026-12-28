@@ -61,7 +61,9 @@ func _snap(file: String) -> void:
 
 ## 4일 밤을 앞둔 새 이야기: 브람 · 브란 · 카스와 함께, 스킬 네 칸이 참
 func _story_run(gs: Node, day: int, joined: Array) -> RunState:
-	gs.start_oath_trial()
+	gs.start_new_run()
+	TestPreset.to_first_night(gs.run)
+	gs.field_region_chosen = true
 	var run: RunState = gs.run
 	run.opening.skip()
 	run.field_flags["slain:w_t5"] = true
@@ -70,9 +72,9 @@ func _story_run(gs: Node, day: int, joined: Array) -> RunState:
 	run.territory.buildings.append({"uid": 9902, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
 	run.levels["lord"] = day + 1
 	for named: String in joined:
-		var d: RescueData = RunState.rescue_data(named)
+		var d: RescueData = RescueLog.rescue_data(named)
 		run.add_hunter(d.join_star, d.job, d.display_name, named, [d.trait_id] if d.trait_id != "" else [])
-	run.oath_scenes.clear()
+	run.rescue_log.oath_scenes.clear()
 	run.territory.guide_on = true
 	for e: Dictionary in gs.first_guide.table.first:
 		if not run.territory.guide_done.has(String(e.id)):
@@ -85,9 +87,9 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	var run: RunState = _story_run(gs, 4, ["h_brann", "h_bram", "h_kas"])
 	for id: String in ["dh_dread"]:  # 검문소 대장에게서
-		(run.cards.get_or_add("lord", []) as Array).append(id)
-		run._auto_equip("lord", id)
-	_check(run.lord_equipped().size() == 4, "되찾은 스킬까지 네 칸이 참 %s" % [run.lord_equipped()])
+		(run.training.cards.get_or_add("lord", []) as Array).append(id)
+		run.training._auto_equip("lord", id)
+	_check(run.training.lord_equipped().size() == 4, "되찾은 스킬까지 네 칸이 참 %s" % [run.training.lord_equipped()])
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _until(func() -> bool: return gs.night_map != null and current_scene != null)
 	var map: Control = current_scene
@@ -118,7 +120,7 @@ func _run() -> void:
 	battle._ai_finish()
 	_check(await _until(func() -> bool: return _find("ResultOk") != null, 20.0), "결과 창")
 	_check(battle._logic.get_result() == BattleOutcome.Result.VICTORY, "이김")
-	_check(run.hunter_list.size() == 4 and String(run.hunter_list[-1].named) == "h_sera" and run.exclusives.get("h_sera", "") == "core", "결과 창이 뜰 때 이미 합류 · 재료 (여기서 꺼도 안 잃음)")
+	_check(run.hunter_list.size() == 4 and String(run.hunter_list[-1].named) == "h_sera" and run.gear_rack.exclusives.get("h_sera", "") == "core", "결과 창이 뜰 때 이미 합류 · 재료 (여기서 꺼도 안 잃음)")
 	_check(root.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).is_visible_in_tree() and (l as Label).text.contains("오늘 밤부터 함께 싸웁니다 · HP")), "결과 창: 오늘 밤 남은 싸움을 함께")
 	await _wait(0.3)
 	await _snap("04_result")
@@ -129,7 +131,7 @@ func _run() -> void:
 	await _wait(0.4)
 	await _snap("05_slot")
 	await _press("OathSlot2")
-	_check(run.lord_equipped()[1] == "dh_snuff" and run.oath_swap == "", "2번 칸에 끼움")
+	_check(run.training.lord_equipped()[1] == "dh_snuff" and run.rescue_log.oath_swap == "", "2번 칸에 끼움")
 	_check(not String(current_scene.quest_lines()).contains("세라 구하기"), "할 일 줄에서 사라짐")
 	await _wait(0.4)
 	await _snap("06_after")
@@ -159,10 +161,10 @@ func _run() -> void:
 	_check(await _until(func() -> bool: return _find("TalentLine") == null, 5.0) and run.field_flags.has("talent_told:" + sera), "잠깐 뒤 사라지고 다시 안 나옴")
 	print("[못 구한 동료]")
 	var late: RunState = _story_run(gs, 3, ["h_brann", "h_bram"])
-	late.rescue_days["h_kas"] = 2
+	late.rescue_log.rescue_days["h_kas"] = 2
 	late.departed = true
 	late.rest_night()
-	_check(late.oath_scenes.is_empty() and late.hunter_list.size() == 2, "이틀이 지나도 카스가 안 옴")
+	_check(late.rescue_log.oath_scenes.is_empty() and late.hunter_list.size() == 2, "이틀이 지나도 카스가 안 옴")
 	late.finish_return()
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	_check(await _until(func() -> bool: return current_scene != null and current_scene.get("_report_box") != null and current_scene._report_box.visible, 15.0), "영지 새벽: 바로 결산 창")

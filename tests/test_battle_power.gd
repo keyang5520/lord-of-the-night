@@ -51,7 +51,7 @@ func _init() -> void:
 	run.prologue = false
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 1, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})  # 길드가 있어야 동료가 출전
 	run.levels["lord"] = 2
-	var bram: String = run.add_hunter(2, RunState.rescue_data("h_bram").job, "브람", "h_bram")
+	var bram: String = run.add_hunter(2, RescueLog.rescue_data("h_bram").job, "브람", "h_bram")
 	run.levels[bram] = 1
 	night.party_ids = run.tonight_party_ids()
 	night.party_power = run.party_power()

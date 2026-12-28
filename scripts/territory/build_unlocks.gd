@@ -146,7 +146,7 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 
 ## 새 이야기에서 날짜로 열리는 건물인가 (C-308)
 static func realm_locked(t: TerritoryLogic, id: String) -> bool:
-	return t != null and t.realm_money and REALM_BUILDINGS.has(id)
+	return t != null and REALM_BUILDINGS.has(id)
 
 
 ## 그 종류 완공된 건물 중 가장 높은 레벨 (없으면 0)

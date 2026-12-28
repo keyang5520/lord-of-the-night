@@ -76,7 +76,7 @@ static func band_style() -> StyleBox:
 static func build(box: Container, run: RunState, state: Dictionary, refresh: Callable, with_title: bool = true) -> void:
 	var pick: String = String(state.get("pick", ""))
 	var from: String = String(state.get("from", ""))
-	if pick != "" and not (run.edicts.has(pick) or run.edict_set.drawer.has(pick)):
+	if pick != "" and not (run.spoils.edicts.has(pick) or run.spoils.edict_set.drawer.has(pick)):
 		pick = ""
 		state.clear()
 	if with_title:
@@ -106,14 +106,14 @@ static func _altar_slots(altar: Altar, run: RunState, state: Dictionary, refresh
 	plate.alignment = BoxContainer.ALIGNMENT_CENTER
 	var picked_edict: bool = pick != "" and not EdictSet.is_decree(pick)
 	for side: CardData.Slot in EdictSet.SIDES:
-		var row: Array[String] = run.edict_set.cells(side)
+		var row: Array[String] = run.spoils.edict_set.cells(side)
 		var fits: bool = picked_edict and EdictSet.sides_for(pick).has(side)
 		var tone: Color = Color.WHITE if fits or not picked_edict else Color(DIM, DIM, DIM)
 		_row_label(altar, side).modulate = tone
 		for k in SLOTS_PER_SIDE:
 			var i: int = int(side) * SLOTS_PER_SIDE + k
 			var at: Vector2 = SLOT_POS[i]
-			var open: bool = k < run.edict_slots_of(side)
+			var open: bool = k < run.spoils.edict_slots_of(side)
 			var frame: TextureRect = _pic(altar, "slot_on" if k < row.size() else ("slot_empty" if open else "slot_locked"), at - FRAME)
 			frame.name = "Frame_%d" % i if k < row.size() or open else "SlotLocked_%d" % i
 			frame.modulate = tone
@@ -123,7 +123,7 @@ static func _altar_slots(altar: Altar, run: RunState, state: Dictionary, refresh
 				card.position = at
 				card.modulate = tone
 				card.pressed.connect(func() -> void:
-					if pick == card_id or (from == "drawer" and run.equip_edict(pick, card_id)) or (from == "altar" and run.place_edict(pick, side, k)):
+					if pick == card_id or (from == "drawer" and run.spoils.equip_edict(pick, card_id)) or (from == "altar" and run.spoils.place_edict(pick, side, k)):
 						state.clear()
 					else:  # 고른 것이 없거나 다른 쪽 카드 → 그 카드를 고름
 						state["pick"] = card_id
@@ -148,16 +148,16 @@ static func _altar_slots(altar: Altar, run: RunState, state: Dictionary, refresh
 					if not fits:
 						return
 					if from == "drawer":
-						run.equip_edict(pick, "", side)
+						run.spoils.equip_edict(pick, "", side)
 					else:
-						run.place_edict(pick, side, k)
+						run.spoils.place_edict(pick, side, k)
 					state.clear()
 					refresh.call())
 				altar.add_child(slot)
 
 
 static func _count(run: RunState, side: CardData.Slot) -> String:
-	return "%d / %d" % [run.edict_set.cells(side).size(), run.edict_slots_of(side)]
+	return "%d / %d" % [run.spoils.edict_set.cells(side).size(), run.spoils.edict_slots_of(side)]
 
 
 ## 줄 이름 「전투」 · 「영지」: 왼쪽 기둥의 작은 어두운 판 (두 줄의 세로 가운데, 촛불 옆)
@@ -175,7 +175,7 @@ static func _row_label(altar: Altar, side: CardData.Slot) -> PanelContainer:
 
 ## 태그 네 칸 (제단 앞 계단): 같은 너비, 보너스가 켜진 태그는 색이 참
 static func _tag_row(run: RunState) -> HBoxContainer:
-	var counts: Dictionary = run.edict_tag_counts()
+	var counts: Dictionary = run.spoils.edict_tag_counts()
 	var tags := HBoxContainer.new()
 	tags.name = "EdictTags"
 	tags.position = TAG_ROW.position
@@ -183,7 +183,7 @@ static func _tag_row(run: RunState) -> HBoxContainer:
 	tags.add_theme_constant_override("separation", 6)
 	for tag: String in CardData.TAG_NAMES:
 		var n: int = int(counts.get(tag, 0))
-		var level: int = run.edict_tag_level(tag)
+		var level: int = run.spoils.edict_tag_level(tag)
 		var chip := PanelContainer.new()
 		chip.name = "TagChip_" + tag
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -200,27 +200,27 @@ static func _tag_row(run: RunState) -> HBoxContainer:
 
 ## 오른쪽 서랍장: 처마에 「서랍 n / n」 + 넓히기 단추, 칸 6개 (빈 칸은 배경 그림 그대로, 아직 안 넓힌 칸은 닫힌 문)
 static func _drawer_slots(altar: Altar, run: RunState, state: Dictionary, refresh: Callable, pick: String) -> void:
-	var head: HBoxContainer = _head(altar, DRAWER_HEAD, "서랍", "%d / %d" % [run.edict_set.drawer.size(), run.drawer_slots()])
+	var head: HBoxContainer = _head(altar, DRAWER_HEAD, "서랍", "%d / %d" % [run.spoils.edict_set.drawer.size(), run.spoils.drawer_slots()])
 	var count: Label = head.get_child(1)
 	count.name = "DrawerTitle"
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var cost: int = run.drawer_slot_cost()
+	var cost: int = run.spoils.drawer_slot_cost()
 	if cost > 0:
 		var buy := Button.new()
 		buy.name = "DrawerBuy"
 		var have: int = run.territory.blood if run.territory != null else run.blood
 		buy.text = "한 칸 넓히기 · 피 %d" % cost
-		buy.tooltip_text = "서랍 %d → %d칸 (가진 피 %d)" % [run.drawer_slots(), run.drawer_slots() + 1, have]
+		buy.tooltip_text = "서랍 %d → %d칸 (가진 피 %d)" % [run.spoils.drawer_slots(), run.spoils.drawer_slots() + 1, have]
 		buy.disabled = have < cost
 		_style_button(buy, 1.0)
 		buy.add_theme_font_size_override("font_size", TAG)
 		buy.custom_minimum_size = Vector2(140, 24)
 		buy.pressed.connect(func() -> void:
-			run.buy_drawer_slot()
+			run.spoils.buy_drawer_slot()
 			refresh.call())
 		head.add_child(buy)
-	for i in run.edict_set.drawer.size():
-		var entry: String = run.edict_set.drawer[i]
+	for i in run.spoils.edict_set.drawer.size():
+		var entry: String = run.spoils.edict_set.drawer[i]
 		var tile: CardTile
 		if EdictSet.is_decree(entry):
 			var decree_id: String = entry.trim_prefix(EdictSet.DECREE_PREFIX)
@@ -239,19 +239,19 @@ static func _drawer_slots(altar: Altar, run: RunState, state: Dictionary, refres
 			refresh.call())
 		tile.position = DRAWER_POS[i]
 		altar.add_child(tile)
-	for i in range(run.drawer_slots(), DRAWER_POS.size()):
+	for i in range(run.spoils.drawer_slots(), DRAWER_POS.size()):
 		_pic(altar, "drawer_locked", DRAWER_POS[i]).name = "DrawerLocked_%d" % i
 
 
 ## 칙령 카드 한 장 (CardTile): ★ = 등급 · 바탕 = 등급 색 석판 · 그림 (assets/ui/edicts/<id>.png, 없으면 태그 문양) · 이름 (+) · 아래 작은 그림 = 태그 · 끼우는 쪽
 static func edict_card(run: RunState, card_id: String, prefix: String, picked: bool) -> CardTile:
-	var card: CardData = RunState.load_edict(card_id)
+	var card: CardData = Spoils.load_edict(card_id)
 	var tag: String = card.tags[0] if card != null and not card.tags.is_empty() else "decree"
 	var grade: int = clampi(int(card.grade), 1, 4) if card != null else 1
 	var own: Texture2D = CardTile.art(EDICT_ART_PATH % card_id)
 	var tile: CardTile = CardTile.create().setup({"id": card_id, "name_prefix": prefix, "star": grade, "size": CARD_SIZE, "art_height": ART_HEIGHT, "name_size": TAG,
 		"art": own if own != null else pixel("sigil_" + tag), "name": card.display_name if card != null else card_id,
-		"plus": run.edict_set.is_plus(card_id), "pressed": picked, "skin": pixel("card_%d" % grade), "skin_on": pixel("card_%d_on" % grade)})
+		"plus": run.spoils.edict_set.is_plus(card_id), "pressed": picked, "skin": pixel("card_%d" % grade), "skin_on": pixel("card_%d_on" % grade)})
 	if card != null:
 		if tag != "decree":
 			_pic(tile, "tiny_" + tag, Vector2(9, 87))
@@ -278,7 +278,7 @@ static func _info_box(run: RunState, pick: String, from: String, state: Dictiona
 	panel.custom_minimum_size = Vector2(0, INFO_HEIGHT)
 	panel.add_theme_stylebox_override("panel", _box_style(MoonTheme.HEAD if pick != "" else DARK, 6.0))
 	if pick == "":
-		var empty: bool = run.edicts.is_empty() and run.edict_set.drawer.is_empty()
+		var empty: bool = run.spoils.edicts.is_empty() and run.spoils.edict_set.drawer.is_empty()
 		var hint: Label = _label(panel, "아직 칙령이 없어요. 밤 사냥에서 돌아오면 전리품으로 고를 수 있어요." if empty else "카드를 누르면 효과가 여기에 보여요.", BODY, Color(1, 1, 1, 0.7))
 		hint.autowrap_mode = TextServer.AUTOWRAP_OFF  # 처음 열 때 폭 0으로 재어져 창이 커지지 않게
 		hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -308,14 +308,14 @@ static func _info_box(run: RunState, pick: String, from: String, state: Dictiona
 		_label(words, String(decree.get("text", "")), BODY, Color.WHITE).custom_minimum_size.x = 620
 		var use: Button = _act_button("DecreeUse", "포고 쓰기")
 		use.pressed.connect(func() -> void:
-			var said: String = run.use_decree(decree_id)
+			var said: String = run.spoils.use_decree(decree_id)
 			if said != "" and run.territory != null:
 				run.territory.castle.lines.append(said)
 			state.clear()
 			refresh.call())
 		act.add_child(use)
 		return panel
-	var card: CardData = RunState.load_edict(pick)
+	var card: CardData = Spoils.load_edict(pick)
 	if card != null:
 		var grade: int = clampi(int(card.grade), 0, 4)
 		_name(head, edict_name(run, pick))
@@ -326,7 +326,7 @@ static func _info_box(run: RunState, pick: String, from: String, state: Dictiona
 		for mark: String in SIDE_MARKS[card.side]:
 			head.add_child(_mark(mark))
 		_plain(head, CardData.SIDE_NAMES[card.side], TAG, MoonTheme.INK)
-		var worn: CardData.Slot = run.edict_set.side_of(pick)
+		var worn: CardData.Slot = run.spoils.edict_set.side_of(pick)
 		var lines: PackedStringArray = card.effect_text.split(". ") if card.side == CardData.Slot.EITHER else PackedStringArray([card.effect_text])
 		if lines.size() > 1:
 			words.add_theme_constant_override("separation", 1)
@@ -339,10 +339,10 @@ static func _info_box(run: RunState, pick: String, from: String, state: Dictiona
 		_aside(act, SIDE_HINTS[card.side] if card != null else "")
 	else:
 		var off: Button = _act_button("EdictUnequip", "장착 해제")
-		off.disabled = run.edict_set.drawer.size() >= run.drawer_slots()
+		off.disabled = run.spoils.edict_set.drawer.size() >= run.spoils.drawer_slots()
 		off.tooltip_text = "서랍이 가득 찼어요" if off.disabled else "서랍으로"
 		off.pressed.connect(func() -> void:
-			run.unequip_edict(pick)
+			run.spoils.unequip_edict(pick)
 			state.clear()
 			refresh.call())
 		act.add_child(off)
@@ -440,8 +440,8 @@ static func _act_button(node_name: String, text: String) -> Button:
 
 
 static func edict_name(run: RunState, card_id: String) -> String:
-	var card: CardData = RunState.load_edict(card_id)
-	return (card.display_name if card != null else card_id) + (" +" if run.edict_set.is_plus(card_id) else "")
+	var card: CardData = Spoils.load_edict(card_id)
+	return (card.display_name if card != null else card_id) + (" +" if run.spoils.edict_set.is_plus(card_id) else "")
 
 
 static func _label(box: Container, text: String, font_size: int, color: Color) -> Label:

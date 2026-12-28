@@ -210,7 +210,7 @@ func _label(parent: Node, text: String, font: int, color: Color = CozyTheme.INK,
 ## 보이는 탭 (전용 아이템이 하나도 없으면 「동료 전용」은 없음)
 func tabs_shown() -> Array[String]:
 	var list: Array[String] = ["gear"]
-	if not _run.exclusive_list().is_empty():
+	if not _run.gear_rack.exclusive_list().is_empty():
 		list.append("exclusive")
 	list.append("enhance")
 	return list
@@ -225,12 +225,12 @@ func entries() -> Array[Dictionary]:
 				list.append({"id": data.id, "name": data.display_name, "sub": "공격 +%d" % data.attack, "reason": _t.craft_block_reason(data), "gear": data, "locked": _t.craft_lock_reason(data) != ""})
 			list.append({"id": "tool", "name": "도구", "sub": "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), "reason": _t.tool_block_reason()})
 		"exclusive":
-			for data: ExclusiveData in _run.exclusive_list():
-				list.append({"id": data.id, "name": data.display_name, "sub": data.owner_name, "reason": _run.exclusive_block_reason(data), "ex": data})
+			for data: ExclusiveData in _run.gear_rack.exclusive_list():
+				list.append({"id": data.id, "name": data.display_name, "sub": data.owner_name, "reason": _run.gear_rack.exclusive_block_reason(data), "ex": data})
 		"enhance":
-			for g: Dictionary in _run.gear:
-				if RunState.gear_data(g).slot != EquipmentData.Slot.ACCESSORY:
-					list.append({"id": str(int(g.uid)), "name": _run.gear_name(g), "sub": _stat(g, int(g.plus)), "reason": _run.enhance_block_reason(g), "g": g})
+			for g: Dictionary in _run.gear_rack.gear:
+				if GearRack.gear_data(g).slot != EquipmentData.Slot.ACCESSORY:
+					list.append({"id": str(int(g.uid)), "name": _run.gear_rack.gear_name(g), "sub": _stat(g, int(g.plus)), "reason": _run.gear_rack.enhance_block_reason(g), "g": g})
 	return list
 
 
@@ -261,7 +261,7 @@ func step(delta: int) -> void:
 
 
 func _stat(g: Dictionary, plus: int) -> String:
-	var data: EquipmentData = RunState.gear_data(g)
+	var data: EquipmentData = GearRack.gear_data(g)
 	if data.slot == EquipmentData.Slot.WEAPON:
 		return "공격 +%d" % (data.attack + plus)
 	return "HP +%d · 방어 +%d" % [data.hp, data.defense]
@@ -285,12 +285,12 @@ func act() -> void:
 	if e.is_empty() or _day_done or String(e.reason) != "":
 		return
 	if e.has("ex"):
-		if _run.craft_exclusive(e.ex):
+		if _run.gear_rack.craft_exclusive(e.ex):
 			made_exclusive.emit(e.ex)
 			_start_forge(e.ex)
 		return
 	if e.has("g"):
-		_result = _run.enhance(int(e.g.uid))
+		_result = _run.gear_rack.enhance(int(e.g.uid))
 	elif e.has("gear"):
 		_t.order_craft(e.gear)
 	else:
@@ -422,9 +422,9 @@ func _draw_forge(origin: Vector2, dot: float) -> void:
 
 func add_element(element: String) -> void:
 	var e: Dictionary = current()
-	if _day_done or not e.has("g") or not _run.add_element(int(e.g.uid), element):
+	if _day_done or not e.has("g") or not _run.gear_rack.add_element(int(e.g.uid), element):
 		return
-	_result = "%s에 %s 속성" % [RunState.gear_data(e.g).display_name, _element_name(element)]
+	_result = "%s에 %s 속성" % [GearRack.gear_data(e.g).display_name, _element_name(element)]
 	changed.emit()
 	refresh()
 
@@ -511,7 +511,7 @@ func _add_row(e: Dictionary, at: int) -> void:
 ## 줄 오른쪽 한마디와 색
 func _row_state(e: Dictionary) -> Array:
 	if e.has("ex"):
-		if _run.exclusive_made((e.ex as ExclusiveData).owner):
+		if _run.gear_rack.exclusive_made((e.ex as ExclusiveData).owner):
 			return ["끼고 있음", CozyTheme.LEAF]
 		if String(e.reason) == "":
 			return ["만들 수 있음", CozyTheme.LEAF]
@@ -592,7 +592,7 @@ func _fill_info(e: Dictionary) -> void:
 			_info_enhance(e.g)
 		else:
 			_info_craft(e)
-		if _warn.text == "" and not (e.has("ex") and _run.exclusive_made((e.ex as ExclusiveData).owner)):  # 이미 만든 것은 정보 칸에 「끼고 있음」
+		if _warn.text == "" and not (e.has("ex") and _run.gear_rack.exclusive_made((e.ex as ExclusiveData).owner)):  # 이미 만든 것은 정보 칸에 「끼고 있음」
 			_warn.text = String(e.reason)
 		_action.disabled = _day_done or String(e.reason) != ""
 	_warn.visible = _warn.text != ""
@@ -622,7 +622,7 @@ func _info_craft(e: Dictionary) -> void:
 func _info_exclusive(data: ExclusiveData) -> void:
 	_title(data.display_name, "%s 전용" % data.owner_name)
 	_label(_info, data.effect, 14)
-	if _run.exclusive_made(data.owner):
+	if _run.gear_rack.exclusive_made(data.owner):
 		_ready_line("%s 끼고 있음" % BattleTypes.josa(data.owner_name, "이", "가"))
 		return
 	_cost_box(data.cost, data)
@@ -630,19 +630,19 @@ func _info_exclusive(data: ExclusiveData) -> void:
 
 
 func _info_enhance(g: Dictionary) -> void:
-	_title(_run.gear_name(g), GRADES[clampi(int(g.grade), 0, 4)])
+	_title(_run.gear_rack.gear_name(g), GRADES[clampi(int(g.grade), 0, 4)])
 	var top: bool = int(g.plus) >= _t.rules.enhance_max
-	var weapon: bool = RunState.gear_data(g).slot == EquipmentData.Slot.WEAPON
+	var weapon: bool = GearRack.gear_data(g).slot == EquipmentData.Slot.WEAPON
 	if top or not weapon:
 		_label(_info, _stat(g, int(g.plus)), 14)
 	else:
 		var line := HBoxContainer.new()
 		_info.add_child(line)
 		_label(line, "%s →" % _stat(g, int(g.plus)), 14, CozyTheme.INK, false)
-		_label(line, "+%d" % (RunState.gear_data(g).attack + int(g.plus) + 1), 14, CozyTheme.LEAF, false)
+		_label(line, "+%d" % (GearRack.gear_data(g).attack + int(g.plus) + 1), 14, CozyTheme.LEAF, false)
 	if not top:
 		_action.text = "+%d로 강화 (Enter)" % (int(g.plus) + 1)
-		_cost_box({"temper_stone": 1, "gold": _run.enhance_gold(g)})
+		_cost_box({"temper_stone": 1, "gold": _run.gear_rack.enhance_gold(g)})
 		_ready_line("바로")
 	if not weapon:
 		return
@@ -655,7 +655,7 @@ func _info_enhance(g: Dictionary) -> void:
 	_info.add_child(row)
 	for element: String in _t.rules.element_costs:
 		var cost: String = _t.rules.element_costs[element]
-		var why: String = _run.element_block_reason(g, element)
+		var why: String = _run.gear_rack.element_block_reason(g, element)
 		var b := _button("Element_" + element, "%s\n%s %s" % [_element_name(element), TerritoryLogic.resource_name(cost.get_slice(":", 0)), cost.get_slice(":", 1)], func() -> void: add_element(element))
 		b.add_theme_font_size_override("font_size", 13)
 		b.custom_minimum_size = Vector2(0, 46)
@@ -688,7 +688,7 @@ func _cost_box(cost: Dictionary, ex: ExclusiveData = null) -> void:
 	_info.add_child(HSeparator.new())
 	_label(_info, "드는 것", 13, CozyTheme.INK2)
 	if ex != null:
-		_cost_line(ex.core_icon(), ex.core, 1, 1 if _run.exclusives.has(ex.owner) else 0)
+		_cost_line(ex.core_icon(), ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0)
 	for key: String in cost:
 		if int(cost[key]) > 0:
 			_cost_line(BuildingPanel.res_icon(key), TerritoryLogic.resource_name(key), int(cost[key]), _t.available(key))
@@ -783,7 +783,7 @@ func _draw_stage() -> void:
 
 ## 이름 있는 관리인은 이름 (볼크), 없으면 영지에서 부르는 이름
 func _overseer_name(id: String) -> String:
-	var data: RescueData = RunState.rescue_data(id)
+	var data: RescueData = RescueLog.rescue_data(id)
 	return data.display_name if data != null else _t.companion_name(id)
 
 

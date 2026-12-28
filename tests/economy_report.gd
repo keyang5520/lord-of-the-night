@@ -228,7 +228,6 @@ func _night_income(t: TerritoryLogic, d: int) -> void:
 # ── 설계 규칙 ──────────────────────────────────────────
 
 func _design(t: TerritoryLogic) -> void:
-	var book: ResidentBook = t.book
 	if t.directive == "" and t.day >= 4:
 		t.set_directive("strict")
 	# 돌 · 나무가 모자라면 나무 · 돌 칸 철거 클릭 (C-059 3장: 바로 나무 4 · 돌 4, 무료, 하나 = 2×2칸 C-234). 하루 CLICKS_PER_DAY개까지

@@ -76,3 +76,25 @@ static func head_label(text: String, size: int = 12) -> Label:
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", INK2)
 	return l
+
+
+static var _theme: Theme = null
+
+
+## 어두운 창 하나에 통째로 거는 기본 모양 (CozyTheme.theme()의 밤 짝): 글 · 버튼 · 툴팁
+static func theme() -> Theme:
+	if _theme != null:
+		return _theme
+	var t := Theme.new()
+	t.set_color("font_color", "Label", INK)
+	t.set_stylebox("normal", "Button", box(BUTTON, BUTTON_EDGE, 2, 7.0))
+	t.set_stylebox("hover", "Button", box(BUTTON.lightened(0.08), Color(SILVER, 0.7), 2, 7.0))
+	t.set_stylebox("pressed", "Button", box(BUTTON_ON, SILVER, 2, 7.0))
+	t.set_stylebox("disabled", "Button", box(Color(BUTTON, 0.6), Color(BUTTON_EDGE, 0.6), 2, 7.0))
+	t.set_stylebox("focus", "Button", box(Color(BUTTON_ON, 0.0), SILVER, 2, 7.0))
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", SILVER_HI)
+	t.set_color("font_focus_color", "Button", SILVER_HI)
+	t.set_color("font_disabled_color", "Button", Color(INK3, 0.8))
+	_theme = t
+	return t

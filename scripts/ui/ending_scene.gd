@@ -51,7 +51,7 @@ func _ready() -> void:
 ## 넘겨 볼 글. 남작 처리를 이미 골랐으면 (보다가 끈 저장) 다시 묻지 않음
 func _read_lines() -> void:
 	var run: RunState = GameState.run
-	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0, run != null and run.oath_story)
+	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0, run)
 	var chosen: String = _baron_choice()
 	var at: int = _lines.find(EndingText.CHOICE)
 	if at >= 0 and chosen != "":
@@ -75,7 +75,7 @@ func _show_done() -> void:
 	_hung = true
 	_people = ["sebas/smile", "mirabel/smug"]
 	_text.text = EndingText.done_text(run.territory.audit.place_name() if run.territory != null else "", run.current_day(),
-		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice())
+		int(run.levels.get("lord", 1)), run.territory.residents if run.territory != null else 0, _baron_choice(), run)
 	_again.visible = true
 	_choices.visible = false
 	_next.visible = true
@@ -103,8 +103,6 @@ func _build_ui(over: String) -> void:
 	_title.add_theme_color_override("font_color", GameTheme.GOLD if _won else MoonTheme.BLOOD_HI)
 	_title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.06, 0.9))
 	_title.add_theme_constant_override("outline_size", 8)
-	_title.position = Vector2(32, 24)
-	add_child(_title)
 	_panel = PanelContainer.new()  # 아래 글 상자: 글 장면 (StoryScene)과 같은 자리 · 같은 모양
 	var look: StyleBoxFlat = MoonTheme.box(Color(MoonTheme.PARCH, 0.94), MoonTheme.SILVER, 0, 18.0)
 	look.border_width_top = 2
@@ -113,8 +111,10 @@ func _build_ui(over: String) -> void:
 	_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 12)
+	box.add_theme_constant_override("separation", 8)
 	_panel.add_child(box)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER  # 글 상자 안 맨 위: 그림 (들보 · 깃발)을 안 가림
+	box.add_child(_title)
 	_text = Label.new()
 	_text.name = "EndingText"
 	_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -122,7 +122,7 @@ func _build_ui(over: String) -> void:
 	_text.custom_minimum_size = Vector2(960, 62)
 	_text.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_text.add_theme_font_size_override("font_size", 18)
+	_text.add_theme_font_size_override("font_size", GameTheme.read_size(18))
 	box.add_child(_text)
 	_next = Button.new()
 	_next.name = "EndingNext"
@@ -227,7 +227,7 @@ func _process(delta: float) -> void:
 
 
 func _draw_art() -> void:
-	var lit: int = GameState.run.oath_done.size() if GameState.run != null else 0
+	var lit: int = GameState.run.rescue_log.oath_done.size() if GameState.run != null else 0
 	StoryArt.draw(_art, _art.size, _place, _clock, {"shadow": 0.9, "lit": lit, "hung": _hung and _lamp == null})
 	for i in _people.size():
 		if String(_people[i]) != "":

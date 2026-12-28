@@ -8,7 +8,6 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run.call_deferred()
 
 
@@ -320,18 +319,18 @@ func _run() -> void:
 		spoil = b
 		break
 	if spoil != null:
-		var picks: int = gs.run.picks_left
+		var picks: int = gs.run.spoils.picks_left
 		spoil.pressed.emit()
 		await _frames(2)
-		_check(ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("가져가시겠습니까") and gs.run.picks_left == picks, "전리품 카드 → 확인 창 「~를 가져가시겠습니까?」")
+		_check(ConfirmBox.is_open() and (ConfirmBox.current.find_child("ConfirmQuestion", true, false) as Label).text.contains("가져가시겠습니까") and gs.run.spoils.picks_left == picks, "전리품 카드 → 확인 창 「~를 가져가시겠습니까?」")
 		(ConfirmBox.current.find_child("ConfirmNo", true, false) as Button).pressed.emit()
 		await _frames(2)
-		_check(not ConfirmBox.is_open() and gs.run.picks_left == picks and is_instance_valid(spoil), "아니오 → 다시 고름 (그대로)")
+		_check(not ConfirmBox.is_open() and gs.run.spoils.picks_left == picks and is_instance_valid(spoil), "아니오 → 다시 고름 (그대로)")
 		spoil.pressed.emit()
 		await _frames(2)
 		(ConfirmBox.current.find_child("ConfirmYes", true, false) as Button).pressed.emit()
 		await _frames(2)
-		_check(gs.run.picks_left < picks or current_scene.scene_file_path != "res://scenes/ui/reward.tscn", "예 → 가져감 (남은 고르기 %d → %d)" % [picks, gs.run.picks_left])
+		_check(gs.run.spoils.picks_left < picks or current_scene.scene_file_path != "res://scenes/ui/reward.tscn", "예 → 가져감 (남은 고르기 %d → %d)" % [picks, gs.run.spoils.picks_left])
 	else:
 		_check(false, "보상 화면에 전리품 카드")
 

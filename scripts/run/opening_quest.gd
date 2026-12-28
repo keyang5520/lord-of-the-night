@@ -1,11 +1,10 @@
 class_name OpeningQuest
 extends RefCounted
 ## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 길드까지 22단계 한 줄 (C-150).
-## 단계 글 · 보상은 data/story/prologue.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
+## 단계 글 · 보상은 data/story/prologue_oath.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
 ## 브람 (C-143 · C-204): 서 4칸에서 구하면 바로 정식 동료 · 서장 동안 늘 동행. 잠은 다른 모험가처럼 빈 집에서
 
-const TABLE_PATH: String = "res://data/story/prologue.tres"
 ## 브람 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
 const BRAM: String = "h_bram"
 const BRAM_NAME: String = "브람"
@@ -61,10 +60,8 @@ const SMITHY_STOCK_NOTE: String = "smithy_stock"
 const SMITHY_STOCK_LINE: String = "세바스: 「대장간 자재는 따로 챙겨 두었습니다.」"
 
 ## 새 이야기 (C-228)의 27단계 표를 쓰나: RunState.oath_story가 맞춤
-const OATH_TABLE_PATH: String = "res://data/story/prologue_oath.tres"
-static var oath: bool = false
+const TABLE_PATH: String = "res://data/story/prologue_oath.tres"
 static var _table: OpeningTable = null
-static var _oath_table: OpeningTable = null
 
 ## 끝낸 단계 id
 var done: Array[String] = []
@@ -95,10 +92,6 @@ func _r() -> RunState:
 
 
 static func table() -> OpeningTable:
-	if oath:
-		if _oath_table == null:
-			_oath_table = load(OATH_TABLE_PATH)
-		return _oath_table
 	if _table == null:
 		_table = load(TABLE_PATH)
 	return _table
@@ -153,7 +146,7 @@ func current(night: bool) -> Dictionary:
 			continue
 		if _too_early(s):  # 며칠부터인 단계 (농장 · 길드는 4일): 그날까지 줄이 비고, 할 일 상자는 메인을 보임
 			continue
-		if night and oath and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
+		if night and int(s.chapter) == 4 and not done.has("p_storage") and (NEED_READY.has(String(s.id)) or not _pack_open()):  # 숲의 주인 (C-228): 송곳니는 2일 낮 준비 (식당 · 창고) 뒤의 밤에만. 출발 · 브람 구출은 준비 없이도, 다만 1일 밤 귀환 뒤에 나선 밤부터 (그 귀환이 다음 밤 단계 · 장 제목까지 끝내지 않게)
 			return {}
 		if _first_night_left(s, night) or _beds_left(s, night):
 			if held.is_empty():
@@ -168,12 +161,12 @@ func current(night: bool) -> Dictionary:
 ## 아직 그 단계의 날 (표의 from)이 안 됐나
 func _too_early(s: Dictionary) -> bool:
 	var run: RunState = _r()
-	return run != null and run.territory != null and run.territory.day < int(s.get("from", 0))
+	return run != null and run.territory != null and run.territory.day < run.rescue_log.story_date(int(s.get("from", 0)))
 
 
 ## 송곳니를 잡고 오늘 몫을 다 해, 남은 단계가 다른 날 것뿐인가 (3일 오후 ~ 4일 아침): 그동안은 1장 (구출)이 메인
 func resting() -> bool:
-	return oath and active() and not west_phase() and current(false).is_empty()
+	return active() and not west_phase() and current(false).is_empty()
 
 
 ## 1일 밤 귀환 뒤에 나선 밤이 있었나 (RunState가 밤을 만들 때 깃발을 남김)
@@ -184,7 +177,7 @@ func _pack_open() -> bool:
 
 ## 새 이야기의 2일 낮부터, 못 끝낸 1일 밤 (2장) 단계인가: 낮 단계를 막지 않게 뒤로 미룸
 func _first_night_left(s: Dictionary, night: bool) -> bool:
-	if night or not oath or not bool(s.night) or int(s.chapter) != FIRST_NIGHT_CHAPTER:
+	if night or not bool(s.night) or int(s.chapter) != FIRST_NIGHT_CHAPTER:
 		return false
 	var run: RunState = _r()
 	return run != null and run.territory != null and run.territory.day > 1
@@ -193,7 +186,7 @@ func _first_night_left(s: Dictionary, night: bool) -> bool:
 ## 새 이야기에서 송곳니를 잡고도 못 끝낸 「누울 자리」인가: 첫 전리품 ~ 길드 (5장 낮 단계)를 막지 않게 뒤로 미룸.
 ## 구할 때마다 필요한 침대가 늘어, 집을 안 늘리면 5장이 며칠씩 밀렸음. 미룬 동안에도 침대를 채우면 바로 끝남 (tick)
 func _beds_left(s: Dictionary, night: bool) -> bool:
-	if night or not oath or String(s.id) != BEDS_STEP:
+	if night or String(s.id) != BEDS_STEP:
 		return false
 	var run: RunState = _r()
 	return done.has("p_fang") or (run != null and run.field_flags.has("slain:" + FANG_SITE))
@@ -207,7 +200,7 @@ func passed(id: String) -> bool:
 
 ## 밤인데 낮 준비 (식당 · 창고)가 안 끝나 송곳니 쪽 단계가 막혀 있나: 이 밤은 돌아가는 것뿐
 func not_ready() -> bool:
-	if not oath or not active() or done.has("p_storage"):
+	if not active() or done.has("p_storage"):
 		return false
 	for s: Dictionary in steps():
 		if bool(s.night) and not done.has(String(s.id)):
@@ -273,7 +266,7 @@ func line(night: bool) -> String:
 		return _not_ready_line() if night and not_ready() else ""
 	var goal: String = String(s.goal)
 	if bool(s.night) and not night:
-		goal = WAIT_DUSK_OATH if oath else WAIT_DUSK
+		goal = WAIT_DUSK_OATH
 	elif String(s.id) == COOK_STEP and _cook_missing():
 		goal = COOK_GOAL
 	elif String(s.id) == BEDS_STEP and _r() != null and _r().territory != null:
@@ -319,7 +312,7 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 ## 낮에 「이빨을 벼릴 곳」이 차례가 됐고 대장간을 아직 안 놓았으면, 모자란 판자 · 벽돌을 대장간 값까지 한 번만 채움 (상한까지만)
 func _stock_smithy() -> void:
 	var run: RunState = _r()
-	if not oath or notes.has(SMITHY_STOCK_NOTE) or run == null or run.territory == null:
+	if notes.has(SMITHY_STOCK_NOTE) or run == null or run.territory == null:
 		return
 	if String(current(false).get("id", "")) != SMITHY_STEP or _placed(SMITHY_BUILDING):
 		return
@@ -426,7 +419,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_depart":
 			return night != null or bool(ctx.get("returned", false))
 		"p_depart2":  # 새 이야기: 1일 밤 귀환 뒤에 나선 밤에만 (그 귀환을 끝낸 밤에 같이 끝나지 않게)
-			return (night != null or bool(ctx.get("returned", false))) and (not oath or _has_flag(NightMapLogic.PACK_OPEN_FLAG, ctx))
+			return (night != null or bool(ctx.get("returned", false))) and (_has_flag(NightMapLogic.PACK_OPEN_FLAG, ctx))
 		"p_wolves":
 			return _has_flag("opening:p_wolves", ctx) or _has_flag("clue:west_tutorial:1", ctx)  # 늑대 둘을 돌아가 우두머리부터 잡아도 넘어감
 		"p_alpha":
@@ -451,10 +444,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 			return run.guild_level() > 0
 
 		"p_farm":
-			if oath:  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)
-				return t.research.current == "farming" or t.research.done.has("farming")
-			var farm: Dictionary = _built("farm")
-			return not farm.is_empty() and (not t.book.sent_to(int(farm.uid)).is_empty() or t.has_owner(farm))
+			return t.research.current == "farming" or t.research.done.has("farming")  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)
 		"p_field":  # 3일 낮 (C-285): 농장을 놓고 한 명 (공사 중에 미리 앉혀도)
 			return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "farm" and not t.book.sent_to(int(b.uid)).is_empty())
 		"p_fang":
@@ -462,17 +452,17 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_spoils":
 			return notes.has("spoils")
 		"p_equip":
-			for unit_id: String in run.equipped:
-				var g: Dictionary = run.gear_by_uid(int(run.equipped[unit_id].get("accessory", 0)))
+			for unit_id: String in run.gear_rack.equipped:
+				var g: Dictionary = run.gear_rack.gear_by_uid(int(run.gear_rack.equipped[unit_id].get("accessory", 0)))
 				if String(g.get("id", "")) == FANG_TOOTH:
 					return true
 			return false
 		"p_smithy":  # 대장간을 놓으면 (C-264, 공사는 안 기다림)
 			return not _first_building("smithy").is_empty()
 		"p_necklace":
-			return run.exclusive_made(BRAM)
+			return run.gear_rack.exclusive_made(BRAM)
 		"p_edict":
-			return run.edicts.any(func(e: String) -> bool: return e != "")
+			return run.spoils.edicts.any(func(e: String) -> bool: return e != "")
 	return false
 
 
@@ -491,7 +481,7 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 				n = mini(n, run.territory.logistics.room(key))
 			if n > 0:
 				run.territory.gain(key, n)
-	if oath and JOIN_STEPS.has(id):
+	if JOIN_STEPS.has(id):
 		_mate_joined(String(JOIN_STEPS[id]), ctx.get("night"))
 	elif id == "p_rescue" and bram == "":  # C-143: 바로 동료 · 이 밤부터 동행
 		var hid: String = run.add_hunter(BRAM_STAR, BRAM_JOB, BRAM_NAME, BRAM)
@@ -502,7 +492,7 @@ func _on_done(id: String, ctx: Dictionary = {}) -> void:
 			night.party_ids.append(hid)
 			night.bram_id = hid
 		messages.append("브람이 동행합니다. 서장 동안은 파티 칸과 상관없이 함께 갑니다.")
-	if oath and READY_STEPS.has(id) and READY_STEPS.all(func(need: String) -> bool: return done.has(need)):  # 1일 밤 귀환 + 2일 낮 준비 끝 (C-228): 송곳니 굴이 열림
+	if READY_STEPS.has(id) and READY_STEPS.all(func(need: String) -> bool: return done.has(need)):  # 1일 밤 귀환 + 2일 낮 준비 끝 (C-228): 송곳니 굴이 열림
 		run.field_flags[NightMapLogic.READY_FLAG] = true
 	if id == "p_fang":
 		reveal_pending = true
@@ -544,11 +534,11 @@ func load_dict(d: Dictionary) -> void:
 	for id in d.get("done", []):
 		if not step_of(String(id)).is_empty():  # 없어진 단계 (C-143 p_party · p_ambush)는 버림
 			done.append(String(id))
-	if oath and done.has("p_spoils") and not done.has("p_farm"):  # 「농사」가 2일 낮에 들어오기 전 저장 (C-267): 이미 지나간 날은 끝난 것으로
+	if done.has("p_spoils") and not done.has("p_farm"):  # 「농사」가 2일 낮에 들어오기 전 저장 (C-267): 이미 지나간 날은 끝난 것으로
 		done.append("p_farm")
-	if oath and done.has("p_spoils") and not done.has("p_beds"):  # 「누울 자리」가 2일 낮에 들어오기 전 저장: 이미 지나간 날은 끝난 것으로
+	if done.has("p_spoils") and not done.has("p_beds"):  # 「누울 자리」가 2일 낮에 들어오기 전 저장: 이미 지나간 날은 끝난 것으로
 		done.append("p_beds")
-	if oath and done.has("p_guild") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게). 지금은 농장이 길드 바로 앞 (4일)이라 길드로 봄
+	if done.has("p_guild") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게). 지금은 농장이 길드 바로 앞 (4일)이라 길드로 봄
 		done.append("p_field")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()
 	chapter_shown = int(d.get("chapter_shown", 0))

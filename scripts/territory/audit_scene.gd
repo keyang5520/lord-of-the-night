@@ -141,55 +141,18 @@ func _tour(res: Dictionary) -> Array:
 	return steps
 
 
+## 7일 밤에 고를 것들 (BaronAuditScene이 채움)
 func _night_options() -> Array:
-	var audit: AuditLogic = _t.audit
-	var list: Array = [
-		{"name": "NightDine", "text": "저녁 식사에 모신다 (사냥 안 감)", "on": func() -> Array:
-			audit.choose_night("dine")
-			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"},
-				{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false},
-				{"do": "leave", "id": "otto"}, {"do": "leave", "id": "luka"}, {"do": "leave", "id": "sebas"}, {"do": "leave", "id": "mirabel"}] + _question(0)},
-		{"name": "NightRest", "text": "사냥을 쉰다 (%d점)" % _t.rules.audit_rest_score, "on": func() -> Array:
-			return _night_end([audit.choose_night("rest")])}]
-	if RunState.hunt_on:  # C-037: 사냥을 꺼 두면 몰래 사냥 없음
-		list.append({"name": "NightSneak", "text": "몰래 사냥 나간다 (%d%% 들킴)" % roundi(_t.rules.audit_sneak_caught * 100.0), "on": func() -> Array:
-			return _night_end([audit.choose_night("sneak")])})
-	return list
+	return []
 
 
-## 저녁 식사 질문 i번째 (답을 누르면 다음 질문)
+## 저녁 식사에서 오토가 묻는 것 (답을 누르면 다음 질문. 첫째 · 셋째는 BaronAuditScene)
 func _question(i: int) -> Array:
-	var audit: AuditLogic = _t.audit
-	var list: Array[Dictionary] = audit.questions()
-	if i >= list.size():
-		_log("오토와 저녁을 함께했습니다. (밤 %d점)" % int(audit.result.night_score))
-		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."  # C-136
-		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
-		return [_say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), _say("otto", "잘 먹었소. 결과는 내일 아침에."), {"do": "caption", "text": ""}]
+	var list: Array[Dictionary] = _t.audit.questions()
 	var q: Dictionary = list[i]
-	var steps: Array = []
-	if i == 1:  # 세바스의 말실수 (C-060 2장, 글만 · 점수 변화 없음)
-		steps = [_say("sebas", "아가씨… 아니, 주인님, 와인을 더 드릴까요?"), _say("otto", "…아가씨?"), _say("sebas", "집안 호칭입니다. 오래된 집안이라서요.", "sigh")]
-	var options: Array = [{"name": "Answer", "text": String(q.answer) + ("" if q.ok else "  ✖"), "on": _question.bind(i + 1)}]
-	if i == 2 and q.ok and not audit.result.has("castle_slip"):  # C-136: 붉은달 성 — 나쁜 답을 일부러 (0점 · 의심 +10)
-		options.append({"name": "CastleSlip", "text": "「…그 이야기는 하지 마시죠.」 (일부러 · 의심 +%d)" % _t.rules.audit_castle_suspicion, "on": func() -> Array:
-			var line: String = audit.castle_slip()
-			_log(line)
-			return [_say("mirabel", "…그 이야기는 하지 마시죠.", "angry"), _say("", "오토의 펜이 잠깐 멈춥니다. (의심 +%d)" % _t.rules.audit_castle_suspicion)] + _question(i + 1)})
-	steps.append({"do": "choice", "who": "otto", "text": "(질문 %d/%d) %s" % [i + 1, list.size(), String(q.q)], "options": options})
-	return steps
-
-
-## 밤 고르기 결과 → 오토가 손님방으로 (문 안으로) → 끝
-func _night_end(lines: Array) -> Array:
-	var steps: Array = [{"do": "tone", "color": NIGHT}]
-	for l: String in lines:
-		_log(l)
-		steps.append(_line(l))
-	steps.append_array([_say("otto", "잘 묵겠소. 결과는 내일 아침에."), {"do": "caption", "text": ""},
-		{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false},
-		{"do": "leave", "id": "otto"}, {"do": "leave", "id": "luka"}, {"do": "wait", "sec": 0.4}])
-	return steps
+	return [_say("sebas", "아가씨… 아니, 주인님, 와인을 더 드릴까요?"), _say("otto", "…아가씨?"), _say("sebas", "집안 호칭입니다. 오래된 집안이라서요.", "sigh"),  # 세바스의 말실수 (C-060 2장)
+		{"do": "choice", "who": "otto", "text": "(질문 %d/%d) %s" % [i + 1, list.size(), String(q.q)],
+			"options": [{"name": "Answer", "text": String(q.answer) + ("" if q.ok else "  ✖"), "on": _question.bind(i + 1)}]}]
 
 
 # ── 8일 아침 ──────────────────────────────────────────
@@ -208,8 +171,7 @@ func farewell() -> CutsceneData:
 		steps.append({"do": "panel", "build": _name_panel})
 		return _data(steps)
 	steps.append(_say("", "오토가 장부에 뭔가를 길게 적습니다. 영지 등록은 보류입니다."))
-	if _t.realm_money:
-		steps.append(_say("otto", "이름은 다음에 정하시오. 세금은 이름이 없어도 걷습니다. 내일 새벽부터요."))
+	steps.append(_say("otto", "이름은 다음에 정하시오. 세금은 이름이 없어도 걷습니다. 내일 새벽부터요."))
 	steps.append({"do": "choice", "who": "sebas", "portrait": "stern", "text": "(작게) 감찰관님을 아침 식사에 모실까요?", "options": [
 		{"name": "BreakfastYes", "text": "예 (피 +%d · 의심 +%d · %d일 동안 면접 −%d)" % [_t.rules.dine_blood, _t.rules.dine_suspicion, _t.rules.gate_dine_days, _t.rules.gate_dine_penalty], "on": func() -> Array:
 			var line: String = _t.audit.breakfast(true)
@@ -315,9 +277,8 @@ func _name_panel(box: VBoxContainer, done: Callable) -> void:
 		if is_instance_valid(edit) and edit.is_inside_tree():
 			edit.grab_focus()
 			edit.select_all()).call_deferred()
-	if _t.realm_money:  # 이름을 올리는 값 (C-308)
-		_label(box, "이름을 올리는 값: 금화 %d  (영지민 %d명 × %d, 가진 금화의 절반까지)\n내일 새벽부터 급료와 제국 세금이 영지민 한 명당 하루 금화 %d씩 나갑니다." % [
-			_t.wages.found_fee(), _t.book.population(), _t.rules.found_fee_per_resident, _t.rules.empire_tax_per_resident], 14, CozyTheme.INK2).name = "FoundFee"
+	_label(box, "이름을 올리는 값: 금화 %d  (영지민 %d명 × %d, 가진 금화의 절반까지)\n내일 새벽부터 급료와 제국 세금이 영지민 한 명당 하루 금화 %d씩 나갑니다." % [  # 이름을 올리는 값 (C-308)
+		_t.wages.found_fee(), _t.book.population(), _t.rules.found_fee_per_resident, _t.rules.empire_tax_per_resident], 14, CozyTheme.INK2).name = "FoundFee"
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	box.add_child(row)

@@ -9,6 +9,7 @@ display_name = "케일 성 영주의 방"
 region = "finale"
 site = "finale_story"
 pin_kinds = PackedStringArray()
+backdrop = "hall"
 light_kinds = PackedStringArray()
 light_spots = PackedVector2Array()
 light_radii = PackedFloat32Array()

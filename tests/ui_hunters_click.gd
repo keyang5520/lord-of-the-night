@@ -7,7 +7,6 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run.call_deferred()
 
 
@@ -72,11 +71,11 @@ func _run() -> void:
 		if wave < 2:
 			logic.run_for(5.4)
 			await _frames(3)
-			_check(logic.wave_index == wave + 1 and int(run.hunters.wave) == wave + 1 and not (foes.call() as Array).is_empty(), "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.hunters.wave)])
+			_check(logic.wave_index == wave + 1 and int(run.defense.hunters.wave) == wave + 1 and not (foes.call() as Array).is_empty(), "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.defense.hunters.wave)])
 			if wave == 0:  # 웨이브 저장 뒤 이어 하기: 저장된 런은 2웨이브부터
 				var saved: RunState = RunState.from_dict(run.plan, run.to_dict())
-				var again: DarkBattleLogic = saved.dark_defense(saved.hunters_encounter(), 3)
-				_check(FileAccess.file_exists(gs.save_path) and int(saved.hunters.wave) == 1 and again.later_waves.size() == 1 and again.waves_total() == 3 and saved.hunters_encounter().title.contains("2 / 3"), "웨이브를 넘길 때 저장됨 → 이어 하면 2웨이브부터 (남은 1웨이브 대기) [%s · wave %d · later %d · %s]" % [FileAccess.file_exists(gs.save_path), int(saved.hunters.get("wave", -1)), again.later_waves.size(), saved.hunters_encounter().title])
+				var again: DarkBattleLogic = saved.defense.dark_defense(saved.defense.hunters_encounter(), 3)
+				_check(FileAccess.file_exists(gs.save_path) and int(saved.defense.hunters.wave) == 1 and again.later_waves.size() == 1 and again.waves_total() == 3 and saved.defense.hunters_encounter().title.contains("2 / 3"), "웨이브를 넘길 때 저장됨 → 이어 하면 2웨이브부터 (남은 1웨이브 대기) [%s · wave %d · later %d · %s]" % [FileAccess.file_exists(gs.save_path), int(saved.defense.hunters.get("wave", -1)), again.later_waves.size(), saved.defense.hunters_encounter().title])
 		else:
 			logic.run_for(0.2)
 			await _frames(4)

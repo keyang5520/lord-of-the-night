@@ -65,7 +65,6 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	gs.start_test_run("res://data/run/test_mid_day9.json")
-	gs.trial = true
 	var run: RunState = gs.run
 	print("[9일 아침 · 할 일 상자]")
 	var day: Control = (load("res://scenes/territory/territory.tscn") as PackedScene).instantiate()
@@ -89,7 +88,7 @@ func _run() -> void:
 	day._journal = null
 	print("[못 구한 사람 · 장 제목]")
 	for named: String in ["h_brann", "h_kas", "h_sera"]:
-		run.oath_done.erase(named)
+		run.rescue_log.oath_done.erase(named)
 		run.hunter_list = run.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) != named)
 	run.sync_companions_to_territory()
 	run.quests.main_done.erase("title:3")

@@ -123,9 +123,8 @@ func _party_run(seed_value: int, level: int, count: int, mate_level: int = 0) ->
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	run.levels["lord"] = level
 	for named in COMPANIONS.slice(0, count):
-		var data: RescueData = RunState.rescue_data(named)
+		var data: RescueData = RescueLog.rescue_data(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = mate_level if mate_level > 0 else level
-	run.oath_story = _args.oath > 0.0
 	run.carried_blood = 5
 	run.carried_tonight = true
 	return run

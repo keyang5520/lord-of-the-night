@@ -76,7 +76,6 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var run: RunState = gs.run
-	run.oath_story = true
 	run.night_index += 1
 	if branch != "rest" and not run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_kas"):
 		run.add_hunter(2, "assassin", "카스", "h_kas")

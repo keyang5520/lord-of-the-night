@@ -444,7 +444,7 @@ func show_refugees() -> void:
 	var r: TerritoryRules = _t.rules
 	_label(box, "중대 사건 · 피난민 행렬", 20, PURPLE)
 	_label(box, "갈림길에 진흙투성이 사람 넷이 섰습니다. 정화령에 쫓겨 온 사람들 — 수인 가족 둘, 이단 사제 하나, 도망 농노 하나.\n사제: 「우리를 받으면 감찰관 명단과 겹칠 겁니다. 그래도…」", 14)
-	_label(box, scene._run.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
+	_label(box, scene._run.rescue_log.story_text("세바스 (작게): 「받으시면 7일에 감찰관 눈에서 숨겨야 합니다, 아가씨.」"), 13, SEBAS)
 	var choices: Array = [["all", "모두 받는다 (영지민 +4 · 의심 +%d · 마을 기분 +%d)" % [r.refugee_suspicion_all, r.refugee_mood]],
 		["no_priest", "사제만 빼고 받는다 (영지민 +3 · 의심 +%d)" % r.refugee_suspicion_some],
 		["away", "돌려보낸다 (마을 기분 −%d)" % r.refugee_mood]]
@@ -459,22 +459,17 @@ func show_refugees() -> void:
 
 # ── ⑳ 제국 감찰 (day-play.md 12장, C-209): 지도 위 연출로 시작해 연출로 끝남 ──
 
-## 새 이야기에서는 남작이 함께 옴 (C-260)
-func _new_audit() -> AuditScene:
-	return BaronAuditScene.new(scene, _t) if GameState.run != null and GameState.run.oath_story else AuditScene.new(scene, _t)
-
-
 ## 7일 18:00: 오토 도착 → 신분 확인 → 장부 · 마을 → 밤 고르기 → (저녁 식사)
 func show_audit(then: Callable) -> void:
 	scene._report_box.visible = false
-	_audit_scene = _new_audit()
+	_audit_scene = BaronAuditScene.new(scene, _t)
 	scene.play_map_scene(_audit_scene.arrive(), then)
 
 
 ## 8일 아침: 등급 → 이름 짓기 / 아침 식사 → 오토가 떠남
 func show_grade() -> void:
 	scene._report_box.visible = false
-	_audit_scene = _new_audit()
+	_audit_scene = BaronAuditScene.new(scene, _t)
 	scene.play_map_scene(_audit_scene.farewell(), func() -> void: pass)
 
 

@@ -12,7 +12,6 @@ const BATTLES: Array = [["w_t1", "1 굶주린 늑대 2", "낚아채기 · 재사
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("runs="):
 			RUNS = int(arg.get_slice("=", 1))
@@ -23,8 +22,7 @@ func _init() -> void:
 	for id: String in ["tutorial_1", "tutorial_2", "tutorial_3", "tutorial_4"]:
 		_check(String(rules.prologue_lines.get(id, "")) != "", "안내 문장 %s" % id)
 	print("[안내 없이 보이는 스킬이 없음 (C-263)]")
-	var skill_run: RunState = _prologue_run()
-	_check(skill_run.grant_first_card() and skill_run.lord_equipped() == (["dh_veil", "dh_whisper", "dh_bless"] as Array[String]), "속삭임은 2번 칸 (%s)" % str(skill_run.lord_equipped()))
+	var _skill_run: RunState = _prologue_run()
 	for id: String in rules.prologue_skills_shown[3]:
 		_check(String(rules.prologue_lines["tutorial_3"]).contains("{%s}" % id), "전투 3에 보이는 %s = 안내 문장에 있음" % id)
 	_check(String(rules.prologue_lines["tutorial_4"]).contains("{dh_bless}"), "피의 가호는 전투 4 안내에서 소개")
@@ -174,6 +172,5 @@ func _encounter(run: RunState, i: int) -> EncounterData:
 	request.merge(extra)
 	var enc: EncounterData = run.night_encounter(request)
 	if site == "w_t4" or site == "w_t5":  # 전투 2를 이긴 뒤: 속삭임을 가짐
-		run.grant_first_card()
 		enc = run.night_encounter(request)
 	return enc

@@ -9,6 +9,7 @@ display_name = "영지 마당 (낮 사건)"
 region = "day"
 site = "yard"
 pin_kinds = PackedStringArray()
+backdrop = "village"
 light_kinds = PackedStringArray()
 light_spots = PackedVector2Array()
 light_radii = PackedFloat32Array()

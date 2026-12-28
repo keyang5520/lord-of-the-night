@@ -12,7 +12,7 @@ func _run() -> void:
 			_shot = arg.trim_prefix("shot=")
 	var gs: Node = root.get_node("GameState")
 	OpeningCutscene.skip_next = true
-	gs.start_new_run(gs.FIELD_PLAN, true)
+	gs.start_new_run()
 	for s: Dictionary in OpeningQuest.steps():
 		if String(s.id) == "p_necklace":
 			break
@@ -39,8 +39,8 @@ func _run() -> void:
 	await _frames_n(5)
 	var t: TerritoryLogic = scene._t
 	print("[3일 낮: 송곳니 목걸이]")
-	var bram: String = gs.run.add_hunter(RunState.rescue_data("h_bram").join_star, RunState.rescue_data("h_bram").job, "브람", "h_bram")
-	gs.run.exclusives["h_bram"] = "core"
+	var bram: String = gs.run.add_hunter(RescueLog.rescue_data("h_bram").join_star, RescueLog.rescue_data("h_bram").job, "브람", "h_bram")
+	gs.run.gear_rack.exclusives["h_bram"] = "core"
 	scene._opening_said = "p_necklace"
 	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 1, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
 	t.gain("wood", 20)
@@ -97,7 +97,7 @@ func _run() -> void:
 	await _snap("3_necklace")
 	var status: StatusScreen = scene._lord_menu.status
 	var own: Button = status.slot_buttons["armor"]
-	_check(gs.run.exclusive_of(bram) != null and status.is_visible_in_tree() and status.unit_id == bram and own.text == "송곳니 목걸이" and own.icon != null, "만들면 브람의 상태창이 열리고 「전용」 칸에 목걸이 (%s)" % own.text)
+	_check(gs.run.gear_rack.exclusive_of(bram) != null and status.is_visible_in_tree() and status.unit_id == bram and own.text == "송곳니 목걸이" and own.icon != null, "만들면 브람의 상태창이 열리고 「전용」 칸에 목걸이 (%s)" % own.text)
 	await create_timer(2.0).timeout
 	_check(status.is_visible_in_tree() and not gs.guide_busy() and not gs.run.opening.is_done("p_necklace"), "보는 동안엔 다음 안내가 안 끼어듦")
 	scene._lord_menu.close()

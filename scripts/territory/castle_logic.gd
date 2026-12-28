@@ -221,7 +221,7 @@ func prisoner_action(id: int, action: String) -> String:
 			text = "%s 몸값 금화 %d에 돌려보냈습니다." % [BattleTypes.josa(String(p.name), "을", "를"), gold]
 			if String(p.enemy).begins_with("dwarf"):
 				dwarf_returned += 1
-				text += " 드워프들이 조금 누그러졌습니다. (북 영지 분노 −20)"
+				text += " 드워프들이 조금 누그러졌습니다. (드워프 호감 +)"
 		"persuade":
 			var chance: float = persuade_chance(p)
 			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★5 (C-258)
@@ -239,15 +239,8 @@ func prisoner_action(id: int, action: String) -> String:
 				var person: Dictionary = _book().add(_book().make("prisoner"))
 				person.name = p.name.get_slice(" ", 1)
 				text = "%s 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "이", "가"), person.name, roundi(chance * 100)]
-				var roll: float = t.rng.randf()  # 설득한 포로 중 감독 ★1 · 모험가 ★2감 (C-099 3장): 다음 아침 성에
-				if t.realm_money:  # 새 이야기 (C-308): 관리인은 정해진 사람만
-					pass
-				elif roll < r.persuade_sup_chance:
-					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})
-					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
-				elif roll < r.persuade_sup_chance + r.persuade_hunter_chance:
-					t.arrivals.append({"type": "sup", "star": 1, "why": "설득한 포로"})  # 밤 동료는 이름 있는 다섯뿐 (C-203 4-6): 동료 몫은 관리인으로
-					text += " 쓸 만한 눈썰미가 있어 감독으로 쓸 수 있겠습니다 (내일 아침)."
+				t.rng.randf()  # 동료 · 관리인을 가르던 주사위: 뒤의 굴림 순서가 안 바뀌게
+				pass  # 새 이야기 (C-308): 관리인은 정해진 사람만
 			else:
 				p.escape_mult = 2.0
 				text = "%s 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "은", "는"), roundi(chance * 100)]
@@ -569,19 +562,6 @@ func part_block_reason(id: String) -> String:
 	if not t.can_pay(data.cost()):
 		return "비용 부족 (%s)" % TerritoryLogic.cost_text(data.cost())
 	return ""
-
-
-## 성 안 시설 짓기: 비용은 바로 (성 지하 창고에서 꺼냄), 다음 날 아침부터
-func build_part(id: String) -> String:
-	var reason: String = part_block_reason(id)
-	if reason != "":
-		return reason
-	var data: BuildingData = TerritoryLogic.building_data(id)
-	_terr().pay(data.cost())
-	parts[id] = _terr().day + 1
-	var text: String = "%s 공사를 시작했습니다. %d일 아침에 문을 엽니다." % [data.display_name, int(parts[id])]
-	lines.append(text)
-	return text
 
 
 ## 설득 확률: 기본 + 통치 저울 엄격 +10%p (C-157) + 심문실 +20% + (교회 포로) 핏빛 예배당 +30%

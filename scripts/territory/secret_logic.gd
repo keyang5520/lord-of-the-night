@@ -121,7 +121,7 @@ func add(amount: int, source: String = "기타") -> void:
 		embraced = true
 		t.suspicion = int(scale_effect("embrace", 90))
 		ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)
-		_say("세바스: 아가씨, 마을 사람들이 교회 사람들 앞에서 입을 모아 영주님을 감쌌습니다. (의심 → %d, 한 번뿐) — 가안" % t.suspicion)
+		_say("세바스: 아가씨, 마을 사람들이 교회 사람들 앞에서 입을 모아 영주님을 감쌌습니다. (의심 → %d, 한 번뿐)" % t.suspicion)
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until:
 		crusade_day = t.day + 1
@@ -176,9 +176,7 @@ func scale_effect(key: String, fallback: Variant = null) -> Variant:
 
 
 func scale_name() -> String:
-	if _terr().realm_money:  # 새 이야기: 이름은 셋만 (안쪽 단계 · 효과는 그대로)
-		return "공포" if scale_stage() <= -2 else ("자애" if scale_stage() >= 2 else "보통")
-	return String(scale_data().get("name", "보통"))
+	return "공포" if scale_stage() <= -2 else ("자애" if scale_stage() >= 2 else "보통")  # 새 이야기: 이름은 셋만 (안쪽 단계 · 효과는 그대로)
 
 
 ## 이웃 단계까지 남은 값 (서재 · 막대 툴팁): "엄격까지 −6 · 고마움까지 +25" (끝 단계면 한쪽만)
@@ -186,26 +184,17 @@ func scale_next_text() -> String:
 	var t: TerritoryLogic = _terr()
 	var rows: Array[Dictionary] = t.rules.scale_stages
 	var parts: PackedStringArray = []
-	if t.realm_money:
-		var fear: int = 0
-		var love: int = 0
-		for row: Dictionary in rows:
-			if int(row.stage) == -1:
-				fear = int(row.min) - 1
-			elif int(row.stage) == 2:
-				love = int(row.min)
-		if t.rule_scale > fear:
-			parts.append("공포까지 %+d" % (fear - t.rule_scale))
-		if t.rule_scale < love:
-			parts.append("자애까지 %+d" % (love - t.rule_scale))
-		return " · ".join(parts)
-	for i in rows.size():
-		if int(rows[i].stage) != scale_stage():
-			continue
-		if i > 0:  # 공포 쪽: 이 단계 min보다 1 아래
-			parts.append("%s까지 %+d" % [String(rows[i - 1].name), (int(rows[i].min) - 1) - t.rule_scale])
-		if i + 1 < rows.size():
-			parts.append("%s까지 %+d" % [String(rows[i + 1].name), int(rows[i + 1].min) - t.rule_scale])
+	var fear: int = 0
+	var love: int = 0
+	for row: Dictionary in rows:
+		if int(row.stage) == -1:
+			fear = int(row.min) - 1
+		elif int(row.stage) == 2:
+			love = int(row.min)
+	if t.rule_scale > fear:
+		parts.append("공포까지 %+d" % (fear - t.rule_scale))
+	if t.rule_scale < love:
+		parts.append("자애까지 %+d" % (love - t.rule_scale))
 	return " · ".join(parts)
 
 
@@ -282,8 +271,22 @@ func stage() -> int:
 	return bounds.size()
 
 
+## 10 ~ 29는 「곁눈질」: 단계 규칙은 평온과 같지만 구간 표 (shut · applicants)로 벌써 표가 남
 func stage_name() -> String:
-	return STAGE_NAMES[stage()]
+	return "곁눈질" if stage() == 0 and _terr().suspicion >= 10 else STAGE_NAMES[stage()]
+
+
+const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈으로 이쪽을 보고 있습니다.", "「오늘은 해가 너무 밝아서요.」 핑계까지 옮았습니다.", "대답 대신 빗장 거는 소리가 두 번 났습니다."]
+
+
+## 새벽: 의심이 10을 넘으면 문을 걸어 잠그고 그날 일하러 안 나오는 사람 (구간 표 shut)
+func shut_in(lines: Array[String]) -> void:
+	var t: TerritoryLogic = _terr()
+	var pool: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle" and int(p.work) != 0 and not bool(p.get("down", false)))
+	for i in mini(int(band_effect("shut", 0)), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
+		var p: Dictionary = pool.pop_at(t.rng.randi_range(0, pool.size() - 1))
+		p["shut_day"] = t.day
+		lines.append("%s 오늘 문을 걸어 잠갔습니다. %s (의심 %d · 하루 일 안 함)" % [BattleTypes.josa(String(p.name), "이", "가"), SHUT_SAY[(t.day + i) % SHUT_SAY.size()], t.suspicion])
 
 
 # ── 의심 10구간 (C-161, residents.md 10장) ─────────────
@@ -306,26 +309,26 @@ func band_effect(key: String, fallback: Variant = 0) -> Variant:
 
 ## 구간마다 이웃 영지 4곳 (가안 — 툴팁 · 새벽 한 줄). 영지민 줄은 band_people_text가 표에서 만듦
 const BAND_REALMS: Array[String] = [
-	"남작령 장날 물건 +1 · 드워프 공물 분노 −20",
+	"남작령 장날 물건 +1",
 	"남작령 장날 물건 +1",
 	"—",
 	"장날 값 +10%",
 	"장날 +10% · 남작의 끄나풀 (동 첫 전투 적 +1, 잡으면 의심 −5)",
-	"끄나풀 · 수도원 분노가 덜 식음 (10) · 드워프 공물 값 +10%",
-	"남작군 ⚑ 2칸 · 수도원 교회 핀 · 늑대 거래 (서재) · 끄나풀 · 공물 +10%",
-	"⚑ 2칸 · 남작의 보고서 · 수도원 적 +1레벨 · 늑대 거래 · 공물 +20%",
-	"현상 수배서 (4영지 첫 전투에 현상금 사냥꾼) · 수도원 순찰대 · 늑대 굴 피난 · 공물 +20%",
-	"수배서 · 남작의 최후통첩 · 수도원의 종 (밤마다 순찰대 +1) · 드워프 강철 공물 안 받음",
+	"끄나풀",
+	"남작군 ⚑ 2칸 · 수도원 교회 핀 · 늑대 거래 (서재) · 끄나풀",
+	"⚑ 2칸 · 남작의 보고서 · 수도원 적 +1레벨 · 늑대 거래",
+	"현상 수배서 (4영지 첫 전투에 현상금 사냥꾼) · 수도원 순찰대 · 늑대 굴 피난",
+	"수배서 · 남작의 최후통첩 · 수도원의 종 (밤마다 순찰대 +1)",
 	"1~7일 공공연한 비밀 · 8일부터 다음 날 밤 교단의 진격",
 ]
 ## 구간에 들어선 날 새벽 한 줄 뒤에 붙는 말 (가안)
 const BAND_NEWS: Array[String] = [
 	"마을 사람들이 영주님을 칭찬합니다",
-	"남작령 상인이 오갑니다",
-	"수도원이 안부를 묻습니다",
+	"웃으며 인사하고, 돌아서서 문을 잠급니다",
+	"새로 온 사람에게 이 마을은 어떠냐고 물으면 잠깐 말이 없습니다",
 	"장날 값이 오릅니다 · 신앙심 깊은 사람들이 기도 시간을 늘립니다",
 	"남작이 경계에 끄나풀을 둡니다",
-	"마을이 불안해합니다 · 수도원 분노가 덜 식습니다",
+	"마을이 불안해합니다",
 	"수도원 교회 핀이 섭니다 · 늑대인간이 거래를 제안할 수 있어요",
 	"남작이 보고서를 씁니다 · 수도원 적이 강해집니다 · 짐 싸는 집이 생깁니다",
 	"현상 수배서가 붙었습니다 · 늑대 굴에 숨을 수 있어요",
@@ -347,6 +350,8 @@ func band_people_text(b: int = -1) -> String:
 		parts.append("모두 효율 %d%%" % roundi(float(d.eff_all) * 100))
 	if float(d.get("leave", 0.0)) > 0.0:
 		parts.append("기분 %d↓ 하루 %d%% 떠남%s" % [r.band_leave_mood, roundi(float(d.leave) * 100), " (최대 %d)" % int(d.leave_max) if int(d.get("leave_max", 0)) > 0 else ""])
+	if int(d.get("shut", 0)) > 0:
+		parts.append("하루 %d명 문을 잠그고 안 나옴" % int(d.shut))
 	if int(d.get("applicants", 0)) != 0:
 		parts.append("지원자 %+d" % int(d.applicants))
 	return " · ".join(parts) if not parts.is_empty() else "변화 없음"
@@ -431,15 +436,15 @@ func _band_dawn(report: Array[String], before: int) -> void:
 		var said: String = "세바스: 남작이 제국에 편지를 썼습니다. 길고 정성스럽게."
 		if t.audit.result.is_empty() and t.day < r.audit_day:
 			baron_report = "audit"
-			report.append("%s 감찰관이 의심을 더 깐깐히 볼 겁니다. (남작의 보고서 · 감찰 의심 기준 %d → %d) — 가안" % [said, r.audit_suspicion, audit_suspicion_limit()])
+			report.append("%s 감찰관이 의심을 더 깐깐히 볼 겁니다. (남작의 보고서 · 감찰 의심 기준 %d → %d)" % [said, r.audit_suspicion, audit_suspicion_limit()])
 		else:
 			baron_report = "flag"
-			report.append("%s 남작군이 한 칸 더 다가옵니다. (남작의 보고서) — 가안" % said)
+			report.append("%s 남작군이 한 칸 더 다가옵니다. (남작의 보고서)" % said)
 	if not ultimatum_done and t.suspicion >= r.ultimatum_from and t.suspicion < 100:
 		ultimatum_done = true
 		for p in t.book.people:
 			t.book.add_memory_text(p, "ultimatum", "남작이 영주를 넘기라 했다", -r.ultimatum_mood, r.ultimatum_days)
-		report.append("남작의 최후통첩이 마을에 퍼졌습니다. 「영주를 넘기면 영지는 봐주겠다.」 (모두 기분 −%d · %d일) — 가안" % [r.ultimatum_mood, r.ultimatum_days])
+		report.append("남작의 최후통첩이 마을에 퍼졌습니다. 「영주를 넘기면 영지는 봐주겠다.」 (모두 기분 −%d · %d일)" % [r.ultimatum_mood, r.ultimatum_days])
 
 
 ## 감찰 질문 「의심」 판정 기준: 남작의 보고서가 감찰 전에 갔으면 −10 (C-161)
@@ -487,7 +492,7 @@ func wolf_trade(pick: String) -> String:
 	wolf_traded = true
 	wolf_day = t.day
 	wolf_pick = pick
-	return "은갈기 부족과 피 %d를 나눴습니다. %s — 가안" % [cost,"오늘 밤 서쪽 숲길을 늑대들이 알려 줍니다 (서 영지 시야 +1칸)" if pick == "sight" else "오늘 밤 서쪽 전투 한 번에 늑대 한 마리가 함께합니다"]
+	return "은갈기 부족과 피 %d를 나눴습니다. %s" % [cost,"오늘 밤 서쪽 숲길을 늑대들이 알려 줍니다 (서 영지 시야 +1칸)" if pick == "sight" else "오늘 밤 서쪽 전투 한 번에 늑대 한 마리가 함께합니다"]
 
 
 ## 오늘 밤 늑대 거래 ("" = 없음)
@@ -518,7 +523,7 @@ func wolf_den() -> String:
 	wolf_den_used = true
 	crusade_day += 1
 	hunters_tonight = false  # 오늘 밤이었으면 내일 밤으로
-	return "은갈기 부족의 굴에 하룻밤 숨었습니다. 교단의 진격이 하루 늦어집니다 (%d일 밤). — 가안" % crusade_day
+	return "은갈기 부족의 굴에 하룻밤 숨었습니다. 교단의 진격이 하루 늦어집니다 (%d일 밤)." % crusade_day
 
 
 ## 현상 수배서 조각 태우기 (서재): 3개 → 의심 −15. 못 하는 이유 ("" = 됨)
@@ -809,11 +814,9 @@ func morning(lines: Array[String]) -> void:
 	var band_ev: BandEvents = t.band_events
 	band_ev.begin_day()
 	# 하루 0~1개 자리 (C-162): 2일 창문의 그림자 → 예고된 순회 수사 → 확률이 맞은 날 구간 사건 (후보가 있으면) → 옛 의심 사건
-	if t.first_days and t.day == r.secret_window_day and not t.realm_money:  # 새 이야기는 LieThread가 토빈의 입으로
-		id = "window"
-	elif band_ev.forced(lines):
+	if band_ev.forced(lines):
 		return
-	elif t.day > r.secret_window_day and (not t.realm_money or r.random_day_windows) and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
+	elif t.day > r.secret_window_day and (r.random_day_windows) and t.rng.randf() < chances[clampi(stage(), 0, chances.size() - 1)]:
 		if band_ev.pick(lines):
 			return
 		var list: Array[String] = possible_events()

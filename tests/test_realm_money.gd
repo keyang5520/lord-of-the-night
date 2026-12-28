@@ -15,7 +15,6 @@ func _run() -> void:
 	_founding()
 	_daily()
 	_short()
-	_old_rules()
 	_day_report_at_dawn()
 	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
 	quit(1 if _fails > 0 else 0)
@@ -27,10 +26,9 @@ func _check(ok: bool, text: String) -> void:
 		_fails += 1
 
 
-func _land(day: int, people: int = 10, story: bool = true) -> TerritoryLogic:
+func _land(day: int, people: int = 10) -> TerritoryLogic:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 3
-	run.oath_story = story
 	run.start()
 	var t: TerritoryLogic = run.territory
 	t.rng.seed = 3
@@ -44,7 +42,7 @@ func _land(day: int, people: int = 10, story: bool = true) -> TerritoryLogic:
 func _before() -> void:
 	print("[1~7일]")
 	var t: TerritoryLogic = _land(5)
-	_check(t.realm_money and not t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "감찰 장부에 제국 세금 칸이 없음")
+	_check(not t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "감찰 장부에 제국 세금 칸이 없음")
 	_check(int(t.wages.dues().total) == 0 and int(t.wages.dues(8).empire) == 0, "7일까지는 급료 · 세금 없음")
 	_check(not t.unlocks.is_open("quest_board") and t.unlocks.is_next(TerritoryLogic.building_data("quest_board"), t) and t.build_lock("quest_board").contains("8일"), "의뢰 게시판: 처음부터 잠긴 채 보임 (%s)" % t.build_lock("quest_board"))
 	t.research.done["ledger"] = true
@@ -91,7 +89,7 @@ func _short() -> void:
 	t.wages.settle("debt")
 	_check(t.wages.total_debt() == 0 and t.wages.empire_debt == 8 and t.suspicion == sus + 3, "품삯 먼저: 세금 8이 밀림 · 의심 +3")
 	var back := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(back.realm_money and back.wages.empire_debt == 8 and back.wages.empire_since == 9, "저장")
+	_check(back.wages.empire_debt == 8 and back.wages.empire_since == 9, "저장")
 	t.day = 10
 	t.gold = 0
 	t.logistics.set_total("wood", 200)
@@ -117,9 +115,8 @@ func _short() -> void:
 func _new_game() -> void:
 	print("[새 게임 시작]")
 	var gs: Node = root.get_node("GameState")
-	gs.start_new_run(gs.FIELD_PLAN, true)
+	gs.start_new_run()
 	var run: RunState = gs.run
-	_check(run.oath_story and run.territory.realm_money, "새 이야기: 영지 살림이 켜짐")
 	_check(run.territory.audit.taste != AuditLogic.TASTES[AuditLogic.TASTES.size() - 1], "새 이야기: 감찰 취향에 「세금」이 없음 (%s)" % run.territory.audit.taste)
 	_check(run.territory.wood == run.territory.rules.oath_start_wood, "새 이야기: 시작 나무 %d" % run.territory.wood)
 	var first: Dictionary = run.territory.book.people[0]  # 1일 새벽에는 지난밤이 없음: 밤 근무 · 수면 정산을 안 함
@@ -127,21 +124,6 @@ func _new_game() -> void:
 	var mood: int = run.territory.book.mood(first)
 	var dawn: Array[String] = run.territory.start_day()
 	_check(not dawn.any(func(l: String) -> bool: return l.contains("바닥에서")) and int(first.satiety) == fed and run.territory.book.mood(first) == mood, "새 이야기 1일 06:00: 지난밤 수면 정산 없음 (포만 %d · 기분 %d 그대로)" % [fed, mood])
-	run.territory.realm_money = false  # 고치기 전의 저장
-	var back: RunState = RunState.from_dict(run.plan, run.to_dict())
-	_check(back.oath_story and back.territory.realm_money, "꺼진 채 저장된 새 이야기: 불러오면 켜짐")
-	gs.start_new_run(gs.FIELD_PLAN, false)
-	_check(not gs.run.oath_story and not gs.run.territory.realm_money, "옛 새 게임: 꺼진 그대로")
-	var old: RunState = RunState.from_dict(gs.run.plan, gs.run.to_dict())
-	_check(not old.territory.realm_money, "옛 새 게임 저장: 꺼진 그대로")
-	gs.start_oath_trial()
-	_check(gs.run.oath_story and gs.run.territory.realm_money, "서약 시험판: 영지 살림이 켜짐")
-
-
-func _old_rules() -> void:
-	print("[옛 새 게임]")
-	var t: TerritoryLogic = _land(9, 10, false)
-	_check(not t.realm_money and int(t.wages.dues().total) == 0 and t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "옛 규칙 그대로")
 
 
 ## 갈림길로 나가며 닫은 하루의 보고는 다음 새벽까지 남음 (새벽 소식 · 결산 창 「챙길 일」). 아침 문장은 다시 안 나옴
@@ -149,7 +131,6 @@ func _day_report_at_dawn() -> void:
 	print("[하루 보고 → 새벽]")
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 3
-	run.oath_story = true
 	run.start()
 	var t: TerritoryLogic = run.territory
 	t.start_day()

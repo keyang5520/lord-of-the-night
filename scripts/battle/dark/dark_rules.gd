@@ -35,13 +35,17 @@ extends Resource
 @export var hymn_heal: float = 0.08
 ## 나오는 전투 종류 · 첫 번째까지 · 그다음 사이 · 자세를 잡는 초 · 손에 끊겼을 때 휘청이는 초
 @export var menace_kinds: PackedStringArray = PackedStringArray(["night"])
-@export var menace_first: float = 7.0
-@export var menace_every: float = 8.0
+@export var menace_first: float = 4.0
+## 다음 노림까지: 적이 둘 이하일 때 → 다섯 이상일 때
+@export var menace_every: float = 7.0
+@export var menace_every_many: float = 3.5
 @export var menace_seconds: float = 3.5
+## 레벨이 오를수록 빨라져 8레벨에는 이만큼
+@export var menace_seconds_late: float = 2.7
 @export var menace_stagger: float = 1.0
 ## 맞으면 잃는 HP (동료 최대 HP의 비율, 적 1레벨 → 8레벨) · 피의 가호를 받는 중이면 곱함
-@export var menace_hurt_low: float = 0.1
-@export var menace_hurt_high: float = 0.24
+@export var menace_hurt_low: float = 0.12
+@export var menace_hurt_high: float = 0.42
 @export var menace_bless_mult: float = 0.4
 ## 치켜든 횃불: 빛 반지름 배율 · 초
 @export var kindle_mult: float = 1.6
@@ -58,14 +62,14 @@ extends Resource
 @export var aim_time_scale: float = 0.3
 ## 걸어 다닐 수 있는 안쪽 여백: 좌우 · 위 · 아래
 @export var margin_side: float = 16.0
-@export var margin_top: float = 40.0
+@export var margin_top: float = 95.0
 @export var margin_bottom: float = 16.0
 ## 시작 자리 흔들림 (± 절반)
 @export var spawn_jitter: float = 30.0
 ## 첫 공격까지의 흔들림: 전투 시작 때 공격 대기 = 무작위 (0 ~ 1) × 공격 간격 × N (옛 전투의 start_jitter와 같은 뜻. 0이면 모두 바로 침)
 @export var attack_start_jitter: float = 1.0
 ## 서로 밀어내는 거리 (두 사람 사이가 이보다 가까우면 밀려남)
-@export var body_gap: float = 24.0
+@export var body_gap: float = 29.0
 
 @export_group("빛과 어둠 (2-2)")
 @export var campfire_radius: float = 150.0
@@ -177,9 +181,11 @@ extends Resource
 ## 초반 자리의 적 세기 (C-266): 성에서 몇 칸 (near_k) → [가장 약하게, 가장 세게, 맞서는 동료 수]. 무리의 전투력 (BattlePower)이 이 사이에 들게 HP · 공격력을 같이 곱함.
 ## 1 ~ 4칸 = 2일 밤 영주 2레벨 + 브람 1레벨 (전투력 약 101), 5 ~ 7칸 = 3 ~ 5일 밤 동료 2 ~ 3명 (182 ~ 230)에게 해골 1 ~ 2
 @export var early_power: Dictionary = {}
-## 보통 밤 전투의 쉬운 정도 (C-320, 새 이야기): [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
-## 목표: 낚아채기만 하는 손으로도 10번 싸운 뒤 파티 HP가 20 ~ 30%는 남게. 6레벨부터는 이미 그보다 덜 닳아서 그대로
-@export var night_ease: Array = [[3, 0.7, 0.67], [5, 0.85, 0.85]]
+## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
+## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
+@export var night_ease: Array = [[3, 0.75, 0.75], [4, 0.9, 1.6], [5, 0.95, 1.5], [6, 1.0, 1.1], [7, 1.0, 1.35], [99, 1.0, 1.35]]
+## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
+@export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
 @export var side_path_power: Array = [74.0, 78.0, 1]
 ## early_power가 걸리는 핀 종류 (남작군 · 포위 · 되찾기 · 현상수배처럼 나중에 오는 무리는 뺌)
@@ -331,8 +337,6 @@ extends Resource
 @export var lord_cd_cut: float = 0.1
 ## 영주가 배울 수 있는 스킬 15 (3-1 표 순서). 시작 = start_skills · 서장 = prologue_skill · 나머지는 레벨업 3개 중 1개
 @export var lord_skill_ids: PackedStringArray = PackedStringArray(["dh_veil", "dh_mist", "dh_eclipse", "dh_snuff", "dh_whisper", "dh_puppet", "dh_tether", "dh_stroke", "dh_mark", "dh_trail", "dh_fang", "dh_bless", "dh_dread", "dh_frenzy", "dh_oath"])
-## 옛 영주 카드 → 새 스킬 (저장 옮기기 · 옛 전투로 남은 종류에 넘길 때 거꾸로도 씀, 3-1)
-@export var old_card_map: Dictionary = {"drain_slash": "dh_fang", "fang_bite": "dh_fang", "blood_armor": "dh_bless", "charm_eye": "dh_whisper", "blood_stab": "dh_dread", "blood_surge": "dh_stroke", "blood_chain": "dh_tether", "blood_storm": "dh_veil", "blood_mist": "dh_mist", "blood_frenzy": "dh_frenzy"}
 
 @export_group("동료 · 적의 걸음과 사거리 (2-4. 유닛 데이터의 speed · range가 0일 때)")
 @export var ally_speed_melee: float = 60.0
@@ -491,7 +495,6 @@ func dawn_from_at(night_hour: float) -> float:
 @export var gold_runners: PackedStringArray = PackedStringArray(["bandit_accountant"])
 @export var spy_runners: PackedStringArray = PackedStringArray(["baron_spy"])
 @export var spy_suspicion: int = 5
-@export var spy_rage: int = 5
 ## 화약: 터지는 반지름 · 섬광 초 (빛 + 영주 눈부심) · 그 뒤 연기 초 · 던지는 간격
 @export var powder_radius: float = 110.0
 @export var powder_flash: float = 2.0

@@ -65,12 +65,7 @@ func _ready() -> void:
 	if size == Vector2.ZERO:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	skip_button = Button.new()
-	skip_button.name = "CutsceneSkip"
-	skip_button.text = "건너뛰기 (Esc)"
-	skip_button.focus_mode = Control.FOCUS_NONE
-	skip_button.position = Vector2(size.x - 150.0, 12.0)
-	skip_button.pressed.connect(skip)
+	skip_button = GameTheme.skip_button("CutsceneSkip", skip)
 	add_child(skip_button)
 	next_button = Button.new()
 	next_button.name = "CutsceneNext"
@@ -80,7 +75,6 @@ func _ready() -> void:
 	next_button.pressed.connect(_advance_say)
 	add_child(next_button)
 	if CozyTheme.day():
-		CozyTheme.style_button(skip_button)
 		CozyTheme.style_button(next_button)
 	if data.end_view != "territory" and is_instance_valid(scene._ui_root):  # 「관과 책상」: 검은 띠 사이에 자원 바 · 할 일이 끼지 않게
 		scene._ui_root.visible = false
@@ -103,6 +97,9 @@ func _gui_input(event: InputEvent) -> void:
 func _input(event: InputEvent) -> void:
 	if is_instance_valid(_box):  # 고르기 · 창: 글자 입력 · 버튼에 맡기고 Esc만 막음
 		if event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+		elif not _box.visible and event.is_action_pressed("ui_accept"):  # 찍히는 중: 마저 보이고 고르기
+			_advance_say()
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_echo() or not event.is_pressed():
@@ -244,6 +241,7 @@ func _process(delta: float) -> void:
 	_fade = move_toward(_fade, 0.0, delta / FADE_SECONDS)
 	if not _say.is_empty():
 		_shown += delta * data.chars_per_second
+		_show_choice()
 	queue_redraw()
 	while not _busy and not _done:
 		_next()
@@ -316,6 +314,9 @@ func _next() -> void:
 				_fade = 1.0
 				_pair = [{"who": String(s.get("guest", "")), "face": ""}, {"who": "mirabel", "face": Portraits.MIRABEL_DEFAULT}]
 			_backdrop = String(s.bg)
+			var gs: Node = get_node_or_null("/root/GameState")
+			if gs != null:
+				gs.music.hold(self, "supper" if _backdrop != "" else "")
 			_backdrop_opts = {"lamp": String(s.get("lamp", "")), "shadow": 1.0}
 		"hide_people":
 			scene._people.visible = false
@@ -438,6 +439,7 @@ func _open_choice(options: Array) -> void:
 	list.add_theme_constant_override("separation", 6)
 	add_child(list)
 	_box = list
+	list.visible = false  # 말이 다 찍힌 뒤에 나옴 (_show_choice): 물음보다 답이 먼저 보이지 않게
 	for o: Dictionary in options:
 		var b := Button.new()
 		b.name = String(o.get("name", "Option%d" % list.get_child_count()))
@@ -452,6 +454,16 @@ func _open_choice(options: Array) -> void:
 		b.pressed.connect(func() -> void: _close_box((o.on as Callable).call() if o.has("on") else null))
 		list.add_child(b)
 	_place_box.call_deferred(true)
+
+
+## 물음이 끝까지 찍히면 고르기 버튼이 살며시 나옴
+func _show_choice() -> void:
+	if not is_instance_valid(_box) or _box.visible or _shown < String(_say.text).length():
+		return
+	_box.visible = true
+	_place_box(true)
+	_box.modulate.a = 0.0
+	create_tween().tween_property(_box, "modulate:a", 1.0, 0.2)
 
 
 ## 가운데 창: build(box: VBoxContainer, done: Callable) — done.call(단계 배열 또는 null)이면 닫고 다음
@@ -528,6 +540,8 @@ func _draw() -> void:
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
 			var file: String = String(a.get("sprite", ""))
 			var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
+			if tex == null:  # 이름 있는 동료는 companions/ 그림
+				tex = PixelArt.texture("companions", file)
 			if tex == null:
 				continue
 			_shadow(at + Vector2(0, px), px * 7.0)

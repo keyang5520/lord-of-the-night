@@ -119,7 +119,7 @@ func _dawn_news() -> void:
 		"night_work": ["의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 하루 −6", "저울 +5 → +3 (보통) · 하루 −2", "⚠ 그레타가 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 10가 2일째)",
 			"세바스: 순이 ★★ 궁수 (구출) 동료가 되었습니다.", "잘 곳이 없어 3명이 바닥에서 잤습니다. (기분 -3 · 피로가 덜 풀림)"]}
 	run.dawn_pending = true
-	run.siege = {"day": run.next_night_day(), "site": siege}
+	run.baron_front.siege = {"day": run.next_night_day(), "site": siege}
 	run.field_flags["base_open:" + siege] = true
 	if NightMapLogic.new(map, null, 6).village_id(siege) != "":
 		run.field_flags["occupied:" + NightMapLogic.new(map, null, 6).village_id(siege)] = true
@@ -153,7 +153,7 @@ func _dawn_news() -> void:
 	_check(not _scene._t.wages.pending and not _scene._report_box.visible and _scene._side_view == "resident:%d" % int(greta.id), "[만나 보기] → 하루 시작 · 그레타 상태창 (%s)" % _scene._side_view)
 	_check(not _scene._ledger_ui._dim.visible, "뒤 배경도 다시 밝게")
 	_scene._side_view = ""
-	run.siege = {}
+	run.baron_front.siege = {}
 	run.deploy_site = "castle"
 	_scene._t.gold = 1  # 금고가 모자란 날: 하루를 시작하는 바로가기는 품삯을 고른 뒤에
 	paid["debt"] = 4
@@ -222,7 +222,6 @@ func _run() -> void:
 	var w: WageLedger = t.wages
 	t.gate.applicants.clear()  # 무작위 아침 면접 · 알현은 비우고 봄
 	t.castle.make_petitions().clear()
-	t.rules.gate_visit_chance = 0.0  # 07:00 나그네가 태업 창 앞에 끼지 않게
 	print("[테스트 영지 6일 아침 → 결산 창]")
 	_check(_scene._report_box.visible and _find("LedgerPage") != null, "켜자마자 결산 창")
 	_check(_amount("RowTax") == "+26" and _amount("RowSale") == "+20" and _amount("RowIncome") == "+58" and _amount("RowSpent") == "-30", "어제 들어온 돈 · 쓴 돈 줄 (%s · %s · %s · %s)" % [_amount("RowTax"), _amount("RowSale"), _amount("RowIncome"), _amount("RowSpent")])

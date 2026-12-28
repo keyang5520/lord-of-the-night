@@ -145,7 +145,7 @@ func _quest() -> void:
 			_box.add_child(button)
 		return
 	if w.offer.is_empty():
-		_label("(임시) 늙은 마녀: 오늘은 부탁할 게 없단다. 내일 오렴.", 14, Color.WHITE)
+		_label("늙은 마녀: 오늘은 부탁할 게 없단다. 내일 오렴.", 14, Color.WHITE)
 		return
 	var rewards: PackedStringArray = []
 	var mult: float = w.rules.regular_reward_mult if w.tier() >= 1 else 1.0

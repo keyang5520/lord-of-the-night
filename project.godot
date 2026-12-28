@@ -22,6 +22,11 @@ config/icon="res://icon.svg"
 Controls="*res://autoload/controls.gd"
 GameState="*res://autoload/game_state.gd"
 
+[debug]
+
+; 이 게임의 분 · 칸 셈은 일부러 몫만 씀
+gdscript/warnings/integer_division=0
+
 [display]
 
 window/stretch/mode="canvas_items"

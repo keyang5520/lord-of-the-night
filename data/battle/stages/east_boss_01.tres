@@ -9,6 +9,7 @@ display_name = "남작령 검문소"
 region = "east"
 site = "camp"
 pin_kinds = PackedStringArray("boss", "elite")
+backdrop = "post"
 light_kinds = PackedStringArray("campfire", "campfire")
 light_spots = PackedVector2Array(600, 190, 680, 320)
 light_radii = PackedFloat32Array(140, 140)

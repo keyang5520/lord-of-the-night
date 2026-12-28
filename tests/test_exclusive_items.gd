@@ -7,7 +7,6 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_items()
 	_steps()
 	_preset()
@@ -30,12 +29,12 @@ func _new_run(oath: bool = true) -> RunState:
 	run.rng.seed = 3
 	run.start()
 	if oath:
-		OathTrial.to_first_night(run)
+		TestPreset.to_first_night(run)
 	return run
 
 
 func _join(run: RunState, named: String) -> String:
-	var data: RescueData = RunState.rescue_data(named)
+	var data: RescueData = RescueLog.rescue_data(named)
 	return run.add_hunter(data.join_star, data.job, data.display_name, named)
 
 
@@ -58,32 +57,29 @@ func _items() -> void:
 		_check(data != null and data.id == FIVE[named] and data.value > 0.0 and data.icon() != null and data.core_icon() != null, "%s: 「%s」 · 그림 둘" % [named, data.display_name])
 	var run: RunState = _new_run()
 	var bram: ExclusiveData = ExclusiveData.of("ex_bram")
-	_check(run.exclusive_list().is_empty(), "합류 전엔 대장간 목록에 없음")
+	_check(run.gear_rack.exclusive_list().is_empty(), "합류 전엔 대장간 목록에 없음")
 	var id: String = _join(run, "h_bram")
-	_check(run.exclusive_block_reason(bram).contains("잿빛 송곳니"), "재료가 없으면 얻는 곳: 「%s」" % run.exclusive_block_reason(bram))
-	_check(run.give_exclusive_core("h_bram") and not run.give_exclusive_core("h_bram") and not run.give_exclusive_core("h_odo"), "핵심 재료는 한 번만 · 1막 다섯이 아니면 없음")
-	_check(run.exclusive_block_reason(bram) == "대장간이 필요" and not run.craft_exclusive(bram), "대장간이 없으면 못 만듦")
+	_check(run.gear_rack.exclusive_block_reason(bram).contains("잿빛 송곳니"), "재료가 없으면 얻는 곳: 「%s」" % run.gear_rack.exclusive_block_reason(bram))
+	_check(run.gear_rack.give_exclusive_core("h_bram") and not run.gear_rack.give_exclusive_core("h_bram") and not run.gear_rack.give_exclusive_core("h_odo"), "핵심 재료는 한 번만 · 1막 다섯이 아니면 없음")
+	_check(run.gear_rack.exclusive_block_reason(bram) == "대장간이 필요" and not run.gear_rack.craft_exclusive(bram), "대장간이 없으면 못 만듦")
 	_smithy(run)
 	run.territory.logistics.remove("wood", run.territory.available("wood"))
-	_check(run.exclusive_block_reason(bram).contains("부족"), "흔한 재료 부족: 「%s」" % run.exclusive_block_reason(bram))
+	_check(run.gear_rack.exclusive_block_reason(bram).contains("부족"), "흔한 재료 부족: 「%s」" % run.gear_rack.exclusive_block_reason(bram))
 	run.territory.gain("wood", 12)
 	var smith: Dictionary = run.territory.book.seated(9901)[0]
 	run.territory.book.unseat(smith)
-	_check(run.exclusive_block_reason(bram) == "대장간에 일할 사람이 없습니다" and not run.craft_exclusive(bram), "주인을 빼면 전용 아이템도 막힘 (C-281)")
+	_check(run.gear_rack.exclusive_block_reason(bram) == "대장간에 일할 사람이 없습니다" and not run.gear_rack.craft_exclusive(bram), "주인을 빼면 전용 아이템도 막힘 (C-281)")
 	run.territory.book.seat(smith, 9901)
 	var wood: int = run.territory.available("wood")
-	_check(run.exclusive_of(id) == null and run.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "만들면 나무 10만 빠짐")
-	_check(run.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "브람에게 바로 끼워짐 (영주는 아님)")
-	_check(not run.craft_exclusive(bram), "두 번 못 만듦")
+	_check(run.gear_rack.exclusive_of(id) == null and run.gear_rack.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "만들면 나무 10만 빠짐")
+	_check(run.gear_rack.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "브람에게 바로 끼워짐 (영주는 아님)")
+	_check(not run.gear_rack.craft_exclusive(bram), "두 번 못 만듦")
 	var back: RunState = _reload(run)
-	_check(back.exclusive_of(id) == bram and not back.give_exclusive_core("h_bram"), "저장하고 불러와도 그대로")
+	_check(back.gear_rack.exclusive_of(id) == bram and not back.gear_rack.give_exclusive_core("h_bram"), "저장하고 불러와도 그대로")
 	var early: RunState = _new_run()
-	early.give_exclusive_core("h_kas")
+	early.gear_rack.give_exclusive_core("h_kas")
 	_smithy(early)
-	_check(early.exclusive_block_reason(ExclusiveData.of("ex_kas")).contains("합류"), "재료가 먼저 와도 합류한 뒤에 만듦")
-	var old: RunState = _new_run(false)
-	_join(old, "h_bram")
-	_check(not old.give_exclusive_core("h_bram") and old.exclusive_list().is_empty() and not old.exclusive_open(), "기존 이야기: 전용 아이템 없음")
+	_check(early.gear_rack.exclusive_block_reason(ExclusiveData.of("ex_kas")).contains("합류"), "재료가 먼저 와도 합류한 뒤에 만듦")
 
 
 func _steps() -> void:
@@ -114,19 +110,19 @@ func _steps() -> void:
 	night.specials.append({"type": "exclusive", "id": "h_bram"})
 	var notes: Array[String] = []
 	run._night_specials(night, notes)
-	_check(run.exclusives.get("h_bram", "") == "core" and notes[-1].contains("송곳니 목걸이"), "귀환 정산: 「%s」" % notes[-1])
+	_check(run.gear_rack.exclusives.get("h_bram", "") == "core" and notes[-1].contains("송곳니 목걸이"), "귀환 정산: 「%s」" % notes[-1])
 	run.opening.done.assign(ids.slice(0, ids.find("p_smithy")))
 	run.sync_unlocks()
 	_check(run.territory.unlocks.is_open("smithy"), "3일 낮에 대장간이 열림 (연구 없이)")
 	_smithy(run)
 	run.opening.tick()
-	run.edict_set.wear(["busy_hands"])
+	run.spoils.edict_set.wear(["busy_hands"])
 	run.opening.tick()
 	_check(run.opening.is_done("p_smithy") and String(run.opening.current(false).id) == "p_necklace", "대장간을 놓으면 다음은 목걸이")
 	run.territory.gain("wood", 20)
-	run.craft_exclusive(ExclusiveData.of("ex_bram"))
+	run.gear_rack.craft_exclusive(ExclusiveData.of("ex_bram"))
 	run.opening.tick()
-	_check(run.opening.is_done("p_necklace") and run.exclusive_of(bram) != null, "만들면 단계 끝")
+	_check(run.opening.is_done("p_necklace") and run.gear_rack.exclusive_of(bram) != null, "만들면 단계 끝")
 
 
 func _preset() -> void:
@@ -135,9 +131,9 @@ func _preset() -> void:
 	run.start()
 	var warn: Array[String] = TestPreset.apply(run, TestPreset.read("res://data/run/test_mid_day6_exclusive.json"))
 	_check(warn.is_empty(), "경고 없음 %s" % [warn])
-	_check(run.exclusive_list().size() == 5 and not run.territory.smithy().is_empty(), "다섯 · 대장간")
-	for data in run.exclusive_list():
-		_check(run.craft_exclusive(data), "%s 만듦 %s" % [data.display_name, run.exclusive_block_reason(data)])
+	_check(run.gear_rack.exclusive_list().size() == 5 and not run.territory.smithy().is_empty(), "다섯 · 대장간")
+	for data in run.gear_rack.exclusive_list():
+		_check(run.gear_rack.craft_exclusive(data), "%s 만듦 %s" % [data.display_name, run.gear_rack.exclusive_block_reason(data)])
 
 
 ## 5인 전투를 전용 아이템 켬 / 끔으로

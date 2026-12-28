@@ -9,6 +9,7 @@ display_name = "큰길 길목"
 region = "east"
 site = "road"
 pin_kinds = PackedStringArray("patrol", "caravan", "convoy", "scout", "ambush")
+backdrop = "post"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(700, 250)
 light_radii = PackedFloat32Array(105)

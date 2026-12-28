@@ -7,7 +7,6 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(90.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (90초)")
@@ -94,11 +93,7 @@ func _close_and_wait(scene: Control) -> void:
 	scene._minute = float(TerritoryHud.DAY_START + 240)
 	t.gate.applicants.clear()
 	t.gate.total_today = 0
-	t.rules.gate_visit_chance = 1.0
-	t.rules.gate_visit_min = 2
-	t.rules.gate_visit_max = 2
 	t.gate.visit_hour()
-	t.rules.gate_visit_chance = 0.0
 	var due: int = t.day * 1440 + 240 + 1440
 	_check(t.gate.applicants.size() == 2 and t.gate.applicants.all(func(a: Dictionary) -> bool: return int(a.until) == due), "나그네 둘: 떠나는 때 = 온 때 + 24시간")
 	for i in 3:
@@ -221,7 +216,6 @@ func _run() -> void:
 	t.rules.suspicious_chance = 0.0
 	gs.run.field_flags["first_meal_told"] = true  # 서장 첫 식사 안내는 시계 따라 떠서 다른 창을 가림 → 이 테스트에선 안 봄
 	t.research.open_cellar(t)  # 2일 「관과 책상」 연출 (C-188)은 여기서 안 봄
-	t.rules.gate_visit_chance = 0.0  # 낮 나그네는 맨 끝에서 봄
 	scene._set_pref("todo_open", true)
 	scene._refresh()
 	await process_frame
@@ -290,8 +284,6 @@ func _run() -> void:
 	print("[의심 사건]")
 	t.day = 2
 	t.gate.offers = {}  # 날을 건너뛰어 낮에 면접이 열리면 볼크 카드가 뜸 → 이 테스트에선 동료 없이
-	t.rules.gate_hunter_day = -1  # 모험가 지원자 (C-099)도 이 테스트에선 끔 (ui_territory_click에서 따로)
-	t.rules.gate_hunter_chance = 0.0
 	t.secret.event = {"id": "window", "minute": t.minute, "person": 0, "done": false}
 	t.secret.event_day = 2
 	t.suspicion = 0
@@ -401,7 +393,7 @@ func _run() -> void:
 	scene._refresh()
 	await process_frame
 	_check(t.audit.studied == ["crest"] and t.audit.study_block(t.day) != "" and not _has_text(scene._todo_box, "에버른 가 공부"), "공부: 문장을 맞힘 → 1/3 · 오늘은 끝 (할 일 상자에서 사라짐, C-180)")
-	_check(scene._hud._day_label.text.begins_with("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene._hud._day_label.text)
+	_check(scene._hud._day_label.text.contains("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene._hud._day_label.text)
 	print("[C-137 피난민 행렬]")
 	var before_people: int = t.book.people.size()
 	scene._first_ui.show_refugees()
@@ -422,9 +414,6 @@ func _run() -> void:
 
 	print("[낮 나그네 (2026-12-09: 갈림길은 확률로)]")
 	_check(not t.gate.pending(), "4일 아침: 아무도 안 옴 (동료 날이 아니면)")
-	t.rules.gate_visit_chance = 1.0
-	t.rules.gate_visit_min = 1
-	t.rules.gate_visit_max = 1
 	scene._minute = TerritoryHud.DAY_START + (t.minute / 60 + 1) * 60 + 1
 	var rung: int = scene._bell.rings
 	for i in 3:
@@ -432,7 +421,6 @@ func _run() -> void:
 	_check(not box.visible and scene._bell.rings == rung + 1, "나그네가 오면 창 없이 종만 울림 (C-220)")
 	await _press_bell(scene)
 	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1") and scene._events.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "종을 누름 → 면접 창 (나그네 1명)")
-	t.rules.gate_visit_chance = 0.0
 	await _press(_find_button(box, "받기"))
 	_check(_has_text(box, "오늘 1명을 받았습니다"), "받기 → 오늘 1명")
 	await _press(_find_button(box, "영지로"))

@@ -9,6 +9,7 @@ display_name = "쇠뿔 고개 대장간 마당"
 region = "north"
 site = "forge"
 pin_kinds = PackedStringArray()
+backdrop = "snow"
 light_kinds = PackedStringArray("forge")
 light_spots = PackedVector2Array(660, 250)
 light_radii = PackedFloat32Array(150)

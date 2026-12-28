@@ -19,10 +19,9 @@ func _check(ok: bool, text: String) -> void:
 		_fails += 1
 
 
-func _new_run(story: bool = true) -> RunState:
+func _new_run() -> RunState:
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 5
-	run.oath_story = story
 	run.start()
 	run.territory.rng.seed = 5
 	return run
@@ -78,14 +77,14 @@ func _managers() -> void:
 	var run: RunState = _new_run()
 	var t: TerritoryLogic = run.territory
 	t.day = 4
-	var before: int = run.edict_slots()
+	var before: int = run.spoils.edict_slots()
 	t.day = 5
-	_check(before == 3 and run.edict_slots() == 4, "칙령 칸 3칸, 5일부터 4칸")
+	_check(before == 3 and run.spoils.edict_slots() == 4, "칙령 칸 3칸, 5일부터 4칸")
 	t.stage = 2
-	_check(run.edict_slots() == 5, "승급하면 5칸")
+	_check(run.spoils.edict_slots() == 5, "승급하면 5칸")
 	var picks: Array[String] = run.quests._recruit_picks({"stage": 2, "recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
 	_check(picks == ["rc_tax_officer", "rc_cook"], "8일: 핀치와 마르타 중 하나 %s" % [picks])
-	run.rescue_done.append("tax_officer")
+	run.rescue_log.rescue_done.append("tax_officer")
 	t.day = 10
 	var notes: Array[String] = []
 	run._story_dawn(notes)
@@ -93,7 +92,7 @@ func _managers() -> void:
 	run._story_dawn(notes)
 	_check(run.quests.recruits.size() == 1, "한 번만")
 	for i in 60:
-		if run._random_visitor().begins_with("visitor:sup"):
+		if run.spoils._random_visitor().begins_with("visitor:sup"):
 			_check(false, "전리품에 무작위 관리인이 나옴")
 			return
 	_check(true, "전리품에 무작위 관리인이 안 나옴")

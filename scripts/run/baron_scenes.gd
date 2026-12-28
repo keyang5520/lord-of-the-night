@@ -50,6 +50,15 @@ static func varg_ledger(run: RunState) -> StoryScript:
 		ledger.append(_say("mirabel", "긁어 낸 문장. 역시 우리 달이었어.", "angry"))
 	if run.field_flags.has("audit7:asked"):
 		ledger.append(_say("mirabel", "그날 밤 어디 계셨냐고 물었더니 잔을 내려놓더라. 여기 있었네.", "angry"))
+	var coin: String = String(run.field_flags.get("varg_coin", ""))  # 8일 낮 바르그의 금화 (LateDays)
+	ledger.append(_narr("맨 첫 장에는 다른 글씨가 있다. 어린아이의 글씨다. 「나. 은화 2.」 그 아래로 사람 이름과 값이 빼곡하고, 마지막 줄만 값이 비어 있다. 「잿불 마을 —」"))
+	match coin:
+		"asked":
+			ledger.append(_say("mirabel", "정말이었네. 은화 두 닢.", "troubled"))
+		"back":
+			ledger.append(_say("mirabel", "안 파는 물건이라고 했잖아. 그래서 못 적었구나.", "troubled"))
+		"kept":
+			ledger.append(_narr("그 옆에 작게 적혀 있다. 「선금을 받음. 이상한 아가씨.」"))
 	var leave: Array = [
 		_say("mirabel", "지금 간다.", "angry"),
 		_say("sebas", "혼자서요?", "worried"),

@@ -92,10 +92,11 @@ func build() -> void:
 			_right_click(slot, id)
 			slot_row.add_child(slot)
 		else:
-			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "동료 카드를 누르면"], Color(0.1, 0.1, 0.12))
+			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "아래에서
+고르기"], Color(0.1, 0.1, 0.12))
 			empty.disabled = true
 			slot_row.add_child(empty)
-	if level < (rules.guild_slots_story.size() - 1 if run.oath_story else rules.guild_slots.size()):  # 다음 레벨에 열리는 칸 하나
+	if level < (rules.guild_slots_story.size() - 1):  # 다음 레벨에 열리는 칸 하나
 		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
 		locked.disabled = true
 		slot_row.add_child(locked)

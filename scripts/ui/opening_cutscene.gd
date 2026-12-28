@@ -17,6 +17,8 @@ const FADE: float = 0.45
 ## 장면 도트 그림 (pixelcore로 만든 320×180, 원본은 art/source/opening/pc/<장면>/make_brief.py)
 const PICTURE_PATH: String = "res://assets/cutscene/opening_%d.png"
 const PICTURE_COUNT: int = 4
+## 마지막 장면: 7년 뒤 처음 닿은 마을 문 (576×324). 1막 끝에서 붉은 등이 걸리는 바로 그 문
+const ARRIVE: String = "res://assets/pixel/story/gate_arrive.png"
 
 var _pictures: Dictionary = {}
 
@@ -77,7 +79,7 @@ func _ready() -> void:
 	col.add_child(_name)
 	_text = Label.new()
 	_text.name = "CutsceneText"
-	_text.add_theme_font_size_override("font_size", 18)
+	_text.add_theme_font_size_override("font_size", GameTheme.read_size(18))
 	_text.add_theme_color_override("font_color", Color(0.94, 0.9, 0.82))
 	_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -88,15 +90,7 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", Color(1, 1, 1, 0.45))
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	col.add_child(_hint)
-	skip_button = Button.new()
-	skip_button.name = "CutsceneSkip"
-	skip_button.text = "건너뛰기 ▶▶"
-	skip_button.focus_mode = Control.FOCUS_NONE
-	skip_button.tooltip_text = "오프닝 건너뛰기 (Esc)"
-	skip_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip_button.position = Vector2(-140, 16)
-	skip_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip_button.pressed.connect(skip)
+	skip_button = GameTheme.skip_button("CutsceneSkip", skip)
 	add_child(skip_button)
 	# 장면 사이 검정 (맨 위, 자막 · 버튼보다는 아래)
 	_black = ColorRect.new()
@@ -241,7 +235,7 @@ func _draw_art() -> void:
 func _picture(index: int) -> Texture2D:
 	var i: int = clampi(index, 0, PICTURE_COUNT - 1)
 	if not _pictures.has(i):
-		var path: String = PICTURE_PATH % i
+		var path: String = ARRIVE if i == 3 else PICTURE_PATH % i
 		var tex: Texture2D = null
 		if ResourceLoader.exists(path):
 			tex = load(path) as Texture2D

@@ -64,10 +64,10 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	OpeningCutscene.skip_next = true
 	_clean()
-	await _test_flags()
+	_test_flags()
 	await _test_reward()
 	await _test_ending()
-	await _test_broken_files()
+	_test_broken_files()
 	_clean()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
@@ -113,19 +113,19 @@ func _test_reward() -> void:
 	current_scene._after_action()
 	await create_timer(1.3).timeout
 	await _frames(10)
-	_check(current_scene.scene_file_path == gs.REWARD_SCENE and gs.run.picks_left > 0, "귀환 → 보상 화면 (남은 고르기 %d)" % gs.run.picks_left)
+	_check(current_scene.scene_file_path == gs.REWARD_SCENE and gs.run.spoils.picks_left > 0, "귀환 → 보상 화면 (남은 고르기 %d)" % gs.run.spoils.picks_left)
 	var got: int = gs.run.territory.gold
-	var offer: PackedStringArray = gs.run.edict_offer.duplicate()
-	var picks: int = gs.run.picks_left
+	var offer: PackedStringArray = gs.run.spoils.edict_offer.duplicate()
+	var picks: int = gs.run.spoils.picks_left
 	_check(got > gold, "금화 %d → %d" % [gold, got])
 	await _restart()
 	_check(current_scene.scene_file_path == gs.REWARD_SCENE and gs.run.territory.gold == got and gs.run.field_flags.has("slain:e_t5"), "껐다 켜도 보상 화면 · 금화 %d · 잡은 적 그대로" % gs.run.territory.gold)
-	_check(gs.run.edict_offer == offer and gs.run.picks_left == picks, "같은 전리품 3장 · 고르기 %d번 그대로" % gs.run.picks_left)
+	_check(gs.run.spoils.edict_offer == offer and gs.run.spoils.picks_left == picks, "같은 전리품 3장 · 고르기 %d번 그대로" % gs.run.spoils.picks_left)
 	(_find("Skip") as Button).pressed.emit()
 	await _frames(3)
-	var left: int = gs.run.picks_left
+	var left: int = gs.run.spoils.picks_left
 	await _restart()
-	_check(gs.run.picks_left == left and left < picks, "하나 고른 뒤 끄면 그다음부터 (남은 고르기 %d)" % gs.run.picks_left)
+	_check(gs.run.spoils.picks_left == left and left < picks, "하나 고른 뒤 끄면 그다음부터 (남은 고르기 %d)" % gs.run.spoils.picks_left)
 	current_scene._go_territory()
 	await _frames(10)
 	await _restart()

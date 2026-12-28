@@ -51,7 +51,7 @@ func _rules() -> TerritoryRules:
 
 
 func on() -> bool:
-	return _terr().realm_money
+	return true
 
 
 func note_fought(ids: Array) -> void:

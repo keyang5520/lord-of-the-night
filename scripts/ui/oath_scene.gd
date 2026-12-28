@@ -48,7 +48,7 @@ var _bg: Texture2D
 static func oath(named: String, count: int) -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "OathScene"
-	var data: RescueData = RunState.rescue_data(named)
+	var data: RescueData = RescueLog.rescue_data(named)
 	scene._friend = DarkActor.new(String(ACTORS.get(named, "")))
 	scene._lit = clampi(count, 1, LAMPS)
 	if data.oath_promise != "":
@@ -82,14 +82,7 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_lord = DarkActor.new("mirabel")
 	_bg = DarkHud.tex("bg/camp_night")
-	var skip_button := Button.new()
-	skip_button.name = "OathSkip"
-	skip_button.text = "건너뛰기 ▶▶"
-	skip_button.focus_mode = Control.FOCUS_NONE
-	skip_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	skip_button.position = Vector2(-140, 16)
-	skip_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	skip_button.pressed.connect(close)
+	var skip_button: Button = GameTheme.skip_button("OathSkip", close)
 	add_child(skip_button)
 	_next()
 

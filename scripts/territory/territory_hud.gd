@@ -490,6 +490,21 @@ func _mood_top3() -> String:
 
 
 ## ② 자원 바
+## 아직 쓸 일이 없는 칸은 숨기고, 처음 손에 들어오거나 쓰이는 날 나타남 (그때 한 번 반짝). 한 번 보인 칸은 계속 보임
+var _open_cells: Dictionary = {}
+
+
+func _open_cell(key: String, panel: Control, on: bool) -> void:
+	if _open_cells.get(key, false):
+		return
+	var first: bool = not _open_cells.has(key)
+	_open_cells[key] = on
+	panel.visible = on
+	if on and not first and panel.is_inside_tree():
+		panel.modulate = Color(1.6, 1.5, 1.1)
+		panel.create_tween().tween_property(panel, "modulate", Color.WHITE, 0.9)
+
+
 func _refresh_resources() -> void:
 	var cap: int = _t.blood_cap()
 	var blood: Dictionary = _cells.blood
@@ -515,6 +530,8 @@ func _refresh_resources() -> void:
 			tied += _t.pending_need_total(res)
 		if tied > 0:  # 기다리는 예비 현장에 필요한 양 (C-116)
 			cell.panel.tooltip_text += "\n기다리는 현장에 필요 %d" % tied
+	for group: String in _cells:
+		_open_cell(group, _cells[group].panel, group in ["blood", "gold", "wood", "food"] or (_t.logistics.group_total(group) > 0 and _t.day >= 2) or _t.day >= 5)
 	var edible: int = _t.edible()
 	_cells.food.value.text = str(edible)
 	_cells.food.value.add_theme_color_override("font_color", CozyTheme.BAD if _t.food_short() else CozyTheme.INK)
@@ -627,8 +644,8 @@ func show_gains(list: Array[Dictionary]) -> void:
 
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
-	_day_label.text = "%s · %d일 · %d단계 " % [_t.audit.place_name(), _t.day, _t.stage]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
-	var counter: String = scene._run.counter_text() if scene._run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
+	_day_label.text = "%d일 · %s · %d단계 " % [_t.day, _t.audit.place_name(), _t.stage]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
+	var counter: String = scene._run.defense.counter_text() if scene._run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
 	_counter_label.text = "⚔ " + counter
 	_counter_label.visible = counter != ""
 	_day_label.tooltip_text = _day_label.text.strip_edges()
@@ -1280,6 +1297,7 @@ func _refresh_states() -> void:
 		if key == "suspicion":  # 공공연한 비밀 뒤엔 이름이 「소문」 (C-050, 게이지는 계속)
 			cell.title = _t.secret.gauge_name()
 		var v: int = int(values[key])
+		_open_cell("state:" + key, cell.panel, key == "suspicion" or _t.day >= 2 or v >= 40 and key == "fatigue")
 		cell.value.text = str(v) if key != "suspicion" else "%d %s" % [v, _t.secret.stage_name()]
 		var color: Color
 		match key:

@@ -50,12 +50,10 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	if String(p.get("start", "")) == "solo":
 		_solo_start(run, t)
 		return warn
-	run.oath_story = bool(p.get("oath_story", false))  # 새 이야기: 서장 단계 표 · 동료 특성 · 밤 핀이 이 값을 봐서 맨 먼저 (C-289)
-	t.realm_money = run.oath_story  # C-308
 	_skip_opening(run, t)
 	t.stage = maxi(int(p.get("stage", 1)), 1)  # 승급한 영지 (넓은 땅에 짓게 건물보다 먼저)
 	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
-	if t.realm_money and int(p.get("day", 1)) < t.wages.realm_day():  # 장부소 · 의뢰 게시판은 8일에 (C-308)
+	if int(p.get("day", 1)) < t.wages.realm_day():  # 장부소 · 의뢰 게시판은 8일에 (C-308)
 		for id: String in BuildUnlocks.REALM_BUILDINGS:
 			t.unlocks.opened.erase(id)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
@@ -67,9 +65,9 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_add_people(t, p.get("residents", {}))
 	_add_hunters(run, p.get("hunters", []), int(p.get("hunter_fatigue", 0)))
 	for named: String in p.get("exclusive_cores", []):  # 전용 아이템 핵심 재료 (C-264): 새 이야기가 아니어도 바로 만들어 볼 수 있게
-		run.exclusives[named] = "core"
+		run.gear_rack.exclusives[named] = "core"
 	for named: String in p.get("exclusives_made", []):  # 이미 만들어 찬 전용 아이템 (C-289)
-		run.exclusives[named] = "made"
+		run.gear_rack.exclusives[named] = "made"
 	_settle_picks(run, warn)
 	_add_supervisors(run, t, p.get("supervisors", []), warn)
 	_gear(run, p.lord, warn)
@@ -79,8 +77,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_research(t, p.get("research", {}), warn)
 	t.suspicion = int(p.get("suspicion", 0))
 	_set_day(run, t, int(p.get("day", 1)), int(p.get("nights_done", 0)))
-	if run.oath_story:
-		_oath_story(run, t, p.get("story", {}), warn)
+	_story(run, t, p.get("story", {}), warn)
 	_resources(t, p.get("resources", {}), warn)
 	_canteen(t, p.get("canteen", {}), warn)
 	_ledger(t, p.get("ledger", {}))
@@ -288,18 +285,18 @@ static func _add_hunters(run: RunState, entries: Array, fatigue: int) -> void:
 ## 레벨업 고르기를 다 함 (보기 첫 번째 = 동료는 방향 ①, auto_pick_by_story와 같은 셈). 칸이 차면 가장 먼저 배운 것을 잊음
 static func _settle_picks(run: RunState, warn: Array[String]) -> void:
 	for i in 200:
-		var pick: Dictionary = run.next_skill_pick()
+		var pick: Dictionary = run.training.next_skill_pick()
 		if pick.is_empty():
 			break
 		var unit_id: String = String(pick.unit_id)
 		var choice: String = String((pick.ids as Array)[0])
 		var forget: String = ""
-		if not choice.begins_with("perk:") and run.slots_full(unit_id) and not run.cards_of(unit_id).is_empty():
-			forget = run.cards_of(unit_id)[0]
-		if not run.choose_skill(choice, forget):
+		if not choice.begins_with("perk:") and run.training.slots_full(unit_id) and not run.training.cards_of(unit_id).is_empty():
+			forget = run.training.cards_of(unit_id)[0]
+		if not run.training.choose_skill(choice, forget):
 			warn.append("레벨업 고르기 못 함: %s %s" % [unit_id, choice])
-			run.discard_skill_pick()
-	run.skill_notes.clear()
+			run.training.discard_skill_pick()
+	run.training.skill_notes.clear()
 
 
 ## 관리인 ★ → 그 종류 건물 첫 채에 감독
@@ -319,23 +316,23 @@ static func _add_supervisors(run: RunState, t: TerritoryLogic, entries: Array, w
 static func _gear(run: RunState, lord: Dictionary, warn: Array[String]) -> void:
 	var weapon: Dictionary = lord.get("weapon", {})
 	if not weapon.is_empty():
-		var g: Dictionary = run.add_gear(String(weapon.id))
+		var g: Dictionary = run.gear_rack.add_gear(String(weapon.id))
 		g.plus = int(weapon.get("plus", 0))  # 강화는 대장간 · 확률이라 값만 (C-004)
-		if not run.equip("lord", int(g.uid)):
-			warn.append("무기 장착 못 함: %s (%s)" % [weapon.id, run.equip_block_reason("lord", g)])
+		if not run.gear_rack.equip("lord", int(g.uid)):
+			warn.append("무기 장착 못 함: %s (%s)" % [weapon.id, run.gear_rack.equip_block_reason("lord", g)])
 	var trinket: String = String(lord.get("accessory", ""))
 	if trinket != "":
-		var a: Dictionary = run.add_gear(trinket)
-		if not run.equip("lord", int(a.uid)):
+		var a: Dictionary = run.gear_rack.add_gear(trinket)
+		if not run.gear_rack.equip("lord", int(a.uid)):
 			warn.append("장신구 장착 못 함: %s" % trinket)
 
 
 ## 칙령: 장착 칸 · 서랍 (영지와 같은 EdictSet)
 static func _edicts(run: RunState, d: Dictionary, warn: Array[String]) -> void:
-	for card_id: String in run.edict_set.wear(d.get("equipped", []), run.edict_slots_of(CardData.Slot.BATTLE), run.edict_slots_of(CardData.Slot.HOME)):  # 제 쪽 칸에 (C-297)
+	for card_id: String in run.spoils.edict_set.wear(d.get("equipped", []), run.spoils.edict_slots_of(CardData.Slot.BATTLE), run.spoils.edict_slots_of(CardData.Slot.HOME)):  # 제 쪽 칸에 (C-297)
 		warn.append(("없는 칙령 %s" if EdictSet.load_card(card_id) == null else "칙령 장착 못 함: %s") % card_id)
 	for card_id: String in d.get("drawer", []):
-		run.edict_set.drawer.append(card_id)
+		run.spoils.edict_set.drawer.append(card_id)
 
 
 ## 밤의 땅: 밝힌 자리 (줄기 1~n칸 + 그 가지) · 1막 동안 남는 표시 · 영지 분노
@@ -361,9 +358,6 @@ static func _night(run: RunState, d: Dictionary, warn: Array[String]) -> void:
 				i += 1
 		for site_id: String in open:
 			run.field_flags["seen:" + site_id] = true
-	var rage: Dictionary = d.get("rage", {})
-	for realm: String in rage:
-		run.realm_rage[realm] = clampi(int(rage[realm]), 0, 100)
 
 
 ## 감찰 이야기 (C-136): 에버른 가 공부 · 남작의 사자
@@ -382,7 +376,7 @@ static func _set_day(run: RunState, t: TerritoryLogic, day: int, nights_done: in
 	run.night_index = maxi(nights_done - 1, 0)
 	run.night_done = true
 	run.departed = true
-	run.picks_left = 0
+	run.spoils.picks_left = 0
 	run.dawn_pending = false
 	run.deploy_site = "castle"
 	run.last_night = {"rested": false, "gained": {}, "dawn_loss": false}
@@ -429,18 +423,18 @@ static func _canteen(t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> v
 
 ## 새 이야기의 며칠 뒤 (C-289): 구출 · 7일 감찰 · 8일 선발대를 겪은 것으로. 이미 본 장면 · 알림은 비움.
 ## {estate_name, rescued: {named: 날}, wins: {named: 이긴 수}, taste, refugees, trap, audit_night, vanguard, cough}
-static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> void:
+static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> void:
 	run.field_flags[NO_CUTSCENES] = true
-	run.oath_told = true
+	run.rescue_log.oath_told = true
 	run.party_bram_set = true
-	run.oath_scenes.clear()  # 동료를 넣을 때 쌓인 서약 장면 · 띠 (구출한 밤에 이미 봄)
-	run.oath_swap = ""
+	run.rescue_log.oath_scenes.clear()  # 동료를 넣을 때 쌓인 서약 장면 · 띠 (구출한 밤에 이미 봄)
+	run.rescue_log.oath_swap = ""
 	run.party_notes.clear()
 	for named: String in d.get("rescued", {}):
-		if not run.oath_done.has(named):
+		if not run.rescue_log.oath_done.has(named):
 			warn.append("구한 사람인데 동료가 아님: %s" % named)
-		run.rescue_done.append(named)
-		run.rescue_days[named] = int(d.rescued[named])
+		run.rescue_log.rescue_done.append(named)
+		run.rescue_log.rescue_days[named] = int(d.rescued[named])
 	for named: String in d.get("wins", {}):
 		run.stories.wins[named] = int(d.wins[named])
 	for h: Dictionary in run.hunter_list:  # 특기 안내는 본 것으로
@@ -473,12 +467,23 @@ static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: A
 		t.reasons.vanguard = vanguard
 		t.reasons.baron_seen = true
 		t.reasons.defense_advice = "done"
-		run.counter = {}
+		run.defense.counter = {}
 		var field: FieldRules = load("res://data/field/rules.tres")
-		run.baron_flag = {"k": field.baron_start_k, "base": field.baron_start_k, "day": field.baron_appear_day}  # 큰길에 선 깃발 (본대는 아직 기다림)
+		run.baron_front.baron_flag = {"k": field.baron_start_k, "base": field.baron_start_k, "day": field.baron_appear_day}  # 큰길에 선 깃발 (본대는 아직 기다림)
 		if vanguard == "held":  # 물러난 길목이 거점으로
 			run.field_flags["base_open:" + rules.vanguard_base] = true
 	var quiet: Array[String] = []  # 퀘스트 단계만 맞춤 (알림 줄은 버림)
 	for i in 2:  # 첫 번째 = 지난 단계를 끝낸 것으로, 두 번째 = 「새 목표」 줄까지
 		run.quests.update(quiet)
 	run.quests.take_chapter()  # 장 제목은 본 것으로 (C-321)
+
+
+## 1일 낮을 끝내고 막 출발한 상태로 (밤을 보는 테스트가 씀)
+static func to_first_night(run: RunState) -> void:
+	for s: Dictionary in OpeningQuest.steps():  # 1장 (낮)만 끝낸 것으로. 보상은 안 줌
+		if int(s.chapter) == 1:
+			run.opening.done.append(String(s.id))
+	run.opening.chapter_shown = 1
+	run.territory.guide_on = true
+	run.field_flags[NO_CUTSCENES] = true
+	run.leave_territory()

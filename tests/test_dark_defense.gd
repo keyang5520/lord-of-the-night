@@ -9,7 +9,6 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	_run("데이터: 스위치 · 무대 둘 · 빗물통", _test_data)
 	_run("거꾸로 된 무대 · 3웨이브 · 숨 고르기", _test_waves)
 	_run("문에 닿음 = 패배 · 영주 HP 0 = 패배 · 막는 동료", _test_door)
@@ -247,22 +246,22 @@ func _crusade_run() -> RunState:
 
 func _test_run_crusade() -> void:
 	var run: RunState = _crusade_run()
-	run.start_hunters({})
-	_check(bool(run.hunters.get("active", false)) and run.carried_blood == 4 and run.carried_tonight, "교단의 진격 시작: 출발 준비에서 고른 지닌 피 4를 챙김")
-	var enc: EncounterData = run.hunters_encounter()
+	run.defense.start_hunters({})
+	_check(bool(run.defense.hunters.get("active", false)) and run.carried_blood == 4 and run.carried_tonight, "교단의 진격 시작: 출발 준비에서 고른 지닌 피 4를 챙김")
+	var enc: EncounterData = run.defense.hunters_encounter()
 	var rules: DarkRules = DarkBattleLogic.load_rules()
 	_check(enc.dark_kind == "crusade" and enc.stage == "crusade_yard" and enc.no_enrage and is_equal_approx(enc.enemy_hp_mult, rules.crusade_hp_mult) and enc.carried_blood == 4, "웨이브 전투 데이터: 새 전투 · 앞마당 무대 · 방어전 배율")
-	var logic: DarkBattleLogic = run.dark_defense(enc, 5)
+	var logic: DarkBattleLogic = run.defense.dark_defense(enc, 5)
 	_check(logic.defense_mode and logic.waves_total() == 3 and logic.later_waves.size() == 2 and logic.kind == "crusade", "새 전투 3웨이브 (남은 2웨이브 대기)")
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
 	logic.run_to_end(600.0)
 	_check(logic.is_over(), "AI 「조심스러운 손」으로 끝까지 돎 (%s · %s · 문 %d)" % [logic.result_title(), logic.time_text(), logic.door_hits])
 	var held: int = logic.wave_offset + logic.wave_index + (1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0)
 	for i in held:
-		run.hunters_battle_done(BattleOutcome.Result.VICTORY)
+		run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)
 	run.carried_blood = logic.carried_blood
 	var blood: int = run.territory.blood
-	var lines: Array[String] = run.finish_hunters()
+	var lines: Array[String] = run.defense.finish_hunters()
 	_check(run.night_done and not lines.is_empty() and run.carried_blood == 0 and run.territory.blood >= blood, "결과 적용 → 새벽 대기 · 남은 지닌 피는 창고로")
 	_check((held == 3) == (run.act_over == ""), "셋 다 막아야 1막이 이어짐 (막은 웨이브 %d → %s)" % [held, "이어짐" if run.act_over == "" else "들킨 영주"])
 

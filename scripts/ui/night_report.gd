@@ -43,7 +43,7 @@ static func _rule(color: Color, to_right: bool) -> TextureRect:
 
 
 ## 알림 줄 묶음: 나쁜 소식은 붉게, 반가운 소식은 은빛, 나머지는 옅게
-static func notes(lines: PackedStringArray, width: float) -> VBoxContainer:
+static func notes(lines: PackedStringArray, width: float, px: int = 13) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.name = "ResultLines"
 	box.add_theme_constant_override("separation", 3)
@@ -53,7 +53,7 @@ static func notes(lines: PackedStringArray, width: float) -> VBoxContainer:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(width, 0)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_font_size_override("font_size", 13)
+		label.add_theme_font_size_override("font_size", px)
 		label.add_theme_color_override("font_color", _note_color(text))
 		box.add_child(label)
 	return box

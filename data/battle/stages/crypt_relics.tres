@@ -9,6 +9,7 @@ display_name = "성물고"
 region = "crypt"
 site = "crypt"
 pin_kinds = PackedStringArray()
+backdrop = "crypt"
 light_kinds = PackedStringArray("campfire", "campfire")
 light_spots = PackedVector2Array(600, 200, 700, 330)
 light_radii = PackedFloat32Array(120, 110)

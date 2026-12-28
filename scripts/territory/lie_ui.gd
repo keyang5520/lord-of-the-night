@@ -3,6 +3,11 @@ extends RefCounted
 ## 「거짓말 한 줄기」를 영지 화면에 붙이는 곳 (LieThread): 1일 저녁 핑계 창 · 할 일 줄 · 지도 위 사람 누르기 · 말풍선 · 문 앞의 가족 · 해 질 녘.
 
 const VISIT_KEY: String = "visit"
+## 8 ~ 11일 문 앞의 사람 (LateDays 이름 → [그림, 문에서 떨어진 칸])
+const LATE_CAST: Dictionary = {
+	"varg": [["varg", Vector2(0, 2.0)]], "after": [["niko", Vector2(0, 1.9)]], "door": [["residents/farmer", Vector2(0, 1.9)]],
+	"elin": [["h_elin", Vector2(-0.8, 1.7)]], "mule": [["mule", Vector2(0.2, 2.0)]],
+}
 ## 지금 장면을 만든 것: 단계표의 함수들이 부르므로 장면이 끝날 때까지 들고 있음
 static var _maker: LieScenes = null
 
@@ -91,7 +96,10 @@ static func open(scene: Node) -> bool:
 	if not scene._calm() or scene._day_done:
 		return false
 	_maker = LieScenes.new(scene, scene._t)
-	var data: CutsceneData = _maker.build(now())
+	var id: String = String(now().get("id", ""))
+	if id.begins_with("late:"):
+		_maker = LateScenes.new(scene, scene._t)
+	var data: CutsceneData = (_maker as LateScenes).late(id.trim_prefix("late:")) if id.begins_with("late:") else _maker.build(now())
 	if data == null:
 		return false
 	scene.play_map_scene(data, func() -> void:
@@ -145,6 +153,11 @@ static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 	if who.is_empty() or String(who.kind) != "visit":
 		return out
 	var door: Vector2 = Vector2(t.logistics.door(Logistics.CASTLE)) + Vector2(0.5, 0.7)
+	if String(who.id).begins_with("late:"):
+		for row: Array in LATE_CAST.get(String(who.id).trim_prefix("late:"), []):
+			var art: Texture2D = PixelArt.character(row[0])
+			out.append({"tex": art if art != null else PixelArt.texture("companions", row[0]), "cell": door + (row[1] as Vector2)})
+		return out
 	var rows: Array = [["hanna", Vector2(-0.5, 1.7)], ["liese", Vector2(0.5, 1.8)]]
 	if String(GameState.run.field_flags.get("jonas", "")) != "drank":
 		rows.push_front(["jonas", Vector2(-1.5, 1.6)])

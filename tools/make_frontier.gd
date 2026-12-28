@@ -248,7 +248,7 @@ func _twig_steps(by_id: Dictionary, road_rows: Array[Dictionary]) -> Dictionary:
 
 
 ## 잔가지 자리 → 그 잔가지 줄 (잔가지 길로 이어진 잔가지들)의 가장 먼 칸 수
-func _twig_depths(by_id: Dictionary, road_rows: Array[Dictionary], steps: Dictionary) -> Dictionary:
+func _twig_depths(_by_id: Dictionary, road_rows: Array[Dictionary], steps: Dictionary) -> Dictionary:
 	var group: Dictionary = {}  # 잔가지 → 묶음 번호
 	var links: Dictionary = {}
 	for r in road_rows:

@@ -9,6 +9,7 @@ display_name = "핵심부 — 바깥뜰 (결전 1)"
 region = "finale"
 site = "finale"
 pin_kinds = PackedStringArray()
+backdrop = "keep"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(660, 250)
 light_radii = PackedFloat32Array(150)

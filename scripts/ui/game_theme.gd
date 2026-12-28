@@ -8,6 +8,7 @@ extends RefCounted
 ## 제목은 label.theme_type_variation = &"TitleLabel" (24) · &"HeadLabel" (20), 또는 GameTheme.title(label, 크기).
 
 ## 자주 보는 화면의 가장 작은 글자
+## 자주 보는 화면의 가장 작은 글자
 const MIN_SIZE: int = 13
 const GOLD := Color("ffcf6b")
 const BOLD: String = "res://assets/fonts/Galmuri11-Bold.ttf"
@@ -45,6 +46,45 @@ static func theme() -> Theme:
 	return _theme
 
 
+## 설정이 바뀐 뒤: 모든 화면에 걸리는 도움말 글자 크기
+static func refresh() -> void:
+	theme().set_font_size("font_size", "TooltipLabel", read_size(14))
+
+
 ## 게임이 켜질 때 한 번 (GameState)
 static func apply(tree: SceneTree) -> void:
 	tree.root.theme = theme()
+
+
+## 대사 · 도움말처럼 읽는 글의 크기: 설정 「글자 크게」면 4 더 큼
+static func read_size(px: int) -> int:
+	return px + 4 if _setting("big_text") else px
+
+
+## 설정 「또렷한 글자」 (고대비): 읽는 글은 흰색, 바탕은 거의 검정
+static func contrast() -> bool:
+	return _setting("high_contrast")
+
+
+static func _setting(key: String) -> bool:
+	var tree := Engine.get_main_loop() as SceneTree
+	var gs: Node = tree.root.get_node_or_null("GameState") if tree != null else null  # 이름으로 부르면 화면 없는 테스트에서 컴파일이 안 됨
+	return gs != null and bool(gs.get(key))
+
+
+## 장면의 「건너뛰기」 버튼: 어디서나 오른쪽 위 같은 자리 · 같은 모양
+static func skip_button(node_name: String, on_press: Callable, key: String = " (Esc)") -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = "건너뛰기" + key
+	b.focus_mode = Control.FOCUS_NONE
+	MoonTheme.style_button(b, 8.0)
+	b.add_theme_font_size_override("font_size", 14)
+	b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	b.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	b.offset_left = -16.0
+	b.offset_right = -16.0
+	b.offset_top = 12.0
+	b.offset_bottom = 12.0
+	b.pressed.connect(on_press)
+	return b

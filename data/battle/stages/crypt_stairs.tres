@@ -9,6 +9,7 @@ display_name = "재투성이 계단"
 region = "crypt"
 site = "crypt"
 pin_kinds = PackedStringArray()
+backdrop = "crypt"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(620, 250)
 light_radii = PackedFloat32Array(130)

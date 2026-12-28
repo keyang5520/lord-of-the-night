@@ -11,4 +11,4 @@ side = 1
 grade = 2
 tags = PackedStringArray("shadow")
 value = 40.0
-effect_text = "밤에 오르는 영지 분노 −40%"
+effect_text = "밤에 오르는 의심 −40%"

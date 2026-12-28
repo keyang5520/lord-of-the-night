@@ -62,7 +62,6 @@ func _run() -> void:
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var run: RunState = gs.run
 	var t: TerritoryLogic = run.territory
-	t.realm_money = true
 	t.first_days = false
 	t.kitchen.add_dish(0, "bread", 30)
 	t.day_scenes.rng.seed = 5

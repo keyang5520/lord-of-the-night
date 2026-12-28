@@ -7,7 +7,6 @@ var _failures: int = 0
 
 
 func _init() -> void:
-	RunState.default_story = false  # 옛 이야기의 영주 스킬 · 밤 규칙을 봄
 	_run("전투 요청: 스위치 종류 · 무대 · 밤 시계 · 불 꺼진 땅 옆", _test_request)
 	_run("지닌 피 챙기기: 출정 때 창고에서 · 밤 동안 이어짐 · 귀환하면 돌아옴 · 저장", _test_carry)
 	_run("즉결 · 정산: 영주 AI 「조심스러운 손」 · 같은 씨앗 = 같은 결과 · 영주 HP · 재주", _test_instant)
@@ -209,25 +208,25 @@ func _test_instant() -> void:
 	for u in DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run).stage_units:
 		if u.data.id == bram:
 			plain_ally = u.data.attack
-	run.edict_set.drawer.append("hungry_night")
-	run.equip_edict("hungry_night")
-	run.edict_set.drawer.append("blood_oath")
-	run.equip_edict("blood_oath")
+	run.spoils.edict_set.drawer.append("hungry_night")
+	run.spoils.equip_edict("hungry_night")
+	run.spoils.edict_set.drawer.append("blood_oath")
+	run.spoils.equip_edict("blood_oath")
 	run.battles_tonight = 0
 	var buffed: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run)
 	var buffed_ally: int = 0
 	for u in buffed.stage_units:
 		if u.data.id == bram:
 			buffed_ally = u.data.attack
-	_check(run.has_edict("hungry_night") and buffed.get_lord().data.attack == roundi(plain_atk * 1.2), "칙령 「굶주린 밤」: 그 밤 첫 전투 영주 공격력 +20%% (%d → %d)" % [plain_atk, buffed.get_lord().data.attack])
+	_check(run.spoils.has_edict("hungry_night") and buffed.get_lord().data.attack == roundi(plain_atk * 1.2), "칙령 「굶주린 밤」: 그 밤 첫 전투 영주 공격력 +20%% (%d → %d)" % [plain_atk, buffed.get_lord().data.attack])
 	buffed.rng.seed = 1
 	buffed.start()
 	_check(buffed.snatch_damage() > DarkRules.new().snatch_power * plain_atk, "… 그대로 낚아채기 피해가 됨 (%d)" % buffed.snatch_damage())
-	_check(run.has_edict("blood_oath") and buffed_ally > plain_ally, "칙령 「피의 서약」: 동료 공격력 + (%d → %d)" % [plain_ally, buffed_ally])
+	_check(run.spoils.has_edict("blood_oath") and buffed_ally > plain_ally, "칙령 「피의 서약」: 동료 공격력 + (%d → %d)" % [plain_ally, buffed_ally])
 	run.battles_tonight = 1
 	_check(DarkBattleLogic.from_encounter(run.night_encounter(asks[0]), run).get_lord().data.attack == plain_atk, "둘째 전투부터는 「굶주린 밤」이 안 걸림")
-	run.unequip_edict("hungry_night")
-	run.unequip_edict("blood_oath")
+	run.spoils.unequip_edict("hungry_night")
+	run.spoils.unequip_edict("blood_oath")
 	# 영주 HP가 밤 내내 이어짐
 	run.hp["lord"] = 77
 	var carried: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram, brann]), run)
@@ -301,7 +300,7 @@ func _test_rout_retreat() -> void:
 	_check((run.territory.blood if run.territory != null else run.blood) <= before + 5 + 1, "잃은 지닌 피는 창고로 안 돌아옴 (들어온 것은 전리품 피뿐)")
 	# 쫓겨 돌아옴: 영주 HP 0
 	var run2: RunState = _new_run()
-	var bram2: String = run2.add_hunter(2, "archer", "브람", "h_bram")
+	var _bram2: String = run2.add_hunter(2, "archer", "브람", "h_bram")
 	run2.carried_blood = 4
 	run2.carried_tonight = true
 	var night2: NightMapLogic = _night_with(run2, {"e_t1": _pin("bandit", "e_t1", ["bandit|bandit_archer"])})

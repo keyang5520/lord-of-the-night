@@ -152,18 +152,18 @@ func _defense() -> void:
 			var run: RunState = _party_run(seed_value, int(row[2]))
 			run.territory.secret.hunters_tonight = true
 			run.carry_pick = 5
-			run.start_hunters({})
-			run.hunters["defense"] = (row[3] as Dictionary).duplicate()
+			run.defense.start_hunters({})
+			run.defense.hunters["defense"] = (row[3] as Dictionary).duplicate()
 			if bool((row[3] as Dictionary).get("trap", false)):
-				(run.hunters["prep"] as Dictionary)["trap"] = true
+				(run.defense.hunters["prep"] as Dictionary)["trap"] = true
 			if int((row[3] as Dictionary).get("gate", 0)) > 0:
-				(run.hunters["prep"] as Dictionary)["gate"] = 1
-				run.hunters["waves"] = HuntersLogic.waves(run._territory_rules(), run.territory.stage, 1, run.hunters["prep"])
+				(run.defense.hunters["prep"] as Dictionary)["gate"] = 1
+				run.defense.hunters["waves"] = HuntersLogic.waves(run._territory_rules(), run.territory.stage, 1, run.defense.hunters["prep"])
 			if String(row[1]) != "":
-				run.counter = {"realm": String(row[1])}
-				run.hunters["counter"] = String(row[1])
-				run.hunters["waves"] = run._counter_waves()
-			var logic: DarkBattleLogic = run.dark_defense(run.hunters_encounter(), seed_value * 7)
+				run.defense.counter = {"realm": String(row[1])}
+				run.defense.hunters["counter"] = String(row[1])
+				run.defense.hunters["waves"] = run.defense._counter_waves()
+			var logic: DarkBattleLogic = run.defense.dark_defense(run.defense.hunters_encounter(), seed_value * 7)
 			logic.ai_policy = DarkTypes.Policy.CAREFUL
 			logic.run_to_end(900.0)
 			var held: int = logic.wave_index + (1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0)
@@ -207,7 +207,7 @@ func _party_run(seed_value: int, level: int, count: int = 4) -> RunState:
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	run.levels["lord"] = level
 	for named: String in (["h_bram", "h_brann", "h_sera", "h_elin"] as Array).slice(0, count):
-		var data: RescueData = RunState.rescue_data(named)
+		var data: RescueData = RescueLog.rescue_data(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = level
 	return run
 
@@ -261,7 +261,7 @@ func _finale() -> void:
 			run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 			run.levels["lord"] = 10
 			for named: String in ["h_bram", "h_brann", "h_sera", "h_elin"]:
-				var data: RescueData = RunState.rescue_data(named)
+				var data: RescueData = RescueLog.rescue_data(named)
 				run.levels[run.add_hunter(2, data.job, data.display_name, named)] = 10
 			run.carried_blood = 10
 			run.carried_tonight = true
@@ -440,7 +440,6 @@ func _nights() -> void:
 		var lord_hp: float = 0.0
 		var injured: int = 0
 		var names: String = ""
-		var homes: int = 0
 		for seed_value in range(1, NIGHT_RUNS + 1):
 			var run := RunState.new(load("res://data/run/stage1_field.tres"))
 			run.rng.seed = seed_value * 31 + day
@@ -450,7 +449,7 @@ func _nights() -> void:
 			run.night_index = day - 1
 			var hunters: Array = [run.add_hunter(_star, "archer", "브람", "h_bram")]
 			if day >= 3:
-				hunters.append(run.add_hunter(mini(_star, RunState.rescue_data("h_brann").join_star), "warrior", "브란", "h_brann"))  # 브란은 ★1로 합류 (C-203 4-1)
+				hunters.append(run.add_hunter(mini(_star, RescueLog.rescue_data("h_brann").join_star), "warrior", "브란", "h_brann"))  # 브란은 ★1로 합류 (C-203 4-1)
 			names = "브람" if day < 3 else "브람 · 브란"
 			for id: String in ["lord"] + hunters:
 				run.levels[id] = day
@@ -509,7 +508,6 @@ func _nights() -> void:
 					if run.injured.has(id) or float(run.hp.get(id, max_hp)) / maxf(max_hp, 1.0) < GO_HOME_HP:
 						hurt = true
 				if hurt:
-					homes += 1
 					break
 			routs += 1 if night.routed else 0
 			carried += run.carried_blood

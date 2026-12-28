@@ -1063,6 +1063,8 @@ func works_in(p: Dictionary, phase: String) -> bool:
 	var shift: String = p.get("shift", "day")
 	if phase == "day" and _terr() != null and _terr().wages != null and _terr().wages.striking(p):
 		return false  # 태업 (C-186)
+	if _terr() != null and int(p.get("shut_day", -1)) == _terr().day:
+		return false  # 의심 10↑: 문을 걸어 잠근 날 (SecretLogic.shut_in)
 	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p)
 
 
@@ -1155,7 +1157,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "빈혈", "value": v.anemia})
 	list.append_array(place_reasons(p))
 	if t.wages != null and t.wages.heavy_on():  # 세율 무겁게 (C-186)
-		list.append({"text": "쓸 것까지 내다 팖" if t.realm_money else "세금이 무거움", "value": r.tax_heavy_mood})
+		list.append({"text": "쓸 것까지 내다 팖", "value": r.tax_heavy_mood})
 	if int(p.get("debt", 0)) > 0:  # 외상 (C-186): 빚이 남은 동안
 		list.append({"text": "품삯이 밀림 (금화 %d)" % int(p.debt), "value": r.wage_unpaid_mood})
 	if p.race == "dwarf":

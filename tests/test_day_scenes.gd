@@ -13,7 +13,6 @@ func _run() -> void:
 	_bet()
 	_bread()
 	_mate()
-	_windows()
 	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
 	quit(1 if _fails > 0 else 0)
 
@@ -30,7 +29,6 @@ func _land(day: int) -> RunState:
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var run: RunState = gs.run
 	var t: TerritoryLogic = run.territory
-	t.realm_money = true
 	t.day = day
 	t.rng.seed = 5
 	t.day_scenes.rng.seed = 5
@@ -186,18 +184,3 @@ func _mate() -> void:
 	_check(ally.talent_cd == 9.0, "두 번은 아님")
 
 
-func _windows() -> void:
-	print("[무작위 사건 창]")
-	var hits: Array[int] = [0, 0]
-	for k in 2:
-		var t: TerritoryLogic = _copy(6)
-		t.realm_money = k == 0
-		t.suspicion = 60
-		for i in 30:
-			t.secret.event = {}
-			t.band_events.event = {}
-			t.band_events.last_day.clear()
-			t.secret.morning([] as Array[String])
-			if not t.secret.event.is_empty() or not t.band_events.event.is_empty():
-				hits[k] += 1
-	_check(hits[0] == 0 and hits[1] > 0, "새 이야기 %d번 · 옛 규칙 %d번 (30일)" % hits)

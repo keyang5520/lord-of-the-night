@@ -9,6 +9,7 @@ display_name = "동쪽 큰길 (사연 · 장부의 이름)"
 region = "story"
 site = "story"
 pin_kinds = PackedStringArray()
+backdrop = "post"
 light_kinds = PackedStringArray("campfire")
 light_spots = PackedVector2Array(680, 250)
 light_radii = PackedFloat32Array(190)

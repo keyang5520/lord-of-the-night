@@ -41,7 +41,7 @@ rows = Array[Dictionary]([{
 }, {
 "answer": "",
 "done": "",
-"from": 2,
+"from": 3,
 "goal": "하루에 하나씩 셋 다 외우기 (6일까지)",
 "grade": 0,
 "id": "c1s",

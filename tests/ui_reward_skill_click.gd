@@ -10,7 +10,6 @@ var _failures: int = 0
 
 
 func _initialize() -> void:
-	RunState.default_story = false  # 옛 이야기의 규칙을 검사함 (새 이야기로 옮기면 이 줄을 지움)
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
 	create_timer(120.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (120초) — 멈춤")
@@ -61,12 +60,12 @@ func _center(c: Control) -> Vector2:
 
 ## 지금 보이는 레벨업 스킬 카드 하나를 눌러 확인 창 → [예]. 고른 스킬 id를 돌려줌 ("" = 실패)
 func _pick_one(gs: Node, label: String) -> String:
-	var pick: Dictionary = gs.run.next_skill_pick()
+	var pick: Dictionary = gs.run.training.next_skill_pick()
 	_check(not pick.is_empty(), "%s: 레벨업 스킬 고르기가 있음 %s" % [label, pick])
 	if pick.is_empty():
 		return ""
 	var unit_id: String = pick.unit_id
-	var full: bool = gs.run.slots_full(unit_id)
+	var full: bool = gs.run.training.slots_full(unit_id)
 	await create_timer(1.4).timeout  # 카드가 저절로 뒤집힐 때까지 (C-267)
 	var card: Control = _find(current_scene, "Skill_")
 	_check(card != null, "%s: 스킬 카드가 보임" % label)
@@ -87,7 +86,7 @@ func _pick_one(gs: Node, label: String) -> String:
 	if full:
 		_check(_text_of(current_scene).contains("잊어야 한다"), "%s: 칸이 차서 잊을 스킬 고르기로 넘어감" % label)
 	else:
-		_check(gs.run.cards_of(unit_id).has(skill_id) or gs.run.skill_offer.get("unit_id", "") != unit_id, "%s: 「%s」 배움 → 다음으로 넘어감" % [label, skill_id])
+		_check(gs.run.training.cards_of(unit_id).has(skill_id) or gs.run.training.skill_offer.get("unit_id", "") != unit_id, "%s: 「%s」 배움 → 다음으로 넘어감" % [label, skill_id])
 	return skill_id
 
 
@@ -118,22 +117,22 @@ func _run() -> void:
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
 	gs.run.opening.skip()
-	gs.run.picks_left = 0  # 전리품 없이 바로 레벨업 스킬
+	gs.run.spoils.picks_left = 0  # 전리품 없이 바로 레벨업 스킬
 	gs.run.levels["lord"] = 2
 	change_scene_to_file(REWARD_SCENE)
 	await _frames(5)
 	gs.first_guide.clear()
 	ConfirmBox.close_any()
 	print("[영주 Lv2 · 새 성장 규칙 (C-203 3-1): 영주 스킬 3개 중 1개]")
-	var offer: Dictionary = gs.run.next_skill_pick()
+	var offer: Dictionary = gs.run.training.next_skill_pick()
 	_check((offer.get("ids", []) as Array).size() == 3 and (offer.ids as Array).all(func(id: String) -> bool: return id.begins_with("dh_")), "후보 3장 · 모두 새 영주 스킬 %s" % [offer.get("ids", [])])
 	var picked: String = await _pick_one(gs, "영주")
-	_check(_count(current_scene, "Skill_") == 0 or gs.run.skill_offer.get("unit_id", "") != "lord", "고른 뒤 영주 카드가 남아 있지 않음")
-	_check(gs.run.lord_equipped().has(picked) and gs.run.lord_equipped().size() == 4, "빈 칸이 있어 바로 장착 (서장을 건너뛴 런: 장막 · 속삭임 · 가호 + 고른 것 = 4칸) (%s)" % ", ".join(PackedStringArray(gs.run.lord_equipped())))
+	_check(_count(current_scene, "Skill_") == 0 or gs.run.training.skill_offer.get("unit_id", "") != "lord", "고른 뒤 영주 카드가 남아 있지 않음")
+	_check(gs.run.training.lord_equipped().has(picked) and gs.run.training.lord_equipped().size() == 4, "빈 칸이 있어 바로 장착 (서장을 건너뛴 런: 장막 · 속삭임 · 가호 + 고른 것 = 4칸) (%s)" % ", ".join(PackedStringArray(gs.run.training.lord_equipped())))
 	var hid0: String = gs.run.add_hunter(2, "archer", "브란", "h_brann")
 	gs.run.levels[hid0] = 3
-	gs.run.skill_offer = {}
-	_check(gs.run.next_skill_pick().is_empty(), "동료 3레벨: 새 규칙에선 방향 고르기가 없음 (4-4)")
+	gs.run.training.skill_offer = {}
+	_check(gs.run.training.next_skill_pick().is_empty(), "동료 3레벨: 새 규칙에선 방향 고르기가 없음 (4-4)")
 
 	gs.delete_save()
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
