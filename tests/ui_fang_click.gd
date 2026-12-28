@@ -10,7 +10,7 @@ func _run() -> void:
 	TestPreset.to_first_night(gs.run)
 	gs.field_region_chosen = true
 	var run: RunState = gs.run
-	var bran: RescueData = RescueLog.rescue_data(OpeningQuest.BRANN)
+	var bran: RescueData = RescueData.of(OpeningQuest.BRANN)
 	run.add_hunter(bran.join_star, bran.job, bran.display_name, bran.id)
 	run.rescue_log.oath_scenes.clear()
 	for s: Dictionary in OpeningQuest.steps():

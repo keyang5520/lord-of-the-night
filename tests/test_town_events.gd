@@ -87,14 +87,12 @@ func _test_inspection_story() -> void:
 	var said: Array[String] = t.audit.meet_envoy("bold")
 	_check(t.suspicion == sus + t.rules.audit_envoy_bold_suspicion and said.any(func(l: String) -> bool: return l.contains("맹랑하다")) and said[-1].contains("법은 우리 편") and t.audit.meet_envoy("polite").is_empty(), "남작의 사자: 직접 나서면 의심 +3 · 한 번만")
 	# 에버른 가 공부
-	_check(t.audit.study_block(2) != "" and t.audit.study_block(3) == "" and t.audit.study_card() == "crest", "공부는 3~6일, 첫 장은 문장")
-	var wrong: Array[String] = t.audit.study("crest", "붉은 달과 박쥐", 3)
-	_check(wrong[0].contains("아가씨 댁 문장") and t.audit.studied.is_empty() and t.audit.study_block(3).contains("내일"), "틀리면 세바스 한마디 · 내일 다시")
-	var right: Array[String] = t.audit.study("crest", "은 백합과 물레방아", 4)
-	_check(t.audit.studied == ["crest"] and right[0].contains("1/3") and t.audit.study_card() == "mother", "맞히면 외움 ✓ → 다음 장")
-	t.audit.study("mother", "엘레오노라 에버른", 5)
-	var last: Array[String] = t.audit.study("river", "은여울 강", 6)
-	_check(t.audit.studied.size() == 3 and last[-1].contains("죽은 사람들뿐") and t.audit.study_block(6) == "다 외움", "셋 다 외우면 세바스")
+	_check(t.audit.study_block(5) != "" and t.audit.study_block(6) == "", "식탁 연습은 감찰 전날 한 번")
+	_check(t.audit.study("crest", "붉은 달과 박쥐") != "" and t.audit.studied.is_empty(), "틀리면 못 외움")
+	for page: String in AuditLogic.STUDY_ORDER:
+		t.audit.study(page, String(AuditLogic.STUDY[page].answer))
+	var worry: int = t.suspicion
+	_check(t.audit.finish_study(6).contains("3개") and t.suspicion < worry and t.audit.study_block(6) != "", "셋을 외우고 의심이 덜함 · 하루에 끝")
 	var copy := AuditLogic.new(t)
 	copy.load_dict(JSON.parse_string(JSON.stringify(t.audit.to_dict())))
 	_check(copy.studied.size() == 3 and copy.envoy_choice == "bold" and copy.study_day == 6, "저장: 공부 · 사자")

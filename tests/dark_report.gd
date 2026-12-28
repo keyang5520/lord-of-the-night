@@ -41,7 +41,7 @@ const BATTLES: Array = [
 
 
 func _init() -> void:
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	for arg in OS.get_cmdline_user_args():
 		var key: String = arg.get_slice("=", 0)
 		var value: String = arg.get_slice("=", 1)
@@ -150,7 +150,7 @@ func _party_run(seed_value: int, level: int, count: int = 4) -> RunState:
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	run.levels["lord"] = level
 	for named: String in (["h_bram", "h_brann", "h_sera", "h_elin"] as Array).slice(0, count):
-		var data: RescueData = RescueLog.rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = level
 	return run
 
@@ -186,7 +186,7 @@ func _realms() -> void:
 ## 핵심부 결전 (연속 3판): 영지마다 런 하나로 — 지닌 피 · 동료 HP · 영주 HP가 판 사이에 이어짐. 파티 = 영주 + 1막 동료 넷 (10레벨, 길드 3레벨)
 func _finale() -> void:
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
-	var stages: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
+	var stages: PackedStringArray = DarkRules.kept().finale_stages
 	print("⑥ 핵심부 결전 (연속 3 · 조심스러운 손 · 챙긴 피 10 · 각 %d번)" % NIGHT_RUNS)
 	print("  영지   1판 승   2판 승   3판 승 (= 결전 승리)   끝 영주HP   끝 지닌 피   걸린 시간")
 	for realm: String in ["west", "east", "south", "north"]:
@@ -204,7 +204,7 @@ func _finale() -> void:
 			run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 			run.levels["lord"] = 10
 			for named: String in ["h_bram", "h_brann", "h_sera", "h_elin"]:
-				var data: RescueData = RescueLog.rescue_data(named)
+				var data: RescueData = RescueData.of(named)
 				run.levels[run.add_hunter(2, data.job, data.display_name, named)] = 10
 			run.carried_blood = 10
 			run.carried_tonight = true
@@ -212,7 +212,7 @@ func _finale() -> void:
 			for i in battles.size():
 				var request: Dictionary = {"enemies": Array(String(battles[i]).split("|")), "enemy_level": int(map.finale[realm].level), "initiative": EncounterData.Initiative.PLAYER_FIRST,
 					"dark_kind": "finale", "dark_stage": stages[mini(i, stages.size() - 1)], "finale": true,
-					"dark_mult": [DarkBattleLogic.load_rules().finale_hp_mult, DarkBattleLogic.load_rules().finale_atk_mult]}
+					"dark_mult": [DarkRules.kept().finale_hp_mult, DarkRules.kept().finale_atk_mult]}
 				var enc: EncounterData = run.night_encounter(request)
 				var logic: DarkBattleLogic = run.instant_battle(enc, seed_value * 13 + i) as DarkBattleLogic
 				seconds += logic.time
@@ -288,7 +288,7 @@ func _skills() -> void:
 	print("  스킬              승률   시간    달아남  남은피  영주HP  쓰러진동료")
 	var names: Array = ["(기본 3개)"]
 	var loadouts: Array = ["dh_veil|dh_whisper|dh_bless"]
-	for id: String in DarkBattleLogic.load_rules().lord_skill_ids:
+	for id: String in DarkRules.kept().lord_skill_ids:
 		if not id in ["dh_veil", "dh_whisper", "dh_bless"]:
 			names.append((load("res://data/skills/%s.tres" % id) as SkillData).display_name)
 			loadouts.append("dh_veil|dh_whisper|dh_bless|" + id)
@@ -322,7 +322,7 @@ func _encounter(b: Array, blood: int) -> EncounterData:
 	enc.stage = String(b[1])
 	enc.carried_blood = blood
 	enc.rules = load("res://data/battle/rules.tres")
-	var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+	var dark_rules: DarkRules = DarkRules.kept()
 	enc.dark_kind = "night"  # 보통 전투의 적별 배율 (night_unit_mult)
 	if String(b[0]).contains("경계 강적") or String(b[0]).contains("문지기"):  # 강한 몹 배율 (단계 4): 자리마다 따로 정한 값이 먼저
 		var gate: bool = String(b[0]).contains("문지기")
@@ -392,7 +392,7 @@ func _nights() -> void:
 			run.night_index = day - 1
 			var hunters: Array = [run.add_hunter(_star, "archer", "하겐", "h_bram")]
 			if day >= 3:
-				hunters.append(run.add_hunter(mini(_star, RescueLog.rescue_data("h_brann").join_star), "warrior", "브란", "h_brann"))  # 브란은 ★1로 합류 (C-203 4-1)
+				hunters.append(run.add_hunter(mini(_star, RescueData.of("h_brann").join_star), "warrior", "브란", "h_brann"))  # 브란은 ★1로 합류 (C-203 4-1)
 			names = "하겐" if day < 3 else "하겐 · 브란"
 			for id: String in ["lord"] + hunters:
 				run.levels[id] = day

@@ -299,7 +299,7 @@ func _test_gone_sites() -> void:
 	var night: NightMapLogic = _night(6)
 	var map: NightMapData = night.map
 	var need: Array[String] = [night.rules.favor_quest_site]
-	for r: RescueData in RescueLog.rescues():
+	for r: RescueData in RescueData.all():
 		if r.site != "":
 			need.append(r.site)
 	need.append_array(NightMapLogic.SIDE_PATH.keys())
@@ -480,10 +480,10 @@ func _test_faces() -> void:
 	run.start()
 	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터
 	var enc: EncounterData = run.make_field_encounter(["bandit", "bandit"], 1, EncounterData.Initiative.PLAYER_FIRST)
-	var plain: DarkBattleLogic = DarkBattleLogic.from_encounter(enc, run)
+	var plain: DarkBattleLogic = run.battle_of(enc)
 	enc.gold_mult = 1.5
 	enc.blood_mult = 2.25
-	var rich: DarkBattleLogic = DarkBattleLogic.from_encounter(enc, run)
+	var rich: DarkBattleLogic = run.battle_of(enc)
 	for logic: DarkBattleLogic in [plain, rich]:
 		for unit in logic.units:
 			if unit.team == BattleUnit.Team.ENEMY:

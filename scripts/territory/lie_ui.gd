@@ -3,10 +3,10 @@ extends RefCounted
 ## 「거짓말 한 줄기」를 영지 화면에 붙이는 곳 (LieThread): 1일 저녁 핑계 창 · 할 일 줄 · 지도 위 사람 누르기 · 말풍선 · 문 앞의 가족 · 해 질 녘.
 
 const VISIT_KEY: String = "visit"
-## 8 ~ 11일 문 앞의 사람 (LateDays 이름 → [그림, 문에서 떨어진 칸])
+## 8 ~ 10일 문 앞의 사람 (LateDays 이름 → [그림, 문에서 떨어진 칸])
 const LATE_CAST: Dictionary = {
 	"varg": [["varg", Vector2(0, 2.0)]], "after": [["niko", Vector2(0, 1.9)]], "door": [["residents/farmer", Vector2(0, 1.9)]],
-	"eyes": [["doctor", Vector2(0, 1.9)]], "mule": [["mule", Vector2(0.2, 2.0)]],
+	"eyes": [["doctor", Vector2(0, 1.9)]],
 }
 ## 지금 장면을 만든 것: 단계표의 함수들이 부르므로 장면이 끝날 때까지 들고 있음
 static var _maker: LieScenes = null
@@ -162,7 +162,7 @@ static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 	if t.audit.refugee_due(t.day):
 		for i in LieScenes.MARCH.size():
 			rows.append([LieScenes.MARCH[i], Vector2(-1.8 + i * 1.2, 2.6 + (i % 2) * 0.5)])
-	if String(who.id) == "jonas" and String(GameStore.now.run.field_flags.get("jonas", "")) != "drank":
+	if String(who.id) == "jonas" and String(GameStore.now.run.field_flags.get(Flags.JONAS, "")) != "drank":
 		rows.push_front(["jonas", Vector2(-1.5, 1.6)])
 	for row: Array in rows:
 		out.append({"tex": PixelArt.character(row[0]), "cell": door + row[1]})

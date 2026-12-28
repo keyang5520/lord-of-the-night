@@ -17,14 +17,14 @@ var _player: AudioStreamPlayer
 func ring(scene: TerritoryScene) -> void:
 	rings += 1
 	_left = RING_SECONDS
-	if DisplayServer.get_name() == "headless" or GameStore.now.sfx_volume <= 0.001 or not ResourceLoader.exists(SOUND):
+	if DisplayServer.get_name() == "headless" or GameSettings.now.sfx_volume <= 0.001 or not ResourceLoader.exists(SOUND):
 		return
 	if _player == null:
 		_player = AudioStreamPlayer.new()
 		_player.stream = load(SOUND)
 		_player.process_mode = Node.PROCESS_MODE_ALWAYS  # 처음 안내가 게임을 멈춰도 끝까지 울림
 		scene.add_child(_player)
-	_player.volume_db = linear_to_db(GameStore.now.sfx_volume)
+	_player.volume_db = linear_to_db(GameSettings.now.sfx_volume)
 	_player.play()
 
 

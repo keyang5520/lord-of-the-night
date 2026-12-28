@@ -6,7 +6,9 @@ extends RefCounted
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
-const REALM_BUILDINGS: Array[String] = ["quest_board", "tax_office"]
+const REALM_BUILDINGS: Array[String] = ["quest_board", "tax_office", "fence", "torch_pillar"]
+## 연구 「장사」를 안 해도 그 다음 날 저절로 열리는 건물 (금화를 쓸 곳)
+const SHOP: String = "shop"
 
 ## 이름표 (짓기 목록 · 툴팁의 묶음 이름일 뿐, 규칙은 조건만 봄)
 const LABELS: Array[String] = ["", "① 살아남기", "② 다듬기", "③ 돌의 성"]
@@ -125,7 +127,7 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 		"stage":
 			return t.stage >= int(arg)
 		"research":  # 지하 연구실 (C-154): 그 연구가 끝났나
-			return t.research.done.has(arg)
+			return t.research.done.has(arg) or (data.id == SHOP and t.day > t.wages.realm_day())
 	return false
 
 
@@ -235,10 +237,10 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 	var arg: String = data.unlock_arg
 	match data.unlock_by:
 		"first_res":
-			return "%s 처음 %s 열립니다" % [josa(TerritoryLogic.resource_name(arg), "을", "를"), "만들면" if arg in ["plank", "brick", "steel", "flour", "mana_stone"] else "얻으면"]
+			return "%s 처음 %s 열립니다" % [josa(Goods.title(arg), "을", "를"), "만들면" if arg in ["plank", "brick", "steel", "flour", "mana_stone"] else "얻으면"]
 		"res_peak":
 			var res: String = arg.get_slice(":", 0)
-			return "%s 한 번이라도 %s개 쌓이면 열립니다 (지금까지 %d)" % [josa(TerritoryLogic.resource_name(res), "이", "가"), arg.get_slice(":", 1), int(peak.get(res, 0))]
+			return "%s 한 번이라도 %s개 쌓이면 열립니다 (지금까지 %d)" % [josa(Goods.title(res), "이", "가"), arg.get_slice(":", 1), int(peak.get(res, 0))]
 		"built":
 			return "%s 처음 지으면 열립니다" % josa(name_now(arg), "을", "를")
 		"level":
@@ -259,7 +261,7 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 			return "승급 의식 뒤에 열립니다"
 		"research":
 			var r: ResearchData = ResearchLogic.data(arg)
-			return "지하 연구실: 「%s」 연구 뒤에 열립니다" % (r.display_name if r != null else arg)
+			return "지하 연구실: 「%s」 연구 뒤에 열립니다%s" % [r.display_name if r != null else arg, " (안 해도 %d일에)" % (t.wages.realm_day() + 1) if id == SHOP else ""]
 	return "아직 열리지 않았습니다"
 
 

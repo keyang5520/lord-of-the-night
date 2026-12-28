@@ -110,9 +110,9 @@ func _run() -> void:
 	var before: Dictionary = JSON.parse_string(_snapshot())
 	await _press("PauseSettings")
 	_check(_find("SetVolume") != null and _find("StorageToggle") != null, "환경설정")
-	var shake: bool = gs.fx_shake
+	var shake: bool = GameSettings.now.fx_shake
 	await _press("SetShake")
-	_check(gs.fx_shake != shake, "화면 흔들림 바뀜")
+	_check(GameSettings.now.fx_shake != shake, "화면 흔들림 바뀜")
 	await _press("SetShake")
 	await _shot("pause_settings")
 	await _esc()

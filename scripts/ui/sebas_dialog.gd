@@ -70,30 +70,7 @@ func _ready() -> void:
 	band.add_theme_constant_override("separation", 0)
 	band.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(band)
-	_face = TextureRect.new()
-	_face.name = "SebasFace"
-	_face.texture = Portraits.texture("sebas")
-	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_face.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_face.offset_left = 90
-	_face.offset_right = 90 + PORTRAIT * 0.98
-	_face.offset_top = -24 - 6 - PORTRAIT
-	_face.offset_bottom = -24 - 6
-	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_face)
-	_face_r = TextureRect.new()  # 미라벨 (오른쪽, 「[미라벨] 」 줄)
-	_face_r.name = "MirabelFace"
-	_face_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_face_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_face_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_face_r.offset_left = -90 - PORTRAIT * 0.98
-	_face_r.offset_right = -90
-	_face_r.offset_top = -24 - 6 - PORTRAIT
-	_face_r.offset_bottom = -24 - 6
-	_face_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face_r.visible = false
-	add_child(_face_r)
+	_build_faces()
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -163,6 +140,34 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else MoonTheme.BLOOD)
 	bottom.add_child(_hint)
 	_show_line()
+
+
+## 양쪽 얼굴: 세바스 (왼쪽) · 미라벨 (오른쪽)
+func _build_faces() -> void:
+	_face = TextureRect.new()
+	_face.name = "SebasFace"
+	_face.texture = Portraits.texture("sebas")
+	_face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	_face.offset_left = 90
+	_face.offset_right = 90 + PORTRAIT * 0.98
+	_face.offset_top = -24 - 6 - PORTRAIT
+	_face.offset_bottom = -24 - 6
+	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_face)
+	_face_r = TextureRect.new()  # 미라벨 (오른쪽, 「[미라벨] 」 줄)
+	_face_r.name = "MirabelFace"
+	_face_r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_face_r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_face_r.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_face_r.offset_left = -90 - PORTRAIT * 0.98
+	_face_r.offset_right = -90
+	_face_r.offset_top = -24 - 6 - PORTRAIT
+	_face_r.offset_bottom = -24 - 6
+	_face_r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_face_r.visible = false
+	add_child(_face_r)
 
 
 func _process(delta: float) -> void:

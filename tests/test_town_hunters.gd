@@ -25,15 +25,15 @@ func _test_gear_equip() -> void:
 	var _leather := run.gear_rack.add_gear("leather_armor")
 	_check(run.gear_rack.equip_block_reason("lord", blade) == "" and run.gear_rack.equip_block_reason("hunter", blade) == "무기군이 다름", "철 칼: 영주는 됨, 리라(궁수)는 무기군이 다름")
 	_check(run.gear_rack.equip_block_reason("hunter", bow) == "" and run.gear_rack.equip_block_reason("lord", plate).begins_with("갑옷 없음"), "리라: 활은 됨 · 갑옷은 아무도 못 낌 (C-056)")
-	var ring: Dictionary = run.gear_rack.add_gear("iron_ring")
-	_check(run.gear_rack.equip("lord", blade.uid) and not run.gear_rack.equip("lord", plate.uid) and run.gear_rack.equip("lord", ring.uid), "영주 칼 + 장신구 (쇠 반지)")
+	var ring: Dictionary = run.gear_rack.add_gear("skull_ring")
+	_check(run.gear_rack.equip("lord", blade.uid) and not run.gear_rack.equip("lord", plate.uid) and run.gear_rack.equip("lord", ring.uid), "영주 칼 + 장신구 (해골 반지)")
 	var encounter: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord: UnitData = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
 	var base: UnitData = load("res://data/units/lord.tres")
-	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp and lord.defense == base.defense + 3, "영주: 철 칼 공격 +3 · 쇠 반지 방어 +3")
+	_check(lord.attack == base.attack + 3 and lord.max_hp == base.max_hp and lord.gear_options.has("survive_once"), "영주: 철 칼 공격 +3 · 해골 반지 효과")
 	run.gear_rack.equip("blacksmith", ring.uid)
 	_check(run.gear_rack.equipped_gear("lord", "accessory").is_empty() and run.gear_rack.equipped_gear("blacksmith", "accessory").uid == ring.uid, "다른 사람이 끼면 원래 주인에게서 벗겨짐")
-	_check(run.gear_rack.add_trinket("iron_ring").contains("+1") and int(ring.plus) == 1, "같은 장신구를 또 얻으면 「+」 (C-056)")
+	_check(run.gear_rack.add_trinket("skull_ring").contains("+1") and int(ring.plus) == 1, "같은 장신구를 또 얻으면 「+」 (C-056)")
 	blade.plus = 3
 	blade.element = "fire"
 	lord = run.party_member(encounter, encounter.party.find(load("res://data/units/lord.tres")))
@@ -176,7 +176,7 @@ func _test_growth_paths() -> void:
 	pick = run.training.next_skill_pick()
 	_check(pick.get("unit_id", "") == "lord" and int(pick.level) == 2 and pick.ids.all(func(id: String) -> bool: return id.begins_with("refine_")), "영주 2레벨: 강화 고르기 (%s)" % [pick.get("ids", [])])
 	var lord: UnitData = load("res://data/units/lord.tres")
-	var card_id: String = String(DarkBattleLogic.load_rules().lord_skill_ids[0])
+	var card_id: String = String(DarkRules.kept().lord_skill_ids[0])
 	run.training.learn("lord", card_id)
 	run.training.lord_refines[card_id] = {"cd": 0, "pow": 1}
 	var plain: SkillData = RunState.load_card(card_id)
@@ -187,9 +187,9 @@ func _test_growth_paths() -> void:
 	# 장신구 효과 (C-056)
 	var plug: Dictionary = run.gear_rack.add_gear("dwarf_earplug")
 	run.gear_rack.equip("lord", int(plug.uid))
-	var logic := DarkBattleLogic.from_encounter(encounter, run)
+	var logic := run.battle_of(encounter)
 	var _lord_unit: BattleUnit = logic.get_lord()
-	_check(run.gear_rack.random_trinket("boss") != "" and run.spoils.spoil_info("trinket:iron_ring").text.contains("방어력 +3"), "장신구 무작위 · 전리품 글")
+	_check(run.gear_rack.random_trinket("boss") != "" and run.spoils.spoil_info("trinket:skull_ring").text.contains("HP 1로 버팀"), "장신구 무작위 · 전리품 글")
 
 
 func _test_hunters() -> void:
@@ -462,7 +462,7 @@ func _test_no_hunter_sources() -> void:
 func _test_star5() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
-	var masters: Array = RescueLog.rescues().filter(func(r: RescueData) -> bool: return r.fit != "")
+	var masters: Array = RescueData.all().filter(func(r: RescueData) -> bool: return r.fit != "")
 	_check(masters.size() == 21 and masters.filter(func(r: RescueData) -> bool: return r.source == "contract").size() == 9, "★5 감독 21 (밤 핀 12 · 명인 계약서 9) + 드워프 호감 2")
 	_check(run.rescue_log.rescue_pins(15).is_empty(), "밤 핀으로 오는 ★5는 없음 (영입 쪽지 · 계약서로만, C-123)")
 	run.recruit("m_lodge")
@@ -494,7 +494,7 @@ func _test_star5() -> void:
 	t.dark_merchant.contract_open = true
 	t.dark_merchant.fill(15, t.rng)
 	var contract: Array = t.dark_merchant.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "contract")
-	_check(contract.size() == 1 and RescueLog.rescue_data(String(contract[0].id)).source == "contract", "문지기를 잡은 뒤 (단계 3) 어둠의 상인에 명인 계약서")
+	_check(contract.size() == 1 and RescueData.of(String(contract[0].id)).source == "contract", "문지기를 잡은 뒤 (단계 3) 어둠의 상인에 명인 계약서")
 	t.gold = 999
 	t.blood = 99
 	t.dark_merchant.buy(contract[0])

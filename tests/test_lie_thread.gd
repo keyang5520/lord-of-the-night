@@ -93,13 +93,6 @@ func _test_react() -> void:
 	_check(LieThread.table_witness(run)[1].contains("킥킥"), "식탁: 웃어넘긴 이야기로 돌아옴")
 	run.territory.day = 9
 	_check(LieThread.today(run).is_empty() and LieThread.gossip(run, 0) == "", "어젯밤 일이 없으면 안 뜸")
-	run.field_flags["last_night"] = {"day": 9.0, "lit": 4.0, "escaped": 0.0}
-	run.territory.day = 10
-	_check(String(LieThread.today(run).get("id", "")) == "lit:0", "불빛 속에서 여러 번 낚아챈 밤: 횃불을 세던 사람")
-	LieThread.answer_react(run, "lit:0", true)
-	run.field_flags["last_night"] = {"day": 10, "lit": 9}
-	run.territory.day = 11
-	_check(LieThread.today(run).is_empty(), "불빛 이야기는 사흘에 한 번")
 	var early: RunState = _story(3)
 	early.field_flags.merge({"lie:said:window": "sick", "last_night": {"day": 2, "escaped": 2}})
 	_check(String(LieThread.today(early).id) == "wine" and LieThread.lead(early).contains("손이 있대요") and int(early.field_flags["lie:seen"]) == 2, "정해진 물음의 날에도 첫마디에 어젯밤이 묻어남")
@@ -122,7 +115,7 @@ func _test_night() -> void:
 	_check(night.must_choose_event(night.pin_here()) != null and night.site_work.pin_options().size() == 3, "꼭 하나를 고름")
 	night.site_work.act("choice:0")
 	_check(night.flags.jonas == "drank" and int(night.flags.jonas_day) == 4 and int(night.loot.blood) == 10 and night.suspicion == 10, "마심: 피 10 · 의심 +10")
-	_check(LieThread.jonas_site({}, 5, night.rules) == "e_t1" and LieThread.jonas_site(night.flags, 5, night.rules) == "", "못 만났으면 5일 밤 동쪽 길목")
+	_check(NightPins.jonas_site({}, 5, night.rules) == "e_t1" and NightPins.jonas_site(night.flags, 5, night.rules) == "", "못 만났으면 5일 밤 동쪽 길목")
 	var other: NightMapLogic = _night(run, 4)
 	other.site = "w_t3"
 	other.site_work.act("choice:2")
@@ -190,10 +183,11 @@ func _test_late() -> void:
 	_check(LieThread.today(run).get("id", "") == "late:eyes", "10일 낮: 남작이 보낸 의사 (누구나)")
 	var worry: int = run.territory.suspicion
 	LateDays.answer(run, "eyes", "scare")
-	_check(run.territory.suspicion > worry + 10 and String(BaronPlan.finale_battles(run.field_flags)[0]).split("|").size() < String(BaronPlan.finale_battles({})[0]).split("|").size(), "진짜로 짚게 하면 의심이 크게 · 결전 첫 판 적 −1")
+	_check(run.territory.suspicion > worry + 10 and String(FinalePlan.finale_battles(run.field_flags)[0]).split("|").size() < String(FinalePlan.finale_battles({})[0]).split("|").size(), "진짜로 짚게 하면 의심이 크게 · 결전 첫 판 적 −1")
 	run.field_flags["prep10:powder"] = true
 	run.territory.day = 11
-	_check(LieThread.today(run).get("id", "") == "late:mule" and LieThread.miss(run).contains("노새"), "11일 낮: 노새 · 안 만나도 지나감")
+	_check(LieThread.today(run).is_empty(), "11일 낮: 문 앞에 오는 사람 없음")
+	_check(str(BaronPlan.dawn_lines(run, 11)).contains("노새"), "11일 새벽: 노새는 한 줄")
 	var text: String = str(BaronScenes.varg_ledger(run).pages)
 	_check(text.contains("정말이었네"), "11일 장부에 바르그의 값")
 
@@ -220,7 +214,7 @@ func _test_trust() -> void:
 func _test_star() -> void:
 	var run: RunState = _story(12)
 	for named: String in ["h_brann", "h_bram", "h_sera", "h_kas", "h_elin"]:
-		var d: RescueData = RescueLog.rescue_data(named)
+		var d: RescueData = RescueData.of(named)
 		_check(d.join_star == 2, "%s: ★2로 합류" % d.display_name)
 		run.levels[run.add_hunter(d.join_star, d.job, d.display_name, named)] = 8
 		run.stories.wins[named] = 30

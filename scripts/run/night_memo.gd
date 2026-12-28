@@ -29,11 +29,11 @@ static func count(flags: Dictionary, night_day: int, what: String) -> int:
 
 
 ## 전투 하나가 끝날 때
-static func add_battle(flags: Dictionary, night_day: int, logic: DarkBattleLogic) -> void:
+static func add_battle(flags: Dictionary, night_day: int, witnesses: int, lit: int, lit_kills: int) -> void:
 	add(flags, night_day, BATTLES)
-	add(flags, night_day, WITNESS, logic.witness_escaped)
-	add(flags, night_day, LIT, logic.lit_snatches)
-	add(flags, night_day, LIT_KILLS, logic.lit_kills)
+	add(flags, night_day, WITNESS, witnesses)
+	add(flags, night_day, LIT, lit)
+	add(flags, night_day, LIT_KILLS, lit_kills)
 
 
 ## 다음 날 사람들이 말할 일 하나: 목격자를 놓침이 마신 것보다 급함. "witness" · "drank" · ""

@@ -165,7 +165,7 @@ static func home_pick(run: RunState, id: String, on_change: Callable, width: flo
 	if int(h.get("home", 0)) == 0:
 		uids.push_front(0)
 	for uid: int in uids:
-		homes.add_item("집: 없음 (영주 집 바닥)" if uid == 0 else "집: %s" % run.territory.home_name(run.territory.by_uid(uid)))
+		homes.add_item("집: 영주 집 바닥" if uid == 0 else "집: %s" % run.territory.home_name(run.territory.by_uid(uid)))
 		if uid == int(h.get("home", 0)):
 			homes.select(homes.item_count - 1)
 	homes.disabled = uids.size() <= 1
@@ -177,12 +177,12 @@ static func home_pick(run: RunState, id: String, on_change: Callable, width: flo
 
 
 ## 카드 한 장 (CardTile, C-113 공통 카드 씬). 이름 Card_<id>. 얼굴은 assets/ui/portraits/<id>.png가 있으면 그것, 없으면 조합 도트
-static func make_card(info: Dictionary, portrait: Texture2D) -> Button:
+static func make_card(info: Dictionary, portrait: Texture2D, height: float = CARD_SIZE.y) -> Button:
 	var chips: Array[Dictionary] = []
 	for item: Dictionary in info.traits:
 		chips.append({"text": String(item.name), "color": TIER_COLORS.get(String(item.tier), TIER_COLORS.normal)})
 	var face: Texture2D = CardTile.art(PORTRAIT_PATH % String(info.get("art_id", info.id)))
-	return CardTile.create().setup({"id": info.id, "star": info.star, "size": CARD_SIZE, "art": face if face != null else portrait,
+	return CardTile.create().setup({"id": info.id, "star": info.star, "size": Vector2(CARD_SIZE.x, height), "art_height": 104.0 - (CARD_SIZE.y - height), "art": face if face != null else portrait,
 		"name": info.name, "subs": [info.role], "chips": chips, "foots": info.effect})
 
 

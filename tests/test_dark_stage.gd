@@ -44,7 +44,7 @@ func _stage_ids() -> PackedStringArray:
 
 func _in_light(stage: DarkStageData, p: Vector2) -> bool:
 	if stage.moon:  # 달빛: 구름 그림자 (시작 자리) 밖이면 불빛
-		var rules: DarkRules = DarkBattleLogic.load_rules()
+		var rules: DarkRules = DarkRules.kept()
 		for x in stage.cloud_spots:
 			if absf(p.x - x) < rules.cloud_width / 2.0:
 				return false
@@ -56,7 +56,7 @@ func _in_light(stage: DarkStageData, p: Vector2) -> bool:
 
 
 func _test_stages() -> void:
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	var ids: PackedStringArray = _stage_ids()
 	_check(ids.size() >= 1 and ids.has("east_camp_01"), "무대 틀 %d개 (동쪽 야영지 east_camp_01 포함)" % ids.size())
 	for id in ids:
@@ -118,8 +118,8 @@ func _test_csv() -> void:
 
 
 func _test_data() -> void:
-	_check(ResourceLoader.exists(DarkBattleLogic.RULES_PATH) and load(DarkBattleLogic.RULES_PATH) is DarkRules, "data/battle/dark_rules.tres가 DarkRules로 읽힘")
-	var r: DarkRules = DarkBattleLogic.load_rules()
+	_check(ResourceLoader.exists(DarkRules.PATH) and load(DarkRules.PATH) is DarkRules, "data/battle/dark_rules.tres가 DarkRules로 읽힘")
+	var r: DarkRules = DarkRules.kept()
 	_check(is_equal_approx(r.stage_width, 900.0) and is_equal_approx(r.stage_height, 500.0) and is_equal_approx(r.tick, 0.1), "무대 900 × 500 · 계산 0.1초")
 	_check(r.blood_max == 10 and is_equal_approx(r.snatch_cooldown, 1.5) and is_equal_approx(r.snatch_power, 2.0) and r.lord_exposed_sec > 0.0, "지닌 피 상한 10 · 낚아채기 1.5초 · ×2.0 · 불빛 안에서 드러나는 시간 %s초 (C-204, 밸런스 값)" % r.lord_exposed_sec)
 	_check(is_equal_approx(r.dawn_from, 45.0) and is_equal_approx(r.dawn_speed, 12.0) and r.retreat_minutes == 60, "새벽빛 45초부터 초당 12 · 철수 +60분")

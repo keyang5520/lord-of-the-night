@@ -4,6 +4,18 @@ extends Resource
 ## 전부 임시 값 (docs/changes/C-004). 거리는 무대 단위 (900 × 500), 시간은 초.
 ## 피해 공식 · 적 레벨 · 상태 값은 옛 BattleRules에서 옮겨 온 것 (단계 6에서 BattleRules를 지움).
 
+const PATH: String = "res://data/battle/dark_rules.tres"
+
+static var _kept: DarkRules = null
+
+
+## 처음 한 번만 읽고 기억 (C-233)
+static func kept() -> DarkRules:
+	if _kept == null:
+		_kept = load(PATH) as DarkRules if ResourceLoader.exists(PATH) else DarkRules.new()
+	return _kept
+
+
 @export_group("불빛 속 낚아채기")
 ## 피해 배율 · 쓰러뜨렸을 때 지닌 피 · 손이 돌아오는 초 (어둠 속은 snatch_cooldown) · 드러난 뒤 맞기 시작할 때까지의 초
 @export var lit_snatch_power: float = 2.0
@@ -206,7 +218,9 @@ extends Resource
 @export var early_power: Dictionary = {}
 ## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
 ## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
-@export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.4], [4, 1.0, 2.7], [5, 1.0, 2.3], [6, 1.0, 1.35], [7, 1.0, 1.7], [99, 1.0, 1.55]]
+@export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.4], [4, 1.0, 2.7], [5, 1.0, 2.3], [6, 1.0, 1.35], [7, 1.0, 1.7], [99, 0.95, 1.35]]
+## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력 (밤 전투 · 강적)
+@export var crowd_mult: Array[float] = [0.2, 0.25]
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
 @export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
@@ -492,8 +506,8 @@ func dawn_from_at(night_hour: float) -> float:
 @export var grab_dark_attack: float = 0.3
 @export var grab_cooldown: float = 8.0
 ## 응급 처치 · 향 피우기 (엘린): 회복량 · 대기 · 동료 HP가 이 비율 아래일 때 씀 · 향 대기 (반지름 · 초는 연기 값)
-@export var aid_heal: int = 50
-@export var aid_cooldown: float = 8.0
+@export var aid_heal: int = 24
+@export var aid_cooldown: float = 9.0
 @export var aid_hp_ratio: float = 0.7
 @export var incense_cooldown: float = 18.0
 ## 되받아침 패시브 (전사 · 버서커 · 수인): 맞으면 바로 기본 공격 1번, 그 뒤 N초는 다시 안 함

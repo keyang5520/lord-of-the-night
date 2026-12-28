@@ -24,9 +24,9 @@ const TINT_DARK := Color(0.72, 0.75, 0.92)
 const TINT_LIT := Color(1.0, 0.97, 0.88)
 
 ## 같은 편끼리 겹치면 비켜 그리기 (C-229): 그림 폭의 이만큼은 떨어짐 · 앞뒤로는 이만큼 (무대 좌표) · 한 유닛이 비켜 서는 한도 (옆 · 앞뒤)
-const ASIDE_WIDE: float = 0.62
+const ASIDE_WIDE: float = 0.8
 const ASIDE_DEEP: float = 30.0
-const ASIDE_MOST := Vector2(62.0, 26.0)
+const ASIDE_MOST := Vector2(84.0, 26.0)
 ## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
 const ASIDE_FOE: float = 0.85
 
@@ -45,6 +45,9 @@ var _lord_dash: Vector2 = Vector2.INF
 var fx := DarkSkillFx.new(self)
 ## 커서가 가리킨 유닛 (이름 · HP 바를 보여 줌)
 var _pointed: DarkUnit = null
+## 커서가 가리킨 적의 그림: 맨 앞에 밝게, 겹친 둘레는 한 겹 어둡게 (난전에서 표적이 안 묻히게)
+var _front: DarkActor = null
+const FRONT_NEAR := Vector2(80.0, 60.0)
 var _back: ColorRect
 var ground_mat: ShaderMaterial
 
@@ -348,6 +351,10 @@ func foot_of(p: Vector2) -> Vector2:
 
 
 func draw_actor(who: DarkActor, p: Vector2, tint: Color, white: bool) -> void:
+	if _front != null and who != _front:
+		var off: Vector2 = (p - _front.shown).abs()
+		if off.x < FRONT_NEAR.x and off.y < FRONT_NEAR.y:
+			tint = tint.darkened(0.35)
 	var k: float = dot() * HERO_DOT
 	var foot: Vector2 = foot_of(p)
 	var shadow: Texture2D = DarkHud.tex("hero/shadow")
@@ -434,6 +441,7 @@ func _draw() -> void:
 	var aim: SkillData = scene.aim
 	var hover: DarkUnit = scene.enemy_at(scene.mouse_stage) if scene.mouse_on and not scene.over else null
 	_pointed = _find_pointed(hover)
+	_front = actor(hover) if hover != null else null
 	var first_mark: DarkUnit = scene.first_target()
 	var units: Array[DarkUnit] = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.escaped and u.entered)
 	units.sort_custom(func(a: DarkUnit, b: DarkUnit) -> bool: return seat(a).y < seat(b).y)
@@ -453,6 +461,8 @@ func _draw() -> void:
 		_draw_unit(logic, unit, d)
 	if not lord_drawn:
 		_draw_lord(logic)
+	if _front != null and hover.hp > 0:
+		_draw_unit(logic, hover, d)
 	if scene.opening != null:
 		scene.opening.draw_bearer(self)
 	fx.draw_over()
@@ -876,7 +886,7 @@ func _draw_fx(d: float) -> void:
 				var w: float = DarkHud.text_width(String(one.text)) + 14.0
 				var head: Vector2 = unit_top(one.unit) / u - Vector2(w / 2.0, 24.0)
 				head.x = clampf(head.x, 4.0, size.x / u - w - 4.0)
-				head.y = maxf(head.y, 78.0 if scene.gimmick_view != null else 32.0)  # 위쪽 안내 줄 아래로
+				head.y = maxf(head.y, (104.0 if scene.gimmick_view.is_telling() else 78.0) if scene.gimmick_view != null else 32.0)  # 위쪽 안내 줄 아래로
 				DarkHud.panel(self, head.x, head.y, w, 18, DarkHud.GOLD)
 				DarkHud.text(self, head + Vector2(w / 2.0, 3), String(one.text), DarkHud.INK, "s", 0)
 			"bite":  # 영주가 물림 · 맞음: 흰 이빨 자국 두 줄

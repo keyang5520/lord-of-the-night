@@ -56,7 +56,6 @@ signal door_knocked(unit: DarkUnit)
 ## 강한 몹이 큰 기술을 모으기 시작 / 끝 (쏘았거나 끊김)
 signal cast_changed(unit: DarkUnit, on: bool)
 
-const RULES_PATH: String = "res://data/battle/dark_rules.tres"
 
 ## 맞힌 적에게 거는 상태 효과 (스킬의 효과 부품 → 상태)
 const HIT_STATUSES: Dictionary = {
@@ -232,22 +231,22 @@ var door_most: int = 0
 
 ## run이 있으면 그 런의 레벨 · 이어지는 HP를 쓴다 (없으면 테스트 전투: party_levels · party_cards 고정).
 ## p_dark: 규칙 값을 바꿔 끼울 때 (테스트). 비면 data/battle/dark_rules.tres
-static func from_encounter(encounter: EncounterData, run: RunState = null, p_dark: DarkRules = null) -> DarkBattleLogic:
+static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_dark: DarkRules = null) -> DarkBattleLogic:
 	var logic := DarkBattleLogic.new()
-	logic.dark = p_dark if p_dark != null else load_rules()
+	logic.dark = p_dark if p_dark != null else DarkRules.kept()
 	logic.rules = encounter.rules if encounter.rules != null else BattleRules.new()
 	var found: DarkStageData = DarkStageData.find(encounter.stage)
 	logic.stage = found if found != null else DarkStageData.fallback()
 	var list: Array[BattleUnit] = []
 	for i in encounter.party.size():
-		var data: UnitData = run.party_member(encounter, i) if run != null else party_member(encounter, i)
+		var data: UnitData = side.units[i] if side != null else party_member(encounter, i)
 		if data == null:
 			continue  # 부상으로 이번 밤엔 못 나감
 		var unit: BattleUnit = BattleUnit.new(data, BattleUnit.Team.PLAYER, 0) if data.is_lord else DarkUnit.new(data, BattleUnit.Team.PLAYER)
-		if run != null:
-			unit.hp = run.carried_hp(data)
+		if side != null:
+			unit.hp = side.hp[i]
 		if data.is_lord:
-			logic.lord_level = int(run.levels.get("lord", 1)) if run != null else (int(encounter.party_levels[i]) if i < encounter.party_levels.size() else 1)
+			logic.lord_level = side.lord_level if side != null else (int(encounter.party_levels[i]) if i < encounter.party_levels.size() else 1)
 		list.append(unit)
 		if unit is DarkUnit:
 			var ally: DarkUnit = unit
@@ -281,17 +280,17 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 	logic.blood_base = encounter.blood_base
 	logic.no_dawn = encounter.no_enrage
 	logic.kind = encounter.dark_kind
-	if run != null:
-		logic.snatch_up = run.training.lord_refines.get(LordTraining.SNATCH, {})
-	logic.lord_walks = encounter.lord_stands or (run != null and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
+	if side != null:
+		logic.snatch_up = side.snatch_up
+	logic.lord_walks = encounter.lord_stands or (side != null and logic.dark.lord_shown_kinds.has(encounter.dark_kind))  # 밤 전투: 영주가 처음부터 무대에 보이고 걸어 다님 (C-306)
 	logic.lord_stands = logic.lord_walks or encounter.dark_kind == "opening"
 	logic.lesson = encounter.lesson
 	if encounter.intro == "bram_rescue":  # 서장 「몰린 사냥꾼」 (6-1): 하겐은 불 곁에서 늑대에 몰린 채 · 한 입 물린 HP로 시작
 		for ally in logic.stage_units:
-			if ally.is_ally() and ally.data.id == RunState.GUEST_ID:
+			if ally.is_ally() and ally.data.id == GuestIds.HAGEN:
 				ally.hp = ally.data.max_hp - roundi(ally.data.max_hp * logic.dark.prologue_bram_bite)
 				logic.cornered = ally
-				logic.corner_holds = run != null
+				logic.corner_holds = side != null
 				logic.corner_at = logic.dark.oath_bram_corner if logic.corner_holds else logic.dark.prologue_bram_corner
 	logic.dawn_from = logic.dark.dawn_from_at(encounter.night_hour)
 	logic.thirst_gauge = encounter.thirst
@@ -304,11 +303,11 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 		logic.start_mode = DarkTypes.Start.AMBUSH
 	elif encounter.enemy_first:
 		logic.start_mode = DarkTypes.Start.ENEMY_FIRST
-	if run != null and run.territory != null:  # 피 보상은 영지 단계 표로 (C-050)
-		logic.blood_stage = run.territory.stage
+	if side != null and side.blood_stage > 0:  # 피 보상은 영지 단계 표로 (C-050)
+		logic.blood_stage = side.blood_stage
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
-	logic.pick_lord_skills(run)
+	logic.pick_lord_skills(side != null)
 	if encounter.beats != null:
 		if encounter.dark_kind == "rescue":  # 구출 전투 (C-259): 적도 레벨 · 배율대로
 			var foes: Array[UnitData] = []
@@ -318,20 +317,10 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 		else:
 			logic.beats = DarkBeatRunner.new(logic, encounter.beats, encounter.enemies)
 	if encounter.gimmicks:
-		logic.gimmick = DarkGimmick.find(logic, encounter)
+		logic.gimmick = GimmickMaker.find(logic, encounter)
 	if DarkMenace.fits(logic):
 		logic.menace = DarkMenace.new(logic)
 	return logic
-
-
-## 전투 규칙 (C-233: 처음 한 번만 읽고 기억)
-static var _rules_kept: DarkRules = null
-
-
-static func load_rules() -> DarkRules:
-	if _rules_kept == null:
-		_rules_kept = load(RULES_PATH) as DarkRules if ResourceLoader.exists(RULES_PATH) else DarkRules.new()
-	return _rules_kept
 
 
 ## 적 사본: 새 전투의 적 HP 배율 + 적 레벨 (HP · 공격 · 경험치). 같은 적은 같은 사본을 써야 이름이 A, B로 나뉜다
@@ -355,18 +344,16 @@ func add_item(item: ItemData, count: int) -> void:
 
 
 ## 영주 스킬 칸: 영주 데이터에 낀 것 가운데 지닌 피를 쓰는 스킬 (최대 4). 없으면 시작 스킬
-## run: 런의 영주는 서장을 끝냈으니 서장에서 얻는 스킬도. 새 이야기의 영주는 배운 것이 없으면 빈 채로 (낚아채기만)
-func pick_lord_skills(run: RunState = null) -> void:
+## in_run: 새 이야기의 영주는 배운 것이 없으면 빈 채로 (낚아채기만)
+func pick_lord_skills(in_run: bool = false) -> void:
 	lord_skills.clear()
 	var lord: BattleUnit = get_lord()
 	if lord != null:
 		for skill in lord.data.skills:
 			if skill.cost_type == BattleTypes.Cost.CARRIED_BLOOD and lord_skills.size() < 4:
 				lord_skills.append(skill)
-	if lord_skills.is_empty() and kind != "rescue" and (run == null):  # 구출 시험판도 새 이야기 (C-320)
+	if lord_skills.is_empty() and kind != "rescue" and not in_run:  # 구출 시험판도 새 이야기 (C-320)
 		var ids: Array = Array(dark.start_skills)
-		if run != null and dark.prologue_skill != "":
-			ids.insert(1, dark.prologue_skill)
 		for id: String in ids:
 			var path: String = "res://data/skills/%s.tres" % id
 			if ResourceLoader.exists(path):

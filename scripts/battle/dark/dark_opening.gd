@@ -62,7 +62,7 @@ func _ready() -> void:
 	_line.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.8)))
 	scene.center(_line, "tc", 46.0)
 	scene.lesson_label = _line
-	add_child(GameTheme.skip_button("SkipButton", skip_all, ""))
+	add_child(GameTheme.skip_button("SkipButton", skip_all))
 	_shade = ColorRect.new()
 	_shade.name = "EndShade"
 	_shade.color = Color(0.01, 0.0, 0.02, 0.0)
@@ -118,6 +118,13 @@ func _lesson() -> String:
 		if String(row["do"]) == "learn" and String(row.who) == runner.learning:
 			return row.text
 	return ""
+
+
+## Esc = 건너뛰기 (다른 장면과 같게). 조준 중이면 전투가 받아 조준만 취소, 메뉴가 떠 있으면 메뉴가 받음
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel") and not event.is_echo() and not scene.over and not scene.is_aiming() and not get_tree().paused:
+		get_viewport().set_input_as_handled()
+		skip_all()
 
 
 func skip_all() -> void:

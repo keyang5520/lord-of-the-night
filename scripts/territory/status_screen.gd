@@ -308,7 +308,7 @@ func _fill_info() -> void:
 		awaken.add_theme_font_size_override("font_size", 18)
 		var cost: int = run.awaken_cost()
 		var reason: String = run.awaken_block_reason()
-		awaken.text = "각성 완료" if cost == 0 else "영주 각성 %d/3 · 피의 제단으로" % (run.awakening + 1)  # 각성은 지하실에서 (C-201)
+		awaken.text = "각성 완료" if cost == 0 else "영주 각성 %d/%d · 피의 제단으로" % [run.awakening + 1, RunState.awaken_top(run)]  # 각성은 지하실에서 (C-201)
 		awaken.disabled = cost == 0 or run.territory == null or run.territory.research.facility_level("altar") == 0
 		var next_text: String = RunState.AWAKEN_TEXT[run.awakening] if run.awakening < RunState.AWAKEN_TEXT.size() else ""
 		scene.tip_on(awaken, "awaken_big", func() -> String: return next_text + (" · 피 %d" % cost if cost > 0 else "") + ("\n[color=#ff7060]%s[/color]" % reason if reason != "" and cost > 0 else ""))
@@ -397,7 +397,7 @@ func _details() -> Array[Array]:
 	if is_lord():
 		var dark: DarkRules = load("res://data/battle/dark_rules.tres")
 		lines.append(["본모습", "갈증 게이지 %d이 차면 6번 키" % roundi(dark.thirst_full * (1.0 - run.awakening_thirst_ease()))])
-		lines.append(["영주 각성", "%d / 3%s" % [run.awakening, (" · " + " · ".join(RunState.AWAKEN_TEXT.slice(0, run.awakening))) if run.awakening > 0 else ""]])
+		lines.append(["영주 각성", "%d / %d%s" % [run.awakening, RunState.awaken_top(run), (" · " + " · ".join(RunState.AWAKEN_TEXT.slice(0, run.awakening))) if run.awakening > 0 else ""]])
 		lines.append(["의심", str(scene.terr.suspicion)])
 	else:
 		var info: Dictionary = scene.terr.companions.get(unit_id, {})

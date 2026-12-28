@@ -47,6 +47,7 @@ func _new_run() -> RunState:
 	run.start()
 	run.opening.skip()
 	run.prologue = false
+	run.territory.rules.act1_last_star = 3  # 1막에서는 닫아 둔 승급 사연 (2막)을 열어 검사
 	return run
 
 
@@ -55,7 +56,7 @@ func _build(run: RunState, id: String, level: int = 1) -> void:
 
 
 func _join(run: RunState, named: String) -> String:
-	var data: RescueData = RescueLog.rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	return run.add_hunter(data.join_star, data.job, data.display_name, named)
 
 
@@ -74,8 +75,8 @@ func _test_data() -> void:
 	var want: Array[String] = ACT1.duplicate()
 	want.sort()
 	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 하겐 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
-	_check(RescueLog.rescue_data("h_brann").join_star == 2 and RescueLog.rescue_data("h_sera").join_star == 2 and RescueLog.rescue_data("h_kas").join_star == 2 and RescueLog.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
-	_check(RescueLog.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "하겐은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
+	_check(RescueData.of("h_brann").join_star == 2 and RescueData.of("h_sera").join_star == 2 and RescueData.of("h_kas").join_star == 2 and RescueData.of("h_elin").join_star == 2, "합류 ★: 넷 다 2")
+	_check(RescueData.of("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "하겐은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
 	_check(stories.size() == 7, "사연 7개")
 	var bad: PackedStringArray = []
@@ -129,7 +130,7 @@ func _test_notes() -> void:
 	_check(not board._recruit_can_offer(QuestBoard.data("rc_debt_archer"), stars) and not board._recruit_can_offer(QuestBoard.data("rc_h_odo"), QuestBoard.STAGE_STARS[3]) and not board._recruit_can_offer(QuestBoard.data("rc_h_hargan"), QuestBoard.STAGE_STARS[3]),
 			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 그림발트) 쪽지는 안 걸림")
 	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "관리인 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
-	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 1 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 1 · 세라 2)")
+	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 2 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 2 · 세라 2)")
 	# 메인 보상 후보
 	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
 	var picks4: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"]})
@@ -148,7 +149,8 @@ func _test_story_flow() -> void:
 	_build(run, "hunters_guild", 3)
 	var brann: String = _join(run, "h_brann")
 	var bram: String = _join(run, "h_bram")
-	_check(int(run.hunter(brann).star) == 1 and int(run.hunter(bram).star) == 2, "브란 ★1 · 하겐 ★2로 합류")
+	_check(int(run.hunter(brann).star) == 2 and int(run.hunter(bram).star) == 2, "브란 · 하겐 ★2로 합류")
+	run.hunter(brann)["star"] = 1  # ★1 → ★2 사연 검사
 	# 실제 전투 기록으로 세는지
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
@@ -202,7 +204,7 @@ func _test_story_flow() -> void:
 		return
 	var story_enc: EncounterData = run.night_encounter(asks[0])
 	_check(story_enc.stage == "story_brann_1" and story_enc.no_enrage, "전투 데이터: 무대 story_brann_1 · 새벽빛 없음")
-	var battle := DarkBattleLogic.from_encounter(story_enc, run)
+	var battle := run.battle_of(story_enc)
 	_check(battle.stage.id == "story_brann_1" and battle.no_dawn and not battle.stage.web_spots.is_empty(), "전투가 그 무대로 열림 (거미줄 구역 있음)")
 	# 이김 → 새벽 승급
 	var got: Array[String] = []
@@ -219,6 +221,7 @@ func _test_story_flow() -> void:
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 3)
 	var b2: String = _join(run2, "h_brann")
+	run2.hunter(b2)["star"] = 1
 	_win(run2, [b2], 4)
 	run2.stories.state["st_brann_1"] = StoryQuests.READY
 	_check(run2.stories.night_pins().size() == 1 and run2.stories.status("st_brann_1") == StoryQuests.READY, "져서 쫓겨 와도 (on_won이 안 불림) 사연 자리는 남아 다시 갈 수 있음")
@@ -237,10 +240,10 @@ func _test_star3() -> void:
 	var brann: String = _join(run, "h_brann")
 	run.levels[brann] = 6
 	run.hunter(brann)["star"] = 2
-	_win(run, [brann], 7)
-	_check(run.stories.status("st_brann_2") == "" and run.stories.need_wins(StoryQuests.find("st_brann_2")) == 8, "★1로 합류한 브란은 8번")
+	_win(run, [brann], 4)
+	_check(run.stories.status("st_brann_2") == "" and run.stories.need_wins(StoryQuests.find("st_brann_2")) == 5, "4번: 아직 안 열림")
 	_win(run, [brann])
-	_check(run.stories.status("st_brann_2") == StoryQuests.OPEN, "8번: 「팔린 칼」이 열림")
+	_check(run.stories.status("st_brann_2") == StoryQuests.OPEN, "5번: 「팔린 칼」이 열림")
 	run.territory.logistics.put_item("steel", 10)
 	_check(run.stories.do_prep("st_sera"), "낮 준비")
 	run.rescue_log.on_rescued("story:st_sera")
@@ -265,7 +268,7 @@ func _test_star3() -> void:
 	_check(int(sera3.star) == 3 and String(sera3.get("branch", "")) == "b" and Units.of(String(sera3.id)).talent_branch == "b" and again.stories.status("st_sera") == StoryQuests.DONE, "저장 왕복: ★3 · 갈래가 남음")
 	var enc: EncounterData = again.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
-	var logic := DarkBattleLogic.from_encounter(enc, again)
+	var logic := again.battle_of(enc)
 	var unit: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.talent == "torch_shot")[0]
 	_check(unit.talent_branch == "b" and unit.talent_star == 2, "전투의 세라: 재주 ★2 값 + 갈래 나")
 	# 서 분노 쪽 선택
@@ -303,7 +306,7 @@ func _test_all_stories() -> void:
 				"%s 「%s」: 열림 %s · 준비 %s · 자리 %d · 선택 %s → ★%d" % [story.hunter, story.title, opened, prepped, pins.size(), chose, int(run.hunter(hid).star)])
 		# 전투가 그 무대 · 그 적으로 열리고 끝까지 돎
 		var enc: EncounterData = run.night_encounter({"enemies": Array(story.enemies), "enemy_level": 6, "initiative": EncounterData.Initiative.PLAYER_FIRST, "dark_kind": "night", "dark_stage": story.stage})
-		var logic := DarkBattleLogic.from_encounter(enc, run)
+		var logic := run.battle_of(enc)
 		logic.rng.seed = 1
 		logic.ai_policy = DarkTypes.Policy.CAREFUL
 		logic.run_to_end(240.0)
@@ -314,7 +317,7 @@ func _test_all_stories() -> void:
 # ── 전투 쪽 ───────────────────────────────────────────
 
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
@@ -642,7 +645,7 @@ func _test_misc() -> void:
 	run.territory.stage = 1
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
-	var logic := DarkBattleLogic.from_encounter(enc, run)
+	var logic := run.battle_of(enc)
 	logic.start()
 	for u in logic.stage_units:
 		if u.is_ally():
@@ -663,7 +666,7 @@ func _test_misc() -> void:
 	run2.territory.stage = 2
 	var enc2: EncounterData = run2.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc2.dark_kind = "night"
-	var logic2 := DarkBattleLogic.from_encounter(enc2, run2)
+	var logic2 := run2.battle_of(enc2)
 	logic2.start()
 	for u in logic2.stage_units:
 		if u.is_ally():

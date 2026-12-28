@@ -16,14 +16,12 @@ func late(name: String) -> CutsceneData:
 			steps.append_array(_door())
 		"eyes":
 			steps.append_array(_eyes())
-		"mule":
-			steps.append_array(_mule())
 	steps.append({"do": "caption", "text": ""})
 	return _data(steps)
 
 
 func _mate(named: String) -> bool:
-	return BaronScenes.has_named(_run, named)
+	return _run.has_named(named)
 
 
 ## 고르기 하나: 누르면 결과를 적고, 말한 뒤 결과 줄
@@ -120,24 +118,4 @@ func _eyes() -> Array:
 			_say("의사", "…건강하십니다. 눈으로 봐도 알겠군요.", "doctor"), _say("sebas", "명의십니다.", "smile")]))
 	steps.append_array(road("doctor"))
 	steps.append({"do": "choice", "who": "의사", "portrait": "doctor", "text": "자, 영애. 손목을.", "options": options})
-	return steps
-
-
-# ── 11일: 화약 수레의 노새 ──────────────────────────────
-
-func _mule() -> Array:
-	var steps: Array = [_say("", "어젯밤 엎은 화약 수레를 끌던 노새가, 문 앞에 서서 꽃을 먹고 있습니다.")]
-	if _mate("h_bram"):
-		steps.append(_say("h_bram", "수레를 끊어 줬더니 따라왔소. 귀가 반쯤 멀었소. 폭죽 옆에서 자랐으니. …쫓아도 안 가오. 세 번 쫓았소."))
-	if _mate("h_sera"):
-		steps.append(_say("h_sera", "값은 금화 서른이에요. …안 셀게요. 방금 건 못 들은 걸로 해 주세요."))
-	if LieThread.lives(_run, "한나"):
-		if LieThread.lives(_run, "요나스"):
-			steps.append(_say("liese", "아빠보다 코를 크게 골아요! 얘도 여기서 살아요?", ""))
-		else:
-			steps.append_array([_say("리제", "얘는 길 잃은 사람도 찾아요?", "liese"), _say("", "아무도 대답하지 않습니다. 노새가 리제의 판자를 킁킁거립니다. 숯 글씨가 조금 번집니다."),
-				_say("mirabel", "…못 찾아. 하지만 옆에 있어 주는 건 잘할 거야.", "troubled")])
-	steps.append({"do": "choice", "who": "tobin", "text": "마구간을 한 칸 비웠어요! 이름은요? 이름이 있어야 밥그릇에 적죠.", "options": [
-		_pick("Late_powder", "「화약.」", "mule", "powder", [_say("mirabel", "화약.", "smug"), _say("sebas", "남작의 화약은 이제 저희 마구간에 있는 셈이군요. 장부에 그렇게 적겠습니다.", "smile")]),
-		_pick("Late_quiet", "「조용이. 이제 시끄러울 일 없으니까.」", "mule", "quiet", [_say("mirabel", "조용이. 이제 시끄러울 일 없으니까.", "pout"), _say("", "조용이가 아주 크게 웁니다. 자기 목소리가 안 들리는 모양입니다.")])]})
 	return steps

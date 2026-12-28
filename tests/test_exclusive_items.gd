@@ -34,7 +34,7 @@ func _new_run(oath: bool = true) -> RunState:
 
 
 func _join(run: RunState, named: String) -> String:
-	var data: RescueData = RescueLog.rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	return run.add_hunter(data.join_star, data.job, data.display_name, named)
 
 
@@ -87,7 +87,7 @@ func _steps() -> void:
 	var run: RunState = _new_run()
 	var bram: String = _join(run, "h_bram")
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
-	_check(ids.size() == 25 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
+	_check(ids.size() == 22 and not ids.has("p_supper") and not ids.has("p_equip"), "저녁 식사 · 장신구 끼우기 단계 없음 (%d단계)" % ids.size())
 	_check(ids.find("p_smithy") == ids.find("p_edict") + 1 and ids.find("p_field") == ids.find("p_necklace") + 1 and ids.find("p_guild") == ids.find("p_field") + 1, "칙령 → 대장간 → 목걸이 (3일) → 농장 → 길드 (4일)")
 	var saved := OpeningQuest.new(run)
 	saved.load_dict({"done": ids.filter(func(id: String) -> bool: return id != "p_field")})

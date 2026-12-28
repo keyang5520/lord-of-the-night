@@ -5,7 +5,7 @@ extends Control
 
 const TOLD_SECONDS: float = 2.6
 const SAID_SECONDS: float = 2.4
-const LINE_GAP: float = 2.2
+const LINE_GAP: float = 2.7
 const MOON := Color("cfe0ff")
 const BONE := Color("d9d2bc")
 const IRON := Color("8f8aa0")
@@ -42,6 +42,21 @@ func _line(node_name: String, color: Color, y: float) -> Label:
 	label.position.y = y
 	add_child(label)
 	return label
+
+
+## 위쪽 해설 줄이 떠 있나 (머리 위 말은 그 아래로)
+func is_telling() -> bool:
+	return _told_left > 0.0
+
+
+## 큰 글이 뜨는 동안 다음 말을 미룸
+func hold(seconds: float) -> void:
+	_busy = maxf(_busy, seconds)
+
+
+## 동료의 대답도 같은 줄에 세움
+func answer(unit: DarkUnit, text: String) -> void:
+	_say(unit, text)
 
 
 func _say(unit: DarkUnit, text: String) -> void:

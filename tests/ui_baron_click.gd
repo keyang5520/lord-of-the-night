@@ -171,10 +171,10 @@ func _run() -> void:
 			_check(run.field_flags.has("audit7:orders"), "명령서를 봄")
 		"rest":
 			await _until(cut, "")
-			_check(run.pending_hp_penalty == -BaronPlan.rules().sleep_hp_pct, "다음 밤 HP가 오름")
+			_check(run.pending_hp_penalty == -BaronRules.kept().sleep_hp_pct, "다음 밤 HP가 오름")
 	for i in 3:
 		await process_frame
-	_check(_said.contains("mirabel: 저 등 밑에서 숙제를 했어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 창밖의 등불로 끝남")
+	_check(_said.contains("mirabel: 저 등 밑에서 책을 읽었어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 창밖의 등불로 끝남")
 	_check(not done.is_empty() and scene.audit_stay(), "연출이 끝나고 손님이 묵는 밤 (사냥 없음)")
 	var notes: Array[String] = t.audit.finish()
 	_check(bool(t.audit.result.done) and String(t.audit.result.grade) != "", "8일 아침 등급이 나옴 (%s · 밤 %d점)" % [t.audit.result.grade, t.audit.result.night_score])

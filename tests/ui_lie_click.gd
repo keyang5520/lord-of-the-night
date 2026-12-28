@@ -13,7 +13,7 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("shot="):
 			_shot = arg.trim_prefix("shot=")
-	create_timer(80.0).timeout.connect(func() -> void:
+	create_timer(200.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -110,6 +110,9 @@ func _run() -> void:
 		s.talk.get_parent().queue_free()
 		s.talk = null
 	_check(ui.press(s, "visit"), "누르면 장면")
+	b = await _until("Refugee_all")
+	await _snap("lie_3_march")
+	b.pressed.emit()
 	b = await _until("PanelNext")
 	await _snap("lie_4_glove")
 	b.pressed.emit()
@@ -118,13 +121,32 @@ func _run() -> void:
 	b.pressed.emit()
 	await _until("없음")
 	await _frames(3)
-	_check(run.field_flags.get("jonas_end", "") == "truth", "말함")
-	for name: String in ["varg", "after", "eyes", "mule"]:  # 감찰 뒤 문 앞의 사람들
+	_check(run.field_flags.get("jonas_end", "") == "truth" and t.audit.refugee_choice == "all", "5일 한 장면: 행렬과 가족")
+	t.day = 6  # 감찰 전날: 식탁 연습
+	t.audit.study_day = -1
+	t.audit.studied.clear()
+	gs.first_guide.clear()
+	if is_instance_valid(s.talk):
+		s.talk.get_parent().queue_free()
+		s.talk = null
+	await _frames(2)
+	s.refresh()
+	_check((load("res://scripts/territory/town_windows.gd") as GDScript).open_study(s), "식탁 연습이 열림")
+	for i in 3:
+		b = await _until("Study_0")
+		if i == 0:
+			await _snap("lie_6_study")
+		b.pressed.emit()
+		await _frames(3)
+	await _until("없음")
+	await _frames(3)
+	_check(t.audit.study_day == 6 and not is_instance_valid(s.map_scene), "셋을 묻고 끝남 (%d개 외움)" % t.audit.studied.size())
+	for name: String in ["varg", "after", "eyes"]:  # 감찰 뒤 문 앞의 사람들
 		run.field_flags.merge({"lie:day": t.day, "lie:scene": "late:" + name, "lie:open": true}, true)
 		s.refresh()
 		await _frames(2)
 		_check(ui.open(s), "장면: " + name)
-		b = await _until({"varg": "Late_asked", "after": "Late_stay", "eyes": "Late_cover", "mule": "Late_powder"}[name])
+		b = await _until({"varg": "Late_asked", "after": "Late_stay", "eyes": "Late_cover"}[name])
 		await _snap("lie_late_" + name)
 		b.pressed.emit()
 		await _until("없음")

@@ -29,7 +29,7 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		add.call("cap_grain", "식량 상한", "+%d" % data.storage_cap("grain", level))
 		return rows
 	var kind: String = data.slot_kind()
-	if kind != "" and id != "hunting_lodge":  # 일하는 칸 (C-194). 사냥막은 아래 「모험가 칸」
+	if kind != "" and id != "hunting_lodge":  # 일하는 칸 (C-194). 사냥막은 아래 「동료 칸」
 		add.call("slots", "%s 칸" % (data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind]), "%d" % data.slots(kind, level))
 	if t.logistics.produce_res(b) != "" or id == "hospital":
 		add.call("bonus", "레벨 보너스", "+" + pct.call(t.level_step(id) * up))
@@ -65,15 +65,15 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 동료", "%d명" % (t.rules.guild_slots_story[mini(level, 3)]))
 		"hunting_lodge":
-			add.call("lodge", "모험가 칸", "%d" % at.call(t.rules.lodge_seats))
+			add.call("lodge", "동료 칸", "%d" % at.call(t.rules.lodge_seats))
 			add.call("make", "생산", "×%s" % String.num(1.0 + t.level_step(id) * up, 2))
 		"training_yard":
 			add.call("seats", "자리", "%d" % at.call(t.rules.training_seats))
 			add.call("spar", "받는 경험", pct.call(at.call(t.rules.spar_ratio)))
 		"fence":
-			add.call("hold", "적 묶음", "%d초" % roundi(DarkBattleLogic.load_rules().fence_hold + DarkBattleLogic.load_rules().fence_hold_lv * up))
+			add.call("hold", "적 묶음", "%d초" % roundi(DarkRules.kept().fence_hold + DarkRules.kept().fence_hold_lv * up))
 		"watchtower":
-			add.call("hit", "떨어뜨리는 횃불", "%d개" % (DarkBattleLogic.load_rules().tower_torch_shots + up))
+			add.call("hit", "떨어뜨리는 횃불", "%d개" % (DarkRules.kept().tower_torch_shots + up))
 		"crossbow_tower":
 			add.call("hit", "적 모두 피해", "HP " + pct.call(br.crossbow_damage_pct + br.crossbow_damage_lv * up))
 		"torch_pillar":
@@ -170,7 +170,7 @@ static func blueprint_bonus_text(t: TerritoryLogic, id: String) -> String:
 	var parts: PackedStringArray = []
 	var bonus: Dictionary = blueprint_bonus(t, id)
 	for key: String in bonus:
-		parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(bonus[key])])
+		parts.append("%s %d" % [Goods.title(key), int(bonus[key])])
 	return " + " + " · ".join(parts) if not parts.is_empty() else ""
 
 
@@ -250,7 +250,7 @@ static func upgrade_block_reason(t: TerritoryLogic, uid: int) -> String:
 			return String(req.text)
 	for key: String in cost:
 		if t.available(key) < int(cost[key]):
-			return "%s 부족 (%d 필요)" % [TerritoryLogic.resource_name(key), cost[key]]
+			return "%s 부족 (%d 필요)" % [Goods.title(key), cost[key]]
 	return ""
 
 
@@ -345,13 +345,13 @@ static func stage_up_needs(t: TerritoryLogic) -> Array[Dictionary]:
 				label = "영지민"
 			"strong":
 				have = t.strong_kills + t.gate_kills  # 문지기는 더 센 몹이라 같이 침 (서쪽으로만 간 사람)
-				label = "경계 강적"
+				label = "강적"
 			"gate":
 				have = t.gate_kills
 				label = "문지기"
 			_:
 				have = t.available(key)
-				label = TerritoryLogic.resource_name(key)
+				label = Goods.title(key)
 		list.append({"key": key, "name": label, "have": have, "want": int(cost[key]), "ok": have >= int(cost[key])})
 	return list
 

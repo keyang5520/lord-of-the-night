@@ -91,7 +91,7 @@ static func loot_use(run: RunState) -> Dictionary:
 			continue
 		for key: String in ResearchLogic.data(id).cost:
 			if int(gained.get(key, 0)) > 0 and not key in ["wood", "stone", "gold"]:
-				return {"kind": "research", "what": TerritoryLogic.resource_name(key), "use": "연구 「%s」" % ResearchLogic.data(id).display_name}
+				return {"kind": "research", "what": Goods.title(key), "use": "연구 「%s」" % ResearchLogic.data(id).display_name}
 	return {}
 
 

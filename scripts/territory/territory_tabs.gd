@@ -251,6 +251,12 @@ func build_dock(parent: Control) -> void:
 	dock_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
 	dock_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	dock_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_build_card_window(parent)
+	_build_road_bar(parent)
+
+
+## 카드 창: 머리 (칩 그림 · 이름 · 지을 수 있는 수 | ✕) + 카드 한 줄
+func _build_card_window(parent: Control) -> void:
 	# 카드 창: 머리 (칩 그림 · 이름 · 지을 수 있는 수 | ✕) + 카드 한 줄 (가로 스크롤, C-080)
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
@@ -309,6 +315,10 @@ func build_dock(parent: Control) -> void:
 	build_panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
 	build_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	build_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+
+
+## 도로 카드 3장 (C-083 · C-089)
+func _build_road_bar(parent: Control) -> void:
 	# 도로 카드 3장 (C-083 · C-089): 흙길 · 나무길 · 돌길, 건설 카드와 같은 틀 · 그림, 도로 도구를 든 동안만
 	road_bar = PanelContainer.new()
 	road_bar.name = "RoadBar"

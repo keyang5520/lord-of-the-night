@@ -362,7 +362,7 @@ func _build_oath_main(q: QuestLog, now: int) -> void:
 
 ## 「그날 밤 잃은 것」 네 칸 (BloodReturn): 되찾은 것은 켜진 등 · 준 이, 아직인 것은 꺼진 등
 func _build_lost() -> void:
-	var slots: Array[Dictionary] = BloodReturn.lost(_run)
+	var slots: Array[Dictionary] = LostPowers.lost(_run)
 	var back: int = slots.filter(func(s: Dictionary) -> bool: return bool(s.lit)).size()
 	var card: VBoxContainer = _card(_body, false, "JournalLost")
 	card.add_child(_line("", "그날 밤 잃은 것", "%d / %d" % [back, slots.size()], ROW))

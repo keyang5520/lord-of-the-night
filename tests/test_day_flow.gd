@@ -2,6 +2,7 @@ extends SceneTree
 ## 낮의 흐름: 세바스의 심부름 (둘 중 하나) · 3일 / 4일 서장 나눔 · 남작군 깃발이 걸어온 칸 · 승급 2단계까지 · 숨긴 연구 · 넘기기가 멈출 새 일.
 
 var _fails: int = 0
+var _kept: ErrandTable
 
 
 func _init() -> void:
@@ -9,6 +10,7 @@ func _init() -> void:
 	_dawns()
 	_walk()
 	_later_act.call_deferred()
+	_fear.call_deferred()
 	_stage.call_deferred()
 	_end.call_deferred()
 
@@ -36,18 +38,21 @@ func _run_on(day: int) -> RunState:
 
 func _choice() -> void:
 	print("[둘 중 하나]")
+	_check([5, 6, 8, 9, 10].all(func(day: int) -> bool: return SebasErrand.open_row(_run_on(day)).is_empty()), "문 앞에 사람이 오는 날 (5 · 6 · 8 · 9 · 10일)은 심부름을 쉼")
+	_kept = ErrandEffects.table()
+	_kept.off = PackedStringArray()  # 쉬는 심부름의 규칙도 그대로 봄 (2막)
 	for day: int in [2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13]:
 		var run: RunState = _run_on(day)
 		var row: Dictionary = SebasErrand.open_row(run)
 		_check(not row.is_empty() and String(row.a.say) != "" and String(row.b.title) != "", "%d일: %s / %s" % [day, row.get("a", {}).get("title", "?"), row.get("b", {}).get("title", "?")])
 	_check(SebasErrand.open_row(_run_on(7)).is_empty() and SebasErrand.open_row(_run_on(1)).is_empty(), "1 · 7일은 없음")
 	var d9: RunState = _run_on(9)
-	var before: int = SebasErrand.drops(d9.field_flags, "s_t4")
+	var before: int = ErrandEffects.drops(d9.field_flags, "s_t4")
 	_check(not SebasErrand.pick(d9, "b").is_empty() and SebasErrand.open_row(d9).is_empty() and SebasErrand.pick(d9, "a").is_empty(), "하나를 시키면 끝")
-	_check(before == 0 and SebasErrand.drops(d9.field_flags, "s_t4") == 1 and SebasErrand.drop_from(["baron", "crossbowman"] as Array[String], 2) == (["baron"] as Array[String]), "묘지에서 적 하나가 빠짐 · 두목은 안 빠짐")
-	_check(SebasErrand.site_note(d9.field_flags, "s_t4").contains("묘지 문지기") and SebasErrand.site_note(d9.field_flags, "w_t1") == "", "밤 지도의 그 핀에 한 줄 (%s)" % SebasErrand.site_note(d9.field_flags, "s_t4"))
+	_check(before == 0 and ErrandEffects.drops(d9.field_flags, "s_t4") == 1 and ErrandEffects.drop_from(["baron", "crossbowman"] as Array[String], 2) == (["baron"] as Array[String]), "묘지에서 적 하나가 빠짐 · 두목은 안 빠짐")
+	_check(ErrandEffects.site_note(d9.field_flags, "s_t4").contains("묘지 문지기") and ErrandEffects.site_note(d9.field_flags, "w_t1") == "", "밤 지도의 그 핀에 한 줄 (%s)" % ErrandEffects.site_note(d9.field_flags, "s_t4"))
 	var quiet: RunState = _run_on(4)
-	_check(SebasErrand.dusk(quiet).size() == 1 and SebasErrand.picked(quiet.field_flags, "d4") == "a" and SebasErrand.dusk(quiet).is_empty(), "말이 없으면 숨기는 쪽")
+	_check(SebasErrand.dusk(quiet).size() == 1 and ErrandEffects.picked(quiet.field_flags, "d4") == "a" and SebasErrand.dusk(quiet).is_empty(), "말이 없으면 숨기는 쪽")
 	var copy := RunState.from_dict(d9.plan, JSON.parse_string(JSON.stringify(d9.to_dict())))
 	_check(SebasErrand.open_row(copy).is_empty(), "저장해도 그대로")
 
@@ -121,12 +126,51 @@ func _later_act() -> void:
 	_check(ActGoods.deep({"moon_herb": 3, "beast_sinew": 1}) == {"beast_sinew": 4} and ActGoods.text("west:moon_herb:2") == "west:beast_sinew:2", "미룬 재료는 쓸 곳이 있는 재료로")
 
 
+## 공포: 이득도 대가도 영지민에게서 · 의심과 함께 커짐. 상점의 되풀이 상품
+func _fear() -> void:
+	print("[공포 · 상점]")
+	var run: RunState = _run_on(8)
+	root.get_node("GameState").run = run
+	var t: TerritoryLogic = run.territory
+	t.book.people.clear()
+	for i in 10:
+		var p: Dictionary = t.book.add(t.book.make("migrant"))
+		p.work = 1
+	t.rule_scale = -20
+	t.suspicion = 0
+	_check(RulePath.of(t) == "fear" and is_equal_approx(RulePath.eff(t), 0.15) and t.works_late(), "저울 −20부터 공포: 효율 +15% · 늦게까지")
+	_check(int(BuildingLevels.stage_up_cost(t).residents) == 8 and int(BuildingLevels.stage_up_cost(t).blood) == 24 + 12, "사람이 10명이면 모자란 둘만큼 피를 더 냄")
+	t.blood = 0
+	RulePath.dawn(run.territory, run.field_flags)
+	_check(t.blood == 6 and t.suspicion == 2, "새벽마다 피 %d · 의심 %d" % [t.blood, t.suspicion])
+	t.suspicion = 45
+	_check(is_equal_approx(RulePath.eff(t), 0.25) and int(t.rules.fear_blood[RulePath.band(t)]) == 9, "의심 40부터 더 크게")
+	t.rule_scale = 40
+	_check(RulePath.eff(t) == 0.0 and RulePath.line(t).begins_with("자애"), "자애는 그대로")
+	run.awakening = 1
+	t.stage = 2
+	_check(t.lord_meal() == 7 and RunState.awaken_top(run) == 2, "각성하면 더 마심 (하루 %d) · 1막 각성은 둘까지" % t.lord_meal())
+	t.buildings.append({"uid": 9950, "id": "shop", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": ""})
+	t.gold = 1000
+	var deal := func(id: String) -> Dictionary:
+		for e: Dictionary in t.shop.buy_entries():
+			if String(e.id) == id:
+				return e
+		return {}
+	t.shop.buy(deal.call("deal_blood"))
+	t.shop.buy(deal.call("deal_hired"))
+	_check(t.shop.deal_price("deal_blood") == 150 and run.has_hired() and t.shop.buy_block(deal.call("deal_blood")) != "", "피 한 통은 하루 하나 · 다음 값 150 · 용병은 오늘 밤")
+	t.shop.reset_deals()
+	_check(t.shop.deal_price("deal_blood") == 100, "결전에서 지면 첫 값으로")
+	root.get_node("GameState").run = null
+
+
 func _walk() -> void:
 	print("[깃발과 결전]")
 	var foes: Callable = func(walk: int) -> int:
-		return Array(BaronPlan.finale_battles({BaronPlan.WALK_KEY: walk})).reduce(func(n: int, line: Variant) -> int: return n + String(line).split("|").size(), 0)
+		return Array(FinalePlan.finale_battles({FinalePlan.WALK_KEY: walk})).reduce(func(n: int, line: Variant) -> int: return n + String(line).split("|").size(), 0)
 	_check(foes.call(0) == 7 and foes.call(1) == 8 and foes.call(2) == 9 and foes.call(6) == 10, "걸어온 칸 0 · 1 · 2 · 6 → 결전 적 7 · 8 · 9 · 10")
-	_check(Array(BaronPlan.finale_battles({})).size() == 3 and String(BaronPlan.finale_battles({})[0]).split("|").size() == 3, "옛 저장은 그대로")
+	_check(Array(FinalePlan.finale_battles({})).size() == 3 and String(FinalePlan.finale_battles({})[0]).split("|").size() == 3, "옛 저장은 그대로")
 
 
 func _stage() -> void:
@@ -134,7 +178,7 @@ func _stage() -> void:
 	var run: RunState = _run_on(8)
 	_check(int(BuildingLevels.stage_up_cost(run.territory).residents) == 12 and run.territory.lord_meal() == 3, "2단계 = 영지민 12")
 	run.territory.stage = 2
-	_check(BuildingLevels.stage_up_cost(run.territory).is_empty() and run.territory.lord_meal() == 4, "3단계는 없음 · 식사 4")
+	_check(BuildingLevels.stage_up_cost(run.territory).is_empty() and run.territory.lord_meal() == 5, "3단계는 없음 · 식사 5")
 	run.last_night = {"gained": {}}
 	_check(_card().loot_use(run).is_empty(), "빈손이면 짐 줄 없음")
 	run.territory.research.open = true

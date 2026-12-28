@@ -346,48 +346,8 @@ func _run() -> void:
 		await _press(_find_button(envoy, "정중히 돌려보낸다"))
 		await process_frame
 	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene.talk) and scene.event_lines.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
-	_check((scene.find_child("StudyTodo", true, false) as Button).find_child("Right", true, false).text == "0/3", "할 일 상자: 에버른 가 공부 0/3")
-	scene.set_pref("todo_more", true)
-	TodoSide.refresh_todos(scene)
-	await process_frame
-	await _press(scene.find_child("StudyTodo", true, false))
-	await process_frame
-	var study: SebasDialog = scene.talk
-	_check(is_instance_valid(study) and not scene.castle_selected, "할 일 줄을 누르면 바로 세바스 대화창으로 공부 (영주 집 창 안 거침)")
-	study.skip_to_end()
-	await process_frame
-	await _press(_find_button(study, "은 백합과 물레방아"))
-	await process_frame
-	var told: SebasDialog = scene.talk
-	_check(is_instance_valid(told) and told._lines[0].contains("정답입니다") and told._lines[1].begins_with("[미라벨] 흥, 물레방아"), "답을 고르면 대화창에 「정답입니다」 → 미라벨 한마디")
-	told.skip_to_end()
-	await _click(Vector2(576, 300))
-	await process_frame
-	_check(not is_instance_valid(scene.talk), "한 번 더 클릭 → 닫힘")
-	t.audit.studied.clear()
-	t.audit.study_day = -1
-	TownWindows.open_study(scene)
-	await process_frame
-	scene.talk.skip_to_end()
-	await process_frame
-	await _press(_find_button(scene.talk, "붉은 달과 박쥐"))
-	await process_frame
-	_check(is_instance_valid(scene.talk) and scene.talk._lines[0].contains("틀렸습니다") and scene.talk._lines[1].contains("아가씨 댁 문장") and t.audit.studied.is_empty(), "틀리면 「틀렸습니다 · 내일 다시」 → 세바스 한마디")
-	scene.talk._finish("")
-	await process_frame
-	t.audit.studied.append("crest")
-	scene.refresh()
-	await process_frame
-	_check(t.audit.studied == ["crest"] and t.audit.study_block(t.day) != "" and not _has_text(scene.todo_box, "에버른 가 공부"), "공부: 문장을 맞힘 → 1/3 · 오늘은 끝 (할 일 상자에서 사라짐, C-180)")
+	_check(scene.find_child("StudyTodo", true, false) == null, "4일: 식탁 연습은 아직 없음 (감찰 전날에)")
 	_check(scene.hud._day_label.text.contains("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene.hud._day_label.text)
-	print("[C-137 피난민 행렬]")
-	var before_people: int = t.book.people.size()
-	scene.first_ui.show_refugees()
-	await process_frame
-	_check(box.visible and _has_text(box, "피난민 행렬") and box.find_child("Refugee_all", true, false) != null, "피난민 행렬 창 (고르기 셋)")
-	await _press(box.find_child("Refugee_all", true, false))
-	await process_frame
-	_check(not box.visible and t.book.people.size() == before_people + 4 and t.audit.refugee_choice == "all", "모두 받는다 → 영지민 +4")
 	print("[C-138 우물 옆 기침]")
 	scene.first_ui.show_cough()
 	await process_frame

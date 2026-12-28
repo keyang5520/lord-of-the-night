@@ -42,7 +42,11 @@ const DUNGEON_SCENE: String = "res://scenes/dungeon/dungeon.tscn"
 ## 지금 하는 런. null이면 테스트 전투
 var run: RunState = null
 ## 밤 지도 모드: 지금 밤 (전투에 갔다 와도 그대로 이어짐, C-049)
-var night_map: NightMapLogic = null
+var night_map: NightMapLogic = null:
+	set(value):
+		night_map = value
+		if run != null:
+			run.opening.night_flags = night_map.flags if night_map != null else {}
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
 ## 사냥꾼의 밤 웨이브 전투 (C-050): 끝나면 다음 웨이브 또는 새벽으로
@@ -54,25 +58,17 @@ var prep_from_territory: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작).
 var battle_auto: bool = false
 ## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
-var test_auto: bool = false
-## 전투 연출 설정 (C-124): 화면 흔들림 · 피해 숫자 · 효과음 크기 (0~1). user://settings.cfg에 저장
+var test_auto: bool:
+	get:
+		return guide.test_auto
+	set(value):
+		guide.test_auto = value
+## 설정 (GameSettings)을 두는 파일
 var settings_path: String = user_file("settings.cfg")
-## 약한 전투는 묻지 않고 즉결 (C-163): 켜면 즉결 조건이 맞는 핀은 [싸운다] / [즉결] 창 없이 바로 결과 (기본 끔). settings.cfg에 저장
-var instant_no_ask: bool = false
-## 읽기 편하게 (설정 창): 대사 · 도움말 글자 크게 · 또렷한 글자 (고대비)
-var big_text: bool = false
-var high_contrast: bool = false
-var fx_shake: bool = true
-var fx_numbers: bool = true
-var sfx_volume: float = 0.8
-## 타이틀 화면 배경음 켬 / 끔 (C-212). settings.cfg에 저장
-var bgm_on: bool = true
-## 배경음 크기 (0~1) · 곡을 고르고 잇는 것
-var music_volume: float = 0.6
 var music := Music.new()
 ## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
-
 var first_guide: FirstGuide
+var guide := GuideNotes.new(func() -> TerritoryLogic: return run.territory if run != null else null)
 
 
 ## 사용자 파일의 경로. 게임은 user://이름, 테스트 · 도구 (--script · -s)는 user://test/<스크립트 이름>/이름
@@ -108,7 +104,7 @@ func _ready() -> void:
 	_set_fallback_fonts()
 	GameTheme.apply(get_tree())
 	first_guide = FirstGuide.new()
-	first_guide.state = self
+	first_guide.state = guide
 	add_child(first_guide)
 	load_settings()
 	music.name = "Music"
@@ -125,60 +121,38 @@ func _set_fallback_fonts() -> void:
 	ThemeDB.fallback_font.fallbacks = list
 
 
-## 전투 설정 불러오기 · 저장 (C-124 연출)
+## 설정 (GameSettings) 불러오기 · 저장
 func load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(settings_path) != OK:
-		return
-	fx_shake = bool(cfg.get_value("battle", "shake", fx_shake))
-	big_text = bool(cfg.get_value("read", "big_text", big_text))
-	high_contrast = bool(cfg.get_value("read", "high_contrast", high_contrast))
+	GameSettings.now.read_from(settings_path)
 	GameTheme.refresh()
-	instant_no_ask = bool(cfg.get_value("battle", "instant_no_ask", instant_no_ask))
-	fx_numbers = bool(cfg.get_value("battle", "numbers", fx_numbers))
-	sfx_volume = clampf(float(cfg.get_value("audio", "sfx_volume", sfx_volume)), 0.0, 1.0)
-	bgm_on = bool(cfg.get_value("audio", "bgm", bgm_on))
-	music_volume = clampf(float(cfg.get_value("audio", "music_volume", music_volume)), 0.0, 1.0)
 
 
 func save_settings() -> void:
-	var cfg := ConfigFile.new()
-	cfg.load(settings_path)
-	cfg.set_value("battle", "shake", fx_shake)
-	cfg.set_value("read", "big_text", big_text)
-	cfg.set_value("read", "high_contrast", high_contrast)
+	GameSettings.now.write_to(settings_path)
 	GameTheme.refresh()
-	cfg.set_value("battle", "instant_no_ask", instant_no_ask)
-	cfg.set_value("battle", "numbers", fx_numbers)
-	cfg.set_value("audio", "sfx_volume", sfx_volume)
-	cfg.set_value("audio", "bgm", bgm_on)
-	cfg.set_value("audio", "music_volume", music_volume)
-	cfg.save(settings_path)
 
 
 # ── 처음 하는 일 안내 (C-061, screens.md ⑧-2) ──────────
 
 func guide_is_on() -> bool:
-	return run != null and run.territory != null and run.territory.guide_on
+	return guide.is_on()
 
 
 func guide_set_on(on: bool) -> void:
-	if run != null and run.territory != null:
-		run.territory.guide_on = on
+	guide.set_on(on)
 
 
 func guide_seen(id: String) -> bool:
-	return run != null and run.territory != null and run.territory.guide_done.has(id)
+	return guide.seen(id)
 
 
 func guide_mark(id: String) -> void:
-	if run != null and run.territory != null and not run.territory.guide_done.has(id):
-		run.territory.guide_done.append(id)
+	guide.mark(id)
 
 
 ## 이 안내를 지금 띄울까 (켜짐 · 아직 안 봄 · 테스트 자동 (C-177) 중이 아님 — 그땐 본 것으로 치지도 않음)
 func guide_wants(id: String) -> bool:
-	return guide_is_on() and not guide_seen(id) and not test_auto
+	return guide.wants(id)
 
 
 ## 테스트 자동 켬 / 끔 (C-177): 내보낸 게임에선 안 켜짐
@@ -458,7 +432,7 @@ func save_run() -> bool:
 
 ## 메뉴 「저장하기」 (C-207): 낮이면 언제든. 이어하기가 읽는 저장 + 직접 저장 사본. 영지 화면이면 카메라 · 배속도 (C-242)
 func save_manual() -> bool:
-	var scene: TerritoryScene = _day_scene()
+	var scene: DayScreen = _day_scene()
 	if scene != null:
 		run.day_view = scene.day_view_now()
 	if not save_run():
@@ -467,14 +441,14 @@ func save_manual() -> bool:
 
 
 ## 지금 화면이 낮 영지면 그 화면 (C-242), 아니면 null
-func _day_scene() -> TerritoryScene:
-	return get_tree().current_scene as TerritoryScene if is_inside_tree() else null
+func _day_scene() -> DayScreen:
+	return get_tree().current_scene as DayScreen if is_inside_tree() else null
 
 
 ## 나갈 때 저장할 수 있나 (C-242): 영지 화면이고 하루를 닫는 중 · 떠나는 중이 아님
 func can_save_leaving() -> bool:
-	var scene: TerritoryScene = _day_scene()
-	return run != null and scene != null and not scene.day_done and not scene.leaving
+	var scene: DayScreen = _day_scene()
+	return run != null and scene != null and scene.can_leave()
 
 
 ## 영지에서 타이틀 · 종료 · 창 ✕ (C-242): 지금 모습 그대로 자동 저장 (직접 저장 · 마지막 새벽은 안 덮음). 저장했으면 true

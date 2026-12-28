@@ -1363,7 +1363,7 @@ func _craft_made(b: Dictionary) -> void:
 func craft_done_text(b: Dictionary) -> String:
 	var c: Dictionary = craft(b)
 	var name: String = TerritoryLogic.building_data(b.id).display_name
-	return "%s: %s %d개를 다 만들었습니다" % [name, TerritoryLogic.resource_name(produce_res(b)), int(c.goal)]
+	return "%s: %s %d개를 다 만들었습니다" % [name, Goods.title(produce_res(b)), int(c.goal)]
 
 
 ## 지도 위 건물 머리 (C-077): 남은 수 "7" · 계속 "∞" · 다 만듦 "✓" · 0개 "0" (가공 건물이 아니거나 짓는 중이면 "")
@@ -1396,7 +1396,7 @@ func craft_status(b: Dictionary) -> String:
 	if c.is_empty():
 		return ""
 	var res: String = produce_res(b)
-	var name: String = TerritoryLogic.resource_name(res)
+	var name: String = Goods.title(res)
 	var text: String = ""
 	if c.mode == "loop":
 		var today: int = int(_terr().day_got.get("b:%d:day:%s" % [b.uid, res], 0))
@@ -1411,13 +1411,13 @@ func craft_status(b: Dictionary) -> String:
 
 
 func _short_text(b: Dictionary) -> String:
-	return "%s 모자람" % ", ".join(raw_short(b).map(func(r: String) -> String: return TerritoryLogic.resource_name(r)))
+	return "%s 모자람" % ", ".join(raw_short(b).map(func(r: String) -> String: return Goods.title(r)))
 
 
 ## 채우는 건물의 한 줄 (C-303): 「판자 22 / 30 · 모자라면 저절로 채움」 · 쉬는 까닭
 func _keep_status(b: Dictionary) -> String:
 	var res: String = produce_res(b)
-	var name: String = TerritoryLogic.resource_name(res)
+	var name: String = Goods.title(res)
 	var goal: int = keep_of(res)
 	if goal == 0:
 		return "채울 수 0 — 정해야 일합니다"
@@ -1431,7 +1431,7 @@ func _keep_status(b: Dictionary) -> String:
 			why = _short_text(b)
 		"held":
 			var raw: String = held_raw(b)
-			why = "공사에 쓸 %s %s 남겨 둠" % [TerritoryLogic.resource_name(raw), BattleTypes.josa(str(raw_held(raw)), "을", "를")]
+			why = "공사에 쓸 %s %s 남겨 둠" % [Goods.title(raw), BattleTypes.josa(str(raw_held(raw)), "을", "를")]
 		_:
 			if goal < 0:
 				why = ""

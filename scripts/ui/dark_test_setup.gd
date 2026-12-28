@@ -57,7 +57,7 @@ func _ready() -> void:
 
 	_skill_title = _heading(root, "")
 	var skills := _grid(root, 5)
-	for id: String in DarkBattleLogic.load_rules().lord_skill_ids:
+	for id: String in DarkRules.kept().lord_skill_ids:
 		var skill: SkillData = load("res://data/skills/%s.tres" % id)
 		var b: Button = _button(skills, "Pick_" + id, "", Vector2(218, 46), true)
 		b.icon = DarkHud.tex("skills/" + id)

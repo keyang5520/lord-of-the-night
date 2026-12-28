@@ -1,5 +1,5 @@
 class_name TerritoryScene
-extends Control
+extends DayScreen
 ## 영지 설계 화면 (screens.md ⑧, territory.md). 새벽: 개간·건설·동료 배치 → 낮 시작 → 집사 보고 → 해 질 녘 출발.
 ## 규칙은 TerritoryLogic(런이 들고 있음)에 맡기고, 여기서는 그리기·입력만. 마우스 중심 (controls.md 3장).
 ## 지도가 창 전체 (카메라: 휠 확대 · 오른쪽/휠 드래그·WASD 이동 · Home 전체), 나머지 UI는 지도 위에 떠 있는 창 (C-006).
@@ -787,7 +787,10 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and first_ui.close_gate():  # 면접 창 (C-296): 닫고 나중에
 		get_viewport().set_input_as_handled()
 		return
-	# C-019: 마녀의 집 · 영지 사건 전투 꺼 둠 (E 조사)
+	if in_cellar and event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and side_view == "" and not is_instance_valid(map_scene) and not is_instance_valid(wall_box):  # Esc = 영지로
+		leave_cellar()
+		get_viewport().set_input_as_handled()
+		return
 	if in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
 		if event.is_action_pressed("camera_home"):
 			cellar.center()
@@ -803,50 +806,9 @@ func _input(event: InputEvent) -> void:
 		grid_view.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, grid_view.size / 2.0)
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("tab_plan") and not report_box.visible:  # 4: 할 일 상자 접기 · 펼치기 (예전 계획 탭 자리)
-		set_pref("todo_open", not pref("todo_open", true))
-		TodoSide.refresh_todos(self)
+	if _window_key(event):
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action("storage_overlay") and not event.is_echo():  # C-042: Tab 저장소 현황
-		if event.is_pressed() and bool(pref("storage_toggle", false)):
-			storage_on = not storage_on
-		grid_view.queue_redraw()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("tab_people") and not report_box.visible:  # 2: 사람 큰 창 영지민 탭 (자원 바 사람 칸과 같음, 같은 탭이면 닫음)
-		_toggle_people("residents")
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("open_storage") and not report_box.visible and not guide_flow.hard_active():  # I: 창고 창 (C-140)
-		TownWindows.open_storage(self)
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("open_journal") and not report_box.visible and not guide_flow.hard_active():  # J: 일지 창 (C-141)
-		TownWindows.open_journal(self)
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("open_map") and not report_box.visible and not guide_flow.hard_active():  # M: 밤의 땅 지도, 보기만 (C-222)
-		TownWindows.open_day_map(self)
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("tab_lord") and not report_box.visible:  # C: 영주 메뉴 펼치기 · 접기 (C-092)
-		lord_menu.toggle()
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("tab_companions") and not report_box.visible:  # 6: 사람 큰 창 동료 탭 (C-238, 같은 탭이면 닫음)
-		_toggle_people("hunter")
-		get_viewport().set_input_as_handled()
-		return
-	if event.is_action_pressed("tab_party") and not report_box.visible:  # P: 영주 메뉴의 파티 창 (C-168, 같은 키 = 닫기)
-		lord_menu.open("party")
-		get_viewport().set_input_as_handled()
-		return
-	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 탭, 6은 동료 탭)
-		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not report_box.visible:
-			tabs.toggle(String(TerritoryTabs.TABS[i][0]))
-			get_viewport().set_input_as_handled()
-			return
 	if event.is_action_pressed("ui_cancel") and not report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기
 		if picker.visible:  # 칸 「+」 목록 먼저 (C-065)
 			picker.hide_list()
@@ -874,6 +836,45 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## 창을 여닫는 단축키 (controls.md). 처리했으면 true
+func _window_key(event: InputEvent) -> bool:
+	if event.is_action_pressed("tab_plan") and not report_box.visible:  # 4: 할 일 상자 접기 · 펼치기 (예전 계획 탭 자리)
+		set_pref("todo_open", not pref("todo_open", true))
+		TodoSide.refresh_todos(self)
+		return true
+	if event.is_action("storage_overlay") and not event.is_echo():  # C-042: Tab 저장소 현황
+		if event.is_pressed() and bool(pref("storage_toggle", false)):
+			storage_on = not storage_on
+		grid_view.queue_redraw()
+		return true
+	if event.is_action_pressed("tab_people") and not report_box.visible:  # 2: 사람 큰 창 영지민 탭 (자원 바 사람 칸과 같음, 같은 탭이면 닫음)
+		_toggle_people("residents")
+		return true
+	if event.is_action_pressed("open_storage") and not report_box.visible and not guide_flow.hard_active():  # I: 창고 창 (C-140)
+		TownWindows.open_storage(self)
+		return true
+	if event.is_action_pressed("open_journal") and not report_box.visible and not guide_flow.hard_active():  # J: 일지 창 (C-141)
+		TownWindows.open_journal(self)
+		return true
+	if event.is_action_pressed("open_map") and not report_box.visible and not guide_flow.hard_active():  # M: 밤의 땅 지도, 보기만 (C-222)
+		TownWindows.open_day_map(self)
+		return true
+	if event.is_action_pressed("tab_lord") and not report_box.visible:  # C: 영주 메뉴 펼치기 · 접기 (C-092)
+		lord_menu.toggle()
+		return true
+	if event.is_action_pressed("tab_companions") and not report_box.visible:  # 6: 사람 큰 창 동료 탭 (C-238, 같은 탭이면 닫음)
+		_toggle_people("hunter")
+		return true
+	if event.is_action_pressed("tab_party") and not report_box.visible:  # P: 영주 메뉴의 파티 창 (C-168, 같은 키 = 닫기)
+		lord_menu.open("party")
+		return true
+	for i in TerritoryTabs.TABS.size():  # C-028: 1 건설 (4는 할 일, 2는 영지민 탭, 6은 동료 탭)
+		if event.is_action_pressed(String(TerritoryTabs.TABS[i][3])) and not report_box.visible:
+			tabs.toggle(String(TerritoryTabs.TABS[i][0]))
+			return true
+	return false
+
+
 # ── 끝낸 화면 그대로 (C-242) ───────────────────────────
 
 ## 불러올 때 쓸 저장된 화면 ({} = 처음 자리 · 1배). 저장한 날 · 분이 지금과 같을 때만 (새벽 · 밤에서 돌아온 때는 다름)
@@ -883,6 +884,10 @@ var _view_back: Dictionary = {}
 func _saved_view() -> Dictionary:
 	var v: Dictionary = the_run.day_view
 	return v if not v.is_empty() and String(v.get("mark", "")) == "%d:%d" % [terr.day, terr.minute] else {}
+
+
+func can_leave() -> bool:
+	return not day_done and not leaving
 
 
 ## 저장할 지금 화면: 시계 · 화면 가운데 칸 · 확대 · 배속 (창 크기가 달라도 맞게 픽셀이 아니라 칸으로)
@@ -912,6 +917,7 @@ func set_speed(speed: int) -> void:
 
 ## 열림 사슬 (C-148): 조건을 다시 보고, 새로 열린 건물이 있으면 알림 한 줄 · 사건 기록 · 세바스 말풍선 (대화창 아님, 시계 안 멈춤 · 혼자 하기면 없음)
 func _unlock_check() -> void:
+	var guiding: bool = guide_flow != null and guide_flow.hard_active()  # 1일 따라 하기 동안은 기록에만
 	var fresh: Array[String] = the_run.sync_unlocks() if the_run != null else terr.unlocks.check(terr)
 	var names: Array[String] = []
 	var sebas: String = ""
@@ -929,14 +935,15 @@ func _unlock_check() -> void:
 	if not names.is_empty():
 		var line: String = "새 건물: " + " · ".join(names)
 		add_event(line)
-		prompt.text = line
+		if not guiding:
+			prompt.text = line
 	while not terr.research.announce.is_empty():  # 연구 끝 (C-154): 알림 줄 (사건 기록 줄은 영지 사건으로 이미)
 		var research_id: String = terr.research.announce.pop_front()
 		prompt.text = ResearchLogic.finish_line(research_id)
 		_show_done_card(research_id)
 	if not plans.is_empty():
 		_show_plan_card(plans)
-	if sebas != "" and GameStore.now.guide_is_on():
+	if sebas != "" and GameStore.now.guide_is_on() and not guiding:
 		(unlock_bubble.get_child(0) as Label).text = "세바스: " + sebas
 		unlock_bubble.visible = true
 		_unlock_bubble_left = UNLOCK_BUBBLE_SECONDS
@@ -1033,7 +1040,7 @@ func opening_check() -> void:
 	for line: String in op.take_messages():
 		add_event(line)
 	for s: Dictionary in done:
-		var said: String = "★ 서장 %d/%d 완료 · %s%s" % [op.number(String(s.id)), OpeningQuest.steps().size(), String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""]
+		var said: String = "★ 완료 · %s%s" % [String(s.title), " (%s)" % String(s.reward_text) if String(s.reward_text) != "" else ""]
 		add_event(said)
 		prompt.text = said
 	if not done.is_empty():
@@ -1053,6 +1060,8 @@ func opening_check() -> void:
 		return
 	var cur: Dictionary = op.current(false)
 	if cur.is_empty():
+		return
+	if in_cellar and String(cur.id) != "p_farm":  # 지하실에선 영지 일을 시키지 않음 (올라오면 말함)
 		return
 	if bool(cur.night) and not PortalSide.portal_open(self):  # 밤 단계는 해 질 녘에
 		return
@@ -1219,10 +1228,6 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 	var map_size: Vector2i = terr.map.size()
 	if cell.x < 0 or cell.y < 0 or cell.x >= map_size.x or cell.y >= map_size.y:
 		return  # 지도 바깥
-	# C-019: 오른쪽 클릭 영주 걷기 꺼 둠
-	#if button == MOUSE_BUTTON_RIGHT and tool_mode == Mode.SELECT:  # 땅 오른쪽 클릭 → 영주가 그 자리로 걸어감 (밤에도, C-017)
-	#	_lord_walk_to(cell)
-	#	return
 	if button == MOUSE_BUTTON_LEFT and tool_mode == Mode.SELECT and terr.base_ground(cell) == "N":  # 아직 안 열린 땅 (C-210)
 		close_selection()
 		prompt.text = TerritoryLogic.DARK_FOREST
@@ -1239,52 +1244,13 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 		return
 	match tool_mode:
 		Mode.BUILD:
-			var reason: String = terr.place_block_reason(building_now, cell)
-			if reason != "":
-				prompt.text = "못 지음: %s" % reason
+			if not _place_here(cell):
 				return
-			var over: Array = terr.over_capacity(terr.build_cost(building_now))  # 비용 > 창고 상한이면 경고 (C-116)
-			terr.place(building_now, cell)
-			var data: BuildingData = TerritoryLogic.building_data(building_now)
-			var placed: Dictionary = terr.buildings[-1]
-			if terr.is_pending_site(placed):  # 예비 현장 (C-116): 창고에 다 모이면 한꺼번에 차감
-				prompt.text = "%s 예비 현장 (%s) — 창고에 비용이 다 모이면 한꺼번에 내고 건축공이 와서 지어요. (오른쪽 클릭: 그만 짓기)" % [
-					data.display_name, terr.blueprint_text(placed)]
-				add_event("%s 예비 현장 (%s)" % [data.display_name, terr.blueprint_text(placed)])
-				for o: Array in over:
-					var warn: String = "경고: %s 비용 %d이 창고 상한 %d보다 커요. 창고를 늘려야 지을 수 있어요." % [TerritoryLogic.resource_name(String(o[0])), int(o[1]), int(o[2])]
-					prompt.text += "\n" + warn
-					add_event(warn)
-			else:
-				prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
-					data.display_name, terr.build_minutes_left(placed)]
-				add_event("%s 주문" % data.display_name)
-			_after_instant()
 		Mode.ROAD:  # 그냥 클릭 = 한 칸
 			finish_road(cell, cell)
 		Mode.MOVE:  # 옮기기 (C-072): 왼쪽 클릭 = 그 자리로 바로 (무료) → 건물 창 다시
-			var mb: Dictionary = terr.by_uid(move_uid)
-			var why: String = terr.move_block_reason(move_uid, cell)
-			if mb.is_empty():
-				set_mode(Mode.SELECT)
-			elif why != "":
-				prompt.text = "못 옮김: %s (오른쪽 클릭 · Esc = 취소)" % why
+			if not _move_here(cell):
 				return
-			else:
-				var mname: String = TerritoryLogic.building_data(mb.id).display_name
-				terr.move_building(move_uid, cell)
-				for pid in terr.logistics.startled:  # 일하던 사람이 어리둥절 (C-188)
-					bubbles = bubbles.filter(func(old: Dictionary) -> bool: return int(old.pid) != pid)
-					bubbles.append({"pid": pid, "text": "!?", "left": STARTLED_SECONDS})
-				terr.logistics.startled.clear()
-				add_event("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
-				var uid: int = move_uid
-				set_mode(Mode.SELECT)
-				selected_uid = uid
-				castle_selected = false
-				selected_ruin = ""
-				side_view = ""
-				prompt.text = "%s%s 옮겼습니다." % [mname, ConfirmBox.obj(mname)]
 		Mode.DEMOLISH:
 			var b: Dictionary = terr.building_at(cell)
 			if b.is_empty():
@@ -1309,6 +1275,59 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 				# 땅을 누르면 글 없음 (빈 땅 · 나무 · 돌 · 잔해)
 				prompt.text = ""
 	refresh()
+
+
+## 건설 도구: 이 칸에 놓기. 못 놓으면 false
+func _place_here(cell: Vector2i) -> bool:
+	var reason: String = terr.place_block_reason(building_now, cell)
+	if reason != "":
+		prompt.text = "못 지음: %s" % reason
+		return false
+	var over: Array = terr.over_capacity(terr.build_cost(building_now))  # 비용 > 창고 상한이면 경고 (C-116)
+	terr.place(building_now, cell)
+	var data: BuildingData = TerritoryLogic.building_data(building_now)
+	var placed: Dictionary = terr.buildings[-1]
+	if terr.is_pending_site(placed):  # 예비 현장 (C-116): 창고에 다 모이면 한꺼번에 차감
+		prompt.text = "%s 예비 현장 (%s) — 창고에 비용이 다 모이면 한꺼번에 내고 건축공이 와서 지어요. (오른쪽 클릭: 그만 짓기)" % [
+			data.display_name, terr.blueprint_text(placed)]
+		add_event("%s 예비 현장 (%s)" % [data.display_name, terr.blueprint_text(placed)])
+		for o: Array in over:
+			var warn: String = "경고: %s 비용 %d이 창고 상한 %d보다 커요. 창고를 늘려야 지을 수 있어요." % [Goods.title(String(o[0])), int(o[1]), int(o[2])]
+			prompt.text += "\n" + warn
+			add_event(warn)
+	else:
+		prompt.text = "%s 주문 — 비용을 냈어요. 건축공이 와서 %d분 만에 뚝딱 (건축 솜씨가 좋으면 더 빨리). (오른쪽 클릭: 그만 짓기)" % [
+			data.display_name, terr.build_minutes_left(placed)]
+		add_event("%s 주문" % data.display_name)
+	_after_instant()
+	return true
+
+
+## 옮기기 도구 (C-072): 이 칸으로 바로 (무료) → 건물 창 다시. 못 옮기면 false
+func _move_here(cell: Vector2i) -> bool:
+	var mb: Dictionary = terr.by_uid(move_uid)
+	var why: String = terr.move_block_reason(move_uid, cell)
+	if mb.is_empty():
+		set_mode(Mode.SELECT)
+	elif why != "":
+		prompt.text = "못 옮김: %s (오른쪽 클릭 · Esc = 취소)" % why
+		return false
+	else:
+		var mname: String = TerritoryLogic.building_data(mb.id).display_name
+		terr.move_building(move_uid, cell)
+		for pid in terr.logistics.startled:  # 일하던 사람이 어리둥절 (C-188)
+			bubbles = bubbles.filter(func(old: Dictionary) -> bool: return int(old.pid) != pid)
+			bubbles.append({"pid": pid, "text": "!?", "left": STARTLED_SECONDS})
+		terr.logistics.startled.clear()
+		add_event("%s%s 옮겼습니다" % [mname, ConfirmBox.obj(mname)])
+		var uid: int = move_uid
+		set_mode(Mode.SELECT)
+		selected_uid = uid
+		castle_selected = false
+		selected_ruin = ""
+		side_view = ""
+		prompt.text = "%s%s 옮겼습니다." % [mname, ConfirmBox.obj(mname)]
+	return true
 
 
 ## 철거 도구로 끌기 (C-153): 시작 칸이 치울 곳이면 사각형 안 표시를 모두 취소, 아니면 모두 표시
@@ -1669,12 +1688,13 @@ func enter_cellar(research: bool = false) -> void:
 	if _cellar_exit == null:
 		_cellar_exit = Button.new()
 		_cellar_exit.name = "CellarExit"
-		_cellar_exit.text = "영지로"
+		_cellar_exit.text = "▲ 영지로 올라가기 (Esc)"
 		_cellar_exit.focus_mode = Control.FOCUS_NONE
-		_cellar_exit.custom_minimum_size = Vector2(110, 34)
+		_cellar_exit.custom_minimum_size = Vector2(240, 44)
+		CozyTheme.style_button(_cellar_exit, CozyTheme.LILAC)
 		_cellar_exit.pressed.connect(leave_cellar)
 		ui_root.add_child(_cellar_exit)
-	_cellar_exit.position = Vector2(get_viewport_rect().size.x / 2.0 - 55.0, 64.0)
+	_cellar_exit.position = Vector2(get_viewport_rect().size.x / 2.0 - 120.0, 60.0)
 	_cellar_exit.visible = not is_instance_valid(map_scene)
 	_fade_in()
 	if not terr.research.visited and not is_instance_valid(map_scene):
@@ -1964,7 +1984,7 @@ func _depart() -> void:
 
 func loot_label(key: String, amount: int) -> String:
 	var label: String = {"residents": "영지민", "exp": "경험치"}.get(key, "")
-	return "%s %d" % [label if label != "" else TerritoryLogic.resource_name(key), amount]
+	return "%s %d" % [label if label != "" else Goods.title(key), amount]
 
 
 # ── 표시 ──────────────────────────────────────────────
@@ -2222,7 +2242,7 @@ func ask_demolish(b: Dictionary) -> void:
 		for res: String in Logistics.STORED:
 			var n: int = data.storage_cap(res, int(b.get("level", 1)))
 			if n > 0:
-				cut.append("%s −%d" % [TerritoryLogic.resource_name(res), n])
+				cut.append("%s −%d" % [Goods.title(res), n])
 		if not cut.is_empty():
 			notes.append("상한이 %s 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % BattleTypes.josa(" · ".join(cut), "으로", "로"))
 	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
@@ -2261,7 +2281,7 @@ func _cost_text(cost: Dictionary) -> String:
 	for key: String in cost:
 		if int(cost[key]) <= 0:
 			continue
-		parts.append("%s %d" % [TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else item_name(key), int(cost[key])])
+		parts.append("%s %d" % [Goods.title(key) if Goods.NAMES.has(key) else item_name(key), int(cost[key])])
 	return " · ".join(parts)
 
 
@@ -2299,7 +2319,7 @@ func home_name(uid: int) -> String:
 ## 맞는 동료가 감독할 때 특수 효과 (C-052, 툴팁)
 const SUPERVISE_SPECIAL: Dictionary = {"blacksmith": "걸작: 무기 강화 하루 1번 +1 더", "hunter": "고기 ×2 · 다음 밤 사냥 핀 +1",
 	"tax_officer": "장부소 금화 +50% · 장날 −20%", "cook": "요리 ×2 · 먹은 영지민 기분 +3", "alchemist": "사혈 피 +20% · 하급 회복약 하루 1개",
-	"wolf_child": "반경 안 묘목 자람 ×2"}
+	"wolf_child": "벌목장 나무 ×2"}
 
 
 ## 건물 창 칸의 영지민을 바로 뺌 (오른쪽 클릭, C-116). 노는 영지민이 됨
@@ -2516,7 +2536,7 @@ func back_to_castle() -> void:
 
 
 func item_name(item_id: String) -> String:
-	return TerritoryLogic.resource_name(item_id)  # 아이템 · 식량 · 마법 재료 (C-112)
+	return Goods.title(item_id)  # 아이템 · 식량 · 마법 재료 (C-112)
 
 
 func side_label(text: String, font_size: int) -> void:
@@ -2592,7 +2612,7 @@ func show_overflow() -> void:
 		line.add_theme_constant_override("separation", 6)
 		box.add_child(line)
 		var info := Label.new()
-		info.text = "%s  지금 %d / 상한 %d · 들어오려는 양 %d · 넘침 %d" % [TerritoryLogic.resource_name(res), int(row.now), int(row.cap), int(row.incoming), int(row.over)]
+		info.text = "%s  지금 %d / 상한 %d · 들어오려는 양 %d · 넘침 %d" % [Goods.title(res), int(row.now), int(row.cap), int(row.incoming), int(row.over)]
 		info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info.add_theme_font_size_override("font_size", 13)
 		line.add_child(info)
@@ -2618,7 +2638,7 @@ func show_overflow() -> void:
 		drop.focus_mode = Control.FOCUS_NONE
 		drop.pressed.connect(func() -> void:  # 「버리기」는 확인 창 (C-071 ⑦), 「−」 1개는 바로
 			var n: int = int(amount.value)
-			ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [TerritoryLogic.resource_name(res), n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
+			ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [Goods.title(res), n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
 				lg.discard(res, n)
 				show_overflow()))
 		line.add_child(drop)

@@ -107,7 +107,7 @@ func show_gate(then: Callable) -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		return
-	if a.kind == "hunter":  # 모험가 지원자 (C-099): 길드가 있어야 받음
+	if a.kind == "hunter":  # 동료 지원자 (C-099): 길드가 있어야 받음
 		var take: Button = _button(buttons, ("동료로 받기" if scene.the_run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, 0))
 		take.name = "GateHunterAccept"
 		take.disabled = not gate.hunter_room_free()
@@ -216,7 +216,7 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	inner.add_child(face)
 	if a.kind == "hunter":
-		_card_line(inner, "모험가 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
+		_card_line(inner, "동료 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
 		_card_line(inner, "직업: %s" % _t.rules.hunter_job_names.get(a.job, a.job), 15)
 		_card_line(inner, "밤 사냥에 데려갈 수 있어요", 13, Color(1, 1, 1, 0.6))
 	elif a.kind != "companion":
@@ -326,7 +326,7 @@ func _card_line(box: Container, text: String, size: int, color: Color = Color.WH
 
 func _accept(then: Callable, home: int) -> void:
 	_said(_t.gate.accept(0, home))
-	for h: Dictionary in _t.gate.take_hunters():  # 모험가 지원자 (C-099)
+	for h: Dictionary in _t.gate.take_hunters():  # 동료 지원자 (C-099)
 		scene.the_run.add_or_wait_hunter(int(h.star), String(h.job), String(h.name), "", "갈림길 면접")  # 침대가 차 있으면 「누구를 내보낼까요?」 (C-121)
 	for unit_id: String in _t.gate.take_joined():
 		scene.the_run.recruit(unit_id)  # 합류만 (식당 · 건물에는 영주가 앉힘, C-241)

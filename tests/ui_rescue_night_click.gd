@@ -72,7 +72,7 @@ func _story_run(gs: Node, day: int, joined: Array) -> RunState:
 	run.territory.buildings.append({"uid": 9902, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
 	run.levels["lord"] = day + 1
 	for named: String in joined:
-		var d: RescueData = RescueLog.rescue_data(named)
+		var d: RescueData = RescueData.of(named)
 		run.add_hunter(d.join_star, d.job, d.display_name, named, [d.trait_id] if d.trait_id != "" else [])
 	run.rescue_log.oath_scenes.clear()
 	run.territory.guide_on = true

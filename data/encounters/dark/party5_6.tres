@@ -18,7 +18,7 @@
 [resource]
 script = ExtResource("1_s")
 title = "5인 전투 6단계 · 달의 늑대"
-lesson = "강한 몹: 달의 늑대 (큰 기술) + 늑대인간 정찰병 · 인장 늑대"
+lesson = "강적: 달의 늑대 (큰 기술) + 늑대인간 정찰병 · 인장 늑대"
 enemy_level = 6
 enemy_hp_mult = 0.685
 enemy_atk_mult = 0.685

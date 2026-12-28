@@ -5,15 +5,6 @@ extends DarkGimmick
 ## 약속은 한 번에 하나씩 (lamp_call_gap), 외칠 때마다 남작이 한마디로 받고 큰 기술을 모음. 등을 빼앗기면 등 기름을 던져 불을 지름 (둘째 단계).
 ## 두 칸 이하 또는 HP 25%면 등이 흔들리고, 그때 남작을 낚아채면 등을 빼앗음 → 빛이 꺼지고 남작은 무방비.
 
-## 그 동료에게 한 약속 (12일 저녁 식탁의 말과 짝, BaronPlan.SUPPER)
-const VOWS: Dictionary = {
-	"h_bram": "다시는 혼자 숲에 두지 않겠다.",
-	"h_brann": "나는 내 사람을 미끼로 쓰지 않는다.",
-	"h_kas": "빚으로 묶지 않겠다. 떠나도 좋다.",
-	"h_sera": "여기선 아무도 값으로 세지 않는다.",
-	"h_elin": "데리러 가자. 산 사람부터, 하나도 안 두고.",
-}
-const NAMES: Dictionary = {"h_bram": "하겐", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린"}
 ## 약속을 못 맺은 동료 (길드에서 온 사람)를 부를 때
 const PLAIN_VOW: String = "같이 가자."
 
@@ -47,9 +38,9 @@ func setup(encounter: EncounterData) -> void:
 
 ## 유닛 → 동료 id: 런의 동료는 hunter id라 이름으로도 찾음
 static func named(unit: DarkUnit) -> String:
-	if VOWS.has(unit.data.id):
+	if Vows.VOWS.has(unit.data.id):
 		return unit.data.id
-	return String(NAMES.find_key(unit.data.display_name)) if NAMES.values().has(unit.data.display_name) else unit.data.id
+	return String(Vows.NAMES.find_key(unit.data.display_name)) if Vows.NAMES.values().has(unit.data.display_name) else unit.data.id
 
 
 func hint() -> String:
@@ -106,7 +97,7 @@ func _vow(id: String) -> void:
 	if kept.has(id):
 		return
 	kept.append(id)
-	said.emit(null, "미라벨: 「%s」" % String(VOWS.get(id, PLAIN_VOW)))
+	said.emit(null, "미라벨: 「%s」" % String(Vows.VOWS.get(id, PLAIN_VOW)))
 	if taken:
 		return
 	steps = maxi(steps - (2 if id == bond else 1), 1)
@@ -167,11 +158,11 @@ func _burn(dt: float) -> void:
 func _voice() -> void:
 	for id in absent:
 		if not kept.has(id):
-			said.emit(null, "성문 밖에서 %s의 목소리가 들립니다" % String(NAMES.get(id, "동료")))
+			said.emit(null, "성문 밖에서 %s의 목소리가 들립니다" % String(Vows.NAMES.get(id, "동료")))
 			_vow(id)
 			return
 	for unit in logic.stage_units:
-		if unit.is_ally() and unit.hp <= 0 and not unit.escaped and VOWS.has(named(unit)) and not kept.has(named(unit)):
+		if unit.is_ally() and unit.hp <= 0 and not unit.escaped and Vows.VOWS.has(named(unit)) and not kept.has(named(unit)):
 			_vow(named(unit))
 			return
 

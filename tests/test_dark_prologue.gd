@@ -16,7 +16,7 @@ func _init() -> void:
 		if arg.begins_with("runs="):
 			RUNS = int(arg.get_slice("=", 1))
 	print("[스위치 · 데이터]")
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	for site: String in rules.prologue_stages:
 		_check(DarkStageData.find(String(rules.prologue_stages[site])) != null and (rules.prologue_mult.get(site, []) as Array).size() == 2, "%s: 무대 %s · 배율 %s" % [site, String(rules.prologue_stages[site]), str(rules.prologue_mult.get(site, []))])
 	for id: String in ["tutorial_1", "tutorial_2", "tutorial_3", "tutorial_4"]:
@@ -98,7 +98,7 @@ func _init() -> void:
 	for u in rescue.stage_units:
 		if u.is_ally():
 			bram = u
-	_check(bram != null and bram.data.id == RunState.GUEST_ID and rescue.cornered == bram and bram.hp == bram.data.max_hp - roundi(bram.data.max_hp * rules.prologue_bram_bite), "하겐이 손님 아군으로 · 한 입 물린 HP 70%로 시작")
+	_check(bram != null and bram.data.id == GuestIds.HAGEN and rescue.cornered == bram and bram.hp == bram.data.max_hp - roundi(bram.data.max_hp * rules.prologue_bram_bite), "하겐이 손님 아군으로 · 한 입 물린 HP 70%로 시작")
 	rescue.start()
 	_check(bram.pos.distance_to(rescue.fires[0].pos) < float(rescue.fires[0].radius), "하겐은 불 곁에 몰린 채 시작")
 	rescue.damage(bram, 99999, null, {})
@@ -150,7 +150,7 @@ func _prologue_run() -> RunState:
 ## 서장 전투 i (0 ~ 3)의 전투 데이터: 지도의 서장 핀 그대로 (적 · 레벨) + 새 전투 무대 · 배율. 3 = 손님 하겐, 4 = 동행 하겐
 func _encounter(run: RunState, i: int) -> EncounterData:
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	var site: String = String(BATTLES[i][0])
 	var group: String = ""
 	var level: int = 1

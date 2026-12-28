@@ -2,6 +2,13 @@ class_name BaronRules
 extends Resource
 ## 새 이야기의 남작 사건 값 (C-260, 7 ~ 12일). data/run/baron_rules.tres에서 조정한다. 전부 임시 값 (C-004).
 
+const PATH: String = "res://data/run/baron_rules.tres"
+
+
+static func kept() -> BaronRules:
+	return load(PATH)
+
+
 @export_group("7일 저녁 (남작 방문)")
 ## 남작에게 되물었을 때 (「남작님은 어디 계셨나요?」) · 모른다고 답했을 때 오르는 의심
 @export var ask_suspicion: int = 6
@@ -54,16 +61,18 @@ extends Resource
 @export var varg_mult: Array[float] = [0.135, 0.59]
 
 @export_group("10일 금고 (한 번, 하나만)")
-@export var gold_blood_cost: int = 400
-@export var gold_blood: int = 40
-@export var gold_bribe_cost: int = 450
+@export var gold_blood_cost: int = 300
+@export var gold_blood: int = 30
+@export var gold_bribe_cost: int = 350
 
 @export_group("12일 결전")
 @export var finale_battles: PackedStringArray = ["empire_scout|road_patrol|crossbowman", "powder_bandit|bandit_raider|road_patrol", "baron|crossbowman"]
 @export var finale_stages: PackedStringArray = ["finale_1", "finale_2", "finale_lamp"]
 @export var finale_level: int = 8
 ## 판마다 [HP, 공격력] 배율 (성벽 · 안뜰 · 영주)
-@export var finale_mult: Array = [[0.5, 0.72], [0.45, 0.75], [0.205, 0.566]]
+@export var finale_mult: Array = [[0.65, 1.17], [0.6, 1.14], [0.193, 0.53]]
+## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력
+@export var finale_crowd: Array[float] = [0.12, 0.045]
 ## 파티 평균 레벨이 이 기준에서 1 벗어날 때마다 결전의 HP · 공격력이 이만큼 (비율) 따라감
 @export var finale_par: float = 7.25
 @export var finale_lean: float = 0.04

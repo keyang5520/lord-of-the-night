@@ -4,6 +4,12 @@ extends Resource
 ## data/rescues/*.tres는 tools/csv_to_tres.gd가 만든다. 글은 가안 (writer 몫).
 ## 데려오는 길은 영입 쪽지 (quests.csv named:<id>, C-123): 쉬운 길 = 조건 (need) · 어려운 길 = 그 영지 ★4 자리에서 지키는 적 (guard)을 이김
 
+const DIR: String = "res://data/rescues/"
+
+static var _all: Array[RescueData] = []
+## 구출 id → pin_info (밤 지도를 다시 그릴 때마다 전투 파일을 읽지 않게)
+static var _infos: Dictionary = {}
+
 @export var id: String = ""
 ## "sup" 감독 (id = 동료 유닛 id) · "hunter" 이름 있는 모험가
 @export var kind: String = "sup"
@@ -44,3 +50,34 @@ extends Resource
 @export var effect_kind: String = ""
 @export var effect_value: float = 0.0
 @export var effect_text: String = ""
+
+
+## 구출 데이터 전부 (기한 시작 순)
+static func all() -> Array[RescueData]:
+	if _all.is_empty() and DirAccess.dir_exists_absolute(DIR):
+		for file_name in DirAccess.get_files_at(DIR):
+			var path: String = DIR + file_name.trim_suffix(".remap")
+			if path.ends_with(".tres"):
+				_all.append(load(path))
+		_all.sort_custom(func(a: RescueData, b: RescueData) -> bool: return a.id < b.id)
+	return _all
+
+
+static func of(id: String) -> RescueData:
+	for r in all():
+		if r.id == id:
+			return r
+	return null
+
+
+static func battle_path(named: String) -> String:
+	return "res://data/encounters/dark/rescue_%s.tres" % named.trim_prefix("h_")
+
+
+## 밤 지도 핀이 쓸 것 (이름 · 자리 · 적)
+func pin_info() -> Dictionary:
+	if not _infos.has(id):
+		var battle: EncounterData = load(battle_path(id))
+		_infos[id] = {"named": id, "name": display_name, "site": night_site, "title": night_title, "hint": night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
+			"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))}
+	return (_infos[id] as Dictionary).duplicate(true)

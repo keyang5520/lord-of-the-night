@@ -105,6 +105,10 @@ func restock() -> void:
 	for k in mini(market.weapon_slots(), weapons.size()):  # 단골이면 2 (C-187)
 		var w: EquipmentData = weapons.pop_at(rng.randi_range(0, weapons.size() - 1))
 		stock.append(_entry("gear", w.id, 1, rng.randi_range(r.market_gear_price.x, r.market_gear_price.y), 1, false, w.grade))
+	if t.day >= r.deal_from_day:
+		for id: String in r.shop_deals:
+			if _deal_open(id):
+				stock.append(_entry("deal", id, 1, deal_price(id), 1, false))
 	for s: Dictionary in r.shop_stock:
 		stock.append(_entry(String(s.kind), ActGoods.mat(String(s.id)), int(s.amount), int(s.price), int(s.count) + roundi(t.level_bonus("shop")), false))  # 상점 레벨마다 수량 +1 (C-191)
 
@@ -130,6 +134,73 @@ func _gear_pool(festival: bool) -> Array[EquipmentData]:
 	return list
 
 
+# ── 되풀이해 사는 것 셋: 피 한 통 · 하룻밤 용병 · 깃발 하루 늦추기 ─
+
+const DEAL_TEXT: Dictionary = {
+	"deal_blood": ["피 한 통", "피 +%d", "장의사가 뒷문에 놓고 갑니다. 이름표는 떼었습니다."],
+	"deal_hired": ["하룻밤 용병", "오늘 밤 싸움마다 한 사람 더", "이름은 묻지 말랍니다. 새벽이면 값만큼 싸우고 갑니다."],
+	"deal_flag": ["깃발 하루 늦추기", "남작군이 내일 새벽 움직이지 않음", "큰길의 여관 주인이 술통을 아주 많이 들였습니다. 외상은 아닙니다."],
+}
+## 산 수 (값이 오름) · 깃발을 산 날
+var deals: Dictionary = {}
+var flag_day: int = -9
+## 런이 알려 주는 것 (link): 조용한 날인가 · 남작군이 걸어오나 · 오늘 밤 용병을 부름
+var _quiet_day: Callable
+var _marching: Callable
+var _hire: Callable
+
+
+func link(quiet_day: Callable, marching: Callable, hire: Callable) -> void:
+	_quiet_day = quiet_day
+	_marching = marching
+	_hire = hire
+
+
+## 다음에 또 사면 (값이 deal마다 오름)
+func deal_next_price(id: String) -> int:
+	return deal_price(id) + int(_rules().shop_deals[id].step)
+
+
+func deal_price(id: String) -> int:
+	var row: Dictionary = _rules().shop_deals[id]
+	return int(row.price) + int(row.step) * int(deals.get(id, 0))
+
+
+## 지금 팔 까닭이 있나: 깃발은 남작군이 걸어오는 동안만 · 이틀 이어서는 안 됨
+func _deal_open(id: String) -> bool:
+	if id == "deal_blood":
+		return true
+	if not _hire.is_valid():
+		return false
+	if id == "deal_hired":
+		return not bool(_quiet_day.call())
+	return bool(_marching.call()) and _terr().day - flag_day > 1
+
+
+func _deal_done(id: String) -> String:
+	var t: TerritoryLogic = _terr()
+	deals[id] = int(deals.get(id, 0)) + 1
+	match id:
+		"deal_blood":
+			t.gain("blood", _rules().deal_blood)
+		"deal_hired":
+			_hire.call()
+		"deal_flag":
+			flag_day = t.day
+	return _note("%s — %s" % [String(DEAL_TEXT[id][0]), deal_effect(id)])
+
+
+func deal_effect(id: String) -> String:
+	var text: String = String(DEAL_TEXT[id][1])
+	return text % _rules().deal_blood if text.contains("%d") else text
+
+
+## 결전에서 짐: 다시 설 수 있게 첫 값으로
+func reset_deals() -> void:
+	deals.clear()
+	stock_day = -1
+
+
 func _entry(kind: String, id: String, amount: int, price: int, count: int, festival: bool, grade: int = 0) -> Dictionary:
 	return {"kind": kind, "id": id, "amount": amount, "price": price, "grade": grade, "count": count, "left": count, "festival": festival}
 
@@ -137,11 +208,13 @@ func _entry(kind: String, id: String, amount: int, price: int, count: int, festi
 ## 사기 탭 순서: 장날 칸 → 무기 → 소모품 → 자원 묶음
 func buy_entries() -> Array[Dictionary]:
 	restock()
-	var order: Dictionary = {"gear": 0, "item": 1, "bundle": 2}
+	var order: Dictionary = {"deal": -1, "gear": 0, "item": 1, "bundle": 2}
 	var list: Array[Dictionary] = stock.duplicate()
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if bool(a.festival) != bool(b.festival):
 			return bool(a.festival)
+		if a.kind == b.kind:
+			return stock.find(a) < stock.find(b)
 		return int(order.get(a.kind, 3)) < int(order.get(b.kind, 3)))
 	return list
 
@@ -191,6 +264,8 @@ func buy(entry: Dictionary) -> String:
 	t.gold -= price
 	own.left = int(own.left) - 1
 	match String(own.kind):
+		"deal":
+			return _deal_done(String(own.id))
 		"gear":
 			t.castle.bought_gear.append({"id": own.id, "grade": own.grade})
 			return _note("%s%s 금화 %d에 샀습니다." % [entry_name(own), ConfirmBox.obj(entry_name(own)), price])
@@ -208,11 +283,13 @@ func _find(entry: Dictionary) -> Dictionary:
 
 func entry_name(entry: Dictionary) -> String:
 	match String(entry.kind):
+		"deal":
+			return String(DEAL_TEXT[String(entry.id)][0])
 		"gear":
 			var data: EquipmentData = load("res://data/equipment/%s.tres" % entry.id)
 			return data.display_name if data != null else String(entry.id)
 		"bundle":
-			return "%s %d" % [TerritoryLogic.resource_name(String(entry.id)), int(entry.amount)]
+			return "%s %d" % [Goods.title(String(entry.id)), int(entry.amount)]
 	var path: String = "res://data/items/%s.tres" % entry.id
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else String(entry.id)
 
@@ -266,7 +343,7 @@ func take(res: String, n: int) -> void:
 
 func sell_name(entry: Dictionary) -> String:
 	if String(entry.kind) == "resource":
-		return "%s %d개" % [TerritoryLogic.resource_name(String(entry.id)), int(entry.amount)]
+		return "%s %d개" % [Goods.title(String(entry.id)), int(entry.amount)]
 	var path: String = "res://data/items/%s.tres" % entry.id
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else String(entry.id)
 
@@ -300,13 +377,15 @@ func _note(text: String) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"state": state, "visit_day": visit_day, "discount_used": discount_used, "stock": stock.duplicate(true), "stock_day": stock_day, "market": market.to_dict()}
+	return {"state": state, "visit_day": visit_day, "discount_used": discount_used, "deals": deals.duplicate(), "flag_day": flag_day, "stock": stock.duplicate(true), "stock_day": stock_day, "market": market.to_dict()}
 
 
 func load_dict(d: Dictionary) -> void:
 	state = String(d.get("state", "none"))
 	visit_day = int(d.get("visit_day", -1))
 	discount_used = bool(d.get("discount_used", false))
+	deals = (d.get("deals", {}) as Dictionary).duplicate()
+	flag_day = int(d.get("flag_day", -9))
 	stock_day = int(d.get("stock_day", -1))
 	market.load_dict(d.get("market", {}))
 	stock.clear()

@@ -332,7 +332,7 @@ func _fit_window() -> void:
 	if not is_instance_valid(window):
 		return
 	var view: Vector2 = size
-	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, view.y * (0.78 if current == "edicts" else 0.7))  # 칙령 창은 한눈에 다 보이게
+	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, view.y * (0.78 if current in ["edicts", "party"] else 0.7))  # 칙령 창은 한눈에 다 보이게
 	var fits: bool = _scroll.custom_minimum_size.y >= _content.get_combined_minimum_size().y
 	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO  # 다 들어가면 막대 자리를 안 남김
 	window.reset_size()
@@ -355,7 +355,7 @@ func _fill_inventory() -> void:
 	for item_id: String in counts:
 		var path: String = "res://data/items/%s.tres" % item_id
 		var item: ItemData = load(path) if ResourceLoader.exists(path) else null
-		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else TerritoryLogic.resource_name(item_id), "count": int(counts[item_id]),
+		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else Goods.title(item_id), "count": int(counts[item_id]),
 			"tip": item.description if item != null else ""}
 		if item != null and item.kind == ItemData.Kind.VALUABLE:
 			cell.tip = "%s\n[color=#c8b88a]팔면 금화 %d[/color]" % [cell.tip, item.price] if item.price > 0 else cell.tip

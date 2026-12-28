@@ -18,9 +18,9 @@ var _battles: int = 0
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_args[arg.get_slice("=", 0)] = float(arg.get_slice("=", 1))
-	DarkBattleLogic.load_rules().ai_interval = _args.hand
+	DarkRules.kept().ai_interval = _args.hand
 	if _args.hidden > 0.0:
-		DarkBattleLogic.load_rules().lord_shown_kinds = PackedStringArray()
+		DarkRules.kept().lord_shown_kinds = PackedStringArray()
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
 	if _args.early > 0.0:
 		_early(map)
@@ -123,7 +123,7 @@ func _party_run(seed_value: int, level: int, count: int, mate_level: int = 0) ->
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
 	run.levels["lord"] = level
 	for named in COMPANIONS.slice(0, count):
-		var data: RescueData = RescueLog.rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = mate_level if mate_level > 0 else level
 	run.carried_blood = 5
 	run.carried_tonight = true

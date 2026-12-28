@@ -40,7 +40,7 @@ func _start(run_seed: int) -> RunState:
 	run.night_index = 2
 	run.territory.buildings.append({"uid": 9902, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
 	for named: String in ["h_brann", "h_bram"]:
-		var d: RescueData = RescueLog.rescue_data(named)
+		var d: RescueData = RescueData.of(named)
 		run.add_hunter(d.join_star, d.job, d.display_name, named)
 	for k in range(1, 6):
 		run.field_flags["seen:w_t%d" % k] = true

@@ -72,6 +72,35 @@ func _init(p_scene: TerritoryScene) -> void:
 	outer.add_theme_constant_override("separation", 6)
 	add_child(outer)
 	tables = {"hunter": CompanionTable.new(self, "hunter"), "sup": CompanionTable.new(self, "sup")}
+	_build_title_row(outer)
+	# 위 줄: 요약 칩 · 이름 찾기
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 10)
+	chips = HBoxContainer.new()
+	chips.add_theme_constant_override("separation", 6)
+	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(chips)
+	_search_box = LineEdit.new()
+	_search_box.name = "ResidentSearch"
+	_search_box.placeholder_text = "이름 찾기"
+	_search_box.clear_button_enabled = true
+	_search_box.custom_minimum_size.x = 200
+	_search_box.text_changed.connect(func(text: String) -> void:
+		if tab == "residents":
+			search = text.strip_edges()
+		else:
+			(tables[tab] as CompanionTable).search = text.strip_edges()
+		refresh())
+	top.add_child(_search_box)
+	outer.add_child(top)
+	filter_row = HBoxContainer.new()
+	filter_row.add_theme_constant_override("separation", 4)
+	outer.add_child(filter_row)
+	_build_body(outer)
+
+
+## 제목 줄: 탭 셋 · 닫기
+func _build_title_row(outer: VBoxContainer) -> void:
 	# 제목 줄: 가운데 탭 셋 「영지민 n」 · 「동료 n」 · 「관리인 n」 (C-238) + 오른쪽 ✕
 	var title_row := HBoxContainer.new()
 	var left_pad := Control.new()
@@ -113,29 +142,10 @@ func _init(p_scene: TerritoryScene) -> void:
 	close.pressed.connect(func() -> void: scene.close_selection())
 	title_row.add_child(close)
 	outer.add_child(title_row)
-	# 위 줄: 요약 칩 · 이름 찾기
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	chips = HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 6)
-	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(chips)
-	_search_box = LineEdit.new()
-	_search_box.name = "ResidentSearch"
-	_search_box.placeholder_text = "이름 찾기"
-	_search_box.clear_button_enabled = true
-	_search_box.custom_minimum_size.x = 200
-	_search_box.text_changed.connect(func(text: String) -> void:
-		if tab == "residents":
-			search = text.strip_edges()
-		else:
-			(tables[tab] as CompanionTable).search = text.strip_edges()
-		refresh())
-	top.add_child(_search_box)
-	outer.add_child(top)
-	filter_row = HBoxContainer.new()
-	filter_row.add_theme_constant_override("separation", 4)
-	outer.add_child(filter_row)
+
+
+## 아래: 왼쪽 표 70% · 오른쪽 상세 30%
+func _build_body(outer: VBoxContainer) -> void:
 	# 아래: 왼쪽 표 70% · 오른쪽 상세 30%
 	var body := HBoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -588,39 +598,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 		_fill_multi())
 	row.add_child(make_cell(check, _width("check"), ROW_H))
 	interactive.append(check)
-	# 이름: 얼굴 + 이름 ♂/♀
-	var name_cell := HBoxContainer.new()
-	name_cell.add_theme_constant_override("separation", 4)
-	var face := TextureRect.new()
-	face.texture = PixelArt.servant(id, String(p.get("gender", "")))
-	face.custom_minimum_size = Vector2(22, 22)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	name_cell.add_child(face)
-	var name_label := Label.new()
-	name_label.name = "RowName_%d" % id
-	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.add_theme_font_size_override("font_size", 14)
-	name_cell.add_child(name_label)
-	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258)
-		var rank_mark := Label.new()
-		rank_mark.name = "RowRank_%d" % id
-		rank_mark.text = rank
-		rank_mark.add_theme_font_size_override("font_size", 13)
-		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
-		name_cell.add_child(rank_mark)
-	if bond_text != "":  # 이름 옆 ♥ (C-256)
-		var heart := Label.new()
-		heart.name = "RowHeart_%d" % id
-		heart.text = "♥"
-		heart.add_theme_font_size_override("font_size", 13)
-		heart.add_theme_color_override("font_color", HEART)
-		name_cell.add_child(heart)
-	row.add_child(make_cell(name_cell, _width("name"), ROW_H))
+	_name_cell(p, id, bond_text, rank, row)
 	# 상태: 아이콘 하나
 	var state := CenterContainer.new()
 	state.name = "RowState_%d" % id
@@ -635,33 +613,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	att_label.add_theme_font_size_override("font_size", 13)
 	att_label.add_theme_color_override("font_color", attitude_color(att))
 	row.add_child(make_cell(att_label, _width("attitude"), ROW_H))
-	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
-	var job_pick := OptionButton.new()
-	job_pick.name = "RowJob_%d" % id
-	job_pick.flat = true
-	job_pick.focus_mode = Control.FOCUS_NONE
-	job_pick.clip_text = true
-	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
-	no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
-	job_pick.add_theme_font_size_override("font_size", 13)
-	job_pick.tooltip_text = book.job_text(p)
-	job_pick.disabled = scene.day_done
-	var places: Array = ResidentSide.workplace_items(scene, p, true)
-	var job_keys: Array = []
-	for i in places.size():
-		job_keys.append(places[i][0])
-		job_pick.add_item(String(places[i][1]))
-		job_pick.set_item_disabled(i, bool(places[i][3]))
-	var at: int = maxi(job_keys.find(int(p.work_pref)), 0)
-	job_pick.select(at)
-	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천")  # 닫혀 있을 땐 추천 표시 없이
-	if p.job == "idle":
-		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
-	job_pick.item_selected.connect(func(index: int) -> void:
-		book.seat_by_hand(p, int(job_keys[index]))
-		scene.refresh())
-	row.add_child(make_cell(job_pick, _width("work"), ROW_H))
-	interactive.append(job_pick)
+	_job_cell(p, book, id, row, interactive)
 	# 솜씨: 가장 높은 1개 (C-106)
 	var top: String = GateLogic.top_skill(p)
 	var skill_label := Label.new()
@@ -699,6 +651,74 @@ func _row(p: Dictionary, mood: int) -> Button:
 	interactive.append(go)
 	ignore_mouse(row, interactive)
 	return button
+
+
+## 이름: 얼굴 + 이름 ♂/♀ · 「★3 숙련공」 · ♥
+func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HBoxContainer) -> void:
+	# 이름: 얼굴 + 이름 ♂/♀
+	var name_cell := HBoxContainer.new()
+	name_cell.add_theme_constant_override("separation", 4)
+	var face := TextureRect.new()
+	face.texture = PixelArt.servant(id, String(p.get("gender", "")))
+	face.custom_minimum_size = Vector2(22, 22)
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	name_cell.add_child(face)
+	var name_label := Label.new()
+	name_label.name = "RowName_%d" % id
+	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.add_theme_font_size_override("font_size", 14)
+	name_cell.add_child(name_label)
+	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258)
+		var rank_mark := Label.new()
+		rank_mark.name = "RowRank_%d" % id
+		rank_mark.text = rank
+		rank_mark.add_theme_font_size_override("font_size", 13)
+		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
+		name_cell.add_child(rank_mark)
+	if bond_text != "":  # 이름 옆 ♥ (C-256)
+		var heart := Label.new()
+		heart.name = "RowHeart_%d" % id
+		heart.text = "♥"
+		heart.add_theme_font_size_override("font_size", 13)
+		heart.add_theme_color_override("font_color", HEART)
+		name_cell.add_child(heart)
+	row.add_child(make_cell(name_cell, _width("name"), ROW_H))
+
+
+## 일터: 고르기 상자 (솜씨 맞는 건물 옆 「★ 추천」)
+func _job_cell(p: Dictionary, book: ResidentBook, id: int, row: HBoxContainer, interactive: Array[Control]) -> void:
+	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
+	var job_pick := OptionButton.new()
+	job_pick.name = "RowJob_%d" % id
+	job_pick.flat = true
+	job_pick.focus_mode = Control.FOCUS_NONE
+	job_pick.clip_text = true
+	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
+	no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
+	job_pick.add_theme_font_size_override("font_size", 13)
+	job_pick.tooltip_text = book.job_text(p)
+	job_pick.disabled = scene.day_done
+	var places: Array = ResidentSide.workplace_items(scene, p, true)
+	var job_keys: Array = []
+	for i in places.size():
+		job_keys.append(places[i][0])
+		job_pick.add_item(String(places[i][1]))
+		job_pick.set_item_disabled(i, bool(places[i][3]))
+	var at: int = maxi(job_keys.find(int(p.work_pref)), 0)
+	job_pick.select(at)
+	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천")  # 닫혀 있을 땐 추천 표시 없이
+	if p.job == "idle":
+		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
+	job_pick.item_selected.connect(func(index: int) -> void:
+		book.seat_by_hand(p, int(job_keys[index]))
+		scene.refresh())
+	row.add_child(make_cell(job_pick, _width("work"), ROW_H))
+	interactive.append(job_pick)
 
 
 ## 태도 글자 색: 원망 · 떠날 마음 빨강 · 겁먹음 · 눈치 노랑 · 경애 · 숭배 초록 · 따름 흐림
@@ -934,14 +954,7 @@ func _fill_detail(mood: int) -> void:
 		info.add_child(bond)
 	head.add_child(info)
 	detail.add_child(head)
-	var traits: PackedStringArray = []
-	for id: String in p.get("traits", []):
-		traits.append(table.trait_name(id))
-	detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
-	var skills: PackedStringArray = []
-	for key: String in p.get("skills", {}):
-		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
+	_detail_skills(p, table)
 	var bars := GridContainer.new()
 	bars.columns = 3
 	bars.add_theme_constant_override("h_separation", 6)
@@ -968,6 +981,23 @@ func _fill_detail(mood: int) -> void:
 	var memories: Array = p.get("memories", [])
 	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
 		detail_label("「%s」" % String((memories[-1] as Dictionary).get("text", "")), 13, CozyTheme.INK2).name = "DetailThought"
+	_detail_buttons(p)
+
+
+## 특성 · 솜씨
+func _detail_skills(p: Dictionary, table: ResidentTable) -> void:
+	var traits: PackedStringArray = []
+	for id: String in p.get("traits", []):
+		traits.append(table.trait_name(id))
+	detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
+	var skills: PackedStringArray = []
+	for key: String in p.get("skills", {}):
+		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
+	detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
+
+
+## 맨 아래 단추: 위치 · 상태창
+func _detail_buttons(p: Dictionary) -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 6)
 	var go := Button.new()

@@ -39,7 +39,7 @@ func _run() -> void:
 	await _frames_n(5)
 	var t: TerritoryLogic = scene.terr
 	print("[3일 낮: 송곳니 목걸이]")
-	var bram: String = gs.run.add_hunter(RescueLog.rescue_data("h_bram").join_star, RescueLog.rescue_data("h_bram").job, "하겐", "h_bram")
+	var bram: String = gs.run.add_hunter(RescueData.of("h_bram").join_star, RescueData.of("h_bram").job, "하겐", "h_bram")
 	gs.run.gear_rack.exclusives["h_bram"] = "core"
 	scene._opening_said = "p_necklace"
 	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 1, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})

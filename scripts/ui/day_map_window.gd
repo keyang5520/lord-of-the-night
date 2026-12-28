@@ -7,7 +7,7 @@ extends "res://scripts/field/night_map_scene.gd"
 
 signal closed
 
-const LEGEND: String = "♛ 강한 몹 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)   ⬟ 핵심부   👣 흔적이 있는 쪽\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
+const LEGEND: String = "♛ 강적 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)   ⬟ 핵심부   👣 흔적이 있는 쪽\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
 ## 재료 지도 (C-318)
 const MARK_LEGEND: String = "◎ 잘 나오는 칸   ◌ 나올 수 있는 칸 (밤마다 바뀜)   ·   주황 점선 = 하룻밤에 다녀올 수 있는 끝"
 const MARK_COLOR: Color = Color("5fb59a")
@@ -185,7 +185,7 @@ func _build_ui() -> void:
 		pill.add_child(rows)
 		var need := Label.new()
 		need.name = "MaterialLine"
-		need.text = "%s %d / %d · %d개 모자람" % [TerritoryLogic.resource_name(_mat), _have, _want, maxi(_want - _have, 0)]
+		need.text = "%s %d / %d · %d개 모자람" % [Goods.title(_mat), _have, _want, maxi(_want - _have, 0)]
 		need.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		need.add_theme_font_size_override("font_size", 18)
 		need.add_theme_color_override("font_color", MoonTheme.INK)
@@ -389,5 +389,5 @@ func _hover_lines(id: String) -> PackedStringArray:
 		if m >= 0:
 			lines.append("가는 데 %s%s" % [NightMapLogic.duration_text(m), "" if _night.reachable(id) else " · 🌅 다녀오면 해가 뜸 (전리품을 잃음)"])
 	if _marks.has(id):
-		lines.append("%s: %s" % [TerritoryLogic.resource_name(_mat), _night.material_note(_mat, id)])
+		lines.append("%s: %s" % [Goods.title(_mat), _night.material_note(_mat, id)])
 	return lines

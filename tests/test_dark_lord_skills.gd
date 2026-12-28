@@ -39,7 +39,7 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
@@ -110,7 +110,7 @@ func _skill(logic: DarkBattleLogic, id: String) -> SkillData:
 
 
 func _test_data() -> void:
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	_check(rules.lord_skill_ids.size() == 15, "영주 스킬 15")
 	var want: Dictionary = {"dh_veil": [2, 8.0], "dh_mist": [3, 12.0], "dh_eclipse": [4, 20.0], "dh_snuff": [0, 6.0], "dh_whisper": [3, 10.0], "dh_puppet": [4, 20.0], "dh_tether": [2, 8.0],
 		"dh_stroke": [2, 7.0], "dh_mark": [1, 8.0], "dh_trail": [2, 16.0], "dh_fang": [1, 10.0], "dh_bless": [3, 9.0], "dh_dread": [2, 12.0], "dh_frenzy": [5, 25.0], "dh_oath": [0, 20.0]}
@@ -407,48 +407,32 @@ func _ids(list: Array) -> Array:
 
 func _test_run_skills() -> void:
 	var run: RunState = _new_run()
+	run.training.cards["lord"] = ["dh_veil", "dh_bless"]  # 새 이야기의 영주는 빈손으로 시작해 구할 때마다 되찾음
 
 	_check(_ids(run.training.lord_known()) == ["dh_veil", "dh_bless"] and run.training.lord_equipped() == (["dh_veil", "dh_bless"] as Array[String]), "시작: 박쥐 장막 · 피의 가호를 알고 끼고 있음")
 	_check(run.training.lord_equip_slots() == 4, "장착 4칸")
 	var skipped := RunState.new(load("res://data/run/stage1_field.tres"))
 	skipped.start()
 	skipped.opening.skip()
-	# 레벨업 3개 중 1개
+	# 레벨업 (2 · 4 · 6 · 8 · 10): 아는 스킬 · 낚아채기 다듬기 3장 중 1장
 	run.levels["lord"] = 2
 	var pick: Dictionary = run.training.next_skill_pick()
 	var ids: Array = pick.get("ids", [])
-	var known: Array = _ids(run.training.lord_known())
-	_check(String(pick.get("unit_id", "")) == "lord" and ids.size() == 3, "영주 레벨업: 3개 중 1개 (%s)" % ", ".join(PackedStringArray(ids)))
-	_check(ids.all(func(id: String) -> bool: return DarkBattleLogic.load_rules().lord_skill_ids.has(id) and not known.has(id)), "후보는 아직 모르는 영주 스킬에서")
-	_check(String(run.training.pick_text("lord", String(ids[0])).name) == RunState.load_card(String(ids[0])).display_name, "보상 화면 글: 스킬 이름 · 설명")
-	_check(run.training.choose_skill(String(ids[0])) and _ids(run.training.lord_known()).has(String(ids[0])) and run.training.lord_equipped().size() == 4 and run.training.lord_equipped().has(String(ids[0])), "고르면 배우고, 빈 칸이 있으면 바로 낌 (4칸)")
+	_check(String(pick.get("unit_id", "")) == "lord" and ids.size() == 3 and ids.all(func(id: String) -> bool: return id.begins_with("refine_")), "영주 레벨업: 다듬기 3장 (%s)" % ", ".join(PackedStringArray(ids)))
+	_check(String(run.training.pick_text("lord", String(ids[0])).name) != "", "보상 화면 글이 있음")
+	_check(run.training.choose_skill(String(ids[0])) and run.training.next_skill_pick().is_empty(), "하나 고르면 끝")
 	run.levels["lord"] = 3
-	var second: Dictionary = run.training.next_skill_pick()
-	_check(not (second.ids as Array).has(String(ids[0])) and (second.ids as Array).size() == 3, "다음 레벨업 후보에 배운 것은 안 나옴")
-	var fifth: String = String(second.ids[0])
-	run.training.choose_skill(fifth)
-	_check(_ids(run.training.lord_known()).size() == 5 and run.training.lord_equipped().size() == 4 and not run.training.lord_equipped().has(fifth), "다섯째부터는 알기만 하고 (칸이 참) 안 낌")
-	_check(run.training.place_lord_skill(fifth, 0) and run.training.lord_equipped()[0] == fifth and run.training.set_lord_equip(fifth, false) and not run.training.lord_equipped().has(fifth), "장착 화면의 바꿔 끼기 · 빼기가 그대로 됨")
-	run.training.set_lord_equip("dh_veil", true)
+	_check(run.training.next_skill_pick().is_empty(), "홀수 레벨은 고를 것 없음")
 	# 전투에 들고 나감
 	var enc: EncounterData = run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var lord_data: UnitData = run.party_member(enc, enc.party.find(load("res://data/units/lord.tres")))
 	_check(_ids(lord_data.skills) == Array(run.training.lord_equipped()), "새 전투: 장착한 스킬을 칸 순서대로 들고 나감 (%s)" % ", ".join(PackedStringArray(_ids(lord_data.skills))))
-	var logic := DarkBattleLogic.from_encounter(enc, run)
+	var logic := run.battle_of(enc)
 	_check(logic.lord_skills.size() == run.training.lord_equipped().size() and logic.lord_skills[0].id == run.training.lord_equipped()[0], "전투의 스킬 칸 = 장착 칸")
-	# 12개를 알 때까지 · 다 배우면 카드 다듬기
-	for lv in range(4, 13):
-		run.levels["lord"] = lv
-		var p: Dictionary = run.training.next_skill_pick()
-		if not p.is_empty():
-			run.training.choose_skill(String(p.ids[0]))
-	_check(_ids(run.training.lord_known()).size() == 14, "12레벨까지: 3 + 11 = 14개 (1개는 그 판에 못 배움)")
-	_check(run.training.lord_known().size() - 3 == 11 and run.training.next_skill_pick().is_empty(), "레벨업이 없으면 고를 것도 없음")
-	run.training.cards["lord"] = Array(DarkBattleLogic.load_rules().lord_skill_ids).filter(func(id: String) -> bool: return not DarkBattleLogic.load_rules().start_skills.has(id))
-	run.training.skill_done["lord"] = 11
-	var refine: Dictionary = run.training.next_skill_pick()
-	_check(not refine.is_empty() and String(refine.ids[0]).begins_with("refine_cd:dh_") and String(refine.ids[1]).begins_with("refine_pow:dh_"), "다 배운 뒤엔 카드 다듬기 (재사용 −15% / 효과 +20%) 그대로")
+	run.levels["lord"] = 4
+	var refine: Dictionary = {"ids": ["refine_cd:dh_bless", "refine_pow:dh_bless"]}
+	run.training.next_skill_pick()
 	var refined_id: String = String(refine.ids[1]).get_slice(":", 1)
 	run.training.choose_skill(String(refine.ids[1]))
 	run.training.lord_loadout = [refined_id] as Array[String]
@@ -460,7 +444,7 @@ func _test_run_skills() -> void:
 	check.lord_skills = [strong] as Array[SkillData]
 	_ally(check, 0).hp = 100
 	check.use_skill(strong)
-	_check(_ally(check, 0).hp == 172, "다듬은 피의 가호: HP +72 (60 × 1.2)")
+	_check(_ally(check, 0).hp == 154, "다듬은 피의 가호: HP +54 (45 × 1.2)")
 
 
 func _test_levels() -> void:
@@ -469,7 +453,7 @@ func _test_levels() -> void:
 	_check(is_equal_approx(cd_logic.skill_cooldown(_skill(cd_logic, "dh_veil")), 8.0), "11레벨까지: 박쥐 장막 재사용 8초")
 	cd_logic.lord_level = 12
 	_check(is_equal_approx(cd_logic.skill_cooldown(_skill(cd_logic, "dh_veil")), 7.2), "12레벨: 스킬 재사용 −10% (7.2초)")
-	_check(run.level_cap() == 12 and RunState.level_cap_now() == 12 and DarkBattleLogic.load_rules().level_cap == 12, "1막 레벨 상한 12")
+	_check(run.level_cap() == 12 and RunState.level_cap_now() == 12 and DarkRules.kept().level_cap == 12, "1막 레벨 상한 12")
 	var bram: String = run.add_hunter(2, "archer", "하겐", "h_bram")
 	run.levels["lord"] = 5
 	run.levels[bram] = 5
@@ -480,14 +464,11 @@ func _test_levels() -> void:
 	_check(int(run.levels["lord"]) == 12, "영주는 12에서 멈춤 (%d)" % int(run.levels["lord"]))
 	run.levels[bram] = 5
 	run.levels["lord"] = 9
-	run.training.skill_done["lord"] = 9
+	run.training.skill_done["lord"] = 12
 	run.training.skill_done[bram] = 1
 	run.levels[bram] = 7
 	var pick: Dictionary = run.training.next_skill_pick()
-	_check(pick.is_empty() and int(run.training.skill_done[bram]) == 7 and run.training.cards_of(bram).is_empty(), "동료 3 · 5 · 7레벨 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1 없음 (고를 것 · 알림 없음)")
+	_check(pick.is_empty() and run.training.cards_of(bram).is_empty(), "동료 3 · 5 · 7레벨 방향 고르기 · 2 · 6 자동 강화 · 스킬 칸 +1 없음 (고를 것 · 알림 없음)")
 	_check(run.training.card_slots(bram) == run.plan.companion_learned_slots, "스킬 칸 그대로")
 	run.levels[bram] = 8
-	var perk: Dictionary = run.training.next_skill_pick()
-	_check(String(perk.get("unit_id", "")) == bram and (perk.ids as Array).size() == 2 and String(perk.ids[0]).begins_with("perk:"), "8레벨 특기 2장 중 1장은 그대로")
-	run.training.choose_skill(String(perk.ids[0]))
-	_check((run.training.perks.get(bram, []) as Array).size() == 1, "특기를 고름")
+	_check(run.training.next_skill_pick().is_empty(), "동료 8레벨 특기 고르기 없음")

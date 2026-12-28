@@ -325,7 +325,7 @@ func _test_instant() -> void:
 	# 즉결 = 같은 시드의 [자동] 전투 (전투 화면과 같은 BattleLogic)
 	var hp_before: Dictionary = run.hp.duplicate()
 	var quick: DarkBattleLogic = run.instant_battle(run.night_encounter(asks[0]), 11)
-	var auto: DarkBattleLogic = DarkBattleLogic.from_encounter(run.night_encounter(asks[0]), run)
+	var auto: DarkBattleLogic = run.battle_of(run.night_encounter(asks[0]))
 	auto.rng.seed = 11
 	auto.ai_policy = DarkTypes.Policy.CAREFUL
 	auto.start()
@@ -385,7 +385,7 @@ func _test_scale_battle_paths() -> void:
 	_check(asks.size() == 1, "늑대 무리 전투 요청")
 	run.territory.rule_scale = -60
 	for stop: bool in [false, true]:
-		var logic: DarkBattleLogic = DarkBattleLogic.from_encounter(run.night_encounter(asks[0]), run)
+		var logic: DarkBattleLogic = run.battle_of(run.night_encounter(asks[0]))
 		logic.start()
 		var foes: Array = logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY)
 		_check(not foes.is_empty() and foes.all(func(u: BattleUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN)), "저울 −60 %s: 칙령 없이 적 전원 약화 3초" % ("영주 차례 멈춤" if stop else "실시간"))

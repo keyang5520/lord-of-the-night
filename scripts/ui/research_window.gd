@@ -11,7 +11,7 @@ signal changed
 signal map_wanted(material: String, want: int)
 
 ## 영지에서 만드는 재료가 모자랄 때 설명 한 줄 (C-318, 지도는 안 엶)
-const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "징세소 · 상점에 팔기"}
+const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "장부소 · 상점에 팔기"}
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
 	["material", "재료 · 쇠", "iron", 2],
@@ -540,22 +540,7 @@ func _rebuild_detail() -> void:
 		g.add_theme_font_size_override("font_size", 28)
 		g.add_theme_color_override("font_color", MoonTheme.SILVER)
 		pic.add_child(g)
-	var name_col := VBoxContainer.new()
-	name_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	name_col.custom_minimum_size = Vector2(250, 0)
-	_detail.add_child(name_col)
-	var title := Label.new()
-	title.name = "ResearchTitle"
-	title.text = d.display_name
-	GameTheme.title(title, 20)
-	title.add_theme_color_override("font_color", MoonTheme.INK)
-	name_col.add_child(title)
-	var opens := Label.new()
-	opens.text = ResearchLogic.opens_text(selected)
-	opens.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	opens.add_theme_font_size_override("font_size", 13)
-	opens.add_theme_color_override("font_color", MoonTheme.INK2)
-	name_col.add_child(opens)
+	_build_words(d)
 	var need: Array = []
 	if not d.parents.is_empty():
 		var names: PackedStringArray = []
@@ -569,34 +554,7 @@ func _rebuild_detail() -> void:
 	if need.is_empty():
 		need.append(["—", MoonTheme.INK3])
 	_column("앞 연구", need)
-	var mats: Array = []
-	var paid: bool = state_of(selected) in ["done", "current"]  # 이미 낸 재료: 흐린 글자
-	for key: String in d.cost:
-		var have: int = _t.amount_of(key)
-		var want: int = int(d.cost[key])
-		var line: String = "%s %d / %d" % [_t.material_label(key), have, want] + (" · 밤의 강적에게서" if key == "realm_mark" else "")
-		if paid:
-			mats.append([line, MoonTheme.INK3])
-		elif have >= want:
-			mats.append([line, MoonTheme.INK])
-		else:
-			mats.append(_short_line(key, line, want))
-	_column("재료", mats)
-	var offer: Dictionary = r.swap_offer(_t, selected) if state_of(selected) in ["short", "available"] else {}
-	if not offer.is_empty():  # 다른 방향 재료 2 → 모자란 재료 1 (C-320)
-		var swap := Button.new()
-		swap.name = "ResearchSwap"
-		swap.text = "%s\n바꿔서 %s 1" % [TerritoryLogic.cost_text(offer.pay), TerritoryLogic.resource_name(String(offer.want))]
-		swap.tooltip_text = "다른 방향의 재료 %d개를 모자란 재료 하나로 바꿉니다" % ResearchLogic.SWAP_COST
-		swap.focus_mode = Control.FOCUS_NONE
-		swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		MoonTheme.style_button(swap)
-		swap.add_theme_font_size_override("font_size", 13)
-		swap.pressed.connect(func() -> void:
-			if _t.research.swap(_t, selected):
-				changed.emit()
-				rebuild())
-		_detail.add_child(swap)
+	_build_costs(r, d)
 	_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -632,6 +590,58 @@ func _rebuild_detail() -> void:
 			changed.emit()
 			rebuild())
 	_detail.add_child(start_button)
+
+
+## 이름과 여는 것 한 줄
+func _build_words(d: ResearchData) -> void:
+	var name_col := VBoxContainer.new()
+	name_col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	name_col.custom_minimum_size = Vector2(250, 0)
+	_detail.add_child(name_col)
+	var title := Label.new()
+	title.name = "ResearchTitle"
+	title.text = d.display_name
+	GameTheme.title(title, 20)
+	title.add_theme_color_override("font_color", MoonTheme.INK)
+	name_col.add_child(title)
+	var opens := Label.new()
+	opens.text = ResearchLogic.opens_text(selected)
+	opens.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	opens.add_theme_font_size_override("font_size", 13)
+	opens.add_theme_color_override("font_color", MoonTheme.INK2)
+	name_col.add_child(opens)
+
+
+## 재료 · 바꿔 쓰기 (C-320)
+func _build_costs(r: ResearchLogic, d: ResearchData) -> void:
+	var mats: Array = []
+	var paid: bool = state_of(selected) in ["done", "current"]  # 이미 낸 재료: 흐린 글자
+	for key: String in d.cost:
+		var have: int = _t.amount_of(key)
+		var want: int = int(d.cost[key])
+		var line: String = "%s %d / %d" % [_t.material_label(key), have, want] + (" · 밤의 강적에게서" if key == "realm_mark" else "")
+		if paid:
+			mats.append([line, MoonTheme.INK3])
+		elif have >= want:
+			mats.append([line, MoonTheme.INK])
+		else:
+			mats.append(_short_line(key, line, want))
+	_column("재료", mats)
+	var offer: Dictionary = r.swap_offer(_t, selected) if state_of(selected) in ["short", "available"] else {}
+	if not offer.is_empty():  # 다른 방향 재료 2 → 모자란 재료 1 (C-320)
+		var swap := Button.new()
+		swap.name = "ResearchSwap"
+		swap.text = "%s\n바꿔서 %s 1" % [TerritoryLogic.cost_text(offer.pay), Goods.title(String(offer.want))]
+		swap.tooltip_text = "다른 방향의 재료 %d개를 모자란 재료 하나로 바꿉니다" % ResearchLogic.SWAP_COST
+		swap.focus_mode = Control.FOCUS_NONE
+		swap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		MoonTheme.style_button(swap)
+		swap.add_theme_font_size_override("font_size", 13)
+		swap.pressed.connect(func() -> void:
+			if _t.research.swap(_t, selected):
+				changed.emit()
+				rebuild())
+		_detail.add_child(swap)
 
 
 ## 모자란 재료 한 줄 (C-318): 밤 재료 = 누르면 얻는 칸 지도 · 영지 재료 = 누르면 어디서 만드는지 한 줄. 누를 것이 없으면 빨간 글자

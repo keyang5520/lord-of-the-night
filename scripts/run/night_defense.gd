@@ -56,7 +56,7 @@ func vanguard_tonight() -> bool:
 
 ## 방어전의 웨이브 수 (출발 준비 화면이 씀)
 func defense_wave_count() -> int:
-	return BaronPlan.rules().vanguard_waves.size() if counter_tonight() and vanguard_tonight() else 3
+	return BaronRules.kept().vanguard_waves.size() if counter_tonight() and vanguard_tonight() else 3
 
 
 ## C-068: 18:00 영지에서 사냥꾼의 밤으로 정함 → 하루를 닫아 날이 넘어가도 출발 준비 화면에서 이 밤으로
@@ -172,7 +172,7 @@ func start_hunters(prep: Dictionary) -> void:
 		hunters["waves"] = _counter_waves()
 		if vanguard_tonight():
 			hunters["vanguard"] = true
-			if run.field_flags.has("audit7:powder"):  # 7일 밤 마차 바닥의 화약 자국 (C-260): 길목을 알고 덫을 미리 깖
+			if run.field_flags.has(Flags.AUDIT7 + "powder"):  # 7일 밤 마차 바닥의 화약 자국 (C-260): 길목을 알고 덫을 미리 깖
 				paid["trap"] = true
 
 
@@ -191,15 +191,15 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	var encounter: EncounterData = run.make_field_encounter(enemies, int(w.level), EncounterData.Initiative.PLAYER_FIRST)
 	encounter.title = "%d일 밤 · %s (%d / %d웨이브)" % [run.current_day(), defense_title(), index + 1, (hunters.waves as Array).size()]
 	var kind: String = "counter" if hunters.has("counter") else "crusade"
-	var dark_rules: DarkRules = DarkBattleLogic.load_rules()  # 성 앞 방어를 새 전투로 (C-203 6-3): 영주 집 앞마당 · 새벽빛 없음 · 방어전 적 배율
+	var dark_rules: DarkRules = DarkRules.kept()  # 성 앞 방어를 새 전투로 (C-203 6-3): 영주 집 앞마당 · 새벽빛 없음 · 방어전 적 배율
 	encounter.dark_kind = kind
 	encounter.stage = "crusade_yard"
 	encounter.no_enrage = true
 	encounter.enemy_hp_mult = dark_rules.counter_hp_mult if kind == "counter" else dark_rules.crusade_hp_mult
 	encounter.enemy_atk_mult = dark_rules.counter_atk_mult if kind == "counter" else dark_rules.crusade_atk_mult
 	if bool(hunters.get("vanguard", false)):
-		encounter.enemy_hp_mult = BaronPlan.rules().vanguard_mult[0] * SebasErrand.soften(run.field_flags, "vanguard")
-		encounter.enemy_atk_mult = BaronPlan.rules().vanguard_mult[1]
+		encounter.enemy_hp_mult = BaronRules.kept().vanguard_mult[0] * ErrandEffects.soften(run.field_flags, "vanguard")
+		encounter.enemy_atk_mult = BaronRules.kept().vanguard_mult[1]
 	encounter.gimmicks = true
 	encounter.carried_blood = run.carried_blood
 	var full: Array[UnitData] = []  # 웨이브의 적은 옛 다섯 칸에 안 묶임
@@ -231,7 +231,7 @@ func dark_defense(encounter: EncounterData, seed: int = -1) -> DarkBattleLogic:
 			extra.append(base_unit.at_level(run.levels.get(unit_id, 1)) if unit_id != "militia" else base_unit)
 	logic.setup_defense(defense, more, extra)
 	logic.wave_offset = int(hunters.wave)
-	logic.door_most = BaronPlan.rules().vanguard_door if bool(hunters.get("vanguard", false)) else 0
+	logic.door_most = BaronRules.kept().vanguard_door if bool(hunters.get("vanguard", false)) else 0
 	return logic
 
 
@@ -328,8 +328,8 @@ func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 		lines.append_array(HuntersLogic.apply_damage(run.territory, held, prep))
 		var until: int = run.current_day() + r.portal_closed_days
 		for at in map.sites_by_role("base", realm):
-			if run.field_flags.has("base_open:" + at):
-				run.field_flags["base_closed:" + at] = until
+			if run.field_flags.has(Flags.BASE_OPEN + at):
+				run.field_flags[Flags.BASE_CLOSED + at] = until
 		if String(map.site(run.deploy_site).get("realm", "")) == realm:
 			run.deploy_site = "castle"
 		if realm == "east":  # 남작군 ⚑ (C-134): 군대는 돌아가 다시 출발 칸에서 (임시)
@@ -343,17 +343,19 @@ func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 	var run: RunState = _r()
 	var lines: Array[String] = []
-	var won: bool = held >= BaronPlan.rules().vanguard_waves.size()
-	run.field_flags["vanguard"] = "held" if won else "lost"
+	var won: bool = held >= BaronRules.kept().vanguard_waves.size()
+	run.field_flags[Flags.VANGUARD] = "held" if won else "lost"
 	run.territory.reasons.vanguard = "held" if won else "lost"
 	counter = {}
 	if won:
 		var gold: int = (load("res://data/field/rules.tres") as FieldRules).counter_win_gold
+		var spilt: int = (load("res://data/field/rules.tres") as FieldRules).counter_win_blood
 		run.territory.gold += gold
-		lines.append("남작의 선발대를 성 앞에서 돌려보냈습니다. (전리품 금화 +%d)" % gold)
-		var at: String = BaronPlan.rules().vanguard_base
-		if not run.field_flags.has("base_open:" + at):
-			run.field_flags["base_open:" + at] = true
+		run.territory.gain("blood", spilt)
+		lines.append("남작의 선발대를 성 앞에서 돌려보냈습니다. (전리품 금화 +%d · 피 +%d)" % [gold, spilt])
+		var at: String = BaronRules.kept().vanguard_base
+		if not run.field_flags.has(Flags.BASE_OPEN + at):
+			run.field_flags[Flags.BASE_OPEN + at] = true
 			lines.append("버리고 간 야영지를 차지했습니다. %s" % run.base_start_text(at, "고블린 땅굴 시장"))
 			BuildingLevels.offer_portal(run.territory)  # C-320: 거점을 연 다음 날
 	else:

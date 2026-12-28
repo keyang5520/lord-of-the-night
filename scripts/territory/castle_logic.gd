@@ -244,8 +244,6 @@ func daily(fed: bool, report: Array[String]) -> void:
 			report.append("포로 %s 탈옥했습니다! 어딘가에 우리 이야기를 하겠지요. (라이벌 긴장도 +5)" % BattleTypes.josa(String(p.name), "이", "가"))
 
 
-# ── 알현 (audience.md) ────────────────────────────────
-
 # ── 장날 (merchant.md) ────────────────────────────────
 
 ## 장날 (C-086): 상점이 있을 때만 (상점에 금색 장날 칸 · 포로 팔기)
@@ -327,4 +325,3 @@ func load_dict(d: Dictionary) -> void:
 	for line in d.get("lines", []):
 		lines.append(String(line))
 	next_id = int(d.get("next_id", 1))
-

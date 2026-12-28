@@ -126,12 +126,12 @@ func _run() -> void:
 	await _shot("title_settings")
 	await _press("PauseBack")
 	_check(not PauseMenu.is_open(), "뒤로 → 닫힘")
-	var bgm: bool = gs.bgm_on
+	var bgm: bool = GameSettings.now.bgm_on
 	await _press("TitleBgm")
-	_check(gs.bgm_on != bgm, "배경음 켬 / 끔")
-	gs.bgm_on = bgm
+	_check(GameSettings.now.bgm_on != bgm, "배경음 켬 / 끔")
+	GameSettings.now.bgm_on = bgm
 	gs.load_settings()
-	_check(gs.bgm_on != bgm, "설정 파일에 남음")
+	_check(GameSettings.now.bgm_on != bgm, "설정 파일에 남음")
 	await _press("TitleBgm")
 	await _press("TitleDev")
 	_check(_find("TestPreset_test_mid_day6") != null, "개발자 테스트 목록")

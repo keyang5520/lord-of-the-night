@@ -233,7 +233,7 @@ func _run() -> void:
 	await _frames(5)
 	_check(current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn" and gs.field_encounter != null and gs.field_encounter.dark_kind == "prologue", "도착 → 확인 창 없이 전투 화면 (1일 밤 = 서장 종류 → 새 전투, C-203 3-다) (%s)" % current_scene.scene_file_path)
 	# 이긴 것으로 치고 지도로
-	gs.run.record_battle(DarkBattleLogic.from_encounter(gs.field_encounter, gs.run), gs.field_encounter)
+	gs.run.record_battle(gs.run.battle_of(gs.field_encounter), gs.field_encounter)
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	gs.field_encounter = null
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)

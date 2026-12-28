@@ -140,10 +140,10 @@ func _run() -> void:
 	_check(run.party_pick == [b], "파티 칸의 동료를 누르면 빠짐")
 	await _press(_card(scene, c))
 	_check(run.party_pick == [b, c], "밖의 카드를 누르면 빈 칸으로 (%s)" % [run.party_pick])
-	_check(_card(scene, c).button_pressed and _card(scene, a) != null and not _card(scene, a).button_pressed, "파티 카드 = 금색 (눌린) 테두리")
+	_check(_card(scene, c) == null and _find(scene, "PartySlot_" + c) != null and _card(scene, a) != null, "파티에 든 동료는 위 칸에만, 빠진 동료는 아래 카드에만")
 	await _press(_card(scene, d))
 	_check(run.party_pick == [b, c], "다친 동료는 눌러도 안 들어감")
-	await _press(_card(scene, b), MOUSE_BUTTON_RIGHT)
+	await _press(_find(scene, "PartySlot_" + b), MOUSE_BUTTON_RIGHT)
 	_check(scene.lord_menu.status.visible, "오른쪽 클릭 → 상태창")
 
 	print("[P 키]")

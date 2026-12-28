@@ -62,7 +62,7 @@ func _read_lines() -> void:
 func _baron_choice() -> String:
 	if GameStore.now.run != null:
 		for c: Dictionary in EndingText.BARON_CHOICES:
-			if GameStore.now.run.field_flags.has("act1_baron:" + String(c.id)):
+			if GameStore.now.run.field_flags.has(Flags.ACT1_BARON + String(c.id)):
 				return String(c.id)
 	return ""
 
@@ -274,8 +274,8 @@ func _choose(id: String) -> void:
 	var run: RunState = GameStore.now.run
 	if run != null:
 		for c: Dictionary in EndingText.BARON_CHOICES:
-			run.field_flags.erase("act1_baron:" + String(c.id))
-		run.field_flags["act1_baron:" + id] = true
+			run.field_flags.erase(Flags.ACT1_BARON + String(c.id))
+		run.field_flags[Flags.ACT1_BARON + id] = true
 		GameStore.now.save_run()
 	_lines = EndingText.with_choice(_lines, id)
 	_show()

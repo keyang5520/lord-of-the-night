@@ -34,7 +34,7 @@ static func cell(entry: Dictionary) -> Control:
 	box.grade = grade
 	box.count = int(entry.count)
 	box.shown = float(entry.get("before", entry.count))
-	var display: String = String(entry.get("name", item.display_name if item != null else TerritoryLogic.resource_name(id)))
+	var display: String = String(entry.get("name", item.display_name if item != null else Goods.title(id)))
 	box.tooltip_text = display + ("\n" + item.description if item != null and item.description != "" else "") + \
 		("\n새벽 손실: %d → %d" % [int(entry.before), int(entry.count)] if entry.has("before") else "")
 	box.lost = entry.has("before")

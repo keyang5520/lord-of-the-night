@@ -14,7 +14,7 @@ unlock_by = "first_prisoner"
 effect_text = "저울 −10 (한 번만, 철거하면 +10)"
 category = "fear"
 purpose = "통치 저울을 공포 쪽으로"
-tooltip = PackedStringArray("저울 −10 (한 번만, 철거하면 +10)")
+tooltip = PackedStringArray("저울 −10 (한 번만, 철거하면 +10)", "지으면 의심 +5")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "bone": 3

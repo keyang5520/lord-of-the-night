@@ -1,4 +1,6 @@
 extends SceneTree
+
+var _kept: TerritoryRules
 ## 낮 사건 셋 (C-309): 일 내기 · 밤마다 줄어드는 빵 · 동료의 낮 · 저장 · 무작위 사건 창이 새 이야기에서 안 뜸.
 ##   Godot --headless --path . --script res://tests/test_day_scenes.gd
 
@@ -10,6 +12,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	_kept = load("res://data/territory/rules.tres")
+	_kept.act1_off = PackedStringArray()  # 1막에서 끈 낮 사건도 규칙은 그대로
 	_bet()
 	_bread()
 	_mate()

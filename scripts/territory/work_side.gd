@@ -192,8 +192,8 @@ static func craft_section(scene: TerritoryScene, b: Dictionary) -> void:
 	var need: Dictionary = scene.terr.rules.produce_input.get(b.id, {})
 	var ins: PackedStringArray = []
 	for res: String in need:
-		ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(need[res])])
-	var out: String = "%s 1" % TerritoryLogic.resource_name(lg.produce_res(b))
+		ins.append("%s %d" % [Goods.title(res), int(need[res])])
+	var out: String = "%s 1" % Goods.title(lg.produce_res(b))
 	scene.side_label("%s → %s · %d분" % [" · ".join(ins), out, int(scene.terr.rules.produce_minutes.get(b.id, 0))], 13)
 	var loop: bool = c.mode == "loop"
 	var row := HBoxContainer.new()
@@ -323,6 +323,18 @@ static func dish_section(scene: TerritoryScene, b: Dictionary) -> void:
 		if text.strip_edges().is_valid_int():
 			k.set_target(b, int(text.strip_edges()))
 		scene.refresh())
+	_target_modes(scene, b, k)
+	if k.target(b) == 0:  # 0: 「목표」 줄이 깜빡
+		var blink: Tween = row.create_tween().set_loops()
+		blink.tween_property(row, "modulate:a", 0.35, 0.45)
+		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+	_menu_grid(scene, b, k)
+	scene.side_label("음식: %s" % k.dishes_text(int(b.uid)), 12)
+	scene.side_label(k.status_line(b), 12)
+
+
+## 목표 단추 (C-307): 1일치 · 2일치 · 최대
+static func _target_modes(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void:
 	var quick := HBoxContainer.new()  # 목표 단추 (C-307): 1일치 · 2일치는 사람 수를, 최대는 보관 상한을 따라 저절로 늚
 	quick.name = "TargetModes"
 	quick.add_theme_constant_override("separation", 4)
@@ -341,10 +353,10 @@ static func dish_section(scene: TerritoryScene, b: Dictionary) -> void:
 			scene.refresh())
 		quick.add_child(pick)
 	scene.side_box.add_child(quick)
-	if k.target(b) == 0:  # 0: 「목표」 줄이 깜빡
-		var blink: Tween = row.create_tween().set_loops()
-		blink.tween_property(row, "modulate:a", 0.35, 0.45)
-		blink.tween_property(row, "modulate:a", 1.0, 0.45)
+
+
+## 메뉴 켜기 / 끄기: 지금 레벨 것은 체크, 다음 레벨은 흐림
+static func _menu_grid(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void:
 	# 메뉴 켜기 / 끄기: 지금 레벨 것은 체크, 다음 레벨은 🔒 흐림
 	var menu := GridContainer.new()
 	menu.name = "MenuGrid"
@@ -360,7 +372,7 @@ static func dish_section(scene: TerritoryScene, b: Dictionary) -> void:
 		check.add_theme_font_size_override("font_size", 13)
 		var ins: PackedStringArray = []
 		for res: String in rec.input:
-			ins.append("%s %d" % [TerritoryLogic.resource_name(res), int(rec.input[res])])
+			ins.append("%s %d" % [Goods.title(res), int(rec.input[res])])
 		check.tooltip_text = "%s → %d인분 · 포만감 +%d%s · %d분" % [" + ".join(ins), int(rec.out), int(rec.satiety),
 			" · 기분 +%d 「%s」" % [int(rec.mood), String(rec.get("mood_text", ""))] if int(rec.get("mood", 0)) > 0 else "", int(rec.minutes)]
 		if int(rec.level) > level:
@@ -379,8 +391,6 @@ static func dish_section(scene: TerritoryScene, b: Dictionary) -> void:
 				scene.refresh())
 		menu.add_child(check)
 	scene.side_box.add_child(menu)
-	scene.side_label("음식: %s" % k.dishes_text(int(b.uid)), 12)
-	scene.side_label(k.status_line(b), 12)
 
 
 static func storage_section(scene: TerritoryScene, b: Dictionary) -> void:
@@ -391,14 +401,14 @@ static func storage_section(scene: TerritoryScene, b: Dictionary) -> void:
 		var parts: PackedStringArray = []
 		for res: String in ["wood", "plank", "ore", "grain"]:
 			if kinds.has(res):
-				parts.append("%s +%d" % [TerritoryLogic.resource_name(res), data.storage_cap(res, int(b.get("level", 1)))])
+				parts.append("%s +%d" % [Goods.title(res), data.storage_cap(res, int(b.get("level", 1)))])
 		scene.side_label("영지 상한 " + " · ".join(parts) + " (같은 묶음도 같이)", 13)
 	match lg.stop_reason(b):
 		"order" when lg.is_keep(b):  # C-303
 			var goal: int = lg.keep_of(lg.produce_res(b))
 			scene.side_label("%d개를 다 채워 쉬는 중 (쓰면 바로 다시)" % goal if goal > 0 else "채울 수가 0이라 쉬는 중", 13)
 		"held":
-			scene.side_label("공사에 쓸 %s 남겨 두고 쉬는 중" % BattleTypes.josa(TerritoryLogic.resource_name(lg.held_raw(b)), "을", "를"), 13)
+			scene.side_label("공사에 쓸 %s 남겨 두고 쉬는 중" % BattleTypes.josa(Goods.title(lg.held_raw(b)), "을", "를"), 13)
 		"order":
 			scene.side_label("주문 끝 — 일꾼은 자리에 앉아 쉬는 중 (만들 수를 올리면 바로)" if int(lg.craft(b).goal) > 0 else "만들 수가 0개라 쉬는 중", 13)
 		"full":
@@ -433,7 +443,7 @@ static func blueprint_section(scene: TerritoryScene, b: Dictionary) -> void:
 		var label := Label.new()
 		label.name = "Need_" + key
 		var have: int = int(got.get(key, 0)) + (maxi(scene.terr.available(key), 0) if need.has(key) else 0)
-		label.text = "%s %d / %d" % [TerritoryLogic.resource_name(key), have, int(b.cost[key])]
+		label.text = "%s %d / %d" % [Goods.title(key), have, int(b.cost[key])]
 		label.add_theme_font_size_override("font_size", 13)
 		label.add_theme_color_override("font_color", CozyTheme.ROSE if need.has(key) and have < int(b.cost[key]) else CozyTheme.LEAF)
 		box.add_child(label)

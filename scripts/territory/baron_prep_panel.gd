@@ -40,7 +40,7 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	box.add_child(row)
-	for id: String in BaronPlan.PREPS:
+	for id: String in FinalePlan.PREPS:
 		_card(row, id)
 	if _run != null:
 		_vault(box)
@@ -55,7 +55,7 @@ func _ready() -> void:
 
 ## 금고를 엶: 모아 둔 금화를 피나 결전으로 바꿈 (하나만). 고른 뒤에도 갈 길은 따로 고름
 func _vault(box: VBoxContainer) -> void:
-	var r: BaronRules = BaronPlan.rules()
+	var r: BaronRules = BaronRules.kept()
 	var card := PanelContainer.new()
 	card.name = "PrepVault"
 	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 12.0))
@@ -98,7 +98,7 @@ func _text(box: Container, text: String, px: int, color: Color, wide: float = 0.
 
 
 func _card(row: Container, id: String) -> void:
-	var info: Dictionary = BaronPlan.PREP_TEXT[id]
+	var info: Dictionary = FinalePlan.PREP_TEXT[id]
 	var card := PanelContainer.new()
 	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.WOOD, 12.0))
 	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -115,8 +115,8 @@ func _card(row: Container, id: String) -> void:
 	if _bonds.is_empty():
 		_button(box, "Prep_bond", "곁에 있는 동료가 없습니다", Callable()).disabled = true
 	for named: String in _bonds:
-		var b: Button = _button(box, "Prep_bond_" + named, "%s의 부탁" % String(GimmickLamp.NAMES.get(named, named)), _pick.bind("bond:" + named))
-		b.tooltip_text = "%s: 「%s」" % [String(GimmickLamp.NAMES.get(named, named)), String(BaronPlan.BOND_ASK.get(named, ""))]
+		var b: Button = _button(box, "Prep_bond_" + named, "%s의 부탁" % String(Vows.NAMES.get(named, named)), _pick.bind("bond:" + named))
+		b.tooltip_text = "%s: 「%s」" % [String(Vows.NAMES.get(named, named)), String(BaronPlan.BOND_ASK.get(named, ""))]
 
 
 func _button(box: Container, id: String, text: String, then: Callable) -> Button:

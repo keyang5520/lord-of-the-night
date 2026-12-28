@@ -136,7 +136,7 @@ func _seize() -> String:
 		var n: int = mini(left, t.amount_of(res))
 		if n > 0:
 			t.logistics.remove(res, n)
-			took.append("%s %d" % [TerritoryLogic.resource_name(res), n])
+			took.append("%s %d" % [Goods.title(res), n])
 			left -= n
 	empire_debt = 0
 	empire_since = -1

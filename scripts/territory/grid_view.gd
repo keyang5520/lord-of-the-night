@@ -135,7 +135,7 @@ func _draw_cost_line(t: TerritoryLogic, data: BuildingData, foot: Rect2) -> void
 			continue
 		var lack: bool = t.available(key) < int(cost[key])
 		short = short or lack
-		parts.append(["%s %d" % [TerritoryLogic.resource_name(key), int(cost[key])], Color(1.0, 0.45, 0.4) if lack else Color(0.95, 0.92, 0.8)])
+		parts.append(["%s %d" % [Goods.title(key), int(cost[key])], Color(1.0, 0.45, 0.4) if lack else Color(0.95, 0.92, 0.8)])
 	if parts.is_empty():
 		parts.append(["무료", Color(0.95, 0.92, 0.8)])
 	if short:
@@ -940,7 +940,7 @@ func _draw_storage_overlay(t: TerritoryLogic) -> void:
 		var out_res: String = lg.produce_res(b)
 		if out_res != "":
 			var stop: String = lg.stop_reason(b)
-			var text: String = {"full": "창고 가득", "input": "원료 없음", "held": "공사 몫 남김", "order": "다 채움" if lg.is_keep(b) and lg.keep_of(out_res) > 0 else "주문 끝"}.get(stop, "%s %d/%d" % [TerritoryLogic.resource_name(out_res), lg.stock(out_res), lg.capacity(out_res)])
+			var text: String = {"full": "창고 가득", "input": "원료 없음", "held": "공사 몫 남김", "order": "다 채움" if lg.is_keep(b) and lg.keep_of(out_res) > 0 else "주문 끝"}.get(stop, "%s %d/%d" % [Goods.title(out_res), lg.stock(out_res), lg.capacity(out_res)])
 			lines.append([out_res, text, Color(1.0, 0.65, 0.3) if stop != "" else Color.WHITE])
 		if lines.is_empty():
 			continue

@@ -219,7 +219,7 @@ func _summary() -> Control:
 		row.add_child(_stat("SumSoon", "clear", "곧 가득 참", "없음", CozyTheme.INK2))
 	else:
 		row.add_child(_stat("SumSoon", String(BuildingPanel.res_icon_file(String(soon[0]))), "곧 가득 참",
-			"%s · %s" % [TerritoryLogic.resource_name(String(soon[0])), String(soon[1])], CozyTheme.ROSE, true))
+			"%s · %s" % [Goods.title(String(soon[0])), String(soon[1])], CozyTheme.ROSE, true))
 	return row
 
 
@@ -339,7 +339,7 @@ func _fill_table() -> void:
 				continue
 			if filter == "full" and float(lg.stock(res)) < 0.9 * maxi(lg.capacity(res), 1):
 				continue
-			if search != "" and not TerritoryLogic.resource_name(res).contains(search):
+			if search != "" and not Goods.title(res).contains(search):
 				continue
 			list.append(res)
 		if list.is_empty():
@@ -441,7 +441,7 @@ func _cell(res: String, _group: String) -> Control:
 	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(pic)
-	var name_l := _label(TerritoryLogic.resource_name(res), 14, CozyTheme.INK)
+	var name_l := _label(Goods.title(res), 14, CozyTheme.INK)
 	name_l.custom_minimum_size = Vector2(108, 0)
 	name_l.clip_text = true
 	row.add_child(name_l)
@@ -547,7 +547,7 @@ func _drop_line(root: VBoxContainer) -> void:
 	var now: int = lg.stock(picked)
 	var name_label := Label.new()
 	name_label.name = "DropName"
-	name_label.text = "%s · 지금 %d" % [TerritoryLogic.resource_name(picked), now]
+	name_label.text = "%s · 지금 %d" % [Goods.title(picked), now]
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_drop_row.add_child(name_label)
 	_drop_row.add_child(_button("DropMinus", "−", func() -> void: _set_amount(amount - 1)))
@@ -585,7 +585,7 @@ func ask_drop() -> void:
 		return
 	var res: String = picked
 	var n: int = amount
-	var res_name: String = TerritoryLogic.resource_name(res)
+	var res_name: String = Goods.title(res)
 	ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [res_name, n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
 		drop(res, n))
 
@@ -598,7 +598,7 @@ func drop(res: String, n: int) -> void:
 	var gone: int = before - lg.stock(res)
 	rebuild()
 	if gone > 0:
-		_note.text = "%s %d%s 버렸습니다" % [TerritoryLogic.resource_name(res), gone, ConfirmBox.obj(str(gone))]
+		_note.text = "%s %d%s 버렸습니다" % [Goods.title(res), gone, ConfirmBox.obj(str(gone))]
 		var cell: Control = find_child("Cell_" + res, true, false)
 		if cell != null:  # 칸이 한 번 흔들림
 			var tw := create_tween()

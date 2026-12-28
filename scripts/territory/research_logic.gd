@@ -196,8 +196,6 @@ const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
 
 ## 새 이야기 1막에서 안 보이는 연구인가: 3단계에만 열리는 것 · 표에서 미뤄 둔 것
 static func put_off(id: String) -> bool:
-	if not _realm():
-		return false
 	var rules: TerritoryRules = load("res://data/territory/rules.tres")
 	return data(id).need_stage > rules.act1_last_stage or rules.act1_hidden_research.has(id)
 
@@ -207,12 +205,6 @@ func shown(id: String) -> bool:
 	return not put_off(id) or done.has(id) or current == id
 
 
-static func _realm() -> bool:
-	var tree := Engine.get_main_loop() as SceneTree
-	var gs: GameStore = GameStore.now
-	return gs != null and gs.run != null and gs.run.territory != null
-
-
 ## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 사혈 요령」만)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
@@ -220,11 +212,11 @@ static func finish_line(id: String) -> String:
 		return "연구 끝: %s — 대장간: %s" % [r.display_name, SMITHY_OPENS[r.opens_upgrade]]
 	var names: Array[String] = []
 	for b in r.opens_building:
-		if id == REALM_STUDY and _realm():
+		if id == REALM_STUDY:
 			continue
 		names.append(TerritoryLogic.building_data(b).display_name)
 	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else (" — " + r.note if not r.effect.is_empty() else "")))
-	if id == REALM_STUDY and _realm():
+	if id == REALM_STUDY:
 		tail = " — " + REALM_STUDY_TEXT
 	return "연구 끝: %s%s" % [r.display_name, tail]
 
@@ -311,7 +303,7 @@ func open_cellar(t: TerritoryLogic) -> void:
 ## 연구 칸이 여는 건물 · 업그레이드 · 효과 한 줄 (연구 창 「연다」 줄)
 static func opens_text(id: String) -> String:
 	var r: ResearchData = data(id)
-	if id == REALM_STUDY and _realm():
+	if id == REALM_STUDY:
 		return REALM_STUDY_TEXT
 	var parts: Array[String] = []
 	for b in r.opens_building:

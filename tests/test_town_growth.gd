@@ -3,6 +3,9 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	var whole: TerritoryRules = load("res://data/territory/rules.tres")  # 2막 칸까지 나무 전체를 봄 (1막에서 숨기는 것은 test_day_flow)
+	whole.act1_hidden_research = PackedStringArray()
+	whole.act1_last_stage = 3
 	_run("C-148: 재료를 따라 건물이 열림 (열림 사슬 · 옛 저장 · 서장 안전장치)", _test_unlock_chain)
 	_run("C-154: 지하 연구실 (시작 조건 · 재료 · 시간 · 밤 한꺼번에 · 열림 · 모이는 칸 · 벽 · 효과 · 저장 · 옛 저장)", _test_research)
 	_run("C-191: 낚시터 7×7 · 일 배정 걷기 · 모든 건물 3레벨 · 창고 연구", _test_levels_all)
@@ -30,7 +33,7 @@ func _test_unlock_chain() -> void:
 	_check(u.is_next(TerritoryLogic.building_data("plaza")) and t.build_lock("plaza") == "승급 의식 뒤에 열립니다", "승급 것은 늘 회색으로 보임")
 	_check(run.sync_unlocks().is_empty(), "시작 짐 (나무 35 · 돌 20)은 처음 얻은 것이 아님")
 	# 서장 안전장치: 지금 단계가 지으라는 건물은 엶 (1장 p_hut … 움막은 이미 열림)
-	run.opening.done.assign(["p_road", "p_carpenter", "p_hut", "p_lumber", "p_interview", "p_worker", "p_canteen", "p_depart", "p_wolves", "p_alpha", "p_tracks", "p_rescue", "p_rest", "p_fang", "p_return1", "p_spoils"])
+	run.opening.done.assign(["p_road", "p_carpenter", "p_hut", "p_lumber", "p_canteen", "p_depart", "p_wolves", "p_alpha", "p_rescue", "p_rest", "p_fang", "p_return1", "p_spoils"])
 	var forced: Array[String] = run.sync_unlocks()
 	_check(forced.has("storehouse") and u.is_open("storehouse"), "서장 안전장치: 창고 단계가 되면 나무 전에도 창고가 열림 (%s)" % [forced])
 	_check(not u.is_open("house"), "안전장치는 그 단계 건물만 (오두막은 그대로 잠김)")
@@ -172,7 +175,7 @@ func _test_research() -> void:
 	for line: Array in BuildingLevels.stage_opens(t):
 		opens[line[0]] = line[1]
 	_check(["광장", "영주의 동상", "망루"].all(func(n: String) -> bool: return String(opens["새 건물"]).contains(n)) and not String(opens["새 건물"]).contains("교리당"), "2단계에 열리는 것: 건물 (%s)" % opens["새 건물"])
-	_check(String(opens["지하 연구"]).contains("칸") and opens["영주 식사"] == "하루 피 3 → 4", "2단계에 열리는 것: 연구 · 식사 (%s · %s)" % [opens["지하 연구"], opens["영주 식사"]])
+	_check(String(opens["지하 연구"]).contains("칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 · 식사 (%s · %s)" % [opens["지하 연구"], opens["영주 식사"]])
 	t.stage = 2
 	_check(BuildingLevels.stage_opens(t).is_empty(), "2단계부터는 목록 없음 (3단계 몫은 안 정함)")
 	var old_wall := ResearchLogic.new()
@@ -267,7 +270,7 @@ func _test_levels_all() -> void:
 			elif data.max_level != 3 or (data.beds == 0 and (names.size() != 3 or (names[0] != data.display_name and data.id != "portal"))):
 				bad.append(data.id)
 	_check(bad.is_empty(), "장식 · 피의 분수 = 레벨 없음, 나머지는 3레벨 + 단계 이름 3개 (%s)" % [bad])
-	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and BuildingLevels.level_rows(t, {"id": "tax_office"}, 3)[-1].value == "×1.5" and BuildingLevels.level_rows(t, {"id": "watchtower"}, 2)[0].value == "HP 45%" and BuildingLevels.level_rows(t, {"id": "portal"}, 3)[0].value == "5번", "단계 이름 · 효과 한 줄")
+	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and BuildingLevels.level_rows(t, {"id": "tax_office"}, 3)[-1].value == "×1.5" and BuildingLevels.level_rows(t, {"id": "watchtower"}, 2)[0].value == "3개" and BuildingLevels.level_rows(t, {"id": "portal"}, 3)[0].value == "5번", "단계 이름 · 효과 한 줄")
 	_check(BuildingLevels.upgrade_block_reason(t, int(_put_building(t, "plaza", Vector2i(2, 28)).uid)) == "업그레이드 없음", "광장(장식)은 업그레이드 없음")
 	# 효과
 	var minutes: float = t.logistics.produce_minutes(a)
@@ -510,7 +513,7 @@ func _test_upgrade() -> void:
 	_check(lodge.level == 2, "건축공이 15분 지으면 레벨이 오름")
 	var yield2: float = float(t.daily_yield(lodge).get("meat", 0.0))
 	_check(yield1 > 0.0 and is_equal_approx(yield2, yield1 * 1.2), "2레벨 사냥막: 작업 시간 ÷ 1.2 → 모험가 한 사람 산출 +20%% (%.1f → %.1f)" % [yield1, yield2])
-	_check(BuildingLevels.night_bonuses(t) == ["sight_minus_10"], "밤 보너스: 적 시야 -10%")
+	_check(BuildingLevels.night_bonuses(t) == ["companion_heal_5"], "밤 보너스: 전투 후 동료 회복")
 	t.items["hide"] = 9
 	t.items["ash_fur"] = 1
 	_rich(t)
@@ -519,7 +522,7 @@ func _test_upgrade() -> void:
 	_check(BuildingLevels.upgrade(t, lodge.uid), "영지 2단계: 3레벨 (가죽 5 + 잿빛 털 1)")
 	_deliver(t)
 	t.advance_day()
-	_check(BuildingLevels.night_bonuses(t) == ["sight_minus_10", "cards_ready"] and BuildingLevels.upgrade_block_reason(t, lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
+	_check(BuildingLevels.night_bonuses(t) == ["companion_heal_5", "cards_ready"] and BuildingLevels.upgrade_block_reason(t, lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
 	var tax := _built(t, "tax_office", Vector2i(8, 0))
 	_check(BuildingLevels.upgrade_cost(t, tax) == {"plank": 8, "brick": 12}, "징세소 2레벨: 건설비 × 1.5 (C-191, %s)" % BuildingLevels.upgrade_cost(t, tax))
 

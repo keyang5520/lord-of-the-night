@@ -227,10 +227,10 @@ func _test_all_effects() -> void:
 	dawn.call()
 	_check(t.gold == coins + 12 and t.rule_scale == scale - 3, "자진 헌납")
 	put.call(["blood_oath"])
-	_check(attack.call(false) == 115 and attack.call(true) == 100 and is_equal_approx(float(s.edict_battle_values().blood_oath_cost), 10.0), "피의 서약")
+	_check(attack.call(false) == 112 and attack.call(true) == 100 and is_equal_approx(float(s.edict_battle_values().blood_oath_cost), 10.0), "피의 서약")
 	put.call(["rumor_master"])
 	t.suspicion = 45
-	_check(is_equal_approx(float(s.edict_battle_values().rumor_master), 20.0), "소문의 주인: 의심 45 → +20%")
+	_check(is_equal_approx(float(s.edict_battle_values().rumor_master), 12.0), "소문의 주인: 의심 45 → +12%")
 	put.call(["legion_of_dread"])
 	night = run.make_night_map()
 	var pin: Dictionary = {"kind": "beast", "site": "s_t2", "battles": ["wolf|wolf|wolf|wolf"], "index": 0, "level": 2}
@@ -286,7 +286,7 @@ func _data(unit_name: String, hp: int, atk: int, props: Dictionary = {}) -> Unit
 
 ## 가만히 선 적 · 흔들림 없는 규칙의 전투. 모닥불 (640, 250)
 func _fight(edicts: Dictionary, foe_hp: PackedInt32Array) -> DarkBattleLogic:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	for key: String in ["damage_variance", "crit_chance", "spawn_jitter", "attack_start_jitter"]:
 		d.set(key, 0.0)
 	d.enemy_hp_mult = 1.0

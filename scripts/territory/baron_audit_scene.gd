@@ -83,7 +83,7 @@ func _tour(res: Dictionary) -> Array:
 
 func _night_options() -> Array:
 	var audit: AuditLogic = _t.audit
-	var r: BaronRules = BaronPlan.rules()
+	var r: BaronRules = BaronRules.kept()
 	return [
 		{"name": "NightDine", "text": "식탁에서 속인다: 남작 곁에 앉아 질문 셋에 답합니다 (밤 점수 최대 20 · 말이 어긋나면 위험)", "on": func() -> Array:
 			audit.choose_night("dine")
@@ -118,7 +118,7 @@ func _part() -> Array:
 	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"},
 		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
 		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
-		_say("mirabel", "저 등 밑에서 숙제를 했어. 바람이 불어도 안 꺼지니까.", "troubled"),
+		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤. 바람이 불어도 안 꺼지니까.", "troubled"),
 		_say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다. …오늘 드시면, 감찰관이 시신을 하나 더 적습니다.", "stern"),
 		_say("mirabel", "알아. …그래서 따뜻해 보인다고 했잖아.", "angry")] + road("window") + [{"do": "caption", "text": ""}]
 
@@ -136,7 +136,7 @@ func _question(i: int) -> Array:
 		var luka: String = "감찰관님 가방엔 기사단 명령서가 있어요. 변경 마을마다 다 보는 거예요. …그냥 알고 계시라고요."
 		_log("식사 뒤 루카가 몰래 다가옵니다. 루카: 「%s」" % luka)
 		return [_say("otto", "잘 먹었소. 결과는 내일 아침에."), _say("", "식사 뒤, 루카가 몰래 다가옵니다."), _say("luka", luka), {"do": "backdrop", "bg": ""}] + _part()
-	var r: BaronRules = BaronPlan.rules()
+	var r: BaronRules = BaronRules.kept()
 	var run: RunState = GameStore.now.run
 	var steps: Array = [{"do": "backdrop", "bg": "supper", "lamp": "table"}, _say("", "남작이 등불을 식탁 가운데에 내려놓습니다.")]
 	if _kas():
@@ -150,12 +150,12 @@ func _question(i: int) -> Array:
 			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다.")] + _question(3)},
 		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (위험)", "on": func() -> Array:
 			_t.audit.answer_baron("bold", r.ask_suspicion)
-			_flags()["audit7:asked"] = true
+			_flags()[Flags.AUDIT7 + "asked"] = true
 			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]
 	if LieThread.trust(run) >= LieThread.TRUST_MAX:  # 세 번 다 같은 말을 한 보람: 되물으면서도 다치지 않음
 		options.push_front({"name": "BaronVillage", "text": "「마을 사람들에게 물어보세요.」 (%s)" % LieThread.trust_text(run), "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
-			_flags()["audit7:asked"] = true
+			_flags()[Flags.AUDIT7 + "asked"] = true
 			var down: int = LieThread.move(run, -_t.rules.lie_hard_cut, "마을이 대신 답함")
 			_log("식탁: 마을이 대신 답했습니다. (의심 %+d)" % down)
 			return [_say("mirabel", "저는 자주 헷갈려서요. 마을 사람들에게 물어보세요.", "smug"), _say("", "부엌 문이 열립니다. 문 뒤에 온 마을이 서 있습니다. 귀를 대고 있던 모양 그대로."),
@@ -217,7 +217,7 @@ func _search() -> Array:
 
 
 func _cart_panel(box: VBoxContainer, done: Callable) -> void:
-	var r: BaronRules = BaronPlan.rules()
+	var r: BaronRules = BaronRules.kept()
 	var help: Label = _label(box, "곳곳을 누르고 있으면 뒤집니다. 창가의 등불 빛이 오면 손을 떼고 숨으세요.", 15, CozyTheme.INK)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var game := CartSearch.new(r, r.cart_seconds + (r.cart_kas_seconds if _kas() else 0.0))
@@ -238,7 +238,7 @@ func _searched(found: Array[String], caught: int) -> Array:
 	for spot: Dictionary in CART:
 		if not found.has(String(spot.id)):
 			continue
-		_flags()["audit7:" + String(spot.id)] = true
+		_flags()[Flags.AUDIT7 + String(spot.id)] = true
 		_log("남작의 마차: %s %s" % [spot.find, spot.gain])
 		if spot.id == "lamp":
 			steps.append({"do": "panel", "build": _lamp_panel.bind("crest", String(spot.find))})
@@ -249,7 +249,7 @@ func _searched(found: Array[String], caught: int) -> Array:
 		steps.append(_say("", "아무것도 찾지 못했습니다."))
 	if caught == 0:
 		return steps + [_say("", "안채에서 문 여는 소리가 납니다. 돌아갈 때입니다.")] + _part()
-	var worry: int = BaronPlan.rules().cart_suspicion * caught
+	var worry: int = BaronRules.kept().cart_suspicion * caught
 	_t.audit.result.caught = true
 	_t.secret.add(worry, "남작의 마차")
 	_log("마차 옆에서 등불 빛에 들켰습니다. (의심 +%d)" % worry)

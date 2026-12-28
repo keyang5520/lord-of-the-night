@@ -7,7 +7,7 @@
 script = ExtResource("2_ivtyx")
 id = "dh_puppet"
 display_name = "꼭두각시"
-description = "유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강한 몹 면역 · 같은 적 15초 내성"
+description = "유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강적 면역 · 같은 적 15초 내성"
 owner = "lord"
 weight = 0
 cost_type = 2

@@ -19,7 +19,7 @@
 [resource]
 script = ExtResource("1_s")
 title = "5인 전투 7단계 · 은도끼 수도사단"
-lesson = "강한 몹: 수도사단장 + 은도끼 · 사제 · 석궁. 8초에 현상금 사냥꾼"
+lesson = "강적: 수도사단장 + 은도끼 · 사제 · 석궁. 8초에 현상금 사냥꾼"
 enemy_level = 7
 enemy_hp_mult = 0.8
 enemy_atk_mult = 0.8

@@ -3,7 +3,6 @@ extends RefCounted
 ## 동료를 얻는 일 (C-099 · C-123 · C-259): 밤에 구함 · 영입 쪽지 · 서약으로 돌려받은 힘 · 이야기 날짜가 밀림. RunState가 하나 들고 있음 (run.rescue_log).
 ## 구출하는 다섯 사람. 앞의 둘은 서장 (1 · 2일 밤)이라 고정 핀으로 나옴 (C-320) (나오는 순서) . 구출 전투를 이겨야만 합류하고, 구할 때까지 핀이 남음 (C-292)
 const RESCUES: Array[String] = ["h_brann", "h_bram", "h_kas", "h_sera", "h_elin"]
-const RESCUE_DIR: String = "res://data/rescues/"
 const RECRUIT_SUP_CAP: int = 4
 ## 오늘 밤의 메인 전투를 아직 못 이겼나: 가장 늦게 열린 것 하나만 봄. 6 · 7 · 8 · 11 · 12일은 밀 것이 없음
 const STORY_FIGHTS: Dictionary = {1: "h_brann", 2: "slain:w_t5", 3: "h_kas", 4: "h_sera", 5: "slain:e_t5", 9: "h_elin", 10: "prep10:powder"}
@@ -29,10 +28,7 @@ var rescue_talks: Array[String] = []
 var rescued_tonight: Array[String] = []
 ## 메인 전투에서 진 밤 다음 새벽의 날들 (C-325, 새 이야기만): 그 새벽부터의 이야기 날짜가 하루씩 밀림
 var story_delays: Array[int] = []
-static var _rescue_cache: Array[RescueData] = []
 
-## 구출 id → rescue_info (밤 지도를 다시 그릴 때마다 전투 파일을 읽지 않게)
-static var _rescue_infos: Dictionary = {}
 var _run: WeakRef
 
 
@@ -54,7 +50,7 @@ func grant_oath(named: String) -> String:
 	var run: RunState = _r()
 	if named == "":
 		return ""
-	var data: RescueData = rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	if data == null or data.oath_skill == "" or oath_done.has(named):
 		return ""
 	oath_done.append(named)
@@ -86,7 +82,7 @@ func swap_bram_oath() -> void:
 func fill_oath_skills() -> void:
 	var run: RunState = _r()
 	for named: String in oath_done:
-		var data: RescueData = rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		if data == null or data.oath_skill == "" or run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == data.oath_skill):
 			continue
 		(run.training.cards.get_or_add("lord", []) as Array).append(data.oath_skill)
@@ -107,38 +103,8 @@ static func oath_skill_ids() -> Array[String]:
 func rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for data: RescueData in list:
-		out.append(rescue_info(data))
+		out.append(data.pin_info())
 	return out
-
-
-static func rescue_info(data: RescueData) -> Dictionary:
-	if not _rescue_infos.has(data.id):
-		_rescue_infos[data.id] = _read_rescue_info(data)
-	return (_rescue_infos[data.id] as Dictionary).duplicate(true)
-
-
-static func _read_rescue_info(data: RescueData) -> Dictionary:
-	var battle: EncounterData = load(RunState.rescue_battle_path(data.id))
-	return {"named": data.id, "name": data.display_name, "site": data.night_site, "title": data.night_title, "hint": data.night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
-		"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))}
-
-
-## 구출 데이터 전부 (기한 시작 순)
-static func rescues() -> Array[RescueData]:
-	if _rescue_cache.is_empty() and DirAccess.dir_exists_absolute(RESCUE_DIR):
-		for file_name in DirAccess.get_files_at(RESCUE_DIR):
-			var path: String = RESCUE_DIR + file_name.trim_suffix(".remap")
-			if path.ends_with(".tres"):
-				_rescue_cache.append(load(path))
-		_rescue_cache.sort_custom(func(a: RescueData, b: RescueData) -> bool: return a.id < b.id)
-	return _rescue_cache
-
-
-static func rescue_data(id: String) -> RescueData:
-	for r in rescues():
-		if r.id == id:
-			return r
-	return null
 
 
 ## 조건 한 줄 → 모자란 것 (맞으면 "")
@@ -177,7 +143,7 @@ func _need_gap(part: String, day: int) -> String:
 			return "" if v >= n else "%s에 %d번 가 보기 (지금 %d)" % [_site_name(arg), n, v]
 		"flag":  # 런 깃발 (예: 열린 포탈 거점 "base_open:n_t14")
 			var flag: String = part.substr(5)
-			return "" if run.field_flags.has(flag) else ("%s 포탈 열기" % _site_name(flag.get_slice(":", 1)) if flag.begins_with("base_open:") else flag)
+			return "" if run.field_flags.has(flag) else ("%s 포탈 열기" % _site_name(flag.get_slice(":", 1)) if flag.begins_with(Flags.BASE_OPEN) else flag)
 		"bed":
 			return "" if run.hunter_cap() > 0 else "길드"
 	return part
@@ -206,17 +172,17 @@ func recruit_stage() -> int:
 	var run: RunState = _r()
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	for gate in map.sites_by_role("gate"):
-		if run.field_flags.has("slain:" + gate):
+		if run.field_flags.has(Flags.SLAIN + gate):
 			return 3
 	var need: int = (load("res://data/field/rules.tres") as FieldRules).clue_need
 	for realm: String in NightMapData.REALMS:
 		var n: int = 0
 		for i in range(1, need + 1):
-			if run.field_flags.has("clue:%s:%d" % [realm, i]):
+			if run.field_flags.has(Flags.CLUE + "%s:%d" % [realm, i]):
 				n += 1
 		if n >= need:
 			return 2
-	return 1 if run.field_flags.has("slain:w_t5") else 0
+	return 1 if run.field_flags.has(Flags.SLAIN + "w_t5") else 0
 
 
 ## 영입 쪽지를 받을 자리 ("" = 됨): 동료 = 길드 자리 · 관리인 = 동료 숙소 + 관리인 4명까지
@@ -227,7 +193,7 @@ func recruit_room(kind: String) -> String:
 			return "길드가 있어야 받음"
 		return "" if run.hunter_room() else "길드가 가득 (%d명)" % run.hunter_cap()
 	if run.territory == null or run.territory.count_built("barracks_rest") == 0:
-		return "동료 숙소가 있어야 받음"
+		return "관리인 숙소가 있어야 받음"
 	var sups: int = run.sup_list.size() + run.recruited.filter(func(id: String) -> bool: return id != "lord").size()
 	return "" if sups < RECRUIT_SUP_CAP else "관리인 자리가 가득 (%d명)" % RECRUIT_SUP_CAP
 
@@ -250,7 +216,7 @@ func recruit_fight() -> Dictionary:
 	var guard: String = String(task.group)
 	var realm: String = String(task.realm)
 	if guard == "guard":
-		var r: RescueData = rescue_data(String(info.named))
+		var r: RescueData = RescueData.of(String(info.named))
 		if r == null:
 			return {}
 		guard = r.guard
@@ -334,12 +300,12 @@ func story_night(day: int) -> int:
 
 func story_fight_left(day: int) -> bool:
 	var run: RunState = _r()
-	if run.field_flags.has("varg_road") or run.field_flags.has("gate:east") or run.field_flags.has("act_won"):
+	if run.field_flags.has(Flags.VARG_ROAD) or run.field_flags.has(Flags.GATE + "east") or run.field_flags.has(Flags.ACT_WON):
 		return false
 	var key: String = String(STORY_FIGHTS.get(story_night(day), ""))
 	if key == "" or oath_done.has(key) or run.field_flags.has(key):
 		return false
-	return not (key == "prep10:powder" and String(run.field_flags.get("prep10_pick", "")) == "none")
+	return not (key == "prep10:powder" and String(run.field_flags.get(Flags.PREP10_PICK, "")) == "none")
 
 
 ## 서장이 밀렸나: 이야기로 첫 밤에 브란을, 둘째 밤에 송곳니를 못 끝냄 (졌든 · 쉬었든 · 준비가 덜 됐든). 남작의 날짜도 같이 하루씩 밀림
@@ -351,7 +317,7 @@ func opening_behind(day: int) -> bool:
 		1:
 			return not oath_done.has("h_brann")
 		2:
-			return not run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)
+			return not run.field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE)
 	return false
 
 
@@ -382,7 +348,7 @@ func oath_rescues(day: int) -> Array[RescueData]:
 	if run.opening.west_phase():
 		return out
 	for named: String in RESCUES:
-		var data: RescueData = rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		if data == null or data.night_day <= 0 or day < story_date(data.night_day) or run.has_named(named) or oath_done.has(named):
 			continue
 		out.append(data)
@@ -399,7 +365,7 @@ func rescue_blocked(data: RescueData) -> bool:
 func open_rescues(day: int) -> Array[RescueData]:
 	var run: RunState = _r()
 	if not run.opening.west_phase():  # 송곳니를 잡은 뒤 처음 시작하는 밤 = 1장 (C-321)
-		run.field_flags["main:open1"] = true
+		run.field_flags[Flags.MAIN + "open1"] = true
 	var list: Array[RescueData] = oath_rescues(day)
 	for data: RescueData in list:
 		if not rescue_days.has(data.id) and not rescue_blocked(data):
@@ -421,7 +387,7 @@ func win_oath_rescue(named: String) -> void:
 	run.guest_ratio = 1.0
 	rescue_talks.append(named)
 	oath_scenes.erase(named)
-	var skill_id: String = rescue_data(named).oath_skill
+	var skill_id: String = RescueData.of(named).oath_skill
 	if not run.training.lord_equipped().has(skill_id):
 		oath_swap = skill_id
 	if rescue_core_day == run.current_day():  # 전용 재료는 하룻밤에 하나: 둘째 것은 다음 새벽에 건넴
@@ -432,7 +398,7 @@ func win_oath_rescue(named: String) -> void:
 
 func _join_rescued(named: String) -> String:
 	var run: RunState = _r()
-	var data: RescueData = rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	if not rescue_done.has(named):
 		rescue_done.append(named)
 	var id: String = run.add_hunter(data.join_star, data.job, data.display_name, named, [data.trait_id] if data.trait_id != "" else [])
@@ -459,14 +425,14 @@ func place_oath_skill(at: int) -> void:
 func rescue_dawn(new_day: int, notes: Array) -> void:
 	var run: RunState = _r()
 	notes.append_array(SebasErrand.dawn(run, new_day))
-	notes.append_array(RulePath.dawn(run))
+	notes.append_array(RulePath.dawn(run.territory, run.field_flags))
 	for named: String in rescue_talks:
-		for line: String in rescue_data(named).dawn_lines.split("|", false):
+		for line: String in RescueData.of(named).dawn_lines.split("|", false):
 			notes.append("%s: 「%s」" % [line.get_slice(": ", 0), line.get_slice(": ", 1)])
 	rescue_talks.clear()
 	for named: String in rescue_cores:
 		if run.gear_rack.give_exclusive_core(named):
-			notes.append("%s: 어젯밤 챙겨 온 재료를 건넸습니다. 대장간에서 전용 아이템을 만들 수 있습니다." % rescue_data(named).display_name)
+			notes.append("%s: 어젯밤 챙겨 온 재료를 건넸습니다. 대장간에서 전용 아이템을 만들 수 있습니다." % RescueData.of(named).display_name)
 	rescue_cores.clear()
 	if not run.opening.west_phase():
 		notes.append_array(BaronPlan.dawn_lines(run, new_day))  # 남작 이야기의 이음매 (C-260)

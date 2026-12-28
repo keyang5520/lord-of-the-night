@@ -22,7 +22,7 @@ const EDICT_ICONS: Dictionary = {
 	"blood_oath": "companion", "blood_pact": "thick_blood", "bonfire_festival": "ember_core", "busy_hands": "craft",
 	"dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold", "guild_charter": "servants", "hungry_night": "food",
 	"iron_curfew": "demolish", "kneel": "royal_medal", "legion_of_dread": "dispatch", "lord_of_thirst": "blood", "mirror_edict": "silver_shard",
-	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "support", "outside_dawn": "fatigue",
+	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "dispatch", "outside_dawn": "fatigue",
 	"practiced_cough": "herb", "quiet_hand": "select", "rumor_master": "suspicion", "shadow_lord": "fatigue", "sharp_fangs": "wolf_fang",
 	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "willing_tribute": "gold_ring", "wind_excuse": "smoke_bomb",
 }
@@ -54,9 +54,8 @@ static func back(i: int) -> Button:
 	var card: Button = _base("CardBack_%d" % i, MoonTheme.LINE)
 	var moon := TextureRect.new()
 	moon.texture = PixelArt.icon("fatigue")
-	_picture(moon, 48.0)
-	moon.modulate = Color(1, 1, 1, 0.55)
-	moon.position = (SIZE - Vector2(48, 48)) / 2.0
+	_picture(moon, 96.0)
+	moon.position = (SIZE - Vector2(96, 96)) / 2.0
 	card.add_child(moon)
 	return card
 
@@ -80,6 +79,7 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 
 	var top := HBoxContainer.new()  # 왼쪽 종류 · 오른쪽 등급
 	top.name = "KindBand"
+	top.custom_minimum_size.y = 24.0  # 칼 · 집 표시가 없는 카드도 그림 · 이름 높이가 같게
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(top)
 	var kind_label: Label = _label(top, String(face.get("band", kind[0])), 13, tint)

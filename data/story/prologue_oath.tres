@@ -18,38 +18,16 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 1,
 "from": 0,
-"goal": "벌목장 놓기",
+"goal": "벌목장을 놓고 → 갈림길 종을 눌러 사람을 받고 → 벌목장에 앉히기",
 "id": "p_lumber",
-"night": false,
-"reward": {},
-"reward_text": "",
-"ring": "BuildItem_lumber_yard",
-"sebas": "움막을 지으려 해도 나무가 모자랍니다. 벌목장부터 지으시지요. …일할 손은 곧 생길 겁니다.",
-"title": "나무가 필요하다"
-}, {
-"chapter": 1,
-"from": 0,
-"goal": "갈림길 종을 눌러 1명 이상 받기",
-"id": "p_interview",
 "night": false,
 "reward": {
 "food": 3
 },
 "reward_text": "빵 3",
-"ring": "",
-"sebas": "카드를 눌러 얼굴을 보시지요. …피가 진합니다. 아주 진합니다.",
-"title": "갈림길의 손님"
-}, {
-"chapter": 1,
-"from": 0,
-"goal": "벌목장 칸에 사람 앉히기 (두 명까지)",
-"id": "p_worker",
-"night": false,
-"reward": {},
-"reward_text": "",
-"ring": "",
-"sebas": "나무 솜씨 ★가 높으면 더 빨리 벱니다.",
-"title": "일할 손"
+"ring": "BuildItem_lumber_yard",
+"sebas": "움막을 지으려 해도 나무가 모자랍니다. 벌목장부터 놓으시지요. 일할 손은 갈림길에 와 있습니다. …피가 진합니다. 아주 진합니다.",
+"title": "나무와 일할 손"
 }, {
 "chapter": 1,
 "from": 0,
@@ -99,24 +77,13 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 2,
 "from": 0,
-"goal": "큰 발자국 살피기 (흔적 ② 큰 발자국)",
-"id": "p_tracks",
-"night": true,
-"reward": {},
-"reward_text": "",
-"ring": "",
-"sebas": "발자국이 굴 쪽으로 이어집니다. …그 앞에서 사람 비명이 들리는군요.",
-"title": "큰 발자국"
-}, {
-"chapter": 2,
-"from": 0,
 "goal": "거미 숲에서 욕하는 용병 구하기 (흔적 ③)",
 "id": "p_rescue",
 "night": true,
 "reward": {},
 "reward_text": "브란의 서약 · 피의 가호",
 "ring": "",
-"sebas": "욕설이 들리는군요. 아주 창의적입니다. 아직 살아 있다는 뜻이겠지요.",
+"sebas": "발자국이 거미 숲으로 이어집니다. 욕설이 들리는군요. 아주 창의적입니다. 아직 살아 있다는 뜻이겠지요.",
 "title": "거미줄에 걸린 칼"
 }, {
 "chapter": 2,
@@ -168,8 +135,8 @@ steps = Array[Dictionary]([{
 "grain": 5
 },
 "reward_text": "곡식 5",
-"ring": "「농사」를 연구해 두면 같은 밭에서 더 거둡니다. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
-"sebas": "곡식 자루 바닥이 보입니다. 농장은 언제든 지으실 수 있지만",
+"ring": "",
+"sebas": "곡식 자루 바닥이 보입니다. 농장은 언제든 지으실 수 있지만, 「농사」를 연구해 두면 같은 밭에서 더 거둡니다. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
 "title": "곡식은 자라야 한다"
 }, {
 "chapter": 3,

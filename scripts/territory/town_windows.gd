@@ -112,6 +112,9 @@ static func open_research(scene: TerritoryScene) -> void:
 	scene.research_screen.closed.connect(func() -> void:
 		layer.queue_free()
 		scene.research_screen = null
+		if scene.in_cellar and scene.terr.research.current != "" and scene.the_run != null and scene.the_run.opening.active():  # 서장: 연구를 시켰으면 바로 올라옴 (다음 할 일이 영지에 있음)
+			scene.leave_cellar()
+			return
 		scene.refresh())
 	layer.add_child(scene.research_screen)
 
@@ -218,10 +221,10 @@ static func show_facility_box(scene: TerritoryScene, id: String) -> void:
 		var cost: int = scene.the_run.awaken_cost()
 		var block: String = scene.the_run.awaken_block_reason()
 		if cost > 0:
-			line.call("각성 %d/3 → %s" % [scene.the_run.awakening + 1, RunState.AWAKEN_TEXT[scene.the_run.awakening]], 13, MoonTheme.INK)
+			line.call("각성 %d/%d → %s" % [scene.the_run.awakening + 1, RunState.awaken_top(scene.the_run), RunState.AWAKEN_TEXT[scene.the_run.awakening]], 13, MoonTheme.INK)
 			line.call(block if block != "" else "피 %d (지금 %d)" % [cost, scene.terr.blood], 12, MoonTheme.BLOOD_HI if block != "" else MoonTheme.DONE)
 		else:
-			line.call("각성 3/3 · 다 했어요", 13, MoonTheme.DONE)
+			line.call("각성은 다 했어요", 13, MoonTheme.DONE)
 		var awaken := Button.new()
 		awaken.name = "AltarAwaken"
 		awaken.text = "각성한다"

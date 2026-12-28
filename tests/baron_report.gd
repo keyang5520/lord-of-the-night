@@ -10,8 +10,8 @@ var _a: Dictionary = {"what": "finale", "runs": "40", "levels": "6,8,10", "mates
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_a[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
-	DarkBattleLogic.load_rules().ai_interval = float(_a.hand)
-	var r: BaronRules = BaronPlan.rules()
+	DarkRules.kept().ai_interval = float(_a.hand)
+	var r: BaronRules = BaronRules.kept()
 	if _a.mult != "":
 		var m: Array[float] = [float(_a.mult.get_slice(",", 0)), float(_a.mult.get_slice(",", 1))]
 		r.vanguard_mult = m
@@ -23,6 +23,12 @@ func _init() -> void:
 	for i in 2:  # m0 · m1 = 첫 · 둘째 판 배율
 		if _a.has("m%d" % i):
 			r.finale_mult[i] = [float(String(_a["m%d" % i]).get_slice(",", 0)), float(String(_a["m%d" % i]).get_slice(",", 1))]
+	if _a.has("aid"):  # aid=응급 처치 HP,대기 · crowd=넷째 동료부터 더해지는 적 HP,공격력
+		DarkRules.kept().aid_heal = int(_a.aid.get_slice(",", 0))
+		DarkRules.kept().aid_cooldown = float(_a.aid.get_slice(",", 1))
+	if _a.has("crowd"):
+		var crowd: Array[float] = [float(_a.crowd.get_slice(",", 0)), float(_a.crowd.get_slice(",", 1))]
+		r.finale_crowd = crowd
 	if _a.has("last"):  # 결전 마지막 판만
 		r.finale_mult[2] = [float(_a.last.get_slice(",", 0)), float(_a.last.get_slice(",", 1))]
 	for lv: String in _a.levels.split(","):
@@ -46,8 +52,8 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 	run.territory.day = day
 	run.levels["lord"] = level
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 3, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})
-	for named in MATES.slice(0, int(_a.mates)):
-		var data: RescueData = RescueLog.rescue_data(named)
+	for named in (MATES.slice(0, int(_a.mates)) if not _a.has("who") else Array(String(_a.who).split("+")).map(func(x: String) -> String: return "h_" + x)):  # who=bram+elin
+		var data: RescueData = RescueData.of(named)
 		run.levels[run.add_hunter(2, data.job, data.display_name, named)] = maxi(level - 1, 1)
 	if _a.has("show"):
 		print("   · 스킬 %s · 맺은 서약 %s" % [run.training.lord_known().map(func(s: SkillData) -> String: return s.id), run.rescue_log.oath_done])
@@ -104,7 +110,7 @@ func _prep(seed_value: int, level: int) -> int:
 	var run: RunState = _party(seed_value, 10, level)
 	run.night_index = 9
 	BaronPlan.pick_prep(run, _a.with.replace("/", ":"))
-	return 3 if _site_fight(run, run.make_night_map(), String(BaronPlan.prep_pin(run.field_flags).site), seed_value) else 0
+	return 3 if _site_fight(run, run.make_night_map(), String(FinalePlan.prep_pin(run.field_flags).site), seed_value) else 0
 
 
 func _finale(seed_value: int, level: int) -> int:

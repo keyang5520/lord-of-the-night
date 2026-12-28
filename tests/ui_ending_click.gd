@@ -61,7 +61,7 @@ func _run() -> void:
 	await _frames(2)
 	_check(text.text.contains("베르톨트 케일") and text.text.contains("카시안이 질렀다"), "① 남작이 인장 반지를 내려놓음 · 「불은 카시안이 질렀다!」")
 	var talk: String = ""
-	for i in EndingText.BARON_TALK.size() + 1:  # 7년을 쫓은 사람과의 대화 → 고르기
+	for i in 2:  # 7년을 쫓은 사람과의 대화 → 고르기
 		next.pressed.emit()
 		await _frames(2)
 		talk += text.text
@@ -79,7 +79,7 @@ func _run() -> void:
 		await _frames(2)
 		seen += "\n" + text.text
 		steps += 1
-	_check(seen.contains("잿불령") and seen.contains("정화령 2차") and seen.contains("너무 평범하군") and seen.contains("숨을 시간은 끝났습니다") and next.text == "메뉴로",
+	_check(seen.contains("잿불령") and steps == 6 and seen.contains("정화령 2차") and seen.contains("너무 평범하군") and seen.contains("숨을 시간은 끝났습니다") and next.text == "메뉴로",
 		"깃발 · 명령서 · 카시안 · 「숨을 시간은 끝났습니다」 → [메뉴로]")
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(gs.save_path))
 	_check(saved.get("field_flags", {}).has("act1_baron:jailed"), "남작 처리는 저장에 남음 (2막에 흔적)")

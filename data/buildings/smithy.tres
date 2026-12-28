@@ -32,5 +32,5 @@ upgrade_items = Array[Dictionary]([{
 "ash_fur": 1,
 "silver_shard": 2
 }])
-night_bonuses = PackedStringArray("weapon_atk_1", "element_dmg_15")
+night_bonuses = PackedStringArray("weapon_atk_1", "weapon_atk_1")
 upgrade_reqs = PackedStringArray("research:smelting|built:mine", "built:smelter")

@@ -180,8 +180,8 @@ func _make(q: QuestData, rng: RandomNumberGenerator) -> Dictionary:
 		if q.requester.begins_with("owner:"):
 			var bd: BuildingData = TerritoryLogic.building_data(q.requester.trim_prefix("owner:"))
 			entry.who_name = "%s 주인 %s" % [bd.display_name if bd != null else "", p.name]
-			if bd != null and bd.id == "hunting_lodge":  # 사냥막은 모험가만 (C-195)
-				entry.who_name = "모험가 %s" % t.hunters[0].name if not t.hunters.is_empty() else "사냥막 단골 %s" % p.name
+			if bd != null and bd.id == "hunting_lodge":  # 사냥막은 동료만 (C-195)
+				entry.who_name = "동료 %s" % t.hunters[0].name if not t.hunters.is_empty() else "사냥막 단골 %s" % p.name
 	return entry
 
 
@@ -213,7 +213,7 @@ func turn_in_block(uid: int) -> String:
 		return "넘기는 의뢰가 아님"
 	for key: String in qd.need:
 		if t.amount_of(key) < int(qd.need[key]):
-			return "%s 모자람 (%d / %d)" % [TerritoryLogic.resource_name(key), t.amount_of(key), int(qd.need[key])]
+			return "%s 모자람 (%d / %d)" % [Goods.title(key), t.amount_of(key), int(qd.need[key])]
 	return ""
 
 
@@ -273,7 +273,7 @@ func _finish(q: Dictionary) -> String:
 					parts.append(_give_card(key.trim_prefix("card:")))
 				else:
 					t.gain(key, n)
-					parts.append("%s +%d" % [TerritoryLogic.resource_name(key), n])
+					parts.append("%s +%d" % [Goods.title(key), n])
 	var base: String = String(on_reward.call(qd.grade, qd.title, run_keys)) if on_reward.is_valid() else ", ".join(QuestRewards.give_resources(t, qd.grade))
 	if base != "":
 		parts.insert(0, base)
@@ -405,7 +405,7 @@ static func task_text(qd: QuestData) -> String:
 		var n: int = int(qd.need[key])
 		match qd.kind:
 			"fetch":
-				parts.append("%s %d" % [TerritoryLogic.resource_name(key), n])
+				parts.append("%s %d" % [Goods.title(key), n])
 			"kill":
 				var first: String = key.get_slice("|", 0)
 				var unit: UnitData = load("res://data/enemies/%s.tres" % first) if ResourceLoader.exists("res://data/enemies/%s.tres" % first) else null
@@ -427,7 +427,7 @@ func progress_text(q: Dictionary) -> String:
 		"fetch":
 			var parts: PackedStringArray = []
 			for key: String in qd.need:
-				parts.append("%s %d / %d" % [TerritoryLogic.resource_name(key), mini(t.amount_of(key), int(qd.need[key])), int(qd.need[key])])
+				parts.append("%s %d / %d" % [Goods.title(key), mini(t.amount_of(key), int(qd.need[key])), int(qd.need[key])])
 			return " · ".join(parts)
 		"build":
 			return "짓는 중"
@@ -459,7 +459,7 @@ static func reward_text(qd: QuestData) -> String:
 				elif key.begins_with("card:"):
 					parts.append("칙령 카드 1장")
 				else:
-					parts.append("%s +%d" % [TerritoryLogic.resource_name(key), n])
+					parts.append("%s +%d" % [Goods.title(key), n])
 	return " · ".join(parts)
 
 
@@ -537,7 +537,7 @@ func recruit_stage() -> int:
 static func recruit_info(qd: QuestData) -> Dictionary:
 	var parts: PackedStringArray = qd.recruit.split(":")
 	if parts[0] == "named":
-		var r: RescueData = RescueLog.rescue_data(parts[1] if parts.size() > 1 else "")
+		var r: RescueData = RescueData.of(parts[1] if parts.size() > 1 else "")
 		if r == null:
 			return {}
 		var star: int = r.join_star if r.kind == "hunter" else r.star  # 이름 있는 동료의 ★ = 합류 ★ (승급 단계의 시작, C-203 4-1)
@@ -687,7 +687,7 @@ static func recruit_task_text(qd: QuestData, path: String) -> String:
 		"fetch":
 			var parts: PackedStringArray = []
 			for key: String in task.pay:
-				parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(task.pay[key])])
+				parts.append("%s %d" % [Goods.title(key), int(task.pay[key])])
 			return " · ".join(parts) + " 건네기"
 		"kill":
 			var first: String = String(task.enemies).get_slice("|", 0)
@@ -741,7 +741,7 @@ func recruit_turn_in_block() -> String:
 		return "건네는 부탁이 아님"
 	for key: String in task.pay:
 		if t.amount_of(key) < int(task.pay[key]):
-			return "%s 모자람 (%d / %d)" % [TerritoryLogic.resource_name(key), t.amount_of(key), int(task.pay[key])]
+			return "%s 모자람 (%d / %d)" % [Goods.title(key), t.amount_of(key), int(task.pay[key])]
 	return ""
 
 

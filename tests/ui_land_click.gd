@@ -146,7 +146,7 @@ func _run() -> void:
 	await _frames(3)
 	var ritual: Button = scene.find_child("StageUp", true, false)
 	_check(ritual != null and not ritual.disabled, "문장 메뉴에 「승급 의식」")
-	gs.fx_shake = false
+	GameSettings.now.fx_shake = false
 	if ritual != null:
 		ritual.pressed.emit()
 	await _frames(2)
@@ -160,7 +160,7 @@ func _run() -> void:
 		still = still and scene.grid_view.shake == Vector2.ZERO
 		await _frames(1)
 	_check(still and float(scene.land_fx.get("t", 0.0)) > 0.3, "「화면 흔들림」을 끄면 숲이 걷혀도 안 흔들림")
-	gs.fx_shake = true
+	GameSettings.now.fx_shake = true
 	for i in 40:  # 흔들리기 시작할 때까지
 		if scene.grid_view.shake != Vector2.ZERO:
 			break

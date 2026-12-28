@@ -21,17 +21,14 @@ const TALK_ORDER: PackedStringArray = ["window", "wine", "mirror"]
 ## 어젯밤 나쁜 짓의 반응: 사람의 말 → 웃어넘김 (soft) · 겁을 줌 (hard, 저울 −)
 static var REACTS: Dictionary = GameText.dict("lie_thread", "REACTS")
 ## 불빛 속에서 여러 번 낚아챈 밤 (목격자는 놓치지 않음): 멀리서 본 빛 이야기
-static var LIT: Array[Dictionary] = GameText.rows("lie_thread", "LIT")
 ## 정해진 물음의 날에도 어젯밤이 묻어남: 첫마디 앞에 붙는 말 (놓친 목격자 · 불빛)
 const LEAD: Dictionary = {
 	"witness": "그보다 영주님, 새벽에 웬 사람이 신발도 없이 뛰어왔어요. 숲에 손이 있대요. 빵을 줬더니 울더라고요.",
-	"lit": "그보다 영주님, 어젯밤 숲 쪽 횃불이 하나씩 꺼지던데 보셨어요? 세다가 잠들었어요.",
 }
 ## 그 이야기가 끝난 뒤에도 하루 종일 도는 말풍선
 const GOSSIP: Dictionary = {
 	"witness": ["손만 나왔대.", "문 잠갔어? 두 번?", "못 들은 걸로 하자."],
 	"drank": ["그 모닥불, 누가 껐대?", "신발은 왜 벗었을까.", "오늘은 숲에 안 가."],
-	"lit": ["횃불이 또 꺼졌대.", "구름에 손이 비쳤다니까.", "바람도 없었는데."],
 }
 ## 어젯밤 모닥불 옆의 사람 (4일 밤): 이름 있는 유일한 나그네. 가족 = 한나 · 딸 리제
 const JONAS_PEOPLE: Array[Dictionary] = [
@@ -52,7 +49,7 @@ static func on(run: RunState) -> bool:
 
 
 static func alibi(run: RunState) -> String:
-	return String(run.field_flags.get("alibi", ""))
+	return String(run.field_flags.get(Flags.ALIBI, ""))
 
 
 ## 남이 옮기는 그 말. 안 고른 옛 저장은 앓아누움 (늘 하던 기침)
@@ -68,14 +65,14 @@ static func alibi_due(run: RunState) -> bool:
 static func pick_alibi(run: RunState, id: String) -> String:
 	if not ALIBI.has(id) or alibi(run) != "":
 		return ""
-	run.field_flags["alibi"] = id
+	run.field_flags[Flags.ALIBI] = id
 	return "내가 한 말 (%d일 밤): 「%s」. 세바스: 「%s」" % [run.territory.day, ALIBI[id].said, ALIBI[id].sebas]
 
 
 ## 말이 어긋난 장면에서 한 말 ("" = 어긋난 적 없음): 그 핑계 id
 static func slipped(run: RunState) -> String:
-	var at: String = String(run.field_flags.get("alibi_slip", ""))
-	return String(run.field_flags.get("lie:said:" + at, "")) if at != "" else ""
+	var at: String = String(run.field_flags.get(Flags.ALIBI_SLIP, ""))
+	return String(run.field_flags.get(Flags.LIE + "said:" + at, "")) if at != "" else ""
 
 
 ## 일지에 남는 「내가 한 말」: 언제나 다시 볼 수 있음
@@ -86,10 +83,10 @@ static func journal(run: RunState) -> Array[String]:
 	if alibi(run) != "":
 		out.append("첫날 밤에는 「%s」  — %s" % [said(run), trust_text(run)])
 	for id: String in TALK_ORDER:
-		var a: String = String(run.field_flags.get("lie:said:" + id, ""))
+		var a: String = String(run.field_flags.get(Flags.LIE + "said:" + id, ""))
 		if ALIBI.has(a):
 			out.append("%s: %s%s" % [TALKS[id].todo, TALKS[id].answers[a], "" if a == alibi(run) else "  — 첫날 한 말과 어긋남"])
-	match String(run.field_flags.get("jonas_end", "")):
+	match String(run.field_flags.get(Flags.JONAS_END, "")):
 		"lied":
 			out.append("한나에게: 「못 봤어」")
 		"truth":
@@ -104,11 +101,11 @@ static func journal(run: RunState) -> Array[String]:
 ## 「1막 완료」 화면의 줄: 이 판의 거짓말 · 마신 사람
 static func summary(run: RunState) -> PackedStringArray:
 	var f: Dictionary = run.field_flags
-	var drunk: int = int(f.get("lie:drunk", 0)) + (1 if String(f.get("jonas", "")) == "drank" else 0)
-	var kept: String = {"vouched": "식탁에서도 지켰다", "kept": "식탁에서 겨우 지켰다", "broken": "식탁에서 바꿨다"}.get(String(f.get("audit7:alibi", "")), "")
+	var drunk: int = int(f.get(Flags.LIE + "drunk", 0)) + (1 if String(f.get(Flags.JONAS, "")) == "drank" else 0)
+	var kept: String = {"vouched": "식탁에서도 지켰다", "kept": "식탁에서 겨우 지켰다", "broken": "식탁에서 바꿨다"}.get(String(f.get(Flags.AUDIT7 + "alibi", "")), "")
 	var out: PackedStringArray = ["내가 한 말: 「%s」%s · %s" % [said(run), " (%s)" % kept if kept != "" else "", trust_text(run)],
-		"마신 나그네 %s · 놓친 목격자 %d명" % ["%d명" % drunk if drunk > 0 else "없음", int(f.get("lie:seen", 0))]]
-	var end: String = {"lied": "한나는 아직 밥을 한 그릇 더 뜬다", "truth": "한나는 장갑의 나머지 한 짝을 떠 주었다", "sent": "한나와 리제는 남쪽에서 기다린다", "dream": "요나스는 좋은 꿈을 꾸었다", "known": "요나스는 평생 꿈이라고 하기로 했다"}.get(String(f.get("jonas_end", "")), "")
+		"마신 나그네 %s · 놓친 목격자 %d명" % ["%d명" % drunk if drunk > 0 else "없음", int(f.get(Flags.LIE + "seen", 0))]]
+	var end: String = {"lied": "한나는 아직 밥을 한 그릇 더 뜬다", "truth": "한나는 장갑의 나머지 한 짝을 떠 주었다", "sent": "한나와 리제는 남쪽에서 기다린다", "dream": "요나스는 좋은 꿈을 꾸었다", "known": "요나스는 평생 꿈이라고 하기로 했다"}.get(String(f.get(Flags.JONAS_END, "")), "")
 	if end != "":
 		out.append(end)
 	return out
@@ -121,14 +118,14 @@ static func today(run: RunState) -> Dictionary:
 	if not on(run) or run.territory.day < 2:
 		return {}
 	var f: Dictionary = run.field_flags
-	if int(f.get("lie:day", 0)) != run.territory.day:
-		if f.has("lie:open"):  # 어제 해 질 녘을 그냥 지나간 판 (바로 새벽으로 넘김)
+	if int(f.get(Flags.LIE + "day", 0)) != run.territory.day:
+		if f.has(Flags.LIE + "open"):  # 어제 해 질 녘을 그냥 지나간 판 (바로 새벽으로 넘김)
 			miss(run)
 		_plan(run)
-	if not f.has("lie:open"):
+	if not f.has(Flags.LIE + "open"):
 		return {}
-	var id: String = String(f.get("lie:scene", ""))
-	var out: Dictionary = {"id": id, "kind": "talk", "who": int(f.get("lie:who", 0))}
+	var id: String = String(f.get(Flags.LIE + "scene", ""))
+	var out: Dictionary = {"id": id, "kind": "talk", "who": int(f.get(Flags.LIE + "who", 0))}
 	if TALKS.has(id):
 		out.merge({"todo": TALKS[id].todo, "bubble": TALKS[id].bubble})
 	elif id.begins_with("late:"):
@@ -137,7 +134,7 @@ static func today(run: RunState) -> Dictionary:
 	elif id == "march":
 		out.merge({"kind": "visit", "who": 0, "todo": "큰길의 행렬", "bubble": "저 마을, 불이 켜져 있어."}, true)
 	elif id.begins_with("jonas"):
-		var drank: bool = String(f.get("jonas", "")) == "drank"
+		var drank: bool = String(f.get(Flags.JONAS, "")) == "drank"
 		out.merge({"kind": "visit", "who": 0, "todo": "문 앞의 두 사람" if drank else "문 앞의 세 사람", "bubble": "아빠, 여기 있어?" if drank else "여기 맞지? 제일 따뜻한 집."}, true)
 	else:
 		var row: Dictionary = react_row(id)
@@ -145,8 +142,8 @@ static func today(run: RunState) -> Dictionary:
 			return {}
 		out.merge({"kind": "react", "todo": row.todo, "bubble": row.bubble}, true)
 	if out.kind != "visit" and run.territory.book.by_id(int(out.who)).is_empty():  # 그 사람이 떠났으면 다른 사람이
-		f["lie:who"] = _pick_person(run, id)
-		out.who = int(f["lie:who"])
+		f[Flags.LIE + "who"] = _pick_person(run, id)
+		out.who = int(f[Flags.LIE + "who"])
 		if int(out.who) == 0:
 			return {}
 	return out
@@ -154,7 +151,7 @@ static func today(run: RunState) -> Dictionary:
 
 static func react_row(id: String) -> Dictionary:
 	var kind: String = id.get_slice(":", 0)
-	var list: Array = LIT if kind == "lit" else REACTS.get(kind, [])
+	var list: Array = REACTS.get(kind, [])
 	var i: int = int(id.get_slice(":", 1))
 	return list[i] if i < list.size() else {}
 
@@ -163,14 +160,14 @@ static func react_row(id: String) -> Dictionary:
 static func _plan(run: RunState) -> void:
 	var f: Dictionary = run.field_flags
 	var t: TerritoryLogic = run.territory
-	f["lie:day"] = t.day
+	f[Flags.LIE + "day"] = t.day
 	for key: String in ["lie:open", "lie:scene", "lie:who"]:
 		f.erase(key)
-	f["lie:seen"] = int(f.get("lie:seen", 0)) + NightMemo.count(f, t.day - 1, NightMemo.WITNESS)  # 7일 식탁 · 1막 완료 화면이 셈
-	f["lie:drunk"] = int(f.get("lie:drunk", 0)) + NightMemo.count(f, t.day - 1, NightMemo.DRANK)
+	f[Flags.LIE + "seen"] = int(f.get(Flags.LIE + "seen", 0)) + NightMemo.count(f, t.day - 1, NightMemo.WITNESS)  # 7일 식탁 · 1막 완료 화면이 셈
+	f[Flags.LIE + "drunk"] = int(f.get(Flags.LIE + "drunk", 0)) + NightMemo.count(f, t.day - 1, NightMemo.DRANK)
 	var talk: String = _next_talk(run)
 	var id: String = ""
-	if f.has("jonas") and not f.has("jonas_end") and t.day > int(f.get("jonas_day", 0)):
+	if f.has(Flags.JONAS) and not f.has(Flags.JONAS_END) and t.day > int(f.get(Flags.JONAS_DAY, 0)):
 		id = "jonas"  # 5일이면 피난민 행렬 끝에 섞여 옴 (LieScenes)
 	elif t.audit.refugee_due(t.day):
 		id = "march"
@@ -188,9 +185,9 @@ static func _plan(run: RunState) -> void:
 	var who: int = 0 if at_door else _pick_person(run, id)
 	if not at_door and who == 0:
 		return
-	f["lie:scene"] = id
-	f["lie:who"] = who
-	f["lie:open"] = true
+	f[Flags.LIE + "scene"] = id
+	f[Flags.LIE + "who"] = who
+	f[Flags.LIE + "open"] = true
 
 
 ## 아직 안 지나간 정해진 물음 (그날이 됐고 감찰 전). 없으면 ""
@@ -199,31 +196,25 @@ static func _next_talk(run: RunState) -> String:
 	if alibi(run) == "" or t.day > t.rules.audit_day or not t.audit.result.is_empty():
 		return ""
 	for id: String in TALK_ORDER:
-		if t.day >= int(t.rules.lie_days[id]) and not run.field_flags.has("lie:said:" + id):
+		if t.day >= int(t.rules.lie_days[id]) and not run.field_flags.has(Flags.LIE + "said:" + id):
 			return id
 	return ""
 
 
-## 어젯밤 무엇을 남겼나: "witness" 놓친 목격자 · "drank" 마신 나그네 · "lit" 불빛 속 낚아채기를 여러 번 · "" 조용함
+## 어젯밤 무엇을 남겼나: "witness" 놓친 목격자 · "drank" 마신 나그네 · "" 조용함
 static func last_kind(run: RunState) -> String:
-	var yesterday: int = run.territory.day - 1
-	var worst: String = NightMemo.worst(run.field_flags, yesterday)
-	if worst != "":
-		return worst
-	return "lit" if not TerritoryRules.act_off("lit") and NightMemo.count(run.field_flags, yesterday, NightMemo.LIT) >= run.territory.rules.lie_lit_from else ""
+	return NightMemo.worst(run.field_flags, run.territory.day - 1)
 
 
-## 어젯밤 한 짓 → 반응 하나 ("witness:1"). 같은 말이 이어지지 않게 차례로. 불빛 이야기는 며칠에 한 번만
+## 어젯밤 한 짓 → 반응 하나 ("witness:1"). 같은 말이 이어지지 않게 차례로
 static func _react_id(run: RunState) -> String:
 	var kind: String = last_kind(run)
 	var f: Dictionary = run.field_flags
-	if kind == "" or (kind == "lit" and run.territory.day - int(f.get("lie:lit_day", -9)) < run.territory.rules.lie_lit_gap):
+	if kind == "":
 		return ""
-	if kind == "lit":
-		f["lie:lit_day"] = run.territory.day
-	var n: int = int(f.get("lie:n:" + kind, 0))
-	f["lie:n:" + kind] = n + 1
-	return "%s:%d" % [kind, n % (LIT if kind == "lit" else REACTS[kind] as Array).size()]
+	var n: int = int(f.get(Flags.LIE + "n:" + kind, 0))
+	f[Flags.LIE + "n:" + kind] = n + 1
+	return "%s:%d" % [kind, n % (REACTS[kind] as Array).size()]
 
 
 ## 정해진 물음 앞에 붙는 어젯밤 한마디 ("" = 없음)
@@ -260,7 +251,7 @@ static func _pick_person(run: RunState, id: String) -> int:
 # ── 대답 ──────────────────────────────────────────────
 
 static func _close(run: RunState) -> void:
-	run.field_flags.erase("lie:open")
+	run.field_flags.erase(Flags.LIE + "open")
 
 
 ## 의심을 바꾸고 실제로 바뀐 만큼 (LateDays도 씀)
@@ -270,15 +261,15 @@ static func move(run: RunState, amount: int, why: String) -> int:
 
 ## 「마을이 믿는 말」 0 ~ 3: 첫날 한 말과 같게 대답한 수 + 심부름으로 얻은 것
 static func trust(run: RunState) -> int:
-	var n: int = int(run.field_flags.get("lie:trust", 0))
+	var n: int = int(run.field_flags.get(Flags.LIE + "trust", 0))
 	for id: String in TALK_ORDER:
-		if alibi(run) != "" and String(run.field_flags.get("lie:said:" + id, "")) == alibi(run):
+		if alibi(run) != "" and String(run.field_flags.get(Flags.LIE + "said:" + id, "")) == alibi(run):
 			n += 1
 	return clampi(n, 0, TRUST_MAX)
 
 
 static func add_trust(run: RunState) -> void:
-	run.field_flags["lie:trust"] = int(run.field_flags.get("lie:trust", 0)) + 1
+	run.field_flags[Flags.LIE + "trust"] = int(run.field_flags.get(Flags.LIE + "trust", 0)) + 1
 
 
 static func trust_text(run: RunState) -> String:
@@ -287,7 +278,7 @@ static func trust_text(run: RunState) -> String:
 
 ## 감찰 뒤 마을이 한목소리로 감싸 주는가: 둘 이상 믿게 했고, 식탁에서 말을 바꾸지 않음
 static func trusted(run: RunState) -> bool:
-	return trust(run) >= 2 and String(run.field_flags.get("audit7:alibi", "")) != "broken"
+	return trust(run) >= 2 and String(run.field_flags.get(Flags.AUDIT7 + "alibi", "")) != "broken"
 
 
 static func lives(run: RunState, name: String) -> bool:
@@ -326,11 +317,11 @@ static func _note(run: RunState, line: String) -> String:
 
 ## 물음에 핑계 하나로 대답함 → {ok, line}. 첫날 한 말과 같으면 넘어가고, 다르면 의심 + · 남작이 그 말을 들음
 static func answer_talk(run: RunState, id: String, pick: String) -> Dictionary:
-	if not TALKS.has(id) or not ALIBI.has(pick) or not run.field_flags.has("lie:open"):
+	if not TALKS.has(id) or not ALIBI.has(pick) or not run.field_flags.has(Flags.LIE + "open"):
 		return {}
 	var r: TerritoryRules = run.territory.rules
 	var ok: bool = pick == alibi(run)
-	run.field_flags["lie:said:" + id] = pick
+	run.field_flags[Flags.LIE + "said:" + id] = pick
 	_close(run)
 	if ok:
 		if (TALKS[id] as Dictionary).has("trap"):  # 말은 지켰지만 그 말 때문에 손거울이 나옴
@@ -338,18 +329,18 @@ static func answer_talk(run: RunState, id: String, pick: String) -> Dictionary:
 		var down: int = _sus(run, -r.lie_match_cut - cough(run), "말이 맞음")
 		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다. (%s%s)" % [TALKS[id].todo, trust_text(run), " · 의심 %+d" % down if down != 0 else ""])}
 	var worse: int = r.lie_door_suspicion if id == "window" and sees_back_door(run) else 0
-	if not run.field_flags.has("alibi_slip"):
-		run.field_flags["alibi_slip"] = id
+	if not run.field_flags.has(Flags.ALIBI_SLIP):
+		run.field_flags[Flags.ALIBI_SLIP] = id
 	return {"ok": false, "line": _note(run, "%s: 첫날에는 「%s」고 하셨습니다. 두 말이 마을에 같이 돕니다. (의심 %+d)" % [TALKS[id].todo, said(run), _sus(run, r.lie_slip_suspicion + worse, "말이 어긋남")])}
 
 
 ## 거울을 하나 사서 검 (금화): 말하지 않고 넘어감
 static func buy_mirror(run: RunState) -> String:
 	var t: TerritoryLogic = run.territory
-	if t.gold < t.rules.lie_mirror_gold or not run.field_flags.has("lie:open"):
+	if t.gold < t.rules.lie_mirror_gold or not run.field_flags.has(Flags.LIE + "open"):
 		return ""
 	t.gold -= t.rules.lie_mirror_gold
-	run.field_flags["lie:said:mirror"] = "bought"
+	run.field_flags[Flags.LIE + "said:mirror"] = "bought"
 	_close(run)
 	return _note(run, "거울 하나를 걸었습니다. (금화 −%d · 의심 %+d) 세바스: 「아가씨는 비치지 않으시니, 장식입니다.」" % [t.rules.lie_mirror_gold, _sus(run, -r_cut(t), "거울")])
 
@@ -361,11 +352,11 @@ static func r_cut(t: TerritoryLogic) -> int:
 ## 어젯밤 일에 반응한 사람에게: soft 웃어넘김 (의심 조금 −) · hard 겁을 줌 (의심 많이 − · 저울 −)
 static func answer_react(run: RunState, id: String, hard: bool) -> String:
 	var row: Dictionary = react_row(id)
-	if row.is_empty() or not run.field_flags.has("lie:open"):
+	if row.is_empty() or not run.field_flags.has(Flags.LIE + "open"):
 		return ""
 	var t: TerritoryLogic = run.territory
 	_close(run)
-	run.field_flags["lie:end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
+	run.field_flags[Flags.LIE + "end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
 	if hard:
 		t.add_scale(-t.rules.lie_hard_scale, "입을 다물게 함")
 		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut - cough(run), "겁을 줌"), t.rules.lie_hard_scale])
@@ -377,9 +368,9 @@ static func answer_react(run: RunState, id: String, hard: bool) -> String:
 static func answer_visit(run: RunState, how: String) -> String:
 	var f: Dictionary = run.field_flags
 	var t: TerritoryLogic = run.territory
-	if not f.has("jonas") or f.has("jonas_end"):
+	if not f.has(Flags.JONAS) or f.has(Flags.JONAS_END):
 		return ""
-	f["jonas_end"] = how
+	f[Flags.JONAS_END] = how
 	_close(run)
 	match how:
 		"lied":
@@ -395,7 +386,7 @@ static func answer_visit(run: RunState, how: String) -> String:
 		"known":
 			_join(t, ["한나", "요나스"], "모닥불 옆에 앉아 준 사람", t.rules.lie_known_mood)
 			return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 요나스는 그 밤 일을 아무에게도 말하지 않습니다. (영지민 +2 · 의심 %+d · 두 사람 기분 +%d)" % [_sus(run, t.rules.lie_hint_suspicion, "요나스에게 말함"), t.rules.lie_known_mood])
-	f["jonas_end"] = "dream"
+	f[Flags.JONAS_END] = "dream"
 	_join(t, ["한나", "요나스"], "제일 따뜻한 집", 0)
 	return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 어디서나 이 마을 이야기를 좋게 합니다. (영지민 +2 · 의심 %+d)" % _sus(run, -t.rules.lie_spared_cut, "좋은 소문"))
 
@@ -418,9 +409,9 @@ static func _join(t: TerritoryLogic, names: Array, memory: String, mood: int) ->
 ## 해 질 녘까지 안 만난 사람: 말이 저절로 돎. 까닭이 적힌 한 줄 ("" = 없음)
 static func miss(run: RunState) -> String:
 	var f: Dictionary = run.field_flags
-	if not f.has("lie:open"):
+	if not f.has(Flags.LIE + "open"):
 		return ""
-	var id: String = String(f.get("lie:scene", ""))
+	var id: String = String(f.get(Flags.LIE + "scene", ""))
 	var r: TerritoryRules = run.territory.rules
 	if id.begins_with("late:"):
 		return _note(run, LateDays.miss(run, id.trim_prefix("late:")))
@@ -433,24 +424,17 @@ static func miss(run: RunState) -> String:
 	if march != "":
 		_note(run, march.strip_edges())
 	if id == "jonas":
-		if String(f.get("jonas", "")) != "drank":
+		if String(f.get(Flags.JONAS, "")) != "drank":
 			return "세 사람은 묻지 않고 짐을 풀었습니다. " + answer_visit(run, "dream")
 		return "아무도 나오지 않는 문 앞에서, 두 사람은 해가 질 때까지 서 있었습니다. (의심 %+d) %s" % [_sus(run, r.lie_miss_suspicion, "문 앞의 두 사람"), answer_visit(run, "lied")]
 	_close(run)
-	var p: Dictionary = run.territory.book.by_id(int(f.get("lie:who", 0)))
+	var p: Dictionary = run.territory.book.by_id(int(f.get(Flags.LIE + "who", 0)))
 	var who: String = BattleTypes.josa(String(p.get("name", "누군가")), "이", "가")
 	if TALKS.has(id):
-		f["lie:said:" + id] = "none"
+		f[Flags.LIE + "said:" + id] = "none"
 		return _note(run, "%s 끝내 대답을 듣지 못했습니다. 우물가에서 제 나름의 답을 지어냅니다. (%s · 의심 %+d)" % [who, TALKS[id].todo, _sus(run, r.lie_miss_suspicion, "대답 안 함")])
-	f["lie:end:" + id.get_slice(":", 0)] = "none"
+	f[Flags.LIE + "end:" + id.get_slice(":", 0)] = "none"
 	return _note(run, "%s 어젯밤 이야기를 해 질 녘까지 퍼뜨렸습니다. (%s · 의심 %+d)" % [who, react_row(id).get("todo", ""), _sus(run, r.lie_miss_suspicion, "어젯밤 이야기")])
-
-
-# ── 밤: 나그네 (4일 밤 고정) ───────────────────────────
-
-## 이 밤 요나스가 앉아 있는 자리 ("" = 없음). 4일 밤 못 만나면 5 · 6일 밤에도 나가는 길목에
-static func jonas_site(flags: Dictionary, night_day: int, rules: FieldRules) -> String:
-	return "" if flags.has("jonas") else String(rules.jonas_sites.get(night_day, ""))
 
 
 # ── 7일 식탁 ──────────────────────────────────────────
@@ -465,11 +449,11 @@ static func table_question(run: RunState) -> String:
 
 ## 식탁에서 남작이 세어 온 목격자: [남작의 말, 돌아온 말] (놓친 적이 없으면 []). 낮에 어떻게 다뤘나에 따라 다름
 static func table_witness(run: RunState) -> Array[String]:
-	var seen: int = int(run.field_flags.get("lie:seen", 0))
+	var seen: int = int(run.field_flags.get(Flags.LIE + "seen", 0))
 	if seen <= 0:
 		return []
 	var out: Array[String] = ["숲길에서 「손」을 봤다는 사람이 벌써 %s이오. 서기관, 그것도 적으시오." % ["하나", "둘", "셋", "넷", "다섯", "여섯"][clampi(seen, 1, 6) - 1]]
-	match String(run.field_flags.get("lie:end:witness", "none")):
+	match String(run.field_flags.get(Flags.LIE + "end:witness", "none")):
 		"soft":
 			out.append("부엌에서 누가 킥킥 웃습니다. 「손만 있으면 설거지라도 시키지!」 오토의 펜이 멈춥니다. 웃긴 이야기는 장부에 칸이 없습니다.")
 		"hard":
@@ -483,7 +467,7 @@ static func table_witness(run: RunState) -> Array[String]:
 static func answer_table(run: RunState, pick: String) -> Dictionary:
 	var ok: bool = pick == (alibi(run) if ALIBI.has(alibi(run)) else "sick")
 	var vouch: bool = ok and slipped(run) == ""
-	run.field_flags["audit7:alibi"] = "vouched" if vouch else "kept" if ok else "broken"
+	run.field_flags[Flags.AUDIT7 + "alibi"] = "vouched" if vouch else "kept" if ok else "broken"
 	run.territory.audit.result["alibi"] = ok
 	run.territory.audit.rescore_dine()
 	var moved: int = 0

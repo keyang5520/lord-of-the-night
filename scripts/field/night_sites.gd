@@ -44,7 +44,7 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		options.append(_option("pass", "지나간다"))
 		return
 	var vid: String = night.village_id(night.site)
-	options.append(_option("enter_village", "마을로 들어간다" + (" (내 마을)" if night.flags.has("occupied:" + vid) else "")))
+	options.append(_option("enter_village", "마을로 들어간다" + (" (내 마을)" if night.flags.has(Flags.OCCUPIED + vid) else "")))
 	if night.pins_maker.side_miner_due():  # 광부의 지도 3단계 (C-141)
 		options.append(_option("miner_give", "✦ 광부의 몫을 동생에게 준다"))
 		options.append(_option("miner_keep", "✦ 몫을 다 가진다"))
@@ -52,7 +52,7 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		_base_open_options(options)
 	else:
 		options.append({"id": "base_info", "label": "포탈 닫힘 — 마을 안에서 선물이나 의뢰를 하%s면 열림" % ("거나 놀이에서 이기" if data != null and data.play != "" else ""), "enabled": false, "reason": "마을로 들어가서"})
-	if not night.flags.has("occupied:" + vid):
+	if not night.flags.has(Flags.OCCUPIED + vid):
 		if dwarf:
 			options.append(_option("charm", "매혹해 데려온다 (드워프 %d명 · 영주 HP %d%% · 적대가 됨)" % [night.rules.abduct_charm, night.rules.abduct_hp_pct]))
 			options.append(_option("force", "힘으로 끌고 온다 (전투 · %s · 적대가 됨)" % raid_gain))
@@ -126,14 +126,14 @@ func _pick_task(pin: Dictionary, id: String) -> String:
 ## result = 고른 것 (C-322, flags "vq:<마을>"): 호감은 그 값으로, 포탈은 호감과 상관없이 열림
 func village_quest_done(vid: String, result: String = "") -> void:
 	var night: NightMapLogic = _n()
-	night.flags["quest_done:" + vid] = true  # 마을마다 한 번 (C-141)
+	night.flags[Flags.QUEST_DONE + vid] = true  # 마을마다 한 번 (C-141)
 	if vid == "dwarf_village":
 		night.favor_quest_done = true
 	if night.village_data(vid).quest.has("dawn"):  # 다음 새벽 영지에서 고를 일 (C-322 반지)
-		night.flags["ring:pending"] = true
+		night.flags[Flags.RING + "pending"] = true
 	var c: Dictionary = night.village_data(vid).quest_choice(result)
 	if not c.is_empty():
-		night.flags["vq:" + vid] = result
+		night.flags[Flags.VQ + vid] = result
 	night.village_favor_add(vid, int(c.get("favor", night.rules.favor_quest)), "부탁" if not c.is_empty() else "의뢰", true)
 	if not night.village_hostile(vid):
 		night.open_base(night.village_site(vid))
@@ -149,7 +149,7 @@ func _breath_option() -> Dictionary:
 func take_tutorial_clue(pin: Dictionary) -> String:
 	var night: NightMapLogic = _n()
 	var i: int = clampi(int(pin.get("tclue", 1)), 1, NightMapLogic.TUTORIAL_CLUES.size())
-	night.flags["clue:west_tutorial:%d" % i] = true
+	night.flags[Flags.CLUE + "west_tutorial:%d" % i] = true
 	var n: int = night.tutorial_clue_count()
 	var text: String = "%s (흔적 %d/%d)" % [NightMapLogic.TUTORIAL_CLUES[i - 1] if not (i == 3) else NightMapLogic.OATH_CLUE, n, NightMapLogic.TUTORIAL_CLUES.size()]
 	if n >= NightMapLogic.TUTORIAL_CLUES.size() and night.fang_too_early():
@@ -166,7 +166,7 @@ func take_clue(pin: Dictionary) -> String:
 	var at: String = night.pin_site(pin)
 	var realm: String = night.site_realm(at)
 	var i: int = int(pin.get("clue", 1))
-	night.flags["clue:%s:%d" % [realm, i]] = true
+	night.flags[Flags.CLUE + "%s:%d" % [realm, i]] = true
 	var n: int = night.clue_count(realm)
 	var texts: Array = NightMapLogic.CLUE_TEXT.get(realm, [])
 	var text: String = "%s (흔적 %d/%d)" % [String(texts[i - 1]) if i - 1 < texts.size() else "흔적을 찾았다.", n, night.rules.clue_need]
@@ -184,17 +184,17 @@ func _side_choice(pin: Dictionary, value: String) -> String:
 	var what: String = value.get_slice(":", 1)
 	match what:
 		"start":
-			night.flags["side:%s:start" % id] = night.day
+			night.flags[Flags.SIDE + "%s:start" % id] = night.day
 			pin.side = id
 			pin.sstep = 0
 			if id == NightMapLogic.SIDE_WOLF:  # 덫을 풀어 줌 → 달의 문 단서 (C-176)
 				night.reveal_hidden("moon_gate", "늑대인간 사냥꾼이 이를 악문다. 「…달빛 빈터. 자정에 가 봐라.」")
 			return "✦ 새 이야기"
 		"pass":
-			night.flags["side:%s:pass" % id] = int(night.side_of(id).get("passes", 0)) + 1
-			return "✦ 다른 밤에 다시 만날지도 모른다" if int(night.flags["side:%s:pass" % id]) < 2 else "✦ 지나침"
+			night.flags[Flags.SIDE + "%s:pass" % id] = int(night.side_of(id).get("passes", 0)) + 1
+			return "✦ 다른 밤에 다시 만날지도 모른다" if int(night.flags[Flags.SIDE + "%s:pass" % id]) < 2 else "✦ 지나침"
 		"bad":
-			night.flags["side:%s:bad" % id] = night.day
+			night.flags[Flags.SIDE + "%s:bad" % id] = night.day
 			return "✦ 끝 (먹음)"
 	return ""
 
@@ -256,29 +256,42 @@ func pin_options() -> Array[Dictionary]:
 		options.append(_option("pass", "지나간다"))
 		return options
 	if night.is_battle_pin(pin):
-		var index: int = int(pin.index)
-		var left: int = (pin.battles as Array).size() - index
-		if index == 0:  # 도착하면 곧장 전투라 보통은 안 보임 (중단 저장에서 이어 왔을 때만)
-			options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind in ["ruin", "workshop", "siege"] else "")))
-			if night.can_instant(pin):  # 즉결 (C-163): 도착 → [싸운다] / [즉결]
-				if not pin.has("fight_label"):
-					options[-1].label = String(options[-1].label).replace("전투", "싸운다")
-				options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
-			return options
-		elif left > 0:
-			match String(pin.kind):
-				"bandit", "depot":
-					options.append(_option("fight", "더 털기 (%s)" % night.loot_more_note(pin)))
-				"siege":
-					options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, (pin.battles as Array).size()]))
-				_:
-					options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, (pin.battles as Array).size()]))
-			if night.can_instant(pin):  # 즉결 (C-163): 털기 정예 굴림은 누른 뒤
-				options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
-		if night.breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
-			options.append(_breath_option())
-		options.append(_option("leave", "떠나기"))
-		return options
+		_battle_options(pin, options)
+	else:
+		_quiet_options(pin, options)
+	return options
+
+
+## 전투 핀: 싸운다 · 더 털기 · 다음 웨이브 · 떠나기
+func _battle_options(pin: Dictionary, options: Array[Dictionary]) -> void:
+	var night: NightMapLogic = _n()
+	var index: int = int(pin.index)
+	var left: int = (pin.battles as Array).size() - index
+	if index == 0:  # 도착하면 곧장 전투라 보통은 안 보임 (중단 저장에서 이어 왔을 때만)
+		options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind in ["ruin", "workshop", "siege"] else "")))
+		if night.can_instant(pin):  # 즉결 (C-163): 도착 → [싸운다] / [즉결]
+			if not pin.has("fight_label"):
+				options[-1].label = String(options[-1].label).replace("전투", "싸운다")
+			options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
+		return
+	elif left > 0:
+		match String(pin.kind):
+			"bandit", "depot":
+				options.append(_option("fight", "더 털기 (%s)" % night.loot_more_note(pin)))
+			"siege":
+				options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, (pin.battles as Array).size()]))
+			_:
+				options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, (pin.battles as Array).size()]))
+		if night.can_instant(pin):  # 즉결 (C-163): 털기 정예 굴림은 누른 뒤
+			options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
+	if night.breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
+		options.append(_breath_option())
+	options.append(_option("leave", "떠나기"))
+
+
+## 싸우지 않는 핀: 종류별로 고를 것
+func _quiet_options(pin: Dictionary, options: Array[Dictionary]) -> void:
+	var night: NightMapLogic = _n()
 	match String(pin.kind):
 		"breath":  # 서장 숨 고르기 자리 (C-143, 구출 다음 밤부터)
 			if night.breath_ready():
@@ -294,7 +307,7 @@ func pin_options() -> Array[Dictionary]:
 			var ev: NightEventData = event(pin.event)
 			if ev == null:
 				options.append(_option("leave", "떠나기"))
-				return options
+				return
 			var longest: int = 0
 			for c: Dictionary in ev.choices:
 				longest = maxi(longest, int(c.minutes))
@@ -356,7 +369,6 @@ func pin_options() -> Array[Dictionary]:
 		"village_task":  # 마을의 부탁 (C-322)
 			_task_options(pin, options)
 			options.append(_option("pass", "지나간다"))
-	return options
 
 
 ## 포탈 거점 핀 (C-117): 닫힘 = 마을 일 하나 (자리의 task: 선물 · 의뢰 · 짧은 전투) / 열림 = 쉬기 · 회복약 · 밤 끝
@@ -451,7 +463,7 @@ func _perk_option(perk: Dictionary) -> Dictionary:
 			note = "가죽 %d → 안 보이는 자리 %d곳" % [night.rules.town_trap_hide, night.rules.scout_reveal]
 			if int(night.loot.get("hide", 0)) < night.rules.town_trap_hide:
 				why = "오늘 밤 모은 가죽 %d 필요 · 지금 %d" % [night.rules.town_trap_hide, int(night.loot.get("hide", 0))]
-	if night.flags.has("perk:%s:%d" % [night.site, night.day]):
+	if night.flags.has(Flags.PERK + "%s:%d" % [night.site, night.day]):
 		why = "오늘 밤엔 이미 했다"
 	var o: Dictionary = _option("perk", String(perk.label) + (" (%s)" % note if note != "" else ""))
 	o.enabled = why == ""
@@ -470,7 +482,7 @@ func _use_perk() -> String:
 	var perk: Dictionary = SmallVillageData.of(night.site).get("perk", {})
 	if perk.is_empty() or not night.base_open(night.site) or not _perk_option(perk).enabled:
 		return ""
-	night.flags["perk:%s:%d" % [night.site, night.day]] = true
+	night.flags[Flags.PERK + "%s:%d" % [night.site, night.day]] = true
 	var text: String = String(perk.said)
 	match String(perk.id):
 		"smoke":
@@ -631,7 +643,7 @@ func act(option: String) -> String:
 			pin.raged = true
 			night.loot_favor(pin)
 			if pin.kind in NightMapLogic.DWARF_KINDS:
-				night.flags["looted:" + night.site] = night.day
+				night.flags[Flags.LOOTED + night.site] = night.day
 		night.fight.request_pin_battle(pin, option == "instant")
 		return "전투!"
 	elif verb in ["free", "drink", "spring", "altar", "buy", "plan", "scout"]:
@@ -728,7 +740,7 @@ func _act_pin(option: String, pin: Dictionary) -> String:
 		finish_pin(pin)
 	elif option == "scout":
 		night.spend(night.rules.scout_minutes)
-		night.flags["looted:" + night.site] = night.day
+		night.flags[Flags.LOOTED + night.site] = night.day
 		if night.rng.randf() < night.rules.scout_caught:
 			night.add_favor(night.rules.favor_scout_caught, "정찰하다 들킴")
 			pin.battles = [String(night.map.zone(String(night.map.site(night.site).get("zone", ""))).get("encounters", "dwarf_shield|dwarf_gunner")).split(";", false)[0]]
@@ -749,8 +761,8 @@ func _act_village(option: String, pin: Dictionary) -> String:
 		night.lord_hp_cost_pct += night.rules.abduct_hp_pct
 		night.spend(night.rules.abduct_minutes)
 		night.add_favor(night.rules.favor_loot, "약탈 (마을 빼 오기)")
-		night.flags["looted:" + night.village_id(night.site)] = night.day
-		night.flags["hostile:" + night.village_id(night.site)] = true  # 적대 (C-112 ⑤)
+		night.flags[Flags.LOOTED + night.village_id(night.site)] = night.day
+		night.flags[Flags.HOSTILE + night.village_id(night.site)] = true  # 적대 (C-112 ⑤)
 		night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_charm})
 		night.pins_maker.maybe_artisan("forge_master", night.rules.artisan_chance_high)
 		text = "영주의 눈이 붉게 빛났다. 드워프 %d명이 짐을 싸서 따라온다. (영주 HP −%d%%)" % [night.rules.abduct_charm, night.rules.abduct_hp_pct]
@@ -760,8 +772,8 @@ func _act_village(option: String, pin: Dictionary) -> String:
 			night.add_favor(night.rules.favor_loot, "약탈 (마을 빼 오기)")
 		else:  # 다른 마을: 호감 0 (C-112 ⑥)
 			night.village_favor_add(night.site, -night.village_favor(night.site), "습격")
-		night.flags["looted:" + night.village_id(night.site)] = night.day
-		night.flags["hostile:" + night.village_id(night.site)] = true
+		night.flags[Flags.LOOTED + night.village_id(night.site)] = night.day
+		night.flags[Flags.HOSTILE + night.village_id(night.site)] = true
 		var vd: VillageData = night.village_data(night.site)
 		pin.battles = [vd.raid_battle if vd != null and vd.raid_battle != "" else "dwarf_shield|dwarf_gunner|dwarf_shield"]
 		pin.index = 0
@@ -784,7 +796,7 @@ func _act_village(option: String, pin: Dictionary) -> String:
 		if text == "" or text == "전투!":
 			return text
 	elif option == "enter_village":
-		night.flags["entered:" + night.village_id(night.site)] = true  # 🏘 마을 서브 (C-141)
+		night.flags[Flags.ENTERED + night.village_id(night.site)] = true  # 🏘 마을 서브 (C-141)
 		night.village_opened.emit(night.site)
 		text = "%s 들어갔다." % BattleTypes.josa(String(night.map.site(night.site).name), "으로", "로")
 	elif option == "cart":  # 어둠의 상인 (C-099): 처음 들를 때만 +30분, 화면이 상점을 엶
@@ -830,7 +842,7 @@ func _act_base(option: String, pin: Dictionary) -> String:
 		night.breath_used = true
 		night.party_floor_pct = maxi(night.party_floor_pct, NightMapLogic.BREATH_PCT)
 		night.spend(NightMapLogic.BREATH_MINUTES)
-		night.flags["opening:p_rest"] = true
+		night.flags[Flags.OPENING + "p_rest"] = true
 		text = "하겐: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 하겐 HP 가득)"
 		if String(pin.kind) == "breath":
 			finish_pin(pin)
@@ -863,7 +875,7 @@ func _act_clue(option: String, pin: Dictionary) -> String:
 		if not pin.has("side_clue"):
 			return ""
 		night.spend(night.rules.clue_search_minutes)
-		night.flags["side:%s:clue:%s" % [NightMapLogic.SIDE_OUTRIDER, String(pin.side_clue)]] = night.day
+		night.flags[Flags.SIDE + "%s:clue:%s" % [NightMapLogic.SIDE_OUTRIDER, String(pin.side_clue)]] = night.day
 		text = "✦ 말발굽 자국과 찢어진 장부 한 장. 「…연기 셋, 장부에 없음.」 척후가 여기도 들렀다."
 		finish_pin(pin)
 	elif option == "miner_give" or option == "miner_keep":  # 광부의 몫 (C-141)
@@ -875,7 +887,7 @@ func _act_clue(option: String, pin: Dictionary) -> String:
 			return ""
 		night.spend(night.rules.trap_box_minutes)
 		night.trap_cleared = true
-		night.flags["main:box"] = true  # 메인 퀘스트 「남작의 상자」 (C-321)
+		night.flags[Flags.MAIN + "box"] = true  # 메인 퀘스트 「남작의 상자」 (C-321)
 		text = "피 묻은 은잔과 붉은 달 문장이 든 상자. 누군가 감찰관 눈에 띄게 두려 했다. 숲 깊이 묻었다."
 		finish_pin(pin)
 	elif option == "search":  # 흔적을 살핌 (C-119)
@@ -886,7 +898,7 @@ func _act_clue(option: String, pin: Dictionary) -> String:
 		if not pin.has("tclue"):
 			night.use_up(night.site)
 		if pin.has("ostep"):  # 서장 단계 (C-139)
-			night.flags["opening:" + String(pin.ostep)] = true
+			night.flags[Flags.OPENING + String(pin.ostep)] = true
 		finish_pin(pin)
 	elif option in ["finale", "surrender"]:  # 핵심부 결전 (C-119): 준비 효과를 적용하고 연속 전투 3
 		if pin.kind != "core" or night.strong_lock_reason(night.site) != "" or bool(pin.get("finale_started", false)):
@@ -902,10 +914,10 @@ func _act_clue(option: String, pin: Dictionary) -> String:
 				wall.remove_at(wall.size() - 1)
 				pin.battles[0] = "|".join(wall)
 			night.message.emit("거점 마을 사람들이 성벽 문지기 하나를 빼돌렸다. (성벽 적 −1)")
-		if RulePath.FINALE.has(String(night.flags.get(RulePath.KEY, ""))):  # 자애 · 공포 (J-4): 따라나선 사람 / 먼저 달아난 적
-			night.message.emit(String(RulePath.FINALE[String(night.flags[RulePath.KEY])]))
-		if night.flags.has("prep10:wolf"):  # 서쪽 늑대와 거래함 (C-260): 마지막 판에
-			pin.wolf_ally = BaronPlan.rules().wolf_ally
+		if RulePath.FINALE.has(String(night.flags.get(Flags.RULE_PATH, ""))):  # 자애 · 공포 (J-4): 따라나선 사람 / 먼저 달아난 적
+			night.message.emit(String(RulePath.FINALE[String(night.flags[Flags.RULE_PATH])]))
+		if night.flags.has(Flags.PREP10 + "wolf"):  # 서쪽 늑대와 거래함 (C-260): 마지막 판에
+			pin.wolf_ally = BaronRules.kept().wolf_ally
 		if option == "surrender":
 			pin.index = 1
 			night.message.emit("항복 권고에 성벽 문이 열렸다. 안뜰부터 싸운다.")
@@ -971,8 +983,8 @@ func _choose(pin: Dictionary, i: int) -> String:
 			if not fx.has("lord_hp_pct") and not fx.has("jonas"):  # 다음 날 낮에 사람들이 말함 (LieThread)
 				NightMemo.add(night.flags, night.day, NightMemo.DRANK)
 	if fx.has("jonas"):
-		night.flags["jonas"] = String(fx.jonas)
-		night.flags["jonas_day"] = night.day
+		night.flags[Flags.JONAS] = String(fx.jonas)
+		night.flags[Flags.JONAS_DAY] = night.day
 	if pin.kind == "traveler" and night.site_realm(night.site) == "east" and night.site_kind(night.site) == "trunk":  # 동 큰길 나그네의 소문 (C-176)
 		night.reveal_hidden("goblin_den", "나그네가 중얼거린다. " + String(NightMapLogic.HIDDEN.goblin_den.rumor))
 	if fx.has("gold"):
@@ -1145,7 +1157,7 @@ func _small_trace() -> String:
 					continue
 				seen[other] = true
 				if not night.site_visible(other) and not night.pin_at(other).is_empty():
-					night.flags["shown:" + other] = true
+					night.flags[Flags.SHOWN + other] = true
 					var pin: Dictionary = night.pin_at(other)
 					return "흔적을 찾았다. %s 쪽에 %s %s 있다." % [String(night.map.site(other).name), NightMapLogic.GROUP_ICONS.get(NightMapLogic.PIN_GROUPS.get(pin.kind, "mystery"), "?"), BattleTypes.josa(String(NightMapLogic.KIND_NAMES.get(pin.kind, pin.kind)).trim_suffix(" ⚑"), "이", "가")]
 				next.append(other)
@@ -1201,7 +1213,7 @@ func twig_reward(pin: Dictionary) -> String:
 		"twig_good":
 			if bool(pin.get("good", false)):
 				parts.append(good_reward(at))
-				night.flags["twig_taken:" + at] = true
+				night.flags[Flags.TWIG_TAKEN + at] = true
 			else:
 				parts.append(_small_reward(at))
 				parts.append(_small_reward(at))
@@ -1209,7 +1221,7 @@ func twig_reward(pin: Dictionary) -> String:
 			parts.append(good_reward(at))
 			add_loot("gold", night.rules.twig_great_gold)
 			parts.append("금화 +%d" % night.rules.twig_great_gold)
-			night.flags["twig_taken:" + at] = true
+			night.flags[Flags.TWIG_TAKEN + at] = true
 			if bool(pin.get("rare", false)):
 				parts.append(_rare_reward(at))
 		_:
@@ -1273,7 +1285,7 @@ func _rare_reward(_at: String) -> String:
 func hidden_reward(id: String) -> void:
 	var night: NightMapLogic = _n()
 	var h: Dictionary = NightMapLogic.HIDDEN[id]
-	night.flags["cleared:" + id] = true
+	night.flags[Flags.CLEARED + id] = true
 	night.path_cache.clear()
 	for key: String in h.loot:
 		if key == "blood":

@@ -51,7 +51,7 @@ func _check(cond: bool, label: String) -> void:
 
 ## 계산하기 쉬운 규칙: 편차 · 치명타 없음, 적 HP 배율 1, 자리 흔들림 없음. 나머지는 data/battle/dark_rules.tres 그대로
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
@@ -417,7 +417,7 @@ func _test_skills() -> void:
 	a.hp = 100
 	b.hp = 70
 	logic.carried_blood = 3
-	_check(logic.use_skill(bless) and a.hp == 160 and b.hp == 100 and logic.carried_blood == 0, "피의 가호: 동료 전원 HP +60 (최대 HP까지) · 지닌 피 −3")
+	_check(logic.use_skill(bless) and a.hp == 145 and b.hp == 100 and logic.carried_blood == 0, "피의 가호: 동료 전원 HP +45 (최대 HP까지) · 지닌 피 −3")
 	_check(is_equal_approx(a.haste, 5.0) and is_equal_approx(b.haste, 5.0), "5초 동안 공격이 빨라짐")
 	a.attack_cd = 2.0
 	logic.run_for(1.4)
@@ -897,12 +897,12 @@ func _test_talents() -> void:
 	_foe(aid, 0).pos = FIRE
 	_foe(aid, 1).pos = FIRE + Vector2(30, 30)
 	aid.run_for(0.1)
-	_check(_ally(aid, 1).hp == 150 and is_equal_approx(_ally(aid, 0).talent_cd, 8.0), "응급 처치: HP가 가장 낮은 동료 +50 · 대기 8초")
+	_check(_ally(aid, 1).hp == 124 and is_equal_approx(_ally(aid, 0).talent_cd, 9.0), "응급 처치: HP가 가장 낮은 동료 +24 · 대기 9초")
 	_check(aid.dark_zones.size() == 1 and is_equal_approx((aid.dark_zones[0].pos as Vector2).distance_to(FIRE), 150.0) and (aid.dark_zones[0].pos as Vector2).x < FIRE.x and is_equal_approx(_ally(aid, 0).incense_cd, 18.0),
 			"향 피우기: 적이 가장 많은 빛의 (동료 쪽) 가장자리에 어둠 구역 · 대기 18초")
 	_check(not aid.is_lit(FIRE + Vector2(-120, 0)) and aid.is_lit(FIRE), "연기 안은 어둠, 불 한가운데는 그대로 불빛")
 	_check(aid.use_role(_ally(aid, 1)) == false and aid.use_role(_ally(aid, 0), true), "재주 없는 동료는 못 씀 · 밖에서 시키면 (forced) 대기와 상관없이 씀")
-	var roles: DarkRules = DarkBattleLogic.load_rules()
+	var roles: DarkRules = DarkRules.kept()
 	_check(String(roles.role_by_named.get("h_sera", "")) == "torch_shot" and String(roles.role_by_job.get("warrior", "")) == "pull" and not roles.role_by_job.has("buffer"), "재주 표: 이름 있는 동료 먼저 · 없으면 직업 (버퍼 · 수인은 재주 없음)")
 
 
@@ -1047,10 +1047,10 @@ func _test_starts_roles() -> void:
 	var d: DarkRules = _dark()
 	d.talent_start_ratio = 0.0
 	# 선제
-	var amb := _logic2([_dummy()], [_still("도적", 1000, {"speed": 80.0})], {"ambush": true, "edicts": {"shadow_back": 25.0}}, d)
+	var amb := _logic2([_dummy()], [_still("도적", 1000, {"speed": 80.0})], {"ambush": true, "edicts": {}}, d)
 	_foe(amb, 0).pos = DARK_SPOT
 	_check(is_equal_approx(amb.unnoticed_seconds(), 12.0), "선제: 12초 동안 못 알아챔")
-	_check(amb.snatch(_foe(amb, 0)) and _foe(amb, 0).hp == 1000 - 50, "칙령 「등 뒤의 그림자」: 선제 전투 낚아채기 피해 +25% (40 → 50)")
+	_check(amb.snatch(_foe(amb, 0)) and _foe(amb, 0).hp == 1000 - 40, "못 알아챈 적도 낚아챌 수 있음 (40)")
 	_check(is_equal_approx(amb.snatch_cd, 0.0) and amb.snatch(_foe(amb, 0)) and is_equal_approx(amb.snatch_cd, 1.5), "첫 낚아채기는 재사용 없음 · 둘째부터 1.5초")
 	var first := _logic2([_dummy()], [_still("도적")], {}, d)
 	_check(is_equal_approx(first.unnoticed_seconds(), 5.0), "먼저 공격: 5초")
@@ -1123,12 +1123,8 @@ func _test_starts_roles() -> void:
 	var slow_rules: DarkRules = _quiet()
 	slow_rules.skill_start_ratio = 0.5
 	var cold := _logic2([_dummy()], [_still("도적")], {"ambush": true}, slow_rules)
-	var march := _logic2([_dummy()], [_still("도적")], {"ambush": true, "edicts": {"night_march": 1.0}}, slow_rules)
-	var march_first := _logic2([_dummy()], [_still("도적")], {"edicts": {"night_march": 1.0}}, slow_rules)
-	_check(is_equal_approx(float(cold.skill_cd["dh_veil"]), 4.0) and is_equal_approx(float(march.skill_cd["dh_veil"]), 0.0) and is_equal_approx(float(march.skill_cd["dh_bless"]), 0.0),
-			"칙령 「밤의 행군」: 선제 전투에서 스킬 칸이 모두 찬 채 시작 (스킬이 덜 찬 채 시작하는 규칙 값일 때)")
-	_check(is_equal_approx(float(march_first.skill_cd["dh_veil"]), 4.0), "… 선제가 아니면 안 걸림")
-	_check(is_equal_approx(DarkBattleLogic.load_rules().skill_start_ratio, 0.0) and is_equal_approx(float(_logic2([_dummy()], [_still("도적")]).skill_cd["dh_veil"]), 0.0), "지금 규칙 값은 0: 스킬은 늘 찬 채 시작")
+	_check(is_equal_approx(float(cold.skill_cd["dh_veil"]), 4.0), "규칙 값이 0.5면 스킬이 반쯤 찬 채 시작")
+	_check(is_equal_approx(DarkRules.kept().skill_start_ratio, 0.0) and is_equal_approx(float(_logic2([_dummy()], [_still("도적")]).skill_cd["dh_veil"]), 0.0), "지금 규칙 값은 0: 스킬은 늘 찬 채 시작")
 	var dread := _logic2([_dummy()], [_still("도적 하나"), _still("도적 둘")], {"edicts": {"dread_aura": 3.0}}, _quiet())
 	_check(_foe(dread, 0).has_status(BattleTypes.Status.WEAKEN) and _foe(dread, 1).has_status(BattleTypes.Status.WEAKEN), "통치 저울 「공포의 기운」 (저울 −50↓ · 칙령): 시작 때 적 전원 약화")
 	dread.run_for(3.2)

@@ -19,9 +19,9 @@ effect_text = "고기 1 / 100분. 가죽 10% (C-024)"
 proto = true
 category = "food"
 slots_per_level = 1
-worker = "모험가"
-purpose = "모험가가 낮에 고기를 잡아 옴"
-tooltip = PackedStringArray("모험가만 일함 · 칸 1 / 2 / 2", ">동료 창 낮 일 「사냥막 일」", "고기 1 / 100분 · 가죽 10%", ">모험가는 ★ 속도 × 1.5", "고기는 1일이면 상함")
+worker = "동료"
+purpose = "동료가 낮에 고기를 잡아 옴"
+tooltip = PackedStringArray("동료만 일함 · 칸 1 / 2 / 2", ">동료 창 낮 일 「사냥막 일」", "고기 1 / 100분 · 가죽 10%", ">동료는 ★ 속도 × 1.5", "고기는 1일이면 상함")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 3
@@ -29,5 +29,5 @@ upgrade_items = Array[Dictionary]([{
 "ash_fur": 1,
 "hide": 5
 }])
-night_bonuses = PackedStringArray("sight_minus_10", "cards_ready")
+night_bonuses = PackedStringArray("companion_heal_5", "cards_ready")
 upgrade_reqs = PackedStringArray("level:hunters_guild:2", "level:hunters_guild:3")

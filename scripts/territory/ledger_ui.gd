@@ -375,23 +375,7 @@ func show_ledger(then: Callable) -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 5)
 	safe_panel.add_child(col)
-	_label(col, "금고", 17, CozyTheme.INK2)
-	var safe: Label = _label(col, "%d → %d" % [_t.gold, _t.gold - out] if not short else "%d · %d 모자람" % [_t.gold, out - _t.gold], 30, CozyTheme.ROSE if short else CozyTheme.INK)
-	safe.name = "LedgerSafe"
-	_row(col, "RowIncome", "어제 번 돈", income, [], true)
-	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), detail(y, "spent"), true)
-	_row(col, "RowOut", "오늘 살림", -out, [], true)
-	if not alerts.is_empty():
-		var more: Button = _button(col, "LedgerDetail", "◂ 챙길 일 보기" if details else "내역 펼치기", func() -> void:
-			_detail_open = not _detail_open
-			show_ledger(then))
-		more.size_flags_horizontal = Control.SIZE_SHRINK_END
-	col.add_child(HSeparator.new())
-	var sus: int = _change(_sus_line)
-	_state(col, "LedgerSuspicion", _t.secret.gauge_name(), str(_t.suspicion), _arrow(sus), CozyTheme.ROSE if sus > 0 else CozyTheme.LEAF, _sus_line if _sus_line != "" else _t.secret.stage_name())
-	_state(col, "LedgerScale", "통치 저울", "%+d" % _t.rule_scale, _arrow(_change(_scale_line)), CozyTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
-	var need: int = _t.food_need()
-	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, CozyTheme.ROSE if _t.food < need else CozyTheme.INK2, "오늘 먹을 양 약 %d" % need)
+	_safe_column(then, y, income, out, short, details, col)
 	var foot := VBoxContainer.new()
 	foot.add_theme_constant_override("separation", 8)
 	var under: MarginContainer = pad(foot, 20, 0)
@@ -432,6 +416,27 @@ func show_ledger(then: Callable) -> void:
 	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · 저울 %d · 품삯 받는 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [_t.rules.wage_squeeze_scale, _t.rules.wage_squeeze_mood]
 	for b: Button in [debt, squeeze]:
 		b.custom_minimum_size = Vector2(150, 42)
+
+
+## 오른쪽 「금고」 칸: 번 돈 · 쓴 돈 · 오늘 살림 · 의심 · 저울 · 식량
+func _safe_column(then: Callable, y: Dictionary, income: int, out: int, short: bool, details: bool, col: VBoxContainer) -> void:
+	_label(col, "금고", 17, CozyTheme.INK2)
+	var safe: Label = _label(col, "%d → %d" % [_t.gold, _t.gold - out] if not short else "%d · %d 모자람" % [_t.gold, out - _t.gold], 30, CozyTheme.ROSE if short else CozyTheme.INK)
+	safe.name = "LedgerSafe"
+	_row(col, "RowIncome", "어제 번 돈", income, [], true)
+	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), detail(y, "spent"), true)
+	_row(col, "RowOut", "오늘 살림", -out, [], true)
+	if not alerts.is_empty():
+		var more: Button = _button(col, "LedgerDetail", "◂ 챙길 일 보기" if details else "내역 펼치기", func() -> void:
+			_detail_open = not _detail_open
+			show_ledger(then))
+		more.size_flags_horizontal = Control.SIZE_SHRINK_END
+	col.add_child(HSeparator.new())
+	var sus: int = _change(_sus_line)
+	_state(col, "LedgerSuspicion", _t.secret.gauge_name(), str(_t.suspicion), _arrow(sus), CozyTheme.ROSE if sus > 0 else CozyTheme.LEAF, _sus_line if _sus_line != "" else _t.secret.stage_name())
+	_state(col, "LedgerScale", "통치 저울", "%+d" % _t.rule_scale, _arrow(_change(_scale_line)), CozyTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
+	var need: int = _t.food_need()
+	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, CozyTheme.ROSE if _t.food < need else CozyTheme.INK2, "오늘 먹을 양 약 %d" % need)
 
 
 ## 품삯 지침 칩의 툴팁 (결산 창 · 금고 창)

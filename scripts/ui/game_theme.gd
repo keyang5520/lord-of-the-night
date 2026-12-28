@@ -83,9 +83,7 @@ static func contrast() -> bool:
 
 
 static func _setting(key: String) -> bool:
-	var tree := Engine.get_main_loop() as SceneTree
-	var gs: GameStore = GameStore.now
-	return gs != null and bool(gs.get(key))
+	return bool(GameSettings.now.get(key))
 
 
 ## 장면의 「건너뛰기」 버튼: 어디서나 오른쪽 위 같은 자리 · 같은 모양

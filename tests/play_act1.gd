@@ -11,9 +11,11 @@ extends SceneTree
 ##   days=30    이 날을 넘기면 멈춤
 ## 날마다 새벽에 한 줄 (■): 의심 · 피 · 금화 · 인구 · 레벨 · 남작군 깃발. 저장은 테스트 폴더에. 5분쯤 걸림.
 
-const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8],
+const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8], ["fence", 1], ["torch_pillar", 1], ["shop", 1],
 	["sawmill", 1], ["tax_office", 1], ["quarry", 1], ["brick_kiln", 1], ["farm", 2], ["hovel", 12], ["hunting_lodge", 1], ["hovel", 16]]
 ## 앞에서부터 한 명씩 (벌목장만 둘). 뒤 칸 사람을 빼서라도 앞 칸을 채움
+## 먼저 시키는 연구 (나머지는 나무 순서)
+const STUDY_FIRST: Array[String] = ["farming", "woodwork", "home_expand_1", "kiln", "blood_jar", "blood_altar", "blood_altar_2", "care", "ledger", "healing_prayer"]
 const SEAT_ORDER: Array[String] = ["canteen", "farm", "lumber_yard", "herb_hut", "forager_hut", "smithy", "quarry", "tax_office", "sawmill", "brick_kiln"]
 ## 도울 때 7일부터 함께하는 동료
 const HELP_COMPANIONS: Array[String] = ["h_brann", "h_sera", "h_elin"]
@@ -263,10 +265,26 @@ func _dawn_line(t: TerritoryLogic) -> void:
 		t.secret.shut_count(), t.stage, _lord_level(), run.hunter_list.size(), run.opening.current(false).get("id", "끝"), BuildingLevels.stage_up_block_reason(t), LieThread.trust(run), t.audit.result.get("grade", "-"), run.baron_front.baron_text()])
 
 
+## 피와 금화를 씀: 할 수 있으면 각성 · 상점의 되풀이 상품 (피 → 깃발 → 용병). 결전 전날부터는 용병 먼저
+func _spend(run: RunState, t: TerritoryLogic) -> void:
+	if run.awaken_block_reason() == "" and run.awaken_cost() > 0 and t.blood - run.awaken_cost() >= t.lord_meal() + 2 + (0 if t.stage >= 2 else int(BuildingLevels.stage_up_cost(t).get("blood", 0))):
+		print("  ◆ %d일 %s" % [t.day, run.awaken()])
+	if t.shop.is_open():
+		for id: String in (["deal_hired", "deal_blood", "deal_flag"] if run.field_flags.has("gate:east") or t.day >= 11 else ["deal_blood", "deal_flag", "deal_hired"]):
+			for e: Dictionary in t.shop.buy_entries():
+				if String(e.id) == id and t.shop.buy_block(e) == "" and (t.day != 9 or t.gold - t.shop.price_of(e) >= 0):
+					print("  ◇ %d일 %s" % [t.day, t.shop.buy(e)])
+					break
+
+
 ## 안내를 따르는 사람처럼: 핑계 · 심부름 · 낮 사람 · 공부 · 면접 · 건설 · 자리 · 승급
 func _manage(t: TerritoryLogic) -> void:
 	var run: RunState = gs.run
 	_dawn_line(t)
+	if BuildingLevels.stage_up_block_reason(t) == "":
+		print("  ★ 승급 %d일 %02d시" % [t.day, 6 + t.minute / 60])
+		BuildingLevels.stage_up(t)
+	_spend(run, t)
 	if LieThread.alibi_due(run):
 		LieThread.pick_alibi(run, "sick")
 	if not SebasErrand.open_row(run).is_empty():
@@ -278,8 +296,9 @@ func _manage(t: TerritoryLogic) -> void:
 		for line: String in t.audit.take_refugees("away" if fear else "all"):
 			print("      " + line.left(90))
 	if t.audit.study_block(t.day) == "":
-		var page: String = t.audit.study_card()
-		t.audit.study(page, String(AuditLogic.STUDY[page].answer), t.day)
+		for page: String in AuditLogic.STUDY_ORDER:
+			t.audit.study(page, String(AuditLogic.STUDY[page].answer))
+		t.audit.finish_study(t.day)
 	for i in 12:
 		var list: Array = t.gate.open_today()
 		if list.is_empty() or t.gate.waiting() == 0:
@@ -295,7 +314,8 @@ func _manage(t: TerritoryLogic) -> void:
 	_gather(t, "stone", "R")
 	_gather(t, "wood", "F")
 	if t.research.current == "":
-		for id: String in ResearchLogic.order():
+		var rest: Array = ResearchLogic.order().filter(func(id: String) -> bool: return not STUDY_FIRST.has(id))
+		for id: String in STUDY_FIRST + rest:
 			if (id == "farming" or run.opening.is_done("p_farm")) and t.research.start(t, id):
 				break
 	if t.housing() < t.book.people.size() + 2 and t.housing() > 2:
@@ -332,10 +352,14 @@ func _meet(run: RunState, who: Dictionary) -> String:
 			return str(LieThread.answer_talk(run, who.id, LieThread.alibi(run)).get("line", ""))
 		"react":
 			return LieThread.answer_react(run, who.id, fear)
+	if String(who.id) == "march":
+		var said: Array[String] = run.territory.audit.take_refugees("away" if fear else "all")
+		LieThread.end_march(run)
+		return " ".join(said)
 	if String(who.id) == "jonas":
 		return LieThread.answer_visit(run, "truth" if String(run.field_flags.get("jonas", "")) == "drank" else "dream")
 	var late: String = String(who.id).trim_prefix("late:")
-	return LateDays.answer(run, late, String({"varg": "kept", "after": "drink", "door": "rest", "elin": "fine", "eyes": "scare", "mule": "quiet"}[late] if fear else {"varg": "back", "after": "stay", "door": "mine", "elin": "fine", "eyes": "cover", "mule": "quiet"}[late]))
+	return LateDays.answer(run, late, String({"varg": "kept", "after": "drink", "door": "rest", "elin": "fine", "eyes": "scare"}[late] if fear else {"varg": "back", "after": "stay", "door": "mine", "elin": "fine", "eyes": "cover"}[late]))
 
 
 ## 노는 사람이 없으면 덜 급한 칸에서 한 명을 옮겨 옴
@@ -423,7 +447,7 @@ func _ready_party(run: RunState) -> void:
 		if run.territory_day() >= 7:
 			for named: String in HELP_COMPANIONS:
 				if not run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named):
-					var data: Variant = RescueLog.rescue_data(named)
+					var data: Variant = RescueData.of(named)
 					run.add_hunter(2, data.job, data.display_name, named)
 			for b: Dictionary in run.territory.buildings:
 				if b.id == "hunters_guild":
@@ -460,6 +484,8 @@ func _night() -> void:
 			shop.get_parent().queue_free()
 			await _frames(3)
 			return
+	if _night_steps == 0:
+		print("      목표 %d일: %s → %s%s" % [night.day, run.quests.main_line(night.flags, true).left(40), scene.goal_site(), " (길목)" if scene.goal_far else ""])
 	_night_steps += 1
 	if _night_steps > 200:
 		_stop("밤이 안 끝남 (%d일, %s)" % [night.day, night.site])

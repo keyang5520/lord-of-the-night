@@ -133,7 +133,7 @@ func next_skill_pick() -> Dictionary:
 		skill_offer = boss_pick
 		return skill_offer
 	for lv in range(int(skill_done.get("lord", 1)) + 1, int(run.levels.get("lord", 1)) + 1):
-		if not DarkBattleLogic.load_rules().lord_pick_levels.has(lv):
+		if not DarkRules.kept().lord_pick_levels.has(lv):
 			skill_done["lord"] = lv
 			continue
 		skill_offer = {"unit_id": "lord", "level": lv, "ids": _refine_offer()}
@@ -154,7 +154,7 @@ func _refine_offer() -> Array[String]:
 		ups.append("refine_blood:" + SNATCH)
 	run.shuffle(ups)
 	for id: String in ups:
-		if ids.size() < DarkBattleLogic.load_rules().lord_offer_size:
+		if ids.size() < DarkRules.kept().lord_offer_size:
 			ids.append(id)
 	return ids
 
@@ -165,12 +165,12 @@ func _boss_skill_pick() -> Dictionary:
 	if run.territory == null or run.territory.strong_kills <= boss_skills:
 		return {}
 	var known: Array = lord_known().map(func(s: SkillData) -> String: return s.id)
-	var pool: Array = Array(DarkBattleLogic.load_rules().lord_skill_ids).filter(func(id: String) -> bool: return not known.has(id) and not RescueLog.oath_skill_ids().has(id) and not RunState.BOSS_SKILLS.values().has(id))  # 약속 · 정해진 강적의 피로 돌아오는 힘은 뺌 (J-5)
+	var pool: Array = Array(DarkRules.kept().lord_skill_ids).filter(func(id: String) -> bool: return not known.has(id) and not RescueLog.oath_skill_ids().has(id) and not BloodReturn.BOSS_SKILLS.values().has(id))  # 약속 · 정해진 강적의 피로 돌아오는 힘은 뺌 (J-5)
 	if pool.is_empty():
 		boss_skills = run.territory.strong_kills
 		return {}
 	run.shuffle(pool)
-	return {"unit_id": "lord", "level": int(skill_done.get("lord", 1)), "ids": pool.slice(0, DarkBattleLogic.load_rules().lord_offer_size), "boss": true}
+	return {"unit_id": "lord", "level": int(skill_done.get("lord", 1)), "ids": pool.slice(0, DarkRules.kept().lord_offer_size), "boss": true}
 
 
 ## 고르기에서 하나를 고름 (강적의 피 = 새 스킬, 레벨업 = 강화). 성공하면 true
@@ -197,7 +197,7 @@ func choose_skill(skill_id: String) -> bool:
 func pick_text(unit_id: String, id: String) -> Dictionary:
 	var run: RunState = _r()
 	if id.get_slice(":", 1) == SNATCH:  # 낚아채기 강화 (C-308)
-		var dark_rules: DarkRules = DarkBattleLogic.load_rules()
+		var dark_rules: DarkRules = DarkRules.kept()
 		match id.get_slice(":", 0):
 			"refine_cd":
 				return {"name": "빠른 손", "text": "낚아채기 재사용 −%d%%" % roundi((1.0 - dark_rules.snatch_up_cd) * 100.0), "path": "낚아채기 강화"}

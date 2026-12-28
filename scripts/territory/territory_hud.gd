@@ -142,6 +142,30 @@ func build_top(parent: Container) -> void:
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(row)
+	_build_people_panel(row)
+	_build_resource_bar(row)
+	_build_time_panel(row)
+	# ⑤
+	crest = Button.new()
+	crest.icon = icon("building-castle")
+	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 라이벌 · 카드 · 승급 의식 · 저장"
+	crest.custom_minimum_size = Vector2(44, 44)
+	crest.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	crest.focus_mode = Control.FOCUS_NONE
+	crest.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var crest_style := StyleBoxFlat.new()
+	crest_style.bg_color = MoonTheme.HEAD
+	crest_style.border_color = MoonTheme.SILVER
+	crest_style.set_border_width_all(2)
+	crest_style.set_corner_radius_all(0)
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		crest.add_theme_stylebox_override(state, crest_style)
+	crest.pressed.connect(func() -> void: toggle_popup("castle", crest, false, _castle_popup))
+	row.add_child(crest)
+
+
+## ① 왼쪽 위: 사람 · 경고 · 상태 줄
+func _build_people_panel(row: HBoxContainer) -> void:
 	# ①
 	var people := VBoxContainer.new()
 	people.add_theme_constant_override("separation", 0)
@@ -189,6 +213,10 @@ func build_top(parent: Container) -> void:
 	_status_box = VBoxContainer.new()
 	_status_box.add_theme_constant_override("separation", 0)
 	people.add_child(_status_box)
+
+
+## ② 가운데 위: 자원 묶음 칸 · 상태 칸 · 사람 칸
+func _build_resource_bar(row: HBoxContainer) -> void:
 	# ②
 	var balance := Control.new()  # 오른쪽 시계 + 문장만큼 왼쪽을 비워 자원 바가 화면 가운데에 오게 (C-180)
 	balance.name = "ResourceBarBalance"
@@ -253,6 +281,10 @@ func build_top(parent: Container) -> void:
 		if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			scene.open_view("" if scene.side_view == "residents" else "residents")
 			people_cell.accept_event())
+
+
+## ③ 오른쪽 위: 날 · 시계 · 출정 · 달력 · 지도
+func _build_time_panel(row: HBoxContainer) -> void:
 	# ③
 	var time := VBoxContainer.new()
 	time.add_theme_constant_override("separation", 2)
@@ -277,7 +309,7 @@ func build_top(parent: Container) -> void:
 	dawn_button = Button.new()
 	dawn_button.name = "DawnSkip"
 	dawn_button.text = "새벽까지 ▶▶"
-	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복, C-068)"
+	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복)"
 	dawn_button.focus_mode = Control.FOCUS_NONE
 	CozyTheme.style_button(dawn_button, CozyTheme.LILAC, 3.0)
 	dawn_button.add_theme_font_size_override("font_size", 13)
@@ -340,23 +372,6 @@ func build_top(parent: Container) -> void:
 	map_button.visible = false
 	map_button.pressed.connect(func() -> void: TownWindows.open_day_map(scene))
 	line3.add_child(map_button)
-	# ⑤
-	crest = Button.new()
-	crest.icon = icon("building-castle")
-	crest.tooltip_text = "영주 집 메뉴: 지하 감옥 · 라이벌 · 카드 · 승급 의식 · 저장"
-	crest.custom_minimum_size = Vector2(44, 44)
-	crest.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	crest.focus_mode = Control.FOCUS_NONE
-	crest.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var crest_style := StyleBoxFlat.new()
-	crest_style.bg_color = MoonTheme.HEAD
-	crest_style.border_color = MoonTheme.SILVER
-	crest_style.set_border_width_all(2)
-	crest_style.set_corner_radius_all(0)
-	for state: String in ["normal", "hover", "pressed", "focus"]:
-		crest.add_theme_stylebox_override(state, crest_style)
-	crest.pressed.connect(func() -> void: toggle_popup("castle", crest, false, _castle_popup))
-	row.add_child(crest)
 
 
 ## 아래 줄: ④ 사건 기록 | ⑥ 도구 바 (도구 · 건물 · 관리)
@@ -488,7 +503,7 @@ func _refresh_people() -> void:
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else ""]
-	people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +50↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 · 숲지기 칸, 반경 안에서 일함\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 반경에 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +30↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 칸\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = WorkReport.resident_warnings(_t)
 	var parts: PackedStringArray = []
@@ -547,7 +562,7 @@ func _refresh_resources() -> void:
 		cell.panel.modulate.a = 0.45 if lg.group_empty(group) else 1.0
 		var parts: PackedStringArray = []
 		for res: String in lg.group_rows(group):
-			parts.append("%s %d" % [TerritoryLogic.resource_name(res), lg.stock(res)])
+			parts.append("%s %d" % [Goods.title(res), lg.stock(res)])
 		cell.panel.tooltip_text = "%s %d%s — 누르면 펼침" % [Logistics.GROUP_NAMES[group], lg.group_total(group), " (%s)" % " · ".join(parts) if not parts.is_empty() else " (아직 없음)"]
 		var tied: int = 0
 		for res: String in lg.group_items(group):
@@ -661,7 +676,7 @@ func show_gains(list: Array[Dictionary]) -> void:
 		if row != null:  # 펼쳐 있으면 그 줄 옆 (C-079)
 			panel = row
 		var label := Label.new()
-		label.text = "+%d %s" % [sums[res], TerritoryLogic.resource_name(res)]
+		label.text = "+%d %s" % [sums[res], Goods.title(res)]
 		label.add_theme_color_override("font_color", UP_COLOR)
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 4)
@@ -1054,7 +1069,7 @@ func _drop_specs(group: String) -> Array[Dictionary]:
 
 func _stock_spec(res: String, color: Color) -> Dictionary:
 	var lg: Logistics = _t.logistics
-	return {"name": "Row_" + res, "res": res, "icon": res, "text": "%s %d" % [TerritoryLogic.resource_name(res), lg.stock(res)],
+	return {"name": "Row_" + res, "res": res, "icon": res, "text": "%s %d" % [Goods.title(res), lg.stock(res)],
 		"now": lg.stock(res), "cap": lg.capacity(res), "tip": lg.row_tip(res), "color": color}
 
 
@@ -1299,7 +1314,6 @@ func _calendar_popup(box: VBoxContainer) -> void:
 	popup_title(box, "달력 (%d일)" % _t.day)
 	for e in WorkReport.upcoming_events(_t):
 		popup_line(box, "%s: %s" % [e.text, "오늘" if e.days == 0 else "%d일 (%d일 뒤)" % [_t.day + e.days, e.days]])
-	popup_line(box, "보복 공격 예고 · 의뢰 기한은 아직 없음 (라이벌·의뢰 구현 때)", DIM)
 
 
 # ── 일자리 목록 (① 3줄째 펼침, C-006 3장) ────────────

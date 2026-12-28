@@ -13,7 +13,7 @@ var _slots: Array[Dictionary] = []
 var _skill: String = ""
 
 
-## at = 강적의 자리, skill_id = 지금 돌아온 힘 ("" = 북쪽 골렘처럼 없음), slots = BloodReturn.lost
+## at = 강적의 자리, skill_id = 지금 돌아온 힘 ("" = 북쪽 골렘처럼 없음), slots = LostPowers.lost
 static func of(at: String, skill_id: String, slots: Array[Dictionary]) -> BloodScene:
 	var scene := BloodScene.new()
 	scene.name = "BloodScene"

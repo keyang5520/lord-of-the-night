@@ -566,7 +566,7 @@ func _test_research_loot() -> void:
 		for k in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
 			after += int(night.loot.get(k, 0))
 		_check(after == total, "교차 마을 · 영지 사이 길은 연구 재료 없음")
-	_check(before > 0 and TerritoryLogic.resource_name("beast_sinew") == "짐승 힘줄" and Logistics.STORED.has("ore_husk"), "이름 · 상한 있는 재고 자원")
+	_check(before > 0 and Goods.title("beast_sinew") == "짐승 힘줄" and Logistics.STORED.has("ore_husk"), "이름 · 상한 있는 재고 자원")
 
 
 ## C-318: 재료 12가지의 얻는 칸 — 안개 · 끝난 칸은 없고, 영지가 맞고, 이긴 사냥터는 없고, 강한 몹은 「잘 나오는 칸」, 주사위 · 핀은 그대로
@@ -619,9 +619,9 @@ func _test_material_sites() -> void:
 		early.flags["seen:w_t%d" % i] = true
 	early.pins_maker.place_known_pins()
 	for mat: String in ["moon_fang", "mana_ore"]:  # 영혼 재 · 룬 돌은 이제 남 · 북 첫 칸 채집에서도 (C-320)
-		_check(early.material_sites(mat).is_empty(), "서 5칸까지: %s는 보이는 칸에 없음 %s" % [TerritoryLogic.resource_name(mat), early.material_sites(mat)])
+		_check(early.material_sites(mat).is_empty(), "서 5칸까지: %s는 보이는 칸에 없음 %s" % [Goods.title(mat), early.material_sites(mat)])
 	for mat: String in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
-		_check(not early.material_sites(mat).is_empty(), "서 5칸까지: %s %d칸" % [TerritoryLogic.resource_name(mat), early.material_sites(mat).size()])
+		_check(not early.material_sites(mat).is_empty(), "서 5칸까지: %s %d칸" % [Goods.title(mat), early.material_sites(mat).size()])
 	_check(early.farthest_trunk("west") == "w_t6", "가장 멀리 밝힌 서쪽 줄기 칸 (%s)" % early.farthest_trunk("west"))
 	# 다 밝히면 재료마다 하나는 있고, 정해진 적이 있는 강한 몹은 그 수만큼
 	var all: NightMapLogic = _night(20)
@@ -632,7 +632,7 @@ func _test_material_sites() -> void:
 	all.pins_maker.place_known_pins()
 	for mat: String in dirs:
 		var found: Dictionary = all.material_sites(mat)
-		_check(not found.is_empty(), "다 밝힌 지도: %s — 잘 %d · 나올 수 %d" % [TerritoryLogic.resource_name(mat), found.values().count("sure"), found.values().count("maybe")])
+		_check(not found.is_empty(), "다 밝힌 지도: %s — 잘 %d · 나올 수 %d" % [Goods.title(mat), found.values().count("sure"), found.values().count("maybe")])
 	_check(all.material_sites("moon_fang").get("w_t17", "") == "sure" and all.material_amount("votive_wax", "s_t5") == 2, "달의 늑대 곁 정찰병 = 달의 송곳니 · 은도끼 수도사 둘 = 봉헌 촛농 2")
 	# 마우스 상자 숫자 = 실제로 이겼을 때 얻는 수
 	var won: NightMapLogic = _night(6)
@@ -687,7 +687,7 @@ func _test_material_hints() -> void:
 	_check(night.pin_magic(swarm).has("alch_oil"), "상단 행렬: 연금 기름")
 	for id: String in [crypt, ore, dwarf, early, swarm]:
 		for mat: String in ["beast_sinew", "ledger_scrap", "faded_scripture", "ore_husk"]:
-			_check(not night.pin_magic(id).has(mat) and not night.pin_tooltip(id).contains(TerritoryLogic.resource_name(mat)), "핀 창에 연구 재료 %s 없음 (%s)" % [mat, id])
+			_check(not night.pin_magic(id).has(mat) and not night.pin_tooltip(id).contains(Goods.title(mat)), "핀 창에 연구 재료 %s 없음 (%s)" % [mat, id])
 	var t := TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres"))
 	_check(t.material_label("faded_scripture") == "빛바랜 경전 (남)" and t.material_label("rune_stone") == "룬 돌 (북)" and t.material_label("mana_stone") == "마석" and t.material_label("wood") == "나무", "방향 글자: 연구 · 마법 재료만, 가공품은 없음")
 
@@ -859,7 +859,7 @@ func _test_event_data() -> void:
 
 func _test_night_blood_third() -> void:
 	NightMapLogic.blood_override = null
-	_check(is_equal_approx(NightMapLogic.blood_share(), 1.0 / 3.0), "기본값: 1/3")
+	_check(is_equal_approx(NightMapLogic.blood_share(), night_blood_default()), "기본값은 규칙 값")
 	var event_pin := func(kind: String, event: String) -> Dictionary:
 		return {"w_t1": {"kind": kind, "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": event, "done": false}}
 	# 반올림은 밤 전체로: 늑대의 피 1도 세 번이면 1
@@ -880,7 +880,7 @@ func _test_night_blood_third() -> void:
 	fight.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	_check(fight.pin_tooltip("w_t1").contains("보상: 피 조금 · 고기"), "핀 미리보기에 피가 다시 보임")
 	_enter(fight, "w_t1")
-	_check(asks.size() == 1 and is_equal_approx(float(asks[0].blood_share), 1.0 / 3.0) and is_equal_approx(float(asks[0].blood_base), 2.0) and is_equal_approx(float(asks[0].blood_mult), 1.0), "전투 요청에 비율 · 모은 피")
+	_check(asks.size() == 1 and is_equal_approx(float(asks[0].blood_share), night_blood_default()) and is_equal_approx(float(asks[0].blood_base), 2.0) and is_equal_approx(float(asks[0].blood_mult), 1.0), "전투 요청에 비율 · 모은 피")
 	# 나그네
 	var night: NightMapLogic = _night(6)
 	night.pins = event_pin.call("traveler", "traveler")
@@ -915,3 +915,7 @@ func _test_night_blood_third() -> void:
 		other.site_work.act("choice:0")
 		_check(int(other.loot.get("blood", 0)) == want[1], "비율 %s: 나그네 피 %d" % want)
 	NightMapLogic.blood_override = 1.0
+
+
+func night_blood_default() -> float:
+	return (load("res://data/field/rules.tres") as FieldRules).night_blood_mult

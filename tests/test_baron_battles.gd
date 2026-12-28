@@ -35,7 +35,7 @@ func _battle(foes: String, on: bool = true, mates: String = "h_bram|h_brann|h_ka
 	var enc := EncounterData.new()
 	var party: Array[UnitData] = [_unit("영주", 9000, 30, true)]
 	for id in mates.split("|", false):
-		var mate: UnitData = _unit(String(GimmickLamp.NAMES[id]), 9000, 1)
+		var mate: UnitData = _unit(String(Vows.NAMES[id]), 9000, 1)
 		mate.id = id
 		mate.talent = {"h_bram": "trap", "h_brann": "pull", "h_kas": "grab", "h_sera": "torch_shot"}.get(id, "aid")
 		party.append(mate)
@@ -51,7 +51,7 @@ func _battle(foes: String, on: bool = true, mates: String = "h_bram|h_brann|h_ka
 	enc.gimmicks = on
 	for key: String in props:
 		enc.set(key, props[key])
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.unnoticed_seconds = 0.0
@@ -148,7 +148,9 @@ func _test_lamp() -> void:
 	var veil: SkillData = logic.lord_skills.filter(func(s: SkillData) -> bool: return s.id == "dh_veil")[0]
 	_check(logic.skill_block_reason(veil).contains("삼켜지지"), "장막으로 안 꺼짐: %s" % logic.skill_block_reason(veil))
 	_check(logic.call_ally(mate.call("h_bram")) == "" and g.steps == 4, "이름을 부르면 한 칸 줄어듦")
-	_check(logic.call_block_reason(mate.call("h_bram")) != "" and logic.call_block_reason(mate.call("h_brann")) == "", "동료마다 한 번씩")
+	_check(logic.call_block_reason(mate.call("h_bram")) != "" and logic.call_block_reason(mate.call("h_brann")) != "", "동료마다 한 번씩 · 약속과 약속 사이는 잠깐 쉼")
+	g._gap = 0.0
+	_check(logic.call_block_reason(mate.call("h_brann")) == "", "틈이 지나면 다음 이름")
 	_grab(logic, baron)
 	_check(not g.taken, "흔들리기 전에는 낚아채도 등을 못 빼앗음")
 	_check(logic.call_ally(mate.call("h_kas")) == "" and g.steps == 2 and g.shaking, "사연을 들어 준 동료는 두 칸 · 두 칸 남으면 흔들림")

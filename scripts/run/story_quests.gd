@@ -69,7 +69,7 @@ func status(id: String) -> String:
 
 ## 열리는 데 필요한 함께 이긴 전투 수 (★3 사연: ★2로 합류한 동료는 적게)
 func need_wins(story: StoryData) -> int:
-	var data: RescueData = RescueLog.rescue_data(story.hunter)
+	var data: RescueData = RescueData.of(story.hunter)
 	return story.wins_star2 if data != null and data.join_star >= 2 else story.wins
 
 
@@ -159,7 +159,7 @@ func _option_block(story: StoryData, option: String) -> String:
 		"pay", "show":
 			var cost: Dictionary = _cost(option)
 			if t == null or not t.can_pay(cost):
-				return "모자라요: " + ", ".join(PackedStringArray(cost.keys().map(func(k: String) -> String: return "%s %d" % [TerritoryLogic.resource_name(k), int(cost[k])])))
+				return "모자라요: " + ", ".join(PackedStringArray(cost.keys().map(func(k: String) -> String: return "%s %d" % [Goods.title(k), int(cost[k])])))
 		"level":
 			var level: int = 0
 			if t != null:

@@ -35,7 +35,7 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0

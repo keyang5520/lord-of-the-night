@@ -60,7 +60,7 @@ func locked_slots() -> Array[String]:
 		out.append(SLOT_FROM[0] % run.plan.edict_slot_day)
 	if run.territory == null or run.territory.stage < 2:
 		out.append(SLOT_FROM[1])
-	if not run.field_flags.keys().any(func(k: String) -> bool: return k.begins_with("gate:")):
+	if not run.field_flags.keys().any(func(k: String) -> bool: return k.begins_with(Flags.GATE)):
 		out.append(SLOT_FROM[2])
 	return out
 
@@ -177,16 +177,16 @@ func spoils_night_marks(night: NightMapLogic) -> void:
 	for key: String in night.flags:
 		if run.field_flags.has(key):
 			continue
-		if key.begins_with("slain:"):  # 강한 몹 (경계 강적 · 문지기)
+		if key.begins_with(Flags.SLAIN):  # 강한 몹 (경계 강적 · 문지기)
 			spoils_gold_night = true
 			var at: String = key.get_slice(":", 1)
 			if String(night.map.site(at).get("role", "")) == "gate":
 				gatekeeper_tonight = String(((night.map.strong as Dictionary).get(at, {}) as Dictionary).get("name", "문지기"))
-		elif key.begins_with("base_open:"):  # 영지 가장 깊은 거점 (20칸)을 처음 엶 (교차 마을 · 다른 거점은 아님)
+		elif key.begins_with(Flags.BASE_OPEN):  # 영지 가장 깊은 거점 (20칸)을 처음 엶 (교차 마을 · 다른 거점은 아님)
 			var s: Dictionary = night.map.site(key.get_slice(":", 1))
 			if String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == 20:
 				spoils_gold_night = true
-		elif key.begins_with("wanted:"):  # 현상수배 처치
+		elif key.begins_with(Flags.WANTED):  # 현상수배 처치
 			bounty_tonight = true
 	if night.baron_pushed:  # 남작군 ⚑ 밀어내기 (C-134): 전리품 금색 보장
 		spoils_gold_night = true

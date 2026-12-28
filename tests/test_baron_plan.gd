@@ -161,17 +161,17 @@ func _test_prep() -> void:
 		BaronPlan.pick_prep(run, id)
 		_check(not BaronPlan.prep_due(run), "한 번만 고름 (%s)" % id)
 		var night: NightMapLogic = run.make_night_map()
-		_check(BaronPlan.prep_pins(night.flags)[0].site == "n_t4" and BaronPlan.prep_pins(night.flags).size() == (3 if id.begins_with("bond") else 2), "북쪽 화약이 늘 맨 앞, 옆길은 늑대%s" % (" · 부탁" if id.begins_with("bond") else ""))
-		var info: Dictionary = BaronPlan.prep_pin(night.flags, id.get_slice(":", 0))
+		_check(FinalePlan.prep_pins(night.flags)[0].site == "n_t4" and FinalePlan.prep_pins(night.flags).size() == (3 if id.begins_with("bond") else 2), "북쪽 화약이 늘 맨 앞, 옆길은 늑대%s" % (" · 부탁" if id.begins_with("bond") else ""))
+		var info: Dictionary = FinalePlan.prep_pin(night.flags, id.get_slice(":", 0))
 		var pin: Dictionary = night.pin_at(String(info.site))
 		_check(String(pin.get("prep", "")) == id.get_slice(":", 0) and night.is_battle_pin(pin) and pin.level > 0, "%s → %s에 「%s」" % [id, info.site, pin.get("title", "")])
 		night.site = String(info.site)
 		night.fight.request_pin_battle(pin)
 		_check(night.fight.battle.size() > 0 and (night.fight.battle.dark_mult as Array).size() == 2, "전투가 열림")
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-		_check(night.flags.has("prep10:" + id.get_slice(":", 0)) and BaronPlan.prep_pin(night.flags, id.get_slice(":", 0)).is_empty(), "이기면 준비가 끝남")
+		_check(night.flags.has("prep10:" + id.get_slice(":", 0)) and FinalePlan.prep_pin(night.flags, id.get_slice(":", 0)).is_empty(), "이기면 준비가 끝남")
 	BaronPlan.pick_prep(run, "none")
-	_check(BaronPlan.prep_pin(run.field_flags).is_empty(), "안 골라도 됨")
+	_check(FinalePlan.prep_pin(run.field_flags).is_empty(), "안 골라도 됨")
 
 
 func _test_varg() -> void:
@@ -185,7 +185,7 @@ func _test_varg() -> void:
 	var night: NightMapLogic = run.make_night_map()
 	_check(night.strong_lock_reason("e_t17") == "" and night.home_targets().has("e_t14"), "흔적 없이도 바르그에게 · 14칸에서 출발")
 	var pin: Dictionary = night.pin_at("e_t17")
-	_check(int(pin.level) == BaronPlan.rules().varg_level, "바르그 레벨 %d" % int(pin.get("level", 0)))
+	_check(int(pin.level) == BaronRules.kept().varg_level, "바르그 레벨 %d" % int(pin.get("level", 0)))
 	_check(night.strong_lock_reason("n_t17") != "", "다른 문지기는 그대로 잠김")
 
 
@@ -224,12 +224,12 @@ func _test_finale() -> void:
 	_check(enc.gimmicks and enc.bond == "h_kas", "장치 켜짐 · 부탁을 들어 준 동료 = 카스")
 	logic = run.dark_battle(enc, 3)
 	logic.start()
-	_check(logic.gimmick is GimmickLamp and logic.stage_units.any(func(u: DarkUnit) -> bool: return u.is_ally() and u.data.id == RunState.RESERVE_GUEST_ID), "원군이 실제로 우리 편에 섬")
+	_check(logic.gimmick is GimmickLamp and logic.stage_units.any(func(u: DarkUnit) -> bool: return u.is_ally() and u.data.id == GuestIds.RESERVE), "원군이 실제로 우리 편에 섬")
 	var here: int = enc.party.filter(func(u: UnitData) -> bool: return run.named_of(u.id) != "").size()
 	_check(here + enc.absent.size() == 3, "나온 동료 %d + 못 온 동료 %d = 셋" % [here, enc.absent.size()])
 	for u: DarkUnit in logic.stage_units:
-		if u.is_ally() and u.data.id != RunState.RESERVE_GUEST_ID:
-			_check(GimmickLamp.VOWS.has(run.named_of(u.data.id)) and GimmickLamp.named(u) == run.named_of(u.data.id), "%s: 제 약속" % u.get_display_name())
+		if u.is_ally() and u.data.id != GuestIds.RESERVE:
+			_check(Vows.VOWS.has(run.named_of(u.data.id)) and GimmickLamp.named(u) == run.named_of(u.data.id), "%s: 제 약속" % u.get_display_name())
 
 
 func _test_dawn() -> void:

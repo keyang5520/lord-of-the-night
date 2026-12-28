@@ -81,10 +81,10 @@ func _test_request() -> void:
 	_check(asks.size() == 1 and String(asks[0].get("dark_kind", "")) == "night", "밤 지도 보통 전투 → 새 전투 (dark_kind night)")
 	if asks.is_empty():
 		return
-	_check(int(asks[0].initiative) == EncounterData.Initiative.AMBUSH, "그림자 걸음 = 선제")
+	_check(int(asks[0].initiative) == EncounterData.Initiative.PLAYER_FIRST, "걸어가 싸우면 먼저 공격")
 	var enc: EncounterData = run.night_encounter(asks[0])
 	var stage: DarkStageData = DarkStageData.find(enc.stage)
-	_check(enc.dark_kind == "night" and stage != null and stage.region == "west" and stage.moon and enc.ambush, "서쪽 자리 → 달빛 무대 (%s) · 선제" % enc.stage)
+	_check(enc.dark_kind == "night" and stage != null and stage.region == "west" and stage.moon and not enc.ambush, "서쪽 자리 → 달빛 무대 (%s)" % enc.stage)
 	_check(enc.stage == run.night_encounter(asks[0]).stage, "같은 자리 = 같은 무대")
 	_check(enc.night_hour >= 18.0 and is_equal_approx(enc.night_hour, night.night_hour()), "밤 시계를 전투에 넘김 (%.1f시)" % enc.night_hour)
 	_check(is_equal_approx(enc.left_dark, 0.0), "불 꺼진 땅 옆이 아니면 왼쪽 어둠 없음")
@@ -97,7 +97,7 @@ func _test_request() -> void:
 		night.site_work.act("fight")
 	var near: EncounterData = run.night_encounter(asks[-1])
 	_check(night.next_to_held("w_t3") and is_equal_approx(near.left_dark, 150.0), "불 꺼진 땅과 이웃한 자리: 무대 왼쪽 150이 못 밝히는 어둠")
-	var logic := DarkBattleLogic.from_encounter(near, run)
+	var logic := run.battle_of(near)
 	logic.rng.seed = 1
 	logic.start()
 	_check(is_equal_approx(logic.left_dark, 150.0) and not logic.is_lit(Vector2(100, 250)), "… 전투에 들어감")
@@ -200,17 +200,17 @@ func _test_instant() -> void:
 	var dark_logic: DarkBattleLogic = a as DarkBattleLogic
 	var allies: Array = dark_logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
 	_check(allies.size() >= 2 and dark_logic.get_lord() != null and not allies.any(func(u: DarkUnit) -> bool: return u.data.is_lord), "파티의 동료가 무대에 · 영주는 무대 밖 (HP는 있음)")
-	_check(dark_logic.lord_skills.size() == 3 and dark_logic.lord_skills[1].id == "dh_whisper", "서장을 끝낸 (건너뛴) 영주: 박쥐 장막 · 속삭임 · 피의 가호")
+	_check(dark_logic.lord_skills.size() == run.training.lord_equipped().size() and dark_logic.lord_skills.size() >= 2, "영주는 장착한 스킬을 들고 나감")
 	# 공격력 계열 칙령 (8-3 「그대로」): 영주 공격력에 걸려 낚아채기 피해가 됨 · 동료 공격력
-	var plain_atk: int = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run).get_lord().data.attack
+	var plain_atk: int = run.battle_of(_join(run.night_encounter(asks[0]), run, [bram])).get_lord().data.attack
 	var plain_ally: int = 0
-	for u in DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run).stage_units:
+	for u in run.battle_of(_join(run.night_encounter(asks[0]), run, [bram])).stage_units:
 		if u.data.id == bram:
 			plain_ally = u.data.attack
 	run.spoils.edict_set.wear(["golden_ledger", "blood_oath"])
 	run.territory.gold = 500
 	run.battles_tonight = 0
-	var buffed: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram]), run)
+	var buffed: DarkBattleLogic = run.battle_of(_join(run.night_encounter(asks[0]), run, [bram]))
 	var buffed_ally: int = 0
 	for u in buffed.stage_units:
 		if u.data.id == bram:
@@ -223,7 +223,7 @@ func _test_instant() -> void:
 	run.spoils.edict_set.wear([])
 	# 영주 HP가 밤 내내 이어짐
 	run.hp["lord"] = 77
-	var carried: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[0]), run, [bram, brann]), run)
+	var carried: DarkBattleLogic = run.battle_of(_join(run.night_encounter(asks[0]), run, [bram, brann]))
 	_check(carried.get_lord().hp == 77, "영주 HP를 런에서 받음 (77)")
 	carried.get_lord().hp = 60
 	carried.rng.seed = 2
@@ -250,9 +250,10 @@ func _test_rout_retreat() -> void:
 		night.site_work.act("fight")
 	var enc: EncounterData = _join(run.night_encounter(asks[0]), run, [bram])
 	# 빛에 밀려남
-	var slow: DarkBattleLogic = DarkBattleLogic.from_encounter(enc, run)
+	var slow: DarkBattleLogic = run.battle_of(enc)
 	slow.rng.seed = 1
 	slow.start()
+	slow.menace = null  # 멀리서도 하는 「노림」은 빼고
 	for u in slow.stage_units:
 		u.speed = 0.001
 		u.data = u.data.duplicate()
@@ -267,11 +268,11 @@ func _test_rout_retreat() -> void:
 	run.battle_done_lines(slow, enc)
 	RunState.settle_night_battle(slow, night)
 	_check(night.minutes == minutes + night.rules.minutes_battle + 60 and not night.returned and not night.routed, "밤 시간 = 전투 30분 + 철수 60분 · 밤은 계속")
-	_check(run.battles_tonight == 1 and int(run.fatigue.get(bram, 0)) > 0 and not run.injured.has(bram) and night.wins == 0, "빛에 밀려남도 정산됨: 전투 수 · 동료 피로 (부상 · 승리 수는 아님)")
+	_check(run.battles_tonight == 1 and int(run.fatigue.get(bram, 0)) == run.territory_rules().fatigue_battle and not run.injured.has(bram) and night.wins == 0, "빛에 밀려남도 정산됨: 전투 수 · 동료 피로 (부상 · 승리 수는 아님)")
 	_check(not night.pin_at("w_t2").is_empty() and int(night.pins["w_t2"].index) == 0 and not night.flags.has("held:w_t2") and not night.is_waiting_battle(), "자리는 못 얻음 (핀 그대로 — 다시 올 수 있음)")
 	# 쫓겨 돌아옴: 동료가 다 쓰러진 뒤 영주 HP 0
 	night.site_work.act("fight")
-	var lost: DarkBattleLogic = DarkBattleLogic.from_encounter(_join(run.night_encounter(asks[-1]), run, [bram]), run)
+	var lost: DarkBattleLogic = run.battle_of(_join(run.night_encounter(asks[-1]), run, [bram]))
 	lost.rng.seed = 1
 	lost.start()
 	for u in lost.stage_units:
@@ -305,7 +306,7 @@ func _test_rout_retreat() -> void:
 	if asks2.is_empty():
 		night2.site_work.act("fight")
 	var enc2: EncounterData = run2.night_encounter(asks2[0])
-	var down: DarkBattleLogic = DarkBattleLogic.from_encounter(enc2, run2)
+	var down: DarkBattleLogic = run2.battle_of(enc2)
 	down.rng.seed = 1
 	down.start()
 	down.get_lord().hp = 1
@@ -335,11 +336,11 @@ func _test_card_lines() -> void:
 	run.stories.wins["h_bram"] = 1
 	var rules: TerritoryRules = load("res://data/territory/rules.tres")
 	var effect: Array = CompanionCards.info_hunter(run, rules, bram).effect
-	_check(effect.has("함께 이긴 전투 1") and effect.any(func(l: String) -> bool: return l.begins_with("재주: ") and not l.contains("함께")) and not effect.any(func(l: String) -> bool: return l.begins_with("갈래: ")),
-		"하겐: 「재주: …」 · 「함께 이긴 전투 1」이 따로 한 줄 · 갈래가 없으면 그 줄 없음 (%s)" % [effect])
+	_check(not effect.has("함께 이긴 전투 1") and effect.any(func(l: String) -> bool: return l.begins_with("재주: ") and not l.contains("함께")) and not effect.any(func(l: String) -> bool: return l.begins_with("갈래: ")),
+		"하겐: 「재주: …」 · 들을 사연이 남지 않은 막에는 「함께 이긴 전투」 없음 · 갈래가 없으면 그 줄 없음 (%s)" % [effect])
 	run.hunter(bram).branch = "a"
 	effect = CompanionCards.info_hunter(run, rules, bram).effect
-	_check(effect.has("갈래: 길들인 이빨") and effect.has("함께 이긴 전투 1"), "갈래를 고르면 「갈래: 길들인 이빨」 한 줄 (%s)" % [effect])
+	_check(effect.has("갈래: 길들인 이빨"), "갈래를 고르면 「갈래: 길들인 이빨」 한 줄 (%s)" % [effect])
 	var nameless: String = run.add_hunter(1, "warrior")
 	_check(not CompanionCards.info_hunter(run, rules, nameless).effect.any(func(l: String) -> bool: return l.begins_with("함께 이긴 전투")), "이름 없는 동료는 「함께 이긴 전투」 없음")
 	var font: Font = ThemeDB.fallback_font

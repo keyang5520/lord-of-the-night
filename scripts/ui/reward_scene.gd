@@ -19,7 +19,7 @@ const GRADE_COLORS: Dictionary = {
 	BattleTypes.Grade.UNIQUE: Color(1.0, 0.5, 0.25),
 }
 ## 카드가 저절로 뒤집히는 시간: 처음 기다림 · 장마다 · 접히고 펴지는 시간 (C-267, 모두 뒤집기 버튼은 없앰)
-const FLIP_WAIT: float = 0.3
+const FLIP_WAIT: float = 0.12
 const FLIP_GAP: float = 0.16
 const FLIP_SECONDS: float = 0.14
 
@@ -37,6 +37,8 @@ var _party_box: HBoxContainer
 var _loot_band: Control
 var _party_band: Control
 var _picking: bool = false
+## 카드 뒤의 돌 제단 (칙령 제단과 같은 그림 조각)
+var _altar: AltarBack
 var _prompt: Label
 var _choices: VBoxContainer
 ## 카드 아래 버튼 줄 (다시 뽑기 · 건너뛰기)
@@ -605,6 +607,10 @@ func _build_ui() -> void:
 	background.color = MoonTheme.PARCH2.darkened(0.35)
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
+	_altar = AltarBack.new()
+	_altar.scene = self
+	_altar.picking = func() -> bool: return _picking
+	add_child(_altar)
 
 	var root := VBoxContainer.new()  # 위: 날짜 · 창고 / 얻은 것 / 가운데: 지금 할 일 하나 / 아래: 파티 · 칙령 (C-267)
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -640,6 +646,7 @@ func _build_ui() -> void:
 	center.add_theme_constant_override("separation", 14)
 	scroll.add_child(center)
 	_head = Label.new()
+	_altar.head_label = _head
 	_head.name = "RewardHead"
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameTheme.title(_head, 26)
@@ -654,6 +661,7 @@ func _build_ui() -> void:
 	_prompt.add_theme_color_override("font_color", MoonTheme.INK2)
 	center.add_child(_prompt)
 	_choices = VBoxContainer.new()
+	_altar.choices = _choices
 	_choices.add_theme_constant_override("separation", 6)
 	center.add_child(_choices)
 	_actions = HBoxContainer.new()
@@ -709,8 +717,82 @@ func _show_recruit_pick(note: String) -> void:
 func _boss_line() -> String:
 	var line: String = ""
 	for at: String in BloodReturn.TEXT:
-		if GameStore.now.run.field_flags.has("slain:" + at) and BloodReturn.text(at, "dawn") != "" and not GameStore.now.run.field_flags.has("blood_told:" + at):
+		if GameStore.now.run.field_flags.has(Flags.SLAIN + at) and BloodReturn.text(at, "dawn") != "" and not GameStore.now.run.field_flags.has(Flags.BLOOD_TOLD + at):
 			line = BloodReturn.text(at, "dawn")
-			GameStore.now.run.field_flags["blood_told:" + at] = true
+			GameStore.now.run.field_flags[Flags.BLOOD_TOLD + at] = true
 			break
 	return line if line != "" else "강적의 피에서 덤으로 새 힘 하나를 얻습니다. 하나를 고르세요"
+
+
+## 카드 줄을 둘러싼 제단: 머리글이 상인방 판에, 카드가 두 기둥 사이에 놓임. 칙령 제단 그림 (EdictPanel.pixel)을 조각내 폭에 맞춤. 고르는 동안만 보임
+class AltarBack extends Control:
+	const DOT: float = 3.0
+	const PILLAR: float = 39.0
+	var scene: Control
+	## 머리글 (문패 너비를 맞춤)
+	var head_label: Label
+	var choices: VBoxContainer
+	## 지금 고르는 중인가
+	var picking: Callable
+	var _beat: int = -1
+
+	func _init() -> void:
+		name = "AltarBack"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	func _process(_delta: float) -> void:
+		queue_redraw()
+
+	## 그림 조각 (도트 칸) → 화면 네모. flip = 좌우로 뒤집음
+	func _piece(src: Rect2, to: Rect2, flip: bool = false) -> void:
+		var r: Rect2 = to
+		if flip:
+			draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+		draw_texture_rect_region(EdictPanel.pixel("background"), r, Rect2(src.position * DOT, src.size * DOT))
+		if flip:
+			draw_set_transform(Vector2.ZERO)
+
+	func _draw() -> void:
+		var row: Control = choices.get_node_or_null("SpoilCards")
+		if not bool(picking.call()) or row == null or row.get_child_count() == 0:
+			return
+		var first: Rect2 = (row.get_child(0) as Control).get_global_rect()
+		var last: Rect2 = (row.get_child(row.get_child_count() - 1) as Control).get_global_rect()
+		var head: Rect2 = head_label.get_global_rect()
+		if head.size.y <= 0.0 or first.position.y < head.end.y:  # 아직 자리가 안 잡힌 첫 순간
+			return
+		var inner := Rect2(first.position.x - 24.0, roundf(head.get_center().y), last.end.x - first.position.x + 48.0, 0.0)
+		inner.size.y = first.end.y + 14.0 - inner.position.y
+		var beam: float = inner.position.y - 18.0  # 상인방 맨 위
+		_piece(Rect2(20, 27, 128, 90), inner)
+		var left := Rect2(inner.position.x - PILLAR, beam + 36.0, PILLAR, inner.end.y - beam - 36.0)
+		var right := Rect2(inner.end.x, left.position.y, PILLAR, left.size.y)
+		for side: Array in [[left, false], [right, true]]:
+			var p: Rect2 = side[0]
+			_piece(Rect2(6, 27, 13, 14), Rect2(p.position, Vector2(PILLAR, 42)), side[1])
+			_piece(Rect2(6, 44, 13, 50), Rect2(p.position + Vector2(0, 42), Vector2(PILLAR, p.size.y - 42.0 - 42.0)), side[1])
+			_piece(Rect2(6, 104, 13, 14), Rect2(p.position.x, p.end.y - 42.0, PILLAR, 42.0), side[1])
+			_piece(Rect2(7, 0, 11, 15), Rect2(p.position.x + 3.0, beam - 42.0, 33, 45), side[1])
+		var from: float = left.position.x - 9.0
+		var wide: float = right.end.x + 9.0 - from
+		var plate: float = minf(head_label.get_theme_font("font").get_string_size(head_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, head_label.get_theme_font_size("font_size")).x + 72.0, wide - 100.0)
+		var mid: float = inner.get_center().x
+		_piece(Rect2(12, 14, 6, 13), Rect2(from, beam, wide, 39))
+		var runes: float = (wide - plate) / 2.0
+		if runes > 100.0:
+			_piece(Rect2(22, 14, 28, 13), Rect2(mid - plate / 2.0 - 84.0, beam, 84, 39))
+			_piece(Rect2(119, 14, 28, 13), Rect2(mid + plate / 2.0, beam, 84, 39))
+		_piece(Rect2(50, 13, 8, 13), Rect2(mid - plate / 2.0, beam - 3.0, 24, 39))
+		_piece(Rect2(60, 13, 40, 13), Rect2(mid - plate / 2.0 + 24.0, beam - 3.0, plate - 48.0, 39))
+		_piece(Rect2(111, 13, 8, 13), Rect2(mid + plate / 2.0 - 24.0, beam - 3.0, 24, 39))
+		_piece(Rect2(28, 0, 112, 13), Rect2(mid - 168.0, beam - 42.0, 336, 39))
+		_piece(Rect2(1, 119, 24, 10), Rect2(from - 6.0, inner.end.y, wide + 12.0, 24))
+		var beat: int = int(Time.get_ticks_msec() / 200.0)
+		for x: float in [from - 24.0, right.end.x + 21.0]:  # 기둥 밖 촛불
+			for ring: Array in [[30.0, 0.10], [18.0, 0.16]]:
+				draw_circle(Vector2(x + 4.5, inner.end.y - 66.0), ring[0], Color(1.0, 0.7, 0.3, ring[1]))
+			draw_rect(Rect2(x, inner.end.y - 51.0, 9, 51), Color("f2e2c0"))
+			draw_rect(Rect2(x + 6.0, inner.end.y - 51.0, 3, 51), Color("c9a878"))
+			draw_texture(EdictPanel.pixel("flame_%d" % (beat % 2)), Vector2(x, inner.end.y - 69.0))

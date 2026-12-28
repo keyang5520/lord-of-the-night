@@ -122,11 +122,8 @@ func _test_open() -> void:
 func _test_days() -> void:
 	var run: RunState = _story(3)
 	var audit: AuditLogic = run.territory.audit
-	_check(_star(run) == "c1s" and String(run.quests.main_now().tonight.id) == "c1b", "3일 낮: 공부 · 오늘 밤 카스")
-	_check(run.quests.sub_label(run.quests.main_now().tonight) == "카스 구하기" and run.quests.sub_side(run.quests.main_now().tonight) == "동쪽", "「카스 구하기 · 동쪽」")
-	audit.studied.append(AuditLogic.STUDY_ORDER[0])
-	audit.study_day = 3
-	_check(_star(run) == "c1b" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "오늘 공부했으면 밤 단계 (해 질 녘부터)")
+	_check(run.quests.sub_label(run.quests.main_now().row) == "카스 구하기" and run.quests.sub_side(run.quests.main_now().row) == "동쪽", "「카스 구하기 · 동쪽」")
+	_check(_star(run) == "c1b" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "3일 낮: 밤 단계 (해 질 녘부터)")
 	_check(run.quests.take_say() == "", "구출은 세바스 줄이 없음")
 	_night(run, 3)
 	_check(_star(run, true) == "c1b", "3일 밤 카스")
@@ -136,10 +133,10 @@ func _test_days() -> void:
 	run.night_done = true
 	_check(_count(_update(run), "완료: 새벽의 밧줄") == 1 and run.territory.gold == gold + 15, "새벽: 금화 15")
 	_at(run, 4)
-	_check(_star(run) == "c1s", "4일 낮 공부")
 	_check(run.quests.take_say() != "" and run.quests.take_say() == "" and _reload(run).quests.take_say() == "", "세바스 한 줄은 한 번")
 	audit.studied.assign(AuditLogic.STUDY_ORDER)
-	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "다 외우면 감찰 준비 · 오늘 밤 세라")
+	audit.study_day = 6
+	_check(_star(run) == "c1l" and String(run.quests.main_now().tonight.id) == "c1c", "4일 낮: 감찰 준비 · 오늘 밤 세라")
 	for row: Array in [[4, "c1c", "h_sera"], [5, "c1g", ""], [6, "c1d", ""]]:  # 5일 밤은 검문소 대장 (C-325)
 		_night(run, int(row[0]))
 		_check(_star(run, true) == String(row[1]), "%d일 밤 %s" % [row[0], row[1]])
@@ -200,7 +197,7 @@ func _test_leftover() -> void:
 	_night(run, 3)
 	_check(_star(run, true) == "c1b" and _left(run, true).is_empty(), "3일 밤: ★ 카스")
 	run.baron_front.baron_flag = {"k": 4, "base": 8, "day": 8}
-	if run.rescue_log.rescue_blocked(RescueLog.rescue_data("h_kas")):
+	if run.rescue_log.rescue_blocked(RescueData.of("h_kas")):
 		_check(String(run.quests.main_now({}, true).goal).begins_with("검문소 앞"), "깃발이 막으면 글이 바뀜")
 	else:
 		_check(false, "깃발이 검문소 자리에 있어야 함")

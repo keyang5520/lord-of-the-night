@@ -120,6 +120,7 @@ var _setup: DarkTestSetup = null
 
 func _ready() -> void:
 	var run: RunState = GameStore.now.run
+	GameStore.now.music.follow(self, func() -> Dictionary: return BattleMusic.mix(battle, over) if battle != null else GameStore.now.music.mix)
 	if GameStore.now.selected_encounter != null:
 		encounter = GameStore.now.selected_encounter
 	elif run != null and GameStore.now.field_encounter != null:
@@ -132,7 +133,7 @@ func _ready() -> void:
 			GameStore.now.run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)  # 웨이브를 넘길 때마다 저장 (중단하면 그 웨이브 처음부터)
 			GameStore.now.save_run())
 	else:
-		battle = run.dark_battle(encounter) if run != null and encounter == GameStore.now.field_encounter else DarkBattleLogic.from_encounter(encounter, run if encounter.dark_kind != "opening" else null)
+		battle = run.dark_battle(encounter) if run != null and encounter == GameStore.now.field_encounter else run.battle_of(encounter) if run != null and encounter.dark_kind != "opening" else DarkBattleLogic.from_encounter(encounter)
 	if GameStore.now.dungeon != null:
 		GameStore.now.dungeon.carry_in(battle)  # 던전 시험판 (C-324): HP가 전투 사이에 이어짐
 	battle.rng.randomize()
@@ -716,7 +717,10 @@ func _connect_fx() -> void:
 	battle.snatched.connect(func(target: DarkUnit, lit: bool, killed: bool) -> void:
 		stage_view.on_snatch(target, lit, killed)
 		if lit:  # 얻은 것이 먼저, 치를 값은 조금 뒤
-			show_float(stage_view.seat(target) + Vector2(0, -90), "빛 속 한 방 ×%s%s" % [String.num(battle.dark.lit_snatch_power, 1), " · 피 +%d" % battle.dark.lit_kill_blood if killed and battle.has_blood(target) else ""], GOLD, 1.1, "m")
+			var talking: bool = skill_fx.any(func(f: Dictionary) -> bool: return String(f.kind) == "line")  # 말풍선이 떠 있으면 발밑에
+			if gimmick_view != null:
+				gimmick_view.hold(1.1)
+			show_float(stage_view.seat(target) + Vector2(0, 30 if talking else -90), "빛 속 한 방 ×%s%s" % [String.num(battle.dark.lit_snatch_power, 1), " · 피 +%d" % battle.dark.lit_kill_blood if killed and battle.has_blood(target) else ""], GOLD, 1.1, "m")
 			_later(PENALTY_AFTER, func() -> void: show_float(stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m")))
 	battle.skill_felt.connect(func(unit: DarkUnit, kind: String, text: String) -> void:  # 스킬이 만든 한 가지
 		if kind == "parry":
@@ -751,7 +755,9 @@ func _connect_fx() -> void:
 	battle.ally_called.connect(func(unit: DarkUnit) -> void:
 		_called[unit] = CALL_LIFT_SECONDS
 		var line: String = String(battle.dark.call_lines.get(ally_named(unit), ""))
-		if line != "":
+		if line != "" and gimmick_view != null:  # 결전 · 강한 몹: 약속 · 남작의 말과 한 줄로
+			gimmick_view.answer(unit, line)
+		elif line != "":
 			skill_fx.append({"kind": "line", "unit": unit, "pos": unit.pos, "text": line, "life": 1.8, "total": 1.8}))
 	battle.skill_used.connect(func(id: String) -> void:
 		if id == "dh_bless":
@@ -800,13 +806,16 @@ var _traps_sprung: int = 0
 func _show_talent(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 	if opening != null:
 		return
+	skill_fx.assign(skill_fx.filter(func(f: Dictionary) -> bool: return not f.has("talent")))  # 재주 글은 한 번에 하나만
 	if kind == "snap":
 		var caught: DarkUnit = info.target
 		_traps_sprung += 1
 		show_float(stage_view.seat(caught) + Vector2(0, -50), "덫에 걸렸다! %s초 묶임" % BattleOutcome.sec(caught.rooted), GOLD, 1.6, "m")
+		skill_fx[-1]["talent"] = true
 	elif unit != null and unit.is_ally() and unit.talent != "":
 		_talent_uses[unit] = int(_talent_uses.get(unit, 0)) + 1
 		show_float(stage_view.seat(unit) + Vector2(0, -52), DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent) + "!", Color("8fd0ff"), 1.3)
+		skill_fx[-1]["talent"] = true
 
 
 ## 결과 창의 한 줄: 동료마다 재주를 몇 번 썼나
@@ -1344,7 +1353,7 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 	RunState.settle_night_battle(logic, night)
 	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.dark_kind == "strong":  # 강적의 피 (J-5): 쓰러뜨린 자리에서 바로 배움
 		run.blood_from = night.site
-		run.blood_skill = BloodReturn.grant(run, night.site)
+		run.blood_skill = LostPowers.grant(run, night.site)
 		if run.blood_skill != "":
 			lines.append("「%s」 — 강적의 피로 돌아왔습니다" % RunState.load_card(run.blood_skill).display_name)
 	for id: String in run.rescue_log.rescued_tonight.slice(before):  # 구한 사람은 이 밤부터 함께 (C-269)
@@ -1767,7 +1776,7 @@ func _show_result() -> void:
 func _join_card(box: VBoxContainer, id: String) -> void:
 	var h: Dictionary = GameStore.now.run.hunter(id)
 	var named: String = String(h.get("named", ""))
-	var data: RescueData = RescueLog.rescue_data(named) if named != "" else null
+	var data: RescueData = RescueData.of(named) if named != "" else null
 	var job: String = String(GameStore.now.run.territory.rules.hunter_job_names.get(String(h.get("job", "")), "")) if GameStore.now.run.territory != null else ""
 	var unit: UnitData = GameStore.now.run.unit_view(id)
 	var line: String = "%s오늘 밤부터 함께 싸웁니다 · HP %d/%d" % [job + " · " if job != "" else "", GameStore.now.run.carried_hp(unit), unit.max_hp]
@@ -1786,7 +1795,7 @@ func _play_blood() -> void:
 	run.blood_skill = ""
 	if at == "" or GameStore.now.test_auto or (gift == "" and BloodReturn.skill_of(at) != ""):
 		return
-	var shown: BloodScene = BloodScene.of(at, gift, BloodReturn.lost(run))
+	var shown: BloodScene = BloodScene.of(at, gift, LostPowers.lost(run))
 	if shown.pages.is_empty():
 		shown.free()
 		return

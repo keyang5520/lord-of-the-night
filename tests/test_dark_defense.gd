@@ -34,7 +34,7 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
@@ -138,7 +138,7 @@ func _test_door() -> void:
 			u.pos = Vector2(450, 470)
 	var hits: Array = []
 	open.door_reached.connect(func(u: DarkUnit) -> void: hits.append(u))
-	open.run_for(12.0)
+	open.run_for(12.0 + open.dark.door_seconds)
 	_check(open.door_hits >= 3 and hits.size() >= 3 and open.door_broken and open.get_result() == BattleOutcome.Result.DEFEAT and open.result_title() == "문이 부서졌다", "막는 동료가 멀리 있으면 적이 문으로 감 → 셋이 닿으면 못 막음 (%s)" % open.time_text())
 	_check(open.get_lord().hp > 0 and not open.lord_down, "영주 HP가 남아 있어도 문이 부서지면 패배")
 	var block := _defense([_data("전사", 5000, 60, {"speed": 0.001})], [_man("하나", 100), _man("둘", 100)])
@@ -148,10 +148,12 @@ func _test_door() -> void:
 	block.run_to_end(120.0)
 	_check(block.get_result() == BattleOutcome.Result.VICTORY and block.door_hits == 0, "길목의 동료가 가까우면 (170 안) 문 대신 그 동료와 싸움 → 막음")
 	var solo := _defense([], [_man("하나", 5000, {"speed": 200.0}), _man("둘", 5000, {"speed": 200.0}), _man("셋", 5000, {"speed": 200.0})])
-	solo.run_for(8.0)
+	solo.run_for(8.0 + solo.dark.door_seconds)
 	_check(solo.is_over() and solo.get_result() == BattleOutcome.Result.DEFEAT and solo.door_broken, "동료가 없으면 적은 영주가 아니라 문으로 감 → 셋이 닿아 패배 (%s)" % solo.result_title())
 	var slip := _defense([], [_man("하나", 5000, {"speed": 200.0})])
 	slip.run_for(8.0)
+	_check(slip.door_hits == 0 and slip.stage_units.any(func(u: DarkUnit) -> bool: return u.door_left > 0.0), "문을 두드리는 동안은 막을 틈이 있음")
+	slip.run_for(slip.dark.door_seconds)
 	_check(slip.door_hits == 1 and slip.get_result() == BattleOutcome.Result.VICTORY, "문에 닿은 적은 사라짐: 셋이 안 되면 그 웨이브는 막은 것 (1명 닿음)")
 	var down := _defense([_data("전사", 5000, 0, {"speed": 0.001})], [_man("하나", 5000, {"speed": 0.001})])
 	down.get_lord().hp = 1
@@ -246,7 +248,7 @@ func _test_run_crusade() -> void:
 	run.defense.start_hunters({})
 	_check(bool(run.defense.hunters.get("active", false)) and run.carried_blood == 4 and run.carried_tonight, "교단의 진격 시작: 출발 준비에서 고른 지닌 피 4를 챙김")
 	var enc: EncounterData = run.defense.hunters_encounter()
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	_check(enc.dark_kind == "crusade" and enc.stage == "crusade_yard" and enc.no_enrage and is_equal_approx(enc.enemy_hp_mult, rules.crusade_hp_mult) and enc.carried_blood == 4, "웨이브 전투 데이터: 새 전투 · 앞마당 무대 · 방어전 배율")
 	var logic: DarkBattleLogic = run.defense.dark_defense(enc, 5)
 	_check(logic.defense_mode and logic.waves_total() == 3 and logic.later_waves.size() == 2 and logic.kind == "crusade", "새 전투 3웨이브 (남은 2웨이브 대기)")

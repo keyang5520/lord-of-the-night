@@ -253,8 +253,7 @@ func _process(delta: float) -> void:
 
 ## 지금 흔들림 세기 (1배에서 픽셀). 「화면 흔들림」이 꺼져 있으면 늘 0 (C-308)
 func shake_level() -> float:
-	var gs: GameStore = GameStore.now
-	if _done or (gs != null and not bool(gs.get("fx_shake"))):
+	if _done or not GameSettings.now.fx_shake:
 		return 0.0
 	if not _rumble.is_empty():
 		return lerpf(float(_rumble.from), float(_rumble.to), clampf(_rumble.t / maxf(_rumble.sec, 0.01), 0.0, 1.0))
@@ -354,6 +353,16 @@ func _next() -> void:
 			_mark = {"at": _cell(s.at as Vector2), "text": String(s.text), "color": s.color} if s.has("at") else {}
 		"call":
 			_insert((s.on as Callable).call())
+		_:
+			_play_step(s)
+	if _view == "cellar":
+		cellar.tone = _tone
+
+
+## 이야기 단계: 고르기 · 걷기 · 말 · 화면 바꾸기 · 땅 연출 · 기다림
+func _play_step(s: Dictionary) -> void:
+	var cellar: CellarView = scene.cellar
+	match String(s.do):
 		"choice":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
 			if int(s.get("ask", 0)) > _asked:
@@ -407,8 +416,6 @@ func _next() -> void:
 		"wait":
 			_wait_left = float(s.sec)
 			_busy = true
-	if _view == "cellar":
-		cellar.tone = _tone
 
 
 ## 식탁: 말하는 사람을 제 자리에 앉힘 (미라벨은 늘 오른쪽, 나머지는 왼쪽에 바꿔 앉음)

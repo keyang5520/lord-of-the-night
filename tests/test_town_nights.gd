@@ -90,7 +90,7 @@ func _test_night_bonuses() -> void:
 	_check(list.size() == 12, "1단계 건물 6개 × 3레벨 = 밤 보너스 12개 (%d)" % list.size())
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
-	var logic := DarkBattleLogic.from_encounter(encounter, run)
+	var logic := run.battle_of(encounter)
 	var lord: BattleUnit = logic.get_lord()
 	_check(lord.data.attack == lord_base.attack + 1 and lord.data.max_hp == roundi(lord_base.max_hp * 1.1), "대장간 공격력 +1, 식당 최대 HP +10%")
 	logic.start()
@@ -117,7 +117,7 @@ func _test_meal_and_capture() -> void:
 	_check(t.blood == 2 and run.lord_hp_penalty == 15 and lord.max_hp == roundi(base.max_hp * 0.85), "피가 모자라면 영주 굶주림: 이 밤 최대 HP −15%")
 	# 포로 잡기: 제압한 도적 → 귀환하면 감옥
 	var battle_encounter: EncounterData = run.make_field_encounter(["bandit", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
-	var battle := DarkBattleLogic.from_encounter(battle_encounter, run)
+	var battle := run.battle_of(battle_encounter)
 	for u in battle.units:
 		if u.team == BattleUnit.Team.ENEMY:
 			if u.data.id == "bandit":
@@ -196,7 +196,7 @@ func _test_c050() -> void:
 	run.territory.research.done["blood_altar_3"] = true
 	run.awaken()
 	_check(run.awakening == 3 and run.territory.blood == 0 and run.training.lord_equip_slots() == slots + 1 and is_equal_approx(run.awakening_thirst_ease(), 0.1), "각성 2 · 3: 피 100 · 150, 스킬 칸 +1, 갈증 게이지 −10%")
-	var logic := DarkBattleLogic.from_encounter(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST), run)
+	var logic := run.battle_of(run.make_field_encounter(["wolf"], 1, EncounterData.Initiative.PLAYER_FIRST))
 	_check(logic.blood_stage == 1 and is_equal_approx(logic.thirst_max(), logic.dark.thirst_full * 0.9), "전투: 피 단계 · 본모습 게이지 −10%% 가 넘어감")
 	_check(lord != null and run.awaken_cost() == 0, "3번 뒤엔 더 없음")
 

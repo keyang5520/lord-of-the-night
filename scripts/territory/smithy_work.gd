@@ -42,7 +42,7 @@ static func lantern_block(t: TerritoryLogic) -> String:
 		return "연금 공방이 있어야"
 	for key: String in TerritoryLogic.LANTERN_COST:
 		if t.available(key) < int(TerritoryLogic.LANTERN_COST[key]):
-			return "%s %d 필요" % [TerritoryLogic.resource_name(key), int(TerritoryLogic.LANTERN_COST[key])]
+			return "%s %d 필요" % [Goods.title(key), int(TerritoryLogic.LANTERN_COST[key])]
 	return ""
 
 
@@ -113,7 +113,7 @@ static func craft_block_reason(t: TerritoryLogic, data: EquipmentData) -> String
 	var cost: Dictionary = craft_cost(t, data)
 	for key: String in cost:
 		if t.available(key) < int(cost[key]):
-			return "%s 부족" % TerritoryLogic.resource_name(key)
+			return "%s 부족" % Goods.title(key)
 	return ""
 
 
@@ -147,7 +147,7 @@ static func tool_block_reason(t: TerritoryLogic) -> String:
 		return "오늘 주문은 %d개까지" % max_orders(t)
 	for key: String in t.rules.tool_cost:
 		if t.available(key) < int(t.rules.tool_cost[key]):
-			return "%s 부족" % TerritoryLogic.resource_name(key)
+			return "%s 부족" % Goods.title(key)
 	return ""
 
 

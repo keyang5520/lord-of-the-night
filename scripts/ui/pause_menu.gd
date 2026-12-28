@@ -10,7 +10,7 @@ const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 const HELP: Dictionary = {
 	"어디서나": [["메뉴 열기 · 창 닫기", "Esc"], ["일지 창", "J"]],
 	"영지 (낮)": [["일시정지 · 배속", "Space · F"], ["건설 창", "1"], ["영지민 창", "2"], ["할 일 접기 · 펼치기", "4"], ["영주 메뉴 · 파티 창", "C · P"], ["창고 창 · 창고 현황", "I · Tab"], ["지도 움직이기", "WASD · 오른쪽 드래그"], ["확대 · 축소 · 처음 자리", "휠 · Home"]],
-	"밤 지도": [["그림자 걸음 · 박쥐 정찰 · 피 냄새", "1 · 2 · 3"], ["귀환", "R"], ["지도 크기", "M"]],
+	"밤 지도": [["귀환", "R"], ["지도 크기", "M"]],
 	"전투": [["낚아채기", "적 왼쪽 클릭 · Enter"], ["영주 스킬 · 본모습", "1~4 · 6"], ["표적", "적 오른쪽 클릭 · T"], ["태도: 들어가라 · 기다려라", "F1 · F2"], ["아이템 · 자동", "Q · A"], ["일시정지", "Space"]],
 }
 
@@ -312,7 +312,7 @@ func _volume(body: VBoxContainer, text: String, node_name: String, key: String) 
 	volume.name = node_name
 	volume.max_value = 1.0
 	volume.step = 0.05
-	volume.value = float(_gs().get(key))
+	volume.value = float(GameSettings.now.get(key))
 	volume.focus_mode = Control.FOCUS_NONE
 	volume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	volume.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -321,15 +321,15 @@ func _volume(body: VBoxContainer, text: String, node_name: String, key: String) 
 	pct.custom_minimum_size = Vector2(44, 0)
 	row.add_child(pct)
 	volume.value_changed.connect(func(v: float) -> void:
-		_gs().set(key, v)
+		GameSettings.now.set(key, v)
 		pct.text = "%d%%" % roundi(v * 100)
 		_gs().save_settings())
 
 
-## GameState의 켬 / 끔 설정 하나 (바꾸면 바로 settings.cfg에)
+## GameSettings의 켬 / 끔 설정 하나 (바꾸면 바로 settings.cfg에)
 func _check(body: VBoxContainer, text: String, node_name: String, key: String, tip: String = "") -> void:
-	_box_row(body, text, node_name, bool(_gs().get(key)), tip).toggled.connect(func(on: bool) -> void:
-		_gs().set(key, on)
+	_box_row(body, text, node_name, bool(GameSettings.now.get(key)), tip).toggled.connect(func(on: bool) -> void:
+		GameSettings.now.set(key, on)
 		_gs().save_settings()
 		if key == "instant_no_ask" and _gs().night_map != null:
 			_gs().night_map.instant_no_ask = on)

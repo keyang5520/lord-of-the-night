@@ -353,7 +353,7 @@ static func _night(run: RunState, d: Dictionary, warn: Array[String]) -> void:
 						open.append(other)
 				i += 1
 		for site_id: String in open:
-			run.field_flags["seen:" + site_id] = true
+			run.field_flags[Flags.SEEN + site_id] = true
 
 
 ## 감찰 이야기 (C-136): 에버른 가 공부 · 남작의 사자
@@ -458,8 +458,8 @@ static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[
 		t.secret.set_estate_name(String(d.get("estate_name", "")))
 	var vanguard: String = String(d.get("vanguard", ""))
 	if vanguard != "":  # 8일 남작 선발대
-		var rules: BaronRules = BaronPlan.rules()
-		run.field_flags["vanguard"] = vanguard
+		var rules: BaronRules = BaronRules.kept()
+		run.field_flags[Flags.VANGUARD] = vanguard
 		t.reasons.vanguard = vanguard
 		t.reasons.baron_seen = true
 		t.reasons.defense_advice = "done"
@@ -467,7 +467,7 @@ static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[
 		var field: FieldRules = load("res://data/field/rules.tres")
 		run.baron_front.baron_flag = {"k": field.baron_start_k, "base": field.baron_start_k, "day": field.baron_appear_day}  # 큰길에 선 깃발 (본대는 아직 기다림)
 		if vanguard == "held":  # 물러난 길목이 거점으로
-			run.field_flags["base_open:" + rules.vanguard_base] = true
+			run.field_flags[Flags.BASE_OPEN + rules.vanguard_base] = true
 	var quiet: Array[String] = []  # 퀘스트 단계만 맞춤 (알림 줄은 버림)
 	for i in 2:  # 첫 번째 = 지난 단계를 끝낸 것으로, 두 번째 = 「새 목표」 줄까지
 		run.quests.update(quiet)

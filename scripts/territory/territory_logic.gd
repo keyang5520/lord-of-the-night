@@ -14,18 +14,12 @@ static var BONUS_TEXT: Dictionary = GameText.dict("territory_logic", "BONUS_TEXT
 ## 집사 지침 (day-events.md 1장): id → 이름. 낮 사건을 집사가 이 경향대로 판단
 const DIRECTIVES: Dictionary = {"mercy": "자비롭게", "strict": "엄격하게", "practical": "실리 우선", "defense": "방어 우선"}
 const TODO_PATH: String = "res://data/territory/todos.tres"
-## 영지 자원 6종 (resources.md 1장, 2026-12-04): 변수 이름 → 화면 이름
-## 마법 재료 8 + 가공 2 (C-112 ②, 상한 있는 재고 자원 · 자원 바 「마법」 묶음)
-const MAGIC_NAMES: Dictionary = {"beast_sinew": "짐승 힘줄", "ledger_scrap": "장부 쪽지", "faded_scripture": "빛바랜 경전", "ore_husk": "광물 껍질", "moon_herb": "월광초", "shadow_silk": "그림자 비단", "moon_fang": "달의 송곳니", "soul_ash": "영혼 재",
-	"votive_wax": "봉헌 촛농", "mana_ore": "마석 원석", "rune_stone": "룬 돌", "alch_oil": "연금 기름", "mana_stone": "마석", "arcane_ink": "마법 잉크", "realm_mark": "경계의 표식"}
-const RESOURCE_NAMES: Dictionary = {"blood": "피", "gold": "금화", "wood": "나무", "stone": "돌", "steel": "강철", "tool": "도구", "ore": "철광석", "food": "음식", "plank": "판자", "brick": "벽돌"}
-
-## 성이 처음부터 품는 영지민 수 (주거지가 없을 때도 시작 영지민이 살 곳, 임시값). 주거지 1채 10명
-
 const DARK_FOREST: String = "어두운 숲이에요 (승급하면 열려요)"
 
 var map: TerritoryMapData
 var rules: TerritoryRules
+## 영주 각성 단계 (RunState.awakening이 넣음): 하루 식사가 늘어남
+var lord_awakening: int = 0
 var day: int = 1
 ## 영지 단계 (1~3): 지을 수 있는 건물 (buildings.md 1장)
 var stage: int = 1:
@@ -699,11 +693,16 @@ func castle_center() -> Vector2:
 
 
 ## 영주 하루 식사 피: 영지 단계별 3 · 5 · 10 (C-050, resources.md 2-3)
+## 각성한 만큼 더 마시는 피
+func _awaken_meal() -> int:
+	return lord_awakening * rules.meal_per_awaken
+
+
 func lord_meal() -> int:
 	var list: PackedInt32Array = rules.meal_lord_by_stage
 	if has_edict("hungry_night"):  # 칙령 「굶주린 밤」: 저녁을 거름
 		return 0
-	return (list[clampi(stage - 1, 0, list.size() - 1)] if not list.is_empty() else rules.meal_lord) + roundi(edict_set.value2("blood_pact"))  # 「핏빛 계약」의 대가
+	return (list[clampi(stage - 1, 0, list.size() - 1)] if not list.is_empty() else rules.meal_lord) + _awaken_meal() + roundi(edict_set.value2("blood_pact"))  # 「핏빛 계약」의 대가
 
 
 # ── 폐허 (day-play.md 9-1) ────────────────────────────
@@ -828,7 +827,7 @@ func blueprint_text(b: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	var got: Dictionary = bound(b)
 	for key: String in b.get("need", {}):
-		parts.append("%s %d / %d" % [resource_name(key), int(got.get(key, 0)) + maxi(available(key), 0), int(b.cost[key])])
+		parts.append("%s %d / %d" % [Goods.title(key), int(got.get(key, 0)) + maxi(available(key), 0), int(b.cost[key])])
 	return " · ".join(parts)
 
 
@@ -923,7 +922,7 @@ func gain(key: String, amount: int) -> void:
 		"meat":
 			logistics.add("meat", amount * rules.food_per_meat)  # 밤 전리품 고기 1 → 고기 재료 3 (C-024)
 		_:
-			if RESOURCE_NAMES.has(key):
+			if Goods.NAMES.has(key):
 				set(key, int(get(key)) + amount)
 			elif Logistics.STORED.has(key):
 				logistics.add(key, amount)
@@ -935,7 +934,7 @@ func gain(key: String, amount: int) -> void:
 
 ## 자원이나 재료 아이템을 얼마나 가졌나 (보관된 양)
 func amount_of(key: String) -> int:
-	if RESOURCE_NAMES.has(key):
+	if Goods.NAMES.has(key):
 		return int(get(key))
 	return logistics.stock(key) if Logistics.STORED.has(key) else int(items.get(key, 0))
 
@@ -956,7 +955,7 @@ func can_pay(cost: Dictionary) -> bool:
 func pay(cost: Dictionary) -> void:
 	for key: String in cost:
 		var amount: int = int(cost[key])
-		if RESOURCE_NAMES.has(key):
+		if Goods.NAMES.has(key):
 			set(key, int(get(key)) - amount)
 		elif Logistics.STORED.has(key):
 			logistics.remove(key, amount)
@@ -972,23 +971,10 @@ func refund(cost: Dictionary, ratio: float) -> void:
 			gain(key, amount)
 
 
-## 이름 (자원·아이템): "나무", "가죽"
-static func resource_name(key: String) -> String:
-	if RESOURCE_NAMES.has(key):
-		return RESOURCE_NAMES[key]
-	const INGREDIENT_NAMES: Dictionary = {"grain": "곡식", "fish": "생선", "meat": "고기", "fruit": "과일", "flour": "밀가루", "smoked": "훈제 고기", "bread": "빵"}
-	if INGREDIENT_NAMES.has(key):
-		return INGREDIENT_NAMES[key]
-	if MAGIC_NAMES.has(key):
-		return MAGIC_NAMES[key]
-	var path: String = "res://data/items/%s.tres" % key
-	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else key
-
-
 ## 재료 이름 + 방향 글자 (C-169): 「빛바랜 경전 (남)」. 방향이 없는 자원은 이름만
 func material_label(key: String) -> String:
 	var dir: String = String(rules.material_dir.get(key, ""))
-	return resource_name(key) + (" (%s)" % dir if dir != "" else "")
+	return Goods.title(key) + (" (%s)" % dir if dir != "" else "")
 
 
 ## 비용 → "금화 10 · 나무 20 · 돌 10" (0은 뺌)
@@ -996,7 +982,7 @@ static func cost_text(cost: Dictionary) -> String:
 	var parts: PackedStringArray = []
 	for key: String in cost:
 		if int(cost[key]) > 0:
-			parts.append("%s %d" % [resource_name(key), int(cost[key])])
+			parts.append("%s %d" % [Goods.title(key), int(cost[key])])
 	return " · ".join(parts) if not parts.is_empty() else "무료"
 
 
@@ -1004,7 +990,7 @@ static func cost_text(cost: Dictionary) -> String:
 func loot_text(loot: Dictionary) -> String:
 	var parts: Array[String] = []
 	for key: String in loot:
-		parts.append("%s +%d" % [resource_name(key), loot[key]])
+		parts.append("%s +%d" % [Goods.title(key), loot[key]])
 	return ", ".join(parts)
 
 
@@ -1357,11 +1343,6 @@ func _efficiency_raw(b: Dictionary) -> float:
 	return base + Foremen.sup_bonus(self, unit_id, b)
 
 
-# ── 감독 ★ · 특성 (C-099) ────────────────────────────
-
-# ── 낮 진행 ───────────────────────────────────────────
-
-
 # ── 도로 (C-040) ──────────────────────────────────
 
 ## 근무가 끝나는 시각 (06:00부터 분, C-039): 16시간 = 960 (22:00) · 20시간 = 1200 (02:00).
@@ -1569,6 +1550,25 @@ func advance_day() -> Array[String]:
 			book.add_memory_text(p, "lord_feast", "영주님의 연회", rules.feast_mood + feast_more, 3)
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
 		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
+	_rest_companions(report)
+	_finish_orders(report)
+	day += 1
+	hour = 0
+	minute = 0
+	day_started = false
+	yesterday_snaps = today_snaps
+	today_snaps = []
+	clears_today = 0
+	day_delta.clear()
+	var after: Dictionary = amounts()
+	for key: String in after:
+		if int(after[key]) != int(prev_amounts.get(key, 0)):
+			day_delta[key] = int(after[key]) - int(prev_amounts.get(key, 0))
+	return report
+
+
+## 동료 피로 (C-052)와 감독 특성 기분 (C-099)
+func _rest_companions(report: Array[String]) -> void:
 	# 6. 피로
 	# 동료 (C-052): 감독 하루 +15 · 쉬면 숙소 −60 (침대가 모자라면 영주 집 바닥 −30)
 	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
@@ -1599,6 +1599,10 @@ func advance_day() -> Array[String]:
 		if Foremen.sup_trait_on(self, b, "charisma"):
 			for p: Dictionary in book.people:
 				book.add_memory_text(p, "sup_charisma", "감독의 카리스마", rules.sup_charisma_mood, 1)
+
+
+## 대장간 주문 완성 (주문마다 대성공: 한 등급 위 「명품」)
+func _finish_orders(report: Array[String]) -> void:
 	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
 	var smithy_eff: float = SmithyWork.smithy_efficiency(self)
 	var waiting: Array[Dictionary] = []
@@ -1620,19 +1624,6 @@ func advance_day() -> Array[String]:
 		var data: EquipmentData = load("res://data/equipment/%s.tres" % order.id)
 		report.append("대장간: %s%s 완성" % ["명품 " if label != "" else "", data.display_name])
 	orders = waiting
-	day += 1
-	hour = 0
-	minute = 0
-	day_started = false
-	yesterday_snaps = today_snaps
-	today_snaps = []
-	clears_today = 0
-	day_delta.clear()
-	var after: Dictionary = amounts()
-	for key: String in after:
-		if int(after[key]) != int(prev_amounts.get(key, 0)):
-			day_delta[key] = int(after[key]) - int(prev_amounts.get(key, 0))
-	return report
 
 
 ## 지금 가진 자원 + 재료 아이템 (자원 바 증감용)
@@ -1924,7 +1915,7 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 			if phase != "day":
 				return
 			if lodge_crew(int(b.uid)).is_empty() and int(day_got.get(key + res, 0)) == 0:
-				report.append("%s: 일하는 모험가가 없어 비어 있습니다. (동료 창에서 낮 일을 「사냥막 일」로)" % name)
+				report.append("%s: 일하는 동료가 없어 비어 있습니다. (동료 창에서 낮 일을 「사냥막 일」로)" % name)
 				return
 		elif book.seated(b.uid, phase).is_empty():
 			if phase == "day" and book.seated(b.uid, "night").is_empty():
@@ -1933,12 +1924,12 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 		var parts: Array[String] = []
 		for r: String in [res, "hide"]:
 			if int(day_got.get(key + r, 0)) > 0 and not (r == res and parts.size() > 0):
-				parts.append("%s +%d" % [resource_name(r), int(day_got[key + r])])
+				parts.append("%s +%d" % [Goods.title(r), int(day_got[key + r])])
 		var stop: String = logistics.stop_reason(b)
 		var rest: String = " (주문 끝 · 만들 수를 정하면 다시)"
 		if logistics.is_keep(b):  # C-303
 			rest = " (다 채워 쉼)" if logistics.keep_of(res) > 0 else " (채울 수가 0이라 쉼)"
-		report.append("%s%s: %s%s" % [tag, name, ", ".join(parts) if not parts.is_empty() else "%s +0" % resource_name(res),
+		report.append("%s%s: %s%s" % [tag, name, ", ".join(parts) if not parts.is_empty() else "%s +0" % Goods.title(res),
 			{"full": " (창고가 가득 차 쉼)", "input": " (원료가 없어 쉼)", "held": " (공사에 쓸 원료를 남겨 둠)", "order": rest}.get(stop, "")])
 		if crit and phase == "day":
 			_produce_crit(b, report)
@@ -2254,9 +2245,6 @@ func _chapel_mass(report: Array[String]) -> void:
 			var info: Dictionary = companions[unit_id]
 			info.loyalty = clampi(int(info.get("loyalty", 50)) + int(rules.chapel_loyalty[unit_id]), 0, 100)
 			report.append("뒤집힌 십자가를 본 동료의 충성 %+d" % int(rules.chapel_loyalty[unit_id]))
-
-
-# ── 혈족 기분 · 피의 목욕탕 (C-014) ──────────────────────
 
 
 # ── 배고픔 표정 (C-015) ────────────────────────────────

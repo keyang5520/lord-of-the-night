@@ -5,14 +5,13 @@ extends RefCounted
 ## 공포 fear: 영지민이 더 오래, 더 빨리 일하고 새벽마다 피와 재료를 냄 · 적은 사람으로도 승급. 대신 문을 잠그고, 밀고하고, 의심 70부터는 달아남. 적에게 직접 닿는 것은 없음.
 ## 깃발 rule_path = "love" | "fear" | "" (밤 지도 · 결전 · 엔딩이 읽음), rule_told:<길> 처음 들어선 새벽의 말을 함
 
-const KEY: String = "rule_path"
 const NEWS: Dictionary = {
 	"love": "토빈이 우물가에서 말했답니다. 「영주님 흉은 우리끼리만 보는 겁니다.」 세바스: 「축하드립니다, 아가씨. 공범이 생겼습니다. 마을 하나만큼요.」 (자애: 숨기는 일을 마을이 거듦 · 의심이 빨리 식음)",
 	"fear": "집집마다 문 안쪽에 마늘이 걸렸습니다. 인사는 전보다 깊어졌습니다. 세바스: 「조용하군요. 옛 성이 가장 크던 시절 같습니다. …그 성도 안에서 열렸지요.」 (공포: 더 오래, 더 빨리 일함 · 새벽마다 피 · 문을 잠그는 사람과 밀고가 늘어남)",
 }
 
 
-## 결전을 시작할 때 한 줄: 누가 따라나섰나 / 누가 먼저 달아났나
+## 결전을 시작할 때 한 줄: 마을에서 누가 따라나섰나
 const FINALE: Dictionary = {
 	"love": "등 뒤에서 냄비 부딪히는 소리가 난다. 토빈네 옆집 사람이 냄비를 쓰고 서 있다. 「기침하시는 분을 혼자 보내면 저희가 욕먹습니다.」",
 	"fear": "따라나선 사람은 없다. 마을은 문을 잠그고 촛불까지 껐다. 대신 수레에 병이 가득하다. 이름표는 하나도 없다.",
@@ -29,23 +28,23 @@ static func word(path: String) -> String:
 
 
 ## 새벽: 지금 길을 깃발로 · 처음 들어섰으면 한마디
-static func dawn(run: RunState) -> Array[String]:
+static func dawn(t: TerritoryLogic, flags: Dictionary) -> Array[String]:
 	var out: Array[String] = []
-	var path: String = of(run.territory)
-	run.field_flags[KEY] = path
-	if path != "" and not run.field_flags.has("rule_told:" + path):
-		run.field_flags["rule_told:" + path] = true
+	var path: String = of(t)
+	flags[Flags.RULE_PATH] = path
+	if path != "" and not flags.has(Flags.RULE_TOLD + path):
+		flags[Flags.RULE_TOLD + path] = true
 		out.append(String(NEWS[path]))
 	if path == "fear":
-		out.append_array(_collect(run))
+		out.append_array(_collect(t))
 	return out
 
 
 ## 자애: 안 시킨 숨기기를 마을이 대신 함 → 그 새벽의 말 ("" = 아님)
-static func covers(run: RunState, title: String) -> String:
-	if of(run.territory) != "love" or run.territory.day - int(run.field_flags.get("rule_cover", -9)) < 2:  # 하루걸러 한 번까지
+static func covers(t: TerritoryLogic, flags: Dictionary, title: String) -> String:
+	if of(t) != "love" or t.day - int(flags.get("rule_cover", -9)) < 2:  # 하루걸러 한 번까지
 		return ""
-	run.field_flags["rule_cover"] = run.territory.day
+	flags["rule_cover"] = t.day
 	return "「%s」는 마을 사람들이 밤새 해 두었습니다. 아무도 했다고 말하지 않습니다. (자애)" % title
 
 
@@ -76,7 +75,7 @@ static func _shut_today(t: TerritoryLogic) -> int:
 
 
 static func _blood_due(t: TerritoryLogic) -> int:
-	var hands: int = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("work", 0)) != 0 and int(p.get("shut_day", -1)) != t.day).size()
+	var hands: int = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.get("shut_day", -1)) != t.day).size()
 	return mini(int(t.rules.fear_blood[band(t)]), hands)
 
 
@@ -91,8 +90,7 @@ static func stage_cost(t: TerritoryLogic, cost: Dictionary) -> Dictionary:
 
 
 ## 새벽마다: 거두는 피와 재료, 대신 밀고와 도주
-static func _collect(run: RunState) -> Array[String]:
-	var t: TerritoryLogic = run.territory
+static func _collect(t: TerritoryLogic) -> Array[String]:
 	var r: TerritoryRules = t.rules
 	var out: Array[String] = []
 	var blood: int = _blood_due(t)
@@ -104,9 +102,9 @@ static func _collect(run: RunState) -> Array[String]:
 	if doors > 0:
 		for key: String in r.fear_levy:
 			t.gain(key, int(r.fear_levy[key]) * doors)
-			got.append("%s +%d" % [TerritoryLogic.resource_name(key), int(r.fear_levy[key]) * doors])
+			got.append("%s +%d" % [Goods.title(key), int(r.fear_levy[key]) * doors])
 	t.secret.add(int(r.fear_word[band(t)]), "밀고")
-	out.append("공포: 문 앞마다 작은 병이 놓여 있습니다. 아무도 시키지 않았다고 합니다. (%s · 의심 +%d)" % [" · ".join(got), int(r.fear_word[band(t)])])
+	out.append("공포: 문 앞마다 작은 병이 놓여 있습니다. 아무도 시키지 않았다고 합니다. (거둔 %s · 의심 +%d)" % [" · ".join(got), int(r.fear_word[band(t)])])
 	if band(t) >= 2 and t.book.people.size() > 1 and t.rng.randf() < r.fear_flee:
 		var p: Dictionary = t.book.people[t.rng.randi_range(0, t.book.people.size() - 1)]
 		t.book.remove(p)

@@ -103,37 +103,7 @@ func _ready() -> void:
 	frame.size = box_size
 	frame.add_theme_stylebox_override("panel", CozyTheme.window(FRAME) if bright else MoonTheme.box(MoonTheme.PARCH, MoonTheme.SILVER, 2, FRAME))
 	add_child(frame)
-	# 창 전체: 가게 그림 (선반 · 상인 · 카운터 · 물건)
-	_stage = Control.new()
-	_stage.name = "ShopStage"
-	_stage.position = Vector2(FRAME, FRAME)
-	_stage.size = box_size - Vector2(FRAME, FRAME) * 2.0
-	_stage.mouse_filter = Control.MOUSE_FILTER_STOP
-	_stage.clip_contents = true
-	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	_stage.draw.connect(_draw_stage)
-	_stage.gui_input.connect(_stage_input)
-	frame.add_child(_stage)
-	_dots = HBoxContainer.new()
-	_dots.name = "ShopDots"
-	_dots.add_theme_constant_override("separation", 6)
-	_dots.position = Vector2(_stage.size.x / 2.0 - 120, roundf(_stage.size.y * 0.72 + 26.0 * _dot()) - 12.0)  # 깔개와 바닥 사이
-	_dots.custom_minimum_size = Vector2(240, 24)
-	_dots.alignment = BoxContainer.ALIGNMENT_CENTER
-	_stage.add_child(_dots)
-	for arrow: Array in [["ShopPrev", "◀", -1, -154.0], ["ShopNext", "▶", 1, 120.0]]:  # 점 줄 양옆
-		var delta: int = arrow[2]
-		var turn := _button(arrow[0], arrow[1], func() -> void: step(delta))
-		turn.position = Vector2(_stage.size.x / 2.0 + float(arrow[3]), _dots.position.y - 5.0)
-		turn.custom_minimum_size = Vector2(34, 34)
-		_stage.add_child(turn)
-		_goods_only.append(turn)
-	_count = Label.new()
-	_count.name = "ShopCount"
-	_count.position = _dots.position + Vector2(0, -2)
-	_count.custom_minimum_size = Vector2(240, 0)
-	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_stage.add_child(_count)
+	_build_stage(box_size, frame)
 	# 그림 위 오른쪽: 정보 칸
 	var side := PanelContainer.new()
 	side.name = "ShopSide"
@@ -174,25 +144,7 @@ func _ready() -> void:
 	_band.add_theme_font_size_override("normal_font_size", 13)
 	box.add_child(_band)
 	box.add_child(HSeparator.new())
-	_deal = VBoxContainer.new()
-	_deal.name = "ShopDealBox"
-	_deal.add_theme_constant_override("separation", 6)
-	box.add_child(_deal)
-	_deal_title = _label(_deal, "ContractTitle", 18)
-	_deal_text = _label(_deal, "ContractText", 15)
-	_deal_have = HBoxContainer.new()
-	_deal_have.name = "ContractHave"
-	_deal.add_child(_deal_have)
-	var have := Label.new()
-	have.name = "Count"
-	have.custom_minimum_size = Vector2(130, 0)
-	_deal_have.add_child(have)
-	var gauge := ProgressBar.new()
-	gauge.name = "Bar"
-	gauge.show_percentage = false
-	gauge.custom_minimum_size = Vector2(TEXT_W - 140.0, 14)
-	gauge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_deal_have.add_child(gauge)
+	_build_deal_box(box)
 	_name = _label(box, "ShopName", 18)
 	_bars = VBoxContainer.new()
 	_bars.name = "ShopBars"
@@ -221,6 +173,17 @@ func _ready() -> void:
 		b.custom_minimum_size = Vector2(80, 0)
 		box.add_child(b)
 	_goods_only.append_array([_name, _bars, _effect, _desc, line, _price, _left, _dots, _count] as Array[Control])
+	_build_buttons(outer)
+	_bubble = _greeting()
+	if dark:  # 사기만 (팔기 없음). 어두운 그림은 따로 (cart_wall · cart_counter)
+		_tabs.visible = false
+		_buy_tab.visible = false
+		_sell_tab.visible = false
+	refresh()
+
+
+## 정보 칸 맨 아래: 단추 한 줄
+func _build_buttons(outer: VBoxContainer) -> void:
 	# 정보 칸 맨 아래: 단추 한 줄
 	var row := HBoxContainer.new()
 	row.name = "ShopButtons"
@@ -232,12 +195,64 @@ func _ready() -> void:
 	for b: Button in [_action, leave]:
 		b.custom_minimum_size = Vector2(0, 40)
 		row.add_child(b)
-	_bubble = _greeting()
-	if dark:  # 사기만 (팔기 없음). 어두운 그림은 따로 (cart_wall · cart_counter)
-		_tabs.visible = false
-		_buy_tab.visible = false
-		_sell_tab.visible = false
-	refresh()
+
+
+## 창 전체: 가게 그림 (선반 · 상인 · 카운터 · 물건) · 점 줄
+func _build_stage(box_size: Vector2, frame: Panel) -> void:
+	# 창 전체: 가게 그림 (선반 · 상인 · 카운터 · 물건)
+	_stage = Control.new()
+	_stage.name = "ShopStage"
+	_stage.position = Vector2(FRAME, FRAME)
+	_stage.size = box_size - Vector2(FRAME, FRAME) * 2.0
+	_stage.mouse_filter = Control.MOUSE_FILTER_STOP
+	_stage.clip_contents = true
+	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_stage.draw.connect(_draw_stage)
+	_stage.gui_input.connect(_stage_input)
+	frame.add_child(_stage)
+	_dots = HBoxContainer.new()
+	_dots.name = "ShopDots"
+	_dots.add_theme_constant_override("separation", 6)
+	_dots.position = Vector2(_stage.size.x / 2.0 - 120, roundf(_stage.size.y * 0.72 + 26.0 * _dot()) - 12.0)  # 깔개와 바닥 사이
+	_dots.custom_minimum_size = Vector2(240, 24)
+	_dots.alignment = BoxContainer.ALIGNMENT_CENTER
+	_stage.add_child(_dots)
+	for arrow: Array in [["ShopPrev", "◀", -1, -154.0], ["ShopNext", "▶", 1, 120.0]]:  # 점 줄 양옆
+		var delta: int = arrow[2]
+		var turn := _button(arrow[0], arrow[1], func() -> void: step(delta))
+		turn.position = Vector2(_stage.size.x / 2.0 + float(arrow[3]), _dots.position.y - 5.0)
+		turn.custom_minimum_size = Vector2(34, 34)
+		_stage.add_child(turn)
+		_goods_only.append(turn)
+	_count = Label.new()
+	_count.name = "ShopCount"
+	_count.position = _dots.position + Vector2(0, -2)
+	_count.custom_minimum_size = Vector2(240, 0)
+	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_stage.add_child(_count)
+
+
+## 의뢰 칸: 제목 · 글 · 가진 수 막대
+func _build_deal_box(box: VBoxContainer) -> void:
+	_deal = VBoxContainer.new()
+	_deal.name = "ShopDealBox"
+	_deal.add_theme_constant_override("separation", 6)
+	box.add_child(_deal)
+	_deal_title = _label(_deal, "ContractTitle", 18)
+	_deal_text = _label(_deal, "ContractText", 15)
+	_deal_have = HBoxContainer.new()
+	_deal_have.name = "ContractHave"
+	_deal.add_child(_deal_have)
+	var have := Label.new()
+	have.name = "Count"
+	have.custom_minimum_size = Vector2(130, 0)
+	_deal_have.add_child(have)
+	var gauge := ProgressBar.new()
+	gauge.name = "Bar"
+	gauge.show_percentage = false
+	gauge.custom_minimum_size = Vector2(TEXT_W - 140.0, 14)
+	gauge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_deal_have.add_child(gauge)
 
 
 func _tab_button(node_name: String, text: String, which: String) -> Button:
@@ -389,9 +404,9 @@ func _refresh_market() -> void:
 		return
 	var names: PackedStringArray = []
 	for w: Dictionary in m.wanted_now():
-		var one: String = "%s %s" % [TerritoryLogic.resource_name(w.id), MarketLogic.mult_text(w.mult)]
+		var one: String = "%s %s" % [Goods.title(w.id), MarketLogic.mult_text(w.mult)]
 		names.append("[color=#%s]%s[/color]" % [_gold_ink().to_html(false), one] if w.fair else one)
-	_band.text = "상인이 찾는 것: %s  │  넘쳐 나는 것: %s %s  │  %s" % [" · ".join(names), TerritoryLogic.resource_name(m.glut.id), MarketLogic.mult_text(m.glut.mult),
+	_band.text = "상인이 찾는 것: %s  │  넘쳐 나는 것: %s %s  │  %s" % [" · ".join(names), Goods.title(m.glut.id), MarketLogic.mult_text(m.glut.mult),
 		"%d일 남음" % m.days_left() if m.days_left() > 0 else "오늘까지"]
 
 
@@ -542,6 +557,8 @@ func refresh() -> void:
 
 func _effect_text(e: Dictionary) -> String:
 	match String(e.kind):
+		"deal":
+			return _shop.deal_effect(String(e.id))
 		"slave":
 			return "영지민 (공포 60 · 기분 30에서 시작)"
 		"contract":
@@ -565,6 +582,8 @@ func _effect_text(e: Dictionary) -> String:
 
 
 func _desc_text(e: Dictionary) -> String:
+	if String(e.kind) == "deal":
+		return "%s\n다음에는 금화 %d" % [String(ShopLogic.DEAL_TEXT[String(e.id)][2]), _shop.deal_next_price(String(e.id))]
 	if String(e.kind) in ["bundle", "resource", "gear"]:
 		return ""
 	var path: String = "res://data/items/%s.tres" % e.id
@@ -696,6 +715,8 @@ func _draw_goods(foot: Vector2, dot: float) -> void:
 static func goods_icon(e: Dictionary) -> Texture2D:
 	var id: String = String(e.id)
 	match String(e.kind):
+		"deal":
+			return PixelArt.icon(String({"deal_blood": "blood", "deal_hired": "companion", "deal_flag": "orders"}.get(id, "gold")))
 		"gear":
 			var tex: Texture2D = PixelArt.texture("shop", id)
 			return tex if tex != null else PixelArt.icon("accessory")

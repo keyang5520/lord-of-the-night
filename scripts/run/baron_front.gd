@@ -25,9 +25,9 @@ func night_expanded(night: NightMapLogic) -> bool:
 	for key: String in night.flags:
 		if run.field_flags.has(key):
 			continue
-		if key.begins_with("base_open:") or key.begins_with("slain:") or key.begins_with("gate:"):
+		if key.begins_with(Flags.BASE_OPEN) or key.begins_with(Flags.SLAIN) or key.begins_with(Flags.GATE):
 			return true
-		if key.begins_with("clue:") and not key.begins_with("clue:west_tutorial"):
+		if key.begins_with(Flags.CLUE) and not key.begins_with("clue:west_tutorial"):
 			return true
 	return false
 
@@ -38,7 +38,7 @@ func baron_reset() -> void:
 	if baron_flag.is_empty() or bool(baron_flag.get("gone", false)):
 		return
 	baron_flag["k"] = int(baron_flag.get("base", 8))
-	BaronPlan.note_walk(run.field_flags, 0)
+	FinalePlan.note_walk(run.field_flags, 0)
 	baron_flag["hold"] = true
 	baron_flag.erase("forced")
 	baron_flag.erase("warned")
@@ -50,13 +50,18 @@ func baron_free_k(k: int, step: int) -> int:
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	for id: String in map.strong:
 		var s: Dictionary = map.site(id)
-		if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k and not run.field_flags.has("slain:" + id):
+		if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k and not run.field_flags.has(Flags.SLAIN + id):
 			return k + step
 	return k
 
 
 ## 새벽마다 (C-134): 나타남 (8일 06:00, 감찰 S · A면 10일 · C면 7칸) → 넓힌 일이 없으면 성 쪽으로 1칸 (감시면 2칸, 영지민 처음 50 넘으면 +1)
 ## → 열린 포탈 거점 칸이면 그날 밤 포위 · 성 (0칸)이면 그날 밤 반격 방어전. 동 문지기를 잡으면 그 자리에서 멈춤 (결전만 남음)
+## 남작군이 큰길을 걸어오는 중인가
+func marching() -> bool:
+	return not baron_flag.is_empty() and not bool(baron_flag.get("gone", false)) and int(baron_flag.get("k", 0)) > 0
+
+
 func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: bool = false, finale_lost: bool = false) -> void:
 	var run: RunState = _r()
 	if run.territory == null or run.act_over != "" or run.opening.west_phase():  # 송곳니를 잡을 때까지 ⚑ 멈춤 (C-143)
@@ -66,10 +71,11 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 		var base: int = int(baron_flag.get("base", r.baron_start_k))
 		baron_flag = {"k": 2, "base": base, "day": int(baron_flag.get("day", dawn_day)), "forced": true, "warned": true, "grew": bool(baron_flag.get("grew", false))}
 		notes.append("남작군 깃발이 성 앞 2칸에 꽂혔습니다.")
+		run.territory.shop.reset_deals()
 		run.territory.reasons.advise_defense()  # 방어 권유 (C-138)
 		return
 	_varg_dawn(dawn_day, notes)
-	if run.field_flags.has("gate:east") and not bool(run.defense.counter.get("finale", false)):
+	if run.field_flags.has(Flags.GATE + "east") and not bool(run.defense.counter.get("finale", false)):
 		if not baron_flag.is_empty() and not bool(baron_flag.get("gone", false)):
 			baron_flag["gone"] = true
 			notes.append("남작군 깃발이 물러갔습니다. 사병대장을 잃은 군대는 남작의 성벽 뒤로 숨었습니다. 이제 남은 건 남작 본인뿐입니다.")
@@ -90,7 +96,7 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 		_call_vanguard(dawn_day)
 		return
 	_call_vanguard(dawn_day)  # 다른 군대와 겹쳤으면 비는 밤에
-	if dawn_day < int(baron_flag.get("day", dawn_day)) + BaronPlan.rules().flag_wait and not pushed:
+	if dawn_day < int(baron_flag.get("day", dawn_day)) + BaronRules.kept().flag_wait and not pushed:
 		return
 	var refugees: int = int(baron_flag.get("refugees", 0))
 	if refugees > 0:  # 밀어낸 다음 새벽: 남작령 사람들이 갈림길 면접 없이 들어옴
@@ -111,24 +117,11 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 			notes.append("거점을 지켜 냈습니다. 남작군 깃발이 %d칸으로 물러갔습니다." % int(baron_flag.k))
 		baron_flag.erase("hold")
 		return
-	var steps: int = 0
-	var why: PackedStringArray = []
-	if bool(baron_flag.get("forced", false)):
-		steps = 1
-		why.append("결전에서 진 뒤")
-	elif siege_res == "lost":
-		steps = 1
-		why.append("거점을 잃음")
-	elif not expanded:
-		steps = 2 if run.territory.suspicion >= r.baron_watch_suspicion else 1
-		why.append("어젯밤 영지를 넓히지 않음" + (" · 의심 감시 (2칸)" if steps == 2 else ""))
-	if not bool(baron_flag.get("grew", false)) and run.territory.book.people.size() > r.baron_pop:
-		baron_flag["grew"] = true
-		steps += 1
-		why.append("영지민이 %d명을 넘어 눈에 띔 (+1칸)" % r.baron_pop)
-	if run.territory.secret.take_baron_flag_report():  # 남작의 보고서가 감찰 뒤에 감 (C-161, 의심 70↑ 한 번)
-		steps += r.baron_report_steps
-		why.append("남작의 보고서 (+%d칸)" % r.baron_report_steps)
+	var why: Array[String] = []
+	var steps: int = _steps(expanded, siege_res, why)
+	if run.territory.shop.flag_day == dawn_day - 1:  # 상점 「깃발 하루 늦추기」
+		notes.append("남작군이 큰길 여관에서 나오지 않았습니다. 깃발은 술통에 꽂혀 있답니다.")
+		return
 	var push: int = SebasErrand.flag_push(run, dawn_day)  # 세바스의 심부름: 다리를 끊으면 멈추고, 망꾼을 두면 한 칸 더
 	if push < 0:
 		steps = 0
@@ -139,10 +132,10 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 	var aim: int = maxi(before - steps, 0)
 	baron_flag["k"] = baron_free_k(aim, -1) if steps > 0 else before
 	if not bool(baron_flag.get("forced", false)):
-		BaronPlan.note_walk(run.field_flags, int(baron_flag.get("base", before)) - int(baron_flag.k))
+		FinalePlan.note_walk(run.field_flags, int(baron_flag.get("base", before)) - int(baron_flag.k))
 	var k_now: int = int(baron_flag.k)
 	if k_now != aim:
-		why.append("강한 몹이 지키는 %d칸을 건너뜀" % aim)
+		why.append("강적이 지키는 %d칸을 건너뜀" % aim)
 	if steps == 0:
 		notes.append("남작군 깃발은 %d칸에 머물러 있습니다. (%s)" % [k_now, "길이 끊김" if push < 0 else "어젯밤 영지를 넓힘"])
 		return
@@ -162,15 +155,39 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 		for s: Dictionary in map.sites:
 			var at: String = String(s.id)
 			if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k_now \
-					and run.field_flags.has("base_open:" + at) and int(run.field_flags.get("base_closed:" + at, 0)) <= dawn_day:
+					and run.field_flags.has(Flags.BASE_OPEN + at) and int(run.field_flags.get(Flags.BASE_CLOSED + at, 0)) <= dawn_day:
 				siege = {"day": dawn_day, "site": at, "baron": true}
 				notes.append("세바스: 남작군 깃발이 %s에 닿았습니다. **오늘 밤** 거점이 포위됩니다. 거기서 출전하면 막을 수 있습니다." % String(s.get("name", "")))
+
+
+## 이 새벽 깃발이 걸어올 칸 수. 까닭은 why에
+func _steps(expanded: bool, siege_res: String, why: Array[String]) -> int:
+	var run: RunState = _r()
+	var r: FieldRules = load("res://data/field/rules.tres")
+	var steps: int = 0
+	if bool(baron_flag.get("forced", false)):
+		steps = 1
+		why.append("결전에서 진 뒤")
+	elif siege_res == "lost":
+		steps = 1
+		why.append("거점을 잃음")
+	elif not expanded:
+		steps = 2 if run.territory.suspicion >= r.baron_watch_suspicion else 1
+		why.append("어젯밤 영지를 넓히지 않음" + (" · 의심 감시 (2칸)" if steps == 2 else ""))
+	if not bool(baron_flag.get("grew", false)) and run.territory.book.people.size() > r.baron_pop:
+		baron_flag["grew"] = true
+		steps += 1
+		why.append("영지민이 %d명을 넘어 눈에 띔 (+1칸)" % r.baron_pop)
+	if run.territory.secret.take_baron_flag_report():  # 남작의 보고서가 감찰 뒤에 감 (C-161, 의심 70↑ 한 번)
+		steps += r.baron_report_steps
+		why.append("남작의 보고서 (+%d칸)" % r.baron_report_steps)
+	return steps
 
 
 ## 선발대를 오늘 밤에 걺 (C-260). 이미 다른 군대가 잡혀 있으면 그 밤이 지난 새벽에 다시
 func _call_vanguard(dawn_day: int) -> void:
 	var run: RunState = _r()
-	if run.field_flags.has("vanguard") or not run.defense.counter.is_empty():
+	if run.field_flags.has(Flags.VANGUARD) or not run.defense.counter.is_empty():
 		return
 	run.defense.counter = {"day": dawn_day, "realm": "east", "finale": false, "vanguard": true}
 	run.territory.reasons.vanguard = "wait"
@@ -179,12 +196,12 @@ func _call_vanguard(dawn_day: int) -> void:
 ## 10일 밤이 지난 새벽 (C-260): 바르그가 큰길로 내려옴 → 동 14칸 거점이 비어 열리고, 흔적 없이도 바르그에게 갈 수 있음
 func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	var run: RunState = _r()
-	var r: BaronRules = BaronPlan.rules()
-	if dawn_day < run.rescue_log.story_date(r.prep_day + 1) or run.field_flags.has("varg_road") or run.field_flags.has("gate:east") or not run.field_flags.has("vanguard"):
+	var r: BaronRules = BaronRules.kept()
+	if dawn_day < run.rescue_log.story_date(r.prep_day + 1) or run.field_flags.has(Flags.VARG_ROAD) or run.field_flags.has(Flags.GATE + "east") or not run.field_flags.has(Flags.VANGUARD):
 		return
-	run.field_flags["varg_road"] = true
-	if not run.field_flags.has("base_open:" + r.varg_base):
-		run.field_flags["base_open:" + r.varg_base] = true
+	run.field_flags[Flags.VARG_ROAD] = true
+	if not run.field_flags.has(Flags.BASE_OPEN + r.varg_base):
+		run.field_flags[Flags.BASE_OPEN + r.varg_base] = true
 		BuildingLevels.offer_portal(run.territory)  # C-320: 거점을 연 다음 날
 	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (%s)" % run.base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
 
@@ -194,14 +211,14 @@ func baron_text() -> String:
 	var run: RunState = _r()
 	if baron_flag.is_empty() or bool(baron_flag.get("gone", false)):
 		return ""
-	var weight: String = BaronPlan.walk_text(run.field_flags)
+	var weight: String = FinalePlan.walk_text(run.field_flags)
 	return "남작군 — 성까지 %d칸%s%s" % [int(baron_flag.get("k", 0)), " (아직 움직이지 않음)" if baron_waiting() else "", " · " + weight if weight != "" else ""]
 
 
 ## 새 이야기 (C-260): 깃발이 선 뒤 이틀은 본대를 기다리며 서 있음
 func baron_waiting(night_day: int = -1) -> bool:
 	var run: RunState = _r()
-	return not baron_flag.is_empty() and (night_day if night_day > 0 else run.next_night_day()) + 1 < int(baron_flag.get("day", 0)) + BaronPlan.rules().flag_wait
+	return not baron_flag.is_empty() and (night_day if night_day > 0 else run.next_night_day()) + 1 < int(baron_flag.get("day", 0)) + BaronRules.kept().flag_wait
 
 
 ## 남작군 ⚑를 n칸 뒤로 (C-141 고유 보상) → 문장 ("" = ⚑ 없음)

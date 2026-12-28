@@ -680,12 +680,11 @@ func ring_build(building: String) -> Callable:
 	for entry: Array in TerritoryTabs.CHIPS:
 		if (entry[2] as Array).has(building):
 			chip_id = String(entry[0])
+	var count := func() -> int: return _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == building and not b.get("start", false) and String(b.get("ruin", "")) == "").size()
+	var had: int = count.call() if building == "hovel" else 0  # 움막은 여러 채: 지금보다 하나 더 놓을 때까지
 	return func() -> Rect2:
-		if not is_instance_valid(self) or chip_id == "":
+		if not is_instance_valid(self) or chip_id == "" or count.call() > had:
 			return Rect2()
-		for b in _t.buildings:
-			if b.id == building and not b.get("start", false):
-				return Rect2()
 		return _build_path(chip_id, building)
 
 

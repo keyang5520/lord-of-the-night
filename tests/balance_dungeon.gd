@@ -50,7 +50,7 @@ func _at(id: String) -> DungeonRun:
 
 func _fight(d: DungeonRun, s: int, hand: float) -> DarkBattleLogic:
 	var made: EncounterData = d.encounter()
-	var rules: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var rules: DarkRules = DarkRules.kept().duplicate()
 	rules.ai_interval = hand
 	var logic := DarkBattleLogic.from_encounter(made, null, rules)
 	d.carry_in(logic)

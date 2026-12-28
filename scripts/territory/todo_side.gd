@@ -81,6 +81,9 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 		_todo_note(scene, "TodoHint", hint)
 	scene.todo_box.add_child(more)
 	TodoCard.fold(scene, scene.todo_box, more)
+	if not scene.day_done and scene.the_run != null and scene.the_run.awaken_cost() > 0 and scene.terr.research.facility_level("altar") > scene.the_run.awakening:  # 피의 다음 쓸 곳
+		var lack: int = scene.the_run.awaken_cost() - scene.terr.blood
+		TodoCard.note(scene.todo_box, "AwakenLine", ("영주 각성까지 피 %d" % lack if lack > 0 else "영주 각성을 할 수 있음 · 지하실 제단") + " (하루 식사 피 %d)" % scene.terr.lord_meal(), 13)
 	if RulePath.line(scene.terr) != "" and not scene.day_done:
 		TodoCard.note(scene.todo_box, "RuleLine", RulePath.line(scene.terr), 13)
 	var ahead: String = SebasErrand.tomorrow(scene.the_run)

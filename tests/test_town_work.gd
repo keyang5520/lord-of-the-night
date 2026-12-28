@@ -330,7 +330,7 @@ func _test_magic_materials() -> void:
 	var t := _flat()
 	_real_cellar(t)
 	t.rules.critical_per_efficiency = 0.0
-	_check(t.logistics.capacity("mana_ore") == 10 and TerritoryLogic.resource_name("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 10 (영주 집) · 「마법」 묶음 · 이름")
+	_check(t.logistics.capacity("mana_ore") == 10 and Goods.title("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 10 (영주 집) · 「마법」 묶음 · 이름")
 	_put_building(t, "storehouse", Vector2i(16, 0))
 	_check(t.logistics.capacity("moon_herb") == 30, "창고 1레벨: 마법 재료 상한 +20 (%d)" % t.logistics.capacity("moon_herb"))
 	t.gain("mana_ore", 6)

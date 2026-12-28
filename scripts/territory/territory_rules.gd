@@ -83,7 +83,7 @@ static func act_off(key: String) -> bool:
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
 ## 게임에서 숨긴 건물 (C-305): 짓기 목록 · 건설 창 · 명인 계약서에 안 나옴 (데이터 · 그림 · 전투 코드는 남음). 되살리려면 여기서 id를 뺌.
 ## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막) · 나무 울타리 · 빗물통
-@export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "fence", "torch_pillar"]
+@export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant"]
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
@@ -196,7 +196,7 @@ static func act_off(key: String) -> bool:
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
 	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
-	"barracks_rest": ["동료 숙소", "큰 동료 숙소", "동료 회관"],
+	"barracks_rest": ["관리인 숙소", "큰 관리인 숙소", "관리인 회관"],
 	"hunting_lodge": ["사냥막", "사냥 산장", "사냥 별장"],
 	"gallows": ["교수대", "높은 교수대", "처형대"],
 	"hospital": ["병원", "큰 병원", "대병원"],
@@ -384,7 +384,9 @@ static func act_off(key: String) -> bool:
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)
 @export var meal_lord: int = 3
 ## 영주 식사 = 영지 단계 1 · 2 · 3 (승급 의식)마다 3 · 5 · 10 (C-050)
-@export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 4, 10])
+@export var meal_lord_by_stage: PackedInt32Array = PackedInt32Array([3, 5, 10])
+## 각성 한 번마다 하루에 더 마시는 피 (강해질수록 더 마심)
+@export var meal_per_awaken: int = 2
 ## 영주 굶주림 단계 (C-032): 연속 굶은 날 1 · 2 · 3↑ → 그 밤 최대 HP −15 · −30 · −45%. 2일째부터 「목마른 영주」(눈빛 의심 ×2)
 @export var lord_hunger_steps: PackedInt32Array = PackedInt32Array([15, 30, 45])
 ## 참지 못한 밤 (사흘째 굶을 날 낮): 이 시각에 · [참는다] 의심 +5 (그 밤 −45%) / [문다] 피 +10 · 의심 +20 · 표적 피로 +40 · 표적과 가족 기분 −15 (5일)
@@ -398,7 +400,7 @@ static func act_off(key: String) -> bool:
 
 @export_group("영주 각성 (C-050, 지하실 피의 제단 C-201)")
 ## 차례로 피 60 → 100 → 150 (1막 최대 3번): ① 최대 HP +20% ② 영주 스킬 칸 +1 ③ 갈증 게이지 −10%
-@export var awaken_costs: PackedInt32Array = PackedInt32Array([60, 100, 150])
+@export var awaken_costs: PackedInt32Array = PackedInt32Array([45, 55, 150])
 @export var awaken_hp_pct: int = 20
 @export var awaken_thirst_ease: float = 0.1
 
@@ -438,8 +440,8 @@ static func act_off(key: String) -> bool:
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 그 위 단계와, 거기서만 열리는 연구는 화면에서도 안 보임 (진행을 막지 않음)
 @export var act1_last_stage: int = 2
 ## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
-## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · mule 노새 장면 · lit 불빛 낚아채기 반응 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · 나머지는 길 위 서브 퀘스트 id
-@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "mule", "lit", "envoy",
+## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · 나머지는 길 위 서브 퀘스트 id
+@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "envoy", "far_lords",
 	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
@@ -469,6 +471,10 @@ static func act_off(key: String) -> bool:
 @export var shop_sell_prices: Dictionary = {"wood": 5, "stone": 5, "plank": 20, "brick": 20, "ore": 10, "steel": 45, "grain": 4, "fish": 4, "fruit": 4, "flour": 10, "bread": 15,
 	"beast_sinew": 20, "ledger_scrap": 20, "faded_scripture": 20, "ore_husk": 20, "moon_herb": 50, "shadow_silk": 60, "moon_fang": 60, "soul_ash": 60, "votive_wax": 60, "mana_ore": 60, "rune_stone": 60, "alch_oil": 50, "mana_stone": 120, "arcane_ink": 120}  # 마법 재료 10개 = 정가 50% (C-112, 임시)
 @export var market_days: PackedInt32Array = [4, 10, 18, 25]
+## 되풀이해 사는 것 셋 (8일부터 날마다 하나씩): 첫 값 · 살 때마다 오르는 값. 결전에서 지면 첫 값으로
+@export var deal_from_day: int = 8
+@export var shop_deals: Dictionary = {"deal_blood": {"price": 100, "step": 50}, "deal_hired": {"price": 120, "step": 60}, "deal_flag": {"price": 150, "step": 100}}
+@export var deal_blood: int = 12
 ## 상인 시세 (C-187, 임시 C-004): 기간 (일) · 찾는 것 ① · ② · 넘쳐 나는 것 · 장날 ③ · 같은 날 같은 물건 n번째 묶음부터 × 배율
 @export var market_period_days: int = 3
 @export var market_want_main_mult: float = 1.8
@@ -597,7 +603,7 @@ static func act_off(key: String) -> bool:
 	"h_glutton": {"name": "먹보", "tier": "bad", "text": "음식을 하루 1인분 더 먹음 (없으면 피로 +10)"},
 	"h_sturdy": {"name": "튼튼함", "tier": "normal", "text": "HP +10%"},
 	"h_calm": {"name": "침착함", "tier": "normal", "text": "적의 노림을 받으면 1초를 더 범"},
-	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 반나절)"},
+	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 1일)"},
 	"h_nimble": {"name": "날쌘", "tier": "good", "text": "박자 −0.2초"},
 	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복"},
 	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10%"},
@@ -780,7 +786,7 @@ static func act_off(key: String) -> bool:
 @export var audit_grade_s: int = 90
 @export var audit_grade_a: int = 70
 @export var audit_grade_b: int = 50
-@export var audit_grade_gold: Dictionary = {"S": 200, "A": 120, "B": 60, "C": 0}
+@export var audit_grade_gold: Dictionary = {"S": 160, "A": 100, "B": 60, "C": 0}
 @export var dine_suspicion: int = 30
 @export var refuse_suspicion: int = 15
 
@@ -799,7 +805,7 @@ static func act_off(key: String) -> bool:
 ## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
 @export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
 @export var fear_eff: Array[float] = [0.15, 0.25, 0.35]  # 일하는 사람마다 효율 (생산 · 공사)
-@export var fear_blood: PackedInt32Array = PackedInt32Array([4, 6, 8])  # 새벽마다 거두는 피의 합 (일하는 사람 한 명에 1까지)
+@export var fear_blood: PackedInt32Array = PackedInt32Array([6, 9, 12])  # 새벽마다 거두는 피의 합 (문을 잠그지 않은 사람 한 명에 1까지)
 @export var fear_shut: PackedInt32Array = PackedInt32Array([1, 1, 2])  # 문을 더 잠그는 사람
 @export var fear_word: PackedInt32Array = PackedInt32Array([2, 3, 4])  # 새벽마다 오르는 의심 (밀고)
 @export var fear_levy: Dictionary = {"plank": 3, "brick": 3, "food": 2}  # 문을 잠근 집 하나마다 거두는 것
@@ -809,7 +815,7 @@ static func act_off(key: String) -> bool:
 @export var fear_stage_residents: int = 8
 @export var fear_stage_blood: int = 6
 ## 5일 피난민: 모두 · 사제만 빼고 · 돌려보냄 → 저울
-@export var refugee_scale: Dictionary = {"all": 12, "no_priest": 4, "away": -12}
+@export var refugee_scale: Dictionary = {"all": 12, "no_priest": 4, "away": -20}
 ## 요나스의 가족: 사실을 말함 + · 노자 · 살려 준 가족의 소문 − · 살려 준 사람에게 말함 + (두 사람 기분 +)
 @export var lie_truth_suspicion: int = 8
 @export var lie_send_gold: int = 20
@@ -817,8 +823,6 @@ static func act_off(key: String) -> bool:
 @export var lie_hint_suspicion: int = 3
 @export var lie_known_mood: int = 8
 ## 불빛 속 낚아채기가 한 밤에 이만큼이면 멀리서 본 사람이 생김 · 그 이야기는 며칠에 한 번
-@export var lie_lit_from: int = 3
-@export var lie_lit_gap: int = 3
 ## 첫 움막이 이 칸 안이면 창에서 영주 집 뒷문이 보임 · 그때 말이 어긋나면 더 붙는 의심
 @export var lie_door_cells: int = 12
 @export var lie_door_suspicion: int = 3

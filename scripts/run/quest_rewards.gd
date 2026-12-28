@@ -5,12 +5,12 @@ extends RefCounted
 
 const TABLE: Array[Dictionary] = [
 	{"gold": 20, "res": {}, "exp": 0, "spoils": 0},
-	{"gold": 40, "res": {"plank": 8, "brick": 8}, "exp": 30, "spoils": 0},
-	{"gold": 70, "res": {"plank": 12, "brick": 12, "steel": 5}, "exp": 60, "spoils": 1},
-	{"gold": 120, "res": {"plank": 15, "brick": 15, "steel": 10}, "exp": 100, "spoils": 2},
+	{"gold": 20, "res": {"plank": 8, "brick": 8}, "exp": 30, "spoils": 0},
+	{"gold": 40, "res": {"plank": 12, "brick": 12, "steel": 5}, "exp": 60, "spoils": 1},
+	{"gold": 60, "res": {"plank": 15, "brick": 15, "steel": 10}, "exp": 100, "spoils": 2},
 ]
 ## 하위 단계 하나를 끝낼 때마다 (메인 · 서브)
-const STEP_GOLD: int = 15
+const STEP_GOLD: int = 0
 const NAMES: Array[String] = ["쉬움", "보통", "어려움", "매우 어려움"]
 
 
@@ -33,7 +33,7 @@ static func text(grade: int) -> String:
 	var r: Dictionary = row(grade)
 	var parts: PackedStringArray = ["금화 %d" % int(r.gold)]
 	for key: String in r.res:
-		parts.append("%s %d" % [TerritoryLogic.resource_name(key), int(r.res[key])])
+		parts.append("%s %d" % [Goods.title(key), int(r.res[key])])
 	if int(r.exp) > 0:
 		parts.append("경험치 %d" % int(r.exp))
 	if int(r.spoils) > 0:
@@ -51,5 +51,5 @@ static func give_resources(t: TerritoryLogic, grade: int) -> PackedStringArray:
 	parts.append("금화 +%d" % int(r.gold))
 	for key: String in r.res:
 		t.gain(key, int(r.res[key]))
-		parts.append("%s +%d" % [TerritoryLogic.resource_name(key), int(r.res[key])])
+		parts.append("%s +%d" % [Goods.title(key), int(r.res[key])])
 	return parts

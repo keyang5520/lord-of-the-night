@@ -65,8 +65,8 @@ func _run() -> void:
 	run.opening.skip()
 	run.night_index = 8  # 10일 밤 앞
 	for named: String in ["h_bram", "h_kas", "h_sera"]:
-		if not BaronScenes.has_named(run, named):
-			var data: RescueData = RescueLog.rescue_data(named)
+		if not run.has_named(named):
+			var data: RescueData = RescueData.of(named)
 			run.add_hunter(2, data.job, data.display_name, named)
 	var t: TerritoryLogic = run.territory
 	t.day = 10
@@ -102,7 +102,7 @@ func _run() -> void:
 	((scene.cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene.cutscene), "카스의 부탁을 고름")
-	_check(String(BaronPlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
+	_check(String(FinalePlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
 	print("[12일 저녁]")
 	run.field_flags["gate:east"] = true
 	scene.open_gate()
@@ -144,7 +144,7 @@ func _run() -> void:
 			break
 		ending._advance()
 		await _frames(1)
-	var order: Array = ["찾았다", "무릎을 꿇고", "지하 감옥", "다시 켜면", "세바스가 지도를", "나라를 지으시죠", "문을 맡긴다", "1막 끝"].map(func(w: String) -> int: return text.find(w))
+	var order: Array = ["찾았다", "무릎을 꿇고", "지하 감옥", "수도 기록청", "문을 맡긴다", "다시 켜면", "나라를 지으시죠"].map(func(w: String) -> int: return text.find(w))
 	var sorted: Array = order.duplicate()
 	sorted.sort()
 	_check(order == sorted and not order.has(-1), "장면 순서 %s" % [order])

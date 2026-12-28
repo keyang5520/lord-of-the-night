@@ -42,7 +42,7 @@ func _run_at(day: int, joined: Array = []) -> RunState:
 	run.territory.buildings.append({"uid": 9902, "id": "hunters_guild", "pos": Vector2i(0, 0), "days_left": 0, "level": 1, "assigned": "", "build_min": 0})
 	run.levels["lord"] = mini(day + 1, 10)
 	for named: String in ["h_brann", "h_bram"] + joined:
-		var d: RescueData = RescueLog.rescue_data(named)
+		var d: RescueData = RescueData.of(named)
 		run.add_hunter(d.join_star, d.job, d.display_name, named)
 		for h: Dictionary in run.hunter_list:
 			run.levels[h.id] = maxi(day - 1, 1)
@@ -104,14 +104,14 @@ func _win() -> void:
 		night.recruited.connect(run.rescue_log.on_rescued)
 		_fight(night, String(SITE[named]))
 		var encounter: EncounterData = run.night_encounter(asks[0])
-		_check(encounter.dark_kind == "rescue" and encounter.beats != null and String(encounter.party[-1].id) == RunState.RESCUE_GUEST_ID, "%s: 구출 전투 · 손님으로 갇힌 동료" % named)
+		_check(encounter.dark_kind == "rescue" and encounter.beats != null and String(encounter.party[-1].id) == GuestIds.RESCUE, "%s: 구출 전투 · 손님으로 갇힌 동료" % named)
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		_check(run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == SKILL[named]) and run.gear_rack.exclusives.get(named, "") == "core" and run.rescue_log.oath_scenes.is_empty(), "%s: 스킬 · 전용 재료 한 번 · 서약 장면은 다시 안 보임" % named)
 		run.rescue_log.on_rescued("oath:" + named)
 		_check(run.hunter_list.size() == 3, "%s: 두 번 불러도 한 명" % named)
 		night.site = "castle"
 		var notes: Array = _next_dawn(run, night)
-		for line: String in RescueLog.rescue_data(named).dawn_lines.split("|", false):
+		for line: String in RescueData.of(named).dawn_lines.split("|", false):
 			_check(notes.any(func(n: String) -> bool: return n.contains(line.get_slice(": ", 1))), "%s: 다음 새벽 한마디 「%s」" % [named, line.get_slice(": ", 1)])
 		_check(run.rescue_log.rescue_talks.is_empty() and not _here(_night(run)).has(named), "%s: 다음 밤엔 안 나옴" % named)
 	# 칸이 찼을 때
@@ -172,7 +172,7 @@ func _together() -> void:
 		_check(run.last_level_ups.has("lord") or int(run.levels.lord) >= run.level_cap_of("lord"), "%s: 이기며 레벨이 오름 %s" % [named, run.last_level_ups])
 		var kept: bool = true
 		for who: String in left:
-			var mine: String = id if who == RunState.RESCUE_GUEST_ID else who
+			var mine: String = id if who == GuestIds.RESCUE else who
 			var data: UnitData = run.unit_view(mine)
 			if float(left[who]) > 0.0 and absf(run.carried_hp(data) / float(data.max_hp) - float(left[who])) > 0.03:
 				kept = false
@@ -253,7 +253,7 @@ func _late() -> void:
 	for named: String in DAY:
 		var joined: Array = DAY.keys().slice(0, DAY.keys().find(named))
 		var run: RunState = _run_at(int(DAY[named]), joined)
-		var data: RescueData = RescueLog.rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		var size: int = run.hunter_list.size()
 		var stay: bool = true
 		var said: bool = true
@@ -338,7 +338,7 @@ func _early_exp() -> void:
 	var got: Array = []
 	for day: int in [1, 5, 9, 12]:
 		var at: RunState = _run_at(day)
-		var fight: DarkBattleLogic = DarkBattleLogic.from_encounter(at.night_encounter(ask), at)
+		var fight: DarkBattleLogic = at.battle_of(at.night_encounter(ask))
 		for u: BattleUnit in fight.units:
 			if u.team == BattleUnit.Team.ENEMY:
 				u.hp = 0
@@ -352,7 +352,7 @@ func _early_exp() -> void:
 	var logic: DarkBattleLogic = run.dark_battle(encounter, 3)
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
 	logic.run_to_end(600.0)
-	for id: String in ["lord", RunState.RESCUE_GUEST_ID]:
+	for id: String in ["lord", GuestIds.RESCUE]:
 		run.exp[id] = 9999
 	var lines: PackedStringArray = run.battle_done_lines(logic, encounter)
-	_check(logic.get_result() == BattleOutcome.Result.VICTORY and run.last_level_ups.has(RunState.RESCUE_GUEST_ID) and not lines.is_empty(), "손님이 레벨이 올라도 레벨업 줄이 나옴 %s" % [lines])
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and run.last_level_ups.has(GuestIds.RESCUE) and not lines.is_empty(), "손님이 레벨이 올라도 레벨업 줄이 나옴 %s" % [lines])

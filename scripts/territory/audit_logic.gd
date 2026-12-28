@@ -105,7 +105,7 @@ func ledger_score(list: Array[Dictionary]) -> int:
 	var t: TerritoryLogic = _terr()
 	if taste == "plenty" and t.food >= 50:
 		score += 4
-	if taste == "diligent" and not WorkReport.work_status(t).any(func(w: Dictionary) -> bool: return w.id == "idle"):
+	if taste == "diligent" and t.idle_people().is_empty():
 		score += 8
 	return score
 
@@ -296,7 +296,7 @@ func finish() -> Array[String]:
 		" · 금화 +%d" % gold if gold > 0 else ""])
 	match grade:
 		"S":
-			lines.append("오토: \"평범하군요. 아주 평범해요. …그게 더 수상하지만.\" (제국 인장: 장터 −10%)")
+			lines.append("오토: \"평범하군요. 아주 평범해요. …그게 더 수상하지만.\"")
 			result.stamp = true
 		"C":
 			result.dine = "pending"
@@ -564,6 +564,8 @@ func load_dict(d: Dictionary) -> void:
 	for key in d.get("studied", []):
 		studied.append(String(key))
 	study_day = int(d.get("study_day", -1))
+	if study_day < _rules().audit_day - 1:  # 옛 저장 (3일부터 하루 한 장): 외운 것은 두고 연습은 감찰 전날에
+		study_day = -1
 	envoy_choice = String(d.get("envoy_choice", ""))
 	refugee_choice = String(d.get("refugee_choice", ""))
 	sun_note = bool(d.get("sun_note", false))

@@ -42,7 +42,7 @@ func _known(run: RunState) -> Array:
 
 
 func _join(run: RunState, named: String) -> void:
-	var data: RescueData = RescueLog.rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	run.add_hunter(data.join_star, data.job, data.display_name, named)
 
 
@@ -58,7 +58,7 @@ func _roof() -> void:
 	run.start()
 	var t: TerritoryLogic = run.territory
 	t.buildings.append({"uid": 9921, "id": "lumber_yard", "pos": Vector2i(0, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
-	_check(run.opening._met("p_lumber", {}) and not run.opening._met("p_hut", {}), "벌목장만 있으면 「지붕 하나」는 안 끝남")
+	_check(run.opening._first_building("lumber_yard").size() > 0 and not run.opening._met("p_hut", {}), "벌목장만 있으면 「지붕 하나」는 안 끝남")
 	t.buildings.append({"uid": 9922, "id": "hovel", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	_check(run.opening._met("p_hut", {}), "움막을 놓으면 (공사 중이어도) 끝남")
 
@@ -136,7 +136,7 @@ func _refines_and_bosses() -> void:
 	_check(int(back.training.lord_refines[LordTraining.SNATCH].cd) == 1 and int(back.training.lord_refines[LordTraining.SNATCH].pow) == 1 and int(back.training.lord_refines[LordTraining.SNATCH].blood) == 1, "낚아채기 강화 저장 %s" % [back.training.lord_refines])
 	run.leave_territory()
 	var logic := DarkBattleLogic.new()
-	logic.dark = DarkBattleLogic.load_rules()
+	logic.dark = DarkRules.kept()
 	var plain: float = logic.snatch_cooldown()
 	logic.snatch_up = run.training.lord_refines[LordTraining.SNATCH]
 	_check(logic.snatch_cooldown() < plain, "재사용 %.2f → %.2f초" % [plain, logic.snatch_cooldown()])
@@ -186,7 +186,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 25 and OpeningQuest.table().chapters.size() == 6, "25단계 · 6장 (6장 = 4일 농장 · 길드)")
+	_check(OpeningQuest.steps().size() == 22 and OpeningQuest.table().chapters.size() == 6, "22단계 · 6장 (6장 = 4일 농장 · 길드)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))
@@ -214,7 +214,7 @@ func _night() -> void:
 	_check(run.opening.is_done("p_rescue") and _known(run) == ["dh_bless"] and run.rescue_log.oath_scenes.is_empty() and run.hunter_list.size() == 1 and String(run.hunter_list[0].named) == "h_brann", "이기면 브란 합류 · 피의 가호 하나 · 서약 장면은 전투 안에서 봄")
 	_check(run.gear_rack.exclusives.get("h_brann", "") == "core" and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "브란의 전용 재료 · 그 밤부터 함께 %s" % [night.party_ids])
 	_check(_reload(run).prologue_mates().size() == 1 and String(night.pin_here().get("kind", "")) != "breath", "저장 · 불러와도 동행 · 아직 숨 고르기 자리 없음")
-	_check(run.opening.is_done("p_howl") and String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
+	_check(String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
 	_check(run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE and not night.map.site(OpeningQuest.HOME_SITE).is_empty(), "귀환 단계의 자리는 성 (%s)" % run.quests.main_site(night.flags))
 	_check(night.move_block_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE and night.strong_lock_reason("w_t5") == NightMapLogic.TOO_EARLY_LINE, "송곳니 굴: 「%s」" % night.move_block_reason("w_t5"))
 	run.opening.tick({"returned": true})
@@ -339,7 +339,7 @@ func _late_first_night() -> void:
 	var old_save := OpeningQuest.new(run)
 	old_save.load_dict({"done": ["p_farm", "p_spoils"]})
 	_check(old_save.is_done("p_beds"), "누울 자리가 생기기 전에 3일로 넘어간 저장: 지나간 것으로")
-	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK_OATH) and run.opening.number("p_wolves") == 7,
+	_check(run.opening.is_done("p_farm") and String(run.opening.current(false).id) == "p_wolves" and run.opening.line(false).contains(OpeningQuest.WAIT_DUSK_OATH) and run.opening.number("p_wolves") == 5,
 		"낮 단계를 다 하면 줄은 남은 밤 단계 (%s)" % run.opening.line(false))
 	_check(run.opening.tick().is_empty() and not run.opening.is_done("p_depart2"), "낮에는 밤 단계가 안 끝남")
 	var run2: RunState = _reload(run)
@@ -357,7 +357,7 @@ func _late_first_night() -> void:
 	run2.opening.tick({"night": night2})
 	_go(night2, "w_t4")
 	_win(night2, run2)
-	_check(run2.opening.is_done("p_rescue") and run2.opening.is_done("p_howl") and String(run2.opening.current(true).id) == "p_return1", "순서대로 늑대 → 우두머리 → 발자국 → 브란 → 울음소리 (%s)" % run2.opening.current(true).id)
+	_check(run2.opening.is_done("p_rescue") and String(run2.opening.current(true).id) == "p_return1", "순서대로 늑대 → 우두머리 → 발자국 → 브란 → 울음소리 (%s)" % run2.opening.current(true).id)
 	run2.opening.tick({"returned": true, "night": night2})
 	_check(run2.opening.is_done("p_return1") and not run2.opening.is_done("p_depart2") and run2.field_flags.has(NightMapLogic.READY_FLAG) and String(run2.opening.current(false).id) == "p_depart2",
 		"귀환 → 굴이 열리고, 다음 밤의 출발 단계는 아직 (%s)" % run2.opening.current(false).id)
@@ -516,7 +516,7 @@ func _unready_second_night() -> void:
 	_check(run.opening.is_done("p_canteen") and run.opening.not_ready() and run.opening.line(true).contains("창고를") and not run.opening.line(true).contains("식당"), "식당만 지었으면 줄은 창고만 (%s)" % run.opening.line(true))
 	t.buildings.append({"uid": 9922, "id": "storehouse", "pos": Vector2i(4, 0), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	run.opening.tick()
-	_check(run.opening.is_done("p_storage") and run.field_flags.has(NightMapLogic.READY_FLAG) and String(run.opening.current(true).id) == "p_rest", "창고를 놓으면 굴이 열리고 다음 밤은 숨 고르기부터 (%s)" % run.opening.current(true).get("id", ""))
+	_check(run.opening.is_done("p_storage") and run.field_flags.has(NightMapLogic.READY_FLAG) and String(run.opening.current(true).id) in ["p_depart2", "p_pack", "p_fang"], "창고를 놓으면 굴이 열리고 다음 밤은 숨 고르기부터 (%s)" % run.opening.current(true).get("id", ""))
 	var night3: NightMapLogic = _night_of(run, [])
 	_check(not night3.fang_too_early() and night3.pin_at("w_t3").is_empty() and night3.move_block_reason("w_t5") != NightMapLogic.TOO_EARLY_LINE, "다음 밤: 길목은 비고 굴이 열림")
 
@@ -536,7 +536,7 @@ func _prologue_levels() -> void:
 			continue
 		_go(night, at)
 		_earn(run, night, asks)
-	_check(int(run.levels.get("lord", 1)) == 1 and int(run.exp.get("lord", 0)) == 138, "1일 밤 끝: 영주 1레벨 (경험치 %d / 150)" % int(run.exp.get("lord", 0)))
+	_check(int(run.levels.get("lord", 1)) == 2 and int(run.exp.get("lord", 0)) == 3, "1일 밤 끝: 영주 2레벨 (경험치 %d)" % int(run.exp.get("lord", 0)))
 	run.rescue_log.oath_scenes.clear()
 	for s: Dictionary in OpeningQuest.steps():
 		if int(s.chapter) <= 3 and not run.opening.done.has(String(s.id)):

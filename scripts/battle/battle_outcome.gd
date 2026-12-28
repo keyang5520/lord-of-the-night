@@ -2,7 +2,7 @@ class_name BattleOutcome
 extends RefCounted
 ## 전투 결과 틀 (C-203 10-2): 밖 (RunState · NightMapLogic · 보상 · 리포트)이 전투에서 읽는 것만 모은 부모.
 ## 옛 전투 BattleLogic과 새 전투 DarkBattleLogic이 둘 다 이것을 따른다 — 웹으로 치면 두 구현이 같이 지키는 인터페이스 + 같이 쓰는 정산 함수.
-## 만들기는 각자 `from_encounter(encounter, run)` (돌려주는 타입이 달라 여기엔 없음).
+## 만들기는 각자 `from_encounter(encounter, side)` (돌려주는 타입이 달라 여기엔 없음).
 ## 단계 6에서 옛 전투를 지우면 「옛 전투만」 표시가 붙은 값도 같이 지운다.
 
 ## RETREAT (철수) = 새 전투 「빛에 밀려남」. 옛 전투는 안 씀. 숫자는 저장 · 비교에 쓰이니 끝에만 붙임
@@ -296,3 +296,8 @@ static func _filter(list: Array[BattleUnit], condition: Callable) -> Array[Battl
 ## 화면 · 로그용 초: 2.5 → "2.5", 4.0 → "4"
 static func sec(seconds: float) -> String:
 	return str(roundi(seconds)) if is_equal_approx(seconds, roundf(seconds)) else "%.1f" % seconds
+
+
+## 달아난 목격자가 남길 의심
+func get_suspicion() -> int:
+	return 0

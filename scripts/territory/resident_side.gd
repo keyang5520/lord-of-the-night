@@ -41,31 +41,7 @@ static func resident_view(scene: TerritoryScene, id: int) -> void:
 	var rank: String = book.rank_label(p)
 	var wage: String = scene.terr.wages.wage_text(p)
 	var owed: int = int(p.get("debt", 0))
-	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 숙련공 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
-		var bits: PackedStringArray = []
-		if rank != "":
-			bits.append(rank)
-		if wage != "":
-			bits.append(wage)
-		elif rank == "":
-			bits.append("밀린 품삯 %d" % owed)
-		var mark := Label.new()
-		mark.name = "RankMark"
-		mark.text = " · ".join(bits)
-		var tips: PackedStringArray = []
-		if rank != "":
-			tips.append(book.rank_tip(p))
-		if scene.terr.wages.wage_of(p) > 0 and rank == "":
-			tips.append("품삯 하루 금화 %d (06:00)" % scene.terr.wages.wage_of(p))
-		elif wage != "" and scene.terr.wages.wage_of(p) == 0:
-			tips.append("일터가 없으면 품삯이 없습니다")
-		if owed > 0:
-			tips.append("밀린 품삯 %d" % owed)
-		mark.tooltip_text = "\n".join(tips)
-		mark.mouse_filter = Control.MOUSE_FILTER_STOP
-		mark.add_theme_font_size_override("font_size", 13)
-		mark.add_theme_color_override("font_color", CozyTheme.WARN)
-		name_row.add_child(mark)
+	_rank_and_wage(scene, book, p, name_row, rank, wage, owed)
 	var hunger: int = scene.terr.hunger_stage(p)
 	if hunger > 0:  # 배고픔 표정 (C-015)
 		var hungry := scene.row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
@@ -115,32 +91,7 @@ static func resident_view(scene: TerritoryScene, id: int) -> void:
 		stats.append([stat[0], stat[1], stat[2], stat[3], "BarStage_" + String(stat[4]), ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[4]), int(stat[1]))]).strip_edges()])
 	scene.side_bars(stats)
 	DaySceneUi.bet_section(scene, p)  # 일 내기 (C-309)
-	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥ 같은 집에 (C-031 ①)
-	var actions := HFlowContainer.new()
-	var life: VillageLife = scene.terr.life
-	var gaze_why: String = life.gaze_block(p)
-	var gaze := Button.new()
-	gaze.name = "GazeButton"
-	gaze.text = "눈빛 %d/%d" % [life.gaze_left(), scene.terr.rules.gaze_per_day]
-	gaze.disabled = gaze_why != "" or scene.day_done
-	gaze.tooltip_text = "창가의 눈빛: %d시간 동안 일 속도 +%d%% · 안 지침 · 눈이 붉게 빛남. 쓸 때마다 의심 +%d%s%s" % [scene.terr.rules.gaze_minutes / 60, roundi(scene.terr.rules.gaze_speed * 100), life.gaze_suspicion(),
-		" (목마른 영주: 굶주린 눈은 감추기 어려움)" if scene.terr.lord_thirsty() else "", "\n못 씀: " + gaze_why if gaze_why != "" else ""]
-	gaze.pressed.connect(func() -> void:
-		scene.add_event(life.gaze(p))
-		scene.refresh())
-	actions.add_child(gaze)
-	var crush: int = life.crush_of(int(p.id))
-	if crush >= 0:
-		var together := Button.new()
-		together.name = "TogetherButton"
-		var pair: Array = life.crushes[crush]
-		var other: Dictionary = book.by_id(int(pair[1]) if int(pair[0]) == int(p.id) else int(pair[0]))
-		together.text = "♥ %s 같은 집에" % BattleTypes.josa(String(other.get("name", "?")), "과", "와")
-		together.pressed.connect(func() -> void:
-			scene.add_event(life.place_together(crush))
-			scene.refresh())
-		actions.add_child(together)
-	scene.side_box.add_child(actions)
+	_touch_buttons(scene, book, p)
 	# ── 탭 3개: 일 · 집 / 기분 / 사람
 	scene.side_tabs("ResidentTab_", {"work": "일 · 집", "mood": "기분", "people": "사람"}, scene.resident_tab, func(key: String) -> void:
 		scene.resident_tab = key
@@ -167,6 +118,65 @@ static func resident_view(scene: TerritoryScene, id: int) -> void:
 				scene.open_view("residents")))
 		scene.side_box.add_child(away)
 	scene.back_to("residents")
+
+
+## 이름 옆 「★3 숙련공 · 품삯 4」 · 밀린 품삯
+static func _rank_and_wage(scene: TerritoryScene, book: ResidentBook, p: Dictionary, name_row: HBoxContainer, rank: String, wage: String, owed: int) -> void:
+	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 숙련공 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
+		var bits: PackedStringArray = []
+		if rank != "":
+			bits.append(rank)
+		if wage != "":
+			bits.append(wage)
+		elif rank == "":
+			bits.append("밀린 품삯 %d" % owed)
+		var mark := Label.new()
+		mark.name = "RankMark"
+		mark.text = " · ".join(bits)
+		var tips: PackedStringArray = []
+		if rank != "":
+			tips.append(book.rank_tip(p))
+		if scene.terr.wages.wage_of(p) > 0 and rank == "":
+			tips.append("품삯 하루 금화 %d (06:00)" % scene.terr.wages.wage_of(p))
+		elif wage != "" and scene.terr.wages.wage_of(p) == 0:
+			tips.append("일터가 없으면 품삯이 없습니다")
+		if owed > 0:
+			tips.append("밀린 품삯 %d" % owed)
+		mark.tooltip_text = "\n".join(tips)
+		mark.mouse_filter = Control.MOUSE_FILTER_STOP
+		mark.add_theme_font_size_override("font_size", 13)
+		mark.add_theme_color_override("font_color", CozyTheme.WARN)
+		name_row.add_child(mark)
+
+
+## 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 같은 집에
+static func _touch_buttons(scene: TerritoryScene, book: ResidentBook, p: Dictionary) -> void:
+	# 영주의 손길: 창가의 눈빛 (C-031 ⑥) · 불러서 칭찬 · 경고 · ♥ 같은 집에 (C-031 ①)
+	var actions := HFlowContainer.new()
+	var life: VillageLife = scene.terr.life
+	var gaze_why: String = life.gaze_block(p)
+	var gaze := Button.new()
+	gaze.name = "GazeButton"
+	gaze.text = "눈빛 %d/%d" % [life.gaze_left(), scene.terr.rules.gaze_per_day]
+	gaze.disabled = gaze_why != "" or scene.day_done
+	gaze.tooltip_text = "창가의 눈빛: %d시간 동안 일 속도 +%d%% · 안 지침 · 눈이 붉게 빛남. 쓸 때마다 의심 +%d%s%s" % [scene.terr.rules.gaze_minutes / 60, roundi(scene.terr.rules.gaze_speed * 100), life.gaze_suspicion(),
+		" (목마른 영주: 굶주린 눈은 감추기 어려움)" if scene.terr.lord_thirsty() else "", "\n못 씀: " + gaze_why if gaze_why != "" else ""]
+	gaze.pressed.connect(func() -> void:
+		scene.add_event(life.gaze(p))
+		scene.refresh())
+	actions.add_child(gaze)
+	var crush: int = life.crush_of(int(p.id))
+	if crush >= 0:
+		var together := Button.new()
+		together.name = "TogetherButton"
+		var pair: Array = life.crushes[crush]
+		var other: Dictionary = book.by_id(int(pair[1]) if int(pair[0]) == int(p.id) else int(pair[0]))
+		together.text = "♥ %s 같은 집에" % BattleTypes.josa(String(other.get("name", "?")), "과", "와")
+		together.pressed.connect(func() -> void:
+			scene.add_event(life.place_together(crush))
+			scene.refresh())
+		actions.add_child(together)
+	scene.side_box.add_child(actions)
 
 
 ## 「일 · 집」 탭: 일 · 칸 · 근무 · 사혈 · 집을 누르면 펼쳐지는 버튼 하나씩 + 솜씨 · 특성

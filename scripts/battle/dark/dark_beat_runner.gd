@@ -188,7 +188,8 @@ func _do(row: Dictionary) -> void:
 func _spawn(id: String, at: Vector2, flags: PackedStringArray = []) -> DarkUnit:
 	var data: UnitData = roster.get(id)
 	if data == null:
-		push_error("전투 진행표: 모르는 적 '%s'" % id)
+		if not ResourceLoader.exists("res://data/enemies/%s.tres" % id):  # 명단에만 없으면 낮에 빼낸 적 (세바스의 심부름): 안 옴
+			push_error("전투 진행표: 모르는 적 '%s'" % id)
 		return null
 	var unit := DarkUnit.new(data, BattleUnit.Team.ENEMY)
 	unit.role = DarkTypes.ROLE_IDS.get(data.light_role, DarkTypes.Role.FIGHTER)

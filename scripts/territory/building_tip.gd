@@ -39,7 +39,7 @@ static func _cost_line(t: TerritoryLogic, data: BuildingData) -> String:
 		var n: int = int(cost[key])
 		if n <= 0:
 			continue
-		var text: String = "%s %d" % [TerritoryLogic.resource_name(key), n]
+		var text: String = "%s %d" % [Goods.title(key), n]
 		parts.append("[color=%s]%s[/color]" % [RED, text] if t.available(key) < n else text)
 	var mins: int = int(data.build_seconds)  # 게임 분 (C-153)
 	var span: String = ("%d시간 %d분" % [mins / 60, mins % 60] if mins % 60 != 0 else "%d시간" % (mins / 60)) if mins >= 60 else "%d분" % mins

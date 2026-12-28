@@ -26,20 +26,7 @@ static func build(scene: TerritoryScene, id: String) -> void:
 	var head: HBoxContainer = parts[0]
 	var box: VBoxContainer = parts[1]
 	var name_row: HBoxContainer = parts[2]
-	var stars := Label.new()
-	stars.name = "HunterStars"
-	stars.text = "★".repeat(int(info.star))
-	stars.add_theme_font_size_override("font_size", 14)
-	stars.add_theme_color_override("font_color", ResidentManager.GOLD)
-	name_row.add_child(stars)
-	if in_party:
-		var sword := Label.new()
-		sword.name = "HunterPartyMark"
-		sword.text = "⚔"
-		sword.tooltip_text = "오늘 밤 파티"
-		sword.mouse_filter = Control.MOUSE_FILTER_STOP
-		sword.add_theme_font_size_override("font_size", 14)
-		name_row.add_child(sword)
+	_name_marks(info, in_party, name_row)
 	var job: String = String(h.get("job", ""))
 	var sub := Label.new()
 	sub.name = "HunterRole"
@@ -72,6 +59,41 @@ static func build(scene: TerritoryScene, id: String) -> void:
 		stats.append(["경험치", clampi(roundi(100.0 * have / need), 0, 100), true, "다음 레벨까지 %d / %d" % [have, need], "HunterBar_exp", "%d / %d" % [have, need]])
 	scene.side_bars(stats)
 	DaySceneUi.mate_section(scene, id)  # 동료의 낮 (C-309)
+	_buttons(scene, id, run, side)
+	# 탭 3 (마지막에 본 탭을 기억, 영지민 탭과 따로)
+	scene.side_tabs("HunterTab_", TAB_NAMES, scene.hunter_tab, func(key: String) -> void:
+		scene.hunter_tab = key
+		scene.refresh())
+	match String(scene.hunter_tab):
+		"skill":
+			_skill_tab(side, id, info)
+		"story":
+			_story_tab(side, run, id, h)
+		_:
+			_work_tab(scene, side, run, id, h)
+	_back(scene, id)
+
+
+## 이름 옆 ★ · 파티
+static func _name_marks(info: Dictionary, in_party: bool, name_row: HBoxContainer) -> void:
+	var stars := Label.new()
+	stars.name = "HunterStars"
+	stars.text = "★".repeat(int(info.star))
+	stars.add_theme_font_size_override("font_size", 14)
+	stars.add_theme_color_override("font_color", ResidentManager.GOLD)
+	name_row.add_child(stars)
+	if in_party:
+		var sword := Label.new()
+		sword.name = "HunterPartyMark"
+		sword.text = "⚔"
+		sword.tooltip_text = "오늘 밤 파티"
+		sword.mouse_filter = Control.MOUSE_FILTER_STOP
+		sword.add_theme_font_size_override("font_size", 14)
+		name_row.add_child(sword)
+
+
+## 버튼: 파티 · 상태창
+static func _buttons(scene: TerritoryScene, id: String, run: RunState, side: Control) -> void:
 	# 버튼: 파티 · 상태창
 	var table: CompanionTable = scene.manager.tables.hunter
 	var why: String = table.party_block(id)
@@ -98,18 +120,6 @@ static func build(scene: TerritoryScene, id: String) -> void:
 	side.add_child(actions)
 	if why != "":
 		add_line(side, why, 13, CozyTheme.INK2, "HunterPartyWhy")
-	# 탭 3 (마지막에 본 탭을 기억, 영지민 탭과 따로)
-	scene.side_tabs("HunterTab_", TAB_NAMES, scene.hunter_tab, func(key: String) -> void:
-		scene.hunter_tab = key
-		scene.refresh())
-	match String(scene.hunter_tab):
-		"skill":
-			_skill_tab(side, id, info)
-		"story":
-			_story_tab(side, run, id, h)
-		_:
-			_work_tab(scene, side, run, id, h)
-	_back(scene, id)
 
 
 ## 「일 · 집」: 낮 일 · 집 · 피로 저녁 · 특성

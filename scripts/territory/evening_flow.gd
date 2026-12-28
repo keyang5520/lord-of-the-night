@@ -105,8 +105,8 @@ static func dusk(scene: TerritoryScene) -> void:
 	elif not meal.is_empty():
 		scene.add_event("18:00 영주 식사: 피 %d (남은 피 %d)" % [int(meal.get("eaten", 0)), scene.terr.blood])
 	scene.refresh()
-	if not meal.is_empty() and bool(meal.get("lord_fed", true)) and scene.the_run.opening != null and scene.the_run.opening.active() and not scene.the_run.field_flags.has("first_meal_told"):
-		scene.the_run.field_flags["first_meal_told"] = true  # 서장 첫 식사 (C-150): 피 칸이 붉게 3번 · 세바스 한 줄 ([혼자 하기]도)
+	if not meal.is_empty() and bool(meal.get("lord_fed", true)) and scene.the_run.opening != null and scene.the_run.opening.active() and not scene.the_run.field_flags.has(Flags.FIRST_MEAL_TOLD):
+		scene.the_run.field_flags[Flags.FIRST_MEAL_TOLD] = true  # 서장 첫 식사 (C-150): 피 칸이 붉게 3번 · 세바스 한 줄 ([혼자 하기]도)
 		scene.hud.flash_cell("blood")
 		var left: int = scene.terr.blood
 		scene.get_tree().create_timer(1.1).timeout.connect(func() -> void:
@@ -236,7 +236,7 @@ static func baron_evening(scene: TerritoryScene) -> bool:
 	if scene.the_run.is_quiet_day():
 		return false
 	if BaronPlan.supper_due(scene.the_run):
-		scene.the_run.field_flags["supper12"] = true
+		scene.the_run.field_flags[Flags.SUPPER12] = true
 		scene.play_story(BaronScenes.supper(scene.the_run), scene.open_gate)
 		return true
 	if scene.prep_asked == scene.terr.day or not BaronPlan.prep_due(scene.the_run):
@@ -268,9 +268,9 @@ static func can_skip_to_dawn(scene: TerritoryScene) -> bool:
 
 ## 1일 안내를 다 따라왔으면 빈 오후 없이 저녁으로 (한 번만, [혼자 하기]는 버튼으로)
 static func guide_dusk_due(scene: TerritoryScene) -> bool:
-	if not scene.terr.guide_on or scene.the_run.field_flags.has("dusk_auto") or scene.tool_mode != TerritoryScene.Mode.SELECT or String(scene.the_run.opening.current(false).get("id", "")) != "p_depart" or not can_skip_to_dusk(scene):
+	if not scene.terr.guide_on or scene.the_run.field_flags.has(Flags.DUSK_AUTO) or scene.tool_mode != TerritoryScene.Mode.SELECT or String(scene.the_run.opening.current(false).get("id", "")) != "p_depart" or not can_skip_to_dusk(scene):
 		return false
-	scene.the_run.field_flags["dusk_auto"] = true
+	scene.the_run.field_flags[Flags.DUSK_AUTO] = true
 	return true
 
 

@@ -16,12 +16,13 @@ const JOIN_STEPS: Dictionary = {"p_rescue": BRANN, "p_pack": BRAM}
 ## 송곳니 굴 (서 5칸 경계 강적)
 const FANG_SITE: String = "w_t5"
 ## 밤 단계의 자리: 세바스가 말할 때 지도가 그리로 옮겨 가 가리킴 (C-267, 새 이야기)
-const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_tracks": "w_t3", "p_rescue": "w_t4", "p_pack": "w_t3", "p_fang": "w_t5"}
+const STEP_SITES: Dictionary = {"p_wolves": "w_t1", "p_alpha": "w_t2", "p_rescue": "w_t4", "p_pack": "w_t3", "p_fang": "w_t5"}
 ## 귀환 단계가 가리키는 자리 (밤 지도의 성)
 const HOME_SITE: String = "castle"
 const FANG_TOOTH: String = "ashen_fang_tooth"
 const END_LINE: String = "축하드립니다. 이제 아가씨는 공식적으로 이 동네의 괴물이십니다."
 ## 새 이야기: 시계 옆 [저녁까지 ▶▶] 버튼이 있음 (territory_scene.can_skip_to_dusk)
+const DUSK_GO: String = "해가 졌습니다 · 갈림길을 눌러 출발"
 const WAIT_DUSK_OATH: String = "18:00부터 출발 · 그전에는 영지 돌보기 (시계 옆 [저녁까지 ▶▶]로 넘김)"
 
 ## 새 이야기의 1일 밤 장 · 귀환 단계 · 송곳니 굴을 여는 두 단계 (1일 밤 귀환 + 창고)
@@ -62,6 +63,8 @@ const TABLE_PATH: String = "res://data/story/prologue_oath.tres"
 static var _table: OpeningTable = null
 
 ## 끝낸 단계 id
+## 지금 밤 지도의 깃발 (GameStore.night_map이 넣음, 밤이 아니면 {})
+var night_flags: Dictionary = {}
 var done: Array[String] = []
 ## 화면이 알려 준 일: spoils
 var notes: Dictionary = {}
@@ -113,13 +116,13 @@ static func chapter_title(n: int) -> String:
 
 ## 서장 중인가 (끝났거나 건너뛰면 false)
 func active() -> bool:
-	return not skipped and done.size() < steps().size()
+	return not skipped and steps().any(func(s: Dictionary) -> bool: return not done.has(String(s.id)))
 
 
 ## 서쪽만 보는 때 (C-143 5장): 서장 중이고 아직 송곳니를 안 잡음. 영지 분노 · 남작군 ⚑ 멈춤 · 서쪽 안개 장벽
 func west_phase() -> bool:
 	var run: RunState = _r()
-	return active() and run != null and not run.field_flags.has("slain:" + FANG_SITE)
+	return active() and run != null and not run.field_flags.has(Flags.SLAIN + FANG_SITE)
 
 
 ## 서장을 건너뜀 (옛 저장 · 중간부터 시작하는 테스트)
@@ -187,7 +190,7 @@ func _beds_left(s: Dictionary, night: bool) -> bool:
 	if night or String(s.id) != BEDS_STEP:
 		return false
 	var run: RunState = _r()
-	return done.has("p_fang") or (run != null and run.field_flags.has("slain:" + FANG_SITE))
+	return done.has("p_fang") or (run != null and run.field_flags.has(Flags.SLAIN + FANG_SITE))
 
 
 ## 낮 안내가 이 단계 뒤의 것을 열어도 되나: 끝났거나, 뒤로 미뤄 둔 것 (못 끝낸 1일 밤 단계 · 송곳니 뒤의 「누울 자리」, 꼭 따라가기의 after)
@@ -250,7 +253,14 @@ func night_site() -> String:
 	var id: String = String(current(true).get("id", ""))
 	if RETURN_STEPS.has(id) or not_ready():
 		return HOME_SITE
+	if id == "p_rescue" and not _has_flag(Flags.CLUE + "west_tutorial:2", {}) and not _tracks_seen():  # 큰 발자국 앞을 지나 거미 숲으로
+		return "w_t3"
 	return String(STEP_SITES.get(id, ""))
+
+
+## 이 밤에 큰 발자국 (흔적 ②)을 살폈나
+func _tracks_seen() -> bool:
+	return night_flags.has(Flags.CLUE + "west_tutorial:2")
 
 
 func number(id: String) -> int:
@@ -261,21 +271,21 @@ func number(id: String) -> int:
 	return 0
 
 
-## 할 일 줄 글: 「서장 n/20 · 이름 — 끝 조건」. 낮에 밤 단계면 「해 질 녘을 기다림 — 갈림길을 누르면 넘김」 (C-150)
+## 할 일 줄 글: 「서장 · 이름 — 끝 조건」. 낮에 밤 단계면 「해 질 녘을 기다림 — 갈림길을 누르면 넘김」 (C-150)
 func line(night: bool) -> String:
 	var s: Dictionary = current(night)
 	if s.is_empty():
 		return _not_ready_line() if night and not_ready() else ""
 	var goal: String = String(s.goal)
 	if bool(s.night) and not night:
-		goal = WAIT_DUSK_OATH
+		goal = WAIT_DUSK_OATH if _r() == null or _r().territory == null or _r().territory.dusk_day != _r().territory.day else DUSK_GO
 	elif String(s.id) == COOK_STEP and _cook_missing():
 		goal = COOK_GOAL
 	elif String(s.id) == BEDS_STEP and _r() != null and _r().territory != null:
 		goal += BEDS_COUNT % [_beds_planned(_r().territory), _beds_needed(_r().territory)]
 	elif HAND_STEPS.has(String(s.id)) and _no_hand(String(HAND_STEPS[String(s.id)])):
 		goal += NO_HAND_HINT
-	return "서장 %d/%d · %s — %s" % [number(String(s.id)), steps().size(), String(s.title), goal]
+	return "서장 · %s — %s" % [String(s.title), goal]
 
 
 ## 화면이 알려 준 일 (spoils)
@@ -409,10 +419,6 @@ func _met(id: String, ctx: Dictionary) -> bool:
 				var data: BuildingData = TerritoryLogic.building_data(String(b.id))
 				return data != null and data.category == "housing" and not b.get("start", false) and String(b.get("ruin", "")) == "")
 		"p_lumber":
-			return not _first_building("lumber_yard").is_empty()
-		"p_interview":
-			return t.gate.gate_day == t.day and t.gate.total_today - t.gate.applicants.size() >= 1
-		"p_worker":
 			var yard: Dictionary = _first_building("lumber_yard")
 			return not yard.is_empty() and not t.book.sent_to(int(yard.uid)).is_empty()
 		"p_canteen":  # 식당을 놓고 요리사 칸에 한 명 (공사 중에 미리 앉혀도, C-153)
@@ -423,15 +429,13 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_depart2":  # 새 이야기: 1일 밤 귀환 뒤에 나선 밤에만 (그 귀환을 끝낸 밤에 같이 끝나지 않게)
 			return (night != null or bool(ctx.get("returned", false))) and (_has_flag(NightMapLogic.PACK_OPEN_FLAG, ctx))
 		"p_wolves":
-			return _has_flag("opening:p_wolves", ctx) or _has_flag("clue:west_tutorial:1", ctx)  # 늑대 둘을 돌아가 우두머리부터 잡아도 넘어감
+			return _has_flag(Flags.OPENING + "p_wolves", ctx) or _has_flag(Flags.CLUE + "west_tutorial:1", ctx)  # 늑대 둘을 돌아가 우두머리부터 잡아도 넘어감
 		"p_alpha":
-			return _has_flag("clue:west_tutorial:1", ctx)
-		"p_tracks":
-			return _has_flag("clue:west_tutorial:2", ctx)
+			return _has_flag(Flags.CLUE + "west_tutorial:1", ctx)
 		"p_rescue":
-			return _has_flag("clue:west_tutorial:3", ctx)
+			return _has_flag(Flags.CLUE + "west_tutorial:3", ctx)
 		"p_pack":  # 길목에서 하겐을 구함 (C-320, 전에 하겐을 이미 구한 저장은 늑대 넷). 굴부터 끝냈으면 넘어감
-			return _has_flag("opening:p_pack", ctx) or _has_flag("slain:" + FANG_SITE, ctx)
+			return _has_flag(Flags.OPENING + "p_pack", ctx) or _has_flag(Flags.SLAIN + FANG_SITE, ctx)
 		"p_return1", "p_return2":
 			return bool(ctx.get("returned", false))
 		"p_storage":  # 창고를 놓으면 (C-153, [버리기] 탭은 처음 안내 first_storage가 가르침)
@@ -446,7 +450,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_field":  # 3일 낮 (C-285): 농장을 놓고 한 명 (공사 중에 미리 앉혀도)
 			return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "farm" and not t.book.sent_to(int(b.uid)).is_empty())
 		"p_fang":
-			return _has_flag("slain:" + FANG_SITE, ctx)
+			return _has_flag(Flags.SLAIN + FANG_SITE, ctx)
 		"p_spoils":
 			return notes.has("spoils")
 		"p_equip":

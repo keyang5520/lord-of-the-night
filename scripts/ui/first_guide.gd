@@ -27,7 +27,7 @@ const RING_LONG: float = 1.3
 const RING_CORNER: float = 10.0
 
 ## 전역 상태 (GameState 오토로드). 오토로드가 만들 때 넣어 줌 — 이 스크립트는 GameState보다 먼저 컴파일돼 이름으로 못 부름
-var state: GameStore
+var state: GuideNotes
 
 var table: GuideTable
 ## 줄: [{id, lines, ring, then, still}]
@@ -80,9 +80,9 @@ func entry(id: String) -> Dictionary:
 ## still: 줄에서 기다리다 차례가 왔을 때도 조건이 맞나 (없으면 늘 맞음)
 func request(id: String, ring: Variant = null, then: Callable = Callable(), still: Callable = Callable()) -> bool:
 	var e: Dictionary = entry(id)
-	if e.is_empty() or not state.guide_wants(id) or _queued(id):
-		if not e.is_empty() and not state.guide_is_on():
-			state.guide_mark(id)  # 꺼 둔 동안 해 버린 일: 나중에 켜도 안 뜸 (C-061 1장)
+	if e.is_empty() or not state.wants(id) or _queued(id):
+		if not e.is_empty() and not state.is_on():
+			state.mark(id)  # 꺼 둔 동안 해 버린 일: 나중에 켜도 안 뜸 (C-061 1장)
 		if then.is_valid():
 			then.call()
 		return false
@@ -93,10 +93,10 @@ func request(id: String, ring: Variant = null, then: Callable = Callable(), stil
 		ring = String(e.ring)
 	# 다른 창 앞에 뜨는 안내 (then이 있음)는 기다리지 않고 바로: 창을 여는 일이 막히면 안 됨
 	if then.is_valid() or (not busy() and not _held()):
-		state.guide_mark(id)
+		state.mark(id)
 		_open(lines, ring, then)
 		return true
-	_queue.append({"id": id, "lines": lines, "ring": ring, "then": then, "still": still, "scene": get_tree().current_scene})
+	_queue.append({"id": id, "lines": lines, "ring": ring, "then": then, "still": still, "scene": weakref(get_tree().current_scene), "homeless": get_tree().current_scene == null})
 	return true
 
 
@@ -151,7 +151,7 @@ func _held() -> bool:
 
 
 func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false) -> void:
-	if bool(state.get("test_auto")):  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
+	if state.test_auto:  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
 		if then.is_valid():
 			then.call()
 		return
@@ -162,23 +162,24 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 	_dialog.corner_text = "안내 그만 보기"
 	_dialog.setup(lines)
 	var dialog: SebasDialog = _dialog
-	var from: Node = get_tree().current_scene
+	var from: WeakRef = weakref(get_tree().current_scene)  # 대화창이 떠 있는 동안 화면이 바뀔 수 있음
+	var homeless: bool = get_tree().current_scene == null
 	dialog.chosen.connect(func(choice: String) -> void:
 		dialog.queue_free()
 		if _dialog == dialog:
 			_dialog = null
 		get_tree().paused = false
 		if choice == "corner":
-			state.guide_set_on(false)
+			state.set_on(false)
 			_queue.clear()
 		elif ring != null:
 			_ring = ring
 			_ring_follow = follow
 			_ring_left = seconds
 			_ring_total = seconds
-			_ring_scene = from
+			_ring_scene = from.get_ref() as Node
 			_dim.restart()
-		if then.is_valid():
+		if then.is_valid() and (homeless or from.get_ref() != null):  # 부른 화면이 닫혔으면 이을 일도 없음
 			then.call()
 		_next())
 	add_child(dialog)
@@ -189,14 +190,16 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 func _next() -> void:
 	while not _queue.is_empty() and not busy() and not _held():
 		var q: Dictionary = _queue.pop_front()
-		if not state.guide_wants(String(q.id)):
+		if not state.wants(String(q.id)):
 			continue
-		if q.ring is Callable and q.scene != get_tree().current_scene:  # 가리킬 화면이 이미 바뀜: 지금 띄우면 늦음 (다음 기회에)
+		if q.ring is Callable and (q.scene as WeakRef).get_ref() != get_tree().current_scene:  # 가리킬 화면이 이미 바뀜: 지금 띄우면 늦음 (다음 기회에)
 			continue
 		var still: Callable = q.still
+		if not bool(q.homeless) and (q.scene as WeakRef).get_ref() == null and still.is_valid():  # 물어볼 화면이 닫힘
+			continue
 		if still.is_valid() and not bool(still.call()):
 			continue
-		state.guide_mark(String(q.id))
+		state.mark(String(q.id))
 		_open(q.lines, q.ring, q.then)
 		return
 

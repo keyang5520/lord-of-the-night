@@ -233,7 +233,7 @@ func exclusive_block_reason(data: ExclusiveData) -> String:
 		return no_smith
 	for key: String in data.cost:
 		if run.territory.available(key) < int(data.cost[key]):
-			return "%s 부족 (%d 필요)" % [TerritoryLogic.resource_name(key), int(data.cost[key])]
+			return "%s 부족 (%d 필요)" % [Goods.title(key), int(data.cost[key])]
 	return ""
 
 
@@ -321,7 +321,7 @@ func element_block_reason(g: Dictionary, element: String) -> String:
 	var amount: int = int(cost.get_slice(":", 1))
 	var have: int = run.territory.blood if item == "blood" else run.territory.items.get(item, 0)
 	if have < amount:
-		return "%s %d 필요" % [TerritoryLogic.resource_name(item), amount]
+		return "%s %d 필요" % [Goods.title(item), amount]
 	return ""
 
 

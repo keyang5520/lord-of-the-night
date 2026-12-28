@@ -62,34 +62,7 @@ func setup(d: Dictionary) -> CardTile:
 	_dark = skin != null
 	var bright: bool = CozyTheme.day() and not _dark  # 낮 영지 창에서는 크림 바탕 (C-217), 밤 · 보상 화면은 그대로
 	var frame_tex: Texture2D = art(FRAME_PATH % star) if star > 0 and not _dark else null
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
-		var over: bool = state in ["hover", "pressed", "hover_pressed"]
-		if _dark:
-			var pic_style := StyleBoxTexture.new()
-			pic_style.texture = d.get("skin_on", skin) if state in ["pressed", "hover_pressed"] else skin
-			pic_style.modulate_color = Color(1.25, 1.25, 1.25) if state == "hover" else Color.WHITE
-			add_theme_stylebox_override(state, pic_style)
-			continue
-		var style := StyleBoxFlat.new()
-		style.bg_color = color.lerp(CozyTheme.PAPER, 0.68 if over else 0.82) if bright else color.darkened(0.68 if over else 0.78)
-		style.border_color = color.lightened(0.15) if state == "hover" else (STAR_GOLD if state in ["pressed", "hover_pressed"] else color)
-		style.set_border_width_all(0 if frame_tex != null else 3)
-		style.set_corner_radius_all(8)
-		if glow:
-			style.shadow_color = Color(0.95, 0.12, 0.12, 0.7)
-			style.shadow_size = 6
-		add_theme_stylebox_override(state, style)
-	if frame_tex != null:
-		var frame := NinePatchRect.new()
-		frame.name = "Frame"
-		frame.texture = frame_tex
-		frame.patch_margin_left = FRAME_MARGIN
-		frame.patch_margin_right = FRAME_MARGIN
-		frame.patch_margin_top = FRAME_MARGIN
-		frame.patch_margin_bottom = FRAME_MARGIN
-		frame.size = size_v
-		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(frame)
+	_card_frame(d, size_v, color, glow, skin, bright, frame_tex)
 	var compact: bool = size_v.x < 110
 	var box := VBoxContainer.new()
 	box.name = "Body"
@@ -151,6 +124,49 @@ func setup(d: Dictionary) -> CardTile:
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		holder.add_child(glyph)
 	box.add_child(holder)
+	_name_row(d, size_v, compact, box)
+	_words(d, size_v, box)
+	_ignore_mouse(box)
+	var fit: Callable = _fit_body.bind(box, holder, size_v.y - box.position.y - (9.0 if _dark else 2.0), holder.custom_minimum_size.y)  # 카드 아래 테두리 안까지
+	box.minimum_size_changed.connect(fit)  # 글 높이는 배치가 끝나야 정해짐 → 바뀔 때마다 다시 맞춤
+	fit.call_deferred()
+	return self
+
+
+## 카드 테두리: ★ 색 · 그림 틀
+func _card_frame(d: Dictionary, size_v: Vector2, color: Color, glow: bool, skin: Texture2D, bright: bool, frame_tex: Texture2D) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var over: bool = state in ["hover", "pressed", "hover_pressed"]
+		if _dark:
+			var pic_style := StyleBoxTexture.new()
+			pic_style.texture = d.get("skin_on", skin) if state in ["pressed", "hover_pressed"] else skin
+			pic_style.modulate_color = Color(1.25, 1.25, 1.25) if state == "hover" else Color.WHITE
+			add_theme_stylebox_override(state, pic_style)
+			continue
+		var style := StyleBoxFlat.new()
+		style.bg_color = color.lerp(CozyTheme.PAPER, 0.68 if over else 0.82) if bright else color.darkened(0.68 if over else 0.78)
+		style.border_color = color.lightened(0.15) if state == "hover" else (STAR_GOLD if state in ["pressed", "hover_pressed"] else color)
+		style.set_border_width_all(0 if frame_tex != null else 3)
+		style.set_corner_radius_all(8)
+		if glow:
+			style.shadow_color = Color(0.95, 0.12, 0.12, 0.7)
+			style.shadow_size = 6
+		add_theme_stylebox_override(state, style)
+	if frame_tex != null:
+		var frame := NinePatchRect.new()
+		frame.name = "Frame"
+		frame.texture = frame_tex
+		frame.patch_margin_left = FRAME_MARGIN
+		frame.patch_margin_right = FRAME_MARGIN
+		frame.patch_margin_top = FRAME_MARGIN
+		frame.patch_margin_bottom = FRAME_MARGIN
+		frame.size = size_v
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(frame)
+
+
+## 이름 (+ 금색 「+」)
+func _name_row(d: Dictionary, size_v: Vector2, compact: bool, box: VBoxContainer) -> void:
 	# 이름 (+ 금색 「+」)
 	var name_row := HBoxContainer.new()
 	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -166,6 +182,10 @@ func setup(d: Dictionary) -> CardTile:
 		plus.add_theme_color_override("font_color", STAR_GOLD if _dark else CozyTheme.day_ink(STAR_GOLD))
 		name_row.add_child(plus)
 	box.add_child(name_row)
+
+
+## 아래 글: 덧붙임 · 표 · 맨 아래 줄
+func _words(d: Dictionary, size_v: Vector2, box: VBoxContainer) -> void:
 	var subs: Array = d.get("subs", [])
 	for i in subs.size():
 		var sub := _text(String(subs[i]), 13, Color(0.82, 0.8, 0.75), size_v.x - 12)
@@ -205,11 +225,6 @@ func setup(d: Dictionary) -> CardTile:
 		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bottom.add_child(right)
 		box.add_child(bottom)
-	_ignore_mouse(box)
-	var fit: Callable = _fit_body.bind(box, holder, size_v.y - box.position.y - (9.0 if _dark else 2.0), holder.custom_minimum_size.y)  # 카드 아래 테두리 안까지
-	box.minimum_size_changed.connect(fit)  # 글 높이는 배치가 끝나야 정해짐 → 바뀔 때마다 다시 맞춤
-	fit.call_deferred()
-	return self
 
 
 ## 글이 길어 카드 밖으로 넘치면 그림 칸을 넘친 만큼 줄임 (C-245: 재주 · 갈래 · 함께 이긴 전투가 한 줄씩이라 긴 카드), 글이 줄면 다시 원래 높이까지.
@@ -225,7 +240,7 @@ func _fit_body(box: Control, holder: Control, avail: float, art_h: float) -> voi
 
 
 ## 작은 색 칩 (특성 · 태그)
-static func chip(text: String, color: Color, font_size: int = 10) -> PanelContainer:
+static func chip(text: String, color: Color, font_size: int = 13) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color.lightened(0.35).lerp(CozyTheme.PAPER, 0.55) if CozyTheme.day() else color

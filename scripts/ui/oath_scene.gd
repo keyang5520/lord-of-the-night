@@ -48,7 +48,7 @@ var _bg: Texture2D
 static func oath(named: String, count: int) -> OathScene:
 	var scene := OathScene.new()
 	scene.name = "OathScene"
-	var data: RescueData = RescueLog.rescue_data(named)
+	var data: RescueData = RescueData.of(named)
 	scene.friend = DarkActor.new(String(ACTORS.get(named, "")))
 	scene.lit = clampi(count, 1, LAMPS)
 	if data.oath_promise != "":

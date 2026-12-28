@@ -30,6 +30,7 @@ func _ready() -> void:
 	_art = TitleArt.new()
 	_art.name = "TitleArt"
 	add_child(_art)
+	GameStore.now.music.follow(self, func() -> Dictionary: return {"day": day_amount(), "night": 1.0 - day_amount()})
 	_make_logo()
 	_make_menu()
 	_make_corner()
@@ -232,7 +233,7 @@ func _make_corner() -> void:
 	_bgm.offset_top = -18.0
 	_bgm.offset_bottom = -18.0
 	_bgm.pressed.connect(func() -> void:
-		GameStore.now.bgm_on = not GameStore.now.bgm_on
+		GameSettings.now.bgm_on = not GameSettings.now.bgm_on
 		GameStore.now.save_settings()
 		_show_bgm())
 	add_child(_bgm)
@@ -257,8 +258,8 @@ func day_amount() -> float:
 
 
 func _show_bgm() -> void:
-	_bgm.text = "BGM ON" if GameStore.now.bgm_on else "BGM OFF"
-	_bgm.icon = PixelArt.texture("title", "bgm_on" if GameStore.now.bgm_on else "bgm_off")
+	_bgm.text = "BGM ON" if GameSettings.now.bgm_on else "BGM OFF"
+	_bgm.icon = PixelArt.texture("title", "bgm_on" if GameSettings.now.bgm_on else "bgm_off")
 
 
 # ── 누르면 ────────────────────────────────────────────

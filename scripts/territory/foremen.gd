@@ -99,7 +99,7 @@ static func sup_star(t: TerritoryLogic, unit_id: String) -> int:
 ## ★5 효과 글 (C-099 6장, 없으면 "")
 static func sup_effect_text(t: TerritoryLogic, unit_id: String) -> String:
 	var master: String = String((t.companions.get(unit_id, {}) as Dictionary).get("master", ""))
-	var r: RescueData = RescueLog.rescue_data(master) if master != "" else null
+	var r: RescueData = RescueData.of(master) if master != "" else null
 	return r.effect_text if r != null else ""
 
 

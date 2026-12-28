@@ -111,6 +111,22 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 		t.orders.append({"id": order.id, "grade": int(order.grade), "at": int(order.get("at", 0))})
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
+	_read_rules(d, t)
+	t.kitchen.load_dict(d.get("kitchen", {}))
+	_read_story(d, t)
+	_read_today(d, t)
+	t.unlocks.load_dict(d.get("unlocks", {}))
+	t.unlocks.baseline(t)
+	t.research.load_dict(d.get("research", {}))
+	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
+	t.settling = false
+	t.settle_pending_sites(true)
+	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
+	return t
+
+
+## 다스리는 값: 저울 · 근무 시간 · 식사 기준 · 야근
+static func _read_rules(d: Dictionary, t: TerritoryLogic) -> void:
 	t.rule_scale = clampi(int(d.get("rule_scale", 0)), -100, 100)
 	for key: String in d.get("scale_ledger", {}):
 		t.scale_ledger[key] = int(d.scale_ledger[key])
@@ -133,7 +149,10 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	for v: Variant in d.get("night_sites", []):
 		if not t.by_uid(int(v)).is_empty():
 			t.night_sites.append(int(v))
-	t.kitchen.load_dict(d.get("kitchen", {}))
+
+
+## 사람과 이야기: 의심 · 감찰 · 검진 · 안내 · 첫날 · 설계도 · 치울 곳
+static func _read_story(d: Dictionary, t: TerritoryLogic) -> void:
 	t.suspicion = int(d.get("suspicion", 0))
 	t.first_days = bool(d.get("first_days", false))
 	t.companions_revealed = bool(d.get("companions_revealed", false))
@@ -188,6 +207,10 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	var pins: Array = d.get("pinned", [])
 	for i in mini(pins.size(), t.pinned.size()):
 		t.pinned[i] = String(pins[i])
+
+
+## 낮 도중 상태 (낮에 저장해도 남은 시간의 채집 · 생산 · 보고가 이어지게)
+static func _read_today(d: Dictionary, t: TerritoryLogic) -> void:
 	# 낮 도중 상태 (낮 도중 저장해도 남은 시간 채집·생산·보고가 이어지게)
 	t.day_started = bool(d.get("day_started", t.hour > 0))
 	for key: String in ["today_snaps", "yesterday_snaps"]:
@@ -203,14 +226,6 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 		t.day_acc[key] = float(d.acc[key])
 	for key: String in d.get("got", {}):
 		t.day_got[key] = int(d.got[key])
-	t.unlocks.load_dict(d.get("unlocks", {}))
-	t.unlocks.baseline(t)
-	t.research.load_dict(d.get("research", {}))
-	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
-	t.settling = false
-	t.settle_pending_sites(true)
-	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
-	return t
 
 
 ## JSON에서 읽은 {키: 수} (수가 float로 옴)

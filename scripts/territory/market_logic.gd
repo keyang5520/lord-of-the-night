@@ -197,7 +197,7 @@ func news() -> String:
 
 
 static func _name(id: String) -> String:
-	return TerritoryLogic.resource_name(id)
+	return Goods.title(id)
 
 
 # ── 납품 계약 (3-4장 ②) ───────────────────────────────

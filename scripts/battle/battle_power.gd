@@ -81,7 +81,7 @@ func party(members: Array[UnitData], hp_ratio: Dictionary = {}) -> float:
 ## 적 무리 전투력. foes = 적 id들, mult = 그 전투의 적 배율 [HP, 공격력], night = 밤의 보통 전투 (적별 배율 night_unit_mult가 걸림),
 ## companions = 맞서는 동료 수 (lone_weight)
 func foes(ids: Array[String], level: int, mult: Array = [1.0, 1.0], night: bool = false, companions: int = 3) -> float:
-	var dark: DarkRules = DarkBattleLogic.load_rules()
+	var dark: DarkRules = DarkRules.kept()
 	var rows: Array[Array] = []
 	var lone: float = 0.0
 	for id in ids:

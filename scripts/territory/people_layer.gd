@@ -426,6 +426,8 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 		if dancing:
 			at = ring
 			mode = "walk"
+		if mode == "stand" and not lg.eating(int(p.id)) and lg.guest_stage(int(p.id)) == "" and book.idle_reason(p) in ["none", "no_seat"]:
+			at = _loiter_spot(t, p, at)
 		var row: Dictionary = {"key": key, "p": p, "agent": agent, "at": at, "mode": mode, "seat": seat_uid, "dancing": dancing}
 		rows.append(row)
 		if mode == "stand":
@@ -665,6 +667,22 @@ func _festival_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
 	var spot: Vector2 = t.center_of(plaza) + Vector2(cos(ang), sin(ang)) * radius
 	var k: float = clampf((m - start) / 30.0, 0.0, 1.0) if m < end else 1.0 - clampf((m - end) / 30.0, 0.0, 1.0)
 	return home.lerp(spot, smoothstep(0.0, 1.0, k))
+
+
+## 노는 사람 둘 가운데 하나는 광장 (없으면 영주 집 앞뜰)에 나와 섬: 집집마다 문 앞에 몰려 있지 않게. 걸을 수 있는 자리가 없으면 그대로
+func _loiter_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
+	var m: float = scene.minute - TerritoryHud.DAY_START
+	if int(p.id) % 2 != 0 or m < 0.0 or m >= t.rules.dusk_minute:
+		return home
+	var plaza: Dictionary = scene.plaza_cell()
+	var house: Rect2i = t.map.castle_rect()
+	var center: Vector2 = t.center_of(plaza) if not plaza.is_empty() else Vector2(house.position.x + house.size.x / 2.0, house.end.y + 3.4)
+	for i in 6:  # 황금각으로 흩어 놓음
+		var n: int = int(p.id) / 2 + i * 7
+		var to: Vector2 = center + Vector2.from_angle(n * 2.4) * Vector2(1.6 + (n % 5) * 1.0, 1.0 + (n % 5) * 0.5)
+		if t.logistics.walkable(Vector2i(to.floor())):
+			return to
+	return home
 
 
 ## 태업 자리 (C-186): 07:00부터 20분 동안 광장 (없으면 영주 집 앞)으로 걸어가 한 줄로 섬

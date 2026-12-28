@@ -116,7 +116,11 @@ extends Resource
 @export var counter_delay_days: int = 2
 @export var portal_closed_days: int = 2
 ## 반격 방어전: 다 막으면 금화 · 못 막으면 그 영지 분노가 이 값으로
-@export var counter_win_gold: int = 150
+@export var counter_win_gold: int = 60
+## 성 앞에서 막아 낸 군대가 남긴 피 (8일 선발대)
+@export var counter_win_blood: int = 25
+## 10일 화약 수레를 막으면 얻는 피 (적힌 만큼 다)
+@export var prep_blood: int = 15
 ## 결전 준비 효과: 그 영지 거점 마을 호감 n↑ → 성벽 적 −1 / 다른 영지 분노 n 아래 둘 이상 → 원군 1 / 그 영지 분노 n 아래 → 항복 권고 (성벽 건너뜀)
 @export var finale_favor: int = 60
 
@@ -319,7 +323,7 @@ extends Resource
 ## 지도 능력 스위치 (C-205): false = 영주 지도 능력 5 · 모험가 지도 능력을 꺼 둠 (버튼 · 단축키 · 출발 준비 능력 줄이 안 보이고 규칙이 안 걸림). true면 예전 그대로
 ## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
 ## 밤에 나가서 벌어 오는 영지 피의 비율 (C-321): 전투 · 나그네 · 글 이벤트 · 숨은 자리의 피, 챙겨 간 것보다 많이 남은 지닌 피에 곱함. 1 = 다 받음 · 0 = 밤에는 안 들어옴
-@export var night_blood_mult: float = 1.0 / 3.0
+@export var night_blood_mult: float = 0.4
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시). 방향마다 다름 (C-320), 영지 없는 자리는 gather_options
 @export var gather_options: String = "wood:12|herb:4"
 @export var gather_by_realm: Dictionary = {"west": "herb:6|meat:3|moon_herb:2", "east": "grain:10|gold:20|alch_oil:2",
@@ -347,6 +351,8 @@ extends Resource
 ## 동 · 눈에 띔: 큰길 칸에서 싸우면 전투마다 내일 의심 +N · 금화 ×배율
 @export var road_suspicion: int = 1
 @export var road_gold_mult: float = 1.5
+## 밤 전투에서 얻는 금화 전체에 곱함
+@export var night_gold_mult: float = 0.7
 ## 남 · 아래로: 지하 묘소 한 층 내려갈수록 피 ×배율 (1층 ×1 · 2층 ×1.5 · 3층 ×2.25). 적 레벨은 자리 값 (7 · 8 · 9)
 @export var depth_blood_mult: float = 1.5
 ## 북 · 경보: 드워프 칸 전투마다 +1, 이 값이 되면 그 밤 남은 북쪽 핀 적 +alarm_level_up · 드워프 순찰대 핀

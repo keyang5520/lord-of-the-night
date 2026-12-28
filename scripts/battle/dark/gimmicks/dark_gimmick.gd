@@ -4,9 +4,6 @@ extends RefCounted
 ## 어느 장치인지는 enemies.csv의 gimmick 칸, 켜는 것은 EncounterData.gimmicks (새 이야기에서만). HP가 절반이 되면 half()가 한 번.
 ## 웹으로 치면 보스마다 다른 플러그인을 한 전투에 하나 꽂는 것.
 
-const RULES_PATH: String = "res://data/battle/gimmick_rules.tres"
-const KINDS: PackedStringArray = ["bell", "coins", "gate_lamp", "prayer", "shell", "moonbeam", "bones", "shield_wall", "candles"]
-
 ## 화면에 띄울 말: 누가 (null = 해설) · 글
 signal said(unit: DarkUnit, text: String)
 ## 장치가 바뀜 (소리 · 이펙트): 이름 · 자리
@@ -16,40 +13,6 @@ var logic: DarkBattleLogic
 var boss: DarkUnit
 var rules: GimmickRules
 var is_half: bool = false
-
-
-## 이 전투의 장치 (gimmick이 적힌 적이 있으면). 없으면 null
-static func find(p_logic: DarkBattleLogic, encounter: EncounterData) -> DarkGimmick:
-	for unit in p_logic.stage_units:
-		if not unit.is_ally() and KINDS.has(unit.data.gimmick):
-			var one: DarkGimmick = _make(unit.data.gimmick)
-			one.logic = p_logic
-			one.boss = unit
-			one.rules = load(RULES_PATH)
-			one.setup(encounter)
-			return one
-	return null
-
-
-static func _make(kind: String) -> DarkGimmick:
-	match kind:
-		"bell":
-			return GimmickBell.new()
-		"coins":
-			return GimmickCoins.new()
-		"gate_lamp":
-			return GimmickLamp.new()
-		"prayer":
-			return GimmickPrayer.new()
-		"shell":
-			return GimmickShell.new()
-		"moonbeam":
-			return GimmickMoonbeam.new()
-		"bones":
-			return GimmickBones.new()
-		"candles":
-			return GimmickCandles.new()
-	return GimmickShieldWall.new()
 
 
 func setup(_encounter: EncounterData) -> void:

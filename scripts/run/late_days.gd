@@ -1,10 +1,10 @@
 class_name LateDays
 extends RefCounted
-## 감찰 뒤 (8 ~ 11일) 낮에 문 앞으로 오는 사람들. LieThread의 하루 한 사람 자리에 들어감 (LieThread.today → id "late:<이름>").
-## 8일 바르그가 남작의 답장을 들고 옴 → 9일 어젯밤 방어전의 뒤 (첫날 한 거짓말이 마을의 입으로 돌아옴) → 10일 남작이 보낸 의사가 모두 앞에서 맥을 짚으려 함 (누구나 겪는 의심) → 11일 화약 수레를 끌던 노새.
+## 감찰 뒤 (8 ~ 10일) 낮에 문 앞으로 오는 사람들. LieThread의 하루 한 사람 자리에 들어감 (LieThread.today → id "late:<이름>").
+## 8일 바르그가 남작의 답장을 들고 옴 → 9일 어젯밤 방어전의 뒤 (첫날 한 거짓말이 마을의 입으로 돌아옴) → 10일 남작이 보낸 의사가 모두 앞에서 맥을 짚으려 함 (누구나 겪는 의심).
 ## 화면을 모름 (장면은 LateScenes). 남기는 것 (field_flags): late:<이름> 어떻게 끝났나 · varg_coin "back" · "kept" · "asked"
 
-const ORDER: PackedStringArray = ["varg", "after", "eyes", "mule"]
+const ORDER: PackedStringArray = ["varg", "after", "eyes"]
 static var ROWS: Dictionary = GameText.dict("late_days", "ROWS")
 
 
@@ -12,22 +12,20 @@ static var ROWS: Dictionary = GameText.dict("late_days", "ROWS")
 static func due(run: RunState) -> String:
 	var f: Dictionary = run.field_flags
 	var day: int = run.territory.day
-	if f.has("act_won") or run.opening.west_phase():
+	if f.has(Flags.ACT_WON) or run.opening.west_phase():
 		return ""
-	if not f.has("late:varg") and not f.has("vanguard") and not f.has("gate:east") and not run.defense.counter.is_empty() and bool(run.defense.counter.get("vanguard", false)):
+	if not f.has(Flags.LATE + "varg") and not f.has(Flags.VANGUARD) and not f.has(Flags.GATE + "east") and not run.defense.counter.is_empty() and bool(run.defense.counter.get("vanguard", false)):
 		return "varg"
-	if f.has("vanguard") and not f.has("late:after") and day <= run.rescue_log.story_date(run.territory.rules.audit_day + 2) + 1:
+	if f.has(Flags.VANGUARD) and not f.has(Flags.LATE + "after") and day <= run.rescue_log.story_date(run.territory.rules.audit_day + 2) + 1:
 		return "after" if String(f.vanguard) == "held" else "door"
-	if not f.has("late:eyes") and day >= run.rescue_log.story_date(BaronPlan.rules().prep_day):
+	if not f.has(Flags.LATE + "eyes") and day >= run.rescue_log.story_date(BaronRules.kept().prep_day):
 		return "eyes"
-	if not TerritoryRules.act_off("mule") and f.has("prep10:powder") and not f.has("late:mule"):
-		return "mule"
 	return ""
 
 
 static func _done(run: RunState, name: String, how: String) -> void:
-	run.field_flags["late:" + ("after" if name == "door" else name)] = how
-	run.field_flags.erase("lie:open")
+	run.field_flags[Flags.LATE + ("after" if name == "door" else name)] = how
+	run.field_flags.erase(Flags.LIE + "open")
 
 
 static func _mood(run: RunState, key: String, text: String, value: int) -> void:
@@ -50,15 +48,15 @@ static func answer(run: RunState, name: String, how: String) -> String:
 	var line: String = ""
 	match "%s:%s" % [name, how]:
 		"varg:back":
-			run.field_flags["varg_coin"] = "back"
+			run.field_flags[Flags.VARG_COIN] = "back"
 			t.add_scale(r.late_scale, "금화를 돌려줌")
 			line = "바르그의 금화를 돌려주었습니다. 마을이 그것을 보았습니다. (저울 +%d)" % r.late_scale
 		"varg:kept":
-			run.field_flags["varg_coin"] = "kept"
+			run.field_flags[Flags.VARG_COIN] = "kept"
 			t.gold += r.late_coin
 			line = "바르그의 선금을 받아 두었습니다. (금화 +%d)" % r.late_coin
 		"varg:asked":
-			run.field_flags["varg_coin"] = "asked"
+			run.field_flags[Flags.VARG_COIN] = "asked"
 			line = "바르그에게 제 값을 물었습니다. (의심 %+d)" % LieThread.move(run, r.late_risk, "바르그에게 물음")
 		"after:home":
 			var held: bool = LieThread.trusted(run)
@@ -89,9 +87,6 @@ static func answer(run: RunState, name: String, how: String) -> String:
 		"eyes:bribe":
 			t.gold = maxi(t.gold - r.late_eyes_gold, 0)
 			line = "의사는 진찰비를 받고 「건강함」이라고 적었습니다. (금화 −%d · 의심 %+d)" % [r.late_eyes_gold, LieThread.move(run, r.late_eyes_bribe, "너무 후한 진찰비")]
-		"mule:powder", "mule:quiet":
-			_mood(run, "mule", "노새가 생김", r.late_mood)
-			line = "노새의 이름은 「%s」입니다. 아이들이 줄을 서서 탑니다. (모두 기분 +%d)" % ["화약" if how == "powder" else "조용이", r.late_mood]
 	if line != "":
 		t.day_report.append(line)
 	return line

@@ -95,7 +95,7 @@ dh_mist,밤안개,lord,,active,,,,self,any,ranged,0,carried_blood,3,12,,,1,none,
 dh_eclipse,달 가리기,lord,,active,,,,self,any,ranged,0,carried_blood,4,20,,,1,none,,,,,,,,,"장막 · 지닌 피 4. 찍은 자리 반지름 120을 6초 동안 가림 — 못 끄는 빛 (달빛 · 새벽빛)까지"
 dh_snuff,불씨 삼키기,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,0,6,,,1,none,,,,,,,,,"장막 · 지닌 피 0. 든 횃불 하나 (8초) 또는 꽂힌 횃불 하나를 눌러 끔. 지닌 피 +1, 낚아채기가 바로 돌아옴"
 dh_whisper,속삭임,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,3,10,,,1,none,,,,,,,,,"유혹 · 지닌 피 3. 적 1명이 4초 동안 가까운 어둠으로 걸어 나옴. 닿으면 굳고, 다음 낚아채기 한 번 피해 ×1.5. 대장 · 추적자는 안 넘어감"
-dh_puppet,꼭두각시,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,4,20,,,1,none,,,,,,,,,"유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강한 몹 면역 · 같은 적 15초 내성"
+dh_puppet,꼭두각시,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,4,20,,,1,none,,,,,,,,,"유혹 · 지닌 피 4. 적 1명을 5초 조종: 빛잡이는 횃불을 든 채 어둠으로 걸어가고, 다른 적은 제 편을 침. 본 것을 잊음. 정예 50% · 강적 면역 · 같은 적 15초 내성"
 dh_tether,그림자 올가미,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,2,8,,,1,none,,,,,,,,,"유혹 · 지닌 피 2. 어둠에서 140 안의 적 1명을 어둠 쪽으로 120 당김. 끌려온 적과 부딪힌 적이 0.8초 휘청임"
 dh_stroke,한 획,lord,,active,,,,enemy_all,any,ranged,0,carried_blood,2,7,,,1,none,,,,,,,,,"송곳니 · 지닌 피 2. 끌어서 선을 그음 (길이 340까지, 긋는 동안 시간 15%). 선에서 20 안의 어둠 속 적 모두에게 낚아채기 피해 ×1.5. 2명 이상 베면 한 명마다 지닌 피 +1. 선이 불빛을 지나면 그 빛 안의 사람 적이 봄"
 dh_mark,피의 표식,lord,,active,,,,enemy_one,any,ranged,0,carried_blood,1,8,,,1,none,,,,,,,,,"송곳니 · 지닌 피 1. 찍은 적과 가까운 적 둘까지 10초 표식: 한 획 · 낚아채기 피해 ×2, 어둠에 들어서는 순간 0.5초 굳음"

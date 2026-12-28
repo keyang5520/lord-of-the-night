@@ -32,10 +32,10 @@ func _init() -> void:
 	# 해골과 전투가 같은 배율을 씀
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
 	var night := NightMapLogic.new(map, load("res://data/field/rules.tres"), 9)
-	var dark: DarkRules = DarkBattleLogic.load_rules()
+	var dark: DarkRules = DarkRules.kept()
 	for site: String in ["e_t5", "e_t17"]:
 		var pin: Dictionary = {"kind": "boss", "site": site, "battles": [String(map.strong[site].group)], "level": int(map.strong[site].level), "index": 0}
-		_check(night.fight.foe_mult(pin) == dark.strong_site_mult[site], "강한 몹 %s: 자리마다의 적 배율" % site)
+		_check(night.fight.foe_mult(pin) == (BaronRules.kept().varg_mult if site == BaronRules.kept().varg_site else (BaronRules.kept().captain_mult if site == BaronRules.kept().captain_site else dark.strong_site_mult[site])), "강한 몹 %s: 자리마다의 적 배율" % site)
 		night.party_power = 99999.0
 		_check(night.fight.danger(pin) == 1, "강한 몹 %s: 아주 강해지면 해골 1 (0은 안 됨)" % site)
 		night.party_power = night.fight.foe_power(pin) * 0.9
@@ -51,7 +51,7 @@ func _init() -> void:
 	run.prologue = false
 	run.territory.buildings.append({"id": "hunters_guild", "days_left": 0, "level": 1, "uid": 9001, "pos": Vector2i(0, 0), "assigned": ""})  # 길드가 있어야 동료가 출전
 	run.levels["lord"] = 2
-	var bram: String = run.add_hunter(2, RescueLog.rescue_data("h_bram").job, "하겐", "h_bram")
+	var bram: String = run.add_hunter(2, RescueData.of("h_bram").job, "하겐", "h_bram")
 	run.levels[bram] = 1
 	night.party_ids = run.tonight_party_ids()
 	night.party_power = run.party_power()

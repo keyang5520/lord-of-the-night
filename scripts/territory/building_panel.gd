@@ -389,7 +389,7 @@ func _status(b: Dictionary, data: BuildingData) -> Array:
 	if kind != "" and _t.book.sent_to(b.uid).is_empty():
 		return ["일꾼 없음", CozyTheme.ROSE]
 	if b.id == "hunting_lodge" and _t.lodge_crew(int(b.uid)).is_empty():  # C-195
-		return ["모험가 없음", CozyTheme.ROSE, "동료 창에서 모험가의 낮 일을 「사냥막 일」로 정하면 고기를 잡습니다."]
+		return ["동료 없음", CozyTheme.ROSE, "동료 창에서 동료의 낮 일을 「사냥막 일」로 정하면 고기를 잡습니다."]
 	if _t.logistics.stop_reason(b) != "":
 		return ["쉬는 중", CozyTheme.WARN]
 	return ["일하는 중", CozyTheme.LEAF]
@@ -417,13 +417,13 @@ func _production(b: Dictionary) -> Control:
 	row.add_child(icon)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 0)
-	col.add_child(_text("다음 " + TerritoryLogic.resource_name(res), 13, CozyTheme.INK))
+	col.add_child(_text("다음 " + Goods.title(res), 13, CozyTheme.INK))
 	var sub: String = ""
 	if String(b.assigned) != "":
 		sub = "%s 감독" % Foremen.companion_name(_t, String(b.assigned))
 	else:
 		var per_day: float = float(_t.daily_yield(b).get(res, 0.0))
-		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else ("모험가가 일하면 시작" if b.id == "hunting_lodge" else "일꾼을 앉히면 시작")
+		sub = "하루 약 %d개" % roundi(per_day) if per_day > 0.0 else ("동료가 일하면 시작" if b.id == "hunting_lodge" else "일꾼을 앉히면 시작")
 	col.add_child(_text(sub, 13, CozyTheme.INK2))
 	row.add_child(col)
 	var bar := ProgressBar.new()
@@ -506,12 +506,12 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 	cards.name = "WorkCards"
 	cards.add_theme_constant_override("h_separation", 6)
 	cards.add_theme_constant_override("v_separation", 6)
-	if _t.lodge_seats(b) > 0:  # 사냥막은 모험가만 (C-195): 누가 일하나는 동료 창의 낮 일에서
+	if _t.lodge_seats(b) > 0:  # 사냥막은 동료만 (C-195): 누가 일하나는 동료 창의 낮 일에서
 		var crew: Array[Dictionary] = _t.lodge_crew(int(b.uid))
 		var names: PackedStringArray = []
 		for h in crew:
 			names.append("%s %s" % [h.name, "★".repeat(int(h.star))])
-		var line := _text("모험가 %d / %d%s" % [crew.size(), _t.lodge_seats(b), " · " + ", ".join(names) if not names.is_empty() else " · 동료 창에서 낮 일을 「사냥막 일」로"], 13, CozyTheme.INK2)
+		var line := _text("동료 %d / %d%s" % [crew.size(), _t.lodge_seats(b), " · " + ", ".join(names) if not names.is_empty() else " · 동료 창에서 낮 일을 「사냥막 일」로"], 13, CozyTheme.INK2)
 		line.name = "LodgeCrew"
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		col.add_child(line)
@@ -582,7 +582,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	if String(b.assigned) == "":
 		slot.text = "+"
 		slot.add_theme_color_override("font_color", CozyTheme.WARN)
-		slot.tooltip_text = "빈 감독 칸 (관리인 1명) — 누르면 옆에 관리인 목록 (관리인이 감독하면 효율 +20%, 맞는 관리인 +50%)"
+		slot.tooltip_text = "빈 감독 칸 (관리인 1명) — 누르면 옆에 관리인 목록 (관리인 ★이 높을수록, 맞는 건물일수록 효율이 오름)"
 		col.add_child(_text("감독 앉히기", 13, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
 		return card
 	var unit_id: String = String(b.assigned)
@@ -591,16 +591,16 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	slot.icon = PixelArt.overseer_face(unit_id, info)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), "맞는 건물 +50%" if fit else "+20%",
+	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), ("맞는 건물 " if fit else "") + _sup_pct(info, fit),
 		" · " + String(scene.SUPERVISE_SPECIAL.get(unit_id, "")) if fit and scene.SUPERVISE_SPECIAL.has(unit_id) else ""]
 	var who := VBoxContainer.new()
 	who.name = "SuperviseWho"
 	who.add_theme_constant_override("separation", 0)
 	who.add_child(_text(Foremen.companion_name(_t, unit_id), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	who.add_child(_text("◎ +50%" if fit else "+20%", 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
+	who.add_child(_text(("◎ " if fit else "") + _sup_pct(info, fit), 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(who)
 	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
-	var out := _small_button("해제", "감독 해제 (동료 숙소에서 쉼)")
+	var out := _small_button("해제", "감독 해제 (관리인 숙소에서 쉼)")
 	out.name = "SuperviseOut"
 	out.flat = true
 	out.add_theme_font_size_override("font_size", 13)
@@ -691,7 +691,7 @@ func _locked_card(level: int) -> Control:
 func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var book: ResidentBook = _t.book
 	var living: Array[Dictionary] = book.residents_of(b.uid)
-	var guests: Array[Dictionary] = _t.hunters_in(int(b.uid))  # 모험가도 집에서 잠 (C-195)
+	var guests: Array[Dictionary] = _t.hunters_in(int(b.uid))  # 동료도 집에서 잠 (C-195)
 	var beds: int = _t.home_beds(b)
 	var col := VBoxContainer.new()
 	col.name = "HomeBox"
@@ -800,12 +800,12 @@ func _lodger_card(b: Dictionary, h: Dictionary) -> Control:
 	slot.icon = PixelArt.unit(id) if PixelArt.unit(id) != null else PixelArt.servant(absi(hash(id)))
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s · 모험가 %s\n왼쪽 클릭: 다른 사람으로 바꾸기" % [h.name, "★".repeat(int(h.star))]
+	slot.tooltip_text = "%s · 동료 %s\n왼쪽 클릭: 다른 사람으로 바꾸기" % [h.name, "★".repeat(int(h.star))]
 	slot.disabled = scene.day_done
 	slot.pressed.connect(func() -> void: scene.picker.open(int(b.uid), "home", 0, id))
 	col.add_child(_center(slot))
 	col.add_child(_text(String(h.name), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(_text("모험가", 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_text("동료", 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	return card
 
 
@@ -837,26 +837,7 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 	for key: String in cost:
 		if _t.available(key) < int(cost[key]):
 			short += 1
-	var line := HBoxContainer.new()
-	line.name = "StageLine"
-	line.add_theme_constant_override("separation", 0)
-	for lv in range(1, BuildingLevels.top_level(_t, b) + 1):
-		if lv > 1:
-			var bar := ColorRect.new()  # 이음 줄: 끝난 단계까지 청록, 다음까지 빨강(모자람) · 보라, 그 뒤 회색
-			bar.custom_minimum_size = Vector2(8, 2)
-			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-			bar.color = CozyTheme.LEAF if lv <= level else ((CozyTheme.ROSE if short > 0 else CozyTheme.GRAPE) if lv == level + 1 else CozyTheme.LINE)
-			var holder := VBoxContainer.new()
-			holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			holder.add_theme_constant_override("separation", 0)
-			var pad := Control.new()
-			pad.custom_minimum_size = Vector2(0, 13)
-			holder.add_child(pad)
-			holder.add_child(bar)
-			line.add_child(holder)
-		line.add_child(_stage_step(b, data, lv, level, short))
-	col.add_child(line)
+	_stage_line(b, data, level, col, short)
 	if cost.is_empty():
 		col.add_child(_text("최고 레벨이에요.", 13, CozyTheme.INK2))
 		var now_grid := GridContainer.new()  # 지금 값 두 칸 (이름 │ 값)
@@ -902,7 +883,7 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 		icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		cell.add_child(icon)
-		var name: String = TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else scene.item_name(key)
+		var name: String = Goods.title(key) if Goods.NAMES.has(key) else scene.item_name(key)
 		var ok: bool = have >= need
 		cell.add_child(_text("%s %d ✓" % [name, need] if ok else "%s %d / %d" % [name, have, need], 13, CozyTheme.LEAF if ok else CozyTheme.ROSE))
 		items.add_child(cell)
@@ -929,6 +910,30 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 		needs.add_child(why)
 	col.add_child(box)
 	return col
+
+
+## 단계 줄: ● ─ ● ─ ○
+func _stage_line(b: Dictionary, data: BuildingData, level: int, col: VBoxContainer, short: int) -> void:
+	var line := HBoxContainer.new()
+	line.name = "StageLine"
+	line.add_theme_constant_override("separation", 0)
+	for lv in range(1, BuildingLevels.top_level(_t, b) + 1):
+		if lv > 1:
+			var bar := ColorRect.new()  # 이음 줄: 끝난 단계까지 청록, 다음까지 빨강(모자람) · 보라, 그 뒤 회색
+			bar.custom_minimum_size = Vector2(8, 2)
+			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			bar.color = CozyTheme.LEAF if lv <= level else ((CozyTheme.ROSE if short > 0 else CozyTheme.GRAPE) if lv == level + 1 else CozyTheme.LINE)
+			var holder := VBoxContainer.new()
+			holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			holder.add_theme_constant_override("separation", 0)
+			var pad := Control.new()
+			pad.custom_minimum_size = Vector2(0, 13)
+			holder.add_child(pad)
+			holder.add_child(bar)
+			line.add_child(holder)
+		line.add_child(_stage_step(b, data, lv, level, short))
+	col.add_child(line)
 
 
 const GAIN_NAME_W: float = 96.0
@@ -1031,7 +1036,7 @@ func _foot(b: Dictionary, data: BuildingData) -> void:
 		up.text = "▲ 업그레이드"  # 비용 · 막힌 이유는 위 단계 상자 · 툴팁
 		var parts: PackedStringArray = []
 		for key: String in cost:
-			var name: String = TerritoryLogic.resource_name(key) if TerritoryLogic.RESOURCE_NAMES.has(key) else scene.item_name(key)
+			var name: String = Goods.title(key) if Goods.NAMES.has(key) else scene.item_name(key)
 			parts.append("%s %d" % [name, cost[key]])
 		up.tooltip_text = ("%d레벨: %s" % [level + 1, ", ".join(parts)] if not cost.is_empty() else "최고 레벨") + ("\n(%s)" % reason if reason != "" and not cost.is_empty() else "")
 		up.disabled = reason != "" or scene.day_done
@@ -1141,3 +1146,9 @@ func _text(text: String, size: int, color: Color, align: HorizontalAlignment = H
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", color)
 	return l
+
+
+## 관리인 ★이 더해 주는 효율 「+40%」
+func _sup_pct(info: Dictionary, fit: bool) -> String:
+	var table: PackedFloat32Array = _t.rules.sup_fit_bonus if fit else _t.rules.sup_other_bonus
+	return "+%d%%" % roundi(table[clampi(int(info.get("star", 1)), 1, table.size()) - 1] * 100.0)

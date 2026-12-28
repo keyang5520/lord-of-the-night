@@ -69,7 +69,7 @@ func _ready() -> void:
 	_line.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.8)))
 	scene.center(_line, "tc", 46.0)
 	scene.lesson_label = _line
-	_skip = GameTheme.skip_button("RescueSkip", skip_talk, "")
+	_skip = GameTheme.skip_button("RescueSkip", skip_talk)
 	_skip.visible = false
 	add_child(_skip)
 	_show_cards()

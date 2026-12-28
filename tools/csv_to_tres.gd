@@ -905,7 +905,7 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		if not DarkTypes.ROLE_IDS.has(unit.light_role):
 			_error("적 %s: light_role 값 '%s'을 모름" % [row.id, unit.light_role])
 		unit.gimmick = String(row.get("gimmick", ""))
-		if unit.gimmick != "" and not DarkGimmick.KINDS.has(unit.gimmick):
+		if unit.gimmick != "" and not GimmickMaker.KINDS.has(unit.gimmick):
 			_error("적 %s: gimmick 값 '%s'을 모름" % [row.id, unit.gimmick])
 		unit.light_radius = float(row.get("light_radius", "")) if row.get("light_radius", "") != "" else 0.0
 

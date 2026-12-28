@@ -53,7 +53,7 @@ func _test_night() -> void:
 	_check(loaded.story_pins.is_empty(), "사연 자리 값은 빈 채")
 	_check(not loaded.returned, "값이 없는 옛 저장 · 안 끝난 밤: 돌아온 표시 없음")
 	# 쫓겨 돌아온 밤 (영주 HP 0)을 저장하고 불러와도 끝난 밤으로 남음
-	night.fight._rout()
+	night.fight._end._routed()
 	var routed_night: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), rules)
 	_check(night.returned and routed_night.returned and routed_night.routed and routed_night.site == night.site, "쫓겨 돌아온 밤: 저장 → 불러오기 뒤에도 돌아온 채 (성 · 쫓김)")
 	_check(routed_night.movable_neighbors().is_empty(), "불러온 뒤 더 움직일 수 없음 (이 밤은 여기까지)")
@@ -72,7 +72,7 @@ func _test_round_trip() -> void:
 	run.battles_tonight = 2
 	run.decree_night_minutes = 60
 	var loaded: RunState = RunState.from_dict(run.plan, run.to_dict())
-	_check(loaded.carried_blood == run.carried_blood and loaded.carried_tonight and loaded.carried_blood == DarkBattleLogic.load_rules().prologue_carry, "지닌 피 · 지난 밤 챙긴 표시 (서장 밤 3)")
+	_check(loaded.carried_blood == run.carried_blood and loaded.carried_tonight and loaded.carried_blood == DarkRules.kept().prologue_carry, "지닌 피 · 지난 밤 챙긴 표시 (서장 밤 3)")
 	_check(is_equal_approx(loaded.thirst_gauge, 12.0) and loaded.stories.wins_of("h_bram") == 3, "갈증 게이지 · 함께 이긴 횟수")
 	_check(loaded.training.lord_equipped() == run.training.lord_equipped(), "영주 스킬 장착 (%s)" % ", ".join(PackedStringArray(loaded.training.lord_equipped())))
 	_check(loaded.opening.active() == run.opening.active(), "서장 진행")

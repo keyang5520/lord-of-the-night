@@ -658,7 +658,7 @@ func _info_enhance(g: Dictionary) -> void:
 	for element: String in _t.rules.element_costs:
 		var cost: String = _t.rules.element_costs[element]
 		var why: String = _run.gear_rack.element_block_reason(g, element)
-		var b := _button("Element_" + element, "%s\n%s %s" % [_element_name(element), TerritoryLogic.resource_name(cost.get_slice(":", 0)), cost.get_slice(":", 1)], func() -> void: add_element(element))
+		var b := _button("Element_" + element, "%s\n%s %s" % [_element_name(element), Goods.title(cost.get_slice(":", 0)), cost.get_slice(":", 1)], func() -> void: add_element(element))
 		b.add_theme_font_size_override("font_size", 13)
 		b.custom_minimum_size = Vector2(0, 46)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -693,7 +693,7 @@ func _cost_box(cost: Dictionary, ex: ExclusiveData = null) -> void:
 		_cost_line(ex.core_icon(), ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0)
 	for key: String in cost:
 		if int(cost[key]) > 0:
-			_cost_line(BuildingPanel.res_icon(key), TerritoryLogic.resource_name(key), int(cost[key]), _t.available(key))
+			_cost_line(BuildingPanel.res_icon(key), Goods.title(key), int(cost[key]), _t.available(key))
 
 
 func _cost_line(icon: Texture2D, text: String, need: int, have: int) -> void:
@@ -785,7 +785,7 @@ func _draw_stage() -> void:
 
 ## 이름 있는 관리인은 이름 (볼크), 없으면 영지에서 부르는 이름
 func _overseer_name(id: String) -> String:
-	var data: RescueData = RescueLog.rescue_data(id)
+	var data: RescueData = RescueData.of(id)
 	return data.display_name if data != null else Foremen.companion_name(_t, id)
 
 

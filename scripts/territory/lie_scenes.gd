@@ -44,11 +44,15 @@ static func face_for(p: Dictionary) -> String:
 	var name: String = String(p.get("name", ""))
 	if PORTRAIT.has(name):
 		return PORTRAIT[name]
-	var art: String = PixelArt.servant_art(int(p.id), String(p.get("gender", "")))
+	return face_of_art(PixelArt.servant_art(int(p.id), String(p.get("gender", ""))))
+
+
+## 영지민 그림 이름 → 크게 자른 얼굴의 초상 열쇠
+static func face_of_art(art: String) -> String:
 	var key: String = "servant:" + art
 	if not Portraits.cache.has(key):
 		var bust := AtlasTexture.new()
-		bust.atlas = PixelArt.servant(int(p.id), String(p.get("gender", "")))
+		bust.atlas = PixelArt.texture("characters/residents", art)
 		bust.region = Rect2(0, 0, 18, 19)
 		Portraits.cache[key] = bust
 	return key
@@ -113,7 +117,7 @@ func _visit() -> Array:
 
 ## 가족 셋 (또는 둘). 5일이면 행렬이 들어간 뒤 문 앞에 남은 사람들
 func _family() -> Array:
-	var drank: bool = String(_run.field_flags.get("jonas", "")) == "drank"
+	var drank: bool = String(_run.field_flags.get(Flags.JONAS, "")) == "drank"
 	return [{"do": "actor", "id": "hanna", "at": _road[0] + Vector2(-0.5, 1.7), "sprite": "hanna"}, {"do": "actor", "id": "liese", "at": _road[0] + Vector2(0.5, 1.8), "sprite": "liese"}] + (_widow() if drank else _spared())
 
 
@@ -209,13 +213,13 @@ func _sent() -> Array:
 
 ## 화살을 세는 세라는 발자국도 셈
 func _sera() -> Array:
-	if not BaronScenes.has_named(_run, "h_sera"):
+	if not _run.has_named("h_sera"):
 		return []
 	return [_say("h_sera", "모닥불 자리에 발자국이 둘 들어갔는데, 나온 건 하나예요. …오늘은 셈을 안 할게요.")]
 
 
 func _spared() -> Array:
-	var sipped: bool = String(_run.field_flags.get("jonas", "")) == "sipped"
+	var sipped: bool = String(_run.field_flags.get(Flags.JONAS, "")) == "sipped"
 	var steps: Array = [{"do": "actor", "id": "jonas", "at": _road[0] + Vector2(-1.5, 1.6), "sprite": "jonas"},
 		_say("", "키 큰 남자가 여자와 아이를 데리고 있습니다. 양손에 장갑을 끼고 있습니다. 왼쪽은 색이 조금 다릅니다."),
 		_say("요나스", "여기가 잿불 마을이지요? 요나스라고 합니다. 이쪽은 아내 한나, 딸 리제.", "jonas"),

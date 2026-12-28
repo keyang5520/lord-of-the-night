@@ -38,7 +38,7 @@ func _check(cond: bool, label: String) -> void:
 
 
 func _dark() -> DarkRules:
-	var d: DarkRules = DarkBattleLogic.load_rules().duplicate()
+	var d: DarkRules = DarkRules.kept().duplicate()
 	d.damage_variance = 0.0
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
@@ -116,7 +116,7 @@ func _test_data() -> void:
 	for realm: String in ["west", "east", "south", "north"]:
 		all_boss = all_boss and DarkStageData.pick(realm, "boss", 0) == realm + "_boss_01"
 	_check(all_boss, "강한 몹 무대 틀 넷 (영지마다)")
-	var fin: PackedStringArray = DarkBattleLogic.load_rules().finale_stages
+	var fin: PackedStringArray = DarkRules.kept().finale_stages
 	_check(fin.size() == 3 and DarkStageData.find(fin[0]).light_spots.size() < DarkStageData.find(fin[1]).light_spots.size() and DarkStageData.find(fin[1]).light_spots.size() < DarkStageData.find(fin[2]).light_spots.size(), "결전 무대 셋: 판마다 불이 늘어 어둠이 좁아짐 (1 → 2 → 3)")
 
 
@@ -329,9 +329,9 @@ func _test_strong() -> void:
 	if asks.is_empty():
 		return
 	var enc: EncounterData = run.night_encounter(asks[0])
-	var rules: DarkRules = DarkBattleLogic.load_rules()
-	var site_mult: Array = rules.strong_site_mult.get("e_t5", [rules.strong_hp_mult, rules.strong_atk_mult])  # 자리마다 따로 정한 배율이 먼저
-	_check(rules.strong_site_mult.has("e_t5") and enc.stage == "east_boss_01" and is_equal_approx(enc.enemy_hp_mult, float(site_mult[0])) and is_equal_approx(enc.enemy_atk_mult, float(site_mult[1])), "무대 east_boss_01 · 그 자리의 강적 배율")
+	var rules: DarkRules = DarkRules.kept()
+	var site_mult: Array = BaronRules.kept().varg_mult if BaronRules.kept().varg_site == "e_t5" else BaronRules.kept().captain_mult  # 바르그 · 검문소 대장은 이야기 자리의 배율
+	_check(enc.stage == "east_boss_01" and is_equal_approx(enc.enemy_hp_mult, float(site_mult[0])) and is_equal_approx(enc.enemy_atk_mult, float(site_mult[1])), "무대 east_boss_01 · 그 자리의 강적 배율")
 	# 이기면 처치 기록 · 지면 물러남 (핀 그대로)
 	night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 	_check(night.returned and not night.routed and not night.pin_at("e_t5").is_empty() and not night.flags.has("slain:e_t5"), "지면 물러나고 그놈은 제자리에 (쫓겨 돌아옴의 전리품 벌은 없음 — 옛 규칙 그대로)")
@@ -353,7 +353,7 @@ func _test_strong() -> void:
 
 func _test_finale() -> void:
 	var map: NightMapData = load("res://data/field/maps/frontier.tres")
-	var rules: DarkRules = DarkBattleLogic.load_rules()
+	var rules: DarkRules = DarkRules.kept()
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.rng.seed = 2
 	run.start()
@@ -364,7 +364,7 @@ func _test_finale() -> void:
 	run.levels["lord"] = 12
 	var ids: Array[String] = []
 	for named: String in ["h_bram", "h_brann", "h_sera", "h_elin"]:
-		var data: RescueData = RescueLog.rescue_data(named)
+		var data: RescueData = RescueData.of(named)
 		var id: String = run.add_hunter(2, data.job, data.display_name, named)
 		run.levels[id] = 12
 		ids.append(id)
@@ -391,7 +391,7 @@ func _test_finale() -> void:
 			logic.get_lord().hp -= 30
 			first.hp -= 40
 		if prev != null:
-			_check(logic.carried_blood == prev.carried_blood and logic.get_lord().hp == prev.get_lord().hp, "%d판 → %d판: 지닌 피 (%d) · 영주 HP (%d)가 이어짐" % [i, i + 1, logic.carried_blood, logic.get_lord().hp])
+			_check(logic.carried_blood >= prev.carried_blood and logic.get_lord().hp >= prev.get_lord().hp and logic.get_lord().hp <= prev.get_lord().hp + ceili(logic.get_lord().data.max_hp * (BaronRules.kept().finale_rest + 0.01)), "%d판 → %d판: 숨 고르기 — 지닌 피 (%d) · 영주 HP (%d)가 이어지고 조금 돌아옴" % [i, i + 1, logic.carried_blood, logic.get_lord().hp])
 		logic.ai_policy = DarkTypes.Policy.CAREFUL
 		logic.run_to_end(600.0)
 		results.append(logic.get_result())
@@ -402,7 +402,7 @@ func _test_finale() -> void:
 			break
 	_check(stages == (["finale_1", "finale_2", "finale_3"] as Array[String]).slice(0, stages.size()) and stages.size() == 3, "연속 3판의 무대 (%s)" % ", ".join(PackedStringArray(stages)))
 	_check(results.size() == 3 and results.all(func(r: int) -> bool: return r == BattleOutcome.Result.VICTORY), "결전 연속 3을 AI 「조심스러운 손」으로 끝까지 이김 (약한 배율)")
-	_check(hp_in.size() >= 2 and hp_in[1] < hp_in[0], "동료 HP도 이어짐 (1판에서 깎인 채 2판 시작: %s)" % str(hp_in))
+	_check(hp_in.size() >= 2 and hp_in[1] <= hp_in[0], "동료 HP도 이어지고 조금 돌아옴 (1판에서 깎인 채 2판 시작: %s)" % str(hp_in))
 	# 밤 지도: 핵심부 핀 → 종류 finale · 판마다 무대 · 지면 결전 패배 (옛 규칙 그대로)
 	var night: NightMapLogic = run.make_night_map()
 	var core: String = ""

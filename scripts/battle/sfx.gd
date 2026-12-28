@@ -1,7 +1,7 @@
 class_name Sfx
 extends Node
 ## 전투 효과음 (C-124 · C-227): assets/audio/sfx/<파일>.wav. 플레이어 8개를 돌려 쓰고, 같은 소리는 0.05초 안에 겹치지 않게, 음높이 ±5%.
-## 헤드리스 (테스트)에선 소리 없이 played에 센 수만 남김. 크기는 GameState.sfx_volume
+## 헤드리스 (테스트)에선 소리 없이 played에 센 수만 남김. 크기는 GameSettings.sfx_volume
 
 ## 이름: [파일, 음높이, 크기 (dB)]
 const SOUNDS: Dictionary = {
@@ -45,7 +45,7 @@ func play(sound: String, pitch: float = 1.0, louder: float = 0.0) -> void:
 	played[sound] = int(played.get(sound, 0)) + 1
 	if not enabled or not _streams.has(sound):
 		return
-	var volume: float = GameStore.now.sfx_volume
+	var volume: float = GameSettings.now.sfx_volume
 	if volume <= 0.001:
 		return
 	var now: int = Time.get_ticks_msec()

@@ -8,7 +8,7 @@ signal changed
 ## 오른쪽 클릭 · 미라벨 칸: 그 유닛 상태창 (unit_id)
 signal status_requested(unit_id: String)
 
-const SLOT_SIZE: Vector2 = Vector2(96, 112)
+const SLOT_SIZE: Vector2 = Vector2(112, 150)
 const MSG_SECONDS: float = 2.0
 ## 파티 창의 미라벨 얼굴 (C-232): 대화창 초상
 const LORD_FACE: String = "res://assets/portraits/mirabel_smug.png"
@@ -41,6 +41,7 @@ func _process(delta: float) -> void:
 		_msg_left -= delta
 		if _msg_left <= 0.0 and is_instance_valid(_msg):
 			_msg.text = ""
+			_msg.visible = false
 
 
 ## 다시 그림 (누를 때마다)
@@ -84,15 +85,15 @@ func build() -> void:
 			var h: Dictionary = run.hunter(id)
 			var block: String = run.party_block_reason(id) if not fixed.has(id) else ""
 			var lines: Array = [String(h.get("name", id)), "%s %s Lv%d" % ["★".repeat(int(h.get("star", 1))), String(rules.hunter_job_names.get(String(h.get("job", "")), "")), int(run.levels.get(id, 1))],
-				"🔒 서장 동안 늘 동행" if fixed.has(id) else (block if block != "" else String(rows.get(id, "")))]
+				"🔒 늘 동행" if fixed.has(id) else (_short_state(id) if _short_state(id) != "" else String(rows.get(id, "")))]
 			var slot: Button = _slot("PartySlot_" + id, PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", ""))), lines,
 				Color(0.45, 0.1, 0.1) if block != "" else Color(0.14, 0.16, 0.22))
-			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if fixed.has(id) else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창")
+			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if fixed.has(id) else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % _state_text(id))
 			slot.pressed.connect(_toggle.bind(id))
 			_right_click(slot, id)
 			slot_row.add_child(slot)
 		else:
-			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸", "", "아래에서\n고르기"], Color(0.1, 0.1, 0.12))
+			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸"], Color(0.1, 0.1, 0.12))
 			empty.disabled = true
 			slot_row.add_child(empty)
 	if level < (rules.guild_slots_story.size() - 1):  # 다음 레벨에 열리는 칸 하나
@@ -105,6 +106,7 @@ func build() -> void:
 	_msg.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.6, 0.45)))
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
+	_msg.visible = _msg.text != ""
 	add_child(_msg)
 	if cap == 0 and fixed.is_empty():
 		_note("길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
@@ -115,7 +117,8 @@ func build() -> void:
 		_note("동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", Color(1, 1, 1, 0.6))
 	else:
 		_heal_rows()
-		_note("동료 (눌러서 넣기 · 빼기)", Color(1, 1, 1, 0.75))
+		var rest: Array[Dictionary] = run.hunter_list.filter(func(h: Dictionary) -> bool: return not shown.has(String(h.id)))  # 칸에 든 사람은 위에만: 같은 얼굴이 두 번 안 나옴
+		_note("남은 동료 (눌러서 넣기)" if not rest.is_empty() else "모두 함께 갑니다. 위 칸을 누르면 뺍니다.", Color(1, 1, 1, 0.75))
 		var grid := GridContainer.new()
 		grid.name = "PartyCards"
 		grid.columns = 5
@@ -125,7 +128,7 @@ func build() -> void:
 		pad.add_theme_constant_override("margin_top", 10)
 		pad.add_child(grid)
 		add_child(pad)
-		for h: Dictionary in run.hunter_list:
+		for h: Dictionary in rest:
 			grid.add_child(_card(String(h.id), shown.has(String(h.id)), cap > 0 or not fixed.is_empty()))
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
@@ -161,7 +164,7 @@ func _card(id: String, in_party: bool, guild: bool) -> Control:
 	var info: Dictionary = CompanionCards.info_hunter(run, rules, id)
 	if in_party:
 		info.name = "⚔ " + String(info.name)
-	var card: Button = CompanionCards.make_card(info, PortraitArt.hunter(id, String(info.named), String(info.job)))
+	var card: Button = CompanionCards.make_card(info, PortraitArt.hunter(id, String(info.named), String(info.job)), 196.0)  # 칸 줄 아래 굴리지 않고 보이게 낮은 카드
 	card.toggle_mode = true
 	card.set_pressed_no_signal(in_party)  # 파티에 든 카드 = 금색 테두리
 	var block: String = run.party_block_reason(id)
@@ -214,6 +217,18 @@ func _state_text(id: String) -> String:
 	return text
 
 
+## 칸 안의 짧은 경고 (없으면 "" → 앞줄 · 뒷줄을 보임)
+func _short_state(id: String) -> String:
+	if run.injured.has(id):
+		return "부상 %d일" % int(run.injury_days.get(id, 1))
+	if run.too_tired(id):
+		return "쓰러지기 직전"
+	if run.wound_start_pct(id) < 100:
+		return "다침 · HP %d%%" % run.wound_start_pct(id)
+	var stage: int = mini(rules.fatigue_stage(run.evening_fatigue(id)), 2)
+	return "%s · 공격 −%d%%" % [["", "지침", "녹초"][stage], roundi(rules.fatigue_attack_cut[stage] * 100)] if stage >= 1 else ""
+
+
 ## 누르기: 넣기 · 빼기 (못 하면 아래 한 줄 2초)
 func _toggle(id: String) -> void:
 	var result: String = run.party_toggle(id)
@@ -229,6 +244,7 @@ func _toggle(id: String) -> void:
 func _say(text: String) -> void:
 	if is_instance_valid(_msg):
 		_msg.text = text
+		_msg.visible = true
 	_msg_left = MSG_SECONDS
 	_pending_msg = text
 
@@ -247,14 +263,14 @@ func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Bu
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = SLOT_SIZE
 	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 13)
+	button.add_theme_font_size_override("font_size", 15)
 	button.text = "\n".join(lines.filter(func(l: Variant) -> bool: return String(l) != ""))
 	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	button.expand_icon = true
 	if face != null:
 		button.icon = face
-		button.add_theme_constant_override("icon_max_width", 44)
+		button.add_theme_constant_override("icon_max_width", 72)
 		button.texture_filter = PortraitArt.filter_for(face)  # 그린 초상은 부드럽게 줄임, 도트는 또렷하게 (C-232)
 	var style := StyleBoxFlat.new()
 	style.bg_color = color

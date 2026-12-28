@@ -107,7 +107,7 @@ func _t() -> TerritoryLogic:
 func _clues(realm: String, nf: Dictionary = {}) -> int:
 	var n: int = 0
 	for i in range(1, 4):
-		if _has("clue:%s:%d" % [realm, i], nf):
+		if _has(Flags.CLUE + "%s:%d" % [realm, i], nf):
 			n += 1
 	return n
 
@@ -144,37 +144,37 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 		"m2b":
 			return t != null and bool(t.audit.result.get("done", false))
 		"m3a":
-			return _has("story:branded_horse", nf)
+			return _has(Flags.STORY + "branded_horse", nf)
 		"m3b":
-			return _has("slain:e_t5", nf)
+			return _has(Flags.SLAIN + "e_t5", nf)
 		"m3c":
 			return _clues("east", nf) >= 3
 		"m4a":
-			return _has("gate:east", nf)
+			return _has(Flags.GATE + "east", nf)
 		"m5a":
-			return _has("base_open:e_t20", nf)
+			return _has(Flags.BASE_OPEN + "e_t20", nf)
 		"m5b":
-			return run().act_over.begins_with("won") or _has("act_won", nf)
+			return run().act_over.begins_with("won") or _has(Flags.ACT_WON, nf)
 		"c1s":
 			return t != null and t.audit.study_day >= 0
 		"c1l":
 			return t != null and not t.audit.result.is_empty()
 		"c1d":
-			return t != null and (t.audit.trap == "cleared" or _has("main:box", nf))
+			return t != null and (t.audit.trap == "cleared" or _has(Flags.MAIN + "box", nf))
 		"c1e":
 			return t != null and bool(t.audit.result.get("done", false))
 		"c2a":
-			return String(_flag_text("vanguard", nf)) == "held"
+			return String(_flag_text(Flags.VANGUARD, nf)) == "held"
 		"c2c":
-			return _has("prep10:powder", nf)  # 북쪽 화약이 메인 (C-325)
+			return _has(Flags.PREP10 + "powder", nf)  # 북쪽 화약이 메인 (C-325)
 		"c1g":
-			return _has("slain:e_t5", nf)
+			return _has(Flags.SLAIN + "e_t5", nf)
 		"c3a":
-			return _has("gate:east", nf)
+			return _has(Flags.GATE + "east", nf)
 		"c4a":
-			return _has("supper12", nf)
+			return _has(Flags.SUPPER12, nf)
 		"c4b":
-			return run().act_over.begins_with("won") or _has("act_won", nf)
+			return run().act_over.begins_with("won") or _has(Flags.ACT_WON, nf)
 	var who: String = String(main_table().row(id).get("who", ""))  # 구출 (C-259): 표의 who
 	return who != "" and run().rescue_log.oath_done.has(who)
 
@@ -268,16 +268,16 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 			if t.audit.trap == "missed" or today > t.rules.audit_trap_day:
 				return "closed"
 		"c2a":  # 바르그를 먼저 이기면 선발대는 오지 않음
-			if _flag_text("vanguard", nf) == "lost" or (_has("gate:east", nf) and not bool(run().defense.counter.get("vanguard", false))):
+			if _flag_text(Flags.VANGUARD, nf) == "lost" or (_has(Flags.GATE + "east", nf) and not bool(run().defense.counter.get("vanguard", false))):
 				return "closed"
 		"c1g":  # 바르그를 먼저 이기면 큰길이 빔 (C-325)
-			if _has("gate:east", nf):
+			if _has(Flags.GATE + "east", nf):
 				return "closed"
 		"c2c":
-			if _flag_text("prep10_pick", nf) == "none" or _has("act_won", nf):
+			if _flag_text(Flags.PREP10_PICK, nf) == "none" or _has(Flags.ACT_WON, nf):
 				return "closed"
 		"c4a":
-			if _has("act_won", nf):
+			if _has(Flags.ACT_WON, nf):
 				return "closed"
 	return "open" if stage(nf) >= int(row.stage) and today >= _open_day(row) else "later"
 
@@ -285,7 +285,7 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 ## 열리는 날: 구출은 RescueData가 맞음 (표의 from은 읽는 사람을 위한 것)
 func _open_day(row: Dictionary) -> int:
 	if String(row.who) != "":
-		return run().rescue_log.story_date(RescueLog.rescue_data(String(row.who)).night_day)
+		return run().rescue_log.story_date(RescueData.of(String(row.who)).night_day)
 	return run().rescue_log.story_date(int(row.from))
 
 
@@ -295,7 +295,7 @@ func _not_now(row: Dictionary, nf: Dictionary, at_night: bool) -> bool:
 		"c1s":  # 낮 · 해 질 녘에만
 			return at_night
 		"c2c":  # 준비는 해 질 녘에 고름: 안 고른 밤에는 할 것이 없음
-			return at_night and _flag_text("prep10_pick", nf) == ""
+			return at_night and _flag_text(Flags.PREP10_PICK, nf) == ""
 		"c4b":  # 저녁을 먹기 전에는 돌아가자고 (결전에 가는 것을 막지는 않음)
 			return at_night and sub_state("c4a", nf) == "open"
 	return at_night and String(row.when) == "day"
@@ -347,12 +347,12 @@ func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
 func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> String:
 	var r: RunState = run()
 	var goal: String = r.rescue_log.story_text(String(row.goal))
-	if String(row.who) != "" and r.rescue_log.rescue_blocked(RescueLog.rescue_data(String(row.who))):
+	if String(row.who) != "" and r.rescue_log.rescue_blocked(RescueData.of(String(row.who))):
 		goal = "검문소 앞 남작군 깃발부터 물리기"
 	elif String(row.id) == "c2a" and ((not r.defense.counter.is_empty() and not bool(r.defense.counter.get("vanguard", false))) or _t().secret.hunters_tonight):
 		goal = "다른 군대부터 막기 (선발대는 그다음 밤)"
-	elif String(row.id) == "c2c" and _flag_text("prep10_pick", nf) != "":
-		var pin_now: Dictionary = BaronPlan.prep_pin({"prep10_pick": _flag_text("prep10_pick", nf)})
+	elif String(row.id) == "c2c" and _flag_text(Flags.PREP10_PICK, nf) != "":
+		var pin_now: Dictionary = FinalePlan.prep_pin({"prep10_pick": _flag_text(Flags.PREP10_PICK, nf)})
 		if not pin_now.is_empty():
 			goal = "북쪽 고개 『%s』에서 이기기" % String(pin_now.title)
 	return "해 질 녘부터 · " + goal if not at_night and String(row.when) == "night" else goal
@@ -360,14 +360,14 @@ func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> S
 
 ## 짧은 이름 (「오늘 밤」 · 「남은 일」 줄): 구출이면 「카스 구하기」
 func sub_label(row: Dictionary) -> String:
-	return "%s 구하기" % RescueLog.rescue_data(String(row.who)).display_name if String(row.get("who", "")) != "" else String(row.get("title", ""))
+	return "%s 구하기" % RescueData.of(String(row.who)).display_name if String(row.get("who", "")) != "" else String(row.get("title", ""))
 
 
 ## 어느 쪽인가 (「동쪽」, 구출만. 나머지는 "")
 func sub_side(row: Dictionary) -> String:
 	if String(row.get("who", "")) == "":
 		return ""
-	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RescueLog.rescue_data(String(row.who)).night_site)
+	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
 	return String(((NightMapData.REALMS as Dictionary).get(String(site.get("realm", "")), {}) as Dictionary).get("name", "")).left(1) + "쪽"
 
 
@@ -395,14 +395,13 @@ func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictio
 func lamp_clues(nf: Dictionary = {}) -> Array[String]:
 	var out: Array[String] = []
 	for row: Array in [
-		[_has("told:kas_ledger", nf), "7년 전, 남작에게 한 번 들어온 큰돈. 준 사람 칸만 긁혀 있다"],
-		[_has("told:kas_valere", nf), "그 칸에 남은 서명은 끝을 위로 올려 쓴다"],
-		[_has("told:sun_seal", nf), "이름이 빈 수배서, 금화 500, 케일 남작의 도장"],
+		[_has(Flags.TOLD + "kas_ledger", nf), "7년 전, 남작에게 한 번 들어온 큰돈. 준 사람 칸만 긁혀 있다"],
+		[_has(Flags.TOLD + "kas_valere", nf), "그 칸에 남은 서명은 끝을 위로 올려 쓴다"],
 		[sub_done("c1d", nf), "상자 속 은잔에 붉은 달 문장"],
 		[sub_done("c1e", nf), "우리 집 성문에 걸려 있던 등이 남작의 손에 있다"],
-		[_has("audit7:lamp", nf), "등 받침의 긁힌 자국 아래 붉은 초승달"],
-		[_has("audit7:asked", nf), "「남작님은 어디 계셨나요?」 남작이 잔을 내려놓았다"],
-		[_has("gate:east", nf), "길잡이 보상금 금화 500. 덤으로 성문 등 하나. 확인 서명은 C. 발레르"],
+		[_has(Flags.AUDIT7 + "lamp", nf), "등 받침의 긁힌 자국 아래 붉은 초승달"],
+		[_has(Flags.AUDIT7 + "asked", nf), "「남작님은 어디 계셨나요?」 남작이 잔을 내려놓았다"],
+		[_has(Flags.GATE + "east", nf), "길잡이 보상금 금화 500. 덤으로 성문 등 하나. 확인 서명은 C. 발레르"],
 		[sub_done("c4b", nf), "등을 되찾았다. 이제 붉은 불빛으로 켜진다"],
 	]:
 		if bool(row[0]):
@@ -441,15 +440,15 @@ func migrate_main() -> void:
 	var r: RunState = run()
 	if r.territory == null:
 		return
-	if r.field_flags.has("slain:" + OpeningQuest.FANG_SITE) and _today() >= 4:
-		r.field_flags["main:open1"] = true
+	if r.field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE) and _today() >= 4:
+		r.field_flags[Flags.MAIN + "open1"] = true
 	if main_stage < 0:  # 퀘스트가 없던 저장: 첫 update가 맞춤
 		return
 	for pair: Array in [["m2", "c1"], ["m3", "c2"], ["m4", "c3"]]:
 		if main_done.has(pair[0]) and not main_done.has(pair[1]):
 			main_done.append(pair[1])
 	_mark_done_subs()
-	if not sides.has(EAST_SIDE) and _has("slain:e_t5") and _clues("east") >= 3:  # 옛 메인 3단계에서 이미 받은 몫
+	if not sides.has(EAST_SIDE) and _has(Flags.SLAIN + "e_t5") and _clues("east") >= 3:  # 옛 메인 3단계에서 이미 받은 몫
 		sides[EAST_SIDE] = {"status": "done", "step": 1, "day": _day(), "end_day": _day(), "pinned": false}
 
 
@@ -486,7 +485,7 @@ func _update_oath_main(lines: Array[String]) -> void:
 				if id == "c4b":  # 결전은 엔딩이 보상
 					continue
 				_t().gain("gold", QuestRewards.STEP_GOLD)
-				lines.append("★ 완료: %s (금화 +%d)" % [String(row.title), QuestRewards.STEP_GOLD])
+				lines.append("★ 완료: %s" % String(row.title))
 				if String(row.done) != "":
 					lines.append(String(row.done))
 			"closed":
@@ -535,7 +534,7 @@ func info(id: String) -> Dictionary:
 	out.merge(row, false)
 	out.progress = _side_progress(id)
 	if id == EAST_SIDE:  # 순서 없는 두 단계 (C-321): 대장이 남았으면 대장부터 보임
-		out.step = 1 if _has("slain:e_t5") else 0
+		out.step = 1 if _has(Flags.SLAIN + "e_t5") else 0
 	return out
 
 
@@ -564,7 +563,7 @@ func _side_progress(id: String) -> String:
 func _outrider_clues() -> Array[String]:
 	var out: Array[String] = []
 	for realm: String in NightMapData.REALMS:
-		if _has("side:sq_n_outrider:clue:" + realm):
+		if _has(Flags.SIDE + "sq_n_outrider:clue:" + realm):
 			out.append(realm)
 	return out
 
@@ -822,7 +821,7 @@ func _step(id: String, step: int, lines: Array[String]) -> void:
 	var steps: Array = i.get("steps", [])
 	_t().gain("gold", QuestRewards.STEP_GOLD)  # 하위 단계 끝마다 금화 15 (6-2)
 	if step < steps.size():
-		lines.append("✦ %s — %s (금화 +%d)" % [String(i.title), String(steps[step]), QuestRewards.STEP_GOLD])
+		lines.append("✦ %s — %s" % [String(i.title), String(steps[step])])
 
 
 # ── ⚔ 밤 조우 ───────────────────────────────────────────
@@ -832,7 +831,7 @@ func night_state() -> Dictionary:
 	var out: Dictionary = {}
 	for id: String in NightMapLogic.SIDE_MEET:
 		var s: Dictionary = sides.get(id, {})
-		out[id] = {"status": String(s.get("status", "")), "step": int(s.get("step", 0)), "passes": int(_flag("side:%s:pass" % id) if _flag("side:%s:pass" % id) != null else 0)}
+		out[id] = {"status": String(s.get("status", "")), "step": int(s.get("step", 0)), "passes": int(_flag(Flags.SIDE + "%s:pass" % id) if _flag(Flags.SIDE + "%s:pass" % id) != null else 0)}
 	out["sq_n_outrider"]["clue_realms"] = _outrider_clues()
 	return out
 
@@ -840,9 +839,9 @@ func night_state() -> Dictionary:
 func _update_night_sides(lines: Array[String]) -> void:
 	var r: RunState = run()
 	for id: String in NightMapLogic.SIDE_MEET:
-		var started: Variant = _flag("side:%s:start" % id)
-		var passes: int = int(_flag("side:%s:pass" % id)) if _flag("side:%s:pass" % id) != null else 0
-		if _flag("side:%s:bad" % id) != null and not sides.has(id):  # 그 자리에서 끝 (먹음): 기본 보상 없음
+		var started: Variant = _flag(Flags.SIDE + "%s:start" % id)
+		var passes: int = int(_flag(Flags.SIDE + "%s:pass" % id)) if _flag(Flags.SIDE + "%s:pass" % id) != null else 0
+		if _flag(Flags.SIDE + "%s:bad" % id) != null and not sides.has(id):  # 그 자리에서 끝 (먹음): 기본 보상 없음
 			sides[id] = {"status": "active", "step": 0, "day": _day(), "pinned": false}
 			_end(id, "done", lines, false, "먹음")
 			continue
@@ -853,8 +852,8 @@ func _update_night_sides(lines: Array[String]) -> void:
 				lines.append("일지: 남작의 사냥꾼들이 넷을 끌고 갔다.")
 			continue
 		if started == null:
-			if passes == 1 and id == "sq_n_serfs" and not sides.has(id) and not r.field_flags.has("side:sq_n_serfs:passlog"):
-				r.field_flags["side:sq_n_serfs:passlog"] = true
+			if passes == 1 and id == "sq_n_serfs" and not sides.has(id) and not r.field_flags.has(Flags.SIDE + "sq_n_serfs:passlog"):
+				r.field_flags[Flags.SIDE + "sq_n_serfs:passlog"] = true
 				lines.append("일지: 남작의 사냥꾼들이 넷을 끌고 갔다.")
 			continue
 		var first: int = {"sq_n_trapped_wolf": 1, "sq_n_miner": 1}.get(id, 0)
@@ -863,25 +862,25 @@ func _update_night_sides(lines: Array[String]) -> void:
 			continue
 		match id:
 			"sq_n_trapped_wolf":
-				if _has("side:%s:s1" % id):
+				if _has(Flags.SIDE + "%s:s1" % id):
 					_end(id, "done", lines)
 					_village_favor("wolf_village", WOLF_FAVOR)
 					_rumor("달의 문 — 늑대인간 주술사")
 			"sq_n_relic":
 				if int(sides[id].step) == 0 and _day() > int(started):
 					_step(id, 1, lines)
-				if _has("side:%s:s1" % id):
+				if _has(Flags.SIDE + "%s:s1" % id):
 					_step(id, 2, lines)
 					_end(id, "done", lines)
 					_t().secret.add(RELIC_SUSPICION, "은빛 순례자")
 					_village_favor("wraith_abbey", RELIC_FAVOR)
 			"sq_n_miner":
-				if _has("side:%s:s1" % id):
+				if _has(Flags.SIDE + "%s:s1" % id):
 					_step(id, 2, lines)
-				if _flag("side:%s:share" % id) != null:
-					_end(id, "done", lines, true, "몫을 줌" if String(_flag("side:%s:share" % id)) == "give" else "다 가짐")
+				if _flag(Flags.SIDE + "%s:share" % id) != null:
+					_end(id, "done", lines, true, "몫을 줌" if String(_flag(Flags.SIDE + "%s:share" % id)) == "give" else "다 가짐")
 			"sq_n_serfs":
-				if _has("side:%s:s0" % id):
+				if _has(Flags.SIDE + "%s:s0" % id):
 					_end(id, "done", lines)
 					_t().book.add_new(SERFS_PEOPLE, "migrant")
 					_t().secret.add(SERFS_SUSPICION, "쫓기는 농노 가족")
@@ -892,7 +891,7 @@ func _update_night_sides(lines: Array[String]) -> void:
 			"sq_n_outrider":
 				if int(sides[id].step) == 0 and _outrider_clues().size() >= 3:
 					_step(id, 1, lines)
-				if _has("side:%s:s1" % id):
+				if _has(Flags.SIDE + "%s:s1" % id):
 					_end(id, "done", lines)
 					_t().secret.add(OUTRIDER_SUSPICION, "척후의 보고서")
 					scenes.append(OUTRIDER_SCENE)
@@ -918,7 +917,7 @@ func _village_favor(vid: String, n: int) -> void:
 	if vid == "dwarf_village":
 		r.dwarf_favor = clampi(r.dwarf_favor + n, 0, 100)
 		return
-	r.field_flags["favor:" + vid] = clampi(int(r.field_flags.get("favor:" + vid, 20)) + n, 0, 100)
+	r.field_flags[Flags.FAVOR + vid] = clampi(int(r.field_flags.get(Flags.FAVOR + vid, 20)) + n, 0, 100)
 
 
 func _rumor(text: String) -> void:
@@ -932,18 +931,18 @@ func _update_realms(lines: Array[String]) -> void:
 	var r: RunState = run()
 	for realm: String in REALM_SIDES:
 		var id: String = String(REALM_SIDES[realm][0])
-		var open: bool = _has("arrived:" + realm)  # 처음 들어선 영지 · 서는 서장을 끝낸 때 (건너뛴 서장 = 옛 저장은 처음 들어설 때)
+		var open: bool = _has(Flags.ARRIVED + realm)  # 처음 들어선 영지 · 서는 서장을 끝낸 때 (건너뛴 서장 = 옛 저장은 처음 들어설 때)
 		if realm == "west" and not r.opening.skipped and not r.opening.active():
 			open = true
 		if not open:
 			continue
 		var five: bool = bool(REALM_SIDES[realm][1])
 		_start(id, lines)
-		if five and _has("slain:%s_t5" % realm.substr(0, 1)):
+		if five and _has(Flags.SLAIN + "%s_t5" % realm.substr(0, 1)):
 			_step(id, 1, lines)
 		if _clues(realm) >= 3:
 			_step(id, 2 if five else 1, lines)
-		if _has("gate:" + realm):
+		if _has(Flags.GATE + realm):
 			_end(id, "done", lines)
 			_village_favor(String(REALM_VILLAGE[realm]), REALM_FAVOR)
 			if realm == "west":
@@ -952,10 +951,10 @@ func _update_realms(lines: Array[String]) -> void:
 
 ## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장 · 흔적 셋을 순서 없이. 바르그를 먼저 이기면 지나침
 func _update_east(lines: Array[String]) -> void:
-	var boss: bool = _has("slain:e_t5")
+	var boss: bool = _has(Flags.SLAIN + "e_t5")
 	var both: bool = boss and _clues("east") >= 3
-	var gate: bool = _has("gate:east")
-	if (gate and not both and not sides.has(EAST_SIDE)) or not (_has("arrived:east") or _today() >= EAST_DAY):
+	var gate: bool = _has(Flags.GATE + "east")
+	if (gate and not both and not sides.has(EAST_SIDE)) or not (_has(Flags.ARRIVED + "east") or _today() >= EAST_DAY):
 		return
 	_start(EAST_SIDE, lines)
 	if String(sides[EAST_SIDE].status) != "active":
@@ -982,18 +981,18 @@ func _update_villages(lines: Array[String]) -> void:
 	var r: RunState = run()
 	for vid: String in VILLAGE_SIDES:
 		var id: String = String(VILLAGE_SIDES[vid])
-		if not _has("entered:" + vid) or (TerritoryRules.act_off("village_quest") and not sides.has(id)):
+		if not _has(Flags.ENTERED + vid) or (TerritoryRules.act_off("village_quest") and not sides.has(id)):
 			continue
 		_start(id, lines)
-		var favor: int = r.dwarf_favor if vid == "dwarf_village" else int(r.field_flags.get("favor:" + vid, 20))
+		var favor: int = r.dwarf_favor if vid == "dwarf_village" else int(r.field_flags.get(Flags.FAVOR + vid, 20))
 		if favor >= 30:
 			_step(id, 1, lines)
-		if _has("quest_day:" + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
+		if _has(Flags.QUEST_DAY + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
 			_step(id, 2, lines)
-		if _has("quest_done:" + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
-			var picked: Dictionary = (load(NightMapLogic.VILLAGES[vid]) as VillageData).quest_choice(String(r.field_flags.get("vq:" + vid, "")))  # 고른 결과 한 줄 (C-322)
+		if _has(Flags.QUEST_DONE + vid) or (vid == "dwarf_village" and r.favor_quest_day >= 0):
+			var picked: Dictionary = (load(NightMapLogic.VILLAGES[vid]) as VillageData).quest_choice(String(r.field_flags.get(Flags.VQ + vid, "")))  # 고른 결과 한 줄 (C-322)
 			_end(id, "done", lines, true, String(picked.get("note", "")))
-		elif _has("hostile:" + vid) or _has("occupied:" + vid):
+		elif _has(Flags.HOSTILE + vid) or _has(Flags.OCCUPIED + vid):
 			_end(id, "missed", lines)
 
 

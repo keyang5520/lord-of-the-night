@@ -10,10 +10,6 @@ const OVERSEERS: Dictionary = {
 }
 
 
-static func has_named(run: RunState, named: String) -> bool:
-	return run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named)
-
-
 static func _story(id: String, title: String, pages: Array[Dictionary]) -> StoryScript:
 	var s := StoryScript.new()
 	s.id = id
@@ -33,7 +29,7 @@ static func _say(who: String, text: String, face: String = "") -> Dictionary:
 # ── 11일 밤: 금니의 장부 ──────────────────────────────
 
 static func varg_ledger(run: RunState) -> StoryScript:
-	var reader: String = "finch" if run.recruited.has("finch") else "h_kas" if has_named(run, "h_kas") else "sebas"
+	var reader: String = "finch" if run.recruited.has("finch") else "h_kas" if run.has_named("h_kas") else "sebas"
 	var opener: String = {"finch": "줄임말이네요. 잠깐만요… 읽을 수 있어요.", "h_kas": "이 숫자, 본 적 있어. 7년 전에 한 번 들어온 그 큰돈이야. 준 사람 칸이 여긴 안 긁혔군."}.get(reader, "군대에서 쓰는 줄임말입니다. 읽어 드리지요.")
 	var ledger: Array = [
 		_narr("쓰러진 바르그의 품에서 기름에 전 장부 한 권이 떨어진다. 숫자와 줄임말뿐이다."),
@@ -43,14 +39,14 @@ static func varg_ledger(run: RunState) -> StoryScript:
 	ledger.append_array([_narr("줄 끝에 확인 서명이 있다. 「C. 발레르」. 끝을 올려 쓰는 버릇."),
 		_say("sebas", "…제가 가르친 글씨입니다. 끝을 올려 쓰지 말라고, 몇 번이나 말했는데.", "worried"),
 		_say("mirabel", "목검에 새긴 C도 저랬지. 카시안은 어릴 때부터 말을 안 들었어.", "troubled")])
-	if has_named(run, "h_sera") or run.field_flags.has("told:sun_seal"):
+	if run.has_named("h_sera"):
 		ledger.append(_say("mirabel", "또 오백이네. 우리 집안 값은 늘 같구나.", "angry"))
 	ledger.append(_narr("그 아래 작은 글씨 한 줄. 「덤으로 성문 등 하나. 꺼지지 않음. 본인이 원함.」"))
-	if run.field_flags.has("audit7:lamp"):
+	if run.field_flags.has(Flags.AUDIT7 + "lamp"):
 		ledger.append(_say("mirabel", "긁어 낸 문장. 역시 우리 달이었어.", "angry"))
-	if run.field_flags.has("audit7:asked"):
+	if run.field_flags.has(Flags.AUDIT7 + "asked"):
 		ledger.append(_say("mirabel", "그날 밤 어디 계셨냐고 물었더니 잔을 내려놓더라. 여기 있었네.", "angry"))
-	var coin: String = String(run.field_flags.get("varg_coin", ""))  # 8일 낮 바르그의 금화 (LateDays)
+	var coin: String = String(run.field_flags.get(Flags.VARG_COIN, ""))  # 8일 낮 바르그의 금화 (LateDays)
 	ledger.append(_narr("맨 첫 장에는 다른 글씨가 있다. 어린아이의 글씨다. 「나. 은화 2.」 그 아래로 사람 이름과 값이 빼곡하고, 마지막 줄만 값이 비어 있다. 「잿불 마을 —」"))
 	match coin:
 		"asked":
@@ -88,7 +84,7 @@ static func supper(run: RunState) -> StoryScript:
 	for id: String in OVERSEERS:
 		if run.recruited.has(id):
 			pages.append({"bg": "supper", "left": id, "right": "mirabel", "lines": [_say(id, String(OVERSEERS[id][1]))]})
-	var guest: Array = LieThread.SUPPER.get(String(run.field_flags.get("jonas_end", "")), [])  # 요나스의 가족 (LieThread)
+	var guest: Array = LieThread.SUPPER.get(String(run.field_flags.get(Flags.JONAS_END, "")), [])  # 요나스의 가족 (LieThread)
 	if not guest.is_empty() and run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.name) == String(guest[0])):
 		pages.append({"bg": "supper", "left": String(guest[1]), "right": "mirabel", "lines": [_say(String(guest[1]), String(guest[2]))]})
 	var last: Array = []

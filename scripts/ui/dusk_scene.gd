@@ -110,24 +110,7 @@ func _refresh() -> void:
 			var hans: bool = _run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
 			_label(_run.rescue_log.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"), 14, Color(0.85, 0.8, 0.65))
 
-	var deploys: Array[Dictionary] = _run.deploy_options()
-	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
-		_label("출전 위치", 18, Color.WHITE)
-		var flow := HFlowContainer.new()
-		flow.name = "Deploy"
-		for d in deploys:
-			var button := Button.new()
-			button.name = "Deploy_" + String(d.id)
-			button.toggle_mode = true
-			button.button_pressed = String(d.id) == _run.deploy_site
-			button.text = String(d.name)
-			button.tooltip_text = "여기서 밤을 시작" + ("" if d.id == "castle" else " (포탈 거점 — 가는 데 시간 · 전투 없음)")
-			button.custom_minimum_size = Vector2(150, 36)
-			button.pressed.connect(func() -> void:
-				_run.set_deploy(String(d.id))
-				_refresh())
-			flow.add_child(button)
-		_box.add_child(flow)
+	_deploy_rows()
 	if _run.threat_text() != "":
 		_label(_run.threat_text(), 13, Color(1.0, 0.6, 0.4))
 	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
@@ -138,30 +121,7 @@ func _refresh() -> void:
 		var picker := PartyPicker.new().setup(_run)
 		picker.changed.connect(_refresh.call_deferred)
 		_box.add_child(picker)
-	for unit in party:  # 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
-		var text: String = unit.display_name
-		var hunger: int = -1
-		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
-			hunger = _run.territory.companion_hunger_stage(unit.id)
-			if hunger > 0:
-				text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
-		_label("· " + text, 14, Color(1, 1, 1, 0.9))
-		if hunger >= 0:
-			var label: Label = _box.get_child(_box.get_child_count() - 1)
-			var row := HBoxContainer.new()
-			var face := TextureRect.new()
-			face.texture = HungerFace.face(hunger)
-			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			face.custom_minimum_size = Vector2(20, 20)
-			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			_box.remove_child(label)
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(face)
-			row.add_child(label)
-			_box.add_child(row)
-		if not unit.is_lord:
-			_stance_button(unit.id)
-		_trinket_button(unit.id)
+	_party_rows(party)
 	_lord_skills_panel()
 	_edict_panel()
 	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run.territory_rules().fatigue_departure, 13, Color(1, 1, 1, 0.55))
@@ -225,16 +185,66 @@ func _refresh() -> void:
 	_box.add_child(buttons)
 
 
+## 출전 위치 (C-117): 성 또는 열린 포탈 거점
+func _deploy_rows() -> void:
+	var deploys: Array[Dictionary] = _run.deploy_options()
+	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
+		_label("출전 위치", 18, Color.WHITE)
+		var flow := HFlowContainer.new()
+		flow.name = "Deploy"
+		for d in deploys:
+			var button := Button.new()
+			button.name = "Deploy_" + String(d.id)
+			button.toggle_mode = true
+			button.button_pressed = String(d.id) == _run.deploy_site
+			button.text = String(d.name)
+			button.tooltip_text = "여기서 밤을 시작" + ("" if d.id == "castle" else " (포탈 거점 — 가는 데 시간 · 전투 없음)")
+			button.custom_minimum_size = Vector2(150, 36)
+			button.pressed.connect(func() -> void:
+				_run.set_deploy(String(d.id))
+				_refresh())
+			flow.add_child(button)
+		_box.add_child(flow)
+
+
+## 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
+func _party_rows(party: Array[UnitData]) -> void:
+	for unit in party:  # 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
+		var text: String = unit.display_name
+		var hunger: int = -1
+		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
+			hunger = _run.territory.companion_hunger_stage(unit.id)
+			if hunger > 0:
+				text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
+		_label("· " + text, 14, Color(1, 1, 1, 0.9))
+		if hunger >= 0:
+			var label: Label = _box.get_child(_box.get_child_count() - 1)
+			var row := HBoxContainer.new()
+			var face := TextureRect.new()
+			face.texture = HungerFace.face(hunger)
+			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			face.custom_minimum_size = Vector2(20, 20)
+			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			_box.remove_child(label)
+			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(face)
+			row.add_child(label)
+			_box.add_child(row)
+		if not unit.is_lord:
+			_stance_button(unit.id)
+		_trinket_button(unit.id)
+
+
 ## 영주 스킬 장착 (skill-cards.md 5장): 아는 스킬 중 4개 (각성 ② +1). 누르면 켜고 끔
 ## 지닌 피 고르기 줄: [−] n / 상한 [+] · 창고 피. 기본값 = 지난 밤에 고른 수 (창고가 모자라면 있는 만큼)
 func _carry_row() -> void:
 	var cap: int = _run.carry_cap()
-	var max_blood: int = DarkBattleLogic.load_rules().blood_max
+	var max_blood: int = DarkRules.kept().blood_max
 	var pick: int = mini(_run.carry_pick, cap)
-	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 그대로, 더 찬 몫은 1/3만 창고로 (쫓겨 돌아오면 잃음)", 14, Color(1.0, 0.75, 0.75))
+	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 그대로, 더 찬 몫은 %d%%만 창고로 (쫓겨 돌아오면 잃음)" % roundi((load("res://data/field/rules.tres") as FieldRules).night_blood_mult * 100.0), 14, Color(1.0, 0.75, 0.75))
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
-	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has("slain:" + OpeningQuest.FANG_SITE)):
+	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE)):
 		(func() -> void: GameStore.now.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
 	var less := Button.new()
