@@ -338,12 +338,13 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData) -> void:
 	if encounter.dark_kind == "finale" and logic.get_result() == BattleOutcome.Result.VICTORY:
 		carried_blood = maxi(carried_blood, BaronRules.kept().finale_blood)
 	thirst_gauge = logic.thirst_gauge  # 갈증 게이지는 밤 동안 이어짐 (C-128)
+	var healer: bool = logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.data.talent == "aid")
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
 		hp[unit.data.id] = unit.hp
 		if encounter.dark_kind == "finale" and unit.hp > 0 and logic.get_result() == BattleOutcome.Result.VICTORY:  # 결전 사이 숨 고르기
-			hp[unit.data.id] = mini(unit.hp + roundi(unit.data.max_hp * BaronRules.kept().finale_rest), unit.data.max_hp)
+			hp[unit.data.id] = mini(unit.hp + roundi(unit.data.max_hp * (BaronRules.kept().finale_rest if healer else BaronRules.kept().finale_rest_alone)), unit.data.max_hp)
 		if unit.data.is_lord and unit.hp <= 0 and logic is DarkBattleLogic:  # 새 전투에서 쓰러진 영주 (쫓겨 돌아옴 · 강한 몹 · 결전): 세바스가 끌고 옴 → HP 1
 			hp[unit.data.id] = 1
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
@@ -3194,8 +3195,9 @@ func add_hired(encounter: EncounterData) -> void:
 	var guest: UnitData = (Units.of("militia") as UnitData).duplicate()
 	guest.id = HIRED_ID
 	guest.display_name = "용병"
-	guest.max_hp = 90 + 14 * level
-	guest.attack = 9 + 2 * level
+	var rules: BaronRules = BaronRules.kept()
+	guest.max_hp = roundi(rules.hired_hp[0] + rules.hired_hp[1] * level)
+	guest.attack = roundi(rules.hired_atk[0] + rules.hired_atk[1] * level)
 	guest.defense = 3 + level / 2
 	Units.extra[guest.id] = guest
 	encounter.party.append(guest)

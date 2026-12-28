@@ -1,7 +1,7 @@
 extends SceneTree
 ## 새 이야기의 큰 전투 승률 (C-260, 테스트가 아니라 숫자 보기용): 선발대 · 검문소 대장 · 바르그 · 준비 · 결전 세 판.
 ## 영주의 손 = 「조심스러운 손」이 3초에 한 번. 결전은 세 판을 이어서 (HP · 지닌 피 이어짐). hand=99면 거의 가만히 있음.
-## 실행: Godot --headless --path . --script res://tests/baron_report.gd -- what=vanguard|captain|varg|prep|finale runs=40 levels=5,6,7 mates=3 [hand=3] [with=powder,wolf]
+## 실행: Godot --headless --path . --script res://tests/baron_report.gd -- what=vanguard|captain|varg|prep|finale runs=40 levels=5,6,7 mates=3 [hand=3] [with=powder,wolf] [who=brann+bram+elin] [hired=1]
 
 const MATES: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
 var _a: Dictionary = {"what": "finale", "runs": "40", "levels": "6,8,10", "mates": "3", "hand": "3", "with": "", "mult": "", "grade": "B"}
@@ -26,6 +26,12 @@ func _init() -> void:
 	if _a.has("aid"):  # aid=응급 처치 HP,대기 · crowd=넷째 동료부터 더해지는 적 HP,공격력
 		DarkRules.kept().aid_heal = int(_a.aid.get_slice(",", 0))
 		DarkRules.kept().aid_cooldown = float(_a.aid.get_slice(",", 1))
+	if _a.has("rest"):  # rest=엘린 없는 파티의 판 사이 회복 · hx=용병 세기 배율
+		r.finale_rest_alone = float(_a.rest)
+	if _a.has("hx"):
+		for i in 2:
+			r.hired_hp[i] *= float(_a.hx)
+			r.hired_atk[i] *= float(_a.hx)
 	if _a.has("crowd"):
 		var crowd: Array[float] = [float(_a.crowd.get_slice(",", 0)), float(_a.crowd.get_slice(",", 1))]
 		r.finale_crowd = crowd
@@ -63,6 +69,8 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 	run.territory.blood = maxi(run.territory.blood, 30)
 	run.carried_blood = 5
 	run.carried_tonight = true
+	if _a.has("hired"):  # 하룻밤 용병
+		run.hire_tonight()
 	return run
 
 
