@@ -13,9 +13,10 @@ step = 6
 parents = PackedStringArray("smelting")
 opens_building = PackedStringArray("mana_grinder", "streetlamp")
 cost = {
-"gold": 40,
-"mana_ore": 4,
-"ore_husk": 10
+"brick": 15,
+"gold": 80,
+"mana_ore": 5,
+"ore_husk": 13
 }
-hours = 13
+hours = 24
 lab_level = 2

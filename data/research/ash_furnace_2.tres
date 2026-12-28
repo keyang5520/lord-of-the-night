@@ -18,9 +18,10 @@ effect = {
 "traveler_cut": 1
 }
 cost = {
-"brick": 12,
-"ore_husk": 5
+"brick": 24,
+"gold": 60,
+"ore_husk": 8
 }
-hours = 13
+hours = 24
 lab_level = 2
 note = "나그네 피 의심 +5 → +4"

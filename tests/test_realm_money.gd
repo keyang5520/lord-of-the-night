@@ -46,13 +46,14 @@ func _before() -> void:
 	var t: TerritoryLogic = _land(5)
 	_check(t.realm_money and not t.audit.ledger().any(func(r: Dictionary) -> bool: return r.id == "tax"), "감찰 장부에 제국 세금 칸이 없음")
 	_check(int(t.wages.dues().total) == 0 and int(t.wages.dues(8).empire) == 0, "7일까지는 급료 · 세금 없음")
-	_check(not t.unlocks.is_open("quest_board") and t.unlocks.is_next(TerritoryLogic.building_data("quest_board"), t) and t.build_lock("quest_board").contains("8일"), "의뢰 게시판: 처음부터 잠긴 채 보임 (%s)" % t.build_lock("quest_board"))
+	_check(not t.unlocks.is_open("tax_office") and t.unlocks.is_next(TerritoryLogic.building_data("tax_office"), t) and t.build_lock("tax_office").contains("8일"), "장부소: 처음부터 잠긴 채 보임 (%s)" % t.build_lock("tax_office"))
+	_check(not t.quest_board.is_up() and TerritoryLogic.build_hidden("quest_board"), "의뢰 게시판: 짓지 않음 · 7일까지는 영주 집에 안 붙음 (C-336)")
 	t.research.done["ledger"] = true
 	t.unlocks.check(t)
-	_check(not t.unlocks.is_open("quest_board") and not t.unlocks.is_open("tax_office"), "연구 「셈」으로는 안 열림")
+	_check(not t.quest_board.is_up() and not t.unlocks.is_open("tax_office"), "연구 「셈」으로는 안 열림 · 안 붙음")
 	t.day = 8
 	t.unlocks.check(t)
-	_check(t.unlocks.is_open("quest_board") and t.unlocks.is_open("tax_office") and t.build_lock("quest_board") == "", "8일 아침에 저절로 열림")
+	_check(t.quest_board.is_up() and t.quest_board.level() == 1 and t.unlocks.is_open("tax_office"), "8일 아침에 장부소가 저절로 열리고 게시판이 영주 집에 붙음")
 
 
 func _founding() -> void:
@@ -73,9 +74,12 @@ func _daily() -> void:
 	t.gold = 100
 	t.book.people[0].paid = true
 	var d: Dictionary = t.wages.dues()
-	_check(int(d.empire) == 10 and int(d.wages) == 9 + 4 and int(d.wage_count) == 10, "제국 세금 10 · 급료 보통 9 + 숙련 4 (%s)" % [d.wage_list])
+	var common: int = 0  # 보통 영지민은 ★마다 1 · 2 · 4 · 6 · 8 (C-334)
+	for i in range(1, t.book.people.size()):
+		common += t.wages.star_wage(t.book.people[i])
+	_check(int(d.empire) == 10 and int(d.wages) == common + 4 and common >= 9 and int(d.wage_count) == 10, "제국 세금 10 · 급료 보통 9명 ★마다 %d + 숙련 4 (%s)" % [common, d.wage_list])
 	t.wages.pay_rule = "cut"
-	_check(int(t.wages.dues().wages) < 13 and int(t.wages.dues().wages) >= 7, "줄인다: 열에 일곱만 (%d)" % int(t.wages.dues().wages))
+	_check(int(t.wages.dues().wages) < common + 4 and int(t.wages.dues().wages) >= 7, "줄인다: 열에 일곱만 (%d)" % int(t.wages.dues().wages))
 	t.wages.pay_rule = "normal"
 	t.wages.pending = true
 	t.wages.settle("pay")
@@ -85,7 +89,8 @@ func _daily() -> void:
 func _short() -> void:
 	print("[모자랄 때]")
 	var t: TerritoryLogic = _land(9, 10)
-	t.gold = 12
+	var pay: int = int(t.wages.dues().wages)  # 열 명의 품삯 (★마다, C-334)
+	t.gold = pay + 2
 	t.wages.pending = true
 	var sus: int = t.suspicion
 	t.wages.settle("debt")
@@ -100,12 +105,12 @@ func _short() -> void:
 	var food: int = t.food
 	var lines: Array[String] = t.wages.settle("empire")
 	_check(t.wages.empire_debt == 0 and t.wood == wood - 54 and t.food == food, "이튿날도 못 내면 물건으로 (나무 %d → %d) %s" % [wood, t.wood, lines])
-	_check(t.wages.total_debt() == 10, "품삯은 빚으로")
+	_check(t.wages.total_debt() == pay, "품삯은 빚으로 (%d)" % pay)
 	var u: TerritoryLogic = _land(9, 10)
 	u.gold = 12
 	u.wages.pending = true
 	u.wages.settle("empire")
-	_check(u.wages.empire_debt == 0 and u.wages.total_debt() == 8, "세금 먼저: 품삯 8이 밀림")
+	_check(u.wages.empire_debt == 0 and u.wages.total_debt() == int(u.wages.dues().wages) - 2, "세금 먼저: 품삯은 남은 금화 2만큼만 나가고 나머지가 밀림 (%d)" % u.wages.total_debt())
 	var s: TerritoryLogic = _land(9, 10)
 	s.gold = 12
 	s.wages.pending = true

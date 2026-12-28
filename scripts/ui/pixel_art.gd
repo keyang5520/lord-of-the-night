@@ -96,7 +96,13 @@ static func td_level(id: String, level: int) -> Texture2D:
 	return tex if tex != null else td_building(id)
 
 
-## 이 레벨의 모습이 그림으로 있나 (없으면 집은 색으로 구분, C-251)
+## 영지 지도에 그리는 다 지은 건물 그림: 단계 그림, 방앗간은 날개 없는 몸 (날개는 WorkMotion이 돌려 그림)
+static func td_map(id: String, level: int) -> Texture2D:
+	var body: Texture2D = td_level("mill_body", level) if id == "mill" else null
+	return body if body != null else td_level(id, level)
+
+
+## 이 레벨의 모습이 그림으로 있나 (테스트가 빠진 그림을 찾음, C-329)
 static func has_level_art(id: String, level: int) -> bool:
 	return level <= 1 or td("buildings", "%s_%d" % [id, level]) != null
 

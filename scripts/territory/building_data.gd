@@ -83,7 +83,7 @@ extends Resource
 @export_group("업그레이드 (day-play.md 3장 기둥 ①)")
 ## 1이면 업그레이드 없음, 주요 건물 12개는 3
 @export var max_level: int = 1
-## 레벨별 밤 재료: [2레벨 {item: 수}, 3레벨 {…}]. 금화·나무·돌·철·피는 건설비 × 1.5 / × 2.5
+## 레벨별 밤 재료: [2레벨 {item: 수}, 3레벨 {…}]. 금화·나무·돌·철·피는 건설비 × 2 / × 3.5 (rules.upgrade_cost_mult, C-334)
 @export var upgrade_items: Array[Dictionary] = []
 ## 레벨별 밤 보너스 id: [2레벨, 3레벨] (weapon_atk_1, drain_plus_10 …)
 @export var night_bonuses: PackedStringArray = []

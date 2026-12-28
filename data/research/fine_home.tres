@@ -14,9 +14,10 @@ step = 5
 parents = PackedStringArray("masonry")
 opens_building = PackedStringArray()
 cost = {
-"brick": 8,
-"plank": 6
+"brick": 25,
+"gold": 80,
+"plank": 22
 }
-hours = 12
+hours = 20
 lab_level = 2
 note = "연립 주택 → 이층 저택"

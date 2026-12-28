@@ -975,7 +975,6 @@ func _make_story(row: Dictionary) -> void:
 	var s := StoryData.new()
 	s.id = row.id
 	s.hunter = row.hunter
-	s.to_star = int(row.to_star)
 	s.title = row.title
 	s.wins = int(row.wins)
 	s.wins_star2 = int(row.wins_star2)

@@ -27,6 +27,6 @@ void fragment() {
 				light += light_colors[i] * lights[i].w * ceil(v * 4.0) / 4.0;
 			}
 		}
-		COLOR.rgb *= min(light, vec3(1.15));
+		COLOR.rgb *= min(light, vec3(1.2));
 	}
 }

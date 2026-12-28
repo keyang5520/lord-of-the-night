@@ -12,10 +12,11 @@ step = 7
 parents = PackedStringArray("mana_cut", "alchemy")
 opens_building = PackedStringArray("mana_plant")
 cost = {
-"alch_oil": 1,
-"gold": 60,
-"mana_ore": 4,
-"rune_stone": 3
+"alch_oil": 2,
+"gold": 120,
+"mana_ore": 5,
+"rune_stone": 4,
+"steel": 4
 }
 hours = 34
 lab_level = 2

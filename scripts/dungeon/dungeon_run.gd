@@ -44,7 +44,6 @@ func _party() -> Array[UnitData]:
 		if DarkTestPlan.mates.has(id):
 			var unit: UnitData = DarkTestPlan.mate(id).duplicate()
 			unit.talent_branch = String(DarkTestPlan.branches.get(id, ""))
-			unit.star = maxi(unit.star, 3) if unit.talent_branch != "" else unit.star
 			list.append(unit)
 	return list
 

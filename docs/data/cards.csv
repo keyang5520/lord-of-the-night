@@ -13,10 +13,10 @@ busy_hands,부지런한 망치,day,home,common,prosperity,,20,,건설 시간 −
 wide_storage,넓은 창고,day,home,common,prosperity,,50,,창고 칸 +50%,
 stone_roads,돌길 장려,day,home,common,prosperity,,25,,도로 이동 ×1.5 → ×1.75,C-052 도로 전엔 효과 없음
 forge_ember,대장간 불씨,both,either,common,prosperity,,30,1,전투 칸: 파티 공격력 +1. 영지 칸: 대장간 효율 +30%,
-artisan_pride,장인의 긍지,day,home,uncommon,prosperity,,50,,장인이 앉은 건물의 명품 효과 +50% (배운 장인도),배운 장인은 0.95까지 (C-297)
+artisan_pride,장인의 긍지,day,home,uncommon,prosperity,,50,,장인이 앉은 건물의 명품 효과 +50%,밤의 장인만 (C-330)
 guild_charter,길드 헌장,day,home,uncommon,prosperity,,1,25,★3 이상 영지민 1명마다 생산 +1% (최대 25%),그때 그때 셈 (C-297)
 supply_line,보급선,both,home,uncommon,prosperity,,30,,밤 전리품 자원 +30%,
-apprenticeship,도제 제도,day,home,rare,prosperity,,2,,영지민 일 경험 ×2,
+apprenticeship,도제 제도,day,home,rare,prosperity,,20,,★1 · ★2 영지민의 일 속도 +20%,★3 값은 넘지 않음 (C-330)
 night_workshop,밤샘 공방,day,home,rare,prosperity,cost,15,6,생산 +15% (근무 +2시간). 대가: 영지민 피로 하루 +6,
 golden_ledger,황금 장부,both,either,unique,prosperity,,2,1,전투 칸: 금화 100마다 파티 공격력 +1% (10번까지). 영지 칸: 금화 100마다 생산 +2% (10번까지),
 night_atlas,밤의 지도책,night,battle,common,shadow,growth,1,20,새 자리를 밝힐 때마다 핀 사이 이동 −1% 영구 (최대 20%),

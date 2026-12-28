@@ -14,6 +14,8 @@ step = 3
 parents = PackedStringArray("millstone")
 opens_building = PackedStringArray("bakery")
 cost = {
-"beast_sinew": 6
+"beast_sinew": 8,
+"brick": 8,
+"gold": 20
 }
-hours = 8
+hours = 12

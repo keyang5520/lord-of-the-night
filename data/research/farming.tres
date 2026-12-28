@@ -15,7 +15,7 @@ effect = {
 "yield_farm": 25
 }
 cost = {
-"stone": 2
+"stone": 6
 }
 hours = 2
 note = "농장에서 거두는 곡식 +25%"

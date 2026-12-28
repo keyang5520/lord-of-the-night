@@ -82,7 +82,6 @@ static func build() -> EncounterData:
 		if mates.has(id):
 			var unit: UnitData = mate(id).duplicate()
 			unit.talent_branch = String(branches.get(id, ""))
-			unit.star = maxi(unit.star, 3)
 			if on("exclusive"):
 				var worn: PackedStringArray = unit.gear_options.duplicate()
 				worn.append("ex_brann" if id == "bran" else "ex_" + id)

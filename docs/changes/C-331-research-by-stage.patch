@@ -1,0 +1,475 @@
+diff --git a/docs/data/research.csv b/docs/data/research.csv
+index aeb142f..543f57a 100644
+--- a/docs/data/research.csv
++++ b/docs/data/research.csv
+@@ -4,7 +4,7 @@ kiln,가마,벽,2,0.2,woodwork,brick_kiln,,,beast_sinew:3,5,1,,1,material,0,2,1
+ ledger,셈,징,2,0.5,woodwork,tax_office|quest_board,,,ledger_scrap:4,5,1,,1,life,0,2,1
+ millstone,맷돌,방,2,0.8,woodwork|farming,mill,,,beast_sinew:4,5,1,,1,food,0,2,1
+ store_mid,중형 창고,중,2,0.02,woodwork,,,,wood:5|stone:8,5,1,창고 → 중형 창고 (C-191),1,material,1,2,1
+-store_big,대형 창고,곳,3,0.02,store_mid,,,,plank:6|brick:6,10,1,중형 창고 → 대형 창고 (C-191),1,material,1,3,1
++store_big,대형 창고,곳,3,0.02,store_mid,,,,gold:20|plank:6|brick:6,10,2,중형 창고 → 대형 창고 (C-191),1,material,1,4,1
+ mine_shaft,갱도,광,3,0.08,kiln,mine,,,beast_sinew:4|ledger_scrap:4|realm_mark:1,9,1,,1,material,0,3,1
+ care,돌봄,치,3,0.36,kiln|ledger,herb_hut,,,herb:6|faded_scripture:4|realm_mark:1,9,1,,1,life,0,3,1
+ tavern,주막,선,3,0.64,ledger|millstone,tavern,,,ledger_scrap:5|beast_sinew:3,8,1,,1,life,1,3,1
+@@ -13,13 +13,13 @@ oven,화덕,빵,3,0.92,millstone,bakery,,,beast_sinew:6,8,1,,1,food,0,3,1
+ farming,농사,농,1,0.95,,,,yield_farm:25,stone:2,2,1,농장에서 거두는 곡식 +25%,1,food,0,1,1
+ forage,채집,채,2,0.98,farming,forager_hut,,,wood:5|stone:3,4,1,농사 다음 (C-180),1,food,1,2,1
+ fishing,낚시,낚,3,0.98,forage,fishing_hut,,,wood:5|stone:4|beast_sinew:2,5,1,,1,food,1,3,1
+-trapping,덫 사냥,덫,4,0.98,fishing,hunting_lodge,,,wood:5|stone:4|beast_sinew:6,8,1,,1,food,1,4,1
+-bellows,풀무,대,4,0.08,mine_shaft,,,yield_brick_kiln:25,ledger_scrap:5|beast_sinew:4,9,1,벽돌 가마에서 굽는 벽돌 +25%,1,material,0,4,1
+-checkup,사혈 요령,혈,4,0.36,care,,,clinic_checkup_plus:1,faded_scripture:8,10,1,치료소 사혈 하루 +1명,1,life,0,4,1
+-guestroom,객실,동,4,0.64,care|tavern,barracks_rest,,,ledger_scrap:8,10,1,,1,life,1,4,1
+-sparring,대련,련,4,0.92,tavern|oven,training_yard,,,beast_sinew:6|ledger_scrap:4,10,1,,1,life,2,4,1
+-smelting,제련,철,5,0.2,bellows,smelter,steel_upgrades,,gold:20|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,1
+-healing_prayer,치유의 기도,병,5,0.5,checkup|guestroom,,clinic_lv2,,gold:30|faded_scripture:10|soul_ash:3,12,2,치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림,1,life,0,5,1
++trapping,덫 사냥,덫,4,0.98,fishing,hunting_lodge,,,gold:20|wood:5|stone:4|beast_sinew:6,8,2,,1,food,1,4,1
++bellows,풀무,대,4,0.08,mine_shaft,,,yield_brick_kiln:25,gold:20|ledger_scrap:5|beast_sinew:4,9,2,벽돌 가마에서 굽는 벽돌 +25%,1,material,0,4,1
++checkup,사혈 요령,혈,4,0.36,care,,,clinic_checkup_plus:1,gold:20|faded_scripture:8,10,2,치료소 사혈 하루 +1명,1,life,0,4,1
++guestroom,객실,동,4,0.64,care|tavern,barracks_rest,,,gold:20|ledger_scrap:8,10,2,,1,life,1,4,1
++sparring,대련,련,4,0.92,tavern|oven,training_yard,,,gold:20|beast_sinew:6|ledger_scrap:4,10,2,,1,life,2,4,1
++smelting,제련,철,5,0.2,bellows|mine_shaft,smelter,steel_upgrades,,gold:20|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,1
++healing_prayer,치유의 기도,병,5,0.5,checkup|guestroom|care,,clinic_lv2,,gold:30|faded_scripture:10|soul_ash:3,12,2,치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림,1,life,0,5,1
+ horses,말 다루기,마,5,0.8,sparring|trapping,stable,,,gold:30|beast_sinew:10|moon_herb:3|moon_fang:1,12,2,,1,food,1,5,1
+ mana_cut,마석 깎기,석,6,0.2,smelting,mana_grinder|streetlamp,,,gold:40|ore_husk:10|mana_ore:4,13,2,,1,material,0,6,1
+ alchemy,연금술,연,6,0.5,smelting|healing_prayer,alchemy_lab,,,gold:40|ledger_scrap:10|alch_oil:4,13,2,,1,life,0,6,1
+@@ -30,11 +30,11 @@ home_improve_1,주거 개선 I,판,2,1.1,home_expand_1,,,,wood:4|stone:7,5,1,움
+ mass_housing,대규모 수용,숙,2,1.2,home_expand_1,dormitory,,,wood:5|stone:9,6,1,,1,home,1,2,1
+ home_improve_2,주거 개선 II,연,3,1.1,home_improve_1,,,,plank:3|stone:6,8,1,오두막 → 연립 주택,1,home,0,3,1
+ inn_1,여관 증축 I,여,3,1.2,mass_housing,,,,plank:2|stone:4,8,1,여관 → 중형 여관 (6명),1,home,1,3,1
+-masonry,석조 건축,돌,4,1.1,home_improve_2,,,,stone:10|brick:4,9,1,판자집 → 석조 주택,1,home,0,4,1
+-inn_2,여관 증축 II,대,4,1.2,inn_1,,,,plank:6|brick:6,10,1,중형 여관 → 대형 여관 (8명),1,home,1,4,1
++masonry,석조 건축,돌,4,1.1,home_improve_2,,,,stone:10|brick:4,9,2,판자집 → 석조 주택,1,home,0,4,1
++inn_2,여관 증축 II,대,4,1.2,inn_1,,,,plank:6|brick:6,10,2,중형 여관 → 대형 여관 (8명),1,home,1,4,1
+ fine_home,고급 주거,층,5,1.1,masonry,,,,plank:6|brick:8,12,2,연립 주택 → 이층 저택,1,home,0,5,1
+ luxury,사치와 위엄,저,5,1.2,inn_2,big_house,,,gold:30|brick:8,12,2,,1,home,1,5,1
+-noble,귀족의 품격,귀,6,1.2,luxury,,,,gold:50|steel:2,14,2,대저택 → 귀족의 관저,1,home,1,6,1
++noble,귀족의 품격,귀,6,1.2,luxury,,,,gold:50|steel:2,14,2,대저택 → 귀족의 관저,1,home,1,6,3
+ blood_jar,피 항아리,항,1,1.3,,,,blood_cap:50,stone:10|brick:4,6,1,피 상한 +50,1,blood,0,1,1
+ blood_altar,피의 제단,제,2,1.4,blood_jar,,,altar_level:1,beast_sinew:4|ledger_scrap:4,8,1,영주 각성 1단계까지,1,blood,1,2,1
+ blood_jar_2,큰 피 항아리,큰,5,1.3,blood_jar,,,blood_cap:50,stone:15|brick:10,12,2,피 상한 +100,1,blood,0,5,1
+@@ -44,6 +44,10 @@ ash_furnace_2,깊은 소각로,깊,6,1.5,ash_furnace,,,traveler_cut:1,ore_husk:5
+ blood_jar_3,피의 저수조,저,7,1.3,blood_jar_2,,,blood_cap:50,gold:40|brick:16|steel:4,14,2,피 상한 +150,1,blood,0,7,3
+ blood_altar_3,밤의 제단,밤,7,1.4,blood_altar_2,,,altar_level:1,gold:60|moon_fang:1|votive_wax:2,16,2,영주 각성 3단계까지,1,blood,1,7,3
+ ash_furnace_3,잿빛 화로,잿,7,1.5,ash_furnace_2,,,traveler_cut:1,gold:40|steel:3|soul_ash:2,14,2,나그네 피 의심 +4 → +3,1,blood,2,7,3
+-temper,담금질,담,4,0.12,bellows,,smithy_enhance,,beast_sinew:4|ledger_scrap:4,10,1,장비 강화 +1 ~ +3 (C-280),1,material,1,4,1
++temper,담금질,담,4,0.12,bellows,,smithy_enhance,,gold:20|beast_sinew:4|ledger_scrap:4,10,2,장비 강화 +1 ~ +3 (C-280),1,material,1,5,1
+ steel_forge,강철 단조,단,6,0.26,smelting,,steel_weapons,,gold:30|ore_husk:10,14,2,강철 무기 3종 (C-280),1,material,1,6,1
+ rune_etch,속성 새김,새,7,0.26,steel_forge,,weapon_element,,gold:40|rune_stone:2|soul_ash:1,16,2,+3 무기에 화염 · 은 · 어둠 (C-280),1,material,1,7,1
++cellar_expand,지하실 증축,증,3,1.5,,,,,wood:10|stone:20,6,1,무너진 벽을 치움 · 연구대 2레벨,1,blood,2,3,2
++deep_vein,깊은 광맥,맥,7,0.2,mana_cut|steel_forge,,,yield_mine:25|yield_smelter:25,gold:50|ore_husk:4|steel:3,14,2,광산 철광석 · 제련소 강철 +25%,1,material,0,7,3
++bloodletter,사혈 명인,명,7,0.5,healing_prayer|alchemy,,,clinic_checkup_plus:2,gold:50|faded_scripture:4|herb:6,14,2,치료소 · 병원 하루 사혈 +2명,1,life,0,7,3
++full_moon_hunt,만월 사냥,만,7,0.8,moon_hunt,,,night_party_max_hp_pct:10,gold:60|beast_sinew:4|moon_herb:2,16,2,밤 출발 때 파티 최대 HP +10% 더,1,food,1,7,3
+diff --git a/scripts/run/run_state.gd b/scripts/run/run_state.gd
+index 4470d76..4af8de8 100644
+--- a/scripts/run/run_state.gd
++++ b/scripts/run/run_state.gd
+@@ -5706,8 +5706,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
+ 	run.migrate_hunters()
+ 	run.count_strong_kills()
+ 	run.boss_skills = int(d.get("boss_skills", run.territory.strong_kills if run.territory != null else 0))  # 옛 저장: 이미 이긴 강적의 몫은 안 줌
+-	if run.territory != null:
+-		run.territory.open_cellar_wall()  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
+ 	run._swap_bram_oath()
+ 	run._fill_oath_skills()
+ 	run.migrate_edicts()  # 한 묶음이던 칙령 칸 → 전투 · 영지 (C-297)
+diff --git a/scripts/run/test_preset.gd b/scripts/run/test_preset.gd
+index 4608655..6c1ba3a 100644
+--- a/scripts/run/test_preset.gd
++++ b/scripts/run/test_preset.gd
+@@ -112,7 +112,8 @@ static func _research(t: TerritoryLogic, r: Dictionary, warn: Array[String]) ->
+ 	if bool(r.get("open", false)):
+ 		t.research.open_cellar(t)
+ 		t.research.visited = true
+-	t.research.level = int(r.get("level", 1))
++	if int(r.get("level", 1)) >= 2:
++		t.research.expand()
+ 	for id in r.get("done", []):
+ 		if ResearchLogic.data(String(id)) == null:
+ 			warn.append("없는 연구 %s" % id)
+@@ -448,7 +449,6 @@ static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: A
+ 	if t.stage >= 2:
+ 		t.reasons.on_stage(2)  # 승급 유품: 받은 것으로 (장면은 비움)
+ 		t.reasons.relic_queue.clear()
+-		t.open_cellar_wall()
+ 		if not t.blueprints.has("portal"):
+ 			t.blueprints.append("portal")
+ 	t.reasons.cough = String(d.get("cough", ""))
+diff --git a/scripts/territory/research_data.gd b/scripts/territory/research_data.gd
+index b255045..5327e1a 100644
+--- a/scripts/territory/research_data.gd
++++ b/scripts/territory/research_data.gd
+@@ -10,7 +10,7 @@ extends Resource
+ ## 나무 줄 (1부터, 위 → 아래) · 가로 자리 (0 ~ 1 비율)
+ @export var row: int = 1
+ @export var col: float = 0.5
+-## 연구 창 갈래 (C-180): material 재료 · 쇠 / life 살림 · 돌봄 / food 먹거리 · 사냥 / home 주거 / blood 피 (지하실 시설, C-201) · 갈래 안 줄 (0부터) · 왼쪽 → 오른쪽 칸 (1~7, 5부터 지하실 2레벨)
++## 연구 창 갈래 (C-180): material 재료 · 쇠 / life 살림 · 돌봄 / food 먹거리 · 사냥 / home 주거 / blood 피 (지하실 시설, C-201) · 갈래 안 줄 (0부터) · 왼쪽 → 오른쪽 칸 (1~7, 4부터 지하실 2레벨)
+ @export var lane: String = "material"
+ @export var lane_row: int = 0
+ @export var step: int = 1
+diff --git a/scripts/territory/research_logic.gd b/scripts/territory/research_logic.gd
+index 7a7909b..7a88184 100644
+--- a/scripts/territory/research_logic.gd
++++ b/scripts/territory/research_logic.gd
+@@ -10,7 +10,7 @@ const DAY_MINUTES: int = 1440
+ 
+ ## 지하실이 열렸나 (2일 06:00: 감옥 · 연구대 + 세바스, C-188)
+ var open: bool = false
+-## 지하 연구실 레벨 (2 = 영지 2단계 승급 때 무너진 벽이 치워짐: 서가 · 두 번째 작업대, 5 ~ 7줄, C-202)
++## 지하 연구실 레벨 (2 = 연구 「지하실 증축」 끝: 무너진 벽이 치워짐 · 서가 · 두 번째 작업대 · 연구 창 네 번째 칸부터, C-331)
+ var level: int = 1
+ ## 영지 단계 (TerritoryLogic.stage가 바뀔 때 같이 넣어 줌, 저장 안 함, C-201)
+ var stage: int = 1
+@@ -28,6 +28,8 @@ var visited: bool = false
+ 
+ ## 지금 막 (1막만): ResearchData.act가 이보다 크면 숨김 (C-170 「마력」)
+ const ACT: int = 1
++## 지하실 증축 (C-331): 끝나면 연구실 2레벨. 영지 2단계부터 연구
++const EXPAND: String = "cellar_expand"
+ ## 지하실 시설 (C-201, 피 갈래): 시설 → 1 · 2 · 3레벨 연구. 연구가 끝나면 지하실의 정해진 자리에 나타남
+ const FACILITIES: Dictionary = {
+ 	"jar": ["blood_jar", "blood_jar_2", "blood_jar_3"],
+@@ -174,6 +176,12 @@ func swap(t: TerritoryLogic, id: String) -> bool:
+ 	return true
+ 
+ 
++## 무너진 벽이 치워짐 (연구 「지하실 증축」이 끝날 때 · 테스트 영지)
++func expand() -> void:
++	done[EXPAND] = true
++	level = maxi(level, 2)
++
++
+ ## 분만큼 진행. 끝나면 열림 (BuildUnlocks가 다음 검사 때 건물을 엶) + 알림
+ func advance(t: TerritoryLogic, minutes: float) -> void:
+ 	if current == "" or minutes <= 0.0:
+@@ -183,6 +191,8 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
+ 		return
+ 	var id: String = current
+ 	done[id] = true
++	if id == EXPAND:
++		expand()
+ 	current = ""
+ 	left_min = 0.0
+ 	announce.append(id)
+@@ -361,6 +371,8 @@ func load_dict(d: Dictionary) -> void:
+ 	if current != "" and data(current) == null:  # 옛 저장에서 하던 2막 칸 (C-170 「마력」): 멈춤
+ 		current = ""
+ 		left_min = 0.0
++	if level >= 2:  # 이미 벽을 치운 옛 저장 (C-331 전)
++		expand()
+ 	clock = int(d.get("clock", -1))
+ 	visited = bool(d.get("visited", false))
+ 
+diff --git a/scripts/territory/territory_logic.gd b/scripts/territory/territory_logic.gd
+index e4596ab..0a84589 100644
+--- a/scripts/territory/territory_logic.gd
++++ b/scripts/territory/territory_logic.gd
+@@ -3979,7 +3979,7 @@ func stage_up_block_reason() -> String:
+ 	return "" if missing.is_empty() else "모자람: " + " · ".join(missing)
+ 
+ 
+-## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림, 2단계면 지하실 벽도). 결과 문장
++## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림). 결과 문장
+ func stage_up() -> String:
+ 	var reason: String = stage_up_block_reason()
+ 	if reason != "":
+@@ -3991,22 +3991,14 @@ func stage_up() -> String:
+ 	reasons.on_stage(stage)  # 영주 집 유품 (C-138)
+ 	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [stage, blood_cap(), lord_meal()]
+ 	events.append(line)
+-	if open_cellar_wall():  # C-202: 승급하면 같이 치워짐
+-		events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 마저 내려앉았습니다. 치워 두었습니다. 그 너머에 책장이 있더군요.")
++	if stage == ResearchLogic.data(ResearchLogic.EXPAND).need_stage and research.level < 2:  # C-331: 벽은 연구로 치움
++		events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 헐거워졌습니다. 「지하실 증축」을 맡겨 주시면 제가 치우겠습니다.")
+ 	if stage == 2 and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
+ 		_take_blueprint("portal")
+ 		events.append("세바스: 서재 구석에서 낡은 설계도를 찾았습니다. 「불안정한 포탈」 — 돌문 하나로 밤의 땅 어디로든. 이론상으로는요.")
+ 	return line
+ 
+ 
+-## 지하실 무너진 벽: 영지 2단계면 치워진 것으로 (승급할 때 · 벽을 안 치운 2단계 옛 저장, C-202). 새로 치웠으면 true
+-func open_cellar_wall() -> bool:
+-	if stage < rules.cellar_wall_stage or research.level >= 2:
+-		return false
+-	research.level = 2
+-	return true
+-
+-
+ ## 다음 단계에 열리는 것 (C-200, 영주 집 창): [[이름, 내용]]. 2단계만 (3단계 몫은 아직 안 정함). 포탈 설계도는 승급이 바로 줌. 숫자 · 건물은 데이터에서
+ func stage_opens() -> Array[Array]:
+ 	var list: Array[Array] = []
+@@ -4018,9 +4010,9 @@ func stage_opens() -> Array[Array]:
+ 		if d.unlock_stage == next:
+ 			names.append(d.display_name + (" (설계도 필요)" if d.blueprint and d.id != "portal" else ""))
+ 	list.append(["새 건물", " · ".join(names)])
+-	if rules.cellar_wall_stage == next and research.level < 2:
++	if ResearchLogic.data(ResearchLogic.EXPAND).need_stage == next and research.level < 2:
+ 		var cells: int = ResearchLogic.order().filter(func(id: String) -> bool: return ResearchLogic.data(id).lab_level >= 2 and ResearchLogic.data(id).need_stage <= next).size()
+-		list.append(["지하 연구", "무너진 벽이 치워짐 → 연구 %d칸" % cells])
++		list.append(["지하 연구", "「지하실 증축」 → 연구 %d칸" % cells])
+ 	if rules.level3_stage == next:
+ 		list.append(["건물", "3레벨까지 올리기"])
+ 	if not map.land.is_empty() and map.land_cells(next) > map.land_cells(stage):  # C-210: 승급 = 땅이 넓어짐
+diff --git a/scripts/territory/territory_rules.gd b/scripts/territory/territory_rules.gd
+index eeadcbd..606d093 100644
+--- a/scripts/territory/territory_rules.gd
++++ b/scripts/territory/territory_rules.gd
+@@ -437,8 +437,6 @@ extends Resource
+ @export var ghoul_loyalty: int = 60
+ 
+ @export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
+-## 지하실 무너진 벽이 같이 치워지는 승급 단계 (C-200 · C-202: 연구 뒤쪽은 2단계 몫)
+-@export var cellar_wall_stage: int = 2
+ ## 연구 재료 (흔한 재료 4): 밤 전투 · 채집 값은 field_rules.gd
+ 
+ @export_group("지하 감옥 (dungeon.md)")
+diff --git a/scripts/territory/territory_scene.gd b/scripts/territory/territory_scene.gd
+index 514bf1d..05311b1 100644
+--- a/scripts/territory/territory_scene.gd
++++ b/scripts/territory/territory_scene.gd
+@@ -2414,7 +2414,7 @@ func _seat_smith() -> void:
+ 	_select_scroll.scroll_vertical = 0  # [제작하기]까지 굴려 둔 창이어도 맨 위의 「+」가 보이게
+ 
+ 
+-## 무너진 벽 작은 창 (C-202): 영지 2단계로 승급하면 저절로 치워진다는 한 줄만 (값 · 버튼 없음)
++## 무너진 벽 작은 창 (C-331): 연구 「지하실 증축」으로 치운다는 한 줄만 (값 · 버튼 없음)
+ func _show_wall_box() -> void:
+ 	if is_instance_valid(_wall_box):
+ 		_wall_box.queue_free()
+@@ -2425,7 +2425,13 @@ func _show_wall_box() -> void:
+ 	col.add_theme_constant_override("separation", 8)
+ 	_wall_box.add_child(col)
+ 	var label := Label.new()
+-	label.text = "무너진 벽 — 영지 %d단계로 승급하면 치워져요" % _t.rules.cellar_wall_stage
++	var expand: ResearchData = ResearchLogic.data(ResearchLogic.EXPAND)
++	if _t.research.current == expand.id:
++		label.text = "무너진 벽 — 세바스가 치우고 있어요 (남은 %d시간)" % _t.research.hours_left()
++	elif _t.stage < expand.need_stage:
++		label.text = "무너진 벽 — 영지 %d단계부터 연구 「%s」으로 치워요" % [expand.need_stage, expand.display_name]
++	else:
++		label.text = "무너진 벽 — 연구대에서 「%s」을 연구하면 치워져요" % expand.display_name
+ 	col.add_child(label)
+ 	var close := Button.new()
+ 	close.text = "닫기"
+diff --git a/scripts/ui/research_window.gd b/scripts/ui/research_window.gd
+index d01781d..dadb3f5 100644
+--- a/scripts/ui/research_window.gd
++++ b/scripts/ui/research_window.gd
+@@ -1,7 +1,7 @@
+ class_name ResearchWindow
+ extends Control
+ ## 연구 창 (C-154 · C-180 「달밤의 성채」, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
+-## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
++## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 3칸과 4칸 사이 「지하실 2레벨」 칸막이.
+ ## 아래 띠 = 고른 칸 (연다 · 앞 연구 · 재료 · 시간) + 「연구하기」 하나. 웹으로 치면 영지 페이지 위 모달 (가로 스윔레인 트리 + 하단 상세 바).
+ 
+ signal closed
+@@ -27,7 +27,7 @@ const ROW_PITCH: float = 62.0
+ const COL_HEAD_H: float = 26.0
+ const STEPS: int = 7
+ ## 지하실 2레벨 칸이 시작되는 칸
+-const GATE_STEP: int = 5
++const GATE_STEP: int = 4
+ ## 칸 상태 다섯 (C-307): 상태 → [이름, 테두리 · 글 색, 바탕]. 색만으로 나누지 않게 칸마다 ✓ · 막대 · 시간 · 재료 그림 · 🔒도 붙음
+ const LOOKS: Dictionary = {
+ 	"done": ["✓ 완료", MoonTheme.DONE, MoonTheme.DONE_BG],
+@@ -64,6 +64,8 @@ func setup(territory: TerritoryLogic, map_ok: bool = false) -> void:
+ 	var r: ResearchLogic = _t.research
+ 	if r.current != "":
+ 		selected = r.current
++	elif r.available(ResearchLogic.EXPAND):  # 승급 직후: 뒤쪽을 여는 칸부터 (C-331)
++		selected = ResearchLogic.EXPAND
+ 	else:
+ 		for id: String in ResearchLogic.order():
+ 			if r.available(id):
+@@ -110,6 +112,10 @@ func _ready() -> void:
+ 	_tree.name = "ResearchTree"
+ 	_tree.draw.connect(_draw_tree)
+ 	scroll.add_child(_tree)
++	ready.connect(func() -> void:  # 아래 갈래의 칸을 고른 채 열리면 그 칸이 보이게 (C-331)
++		await get_tree().process_frame
++		if is_instance_valid(scroll) and node_buttons.has(selected):
++			scroll.ensure_control_visible(node_buttons[selected]))
+ 	var bottom := PanelContainer.new()
+ 	bottom.add_theme_stylebox_override("panel", _strip_style(10.0))
+ 	col.add_child(bottom)
+@@ -179,7 +185,7 @@ func _strip_style(margin: float) -> StyleBoxFlat:
+ 	return st
+ 
+ 
+-## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
++## 나무 칸 자리: 갈래 이름 칸 + 7칸 (3 · 4 사이 칸막이)
+ func _layout_tree(width: float) -> void:
+ 	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(STEPS)
+ 	_node_w = minf(_pitch - 12.0, 140.0)
+@@ -391,7 +397,7 @@ func rebuild() -> void:
+ 				n_all += 1
+ 				n_done += 1 if r.done.has(id) else 0
+ 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
+-	_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
++	_gate_note.text = "열림" if r.level >= 2 else ("「지하실 증축」을 끝내면 ③이 열려요" if _t.stage >= ResearchLogic.data(ResearchLogic.EXPAND).need_stage else "영지 %d단계에 「지하실 증축」" % ResearchLogic.data(ResearchLogic.EXPAND).need_stage)
+ 	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
+ 	for id: String in node_buttons:
+ 		var b: Button = node_buttons[id]
+@@ -423,7 +429,7 @@ func rebuild() -> void:
+ 				sub.text = "%d/%d 부족" % [_t.amount_of(key), int(d.cost[key])]
+ 				sub_color = MoonTheme.BLOOD_HI
+ 			_:
+-				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
++				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 증축" if d.lab_level > r.level and _t.stage >= ResearchLogic.data(ResearchLogic.EXPAND).need_stage else "🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
+ 				border = MoonTheme.LINE
+ 				width = 1
+ 		if id == selected:  # 고른 칸: 상태 색 (금 · 빨강)과 안 헷갈리게 흰 달빛 테두리
+@@ -545,10 +551,11 @@ func _rebuild_detail() -> void:
+ 		for p in d.parents:
+ 			names.append("%s%s" % [ResearchLogic.data(String(p)).display_name, " ✓" if r.done.has(String(p)) else ""])
+ 		need.append([" 또는 ".join(names), MoonTheme.INK if r.parents_done(selected) else MoonTheme.BLOOD_HI])
+-	if d.lab_level > r.level:
+-		need.append(["영지 %d단계 (승급 의식)" % maxi(d.need_stage, _t.rules.cellar_wall_stage), MoonTheme.BLOOD_HI])  # C-200 · C-202
+-	elif d.need_stage > _t.stage:  # C-201
+-		need.append(["영지 %d단계 (승급 의식)" % d.need_stage, MoonTheme.BLOOD_HI])
++	var stage_need: int = maxi(d.need_stage, ResearchLogic.data(ResearchLogic.EXPAND).need_stage if d.lab_level > r.level else 1)
++	if stage_need > _t.stage:  # C-201
++		need.append(["영지 %d단계 (승급 의식)" % stage_need, MoonTheme.BLOOD_HI])
++	elif d.lab_level > r.level:  # C-331
++		need.append(["「%s」" % ResearchLogic.data(ResearchLogic.EXPAND).display_name, MoonTheme.BLOOD_HI])
+ 	if need.is_empty():
+ 		need.append(["—", MoonTheme.INK3])
+ 	_column("앞 연구", need)
+diff --git a/tests/test_territory_logic.gd b/tests/test_territory_logic.gd
+index 10d4fd8..a4a196a 100644
+--- a/tests/test_territory_logic.gd
++++ b/tests/test_territory_logic.gd
+@@ -5049,7 +5049,7 @@ func _test_c050() -> void:
+ 	_check(g.stage_up_block_reason() == "", "조건을 채우면 가능")
+ 	var planks: int = g.amount_of("plank")
+ 	g.stage_up()
+-	_check(g.amount_of("plank") == planks - 30 and g.research.level == 2, "승급: 판자 30을 냄 · 지하실 벽이 같이 치워짐 (값 없음)")
++	_check(g.amount_of("plank") == planks - 30 and g.research.level == 1, "승급: 판자 30을 냄 · 지하실 벽은 그대로 (연구 「지하실 증축」으로, C-331)")
+ 	# 경계 강적은 밤 깃발에서 (C-202): 잿빛 송곳니는 안 셈
+ 	run.field_flags = {"slain:w_t5": true}
+ 	run.count_strong_kills()
+@@ -5058,7 +5058,7 @@ func _test_c050() -> void:
+ 	run.territory.stage = 2
+ 	run.territory.research.level = 1
+ 	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+-	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 2, "저장을 열면 깃발에서 다시 셈 · 벽을 안 치운 2단계 저장은 치워진 채")
++	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 1, "저장을 열면 깃발에서 다시 셈 · 벽은 연구해야")
+ 	_check(g.stage == 2 and g.blood == 60 and g.blood_cap() == 200 and g.lord_meal() == 5, "2단계: 피 −40 (C-307) · 피 상한 200 · 영주 식사 5")
+ 	_check(g.stage_up_block_reason().contains("문지기 0 / 1") and g.stage_up_block_reason().contains("강철"), "3단계엔 문지기 · 강철")
+ 
+@@ -6771,8 +6771,8 @@ func _test_research() -> void:
+ 	var hours: int = 0
+ 	for id: String in ResearchLogic.order():
+ 		hours += ResearchLogic.data(id).hours
+-	_check(ResearchLogic.all().size() == 47 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 448,
+-		"1막 연구 나무 47칸 (대장간 3칸 C-280 · 피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 448시간 (C-320), 「마력」 없음 (C-170, %d시간)" % hours)
++	_check(ResearchLogic.all().size() == 51 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data("mana") == null and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 498,
++		"1막 연구 나무 51칸 (대장간 3칸 C-280 · 피 9칸 C-201 · 먹거리 4칸 C-180 · C-204 · 주거 10칸 C-188 · 장사 C-189 · 창고 C-191) · 7줄 · 498시간 (C-331), 「마력」 없음 (C-170, %d시간)" % hours)
+ 	var lv1_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.lab_level != 1 or id == "farming" or (d.hours >= 4 and d.hours <= 10))
+ 	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return Array(ResearchLogic.data(id).parents).all(func(p: String) -> bool: return ResearchLogic.data(p) == null or ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
+ 	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-320): 농사 2시간 · 농사를 뺀 1레벨 칸 4 ~ 10시간 · 앞 칸보다 짧은 칸 없음")
+@@ -6812,20 +6812,48 @@ func _test_research() -> void:
+ 	r.done["bellows"] = true
+ 	_check(not r.available("smelting") and ResearchLogic.data("smelting").lab_level == 2, "5줄 (제련)은 무너진 벽을 치워야")
+ 	_rich(t)
+-	_check(t.stage == 1 and not t.open_cellar_wall() and r.level == 1, "영지 1단계엔 벽이 그대로 (C-200)")
++	_check(t.stage == 1 and not r.available(ResearchLogic.EXPAND) and r.level == 1, "영지 1단계엔 「지하실 증축」이 잠김 (C-331)")
+ 	var opens: Dictionary = {}
+ 	for line: Array in t.stage_opens():
+ 		opens[line[0]] = line[1]
+ 	_check(["광장", "영주의 동상", "망루", "영주의 연회장 (설계도 필요)"].all(func(n: String) -> bool: return String(opens["새 건물"]).contains(n)) and not String(opens["새 건물"]).contains("교리당"), "2단계에 열리는 것: 건물 (%s)" % opens["새 건물"])
+-	_check(String(opens["지하 연구"]).contains("15칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 15칸 · 식사 (%s)" % opens["지하 연구"])
++	_check(String(opens["지하 연구"]).contains("23칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 23칸 · 식사 (%s)" % opens["지하 연구"])
+ 	t.stage = 2
+ 	_check(t.stage_opens().is_empty(), "2단계부터는 목록 없음 (3단계 몫은 안 정함)")
+ 	var old_wall := ResearchLogic.new()
+ 	old_wall.load_dict({"open": true, "level": 2, "done": ["bellows"]})
+ 	t.stage = 1
+-	_check(old_wall.level == 2 and not t.open_cellar_wall() and old_wall.available("smelting"), "옛 저장: 1단계에 이미 치운 벽은 그대로 · 연구도 그대로")
++	_check(old_wall.level == 2 and old_wall.done.has(ResearchLogic.EXPAND) and old_wall.available("smelting"), "옛 저장: 1단계에 이미 치운 벽은 그대로 · 연구도 그대로")
+ 	t.stage = 2
+-	_check(t.open_cellar_wall() and r.level == 2 and r.available("smelting") and not t.open_cellar_wall(), "2단계 → 벽이 치워짐 (한 번) · 제련 「연구 가능」 (C-202)")
++	r.stage = 2
++	_check(r.available(ResearchLogic.EXPAND) and not r.available("smelting"), "2단계 → 「지하실 증축」 가능 · 뒤쪽 칸은 아직")
++	t.gain("wood", 10)
++	t.gain("stone", 20)
++	_check(r.start(t, ResearchLogic.EXPAND), "「지하실 증축」 시작 (나무 10 · 돌 20)")
++	r.advance(t, 6 * 60.0)
++	_check(r.level == 2 and r.available("smelting") and t.take_events().any(func(e: String) -> bool: return e.contains("지하실 증축")), "6시간 뒤 벽이 치워짐 · 연구대 2레벨 · 제련 「연구 가능」 (C-331)")
++	# 네 번째 칸부터 승급 뒤
++	_check(ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.lane == "blood" or (d.step >= 4) == (d.lab_level >= 2)), "연구 창 세 번째 칸까지 1레벨 · 네 번째 칸부터 2레벨 (피 갈래 빼고)")
++	var probe := ResearchLogic.new()
++	probe.open = true
++	for id: String in ResearchLogic.order():
++		if ResearchLogic.data(id).lab_level == 1 and id != ResearchLogic.EXPAND:
++			probe.done[id] = true
++	_check(not ResearchLogic.order().any(func(id: String) -> bool: return probe.available(id)), "1단계 연구를 다 끝내도 승급 전엔 다음 칸이 안 열림")
++	probe.stage = 2
++	_check(ResearchLogic.order().filter(func(id: String) -> bool: return probe.available(id)) == [ResearchLogic.EXPAND], "승급하면 「지하실 증축」 하나만 가능")
++	probe.expand()
++	_check(["store_big", "bellows", "checkup", "guestroom", "sparring", "trapping", "masonry", "inn_2", "smelting", "healing_prayer"].all(func(id: String) -> bool: return probe.available(id)), "증축하면 대형 창고 등 · 제련 · 치유의 기도가 바로 가능")
++	for id: String in ResearchLogic.order():
++		if ResearchLogic.data(id).need_stage < 3:
++			probe.done[id] = true
++	var last: Array = ["deep_vein", "bloodletter", "full_moon_hunt", "noble", "blood_jar_3", "blood_altar_3", "ash_furnace_3"]
++	_check(not last.any(func(id: String) -> bool: return probe.available(id)), "3단계 연구 일곱은 2단계에 잠김")
++	probe.stage = 3
++	_check(last.all(func(id: String) -> bool: return probe.available(id)) and probe.effect("yield_smelter") == 0, "3단계면 일곱 다 가능")
++	for id: String in last:
++		probe.done[id] = true
++	_check(probe.effect("yield_smelter") == 25 and probe.effect("yield_mine") == 25 and probe.effect("clinic_checkup_plus") == 3 and probe.effect("night_party_max_hp_pct") == 20, "3단계 연구 효과: 광산 · 제련소 +25% · 사혈 합계 +3명 · 파티 HP 합계 +20%")
+ 	# 밤 (사냥 · 잠) 동안은 영지 시계대로 한꺼번에 · 두 번 세지 않음
+ 	t.items["beast_sinew"] = 0
+ 	t.gain("beast_sinew", 4)
+diff --git a/tests/ui_research_click.gd b/tests/ui_research_click.gd
+index 376ab5a..306e85f 100644
+--- a/tests/ui_research_click.gd
++++ b/tests/ui_research_click.gd
+@@ -144,7 +144,7 @@ func _run() -> void:
+ 	await _press(win.start_button)
+ 	_check(t.research.current == "", "회색 버튼은 눌러도 아무 일 없음")
+ 	_check(not _all_text(win).contains("서쪽") and not _all_text(win).contains("한 번에"), "방향 · 규칙 글 없음")
+-	# 대장간 연구 셋 (C-280): 담금질은 풀무 바로 아래, 나머지는 그 줄 오른쪽
++	# 대장간 연구 셋 (C-280): 담금질은 풀무 다음 칸의 아랫줄, 나머지는 그 줄 오른쪽 (C-331)
+ 	for id: String in ["temper", "steel_forge", "rune_etch"]:
+ 		var node: Button = win.node_buttons[id]
+ 		var box: Node = node.get_parent()
+@@ -158,7 +158,7 @@ func _run() -> void:
+ 		_check(win.selected == id and win.start_button.disabled and _all_text(win).contains(ResearchLogic.opens_text(id)), "%s: 누르면 여는 것 「%s」" % [ResearchLogic.data(id).display_name, ResearchLogic.opens_text(id)])
+ 	var over: Control = win.node_buttons["bellows"]
+ 	var under: Control = win.node_buttons["temper"]
+-	_check(is_equal_approx(over.position.x, under.position.x) and under.position.y > over.position.y, "담금질은 풀무 바로 아래 칸")
++	_check(under.position.x > over.position.x and under.position.y > over.position.y, "담금질은 풀무 다음 칸의 아랫줄")
+ 	for a: String in win.node_buttons:
+ 		for b: String in win.node_buttons:
+ 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):
+@@ -208,11 +208,25 @@ func _run() -> void:
+ 	print("[무너진 벽]")
+ 	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
+ 	await _frames(2)
+-	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계로 승급하면 치워져요」 (C-202)")
++	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계부터 연구 「지하실 증축」으로 치워요」 (C-331)")
+ 	t.stage = 2
+-	t.open_cellar_wall()
++	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
++	await _frames(2)
++	_check(_all_text(scene._wall_box).contains("지하실 증축") and not _all_text(scene._wall_box).contains("단계"), "2단계 → 연구대에서 「지하실 증축」을 연구하라는 줄")
++	var had: String = t.research.current
++	t.research.current = ""
++	scene.open_research()
++	await _frames(4)
++	var win2: Control = scene._research_screen
++	var node2: Control = win2.node_buttons["cellar_expand"]
++	_check(win2.selected == "cellar_expand" and (win2.find_child("TreeScroll", true, false) as Control).get_global_rect().encloses(node2.get_global_rect()), "승급 뒤 연구 창: 「지하실 증축」이 골라진 채 보임")
++	await _snap("research_expand")
++	await _key(KEY_ESCAPE)
++	await _frames(3)
++	t.research.current = had
++	t.research.expand()
+ 	await _frames(2)
+-	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "2단계 → 벽이 사라짐")
++	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "증축 끝 → 벽이 사라짐")
+ 	print("[뱀파이어 시설 (C-201)]")
+ 	_check(cellar.spot_at(Vector2i(5, 7)) == "" and cellar.spot_at(Vector2i(8, 7)) == "" and cellar.spot_at(Vector2i(13, 3)) == "", "연구 전엔 시설 자리가 빈 바닥")
+ 	for id: String in ["blood_jar", "blood_altar", "ash_furnace"]:

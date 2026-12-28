@@ -10,12 +10,14 @@ glyph = "곳"
 row = 3
 col = 0.02
 lane_row = 1
-step = 3
+step = 4
 parents = PackedStringArray("store_mid")
 opens_building = PackedStringArray()
 cost = {
-"brick": 6,
-"plank": 6
+"brick": 20,
+"gold": 50,
+"plank": 20
 }
-hours = 10
+hours = 16
+lab_level = 2
 note = "중형 창고 → 대형 창고 (C-191)"

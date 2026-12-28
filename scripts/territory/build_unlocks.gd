@@ -6,7 +6,7 @@ extends RefCounted
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
-const REALM_BUILDINGS: Array[String] = ["quest_board", "tax_office"]
+const REALM_BUILDINGS: Array[String] = ["tax_office"]
 
 ## 이름표 (짓기 목록 · 툴팁의 묶음 이름일 뿐, 규칙은 조건만 봄)
 const LABELS: Array[String] = ["", "① 살아남기", "② 다듬기", "③ 돌의 성"]
@@ -25,7 +25,7 @@ const SEBAS: Dictionary = {
 	"research:mass_housing": "여관입니다. 한 지붕에 넷. 시끄럽겠습니다만, 싸게 먹힙니다.",
 	"research:forage": "숲에 먹을 것이 널렸더군요. 인간은 많이 먹으니까요.",  # C-180: 먹거리 연구
 	"research:trade": "장사꾼 셈법까지 익혔습니다. 가게 하나면 금화가 제 발로 걸어 들어오겠지요.",  # C-189
-	"realm": "이제 정식 영지입니다. 장부소에서 판 돈을 적고, 게시판에는 부탁을 붙이시지요.",  # C-308
+	"realm": "이제 정식 영지입니다. 장부소에서 판 돈을 적으시지요. 부탁을 적은 종이는 벌써 문 옆에 붙기 시작했습니다.",  # C-308 · C-336 (임시, writer)
 	"first_prisoner": "…본보기가 필요하시다면.",
 	"level:herb_hut:2": "치료소가 비좁습니다. 제대로 된 병원을 지을 때입니다.",
 }
@@ -38,7 +38,7 @@ const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yar
 const OLD_STAGE2: Array[String] = ["smelter", "mana_grinder", "mill", "bakery", "mana_plant", "alchemy_lab", "hospital", "bathhouse", "big_house", "plaza", "lord_statue"]
 const OLD_EARLY: Array[String] = ["hovel", "house", "dormitory", "canteen", "farm", "fishing_hut", "hunting_lodge", "well", "lumber_yard", "quarry", "mine",
 	"storehouse", "forager_hut", "sawmill", "brick_kiln", "flowerbed", "fountain", "hunters_guild"]
-const OLD_OPEN_DAY: Dictionary = {"flowerbed": 2, "stable": 5, "quest_board": 4, "smithy": 5, "gallows": 5}
+const OLD_OPEN_DAY: Dictionary = {"flowerbed": 2, "stable": 5, "smithy": 5, "gallows": 5}
 
 ## 처음 얻은 자원 (재고 · 마법 재료 모두): 자원 → true
 var got: Dictionary = {}

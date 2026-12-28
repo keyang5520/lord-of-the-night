@@ -649,6 +649,8 @@ func home_mood_of(b: Dictionary) -> Array:
 
 ## 건물 이름 (레벨 반영: 움막 → 판자집 → 석조 주택 · 창고 → 중형 창고 → 대형 창고, C-190). level을 안 주면 지금 레벨
 func home_name(b: Dictionary, level: int = 0) -> String:
+	if String(b.get("id", "")) == "portal" and level == 0 and not gate_lit:
+		return "부서진 포탈" if bool(b.get("broken", false)) else "꺼진 포탈"
 	var names: Array = rules.level_names.get(String(b.get("id", "")), [])
 	if not names.is_empty():
 		return String(names[clampi(level if level > 0 else int(b.get("level", 1)), 1, names.size()) - 1])
@@ -736,9 +738,6 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 			add.call("aura", "영지 기분", "+%d" % (data.aura_mood + roundi(level_bonus(id, level))))
 		"stable":
 			add.call("ride", "마차 이동 시간", "−" + pct.call(level_bonus(id, level)))
-		"quest_board":
-			add.call("offers", "쪽지", "%d장" % at.call(QuestBoard.OFFERS))
-			add.call("active", "받을 수 있는 의뢰", "%d개" % at.call(QuestBoard.ACTIVE))
 		"herb_hut":
 			add.call("checkup", "하루 사혈", "%d명" % (at.call(rules.checkup_slots) + research.effect("clinic_checkup_plus")))
 			add.call("seats", "진료 자리", "%d" % guest_seats(id, level))
@@ -775,8 +774,6 @@ func level_rows(b: Dictionary, level: int) -> Array[Dictionary]:
 		"blast_furnace":
 			add.call("steel", "강철", "×%s" % String.num(1.0 + rules.furnace_iron + level_bonus(id, level), 2))
 			add.call("enhance", "강화 금화", "−" + pct.call(rules.furnace_enhance_cut + level_bonus(id, level, "blast_enhance")))
-		"artisan_workshop":
-			add.call("exp", "일 경험", "×%s" % String.num(rules.workshop_exp_mult + level_bonus(id, level), 2))
 		"donor_fountain":
 			add.call("fountain", "새벽마다 피", "+%d" % rules.fountain_blood)
 		"bat_nest":
@@ -841,18 +838,12 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1 (「장인의 긍지」 1.5), 그 장인에게 배운 장인 (heir)이면 0.5, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인 (밤에서 데려온)이 앉아 있으면 1 (「장인의 긍지」 1.5), 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
 	var pride: float = 1.0 + edict_value("artisan_pride") / 100.0  # 칙령 「장인의 긍지」 (C-297)
-	if not book.master_of(b).is_empty():
-		return pride
-	for q in book.seated(int(b.uid)):
-		var kind: String = String(q.get("heir", ""))
-		if kind != "" and String(rules.artisans.get(kind, ["", ""])[1]) == String(b.id):
-			return minf(0.5 * pride, rules.heir_max)  # 1이 되면 진짜 장인만 여는 것 (드워프강)이 열림
-	return 0.0
+	return pride if not book.master_of(b).is_empty() else 0.0
 
 
 ## 그 종류 건물 중 가장 큰 명품 값
@@ -908,12 +899,59 @@ func blueprint_options() -> Array[String]:
 	return list
 
 
-## 첫 포탈 거점을 연 다음 날 (C-320, 새 이야기): 성의 「불안정한 포탈」을 고칠 수 있게 됨. 새로 받았으면 true
-func offer_portal() -> bool:
-	if blueprints.has("portal"):
+## 성의 포탈 (C-335, 새 이야기): 지을 수 없고 처음부터 서 있는 포탈. 부서진 채 시작해 (건물의 broken) 고치면 꺼진 포탈. gate_lit = 밤에 거점과 이어져 켜졌나 (RunState.sync_portal이 넣음)
+var old_gate: bool = false
+var gate_lit: bool = true
+
+
+## 포탈을 세우고 (없을 때만) 켜짐을 맞춤. 정한 자리가 막혔으면 가까운 빈 자리
+func set_old_gate(lit: bool) -> void:
+	old_gate = true
+	gate_lit = lit
+	for b in buildings:
+		if b.id == "portal":
+			if lit and (bool(b.get("broken", false)) or int(b.days_left) > 0):  # 이야기가 거점을 먼저 연 경우 (C-325): 다 고친 것으로
+				b.erase("broken")
+				b.erase("need")
+				b.days_left = 0
+				logistics.dirty = true
+			return
+	var home: Rect2i = map.castle_rect()
+	if home.size == Vector2i.ZERO:
+		return
+	var pos: Vector2i = _free_spot(home.position + rules.old_gate_at, building_data("portal").size)
+	if pos.x < 0:
+		return
+	buildings.append({"uid": next_uid, "id": "portal", "pos": pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+		"build_min": 0.0, "work_min": 0.0, "cost": {}, "start": true})
+	if not lit:
+		buildings[-1]["broken"] = true
+	next_uid += 1
+	logistics.dirty = true
+
+
+func gate_building() -> Dictionary:
+	for b in buildings:
+		if b.id == "portal":
+			return b
+	return {}
+
+
+## 성의 포탈이 멀쩡한가 (고치는 중이면 아직): 그래야 밤에 마을과 이을 수 있음
+func gate_whole() -> bool:
+	var b: Dictionary = gate_building()
+	return b.is_empty() or (not bool(b.get("broken", false)) and int(b.days_left) == 0)  # 세울 땅이 없던 옛 저장은 막지 않음
+
+
+## 부서진 포탈 고치기 (C-335): 보통 공사처럼 줄을 서고 건축공이 고침. 재료가 모자라면 예비 현장
+func repair_gate() -> bool:
+	var b: Dictionary = gate_building()
+	if b.is_empty() or not bool(b.get("broken", false)) or gate.opening:
 		return false
-	_take_blueprint("portal")
-	events.append("세바스: 거점의 문이 열리자 성의 낡은 돌문도 울리기 시작했습니다. 돌과 룬 돌, 그리고 경계의 표식 하나면 고칠 수 있겠습니다. 건설 목록에 「불안정한 포탈」을 올려 두었습니다.")
+	b.erase("broken")
+	b.days_left = 1
+	b.build_min = float(rules.gate_repair_minutes) * edict_build_mult()
+	_open_site(b, rules.gate_repair_cost)
 	return true
 
 
@@ -1647,12 +1685,29 @@ func work_queue() -> Array[Dictionary]:
 	return list
 
 
-## 치울 곳을 맨 앞으로 (공사 줄 ▲)
-func clear_first(key: String) -> void:
-	var job: Dictionary = clear_job(key)
-	if job.is_empty():
-		return
-	job.order = _lowest_order() - 1
+## 공사 줄 한 칸의 이름표: 현장 "site:uid" · 치울 곳은 그 key
+func work_key(item: Dictionary) -> String:
+	return "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
+
+
+## 공사 줄을 이 순서로 다시 세움 (공사 줄 ▲ ▼, C-326). keys에 없는 일은 순서대로 맨 뒤.
+## 예비 현장끼리 앞뒤가 바뀌면 재료를 먼저 쓰는 차례도 바뀌므로 바로 다시 정산
+func set_work_order(keys: Array[String]) -> void:
+	var by_key: Dictionary = {}
+	for item in work_queue():
+		by_key[work_key(item)] = item
+	var order: int = _lowest_order()
+	var names: Array = keys.filter(func(k: String) -> bool: return by_key.has(k))
+	names.append_array(by_key.keys().filter(func(k: String) -> bool: return not keys.has(k)))
+	for k: String in names:
+		var item: Dictionary = by_key[k]
+		if item.kind == "site":
+			item.b.order = order
+		else:
+			item.job.order = order
+		order += 1
+	site_seq = maxi(site_seq, order)  # 새로 놓는 것은 늘 맨 뒤
+	settle_pending_sites()
 
 
 func _lowest_order() -> int:
@@ -1870,6 +1925,8 @@ func _take_away_removed(back: Dictionary) -> void:
 		for key: String in got_back:
 			back[key] = int(back.get(key, 0)) + int(got_back[key])
 		counts[b.id] = int(counts.get(b.id, 0)) + 1
+		if String(b.id) == QuestBoard.BUILDING and int(b.days_left) == 0:  # 이미 지어 쓰던 게시판 → 영주 집에 붙은 것으로 (C-336)
+			quest_board.built_before = true
 		buildings.erase(b)
 		for p in book.people:
 			if int(p.get("work", 0)) == int(b.uid):
@@ -1886,7 +1943,7 @@ func _take_away_removed(back: Dictionary) -> void:
 
 func demolish(uid: int) -> bool:
 	var b: Dictionary = by_uid(uid)
-	if b.is_empty():
+	if b.is_empty() or (old_gate and b.id == "portal"):  # 성의 포탈은 다시 지을 수 없어 철거도 안 됨 (C-335)
 		return false
 	var back: Dictionary = demolish_refund(b)
 	if b.id == "gallows" and fear_applied.has(uid):
@@ -2004,7 +2061,7 @@ func _donation_scale(count: int) -> void:
 		light_streak = 0
 
 
-## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 1.5 / × 2.5 + 밤 재료). 더 못 올리면 {}
+## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 2 / × 3.5 · 금화는 적어도 20 / 60 + 밤 재료, C-334). 더 못 올리면 {}
 func upgrade_cost(b: Dictionary) -> Dictionary:
 	var data: BuildingData = building_data(b.id)
 	var level: int = b.get("level", 1)
@@ -2027,6 +2084,7 @@ func upgrade_cost(b: Dictionary) -> Dictionary:
 	var extra: Dictionary = data.upgrade_items[level - 1]
 	for key: String in extra:
 		cost[key] = cost.get(key, 0) + int(extra[key])
+	cost["gold"] = maxi(int(cost.get("gold", 0)), rules.upgrade_gold_min[level - 1])  # 업그레이드마다 금화 (C-334)
 	var off: int = int(quest_board.discounts.get(String(b.id), 0))  # 의뢰 보상 「업그레이드 할인」 (C-114)
 	if off > 0:
 		for key: String in cost:
@@ -2042,6 +2100,8 @@ func upgrade_block_reason(uid: int) -> String:
 		return "짓는 중"
 	if b.get("upgrading", false):
 		return "올리는 중"
+	if b.id == "portal" and not gate_lit:
+		return "먼저 고쳐야 함" if bool(b.get("broken", false)) else "밤에 마을과 먼저 이어야 함"
 	var cost: Dictionary = upgrade_cost(b)
 	if cost.is_empty():
 		return "최고 레벨" if building_data(b.id).max_level > 1 else "업그레이드 없음"
@@ -2442,6 +2502,43 @@ func sup_traits(unit_id: String) -> Array:
 	return companions.get(unit_id, {}).get("traits", [])
 
 
+## 관리인의 잠자리 (C-328): 쉬는 사람부터 숙소 침대 (한 채 4), 없으면 맞는 건물 → 식당 → {} (영주 집)
+## {id: {"building": 건물 또는 {}, "bed": 숙소 침대인가}}. 다 지은 건물만 · 그 건물의 칸은 차지하지 않음
+func sup_sleep_places() -> Dictionary:
+	var places: Dictionary = {}
+	var lodges: Array = buildings.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest" and int(b.days_left) == 0)
+	var order: Array = companions.keys().filter(func(id: String) -> bool: return assigned_building(id).is_empty())
+	order.append_array(companions.keys().filter(func(id: String) -> bool: return not assigned_building(id).is_empty()))
+	var beds: int = 0
+	for unit_id: String in order:
+		if beds < lodges.size() * rules.lodging_capacity:
+			places[unit_id] = {"building": lodges[beds / rules.lodging_capacity], "bed": true}
+			beds += 1
+			continue
+		var at: Dictionary = {}
+		for b: Dictionary in buildings:
+			if int(b.days_left) == 0 and sup_fits(unit_id, String(b.id)):
+				at = b
+				break
+		if at.is_empty():
+			for b: Dictionary in buildings:
+				if int(b.days_left) == 0 and String(b.id) == "canteen":
+					at = b
+					break
+		places[unit_id] = {"building": at, "bed": false}
+	return places
+
+
+## 잠자리 한 줄 (관리인 상세 · 합류 글): 「동료 숙소」 / 「식당」 / 「영주 집」
+func sup_sleep_name(unit_id: String) -> String:
+	var at: Dictionary = sup_sleep_places().get(unit_id, {}).get("building", {})
+	return home_name(at) if not at.is_empty() else "영주 집"
+
+
+func sup_sleep_bed(unit_id: String) -> bool:
+	return bool(sup_sleep_places().get(unit_id, {}).get("bed", false))
+
+
 ## 맞는 건물 (◎): 건물 데이터의 맞는 동료 · 감독마다 정해진 건물 (★1~3 무작위, C-099)
 func sup_fits(unit_id: String, building_id: String) -> bool:
 	return building_data(building_id).fit_job == unit_id or Array(companions.get(unit_id, {}).get("fit", [])).has(building_id)
@@ -2720,6 +2817,8 @@ func edict_production_mult() -> float:
 	var pct: float = edict_value("night_workshop")
 	if edict_tag_level("prosperity") >= 2:
 		pct += rules.edict_prosperity2_pct * 100.0
+	if edict_tag_level("prosperity") >= 4:  # C-330: 번영 4장 = 생산 +10% 더
+		pct += rules.edict_prosperity4_pct * 100.0
 	if has_edict("guild_charter"):  # 그때 그때 셈 (C-297)
 		pct += minf(edict_value("guild_charter") * book.skilled_count(), edict_set.value2("guild_charter"))
 	if edict_set.has("golden_ledger", CardData.Slot.HOME):
@@ -2799,9 +2898,7 @@ func advance_day() -> Array[String]:
 	if not book.self_found.is_empty():  # 자발적 일손 · 공사 거들기 (C-160)
 		report.append("스스로 일을 찾은 영지민 %d명" % book.self_found.size())
 		book.self_found.clear()
-	# 5-1. 영지민 성장 (C-054): 일 경험 · ★ · 숙련공 · 달인 · 배운 장인
-	book.daily_growth(report)
-	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3 (배운 장인 절반)
+	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3
 		secret.add(-roundi(rules.nun_suspicion * masterwork_of("hospital")), "수녀")
 	if count_built("donor_fountain") > 0:  # 피의 분수 (설계도, C-307): 새벽마다 피
 		var fountain: int = mini(rules.fountain_blood, maxi(blood_cap() - blood, 0))
@@ -2814,8 +2911,8 @@ func advance_day() -> Array[String]:
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
 		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
 	# 6. 피로
-	# 동료 (C-052): 감독 하루 +15 · 쉬면 숙소 −60 (침대가 모자라면 영주 집 바닥 −30)
-	var lodging_left: int = rules.lodging_capacity * count_built("barracks_rest")
+	# 관리인 (C-052 · C-328): 감독 하루 +15 · 쉬면 숙소 침대 −60, 침대가 없어 다른 건물에서 자면 −30
+	var sleeps: Dictionary = sup_sleep_places()  # 도는 중에 감독이 풀려도 안 바뀌게 먼저 한 번
 	for unit_id: String in companions:
 		var info: Dictionary = companions[unit_id]
 		var change: int = roundi(rules.fatigue_work * _sup_fatigue_mult(unit_id))
@@ -2829,8 +2926,7 @@ func advance_day() -> Array[String]:
 		if sup_traits(unit_id).has("greedy"):  # 욕심쟁이: 하루 금화 −5
 			gold = maxi(gold - rules.sup_greedy_gold, 0)
 		if at.is_empty():
-			change = rules.fatigue_lodging if lodging_left > 0 else rules.fatigue_floor
-			lodging_left -= 1
+			change = rules.fatigue_lodging if bool(sleeps.get(unit_id, {}).get("bed", false)) else rules.fatigue_floor
 		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
 		if info.fatigue >= rules.fatigue_no_work and not assigned_building(unit_id).is_empty():  # 쓰러지기 직전: 감독 못 함 → 숙소로 (C-052)
 			unassign(unit_id)
@@ -3288,6 +3384,8 @@ func to_dict() -> Dictionary:
 			"level": b.get("level", 1), "upgrading": b.get("upgrading", false), "ruin": b.get("ruin", ""), "work_min": float(b.get("work_min", 0.0)),
 			"cost": b.get("cost", {}).duplicate(), "order": int(b.get("order", 0)),
 			"start": b.get("start", false), "off_day": int(b.get("off_day", -1))})
+		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
+			list[-1]["broken"] = true
 		if b.has("cooking"):
 			list[-1]["cooking"] = b.cooking.duplicate()
 		if b.has("craft"):  # 가공 주문 (C-077)
@@ -3385,6 +3483,8 @@ static func from_dict(p_map: TerritoryMapData, p_rules: TerritoryRules, saved: D
 			"off_day": int(b.get("off_day", -1))})  # 덜 지은 현장은 재료를 다 낸 것으로 (C-059)
 		if b.has("build_min"):  # 예전 저장(일수 공사)은 건물 데이터로 다시 셈 (build_minutes)
 			t.buildings[-1]["build_min"] = float(b.build_min)
+		if bool(b.get("broken", false)):  # 부서진 포탈 (C-335)
+			t.buildings[-1]["broken"] = true
 		if b.has("cooking"):  # 식당 조리 중 (C-024)
 			t.buildings[-1]["cooking"] = {"dish": String(b.cooking.dish), "left": float(b.cooking.left)}
 		if b.has("target"):  # 식당 · 빵집 목표량 (C-130). 없으면 (옛 저장) 기본 30 · 메뉴 다 켜짐
@@ -3926,7 +4026,7 @@ func stage_up_block_reason() -> String:
 	return "" if missing.is_empty() else "모자람: " + " · ".join(missing)
 
 
-## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림, 2단계면 지하실 벽도). 결과 문장
+## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림). 결과 문장
 func stage_up() -> String:
 	var reason: String = stage_up_block_reason()
 	if reason != "":
@@ -3938,20 +4038,12 @@ func stage_up() -> String:
 	reasons.on_stage(stage)  # 영주 집 유품 (C-138)
 	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [stage, blood_cap(), lord_meal()]
 	events.append(line)
-	if open_cellar_wall():  # C-202: 승급하면 같이 치워짐
-		events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 마저 내려앉았습니다. 치워 두었습니다. 그 너머에 책장이 있더군요.")
-	if stage == 2 and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
+	if stage == ResearchLogic.data(ResearchLogic.EXPAND).need_stage and research.level < 2:  # C-331: 벽은 연구로 치움
+		events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 헐거워졌습니다. 「지하실 증축」을 맡겨 주시면 제가 치우겠습니다.")
+	if stage == 2 and not old_gate and not blueprints.has("portal"):  # 포탈 설계도 (C-112 ④, 임시: 승급하자마자)
 		_take_blueprint("portal")
 		events.append("세바스: 서재 구석에서 낡은 설계도를 찾았습니다. 「불안정한 포탈」 — 돌문 하나로 밤의 땅 어디로든. 이론상으로는요.")
 	return line
-
-
-## 지하실 무너진 벽: 영지 2단계면 치워진 것으로 (승급할 때 · 벽을 안 치운 2단계 옛 저장, C-202). 새로 치웠으면 true
-func open_cellar_wall() -> bool:
-	if stage < rules.cellar_wall_stage or research.level >= 2:
-		return false
-	research.level = 2
-	return true
 
 
 ## 다음 단계에 열리는 것 (C-200, 영주 집 창): [[이름, 내용]]. 2단계만 (3단계 몫은 아직 안 정함). 포탈 설계도는 승급이 바로 줌. 숫자 · 건물은 데이터에서
@@ -3965,9 +4057,9 @@ func stage_opens() -> Array[Array]:
 		if d.unlock_stage == next:
 			names.append(d.display_name + (" (설계도 필요)" if d.blueprint and d.id != "portal" else ""))
 	list.append(["새 건물", " · ".join(names)])
-	if rules.cellar_wall_stage == next and research.level < 2:
+	if ResearchLogic.data(ResearchLogic.EXPAND).need_stage == next and research.level < 2:
 		var cells: int = ResearchLogic.order().filter(func(id: String) -> bool: return ResearchLogic.data(id).lab_level >= 2 and ResearchLogic.data(id).need_stage <= next).size()
-		list.append(["지하 연구", "무너진 벽이 치워짐 → 연구 %d칸" % cells])
+		list.append(["지하 연구", "「지하실 증축」 → 연구 %d칸" % cells])
 	if rules.level3_stage == next:
 		list.append(["건물", "3레벨까지 올리기"])
 	if not map.land.is_empty() and map.land_cells(next) > map.land_cells(stage):  # C-210: 승급 = 땅이 넓어짐
@@ -4171,7 +4263,10 @@ func _night_output(b: Dictionary, night_scale: float) -> void:
 ## 다 지어졌을 때 (낮·밤 공통): 보고 + 교수대 저울 −10 (C-157)
 func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 	b.erase("damaged")  # 정비 · 다시 짓기 끝 (C-057)
-	report.append("%s: %s" % [label, building_data(b.id).display_name])
+	if b.id == "portal" and old_gate:  # 부서진 포탈을 다 고침 (C-335)
+		report.append("성의 포탈을 다 고쳤습니다. 세바스: 이제 맞은편만 있으면 됩니다. 밤에 마을의 포탈을 누르십시오.")
+	else:
+		report.append("%s: %s" % [label, building_data(b.id).display_name])
 	secret.on_built(b, report)  # 우물 −5 · 뱀파이어 건물 · 교수대 + (C-020 ⑧)
 	if b.id == "tax_office":  # 첫 징세소 (C-317): 다음 06:00부터 품삯. 밤 공사 때 day는 이미 다음 날
 		wages.open_wages(day if _night_working or not day_started else day + 1)

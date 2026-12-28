@@ -7,46 +7,38 @@ script = ExtResource("1")
 id = "goblin_market"
 display_name = "고블린 땅굴 시장"
 race = "goblin"
-size = Vector2i(22, 13)
-rows = Array[String](["######################", "#......#......#......#", "#......#......#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "###=######==######=###", "#......##....##......#", "#......#.c..c.#......#", "#......#......#......#", "#......=......=......#", "##.....#......#.....##", "##########==##########"])
 buildings = Array[Dictionary]([{
 "id": "junk_stall",
 "name": "잡동사니 노점",
-"cell": Vector2i(2, 1),
-"size": Vector2i(4, 3),
 "favor": 0,
 "tip": "마법 재료 셋"
 }, {
 "id": "boss_den",
 "name": "두목 굴",
-"cell": Vector2i(9, 1),
-"size": Vector2i(4, 3),
 "favor": 0,
 "tip": "대화 · 선물 · 의뢰"
 }, {
 "id": "fence",
 "name": "장물아비",
-"cell": Vector2i(16, 1),
-"size": Vector2i(4, 3),
 "favor": 30,
 "tip": "마법 재료를 비싸게 사 줌"
 }, {
 "id": "gamble_den",
 "name": "세 컵 판",
-"cell": Vector2i(2, 7),
-"size": Vector2i(4, 3),
 "favor": 0,
 "tip": "금화 걸기"
 }, {
 "id": "map_seller",
 "name": "지도 장수",
-"cell": Vector2i(16, 7),
-"size": Vector2i(4, 3),
 "favor": 50,
 "tip": "수상한 지도"
+}, {
+"id": "old_gate",
+"name": "포탈",
+"favor": 0,
+"tip": "성으로 가는 문"
 }])
 people = 9
-entry = Vector2i(10, 12)
 occupy_battles = Array[String](["bandit|bandit_archer|bandit", "bandit_raider|powder_bandit|bandit_archer", "gold_tooth_varg|bandit_raider|powder_bandit"])
 raid_battle = "bandit|bandit_archer|bandit"
 tribute = {
@@ -114,13 +106,9 @@ quest = {
 play = "cups"
 props = Array[Dictionary]([{
 "art": "silk_stall",
-"cell": Vector2i(8, 11),
-"wide": 2,
 "say": "「이 비단? 어디서 났는지 알면 다쳐.」",
 "when": "share|swap"
 }])
 stage_names = Array[String](["호구", "손님", "단골", "큰손"])
 first_text = "역참 마구간 밑, 사다리 끝에서 열두 개의 등불과 스물네 개의 눈이 영주를 올려다본다."
 first_sebas = "지갑은 제가 들겠습니다. …방금까지 들고 있었습니다만."
-tint = Color(0.596, 0.518, 0.62, 1)
-glow = Color(1, 0.69, 0.23, 1)

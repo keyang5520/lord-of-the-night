@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_w7gn4"]
+
+[resource]
+script = ExtResource("1_w7gn4")
+id = "deep_vein"
+display_name = "깊은 광맥"
+glyph = "맥"
+row = 7
+col = 0.2
+step = 7
+parents = PackedStringArray("mana_cut", "steel_forge")
+opens_building = PackedStringArray()
+effect = {
+"yield_mine": 25,
+"yield_smelter": 25
+}
+cost = {
+"gold": 100,
+"ore_husk": 8,
+"steel": 5
+}
+hours = 32
+lab_level = 2
+need_stage = 3
+note = "광산 철광석 · 제련소 강철 +25%"

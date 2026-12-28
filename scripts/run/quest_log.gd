@@ -182,6 +182,10 @@ func sub_done(id: String, nf: Dictionary = {}) -> bool:
 			return _has("prep10:powder", nf)  # 북쪽 화약이 메인 (C-325)
 		"c1g":
 			return _has("slain:e_t5", nf)
+		"c1r":  # 부서진 포탈 고치기 (C-335)
+			return run().territory != null and run().territory.gate_whole()
+		"c1p":  # 성의 포탈 (C-335): 아무 마을이나 하나 이으면
+			return run().field_flags.keys().any(func(k: String) -> bool: return k.begins_with("base_open:")) or nf.keys().any(func(k: String) -> bool: return k.begins_with("base_open:"))
 		"c3a":
 			return _has("gate:east", nf)
 		"c4a":
@@ -258,7 +262,7 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 ## 지금 큰 목표가 있는 밤 지도 자리 ("" = 없음, C-308)
 const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4a": "e_t17", "m5a": "e_t20", "m5b": "e_t23"}
 
-const OATH_SITES: Dictionary = {"c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
+const OATH_SITES: Dictionary = {"c1p": "w_t7", "c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
 
 func main_site(nf: Dictionary = {}) -> String:
 	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
@@ -297,7 +301,7 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 		"c2a":  # 바르그를 먼저 이기면 선발대는 오지 않음
 			if _flag_text("vanguard", nf) == "lost" or (_has("gate:east", nf) and not bool(run().counter.get("vanguard", false))):
 				return "closed"
-		"c1g":  # 바르그를 먼저 이기면 큰길이 빔 (C-325)
+		"c1g", "c1p", "c1r":  # 바르그를 먼저 이기면 큰길이 빔 (C-325) · 포탈도 그만 권함 (C-335)
 			if _has("gate:east", nf):
 				return "closed"
 		"c2c":
@@ -306,6 +310,8 @@ func sub_state(id: String, nf: Dictionary = {}) -> String:
 		"c4a":
 			if _has("act_won", nf):
 				return "closed"
+	if id == "c1p" and not sub_done("c1r", nf):  # 고친 다음에 잇기 (C-335)
+		return "later"
 	return "open" if stage(nf) >= int(row.stage) and today >= _open_day(row) else "later"
 
 
@@ -542,7 +548,7 @@ func info(id: String) -> Dictionary:
 		out.branch = "recruit" if recruit else "board"
 		out.title = ("영입 · " + String(board.recruit_active.get("name", qd.title)) if recruit and board != null and String(board.recruit_active.get("id", "")) == qd.id else qd.title)
 		out.story = qd.text
-		out.where = "의뢰 게시판"
+		out.where = "영주 집 · 의뢰"
 		if recruit:
 			var path: String = String(board.recruit_active.get("path", "easy")) if board != null else "easy"
 			out.grade = _recruit_grade(qd, path)
@@ -810,10 +816,6 @@ func reward(grade: int, title: String, keys: Dictionary) -> String:
 	if int(row.spoils) > 0:
 		spoils.append({"title": title, "grade": grade})  # 💀3 = 3장 중 1장 · 💀4 = 금색 1장 보장 (RunState.edict_gold_guaranteed)
 		parts.append("퀘스트 전리품")
-	if keys.has("baron_back"):
-		var back: String = run().baron_step_back(int(keys.baron_back))
-		if back != "":
-			parts.append(back)
 	return ", ".join(parts)
 
 
@@ -831,6 +833,8 @@ func _sync_board(lines: Array[String]) -> void:
 		_start("sq_rc_" + String(board.recruit_active.id), lines)
 	for qid: String in board.recruit_gone:
 		var id: String = "sq_rc_" + qid
+		if waiting.has(qid):  # 기다리는 사람은 떠난 것이 아님 (C-328)
+			continue
 		if sides.has(id):
 			_end(id, "done" if board.recruit_done.has(qid) else "left", [], false)
 
@@ -1096,7 +1100,7 @@ func _update_home(lines: Array[String]) -> void:
 
 # ── 메인 영입 보상 (6-4) ────────────────────────────────
 
-## 고름: 그 사람을 데려옴 (자리가 없으면 손님방에서 기다림). 문장
+## 고름: 그 사람을 데려옴 (밤 동료는 길드 자리가 없으면 기다림 · 관리인은 바로, C-328). 문장
 func take_recruit(qid: String) -> String:
 	if recruits.is_empty():
 		return ""
@@ -1111,6 +1115,8 @@ func take_recruit(qid: String) -> String:
 		waiting.append(qid)
 		_start("sq_rc_" + qid, [])
 		return "%s — 자리가 없어 손님방에서 기다립니다." % _recruit_name(qid)
+	if not board.recruit_done.has(qid):
+		board.recruit_done.append(qid)
 	return said
 
 
@@ -1119,6 +1125,11 @@ func _join_waiting(lines: Array[String]) -> void:
 		var said: String = run().join_named_recruit(qid)
 		if said != "":
 			waiting.erase(qid)
+			var board: QuestBoard = _t().quest_board
+			if not board.recruit_done.has(qid):
+				board.recruit_done.append(qid)
+			if sides.has("sq_rc_" + qid) and String(sides["sq_rc_" + qid].get("status", "")) == "left":  # 잘못 적힌 「떠남」을 되돌림
+				sides["sq_rc_" + qid].status = "active"
 			_end("sq_rc_" + qid, "done", [], false)
 			lines.append(said)
 
@@ -1137,6 +1148,9 @@ func to_dict() -> Dictionary:
 
 func load_dict(d: Dictionary) -> void:
 	sides = d.get("sides", {}).duplicate(true)
+	for id: String in sides.keys():  # 없어진 게시판 의뢰 (C-336): 벌칙 없이 사라짐
+		if id.begins_with("sq_b_") and QuestBoard.data(id.trim_prefix("sq_b_")) == null:
+			sides.erase(id)
 	for id: String in sides:
 		for key: String in ["step", "day", "end_day"]:
 			if sides[id].has(key):

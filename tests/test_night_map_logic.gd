@@ -43,7 +43,7 @@ func _init() -> void:
 	_run("보스 핀 · 리라 감독", _test_boss_pin)
 	_run("C-117 잔가지 끝: 등급 고정 핀 · 좋은 보상은 1막에 한 번 · 숨은 자리 소문", _test_twig_ends)
 	_run("C-176 숨은 자리 6: 띠마다 고정 · 단서 · 여는 조건 · 일지", _test_hidden_sites)
-	_run("C-174 자동 이동 · 확보한 길 · 보이는 되찾기", _test_auto_route)
+	_run("C-174 자동 이동 · 확보한 길", _test_auto_route)
 	_run("C-117 포탈 거점: 마을 일 → 열림 → 출전 · 쉬기 · 밤 끝", _test_bases)
 	_run("C-110 빈 칸 작은 일 · [지나간다]", _test_small_events)
 	_run("C-323 이긴 사냥터도 1막 내내 끝 (예외 핀 · 옛 저장)", _test_won_hunts)
@@ -133,7 +133,7 @@ func _fixed_only(night: NightMapLogic) -> void:
 func _all_filled(night: NightMapLogic) -> bool:
 	for s in night.map.sites:
 		var at: String = String(s.id)
-		if String(s.get("role", "")) != "" or bool(s.get("twig_end", false)) or night.pins.has(at):
+		if String(s.get("role", "")) != "" or bool(s.get("twig_end", false)) or night.pins.has(at) or night.site_reserved(at):  # 비워 둔 칸 (C-332)
 			continue
 		for cat: String in ["battle", "gather"]:
 			for kind: String in NightMapLogic.FILL_KINDS[cat]:
@@ -806,10 +806,6 @@ func _test_auto_route() -> void:
 	next.battle_requested.connect(func(r2: Dictionary) -> void: asked.append(r2))
 	next.auto_step("w_t1", false)
 	_check(asked.is_empty() and next.site == "w_t1", "이긴 칸은 안 싸움")
-	var rc_pin: Dictionary = _pin("reclaim", "w_t1", ["wolf|wolf"])
-	next.pins["w_t1"] = rc_pin
-	_check(next._fights_on_arrival(rc_pin), "되찾으러 온 무리는 도착하면 싸움")
-	next.pins.erase("w_t1")
 	next.rules.small_chance = "ambush:1"
 	next.day = 9
 	var said: Array = []
@@ -818,36 +814,18 @@ func _test_auto_route() -> void:
 	_check(asked.is_empty() and said.size() == 1, "확보한 길 칸: 작은 일 · 기습 없음")
 	var counts: Dictionary = NightMapLogic.held_counts(hold.map, hold.flags)
 	_check(int(counts.west[0]) == 2 and int(counts.west[1]) >= 50 and int(counts.west[1]) <= 87, "일지: 영지별 확보 n / 전체 (서 %d / %d)" % [int(counts.west[0]), int(counts.west[1])])
-	# 보이는 되찾기
-	var rc: NightMapLogic = _night(6)
-	for k in range(1, 13):
-		rc.flags["held:w_t%d" % k] = "road"
-	rc.rage["west"] = 35
-	rc.place_pins()
-	var reclaims: Array = rc.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "reclaim")
-	var rc_at: String = String(reclaims[0].site) if reclaims.size() == 1 else ""
-	_check(rc_at != "" and int(rc.map.site(rc_at).near_k) >= 10 and String(rc.flags.get("held:" + rc_at, "")) == "road" and rc.flags.has("shown:" + rc_at) and rc.site_visible(rc_at), "분노 30 → 되찾기 1곳 (가장 바깥 확보 칸 · 성난 순찰대가 먼저 앉은 칸은 빼고, 안개와 상관없이 보임: %s)" % rc_at)
-	_check(rc_at != "" and int(reclaims[0].level) == rc.site_level(rc_at) + rc.rules.reclaim_level_bonus, "되찾기 무리 = 자리 레벨 +1")
-	rc.rage["west"] = 65
-	rc.place_pins()
-	_check(rc.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "reclaim").size() == 2, "분노 60 → 2곳")
-	var lost: Array[String] = rc.settle_reclaims()
-	_check(lost.size() == 2 and not rc.flags.has("held:w_t12") and rc.flags.has("held:w_t10"), "안 치우면 그 핀 자리만 확보가 풀림 (%s)" % str(lost))
-	var early: NightMapLogic = _night(3)
-	early.flags = rc.flags.duplicate()
-	early.rage["west"] = 65
-	early.place_pins()
-	_check(early.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "reclaim").is_empty(), "1~3일엔 되찾기 없음")
-	var won: NightMapLogic = _night(6)
-	won.night_length = 99999
-	won.battle_requested.connect(func(_r: Dictionary) -> void: pass)
-	won.pins.clear()
-	won.flags["held:w_t1"] = "road"
-	won.pins["w_t1"] = won._make_pin("reclaim", "w_t1", [])
-	won.move_to("w_t1")
-	var gold_before: int = int(won.loot.get("gold", 0))
-	won.resolve_battle(BattleLogic.Result.VICTORY)
-	_check(int(won.loot.get("gold", 0)) >= gold_before + won.rules.reclaim_gold and int(won.rage.get("west", 0)) + int(won.rage_gains.get("west", 0)) == 0 and won.settle_reclaims().is_empty(), "치우면 금화 · 분노 안 오름 · 확보 그대로")
+	# 끝난 칸엔 어떤 전투도 다시 안 놓임 (C-332): 되찾기 없음 · 성난 순찰대 · 남작군 ⚑ · 늑대 무리 · 창고도
+	var once: NightMapLogic = _night(9)
+	for s in once.map.sites:
+		if String(s.realm) in ["west", "east", "north"] and String(s.get("role", "")) == "" and not bool(s.get("twig_end", false)) and int(s.near_k) <= 13:
+			once.flags["held:" + String(s.id)] = "road"
+	once.rage = {"west": 65, "east": 65, "north": 65, "south": 65}
+	once.baron = {"k": 4}
+	for seed in 8:
+		once.rng.seed = seed
+		once.place_pins()
+		var bad: Array = once.pins.keys().filter(func(at: String) -> bool: return once.is_battle_pin(once.pins[at]) and once.spent_site(at))
+		_check(bad.is_empty(), "씨앗 %d: 끝난 칸에 전투 핀 없음 %s" % [seed, bad])
 
 
 ## C-117 포탈 거점: 걸어서 닿아 마을 일 (선물 · 의뢰 · 짧은 전투)을 풀면 열림 → 다음 밤 출전 위치 · 쉬기 · 거기서 밤 끝
@@ -894,7 +872,7 @@ func _test_bases() -> void:
 	night.walked.clear()  # 의뢰 자리까지 걸은 길 (절반)이 섞이지 않게
 	_check(night.nearest_home("w_t16") == "w_t14" and night.home_minutes() == 60, "밤 끝은 가장 가까운 성 · 열린 거점 (16칸에서 거점 ②까지 1시간)")
 	night.go_home()
-	_check(night.returned and night.site == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
+	_check(night.returned and night.site == "w_t14" and night.portal_home == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
 	# 선물 · 짧은 전투 (20칸)
 	var gift: NightMapLogic = _night(6)
 	gift.map = gift.map.duplicate(true)
@@ -1074,7 +1052,7 @@ func _test_won_hunts() -> void:
 		lose.resolve_battle(BattleLogic.Result.DEFEAT)
 		_check(not lose.spent_site("w_t1"), "%s: 지면 안 끝남" % kind)
 	# 끝난 사냥터에 놓인 이야기 · 군대 핀: 자동 이동이 그냥 지나치지 않고, 들어가면 싸움
-	for kind: String in ["baron", "siege", "reclaim", "beast"]:
+	for kind: String in ["baron", "siege", "beast"]:
 		var night: NightMapLogic = _night(7)
 		night.night_length = 99999
 		night.flags = {"held:w_t1": "beast", "held:w_t2": "beast", "seen:w_t1": true, "seen:w_t2": true, "seen:w_t3": true}
@@ -1096,7 +1074,7 @@ func _test_won_hunts() -> void:
 	old.pins.w_t4.event_battle = true
 	var load_back: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())), load("res://data/field/rules.tres"))
 	_check(load_back.pin_at("w_t1").is_empty() and load_back.spent_site("w_t1") and load_back.pin_tooltip("w_t1").contains(NightMapLogic.SPENT_LINE), "밤 중간 저장의 반복 사냥 핀은 사라지고 회색 ✓")
-	_check(load_back.pins.has("w_t2") and load_back.pins.has("w_t3") and load_back.pins.has("w_t4"), "「더 털기」 중 · 되찾기 · 글에서 난 전투 핀은 남음")
+	_check(load_back.pins.has("w_t2") and not load_back.pins.has("w_t3") and load_back.pins.has("w_t4"), "옛 저장의 되찾기 핀은 없앰 · 「더 털기」 중 · 글에서 난 전투 핀은 남음")
 
 
 ## C-154: 연구 재료 — 그 영지 자리에서 이긴 전투마다 그 영지 재료 (서 힘줄 · 동 쪽지 · 남 경전 · 북 껍질)
@@ -1401,7 +1379,7 @@ func _test_village() -> void:
 	_check(v.hostile() and ids.has("occupy") and ids.has("raid") and not ids.has("enter_village") and not night.base_open(DWARF), "빼 오기 → 적대: 핀은 습격 · 점령 · 지나간다 · 포탈 닫힘")
 	_check(not v.is_open(v.data.building("elder_hall")) and not v.is_open(v.data.building("market")), "적대: 가게 · 대화 전부 닫힘")
 	var raid: Dictionary = night.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "raid")[0]
-	_check(not raid.enabled, "같은 밤엔 다시 습격 못 함 (3일마다)")
+	_check(not raid.enabled, "빼 온 마을은 다시 습격 못 함 (한 번, C-332)")
 	var asked: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	var rage_before: int = night.rage_gain
@@ -1496,27 +1474,42 @@ func _test_villages_more() -> void:
 	_check(raid.village_hostile(GOBLIN) and raid.flags.has("hostile:goblin_market") and int(raid.loot.get("gold", 0)) >= 60 and raid.specials.all(func(s: Dictionary) -> bool: return s.type != "dwarf_residents") and not raid.pin_here().is_empty(), "고블린 시장 습격: 적대 · 금화 · 연금 기름 (드워프 영지민 아님) · 마을 핀은 남음")
 
 
-## C-322 ①: 네 마을 모두 입구 → 모든 문까지 길이 이어짐 · 건물이 안 겹침 · 걷는 칸에 안 걸침 · 이름이 한 가지
+## C-322 ① · C-337: 네 마을 모두 자리표가 맞음 (건물 자리 · 화면 안 · 서로 다른 자리 · 길 · 소품 말) · 이름이 한 가지
 func _test_village_maps() -> void:
 	var night: NightMapLogic = _night(16)
 	for id: String in NightMapLogic.VILLAGES:
 		var data: VillageData = night.village_data(id)
-		var shape: bool = data.rows.size() == data.size.y and data.rows.all(func(row: String) -> bool: return row.length() == data.size.x)
-		var overlap: bool = false
-		for i in data.buildings.size():
-			for j in i:
-				overlap = overlap or Rect2i(data.buildings[i].cell, data.buildings[i].size).intersects(Rect2i(data.buildings[j].cell, data.buildings[j].size))
-		_check(shape and not overlap, "%s: 칸 지도 %s · 건물이 안 겹침" % [data.display_name, data.size])
-		var cut: PackedStringArray = []
-		for result: String in [""] + (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):  # 마을에 남는 것이 길을 막지 않나
-			var grid: AStarGrid2D = data.grid(VillageData.prop_cells(data.props_for(result)))
-			var spots: Array = data.buildings.duplicate()
-			if not data.fire_spot().is_empty():
-				spots.append(data.fire_spot())
-			for b: Dictionary in spots:
-				if grid.is_point_solid(data.door(b)) or grid.get_id_path(data.entry, data.door(b)).is_empty():
-					cut.append("%s %s" % [result, b.name])
-		_check(cut.is_empty(), "%s: 입구에서 모든 문까지 길이 이어짐 %s" % [data.display_name, cut])
+		var land: Dictionary = data.land_data()
+		var area := Rect2(0, 0, 576, 324)
+		var spots: Dictionary = {}
+		var off: PackedStringArray = []
+		for b: Dictionary in data.clickables():
+			var at: Vector2 = data.spot(String(b.id))
+			if not area.has_point(at) or spots.has(at) or b.has("cell"):
+				off.append(String(b.id))
+			spots[at] = true
+		_check(not land.is_empty() and off.is_empty() and data.buildings.all(func(b: Dictionary) -> bool: return data.spot(String(b.id)).is_finite()) and (land.buildings as Dictionary).size() == data.clickables().size(),
+			"%s: 자리표에 건물 %d곳이 다 있고 화면 (576×324) 안 · 겹친 자리 없음 %s" % [data.display_name, data.clickables().size(), off])
+		var lines: Array = land.get("walks", []) + ([land.pups] if land.has("pups") else [])
+		var stray: int = 0
+		for line: Array in lines:
+			for p: Array in line:
+				if not area.grow(1).has_point(Vector2(float(p[0]), float(p[1]))):
+					stray += 1
+		_check(stray == 0 and (land.get("people", []) as Array).size() >= 8 and (data.race == "wraith" or not lines.is_empty()), "%s: 걷는 길 %d줄이 화면 안 · 사람 %d명" % [data.display_name, lines.size(), (land.get("people", []) as Array).size()])
+		var said: PackedStringArray = []
+		for result: String in (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):  # 마을에 남는 것: 자리는 자리표, 말은 .tres
+			for prop: Dictionary in data.props_for(result):
+				if not area.has_point(prop.at):
+					said.append("%s %s 화면 밖" % [result, prop.art])
+		var with_say: int = data.props.filter(func(p: Dictionary) -> bool: return String(p.get("say", "")) != "").size()
+		var kept: Dictionary = {}
+		for result: String in (data.quest.get("choices", []) + data.quest.get("after", []) + data.quest.get("dawn", [])).map(func(c: Dictionary) -> String: return String(c.id)):
+			for prop: Dictionary in data.props_for(result):
+				if String(prop.say) != "":
+					kept[prop.at] = true
+		_check(said.is_empty() and data.props.size() == (land.get("props", []) as Array).size() and kept.size() == with_say and data.props.all(func(p: Dictionary) -> bool: return not p.has("cell")),
+			"%s: 마을에 남는 것 %d개의 자리 · 말이 짝이 맞음 %s" % [data.display_name, data.props.size(), said])
 		_check(String(night.map.site(night.village_site(id)).name) == data.display_name, "지도 이름 = 마을 이름 (%s)" % data.display_name)
 		_check(data.stage_names.size() == 4 and data.stage_name(29) == data.stage_names[0] and data.stage_name(30) == data.stage_names[1] and data.stage_name(70) == data.stage_names[3] and data.first_text != "" and data.first_sebas != "", "호감 이름 넷 · 처음 글")
 		for b in data.buildings:
@@ -2833,6 +2826,7 @@ func _test_strong() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: requests.append(r))
 	# 잠긴 문지기: 가도 싸우지 않음
 	_stand(night, "n_t16")
+	night.pins.erase("n_t16")  # 무작위 순찰대가 막지 않게
 	night.move_to("n_t17")
 	_check(requests.is_empty() and night.site == "n_t17" and night.pin_options()[0].id == "locked" and not night.pin_options()[0].enabled and not night.can_move("n_t18"), "잠긴 문지기 자리: 전투 없음 · 여는 조건이 보임 · 안쪽은 못 감")
 	night.act("pass")
@@ -3473,8 +3467,7 @@ func _test_quests() -> void:
 	_check(q.info("sq_n_outrider").status == "missed", "척후를 12일까지 못 막음 → 놓침")
 	# 게시판: 받으면 ✦ · 포기하면 「포기」 · 다시 안 붙음
 	var t: TerritoryLogic = run.territory
-	t.buildings.append({"uid": t.next_uid, "id": "quest_board", "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
-	t.next_uid += 1
+	t.quest_board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.quest_board.offers.clear()
 	t.quest_board.fill(t.rng)
 	var note: Dictionary = t.quest_board.offers[0]

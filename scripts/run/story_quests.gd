@@ -1,11 +1,11 @@
 class_name StoryQuests
 extends RefCounted
-## 동료 승급 · 사연 퀘스트 (C-203 4-2 · 4-3). ★은 승급 단계: 함께 이긴 전투가 차면 사연 자리가 생기고 →
-## 낮 준비 → 밤 전투 (그 동료가 파티에 있어야 함) → ★3 사연이면 갈래 선택 → 다음 새벽 승급.
+## 동료 사연 퀘스트 (C-203 4-3 · C-330). ★은 합류한 그대로: 함께 이긴 전투가 차면 사연 자리가 생기고 →
+## 낮 준비 → 밤 전투 (그 동료가 파티에 있어야 함) → 갈래 선택 → 다음 새벽에 재주가 달라짐 (★은 그대로).
 ## 화면 없이 도는 로직 (RunState가 가짐). 사연 표는 data/stories/*.tres (docs/data/stories.csv).
 
 const DIR: String = "res://data/stories/"
-## 사연 상태: "" 아직 · open 자리가 생김 (낮 준비 전) · ready 준비 끝 (밤에 갈 수 있음) · won 이김 (선택 대기) · promote 새벽에 승급 · done 끝
+## 사연 상태: "" 아직 · open 자리가 생김 (낮 준비 전) · ready 준비 끝 (밤에 갈 수 있음) · won 이김 (선택 대기) · promote 새벽에 재주가 달라짐 (이름은 옛 저장 때문에 그대로) · done 끝
 const OPEN: String = "open"
 const READY: String = "ready"
 const WON: String = "won"
@@ -67,7 +67,7 @@ func status(id: String) -> String:
 	return String(state.get(id, ""))
 
 
-## 열리는 데 필요한 함께 이긴 전투 수 (★3 사연: ★2로 합류한 동료는 적게)
+## 열리는 데 필요한 함께 이긴 전투 수 (★2로 합류한 동료는 적게)
 func need_wins(story: StoryData) -> int:
 	var data: RescueData = RunState.rescue_data(story.hunter)
 	return story.wins_star2 if data != null and data.join_star >= 2 else story.wins
@@ -86,14 +86,14 @@ func note_victory(unit_ids: Array) -> void:
 	check_open()
 
 
-## 조건이 찬 사연을 엶 (동료가 있고 · 그 ★ 바로 아래이고 · 함께 이긴 수 · 레벨). 새로 열린 사연 id들
+## 조건이 찬 사연을 엶 (동료가 있고 · 함께 이긴 수 · 레벨, ★은 안 봄 · C-330). 새로 열린 사연 id들
 func check_open() -> Array[String]:
 	var opened: Array[String] = []
 	for story in all():
 		if status(story.id) != "":
 			continue
 		var h: Dictionary = hunter_of(story)
-		if h.is_empty() or int(h.star) != story.to_star - 1:
+		if h.is_empty():
 			continue
 		if wins_of(story.hunter) < need_wins(story) or int(_r().levels.get(String(h.id), 1)) < story.min_level:
 			continue
@@ -193,7 +193,7 @@ func night_pins() -> Array[Dictionary]:
 	return out
 
 
-## 사연 전투를 이김: 선택이 있으면 고르기를 기다리고, 없으면 새벽에 승급
+## 사연 전투를 이김: 선택이 있으면 고르기를 기다리고, 없으면 새벽으로
 func on_won(id: String) -> void:
 	var story: StoryData = find(id)
 	if story == null or status(id) != READY:
@@ -209,7 +209,7 @@ func choice_pending() -> String:
 	return ""
 
 
-## 갈래를 고름 ("a" 어둠 쪽 · "b" 불빛 쪽): 곁들인 값을 바로 치르고 새벽에 승급. 한 번 정하면 못 바꿈. 결과 문장들
+## 갈래를 고름 ("a" 어둠 쪽 · "b" 불빛 쪽): 곁들인 값을 바로 치르고 새벽에 재주가 달라짐. 한 번 정하면 못 바꿈. 결과 문장들
 func choose(id: String, pick: String) -> PackedStringArray:
 	var story: StoryData = find(id)
 	var lines: PackedStringArray = []
@@ -254,7 +254,7 @@ func _apply(effect: String) -> PackedStringArray:
 	return lines
 
 
-## 새벽: 끝낸 사연의 동료를 승급 (★ · 갈래). 보고 문장을 notes에 넣음
+## 새벽: 끝낸 사연의 동료의 재주 갈래를 켬 (★은 그대로, C-330). 보고 문장을 notes에 넣음
 func dawn(notes: Array[String]) -> void:
 	var changed: bool = false
 	for story in all():
@@ -264,11 +264,10 @@ func dawn(notes: Array[String]) -> void:
 		var h: Dictionary = hunter_of(story)
 		if h.is_empty():
 			continue
-		h["star"] = maxi(int(h.star), story.to_star)
 		if picks.has(story.id):
 			h["branch"] = String(picks[story.id])
 		changed = true
-		notes.append("%s 승급: %s%s" % [String(h.name), "★".repeat(int(h.star)), " — " + (story.a_name if String(picks[story.id]) == "a" else story.b_name) if picks.has(story.id) else ""])
+		notes.append("%s의 재주가 달라졌습니다%s" % [String(h.name), " — " + (story.a_name if String(picks[story.id]) == "a" else story.b_name) if picks.has(story.id) else ""])
 	if changed:
 		_r()._refresh_hunter_units()
 		_r().sync_companions_to_territory()
@@ -293,7 +292,7 @@ func journal() -> Array[Dictionary]:
 			WON:
 				line = "선택이 남았어요"
 			PROMOTE:
-				line = "다음 새벽에 승급"
+				line = "다음 새벽에 재주가 달라짐"
 		out.append({"id": story.id, "title": "✦ 👤 사연 · %s 「%s」" % [String(h.get("name", "")), story.title], "line": line, "tale": story.tale})
 	return out
 
@@ -308,6 +307,10 @@ func load_dict(d: Dictionary) -> void:
 		wins[key] = int(wins[key])
 	state = d.get("state", {}).duplicate()
 	picks = d.get("picks", {}).duplicate()
+	for id: String in state.keys():  # 없어진 사연 (C-330: ★2로 올리기만 하던 둘)의 상태는 버림
+		if find(id) == null:
+			state.erase(id)
+			picks.erase(id)
 	flags = d.get("flags", {}).duplicate()
 	news.clear()
 	for line in d.get("news", []):

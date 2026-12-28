@@ -10,14 +10,15 @@ glyph = "철"
 row = 5
 col = 0.2
 step = 5
-parents = PackedStringArray("bellows")
+parents = PackedStringArray("bellows", "mine_shaft")
 opens_building = PackedStringArray("smelter")
 opens_upgrade = "steel_upgrades"
 cost = {
-"gold": 20,
-"ore_husk": 10,
+"brick": 15,
+"gold": 60,
+"ore_husk": 12,
 "rune_stone": 2
 }
-hours = 12
+hours = 20
 lab_level = 2
 note = "강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨)"

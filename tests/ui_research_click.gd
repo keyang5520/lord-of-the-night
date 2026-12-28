@@ -144,7 +144,7 @@ func _run() -> void:
 	await _press(win.start_button)
 	_check(t.research.current == "", "회색 버튼은 눌러도 아무 일 없음")
 	_check(not _all_text(win).contains("서쪽") and not _all_text(win).contains("한 번에"), "방향 · 규칙 글 없음")
-	# 대장간 연구 셋 (C-280): 담금질은 풀무 바로 아래, 나머지는 그 줄 오른쪽
+	# 대장간 연구 셋 (C-280): 담금질은 풀무 다음 칸의 아랫줄, 나머지는 그 줄 오른쪽 (C-331)
 	for id: String in ["temper", "steel_forge", "rune_etch"]:
 		var node: Button = win.node_buttons[id]
 		var box: Node = node.get_parent()
@@ -158,7 +158,7 @@ func _run() -> void:
 		_check(win.selected == id and win.start_button.disabled and _all_text(win).contains(ResearchLogic.opens_text(id)), "%s: 누르면 여는 것 「%s」" % [ResearchLogic.data(id).display_name, ResearchLogic.opens_text(id)])
 	var over: Control = win.node_buttons["bellows"]
 	var under: Control = win.node_buttons["temper"]
-	_check(is_equal_approx(over.position.x, under.position.x) and under.position.y > over.position.y, "담금질은 풀무 바로 아래 칸")
+	_check(under.position.x > over.position.x and under.position.y > over.position.y, "담금질은 풀무 다음 칸의 아랫줄")
 	for a: String in win.node_buttons:
 		for b: String in win.node_buttons:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):
@@ -208,11 +208,25 @@ func _run() -> void:
 	print("[무너진 벽]")
 	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
 	await _frames(2)
-	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계로 승급하면 치워져요」 (C-202)")
+	_check(is_instance_valid(scene._wall_box) and _all_text(scene._wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계부터 연구 「지하실 증축」으로 치워요」 (C-331)")
 	t.stage = 2
-	t.open_cellar_wall()
+	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
 	await _frames(2)
-	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "2단계 → 벽이 사라짐")
+	_check(_all_text(scene._wall_box).contains("지하실 증축") and not _all_text(scene._wall_box).contains("단계"), "2단계 → 연구대에서 「지하실 증축」을 연구하라는 줄")
+	var had: String = t.research.current
+	t.research.current = ""
+	scene.open_research()
+	await _frames(4)
+	var win2: Control = scene._research_screen
+	var node2: Control = win2.node_buttons["cellar_expand"]
+	_check(win2.selected == "cellar_expand" and (win2.find_child("TreeScroll", true, false) as Control).get_global_rect().encloses(node2.get_global_rect()), "승급 뒤 연구 창: 「지하실 증축」이 골라진 채 보임")
+	await _snap("research_expand")
+	await _key(KEY_ESCAPE)
+	await _frames(3)
+	t.research.current = had
+	t.research.expand()
+	await _frames(2)
+	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "증축 끝 → 벽이 사라짐")
 	print("[뱀파이어 시설 (C-201)]")
 	_check(cellar.spot_at(Vector2i(5, 7)) == "" and cellar.spot_at(Vector2i(8, 7)) == "" and cellar.spot_at(Vector2i(13, 3)) == "", "연구 전엔 시설 자리가 빈 바닥")
 	for id: String in ["blood_jar", "blood_altar", "ash_furnace"]:
@@ -253,7 +267,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	await _click(center.call(win.node_buttons["millstone"]))
 	await _frames(2)
 	var sinew: Control = _find(win, "MatMap_beast_sinew")
-	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "🗺 짐승 힘줄 (서) %d / 4" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 버튼")
+	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "🗺 짐승 힘줄 (서) %d / 5" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 버튼")
 	if sinew == null:
 		return
 	await _snap("research_material")
@@ -265,7 +279,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	if not is_instance_valid(map):
 		return
 	await _snap("material_map")
-	_check((_find(map, "MaterialLine") as Label).text == "짐승 힘줄 %d / 4 · %d개 모자람" % [t.amount_of("beast_sinew"), 4 - t.amount_of("beast_sinew")], "위 줄: %s" % (_find(map, "MaterialLine") as Label).text)
+	_check((_find(map, "MaterialLine") as Label).text == "짐승 힘줄 %d / 5 · %d개 모자람" % [t.amount_of("beast_sinew"), 5 - t.amount_of("beast_sinew")], "위 줄: %s" % (_find(map, "MaterialLine") as Label).text)
 	_check((_find(map, "LegendText") as Label).text.ends_with("서쪽에서 싸워 이기면 나옵니다"), "아래 둘째 줄")
 	var at: String = map._marks.keys()[0]
 	_check(Array(map._hover_lines(at)).any(func(l: String) -> bool: return l.begins_with("짐승 힘줄: ")), "마우스 상자: %s" % [map._hover_lines(at)])

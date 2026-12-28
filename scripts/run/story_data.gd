@@ -6,7 +6,6 @@ extends Resource
 @export var id: String = ""
 ## 이름 있는 동료 id (hunters.csv) · 이 사연으로 오르는 ★ (2 · 3)
 @export var hunter: String = ""
-@export var to_star: int = 2
 @export var title: String = ""
 ## 열리는 조건: 함께 이긴 전투 수 (★2로 합류한 동료는 wins_star2) · 동료 레벨
 @export var wins: int = 4
@@ -34,4 +33,4 @@ extends Resource
 
 
 func has_choice() -> bool:
-	return to_star >= 3 and a_name != "" and b_name != ""
+	return a_name != "" and b_name != ""

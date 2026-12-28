@@ -60,6 +60,8 @@ func _one(item: String, who: String, skill: String) -> void:
 	_check(rescue.runner.learning == skill and rescue.waiting(), "배우는 동안 멈춤")
 	_check(rescue._line.text.begins_with("%d번" % scene._logic.lord_skills.size()) and (skill == "dh_stroke" or not rescue.lesson_targets().is_empty()), "안내와 금색 고리")
 	await _frames(20)
+	var line_rect: Rect2 = rescue._line.get_global_rect()  # C-325: 안내 글은 맨 위, 양옆 칸 사이
+	_check(rescue._line.visible and line_rect.end.y < scene._orders.get_global_rect().position.y and not line_rect.intersects(scene._foe_line.get_global_rect()) and not line_rect.intersects(scene._witness.get_global_rect()), "안내 글이 명령 칸 위 · 이름 칸과 목격자 칸을 안 가림 (%s)" % line_rect)
 	await _snap(who + "_5_learn")
 	await _key(KEY_0 + scene._logic.lord_skills.size())
 	if skill == "dh_stroke":
@@ -72,7 +74,7 @@ func _one(item: String, who: String, skill: String) -> void:
 		await _button(_screen(scene, line[1]), false)
 	elif skill != "dh_veil":
 		_check(scene._aim != null, "번호로 조준")
-		await _click(_screen(scene, rescue.lesson_targets()[0].pos) - Vector2(0, 14))
+		await _click(_screen(scene, scene._stage_view.seat(rescue.lesson_targets()[0])) - Vector2(0, 14))  # 비켜 그린 자리 (C-229): 화면에 보이는 곳을 누름
 	await _frames(3)
 	_check(rescue.runner.learning == "" and not rescue.waiting(), "쓰면 시간이 다시 흐름")
 	await _play(scene, 12)

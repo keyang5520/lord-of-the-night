@@ -17,9 +17,9 @@
 	"hunters": [
 		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
 		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 5},
-		{"star": 1, "job": "assassin", "name": "카스", "named": "h_kas", "level": 5},
-		{"star": 1, "job": "archer", "name": "세라", "named": "h_sera", "level": 5},
-		{"star": 1, "job": "healer", "name": "엘린", "named": "h_elin", "level": 5}
+		{"star": 2, "job": "assassin", "name": "카스", "named": "h_kas", "level": 5},
+		{"star": 2, "job": "archer", "name": "세라", "named": "h_sera", "level": 5},
+		{"star": 2, "job": "healer", "name": "엘린", "named": "h_elin", "level": 5}
 	],
 	"exclusive_cores": ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"],
 	"hunter_fatigue": 0,
@@ -49,7 +49,6 @@
 		{"id": "well", "count": 1},
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
-		{"id": "quest_board", "count": 1},
 		{"id": "tax_office", "count": 1},
 		{"id": "smelter", "count": 1},
 		{"id": "shop", "count": 1}

@@ -149,6 +149,11 @@ func _sign_first(who: String, label: String, r: Rect2i) -> void:
 	await _frames()
 
 
+func _check_window() -> bool:
+	_check(is_instance_valid(s._quest_reward), "찾아온 사람들 창이 뜸")
+	return is_instance_valid(s._quest_reward)
+
+
 func _run() -> void:
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
@@ -287,6 +292,25 @@ func _run() -> void:
 	_check(s._side_view == "" and ConfirmBox.is_open(), "철거 도구로 일꾼 → 건물 철거 확인 창")
 	ConfirmBox.close_any()
 	s._set_mode(s.Mode.SELECT)
+	# C-328: 낮 보상 창에서 ★4 관리인을 고르면 바로 관리인 · 결과 글이 창이 닫힌 뒤에도 남음
+	run.quests.recruits.append({"title": "찾아온 사람들", "picks": ["rc_tax_officer", "rc_cook"]})
+	s._open_quest_reward()
+	await _frames()
+	if _check_window():
+		(s._quest_reward.find_child("Recruit_rc_tax_officer", true, false) as Button).pressed.emit()
+		await _frames()
+		_check(ConfirmBox.is_open(), "★4를 누르면 확인 창")
+		ConfirmBox.current.close(true)
+		await _frames()
+		_check(not is_instance_valid(s._quest_reward) and t.companions.has("tax_officer") and run.quests.waiting.is_empty(), "고르면 창이 닫히고 핀치가 바로 관리인")
+		_check(s._prompt.text.contains("핀치") and s._prompt.text.contains("잡니다"), "안내 줄에 결과 글과 잠자리 (%s)" % s._prompt.text)
+		s._side_view = "sup:tax_officer"
+		s._refresh()
+		await _frames()
+		var sleep: Label = s._side.find_child("SupSleep", true, false)
+		_check(sleep != null and sleep.text.begins_with("잠자리: ") and sleep.text.contains("절반만"), "지도 옆 관리인 창에 잠자리 한 줄 (%s)" % (sleep.text if sleep != null else "없음"))
+		s._side_view = ""
+		s._refresh()
 	await _sign_first(stroller, "면접 종", t.map.bell_rect())  # 면접 창이 화면을 멈추므로 맨 끝
 
 	gs.delete_save()

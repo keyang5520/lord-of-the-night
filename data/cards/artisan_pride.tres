@@ -11,4 +11,4 @@ side = 1
 grade = 2
 tags = PackedStringArray("prosperity")
 value = 50.0
-effect_text = "장인이 앉은 건물의 명품 효과 +50% (배운 장인도)"
+effect_text = "장인이 앉은 건물의 명품 효과 +50%"

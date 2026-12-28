@@ -48,6 +48,9 @@ func _ready() -> void:
 	next("")
 
 
+## 닫힐 때의 마지막 결과 글 (C-328: 영지 화면이 안내 줄 · 기록에 남김)
+var last_note: String = ""
+
 ## 다음 보상 (없으면 닫음)
 func next(note: String) -> void:
 	changed.emit()
@@ -56,6 +59,7 @@ func next(note: String) -> void:
 	elif not _run.quests.recruits.is_empty():
 		_show_recruits(note)
 	else:
+		last_note = note
 		closed.emit()
 		queue_free()
 
@@ -136,5 +140,5 @@ func _show_recruits(note: String) -> void:
 		var traits: Array[String] = QuestBoard.recruit_traits(qd, "easy")
 		var person: String = String(info.name)
 		_button("%s %s — %s" % [person, "★".repeat(int(info.star)), role], ("특성: " + ", ".join(traits) if not traits.is_empty() else "") + ("\n「%s」" % qd.quote if qd.quote != "" else ""), func() -> void:
-			ConfirmBox.ask("%s%s 데려올까요?" % [person, ConfirmBox.obj(person)], ["자리가 없으면 손님방에서 기다려요"], func() -> void:
+			ConfirmBox.ask("%s%s 데려올까요?" % [person, ConfirmBox.obj(person)], _run.recruit_note(String(info.kind)), func() -> void:
 				next(_run.quests.take_recruit(String(qid)))), "Recruit_" + String(qid))

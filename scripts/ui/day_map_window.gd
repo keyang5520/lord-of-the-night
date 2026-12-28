@@ -141,29 +141,7 @@ func _view_locked() -> bool:
 
 func _build_ui() -> void:
 	theme = NightMapArt.theme()
-	var bg := ColorRect.new()
-	bg.color = NightMapArt.OUTSIDE
-	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bg.show_behind_parent = true
-	add_child(bg)
-	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
-	add_child(_mask)
-	var ground_clip := Control.new()
-	ground_clip.name = "GroundClip"
-	ground_clip.size = map_rect.size
-	ground_clip.clip_contents = true
-	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(ground_clip)
-	_ground = NightMapArt.Ground.new(_mask.get_texture())
-	ground_clip.add_child(_ground)
-	_map_view = MapView.new()
-	_map_view.name = "MapView"
-	_map_view.scene = self
-	_map_view.size = map_rect.size
-	_map_view.clip_contents = true
-	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_map_view)
+	_build_map()
 	if _mat != "":
 		_dim_layer = _add_layer("DimSites", _draw_dim_sites)
 		_dim_layer.modulate.a = DIM_ALPHA
@@ -225,6 +203,33 @@ func _build_ui() -> void:
 	bottom.size = Vector2(map_rect.size.x - 24, 0)
 	bottom.position = Vector2(12, map_rect.end.y - 8 - bottom.get_combined_minimum_size().y)
 	_zoom_changed()
+
+
+## 배경 그림 · 어둠 · 지도 겹 (포탈 지도 C-335도 같이 씀)
+func _build_map() -> void:
+	var bg := ColorRect.new()
+	bg.color = NightMapArt.OUTSIDE
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.show_behind_parent = true
+	add_child(bg)
+	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
+	add_child(_mask)
+	var ground_clip := Control.new()
+	ground_clip.name = "GroundClip"
+	ground_clip.size = map_rect.size
+	ground_clip.clip_contents = true
+	ground_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(ground_clip)
+	_ground = NightMapArt.Ground.new(_mask.get_texture())
+	ground_clip.add_child(_ground)
+	_map_view = MapView.new()
+	_map_view.name = "MapView"
+	_map_view.scene = self
+	_map_view.size = map_rect.size
+	_map_view.clip_contents = true
+	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_map_view)
 
 
 func _add_layer(node_name: String, paint: Callable) -> MarkLayer:

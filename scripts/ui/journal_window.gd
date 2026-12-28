@@ -575,7 +575,7 @@ func _side_row(i: Dictionary, ended: bool) -> Button:
 	return b
 
 
-## 동료 사연 (C-203 4-3): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · ★3 사연의 갈래 고르기 (한 번 정하면 못 바꿈)
+## 동료 사연 (C-203 4-3 · C-330): ✦ 👤 「사연 · 이름」 줄 + 낮 준비 버튼 · 재주 갈래 고르기 (한 번 정하면 못 바꿈)
 func _build_stories() -> void:
 	if not _run.dark_growth():
 		return

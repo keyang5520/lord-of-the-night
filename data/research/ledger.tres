@@ -11,8 +11,10 @@ row = 2
 lane = "life"
 step = 2
 parents = PackedStringArray("woodwork")
-opens_building = PackedStringArray("tax_office", "quest_board")
+opens_building = PackedStringArray("tax_office")
 cost = {
-"ledger_scrap": 4
+"gold": 10,
+"ledger_scrap": 4,
+"wood": 10
 }
-hours = 5
+hours = 8

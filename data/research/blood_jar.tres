@@ -15,8 +15,9 @@ effect = {
 "blood_cap": 50
 }
 cost = {
-"brick": 4,
-"stone": 10
+"brick": 6,
+"gold": 10,
+"stone": 20
 }
 hours = 6
 note = "피 상한 +50"

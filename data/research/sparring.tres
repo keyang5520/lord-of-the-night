@@ -15,7 +15,10 @@ step = 4
 parents = PackedStringArray("tavern", "oven")
 opens_building = PackedStringArray("training_yard")
 cost = {
-"beast_sinew": 6,
-"ledger_scrap": 4
+"beast_sinew": 8,
+"gold": 50,
+"ledger_scrap": 5,
+"plank": 15
 }
-hours = 10
+hours = 16
+lab_level = 2

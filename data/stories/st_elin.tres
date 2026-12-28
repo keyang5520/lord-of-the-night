@@ -6,7 +6,6 @@
 script = ExtResource("1_dkta0")
 id = "st_elin"
 hunter = "h_elin"
-to_star = 3
 title = "살아 계시죠"
 wins = 8
 wins_star2 = 5

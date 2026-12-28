@@ -10,14 +10,15 @@ glyph = "병"
 row = 5
 lane = "life"
 step = 5
-parents = PackedStringArray("checkup", "guestroom")
+parents = PackedStringArray("checkup", "guestroom", "care")
 opens_building = PackedStringArray()
 opens_upgrade = "clinic_lv2"
 cost = {
-"faded_scripture": 10,
-"gold": 30,
+"faded_scripture": 13,
+"gold": 60,
+"plank": 12,
 "soul_ash": 3
 }
-hours = 12
+hours = 20
 lab_level = 2
 note = "치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림"

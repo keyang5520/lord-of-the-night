@@ -219,22 +219,15 @@ func _finish_bet(lines: Array[String]) -> void:
 		t.book.add_memory_text(pair[0], "bet", "신나게 겨룬 날", r.bet_mood, 2)
 	var text: String = "내기: %s %s 이겼습니다. 둘은 친구가 됐습니다." % [BattleTypes.josa(String(won.name), "이", "가"), BattleTypes.josa(String(lost.name), "을", "를")]
 	if int(bet.pick) == int(won.id):
-		text += " " + _raise_star(won, String(t.by_uid(int(bet.uid)).get("id", "")))
+		text += " " + _bet_cheer(won)
 	lines.append(text)
 
 
-## 건 사람이 이김: 솜씨 경험을 다음 ★까지 채움 → 오늘 밤 daily_growth가 올림 (숙련공 처리도 그쪽). ★3까지만
-func _raise_star(p: Dictionary, building_id: String) -> String:
+## 건 사람이 이김 (C-330): ★은 그대로, 늘 기분 「영주님이 나를 믿어 주셨다」 사흘
+func _bet_cheer(p: Dictionary) -> String:
 	var r: TerritoryRules = _rules()
-	var skill: String = String(ResidentBook.SKILL_FOR.get(building_id, ""))
-	var star: int = maxi(int(p.skills.get(skill, 0)), 1)
-	if skill == "" or star >= r.bet_star_max:
-		_terr().book.add_memory_text(p, "bet_won", "영주님이 나를 믿어 주셨다", r.bet_mood * 2, 3)
-		return "거신 대로입니다. (%s의 기분 +%d)" % [p.name, r.bet_mood * 2]
-	if not p.has("exp"):
-		p.exp = {}
-	p.exp[skill] = maxi(int(p.exp.get(skill, 0)), int(r.exp_thresholds[star - 1]))
-	return "거신 대로입니다. 오늘 밤 %s의 %s 솜씨가 ★%d이 됩니다." % [p.name, String(_terr().book.table.skills.get(skill, skill)), star + 1]
+	_terr().book.add_memory_text(p, "bet_won", "영주님이 나를 믿어 주셨다", r.bet_mood * 2, 3)
+	return "거신 대로입니다. (%s의 기분 +%d)" % [p.name, r.bet_mood * 2]
 
 
 # ── 밤마다 줄어드는 빵 ──────────────────────────────
@@ -454,7 +447,7 @@ func mate_skill() -> String:
 	return "build" if _terr().is_build_site(b) else String(ResidentBook.SKILL_FOR.get(String(b.id), ""))
 
 
-## 옆에 붙임: 그 사람 솜씨 경험 +, 그 건물 빨라짐, 오늘 밤 그 동료의 재주가 전투마다 한 번 더
+## 옆에 붙임: 그 사람 기분 +, 그 건물 빨라짐, 오늘 밤 그 동료의 재주가 전투마다 한 번 더
 func join(person_id: int) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -470,10 +463,6 @@ func join(person_id: int) -> String:
 		t.book.seat_by_hand(p, int(b.uid))
 		t.book.assign_jobs()
 	mate.pick = person_id
-	if skill != "":
-		if not p.has("exp"):
-			p.exp = {}
-		p.exp[skill] = int(p.exp.get(skill, 0)) + r.mate_exp
 	t.book.add_memory_text(p, "mate", "%s 보낸 낮" % BattleTypes.josa(mate_name(), "과", "와"), r.mate_mood, 2)
 	return "%s %s 옆에서 거듭니다." % [BattleTypes.josa(String(p.name), "이", "가"), mate_name()]
 

@@ -226,12 +226,12 @@ static func _top_wage(p: Dictionary) -> bool:
 
 ## 이 영지민이 on_day 06:00에 받을 일당 (-1 = 오늘). 정체를 숨긴 동료 · 일터 없음 0 · 시작 날 전엔 계약한 사람 (paid)만.
 ## 일터 = 앉은 칸 (work_pref): 아프거나 쓰러져 못 나간 날 (work 0)도 받음
-## 새 이야기 (C-308): 숙련공 wage_skilled · 달인 · 장인 wage_master는 전처럼, 보통 영지민은 급료가 시작되면 한 명 wage_common (-1 = 내일 새벽 기준)
+## 새 이야기 (C-308): 숙련공 wage_skilled · 달인 · 장인 wage_master는 전처럼, 보통 영지민은 급료가 시작되면 ★마다 star_wage (C-334, -1 = 내일 새벽 기준)
 func wage_of(p: Dictionary, on_day: int = -1) -> int:
 	if _terr().realm_money:
 		if bool(p.get("paid", false)):
 			return _terr().rules.wage_master if _top_wage(p) else _terr().rules.wage_skilled
-		return _terr().rules.wage_common if realm_pays(on_day if on_day >= 0 else _terr().day + 1) else 0
+		return star_wage(p) if realm_pays(on_day if on_day >= 0 else _terr().day + 1) else 0  # ★마다 (C-317 · C-334)
 	if String(p.get("companion_id", "")) != "" or int(p.get("work_pref", 0)) == 0:
 		return 0
 	if not started(on_day) and not bool(p.get("paid", false)):
@@ -265,7 +265,7 @@ func _due_of(p: Dictionary, day: int, rule: String = pay_rule) -> int:
 	if not realm_pays(day):
 		return 0
 	var r: TerritoryRules = _terr().rules
-	return r.wage_common if rule != "cut" or (int(p.id) * 3 + day) % 10 < r.wage_common_cut_of_ten else 0
+	return star_wage(p) if rule != "cut" or (int(p.id) * 3 + day) % 10 < r.wage_common_cut_of_ten else 0
 
 
 ## on_day 06:00에 품삯을 받는 영지민 (-1 = 오늘). 새 이야기는 숙련공부터, 9일 새벽부터 모두 (C-308)

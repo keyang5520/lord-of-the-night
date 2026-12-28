@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_p3tqe"]
+
+[resource]
+script = ExtResource("1_p3tqe")
+id = "cellar_expand"
+display_name = "지하실 증축"
+glyph = "증"
+row = 3
+col = 1.5
+lane = "blood"
+lane_row = 2
+step = 3
+parents = PackedStringArray()
+opens_building = PackedStringArray()
+cost = {
+"brick": 10,
+"gold": 40,
+"stone": 40,
+"wood": 30
+}
+hours = 12
+need_stage = 2
+note = "무너진 벽을 치움 · 연구대 2레벨"

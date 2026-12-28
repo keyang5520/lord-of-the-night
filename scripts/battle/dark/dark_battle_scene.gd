@@ -1380,7 +1380,7 @@ func _refresh() -> void:
 	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키는 동안은 숨김 (C-311, 불빛 안의 적은 머리 위 붉은 상자가 알림)
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or (gimmick_view == null and enemy_at(_mouse_stage) == null) or (gimmick_view == null and not _mouse_on))
-	_hint.position.y = (72.0 if _lesson_label != null and _lesson_label.visible else 46.0) * DarkHud.U
+	_hint.position.y = (72.0 if rescue == null and _lesson_label != null and _lesson_label.visible else 46.0) * DarkHud.U
 	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else _plain_box)
 	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else Color(DarkHud.SUB, 0.75))
 	_stage_view.refresh()

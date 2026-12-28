@@ -6,7 +6,6 @@
 script = ExtResource("1_y5ey0")
 id = "st_bram_2"
 hunter = "h_bram"
-to_star = 3
 title = "놈의 굴"
 wins = 8
 wins_star2 = 5

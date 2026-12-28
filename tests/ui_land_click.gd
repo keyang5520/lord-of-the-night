@@ -107,7 +107,12 @@ func _run() -> void:
 	for sink: Dictionary in scene._land_fx.sinks:
 		real_tree = real_tree or t.map.land_stage(sink.cell) != 2 or t.base_ground(sink.cell) == "F"
 	_check(not real_tree, "꺼지는 것은 새로 열리는 땅의 숲 나무뿐 (진짜 나무 자리는 뺌)")
-	_check(scene._grid.lord_house_art(t) == "castle" and scene._grid.lord_house_art(t, 1) == "manor" and scene._grid.lord_house_art(t, 3) == "castle_3" and PixelArt.td_building("castle_3") != null, "영주 집 그림: 큰 집 → 성 → 밤의 성")
+	var board: String = "_board" if t.quest_board.is_up() else ""  # 의뢰 게시판이 붙었으면 「_board」 그림 (C-336)
+	_check(scene._grid.lord_house_art(t) == "castle" + board and scene._grid.lord_house_art(t, 1) == "manor" + board and scene._grid.lord_house_art(t, 3) == "castle_3" + board and PixelArt.td_building("castle_3") != null, "영주 집 그림: 큰 집 → 성 → 밤의 성")
+	t.quest_board.built_before = not t.quest_board.is_up()
+	var flip: String = "_board" if t.quest_board.is_up() else ""
+	_check(flip != board and scene._grid.lord_house_art(t, 1) == "manor" + flip and scene._grid.lord_house_art(t) == "castle" + flip, "승급 연출의 옛 그림 · 새 그림 모두 게시판이 이어짐 (C-336)")
+	t.quest_board.built_before = false
 	var middle: bool = false
 	var shook: bool = false
 	var early: bool = false  # 물결이 옛 경계에서 바로 출발 (첫 0.5초 안에 걷히는 칸이 있음)
@@ -136,7 +141,7 @@ func _run() -> void:
 	_check(not is_instance_valid(scene._map_scene) and scene._land_fx.is_empty() and scene._grid.zoom_px == zoom and scene._ui_root.visible, "끝나면 보던 확대 · 화면으로")
 
 	_check(GridProbe.land_count(scene) == before, "연출 전후 나무 · 돌 칸 수가 같음 (그림만, %s)" % [before])
-	_check(float(scene._land_fx.get("house", 1.0)) == 1.0 and scene._grid.lord_house_art(t) == "castle", "끝난 뒤 영주 집 = 성")
+	_check(float(scene._land_fx.get("house", 1.0)) == 1.0 and scene._grid.lord_house_art(t) == "castle" + board, "끝난 뒤 영주 집 = 성")
 
 	print("[3단계: 문장 메뉴의 승급 의식 · 흔들림 끔 · 건너뛰기]")
 	var easy: Array = t.rules.stage_up.duplicate(true)

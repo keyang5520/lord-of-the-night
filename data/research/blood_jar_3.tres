@@ -17,11 +17,11 @@ effect = {
 "blood_cap": 50
 }
 cost = {
-"brick": 16,
-"gold": 40,
-"steel": 4
+"brick": 30,
+"gold": 100,
+"steel": 6
 }
-hours = 14
+hours = 32
 lab_level = 2
 need_stage = 3
 note = "피 상한 +150"

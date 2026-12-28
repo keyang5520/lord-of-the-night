@@ -6,7 +6,6 @@
 script = ExtResource("1_t6pq5")
 id = "st_sera"
 hunter = "h_sera"
-to_star = 3
 title = "열 대의 셈"
 wins = 8
 wins_star2 = 5

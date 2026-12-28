@@ -7,46 +7,38 @@ script = ExtResource("1")
 id = "wraith_abbey"
 display_name = "망령 수도원"
 race = "wraith"
-size = Vector2i(18, 18)
-rows = Array[String](["##################", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#.......==.......#", "#..============..#", "#.......==.......#", "#g.g..c.==....g.g#", "#.......==.......#", "#================#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.......==.......#", "#.......==.......#", "#......c==c......#", "#.g.g...==...g.g.#", "########==########"])
 buildings = Array[Dictionary]([{
 "id": "confession",
 "name": "고해소",
-"cell": Vector2i(2, 2),
-"size": Vector2i(4, 3),
 "favor": 0,
 "tip": "죽은 자의 소원 · 대화"
 }, {
 "id": "ossuary_market",
 "name": "납골당",
-"cell": Vector2i(12, 2),
-"size": Vector2i(4, 3),
 "favor": 30,
 "tip": "망령의 이야기를 들어 줌"
 }, {
 "id": "bell_tower",
 "name": "종탑",
-"cell": Vector2i(7, 5),
-"size": Vector2i(4, 3),
 "favor": 50,
 "tip": "망령의 종 (하룻밤 1번)"
 }, {
 "id": "name_graves",
 "name": "이름 없는 무덤 셋",
-"cell": Vector2i(2, 11),
-"size": Vector2i(4, 2),
 "favor": 0,
 "tip": "묘비 셋"
 }, {
 "id": "abbot_room",
 "name": "옛 부원장의 방",
-"cell": Vector2i(12, 11),
-"size": Vector2i(4, 3),
 "favor": 70,
 "tip": "부원장의 오래된 설계도"
+}, {
+"id": "old_gate",
+"name": "포탈",
+"favor": 0,
+"tip": "성으로 가는 문"
 }])
 people = 5
-entry = Vector2i(9, 17)
 occupy_battles = Array[String](["wraith|ruin_skeleton|wraith", "wraith|wraith|ghoul", "wraith|silver_monk|ruin_golem"])
 raid_battle = "wraith|ruin_skeleton|wraith"
 tribute = {
@@ -115,11 +107,8 @@ play_data = {
 stories = Array[String](["「빵 냄새가 기억나지 않소. 빵이라는 말만 기억나오.」", "「살아 있을 땐 이 의자가 불편했소. 삼백 년 앉아 보니 익숙해지더군.」", "「오도 원장은 등불을 들고 떠났소. 돌아온다고 했지. 우린 아직 자리를 맡아 두고 있소.」", "「당신은 숨을 안 쉬는구려. 편하시겠소.」"])
 props = Array[Dictionary]([{
 "art": "candle_stand",
-"cell": Vector2i(3, 5),
 "when": "ring_given"
 }])
 stage_names = Array[String](["산 냄새", "조문객", "등지기", "벗"])
 first_text = "문은 열려 있었다. 발소리가 하나뿐이다. 회랑에는 여럿이 걷고 있는데."
 first_sebas = "저분들은 아가씨를 무서워하지 않는군요. 조금 섭섭하시겠습니다."
-tint = Color(0.471, 0.455, 0.698, 1)
-glow = Color(0.69, 0.588, 1, 1)

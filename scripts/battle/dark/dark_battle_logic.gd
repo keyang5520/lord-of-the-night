@@ -238,7 +238,7 @@ static func from_encounter(encounter: EncounterData, run: RunState = null, p_dar
 			var ally: DarkUnit = unit
 			ally.talent = data.talent if data.talent != "" else String(logic.dark.role_by_job.get(data.job, ""))
 			ally.talent_star = clampi(data.star, 1, 2)
-			ally.talent_branch = data.talent_branch if data.star >= 3 else ""  # ★3 = ★2 값 + 사연에서 고른 갈래 (4-2)
+			ally.talent_branch = data.talent_branch  # 사연에서 고른 갈래 (★과 상관없이 켜짐, C-330)
 			logic.stage_units.append(ally)
 	var scaled: Dictionary = {}
 	var spot: int = 0
@@ -1950,6 +1950,7 @@ func _tick_defense(dt: float) -> void:
 				_fit_unit(ally)
 				ally.talent = data.talent if data.talent != "" else String(dark.role_by_job.get(data.job, ""))
 				ally.talent_star = clampi(data.star, 1, 2)
+				ally.talent_branch = data.talent_branch
 				units.append(ally)
 				stage_units.append(ally)
 				_had_companions = true

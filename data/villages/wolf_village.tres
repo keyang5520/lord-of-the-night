@@ -7,53 +7,43 @@ script = ExtResource("1")
 id = "wolf_village"
 display_name = "늑대인간 부락"
 race = "were"
-size = Vector2i(20, 14)
-rows = Array[String](["TTTTTTTTTTTTTTTTTTTT", "TTTTTT........TTTTTT", "TTTT............TTTT", "TTT..............TTT", "TT................TT", "T........FF........T", "T........FF........T", "T....==========....T", "T........==........T", "T........==........T", "TT.......==.......TT", "TTT......==......TTT", "TTTT....====....TTTT", "TTTTTT..====..TTTTTT"])
 buildings = Array[Dictionary]([{
 "id": "chief_tent",
 "name": "족장 천막",
-"cell": Vector2i(8, 1),
-"size": Vector2i(4, 3),
 "favor": 0,
 "tip": "대화 · 선물 · 부탁"
 }, {
 "id": "shaman_hut",
 "name": "주술사 움막",
-"cell": Vector2i(3, 3),
-"size": Vector2i(3, 3),
 "favor": 0,
 "tip": "소문"
 }, {
 "id": "hunter_tent",
 "name": "사냥꾼 천막",
-"cell": Vector2i(14, 3),
-"size": Vector2i(3, 3),
 "favor": 50,
 "tip": "길잡이 늑대"
 }, {
 "id": "trail_head",
 "name": "냄새 길 어귀",
-"cell": Vector2i(2, 8),
-"size": Vector2i(3, 2),
 "favor": 0,
 "tip": "냄새 쫓기"
 }, {
 "id": "trade_fire",
 "name": "교역 모닥불",
-"cell": Vector2i(5, 10),
-"size": Vector2i(3, 2),
 "favor": 30,
 "tip": "맞바꿈 (금화는 안 받음)"
 }, {
 "id": "moon_rite",
 "name": "달 의식터",
-"cell": Vector2i(14, 8),
-"size": Vector2i(3, 3),
 "favor": 70,
 "tip": "피를 바쳐 늑대 무리를 달램"
+}, {
+"id": "old_gate",
+"name": "포탈",
+"favor": 0,
+"tip": "성으로 가는 문"
 }])
 people = 8
-entry = Vector2i(10, 13)
 occupy_battles = Array[String](["were_scout|wolf|wolf", "were_scout|were_scout|wolf", "sigil_wolf|were_scout|wolf_alpha"])
 raid_battle = "were_scout|wolf|wolf"
 tribute = {
@@ -74,8 +64,6 @@ clue_rumor = "주술사가 눈을 감는다. 「달이 가장 높이 뜬 밤이�
 stage_names = Array[String](["낯선 냄새", "불가의 손님", "사냥 동무", "달의 형제"])
 first_text = "불가에 앉은 이들이 한꺼번에 고개를 든다. 아무도 말하지 않는다. 다들 냄새부터 맡는다."
 first_sebas = "아가씨, 웃으실 때 이를 보이지 마십시오. 이곳에선 결투 신청입니다."
-tint = Color(0.376, 0.439, 0.659, 1)
-glow = Color(1, 0.69, 0.23, 1)
 barter = Array[Dictionary]([{
 "give": "meat",
 "n": 4,
@@ -155,26 +143,20 @@ quest = {
 }
 props = Array[Dictionary]([{
 "art": "cairn",
-"cell": Vector2i(12, 3),
 "when": "kill"
 }, {
 "art": "cairn",
-"cell": Vector2i(13, 3),
 "when": "kill"
 }, {
 "art": "cairn",
-"cell": Vector2i(13, 2),
 "when": "kill"
 }, {
 "art": "sleeper",
-"cell": Vector2i(6, 5),
 "when": "calm"
 }, {
 "art": "sleeper",
-"cell": Vector2i(13, 5),
 "when": "calm"
 }, {
 "art": "sleeper",
-"cell": Vector2i(13, 6),
 "when": "calm"
 }])

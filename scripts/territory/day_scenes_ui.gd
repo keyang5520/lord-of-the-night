@@ -72,7 +72,7 @@ static func bet_section(scene: Node, p: Dictionary) -> void:
 	var row := HFlowContainer.new()
 	row.name = "BetRow"
 	if int(d.bet.pick) == 0:
-		_button(row, "BetPick", "%s에게 걸기" % p.name, "이기면 이 사람의 솜씨가 한 단계 오릅니다. 져도 잃는 것은 없습니다", d.pick_block(id), func() -> void: _press(scene, d.pick(id)))
+		_button(row, "BetPick", "%s에게 걸기" % p.name, "이기면 이 사람의 기분이 크게 오릅니다. 져도 잃는 것은 없습니다", d.pick_block(id), func() -> void: _press(scene, d.pick(id)))
 	elif int(d.bet.pick) == id:
 		_button(row, "BetSnack", "새참 주기", "음식 1인분. 밥 먹으러 자리를 비우지 않고 %d분 동안 더 빨리 일합니다. 창가의 눈빛도 도움이 됩니다" % r.bet_snack_minutes, d.snack_block(id), func() -> void: _press(scene, d.snack(id)))
 	else:
@@ -98,7 +98,7 @@ static func mate_section(scene: Node, id: String) -> void:
 	var skill: String = d.mate_skill()
 	for p: Dictionary in d.helpers():
 		var label: String = String(p.name) + (" (%s ★%d)" % [t.book.table.skills.get(skill, skill), maxi(int(p.skills.get(skill, 0)), 1)] if skill != "" else "")
-		_button(row, "MatePick_%d" % int(p.id), label, "이 사람이 옆에서 배웁니다%s. %s 오늘 %d%% 빨라지고, 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다" % [" (솜씨 경험 +%d)" % t.rules.mate_exp if skill != "" else "", BattleTypes.josa(place, "이", "가"), roundi(t.rules.mate_speed * 100), name_text],
+		_button(row, "MatePick_%d" % int(p.id), label, "이 사람이 옆에서 거듭니다. %s 오늘 %d%% 빨라지고, 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다" % [BattleTypes.josa(place, "이", "가"), roundi(t.rules.mate_speed * 100), name_text],
 			"", func() -> void: _press(scene, d.join(int(p.id))))
 	scene._side.add_child(row)
 

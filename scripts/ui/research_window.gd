@@ -1,7 +1,7 @@
 class_name ResearchWindow
 extends Control
 ## 연구 창 (C-154 · C-180 「달밤의 성채」, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
-## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
+## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 3칸과 4칸 사이 「지하실 2레벨」 칸막이.
 ## 아래 띠 = 고른 칸 (연다 · 앞 연구 · 재료 · 시간) + 「연구하기」 하나. 웹으로 치면 영지 페이지 위 모달 (가로 스윔레인 트리 + 하단 상세 바).
 
 signal closed
@@ -27,7 +27,7 @@ const ROW_PITCH: float = 62.0
 const COL_HEAD_H: float = 26.0
 const STEPS: int = 7
 ## 지하실 2레벨 칸이 시작되는 칸
-const GATE_STEP: int = 5
+const GATE_STEP: int = 4
 ## 칸 상태 다섯 (C-307): 상태 → [이름, 테두리 · 글 색, 바탕]. 색만으로 나누지 않게 칸마다 ✓ · 막대 · 시간 · 재료 그림 · 🔒도 붙음
 const LOOKS: Dictionary = {
 	"done": ["✓ 완료", MoonTheme.DONE, MoonTheme.DONE_BG],
@@ -64,6 +64,8 @@ func setup(territory: TerritoryLogic, map_ok: bool = false) -> void:
 	var r: ResearchLogic = _t.research
 	if r.current != "":
 		selected = r.current
+	elif r.available(ResearchLogic.EXPAND):  # 승급 직후: 뒤쪽을 여는 칸부터 (C-331)
+		selected = ResearchLogic.EXPAND
 	else:
 		for id: String in ResearchLogic.order():
 			if r.available(id):
@@ -110,6 +112,10 @@ func _ready() -> void:
 	_tree.name = "ResearchTree"
 	_tree.draw.connect(_draw_tree)
 	scroll.add_child(_tree)
+	ready.connect(func() -> void:  # 아래 갈래의 칸을 고른 채 열리면 그 칸이 보이게 (C-331)
+		await get_tree().process_frame
+		if is_instance_valid(scroll) and node_buttons.has(selected):
+			scroll.ensure_control_visible(node_buttons[selected]))
 	var bottom := PanelContainer.new()
 	bottom.add_theme_stylebox_override("panel", _strip_style(10.0))
 	col.add_child(bottom)
@@ -179,7 +185,7 @@ func _strip_style(margin: float) -> StyleBoxFlat:
 	return st
 
 
-## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
+## 나무 칸 자리: 갈래 이름 칸 + 7칸 (3 · 4 사이 칸막이)
 func _layout_tree(width: float) -> void:
 	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(STEPS)
 	_node_w = minf(_pitch - 12.0, 140.0)
@@ -391,7 +397,7 @@ func rebuild() -> void:
 				n_all += 1
 				n_done += 1 if r.done.has(id) else 0
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
-	_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
+	_gate_note.text = "열림" if r.level >= 2 else ("「지하실 증축」을 끝내면 ③이 열려요" if _t.stage >= ResearchLogic.data(ResearchLogic.EXPAND).need_stage else "영지 %d단계에 「지하실 증축」" % ResearchLogic.data(ResearchLogic.EXPAND).need_stage)
 	_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
@@ -423,7 +429,7 @@ func rebuild() -> void:
 				sub.text = "%d/%d 부족" % [_t.amount_of(key), int(d.cost[key])]
 				sub_color = MoonTheme.BLOOD_HI
 			_:
-				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
+				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 증축" if d.lab_level > r.level and _t.stage >= ResearchLogic.data(ResearchLogic.EXPAND).need_stage else "🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
 				border = MoonTheme.LINE
 				width = 1
 		if id == selected:  # 고른 칸: 상태 색 (금 · 빨강)과 안 헷갈리게 흰 달빛 테두리
@@ -545,10 +551,11 @@ func _rebuild_detail() -> void:
 		for p in d.parents:
 			names.append("%s%s" % [ResearchLogic.data(String(p)).display_name, " ✓" if r.done.has(String(p)) else ""])
 		need.append([" 또는 ".join(names), MoonTheme.INK if r.parents_done(selected) else MoonTheme.BLOOD_HI])
-	if d.lab_level > r.level:
-		need.append(["영지 %d단계 (승급 의식)" % maxi(d.need_stage, _t.rules.cellar_wall_stage), MoonTheme.BLOOD_HI])  # C-200 · C-202
-	elif d.need_stage > _t.stage:  # C-201
-		need.append(["영지 %d단계 (승급 의식)" % d.need_stage, MoonTheme.BLOOD_HI])
+	var stage_need: int = maxi(d.need_stage, ResearchLogic.data(ResearchLogic.EXPAND).need_stage if d.lab_level > r.level else 1)
+	if stage_need > _t.stage:  # C-201
+		need.append(["영지 %d단계 (승급 의식)" % stage_need, MoonTheme.BLOOD_HI])
+	elif d.lab_level > r.level:  # C-331
+		need.append(["「%s」" % ResearchLogic.data(ResearchLogic.EXPAND).display_name, MoonTheme.BLOOD_HI])
 	if need.is_empty():
 		need.append(["—", MoonTheme.INK3])
 	_column("앞 연구", need)

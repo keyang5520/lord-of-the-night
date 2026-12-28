@@ -6,7 +6,6 @@
 script = ExtResource("1_wvdyx")
 id = "st_kas"
 hunter = "h_kas"
-to_star = 3
 title = "장부의 이름"
 wins = 8
 wins_star2 = 5

@@ -571,6 +571,11 @@ func _sup_detail(id: String) -> void:
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = t.assigned_building(id)
 	m._detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 12, CozyTheme.INK).name = "DetailPlace"
+	var bed: bool = t.sup_sleep_bed(id)  # 잠자리 (C-328)
+	var sleep := m._detail_label("잠자리: %s%s" % [t.sup_sleep_name(id), "" if bed else " · 쉴 때 피로가 절반만 풀림"], 12, CozyTheme.INK2 if bed else CozyTheme.WARN)
+	sleep.name = "DetailSleep"
+	sleep.mouse_filter = Control.MOUSE_FILTER_STOP
+	sleep.tooltip_text = "" if bed else "동료 숙소를 지으면 피로가 다 풀려요 (연구 「객실」)"
 	var hunger: int = t.companion_hunger_stage(id)
 	if bool(c.get("kin", false)):  # 혈족: 갈증 · 기분과 까닭 (C-014 · C-015)
 		m._detail_label(t.kin_thirst_tip(id), 12, CozyTheme.BAD if hunger > 0 else CozyTheme.INK2).name = "DetailThirst"

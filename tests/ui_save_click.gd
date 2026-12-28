@@ -79,7 +79,7 @@ func _test_flags() -> void:
 	_check(intros.has("bram_rescue"), "서장 지도의 연출 id: %s" % [intros])
 	gs.start_test_run("res://data/run/test_mid_day6.json")
 	var flags: Dictionary = gs.run.field_flags
-	for key: String in ["seen:bram_rescue", "seen:e_t1", "slain:e_t5", "clue:east:1", "base_open:e_t7", "held:e_t2"]:
+	for key: String in ["seen:bram_rescue", "seen:p_howl", "seen:e_t1", "slain:e_t5", "clue:east:1", "base_open:e_t7", "held:e_t2"]:
 		flags[key] = true
 	var before: Array = flags.keys()
 	gs.run.deploy_site = "e_t7"
@@ -87,6 +87,10 @@ func _test_flags() -> void:
 	gs.load_run()
 	_check(before.all(func(key: String) -> bool: return gs.run.field_flags.has(key)) and gs.run.deploy_site == "e_t7", "깃발 %d개 · 출전 위치가 그대로 (%d개)" % [before.size(), gs.run.field_flags.size()])
 	gs.run.field_flags["seen:없는_자리"] = true
+	gs.save_run()
+	gs.load_run()
+	_check(gs.run.field_flags.has("held:e_t2") and gs.run.field_flags.has("slain:e_t5"), "모르는 표시가 하나 있어도 지도 기록은 남음 (C-332)")
+	gs.run.field_flags = {"seen:forest_path": true, "outpost:bat_tower": true}
 	gs.save_run()
 	gs.load_run()
 	_check(gs.run.field_flags.is_empty(), "정말 옛 지도의 저장은 전처럼 비움")

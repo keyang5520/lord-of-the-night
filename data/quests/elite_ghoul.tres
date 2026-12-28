@@ -8,7 +8,7 @@ id = "elite_ghoul"
 title = "무덤의 그것"
 kind = "kill"
 need = {
-"starving_ghoul|ghoul": 2
+"ghoul|starving_ghoul": 2
 }
 reward = {
 "card:hunt_journal": 1

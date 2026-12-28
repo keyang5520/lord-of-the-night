@@ -55,7 +55,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_skip_opening(run, t)
 	t.stage = maxi(int(p.get("stage", 1)), 1)  # 승급한 영지 (넓은 땅에 짓게 건물보다 먼저)
 	t.unlocks.open_all()  # 6일 아침 영지 (C-145): 열림 사슬 건물은 다 연 채로 (C-148, 승급 것은 단계가 따로 막음)
-	if t.realm_money and int(p.get("day", 1)) < t.wages.realm_day():  # 장부소 · 의뢰 게시판은 8일에 (C-308)
+	if t.realm_money and int(p.get("day", 1)) < t.wages.realm_day():  # 장부소는 8일에 (C-308, 의뢰 게시판은 날짜로 영주 집에 붙음 · C-336)
 		for id: String in BuildUnlocks.REALM_BUILDINGS:
 			t.unlocks.opened.erase(id)
 	_clear_ruins(t, int(p.get("ruins_cleared", 0)))
@@ -84,6 +84,7 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	_resources(t, p.get("resources", {}), warn)
 	_canteen(t, p.get("canteen", {}), warn)
 	_ledger(t, p.get("ledger", {}))
+	run.sync_portal()  # 성의 포탈 (C-335)
 	run.sync_companions_to_territory()
 	t.book.assign_homes()
 	t.book.assign_jobs()
@@ -112,7 +113,8 @@ static func _research(t: TerritoryLogic, r: Dictionary, warn: Array[String]) -> 
 	if bool(r.get("open", false)):
 		t.research.open_cellar(t)
 		t.research.visited = true
-	t.research.level = int(r.get("level", 1))
+	if int(r.get("level", 1)) >= 2:
+		t.research.expand()
 	for id in r.get("done", []):
 		if ResearchLogic.data(String(id)) == null:
 			warn.append("없는 연구 %s" % id)
@@ -448,7 +450,6 @@ static func _oath_story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: A
 	if t.stage >= 2:
 		t.reasons.on_stage(2)  # 승급 유품: 받은 것으로 (장면은 비움)
 		t.reasons.relic_queue.clear()
-		t.open_cellar_wall()
 		if not t.blueprints.has("portal"):
 			t.blueprints.append("portal")
 	t.reasons.cough = String(d.get("cough", ""))

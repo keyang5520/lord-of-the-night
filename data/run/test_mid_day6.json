@@ -17,7 +17,7 @@
 	"hunters": [
 		{"star": 2, "job": "archer", "name": "브람", "named": "h_bram", "level": 5},
 		{"star": 1, "job": "warrior", "name": "브란", "named": "h_brann", "level": 4},
-		{"star": 1, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4}
+		{"star": 2, "job": "assassin", "name": "카스", "named": "h_kas", "level": 4}
 	],
 	"hunter_fatigue": 20,
 	"supervisors": [
@@ -45,7 +45,6 @@
 		{"id": "well", "count": 1},
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
-		{"id": "quest_board", "count": 1},
 		{"id": "tax_office", "count": 1},
 		{"id": "smelter", "count": 1},
 		{"id": "shop", "count": 1}

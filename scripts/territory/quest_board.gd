@@ -1,15 +1,18 @@
 class_name QuestBoard
 extends RefCounted
-## 의뢰 게시판 (C-114 · C-141, day-play.md 7-4): 게시판 건물을 지으면 쪽지 3장, 받은 의뢰 2개까지. 쪽지는 **한 판에 한 번씩** (끝 · 포기 · 실패하면 다시 안 붙음).
+## 의뢰 게시판 (C-114 · C-141 · C-336, day-play.md 7-4): 짓지 않고 영주 집 문 옆에 저절로 붙음 (is_up). 단계 = 영주 집 단계: 쪽지 3 / 4 / 4장, 받은 의뢰 2 / 2 / 3개. 쪽지는 **한 판에 한 번씩** (끝 · 포기 · 실패하면 다시 안 붙음).
 ## 기한 없음: 받은 의뢰는 끝내거나 포기할 때까지 그대로, 받지 않은 쪽지도 그대로. 매일 06:00 빈 자리에 줄 선 의뢰 하나씩 (다 쓰면 빈 자리).
 ## 실패 · 포기 → 의뢰한 사람 기분 −5 (동료 충성 −3, 떠돌이 없음), 👁 의뢰는 의심 +3 (조건을 어기면 +5).
-## 화면 없는 규칙만 (화면은 QuestScreen). 영지(TerritoryLogic)가 하나 가지고 저장함.
+## 화면 없는 규칙만 (화면은 영주 집 창의 [의뢰] 탭 = QuestTab). 영지(TerritoryLogic)가 하나 가지고 저장함.
 ## 의뢰 하나 = {uid, id (QuestData), who ("resident" · "companion" · "wanderer"), who_id, who_name, progress, ready (보상 받을 수 있음)}
 ## 영입 쪽지 (C-123): 일반 의뢰와 따로 1자리 · 받으면 손님방 1명 (식량 1) · 쉬운 길 / 어려운 길 · 끝내면 다음 아침 합류 (RunState가 데려옴)
 
 const DIR: String = "res://data/quests/"
+## 옛 저장에 서 있던 게시판 건물 (불러올 때 거두고 재료를 돌려줌, C-336)
 const BUILDING: String = "quest_board"
-## 쪽지 수 · 받을 수 있는 수 (게시판 레벨별, C-191. 쪽지는 화면 폭 때문에 4장까지)
+## 옛 이야기 저장: 이 연구가 끝나면 붙음
+const OLD_STUDY: String = "ledger"
+## 쪽지 수 · 받을 수 있는 수 (영주 집 단계별, C-191 · C-336)
 const OFFERS: Array[int] = [3, 4, 4]
 const ACTIVE: Array[int] = [2, 2, 3]
 const FAIL_MOOD: int = -5
@@ -33,8 +36,12 @@ var done_count: int = 0
 var failed_count: int = 0
 ## 한 판에 한 번 (C-141): 의뢰 id → {status: "done" · "gave_up" · "failed", day}. 여기 있으면 다시 안 붙음
 var history: Dictionary = {}
-## 처음 쪽지를 붙였나 (게시판을 막 지었으면 06:00을 기다리지 않고 처음 열 때 붙임)
+## 처음 쪽지를 붙였나 (막 붙었으면 06:00을 기다리지 않고 처음 열 때 붙임)
 var first_filled: bool = false
+## 옛 저장에서 이미 지어 쓰던 게시판 (C-336): 날짜 · 연구와 상관없이 붙은 것으로
+var built_before: bool = false
+## 아직 안 본 새 쪽지가 있나 (쌓기 줄 「📌 새 부탁이 붙었습니다」, [의뢰] 탭을 열면 꺼짐)
+var fresh: bool = false
 ## 영입 쪽지 (C-123): 걸린 쪽지 {uid, id, name} · 손님방 {uid, id, name, path ("easy" · "hard"), progress, ready} · 끝냈거나 떠난 쪽지 id · 데려온 ★4 수 · ★5를 데려왔나
 var recruit_offer: Dictionary = {}
 var recruit_active: Dictionary = {}
@@ -75,13 +82,16 @@ static func data(id: String) -> QuestData:
 	return null
 
 
-## 게시판 레벨 (없으면 0)
+## 영주 집에 게시판이 붙었나 (C-336): 새 이야기는 8일 아침 (장부소와 같은 날), 옛 이야기 저장은 연구 「셈」 뒤 · 이미 지어 쓰던 저장
+func is_up() -> bool:
+	if built_before:
+		return true
+	return t.day >= t.wages.realm_day() if t.realm_money else t.research.done.has(OLD_STUDY)
+
+
+## 게시판 단계 = 영주 집 단계 (아직 안 붙었으면 0)
 func level() -> int:
-	var best: int = 0
-	for b: Dictionary in t.buildings:
-		if String(b.id) == BUILDING and int(b.days_left) == 0:
-			best = maxi(best, int(b.get("level", 1)))
-	return best
+	return clampi(t.stage, 1, 3) if is_up() else 0
 
 
 func offer_slots() -> int:
@@ -106,13 +116,18 @@ func start_day(lines: Array[String], rng: RandomNumberGenerator) -> void:
 	var before: int = offers.size()
 	fill(rng)
 	if offers.size() > before:  # 새 쪽지가 붙은 아침 (C-141)
-		lines.append("📌 게시판에 새 부탁")
+		lines.append(NEW_LINE)
+		fresh = true
 	if not recruit_active.is_empty():  # 손님방 식량 1 (C-123)
 		t.food = maxi(t.food - GUEST_FOOD, 0)
 	fill_recruit(rng)
 
 
-## 게시판을 처음 열 때: 아직 한 번도 안 붙였으면 바로 붙임
+## 쌓기 줄 (누르면 영주 집 [의뢰] 탭)
+const NEW_LINE: String = "📌 새 부탁이 붙었습니다"
+
+
+## 처음 열 때: 아직 한 번도 안 붙였으면 바로 붙임
 func ensure_first(rng: RandomNumberGenerator) -> void:
 	if not first_filled and level() > 0:
 		fill(rng)
@@ -180,8 +195,8 @@ func _make(q: QuestData, rng: RandomNumberGenerator) -> Dictionary:
 		if q.requester.begins_with("owner:"):
 			var bd: BuildingData = TerritoryLogic.building_data(q.requester.trim_prefix("owner:"))
 			entry.who_name = "%s 주인 %s" % [bd.display_name if bd != null else "", p.name]
-			if bd != null and bd.id == "hunting_lodge":  # 사냥막은 모험가만 (C-195)
-				entry.who_name = "모험가 %s" % t.hunters[0].name if not t.hunters.is_empty() else "사냥막 단골 %s" % p.name
+			if bd != null and bd.id == "hunting_lodge":  # 사냥막은 모험가만 일함 (C-195): 기분이 바뀌는 그 영지민을 단골로 (C-336)
+				entry.who_name = "사냥막 단골 %s" % p.name
 	return entry
 
 
@@ -240,7 +255,7 @@ func _finish(q: Dictionary) -> String:
 	done_count += 1
 	history[qd.id] = {"status": "done", "day": t.day}
 	var parts: PackedStringArray = []
-	var run_keys: Dictionary = {}  # 런이 할 고유 보상 (⚑ 뒤로 …)
+	var run_keys: Dictionary = {}  # 런이 할 고유 보상 (지금은 없음, C-336)
 	for key: String in qd.reward:
 		var n: int = int(qd.reward[key])
 		match key:
@@ -262,8 +277,6 @@ func _finish(q: Dictionary) -> String:
 				for i in n:
 					t.book.add(t.book.make("migrant"))
 				parts.append("영지민 +%d" % n)
-			"baron_back":
-				run_keys[key] = n
 			_:
 				if key.begins_with("discount:"):
 					var bid: String = key.trim_prefix("discount:")
@@ -343,7 +356,7 @@ func check_build(lines: Array[String]) -> void:
 				all_done = false
 		if all_done:
 			q.ready = true
-			lines.append("의뢰 「%s」 끝 — 게시판에서 보상을 받으세요." % qd.title)
+			lines.append("의뢰 「%s」 끝 — 영주 집에서 보상을 받으세요." % qd.title)
 
 
 func _built_level(bid: String) -> int:
@@ -392,11 +405,21 @@ func on_night(kills: Dictionary, humans: int, church: int, rescued: int, missed:
 					lines.append(fail(q, "찾은 사람을 데려오지 못했습니다"))
 					continue
 		if bool(q.ready):
-			lines.append("의뢰 「%s」 끝 — 게시판에서 보상을 받으세요." % qd.title)
+			lines.append("의뢰 「%s」 끝 — 영주 집에서 보상을 받으세요." % qd.title)
 	return lines
 
 
 # ── 보이기 ────────────────────────────────────────────
+
+## 탭 이름의 수: 걸린 쪽지 + 영입 쪽지
+func note_count() -> int:
+	return offers.size() + (0 if recruit_offer.is_empty() else 1)
+
+
+## 보상을 받을 수 있는 의뢰가 있나 (탭의 붉은 점)
+func any_ready() -> bool:
+	return active.any(func(q: Dictionary) -> bool: return bool(q.ready))
+
 
 ## 할 일 한 줄: 「가죽 5 가져오기」 · 「굶주린 늑대 3 처치」 …
 static func task_text(qd: QuestData) -> String:
@@ -481,7 +504,7 @@ static func find(list: Array[Dictionary], uid: int) -> Dictionary:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"offers": offers.duplicate(true), "active": active.duplicate(true), "seq": seq, "discounts": discounts.duplicate(), "done": done_count, "failed": failed_count, "first": first_filled,
+	return {"offers": offers.duplicate(true), "active": active.duplicate(true), "seq": seq, "discounts": discounts.duplicate(), "done": done_count, "failed": failed_count, "first": first_filled, "built_before": built_before, "fresh": fresh,
 		"recruit_offer": recruit_offer.duplicate(), "recruit_active": recruit_active.duplicate(), "recruit_gone": recruit_gone.duplicate(), "named_joined": named_joined, "star5_done": star5_done, "history": history.duplicate(true), "recruit_done": recruit_done.duplicate(), "recruit_since": recruit_since}
 
 
@@ -499,6 +522,8 @@ func load_dict(d: Dictionary) -> void:
 	done_count = int(d.get("done", 0))
 	failed_count = int(d.get("failed", 0))
 	first_filled = bool(d.get("first", false))
+	built_before = bool(d.get("built_before", false))
+	fresh = bool(d.get("fresh", false))
 	recruit_offer = d.get("recruit_offer", {}).duplicate()
 	recruit_active = d.get("recruit_active", {}).duplicate()
 	for key: Dictionary in [recruit_offer, recruit_active]:
@@ -510,6 +535,9 @@ func load_dict(d: Dictionary) -> void:
 	named_joined = int(d.get("named_joined", 0))
 	star5_done = bool(d.get("star5_done", false))
 	history = d.get("history", {}).duplicate(true)
+	for id: String in history.keys():  # 없어진 의뢰 (C-336): 기록도 지움 (일지에 제목 없는 줄이 안 남게)
+		if data(id) == null:
+			history.erase(id)
 	recruit_done.clear()
 	for id in d.get("recruit_done", []):
 		recruit_done.append(String(id))
@@ -520,7 +548,7 @@ func load_dict(d: Dictionary) -> void:
 
 ## 손님방에 머무는 사람이 먹는 식량 (하루)
 const GUEST_FOOD: int = 1
-## 단계마다 나오는 ★ (0 게시판 뒤 · 1 잿빛 송곳니 뒤 · 2 흔적 3 · 3 문지기 뒤)
+## 단계마다 나오는 ★ (0 게시판이 붙은 뒤 · 1 잿빛 송곳니 뒤 · 2 흔적 3 · 3 문지기 뒤)
 const STAGE_STARS: Array = [[2], [2, 3], [3, 4], [4, 5]]
 const JOB_NAMES: Dictionary = {"warrior": "전사", "archer": "궁수", "buffer": "버퍼", "assassin": "암살자", "beast": "수인", "healer": "힐러"}
 

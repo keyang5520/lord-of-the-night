@@ -10,7 +10,7 @@ const DAY_MINUTES: int = 1440
 
 ## 지하실이 열렸나 (2일 06:00: 감옥 · 연구대 + 세바스, C-188)
 var open: bool = false
-## 지하 연구실 레벨 (2 = 영지 2단계 승급 때 무너진 벽이 치워짐: 서가 · 두 번째 작업대, 5 ~ 7줄, C-202)
+## 지하 연구실 레벨 (2 = 연구 「지하실 증축」 끝: 무너진 벽이 치워짐 · 서가 · 두 번째 작업대 · 연구 창 네 번째 칸부터, C-331)
 var level: int = 1
 ## 영지 단계 (TerritoryLogic.stage가 바뀔 때 같이 넣어 줌, 저장 안 함, C-201)
 var stage: int = 1
@@ -28,6 +28,8 @@ var visited: bool = false
 
 ## 지금 막 (1막만): ResearchData.act가 이보다 크면 숨김 (C-170 「마력」)
 const ACT: int = 1
+## 지하실 증축 (C-331): 끝나면 연구실 2레벨. 영지 2단계부터 연구
+const EXPAND: String = "cellar_expand"
 ## 지하실 시설 (C-201, 피 갈래): 시설 → 1 · 2 · 3레벨 연구. 연구가 끝나면 지하실의 정해진 자리에 나타남
 const FACILITIES: Dictionary = {
 	"jar": ["blood_jar", "blood_jar_2", "blood_jar_3"],
@@ -174,6 +176,12 @@ func swap(t: TerritoryLogic, id: String) -> bool:
 	return true
 
 
+## 무너진 벽이 치워짐 (연구 「지하실 증축」이 끝날 때 · 테스트 영지)
+func expand() -> void:
+	done[EXPAND] = true
+	level = maxi(level, 2)
+
+
 ## 분만큼 진행. 끝나면 열림 (BuildUnlocks가 다음 검사 때 건물을 엶) + 알림
 func advance(t: TerritoryLogic, minutes: float) -> void:
 	if current == "" or minutes <= 0.0:
@@ -183,15 +191,19 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 		return
 	var id: String = current
 	done[id] = true
+	if id == EXPAND:
+		expand()
 	current = ""
 	left_min = 0.0
 	announce.append(id)
 	t.events.append(finish_line(id))
 
 
-## 새 이야기 (C-308): 장부소 · 의뢰 게시판은 8일에 저절로 열리므로 「셈」은 장부소가 버는 금화를 올림
+## 새 이야기 (C-308): 장부소는 8일에 저절로 열리고 의뢰 게시판도 그날 영주 집에 붙으므로 (C-336) 「셈」은 장부소가 버는 금화를 올림
+## 옛 이야기 저장: 「셈」이 끝나면 영주 집에 의뢰 게시판이 붙음 (OLD_BOARD_TEXT)
 const REALM_STUDY: String = "ledger"
 const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
+const OLD_BOARD_TEXT: String = "영주 집에 의뢰 게시판"
 
 
 static func _realm() -> bool:
@@ -210,6 +222,8 @@ static func finish_line(id: String) -> String:
 		if id == REALM_STUDY and _realm():
 			continue
 		names.append(TerritoryLogic.building_data(b).display_name)
+	if id == REALM_STUDY and not _realm():
+		names.append(OLD_BOARD_TEXT)
 	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else (" — " + r.note if not r.effect.is_empty() else "")))
 	if id == REALM_STUDY and _realm():
 		tail = " — " + REALM_STUDY_TEXT
@@ -298,6 +312,8 @@ static func opens_text(id: String) -> String:
 	var parts: Array[String] = []
 	for b in r.opens_building:
 		parts.append(TerritoryLogic.building_data(b).display_name)
+	if id == REALM_STUDY:
+		parts.append(OLD_BOARD_TEXT)
 	match r.opens_upgrade:
 		"steel_upgrades":
 			parts.append("강철 업그레이드")
@@ -361,6 +377,8 @@ func load_dict(d: Dictionary) -> void:
 	if current != "" and data(current) == null:  # 옛 저장에서 하던 2막 칸 (C-170 「마력」): 멈춤
 		current = ""
 		left_min = 0.0
+	if level >= 2:  # 이미 벽을 치운 옛 저장 (C-331 전)
+		expand()
 	clock = int(d.get("clock", -1))
 	visited = bool(d.get("visited", false))
 

@@ -1,0 +1,28 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_x2bpw"]
+
+[resource]
+script = ExtResource("1_x2bpw")
+id = "full_moon_hunt"
+display_name = "만월 사냥"
+glyph = "만"
+row = 7
+col = 0.8
+lane = "food"
+lane_row = 1
+step = 7
+parents = PackedStringArray("moon_hunt")
+opens_building = PackedStringArray()
+effect = {
+"night_party_max_hp_pct": 10
+}
+cost = {
+"beast_sinew": 8,
+"gold": 120,
+"moon_herb": 4
+}
+hours = 32
+lab_level = 2
+need_stage = 3
+note = "밤 출발 때 파티 최대 HP +10% 더"

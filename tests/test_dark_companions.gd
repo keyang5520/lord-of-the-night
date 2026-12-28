@@ -77,14 +77,12 @@ func _test_data() -> void:
 	_check(RunState.rescue_data("h_brann").join_star == 1 and RunState.rescue_data("h_sera").join_star == 2 and RunState.rescue_data("h_kas").join_star == 2 and RunState.rescue_data("h_elin").join_star == 2, "합류 ★: 브란 1 · 세라 · 카스 · 엘린 2")
 	_check(RunState.rescue_data("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "브람은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
-	_check(stories.size() == 7, "사연 7개")
+	_check(stories.size() == 5 and StoryQuests.find("st_bram_1") == null and StoryQuests.find("st_brann_1") == null, "사연 5개 (★2로 올리기만 하던 둘은 없앰, C-330)")
 	var bad: PackedStringArray = []
-	var to3: int = 0
 	for s in stories:
-		to3 += 1 if s.to_star == 3 else 0
-		if not ACT1.has(s.hunter) or DarkStageData.find(s.stage) == null or s.enemies.is_empty() or s.prep == "" or s.title == "" or (s.to_star == 3) != s.has_choice():
+		if not ACT1.has(s.hunter) or DarkStageData.find(s.stage) == null or s.enemies.is_empty() or s.prep == "" or s.title == "" or not s.has_choice():
 			bad.append(s.id)
-	_check(bad.is_empty() and to3 == 5, "사연마다 동료 · 무대 · 적 · 낮 준비 · 제목이 있고, ★3 사연 다섯만 선택이 있음 %s" % ", ".join(bad))
+	_check(bad.is_empty(), "사연마다 동료 · 무대 · 적 · 낮 준비 · 제목 · 재주 갈래 선택이 있음 %s" % ", ".join(bad))
 	_check(DarkStageData.pick("west", "beast", 1) != "" and not DarkStageData.pick("west", "beast", 1).begins_with("story_") and not DarkStageData.pick("south", "ruin", 3).begins_with("story_"), "사연 무대는 보통 전투에 안 뽑힘")
 
 
@@ -157,7 +155,7 @@ func _test_notes() -> void:
 	var run: RunState = _new_run()
 	var t: TerritoryLogic = run.territory
 	var board: QuestBoard = t.quest_board
-	_build(run, "quest_board", 1)
+	board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.day = 5
 	var stars: Array = QuestBoard.STAGE_STARS[0]
 	var offered: Array[String] = []
@@ -183,15 +181,12 @@ func _test_notes() -> void:
 	board.recruit_offer = {}
 	board.fill_recruit(run.rng)
 	_check(String(board.recruit_offer.get("id", "")) != "rc_h_brann", "데려온 뒤에는 다시 안 걸림")
-	# 길드만 있고 게시판이 없으면 세바스 한 줄
+	# 게시판은 짓지 않으니 「게시판을 세우면…」 세바스 줄은 없음 (C-336)
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 1)
 	var notes: Array[String] = []
 	run2._story_dawn(notes)
-	_check(notes.any(func(n: String) -> bool: return n.contains("게시판을 세우면")), "길드는 있는데 게시판이 없으면 세바스: 「게시판을 세우면 칼 쓰는 자를…」")
-	notes.clear()
-	run2._story_dawn(notes)
-	_check(not notes.any(func(n: String) -> bool: return n.contains("게시판을 세우면")), "한 번만")
+	_check(not notes.any(func(n: String) -> bool: return n.contains("게시판")) and not run2.stories.flags.has("told_board"), "길드만 있어도 게시판 세우라는 세바스 줄은 없음")
 	# 메인 보상 후보
 	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
 	var picks4: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"]})
@@ -218,22 +213,19 @@ func _test_story_flow() -> void:
 	var logic: DarkBattleLogic = run.instant_battle(enc, -1, 3) as DarkBattleLogic
 	run.record_battle(logic, enc)
 	_check(logic.get_result() == BattleOutcome.Result.VICTORY and run.stories.wins_of("h_brann") == 1 and run.stories.wins_of("h_bram") == 1, "이긴 전투에 나간 동료마다 함께 이긴 횟수 +1")
-	_win(run, [brann], 2)
-	_check(run.stories.status("st_brann_1") == "" and run.stories.wins_of("h_brann") == 3, "3번: 아직 안 열림")
+	run.levels[brann] = 6
+	_win(run, [brann], 6)
+	_check(run.stories.status("st_brann_2") == "" and run.stories.wins_of("h_brann") == 7, "7번: 아직 안 열림")
 	_win(run, [brann])
-	_check(run.stories.status("st_brann_1") == StoryQuests.OPEN and not run.stories.news.is_empty(), "4번: 사연 「거미줄 값」이 열림 + 세바스 한 줄")
-	_check(run.stories.status("st_bram_1") == "", "브람은 ★2로 합류해 ★1 → ★2 사연 「옛 사냥터」이 안 열림")
+	_check(run.stories.status("st_brann_2") == StoryQuests.OPEN and not run.stories.news.is_empty(), "8번: ★1인 채로 사연 「팔린 칼」이 열림 + 세바스 한 줄 (C-330)")
+	_check(run.stories.status("st_bram_2") == "", "브람은 아직 함께 이긴 전투가 모자라 안 열림")
 	var row: Dictionary = run.stories.journal()[0]
 	_check(String(row.title).begins_with("✦ 👤 사연 · 브란") and String(row.line).begins_with("낮 준비"), "일지: %s — %s" % [String(row.title), String(row.line)])
 	_check(run.stories.night_pins().is_empty(), "낮 준비 전에는 밤 지도에 사연 자리가 없음")
-	# 낮 준비
-	run.territory.steel = 0
-	_check(run.stories.prep_block("st_brann_1") != "" and not run.stories.do_prep("st_brann_1"), "재료가 모자라면 준비 못 함 (%s)" % run.stories.prep_block("st_brann_1"))
-	run.territory.logistics._put("steel", 5) if run.territory.amount_of("steel") < 3 else null
-	run.territory.gain("gold", 100)
-	var steel: int = run.territory.amount_of("steel")
-	var gold: int = run.territory.amount_of("gold")
-	_check(run.stories.do_prep("st_brann_1") and run.territory.amount_of("steel") == steel - 3 and run.territory.amount_of("gold") == gold - 30 and run.stories.status("st_brann_1") == StoryQuests.READY, "준비: 강철 3 · 금화 30을 치름")
+	# 낮 준비 (대련장에서 하루)
+	_check(run.stories.prep_block("st_brann_2") != "" and not run.stories.do_prep("st_brann_2"), "대련장이 없으면 준비 못 함 (%s)" % run.stories.prep_block("st_brann_2"))
+	_build(run, "training_yard", 1)
+	_check(run.stories.do_prep("st_brann_2") and run.stories.status("st_brann_2") == StoryQuests.READY, "준비: 대련장에서 하루")
 	# 밤 지도 자리
 	run.party_pick.erase(brann)
 	run.party_out.append(brann)
@@ -244,47 +236,63 @@ func _test_story_flow() -> void:
 	run.party_out.erase(brann)
 	run._party_join(brann)
 	var pins: Array[Dictionary] = run.stories.night_pins()
-	_check(pins.size() == 1 and String(pins[0].stage) == "story_brann_1" and String(pins[0].realm) == "west" and int(pins[0].band) == 1, "파티에 있으면 사연 자리 하나 (서쪽 1띠 · 무대 story_brann_1)")
+	_check(pins.size() == 1 and String(pins[0].stage) == "story_brann_2" and String(pins[0].realm) == "east" and int(pins[0].band) == 2, "파티에 있으면 사연 자리 하나 (동쪽 2띠 · 무대 story_brann_2)")
 	run.night_index = 4
 	var night: NightMapLogic = run.make_night_map()
 	var at: String = ""
 	for site: String in night.pins:
 		if (night.pins[site] as Dictionary).has("dark_stage"):
 			at = site
-	_check(at != "" and night.site_realm(at) == "west" and String(night.recruit_points.get(at, "")) == "story:st_brann_1", "밤 지도에 사연 핀 (%s) · 서쪽" % at)
+	_check(at != "" and night.site_realm(at) == "east" and String(night.recruit_points.get(at, "")) == "story:st_brann_2", "밤 지도에 사연 핀 (%s) · 동쪽" % at)
 	if at == "":
 		return
 	var pin: Dictionary = night.pins[at]
-	_check(String(pin.title).contains("사연") and not night.can_instant(pin) and night.pin_enemies(pin).size() == 5, "핀: 「%s」 · 즉결 잠김 · 거미 5" % String(pin.title))
+	_check(String(pin.title).contains("사연") and not night.can_instant(pin) and night.pin_enemies(pin).size() == 7, "핀: 「%s」 · 즉결 잠김 · 도적 7" % String(pin.title))
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
 	night.site = at
 	night.act("fight")
-	_check(not asks.is_empty() and String(asks[0].get("dark_stage", "")) == "story_brann_1", "전투 요청에 사연 무대가 실림")
+	_check(not asks.is_empty() and String(asks[0].get("dark_stage", "")) == "story_brann_2", "전투 요청에 사연 무대가 실림")
 	if asks.is_empty():
 		return
 	var story_enc: EncounterData = run.night_encounter(asks[0])
-	_check(story_enc.stage == "story_brann_1" and story_enc.no_enrage, "전투 데이터: 무대 story_brann_1 · 새벽빛 없음")
+	_check(story_enc.stage == "story_brann_2" and story_enc.no_enrage, "전투 데이터: 무대 story_brann_2 · 새벽빛 없음")
 	var battle := DarkBattleLogic.from_encounter(story_enc, run)
-	_check(battle.stage.id == "story_brann_1" and battle.no_dawn and not battle.stage.web_spots.is_empty(), "전투가 그 무대로 열림 (거미줄 구역 있음)")
-	# 이김 → 새벽 승급
+	_check(battle.stage.id == "story_brann_2" and battle.no_dawn, "전투가 그 무대로 열림")
+	# 이김 → 갈래 고르기 → 새벽에 재주가 달라짐 (★은 그대로)
 	var got: Array[String] = []
 	night.recruited.connect(func(id: String) -> void: got.append(id))
 	night.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(got == (["story:st_brann_1"] as Array[String]), "이기면 밤 지도가 사연 승리를 알림")
-	run.on_rescued("story:st_brann_1")
-	_check(run.stories.status("st_brann_1") == StoryQuests.PROMOTE and run.stories.choice_pending() == "", "★2 사연은 선택 없이 새벽 승급 대기")
+	_check(got == (["story:st_brann_2"] as Array[String]), "이기면 밤 지도가 사연 승리를 알림")
+	run.on_rescued("story:st_brann_2")
+	_check(run.stories.status("st_brann_2") == StoryQuests.WON and run.stories.choice_pending() == "st_brann_2", "이긴 뒤 갈래 선택을 기다림")
+	_check(not run.stories.choose("st_brann_2", "a").is_empty() and run.stories.status("st_brann_2") == StoryQuests.PROMOTE, "갈래 가를 고름 → 새벽 대기")
 	var notes: Array[String] = []
 	run._story_dawn(notes)
-	_check(int(run.hunter(brann).star) == 2 and run.stories.status("st_brann_1") == StoryQuests.DONE and notes.any(func(n: String) -> bool: return n.contains("브란 승급")), "다음 새벽: 브란 ★2 (%s)" % (notes[0] if not notes.is_empty() else ""))
-	_check(Units.of(brann).star == 2, "전투 유닛에도 ★2 (재주 값 · 능력치 배율이 ★2로)")
+	var said: String = "브란의 재주가 달라졌습니다 — " + StoryQuests.find("st_brann_2").a_name
+	_check(int(run.hunter(brann).star) == 1 and String(run.hunter(brann).get("branch", "")) == "a" and run.stories.status("st_brann_2") == StoryQuests.DONE and notes.has(said), "다음 새벽: 브란 ★1 그대로 · 갈래 가 · 「%s」" % said)
+	_check(Units.of(brann).star == 1 and Units.of(brann).talent_branch == "a", "전투 유닛: ★1 그대로 · 갈래 가")
+	var after: EncounterData = run.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
+	after.dark_kind = "night"
+	var puller: Array = DarkBattleLogic.from_encounter(after, run).stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.talent_branch == "a")
+	_check(puller.size() == 1 and (puller[0] as DarkUnit).talent_star == 1, "전투의 브란: 재주 ★1 값 + 갈래 가 (★3이 아니어도 갈래가 나감)")
 	# 지면 자리가 남음
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 3)
 	var b2: String = _join(run2, "h_brann")
-	_win(run2, [b2], 4)
-	run2.stories.state["st_brann_1"] = StoryQuests.READY
-	_check(run2.stories.night_pins().size() == 1 and run2.stories.status("st_brann_1") == StoryQuests.READY, "져서 쫓겨 와도 (on_won이 안 불림) 사연 자리는 남아 다시 갈 수 있음")
+	run2.levels[b2] = 6
+	_win(run2, [b2], 8)
+	run2.stories.state["st_brann_2"] = StoryQuests.READY
+	_check(run2.stories.night_pins().size() == 1 and run2.stories.status("st_brann_2") == StoryQuests.READY, "져서 쫓겨 와도 (on_won이 안 불림) 사연 자리는 남아 다시 갈 수 있음")
+	# 옛 저장 (C-330): 사연으로 올랐던 ★은 합류 ★로 되돌리고 갈래는 남김 · 없어진 사연의 상태는 버림
+	var old: Dictionary = run.to_dict()
+	for h: Dictionary in old.hunter_list:
+		if String(h.get("named", "")) == "h_brann":
+			h["star"] = 3
+	old.stories.state["st_brann_1"] = StoryQuests.DONE
+	var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(old)))
+	var hb: Dictionary = back.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) == "h_brann")[0]
+	_check(int(hb.star) == 1 and String(hb.get("branch", "")) == "a" and Units.of(String(hb.id)).talent_branch == "a" and back.stories.status("st_brann_1") == "" and back.stories.status("st_brann_2") == StoryQuests.DONE, "옛 저장: ★3 + 갈래 → ★1 + 갈래 (★%d) · 지워진 사연 상태 버림" % int(hb.star))
 
 
 func _test_star3() -> void:
@@ -296,10 +304,9 @@ func _test_star3() -> void:
 	_check(run.stories.status("st_sera") == "", "함께 이긴 5번이어도 동료 6레벨 전에는 안 열림")
 	run.levels[sera] = 6
 	run.stories.check_open()
-	_check(run.stories.status("st_sera") == StoryQuests.OPEN and run.stories.need_wins(StoryQuests.find("st_sera")) == 5, "★2로 합류한 동료: 5번 + 6레벨에 ★3 사연이 열림")
+	_check(run.stories.status("st_sera") == StoryQuests.OPEN and run.stories.need_wins(StoryQuests.find("st_sera")) == 5, "★2로 합류한 동료: 5번 + 6레벨에 사연이 열림")
 	var brann: String = _join(run, "h_brann")
 	run.levels[brann] = 6
-	run.hunter(brann)["star"] = 2
 	_win(run, [brann], 7)
 	_check(run.stories.status("st_brann_2") == "" and run.stories.need_wins(StoryQuests.find("st_brann_2")) == 8, "★1로 합류한 브란은 8번")
 	_win(run, [brann])
@@ -307,10 +314,10 @@ func _test_star3() -> void:
 	run.territory.logistics._put("steel", 10)
 	_check(run.stories.do_prep("st_sera"), "낮 준비")
 	run.on_rescued("story:st_sera")
-	_check(run.stories.status("st_sera") == StoryQuests.WON and run.stories.choice_pending() == "st_sera", "★3 사연은 이긴 뒤 선택을 기다림")
+	_check(run.stories.status("st_sera") == StoryQuests.WON and run.stories.choice_pending() == "st_sera", "사연은 이긴 뒤 갈래 선택을 기다림")
 	var notes: Array[String] = []
 	run._story_dawn(notes)
-	_check(int(run.hunter(sera).star) == 2 and notes.any(func(n: String) -> bool: return n.contains("정하셔야")), "안 고르면 승급 안 됨 + 세바스가 알림")
+	_check(int(run.hunter(sera).star) == 2 and notes.any(func(n: String) -> bool: return n.contains("정하셔야")), "안 고르면 새벽에 아무것도 안 바뀜 + 세바스가 알림")
 	# 저장 왕복 (선택 대기 중)
 	var loaded: RunState = RunState.from_dict(run.plan, run.to_dict())
 	_check(loaded.stories.status("st_sera") == StoryQuests.WON and loaded.stories.wins_of("h_sera") == 5 and loaded.stories.status("st_brann_2") == StoryQuests.OPEN, "저장 왕복: 함께 이긴 횟수 · 사연 상태")
@@ -322,10 +329,10 @@ func _test_star3() -> void:
 	notes.clear()
 	loaded._story_dawn(notes)
 	var sera2: Dictionary = loaded.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) == "h_sera")[0]
-	_check(int(sera2.star) == 3 and String(sera2.branch) == "b" and Units.of(String(sera2.id)).talent_branch == "b", "새벽: 세라 ★3 · 갈래 나 (정확한 셈)")
+	_check(int(sera2.star) == 2 and String(sera2.branch) == "b" and Units.of(String(sera2.id)).talent_branch == "b" and notes.any(func(n: String) -> bool: return n.begins_with("세라의 재주가 달라졌습니다")), "새벽: 세라 ★2 그대로 · 갈래 나 (정확한 셈)")
 	var again: RunState = RunState.from_dict(loaded.plan, loaded.to_dict())
 	var sera3: Dictionary = again.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) == "h_sera")[0]
-	_check(int(sera3.star) == 3 and String(sera3.get("branch", "")) == "b" and Units.of(String(sera3.id)).talent_branch == "b" and again.stories.status("st_sera") == StoryQuests.DONE, "저장 왕복: ★3 · 갈래가 남음")
+	_check(int(sera3.star) == 2 and String(sera3.get("branch", "")) == "b" and Units.of(String(sera3.id)).talent_branch == "b" and again.stories.status("st_sera") == StoryQuests.DONE, "저장 왕복: ★2 · 갈래가 남음")
 	var enc: EncounterData = again.make_field_encounter(["wolf"], 1, FieldLogic.Initiative.PLAYER_FIRST)
 	enc.dark_kind = "night"
 	var logic := DarkBattleLogic.from_encounter(enc, again)
@@ -348,7 +355,6 @@ func _test_all_stories() -> void:
 		_build(run, "training_yard", 1)
 		_build(run, "hunting_lodge", 2)
 		var hid: String = _join(run, story.hunter)
-		run.hunter(hid)["star"] = story.to_star - 1
 		run.levels[hid] = 8
 		_win(run, [hid], run.stories.need_wins(story))
 		var opened: bool = run.stories.status(story.id) == StoryQuests.OPEN
@@ -364,7 +370,7 @@ func _test_all_stories() -> void:
 			chose = run.stories.choice_pending() == story.id and not run.stories.choose(story.id, "a").is_empty()
 		var notes: Array[String] = []
 		run._story_dawn(notes)
-		_check(opened and prepped and pins.size() == 1 and chose and int(run.hunter(hid).star) == story.to_star and (not story.has_choice() or String(run.hunter(hid).get("branch", "")) == "a"),
+		_check(opened and prepped and pins.size() == 1 and chose and int(run.hunter(hid).star) == RunState.rescue_data(story.hunter).join_star and String(run.hunter(hid).get("branch", "")) == "a",
 				"%s 「%s」: 열림 %s · 준비 %s · 자리 %d · 선택 %s → ★%d" % [story.hunter, story.title, opened, prepped, pins.size(), chose, int(run.hunter(hid).star)])
 		# 전투가 그 무대 · 그 적으로 열리고 끝까지 돎
 		var enc: EncounterData = run.night_encounter({"enemies": Array(story.enemies), "enemy_level": 6, "initiative": FieldLogic.Initiative.PLAYER_FIRST, "dark_kind": "night", "dark_stage": story.stage})

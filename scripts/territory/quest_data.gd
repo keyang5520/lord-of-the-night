@@ -1,6 +1,6 @@
 class_name QuestData
 extends Resource
-## 의뢰 게시판의 의뢰 하나 (C-114, docs/data/quests.csv → data/quests/<id>.tres)
+## 의뢰 게시판 (영주 집, C-336)의 의뢰 하나 (C-114, docs/data/quests.csv → data/quests/<id>.tres)
 
 @export var id: String = ""
 @export var title: String = ""
@@ -12,7 +12,7 @@ extends Resource
 @export var need: Dictionary = {}
 ## 지킬 조건: "" · no_human (인간을 죽이지 말 것) · no_church (교회 쪽과 싸우지 말 것)
 @export var keep: String = ""
-## 고유 보상 (C-141: 금화 · 판자 · 경험치는 난이도 기본 보상이) {자원 · 아이템: 수, mood: 의뢰한 사람 기분, happy: 영지민 모두 기분, loyalty: 동료 충성, discount:<건물>: %, card:<칙령>: 1, people: 그 가족 영지민, baron_back: 남작군 ⚑ 칸}
+## 고유 보상 (C-141: 금화 · 판자 · 경험치는 난이도 기본 보상이) {자원 · 아이템: 수, mood: 의뢰한 사람 기분, happy: 영지민 모두 기분, loyalty: 동료 충성, discount:<건물>: %, card:<칙령>: 1, people: 그 가족 영지민}
 @export var reward: Dictionary = {}
 ## 👁 의뢰: 실패 · 포기하면 의심 +3 (조건을 어기면 +5)
 @export var suspicion: bool = false

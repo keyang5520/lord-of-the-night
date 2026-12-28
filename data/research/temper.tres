@@ -10,13 +10,16 @@ glyph = "담"
 row = 4
 col = 0.12
 lane_row = 1
-step = 4
+step = 5
 parents = PackedStringArray("bellows")
 opens_building = PackedStringArray()
 opens_upgrade = "smithy_enhance"
 cost = {
-"beast_sinew": 4,
-"ledger_scrap": 4
+"beast_sinew": 5,
+"brick": 10,
+"gold": 50,
+"ledger_scrap": 5
 }
-hours = 10
+hours = 20
+lab_level = 2
 note = "장비 강화 +1 ~ +3 (C-280)"

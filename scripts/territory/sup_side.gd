@@ -23,6 +23,10 @@ static func build(scene: Node, id: String) -> void:
 	(parts[2] as HBoxContainer).add_child(stars)
 	HunterSide._line(box, String(info.role), 12, CozyTheme.INK2, "SupRole")
 	HunterSide._line(box, "지금: " + doing(t, id), 12, CozyTheme.INK, "SupNow")
+	var bed: bool = t.sup_sleep_bed(id)  # 잠자리 (C-328)
+	var sleep: Label = HunterSide._line(box, "잠자리: %s%s" % [t.sup_sleep_name(id), "" if bed else " · 쉴 때 피로가 절반만 풀림"], 12, CozyTheme.INK2 if bed else CozyTheme.WARN, "SupSleep")
+	sleep.mouse_filter = Control.MOUSE_FILTER_STOP
+	sleep.tooltip_text = "" if bed else "동료 숙소를 지으면 피로가 다 풀려요 (연구 「객실」)"
 	side.add_child(parts[0])
 	var tired: int = int(t.companions[id].get("fatigue", 0))
 	scene.side_bars([["피로", tired, false, "피로도 %d / 100 (높을수록 나쁨)" % tired, "SupBar_fatigue", str(tired)]])

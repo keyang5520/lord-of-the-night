@@ -10,7 +10,7 @@ extends Resource
 ## 나무 줄 (1부터, 위 → 아래) · 가로 자리 (0 ~ 1 비율)
 @export var row: int = 1
 @export var col: float = 0.5
-## 연구 창 갈래 (C-180): material 재료 · 쇠 / life 살림 · 돌봄 / food 먹거리 · 사냥 / home 주거 / blood 피 (지하실 시설, C-201) · 갈래 안 줄 (0부터) · 왼쪽 → 오른쪽 칸 (1~7, 5부터 지하실 2레벨)
+## 연구 창 갈래 (C-180): material 재료 · 쇠 / life 살림 · 돌봄 / food 먹거리 · 사냥 / home 주거 / blood 피 (지하실 시설, C-201) · 갈래 안 줄 (0부터) · 왼쪽 → 오른쪽 칸 (1~7, 4부터 지하실 2레벨)
 @export var lane: String = "material"
 @export var lane_row: int = 0
 @export var step: int = 1

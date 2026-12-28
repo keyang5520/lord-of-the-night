@@ -13,9 +13,10 @@ step = 6
 parents = PackedStringArray("smelting", "healing_prayer")
 opens_building = PackedStringArray("alchemy_lab")
 cost = {
-"alch_oil": 4,
-"gold": 40,
-"ledger_scrap": 10
+"alch_oil": 5,
+"brick": 15,
+"gold": 80,
+"ledger_scrap": 13
 }
-hours = 13
+hours = 24
 lab_level = 2

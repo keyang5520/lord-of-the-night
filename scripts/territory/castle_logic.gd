@@ -4,7 +4,7 @@ extends RefCounted
 ## TerritoryLogic이 들고 있고, 화면을 모른다. 동료(혈족)·장비처럼 런이 가진 것은 RunState가 이어서 처리한다.
 
 const PETITION_PATH: String = "res://data/territory/petitions.tres"
-const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "ransom": "몸값", "persuade": "설득", "keep": "보관",
+const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "persuade": "설득", "keep": "보관",
 	"sell": "팔기", "execute": "처형"}
 
 ## 포로: [{id, name, enemy, health, interrogations, acted_day, escape_mult}]
@@ -13,10 +13,6 @@ var prisoners: Array[Dictionary] = []
 var intel: int = 0
 ## 라이벌 긴장도 (rivals.md, 탈옥 +5) — 라이벌 구현 전까지 기록만
 var rival_tension: int = 0
-## 교회 포로를 돌려보낸 수 (다음 침략 수비대 +1, field-map-02.md) — 기록만
-var church_ransomed: int = 0
-## 돌려보낸 드워프 포로 (C-053 ⑥: 드워프의 분노 −20씩, RunState가 가져가고 0으로)
-var dwarf_returned: int = 0
 ## 드워프 식탁 (알현 3번)
 var dwarf_table: bool = false
 ## 오늘 새벽 청원: [{petition, resident id}]
@@ -35,6 +31,10 @@ var oath_count: int = 0
 var oath_day: int = -1
 ## 집사 보고에 넣을 새벽 일 (advance_day가 가져감)
 var lines: Array[String] = []
+## 이 저장에서 피를 뽑아 본 적이 있나 (처음 한 번은 긴 컷신, C-314)
+var drained_once: bool = false
+## 방금 뽑은 피 (DrainScene이 씀): {first 이 저장에서 처음, dead 이번에 죽음}
+var last_drain: Dictionary = {}
 var next_id: int = 1
 var _t: WeakRef
 var _petitions: PetitionList
@@ -171,15 +171,14 @@ func prisoner_block_reason(id: int, action: String) -> String:
 	var p: Dictionary = prisoner_by_id(id)
 	if p.is_empty():
 		return "포로가 없음"
+	if not PRISONER_ACTIONS.has(action):  # 없는 행동 (C-312: 옛 「몸값」 등)은 그날 행동도 안 씀
+		return "할 수 없음"
 	if p.acted_day == _terr().day:
 		return "오늘은 이미 함"
 	match action:
 		"interrogate":
 			if p.interrogations >= _rules().interrogations:
 				return "더 말할 게 없음"
-		"ransom":
-			if not _rules().ransom.has(p.enemy):
-				return "몸값을 낼 곳이 없음"
 		"sell":
 			if not is_market_day():
 				return "장날만"
@@ -195,6 +194,7 @@ func prisoner_action(id: int, action: String) -> String:
 	var r: TerritoryRules = _rules()
 	var p: Dictionary = prisoner_by_id(id)
 	p.acted_day = t.day
+	last_drain = {}
 	var text: String = ""
 	match action:
 		"interrogate":
@@ -206,22 +206,13 @@ func prisoner_action(id: int, action: String) -> String:
 			var donated: int = r.prisoner_donate_blood_by_stage[clampi(t.stage - 1, 0, r.prisoner_donate_blood_by_stage.size() - 1)]
 			t.gain("blood", donated)
 			p.health -= r.prisoner_donate_health
+			last_drain = {"dead": p.health <= 0, "first": not drained_once}
+			drained_once = true
 			text = "%s에게서 피 %d를 짜냈습니다. (건강 %d)" % [p.name, donated, maxi(p.health, 0)]
 			if p.health <= 0:
 				prisoners.erase(p)
 				t.add_scale(-r.scale_prisoner_died, "포로 죽음")
 				text += " …더는 짤 것이 없었습니다."
-		"ransom":
-			var gold: int = int(r.ransom[p.enemy])
-			t.wages.tag("other", "몸값")
-			t.gold += gold
-			if ["priest", "silver_monk"].has(p.enemy):
-				church_ransomed += 1
-			prisoners.erase(p)
-			text = "%s 몸값 금화 %d에 돌려보냈습니다." % [BattleTypes.josa(String(p.name), "을", "를"), gold]
-			if String(p.enemy).begins_with("dwarf"):
-				dwarf_returned += 1
-				text += " 드워프들이 조금 누그러졌습니다. (북 영지 분노 −20)"
 		"persuade":
 			var chance: float = persuade_chance(p)
 			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★5 (C-258)
@@ -699,11 +690,11 @@ func _note_oath(text: String) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension, "church_ransomed": church_ransomed, "dwarf_returned": dwarf_returned,
+	return {"prisoners": prisoners.duplicate(true), "intel": intel, "rival_tension": rival_tension,
 		"dwarf_table": dwarf_table, "petitions": petitions.duplicate(true), "petitions_day": petitions_day, "summon_day": summon_day,
 		"bought_gear": bought_gear.duplicate(true),
 		"oath_kind": oath_kind, "oath_count": oath_count, "oath_day": oath_day, "lines": lines.duplicate(), "next_id": next_id,
-		"parts": parts.duplicate()}
+		"parts": parts.duplicate(), "drained_once": drained_once}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -715,13 +706,13 @@ func load_dict(d: Dictionary) -> void:
 			prisoners[-1].artisan = String(p.artisan)
 			prisoners[-1].reveal_day = int(p.get("reveal_day", 0))
 	intel = int(d.get("intel", 0))
+	drained_once = bool(d.get("drained_once", false))
+	last_drain = {}
 	parts.clear()
 	var saved_parts: Dictionary = d.get("parts", {})
 	for id: String in saved_parts:
 		parts[id] = int(saved_parts[id])
 	rival_tension = int(d.get("rival_tension", 0))
-	church_ransomed = int(d.get("church_ransomed", 0))
-	dwarf_returned = int(d.get("dwarf_returned", 0))
 	dwarf_table = bool(d.get("dwarf_table", false))
 	petitions.clear()
 	for e: Dictionary in d.get("petitions", []):

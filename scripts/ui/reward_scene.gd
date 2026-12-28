@@ -739,7 +739,7 @@ func _show_recruit_pick(note: String) -> void:
 		var tip: String = "%s%s" % ["특성: " + ", ".join(traits) if not traits.is_empty() else "", "\n「%s」" % qd.quote if qd.quote != "" else ""]
 		var person: String = String(info.name)
 		_add_choice(label, tip, func() -> void:
-			ConfirmBox.ask("%s%s 데려올까요?" % [person, ConfirmBox.obj(person)], ["자리가 없으면 손님방에서 기다려요"], func() -> void:
+			ConfirmBox.ask("%s%s 데려올까요?" % [person, ConfirmBox.obj(person)], _run.recruit_note(String(info.kind)), func() -> void:
 				_after_pick(_run.quests.take_recruit(String(qid))))).name = "Recruit_" + String(qid)
 	if picks.is_empty():
 		_run.quests.recruits.pop_front()

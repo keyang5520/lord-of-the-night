@@ -18,11 +18,11 @@ effect = {
 "traveler_cut": 1
 }
 cost = {
-"gold": 40,
-"soul_ash": 2,
-"steel": 3
+"gold": 100,
+"soul_ash": 3,
+"steel": 5
 }
-hours = 14
+hours = 32
 lab_level = 2
 need_stage = 3
 note = "나그네 피 의심 +4 → +3"

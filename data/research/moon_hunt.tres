@@ -18,11 +18,12 @@ effect = {
 "night_party_max_hp_pct": 10
 }
 cost = {
-"beast_sinew": 10,
-"gold": 60,
-"moon_herb": 3,
+"beast_sinew": 13,
+"gold": 100,
+"moon_herb": 4,
+"plank": 15,
 "votive_wax": 2
 }
-hours = 16
+hours = 24
 lab_level = 2
 note = "밤 출발 때 파티 최대 HP +10%"

@@ -5,6 +5,7 @@ extends Control
 ## 웹으로 치면 게임 캔버스 위의 대화 모달. 클릭 · Space · Enter = 다음, Esc · 「건너뛰기」 = 이어지는 대사를 한꺼번에 넘김.
 ## 고치는 임시 도형 (그림은 C-261 몫)
 
+const LINE_TOP: float = 6.0  # 안내 글 자리 (도트, 양옆 칸과 같은 높이)
 const TYPE_SPEED: float = 34.0  # 초당 글자
 const SAY_SECONDS: float = 3.0
 ## 고치가 찢어져 떨어지는 초
@@ -64,10 +65,8 @@ func _ready() -> void:
 	for node: Control in [scene._dawn_bar, scene._dawn_label]:  # 구출 전투는 새벽빛이 없음
 		node.visible = false
 	_line = scene._line_label("RescueLine", Color(1.0, 0.92, 0.7))
-	_line.add_theme_font_override("font", DarkHud.font("t"))
-	_line.add_theme_font_size_override("font_size", DarkHud.font_size("t"))
 	_line.add_theme_stylebox_override("normal", scene._line_box(Color(DarkHud.SILVER, 0.8)))
-	scene._center(_line, "tc", 46.0)
+	scene._center(_line, "tc", LINE_TOP)
 	scene._lesson_label = _line
 	_skip = Button.new()
 	_skip.name = "RescueSkip"
@@ -206,9 +205,16 @@ func _process(delta: float) -> void:
 		_oath = null
 	_say_left = maxf(_say_left - (0.0 if scene._paused else delta), 0.0)
 	_line.text = _lesson() if _held() == "learn" else (_said if _say_left > 0.0 else _hint)
+	_line.reset_size()
+	_line.position.x = _line_middle() - scene.size.x / 2.0 - _line.size.x / 2.0
 	_line.visible = _line.text != "" and not _talking() and not scene._over
 	_line.add_theme_color_override("font_color", DarkHud.GOLD if _held() == "learn" else Color(1.0, 0.92, 0.7))
 	queue_redraw()
+
+
+## 안내 글의 가운데: 왼쪽 이름 칸과 오른쪽 목격자 칸 사이 (둘 다 안 가리게)
+func _line_middle() -> float:
+	return (scene._foe_line.get_global_rect().end.x + scene._witness.get_global_rect().position.x) / 2.0
 
 
 ## 배우는 스킬의 안내 글. {칸} = 그 스킬이 있는 칸 번호

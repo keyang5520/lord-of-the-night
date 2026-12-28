@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_5w1sx"]
+
+[resource]
+script = ExtResource("1_5w1sx")
+id = "bloodletter"
+display_name = "사혈 명인"
+glyph = "명"
+row = 7
+lane = "life"
+step = 7
+parents = PackedStringArray("healing_prayer", "alchemy")
+opens_building = PackedStringArray()
+effect = {
+"clinic_checkup_plus": 2
+}
+cost = {
+"faded_scripture": 8,
+"gold": 100,
+"herb": 10
+}
+hours = 32
+lab_level = 2
+need_stage = 3
+note = "치료소 · 병원 하루 사혈 +2명"

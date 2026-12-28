@@ -84,8 +84,8 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 	if not NightMapLogic.abilities_on():  # 지도 능력을 꺼 둔 동안 (C-205)은 지도 쪽 글이 안 보임 (반격만)
 		map_text = "반격" if map_text.contains("반격") else ""
 	effect.append(map_text)
-	if run.dark_growth() and unit != null and unit.talent != "":  # 승급 단계 (C-203 4-2): 재주 · ★3 갈래 · 함께 이긴 전투, 한 줄씩 (C-245)
-		effect.append("재주: %s (★%d)" % [String(DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent)), int(h.get("star", 1))])
+	if run.dark_growth() and unit != null and unit.talent != "":  # 재주 · 사연에서 고른 갈래 · 함께 이긴 전투, 한 줄씩 (C-245 · C-330)
+		effect.append("재주: %s" % String(DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent)))
 		if DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))) != "":
 			effect.append("갈래: " + DarkTypes.branch_name(unit.talent, String(h.get("branch", ""))))
 		if String(h.get("named", "")) != "":

@@ -16,8 +16,11 @@ effect = {
 "yield_brick_kiln": 25
 }
 cost = {
-"beast_sinew": 4,
-"ledger_scrap": 5
+"beast_sinew": 5,
+"brick": 10,
+"gold": 50,
+"ledger_scrap": 7
 }
-hours = 9
+hours = 16
+lab_level = 2
 note = "벽돌 가마에서 굽는 벽돌 +25%"
