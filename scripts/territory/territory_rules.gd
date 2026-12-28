@@ -19,7 +19,7 @@ extends Resource
 @export var start_wood: int = 35
 @export var start_stone: int = 20
 @export var start_steel: int = 0
-## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 밤에 나가서는 피를 못 벌어 옴 (C-321)
+## 시작 피 9 (C-032 · C-064): 해 질 녘 출발 때 영주 식사. 밤에 버는 피는 1/3 (C-321)
 @export var start_blood: int = 9
 @export var start_happiness: int = 50
 

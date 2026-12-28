@@ -1,6 +1,6 @@
 id,name,when,side,rarity,tags,special,value,value2,effect,note
 sharp_fangs,날카로운 송곳니,night,battle,common,blood,,10,,낚아채기로 쓰러뜨릴 때 10%로 지닌 피 +1 더,
-blood_hound,피 냄새 맡는 개,night,battle,common,blood,,10,,피 냄새 비용 0,
+blood_hound,피 냄새 맡는 개,night,battle,common,blood,,10,,피 냄새 비용 0. 드러난 핀 전투 피 +10%,
 tithe_box,헌금함,day,home,common,blood,,20,,사혈 피 +20%,
 hungry_night,굶주린 밤,night,battle,common,blood,,20,,그날 밤 첫 전투 영주 공격력 +20%,
 blood_cycle,피의 순환,night,battle,uncommon,blood,,10,,스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +10%,

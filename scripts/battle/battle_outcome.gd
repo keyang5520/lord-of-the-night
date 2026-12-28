@@ -33,6 +33,9 @@ var memories_gained: Array[String] = []
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)
 var gold_mult: float = 1.0
 var blood_mult: float = 1.0
+## 밤에 버는 영지 피의 비율 · 이 밤에 이미 모은 (비율 전) 피 (C-321)
+var blood_share: float = 1.0
+var blood_base: float = 0.0
 ## 피 보상 단계 (C-050): 0이면 적 데이터의 reward_blood, 1~3이면 분류 × 단계 표 (rules.blood_by_kind)
 var blood_stage: int = 0
 ## 「이긴 이유」: "이름|종류" → 수치. 종류 cover · block · heal · kill
@@ -178,9 +181,19 @@ func exp_for(unit: BattleUnit) -> int:
 	return floori(amount * rules.exp_downed_ratio) if unit.hp <= 0 else amount
 
 
-## 영주 집으로 가는 피 (전리품). 보상을 받는 결과일 때만
+## 영주 집으로 가는 피 (전리품). 보상을 받는 결과일 때만. 밤 전투는 비율만큼 (C-321)
 func get_blood_to_storage() -> int:
+	return blood_step(blood_base, get_blood_full(), blood_share)
+
+
+## 비율을 곱하기 전의 피 (밤 지도가 밤 동안 더해 감, C-321)
+func get_blood_full() -> int:
 	return get_reward_blood() if _rewards_open() else 0
+
+
+## 이미 base를 모은 밤에 amount를 더 얻으면 실제로 늘어나는 피 (C-321). 하나씩 반올림하면 늑대의 피 1이 늘 0이 되어, 모은 것 전체를 반올림한 값의 차이로
+static func blood_step(base: float, amount: float, share: float) -> int:
+	return roundi((base + amount) * share) - roundi(base * share)
 
 
 ## 적 하나의 피 보상 (C-050): 단계가 정해져 있으면 분류 × 단계, 보스는 단계별, 정예는 × N

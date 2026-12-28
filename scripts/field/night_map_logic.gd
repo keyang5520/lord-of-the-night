@@ -785,15 +785,31 @@ static func abilities_on(p_rules: FieldRules = null) -> bool:
 	return r != null and r.map_abilities_on
 
 
-## 밤에 영지 피를 벌어 오나 (C-321, rules.tres night_blood). blood_override: 테스트가 스위치를 고정할 때 (null = 규칙 그대로)
+## 밤에 버는 영지 피의 비율 (C-321, 규칙 night_blood_mult). blood_override: 테스트가 비율을 고정할 때 (null = 규칙 그대로)
 static var blood_override: Variant = null
+## 이 밤에 번 피의 합 (비율을 곱하기 전). 전리품의 피 = 이것 × 비율을 반올림한 값. 중단 저장에 들어감
+var blood_full: float = 0.0
 
 
-static func blood_on(p_rules: FieldRules = null) -> bool:
+static func blood_share(p_rules: FieldRules = null) -> float:
 	if blood_override != null:
-		return bool(blood_override)
+		return float(blood_override)
 	var r: FieldRules = p_rules if p_rules != null else load("res://data/field/rules.tres") as FieldRules
-	return r != null and r.night_blood
+	return r.night_blood_mult if r != null else 0.0
+
+
+## 지금 피 amount (비율 전)를 얻으면 실제로 받는 양. 한 번에 받는 것은 최소 1
+func blood_gain(amount: int) -> int:
+	var share: float = blood_share(rules)
+	return maxi(BattleOutcome.blood_step(blood_full, amount, share), 1) if amount > 0 and share > 0.0 else 0
+
+
+## 한 번에 받는 피 (나그네 · 글 이벤트 · 호송대 · 송곳니 · 숨은 자리). 실제로 받은 양
+func _gain_blood(amount: int) -> int:
+	var gain: int = blood_gain(amount)
+	if gain > 0:
+		_add_loot("blood", gain, amount)
+	return gain
 
 
 func map_on() -> bool:
@@ -1218,7 +1234,7 @@ func _party_power() -> float:
 
 ## 피 냄새로 본 이 핀의 피 양 (남은 전투 적의 피 합). 전투 핀이 아니면 0
 func pin_blood(pin: Dictionary) -> int:
-	if not is_battle_pin(pin) or not blood_on(rules):
+	if not is_battle_pin(pin):
 		return 0
 	var battle_rules: BattleRules = load("res://data/battle/rules.tres")
 	var total: int = 0
@@ -1228,7 +1244,7 @@ func pin_blood(pin: Dictionary) -> int:
 			var path: String = "res://data/enemies/%s.tres" % id
 			if ResourceLoader.exists(path):
 				total += BattleOutcome.stage_blood(load(path), stage, battle_rules)
-	return total
+	return BattleOutcome.blood_step(blood_full, total, blood_share(rules))
 
 
 ## 마우스 상자 줄들 (C-116): 「이름 · 종류 ☠」 · 「n분 → 도착 시각」 (또는 못 가는 이유) · 잠김 · 피 냄새로 본 피 양
@@ -1429,7 +1445,7 @@ func site_rule_note(site_id: String) -> String:
 	if bool(s.get("road", false)):
 		return "큰길 — 싸우면 내일 의심 +%d · 금화 ×%s" % [rules.road_suspicion, str(rules.road_gold_mult)]
 	if s.has("depth"):
-		if not blood_on(rules):
+		if blood_share(rules) <= 0.0:
 			return "지하 %d층 (한 층씩만 오르내림)" % int(s.depth)
 		return "지하 %d층 — 피 ×%s (한 층씩만 오르내림)" % [int(s.depth), str(snappedf(pow(rules.depth_blood_mult, int(s.depth) - 1), 0.01))]
 	if bool(s.get("dwarf", false)):
@@ -3603,7 +3619,7 @@ func pin_options() -> Array[Dictionary]:
 		return options
 	if pin.kind == "convoy" and bool(pin.get("freed", false)):  # 경비를 쓰러뜨린 호송대
 		options.append(_option("free", "풀어 준다 (내일 영지민 +%d)" % rules.convoy_residents))
-		options.append(_option("drink", "피를 마신다 (피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion] if blood_on(rules) else "피를 마신다 (내일 의심 +%d)" % rules.convoy_suspicion))
+		options.append(_option("drink", "피를 마신다 (피 +%d · 내일 의심 +%d)" % [blood_gain(rules.convoy_blood), rules.convoy_suspicion] if blood_share(rules) > 0.0 else "피를 마신다 (내일 의심 +%d)" % rules.convoy_suspicion))
 		return options
 	var lock: String = strong_lock_reason(site) if String(pin.kind) in ["boss", "core"] else ""  # 강한 몹 · 핵심부 (C-119)
 	if lock != "":
@@ -3684,11 +3700,8 @@ func pin_options() -> Array[Dictionary]:
 				var label: String = String(c.text) + (" (+%d분)" % int(c.minutes) if int(c.minutes) > 0 else "")
 				var reason: String = ""
 				var blood_cost: int = -staged((c.effects as Dictionary).get("blood", 0))
-				if blood_cost > 0 and not blood_on(rules):  # 밤에 모은 피가 없으니 영지 피로 냄 (C-321)
-					if blood_left() < blood_cost:
-						reason = "영지 피 %d 필요" % blood_cost
-				elif blood_cost > 0 and int(loot.get("blood", 0)) < blood_cost:
-					reason = "오늘 밤 모은 피가 %d 모자람" % (blood_cost - int(loot.get("blood", 0)))
+				if blood_cost > 0 and blood_left() < blood_cost:  # 내는 피는 영지 피로 (C-321)
+					reason = "영지 피 %d 필요" % blood_cost
 				var choice: Dictionary = {"id": "choice:%d" % i, "label": label, "enabled": reason == "", "reason": reason}
 				if ev.must_choose and not (c.effects as Dictionary).has("battle") and int(c.minutes) == longest and minutes + longest + home_minutes() > night_length:  # C-310: 못 피하니 미리 알림 (가장 오래 걸리는 「숨는다」)
 					choice.note = CHOICE_DAWN_NOTE
@@ -4109,9 +4122,9 @@ func act(option: String) -> String:
 		text = "사슬을 끊어 줬다. 포로들이 영주님을 따라온다. (내일 영지민 +%d)" % rules.convoy_residents
 		_finish_pin(pin)
 	elif option == "drink":
-		_add_loot("blood", rules.convoy_blood)
+		var drunk: int = _gain_blood(rules.convoy_blood)
 		suspicion += rules.convoy_suspicion
-		text = "…호송대가 짊어지고 가던 짐이 가벼워졌다. " + ("(피 +%d · 내일 의심 +%d)" % [rules.convoy_blood, rules.convoy_suspicion] if blood_on(rules) else "(내일 의심 +%d)" % rules.convoy_suspicion)
+		text = "…호송대가 짊어지고 가던 짐이 가벼워졌다. " + ("(피 +%d · 내일 의심 +%d)" % [drunk, rules.convoy_suspicion] if drunk > 0 else "(내일 의심 +%d)" % rules.convoy_suspicion)
 		_finish_pin(pin)
 	elif option == "spring":
 		party_heal_pct += rules.spring_heal_pct
@@ -4446,12 +4459,11 @@ func _choose(pin: Dictionary, i: int) -> String:
 	var parts: PackedStringArray = []
 	var paid: bool = false  # 피 + · 금화 + · 영지민 · 포로를 줬나 → 이 칸은 끝 (C-306)
 	if fx.has("blood"):
-		if blood_on(rules):
-			_add_loot("blood", staged(fx.blood))
-			parts.append("피 %+d" % staged(fx.blood))
-		elif staged(fx.blood) < 0:  # 피를 내는 선택: 영지 피에서 (C-321)
+		if staged(fx.blood) < 0:  # 피를 내는 선택: 영지 피에서 (C-321)
 			_pay_blood(-staged(fx.blood))
 			parts.append("영지 피 %d" % staged(fx.blood))
+		elif blood_share(rules) > 0.0:
+			parts.append("피 %+d" % _gain_blood(staged(fx.blood)))
 		paid = paid or staged(fx.blood) > 0
 		if pin.kind == "traveler" and staged(fx.blood) > 0:
 			drank_traveler = true
@@ -4670,7 +4682,8 @@ func _request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		"witnesses": witness_count(site, pin),  # 목격자 (C-127)
 		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest") or pin.has("oath_rescue"), "oath_rescue": String(pin.get("oath_rescue", "")), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"gold_mult": (rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
-		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult if blood_on(rules) else 0.0,  # 남 지하 층 (C-097) · 밤 피 없음 (C-321)
+		"blood_mult": pow(rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
+		"blood_share": blood_share(rules), "blood_base": blood_full,  # 밤 피 비율 (C-321)
 		"back_bite": rules.back_bite_chance if day <= rules.back_bite_until_day and not west_only else 0.0, "back_bite_enemies": rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
 	var kind_switch: String = dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-203 10-3)
@@ -4811,6 +4824,8 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					if int(loot[key]) == 0:
 						loot.erase(key)
 				pin.gained = {}
+				blood_full = maxf(blood_full - int(pin.get("gained_blood", 0)), 0.0)
+				pin.erase("gained_blood")
 				message.emit("욕심이 과했다. 이 자리에서 얻은 것을 모두 잃었다.")
 			if was_dark and not pin.has("guest") and not pin.has("oath_rescue") and not String(pin.get("kind", "")) in ["boss", "core"]:  # 새 전투: 쫓겨 돌아옴 (동료 전멸 · 영주 HP 0, C-203 2-9 · C-204)
 				_rout()
@@ -4933,8 +4948,8 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 					_blueprint("donor_fountain")
 				if pin.kind == "boss" and site_realm(at) == "west" and site_role(at) == "elite":
 					if oath_story:  # 새 이야기 (C-228 단계 4): 설계도 대신 피 6 · 은빛 인장 이야기
-						_add_loot("blood", FANG_BLOOD)
-						message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % FANG_BLOOD if blood_on(rules) else ""))
+						var fang_gain: int = _gain_blood(FANG_BLOOD)
+						message.emit("송곳니의 목에 은빛 인장이 걸려 있다. 브람: 「늑대 목에 누가 이런 걸 걸었겠소.」" + (" (피 +%d)" % fang_gain if fang_gain > 0 else ""))
 					else:
 						_blueprint("bat_nest")
 				if pin.kind == "boss" and site_role(at) == "gate":  # 문지기 (C-117): 안쪽 길이 열림
@@ -5001,12 +5016,12 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 		message.emit("목격자가 마을로 달아났다. (내일 의심 +%d)" % seen)
 	if witch != null:
 		witch.note_victory(logic.get_defeated_enemies().map(func(u: BattleUnit) -> String: return u.data.id))
-	var blood_gain: int = logic.get_blood_to_storage()
+	var blood: int = logic.get_blood_full()
 	if map_on() and scent_blood_pct > 0.0 and bool(pin_here().get("scented", false)):  # 칙령 「피 냄새 맡는 개」
-		blood_gain = roundi(blood_gain * (1.0 + scent_blood_pct / 100.0))
+		blood = roundi(blood * (1.0 + scent_blood_pct / 100.0))
 	if chain > 0:  # 사냥 연쇄 (C-118): 연쇄마다 그 전투 피 +
-		blood_gain = roundi(blood_gain * (1.0 + chain * rules.chain_blood_pct / 100.0))
-	_add_loot("blood", blood_gain)
+		blood = roundi(blood * (1.0 + chain * rules.chain_blood_pct / 100.0))
+	_add_loot("blood", BattleOutcome.blood_step(blood_full, blood, blood_share(rules)), blood)  # C-321
 	_add_loot("gold", logic.get_reward_gold())
 	for entry in logic.get_reward_items():
 		var parts: PackedStringArray = entry.rsplit(" ", true, 1)
@@ -5240,9 +5255,11 @@ func is_warning() -> bool:
 
 # ── 작은 도우미 ─────────────────────────────────────────
 
-func _add_loot(item: String, amount: int) -> void:
-	if item == "blood" and not blood_on(rules):  # 밤에는 영지 피를 벌어 오지 않음 (C-321)
-		return
+## full: 피만, 비율을 곱하기 전의 양 (C-321). 늘어난 피가 0이어도 쌓아 둠
+func _add_loot(item: String, amount: int, full: int = 0) -> void:
+	blood_full += full
+	if full != 0 and LOOT_MORE_KINDS.has(String((pins.get(site, {}) as Dictionary).get("kind", ""))) and not bool(pins[site].get("done", false)):
+		pins[site].gained_blood = int(pins[site].get("gained_blood", 0)) + full
 	if amount != 0:
 		loot[item] = int(loot.get(item, 0)) + amount
 		var here: Dictionary = pins.get(site, {})
@@ -5343,10 +5360,10 @@ func _group_text(ids: Array[String]) -> String:
 	return ", ".join(parts)
 
 
-## 핀 보상 한 줄. 밤 피가 꺼져 있으면 (C-321) 「피 …」 조각을 뺌 ("" = 남는 보상 없음)
+## 핀 보상 한 줄. 밤 피 비율이 0이면 (C-321) 「피 …」 조각을 뺌 ("" = 남는 보상 없음)
 func _reward_hint(pin: Dictionary) -> String:
 	var text: String = _reward_text(pin)
-	if blood_on(rules):
+	if blood_share(rules) > 0.0:
 		return text
 	return " · ".join(Array(text.split(" · ")).filter(func(part: String) -> bool: return part != "피" and not part.begins_with("피 ")))
 
@@ -5386,7 +5403,7 @@ func _reward_text(pin: Dictionary) -> String:
 		"caravan":
 			return "금화 %d · 판자 %d (움직이는 핀 — 앞질러 기다리면 기습)" % [rules.caravan_gold, rules.caravan_goods]
 		"convoy":
-			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, rules.convoy_blood] if blood_on(rules) else "영지민 %d" % rules.convoy_residents
+			return "영지민 %d 또는 피 %d" % [rules.convoy_residents, blood_gain(rules.convoy_blood)] if blood_share(rules) > 0.0 else "영지민 %d" % rules.convoy_residents
 		"wolfpack":
 			return "고기 · 가죽 (늑대 넷)" + (" — 움직이는 핀: 서쪽에서 움직일 때마다 다가옴" if bool(pin.get("moving", false)) else "")
 		"baron":
@@ -5583,7 +5600,7 @@ func to_dict() -> Dictionary:
 		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "scent_free": scent_free, "scent_blood_pct": scent_blood_pct, "sun_grace": sun_grace, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
-		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
+		"alarm": alarm, "home_site": home_site, "blood_pool": blood_pool, "blood_full": blood_full, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
 		"party_heal_pct": party_heal_pct, "camp_used": camp_used, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "rage_floor": rage_floor, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "oath_story": oath_story, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "blueprints_owned": blueprints_owned.duplicate(), "scent_blood_free": scent_blood_free, "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
 
 
@@ -5644,6 +5661,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 	night.fake_hunt_done = bool(d.get("fake_hunt_done", false))
 	night.home_site = String(d.get("home_site", night.home_site))
 	night.blood_pool = int(d.get("blood_pool", 0))
+	night.blood_full = float(d.get("blood_full", 0.0))
 	night.blood_spent = int(d.get("blood_spent", 0))
 	night.dwarf_favor = int(d.get("dwarf_favor", 20))
 	night.favor_gain = int(d.get("favor_gain", 0))
@@ -6063,7 +6081,10 @@ func _hidden_reward(id: String) -> void:
 	flags["cleared:" + id] = true
 	_path_cache.clear()
 	for key: String in h.loot:
-		_add_loot(key, int(h.loot[key]))
+		if key == "blood":
+			_gain_blood(int(h.loot[key]))
+		else:
+			_add_loot(key, int(h.loot[key]))
 	if bool(h.get("blueprint", false)):
 		_blueprint("")
 	if bool(h.get("trinket", false)):

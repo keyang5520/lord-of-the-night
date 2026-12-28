@@ -387,7 +387,7 @@ func progress_text() -> String:
 
 ## 이 밤 지금 지닌 피 · 출발 준비에서 고른 수 (기본값 = 지난 밤에 고른 수) · 이 밤 챙겼나
 var carried_blood: int = 0
-## 출발할 때 창고에서 꺼낸 피 (C-321): 귀환하면 이만큼까지만 창고로 돌아옴 (낚아채서 더 찬 몫은 그 밤에만 씀)
+## 출발할 때 창고에서 꺼낸 피 (C-321): 귀환하면 이만큼은 그대로, 더 찬 몫은 밤 피 비율만큼만 창고로
 var carried_taken: int = 0
 var carry_pick: int = 0
 var carried_tonight: bool = false
@@ -421,11 +421,11 @@ func _take_carry() -> void:
 		_take_blood(carried_blood)
 
 
-## 귀환: 남은 지닌 피는 창고로 (챙겨 간 만큼까지만, C-321). 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
+## 귀환: 남은 지닌 피는 창고로 (챙겨 간 만큼은 그대로 + 더 찬 몫은 밤 피 비율만큼, C-321). 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
 func _return_carry(routed: bool) -> int:
 	var back: int = 0 if routed else carried_blood
-	if not NightMapLogic.blood_on():
-		back = mini(back, carried_taken)
+	if back > carried_taken:
+		back = carried_taken + roundi((back - carried_taken) * NightMapLogic.blood_share())
 	if back > 0:
 		_give_blood(back)
 	carried_blood = 0
@@ -1536,6 +1536,8 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	var encounter: EncounterData = make_field_encounter(request.enemies, request.enemy_level, request.initiative)
 	encounter.gold_mult = float(request.get("gold_mult", 1.0))  # 방향 규칙 (C-097)
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
+	encounter.blood_share = float(request.get("blood_share", 1.0))  # C-321
+	encounter.blood_base = float(request.get("blood_base", 0.0))
 	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-203 10-3)
 	if encounter.dark_kind != "":
 		encounter.stage = DarkStageData.pick(String(request.get("realm", "")), String(request.get("pin_kind", "")), int(request.get("stage_seed", 0)))

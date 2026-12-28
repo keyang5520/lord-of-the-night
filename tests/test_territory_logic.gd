@@ -4897,7 +4897,7 @@ func _test_c050() -> void:
 	night.stage = 2
 	night.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	night.move_to("w_t1")
-	NightMapLogic.blood_override = true  # 옛 밤 피 (C-321로 꺼 둠)
+	NightMapLogic.blood_override = 1.0  # 비율 전 값 (C-321: 게임은 1/3)
 	night.act("choice:0")
 	NightMapLogic.blood_override = null
 	_check(int(night.loot.get("blood", 0)) == 25, "2단계 나그네 피 +25")
