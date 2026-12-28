@@ -31,6 +31,9 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 		return true
 	if not dark_foes(logic).is_empty():
 		return _bless(logic)
+	for ghost: DarkUnit in foes(logic):  # 망령은 빛 속에서만 잡히니, 보는 눈이 적고 영주가 성하면 잡음
+		if ghost.tag == "wraith" and logic.unit_lit(ghost) and logic.eyes_on(ghost).size() <= 1 and logic.get_lord().hp_ratio() > 0.5 and logic.snatch(ghost):
+			return true
 	if _bless(logic):  # ④ 동료가 위험하면 피의 가호부터 (지닌 피를 장막에 먼저 써 버리지 않게)
 		return true
 	# ③ 어둠 속에 아무도 없음: 박쥐 장막 → 속삭임 (지닌 피가 넉넉할 때만). 적이 아직 동료를 못 알아챈 동안은 아낌 (불이 다시 켜질 때쯤에야 싸움이 붙음)
@@ -173,7 +176,7 @@ static func foes(logic: DarkBattleLogic) -> Array:
 
 ## 어둠 속의 적
 static func dark_foes(logic: DarkBattleLogic) -> Array:
-	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.unit_lit(u) and u.tag != "wraith")  # 망령은 어둠 속에서 안 잡힘
+	return foes(logic).filter(func(u: DarkUnit) -> bool: return not logic.unit_lit(u) and (u.tag != "wraith" or u.charmed > 0.0))  # 망령은 어둠 속에서 안 잡힘
 
 
 static func skill_of(logic: DarkBattleLogic, id: String) -> SkillData:

@@ -30,6 +30,8 @@ extends Resource
 @export_group("노림 (DarkMenace)")
 ## 망령이 지닌 피를 빼앗는 양 (이보다 적게 지녔으면 안 노림) · 사제의 찬송이 낫게 하는 적 최대 HP 비율
 @export var drain_blood: int = 3
+## 피를 써서 헛손질하게 하면 망령의 형체가 드러나는 초 (어둠 속에서도 낚아챌 수 있음)
+@export var wraith_bare: float = 4.0
 @export var hymn_heal: float = 0.08
 ## 나오는 전투 종류 · 첫 번째까지 · 그다음 사이 · 자세를 잡는 초 · 손에 끊겼을 때 휘청이는 초
 @export var menace_kinds: PackedStringArray = PackedStringArray(["night"])

@@ -38,7 +38,11 @@ func _init(p_logic: DarkBattleLogic) -> void:
 	_wait = logic.dark.menace_first
 	logic.skill_used.connect(func(id: String) -> void:  # 망령: 피를 써 버리면 빼앗을 것이 흐트러짐
 		if by != null and kind == Kind.DRAIN and _costs(id):
-			_stop("피는 이미 흘렀다"))
+			var ghost: DarkUnit = by
+			_stop("피는 이미 흘렀다")
+			ghost.charmed = logic.dark.wraith_bare  # 허공을 움킨 망령: 잠깐 형체가 드러나 어둠 속에서도 손에 잡힘
+			logic.freeze(ghost, logic.dark.whisper_hold)
+			logic.skill_felt.emit(ghost, "charm", "형체가 드러났다! ×%s" % String.num(logic.dark.charm_mult, 1)))
 
 
 ## 이 전투에 「노림」이 있나: 정한 종류이고, 진행표 · 강한 몹 장치가 이미 질문을 던지지 않는 전투

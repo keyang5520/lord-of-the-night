@@ -2086,7 +2086,7 @@ func snatch_block_reason(target: DarkUnit) -> String:
 		return "눈이 부셔요 (%s초)" % _sec(ceilf(dazzle * 10.0) / 10.0)
 	if in_web(target.pos):
 		return "거미줄이 손을 막아요 (끌어내야 함)"
-	if target.tag == "wraith" and not unit_lit(target) and true_form_left <= 0.0:  # 망령: 어둠 속에서는 안 잡힘 (규칙을 뒤집는 적)
+	if target.tag == "wraith" and not unit_lit(target) and true_form_left <= 0.0 and target.charmed <= 0.0:  # 망령: 어둠 속에서는 안 잡힘 (규칙을 뒤집는 적)
 		return "어둠 속의 망령은 손에 안 잡혀요 (불빛 안에서만)"
 	return ""
 
