@@ -117,7 +117,7 @@ static func step_of(id: String) -> Dictionary:
 
 static func chapter_title(n: int) -> String:
 	var names: PackedStringArray = table().chapters
-	return "%d장 · %s" % [n, names[n - 1] if n >= 1 and n <= names.size() else ""]
+	return "서장 %d장 · %s" % [n, names[n - 1] if n >= 1 and n <= names.size() else ""]
 
 
 ## 서장 중인가 (끝났거나 건너뛰면 false)

@@ -12,6 +12,7 @@ func _init() -> void:
 	_run("옛 저장의 동료: 무작위 · 옛 ★4 · 기다리던 사람 · 도착 예정", _test_hunters)
 	_run("밤 중단 저장: 지도 능력 값 · 새 값이 없는 저장", _test_night)
 	_run("새 저장 왕복 (새 규칙끼리)", _test_round_trip)
+	_run("밤 지도 진행: 장면 · 마을 깃발이 있어도 남음, 옛 지도만 비움", _test_map_flags)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
@@ -182,3 +183,20 @@ func _test_round_trip() -> void:
 		old.erase(key)
 	var old_run: RunState = RunState.from_dict(run.plan, old)
 	_check(not old_run.coffin_spent and not old_run.prayer_spent and old_run.battles_tonight == 0 and old_run.decree_night_minutes == 0, "값이 없는 옛 저장은 안 쓴 것으로")
+
+
+## 울음소리 장면 · 종족 마을 첫 방문 깃발은 자리 이름이 아니라, 불러올 때 옛 지도로 잘못 보고 진행을 모두 지웠음
+func _test_map_flags() -> void:
+	for extra: String in ["seen:p_howl", "seen:village:wolf_village"]:
+		var run := RunState.new(load("res://data/run/stage1_field.tres"))
+		run.start()
+		run.field_flags = {"seen:e_t4": true, "slain:e_t5": true, "clue:east:1": true, "base_open:e_t7": true, extra: true}
+		run.deploy_site = "e_t7"
+		var loaded: RunState = RunState.from_dict(run.plan, run.to_dict())
+		_check(loaded.field_flags == run.field_flags and loaded.deploy_site == "e_t7", "%s: 거점 · 흔적 · 출전 위치 그대로" % extra)
+	var old := RunState.new(load("res://data/run/stage1_field.tres"))
+	old.start()
+	old.field_flags = {"seen:castle": true, "seen:bandit_camp": true, "outpost:bandit_fort": true}
+	old.deploy_site = "bandit_fort"
+	var cleared: RunState = RunState.from_dict(old.plan, old.to_dict())
+	_check(cleared.field_flags.is_empty() and cleared.deploy_site == "castle", "옛 지도 (C-117 전) 저장: 깃발 · 출전 위치를 비움")

@@ -582,7 +582,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 	if String(b.assigned) == "":
 		slot.text = "+"
 		slot.add_theme_color_override("font_color", CozyTheme.WARN)
-		slot.tooltip_text = "빈 감독 칸 (동료 1명) — 누르면 옆에 동료 목록 (동료가 감독하면 효율 +20%, 맞는 동료 +50%)"
+		slot.tooltip_text = "빈 감독 칸 (관리인 1명) — 누르면 옆에 관리인 목록 (관리인이 감독하면 효율 +20%, 맞는 관리인 +50%)"
 		col.add_child(_text("감독 앉히기", 11, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
 		return card
 	var unit_id: String = String(b.assigned)

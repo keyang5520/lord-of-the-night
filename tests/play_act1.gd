@@ -9,9 +9,9 @@ extends SceneTree
 ##   days=30    이 날을 넘기면 멈춤
 ## 주의: user:// 의 저장 파일을 새로 만든다. 5분쯤 걸림.
 
-const BUILD_ORDER: Array[Array] = [["hovel", 1], ["storehouse", 1], ["lumber_yard", 1], ["canteen", 1], ["hunters_guild", 1], ["farm", 1], ["quarry", 1],
+const BUILD_ORDER: Array[Array] = [["hovel", 1], ["storehouse", 1], ["lumber_yard", 1], ["canteen", 1], ["hunters_guild", 1], ["farm", 1], ["quarry", 1], ["smithy", 1],
 	["forager_hut", 1], ["tax_office", 1], ["sawmill", 1], ["farm", 2], ["hospital", 1], ["storehouse", 2]]
-const SEAT_ORDER: Array[String] = ["canteen", "farm", "forager_hut", "lumber_yard", "quarry", "tax_office"]
+const SEAT_ORDER: Array[String] = ["canteen", "farm", "forager_hut", "lumber_yard", "quarry", "tax_office", "smithy"]
 ## 도울 때 7일부터 함께하는 동료
 const HELP_COMPANIONS: Array[String] = ["h_brann", "h_sera", "h_elin"]
 ## 밤 지도에서 자동으로 고르지 않는 것 (charm · force · raid = 마을 약탈: 적대가 되어 그 마을 포탈이 안 열림)
@@ -129,7 +129,7 @@ func _clear_windows(scene: Node) -> void:
 
 func _press_confirm(yes: bool) -> bool:
 	for box in root.find_children("*", "", true, false):
-		if box is ConfirmBox and not box.is_queued_for_deletion() and yes and not box.yes_button.disabled:
+		if box is ConfirmBox and not box.is_queued_for_deletion() and yes and is_instance_valid(box.yes_button) and not box.yes_button.disabled:
 			box.close(true)
 			return true
 	return false
@@ -268,6 +268,9 @@ func _manage(t: TerritoryLogic) -> void:
 	if t.stage_up_block_reason() == "":
 		t.stage_up()
 	var run: RunState = gs.run
+	_build(t, "portal")  # 새 이야기 (C-320): 포탈이 있어야 거점에서 출발
+	for data: ExclusiveData in run.exclusive_list():  # 서장 「송곳니 목걸이」와 동료 전용 아이템 (C-264)
+		run.craft_exclusive(data)
 	if run.opening.active():
 		for g: Dictionary in run.gear:
 			if String(g.id) == "ashen_fang_tooth" and run.gear_wearer(int(g.uid)) == "":

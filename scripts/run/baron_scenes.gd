@@ -64,7 +64,7 @@ static func varg_ledger(run: RunState) -> StoryScript:
 static func supper(run: RunState) -> StoryScript:
 	var pages: Array[Dictionary] = [{"bg": "supper", "left": "sebas", "right": "mirabel", "lines": [
 		_narr("식당에 불을 다 켰다. 오늘은 자리가 모자란다."),
-		_say("sebas", "내일 밤 일은 내일 밤에 하시고, 오늘은 앉으시지요.", "smile"),
+		_say("sebas", "밤 일은 밤에 하시고, 우선 앉으시지요. 식은 국은 아무도 용서하지 않습니다.", "smile"),
 	]}]
 	for named: String in BaronPlan.bond_list(run):
 		pages.append({"bg": "supper", "left": named, "right": "mirabel", "lines": [_say(named, String(BaronPlan.SUPPER[named]))]})

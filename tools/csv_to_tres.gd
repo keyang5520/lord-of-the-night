@@ -276,7 +276,7 @@ func _build_all() -> void:
 	for row in _read_csv("quests.csv"):  # 의뢰 게시판 (C-114)
 		_make_quest(row)
 	_make_opening(_read_csv("prologue.csv"), "res://data/story/prologue.tres", PackedStringArray(["빈 마을", "첫 사냥", "돌아온 아침"]))  # 서장 퀘스트 (C-139 · C-143: 3장)
-	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 사냥꾼", "숲의 주인", "돌아온 아침"]))  # 새 이야기 24단계 (C-228: 5장)
+	_make_opening(_read_csv("prologue_oath.csv"), "res://data/story/prologue_oath.tres", PackedStringArray(["빈 마을", "첫 사냥", "빚진 용병", "숲의 주인", "돌아온 아침"]))  # 새 이야기 24단계 (C-228: 5장)
 	_make_main_quest(_read_csv("main_quest.csv"), "res://data/story/main_quest.tres")  # 메인 퀘스트 하위 단계 (C-141)
 	_make_main_quest(_read_csv("main_quest_oath.csv"), "res://data/story/main_quest_oath.tres")  # 새 이야기의 메인 퀘스트 (C-321)
 	_make_side_quests(_read_csv("side_quests.csv"))  # 서브 퀘스트 (C-141)

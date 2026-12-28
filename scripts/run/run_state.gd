@@ -3520,7 +3520,9 @@ func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 		if not field_flags.has("base_open:" + at):
 			field_flags["base_open:" + at] = true
 			edict_set.grow("plant_banner")
-			lines.append("버리고 간 야영지를 차지했습니다. 이제 %s에서 밤을 시작할 수 있습니다." % String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", "고블린 땅굴 시장")))
+			lines.append("버리고 간 야영지를 차지했습니다. %s" % _base_start_text(at, "고블린 땅굴 시장"))
+			if oath_story:
+				territory.offer_portal()  # C-320: 거점을 연 다음 날
 	else:
 		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
 		lines.append_array(HuntersLogic.apply_damage(territory, held + 1, prep))
@@ -4102,7 +4104,14 @@ func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	if not field_flags.has("base_open:" + r.varg_base):
 		field_flags["base_open:" + r.varg_base] = true
 		edict_set.grow("plant_banner")
-	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (동쪽 %s에서 밤을 시작할 수 있습니다)" % String((load(FRONTIER_MAP) as NightMapData).site(r.varg_base).get("name", "방앗간 마을")))
+		territory.offer_portal()  # C-320: 거점을 연 다음 날
+	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (%s)" % _base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
+
+
+## 거점이 열렸을 때 한 줄: 새 이야기는 성의 포탈 건물이 있어야 거점에서 출발 (C-320). 포탈 없이도 되는 곳 (C-325 방앗간 마을)은 deploy_options를 따름
+func _base_start_text(at: String, fallback: String) -> String:
+	var base_name: String = String((load(FRONTIER_MAP) as NightMapData).site(at).get("name", fallback))
+	return ("성의 포탈을 고치면 %s에서 밤을 시작할 수 있습니다." if oath_story and portal_level() < 1 and not deploy_options().any(func(o: Dictionary) -> bool: return o.id == at) else "이제 %s에서 밤을 시작할 수 있습니다.") % base_name
 
 
 ## 해 질 녘 · 영주 집 창 한 줄 (C-134): 「남작군 — 성까지 n칸」 ("" = 없음 · 사라짐)
@@ -4257,6 +4266,16 @@ func _rescue_pin_info(list: Array[RescueData]) -> Array[Dictionary]:
 
 
 static func rescue_info(data: RescueData) -> Dictionary:
+	if not _rescue_infos.has(data.id):
+		_rescue_infos[data.id] = _read_rescue_info(data)
+	return (_rescue_infos[data.id] as Dictionary).duplicate(true)
+
+
+## 구출 id → rescue_info (밤 지도를 다시 그릴 때마다 전투 파일을 읽지 않게)
+static var _rescue_infos: Dictionary = {}
+
+
+static func _read_rescue_info(data: RescueData) -> Dictionary:
 	var battle: EncounterData = load(rescue_battle_path(data.id))
 	return {"named": data.id, "name": data.display_name, "site": data.night_site, "title": data.night_title, "hint": data.night_hint, "level": battle.enemy_level, "mult": [battle.enemy_hp_mult, battle.enemy_atk_mult],
 		"enemies": "|".join(PackedStringArray(battle.enemies.map(func(u: UnitData) -> String: return u.id)))}
@@ -4333,6 +4352,11 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	var gained: Dictionary = {}
 	var before_loss: Dictionary = {}  # 귀환 정산 그림 칸: 새벽 손실 전 수 (빨갛게 줄어드는 연출, C-094)
 	edict_set.grow("night_atlas", night.revealed)  # 칙령 「밤의 지도책」
+	if night.blood_spent != 0:  # 지도 능력 · 제단에 쓴 영지 피 (C-053). 번 피보다 먼저 빼야 상한에서 덜 잘림
+		if territory != null:
+			territory.blood = maxi(territory.blood - night.blood_spent, 0)
+		else:
+			blood = maxi(blood - night.blood_spent, 0)
 	for key: String in night.loot:
 		var amount: int = night.loot[key]
 		var full: int = amount
@@ -4392,11 +4416,6 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 			hp["lord"] = maxi(int(hp.get("lord", 1)), 1)
 		elif back > 0:
 			night.notes.append("남은 지닌 피 %d은 창고로 돌려놓았습니다." % back)
-	if night.blood_spent != 0:  # 지도 능력 · 제단에 쓴 영지 피 (C-053)
-		if territory != null:
-			territory.blood = maxi(territory.blood - night.blood_spent, 0)
-		else:
-			blood = maxi(blood - night.blood_spent, 0)
 	if night.fake_hunt_done and territory != null:  # 가짜 뱀파이어 사냥 → 내일 새벽 의심 − (C-057)
 		territory.secret.fake_hunt()
 	if night.suspicion > 0 and territory != null:
@@ -5739,20 +5758,29 @@ func migrate_portal_sites() -> void:
 		siege.site = NightMapLogic.renamed_site(String(siege.site))
 
 
-## 옛 지도 (C-117 전)의 저장인가: 지금 지도에 없는 자리의 깃발이 있으면 밤 지도 깃발 · 출전 위치 · 보복 예고를 비움. 비웠으면 true
+## 옛 지도 (C-117 전)의 저장인가: 자리 깃발 가운데 지금 지도의 자리가 성 말고 하나도 없으면 밤 지도 깃발 · 출전 위치 · 보복 예고를 비움. 비웠으면 true.
+## 「seen:p_howl」 · 「seen:village:<마을>」처럼 자리가 아닌 깃발이 섞여 있어도 지금 지도의 저장은 안 지움
 func drop_old_map_flags() -> bool:
 	var map: NightMapData = load(FRONTIER_MAP)
 	var intros: Array[String] = map.intro_ids()  # 「seen:<연출>」(C-167)은 자리가 아님: 브람을 구한 저장이 옛 지도로 보이지 않게 (C-224)
+	var unknown: bool = false
 	for key: String in field_flags:
-		if intros.has(key.trim_prefix("seen:")):
+		if key.begins_with("outpost:"):
+			unknown = true
+		if not (key.begins_with("seen:") or key.begins_with("shown:")) or intros.has(key.trim_prefix("seen:")):
 			continue
-		if key.begins_with("outpost:") or ((key.begins_with("seen:") or key.begins_with("shown:")) and map.site(key.get_slice(":", 1)).is_empty()):
-			field_flags.clear()
-			deploy_site = "castle"
-			portal_pick = ""
-			siege = {}
-			return true
-	return false
+		var at: String = key.get_slice(":", 1)
+		if map.site(at).is_empty():
+			unknown = true
+		elif at != "castle":
+			return false
+	if not unknown:
+		return false
+	field_flags.clear()
+	deploy_site = "castle"
+	portal_pick = ""
+	siege = {}
+	return true
 
 
 ## 심문으로 얻은 정보 (dungeon.md 2장): 정보 1개당 숨은 곳 1곳을 이 밤 필드에 미리 드러냄

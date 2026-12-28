@@ -86,7 +86,11 @@ func _test_flags() -> void:
 	gs.save_run()
 	gs.load_run()
 	_check(before.all(func(key: String) -> bool: return gs.run.field_flags.has(key)) and gs.run.deploy_site == "e_t7", "깃발 %d개 · 출전 위치가 그대로 (%d개)" % [before.size(), gs.run.field_flags.size()])
-	gs.run.field_flags["seen:없는_자리"] = true
+	gs.run.field_flags["seen:village:wolf_village"] = true  # 자리가 아닌 깃발이 섞여도 안 지움
+	gs.save_run()
+	gs.load_run()
+	_check(gs.run.field_flags.has("seen:village:wolf_village") and before.all(func(key: String) -> bool: return gs.run.field_flags.has(key)), "마을 첫 방문 깃발이 있어도 진행 그대로")
+	gs.run.field_flags = {"seen:castle": true, "seen:bandit_camp": true}
 	gs.save_run()
 	gs.load_run()
 	_check(gs.run.field_flags.is_empty(), "정말 옛 지도의 저장은 전처럼 비움")

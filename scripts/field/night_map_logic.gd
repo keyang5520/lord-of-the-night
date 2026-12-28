@@ -783,8 +783,14 @@ static var abilities_override: Variant = null
 static func abilities_on(p_rules: FieldRules = null) -> bool:
 	if abilities_override != null:
 		return bool(abilities_override)
-	var r: FieldRules = p_rules if p_rules != null else load("res://data/field/rules.tres") as FieldRules
+	if p_rules == null and _kept_rules == null:
+		_kept_rules = load("res://data/field/rules.tres")
+	var r: FieldRules = p_rules if p_rules != null else _kept_rules
 	return r != null and r.map_abilities_on
+
+
+## 밤 규칙을 한 번 읽어 계속 쥠. 낮에는 쥔 곳이 없어 load()마다 디스크에서 다시 읽었음 (짓기 목록이 건물마다 불러 화면이 0.5초씩 멎음)
+static var _kept_rules: FieldRules = null
 
 
 ## 밤에 버는 영지 피의 비율 (C-321, 규칙 night_blood_mult). blood_override: 테스트가 비율을 고정할 때 (null = 규칙 그대로)

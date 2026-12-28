@@ -84,7 +84,7 @@
 | --- | --- | --- |
 | 1 · 빈 마을 | 1일 낮 | `p_carpenter` 토빈 · `p_hut` 움막 · `p_lumber` 벌목장 · `p_interview` 떠돌이 셋 · `p_worker` 일할 손 |
 | 2 · 첫 사냥 | 1일 밤 | `p_depart` · `p_wolves` · `p_alpha` · `p_tracks` · `p_rescue` 구출과 서약 · **새 `p_howl` 큰 울음소리** · `p_return1` |
-| 3 · 빚진 사냥꾼 | 2일 낮 | `p_canteen` 식당 · `p_storage` 창고 (끝나면 송곳니 굴이 열림) |
+| 3 · 빚진 용병 | 2일 낮 | `p_canteen` 식당 · `p_storage` 창고 (끝나면 송곳니 굴이 열림) |
 | 4 · 숲의 주인 | 2일 밤 | **새 `p_depart2`** · **새 `p_pack` 길목의 무리** · `p_rest` 숨 고르기 · `p_fang` 송곳니 · **새 `p_return2`** |
 | 5 · 돌아온 아침 | 3일 새벽 ~ 낮 | `p_spoils` 전리품 · **`p_smithy` 대장간 놓기** · `p_edict` 칙령 · **`p_necklace` 목걸이 만들기** · `p_guild` 길드 → **서장 끝** |
 

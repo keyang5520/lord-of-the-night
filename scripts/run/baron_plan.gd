@@ -27,7 +27,7 @@ const BOND_ASK: Dictionary = {
 }
 ## 12일 저녁 식탁의 한마디 (결전에서 미라벨이 외치는 약속 = GimmickLamp.VOWS와 짝)
 const SUPPER: Dictionary = {
-	"h_bram": "숲에서 혼자 먹던 것보다 맛이 없군요. 그런데 더 먹게 됩니다.",
+	"h_bram": "숲에서 혼자 먹던 것보다 맛이 없소. …그런데 더 먹게 되는군.",
 	"h_brann": "이번에도 앞은 내가 서. 미끼 말고.",
 	"h_kas": "떠나도 된다길래. 하루 더 있어 봤지.",
 	"h_sera": "여기 밥값은 정말 안 세는 거죠?",

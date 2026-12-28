@@ -94,6 +94,12 @@ func _defend() -> void:
 	get_tree().change_scene_to_file(GameState.BATTLE_SCENE)
 
 
+## 개간 신청 접수 소식 (C-136): 편지를 보낸 날 해 질 녘. 새 이야기 (C-228)는 2일 식당 뒤에 보내므로 2일, 아니면 1일
+func _letter_answered() -> bool:
+	if _run.territory == null:
+		return false
+	return _night_day() == (2 if _run.oath_story else 1) and (_run.territory.audit.ledger_told or not _run.oath_story)
+
 
 func _refresh() -> void:
 	for child in _box.get_children():
@@ -104,8 +110,9 @@ func _refresh() -> void:
 		_hunters_panel()
 	else:
 		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
-		if _night_day() == 1 and _run.territory != null:  # C-136: 1일 해 질 녘, 개간 신청 접수
-			_label(_run.story_text("한스: 「접수됐답니다. 7일에 온대요.」"), 14, Color(0.85, 0.8, 0.65))
+		if _letter_answered():
+			var hans: bool = _run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
+			_label(_run.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"), 14, Color(0.85, 0.8, 0.65))
 
 	var deploys: Array[Dictionary] = _run.deploy_options()
 	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
