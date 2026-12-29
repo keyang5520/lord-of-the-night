@@ -106,7 +106,7 @@ func _win() -> void:
 		var encounter: EncounterData = run.night_encounter(asks[0])
 		_check(encounter.dark_kind == "rescue" and encounter.beats != null and String(encounter.party[-1].id) == GuestIds.RESCUE, "%s: 구출 전투 · 손님으로 갇힌 동료" % named)
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-		_check(run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == SKILL[named]) and run.gear_rack.exclusives.get(named, "") == "core" and run.rescue_log.oath_scenes.is_empty(), "%s: 스킬 · 전용 재료 한 번 · 서약 장면은 다시 안 보임" % named)
+		_check(run.training.lord_known().any(func(s: SkillData) -> bool: return s.id == SKILL[named]) and not run.gear_rack.exclusives.has(named) and run.rescue_log.oath_scenes.is_empty(), "%s: 스킬 · 전용 재료는 안 줌 (숨은 자리) · 서약 장면은 다시 안 보임" % named)
 		run.rescue_log.on_rescued("oath:" + named)
 		_check(run.hunter_list.size() == 3, "%s: 두 번 불러도 한 명" % named)
 		night.site = "castle"
@@ -129,10 +129,11 @@ func _win() -> void:
 	full.rescue_log.place_oath_skill(1)
 	_check(full.training.lord_equipped()[1] == "dh_snuff" and full.training.lord_equipped().size() == 4 and full.rescue_log.oath_swap == "", "2번 칸과 바꿈 %s" % [full.training.lord_equipped()])
 	full.rescue_log.win_oath_rescue("h_kas")
-	_check(not full.gear_rack.exclusives.has("h_kas") and full.rescue_log.rescue_cores == (["h_kas"] as Array[String]), "하룻밤에 재료 하나: 둘째는 새벽에")
+	_check(not full.gear_rack.exclusives.has("h_kas") and full.rescue_log.rescue_cores.is_empty(), "구해도 재료는 없음")
+	full.rescue_log.rescue_cores.append("h_kas")  # 옛 저장: 새벽에 건네받기로 한 재료
 	night2.site = "castle"
 	_next_dawn(full, night2)
-	_check(full.gear_rack.exclusives.get("h_kas", "") == "core", "새벽에 건네받음")
+	_check(full.gear_rack.exclusives.get("h_kas", "") == "core", "옛 저장의 밀린 재료는 새벽에 건네받음")
 	_check(full.held_hunters() == 0 and full.hunter_room() == (full.hunter_cap() > 0), "서약한 동료는 길드 자리를 안 차지 (%d명)" % full.hunter_list.size())
 
 
@@ -281,7 +282,7 @@ func _late() -> void:
 		var night: NightMapLogic = _night(run)
 		_check(String(night.pin_at(String(SITE[named])).get("oath_rescue", "")) == named, "%s: %d일 밤에도 같은 자리" % [named, run.current_day()])
 		run.rescue_log.win_oath_rescue(named)
-		_check(run.hunter_list.size() == size + 1 and run.gear_rack.exclusives.get(named, "") == "core" and run.training.lord_known().any(func(k: SkillData) -> bool: return k.id == SKILL[named]), "%s: 늦게 구해도 합류 · 스킬 · 재료" % named)
+		_check(run.hunter_list.size() == size + 1 and run.training.lord_known().any(func(k: SkillData) -> bool: return k.id == SKILL[named]), "%s: 늦게 구해도 합류 · 스킬" % named)
 	# 남작군 깃발이 카스 자리 (동 4칸)에
 	var flag: RunState = _run_at(9, ["h_sera", "h_elin"])
 	flag.baron_front.baron_flag = {"k": 4, "base": 8, "day": 8}

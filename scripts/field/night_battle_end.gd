@@ -284,9 +284,8 @@ func _boss_spoils(at: String) -> void:
 			night.story_pending = NightMapLogic.VARG_LEDGER
 			night.notes.insert(0, "미라벨의 일기: 「길을 안내한 사냥꾼이 있었다. 등불 하나. 그 등불이 남작이 되어 있었다.」")
 			night.reveal_hidden("vampire_keep", "세바스: 「장부 끝장에 옛 지도가 끼워져 있었습니다. 남과 서 사이 — 붉은 문장이 그려진 자리입니다.」")  # C-176
-	if night.map.strong.has(at) and String(night.map.strong[at].unit) == "ash_fang":  # 잿빛 송곳니 (C-139 서장 21): 정해진 장신구
-		night.specials.append({"type": "exclusive", "id": "h_bram"})  # 새 이야기 (C-264): 하겐 전용 아이템의 핵심 재료 (장신구 대신)
-		night.message.emit("송곳니의 이빨을 뽑았다. (하겐 전용 아이템 재료)")
+	if night.map.strong.has(at) and String(night.map.strong[at].unit) == "ash_fang":  # 잿빛 송곳니 (C-139 서장 21): 이빨은 여기 없음
+		night.message.emit("송곳니의 입을 벌려 보니, 이빨 하나가 비어 있다. 하겐이 그 자리를 오래 본다.")  # 이빨은 숨은 자리에 (CoreHunt)
 	else:
 		night.specials.append({"type": "trinket", "source": "boss"})  # 보스 장신구 (C-056)
 

@@ -55,15 +55,12 @@ func _test_gear_smithy() -> void:
 	t.ore = 4
 	t.buildings.append({"uid": t.next_uid, "id": "smithy", "pos": Vector2i(24, 14), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	t.next_uid += 1
-	# 주인이 있어야 (C-281): 만들기 · 도구 · 강화 · 속성이 같은 까닭, 볼크 (감독)는 주인을 대신 못 함
-	const NO_SMITH: String = "대장간에 일할 사람이 없습니다"
+	# 주인 칸이 비어도 만들기 · 도구가 됨 (2026-12-29). 앉히면 효율만큼 덤
 	var forge: Dictionary = SmithyWork.smithy(t)
-	var sample: Dictionary = {"uid": 0, "id": "iron_blade", "grade": 1, "plus": 3, "element": "", "label": "", "fails": 0}
-	var blocks: Callable = func() -> Array: return [SmithyWork.craft_block_reason(t, blade), SmithyWork.tool_block_reason(t), run.gear_rack.enhance_block_reason(sample), run.gear_rack.element_block_reason(sample, "dark")]
-	_check(blocks.call().all(func(why: String) -> bool: return why == NO_SMITH) and not SmithyWork.order_craft(t, blade) and not SmithyWork.order_tool(t) and t.orders.is_empty() and t.steel == 4, "주인이 없으면 만들기 · 도구 · 강화 · 속성 모두 막힘 %s" % [blocks.call()])
+	_check(not t.has_owner(forge) and SmithyWork.smithy_block(t) == "" and SmithyWork.craft_block_reason(t, blade) == "" and SmithyWork.max_orders(t) == 1, "빈자리여도 만들 수 있음 (하루 1개)")
 	run.sync_companions_to_territory()
 	Foremen.assign(t, "blacksmith", forge.uid)
-	_check(String(forge.assigned) == "blacksmith" and SmithyWork.smithy_block(t) == NO_SMITH, "볼크만 있어도 막힘")
+	_check(String(forge.assigned) == "blacksmith" and SmithyWork.craft_grade(t) >= BattleTypes.Grade.UNCOMMON, "볼크가 감독이면 고급")
 	Foremen.unassign(t, "blacksmith")
 	var smith: Dictionary = t.book.people[0]
 	t.book.seat(smith, forge.uid)
@@ -86,7 +83,7 @@ func _test_gear_smithy() -> void:
 	_check(SmithyWork.craft_block_reason(t, load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
 	t.book.unseat(smith)
 	t.minute = 780
-	_check(SmithyWork.smithy_block(t) == NO_SMITH and SmithyWork.order_progress(t) == 0.5, "주문한 뒤 주인을 빼도 진행은 계속 (C-281)")
+	_check(not t.has_owner(forge) and SmithyWork.order_progress(t) == 0.5, "주문한 뒤 주인을 빼도 진행은 계속 (C-281)")
 	t.minute = was
 	t.rules = t.rules.duplicate()
 	t.rules.critical_per_efficiency = 0.0

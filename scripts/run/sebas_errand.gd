@@ -5,8 +5,6 @@ extends RefCounted
 ## 고른 것은 RunState.field_flags에 "errand:<id>" = "a" | "b" → 저장 · 밤 지도 (night.flags)가 그대로 봄. 화면을 모름.
 
 const SETTLED: String = "errand_done:"
-## 자원 이름이 아니라 규칙으로 처리하는 fx
-const RULE_FX: Array[String] = ["soft", "soft_hp", "suspicion", "drop", "scale", "satiety", "fatigue", "flag", "hunted", "finale"]
 
 
 ## 그날의 줄 ({} = 없음). 12일 뒤로는 결전 준비 한 번, 그다음은 되풀이 (id에 날이 붙음)
@@ -46,6 +44,16 @@ static func open_row(run: RunState) -> Dictionary:
 static func _met(run: RunState, row: Dictionary) -> void:
 	if String(row.id) == "d4" and run.territory.audit.envoy_choice == "":
 		run.territory.audit.envoy_choice = "polite"
+
+
+## 이쪽을 시키면 얻고 잃는 것 모두: 한 일 + 안 시킨 쪽의 뒤탈 (단추 글 · 테스트)
+static func outcome(row: Dictionary, side: String) -> Dictionary:
+	var did: Dictionary = row[side]
+	var left: Dictionary = row["b" if side == "a" else "a"]
+	var out: Dictionary = ChoiceFx.merged(did.get("fx", {}), left.get("miss_fx", {}))
+	if String(did.get("gain", "")) != "":
+		out["night"] = String(did.gain)
+	return out
 
 
 ## 시킴. 기록에 남길 말
@@ -94,9 +102,9 @@ static func dawn(run: RunState, new_day: int) -> Array[String]:
 	run.field_flags[SETTLED + id] = true
 	var did: Dictionary = row[side]
 	var left: Dictionary = row["b" if side == "a" else "a"]
-	_apply(run, did.get("fx", {}), String(did.title))
-	if String(did.get("dawn", "")) != "":
-		out.append(String(did.dawn))
+	var got: String = _apply(run, did.get("fx", {}), String(did.title))
+	if String(did.get("dawn", "")) != "" or got != "":
+		out.append((String(did.dawn) if String(did.get("dawn", "")) != "" else "세바스: 「%s」" % did.title) + got)
 	var miss: Dictionary = left.get("miss_fx", {})
 	if int(miss.get("suspicion", 0)) > 0:  # 자애: 안 시킨 숨기기를 마을이 대신
 		var covered: String = RulePath.covers(run.territory, run.field_flags, String(left.title))
@@ -107,30 +115,23 @@ static func dawn(run: RunState, new_day: int) -> Array[String]:
 		var said: String = String(left.miss)
 		if int(miss.get("hunted", 0)) > 0:
 			said = _hunted(run, said, String(left.get("miss_else", "")))
-		_apply(run, miss, String(left.title))
-		out.append(said)
+		out.append(said + _apply(run, miss, String(left.title)))
 	return out
 
 
-static func _apply(run: RunState, fx: Dictionary, why: String) -> void:
+## 바로 바뀌는 것을 하고 「 (금화 +40 · 의심 +7)」
+static func _apply(run: RunState, fx: Dictionary, why: String) -> String:
 	var t: TerritoryLogic = run.territory
-	for key: String in fx:
-		match key:
-			"suspicion":
-				var change: int = int(fx[key]) - (LieThread.cough(run) if int(fx[key]) < 0 else 0)
-				var spare: int = -(t.suspicion + change)
-				t.secret.add(change, "못 챙긴 일" if change > 0 else why)
-				if spare > 0:  # 더 내릴 의심이 없으면 그만큼 마을이 영주를 믿음
-					LieThread.add_trust(run)
-					t.add_scale(ceili(spare / 2.0), why)
-			"scale":
-				t.add_scale(int(fx[key]), why)
-			"satiety", "fatigue":
-				for p: Dictionary in t.book.people:
-					p[key] = clampi(int(p[key]) + int(fx[key]), 0, 100)
-			_:
-				if not RULE_FX.has(key):
-					t.gain(key, int(fx[key]))
+	var now: Dictionary = fx.duplicate()
+	var spare: int = 0
+	if int(now.get("suspicion", 0)) < 0:
+		now.suspicion = int(now.suspicion) - LieThread.cough(run)
+		spare = -(t.suspicion + int(now.suspicion))
+	var done: Dictionary = ChoiceFx.apply(t, now, "못 챙긴 일" if int(now.get("suspicion", 0)) > 0 else why)
+	if spare > 0:  # 더 내릴 의심이 없으면 그만큼 마을이 영주를 믿음
+		LieThread.add_trust(run)
+		done["scale"] = int(done.get("scale", 0)) + t.add_scale(ceili(spare / 2.0), why)
+	return ChoiceFx.done_text(done)
 
 
 ## 추적자가 피난민 하나를 끌고 감. 받은 피난민이 없으면 다른 글

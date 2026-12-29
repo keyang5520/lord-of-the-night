@@ -42,8 +42,8 @@ const NOT_READY_COOK_LINE: String = "서장 · 숲의 주인은 내일 — 낮�
 const NOT_READY_COOK_MORE_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 식당 요리사 칸에 한 명을 앉히고 %s 갖추세요 (지금은 성으로 귀환)"
 ## 낮 「따뜻한 한 끼」: 식당을 이미 놓았으면 할 일 줄의 끝 조건은 요리사만
 const COOK_GOAL: String = "식당 요리사 칸에 1명 앉히기 (노는 사람이 없으면 벌목장에서 빼기)"
-## 「뿌릴 땅」 · 「송곳니 목걸이」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
-const HAND_STEPS: Dictionary = {"p_field": "farm", "p_necklace": "smithy"}
+## 「뿌릴 땅」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
+const HAND_STEPS: Dictionary = {"p_field": "farm"}
 const NO_HAND_HINT: String = " (노는 사람이 없으면 벌목장에서 빼기)"
 ## 「누울 자리」 (p_beds): 이만큼만 놓으면 끝 (첫날 움막 + 하나 더). 움막이 1인용이라 모두 재우기를 목표로 하면 넷을 더 놓으며 나무만 기다렸음. 나머지는 하고 싶을 때
 const BEDS_GOAL: int = 2
@@ -53,6 +53,7 @@ const BEDS_COUNT: String = " (침대 %d/%d)"
 ## 「이빨을 벼릴 곳」 (p_smithy): 새 이야기에서 이 단계가 차례가 됐는데 대장간 값의 이 재료가 모자라면 그 값까지 한 번만 채워 줌.
 ## 첫 전리품의 판자 · 벽돌이 대장간 값과 딱 같아, 그사이 연구에 하나만 써도 벽돌 가마 (연구 둘 뒤)가 설 때까지 서장이 멈췄음
 const SMITHY_STEP: String = "p_smithy"
+const NECKLACE_STEP: String = "p_necklace"
 const SMITHY_BUILDING: String = "smithy"
 const SMITHY_STOCK: Array[String] = ["plank", "brick"]
 const SMITHY_STOCK_NOTE: String = "smithy_stock"
@@ -162,6 +163,8 @@ func current(night: bool) -> Dictionary:
 ## 아직 그 단계의 날 (표의 from)이 안 됐나
 func _too_early(s: Dictionary) -> bool:
 	var run: RunState = _r()
+	if String(s.id) == NECKLACE_STEP and run != null and not run.gear_rack.exclusives.has(BRAM):  # 이빨을 아직 못 찾음 (숨은 자리, CoreHunt): 다른 할 일을 막지 않음
+		return true
 	return run != null and run.territory != null and run.territory.day < run.rescue_log.story_date(int(s.get("from", 0)))
 
 
@@ -325,6 +328,8 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 			break
 	if not night:
 		_stock_smithy()
+		if active() and steps().all(func(s: Dictionary) -> bool: return done.has(String(s.id)) or String(s.id) == NECKLACE_STEP) and not _r().gear_rack.exclusives.has(BRAM):  # 이빨만 남았으면 서장은 끝. 나중에 찾으면 「어젯밤의 짐」 줄이 대장간으로
+			done.append(NECKLACE_STEP)
 	return finished
 
 
@@ -469,7 +474,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_smithy":  # 대장간을 놓으면 (C-264, 공사는 안 기다림)
 			return not _first_building("smithy").is_empty()
 		"p_necklace":
-			return run.gear_rack.exclusive_made(BRAM)
+			return run.gear_rack.exclusive_made(BRAM) or run.gear_rack.exclusive_ordered(BRAM)  # 주문하면 됨 (새벽에 완성)
 		"p_edict":
 			return run.spoils.edicts.any(func(e: String) -> bool: return e != "")
 	return false

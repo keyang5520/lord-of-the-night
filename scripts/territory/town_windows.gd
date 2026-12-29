@@ -178,7 +178,7 @@ static func open_smithy(scene: TerritoryScene, tab: String = "gear") -> void:
 		scene.smithy_screen = null
 		scene.refresh())
 	scene.smithy_screen.made_exclusive.connect(func(data: ExclusiveData) -> void:  # 벼리는 장면은 대장간 화면이 보여 줌 (C-306). 여기서는 기록만
-		scene.add_event("%s의 「%s」 완성. 세바스: 「%s」" % [data.owner_name, data.display_name, data.sebas])
+		scene.add_event("대장간: %s의 「%s」 — 새벽에 완성됩니다" % [data.owner_name, data.display_name])
 		scene.refresh())
 	scene.smithy_screen.show_exclusive.connect(func(data: ExclusiveData) -> void:  # [착용 모습 보기]: 창을 닫고 그 동료의 상태창으로 (C-264)
 		scene.smithy_screen.close()

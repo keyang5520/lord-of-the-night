@@ -212,7 +212,7 @@ func _night() -> void:
 	night.recruited.connect(run.rescue_log.on_rescued)
 	_win(night, run)
 	_check(run.opening.is_done("p_rescue") and _known(run) == ["dh_bless"] and run.rescue_log.oath_scenes.is_empty() and run.hunter_list.size() == 1 and String(run.hunter_list[0].named) == "h_brann", "이기면 브란 합류 · 피의 가호 하나 · 서약 장면은 전투 안에서 봄")
-	_check(run.gear_rack.exclusives.get("h_brann", "") == "core" and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "브란의 전용 재료 · 그 밤부터 함께 %s" % [night.party_ids])
+	_check(not run.gear_rack.exclusives.has("h_brann") and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "전용 재료는 아직 (숨은 자리) · 그 밤부터 함께 %s" % [night.party_ids])
 	_check(_reload(run).prologue_mates().size() == 1 and String(night.pin_here().get("kind", "")) != "breath", "저장 · 불러와도 동행 · 아직 숨 고르기 자리 없음")
 	_check(String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
 	_check(run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE and not night.map.site(OpeningQuest.HOME_SITE).is_empty(), "귀환 단계의 자리는 성 (%s)" % run.quests.main_site(night.flags))

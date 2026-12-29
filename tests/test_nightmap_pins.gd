@@ -292,7 +292,7 @@ func _test_hidden_sites() -> void:
 	var states: Dictionary = {}
 	for row: Dictionary in rows:
 		states[row.id] = row.state
-	_check(rows.size() == 6 and states.goblin_den == "cleared" and states.moon_gate == "known" and states.fairy_ring == "unknown", "일지 「숨은 자리」 칸 6: ? · 단서 · 깸")
+	_check(rows.size() == 11 and rows.filter(func(r: Dictionary) -> bool: return String(r.core) != "").size() == 5 and states.goblin_den == "cleared" and states.moon_gate == "known" and states.fairy_ring == "unknown", "일지 「숨은 자리」 칸 6 + 전용 재료 5: ? · 단서 · 깸")
 
 
 func _test_small_events() -> void:

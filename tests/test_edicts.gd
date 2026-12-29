@@ -197,7 +197,7 @@ func _test_all_effects() -> void:
 	_check(LieThread.cough(run) == 3, "연습한 기침")
 	run.field_flags["lie:open"] = true
 	t.suspicion = 40
-	LieThread.answer_react(run, "witness:0", false)
+	LieThread.answer_react(run, "witness:0", "soft")
 	_check(t.suspicion == 40 - t.rules.lie_react_cut - 3, "… 웃어넘기면 의심이 3 더 내려감 (%d)" % t.suspicion)
 	put.call(["night_atlas"])
 	var night: NightMapLogic = run.make_night_map()
@@ -245,6 +245,8 @@ func _test_all_effects() -> void:
 	t.rule_scale = 60
 	put.call(["benevolent_lord"])
 	run.prayer_spent = true
+	var words: String = Spoils.load_edict("benevolent_lord").effect_text  # 카드 글의 숫자 = 실제 값
+	_check(words.contains("HP가 %d%%" % roundi((load("res://data/battle/rules.tres") as BattleRules).prayer_hp * 100.0)) and words.contains("HP %d%% 보호막" % run.plan.scale_prayer_shield) and words.contains("전투마다"), "자애로운 영주: 영지의 기도가 무엇인지 적힘 (%s)" % words)
 	_check(is_equal_approx(float(s.edict_battle_values().benevolent_lord), 15.0) and s.edict_battle_values().has("land_prayer"), "자애로운 영주: 피해 −15% · 기도가 전투마다")
 	t.rule_scale = 0
 	put.call(["supply_line"])

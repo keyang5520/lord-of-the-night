@@ -91,7 +91,7 @@ func _test_react() -> void:
 	NightMemo.add(run.field_flags, 7, NightMemo.DRANK)
 	var now: Dictionary = LieThread.today(run)
 	_check(String(now.get("id", "")) == "witness:0" and String(now.kind) == "react", "놓친 목격자가 먼저 · 하루 하나")
-	LieThread.answer_react(run, "witness:0", false)
+	LieThread.answer_react(run, "witness:0", "soft")
 	_check(run.territory.suspicion == 17 and LieThread.today(run).is_empty(), "웃어넘기면 의심 −3")
 	_check(LieThread.gossip(run, 0) != "", "만난 뒤에도 하루 종일 수군거림")
 	_check(LieThread.table_witness(run)[1].contains("킥킥"), "식탁: 웃어넘긴 이야기로 돌아옴")

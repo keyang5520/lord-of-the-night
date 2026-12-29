@@ -13,12 +13,13 @@ static var ALIBI: Dictionary = GameText.dict("lie_thread", "ALIBI")
 static var ROAD: Dictionary = GameText.dict("lie_thread", "ROAD")
 ## 정해진 사람들의 물음 (차례대로 하나씩). hole = 핑계마다 어긋나 보이는 구석 · answers = 핑계마다 맞는 대답
 static var TALKS: Dictionary = GameText.dict("lie_thread", "TALKS")
+static var GIFTS: Dictionary = GameText.dict("lie_thread", "GIFTS")
 const TRUST_MAX: int = 3
 ## 움막 창에서 뒷문이 보일 때 (2일): 첫마디가 하나 더. 어긋나면 의심이 더 큼
 const BACK_DOOR: String = "아, 그리고요. 저희 움막 창에서 영주 집 뒷문이 바로 보이더라고요. 새벽에 문이 열리던데… 맨발이셨어요."
 ## 정해진 날의 차례
 const TALK_ORDER: PackedStringArray = ["window", "wine", "mirror"]
-## 어젯밤 나쁜 짓의 반응: 사람의 말 → 웃어넘김 (soft) · 겁을 줌 (hard, 저울 −)
+## 어젯밤 나쁜 짓의 반응: 사람의 말 → 웃어넘김 (soft) · 겁을 줌 (hard) · 값이 되는 것을 챙김 (take). 얻고 잃는 것은 outcomes
 static var REACTS: Dictionary = GameText.dict("lie_thread", "REACTS")
 ## 불빛 속에서 여러 번 낚아챈 밤 (목격자는 놓치지 않음): 멀리서 본 빛 이야기
 ## 정해진 물음의 날에도 어젯밤이 묻어남: 첫마디 앞에 붙는 말 (놓친 목격자 · 불빛)
@@ -248,6 +249,51 @@ static func _pick_person(run: RunState, id: String) -> int:
 	return int(from[absi(hash("%s:%d" % [id, t.day])) % from.size()].id)
 
 
+# ── 고르기 전에 보이는 것 ─────────────────────────────
+
+## 이 사람에게 할 수 있는 대답마다 얻고 잃는 것 (ChoiceFx) {대답: fx}. 단추 글 · 결과 · 테스트가 모두 이것을 봄
+static func outcomes(run: RunState, id: String) -> Dictionary:
+	var r: TerritoryRules = run.territory.rules
+	var out: Dictionary = {}
+	if TALKS.has(id):
+		for a: String in ALIBIS:
+			if a == alibi(run):
+				out[a] = {"trust": 1, "suspicion": r.lie_trap_suspicion if (TALKS[id] as Dictionary).has("trap") else -r.lie_match_cut - cough(run)}
+				continue
+			out[a] = (r.lie_gifts[a] as Dictionary).duplicate()
+			out[a]["suspicion"] = r.lie_slip_suspicion + (r.lie_door_suspicion if id == "window" and sees_back_door(run) else 0)
+			out[a]["heard"] = 1
+		if id == "mirror":
+			out["buy"] = {"suspicion": -r.lie_react_cut, "gold": -r.lie_mirror_gold}
+		return out
+	match id:
+		"march":
+			return {"all": {"people": 4, "mood": r.refugee_mood, "suspicion": r.refugee_suspicion_all, "scale": int(r.refugee_scale.all)},
+				"no_priest": {"people": 3, "suspicion": r.refugee_suspicion_some, "scale": int(r.refugee_scale.no_priest)},
+				"away": {"mood": -r.refugee_mood, "scale": int(r.refugee_scale.away)}}
+		"jonas":
+			if String(run.field_flags.get(Flags.JONAS, "")) == "drank":
+				return {"lied": {"people": 1, "who": "한나", "who_mood": r.lie_lied_mood},
+					"truth": {"people": 1, "mood": r.lie_truth_mood, "suspicion": r.lie_truth_suspicion},
+					"sent": {"suspicion": -r.lie_send_cut, "gold": -r.lie_send_gold, "scale": -r.lie_hard_scale}}
+			return {"dream": {"people": 2, "suspicion": -r.lie_spared_cut},
+				"known": {"people": 2, "plank": r.lie_known_plank, "who": "두 사람", "who_mood": r.lie_known_mood, "suspicion": r.lie_hint_suspicion}}
+	return {"soft": {"suspicion": -r.lie_react_cut - cough(run), "mood": r.lie_soft_mood, "scale": r.lie_soft_scale},
+		"hard": {"suspicion": -r.lie_hard_cut - cough(run), "mood": r.lie_hard_mood, "scale": -r.lie_hard_scale},
+		"take": {"gold": r.lie_take_gold, "suspicion": r.lie_take_suspicion}}
+
+
+## 단추 글: 대답 + 다음 줄에 얻고 잃는 것
+static func option_text(run: RunState, words: String, fx: Dictionary) -> String:
+	return words + "\n" + ChoiceFx.text(fx, run.territory)
+
+
+## 고른 대로 바뀌고 「 (…)」 글
+static func settle(run: RunState, fx: Dictionary, why: String) -> String:
+	var done: Dictionary = ChoiceFx.apply(run.territory, fx, why)
+	return ChoiceFx.done_text(ChoiceFx.merged({"people": fx.people} if fx.has("people") else {}, done))
+
+
 # ── 대답 ──────────────────────────────────────────────
 
 static func _close(run: RunState) -> void:
@@ -315,53 +361,43 @@ static func _note(run: RunState, line: String) -> String:
 	return line
 
 
-## 물음에 핑계 하나로 대답함 → {ok, line}. 첫날 한 말과 같으면 넘어가고, 다르면 의심 + · 남작이 그 말을 들음
+## 물음에 핑계 하나로 대답함 → {ok, line}. 첫날 한 말과 같으면 넘어가고, 다르면 마을이 새 핑계에 맞춰 챙겨 주지만 의심 + · 남작이 그 말을 들음
 static func answer_talk(run: RunState, id: String, pick: String) -> Dictionary:
 	if not TALKS.has(id) or not ALIBI.has(pick) or not run.field_flags.has(Flags.LIE + "open"):
 		return {}
-	var r: TerritoryRules = run.territory.rules
+	var fx: Dictionary = outcomes(run, id)[pick]
 	var ok: bool = pick == alibi(run)
 	run.field_flags[Flags.LIE + "said:" + id] = pick
 	_close(run)
+	if ok and (TALKS[id] as Dictionary).has("trap"):  # 말은 지켰지만 그 말 때문에 손거울이 나옴
+		return {"ok": true, "line": _note(run, "%s: 첫날 한 말은 지켰지만, 손거울에 아무도 비치지 않았습니다. %s.%s" % [TALKS[id].todo, trust_text(run), settle(run, fx, "손거울")])}
 	if ok:
-		if (TALKS[id] as Dictionary).has("trap"):  # 말은 지켰지만 그 말 때문에 손거울이 나옴
-			return {"ok": true, "line": _note(run, "%s: 첫날 한 말은 지켰지만, 손거울에 아무도 비치지 않았습니다. (%s · 의심 %+d)" % [TALKS[id].todo, trust_text(run), _sus(run, r.lie_trap_suspicion, "손거울")])}
-		var down: int = _sus(run, -r.lie_match_cut - cough(run), "말이 맞음")
-		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다. (%s%s)" % [TALKS[id].todo, trust_text(run), " · 의심 %+d" % down if down != 0 else ""])}
-	var worse: int = r.lie_door_suspicion if id == "window" and sees_back_door(run) else 0
+		return {"ok": true, "line": _note(run, "%s: 첫날 한 말과 맞아 그대로 넘어갔습니다. %s.%s" % [TALKS[id].todo, trust_text(run), settle(run, fx, "말이 맞음")])}
 	if not run.field_flags.has(Flags.ALIBI_SLIP):
 		run.field_flags[Flags.ALIBI_SLIP] = id
-	return {"ok": false, "line": _note(run, "%s: 첫날에는 「%s」고 하셨습니다. 두 말이 마을에 같이 돕니다. (의심 %+d)" % [TALKS[id].todo, said(run), _sus(run, r.lie_slip_suspicion + worse, "말이 어긋남")])}
+	return {"ok": false, "line": _note(run, "%s: 첫날에는 「%s」고 하셨습니다. 두 말이 마을에 같이 돕니다.%s" % [TALKS[id].todo, said(run), settle(run, fx, "말이 어긋남")])}
 
 
 ## 거울을 하나 사서 검 (금화): 말하지 않고 넘어감
 static func buy_mirror(run: RunState) -> String:
-	var t: TerritoryLogic = run.territory
-	if t.gold < t.rules.lie_mirror_gold or not run.field_flags.has(Flags.LIE + "open"):
+	if run.territory.gold < run.territory.rules.lie_mirror_gold or not run.field_flags.has(Flags.LIE + "open"):
 		return ""
-	t.gold -= t.rules.lie_mirror_gold
+	var fx: Dictionary = outcomes(run, "mirror").buy
 	run.field_flags[Flags.LIE + "said:mirror"] = "bought"
 	_close(run)
-	return _note(run, "거울 하나를 걸었습니다. (금화 −%d · 의심 %+d) 세바스: 「아가씨는 비치지 않으시니, 장식입니다.」" % [t.rules.lie_mirror_gold, _sus(run, -r_cut(t), "거울")])
+	return _note(run, "거울 하나를 걸었습니다.%s 세바스: 「아가씨는 비치지 않으시니, 장식입니다.」" % settle(run, fx, "거울"))
 
 
-static func r_cut(t: TerritoryLogic) -> int:
-	return t.rules.lie_react_cut
-
-
-## 어젯밤 일에 반응한 사람에게: soft 웃어넘김 (의심 조금 −) · hard 겁을 줌 (의심 많이 − · 저울 −)
-static func answer_react(run: RunState, id: String, hard: bool) -> String:
+## 어젯밤 일에 반응한 사람에게: soft 웃어넘김 (마을 기분 +) · hard 겁을 줌 (의심 많이 − · 마을 기분 −) · take 값이 되는 것을 챙김 (금화 · 의심 +)
+static func answer_react(run: RunState, id: String, how: String) -> String:
 	var row: Dictionary = react_row(id)
 	if row.is_empty() or not run.field_flags.has(Flags.LIE + "open"):
 		return ""
-	var t: TerritoryLogic = run.territory
+	var fx: Dictionary = outcomes(run, id)[how]
 	_close(run)
-	run.field_flags[Flags.LIE + "end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
-	if hard:
-		t.add_scale(-t.rules.lie_hard_scale, "입을 다물게 함")
-		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut - cough(run), "겁을 줌"), t.rules.lie_hard_scale])
-	t.add_scale(t.rules.lie_soft_scale, "웃어넘김")
-	return _note(run, "%s: 웃어넘겼습니다. (의심 %+d · 저울 +%d)" % [row.todo, _sus(run, -t.rules.lie_react_cut - cough(run), "웃어넘김"), t.rules.lie_soft_scale])
+	run.field_flags[Flags.LIE + "end:" + id.get_slice(":", 0)] = how
+	return _note(run, "%s: %s%s" % [row.todo, {"soft": "웃어넘겼습니다.", "hard": "겁을 줘 조용해졌습니다.", "take": "이야기는 두고, 값이 되는 것만 챙겼습니다."}[how],
+		settle(run, fx, {"soft": "웃어넘김", "hard": "겁을 줌", "take": "챙긴 물건"}[how])])
 
 
 ## 요나스의 가족 · 요나스에게. 마셨으면 lied · truth · sent, 살렸으면 dream · known. 결과 문장
@@ -370,25 +406,23 @@ static func answer_visit(run: RunState, how: String) -> String:
 	var t: TerritoryLogic = run.territory
 	if not f.has(Flags.JONAS) or f.has(Flags.JONAS_END):
 		return ""
+	var fx: Dictionary = outcomes(run, "jonas")[how]
 	f[Flags.JONAS_END] = how
 	_close(run)
 	match how:
 		"lied":
-			_join(t, ["한나"], "기다리는 사람이 있음", 0)
-			return _note(run, "한나와 딸 리제가 빈집에 들어갔습니다. 저녁마다 밥을 한 그릇 더 뜹니다. (영지민 +1)")
+			_join(t, ["한나"], "기다리는 사람이 있음", t.rules.lie_lied_mood)
+			return _note(run, "한나와 딸 리제가 빈집에 들어갔습니다. 저녁마다 밥을 한 그릇 더 뜹니다. 그 한 그릇은 늘 남습니다.%s" % settle(run, fx, "한나"))
 		"truth":
 			_join(t, ["한나"], "그날 밤 이야기를 들음", 0)
-			return _note(run, "한나에게 말했습니다. 한나는 장갑 한 짝을 두고 갔고, 떠나지는 않았습니다. (영지민 +1 · 의심 %+d)" % _sus(run, t.rules.lie_truth_suspicion, "한나에게 말함"))
+			return _note(run, "한나에게 말했습니다. 한나는 떠나지 않았습니다. 밤새 장갑을 떠서 마을에 돌렸습니다. 모두 왼손부터 떴습니다.%s" % settle(run, fx, "한나가 뜬 장갑"))
 		"sent":
-			t.gold = maxi(t.gold - t.rules.lie_send_gold, 0)
-			t.add_scale(-t.rules.lie_hard_scale, "가족을 돌려보냄")
-			return _note(run, "한나와 리제에게 노자를 쥐여 보냈습니다. (금화 −%d · 저울 −%d)" % [t.rules.lie_send_gold, t.rules.lie_hard_scale])
+			return _note(run, "한나와 리제에게 노자를 쥐여 보냈습니다. 묻는 사람도 함께 떠났습니다.%s" % settle(run, fx, "가족을 돌려보냄"))
 		"known":
 			_join(t, ["한나", "요나스"], "모닥불 옆에 앉아 준 사람", t.rules.lie_known_mood)
-			return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 요나스는 그 밤 일을 아무에게도 말하지 않습니다. (영지민 +2 · 의심 %+d · 두 사람 기분 +%d)" % [_sus(run, t.rules.lie_hint_suspicion, "요나스에게 말함"), t.rules.lie_known_mood])
-	f[Flags.JONAS_END] = "dream"
+			return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 요나스는 그 밤 일을 말하지 않는 대신, 영주 집 앞에 판자를 쌓아 두고 갔습니다.%s" % settle(run, fx, "요나스에게 말함"))
 	_join(t, ["한나", "요나스"], "제일 따뜻한 집", 0)
-	return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 어디서나 이 마을 이야기를 좋게 합니다. (영지민 +2 · 의심 %+d)" % _sus(run, -t.rules.lie_spared_cut, "좋은 소문"))
+	return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 어디서나 이 마을 이야기를 좋게 합니다.%s" % settle(run, fx, "좋은 소문"))
 
 
 static func _join(t: TerritoryLogic, names: Array, memory: String, mood: int) -> void:

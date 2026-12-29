@@ -9,10 +9,14 @@ owner = "h_bram"
 owner_name = "하겐"
 display_name = "송곳니 목걸이"
 core = "송곳니의 이빨"
-core_from = "2일 밤 잿빛 송곳니"
+core_from = "밤 지도 서쪽 「송곳니가 자던 굴」 (낮에 하겐이 알려 줌)"
 cost = {
 "wood": 10
 }
 value = 0.5
 effect = "덫에 걸린 적을 영주가 낚아채면 피해 +50%"
 sebas = "사냥꾼에게 어울리는 물건이군요. 놈의 이빨로 놈들을 잡게 되었으니."
+skill = "대장 냄새"
+skill_cd = 20.0
+skill_value = 2.5
+skill_text = "가장 가까운 적의 발밑에 덫을 하나 더 놓음 (불빛 안도 됨 · 발 묶임 {n}초)"

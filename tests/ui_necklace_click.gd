@@ -61,24 +61,9 @@ func _run() -> void:
 	await _frames_n(4)
 	if t.book.people.is_empty():
 		t.book.add_new(1, "migrant")
-	# 주인이 없으면 할 일 줄 → 건물 창 + 주인 칸 고리 (C-281)
-	await _click_goal(scene)
-	_check(not is_instance_valid(scene.smithy_screen) and scene.selected_uid == 9901, "주인이 없으면 할 일 줄 → 대장간 건물 창")
-	_check(gs.guide_busy(), "세바스가 먼저 앉히라고 말함")
-	await _close_dialogs(gs)
-	await _frames_n(3)
-	var slot: Control = scene.find_child("OwnerSlot", true, false)
-	var ring: Rect2 = scene.guide_flow.ring_seat(9901, "OwnerSlot").call()
-	_check(slot != null and gs.first_guide.ringing() and ring.has_point(slot.get_global_rect().get_center()), "고리 = 빈 주인 칸")
-	await _snap("3_seat")
-	t.book.seat(t.book.people[0], 9901)
-	gs.first_guide.stop_ring()
-	scene.close_selection()
-	scene.refresh()
-	await _frames_n(3)
-	await _click_goal(scene)
+	await _click_goal(scene)  # 주인이 없어도 바로 대장간 창
 	var tab: Button = scene.find_child("SmithyTab_exclusive", true, false) as Button
-	_check(tab != null and tab.is_visible_in_tree() and tab.button_pressed, "앉힌 뒤 할 일 줄 → 대장간 창 [동료 전용] 탭 (C-278)")
+	_check(tab != null and tab.is_visible_in_tree() and tab.button_pressed, "할 일 줄 → 대장간 창 [동료 전용] 탭 (C-278)")
 	var craft: Button = scene.find_child("SmithyAction", true, false) as Button
 	_check(craft != null and not craft.disabled and scene.find_child("SmithyRow_ex_bram", true, false) != null, "송곳니 목걸이를 만들 수 있음 (%s)" % [craft.text if craft != null else "없음"])
 	if craft != null:
@@ -90,14 +75,14 @@ func _run() -> void:
 			break
 	await _frames_n(3)
 	var show: Button = scene.find_child("ForgeShow", true, false) as Button
-	_check(show != null, "벼리는 장면 뒤 완성 카드 · [착용 모습 보기] (C-306)")
+	_check(show != null, "벼리는 장면 뒤 카드 · [하겐 보기] (C-306)")
 	await _click(show.get_global_rect().get_center())
 	await create_timer(0.3).timeout
-	_check(not is_instance_valid(scene.smithy_screen), "[착용 모습 보기] → 대장간 창은 닫힘")
+	_check(not is_instance_valid(scene.smithy_screen), "[하겐 보기] → 대장간 창은 닫힘")
 	await _snap("3_necklace")
 	var status: StatusScreen = scene.lord_menu.status
 	var own: Button = status.slot_buttons["armor"]
-	_check(gs.run.gear_rack.exclusive_of(bram) != null and status.is_visible_in_tree() and status.unit_id == bram and own.text == "송곳니 목걸이" and own.icon != null, "만들면 하겐의 상태창이 열리고 「전용」 칸에 목걸이 (%s)" % own.text)
+	_check(gs.run.gear_rack.exclusive_ordered("h_bram") and status.is_visible_in_tree() and status.unit_id == bram and own.text == "+", "주문하면 하겐의 상태창 「전용」 칸은 아직 빔: 새벽에 완성 (%s)" % own.text)
 	await create_timer(2.0).timeout
 	_check(status.is_visible_in_tree() and not gs.guide_busy() and not gs.run.opening.is_done("p_necklace"), "보는 동안엔 다음 안내가 안 끼어듦")
 	scene.lord_menu.close()

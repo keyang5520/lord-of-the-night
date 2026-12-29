@@ -10,4 +10,4 @@ when = 1
 grade = 3
 tags = PackedStringArray("blood")
 value = 3.0
-effect_text = "본모습이 3초 더 간다. 풀린 뒤에도 스킬의 피 값이 오르지 않는다"
+effect_text = "본모습 (갈증 게이지가 가득 차면 되는 모습)이 3초 더 간다. 풀린 뒤에도 스킬의 피 값이 오르지 않는다"

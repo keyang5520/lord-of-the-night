@@ -11,12 +11,9 @@ static func smithy(t: TerritoryLogic) -> Dictionary:
 	return {}
 
 
-## 대장간에서 지금 아무것도 못 만드는 까닭 ("" = 됨, C-281): 다 지은 대장간 + 주인 칸에 앉은 영지민. 만들기 · 강화 · 속성 · 전용 아이템이 모두 씀
+## 대장간에서 지금 아무것도 못 만드는 까닭 ("" = 됨): 다 지은 대장간만 있으면 됨. 주인 칸은 비어도 되고 (세바스가 두드림), 앉히면 효율만큼 덤 (재료 −10% · 주문 2개 · 대성공)
 static func smithy_block(t: TerritoryLogic) -> String:
-	var b: Dictionary = smithy(t)
-	if b.is_empty():
-		return "대장간이 필요"
-	return "" if t.has_owner(b) else "대장간에 일할 사람이 없습니다"
+	return "대장간이 필요" if smithy(t).is_empty() else ""
 
 
 static func smithy_efficiency(t: TerritoryLogic) -> float:
@@ -124,6 +121,11 @@ static func order_craft(t: TerritoryLogic, data: EquipmentData) -> bool:
 	t.pay(craft_cost(t, data))
 	t.orders.append({"id": data.id, "grade": craft_grade(t), "at": t.minute})
 	return true
+
+
+## 동료 전용 아이템 주문 (C-264): 값은 GearRack이 냄. 무기 · 도구와 같은 자리 (하루 주문 수), 새벽에 완성 (임시: 하룻밤)
+static func order_exclusive(t: TerritoryLogic, data: ExclusiveData) -> void:
+	t.orders.append({"id": data.id, "grade": 0, "at": t.minute})
 
 
 ## 대장간 주문의 진행 (0 ~ 1, C-273): 주문한 시각 → 하루가 닫히는 시각 (end, 06:00부터 분). 주문이 둘이면 둘 다 같이 끝나므로 먼저 넣은 것 기준. 주문 없으면 -1

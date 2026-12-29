@@ -142,18 +142,19 @@ func _question(i: int) -> Array:
 	if _kas():
 		steps.append(_say("h_kas", "(뒤에서 접시를 치우며, 작게) 아팠다고 해. 거짓말은 짧을수록 싸."))
 	var options: Array = [
-		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」", "on": func() -> Array:
+		{"name": "BaronSafe", "text": "「앓아누워 있었지요. 지금처럼.」\n%s" % ChoiceFx.text({}), "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
 			return [_say("mirabel", "앓아누워 있었지요. 지금처럼. 콜록.", "cough")] + road("table") + [_say("baron", "…그러셨군요. 몸조심하십시오.")] + _question(3)},
-		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」 (위험)", "on": func() -> Array:
+		{"name": "BaronOdd", "text": "「그 성 이야기는 처음 듣네요.」\n%s" % ChoiceFx.text({"night": "8일 선발대가 물결마다 하나씩 줄어듦", "suspicion": r.odd_suspicion}, _t), "on": func() -> Array:
 			_t.audit.answer_baron("odd", r.odd_suspicion)
-			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다.")] + _question(3)},
-		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」 (위험)", "on": func() -> Array:
+			_flags()[Flags.AUDIT7 + "odd"] = true
+			return [_say("mirabel", "그 성 이야기는 처음 듣네요."), _say("baron", "처음이라. 온 나라가 아는 불인데 말입니다."), _say("", "남작이 등을 기댑니다. 이런 아가씨에게 병사를 다 보낼 것까지는 없겠다는 얼굴입니다.")] + _question(3)},
+		{"name": "BaronAsk", "text": "「남작님은 어디 계셨나요?」\n%s" % ChoiceFx.text({"night": "8일 선발대가 서둘러 와 HP −%d%%" % roundi((1.0 - r.asked_vanguard_hp) * 100.0), "suspicion": r.ask_suspicion}, _t), "on": func() -> Array:
 			_t.audit.answer_baron("bold", r.ask_suspicion)
 			_flags()[Flags.AUDIT7 + "asked"] = true
 			return [_say("mirabel", "남작님은 어디 계셨나요?", "smug"), _say("", "남작이 들던 잔을 내려놓습니다. 대답은 없습니다.")] + _question(3)}]
 	if LieThread.trust(run) >= LieThread.TRUST_MAX:  # 세 번 다 같은 말을 한 보람: 되물으면서도 다치지 않음
-		options.push_front({"name": "BaronVillage", "text": "「마을 사람들에게 물어보세요.」 (%s)" % LieThread.trust_text(run), "on": func() -> Array:
+		options.push_front({"name": "BaronVillage", "text": "「마을 사람들에게 물어보세요.」 (%s)\n%s" % [LieThread.trust_text(run), ChoiceFx.text({"night": "8일 선발대가 서둘러 와 HP −%d%%" % roundi((1.0 - r.asked_vanguard_hp) * 100.0), "suspicion": -_t.rules.lie_hard_cut})], "on": func() -> Array:
 			_t.audit.answer_baron("safe", 0)
 			_flags()[Flags.AUDIT7 + "asked"] = true
 			var down: int = LieThread.move(run, -_t.rules.lie_hard_cut, "마을이 대신 답함")

@@ -6,6 +6,8 @@ extends RefCounted
 
 const SIZE: Vector2 = Vector2(236, 316)
 const BODY_SIZE: int = 16
+## 큰 그림 아래에 들어가는 글 줄 수 (효과 + 덧붙는 말)
+const ROOM_LINES: int = 5
 ## 종류 이름 · 색 (그림 뒤의 옅은 빛과 맨 위 글)
 const KINDS: Dictionary = {
 	"edict": ["칙령", Color("a98be8")],
@@ -90,19 +92,23 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 		_label(top, grade_name, 13, grade_color).name = "GradeBadge"
 
 	var art := Control.new()  # 큰 그림 + 뒤의 옅은 빛
-	art.custom_minimum_size = Vector2(0, 104)
+	var body_size: int = int(face.get("body_size", BODY_SIZE))
+	var words: String = wrap_words(String(face.body), ThemeDB.fallback_font, body_size)
+	var tight: bool = words.count("\n") + 1 + String(face.get("foot", "")).split("\n", false).size() > ROOM_LINES  # 글이 길면 그림을 줄여 끝줄까지 보이게
+	var side: float = 48.0 if tight else 80.0
+	art.custom_minimum_size = Vector2(0, 60 if tight else 104)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(art)
 	var glow := TextureRect.new()
 	glow.texture = _glow(tint)
 	_picture(glow, 150.0)
-	glow.position = Vector2((SIZE.x - 28.0 - 150.0) / 2.0, -23.0)
+	glow.position = Vector2((SIZE.x - 28.0 - 150.0) / 2.0, -45.0 if tight else -23.0)
 	art.add_child(glow)
 	var picture := TextureRect.new()
 	picture.name = "CardArt"
 	picture.texture = face.get("icon")
-	_picture(picture, 80.0)
-	picture.position = Vector2((SIZE.x - 28.0 - 80.0) / 2.0, 12.0)
+	_picture(picture, side)
+	picture.position = Vector2((SIZE.x - 28.0 - side) / 2.0, 6.0 if tight else 12.0)
 	art.add_child(picture)
 
 	var title: Label = _wrap(box, String(face.title), 20, MoonTheme.SILVER_HI)
@@ -113,11 +119,10 @@ static func front(face: Dictionary, grade_name: String, grade_color: Color) -> B
 	body.scroll_active = false
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var body_size: int = int(face.get("body_size", BODY_SIZE))
 	body.add_theme_font_size_override("normal_font_size", body_size)
 	body.autowrap_mode = TextServer.AUTOWRAP_OFF
 	body.add_theme_color_override("default_color", MoonTheme.INK)
-	body.text = "[center]%s[/center]" % mark_numbers(wrap_words(String(face.body), body.get_theme_font("normal_font"), body_size))
+	body.text = "[center]%s[/center]" % mark_numbers(words)
 	box.add_child(body)
 	if String(face.get("foot", "")) != "":
 		var foot: Label = _wrap(box, String(face.foot), 13, face.get("foot_color", MoonTheme.INK3))

@@ -6,7 +6,7 @@ var gear: Array[Dictionary] = []
 ## 장착: 유닛 id → {weapon: uid, armor: uid, accessory: uid}
 var equipped: Dictionary = {}
 var next_gear_uid: int = 1
-## 동료 전용 아이템 (C-264): 동료 (hunters.csv id) → "core" 핵심 재료를 가짐 · "made" 만들어 끼움. 없으면 아직
+## 동료 전용 아이템 (C-264): 동료 (hunters.csv id) → "core" 핵심 재료를 가짐 · "order" 만드는 중 · "made" 만들어 끼움. 없으면 아직
 var exclusives: Dictionary = {}
 
 ## 없앤 장신구 → 옛 저장에서 대신 갖는 것 (효과가 있는 여덟만 남김, 2026-12-28)
@@ -197,6 +197,11 @@ func give_exclusive_core(named: String) -> bool:
 	return true
 
 
+## 대장간에서 만드는 중인가 (새벽에 완성)
+func exclusive_ordered(named: String) -> bool:
+	return String(exclusives.get(named, "")) == "order"
+
+
 func exclusive_made(named: String) -> bool:
 	return String(exclusives.get(named, "")) == "made"
 
@@ -224,25 +229,39 @@ func exclusive_block_reason(data: ExclusiveData) -> String:
 	var run: RunState = _r()
 	if exclusive_made(data.owner):
 		return "만들었음"
+	if exclusive_ordered(data.owner):
+		return "만드는 중"
 	if not exclusives.has(data.owner):
 		return "%s 필요: %s" % [data.core, data.core_from]
 	if not run.has_named(data.owner):
 		return "%s 아직 합류하지 않음" % BattleTypes.josa(data.owner_name, "이", "가")
-	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"
 	if no_smith != "":
 		return no_smith
+	if run.territory.orders.size() >= SmithyWork.max_orders(run.territory):
+		return "오늘 주문은 %d개까지" % SmithyWork.max_orders(run.territory)
 	for key: String in data.cost:
 		if run.territory.available(key) < int(data.cost[key]):
 			return "%s 부족 (%d 필요)" % [Goods.title(key), int(data.cost[key])]
 	return ""
 
 
-## 대장간에서 만듦: 바로 완성 · 그 동료에게 바로 끼워짐
+## 대장간에 주문: 값은 바로 내고 새벽에 완성 (finish_exclusive)
 func craft_exclusive(data: ExclusiveData) -> bool:
 	var run: RunState = _r()
 	if exclusive_block_reason(data) != "":
 		return false
 	run.territory.pay(data.cost)
+	exclusives[data.owner] = "order"
+	SmithyWork.order_exclusive(run.territory, data)
+	return true
+
+
+## 주문한 전용 아이템이 다 됨: 그 동료에게 끼워짐. 전용 아이템이 아니면 false
+func finish_exclusive(item_id: String) -> bool:
+	var data: ExclusiveData = ExclusiveData.of(item_id)
+	if data == null:
+		return false
 	exclusives[data.owner] = "made"
 	return true
 
@@ -265,7 +284,7 @@ func enhance_gold(g: Dictionary) -> int:
 func enhance_block_reason(g: Dictionary) -> String:
 	var run: RunState = _r()
 	var rules: TerritoryRules = run.territory_rules()
-	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"
 	if no_smith != "":
 		return no_smith
 	if gear_data(g).slot == EquipmentData.Slot.ACCESSORY:
@@ -307,7 +326,7 @@ func enhance(uid: int) -> String:
 func element_block_reason(g: Dictionary, element: String) -> String:
 	var run: RunState = _r()
 	var rules: TerritoryRules = run.territory_rules()
-	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"  # 주인도 있어야 (C-281)
+	var no_smith: String = SmithyWork.smithy_block(run.territory) if run.territory != null else "대장간이 필요"
 	if no_smith != "":
 		return no_smith
 	if gear_data(g).slot != EquipmentData.Slot.WEAPON:

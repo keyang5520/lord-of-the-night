@@ -429,11 +429,11 @@ func _build_opening(card: VBoxContainer) -> void:
 
 # ── 숨은 자리 (C-176) ─────────────────────────────────
 
-## 칸 6개: 물음표 실루엣 → 단서를 얻으면 이름 · 띠 · 영지 (+ 여는 조건) → 깨면 금색
+## 칸 6개 (+ 동료가 알려 준 전용 재료 자리): 물음표 실루엣 → 단서를 얻으면 이름 · 띠 · 영지 (+ 여는 조건) → 깨면 금색
 func _build_hidden() -> void:
 	var all_flags: Dictionary = _run.field_flags.duplicate()
 	all_flags.merge(_nf, true)
-	var rows: Array[Dictionary] = NightMapLogic.hidden_rows(all_flags)
+	var rows: Array[Dictionary] = NightMapLogic.hidden_rows(all_flags).filter(func(r: Dictionary) -> bool: return String(r.core) == "" or String(r.state) != "unknown")  # 전용 재료 자리는 동료에게 들은 뒤에
 	var found: int = rows.filter(func(r: Dictionary) -> bool: return String(r.state) != "unknown").size()
 	var held: Dictionary = NightMapLogic.held_counts(load(RunState.FRONTIER_MAP), all_flags)  # 확보한 길 (C-174 ④)
 	var road: VBoxContainer = _card(_body, false, "JournalHeld")
@@ -448,7 +448,7 @@ func _build_hidden() -> void:
 		grid.add_child(_line("", String(NightMapData.REALMS[realm].short), "%d / %d" % [int(n[0]), int(n[1])]))
 	var card: VBoxContainer = _card(_body)
 	card.add_child(_line("", "숨은 자리", "%d / %d 찾음" % [found, rows.size()], BIG))
-	card.add_child(_label("마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다", BODY, "soft"))
+	card.add_child(_label("마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐 · 동료가 단서를 줍니다", BODY, "soft"))
 	for row: Dictionary in rows:
 		var item: VBoxContainer = _column(2)
 		item.name = "JournalHidden_" + String(row.id)

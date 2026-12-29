@@ -2396,7 +2396,8 @@ func show_exclusive(data: ExclusiveData) -> void:
 	for h: Dictionary in the_run.hunter_list:
 		if String(h.get("named", "")) == data.owner:
 			lord_menu.open_gear(String(h.id), "armor")
-			lord_menu.status.stage.beam("armor")
+			if the_run.gear_rack.exclusive_made(data.owner):
+				lord_menu.status.stage.beam("armor")
 			return
 
 
