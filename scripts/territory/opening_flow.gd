@@ -65,10 +65,12 @@ static func opening_replay(scene: TerritoryScene) -> void:
 				GameStore.now.first_guide.stop_ring()
 				if SmithyWork.smithy_block(scene.terr) == "":
 					TownWindows.open_smithy(scene, "exclusive")
+					scene.smithy_led = true
+					GameStore.now.first_guide.point(SmithyGuide.ring(scene), SmithyGuide.RING_SECONDS, true)
 				else:  # 주인부터 앉힘 (C-281)
 					TownWindows.seat_smith(scene)
 					if GameStore.now.guide_is_on():
-						GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], scene.guide_flow.ring_seat(int(SmithyWork.smithy(scene.terr).uid), "OwnerSlot"))
+						say_opening_ring(scene, cur)
 			else:  # 아직 짓는 중: 그 대장간을 보여 주고 기다리라고 말함 (눌러도 말이 없던 것)
 				var rising: Dictionary = _smithy_rising(scene)
 				if not rising.is_empty():
@@ -113,6 +115,9 @@ static func say_opening_ring(scene: TerritoryScene, cur: Dictionary) -> void:
 		return
 	if String(cur.id) == "p_field":  # 농장 카드 → 놓은 농장의 빈 칸으로 옮겨 가는 고리 (C-285)
 		GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], field_ring(scene), TerritoryScene.EDICT_RING_SECONDS, true)
+		return
+	if String(cur.id) == "p_necklace":  # 대장간 → 주인 칸 → [제작하기] → 목걸이 → [만들기]로 옮겨 가는 고리
+		SmithyGuide.lead(scene, [String(cur.sebas)] as Array[String])
 		return
 	var ring: Variant = opening_ring(scene, String(cur.get("ring", "")))
 	GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], ring, FirstGuide.RING_SECONDS, ring is Callable)

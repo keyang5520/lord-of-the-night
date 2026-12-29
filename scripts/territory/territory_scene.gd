@@ -348,6 +348,7 @@ func _process(delta: float) -> void:
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
 		_opening_wait = 0.5
 		opening_check()
+		SmithyGuide.check(self)  # 대장간: 목걸이 다음 무기 주문 → 장착
 		OpeningFlow.main_check(self)  # 새 이야기의 장 제목 · 세바스 한 줄 (C-321)
 		_unlock_check()  # 열림 사슬 (C-148)
 		_cellar_check()  # 지하실이 열릴 때 (C-154)
@@ -1078,9 +1079,15 @@ func opening_check() -> void:
 		say_step.call()
 
 
-## 서장 이 단계의 세바스 말을 이미 했나
-func opening_told(id: String) -> bool:
-	return _opening_said == id
+## 대장간 안내 (SmithyGuide): 고리를 띄워 이끄는 중 · 마지막으로 말한 날
+var smithy_led: bool = false
+var smithy_told_day: int = -1
+
+
+## 서장이 곧 할 말이 없나 (지금 낮 단계의 세바스 말을 이미 했음)
+func opening_quiet() -> bool:
+	var cur: Dictionary = the_run.opening.current(false)
+	return not the_run.opening.active() or cur.is_empty() or bool(cur.night) or _opening_said == String(cur.id)
 
 
 ## 공사 중인 대장간 ({} = 없음). 다 지은 것은 SmithyWork.smithy(terr)
@@ -2366,7 +2373,7 @@ func _ruin_view(ruin_id: String) -> void:
 	var at := Vector2i(int(r.x), int(r.y))
 	var job: Dictionary = ClearWork.clear_job_at(terr, at)
 	side_label(r.name, 20)
-	side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 쓸 만한 것과 재료가 나와요." % int(terr.rules.clear_minutes.get("ruin", 90)), 13)
+	side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s, 그리고 빈 땅이 생겨요." % [int(terr.rules.clear_minutes.get("ruin", 90)), terr.loot_text(ClearWork.ruin_loot(r))], 13)
 	if not job.is_empty():
 		var state: String = "치우는 중 · %d분 남음" % ClearWork.clear_minutes_left(terr, job) if terr.logistics.crew_on_clear(String(job.key), false) > 0 \
 			else ("길이 막힘 (옆 칸이 막혀 건축공이 닿지 못함)" if bool(job.get("blocked", false)) else "공사 줄 %d번째" % WorkSide.queue_rank(self, String(job.key)))

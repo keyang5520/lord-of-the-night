@@ -47,6 +47,15 @@ static func _clear_ruin(t: TerritoryLogic, r: Dictionary) -> String:
 	return "잔해를 치웠습니다: %s" % (t.loot_text(got) if not got.is_empty() else "나온 것 없음")
 
 
+## 이 폐허를 다 치우면 나오는 것 (쓸 만한 것 + 재료)
+static func ruin_loot(r: Dictionary) -> Dictionary:
+	var got: Dictionary = {}
+	for part: Dictionary in (r.get("loot", []) as Array) + [r.get("debris", {})]:
+		for key: String in part:
+			got[key] = int(got.get(key, 0)) + int(part[key])
+	return got
+
+
 ## 치울 곳 열쇠: 잔해는 "ruin:id", 나무 · 돌은 그 하나 (2×2칸)의 첫 칸 "x,y" (C-234), 그 밖의 칸은 "x,y"
 static func clear_key(t: TerritoryLogic, pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(t, pos)

@@ -110,6 +110,22 @@ func say_ring(lines: Array[String], ring: Variant, seconds: float = RING_SECONDS
 	_open(lines, ring, Callable(), seconds, follow)
 
 
+## 말 없이 고리만 (방금 연 창 안의 단추 등). 값은 say_ring과 같음
+func point(ring: Variant, seconds: float = RING_SECONDS, follow: bool = false) -> void:
+	if state.test_auto or not state.is_on():
+		return
+	_set_ring(ring, seconds, follow, get_tree().current_scene)
+
+
+func _set_ring(ring: Variant, seconds: float, follow: bool, on_scene: Node) -> void:
+	_ring = ring
+	_ring_follow = follow
+	_ring_left = seconds
+	_ring_total = seconds
+	_ring_scene = on_scene  # 화면이 바뀌면 고리도 끝
+	_dim.restart()
+
+
 ## 고리가 떠 있나
 func ringing() -> bool:
 	return _ring != null
@@ -176,12 +192,7 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 			state.set_on(false)
 			_queue.clear()
 		elif ring != null:
-			_ring = ring
-			_ring_follow = follow
-			_ring_left = seconds
-			_ring_total = seconds
-			_ring_scene = from.get_ref() as Node
-			_dim.restart()
+			_set_ring(ring, seconds, follow, from.get_ref() as Node)
 		if then.is_valid() and (homeless or from.get_ref() != null):  # 부른 화면이 닫혔으면 이을 일도 없음
 			then.call()
 		_next())
