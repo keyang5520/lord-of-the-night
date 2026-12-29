@@ -10,4 +10,4 @@ when = 0
 tags = PackedStringArray("prosperity")
 value = 3.0
 value2 = 2.0
-effect_text = "새벽마다 영지민 기분 +3 · 통치 저울 +2 (자애 쪽)"
+effect_text = "새벽마다 영지민 기분 +3 · 공포 −2"

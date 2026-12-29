@@ -245,6 +245,8 @@ func _test_all_effects() -> void:
 	t.rule_scale = 60
 	put.call(["benevolent_lord"])
 	run.prayer_spent = true
+	var words: String = Spoils.load_edict("benevolent_lord").effect_text  # 카드 글의 숫자 = 실제 값
+	_check(words.contains("HP가 %d%%" % roundi((load("res://data/battle/rules.tres") as BattleRules).prayer_hp * 100.0)) and words.contains("HP %d%% 보호막" % run.plan.scale_prayer_shield) and words.contains("전투마다"), "자애로운 영주: 영지의 기도가 무엇인지 적힘 (%s)" % words)
 	_check(is_equal_approx(float(s.edict_battle_values().benevolent_lord), 15.0) and s.edict_battle_values().has("land_prayer"), "자애로운 영주: 피해 −15% · 기도가 전투마다")
 	t.rule_scale = 0
 	put.call(["supply_line"])

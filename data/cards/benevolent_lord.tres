@@ -10,4 +10,4 @@ when = 1
 grade = 3
 tags = PackedStringArray("prosperity")
 value = 15.0
-effect_text = "자애의 길이면 동료가 받는 피해 −15%. 「영지의 기도」가 밤 한 번이 아니라 전투마다 온다"
+effect_text = "자애의 길 (공포 −30 이하)이면 동료가 받는 피해 −15%. 영지의 기도: 영주 HP가 30% 밑이 되면 최대 HP 10% 보호막 (밤에 한 번 → 전투마다)"

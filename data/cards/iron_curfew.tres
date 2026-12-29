@@ -9,4 +9,4 @@ display_name = "철의 통금"
 tags = PackedStringArray("dominion")
 value = 25.0
 value2 = 10.0
-effect_text = "밤에 오르는 의심 −25%. 처음 건 새벽에 통치 저울 −10 (공포 쪽)"
+effect_text = "밤에 오르는 의심 −25%. 처음 건 새벽에 공포 +10"
