@@ -360,6 +360,9 @@ func _draw() -> void:
 		row["move"] = _glide(row.key, row.at, row.mode)
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a.move.at.y) < float(b.move.at.y) or (float(a.move.at.y) == float(b.move.at.y) and _row_salt(a) < _row_salt(b)))
 	_draw_rows(t, grid, cs, book, lg, lie_key, seats, rows)
+	var call_mark: Rect2 = grid.research_mark(t)  # 연구가 끝났거나 연구대가 비었음
+	if call_mark.size != Vector2.ZERO:
+		LieUi.exclaim(self, call_mark.get_center() + Vector2(0, -cs * 0.08 * sin(time * 4.0)), call_mark.size.x / 0.64)
 	if lie_key == LieUi.VISIT_KEY and not is_instance_valid(scene.map_scene):  # 문 앞의 가족 (LieThread)
 		for v: Dictionary in LieUi.visitors(t):
 			var v_foot: Vector2 = grid.cell_to_screen(v.cell)

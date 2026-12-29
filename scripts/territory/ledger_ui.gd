@@ -36,6 +36,7 @@ func _init(p_scene: TerritoryScene, territory: TerritoryLogic) -> void:
 
 
 func _box() -> VBoxContainer:
+	TownWindows.make_room(scene)
 	var box: VBoxContainer = scene.report_box
 	for child in box.get_children():
 		box.remove_child(child)

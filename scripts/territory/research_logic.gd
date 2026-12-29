@@ -25,6 +25,8 @@ var clock: int = -1
 var announce: Array[String] = []
 ## 지하실에 처음 들어감 (세바스 말풍선 한 번)
 var visited: bool = false
+## 끝난 연구를 아직 연구 창에서 안 봄: 영주 집 · 연구대 위 느낌표. 창을 열면 꺼짐
+var unseen: bool = false
 
 ## 지금 막 (1막만): ResearchData.act가 이보다 크면 숨김 (C-170 「마력」)
 const ACT: int = 1
@@ -185,6 +187,7 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 	done[id] = true
 	current = ""
 	left_min = 0.0
+	unseen = true
 	announce.append(id)
 	t.events.append(finish_line(id))
 
@@ -331,7 +334,7 @@ func _mark_with_parents(id: String) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"open": open, "level": level, "done": done.keys(), "current": current, "left_min": left_min, "clock": clock, "visited": visited,
+	return {"open": open, "level": level, "done": done.keys(), "current": current, "left_min": left_min, "clock": clock, "visited": visited, "unseen": unseen,
 		"smithy_research": true}  # C-280 뒤의 저장 (없으면 RunState.from_dict가 from_before_smithy)
 
 
@@ -348,6 +351,7 @@ func load_dict(d: Dictionary) -> void:
 		left_min = 0.0
 	clock = int(d.get("clock", -1))
 	visited = bool(d.get("visited", false))
+	unseen = bool(d.get("unseen", false))
 
 
 ## 지금 「연구하기」가 초록인 칸이 하나라도 있나 (할 일 상자 「세바스가 지하에서 놀고 있어요」)
@@ -358,6 +362,11 @@ func any_startable(t: TerritoryLogic) -> bool:
 		if can_start(t, id):
 			return true
 	return false
+
+
+## 연구대로 불러야 하나 (느낌표): 끝난 연구를 아직 안 봤거나, 연구대가 비었는데 지금 시작할 연구가 있음
+func calls(t: TerritoryLogic) -> bool:
+	return open and (unseen or any_startable(t))
 
 
 ## 남은 시간 (시간, 올림) — 배지 「연구 · 돌봄 5h」

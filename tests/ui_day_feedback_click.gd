@@ -129,10 +129,21 @@ func _run() -> void:
 		await _snap("lumber")
 		s.close_selection()
 	print("[연구 끝 알림]")
-	s._show_done_card("farming")
-	await create_timer(0.6).timeout
+	t.research.unseen = true
+	t.research.announce.append("farming")
+	await create_timer(1.2).timeout
 	_check(_find("ResearchDone") != null and (_find("ResearchDone") as Button).text.contains("곡식"), "농사 연구가 끝나면 큰 알림")
+	_check(t.research.unseen and s.grid_view.research_mark(t).size != Vector2.ZERO, "아직 안 봤으면 영주 집 위에 느낌표")
 	await _snap("research")
+	await _press("ResearchDone")
+	_check(s.in_cellar and is_instance_valid(s.research_screen), "알림을 누르면 지하실로 내려가 연구 창이 열림")
+	_check(not t.research.unseen, "연구 창을 열면 본 것으로")
+	await _snap("research_open")
+	s.research_screen.close()
+	await _frames()
+	await _snap("research_cellar")
+	s.leave_cellar()
+	await _frames()
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

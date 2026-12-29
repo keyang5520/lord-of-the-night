@@ -644,7 +644,7 @@ func _open_chips() -> void:
 		if _chips_open.get(id, false):
 			continue
 		var on: bool = id in ["house", "food", "material"]
-		if not on and _t.day >= int(CHIP_FROM.get(id, 1)):
+		if not on and (_t.day >= int(CHIP_FROM.get(id, 1)) or (id == "demolish" and _t.count_built("lumber_yard") > 0)):  # 철거는 첫 벌목장이 서면 (「폐허 철거」 안내)
 			on = DOCK_TOOLS.has(id)
 			for entry: Array in CHIPS:
 				if entry[0] == id:

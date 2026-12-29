@@ -35,7 +35,7 @@ static func _ask_depart(scene: TerritoryScene) -> void:
 	if scene.lord_menu.window.visible or scene.lord_menu.status.visible or scene.tool_mode != TerritoryScene.Mode.SELECT:  # 무언가 하는 중이면 끝난 뒤
 		return
 	scene.ask_at = int(scene.terr.minute) + scene.terr.rules.depart_ask_minutes
-	scene.hud.close_popup()
+	TownWindows.make_room(scene)
 	if TownWindows.open_study(scene):  # 감찰 전날 해 질 녘: 식탁 연습
 		scene.ask_at = int(scene.terr.minute)
 		return
@@ -156,6 +156,7 @@ static func _dusk_festival(scene: TerritoryScene) -> void:
 
 ## 축제 질문 (세바스 대화창): [열어 준다] / [오늘은 안 된다]
 static func _ask_festival(scene: TerritoryScene) -> void:
+	TownWindows.make_room(scene)
 	var table: FestivalTable = scene.terr.life.festival_table()
 	var layer := CanvasLayer.new()
 	layer.layer = 20
@@ -183,6 +184,7 @@ static func check_baron_envoy(scene: TerritoryScene) -> void:
 		return
 	if not scene.calm():  # 안내 고리 · 영주 메뉴를 보는 중엔 기다림 (C-231)
 		return
+	TownWindows.make_room(scene)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	scene.add_child(layer)
@@ -214,6 +216,7 @@ static func check_merchant(scene: TerritoryScene) -> void:
 
 ## 상인 대화창 (세바스 대화창 틀, 이름 줄 [상인]): [좋다] / [나중에] → 3일 뒤 다시 (상점은 어느 쪽이든 지을 수 있음)
 static func _ask_merchant(scene: TerritoryScene) -> void:
+	TownWindows.make_room(scene)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	scene.add_child(layer)
@@ -244,6 +247,7 @@ static func baron_evening(scene: TerritoryScene) -> bool:
 	if scene.prep_asked == scene.terr.day or not BaronPlan.prep_due(scene.the_run):
 		return false
 	scene.prep_asked = scene.terr.day
+	TownWindows.make_room(scene)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	scene.add_child(layer)
