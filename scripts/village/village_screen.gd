@@ -11,9 +11,9 @@ signal portal_pressed
 const SCREEN := Vector2(1152, 648)
 const TITLE_BOX := Rect2(12, 10, 332, 52)
 const PANEL_Y: float = 74.0
-const PANEL_W: float = 308.0
-const PANEL_MAX_H: float = 520.0
-const PANEL_RIGHT_X: float = 832.0  # 누른 건물이 화면 왼쪽 반에 있을 때
+const PANEL_W: float = 332.0  # 제목 상자와 같은 너비
+const PANEL_MAX_H: float = 528.0
+const PANEL_RIGHT_X: float = 808.0  # 누른 건물이 화면 왼쪽 반에 있을 때
 const PANEL_LEFT_X: float = 12.0  # 오른쪽 반에 있을 때
 const LOG_BOX := Rect2(296, 596, 560, 40)
 const LOG_SECONDS: float = 5.0  # 기록 글이 보이는 시간
@@ -29,6 +29,7 @@ var _play: PlayWindow
 var _play_dim: ColorRect
 var _intro: Control
 var _open_building: String = ""
+var _said: String = ""  # 이 건물에서 방금 들은 말 · 한 일: 창을 닫을 때까지 창 안에 (C-348)
 var _rng := RandomNumberGenerator.new()
 var _title: Label
 var _status: Label
@@ -205,6 +206,7 @@ func _refresh() -> void:
 
 ## 건물 창을 닫음 (빈 땅 · Esc)
 func close_panel() -> void:
+	_said = ""
 	_open_building = ""
 	view.open_building = ""
 	_clear_box()
@@ -224,41 +226,44 @@ func _clear_box() -> void:
 
 ## 건물 창: 할 수 있는 일 버튼 (잠긴 것은 이유)
 func _show_building(bid: String) -> void:
+	if bid != _open_building:
+		_said = ""
 	_open_building = bid
 	view.open_building = bid
 	_clear_box()
 	var b: Dictionary = logic.data.building(bid)
-	var head := Label.new()
-	head.text = "%s — %s" % [String(b.name), String(b.get("tip", ""))]
-	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	head.custom_minimum_size = Vector2(PANEL_W - 28.0, 0)
-	head.add_theme_color_override("font_color", MoonTheme.INK)
-	_box.add_child(head)
+	var width: float = PANEL_W - 28.0
+	_box.add_child(VillageChoice.wrapped(String(b.name), 17, MoonTheme.INK, width))
+	if String(b.get("tip", "")) != "":
+		_box.add_child(VillageChoice.wrapped(String(b.tip), 12, MoonTheme.INK2, width))
+	if _said != "":
+		var said: Label = VillageChoice.wrapped(_said, 14, MoonTheme.SILVER_HI, width - 20.0)
+		said.name = "VillageSaid"
+		var paper := PanelContainer.new()
+		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paper.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.DOING, 1, 10.0))
+		paper.add_child(said)
+		_box.add_child(paper)
 	for o in logic.options(bid):
-		var button := Button.new()
-		button.name = "Act_" + String(o.id).replace(":", "_")
-		button.text = String(o.label) if bool(o.enabled) or o.id == "closed" else "%s — %s" % [o.label, o.reason]
-		button.disabled = not bool(o.enabled)
-		button.focus_mode = Control.FOCUS_NONE
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size = Vector2(PANEL_W - 28.0, 0)
-		MoonTheme.style_button(button)
+		var button: VillageChoice = VillageChoice.make(o, width)
 		button.pressed.connect(func() -> void:
 			if String(o.id) == "play":
 				_start_play()
 				return
+			_log.text = ""
 			logic.act(bid, String(o.id))
+			_said = _log.text  # 기록 글 상자 (5초) 대신 창 안에
+			_log_left = 0.0
 			_show_building(bid)
 			_refresh())
 		_box.add_child(button)
 	_place_panel(bid)
 
 
-## 창은 누른 건물의 반대쪽에 (건물이 화면 가운데보다 왼쪽이면 오른쪽). 내용만큼 길어지고 520을 넘으면 안에서 스크롤
+## 창은 누른 건물의 반대쪽에 (건물이 화면 가운데보다 왼쪽이면 오른쪽). 내용만큼 길어지고 528을 넘으면 안에서 스크롤
 func _place_panel(bid: String) -> void:
 	var at: Vector2 = view.to_view(view.spot(bid))
 	_panel.visible = true
-	_scroll.custom_minimum_size.y = 0.0
 	_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, PANEL_MAX_H - 20.0)
 	_panel.position = Vector2(PANEL_RIGHT_X if at.x < SCREEN.x / 2.0 else PANEL_LEFT_X, PANEL_Y)
 	_panel.size = Vector2(PANEL_W, 0)

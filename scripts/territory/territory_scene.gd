@@ -2380,7 +2380,15 @@ func _ruin_view(ruin_id: String) -> void:
 	var at := Vector2i(int(r.x), int(r.y))
 	var job: Dictionary = ClearWork.clear_job_at(terr, at)
 	side_label(r.name, 20)
-	side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 쓸 만한 것과 재료가 나와요." % int(terr.rules.clear_minutes.get("ruin", 90)), 13)
+	var minutes: int = int(terr.rules.clear_minutes.get("ruin", 90))
+	if r.get("plot", false):  # 헐린 집터: 재료만 (C-343)
+		var debris: Dictionary = ClearWork.debris_of(r)
+		var parts: PackedStringArray = []
+		for res: String in debris:
+			parts.append("%s %d" % [Goods.title(res), int(debris[res])])
+		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s가 나오고 빈 땅이 돼요." % [minutes, " · ".join(parts)], 13)
+	else:
+		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 쓸 만한 것과 재료가 나와요." % minutes, 13)
 	if not job.is_empty():
 		var state: String = "치우는 중 · %d분 남음" % ClearWork.clear_minutes_left(terr, job) if terr.logistics.crew_on_clear(String(job.key), false) > 0 \
 			else ("길이 막힘 (옆 칸이 막혀 건축공이 닿지 못함)" if bool(job.get("blocked", false)) else "공사 줄 %d번째" % WorkSide.queue_rank(self, String(job.key)))

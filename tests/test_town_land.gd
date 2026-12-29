@@ -14,6 +14,7 @@ func _tests() -> void:
 	_run("성벽 지도: 영주 집 가운데 · 시작 건물 3칸 띄움 (2026-12-12)", _test_walled_start)
 	_run("C-063 · C-076: 새 게임 = 건축소 + 건축소 앞 토빈 · 1일 떠돌이 오는 때", _test_start_builder)
 	_run("폐허: 잔해 뒤지기 → 치움 · 우물 (C-038)", _test_ruins)
+	_run("C-343: 헐린 집터는 치워야 지음 · 감찰에 안 셈 · 옛 저장", _test_plots)
 	_run("교수대·식당 범위", _test_ranges)
 	_run("저장", _test_save)
 	_run("C-233: 데이터는 한 번만 읽기 (도감 적 목록)", _test_kept_data)
@@ -234,12 +235,14 @@ func _test_move_people_stay() -> void:
 	lg.walk_tick()
 	_check(a.cell == at and int(a.daze) == 0, "어리둥절한 동안은 저녁에도 안 걸음")
 	var last: Vector2i = a.cell
+	var left: int = 99  # 빠지기 바로 전에 남은 칸 (한 번에 두 칸쯤 걸음)
 	for i in 300:
 		if not lg.agents.has(key):
 			break
 		last = lg.agents[key].cell
+		left = (lg.agents[key].path as Array).size() if (lg.agents[key].path as Array).is_empty() or lg.agents[key].path[-1] == lg.door(int(shop.uid)) else 99
 		lg.walk_tick()
-	_check(not lg.agents.has(key) and (last == lg.door(int(shop.uid)) or last.distance_to(lg.door(int(shop.uid))) <= 1.5), "새 건축소 앞까지 걸어간 뒤 지도에서 빠짐 (%s)" % last)
+	_check(not lg.agents.has(key) and left <= 2, "새 건축소 앞까지 걸어간 뒤 지도에서 빠짐 (%s)" % last)
 	# 집: 집 앞 사람은 남고, 안에서 자는 사람은 걷지 않음
 	var g := _flat()  # 막힌 데 없는 평지에서 (길이 아예 없으면 바로 새 문 앞에 서는 것이 규칙)
 	g.residents = 0
@@ -372,6 +375,92 @@ func _test_start_builder() -> void:
 	t.rules.late_applicant = false
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
 	_check(copy.book.people.any(func(q: Dictionary) -> bool: return q.name == "토빈" and String(q.get("quote", "")) != ""), "저장 · 불러오기 뒤에도 토빈 · 한마디")
+
+
+func _plots(t: TerritoryLogic) -> Array:
+	return t.map.ruins.filter(func(r: Dictionary) -> bool: return r.get("plot", false))
+
+
+## 저장을 거쳐 다시 엶. old = 집터가 장식이던 때의 저장 (plots 표시 · 치운 집터 없음)
+func _reopen(t: TerritoryLogic, old: bool, agent_at: Vector2i = Vector2i(-1, -1)) -> TerritoryLogic:
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	if old:
+		d.erase("plots")
+		d.cleared_ruins = (d.cleared_ruins as Array).filter(func(id: String) -> bool: return not id.begins_with("plot_"))
+	if agent_at.x >= 0:
+		for a: Dictionary in d.logistics.agents:
+			a.cell = [agent_at.x, agent_at.y]
+			a.path = []
+	return TerritoryLogic.from_dict(load("res://data/territory/home_ruins.tres"), t.rules, d)
+
+
+func _test_plots() -> void:
+	var t := _open(TerritoryLogic.new(load("res://data/territory/home_ruins.tres"), _rules2()))
+	var plots: Array = _plots(t)
+	_check(plots.size() == 4 and plots.all(func(r: Dictionary) -> bool: return r.name == "헐린 집터"), "새 게임: 1단계 땅에 헐린 집터 4곳")
+	var solid: bool = true
+	var blocked: bool = true
+	var no_road: bool = true
+	for r: Dictionary in plots:
+		var rect: Rect2i = ClearWork.ruin_rect(t, r)
+		solid = solid and rect.size == Vector2i(5, 4)
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				var c := Vector2i(x, y)
+				solid = solid and t.ground(c) == "X" and not t.logistics.walkable(c)
+				blocked = blocked and t.place_block_reason("hovel", c) != ""
+				no_road = no_road and not ClearWork.can_road(t, c)
+	_check(solid, "집터 5×4칸 모두 폐허 칸이고 못 지나감")
+	_check(blocked and no_road, "집터 위에는 못 짓고 도로도 못 깖")
+	var shop: Dictionary = t.buildings[0]
+	var was: Vector2i = shop.pos
+	_check(not t.move_building(int(shop.uid), Vector2i(57, 24)) and shop.pos == was, "집터 위로 건물을 못 옮김")
+	# 감찰: 집터는 치우든 말든 점수가 같음
+	var seen: int = int(t.audit.village_seen().minus.get("무너진 폐허", 0))
+	_check(seen == t.map.ruins.size() - 4, "감찰은 진짜 잔해만 셈 (%d)" % seen)
+	# 날이 지나도 안 사라짐
+	t.day = 10
+	_check(_plots(_reopen(t, false)).all(func(r: Dictionary) -> bool: return t.ground(Vector2i(r.x, r.y)) == "X"), "10일이 되어도 안 치운 집터는 남아 있음")
+	t.day = 1
+	# 치우기: 표시 → 건축공 90분 → 나무 4 · 돌 2 → 빈 땅
+	t.book.set_job(t.book.people[0], "build")
+	var spot := Vector2i(33, 36)
+	_check(t.demolish_cell(spot + Vector2i(4, 3)) == "치울 곳으로 표시" and t.clear_jobs.size() == 1 and float(t.clear_jobs[0].min) == 90.0, "오른쪽 아래 끝 칸을 눌러도 집터 하나, 90분")
+	_check(ClearWork.clear_cells(t, t.clear_jobs[0]).size() == 20, "치울 곳 테두리 = 20칸")
+	var wood: int = t.wood
+	var stone: int = t.stone
+	t.take_events()
+	for i in 600:
+		if t.clear_jobs.is_empty():
+			break
+		t.work_until(t.minute + 1)
+	_check(t.cleared_ruins.has("plot_2") and t.wood == wood + 4 and t.stone == stone + 2, "건축공이 와서 치움: 나무 +4 · 돌 +2 (%d → %d, %d → %d)" % [wood, t.wood, stone, t.stone])
+	_check(t.take_events().has("헐린 집터를 치웠습니다: 나무 +4, 돌 +2"), "사건 기록: 헐린 집터를 치웠습니다")
+	_check(int(t.audit.village_seen().minus.get("무너진 폐허", 0)) == seen, "집터를 치워도 감찰의 무너진 폐허 수는 그대로")
+	_check(t.logistics.walkable(spot) and t.place_block_reason("hovel", spot) == "", "치운 자리는 지나가고 지을 수 있음")
+	# 저장
+	var now: TerritoryLogic = _reopen(t, false)
+	_check(now.cleared_ruins.has("plot_2") and now.ground(spot) == "." and now.ground(Vector2i(57, 24)) == "X", "저장: 치운 집터는 치운 채, 나머지는 남은 채")
+	# 옛 저장 (집터가 장식이던 때)
+	_rich(t)
+	_check(t.place("hovel", spot), "치운 자리에 움막 놓기")
+	t.roads["56,39"] = "dirt"
+	var wood_old: int = t.wood
+	var old: TerritoryLogic = _reopen(t, true)
+	_check(old.cleared_ruins.has("plot_2") and not old.building_at(spot).is_empty() and old.wood == wood_old, "옛 저장: 집터 위 건물은 그대로 · 그 집터만 치워짐 · 보상 없음")
+	_check(old.cleared_ruins.has("plot_3") and ClearWork.is_road(old, Vector2i(56, 39)), "옛 저장: 도로가 지나던 집터도 치운 것으로")
+	_check(old.cleared_ruins.has("plot_4") and not old.cleared_ruins.has("plot_1") and old.ground(Vector2i(57, 24)) == "X", "옛 저장: 안 보이던 plot_4는 없고, 보이던 plot_1은 남음")
+	var fresh := _open(TerritoryLogic.new(load("res://data/territory/home_ruins.tres"), _rules2()))
+	fresh.work_until(30)
+	fresh.day = 6
+	var six: TerritoryLogic = _reopen(fresh, true)
+	_check(six.cleared_ruins.has("plot_1") and six.cleared_ruins.has("plot_2") and not six.cleared_ruins.has("plot_3"), "6일의 옛 저장: 이미 사라진 plot_1 · plot_2는 없고 plot_3은 남음")
+	# 집터 위를 걷던 사람: 불러온 뒤 갇히지 않음
+	fresh.day = 1
+	var walk: TerritoryLogic = _reopen(fresh, true, Vector2i(59, 26))
+	var people: int = walk.logistics.agents.size()
+	walk.work_until(walk.minute + 240)
+	_check(people > 0 and walk.logistics.agents.values().all(func(a: Dictionary) -> bool: return not ClearWork.ruin_rect(walk, walk.map.ruin("plot_1")).has_point(a.cell)), "집터 칸에 있던 영지민 %d명이 불러온 뒤 빠져나옴" % people)
 
 
 func _test_ruins() -> void:

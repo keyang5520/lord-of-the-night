@@ -15,7 +15,7 @@ extends Resource
 @export var id: String = ""
 @export var display_name: String = ""
 @export var rows: PackedStringArray = []
-## 처음부터 있는 폐허 = 잔해 (day-play.md 9-1): [{id, name, building (크기·그림만), x, y, loot: [{보상 id: 수} …], debris: {재료}}]
+## 처음부터 있는 폐허 = 잔해 (day-play.md 9-1): [{id, name, building (크기·그림만), x, y, loot: [{보상 id: 수} …], debris: {재료}, w · h (building 대신 쓸 크기), plot (헐린 집터, C-343)}]
 ## 철거 클릭 한 번에 loot 전부 + debris가 바로 자원에, 폐허는 치워짐 (C-059). (gold·blood·wood·stone·steel·food·meat·아이템 id)
 @export var ruins: Array[Dictionary] = []
 ## 구역 (C-010): [{id, name, x, y, w, h, bonus: {건물 id: 효율 +비율}}]. 앞에 있는 것이 먼저 (본 분지가 맨 앞)

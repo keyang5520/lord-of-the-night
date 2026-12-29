@@ -2994,6 +2994,7 @@ func wire_board() -> void:
 		return
 	territory.quest_board.stage_of = rescue_log.recruit_stage
 	territory.quest_board.room_check = rescue_log.recruit_room
+	territory.quest_board.room_note = rescue_log.recruit_note
 	territory.quest_board.night_only = func(named: String) -> bool: return RescueLog.RESCUES.has(named)  # 밤에 구하는 넷은 쪽지로 안 옴 (C-259)
 	territory.quest_board.on_reward = func(grade: int, title: String, keys: Dictionary) -> String: return quests.reward(grade, title, keys)  # 난이도 기본 보상 (C-141)
 

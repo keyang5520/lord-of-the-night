@@ -137,10 +137,14 @@ static func _skip_opening(run: RunState, t: TerritoryLogic) -> void:
 	t.companions_revealed = true
 
 
-## 잔해: 영주 집에서 가까운 것부터 n곳 치움 (철거 도구와 같은 함수)
+## 잔해: 영주 집에서 가까운 것부터 n곳 치움 (철거 도구와 같은 함수). 헐린 집터 (C-343)는 수에 안 넣고 모두 치운 것으로
 static func _clear_ruins(t: TerritoryLogic, n: int) -> void:
 	var home: Vector2 = Rect2(t.map.castle_rect()).get_center()
-	var near: Array = t.map.ruins.filter(func(r: Dictionary) -> bool: return String(r.building) != "")
+	for r: Dictionary in t.map.ruins:
+		if r.get("plot", false):
+			t.cleared_ruins[r.id] = true
+	t.logistics.dirty = true
+	var near: Array = t.map.ruins.filter(func(r: Dictionary) -> bool: return String(r.building) != "" and not r.get("plot", false))
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return Vector2(a.x, a.y).distance_to(home) < Vector2(b.x, b.y).distance_to(home))
 	for i in mini(n, near.size()):
 		t.demolish_cell(Vector2i(int(near[i].x), int(near[i].y)))

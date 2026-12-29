@@ -120,9 +120,9 @@ static func resident_view(scene: TerritoryScene, id: int) -> void:
 	scene.back_to("residents")
 
 
-## 이름 옆 「★3 숙련공 · 품삯 4」 · 밀린 품삯
+## 이름 옆 「★3 · 품삯 4」 · 밀린 품삯
 static func _rank_and_wage(scene: TerritoryScene, book: ResidentBook, p: Dictionary, name_row: HBoxContainer, rank: String, wage: String, owed: int) -> void:
-	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 숙련공 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
+	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
 		var bits: PackedStringArray = []
 		if rank != "":
 			bits.append(rank)

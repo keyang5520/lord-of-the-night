@@ -196,14 +196,15 @@ static func roll_sup_traits(r: TerritoryRules, star: int, roll: RandomNumberGene
 
 ## 감독 칸 「+」 목록 (C-065): 동료 id (display = id → 화면 이름, 이름순용). 능률순 = 맞는 건물 먼저 → 피로 낮은 순 → 이름순 (피로 · 이름 정렬은 ResidentBook.pick_list와 같게)
 static func supervise_list(t: TerritoryLogic, b: Dictionary, sort: String = "power", display: Dictionary = {}) -> Array[String]:
-	var fit_id: String = TerritoryLogic.building_data(b.id).fit_job
 	var ids: Array[String] = []
 	for unit_id: String in t.companions:
 		if unit_id != String(b.get("assigned", "")):
 			ids.append(unit_id)
 	var names: Dictionary = {}
+	var fits: Dictionary = {}
 	for unit_id in ids:
 		names[unit_id] = String(display.get(unit_id, unit_id))
+		fits[unit_id] = sup_fits(t, unit_id, String(b.id))
 	ids.sort_custom(func(a: String, c: String) -> bool:
 		var fa: int = int((t.companions[a] as Dictionary).get("fatigue", 0))
 		var fc: int = int((t.companions[c] as Dictionary).get("fatigue", 0))
@@ -214,8 +215,8 @@ static func supervise_list(t: TerritoryLogic, b: Dictionary, sort: String = "pow
 			"fatigue":
 				if fa != fc:
 					return fa < fc
-		if (a == fit_id) != (c == fit_id):
-			return a == fit_id
+		if bool(fits[a]) != bool(fits[c]):
+			return fits[a]
 		if fa != fc:
 			return fa < fc
 		return by_name)

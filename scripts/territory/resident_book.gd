@@ -922,12 +922,12 @@ func skilled_count() -> int:
 	return people.filter(func(p: Dictionary) -> bool: return (p.skills as Dictionary).values().any(func(star: Variant) -> bool: return int(star) >= 3)).size()
 
 
-## 등급 줄 (상태창 「기분」 탭, C-258): 숙련공 ★3 · 달인 ★4 · 장인 ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
+## 등급 줄 (상태창 「기분」 탭, C-258): ★3 · ★4 · ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
 func grade_text(p: Dictionary) -> String:
 	if String(p.get("artisan", "")) != "":
-		return "장인 ★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
+		return "★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
 	if rank_name(p) != "":
-		return "%s ★%d" % [rank_name(p), top_star(p)]
+		return "★%d" % top_star(p)
 	return "보통"
 
 
@@ -952,15 +952,14 @@ func skill_mark(p: Dictionary, skill: String = "") -> String:
 	return "%s %s" % [table.skills.get(skill, skill), "★%d" % stars if stars > 0 else "—"]
 
 
-## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 ""
+## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 "". 화면엔 안 보이고 ★3부터인지 가르는 데 씀
 func rank_name(p: Dictionary) -> String:
 	return String(_rules().rank_names.get(top_star(p), ""))
 
 
-## 이름 옆 글자: 「★3 숙련공」 (없으면 "")
+## 이름 옆 글자: 「★3」 (★1 ~ 2는 "")
 func rank_label(p: Dictionary) -> String:
-	var name: String = rank_name(p)
-	return "★%d %s" % [top_star(p), name] if name != "" else ""
+	return "★%d" % top_star(p) if rank_name(p) != "" else ""
 
 
 ## 이름 옆 글자 툴팁: 「품삯 하루 금화 4 · 움막 · 판자집을 싫어함 (기분 −5)」

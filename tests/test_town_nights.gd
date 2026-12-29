@@ -55,6 +55,9 @@ func _test_run_link() -> void:
 	_rich(t)
 	t.residents = 40
 	t.buildings.clear()
+	for r: Dictionary in t.map.ruins:  # 헐린 집터 (C-343)는 치운 땅에서
+		if r.get("plot", false):
+			t.cleared_ruins[r.id] = true
 	var o: Vector2i = Vector2i.ZERO
 	var shop := _shop(t, o + Vector2i(62, 26))  # C-178: 성벽 지도 96×60
 	_check(t.place("tax_office", o + Vector2i(56, 26)) and t.place("hunting_lodge", o + Vector2i(56, 32)), "성 옆 빈 땅에 징세소·사냥막")

@@ -114,7 +114,7 @@ func _run() -> void:
 	var panel: Control = screen.find_child("VillagePanel", true, false)
 	var hall_x: float = screen.view.to_view(screen.view.spot("elder_hall")).x
 	_check(hall_x < 576.0 and panel.visible and panel.position == Vector2(VillageScreen.PANEL_RIGHT_X, VillageScreen.PANEL_Y) and absf(panel.size.x - VillageScreen.PANEL_W) < 1.0 and panel.size.y <= VillageScreen.PANEL_MAX_H,
-		"왼쪽 건물 → 창은 오른쪽 (x 832 · y 74 · 너비 308, %s %s)" % [panel.position, panel.size])
+		"왼쪽 건물 → 창은 오른쪽 (x 808 · y 74 · 너비 332, %s %s)" % [panel.position, panel.size])
 	_check(elder.has("name") and not elder.has("cell"), "건물 데이터에 칸이 없음 (자리는 자리표)")
 	await _click(screen.view.press_point("market"))
 	await _frames(2)
@@ -136,11 +136,26 @@ func _run() -> void:
 		await _frames(2)
 	_check(night.favor_now() == 30 and int(night.loot.gold) == 10 and screen._log.text.contains("선물"), "선물 금화 50 → 호감 30 · 기록에 한 줄")
 
+	screen.close_panel()  # 장로 회관 창이 주점 위에 떠 있음
+	await _click(screen.view.press_point("tavern"))
+	await _frames(2)
+	_check(not screen._scroll.get_v_scroll_bar().visible, "주점: 할 일이 다 보임 (스크롤 없음, C-348)")
+	_button(screen, "Act_rumor").pressed.emit()
+	await _frames(2)
+	await _shoot("tavern")
+	var said: Label = screen.find_child("VillageSaid", true, false)
+	var heard: VillageChoice = _button(screen, "Act_rumor")
+	_check(said != null and said.text.contains("「") and not log_box.visible and not screen._scroll.get_v_scroll_bar().visible, "들은 소문이 창 안에 남음 · 스크롤 없음 (C-348)")
+	_check(heard.disabled and heard.main_text == "소문을 듣는다" and heard.detail == "+10분" and heard.why.contains("없다"), "못 하는 일: 할 일 · 시간 · 까닭이 따로 (C-348)")
+	await _click(screen.view.press_point("elder_hall"))
+	await _frames(2)
+	_check(screen.find_child("VillageSaid", true, false) == null, "다른 건물을 누르면 들은 말은 지워짐")
+
 	var smith: Dictionary = screen.logic.data.building("smith")
 	await _click(screen.view.press_point("smith"))
 	await _frames(2)
 	var closed: Button = _button(screen, "Act_closed")
-	_check(closed != null and closed.disabled and closed.text.contains("호감 50"), "대장장이: 호감 50에서 열림 (잠김)")
+	_check(closed != null and closed.disabled and (closed as VillageChoice).main_text.contains("호감 50"), "대장장이: 호감 50에서 열림 (잠김)")
 
 	var leave: Button = _button(screen, "LeaveVillage")
 	leave.pressed.emit()
@@ -303,9 +318,9 @@ func _lands(scene: Control, night: NightMapLogic) -> void:
 			var panel: Control = screen.find_child("VillagePanel", true, false)
 			var side_ok: bool = panel.position.x == (VillageScreen.PANEL_RIGHT_X if screen.view.to_view(screen.view.spot(bid)).x < 576.0 else VillageScreen.PANEL_LEFT_X)
 			if screen._open_building != bid or not panel.visible or not side_ok or Rect2(panel.position, panel.size).has_point(screen.view.to_view(screen.view.spot(bid)) - Vector2(0, 8)) \
-					or panel.position.y + panel.size.y > 648.0:
+					or panel.position.y + panel.size.y > 648.0 or screen._scroll.get_v_scroll_bar().visible:
 				bad.append("%s (창 %s %s)" % [bid, panel.position, panel.size])
-		_check(bad.is_empty(), "%s: 모든 건물이 눌리고 창이 그 건물 반대쪽 · 화면 안 (%s)" % [data.display_name, bad])
+		_check(bad.is_empty(), "%s: 모든 건물이 눌리고 창이 그 건물 반대쪽 · 화면 안 · 스크롤 없음 (%s)" % [data.display_name, bad])
 		_check(screen.view.people.size() >= 8 and screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 마을 사람 %d명이 화면 안" % [data.display_name, screen.view.people.size()])
 		await _frames(30)
 		_check(screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 걸어도 화면 안 (자기 길 위)" % data.display_name)

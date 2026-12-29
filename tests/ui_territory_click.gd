@@ -1808,9 +1808,9 @@ func _bond_ui(scene: Control) -> void:
 	await process_frame
 
 
-## 이름 옆 「★3 숙련공」 (C-258): 관리창 줄 · 상세 · 상태창 · 고르는 목록 · 건물 창 카드
+## 이름 옆 「★3」 (C-258): 관리창 줄 · 상세 · 상태창 · 고르는 목록 · 건물 창 카드
 func _rank_ui(scene: Control) -> void:
-	print("[★3 숙련공 · ★4 달인 · ★5 장인 C-258]")
+	print("[★3 · ★4 · ★5 C-258]")
 	var manager: ResidentManager = scene.manager
 	var t: TerritoryLogic = scene.terr
 	var p: Dictionary = t.book.people[0]
@@ -1822,15 +1822,15 @@ func _rank_ui(scene: Control) -> void:
 	await process_frame
 	var mark: Label = manager.find_child("RowRank_%d" % int(p.id), true, false) as Label
 	var row: Button = manager.find_child("ResidentRow_%d" % int(p.id), true, false) as Button
-	_check(mark != null and mark.text == "★3 숙련공" and row != null and row.tooltip_text.contains("★3 숙련공: 아직 품삯 없음 · 움막 · 판자집을 싫어함 (기분 −5)"),
-		"관리창: 이름 옆 「★3 숙련공」 · 툴팁 (%s)" % (row.tooltip_text.split("\n")[-1] if row != null else "?"))
+	_check(mark != null and mark.text == "★3" and row != null and row.tooltip_text.contains("★3: 아직 품삯 없음 · 움막 · 판자집을 싫어함 (기분 −5)"),
+		"관리창: 이름 옆 「★3」 · 툴팁 (%s)" % (row.tooltip_text.split("\n")[-1] if row != null else "?"))
 	var plain: Dictionary = t.book.people[1]
 	_check(t.book.rank_label(plain) != "" or manager.find_child("RowRank_%d" % int(plain.id), true, false) == null, "★2 이하는 글자 없음")
 	manager.pick = int(p.id)
 	manager.refresh()
 	await process_frame
 	var detail: Label = manager.find_child("DetailRank", true, false) as Label
-	_check(detail != null and detail.text == "★3 숙련공", "관리창 상세: 이름 옆 「★3 숙련공」")
+	_check(detail != null and detail.text == "★3", "관리창 상세: 이름 옆 「★3」")
 	p.skills = {"wood": 4}
 	var keep_from: int = t.wages.wage_from_day
 	t.wages.wage_from_day = t.day  # 품삯이 시작된 뒤 (C-317)
@@ -1838,7 +1838,7 @@ func _rank_ui(scene: Control) -> void:
 	scene.select_person("p:%d" % int(p.id))
 	await process_frame
 	var status: Label = scene.side_box.find_child("RankMark", true, false) as Label
-	_check(status != null and status.text == "★4 달인 · 품삯 없음" and status.tooltip_text.contains("일터가 없으면 품삯이 없습니다"),
+	_check(status != null and status.text == "★4 · 품삯 없음" and status.tooltip_text.contains("일터가 없으면 품삯이 없습니다"),
 		"상태창: 이름 옆 「%s」" % (status.text if status != null else "없음"))
 	t.wages.wage_from_day = keep_from
 	scene.close_selection()
@@ -1847,7 +1847,7 @@ func _rank_ui(scene: Control) -> void:
 		scene.refresh()
 		await process_frame
 		var card: Label = scene.side_box.find_child("CardRank_%d" % int(p.id), true, false) as Label
-		_check(card != null and card.text == "★4 달인", "집 창 카드: 이름 아래 「★4 달인」")
+		_check(card != null and card.text == "★4", "집 창 카드: 이름 아래 「★4」")
 		scene.close_selection()
 	var work: Dictionary = {}
 	for b: Dictionary in t.buildings:
@@ -1859,7 +1859,7 @@ func _rank_ui(scene: Control) -> void:
 		await process_frame
 		var pick: Button = scene.picker.find_child("Pick_%d" % int(p.id), true, false) as Button
 		var pick_rank: Label = pick.find_child("PickRank", true, false) as Label if pick != null else null
-		_check(pick == null or (pick_rank != null and pick_rank.text == "★4 달인"), "고르는 목록: 이름 옆 「★4 달인」 (%s)" % work.id)
+		_check(pick == null or (pick_rank != null and pick_rank.text == "★4"), "고르는 목록: 이름 옆 「★4」 (%s)" % work.id)
 		scene.picker.hide_list()
 	p.skills = saved
 	p.paid = saved_paid
@@ -2275,7 +2275,7 @@ func _test_seat_picker(scene: Control) -> void:
 		await process_frame
 		await process_frame
 		_check_current(picker, "%s %s" % [book.table.skills[skill], step[1]], "솜씨 %d" % step[0])
-	_check((picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("이 건물 효율") and (picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("★3 숙련공: "), "툴팁: 효율 · ★3 등급 줄")
+	_check((picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("이 건물 효율") and (picker.find_child("CurrentStar", true, false) as Label).tooltip_text.contains("★3: "), "툴팁: 효율 · ★3 등급 줄")
 	next_p.name = "아주아주긴이름을가진사람"
 	picker._drawn = ""
 	scene.refresh()

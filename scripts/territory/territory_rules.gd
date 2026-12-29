@@ -685,7 +685,7 @@ static func act_off(key: String) -> bool:
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
-## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 영주 집 바닥, 절반)
+## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 다른 건물에서, 절반)
 @export var fatigue_departure: int = 0
 @export var fatigue_battle: int = 5
 @export var fatigue_work: int = 15

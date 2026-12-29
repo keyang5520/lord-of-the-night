@@ -317,7 +317,7 @@ func _rebuild() -> void:
 	for r: Dictionary in t.map.ruins:
 		if r.building == "" or t.cleared_ruins.has(r.id):
 			continue
-		var rs: Vector2i = TerritoryLogic.building_data(r.building).size
+		var rs: Vector2i = ClearWork.ruin_size(r)
 		for y in rs.y:
 			for x in rs.x:
 				_astar.set_point_solid(Vector2i(int(r.x) + x, int(r.y) + y), true)

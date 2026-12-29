@@ -185,20 +185,18 @@ func recruit_stage() -> int:
 	return 1 if run.field_flags.has(Flags.SLAIN + "w_t5") else 0
 
 
-## 영입 쪽지를 받을 자리 ("" = 됨): 동료 = 길드 자리 · 관리인 = 동료 숙소 + 관리인 4명까지
+## 영입 쪽지를 받을 자리 ("" = 됨): 동료 = 길드 자리 · 관리인 = 4명까지 (숙소는 안 봄, C-347)
 func recruit_room(kind: String) -> String:
 	var run: RunState = _r()
 	if kind == "hunter":
 		if run.hunter_cap() <= 0:
 			return "길드가 있어야 받음"
 		return "" if run.hunter_room() else "길드가 가득 (%d명)" % run.hunter_cap()
-	if run.territory == null or run.territory.count_built("barracks_rest") == 0:
-		return "관리인 숙소가 있어야 받음"
 	var sups: int = run.sup_list.size() + run.recruited.filter(func(id: String) -> bool: return id != "lord").size()
 	return "" if sups < RECRUIT_SUP_CAP else "관리인 자리가 가득 (%d명)" % RECRUIT_SUP_CAP
 
 
-## 찾아온 사람을 데려올지 묻는 창의 덧붙임 줄 (C-328): 밤 동료는 자리 · 관리인은 숙소 빈 침대가 없을 때만 잠자리
+## 찾아온 사람을 데려올지 묻는 창 · 영입 쪽지의 덧붙임 줄 (C-328 · C-347): 밤 동료는 자리 · 관리인은 숙소 빈 침대가 없을 때만 잠자리
 func recruit_note(kind: String) -> Array:
 	var t: TerritoryLogic = _r().territory
 	if kind == "hunter":
@@ -476,6 +474,7 @@ func recruit_dawn(notes: Array[String]) -> void:
 	var info: Dictionary = QuestBoard.recruit_info(qd)
 	var traits: Array = QuestBoard.recruit_traits(qd, String(a.path))
 	var person: String = String(a.name)
+	var sup_id: String = ""
 	match String(info.kind):
 		"hunter":
 			var id: String = run.add_or_wait_hunter(int(info.star), String(info.job), person, String(info.named), "영입 쪽지", traits)
@@ -485,16 +484,17 @@ func recruit_dawn(notes: Array[String]) -> void:
 			if String(info.named) != "" and String(info.fit) == "":  # 이름 있는 관리인 (볼크 · 리라 …): 동료 유닛
 				if not run.recruited.has(String(info.named)):
 					run.recruited.append(String(info.named))
-				run.sync_companions_to_territory()
+				sup_id = String(info.named)
 			else:
 				run.add_supervisor(int(info.star), person, String(info.fit), traits)
 				if String(info.named) != "":
 					run.sup_list[-1].master = String(info.named)
-					run.sync_companions_to_territory()
+				sup_id = String(run.sup_list[-1].get("id", ""))
+			run.sync_companions_to_territory()
 	if String(info.named) != "" and not rescue_done.has(String(info.named)):
 		rescue_done.append(String(info.named))
 	board.finish_recruit()
-	notes.append("세바스: 손님방의 %s %s 짐을 풀었습니다. 이제 %s입니다.%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else ""])
+	notes.append("세바스: 손님방의 %s %s 짐을 풀었습니다. 이제 %s입니다.%s%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else "", _sleep_note(sup_id)])
 
 
 ## 메인 영입 보상 (C-141 6-4): 이름 있는 ★4를 쉬운 길 특성으로 데려옴. 밤 동료는 길드 자리가 없으면 "" (기다림) · 관리인은 바로 (C-328)
@@ -526,11 +526,15 @@ func join_named_recruit(qid: String) -> String:
 			run.sync_companions_to_territory()
 	if String(info.named) != "" and not rescue_done.has(String(info.named)):
 		rescue_done.append(String(info.named))
-	var t: TerritoryLogic = run.territory
-	var sleep: String = ""  # 잠자리 (C-328): 막 합류한 사람은 영지에 옮긴 뒤에 물어야 나옴
-	if t.companions.has(sup_id) and not Foremen.sleep_bed(t, sup_id):
-		sleep = " 관리인 숙소가 %s %s에서 잡니다. (쉴 때 피로가 절반만 풀림)" % ["없어" if t.count_built("barracks_rest") == 0 else "가득 차", Foremen.sleep_name(t, sup_id)]
-	return "세바스: %s %s 짐을 풀었습니다. 이제 %s입니다.%s%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else "", sleep]
+	return "세바스: %s %s 짐을 풀었습니다. 이제 %s입니다.%s%s" % [person, "★".repeat(int(info.star)), "동료" if String(info.kind) == "hunter" else "관리인", " 「%s」" % qd.quote if qd.quote != "" else "", _sleep_note(sup_id)]
+
+
+## 막 합류한 관리인의 잠자리 한마디 ("" = 숙소 침대 또는 밤 동료, C-328 · C-347). 영지에 옮긴 뒤에 물어야 나옴
+func _sleep_note(sup_id: String) -> String:
+	var t: TerritoryLogic = _r().territory
+	if t == null or not t.companions.has(sup_id) or Foremen.sleep_bed(t, sup_id):
+		return ""
+	return " 관리인 숙소가 %s %s에서 잡니다. (쉴 때 피로가 절반만 풀림)" % ["없어" if t.count_built("barracks_rest") == 0 else "가득 차", Foremen.sleep_name(t, sup_id)]
 
 
 func to_dict() -> Dictionary:

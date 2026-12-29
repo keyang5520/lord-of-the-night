@@ -718,14 +718,14 @@ func _draw_road_tiles(t: TerritoryLogic, view: Rect2i, far: bool, fx: Dictionary
 	if not far:
 		if not t.map.land.is_empty():
 			_draw_trail(t, view, fx)
-		var yard: Texture2D = FallenLand.yard(t)
+		_draw_roads(t, view)
+		var yard: Texture2D = FallenLand.yard(t)  # 앞마당 (돌 광장)은 깐 도로보다 나중에: 도로가 광장 밑으로 들어감 (C-346)
 		if yard != null:
 			var home: Rect2i = t.map.castle_rect()
 			draw_texture_rect(yard, cell_rect(Vector2(home.position.x + home.size.x / 2.0, home.end.y) - FallenLand.YARD_FOOT / FallenLand.CELL, yard.get_size() / FallenLand.CELL), false)
 		for thing: Dictionary in FallenLand.things(t):  # 몰락한 마을의 흔적: 날마다 조금씩 치워짐
 			if view.intersects(Rect2i(thing.cell, Vector2i((thing.size as Vector2).ceil()))):
 				draw_texture_rect(thing.tex, cell_rect(Vector2(thing.cell), thing.size), false)
-		_draw_roads(t, view)
 		if not t.map.land.is_empty():
 			_draw_forest(t)
 			if not fx.is_empty():
@@ -766,9 +766,10 @@ func _gather_items(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, far: boo
 	for r: Dictionary in t.map.ruins:
 		if r.building == "" or t.cleared_ruins.has(r.id):
 			continue
-		var rsize: Vector2i = TerritoryLogic.building_data(r.building).size
+		var rsize: Vector2i = ClearWork.ruin_size(r)
+		var rtex: Texture2D = PixelArt.texture("td/fallen", "house") if r.get("plot", false) else PixelArt.td_building(String(r.get("art", "ruin")))  # 헐린 집터 (C-343)
 		items.append({"key": MapGrid.sort_key(r.y + rsize.y, r.x), "kind": "ruin", "ruin": r, "pos": Vector2(r.x, r.y), "size": Vector2(rsize),
-			"cell": Vector2i(r.x, r.y), "tex": PixelArt.td_building(String(r.get("art", "ruin"))), "fallback": Color(0.3, 0.27, 0.24)})
+			"cell": Vector2i(r.x, r.y), "tex": rtex, "fallback": Color(0.3, 0.27, 0.24)})
 	for b in t.buildings:
 		var bsize: Vector2i = TerritoryLogic.building_data(b.id).size
 		items.append({"key": MapGrid.sort_key(b.pos.y + bsize.y, b.pos.x), "kind": "building", "b": b, "pos": Vector2(b.pos), "size": Vector2(bsize),
@@ -834,9 +835,10 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 			"ruin":
 				var r: Dictionary = it.ruin
 				_draw_item(it, Color(1, 1, 1, alpha * (1.0 - hidden)))
-				var mark: String = "" if ClearWork.searches_left(t, r.id) > 0 else " (빈)"
+				var plot: bool = r.get("plot", false)  # 헐린 집터는 뒤질 것이 없으니 「(빈)」도 없음 (C-343)
+				var mark: String = "" if plot or ClearWork.searches_left(t, r.id) > 0 else " (빈)"
 				if scene.selected_ruin == r.id or mark != "" or Rect2i(Vector2i(r.x, r.y), Vector2i(it.size)).has_point(scene.hover_cell):
-					tags.append([(it.rect as Rect2).position + Vector2(1, 1), "폐허" + mark, Color(0.9, 0.85, 0.75)])
+					tags.append([(it.rect as Rect2).position + Vector2(1, 1), String(r.name) if plot else "폐허" + mark, Color(0.9, 0.85, 0.75)])
 			"crossroad":
 				if fx.is_empty() or float(fx.cross) > 0.0:
 					var lit := Color(1, 1, 1, alpha)
@@ -888,7 +890,7 @@ func _draw_picked(t: TerritoryLogic, castle: Rect2i) -> void:
 	if scene.selected_ruin != "":
 		var r: Dictionary = t.map.ruin(scene.selected_ruin)
 		if not r.is_empty():
-			draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(TerritoryLogic.building_data(r.building).size)), gold, false, 3.0)
+			draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(ClearWork.ruin_size(r))), gold, false, 3.0)
 	if scene.storage_overlay_on():
 		_draw_storage_overlay(t)
 

@@ -412,11 +412,10 @@ func _test_home_tiers() -> void:
 	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and t.book.rank_label(p) == "", "★2는 판자집도 괜찮음 · 이름 옆 글자 없음")
 	for star: int in [3, 4, 5]:
 		p.skills = {"wood": 1, "cook": star}
-		var word: String = {3: "숙련공", 4: "달인", 5: "장인"}[star]
-		_check(has.call(p, "★%d %s에겐 초라한 집" % [star, word], -5) and t.book.rank_label(p) == "★%d %s" % [star, word] and not bool(p.get("paid", false)),
-			"★%d %s: 품삯이 없어도 판자집 −5 (C-258)" % [star, word])
+		_check(has.call(p, "★%d에겐 초라한 집" % star, -5) and t.book.rank_label(p) == "★%d" % star and not bool(p.get("paid", false)),
+			"★%d: 품삯이 없어도 판자집 −5 (C-258)" % star)
 	homes.hovel.level = 1
-	_check(has.call(p, "★5 장인에겐 초라한 집", -5), "움막도 −5")
+	_check(has.call(p, "★5에겐 초라한 집", -5), "움막도 −5")
 	homes.hovel.level = 3
 	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and has.call(p, "석조 주택", 7), "석조 주택이면 면제")
 	p.skills = p_skills
@@ -565,8 +564,8 @@ func _test_artisans() -> void:
 	t.rules.persuade_base = 1.0
 	t.castle.prisoner_action(int(q.id), "persuade")
 	var master: Dictionary = t.book.people[-1]
-	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 5 and master.race == "dwarf" and t.book.rank_label(master) == "★5 장인"
-		and t.book.grade_text(master) == "장인 ★5 · 드워프 화덕장이 · 명품", "설득 → 영지민 장인 (드워프 · 대장일 ★5 · 「★5 장인」, C-258)")
+	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 5 and master.race == "dwarf" and t.book.rank_label(master) == "★5"
+		and t.book.grade_text(master) == "★5 · 드워프 화덕장이 · 명품", "설득 → 영지민 장인 (드워프 · 대장일 ★5, C-258)")
 	t.book.seat(master, int(smelter.uid))
 	_check(is_equal_approx(t.masterwork(smelter), 1.0) and t.book.master_of(smelter) == master, "맞는 건물(제련소)에 앉으면 명품")
 	t.steel = 0
@@ -609,7 +608,7 @@ func _test_artisans() -> void:
 		if String(raw.get("artisan", "")) != "":
 			raw.skills = {"smith": 4}
 	var back := TerritoryLogic.from_dict(t.map, t.rules, old)
-	_check(int(back.book.by_id(int(master.id)).skills.smith) == 5 and back.book.rank_label(back.book.by_id(int(master.id))) == "★5 장인", "옛 저장의 장인 ★4 → ★5")
+	_check(int(back.book.by_id(int(master.id)).skills.smith) == 5 and back.book.rank_label(back.book.by_id(int(master.id))) == "★5", "옛 저장의 장인 ★4 → ★5")
 	# 이름 옆 별이 붙은 사람 ⇔ 움막에서 −5 (모두)
 	t.buildings.append({"uid": 9301, "id": "hovel", "pos": Vector2i(30, 30), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	var same: bool = true
@@ -763,6 +762,12 @@ func _test_pick_list() -> void:
 	var ids: Array[String] = Foremen.supervise_list(t, yard)
 	_check(ids == ["wolf_child", "blacksmith", "cook"], "감독 능률순: 맞는 동료(루) → 피로 낮은 순 (%s)" % [ids])
 	_check(Foremen.assign_block_reason(t, "cook", yard.uid) != "", "피로 90 동료는 못 고름")
+	t.companions["sup1"] = {"fatigue": 60, "star": 2, "fit": ["lumber_yard"], "name": "한스"}
+	t.companions["sup2"] = {"fatigue": 10, "star": 3, "fit": ["farm"], "name": "막스"}
+	ids = Foremen.supervise_list(t, yard)
+	_check(ids == ["wolf_child", "sup1", "blacksmith", "sup2", "cook"], "맞는 건물이 따로 적힌 무작위 관리인도 앞으로 (%s)" % [ids])
+	t.companions.erase("sup1")
+	t.companions.erase("sup2")
 	Foremen.assign(t, "blacksmith", mill.uid)
 	_check(Foremen.supervising(t, "blacksmith").uid == mill.uid and Foremen.assign_block_reason(t, "blacksmith", yard.uid) == "", "다른 건물을 감독 중이어도 고를 수 있음")
 	_check(Foremen.assign(t, "blacksmith", yard.uid) and String(yard.assigned) == "blacksmith" and String(mill.assigned) == "", "한 동료 = 한 건물: 옮기면 원래 건물 감독 칸이 빔 (C-074)")

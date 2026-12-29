@@ -37,7 +37,7 @@ static func write(t: TerritoryLogic) -> Dictionary:
 		"directive": t.directive, "directive_day": t.directive_day, "clears_today": t.clears_today, "clear_jobs": t.clear_jobs.map(func(j: Dictionary) -> Dictionary:
 			return {"key": j.key, "cell": [j.cell.x, j.cell.y], "ruin": j.ruin, "kind": j.kind, "order": j.order, "min": j.min, "work_min": j.work_min}),
 		"clear_tally": t.clear_tally.duplicate(),
-		"cleared_ruins": t.cleared_ruins.keys(), "ruin_searches": t.ruin_searches.duplicate(),
+		"plots": true, "cleared_ruins": t.cleared_ruins.keys(), "ruin_searches": t.ruin_searches.duplicate(),
 		"prev_amounts": t.prev_amounts.duplicate(), "day_delta": t.day_delta.duplicate(), "pinned": t.pinned.duplicate(), "hour": t.hour,
 		"day_started": t.day_started, "today_snaps": t.today_snaps.duplicate(true), "yesterday_snaps": t.yesterday_snaps.duplicate(true),
 		"day_report": t.day_report.duplicate(), "acc": t.day_acc.duplicate(), "got": t.day_got.duplicate(), 
@@ -123,11 +123,33 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.unlocks.baseline(t)
 	t.research.load_dict(d.get("research", {}))
 	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
+	_settle_old_plots(d, t)
 	_take_away_removed(t)
 	t.settling = false
 	t.settle_pending_sites(true)
 	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
 	return t
+
+
+## 헐린 집터가 장식이던 때의 저장 (C-343, "plots" 표시가 없음): 이미 사라진 집터 · 무엇을 지은 집터는 치운 것으로 (보상 없음).
+## 숫자 = 장식이 저절로 사라지던 날. plot_4는 옛 게임에서 안 보여서 늘 치운 것으로
+const OLD_PLOT_GONE: Dictionary = {"plot_1": 6, "plot_2": 5, "plot_3": 8, "plot_4": 0}
+
+static func _settle_old_plots(d: Dictionary, t: TerritoryLogic) -> void:
+	if d.has("plots"):
+		return
+	for r: Dictionary in t.map.ruins:
+		if not r.get("plot", false):
+			continue
+		var gone: bool = t.day >= int(OLD_PLOT_GONE.get(r.id, 0))
+		var rect: Rect2i = ClearWork.ruin_rect(t, r)
+		for y in range(rect.position.y, rect.end.y):
+			for x in range(rect.position.x, rect.end.x):
+				gone = gone or not t.building_at(Vector2i(x, y)).is_empty() or ClearWork.is_road(t, Vector2i(x, y))
+		if gone:
+			t.cleared_ruins[r.id] = true
+	t.ruin_cells.clear()
+	t.logistics.dirty = true
 
 
 ## 없앤 건물 (C-330 장인의 공방 · C-336 의뢰 게시판)을 거두고 낸 것을 돌려줌

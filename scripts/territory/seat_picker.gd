@@ -6,7 +6,8 @@ extends PanelContainer
 
 const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
 const SWAP_WIDTH: float = 276.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
-const HOME_WIDTH: float = 300.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♥ 그레타 ★3 숙련공 노숙 중 기분 +5」 (C-301)
+const HOME_WIDTH: float = 300.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
+const SUPERVISE_WIDTH: float = 300.0  # 감독 목록: 「마르타 농장 감독 중 → 옮김 ◎ 식당 ★★★★」
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 30.0
 ## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)
@@ -97,10 +98,12 @@ func is_swap() -> bool:
 	return swap_id != 0 or swap_hunter != ""
 
 
-## 창 폭: 집 목록 · 일터 바꾸기 · 빈 칸 앉히기
+## 창 폭: 집 목록 · 감독 목록 · 일터 바꾸기 · 빈 칸 앉히기
 func _width() -> float:
 	if kind == "home":
 		return HOME_WIDTH
+	if kind == "supervise":
+		return SUPERVISE_WIDTH
 	return SWAP_WIDTH if is_swap() else WIDTH
 
 
@@ -463,8 +466,11 @@ func _fill_supervise(b: Dictionary) -> void:
 		var traits: String = Foremen.sup_trait_names(t, unit_id)
 		var tip: String = "★%d · 피로 %d (%s) · %s효율 +%d%%%s" % [star, fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: " if fits else "",
 			roundi(bonus * 100), ("\n특성: " + traits) if traits != "" else ""]
-		var row: Button = _row("Sup_" + unit_id, "%s %s" % [names[unit_id], "★".repeat(star)], "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
-			"◎" if fits else "", fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "")
+		var best: Array[String] = CompanionCards.fit_buildings(t, unit_id)
+		var good_at: String = String(b.id) if fits else (best[0] if not best.is_empty() else "")
+		var mark: String = "%s%s%s" % ["◎ " if fits else "", TerritoryLogic.building_data(good_at).display_name + " " if good_at != "" else "", "★".repeat(star)]
+		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
+			mark, fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "", false, "", "", "", CozyTheme.WARN if fits else DIM)
 		row.pressed.connect(func() -> void:
 			if Foremen.assign_block_reason(t, unit_id, int(b.uid)) == "":
 				var from: Dictionary = Foremen.supervising(t, unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
@@ -476,8 +482,8 @@ func _fill_supervise(b: Dictionary) -> void:
 			scene.refresh())
 
 
-## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (또는 ◎) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
-func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "") -> Button:
+## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "", mark_color: Color = CozyTheme.WARN) -> Button:
 	var t: TerritoryLogic = scene.terr
 	var button := Button.new()
 	button.name = row_name
@@ -500,7 +506,7 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 		var love: Label = _text(heart, 13, CozyTheme.ROSE)
 		love.name = "PickHeart"
 		name_box.add_child(love)
-	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258): 안 자름
+	if rank != "":  # 이름 옆 「★3」 (C-258): 안 자름
 		var rank_mark: Label = _text(rank, 13, CozyTheme.WARN)
 		rank_mark.name = "PickRank"
 		name_box.add_child(rank_mark)
@@ -516,7 +522,9 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 		tag.name = "RestTag"
 		name_box.add_child(tag)
 		CozyTheme.style_button(button, REST_BG, 5.0)
-	line.add_child(_text(mark, 13, CozyTheme.WARN))
+	var mark_label: Label = _text(mark, 13, mark_color)
+	mark_label.name = "PickMark"
+	line.add_child(mark_label)
 	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)
 	return button

@@ -1,6 +1,7 @@
 ## 폐허 영지 96×60 한 장 (C-210, 성벽 지도 home_walled를 대신함). 한가운데 영주 집(C 8×8), 둘레는 어두운 숲.
 ## 땅은 영지 단계마다 한 겹씩 열림 (land "1" · "2" · "3"), 단계마다 흙길 끝 갈림길(crossroads 4×2 = 밤 사냥 출발)이 더 남쪽으로.
 ## 열린 땅 안에 나무 칸(F) · 돌 칸(R, 무너진 담 · 기둥 그림) · 잔해(폐허 4×4)를 흩어 놓음 (고정 씨앗, 2×2칸 덩어리 = 그림 하나).
+## 헐린 집터 (5×4, C-343)는 자리가 정해져 있고 맨 뒤에 덧붙임 (먼저 놓으면 고정 씨앗의 나무 자리가 다 바뀜).
 ## 비워 두는 땅: 영주 집 · 시작 마을 자리 둘레, 영주 집 ↔ 갈림길 흙길, 갈림길 둘레.
 ## 실행: Godot --headless --path . --script res://tools/make_home_ruins.gd   → data/territory/home_ruins.tres
 ## 미리보기 그림도 같이: docs/art/preview/home-ruins.svg
@@ -25,6 +26,9 @@ const TREES: Array[int] = [160, 200, 240]
 const ROCKS: Array[int] = [88, 100, 120]
 const RUINS: Array[int] = [6, 5, 6]
 const RUIN_GAP: float = 9.0
+## 헐린 집터 (C-343): 왼쪽 위 칸, 모두 1단계 땅
+const PLOTS: Array[Vector2i] = [Vector2i(57, 24), Vector2i(33, 36), Vector2i(56, 39), Vector2i(31, 23)]
+const PLOT_SIZE := Vector2i(5, 4)
 ## 잔해 그림 (assets/pixel/td/buildings)
 const RUIN_ART: Array[String] = ["ruin", "ruin_hall", "ruin_arch"]
 ## 잔해 보상 (day-play.md 9-1 값을 돌려 씀, 임시)
@@ -53,6 +57,9 @@ func _init() -> void:
 	for s in 3:
 		_scatter("F", TREES[s], s, 5)
 		_scatter("R", ROCKS[s], s, 2)
+	if not _add_plots(ruins):
+		quit(1)
+		return
 	var m := TerritoryMapData.new()
 	m.id = "home_ruins_96"
 	m.display_name = "영지"
@@ -148,6 +155,21 @@ func _place_ruins(list: Array[Dictionary], s: int) -> void:
 				_ruin_cells[Vector2i(x, y)] = true
 
 
+## 헐린 집터를 덧붙임. 한 칸이라도 1단계 빈 땅이 아니면 오류 (false)
+func _add_plots(list: Array[Dictionary]) -> bool:
+	for i in PLOTS.size():
+		var pos: Vector2i = PLOTS[i]
+		for y in range(pos.y, pos.y + PLOT_SIZE.y):
+			for x in range(pos.x, pos.x + PLOT_SIZE.x):
+				var on_ruin: bool = list.any(func(r: Dictionary) -> bool: return Rect2i(int(r.x), int(r.y), int(r.get("w", 4)), int(r.get("h", 4))).has_point(Vector2i(x, y)))
+				if _g[y][x] != "." or _land[y][x] != "1" or on_ruin:
+					push_error("헐린 집터 plot_%d: (%d, %d)가 빈 땅이 아님" % [i + 1, x, y])
+					return false
+		list.append({"id": "plot_%d" % (i + 1), "name": "헐린 집터", "building": "house", "plot": true, "w": PLOT_SIZE.x, "h": PLOT_SIZE.y, "x": pos.x, "y": pos.y,
+			"loot": [], "debris": {"wood": 4, "stone": 2}})
+	return true
+
+
 ## 덩어리로 흩기: 2×2칸 블록에서 이웃 블록으로 자라는 작은 덩어리 (clump 블록 안팎)
 func _scatter(ch: String, total: int, s: int, clump: int) -> void:
 	var placed: int = 0
@@ -186,7 +208,7 @@ func _save_preview(m: TerritoryMapData) -> void:
 	var start := Rect2i(CASTLE.position + Vector2i(-7, 1), Vector2i(4, 4))
 	out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#b08a4a"/>' % [start.position.x * S, start.position.y * S, start.size.x * S, start.size.y * S])
 	for r in m.ruins:
-		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#6b4a2a" stroke="#000"/>' % [int(r.x) * S, int(r.y) * S, 4 * S, 4 * S])
+		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#6b4a2a" stroke="#000"/>' % [int(r.x) * S, int(r.y) * S, int(r.get("w", 4)) * S, int(r.get("h", 4)) * S])
 	for c in m.crossroads:
 		out.append('<rect x="%d" y="%d" width="%d" height="%d" fill="#a33"/>' % [c.position.x * S, c.position.y * S, c.size.x * S, c.size.y * S])
 	out.append('<text x="4" y="%d" font-size="12" fill="#fff">폐허 지도 96×60 · 밝은 땅부터 1 · 2 · 3단계 · 초록 나무 · 회색 돌 · 갈색 잔해 · 빨강 갈림길</text>' % (H * S - 4))

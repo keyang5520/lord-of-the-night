@@ -83,9 +83,14 @@ static func press(scene: TerritoryScene, key: String) -> bool:
 	if key == "" or scene.day_done:
 		return false
 	var who: Dictionary = now()
-	if who.is_empty() or key != key_of(who):
+	var visit: bool = key.get_slice(":", 0) == VISIT_KEY  # 문 앞의 사람들은 누구를 눌러도 (C-344)
+	if who.is_empty() or (VISIT_KEY if visit else key) != key_of(who):
 		return false
-	return open(scene)
+	if open(scene):
+		return true
+	if visit:  # 영지민이 아니라서 열 상태창이 없음: 왜 안 열리는지 한 줄
+		scene.prompt.text = "하던 이야기부터 마치고 만나세요"
+	return visit
 
 
 static func key_of(who: Dictionary) -> String:
@@ -146,7 +151,7 @@ static func draw_mark(ci: CanvasItem, foot: Vector2, cs: float, time: float) -> 
 	ci.draw_rect(Rect2(c + Vector2(-cs * 0.045, cs * 0.08), Vector2(cs * 0.09, cs * 0.08)), Color.WHITE)
 
 
-## 영주 집 문 앞에 서 있는 가족 [{tex, cell}] (없으면 [])
+## 영주 집 문 앞에 서 있는 사람들 [{tex, cell, key 누르는 열쇠, mark 느낌표를 다는 한 사람}] (없으면 [])
 static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 	var who: Dictionary = now()
 	var out: Array[Dictionary] = []
@@ -156,7 +161,7 @@ static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 	if String(who.id).begins_with("late:"):
 		for row: Array in LATE_CAST.get(String(who.id).trim_prefix("late:"), []):
 			var art: Texture2D = PixelArt.character(row[0])
-			out.append({"tex": art if art != null else PixelArt.texture("companions", row[0]), "cell": door + (row[1] as Vector2)})
+			out.append({"tex": art if art != null else PixelArt.texture("companions", row[0]), "cell": door + (row[1] as Vector2), "key": VISIT_KEY, "mark": true})
 		return out
 	var rows: Array = [["hanna", Vector2(-0.5, 1.7)], ["liese", Vector2(0.5, 1.8)]] if String(who.id) == "jonas" else []
 	if t.audit.refugee_due(t.day):
@@ -164,6 +169,9 @@ static func visitors(t: TerritoryLogic) -> Array[Dictionary]:
 			rows.append([LieScenes.MARCH[i], Vector2(-1.8 + i * 1.2, 2.6 + (i % 2) * 0.5)])
 	if String(who.id) == "jonas" and String(GameStore.now.run.field_flags.get(Flags.JONAS, "")) != "drank":
 		rows.push_front(["jonas", Vector2(-1.5, 1.6)])
-	for row: Array in rows:
-		out.append({"tex": PixelArt.character(row[0]), "cell": door + row[1]})
+	var lead: String = "hanna" if String(who.id) == "jonas" else "residents/elder"  # 느낌표 · 말풍선: 한나, 행렬만 온 날은 사제
+	for i in rows.size():
+		var row: Array = rows[i]
+		var first: bool = String(row[0]) == lead
+		out.append({"tex": PixelArt.character(row[0]), "cell": door + row[1], "key": VISIT_KEY if first else "%s:%d" % [VISIT_KEY, i], "mark": first})
 	return out

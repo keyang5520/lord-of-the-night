@@ -15,7 +15,7 @@ const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
 	["check", "", 24.0, false],
-	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 숙련공 + ♥ (일터 · 집에서 가져옴)
+	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 + ♥ (일터 · 집에서 가져옴)
 	["state", "상태", 32.0, false],
 	["attitude", "태도", 76.0, false],
 	["work", "일터", 88.0, true],
@@ -653,7 +653,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	return button
 
 
-## 이름: 얼굴 + 이름 ♂/♀ · 「★3 숙련공」 · ♥
+## 이름: 얼굴 + 이름 ♂/♀ · 「★3」 · ♥
 func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HBoxContainer) -> void:
 	# 이름: 얼굴 + 이름 ♂/♀
 	var name_cell := HBoxContainer.new()
@@ -673,7 +673,7 @@ func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HB
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
-	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258)
+	if rank != "":  # 이름 옆 「★3」 (C-258)
 		var rank_mark := Label.new()
 		rank_mark.name = "RowRank_%d" % id
 		rank_mark.text = rank
@@ -918,7 +918,7 @@ func _fill_detail(mood: int) -> void:
 	var rank: String = book.rank_label(p)
 	if rank == "":
 		info.add_child(name_label)
-	else:  # 이름 옆 「★3 숙련공」 (C-258)
+	else:  # 이름 옆 「★3」 (C-258)
 		var name_line := HBoxContainer.new()
 		name_line.add_theme_constant_override("separation", 6)
 		name_line.add_child(name_label)
