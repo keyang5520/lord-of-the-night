@@ -1,5 +1,5 @@
 # 실행: python3 -c "import growth; growth.CAP=4; o=growth.summ('balanced',base=0.08)"
-# draft/early-game.md 10장: 지원자 = 인구 × 기본률 × 매력(행복 · 포만), 굶주림 · 산후 · 연못 (1~14일, 하루 단위, 대략)
+# 옛 초안 early-game 10장 (2026-12-29에 지움): 지원자 = 인구 × 기본률 × 매력(행복 · 포만), 굶주림 · 산후 · 연못 (1~14일, 하루 단위, 대략)
 import random, statistics as st
 POR=1.7
 CAP=99

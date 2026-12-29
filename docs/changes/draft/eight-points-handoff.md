@@ -112,7 +112,7 @@
 **반만 한 것**
 - 전투 끝 처리 옛 · 새 비교: 끝까지 못 돌림. 찾은 차이 하나 (vq + 강적, 실제로 없는 조합)는 고침, 나머지는 글 (이름 · 「강적」)뿐
 - night_sites · night_fight는 아직 night를 통째로 받음. 깃발 열쇠는 dark 폴더와 일부 `errand:` · `prep10:gold` 등이 글자 그대로
-**시작 안 한 것**: flow가 끈 기능의 죽은 코드 · 화면 열어 보기 (ui_people_click · 밤 지도 하나) · evening_flow/opening_flow의 Lambda · old-story-cleanup.md
+**시작 안 한 것**: flow가 끈 기능의 죽은 코드 · 화면 열어 보기 (ui_people_click · 밤 지도 하나) · evening_flow/opening_flow의 Lambda · 옛 이야기 코드 정리 (`open-decisions.md` 33 · 34)
 **빨간 테스트** (18:58~ 돈 빠른 묶음, 그 뒤 다시 안 돌림. 규칙 변경 탓인지 내 이름 옮김 탓인지 안 가름): test_town_land · test_town_hunters · test_town_homes · test_town_people · test_town_suspicion · test_town_nights · test_nightmap_story · test_nightmap_villages · test_oath_story · test_main_quest_oath · test_baron_plan · test_dark_night. 앞쪽 몇 개는 $TMP/fast.out에 더 있음. test_edicts도 확인 필요
 빠른 묶음 정확히는 30/49 통과. 위에 빠진 것: test_dark_battle_logic · test_battle_power · test_town_gold · test_town_growth · test_nightmap_pins · test_day_flow · test_typed_access(그 뒤 고침)
 
