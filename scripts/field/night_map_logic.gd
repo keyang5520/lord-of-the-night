@@ -144,9 +144,8 @@ var side_state: Dictionary = {}
 var artisans_owned: Array[String] = []
 ## 이미 가진 설계도 (C-307): 행상이 같은 것을 또 팔지 않게
 var blueprints_owned: Array[String] = []
-## 포탈 건물 (C-171): 한 밤 건너가기 최대 (0 = 건물 없음) · 남은 횟수. RunState가 set_portal_level로 넣음
-var portal_hops_max: int = 0
-var portal_hops_left: int = 0
+## 이은 마을끼리 건너갈 수 있나 (성의 포탈이 서 있음 · 레벨과 횟수 제한 없음). RunState가 set_portal_level로 넣음
+var portal_on: bool = false
 ## 자리 id → 핀 {kind, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, scented}
 var pins: Dictionary = {}
 ## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·blood·residents·exp) → 수
@@ -2565,7 +2564,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "sun_grace": sun_grace, "no_fog": no_fog, "dread_drop": dread_drop, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "reserved": reserved.duplicate(), "home_site": home_site, "blood_pool": blood_pool, "blood_full": blood_full, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "blueprints_owned": blueprints_owned.duplicate(), "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
+		"party_heal_pct": party_heal_pct, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "artisans_owned": artisans_owned.duplicate(), "blueprints_owned": blueprints_owned.duplicate(), "portal_on": portal_on, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
 
 
 ## C-175: 옛 대각선 포탈 자리 (교차 마을) → 닿는 길의 포탈 자리
@@ -2713,8 +2712,7 @@ static func _load_realm_state(d: Dictionary, night: NightMapLogic) -> void:
 	night.side_state = (d.get("side_state", {}) as Dictionary).duplicate(true)
 	night.artisans_owned.assign(d.get("artisans_owned", []))
 	night.blueprints_owned.assign(d.get("blueprints_owned", []))
-	night.portal_hops_max = int(d.get("portal_hops_max", 0))
-	night.portal_hops_left = int(d.get("portal_hops_left", 0))
+	night.portal_on = bool(d.get("portal_on", (d.get("flags", {}) as Dictionary).keys().any(func(k: String) -> bool: return k.begins_with(Flags.BASE_OPEN))))  # 옛 저장 (횟수로 적던 때): 이은 마을이 있으면 됨
 	for key: String in d.get("stock_have", {}):
 		night.stock_have[key] = int(d.stock_have[key])
 	for key: String in d.get("stock_spent", {}):

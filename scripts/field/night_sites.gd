@@ -571,22 +571,17 @@ func _base_open_options(options: Array[Dictionary]) -> void:
 		buy.reason = "오늘 밤 모은 금화 %d 필요" % night.rules.peddler_gold
 	options.append(buy)
 	options.append(_option("end_night", "여기서 밤을 끝낸다 (포탈로 성에)"))
-	if night.portal_hops_max > 0:  # 포탈 건물 (C-171): 다른 열린 거점으로 건너가기
-		var hop: Dictionary = _option("portal_hop", "포탈로 건너간다 (포탈 %d/%d)" % [night.portal_hops_left, night.portal_hops_max])
-		if night.portal_hops_left <= 0:
-			hop.enabled = false
-			hop.reason = "오늘 밤 포탈은 다 썼다 (포탈 0/%d)" % night.portal_hops_max
-		elif portal_hop_targets().is_empty():
+	if night.portal_on:  # 다른 열린 거점으로 건너가기 (C-171)
+		var hop: Dictionary = _option("portal_hop", "포탈로 건너간다 (0분)")
+		if portal_hop_targets().is_empty():
 			hop.enabled = false
 			hop.reason = "건너갈 다른 열린 거점이 없다"
 		options.append(hop)
 
 
-## 포탈 건물 레벨 → 이 밤 건너가기 횟수 (C-171 · C-320): 1레벨은 0 (출전 위치만) · 2 = 3번 · 3 = 5번
+## 성의 포탈이 서 있으면 (1레벨부터) 이은 마을끼리 마음대로 건너감
 func set_portal_level(level: int) -> void:
-	var night: NightMapLogic = _n()
-	night.portal_hops_max = night.rules.portal_hops[clampi(level, 1, night.rules.portal_hops.size()) - 1] if level > 0 else 0
-	night.portal_hops_left = night.portal_hops_max
+	_n().portal_on = level > 0
 
 
 ## 건너갈 수 있는 열린 거점 (C-171): 지금 자리 말고 · 열림 · 오늘 밤 포위된 거점은 빼고 (문지기 안쪽 거점은 문지기를 잡아야 열리니 그대로)
@@ -602,10 +597,10 @@ func portal_hop_targets() -> Array[String]:
 	return list
 
 
-## 건너가기를 할 수 있나: 포탈 건물 · 남은 횟수 · 지금 자리가 열린 거점 · 갈 곳
+## 건너가기를 할 수 있나: 성의 포탈 · 지금 자리가 열린 거점 · 갈 곳
 func can_portal_hop() -> bool:
 	var night: NightMapLogic = _n()
-	return night.portal_hops_left > 0 and night.site_role(night.site) == "base" and night.base_open(night.site) and not night.returned and not night.is_waiting_battle() and not portal_hop_targets().is_empty()
+	return night.portal_on and night.site_role(night.site) == "base" and night.base_open(night.site) and not night.returned and not night.is_waiting_battle() and not portal_hop_targets().is_empty()
 
 
 ## 포탈로 건너감 (C-171): 0분 · 전투 없음 · 가운데 칸 일 없음. 도착한 거점 핀 창이 그대로 열림
@@ -613,8 +608,7 @@ func portal_hop(to: String) -> String:
 	var night: NightMapLogic = _n()
 	if not can_portal_hop() or not portal_hop_targets().has(to):
 		return ""
-	night.portal_hops_left -= 1
-	var text: String = night.arrive(to, 0, "포탈로 %s → %s (0분 · 포탈 %d/%d)" % [String(night.map.site(night.site).name), String(night.map.site(to).name), night.portal_hops_left, night.portal_hops_max])
+	var text: String = night.arrive(to, 0, "포탈로 %s → %s (0분)" % [String(night.map.site(night.site).name), String(night.map.site(to).name)])
 	night.arrive_pin()
 	return text
 

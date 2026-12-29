@@ -13,7 +13,7 @@ cost_magic = {
 "rune_stone": 3
 }
 build_seconds = 240
-effect_text = "성 · 열린 포탈 거점에서 출전 (C-117). 밤 도중 열린 거점끼리 건너가기는 2레벨 3번 · 3레벨 5번 (C-171 · C-191 · C-320)"
+effect_text = "성 · 열린 포탈 거점에서 출전 (C-117). 밤 도중 이은 거점끼리 건너가기는 1레벨부터 횟수 제한 없음 (레벨을 올리면 모습만 바뀜)"
 category = "special"
 purpose = "밤 사냥 출전 위치를 고름"
 tooltip = PackedStringArray("18:00 ~ 04:00에 누르면 출전 위치 고르기", "밤 지도에서 포탈 거점의", ">마을 일을 풀면 후보에 나옴")

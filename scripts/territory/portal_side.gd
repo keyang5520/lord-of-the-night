@@ -143,12 +143,8 @@ static func show_portal_pick(scene: TerritoryScene) -> void:
 		_open_portal_map(scene)
 		return
 	var level: int = scene.the_run.portal_level()
-	var hops: int = (load("res://data/field/rules.tres") as FieldRules).portal_hops[clampi(level, 1, 3) - 1]
 	var notes: Array = ["해가 지고 갈림길에 횃불이 켜진 뒤 누르면, 이은 마을을 골라 거기서 밤을 시작합니다."]
-	if hops > 0:
-		notes.append("밤마다 건너가기 %d번: 이은 마을에서 포탈을 누르면 다른 이은 마을로 갑니다 (0분 · 전투 없음)" % hops)
-	else:
-		notes.append("밤에 마을끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
+	notes.append("밤에 이은 마을에서 포탈을 누르면 다른 이은 마을로 몇 번이든 건너갑니다 (0분 · 전투 없음)")
 	ConfirmBox.ask(t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), shut)
 
 

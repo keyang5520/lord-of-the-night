@@ -58,7 +58,8 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"shop":
 			add.call("stock", "물건 수량", "+%d" % roundi(t.level_bonus(id, level)))
 		"portal":
-			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops) if level > 1 else "2레벨부터")
+			add.call("hops", "이은 마을끼리 건너가기", "제한 없음")
+			add.call("look", "레벨을 올리면", "모습만 바뀜")
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 동료", "%d명" % (t.rules.guild_slots_story[mini(level, 3)]))
 		"hunting_lodge":

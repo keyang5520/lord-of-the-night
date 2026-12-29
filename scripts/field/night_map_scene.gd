@@ -1116,12 +1116,12 @@ func _open_portal_map() -> void:
 	var castle: String = _night.castle()
 	var targets: Dictionary = {castle: PackedStringArray(["포탈로 성에 돌아감", "오늘 밤을 끝냅니다"])}
 	var blocked: Dictionary = {}
-	var note: String = "보랏빛 포탈을 누르십시오. 오늘 밤 %d번 남음" % _night.portal_hops_left
-	var why: String = "오늘 밤 포탈은 다 썼다" if _night.portal_hops_max > 0 else "마을끼리 건너가기는 성의 포탈 2레벨부터"
-	if _night.portal_hops_left <= 0:
+	var note: String = "보랏빛 포탈을 누르십시오"
+	var why: String = "성의 포탈이 없어 건너갈 수 없다"
+	if not _night.portal_on:
 		note = why + ". 성으로는 돌아갈 수 있습니다."
 	for id: String in _night.site_work.portal_hop_targets():
-		if _night.portal_hops_left > 0:
+		if _night.portal_on:
 			var realm: String = _night.site_realm(id)
 			targets[id] = PackedStringArray([String(NightMapData.REALMS[realm].short) if realm != "" else "갈림길 마을", "0분 · 전투 없음", "누르면 바로 건너감"])
 		else:
@@ -2866,9 +2866,8 @@ func _refresh() -> void:
 	_blood_label.text = str(_night.blood_left())
 	_bag_label.text = str(carried)
 	_portrait.level = int(_run.levels.get("lord", 1))
-	_info.text = "%d일 밤%s%s%s" % [_night.day, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "",
-		"  · " + _run.defense.counter_text() if _run.defense.counter_text() != "" else "",
-		" · 포탈 %d/%d" % [_night.portal_hops_left, _night.portal_hops_max] if _night.portal_hops_max > 0 else ""]  # 포탈 건너가기 (C-171)
+	_info.text = "%d일 밤%s%s" % [_night.day, " · 👁 +%d" % _night.suspicion if _night.suspicion > 0 else "",
+		"  · " + _run.defense.counter_text() if _run.defense.counter_text() != "" else ""]
 	var tip: PackedStringArray = ["%d일 밤 · %s" % [_night.day, _night.map.display_name], "영지 피 %d" % _night.blood_left(),
 		"오늘 얻은 것: " + (" · ".join(parts) if not parts.is_empty() else "—")]
 	if _night.suspicion > 0:
