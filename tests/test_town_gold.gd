@@ -451,7 +451,7 @@ func _test_market() -> void:
 	t.buildings.pop_back()
 	t.shop.accept_visit()
 	_check(not t.blueprints.has("shop") and not t.shop.visit_due(), "[좋다] → 다시 안 옴 · 설계도 없음")
-	_check(t.build_cost("shop") == {"gold": 15, "wood": 10, "stone": 11, "plank": 3}, "첫 상점은 절반 (금화 15 · 나무 10 · 판자 3 · 돌 11): %s" % t.build_cost("shop"))
+	_check(t.build_cost("shop") == {"gold": 13, "wood": 14, "stone": 15, "plank": 3}, "첫 상점은 절반 (금화 13 · 나무 14 · 판자 3 · 돌 15): %s" % t.build_cost("shop"))
 	# ③ 상점이 없으면 장날 칸 · 장날 없음
 	t.day = 10
 	_check(not t.castle.is_market_day() and t.shop.buy_entries().is_empty(), "상점이 없으면 장날도 물건도 없음")

@@ -18,8 +18,9 @@ effect = {
 }
 cost = {
 "brick": 20,
-"gold": 50,
-"stone": 35
+"gold": 45,
+"stone": 46,
+"wood": 45
 }
 hours = 12
 lab_level = 2

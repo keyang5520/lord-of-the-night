@@ -517,12 +517,14 @@ static func act_off(key: String) -> bool:
 @export var food_per_meat: int = 3  # C-024: 밤 전리품 고기 1 → 고기 재료 3
 
 @export_group("업그레이드·채집 (day-play.md 3장)")
-## 업그레이드 비용 배율 (건설비 ×, 임시): 2레벨 2, 3레벨 4. 3레벨은 영지 2단계부터
-@export var upgrade_cost_mult: Array[float] = [2.0, 4.0]
+## 업그레이드 재료 배율 (건설비 ×, 임시): 2레벨 2.5, 3레벨 5. 금화는 upgrade_gold_mult로 덜 오름. 3레벨은 영지 2단계부터
+@export var upgrade_cost_mult: Array[float] = [2.5, 5.0]
+@export var upgrade_gold_mult: Array[float] = [1.75, 3.0]
 ## 어느 건물이든 업그레이드에 드는 최소 금화 [2레벨, 3레벨] (임시. 배율로 나온 금화가 더 크면 그 값. upgrade_costs로 따로 정한 건물은 빼고)
-@export var upgrade_gold_min: Array[int] = [20, 60]
-## 배율로 나온 판자 · 벽돌은 한 번에 이만큼까지, 넘는 하나는 나무 · 돌 2로 (창고 하나와 「채울 수」 30으로 늘 낼 수 있게)
-@export var upgrade_refined_max: int = 30
+@export var upgrade_gold_min: Array[int] = [15, 45]
+## 배율로 나온 비용에서 판자 · 벽돌은 이만큼까지, 넘는 하나는 나무 · 돌 2로 냄. 그 나무 · 돌도 upgrade_raw_max까지 [2레벨, 3레벨] (임시. 창고 하나로 늘 낼 수 있게)
+@export var upgrade_refined_max: Array[int] = [15, 25]
+@export var upgrade_raw_max: Array[int] = [40, 70]
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.2
@@ -677,13 +679,13 @@ static func act_off(key: String) -> bool:
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"gold": 80, "stone": 32, "plank": 12}, {"gold": 180, "plank": 22, "brick": 30}],
-	"hovel": [{"wood": 4, "plank": 4}, {"gold": 10, "plank": 5, "brick": 8}],  # 집 4종 (C-188)
-	"house": [{"gold": 15, "plank": 6, "brick": 7}, {"gold": 50, "plank": 12, "brick": 15, "steel": 2}],
-	"dormitory": [{"gold": 25, "plank": 10, "brick": 8}, {"gold": 80, "plank": 16, "brick": 18, "steel": 3}],
-	"big_house": [{"gold": 150, "plank": 20, "brick": 24, "steel": 5}, {"gold": 250, "plank": 28, "brick": 30, "steel": 8}],
-	"training_yard": [{"gold": 90, "plank": 18, "brick": 24}, {"gold": 180, "plank": 30, "brick": 30, "steel": 6}],
-	"lord_statue": [{"gold": 80, "brick": 30}, {"gold": 180, "brick": 50}],  # 짓는 값이 커서 따로 (C-191)
+	"hunters_guild": [{"gold": 70, "wood": 20, "stone": 40, "plank": 10}, {"gold": 150, "wood": 50, "stone": 50, "plank": 22, "brick": 20}],
+	"hovel": [{"wood": 8, "stone": 8, "plank": 2}, {"gold": 10, "wood": 12, "stone": 16, "plank": 6, "brick": 6}],  # 집 4종 (C-188)
+	"house": [{"gold": 10, "wood": 12, "stone": 12, "plank": 6, "brick": 5}, {"gold": 50, "wood": 30, "stone": 30, "plank": 12, "brick": 14, "steel": 3}],
+	"dormitory": [{"gold": 20, "wood": 20, "stone": 20, "plank": 8, "brick": 6, "steel": 2}, {"gold": 75, "wood": 40, "stone": 40, "plank": 16, "brick": 18, "steel": 4}],
+	"big_house": [{"gold": 100, "wood": 30, "stone": 30, "plank": 20, "brick": 22, "steel": 6}, {"gold": 170, "wood": 60, "stone": 60, "plank": 28, "brick": 30, "steel": 10}],
+	"training_yard": [{"gold": 80, "wood": 30, "stone": 40, "plank": 14, "brick": 14, "steel": 3}, {"gold": 160, "wood": 60, "stone": 60, "plank": 25, "brick": 25, "steel": 8}],
+	"lord_statue": [{"gold": 70, "stone": 40, "brick": 20}, {"gold": 150, "stone": 80, "brick": 30}],  # 짓는 값이 커서 따로 (C-191)
 	"fence": [{"plank": 3}, {"plank": 5}],  # 여럿 놓는 작은 것은 금화 없이
 	"torch_pillar": [{"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],

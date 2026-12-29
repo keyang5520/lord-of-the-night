@@ -15,8 +15,10 @@ opens_building = PackedStringArray("alchemy_lab")
 cost = {
 "alch_oil": 4,
 "brick": 15,
-"gold": 80,
-"ledger_scrap": 10
+"gold": 70,
+"ledger_scrap": 10,
+"stone": 45,
+"wood": 45
 }
 hours = 13
 lab_level = 2

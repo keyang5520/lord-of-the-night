@@ -16,8 +16,10 @@ opens_building = PackedStringArray()
 opens_upgrade = "steel_weapons"
 cost = {
 "brick": 15,
-"gold": 70,
-"ore_husk": 10
+"gold": 60,
+"ore_husk": 10,
+"stone": 45,
+"wood": 45
 }
 hours = 14
 lab_level = 2

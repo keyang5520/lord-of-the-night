@@ -171,7 +171,7 @@ static func _give_blueprint_mats(t: TerritoryLogic, id: String) -> void:
 		t.gain(key, int(bonus[key]))  # 상한을 넘으면 넘친 물건 창 (logistics)
 
 
-## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 2 / × 4 + 밤 재료, 적어도 금화 20 / 60). 더 못 올리면 {}
+## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 2.5 / × 5 (금화는 × 1.75 / × 3) + 밤 재료, 적어도 금화 15 / 45). 더 못 올리면 {}
 static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var level: int = b.get("level", 1)
@@ -185,16 +185,16 @@ static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 	var base: Dictionary = data.cost()
 	for key: String in base:
 		if base[key] > 0:
-			cost[key] = ceili(base[key] * mult)
+			cost[key] = ceili(base[key] * (t.rules.upgrade_gold_mult[level - 1] if key == "gold" else mult))
 	# 업그레이드는 가공 재료로 (C-021): 나무 → 판자 · 돌 → 벽돌 (절반)
 	for pair: Array in [["wood", "plank"], ["stone", "brick"]]:
 		if cost.has(pair[0]):
 			cost[pair[1]] = int(cost.get(pair[1], 0)) + ceili(int(cost[pair[0]]) / 2.0)
 			cost.erase(pair[0])
-		var over: int = int(cost.get(pair[1], 0)) - t.rules.upgrade_refined_max
+		var over: int = int(cost.get(pair[1], 0)) - t.rules.upgrade_refined_max[level - 1]
 		if over > 0:  # 넘는 가공품은 원재료 두 배로
-			cost[pair[1]] = t.rules.upgrade_refined_max
-			cost[pair[0]] = over * 2
+			cost[pair[1]] = t.rules.upgrade_refined_max[level - 1]
+			cost[pair[0]] = mini(over * 2, t.rules.upgrade_raw_max[level - 1])
 	var extra: Dictionary = data.upgrade_items[level - 1]
 	for key: String in extra:
 		cost[key] = cost.get(key, 0) + int(extra[key])

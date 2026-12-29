@@ -18,8 +18,10 @@ effect = {
 }
 cost = {
 "faded_scripture": 8,
-"gold": 50,
-"plank": 8
+"gold": 45,
+"plank": 8,
+"stone": 30,
+"wood": 30
 }
 hours = 10
 note = "치료소 사혈 하루 +1명"

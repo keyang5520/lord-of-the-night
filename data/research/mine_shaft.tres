@@ -14,7 +14,7 @@ parents = PackedStringArray("kiln")
 opens_building = PackedStringArray("mine")
 cost = {
 "beast_sinew": 4,
-"gold": 20,
+"gold": 15,
 "ledger_scrap": 4,
 "plank": 8,
 "realm_mark": 1
