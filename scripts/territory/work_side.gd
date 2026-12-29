@@ -3,7 +3,7 @@ extends RefCounted
 ## 오른쪽 창: 공사 줄 · 제작 주문 · 식당 메뉴 · 창고
 
 
-## 건물별 덧붙임 (대장간 제작 · 병원 사혈 · 치료소 사혈 · 연금술 등불): 건물 창 단계 줄 아래 (BuildingPanel이 부름)
+## 건물별 덧붙임 (대장간 제작 · 치료소 사혈 · 연금술 등불): 건물 창 단계 줄 아래 (BuildingPanel이 부름)
 static func building_extras(scene: TerritoryScene, b: Dictionary) -> void:
 	if WorkReport.guest_text(scene.terr, b) != "":  # 손님 자리 (C-213)
 		scene.side_label(WorkReport.guest_text(scene.terr, b), 14)
@@ -11,9 +11,7 @@ static func building_extras(scene: TerritoryScene, b: Dictionary) -> void:
 		_smithy_section(scene)
 	if b.id == "tavern" and b.days_left == 0:  # 구인 공고 (C-186)
 		scene.side_box.add_child(scene.ledger_ui.notice_section())
-	if b.id == "hospital" and b.days_left == 0:  # C-022: 사혈은 병원 (예전 혈창고)
-		ResidentSide.donation_section(scene)
-	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 치료소 사혈 치료
+	if b.id == "herb_hut" and b.days_left == 0:  # C-069: 사혈 치료 (병원이면 방침도)
 		ResidentSide.clinic_section(scene, b)
 	if b.id == "alchemy_lab" and b.days_left == 0:  # C-112: 마석 등불
 		var lamp := Button.new()

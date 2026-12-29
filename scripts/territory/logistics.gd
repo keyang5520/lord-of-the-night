@@ -713,6 +713,10 @@ func _sync_agents() -> void:
 
 # ── 이름 있는 동료 (C-230) ─────────────────────────────
 
+## 치료소 침대에 누운 동료가 들어간 문 앞 칸: 다 나으면 거기서 나옴 (agents 열쇠 → 칸)
+var bed_left: Dictionary = {}
+
+
 ## 낮의 영지를 걷는 동료: 이름 있는 동료만 (이름 없는 모험가는 자기 그림이 없어 영지민과 헷갈림)
 func _town_hunters() -> Array[Dictionary]:
 	return _terr().hunters.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) != "")
@@ -721,6 +725,8 @@ func _town_hunters() -> Array[Dictionary]:
 ## 동료가 서 있을 칸. (−1, −1) = 산책 (쉬기). 부상 = 집 문 앞 (없으면 영주 집) · 대련 = 대련장 앞 · 경비 = 갈림길 옆 · 사냥막 일 = 그 사냥막 앞
 func hunter_spot(h: Dictionary) -> Vector2i:
 	var t: TerritoryLogic = _terr()
+	if String(h.get("doing", "")) == CompanionBeds.DUTY and not t.by_uid(int(h.get("bed", 0))).is_empty():  # 치료소 침대: 문 앞까지 걸어가 안으로 들어감
+		return door(int(h.bed))
 	if t.hunter_injury.has(String(h.id)):
 		return rest_door(h)
 	match String(h.get("doing", "rest")):
@@ -767,8 +773,11 @@ func _sync_hunters(evening: bool) -> void:
 		if agents.has(key):
 			continue
 		var h: Dictionary = live[key]
-		var a: Dictionary = {"key": key, "kind": "stroll", "who": h, "home": -1, "cell": rest_door(h), "path": [] as Array[Vector2i],
+		if String(h.get("doing", "")) == CompanionBeds.DUTY:  # 침대에 누워 있음: 안 보임
+			continue
+		var a: Dictionary = {"key": key, "kind": "stroll", "who": h, "home": -1, "cell": bed_left.get(key, rest_door(h)), "path": [] as Array[Vector2i],
 			"step": 0.0, "step_cost": 0.0, "task": {"type": "stroll"}, "work": 0.0, "wait": _stroll_rng.randi_range(0, _rules().stroll_wait[0]), "eff": 1.0, "slow": _rules().stroll_slow}
+		bed_left.erase(key)
 		agents[key] = a
 		_hunter_goal(a)
 
@@ -784,7 +793,7 @@ func _hunter_goal(a: Dictionary) -> void:
 			a.wait = 0
 			a.path = [] as Array[Vector2i]
 		return
-	var beat: String = "hurt" if _terr().hunter_injury.has(String(a.who.id)) else String((a.who as Dictionary).get("doing", "rest"))
+	var beat: String = CompanionBeds.DUTY if String((a.who as Dictionary).get("doing", "")) == CompanionBeds.DUTY else "hurt" if _terr().hunter_injury.has(String(a.who.id)) else String((a.who as Dictionary).get("doing", "rest"))
 	if a.kind == "post" and (a.task as Dictionary).get("at", Vector2i(-1, -1)) == spot and String((a.task as Dictionary).get("beat", "")) == beat:
 		return
 	a.kind = "post"
@@ -801,6 +810,10 @@ func _hunter_goal(a: Dictionary) -> void:
 ## 경비 = 다 지은 건물 문 앞까지 순찰 · 대련 = 대련장 안 (C-294) · 사냥막 일 = 사냥막 근처 · 부상 = 집 앞에서 천천히. 효과 · 피로와는 상관없음 (그림만)
 func _beat(a: Dictionary) -> void:
 	if String((a.task as Dictionary).get("beat", "")) == "train":  # 대련 (C-294): 대련장에 머물며 대련 (자리 · 몸짓은 화면이 SparMotion으로)
+		return
+	if String((a.task as Dictionary).get("beat", "")) == CompanionBeds.DUTY:  # 치료소 문 앞에 닿음 → 안으로
+		bed_left[String(a.key)] = a.cell
+		agents.erase(String(a.key))
 		return
 	a.wait = int(a.wait) - 1
 	if int(a.wait) > 0:

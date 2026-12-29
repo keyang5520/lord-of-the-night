@@ -89,7 +89,7 @@ func _ledger_report(sell: bool) -> void:
 	print("금화 장부 6~%d일: %s" % [LEDGER_DAYS, "가공품을 하루 %d묶음까지 팖" % SELL_BUNDLES if sell else "세금만 (안 팖)"])
 	print("  날 영지민 받음 |  세금  판 돈  계약 | 품삯 관리인 유지비 | 하루 수지 | 금화  빚  | 판자 벽돌 강철 빵 밀가루")
 	for d in range(6, LEDGER_DAYS + 1):
-		for id: String in {8: ["smithy", "tavern"], 10: ["hospital", "stable"]}.get(d, []):
+		for id: String in {8: ["smithy", "tavern"], 10: ["herb_hut", "stable"]}.get(d, []):
 			t.buildings.append({"uid": t.next_uid, "id": id, "pos": t.buildings[0].pos, "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 				"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 			t.next_uid += 1
@@ -241,7 +241,7 @@ func _design(t: TerritoryLogic) -> void:
 	if t.day >= 4:
 		want.append_array([["storehouse", 2], ["brick_kiln", 1]])
 	if t.stage >= 2:
-		want.append_array([["hospital", 1], ["mill", 1], ["bakery", 1], ["mine", 1], ["smelter", 1], ["lumber_yard", 2], ["farm", 2]])
+		want.append_array([["herb_hut", 2], ["mill", 1], ["bakery", 1], ["mine", 1], ["smelter", 1], ["lumber_yard", 2], ["farm", 2]])
 	if t.stage >= 3:
 		want.append_array([["farm", 3], ["storehouse", 3]])
 	if t.housing() - t.residents <= 4:

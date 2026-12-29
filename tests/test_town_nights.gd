@@ -85,7 +85,7 @@ func _test_night_bonuses() -> void:
 	run.prologue = false
 	var t: TerritoryLogic = run.territory
 	t.stage = 2
-	for id in ["smithy", "hospital", "canteen", "hunting_lodge", "barracks_rest", "gallows"]:  # C-022: 혈창고 → 병원
+	for id in ["smithy", "herb_hut", "canteen", "hunting_lodge", "barracks_rest", "gallows"]:
 		t.buildings.append({"uid": t.next_uid, "id": id, "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 3, "upgrading": false})
 		t.next_uid += 1
 	t.residents = 14

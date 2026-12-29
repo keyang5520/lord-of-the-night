@@ -329,7 +329,7 @@ static func opens_text(id: String) -> String:
 			if _stand_in("steel_weapons") == id:
 				parts.append(SMITHY_OPENS.steel_weapons)
 		"clinic_lv2":
-			parts.append("치료소 2레벨 → 병원 · 목욕탕")
+			parts.append("치료소 → 병원 · 목욕탕")
 		"smithy_enhance", "steel_weapons", "weapon_element":
 			parts.append(SMITHY_OPENS[r.opens_upgrade])
 	if r.note != "" and r.opens_building.is_empty() and r.opens_upgrade == "":

@@ -28,7 +28,7 @@ const JOB_PROPS: Dictionary = {
 const BUILDING_PROPS: Dictionary = {
 	"smithy": ["beard", "beard", ""], "smelter": ["beard", ""], "mine": ["helmet", "beard"], "quarry": ["helmet", "beard"],
 	"canteen": ["chef_hat"], "bakery": ["chef_hat"], "smokehouse": ["chef_hat", "beard"], "farm": ["hat", "hat", ""],
-	"mill": ["hat", ""], "hunting_lodge": ["hood", "hat"], "lumber_yard": ["beard", "hood", ""], "hospital": ["glasses", "hood"],
+	"mill": ["hat", ""], "hunting_lodge": ["hood", "hat"], "lumber_yard": ["beard", "hood", ""],
 	"herb_hut": ["hood", "long"], "tax_office": ["glasses", "hat"], "military": ["helmet"], "training_yard": ["helmet", ""],
 	"fishing_hut": ["hat", "beard"], "mana_plant": ["hood", "long"], "school": ["glasses", "long"],
 }

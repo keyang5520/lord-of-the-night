@@ -38,6 +38,8 @@ var building_now: String = ""
 var move_uid: int = 0  # 옮기는 건물 (C-072, Mode.MOVE)
 var selected_uid: int = 0
 ## 방금 완공된 일하는 건물 (screens.md ⑧-1): 그 건물을 눌러 창을 열면 빈 칸 「+」가 칸이 다 찰 때까지 깜빡임 (창은 저절로 안 열림, C-246)
+## 침대 「+」를 눌러 다친 동료 목록이 펼쳐진 건물 (0 = 없음)
+var bed_pick_uid: int = 0
 var flash_uid: int = 0
 var hover_cell: Vector2i = Vector2i(-1, -1)
 ## 벌목 · 채석 도구 (C-021 ④): 주문할 땅 "F" 숲 · "R" 바위, 왼쪽 드래그를 시작한 칸 (안 누르는 중이면 -1)
@@ -527,7 +529,9 @@ func _person_tip(who: String) -> String:
 
 ## 동료의 지금 낮 일 한 줄 (마우스를 올리면, C-230)
 func hunter_doing_text(id: String) -> String:
-	if the_run.injury_days.has(id):
+	if the_run.duty_of(id) == CompanionBeds.DUTY:
+		return "%s 침대에서 치료 중" % terr.home_name(the_run.beds.bed_of(id))
+	if the_run.beds.is_down(id):
 		return "다쳐서 쉬는 중"
 	if terr.day_scenes.mate_uid(id) != 0:  # 동료의 낮 (C-309)
 		return "%s에서 %s" % [TerritoryLogic.building_data(terr.by_uid(terr.day_scenes.mate_uid(id)).id).display_name, String(terr.day_scenes.mate_info().act)]
@@ -730,6 +734,8 @@ func _run_hours() -> void:
 	terr.gate.opening = the_run.opening != null and the_run.opening.active()  # 서장 동안엔 숙련 지원자가 안 옴 (C-186)
 	var lines: Array[String] = terr.work_until(elapsed)
 	for line in lines:
+		add_event(line)
+	for line in the_run.beds.sync():  # 다친 동료의 HP (1시간마다)
 		add_event(line)
 	var events: bool = not terr.events.is_empty()
 	if events:

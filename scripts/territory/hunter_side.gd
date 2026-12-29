@@ -38,8 +38,8 @@ static func build(scene: TerritoryScene, id: String) -> void:
 	box.add_child(sub)
 	var now := Label.new()
 	now.name = "HunterNow"
-	if run.injury_days.has(id):
-		now.text = "지금: 부상 %d일" % int(run.injury_days[id])
+	if run.beds.is_hurt(id):
+		now.text = "지금: %s · %s" % [run.beds.full_text(id), String(scene.hunter_doing_text(id))]
 		now.add_theme_color_override("font_color", CozyTheme.BAD)
 	else:
 		now.text = "지금: " + String(scene.hunter_doing_text(id))
@@ -137,7 +137,7 @@ static func _work_tab(scene: TerritoryScene, side: Control, run: RunState, id: S
 		row.add_child(pick[1])
 		side.add_child(row)
 	var state: Array = (scene.manager.tables.hunter as CompanionTable).hunter_state(id)
-	add_line(side, "피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1], "HunterFatigue")
+	add_line(side, "피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), run.beds.full_text(id) if run.beds.is_hurt(id) else String(state[0])], 12, state[1], "HunterFatigue")
 	var traits := HFlowContainer.new()
 	traits.name = "HunterTraits"
 	traits.add_theme_constant_override("h_separation", 4)

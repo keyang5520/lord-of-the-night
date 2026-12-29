@@ -283,6 +283,9 @@ func upkeep_of(b: Dictionary) -> int:
 	var tier: Dictionary = _terr().home_tier(b)  # 집은 단계마다 (C-188)
 	if not tier.is_empty():
 		return int(tier.upkeep)
+	if _terr().rules.level_upkeep.has(String(b.id)):  # 치료소 → 병원: 2레벨부터
+		var by_level: Array = _terr().rules.level_upkeep[String(b.id)]
+		return int(by_level[clampi(int(b.get("level", 1)), 1, by_level.size()) - 1])
 	return TerritoryLogic.building_data(b.id).upkeep_gold
 
 

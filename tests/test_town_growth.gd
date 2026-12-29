@@ -111,7 +111,7 @@ func _test_unlock_chain() -> void:
 	_check(lifted.has("smelter") and not lifted.has("big_house") and lifted.has("plaza") and lifted.has("lord_statue"), "제련 → 제련소 · 승급 (2단계) → 광장 · 영주의 동상 (대저택은 연구로, %s)" % [lifted])
 	t.stage = 1
 	t.buildings.append({"uid": 9002, "id": "herb_hut", "pos": Vector2i(-120, -120), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
-	_check(run.sync_unlocks().has("hospital"), "치료소 2레벨 → 병원 · 목욕탕")
+	_check(run.sync_unlocks().has("bathhouse"), "치료소 2레벨 (병원) → 목욕탕")
 	_check(not u.stage_line, "승급 진행 줄은 대장간 전엔 없음")
 	t.buildings.append({"uid": 9003, "id": "smithy", "pos": Vector2i(-140, -140), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
 	run.sync_unlocks()
@@ -287,7 +287,7 @@ func _test_levels_all() -> void:
 		_check(seats.call(id) == [2, 3, 4], "%s 칸 2 · 3 · 4 (%s)" % [id, seats.call(id)])
 	for id: String in ["fishing_hut", "mill", "smokehouse", "sawmill", "brick_kiln"]:
 		_check(seats.call(id) == [1, 2, 2], "%s 칸 1 · 2 · 2 (%s)" % [id, seats.call(id)])
-	_check(seats.call("smithy") == [1, 1, 1] and is_equal_approx(t.level_step("hospital"), 0.5) and is_equal_approx(t.level_step("farm"), 0.2), "주인 건물은 칸 1 그대로 · 배율도 그대로")
+	_check(seats.call("smithy") == [1, 1, 1] and is_equal_approx(t.level_step("smithy"), 0.5) and is_equal_approx(t.level_step("farm"), 0.2), "주인 건물은 칸 1 그대로 · 배율도 그대로")
 	var tax: Dictionary = _put_building(t, "tax_office", Vector2i(10, 2))
 	t.book.set_job(p, "tax", tax.uid)
 	var one: float = float(t.daily_yield(tax).get("gold", 0.0))

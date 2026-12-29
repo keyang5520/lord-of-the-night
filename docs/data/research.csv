@@ -17,7 +17,7 @@ bellows,풀무,대,1,0.92,,smithy,,,wood:5|stone:3,4,1,,1,material,2,1,1
 guestroom,객실,동,4,0.64,care|tavern,barracks_rest,,,ledger_scrap:8,10,1,,1,life,1,4,1
 sparring,대련,련,4,0.92,tavern|oven,training_yard,,,beast_sinew:6|ledger_scrap:4,10,1,,1,life,2,4,1
 smelting,제련,철,5,0.2,mine_shaft,smelter,steel_upgrades,,gold:20|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,1
-healing_prayer,치유의 기도,병,5,0.5,care|guestroom,,clinic_lv2,,gold:30|faded_scripture:10|soul_ash:3,12,2,치료소 2레벨 → 병원 · 목욕탕은 지금처럼 그 뒤에 열림,1,life,0,5,1
+healing_prayer,치유의 기도,병,5,0.5,care|guestroom,,clinic_lv2,,gold:30|faded_scripture:10|soul_ash:3,12,2,치료소 → 병원 · 목욕탕,1,life,0,5,1
 horses,말 다루기,마,5,0.8,sparring|trapping,stable,,,gold:30|beast_sinew:10|moon_herb:3|moon_fang:1,12,2,,1,food,1,5,1
 mana_cut,마석 깎기,석,6,0.2,smelting,mana_grinder|streetlamp,,,gold:40|ore_husk:10|mana_ore:4,13,2,,1,material,0,6,1
 alchemy,연금술,연,6,0.5,smelting|healing_prayer,alchemy_lab,,,gold:40|ledger_scrap:10|alch_oil:4,13,2,,1,life,0,6,1

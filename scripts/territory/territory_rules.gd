@@ -205,7 +205,7 @@ static func act_off(key: String) -> bool:
 	"artisan_workshop": ["장인의 공방", "명장의 공방", "거장의 공방"],
 	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
 	"lord_statue": ["영주의 동상", "은빛 동상", "금빛 동상"],
-	"herb_hut": ["치료소", "큰 치료소", "요양원"],
+	"herb_hut": ["치료소", "병원", "대병원"],
 	"portal": ["불안정한 포탈", "포탈", "밤의 관문"],
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
@@ -213,7 +213,6 @@ static func act_off(key: String) -> bool:
 	"barracks_rest": ["관리인 숙소", "큰 관리인 숙소", "관리인 회관"],
 	"hunting_lodge": ["사냥막", "사냥 산장", "사냥 별장"],
 	"gallows": ["교수대", "높은 교수대", "처형대"],
-	"hospital": ["병원", "큰 병원", "대병원"],
 	"mana_plant": ["마력 발전소", "마력 증폭소", "마력로"],
 	"school": ["교리당", "큰 교리당", "학당"],
 	"military": ["군사시설", "병영", "요새"],
@@ -279,12 +278,10 @@ static func act_off(key: String) -> bool:
 @export var fight_chance: float = 0.2
 
 @export_group("사혈 (residents.md 5장)")
-## 병원 1개 = 하루 사혈 자리 5명 (효율로 늘어남)
-@export var donation_slots: int = 5
 ## 사혈 1번: 피 1 × 피 맛 × (1 + 그 영지민 공포%), 혈액량 −30
 @export var donation_blood: float = 1.0
 @export var donation_cost: int = 30
-## 사혈 정책: 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40). 저울은 통치 저울 묶음 (C-157)
+## 사혈 방침 (치료소 2레벨 = 병원부터 고름): 이 혈액량 이상만 뽑음 (가볍게 80 · 보통 60 · 짜내기 40). 저울은 통치 저울 묶음 (C-157)
 @export var donation_policies: Dictionary = {"light": 80, "normal": 60, "squeeze": 40}
 ## 혈액량 회복 하루 +10 (C-109: 식당 근처 보너스 없음), 튼튼함 +5 / 허약함 −5
 @export var blood_regen: int = 10
@@ -525,9 +522,8 @@ static func act_off(key: String) -> bool:
 @export var haggle_finch: float = 0.2  # C-052: 핀치가 징세소를 감독하면 장날 −20%
 ## 피 상한 (C-022): 영주 집이 보관, 영주 집 레벨(= 영지 단계)마다 100 → 1단계 100 · 2단계 200 · 3단계 300
 @export var blood_cap_per_level: int = 100
-## 피로 동료 치료 (C-306): 부상 남은 하루마다 · 다친 채 돌아온 동료 (HP가 덜 찬 채 시작) 한 번
-@export var blood_heal_per_day: int = 15
-@export var blood_heal_wound: int = 10
+## 피로 동료 치료 (C-306): 모자란 HP 10%마다 피 (올림). 0%면 30
+@export var blood_heal_per_tenth: int = 3
 ## 18:00부터 「출발을 준비할까요?」를 다시 묻는 간격 (게임 분, C-306)
 @export var depart_ask_minutes: int = 30
 ## 고기 1 → 식량 3 (귀환 시)
@@ -539,7 +535,7 @@ static func act_off(key: String) -> bool:
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.2
-## 칸이 안 늘어나는 건물 (병원 등)은 그대로 +50%
+## 칸이 안 늘어나는 건물 (대장간 등)은 그대로 +50%
 @export var production_per_level_fixed: float = 0.5
 
 @export_group("대장간 (equipment.md, buildings.md 7-2)")
@@ -621,7 +617,7 @@ static func act_off(key: String) -> bool:
 	"h_glutton": {"name": "먹보", "tier": "bad", "text": "음식을 하루 1인분 더 먹음 (없으면 피로 +10)"},
 	"h_sturdy": {"name": "튼튼함", "tier": "normal", "text": "HP +10%"},
 	"h_calm": {"name": "침착함", "tier": "normal", "text": "적의 노림을 받으면 1초를 더 범"},
-	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "부상 −1일 (최소 1일)"},
+	"h_quick_heal": {"name": "회복 빠름", "tier": "normal", "text": "다친 HP가 1.5배 빨리 참"},
 	"h_nimble": {"name": "날쌘", "tier": "good", "text": "박자 −0.2초"},
 	"h_vampiric": {"name": "흡혈", "tier": "good", "text": "준 피해 10% 회복"},
 	"h_vital": {"name": "급소", "tier": "good", "text": "치명타 +10%"},
@@ -654,18 +650,18 @@ static func act_off(key: String) -> bool:
 @export var spar_ratio: PackedFloat32Array = [0.6, 0.9, 1.2]
 @export var spar_level_gap: int = 1
 @export var training_fatigue: int = 15
-## 부상 (사망 없음): 낫는 날 — 병원 침대 · 치료소 · 숙소 (둘 다 없으면)
-@export var injury_days_hospital: int = 1
-@export var injury_days_clinic: int = 2
-@export var injury_days_rest: int = 4
-## 안 쓰러졌지만 다친 채 돌아온 동료 (C-263): HP가 이 비율 아래면 다침 · 크게 다침 → [다침, 크게] 피로 + · 다음 밤 시작 HP %. 낮에 쉬면 · 치료소 · 병원이 있으면 시작 HP %p +
+## 다친 동료가 1시간에 채우는 HP % (낮 · 밤, 임시): 안 눕힘 · 치료소 침대 [1 · 2 · 3레벨] · 특성 「회복 빠름」 배율. 침대 수 [1 · 2 · 3레벨]
+@export var heal_rest: float = 2.0
+@export var heal_bed: PackedFloat32Array = [5.0, 9.0, 9.0]
+@export var heal_trait_mult: float = 1.5
+@export var clinic_beds: PackedInt32Array = [2, 3, 4]
+## 쓰러진 동료 (부상, 사망 없음): 0%에서 시작해 100%면 다시 나감. 영지 1단계는 이 %에서 시작 · 이 %부터 나감
+@export var down_start_early: int = 30
+@export var down_ready_early: int = 50
+## 안 쓰러졌지만 다친 채 돌아온 동료 (C-263): HP가 이 비율 아래면 다침 · 크게 다침 → [다침, 크게] 피로 +
 @export var wound_hp: float = 0.5
 @export var wound_deep_hp: float = 0.25
 @export var wound_fatigue: PackedInt32Array = [15, 30]
-@export var wound_start_pct: PackedInt32Array = [70, 50]
-@export var wound_heal_rest: int = 15
-@export var wound_heal_clinic: int = 15
-@export var wound_heal_hospital: int = 30
 ## 어둠의 상인 「검은 마차」 (C-099 9장, 값 임시 C-004): 8일부터 · 성에서 출전한 밤 30% · 들른 뒤 2밤은 안 옴
 @export var dark_from_day: int = 9
 @export var dark_chance: float = 0.3
@@ -698,6 +694,7 @@ static func act_off(key: String) -> bool:
 	"training_yard": [{"plank": 12, "brick": 16, "gold": 60}, {"plank": 20, "brick": 27, "gold": 120, "steel": 4}],
 	"lord_statue": [{"brick": 30, "gold": 40}, {"brick": 50, "gold": 100}],  # 짓는 값이 커서 따로 (C-191)
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
+	"herb_hut": [{"gold": 20, "plank": 10, "brick": 10}, {"gold": 30, "plank": 15, "brick": 15}],  # 치료소 → 병원 → 대병원 (임시)
 	"portal": [{"brick": 20, "rune_stone": 5, "soul_ash": 3}, {"brick": 35, "steel": 5, "rune_stone": 8, "soul_ash": 5}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }
 
@@ -967,7 +964,7 @@ static func act_off(key: String) -> bool:
 @export var handy_max: int = 4
 ## 장인 ★5 (밤의 전리품 「찾아온 사람」으로만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
 @export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
-	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
+	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "herb_hut", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
 	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "lumber_yard", "wood"]}
 ## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3
 @export var masterwork_tax: float = 0.5
@@ -1066,7 +1063,7 @@ static func act_off(key: String) -> bool:
 ##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 사혈 + · haggle 상인 값 −
 ##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · leave_days 떠나기 기준 +일
 ##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay, suspicion_watch_day부터는 0) · donate_no_mood 사혈 기분 안 상함
-##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
+##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 (2레벨부터) 사혈 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "haggle": 0.2},
@@ -1087,14 +1084,12 @@ static func act_off(key: String) -> bool:
 @export var scale_gallows: int = 10
 @export var scale_execute: int = 10
 @export var scale_interrogate: int = 2
-## 마녀 재판 − · 사혈 짜내기 한 날 − · 광장 축제 + · 사혈 N명마다 + · 사혈 가볍게 N일 연속 +
+## 마녀 재판 − · 사혈 짜내기 한 날 − · 광장 축제 + · 「가볍게」 사혈 N명마다 +
 @export var scale_trial: int = 15
 @export var scale_squeeze_day: int = 2
 @export var scale_festival: int = 3
 @export var scale_checkup_every: int = 5
 @export var scale_checkup: int = 1
-@export var scale_light_days: int = 3
-@export var scale_light: int = 1
 ## 옛 공포 출처를 저울로 옮긴 것 (C-157 임시, C-004): 포로가 굶어 · 짜여 죽음 · 영지민을 구울로 · 혈족 의식 · 억지 혈족
 @export var scale_prisoner_died: int = 1
 
@@ -1169,10 +1164,15 @@ static func act_off(key: String) -> bool:
 @export var sick_fatigue: int = 20
 
 @export_group("복지 · 장식 (C-044)")
-## 치료소 (C-069, 약초방을 바꿈, id herb_hut): 주인이 있으면 하루 사혈 자리 (레벨별) · 혈액량 이만큼 이상만 · 혈액량 −N
-@export var checkup_slots: Array[int] = [3, 5, 7]
+## 치료소 → 병원 → 대병원 (id herb_hut): 주인이 있으면 하루 사혈 자리 (레벨별, 주인 효율과 상관없음) · 「가볍게」는 혈액량 이만큼 이상만 · 혈액량 −N
+@export var checkup_slots: Array[int] = [3, 6, 10]
 @export var checkup_threshold: int = 80
 @export var checkup_cost: int = 20
+## 이 레벨부터 병원: 사혈 방침을 고름 · 영지민 건강 + · 성녀 영주 자리 + · 유지비
+@export var hospital_level: int = 2
+@export var hospital_health: int = 3
+## 레벨마다 하루 유지비 금화가 다른 건물 (없으면 buildings.csv upkeep_gold)
+@export var level_upkeep: Dictionary = {"herb_hut": [0, 4, 4]}
 ## 치료소: 주인이 앉은 치료소가 한 채라도 있으면 빈혈 영지민 혈액량 회복 × 이만큼
 @export var anemia_heal_mult: float = 2.0
 ## 목욕탕: 근무가 끝나면 피로 높은 순으로 한 채에 N명 · 피로 −N · 그날 사혈 피 +N
@@ -1180,10 +1180,10 @@ static func act_off(key: String) -> bool:
 @export var bath_fatigue: int = 15
 @export var bath_donation: float = 0.1
 ## 손님 자리 (C-213): 동시에 앉는 수 (건물 레벨별). 차면 문 앞에 온 순서대로 줄을 서서 기다림. 표에 없는 건물은 자리 제한 없음
-@export var guest_seats: Dictionary = {"canteen": [6, 10, 16], "tavern": [4, 6, 8], "herb_hut": [1, 2, 3], "hospital": [2, 3, 4]}
-@export var guest_seat_names: Dictionary = {"canteen": "식탁 자리", "tavern": "술자리", "herb_hut": "진료 자리", "hospital": "병상"}
+@export var guest_seats: Dictionary = {"canteen": [6, 10, 16], "tavern": [4, 6, 8], "herb_hut": [1, 3, 4]}
+@export var guest_seat_names: Dictionary = {"canteen": "식탁 자리", "tavern": "술자리", "herb_hut": "진료 자리"}
 ## 한 사람이 자리에 있는 시간 (분). 식당은 eat_minutes
-@export var guest_minutes: Dictionary = {"tavern": 30, "herb_hut": 20, "hospital": 30}
+@export var guest_minutes: Dictionary = {"tavern": 30, "herb_hut": 20}
 ## 선술집: 하룻저녁에 자리가 도는 횟수 → 손님 수 = 자리 × N (12 / 18 / 24명)
 @export var tavern_rounds: int = 3
 ## 선술집: 주인이 있으면 근무가 끝난 영지민이 들름 (기분 낮은 순) · 기분 +N (기억 날 수, 2 = 다음 날까지)

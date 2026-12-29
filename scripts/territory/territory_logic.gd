@@ -118,8 +118,7 @@ var rule_scale: int = 0
 ## 오늘 저울 내역: 이유 → 합 · 하루가 시작될 때 값 (새벽 소식 한 줄 「저울 +35 → +31 (고마움) · 칭찬 +2 · 하루 −2」)
 var scale_ledger: Dictionary = {}
 var scale_from: int = 0
-## 사혈 「가볍게」 이어진 날 (C-157: 3일 연속 → 저울 +1) · 칙령 「철의 통금」 저울 −10을 받았나 (떼면 다시 받을 수 있음)
-var light_streak: int = 0
+## 칙령 「철의 통금」 저울 −10을 받았나 (떼면 다시 받을 수 있음)
 var curfew_scaled: bool = false
 ## 처음 3일 잠금을 쓰나 (C-020: 필드 런 새 게임만 켬, 로직 테스트 · 옛 저장은 끔)
 var first_days: bool = false
@@ -163,7 +162,7 @@ var arrivals: Array[Dictionary] = []
 var hunter_room_free: int = 0
 ## 영지의 모험가들 (C-195, 런의 hunter_list를 그대로 가리킴 · 저장은 런이): 집 (home) · 낮 일 (doing) · 일하는 사냥막 (post)
 var hunters: Array[Dictionary] = []
-## 다친 모험가 (C-230, 런의 injury_days를 그대로 가리킴): 모험가 id → 남은 날. 영지에선 집 앞에 서 있음
+## 다친 모험가 (C-230, 런의 beds.down을 그대로 가리킴): 쓰러진 모험가 id → 다시 나가는 HP %. 영지에선 집 앞에 서 있음
 var hunter_injury: Dictionary = {}
 
 
@@ -1328,19 +1327,6 @@ func scale_line() -> String:
 	return "저울 %+d → %+d (%s)%s" % [rule_scale - total, rule_scale, secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
 
 
-## 병원 사혈 하루 (C-157): 짜내기로 뽑은 날 저울 −2 · 가볍게 3일 연속 +1
-func _donation_scale(count: int) -> void:
-	if book.policy == "squeeze" and count > 0:
-		add_scale(-rules.scale_squeeze_day, "사혈 짜내기")
-	if book.policy == "light":
-		light_streak += 1
-		if light_streak >= rules.scale_light_days:
-			light_streak = 0
-			add_scale(rules.scale_light, "사혈 가볍게")
-	else:
-		light_streak = 0
-
-
 # ── 대장간 (equipment.md 6장, buildings.md 7-2) ───────
 
 ## 마석 등불 (C-112 ⑦, items.md): 연금 공방에서 마석 1 + 연금 기름 1 → 아이템 (밤 가방으로). 못 만드는 이유 ("" = 됨)
@@ -1578,8 +1564,8 @@ func advance_day() -> Array[String]:
 	if not book.self_found.is_empty():  # 자발적 일손 · 공사 거들기 (C-160)
 		report.append("스스로 일을 찾은 영지민 %d명" % book.self_found.size())
 		book.self_found.clear()
-	if masterwork_of("hospital") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3
-		secret.add(-roundi(rules.nun_suspicion * masterwork_of("hospital")), "수녀")
+	if masterwork_of("herb_hut") > 0.0:  # 교회 탈주 수녀: 하루 의심 −3
+		secret.add(-roundi(rules.nun_suspicion * masterwork_of("herb_hut")), "수녀")
 	if count_built("donor_fountain") > 0:  # 피의 분수 (설계도, C-307): 새벽마다 피
 		var fountain: int = mini(rules.fountain_blood, maxi(blood_cap() - blood, 0))
 		blood += fountain
@@ -1735,7 +1721,7 @@ func _evening_until(m: int) -> Array[String]:
 		evening_day = day
 		logistics.end_day()
 		if minute <= work_end():  # 저녁 늦게 불러온 저장에서는 다시 안 감
-			logistics.start_visits(EveningVisits.visit_plan(self))  # 퇴근길: 치료소 · 병원 · 선술집에 걸어가 자리에 앉음 (C-213)
+			logistics.start_visits(EveningVisits.visit_plan(self))  # 퇴근길: 치료소 · 선술집에 걸어가 자리에 앉음 (C-213)
 	while minute < m:
 		logistics.walk_tick()
 		minute += 1
@@ -1771,7 +1757,7 @@ func _end_hour() -> Array[String]:
 func _close_work_day() -> void:
 	var lines: Array[String] = []
 	EveningVisits.evening_visits(self, lines)  # 목욕탕 · 선술집 (사혈보다 먼저)
-	EveningVisits.checkups(self, lines)  # 치료소 사혈 (병원 사혈보다 먼저, C-069)
+	EveningVisits.checkups(self, lines)  # 「가볍게」 사혈 (보통 · 짜내기보다 먼저, C-069)
 	for b in buildings:
 		var eff: float = efficiency(b)
 		if eff <= 0.0:
@@ -1982,24 +1968,9 @@ func _produce(b: Dictionary, eff: float, phase: String, crit: bool, report: Arra
 					wages.tag("tax", "묵은 외상값")
 					gold += 50
 					report.append("대성공! 묵은 외상값을 받아 냈습니다 (금화 +50)")
-		"hospital":  # C-022: 사혈은 병원에서 (예전 혈창고)
-			if phase == "night" or not final:
-				return  # 사혈은 하루 한 번 (낮이 끝날 때)
-			# 사혈 자리 5명 × 효율, 영지민 한 명씩 (residents.md 5장)
-			var result: Dictionary = book.donate(EveningVisits.donation_quota(self, eff))
-			_donation_scale(int(result.count))
-			var before: int = blood
-			var osric: bool = Foremen.special(self, b, "alchemist")  # 오스릭 감독: 사혈 피 +20% · 하급 회복약 1 (C-052)
-			var fear_bonus: float = 1.0 + float(secret.scale_effect("donation", 0.0))  # 통치 저울: 공포의 길 +10% · 얼어붙은 마을 +15% (C-157)
-			blood = mini(blood + edict_blood(roundi(int(result.blood) * (1.0 + rules.supervise_donation if osric else 1.0) * fear_bonus)), blood_cap())
-			report.append("병원: 영지민 %d명 사혈 치료, 피 +%d" % [result.count, blood - before])
-			if osric:
-				items["potion_small"] = int(items.get("potion_small", 0)) + 1
-				report.append("오스릭: 하급 회복약 1개를 달였습니다.")
-			secret.add(int(result.count) * rules.suspicion_donation, "병원 사혈")
-			if crit:
-				blood = mini(blood + 20, blood_cap())
-				report.append("대성공! 희귀 혈액형 (피 +20)")
+		"herb_hut":  # 「보통 · 짜내기」 사혈은 하루 한 번 (낮이 끝날 때). 「가볍게」는 EveningVisits.checkups
+			if phase == "day" and final:
+				EveningVisits.hard_bleeding(self, b, crit, report)
 		"blood_rose_garden":
 			if phase == "night" or not final:
 				return
@@ -2200,6 +2171,8 @@ func idle_people() -> Array[Dictionary]:
 ## 치료소 (C-069): 오늘 사혈한 사람 수 (창 「오늘 사혈 n/3」) · 지금까지 사혈 수 (처음 안내 first_checkup)
 var checkups_today: int = 0
 var checkups_total: int = 0
+## 「가볍게」로 사혈한 수 (저울은 이것으로 셈)
+var checkups_light: int = 0
 
 
 ## 오늘 돌아가는 건물인가: 완공 + 오늘 피 유지비를 냄 (못 냈으면 그날 꺼짐)

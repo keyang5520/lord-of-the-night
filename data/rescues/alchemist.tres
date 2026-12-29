@@ -7,6 +7,6 @@ script = ExtResource("1_5h5vs")
 id = "alchemist"
 display_name = "오스릭"
 site = "s_b3_2"
-need = "built:hospital;checkups:10"
+need = "level:herb_hut:2;checkups:10"
 guard = "ghoul|wraith|starving_ghoul"
 quote = "한 방울만… 아니 한 병만."

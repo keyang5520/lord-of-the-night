@@ -133,7 +133,7 @@ func build() -> void:
 	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 
-## 다친 동료마다 「하겐 · 부상 2일 [피로 치료 · 피 30]」 (C-306): 카드보다 위라 굴리지 않아도 보임
+## 다친 동료마다 「하겐 · 부상 40% · 저녁 6시에 85% [피로 치료 · 피 18]」 (C-306): 카드보다 위라 굴리지 않아도 보임
 func _heal_rows() -> void:
 	for h: Dictionary in run.hunter_list:
 		var id: String = String(h.id)
@@ -143,7 +143,7 @@ func _heal_rows() -> void:
 		row.name = "HealRow_" + id
 		row.add_theme_constant_override("separation", 10)
 		var who := Label.new()
-		who.text = "%s · %s" % [String(h.name), "부상 %d일" % int(run.injury_days[id]) if run.injury_days.has(id) else "다침 (HP %d%%로 시작)" % run.wound_start_pct(id)]
+		who.text = "%s · %s" % [String(h.name), run.beds.full_text(id)]
 		who.add_theme_font_size_override("font_size", 14)
 		who.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45)))
 		row.add_child(who)
@@ -200,7 +200,7 @@ func _card(id: String, in_party: bool, guild: bool) -> Control:
 ## 카드 아래 한 줄: 피로 (지침 · 녹초면 공격 −n%) · 배고픔 · 부상 · 쓰러지기 직전
 func _state_text(id: String) -> String:
 	if run.injured.has(id):
-		return "부상 %d일" % int(run.injury_days.get(id, 1))
+		return run.beds.full_text(id) if run.beds.is_hurt(id) else "부상"
 	if run.too_tired(id):
 		return "쓰러지기 직전"
 	var fatigue: int = run.evening_fatigue(id)  # 낮 일까지 셈한 저녁 피로 (C-195)
@@ -212,19 +212,19 @@ func _state_text(id: String) -> String:
 		var hunger: int = run.territory.companion_hunger_stage(id)  # 배고픔 (C-015)
 		if hunger > 0:
 			text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
-	if run.wound_start_pct(id) < 100:  # 다친 채 돌아옴 (C-263)
-		text += " · 다침 (HP %d%%로 시작)" % run.wound_start_pct(id)
+	if run.beds.is_hurt(id):  # 다친 채 돌아옴 (C-263)
+		text += " · " + run.beds.full_text(id)
 	return text
 
 
 ## 칸 안의 짧은 경고 (없으면 "" → 앞줄 · 뒷줄을 보임)
 func _short_state(id: String) -> String:
 	if run.injured.has(id):
-		return "부상 %d일" % int(run.injury_days.get(id, 1))
+		return run.beds.state_text(id) if run.beds.is_hurt(id) else "부상"
 	if run.too_tired(id):
 		return "쓰러지기 직전"
-	if run.wound_start_pct(id) < 100:
-		return "다침 · HP %d%%" % run.wound_start_pct(id)
+	if run.beds.is_hurt(id):
+		return run.beds.state_text(id)
 	var stage: int = mini(rules.fatigue_stage(run.evening_fatigue(id)), 2)
 	return "%s · 공격 −%d%%" % [["", "지침", "녹초"][stage], roundi(rules.fatigue_attack_cut[stage] * 100)] if stage >= 1 else ""
 

@@ -102,7 +102,8 @@ func _run() -> void:
 	var b: String = run.add_hunter(2, "archer")
 	var c: String = run.add_hunter(3, "beast")
 	var d: String = run.add_hunter(1, "healer")
-	run.injury_days[d] = 2
+	run.beds.hurt[d] = 40.0
+	run.beds.down[d] = 100
 	run.injured.append(d)
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(10)

@@ -79,8 +79,6 @@ var party_slots_known: int = 0
 var party_bram_set: bool = false
 ## 영지 화면이 기록에 옮길 파티 알림 (새 동료 합류 · 칸이 늘어 들어감)
 var party_notes: Array[String] = []
-## 모험가 부상 (C-099): id → 남은 날 (0이면 나음)
-var injury_days: Dictionary = {}
 ## 무작위 감독 ★1~3 (C-099): [{id, name, star, fit: [건물 id], traits}] · 다음 id 번호
 var sup_list: Array[Dictionary] = []
 var sup_seq: int = 1
@@ -156,12 +154,8 @@ var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var opening: OpeningQuest
 ## 동료 승급 · 사연 퀘스트 (C-203 4-2 · 4-3)
 var stories: StoryQuests
-## 가벼운 부상 (C-203 4-6, 영지 1단계): 동료 id → true — 하루 뒤 HP 절반으로 다시 나감
-var injury_eased: Dictionary = {}
-## 다친 채 돌아온 동료 (C-263, 쓰러진 부상과 따로): 유닛 id → 다음 밤 시작 HP %. 낮의 쉬기 · 치료소 · 병원이 올려 줌
-var wounds: Dictionary = {}
-## 다음 밤을 줄어든 HP로 시작하는 동료: 유닛 id → HP. 하루를 닫을 때 정하고 밤이 시작될 때 hp로 옮김 (_begin_night이 hp를 비우므로)
-var start_hp: Dictionary = {}
+## 다친 동료의 HP와 치료소 침대
+var beds: CompanionBeds
 ## 메인 하위 단계 · 서브 퀘스트 · 위협 (C-141)
 var quests: QuestLog
 var training: LordTraining
@@ -183,6 +177,7 @@ func _init(p_plan: RunPlan) -> void:
 	spoils = Spoils.new(self)
 	rescue_log = RescueLog.new(self)
 	defense = NightDefense.new(self)
+	beds = CompanionBeds.new(self)
 	baron_front = BaronFront.new(self)
 
 
@@ -348,11 +343,8 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData) -> void:
 		if unit.data.is_lord and unit.hp <= 0 and logic is DarkBattleLogic:  # 새 전투에서 쓰러진 영주 (쫓겨 돌아옴 · 강한 몹 · 결전): 세바스가 끌고 옴 → HP 1
 			hp[unit.data.id] = 1
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
-			if not hunter(unit.data.id).is_empty() and not prologue_mates().has(unit.data.id):  # 모험가 부상 (C-099): 며칠 못 나감. 서장의 동료는 다음 밤에도 동행 (C-143)
-				injury_days[unit.data.id] = injury_length(unit.data.id)
-				if territory != null and territory.stage <= 1:  # 초반 부상 완화 (4-6): 영지 1단계 동안은 하루 뒤 HP 절반으로 다시 나감
-					injury_days[unit.data.id] = 1
-					injury_eased[unit.data.id] = true
+			if not hunter(unit.data.id).is_empty() and not prologue_mates().has(unit.data.id):  # 모험가 부상: HP가 찰 때까지 못 나감. 서장의 동료는 다음 밤에도 동행 (C-143)
+				beds.knock(unit.data.id)
 			injured.append(unit.data.id)
 	if logic.get_result() == BattleOutcome.Result.VICTORY:  # 함께 이긴 전투 (C-203 4-3): 그 전투에 나간 동료마다
 		var fought: Array = []
@@ -422,8 +414,7 @@ func _begin_night() -> void:
 	injured.clear()
 	rescue_log.rescued_tonight.clear()
 	carry_injuries()  # 낫지 않은 모험가 (C-099)
-	hp.clear()
-	apply_start_hp()
+	hp.clear()  # 다친 동료는 beds의 HP에서 시작 (carried_hp)
 
 
 ## 밤마다 새로: 불사의 관 · 굶주린 밤 (C-055)
@@ -649,7 +640,7 @@ func _gain_exp(logic: BattleOutcome, encounter: EncounterData) -> void:
 		elif last_level_ups.has(id):
 			# 레벨업: HP 전부 회복 (다음 전투부터 새 최대치로)
 			hp.erase(id)
-			injured.erase(id)
+			beds.heal(id)
 
 
 ## 새 이야기의 2일 밤부터 (C-269): 레벨이 올라도 HP가 안 참. 남은 비율이 다음 전투로 그대로 이어짐 (1일 밤은 배우는 밤이라 가득)
@@ -663,7 +654,7 @@ func _rules() -> BattleRules:
 
 ## 이 밤에 이어지는 HP (처음 나오면 가득). 최대치는 그 밤 레벨의 값
 func carried_hp(data: UnitData) -> int:
-	return mini(hp.get(data.id, data.max_hp), data.max_hp)
+	return mini(hp.get(data.id, beds.start_hp(data.id, data.max_hp)), data.max_hp)
 
 
 ## 동료 성향 (해 질 녘 · 전투 중에 바꿈). 없으면 균형
@@ -721,105 +712,56 @@ func _party_at(_night: int) -> Array[UnitData]:
 
 ## 쓰러진 동료가 어떻게 되는지 한 줄 (C-306, 전투 결과 창)
 func injury_line(id: String, named: String) -> String:
-	if not injury_days.has(id):
+	if not beds.is_down(id):
 		return "%s: 쓰러졌다 — 오늘 밤 남은 전투는 쉬고, 내일 다시 나섭니다" % named
-	var where: String = "집에서"
-	if territory != null and territory.count_built("hospital") > 0:
-		where = "병원에서"
-	elif territory != null and territory.count_built("herb_hut") > 0:
-		where = "치료소에서"
-	return "%s: 부상 — 오늘 밤은 더 못 싸우고, %s %d일 치료합니다%s" % [named, where, int(injury_days[id]), " (그 뒤 첫 밤은 HP 절반)" if injury_eased.has(id) else ""]
+	return "%s: 부상 — 오늘 밤은 더 못 싸웁니다. HP %d%%에서 시작해 %d%%가 되면 다시 나섭니다 (치료소 침대에 눕히면 빨리 참)" % [named, beds.pct(id), int(beds.down[id])]
 
 
-## 부상 길이 (C-099 10장, 사망 없음): 병원 1일 · 치료소 2일 · 둘 다 없으면 집에서 4일. 회복 빠름 −1 (최소 1)
-func injury_length(id: String) -> int:
-	var r: TerritoryRules = territory_rules()
-	var days: int = r.injury_days_rest
-	if territory != null and territory.count_built("hospital") > 0:
-		days = r.injury_days_hospital
-	elif territory != null and territory.count_built("herb_hut") > 0:
-		days = r.injury_days_clinic
-	if Array(hunter(id).get("traits", [])).has("h_quick_heal"):
-		days = maxi(days - 1, 1)
-	return days
-
-
-## 밤에서 돌아올 때 (C-263): 쓰러지지는 않았지만 많이 다친 동료는 피로가 쌓이고 다음 밤을 줄어든 HP로 시작. 서장의 하겐은 빼고 (늘 동행).
-## 쓰러진 동료는 부상 (며칠 못 나감)이 따로 있어 안 겹침
+## 밤에서 돌아올 때: 동료는 남은 HP 그대로 돌아오고, 절반 아래면 피로도 쌓임 (C-263). 서장의 하겐은 빼고 (늘 동행)
 func _wound_dawn(notes: Array) -> void:
 	if opening != null and opening.active():
 		return
 	var r: TerritoryRules = territory_rules()
 	for h: Dictionary in hunter_list:
 		var id: String = String(h.id)
-		if not hp.has(id) or injury_days.has(id) or injured.has(id):
+		if not hp.has(id) or beds.is_down(id) or injured.has(id):
 			continue
 		var ratio: float = float(hp[id]) / maxf(unit_view(id).max_hp, 1.0)
 		if ratio >= r.wound_hp:
 			continue
 		var deep: bool = ratio < r.wound_deep_hp
 		var tired: int = r.wound_fatigue[1 if deep else 0]
-		wounds[id] = r.wound_start_pct[1 if deep else 0]
 		fatigue[id] = mini(int(fatigue.get(id, 0)) + tired, 100)
-		notes.append("%s: %s 돌아왔습니다. (피로 +%d · 다음 밤 HP %d%%로 시작, 낮에 쉬거나 치료소가 있으면 덜함)" % [String(h.name), "크게 다쳐" if deep else "다쳐서", tired, int(wounds[id])])
+		notes.append("%s: %s 돌아왔습니다. (HP %d%% · 피로 +%d)" % [String(h.name), "크게 다쳐" if deep else "다쳐서", floori(ratio * 100.0), tired])
+	beds.come_home()
 
 
-## 다친 동료가 다음 밤을 시작할 HP % (100 = 멀쩡): 상처 + 오늘 쉬기 · 치료소 · 병원. 이미 정해졌으면 그 값
-func wound_start_pct(id: String) -> int:
-	if start_hp.has(id):
-		return clampi(roundi(100.0 * int(start_hp[id]) / maxf(unit_view(id).max_hp, 1.0)), 1, 100)
-	if not wounds.has(id):
-		return 100
-	var r: TerritoryRules = territory_rules()
-	var pct: int = int(wounds[id])
-	if duty_of(id) == "rest":
-		pct += r.wound_heal_rest
-	if territory != null and territory.count_built("hospital") > 0:
-		pct += r.wound_heal_hospital
-	elif territory != null and territory.count_built("herb_hut") > 0:
-		pct += r.wound_heal_clinic
-	return mini(pct, 100)
-
-
-## 피로 치료하는 값 (C-306): 부상 = 남은 날마다, 다친 채 돌아온 동료 = 한 번. 멀쩡하면 0
+## 피로 치료하는 값 (C-306): 모자란 HP 10%마다 (올림). 멀쩡하면 0
 func blood_heal_cost(id: String) -> int:
-	var r: TerritoryRules = territory_rules()
-	if injury_days.has(id):
-		return r.blood_heal_per_day * maxi(int(injury_days[id]), 1)
-	return r.blood_heal_wound if wound_start_pct(id) < 100 else 0
+	return ceili((100.0 - beds.ratio(id)) / 10.0 - 0.001) * territory_rules().blood_heal_per_tenth
 
 
-## 영지의 피로 그 자리에서 다 낫게 함 (부상 · 상처 · 줄어든 HP). 피가 모자라거나 멀쩡하면 false
+## 영지의 피로 그 자리에서 다 낫게 함 (부상 · 줄어든 HP). 피가 모자라거나 멀쩡하면 false
 func blood_heal(id: String) -> bool:
 	var cost: int = blood_heal_cost(id)
 	if cost <= 0 or not take_blood(cost):
 		return false
-	injury_days.erase(id)
-	injury_eased.erase(id)
-	injured.erase(id)
-	wounds.erase(id)
-	start_hp.erase(id)
+	beds.heal(id)
 	hp[id] = unit_view(id).max_hp
 	return true
 
 
-func apply_start_hp() -> void:
-	for id: String in start_hp:
-		hp[id] = int(start_hp[id])
-	start_hp.clear()
-
-
 ## 밤마다: 아직 낫지 않은 모험가는 출정 못 함
 func carry_injuries() -> void:
-	for id: String in injury_days:
+	for id: String in beds.down:
 		if not injured.has(id):
 			injured.append(id)
 
 
 # ── 모험가의 낮 일 (C-195) ────────────────────────────
 
-## 쉬기 · 대련 · 경비 · 사냥막 일 [id, 이름]
-const DUTIES: Array[Array] = [["rest", "쉬기"], ["train", "대련"], ["guard", "경비"], ["lodge", "사냥막 일"]]
+## 쉬기 · 치료 (치료소 침대) · 대련 · 경비 · 사냥막 일 [id, 이름]
+const DUTIES: Array[Array] = [["rest", "쉬기"], ["heal", "치료"], ["train", "대련"], ["guard", "경비"], ["lodge", "사냥막 일"]]
 ## 오늘 낮 일의 피로를 이미 셈했나 (해 질 녘 출발 때 한 번, 안 나갔으면 새벽에)
 var duty_applied: bool = false
 
@@ -848,14 +790,16 @@ func duty_seats(duty: String) -> int:
 
 ## 지금 그 일을 고른 모험가 수 (except 빼고)
 func duty_count(duty: String, except: String = "") -> int:
-	return hunter_list.filter(func(h: Dictionary) -> bool: return String(h.id) != except and not injury_days.has(String(h.id)) and String(h.get("duty", "rest")) == duty).size()
+	return hunter_list.filter(func(h: Dictionary) -> bool: return String(h.id) != except and not beds.is_down(String(h.id)) and String(h.get("duty", "rest")) == duty).size()
 
 
 ## 그 일을 못 고르는 이유 ("" = 됨)
 func duty_block(id: String, duty: String) -> String:
 	if duty == "rest" or String(hunter(id).get("duty", "rest")) == duty:
 		return ""
-	if injury_days.has(id):
+	if duty == CompanionBeds.DUTY:
+		return beds.lie_block(id)
+	if beds.is_down(id):
 		return "다쳐서 쉬는 중"
 	if duty_applied:
 		return "오늘 낮은 끝났음"
@@ -869,7 +813,11 @@ func duty_block(id: String, duty: String) -> String:
 func set_duty(id: String, duty: String) -> String:
 	var why: String = duty_block(id, duty)
 	if why == "" and not hunter(id).is_empty():
+		if duty == CompanionBeds.DUTY:
+			return beds.lie(id) if String(hunter(id).get("duty", "rest")) != duty else ""
+		beds.sync()
 		hunter(id).duty = duty
+		hunter(id).bed = 0
 		sync_duties()
 	return why
 
@@ -884,7 +832,7 @@ func sync_duties() -> void:
 	if territory == null:
 		return
 	territory.hunters = hunter_list
-	territory.hunter_injury = injury_days
+	territory.hunter_injury = beds.down
 	var left: Dictionary = {"train": duty_seats("train"), "guard": duty_seats("guard")}
 	var lodges: Array[int] = []
 	for b: Dictionary in territory.buildings:
@@ -894,7 +842,14 @@ func sync_duties() -> void:
 		var duty: String = String(h.get("duty", "rest"))
 		h.post = 0
 		h.doing = "rest"
-		if duty == "rest" or injury_days.has(String(h.id)):
+		if duty == CompanionBeds.DUTY:
+			if beds.beds_in(territory.by_uid(int(h.get("bed", 0)))) <= 0:  # 건물이 없어짐
+				h.duty = "rest"
+				h.bed = 0
+			else:
+				h.doing = duty
+			continue
+		if duty == "rest" or beds.is_down(String(h.id)) or bool(h.get("idle_today", false)):
 			continue
 		if duty == "lodge":
 			if not lodges.is_empty():
@@ -914,7 +869,7 @@ func duty_fatigue(id: String) -> int:
 ## 오늘 밤 나갈 때의 피로: 낮 일을 아직 셈하지 않았으면 미리 더해 봄
 func evening_fatigue(id: String) -> int:
 	var now: int = int(fatigue.get(id, 0))
-	if duty_applied or injury_days.has(id) or hunter(id).is_empty() or territory == null:
+	if duty_applied or (beds.is_down(id) and duty_of(id) != CompanionBeds.DUTY) or hunter(id).is_empty() or territory == null:
 		return now
 	return clampi(now + duty_fatigue(id), 0, 100)
 
@@ -957,35 +912,15 @@ func _training_mult() -> float:
 	return best
 
 
-## 동료의 낮 (C-099 10장 · C-122): 다쳤으면 치료 (하루씩 줄어듦) / 대련 (그날 밤 파티가 받은 경험의 60%, 영주 레벨 −1까지). 피로는 낮 일마다 (C-195, 해 질 녘에 셈)
+## 동료의 낮 (C-099 10장 · C-122): 대련 (그날 밤 파티가 받은 경험의 60%, 영주 레벨 −1까지) · 다친 동료는 새벽까지 찬 HP. 피로는 낮 일마다 (C-195, 해 질 녘에 셈)
 func _hunter_daytime(report: Array[String]) -> void:
 	apply_duties()
 	duty_applied = false
-	start_hp.clear()
 	for h: Dictionary in hunter_list:
-		var id: String = String(h.id)
-		if wounds.has(id):
-			var pct: int = wound_start_pct(id)
-			wounds.erase(id)
-			if pct < 100 and not injury_days.has(id):
-				hp[id] = maxi(floori(unit_view(id).max_hp * pct / 100.0), 1)
-				start_hp[id] = hp[id]
-				report.append("%s: 상처가 덜 아물었습니다. (오늘 밤 HP %d%%)" % [h.name, pct])
-		if injury_days.has(id):
-			injury_days[id] = int(injury_days[id]) - 1
-			if int(injury_days[id]) <= 0:
-				injury_days.erase(id)
-				injured.erase(id)
-				if injury_eased.has(id):
-					injury_eased.erase(id)
-					hp[id] = maxi(floori(unit_view(id).max_hp / 2.0), 1)
-					start_hp[id] = hp[id]
-					report.append("%s: 상처를 싸매고 다시 나섭니다. (오늘 밤 HP 절반)" % h.name)
-					continue
-				report.append("%s: 부상이 나았습니다." % h.name)
-			continue
-		if duty_of(id) == "train":
-			hunter_exp(id, roundi(night_exp * _training_mult()), report)
+		if duty_of(String(h.id)) == "train":
+			hunter_exp(String(h.id), roundi(night_exp * _training_mult()), report)
+		h.erase("idle_today")
+	report.append_array(beds.dawn())
 	sync_duties()
 
 
@@ -1054,7 +989,7 @@ func can_go_out(id: String) -> bool:
 ## 오늘 밤 못 나가는 이유 ("" = 나갈 수 있음)
 func party_block_reason(id: String) -> String:
 	if injured.has(id):
-		return "부상 %d일 — 오늘 밤 못 나감" % int(injury_days.get(id, 1))
+		return "%s — 오늘 밤 못 나감" % (beds.full_text(id) if beds.is_hurt(id) else "부상")
 	if too_tired(id):
 		return "쓰러지기 직전 — 오늘 밤 못 나감"
 	return ""
@@ -1230,11 +1165,11 @@ func _weakest_of(units: Array[UnitData], now: bool = true) -> float:
 		if base.is_lord:
 			continue
 		var data: UnitData = unit_view(base.id)
-		lowest = minf(lowest, float(carried_hp(data)) / maxf(data.max_hp, 1.0) if now and hp.has(base.id) else wound_start_pct(base.id) / 100.0)
+		lowest = minf(lowest, float(carried_hp(data)) / maxf(data.max_hp, 1.0) if now and hp.has(base.id) else beds.dusk_pct(base.id) / 100.0)
 	return lowest
 
 
-## now: 밤 한가운데면 지금 HP, 낮에 미리 볼 때는 다친 동료의 시작 HP로
+## now: 밤 한가운데면 지금 HP, 낮에 미리 볼 때는 다친 동료의 저녁 6시 HP로
 func _power_of(units: Array[UnitData], now: bool = true) -> float:
 	var members: Array[UnitData] = []
 	var ratio: Dictionary = {}
@@ -1243,7 +1178,7 @@ func _power_of(units: Array[UnitData], now: bool = true) -> float:
 			continue
 		var data: UnitData = unit_view(base.id)
 		members.append(data)
-		ratio[base.id] = float(carried_hp(data)) / maxf(data.max_hp, 1.0) if now and hp.has(base.id) else wound_start_pct(base.id) / 100.0
+		ratio[base.id] = float(carried_hp(data)) / maxf(data.max_hp, 1.0) if now and hp.has(base.id) else beds.dusk_pct(base.id) / 100.0
 	return BattlePower.rules().party(members, ratio)
 
 
@@ -1791,6 +1726,7 @@ func depart() -> void:
 	dinner()
 	take_carry()  # 지닌 피 (C-203 2-3): 식사 뒤 남은 창고 피에서
 	apply_duties()  # 낮 일 피로 (C-195): 밤에 나가기 전에
+	beds.leave()  # 그때까지 찬 HP로 · 침대를 비움
 	_use_night_items()
 	var amount: int = mini(15, territory_rules().fatigue_departure) if night_bonuses().has("depart_fatigue_15") else territory_rules().fatigue_departure
 	for unit in tonight_party():
@@ -1892,7 +1828,7 @@ func sync_companions_to_territory() -> void:
 	territory.companions = info
 	territory.hunter_room_free = hunter_cap()  # 길드가 차 있어도 한 명을 내보내고 받을 수 있음 (C-121) → 길드가 있기만 하면 됨
 	territory.hunters = hunter_list
-	territory.hunter_injury = injury_days
+	territory.hunter_injury = beds.down
 	territory.book.assign_homes()  # 모험가도 빈 집에 (C-195)
 	sync_duties()
 	territory.logistics.restore_agents(["c:", "h:"] as Array[String])  # 저장한 동료 · 관리인 자리 (C-242): 목록이 찬 뒤 한 번 (두 번째부터는 남은 것이 없음)
@@ -2680,8 +2616,7 @@ func rest_night() -> void:
 	for unit_id: String in roster().keys() + companion_roster().keys():
 		if unit_id != "lord":
 			fatigue[unit_id] = 0
-	wounds.clear()  # 하룻밤 푹 쉼 (C-263)
-	start_hp.clear()
+	beds.rest_all()  # 하룻밤 푹 쉼 (C-263)
 	injured.clear()
 	carry_injuries()
 	night_done = true
@@ -2787,10 +2722,10 @@ func to_dict() -> Dictionary:
 		"menu_seen": menu_seen.duplicate(true), "blood": blood, "gold": gold, "inventory": inventory.duplicate(), "stock": stock.duplicate(),
 		"collected_once": collected_once.duplicate(), "field_flags": field_flags.duplicate(), "fatigue": fatigue.duplicate(), "loyalty": loyalty.duplicate(),
 		"stances": stances.duplicate(), "sup_traits": sup_traits.duplicate(true), "sup_exp": sup_exp.duplicate(), "stories": stories.to_dict(),
-		"injury_eased": injury_eased.duplicate(), "wounds": wounds.duplicate(), "start_hp": start_hp.duplicate(), "hunter_list": hunter_list.duplicate(true),
+		"beds": beds.to_dict(), "hunter_list": hunter_list.duplicate(true),
 		"party_pick": party_pick.duplicate(), "party_out": party_out.duplicate(), "party_slots_known": party_slots_known, "duty_applied": duty_applied,
 		"party_bram_set": party_bram_set, "hunter_waiting": hunter_waiting.duplicate(true), "night_exp": night_exp, "hunter_seq": hunter_seq,
-		"injury_days": injury_days.duplicate(), "sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "site_wins": site_wins.duplicate(),
+		"sup_list": sup_list.duplicate(true), "sup_seq": sup_seq, "site_wins": site_wins.duplicate(),
 		"site_visits": site_visits.duplicate(), "prologue": prologue, "quiet_day": quiet_day, "carried_blood": carried_blood, "carried_taken": carried_taken,
 		"carry_pick": carry_pick, "carried_tonight": carried_tonight, "last_night": last_night.duplicate(true), "day_report": day_report.duplicate(),
 		"dawn_pending": dawn_pending, "day_view": day_view.duplicate(true), "reward_pending": reward_pending, "region": region, "deploy_site": deploy_site,
@@ -2826,11 +2761,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	_load_tonight(d, run)
 	run.opening.load_dict(d.get("opening", {}))  # 옛 저장 = 서장 끝난 것으로
 	run.stories.load_dict(d.get("stories", {}))  # 동료 사연 (C-203 4-3): 옛 저장은 빈 채로 (함께 이긴 횟수 0부터)
-	run.injury_eased = (d.get("injury_eased", {}) as Dictionary).duplicate()
-	for key: String in d.get("wounds", {}):
-		run.wounds[key] = int(d.wounds[key])
-	for key: String in d.get("start_hp", {}):
-		run.start_hp[key] = int(d.start_hp[key])
 	run.quests.load_dict(d.get("quests", {}))  # 퀘스트 (C-141): 옛 저장은 처음 update 때 지금까지를 보상 없이 맞춤
 	if run.baron_front.baron_flag.has("k") and not bool(run.baron_front.baron_flag.get("gone", false)):  # 옛 저장: 강한 몹 칸에 서 있던 ⚑
 		run.baron_front.baron_flag["k"] = run.baron_front.baron_free_k(int(run.baron_front.baron_flag.k), 1)
@@ -2877,6 +2807,10 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		run.hp[key] = int(d.hp[key])
 	for id in d.get("injured", []):
 		run.injured.append(String(id))
+	if d.has("beds"):
+		run.beds.load_dict(d.beds)
+	else:
+		run.beds.load_old(d)
 	run.migrate_portal_sites()
 	run.load_party(d)
 	run.count_strong_kills()
@@ -2913,7 +2847,7 @@ static func _load_people(d: Dictionary, run: RunState) -> void:
 	for h in d.get("hunter_list", []):
 		var entry: Dictionary = h
 		entry.traits = Array(entry.get("traits", []))
-		for key in ["home", "home_pref", "post"]:
+		for key in ["home", "home_pref", "post", "bed"]:
 			entry[key] = int(entry.get(key, 0))
 		if String(entry.get("named", "")) != "":  # ★1로 합류하던 때의 저장 (브란): 합류 ★까지 올려 둠 · 이름은 늘 표의 것 (하겐의 옛 이름)
 			entry.name = RescueData.of(String(entry.named)).display_name
@@ -2935,8 +2869,6 @@ static func _load_people(d: Dictionary, run: RunState) -> void:
 		var dst: Dictionary = run.get(key)
 		for k: String in src:
 			dst[k] = int(src[k])
-	for key: String in d.get("injury_days", {}):
-		run.injury_days[key] = int(d.injury_days[key])
 
 
 ## 오늘 밤과 낮의 상태
@@ -3265,8 +3197,9 @@ func _add_rescue_guest(encounter: EncounterData, data: RescueData) -> void:
 ## 손님 아군은 전투가 끝나면 기록에서 지움 (경험 · HP · 피로 · 부상)
 func _forget_guest() -> void:
 	for id: String in [GuestIds.HAGEN, GuestIds.WOLF, GuestIds.RESCUE, GuestIds.RESERVE, HIRED_ID]:
-		for table: Dictionary in [hp, fatigue, levels, exp, injury_days]:
+		for table: Dictionary in [hp, fatigue, levels, exp]:
 			table.erase(id)
+		beds.forget(id)
 		injured.erase(id)
 		Units.extra.erase(id)
 		Units.templates.erase(id)
@@ -3285,6 +3218,8 @@ func grant_quest_exp(amount: int) -> void:
 			total -= exp_to_next(level)
 			level += 1
 			hp.erase(id)
+			if not beds.is_down(id):
+				beds.heal(id)
 		exp[id] = total
 		levels[id] = level
 

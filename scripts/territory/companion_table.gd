@@ -75,9 +75,9 @@ func matches(id: String, key: String) -> bool:
 			"rest":
 				return duty == "rest"
 			"work":
-				return duty != "rest"
+				return duty not in ["rest", CompanionBeds.DUTY]
 			"down":
-				return run.injury_days.has(id) or not run.can_go_out(id)
+				return run.beds.is_hurt(id) or not run.can_go_out(id)
 		return true
 	var working: bool = not Foremen.assigned_building(_t(), id).is_empty()
 	match key:
@@ -377,15 +377,15 @@ func _sup_face(id: String) -> Texture2D:
 	return PortraitArt.supervisor(id, String(info.get("master", "")), fits[0] if not fits.is_empty() else "")
 
 
-## 동료 상태 한 칸: 부상 n일 (빨강) > 못 나갈 만큼 지침 (노랑) > 지금 하는 낮 일
+## 동료 상태 한 칸: 부상 40% (빨강) > 못 나갈 만큼 지침 (노랑) > 지금 하는 낮 일
 func hunter_state(id: String) -> Array:
 	var run: RunState = _run()
-	if run.injury_days.has(id):
-		return ["부상 %d일" % int(run.injury_days[id]), CozyTheme.BAD]
+	if run.beds.is_down(id):
+		return [run.beds.state_text(id), CozyTheme.BAD]
 	if not run.can_go_out(id):
 		return ["지침", CozyTheme.WARN]
-	if run.wound_start_pct(id) < 100:  # 다친 채 돌아옴 (C-263): 쉬게 하면 덜함
-		return ["다침 HP %d%%" % run.wound_start_pct(id), CozyTheme.WARN]
+	if run.beds.is_hurt(id):  # 다친 채 돌아옴 (C-263): 침대에 눕히면 빨리 참
+		return [run.beds.state_text(id), CozyTheme.WARN]
 	var duty: String = String(run.hunter(id).get("duty", "rest"))
 	for entry: Array in RunState.DUTIES:
 		if entry[0] == duty:
@@ -519,7 +519,7 @@ func _hunter_detail(id: String) -> void:
 	day.add_child(CompanionCards.home_pick(run, id, m.scene.refresh, 200.0))
 	m.detail.add_child(day)
 	var state: Array = hunter_state(id)
-	m.detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), String(state[0])], 12, state[1]).name = "DetailFatigue"
+	m.detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), run.beds.full_text(id) if run.beds.is_hurt(id) else String(state[0])], 12, state[1]).name = "DetailFatigue"
 	var buttons := HFlowContainer.new()
 	buttons.add_theme_constant_override("h_separation", 6)
 	var in_party: bool = run.party_pick.has(id) or run.prologue_mates().has(id)

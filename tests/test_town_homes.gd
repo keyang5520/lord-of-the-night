@@ -10,6 +10,7 @@ func _tests() -> void:
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("영지민: 사혈 정책·빼기·우선", _test_donation)
 	_run("C-069: 치료소 사혈 치료 · 빈혈 치료", _test_clinic)
+	_run("병원이 따로 있던 옛 저장 → 치료소 하나로", _test_old_hospital)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
 	_run("피로", _test_fatigue)
 	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
@@ -329,7 +330,7 @@ func _test_guest_seats() -> void:
 			if r.key == "seats":
 				return "%s %s" % [r.name, r.value]
 		return ""
-	_check(seat_of.call("canteen", 2) == "식탁 자리 10" and seat_of.call("hospital", 3) == "병상 4", "건물 창 단계 줄에 자리 수 (C-255 level_rows)")
+	_check(seat_of.call("canteen", 2) == "식탁 자리 10" and seat_of.call("herb_hut", 3) == "진료 자리 4", "건물 창 단계 줄에 자리 수 (C-255 level_rows)")
 
 
 func _test_donation() -> void:
@@ -352,8 +353,19 @@ func _test_donation() -> void:
 	book.policy = "squeeze"
 	book.donate(5)
 	_check(book.people[3].donations == 1, "짜내기 (40↑): 70인 영지민도 뽑음")
+	var ward: Dictionary = _put_building(t, "herb_hut", Vector2i(2, 28))
+	ward.level = 2
+	for q in book.people:
+		q.blood_vol = 70
+		q.donated_today = false
+	book.seat(book.people[0], int(ward.uid))  # 빈혈이면 일을 못 하니 피를 채운 뒤에
 	var sq0: int = t.rule_scale
-	t._donation_scale(1)
+	var sus0: int = t.suspicion
+	var hard_lines: Array[String] = []
+	EveningVisits.checkups(t, hard_lines)
+	_check(t.checkups_today == 0, "짜내기 방침이면 「가볍게」 사혈은 없음")
+	EveningVisits.hard_bleeding(t, ward, false, hard_lines)
+	_check(t.checkups_today == 6 and t.suspicion == sus0 + t.secret.gain_of(6 * t.rules.suspicion_donation) and hard_lines[0].begins_with("병원: 영지민 6명"), "병원 짜내기: 6명 · 한 명마다 의심 + (%s)" % [hard_lines])
 	_check(t.rule_scale == sq0 - t.rules.scale_squeeze_day, "짜내기로 뽑은 날 저울 −%d (C-157)" % t.rules.scale_squeeze_day)
 	var worshipper: Dictionary = book.people[9]
 	worshipper.traits = ["worshipper"]
@@ -393,8 +405,23 @@ func _test_clinic() -> void:
 	_check(not t.book.people[0].donated_today, "혈액량 80 아래는 안 받음")
 	var donated: Dictionary = t.book.donate(10)
 	_check(int(donated.count) == t.book.people.filter(func(p: Dictionary) -> bool: return int(p.donations) > 0).size() and checked.all(func(p: Dictionary) -> bool: return int(p.donations) == 0), "같은 날 사혈 받은 사람은 병원 사혈에서 안 뽑힘")
+	t.book.policy = "squeeze"
+	_check(EveningVisits.policy_of(t, clinic) == "light" and not EveningVisits.has_hospital(t) and t.wages.upkeep_of(clinic) == 0, "1레벨 치료소는 방침과 상관없이 늘 가볍게 · 유지비 없음")
 	clinic.level = 2
-	_check(EveningVisits.clinic_slots(t) == 5, "2레벨 사혈 5명")
+	_check(EveningVisits.clinic_slots(t) == 6 and t.home_name(clinic) == "병원" and EveningVisits.policy_of(t, clinic) == "squeeze" and t.wages.upkeep_of(clinic) == 4, "2레벨 = 병원: 사혈 6명 · 방침을 고름 · 유지비 4")
+	clinic.level = 3
+	_check(EveningVisits.clinic_slots(t) == 10 and t.home_name(clinic) == "대병원", "3레벨 = 대병원: 사혈 10명")
+	clinic.level = 2
+	_check(BuildingLevels.upgrade_cost(t, {"id": "herb_hut", "level": 1}) == {"gold": 20, "plank": 10, "brick": 10} and BuildingLevels.upgrade_cost(t, clinic) == {"gold": 30, "plank": 15, "brick": 15}, "올리는 값: 병원 20 · 10 · 10 → 대병원 30 · 15 · 15")
+	t.book.policy = "light"
+	for p in t.book.people:
+		p.blood_vol = 100
+		p.donated_today = false
+	var light_sus: int = t.suspicion
+	EveningVisits.checkups(t, lines)
+	_check(t.checkups_today == 6 and t.suspicion == light_sus, "병원 「가볍게」: 6명 · 의심 그대로 (%d명)" % t.checkups_today)
+	t.checkups_today = 3
+	t.checkups_total = 3
 	# 빈혈 치료: 혈액량 회복 2배
 	var sick: Dictionary = t.book.people[0]
 	sick.blood_vol = 40
@@ -408,10 +435,43 @@ func _test_clinic() -> void:
 	_check(t2.checkups_total == 3 and t2.checkups_today == 3, "사혈 수 저장")
 
 
+## 병원이 따로 있던 옛 저장: 1레벨 → 치료소 2레벨 · 2레벨 → 3레벨 · 올리던 것 · 짓던 것 · 방침
+func _test_old_hospital() -> void:
+	var t := _flat()
+	_rich(t)
+	var spots: Array[Vector2i] = [Vector2i(2, 28), Vector2i(10, 28), Vector2i(18, 28), Vector2i(26, 28)]
+	var uids: Array[int] = []
+	for i in 4:
+		uids.append(int(_put_building(t, "herb_hut", spots[i]).uid))
+	t.book.unseat(t.book.people[0])
+	t.book.seat(t.book.people[0], uids[0])
+	t.book.policy = "squeeze"
+	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+	d.erase("one_clinic")
+	var olds: Array = (d.buildings as Array).filter(func(b: Dictionary) -> bool: return uids.has(int(b.uid)))
+	for b: Dictionary in olds:
+		b.id = "hospital"
+	olds[1].level = 2
+	olds[2].merge({"level": 2, "upgrading": true, "build_min": 100.0, "work_min": 20.0, "cost": {"gold": 30, "plank": 15}, "need": {"plank": 5}}, true)
+	olds[3].merge({"days_left": 1, "build_min": 100.0, "work_min": 20.0, "cost": {"gold": 20}}, true)
+	(d.unlocks.opened as Array).append("hospital")
+	var gold0: int = t.gold
+	var t2: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, d)
+	var got: Array = uids.map(func(uid: int) -> Array: return [t2.by_uid(uid).id, t2.by_uid(uid).level, t2.by_uid(uid).pos, int(t2.by_uid(uid).days_left)])
+	_check(got == [["herb_hut", 2, spots[0], 0], ["herb_hut", 3, spots[1], 0], ["herb_hut", 3, spots[2], 0], ["herb_hut", 2, spots[3], 1]], "옛 병원 → 같은 자리 병원 · 대병원 (%s)" % [got])
+	_check(t2.book.seated(uids[0]).size() == 1 and t2.book.policy == "squeeze", "앉은 사람 · 사혈 방침 그대로")
+	_check(not bool(t2.by_uid(uids[2]).upgrading) and t2.gold == gold0 + 30, "이미 3레벨이면 올리던 공사는 거두고 낸 것을 돌려줌 (금화 %d → %d)" % [gold0, t2.gold])
+	var again: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t2.to_dict())))
+	_check(again.book.policy == "squeeze" and int(again.by_uid(uids[0]).level) == 2, "다시 저장해도 그대로")
+	for b: Dictionary in olds:
+		b.id = "herb_hut"
+	_check(TerritoryLogic.from_dict(t.map, t.rules, d).book.policy == "light", "병원이 없던 옛 저장은 방침 「가볍게」")
+
+
 func _test_welfare() -> void:
 	var ids: Array = TerritoryTabs.CHIPS.map(func(c: Array) -> String: return String(c[0]))
 	_check(ids.has("welfare") and ids.has("decor") and ids.has("monument") and (TerritoryTabs.CHIPS[2][2] as Array).has("mine"), "건설 칩: 복지 · 장식 · 기념물 (재료에 광산)")
-	_check(TerritoryLogic.building_data("hospital").category == "welfare" and TerritoryLogic.building_data("flowerbed").category == "decor" and TerritoryLogic.building_data("plaza").category == "decor", "병원 → 복지 · 화단 · 광장 → 장식")
+	_check(TerritoryLogic.building_data("hospital") == null and not TerritoryLogic.buildable_list(3).any(func(b: BuildingData) -> bool: return b.display_name == "병원") and TerritoryLogic.building_data("herb_hut").category == "welfare" and TerritoryLogic.building_data("flowerbed").category == "decor" and TerritoryLogic.building_data("plaza").category == "decor", "병원 카드 없음 · 치료소 → 복지 · 화단 · 광장 → 장식")
 	var t := _flat()
 	_rich(t)
 	_plain(t)

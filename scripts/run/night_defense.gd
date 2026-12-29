@@ -157,8 +157,8 @@ func start_hunters(prep: Dictionary) -> void:
 		paid["lodge_master"] = true
 	run.dinner()
 	run.departed = true
-	run.hp.clear()  # 사냥을 안 나갔으니 HP 가득 (그 밤의 굶주림 벌은 그대로)
-	run.apply_start_hp()  # 어젯밤 다친 동료만 빼고 (C-263)
+	run.hp.clear()  # 영주는 HP 가득 (그 밤의 굶주림 벌은 그대로). 다친 동료는 그때까지 찬 HP로
+	run.beds.leave()
 	run.injured.clear()
 	run.carry_injuries()
 	run.take_carry()  # 새 전투: 출발 준비에서 고른 만큼 지닌 피를 챙김 (끝나면 남은 것은 창고로)
@@ -258,6 +258,7 @@ func finish_hunters() -> Array[String]:
 		if held < 3:
 			run.act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
+	run.beds.come_home()  # 싸운 동료는 남은 HP 그대로
 	run.return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
 	run.baron_front.baron_dawn(run.current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
 	if run.territory != null and not run.baron_front.baron_flag.is_empty():  # C-138

@@ -241,17 +241,15 @@ func _test_hunters() -> void:
 	for id: String in t.rules.hunter_traits:
 		_check(not String(t.rules.hunter_traits[id].text).contains("아직"), "특성 %s: 효과 있음" % String(t.rules.hunter_traits[id].name))
 	run.hunter(a).traits = []
-	_check(run.injury_length(a) == 4, "병원 · 치료소가 없으면 부상 4일")
-	_hut(t, "herb_hut", Vector2i(16, 0))
-	_check(run.injury_length(a) == 2, "치료소 2일")
-	_hut(t, "hospital", Vector2i(24, 0))
-	_check(run.injury_length(a) == 1, "병원 1일")
-	run.injury_days[a] = 1
+	t.stage = 2
+	run.beds.knock(a)
 	run.carry_injuries()
-	_check(not run.tonight_party_ids().has(a) and run.tonight_party_ids().has(b), "다친 모험가는 출정 못 함")
+	_check(not run.tonight_party_ids().has(a) and run.tonight_party_ids().has(b), "쓰러진 모험가는 출정 못 함")
 	var report: Array[String] = []
 	run._hunter_daytime(report)
-	_check(not run.injury_days.has(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("부상이 나았습니다")), "하루 지나면 나음")
+	t.day += 3
+	run._hunter_daytime(report)
+	_check(not run.beds.is_hurt(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("다 나았습니다")), "사흘 지나면 다 나음")
 	_hut(t, "training_yard", Vector2i(32, 0))
 	run.hunter(b).duty = "train"
 	run.fatigue[b] = 0
@@ -296,9 +294,10 @@ func _test_party_pick() -> void:
 	_hut(t, "hunters_guild", Vector2i(0, 0))
 	run.sync_party()
 	_check(run.take_party_notes().has(RunState.OATH_GUILD_LINE) and run.party_pick == [b, c] and run.party_free() == 1, "길드 완공: 세바스 길드 규칙 첫 줄 · 칸이 늘어도 플레이어가 뺀 동료는 다시 안 넣음")
-	run.injury_days[b] = 2
+	run.beds.hurt[b] = 40.0
+	run.beds.down[b] = 100
 	run.injured.append(b)
-	_check(run.party_pick.has(b) and run.tonight_party_ids() == ["lord", c] and run.party_block_reason(b).begins_with("부상 2일"), "다친 동료: 파티에 남되 그 밤엔 안 나감 (칸이 붉게)")
+	_check(run.party_pick.has(b) and run.tonight_party_ids() == ["lord", c] and run.party_block_reason(b).begins_with("부상 40%"), "다친 동료: 파티에 남되 그 밤엔 안 나감 (칸이 붉게)")
 	_check(run.party_toggle(a) == "in" and run.tonight_party_ids() == ["lord", c, a], "빈 자리는 플레이어가 메움")
 	var rows: Dictionary = run.party_rows(run.tonight_party())
 	_check(rows.get("lord", "") != "" and rows.size() == 3, "앞줄 / 뒷줄 미리 보기 (%s)" % [rows])

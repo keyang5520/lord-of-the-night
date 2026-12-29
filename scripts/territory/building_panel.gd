@@ -35,6 +35,8 @@ func fill(b: Dictionary) -> void:
 		side.add_child(made)
 	if Foremen.can_supervise(data) or data.slot_kind() != "":  # 감독 칸은 동료가 없어도 늘 보임 (2026-12-13)
 		side.add_child(_people(b, data))
+	if scene.the_run != null and scene.the_run.beds.beds_in(b) > 0:  # 치료소 · 병원의 동료 침대
+		side.add_child(_beds(b))
 	if _t.is_home(b):  # 집도 일터처럼 사람이 단계 위 (C-204)
 		side.add_child(_home_people(b, data))
 	if data.max_level > 1:
@@ -887,6 +889,123 @@ func _lodger_card(b: Dictionary, h: Dictionary) -> Control:
 	col.add_child(_text(String(h.name), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_text("동료", 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	return card
+
+
+## 「동료 침대 n / m」 + 카드 한 줄 (누운 동료 · 빈 침대 「+」 · 다음 레벨 🔒). 「+」를 누르면 아래에 다친 동료 목록
+func _beds(b: Dictionary) -> Control:
+	var run: RunState = scene.the_run
+	var beds: CompanionBeds = run.beds
+	var uid: int = int(b.uid)
+	var level: int = int(b.get("level", 1))
+	var who: Array[String] = beds.sleepers(uid)
+	var count: int = beds.beds_in(b)
+	var col := VBoxContainer.new()
+	col.name = "BedBox"
+	col.add_theme_constant_override("separation", 6)
+	col.add_child(HSeparator.new())
+	var head := HBoxContainer.new()
+	head.add_child(_text("동료 침대", 15, CozyTheme.INK))
+	var number := _text("%d / %d · 1시간에 HP +%d%%" % [who.size(), count, roundi(beds.heal_of(level))], 13, CozyTheme.INK2)
+	number.name = "BedCount"
+	number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	number.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(number)
+	col.add_child(head)
+	var cards := HFlowContainer.new()
+	cards.name = "BedCards"
+	cards.add_theme_constant_override("h_separation", 6)
+	cards.add_theme_constant_override("v_separation", 6)
+	for id: String in who:
+		cards.add_child(_patient_card(id))
+	for i in count - who.size():
+		cards.add_child(_clinic_bed_card(uid))
+	if level < BuildingLevels.top_level(_t, b):
+		for i in _t.rules.clinic_beds[level] - count:
+			cards.add_child(_locked_card(level + 1))
+	col.add_child(cards)
+	if scene.bed_pick_uid == uid and who.size() < count:
+		col.add_child(_hurt_list(uid))
+	return col
+
+
+## 침대에 누운 동료: 얼굴 (누르면 일어남) · 이름 · 초록 HP 막대 · 「62% · 8시간 뒤 가득」
+func _patient_card(id: String) -> Control:
+	var beds: CompanionBeds = scene.the_run.beds
+	var card := _card("BedCard_" + id, CozyTheme.LEAF, 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("Bed_" + id, CozyTheme.LEAF)
+	slot.icon = _companion_face(id)
+	slot.expand_icon = true
+	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	slot.tooltip_text = "%s · %s\n누르면 침대에서 일어남" % [scene.the_run.hunter(id).name, beds.full_text(id)]
+	slot.disabled = scene.day_done
+	slot.pressed.connect(func() -> void:
+		beds.rise(id)
+		scene.refresh())
+	col.add_child(_center(slot))
+	col.add_child(_text(String(scene.the_run.hunter(id).name), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	var bar := ProgressBar.new()
+	bar.name = "BedHp"
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(0, 8)
+	bar.max_value = 100
+	bar.value = beds.ratio(id)
+	bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	bar.tooltip_text = "1시간에 HP +%s%%" % String.num(beds.rate(id), 1).trim_suffix(".0")
+	_bar_style(bar, Color("7cbf6b"))
+	col.add_child(bar)
+	col.add_child(_text("%d%%" % beds.pct(id), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
+	col.add_child(_text("%d시간 뒤 가득" % beds.hours_left(id), 12, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
+	return card
+
+
+## 빈 침대 「+」
+func _clinic_bed_card(uid: int) -> Control:
+	var card := _card("ClinicBed", Color(CozyTheme.INK3, 0.5), 1)
+	var col: VBoxContainer = card.get_child(0)
+	var slot := _face_button("ClinicBedSlot", Color(CozyTheme.INK3, 0.6))
+	slot.text = "+"
+	slot.disabled = scene.day_done
+	slot.tooltip_text = "빈 침대 — 누르면 아래에 다친 동료 목록"
+	slot.pressed.connect(func() -> void:
+		scene.bed_pick_uid = 0 if scene.bed_pick_uid == uid else uid
+		scene.refresh())
+	col.add_child(_center(slot))
+	col.add_child(_text("눕히기", 13, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
+	return card
+
+
+## 다친 동료 목록: 누르면 그 침대에 눕힘
+func _hurt_list(uid: int) -> Control:
+	var run: RunState = scene.the_run
+	var col := VBoxContainer.new()
+	col.name = "HurtList"
+	col.add_theme_constant_override("separation", 4)
+	for h: Dictionary in run.hunter_list:
+		var id: String = String(h.id)
+		if not run.beds.is_hurt(id) or not run.beds.bed_of(id).is_empty():
+			continue
+		var pick := _small_button("%s · %s" % [h.name, run.beds.state_text(id)], run.beds.full_text(id))
+		pick.name = "LieDown_" + id
+		pick.icon = _companion_face(id)
+		pick.expand_icon = true
+		pick.custom_minimum_size.y = 34
+		pick.add_theme_font_size_override("font_size", 13)
+		pick.disabled = scene.day_done or run.beds.lie_block(id, uid) != ""
+		pick.pressed.connect(func() -> void:
+			scene.bed_pick_uid = 0
+			run.beds.lie(id, uid)
+			scene.refresh())
+		col.add_child(pick)
+	if col.get_child_count() == 0:
+		col.add_child(_text("다친 동료가 없어요", 13, CozyTheme.INK2))
+	return col
+
+
+func _companion_face(id: String) -> Texture2D:
+	var h: Dictionary = scene.the_run.hunter(id)
+	var art: Texture2D = PixelArt.hunter(h)
+	return art if art != null else PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", "")))
 
 
 ## 빈자리 카드: 「+」 (누르면 옆에 영지민 목록)

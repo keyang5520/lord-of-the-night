@@ -37,6 +37,7 @@
   "scripts/run/late_days.gd": ["test_baron_plan"],
   "scripts/run/lie_thread.gd": ["test_lie_thread"],
   "scripts/run/night_defense.gd": ["test_dark_defense"],
+  "scripts/run/companion_beds.gd": ["test_dark_companions", "test_town_hunters"],
   "scripts/run/opening_": ["test_oath_story", "test_dark_prologue"],
   "scripts/run/quest_": ["test_main_quest_oath"],
   "scripts/run/rescue_": ["test_rescue_night"],

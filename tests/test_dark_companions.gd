@@ -623,25 +623,70 @@ func _test_wounds() -> void:
 	run.hp[brann] = roundi(run.unit_view(brann).max_hp * 0.6)
 	var notes: Array[String] = []
 	run._wound_dawn(notes)
-	_check(int(run.wounds.get(bram, 0)) == 70 and int(run.fatigue.get(bram, 0)) == 15 and not run.wounds.has(brann) and notes.size() == 1, "HP 50%% 아래로 돌아온 동료만 다침: 피로 +15 (%s)" % str(notes))
+	_check(run.beds.pct(bram) == 40 and int(run.fatigue.get(bram, 0)) == 15 and run.beds.pct(brann) in [59, 60] and int(run.fatigue.get(brann, 0)) == 0 and notes.size() == 1, "남은 HP 그대로 돌아옴 · 50%% 아래만 피로 +15 (%s)" % str(notes))
 	run.hp[brann] = 1
 	run._wound_dawn(notes)
-	_check(int(run.wounds.get(brann, 0)) == 50 and int(run.fatigue.get(brann, 0)) == 30, "25% 아래면 크게 다침: 피로 +30 · 시작 HP 50%")
-	run.hunter(bram).doing = "train"
-	run.hunter(brann).doing = "rest"
-	_check(run.wound_start_pct(bram) == 70 and run.wound_start_pct(brann) == 65, "낮에 쉬면 시작 HP +15%p")
-	_build(run, "hospital", 1)
-	_check(run.wound_start_pct(bram) == 100, "병원이 있으면 +30%p → 가벼운 상처는 다 나음")
-	run.territory.buildings.pop_back()
+	_check(run.beds.pct(brann) == 1 and int(run.fatigue.get(brann, 0)) == 30, "25% 아래면 크게 다침: 피로 +30")
+	_test_beds(run, bram, brann)
+
+
+## 치료소 침대 (companion-roster.md 2장)
+func _test_beds(run: RunState, a: String, b: String) -> void:
+	var t: TerritoryLogic = run.territory
+	var beds: CompanionBeds = run.beds
+	t.day += 1
+	t.minute = 0
+	beds.sync()
+	beds.dawn()
+	beds.hurt[a] = 40.0
+	beds.hurt[b] = 10.0
+	run.hunter(a).traits = []
+	run.hunter(b).traits = []
+	_check(run.set_duty(a, "heal") == "치료소가 없음", "치료소가 없으면 못 눕힘")
+	t.minute = 60
+	beds.sync()
+	_check(is_equal_approx(beds.ratio(a), 42.0), "안 눕히면 1시간에 +2%% (%.1f)" % beds.ratio(a))
+	run.hunter(a).traits = ["h_quick_heal"]
+	t.minute = 120
+	beds.sync()
+	_check(is_equal_approx(beds.ratio(a), 45.0), "회복 빠름은 1.5배 (%.1f)" % beds.ratio(a))
+	run.hunter(a).traits = []
+	_build(run, "herb_hut", 1)
+	var low: int = int(t.buildings[-1].uid)
+	_check(beds.beds_in(t.by_uid(low)) == 2 and run.set_duty(a, "heal") == "" and int(run.hunter(a).bed) == low, "치료소 침대 2개 · 낮 일 「치료」로 눕힘")
+	t.minute = 180
+	beds.sync()
+	_check(is_equal_approx(beds.ratio(a), 50.0) and is_equal_approx(beds.ratio(b), 16.0), "치료소 침대 +5%% · 안 누운 동료 +2%% (%.1f · %.1f)" % [beds.ratio(a), beds.ratio(b)])
+	_build(run, "herb_hut", 2)
+	var high: int = int(t.buildings[-1].uid)
+	_check(run.set_duty(b, "heal") == "" and int(run.hunter(b).bed) == high and beds.beds_in(t.by_uid(high)) == 3, "빈 침대는 레벨이 높은 병원부터")
+	t.minute = 240
+	beds.sync()
+	_check(is_equal_approx(beds.ratio(b), 25.0) and beds.dusk_pct(b) == 97, "병원 침대 +9%% · 저녁 6시에 97%% (%.1f · %d)" % [beds.ratio(b), beds.dusk_pct(b)])
 	var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(back.wounds == run.wounds, "저장 왕복")
-	var report: Array[String] = []
-	run._hunter_daytime(report)
-	run._begin_night()
-	_check(run.wounds.is_empty() and int(run.hp.get(brann, 0)) < run.unit_view(brann).max_hp and int(run.hp.get(brann, 0)) > 0, "밤이 시작될 때까지 줄어든 HP가 남음 (%d / %d)" % [int(run.hp.get(brann, 0)), run.unit_view(brann).max_hp])
-	run._hunter_daytime(report)
-	run._begin_night()
-	_check(not run.hp.has(brann), "한 밤뿐 — 그다음 밤은 HP 가득")
+	_check(back.beds.to_dict() == beds.to_dict() and int(back.hunter(b).bed) == high and back.beds.bed_of(b).get("uid", 0) == high, "저장 왕복: HP · 침대 그대로")
+	beds.hurt[a] = 97.0
+	t.minute = 300
+	var lines: Array[String] = beds.sync()
+	_check(not beds.is_hurt(a) and run.duty_of(a) != "heal" and lines.size() == 1 and run.set_duty(a, "heal") == "다친 데가 없음", "가득 차면 일어남 · 멀쩡하면 못 눕힘 (%s)" % str(lines))
+	run.party_pick.assign([b])
+	beds.leave()
+	_check(run.duty_of(b) != "heal" and beds.sleepers(high).is_empty() and run.carried_hp(run.unit_view(b)) < run.unit_view(b).max_hp, "밤에 나가면 침대를 비우고 그때까지 찬 HP로")
+	var before: float = beds.ratio(b)
+	t.day += 1
+	t.minute = 0
+	beds.sync()
+	_check(is_equal_approx(beds.ratio(b), before), "나간 밤 동안은 안 참")
+	beds.dawn()
+	t.stage = 2
+	beds.knock(b)
+	_check(beds.pct(b) == 0 and int(beds.down[b]) == 100 and run.blood_heal_cost(b) == 30, "쓰러지면 0%에서 · 100%까지 못 나감 · 피로 치료 30")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	saved.erase("beds")
+	saved["injury_days"] = {b: 2}
+	saved["wounds"] = {a: 70}
+	var old: RunState = RunState.from_dict(run.plan, saved)
+	_check(old.beds.pct(b) == 0 and old.beds.is_down(b) and old.beds.pct(a) == 70 and not old.beds.is_down(a), "옛 저장: 부상 → 0% · 다침 → 적힌 HP")
 
 
 func _test_misc() -> void:
@@ -660,12 +705,13 @@ func _test_misc() -> void:
 	logic.lord_down = true
 	logic.check_over()
 	run.record_battle(logic, enc)
-	_check(run.injured.has(bram) and int(run.injury_days.get(bram, 0)) == 1 and run.injury_eased.has(bram), "영지 1단계: 쓰러진 동료의 부상은 하루")
-	var report: Array[String] = []
-	run._hunter_daytime(report)
-	_check(not run.injured.has(bram) and int(run.hp.get(bram, 0)) == run.unit_view(bram).max_hp / 2 and report.any(func(l: String) -> bool: return l.contains("HP 절반")), "다음 날: 다시 나서되 HP 절반 (%d)" % int(run.hp.get(bram, 0)))
+	_check(run.injured.has(bram) and run.beds.pct(bram) == 30 and int(run.beds.down[bram]) == 50, "영지 1단계: 쓰러진 동료는 30%에서 시작 · 50%면 다시 나감")
+	run.hunter(bram).traits = []
+	run.beds.dawn()
+	run.territory.minute += 600
+	run.beds.sync()
 	run._begin_night()
-	_check(int(run.hp.get(bram, 0)) == run.unit_view(bram).max_hp / 2, "밤을 시작해도 HP 절반이 남음 (C-263: 전에는 여기서 가득 찼음)")
+	_check(not run.injured.has(bram) and run.tonight_party_ids().has(bram) and run.beds.pct(bram) == 50, "10시간 뒤 50%% → 다시 나섬 (%d%%)" % run.beds.pct(bram))
 	var run2: RunState = _new_run()
 	_build(run2, "hunters_guild", 1)
 	var bram2: String = _join(run2, "h_bram")
@@ -680,7 +726,7 @@ func _test_misc() -> void:
 	logic2.lord_down = true
 	logic2.check_over()
 	run2.record_battle(logic2, enc2)
-	_check(run2.injured.has(bram2) and not run2.injury_eased.has(bram2) and int(run2.injury_days.get(bram2, 0)) == run2.injury_length(bram2), "영지 2단계부터는 부상 규칙 그대로 (%d일)" % int(run2.injury_days.get(bram2, 0)))
+	_check(run2.injured.has(bram2) and run2.beds.pct(bram2) == 0 and int(run2.beds.down[bram2]) == 100, "영지 2단계부터는 0%에서 가득 찰 때까지")
 	# 옛 저장의 무작위 동료: 불러와도 안 죽고 그대로 싸움
 	var old: RunState = _new_run()
 	_build(old, "hunters_guild", 3)

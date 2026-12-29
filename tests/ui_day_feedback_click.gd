@@ -95,10 +95,11 @@ func _run() -> void:
 	t.orders.clear()
 	print("[피로 치료]")
 	var id: String = String(run.hunter_list[0].id)
-	run.injury_days[id] = 2
+	run.beds.hurt[id] = 35.0
+	run.beds.down[id] = 100
 	run.injured.append(id)
-	t.blood = 20
-	_check(run.blood_heal_cost(id) == 2 * t.rules.blood_heal_per_day and not run.blood_heal(id) and t.blood == 20, "피가 모자라면 못 고침 (값 %d)" % run.blood_heal_cost(id))
+	t.blood = 10
+	_check(run.blood_heal_cost(id) == 7 * t.rules.blood_heal_per_tenth and not run.blood_heal(id) and t.blood == 10, "피가 모자라면 못 고침 (값 %d)" % run.blood_heal_cost(id))
 	t.blood = 80
 	s.refresh()
 	s.lord_menu.open("party")
@@ -107,9 +108,9 @@ func _run() -> void:
 	_check(_find("BloodHeal") != null, "파티 창 카드에 [피로 치료]")
 	await _click(_find("BloodHeal").get_global_rect().get_center())
 	await _frames()
-	_check(not run.injury_days.has(id) and not run.injured.has(id) and t.blood == 80 - 2 * t.rules.blood_heal_per_day and run.blood_heal_cost(id) == 0, "바로 나음 · 피 %d" % t.blood)
-	run.wounds[id] = 50
-	_check(run.blood_heal_cost(id) == t.rules.blood_heal_wound and run.blood_heal(id) and run.wound_start_pct(id) == 100, "다친 채 돌아온 동료도 (피 %d)" % t.rules.blood_heal_wound)
+	_check(not run.beds.is_hurt(id) and not run.injured.has(id) and t.blood == 80 - 7 * t.rules.blood_heal_per_tenth and run.blood_heal_cost(id) == 0, "바로 나음 · 피 %d" % t.blood)
+	run.beds.hurt[id] = 50.0
+	_check(run.blood_heal_cost(id) == 15 and run.blood_heal(id) and run.beds.pct(id) == 100, "다친 채 돌아온 동료도 (피 15)")
 	s.lord_menu.close()
 	print("[칙령 창 · 서랍 값]")
 	s.lord_menu.open("edicts")

@@ -3362,8 +3362,8 @@ func _building_window_numbers(scene: Node) -> void:
 	var t: TerritoryLogic = scene.terr
 	var made: Array[Dictionary] = []
 	var corner: Vector2i = t.map.size() - Vector2i(12, 12)
-	for id: String in ["hospital", "lumber_yard", "statue", "house"]:
-		t.buildings.append({"uid": t.next_uid, "id": id, "pos": corner - Vector2i(made.size() * 0, 0), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
+	for id: String in ["herb_hut", "lumber_yard", "statue", "house"]:
+		t.buildings.append({"uid": t.next_uid, "id": id, "pos": corner - Vector2i(made.size() * 0, 0), "days_left": 0, "assigned": "", "level": 2 if id == "herb_hut" else 1, "upgrading": false,
 			"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 		t.next_uid += 1
 		made.append(t.buildings[-1])
@@ -3376,8 +3376,8 @@ func _building_window_numbers(scene: Node) -> void:
 		await process_frame
 		await process_frame
 		seen[String(b.id)] = [_texts_of(scene.side_box), scene.side_box.find_child("BuildingNumbers", true, false) != null]
-	var hospital: String = seen.hospital[0]
-	var first: String = TerritoryLogic.building_data("hospital").tooltip[0]
+	var hospital: String = seen.herb_hut[0]
+	var first: String = TerritoryLogic.building_data("herb_hut").tooltip[0]
 	_check(hospital.contains("•\n" + first) and hospital.contains("전체 효율") and hospital.contains("유지비 금화 4/일"), "병원 창: 기능 줄 · 전체 효율 · 유지비 금화 4/일")
 	_check(not String(seen.lumber_yard[0]).contains("유지비") and String(seen.lumber_yard[0]).contains("전체 효율") and not String(seen.lumber_yard[0]).contains("칸 하나가"), "벌목장 창: 효율만 (유지비 없음 · 「칸 하나가」 줄 없음)")
 	_check(not String(seen.statue[0]).contains("전체 효율"), "조각상 창: 전체 효율 없음")
@@ -3655,7 +3655,7 @@ func _building_text_trim(scene: Node) -> void:
 	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 3 · 5 · 7명 · 피 1 × 피 맛 · 혈액량 −20」이 한 줄 (%s)" % [one_line])
 	t.buildings.erase(hut)
 	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
-	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen", "hospital"]:
+	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen"]:
 		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
 		t.next_uid += 1
 		t.buildings.append(bb)

@@ -30,10 +30,10 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 	var kind: String = data.slot_kind()
 	if kind != "" and id != "hunting_lodge":  # 일하는 칸 (C-194). 사냥막은 아래 「동료 칸」
 		add.call("slots", "%s 칸" % (data.worker if data.worker != "" else ResidentBook.JOB_TEXT[kind]), "%d" % data.slots(kind, level))
-	if t.logistics.produce_res(b) != "" or id == "hospital":
+	if t.logistics.produce_res(b) != "":
 		add.call("bonus", "레벨 보너스", "+" + pct.call(t.level_step(id) * up))
 	match id:
-		"canteen", "hospital":
+		"canteen":
 			add.call("seats", String(t.rules.guest_seat_names[id]), "%d" % t.guest_seats(id, level))
 		"tax_office":
 			add.call("tax", "버는 금화", "×%s" % String.num(1.0 + t.level_bonus(id, level), 2))
@@ -44,8 +44,13 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"stable":
 			add.call("ride", "마차 이동 시간", "−" + pct.call(t.level_bonus(id, level)))
 		"herb_hut":
+			var ward: bool = level >= t.rules.hospital_level
 			add.call("checkup", "하루 사혈", "%d명" % at.call(t.rules.checkup_slots))
+			add.call("policy", "사혈 방침", "고를 수 있음" if ward else "늘 가볍게")
 			add.call("seats", "진료 자리", "%d" % t.guest_seats(id, level))
+			add.call("ward_beds", "동료 침대", "%d개 · 1시간에 HP +%d%%" % [at.call(t.rules.clinic_beds), roundi(at.call(t.rules.heal_bed))])
+			add.call("health", "영지민 건강", "+%d / 일" % (3 + (t.rules.hospital_health if ward else 0)))
+			add.call("upkeep", "유지비", "금화 %d / 일" % at.call(t.rules.level_upkeep[id]) if int(at.call(t.rules.level_upkeep[id])) > 0 else "없음", true)
 		"bathhouse":
 			add.call("bath", "저녁 손님", "%d명" % (t.rules.bath_visitors + roundi(t.level_bonus(id, level))))
 		"tavern":
@@ -257,7 +262,7 @@ static func _upgrade_req(t: TerritoryLogic, entry: String) -> Dictionary:
 			return {"text": "%s 있어야 합니다" % BuildUnlocks.josa(BuildUnlocks.name_now(arg), "이", "가"), "ok": BuildUnlocks.built_level(t, arg) >= 1}
 		"level":
 			var n: int = int(entry.get_slice(":", 2))
-			return {"text": "%s %d레벨이 있어야 합니다" % [BuildUnlocks.name_now(arg), n], "ok": BuildUnlocks.built_level(t, arg) >= n}
+			return {"text": "%s 있어야 합니다" % BuildUnlocks.josa(BuildUnlocks.level_name(arg, n), "이", "가"), "ok": BuildUnlocks.built_level(t, arg) >= n}
 		"residents":
 			return {"text": "영지민 %s명 (지금 %d)" % [arg, t.book.population()], "ok": t.book.population() >= int(arg)}
 		"companions":

@@ -244,7 +244,7 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 		"built":
 			return "%s 처음 지으면 열립니다" % josa(name_now(arg), "을", "를")
 		"level":
-			return "%s %s레벨로 올리면 열립니다" % [josa(name_now(arg.get_slice(":", 0)), "을", "를"), arg.get_slice(":", 1)]
+			return "%s 열립니다" % level_up_text(arg.get_slice(":", 0), int(arg.get_slice(":", 1)))
 		"first_cook":
 			return "식당에서 처음 요리가 나오면 열립니다"
 		"night_return":
@@ -296,6 +296,16 @@ func open_all() -> void:
 static func name_now(id: String) -> String:
 	var data: BuildingData = TerritoryLogic.building_data(id)
 	return data.display_name if data != null else id
+
+
+## 「치료소를 병원으로 올리면」 · 「대장간을 2레벨로 올리면」
+static func level_up_text(id: String, level: int) -> String:
+	return "%s %s 올리면" % [josa(name_now(id), "을", "를"), "병원으로" if id == "herb_hut" and level == 2 else "%d레벨로" % level]
+
+
+## 「대장간 2레벨」 (치료소 2레벨은 「병원」)
+static func level_name(id: String, level: int) -> String:
+	return "병원" if id == "herb_hut" and level == 2 else "%s %d레벨" % [name_now(id), level]
 
 
 func to_dict() -> Dictionary:

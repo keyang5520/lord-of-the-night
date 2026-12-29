@@ -125,7 +125,7 @@ func _need_gap(part: String, day: int) -> String:
 				for b in t.buildings:
 					if b.id == arg and int(b.days_left) == 0:
 						best = maxi(best, int(b.get("level", 1)))
-			return "" if best >= n else "%s %d레벨 필요" % [TerritoryLogic.building_data(arg).display_name, n]
+			return "" if best >= n else "%s 필요" % BuildUnlocks.level_name(arg, n)
 		"gold":
 			var gold_now: int = t.gold if t != null else run.gold
 			return "" if gold_now >= n else "금화 %d 보유 (지금 %d)" % [n, gold_now]
@@ -134,7 +134,7 @@ func _need_gap(part: String, day: int) -> String:
 			return "" if mood >= n else "영지민 평균 기분 %d 이상 (지금 %d)" % [n, mood]
 		"checkups":
 			var done: int = t.checkups_total if t != null else 0
-			return "" if done >= n else "치료소 사혈 누적 %d명 (지금 %d)" % [n, done]
+			return "" if done >= n else "사혈 치료 누적 %d명 (지금 %d)" % [n, done]
 		"wins":
 			var w: int = int(run.site_wins.get(arg, 0))
 			return "" if w >= n else "%s에서 %d번 이기기 (지금 %d)" % [_site_name(arg), n, w]

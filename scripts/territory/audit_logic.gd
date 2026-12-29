@@ -540,7 +540,7 @@ func note_block() -> String:
 		return "감찰이 끝남"
 	var staffed: bool = false
 	for b in t.buildings:
-		if String(b.id) in ["herb_hut", "hospital"] and t.is_on(b) and not t.book.seated(b.uid).is_empty():
+		if String(b.id) == "herb_hut" and t.is_on(b) and not t.book.seated(b.uid).is_empty():
 			staffed = true
 	if not staffed:
 		return "사람이 앉은 치료소 · 병원이 있어야 함"

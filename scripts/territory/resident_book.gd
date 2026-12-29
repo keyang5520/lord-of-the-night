@@ -50,8 +50,8 @@ var people: Array[Dictionary] = []
 var _attitude_stamp: int = -1
 var _attitude_cache: Dictionary = {}
 var next_id: int = 1
-## 사혈 정책 (병원 패널): light · normal · squeeze
-var policy: String = "normal"
+## 사혈 방침 (영지에 하나, 병원 창에서 고름): light · normal · squeeze. 1레벨 치료소는 늘 light
+var policy: String = "light"
 ## 자발적 일손 · 공사 거들기 (C-160, 저장 안 함): 오늘 스스로 일을 찾은 사람 id → true (새벽 소식 한 줄) ·
 ## 머리 위 「제가 해 볼게요!」를 띄울 사람 id (화면이 꺼내 감) · 공사 현장 uid → 거드는 사람 id
 var self_found: Dictionary = {}
@@ -1491,7 +1491,7 @@ func food_need() -> float:
 	return need
 
 
-## 오늘 병원 사혈을 받을 수 있는 사람 (정책 기준 이상, 「우선」 먼저 → 혈액량 높은 순)
+## 오늘 「보통 · 짜내기」 사혈을 받을 수 있는 사람 (방침 기준 이상, 「우선」 먼저 → 혈액량 높은 순)
 func donor_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1505,7 +1505,7 @@ func donor_list() -> Array[Dictionary]:
 	return candidates
 
 
-## 사혈 (병원): 자리 수만큼 정책 기준 이상인 영지민 → 피. {blood: int, count: int}
+## 「보통 · 짜내기」 사혈 (병원): 자리 수만큼 방침 기준 이상인 영지민 → 피. {blood: int, count: int}
 func donate(slots: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1540,8 +1540,8 @@ func donate(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
-## 치료소 사혈 치료 (C-069): 혈액량 checkup_threshold↑인 사람만, 높은 순으로 slots명. 피 계산은 병원 사혈과 같고
-## 혈액량 −checkup_cost · 기분 +2 「영주님이 건강을 챙겨 주심」 · 사혈 횟수(가족 기분)는 안 셈. 같은 날 병원에서는 안 뽑힘 (donated_today)
+## 「가볍게」 사혈: 혈액량 checkup_threshold↑인 사람만, 「우선」 → 높은 순으로 slots명. 피 계산은 보통 · 짜내기와 같고
+## 혈액량 −checkup_cost · 기분 +2 「영주님이 건강을 챙겨 주심」 · 사혈 횟수(가족 기분)는 안 셈. 한 사람은 하루 한 번 (donated_today)
 func checkup(slots: int) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
@@ -1565,13 +1565,15 @@ func checkup(slots: int) -> Dictionary:
 	return {"blood": roundi(total), "count": count}
 
 
-## 오늘 치료소 사혈을 받을 수 있는 사람 (혈액량 높은 순)
+## 오늘 「가볍게」 사혈을 받을 수 있는 사람 (「우선」 먼저 → 혈액량 높은 순)
 func checkup_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
 		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if (a.donate == "priority") != (b.donate == "priority"):
+			return a.donate == "priority"
 		return a.blood_vol > b.blood_vol if a.blood_vol != b.blood_vol else a.id < b.id)
 	return list
 
@@ -1587,7 +1589,7 @@ func daily_needs(fed: bool) -> void:
 			regen = roundi(regen * r.anemia_heal_mult)
 		regen += r.blood_regen_trait if has_trait(p, "sturdy") else (-r.blood_regen_trait if has_trait(p, "frail") else 0)
 		p.blood_vol = clampi(p.blood_vol + regen, 0, 100)
-		var health: int = 3 + (3 if t.count_built("hospital") > 0 else 0)
+		var health: int = 3 + (r.hospital_health if EveningVisits.has_hospital(t) else 0)
 		if not fed:
 			health = -5
 			_write_log(p, "starving")
@@ -1766,7 +1768,7 @@ func to_dict() -> Dictionary:
 func load_dict(d: Dictionary) -> void:
 	people.clear()
 	next_id = int(d.get("next_id", 1))
-	policy = String(d.get("policy", "normal"))
+	policy = String(d.get("policy", "light"))
 	for raw: Dictionary in d.get("people", []):
 		people.append(normalize_person(raw))
 	for p in people:  # 옛 저장 (C-256 전): 서로 family가 상대 한 명뿐이고 성별이 다르면 부부

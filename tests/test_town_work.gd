@@ -59,7 +59,9 @@ func _test_production() -> void:
 	var vault := _flat()
 	vault.rules.critical_per_efficiency = 0.0
 	vault.stage = 2  # 병원은 2단계 (C-022: 사혈은 병원)
-	var vault_b := _built(vault, "hospital", Vector2i(0, 0))
+	var vault_b := _built(vault, "herb_hut", Vector2i(0, 0))
+	vault_b.level = 2
+	vault.book.policy = "normal"
 	vault.residents = 30
 	_plain(vault)
 	vault.book.set_job(vault.book.people[-1], "owner", vault_b.uid)
@@ -68,7 +70,7 @@ func _test_production() -> void:
 	_check(vault.blood_cap() == 200, "피 상한 = 영주 집 2레벨 200 (C-022)")
 	vault.advance_day()
 	var donors: Array = vault.book.people.filter(func(p: Dictionary) -> bool: return p.donations == 1)
-	_check(vault.blood == 5 and donors.size() == 5, "사혈: 자리 5명 × 피 1 × 1.05 → 피 5 (실제 %d, %d명)" % [vault.blood, donors.size()])
+	_check(vault.blood == 6 and donors.size() == 6, "병원 「보통」 사혈: 자리 6명 × 피 1 → 피 6 (실제 %d, %d명)" % [vault.blood, donors.size()])
 	_check(donors.all(func(p: Dictionary) -> bool: return p.blood_vol == 80 and p.memories.any(func(m: Dictionary) -> bool: return m.key == "donated")),
 		"사혈을 받은 영지민: 혈액량 100 → 70 → 하루 회복 +10 = 80, \"어제 사혈을 받음\" 기억")
 

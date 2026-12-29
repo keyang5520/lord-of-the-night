@@ -30,14 +30,14 @@ static func write(t: TerritoryLogic) -> Dictionary:
 		"day": t.day, "stage": t.stage, "gold": t.gold, "food": t.food, "blood": t.blood, 
 		"logistics": t.logistics.to_dict(), "minute": t.minute, "site_seq": t.site_seq, "evening_day": t.evening_day,
 		"book": t.book.to_dict(), "castle": t.castle.to_dict(), "shop": t.shop.to_dict(), "dark_merchant": t.dark_merchant.to_dict(), "arrivals": t.arrivals.duplicate(true), "secret": t.secret.to_dict(), "gate": t.gate.to_dict(), "items": t.items.duplicate(),
-		"map_id": t.map.id, "buildings": list, "cleared": t.cleared.keys(), "roads": t.roads.keys(), "road_kinds": ClearWork.road_kinds_saved(t), "fear_applied": t.fear_applied.keys(), "rule_scale": t.rule_scale, "scale_ledger": t.scale_ledger.duplicate(), "scale_from": t.scale_from, "light_streak": t.light_streak, "curfew_scaled": t.curfew_scaled, "slept_day": t.slept_day, "bed_minute": t.bed_minute, "late_crew": t.late_crew.duplicate(), "night_sites": t.night_sites.duplicate(), "work_hours": t.work_hours, "sleep_now": [t.sleep_now_day, t.sleep_now_minute], "meal_line": t.meal_line, "holiday_day": t.holiday_day, "strong_kills": t.strong_kills, "gate_kills": t.gate_kills,
-		"kitchen": t.kitchen.to_dict(), "suspicion": t.suspicion, "first_days": t.first_days, "companions_revealed": t.companions_revealed, "pick_sort": t.pick_sort, "guide": {"on": t.guide_on, "done": t.guide_done.duplicate()}, "lord_hunger_days": t.lord_hunger_days, "dusk_day": t.dusk_day, "checkups": {"today": t.checkups_today, "total": t.checkups_total}, "hunger_event": t.hunger_event.duplicate(), "audit": t.audit.to_dict(), "reasons": t.reasons.to_dict(), "wages": t.wages.to_dict(), "life": t.life.to_dict(), "day_scenes": t.day_scenes.to_dict(), "first_day": {"roof": t.roof_wish, "late": t.late_done, "clear": t.first_clear_done, "speed": t.speed_hint_done}, "bush_ripe_day": t.bush_ripe_day.duplicate(), "blueprints": t.blueprints.duplicate(), "blueprint_mats": t.blueprint_mats.duplicate(), "masterwork_day": t.masterwork_day,
+		"map_id": t.map.id, "buildings": list, "cleared": t.cleared.keys(), "roads": t.roads.keys(), "road_kinds": ClearWork.road_kinds_saved(t), "fear_applied": t.fear_applied.keys(), "rule_scale": t.rule_scale, "scale_ledger": t.scale_ledger.duplicate(), "scale_from": t.scale_from, "curfew_scaled": t.curfew_scaled, "slept_day": t.slept_day, "bed_minute": t.bed_minute, "late_crew": t.late_crew.duplicate(), "night_sites": t.night_sites.duplicate(), "work_hours": t.work_hours, "sleep_now": [t.sleep_now_day, t.sleep_now_minute], "meal_line": t.meal_line, "holiday_day": t.holiday_day, "strong_kills": t.strong_kills, "gate_kills": t.gate_kills,
+		"kitchen": t.kitchen.to_dict(), "suspicion": t.suspicion, "first_days": t.first_days, "companions_revealed": t.companions_revealed, "pick_sort": t.pick_sort, "guide": {"on": t.guide_on, "done": t.guide_done.duplicate()}, "lord_hunger_days": t.lord_hunger_days, "dusk_day": t.dusk_day, "checkups": {"today": t.checkups_today, "total": t.checkups_total, "light": t.checkups_light}, "hunger_event": t.hunger_event.duplicate(), "audit": t.audit.to_dict(), "reasons": t.reasons.to_dict(), "wages": t.wages.to_dict(), "life": t.life.to_dict(), "day_scenes": t.day_scenes.to_dict(), "first_day": {"roof": t.roof_wish, "late": t.late_done, "clear": t.first_clear_done, "speed": t.speed_hint_done}, "bush_ripe_day": t.bush_ripe_day.duplicate(), "blueprints": t.blueprints.duplicate(), "blueprint_mats": t.blueprint_mats.duplicate(), "masterwork_day": t.masterwork_day,
 		"hunger_days": t.hunger_days, "next_uid": t.next_uid, "unlocks": t.unlocks.to_dict(), "research": t.research.to_dict(),
 		"orders": t.orders.duplicate(true),
 		"directive": t.directive, "directive_day": t.directive_day, "clears_today": t.clears_today, "clear_jobs": t.clear_jobs.map(func(j: Dictionary) -> Dictionary:
 			return {"key": j.key, "cell": [j.cell.x, j.cell.y], "ruin": j.ruin, "kind": j.kind, "order": j.order, "min": j.min, "work_min": j.work_min}),
 		"clear_tally": t.clear_tally.duplicate(),
-		"plots": true, "cleared_ruins": t.cleared_ruins.keys(), "ruin_searches": t.ruin_searches.duplicate(),
+		"plots": true, "one_clinic": true, "cleared_ruins": t.cleared_ruins.keys(), "ruin_searches": t.ruin_searches.duplicate(),
 		"prev_amounts": t.prev_amounts.duplicate(), "day_delta": t.day_delta.duplicate(), "pinned": t.pinned.duplicate(), "hour": t.hour,
 		"day_started": t.day_started, "today_snaps": t.today_snaps.duplicate(true), "yesterday_snaps": t.yesterday_snaps.duplicate(true),
 		"day_report": t.day_report.duplicate(), "acc": t.day_acc.duplicate(), "got": t.day_got.duplicate(), 
@@ -59,6 +59,8 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.minute = int(d.get("minute", t.hour * 60))
 	t.evening_day = int(d.get("evening_day", -1))  # 퇴근을 부른 날 (C-242): 저녁에 불러와도 퇴근길 손님이 집으로 돌아서지 않게
 	t.book.load_dict(d.book)
+	if not d.has("one_clinic") and not (d.get("buildings", []) as Array).any(func(b: Dictionary) -> bool: return String(b.id) == "hospital"):
+		t.book.policy = "light"  # 병원이 없던 옛 저장: 방침은 처음 값부터
 	t.castle.load_dict(d.get("castle", {}))
 	t.shop.load_dict(d.get("shop", {}))
 	t.dark_merchant.load_dict(d.get("dark_merchant", {}))
@@ -68,7 +70,9 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.quest_board.load_dict(d.get("quests", {}))
 	t.gate.load_dict(d.get("gate", {}))
 	var deleted: Array[Dictionary] = []
-	for b: Dictionary in d.get("buildings", []):
+	var clinic_back: Dictionary = {}
+	for raw: Dictionary in d.get("buildings", []):
+		var b: Dictionary = _old_hospital(raw, clinic_back) if String(raw.id) == "hospital" else raw
 		if p_rules.deleted_buildings.has(String(b.id)):  # 데이터까지 지운 건물: 재료는 맨 끝에 돌려줌
 			deleted.append(b)
 			continue
@@ -135,10 +139,31 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 		var back: Dictionary = _spent_on(b, p_rules.deleted_buildings[String(b.id)])
 		for res: String in back:
 			t.gain(res, int(back[res]))
+	for res: String in clinic_back:
+		t.gain(res, int(clinic_back[res]))
 	t.settling = false
 	t.settle_pending_sites(true)
 	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
 	return t
+
+
+## 병원이 따로 있던 때의 저장: 병원 1레벨 → 치료소 2레벨 (= 병원), 2 · 3레벨 → 3레벨. 같은 자리 · 같은 uid라 앉은 사람도 그대로.
+## 3레벨로 올리던 중이면 이미 3레벨이니 공사를 거두고 낸 재료를 back에 돌려줌
+static func _old_hospital(raw: Dictionary, back: Dictionary) -> Dictionary:
+	var b: Dictionary = raw.duplicate(true)
+	b.id = "herb_hut"
+	b.level = mini(int(raw.get("level", 1)) + 1, 3)
+	if int(b.level) == 3 and bool(raw.get("upgrading", false)):
+		var need: Dictionary = _int_dict(raw.get("need", {}))
+		var cost: Dictionary = _int_dict(raw.get("cost", {}))
+		for res: String in cost:
+			back[res] = int(back.get(res, 0)) + maxi(int(cost[res]) - int(need.get(res, 0)), 0)
+		b.upgrading = false
+		b.work_min = 0.0
+		b.cost = {}
+		b.erase("need")
+		b.erase("build_min")
+	return b
 
 
 ## 헐린 집터가 장식이던 때의 저장 (C-343, "plots" 표시가 없음): 이미 사라진 집터 · 무엇을 지은 집터는 치운 것으로 (보상 없음).
@@ -210,7 +235,6 @@ static func _read_rules(d: Dictionary, t: TerritoryLogic) -> void:
 	for key: String in d.get("scale_ledger", {}):
 		t.scale_ledger[key] = int(d.scale_ledger[key])
 	t.scale_from = int(d.get("scale_from", t.rule_scale))
-	t.light_streak = int(d.get("light_streak", 0))
 	t.curfew_scaled = bool(d.get("curfew_scaled", false))
 	t.slept_day = int(d.get("slept_day", t.day))
 	t.work_hours = clampi(int(d.get("work_hours", t.work_hours)), t.rules.work_hours_min, t.rules.work_hours_max)
@@ -242,6 +266,7 @@ static func _read_story(d: Dictionary, t: TerritoryLogic) -> void:
 	var checkups: Dictionary = d.get("checkups", {})
 	t.checkups_today = int(checkups.get("today", 0))
 	t.checkups_total = int(checkups.get("total", 0))
+	t.checkups_light = int(checkups.get("light", t.checkups_total))
 	var he: Dictionary = d.get("hunger_event", {})
 	t.hunger_event = {} if he.is_empty() else {"day": int(he.day), "person": int(he.person), "choice": String(he.get("choice", ""))}
 	if d.has("life"):

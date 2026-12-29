@@ -20,7 +20,7 @@ const GATE_RING_SECONDS: float = 60.0
 ## 자원 바에 처음부터 있는 자원: 이것 말고 처음 얻으면 first_new_resource
 const START_RESOURCES: Array[String] = ["blood", "gold", "wood", "stone", "food"]
 ## 처음 다 지으면 안내가 뜨는 건물 → 안내 id
-const FIRST_BUILT: Dictionary = {"tax_office": "first_tax", "smithy": "first_smithy", "hospital": "first_hospital", "bakery": "first_bakery"}
+const FIRST_BUILT: Dictionary = {"tax_office": "first_tax", "smithy": "first_smithy", "bakery": "first_bakery"}
 
 var scene: TerritoryScene
 var _t: TerritoryLogic
@@ -789,6 +789,8 @@ func _check_firsts() -> void:
 			_first("first_slot", ring_seat(int(b.uid), "OwnerSlot" if data.slots_owner > 0 else "SeatSlot"))
 		if FIRST_BUILT.has(b.id):
 			_first(String(FIRST_BUILT[b.id]), ring_building(int(b.uid)))
+		if EveningVisits.is_hospital(_t, b):  # 치료소가 처음 병원이 됨
+			_first("first_hospital", ring_building(int(b.uid)))
 		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함. 제재소 · 벽돌 가마는 저절로 채움 (C-303)
 			_first("first_keep" if _t.logistics.is_keep(b) else "first_craft", ring_building(int(b.uid)))
 		match _t.logistics.stop_reason(b):

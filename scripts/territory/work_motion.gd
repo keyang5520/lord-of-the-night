@@ -11,7 +11,7 @@ const KIND: Dictionary = {
 	"farm": "hoe", "garden": "hoe", "military": "spar", "fishing_hut": "rod", "canteen": "stir", "smokehouse": "fan",
 	"alchemy_lab": "flask", "bakery": "knead", "sawmill": "saw", "mana_grinder": "grind", "herb_hut": "leech",
 	"smelter": "pump", "brick_kiln": "carry", "mill": "carry", "forager_hut": "reach", "hunting_lodge": "rack",
-	"tax_office": "desk", "school": "book", "hospital": "bleed", "tavern": "wipe", "mana_plant": "raise",
+	"tax_office": "desk", "school": "book", "tavern": "wipe", "mana_plant": "raise",
 }
 ## 여러 명이 일하는 건물: 자리(왼쪽부터)마다 다른 일 (C-179, 사용자 「다른 일」). 자리가 표보다 많으면 처음부터 다시
 const SLOT_KIND: Dictionary = {
@@ -30,7 +30,7 @@ const ACT_KIND: Dictionary = {"chop": "chop", "dig": "pick", "build": "hammer", 
 const PERIOD: Dictionary = {
 	"chop": 1.5, "pick": 1.6, "hammer": 0.8, "hoe": 1.3, "spar": 1.0, "rod": 7.0, "stir": 1.6, "fan": 0.7, "flask": 1.2,
 	"knead": 1.4, "saw": 0.9, "grind": 1.2, "pestle": 0.7, "pump": 1.4, "carry": 4.0, "reach": 2.4, "rack": 3.0,
-	"desk": 3.0, "book": 4.0, "leech": 2.4, "bleed": 3.0, "wipe": 1.4, "raise": 2.4,
+	"desk": 3.0, "book": 4.0, "leech": 2.4, "wipe": 1.4, "raise": 2.4,
 	"reap": 1.1, "serve": 3.0, "wash": 1.2, "water": 2.0, "peel": 2.6, "cart": 3.6,
 }
 ## 내리치는 몸짓: 도구 · 맞는 높이 (그림 픽셀 y)
@@ -395,7 +395,6 @@ static func _pose(ci: CanvasItem, body: Dictionary, kind: String, b_id: String, 
 			"rack": _k_rack(ci, body, ph, b_id, tint)
 			"desk": _k_desk(ci, body, ph, b_id, tint)
 			"book": _k_book(ci, body, ph, b_id, tint)
-			"bleed": _k_bleed(ci, body, ph, b_id, tint)
 			"leech": _k_leech(ci, body, ph, b_id, tint)
 			"wipe": _k_wipe(ci, body, ph, b_id, tint)
 			"raise": _k_raise(ci, body, ph, b_id, tint)
@@ -1053,32 +1052,6 @@ static func _k_book(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tin
 	if ph > 0.85:
 		var k: float = (ph - 0.85) / 0.15
 		_rect(ci, 8 + (1.0 - k * 2.0) * 3.0, 22, 1, 5, Color("ead6b0"))
-
-
-## 병원: 사혈칼에서 그릇으로 핏방울 → 천으로 칼을 닦음 (C-313)
-static func _k_bleed(ci: CanvasItem, body: Dictionary, ph: float, _b: String, tint: Color) -> void:
-	var wiping: bool = ph >= 0.65
-	var hand := Vector2(8 + round(sin(ph * TAU * 4.0)), 24) if wiping else Vector2(11, 23)
-	_person(ci, body, Vector2(5, 25), hand, tint)
-	_rect(ci, 2, 29, 12, 2, OUTL)  # 그릇
-	_rect(ci, 3, 30, 10, 4, OUTL)
-	_rect(ci, 3, 29, 10, 1, METAL[0])
-	_rect(ci, 4, 30, 8, 3, METAL[1])
-	_rect(ci, 4, 29, 8, 1, RED)
-	_rect(ci, 4, 32, 8, 1, METAL[2])
-	if wiping:
-		_rect(ci, 4, 24, 4, 3, OUTL)  # 천
-		_rect(ci, 4, 24, 3, 2, WHITE)
-		_px(ci, 5, 25, RED)
-		_line(ci, Vector2(hand.x - 1, 25), Vector2(hand.x - 4, 25), METAL[0])
-		return
-	_line(ci, Vector2(10, 25), Vector2(8, 27), METAL[0])  # 칼
-	_rect(ci, 11, 24, 1, 2, WOOD[2])
-	_px(ci, 8, 27, RED)
-	if fmod(ph / 0.65 * 2.0, 1.0) > 0.5:
-		_px(ci, 8, 28, RED)
-	else:
-		_rect(ci, 6, 29, 4, 1, Color("f19a8a"))  # 떨어진 자리
 
 
 ## 치료소: 거머리 단지 (C-313)

@@ -245,7 +245,7 @@ static func _resident_work_tab(scene: TerritoryScene, p: Dictionary) -> void:
 	_pick_row(scene, grid, "근무", "ShiftPick", shifts, String(p.get("shift", "day")), func(key: Variant) -> void:
 		p.shift = String(key)
 		book.assign_jobs())
-	_pick_row(scene, grid, "사혈", "DonatePick", [["", "보통", "", false], ["priority", "우선", "병원에서 먼저 뽑음", false], ["exclude", "빼기", "사혈을 받지 않음", false]], String(p.donate),
+	_pick_row(scene, grid, "사혈", "DonatePick", [["", "보통", "", false], ["priority", "우선", "사혈을 먼저 받음", false], ["exclude", "빼기", "사혈을 받지 않음", false]], String(p.donate),
 		func(key: Variant) -> void: p.donate = String(key))
 	# 집 옮기기: 고르면 기분 미리보기 (C-005 4장)
 	var homes: Array = [[int(p.home), scene.home_name(p.home) + (" (직접 고름)" if int(p.get("home_pref", 0)) != 0 else ""), "지금 사는 곳", false]]
@@ -305,7 +305,7 @@ static func _resident_mood_tab(scene: TerritoryScene, p: Dictionary, mood: int) 
 	scene.side_box.add_child(HSeparator.new())
 	var att: String = book.attitude(p, mood)
 	scene.side_label("태도 %s %s — %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 13)
-	scene.side_label("병원 사혈 %d번 · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
+	scene.side_label("사혈 %d번 (가볍게 빼고) · 피 맛 %s" % [p.donations, book.table.tastes.get(p.taste, p.taste)], 13)
 	scene.side_label("%s%s" % [book.grade_text(p), " · " + String(p.title) if String(p.get("title", "")) != "" else ""], 13)  # 등급 (★은 처음 받은 그대로, C-330)
 
 
@@ -403,38 +403,40 @@ static func _grid_label(scene: TerritoryScene, grid: GridContainer, text: String
 	grid.add_child(l)
 
 
-## 병원 사혈 정책 (residents.md 5장)
-## 치료소 창 (C-069): 오늘 사혈 n/자리 · 내일 사혈 받을 사람 (혈액량 80↑) · 빈혈 치료 중. 사혈 정책은 병원에만
+const POLICY_TEXT: Dictionary = {"light": "가볍게", "normal": "보통", "squeeze": "짜내기"}
+
+## 치료소 창 (C-069): 오늘 사혈 n/자리 · 내일 사혈 받을 사람 · 빈혈 치료 중. 2레벨 (병원)부터 사혈 방침 고르기 (residents.md 5장)
 static func clinic_section(scene: TerritoryScene, b: Dictionary) -> void:
-	var r: TerritoryRules = scene.terr.rules
-	var staffed: bool = not scene.terr.book.seated(b.uid).is_empty()
-	var level: int = clampi(int(b.get("level", 1)), 1, r.checkup_slots.size())
-	var slots: int = r.checkup_slots[level - 1]
-	scene.side_label("사혈 치료 (하루 %d자리, 혈액량 %d↑ · 높은 순)" % [slots, r.checkup_threshold], 14)
-	if not staffed:
-		scene.side_label("약초사가 없어 문을 닫았습니다.", 13)
+	var t: TerritoryLogic = scene.terr
+	var r: TerritoryRules = t.rules
+	var ward: bool = EveningVisits.is_hospital(t, b)
+	var policy: String = EveningVisits.policy_of(t, b)
+	var least: int = r.checkup_threshold if policy == "light" else int(r.donation_policies[policy])
+	if ward:
+		scene.side_label("사혈 방침", 14)
+		var row := HFlowContainer.new()
+		for key: String in r.donation_policies:
+			var button := Button.new()
+			button.name = "Policy_" + key
+			button.text = POLICY_TEXT[key]
+			button.tooltip_text = {"light": "혈액량 %d↑만 · 혈액량 −%d · 기분 +%d · 의심 없음\n%d명마다 저울 +%d" % [r.checkup_threshold, r.checkup_cost, int(r.mood_values.get("checkup", 0)), r.scale_checkup_every, r.scale_checkup],
+				"normal": "혈액량 %d↑ · 혈액량 −%d · 기분이 상함\n한 명마다 의심 +%d" % [int(r.donation_policies.normal), r.donation_cost, r.suspicion_donation],
+				"squeeze": "혈액량 %d↑ · 혈액량 −%d · 기분이 상함\n한 명마다 의심 +%d · 뽑은 날 저울 −%d" % [int(r.donation_policies.squeeze), r.donation_cost, r.suspicion_donation, r.scale_squeeze_day]}[key]
+			button.disabled = t.book.policy == key or scene.day_done
+			button.pressed.connect(func() -> void:
+				t.book.policy = key
+				scene.refresh())
+			row.add_child(button)
+		scene.side_box.add_child(row)
+	if t.book.seated(b.uid).is_empty():
+		scene.side_label("약초사가 없어 사혈을 쉽니다.", 13)
 		return
-	scene.side_label("오늘 사혈 %d/%d" % [mini(scene.terr.checkups_today, EveningVisits.clinic_slots(scene.terr)), EveningVisits.clinic_slots(scene.terr)], 13)
-	var ready: int = scene.terr.book.people.filter(func(p: Dictionary) -> bool: return p.donate != "exclude" and int(p.blood_vol) >= r.checkup_threshold).size()
-	scene.side_label("내일 사혈 받을 사람 %d명 (혈액량 %d↑)" % [ready, r.checkup_threshold], 13)
-	var anemic: int = scene.terr.book.people.filter(func(p: Dictionary) -> bool: return int(p.blood_vol) <= r.anemia_threshold).size()
+	scene.side_label("오늘 사혈 %d/%d" % [mini(t.checkups_today, EveningVisits.clinic_slots(t)), EveningVisits.clinic_slots(t)], 13)
+	var ready: int = t.book.people.filter(func(p: Dictionary) -> bool: return p.donate != "exclude" and int(p.blood_vol) >= least).size()
+	scene.side_label("내일 사혈 받을 사람 %d명 (혈액량 %d↑)" % [ready, least], 13)
+	var anemic: int = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.blood_vol) <= r.anemia_threshold).size()
 	scene.side_label("빈혈 치료 중 %d명 (혈액량 회복 ×%s)" % [anemic, str(r.anemia_heal_mult).trim_suffix(".0")], 13)
-
-
-static func donation_section(scene: TerritoryScene) -> void:
-	var book: ResidentBook = scene.terr.book
-	scene.side_label("사혈 치료 방침 (하루 %d자리, 혈액량 높은 영지민부터)" % scene.terr.rules.donation_slots, 14)
-	var row := HFlowContainer.new()
-	for key: String in scene.terr.rules.donation_policies:
-		var button := Button.new()
-		button.text = "%s (혈액량 %d↑)" % [{"light": "가볍게", "normal": "보통", "squeeze": "짜내기"}.get(key, key), int(scene.terr.rules.donation_policies[key])]
-		button.tooltip_text = {"squeeze": "짜내기: 뽑은 날 저울 −%d" % scene.terr.rules.scale_squeeze_day, "light": "가볍게: %d일 이어지면 저울 +%d" % [scene.terr.rules.scale_light_days, scene.terr.rules.scale_light]}.get(key, "")
-		button.disabled = book.policy == key or scene.day_done
-		button.pressed.connect(func() -> void:
-			book.policy = key
-			scene.refresh())
-		row.add_child(button)
-	scene.side_box.add_child(row)
-	var excluded: int = book.people.filter(func(p: Dictionary) -> bool: return p.donate == "exclude").size()
-	var priority: int = book.people.filter(func(p: Dictionary) -> bool: return p.donate == "priority").size()
-	scene.side_label("사혈 빼기 %d명 · 우선 %d명 (영지민 상태창에서 바꿈)" % [excluded, priority], 12)
+	if ward:
+		var excluded: int = t.book.people.filter(func(p: Dictionary) -> bool: return p.donate == "exclude").size()
+		var priority: int = t.book.people.filter(func(p: Dictionary) -> bool: return p.donate == "priority").size()
+		scene.side_label("사혈 빼기 %d명 · 우선 %d명 (영지민 상태창에서 바꿈)" % [excluded, priority], 12)

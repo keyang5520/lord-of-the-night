@@ -183,7 +183,7 @@ func _test_meal_line_sleep_now() -> void:
 
 ## C-307: 징세소 · 병원 · 대장간 · 건축소 사람도 배고프면 먹으러 감 · 재료가 없는지 만들 사람이 없는지 나눠 말함 · 목표 1일치 / 2일치 / 최대
 func _test_c307_food() -> void:
-	for id: String in ["tax_office", "hospital", "smithy", "carpenter"]:
+	for id: String in ["tax_office", "herb_hut", "smithy", "carpenter"]:
 		var t := _flat()
 		t.food = 999
 		var p: Dictionary = t.book.people[0]

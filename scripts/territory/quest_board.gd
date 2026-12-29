@@ -751,7 +751,7 @@ static func need_text(cond: String) -> String:
 		var n: int = int(part.get_slice(":", 2)) if part.get_slice_count(":") > 2 else int(arg)
 		match key:
 			"level":
-				parts.append("%s %d레벨" % [TerritoryLogic.building_data(arg).display_name, n])
+				parts.append("치료소를 병원으로 올림" if arg == "herb_hut" and n == 2 else BuildUnlocks.level_name(arg, n))
 			"built":
 				parts.append("%s 짓기" % TerritoryLogic.building_data(arg).display_name)
 			"gold":
@@ -759,7 +759,7 @@ static func need_text(cond: String) -> String:
 			"mood":
 				parts.append("영지민 평균 기분 %d" % n)
 			"checkups":
-				parts.append("치료소 사혈 누적 %d명" % n)
+				parts.append("사혈 치료 누적 %d명" % n)
 			"wins":
 				parts.append("그 자리에서 %d번 이기기" % n)
 			"visits":

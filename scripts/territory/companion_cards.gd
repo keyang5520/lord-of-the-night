@@ -124,6 +124,7 @@ static func duty_pick(run: RunState, id: String, on_change: Callable, width: flo
 	var r: TerritoryRules = run.territory.rules
 	var effects: Dictionary = {"rest": "피로 %d (사는 집이 좋을수록 많이 풀림)" % run.hunter_rest(id),
 		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
+		"heal": "치료소 침대에 누워 HP를 채움 (1시간에 +%d%% · 병원 +%d%%, 안 누우면 +%d%%) · 피로는 쉬기처럼 풀림" % [roundi(run.beds.heal_of(1)), roundi(run.beds.heal_of(2)), roundi(r.heal_rest)],
 		"guard": "영지민 다툼을 말림 · 피로 +%d" % r.guard_fatigue,
 		"lodge": "사냥막에서 고기를 잡음 · 피로 +%d" % r.lodge_fatigue}
 	var pick := OptionButton.new()
@@ -143,7 +144,7 @@ static func duty_pick(run: RunState, id: String, on_change: Callable, width: flo
 		if duty == now:
 			pick.select(i)
 	pick.tooltip_text = String(effects[now]) + "\n지금 피로 %d → 오늘 저녁 %d" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id)]
-	pick.disabled = run.injury_days.has(id) or run.duty_applied
+	pick.disabled = run.duty_applied and not run.beds.is_hurt(id)
 	pick.item_selected.connect(func(i: int) -> void:
 		run.set_duty(id, String(RunState.DUTIES[i][0]))
 		on_change.call())
