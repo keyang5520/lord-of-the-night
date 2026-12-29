@@ -344,8 +344,10 @@ static func medal(ci: CanvasItem, ratio: float, seconds: float, lit: bool, eyes:
 		text(ci, Vector2(39.5, 63.5), "낚아채기", INK if ready else DIM, "s", 0, false)
 
 
-## 동료 카드 58 × 70. pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중) · lamp = 이름을 부를 수 있음 (금색 서약등) · lift = 방금 불려 떠오른 도트
+## 동료 카드 (칸 너비 × 70, 보통 58. 자리가 모자라면 화면이 좁은 칸을 줌). pick = 지금 이 동료를 고를 수 있음 (물약 · 서약의 잔 조준 중) · lamp = 이름을 부를 수 있음 (금색 서약등) · lift = 방금 불려 떠오른 도트
 static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pick: bool, lamp: bool = false, lift: float = 0.0, hint: float = 0.0) -> void:
+	var w: float = ci.size.x / U
+	var mid: float = floorf(w / 2.0)
 	ci.draw_set_transform(Vector2(0, -lift * U))
 	var down: bool = unit.hp <= 0
 	var low: bool = not down and unit.hp_ratio() < 0.3
@@ -353,46 +355,47 @@ static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pi
 	var hover: bool = ci.is_hovered()
 	var line: Color = GOLD if pick else (RED if low else (OFF if down else (SILVER_HI if hover else SILVER)))
 	if pick or lift > 0.0:
-		glow(ci, 0, 0, 58, 70, GOLD)
+		glow(ci, 0, 0, w, 70, GOLD)
 	elif hint > 0.0:  # 지금 부를 만한 순간 (C-223)
-		glow(ci, 0, 0, 58, 70, Color(GOLD, hint))
-		glow(ci, 0, 0, 58, 70, Color(GOLD, hint))
+		glow(ci, 0, 0, w, 70, Color(GOLD, hint))
+		glow(ci, 0, 0, w, 70, Color(GOLD, hint))
 		line = line.lerp(GOLD, hint)
 	elif low:
-		glow(ci, 0, 0, 58, 70, Color("ff3b52"))
-	rect(ci, 2, 3, 58, 70, Color(0.02, 0.01, 0.04, 0.66))
-	block(ci, 0, 0, 58, 70, DARK, 3)
-	box(ci, 1, 1, 56, 68, Color("1c1826") if down else tone[0], line)
-	rect(ci, 3, 3, 52, 20, Color("262032") if down else (Color("5c1426") if low else tone[1]))
+		glow(ci, 0, 0, w, 70, Color("ff3b52"))
+	rect(ci, 2, 3, w, 70, Color(0.02, 0.01, 0.04, 0.66))
+	block(ci, 0, 0, w, 70, DARK, 3)
+	box(ci, 1, 1, w - 2, 68, Color("1c1826") if down else tone[0], line)
+	rect(ci, 3, 3, w - 6, 20, Color("262032") if down else (Color("5c1426") if low else tone[1]))
 	if face != null:
 		var k: float = 1.0 if face.get_width() > 40 else 48.0 / face.get_height()
 		var size: Vector2 = face.get_size() * k
-		ci.draw_texture_rect(face, Rect2(Vector2(29.0 - size.x / 2.0, 41.0 - size.y) * U, size * U), false, Color(0.42, 0.40, 0.48) if down else Color.WHITE)
-	rect(ci, 3, 41, 52, 26, WELL)
-	rect(ci, 2, 41, 54, 1, line)
+		var cut: float = maxf(size.x - (w - 4.0), 0.0) / 2.0  # 좁은 칸이면 얼굴 양옆을 조금 자름
+		ci.draw_texture_rect_region(face, Rect2(Vector2(mid - size.x / 2.0 + cut, 41.0 - size.y) * U, Vector2(size.x - 2.0 * cut, size.y) * U), Rect2(cut / k, 0, (size.x - 2.0 * cut) / k, size.y / k), Color(0.42, 0.40, 0.48) if down else Color.WHITE)
+	rect(ci, 3, 41, w - 6, 26, WELL)
+	rect(ci, 2, 41, w - 4, 1, line)
 	text(ci, Vector2(5, 37), unit.get_display_name(), DIM if down else INK)
-	for i in clampi(unit.talent_star, 0, 5) if text_width(unit.get_display_name()) < 32.0 else 0:  # 긴 이름이면 별은 설명 상자에만
-		art(ci, "ui/star_%s" % ("off" if down else "on"), 48 - i * 7, 37)
+	for i in clampi(unit.talent_star, 0, 5) if text_width(unit.get_display_name()) + (8.0 if lamp else 0.0) + unit.talent_star * 7.0 < w - 6.0 else 0:  # 긴 이름이면 별은 설명 상자에만
+		art(ci, "ui/star_%s" % ("off" if down else "on"), w - 10 - i * 7, 37)
 	if down:
-		text(ci, Vector2(29, 52), "부상", RED, "s", 0)
+		text(ci, Vector2(mid, 52), "부상", RED, "s", 0)
 		return
 	if lamp:
 		oath_lamp(ci, 6.0 + text_width(unit.get_display_name()), 39)
-	bar(ci, 5, 49, 48, 3, unit.hp_ratio(), Color("e0384c") if low else Color("5fbf6c"), Color("ff9098") if low else Color("b4f0b8"))
+	bar(ci, 5, 49, w - 10, 3, unit.hp_ratio(), Color("e0384c") if low else Color("5fbf6c"), Color("ff9098") if low else Color("b4f0b8"))
 	if unit.talent == "":
 		return
 	var ready: bool = unit.talent_cd <= 0.0
-	rect(ci, 3, 53, 52, 14, Color("1c4458") if ready else Color("1a1424"))
+	rect(ci, 3, 53, w - 6, 14, Color("1c4458") if ready else Color("1a1424"))
 	if not ready:  # 재주 대기: 아래에서 위로 차오름
 		var h: float = floorf(14.0 * clampf(1.0 - unit.talent_cd / maxf(wait, 0.1), 0.0, 1.0))
-		rect(ci, 3, 67 - h, 52, h, Color("2c3a54"))
+		rect(ci, 3, 67 - h, w - 6, h, Color("2c3a54"))
 		if h > 0.0:
-			rect(ci, 3, 67 - h, 52, 1, SILVER_LOW)
+			rect(ci, 3, 67 - h, w - 6, 1, SILVER_LOW)
 	var icon: Texture2D = tex("talents/" + unit.talent)
 	if icon != null:
-		art(ci, "talents/" + unit.talent, 29.0 - icon.get_width() / 2.0, 60.0 - icon.get_height() / 2.0, Color.WHITE if ready else Color(0.55, 0.53, 0.66))
+		art(ci, "talents/" + unit.talent, mid - icon.get_width() / 2.0, 60.0 - icon.get_height() / 2.0, Color.WHITE if ready else Color(0.55, 0.53, 0.66))
 	else:  # 그림이 아직 없으면 이름
-		text(ci, Vector2(29, 54.5), talent_name(unit.talent), READY if ready else DIM, "s", 0, false)
+		text(ci, Vector2(mid, 54.5), talent_name(unit.talent), READY if ready else DIM, "s", 0, false)
 
 
 ## 작은 금색 서약등 (5 × 8): 이 동료의 이름을 부를 수 있음
