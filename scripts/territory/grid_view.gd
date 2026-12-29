@@ -720,9 +720,10 @@ func _draw_road_tiles(t: TerritoryLogic, view: Rect2i, far: bool, fx: Dictionary
 			_draw_trail(t, view, fx)
 		_draw_roads(t, view)
 		var yard: Texture2D = FallenLand.yard(t)  # 앞마당 (돌 광장)은 깐 도로보다 나중에: 도로가 광장 밑으로 들어감 (C-346)
-		if yard != null:
+		var yard_alpha: float = FallenLand.yard_alpha(fx)
+		if yard != null and yard_alpha > 0.0:
 			var home: Rect2i = t.map.castle_rect()
-			draw_texture_rect(yard, cell_rect(Vector2(home.position.x + home.size.x / 2.0, home.end.y) - FallenLand.YARD_FOOT / FallenLand.CELL, yard.get_size() / FallenLand.CELL), false)
+			draw_texture_rect(yard, cell_rect(Vector2(home.position.x + home.size.x / 2.0, home.end.y) - FallenLand.YARD_FOOT / FallenLand.CELL, yard.get_size() / FallenLand.CELL), false, Color(1, 1, 1, yard_alpha))
 		for thing: Dictionary in FallenLand.things(t):  # 몰락한 마을의 흔적: 날마다 조금씩 치워짐
 			if view.intersects(Rect2i(thing.cell, Vector2i((thing.size as Vector2).ceil()))):
 				draw_texture_rect(thing.tex, cell_rect(Vector2(thing.cell), thing.size), false)

@@ -15,6 +15,7 @@ func _tests() -> void:
 	_run("C-063 · C-076: 새 게임 = 건축소 + 건축소 앞 토빈 · 1일 떠돌이 오는 때", _test_start_builder)
 	_run("폐허: 잔해 뒤지기 → 치움 · 우물 (C-038)", _test_ruins)
 	_run("C-343: 헐린 집터는 치워야 지음 · 감찰에 안 셈 · 옛 저장", _test_plots)
+	_run("영주 집 앞 돌 광장은 승급해야 깔림", _test_yard)
 	_run("교수대·식당 범위", _test_ranges)
 	_run("저장", _test_save)
 	_run("C-233: 데이터는 한 번만 읽기 (도감 적 목록)", _test_kept_data)
@@ -506,6 +507,17 @@ func _test_ruins() -> void:
 	ClearWork.clear_cell_now(run.territory, Vector2i(28, 28))
 	run.run_day()
 	_check(run.inventory.get("potion_small", 0) >= 1 and not run.territory.items.has("potion_small"), "잔해에서 나온 회복약은 소지품으로")
+
+
+func _test_yard() -> void:
+	var t := TerritoryLogic.new(load("res://data/territory/home_ruins.tres"), load("res://data/territory/rules.tres"))
+	t.day = 10
+	_check(t.stage == 1 and FallenLand.yard(t) == null, "1단계는 10일이어도 광장 없음")
+	t.stage = 2
+	_check(FallenLand.yard(t) != null, "2단계는 광장 있음")
+	_check(FallenLand.yard_alpha({}) == 1.0 and FallenLand.yard_alpha({"from": 1, "house": 0.0}) == 0.0 and FallenLand.yard_alpha({"from": 1, "house": 0.7}) == 0.0
+		and is_equal_approx(FallenLand.yard_alpha({"from": 1, "house": 0.85}), 0.5) and FallenLand.yard_alpha({"from": 1, "house": 1.0}) == 1.0 and FallenLand.yard_alpha({"from": 2, "house": 0.0}) == 1.0,
+		"승급 연출: 성이 7할 지어진 뒤부터 서서히 · 2 → 3단계는 처음부터 보임")
 
 
 func _test_ranges() -> void:

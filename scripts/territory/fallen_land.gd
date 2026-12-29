@@ -39,13 +39,20 @@ static func things(t: TerritoryLogic) -> Array[Dictionary]:
 	return _list
 
 
-## 영주 집 앞마당 (돌 광장): 마을이 자리를 잡으면 깔림. 그림의 이 점이 영주 집 아래 가운데
-const YARD_FROM_DAY: int = 3
+## 영주 집 앞마당 (돌 광장): 영지 2단계로 승급하면 깔림 (날짜와 상관없음). 그림의 이 점이 영주 집 아래 가운데
+const YARD_FROM_STAGE: int = 2
 const YARD_FOOT := Vector2(136, 150)
 
 
 static func yard(t: TerritoryLogic) -> Texture2D:
-	return PixelArt.texture("td/fallen", "lord_yard") if t.day >= YARD_FROM_DAY and not t.map.land.is_empty() else null
+	return PixelArt.texture("td/fallen", "lord_yard") if t.stage >= YARD_FROM_STAGE and not t.map.land.is_empty() else null
+
+
+## 앞마당의 진하기 0~1: 승급 연출 (fx) 동안에는 성이 다 지어질 무렵 서서히 나타남. 연출이 없으면 1
+static func yard_alpha(fx: Dictionary) -> float:
+	if fx.is_empty() or int(fx.from) >= YARD_FROM_STAGE:
+		return 1.0
+	return clampf((float(fx.get("house", 1.0)) - 0.7) / 0.3, 0.0, 1.0)
 
 
 ## 그 자리가 다 빈 풀밭인가 (건물 · 도로 · 나무 · 흙길이 없음)
