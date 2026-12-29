@@ -1992,7 +1992,7 @@ func awaken_cost() -> int:
 ## 지금 막에서 할 수 있는 각성 수: 셋째는 2막 연구 (밤의 제단) 뒤
 static func awaken_top(run: RunState) -> int:
 	var third: String = String(ResearchLogic.FACILITIES.altar[2])
-	var open: bool = run.territory != null and run.territory.research.shown(third)
+	var open: bool = run.territory != null and (run.territory.research.done.has(third) or not ResearchLogic.put_off(third))
 	return maxi(run.awakening, 3 if open else 2)
 
 
@@ -2828,8 +2828,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 	run.load_party(d)
 	run.count_strong_kills()
 	run.training.boss_skills = int((d.get("training", d) as Dictionary).get("boss_skills", run.territory.strong_kills if run.territory != null else 0))  # 옛 저장: 이미 이긴 강적의 몫은 안 줌
-	if run.territory != null:
-		BuildingLevels.open_cellar_wall(run.territory)  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
 	run.rescue_log.swap_bram_oath()
 	run.rescue_log.fill_oath_skills()
 	run.spoils.fit_slots()  # 칸이 줄어든 저장: 넘친 칙령은 서랍으로

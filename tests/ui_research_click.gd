@@ -145,7 +145,7 @@ func _run() -> void:
 	await _frames(3)
 	win = scene.research_screen
 	var letters: Array = win._node_parts.keys().filter(func(id: String) -> bool: return win._node_parts[id][2] is Label)
-	_check(win._node_parts.size() > 24 and letters.is_empty(), "글자 한 자로 나오는 연구 칸 없음 (C-286) %s" % [letters])
+	_check(win._node_parts.size() > 24 and letters == ["bell_keeper"], "글자 한 자로 나오는 연구 칸은 그림이 아직 없는 종지기뿐 %s" % [letters])
 	_check(win.selected == "woodwork" and win.start_button != null and not win.start_button.disabled, "처음엔 「연구 가능」 첫 칸 (목공) · 버튼 초록")
 	await _press(win.node_buttons["kiln"])
 	await _frames(2)
@@ -167,13 +167,25 @@ func _run() -> void:
 		_check(win.selected == id and win.start_button.disabled and _all_text(win).contains(ResearchLogic.opens_text(id)), "%s: 누르면 여는 것 「%s」" % [ResearchLogic.data(id).display_name, ResearchLogic.opens_text(id)])
 	var over: Control = win.node_buttons["bellows"]
 	var under: Control = win.node_buttons["temper"]
-	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "풀무 → 담금질은 「재료 · 쇠」 셋째 줄")
-	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 28, "1막 28칸 · 「셈」 「사혈 요령」 없음")
+	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "풀무 → 담금질은 「재료 · 쇠」 넷째 줄")
+	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 54 and win.node_buttons.size() == 54, "연구 54칸 · 「셈」 「사혈 요령」 없음")
 	for a: String in win.node_buttons:
 		for b: String in win.node_buttons:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):
 				_check(false, "연구 칸이 겹침: %s · %s" % [a, b])
 	await _snap("research")
+	for step: int in ResearchWindow.GATES:
+		_check(win._gate_text(int(ResearchWindow.GATES[step])) == ResearchLogic.rank_text(int(ResearchWindow.GATES[step])), "칸막이 「%s」" % win._gate_text(int(ResearchWindow.GATES[step])))
+	for id: String in ["fishing", "bell_keeper", "mana"]:
+		(win.find_child("TreeScroll", true, false) as ScrollContainer).ensure_control_visible(win.node_buttons[id])
+		await _frames(2)
+		await _press(win.node_buttons[id])
+		await _frames(2)
+		var late: bool = id != "fishing"
+		_check(win.selected == id and win.start_button.disabled and (win._node_parts[id][1] as Label).text == {"fishing": "🔒 1승급 뒤", "bell_keeper": "🔒 2승급 뒤", "mana": "🔒 3승급 뒤"}[id] and _all_text(win._detail).contains("재료") != late, "%s: 잠긴 까닭 · 2승급부터는 비용 없음 (%s)" % [id, (win._node_parts[id][1] as Label).text])
+	await _snap("research_right")
+	(win.find_child("TreeScroll", true, false) as ScrollContainer).ensure_control_visible(win.node_buttons["woodwork"])
+	await _frames(2)
 	# 칸 상태 다섯 (C-307): 가능 · 재료 부족 (그림 + 모자란 수) · 잠김 (🔒 + 까닭) · 연구 중 (막대) · 완료
 	var wood_had: int = t.amount_of("wood")
 	t.logistics.stock_of["wood"] = 3
@@ -185,7 +197,7 @@ func _run() -> void:
 	t.logistics.stock_of["wood"] = wood_had
 	win.rebuild()
 	await _frames(2)
-	_check(win.look_of("woodwork") == "available" and not (part[3] as TextureRect).visible and (part[1] as Label).text.begins_with("가능 "), "가능: 걸리는 시간 (%s)" % (part[1] as Label).text)
+	_check(win.look_of("woodwork") == "available" and not (part[3] as TextureRect).visible and (part[1] as Label).text == "지금 가능 · 4시간", "가능: 걸리는 시간 (%s)" % (part[1] as Label).text)
 	var kiln_sub: String = (win._node_parts["kiln"][1] as Label).text
 	_check(win.look_of("kiln") == "locked" and kiln_sub == "🔒 앞 연구", "잠김: 까닭 (%s)" % kiln_sub)
 	var looks: Array = ResearchWindow.LOOKS.values().map(func(v: Array) -> String: return String(v[0]))
@@ -218,11 +230,23 @@ func _run() -> void:
 	print("[무너진 벽]")
 	await _click(cellar.cell_to_screen(Vector2(10.5, 4.5)))
 	await _frames(2)
-	_check(is_instance_valid(scene.wall_box) and _all_text(scene.wall_box).contains("영지 2단계"), "무너진 벽 → 「영지 2단계로 승급하면 치워져요」 (C-202)")
+	_check(is_instance_valid(scene.wall_box) and _all_text(scene.wall_box).contains("1승급 연구를 할 자리"), "무너진 벽 → 드는 재료 · 생기는 것 (%s)" % _all_text(scene.wall_box))
+	t.rules.cellar_storage = t.rules.cellar_storage.duplicate()
+	t.rules.cellar_storage["wood"] = 99  # 「넘친 물건」이 끼어들지 않게
+	t.rules.cellar_storage["stone"] = 99
+	t.logistics.stock_of["wood"] = 30
+	t.logistics.stock_of["stone"] = 44
+	TownWindows.show_wall_box(scene)
+	await _frames(3)
+	_check((scene.wall_box.find_child("WallClear", true, false) as Button).disabled, "돌 44개 → [치우기] 회색")
+	await _snap("wall")
+	t.logistics.stock_of["stone"] = 45
 	t.stage = 2
-	BuildingLevels.open_cellar_wall(t)
+	TownWindows.show_wall_box(scene)
+	await _frames(3)
+	await _press(scene.wall_box.find_child("WallClear", true, false))
 	await _frames(2)
-	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "", "2단계 → 벽이 사라짐")
+	_check(t.research.level == 2 and cellar.spot_at(Vector2i(10, 4)) == "" and t.amount_of("wood") == 0 and t.amount_of("stone") == 0, "[치우기] → 나무 30 · 돌 45를 내고 벽이 사라짐")
 	print("[뱀파이어 시설 (C-201)]")
 	_check(cellar.spot_at(Vector2i(5, 7)) == "" and cellar.spot_at(Vector2i(8, 7)) == "" and cellar.spot_at(Vector2i(13, 3)) == "", "연구 전엔 시설 자리가 빈 바닥")
 	for id: String in ["blood_jar", "blood_altar", "ash_furnace"]:

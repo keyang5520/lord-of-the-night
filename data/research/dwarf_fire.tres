@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_qcy1b"]
+
+[resource]
+script = ExtResource("1_qcy1b")
+id = "dwarf_fire"
+display_name = "드워프의 불"
+glyph = "불"
+row = 6
+col = 0.22
+lane_row = 1
+step = 7
+parents = PackedStringArray("smelting")
+opens_building = PackedStringArray("blast_furnace")
+hours = 0
+need_stage = 3

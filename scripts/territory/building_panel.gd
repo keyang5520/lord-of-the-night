@@ -470,6 +470,10 @@ func _production(b: Dictionary) -> Control:
 		var tool_line := _text(("도구 덕에 +%d" if String(b.assigned) == "" else "도구 덕에 하루 +%d") % tool_more, 13, CozyTheme.LEAF)
 		tool_line.name = "ToolMore"
 		col.add_child(tool_line)
+	if _t.study_bonus(String(b.id)) > 0.0:
+		var study_line := _text("연구 덕에 +%d%%" % roundi(_t.study_bonus(String(b.id)) * 100.0), 13, CozyTheme.LEAF)
+		study_line.name = "StudyMore"
+		col.add_child(study_line)
 	row.add_child(col)
 	var bar := ProgressBar.new()
 	bar.name = "ProductionBar"

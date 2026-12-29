@@ -11,7 +11,7 @@ row = 4
 col = 1.2
 lane = "home"
 lane_row = 1
-step = 4
+step = 5
 parents = PackedStringArray("inn_1")
 opens_building = PackedStringArray()
 cost = {
@@ -22,4 +22,6 @@ cost = {
 "wood": 30
 }
 hours = 10
+lab_level = 2
+need_stage = 2
 note = "중형 여관 → 대형 여관 (8명)"

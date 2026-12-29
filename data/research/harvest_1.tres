@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_cs0tm"]
+
+[resource]
+script = ExtResource("1_cs0tm")
+id = "harvest_1"
+display_name = "풍작 1단계"
+glyph = "풍"
+row = 2
+col = 0.99
+lane = "food"
+lane_row = 2
+step = 2
+parents = PackedStringArray("farming")
+opens_building = PackedStringArray()
+effect = {
+"yield_farm": 10
+}
+cost = {
+"stone": 10,
+"wood": 20
+}
+hours = 5
+note = "농장 곡식 +10%"

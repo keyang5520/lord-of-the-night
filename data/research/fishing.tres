@@ -11,7 +11,7 @@ row = 3
 col = 0.98
 lane = "food"
 lane_row = 1
-step = 3
+step = 5
 parents = PackedStringArray("forage")
 opens_building = PackedStringArray("fishing_hut")
 cost = {
@@ -21,3 +21,5 @@ cost = {
 "wood": 12
 }
 hours = 5
+lab_level = 2
+need_stage = 2

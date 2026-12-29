@@ -70,11 +70,14 @@ static func td_building(id: String) -> Texture2D:
 	return td("buildings", id)
 
 
-## 연구 칸 그림 (C-286): research/<연구 id>.png → 없으면 여는 건물 그림 → 둘 다 없으면 null (화면이 첫 글자로)
+## 연구 칸 그림 (C-286): research/<연구 id>.png → 없으면 여는 건물 그림 · 만드는 양을 늘리는 건물 그림 → 둘 다 없으면 null (화면이 첫 글자로)
 static func research_art(d: ResearchData) -> Texture2D:
 	var tex: Texture2D = texture("research", d.id)
 	if tex == null and not d.opens_building.is_empty():
 		tex = td_building(String(d.opens_building[0]))
+	for key: String in d.effect:
+		if tex == null and key.begins_with("yield_"):
+			tex = td_building(key.trim_prefix("yield_"))
 	return tex
 
 

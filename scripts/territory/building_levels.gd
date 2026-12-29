@@ -356,7 +356,7 @@ static func stage_up_block_reason(t: TerritoryLogic) -> String:
 	return "" if missing.is_empty() else "모자람: " + " · ".join(missing)
 
 
-## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 열림, 2단계면 지하실 벽도). 결과 문장
+## 승급 의식: 피 · 금화 · 재료를 쓰고 영지 단계 +1 (영주 집 레벨 = 피 상한 +100, 다음 건물 · 연구 열림). 결과 문장
 static func stage_up(t: TerritoryLogic) -> String:
 	var reason: String = stage_up_block_reason(t)
 	if reason != "":
@@ -368,15 +368,14 @@ static func stage_up(t: TerritoryLogic) -> String:
 	t.reasons.on_stage(t.stage)  # 영주 집 유품 (C-138)
 	var line: String = "승급 의식: 영지가 %d단계가 되었습니다. 피 상한 %d · 영주 식사 하루 피 %d. 세바스: 성이 조금 더 성다워졌습니다." % [t.stage, t.blood_cap(), t.lord_meal()]
 	t.events.append(line)
-	if open_cellar_wall(t):  # C-202: 승급하면 같이 치워짐
-		t.events.append("세바스: 의식의 울림에 지하실의 무너진 벽이 마저 내려앉았습니다. 치워 두었습니다. 그 너머에 책장이 있더군요.")
 	return line
 
 
-## 지하실 무너진 벽: 영지 2단계면 치워진 것으로 (승급할 때 · 벽을 안 치운 2단계 옛 저장, C-202). 새로 치웠으면 true
-static func open_cellar_wall(t: TerritoryLogic) -> bool:
-	if t.stage < t.rules.cellar_wall_stage or t.research.level >= 2:
+## 지하실 무너진 벽을 치움: 재료를 내면 그 자리에서 (승급 전에도 됨). 치웠으면 true
+static func clear_cellar_wall(t: TerritoryLogic) -> bool:
+	if not t.research.open or t.research.level >= 2 or not t.can_pay(t.rules.cellar_wall_cost):
 		return false
+	t.pay(t.rules.cellar_wall_cost)
 	t.research.level = 2
 	return true
 
@@ -392,9 +391,6 @@ static func stage_opens(t: TerritoryLogic) -> Array[Array]:
 		if d.unlock_stage == next:
 			names.append(d.display_name + (" (설계도 필요)" if d.blueprint and d.id != "portal" else ""))
 	list.append(["새 건물", " · ".join(names)])
-	if t.rules.cellar_wall_stage == next and t.research.level < 2:
-		var cells: int = ResearchLogic.order().filter(func(id: String) -> bool: return not ResearchLogic.put_off(id) and ResearchLogic.data(id).lab_level >= 2 and ResearchLogic.data(id).need_stage <= next).size()
-		list.append(["지하 연구", "무너진 벽이 치워짐 → 연구 %d칸" % cells])
 	if t.rules.level3_stage == next:
 		list.append(["건물", "3레벨까지 올리기"])
 	if not t.map.land.is_empty() and t.map.land_cells(next) > t.map.land_cells(t.stage):  # C-210: 승급 = 땅이 넓어짐

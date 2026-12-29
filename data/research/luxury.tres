@@ -11,8 +11,8 @@ row = 5
 col = 1.2
 lane = "home"
 lane_row = 1
-step = 5
-parents = PackedStringArray("inn_2")
+step = 8
+parents = PackedStringArray("banquet")
 opens_building = PackedStringArray("big_house")
 cost = {
 "brick": 25,
@@ -22,4 +22,4 @@ cost = {
 "wood": 45
 }
 hours = 12
-lab_level = 2
+need_stage = 4

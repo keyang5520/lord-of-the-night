@@ -1926,9 +1926,14 @@ func daily_yield(b: Dictionary, with_tool: bool = false, with_star: bool = false
 			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p) * star * (1.0 + rules.tool_gather_bonus if with_tool and SmithyWork.has_tool(self, p) else 1.0)
 		for h in lodge_crew(int(b.uid)):  # 사냥막 (C-195)
 			total += float(work_end()) / logistics.produce_minutes(b) * hunter_speed(h)
-		return {res: total}
+		return {res: total * (1.0 + study_bonus(String(b.id)))}
 	var eff: float = efficiency(b) * _level_mult(b)
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
+
+
+## 연구 「풍작」 · 「가공」이 늘려 주는 몫 (0.25 = +25%)
+func study_bonus(id: String) -> float:
+	return research.effect("yield_" + id) / 100.0
 
 
 ## 오늘 낮에 이 건물에서 받은 양 (채집 · 식량 칸 건물은 만든 개수)

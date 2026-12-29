@@ -11,7 +11,7 @@ row = 7
 col = 1.4
 lane = "blood"
 lane_row = 1
-step = 7
+step = 8
 parents = PackedStringArray("blood_altar_2")
 opens_building = PackedStringArray()
 effect = {
@@ -25,6 +25,5 @@ cost = {
 "wood": 45
 }
 hours = 16
-lab_level = 2
-need_stage = 3
+need_stage = 4
 note = "영주 각성 3단계까지"

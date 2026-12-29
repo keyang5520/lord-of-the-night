@@ -23,4 +23,5 @@ cost = {
 }
 hours = 12
 lab_level = 2
+need_stage = 2
 note = "강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨)"

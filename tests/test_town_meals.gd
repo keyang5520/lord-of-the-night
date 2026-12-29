@@ -286,7 +286,7 @@ func _test_kitchen() -> void:
 	_check(String(c.kitchen.choose_recipe(hall).get("id", "")) != "fish_stew", "한 음식이 절반을 넘으면 다음 음식")
 	# 목표량 (C-130): 이 건물 음식이 목표에 닿으면 쉼 · 상한보다 크게 못 정함 · 새로 지으면 30
 	var kc: Kitchen = c.kitchen
-	_check(kc.target_mode(hall) == "day1" and kc.target(hall) == maxi(c.book.people.size() * 3, c.rules.dish_target_min) and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 1일치 (사람 × 3, C-307) · 메뉴 8가지 (2레벨이면 다 열림)")
+	_check(kc.target_mode(hall) == "day1" and kc.target(hall) == maxi(c.book.people.size() * 3, c.rules.dish_target_min) and kc.menu(hall).size() == 9 and kc.unlocked(hall).size() == 9, "식당: 새로 지으면 목표 1일치 (사람 × 3, C-307) · 메뉴 9가지 (2레벨이면 다 열림)")
 	hall.erase("cooking")  # 앞 조리가 남아 있으면 「만드는 중」
 	kc.set_target(hall, 10)
 	kc.dishes[int(hall.uid)] = {"porridge": 10}
@@ -311,7 +311,7 @@ func _test_kitchen() -> void:
 	_check(kc.lacking(stew) == "곡식", "재료가 없는 메뉴는 「(곡식 없음)」")
 	hall.level = 1
 	c.logistics.remove("meat", c.logistics.stock("meat"))
-	_check(String(kc.choose_recipe(hall).get("id", "")) == "fruit_compote" and kc.unlocked(hall).size() == 4, "1레벨 과일만 → 과일 졸임 (1레벨 메뉴 4가지)")
+	_check(String(kc.choose_recipe(hall).get("id", "")) == "fruit_compote" and kc.unlocked(hall).size() == 5, "1레벨 과일만 → 과일 졸임 (1레벨 메뉴 5가지)")
 	hall.level = 2
 	# 빵집 메뉴: 1레벨 빵 · 과일 빵, 2레벨 생선 파이 · 고기 파이 (60분)
 	var oven: Dictionary = {"uid": c.next_uid, "id": "bakery", "pos": Vector2i(4, 4), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}

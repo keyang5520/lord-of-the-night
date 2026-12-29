@@ -9,8 +9,8 @@ display_name = "연금술"
 glyph = "연"
 row = 6
 lane = "life"
-step = 6
-parents = PackedStringArray("smelting", "healing_prayer")
+step = 7
+parents = PackedStringArray("healing_prayer")
 opens_building = PackedStringArray("alchemy_lab")
 cost = {
 "alch_oil": 4,
@@ -21,4 +21,4 @@ cost = {
 "wood": 45
 }
 hours = 13
-lab_level = 2
+need_stage = 3

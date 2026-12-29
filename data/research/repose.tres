@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_vo1kk"]
+
+[resource]
+script = ExtResource("1_vo1kk")
+id = "repose"
+display_name = "안식"
+glyph = "안"
+row = 6
+col = 0.64
+lane = "life"
+lane_row = 1
+step = 6
+parents = PackedStringArray("healing_prayer")
+opens_building = PackedStringArray("graveyard")
+cost = {
+"gold": 35,
+"stone": 45,
+"wood": 20
+}
+hours = 8
+lab_level = 2
+need_stage = 2

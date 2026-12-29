@@ -9,9 +9,9 @@ display_name = "속성 새김"
 glyph = "새"
 row = 7
 col = 0.26
-lane_row = 1
+lane_row = 3
 step = 7
-parents = PackedStringArray("steel_forge")
+parents = PackedStringArray("temper")
 opens_building = PackedStringArray()
 opens_upgrade = "weapon_element"
 cost = {
@@ -22,5 +22,5 @@ cost = {
 "wood": 45
 }
 hours = 16
-lab_level = 2
+need_stage = 3
 note = "+3 무기에 화염 · 은 · 어둠"

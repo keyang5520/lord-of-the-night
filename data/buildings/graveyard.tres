@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="BuildingData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/building_data.gd" id="1_v2kbd"]
+
+[resource]
+script = ExtResource("1_v2kbd")
+id = "graveyard"
+display_name = "묘지"
+size = Vector2i(4, 4)
+cost_wood = 10
+cost_stone = 30
+build_seconds = 120
+unlock_by = "research"
+unlock_arg = "repose"
+effect_text = "영지 전체 기분 +3. 일하는 사람 없음. 1채만"
+proto = true
+category = "welfare"
+aura_mood = 3
+aura_text = "묘지"
+purpose = "떠난 사람을 눕히는 자리. 영지 기분을 올림"
+tooltip = PackedStringArray("영지 전체 기분 +3 「묘지」", "영지에 1채만")
+max_count = 1
+night_bonuses = PackedStringArray()
+upgrade_reqs = PackedStringArray()

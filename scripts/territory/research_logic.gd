@@ -10,7 +10,7 @@ const DAY_MINUTES: int = 1440
 
 ## 지하실이 열렸나 (2일 06:00: 감옥 · 연구대 + 세바스, C-188)
 var open: bool = false
-## 지하 연구실 레벨 (2 = 영지 2단계 승급 때 무너진 벽이 치워짐: 서가 · 두 번째 작업대, 5 ~ 7줄, C-202)
+## 지하 연구실 레벨 (2 = 무너진 벽을 재료를 내고 치움: 서가 · 두 번째 작업대. 1승급 칸은 승급과 이 벽이 모두 있어야)
 var level: int = 1
 ## 영지 단계 (TerritoryLogic.stage가 바뀔 때 같이 넣어 줌, 저장 안 함, C-201)
 var stage: int = 1
@@ -218,15 +218,35 @@ func settle_loaded(t: TerritoryLogic, saved: Dictionary) -> void:
 	settle_opened(t)
 
 
-## 새 이야기 1막에서 안 보이는 연구인가: 3단계에만 열리는 것 · 표에서 미뤄 둔 것
+## 나무에서 뺀 연구인가 (자료는 옛 저장 때문에 남김)
+static func hidden(id: String) -> bool:
+	return (load("res://data/territory/rules.tres") as TerritoryRules).act1_hidden_research.has(id)
+
+
+## 지금 막에서 할 수 없는 연구인가: 2 · 3승급 칸 (잠긴 채 보임) · 나무에서 뺀 것
 static func put_off(id: String) -> bool:
 	var rules: TerritoryRules = load("res://data/territory/rules.tres")
-	return data(id).need_stage > rules.act1_last_stage or rules.act1_hidden_research.has(id)
+	return data(id).need_stage > rules.act1_last_stage or hidden(id)
 
 
-## 연구 창에 그릴까: 미뤄 둔 것도 이미 끝냈거나 연구 중이면 보임
+## 연구 창에 그릴까: 나무에서 뺀 것도 이미 끝냈거나 연구 중이면 보임
 func shown(id: String) -> bool:
-	return not put_off(id) or done.has(id) or current == id
+	return not hidden(id) or done.has(id) or current == id
+
+
+## 승급을 기다리는 칸의 말: 「2승급 뒤」 (3단계 = 2승급)
+static func rank_text(need_stage: int) -> String:
+	return "%d승급 뒤" % (need_stage - 1)
+
+
+## 잠긴 까닭 (연구 창의 칸, "" = 안 잠김): 승급 → 벽 → 앞 연구 차례로
+func lock_text(id: String) -> String:
+	var r: ResearchData = data(id)
+	if r.need_stage > stage:
+		return rank_text(r.need_stage)
+	if r.lab_level > level:
+		return "무너진 벽"
+	return "" if parents_done(id) else "앞 연구"
 
 
 ## 「연구 끝: 주막 — 새 건물: 선술집」 (건물이 없으면 하는 일)
@@ -241,7 +261,7 @@ static func finish_line(id: String) -> String:
 	return "연구 끝: %s%s" % [r.display_name, tail]
 
 
-## 효과 값 (끝난 연구의 effect 키 합): blood_cap · altar_level · night_party_max_hp_pct …
+## 효과 값 (끝난 연구의 effect 키 합): blood_cap · altar_level · night_party_max_hp_pct · yield_건물 (그 건물이 만드는 양 +%) …
 func effect(key: String) -> int:
 	var n: int = 0
 	for id: String in done:

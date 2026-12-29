@@ -444,7 +444,7 @@ static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[
 	if t.stage >= 2:
 		t.reasons.on_stage(2)  # 승급 유품: 받은 것으로 (장면은 비움)
 		t.reasons.relic_queue.clear()
-		BuildingLevels.open_cellar_wall(t)
+		t.research.level = 2
 	t.reasons.cough = String(d.get("cough", ""))
 	t.audit.ledger_told = true
 	t.audit.taste = String(d.get("taste", ""))

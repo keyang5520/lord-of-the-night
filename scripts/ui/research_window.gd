@@ -1,7 +1,7 @@
 class_name ResearchWindow
 extends Control
 ## 연구 창 (C-154 · C-180 「달밤의 성채」, screens.md 「연구 창」): 지하실 연구대 (또는 세바스)를 누르면 가운데 큰 창. 열린 동안 영지 시계 멈춤 (territory_scene이 봄).
-## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 4칸과 5칸 사이 「지하실 2레벨」 칸막이.
+## 가운데 = 갈래 5줄 가로 나무 (재료 · 쇠 / 살림 · 돌봄 / 먹거리 · 사냥 / 주거 / 피 · 지하실, research.csv lane · lane_row · step), 승급마다 세로 칸막이. 나무가 창보다 넓어 옆 · 아래로 넘김.
 ## 아래 띠 = 고른 칸 (연다 · 앞 연구 · 재료 · 시간) + 「연구하기」 하나. 웹으로 치면 영지 페이지 위 모달 (가로 스윔레인 트리 + 하단 상세 바).
 
 signal closed
@@ -10,23 +10,25 @@ signal changed
 
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
-	["material", "재료 · 쇠", "iron", 3],
+	["material", "재료 · 쇠", "iron", 4],
 	["life", "살림 · 돌봄", "servants", 3],
-	["food", "먹거리 · 사냥", "food", 2],
+	["food", "먹거리 · 사냥", "food", 3],
 	["home", "주거", "house", 2],
 	["blood", "피 · 지하실", "blood", 3],
 ]
 const LABEL_W: float = 132.0
-const GATE_W: float = 92.0
+const GATE_W: float = 40.0
+## 칸 하나의 가장 좁은 폭 (칸 + 틈)
+const MIN_PITCH: float = 156.0
 const NODE_H: float = 44.0
 const ROW_PITCH: float = 52.0
 const COL_HEAD_H: float = 26.0
-const STEPS: int = 7
-## 지금 보이는 칸 수 · 갈래마다 줄 수: 2막으로 미룬 칸을 빼고 남은 만큼만 그림
-var _steps: int = STEPS
+const STEPS: int = 8
+## 갈래마다 줄 수
 var _rows: Dictionary = {}
-## 지하실 2레벨 칸이 시작되는 칸
-const GATE_STEP: int = 5
+## 승급 칸막이: 그 앞에 서는 칸 → 필요한 영지 단계 (2 = 1승급)
+const GATES: Dictionary = {5: 2, 7: 3, 8: 4}
+const RANK_HEADS: Dictionary = {1: "승급 전", 5: "1승급", 7: "2승급", 8: "3승급"}
 ## 칸 상태 다섯 (C-307): 상태 → [이름, 테두리 · 글 색, 바탕]. 색만으로 나누지 않게 칸마다 ✓ · 막대 · 시간 · 재료 그림 · 🔒도 붙음
 const LOOKS: Dictionary = {
 	"done": ["✓ 완료", MoonTheme.DONE, MoonTheme.DONE_BG],
@@ -49,7 +51,8 @@ var _node_parts: Dictionary = {}
 ## 갈래 이름 칸의 「n / m칸」 · 갈래 위쪽 y · 높이
 var _lane_counts: Dictionary = {}
 var _lane_y: Dictionary = {}
-var _gate_note: Label
+## 칸막이 글: 갈래마다 하나씩 [Label, 필요한 영지 단계]
+var _gate_notes: Array[Array] = []
 var _node_w: float = 118.0
 var _pitch: float = 130.0
 var start_button: Button
@@ -186,29 +189,33 @@ func _strip_style(margin: float) -> StyleBoxFlat:
 	return st
 
 
-## 나무 칸 자리: 갈래 이름 칸 + 7칸 (4 · 5 사이 칸막이)
+## 나무 칸 자리: 갈래 이름 칸 + 8칸 (승급마다 칸막이)
 func _layout_tree(width: float) -> void:
 	if _first:
 		_layout_first(width)
 		return
-	_steps = GATE_STEP
 	for id: String in ResearchLogic.order().filter(_t.research.shown):
 		var shown: ResearchData = ResearchLogic.data(id)
-		_steps = maxi(_steps, shown.step)
 		_rows[shown.lane] = maxi(int(_rows.get(shown.lane, 1)), shown.lane_row + 1)
-	_pitch = (width - LABEL_W - GATE_W - 12.0) / float(_steps)
+	_pitch = maxf((width - LABEL_W - GATE_W * GATES.size() - 12.0) / STEPS, MIN_PITCH)
 	_node_w = minf(_pitch - 12.0, 158.0)
+	width = _col_x(STEPS) + _pitch + 4.0
 	var y: float = COL_HEAD_H
 	for lane: Array in LANES:
 		_lane_y[lane[0]] = Vector2(y, _lane_h(_rows_of(lane)))
 		y += _lane_h(_rows_of(lane))
 	_tree.custom_minimum_size = Vector2(width, y + 6.0)
 	# 칸 머리 · 칸막이 글
-	_add_label(_tree, "② 다듬기 · 판자 · 벽돌 · 쇠", Rect2(LABEL_W, 2, _col_x(GATE_STEP) - GATE_W - LABEL_W, COL_HEAD_H - 4), MoonTheme.INK2, 12)
-	_add_label(_tree, "지하실 2레벨", Rect2(_gate_x(), 2, GATE_W, COL_HEAD_H - 4), Color("d9c8ff"), 12)
-	_add_label(_tree, "③ 돌의 성 · 강철", Rect2(_col_x(GATE_STEP), 2, width - _col_x(GATE_STEP), COL_HEAD_H - 4), MoonTheme.INK2, 12)
-	_gate_note = _add_label(_tree, "", Rect2(_gate_x() + 4, COL_HEAD_H + 40, GATE_W - 8, 120), MoonTheme.INK, 12)
-	_gate_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	for step: int in RANK_HEADS:
+		var last: int = STEPS + 1
+		for next: int in GATES:
+			if next > step:
+				last = mini(last, next)
+		_add_label(_tree, RANK_HEADS[step], Rect2(_col_x(step), 2, (last - step) * _pitch, COL_HEAD_H - 4), Color("f0c75e"), 13)
+	for step: int in GATES:
+		for lane: Array in LANES:
+			var ly: Vector2 = _lane_y[lane[0]]
+			_gate_notes.append([_add_label(_tree, "", Rect2(_gate_x(step), ly.x, GATE_W, ly.y), MoonTheme.INK2, 13), int(GATES[step])])
 	# 갈래 이름 칸
 	for lane: Array in LANES:
 		var ly: Vector2 = _lane_y[lane[0]]
@@ -293,13 +300,20 @@ func _lane_h(rows: int) -> float:
 	return 68.0 if rows == 1 else 14.0 + rows * ROW_PITCH
 
 
-## 칸 왼쪽 x (칸막이 뒤 칸은 칸막이 폭만큼 오른쪽)
+## 칸 왼쪽 x (앞에 선 칸막이 폭만큼 오른쪽)
 func _col_x(step: int) -> float:
-	return LABEL_W + 8.0 + (step - 1) * _pitch + (GATE_W if step >= GATE_STEP else 0.0)
+	return LABEL_W + 8.0 + (step - 1) * _pitch + GATE_W * GATES.keys().filter(func(gate: int) -> bool: return gate <= step).size()
 
 
-func _gate_x() -> float:
-	return LABEL_W + 8.0 + (GATE_STEP - 1) * _pitch
+func _gate_x(step: int) -> float:
+	return _col_x(step) - GATE_W
+
+
+## 칸막이 글 (세로): 「1승급 뒤」 → 승급했는데 벽이 남았으면 「무너진 벽」 → 「열림」
+func _gate_text(need_stage: int) -> String:
+	if _t.stage < need_stage:
+		return ResearchLogic.rank_text(need_stage)
+	return "무너진 벽" if need_stage == 2 and _t.research.level < 2 else "열림"
 
 
 func _node_pos(lane: String, row: int, step: int) -> Vector2:
@@ -434,13 +448,14 @@ func rebuild() -> void:
 		var n_all: int = 0
 		var n_done: int = 0
 		for id: String in ResearchLogic.order():
-			if ResearchLogic.data(id).lane == lane[0] and r.shown(id):
+			if ResearchLogic.data(id).lane == lane[0] and r.shown(id) and (not ResearchLogic.put_off(id) or r.done.has(id)):
 				n_all += 1
 				n_done += 1 if r.done.has(id) else 0
 		(_lane_counts[lane[0]] as Label).text = "%d / %d칸" % [n_done, n_all]
-	if _gate_note != null:
-		_gate_note.text = "열림" if r.level >= 2 else "영지 %d단계에 ③이 열려요" % _t.rules.cellar_wall_stage
-		_gate_note.add_theme_color_override("font_color", MoonTheme.DONE if r.level >= 2 else MoonTheme.INK2)
+	for note: Array in _gate_notes:
+		var gate: String = _gate_text(int(note[1]))
+		(note[0] as Label).text = "\n".join(gate.replace(" ", "").split(""))
+		(note[0] as Label).add_theme_color_override("font_color", MoonTheme.DONE if gate == "열림" else MoonTheme.INK2)
 	for id: String in node_buttons:
 		var b: Button = node_buttons[id]
 		var d: ResearchData = ResearchLogic.data(id)
@@ -471,7 +486,7 @@ func rebuild() -> void:
 				sub.text = "%s %d/%d" % [_t.material_label(key).get_slice(" (", 0), _t.amount_of(key), int(d.cost[key])]
 				sub_color = MoonTheme.BLOOD_HI
 			_:
-				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")
+				sub.text = "🔒 " + r.lock_text(id)
 				border = MoonTheme.LINE
 				width = 1
 		if id == selected:  # 고른 칸: 상태 색 (금 · 빨강)과 안 헷갈리게 흰 달빛 테두리
@@ -514,7 +529,7 @@ func _rebuild_top() -> void:
 	for id: String in ResearchLogic.order():
 		if r.done.has(id):
 			continue  # 남은 연구에 드는 재료만
-		if not _seen(id):
+		if not _seen(id) or ResearchLogic.put_off(id):
 			continue
 		for key: String in ResearchLogic.data(id).cost:
 			if not key in ["wood", "stone", "gold", "plank", "brick"]:  # 자원 바에 있는 것은 빼고 연구 재료만
@@ -580,15 +595,16 @@ func _rebuild_detail() -> void:
 		for p in d.parents:
 			names.append("%s%s" % [ResearchLogic.data(String(p)).display_name, " ✓" if r.done.has(String(p)) else ""])
 		need.append([" 또는 ".join(names), MoonTheme.INK if r.parents_done(selected) else MoonTheme.BLOOD_HI])
+	if d.need_stage > _t.stage:
+		need.append([ResearchLogic.rank_text(d.need_stage), MoonTheme.BLOOD_HI])
 	if d.lab_level > r.level:
-		need.append(["영지 %d단계 (승급 의식)" % maxi(d.need_stage, _t.rules.cellar_wall_stage), MoonTheme.BLOOD_HI])  # C-200 · C-202
-	elif d.need_stage > _t.stage:  # C-201
-		need.append(["영지 %d단계 (승급 의식)" % d.need_stage, MoonTheme.BLOOD_HI])
+		need.append(["무너진 벽 치우기", MoonTheme.BLOOD_HI])
 	if need.is_empty():
 		need.append(["—", MoonTheme.INK3])
 	_column("앞 연구", need)
-	_build_costs(r, d)
-	_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
+	if not ResearchLogic.put_off(selected) or r.done.has(selected):  # 2 · 3승급 칸은 이름과 여는 것만
+		_build_costs(r, d)
+		_column("시간", [["%d시간" % d.hours, MoonTheme.INK]])
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_detail.add_child(gap)
@@ -722,12 +738,12 @@ func _draw_tree() -> void:
 		_tree.draw_line(Vector2(0, ly.x + ly.y), Vector2(w, ly.x + ly.y), MoonTheme.LINE, 1.5)
 		_tree.draw_line(Vector2(LABEL_W, ly.x), Vector2(LABEL_W, ly.x + ly.y), MoonTheme.LINE, 1.5)
 	_tree.draw_line(Vector2(0, COL_HEAD_H), Vector2(w, COL_HEAD_H), MoonTheme.LINE, 1.5)
-	var gx: float = _gate_x()
-	var gate_bg: Color = Color(MoonTheme.DOING, 0.16 if _t.research.level < 2 else 0.06)
-	_tree.draw_rect(Rect2(gx, 0, GATE_W, _tree.size.y), gate_bg)
-	_tree.draw_rect(Rect2(gx, 0, GATE_W, COL_HEAD_H), Color(MoonTheme.DOING, 0.35))
-	_tree.draw_dashed_line(Vector2(gx, COL_HEAD_H), Vector2(gx, _tree.size.y), Color(1, 1, 1, 0.7), 1.5, 5.0)
-	_tree.draw_dashed_line(Vector2(gx + GATE_W, COL_HEAD_H), Vector2(gx + GATE_W, _tree.size.y), Color(1, 1, 1, 0.7), 1.5, 5.0)
+	for step: int in GATES:
+		var gx: float = _gate_x(step)
+		var shut: bool = _gate_text(int(GATES[step])) != "열림"
+		_tree.draw_rect(Rect2(gx, 0, GATE_W, _tree.size.y), Color(MoonTheme.DOING, 0.16 if shut else 0.06))
+		for x: float in [gx, gx + GATE_W]:
+			_tree.draw_line(Vector2(x, 0), Vector2(x, _tree.size.y), Color(MoonTheme.DOING, 0.6), 1.5)
 	for id: String in node_buttons:
 		var d: ResearchData = ResearchLogic.data(id)
 		var to: Control = node_buttons[id]

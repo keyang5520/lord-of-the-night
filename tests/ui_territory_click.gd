@@ -816,10 +816,10 @@ func _run() -> void:
 	_check(scene.tabs.dock_panel.get_global_rect().encloses(head_rect) and Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(head_rect), "칩 9개가 아래 바 · 화면 안에 한 줄로 (C-180, %s)" % head_rect)
 	var food_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "food")[0][2]
 	_check(food_ids.has("hunting_lodge") and not ["hunters_guild", "training_yard"].any(func(id: String) -> bool: return food_ids.has(id)), "사냥막은 「먹거리」 칩 그대로")
-	# C-177: 훈제막은 먹거리 칩에 없음 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 이름만
+	# 훈제막은 연구 뒤에 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 이름만
 	await _press(scene.tabs.chip_buttons["food"])
 	await process_frame
-	_check(not food_ids.has("smokehouse") and scene.tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 「먹거리」 칩에 안 보임 (C-177)")
+	_check(food_ids.has("smokehouse") and scene.tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 연구 「훈제」 전엔 「먹거리」 칩에 안 보임")
 	var village_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
 	await _press(scene.tabs.chip_buttons["village"])
 	await process_frame

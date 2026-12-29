@@ -11,8 +11,8 @@ row = 6
 col = 0.8
 lane = "food"
 lane_row = 1
-step = 6
-parents = PackedStringArray("healing_prayer", "horses")
+step = 8
+parents = PackedStringArray("horses")
 opens_building = PackedStringArray()
 effect = {
 "night_party_max_hp_pct": 10
@@ -27,5 +27,5 @@ cost = {
 "wood": 45
 }
 hours = 16
-lab_level = 2
+need_stage = 4
 note = "밤 출발 때 파티 최대 HP +10%"

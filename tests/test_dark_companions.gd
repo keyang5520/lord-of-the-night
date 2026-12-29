@@ -130,6 +130,14 @@ func _test_notes() -> void:
 	_check(not board._recruit_can_offer(QuestBoard.data("rc_debt_archer"), stars) and not board._recruit_can_offer(QuestBoard.data("rc_h_odo"), QuestBoard.STAGE_STARS[3]) and not board._recruit_can_offer(QuestBoard.data("rc_h_hargan"), QuestBoard.STAGE_STARS[3]),
 			"무작위 동료 (빚진 활잡이) · 뒤 막 동료 (오도 · 그림발트) 쪽지는 안 걸림")
 	_check(board._recruit_can_offer(QuestBoard.data("rc_miller"), stars), "관리인 쪽지 (쫓겨난 방앗간 일꾼)는 그대로 걸림")
+	var tamer: QuestData = QuestBoard.data("rc_tamer")
+	var stage_was: Callable = board.stage_of
+	board.stage_of = func() -> int: return 1  # 쪽지는 단계 1부터
+	t.unlocks.start_new()
+	var before: bool = board._recruit_can_offer(tamer, [3])
+	t.unlocks.opened["hunting_lodge"] = true
+	_check(not before and board._recruit_can_offer(tamer, [3]), "은퇴한 조련사는 사냥막이 열린 뒤에만")
+	board.stage_of = stage_was
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 2 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 2 · 세라 2)")
 	# 메인 보상 후보
 	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})

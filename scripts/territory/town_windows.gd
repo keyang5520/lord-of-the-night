@@ -199,25 +199,49 @@ static func seat_smith(scene: TerritoryScene) -> void:
 	scene.select_scroll.scroll_vertical = 0  # [제작하기]까지 굴려 둔 창이어도 맨 위의 「+」가 보이게
 
 
-## 무너진 벽 작은 창 (C-202): 영지 2단계로 승급하면 저절로 치워진다는 한 줄만 (값 · 버튼 없음)
+## 무너진 벽 작은 창: 드는 재료 (모자라면 빨강) · 치우면 생기는 것 · [치우기]
 static func show_wall_box(scene: TerritoryScene) -> void:
 	if is_instance_valid(scene.wall_box):
 		scene.wall_box.queue_free()
+	var t: TerritoryLogic = scene.terr
 	scene.cellar.selected = "wall"
 	scene.wall_box = TerritoryScene.overlay_panel(0.95)
 	scene.wall_box.name = "CellarWallBox"
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 6)
 	scene.wall_box.add_child(col)
-	var label := Label.new()
-	label.text = "무너진 벽 — 영지 %d단계로 승급하면 치워져요" % scene.terr.rules.cellar_wall_stage
-	col.add_child(label)
+	var line := func(text: String, size: int, color: Color) -> void:
+		var l := Label.new()
+		l.text = text
+		l.add_theme_font_size_override("font_size", size)
+		l.add_theme_color_override("font_color", color)
+		col.add_child(l)
+	line.call("무너진 벽", 16, MoonTheme.SILVER_HI)
+	line.call("1승급 연구를 할 자리가 생깁니다", 13, MoonTheme.INK)
+	for key: String in t.rules.cellar_wall_cost:
+		var have: int = t.amount_of(key)
+		var want: int = int(t.rules.cellar_wall_cost[key])
+		line.call("%s %d / %d" % [t.material_label(key), have, want], 13, MoonTheme.INK if have >= want else MoonTheme.BLOOD_HI)
+	var row := HBoxContainer.new()
+	col.add_child(row)
+	var clear := Button.new()
+	clear.name = "WallClear"
+	clear.text = "치우기"
+	clear.disabled = not t.can_pay(t.rules.cellar_wall_cost)
+	clear.pressed.connect(func() -> void:
+		if not BuildingLevels.clear_cellar_wall(t):
+			return
+		scene.cellar.selected = ""
+		scene.wall_box.queue_free()
+		scene.refresh())
+	row.add_child(clear)
 	var close := Button.new()
+	close.name = "WallClose"
 	close.text = "닫기"
 	close.pressed.connect(func() -> void:
 		scene.cellar.selected = ""
 		scene.wall_box.queue_free())
-	col.add_child(close)
+	row.add_child(close)
 	scene.ui_root.add_child(scene.wall_box)
 	scene.wall_box.position = scene.cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0))
 
@@ -256,7 +280,7 @@ static func show_facility_box(scene: TerritoryScene, id: String) -> void:
 	line.call(now.note, 13, MoonTheme.INK)
 	var next: ResearchData = ResearchLogic.facility_data(id, level + 1)
 	if next != null:
-		line.call("다음: 연구 「%s」 — %s%s" % [next.display_name, next.note, " · 영지 %d단계" % next.need_stage if next.need_stage > scene.terr.stage else ""], 12, MoonTheme.INK2)
+		line.call("다음: 연구 「%s」 — %s%s" % [next.display_name, next.note, " · " + ResearchLogic.rank_text(next.need_stage) if next.need_stage > scene.terr.stage else ""], 12, MoonTheme.INK2)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	if id == "altar" and scene.the_run != null:

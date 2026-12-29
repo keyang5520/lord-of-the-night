@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_4msrx"]
+
+[resource]
+script = ExtResource("1_4msrx")
+id = "wall_guard"
+display_name = "성벽 병사"
+glyph = "병"
+row = 6
+col = 0.92
+lane = "life"
+lane_row = 2
+step = 7
+parents = PackedStringArray("sparring")
+opens_building = PackedStringArray("military", "castle_gate")
+hours = 0
+need_stage = 3

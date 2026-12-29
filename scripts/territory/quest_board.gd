@@ -614,6 +614,8 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 
 
 const BRANN_NOTE: String = "rc_h_brann"
+## 그 건물이 열린 뒤에만 걸리는 영입 쪽지: 쪽지 → 건물 (은퇴한 조련사는 사냥막을 맡으러 옴)
+const NEEDS_OPEN: Dictionary = {"rc_tamer": "hunting_lodge"}
 
 
 ## 브란의 쪽지를 걸 때인가: 길드가 서 있고, 아직 안 데려왔고, 손님방이 비었음
@@ -633,6 +635,8 @@ func _recruit_can_offer(q: QuestData, stars: Array) -> bool:
 		if String(who.get("kind", "")) == "hunter":  # 밤 동료는 이름 있는 1막 다섯뿐 (C-203 4-1): 무작위 · 뒤 막 동료 쪽지는 안 걸림. 단계는 hunters.csv note_stage
 			return String(who.get("named", "")) != "" and int(who.get("act", 0)) == 1 and int(who.get("note_stage", 0)) <= recruit_stage()
 	if recruit_gone.has(q.id) or q.stage > recruit_stage() or t.day < q.day_from:
+		return false
+	if NEEDS_OPEN.has(q.id) and not t.unlocks.is_open(String(NEEDS_OPEN[q.id])):
 		return false
 	var info: Dictionary = recruit_info(q)
 	if info.is_empty() or not int(info.star) in stars:

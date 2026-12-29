@@ -23,4 +23,5 @@ cost = {
 }
 hours = 14
 lab_level = 2
+need_stage = 2
 note = "대저택 → 귀족의 관저"

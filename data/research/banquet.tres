@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_04eot"]
+
+[resource]
+script = ExtResource("1_04eot")
+id = "banquet"
+display_name = "연회"
+glyph = "회"
+row = 6
+col = 1.15
+lane = "home"
+lane_row = 1
+step = 7
+parents = PackedStringArray("inn_2")
+opens_building = PackedStringArray("lord_hall")
+hours = 0
+need_stage = 3

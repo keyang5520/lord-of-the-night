@@ -23,4 +23,5 @@ cost = {
 }
 hours = 12
 lab_level = 2
+need_stage = 2
 note = "치료소 → 병원 · 목욕탕"

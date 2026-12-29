@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_ciwcx"]
+
+[resource]
+script = ExtResource("1_ciwcx")
+id = "bell_keeper"
+display_name = "종지기"
+glyph = "종"
+row = 6
+col = 0.66
+lane = "life"
+lane_row = 1
+step = 7
+parents = PackedStringArray("repose")
+opens_building = PackedStringArray()
+hours = 0
+need_stage = 3
+note = "종탑"

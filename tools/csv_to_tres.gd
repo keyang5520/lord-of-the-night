@@ -1320,8 +1320,8 @@ func _make_research(rows: Array) -> void:
 		if not r.lane in ["material", "life", "food", "home", "blood"]:
 			_error("연구 %s: 모르는 갈래 '%s'" % [row.id, r.lane])
 		r.lane_row = int(row.get("lane_row", "0"))
-		r.step = clampi(int(row.get("step", "1")), 1, 7)
-		if r.hours <= 0 or r.cost.is_empty():
+		r.step = clampi(int(row.get("step", "1")), 1, 8)
+		if r.need_stage <= 2 and (r.hours <= 0 or r.cost.is_empty()):  # 2 · 3승급 칸은 2막에서 채움
 			_error("연구 %s: 시간 · 재료가 비었음" % row.id)
 		_save(r, "res://data/research/%s.tres" % r.id)
 

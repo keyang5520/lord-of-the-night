@@ -307,7 +307,7 @@ func _test_c050() -> void:
 	_check(BuildingLevels.stage_up_block_reason(g) == "", "조건을 채우면 가능")
 	var planks: int = g.amount_of("plank")
 	BuildingLevels.stage_up(g)
-	_check(g.amount_of("plank") == planks - 15 and g.research.level == 2, "승급: 판자 15를 냄 · 지하실 벽이 같이 치워짐 (값 없음)")
+	_check(g.amount_of("plank") == planks - 15 and g.research.level == 1, "승급: 판자 15를 냄 · 지하실 벽은 그대로")
 	# 경계 강적은 밤 깃발에서 (C-202): 잿빛 송곳니는 안 셈
 	run.field_flags = {"slain:w_t5": true}
 	run.count_strong_kills()
@@ -316,7 +316,7 @@ func _test_c050() -> void:
 	run.territory.stage = 2
 	run.territory.research.level = 1
 	var again := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 2, "저장을 열면 깃발에서 다시 셈 · 벽을 안 치운 2단계 저장은 치워진 채")
+	_check(again.territory.strong_kills == 1 and again.territory.gate_kills == 1 and again.territory.research.level == 1, "저장을 열면 깃발에서 다시 셈 · 안 치운 벽은 그대로")
 	_check(g.stage == 2 and g.blood == 76 and g.blood_cap() == 200 and g.lord_meal() == g.rules.meal_lord_by_stage[1], "2단계: 피 −24 · 피 상한 200 · 영주 식사 %d" % g.lord_meal())
 	_check(BuildingLevels.stage_up_block_reason(g) != "", "1막은 2단계까지")
 

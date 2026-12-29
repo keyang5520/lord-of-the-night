@@ -24,4 +24,5 @@ cost = {
 }
 hours = 12
 lab_level = 2
+need_stage = 2
 note = "피 상한 +100"

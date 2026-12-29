@@ -11,8 +11,8 @@ row = 5
 col = 0.8
 lane = "food"
 lane_row = 1
-step = 5
-parents = PackedStringArray("sparring", "trapping")
+step = 7
+parents = PackedStringArray("trapping")
 opens_building = PackedStringArray("stable")
 cost = {
 "beast_sinew": 10,
@@ -24,4 +24,4 @@ cost = {
 "wood": 45
 }
 hours = 12
-lab_level = 2
+need_stage = 3

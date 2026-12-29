@@ -26,4 +26,5 @@ cost = {
 }
 hours = 12
 lab_level = 2
+need_stage = 2
 note = "영주 각성 2단계까지"

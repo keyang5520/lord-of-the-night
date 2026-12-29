@@ -272,9 +272,9 @@ static func label_of(data: BuildingData) -> String:
 	var i: int = int(LABEL_RES.get(data.unlock_arg, 2)) if data.unlock_by == "first_res" else int(LABEL_OF.get(data.unlock_by, 2))
 	if data.unlock_by == "built":
 		i = 2
-	if data.unlock_by == "research":  # 연구 (C-154): 1층 칸은 ② 다듬기, 무너진 벽 뒤 칸은 ③ 돌의 성
+	if data.unlock_by == "research":  # 연구 (C-154): 승급 전 칸은 ② 다듬기, 그 뒤 칸은 ③ 돌의 성
 		var r: ResearchData = ResearchLogic.data(data.unlock_arg)
-		i = 3 if r != null and r.lab_level >= 2 else 2
+		i = 3 if r != null and r.need_stage >= 2 else 2
 	return LABELS[i]
 
 

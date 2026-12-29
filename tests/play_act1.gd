@@ -319,6 +319,8 @@ func _manage(t: TerritoryLogic) -> void:
 			t.logistics.set_craft_loop(b, true)
 	_gather(t, "stone", "R")
 	_gather(t, "wood", "F")
+	if t.stage >= 2:  # 1승급 연구를 할 자리
+		BuildingLevels.clear_cellar_wall(t)
 	if t.research.current == "":
 		var rest: Array = ResearchLogic.order().filter(func(id: String) -> bool: return not STUDY_FIRST.has(id))
 		for id: String in STUDY_FIRST + rest:

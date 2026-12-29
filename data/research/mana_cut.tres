@@ -9,7 +9,7 @@ display_name = "마석 깎기"
 glyph = "석"
 row = 6
 col = 0.2
-step = 6
+step = 7
 parents = PackedStringArray("smelting")
 opens_building = PackedStringArray("mana_grinder", "streetlamp")
 cost = {
@@ -21,4 +21,4 @@ cost = {
 "wood": 45
 }
 hours = 13
-lab_level = 2
+need_stage = 3

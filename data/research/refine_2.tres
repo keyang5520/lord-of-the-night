@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_ofpa7"]
+
+[resource]
+script = ExtResource("1_ofpa7")
+id = "refine_2"
+display_name = "가공 2단계"
+glyph = "공"
+row = 4
+col = 0.03
+lane_row = 2
+step = 4
+parents = PackedStringArray("refine_1")
+opens_building = PackedStringArray()
+effect = {
+"yield_brick_kiln": 15,
+"yield_sawmill": 15
+}
+cost = {
+"brick": 10,
+"stone": 30,
+"wood": 30
+}
+hours = 8
+note = "판자 · 벽돌 +25%"

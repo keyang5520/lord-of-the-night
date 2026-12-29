@@ -225,11 +225,12 @@ func _test_hiring() -> void:
 	# 무너진 벽 뒤의 연구 (주거 · 피 갈래 빼고)는 금화도 냄 (C-193) · 시간은 그대로
 	for rid: String in ResearchLogic.order():
 		var rd: ResearchData = ResearchLogic.data(rid)
-		if rd.lab_level >= 2 and not rd.lane in ["home", "blood"]:
-			_check(int(rd.cost.get("gold", 0)) >= 20 and int(rd.cost.gold) <= 100, "연구 %s (%d시간): 금화 %d" % [rd.display_name, rd.hours, int(rd.cost.get("gold", 0))])
+		if rd.lab_level >= 2 and rd.need_stage == 2 and not rd.lane in ["home", "blood"]:
+			_check(int(rd.cost.get("gold", 0)) >= 10 and int(rd.cost.gold) <= 100, "연구 %s (%d시간): 금화 %d" % [rd.display_name, rd.hours, int(rd.cost.get("gold", 0))])
 	var lab: TerritoryLogic = _wage_town(100, 0)
 	lab.research.open = true
 	lab.research.level = 2
+	lab.stage = 2
 	lab.research.done["mine_shaft"] = true
 	var steel_cost: Dictionary = ResearchLogic.data("smelting").cost
 	for key: String in steel_cost:

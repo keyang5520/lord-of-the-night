@@ -110,16 +110,16 @@ func _later_act() -> void:
 	root.get_node("GameState").run = run  # 숨김은 하고 있는 판이 있을 때만
 	var t: TerritoryLogic = run.territory
 	t.stage = 2
-	var seen: Array = ResearchLogic.order().filter(t.research.shown)
+	var seen: Array = ResearchLogic.order().filter(func(id: String) -> bool: return not ResearchLogic.put_off(id))
 	var hours: int = seen.reduce(func(n: int, id: String) -> int: return n + ResearchLogic.data(id).hours, 0)
-	_check(seen.size() == 28 and hours == 208, "1막 연구 %d칸 · %d시간" % [seen.size(), hours])
+	_check(seen.size() == 38 and hours == 291, "1막 연구 %d칸 · %d시간" % [seen.size(), hours])
 	var swap: Dictionary = t.rules.act1_swap
 	_check(seen.all(func(id: String) -> bool: return not ResearchLogic.data(id).cost.keys().any(func(k: String) -> bool: return swap.has(k))), "남은 연구는 미룬 재료를 안 씀")
 	_check(seen.all(func(id: String) -> bool: return ResearchLogic.data(id).parents.is_empty() or Array(ResearchLogic.data(id).parents).any(func(p: String) -> bool: return seen.has(p))), "앞 연구가 끊긴 칸 없음")
 	_check(not TerritoryLogic.buildable_list(3).any(func(d: BuildingData) -> bool: return t.rules.act1_hidden_buildings.has(d.id)), "미룬 건물은 짓기 목록에 없음")
-	_check(BuildingLevels.top_level(t, {"id": "hovel", "level": 1}) == 2, "움막은 1막에 2단계까지")
-	t.research.done["masonry"] = true
-	_check(BuildingLevels.top_level(t, {"id": "hovel", "level": 1}) == 3 and t.research.shown("masonry"), "이미 연구한 저장은 그대로 3단계")
+	_check(BuildingLevels.top_level(t, {"id": "house", "level": 1}) == 2 and BuildingLevels.top_level(t, {"id": "hovel", "level": 1}) == 3, "오두막은 1막에 2단계 · 움막은 3단계까지")
+	t.research.done["fine_home"] = true
+	_check(BuildingLevels.top_level(t, {"id": "house", "level": 1}) == 3 and t.research.shown("fine_home"), "이미 연구한 저장은 그대로 3단계")
 	t.research.done["smelting"] = true
 	_check(t.research.upgrade_open("steel_weapons") and not t.research.done.has("steel_forge"), "강철 무기는 제련이 엶")
 	root.get_node("GameState").run = null

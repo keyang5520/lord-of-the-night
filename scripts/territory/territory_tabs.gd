@@ -12,12 +12,12 @@ const TABS: Array[Array] = [
 ## 건설 탭 하위 칩 (C-028 2-1장): id → [이름, 건물 id 목록]. 잔해는 칩 없이 철거 도구로 (C-082)
 const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
-	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery"]],  # 훈제막은 1막 꺼 둠 (C-177)
+	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "smokehouse", "mill", "bakery"]],
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
 	["village", "마을", ["shop", "well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
 		"castle_gate"]],  # 방어 시설 (바리케이드, 2막)은 마을 끝에 (C-180: 방어 칩 없앰)
 	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
-	["welfare", "복지", ["herb_hut", "tavern", "bathhouse"]],
+	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "graveyard"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],
 	["blueprint", "설계도", ["blast_furnace", "donor_fountain", "artisan_workshop", "lord_hall", "portal"]],
 	["monument", "기념물", ["lord_statue"]],

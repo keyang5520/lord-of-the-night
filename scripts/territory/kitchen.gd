@@ -9,7 +9,7 @@ extends RefCounted
 ##   좋아하는 것을 먹으면 기분 +3. 일하거나 산책하는 영지민은 Logistics가 걸어서 보내고, 그 밖의 깨어 있는 영지민은 feed_idle()이 그 자리에서 먹임.
 ## - 식당은 자리 수만큼만 앉음 (C-213, rules.guest_seats). 차면 문 앞에서 온 순서대로 기다림 (줄은 Logistics)
 
-const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour"]
+const INGREDIENTS: Array[String] = ["grain", "fish", "meat", "fruit", "flour", "smoked"]
 
 var _t: WeakRef
 ## 보관 건물 uid (0 = 영주 집) → {음식 id: 인분}

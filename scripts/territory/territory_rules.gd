@@ -422,8 +422,8 @@ static func act_off(key: String) -> bool:
 @export var awaken_thirst_ease: float = 0.1
 
 @export_group("지하실 · 연구 (C-154, territory.md 지하실 지도)")
-## 지하실 무너진 벽이 같이 치워지는 승급 단계 (C-200 · C-202: 연구 뒤쪽은 2단계 몫)
-@export var cellar_wall_stage: int = 2
+## 지하실 무너진 벽을 치우는 데 드는 재료 (임시). 치우면 1승급 연구를 할 자리가 생김
+@export var cellar_wall_cost: Dictionary = {"wood": 30, "stone": 45}
 ## 연구 재료 (흔한 재료 4): 밤 전투 · 채집 값은 field_rules.gd
 
 @export_group("지하 감옥 (dungeon.md)")
@@ -450,7 +450,7 @@ static func act_off(key: String) -> bool:
 ## 단계마다 다음 단계로 오르는 조건 [1→2, 2→3] (C-202): residents 어른 영지민 · strong 경계 강적 (5칸 ♛, 서장 잿빛 송곳니는 빼고) · gate 문지기 처치 수 · 나머지는 내는 자원 (임시 값)
 @export var stage_up: Array[Dictionary] = [{"residents": 12, "blood": 24, "plank": 15, "brick": 15, "strong": 1}, {"residents": 45, "blood": 80, "gold": 300, "steel": 15, "gate": 1}]
 
-## 새 이야기 1막에서 오를 수 있는 마지막 단계. 그 위 단계와, 거기서만 열리는 연구는 화면에서도 안 보임 (진행을 막지 않음)
+## 새 이야기 1막에서 오를 수 있는 마지막 단계. 거기서만 열리는 연구는 잠긴 채 보임
 @export var act1_last_stage: int = 2
 ## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
 ## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
@@ -459,9 +459,8 @@ static func act_off(key: String) -> bool:
 	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade", "far_land"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
-## 1막에 다 볼 수 없는 연구: 숨겨서 끝낼 수 있는 나무로 보이게 (이미 끝냈거나 연구 중이면 보임)
-@export var act1_hidden_research: PackedStringArray = PackedStringArray(["mana", "noble", "ash_furnace", "ash_furnace_2",
-	"store_big", "masonry", "inn_2", "fine_home", "luxury", "steel_forge", "rune_etch", "mana_cut", "alchemy", "horses", "moon_hunt"])
+## 나무에서 뺀 연구 (이미 끝냈거나 연구 중이면 보임). 2 · 3승급 칸은 research.csv need_stage로 잠긴 채 보임
+@export var act1_hidden_research: PackedStringArray = PackedStringArray(["steel_forge", "noble"])
 ## 그 연구를 미룬 동안 대신 여는 연구: 업그레이드 키 → 연구 (강철 무기는 제련만 끝내면 벼림)
 @export var act1_opens_by: Dictionary = {"steel_weapons": "smelting"}
 ## 2막으로 미룬 건물: 짓기 목록 · 설계도 · 승급 창에 안 보임. 이미 지은 저장은 그대로 씀 (hidden_buildings는 아예 뺀 것)
@@ -1217,6 +1216,7 @@ static func act_off(key: String) -> bool:
 	{"id": "porridge", "name": "귀리죽", "level": 1, "input": {"grain": 1}, "out": 2, "satiety": 20, "mood": 0, "minutes": 30},
 	{"id": "grilled_fish", "name": "구운 생선", "level": 1, "input": {"fish": 1}, "out": 1, "satiety": 25, "mood": 0, "minutes": 30},
 	{"id": "roast", "name": "고기 구이", "level": 1, "input": {"meat": 1}, "out": 1, "satiety": 30, "mood": 0, "minutes": 30},
+	{"id": "smoked_roast", "name": "훈제 고기 구이", "level": 1, "input": {"smoked": 1}, "out": 1, "satiety": 30, "mood": 1, "mood_text": "훈제 고기", "minutes": 30},
 	{"id": "fruit_compote", "name": "과일 졸임", "level": 1, "input": {"fruit": 2}, "out": 2, "satiety": 20, "mood": 1, "mood_text": "달콤한 것", "minutes": 30},
 	{"id": "fish_stew", "name": "생선 스튜", "level": 2, "input": {"fish": 1, "grain": 1}, "out": 3, "satiety": 35, "mood": 3, "mood_text": "따뜻한 스튜", "minutes": 45},
 	{"id": "meat_stew", "name": "고기 스튜", "level": 2, "input": {"meat": 1, "grain": 1}, "out": 3, "satiety": 40, "mood": 3, "mood_text": "든든한 스튜", "minutes": 45},

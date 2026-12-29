@@ -10,7 +10,7 @@ glyph = "층"
 row = 5
 col = 1.1
 lane = "home"
-step = 5
+step = 7
 parents = PackedStringArray("masonry")
 opens_building = PackedStringArray()
 cost = {
@@ -21,5 +21,5 @@ cost = {
 "wood": 45
 }
 hours = 12
-lab_level = 2
+need_stage = 3
 note = "연립 주택 → 이층 저택"

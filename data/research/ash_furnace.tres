@@ -26,4 +26,5 @@ cost = {
 }
 hours = 12
 lab_level = 2
+need_stage = 2
 note = "나그네 피 의심 +10 → +7"
