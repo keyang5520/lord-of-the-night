@@ -71,7 +71,13 @@ func _night(at: String, by_pin: bool, label: String) -> void:
 	_check(current_scene != null and current_scene.scene_file_path == "res://scenes/ui/reward.tscn", "보상 화면으로 (%d ms)" % (Time.get_ticks_msec() - start))
 
 
+## 14칸 마을을 쓰는 검사라 1막 원 (far_land)을 끔 (붙잡아 둠: 놓으면 원래 규칙으로)
+var _rules_keep: TerritoryRules
+
+
 func _run() -> void:
+	_rules_keep = load("res://data/territory/rules.tres")
+	_rules_keep.act1_off = PackedStringArray(Array(_rules_keep.act1_off).filter(func(id: String) -> bool: return id != "far_land"))
 	root.size = Vector2i(1152, 648)
 	await _night("w_t16", false, "마을에서 두 칸")
 	await _night("w_t14", false, "마을에 서서 귀환")

@@ -419,9 +419,9 @@ static func clinic_section(scene: TerritoryScene, b: Dictionary) -> void:
 			var button := Button.new()
 			button.name = "Policy_" + key
 			button.text = POLICY_TEXT[key]
-			button.tooltip_text = {"light": "혈액량 %d↑만 · 혈액량 −%d · 기분 +%d · 의심 없음\n%d명마다 저울 +%d" % [r.checkup_threshold, r.checkup_cost, int(r.mood_values.get("checkup", 0)), r.scale_checkup_every, r.scale_checkup],
+			button.tooltip_text = {"light": "혈액량 %d↑만 · 혈액량 −%d · 기분 +%d · 의심 없음\n%d명마다 %s" % [r.checkup_threshold, r.checkup_cost, int(r.mood_values.get("checkup", 0)), r.scale_checkup_every, FearText.gauge(r.scale_checkup)],
 				"normal": "혈액량 %d↑ · 혈액량 −%d · 기분이 상함\n한 명마다 의심 +%d" % [int(r.donation_policies.normal), r.donation_cost, r.suspicion_donation],
-				"squeeze": "혈액량 %d↑ · 혈액량 −%d · 기분이 상함\n한 명마다 의심 +%d · 뽑은 날 저울 −%d" % [int(r.donation_policies.squeeze), r.donation_cost, r.suspicion_donation, r.scale_squeeze_day]}[key]
+				"squeeze": "혈액량 %d↑ · 혈액량 −%d · 기분이 상함\n한 명마다 의심 +%d · 뽑은 날 %s" % [int(r.donation_policies.squeeze), r.donation_cost, r.suspicion_donation, FearText.gauge(-r.scale_squeeze_day)]}[key]
 			button.disabled = t.book.policy == key or scene.day_done
 			button.pressed.connect(func() -> void:
 				t.book.policy = key

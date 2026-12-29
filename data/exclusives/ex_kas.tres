@@ -9,10 +9,14 @@ owner = "h_kas"
 owner_name = "카스"
 display_name = "끊어진 밧줄"
 core = "교수대 밧줄"
-core_from = "3일 밤 교수대에서 카스를 구할 때"
+core_from = "동쪽 강적을 지나 더 들어간 옆길 (카스가 찾던 곳)"
 cost = {
 "wood": 10
 }
 value = 1.0
 effect = "붙잡은 적을 영주가 낚아채면 낚아채기를 바로 다시 씀"
 sebas = "자기 목에 걸렸던 밧줄을 들고 다니겠답니다. 취향이지요."
+skill = "밧줄 돌려주기"
+skill_cd = 22.0
+skill_value = 2.5
+skill_text = "가장 먼 적을 밧줄로 끌어당기고 {n}초 발 묶임"

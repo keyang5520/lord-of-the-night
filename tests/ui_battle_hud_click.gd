@@ -224,4 +224,50 @@ func _run() -> void:
 	logic.snatch_cd = 0.0
 	_check(logic.snatch(foe) and foe.hp < hp and view._lord.act == "attack" and view.lord_at().distance_to(view.seat(foe)) < 45.0, "낚아채면 미라벨이 그 적 옆에서 할큄")
 	print("실패 %d" % _failures)
+	await _test_cards_fit(scene, logic)
 	quit(1 if _failures > 0 else 0)
+
+
+## 동료 1 ~ 5명 × 스킬 칸 4 · 5개 × 창 크기: 카드가 스킬 칸 · 낚아채기 · 아이템 · 서로와 안 겹치고 화면 안 (세라 구출에서 5번 칸을 덮던 것)
+func _test_cards_fit(scene: Node, logic: DarkBattleLogic) -> void:
+	print("[동료 카드와 스킬 칸]")
+	var base: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())[0]
+	var others: Array = logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally())
+	var skill: SkillData = load("res://data/skills/dh_veil.tres")
+	for slots: int in [4, 5]:
+		while logic.lord_skills.size() < slots:
+			logic.lord_skills.append(skill)
+		for node_name: String in ["Skills", "SnatchRing"]:
+			scene.find_child(node_name, true, false).free()
+		scene._painted.clear()
+		scene.skill_buttons.clear()
+		scene._build_skills()
+		for count: int in range(1, 6):
+			for node_name: String in ["Portraits", "AllyTip"]:
+				scene.find_child(node_name, true, false).free()
+			scene.ally_cards.clear()
+			scene._painted.clear()
+			logic.stage_units.assign(others)
+			for i in count:
+				var ally: DarkUnit = DarkUnit.new(base.data, BattleUnit.Team.PLAYER) if i > 0 else base
+				logic.stage_units.append(ally)
+			scene._build_allies()
+			for view: Vector2i in [Vector2i(1152, 648), Vector2i(1280, 720), Vector2i(1280, 800), Vector2i(1920, 1080), Vector2i(2560, 1080)]:
+				root.size = view
+				await process_frame
+				await process_frame
+				var cards: Array = scene.find_child("Portraits", true, false).get_children()
+				var boxes: Array = cards.map(func(c: Control) -> Rect2: return c.get_global_rect())
+				var fixed: Array = scene.skill_buttons.map(func(b: Control) -> Rect2: return b.get_global_rect())
+				fixed.append((scene.find_child("SnatchRing", true, false) as Control).get_global_rect())
+				var bad: String = ""
+				for i in boxes.size():
+					if not Rect2(Vector2.ZERO, scene.size).encloses(boxes[i]):
+						bad += " 화면 밖 %s" % boxes[i]
+					for other: Rect2 in fixed + boxes.slice(i + 1):
+						if boxes[i].intersects(other):
+							bad += " %s × %s" % [boxes[i], other]
+				if bad != "" or (view.x == 1152 and count >= 4):
+					_check(bad == "" and boxes.size() == count, "동료 %d · 스킬 %d · %s: 안 겹침 (카드 너비 %d)%s" % [count, slots, view, roundi(boxes[0].size.x), bad])
+	root.size = Vector2i(1152, 648)
+	await process_frame

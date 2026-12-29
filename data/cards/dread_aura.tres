@@ -10,4 +10,4 @@ when = 1
 grade = 2
 tags = PackedStringArray("dominion")
 value = 5.0
-effect_text = "전투 시작 때 적 모두 약화 5초 (공포의 길이면 3초 더)"
+effect_text = "전투 시작 때 적 모두 5초 동안 약화 (공격력 −25%). 공포의 길이면 3초 더"

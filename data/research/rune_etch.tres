@@ -15,9 +15,11 @@ parents = PackedStringArray("steel_forge")
 opens_building = PackedStringArray()
 opens_upgrade = "weapon_element"
 cost = {
-"gold": 40,
+"gold": 70,
 "rune_stone": 2,
-"soul_ash": 1
+"soul_ash": 1,
+"stone": 45,
+"wood": 45
 }
 hours = 16
 lab_level = 2

@@ -7,9 +7,11 @@ script = ExtResource("1_tysne")
 id = "smelter"
 display_name = "제련소"
 size = Vector2i(4, 4)
-cost_gold = 20
-cost_plank = 8
-cost_brick = 11
+cost_gold = 45
+cost_wood = 16
+cost_stone = 20
+cost_plank = 12
+cost_brick = 16
 build_seconds = 180
 unlock_by = "research"
 unlock_arg = "smelting"
@@ -22,6 +24,8 @@ worker = "제련공"
 purpose = "철광석을 강철로 녹임"
 tooltip = PackedStringArray("칸 2: 한 명 철광석 2 → 강철 1 / 60분", "주문 수만큼 · 원료는 자원에서 바로 · 없으면 쉼", "강철은 건설 · 무기 강화에")
 max_level = 3
-upgrade_items = Array[Dictionary]([{}, {}])
+upgrade_items = Array[Dictionary]([{}, {
+"steel": 5
+}])
 night_bonuses = PackedStringArray("", "")
 upgrade_reqs = PackedStringArray("", "")

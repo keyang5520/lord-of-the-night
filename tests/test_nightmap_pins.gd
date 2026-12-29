@@ -292,7 +292,7 @@ func _test_hidden_sites() -> void:
 	var states: Dictionary = {}
 	for row: Dictionary in rows:
 		states[row.id] = row.state
-	_check(rows.size() == 6 and states.goblin_den == "cleared" and states.moon_gate == "known" and states.fairy_ring == "unknown", "일지 「숨은 자리」 칸 6: ? · 단서 · 깸")
+	_check(rows.size() == 11 and rows.filter(func(r: Dictionary) -> bool: return String(r.core) != "").size() == 5 and states.goblin_den == "cleared" and states.moon_gate == "known" and states.fairy_ring == "unknown", "일지 「숨은 자리」 칸 6 + 전용 재료 5: ? · 단서 · 깸")
 
 
 func _test_small_events() -> void:
@@ -387,7 +387,7 @@ func _test_won_hunts() -> void:
 			pin.rescue_name = "브란"
 		night.pins = {"w_t2": pin}
 		var stops: Array = night.auto_route("w_t3").stops
-		_check(stops.size() == 1 and night._auto_stop_site("w_t2"), "끝난 사냥터의 %s 핀: 자동 이동이 멈출 칸으로 셈 %s" % [kind, stops])
+		_check(stops.size() == 1 and night.auto_stop_site("w_t2"), "끝난 사냥터의 %s 핀: 자동 이동이 멈출 칸으로 셈 %s" % [kind, stops])
 		night.auto_step("w_t1", false)
 		var why: String = night.auto_step("w_t2", false)
 		_check(night.site == "w_t2" and why == "전투", "%s: 들어가면 싸움 (약한 무리면 즉결 창)" % kind)

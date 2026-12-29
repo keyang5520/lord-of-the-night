@@ -64,6 +64,15 @@ static func _clear_ruin(t: TerritoryLogic, r: Dictionary) -> String:
 	return "%s 치웠습니다: %s" % ["헐린 집터를" if r.get("plot", false) else "잔해를", t.loot_text(got) if not got.is_empty() else "나온 것 없음"]
 
 
+## 이 폐허를 다 치우면 나오는 것 (쓸 만한 것 + 재료)
+static func ruin_loot(r: Dictionary) -> Dictionary:
+	var got: Dictionary = {}
+	for part: Dictionary in (r.get("loot", []) as Array) + [r.get("debris", {})]:
+		for key: String in part:
+			got[key] = int(got.get(key, 0)) + int(part[key])
+	return got
+
+
 ## 치울 곳 열쇠: 잔해는 "ruin:id", 나무 · 돌은 그 하나 (2×2칸)의 첫 칸 "x,y" (C-234), 그 밖의 칸은 "x,y"
 static func clear_key(t: TerritoryLogic, pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(t, pos)
@@ -232,7 +241,7 @@ static func work_key(item: Dictionary) -> String:
 	return "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
 
 
-## 공사 줄을 이 순서로 다시 세움 (공사 줄 ▲ ▼, C-326). keys에 없는 일은 순서대로 맨 뒤.
+## 공사 줄을 이 순서로 다시 세움 (공사 줄 [맨 위로]). keys에 없는 일은 순서대로 맨 뒤.
 ## 예비 현장끼리 앞뒤가 바뀌면 재료를 먼저 쓰는 차례도 바뀌므로 바로 다시 정산
 static func set_work_order(t: TerritoryLogic, keys: Array[String]) -> void:
 	var by_key: Dictionary = {}

@@ -146,16 +146,15 @@ const WEST_NORTH_LINE: String = "세바스: 오늘은 북쪽 산길과 서쪽 �
 const PROLOGUE_SIDE_LINE: String = "세바스: 오늘은 이 길만 따라가시지요. 옆길은 나중에 보셔도 됩니다."
 const PROLOGUE_LOCK_LINE: String = "세바스: 앞의 일부터 끝내시지요."
 ## 처음 가는 길 (first_way): 가 본 길이 없어 자동 이동이 안 되는 먼 자리 — 칸 수 · 한 칸씩 갈 때 시간
-const FIRST_WAY_LINE: String = "처음 가는 길 — 빛나는 옆 칸부터 한 칸씩 (%d칸 · %s)"
+const FIRST_WAY_LINE: String = "처음 가는 길 — 안 가 본 칸을 지남 (%d칸 · %s)"
 const FANG_SITE: String = "w_t5"
 var bram_id: String = ""
 ## 서브 퀘스트 (C-141): 런이 밤 시작에 넘겨 줌 — 퀘스트 id → {status ("" 아직 · "active" · …), step, passes}. 이 밤 한 일은 flags "side:<id>:…"로
 var side_state: Dictionary = {}
 ## 이미 가진 설계도 (C-307): 행상이 같은 것을 또 팔지 않게
 var blueprints_owned: Array[String] = []
-## 포탈 건물 (C-171): 한 밤 건너가기 최대 (0 = 건물 없음) · 남은 횟수. RunState가 set_portal_level로 넣음
-var portal_hops_max: int = 0
-var portal_hops_left: int = 0
+## 이은 마을끼리 건너갈 수 있나 (성의 포탈이 서 있음 · 레벨과 횟수 제한 없음). RunState가 set_portal_level로 넣음
+var portal_on: bool = false
 ## 자리 id → 핀 {kind, battles: [적|적], level, enemy_first: [bool], index, event, recruit, done, scented}
 var pins: Dictionary = {}
 ## 이 밤에 얻은 것: 아이템 id(또는 wood·stone·steel·gold·blood·residents·exp) → 수
@@ -258,7 +257,6 @@ var _vis_cache: Dictionary = {}
 var home_cache: Dictionary = {}
 ## 자동 이동 길 캐시 (C-174): {key, result}
 var _auto_cache: Dictionary = {}
-var _first_cache: Dictionary = {}  # first_way (처음 가는 길) 기억
 ## 이 밤 자동 이동으로 지나친 보물 · 잔가지 끝 (기록 줄)
 var passed_treasure: int = 0
 
@@ -309,14 +307,19 @@ func site_open(site_id: String) -> bool:
 	return not map.site(site_id).is_empty() and ring_open(site_id)
 
 
-## 1막 원 안의 자리인가: 1띠 (숨은 칸은 빼고) + 동쪽 큰길 줄기 (바르그가 내려오면 17칸까지, 바르그를 이기면 끝까지). 원을 끈 밤이면 다 됨
+## 1막 원 안의 자리인가: 1띠 (숨은 칸은 전용 재료 옆길만) + 동쪽 큰길 줄기 (바르그가 내려오면 17칸까지, 바르그를 이기면 끝까지). 원을 끈 밤이면 다 됨
 func ring_open(site_id: String) -> bool:
 	if not ringed:
 		return true
 	var s: Dictionary = map.site(site_id)
-	if s.is_empty() or (band_of(site_id) <= 1 and String(s.get("kind", "")) != "hidden"):
+	if s.is_empty() or (band_of(site_id) <= 1 and (String(s.get("kind", "")) != "hidden" or core_site(site_id))):
 		return true
 	return String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.trunk_k) <= east_road_end(flags)
+
+
+## 동료 전용 재료의 옆길 자리인가 (1막 원 안에도 있음, field-play.md 16장)
+func core_site(site_id: String) -> bool:
+	return (HIDDEN.get(hidden_id_of(site_id), {}) as Dictionary).has("core")
 
 
 ## 동쪽 큰길이 열린 마지막 줄기 칸 (0 = 아직 막힘)
@@ -710,7 +713,7 @@ func move_block_reason(to: String) -> String:
 	if step_minutes(to) < 0:
 		var roads: Array[Dictionary] = _roads_between(site, to)
 		if roads.is_empty():
-			return "먼 자리 — 누르면 가 본 자리를 따라 가는 길 미리보기"
+			return "먼 자리 — 누르면 길을 따라 감"
 		return "문지기가 길을 막고 있다 — 쓰러뜨려야 지나갈 수 있다"
 	return ""  # 해 뜨기 전에 못 돌아와도 갈 수 있음 (C-306): 화면이 late_note로 벌을 알림
 
@@ -1222,7 +1225,9 @@ func hover_lines(site_id: String) -> PackedStringArray:
 	else:
 		var far: Dictionary = auto_route(site_id) if move_block_reason(site_id).begins_with("먼 자리") else {}  # 먼 칸 = 자동 이동 (C-174)
 		if int(far.get("minutes", -1)) >= 0:
-			lines.append("%d칸 · %s → %s 도착%s (누르면 미리보기)" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes)), " · 🌅" if bool(far.late) else ""])
+			lines.append("%d칸 · %s → %s 도착%s" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes)), " · 🌅" if bool(far.late) else ""])
+			if first_way_text(site_id) != "":
+				lines.append("처음 가는 길 — 안 가 본 칸을 지남")
 		else:
 			var first: String = first_way_text(site_id)  # 안개 때문이면 먼저 누를 옆 칸을 알림
 			lines.append(first if first != "" else ("가 본 자리로 이어진 길이 없다" if not far.is_empty() or move_block_reason(site_id).begins_with("먼 자리") else move_block_reason(site_id)))
@@ -1968,17 +1973,20 @@ func go_home() -> String:
 
 # ── 자동 이동 · 확보한 길 (C-174) ─────────
 
-## 가 본 자리를 따라 먼 칸까지 가는 길 (C-174 ①). 비용 = 한 칸씩 간 것과 같음 (30분 · 이 밤 지나온 길 15분, 사냥 연쇄 0분은 안 씀).
-## 지나가는 칸은 가 본 자리 (seen:)만, 마지막 칸만 보이면 됨. 같은 시간이면 ① 멈추는 칸이 적은 길 ② 지나온 길이 많은 길 ③ 줄기 칸이 많은 길.
+## 보이는 먼 칸까지 가는 길 (C-174 ①): 가 본 자리만 지나는 길이 먼저, 없으면 안 가 본 칸을 거침 (fresh = true, 한 칸씩 드러나며 감). 비용 = 한 칸씩 간 것과 같음 (30분 · 이 밤 지나온 길 15분, 사냥 연쇄 0분은 안 씀).
+## 마지막 칸은 보여야 함. 같은 시간이면 ① 멈추는 칸이 적은 길 ② 지나온 길이 많은 길 ③ 줄기 칸이 많은 길.
 ## {minutes, path: [지금 자리 … to], stops: [멈출 칸], passes: [지나칠 보물 칸], back: 돌아오는 시간, late: 🌅, alt: 30분 안쪽 다른 길 {minutes, path, stops, passes} 또는 {}}. 못 가면 minutes = -1
 func auto_route(to: String) -> Dictionary:
-	var none: Dictionary = {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false, "alt": {}}
+	var none: Dictionary = {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false, "alt": {}, "fresh": false}
 	if to == site or returned or not site_visible(to) or _auto_block(to) != "":
 		return none
 	var key: String = "%s>%s|%d|%d|%d|%d|%d" % [site, to, walked.size(), flags.size(), pins.size(), minutes, hash(pins.keys())]
 	if String(_auto_cache.get("key", "")) == key:
 		return _auto_cache.result
 	var best: Dictionary = _auto_search(to, {})
+	var fresh: bool = int(best.minutes) < 0
+	if fresh:  # 가 본 길이 없으면 안 가 본 칸을 거쳐서
+		best = _auto_search(to, {}, true)
 	if int(best.minutes) < 0:
 		_auto_cache = {"key": key, "result": none}
 		return none
@@ -1986,7 +1994,8 @@ func auto_route(to: String) -> Dictionary:
 	for i in range(1, (best.path as Array).size() - 1):
 		banned[best.path[i]] = true
 	best.alt = {}
-	if not banned.is_empty():  # 다른 길: 1등 길의 가운데 칸을 하나도 안 지나는 길 (칸이 겹치기만 하는 길은 버림)
+	best.fresh = fresh
+	if not banned.is_empty() and not fresh:  # 다른 길: 1등 길의 가운데 칸을 하나도 안 지나는 길 (칸이 겹치기만 하는 길은 버림)
 		var other: Dictionary = _auto_search(to, banned)
 		if int(other.minutes) >= 0 and int(other.minutes) - int(best.minutes) <= rules.auto_alt_margin_minutes:
 			best.alt = other
@@ -1994,21 +2003,15 @@ func auto_route(to: String) -> Dictionary:
 	return best
 
 
-## 처음 가는 길: 가 본 자리로 이어진 길 (auto_route)은 없지만, 안 가 본 칸을 거치면 닿는 자리 (안개 때문에만 막힌 곳).
-## {next: 먼저 누를 옆 칸, steps: 칸 수, minutes: 한 칸씩 갈 때 시간}. 그런 길이 없으면 (문지기 · 숨은 길 · 서장 장벽) {}
+## 처음 가는 길: 가 본 자리로 이어진 길은 없지만, 안 가 본 칸을 거치면 닿는 자리 (auto_route의 fresh).
+## {next: 먼저 지날 옆 칸, steps: 칸 수, minutes: 한 칸씩 갈 때 시간}. 그런 길이 없으면 (문지기 · 숨은 길 · 서장 장벽) {}
 func first_way(to: String) -> Dictionary:
 	if to == site or returned or not site_visible(to) or _auto_block(to) != "":
 		return {}
-	var key: String = "%s>%s|%d|%d|%d|%d|%d" % [site, to, walked.size(), flags.size(), pins.size(), minutes, hash(pins.keys())]
-	if String(_first_cache.get("key", "")) == key:
-		return _first_cache.result
-	var result: Dictionary = {}
-	if int(auto_route(to).minutes) < 0:
-		var found: Dictionary = _auto_search(to, {}, true)
-		if int(found.minutes) >= 0 and (found.path as Array).size() >= 3 and can_move(String(found.path[1])):
-			result = {"next": String(found.path[1]), "steps": (found.path as Array).size() - 1, "minutes": int(found.minutes)}
-	_first_cache = {"key": key, "result": result}
-	return result
+	var found: Dictionary = auto_route(to)
+	if not bool(found.fresh) or (found.path as Array).size() < 3 or not can_move(String(found.path[1])):
+		return {}
+	return {"next": String(found.path[1]), "steps": (found.path as Array).size() - 1, "minutes": int(found.minutes)}
 
 
 ## 안개 속 자리로 가는 길에서 지금 보이는 가장 먼 칸 ("" = 길이 없음). 오늘의 목표가 아직 안 보일 때 고리가 붙을 곳
@@ -2046,7 +2049,7 @@ func _auto_block(id: String) -> String:
 
 
 ## 가운데에서 멈출 칸인가 (도착하면 바로 싸우는 핀)
-func _auto_stop_site(id: String) -> bool:
+func auto_stop_site(id: String) -> bool:
 	return fights_on_arrival(pin_at(id))
 
 
@@ -2086,7 +2089,7 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 				continue
 			if nxt != to and ((not fog and not site_seen(nxt)) or _auto_block(nxt) != ""):
 				continue
-			var stop: int = 1 if nxt != to and _auto_stop_site(nxt) else 0
+			var stop: int = 1 if nxt != to and site_visible(nxt) and auto_stop_site(nxt) else 0
 			var trunk: int = 1 if String(map.site(nxt).get("kind", "")) == "trunk" else 0
 			var cost: Array = [int(here[0]) + int(link[1]), int(here[1]) + stop, int(here[2]) - int(link[2]), int(here[3]) - trunk, int(here[4]) + int(link[3])]
 			if not best.has(nxt) or _cost_less(cost, best[nxt]):
@@ -2101,7 +2104,9 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 	var stops: Array[String] = []
 	var passes: Array[String] = []
 	for i in range(1, path.size() - 1):
-		if _auto_stop_site(path[i]):
+		if not site_visible(path[i]):  # 안개 속 칸의 핀은 미리 알려 주지 않음
+			continue
+		if auto_stop_site(path[i]):
 			stops.append(path[i])
 		elif _auto_pass_site(path[i]):
 			passes.append(path[i])
@@ -2128,7 +2133,7 @@ func auto_stop_before(next: String, last: bool) -> String:
 		return "멈춤"
 	if choice_asking():  # C-310: 고르기 전엔 [계속 가기]도 안 감
 		return choice_line()
-	if not last and _auto_stop_site(next):
+	if not last and auto_stop_site(next):
 		return "%s 앞에서 멈췄다 — 싸우거나 돌아갈 길을 고르세요" % String(KIND_NAMES.get(String(pin_at(next).kind), "무리"))
 	var reason: String = move_block_reason(next)
 	if reason.begins_with("🌅"):
@@ -2151,6 +2156,8 @@ func auto_step(next: String, last: bool) -> String:
 		return CHOICE_MET_LINE % (must_choose_event(pin_here()).display_name if must_choose_event(pin_here()) != null else String(pin_here().get("title", "")))
 	if story_pending != "":
 		return "장면"
+	if find_core():  # 옆길이 드러남: 지나치지 않게 멈춤
+		return "옆길을 찾았다"
 	if fresh and not last:
 		return "%s에 처음 들어섰다 — 둘러보고 계속 가기" % String(((NightMapData.REALMS as Dictionary).get(realm, {}) as Dictionary).get("short", realm))
 	return ""
@@ -2597,7 +2604,7 @@ func to_dict() -> Dictionary:
 		"move_mult": move_mult, "night_length": night_length, "sun_grace": sun_grace, "no_fog": no_fog, "dread_drop": dread_drop, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "reserved": reserved.duplicate(), "home_site": home_site, "blood_pool": blood_pool, "blood_full": blood_full, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
-		"party_heal_pct": party_heal_pct, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "blueprints_owned": blueprints_owned.duplicate(), "portal_hops_max": portal_hops_max, "portal_hops_left": portal_hops_left, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
+		"party_heal_pct": party_heal_pct, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "blueprints_owned": blueprints_owned.duplicate(), "portal_on": portal_on, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
 
 
 ## C-175: 옛 대각선 포탈 자리 (교차 마을) → 닿는 길의 포탈 자리
@@ -2777,8 +2784,7 @@ static func _load_realm_state(d: Dictionary, night: NightMapLogic) -> void:
 	night.bram_id = String(d.get("bram_id", ""))
 	night.side_state = (d.get("side_state", {}) as Dictionary).duplicate(true)
 	night.blueprints_owned.assign(d.get("blueprints_owned", []))
-	night.portal_hops_max = int(d.get("portal_hops_max", 0))
-	night.portal_hops_left = int(d.get("portal_hops_left", 0))
+	night.portal_on = bool(d.get("portal_on", (d.get("flags", {}) as Dictionary).keys().any(func(k: String) -> bool: return k.begins_with(Flags.BASE_OPEN))))  # 옛 저장 (횟수로 적던 때): 이은 마을이 있으면 됨
 	for key: String in d.get("stock_have", {}):
 		night.stock_have[key] = int(d.stock_have[key])
 	for key: String in d.get("stock_spent", {}):
@@ -2861,7 +2867,7 @@ func staged(value: Variant) -> int:
 
 # ── 잔가지 끝 보상 · 숨은 자리 (C-117 · C-112 ⑦) ─────────────
 
-## 숨은 자리 6 (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
+## 숨은 자리 6 + 전용 재료 자리 5 (core = 동료, 옆 칸에 서면 드러남, find_core) (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
 ## 그리지도 이동하지도 않음 (안개가 걷혀도 · 「그림자 군주」로도). 단서를 얻으면 1막 내내 보임 · 안 닫힘. 그 칸에 지키는 무리 핀 (자리 레벨 +2) → 여는 조건이 맞으면 싸움 → 이기면 보상, cleared:<id>.
 ## site 숨은 칸 · band 띠 · open 여는 조건 ("" 없음 · solo 영주 혼자 · midnight 0~2시 · item:<아이템> 1개 씀 · companion:<동료 id>|<자원>:<수> 동료가 파티에 또는 자원을 씀, blacksmith = 볼크) ·
 ## lock 조건이 안 맞을 때 핀 창 한 줄 · rumor 소문 문장 (마을 소문 · 희귀 보상) · clues 단서 (설명용)
@@ -2872,8 +2878,34 @@ static func hidden_rows(all_flags: Dictionary) -> Array[Dictionary]:
 	for id: String in HIDDEN:
 		var h: Dictionary = HIDDEN[id]
 		var state: String = "cleared" if all_flags.has(Flags.CLEARED + id) else ("known" if all_flags.has(Flags.HEARD + id) or all_flags.has(Flags.MAP + id) else "unknown")
-		rows.append({"id": id, "name": String(h.name), "state": state, "band": int(h.band), "realm": String(h.realm), "lock": String(h.get("lock", ""))})
+		rows.append({"id": id, "name": String(h.name), "state": state, "band": int(h.band), "realm": String(h.realm), "lock": String(h.get("lock", "")), "core": String(h.get("core", ""))})
 	return rows
+
+
+## 전용 재료를 아직 못 찾은 합류한 동료 (CoreHunt.wanted, 밤을 만들 때 · 지도 화면을 열 때 채움)
+var core_wanted: Array[String] = []
+## 방금 드러난 옆길의 한 줄 ("" = 없음). 화면이 「!!」로 보여 주고 비움
+var core_line: String = ""
+
+
+## 전용 재료의 숨은 자리 바로 옆 칸에 서 있으면 옆길이 드러남 (그 칸의 싸움 · 고르기를 끝낸 뒤). 새로 드러났으면 true
+func find_core() -> bool:
+	if core_wanted.is_empty() or returned or is_waiting_battle() or instant_asking() or choice_asking() or fights_on_arrival(pin_here()):
+		return false
+	for near: String in neighbor_list(site):
+		var id: String = hidden_id_of(near)
+		var named: String = String((HIDDEN.get(id, {}) as Dictionary).get("core", ""))
+		if named == "" or not core_wanted.has(named) or hidden_known(id):
+			continue
+		core_line = CoreHunt.line(named, party_ids.any(func(u: String) -> bool: return core_ids.get(u, "") == named))
+		flags[Flags.SHOWN + near] = true  # 다음 밤에 둘레가 안개여도 그 자리는 보임
+		reveal_hidden(id, "옆길을 찾았다 — %s" % String(HIDDEN[id].name))
+		return true
+	return false
+
+
+## 유닛 id → 이름 있는 동료 id (누가 말하나)
+var core_ids: Dictionary = {}
 
 
 ## 그레이 길잡이 (C-176): 파티에 있으면 숨은 칸 바로 옆에 들어설 때 단서 없이도 드러남
@@ -2901,7 +2933,7 @@ func hidden_known(id: String) -> bool:
 
 ## 단서 하나를 얻음 → 숨은 칸 · 숨은 길이 드러남 + 세바스 한 줄 (이미 알면 아무것도 안 함). why = 단서 한 줄 (그 앞에 띄움)
 func reveal_hidden(id: String, why: String = "") -> bool:
-	if ringed or not HIDDEN.has(id) or hidden_known(id):  # 숨은 자리는 모두 1막 원 바깥
+	if not HIDDEN.has(id) or hidden_known(id) or (ringed and not (HIDDEN[id] as Dictionary).has("core")):  # 1막에는 전용 재료 옆길만
 		return false
 	flags[Flags.HEARD + id] = true
 	path_cache.clear()
@@ -2909,13 +2941,14 @@ func reveal_hidden(id: String, why: String = "") -> bool:
 	var h: Dictionary = HIDDEN[id]
 	if why != "":
 		message.emit(why)
-	message.emit("세바스: 「%s」 — 지도에 표시해 두었습니다. (%d띠 · %s)" % [String(h.name), int(h.band), String(((NightMapData.REALMS as Dictionary).get(site_realm(String(h.site)), {}) as Dictionary).get("short", ""))])
+	if not h.has("core"):
+		message.emit("세바스: 「%s」 — 지도에 표시해 두었습니다. (%d띠 · %s)" % [String(h.name), int(h.band), String(((NightMapData.REALMS as Dictionary).get(site_realm(String(h.site)), {}) as Dictionary).get("short", ""))])
 	if not west_only and site_open(String(h.site)):
 		pins_maker.place_hidden_pin(id)
 	return true
 
 
-## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 다 드러났으면 ""
+## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 전용 재료 자리는 옆 칸에 서야만 (find_core). 다 드러났으면 ""
 func reveal_hidden_clue() -> String:
 	var left: Array[String] = hidden_unknown()
 	if left.is_empty():
@@ -2931,7 +2964,7 @@ func hidden_unknown() -> Array[String]:
 	if ringed:
 		return left
 	for id: String in HIDDEN:
-		if not hidden_known(id):
+		if not hidden_known(id) and not (HIDDEN[id] as Dictionary).has("core"):
 			left.append(id)
 	return left
 

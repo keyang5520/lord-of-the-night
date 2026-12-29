@@ -414,7 +414,7 @@ func _test_attitude() -> void:
 			wrong.append("%s → %s" % [c, book.attitude(p)])
 	_check(wrong.is_empty(), "특성: 겁쟁이 −20↓ 겁먹음 · 신앙심 깊음 경애는 +80↑ · 고집쟁이 겁먹음 대신 원망 · 수다쟁이 눈치 대신 따름, 틀린 것 %s" % [wrong])
 	p.traits = []
-	_check(book.attitude_reason(p).contains("저울 %d" % wary) and book.attitude_reason(p).ends_with("→ 눈치"), "이유 한 줄: %s" % book.attitude_reason(p))
+	_check(book.attitude_reason(p).contains(FearText.gauge(wary)) and book.attitude_reason(p).ends_with("→ 눈치"), "이유 한 줄: %s" % book.attitude_reason(p))
 	# 효과: 밀고는 원망만 · 경애는 의심 사건에 안 낌
 	var a: Dictionary = book.people[1]
 	var b: Dictionary = book.people[2]

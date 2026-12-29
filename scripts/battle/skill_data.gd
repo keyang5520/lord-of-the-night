@@ -43,6 +43,9 @@ extends Resource
 ## 기본 공격 (자기 박자마다 자동)
 @export var is_basic_attack: bool = false
 
+## 강적의 심장으로 모양이 바뀐 스킬인가 (LordTraining.evolved_form이 만든 사본만 true)
+@export var evolved: bool = false
+
 @export_group("효과")
 ## 효과 부품 (최대 2개)
 @export var effects: Array[SkillEffect] = []

@@ -4,7 +4,7 @@ extends "res://tests/support/nightmap_test.gd"
 
 func _tests() -> void:
 	_rules_keep.act1_off = (TerritoryRules.new() as TerritoryRules).act1_off
-	_run("원 안의 자리 75 · 네 방향 7칸까지", _test_ring)
+	_run("원 안의 자리 75 + 옆길 5 · 네 방향 7칸까지", _test_ring)
 	_run("동쪽 큰길: 바르그가 내려오면 17칸 · 이기면 23칸", _test_road)
 	_run("바깥을 누른 글: 땅마다 처음 한 번 · 그 뒤 짧은 줄 · 옆길", _test_lamp_lines)
 	_run("원 끝 마을에 처음 닿은 대화는 한 판에 한 번", _test_ring_end)
@@ -28,7 +28,7 @@ func _walk(night: NightMapLogic, realm: String, k: int) -> void:
 
 func _test_ring() -> void:
 	var night: NightMapLogic = _night(3)
-	_check(night.ringed and _open(night).size() == 75, "갈 수 있는 자리 75 (%d)" % _open(night).size())
+	_check(night.ringed and _open(night).size() == 80, "갈 수 있는 자리 75 + 전용 재료 옆길 5 (%d)" % _open(night).size())
 	_check(not night.site_open("h_goblin_den"), "고블린 비밀 굴은 바깥")
 	for realm: String in REALMS:
 		night = _night(3)
@@ -41,7 +41,7 @@ func _test_ring() -> void:
 		night.wagon = true
 		_check(night.wagon_targets().all(func(id: String) -> bool: return night.site_open(id)), "%s 마차 두 칸도 원 안만" % realm)
 	_rules_keep.act1_off = PackedStringArray()
-	_check(_open(_night(3)).size() == 340, "스위치를 끄면 (2막) 340 모두")
+	_check(_open(_night(3)).size() == 345, "스위치를 끄면 (2막) 345 모두")
 	_rules_keep.act1_off = (TerritoryRules.new() as TerritoryRules).act1_off
 
 
@@ -49,14 +49,14 @@ func _test_road() -> void:
 	var night: NightMapLogic = _night(11)
 	night.flags[Flags.VARG_ROAD] = true
 	night.flags["base_open:e_t14"] = true
-	_check(_open(night).size() == 85 and night.site_open("e_t17") and not night.site_open("e_t18"), "8~17칸 열 칸이 열림 (%d)" % _open(night).size())
+	_check(_open(night).size() == 90 and night.site_open("e_t17") and not night.site_open("e_t18"), "8~17칸 열 칸이 열림 (%d)" % _open(night).size())
 	_check(night.home_targets().has("e_t14"), "방앗간 마을에서 출발")
 	night.home_site = "e_t14"
 	night.site = "e_t14"
 	_check(night.travel_minutes("e_t17") > 0 and night.strong_lock_reason("e_t17") == "", "바르그에게 갈 수 있음")
 	_check(not night.site_open("e_b2_2") and not night.site_open("w_t8") and not night.site_open("s_t8") and not night.site_open("n_t8"), "옆 가지와 다른 세 방향은 막힘")
 	night.clear_gate("east")
-	_check(_open(night).size() == 91 and night.travel_minutes("e_t23") > 0, "바르그 뒤 23칸까지 (%d)" % _open(night).size())
+	_check(_open(night).size() == 96 and night.travel_minutes("e_t23") > 0, "바르그 뒤 23칸까지 (%d)" % _open(night).size())
 	_check(not _open(night).any(func(id: String) -> bool: return night.band_of(id) > 1 and (night.site_realm(id) != "east" or night.site_kind(id) != "trunk")), "큰길 줄기만")
 
 

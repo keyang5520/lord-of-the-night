@@ -269,7 +269,8 @@ func _draw_skill() -> void:
 	if art != null:
 		var px: Vector2 = art.get_size() * roundf(3.0 + 2.0 * grow)
 		draw_texture_rect(art, Rect2(mid - px / 2.0, px), false)
-	_center(size.y * 0.55, "「%s」%s 돌아왔다" % [skill.display_name, BattleTypes.josa(skill.display_name, "이", "가").trim_prefix(skill.display_name)], DarkHud.GOLD, "l")
+	var title: String = "「%s」%s 돌아왔다" % [skill.display_name, BattleTypes.josa(skill.display_name, "이", "가").trim_prefix(skill.display_name)]
+	_center(size.y * 0.55, String(page().get("title", title)), DarkHud.GOLD, "l")
 	_center(size.y * 0.65, String(page().get("line", skill_line(skill))), DarkHud.INK, "s")
 	if String(page().get("bond", "")) != "":  # 서약으로 얻은 것 (C-306)
 		_center(size.y * 0.76, String(page().bond), DarkHud.GOLD, "t")

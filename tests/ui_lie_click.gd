@@ -45,6 +45,9 @@ func _until(node_name: String) -> Button:
 			return null
 		var b: Button = cut.find_child(node_name, true, false) as Button
 		if b != null and not b.is_queued_for_deletion():
+			cut._advance_say()  # 물음이 다 찍혀야 단추가 보임
+			await _frames(30)
+			_check(b.is_visible_in_tree() and Rect2(Vector2.ZERO, s.size).encloses((b.get_parent() as Control).get_global_rect()), "단추가 화면 안에 다 보임 (%s)" % node_name)
 			return b
 		if not cut._say.is_empty() and not is_instance_valid(cut._box):
 			cut._advance_say()
@@ -152,5 +155,25 @@ func _run() -> void:
 		await _until("없음")
 		await _frames(3)
 		_check(run.field_flags.has("late:" + name), "끝맺음: " + name)
+	t.day = 6  # 넷 가운데 하나: 거울 · 어젯밤 반응
+	for id: String in ["mirror", "witness:0"]:
+		run.field_flags.merge({"alibi": "sick", "lie:day": t.day, "lie:scene": id, "lie:who": int(t.book.people[0].id), "lie:open": true}, true)
+		s.refresh()
+		await _frames(2)
+		_check(ui.open(s), "장면: " + id)
+		b = await _until("Lie_buy" if id == "mirror" else "React_take")
+		await _snap("lie_ask_" + id.get_slice(":", 0))
+		b.pressed.emit()
+		await _until("없음")
+		await _frames(3)
+	t.day = 4  # 세바스의 심부름
+	t.minute = 420
+	(load("res://scripts/territory/errand_scene.gd") as GDScript).open(s)
+	b = await _until("Errand_b")
+	_check(b != null and b.text.contains("얻음") and b.text.contains("의심"), "심부름: 얻고 잃는 것이 단추에")
+	await _snap("lie_errand")
+	b.pressed.emit()
+	await _until("없음")
+	_check(run.field_flags.get("errand:d4", "") == "b", "시킨 일이 남음")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

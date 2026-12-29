@@ -61,7 +61,7 @@ static func _prisoner_tip(scene: TerritoryScene, action: String, p: Dictionary) 
 	var r: TerritoryRules = scene.terr.rules
 	match action:
 		"interrogate":
-			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · 저울 −%d" % [r.interrogation_intel if scene.terr.castle.has_part("interrogation_room") else 1, r.scale_interrogate]
+			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · %s" % [r.interrogation_intel if scene.terr.castle.has_part("interrogation_room") else 1, FearText.gauge(-r.scale_interrogate)]
 		"donate":
 			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health] + ("\n이번에 뽑으면 죽어요" if int(p.health) <= r.prisoner_donate_health else "")
 		"keep":
@@ -69,5 +69,5 @@ static func _prisoner_tip(scene: TerritoryScene, action: String, p: Dictionary) 
 		"sell":
 			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":
-			return "피 +%d, 저울 −%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.scale_execute, r.faith_execute_loyalty]
+			return "피 +%d, %s, 신앙형 동료 충성 %d" % [r.execute_blood, FearText.gauge(-r.scale_execute), r.faith_execute_loyalty]
 	return ""

@@ -228,6 +228,8 @@ var prompt_panel: PanelContainer
 var _prompt_last: String = ""
 var _prompt_time: float = 0.0
 var report_panel: PanelContainer
+## 사건 · 결산 · 넘친 물건 창 뒤: 답하기 전에는 다른 창을 못 열게 누르는 것을 막음 (안 보임)
+var report_veil: Control
 var prefs: ConfigFile = ConfigFile.new()
 ## 툴팁 (C-011, screens.md ⑧-1): 마우스를 0.4초 올리면 뜸. 짓기 목록 카드 · 도로 · 인벤토리 · 지도 위 사람 (지도 위 건물 · 영주 집은 안 뜸, C-243)
 const TIP_DELAY: float = 0.4
@@ -342,15 +344,18 @@ func _process(delta: float) -> void:
 	# 멈추는 때: 일시정지, 새벽 소식·알현·오프닝·집사 보고 창이 떠 있는 동안 (day-cycle.md 0장)
 
 	# 넘침 (C-059 1장): 한꺼번에 들어온 것이 상한을 넘으면 「넘친 물건」 창 — 포탈 창 틀이라 떠 있는 동안 시계가 멈춤
-	if terr.logistics.overflowing() and not OpeningFlow.storage_soon(self) and not modal_up() and not report_box.visible and not is_instance_valid(cutscene) and not is_instance_valid(talk) and not is_instance_valid(map_scene):
+	if terr.logistics.overflowing() and not OpeningFlow.storage_soon(self) and not TownWindows.answer_up(self) and not windows_up() and not is_instance_valid(shop_screen) and not leaving:  # 큰 창에서 하던 일이 넘치게 했으면 그 창을 닫은 뒤에
 		GameStore.now.first("first_overflow", "Discard", show_overflow)  # 처음이면 세바스 먼저 (C-061)
 	_opening_wait -= delta
 	if _opening_wait <= 0.0:  # 서장 (C-139): 0.5초마다 지금 단계 조건
 		_opening_wait = 0.5
 		opening_check()
+		SmithyGuide.check(self)  # 대장간: 목걸이 다음 무기 주문 → 장착
 		OpeningFlow.main_check(self)  # 새 이야기의 장 제목 · 세바스 한 줄 (C-321)
 		_unlock_check()  # 열림 사슬 (C-148)
 		_cellar_check()  # 지하실이 열릴 때 (C-154)
+		if the_run != null and the_run.spoils.quest_rewards_pending():  # 다른 창 때문에 미뤄 둔 퀘스트 보상
+			TownWindows.open_quest_reward(self)
 	if _unlock_bubble_left > 0.0:
 		_unlock_bubble_left -= delta
 		unlock_bubble.visible = _unlock_bubble_left > 0.0
@@ -394,6 +399,8 @@ func _process(delta: float) -> void:
 			WorkMotion.add_pops(terr.logistics.deposits)  # 일꾼 머리 위 +n (C-179)
 		terr.logistics.deposits.clear()
 	report_panel.visible = report_box.visible
+	cellar.calls = in_cellar and terr.research.calls(terr)
+	report_veil.visible = report_box.visible or portal_box.visible
 	shade_now.color.a = move_toward(shade_now.color.a, SHADE_ALPHA if TownWindows.center_window_up(self) else 0.0, SHADE_ALPHA * delta / SHADE_SECONDS)
 	ledger_ui.tick()
 	_camera_keys(delta)
@@ -555,7 +562,7 @@ func _typing() -> bool:
 
 
 ## 연출 · 대화창이 화면을 덮고 있나 (C-327): 장 제목 · 글 장면 · 세바스 대화창 · 축제 · 지도 연출 · 출정. 그동안 뒤 지도가 안 움직임
-func _scene_up() -> bool:
+func scene_up() -> bool:
 	for node: Variant in [cutscene, talk, _fx, map_scene, departure]:
 		if is_instance_valid(node):
 			return true
@@ -564,7 +571,7 @@ func _scene_up() -> bool:
 
 ## 카메라: WASD·화살표 · 화면 가장자리 (controls.md 3장). 창이 떠 있거나 글자 치는 중 · 연출 중 (C-291 · C-327)이면 안 움직임
 func _camera_keys(delta: float) -> void:
-	if report_box.visible or modal_up() or _typing() or _scene_up() or is_instance_valid(day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
+	if report_box.visible or modal_up() or _typing() or scene_up() or is_instance_valid(day_map):  # 낮 지도 창이 열려 있으면 그 지도만 움직임 (C-309)
 		return
 	# C-019: WASD·화살표 = 다시 카메라 이동 (C-017 영주 걷기 꺼 둠)
 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
@@ -681,7 +688,7 @@ func bed_minute() -> float:
 	return TerritoryHud.DAY_START + terr.work_end()
 
 
-## 대장간 주문이 완성되는 시각 (06:00부터 분, C-273): 새벽 06:00, 조용한 날은 잠드는 시각 (하루가 거기서 닫힘)
+## 대장간 주문이 아무리 늦어도 완성되는 시각 (06:00부터 분, C-273): 새벽 06:00, 조용한 날은 잠드는 시각 (하루가 거기서 닫힘)
 func order_end() -> int:
 	return terr.sleep_minute() if the_run != null and the_run.manual_bedtime() else TerritoryLogic.NIGHT_END
 
@@ -733,6 +740,7 @@ func _run_hours() -> void:
 	var hour_before: int = terr.hour
 	terr.gate.opening = the_run.opening != null and the_run.opening.active()  # 서장 동안엔 숙련 지원자가 안 옴 (C-186)
 	var lines: Array[String] = terr.work_until(elapsed)
+	_take_forged()
 	for line in lines:
 		add_event(line)
 	for line in the_run.beds.sync():  # 다친 동료의 HP (1시간마다)
@@ -777,7 +785,7 @@ func _input(event: InputEvent) -> void:
 		leave_cellar()
 		get_viewport().set_input_as_handled()
 		return
-	if _scene_up() and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 연출 중엔 확대 · Home도 (C-327)
+	if scene_up() and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 연출 중엔 확대 · Home도 (C-327)
 		get_viewport().set_input_as_handled()
 		return
 	if in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
@@ -795,7 +803,7 @@ func _input(event: InputEvent) -> void:
 		grid_view.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, grid_view.size / 2.0)
 		get_viewport().set_input_as_handled()
 		return
-	if _window_key(event):
+	if not scene_up() and _window_key(event):  # 장 제목 · 대화 위로 창을 열지 않음
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기
@@ -905,6 +913,8 @@ func set_speed(speed: int) -> void:
 
 
 ## 열림 사슬 (C-148): 조건을 다시 보고, 새로 열린 건물이 있으면 알림 한 줄 · 사건 기록 · 세바스 말풍선 (대화창 아님, 시계 안 멈춤 · 혼자 하기면 없음)
+var _plans_wait: Array[String] = []
+
 func _unlock_check() -> void:
 	var guiding: bool = guide_flow != null and guide_flow.hard_active()  # 1일 따라 하기 동안은 기록에만
 	var fresh: Array[String] = the_run.sync_unlocks() if the_run != null else terr.unlocks.check(terr)
@@ -928,7 +938,13 @@ func _unlock_check() -> void:
 		add_event(line)
 		if not guiding:
 			prompt.text = line
-	while not terr.research.announce.is_empty():  # 연구 끝 (C-154): 알림 줄 (사건 기록 줄은 영지 사건으로 이미)
+	if TownWindows.answer_up(self):  # 큰 알림 카드는 결산 · 대화가 끝난 뒤에 (그 위에 겹치거나 못 보고 지나가지 않게)
+		_plans_wait.append_array(plans)
+		plans.clear()
+	else:
+		plans = _plans_wait + plans
+		_plans_wait = []
+	while not TownWindows.answer_up(self) and not terr.research.announce.is_empty():  # 연구 끝 (C-154): 알림 줄 (사건 기록 줄은 영지 사건으로 이미)
 		var research_id: String = terr.research.announce.pop_front()
 		prompt.text = ResearchLogic.finish_line(research_id)
 		_show_done_card(research_id)
@@ -942,12 +958,26 @@ func _unlock_check() -> void:
 		refresh()
 
 
-## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르거나 DONE_CARD_SECONDS 뒤에 사라짐.
+## 연구가 끝났다는 큰 알림 (C-306): 화면 위 가운데 · 누르면 지하실의 연구 창으로 · DONE_CARD_SECONDS 뒤에 사라짐
 const DONE_CARD_SECONDS: float = 9.0
 
 func _show_done_card(research_id: String) -> void:
-	_show_card("ResearchDone", 96.0, "✔ 「%s」 연구가 끝났습니다\n%s" % [ResearchLogic.data(research_id).display_name,
-		ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "누르면 닫힘")
+	_show_card("ResearchDone", 96.0, "✔ 「%s」 연구가 끝났습니다\n%s\n누르면 지하실 연구 창이 열립니다" % [ResearchLogic.data(research_id).display_name,
+		ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "지하실로 내려가 다음 연구 고르기", func() -> void: TownWindows.go_research(self))
+
+
+## 대장간에서 다 된 것을 바로 받음: 큰 알림. 누르면 전용 아이템은 그 동료, 무기는 대장간 창
+func _take_forged() -> void:
+	if the_run == null or terr.finished_gear.is_empty():
+		return
+	for made: Dictionary in the_run.gear_rack.take_finished():
+		smithy_told_day = -1  # 장착 안내는 나온 그날 바로
+		var own: ExclusiveData = ExclusiveData.of(String(made.id))
+		if own != null:
+			_show_card("ForgeReady", 96.0, "✔ 「%s」 완성\n%s에게 끼워졌습니다" % [own.display_name, own.owner_name], "대장간")
+		else:
+			_show_card("ForgeReady", 96.0, "✔ 「%s」 완성\n동료 상태창의 무기 칸에서 끼웁니다" % (load("res://data/equipment/%s.tres" % made.id) as EquipmentData).display_name, "대장간")
+	refresh()
 
 
 ## 새 설계도 알림 (C-307): 누르면 짓기 목록에서 그 건물이 있는 칸이 열림
@@ -1018,11 +1048,9 @@ func opening_check() -> void:
 		return
 	if leaving:  # 갈림길로 나가는 연출 중: 장 제목 · 세바스 한 줄은 밤 지도에서
 		return
-	if modal_up() or report_box.visible or is_instance_valid(cutscene) or is_instance_valid(talk) or GameStore.now.guide_busy() or is_instance_valid(map_scene):
+	if TownWindows.answer_up(self):  # 벼리는 장면 · 완성 카드도 (말이 뜨면 장면이 멈춤, C-306)
 		return
 	if lord_menu != null and lord_menu.status.visible and lord_menu.status.mode == "armor":  # 만든 전용 아이템을 보는 중: 다음 안내는 닫은 뒤 (C-264)
-		return
-	if is_instance_valid(smithy_screen) and smithy_screen.forging():  # 벼리는 장면 · 완성 카드 동안: 다음 안내는 카드를 닫은 뒤 (말이 뜨면 장면이 멈춤, C-306)
 		return
 	if edict_told and not the_run.spoils.edicts.is_empty():  # 방금 칙령을 끼움: 늘리는 법부터 말하고 다음 단계 (C-306)
 		OpeningFlow.edict_done(self)
@@ -1044,8 +1072,7 @@ func opening_check() -> void:
 		op.end_shown = true
 		refresh()
 		if guide:
-			OpeningFlow.show_chapter(self, "서장 끝 — 잿빛 송곳니")
-			GameStore.now.first_guide.say([OpeningQuest.END_LINE] as Array[String])
+			OpeningFlow.show_chapter(self, "서장 끝 — 잿빛 송곳니", func() -> void: GameStore.now.first_guide.say([OpeningQuest.END_LINE] as Array[String]))
 		return
 	if windows_up() or is_instance_valid(shop_screen) or (lord_menu != null and lord_menu.is_open()):  # 창 (창고 · 연구 · 대장간 · 상점 · 영주 메뉴)을 보는 중: 장 제목 · 세바스 한 줄 · 고리는 창을 닫은 뒤 (완료 기록 · 보상은 위에서 이미 함)
 		return
@@ -1073,6 +1100,17 @@ func opening_check() -> void:
 		OpeningFlow.show_chapter(self, OpeningQuest.chapter_title(chapter), say_step)
 	elif say_step.is_valid():
 		say_step.call()
+
+
+## 대장간 안내 (SmithyGuide): 고리를 띄워 이끄는 중 · 마지막으로 말한 날
+var smithy_led: bool = false
+var smithy_told_day: int = -1
+
+
+## 서장이 곧 할 말이 없나 (지금 낮 단계의 세바스 말을 이미 했음)
+func opening_quiet() -> bool:
+	var cur: Dictionary = the_run.opening.current(false)
+	return not the_run.opening.active() or cur.is_empty() or bool(cur.night) or _opening_said == String(cur.id)
 
 
 ## 공사 중인 대장간 ({} = 없음). 다 지은 것은 SmithyWork.smithy(terr)
@@ -1536,8 +1574,7 @@ func calm() -> bool:
 
 ## 지도 위 연출을 시작할 때 (C-231): 영주 메뉴 · 안내 고리를 치움 (끝나도 남아 있지 않게). 기다리던 안내는 그대로
 func _clear_for_scene() -> void:
-	if lord_menu != null:
-		lord_menu.close()
+	TownWindows.make_room(self)
 	if GameStore.now.first_guide != null:
 		GameStore.now.first_guide.stop_ring()
 
@@ -1847,6 +1884,7 @@ func play_confessions(pairs: Array, i: int) -> void:
 
 ## 연출 하나를 띄움 (CanvasLayer 위, 끝나면 then)
 func play_fx(start: Callable, then: Callable) -> void:
+	TownWindows.make_room(self)
 	var layer := CanvasLayer.new()
 	layer.layer = 15
 	add_child(layer)
@@ -1910,6 +1948,7 @@ var dusk_seen: Dictionary = {}
 
 ## 글 장면 창 (C-075, screens.md): 다 보거나 건너뛰면 then. 보는 동안 시계 멈춤 (_cutscene으로 셈)
 func play_story(story: StoryScript, then: Callable) -> void:
+	TownWindows.make_room(self)
 	var layer := CanvasLayer.new()
 	layer.layer = 20
 	add_child(layer)
@@ -1939,6 +1978,7 @@ func _after_gate() -> void:
 ## 「장부에 오르기」 대화창 (C-136 · C-150): 세바스 대화창 · 시계 멈춤 → 이름 칸 「잿불 마을」 · 할 일 「감찰 D-n」이 켜짐
 func _show_ledger(then: Callable) -> void:
 	var hans: bool = terr.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
+	TownWindows.make_room(self)
 	var lines: Array[String] = SEBAS_LEDGER.duplicate()
 	lines.append(LEDGER_HANS if hans else LEDGER_SELF)
 	var layer := CanvasLayer.new()
@@ -2030,8 +2070,6 @@ func refresh() -> void:
 	TodoSide.refresh_todos(self)
 	if the_run != null and the_run.spoils.quest_rewards_pending():  # 낮 퀘스트 보상 (C-141): 그 자리에서
 		(func() -> void: TownWindows.open_quest_reward(self)).call_deferred()
-	if the_run != null and the_run.quests != null and the_run.quests.dot and not windows_up():  # 처음 서브 퀘스트 (C-141)
-		GameStore.now.first("first_side_quest", "JournalButton")
 	if tabs != null:
 		tabs.refresh()
 	if lord_menu != null:
@@ -2254,7 +2292,12 @@ func ask_demolish(b: Dictionary) -> void:
 	var unfinished: bool = b.days_left > 0
 	var notes: Array[String] = []
 	var back: Dictionary = terr.demolish_refund(b)
-	notes.append("낸 비용을 전부 돌려받습니다" if unfinished else ("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
+	if unfinished and back.is_empty():
+		notes.append("아직 낸 비용이 없어 돌려받을 것도 없습니다")
+	elif unfinished:
+		notes.append("낸 비용 전부를 돌려받습니다 (%s)" % _cost_text(back))
+	else:
+		notes.append(("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
 	var workers: int = terr.book.seated(b.uid).size()
 	if workers > 0:
 		notes.append("일하던 %d명이 일자리를 잃습니다" % workers)
@@ -2270,14 +2313,33 @@ func ask_demolish(b: Dictionary) -> void:
 		if not cut.is_empty():
 			notes.append("상한이 %s 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % BattleTypes.josa(" · ".join(cut), "으로", "로"))
 	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
-	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [terr.home_name(b), level, ConfirmBox.obj(terr.home_name(b))], notes, func() -> void:
+	var fresh: bool = terr.is_new_site(b)  # 짓는 중 = 「취소」, 서 있는 건물 = 「철거」
+	var ask: String = "%s 공사를 취소하시겠습니까?" % terr.home_name(b) if fresh else "%s%s%s 철거하시겠습니까?" % [terr.home_name(b), level, ConfirmBox.obj(terr.home_name(b))]
+	ConfirmBox.ask(ask, notes, func() -> void:
 		if terr.by_uid(b.uid).is_empty():
 			return
 		terr.demolish(b.uid)
 		if selected_uid == b.uid:
 			selected_uid = 0
-		prompt.text = "%s 철거 — %s" % [data.display_name, "낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다."]
-		add_event("%s 철거" % data.display_name)
+		var done: String = "%s %s" % [data.display_name, "공사 취소" if fresh else "철거"]
+		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else ("낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다.")]
+		add_event(done)
+		refresh())
+
+
+## 업그레이드 취소 확인 창 (공사 줄 ✕ · 건물 창 [업그레이드 취소]): 건물은 원래 레벨로 남음
+func ask_cancel_upgrade(b: Dictionary) -> void:
+	var bname: String = terr.home_name(b)
+	var paid: Dictionary = terr.bound(b)
+	var notes: Array[String] = ["건물은 %d레벨 그대로 남습니다" % int(b.get("level", 1)),
+		"낸 비용 전부를 돌려받습니다 (%s)" % _cost_text(paid) if not paid.is_empty() else "아직 낸 비용이 없어 돌려받을 것도 없습니다"]
+	ConfirmBox.ask("%s 업그레이드를 취소하시겠습니까?" % bname, notes, func() -> void:
+		if not terr.by_uid(b.uid).get("upgrading", false):  # 묻는 사이 끝남
+			return
+		var back: Dictionary = terr.cancel_upgrade(b.uid)
+		var done: String = "%s 업그레이드 취소" % bname
+		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else "낸 비용을 전부 돌려받았다."]
+		add_event(done)
 		refresh())
 
 
@@ -2374,7 +2436,7 @@ func _ruin_view(ruin_id: String) -> void:
 			parts.append("%s %d" % [Goods.title(res), int(debris[res])])
 		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s가 나오고 빈 땅이 돼요." % [minutes, " · ".join(parts)], 13)
 	else:
-		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 쓸 만한 것과 재료가 나와요." % minutes, 13)
+		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s, 그리고 빈 땅이 생겨요." % [minutes, terr.loot_text(ClearWork.ruin_loot(r))], 13)
 	if not job.is_empty():
 		var state: String = "치우는 중 · %d분 남음" % ClearWork.clear_minutes_left(terr, job) if terr.logistics.crew_on_clear(String(job.key), false) > 0 \
 			else ("길이 막힘 (옆 칸이 막혀 건축공이 닿지 못함)" if bool(job.get("blocked", false)) else "공사 줄 %d번째" % WorkSide.queue_rank(self, String(job.key)))
@@ -2397,7 +2459,8 @@ func show_exclusive(data: ExclusiveData) -> void:
 	for h: Dictionary in the_run.hunter_list:
 		if String(h.get("named", "")) == data.owner:
 			lord_menu.open_gear(String(h.id), "armor")
-			lord_menu.status.stage.beam("armor")
+			if the_run.gear_rack.exclusive_made(data.owner):
+				lord_menu.status.stage.beam("armor")
 			return
 
 
@@ -2608,7 +2671,7 @@ func ui_blocking() -> bool:
 
 ## 가운데 창 (포탈 창과 같은 틀, 떠 있는 동안 시계 멈춤): 제목 + 내용 상자
 func _open_modal(text: String) -> VBoxContainer:
-	hud.close_popup()
+	TownWindows.make_room(self)
 	modal_kind = "modal"
 	for child in portal_box.get_children():
 		portal_box.remove_child(child)

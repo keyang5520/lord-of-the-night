@@ -167,7 +167,7 @@ func _night(gs: Node) -> void:
 		return
 	_check(gs.run.portal_pick == "" and gs.run.deploy_site != "w_t7", "이 밤만 (다음 밤 출전 위치는 그대로)")
 	night.flags["seen:village:" + night.village_id("w_t7")] = true
-	for level: int in [1, 2]:
+	for level: int in [0, 1]:
 		night.site_work.set_portal_level(level)
 		if not is_instance_valid(scene._village_screen):
 			scene._open_village("w_t7")
@@ -179,8 +179,8 @@ func _night(gs: Node) -> void:
 		_check(is_instance_valid(map), "포탈 %d레벨: 이은 마을의 포탈을 누르면 지도" % level)
 		if not is_instance_valid(map):
 			return
-		if level == 1:
-			_check(map._targets.keys() == ["castle"] and map._blocked.size() == 4, "1레벨: 성만 고를 수 있고 마을은 흐림")
+		if level == 0:
+			_check(map._targets.keys() == ["castle"] and map._blocked.size() == 4, "성의 포탈이 없으면: 성만 고를 수 있고 마을은 흐림")
 			await _point(map._site_pos("e_t14"))
 			await _shot("night1")
 			await _click(map._site_pos("e_t14"))
@@ -199,7 +199,7 @@ func _night(gs: Node) -> void:
 			await _shot("night2")
 			await _click(map._site_pos("e_t14"))
 			await _wait(12)
-			_check(night.site == "e_t14" and night.minutes == at_min and night.portal_hops_left == night.portal_hops_max - 1, "방앗간 마을로 0분에 건너감 (남은 %d)" % night.portal_hops_left)
+			_check(night.site == "e_t14" and night.minutes == at_min, "포탈 1레벨로 방앗간 마을에 0분에 건너감")
 			_check(not is_instance_valid(scene._portal_map) and not is_instance_valid(scene._village_screen), "지도와 마을 화면이 닫힘")
 			await _shot("night3")
 	scene._act("portal_hop")

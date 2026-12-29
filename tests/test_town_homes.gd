@@ -412,7 +412,7 @@ func _test_clinic() -> void:
 	clinic.level = 3
 	_check(EveningVisits.clinic_slots(t) == 10 and t.home_name(clinic) == "대병원", "3레벨 = 대병원: 사혈 10명")
 	clinic.level = 2
-	_check(BuildingLevels.upgrade_cost(t, {"id": "herb_hut", "level": 1}) == {"gold": 20, "plank": 10, "brick": 10} and BuildingLevels.upgrade_cost(t, clinic) == {"gold": 30, "plank": 15, "brick": 15}, "올리는 값: 병원 20 · 10 · 10 → 대병원 30 · 15 · 15")
+	_check(BuildingLevels.upgrade_cost(t, {"id": "herb_hut", "level": 1}) == {"gold": 45, "wood": 19, "stone": 19, "plank": 15, "brick": 15} and BuildingLevels.upgrade_cost(t, clinic) == {"gold": 68, "wood": 29, "stone": 29, "plank": 23, "brick": 23}, "올리는 값: 병원은 옛 병원 건설비 → 대병원은 그 1.5배")
 	t.book.policy = "light"
 	for p in t.book.people:
 		p.blood_vol = 100

@@ -155,6 +155,10 @@ func badge_rect(id: String) -> Rect2:
 	return Rect2(top + Vector2(-w / 2.0, -26), Vector2(w, 20))
 
 
+## 연구대 위 느낌표를 보일까 (ResearchLogic.calls, 영지 화면이 넣어 줌)
+var calls: bool = false
+
+
 func badge_text(id: String) -> String:
 	match id:
 		"jail":
@@ -490,6 +494,9 @@ func _draw_top() -> void:
 	for id: String in BADGE_IDS:
 		if _spot_on(id) and actors.is_empty():
 			_badge(id)
+			if id == "desk" and research != null and calls:  # 끝난 연구를 안 봤거나 쉬는 중
+				var r: Rect2 = badge_rect(id)
+				LieUi.exclaim(_top, Vector2(r.get_center().x, r.position.y - 20.0), 44.0)
 	if tone.a > 0.0:
 		_top.draw_rect(Rect2(Vector2.ZERO, size), tone)
 

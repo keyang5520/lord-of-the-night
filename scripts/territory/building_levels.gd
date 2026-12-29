@@ -62,7 +62,7 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"shop":
 			add.call("stock", "물건 수량", "+%d" % roundi(t.level_bonus(id, level)))
 		"portal":
-			add.call("hops", "한 밤 건너가기", "%d번" % at.call((load("res://data/field/rules.tres") as FieldRules).portal_hops) if level > 1 else "2레벨부터")
+			add.call("hops", "이은 마을끼리 건너가기", "제한 없음")
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 동료", "%d명" % (t.rules.guild_slots_story[mini(level, 3)]))
 		"hunting_lodge":
@@ -166,7 +166,7 @@ static func _give_blueprint_mats(t: TerritoryLogic, id: String) -> void:
 		t.gain(key, int(bonus[key]))  # 상한을 넘으면 넘친 물건 창 (logistics)
 
 
-## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 1.5 / × 2.5 + 밤 재료). 더 못 올리면 {}
+## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 2.5 / × 5 (금화는 × 1.75 / × 3) + 밤 재료, 적어도 금화 15 / 45). 더 못 올리면 {}
 static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var level: int = b.get("level", 1)
@@ -180,15 +180,20 @@ static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 	var base: Dictionary = data.cost()
 	for key: String in base:
 		if base[key] > 0:
-			cost[key] = ceili(base[key] * mult)
+			cost[key] = ceili(base[key] * (t.rules.upgrade_gold_mult[level - 1] if key == "gold" else mult))
 	# 업그레이드는 가공 재료로 (C-021): 나무 → 판자 · 돌 → 벽돌 (절반)
 	for pair: Array in [["wood", "plank"], ["stone", "brick"]]:
 		if cost.has(pair[0]):
 			cost[pair[1]] = int(cost.get(pair[1], 0)) + ceili(int(cost[pair[0]]) / 2.0)
 			cost.erase(pair[0])
+		var over: int = int(cost.get(pair[1], 0)) - t.rules.upgrade_refined_max[level - 1]
+		if over > 0:  # 넘는 가공품은 원재료 두 배로
+			cost[pair[1]] = t.rules.upgrade_refined_max[level - 1]
+			cost[pair[0]] = mini(over * 2, t.rules.upgrade_raw_max[level - 1])
 	var extra: Dictionary = data.upgrade_items[level - 1]
 	for key: String in extra:
 		cost[key] = cost.get(key, 0) + int(extra[key])
+	cost["gold"] = maxi(int(cost.get("gold", 0)), t.rules.upgrade_gold_min[level - 1])  # 금화가 안 들던 건물도 조금은
 	var off: int = int(t.quest_board.discounts.get(String(b.id), 0))  # 의뢰 보상 「업그레이드 할인」 (C-114)
 	if off > 0:
 		for key: String in cost:

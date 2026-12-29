@@ -16,6 +16,7 @@ const CHEATS: Dictionary = {
 	"immortal": ["우리 편 무적", "영주와 동료 HP가 안 줄어듦"],
 	"dummy": ["적 HP 회복", "한 방에 쓰러지지 않으면 적 HP가 바로 참"],
 	"exclusive": ["전용 아이템", "고른 동료가 모두 자기 전용 아이템을 낀 채로 (C-264)"],
+	"forms": ["변형 스킬", "고른 영주 스킬을 모두 강적의 심장으로 바뀐 모양으로"],
 	"no_dawn": ["시간 제한 없음", "새벽빛이 안 옴"],
 }
 
@@ -101,6 +102,10 @@ static func build() -> EncounterData:
 static func apply_cheats(logic: DarkBattleLogic) -> void:
 	if logic.is_over():
 		return
+	if on("forms"):
+		for i in logic.lord_skills.size():
+			if not logic.lord_skills[i].evolved:
+				logic.lord_skills[i] = LordTraining.evolved_form(logic.lord_skills[i])
 	if on("blood"):
 		logic.carried_blood = logic.dark.blood_max
 	if on("cooldown"):

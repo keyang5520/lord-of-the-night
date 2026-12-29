@@ -14,8 +14,9 @@ step = 3
 parents = PackedStringArray("store_mid")
 opens_building = PackedStringArray()
 cost = {
-"brick": 6,
-"plank": 6
+"brick": 20,
+"gold": 45,
+"plank": 20
 }
 hours = 10
 note = "중형 창고 → 대형 창고"

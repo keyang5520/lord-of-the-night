@@ -142,12 +142,12 @@ func _refines_and_bosses() -> void:
 	_check(logic.snatch_cooldown() < plain, "재사용 %.2f → %.2f초" % [plain, logic.snatch_cooldown()])
 	run.training.skill_offer = {}
 	run.training.skill_done["lord"] = 2
-	_check(run.training.next_skill_pick().is_empty(), "강적을 안 이겼으면 새 스킬 없음")
+	_check(run.training.next_skill_pick().is_empty(), "강적을 안 이겼으면 고를 것 없음")
 	run.territory.strong_kills = 1
 	offer = run.training.next_skill_pick()
-	_check(bool(offer.get("boss", false)) and offer.ids.size() == 3 and offer.ids.all(func(id: String) -> bool: return id.begins_with("dh_") and not RescueLog.oath_skill_ids().has(id)), "경계 강적 하나 → 서약에 없는 스킬 셋 중 하나 %s" % [offer.ids])
+	_check(bool(offer.get("boss", false)) and offer.ids.all(func(id: String) -> bool: return id.begins_with("refine_")), "경계 강적 하나 → 아는 스킬이 없으면 강화 %s" % [offer.ids])
 	run.training.choose_skill(String(offer.ids[0]))
-	_check(run.training.lord_known().size() == 1 and run.training.next_skill_pick().is_empty() and int(run.training.skill_done["lord"]) == 2, "하나 배우면 끝 (레벨업은 그대로)")
+	_check(run.training.lord_known().is_empty() and run.training.next_skill_pick().is_empty() and int(run.training.skill_done["lord"]) == 2, "하나 고르면 끝 (새 스킬은 안 배움 · 레벨업은 그대로)")
 
 
 ## C-308: 길드가 없어도 두 칸, 길드 레벨마다 하나씩
@@ -212,7 +212,7 @@ func _night() -> void:
 	night.recruited.connect(run.rescue_log.on_rescued)
 	_win(night, run)
 	_check(run.opening.is_done("p_rescue") and _known(run) == ["dh_bless"] and run.rescue_log.oath_scenes.is_empty() and run.hunter_list.size() == 1 and String(run.hunter_list[0].named) == "h_brann", "이기면 브란 합류 · 피의 가호 하나 · 서약 장면은 전투 안에서 봄")
-	_check(run.gear_rack.exclusives.get("h_brann", "") == "core" and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "브란의 전용 재료 · 그 밤부터 함께 %s" % [night.party_ids])
+	_check(not run.gear_rack.exclusives.has("h_brann") and night.party_ids.size() == 2 and run.tonight_party_ids().size() == 2, "전용 재료는 아직 (숨은 자리) · 그 밤부터 함께 %s" % [night.party_ids])
 	_check(_reload(run).prologue_mates().size() == 1 and String(night.pin_here().get("kind", "")) != "breath", "저장 · 불러와도 동행 · 아직 숨 고르기 자리 없음")
 	_check(String(run.opening.current(true).id) == "p_return1", "이기면 울음소리 → 귀환 단계")
 	_check(run.quests.main_site(night.flags) == OpeningQuest.HOME_SITE and not night.map.site(OpeningQuest.HOME_SITE).is_empty(), "귀환 단계의 자리는 성 (%s)" % run.quests.main_site(night.flags))

@@ -1227,7 +1227,7 @@ func guide_hidden() -> void:
 		return
 	for near in night.neighbor_list(night.site):
 		var id: String = night.hidden_id_of(String(near))
-		if id != "" and not night.hidden_known(id):
+		if id != "" and not night.hidden_known(id) and not (NightMapLogic.HIDDEN[id] as Dictionary).has("core"):
 			night.reveal_hidden(id, "그레이가 코를 킁킁거린다. 「…이쪽. 바위 너머에 길이 있어.」")
 
 

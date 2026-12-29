@@ -26,10 +26,10 @@ func _test_map() -> void:
 	for s in map.sites:
 		var key: String = "%s/%s" % [s.realm, s.kind]
 		counts[key] = int(counts.get(key, 0)) + 1
-	_check(map.sites.size() == 340 and map.roads.size() == 351, "자리 340 · 길 351 (C-320) (%d · %d)" % [map.sites.size(), map.roads.size()])
+	_check(map.sites.size() == 345 and map.roads.size() == 356, "자리 345 · 길 356 (%d · %d)" % [map.sites.size(), map.roads.size()])
 	for realm in REALMS:
 		_check(int(counts.get(realm + "/trunk", 0)) == 23 and int(counts.get(realm + "/branch", 0)) >= 22 and int(counts.get(realm + "/twig", 0)) >= 28, "%s: 줄기 23 · 가지 %d · 잔가지 %d" % [NightMapData.REALMS[realm].name, int(counts.get(realm + "/branch", 0)), int(counts.get(realm + "/twig", 0))])
-	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 6, "대각선 포탈 4 · 성 1 · 숨은 칸 6")
+	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 11, "대각선 포탈 4 · 성 1 · 숨은 칸 11")
 	# 띠 (C-175): 줄기 칸 1~7 · 8~14 · 15~17 · 18~23, 띠 원은 안쪽부터 커짐
 	var band_ok: bool = true
 	for s in map.sites:
@@ -75,7 +75,7 @@ func _test_map() -> void:
 	var kinds: Dictionary = {}
 	for r in map.roads:
 		kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
-	_check(int(kinds.get("cross_link", 0)) == 4 and int(kinds.get("cross_path", 0)) == 4 and int(kinds.get("cross_portal", 0)) == 5 and int(kinds.get("hidden", 0)) == 6, "닿는 길 4 · 오솔길 4 · 포탈 길 4곳 (가운데 거점이면 둘로) · 숨은 길 6 (%s)" % str(kinds))
+	_check(int(kinds.get("cross_link", 0)) == 4 and int(kinds.get("cross_path", 0)) == 4 and int(kinds.get("cross_portal", 0)) == 5 and int(kinds.get("hidden", 0)) == 11, "닿는 길 4 · 오솔길 4 · 포탈 길 4곳 (가운데 거점이면 둘로) · 숨은 길 11 (%s)" % str(kinds))
 	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "cross").all(func(s: Dictionary) -> bool: return s.role == "base" and int(s.band) == 2 and int(s.enemy_level) == 7), "대각선 포탈 4 = 2띠 포탈 거점 (적 Lv7)")
 	_check(map.roads.filter(func(r: Dictionary) -> bool: return String(r.kind).begins_with("cross")).all(func(r: Dictionary) -> bool: return int(map.site(r.a).get("band", 0)) <= 3 and int(map.site(r.b).get("band", 0)) <= 3), "닿는 길은 4띠에 안 닿음 (문지기를 돌아갈 수 없음)")
 	var moved: Dictionary = NightMapLogic.migrate_site_flags({"base_open:x_ne": true, "seen:x_sw": true, "seen:w_t1": true, "base_closed:x_es": 4})
@@ -114,11 +114,14 @@ func _test_clock() -> void:
 func _test_route() -> void:
 	var night: NightMapLogic = _night(6)
 	night.flags["seen:w_t1"] = true
-	_check(night.site_visible("w_t2") and not night.can_move("w_t2") and night.move_block_reason("w_t2").begins_with("먼 자리"), "이웃이 아닌 자리는 보여도 한 번에 못 감 → 자동 이동 미리보기 (%s)" % night.move_block_reason("w_t2"))
+	_check(night.site_visible("w_t2") and not night.can_move("w_t2") and night.move_block_reason("w_t2").begins_with("먼 자리"), "이웃이 아닌 자리는 보여도 한 번에 못 감 → 길을 따라 자동 이동 (%s)" % night.move_block_reason("w_t2"))
 	var way: Dictionary = night.first_way("e_t2")
-	_check(night.site_visible("e_t2") and int(night.auto_route("e_t2").minutes) < 0 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 60, "가 본 길이 없는 먼 자리 = 처음 가는 길: 먼저 누를 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
-	_check("\n".join(night.hover_lines("e_t2")).contains("처음 가는 길 — 빛나는 옆 칸부터 한 칸씩 (2칸 · ") and night.pin_tooltip("e_t2").contains("처음 가는 길") and not night.pin_tooltip("e_t2").contains("미리보기"), "처음 가는 길은 마우스 글 · 살펴보기 글이 같은 말 (%s)" % "\n".join(night.hover_lines("e_t2")))
+	_check(night.site_visible("e_t2") and bool(night.auto_route("e_t2").fresh) and int(night.auto_route("e_t2").minutes) == 60 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 60, "가 본 길이 없는 먼 자리도 안 가 본 칸을 거쳐 감 = 처음 가는 길: 먼저 지날 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
+	_check("\n".join(night.hover_lines("e_t2")).contains("2칸 · ") and "\n".join(night.hover_lines("e_t2")).contains("처음 가는 길") and night.pin_tooltip("e_t2").contains("처음 가는 길"), "처음 가는 길은 마우스 글 · 살펴보기 글이 같은 말 (%s)" % "\n".join(night.hover_lines("e_t2")))
 	_check(night.first_way("w_t2").is_empty() and night.first_way("e_t1").is_empty() and night.first_way("n_t14").is_empty(), "가 본 길이 있는 먼 자리 · 옆 칸 · 안개 너머는 처음 가는 길이 아님")
+	var refused: Array = night.visible_sites().keys().filter(func(id: String) -> bool: return id != night.site and not night.can_move(id) and int(night.auto_route(id).minutes) < 0)
+	_check(refused.is_empty(), "첫 자리에서 보이는 칸은 모두 한 번에 갈 수 있음 (거절 %s)" % [refused])
+	_check(int(night.auto_route("n_t14").minutes) < 0 and not bool(night.auto_route("w_t2").fresh), "안개 너머는 그대로 못 감 · 가 본 길이 있으면 가 본 칸만 지남")
 	_check(night.movable_neighbors().size() == 4 and night.can_move("n_t1") and night.can_move("e_t1") and night.can_move("s_t1"), "성 이웃 4곳 (네 방향 줄기 1칸)")
 	_check(not night.can_move("castle"), "성에 있으면 성으로는 이동 없음")
 	_check(night.route("castle", "w_t5").minutes == 150 and night.route("castle", "n_t7").minutes == 210, "가장 빠른 길: 성 → 서 5칸 2시간 30분 · 북 거점 ① 3시간 30분 (모두 30분씩)")

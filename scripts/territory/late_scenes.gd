@@ -26,7 +26,7 @@ func _mate(named: String) -> bool:
 
 ## 고르기 하나: 누르면 결과를 적고, 말한 뒤 결과 줄
 func _pick(node_name: String, text: String, name: String, how: String, after: Array) -> Dictionary:
-	return {"name": node_name, "text": text, "on": func() -> Array:
+	return {"name": node_name, "text": LieThread.option_text(_run, text, LateDays.outcomes(_run, name)[how]), "on": func() -> Array:
 		var line: String = LateDays.answer(_run, name, how)
 		_log(line)
 		return after + [_say("", line)]}
@@ -48,9 +48,9 @@ func _varg() -> Array:
 	steps.append({"do": "choice", "who": "varg", "text": "이 마을 선금이오. 사람 수대로 세어 왔으니 거스름은 필요 없소.", "options": [
 		_pick("Late_back", "「돌려줄게. 우리는 안 파는 물건이라서.」", "varg", "back", [_say("mirabel", "돌려줄게. 우리는 안 파는 물건이라서.", "smug"),
 			_say("varg", "하! 안 파는 물건이 제일 비싸게 팔리지."), _say("", "토빈이 금화를 돌려줍니다. 두 손으로, 아주 멀리서.")]),
-		_pick("Late_kept", "「고마워. 콜록, 약값에 보탤게.」 (금화 +%d)" % _t.rules.late_coin, "varg", "kept", [_say("mirabel", "고마워요. 콜록, 약값에 보탤게요.", "cough"),
+		_pick("Late_kept", "「고마워. 콜록, 약값에 보탤게.」", "varg", "kept", [_say("mirabel", "고마워요. 콜록, 약값에 보탤게요.", "cough"),
 			_say("varg", "…받는 사람은 처음이군."), _say("sebas", "영수증을 써 드릴까요? 돌려받으실 일은 없겠지만.", "smile")]),
-		_pick("Late_asked", "「당신은 얼마였는데?」 (위험)", "varg", "asked", [_say("mirabel", "당신은 얼마였는데?", "troubled"),
+		_pick("Late_asked", "「당신은 얼마였는데?」", "varg", "asked", [_say("mirabel", "당신은 얼마였는데?", "troubled"),
 			_say("", "바르그가 처음으로 입을 다뭅니다. 금니가 안 보이니 다른 사람 같습니다."), _say("varg", "…여섯 살 때, 은화 두 닢. 비싼 편이었소."),
 			_say("", "바르그는 말에 오르고도 한참 가지 않습니다. 그러다 갑니다.")])]})
 	return steps
@@ -71,11 +71,11 @@ func _after() -> Array:
 		steps.append_array([_say("tobin", "무슨 소리야. 영주님은 어젯밤 기도하셨… 아니, 주무셨… 뭐였더라?"), _say("", "세 사람이 세 가지로 대답합니다. 모두 감싸 주려는 얼굴입니다. 그래서 더 어긋납니다."),
 			_say("niko", "셋 다예요?"), _say("mirabel", "콜록… 바쁜 밤이었어.", "cough")])
 	steps.append({"do": "choice", "who": "niko", "text": "저는 이제 어떻게 되나요? 본 사람은… 어떻게 되나요?", "options": [
-		_pick("Late_home", "「집에 가. 본 대로 말해도 돼.」" + ("" if LieThread.trusted(_run) else " (위험)"), "after", "home", [_say("mirabel", "집에 가. 본 대로 말해도 돼.", "smug"),
+		_pick("Late_home", "「집에 가. 본 대로 말해도 돼.」", "after", "home", [_say("mirabel", "집에 가. 본 대로 말해도 돼.", "smug"),
 			_say("niko", "정말요? 아무도 안 믿을 텐데요."), _say("mirabel", "응. 나도 매일 겪어.", "troubled")]),
-		_pick("Late_stay", "「투구부터 벗어. 여기선 화분으로 써.」 (영지민 +1)", "after", "stay", [_say("mirabel", "투구부터 벗어. 여기선 화분으로 써.", "pout"),
+		_pick("Late_stay", "「투구부터 벗어. 여기선 화분으로 써.」", "after", "stay", [_say("mirabel", "투구부터 벗어. 여기선 화분으로 써.", "pout"),
 			_say("niko", "…저 북도 칠 줄 알아요. 밥 먹으라고 칠까요?"), _say("", "그날부터 잿불령은 끼니마다 북소리가 납니다. 진군 북밖에 모른답니다.")]),
-		_pick("Late_drink", "「졸리지? 눈 감아 봐.」 (피 +%d · 저울 −%d)" % [_t.rules.late_blood, _t.rules.lie_hard_scale], "after", "drink", [_say("mirabel", "졸리지? 눈 감아 봐.", "troubled"),
+		_pick("Late_drink", "「졸리지? 눈 감아 봐.」", "after", "drink", [_say("mirabel", "졸리지? 눈 감아 봐.", "troubled"),
 			_say("", "아주 조금이었습니다. 덜 자란 맛이 났습니다. 미라벨은 제 목도리를 풀어, 자국 위에 매 줍니다.")])]})
 	return steps
 
@@ -110,11 +110,11 @@ func _eyes() -> Array:
 	if love:  # 자애: 마을이 줄을 섬
 		cover = [_say("tobin", "선생님! 저부터요! 저 어제부터 팔꿈치가 웃겨요!"), _say("", "의사가 고개를 드니 줄이 생겨 있습니다. 모두 소매를 걷고 있습니다. 아픈 데가 없는 사람들이 아픈 데를 의논하고 있습니다."),
 			_say("의사", "저는 영애님의 맥을…", "doctor"), _say("", "해가 집니다. 줄은 아직 깁니다. 맨 앞은 또 토빈입니다."), _say("mirabel", "콜록… 나는 다음에 할게.", "smug")]
-	var options: Array = [_pick("Late_cover", "「…다들 왜 소매를 걷고 있어?」 (조금 위험)" if love else "「엘린. 네가 먼저 짚어 줘.」 (조금 위험)" if elin else "「세바스. 커튼.」 (조금 위험)", "eyes", "cover", cover),
-		_pick("Late_scare", "「짚어 봐. 천천히.」 (아주 위험 · 결전 첫 전투 적 하나가 달아남)", "eyes", "scare", [_say("mirabel", "짚어 봐. 천천히.", "smug"), _say("", "의사가 손목을 잡습니다. 자리를 옮겨 다시 잡습니다. 자기 맥을 짚어 봅니다. 자기 것은 아주 빠릅니다."),
+	var options: Array = [_pick("Late_cover", "「…다들 왜 소매를 걷고 있어?」" if love else "「엘린. 네가 먼저 짚어 줘.」" if elin else "「세바스. 커튼.」", "eyes", "cover", cover),
+		_pick("Late_scare", "「짚어 봐. 천천히.」", "eyes", "scare", [_say("mirabel", "짚어 봐. 천천히.", "smug"), _say("", "의사가 손목을 잡습니다. 자리를 옮겨 다시 잡습니다. 자기 맥을 짚어 봅니다. 자기 것은 아주 빠릅니다."),
 			_say("mirabel", "(작게) 있어? 나도 가끔 찾아봐.", "troubled"), _say("", "의사는 가방을 두고 갔습니다. 의자도 두고 갔습니다. 신발도 한 짝 두고 갔습니다.")])]
 	if _t.gold >= _t.rules.late_eyes_gold:
-		options.append(_pick("Late_bribe", "「먼 길 오셨는데, 진찰비는 넉넉히.」 (금화 −%d)" % _t.rules.late_eyes_gold, "eyes", "bribe", [_say("sebas", "진찰비입니다. 짚지 않으신 맥까지 쳐서 넣었습니다.", "smile"),
+		options.append(_pick("Late_bribe", "「먼 길 오셨는데, 진찰비는 넉넉히.」", "eyes", "bribe", [_say("sebas", "진찰비입니다. 짚지 않으신 맥까지 쳐서 넣었습니다.", "smile"),
 			_say("의사", "…건강하십니다. 눈으로 봐도 알겠군요.", "doctor"), _say("sebas", "명의십니다.", "smile")]))
 	steps.append_array(road("doctor"))
 	steps.append({"do": "choice", "who": "의사", "portrait": "doctor", "text": "자, 영애. 손목을.", "options": options})

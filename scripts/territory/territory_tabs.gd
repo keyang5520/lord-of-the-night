@@ -367,9 +367,9 @@ func _on_cards_wheel(event: InputEvent) -> void:
 		_cards_scroll.accept_event()
 
 
-## 마을이 자리를 잡으면 (SLIM_FROM_DAY) 건설 띠를 얇게: 이름 · 묶음 머리 없이 그림만. 카드 창을 열거나 마우스를 올리면 다시 펴짐
+## 마을이 자리를 잡으면 (SLIM_FROM_DAY) 건설 띠를 얇게: 묶음 머리 없이 그림 + 이름만. 카드 창을 열거나 마우스를 올리면 다시 펴짐
 const SLIM_FROM_DAY: int = 5
-const DOCK_SLIM := Vector2(46, 42)
+const DOCK_SLIM := Vector2(50, 60)
 var _dock_heads: Array[Control] = []
 var _dock_near: bool = false
 
@@ -406,7 +406,7 @@ func layout_bottom() -> void:
 	for id: String in _dock_buttons:
 		var button: Button = _dock_buttons[id]
 		button.custom_minimum_size = full
-		button.text = "" if slim() else String(button.get_meta("label"))
+		button.text = String(button.get_meta("label"))
 		button.tooltip_text = String(button.get_meta("label"))
 	for head: Control in _dock_heads:
 		head.visible = not slim()
@@ -644,7 +644,7 @@ func _open_chips() -> void:
 		if _chips_open.get(id, false):
 			continue
 		var on: bool = id in ["house", "food", "material"]
-		if not on and _t.day >= int(CHIP_FROM.get(id, 1)):
+		if not on and (_t.day >= int(CHIP_FROM.get(id, 1)) or (id == "demolish" and _t.count_built("lumber_yard") > 0)):  # 철거는 첫 벌목장이 서면 (「폐허 철거」 안내)
 			on = DOCK_TOOLS.has(id)
 			for entry: Array in CHIPS:
 				if entry[0] == id:
@@ -858,7 +858,7 @@ func _fill_library(box: VBoxContainer) -> void:
 ## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
 func _fill_suspicion(box: VBoxContainer) -> void:
 	var sec: SecretLogic = _t.secret
-	hud.popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
+	hud.popup_title(box, "%s · %s" % [FearText.gauge(_t.rule_scale), sec.scale_name()])
 	hud.popup_line(box, sec.scale_next_text(), hud.DIM)
 	var scale_label: Label = box.get_child(box.get_child_count() - 1)
 	scale_label.name = "ScaleNext"
@@ -903,7 +903,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		var no_trial: Button = hud.popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
 		no_trial.name = "TrialButton"
 	elif sec.trial_open():
-		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
+		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · %s" % [_t.rules.trial_value, _t.rules.trial_value_gossip, FearText.gauge(-_t.rules.scale_trial)], hud.WARN)
 		var pick := OptionButton.new()
 		pick.name = "TrialPick"
 		pick.focus_mode = Control.FOCUS_NONE
@@ -1019,7 +1019,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  · 알림 %d개 더" % (list.size() - 1) if list.size() > 1 else ""]
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 

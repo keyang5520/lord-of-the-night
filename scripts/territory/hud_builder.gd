@@ -225,6 +225,11 @@ static func _notices(scene: TerritoryScene) -> void:
 ## 가운데 창: 보고 · 면접 · 결산, 포탈, 사람 목록
 static func _center_windows(scene: TerritoryScene) -> void:
 	# 가운데 큰 창: 보고 · 포탈
+	scene.report_veil = Control.new()
+	scene.report_veil.name = "ReportVeil"
+	scene.report_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene.report_veil.visible = false
+	scene.ui_root.add_child(scene.report_veil)
 	scene.report_panel = PanelContainer.new()  # 보고 · 사건 · 면접 · 결산 창: 밝은 종이 (C-217)
 	scene.report_panel.theme = CozyTheme.theme()
 	scene.report_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
@@ -232,7 +237,7 @@ static func _center_windows(scene: TerritoryScene) -> void:
 	scene.report_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	scene.report_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	scene.report_panel.visible = false
-	scene.report_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 보고 창 배경은 클릭이 지나감 (해 질 녘 포탈도 눌리게), 버튼만 받음
+	scene.report_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE  # 버튼만 받음. 뒤를 누르는 것은 ReportVeil이 막음
 	scene.ui_root.add_child(scene.report_panel)
 	scene.report_box = VBoxContainer.new()
 	scene.report_box.mouse_filter = Control.MOUSE_FILTER_IGNORE

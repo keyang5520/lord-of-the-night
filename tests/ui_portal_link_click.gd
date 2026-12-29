@@ -39,7 +39,13 @@ func _shot(name: String) -> void:
 		root.get_texture().get_image().save_png("/tmp/link_%s.png" % name)
 
 
+## 14칸 마을을 쓰는 검사라 1막 원 (far_land)을 끔 (붙잡아 둠: 놓으면 원래 규칙으로)
+var _rules_keep: TerritoryRules
+
+
 func _run() -> void:
+	_rules_keep = load("res://data/territory/rules.tres")
+	_rules_keep.act1_off = PackedStringArray(Array(_rules_keep.act1_off).filter(func(id: String) -> bool: return id != "far_land"))
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()

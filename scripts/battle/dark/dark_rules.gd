@@ -350,6 +350,24 @@ static func kept() -> DarkRules:
 @export var oath_hp_ratio: float = 0.3
 @export var oath_blood: int = 3
 
+@export_group("변형한 스킬 (강적의 심장, 모두 임시). 이름 · 설명은 data/text/skill_forms.json")
+## 두 획: 가로지르는 획의 길이 비율 · 두 불씨 · 메아리 · 두 인형 · 쌍 올가미 · 두 입이 다음 적 (횃불)을 찾는 거리
+@export var form_cross: float = 0.5
+@export var form_reach: float = 240.0
+## 박쥐 떼 · 월식의 표식 초 · 붉은 낙인의 초 비율 · 미로 안개가 굳히는 초 · 모두 멈춰가 불빛 안의 적을 굳히는 초
+@export var form_mark: float = 5.0
+@export var form_mark_all: float = 0.5
+@export var form_mist: float = 1.0
+@export var form_dread: float = 1.5
+## 피의 방패: 최대 HP의 비율까지 · 도는 잔: 한 사람이 내는 HP 비율 · 공격 + · 피 발자국: 적 수 · 두 입: 둘째 적의 피해 비율 · 긴 밤: 쓰러질 때마다 + 초 · 모두 합쳐 이만큼까지
+@export var form_shield: float = 0.2
+@export var form_oath_hp: float = 0.1
+@export var form_oath_fury: int = 20
+@export var form_trail: int = 3
+@export var form_fang: float = 0.5
+@export var form_frenzy: float = 1.0
+@export var form_frenzy_most: float = 6.0
+
 @export_group("갈증 게이지 · 본모습 (2-3) · 성장 (8-7)")
 ## 갈증 게이지가 가득인 값 (스킬에 쓴 지닌 피 + 낚아채기로 얻은 지닌 피) · 본모습 초 · 그동안 낚아채기 재사용 · 끝난 뒤 스킬 지닌 피 값 +
 @export var thirst_full: float = 40.0

@@ -607,8 +607,7 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 			var info: Dictionary = recruit_info(q)
 			var person: String = String(info.name)
 			if person == "":
-				var table: ResidentTable = load("res://data/territory/residents.tres")
-				person = table.pick_name("m" if rng.randf() < 0.55 else "f", rng)
+				person = t.book.new_name("m" if rng.randf() < 0.55 else "f", rng)
 			recruit_offer = {"uid": seq, "id": q.id, "name": person}
 			seq += 1
 			return

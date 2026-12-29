@@ -206,7 +206,6 @@ static func act_off(key: String) -> bool:
 	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
 	"lord_statue": ["영주의 동상", "은빛 동상", "금빛 동상"],
 	"herb_hut": ["치료소", "병원", "대병원"],
-	"portal": ["불안정한 포탈", "포탈", "밤의 관문"],
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
 	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
@@ -530,8 +529,14 @@ static func act_off(key: String) -> bool:
 @export var food_per_meat: int = 3  # C-024: 밤 전리품 고기 1 → 고기 재료 3
 
 @export_group("업그레이드·채집 (day-play.md 3장)")
-## 업그레이드 비용 배율 (건설비 ×): 2레벨 1.5, 3레벨 2.5. 3레벨은 영지 2단계부터
-@export var upgrade_cost_mult: Array[float] = [1.5, 2.5]
+## 업그레이드 재료 배율 (건설비 ×, 임시): 2레벨 2.5, 3레벨 5. 금화는 upgrade_gold_mult로 덜 오름. 3레벨은 영지 2단계부터
+@export var upgrade_cost_mult: Array[float] = [2.5, 5.0]
+@export var upgrade_gold_mult: Array[float] = [1.75, 3.0]
+## 어느 건물이든 업그레이드에 드는 최소 금화 [2레벨, 3레벨] (임시. 배율로 나온 금화가 더 크면 그 값. upgrade_costs로 따로 정한 건물은 빼고)
+@export var upgrade_gold_min: Array[int] = [15, 45]
+## 배율로 나온 비용에서 판자 · 벽돌은 이만큼까지, 넘는 하나는 나무 · 돌 2로 냄. 그 나무 · 돌도 upgrade_raw_max까지 [2레벨, 3레벨] (임시. 창고 하나로 늘 낼 수 있게)
+@export var upgrade_refined_max: Array[int] = [15, 25]
+@export var upgrade_raw_max: Array[int] = [40, 70]
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.2
@@ -686,16 +691,15 @@ static func act_off(key: String) -> bool:
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"plank": 8, "stone": 22, "gold": 50}, {"plank": 14, "brick": 19, "gold": 120}],
-	"hovel": [{"wood": 2, "plank": 2}, {"plank": 2, "brick": 4}],  # 집 4종 (C-188)
-	"house": [{"plank": 3, "brick": 4}, {"plank": 6, "brick": 8, "steel": 1, "gold": 30}],
-	"dormitory": [{"plank": 5, "brick": 4}, {"plank": 8, "brick": 10, "steel": 2, "gold": 40}],
-	"big_house": [{"gold": 100, "plank": 12, "brick": 15, "steel": 4}, {"gold": 150, "plank": 15, "brick": 20, "steel": 6}],
-	"training_yard": [{"plank": 12, "brick": 16, "gold": 60}, {"plank": 20, "brick": 27, "gold": 120, "steel": 4}],
-	"lord_statue": [{"brick": 30, "gold": 40}, {"brick": 50, "gold": 100}],  # 짓는 값이 커서 따로 (C-191)
+	"hunters_guild": [{"gold": 70, "wood": 20, "stone": 40, "plank": 10}, {"gold": 150, "wood": 50, "stone": 50, "plank": 22, "brick": 20}],
+	"hovel": [{"wood": 8, "stone": 8, "plank": 2}, {"gold": 10, "wood": 12, "stone": 16, "plank": 6, "brick": 6}],  # 집 4종 (C-188)
+	"house": [{"gold": 10, "wood": 12, "stone": 12, "plank": 6, "brick": 5}, {"gold": 50, "wood": 30, "stone": 30, "plank": 12, "brick": 14, "steel": 3}],
+	"dormitory": [{"gold": 20, "wood": 20, "stone": 20, "plank": 8, "brick": 6, "steel": 2}, {"gold": 75, "wood": 40, "stone": 40, "plank": 16, "brick": 18, "steel": 4}],
+	"big_house": [{"gold": 100, "wood": 30, "stone": 30, "plank": 20, "brick": 22, "steel": 6}, {"gold": 170, "wood": 60, "stone": 60, "plank": 28, "brick": 30, "steel": 10}],
+	"training_yard": [{"gold": 80, "wood": 30, "stone": 40, "plank": 14, "brick": 14, "steel": 3}, {"gold": 160, "wood": 60, "stone": 60, "plank": 25, "brick": 25, "steel": 8}],
+	"lord_statue": [{"gold": 70, "stone": 40, "brick": 20}, {"gold": 150, "stone": 80, "brick": 30}],  # 짓는 값이 커서 따로 (C-191)
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
-	"herb_hut": [{"gold": 20, "plank": 10, "brick": 10}, {"gold": 30, "plank": 15, "brick": 15}],  # 치료소 → 병원 → 대병원 (임시)
-	"portal": [{"brick": 20, "rune_stone": 5, "soul_ash": 3}, {"brick": 35, "steel": 5, "rune_stone": 8, "soul_ash": 5}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
+	"herb_hut": [{"gold": 45, "wood": 19, "stone": 19, "plank": 15, "brick": 15}, {"gold": 68, "wood": 29, "stone": 29, "plank": 23, "brick": 23}],  # 치료소 → 병원 → 대병원 (2레벨 = 옛 병원 건설비, 3레벨 = × 1.5, 임시)
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
@@ -815,6 +819,13 @@ static func act_off(key: String) -> bool:
 @export var lie_hard_cut: int = 6
 @export var lie_hard_scale: int = 12
 @export var lie_soft_scale: int = 6
+## 고민거리 (임시): 웃어넘김 · 겁을 줌 → 모두 기분 (3일) · 값이 되는 것을 챙김 → 금화와 의심
+@export var lie_soft_mood: int = 3
+@export var lie_hard_mood: int = -4
+@export var lie_take_gold: int = 30
+@export var lie_take_suspicion: int = 5
+## 첫날과 다른 핑계를 대면 마을이 그 핑계에 맞춰 챙겨 주는 것 (ChoiceFx). 의심 · 남작의 귀와 맞바꿈 (임시)
+@export var lie_gifts: Dictionary = {"sick": {"food": 6}, "pray": {"gold": 20}, "sleep": {"fatigue": -12}}
 ## 공포의 길 (RulePath): 이득도 대가도 영지민에게서
 ## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
 @export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
@@ -845,6 +856,11 @@ static func act_off(key: String) -> bool:
 @export var lie_spared_cut: int = 4
 @export var lie_hint_suspicion: int = 3
 @export var lie_known_mood: int = 8
+## (임시) 못 봤다고 하면 한나 기분 · 말하면 한나가 뜬 장갑에 모두 기분 · 돌려보내면 의심 − · 살려 준 사람에게 말하면 요나스가 쌓아 두는 판자
+@export var lie_lied_mood: int = -6
+@export var lie_truth_mood: int = 4
+@export var lie_send_cut: int = 4
+@export var lie_known_plank: int = 12
 ## 불빛 속 낚아채기가 한 밤에 이만큼이면 멀리서 본 사람이 생김 · 그 이야기는 며칠에 한 번
 ## 첫 움막이 이 칸 안이면 창에서 영주 집 뒷문이 보임 · 그때 말이 어긋나면 더 붙는 의심
 @export var lie_door_cells: int = 12
@@ -857,12 +873,18 @@ static func act_off(key: String) -> bool:
 @export var late_eyes_gold: int = 150
 @export var late_eyes_bribe: int = 5
 @export var late_eyes_miss: int = 14
-## 감찰 뒤 문 앞의 사람들 (LateDays): 저울 · 바르그의 선금 · 위험한 말의 의심 · 어린 병사의 피 · 기분 · 피로
+## 자애: 온종일 줄을 선 마을의 피로 · 공포: 진짜로 짚게 했을 때의 의심 (임시)
+@export var late_eyes_queue: int = 10
+@export var late_eyes_fear: int = 12
+## 감찰 뒤 문 앞의 사람들 (LateDays, 임시): 저울 · 바르그의 선금 · 위험한 말의 의심 · 어린 병사의 피 · 기분 · 피로
 @export var late_scale: int = 8
-@export var late_coin: int = 30
+@export var late_coin: int = 60
 @export var late_risk: int = 3
-@export var late_blood: int = 5
-@export var late_mood: int = 3
+@export var late_blood: int = 10
+@export var late_mood: int = 5
+## 어린 병사를 마신 뒤 목도리가 남긴 의심 · 니코의 진군 북에 깨는 마을의 피로 (임시)
+@export var late_drink_suspicion: int = 5
+@export var late_drum: int = 6
 @export var late_rest: int = 15
 ## 7일 식탁에서 말을 바꿈
 @export var lie_table_suspicion: int = 8

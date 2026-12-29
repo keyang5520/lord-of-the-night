@@ -11,6 +11,7 @@ func _init() -> void:
 	_auto_seats()
 	_star4_joins()
 	_sleep_places()
+	_names()
 	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
 	quit(1 if _fails > 0 else 0)
 
@@ -34,6 +35,41 @@ func _add(t: TerritoryLogic, id: String) -> Dictionary:
 	t.next_uid += 1
 	t.logistics.dirty = true
 	return t.buildings[-1]
+
+
+## 이름이 안 겹침: 백 명을 받아도, 동료 · 관리인과도, 등장인물과도. 옛 저장의 겹친 이름은 뒤쪽만 바뀜
+func _names() -> void:
+	print("[이름]")
+	var run: RunState = _new_run()
+	var t: TerritoryLogic = run.territory
+	var table: ResidentTable = t.book.table
+	for i in 100:
+		t.book.add(t.book.make("interview"))
+	for i in 6:
+		run.add_or_wait_hunter(2)
+		run.add_supervisor(2)
+	var seen: Array[String] = []
+	for who: Dictionary in t.book.people + run.hunter_list + run.hunter_waiting + run.sup_list:
+		seen.append(String(who.name))
+	var unique: Dictionary = {}
+	for n: String in seen:
+		unique[n] = true
+	_check(seen.size() >= 112 and unique.size() == seen.size(), "%d명 이름이 모두 다름 (%d)" % [seen.size(), unique.size()])
+	_check(run.hunter_list.size() + run.hunter_waiting.size() == 6 and not seen.slice(t.book.people.size() - 100).any(func(n: String) -> bool: return table.reserved.has(n)), "무작위로 뽑은 이름에 등장인물이 없음")
+	var missing: Array = RescueData.all().filter(func(rd: RescueData) -> bool: return not rd.id.begins_with("m_")).map(func(rd: RescueData) -> String: return rd.display_name).filter(func(n: String) -> bool: return not table.reserved.has(n))
+	_check(missing.is_empty(), "구하는 사람 이름은 모두 등장인물 목록에 (빠짐 %s)" % [missing])
+	var d: Dictionary = t.book.to_dict()
+	var ids: Array = (d.people as Array).map(func(p: Dictionary) -> int: return int(p.id))
+	d.people[5].name = "에밀"
+	d.people[9].name = "에밀"
+	d.people[12].name = "에밀"
+	for i in d.people.size():
+		if String(d.people[i].name) == "에밀" and not i in [5, 9, 12]:
+			d.people[i].name = "옛 이름"
+	t.book.load_dict(d)
+	var now: Array = t.book.people.map(func(p: Dictionary) -> String: return String(p.name))
+	_check(now[5] == "에밀" and now[9] != "에밀" and now[12] != "에밀" and now[9] != now[12], "옛 저장: 먼저 온 에밀은 그대로, 뒤는 %s · %s" % [now[9], now[12]])
+	_check(t.book.people.map(func(p: Dictionary) -> int: return int(p.id)) == ids, "사람 번호는 그대로")
 
 
 func _arrivals() -> void:

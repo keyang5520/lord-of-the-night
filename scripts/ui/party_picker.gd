@@ -130,7 +130,8 @@ func build() -> void:
 		add_child(pad)
 		for h: Dictionary in rest:
 			grid.add_child(_card(String(h.id), shown.has(String(h.id)), cap > 0 or not fixed.is_empty()))
-	_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
+	if CozyTheme.day():  # 출발 준비에서는 바로 아래가 [출발]이라 안 보임
+		_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
 
 
 ## 다친 동료마다 「하겐 · 부상 40% · 저녁 6시에 85% [피로 치료 · 피 18]」 (C-306): 카드보다 위라 굴리지 않아도 보임
@@ -276,9 +277,9 @@ func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Bu
 	style.bg_color = color
 	if CozyTheme.day():  # 낮 영지 창: 영주 · 못 감 = 분홍, 동료 = 하늘, 빈 칸 = 크림 (C-217)
 		style.bg_color = CozyTheme.PAPER2 if color.v < 0.15 else (CozyTheme.PINK if color.r > color.b else CozyTheme.SKY)
-	style.set_corner_radius_all(6)
+	style.set_corner_radius_all(6 if CozyTheme.day() else 0)  # 밤 창은 각짐 (MoonTheme)
 	style.set_border_width_all(1)
-	style.border_color = CozyTheme.edge(style.bg_color) if CozyTheme.day() else Color(1.0, 0.82, 0.3, 0.6)
+	style.border_color = CozyTheme.edge(style.bg_color) if CozyTheme.day() else Color(MoonTheme.SILVER, 0.55)
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
 		button.add_theme_stylebox_override(state, style)
 	return button

@@ -29,7 +29,7 @@ extends Resource
 
 @export_group("밤 지도 (C-049, field-play.md)")
 ## 핀으로 날아가는 연출 (초). C-049: 1.5초 고정
-@export var move_anim_seconds: float = 1.5
+@export var move_anim_seconds: float = 0.6
 ## 이 밤 지나온 길로 되돌아갈 때 칸마다 드는 시간 비율 (C-118: 30분 → 15분). [귀환] · 🌅 범위도 이 기준
 @export var return_ratio: float = 0.5
 ## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 03:00 출발 같은 때)
@@ -165,8 +165,6 @@ extends Resource
 ## 열린 거점에서 쉬기 (밤에 한 번): 파티 HP % · 분
 @export var base_rest_heal_pct: int = 25
 @export var base_rest_minutes: int = 30
-## 포탈 건물 레벨 1 · 2 → 한 밤 건너가기 횟수 (C-171: 열린 거점끼리 0분 · 전투 없음)
-@export var portal_hops: PackedInt32Array = PackedInt32Array([0, 3, 5])
 ## 잔가지 끝 작은 보상: 그 영지 자원 수 · 금화
 @export var twig_small_min: int = 3
 @export var twig_small_max: int = 5
@@ -232,7 +230,7 @@ extends Resource
 ## 망령의 종 (하룻밤 1번, +10분): 다음 날 의심 −3
 @export var bell_suspicion: int = 3
 @export var bell_minutes: int = 10
-## 옛 부원장의 방 (C-335, 새 이야기): 설계도 대신 주는 룬 돌 = 성의 포탈을 2레벨로 올리는 몫 (임시)
+## 옛 부원장의 방 (C-335, 새 이야기): 설계도 대신 주는 룬 돌 (임시)
 @export var abbot_runes: int = 5
 ## 망령 수도원 (C-322, 가안): 자정 미사 시각 · 그때 종의 의심 − / 이름 찾기 시간 · 하나마다 영혼 재 · 호감 · 다섯을 다 찾으면 촛농 · 의심 − / 이야기 값 시간 · 밤마다 수
 @export var mass_hours: Vector2i = Vector2i(0, 1)

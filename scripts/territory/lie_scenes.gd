@@ -64,10 +64,11 @@ func _talk(id: String, p: Dictionary) -> Array:
 	var row: Dictionary = LieThread.TALKS[id]
 	var ask: String = String((row.hole as Dictionary).get(LieThread.alibi(_run), (row.hole as Dictionary).get("", "")))
 	var options: Array = []
+	var fx: Dictionary = LieThread.outcomes(_run, id)
 	for a: String in LieThread.ALIBIS:
-		options.append({"name": "Lie_" + a, "text": String(row.answers[a]), "on": _talk_answer.bind(id, p, a)})
+		options.append({"name": "Lie_" + a, "text": LieThread.option_text(_run, String(row.answers[a]), fx[a]), "on": _talk_answer.bind(id, p, a)})
 	if id == "mirror" and _t.gold >= _t.rules.lie_mirror_gold:
-		options.append({"name": "Lie_buy", "text": "「세바스. 거울을 하나 사 와.」 (금화 %d)" % _t.rules.lie_mirror_gold, "on": func() -> Array:
+		options.append({"name": "Lie_buy", "text": LieThread.option_text(_run, "「세바스. 거울을 하나 사 와.」", fx.buy), "on": func() -> Array:
 			_log(LieThread.buy_mirror(_run))
 			return [_say("sebas", "큰 것으로 사 오겠습니다. 손님이 많이 비치도록."), _by(p, "와, 영주님도 한번 서 보세요!"),
 				_say("mirabel", "콜록… 나는 됐어. 먼지가 나서.", "cough"), _say("sebas", "(작게) 아가씨는 비치지 않으시니, 장식입니다.", "smile")]})
@@ -89,7 +90,8 @@ func _talk_answer(id: String, p: Dictionary, pick: String) -> Array:
 		return [_say("mirabel", words, "cough"), _by(p, String(row.fine)), _say("", String(row.trap)), _say("", String(res.line))]
 	if bool(res.ok):
 		return [_say("mirabel", words, "cough"), _by(p, String(row.fine)), _say("", String(res.line))]
-	return [_say("mirabel", words, "flustered"), _by(p, String(row.slip) % LieThread.said(_run)), _say("", String(res.line))]
+	return [_say("mirabel", words, "flustered"), _by(p, String(row.slip) % LieThread.said(_run)), _by(p, String(LieThread.GIFTS[pick])),
+		_say("sebas", "(작게) 거짓말이 둘이면 위문품도 둘입니다, 아가씨. 듣는 귀도 둘이고요.", "stern"), _say("", String(res.line))]
 
 
 # ── 어젯밤 나쁜 짓에 반응하는 사람 ─────────────────────────
@@ -97,12 +99,13 @@ func _talk_answer(id: String, p: Dictionary, pick: String) -> Array:
 func _react(id: String, p: Dictionary) -> Array:
 	var row: Dictionary = LieThread.react_row(id)
 	var options: Array = []
-	for hard: bool in [false, true]:
-		var words: String = String(row.hard if hard else row.soft)
-		options.append({"name": "React_hard" if hard else "React_soft", "text": words + (" (겁을 준다 · 저울 −%d)" % _t.rules.lie_hard_scale if hard else " (웃어넘긴다 · 저울 +%d)" % _t.rules.lie_soft_scale), "on": func() -> Array:
-			var line: String = LieThread.answer_react(_run, id, hard)
+	var fx: Dictionary = LieThread.outcomes(_run, id)
+	for how: String in ["soft", "hard", "take"]:
+		var words: String = String(row[how])
+		options.append({"name": "React_" + how, "text": LieThread.option_text(_run, words, fx[how]), "on": func() -> Array:
+			var line: String = LieThread.answer_react(_run, id, how)
 			_log(line)
-			return [_say("mirabel", words.trim_prefix("「").trim_suffix("」"), "smug" if hard else "cough"), _say("", String(row.hard_end if hard else row.soft_end)), _say("", line)]})
+			return [_say("mirabel", words.trim_prefix("「").trim_suffix("」"), "cough" if how == "soft" else "smug"), _say("", String(row[how + "_end"])), _say("", line)]})
 	return [{"do": "choice", "who": "tobin" if String(p.name) == "토빈" else String(p.name), "portrait": face_for(p), "text": String(row.say), "options": options}]
 
 
@@ -123,17 +126,15 @@ func _family() -> Array:
 
 ## 5일 피난민 행렬: 받을지 고르면 행렬이 들어가고, 요나스의 가족이 있으면 그 자리에 남음
 func _march() -> Array:
-	var r: TerritoryRules = _t.rules
 	var steps: Array = []
 	for i in MARCH.size():
 		steps.append({"do": "actor", "id": "march%d" % i, "at": _road[0] + Vector2(-1.8 + i * 1.2, 2.6 + (i % 2) * 0.5), "sprite": MARCH[i]})
 	steps.append_array([_say("", "진흙투성이 사람들이 큰길을 따라 왔습니다. 수인 가족 둘, 신을 잃은 사제, 도망친 농노."),
 		_say("사제", "정화령에 쫓기는 사람들입니다. 받아 주시면 감찰관의 명단과 겹칠 겁니다.", face_of_art("elder")), _say("sebas", "(작게) 받으시면 7일까지 숨겨야 합니다, 아가씨.")])
 	var options: Array = []
-	for row: Array in [["all", "「모두 들어와.」 (영지민 +4 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_all, int(r.refugee_scale.all)]],
-			["no_priest", "「사제만 빼고.」 (영지민 +3 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_some, int(r.refugee_scale.no_priest)]],
-			["away", "「다른 마을로 가.」 (마을 기분 −%d · 저울 %+d)" % [r.refugee_mood, int(r.refugee_scale.away)]]]:
-		options.append({"name": "Refugee_" + String(row[0]), "text": row[1], "on": _march_answer.bind(String(row[0]))})
+	var fx: Dictionary = LieThread.outcomes(_run, "march")
+	for row: Array in [["all", "「모두 들어와.」"], ["no_priest", "「사제만 빼고.」"], ["away", "「다른 마을로 가.」"]]:
+		options.append({"name": "Refugee_" + String(row[0]), "text": LieThread.option_text(_run, row[1], fx[row[0]]), "on": _march_answer.bind(String(row[0]))})
 	return steps + [{"do": "choice", "who": "사제", "portrait": face_of_art("elder"), "text": "저희는 네 사람입니다. 아이는 없습니다. 오는 길에 없어졌습니다.", "options": options}]
 
 
@@ -151,6 +152,7 @@ func _march_answer(how: String) -> Array:
 
 
 func _widow() -> Array:
+	var fx: Dictionary = LieThread.outcomes(_run, "jonas")
 	return [_say("", "여자와 아이입니다. 아이는 숯으로 글씨를 쓴 판자를 안고 있습니다."),
 		_say("한나", "남편을 찾으러 왔어요. 하루 먼저 떠났거든요. 요나스라고요. 키가 크고, 왼쪽 장갑이 없어요.", "hanna"),
 		_say("리제", "모닥불 자리에 아빠 글씨는 있는데, 아빠는 없었어요. 그래서 글씨만 가져왔어요.", "liese"),
@@ -158,9 +160,9 @@ func _widow() -> Array:
 		{"do": "panel", "build": _glove_panel},
 		_say("한나", "왼쪽은 제가 어젯밤에 다 떴어요. 만나면 끼워 주려고. …여기 와 있지요?", "hanna"),
 		{"do": "choice", "who": "한나", "portrait": "hanna", "text": "영주님은 사람을 돌려보내지 않으신다고 들었어요. 혹시, 보셨어요?", "options": [
-			{"name": "Visit_lied", "text": "「…못 봤어. 길이 험하니까, 조금 늦는 거겠지.」", "on": _lied},
-			{"name": "Visit_truth", "text": "「내가 봤어. 마지막까지.」 (위험)", "on": _truth},
-			{"name": "Visit_sent", "text": "「세바스, 이분들께 노자를 드려.」 (금화 −%d · 저울 −%d)" % [_t.rules.lie_send_gold, _t.rules.lie_hard_scale], "on": _sent}]}]
+			{"name": "Visit_lied", "text": LieThread.option_text(_run, "「…못 봤어. 길이 험하니까, 조금 늦는 거겠지.」", fx.lied), "on": _lied},
+			{"name": "Visit_truth", "text": LieThread.option_text(_run, "「내가 봤어. 마지막까지.」", fx.truth), "on": _truth},
+			{"name": "Visit_sent", "text": LieThread.option_text(_run, "「세바스, 이분들께 노자를 드려.」", fx.sent), "on": _sent}]}]
 
 
 func _glove_panel(box: VBoxContainer, done: Callable) -> void:
@@ -228,12 +230,13 @@ func _spared() -> Array:
 		steps.append_array([_say("요나스", "온몸에 힘이 없지 뭡니까. 목에 물린 자국도 둘이고. 이 겨울에 모기라니.", "jonas"), _say("sebas", "이 고장 모기는 덩치가 큽니다. 예의는 있는 편이지요.", "smile")])
 	else:
 		steps.append_array([_say("요나스", "불이 꺼지면 얼어 죽는 밤이었는데, 자고 일어나니 장작이 하나 더 올라가 있더군요. 눈 위에 발자국은 없고요.", "jonas"), _say("리제", "요정이에요?", "liese"), _say("sebas", "비슷합니다. 요정보다 편식이 심하지요.", "smile")])
+	var fx: Dictionary = LieThread.outcomes(_run, "jonas")
 	steps.append({"do": "choice", "who": "요나스", "portrait": "jonas", "text": "잠결에, 누가 옆에 앉아 있던 것 같았습니다. 은색 머리였는데… 꿈이겠지요?", "options": [
-		{"name": "Visit_dream", "text": "「꿈이야. 여기선 다들 잘 자.」", "on": func() -> Array:
+		{"name": "Visit_dream", "text": LieThread.option_text(_run, "「꿈이야. 여기선 다들 잘 자.」", fx.dream), "on": func() -> Array:
 			var last: Dictionary = _end("dream")
 			return [_say("mirabel", "꿈이야. 여기선 다들 잘 자.", "smug"), _say("요나스", "좋은 꿈이었습니다. 깨기 싫을 만큼요.", "jonas"),
 				_say("", "한나가 고개를 숙이고, 리제는 손을 흔듭니다. 미라벨은 흔들어 줄 뻔합니다."), last]},
-		{"name": "Visit_known", "text": "「…불이 꺼져 가길래.」 (위험)", "on": func() -> Array:
+		{"name": "Visit_known", "text": LieThread.option_text(_run, "「…불이 꺼져 가길래.」", fx.known), "on": func() -> Array:
 			var last: Dictionary = _end("known")
 			return [_say("mirabel", "…불이 꺼져 가길래.", "troubled"), _say("", "요나스는 미라벨의 얼굴을 봅니다. 해가 있는데도 처마 밑에서 나오지 않는 발끝을 봅니다."),
 				_say("요나스", "…예. 그럼 꿈으로 해 두겠습니다. 평생 꿈이라고 하겠습니다.", "jonas"), last]}]})

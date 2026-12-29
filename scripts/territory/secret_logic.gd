@@ -198,9 +198,9 @@ func scale_next_text() -> String:
 		elif int(row.stage) == 2:
 			love = int(row.min)
 	if t.rule_scale > fear:
-		parts.append("공포까지 %+d" % (fear - t.rule_scale))
+		parts.append("「공포」 영주까지 %s" % FearText.num(fear - t.rule_scale))
 	if t.rule_scale < love:
-		parts.append("자애까지 %+d" % (love - t.rule_scale))
+		parts.append("「자애」 영주까지 %s" % FearText.num(love - t.rule_scale))
 	return " · ".join(parts)
 
 
@@ -775,7 +775,7 @@ func run_trial(force: bool = false) -> Array[String]:
 	t.add_scale(-r.scale_trial, "마녀 재판")
 	for q in t.book.people:
 		t.book.add_memory_text(q, "witch_trial", "마녀 재판을 봄", -r.trial_mood, r.trial_mood_days)
-	lines.append("18:00 우물 앞 마녀 재판: %s 마을을 떠났습니다. (의심 %+d · 저울 −%d · 모두 기분 −%d)" % [String(p.name) + " 가족이" if going.size() > 1 else BattleTypes.josa(String(p.name), "이", "가"), t.suspicion - before, r.scale_trial, r.trial_mood])
+	lines.append("18:00 우물 앞 마녀 재판: %s 마을을 떠났습니다. (의심 %+d · %s · 모두 기분 −%d)" % [String(p.name) + " 가족이" if going.size() > 1 else BattleTypes.josa(String(p.name), "이", "가"), t.suspicion - before, FearText.gauge(-r.scale_trial), r.trial_mood])
 	return lines
 
 

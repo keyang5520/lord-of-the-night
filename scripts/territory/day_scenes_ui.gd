@@ -116,8 +116,8 @@ static func hider_view(scene: TerritoryScene) -> void:
 	scene.side_label("「%s」" % h.hello, 14)
 	var row := VBoxContainer.new()
 	row.name = "HiderRow"
-	_button(row, "HiderIn", "받아 준다", "영지민 +1, 통치 저울 +%d. %s" % [t.rules.bread_scale, h.join], "", func() -> void: _answer(scene, true))
-	_button(row, "HiderOut", "빵을 쥐여 보낸다", "음식 1인분, 의심 −%d" % t.rules.bread_send_suspicion, "", func() -> void: _answer(scene, false))
+	_button(row, "HiderIn", "받아 준다\n" + ChoiceFx.text({"people": 1, "scale": t.rules.bread_scale}, t), String(h.join), "", func() -> void: _answer(scene, true))
+	_button(row, "HiderOut", "빵을 쥐여 보낸다\n" + ChoiceFx.text({"suspicion": -t.rules.bread_send_suspicion, "food": -1}, t), "밖에서 좋은 소문이 돕니다", "", func() -> void: _answer(scene, false))
 	scene.side_box.add_child(row)
 
 

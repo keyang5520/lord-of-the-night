@@ -81,6 +81,11 @@ func _rules() -> TerritoryRules:
 	return _terr().rules
 
 
+## 방금 지은 이름 몇 개 (아직 명단에 없는 사람끼리도 안 겹치게, 저장 안 함)
+const JUST_NAMED: int = 12
+var _just_named: Array[String] = []
+
+
 func _rng() -> RandomNumberGenerator:
 	return _terr().rng
 
@@ -114,6 +119,31 @@ func years_text(p: Dictionary) -> String:
 	var years: int = int(p.get("years", 0))
 	return "%d세" % (years if years > 0 else years_for(int(p.get("id", 0)), String(p.get("gender", ""))))
 
+## 지금 영지에 있거나 올 사람들의 이름: 영지민 · 면접 지원자 · 동료 · 관리인 · 방금 지은 이름
+func taken_names() -> Array[String]:
+	var t: TerritoryLogic = _terr()
+	var out: Array[String] = _just_named.duplicate()
+	var groups: Array = [people]
+	if t != null:
+		groups.append_array([t.hunters, t.companions.values(), [t.quest_board.recruit_offer, t.quest_board.recruit_active]])
+		if t.gate != null:
+			groups.append(t.gate.applicants.map(func(a: Dictionary) -> Dictionary: return a.get("person", {})))
+	for group: Array in groups:
+		for who: Dictionary in group:
+			if String(who.get("name", "")) != "":
+				out.append(String(who.name))
+	return out
+
+
+## 아무와도 안 겹치는 새 이름 (영지민 · 무작위 동료 · 관리인 · 영입 쪽지가 모두 씀). more = 영지가 모르는 사람들의 이름
+func new_name(gender: String, rng: RandomNumberGenerator, more: Array[String] = []) -> String:
+	var made: String = table.pick_name(gender, rng, taken_names() + more)
+	_just_named.append(made)
+	if _just_named.size() > JUST_NAMED:
+		_just_named.pop_front()
+	return made
+
+
 ## 영지민 한 명 (아직 명단에 안 넣음). special = 손으로 쓴 영지민 {name, gender, traits, skills}. 성별은 반반 (residents.md 3장, C-020).
 ## 일은 없음으로 시작 (2026-12-09): 영주가 명단 · 상태창 · 건물 칸에서 정해야 일함
 func make(origin: String, race: String = "human", special: Dictionary = {}) -> Dictionary:
@@ -134,7 +164,7 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 		p.blood_vol = int(special.blood_vol)
 	if special.has("quote") and special.get("start", false):  # 상태창 한마디 (C-063 첫 건축공, 떠돌이 한마디는 면접 카드에만)
 		p.quote = String(special.quote)
-	p.name = String(special.get("name", table.pick_name(p.gender, rng)))
+	p.name = String(special.get("name", new_name(p.gender, rng)))
 	if p.name == "":
 		p.name = "영지민 %d" % p.id
 	if special.has("traits"):
@@ -1357,7 +1387,7 @@ func attitude_icon(id: String) -> String:
 	return String(ATTITUDE_TEXT.get(id, ["", "?"])[1])
 
 
-## 태도가 나온 이유 한 줄 (관리창 상세): "기분 28 · 저울 −62 → 원망"
+## 태도가 나온 이유 한 줄 (관리창 상세): "기분 28 · 공포 +62 → 원망"
 func attitude_reason(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var m: int = mood(p)
@@ -1367,7 +1397,7 @@ func attitude_reason(p: Dictionary) -> String:
 	var parts: PackedStringArray = ["기분 %d" % m]
 	if id == "leaving":
 		parts.append("%d일째" % int(p.get("low_days", 0)))
-	parts.append("저울 %+d" % (t.rule_scale if t != null else 0))
+	parts.append(FearText.gauge(t.rule_scale if t != null else 0))
 	for trait_id: String in ["coward", "pious", "stubborn", "chatty"]:
 		if has_trait(p, trait_id):
 			parts.append(table.trait_name(trait_id))
@@ -1780,8 +1810,17 @@ func load_dict(d: Dictionary) -> void:
 				p.spouse = int(o.id)
 	for p in people:
 		p.erase("_old_spouse")
+	_part_names()
 	for raw: Dictionary in d.get("children", []):  # C-062 전 저장: 아이는 바로 어른 영지민으로
 		people.append(_adult_from_child(raw))
+
+
+## 옛 저장에서 이미 겹친 이름: 먼저 온 사람은 그대로, 뒤에 온 사람에게 별명 (「작은 에밀」). 사람은 번호로 찾으니 이름만 바뀜
+func _part_names() -> void:
+	var seen: Array[String] = []
+	for p: Dictionary in people:
+		p.name = table.distinct(String(p.name), seen)
+		seen.append(String(p.name))
 
 
 ## 옛 저장의 아이 → 어른 영지민 (솜씨는 부모 중 하나를 닮음 ★1, 집 · 일은 아직 없음, C-062)

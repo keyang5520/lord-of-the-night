@@ -118,7 +118,7 @@ func spoil_face(info: Dictionary) -> Dictionary:
 					foot.append(_run.spoils.fit_line(card.id))
 					foot_color = MoonTheme.INK if foot[-1].begins_with("걸면") else MoonTheme.INK2
 				if _run != null and _run.spoils.edict_scale_mark(card.id) != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160)
-					foot.append("%s 통치 저울과 어울림" % _run.spoils.edict_scale_mark(card.id))
+					foot.append("%s 지금 영주와 어울림" % _run.spoils.edict_scale_mark(card.id))
 		"decree":
 			foot.append("한 번 쓰면 사라짐 · 서랍에 보관")
 		"blueprint":
@@ -301,13 +301,13 @@ func _show_skill_pick(note: String) -> bool:
 	var room: String = "장착 %d칸" % _run.training.lord_equip_slots() if unit_id == "lord" else "칸 %d/%d" % [_run.training.cards_of(unit_id).size(), _run.training.card_slots(unit_id)]
 	_title.text = "레벨업 · %s Lv%d" % [who, int(pick.level)]  # 전리품 다음 순서를 분명히 (C-115)
 	_clear(("%s\n%s" % [note, room]).strip_edges(), "%s Lv%d, %s 하나를 고르세요" % [who, int(pick.level), "강하게 할 것" if String(pick.ids[0]).begins_with("refine_") else "배울 것"])
-	if bool(pick.get("boss", false)):  # 경계 강적의 피 (C-308)
-		_title.text = "강적의 피"
-		_clear(("%s\n%s" % [note, room]).strip_edges(), _boss_line())
+	if bool(pick.get("boss", false)):  # 강적의 심장 (쓰러뜨린 자리에서 못 고른 것)
+		_title.text = "강적의 심장"
+		_clear(("%s\n%s" % [note, room]).strip_edges(), _boss_line(String(pick.get("at", ""))))
 	GameStore.now.first("first_levelup")  # 처음 레벨업 스킬 고르기 (C-061)
 	var cards: Array[Dictionary] = []
 	for skill_id: String in pick.ids:
-		if not skill_id.begins_with("refine_"):
+		if not skill_id.contains(":"):
 			var skill: SkillData = RunState.load_card(skill_id)
 			var path: String = String(_run.training.pick_text(unit_id, skill_id).path)
 			cards.append({"kind": "skill", "grade": skill.grade, "name": "Skill_" + skill_id, "tooltip": skill.description,
@@ -343,7 +343,7 @@ func _skill_text(skill: SkillData) -> String:
 
 ## 강화 카드 그림: 그 스킬의 그림 (낚아채기 · 특기는 공통 그림)
 static func _refine_icon(id: String) -> Texture2D:
-	var skill: SkillData = RunState.load_card(id.get_slice(":", 1)) if id.begins_with("refine_") and not id.ends_with(":" + LordTraining.SNATCH) else null
+	var skill: SkillData = RunState.load_card(id.get_slice(":", 1)) if id.contains(":") and not id.ends_with(":" + LordTraining.SNATCH) else null
 	return _skill_icon(skill) if skill != null else PixelArt.icon("special")
 
 
@@ -713,15 +713,10 @@ func _show_recruit_pick(note: String) -> void:
 		_after_pick(note)
 
 
-## 강적의 피 (새벽): 마지막으로 잡은 강적의 글
-func _boss_line() -> String:
-	var line: String = ""
-	for at: String in BloodReturn.TEXT:
-		if GameStore.now.run.field_flags.has(Flags.SLAIN + at) and BloodReturn.text(at, "dawn") != "" and not GameStore.now.run.field_flags.has(Flags.BLOOD_TOLD + at):
-			line = BloodReturn.text(at, "dawn")
-			GameStore.now.run.field_flags[Flags.BLOOD_TOLD + at] = true
-			break
-	return line if line != "" else "강적의 피에서 덤으로 새 힘 하나를 얻습니다. 하나를 고르세요"
+## 강적의 심장 (새벽): 그 강적의 글
+func _boss_line(at: String) -> String:
+	var line: String = BloodReturn.text(at, "dawn")
+	return line if line != "" else "마신 심장이 아직 뛰고 있습니다. 모양을 바꿀 힘을 하나 고르십시오."
 
 
 ## 카드 줄을 둘러싼 제단: 머리글이 상인방 판에, 카드가 두 기둥 사이에 놓임. 칙령 제단 그림 (EdictPanel.pixel)을 조각내 폭에 맞춤. 고르는 동안만 보임

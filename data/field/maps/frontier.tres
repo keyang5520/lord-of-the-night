@@ -5359,6 +5359,81 @@ sites = Array[Dictionary]([{
 "twig_depth": 0,
 "twig_end": false,
 "zone": "west_outer"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_fang_den",
+"kind": "hidden",
+&"name": "송곳니가 자던 굴",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.3603, 0.5598),
+"realm": "west",
+"role": "hidden_fang_den",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "west_border"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_spider_loft",
+"kind": "hidden",
+&"name": "거미가 이사 간 나무",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.468, 0.3607),
+"realm": "north",
+"role": "hidden_spider_loft",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "north_border"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_rope_barn",
+"kind": "hidden",
+&"name": "집행인의 헛간",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.6592, 0.4755),
+"realm": "east",
+"role": "hidden_rope_barn",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "east_border"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_hunter_camp",
+"kind": "hidden",
+&"name": "추적자의 야영지",
+"near_k": 7,
+"pins": "",
+"pos": Vector2(0.3343, 0.5236),
+"realm": "west",
+"role": "hidden_hunter_camp",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "west_border"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_herb_patch",
+"kind": "hidden",
+&"name": "울타리 없는 약초밭",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.5089, 0.6448),
+"realm": "south",
+"role": "hidden_herb_patch",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "south_border"
 }])
 roads = Array[Dictionary]([{
 "a": "castle",
@@ -7113,6 +7188,31 @@ roads = Array[Dictionary]([{
 }, {
 "a": "s_g20a_9_w1",
 "b": "h_vampire_keep",
+"kind": "hidden",
+"minutes": 30
+}, {
+"a": "w_t6",
+"b": "h_fang_den",
+"kind": "hidden",
+"minutes": 30
+}, {
+"a": "n_t6",
+"b": "h_spider_loft",
+"kind": "hidden",
+"minutes": 30
+}, {
+"a": "e_t6",
+"b": "h_rope_barn",
+"kind": "hidden",
+"minutes": 30
+}, {
+"a": "w_t7",
+"b": "h_hunter_camp",
+"kind": "hidden",
+"minutes": 30
+}, {
+"a": "s_t6",
+"b": "h_herb_patch",
 "kind": "hidden",
 "minutes": 30
 }])

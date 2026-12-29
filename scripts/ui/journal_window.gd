@@ -39,7 +39,7 @@ func setup(run: RunState, night_flags: Dictionary = {}, start: String = "") -> v
 	_run = run
 	_nf = night_flags
 	tab = last_tab
-	if tab == "hidden" and TerritoryRules.act_off("far_land"):  # 숨은 자리는 모두 1막 원 바깥
+	if tab == "hidden" and not _hidden_on():
 		tab = "main"
 	if start in TABS:
 		tab = start
@@ -136,7 +136,7 @@ func rebuild() -> void:
 	_tabs.add_theme_constant_override("separation", 6)
 	root.add_child(_tabs)
 	for id: String in TABS:
-		if id == "hidden" and TerritoryRules.act_off("far_land"):
+		if id == "hidden" and not _hidden_on():
 			continue
 		var b := Button.new()
 		b.name = "JournalTab_" + id
@@ -370,12 +370,12 @@ func _build_lost() -> void:
 	var back: int = slots.filter(func(s: Dictionary) -> bool: return bool(s.lit)).size()
 	var card: VBoxContainer = _card(_body, false, "JournalLost")
 	card.add_child(_line("", "그날 밤 잃은 것", "%d / %d" % [back, slots.size()], ROW))
-	card.add_child(_label("동료는 약속으로, 강적은 피로 돌려준다.", BODY, "soft"))
+	card.add_child(_label("약속은 힘을 돌려주고, 강적의 심장은 힘을 바꾼다.", BODY, "soft"))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	card.add_child(row)
 	for s: Dictionary in slots:
-		var box: VBoxContainer = _card(row, bool(s.lit), "JournalLost_" + String(s.id), 8.0)
+		var box: VBoxContainer = _card(row, bool(s.lit), "JournalLost_" + String(s.at), 8.0)
 		var lamp := TextureRect.new()
 		lamp.texture = PixelArt.texture("ui", "lamp_mark") if bool(s.lit) else PixelArt.texture("battle/ui", "lamp_dead")
 		lamp.custom_minimum_size = Vector2(0, 44)
@@ -433,14 +433,29 @@ func _build_opening(card: VBoxContainer) -> void:
 
 # ── 숨은 자리 (C-176) ─────────────────────────────────
 
-## 칸 6개: 물음표 실루엣 → 단서를 얻으면 이름 · 띠 · 영지 (+ 여는 조건) → 깨면 금색
+## 칸 6개 (+ 옆길로 찾은 전용 재료 자리): 물음표 실루엣 → 단서를 얻으면 이름 · 띠 · 영지 (+ 여는 조건) → 깨면 금색
+## 「숨은 자리」 탭이 있나: 1막 (far_land)에는 전용 재료의 옆길을 하나라도 찾은 뒤에만
+func _hidden_on() -> bool:
+	return not TerritoryRules.act_off("far_land") or not _hidden_rows().is_empty()
+
+
+## 보여 줄 숨은 자리. 전용 재료 자리는 옆길을 찾은 뒤에, 나머지 여섯은 1막 원 바깥이라 2막에만
+func _hidden_rows() -> Array[Dictionary]:
+	var all_flags: Dictionary = _run.field_flags.duplicate()
+	all_flags.merge(_nf, true)
+	var near: bool = TerritoryRules.act_off("far_land")
+	return NightMapLogic.hidden_rows(all_flags).filter(func(r: Dictionary) -> bool: return not near if String(r.core) == "" else String(r.state) != "unknown")
+
+
 func _build_hidden() -> void:
 	var all_flags: Dictionary = _run.field_flags.duplicate()
 	all_flags.merge(_nf, true)
-	var rows: Array[Dictionary] = NightMapLogic.hidden_rows(all_flags)
+	var rows: Array[Dictionary] = _hidden_rows()
+	var near: bool = TerritoryRules.act_off("far_land")
 	var found: int = rows.filter(func(r: Dictionary) -> bool: return String(r.state) != "unknown").size()
 	var held: Dictionary = NightMapLogic.held_counts(load(RunState.FRONTIER_MAP), all_flags)  # 확보한 길 (C-174 ④)
 	var road: VBoxContainer = _card(_body, false, "JournalHeld")
+	(road.get_parent() as Control).visible = not near
 	road.add_child(_label("확보한 길", BIG))
 	var grid := GridContainer.new()
 	grid.columns = 2
@@ -452,7 +467,8 @@ func _build_hidden() -> void:
 		grid.add_child(_line("", String(NightMapData.REALMS[realm].short), "%d / %d" % [int(n[0]), int(n[1])]))
 	var card: VBoxContainer = _card(_body)
 	card.add_child(_line("", "숨은 자리", "%d / %d 찾음" % [found, rows.size()], BIG))
-	card.add_child(_label("마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐가 단서를 줍니다", BODY, "soft"))
+	if not near:
+		card.add_child(_label("마을 소문 · 길 끝 · 길 잃은 사람 · 박쥐 · 동료가 단서를 줍니다", BODY, "soft"))
 	for row: Dictionary in rows:
 		var item: VBoxContainer = _column(2)
 		item.name = "JournalHidden_" + String(row.id)

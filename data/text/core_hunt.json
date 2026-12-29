@@ -1,0 +1,25 @@
+{
+	"_note": "전용 재료의 옆길이 열릴 때 (CoreHunt). hidden = NightMapLogic.HIDDEN의 id · line 그 동료가 파티에 있을 때 하는 말",
+	"ROWS": {
+		"h_bram": {
+			"hidden": "fang_den",
+			"line": "잠깐. 이 발자국, 놈 것이오. 저 옆으로 났소."
+		},
+		"h_brann": {
+			"hidden": "spider_loft",
+			"line": "야, 저 거미줄. 내가 욕하던 그거야."
+		},
+		"h_kas": {
+			"hidden": "rope_barn",
+			"line": "헛간이네. 집행인이 밧줄 걸어 두는 데야."
+		},
+		"h_sera": {
+			"hidden": "hunter_camp",
+			"line": "모닥불 냄새예요. 저를 쫓던 사람들이에요."
+		},
+		"h_elin": {
+			"hidden": "herb_patch",
+			"line": "약초 냄새가 나요. 제가 심은 거예요."
+		}
+	}
+}

@@ -121,7 +121,7 @@ static func line(t: TerritoryLogic) -> String:
 			if band(t) < t.rules.fear_band.size():  # 다음 단계: 이득과 대가가 함께 커짐
 				var next: int = band(t) + 1
 				text += "
-의심 %d부터 +%d%% · +%d · +%d%s" % [t.rules.fear_band[band(t)], roundi(float(t.rules.fear_eff[next]) * 100.0), t.rules.fear_blood[next], t.rules.fear_word[next], " · 도주" if next >= 2 else ""]
+의심 %d부터 일 +%d%% · 피 +%d · 의심 +%d%s" % [t.rules.fear_band[band(t)], roundi(float(t.rules.fear_eff[next]) * 100.0), t.rules.fear_blood[next], t.rules.fear_word[next], " · 도주" if next >= 2 else ""]
 			return text
 		"love":
 			return "자애: 의심이 하루 %d 저절로 식음 · 결전에 마을 사람이 따라나섬" % int(t.secret.scale_effect("sus_decay", 0))

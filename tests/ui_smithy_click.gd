@@ -129,13 +129,13 @@ func _run() -> void:
 	var at: int = t.minute
 	await create_timer(1.5).timeout
 	_check(s.windows_up() and t.minute == at, "열려 있는 동안 시계 멈춤 (%d → %d)" % [at, t.minute])
-	_check(not (_find("SmithyTab_exclusive") as Button).visible, "전용 아이템이 없으면 [동료 전용] 탭 없음")
+	_check((_find("SmithyTab_exclusive") as Button).visible == not run.gear_rack.exclusive_list().is_empty(), "[동료 전용] 탭은 이름 있는 동료가 있을 때만")
 	await _snap("gear")
 
 	t.research.done.erase("steel_forge")
 	_screen().refresh()
 	await _press("SmithyRow_steel_blade")
-	_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text == "연구 「강철 단조」 필요", "잠긴 강철 칼도 목록에 보이고 까닭은 연구 (C-280)")
+	_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text.begins_with("연구 「"), "잠긴 강철 칼도 목록에 보이고 까닭은 연구 (C-280, %s)" % (_find("SmithyWarn") as Label).text)
 	await _snap("steel_locked")
 
 	print("[만들기]")
@@ -148,14 +148,14 @@ func _run() -> void:
 	await _press("SmithyAction")
 	_check(t.orders.size() == 1 and t.gold == gold - int(cost.gold) and t.available("ore") == ore - int(cost.ore), "주문 1 · 금화 %d · 철광석 %d 줄어듦" % [int(cost.gold), int(cost.ore)])
 	_check(_up() and _find("SmithyBar") != null and is_equal_approx((_find("SmithyBar") as ProgressBar).value, snappedf(SmithyWork.order_progress(t, s.order_end()), 0.001)), "창은 열린 채 위 칸에 막대 (지도 게이지와 같은 진행)")
-	t.minute = t.minute + 700
+	t.minute = t.minute + 200
 	_screen().refresh()
 	var half: float = (_find("SmithyBar") as ProgressBar).value
 	_check(half > 0.3 and half < 0.9 and is_equal_approx(half, snappedf(SmithyWork.order_progress(t, s.order_end()), 0.001)), "시간이 지나면 막대도 참 (%.2f)" % half)
 	await _snap("order")
-	t.minute = t.minute - 700
+	t.minute = t.minute - 200
 	if SmithyWork.max_orders(t) == 1:
-		_check(act.disabled and (_find("SmithyWarn") as Label).text.contains("오늘 주문은"), "하루 주문을 다 쓰면 막힘 (%s)" % (_find("SmithyWarn") as Label).text)
+		_check(act.disabled and (_find("SmithyWarn") as Label).text.contains("한 번에"), "만드는 자리를 다 쓰면 막힘 (%s)" % (_find("SmithyWarn") as Label).text)
 	await _key(KEY_ENTER)
 	_check(t.orders.size() <= SmithyWork.max_orders(t), "막혀 있으면 Enter로도 안 됨 (주문 %d / %d)" % [t.orders.size(), SmithyWork.max_orders(t)])
 	t.orders.clear()
@@ -170,7 +170,7 @@ func _run() -> void:
 	await _press("SmithyRow_tool", true)
 	_check(t.orders.size() == 1 and String(t.orders[0].id) == "tool", "줄을 더블클릭하면 바로 만듦 (도구)")
 
-	print("[강화 · 속성]")
+	print("[강화]")
 	await _press("SmithyTab_enhance")
 	await _press("SmithyRow_%d" % int(g.uid))
 	_check(act.disabled and (_find("SmithyWarn") as Label).text == "연구 「담금질」 필요", "담금질 전: 강화 회색 · 까닭 (C-280)")
@@ -179,26 +179,15 @@ func _run() -> void:
 	t.research.done["temper"] = true
 	_screen().refresh()
 	await _frames()
-	_check(act.text.begins_with("+1로 강화") and not act.disabled and (_find("Element_fire") as Button).disabled, "+0 → 「%s」 · 속성은 아직" % act.text)
+	_check(act.text.begins_with("+1로 강화") and not act.disabled and _find("Element_fire") == null, "+0 → 「%s」 · 속성은 2막" % act.text)
 	await _press("SmithyAction")
 	var said: String = (_find("SmithyResult") as Label).text
 	_check(int(g.plus) >= 1 and said.contains("강화 성공") and not said.contains("확률"), "+1 (%s)" % said)
 	await _snap("enhance")
 	g.plus = t.rules.enhance_max
-	t.items["ember_core"] = 0
 	_screen().refresh()
 	await _frames()
-	_check(_find("ElementWarn") != null and (_find("Element_fire") as Button).disabled and (_find("Element_fire") as Button).tooltip_text == "연구 「속성 새김」 필요", "+3이어도 속성 새김 전엔 회색 + 까닭 (C-280)")
-	await _snap("element_locked")
-	t.research.done["rune_etch"] = true
-	_screen().refresh()
-	_check(act.disabled and (_find("Element_fire") as Button).tooltip_text == "잔불의 핵 1 필요", "+3이면 강화 끝 · 속성 까닭은 한글 이름 (%s)" % (_find("Element_fire") as Button).tooltip_text)
-	t.items["ember_core"] = 1
-	_screen().refresh()
-	await _frames()
-	await _press("Element_fire")
-	_check(String(g.element) == "fire" and (_find("SmithyResult") as Label).text.contains("화염"), "화염 속성 (%s)" % (_find("SmithyResult") as Label).text)
-	await _snap("element")
+	_check(act.disabled, "+3이면 강화 끝")
 
 	print("[키 · 닫기]")
 	await _key(KEY_TAB)
@@ -226,35 +215,33 @@ func _run() -> void:
 	TownWindows.open_smithy(s, "exclusive")
 	await _frames()
 	_check(_up() and t.book.seated(int(smithy.uid)).is_empty() and _screen().tab == "exclusive", "주인이 없어도 열림 · 전용 탭으로 바로")
-	const NO_SMITH: String = "대장간에 일할 사람이 없습니다"
-	await _key(KEY_ENTER)
-	_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text == NO_SMITH and not run.gear_rack.exclusive_made("h_bram"), "큰 단추 회색 · 까닭 한 줄 · Enter로도 안 만들어짐 (C-281)")
-	for id: String in ["enhance", "gear"]:
-		_screen().set_tab(id)
-		await _frames(2)
-		_check((_find("SmithyAction") as Button).disabled and (_find("SmithyWarn") as Label).text == NO_SMITH and (_find("SmithySeat") as Button).is_visible_in_tree(), "[%s] 탭도 같음 · [일할 사람 앉히기]" % id)
+	_check(not (_find("SmithyAction") as Button).disabled and (_find("SmithySeat") as Button).is_visible_in_tree(), "빈자리여도 만들 수 있음 · [일할 사람 앉히기]는 덤")
 	await _snap("no_owner")
 	await _press("SmithySeat")
 	_check(not _up() and s.selected_uid == int(smithy.uid) and s.flash_uid == int(smithy.uid) and _find("OwnerSlot") != null, "[일할 사람 앉히기] → 건물 창 · 빈 칸이 깜빡임")
 	await _frames(2)
 	_check(s.side_box.get_parent_control().get_global_rect().encloses(_find("OwnerSlot").get_global_rect()), "빈 칸 「+」가 굴리지 않아도 보임")
 	await _snap("seat")
-	_check(t.book.seat_best(smithy) and SmithyWork.smithy_block(t) == "", "대장간에 앉힘")
+	_check(t.book.seat_best(smithy) and t.has_owner(smithy), "대장간에 앉힘")
 	TownWindows.open_smithy(s, "exclusive")
 	await _frames()
-	_check(not (_find("SmithySeat") as Button).visible and not (_find("SmithyAction") as Button).disabled, "앉히고 다시 열면 만들 수 있음")
+	_check(not (_find("SmithySeat") as Button).visible and not (_find("SmithyAction") as Button).disabled, "앉히면 [일할 사람 앉히기]가 사라짐")
+	for p: Dictionary in t.book.sent_to(int(smithy.uid)):  # 세바스가 두드리는 그림을 봄
+		t.book.unseat(p)
+	_screen().refresh()
 	await _snap("exclusive")
 	await _key(KEY_ENTER)
-	_check(not run.gear_rack.exclusive_made("h_bram"), "전용 아이템은 Enter로 저절로 안 만들어짐 (C-306)")
+	_check(not run.gear_rack.exclusive_ordered("h_bram"), "전용 아이템은 Enter로 저절로 안 만들어짐 (C-306)")
 	await _press("SmithyAction")
-	_check(run.gear_rack.exclusive_made("h_bram") and _up() and s.smithy_screen.forging(), "[만들기] → 창은 그대로 · 벼리는 장면 (C-306)")
+	_check(run.gear_rack.exclusive_ordered("h_bram") and _up() and s.smithy_screen.forging(), "[만들기] → 창은 그대로 · 벼리는 장면 (C-306)")
 	await create_timer(1.3).timeout
 	await _snap("forge")
 	await create_timer(2.4).timeout
-	_check(_find("ForgeDone") != null and not s.lord_menu.status.is_visible_in_tree(), "다 되면 완성 카드 (상태창은 저절로 안 열림)")
+	_check(_find("ForgeDone") != null and not s.lord_menu.status.is_visible_in_tree(), "다 두드리면 카드 (새벽 완성 · 상태창은 저절로 안 열림)")
 	await _snap("forge_done")
 	await _press("ForgeOk")
 	_check(_up() and not s.smithy_screen.forging() and (_find("SmithyList") as Control).visible, "[확인] → 대장간 목록으로")
+	await _snap("exclusive_ordered")
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

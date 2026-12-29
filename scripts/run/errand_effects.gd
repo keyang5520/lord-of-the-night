@@ -22,7 +22,10 @@ static func picked(flags: Dictionary, id: String) -> String:
 
 ## 이 자리 (또는 선발대 "vanguard")에서 빠지는 적 수
 static func drops(flags: Dictionary, at: String) -> int:
-	return fx_of(flags, "drop").filter(func(fx: Dictionary) -> bool: return String(fx.drop) == at).size()
+	var said: int = 0
+	if at == "vanguard":  # 낮의 한마디가 줄인 선발대: 식탁에서 모른 척 (남작이 얕봄) · 바르그에게 제 값을 물음 (몇을 돌려보냄)
+		said = int(flags.has(Flags.AUDIT7 + "odd")) + int(String(flags.get(Flags.VARG_COIN, "")) == "asked")
+	return said + fx_of(flags, "drop").filter(func(fx: Dictionary) -> bool: return String(fx.drop) == at).size()
 
 
 ## 무리에서 뒤쪽 졸개부터 n명을 뺌 (두목은 남기고 적어도 하나는 남김)
@@ -50,6 +53,8 @@ static func fx_of(flags: Dictionary, key: String) -> Array[Dictionary]:
 ## 이 자리 전투의 적 HP에 곱할 값 (선발대 "vanguard" · 결전 "finale_0" ~ "finale_2")
 static func soften(flags: Dictionary, at: String) -> float:
 	var mult: float = 1.0
+	if at == "vanguard" and flags.has(Flags.AUDIT7 + "asked"):  # 식탁에서 되물음: 남작이 서둘러 보낸 선발대
+		mult = BaronRules.kept().asked_vanguard_hp
 	for fx: Dictionary in fx_of(flags, "soft"):
 		if String(fx.soft) == at:
 			mult *= float(fx.get("soft_hp", 1.0))

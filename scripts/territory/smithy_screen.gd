@@ -12,7 +12,7 @@ signal changed
 signal made_exclusive(data: ExclusiveData)
 ## 다 벼린 뒤 [착용 모습 보기] (C-306)
 signal show_exclusive(data: ExclusiveData)
-## [일할 사람 앉히기] (C-281): 영지 화면이 이 창을 닫고 대장간 건물 창을 엶
+## [일할 사람 앉히기] (안 앉혀도 만들지만 앉히면 덤): 영지 화면이 이 창을 닫고 대장간 건물 창을 엶
 signal seat_wanted
 
 const TOOL_ROWS: int = 4  ## 도구 쓰는 사람을 보이는 줄 수 (C-341)
@@ -165,6 +165,7 @@ func _build_side() -> void:
 	_done.name = "SmithyResult"
 	_seat = _button("SmithySeat", "일할 사람 앉히기", func() -> void: seat_wanted.emit())
 	_seat.custom_minimum_size = Vector2(0, 36)
+	_seat.tooltip_text = "비워 두면 세바스가 두드립니다.\n솜씨 좋은 사람을 앉히면 재료 −10% · 한 번에 2개 · 대성공"
 	outer.add_child(_seat)
 	_action = _button("SmithyAction", "", act)
 	_action.custom_minimum_size = Vector2(0, 46)
@@ -269,8 +270,9 @@ func _stat(g: Dictionary, plus: int) -> String:
 
 
 func _icon(e: Dictionary) -> Texture2D:
-	if e.has("ex"):
-		return (e.ex as ExclusiveData).icon()
+	var own: ExclusiveData = e.ex if e.has("ex") else ExclusiveData.of(String(e.id))
+	if own != null:
+		return own.icon()
 	if String(e.id) == "tool":
 		return PixelArt.icon("craft")
 	return ShopScreen.goods_icon({"kind": "gear", "id": String(e.g.id) if e.has("g") else String(e.id)})
@@ -305,7 +307,7 @@ func forging() -> bool:
 	return _forge != null
 
 
-## 전용 아이템을 만들면 (C-306): 옆 창을 걷고 대장장이가 모루에서 두드림 → 다 되면 카드. 누르면 바로 끝까지
+## 전용 아이템을 주문하면 (C-306): 옆 창을 걷고 대장장이 (없으면 세바스)가 모루에서 두드림 → 카드 (완성은 6시간 뒤). 누르면 바로 끝까지
 func _start_forge(data: ExclusiveData) -> void:
 	_forge = data
 	_forge_t = 0.0
@@ -350,7 +352,7 @@ func _tick_forge(delta: float) -> void:
 ## 다 됨: 아이템 · 한 줄 · [확인] · [착용 모습 보기]
 func _end_forge() -> void:
 	_forge_t = FORGE_SECONDS
-	_forge_label.text = "완성!"
+	_forge_label.text = "모양이 잡혔습니다"
 	_forge_card = PanelContainer.new()
 	_forge_card.name = "ForgeDone"
 	_forge_card.add_theme_stylebox_override("panel", CozyTheme.window(16.0))
@@ -360,7 +362,7 @@ func _end_forge() -> void:
 	var pic: TextureRect = _picture(_forge.icon(), 80)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(pic)
-	for entry: Array in [[_forge.display_name, 20], ["%s 몸에 지녔습니다" % BattleTypes.josa(_forge.owner_name, "이", "가"), 14], [_forge.effect, 13]]:
+	for entry: Array in [[_forge.display_name, 20], ["%s 완성 · %s에게 끼워짐" % [done_text(_t, _t.orders[-1], _order_end), _forge.owner_name], 14], [_forge.effect, 13]]:
 		var line: Label = _label(col, String(entry[0]), int(entry[1]))
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.custom_minimum_size.x = 320
@@ -370,7 +372,7 @@ func _end_forge() -> void:
 	col.add_child(row)
 	var data: ExclusiveData = _forge
 	row.add_child(_button("ForgeOk", "확인", _close_forge))
-	row.add_child(_button("ForgeShow", "착용 모습 보기", func() -> void: show_exclusive.emit(data)))
+	row.add_child(_button("ForgeShow", "%s 보기" % data.owner_name, func() -> void: show_exclusive.emit(data)))
 	_stage.add_child(_forge_card)
 	_forge_card.reset_size()
 	_forge_card.position = (Vector2(_stage.size.x - _forge_card.size.x, _stage.size.y - _forge_card.size.y) / 2.0).round()
@@ -516,6 +518,10 @@ func _row_state(e: Dictionary) -> Array:
 			return ["끼고 있음", CozyTheme.LEAF]
 		if String(e.reason) == "":
 			return ["만들 수 있음", CozyTheme.LEAF]
+		if _run.gear_rack.exclusive_ordered((e.ex as ExclusiveData).owner):
+			return ["만드는 중", CozyTheme.LEAF]
+		if String(e.reason).begins_with("오늘 주문"):
+			return [String(e.reason), CozyTheme.ROSE]
 	if e.has("g") and int(e.g.plus) >= _t.rules.enhance_max:
 		return ["최대", CozyTheme.LEAF]
 	if String(e.reason) == SmithyWork.smithy_block(_t):  # 주인 없음은 줄마다 되풀이하지 않음 (큰 단추 위 한 줄, C-281)
@@ -544,7 +550,7 @@ func _fill_orders() -> void:
 	line.add_theme_constant_override("separation", 10)
 	_orders.add_child(line)
 	if _t.orders.is_empty():
-		_label(line, "오늘 주문 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(line, "만드는 중 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_label(line, "만드는 것 없음", 13, CozyTheme.INK2, false)
 		_orders.reset_size()
 		return
@@ -555,7 +561,7 @@ func _fill_orders() -> void:
 	var head := HBoxContainer.new()
 	col.add_child(head)
 	_label(head, "%s 만드는 중" % order_names(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(head, "오늘 밤 완성" if _quiet() else "새벽 06:00 완성", 13, CozyTheme.INK2, false)
+	_label(head, done_text(_t, _t.orders[0], _order_end) + " 완성", 13, CozyTheme.INK2, false)
 	var bar := ProgressBar.new()
 	bar.name = "SmithyBar"
 	bar.max_value = 1.0
@@ -570,19 +576,32 @@ func _fill_orders() -> void:
 ## 오늘 주문한 것 이름 (건물 창 한 줄도 씀): 「철 칼 · 도구」
 static func order_names(t: TerritoryLogic) -> String:
 	return " · ".join(PackedStringArray(t.orders.map(func(o: Dictionary) -> String:
-		return "도구" if String(o.id) == "tool" else (load("res://data/equipment/%s.tres" % o.id) as EquipmentData).display_name)))
+		var own: ExclusiveData = ExclusiveData.of(String(o.id))
+		return own.display_name if own != null else "도구" if String(o.id) == "tool" else (load("res://data/equipment/%s.tres" % o.id) as EquipmentData).display_name)))
 
 
-## 조용한 날 (C-030): 하루가 잠드는 시각에 닫힘
-func _quiet() -> bool:
-	return _run.manual_bedtime()
+## 완성되는 때 (건물 창도 씀): 「16:20」, 하루가 닫힐 때까지 걸리면 「새벽 06:00」 (조용한 날 「오늘 밤」)
+static func done_text(t: TerritoryLogic, order: Dictionary, end: int) -> String:
+	var due: int = SmithyWork.order_due(order, end)
+	if due >= end:
+		return "새벽 06:00" if end >= TerritoryLogic.NIGHT_END else "오늘 밤"
+	var clock: int = (due + 360) % 1440
+	return "%02d:%02d" % [clock / 60, clock % 60]
+
+
+## 지금 주문하면 되는 때
+func _ready_at(id: String) -> String:
+	var order: Dictionary = {"id": id, "at": _t.minute}
+	var hours: String = "" if id == "tool" else "%d시간 · " % (SmithyWork.FORGE_MINUTES / 60) if SmithyWork.order_due(order, _order_end) < _order_end else ""
+	return hours + done_text(_t, order, _order_end)
 
 
 func _fill_info(e: Dictionary) -> void:
 	_clear(_info)
 	var no_smith: String = SmithyWork.smithy_block(_t)  # 주인 없음은 무엇을 골라도 먼저 (C-281)
 	_warn.text = "하루가 끝났습니다" if _day_done else no_smith
-	_seat.visible = no_smith != "" and not SmithyWork.smithy(_t).is_empty() and not _day_done
+	var forge: Dictionary = SmithyWork.smithy(_t)
+	_seat.visible = not forge.is_empty() and not _t.has_owner(forge) and not _day_done
 	_action.text = "강화 (Enter)" if tab == "enhance" else "만들기 (Enter)"
 	if e.is_empty():
 		_action.disabled = true
@@ -608,7 +627,7 @@ func _info_craft(e: Dictionary) -> void:
 		var grade: int = SmithyWork.craft_grade(_t)
 		_title(data.display_name, GRADES[grade])
 		if grade <= BattleTypes.Grade.COMMON:
-			_label(_info, "볼크를 감독으로 두면 고급", 13, CozyTheme.INK2)
+			_label(_info, "만드는 동안 볼크가 관리인이면 고급", 13, CozyTheme.INK2)
 		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 14)
 		cost = SmithyWork.craft_cost(_t, data)
 	else:
@@ -617,7 +636,7 @@ func _info_craft(e: Dictionary) -> void:
 		_tool_users()
 		cost = SmithyWork.tool_cost(_t)
 	_cost_box(cost)
-	_ready_line("오늘 밤" if _quiet() else "내일 새벽 06:00")
+	_ready_line(_ready_at((e.gear as EquipmentData).id if e.has("gear") else "tool"))
 
 
 ## 도구를 쓰는 사람 (C-341): 「쓰는 중 3 / 3」 + 얼굴 · 이름 · 건물, 넷까지 보이고 나머지는 「외 n명」
@@ -644,11 +663,13 @@ func _tool_users() -> void:
 func _info_exclusive(data: ExclusiveData) -> void:
 	_title(data.display_name, "%s 전용" % data.owner_name)
 	_label(_info, data.effect, 14)
+	_label(_info, data.skill_line(), 14).name = "ExclusiveSkill"
 	if _run.gear_rack.exclusive_made(data.owner):
 		_ready_line("%s 끼고 있음" % BattleTypes.josa(data.owner_name, "이", "가"))
 		return
-	_cost_box(data.cost, data)
-	_ready_line("바로 · %s에게 끼워짐" % data.owner_name)
+	if not _run.gear_rack.exclusive_ordered(data.owner):
+		_cost_box(data.cost, data)
+	_ready_line("%s · %s에게 끼워짐" % [_ready_at(data.id) if not _run.gear_rack.exclusive_ordered(data.owner) else "만드는 중", data.owner_name])
 
 
 func _info_enhance(g: Dictionary) -> void:
@@ -712,19 +733,23 @@ func _cost_box(cost: Dictionary, ex: ExclusiveData = null) -> void:
 	_info.add_child(HSeparator.new())
 	_label(_info, "드는 것", 13, CozyTheme.INK2)
 	if ex != null:
-		_cost_line(ex.core_icon(), ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0)
+		_cost_line(ex.core_icon(), ex.core, ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0, ex.core_from)
 	for key: String in cost:
 		if int(cost[key]) > 0:
-			_cost_line(BuildingPanel.res_icon(key), Goods.title(key), int(cost[key]), _t.available(key))
+			_cost_line(BuildingPanel.res_icon(key), key, Goods.title(key), int(cost[key]), _t.available(key))
 
 
-func _cost_line(icon: Texture2D, text: String, need: int, have: int) -> void:
+## key = 재료 id. 모자라면 누르는 글자 → 공급처 창 (MaterialLink). more = 표에 없는 공급처 (핵심 재료)
+func _cost_line(icon: Texture2D, key: String, text: String, need: int, have: int, more: String = "") -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	_info.add_child(line)
 	line.add_child(_picture(icon, 16))
 	var short: bool = have < need
-	_label(line, "%s %d" % [text, need], 14, CozyTheme.ROSE if short else CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(MaterialLink.cell(_t, key, "%s %d" % [text, need], have, need, 14, CozyTheme.INK, CozyTheme.ROSE, more))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(gap)
 	_label(line, "가진 수 %d" % have, 13, CozyTheme.ROSE if short else CozyTheme.INK2, false)
 
 
@@ -794,6 +819,8 @@ func _draw_stage() -> void:
 		if _forge != null and _forge_card == null and fmod(_forge_t, HIT_SECONDS) / HIT_SECONDS > 0.6:  # 내려칠 때 몸도 한 칸 숙임
 			origin_owner.y += dot
 		_draw_person(PixelArt.servant(int(p.id), String(p.get("gender", ""))), String(p.name), OWNER_X, origin_owner, dot)
+	elif not _t.orders.is_empty():  # 빈자리면 세바스가 두드림
+		_draw_person(PixelArt.character("sebas"), "세바스", OWNER_X, origin_owner, dot)
 	var overseer: String = String(b.get("assigned", ""))
 	if overseer != "":
 		_draw_person(PixelArt.overseer(overseer, _t.companions.get(overseer, {})), "%s · 감독" % _overseer_name(overseer), OVERSEER_X, origin, dot)

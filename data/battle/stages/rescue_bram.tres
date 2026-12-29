@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_1mv7r")
 id = "rescue_bram"
-display_name = "덫이 깔린 산길"
+display_name = "덫이 깔린 길목"
 region = "rescue"
 site = "rescue"
 pin_kinds = PackedStringArray()

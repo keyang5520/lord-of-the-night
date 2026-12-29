@@ -145,6 +145,11 @@ static func draw_mark(ci: CanvasItem, foot: Vector2, cs: float, time: float) -> 
 			var size: Vector2 = Vector2(eye.get_size()) * cs / 16.0
 			ci.draw_texture_rect(eye, Rect2(c - size / 2.0, size), false)
 			return
+	exclaim(ci, c, cs)
+
+
+## 붉은 동그라미 느낌표 하나 (사람 머리 위 · 영주 집 위 · 연구대 위)
+static func exclaim(ci: CanvasItem, c: Vector2, cs: float) -> void:
 	ci.draw_circle(c, cs * 0.32, Color(0.2, 0.1, 0.12))
 	ci.draw_circle(c, cs * 0.26, Color(0.95, 0.42, 0.4))
 	ci.draw_rect(Rect2(c + Vector2(-cs * 0.045, -cs * 0.16), Vector2(cs * 0.09, cs * 0.19)), Color.WHITE)

@@ -82,7 +82,7 @@ static func loot_use(run: RunState) -> Dictionary:
 	var t: TerritoryLogic = run.territory
 	var gained: Dictionary = run.last_night.get("gained", {})
 	for item: ExclusiveData in run.gear_rack.exclusive_list():
-		if run.opening.is_done("p_necklace") and run.gear_rack.exclusive_block_reason(item) == "":
+		if (item.owner != OpeningQuest.BRAM or run.opening.is_done("p_necklace")) and run.gear_rack.exclusive_block_reason(item) == "":
 			return {"kind": "smithy", "what": item.core, "use": item.display_name}
 	if t.research.current != "":
 		return {}
@@ -107,7 +107,7 @@ static func fold(scene: TerritoryScene, box: Container, more: VBoxContainer) -> 
 	more.visible = open
 	var b := Button.new()
 	b.name = "TodoMoreToggle"
-	b.text = "그 밖에 %d  %s" % [n, "▴" if open else "▾"]
+	b.text = "할 일 %d개 더  %s" % [n, "▴" if open else "▾"]
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT

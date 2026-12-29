@@ -25,9 +25,11 @@ const TINT_DARK := Color(0.72, 0.75, 0.92)
 const TINT_LIT := Color(1.0, 0.97, 0.88)
 
 ## 같은 편끼리 겹치면 비켜 그리기 (C-229): 그림 폭의 이만큼은 떨어짐 · 앞뒤로는 이만큼 (무대 좌표) · 한 유닛이 비켜 서는 한도 (옆 · 앞뒤)
-const ASIDE_WIDE: float = 0.8
-const ASIDE_DEEP: float = 30.0
-const ASIDE_MOST := Vector2(84.0, 26.0)
+const ASIDE_WIDE: float = 1.0
+const ASIDE_DEEP: float = 48.0
+## 앞뒤로 줄지어 섰을 때 옆으로 비키는 몫 (임시)
+const ASIDE_SIDE: float = 0.7
+const ASIDE_MOST := Vector2(84.0, 36.0)
 ## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
 const ASIDE_FOE: float = 0.85
 
@@ -229,6 +231,8 @@ func _step_aside(logic: DarkBattleLogic, dt: float) -> void:
 				var way: Vector2 = gap / near if near > 0.05 else Vector2(-1.0, 0.3).normalized()
 				if foes:  # 동료는 왼쪽, 적은 오른쪽으로
 					way = Vector2((-1.0 if a.is_ally() else 1.0) if absf(gap.x) < 0.35 else signf(gap.x), 0.0)
+				elif absf(way.x) < ASIDE_SIDE:  # 위아래로 줄지어 서면 앞사람 머리가 뒷사람 가슴을 덮음: 옆으로도 비킴
+					way = Vector2(ASIDE_SIDE if gap.x >= 0.0 else -ASIDE_SIDE, way.y).normalized()
 				var push: Vector2 = way * (1.0 - near) * reach * 0.5
 				var share: float = _yields(b) / maxf(_yields(a) + _yields(b), 0.01)
 				want[a] = ((want[a] as Vector2) + push * (1.0 - share) * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)
@@ -700,6 +704,24 @@ func _draw_foe(unit: DarkUnit, who: DarkFoeActor, d: float) -> void:
 	draw_actor(who, at, tint, unit.flash > 0.0)
 
 
+## 커서에서 이 유닛의 보이는 몸 가운데 줄 (발 ~ 머리)까지의 거리 (무대 좌표). 그림이 없으면 발밑까지
+func body_distance(unit: DarkUnit, p: Vector2) -> float:
+	var who: DarkActor = actor(unit)
+	if who == null or not who.is_placed():
+		return seat(unit).distance_to(p)
+	var k: float = dot() * HERO_DOT
+	var foot: Vector2 = foot_of(who.shown)
+	var middle: float = 0.0
+	var high: float = who.tall * who.size
+	if who is DarkFoeActor:  # 몸 상자의 가운데 (활 · 횃불 때문에 치우친 그림도)
+		var box: Rect2 = (who as DarkFoeActor).body
+		middle = box.get_center().x * who.face * who.size
+		high = minf(high, -box.position.y * who.size)
+	var low: Vector2 = foot + Vector2(middle, minf(-high * 0.12, 0.0)) * k
+	var top: Vector2 = foot + Vector2(middle, -high * 0.88) * k
+	return minf(to_stage(Geometry2D.get_closest_point_to_segment(to_view(p), low, top)).distance_to(p), seat(unit).distance_to(p))
+
+
 ## 이 무대 자리에 그려진 적의 몸 (C-229). 겹치면 앞에 선 적, 없으면 null
 func body_at(p: Vector2) -> DarkUnit:
 	var best: DarkUnit = null
@@ -862,8 +884,9 @@ func _draw_stroke(logic: DarkBattleLogic, aim: SkillData, d: float) -> void:
 	if aim == null or logic.skill_target_kind(aim) != "line" or not scene.line_on:
 		return
 	var view: Dictionary = logic.stroke_preview(scene.line_from, scene.mouse_stage)
-	draw_line(to_view(scene.line_from), to_view(view.end), Color(DarkHud.DARK, 0.7), 4.0 * d)
-	draw_line(to_view(scene.line_from), to_view(view.end), EYE, 2.0 * d)
+	for line in logic.stroke_lines(scene.line_from, scene.mouse_stage):
+		draw_line(to_view(line[0]), to_view(line[1]), Color(DarkHud.DARK, 0.7), 4.0 * d)
+		draw_line(to_view(line[0]), to_view(line[1]), EYE, 2.0 * d)
 	for cut: DarkUnit in view.hits:
 		draw_ring(to_view(seat(cut)), 13.0, EYE, 1.5)
 	for saw: DarkUnit in view.seen:

@@ -18,6 +18,8 @@ const TEXT_DIM := Color("a79db3")
 ## 아래 스킬 칸 네 개 (+ 구출 전투의 다섯째 칸, C-259)의 x · 공통 y (도트) · 조준 중이면 칸이 올라오는 높이
 const SKILL_X: Array[float] = [247.0, 299.0, 418.0, 470.0, 522.0]
 const SKILL_Y: float = 366.0
+## 동료 카드의 보통 너비
+const ALLY_W: float = 58.0
 const SKILL_LIFT: float = 5.0
 const FACE_BY_NAME: Dictionary = {"하겐": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
 ## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (전투 시간 초, run_to_end와 같음)
@@ -338,9 +340,9 @@ func _build_top() -> void:
 		var locked: bool = in_night() and not encounter.auto_ok
 		return ["자동 잠김" if locked else "자동", "" if locked else "A", auto, locked])
 	hold_button = _order_button("HoldButton", func() -> void: _set_hold(not battle.hold), func() -> Array:
-		return ["기다려라" if battle.hold else "들어가라", "F1" if battle.hold else "F2", battle.hold, not battle.hold_open])
+		return ["기다리는 중" if battle.hold else "들어가는 중", "F1" if battle.hold else "F2", battle.hold, not battle.hold_open])
 	subdue_button = _order_button("SubdueButton", func() -> void: battle.set_subdue(not battle.subdue_mode), func() -> Array:
-		return ["제압 켬" if battle.subdue_mode else "제압", "", battle.subdue_mode, false])
+		return ["제압 켬" if battle.subdue_mode else "제압 끔", "", battle.subdue_mode, false])
 	var pause_button: Button = _order_button("PauseButton", _toggle_pause, func() -> Array: return ["||", "Space", paused, false])
 	pause_button.text = "일시정지 [Space]"
 	if _is_test_plan():  # 5인 테스트 전투: 도중에도 스킬 · 단계를 바꿔 다시 시작
@@ -446,7 +448,7 @@ func _build_skills() -> void:
 	_skills_box.name = "Skills"
 	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_skills_box, "bc", 0, SKILL_Y, 0, 0)
-	for i in 5 if encounter.dark_kind == "rescue" else 4:
+	for i in 5 if encounter.dark_kind == "rescue" else maxi(4, battle.lord_skills.size()):
 		var button := DarkHud.ArtButton.new(_paint_skill.bind(i))
 		button.name = "Skill%d" % (i + 1)
 		button.position = Vector2(SKILL_X[i], 0) * DarkHud.U
@@ -480,7 +482,7 @@ func _paint_skill(ci: Button, i: int) -> void:
 	var skill: SkillData = battle.lord_skills[i]
 	if rescue != null and rescue.waiting() and rescue.runner.learning == skill.id and aim != skill:
 		DarkHud.glow(ci, 0, 0, 51, 60, DarkHud.GOLD)
-	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "number": i + 1, "cost": battle.skill_cost(skill), "blood": battle.carried_blood,
+	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "evolved": skill.evolved, "number": i + 1, "cost": battle.skill_cost(skill), "blood": battle.carried_blood,
 			"cd": float(battle.skill_cd.get(skill.id, 0.0)), "total": battle.skill_cooldown(skill), "block": battle.skill_block_reason(skill), "aiming": aim == skill})
 	if _menace_help and _menace_on() and aim != skill and battle.menace.answered_by(skill.id) and battle.skill_block_reason(skill) == "":  # 지금의 노림에 답이 되는 스킬
 		DarkHud.glow(ci, 0, 0, 51, 60, Color(DarkHud.READY, 0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0)))
@@ -525,6 +527,12 @@ func lit_hover() -> DarkUnit:
 	return target if target != null and battle.would_expose(target) and not battle.in_web(target.pos) else null
 
 
+## 동료 카드 한 장의 너비 (도트): 마지막 스킬 칸 (구출 전투는 5번)과 오른쪽 끝 사이를 나눔. 넓으면 58
+func ally_card_width(count: int) -> float:
+	var room: float = 761.0 - (SKILL_X[skill_buttons.size() - 1] + 51.0 + 5.0)
+	return minf(ALLY_W, floorf((room + 1.0) / maxi(count, 1)) - 1.0)
+
+
 ## 오른쪽 아래: 동료 카드
 func _build_allies() -> void:
 	var cards := HBoxContainer.new()
@@ -532,10 +540,9 @@ func _build_allies() -> void:
 	cards.alignment = BoxContainer.ALIGNMENT_END
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var allies: Array[DarkUnit] = battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
-	var room: float = 761.0 - (SKILL_X[3] + 51.0 + 4.0)  # 4번 스킬 앞까지
-	var step: float = minf(59.0, (room - 58.0) / maxi(allies.size() - 1, 1))  # 다섯 명부터는 겹침
-	cards.add_theme_constant_override("separation", roundi((step - 58.0) * DarkHud.U))
-	var w: float = maxf(allies.size() - 1, 0.0) * step + 58.0
+	var card_w: float = ally_card_width(allies.size())
+	cards.add_theme_constant_override("separation", 1 if card_w < ALLY_W else roundi(DarkHud.U))
+	var w: float = maxf(allies.size() - 1, 0.0) * (card_w + 1.0) + card_w
 	_place(cards, "br", 761.0 - w, 358, w, 70)
 	for unit in allies:
 		_ally_faces[unit] = _ally_face(unit)
@@ -544,10 +551,10 @@ func _build_allies() -> void:
 					battle.call_block_reason(unit) == "" and not over, sin(PI * float(_called.get(unit, 0.0)) / CALL_LIFT_SECONDS) * 7.0,
 					float(_hint_glow.get(unit, 0.0)) * (0.65 + 0.35 * sin(_hint_clock * TAU / HINT_PULSE_SECONDS)))
 			if _menace_on() and battle.menace.at == unit:
-				DarkHud.glow(ci, 0, 0, 58, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0))))
+				DarkHud.glow(ci, 0, 0, card_w, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0))))
 		card.name = "Ally_" + unit.data.id
 		card.text = unit.get_display_name()
-		card.custom_minimum_size = Vector2(58, 70) * DarkHud.U
+		card.custom_minimum_size = Vector2(card_w, 70) * DarkHud.U
 		card.pressed.connect(_press_ally.bind(unit))
 		card.mouse_entered.connect(func() -> void: hover_ally = unit)
 		card.mouse_exited.connect(func() -> void:
@@ -1369,11 +1376,9 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 		night.recruited.connect(run.rescue_log.on_rescued)
 	var before: int = run.rescue_log.rescued_tonight.size()
 	RunState.settle_night_battle(logic, night)
-	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.dark_kind == "strong":  # 강적의 피 (J-5): 쓰러뜨린 자리에서 바로 배움
+	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.dark_kind == "strong":  # 강적의 심장: 쓰러뜨린 자리에서 아는 스킬 하나의 모양이 바뀜 (고르기는 BloodScene, 못 고르면 새벽에)
 		run.blood_from = night.site
-		run.blood_skill = LostPowers.grant(run, night.site)
-		if run.blood_skill != "":
-			lines.append("「%s」 — 강적의 피로 돌아왔습니다" % RunState.load_card(run.blood_skill).display_name)
+		run.training.offer_heart(night.site)
 	for id: String in run.rescue_log.rescued_tonight.slice(before):  # 구한 사람은 이 밤부터 함께 (C-269)
 		var data: UnitData = run.unit_view(id)
 		lines.append("%s 합류했다 (HP %d/%d) · 오늘 밤 남은 전투부터 함께 싸운다" % [BattleTypes.josa(data.display_name, "이", "가"), run.carried_hp(data), data.max_hp])
@@ -1424,13 +1429,13 @@ func _say(text: String) -> void:
 	_toast.set_meta("until", Time.get_ticks_msec() + 1800)
 
 
-## 이 무대 자리의 적 (클릭 반지름 안에서 가장 가까운). 없으면 null
+## 이 무대 자리의 적: 보이는 몸 (발 ~ 머리)이 커서에 가장 가까운 적. 발밑만 재면 앞에 선 적의 가슴을 눌러도 뒤에 선 적이 잡힘. 없으면 null
 func enemy_at(p: Vector2) -> DarkUnit:
 	var best: DarkUnit = null
 	var best_d: float = battle.dark.snatch_click_radius
 	for unit in battle.stage_units:
 		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
-			var d: float = stage_view.seat(unit).distance_to(p)  # 비켜 그린 자리 기준 (C-229)
+			var d: float = stage_view.body_distance(unit, p) if opening == null else stage_view.seat(unit).distance_to(p)  # 비켜 그린 자리 기준 (C-229). 시작 전투는 발밑 그대로
 			if d < best_d:
 				best_d = d
 				best = unit
@@ -1473,7 +1478,7 @@ func _refresh() -> void:
 	auto_button.text = "[자동] 켜짐 (A)" if auto else ("[자동] 잠김" if in_night() and not encounter.auto_ok else "[자동] 꺼짐 (A)")
 	auto_button.tooltip_text = "켜면 영주의 손을 「조심스러운 손」이 대신 써요 (불빛 안은 안 건드림)" + ("\n" + encounter.auto_lock_text if in_night() and not encounter.auto_ok else "")
 	hold_button.text = "태도: 기다려라 (F1 들어가라)" if battle.hold else "태도: 들어가라 (F2 기다려라)"
-	hold_button.tooltip_text = "동료의 태도 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 길드 2레벨부터)")
+	hold_button.tooltip_text = "누르면 바뀜 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 길드 2레벨부터)")
 	if _lesson_no == 0 and opening == null:  # 제압할 수 있는 적이 있는 전투에서만 (C-223)
 		subdue_button.visible = _has_subduable()
 	subdue_button.text = "제압: 켬" if battle.subdue_mode else "제압: 끔"
@@ -1587,7 +1592,7 @@ func _hint_text() -> String:
 			"line":
 				if line_on:
 					var view: Dictionary = battle.stroke_preview(line_from, mouse_stage)
-					return "한 획: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [(view.hits as Array).size(), (view.seen as Array).size()]
+					return "%s: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [aim.display_name, (view.hits as Array).size(), (view.seen as Array).size()]
 				return "%s: 끌어서 선을 그으세요 (길이 %d까지 · 어둠 속 적만 벰 · Esc 취소)" % [aim.display_name, roundi(battle.dark.stroke_length)]
 			"spot":
 				return "%s: 자리를 클릭하세요 (Esc 취소)" % aim.display_name
@@ -1809,22 +1814,22 @@ func _join_card(box: VBoxContainer, id: String) -> void:
 	box.add_theme_constant_override("separation", 9)
 
 
-## 강적의 피 (J-5): 결과 창 위에 덮이는 장면. 정한 글도 돌아온 힘도 없으면 안 나옴
+## 강적의 심장: 결과 창 위에 덮이는 장면. 정한 글이 없는 강적이면 안 나옴
 func _play_blood() -> void:
 	var run: RunState = GameStore.now.run
 	var at: String = run.blood_from
-	var gift: String = run.blood_skill
 	run.blood_from = ""
-	run.blood_skill = ""
-	if at == "" or GameStore.now.test_auto or (gift == "" and BloodReturn.skill_of(at) != ""):
+	if at == "" or GameStore.now.test_auto:
 		return
-	var shown: BloodScene = BloodScene.of(at, gift, LostPowers.lost(run))
+	var shown: BloodScene = BloodScene.of(at, run)
 	if shown.pages.is_empty():
 		shown.free()
 		return
 	add_child(shown)
 	stage_view.fx.sfx.play("drain", 0.7, 6.0)
-	shown.finished.connect(shown.queue_free)
+	shown.finished.connect(func() -> void:
+		GameStore.now.save_suspend()  # 고른 변형이 이 밤에 남게
+		shown.queue_free())
 
 
 ## 이긴 뒤에 나누는 말: 몰린 사냥꾼 (하겐 = 첫 목격자, 6-1) · 새 이야기의 잿빛 송곳니 (첫 본모습을 본 뒤, C-267). 대사 임시

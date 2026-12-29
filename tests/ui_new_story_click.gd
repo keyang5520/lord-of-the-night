@@ -106,6 +106,9 @@ func _follow(gs: Node, scene: Control, until: String) -> Array[String]:
 		elif id == "h_gate" and not Rect2(0, 0, 1152, 648).has_point(guide.target.get_center()):
 			scene.on_cell_clicked(t.map.bell_rect().position, MOUSE_BUTTON_LEFT)
 		elif guide.target.size != Vector2.ZERO:
+			if id == "h_ruin" and guide._say_label.text.contains("+"):  # [철거]를 켠 뒤: 나오는 것이 실제 값으로
+				_texts["ruin"] = guide._say_label.text
+				await _snap("1_ruin")
 			await _click(guide.target.get_center())
 		elif id in ["h_yard_up", "h_wood", "h_hut_up"]:
 			_speeds[id] = scene.day_speed
@@ -162,9 +165,10 @@ func _run() -> void:
 	await _click(yes.global_position + yes.size / 2.0)
 	Engine.time_scale = 6.0
 	var seen: Array[String] = await _follow(gs, scene, "h_hut_up")
-	_check(seen == ["h_builder", "h_yard", "h_gate", "h_decide", "h_lumber", "h_yard_up", "h_wood", "h_hut", "h_hut_up"], "차례: 토빈 → 벌목장 → 종 → 떠돌이 → 일꾼 → 짓는 모습 → 나무 → 움막 → 짓는 모습 (%s)" % [seen])
+	_check(seen == ["h_builder", "h_yard", "h_gate", "h_decide", "h_lumber", "h_yard_up", "h_ruin", "h_wood", "h_hut", "h_hut_up"], "차례: 토빈 → 벌목장 → 종 → 떠돌이 → 일꾼 → 짓는 모습 → 폐허 철거 → 나무 → 움막 → 짓는 모습 (%s)" % [seen])
 	_check(String(_texts.get("flipped", "")).contains("함께 영지로"), "카드를 다 뒤집으면 대사가 바뀜 (%s)" % _texts.get("flipped"))
 	_check(String(_texts.get("hold", "")).contains("Esc"), "짓기 도구를 쥐면 취소 방법 (%s)" % _texts.get("hold"))
+	_check(String(_texts.get("ruin", "")).contains("나무 +") and (not t.clear_jobs.is_empty() or not t.cleared_ruins.is_empty()), "폐허 철거: 얻는 자원을 말하고 치울 곳으로 표시 (%s · 치운 폐허 %d)" % [_texts.get("ruin"), t.cleared_ruins.size()])
 	_check(String(_texts.get("wood", "")).contains("/ 4"), "나무 모으는 중 몇 개인지 (%s)" % _texts.get("wood"))
 	_check(_speeds == {"h_yard_up": 3, "h_wood": 3, "h_hut_up": 3}, "지켜보는 동안 저절로 3배속 (%s)" % _speeds)
 	_check(t.buildings.any(func(b: Dictionary) -> bool: return b.id == "hovel" and int(b.days_left) == 0), "움막이 다 지어짐 (%02d:%02d)" % [t.minute / 60, t.minute % 60])

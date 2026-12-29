@@ -104,7 +104,19 @@ static func _ask_repair_gate(scene: TerritoryScene) -> void:
 	notes.append("고친 뒤 밤에 마을의 포탈을 누르면 성과 이어집니다.")
 	ConfirmBox.ask("부서진 포탈을 고치시겠습니까?", notes, func() -> void:
 		t.repair_gate()
-		scene.refresh(), Callable(), {"yes_text": "고친다", "no_text": "나중에", "after": [_gate_move_link(scene)]})
+		scene.refresh(), Callable(), {"yes_text": "고친다", "no_text": "나중에", "extra": _short_cells(t, t.rules.gate_repair_cost), "after": [_gate_move_link(scene)]})
+
+
+## 모자란 재료 칸 (누르면 공급처). 다 있으면 빈 배열
+static func _short_cells(t: TerritoryLogic, cost: Dictionary) -> Array[Control]:
+	var out: Array[Control] = []
+	for key: String in cost:
+		var have: int = maxi(t.available(key), 0)
+		if have < int(cost[key]):
+			var cell: Control = MaterialLink.cell(t, key, "%s %d / %d" % [Goods.title(key), have, int(cost[key])], have, int(cost[key]), 13, CozyTheme.LEAF, CozyTheme.ROSE)
+			cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			out.append(cell)
+	return out
 
 
 ## 포탈 창 아래의 [옮기기] (C-335): 부서졌거나 꺼진 포탈은 건물 창이 없어서 여기서 옮김. 켜진 뒤엔 건물 창의 「이동」
@@ -134,7 +146,7 @@ static func show_portal_pick(scene: TerritoryScene) -> void:
 		_ask_repair_gate(scene)
 		return
 	if not t.gate_whole():
-		ConfirmBox.ask("포탈을 고치는 중", ["재료를 기다립니다: " + TerritoryLogic.cost_text(b.get("cost", {})) if t.is_pending_site(b) else "남은 공사 %d분 (건축공 한 명)" % t.build_minutes_left(b)], Callable(), Callable(), shut)
+		ConfirmBox.ask("포탈을 고치는 중", ["재료를 기다립니다: " + TerritoryLogic.cost_text(b.get("cost", {})) if t.is_pending_site(b) else "남은 공사 %d분 (건축공 한 명)" % t.build_minutes_left(b)], Callable(), Callable(), shut.merged({"extra": _short_cells(t, b.get("cost", {})) if t.is_pending_site(b) else []}))
 		return
 	if not t.gate_lit:  # 고쳤지만 아직 안 이음
 		ConfirmBox.ask("꺼진 포탈", ["성보다 오래된 돌문입니다. 지금은 꺼져 있습니다.", "밤에 마을의 포탈을 누르면 이 포탈과 이어집니다."], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "after": [_gate_move_link(scene)]})
@@ -143,12 +155,8 @@ static func show_portal_pick(scene: TerritoryScene) -> void:
 		_open_portal_map(scene)
 		return
 	var level: int = scene.the_run.portal_level()
-	var hops: int = (load("res://data/field/rules.tres") as FieldRules).portal_hops[clampi(level, 1, 3) - 1]
 	var notes: Array = ["해가 지고 갈림길에 횃불이 켜진 뒤 누르면, 이은 마을을 골라 거기서 밤을 시작합니다."]
-	if hops > 0:
-		notes.append("밤마다 건너가기 %d번: 이은 마을에서 포탈을 누르면 다른 이은 마을로 갑니다 (0분 · 전투 없음)" % hops)
-	else:
-		notes.append("밤에 마을끼리 건너가는 것은 승급한 뒤 2레벨부터입니다.")
+	notes.append("밤에 이은 마을에서 포탈을 누르면 다른 이은 마을로 몇 번이든 건너갑니다 (0분 · 전투 없음)")
 	ConfirmBox.ask(t.home_name({"id": "portal", "level": maxi(level, 1)}), notes, Callable(), Callable(), shut)
 
 

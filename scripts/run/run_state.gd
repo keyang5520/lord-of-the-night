@@ -1505,8 +1505,7 @@ func add_or_wait_hunter(star: int, job: String = "", hunter_name: String = "", n
 	if hunter_room():
 		return add_hunter(star, job, hunter_name, named, traits)
 	if hunter_name == "":
-		var table: ResidentTable = load("res://data/territory/residents.tres")
-		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
+		hunter_name = new_name("m" if rng.randf() < 0.6 else "f")
 	var jobs: Array[String] = hunter_job_list()
 	if job == "" or not jobs.has(job):
 		job = jobs[rng.randi_range(0, jobs.size() - 1)]
@@ -1530,8 +1529,7 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 	if job == "" or not jobs.has(job):
 		job = jobs[rng.randi_range(0, jobs.size() - 1)]
 	if hunter_name == "":
-		var table: ResidentTable = load("res://data/territory/residents.tres")
-		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
+		hunter_name = new_name("m" if rng.randf() < 0.6 else "f")
 	var id: String = "h%d" % hunter_seq
 	hunter_seq += 1
 	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named})  # 영입 쪽지는 쪽지의 특성 (C-123)
@@ -1576,8 +1574,17 @@ func add_supervisor(star: int, sup_name: String = "", fit_id: String = "", trait
 
 
 func _roll_sup_name() -> String:
-	var table: ResidentTable = load("res://data/territory/residents.tres")
-	return table.pick_name("m" if rng.randf() < 0.5 else "f", rng)
+	return new_name("m" if rng.randf() < 0.5 else "f")
+
+
+## 영지민 · 동료 · 관리인 · 기다리는 동료와 안 겹치는 이름
+func new_name(gender: String) -> String:
+	var taken: Array[String] = []
+	for who: Dictionary in hunter_list + sup_list + hunter_waiting:
+		taken.append(String(who.name))
+	if territory != null:
+		return territory.book.new_name(gender, rng, taken)
+	return (load("res://data/territory/residents.tres") as ResidentTable).pick_name(gender, rng, taken)
 
 
 ## 무작위 관리인의 맞는 건물: 일하는 칸이 있고 감독을 둘 수 있는 건물 가운데 하나
@@ -1886,9 +1893,7 @@ func run_day() -> Array[String]:
 	_hunter_daytime(last_report)  # 모험가 치료 · 훈련 · 쉼 (C-099)
 	_favor_daily()  # 드워프 호감 (C-099)
 
-	for made: Dictionary in territory.finished_gear:
-		gear_rack.add_gear(made.id, made.grade, made.label)
-	territory.finished_gear.clear()
+	gear_rack.take_finished()
 	gear_rack.collect_bought_gear()
 	_apply_faith_change()
 	_take_consumables()
@@ -1974,7 +1979,6 @@ static func level_cap_now() -> int:
 
 ## 방금 쓰러뜨린 강적의 자리 · 그 피로 돌아온 스킬 (전투 화면이 장면을 보이고 비움, 저장 안 함)
 var blood_from: String = ""
-var blood_skill: String = ""
 
 
 # ── 영주 각성 (C-050 · C-201: 지하실 피의 제단에서) ─────────────────────
@@ -2116,7 +2120,7 @@ func sync_portal() -> void:
 	territory.set_old_gate(field_flags.keys().any(func(k: String) -> bool: return k.begins_with(Flags.BASE_OPEN)))
 
 
-## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 불안정한 포탈 · 2 포탈 · 3 밤의 관문 (C-191)
+## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 있음. 지금은 1레벨뿐 (2 · 3은 옛 저장, 효과는 같음)
 func portal_level() -> int:
 	if territory == null:
 		return 0
@@ -2308,6 +2312,7 @@ func make_night_map() -> NightMapLogic:
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
 	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서 줄기 1~5칸 한 줄 (C-146), 분노 · ⚑ 멈춤
 	night.bram_id = opening.bram_id()
+	set_core_hunt(night)
 	_open_pack(night, true)
 	night.side_state = quests.night_state() if territory != null else {}  # 서브 퀘스트 (C-141)
 	night.baron = baron_front.baron_flag.duplicate()
@@ -2369,6 +2374,14 @@ func _open_pack(night: NightMapLogic, keep: bool) -> void:
 			night.flags[Flags.SHOWN + NightMapLogic.HAGEN_SITE] = true
 		if keep:
 			field_flags[NightMapLogic.PACK_OPEN_FLAG] = true
+
+
+## 전용 재료의 옆길 (CoreHunt): 누구의 것을 찾나 · 누가 말하나
+func set_core_hunt(night: NightMapLogic) -> void:
+	night.core_wanted = CoreHunt.wanted(self)
+	night.core_ids.clear()
+	for h: Dictionary in hunter_list:
+		night.core_ids[String(h.id)] = String(h.get("named", ""))
 
 
 ## 첫 밤을 다녀왔나 (C-222): 그 전엔 낮에 지도 버튼 · M이 없음
@@ -2819,7 +2832,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		BuildingLevels.open_cellar_wall(run.territory)  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
 	run.rescue_log.swap_bram_oath()
 	run.rescue_log.fill_oath_skills()
-	LostPowers.fill(run)
 	run.spoils.fit_slots()  # 칸이 줄어든 저장: 넘친 칙령은 서랍으로
 	run.quests.migrate_main()  # 새 메인 퀘스트 표 전의 저장 (C-321)
 	run.sync_portal()  # 성의 포탈 (C-335): 켜짐 · 포탈이 없던 옛 저장

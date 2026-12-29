@@ -3,6 +3,7 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_auto_hunt_click.gd
 
 var _fails: int = 0
+var _line_up: bool = false
 
 
 func _initialize() -> void:
@@ -28,6 +29,8 @@ func _f9() -> void:
 	event.keycode = KEY_F9
 	event.pressed = true
 	root.push_input(event)
+	var shown: Label = current_scene.find_child("TestAutoLine", true, false)  # 누른 그 순간: 첫 전투가 바로 옆이면 다음 프레임에 이미 화면이 바뀌는 중
+	_line_up = shown != null and shown.visible
 	await process_frame
 	event = event.duplicate()
 	event.pressed = false
@@ -59,8 +62,7 @@ func _run() -> void:
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE and not gs.test_auto, "밤 지도 · 자동 사냥 꺼짐")
 	await _f9()
 	_check(gs.test_auto, "F9 → 자동 사냥 켬")
-	var line: Label = current_scene.find_child("TestAutoLine", true, false)
-	_check(line != null and line.visible, "화면 위 한 줄 「🧪 자동 사냥 중」")
+	_check(_line_up, "화면 위 한 줄 「🧪 자동 사냥 중」")
 	var reached: bool = await _until(func() -> bool: return current_scene != null and current_scene.scene_file_path == "res://scenes/battle/dark_battle.tscn", 1500)
 	_check(reached, "혼자 전투 핀으로 가서 전투 화면")
 	if reached:

@@ -18,7 +18,7 @@ var oath_scenes: Array[String] = []
 static var _oath_ids: Array[String] = []
 ## named → 처음 나온 밤
 var rescue_days: Dictionary = {}
-## 다음 새벽에 건넬 전용 재료의 주인 · 재료를 받은 마지막 밤 · 칸을 고를 차례인 스킬 ("" = 없음)
+## 다음 새벽에 건넬 전용 재료의 주인 · 재료를 받은 마지막 밤 (둘은 옛 저장에만: 이제 재료는 숨은 자리에서, CoreHunt) · 칸을 고를 차례인 스킬 ("" = 없음)
 var rescue_cores: Array[String] = []
 var rescue_core_day: int = 0
 var oath_swap: String = ""
@@ -392,7 +392,7 @@ func open_rescues(day: int) -> Array[RescueData]:
 	return list
 
 
-## 구출 전투를 이김: 바로 합류 · 스킬 · 전용 재료. 서약 장면은 전투 안에서 봤으니 다시 안 보임
+## 구출 전투를 이김: 바로 합류 · 스킬 (전용 재료의 자리는 낮에 그 사람이 알려 줌, CoreHunt). 서약 장면은 전투 안에서 봤으니 다시 안 보임
 func win_oath_rescue(named: String) -> void:
 	var run: RunState = _r()
 	if run.has_named(named):
@@ -409,10 +409,6 @@ func win_oath_rescue(named: String) -> void:
 	var skill_id: String = RescueData.of(named).oath_skill
 	if not run.training.lord_equipped().has(skill_id):
 		oath_swap = skill_id
-	if rescue_core_day == run.current_day():  # 전용 재료는 하룻밤에 하나: 둘째 것은 다음 새벽에 건넴
-		rescue_cores.append(named)
-	elif named != OpeningQuest.BRAM and run.gear_rack.give_exclusive_core(named):  # 하겐의 재료는 그 밤 송곳니에게서
-		rescue_core_day = run.current_day()
 
 
 func _join_rescued(named: String) -> String:

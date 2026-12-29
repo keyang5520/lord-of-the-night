@@ -56,7 +56,7 @@ func _go() -> void:
 	night.site = "w_t7"
 	night.go_home()
 	run.end_night_map(night)
-	_check(t.gate_lit and t.home_name(_gates(run)[0]) == "불안정한 포탈" and run.portal_level() == 1, "다음 날 켜져 있음")
+	_check(t.gate_lit and t.home_name(_gates(run)[0]) == "포탈" and run.portal_level() == 1, "다음 날 켜져 있음")
 	_check(run.deploy_options().any(func(o: Dictionary) -> bool: return o.id == "w_t7"), "다음 밤부터 그 마을에서 출발")
 	_check(run.quests.sub_done("c1p"), "메인 단계 「꺼진 포탈 잇기」 끝")
 	_check(not t.blueprints.has("portal"), "짓는 목록에 포탈 설계도가 안 생김")

@@ -17,9 +17,11 @@ effect = {
 "blood_cap": 50
 }
 cost = {
-"brick": 16,
-"gold": 40,
-"steel": 4
+"brick": 30,
+"gold": 85,
+"steel": 6,
+"stone": 45,
+"wood": 45
 }
 hours = 14
 lab_level = 2

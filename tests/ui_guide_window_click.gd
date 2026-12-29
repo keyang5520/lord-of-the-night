@@ -177,7 +177,7 @@ func _run() -> void:
 	for b: Dictionary in t.buildings.duplicate():
 		if String(b.id) == "canteen":
 			t.buildings.erase(b)
-	t.gain("wood", 200)
+	t.gain("wood", maxi(t.logistics.capacity("wood") - t.logistics.stock("wood"), 0))  # 넘치면 「넘친 물건」 창이 막음
 	t.guide_done.erase("h_canteen")
 	await _frames(4)
 	await _talk_done()

@@ -120,7 +120,8 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 		t.items[key] = int(d.items[key])
 	t.logistics.load_dict(d.logistics)
 	for order: Dictionary in d.get("orders", []):
-		t.orders.append({"id": order.id, "grade": int(order.grade), "at": int(order.get("at", 0))})
+		t.orders.append({"id": order.id, "grade": int(order.grade), "at": int(order.get("at", 0)),
+			"worked": int(order.get("worked", 0)), "eff": float(order.get("eff", 0.0)), "volk": int(order.get("volk", 0))})
 	for key in d.get("fear_applied", []):
 		t.fear_applied[int(key)] = true
 	_read_rules(d, t)

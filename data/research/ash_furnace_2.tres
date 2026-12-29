@@ -18,8 +18,11 @@ effect = {
 "traveler_cut": 1
 }
 cost = {
-"brick": 12,
-"ore_husk": 5
+"brick": 24,
+"gold": 50,
+"ore_husk": 5,
+"stone": 45,
+"wood": 45
 }
 hours = 13
 lab_level = 2

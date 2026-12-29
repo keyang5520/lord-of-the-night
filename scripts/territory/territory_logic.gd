@@ -112,7 +112,7 @@ var day_scenes: DayScenes
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
-## 통치 저울 (C-157, residents.md 10-2장): −100 (공포) ~ +100 (자애), 처음 0. 단계 · 효과는 SecretLogic.scale_stage() · rules.scale_stages.
+## 공포 (안쪽 값, C-157, residents.md 10-2장): −100 (공포) ~ +100 (자애), 처음 0. 화면에는 부호를 뒤집어 보임 (FearText). 단계 · 효과는 SecretLogic.scale_stage() · rules.scale_stages.
 ## 바꿀 땐 add_scale (이유가 새벽 소식 저울 내역에 쌓임)
 var rule_scale: int = 0
 ## 오늘 저울 내역: 이유 → 합 · 하루가 시작될 때 값 (새벽 소식 한 줄 「저울 +35 → +31 (고마움) · 칭찬 +2 · 하루 −2」)
@@ -243,7 +243,7 @@ var clear_pops: Array[Dictionary] = []
 var todo_list: TodoList = null
 ## 칸 → 폐허 (ruin_at 캐시)
 var ruin_cells: Dictionary = {}
-## 오늘 대장간 주문: [{id, grade}] → 낮이 끝나면 finished_gear로
+## 대장간에서 만드는 것: [{id, grade, at 주문한 시각, worked · eff · volk 만드는 동안 센 것}] → 다 되면 finished_gear로 (SmithyWork.tick)
 var orders: Array[Dictionary] = []
 ## 완성된 장비 (런이 가져감): [{id, grade, label}]
 var finished_gear: Array[Dictionary] = []
@@ -851,7 +851,7 @@ func repair_gate() -> bool:
 	return true
 
 
-## 현장 창 「먼저 ▲」: 이 예비 현장을 맨 앞으로
+## 현장 창 「맨 위로」: 이 예비 현장을 맨 앞으로
 func blueprint_first(uid: int) -> void:
 	var b: Dictionary = by_uid(uid)
 	if b.is_empty():
@@ -1226,6 +1226,11 @@ func move_building(uid: int, pos: Vector2i) -> bool:
 	return true
 
 
+## 처음 짓는 중인 현장인가 (예비 현장 포함): 없애는 말이 「철거」가 아니라 「취소」. 부서져 고치는 건물 · 성의 포탈은 아님
+func is_new_site(b: Dictionary) -> bool:
+	return int(b.get("days_left", 0)) > 0 and String(b.get("damaged", "")) == "" and b.id != "portal"
+
+
 ## 철거 (C-059 4장): 다 지은 건물은 건설비의 50%를 바로 자원으로, 덜 지은 현장은 낸 것 전부. 올리는 중이면 업그레이드 비용도 전부.
 ## 상한을 넘으면 넘침 창 (창고를 철거해 상한이 줄어도 같음)
 ## 철거하면 돌려받는 것 (확인 창 글, C-071). demolish()와 같은 셈
@@ -1237,7 +1242,7 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 	else:
 		parts.append([building_data(b.id).cost(), rules.demolish_refund])
 		if b.get("upgrading", false):
-			parts.append([b.get("cost", {}), 1.0])
+			parts.append([bound(b), 1.0])  # 재료를 기다리는 중이면 낸 것이 없음
 	for part: Array in parts:
 		var cost: Dictionary = part[0]
 		for key: String in cost:
@@ -1252,18 +1257,40 @@ func demolish(uid: int) -> bool:
 	if b.is_empty() or (old_gate and b.id == "portal"):  # 성의 포탈은 다시 지을 수 없어 철거도 안 됨 (C-335)
 		return false
 	var back: Dictionary = demolish_refund(b)
+	var tag: String = "공사 취소 환불" if is_new_site(b) else "철거 환불"
 	if b.id == "gallows" and fear_applied.has(uid):
 		fear_applied.erase(uid)
 		_on_gallows_removed()
 	buildings.erase(b)  # 먼저 빼고 돌려줌: 돌려받은 것은 다른 예비 현장이 먼저 가져갈 수 있음 (C-081)
 	for key: String in back:
 		if key == "gold":
-			wages.tag("other", "철거 환불")
+			wages.tag("other", tag)
 		gain(key, int(back[key]))
 	settle_pending_sites()  # 앞 예비 현장이 없어지면 뒤 현장이 될 수 있음 (C-116)
 	logistics.dirty = true
 	book.assign_jobs()
 	return true
+
+
+## 업그레이드만 취소: 건물은 원래 레벨로 그대로 일하고, 낸 비용은 짓기 취소처럼 전부 돌려받음. 돌려받은 것 (업그레이드 중이 아니면 {})
+func cancel_upgrade(uid: int) -> Dictionary:
+	var b: Dictionary = by_uid(uid)
+	if b.is_empty() or not b.get("upgrading", false):
+		return {}
+	var back: Dictionary = bound(b)
+	b.upgrading = false
+	b.work_min = 0.0
+	b.cost = {}
+	b.erase("need")
+	b.erase("build_min")
+	for key: String in back:
+		if key == "gold":
+			wages.tag("other", "공사 취소 환불")
+		gain(key, int(back[key]))
+	settle_pending_sites()
+	logistics.dirty = true
+	book.assign_jobs()
+	return back
 
 
 ## 교수대 철거: 내렸던 저울을 되돌림 (buildings.md: 철거하면 저울 +10, C-157)
@@ -1316,15 +1343,15 @@ func _scale_daily(report: Array[String]) -> void:
 	scale_from = rule_scale
 
 
-## 새벽 소식 저울 내역: "저울 +35 → +31 (고마움) · 칭찬 +2 · 입을 막음 −5 · 하루 −2"
+## 새벽 소식 저울 내역: "공포 −35 → −31 (자애) · 칭찬 −2 · 입을 막음 +5 · 하루 +1" (보이는 부호, FearText)
 func scale_line() -> String:
 	var parts: PackedStringArray = []
 	var total: int = 0
 	for key: String in scale_ledger:
 		total += int(scale_ledger[key])
 		if int(scale_ledger[key]) != 0:
-			parts.append("%s %+d" % [key, int(scale_ledger[key])])
-	return "저울 %+d → %+d (%s)%s" % [rule_scale - total, rule_scale, secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
+			parts.append("%s %s" % [key, FearText.num(int(scale_ledger[key]))])
+	return FearText.LINE_HEAD + "%s → %s (%s)%s" % [FearText.num(rule_scale - total), FearText.num(rule_scale), secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
 
 
 # ── 대장간 (equipment.md 6장, buildings.md 7-2) ───────
@@ -1557,7 +1584,7 @@ func advance_day() -> Array[String]:
 	secret.daily(report)
 	_scale_daily(report)  # 통치 저울 (C-157): 하루 오르내림 · 0 쪽으로 2 → 한 줄
 	book.assign_homes()
-	report.append("영지민 %d명 · 행복 %d · 저울 %+d (%s)" % [residents, happiness, rule_scale, secret.scale_name()])
+	report.append("영지민 %d명 · 행복 %d · %s (%s)" % [residents, happiness, FearText.gauge(rule_scale), secret.scale_name()])
 	var idle_n: int = idle_people().size()
 	if idle_n > 0:  # C-052: 노는 영지민 한 줄
 		report.append("노는 영지민 %d명 (빈 칸이 있는 건물에 앉히거나, 건축공이 없으면 공사를 돕습니다)" % idle_n)
@@ -1577,7 +1604,7 @@ func advance_day() -> Array[String]:
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
 		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
 	_rest_companions(report)
-	_finish_orders(report)
+	finish_orders(report, true)
 	day += 1
 	hour = 0
 	minute = 0
@@ -1627,11 +1654,14 @@ func _rest_companions(report: Array[String]) -> void:
 
 
 ## 대장간 주문 완성 (주문마다 대성공: 한 등급 위 「명품」)
-func _finish_orders(report: Array[String]) -> void:
+## dawn = 하루가 닫힘 (남은 것도 모두 완성) · 아니면 시간이 다 된 것만
+func finish_orders(report: Array[String], dawn: bool) -> void:
 	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
-	var smithy_eff: float = SmithyWork.smithy_efficiency(self)
 	var waiting: Array[Dictionary] = []
 	for order in orders:
+		if not dawn and minute < SmithyWork.order_due(order):
+			waiting.append(order)
+			continue
 		if not (order.get("need", {}) as Dictionary).is_empty():  # 재료가 아직 대장간에 다 안 옴 → 내일
 			waiting.append(order)
 			continue
@@ -1639,9 +1669,14 @@ func _finish_orders(report: Array[String]) -> void:
 			items["tool"] = int(items.get("tool", 0)) + 1
 			report.append("대장간: 도구 1개 완성 (채집 +%d%%, 지금 %d개)" % [roundi(rules.tool_gather_bonus * 100), int(items.tool)])
 			continue
-		var grade: int = order.grade
+		var own: ExclusiveData = ExclusiveData.of(String(order.id))
+		if own != null:  # 동료 전용 아이템: run_state가 주인에게 끼움
+			finished_gear.append({"id": own.id, "grade": 0, "label": ""})
+			report.append("대장간: %s의 「%s」 완성. 세바스: 「%s」" % [own.owner_name, own.display_name, own.sebas])
+			continue
+		var grade: int = SmithyWork.order_grade(self, order)
 		var label: String = ""
-		if rng.randf() < smithy_eff * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
+		if rng.randf() < SmithyWork.order_efficiency(self, order) * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
 			grade += 1
 			label = "명품"
 			report.append("대성공! 볼크가 오늘은 망치를 사랑스럽게 내려쳤습니다. (명품)")
@@ -1675,6 +1710,10 @@ func work_until(m: int) -> Array[String]:
 		logistics.tick()
 		minute += 1
 		research.sync(self)  # 지하 연구 (C-154): 영지 시계 그대로
+		if not orders.is_empty():
+			var forged: Array[String] = SmithyWork.tick(self)
+			lines.append_array(forged)
+			day_report.append_array(forged)
 		if not logistics.lines.is_empty():
 			lines.append_array(logistics.lines)
 			day_report.append_array(logistics.lines)
@@ -1726,6 +1765,10 @@ func _evening_until(m: int) -> Array[String]:
 		logistics.walk_tick()
 		minute += 1
 		research.sync(self)
+		if not orders.is_empty():
+			var forged: Array[String] = SmithyWork.tick(self)
+			lines.append_array(forged)
+			day_report.append_array(forged)
 		if minute % 10 == 0:
 			var life_lines: Array[String] = []
 			life.tick(life_lines)
@@ -2036,7 +2079,7 @@ func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 		add_scale(-rules.scale_gallows, "교수대")
 		for p in book.people:
 			book.write_log(p, "gallows")
-		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (저울 −%d)" % rules.scale_gallows)
+		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (%s)" % FearText.gauge(-rules.scale_gallows))
 
 
 ## 밤 근무 (residents.md 7-1): 영주가 사냥하는 동안 밤 근무 영지민이 낮 산출의 절반을 효율 −10%로.

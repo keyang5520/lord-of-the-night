@@ -315,6 +315,10 @@ func _gui_input(event: InputEvent) -> void:
 		return
 	if click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		var cell: Vector2i = screen_to_cell(click.position)
+		if scene.tool_mode == TerritoryScene.Mode.SELECT and research_mark(scene.terr).has_point(click.position) and not _guide_points(global_position + click.position):  # 영주 집 위 느낌표 → 지하실 연구 창
+			TownWindows.go_research(scene)
+			accept_event()
+			return
 		# 보이는 사람이 먼저 (C-276): 건물 앞에서 일하는 사람도. 안내 고리가 가리키는 곳은 건물이 먼저
 		var who: String = "" if _guide_points(global_position + click.position) else person_pick(click.position)
 		if scene.press_day_scene(cell, who):  # 발자국 끝 · 숨어 살던 사람 (C-309)
@@ -608,6 +612,19 @@ func board_rect(t: TerritoryLogic) -> Rect2:
 	var castle: Rect2i = t.map.castle_rect()
 	var box: Rect2 = HouseBuildFx.BOARD_BOX[art]
 	return Rect2(sprite_rect(tex, Vector2(castle.position), Vector2(castle.size)).position + box.position * art_scale(), box.size * art_scale())
+
+## 영주 집 위 느낌표 자리 (연구대가 부를 때, 없으면 빈 네모): 그림은 PeopleLayer가 매 프레임 그림
+func research_mark(t: TerritoryLogic) -> Rect2:
+	if not t.research.calls(t) or scene.day_done or is_instance_valid(scene.map_scene):
+		return Rect2()
+	var tex: Texture2D = PixelArt.td_building(lord_house_art(t))
+	var castle: Rect2i = t.map.castle_rect()
+	var house: Rect2 = sprite_rect(tex, Vector2(castle.position), Vector2(castle.size)) if tex != null else cell_rect(Vector2(castle.position), Vector2(castle.size))
+	var half: float = maxf(cell_size() * RESEARCH_MARK, 14.0)
+	return Rect2(Vector2(house.get_center().x - half, house.position.y - half * 2.2), Vector2.ONE * half * 2.0)
+
+## 그 느낌표의 반지름 (칸)
+const RESEARCH_MARK: float = 0.7
 
 ## 마우스가 그 게시판 위에 있나 (고르기 도구일 때만)
 var board_hover: bool = false
