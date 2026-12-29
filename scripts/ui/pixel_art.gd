@@ -237,7 +237,7 @@ static func foreman_look(id: String, named: String) -> String:
 		return FOREMAN_NAMED[named]
 	var table: ResidentTable = load(RESIDENT_NAMES)
 	for pair: Array in [["m", table.names], ["f", table.names_f]]:
-		var at: int = (pair[1] as PackedStringArray).find(named)
+		var at: int = (pair[1] as PackedStringArray).find(named.get_slice(" ", named.get_slice_count(" ") - 1))  # 별명이 붙어도 (「작은 에밀」)
 		if at >= 0:
 			return "%s%d" % [pair[0], at % FOREMAN_FACES + 1]
 	var n: int = absi(hash(id)) % (FOREMAN_FACES * 2)

@@ -8,10 +8,36 @@ extends Resource
 @export var names_f: PackedStringArray = []
 
 
-## 성별에 맞는 무작위 이름 (목록이 비면 "")
-func pick_name(gender: String, rng: RandomNumberGenerator) -> String:
+## 이야기에 나오는 사람 (동료 · 손님 · 적의 이름). 무작위로는 안 뽑음 (이름 표에 있어도. 관리인 얼굴이 표의 순서를 보니 표에서 빼지 않음)
+@export var reserved: PackedStringArray = []
+## 이름이 다 떨어지면 앞에 붙는 별명 (「작은 에밀」)
+@export var nicknames: PackedStringArray = []
+
+
+## 성별에 맞는 무작위 이름 (목록이 비면 ""). taken (지금 있는 사람들)과 등장인물은 빼고, 다 떨어지면 별명을 붙임. 난수는 한 번만 씀
+func pick_name(gender: String, rng: RandomNumberGenerator, taken: Array[String] = []) -> String:
 	var list: PackedStringArray = names_f if gender == "f" and not names_f.is_empty() else names
-	return list[rng.randi_range(0, list.size() - 1)] if not list.is_empty() else ""
+	if list.is_empty():
+		return ""
+	var from: int = rng.randi_range(0, list.size() - 1)
+	for i in list.size():
+		var free: String = list[(from + i) % list.size()]
+		if not taken.has(free) and not reserved.has(free):
+			return free
+	return distinct(list[from], taken)
+
+
+## 이미 있는 이름이면 별명을 붙여 다른 이름으로 (별명도 다 쓰면 숫자)
+func distinct(person_name: String, taken: Array[String]) -> String:
+	if not taken.has(person_name):
+		return person_name
+	for nick: String in nicknames:
+		if not taken.has(nick + " " + person_name):
+			return nick + " " + person_name
+	var n: int = 2
+	while taken.has("%s %d" % [person_name, n]):
+		n += 1
+	return "%s %d" % [person_name, n]
 
 
 ## 종족 id → 이름 (human 인간, dwarf 드워프, werewolf 늑대인간)

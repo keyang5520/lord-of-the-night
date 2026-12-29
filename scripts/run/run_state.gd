@@ -1570,8 +1570,7 @@ func add_or_wait_hunter(star: int, job: String = "", hunter_name: String = "", n
 	if hunter_room():
 		return add_hunter(star, job, hunter_name, named, traits)
 	if hunter_name == "":
-		var table: ResidentTable = load("res://data/territory/residents.tres")
-		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
+		hunter_name = new_name("m" if rng.randf() < 0.6 else "f")
 	var jobs: Array[String] = hunter_job_list()
 	if job == "" or not jobs.has(job):
 		job = jobs[rng.randi_range(0, jobs.size() - 1)]
@@ -1595,8 +1594,7 @@ func add_hunter(star: int, job: String = "", hunter_name: String = "", named: St
 	if job == "" or not jobs.has(job):
 		job = jobs[rng.randi_range(0, jobs.size() - 1)]
 	if hunter_name == "":
-		var table: ResidentTable = load("res://data/territory/residents.tres")
-		hunter_name = table.pick_name("m" if rng.randf() < 0.6 else "f", rng)
+		hunter_name = new_name("m" if rng.randf() < 0.6 else "f")
 	var id: String = "h%d" % hunter_seq
 	hunter_seq += 1
 	hunter_list.append({"id": id, "name": hunter_name, "job": job, "star": clampi(star, 1, 5), "traits": traits.duplicate() if not traits.is_empty() else roll_hunter_traits(r, star, rng), "named": named})  # 영입 쪽지는 쪽지의 특성 (C-123)
@@ -1641,8 +1639,17 @@ func add_supervisor(star: int, sup_name: String = "", fit_id: String = "", trait
 
 
 func _roll_sup_name() -> String:
-	var table: ResidentTable = load("res://data/territory/residents.tres")
-	return table.pick_name("m" if rng.randf() < 0.5 else "f", rng)
+	return new_name("m" if rng.randf() < 0.5 else "f")
+
+
+## 영지민 · 동료 · 관리인 · 기다리는 동료와 안 겹치는 이름
+func new_name(gender: String) -> String:
+	var taken: Array[String] = []
+	for who: Dictionary in hunter_list + sup_list + hunter_waiting:
+		taken.append(String(who.name))
+	if territory != null:
+		return territory.book.new_name(gender, rng, taken)
+	return (load("res://data/territory/residents.tres") as ResidentTable).pick_name(gender, rng, taken)
 
 
 ## 무작위 관리인의 맞는 건물: 일하는 칸이 있고 감독을 둘 수 있는 건물 가운데 하나
