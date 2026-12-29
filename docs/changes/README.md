@@ -61,5 +61,4 @@
 | `day-night-events` | 낮과 밤을 잇는 이벤트 제안 |
 | `farming` | 밭과 작물 |
 | `magic-world` | 마법 세계 남은 것 |
-| `village-fill-screen` | 밤 마을 풍경을 창에 꽉 차게 |
 | `story-names` | 이름 제안 |

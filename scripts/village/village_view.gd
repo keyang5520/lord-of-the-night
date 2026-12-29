@@ -1,10 +1,12 @@
-## 종족 마을 풍경 (C-337): 화면 전체 (1152×648 = 도트 576×324의 2배)를 채우는 그림 한 장 위에 건물 · 꾸밈 · 사람을 y 순서로.
+## 종족 마을 풍경 (C-337): 창을 꽉 채우는 그림 한 장 (도트 576×324, 1152×648 창에서 2배) 위에 건물 · 꾸밈 · 사람을 y 순서로.
 ## 자리는 모두 도트 (data/villages/<마을>_land.json, 그림의 아래 가운데). 미라벨은 안 그림, 누르기만 (C-333).
 ## 마을 사람은 자기 길 (walks) 위만 오감. 빛 = village_light.gdshader. 규칙은 VillageLogic, 창은 VillageScreen
 class_name VillageView
 extends Control
 
-const DOT: float = 2.0  # 도트 확대 (정수배)
+const CROP_SIDE: float = 29.0  # 창을 덮느라 왼쪽 · 오른쪽이 잘리는 한도 (도트)
+const CROP_TOP: float = 36.0  # 위쪽이 잘리는 한도 (도트)
+const MIRROR_DIM: float = 0.6  # 한도까지 키워도 남는 자리: 땅 그림을 뒤집어 이은 것의 밝기
 const LAND := Vector2(576, 324)  # 풍경 크기 (도트)
 const STEP: float = 16.0  # 옛 한 칸 = 16도트 (속도 · 거리 값을 옮길 때)
 const ART: String = "res://assets/pixel/village/%s.png"
@@ -27,6 +29,8 @@ static var _tex: Dictionary = {}
 static var _edges: Dictionary = {}
 
 var logic: VillageLogic
+var dot: float = 2.0  # 도트 확대. 창에 맞춰 바뀜 (fit). 그리기 · 누르기 · 빛이 모두 이 값을 씀
+var _window := Vector2(1152, 648)  # 지금 창 크기
 var pointer: Vector2 = Vector2.INF  # 마우스가 있는 자리 (도트, 화면 밖 = INF)
 var hover: String = ""  # 마우스를 올린 건물
 var open_building: String = ""
@@ -90,9 +94,6 @@ func setup(p_logic: VillageLogic) -> void:
 
 
 func _ready() -> void:
-	position = Vector2.ZERO
-	size = LAND * DOT
-	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rng.seed = hash(logic.data.id) + logic.night.day
 	refresh_props()
@@ -103,8 +104,25 @@ func _ready() -> void:
 	_mat.set_shader_parameter("tint", Vector3(tint.r, tint.g, tint.b))
 	_ground = _layer("VillageGround", _draw_ground, _mat)
 	_stand = _layer("VillageStand", _draw_stand, _mat)
+	_stand.clip_contents = true  # 광차가 풍경 밖 (거울 그림 위)으로 안 나감
 	_names = _layer("VillageNames", _draw_names, null)
 	_make_lights()
+	fit(get_viewport_rect().size)
+
+
+## 창을 덮을 만큼 키움 (비율 그대로, 잘리는 한도까지). 가로는 가운데, 세로는 아래를 맞춤
+static func dot_for(window: Vector2) -> float:
+	return minf(maxf(window.x / LAND.x, window.y / LAND.y), minf(window.x / (LAND.x - CROP_SIDE * 2.0), window.y / (LAND.y - CROP_TOP)))
+
+
+func fit(window: Vector2) -> void:
+	_window = window
+	dot = dot_for(window)
+	size = LAND * dot
+	position = Vector2((window.x - size.x) / 2.0, window.y - size.y)
+	_mat.set_shader_parameter("dot_size", dot)
+	_mat.set_shader_parameter("land_at", position)
+	_ground.queue_redraw()
 
 
 func _layer(node_name: String, painter: Callable, mat: Material) -> Control:
@@ -142,8 +160,8 @@ func refresh_props() -> void:
 # ── 좌표 · 누르기 ─────────────────────────────────────────
 
 ## 도트 자리 → 이 노드 안 자리
-func to_view(dot: Vector2) -> Vector2:
-	return dot * DOT
+func to_view(at: Vector2) -> Vector2:
+	return at * dot
 
 
 ## 건물 · 큰 모닥불 · 포탈이 선 자리 (도트, 그림의 아래 가운데)
@@ -163,7 +181,7 @@ func building_at_point(pos: Vector2) -> Dictionary:
 	for b: Dictionary in list:
 		var tex: Texture2D = art(String(b.id))
 		var rect: Rect2 = _rect_of(b, tex)
-		if rect.has_point(pos) and (tex == null or PixelArt.opaque_at(tex, (pos - rect.position) / DOT)):
+		if rect.has_point(pos) and (tex == null or PixelArt.opaque_at(tex, (pos - rect.position) / dot)):
 			return b
 	return {}
 
@@ -177,6 +195,8 @@ func press_point(bid: String) -> Vector2:
 	for fy: float in [0.6, 0.45, 0.75, 0.3, 0.9, 0.15]:
 		for fx: float in [0.5, 0.35, 0.65, 0.2, 0.8]:
 			var pos: Vector2 = rect.position + rect.size * Vector2(fx, fy)
+			if not Rect2(-position, _window).has_point(pos):  # 창 밖으로 잘린 곳
+				continue
 			if String(building_at_point(pos).get("id", "")) == bid:
 				return pos
 	return Vector2.INF
@@ -185,7 +205,7 @@ func press_point(bid: String) -> Vector2:
 ## 누른 자리의 마을 사람 ({} = 없음). 다 흐려진 망령은 안 눌림
 func person_at_point(pos: Vector2) -> Dictionary:
 	for p in people:
-		if float(p.alpha) > 0.3 and (to_view(p.pos) + Vector2(0, -14)).distance_to(pos) < 26.0:
+		if float(p.alpha) > 0.3 and (to_view(p.pos) + Vector2(0, -7) * dot).distance_to(pos) < 13.0 * dot:
 			return p
 	return {}
 
@@ -193,7 +213,7 @@ func person_at_point(pos: Vector2) -> Dictionary:
 ## 부탁이 남긴 사람 (C-322, 말이 있는 소품)
 func prop_at_point(pos: Vector2) -> Dictionary:
 	for q in _props:
-		if String(q.get("say", "")) != "" and (to_view(q.at) + Vector2(0, -14)).distance_to(pos) < 28.0:
+		if String(q.get("say", "")) != "" and (to_view(q.at) + Vector2(0, -7) * dot).distance_to(pos) < 14.0 * dot:
 			return q
 	return {}
 
@@ -201,7 +221,7 @@ func prop_at_point(pos: Vector2) -> Dictionary:
 ## 마우스 자리 (이 노드 안 좌표, 밖이면 INF) → 올린 건물에 노란 테두리. 누를 것이 있으면 true
 func point_at(pos: Vector2) -> bool:
 	var inside: bool = pos.is_finite() and Rect2(Vector2.ZERO, size).has_point(pos)
-	pointer = pos / DOT if inside else Vector2.INF
+	pointer = pos / dot if inside else Vector2.INF
 	hover = String(building_at_point(pos).get("id", "")) if inside else ""
 	return hover != "" or (inside and not (person_at_point(pos).is_empty() and prop_at_point(pos).is_empty()))
 
@@ -424,7 +444,7 @@ func _push_lights() -> void:
 		elif String(l.of) != "" and not logic.is_open(logic.data.building(String(l.of))):
 			k *= 0.35
 		var at: Vector2 = base + to_view(l.at)
-		spots.append(Vector4(at.x, at.y, float(l.r) * DOT, k))
+		spots.append(Vector4(at.x, at.y, float(l.r) * dot, k))
 		var c: Color = l.color
 		colors.append(Vector3(c.r, c.g, c.b))
 	_mat.set_shader_parameter("light_count", spots.size())
@@ -451,16 +471,17 @@ func _flicker() -> float:
 
 func _rect_of(b: Dictionary, tex: Texture2D) -> Rect2:
 	var foot: Vector2 = to_view(spot(String(b.id)))
-	var s: Vector2 = Vector2(tex.get_size()) * DOT if tex != null else Vector2(STEP, STEP) * 2.0 * DOT
+	var s: Vector2 = Vector2(tex.get_size()) * dot if tex != null else Vector2(STEP, STEP) * 2.0 * dot
 	return Rect2(foot - Vector2(s.x / 2.0, s.y), s)
 
 
 func _draw_ground() -> void:
 	var land: Texture2D = art("land/" + logic.data.id)
 	if land != null:
-		_ground.draw_texture_rect(land, Rect2(Vector2.ZERO, LAND * DOT), false)
+		_draw_mirrors(land)
+		_ground.draw_texture_rect(land, Rect2(Vector2.ZERO, LAND * dot), false)
 	else:
-		_ground.draw_rect(Rect2(Vector2.ZERO, LAND * DOT), Color(0.2, 0.22, 0.2))
+		_ground.draw_rect(Rect2(Vector2.ZERO, LAND * dot), Color(0.2, 0.22, 0.2))
 	for f: Array in _land.get("falls", []):  # 폭포: 폭 6도트에 한 줄씩, 1×5도트 밝은 줄이 아래로
 		var area := Rect2(float(f[0]), float(f[1]), float(f[2]), float(f[3]))
 		for i in int(area.size.x / 6.0):
@@ -469,7 +490,21 @@ func _draw_ground() -> void:
 			var top: float = maxf(y, 0.0)
 			var bottom: float = minf(y + 5.0, area.size.y)
 			if bottom > top:
-				_ground.draw_rect(Rect2(to_view(Vector2(x, area.position.y + floorf(top))), Vector2(1.0, floorf(bottom - top)) * DOT), Color(FALL_COLOR, 0.85))
+				_ground.draw_rect(Rect2(to_view(Vector2(x, area.position.y + floorf(top))), Vector2(1.0, floorf(bottom - top)) * dot), Color(FALL_COLOR, 0.85))
+
+
+## 풍경 밖에 남는 자리 (아주 긴 창 · 4:3): 땅 그림을 거울처럼 뒤집어 이음. 이음매가 안 벌어지게 1픽셀 겹침
+func _draw_mirrors(land: Texture2D) -> void:
+	var dim := Color(MIRROR_DIM, MIRROR_DIM, MIRROR_DIM)
+	var rect := Rect2(Vector2.ZERO, size)
+	if position.x > 0.0:
+		for right: float in [1.0, size.x * 2.0 - 1.0]:  # 뒤집은 그림의 오른쪽 끝
+			_ground.draw_set_transform(Vector2(right, 0.0), 0.0, Vector2(-1.0, 1.0))
+			_ground.draw_texture_rect(land, rect, false, dim)
+	if position.y > 0.0:
+		_ground.draw_set_transform(Vector2(0.0, 1.0), 0.0, Vector2(1.0, -1.0))
+		_ground.draw_texture_rect(land, rect, false, dim)
+	_ground.draw_set_transform(Vector2.ZERO)
 
 
 func _draw_stand() -> void:
@@ -507,7 +542,7 @@ func _draw_item(it: Dictionary) -> void:
 	var tex: Texture2D = item_art(file)
 	if tex == null:
 		return
-	var s: Vector2 = Vector2(tex.get_size()) * DOT
+	var s: Vector2 = Vector2(tex.get_size()) * dot
 	var at: Vector2 = to_view(Vector2(float(it.x), float(it.y)))
 	var rect := Rect2(at, s) if bool(it.get("corner", false)) else Rect2(at - Vector2(s.x / 2.0, s.y), s)
 	var mod := Color.WHITE
@@ -529,7 +564,7 @@ func _draw_item(it: Dictionary) -> void:
 func _sprite(tex: Texture2D, at: Vector2, light: String = "", mod: Color = Color.WHITE) -> void:
 	if tex == null:
 		return
-	var s: Vector2 = Vector2(tex.get_size()) * DOT
+	var s: Vector2 = Vector2(tex.get_size()) * dot
 	var rect := Rect2(to_view(at) - Vector2(s.x / 2.0, s.y), s)
 	_stand.draw_texture_rect(tex, rect, false, mod)
 	var lit: Texture2D = art("lights/" + light) if light != "" else null
@@ -559,15 +594,15 @@ func _draw_building(b: Dictionary) -> void:
 	if bid == hover:  # 노란 테두리 (C-337): 밤빛을 안 받음. 이 건물 바로 다음에 그려 앞에 선 사람은 그 위에
 		var edge: Texture2D = edge_of(bid)
 		if edge != null:
-			_stand.draw_texture_rect(edge, rect.grow(EDGE_WIDE * DOT), false, Color(1.0 + UNLIT, 1, 1))
+			_stand.draw_texture_rect(edge, rect.grow(EDGE_WIDE * dot), false, Color(1.0 + UNLIT, 1, 1))
 
 
 func _draw_person(p: Dictionary) -> void:
 	var foot: Vector2 = to_view(p.pos)
 	if String(p.kind) == "pup":
 		var tex: Texture2D = PixelArt.unit("wolf")
-		var hop: float = DOT * float(int(_clock * 9.0) % 2) if bool(p.moving) else 0.0
-		var s: Vector2 = Vector2(tex.get_size()) * DOT
+		var hop: float = dot * float(int(_clock * 9.0) % 2) if bool(p.moving) else 0.0
+		var s: Vector2 = Vector2(tex.get_size()) * dot
 		_stand.draw_set_transform(foot - Vector2(0, hop), 0.0, Vector2(-1.0 if (p.dir as Vector2).x < 0.0 else 1.0, 1.0))
 		_stand.draw_texture_rect(tex, Rect2(Vector2(-s.x / 2.0, -s.y), s), false)
 		_stand.draw_set_transform(Vector2.ZERO)
@@ -583,15 +618,15 @@ func _draw_person(p: Dictionary) -> void:
 		look = PixelArt.Look.SIDE if absf(dir.x) >= absf(dir.y) else (PixelArt.Look.UP if dir.y < 0.0 else PixelArt.Look.DOWN)
 	var frame: int = [1, 0, 2, 0][int(_clock / 0.15) % 4] if bool(p.moving) and String(p.kind) != "ghost" else 0
 	if work:  # 망치질: 몸을 굽혔다 폄
-		foot.y += DOT if fmod(_clock + (p.pos as Vector2).x, 0.9) < 0.25 else 0.0
+		foot.y += dot if fmod(_clock + (p.pos as Vector2).x, 0.9) < 0.25 else 0.0
 	if String(p.kind) == "ghost":
-		foot.y -= 4.0 + roundf(sin(_clock * 1.6 + (p.pos as Vector2).x) * 2.0) * DOT / 2.0
+		foot.y -= 2.0 * dot + roundf(sin(_clock * 1.6 + (p.pos as Vector2).x) * 2.0) * dot / 2.0
 	else:
-		_stand.draw_texture_rect(_shadow(), Rect2(foot + Vector2(-16, -6), Vector2(32, 12)), false, Color(1, 1, 1, 0.5))
+		_stand.draw_texture_rect(_shadow(), _dots(foot, -8, -3, 16, 6), false, Color(1, 1, 1, 0.5))
 	var region: Rect2 = PixelArt.walk_region(look, frame)
 	if sit:  # 앉음: 다리 다섯 줄을 뺌
 		region.size.y -= 5.0
-	var s2: Vector2 = region.size * DOT
+	var s2: Vector2 = region.size * dot
 	_stand.draw_set_transform(foot, 0.0, Vector2(-1.0 if look == PixelArt.Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
 	_stand.draw_texture_rect_region(sheet, Rect2(Vector2(-s2.x / 2.0, -s2.y), s2), region, Color(1, 1, 1, float(p.alpha)))
 	_stand.draw_set_transform(Vector2.ZERO)
@@ -606,27 +641,32 @@ func _draw_prop(p: Dictionary) -> void:
 		"sleeper":
 			var tex: Texture2D = PixelArt.unit("wolf")
 			var region := Rect2(0, 0, tex.get_width(), tex.get_height() - 5)
-			var s: Vector2 = region.size * DOT
-			var foot: Vector2 = to_view(at) + Vector2(0, roundf(sin(_clock * 1.2 + at.x)) * 0.5)
+			var s: Vector2 = region.size * dot
+			var foot: Vector2 = to_view(at) + Vector2(0, roundf(sin(_clock * 1.2 + at.x)) * 0.25 * dot)
 			_stand.draw_texture_rect_region(tex, Rect2(foot - Vector2(s.x / 2.0, s.y), s), region)
-			_stand.draw_rect(Rect2(foot + Vector2(-6, -12), Vector2(6, 10)), Color("f4ecd8"))
-			_stand.draw_rect(Rect2(foot + Vector2(-6, -8), Vector2(6, 2)), Color("c9bda6"))
+			_stand.draw_rect(_dots(foot, -3, -6, 3, 5), Color("f4ecd8"))
+			_stand.draw_rect(_dots(foot, -3, -4, 3, 1), Color("c9bda6"))
 		"miner":  # 갱도에서 나온 광부: 머리에 붕대
 			var sheet: Texture2D = art("people/walk/dwarf_b")
 			var body: Rect2 = PixelArt.walk_region(PixelArt.Look.DOWN, 0)
 			var spot_at: Vector2 = to_view(at)
-			_stand.draw_texture_rect(_shadow(), Rect2(spot_at + Vector2(-16, -6), Vector2(32, 12)), false, Color(1, 1, 1, 0.5))
-			_stand.draw_texture_rect_region(sheet, Rect2(spot_at - Vector2(body.size.x, body.size.y * 2.0), body.size * DOT), body)
-			_stand.draw_rect(Rect2(spot_at + Vector2(-12, -44), Vector2(24, 6)), Color("f4ecd8"))
-			_stand.draw_rect(Rect2(spot_at + Vector2(4, -40), Vector2(4, 4)), Color("d8455a"))
+			_stand.draw_texture_rect(_shadow(), _dots(spot_at, -8, -3, 16, 6), false, Color(1, 1, 1, 0.5))
+			_stand.draw_texture_rect_region(sheet, Rect2(spot_at - Vector2(body.size.x / 2.0, body.size.y) * dot, body.size * dot), body)
+			_stand.draw_rect(_dots(spot_at, -6, -22, 12, 3), Color("f4ecd8"))
+			_stand.draw_rect(_dots(spot_at, 2, -20, 2, 2), Color("d8455a"))
 		"plaque":  # 벽의 새 이름 (at = 판의 위 가운데)
-			var top: Vector2 = to_view(at) + Vector2(-12, 0)
-			_stand.draw_rect(Rect2(top, Vector2(24, 16)), Color("2a2440"))
-			_stand.draw_rect(Rect2(top + Vector2(2, 2), Vector2(20, 12)), Color("b9c4da"))
+			var top: Vector2 = to_view(at) + Vector2(-6, 0) * dot
+			_stand.draw_rect(_dots(top, 0, 0, 12, 8), Color("2a2440"))
+			_stand.draw_rect(_dots(top, 1, 1, 10, 6), Color("b9c4da"))
 			for i in 2:
-				_stand.draw_rect(Rect2(top + Vector2(5, 5 + i * 4), Vector2(14 - i * 4, 2)), Color("4a5478"))
+				_stand.draw_rect(_dots(top, 2.5, 2.5 + i * 2, 7 - i * 2, 1), Color("4a5478"))
 		_:
 			_sprite(art(String(p.art)), at, String(p.art))
+
+
+## 기준 자리에서 도트로 잰 네모
+func _dots(from: Vector2, x: float, y: float, w: float, h: float) -> Rect2:
+	return Rect2(from + Vector2(x, y) * dot, Vector2(w, h) * dot)
 
 
 static var _shadow_tex: ImageTexture
@@ -653,7 +693,7 @@ func _draw_names() -> void:
 		if not open:
 			_tag(at + Vector2(0, 27), "🔒 적대" if logic.hostile() else "🔒 호감 %d" % int(b.get("favor", 0)), Color(1.0, 0.72, 0.62))
 	if not _bubble.is_empty():
-		_tag(to_view(_bubble.who.pos) + Vector2(0, -56), String(_bubble.text), Color("fff2c8"))
+		_tag(to_view(_bubble.who.pos) + Vector2(0, -28) * dot, String(_bubble.text), Color("fff2c8"))
 
 
 func _tag(at: Vector2, text: String, color: Color) -> void:
