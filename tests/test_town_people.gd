@@ -174,7 +174,7 @@ func _test_bonds() -> void:
 	_check(t.life.bond_of(int(c.id)).get("kind", "") == "couple" and plus.call(c) and t.life.together_queue.is_empty() and lines.size() == 2 and lines[0].ends_with("서로 좋아하게 됐습니다. ♥"),
 		"한집의 남남이 고백 → 바로 연인 · +3 (%s)" % [lines])
 	# 떠나보내면 상대의 관계가 비고 다시 고백 대상
-	t.book.dismiss(d)
+	t.book.dismiss([d] as Array[Dictionary])
 	_check(t.life.bond_of(int(c.id)).is_empty() and t.life._single(c) and c.memories.any(func(m: Dictionary) -> bool: return m.text == "짝을 떠나보냄") and not t.life.couples.any(func(x: Array) -> bool: return x.has(int(d.id))),
 		"한쪽을 떠나보내면 관계가 지워지고 다시 고백할 수 있음")
 	# 노숙하는 연인은 새 집에 같이 · 나머지는 피로 순

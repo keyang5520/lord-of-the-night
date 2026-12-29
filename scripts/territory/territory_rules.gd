@@ -378,10 +378,12 @@ static func act_off(key: String) -> bool:
 @export var notice_per_day: PackedInt32Array = PackedInt32Array([1, 1, 2])
 @export var notice_again_cost: int = 10
 @export var skilled_signing_fee: int = 30
-## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분
+## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분과 그 날수
 @export var dismiss_suspicion: int = 2
 @export var dismiss_partner_mood: int = -10
 @export var dismiss_house_mood: int = -5
+@export var dismiss_partner_days: int = 5
+@export var dismiss_house_days: int = 3
 
 @export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)

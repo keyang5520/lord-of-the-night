@@ -46,7 +46,7 @@ var tables: Dictionary = {}
 var sort_key: String = "name"
 var sort_rev: bool = false
 var search: String = ""
-var pick: int = 0
+var pick: int = 0  # 오른쪽 상세의 사람 (0 = 맨 위 사람으로 저절로 · -1 = 떠나보내서 비움)
 var checked: Dictionary = {}
 
 var _tabs: HBoxContainer
@@ -205,6 +205,8 @@ func sync() -> void:
 			if _search_box.has_focus():
 				_search_box.release_focus()
 		return
+	if not visible:  # 새로 열면 맨 위 사람부터 (떠나보내서 비운 상세를 되돌림)
+		pick = maxi(pick, 0)
 	visible = true
 	refresh()
 	_place.call_deferred()
@@ -272,7 +274,7 @@ func refresh() -> void:
 	for p in book.people:
 		moods[p.id] = book.mood(p)
 	_sort(list, moods)
-	if pick != 0 and book.by_id(pick).is_empty():
+	if pick > 0 and book.by_id(pick).is_empty():
 		pick = 0
 	for id: int in checked.keys():
 		if book.by_id(id).is_empty():
@@ -824,6 +826,17 @@ func _fill_multi() -> void:
 	rest.tooltip_text = "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)"
 	rest.pressed.connect(rest_checked)
 	_multi.add_child(rest)
+	var chosen: Array[Dictionary] = _chosen()
+	var block: String = scene.terr.book.dismiss_block(chosen)
+	var away := Button.new()
+	away.name = "MultiSendAway"
+	away.text = "떠나보내기"
+	away.focus_mode = Control.FOCUS_NONE
+	away.disabled = scene.day_done or block != ""
+	away.tooltip_text = block if block != "" else "고른 사람을 영지에서 내보냄"
+	CozyTheme.style_button(away, CozyTheme.PINK)
+	away.pressed.connect(send_away_checked)
+	_multi.add_child(away)
 	var clear := Button.new()
 	clear.text = "고르기 풀기"
 	clear.flat = true
@@ -832,6 +845,25 @@ func _fill_multi() -> void:
 		checked.clear()
 		refresh())
 	_multi.add_child(clear)
+
+
+## ☐를 켠 사람들 (거르기로 표에 안 보여도 들어감)
+func _chosen() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for id: int in checked:
+		var p: Dictionary = scene.terr.book.by_id(id)
+		if not p.is_empty():
+			list.append(p)
+	return list
+
+
+## 고른 사람을 떠나보냄: 확인 창 → 창은 열린 채 표에서 빠짐. 상세에 있던 사람이 나갔으면 상세를 비움
+func send_away_checked() -> void:
+	ResidentSide.ask_dismiss(scene, _chosen(), func() -> void:
+		checked.clear()
+		if scene.terr.book.by_id(pick).is_empty():
+			pick = -1
+		scene.refresh())
 
 
 ## 고른 사람을 이 일터로 (빈 칸이 다 차면 거기서 멈춤). uid 0 = 노는 중

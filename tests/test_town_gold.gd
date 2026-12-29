@@ -272,7 +272,7 @@ func _test_hiring() -> void:
 	t.suspicion = 20
 	q.debt = 3
 	var before: int = t.book.people.size()
-	var line: String = t.book.dismiss(q)
+	var line: String = t.book.dismiss([q] as Array[Dictionary])
 	_check(t.book.people.size() == before - 1 and t.book.by_id(int(q.id)).is_empty() and t.suspicion > 20 and line.contains("+4") and t.wages.total_debt() == 0, "떠나보내기: 그 사람만 · 빚이 있었으면 의심 +2 +2 · 빚은 사라짐 (%s)" % line)
 	# ⑤ 빵 · 밀가루 팔기
 	var bakery := _hut(t, "bakery", Vector2i(8, 8))

@@ -108,16 +108,51 @@ static func resident_view(scene: TerritoryScene, id: int) -> void:
 		away.name = "SendAway"
 		away.text = "떠나보내기"
 		away.focus_mode = Control.FOCUS_NONE
-		away.tooltip_text = "이 사람을 영지에서 내보냄 (의심 +%d)" % (scene.terr.rules.dismiss_suspicion * (2 if int(p.get("debt", 0)) > 0 else 1))
-		away.disabled = scene.day_done
-		away.pressed.connect(func() -> void:
-			ConfirmBox.ask("%s 영지에서 내보낼까요? 소문이 날 수 있습니다." % BattleTypes.josa(String(p.name), "을", "를"), [], func() -> void:
-				var said: String = book.dismiss(p)
-				scene.add_event(said)
-				scene.prompt.text = said
-				scene.open_view("residents")))
+		var who: Array[Dictionary] = [p]
+		var block: String = book.dismiss_block(who)
+		away.tooltip_text = block if block != "" else "이 사람을 영지에서 내보냄"
+		away.disabled = scene.day_done or block != ""
+		away.pressed.connect(func() -> void: ask_dismiss(scene, who, func() -> void: scene.open_view("residents")))
 		scene.side_box.add_child(away)
 	scene.back_to("residents")
+
+
+const DISMISS_NAMES: int = 6  # 확인 창에 적는 이름 수, 넘으면 「그 밖에 n명」
+
+
+## 떠나보내기 확인 창 (상태창 · 영지민 창이 같이 씀): 치르는 값을 줄로 보이고 [예]면 내보낸 뒤 done
+static func ask_dismiss(scene: TerritoryScene, list: Array[Dictionary], done: Callable) -> void:
+	var book: ResidentBook = scene.terr.book
+	var go: Array[Dictionary] = book.dismiss_cost(list).go
+	if go.is_empty():
+		return
+	ConfirmBox.ask("%s 떠나보낼까요?" % (BattleTypes.josa(String(go[0].name), "을", "를") if go.size() == 1 else "%d명을" % go.size()), dismiss_notes(scene.terr, list), func() -> void:
+		var said: String = book.dismiss(list)
+		scene.add_event(said)
+		scene.prompt.text = said
+		done.call())
+
+
+## 확인 창의 줄들: 해당하는 것만
+static func dismiss_notes(t: TerritoryLogic, list: Array[Dictionary]) -> Array[String]:
+	var cost: Dictionary = t.book.dismiss_cost(list)
+	var r: TerritoryRules = t.rules
+	var names := func(people: Array) -> String: return " · ".join(people.map(func(p: Dictionary) -> String: return String(p.name)))
+	var go: Array[Dictionary] = cost.go
+	var notes: Array[String] = []
+	if go.size() > 1:
+		notes.append(String(names.call(go.slice(0, DISMISS_NAMES))) + (" · 그 밖에 %d명" % (go.size() - DISMISS_NAMES) if go.size() > DISMISS_NAMES else ""))
+	if int(cost.suspicion) > 0:
+		notes.append("· 의심 +%d" % int(cost.suspicion))
+	if int(cost.owed_suspicion) > 0:
+		notes.append("· 밀린 품삯이 있는 %d명 때문에 의심 +%d 더" % [int(cost.owed), int(cost.owed_suspicion)])
+	if not (cost.partners as Array).is_empty():
+		notes.append("· 남는 사람: %s (♥) 기분 −%d, %d일" % [names.call(cost.partners), absi(r.dismiss_partner_mood), r.dismiss_partner_days])
+	if not (cost.mates as Array).is_empty():
+		notes.append("· 남는 사람: 같은 집 %d명 기분 −%d, %d일" % [(cost.mates as Array).size(), absi(r.dismiss_house_mood), r.dismiss_house_days])
+	if not (cost.stay as Array).is_empty():
+		notes.append("· %s 떠나보낼 수 없어 남습니다" % BattleTypes.josa(String(names.call(cost.stay)), "은", "는"))
+	return notes
 
 
 ## 이름 옆 「★3 · 품삯 4」 · 밀린 품삯

@@ -93,12 +93,24 @@ func add(amount: int, source: String = "기타") -> void:
 		return
 	if crusade_pending() or hunters_tonight:
 		return  # 교단이 오기로 함: 100에서 멈춤
-	if amount > 0 and t.edict_tag_level("shadow") >= 2:
+	raise(gain_of(amount) if amount > 0 else amount, source)
+
+
+## 의심 amount가 실제로는 얼마나 오르나 (칙령 · 통치 저울을 넣은 값). 확인 창에 미리 보일 때도 씀
+func gain_of(amount: int) -> int:
+	if amount <= 0 or crusade_pending() or hunters_tonight:
+		return 0
+	if _terr().edict_tag_level("shadow") >= 2:
 		amount = maxi(roundi(amount * 0.8), 1)  # 칙령 그림자 태그 2장: 의심 오르는 양 −20% (C-047)
-	if amount > 0:
-		var gain: float = float(scale_effect("sus_gain", 0.0))  # 통치 저울 (C-157): 얼어붙은 −50% · 공포의 길 −30% · 보통 −10%
-		if gain != 0.0:
-			amount = maxi(roundi(amount * (1.0 + gain)), 1)
+	var gain: float = float(scale_effect("sus_gain", 0.0))  # 통치 저울 (C-157): 얼어붙은 −50% · 공포의 길 −30% · 보통 −10%
+	return maxi(roundi(amount * (1.0 + gain)), 1) if gain != 0.0 else amount
+
+
+## 이미 셈이 끝난 양을 그대로 더함 (gain_of를 거친 값의 합 · 빼기)
+func raise(amount: int, source: String) -> void:
+	var t: TerritoryLogic = _terr()
+	if amount == 0:
+		return
 	var before: int = t.suspicion
 	t.suspicion = clampi(t.suspicion + amount, 0, 100)
 	ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)

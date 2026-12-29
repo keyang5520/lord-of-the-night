@@ -19,6 +19,8 @@ const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
 const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)"}
 ## 성별 (residents.md 3장, C-020)
 const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
+## 이름으로 찾는 이야기 인물: 떠난 뒤에도 장면에 나와 떠나보낼 수 없음 (LieThread도 같이 씀)
+const STORY_NAMES: Array[String] = ["토빈", "한나", "요나스"]
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 나무·농사
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["wood", "farm"]}
 ## 건물 → 맞는 솜씨 (빈 칸 「+」 고르기)
@@ -1597,29 +1599,65 @@ func end_of_day(report: Array[String]) -> void:
 			report.append("⚠ %s 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 %d가 %d일째)" % [BattleTypes.josa(String(p.name), "이", "가"), mood(p), p.low_days])
 
 
-## 떠나보내기 (C-186, 상태창): 영지에서 내보냄. 짝 · 같은 집 사람 기분, 의심 (품삯이 밀렸으면 한 번 더). 결과 문장
-func dismiss(p: Dictionary) -> String:
+## 떠난 뒤에도 이야기에 나와 떠나보낼 수 없는 사람인가
+func is_story(p: Dictionary) -> bool:
+	return String(p.get("name", "")) in STORY_NAMES
+
+
+## 떠나보내기 버튼이 막히는 까닭 ("" = 한 명이라도 보낼 수 있음)
+func dismiss_block(list: Array[Dictionary]) -> String:
+	if list.any(func(p: Dictionary) -> bool: return not is_story(p)):
+		return ""
+	return "%s 떠나보낼 수 없어요" % BattleTypes.josa(" · ".join(list.map(func(p: Dictionary) -> String: return String(p.name))), "은", "는")
+
+
+## 이 사람들을 떠나보내면 치르는 값: {go 떠날 사람, stay 못 떠나보내 남는 사람, suspicion 의심, owed 품삯이 밀린 사람 수, owed_suspicion 그 때문에 더 오르는 의심,
+## partners 남는 ♥ 상대, mates 남는 같은 집 사람}. 의심은 한 사람씩 내보낸 것의 합, 기분은 남는 사람만
+func dismiss_cost(list: Array[Dictionary]) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var base: int = _rules().dismiss_suspicion
+	var go: Array[Dictionary] = list.filter(func(p: Dictionary) -> bool: return not is_story(p))
+	var partners: Array[Dictionary] = []
+	var mates: Array[Dictionary] = []
+	var cost: Dictionary = {"go": go, "stay": list.filter(is_story), "suspicion": 0, "owed": 0, "owed_suspicion": 0, "partners": partners, "mates": mates}
+	for p in go:
+		cost.suspicion += t.secret.gain_of(base)
+		if int(p.get("debt", 0)) > 0:
+			cost.owed += 1
+			cost.owed_suspicion += t.secret.gain_of(base * 2) - t.secret.gain_of(base)
+		if t.by_uid(int(p.home)).is_empty():
+			continue
+		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
+		for other in residents_of(int(p.home)):
+			if go.has(other):
+				continue
+			if not bond.is_empty() and int(bond.id) == int(other.id):  # 같은 집에 사는 ♥ 상대 (C-256)
+				partners.append(other)
+			elif not mates.has(other):
+				mates.append(other)
+	cost.mates = mates.filter(func(p: Dictionary) -> bool: return not partners.has(p))
+	return cost
+
+
+## 떠나보내기 (상태창 · 영지민 창): 영지에서 내보냄. 짝 · 같은 집 사람 기분, 의심 (품삯이 밀렸으면 한 번 더). 결과 문장 한 줄
+func dismiss(list: Array[Dictionary]) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var owed: bool = int(p.get("debt", 0)) > 0
-	var home: Dictionary = t.by_uid(int(p.home))
-	if not home.is_empty():
-		var partner: Dictionary = {}  # 같은 집에 사는 ♥ 상대 (C-256)
-		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
-		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
-			partner = by_id(int(bond.id))
-		for other in residents_of(int(p.home)):
-			if other == p:
-				continue
-			if other == partner:
-				add_memory_text(other, "sent_away", "짝을 떠나보냄", r.dismiss_partner_mood, 5)
-			else:
-				add_memory_text(other, "sent_away", "같은 집 사람이 쫓겨남", r.dismiss_house_mood, 3)
-	remove(p)
-	var sus: int = r.dismiss_suspicion * (2 if owed else 1)
-	t.secret.add(sus, "떠나보낸 영지민")
+	var cost: Dictionary = dismiss_cost(list)
+	var go: Array[Dictionary] = cost.go
+	if go.is_empty():
+		return dismiss_block(list)
+	for other: Dictionary in cost.partners:
+		add_memory_text(other, "sent_away", "짝을 떠나보냄", r.dismiss_partner_mood, r.dismiss_partner_days)
+	for other: Dictionary in cost.mates:
+		add_memory_text(other, "sent_away", "같은 집 사람이 쫓겨남", r.dismiss_house_mood, r.dismiss_house_days)
+	for p in go:
+		remove(p)
+	var sus: int = int(cost.suspicion) + int(cost.owed_suspicion)
+	t.secret.raise(sus, "떠나보낸 영지민")
 	t.logistics.dirty = true
-	return "%s 영지를 떠났습니다.%s (의심 +%d)" % [BattleTypes.josa(String(p.name), "이", "가"), " 못 받은 품삯 이야기를 길에서 할 겁니다." if owed else "", sus]
+	return "%s 영지를 떠났습니다.%s%s" % [BattleTypes.josa(String(go[0].name), "이", "가") if go.size() == 1 else "%d명이" % go.size(),
+		" 못 받은 품삯 이야기를 길에서 할 겁니다." if int(cost.owed) > 0 and go.size() == 1 else "", " (의심 +%d)" % sus if sus > 0 else ""]
 
 
 ## 가족에게 슬픈 기억

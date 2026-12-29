@@ -74,7 +74,7 @@
   "scripts/territory/reason_events.gd": ["test_town_events"],
   "scripts/territory/research_": ["test_town_growth"],
   "scripts/territory/resident_": ["test_town_people", "test_town_homes"],
-  "scripts/territory/resident_manager.gd": ["ui_resident_sort_click"],
+  "scripts/territory/resident_manager.gd": ["ui_resident_sort_click", "ui_send_away_click"],
   "scripts/territory/road_art.gd": ["test_town_land"],
   "scripts/territory/secret_": ["test_town_suspicion"],
   "scripts/territory/shop_": ["test_town_gold"],
