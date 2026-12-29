@@ -132,7 +132,13 @@ var checkpoint_slain: bool = false
 var west_only: bool = false
 ## 1막 원: 성 둘레 1띠 바깥을 막음 (TerritoryRules act1_off의 far_land). 2막에서는 끔
 var ringed: bool = false
-const RING_LINE: String = "아직 우리 밤이 닿지 않는 땅이다"
+## 까닭 = 네 땅의 주인이 저마다 켜 둔 꺼지지 않는 등 (글은 모두 가안). 땅마다 처음 누를 때 한 줄 (LAMP_FIRST) · 그 뒤 · 큰길이 열린 뒤 옆길
+const RING_LINE: String = "주인의 등이 켜져 있다. 숨을 어둠이 없다."
+const ROAD_SIDE_LINE: String = "어두운 것은 큰길뿐이다."
+static var LAMP_FIRST: Dictionary = GameText.dict("night_map_logic", "LAMP_FIRST")
+## 원 끝 마을 (줄기 7칸)에 처음 닿은 밤, 한 판에 한 번
+const RING_END_K: int = 7
+const RING_END_LINES: String = "세바스: 「여기까지입니다, 아가씨. 이 너머는 주인이 등을 켜 둔 땅입니다.」\n미라벨: 「끄면 되잖아.」\n세바스: 「끌 수 있는 등이었으면, 벌써 누가 껐겠지요.」"
 const WEST_ONLY_LINE: String = "세바스: 오늘은 서쪽만 보시지요. 다른 땅의 주인들은 나중에 인사드리러 가셔도 됩니다."
 ## 서장 (C-146): 서쪽 줄기 1~5칸 + 성만. 옆길 (가지 · 잔가지) · 6칸 너머는 안개 장벽 · 앞 칸 일을 끝내야 다음 칸이 열림 (대사 가안)
 const PROLOGUE_TRUNK: int = 5
@@ -318,6 +324,34 @@ static func east_road_end(all_flags: Dictionary) -> int:
 	if all_flags.has(Flags.GATE + "east"):
 		return 99
 	return 17 if all_flags.has(Flags.VARG_ROAD) else 0
+
+
+## 막힌 원 바깥 자리의 짧은 까닭
+func ring_line(site_id: String) -> String:
+	if site_realm(site_id) == "east" and site_kind(site_id) != "trunk" and east_road_end(flags) > 0:
+		return ROAD_SIDE_LINE
+	return RING_LINE
+
+
+## 막힌 원 바깥을 눌렀을 때의 글: 땅마다 처음 한 번은 세바스 한 줄 (한 판에 한 번, 적어 둠). 큰길이 어두워진 뒤의 동쪽은 짧은 줄만
+func press_ring(site_id: String) -> String:
+	var realm: String = site_realm(site_id)
+	var key: String = Flags.TOLD + "lamp:" + realm
+	if not LAMP_FIRST.has(realm) or flags.has(key) or (realm == "east" and east_road_end(flags) > 0):
+		return ring_line(site_id)
+	flags[key] = true
+	return String(LAMP_FIRST[realm])
+
+
+## 원 끝 마을에 처음 닿았나 → 세 줄 대화. 큰길이 열린 뒤의 동쪽 마을은 끝이 아님
+func _tell_ring_end(at: String) -> void:
+	var key: String = Flags.TOLD + "ring_end"
+	if not ringed or west_only or flags.has(key) or site_kind(at) != "trunk" or int(map.site(at).get("trunk_k", 0)) != RING_END_K:
+		return
+	if site_realm(at) == "east" and east_road_end(flags) > 0:
+		return
+	flags[key] = true
+	message.emit(RING_END_LINES)
 
 
 ## 밤이 아닐 때 (일지 · 새벽 · 영입 쪽지) 보는 같은 판정
@@ -668,7 +702,7 @@ func move_block_reason(to: String) -> String:
 	if west_only and to == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):  # 서장: 송곳니 굴은 하겐과 함께
 		return "하겐 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
 	if not ring_open(to):
-		return RING_LINE
+		return ring_line(to)
 	if not site_visible(to):
 		return "안개 너머 — 가 본 자리 옆까지만 보임"
 	if step_minutes(to) < 0 and two_step_mid(to) != "":  # 마차 두 칸 (C-112 ③)
@@ -1869,6 +1903,8 @@ func arrive(to: String, m: int, text: String, home: bool = false) -> String:
 	else:
 		pins_maker.move_wolfpack()
 	message.emit(text)
+	if not home:
+		_tell_ring_end(to)
 	changed.emit()
 	return text
 
@@ -2006,7 +2042,7 @@ func _auto_block(id: String) -> String:
 		return TOO_EARLY_LINE
 	if west_only and id == FANG_SITE and (bram_id == "" or not party_ids.has(bram_id)):
 		return "하겐 없이는 못 이깁니다 — 출발 준비에서 넣으세요"
-	return "" if ring_open(id) else RING_LINE
+	return "" if ring_open(id) else ring_line(id)
 
 
 ## 가운데에서 멈출 칸인가 (도착하면 바로 싸우는 핀)

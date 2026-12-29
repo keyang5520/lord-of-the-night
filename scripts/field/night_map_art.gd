@@ -118,6 +118,10 @@ static func _radial(offsets: Array[float], alphas: Array[float]) -> GradientText
 	return tex
 
 
+## 네 땅의 주인이 켜 둔 등의 빛 (1막 원 바깥, 가안): 서 푸른 달빛 · 북 붉은 화로 · 남 흰 촛불 · 동 금빛
+const LAMP_COLORS: Dictionary = {"west": Color(0.36, 0.62, 1.0), "north": Color(1.0, 0.3, 0.16), "south": Color(1.0, 0.98, 0.92), "east": Color(1.0, 0.76, 0.2)}
+
+
 ## 바닥 한 장: 배경 그림을 셰이더로 (어둠은 mask). 자리 · 크기는 장면이 place()로
 class Ground extends Control:
 	## 1막 원이면 지도 끝 바깥도 안개로 이어 그리는 폭 (지도 한 변의 몇 배)
@@ -140,6 +144,17 @@ class Ground extends Control:
 		if _ring != radius:
 			_ring = radius
 			queue_redraw()
+
+	## 안개 너머 주인들의 불빛: [[지도 자리 (0~1), 색]…] (4개까지)
+	func set_lamps(lamps: Array[Array]) -> void:
+		var at := PackedVector2Array()
+		var colors := PackedColorArray()
+		for lamp: Array in lamps:
+			at.append(lamp[0])
+			colors.append(lamp[1])
+		_mat.set_shader_parameter("lamps", lamps.size())
+		_mat.set_shader_parameter("lamp_at", at)
+		_mat.set_shader_parameter("lamp_color", colors)
 
 	## origin = 지도 (0, 0)의 화면 자리, span = 지도 한 변의 화면 길이. 1배로 볼 때만 Nearest, 줄여 볼 땐 뭉개지지 않게
 	func place(origin: Vector2, span: float) -> void:

@@ -6,6 +6,9 @@ func _tests() -> void:
 	_rules_keep.act1_off = (TerritoryRules.new() as TerritoryRules).act1_off
 	_run("원 안의 자리 75 · 네 방향 7칸까지", _test_ring)
 	_run("동쪽 큰길: 바르그가 내려오면 17칸 · 이기면 23칸", _test_road)
+	_run("바깥을 누른 글: 땅마다 처음 한 번 · 그 뒤 짧은 줄 · 옆길", _test_lamp_lines)
+	_run("원 끝 마을에 처음 닿은 대화는 한 판에 한 번", _test_ring_end)
+	_run("바르그가 내려온 새벽: 등을 들여놓았다는 줄 · 큰길 열림", _test_varg_dawn)
 	_run("안 보이는 바깥 · 남작군 깃발만 보임", _test_sight)
 	_run("밤마다 바깥에 핀 · 소문 · 퀘스트가 없음", _test_pins)
 	_run("10일 준비 「늑대와 거래」 · 영입 싸움은 원 안", _test_moved)
@@ -55,6 +58,52 @@ func _test_road() -> void:
 	night.clear_gate("east")
 	_check(_open(night).size() == 91 and night.travel_minutes("e_t23") > 0, "바르그 뒤 23칸까지 (%d)" % _open(night).size())
 	_check(not _open(night).any(func(id: String) -> bool: return night.band_of(id) > 1 and (night.site_realm(id) != "east" or night.site_kind(id) != "trunk")), "큰길 줄기만")
+
+
+func _test_lamp_lines() -> void:
+	var night: NightMapLogic = _night(3)
+	var said: Array[String] = []
+	for realm: String in REALMS:
+		var at: String = realm.left(1) + "_t9"
+		var first: String = night.press_ring(at)
+		_check(first == String(NightMapLogic.LAMP_FIRST[realm]) and first.begins_with("세바스:") and not said.has(first), "%s 처음: %s" % [realm, first])
+		said.append(first)
+		_check(night.press_ring(at) == NightMapLogic.RING_LINE, "%s 두 번째는 짧은 줄" % realm)
+	_check(REALMS.all(func(realm: String) -> bool: return _reload(night).press_ring(realm.left(1) + "_t9") == NightMapLogic.RING_LINE), "저장하고 이어도 다시 안 말함")
+	var words: String = "".join(said) + NightMapLogic.RING_LINE + NightMapLogic.RING_END_LINES
+	_check(not ["붉은달", "에버른", "달등", "성촛대", "첫 화로"].any(func(word: String) -> bool: return words.contains(word)), "남작의 등이 누구 것인지 · 2막 이름은 안 말함")
+	night = _night(11)
+	night.flags[Flags.VARG_ROAD] = true
+	_check(night.press_ring("e_b2_2") == NightMapLogic.ROAD_SIDE_LINE and night.move_block_reason("e_b2_2") == NightMapLogic.ROAD_SIDE_LINE, "큰길이 열린 뒤 옆길: %s" % night.press_ring("e_b2_2"))
+	_check(night.press_ring("w_t9") == String(NightMapLogic.LAMP_FIRST["west"]) and night.press_ring("e_t18") == NightMapLogic.RING_LINE, "다른 땅은 그대로")
+
+
+func _test_ring_end() -> void:
+	var night: NightMapLogic = _night(3)
+	var heard: Array[String] = []
+	night.message.connect(func(text: String) -> void: heard.append(text))
+	var told: Callable = func() -> int: return heard.count(NightMapLogic.RING_END_LINES)
+	night.arrive("n_t6", 0, "")
+	_check(told.call() == 0, "6칸에서는 아직")
+	night.arrive("n_t7", 0, "")
+	_check(told.call() == 1 and NightMapLogic.RING_END_LINES.split("\n").size() == 3, "드워프 마을에 처음: 세 줄")
+	night.arrive("n_t7", 0, "")
+	night.arrive("w_t7", 0, "")
+	_check(told.call() == 1, "다시 가도 · 다른 마을에서도 안 나옴")
+	var again: NightMapLogic = _reload(night)
+	again.message.connect(func(text: String) -> void: heard.append(text))
+	again.arrive("s_t7", 0, "")
+	_check(told.call() == 1, "저장하고 이어도 안 나옴")
+
+
+func _test_varg_dawn() -> void:
+	var run := _story_run(12)
+	run.field_flags[Flags.VANGUARD] = "held"
+	var notes: Array[String] = []
+	run.baron_front._varg_dawn(12, notes)
+	var at: int = notes.find_custom(func(text: String) -> bool: return text.contains("등을 성안으로 들여놓았답니다"))
+	_check(at > 0 and notes[at - 1].contains("바르그가 제 성을 비우고"), "바르그 소식 바로 뒤 한 줄 %s" % [notes])
+	_check(run.make_night_map().site_open("e_t17"), "동쪽 큰길이 열림")
 
 
 func _test_sight() -> void:

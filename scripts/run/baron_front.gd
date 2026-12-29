@@ -204,6 +204,7 @@ func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 		run.field_flags[Flags.BASE_OPEN + r.varg_base] = true
 		run.sync_portal()  # C-335
 	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (%s)" % run.base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
+	notes.append("세바스: 「남작은 등을 성안으로 들여놓았답니다. 등 대신 사람을 세웠군요. 큰길이 모처럼 어둡습니다.」")  # 큰길이 열리는 까닭 (가안)
 
 
 ## 해 질 녘 · 영주 집 창 한 줄 (C-134): 「남작군 — 성까지 n칸」 ("" = 없음 · 사라짐)
