@@ -28,7 +28,7 @@ func fill(b: Dictionary) -> void:
 	side.add_child(_top(b, data))
 	if b.id == "tax_office" and b.days_left == 0:  # 세율 (C-186)
 		side.add_child(scene.ledger_ui.tax_section())
-	if scene.terr.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 먼저 ▲
+	if scene.terr.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 맨 위로
 		WorkSide.blueprint_section(scene, b)
 	var made: Control = _production(b)
 	if made != null:
@@ -1092,7 +1092,7 @@ func _stage_step(b: Dictionary, data: BuildingData, lv: int, level: int, short: 
 	return col
 
 
-# ── 맨 아래 고정: 이동 · 업그레이드 · 철거 ───────────────────
+# ── 맨 아래 고정: 이동 · 업그레이드 · 철거 (짓는 중이면 취소) ───────────────────
 
 func _foot(b: Dictionary, data: BuildingData) -> void:
 	var foot: HBoxContainer = scene.select_foot
@@ -1130,8 +1130,9 @@ func _foot(b: Dictionary, data: BuildingData) -> void:
 				gs.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
 	var remove := Button.new()
 	remove.name = "DemolishButton"
-	remove.text = "철거"
-	remove.tooltip_text = "예비 현장은 낸 것이 없어 환불 없음 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
+	var building: bool = _t.is_new_site(b)  # 아직 안 지은 것은 「취소」, 서 있는 건물은 「철거」
+	remove.text = "취소" if building else "철거"
+	remove.tooltip_text = "공사를 그만둡니다. 낸 비용은 전부 바로 돌려받음 (재료를 기다리는 현장은 아직 낸 것이 없음)" if building else "건물을 헐고 지은 비용의 50%를 바로 돌려받음"
 	remove.disabled = scene.day_done
 	remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyTheme.style_button(remove, CozyTheme.PINK)

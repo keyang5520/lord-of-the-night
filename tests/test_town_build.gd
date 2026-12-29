@@ -359,7 +359,7 @@ func _test_builder_react() -> void:
 
 
 ## C-081 · C-116: 재료가 모자라도 놓음 → 예비 현장. 놓을 때는 아무것도 안 묶고, 창고에 비용이 다 모인 순간 한꺼번에 차감.
-## 놓은 순서 유지 (앞 현장이 기다리는 자원은 뒤가 못 씀, 다른 자원만 쓰는 뒤 현장은 먼저 됨) · 먼저 ▲ · 철거 · 금화 · 저장 · 옛 저장
+## 놓은 순서 유지 (앞 현장이 기다리는 자원은 뒤가 못 씀, 다른 자원만 쓰는 뒤 현장은 먼저 됨) · 맨 위로 · 철거 · 금화 · 저장 · 옛 저장
 func _test_blueprint() -> void:
 	var t := _flat()
 	t.food = 999
@@ -410,9 +410,9 @@ func _test_blueprint() -> void:
 	var e: Dictionary = _house_site(t)
 	_check(t.is_pending_site(e) and t.wood == 6, "처음부터 나무가 있어도 앞에 나무를 기다리는 현장이 있으면 줄을 섬")
 	t.blueprint_first(int(e.uid))
-	_check(t.pending_rank(e) == 1 and t.is_pending_site(e), "먼저 ▲ → 1번째 (돌이 없어 아직)")
+	_check(t.pending_rank(e) == 1 and t.is_pending_site(e), "맨 위로 → 1번째 (돌이 없어 아직)")
 	t.logistics.add("stone", 2)
-	_check(not t.is_pending_site(e) and t.is_pending_site(c) and t.wood == 0, "먼저 ▲ 한 현장부터 차감")
+	_check(not t.is_pending_site(e) and t.is_pending_site(c) and t.wood == 0, "맨 위로 한 현장부터 차감")
 	# 철거: 예비 현장은 낸 것이 없음 → 돌려받는 것 없음
 	_check(t.wood == 0 and t.stone == 0, "창고 나무 0 · 돌 0 (%d · %d)" % [t.wood, t.stone])
 	t.place("house", Vector2i(0, 8))

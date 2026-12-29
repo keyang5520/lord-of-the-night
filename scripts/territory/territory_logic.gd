@@ -855,7 +855,7 @@ func repair_gate() -> bool:
 	return true
 
 
-## 현장 창 「먼저 ▲」: 이 예비 현장을 맨 앞으로
+## 현장 창 「맨 위로」: 이 예비 현장을 맨 앞으로
 func blueprint_first(uid: int) -> void:
 	var b: Dictionary = by_uid(uid)
 	if b.is_empty():
@@ -1230,6 +1230,11 @@ func move_building(uid: int, pos: Vector2i) -> bool:
 	return true
 
 
+## 처음 짓는 중인 현장인가 (예비 현장 포함): 없애는 말이 「철거」가 아니라 「취소」. 부서져 고치는 건물 · 성의 포탈은 아님
+func is_new_site(b: Dictionary) -> bool:
+	return int(b.get("days_left", 0)) > 0 and String(b.get("damaged", "")) == "" and b.id != "portal"
+
+
 ## 철거 (C-059 4장): 다 지은 건물은 건설비의 50%를 바로 자원으로, 덜 지은 현장은 낸 것 전부. 올리는 중이면 업그레이드 비용도 전부.
 ## 상한을 넘으면 넘침 창 (창고를 철거해 상한이 줄어도 같음)
 ## 철거하면 돌려받는 것 (확인 창 글, C-071). demolish()와 같은 셈
@@ -1256,13 +1261,14 @@ func demolish(uid: int) -> bool:
 	if b.is_empty() or (old_gate and b.id == "portal"):  # 성의 포탈은 다시 지을 수 없어 철거도 안 됨 (C-335)
 		return false
 	var back: Dictionary = demolish_refund(b)
+	var tag: String = "공사 취소 환불" if is_new_site(b) else "철거 환불"
 	if b.id == "gallows" and fear_applied.has(uid):
 		fear_applied.erase(uid)
 		_on_gallows_removed()
 	buildings.erase(b)  # 먼저 빼고 돌려줌: 돌려받은 것은 다른 예비 현장이 먼저 가져갈 수 있음 (C-081)
 	for key: String in back:
 		if key == "gold":
-			wages.tag("other", "철거 환불")
+			wages.tag("other", tag)
 		gain(key, int(back[key]))
 	settle_pending_sites()  # 앞 예비 현장이 없어지면 뒤 현장이 될 수 있음 (C-116)
 	logistics.dirty = true

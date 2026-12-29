@@ -1628,6 +1628,23 @@ func _test_fell(scene: Control) -> void:
 		await process_frame
 		await _key(KEY_ENTER)
 		_check(t.by_uid(target.uid).is_empty(), "Enter = 예 → 헐림")
+	# 짓는 중인 현장은 「철거」가 아니라 「취소」 (돌려받는 것은 그대로)
+	var fresh: Dictionary = {"uid": 990001, "id": "house", "pos": Vector2i(-40, -40), "days_left": 1, "assigned": "", "level": 1, "upgrading": false, "cost": {"wood": 4}, "need": {}, "order": t.site_seq, "build_min": 60.0, "work_min": 0.0}
+	t.buildings.append(fresh)
+	scene.ask_demolish(fresh)
+	await process_frame
+	var ask: String = " / ".join(ConfirmBox.current.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text))
+	_check(ask.contains("공사를 취소하시겠습니까") and ask.contains("나무 4") and not ask.contains("철거"), "짓는 중 → 「취소」 확인 창 (%s)" % ask)
+	await _key(KEY_ESCAPE)
+	fresh.need = {"wood": 4}
+	scene.ask_demolish(fresh)
+	await process_frame
+	ask = " / ".join(ConfirmBox.current.find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text))
+	_check(ask.contains("아직 낸 비용이 없어"), "재료를 기다리는 현장 → 돌려받을 것 없음 (%s)" % ask)
+	await _key(KEY_ESCAPE)
+	fresh.damaged = "half"
+	_check(not t.is_new_site(fresh), "부서져 고치는 건물은 「철거」")
+	t.buildings.erase(fresh)
 	await _click(_cell(grid, Vector2(0, 0)), MOUSE_BUTTON_RIGHT)
 	scene.set_mode(scene.Mode.SELECT)
 	# 도로 (C-040): 건설 탭 「도로」 → 끌면 가로 줄 · 다시 끌면 지움 · 도로 칸 오른쪽 클릭 = 그 칸 지움
@@ -2737,7 +2754,7 @@ func _test_blueprint_ui(scene: Control) -> void:
 	var cost_box: Node = scene.side_box.find_child("BlueprintCost", true, false)
 	var wood_line: Label = scene.side_box.find_child("Need_wood", true, false)
 	_check(cost_box != null and wood_line != null and wood_line.text == "나무 0 / 6", "현장 창: 비용 줄 「나무 0 / 6」")
-	_check(scene.side_box.find_child("BlueprintFirst", true, false) != null, "현장 창: 「먼저 ▲」")
+	_check(scene.side_box.find_child("BlueprintFirst", true, false) != null, "현장 창: 「맨 위로」")
 	t.logistics.add("wood", 2)
 	scene.refresh()
 	await process_frame
@@ -2941,7 +2958,7 @@ func _test_dark_cart(scene: Control) -> void:
 	await process_frame
 
 
-## C-326: 공사 줄 ▲ ▼ 한 칸씩 (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
+## 공사 줄 [맨 위로] (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
 func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var kept: Array[Dictionary] = t.clear_jobs.duplicate()
 	var add := func(key: String, kind: String) -> void:
@@ -2969,19 +2986,17 @@ func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var first: int = rows.size() - 4  # 나무 · 잔해 · 돌 × 3 · 잔해
 	_check(rows[first + 2].items.size() == 3, "돌 셋은 한 줄")
 	var box: Node = scene.side_box.find_child("WorkQueue", true, false)
-	_check((box.get_child(0).get_node("Up") as Button).disabled and (box.get_child(rows.size() - 1).get_node("Down") as Button).disabled, "맨 위 ▲ · 맨 아래 ▼는 못 누름")
-	await press.call(first + 3, "Up")
-	_check(keys.call() == [tree, "q_ruin", "q_ruin2", "q_r0", "q_r1", "q_r2"], "▲ → 돌 묶음 한 줄을 통째로 넘어 한 칸 위 (%s)" % [keys.call()])
-	await press.call(first + 2, "Down")
-	_check(keys.call() == [tree, "q_ruin", "q_r0", "q_r1", "q_r2", "q_ruin2"], "▼ → 한 칸 아래 (%s)" % [keys.call()])
-	await press.call(first + 2, "Up")
-	_check(keys.call() == [tree, "q_r0", "q_r1", "q_r2", "q_ruin", "q_ruin2"], "묶음 ▲ → 셋이 같이 (%s)" % [keys.call()])
-	(scene.side_box.find_child("WorkQueue", true, false).get_child(first + 1).get_child(0) as Button).pressed.emit()
+	_check(box.get_child(0).get_node_or_null("First") == null and box.find_child("Up", true, false) == null and box.find_child("Down", true, false) == null, "맨 윗줄에는 [맨 위로]가 없고 ▲ ▼는 어디에도 없음")
+	await press.call(first + 3, "First")
+	_check(keys.call() == ["q_ruin2", tree, "q_ruin", "q_r0", "q_r1", "q_r2"], "[맨 위로] → 맨 앞, 나머지는 그대로 한 칸씩 밀림 (%s)" % [keys.call()])
+	await press.call(WorkSide._queue_rows(scene).size() - 1, "First")
+	_check(keys.call() == ["q_r0", "q_r1", "q_r2", "q_ruin2", tree, "q_ruin"], "묶음 [맨 위로] → 셋이 같이 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
 	await process_frame
 	_check(WorkSide._queue_rows(scene).size() == rows.size() + 2, "묶음 펼침 → 셋 다 한 줄씩")
-	await press.call(first + 1, "Down")
-	_check(keys.call() == [tree, "q_r1", "q_r0", "q_r2", "q_ruin", "q_ruin2"] and WorkSide._queue_rows(scene).size() == rows.size() + 2, "펼친 묶음 안에서도 한 칸, 펼친 채로 (%s)" % [keys.call()])
-	(scene.side_box.find_child("WorkQueue", true, false).get_child(first + 1).get_child(0) as Button).pressed.emit()
+	await press.call(2, "First")
+	_check(keys.call() == ["q_r2", "q_r0", "q_r1", "q_ruin2", tree, "q_ruin"] and WorkSide._queue_rows(scene).size() == rows.size() + 2, "펼친 묶음 안에서도 하나만 맨 위로, 펼친 채로 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
 	await process_frame
 	_check(WorkSide._queue_rows(scene).size() == rows.size(), "첫 줄 ▴ → 접힘")
 	t.clear_jobs.assign(kept)
