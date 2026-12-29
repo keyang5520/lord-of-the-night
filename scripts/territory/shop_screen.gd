@@ -30,6 +30,13 @@ const STAGE_ROWS: float = 117.0
 const WALL_COLS: float = 280.0
 const FACE_DOTS: Vector2 = Vector2(56, 60)
 const COUNTER_HEAD: float = 24.0
+## 카운터 위 물건: 한 변 · 카운터 윗면보다 아래로 (도트 칸). 물건 테두리 · 장날 테두리 · 점 줄 뒤 띠와 화살표의 색
+const GOODS_DOTS: float = 32.0
+const GOODS_DOWN: float = 21.0
+const RIM: Color = Color("fff8e6")
+const RIM_FESTIVAL: Color = Color("ffd14d")
+const STRIP: Color = Color("3b1f45")
+const STRIP_EDGE: Color = Color("1b1020")
 ## 상인 말 (임시, 최종은 writer)
 static var LINES: Dictionary = GameText.dict("shop_screen", "LINES")
 
@@ -211,6 +218,12 @@ func _build_stage(box_size: Vector2, frame: Panel) -> void:
 	_stage.draw.connect(_draw_stage)
 	_stage.gui_input.connect(_stage_input)
 	frame.add_child(_stage)
+	var strip := Panel.new()  # 점 줄 뒤의 보라 띠 (◀부터 ▶까지)
+	strip.name = "ShopStrip"
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	strip.add_theme_stylebox_override("panel", _flat(STRIP, 2))
+	_stage.add_child(strip)
+	_goods_only.append(strip)
 	_dots = HBoxContainer.new()
 	_dots.name = "ShopDots"
 	_dots.add_theme_constant_override("separation", 6)
@@ -218,11 +231,17 @@ func _build_stage(box_size: Vector2, frame: Panel) -> void:
 	_dots.custom_minimum_size = Vector2(240, 24)
 	_dots.alignment = BoxContainer.ALIGNMENT_CENTER
 	_stage.add_child(_dots)
+	strip.position = Vector2(_stage.size.x / 2.0 - 154.0, _dots.position.y - 5.0)
+	strip.size = Vector2(308, 34)
 	for arrow: Array in [["ShopPrev", "◀", -1, -154.0], ["ShopNext", "▶", 1, 120.0]]:  # 점 줄 양옆
 		var delta: int = arrow[2]
 		var turn := _button(arrow[0], arrow[1], func() -> void: step(delta))
 		turn.position = Vector2(_stage.size.x / 2.0 + float(arrow[3]), _dots.position.y - 5.0)
 		turn.custom_minimum_size = Vector2(34, 34)
+		for state: String in ["normal", "hover", "pressed"]:
+			turn.add_theme_stylebox_override(state, _flat(RIM_FESTIVAL if state != "hover" else RIM_FESTIVAL.lightened(0.35), 2))
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+			turn.add_theme_color_override(state, STRIP)
 		_stage.add_child(turn)
 		_goods_only.append(turn)
 	_count = Label.new()
@@ -230,7 +249,17 @@ func _build_stage(box_size: Vector2, frame: Panel) -> void:
 	_count.position = _dots.position + Vector2(0, -2)
 	_count.custom_minimum_size = Vector2(240, 0)
 	_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_count.add_theme_color_override("font_color", RIM)
 	_stage.add_child(_count)
+
+
+## 어두운 테를 두른 한 색 판 (띠 · 화살표)
+static func _flat(color: Color, edge: int) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.border_color = STRIP_EDGE
+	box.set_border_width_all(edge)
+	return box
 
 
 ## 의뢰 칸: 제목 · 글 · 가진 수 막대
@@ -547,7 +576,9 @@ func refresh() -> void:
 			dot.flat = true
 			dot.focus_mode = Control.FOCUS_NONE
 			dot.text = "●" if i == index else "○"
-			dot.add_theme_color_override("font_color", _gold_ink() if bool(list[i].get("festival", false)) else (CozyTheme.INK if bright else Color.WHITE))
+			dot.add_theme_font_size_override("font_size", 20 if i == index else 14)
+			for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+				dot.add_theme_color_override(state, RIM_FESTIVAL if bool(list[i].get("festival", false)) else RIM)
 			var at: int = i
 			dot.pressed.connect(func() -> void:
 				index = at
@@ -676,7 +707,7 @@ func _draw_stage() -> void:
 	if counter != null:
 		var cs: Vector2 = counter.get_size() * dot
 		_stage.draw_texture_rect(counter, Rect2(Vector2(mid - cs.x * 0.5, cy - COUNTER_HEAD * dot), cs), false)
-	_draw_goods(Vector2(mid + _slide, cy + 8.0 * dot), dot)
+	_draw_goods(Vector2(mid + _slide, cy + GOODS_DOWN * dot), dot)
 	_draw_bubble(s, mid, dot)
 
 
@@ -689,7 +720,7 @@ func _mood() -> String:
 	return ""
 
 
-## 카운터 위 물건 (foot = 물건 아래 가운데). 장날 물건은 금색 테, 다 팔리면 흐리게 + 「다 팔림」
+## 카운터 위 물건 (foot = 물건 아래 가운데). 물건 모양을 따라 밝은 테두리 한 칸 (장날 물건은 금색), 다 팔리면 흐리게 + 「다 팔림」
 func _draw_goods(foot: Vector2, dot: float) -> void:
 	var e: Dictionary = current()
 	if tab == "deal" and _shop.market.on() and not _shop.market.contract.is_empty():  # 의뢰 물건
@@ -697,19 +728,46 @@ func _draw_goods(foot: Vector2, dot: float) -> void:
 	if e.is_empty():
 		return
 	var tex: Texture2D = goods_icon(e)
-	var side: float = 16.0 * dot
+	var side: float = GOODS_DOTS * dot
 	var box := Rect2(foot - Vector2(side * 0.5, side), Vector2(side, side))
 	var sold_out: bool = tab == "buy" and int(e.get("left", 1)) <= 0
-	if bool(e.get("festival", false)):
-		_stage.draw_rect(box.grow(dot), Color(GOLD_COLOR, 0.3))
-		_stage.draw_rect(box.grow(dot), GOLD_COLOR, false, dot)
+	var shape: Texture2D = _shape_of(tex)
+	if shape != null:
+		for x in [-dot, 0.0, dot]:
+			for y in [-dot, 0.0, dot]:
+				if x != 0.0 or y != 0.0:
+					_stage.draw_texture_rect(shape, Rect2(box.position + Vector2(x, y), box.size), false, RIM_FESTIVAL if bool(e.get("festival", false)) else RIM)
 	if tex != null:
 		_stage.draw_texture_rect(tex, box, false, Color(1, 1, 1, 0.45) if sold_out else Color.WHITE)
 	if sold_out:
 		var font: Font = ThemeDB.fallback_font
-		var at := Vector2(foot.x - 60.0, box.get_center().y + 8.0)
-		_stage.draw_string_outline(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, 8, Color("fff4dc"))
-		_stage.draw_string(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, 120, 22, Color("b03048"))
+		var at := Vector2(box.position.x, box.get_center().y + 13.0)
+		_stage.draw_string_outline(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, side, 36, 10, Color("fff4dc"))
+		_stage.draw_string(font, at, "다 팔림", HORIZONTAL_ALIGNMENT_CENTER, side, 36, Color("b03048"))
+
+
+## 물건 그림의 모양만 흰색으로 채운 그림 (테두리용, 한 번 만들어 기억). 색을 곱하는 것으로는 어두운 물건이 안 밝아짐
+static var _shapes: Dictionary = {}
+
+
+static func _shape_of(tex: Texture2D) -> Texture2D:
+	if tex == null:
+		return null
+	if _shapes.has(tex):
+		return _shapes[tex]
+	var out: Texture2D = null
+	var image: Image = tex.get_image()
+	if image != null and not image.is_empty():
+		image = image.duplicate() as Image
+		if image.is_compressed():
+			image.decompress()
+		image.convert(Image.FORMAT_RGBA8)
+		for y in image.get_height():
+			for x in image.get_width():
+				image.set_pixel(x, y, Color.WHITE if image.get_pixel(x, y).a > 0.5 else Color(1, 1, 1, 0))
+		out = ImageTexture.create_from_image(image)
+	_shapes[tex] = out
+	return out
 
 
 ## 물건 그림 (16×16): 무기 = 상점 그림, 장신구 = 공통 그림, 사람 · 계약서, 나머지는 창고 창과 같은 자원 · 아이템 아이콘
