@@ -812,7 +812,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	col.add_child(cards)
 	var notes: PackedStringArray = []
 	if book.poor_home(b):  # 움막 · 판자집 (C-257): 석조 주택이 되면 없음
-		notes.append("★3~5는 싫어함 (기분 %d)" % _t.rules.home_paid_poor_mood)
+		notes.append("★3~5는 싫어함 (기분 %d). 혼자가 편한 사람은 괜찮음" % _t.rules.home_paid_poor_mood)
 	notes.append("자리: " + book.place_text(b.uid))
 	if living.is_empty() and guests.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
@@ -821,7 +821,8 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 			var x: Dictionary = book.by_id(int(pair[0]))
 			var y: Dictionary = book.by_id(int(pair[1]))
 			if int(x.home) == int(b.uid) and int(y.home) == int(b.uid):
-				notes.append("♥ %s %s · 기분 %+d" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, _t.rules.home_together_mood])
+				var glad: bool = book.couple_home(b) and _t.life.bond_of(int(x.id)).kind != "crush"
+				notes.append("♥ %s %s%s" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, " · 기분 %+d" % _t.rules.home_couple_mood if glad else ""])
 	if _t.wages.upkeep_of(b) > 0:
 		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), (" — 오늘은 못 내서 집 기분 보너스 없음" if int(_t.home_tier(b).get("mood", 0)) > 0 else " — 오늘은 유지비를 못 냄") if _t.wages.upkeep_short(b) else ""])
 	var about := _text("\n".join(notes), 13, CozyTheme.INK2)

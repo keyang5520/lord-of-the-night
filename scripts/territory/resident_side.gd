@@ -201,7 +201,7 @@ static func _touch_buttons(scene: TerritoryScene, book: ResidentBook, p: Diction
 		scene.refresh())
 	actions.add_child(gaze)
 	var crush: int = life.crush_of(int(p.id))
-	if crush >= 0:
+	if crush >= 0 and not life.with_partner(int(p.id)):
 		var together := Button.new()
 		together.name = "TogetherButton"
 		var pair: Array = life.crushes[crush]
@@ -256,10 +256,10 @@ static func _resident_work_tab(scene: TerritoryScene, p: Dictionary) -> void:
 		homes.append([int(uid), "%s · 기분 %+d" % [scene.home_name(uid), preview.mood], "\n".join(preview.reasons) if not (preview.reasons as Array).is_empty() else "자리 효과 차이 없음", false])
 	_pick_row(scene, grid, "집", "HomePick", homes, int(p.home), func(uid: Variant) -> void:
 		book.set_home(p, int(uid))
-		scene.prompt.text = "%s: %s 옮겼어요." % [p.name, BattleTypes.josa(scene.home_name(int(uid)), "으로", "로")]
-		for line in scene.terr.life.take_notes():  # ♥ 둘이 같은 집이 됨 (C-256)
-			scene.add_event(line))
+		scene.prompt.text = "%s: %s 옮겼어요." % [p.name, BattleTypes.josa(scene.home_name(int(uid)), "으로", "로")])
 	scene.side_box.add_child(grid)
+	if book.likes_alone(p):
+		scene.side_label(ResidentBook.SOLO_TEXT, 13)
 	var skills: PackedStringArray = []
 	for key: String in p.skills:
 		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])

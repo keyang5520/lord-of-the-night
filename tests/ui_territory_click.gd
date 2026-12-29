@@ -824,15 +824,15 @@ func _run() -> void:
 	await _press(scene.tabs.chip_buttons["village"])
 	await process_frame
 	var had_shop: bool = scene.terr.unlocks.opened.has("shop")  # C-189: 연구 「장사」로 열림
-	var had_ledger: bool = scene.terr.research.done.has("ledger")
+	var had_ledger: bool = scene.terr.research.done.has("woodwork")
 	scene.terr.unlocks.opened.erase("shop")
-	scene.terr.research.done.erase("ledger")
+	scene.terr.research.done.erase("woodwork")
 	scene.tabs.refresh()
 	await process_frame
-	_check(village_ids[0] == "shop" and (scene.tabs.build_panel.find_child("BuildItem_shop", true, false) == null or scene.tabs.build_panel.find_child("BuildItem_shop", true, false).is_queued_for_deletion()), "상점은 「마을」 칩 맨 앞, 「셈」 연구 전엔 안 보임 (C-189)")
+	_check(village_ids[0] == "shop" and (scene.tabs.build_panel.find_child("BuildItem_shop", true, false) == null or scene.tabs.build_panel.find_child("BuildItem_shop", true, false).is_queued_for_deletion()), "상점은 「마을」 칩 맨 앞, 「목공」 연구 전엔 안 보임 (C-189)")
 	scene.terr.unlocks.opened["shop"] = true
 	if had_ledger:
-		scene.terr.research.done["ledger"] = true
+		scene.terr.research.done["woodwork"] = true
 	scene.terr.shop.accept_visit()
 	scene.tabs.refresh()
 	await process_frame

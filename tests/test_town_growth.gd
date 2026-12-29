@@ -396,21 +396,23 @@ func _test_home_tiers() -> void:
 		return t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return x.text == text and int(x.value) == value)
 	homes.house.level = 2
 	t.book.set_home(p, 9102)
-	var with_q: String = "♥ %s 함께 삶" % BattleTypes.josa(String(q.name), "과", "와")
-	var with_p: String = "♥ %s 함께 삶" % BattleTypes.josa(String(p.name), "과", "와")
-	_check(has.call(p, "연립 주택", 5) and not has.call(p, with_q, 3), "연립 주택 +5, 혼자면 ♥ 없음")
+	_check(has.call(p, "연립 주택", 5) and not has.call(p, "둘만의 집", 20), "연립 주택 +5, 혼자면 「둘만의 집」 없음")
 	t.book.set_home(q, 9102)
-	_check(not has.call(p, with_q, 3) and not has.call(q, with_p, 3), "♥ 아닌 둘이 살면 +3 없음 (C-256)")
+	_check(not has.call(p, "둘만의 집", 20) and not has.call(q, "둘만의 집", 20), "♥ 아닌 둘이 살면 없음")
 	t.life.crushes = [[int(p.id), int(q.id)]]
-	_check(has.call(p, with_q, 3) and has.call(q, with_p, 3), "♥인 둘이 같은 집이면 둘 다 +3")
+	_check(not has.call(p, "둘만의 집", 20), "서로 좋아함만으로는 없음")
+	t.life.crushes = []
+	t.life.couples = [[int(p.id), int(q.id)]]
+	_check(has.call(p, "둘만의 집", 20) and has.call(q, "둘만의 집", 20), "연인이 오두막 갈래에 같이 살면 둘 다 「둘만의 집 +20」")
 	t.book.set_home(q, 9103 if t.book.home_options(q).has(9103) else 0)
-	_check(not has.call(p, with_q, 3), "한 명이 나가면 +3 없음")
+	_check(not has.call(p, "둘만의 집", 20), "한 명이 나가면 없음")
 	t.book.set_home(q, 9102)
 	t.life.crushes = []
 	t.life.couples = []
 	homes.hovel.level = 2
 	t.book.set_home(p, 9101)
 	var p_skills: Dictionary = p.skills.duplicate()
+	t.rules.solo_percent = 0  # 취향은 test_town_homes에서
 	p.skills = {"wood": 2, "cook": 1}
 	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and t.book.rank_label(p) == "", "★2는 판자집도 괜찮음 · 이름 옆 글자 없음")
 	for star: int in [3, 4, 5]:
@@ -422,6 +424,7 @@ func _test_home_tiers() -> void:
 	homes.hovel.level = 3
 	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and has.call(p, "석조 주택", 7), "석조 주택이면 면제")
 	p.skills = p_skills
+	t.rules.solo_percent = 30
 	# 유지비
 	for x: Array in [["hovel", 1], ["house", 1], ["dormitory", 1], ["big_house", 1]]:
 		homes[x[0]].level = x[1]
@@ -433,23 +436,23 @@ func _test_home_tiers() -> void:
 	_check(lines.any(func(l: String) -> bool: return l.contains("집 기분 보너스가 없습니다")) and not has.call(p, "석조 주택", 7) and int(p.home) == 9101 and t.is_on(homes.hovel), "유지비를 못 내면 그날 집 기분만 없음, 쫓겨나지 않음 (%s)" % [lines])
 	t.day += 1
 	_check(has.call(p, "석조 주택", 7), "다음 날은 다시")
-	# 여관 기분 (C-257): −3 / −1 / 0 · 유지비를 못 낸 날도 − 는 그대로 · 숙련공도 「초라한 집」 없음
+	# 여관 기분 : −8 / −6 / −4 · 유지비를 못 낸 날도 − 는 그대로 · 숙련공도 「초라한 집」 없음
 	t.book.set_home(q, 9103)
 	q.paid = true
 	homes.dormitory.level = 1
-	_check(has.call(q, "여관", -3) and not t.book.place_reasons(q).any(func(x: Dictionary) -> bool: return String(x.text).contains("초라한 집")), "여관 −3 · 숙련공이어도 「초라한 집」 없음")
+	_check(has.call(q, "여관", -8) and not t.book.place_reasons(q).any(func(x: Dictionary) -> bool: return String(x.text).contains("초라한 집")), "여관 −8 · 숙련공이어도 「초라한 집」 없음")
 	homes.dormitory.level = 2
-	_check(has.call(q, "중형 여관", -1), "중형 여관 −1")
+	_check(has.call(q, "중형 여관", -6), "중형 여관 −6")
 	homes.dormitory.level = 3
-	_check(not t.book.place_reasons(q).any(func(x: Dictionary) -> bool: return String(x.text) == "대형 여관"), "대형 여관 0 → 이유 줄 없음")
-	_check(BuildingLevels.level_changes(t, homes.dormitory, 2, 3).any(func(x: Dictionary) -> bool: return String(x.name) == "기분" and String(x.now) == "−1" and String(x.next) == "0"), "업그레이드 상자: 0은 「0」 (%s)" % [BuildingLevels.level_changes(t, homes.dormitory, 2, 3)])
+	_check(has.call(q, "대형 여관", -4), "대형 여관 −4")
+	_check(BuildingLevels.level_changes(t, homes.dormitory, 2, 3).any(func(x: Dictionary) -> bool: return String(x.name) == "기분" and String(x.now) == "−6" and String(x.next) == "−4"), "업그레이드 상자: 여관 기분 (%s)" % [BuildingLevels.level_changes(t, homes.dormitory, 2, 3)])
 	homes.dormitory.level = 1
 	q.paid = false
 	t.gold = 0
 	t.wages.pending = true
 	lines = t.wages.settle("debt")
-	_check(t.wages.upkeep_short(homes.dormitory) and has.call(q, "여관", -3) and not lines.any(func(l: String) -> bool: return l.contains("보너스가 없습니다") and l.contains("여관")),
-		"유지비를 못 낸 날도 여관 −3은 그대로 · 「보너스 없음」 줄에 여관은 없음 (%s)" % [lines])
+	_check(t.wages.upkeep_short(homes.dormitory) and has.call(q, "여관", -8) and not lines.any(func(l: String) -> bool: return l.contains("보너스가 없습니다") and l.contains("여관")),
+		"유지비를 못 낸 날도 여관 −8은 그대로 · 「보너스 없음」 줄에 여관은 없음 (%s)" % [lines])
 	t.day += 1
 	var upgrade_words: Array = []
 	for f: String in DirAccess.get_files_at("res://data/buildings"):
@@ -619,9 +622,9 @@ func _test_artisans() -> void:
 		var home_was: int = int(who.home)
 		who.home = 9301
 		var poor: bool = t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집") and int(x.value) == t.rules.home_paid_poor_mood)
-		same = same and (poor == (t.book.rank_label(who) != ""))
+		same = same and (poor == (t.book.rank_label(who) != "" and not t.book.likes_alone(who)))
 		who.home = home_was
-	_check(same, "이름 옆 별이 붙은 사람 ⇔ 움막에서 −5 (%d명 다)" % t.book.people.size())
+	_check(same, "이름 옆 별이 붙은 사람 ⇔ 움막에서 −5, 혼자가 편한 사람은 빼고 (%d명 다)" % t.book.people.size())
 	# 밤의 전리품 (C-054): 📐 설계도 · 👤 찾아온 사람
 	var run := _field_run()
 	run.spoils.edict_offer = PackedStringArray(["blueprint:donor_fountain", "visitor:farm", "visitor:wood:crone"])

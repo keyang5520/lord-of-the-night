@@ -169,7 +169,7 @@ static func act_off(key: String) -> bool:
 @export var home_tiers: Dictionary = {
 	"hovel": [{"name": "움막", "beds": 1, "sleep": 5, "mood": 0, "upkeep": 0}, {"name": "판자집", "beds": 1, "sleep": 6, "mood": 3, "upkeep": 0}, {"name": "석조 주택", "beds": 1, "sleep": 8, "mood": 7, "upkeep": 1}],
 	"house": [{"name": "오두막", "beds": 2, "sleep": 6, "mood": 2, "upkeep": 0}, {"name": "연립 주택", "beds": 2, "sleep": 7, "mood": 5, "upkeep": 1}, {"name": "이층 저택", "beds": 2, "sleep": 9, "mood": 10, "upkeep": 2}],
-	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -3, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -1, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": 0, "upkeep": 3}],
+	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -8, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -6, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": -4, "upkeep": 3}],
 	"big_house": [{"name": "대저택", "beds": 4, "sleep": 9, "mood": 15, "upkeep": 4}, {"name": "귀족의 관저", "beds": 4, "sleep": 11, "mood": 22, "upkeep": 6}, {"name": "밤의 장원", "beds": 4, "sleep": 12, "mood": 30, "upkeep": 8}],
 }
 ## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)
@@ -231,12 +231,21 @@ static func act_off(key: String) -> bool:
 	"blast_furnace": 0.25,  # 강철 덤
 	"blast_enhance": 0.1,  # 강화 금화 −
 }
-## 2인용 집에 둘이 살 때 기분 · 숙련공(품삯 받는 사람)이 1인용 1 · 2단계에 살 때 기분 (3단계는 없음)
-@export var home_together_mood: int = 3
+## 집마다 맞는 사람 (임시): 「혼자가 편함」인 사람의 비율 (%) · 여관이 아닌 집에 혼자 살 때 기분 · 연인 · 부부가 오두막 · 대저택 갈래에 함께 살 때 기분
+@export var solo_percent: int = 30
+@export var home_alone_mood: int = 20
+@export var home_couple_mood: int = 20
+## 살다 보면 부부가 됨 (임시, 모두 새벽에 셈): 같은 일터나 집에서 N일 → 영지에서 하루 한 쌍 확률로 서로 좋아함 · 같은 집 N일 → 연인 · N일 더 → 확률로 부부
+@export var bond_near_days: int = 4
+@export var bond_near_chance: float = 0.1
+@export var bond_lover_days: int = 3
+@export var bond_marry_days: int = 5
+@export var bond_marry_chance: float = 0.1
 ## C-256 지도: ♥인 둘이 이 칸 안이면 둘 사이에 하트가 떠오름 (초) · 같은 쌍은 이 초에 한 번 (실제 시간)
 @export var bond_heart_near: float = 3.0
 @export var bond_heart_seconds: float = 1.5
 @export var bond_heart_every: float = 12.0
+## ★3 ~ 5가 움막 · 판자집에 살 때 기분 (석조 주택은 없음 · 혼자가 편한 사람도 없음)
 @export var home_paid_poor_mood: int = -5
 ## 최고급 집: 2단계부터 사는 사람 효율 · 3단계에 사는 사람은 의심 셈에서 이 비율만
 @export var home_noble_eff: float = 0.1

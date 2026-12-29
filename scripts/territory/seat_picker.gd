@@ -401,7 +401,7 @@ func _fill_home(b: Dictionary) -> void:
 		var bond: String = _bond_tip(p, int(b.uid))
 		if bond != "":  # 맨 앞에 ♥ 관계 (C-301)
 			if _joins_partner(p, b) and t.life.bond_of(int(p.id)).kind == "crush":
-				bond += "\n같이 살면 연인이 되고 둘 다 기분 +5 (3일)"
+				bond += "\n같은 집에서 %d일을 이어 살면 연인이 됨 (둘 다 기분 +%d, %d일)" % [t.rules.bond_lover_days, t.rules.confession_mood, t.rules.confession_mood_days]
 			tip = bond + "\n" + tip
 		var rank: String = t.book.rank_label(p)
 		if rank != "":
@@ -421,7 +421,6 @@ func _fill_home(b: Dictionary) -> void:
 				_swap_home(who, p, b)
 			elif t.book.set_home(p, int(b.uid)):
 				scene.prompt.text = "%s: %s에 들어갔어요." % [p.name, t.home_name(b)]
-				_log_bonds()
 			scene.refresh())
 
 
@@ -433,14 +432,7 @@ func _swap_home(who: Dictionary, p: Dictionary, b: Dictionary) -> void:
 	var name_is: String = BattleTypes.josa(String(who.name), "은", "는")
 	var went: String = "%s 잘 곳이 없어요." % name_is if int(who.home) == 0 else "%s %s." % [name_is, BattleTypes.josa(t.home_name(t.by_uid(int(who.home))), "으로", "로")]
 	scene.prompt.text = "%s: %s 대신 %s에 들어갔어요. %s" % [p.name, who.name, t.home_name(b), went]
-	_log_bonds()
 	hide_list()
-
-
-## ♥ 둘이 같은 집이 됨 (C-256) → 사건 기록
-func _log_bonds() -> void:
-	for line in scene.terr.life.take_notes():
-		scene.add_event(line)
 
 
 func _fill_supervise(b: Dictionary) -> void:

@@ -61,6 +61,13 @@ var table: ResidentTable
 var _t: WeakRef
 
 
+## 늘 「혼자가 편함」인 사람 · 연인 · 부부가 좋아하는 집 · 여관 (혼자 살아도 덤이 없음)
+const SOLO_NAME: String = "토빈"
+const COUPLE_HOMES: Array[String] = ["house", "big_house"]
+const INN: String = "dormitory"
+const SOLO_TEXT: String = "혼자 사는 게 편함"
+
+
 func _init(territory: TerritoryLogic) -> void:
 	_t = weakref(territory)
 	table = load(TABLE_PATH)
@@ -79,6 +86,22 @@ func _rng() -> RandomNumberGenerator:
 
 
 # ── 만들기 ────────────────────────────────────────────
+
+## 타고난 취향이 「혼자가 편함」인가: 나이처럼 번호로 정함 (저장 안 함). 토빈은 늘
+func solo_nature(p: Dictionary) -> bool:
+	if not p.get("id") is int:  # 모험가 · 빈 카드
+		return false
+	return String(p.get("name", "")) == SOLO_NAME or absi(int(p.id) * 61 + 7) % 100 < _rules().solo_percent
+
+
+## 지금 혼자 사는 게 편한가: 연인 · 부부가 되면 취향 대신 둘의 규칙을 따름
+func likes_alone(p: Dictionary) -> bool:
+	if not solo_nature(p):
+		return false
+	var life: VillageLife = _terr().life
+	var bond: Dictionary = life.bond_of(int(p.id)) if life != null else {}
+	return bond.is_empty() or bond.kind == "crush"
+
 
 ## 숫자 나이 (C-307): 그 사람 그림 (PixelArt.servant_art)에 맞는 범위 안에서 번호로 고정. 보여 주기만 하고 효과는 없음
 func years_for(id: int, gender: String) -> int:
@@ -283,7 +306,8 @@ func _pick_weighted(weights: Dictionary) -> String:
 # ── 집·일자리 (residents.md 7장) ──────────────────────
 
 ## 집 빈자리 (residents.md 8장, C-020 · C-078): **노숙하는 영지민만** 빈자리로 (어른 정원만큼). 집이 있는 사람은 자동으로 절대 안 옮김.
-## 들어가는 순서 (C-078 · C-256): ♥인 둘 (부부 · 연인 · 서로 좋아함, 같은 집) → 피로 높은 사람. 여관은 이 순서로 앞에서부터.
+## 들어가는 순서: 집마다 맞는 사람 먼저 (움막 = 혼자가 편한 사람 · 오두막 · 대저택 = ♥인 둘 · 여관 = 나머지),
+## 그다음 남은 자리에 ♥인 둘 → 피로 높은 사람.
 ## first_uid를 주면 그 집부터 채움 (완공 순간). 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장), 그 집이 없어지면(철거) 다시 자동.
 ## home_pref −1 = 「내보내기」 (집 없이): 내보낸 그날(out_day)만 자동에서 빠지고, 다음 날부터 다시 자동 대상.
 ## 돌려줌: 새로 들어간 사람들 [{person, uid}]
@@ -324,10 +348,21 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 	if waiting.is_empty():
 		_house_hunters(free)
 		return moved
+	_fill_homes(order, free, waiting, moved, true)  # 맞는 사람 → 아무나
+	_fill_homes(order, free, waiting, moved, false)
+	_house_hunters(free)
+	return moved
+
+
+## 빈자리를 채움. fitting = 그 집에 맞는 사람만 (안 맞으면 자리를 비워 둠)
+func _fill_homes(order: Array[int], free: Dictionary, waiting: Array[Dictionary], moved: Array[Dictionary], fitting: bool) -> void:
 	for uid: int in order:
 		if int(free[uid]) <= 0 or waiting.is_empty():
 			continue
-		for group: Array in _move_in_groups(waiting):
+		var groups: Array = _move_in_groups(waiting)
+		if fitting:
+			groups = groups.filter(_fits_home.bind(_terr().by_uid(uid)))
+		for group: Array in groups:
 			if group.size() > int(free[uid]):
 				continue  # 짝은 둘이 같이 들어갈 자리가 있을 때만 (안 되면 다음 묶음)
 			for p: Dictionary in group:
@@ -338,17 +373,24 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 			free[uid] = int(free[uid]) - group.size()
 			if int(free[uid]) <= 0:
 				break
-		while int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
+		while not fitting and int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
 			var p: Dictionary = waiting.pop_front()
 			p.home = uid
 			moved.append({"person": p, "uid": uid})
 			_write_log(p, "moved")
 			free[uid] = int(free[uid]) - 1
-	_house_hunters(free)
-	if t.life != null:  # 서로 좋아하는 상대와 같은 집이 됐으면 연인 (C-256)
-		for m: Dictionary in moved:
-			t.life.settle_person(m.person)
-	return moved
+
+
+## 이 묶음 (♥인 둘 또는 한 사람)이 이 집에 맞나
+func _fits_home(group: Array, b: Dictionary) -> bool:
+	if group.size() == 2:
+		return COUPLE_HOMES.has(String(b.id))
+	match String(b.id):
+		"hovel":
+			return likes_alone(group[0])
+		INN:
+			return not likes_alone(group[0])
+	return false
 
 
 ## 집 없는 모험가 (C-195): 영지민이 들어가고 남은 빈자리 중 잠 회복이 가장 좋은 집으로
@@ -431,9 +473,6 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	if p.home != uid:
 		p.home = uid
 		_write_log(p, "moved")
-	var t: TerritoryLogic = _terr()
-	if uid != 0 and t != null and t.life != null:  # 어떤 방법으로든 서로 좋아하는 상대와 같은 집 → 연인 (C-256)
-		t.life.settle_person(p)
 	return true
 
 
@@ -469,7 +508,7 @@ static func is_hunter(who: Dictionary) -> bool:
 
 ## 사는 사람 바꾸기 (C-287, 집 창 얼굴 왼쪽 클릭): old_who (영지민 · 모험가) 자리에 new_p.
 ## 집이 있던 사람이면 둘이 집을 맞바꾸고, 노숙이었으면 살던 사람은 다른 빈자리로 (없으면 노숙). 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false.
-## old_who의 집을 먼저 비우는 순서를 지킬 것: 서로 좋아하는 둘을 맞바꿀 때 잠깐 같은 집이 되어 연인이 되지 않게 (C-256)
+## old_who의 집을 먼저 비워야 꽉 찬 집에도 들어감
 func swap_home(old_who: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
 	var uid: int = int(b.uid)
 	if not _terr().is_home(b) or int(old_who.get("home", 0)) != uid or int(new_p.home) == uid:
@@ -1125,6 +1164,11 @@ func band_exempt(p: Dictionary, m: int) -> bool:
 	return t != null and t.rule_scale >= _rules().band_exempt_scale and attitude(p, m) in ["worship", "adore"]
 
 
+## 연인 · 부부가 함께 살면 기분이 오르는 집 (오두막 · 대저택 갈래)
+func couple_home(b: Dictionary) -> bool:
+	return COUPLE_HOMES.has(String(b.get("id", "")))
+
+
 ## 숙련공이 싫어하는 집 = 움막 · 판자집 (석조 주택 전, C-188 · C-257). 기분 규칙과 집 창 글이 같이 씀
 func poor_home(b: Dictionary) -> bool:
 	return String(b.get("id", "")) == "hovel" and int(b.get("level", 1)) < 3
@@ -1136,15 +1180,18 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var r: TerritoryRules = _rules()
 	var list: Array[Dictionary] = []
 	var home: Vector2 = home_center(p)
-	if p.home != 0:  # 집 종류 (C-188): 단계 기분 · 2인용에 둘 · 숙련공의 초라한 집
+	if p.home != 0:  # 집 종류 (C-188): 단계 기분 · 둘만의 집 · 혼자 사는 집 · 숙련공의 초라한 집
 		var b: Dictionary = t.by_uid(p.home)
 		var kind: Array = t.home_mood_of(b)
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
-		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):  # ♥인 둘이 같은 집 (C-256, 집 종류 · 사람 수 상관없음)
-			list.append({"text": "♥ %s 함께 삶" % BattleTypes.josa(String(by_id(int(bond.id)).name), "과", "와"), "value": r.home_together_mood})
-		if poor_home(b) and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
+		var alone: bool = likes_alone(p)
+		if couple_home(b) and not bond.is_empty() and bond.kind != "crush" and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
+			list.append({"text": "둘만의 집", "value": r.home_couple_mood})
+		elif alone and String(b.get("id", "")) != INN and living_in(int(b.uid)) == 1:
+			list.append({"text": "혼자 사는 집", "value": r.home_alone_mood})
+		if poor_home(b) and not alone and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
 			list.append({"text": "%s에겐 초라한 집" % rank_label(p), "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
 	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)
