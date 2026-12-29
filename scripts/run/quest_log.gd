@@ -404,7 +404,7 @@ func sub_label(row: Dictionary) -> String:
 func sub_side(row: Dictionary) -> String:
 	if String(row.get("who", "")) == "":
 		return ""
-	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
+	var site: Dictionary = (RunState.kept(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
 	return String(((NightMapData.REALMS as Dictionary).get(String(site.get("realm", "")), {}) as Dictionary).get("name", "")).left(1) + "쪽"
 
 

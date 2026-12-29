@@ -6,8 +6,14 @@ const TABLE_PATH: String = "res://data/run/errands.tres"
 const KEY: String = "errand:"
 
 
+## 처음 한 번만 읽고 들고 있음 (밤 지도가 그릴 때마다 핀 수만큼 부름). 모두가 나눠 쓰니 고치지 않음
+static var _table: ErrandTable
+
+
 static func table() -> ErrandTable:
-	return load(TABLE_PATH)
+	if _table == null:
+		_table = load(TABLE_PATH)
+	return _table
 
 
 static func picked(flags: Dictionary, id: String) -> String:

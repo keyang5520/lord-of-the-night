@@ -366,7 +366,7 @@ func oath_rescues(day: int) -> Array[RescueData]:
 ## 남작군 깃발이 그 자리에 서 있나 (C-292): 그 밤은 구출 핀 대신 깃발 전투. 깃발이 옮겨 가면 다시 나옴
 func rescue_blocked(data: RescueData) -> bool:
 	var run: RunState = _r()
-	return NightMapLogic.flag_site(load(run.night_map_path()), run.baron_front.baron_flag) == data.night_site
+	return NightMapLogic.flag_site(RunState.kept(run.night_map_path()) as NightMapData, run.baron_front.baron_flag) == data.night_site
 
 
 ## 밤이 시작됨 (나가든 쉬든 성을 지키든): 처음 나온 밤을 적어 둠

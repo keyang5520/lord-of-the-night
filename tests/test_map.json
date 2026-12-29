@@ -42,6 +42,7 @@
   "scripts/run/rescue_": ["test_rescue_night"],
   "scripts/run/rule_path.gd": ["test_town_suspicion"],
   "scripts/run/sebas_errand.gd": ["test_day_flow"],
+  "scripts/run/errand_effects.gd": ["test_day_flow"],
   "scripts/run/test_preset.gd": ["test_test_preset"],
   "scripts/run/vows.gd": ["test_oath_story"],
   "scripts/territory/": ["test_town_work", "test_day_flow"],
