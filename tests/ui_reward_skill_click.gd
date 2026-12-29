@@ -1,6 +1,5 @@
 extends SceneTree
-## 귀환 보상 화면 레벨업 스킬 → 확인 창 (reward_scene.gd _choose_skill). 실제 클릭 (기본 창 1152×648).
-## 영주 (칸 안 참) · 동료 (칸이 차면 「하나를 잊어야」 줄) 둘 다: 카드 클릭 → 확인 창 → [예] → 다음으로 넘어가는지 (멈추지 않는지)
+## 귀환 보상 화면의 영주 고르기 (레벨업 강화 · 강적의 심장)를 실제 클릭으로 (기본 창 1152×648)
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_reward_skill_click.gd
 ## 주의: user://save.json을 새로 만들었다가 지운다.
 
@@ -58,36 +57,18 @@ func _center(c: Control) -> Vector2:
 	return c.get_global_rect().get_center()
 
 
-## 지금 보이는 레벨업 스킬 카드 하나를 눌러 확인 창 → [예]. 고른 스킬 id를 돌려줌 ("" = 실패)
-func _pick_one(gs: Node, label: String) -> String:
-	var pick: Dictionary = gs.run.training.next_skill_pick()
-	_check(not pick.is_empty(), "%s: 레벨업 스킬 고르기가 있음 %s" % [label, pick])
-	if pick.is_empty():
-		return ""
-	var unit_id: String = pick.unit_id
-	var full: bool = false
+## 지금 보이는 카드 하나를 누름. 고른 카드 이름을 돌려줌 ("" = 실패)
+func _pick_one(gs: Node) -> String:
+	_check(not gs.run.training.next_skill_pick().is_empty(), "고를 것이 있음")
 	await create_timer(1.4).timeout  # 카드가 저절로 뒤집힐 때까지 (C-267)
 	var card: Control = _find(current_scene, "Skill_")
-	_check(card != null, "%s: 스킬 카드가 보임" % label)
+	_check(card != null, "카드가 보임")
 	if card == null:
 		return ""
-	var skill_id: String = String(card.name).trim_prefix("Skill_")
+	var picked: String = String(card.name).trim_prefix("Skill_")
 	await _click(_center(card))
-	await _frames(3)
-	_check(ConfirmBox.is_open(), "%s: 카드 클릭 → 확인 창이 뜸" % label)
-	if not ConfirmBox.is_open():
-		return ""
-	var box: ConfirmBox = ConfirmBox.current
-	var has_note: bool = _find(box, "") != null and _text_of(box).contains("하나를 잊어야")
-	_check(has_note == full, "%s: 칸이 %s → 「하나를 잊어야」 줄 %s" % [label, "참" if full else "안 참", "있음" if has_note else "없음"])
-	await _click(_center(box.yes_button))
 	await _frames(5)
-	_check(not ConfirmBox.is_open(), "%s: [예] → 확인 창 닫힘" % label)
-	if full:
-		_check(_text_of(current_scene).contains("잊어야 한다"), "%s: 칸이 차서 잊을 스킬 고르기로 넘어감" % label)
-	else:
-		_check(gs.run.training.cards_of(unit_id).has(skill_id) or gs.run.training.skill_offer.get("unit_id", "") != unit_id, "%s: 「%s」 배움 → 다음으로 넘어감" % [label, skill_id])
-	return skill_id
+	return picked
 
 
 func _count(node: Node, prefix: String) -> int:
@@ -123,12 +104,21 @@ func _run() -> void:
 	await _frames(5)
 	gs.first_guide.clear()
 	ConfirmBox.close_any()
-	print("[영주 Lv2 · 새 성장 규칙 (C-203 3-1): 영주 스킬 3개 중 1개]")
+	print("[영주 Lv2: 강화 셋 중 하나]")
 	var offer: Dictionary = gs.run.training.next_skill_pick()
-	_check((offer.get("ids", []) as Array).size() == 3 and (offer.ids as Array).all(func(id: String) -> bool: return id.begins_with("dh_")), "후보 3장 · 모두 새 영주 스킬 %s" % [offer.get("ids", [])])
-	var picked: String = await _pick_one(gs, "영주")
-	_check(_count(current_scene, "Skill_") == 0 or gs.run.training.skill_offer.get("unit_id", "") != "lord", "고른 뒤 영주 카드가 남아 있지 않음")
-	_check(gs.run.training.lord_equipped().has(picked) and gs.run.training.lord_equipped().size() == 4, "빈 칸이 있어 바로 장착 (서장을 건너뛴 런: 장막 · 속삭임 · 가호 + 고른 것 = 4칸) (%s)" % ", ".join(PackedStringArray(gs.run.training.lord_equipped())))
+	_check((offer.get("ids", []) as Array).size() == 3 and (offer.ids as Array).all(func(id: String) -> bool: return id.begins_with("refine_")), "후보 3장 · 모두 강화 %s" % [offer.get("ids", [])])
+	await _pick_one(gs)
+	_check(not gs.run.training.lord_refines.is_empty() and gs.run.training.skill_offer.is_empty(), "카드를 누르면 강화되고 다음으로")
+	print("[강적의 심장을 새벽에 고름]")
+	gs.run.training.cards["lord"] = ["dh_stroke", "dh_bless"]
+	gs.run.training.offer_heart("e_t5")
+	change_scene_to_file(REWARD_SCENE)
+	await _frames(5)
+	ConfirmBox.close_any()
+	await create_timer(1.4).timeout
+	_check(_text_of(current_scene).contains("강적의 심장") and _text_of(current_scene).contains("두 획"), "제목과 바뀔 스킬 이름이 보임")
+	var picked: String = (await _pick_one(gs)).trim_prefix("evolve_")
+	_check(gs.run.training.is_evolved(picked) and gs.run.training.cards_of("lord").size() == 2, "카드를 누르면 모양이 바뀜 (%s), 새 스킬은 없음" % picked)
 	var hid0: String = gs.run.add_hunter(2, "archer", "브란", "h_brann")
 	gs.run.levels[hid0] = 3
 	gs.run.training.skill_offer = {}

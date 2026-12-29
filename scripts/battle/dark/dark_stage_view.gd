@@ -715,7 +715,7 @@ func body_distance(unit: DarkUnit, p: Vector2) -> float:
 		high = minf(high, -box.position.y * who.size)
 	var low: Vector2 = foot + Vector2(middle, minf(-high * 0.12, 0.0)) * k
 	var top: Vector2 = foot + Vector2(middle, -high * 0.88) * k
-	return minf(to_stage(Geometry2D.get_closest_point_to_segment(to_view(p), low, top)).distance_to(p), seat(unit).distance_to(p) + 6.0)
+	return minf(to_stage(Geometry2D.get_closest_point_to_segment(to_view(p), low, top)).distance_to(p), seat(unit).distance_to(p))
 
 
 ## 이 무대 자리에 그려진 적의 몸 (C-229). 겹치면 앞에 선 적, 없으면 null
@@ -880,8 +880,9 @@ func _draw_stroke(logic: DarkBattleLogic, aim: SkillData, d: float) -> void:
 	if aim == null or logic.skill_target_kind(aim) != "line" or not scene.line_on:
 		return
 	var view: Dictionary = logic.stroke_preview(scene.line_from, scene.mouse_stage)
-	draw_line(to_view(scene.line_from), to_view(view.end), Color(DarkHud.DARK, 0.7), 4.0 * d)
-	draw_line(to_view(scene.line_from), to_view(view.end), EYE, 2.0 * d)
+	for line in logic.stroke_lines(scene.line_from, scene.mouse_stage):
+		draw_line(to_view(line[0]), to_view(line[1]), Color(DarkHud.DARK, 0.7), 4.0 * d)
+		draw_line(to_view(line[0]), to_view(line[1]), EYE, 2.0 * d)
 	for cut: DarkUnit in view.hits:
 		draw_ring(to_view(seat(cut)), 13.0, EYE, 1.5)
 	for saw: DarkUnit in view.seen:

@@ -142,12 +142,12 @@ func _refines_and_bosses() -> void:
 	_check(logic.snatch_cooldown() < plain, "재사용 %.2f → %.2f초" % [plain, logic.snatch_cooldown()])
 	run.training.skill_offer = {}
 	run.training.skill_done["lord"] = 2
-	_check(run.training.next_skill_pick().is_empty(), "강적을 안 이겼으면 새 스킬 없음")
+	_check(run.training.next_skill_pick().is_empty(), "강적을 안 이겼으면 고를 것 없음")
 	run.territory.strong_kills = 1
 	offer = run.training.next_skill_pick()
-	_check(bool(offer.get("boss", false)) and offer.ids.size() == 3 and offer.ids.all(func(id: String) -> bool: return id.begins_with("dh_") and not RescueLog.oath_skill_ids().has(id)), "경계 강적 하나 → 서약에 없는 스킬 셋 중 하나 %s" % [offer.ids])
+	_check(bool(offer.get("boss", false)) and offer.ids.all(func(id: String) -> bool: return id.begins_with("refine_")), "경계 강적 하나 → 아는 스킬이 없으면 강화 %s" % [offer.ids])
 	run.training.choose_skill(String(offer.ids[0]))
-	_check(run.training.lord_known().size() == 1 and run.training.next_skill_pick().is_empty() and int(run.training.skill_done["lord"]) == 2, "하나 배우면 끝 (레벨업은 그대로)")
+	_check(run.training.lord_known().is_empty() and run.training.next_skill_pick().is_empty() and int(run.training.skill_done["lord"]) == 2, "하나 고르면 끝 (새 스킬은 안 배움 · 레벨업은 그대로)")
 
 
 ## C-308: 길드가 없어도 두 칸, 길드 레벨마다 하나씩

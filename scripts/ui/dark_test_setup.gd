@@ -94,7 +94,7 @@ func _ready() -> void:
 	_heading(root, "시험용 스위치")
 	var cheats := _grid(root, DarkTestPlan.CHEATS.size())
 	for id: String in DarkTestPlan.CHEATS:
-		var b: Button = _button(cheats, "Cheat_" + id, "", Vector2(153, 32), true)
+		var b: Button = _button(cheats, "Cheat_" + id, "", Vector2(133, 32), true)
 		b.tooltip_text = DarkTestPlan.CHEATS[id][1]
 		b.pressed.connect(func() -> void:
 			DarkTestPlan.cheats[id] = not DarkTestPlan.on(id)

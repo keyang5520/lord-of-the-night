@@ -589,7 +589,7 @@ func _fill_skill_grid() -> void:
 	if not offer.is_empty() and String(offer.unit_id) == unit_id:
 		var pick := Button.new()
 		pick.name = "SkillOffer"
-		pick.text = "강화\n고르기 !" if String(offer.ids[0]).begins_with("refine_") else "새 스킬\n고르기 !"
+		pick.text = "강화\n고르기 !" if String(offer.ids[0]).begins_with("refine_") else "변형\n고르기 !"
 		pick.focus_mode = Control.FOCUS_NONE
 		pick.custom_minimum_size = CELL
 		pick.add_theme_font_size_override("font_size", TAG)

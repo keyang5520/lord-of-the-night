@@ -291,7 +291,7 @@ static func skill(ci: ArtButton, d: Dictionary) -> void:
 		rect(ci, 3, 43 - h, 45, 1, SILVER)
 	rect(ci, 3, 44, 45, 13, WELL)
 	rect(ci, 3, 43, 45, 1, Color("3a3448") if off else tone[2])
-	text(ci, Vector2(25.5, 45), String(SHORT.get(id, d.name)), DIM if off else INK, "s", 0, false)
+	text(ci, Vector2(25.5, 45), String(d.name if bool(d.get("evolved", false)) else SHORT.get(id, d.name)), DIM if off else INK, "s", 0, false)
 	if cd > 0.0:
 		text(ci, Vector2(25.5, 12), "%d" % ceili(cd), INK, "l", 0)
 	elif low:

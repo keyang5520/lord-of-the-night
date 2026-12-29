@@ -884,7 +884,7 @@ func _auto_arrived(to: String) -> void:
 ## 자동 이동 끝 (도착 · 멈춤). 남은 길이 있으면 기록 줄 + [계속 가기]
 func _auto_end(reason: String) -> void:
 	var left: bool = not _auto_path.is_empty()
-	var front: String = _auto_path[0] if left and _night._auto_stop_site(_auto_path[0]) else ""  # 싸울 무리 앞에서 멈춤
+	var front: String = _auto_path[0] if left and _night.auto_stop_site(_auto_path[0]) else ""  # 싸울 무리 앞에서 멈춤
 	_auto_path.clear()
 	_fly_secs = 0.0
 	_auto_halt = false
@@ -3362,7 +3362,7 @@ func _ask_oath_slot() -> void:
 	row.add_theme_constant_override("separation", 8)
 	var equipped: Array[String] = _run.training.lord_equipped()
 	for i in equipped.size():
-		var now: SkillData = RunState.load_card(equipped[i])
+		var now: SkillData = _run.training.form(equipped[i])
 		var b := Button.new()
 		b.name = "OathSlot%d" % (i + 1)
 		b.text = "%d번\n%s" % [i + 1, now.display_name]

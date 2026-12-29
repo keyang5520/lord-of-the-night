@@ -480,7 +480,7 @@ func _paint_skill(ci: Button, i: int) -> void:
 	var skill: SkillData = battle.lord_skills[i]
 	if rescue != null and rescue.waiting() and rescue.runner.learning == skill.id and aim != skill:
 		DarkHud.glow(ci, 0, 0, 51, 60, DarkHud.GOLD)
-	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "number": i + 1, "cost": battle.skill_cost(skill), "blood": battle.carried_blood,
+	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "evolved": skill.evolved, "number": i + 1, "cost": battle.skill_cost(skill), "blood": battle.carried_blood,
 			"cd": float(battle.skill_cd.get(skill.id, 0.0)), "total": battle.skill_cooldown(skill), "block": battle.skill_block_reason(skill), "aiming": aim == skill})
 	if _menace_help and _menace_on() and aim != skill and battle.menace.answered_by(skill.id) and battle.skill_block_reason(skill) == "":  # 지금의 노림에 답이 되는 스킬
 		DarkHud.glow(ci, 0, 0, 51, 60, Color(DarkHud.READY, 0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0)))
@@ -1369,11 +1369,9 @@ static func settle_lines(logic: DarkBattleLogic, encounter: EncounterData, run: 
 		night.recruited.connect(run.rescue_log.on_rescued)
 	var before: int = run.rescue_log.rescued_tonight.size()
 	RunState.settle_night_battle(logic, night)
-	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.dark_kind == "strong":  # 강적의 피 (J-5): 쓰러뜨린 자리에서 바로 배움
+	if logic.get_result() == BattleOutcome.Result.VICTORY and encounter.dark_kind == "strong":  # 강적의 심장: 쓰러뜨린 자리에서 아는 스킬 하나의 모양이 바뀜 (고르기는 BloodScene, 못 고르면 새벽에)
 		run.blood_from = night.site
-		run.blood_skill = LostPowers.grant(run, night.site)
-		if run.blood_skill != "":
-			lines.append("「%s」 — 강적의 피로 돌아왔습니다" % RunState.load_card(run.blood_skill).display_name)
+		run.training.offer_heart(night.site)
 	for id: String in run.rescue_log.rescued_tonight.slice(before):  # 구한 사람은 이 밤부터 함께 (C-269)
 		var data: UnitData = run.unit_view(id)
 		lines.append("%s 합류했다 (HP %d/%d) · 오늘 밤 남은 전투부터 함께 싸운다" % [BattleTypes.josa(data.display_name, "이", "가"), run.carried_hp(data), data.max_hp])
@@ -1587,7 +1585,7 @@ func _hint_text() -> String:
 			"line":
 				if line_on:
 					var view: Dictionary = battle.stroke_preview(line_from, mouse_stage)
-					return "한 획: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [(view.hits as Array).size(), (view.seen as Array).size()]
+					return "%s: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [aim.display_name, (view.hits as Array).size(), (view.seen as Array).size()]
 				return "%s: 끌어서 선을 그으세요 (길이 %d까지 · 어둠 속 적만 벰 · Esc 취소)" % [aim.display_name, roundi(battle.dark.stroke_length)]
 			"spot":
 				return "%s: 자리를 클릭하세요 (Esc 취소)" % aim.display_name
@@ -1809,22 +1807,22 @@ func _join_card(box: VBoxContainer, id: String) -> void:
 	box.add_theme_constant_override("separation", 9)
 
 
-## 강적의 피 (J-5): 결과 창 위에 덮이는 장면. 정한 글도 돌아온 힘도 없으면 안 나옴
+## 강적의 심장: 결과 창 위에 덮이는 장면. 정한 글이 없는 강적이면 안 나옴
 func _play_blood() -> void:
 	var run: RunState = GameStore.now.run
 	var at: String = run.blood_from
-	var gift: String = run.blood_skill
 	run.blood_from = ""
-	run.blood_skill = ""
-	if at == "" or GameStore.now.test_auto or (gift == "" and BloodReturn.skill_of(at) != ""):
+	if at == "" or GameStore.now.test_auto:
 		return
-	var shown: BloodScene = BloodScene.of(at, gift, LostPowers.lost(run))
+	var shown: BloodScene = BloodScene.of(at, run)
 	if shown.pages.is_empty():
 		shown.free()
 		return
 	add_child(shown)
 	stage_view.fx.sfx.play("drain", 0.7, 6.0)
-	shown.finished.connect(shown.queue_free)
+	shown.finished.connect(func() -> void:
+		GameStore.now.save_suspend()  # 고른 변형이 이 밤에 남게
+		shown.queue_free())
 
 
 ## 이긴 뒤에 나누는 말: 몰린 사냥꾼 (하겐 = 첫 목격자, 6-1) · 새 이야기의 잿빛 송곳니 (첫 본모습을 본 뒤, C-267). 대사 임시

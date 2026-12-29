@@ -56,7 +56,6 @@ const RING: String = "ring:"  # 반지
 const TOLD: String = "told:"  # 한 번만 하는 말
 const MENACE_SEEN: String = "menace_seen:"  # 노림의 종류마다 답을 알려 준 횟수
 const RULE_TOLD: String = "rule_told:"  # 공포 · 자애의 길 안내
-const BLOOD_TOLD: String = "blood_told:"  # 피의 길 안내
 
 # 하나짜리
 const RULE_PATH: String = "rule_path"  # 다스리는 길 (love · fear · "")

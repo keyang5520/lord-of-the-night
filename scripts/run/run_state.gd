@@ -2027,7 +2027,6 @@ static func level_cap_now() -> int:
 
 ## 방금 쓰러뜨린 강적의 자리 · 그 피로 돌아온 스킬 (전투 화면이 장면을 보이고 비움, 저장 안 함)
 var blood_from: String = ""
-var blood_skill: String = ""
 
 
 # ── 영주 각성 (C-050 · C-201: 지하실 피의 제단에서) ─────────────────────
@@ -2875,7 +2874,6 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		BuildingLevels.open_cellar_wall(run.territory)  # 2단계인데 벽을 안 치운 옛 저장 (C-202)
 	run.rescue_log.swap_bram_oath()
 	run.rescue_log.fill_oath_skills()
-	LostPowers.fill(run)
 	run.spoils.fit_slots()  # 칸이 줄어든 저장: 넘친 칙령은 서랍으로
 	run.quests.migrate_main()  # 새 메인 퀘스트 표 전의 저장 (C-321)
 	run.sync_portal()  # 성의 포탈 (C-335): 켜짐 · 포탈이 없던 옛 저장

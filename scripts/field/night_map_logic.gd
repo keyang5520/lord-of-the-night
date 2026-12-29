@@ -1972,7 +1972,7 @@ func _auto_block(id: String) -> String:
 
 
 ## 가운데에서 멈출 칸인가 (도착하면 바로 싸우는 핀)
-func _auto_stop_site(id: String) -> bool:
+func auto_stop_site(id: String) -> bool:
 	return fights_on_arrival(pin_at(id))
 
 
@@ -2012,7 +2012,7 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 				continue
 			if nxt != to and ((not fog and not site_seen(nxt)) or _auto_block(nxt) != ""):
 				continue
-			var stop: int = 1 if nxt != to and site_visible(nxt) and _auto_stop_site(nxt) else 0
+			var stop: int = 1 if nxt != to and site_visible(nxt) and auto_stop_site(nxt) else 0
 			var trunk: int = 1 if String(map.site(nxt).get("kind", "")) == "trunk" else 0
 			var cost: Array = [int(here[0]) + int(link[1]), int(here[1]) + stop, int(here[2]) - int(link[2]), int(here[3]) - trunk, int(here[4]) + int(link[3])]
 			if not best.has(nxt) or _cost_less(cost, best[nxt]):
@@ -2029,7 +2029,7 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 	for i in range(1, path.size() - 1):
 		if not site_visible(path[i]):  # 안개 속 칸의 핀은 미리 알려 주지 않음
 			continue
-		if _auto_stop_site(path[i]):
+		if auto_stop_site(path[i]):
 			stops.append(path[i])
 		elif _auto_pass_site(path[i]):
 			passes.append(path[i])
@@ -2056,7 +2056,7 @@ func auto_stop_before(next: String, last: bool) -> String:
 		return "멈춤"
 	if choice_asking():  # C-310: 고르기 전엔 [계속 가기]도 안 감
 		return choice_line()
-	if not last and _auto_stop_site(next):
+	if not last and auto_stop_site(next):
 		return "%s 앞에서 멈췄다 — 싸우거나 돌아갈 길을 고르세요" % String(KIND_NAMES.get(String(pin_at(next).kind), "무리"))
 	var reason: String = move_block_reason(next)
 	if reason.begins_with("🌅"):
