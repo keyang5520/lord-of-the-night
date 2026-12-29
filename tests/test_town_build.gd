@@ -11,6 +11,7 @@ func _tests() -> void:
 	_run("건설·일꾼·완공", _test_build)
 	_run("건설 시간: 10초 · 붙는 사람 수 (C-020 ③-2)", _test_build_time)
 	_run("C-100: 건축공이 현장으로 바로 출발 (쉬다가 · 돌아가던 길 · 예비 현장)", _test_builder_react)
+	_run("업그레이드만 취소: 건물은 남고 낸 것은 돌아옴", _test_cancel_upgrade)
 	_run("C-081: 예비 현장 (모자라도 놓고 들어오는 대로 묶임)", _test_blueprint)
 
 
@@ -279,6 +280,32 @@ func _test_build_time() -> void:
 	_check(u.build_minutes(lodge) == 180.0 and BuildingLevels.upgrade_block_reason(u, lodge.uid) == "올리는 중", "업그레이드 2레벨: 120분 × 1.5 = 180분")
 	_deliver(u)
 	_check(lodge.level == 2 and not lodge.get("upgrading", false), "공사가 끝나면 바로 레벨이 오름 (낮이 끝날 때까지 안 기다림)")
+
+
+## 업그레이드만 취소: 건물은 원래 레벨로 남고 낸 것은 전부 돌아옴
+func _test_cancel_upgrade() -> void:
+	var t := _flat()
+	_rich(t)
+	t.book.set_job(t.book.people[0], "build")
+	var yard := _built(t, "lumber_yard", Vector2i(0, 0))
+	yard.level = 1
+	_check(t.cancel_upgrade(yard.uid).is_empty() and t.by_uid(yard.uid) == yard, "올리는 중이 아니면 아무 일도 없음")
+	var cost: Dictionary = BuildingLevels.upgrade_cost(t, yard)
+	var had: Dictionary = {}
+	for key: String in cost:
+		had[key] = t.available(key)
+	_check(BuildingLevels.upgrade(t, yard.uid) and yard.upgrading, "업그레이드 시작 (%s)" % [BuildingLevels.upgrade_block_reason(t, yard.uid)])
+	t.work_until(t.minute + 20)
+	var back: Dictionary = t.cancel_upgrade(yard.uid)
+	_check(t.by_uid(yard.uid) == yard and int(yard.level) == 1 and not yard.upgrading and not t.is_build_site(yard), "취소 → 건물은 1레벨 그대로, 공사 줄에서 빠짐")
+	_check(back == cost and cost.keys().all(func(key: String) -> bool: return t.available(key) >= int(had[key])), "낸 비용 전부 돌아옴 %s" % [back])
+	t.work_until(t.minute + 240)
+	_check(int(yard.level) == 1 and BuildingLevels.upgrade_block_reason(t, yard.uid) == "", "더 지나도 레벨은 그대로 · 다시 올릴 수 있음")
+	yard.upgrading = true  # 재료를 기다리는 업그레이드: 낸 것이 없음
+	yard.cost = {"wood": 99999}
+	yard.need = {"wood": 99999}
+	_check(not t.demolish_refund(yard).has("wood") or int(t.demolish_refund(yard).wood) < 99999, "안 낸 업그레이드 비용은 철거해도 안 돌려줌")
+	_check(t.cancel_upgrade(yard.uid).is_empty() and not t.is_pending_site(yard), "안 낸 업그레이드 취소 = 돌려받는 것 없음")
 
 
 ## C-100: 건축공이 현장으로 바로 출발 — 쉬다가 · 돌아가던 길에서 · 예비 현장이 다 찬 순간

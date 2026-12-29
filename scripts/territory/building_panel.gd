@@ -1104,7 +1104,18 @@ func _foot(b: Dictionary, data: BuildingData) -> void:
 	CozyTheme.style_button(move, CozyTheme.SKY)
 	move.pressed.connect(func() -> void: scene.start_move(int(b.uid)))
 	foot.add_child(move)
-	if data.max_level > 1:
+	if b.get("upgrading", false):  # 올리는 중: 업그레이드 자리에 취소
+		var stop := Button.new()
+		stop.name = "CancelUpgradeButton"
+		stop.text = "업그레이드 취소"
+		stop.tooltip_text = "올리던 공사만 그만둡니다. 건물은 그대로 남고 낸 비용은 전부 돌려받음"
+		stop.disabled = scene.day_done
+		stop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stop.size_flags_stretch_ratio = 1.4
+		CozyTheme.style_button(stop, CozyTheme.LILAC)
+		stop.pressed.connect(func() -> void: scene.ask_cancel_upgrade(b))
+		foot.add_child(stop)
+	elif data.max_level > 1:
 		var level: int = int(b.get("level", 1))
 		var cost: Dictionary = BuildingLevels.upgrade_cost(_t, b)
 		var reason: String = BuildingLevels.upgrade_block_reason(_t, b.uid)

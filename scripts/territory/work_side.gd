@@ -149,14 +149,18 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 		first.add_theme_font_size_override("font_size", 13)
 		first.pressed.connect(func() -> void: _queue_first(scene, index))
 		row.add_child(first)
+	var raising: bool = item.kind == "site" and bool((item.b as Dictionary).get("upgrading", false))
 	var x := Button.new()
 	x.name = "Cancel"
 	x.text = "✕"
-	x.tooltip_text = "치우기 취소" if item.kind == "clear" else ("공사 취소 (낸 비용은 전부 돌려받음)" if scene.terr.is_new_site(item.b) else "건물 철거 (확인 창)")
+	x.tooltip_text = "치우기 취소" if item.kind == "clear" else ("공사 취소 (낸 비용은 전부 돌려받음)" if scene.terr.is_new_site(item.b) else "업그레이드 취소 (건물은 그대로, 낸 비용은 전부 돌려받음)" if raising else "건물 철거 (확인 창)")
 	x.disabled = scene.day_done
 	x.pressed.connect(func() -> void:
 		if item.kind == "site":
-			scene.ask_demolish(item.b)
+			if raising:
+				scene.ask_cancel_upgrade(item.b)
+			else:
+				scene.ask_demolish(item.b)
 			return
 		for it: Dictionary in items:
 			ClearWork.unmark_clear(scene.terr, it.job.cell)

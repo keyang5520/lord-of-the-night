@@ -2267,8 +2267,6 @@ func ask_demolish(b: Dictionary) -> void:
 		notes.append("낸 비용 전부를 돌려받습니다 (%s)" % _cost_text(back))
 	else:
 		notes.append(("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
-	if b.get("upgrading", false):  # 업그레이드만 멈추는 길은 없음: 건물까지 헐린다는 것을 알림
-		notes.append("올리던 공사만이 아니라 건물까지 헐립니다")
 	var workers: int = terr.book.seated(b.uid).size()
 	if workers > 0:
 		notes.append("일하던 %d명이 일자리를 잃습니다" % workers)
@@ -2294,6 +2292,22 @@ func ask_demolish(b: Dictionary) -> void:
 			selected_uid = 0
 		var done: String = "%s %s" % [data.display_name, "공사 취소" if fresh else "철거"]
 		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else ("낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다.")]
+		add_event(done)
+		refresh())
+
+
+## 업그레이드 취소 확인 창 (공사 줄 ✕ · 건물 창 [업그레이드 취소]): 건물은 원래 레벨로 남음
+func ask_cancel_upgrade(b: Dictionary) -> void:
+	var bname: String = terr.home_name(b)
+	var paid: Dictionary = terr.bound(b)
+	var notes: Array[String] = ["건물은 %d레벨 그대로 남습니다" % int(b.get("level", 1)),
+		"낸 비용 전부를 돌려받습니다 (%s)" % _cost_text(paid) if not paid.is_empty() else "아직 낸 비용이 없어 돌려받을 것도 없습니다"]
+	ConfirmBox.ask("%s 업그레이드를 취소하시겠습니까?" % bname, notes, func() -> void:
+		if not terr.by_uid(b.uid).get("upgrading", false):  # 묻는 사이 끝남
+			return
+		var back: Dictionary = terr.cancel_upgrade(b.uid)
+		var done: String = "%s 업그레이드 취소" % bname
+		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else "낸 비용을 전부 돌려받았다."]
 		add_event(done)
 		refresh())
 

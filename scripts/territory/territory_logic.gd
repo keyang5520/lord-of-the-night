@@ -1246,7 +1246,7 @@ func demolish_refund(b: Dictionary) -> Dictionary:
 	else:
 		parts.append([building_data(b.id).cost(), rules.demolish_refund])
 		if b.get("upgrading", false):
-			parts.append([b.get("cost", {}), 1.0])
+			parts.append([bound(b), 1.0])  # 재료를 기다리는 중이면 낸 것이 없음
 	for part: Array in parts:
 		var cost: Dictionary = part[0]
 		for key: String in cost:
@@ -1274,6 +1274,27 @@ func demolish(uid: int) -> bool:
 	logistics.dirty = true
 	book.assign_jobs()
 	return true
+
+
+## 업그레이드만 취소: 건물은 원래 레벨로 그대로 일하고, 낸 비용은 짓기 취소처럼 전부 돌려받음. 돌려받은 것 (업그레이드 중이 아니면 {})
+func cancel_upgrade(uid: int) -> Dictionary:
+	var b: Dictionary = by_uid(uid)
+	if b.is_empty() or not b.get("upgrading", false):
+		return {}
+	var back: Dictionary = bound(b)
+	b.upgrading = false
+	b.work_min = 0.0
+	b.cost = {}
+	b.erase("need")
+	b.erase("build_min")
+	for key: String in back:
+		if key == "gold":
+			wages.tag("other", "공사 취소 환불")
+		gain(key, int(back[key]))
+	settle_pending_sites()
+	logistics.dirty = true
+	book.assign_jobs()
+	return back
 
 
 ## 교수대 철거: 내렸던 저울을 되돌림 (buildings.md: 철거하면 저울 +10, C-157)

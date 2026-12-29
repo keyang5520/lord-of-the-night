@@ -116,6 +116,21 @@ func _run() -> void:
 	_check(_box_text().contains("철거하시겠습니까") and not _box_text().contains("취소"), "확인 창 (%s)" % _box_text())
 	ConfirmBox.close_any()
 
+	print("[올리는 중 = 업그레이드만 취소]")
+	done.upgrading = true
+	done.cost = {"wood": 5}
+	done.build_min = 60.0
+	await _open(int(done.uid))
+	button = s.find_child("CancelUpgradeButton", true, false)
+	_check(button != null and s.find_child("UpgradeButton", true, false) == null, "업그레이드 자리에 [업그레이드 취소]")
+	await _snap("cancel_upgrade_panel")
+	wood = t.available("wood")
+	await _press(button)
+	_check(_box_text().contains("업그레이드를 취소하시겠습니까") and _box_text().contains("그대로 남습니다") and _box_text().contains("나무 5"), "확인 창 (%s)" % _box_text())
+	await _snap("cancel_upgrade")
+	await _press(ConfirmBox.current.yes_button)
+	_check(t.by_uid(int(done.uid)) == done and not done.upgrading and t.available("wood") == wood + 5, "[예] → 건물은 남고 나무 5가 돌아옴")
+
 	print("[공사 줄: 맨 위로]")
 	var yard: Array = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "carpenter")
 	var yard_uid: int = int(yard[0].uid) if not yard.is_empty() else 990010
@@ -133,6 +148,17 @@ func _run() -> void:
 	var last: Dictionary = t.work_queue().back()
 	await _press(rows.back().find_child("First", true, false))
 	_check(ClearWork.work_key(t.work_queue()[0]) == ClearWork.work_key(last), "[맨 위로] 한 번 → 마지막 일이 첫 줄로")
+	done.upgrading = true
+	done.cost = {}
+	done.build_min = 60.0
+	s.refresh()
+	await _frames()
+	var crosses: Array = s.side_box.find_child("WorkQueue", true, false).find_children("Cancel", "Button", true, false).filter(func(x: Button) -> bool: return x.tooltip_text.begins_with("업그레이드 취소"))
+	_check(crosses.size() == 1, "공사 줄 ✕ 툴팁도 업그레이드 취소")
+	if crosses.size() == 1:
+		await _press(crosses[0])
+		await _press(ConfirmBox.current.yes_button)
+		_check(t.by_uid(int(done.uid)) == done and not done.upgrading, "공사 줄 ✕ → 건물은 그대로")
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)
