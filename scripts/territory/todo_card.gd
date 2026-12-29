@@ -82,7 +82,7 @@ static func loot_use(run: RunState) -> Dictionary:
 	var t: TerritoryLogic = run.territory
 	var gained: Dictionary = run.last_night.get("gained", {})
 	for item: ExclusiveData in run.gear_rack.exclusive_list():
-		if run.opening.is_done("p_necklace") and run.gear_rack.exclusive_block_reason(item) == "":
+		if (item.owner != OpeningQuest.BRAM or run.opening.is_done("p_necklace")) and run.gear_rack.exclusive_block_reason(item) == "":
 			return {"kind": "smithy", "what": item.core, "use": item.display_name}
 	if t.research.current != "":
 		return {}

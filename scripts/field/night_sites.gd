@@ -1349,4 +1349,6 @@ func hidden_reward(id: String) -> void:
 		blueprint("")
 	if bool(h.get("trinket", false)):
 		night.specials.append({"type": "trinket", "source": "boss"})
+	if h.has("core"):  # 동료 전용 아이템의 핵심 재료: 귀환하면 받음
+		night.specials.append({"type": "exclusive", "id": String(h.core)})
 	night.message.emit(String(h.text))

@@ -656,6 +656,7 @@ func _tool_users() -> void:
 func _info_exclusive(data: ExclusiveData) -> void:
 	_title(data.display_name, "%s 전용" % data.owner_name)
 	_label(_info, data.effect, 14)
+	_label(_info, data.skill_line(), 14).name = "ExclusiveSkill"
 	if _run.gear_rack.exclusive_made(data.owner):
 		_ready_line("%s 끼고 있음" % BattleTypes.josa(data.owner_name, "이", "가"))
 		return

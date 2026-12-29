@@ -784,6 +784,12 @@ func _make_exclusive(row: Dictionary) -> void:
 	data.value = float(row.value)
 	data.effect = row.effect
 	data.sebas = row.sebas
+	if not String(row.skill_cd).is_valid_float() or not String(row.skill_value).is_valid_float():
+		_error("전용 아이템 %s: skill_cd · skill_value는 숫자" % row.id)
+	data.skill = row.skill
+	data.skill_cd = float(row.skill_cd)
+	data.skill_value = float(row.skill_value)
+	data.skill_text = row.skill_text
 	_save(data, "res://data/exclusives/%s.tres" % data.id)
 
 

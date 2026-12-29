@@ -584,6 +584,7 @@ func step() -> void:
 		if check_over():
 			return
 	_push_apart()
+	_tick_exclusives(dt)
 	_spring_traps()
 	if check_over():
 		return
@@ -2500,6 +2501,15 @@ func _exclusive_on_snatch(target: DarkUnit) -> void:
 				if ally.is_ally() and ally.on_stage():
 					ally.heal(maxi(roundi(ally.data.max_hp * _exclusive_value("ex_elin")), 1))
 			_exclusive_say(elin, "ex_elin", "모두 HP +%d%%" % roundi(_exclusive_value("ex_elin") * 100.0))
+
+
+## 전용 스킬 (exclusives.csv skill): 끼고 있으면 대기가 찰 때마다 저절로
+var _exclusive_skills := DarkExclusiveSkills.new()
+
+
+func _tick_exclusives(dt: float) -> void:
+	for used: Dictionary in _exclusive_skills.step(self, dt):
+		_exclusive_say(used.unit, String(used.id), String(used.text))
 
 
 ## 「추적자의 화살통」 (세라): 횃불을 떨어뜨리면 지닌 피 +

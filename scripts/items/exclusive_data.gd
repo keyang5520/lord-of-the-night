@@ -1,7 +1,7 @@
 class_name ExclusiveData
 extends Resource
 ## 동료 전용 아이템 하나 (C-264). data/exclusives/*.tres는 tools/csv_to_tres.gd가 docs/data/exclusives.csv에서 만든다.
-## 동료마다 하나. 핵심 재료를 정해진 전투에서 한 번 얻고, 대장간에서 한 번 만들면 그 동료에게 바로 끼워진다 (교환 · 강화 없음).
+## 동료마다 하나. 그 동료가 낮에 알려 준 숨은 자리 (CoreHunt)에서 핵심 재료를 한 번 얻고, 대장간에서 하룻밤 만들면 그 동료에게 끼워진다 (교환 · 강화 없음).
 ## 가졌는지 · 만들었는지는 RunState.exclusives, 전투 효과는 DarkBattleLogic (전투원 데이터의 gear_options에 이 id가 들어감).
 
 const DIR: String = "res://data/exclusives/%s.tres"
@@ -24,6 +24,12 @@ const ALL: Array[String] = ["ex_bram", "ex_brann", "ex_kas", "ex_sera", "ex_elin
 ## 만들었을 때 세바스 한 줄
 @export var sebas: String = ""
 
+## 전용 스킬 (DarkExclusiveSkills): 끼우면 동료가 저절로 씀. 이름 · 대기 초 · 숫자 · 하는 일 ({n} 숫자 · {p} 퍼센트)
+@export var skill: String = ""
+@export var skill_cd: float = 0.0
+@export var skill_value: float = 0.0
+@export var skill_text: String = ""
+
 static var _kept: Dictionary = {}
 
 
@@ -41,6 +47,11 @@ static func of_owner(named: String) -> ExclusiveData:
 		if data != null and data.owner == named:
 			return data
 	return null
+
+
+## 화면에 보일 전용 스킬 한 줄
+func skill_line() -> String:
+	return "전용 스킬 「%s」: %s · %d초마다 저절로" % [skill, skill_text.format({"n": String.num(skill_value, 1), "p": roundi(skill_value * 100.0)}), roundi(skill_cd)]
 
 
 func icon() -> Texture2D:

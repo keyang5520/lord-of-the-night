@@ -433,6 +433,7 @@ func _fill_own() -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
 	_label_in(words, data.effect, BODY, Color.WHITE)
+	_label_in(words, data.skill_line(), BODY, Color.WHITE).name = "OwnSkill"
 	var state: String = "끼고 있음 · 효과는 저절로 나요"
 	if not run.gear_rack.exclusive_made(data.owner):
 		_label_in(words, "만드는 중 (새벽에 완성)" if run.gear_rack.exclusive_ordered(data.owner) else "아직 안 만들었어요 (지금은 효과 없음)", BODY, Color(1.0, 0.6, 0.5)).name = "OwnMissing"

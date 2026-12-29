@@ -180,7 +180,7 @@ steps = Array[Dictionary]([{
 "id": "p_fang",
 "night": true,
 "reward": {},
-"reward_text": "피 2 · 송곳니의 이빨 · 은빛 인장",
+"reward_text": "피 2 · 은빛 인장",
 "ring": "",
 "sebas": "저것이 이 숲의 주인입니다. 달빛 아래 선 놈은 건드리지 마시고, 구름 그림자가 덮을 때를 노리시지요.",
 "title": "잿빛 송곳니"
@@ -232,7 +232,7 @@ steps = Array[Dictionary]([{
 "reward": {},
 "reward_text": "",
 "ring": "BuildItem_smithy",
-"sebas": "송곳니의 이빨을 그냥 두기엔 아깝지요. 대장간을 놓으시면 사냥꾼의 물건으로 벼릴 수 있습니다.",
+"sebas": "사냥꾼이 이빨 하나를 찾고 있더군요. 대장간을 놓아 두시면 찾아오는 대로 벼릴 수 있습니다.",
 "title": "이빨을 벼릴 곳"
 }, {
 "chapter": 5,

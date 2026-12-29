@@ -9,8 +9,11 @@ var _failures: int = 0
 func _init() -> void:
 	_items()
 	_steps()
+	_hunt()
+	_no_tooth()
 	_preset()
 	_battle()
+	_skills()
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
@@ -54,12 +57,12 @@ func _items() -> void:
 	print("[재료 → 제작]")
 	for named: String in FIVE:
 		var data: ExclusiveData = ExclusiveData.of_owner(named)
-		_check(data != null and data.id == FIVE[named] and data.value > 0.0 and data.icon() != null and data.core_icon() != null, "%s: 「%s」 · 그림 둘" % [named, data.display_name])
+		_check(data != null and data.id == FIVE[named] and data.value > 0.0 and data.icon() != null and data.core_icon() != null and data.skill != "" and data.skill_cd > 0.0 and data.skill_value > 0.0 and not data.skill_line().contains("{"), "%s: 「%s」 · 그림 둘 · 전용 스킬" % [named, data.display_name])
 	var run: RunState = _new_run()
 	var bram: ExclusiveData = ExclusiveData.of("ex_bram")
 	_check(run.gear_rack.exclusive_list().is_empty(), "합류 전엔 대장간 목록에 없음")
 	var id: String = _join(run, "h_bram")
-	_check(run.gear_rack.exclusive_block_reason(bram).contains("잿빛 송곳니"), "재료가 없으면 얻는 곳: 「%s」" % run.gear_rack.exclusive_block_reason(bram))
+	_check(run.gear_rack.exclusive_block_reason(bram).contains("송곳니가 자던 굴"), "재료가 없으면 얻는 곳: 「%s」" % run.gear_rack.exclusive_block_reason(bram))
 	_check(run.gear_rack.give_exclusive_core("h_bram") and not run.gear_rack.give_exclusive_core("h_bram") and not run.gear_rack.give_exclusive_core("h_odo"), "핵심 재료는 한 번만 · 1막 다섯이 아니면 없음")
 	_check(run.gear_rack.exclusive_block_reason(bram) == "대장간이 필요" and not run.gear_rack.craft_exclusive(bram), "대장간이 없으면 못 만듦")
 	_smithy(run)
@@ -129,6 +132,74 @@ func _steps() -> void:
 	run.gear_rack.craft_exclusive(ExclusiveData.of("ex_bram"))
 	run.opening.tick()
 	_check(run.opening.is_done("p_necklace") and run.gear_rack.exclusive_of(bram) == null, "주문하면 단계 끝 (완성은 새벽)")
+
+
+## 낮의 단서 → 숨은 자리 → 전투 → 재료 → 제작 (다섯 다)
+func _hunt() -> void:
+	print("[낮의 단서 → 숨은 자리 → 재료]")
+	for named: String in FIVE:
+		var run: RunState = _new_run()
+		run.opening.skipped = true
+		run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+		run.prologue = false
+		run.night_index = 9
+		run.territory.day = 10
+		_check(CoreHunt.teller(run) == "", "%s: 합류 전에는 말할 사람이 없음" % named)
+		var id: String = _join(run, named)
+		_check(CoreHunt.teller(run) == named, "%s: 구했는데 재료가 없으면 (옛 저장도) 낮에 말함" % named)
+		var spot: String = String(CoreHunt.ROWS[named].hidden)
+		var h: Dictionary = NightMapLogic.HIDDEN[spot]
+		var at: String = String(h.site)
+		_check(String(h.core) == named and ExclusiveData.of_owner(named).core_from.contains(String(h.name)), "%s: 얻는 곳 글 = 자리 이름 「%s」" % [named, h.name])
+		var before: NightMapLogic = run.make_night_map()
+		_check(not before.site_visible(at) and not before.pins.has(at) and not before.hidden_unknown().has(spot), "%s: 듣기 전엔 지도에 없음 · 뜬소문으로도 안 나옴" % named)
+		_check(CoreHunt.tell(run, named).contains(String(h.name)) and CoreHunt.teller(run) == "", "%s: 한 번만 말함" % named)
+		run = _reload(run)
+		var night: NightMapLogic = run.make_night_map()
+		_check(night.site_visible(at) and night.pins.has(at), "%s: 저장하고 불러온 뒤 밤 지도에 핀" % named)
+		var minutes: int = int(night.route("castle", at).get("minutes", 0))
+		_check(minutes > 0 and minutes * 2 <= night.night_length - 60, "%s: 성에서 %d분, 그 밤에 다녀옴" % [named, minutes])
+		var asks: Array = []
+		night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+		night.site = at
+		night.site_work.act("fight")
+		_check(asks.size() == 1 and run.night_encounter(asks[0]) != null, "%s: 지키는 무리와 전투" % named)
+		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+		_check(night.flags.has(Flags.CLEARED + spot) and night.specials.any(func(s: Dictionary) -> bool: return s.get("type") == "exclusive" and s.get("id") == named), "%s: 이기면 재료를 챙김" % named)
+		night.site = "castle"
+		run.end_night_map(night)
+		_check(run.gear_rack.exclusives.get(named, "") == "core" and CoreHunt.teller(run) == "", "%s: 귀환하면 재료" % named)
+		_smithy(run)
+		run.territory.gain("wood", 40)
+		run.territory.orders.clear()
+		_check(run.gear_rack.craft_exclusive(ExclusiveData.of_owner(named)), "%s: 주문 %s" % [named, run.gear_rack.exclusive_block_reason(ExclusiveData.of_owner(named))])
+		run.gear_rack.finish_exclusive(FIVE[named])
+		_check(run.unit_view(id).gear_options.has(FIVE[named]), "%s: 완성하면 낌" % named)
+	var old: RunState = _new_run()
+	old.opening.skipped = true
+	for named: String in ["h_bram", "h_brann"]:
+		_join(old, named)
+	old.gear_rack.exclusives = {"h_bram": "made", "h_brann": "core"}
+	old = _reload(old)
+	_check(CoreHunt.teller(old) == "" and old.gear_rack.exclusives == {"h_bram": "made", "h_brann": "core"}, "옛 저장: 가진 재료 · 아이템은 그대로, 다시 안 찾음")
+
+
+## 이빨을 못 찾아도 서장 (농장 · 길드)은 이어짐
+func _no_tooth() -> void:
+	print("[이빨 없이]")
+	var run: RunState = _new_run()
+	_join(run, "h_bram")
+	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
+	run.opening.done.assign(ids.slice(0, ids.find("p_necklace")))
+	run.field_flags["slain:" + OpeningQuest.FANG_SITE] = true
+	run.territory.day = 4
+	_check(String(run.opening.current(false).id) == "p_field" and CoreHunt.teller(run) == "h_bram", "4일: 목걸이는 건너뛰고 농장부터 · 하겐이 말을 걺")
+	run.gear_rack.give_exclusive_core("h_bram")
+	_check(String(run.opening.current(false).id) == "p_necklace", "이빨이 있으면 목걸이 단계")
+	run.gear_rack.exclusives.clear()
+	run.opening.done.assign(ids.filter(func(id: String) -> bool: return id != "p_necklace"))
+	run.opening.tick()
+	_check(not run.opening.active(), "이빨만 남으면 서장은 끝")
 
 
 func _preset() -> void:
@@ -240,4 +311,51 @@ func _battle() -> void:
 		full.ai_policy = DarkTypes.Policy.CAREFUL
 		full.run_to_end(600.0)
 		_check(full.is_over(), "끝까지 %s: %.0f초 · 결과 %d" % ["켬" if i == 1 else "끔", full.time, full.get_result()])
+	DarkTestPlan.cheats = {}
+
+
+## 전용 스킬: 끼우면 대기가 찰 때 저절로, 안 끼면 없음, 주인이 쓰러지면 없음
+func _skills() -> void:
+	print("[전용 스킬]")
+	for on: bool in [false, true]:
+		for named: String in FIVE:
+			var mates: Array[String] = [{"h_bram": "bram", "h_brann": "bran", "h_kas": "kas", "h_sera": "sera", "h_elin": "elin"}[named]]
+			var logic: DarkBattleLogic = _fight(on, mates)
+			var item: ExclusiveData = ExclusiveData.of_owner(named)
+			var says: Array[String] = []
+			logic.exclusive_used.connect(func(_u: DarkUnit, text: String) -> void: says.append(text))
+			var unit: DarkUnit = null
+			for u: DarkUnit in logic.stage_units:
+				if u.is_ally() and (u.data.gear_options.has(item.id) or not on):
+					unit = u
+			var foe: DarkUnit = _prey(logic)
+			var hp: int = foe.hp
+			for u: DarkUnit in logic.stage_units:
+				if u.is_ally():
+					u.hp = maxi(roundi(u.data.max_hp * 0.5), 1)
+			var ally_hp: int = unit.hp
+			logic._tick_exclusives(item.skill_cd * 0.4)
+			_check(says.is_empty(), "%s %s: 대기 중엔 안 씀" % [named, on])
+			logic._tick_exclusives(item.skill_cd * 0.2)
+			_check(says.size() == (1 if on else 0) and (not on or says[0].begins_with(item.skill)), "%s %s: 「%s」 %s" % [named, on, item.skill, says])
+			if not on:
+				continue
+			var any: Callable = func(f: Callable) -> bool: return logic.stage_units.any(func(u: DarkUnit) -> bool: return not u.is_ally() and bool(f.call(u)))
+			match named:
+				"h_bram":
+					logic._spring_traps()
+					_check(any.call(func(u: DarkUnit) -> bool: return u.rooted >= item.skill_value - 0.01), "하겐: 발 묶임")
+				"h_brann":
+					_check(any.call(func(u: DarkUnit) -> bool: return u.has_status(BattleTypes.Status.STUN)), "브란: 기절")
+				"h_kas":
+					_check(any.call(func(u: DarkUnit) -> bool: return u.rooted > 0.0 and u.pos.distance_to(unit.pos) < 60.0), "카스: 끌어와 묶음")
+				"h_sera":
+					_check(any.call(func(u: DarkUnit) -> bool: return u.has_status(BattleTypes.Status.WEAKEN) or u.hp <= 0), "세라: 약화 (%d)" % hp)
+				"h_elin":
+					_check(unit.hp > ally_hp, "엘린: 회복 %d → %d" % [ally_hp, unit.hp])
+			logic._tick_exclusives(0.1)
+			_check(says.size() == 1, "%s: 쓰고 나면 다시 대기" % named)
+			unit.hp = 0
+			logic._tick_exclusives(item.skill_cd * 2.0)
+			_check(says.size() == 1, "%s: 쓰러지면 없음" % named)
 	DarkTestPlan.cheats = {}

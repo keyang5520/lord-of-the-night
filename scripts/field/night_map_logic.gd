@@ -2796,7 +2796,7 @@ func staged(value: Variant) -> int:
 
 # ── 잔가지 끝 보상 · 숨은 자리 (C-117 · C-112 ⑦) ─────────────
 
-## 숨은 자리 6 (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
+## 숨은 자리 6 + 전용 재료 자리 5 (core = 동료, CoreHunt) (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
 ## 그리지도 이동하지도 않음 (안개가 걷혀도 · 「그림자 군주」로도). 단서를 얻으면 1막 내내 보임 · 안 닫힘. 그 칸에 지키는 무리 핀 (자리 레벨 +2) → 여는 조건이 맞으면 싸움 → 이기면 보상, cleared:<id>.
 ## site 숨은 칸 · band 띠 · open 여는 조건 ("" 없음 · solo 영주 혼자 · midnight 0~2시 · item:<아이템> 1개 씀 · companion:<동료 id>|<자원>:<수> 동료가 파티에 또는 자원을 씀, blacksmith = 볼크) ·
 ## lock 조건이 안 맞을 때 핀 창 한 줄 · rumor 소문 문장 (마을 소문 · 희귀 보상) · clues 단서 (설명용)
@@ -2807,7 +2807,7 @@ static func hidden_rows(all_flags: Dictionary) -> Array[Dictionary]:
 	for id: String in HIDDEN:
 		var h: Dictionary = HIDDEN[id]
 		var state: String = "cleared" if all_flags.has(Flags.CLEARED + id) else ("known" if all_flags.has(Flags.HEARD + id) or all_flags.has(Flags.MAP + id) else "unknown")
-		rows.append({"id": id, "name": String(h.name), "state": state, "band": int(h.band), "realm": String(h.realm), "lock": String(h.get("lock", ""))})
+		rows.append({"id": id, "name": String(h.name), "state": state, "band": int(h.band), "realm": String(h.realm), "lock": String(h.get("lock", "")), "core": String(h.get("core", ""))})
 	return rows
 
 
@@ -2850,7 +2850,7 @@ func reveal_hidden(id: String, why: String = "") -> bool:
 	return true
 
 
-## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 다 드러났으면 ""
+## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 전용 재료 자리는 그 동료만 알려 줌 (CoreHunt). 다 드러났으면 ""
 func reveal_hidden_clue() -> String:
 	var left: Array[String] = hidden_unknown()
 	if left.is_empty():
@@ -2864,7 +2864,7 @@ func reveal_hidden_clue() -> String:
 func hidden_unknown() -> Array[String]:
 	var left: Array[String] = []
 	for id: String in HIDDEN:
-		if not hidden_known(id):
+		if not hidden_known(id) and not (HIDDEN[id] as Dictionary).has("core"):
 			left.append(id)
 	return left
 

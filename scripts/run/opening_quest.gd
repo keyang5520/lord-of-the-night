@@ -53,6 +53,7 @@ const BEDS_COUNT: String = " (침대 %d/%d)"
 ## 「이빨을 벼릴 곳」 (p_smithy): 새 이야기에서 이 단계가 차례가 됐는데 대장간 값의 이 재료가 모자라면 그 값까지 한 번만 채워 줌.
 ## 첫 전리품의 판자 · 벽돌이 대장간 값과 딱 같아, 그사이 연구에 하나만 써도 벽돌 가마 (연구 둘 뒤)가 설 때까지 서장이 멈췄음
 const SMITHY_STEP: String = "p_smithy"
+const NECKLACE_STEP: String = "p_necklace"
 const SMITHY_BUILDING: String = "smithy"
 const SMITHY_STOCK: Array[String] = ["plank", "brick"]
 const SMITHY_STOCK_NOTE: String = "smithy_stock"
@@ -162,6 +163,8 @@ func current(night: bool) -> Dictionary:
 ## 아직 그 단계의 날 (표의 from)이 안 됐나
 func _too_early(s: Dictionary) -> bool:
 	var run: RunState = _r()
+	if String(s.id) == NECKLACE_STEP and run != null and not run.gear_rack.exclusives.has(BRAM):  # 이빨을 아직 못 찾음 (숨은 자리, CoreHunt): 다른 할 일을 막지 않음
+		return true
 	return run != null and run.territory != null and run.territory.day < run.rescue_log.story_date(int(s.get("from", 0)))
 
 
@@ -325,6 +328,8 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 			break
 	if not night:
 		_stock_smithy()
+		if active() and steps().all(func(s: Dictionary) -> bool: return done.has(String(s.id)) or String(s.id) == NECKLACE_STEP) and not _r().gear_rack.exclusives.has(BRAM):  # 이빨만 남았으면 서장은 끝. 나중에 찾으면 「어젯밤의 짐」 줄이 대장간으로
+			done.append(NECKLACE_STEP)
 	return finished
 
 

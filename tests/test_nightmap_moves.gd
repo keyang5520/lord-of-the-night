@@ -26,10 +26,10 @@ func _test_map() -> void:
 	for s in map.sites:
 		var key: String = "%s/%s" % [s.realm, s.kind]
 		counts[key] = int(counts.get(key, 0)) + 1
-	_check(map.sites.size() == 340 and map.roads.size() == 351, "자리 340 · 길 351 (C-320) (%d · %d)" % [map.sites.size(), map.roads.size()])
+	_check(map.sites.size() == 345 and map.roads.size() == 356, "자리 345 · 길 356 (%d · %d)" % [map.sites.size(), map.roads.size()])
 	for realm in REALMS:
 		_check(int(counts.get(realm + "/trunk", 0)) == 23 and int(counts.get(realm + "/branch", 0)) >= 22 and int(counts.get(realm + "/twig", 0)) >= 28, "%s: 줄기 23 · 가지 %d · 잔가지 %d" % [NightMapData.REALMS[realm].name, int(counts.get(realm + "/branch", 0)), int(counts.get(realm + "/twig", 0))])
-	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 6, "대각선 포탈 4 · 성 1 · 숨은 칸 6")
+	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 11, "대각선 포탈 4 · 성 1 · 숨은 칸 11")
 	# 띠 (C-175): 줄기 칸 1~7 · 8~14 · 15~17 · 18~23, 띠 원은 안쪽부터 커짐 · 줄기 n칸은 성에서 n × 한 눈금
 	var band_ok: bool = true
 	for s in map.sites:
@@ -75,7 +75,7 @@ func _test_map() -> void:
 	var kinds: Dictionary = {}
 	for r in map.roads:
 		kinds[r.kind] = int(kinds.get(r.kind, 0)) + 1
-	_check(int(kinds.get("cross_link", 0)) == 4 and int(kinds.get("cross_path", 0)) == 4 and int(kinds.get("cross_portal", 0)) == 5 and int(kinds.get("hidden", 0)) == 6, "닿는 길 4 · 오솔길 4 · 포탈 길 4곳 (가운데 거점이면 둘로) · 숨은 길 6 (%s)" % str(kinds))
+	_check(int(kinds.get("cross_link", 0)) == 4 and int(kinds.get("cross_path", 0)) == 4 and int(kinds.get("cross_portal", 0)) == 5 and int(kinds.get("hidden", 0)) == 11, "닿는 길 4 · 오솔길 4 · 포탈 길 4곳 (가운데 거점이면 둘로) · 숨은 길 11 (%s)" % str(kinds))
 	_check(map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "cross").all(func(s: Dictionary) -> bool: return s.role == "base" and int(s.band) == 2 and int(s.enemy_level) == 7), "대각선 포탈 4 = 2띠 포탈 거점 (적 Lv7)")
 	_check(map.roads.filter(func(r: Dictionary) -> bool: return String(r.kind).begins_with("cross")).all(func(r: Dictionary) -> bool: return int(map.site(r.a).get("band", 0)) <= 3 and int(map.site(r.b).get("band", 0)) <= 3), "닿는 길은 4띠에 안 닿음 (문지기를 돌아갈 수 없음)")
 	var moved: Dictionary = NightMapLogic.migrate_site_flags({"base_open:x_ne": true, "seen:x_sw": true, "seen:w_t1": true, "base_closed:x_es": 4})
