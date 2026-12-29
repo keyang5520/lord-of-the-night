@@ -62,9 +62,9 @@ var _t: TerritoryLogic
 
 # ① 영지민 패널 (3줄째를 누르면 일자리 목록이 펼쳐짐, C-006 3장)
 var people_rows: Array[Button] = []
-## 통치 저울 막대 · 「+35 고마움」 (C-157)
-var _scale_bar: ScaleBar
-var _scale_label: Label
+## 위 줄 「공포 +12」 칸과 그 막대 (의심 옆)
+var _fear_cell: VBoxContainer
+var _fear_bar: ScaleBar
 var _warn: Label
 ## 「일 현황」 칸 (screens.md ⑧-1, C-020): 영지민 패널 바로 아래, 늘 떠 있음
 var _status_box: VBoxContainer
@@ -180,32 +180,6 @@ func _build_people_panel(row: HBoxContainer) -> void:
 		button.pressed.connect(func() -> void: scene.open_residents(filter))
 		people.add_child(button)
 		people_rows.append(button)
-		if i == 0:  # 통치 저울 (C-157): 가운데 0에서 양쪽으로 차는 막대 + 「+35 고마움」, 마우스를 올리면 단계 효과
-			var scale_row := HBoxContainer.new()
-			scale_row.name = "ScaleRow"
-			scale_row.add_theme_constant_override("separation", 6)
-			scale_row.tooltip_text = " "
-			scale_row.mouse_filter = Control.MOUSE_FILTER_PASS
-			var fear_mark := Label.new()
-			fear_mark.text = "☠"
-			fear_mark.add_theme_font_size_override("font_size", 13)
-			fear_mark.add_theme_color_override("font_color", ScaleBar.FEAR_COLOR)
-			scale_row.add_child(fear_mark)
-			_scale_bar = ScaleBar.new()
-			_scale_bar.name = "ScaleBar"
-			_scale_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			scale_row.add_child(_scale_bar)
-			var kind_mark := Label.new()
-			kind_mark.text = "♥"
-			kind_mark.add_theme_font_size_override("font_size", 13)
-			kind_mark.add_theme_color_override("font_color", ScaleBar.KIND_COLOR)
-			scale_row.add_child(kind_mark)
-			_scale_label = Label.new()
-			_scale_label.name = "ScaleLabel"
-			_scale_label.add_theme_font_size_override("font_size", 13)
-			_scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
-			scale_row.add_child(_scale_label)
-			people.add_child(scale_row)
 	_warn = Label.new()
 	_warn.add_theme_font_size_override("font_size", 13)
 	_warn.add_theme_color_override("font_color", Color(1.0, 0.7, 0.3))
@@ -269,6 +243,8 @@ func _build_resource_bar(row: HBoxContainer) -> void:
 	strip.add_child(sep)
 	for key: String in ["suspicion", "fatigue", "satiety"]:
 		_state_cell(strip, key)
+		if key == "suspicion":
+			_build_fear_cell(strip)
 	var sep2 := VSeparator.new()
 	sep2.add_theme_constant_override("separation", 8)
 	CozyTheme.style_separator(sep2)
@@ -474,12 +450,6 @@ func _refresh_people() -> void:
 	var book: ResidentBook = _t.book
 	people_rows[0].text = "행복 %d │ 영지민 %d" % [_t.happiness, book.population()]
 	people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
-	_scale_bar.value = _t.rule_scale
-	_scale_label.text = "%+d %s" % [_t.rule_scale, _t.secret.scale_name()]
-	var scale_tip: String = "통치 저울 %+d · %s (− 공포 · + 자애, %s)\n%s\n%s" % [_t.rule_scale, _t.secret.scale_name(), _t.secret.drift_text(), _t.secret.scale_text(), _t.secret.scale_next_text()]
-	_scale_bar.tooltip_text = scale_tip
-	_scale_label.tooltip_text = scale_tip
-	(_scale_bar.get_parent() as Control).tooltip_text = scale_tip
 	var homeless: int = book.homeless().size()
 	var room: int = _t.housing()
 	var hearts: int = 0  # 연인 · 부부가 같은 집에 사는 쌍 (C-256)
@@ -503,7 +473,7 @@ func _refresh_people() -> void:
 		count[p.job] = int(count.get(p.job, 0)) + 1
 	people_rows[2].text = "건축공 %d · 채집 %d · 식량 %d · 주인 %d · 노는 영지민 %d%s" % [
 		count.build, count.gather, count.food, count.cook + count.tax + count.owner, idle.size(), " · 밥 %d" % eating if eating > 0 else ""]
-	people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 자애 +30↑이면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 칸\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
+	people_rows[2].tooltip_text = "일 = 건물 칸 (건물 창 빈 칸 「+」 · 상태창 「일터」에서 앉힘 · 공포 −30 이하면 노는 사람이 스스로 앉음)\n건축공: 건축소 칸, 공사 · 재료 나르기 (지금 짓는 사람 %d명 — 건축공이 없으면 노는 영지민이 지음)\n채집: 벌목장 · 채석장 · 채집꾼 칸\n식량: 사냥막 · 농장 … 칸 · 주인: 식당 · 장부소 … (주인이 없으면 멈춤)\n노는 영지민: 칸 없음 · 할 일이 떨어짐\n밤 근무 %d명\n누르면 일별로 늘어선 영지민 목록" % [_t.builders(),
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = WorkReport.resident_warnings(_t)
 	var parts: PackedStringArray = []
@@ -1358,7 +1328,7 @@ func _refresh_states() -> void:
 			cell.title = _t.secret.gauge_name()
 		var v: int = int(values[key])
 		_open_cell("state:" + key, cell.panel, key == "suspicion" or _t.day >= 2 or v >= 40 and key == "fatigue")
-		cell.value.text = str(v) if key != "suspicion" else "%d %s" % [v, _t.secret.stage_name()]
+		cell.value.text = str(v) if key != "suspicion" else "%s %d" % [cell.title, v]
 		var color: Color
 		match key:
 			"suspicion":
@@ -1372,7 +1342,11 @@ func _refresh_states() -> void:
 		if key == "suspicion":  # 의심 10구간 (C-161): 지금 구간 효과 + 다음 구간까지 · 눈금 다시 그림
 			cell.panel.tooltip_text = _t.secret.band_tooltip()
 			(cell.ticks as Control).queue_redraw()
-	var room: bool = not (_t.day >= CALM_FROM_DAY and scene.pref("materials_open", false))  # 재료를 펴면 피로 · 포만은 잠깐 자리를 내줌 (줄이 화면 밖으로 안 밀리게)
+	_fear_bar.show_town(_t)
+	(_fear_cell.get_meta("value") as Label).text = FearText.gauge(_t.rule_scale)
+	_fear_cell.tooltip_text = FearGauge.tip(_t)
+	var room: bool = not (_t.day >= CALM_FROM_DAY and scene.pref("materials_open", false))  # 재료를 펴면 공포 · 피로 · 포만은 잠깐 자리를 내줌 (줄이 화면 밖으로 안 밀리게)
+	_fear_cell.visible = room
 	for key: String in ["fatigue", "satiety"]:
 		(_state_cells[key].panel as Control).visible = room and bool(_open_cells.get("state:" + key, false))
 
@@ -1390,6 +1364,20 @@ func _state_cell(parent: Container, key: String) -> void:
 		ticks.draw.connect(_draw_band_ticks.bind(ticks))
 		cell.add_child(ticks)
 	_state_cells[key] = {"panel": cell, "value": cell.get_meta("value"), "ticks": ticks, "title": {"suspicion": "의심", "fatigue": "피로", "satiety": "포만"}[key]}
+
+
+## 「공포 +12」 + 가운데가 0인 막대 (의심 옆). 마우스를 올리면 지금 효과
+func _build_fear_cell(parent: Container) -> void:
+	_fear_cell = _icon_cell(parent, null, CozyTheme.PAPER2)
+	_fear_cell.name = "FearChip"
+	(_fear_cell.get_child(0).get_child(1) as Control).visible = false  # 아이콘 대신 이름을 씀
+	_fear_bar = ScaleBar.new()
+	_fear_bar.name = "ScaleBar"
+	_fear_bar.custom_minimum_size = Vector2(56, 5)
+	_fear_bar.back = Color(CozyTheme.INK, 0.15)
+	_fear_bar.line = Color(CozyTheme.INK, 0.45)
+	_fear_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fear_cell.add_child(_fear_bar)
 
 
 ## 의심 게이지 눈금 10칸: 지난 구간은 채움 (평온 초록 · 소문 노랑 · 감시 주황 · 수배 빨강), 지금 구간은 진한 테

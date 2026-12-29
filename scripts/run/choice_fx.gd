@@ -69,7 +69,7 @@ static func _word(key: String, fx: Dictionary) -> String:
 		"suspicion":
 			return "의심 %+d" % n
 		"scale":
-			return "공포 %+d" % -n
+			return FearText.gauge(n)
 		"satiety":
 			return "모두 포만 %+d" % n
 		"fatigue":

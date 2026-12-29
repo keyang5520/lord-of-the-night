@@ -163,7 +163,7 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 	scene.add_child(layer)
 	scene.talk = SebasDialog.new()
 	var lines: Array[String] = [table.question]
-	scene.talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다 (저울 +%d)" % scene.terr.rules.scale_festival, "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
+	scene.talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다 (%s)" % FearText.gauge(scene.terr.rules.scale_festival), "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
 	scene.talk.chosen.connect(func(choice: String) -> void:
 		layer.queue_free()
 		scene.talk = null

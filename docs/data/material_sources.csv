@@ -1,0 +1,67 @@
+material,when,building,text
+wood,day,lumber_yard,나무를 베어 만듦
+wood,day,,영지의 나무를 「치울 곳으로 표시」하면 건축공이 베어 옴
+wood,shop,shop,묶음으로 삼
+wood,night,,서쪽 · 동쪽 길의 작은 채집
+stone,day,quarry,돌을 캠
+stone,day,,영지의 바위 · 잔해를 「치울 곳으로 표시」하면 건축공이 옮겨 옴
+stone,shop,shop,묶음으로 삼
+stone,night,,남쪽 길의 채집 · 북쪽 길의 작은 채집
+plank,day,sawmill,나무 2로 하나를 만듦
+plank,night,,보급 창고나 상단 행렬을 털면
+brick,day,brick_kiln,돌 2로 하나를 만듦
+ore,day,mine,갱도에서 캠
+ore,shop,shop,장날에 묶음으로 삼
+ore,night,,북쪽 길의 채집 · 드워프 방패병과 포탑을 쓰러뜨리면
+steel,day,smelter,철광석 2로 하나를 만듦
+steel,night,,북쪽 길의 채집 · 보급 창고를 털면
+gold,day,tax_office,일한 영지민 수만큼 날마다 들어옴
+gold,shop,shop,남는 물건을 팔기
+gold,night,,싸워 이기면 · 도적 야영지를 털면 · 보물 상자
+blood,night,,싸워 이기면 (사람을 사냥하면 많이)
+blood,day,herb_hut,영지민을 사혈하며 조금씩 받음
+blood,day,donor_fountain,새벽마다 고임
+blood,day,,지하 감옥의 포로에게서 받음
+grain,day,farm,밭에서 거둠
+grain,night,,동쪽 길의 채집
+flour,day,mill,곡식 2로 하나를 만듦
+fish,day,fishing_hut,물가에서 낚음
+meat,day,hunting_lodge,동료가 낮에 사냥함
+meat,night,,서쪽 길의 채집 · 늑대를 쓰러뜨리면
+fruit,day,forager_hut,과일을 따 옴
+smoked,day,smokehouse,고기를 훈제함
+beast_sinew,night,,서쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 서쪽 길의 채집
+beast_sinew,night,,거미 · 박쥐 떼 · 늑대인간 정찰병이 떨어뜨림
+ledger_scrap,night,,동쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 동쪽 길의 채집
+ledger_scrap,night,,도적 야영지나 상단 행렬을 더 털면
+faded_scripture,night,,남쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 남쪽 길의 채집
+faded_scripture,night,,마을 사제 · 은도끼 수도사가 떨어뜨림
+ore_husk,night,,북쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 북쪽 길의 채집
+moon_herb,night,,서쪽 숲의 채집
+moon_herb,shop,shop,묶음으로 삼
+shadow_silk,night,,거미 · 박쥐 떼가 떨어뜨림
+moon_fang,night,,늑대인간 정찰병이 떨어뜨림
+soul_ash,night,,남쪽 지하 묘소에서 싸워 이기면 · 남쪽 길의 채집
+votive_wax,night,,마을 사제 · 은도끼 수도사가 떨어뜨림
+mana_ore,night,,북쪽 갱도의 채집
+mana_ore,shop,shop,장날에 묶음으로 삼
+rune_stone,night,,북쪽 드워프와 싸워 이기면 · 북쪽 길의 채집
+alch_oil,night,,도적 야영지를 더 털면
+alch_oil,shop,shop,묶음으로 삼
+mana_stone,day,mana_grinder,마석 원석 2로 하나를 만듦
+arcane_ink,day,alchemy_lab,월광초와 영혼 재로 만듦
+realm_mark,night,,밤 지도의 강적(♛)을 쓰러뜨리면
+herb,night,,서쪽 길의 채집 · 남쪽 길의 작은 채집
+hide,night,,서쪽 길의 늑대 · 늑대인간 정찰병이 떨어뜨림
+hide,day,hunting_lodge,고기를 잡다 가끔 함께 얻음
+ash_fur,night,,잿빛 송곳니를 쓰러뜨리면
+bone,night,,남쪽 길의 구울 · 유적 해골이 떨어뜨림
+silver_shard,night,,은도끼 수도사 · 교단 심판관 · 제국 사냥꾼 정찰병이 떨어뜨림
+silver_shard,shop,shop,장날에 가끔 삼
+powder,night,,화약 도적이 떨어뜨림
+powder,shop,shop,장날에 가끔 삼
+ember_core,night,,드워프 국경 사령관을 쓰러뜨리면
+temper_stone,night,,보물 상자에서 가끔 나옴 · 드워프 마을의 룬 새김이
+residents,day,,빈 침대가 있는 집을 지으면 새벽에 새 영지민이 찾아옴
+strong,night,,이웃 영지 안쪽 길의 강적(♛)을 쓰러뜨리면 (서장의 잿빛 송곳니는 안 셈)
+gate,night,,이웃 영지 끝의 문지기(♛)를 쓰러뜨리면 (흔적 3개로 열림)

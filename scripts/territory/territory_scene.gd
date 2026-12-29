@@ -2261,7 +2261,14 @@ func ask_demolish(b: Dictionary) -> void:
 	var unfinished: bool = b.days_left > 0
 	var notes: Array[String] = []
 	var back: Dictionary = terr.demolish_refund(b)
-	notes.append("낸 비용을 전부 돌려받습니다" if unfinished else ("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
+	if unfinished and back.is_empty():
+		notes.append("아직 낸 비용이 없어 돌려받을 것도 없습니다")
+	elif unfinished:
+		notes.append("낸 비용 전부를 돌려받습니다 (%s)" % _cost_text(back))
+	else:
+		notes.append(("%s 돌려받습니다" % BattleTypes.josa(String(_cost_text(back)), "을", "를") if not back.is_empty() else "돌려받는 것이 없습니다"))
+	if b.get("upgrading", false):  # 업그레이드만 멈추는 길은 없음: 건물까지 헐린다는 것을 알림
+		notes.append("올리던 공사만이 아니라 건물까지 헐립니다")
 	var workers: int = terr.book.seated(b.uid).size()
 	if workers > 0:
 		notes.append("일하던 %d명이 일자리를 잃습니다" % workers)
@@ -2277,14 +2284,17 @@ func ask_demolish(b: Dictionary) -> void:
 		if not cut.is_empty():
 			notes.append("상한이 %s 줄어듭니다 (넘치면 넘친 물건 창이 뜹니다)" % BattleTypes.josa(" · ".join(cut), "으로", "로"))
 	var level: String = " (Lv %d)" % int(b.get("level", 1)) if data.max_level > 1 else ""
-	ConfirmBox.ask("%s%s%s 철거하시겠습니까?" % [terr.home_name(b), level, ConfirmBox.obj(terr.home_name(b))], notes, func() -> void:
+	var fresh: bool = terr.is_new_site(b)  # 짓는 중 = 「취소」, 서 있는 건물 = 「철거」
+	var ask: String = "%s 공사를 취소하시겠습니까?" % terr.home_name(b) if fresh else "%s%s%s 철거하시겠습니까?" % [terr.home_name(b), level, ConfirmBox.obj(terr.home_name(b))]
+	ConfirmBox.ask(ask, notes, func() -> void:
 		if terr.by_uid(b.uid).is_empty():
 			return
 		terr.demolish(b.uid)
 		if selected_uid == b.uid:
 			selected_uid = 0
-		prompt.text = "%s 철거 — %s" % [data.display_name, "낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다."]
-		add_event("%s 철거" % data.display_name)
+		var done: String = "%s %s" % [data.display_name, "공사 취소" if fresh else "철거"]
+		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else ("낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다.")]
+		add_event(done)
 		refresh())
 
 

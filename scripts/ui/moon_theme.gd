@@ -101,5 +101,9 @@ static func theme() -> Theme:
 	t.set_color("font_hover_color", "Button", SILVER_HI)
 	t.set_color("font_focus_color", "Button", SILVER_HI)
 	t.set_color("font_disabled_color", "Button", Color(INK3, 0.8))
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:  # 체크 칸: 밝은 네모 (바탕 상자 없이)
+		t.set_stylebox(state, "CheckBox", StyleBoxEmpty.new())
+	for icon: String in ["unchecked", "checked", "unchecked_disabled", "checked_disabled"]:
+		t.set_icon(icon, "CheckBox", CozyTheme.theme().get_icon(icon, "CheckBox"))
 	_theme = t
 	return t

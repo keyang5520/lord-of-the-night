@@ -61,16 +61,16 @@ static func _prisoner_tip(scene: TerritoryScene, action: String, p: Dictionary) 
 	var r: TerritoryRules = scene.terr.rules
 	match action:
 		"interrogate":
-			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · 저울 −%d" % [r.interrogation_intel if scene.terr.castle.has_part("interrogation_room") else 1, r.scale_interrogate]
+			return "다음 밤 필드 정보 +%d (숨은 곳이 보임) · %s" % [r.interrogation_intel if scene.terr.castle.has_part("interrogation_room") else 1, FearText.gauge(-r.scale_interrogate)]
 		"donate":
 			return "피 +%d, 건강 −%d" % [r.prisoner_donate_blood, r.prisoner_donate_health] + ("\n이번에 뽑으면 죽어요" if int(p.health) <= r.prisoner_donate_health else "")
 		"persuade":
-			return "성공하면 영지민이 됨 (지금 확률 %d%%: 기본 %d%%, 통치 저울 엄격 +10%%p, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
-				roundi(scene.terr.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
+			return "성공하면 영지민이 됨 (지금 확률 %d%%: 기본 %d%%, 공포 %s면 +10%%p, 심문실 +%d%%, 교회 포로는 핏빛 예배당 +%d%%)" % [
+				roundi(scene.terr.castle.persuade_chance(p) * 100), roundi(r.persuade_base * 100), FearText.stage_range(r, -1), roundi(r.interrogation_persuade * 100), roundi(r.chapel_persuade * 100)]
 		"keep":
 			return "아무것도 안 함 (탈옥 확률이 줄어듦)"
 		"sell":
 			return "장날(상점이 있을 때)에 상인에게 팖"
 		"execute":
-			return "피 +%d, 저울 −%d, 신앙형 동료 충성 %d" % [r.execute_blood, r.scale_execute, r.faith_execute_loyalty]
+			return "피 +%d, %s, 신앙형 동료 충성 %d" % [r.execute_blood, FearText.gauge(-r.scale_execute), r.faith_execute_loyalty]
 	return ""

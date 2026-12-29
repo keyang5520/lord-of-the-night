@@ -393,7 +393,7 @@ static func donation_section(scene: TerritoryScene) -> void:
 	for key: String in scene.terr.rules.donation_policies:
 		var button := Button.new()
 		button.text = "%s (혈액량 %d↑)" % [{"light": "가볍게", "normal": "보통", "squeeze": "짜내기"}.get(key, key), int(scene.terr.rules.donation_policies[key])]
-		button.tooltip_text = {"squeeze": "짜내기: 뽑은 날 저울 −%d" % scene.terr.rules.scale_squeeze_day, "light": "가볍게: %d일 이어지면 저울 +%d" % [scene.terr.rules.scale_light_days, scene.terr.rules.scale_light]}.get(key, "")
+		button.tooltip_text = {"squeeze": "짜내기: 뽑은 날 %s" % FearText.gauge(-scene.terr.rules.scale_squeeze_day), "light": "가볍게: %d일 이어지면 %s" % [scene.terr.rules.scale_light_days, FearText.gauge(scene.terr.rules.scale_light)]}.get(key, "")
 		button.disabled = book.policy == key or scene.day_done
 		button.pressed.connect(func() -> void:
 			book.policy = key

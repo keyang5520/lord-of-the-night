@@ -127,7 +127,7 @@ func set_news(lines: Array[String]) -> void:
 	for line in lines:
 		if _sus_line == "" and line.begins_with(_t.secret.gauge_name() + " ") and line.contains("→"):
 			_sus_line = line
-		elif _scale_line == "" and line.begins_with("저울 ") and line.contains("→"):
+		elif _scale_line == "" and line.begins_with(FearText.LINE_HEAD) and line.contains("→"):
 			_scale_line = line
 
 
@@ -301,7 +301,7 @@ func _state(box: Container, id: String, title: String, value: String, note: Stri
 
 ## 내역 줄 「의심 42 → 47 …」의 바뀐 만큼
 static func _change(line: String) -> int:
-	var hit: RegExMatch = RegEx.create_from_string("([+-]?\\d+) → ([+-]?\\d+)").search(line)
+	var hit: RegExMatch = RegEx.create_from_string("([+-]?\\d+) → ([+-]?\\d+)").search(line.replace("−", "-"))
 	return int(hit.get_string(2)) - int(hit.get_string(1)) if hit != null else 0
 
 
@@ -414,7 +414,7 @@ func show_ledger(then: Callable) -> void:
 	if int(d.empire) + int(d.empire_debt) > 0:  # 제국 세금도 있는 날 (C-308): 무엇부터 낼지
 		debt.tooltip_text = "유지비와 품삯을 먼저 주고 제국 세금은 남는 만큼만.\n세금이 밀리면 의심 +%d, 내일 새벽에도 남으면 세리가 창고에서 물건으로 가져감 (먹을 것은 빼고)" % _t.rules.empire_short_suspicion
 	var squeeze: Button = _button(row, "LedgerSqueeze", "피의 압박", func() -> void: _settle("squeeze", then))
-	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · 저울 %d · 품삯 받는 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [_t.rules.wage_squeeze_scale, _t.rules.wage_squeeze_mood]
+	squeeze.tooltip_text = "「…품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다.」\n오늘 품삯과 빚을 없앰 · %s · 품삯 받는 영지민 기분 %d (3일). 유지비는 낼 수 있는 만큼" % [FearText.gauge(_t.rules.wage_squeeze_scale), _t.rules.wage_squeeze_mood]
 	for b: Button in [debt, squeeze]:
 		b.custom_minimum_size = Vector2(150, 42)
 
@@ -435,7 +435,7 @@ func _safe_column(then: Callable, y: Dictionary, income: int, out: int, short: b
 	col.add_child(HSeparator.new())
 	var sus: int = _change(_sus_line)
 	_state(col, "LedgerSuspicion", _t.secret.gauge_name(), str(_t.suspicion), _arrow(sus), CozyTheme.ROSE if sus > 0 else CozyTheme.LEAF, _sus_line if _sus_line != "" else _t.secret.stage_name())
-	_state(col, "LedgerScale", "통치 저울", "%+d" % _t.rule_scale, _arrow(_change(_scale_line)), CozyTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
+	_state(col, "LedgerScale", "공포", FearText.num(_t.rule_scale), _arrow(_change(_scale_line)), CozyTheme.INK2, _scale_line if _scale_line != "" else _t.secret.scale_name())
 	var need: int = _t.food_need()
 	_state(col, "LedgerFood", "식량", str(_t.food), "/ %d" % need, CozyTheme.ROSE if _t.food < need else CozyTheme.INK2, "오늘 먹을 양 약 %d" % need)
 
@@ -445,7 +445,7 @@ static func pay_tip(t: TerritoryLogic, key: String, on_day: int = -1) -> String:
 	var r: TerritoryRules = t.rules
 	return "하루 품삯 %d (한 번 정하면 이어짐)" % t.wages.pay_total(key, on_day) + String({
 		"cut": "\n품삯 받는 영지민 기분 %d (★1은 그대로) · 관리인 충성 %d" % [r.wage_cut_mood, r.wage_cut_mood],
-		"bonus": "\n품삯 받는 영지민 기분 +%d · 관리인 충성 +%d · %d일 이어질 때마다 저울 %+d\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, r.wage_bonus_scale]}.get(key, ""))
+		"bonus": "\n품삯 받는 영지민 기분 +%d · 관리인 충성 +%d · %d일 이어질 때마다 %s\n금고가 모자란 날은 정액만" % [r.wage_bonus_mood, r.wage_bonus_mood, r.wage_bonus_days, FearText.gauge(r.wage_bonus_scale)]}.get(key, ""))
 
 
 func _settle(choice: String, then: Callable) -> void:
@@ -481,9 +481,9 @@ func show_strike() -> void:
 	pay.disabled = _t.gold < debt
 	if pay.disabled:
 		pay.tooltip_text = "금화가 모자랍니다"
-	_button(box, "StrikeRest", "하루 쉬게 한다  (오늘 일 안 함 · 빚은 그대로 · 저울 +%d)" % _t.rules.strike_rest_scale, _answer.bind("rest"))
+	_button(box, "StrikeRest", "하루 쉬게 한다  (오늘 일 안 함 · 빚은 그대로 · %s)" % FearText.gauge(_t.rules.strike_rest_scale), _answer.bind("rest"))
 	var gallows: bool = _t.count_built("gallows") > 0
-	_button(box, "StrikeShow", "%s  (바로 일터로 · 저울 %d · 모인 사람 기분 %d)" % ["교수대 구경" if gallows else "본보기로 꾸짖는다", _t.rules.strike_gallows_scale if gallows else _t.rules.strike_scold_scale, _t.rules.strike_gallows_mood], _answer.bind("show"))
+	_button(box, "StrikeShow", "%s  (바로 일터로 · %s · 모인 사람 기분 %d)" % ["교수대 구경" if gallows else "본보기로 꾸짖는다", FearText.gauge(_t.rules.strike_gallows_scale if gallows else _t.rules.strike_scold_scale), _t.rules.strike_gallows_mood], _answer.bind("show"))
 
 
 func _answer(choice: String) -> void:
@@ -510,8 +510,8 @@ func tax_section() -> Control:
 			scene.refresh())
 		CozyTheme.style_button(chip, CozyTheme.PEACH, 5.0)
 		chip.disabled = keep == key or scene.day_done
-		chip.tooltip_text = ("일하는 사람 %d명 · 하루 약 +%d" % [_t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size(), roundi(per_day)]) + String({"light": "\n%d일 이어지면 저울 +%d" % [r.tax_light_days, r.tax_light_scale],
-			"heavy": "\n매일 저울 %d · 영지민 모두 기분 %d 「%s」" % [r.tax_heavy_scale, r.tax_heavy_mood, "쓸 것까지 내다 팖"]}.get(key, ""))
+		chip.tooltip_text = ("일하는 사람 %d명 · 하루 약 +%d" % [_t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size(), roundi(per_day)]) + String({"light": "\n%d일 이어지면 %s" % [r.tax_light_days, FearText.gauge(r.tax_light_scale)],
+			"heavy": "\n매일 %s · 영지민 모두 기분 %d 「%s」" % [FearText.gauge(r.tax_heavy_scale), r.tax_heavy_mood, "쓸 것까지 내다 팖"]}.get(key, ""))
 		if keep == key:
 			chip.text = "✓ " + chip.text
 			chip.add_theme_stylebox_override("disabled", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))

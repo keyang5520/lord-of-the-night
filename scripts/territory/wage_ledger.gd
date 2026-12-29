@@ -432,7 +432,7 @@ func settle(choice: String) -> Array[String]:
 			if third:
 				bonus_days = 0
 				t.add_scale(r.wage_bonus_scale, "웃돈")
-			lines.append("웃돈을 얹어 주었습니다. (품삯 받는 영지민 기분 +%d%s)" % [r.wage_bonus_mood, " · 저울 %+d" % r.wage_bonus_scale if third else ""])
+			lines.append("웃돈을 얹어 주었습니다. (품삯 받는 영지민 기분 +%d%s)" % [r.wage_bonus_mood, " · " + FearText.gauge(r.wage_bonus_scale) if third else ""])
 		elif pay_rule == "cut" and int(d.wages) + int(d.sups) > 0:
 			for p in paid_people():
 				t.book.add_memory_text(p, "wage_rule", "품삯이 깎임", r.wage_cut_mood, 3)  # 실제로 줄어든 사람만 (★1은 그대로, C-317)
@@ -546,7 +546,7 @@ func _squeeze(lines: Array[String]) -> void:
 	sup_debt.clear()
 	_loyalty(paid_sups(), r.wage_squeeze_mood)
 	t.add_scale(r.wage_squeeze_scale, "피의 압박")
-	lines.append("세바스: …품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다. (오늘 품삯 없음 · 저울 %d)" % r.wage_squeeze_scale)
+	lines.append("세바스: …품삯 얘기를 꺼낸 자는 영주님 침실로 오라 하셨습니다. (오늘 품삯 없음 · %s)" % FearText.gauge(r.wage_squeeze_scale))
 
 
 ## 관리인은 기분이 없어 충성으로 (0~100)
@@ -635,7 +635,7 @@ func answer_strike(choice: String) -> String:
 		"rest":
 			t.add_scale(r.strike_rest_scale, "태업을 봐줌")
 			strike.choice = choice
-			return "오늘 하루는 쉬게 했습니다. 빚은 그대로입니다. (저울 +%d)" % r.strike_rest_scale
+			return "오늘 하루는 쉬게 했습니다. 빚은 그대로입니다. (%s)" % FearText.gauge(r.strike_rest_scale)
 		"show":
 			var gallows: bool = t.count_built("gallows") > 0
 			var scale: int = r.strike_gallows_scale if gallows else r.strike_scold_scale
@@ -647,7 +647,7 @@ func answer_strike(choice: String) -> String:
 				leader.leave_day = t.day  # 그날은 태도 「떠날 마음」
 			strike.choice = choice
 			t.logistics.dirty = true
-			return "%s 모두 말없이 일터로 돌아갔습니다. (저울 %d)" % ["교수대를 한 바퀴 돌고 나니" if gallows else "본보기로 꾸짖고 나니", scale]
+			return "%s 모두 말없이 일터로 돌아갔습니다. (%s)" % ["교수대를 한 바퀴 돌고 나니" if gallows else "본보기로 꾸짖고 나니", FearText.gauge(scale)]
 	return ""
 
 

@@ -138,9 +138,8 @@ static func open_research(scene: TerritoryScene) -> void:
 	layer.layer = 30
 	scene.add_child(layer)
 	scene.research_screen = ResearchWindow.new()
-	scene.research_screen.setup(scene.terr, scene.the_run != null and scene.the_run.day_map_open())
+	scene.research_screen.setup(scene.terr)
 	scene.research_screen.changed.connect(scene.refresh)
-	scene.research_screen.map_wanted.connect(func(material: String, want: int) -> void: open_material_map(scene, material, want))
 	scene.research_screen.closed.connect(func() -> void:
 		layer.queue_free()
 		scene.research_screen = null
@@ -266,6 +265,8 @@ static func show_facility_box(scene: TerritoryScene, id: String) -> void:
 		if cost > 0:
 			line.call("각성 %d/%d → %s" % [scene.the_run.awakening + 1, RunState.awaken_top(scene.the_run), RunState.AWAKEN_TEXT[scene.the_run.awakening]], 13, MoonTheme.INK)
 			line.call(block if block != "" else "피 %d (지금 %d)" % [cost, scene.terr.blood], 12, MoonTheme.BLOOD_HI if block != "" else MoonTheme.DONE)
+			if scene.terr.blood < cost:
+				col.add_child(MaterialLink.cell(scene.terr, "blood", "피 %d / %d" % [scene.terr.blood, cost], scene.terr.blood, cost, 13, MoonTheme.INK, MoonTheme.BLOOD_HI))
 		else:
 			line.call("각성은 다 했어요", 13, MoonTheme.DONE)
 		var awaken := Button.new()
@@ -321,15 +322,24 @@ static func open_day_map(scene: TerritoryScene) -> void:
 	_add_day_map(scene, 30)
 
 
-## 연구 창의 빨간 재료 → 그 재료를 얻는 칸을 보이는 낮 지도 (C-318): 연구 창 위에 열리고, 닫으면 연구 창이 그대로
+## 공급처 창 (MaterialLink)의 [밤 지도에서 보기] → 그 재료를 얻는 칸을 보이는 낮 지도 (C-318): 열려 있던 창 위에 열리고, 닫으면 그 창이 그대로
 static func open_material_map(scene: TerritoryScene, material: String, want: int) -> void:
-	if not is_instance_valid(scene.research_screen) or is_instance_valid(scene.day_map) or scene.the_run == null or not scene.the_run.day_map_open():
+	if is_instance_valid(scene.day_map) or scene.the_run == null or not scene.the_run.day_map_open():
 		return
-	scene.research_screen.set_process_unhandled_key_input(false)  # Esc가 아래 연구 창을 먼저 닫지 않게
+	var below: Array[Node] = []  # Esc가 아래 창을 먼저 닫지 않게 키를 잠깐 끔
+	for win: Variant in [scene.research_screen, scene.smithy_screen, scene.shop_screen, scene.lord_menu]:
+		if is_instance_valid(win):
+			below.append(win as Node)
+	var keys: Array = below.map(func(n: Node) -> Array: return [n.is_processing_input(), n.is_processing_unhandled_key_input()])
+	for n in below:
+		n.set_process_input(false)
+		n.set_process_unhandled_key_input(false)
 	_add_day_map(scene, 31, material, want)
 	scene.day_map.closed.connect(func() -> void:
-		if is_instance_valid(scene.research_screen):
-			scene.research_screen.set_process_unhandled_key_input(true))
+		for i in below.size():
+			if is_instance_valid(below[i]):
+				below[i].set_process_input(keys[i][0])
+				below[i].set_process_unhandled_key_input(keys[i][1]))
 
 
 static func _add_day_map(scene: TerritoryScene, layer_index: int, material: String = "", want: int = 0) -> void:

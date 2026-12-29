@@ -116,7 +116,7 @@ func _dawn_news() -> void:
 	var place: String = String(map.site(siege).name)
 	run.last_night = {"rested": false, "gained": {"gold": 12}, "dawn_loss": false, "prisoners": [], "joined": [],
 		"notes": ["여행자가 노래를 흥얼거렸습니다.", "세바스: 수도원 군대가 %s 쪽으로 모이고 있습니다. **오늘 밤** 거점이 포위됩니다. 거기서 출전하면 막을 수 있습니다." % place],
-		"night_work": ["의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 하루 −6", "저울 +5 → +3 (보통) · 하루 −2", "⚠ 그레타가 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 10가 2일째)",
+		"night_work": ["의심 42 → 47 (소문) · 성장 +3 · 나그네 +8 · 하루 −6", "공포 −5 → −3 (보통) · 하루 +2", "⚠ 그레타가 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 10가 2일째)",
 			"세바스: 순이 ★★ 궁수 (구출) 동료가 되었습니다.", "잘 곳이 없어 3명이 바닥에서 잤습니다. (기분 -3 · 피로가 덜 풀림)"]}
 	run.dawn_pending = true
 	run.baron_front.siege = {"day": run.next_night_day(), "site": siege}
@@ -137,7 +137,7 @@ func _dawn_news() -> void:
 	_check(_find("LedgerPage") != null and not all.contains("세바스의 보고"), "보고 창 없이 바로 결산 장부")
 	_check(all.contains(place + " 거점이 포위됩니다") and all.contains("그레타가 떠나려 합니다") and all.contains("3명이 바닥에서 잤습니다") and not all.contains("여행자"), "카드: 포위 · 떠날 사람 · 잠자리만 (보통 소식은 없음)")
 	_check(_find("LedgerMore") != null and (_find("LedgerMore") as Label).text.contains("1가지") and _find("LedgerMore").tooltip_text.contains("순이"), "넷째부터는 「그 밖에 1가지」 툴팁")
-	_check((_find("LedgerSuspicion").get_child(2) as Label).text == "▲5" and _find("LedgerSuspicion").tooltip_text.contains("나그네 +8") and _find("LedgerScale").tooltip_text.begins_with("저울 +5"), "의심 ▲5 · 내역은 툴팁")
+	_check((_find("LedgerSuspicion").get_child(2) as Label).text == "▲5" and _find("LedgerSuspicion").tooltip_text.contains("나그네 +8") and _find("LedgerScale").tooltip_text.begins_with("공포 −5") and (_find("LedgerScale").get_child(2) as Label).text == "▲2", "의심 ▲5 · 내역은 툴팁")
 	_check(_scene.event_lines.size() - before >= 8 and _scene.event_lines.any(func(l: String) -> bool: return l.contains("여행자")), "문장은 모두 사건 기록에")
 	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_panel.get_global_rect()), "소식이 가득해도 창이 화면 안 (%s)" % _scene.report_panel.get_global_rect())
 	await _shot("dawn")

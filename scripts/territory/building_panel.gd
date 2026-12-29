@@ -28,7 +28,7 @@ func fill(b: Dictionary) -> void:
 	side.add_child(_top(b, data))
 	if b.id == "tax_office" and b.days_left == 0:  # 세율 (C-186)
 		side.add_child(scene.ledger_ui.tax_section())
-	if scene.terr.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 먼저 ▲
+	if scene.terr.is_pending_site(b):  # 예비 현장 (C-081): 모인 / 필요 · 순서 · 맨 위로
 		WorkSide.blueprint_section(scene, b)
 	var made: Control = _production(b)
 	if made != null:
@@ -240,9 +240,7 @@ func _castle_stages(reason: String) -> Control:
 	var items := HFlowContainer.new()
 	items.add_theme_constant_override("h_separation", 10)
 	for n: Dictionary in BuildingLevels.stage_up_needs(_t):
-		var need := _text("%s %d ✓" % [n.name, n.want] if n.ok else "%s %d / %d" % [n.name, n.have, n.want], 13, CozyTheme.LEAF if n.ok else CozyTheme.ROSE)
-		need.mouse_filter = Control.MOUSE_FILTER_PASS
-		need.tooltip_text = {"strong": "이웃 영지 5칸의 ♛ (동 검문소 대장 · 남 은도끼 수도사단 · 북 광산 골렘). 서장의 잿빛 송곳니는 안 셈", "gate": "이웃 영지 17칸의 ♛ (흔적 3으로 열림)"}.get(n.key, "")
+		var need: Control = MaterialLink.cell(_t, String(n.key), "%s %d ✓" % [n.name, n.want] if n.ok else "%s %d / %d" % [n.name, n.have, n.want], int(n.have), int(n.want), 13, CozyTheme.LEAF, CozyTheme.ROSE)
 		items.add_child(need)
 	inner.add_child(items)
 	col.add_child(box)
@@ -964,7 +962,7 @@ func _stages(b: Dictionary, data: BuildingData) -> Control:
 		cell.add_child(icon)
 		var name: String = Goods.title(key) if Goods.NAMES.has(key) else scene.item_name(key)
 		var ok: bool = have >= need
-		cell.add_child(_text("%s %d ✓" % [name, need] if ok else "%s %d / %d" % [name, have, need], 13, CozyTheme.LEAF if ok else CozyTheme.ROSE))
+		cell.add_child(MaterialLink.cell(_t, key, "%s %d ✓" % [name, need] if ok else "%s %d / %d" % [name, have, need], have, need, 13, CozyTheme.LEAF, CozyTheme.ROSE))
 		items.add_child(cell)
 	needs.add_child(items)
 	var mins: int = roundi(_t.upgrade_minutes(b))  # 공사 시간 (게임 분, 건설 카드와 같은 말)
@@ -1092,7 +1090,7 @@ func _stage_step(b: Dictionary, data: BuildingData, lv: int, level: int, short: 
 	return col
 
 
-# ── 맨 아래 고정: 이동 · 업그레이드 · 철거 ───────────────────
+# ── 맨 아래 고정: 이동 · 업그레이드 · 철거 (짓는 중이면 취소) ───────────────────
 
 func _foot(b: Dictionary, data: BuildingData) -> void:
 	var foot: HBoxContainer = scene.select_foot
@@ -1130,8 +1128,9 @@ func _foot(b: Dictionary, data: BuildingData) -> void:
 				gs.first.call_deferred("first_upgrade", "UpgradeButton")  # 처음 키울 수 있는 건물 창 (C-061)
 	var remove := Button.new()
 	remove.name = "DemolishButton"
-	remove.text = "철거"
-	remove.tooltip_text = "예비 현장은 낸 것이 없어 환불 없음 · 덜 지은 현장은 낸 비용 전부 · 다 지은 건물은 50%를 바로 돌려받음"
+	var building: bool = _t.is_new_site(b)  # 아직 안 지은 것은 「취소」, 서 있는 건물은 「철거」
+	remove.text = "취소" if building else "철거"
+	remove.tooltip_text = "공사를 그만둡니다. 낸 비용은 전부 바로 돌려받음 (재료를 기다리는 현장은 아직 낸 것이 없음)" if building else "건물을 헐고 지은 비용의 50%를 바로 돌려받음"
 	remove.disabled = scene.day_done
 	remove.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	CozyTheme.style_button(remove, CozyTheme.PINK)

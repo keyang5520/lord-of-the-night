@@ -205,7 +205,7 @@ func prisoner_action(id: int, action: String) -> String:
 				_book().add_memory(person, "execution_seen", -2, 2)
 			prisoners.erase(p)
 			faith_loyalty_change = r.faith_execute_loyalty
-			text = "영주님이 %s의 피를 직접 드셨습니다. (피 +%d, 저울 −%d)" % [p.name, r.execute_blood, r.scale_execute]
+			text = "영주님이 %s의 피를 직접 드셨습니다. (피 +%d, %s)" % [p.name, r.execute_blood, FearText.gauge(-r.scale_execute)]
 	lines.append(text)
 	return text
 
@@ -225,7 +225,7 @@ func daily(fed: bool, report: Array[String]) -> void:
 			if p.health <= 0:
 				prisoners.erase(p)
 				t.add_scale(-r.scale_prisoner_died, "포로 죽음")
-				report.append("포로 %s 굶어 죽었습니다. 영지민들이 수군댑니다. (저울 −%d)" % [BattleTypes.josa(String(p.name), "이", "가"), r.scale_prisoner_died])
+				report.append("포로 %s 굶어 죽었습니다. 영지민들이 수군댑니다. (%s)" % [BattleTypes.josa(String(p.name), "이", "가"), FearText.gauge(-r.scale_prisoner_died)])
 				continue
 		var chance: float = (r.escape_chance_guarded if guarded else r.escape_chance) * p.escape_mult
 		p.escape_mult = 1.0

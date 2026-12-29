@@ -858,7 +858,7 @@ func _fill_library(box: VBoxContainer) -> void:
 ## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
 func _fill_suspicion(box: VBoxContainer) -> void:
 	var sec: SecretLogic = _t.secret
-	hud.popup_title(box, "통치 저울 %+d · %s" % [_t.rule_scale, sec.scale_name()])
+	hud.popup_title(box, "%s · %s" % [FearText.gauge(_t.rule_scale), sec.scale_name()])
 	hud.popup_line(box, sec.scale_next_text(), hud.DIM)
 	var scale_label: Label = box.get_child(box.get_child_count() - 1)
 	scale_label.name = "ScaleNext"
@@ -903,7 +903,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 		var no_trial: Button = hud.popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
 		no_trial.name = "TrialButton"
 	elif sec.trial_open():
-		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · 저울 −%d" % [_t.rules.trial_value, _t.rules.trial_value_gossip, _t.rules.scale_trial], hud.WARN)
+		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · %s" % [_t.rules.trial_value, _t.rules.trial_value_gossip, FearText.gauge(-_t.rules.scale_trial)], hud.WARN)
 		var pick := OptionButton.new()
 		pick.name = "TrialPick"
 		pick.focus_mode = Control.FOCUS_NONE

@@ -68,6 +68,11 @@ func _active_row(q: Dictionary) -> PanelContainer:
 	quit.tooltip_text = penalty
 	buttons.append(quit)
 	var row: PanelContainer = _green_row("Active_%d" % uid, ("👁 " if qd.suspicion else "") + qd.title, _board.progress_text(q), buttons)
+	if qd.kind == "fetch":  # 모자란 물건은 누르면 공급처
+		for key: String in qd.need:
+			var have: int = maxi(_board.t.amount_of(key), 0)
+			if have < int(qd.need[key]):
+				row.get_child(0).add_child(MaterialLink.cell(_board.t, key, "%s %d개 모자람 · 얻는 곳" % [Goods.title(key), int(qd.need[key]) - have], have, int(qd.need[key]), 12, CozyTheme.LEAF, CozyTheme.ROSE))
 	return row
 
 

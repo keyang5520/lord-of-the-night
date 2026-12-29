@@ -31,12 +31,12 @@
 | 장비 · 아이템 | ✅ 장비 / 🔧 아이템 | `equipment.md` · `items.md` | `equipment.csv` · `exclusives.csv` · `items.csv` | `items/` · `run/gear_rack.gd` |
 | 칙령 · 귀환 보상 | ✅ | `cards.md` · `card-list.md` · `rewards.md` | `cards.csv` | `cards/` · `run/spoils.gd` |
 | 동료 · 관리인 | ✅ 명단 / 🔧 상세 | `companion-roster.md` · `companions.md` | `companions.csv` · `hunters.csv` · `masters.csv` | `territory/hunters_logic.gd` · `foremen.gd` |
-| 영지민 · 의심 · 통치 저울 | ✅ | `residents.md` | `territory_rules.gd` | `territory/secret_logic.gd` · `resident_*.gd` · `run/rule_path.gd` |
+| 영지민 · 의심 · 공포 | ✅ | `residents.md` | `territory_rules.gd` | `territory/secret_logic.gd` · `resident_*.gd` · `run/rule_path.gd` |
 | 포로 | ✅ | `dungeon.md` | `territory_rules.gd` | `territory/prison_side.gd` |
 | 영지 지도 | ✅ | `territory.md` | `stages.csv` | `territory/territory_logic.gd` |
 | 건물 | 🔧 | `buildings.md` | `buildings.csv` | `territory/building_*.gd` |
 | 연구 | 🔧 | `buildings.md` 1장 | `research.csv` | `territory/research_logic.gd` · `build_unlocks.gd` |
-| 자원 · 생산 · 건설 | 🔧 자원 / ✅ 생산 | `resources.md` · `logistics.md` | `territory_rules.gd` | `territory/logistics.gd` · `goods.gd` |
+| 자원 · 생산 · 건설 | 🔧 자원 / ✅ 생산 | `resources.md` · `logistics.md` | `territory_rules.gd` · `material_sources.csv` (공급처) | `territory/logistics.gd` · `goods.gd` |
 | 경제 · 상점 | 🔧 경제 / ✅ 상점 | `economy.md` · `merchant.md` | `territory_rules.gd` | `territory/shop_logic.gd` · `market_logic.gd` · `wage_ledger.gd` |
 | 낮 활동 · 낮 사건 | ✅ | `day-play.md` · `day-events.md` | `territory_rules.gd` | `territory/day_scenes.gd` · `reason_events.gd` |
 | 하루 순환 · 저장 | ✅ | `day-cycle.md` · `field.md` | — | `run/run_state.gd` |

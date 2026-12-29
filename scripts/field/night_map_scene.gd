@@ -141,6 +141,8 @@ var _clock: Label
 var _home: Label
 ## 왼쪽 위 작은 줄: 날 · 피 · 짐 · 👁 · 사냥 연쇄 · 반격 예고 (자세한 건 툴팁: 지도 이름 · 오늘 얻은 것 · 파티)
 var _info: Label
+## 공포 막대 한 줄 (영지와 같은 것, 영지가 있을 때만)
+var _fear: FearGauge
 var _blood_label: Label
 var _bag_label: Label
 var _portrait: NightMapArt.Portrait
@@ -2517,6 +2519,8 @@ func _build_lord_card() -> void:
 	NightMapArt.set_font(_info, 15)
 	_info.add_theme_color_override("font_color", MoonTheme.INK2)
 	card_box.add_child(_info)
+	_fear = FearGauge.new(64.0, 13)
+	card_box.add_child(_fear)
 
 
 ## 위 가운데 시계 판: 시계 · 해 뜨기까지 · 성까지 + 시간 칸
@@ -2878,6 +2882,9 @@ func _refresh() -> void:
 		var tired: String = "" if unit.is_lord else "  피로 %d" % _run.fatigue.get(unit.id, 0)
 		tip.append("%s Lv%d  %s%s" % [data.display_name, data.level, status, tired])
 	_info.tooltip_text = "\n".join(tip)
+	_fear.visible = _run.territory != null
+	if _fear.visible:
+		_fear.show_town(_run.territory)
 	_level_badge.show_run(_run)
 	_fill_quests()
 	var cam_was: Vector2 = _clamped(_cam_at())

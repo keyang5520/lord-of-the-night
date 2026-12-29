@@ -18,6 +18,8 @@ const TEXT_DIM := Color("a79db3")
 ## 아래 스킬 칸 네 개 (+ 구출 전투의 다섯째 칸, C-259)의 x · 공통 y (도트) · 조준 중이면 칸이 올라오는 높이
 const SKILL_X: Array[float] = [247.0, 299.0, 418.0, 470.0, 522.0]
 const SKILL_Y: float = 366.0
+## 동료 카드의 보통 너비
+const ALLY_W: float = 58.0
 const SKILL_LIFT: float = 5.0
 const FACE_BY_NAME: Dictionary = {"하겐": "h_bram", "브란": "h_brann", "세라": "h_sera", "카스": "h_kas", "엘린": "h_elin"}
 ## AI 자동전투 (개발용 임시): 한 번에 계산하는 상한 (전투 시간 초, run_to_end와 같음)
@@ -446,7 +448,7 @@ func _build_skills() -> void:
 	_skills_box.name = "Skills"
 	_skills_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_skills_box, "bc", 0, SKILL_Y, 0, 0)
-	for i in 5 if encounter.dark_kind == "rescue" else 4:
+	for i in 5 if encounter.dark_kind == "rescue" else maxi(4, battle.lord_skills.size()):
 		var button := DarkHud.ArtButton.new(_paint_skill.bind(i))
 		button.name = "Skill%d" % (i + 1)
 		button.position = Vector2(SKILL_X[i], 0) * DarkHud.U
@@ -525,6 +527,12 @@ func lit_hover() -> DarkUnit:
 	return target if target != null and battle.would_expose(target) and not battle.in_web(target.pos) else null
 
 
+## 동료 카드 한 장의 너비 (도트): 마지막 스킬 칸 (구출 전투는 5번)과 오른쪽 끝 사이를 나눔. 넓으면 58
+func ally_card_width(count: int) -> float:
+	var room: float = 761.0 - (SKILL_X[skill_buttons.size() - 1] + 51.0 + 5.0)
+	return minf(ALLY_W, floorf((room + 1.0) / maxi(count, 1)) - 1.0)
+
+
 ## 오른쪽 아래: 동료 카드
 func _build_allies() -> void:
 	var cards := HBoxContainer.new()
@@ -532,10 +540,9 @@ func _build_allies() -> void:
 	cards.alignment = BoxContainer.ALIGNMENT_END
 	cards.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var allies: Array[DarkUnit] = battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())
-	var room: float = 761.0 - (SKILL_X[3] + 51.0 + 4.0)  # 4번 스킬 앞까지
-	var step: float = minf(59.0, (room - 58.0) / maxi(allies.size() - 1, 1))  # 다섯 명부터는 겹침
-	cards.add_theme_constant_override("separation", roundi((step - 58.0) * DarkHud.U))
-	var w: float = maxf(allies.size() - 1, 0.0) * step + 58.0
+	var card_w: float = ally_card_width(allies.size())
+	cards.add_theme_constant_override("separation", 1 if card_w < ALLY_W else roundi(DarkHud.U))
+	var w: float = maxf(allies.size() - 1, 0.0) * (card_w + 1.0) + card_w
 	_place(cards, "br", 761.0 - w, 358, w, 70)
 	for unit in allies:
 		_ally_faces[unit] = _ally_face(unit)
@@ -544,10 +551,10 @@ func _build_allies() -> void:
 					battle.call_block_reason(unit) == "" and not over, sin(PI * float(_called.get(unit, 0.0)) / CALL_LIFT_SECONDS) * 7.0,
 					float(_hint_glow.get(unit, 0.0)) * (0.65 + 0.35 * sin(_hint_clock * TAU / HINT_PULSE_SECONDS)))
 			if _menace_on() and battle.menace.at == unit:
-				DarkHud.glow(ci, 0, 0, 58, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0))))
+				DarkHud.glow(ci, 0, 0, card_w, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0))))
 		card.name = "Ally_" + unit.data.id
 		card.text = unit.get_display_name()
-		card.custom_minimum_size = Vector2(58, 70) * DarkHud.U
+		card.custom_minimum_size = Vector2(card_w, 70) * DarkHud.U
 		card.pressed.connect(_press_ally.bind(unit))
 		card.mouse_entered.connect(func() -> void: hover_ally = unit)
 		card.mouse_exited.connect(func() -> void:

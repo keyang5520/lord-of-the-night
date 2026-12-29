@@ -118,7 +118,7 @@ func spoil_face(info: Dictionary) -> Dictionary:
 					foot.append(_run.spoils.fit_line(card.id))
 					foot_color = MoonTheme.INK if foot[-1].begins_with("걸면") else MoonTheme.INK2
 				if _run != null and _run.spoils.edict_scale_mark(card.id) != "":  # 통치 저울 쪽이라 잘 나온 카드 (C-160)
-					foot.append("%s 통치 저울과 어울림" % _run.spoils.edict_scale_mark(card.id))
+					foot.append("%s 지금 영주와 어울림" % _run.spoils.edict_scale_mark(card.id))
 		"decree":
 			foot.append("한 번 쓰면 사라짐 · 서랍에 보관")
 		"blueprint":
