@@ -62,20 +62,20 @@ func _zoom_part(scene: Control, night: NightMapLogic) -> void:
 	var badge: Control = scene.find_child("LordLevel", true, false)
 	_check(out != null and zin != null and zin.disabled and not out.disabled and home != null and not home.visible
 		and out.get_global_rect().end.y <= badge.get_global_rect().position.y and not out.get_global_rect().intersects(zin.get_global_rect()), "왼쪽 아래 레벨 패 위에 [-] [+] · 가까이에선 [+] 흐림 · [내 자리]는 숨김")
-	# 북쪽 줄기 1 ~ 6칸: 한가운데를 누르면 저마다 그 자리 (성 둘레의 몰린 곳)
+	# 북쪽 줄기 1 ~ 4칸: 한가운데를 누르면 저마다 그 자리 (2배에선 네 칸이 한 화면)
 	var hit: bool = true
 	var gap: float = INF
-	for k in range(1, 7):
+	for k in range(1, 5):
 		scene._vis["n_t%d" % k] = true  # 이 검사만: 안개를 걷은 것으로 (첫 밤엔 성 옆 칸만 보임)
-	scene._look = scene._clamped(scene._spread_pos("n_t4"))  # 북쪽을 봄 (2배에선 성 위쪽이 화면 밖)
+	scene._look = scene._clamped(scene._map_pos("n_t3"))  # 북쪽을 봄 (2배에선 성 위쪽이 화면 밖)
 	scene._look_on = true
-	for k in range(1, 7):
+	for k in range(1, 5):
 		var id: String = "n_t%d" % k
 		hit = hit and scene.map_rect.has_point(scene._site_pos(id))
 		hit = hit and scene._site_at(scene._site_pos(id)) == id
 		if k > 1:
 			gap = minf(gap, scene._site_pos(id).distance_to(scene._site_pos("n_t%d" % (k - 1))))
-	_check(hit and gap >= 26.0, "북쪽 줄기 1 ~ 6칸: 한가운데를 누르면 그 자리 · 사이 %.0fpx (메달 24×26이 안 겹침)" % gap)
+	_check(hit and gap >= 26.0, "북쪽 줄기 1 ~ 4칸: 한가운데를 누르면 그 자리 · 사이 %.0fpx (메달 24×26이 안 겹침)" % gap)
 	scene._look_home()
 	scene._refresh()
 	await _frames(1)
@@ -394,6 +394,7 @@ func _auto_part(gs: Node) -> void:
 	night.rules.small_chance = ""  # 빈 칸 기습이 끼어들지 않게
 	for at: String in ["w_t1", "w_t2", "w_t3"]:
 		night.flags["seen:" + at] = true
+	scene._set_zoom(1)  # 3칸 너머는 「조금 멀리」부터 한 화면에
 	scene._refresh()
 	scene._redraw()
 	await _frames(2)

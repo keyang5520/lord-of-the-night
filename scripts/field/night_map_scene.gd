@@ -16,19 +16,25 @@ const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 const BASE_SIZE: Vector2 = Vector2(1152, 648)
 const SITE_RADIUS: float = 13.0
 ## 지도 확대 4단계 (C-309, 휠 · [-] [+] · = · - · M): 가까이 (지금 자리 가운데) · 조금 멀리 · 둘레 · 전체 지도. 지도 한 장 = 648 × 배율 (정사각).
-## 가까이 = 배경 그림 1픽셀이 화면 2픽셀 — 성 둘레 자리 (NightMapArt.spread로 몰린 곳)의 아이콘이 서로 안 겹치게. 전체 지도는 위아래 판에 안 가리게 조금 작게 + 아래로.
+## 가까이 = 배경 그림 1픽셀이 화면 2픽셀. 전체 지도는 위아래 판에 안 가리게 조금 작게 + 아래로.
 ## 단계 표: 아래 배열들은 같은 순서 (단계를 더하면 모두 한 칸씩)
 const ZOOM_NAMES: Array[String] = ["가까이", "조금 멀리", "둘레", "전체"]
 const ZOOMS: Array[float] = [NightMapArt.ART_SIZE / BASE_SIZE.y * 2.0, NightMapArt.ART_SIZE / BASE_SIZE.y * 1.4, 2.3, 588.0 / BASE_SIZE.y]
 ## 자리 반지름 (px) · 갈 수 있는 칸 고리가 그보다 큰 만큼 · 길 굵기
 const ZOOM_RADIUS: Array[float] = [13.0, 13.0, 5.0, 3.0]
 const ZOOM_RING: Array[float] = [6.0, 2.0, 5.0, 2.0]
-const ZOOM_ROAD: Array[float] = [1.0, 1.0, 0.7, 0.45]
+const ZOOM_ROAD: Array[float] = [1.0, 1.0, 0.7, 0.6]
+## 길 굵기 (화면 px, 테두리 빼고, 임시). 없는 종류 (영지끼리 닿는 길 · 숨은 길)는 ROAD_THIN · 지금 갈 수 있는 길은 그만큼 더 · 테두리 한쪽 · 점선 한 토막과 틈
+const ROAD_WIDTH: Dictionary = {"trunk": 10.0, "branch": 7.0, "twig": 5.0}
+const ROAD_THIN: float = 5.0
+const ROAD_NEAR: float = 2.0
+const ROAD_EDGE: float = 2.0
+const ROAD_DASH: Vector2 = Vector2(14.0, 9.0)
 ## 메달로 그리는 마지막 단계 (그 뒤는 점) · 「둘레」 단계
 const ZOOM_MEDAL_LAST: int = 1
 const ZOOM_AROUND: int = 2
 ## 1막 원 (NightMapLogic.ringed)일 때의 「둘레」 배율 · 원 (또는 열린 큰길 끝)에서 화면 끝까지 남기는 지도 폭 (0~1)
-const RING_AROUND: float = 3.9
+const RING_AROUND: float = 3.3
 const RING_MARGIN: float = 0.012
 ## 안개 너머 불빛 (가안): 원에서 불빛까지 · 불빛이 보이게 원 둘레에 더 보여 주는 폭 (지도 0~1)
 const LAMP_OUT: float = 0.03
@@ -103,7 +109,7 @@ var _selected: String = ""
 var _sun_applied: int = 0
 ## 확대 단계 (ZOOM_NAMES): 0 가까이 · 1 조금 멀리 · 2 둘레 · 3 전체 지도
 var _zoom_step: int = 0
-## 옮겨 본 곳 (C-309, 벌린 지도 좌표). _look_on이 꺼져 있으면 영주를 따라감
+## 옮겨 본 곳 (C-309, 지도 좌표). _look_on이 꺼져 있으면 영주를 따라감
 var _look_on: bool = false
 var _look: Vector2 = Vector2(0.5, 0.5)
 ## 끄는 중인 마우스 버튼 (0 = 없음) · 누른 뒤 움직인 거리 (px)
@@ -125,14 +131,16 @@ var _vis: Dictionary = {}
 var _familiar: Dictionary = {}
 ## 서장 안개 장벽 자리 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝 {자리: true}
 var _walls: Dictionary = {}
+## 해 뜨기 전 다녀올 수 있는 보이는 자리 (범위 원, _refresh 때)
+var _reach: Array[String] = []
 var _map_view: MapView
+## 길 → 종류 (한 번만 셈)
+var _road_kinds: Dictionary = {}
 ## 보기만 (C-222 낮에 보는 지도 DayMapWindow): 갈 수 있는 이웃 표시 · 확대 글자 없이, 자리를 모두 밝게
 var _view_only: bool = false
 ## 바닥 (배경 그림 + 어둠) · 어둠 마스크 (C-214)
 var _ground: NightMapArt.Ground
 var _mask: NightMapArt.Mask
-## 자리 → 벌린 지도 자리 (0~1, 성 둘레만 다름)
-var _spread: Dictionary = {}
 
 ## 위 가운데 알약: 시계 + 「성까지 n → 도착 시각」 (C-116)
 var _pill: PanelContainer
@@ -189,7 +197,7 @@ const TEST_SPARE_MINUTES: int = 30
 
 ## 지도 훑어보기 (C-267): 세바스가 말하는 자리로 지도를 옮기고 키워서 보여 줌. 켜진 동안 누르기 · 이동은 쉼
 var _tour_on: bool = false
-## 지금 보는 곳 (벌린 지도 좌표) · 배율, 가리키는 자리들 [{id, name}]
+## 지금 보는 곳 (지도 좌표) · 배율, 가리키는 자리들 [{id, name}]
 var _tour_at: Vector2 = Vector2.ZERO
 var _tour_zoom: float = 1.0
 var _tour_marks: Array = []
@@ -574,7 +582,7 @@ func _set_zoom(step: int, anchor: Vector2 = Vector2.INF) -> void:
 	var centered: bool = anchor == Vector2.INF
 	if centered:
 		anchor = center
-	var point: Vector2 = (anchor - _origin()) / _span()  # 마우스 아래의 지도 점 (벌린 좌표)
+	var point: Vector2 = (anchor - _origin()) / _span()  # 마우스 아래의 지도 점
 	var from_full: bool = _full_map
 	_zoom_step = step
 	if step <= ZOOM_MEDAL_LAST and not _view_only:
@@ -646,7 +654,7 @@ func _past_ring(pos: Vector2) -> bool:
 	if not _night.ringed or _night.west_only:
 		return false
 	var p: Vector2 = (pos - _origin()) / _span()
-	return p.distance_to(_castle_at()) > _ring_radius() and not _open_road().any(func(id: String) -> bool: return p.distance_to(_spread_pos(id)) < NightMapArt.LIGHT_RADIUS / NightMapArt.ART_SIZE)
+	return p.distance_to(_castle_at()) > _ring_radius() and not _open_road().any(func(id: String) -> bool: return p.distance_to(_map_pos(id)) < NightMapArt.LIGHT_RADIUS / NightMapArt.ART_SIZE)
 
 
 ## 누른 원 바깥 점이 어느 자리 곁인가 (어느 땅 · 큰길 옆길인지 말할 때): 가장 가까운 막힌 자리
@@ -1487,6 +1495,8 @@ func _redraw() -> void:
 
 ## 지도 한 변의 화면 길이 (px)
 func _span() -> float:
+	if _draw_span > 0.0:
+		return _draw_span
 	var span: float = BASE_SIZE.y * (_tour_zoom if _tour_on else _zoom_of(_zoom_step))
 	if _full_map and not _tour_on:
 		var land: Vector2 = _land().size
@@ -1506,6 +1516,8 @@ func _castle_at() -> Vector2:
 
 ## 지도 (0, 0)의 화면 자리. 지금 자리를 가운데로 (지도 밖이 보이지 않게 끝에서 멈춤), 전체 지도는 한가운데. 도트가 안 뭉개지게 정수로
 func _origin() -> Vector2:
+	if _draw_span > 0.0:
+		return _draw_origin
 	var span: float = _span()
 	var at: Vector2 = _cam_at()
 	if _tour_on:  # 끝에서 멈추지 않고 말하는 자리를 가운데 위로
@@ -1515,19 +1527,17 @@ func _origin() -> Vector2:
 	return (map_rect.get_center() - _clamped(at) * span).round()
 
 
-## 지도 안 좌표 (0~1) → 화면 좌표. 성 둘레는 바깥으로 벌림 (C-214, 데이터는 그대로)
+## 지도 안 좌표 (0~1) → 화면 좌표.
 func _map_to_screen(p: Vector2) -> Vector2:
-	return _origin() + NightMapArt.spread(p, _castle_at()) * _span()
+	return _origin() + p * _span()
 
 
-## 자리의 벌린 지도 좌표 (자리는 안 움직이니 한 번만 셈)
-func _spread_pos(site_id: String) -> Vector2:
-	if not _spread.has(site_id):
-		_spread[site_id] = NightMapArt.spread(_night.map.site(site_id).get("pos", Vector2(0.5, 0.5)), _castle_at())
-	return _spread[site_id]
+## 자리의 지도 좌표
+func _map_pos(site_id: String) -> Vector2:
+	return _night.map.site(site_id).get("pos", Vector2(0.5, 0.5))
 
 
-## 지도 가운데에 둘 곳 (벌린 지도 좌표): 지금 자리. 옮겨 봤으면 그곳 (C-309, 낮 지도 창은 늘)
+## 지도 가운데에 둘 곳 (지도 좌표): 지금 자리. 옮겨 봤으면 그곳 (C-309, 낮 지도 창은 늘)
 func _cam_at() -> Vector2:
 	if _tour_on:
 		return _tour_at
@@ -1541,15 +1551,15 @@ const NEXT_TOP: float = 125.0
 
 
 func _home_cam(span: float) -> Vector2:
-	var at: Vector2 = _spread_pos(_night.site)
+	var at: Vector2 = _map_pos(_night.site)
 	if _full_map or _goal_next == "":
 		return at
-	at.y = minf(at.y, _spread_pos(_goal_next).y + (map_rect.size.y / 2.0 - NEXT_TOP) / span)
+	at.y = minf(at.y, _map_pos(_goal_next).y + (map_rect.size.y / 2.0 - NEXT_TOP) / span)
 	return at
 
 
 func _site_pos(site_id: String) -> Vector2:
-	return _origin() + _spread_pos(site_id) * _span()
+	return _origin() + _map_pos(site_id) * _span()
 
 
 ## 성 그림이 차지하는 화면 칸
@@ -1612,11 +1622,30 @@ class MapView extends Control:
 
 	func _draw() -> void:
 		draw_set_transform(-position)
+		scene.hold_view()
 		scene.draw_map(self)
+		scene.drop_view()
 
 
 func _draw() -> void:
 	pass
+
+
+## 한 번 그리는 동안 지도 자리 · 배율은 안 바뀜: 자리마다 다시 셈하지 않게 쥐어 둠 (0 = 안 쥠)
+var _draw_span: float = 0.0
+var _draw_origin: Vector2 = Vector2.ZERO
+
+
+func hold_view() -> void:
+	if _night == null:
+		return
+	var origin: Vector2 = _origin()
+	_draw_span = _span()
+	_draw_origin = origin
+
+
+func drop_view() -> void:
+	_draw_span = 0.0
 
 
 func draw_map(c: Control) -> void:
@@ -1650,7 +1679,9 @@ func draw_map(c: Control) -> void:
 	if _fly_to == "" and not _night.returned and not _view_only:
 		near = _night.movable_neighbors()
 		near.append_array(_night.wagon_targets())  # 마차 두 칸도 밝게 (C-112 ③)
-	var thin: float = _by_zoom(ZOOM_ROAD)  # 확대 단계마다 길 굵기
+	var lines: Array[Array] = []  # [끝, 끝, 색, 굵기, 점선]
+	var blocked: Array[Vector2] = []
+	var asks: Array[Vector2] = []
 	var picked: Array[String] = _picked_path(near)
 	for road in _night.map.roads:
 		if not (_shown(road.a) and _shown(road.b)) or not (_night.site_open(String(road.a)) and _night.site_open(String(road.b))):
@@ -1669,27 +1700,36 @@ func draw_map(c: Control) -> void:
 			if (_familiar.has(String(road.a)) or _night.band_of(String(road.a)) == 0) and (_familiar.has(String(road.b)) or _night.band_of(String(road.b)) == 0):
 				color = color.lightened(FAMILIAR_LIGHTEN)
 				alpha = minf(alpha + 0.25, 1.0)
-		match String(road.get("kind", "")):  # 길 굵기 3단 (C-117): 줄기 굵게 · 가지 중간 · 잔가지 점선 + 영지끼리 닿는 길 회색 점선
+		var kind: String = String(road.get("kind", ""))
+		var width: float = _road_width(String(road.a), String(road.b)) + (ROAD_NEAR * _by_zoom(ZOOM_ROAD) if mine else 0.0)
+		var open: bool = _night.road_open(road)
+		match kind:  # 줄기 굵게 · 가지 중간 · 잔가지 점선 (C-117) + 영지끼리 닿는 길 회색 점선
 			"trunk":
-				if _night.road_open(road):
-					_road_line(c, a, b, Color(color, alpha), (4.0 if mine else 3.0) * thin)
+				if open:
+					color.a = alpha
 				else:  # 문지기가 막은 길
-					_road_line(c, a, b, Color(0.38, 0.36, 0.42), 3.0 * thin)
-					var mid: Vector2 = (a + b) / 2.0
-					c.draw_line(mid + Vector2(-6, -6), mid + Vector2(6, 6), Color(0.8, 0.3, 0.3), 2.0)
-					c.draw_line(mid + Vector2(-6, 6), mid + Vector2(6, -6), Color(0.8, 0.3, 0.3), 2.0)
+					color = Color(0.38, 0.36, 0.42)
+					blocked.append((a + b) / 2.0)
 			"branch":
-				_road_line(c, a, b, Color(color, alpha * 0.95), (3.0 if mine else 2.0) * thin)
+				color.a = alpha * 0.95
 			"twig":
-				c.draw_dashed_line(a, b, Color(color.lightened(0.2), alpha), maxf(2.0 * thin, 1.0), 5.0 * thin + 1.0)
+				color = Color(color.lightened(0.2), alpha)
 			"hidden":  # 숨은 길 (C-176): 흐린 보라 점선 + ?
-				c.draw_dashed_line(a, b, Color(HIDDEN_COLOR, 0.55), maxf(2.0 * thin, 1.0), 4.0 * thin + 2.0)
-				if _zoom_step <= ZOOM_AROUND:
-					c.draw_string(NightMapArt.font(12), (a + b) / 2.0 + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(HIDDEN_COLOR, 0.8))
+				color = Color(HIDDEN_COLOR, 0.55)
+				asks.append((a + b) / 2.0)
 			_:
-				c.draw_dashed_line(a, b, Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5), maxf(2.0 * thin, 1.0), 8.0 * thin + 2.0)
-		if _night.road_open(road) and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
-			c.draw_line(a, b, PICK_ROAD_COLOR, maxf(4.0 * thin, 2.0))
+				color = Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5)
+		if open and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
+			color = PICK_ROAD_COLOR
+		lines.append([a, b, color, width, not kind in ["trunk", "branch"]])
+	_draw_roads(c, lines)
+	for mid: Vector2 in blocked:
+		c.draw_line(mid + Vector2(-7, -7), mid + Vector2(7, 7), Color(0.85, 0.3, 0.3), 3.0)
+		c.draw_line(mid + Vector2(-7, 7), mid + Vector2(7, -7), Color(0.85, 0.3, 0.3), 3.0)
+	if _zoom_step <= ZOOM_AROUND:
+		for mid: Vector2 in asks:
+			c.draw_string_outline(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, NightMapArt.INK)
+			c.draw_string(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, HIDDEN_COLOR.lightened(0.3))
 	_draw_preview(c)
 	for top: bool in [false, true]:  # 두 번에 나눠 그림 (C-147): 빈 자리 · 끝낸 핀 → 역할 아이콘 · 핀 있는 자리 · 갈 수 있는 이웃 · 지금 자리가 위에
 		for s in _night.map.sites:
@@ -1719,16 +1759,20 @@ func _draw_preview(c: Control) -> void:
 	var thin: float = _by_zoom(ZOOM_ROAD)
 	if not other.is_empty():
 		var o: Array = other.path
+		var alt: Array[Array] = []
 		for i in o.size() - 1:
 			var oe: PackedVector2Array = _road_ends(String(o[i]), String(o[i + 1]))
-			c.draw_line(oe[0], oe[1], AUTO_ALT_COLOR, maxf(3.0 * thin, 1.5))
+			alt.append([oe[0], oe[1], AUTO_ALT_COLOR, _road_width(String(o[i]), String(o[i + 1])), false])
+		_draw_roads(c, alt)
 	var col: Color = AUTO_LATE_COLOR if bool(pick.late) else AUTO_COLOR
 	var p: Array = pick.path
+	var way: Array[Array] = []
 	for i in p.size() - 1:
 		var pe: PackedVector2Array = _road_ends(String(p[i]), String(p[i + 1]))
-		_road_line(c, pe[0], pe[1], col, maxf(4.0 * thin, 2.0))
+		way.append([pe[0], pe[1], col, _road_width(String(p[i]), String(p[i + 1])), false])
+	_draw_roads(c, way)
 	for i in range(1, p.size()):
-		c.draw_circle(_site_pos(String(p[i])), maxf(3.0 * thin, 2.0), col)
+		c.draw_circle(_site_pos(String(p[i])), maxf(5.0 * thin, 2.5), col)
 	var font: Font = NightMapArt.font(15)
 	for at: String in pick.stops:
 		c.draw_string(font, _site_pos(at) + Vector2(-6, -10), "⚠", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, AUTO_LATE_COLOR)
@@ -1932,6 +1976,10 @@ func _update_visible() -> void:
 	for id: String in _vis:
 		if _night.band_of(id) > 0 and _night.familiar(id):
 			_familiar[id] = true
+	_reach.clear()
+	for id: String in _vis:
+		if id == _night.site or _night.reachable(id):
+			_reach.append(id)
 	_walls.clear()
 	if _night.west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝
 		for road in _night.map.roads:
@@ -1946,20 +1994,20 @@ func _update_visible() -> void:
 func _update_mask() -> void:
 	var spots: Array[Vector3] = []
 	for id: String in _vis:
-		var p: Vector2 = _spread_pos(id)
+		var p: Vector2 = _map_pos(id)
 		spots.append(Vector3(p.x, p.y, NightMapArt.CASTLE_LIGHT if id == _night.castle() else NightMapArt.LIGHT_RADIUS))
 	for road in _night.map.roads:
 		if not (_vis.has(String(road.a)) and _vis.has(String(road.b))):
 			continue
-		var a: Vector2 = _spread_pos(String(road.a))
-		var b: Vector2 = _spread_pos(String(road.b))
+		var a: Vector2 = _map_pos(String(road.a))
+		var b: Vector2 = _map_pos(String(road.b))
 		var steps: int = floori(a.distance_to(b) * NightMapArt.ART_SIZE / 60.0)
 		for i in range(1, steps):
 			var m: Vector2 = a.lerp(b, float(i) / steps)
 			spots.append(Vector3(m.x, m.y, NightMapArt.LIGHT_RADIUS * 0.8))
 	var clear: Array[Vector3] = []  # 원 바깥 안개가 걷힌 동쪽 큰길
 	for id: String in _open_road():
-		clear.append(Vector3(_spread_pos(id).x, _spread_pos(id).y, NightMapArt.LIGHT_RADIUS))
+		clear.append(Vector3(_map_pos(id).x, _map_pos(id).y, NightMapArt.LIGHT_RADIUS))
 	_mask.show_spots(spots, clear)
 	_ground.set_ring(_castle_at(), _ring_radius() if _night.ringed else 0.0)
 	_ground.set_lamps(_lamps())
@@ -1980,9 +2028,8 @@ func _draw_range(c: Control) -> void:
 		return
 	var center: Vector2 = _site_pos(home)
 	var radius: float = 0.0
-	for id: String in _vis:
-		if id == _night.site or _night.reachable(id):
-			radius = maxf(radius, center.distance_to(_site_pos(id)))
+	for id: String in _reach:
+		radius = maxf(radius, center.distance_to(_site_pos(id)))
 	if radius <= 1.0:
 		return
 	radius += 16.0
@@ -2054,10 +2101,58 @@ func _draw_glow(c: Control, pos: Vector2, radius: float, color: Color) -> void:
 	c.draw_texture_rect(NightMapArt.glow(), Rect2(pos - Vector2(radius, radius), Vector2(radius, radius) * 2.0), false, color)
 
 
-## 길 한 줄: 어두운 윤곽 + 색
-func _road_line(c: Control, a: Vector2, b: Vector2, color: Color, width: float) -> void:
-	c.draw_line(a, b, Color(NightMapArt.INK, color.a), width + 2.0)
-	c.draw_line(a, b, color, maxf(width, 1.0))
+## 이 길의 굵기 (지금 확대 단계, px)
+func _road_width(a: String, b: String) -> float:
+	if _road_kinds.is_empty():
+		for road in _night.map.roads:
+			_road_kinds[_night.road_key(String(road.a), String(road.b))] = String(road.get("kind", ""))
+	return float(ROAD_WIDTH.get(_road_kinds.get(_night.road_key(a, b), ""), ROAD_THIN)) * _by_zoom(ZOOM_ROAD)
+
+
+## 길들 [끝, 끝, 색, 굵기, 점선]: 테두리를 모두 먼저 깔고 그 위에 색 → 위쪽 밝은 줄. 끝은 둥글어서 꺾이는 칸에 틈이 없음
+func _draw_roads(c: Control, lines: Array[Array]) -> void:
+	var k: float = _by_zoom(ZOOM_ROAD)
+	var edge: float = maxf(ROAD_EDGE * k, 1.0)
+	var bits: Array[Array] = []
+	for line: Array in lines:
+		var a: Vector2 = line[0]
+		var b: Vector2 = line[1]
+		if not map_rect.grow(20.0).intersects(Rect2(a, Vector2.ZERO).expand(b)):  # 화면 밖
+			continue
+		if not line[4]:
+			bits.append(line)
+			continue
+		var long: float = a.distance_to(b)
+		var step: float = (ROAD_DASH.x + ROAD_DASH.y) * k
+		var way: Vector2 = (b - a) / maxf(long, 0.001)
+		var at: float = 0.0
+		while at < long:
+			bits.append([a + way * at, a + way * minf(at + ROAD_DASH.x * k, long), line[2], line[3], true])
+			at += step
+	for bit: Array in bits:
+		if not bit[4] and (bit[2] as Color).a < 1.0:  # 이어진 길은 비치지 않게 (끝이 겹친 자리만 진해지지 않음): 흐린 만큼 어둡게
+			bit[2] = Color(NightMapArt.INK.lerp(bit[2], 0.4 + 0.6 * (bit[2] as Color).a), 1.0)
+		var ink := Color(NightMapArt.INK, (bit[2] as Color).a)
+		if bit[4]:
+			var out: Vector2 = ((bit[1] as Vector2) - (bit[0] as Vector2)).normalized() * edge
+			c.draw_line((bit[0] as Vector2) - out, (bit[1] as Vector2) + out, ink, float(bit[3]) + edge * 2.0)
+		else:
+			c.draw_line(bit[0], bit[1], ink, float(bit[3]) + edge * 2.0)
+			c.draw_circle(bit[0], float(bit[3]) / 2.0 + edge, ink)
+			c.draw_circle(bit[1], float(bit[3]) / 2.0 + edge, ink)
+	for bit: Array in bits:
+		c.draw_line(bit[0], bit[1], bit[2], bit[3])
+		if not bit[4]:
+			c.draw_circle(bit[0], float(bit[3]) / 2.0, bit[2])
+			c.draw_circle(bit[1], float(bit[3]) / 2.0, bit[2])
+	for bit: Array in bits:
+		var shine: float = roundf(float(bit[3]) * 0.2)
+		if shine < 1.0:
+			continue
+		var side: Vector2 = ((bit[1] as Vector2) - (bit[0] as Vector2)).normalized().orthogonal() * (float(bit[3]) - shine) / 2.0
+		if side.y > 0.0 or (side.y == 0.0 and side.x > 0.0):
+			side = -side
+		c.draw_line((bit[0] as Vector2) + side, (bit[1] as Vector2) + side, (bit[2] as Color).lightened(0.3), shine)
 
 
 ## 이름표 (C-214): 핵심부는 늘, 강한 몹 · 종족 마을은 안개가 걷히면 (전체 지도에선 핵심부만). 이름은 지도 데이터에서
@@ -2109,7 +2204,7 @@ func _hud_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for child: Node in get_children():
 		var box := child as Control
-		if box != null and box.visible and box != _map_view and box.size.x < map_rect.size.x * 0.6 and (box is Container or box is Button or box is LordLevel):
+		if box != null and box.visible and box != _map_view and box.size.x < map_rect.size.x * 0.6 and (box is Container or box is Button or box is LordLevel or box == _zoom_name):
 			out.append(Rect2(box.position, box.size).grow(3.0))
 	return out
 
@@ -3046,7 +3141,7 @@ func show_site(at: String) -> void:
 	_tour_on = true
 	_peek_left = PEEK_SECONDS
 	_tour_marks = []
-	await _tour_move(_spread_pos(at), TOUR_CLOSE, 0.0)
+	await _tour_move(_map_pos(at), TOUR_CLOSE, 0.0)
 	_tour_marks = [{"id": at, "name": ""}]
 	while is_inside_tree() and _peek_left > 0.0:
 		await get_tree().process_frame
@@ -3316,13 +3411,13 @@ func _tour_move(to: Vector2, zoom: float, lift: float = 1.0) -> void:
 	await tween.finished
 
 
-## 가리키는 곳 (벌린 지도 0~1). 안개 너머의 자리면 그 땅 주인의 등
+## 가리키는 곳 (지도 0~1). 안개 너머의 자리면 그 땅 주인의 등
 func _tour_spot(id: String) -> Vector2:
 	if not _night.site_open(id):
 		for lamp: Array in _lamps():
 			if lamp[1] == NightMapArt.LAMP_COLORS.get(_night.site_realm(id)):
 				return lamp[0]
-	return _spread_pos(id)
+	return _map_pos(id)
 
 
 ## 가리키는 자리: 금빛 고리 + 이름표

@@ -80,31 +80,34 @@ func pin_kinds(site_id: String) -> PackedStringArray:
 	return String(site(site_id).get("pins", "")).split("|", false)
 
 
-## 자리 사이 최소 간격 (지도 기준 0~1, C-147 · C-175): 가까이 · 둘레 보기에서 마커가 안 겹침 (C-175 지도 최소 약 0.0107, C-004)
-const MIN_SITE_GAP: float = 0.010
+## 자리 사이 최소 간격 (지도 기준 0~1): 배경 그림 65px (한 변 3840px). 「가까이」에서 이웃 아이콘이 안 붙음
+const MIN_SITE_GAP: float = 65.0 / 3840.0
 
 
-## 띠 원 반지름 (지도 안 0~1, 성 = 가운데): [1띠 바깥, 2띠 바깥, 3띠 바깥, 4띠 바깥]. 줄기 n칸은 성에서 n × 한 눈금 (C-175) → 띠 마지막 칸 + 반 눈금
+## 띠 원 반지름 (지도 안 0~1, 성 = 가운데): [1띠 바깥, 2띠 바깥, 3띠 바깥, 4띠 바깥]. 띠 마지막 줄기 칸과 그다음 칸의 가운데 (네 땅 평균)
 func band_rings() -> PackedFloat32Array:
 	var center: Vector2 = site("castle").get("pos", Vector2(0.5, 0.5))
-	var unit_sum: float = 0.0
-	var count: int = 0
+	var sum: Dictionary = {}  # 줄기 칸 → 성까지 거리의 합 · 개수
+	var count: Dictionary = {}
 	var last_k: Dictionary = {}  # 띠 → 그 띠 줄기 마지막 칸
 	for s in sites:
 		if String(s.get("kind", "")) != "trunk":
 			continue
 		var k: int = int(s.trunk_k)
-		unit_sum += center.distance_to(s.pos) / k
-		count += 1
+		sum[k] = float(sum.get(k, 0.0)) + center.distance_to(s.pos)
+		count[k] = int(count.get(k, 0)) + 1
 		var band: int = int(s.get("band", 0))
 		last_k[band] = maxi(int(last_k.get(band, 0)), k)
 	var rings := PackedFloat32Array()
-	if count == 0:
-		return rings
-	var unit: float = unit_sum / count
 	for band in range(1, 5):
-		if last_k.has(band):
-			rings.append((int(last_k[band]) + 0.5) * unit)
+		if not last_k.has(band):
+			continue
+		var k: int = last_k[band]
+		var here: float = sum[k] / count[k]
+		if sum.has(k + 1):
+			rings.append((here + float(sum[k + 1]) / count[k + 1]) / 2.0)
+		else:  # 마지막 칸: 앞 칸과의 사이만큼 반 칸 더
+			rings.append(here + ((here - float(sum[k - 1]) / count[k - 1]) / 2.0 if sum.has(k - 1) else 0.0))
 	return rings
 
 

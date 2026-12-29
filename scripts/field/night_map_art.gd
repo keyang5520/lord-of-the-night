@@ -1,20 +1,16 @@
 class_name NightMapArt
 extends RefCounted
-## 밤 지도 그림 (C-214): 배경 · 메달 · 글꼴 · 성 둘레 벌리기 · 어둠 마스크를 한 곳에. 규칙은 모르고 그리는 재료만.
+## 밤 지도 그림 (C-214): 배경 · 메달 · 글꼴 · 어둠 마스크를 한 곳에. 규칙은 모르고 그리는 재료만.
 ## 웹으로 치면 화면 하나가 쓰는 에셋 · 스타일 모듈. 그림 원본: art/source/night_map/*.aseprite (프레임 태그 = 아이콘 이름)
 
 ## 배경 그림 한 변 (px) = 지도 0~1
-const ART_SIZE: float = 2560.0
+const ART_SIZE: float = 3840.0
 ## 성 그림 · 마을이 차지하는 칸 (배경 px, 성 자리 기준): 길은 이 밖에서 시작
 const CASTLE_BOX: Rect2 = Rect2(-84, -146, 168, 214)
-## 성 둘레 벌리기 (배경 px): r' = r + (PUSH + PUSH_UP × 위쪽²) × (1 − r / PUSH_RANGE)
-const PUSH: float = 125.0
-const PUSH_UP: float = 75.0
-const PUSH_RANGE: float = 330.0
 ## 어둠이 걷히는 반지름 (배경 px) · 마스크 한 변
-const LIGHT_RADIUS: float = 118.0
+const LIGHT_RADIUS: float = 140.0
 const CASTLE_LIGHT: float = 270.0
-const MASK_SIZE: int = 640
+const MASK_SIZE: int = 960
 ## 지도 밖 바탕 (배경 모서리 색에 어둠을 입힌 값)
 const OUTSIDE: Color = Color(0.06, 0.0685, 0.1345)
 ## 색: 지나온 길 · 아직 안 간 길 · 윤곽 · 금색 고리
@@ -65,16 +61,6 @@ static func theme() -> Theme:
 	t.set_color("font_disabled_color", "Button", Color(MoonTheme.INK3, 0.8))
 	t.set_color("font_color", "Label", MoonTheme.INK)
 	return t
-
-
-## 성 둘레 자리를 바깥으로 벌림 (그릴 때만, 0~1 → 0~1). 성 자신은 그대로
-static func spread(p: Vector2, castle: Vector2) -> Vector2:
-	var d: Vector2 = (p - castle) * ART_SIZE
-	var r: float = d.length()
-	if r < 0.5 or r >= PUSH_RANGE:
-		return p
-	var up: float = maxf(0.0, -d.y / r)
-	return castle + d * ((r + (PUSH + PUSH_UP * up * up) * (1.0 - r / PUSH_RANGE)) / r) / ART_SIZE
 
 
 ## 핀 → 메달 이름 (C-320: 전투 · 강적 · 채집 · 사건 · 사람 다섯 가지만)

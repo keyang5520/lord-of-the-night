@@ -65,7 +65,7 @@ func setup(run: RunState, evening: bool, p_material: String = "", have: int = 0,
 	_night = run.day_map()
 	_view_only = true
 	_zoom_step = 0 if _night.west_only else ZOOM_AROUND  # 서장엔 성 · 서쪽 다섯 칸뿐이라 가까이
-	_look = _spread_pos(_night.site)  # 이 창은 늘 「옮겨 본 곳」을 봄 (영주를 따라가지 않음)
+	_look = _map_pos(_night.site)  # 이 창은 늘 「옮겨 본 곳」을 봄 (영주를 따라가지 않음)
 	_look_on = true
 	_mat = p_material
 	_have = have
@@ -80,22 +80,22 @@ func _find_marks(dir: String) -> void:
 	_marks = _night.material_sites(_mat)
 	var castle: String = _night.castle()
 	var realm: String = String(DIR_REALMS.get(dir, ""))
-	_look = _clamped(_spread_pos(castle))
+	_look = _clamped(_map_pos(castle))
 	if _marks.is_empty():
 		_arrow_at = "" if _west_locked() or _all_lit() else _night.farthest_trunk(realm)
 		if _arrow_at != "" and not MARK_VIEW.has_point(_site_pos(_arrow_at)):
-			_look = _clamped(_spread_pos(_arrow_at))
+			_look = _clamped(_map_pos(_arrow_at))
 		return
 	if _marks.keys().any(func(id: String) -> bool: return MARK_VIEW.has_point(_site_pos(id))):
 		return
 	var best: String = ""
 	var best_d: float = INF
 	for id: String in _marks:
-		var d: float = _spread_pos(id).distance_to(_spread_pos(castle)) + (0.0 if _marks[id] == "sure" else 10.0)  # 지도 한 변이 1이라 10이면 늘 뒤
+		var d: float = _map_pos(id).distance_to(_map_pos(castle)) + (0.0 if _marks[id] == "sure" else 10.0)  # 지도 한 변이 1이라 10이면 늘 뒤
 		if d < best_d:
 			best = id
 			best_d = d
-	_look = _clamped(_spread_pos(best))
+	_look = _clamped(_map_pos(best))
 
 
 ## 서장이라 서쪽만 갈 수 있는데 다른 쪽 재료인가

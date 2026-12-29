@@ -30,7 +30,7 @@ func _test_map() -> void:
 	for realm in REALMS:
 		_check(int(counts.get(realm + "/trunk", 0)) == 23 and int(counts.get(realm + "/branch", 0)) >= 22 and int(counts.get(realm + "/twig", 0)) >= 28, "%s: 줄기 23 · 가지 %d · 잔가지 %d" % [NightMapData.REALMS[realm].name, int(counts.get(realm + "/branch", 0)), int(counts.get(realm + "/twig", 0))])
 	_check(int(counts.get("/cross", 0)) == 4 and int(counts.get("/castle", 0)) == 1 and map.sites.filter(func(s: Dictionary) -> bool: return s.kind == "hidden").size() == 6, "대각선 포탈 4 · 성 1 · 숨은 칸 6")
-	# 띠 (C-175): 줄기 칸 1~7 · 8~14 · 15~17 · 18~23, 띠 원은 안쪽부터 커짐 · 줄기 n칸은 성에서 n × 한 눈금
+	# 띠 (C-175): 줄기 칸 1~7 · 8~14 · 15~17 · 18~23, 띠 원은 안쪽부터 커짐
 	var band_ok: bool = true
 	for s in map.sites:
 		if s.kind == "trunk":
@@ -382,28 +382,18 @@ func _test_wagon() -> void:
 	_check(south.two_step_mid("s_tw8_1") == "" and south.two_step_mid("s_t9") == "s_t8", "지하 묘소 (남 잔가지)는 두 칸으로 못 감 (층 차례)")
 
 
-## C-147 · C-175: 어느 두 자리든 0.010 이상 · 길끼리 (영지끼리 닿는 길 빼고) 안 엇갈림. 검사기가 나쁜 지도를 잡는지도
+## C-147 · C-175: 어느 두 자리든 배경 그림 65px 이상 · 길끼리 (영지끼리 닿는 길 빼고) 안 엇갈림. 검사기가 나쁜 지도를 잡는지도
 func _test_site_spacing() -> void:
 	var map: NightMapData = load(MAP)
 	var problems: Array[String] = map.layout_problems()
 	_check(problems.is_empty(), "밤 지도: 간격 · 엇갈림 문제 0개 %s" % [problems.slice(0, 5)])
-	# C-309: 화면엔 성 둘레를 바깥으로 벌려 (NightMapArt.spread) 그리므로, 벌린 뒤의 간격도 봄 (벌리기 전 좌표만 보면 성 둘레 겹침을 못 잡음)
-	var castle: Vector2 = map.site("castle").pos
-	var spots: Array[Vector2] = []
-	var ids: Array[String] = []
-	for s in map.sites:
-		if String(s.get("role", "")) != "castle":
-			spots.append(NightMapArt.spread(s.pos, castle) * NightMapArt.ART_SIZE)
-			ids.append(String(s.id))
-	var tight: float = INF
-	var pair: String = ""
-	for i in spots.size():
-		for j in range(i + 1, spots.size()):
-			var d: float = spots[i].distance_to(spots[j])
-			if d < tight:
-				tight = d
-				pair = "%s · %s" % [ids[i], ids[j]]
-	_check(tight >= 20.0, "벌린 뒤 가장 좁은 자리 간격 20px 이상 (배율 1 기준 %.1fpx, %s)" % [tight, pair])
+	var rings: PackedFloat32Array = map.band_rings()
+	_check(absf(rings[0] * NightMapArt.ART_SIZE - 661.0) < 4.0, "1막 원 반지름 661px (%.0f)" % (rings[0] * NightMapArt.ART_SIZE))
+	for realm: String in REALMS:
+		var off: float = 0.0
+		for k in range(1, 24):
+			off = maxf(off, absf(Vector2(map.site("%s_t%d" % [realm.left(1), k]).pos).distance_to(map.site("castle").pos) * NightMapArt.ART_SIZE - (215.0 + 68.6 * (k - 1))))
+		_check(off < 3.0, "%s 줄기 n칸 = 성에서 215 + 68.6 × (n − 1)px (가장 큰 차이 %.1f)" % [realm, off])
 	var bad := NightMapData.new()
 	bad.sites = [{"id": "a", "pos": Vector2(0.1, 0.1)}, {"id": "b", "pos": Vector2(0.105, 0.1)}, {"id": "c", "pos": Vector2(0.3, 0.1)},
 		{"id": "d", "pos": Vector2(0.2, 0.0)}, {"id": "e", "pos": Vector2(0.2, 0.2)}]

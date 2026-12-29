@@ -12,7 +12,7 @@
 - 상자 테두리 색: `MoonTheme` (은색). 참고 그림의 금색 테두리는 임시
 
 ## 넣은 파일
-- `assets/pixel/night_map/bg.png` 배경 2560x2560 (지도 0~1 전체, 성 = 가운데, 성 · 마을이 구워져 있음. 지금 frontier.tres로 만듦)
+- `assets/pixel/night_map/bg.png` 배경 3840x3840 (2560 그림을 키운 임시 그림) (지도 0~1 전체, 성 = 가운데, 성 · 마을이 구워져 있음. 지금 frontier.tres로 만듦)
 - `assets/pixel/night_map/icons/medal_*.png` · `glyph_*.png`
 - `assets/fonts/` 갈무리 3개 + OFL
 - `art/source/night_map/*.aseprite` (프레임 태그 = 아이콘 이름), `ref/` 참고 화면 · 아이콘 생성 스크립트

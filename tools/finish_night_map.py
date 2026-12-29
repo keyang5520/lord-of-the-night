@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""밤 지도 마감: art/source/night_map/bg_base.png (3D로 구운 원본 2560×2560) → assets/pixel/night_map/bg.png
+"""밤 지도 마감: art/source/night_map/bg_base.png (3D로 구운 원본 2560×2560) → art/source/night_map/bg_2560.png
+
+게임이 쓰는 assets/pixel/night_map/bg.png (3840×3840)는 이 그림을 도트 경계를 살려 1.5배로 키우고 성 둘레만 원래 크기로 다시 얹은 임시 그림.
+여기서 다시 뽑은 뒤에는 그 작업을 새로 해야 함 (그냥 덮어쓰면 성 자리가 안 맞음)
 
 실행: 저장소 맨 위에서 python tools/finish_night_map.py   (Pillow · numpy, 씨앗 고정)
 - 네 땅의 빛깔을 가름: 서 = 짙푸른 숲 · 북 = 눈밭 · 동 = 마른 금빛 들 · 남 = 보랏빛 안개 묘지
@@ -17,7 +20,7 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parent.parent
 BASE = ROOT / "art/source/night_map/bg_base.png"
 PROPS = ROOT / "art/source/night_map/map_props.png"
-OUT = ROOT / "assets/pixel/night_map/bg.png"
+OUT = ROOT / "art/source/night_map/bg_2560.png"
 RIVER = (22, 91, 168)
 SEA = np.array([10, 18, 38])
 N = 2560
