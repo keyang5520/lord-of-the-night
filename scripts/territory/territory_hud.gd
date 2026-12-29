@@ -1318,7 +1318,7 @@ func _refresh_status() -> void:
 			"no_builder": "짓는 사람이 없음 (건축공 · 노는 영지민 · 쉬는 근무 영지민이 없음) → 건축소를 짓거나 칸을 비우기",
 			"no_owner": "주인이 없어 멈춘 건물 → 누르면 그 건물 (빈 칸 「+」)", "empty_gather": "채집 칸이 빈 벌목장 · 채석장 → 누르면 차례로",
 			"empty_food": "식량 칸이 빈 사냥막 · 농장 … → 누르면 차례로", "waiting": "재료가 다 모였는데 건축공을 기다리는 현장 → 누르면 차례로",
-			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (창고에 다 모이면 놓은 순서대로 한꺼번에 차감) → 누르면 차례로"}.get(w.id, "")
+			"blueprint": "예비 현장: 재료 · 금화가 모자라 기다림 (창고에 다 모인 현장부터 한꺼번에 차감) → 누르면 차례로"}.get(w.id, "")
 		button.pressed.connect(scene.on_warning.bind(w))
 		line.add_child(button)
 		_status_box.add_child(line)

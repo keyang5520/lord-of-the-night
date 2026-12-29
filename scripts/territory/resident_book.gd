@@ -993,13 +993,11 @@ func skilled_count() -> int:
 	return people.filter(func(p: Dictionary) -> bool: return (p.skills as Dictionary).values().any(func(star: Variant) -> bool: return int(star) >= 3)).size()
 
 
-## 등급 줄 (상태창 「기분」 탭, C-258): ★3 · ★4 · ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
+## 등급 줄 (상태창 「기분」 탭, C-258): ★1 ~ ★5 · 드워프 화덕장이 · 명품, 솜씨가 없으면 「보통」. ★은 처음 받은 그대로 (C-330)
 func grade_text(p: Dictionary) -> String:
 	if String(p.get("artisan", "")) != "":
 		return "★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
-	if rank_name(p) != "":
-		return "★%d" % top_star(p)
-	return "보통"
+	return rank_label(p) if top_star(p) > 0 else "보통"
 
 
 ## 가장 높은 솜씨 ★ (C-258: 이름 옆 별 · 움막 −5를 가르는 별)
@@ -1028,17 +1026,20 @@ func rank_name(p: Dictionary) -> String:
 	return String(_rules().rank_names.get(top_star(p), ""))
 
 
-## 이름 옆 글자: 「★3」 (★1 ~ 2는 "")
+## 이름 옆 글자: 「★1」 ~ 「★5」 (솜씨가 하나도 없으면 "")
 func rank_label(p: Dictionary) -> String:
-	return "★%d" % top_star(p) if rank_name(p) != "" else ""
+	return "★%d" % top_star(p) if top_star(p) > 0 else ""
 
 
-## 이름 옆 글자 툴팁: 「품삯 하루 금화 4 · 움막 · 판자집을 싫어함 (기분 −5)」
+## 이름 옆 글자 툴팁: 「품삯 하루 금화 4 · 움막 · 판자집을 싫어함 (기분 −5)」. 싫어함은 ★3부터
 func rank_tip(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var wage: int = t.wages.wage_of(p) if t != null and t.wages != null else 0
 	var none: String = "일터가 없어 품삯 없음" if t != null and t.wages != null and t.wages.started() else "아직 품삯 없음"
-	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % ["품삯 하루 금화 %d" % wage if wage > 0 else none, _rules().home_paid_poor_mood]).replace("-", "−")
+	var pay: String = "품삯 하루 금화 %d" % wage if wage > 0 else none
+	if rank_name(p) == "":
+		return pay
+	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % [pay, _rules().home_paid_poor_mood]).replace("-", "−")
 
 
 func seated(uid: int, phase: String = "") -> Array[Dictionary]:

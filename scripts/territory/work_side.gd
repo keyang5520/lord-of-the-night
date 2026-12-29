@@ -464,7 +464,7 @@ static func _smithy_section(scene: TerritoryScene) -> void:
 ## 예비 현장 창 (C-116): 「예비 현장 · 3번째」 · 비용 줄마다 창고 / 비용 (모자란 줄은 빨강) · 「맨 위로」
 static func blueprint_section(scene: TerritoryScene, b: Dictionary) -> void:
 	var rank: int = scene.terr.pending_rank(b)
-	scene.side_label("예비 현장 · %d번째 — 창고에 비용이 다 모이면 놓은 순서대로 한꺼번에 내고, 건축공이 와서 지어요" % rank, 13)
+	scene.side_label("예비 현장 · %d번째 — 창고에 비용이 다 모이면 한꺼번에 내고, 건축공이 와서 지어요. 모자라면 건너뛰고 다음 현장부터" % rank, 13)
 	var got: Dictionary = scene.terr.bound(b)  # 옛 저장에서 이미 묶인 몫
 	var need: Dictionary = b.get("need", {})
 	var box := VBoxContainer.new()

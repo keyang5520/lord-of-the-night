@@ -1,5 +1,5 @@
 extends "res://tests/ui_guide_click.gd"
-## 포탈 지도 화면 테스트 (C-335): 부서진 포탈 옮기기 → 낮엔 안내 글 → 저녁엔 지도 → 마을을 눌러 거기서 밤 시작 → 밤에 이은 마을의 포탈 = 같은 지도 → 다른 마을 · 성
+## 포탈 지도 화면 테스트 (C-335): 부서진 포탈 옮기기 → 낮엔 묻는 창 → [예] = 18:00에 지도가 저절로 → 저녁엔 바로 지도 → 마을을 눌러 거기서 밤 시작 → 밤에 이은 마을의 포탈 = 같은 지도 → 다른 마을 · 성
 ## 실행: Godot --headless --path . --script res://tests/ui_portal_map_click.gd
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
@@ -110,16 +110,63 @@ func _run() -> void:
 	scene.refresh()
 	PortalSide.show_portal_pick(scene)
 	await process_frame
-	_check(not is_instance_valid(scene.day_map) and _texts().contains("해가 지고"), "낮: 지도 대신 안내 글 (%s)" % _texts())
-	ConfirmBox.close_any()
-	t.dusk_day = t.day
-	t.minute = maxi(t.minute, t.rules.dusk_minute)
-	scene.minute = float(TerritoryHud.DAY_START + t.minute)
-	scene.dusk_busy = false
-	scene.ask_depart_on = false
-	_check(scene.departure_shown(), "저녁: 나갈 수 있음")
-	await _wait(5)
+	_check(not is_instance_valid(scene.day_map) and _texts().contains("포탈로 나가시겠습니까"), "낮: 지도 대신 묻는 창 (%s)" % _texts())
+	await _shot("ask")
+	var at: float = scene.minute
+	await _wait(20)
+	_check(scene.minute == at, "묻는 동안 영지가 멈춤")
+	var no: Button = ConfirmBox.current.find_child("GateWaitNo", true, false)
+	await _click(no.global_position + no.size / 2.0)
+	_check(not ConfirmBox.is_open() and t.dusk_day != t.day and t.minute < t.rules.dusk_minute and not scene.gate_map_after, "[아니오] = 낮 그대로")
+	scene.ask_depart_on = true
+	PortalSide.show_portal_pick(scene)
+	await process_frame
+	var yes: Button = ConfirmBox.current.find_child("GateWaitYes", true, false)
+	await _click(yes.global_position + yes.size / 2.0)
+	for i in 120:
+		await process_frame
+		if is_instance_valid(scene.day_map):
+			break
+	_check(is_instance_valid(scene.day_map) and t.dusk_day == t.day and t.minute == t.rules.dusk_minute and not scene.gate_map_after, "[예] → 18:00 · 포탈 지도가 저절로 (%d분)" % t.minute)
+	await create_timer(2.0).timeout  # 「출발을 준비할까요?」를 기다리는 1.5초보다 길게
+	_check(is_instance_valid(scene.day_map) and not ConfirmBox.is_open(), "지도 위에 「출발을 준비할까요?」가 안 겹침 (%s)" % _texts())
+	await _shot("auto")
+	if not is_instance_valid(scene.day_map):
+		_done(gs)
+		return
+	scene.day_map.close()
+	await create_timer(0.5).timeout
 	await _close_dialogs(gs)  # 횃불 첫 안내
+	_check(not is_instance_valid(scene.day_map) and not ConfirmBox.is_open() and not scene.leaving and scene.departure_shown(), "닫으면 18:00 영지에 남고 다시 안 뜸 (%s)" % _texts())
+	scene.ask_depart_on = false
+	print("[못 나가는 때 · 축제]")
+	var keep: int = t.minute
+	t.minute = t.rules.gate_close_minute
+	PortalSide.show_portal_pick(scene)
+	_check(_texts().contains("오늘 밤은 늦었습니다") and ConfirmBox.current.find_child("GateWaitYes", true, false) == null, "04:00 뒤 (%s)" % _texts())
+	ConfirmBox.close_any()
+	t.minute = keep
+	var result: Dictionary = t.audit.result
+	t.audit.result = {"night": "rest", "day": t.day}
+	PortalSide.show_portal_pick(scene)
+	_check(_texts().contains("감찰관이 묵고"), "감찰관이 묵는 저녁 (%s)" % _texts())
+	ConfirmBox.close_any()
+	scene.gate_map_after = true
+	EveningFlow._after_audit(scene)
+	_check(not scene.gate_map_after and scene.to_dawn, "감찰관이 묵으면 포탈 지도를 안 엶")
+	scene.to_dawn = false
+	t.audit.result = result
+	scene.gate_map_after = true
+	EveningFlow._ask_festival(scene)
+	await _wait(3)
+	_check(is_instance_valid(scene.talk) and not is_instance_valid(scene.day_map), "축제 질문 동안엔 포탈 지도 없음")
+	scene.talk.chosen.emit("FestivalYes")
+	await _wait(5)
+	_check(is_instance_valid(scene.day_map), "축제 질문이 끝나면 포탈 지도")
+	if is_instance_valid(scene.day_map):
+		scene.day_map.close()
+	await _wait(5)
+	await _close_dialogs(gs)
 	PortalSide.show_portal_pick(scene)
 	await _wait(3)
 	var map: Variant = scene.day_map

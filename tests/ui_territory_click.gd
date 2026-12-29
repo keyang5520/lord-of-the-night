@@ -1847,7 +1847,8 @@ func _rank_ui(scene: Control) -> void:
 	_check(mark != null and mark.text == "★3" and row != null and row.tooltip_text.contains("★3: 아직 품삯 없음 · 움막 · 판자집을 싫어함 (기분 −5)"),
 		"관리창: 이름 옆 「★3」 · 툴팁 (%s)" % (row.tooltip_text.split("\n")[-1] if row != null else "?"))
 	var plain: Dictionary = t.book.people[1]
-	_check(t.book.rank_label(plain) != "" or manager.find_child("RowRank_%d" % int(plain.id), true, false) == null, "★2 이하는 글자 없음")
+	var plain_mark: Label = manager.find_child("RowRank_%d" % int(plain.id), true, false) as Label
+	_check((plain_mark.text if plain_mark != null else "") == t.book.rank_label(plain) and (plain.skills as Dictionary).is_empty() == (plain_mark == null), "★1 · ★2도 이름 옆 별 (%s)" % (plain_mark.text if plain_mark != null else "솜씨 없음"))
 	manager.pick = int(p.id)
 	manager.refresh()
 	await process_frame
@@ -2164,21 +2165,43 @@ func _test_home_hearts(scene: Control, house: Dictionary, greta: Dictionary, oth
 	picker.open(int(house.uid), "home")
 	await frames.call()
 	_check(picker.visible and heart.call(other) == "", "관계가 없으면 하트 없음")
+	var sexes: Array = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != int(house.uid)).map(func(p: Dictionary) -> bool:
+		var sex: Label = picker.find_child("Pick_%d" % int(p.id), true, false).find_child("PickGender", true, false)
+		return sex != null and sex.text == ("♂" if p.gender == "m" else "♀") and sex.get_index() == 1)
+	_check(not sexes.is_empty() and not sexes.has(false), "모든 줄 이름 바로 뒤 ♂/♀ (%d명)" % sexes.size())
 	t.life.crushes = [[int(greta.id), int(other.id)]]
 	scene.refresh()  # 열어 둔 사이 관계가 바뀜
 	await frames.call()
 	var row: Button = picker.find_child("Pick_%d" % int(other.id), true, false)
 	_check(heart.call(other) == "♥ %s" % greta.name and heart.call(third) == "", "빈자리 「+」: 상대가 이 집에 살면 「%s」 · 남은 사람은 없음" % heart.call(other))
-	_check(row.tooltip_text.begins_with("%s · 이 집에 삶\n같이 살면 연인이 되고 둘 다 기분 +5 (3일)\n피로" % t.life.bond_text(other)), "툴팁 맨 앞 (%s)" % row.tooltip_text.replace("\n", " / "))
+	_check(row.tooltip_text.begins_with("%s · 이 집에 삶\n같은 집에서 3일을 이어 살면 연인이 됨 (둘 다 기분 +5, 3일)\n피로" % t.life.bond_text(other)), "툴팁 맨 앞 (%s)" % row.tooltip_text.replace("\n", " / "))
 	var line: Control = row.get_child(0)
 	_check(row.find_child("PickRank", true, false) != null and picker.size.x <= SeatPicker.HOME_WIDTH + 1.0 and Rect2(0, 0, 1152, 648).encloses(picker.get_global_rect())
 		and _rect(row).grow(1).encloses(_rect(line)) and picker._scroll.get_global_rect().grow(1).encloses(Rect2(_rect(row).position, Vector2(_rect(row).size.x, 1))) and line.get_combined_minimum_size().x <= row.size.x, "등급 + 하트 줄이 목록 안 (줄 %s, 필요 %s)" % [row.size.x, line.get_combined_minimum_size().x])
+	var names: Array = [other.name, greta.name]
+	other.name = "아주아주긴이름의한스"
+	greta.name = "이름이몹시긴그레타"
+	picker.open(int(house.uid), "home")
+	await frames.call()
+	row = picker.find_child("Pick_%d" % int(other.id), true, false)
+	line = row.get_child(0)
+	var whole: Array = ["PickGender", "PickRank", "RestTag", "PickMark"].map(func(id: String) -> bool:
+		var l: Label = row.find_child(id, true, false)
+		return l != null and l.size.x >= l.get_minimum_size().x and _rect(row).encloses(_rect(l)))
+	_check(not whole.has(false) and line.get_combined_minimum_size().x <= row.size.x and _rect(row).end.x <= picker.get_global_rect().end.x and picker.size.x <= SeatPicker.HOME_WIDTH + 1.0,
+		"긴 이름 둘 · ♥ · 별 · 노숙 중: 이름만 줄고 창 안 (%s, 줄 %s, 필요 %s)" % [whole, row.size.x, line.get_combined_minimum_size().x])
+	other.name = names[0]
+	greta.name = names[1]
+	picker.open(int(house.uid), "home")
+	await frames.call()
 	await _click(_rect(scene.side_box.find_child("Home_%d" % int(greta.id), true, false)).get_center())
 	await frames.call()
 	var now: Label = picker.find_child("CurrentHeart", true, false)
 	_check(picker.is_swap() and heart.call(other) == "♥", "바꾸기: 밀려날 사람이 상대면 「♥」만")
 	_check(now.visible and now.text == "♥" and now.tooltip_text.begins_with("%s · 노숙 중\n피로" % t.life.bond_text(greta)), "「지금」 줄 ♥ (%s)" % now.tooltip_text.replace("\n", " / "))
 	_check_current(picker, t.book.skill_mark(greta), "하트가 있어도 별", true)
+	var now_sex: Label = picker.find_child("CurrentGender", true, false)
+	_check(now_sex.visible and now_sex.text == ("♂" if greta.gender == "m" else "♀") and now_sex.get_index() == 1, "「지금」 줄 이름 바로 뒤 %s" % now_sex.text)
 	greta.home = 9903
 	scene.refresh()
 	await frames.call()

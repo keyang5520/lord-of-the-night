@@ -6,7 +6,7 @@ extends PanelContainer
 
 const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
 const SWAP_WIDTH: float = 276.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
-const HOME_WIDTH: float = 300.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
+const HOME_WIDTH: float = 300.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♂ ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
 const SUPERVISE_WIDTH: float = 300.0  # 감독 목록: 「마르타 농장 감독 중 → 옮김 ◎ 식당 ★★★★」
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 30.0
@@ -249,7 +249,7 @@ func _home_mark(who: Dictionary) -> String:
 	return "★%d" % int(who.get("star", 1)) if ResidentBook.is_hunter(who) else scene.terr.book.skill_mark(who)
 
 
-## 「지금」 줄 이름 · 별의 툴팁 (C-300): 피로 + (일하는 칸) 효율, ★3부터 등급 줄
+## 「지금」 줄 이름 · 별의 툴팁 (C-300): 피로 + (일하는 칸) 효율, 솜씨가 있으면 품삯 줄
 func _current_tip(who: Dictionary, more: String = "") -> String:
 	var fatigue: int = _fatigue_of(who)
 	var tip: String = "피로 %d (%s)%s" % [fatigue, FATIGUE_TEXT[scene.terr.rules.fatigue_stage(fatigue)], more]
@@ -299,16 +299,19 @@ func _bond_tip(who: Dictionary, home_uid: int) -> String:
 
 
 ## 바꾸기 목록 맨 위 (C-282 · C-287 · C-300): 「지금: 한스 · 벌목 ★3 ●」 [상태창] + 둘째 버튼 ([빼기] · [내보내기]). out_text가 비면 [상태창]만 (모험가)
-## 자리가 모자라면 이름만 말줄임. heart = 이름 뒤 「♥」 (집에서만, C-301)
-func _fill_current(who: Dictionary, star: String, tip: String, out_name: String, out_text: String, on_out: Callable, heart: String = "") -> void:
+## 자리가 모자라면 이름만 말줄임. gender = 이름 뒤 「♂」 · 「♀」, heart = 그 뒤 「♥」 (집에서만, C-301)
+func _fill_current(who: Dictionary, star: String, tip: String, out_name: String, out_text: String, on_out: Callable, heart: String = "", gender: String = "") -> void:
 	for child in _current.get_children():
 		_current.remove_child(child)
 		child.queue_free()
 	var label: Label = _text("지금: %s" % who.name, 13, CozyTheme.INK)
-	label.clip_text = true
-	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.name = "CurrentName"
 	_current.add_child(label)
+	var want: float = _elide(label)
+	var sex: Label = _text(gender, 13, CozyTheme.INK)
+	sex.name = "CurrentGender"
+	sex.visible = gender != ""
+	_current.add_child(sex)
 	var love: Label = _text(heart, 13, CozyTheme.ROSE)
 	love.name = "CurrentHeart"
 	love.visible = heart != ""
@@ -317,7 +320,7 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	mark.name = "CurrentStar"
 	mark.visible = star != ""
 	_current.add_child(mark)
-	for l: Label in [label, love, mark]:  # 툴팁이 뜨게
+	for l: Label in [label, sex, love, mark]:  # 툴팁이 뜨게
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
 		l.tooltip_text = tip
 	_current.add_child(_text("●", 12, FATIGUE_COLORS[scene.terr.rules.fatigue_stage(_fatigue_of(who))]))
@@ -338,7 +341,20 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 			on_out.call())
 	_current.visible = true
 	var room: float = _width() - 12.0 - _current.get_combined_minimum_size().x  # 이름 말고 남은 너비
-	label.custom_minimum_size.x = clampf(ceilf(label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) + 1.0, 0.0, maxf(room, 0.0))
+	label.custom_minimum_size.x = clampf(want, 0.0, maxf(room, 0.0))
+
+
+## 말줄임 라벨로 바꾸고, 다 보일 때의 너비를 돌려줌 (트리에 넣은 뒤에 부를 것)
+func _elide(label: Label) -> float:
+	var want: float = ceilf(label.get_minimum_size().x) + 1.0
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	return want
+
+
+## 영지민의 「♂」 · 「♀」. 성별 값이 없으면 (모험가) ""
+func _gender(who: Dictionary) -> String:
+	return String({"m": "♂", "f": "♀"}.get(who.get("gender", ""), ""))
 
 
 func _current_button(node_name: String, text: String) -> Button:
@@ -381,7 +397,7 @@ func _fill_home(b: Dictionary) -> void:
 		_title.text = "누구를 들일까요? (%s 대신)" % who.name
 		var bond_line: String = _bond_tip(who, int(b.uid))  # 짝을 떼어 놓는 것을 알 수 있게 (C-301)
 		_fill_current(who, _home_mark(who), (bond_line + "\n" if bond_line != "" else "") + _current_tip(who), "PickerMoveOut", "" if ResidentBook.is_hunter(who) else "내보내기",
-			func() -> void: scene.move_out(who, b), "♥" if bond_line != "" else "")
+			func() -> void: scene.move_out(who, b), "♥" if bond_line != "" else "", _gender(who))
 	else:
 		var free: int = t.home_beds(b) - t.book.living_in(int(b.uid))
 		if free <= 0:  # 다 차면 닫힘
@@ -415,7 +431,7 @@ func _fill_home(b: Dictionary) -> void:
 				if not ResidentBook.is_hunter(who):
 					tip += " · 기분 %+d" % int(e.old_mood)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), "" if homeless else t.home_name(t.by_uid(int(p.home))), "기분 %+d" % int(e.mood), int(p.fatigue),
-			tip, false, homeless, "노숙 중", rank, _heart(p, b))
+			tip, false, homeless, "노숙 중", rank, _heart(p, b), CozyTheme.WARN, _gender(p))
 		row.pressed.connect(func() -> void:
 			if not who.is_empty():
 				_swap_home(who, p, b)
@@ -474,8 +490,8 @@ func _fill_supervise(b: Dictionary) -> void:
 			scene.refresh())
 
 
-## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
-func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "", mark_color: Color = CozyTheme.WARN) -> Button:
+## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점. gender = 이름 바로 뒤 ♂/♀ (집 목록). 좁으면 이름만 말줄임. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
+func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "", mark_color: Color = CozyTheme.WARN, gender: String = "") -> Button:
 	var t: TerritoryLogic = scene.terr
 	var button := Button.new()
 	button.name = row_name
@@ -493,12 +509,19 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(name_box)
-	name_box.add_child(_text(who, 13, CozyTheme.INK))
-	if heart != "":  # 이름 옆 분홍 ♥ (집 목록, C-301): 안 자름
-		var love: Label = _text(heart, 13, CozyTheme.ROSE)
+	var name_label: Label = _text(who, 13, CozyTheme.INK)
+	name_label.name = "PickName"
+	name_box.add_child(name_label)
+	if gender != "":  # 이름과 따로 된 라벨: 이름이 말줄임돼도 안 잘림
+		var sex: Label = _text(gender, 13, CozyTheme.INK)
+		sex.name = "PickGender"
+		name_box.add_child(sex)
+	var love: Label = null
+	if heart != "":  # 이름 옆 분홍 ♥ (집 목록, C-301): ♥는 안 자름
+		love = _text(heart, 13, CozyTheme.ROSE)
 		love.name = "PickHeart"
 		name_box.add_child(love)
-	if rank != "":  # 이름 옆 「★3」 (C-258): 안 자름
+	if rank != "":  # 이름 옆 「★1」 ~ 「★5」 (C-258): 안 자름
 		var rank_mark: Label = _text(rank, 13, CozyTheme.WARN)
 		rank_mark.name = "PickRank"
 		name_box.add_child(rank_mark)
@@ -519,7 +542,18 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	line.add_child(mark_label)
 	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)
+	_fit_names(line, name_label, love if heart.length() > 1 else null)
 	return button
+
+
+## 이름 (♥ 상대 이름도)을 남은 자리에 맞춤: 다 들어가면 그대로, 모자라면 둘 다 말줄임. 나머지 글자는 안 잘림
+func _fit_names(line: HBoxContainer, name_label: Label, love: Label) -> void:
+	var want: float = _elide(name_label)
+	var want_love: float = _elide(love) if love != null else 0.0
+	var room: float = _width() - 12.0 - 8.0 - _scroll.get_v_scroll_bar().get_combined_minimum_size().x - line.get_combined_minimum_size().x
+	name_label.custom_minimum_size.x = clampf(want, 0.0, maxf(room - want_love, room / 2.0))
+	if love != null:
+		love.custom_minimum_size.x = clampf(want_love, 0.0, maxf(room - name_label.custom_minimum_size.x, 0.0))
 
 
 func _text(text: String, size_px: int, color: Color) -> Label:

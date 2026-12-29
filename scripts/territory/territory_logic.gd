@@ -699,7 +699,7 @@ func lord_meal() -> int:
 # ── 폐허 (day-play.md 9-1) ────────────────────────────
 
 ## 공사 현장 열기 (C-059 4장 · C-116): 놓을 때는 아무것도 안 묶음. 비용 전부를 need에 두고 (= 예비 현장),
-## 창고에 다 모인 순간 (놓은 순서대로) 한꺼번에 차감 → 보통 현장. 주문 순서를 적음
+## 창고에 다 모인 순간 한꺼번에 차감 → 보통 현장 (둘 다 되면 줄 위가 먼저). 주문 순서를 적음
 func open_site(b: Dictionary, cost: Dictionary) -> void:
 	var need: Dictionary = {}
 	for key: String in cost:
@@ -715,7 +715,7 @@ func open_site(b: Dictionary, cost: Dictionary) -> void:
 	if need.is_empty():
 		logistics.wake_builders()  # C-100: 노는 건축공이 그 순간 출발
 	else:
-		settle_pending_sites(true)  # 처음부터 다 있으면 (앞에 같은 자원을 기다리는 현장이 없을 때) 바로 보통 현장
+		settle_pending_sites(true)  # 처음부터 다 있으면 바로 보통 현장 (앞에 기다리는 현장이 있어도)
 
 
 ## 건축공이 붙을 수 있는 현장인가: 새로 짓기 · 업그레이드 중 (예비 현장 포함, 건축공은 build_queue에서 거름)
@@ -723,7 +723,7 @@ func is_build_site(b: Dictionary) -> bool:
 	return b.days_left > 0 or b.get("upgrading", false)
 
 
-# ── 예비 현장 (C-081 · C-116): 비용이 모자라도 놓고, 창고에 다 모이면 놓은 순서대로 한꺼번에 차감 ──
+# ── 예비 현장 (C-081 · C-116): 비용이 모자라도 놓고, 창고에 다 모인 현장부터 한꺼번에 차감 ──
 
 ## 아직 모자란 것이 있는 현장인가
 func is_pending_site(b: Dictionary) -> bool:
@@ -755,23 +755,16 @@ func pending_need_total(key: String) -> int:
 	return n
 
 
-## 예비 현장 정산 (C-116): 놓은 순서대로 보며, 모자란 것 (need)이 창고에 다 있으면 한꺼번에 차감 → 보통 현장.
-## 앞 현장이 기다리는 자원은 뒤 현장이 먼저 못 씀 (다른 자원만 쓰는 뒤 현장은 먼저 됨). quiet면 알림 없음 (놓자마자 된 경우)
+## 예비 현장 정산 (C-116): 줄 위에서부터 보며, 모자란 것 (need)이 창고에 다 있으면 한꺼번에 차감 → 보통 현장.
+## 모자란 현장은 건너뜀: 재료를 잡아 두지 않으니 뒤 현장이 먼저 될 수 있음. quiet면 알림 없음 (놓자마자 된 경우)
 var settling: bool = false
 func settle_pending_sites(quiet: bool = false) -> void:
 	if settling or buildings.is_empty() or logistics == null:
 		return
 	settling = true
-	var waiting: Dictionary = {}  # 앞 현장이 기다리는 자원
 	for b in pending_sites():
 		var need: Dictionary = b.need
-		var ready: bool = true
-		for key: String in need:
-			if waiting.has(key) or available(key) < int(need[key]):
-				ready = false
-		if not ready:
-			for key: String in need:
-				waiting[key] = true
+		if need.keys().any(func(key: String) -> bool: return available(key) < int(need[key])):
 			continue
 		wages.tag("spent", "건설")
 		pay(need)

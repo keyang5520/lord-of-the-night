@@ -118,6 +118,7 @@ static func dusk(scene: TerritoryScene) -> void:
 				GameStore.now.first_guide.say([TerritoryScene.FIRST_MEAL_LINE % [left, word]] as Array[String]))
 	if not scene.the_run.is_quiet_day() and scene.the_run.defense.hunters_due():  # 사냥꾼의 밤 (C-050): 출발 준비 화면이 저절로
 		scene.portal_after_report = false
+		scene.gate_map_after = false
 		scene.the_run.defense.hold_hunters()
 		scene.leaving = true
 		(func() -> void: leave_by_gate(scene, true)).call_deferred()
@@ -133,6 +134,7 @@ static func _after_audit(scene: TerritoryScene) -> void:
 	scene.report_box.visible = false
 	if scene.audit_stay():
 		scene.portal_after_report = false
+		scene.gate_map_after = false
 		scene.add_event("세바스: 오늘 밤은 손님방에 감찰관이 묵습니다. 관 속에서 얌전히 계시지요. (새벽까지 넘깁니다)")
 		_start_dawn_skip(scene)
 		return

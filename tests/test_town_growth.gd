@@ -495,7 +495,9 @@ func _test_home_tiers() -> void:
 	var p_skills: Dictionary = p.skills.duplicate()
 	t.rules.solo_percent = 0  # 취향은 test_town_homes에서
 	p.skills = {"wood": 2, "cook": 1}
-	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and t.book.rank_label(p) == "", "★2는 판자집도 괜찮음 · 이름 옆 글자 없음")
+	_check(not t.book.place_reasons(p).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집")) and t.book.rank_label(p) == "★2" and not t.book.rank_tip(p).contains("싫어함") and t.book.grade_text(p) == "★2", "★2는 판자집도 괜찮음 · 이름 옆 「★2」 · 툴팁은 품삯만 (%s)" % t.book.rank_tip(p))
+	p.skills = {}
+	_check(t.book.rank_label(p) == "" and t.book.grade_text(p) == "보통", "솜씨가 없으면 별 없음 · 등급 「보통」")
 	for star: int in [3, 4, 5]:
 		p.skills = {"wood": 1, "cook": star}
 		_check(has.call(p, "★%d에겐 초라한 집" % star, -5) and t.book.rank_label(p) == "★%d" % star and not bool(p.get("paid", false)),
@@ -690,7 +692,7 @@ func _test_artisans() -> void:
 	t.steel = 0
 	t.logistics.produce_one(smelter, "day")
 	_check(t.steel == 2, "명품 제련소: 강철 ×2 (%d)" % t.steel)
-	_check(int(p.skills.smith) == 1 and t.book.grade_text(p) == "보통", "장인 밑에서 일해도 ★은 그대로 (배운 장인 없음, C-330)")
+	_check(int(p.skills.smith) == 1 and t.book.grade_text(p) == "★1", "장인 밑에서 일해도 ★은 그대로 (배운 장인 없음, C-330)")
 	t.book.set_job(master, "")
 	_check(is_equal_approx(t.masterwork(smelter), 0.0), "장인이 자리를 비우면 명품 없음")
 	# 설계도
@@ -726,16 +728,16 @@ func _test_artisans() -> void:
 			raw.skills = {"smith": 4}
 	var back := TerritoryLogic.from_dict(t.map, t.rules, old)
 	_check(int(back.book.by_id(int(master.id)).skills.smith) == 5 and back.book.rank_label(back.book.by_id(int(master.id))) == "★5", "옛 저장의 장인 ★4 → ★5")
-	# 이름 옆 별이 붙은 사람 ⇔ 움막에서 −5 (모두)
+	# 가장 높은 솜씨가 ★3부터인 사람 ⇔ 움막에서 −5 (모두)
 	t.buildings.append({"uid": 9301, "id": "hovel", "pos": Vector2i(30, 30), "days_left": 0, "assigned": "", "level": 1, "upgrading": false})
 	var same: bool = true
 	for who in t.book.people:
 		var home_was: int = int(who.home)
 		who.home = 9301
 		var poor: bool = t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return String(x.text).ends_with("초라한 집") and int(x.value) == t.rules.home_paid_poor_mood)
-		same = same and (poor == (t.book.rank_label(who) != "" and not t.book.likes_alone(who)))
+		same = same and (poor == (t.book.rank_name(who) != "" and not t.book.likes_alone(who)))
 		who.home = home_was
-	_check(same, "이름 옆 별이 붙은 사람 ⇔ 움막에서 −5, 혼자가 편한 사람은 빼고 (%d명 다)" % t.book.people.size())
+	_check(same, "★3부터 ⇔ 움막에서 −5, 혼자가 편한 사람은 빼고 (%d명 다)" % t.book.people.size())
 	# 밤의 전리품 (C-054): 📐 설계도 · 👤 찾아온 사람
 	var run := _field_run()
 	run.spoils.edict_offer = PackedStringArray(["blueprint:donor_fountain", "visitor:farm", "visitor:wood:crone"])

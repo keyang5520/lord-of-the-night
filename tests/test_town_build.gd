@@ -13,6 +13,7 @@ func _tests() -> void:
 	_run("C-100: 건축공이 현장으로 바로 출발 (쉬다가 · 돌아가던 길 · 예비 현장)", _test_builder_react)
 	_run("업그레이드만 취소: 건물은 남고 낸 것은 돌아옴", _test_cancel_upgrade)
 	_run("C-081: 예비 현장 (모자라도 놓고 들어오는 대로 묶임)", _test_blueprint)
+	_run("공사 줄: 맨 위 재료가 모자라면 건너뛰고 다음 현장", _test_queue_skip)
 
 
 func _test_c307_blueprint() -> void:
@@ -387,6 +388,47 @@ func _test_builder_react() -> void:
 
 ## C-081 · C-116: 재료가 모자라도 놓음 → 예비 현장. 놓을 때는 아무것도 안 묶고, 창고에 비용이 다 모인 순간 한꺼번에 차감.
 ## 놓은 순서 유지 (앞 현장이 기다리는 자원은 뒤가 못 씀, 다른 자원만 쓰는 뒤 현장은 먼저 됨) · 맨 위로 · 철거 · 금화 · 저장 · 옛 저장
+func _test_queue_skip() -> void:
+	var t := _flat()
+	t.food = 999
+	t.gold = 100
+	t.stone = 0
+	t.wood = 0
+	var site := func(cell: Vector2i, need: Dictionary) -> Dictionary:  # 비용을 꾸민 현장
+		t.place("house", cell)
+		var b: Dictionary = t.buildings[-1]
+		b.cost = need.duplicate()
+		b.need = need.duplicate()
+		return b
+	var top: Dictionary = site.call(Vector2i(0, 0), {"wood": 20})
+	t.logistics.add("wood", 10)
+	var low: Dictionary = site.call(Vector2i(6, 0), {"wood": 5})
+	t.settle_pending_sites()
+	_check(not t.is_pending_site(low) and t.wood == 5 and t.build_queue().size() == 1, "맨 위가 나무 20을 기다려도 나무 5짜리는 바로 (남은 나무 %d)" % t.wood)
+	_check(t.is_pending_site(top) and t.pending_rank(top) == 1, "맨 위는 줄 맨 위에 재료 기다림으로 남음")
+	t.logistics.add("wood", 14)
+	_check(t.is_pending_site(top), "나무 19: 아직")
+	t.logistics.add("wood", 1)
+	_check(not t.is_pending_site(top) and t.wood == 0, "나무 20이 모이면 지어짐")
+	var first: Dictionary = site.call(Vector2i(12, 0), {"wood": 6})
+	var second: Dictionary = site.call(Vector2i(18, 0), {"wood": 6})
+	t.logistics.add("wood", 8)
+	_check(not t.is_pending_site(first) and t.is_pending_site(second) and t.wood == 2, "하나만 지을 수 있으면 위의 것")
+	t.demolish(int(second.uid))
+	t.wood = 0
+	var huge: Dictionary = site.call(Vector2i(24, 0), {"wood": t.logistics.capacity("wood") + 1})
+	var small: Dictionary = site.call(Vector2i(0, 8), {"wood": 5})
+	t.logistics.add("wood", 9999)
+	_check(t.is_pending_site(huge) and not t.is_pending_site(small), "맨 위 비용이 창고 상한보다 커도 뒤 건물이 지어짐")
+	# 업그레이드: 앞에 같은 재료를 기다리는 현장이 있어도 바로
+	low.days_left = 0
+	low.level = 1
+	low.upgrading = true
+	low.erase("need")
+	t.open_site(low, {"wood": 4})
+	_check(not t.is_pending_site(low) and t.is_pending_site(huge), "비용이 다 있는 업그레이드는 줄을 안 섬")
+
+
 func _test_blueprint() -> void:
 	var t := _flat()
 	t.food = 999
@@ -418,12 +460,11 @@ func _test_blueprint() -> void:
 	_check(t.pending_need_total("wood") == 12 and t.logistics.bound_line("wood") == "\n기다리는 현장에 필요 12", "툴팁 「기다리는 현장에 필요 12」 (%s)" % t.logistics.bound_line("wood"))
 	t.logistics.add("stone", 10)
 	_check(t.stone == 10 and t.is_pending_site(a), "돌 10: 첫째는 나무가 모자라 그대로 · 돌도 창고에 (%d)" % t.stone)
-	_check(t.is_pending_site(b), "둘째 (돌 · 금화)는 첫째가 기다리는 돌을 먼저 못 씀")
+	_check(t.is_pending_site(b), "둘째 (돌 · 금화)는 금화가 모자라 아직")
 	t.gold += 3
-	_check(t.is_pending_site(b) and t.gold == 3, "금화가 다 있어도 돌은 첫째가 기다려 줄 섬")
+	_check(not t.is_pending_site(b) and t.gold == 0 and t.stone == 6 and t.is_pending_site(a) and t.pending_rank(a) == 1, "금화가 모이면 첫째를 건너뛰고 둘째 차감 (돌 4 · 금화 3), 첫째는 줄 맨 위 그대로")
 	t.logistics.add("wood", 1)
 	_check(not t.is_pending_site(a) and t.wood == 0 and t.stone == 4 and t.bound(a) == {"wood": 6, "stone": 2}, "나무 6이 된 순간 첫째 비용 한꺼번에 차감 (나무 %d · 돌 %d)" % [t.wood, t.stone])
-	_check(not t.is_pending_site(b) and t.gold == 0, "첫째가 빠지면 둘째도 바로 (돌 4 · 금화 3 차감)")
 	# 다른 자원만 쓰는 뒤 현장은 먼저 됨
 	t.place("house", Vector2i(18, 0))
 	var d: Dictionary = t.buildings[-1]
@@ -435,7 +476,7 @@ func _test_blueprint() -> void:
 	t.logistics.add("wood", 6)
 	t.place("house", Vector2i(24, 0))
 	var e: Dictionary = _house_site(t)
-	_check(t.is_pending_site(e) and t.wood == 6, "처음부터 나무가 있어도 앞에 나무를 기다리는 현장이 있으면 줄을 섬")
+	_check(t.is_pending_site(e) and t.wood == 6, "나무가 있어도 돌이 없으면 기다림")
 	t.blueprint_first(int(e.uid))
 	_check(t.pending_rank(e) == 1 and t.is_pending_site(e), "맨 위로 → 1번째 (돌이 없어 아직)")
 	t.logistics.add("stone", 2)

@@ -98,6 +98,8 @@ func set_on(on: bool) -> void:
 	_t.guide_on = on
 	if not on:
 		_gs().first_guide.clear()
+		if scene.tabs != null:
+			scene.tabs.refresh()  # 1일에 안내를 끄면 [철거]가 바로 보임
 	_refresh()
 
 

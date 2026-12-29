@@ -140,6 +140,8 @@ var event_lines: Array[String] = []
 ## 포탈 확인 창 (screens.md ⑱) · 포탈 「예」로 낮을 빨리 감았나 (18:00 순서 다음 바로 사냥 맵, C-068)
 var portal_box: PanelContainer
 var portal_after_report: bool = false
+## 낮에 성의 포탈 「예」로 감았나: 18:00 순서 다음 포탈 지도가 저절로. 저장 안 함
+var gate_map_after: bool = false
 ## C-068: 새벽까지 빨리 감는 중 · 광장 축제 연출 (떠 있는 동안 시계 멈춤) · 22:00 「쉬시겠습니까?」 안내를 봤나
 var to_dawn: bool = false
 ## 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때 [저녁까지 ▶▶]로 감는 중 (18:00 · 창이 뜨면 멈춤). 저장 안 함
@@ -284,7 +286,7 @@ func _ready() -> void:
 	for line in terr.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		add_event(line)
 	refresh()
-	if the_run.prologue and the_run.quiet_day == 1 and terr.minute == 0 and terr.only_start_village() and terr.gate.gate_day != terr.day and not the_run.field_flags.has(TestPreset.NO_CUTSCENES):
+	if opening_due():
 		OpeningFlow.play_opening(self)
 	elif the_run.dawn_pending:
 		EveningFlow.start_dawn(self)
@@ -292,6 +294,11 @@ func _ready() -> void:
 		EveningFlow.after_dawn(self)
 	else:
 		terr.gate.open_today()  # 갈림길에 온 사람이 있으면 종이 울림 (C-220)
+
+
+## 새 게임 1일인데 오프닝 질문 (안내 받기 · 혼자 하기)에 아직 답하지 않았나
+func opening_due() -> bool:
+	return the_run.prologue and the_run.quiet_day == 1 and terr.minute == 0 and terr.only_start_village() and terr.gate.gate_day != terr.day and not the_run.field_flags.has(TestPreset.NO_CUTSCENES)
 
 
 # ── 낮 시계 (screens.md ⑧-1 ③, controls.md 1-1) ─────
@@ -1927,6 +1934,9 @@ func open_gate() -> void:
 		portal_after_report = false
 		leaving = true
 		(func() -> void: PortalSide.portal_go(self)).call_deferred()
+	elif gate_map_after:
+		gate_map_after = false
+		(func() -> void: PortalSide.open_portal_map(self, true)).call_deferred()
 
 
 var prep_asked: int = 0

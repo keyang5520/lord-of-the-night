@@ -173,11 +173,15 @@ func _run() -> void:
 	await process_frame
 	var yes: Button = _find_button(scene.talk, "안내 받기")
 	_check(yes != null and not t.guide_on, "오프닝: 「세바스의 안내를 받으시겠습니까?」")
+	scene.refresh()
+	_check(not (scene.tabs._dock_buttons["demolish"] as Button).visible, "답하기 전: [철거] 안 보임")
 	await _click(yes.global_position + yes.size / 2.0)
 	for i in 3:
 		await process_frame
 	_check(t.guide_on and guide.step.get("id", "") == "h_builder" and t.roads.is_empty() and gs.guide_busy() and paused and not scene.report_box.visible,
 		"예 → 면접 없이 바로 영지, 세바스 대화창 ① 토빈을 건축소에 · 길 깔기 단계 없음 (게임 멈춤, C-076 · C-150)")
+	scene.refresh()
+	_check(not (scene.tabs._dock_buttons["demolish"] as Button).visible, "[안내 받기]: 첫 벌목장 전엔 [철거] 안 보임")
 	_check(t.gate.applicants.is_empty() and t.gate.wanderers_waiting and t.book.builders().is_empty(), "06:00 갈림길은 비어 있고 토빈은 아직 칸 밖 (C-076)")
 	var who: Label = root.find_child("SebasName", true, false)
 	var name0: String = who.text if who != null else ""

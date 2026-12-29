@@ -263,6 +263,7 @@ func _guide_toggle() -> void:
 	await _press("AloneButton")
 	await _frames(3)
 	_check(not scene.terr.guide_on and not gs.guide_busy() and not paused, "혼자 하기 → 안내 꺼짐")
+	_check((scene.tabs._dock_buttons["demolish"] as Button).is_visible_in_tree(), "혼자 하기 → 1일 처음부터 [철거]")
 	await _esc()
 	await _press("PauseSettings")
 	await _press("GuideToggle")

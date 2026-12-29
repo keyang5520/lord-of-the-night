@@ -23,6 +23,17 @@ static func show_portal(scene: TerritoryScene, from_portal: bool = false) -> voi
 	scene.hud.close_popup()
 	if not from_portal:  # 갈림길로 나가면 포탈에서 고른 자리는 버림 (C-112 ④)
 		scene.the_run.portal_pick = ""
+	if _ask_closed(scene):
+		return
+	var evening: bool = scene.terr.dusk_day == scene.terr.day
+	var region: Dictionary = scene.the_run.departure_region(scene.the_run.next_night_day())
+	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
+		[], func() -> void: _portal_yes(scene), Callable(), {"yes_name": "PortalYes", "extra": [portal_info(scene)], "after": [portal_links(scene)]})
+	box.yes_button.disabled = region.is_empty()
+
+
+## 오늘 밤 못 나가는 까닭 창 (갈림길 · 성의 포탈 같이 씀): 사냥 없는 날 · 감찰관이 묵는 저녁 · 04:00 뒤. 띄웠으면 true
+static func _ask_closed(scene: TerritoryScene) -> bool:
 	var evening: bool = scene.terr.dusk_day == scene.terr.day
 	var closed: String = ""
 	if scene.the_run.is_quiet_day():  # 밤 사냥을 꺼 둔 날만 (C-037)
@@ -31,13 +42,10 @@ static func show_portal(scene: TerritoryScene, from_portal: bool = false) -> voi
 		closed = "오늘 밤은 나갈 수 없습니다.|세바스: 손님방에 감찰관이 묵고 있습니다."
 	elif evening and scene.terr.minute >= scene.terr.rules.gate_close_minute:
 		closed = "곧 동이 틉니다. 오늘 밤은 늦었습니다."
-	if closed != "":
-		ConfirmBox.ask(closed.get_slice("|", 0), [closed.get_slice("|", 1)] if closed.contains("|") else [], Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
-		return
-	var region: Dictionary = scene.the_run.departure_region(scene.the_run.next_night_day())
-	var box: ConfirmBox = ConfirmBox.ask("사냥 맵으로 이동하시겠습니까?" if evening else "아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 사냥 맵으로 이동하시겠습니까?",
-		[], func() -> void: _portal_yes(scene), Callable(), {"yes_name": "PortalYes", "extra": [portal_info(scene)], "after": [portal_links(scene)]})
-	box.yes_button.disabled = region.is_empty()
+	if closed == "":
+		return false
+	ConfirmBox.ask(closed.get_slice("|", 0), [closed.get_slice("|", 1)] if closed.contains("|") else [], Callable(), Callable(), {"no_only": true, "no_text": "닫기"})
+	return true
 
 
 ## 「검은 숲 · 미라벨 + 하겐 · 18:00 · 남은 밤 12시간」 한 줄 (갈림길 창 · 18:00 물음)
@@ -136,7 +144,7 @@ static func _gate_move_link(scene: TerritoryScene) -> Button:
 	return link
 
 
-## 포탈 건물 (C-171 · C-335, screens.md ⑱-2): 부서짐 · 고치는 중 · 꺼짐 = 작은 창, 켜졌으면 나갈 수 있는 저녁엔 포탈 지도, 그 밖엔 안내 글
+## 포탈 건물 (C-171 · C-335, screens.md ⑱-2): 부서짐 · 고치는 중 · 꺼짐 = 작은 창, 켜졌으면 저녁엔 포탈 지도, 낮엔 「해 질 녘까지 기다렸다가…」, 못 나가는 때엔 까닭 글
 static func show_portal_pick(scene: TerritoryScene) -> void:
 	scene.hud.close_popup()
 	var t: TerritoryLogic = scene.terr
@@ -152,7 +160,13 @@ static func show_portal_pick(scene: TerritoryScene) -> void:
 		ConfirmBox.ask("꺼진 포탈", ["성보다 오래된 돌문입니다. 지금은 꺼져 있습니다.", "밤에 마을의 포탈을 누르면 이 포탈과 이어집니다."], Callable(), Callable(), {"no_only": true, "no_text": "닫기", "after": [_gate_move_link(scene)]})
 		return
 	if scene.departure_shown() and not scene.the_run.defense.hunters_due():
-		_open_portal_map(scene)
+		open_portal_map(scene)
+		return
+	if _ask_closed(scene):
+		return
+	if t.dusk_day != t.day:
+		ConfirmBox.ask("아직 해가 떠 있습니다. 해 질 녘까지 기다렸다가 포탈로 나가시겠습니까?", ["이은 마을을 골라, 걷지 않고 거기서 밤을 시작합니다."],
+			func() -> void: _gate_wait(scene), Callable(), {"yes_name": "GateWaitYes", "no_name": "GateWaitNo"})
 		return
 	var level: int = scene.the_run.portal_level()
 	var notes: Array = ["해가 지고 갈림길에 횃불이 켜진 뒤 누르면, 이은 마을을 골라 거기서 밤을 시작합니다."]
@@ -161,7 +175,8 @@ static func show_portal_pick(scene: TerritoryScene) -> void:
 
 
 ## 저녁에 켜진 성의 포탈 (C-335): 포탈 지도에서 마을을 고르면 갈림길을 걷지 않고 바로 거기서 밤 시작
-static func _open_portal_map(scene: TerritoryScene) -> void:
+## after_wait = 낮에 「예」로 기다려 저절로 뜬 지도: 닫으면 「출발을 준비할까요?」도 「아니오」처럼 30분 뒤에
+static func open_portal_map(scene: TerritoryScene, after_wait: bool = false) -> void:
 	if is_instance_valid(scene.day_map) or scene.leaving:
 		return
 	var run: RunState = scene.the_run
@@ -184,10 +199,22 @@ static func _open_portal_map(scene: TerritoryScene) -> void:
 	window.closed.connect(func() -> void:
 		layer.queue_free()
 		scene.day_map = null
+		if after_wait:
+			scene.ask_day = scene.terr.day
+			scene.ask_off = false
+			scene.ask_at = int(scene.terr.minute) + scene.terr.rules.depart_ask_minutes
 		scene.refresh())
 	window.picked.connect(func(id: String) -> void: _leave_through(scene, id))
 	scene.day_map = window
 	layer.add_child(window)
+
+
+## 낮의 포탈 「예」: 갈림길처럼 남은 낮을 빨리 감음 → 18:00 순서 → 포탈 지도가 저절로 (TerritoryScene.open_gate)
+static func _gate_wait(scene: TerritoryScene) -> void:
+	scene.portal_after_report = false
+	scene.gate_map_after = true
+	scene.add_event("포탈: 남은 낮을 빨리 감는다")
+	scene.fast_to_dusk()
 
 
 ## 포탈로 나감: 갈림길로 나갈 때처럼 핑계는 한 번 물음
@@ -203,6 +230,7 @@ static func _leave_through(scene: TerritoryScene, id: String) -> void:
 static func _portal_yes(scene: TerritoryScene) -> void:
 	if scene.terr.dusk_day != scene.terr.day:
 		scene.portal_after_report = true
+		scene.gate_map_after = false
 		scene.add_event("갈림길: 남은 낮을 빨리 감는다")
 		scene.fast_to_dusk()
 		return
@@ -213,6 +241,7 @@ static func _portal_yes(scene: TerritoryScene) -> void:
 static func _portal_change(scene: TerritoryScene) -> void:
 	if scene.terr.dusk_day != scene.terr.day:
 		scene.portal_after_report = false
+		scene.gate_map_after = false
 		scene.fast_to_dusk()
 		if scene.day_done or scene.terr.dusk_day != scene.terr.day or scene.window_open():
 			return  # 18:00 순서가 창을 띄웠거나 (축제 · 감찰) 영지를 떠났음 → 다시 갈림길을 누르면 됨
