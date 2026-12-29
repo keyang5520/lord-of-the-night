@@ -1,13 +1,13 @@
 class_name NightMapArt
 extends RefCounted
-## 밤 지도 그림 (C-214): 배경 · 메달 · 글꼴 · 어둠 마스크를 한 곳에. 규칙은 모르고 그리는 재료만.
+## 밤 지도 그림 (C-214): 배경 · 메달 · 글꼴 · 구름 마스크를 한 곳에. 규칙은 모르고 그리는 재료만.
 ## 웹으로 치면 화면 하나가 쓰는 에셋 · 스타일 모듈. 그림 원본: art/source/night_map/*.aseprite (프레임 태그 = 아이콘 이름)
 
 ## 배경 그림 한 변 (px) = 지도 0~1
 const ART_SIZE: float = 3840.0
 ## 성 그림 · 마을이 차지하는 칸 (배경 px, 성 자리 기준): 길은 이 밖에서 시작
 const CASTLE_BOX: Rect2 = Rect2(-84, -146, 168, 214)
-## 어둠이 걷히는 반지름 (배경 px) · 마스크 한 변
+## 구름이 걷히는 반지름 (배경 px) · 마스크 한 변
 const LIGHT_RADIUS: float = 140.0
 const CASTLE_LIGHT: float = 270.0
 const MASK_SIZE: int = 960
@@ -115,12 +115,15 @@ class Ground extends Control:
 	var _mat: ShaderMaterial
 	var _ring: float = 0.0
 
-	func _init(mask: Texture2D) -> void:
+	func _init(mask: Texture2D, opening: Texture2D = null) -> void:
 		name = "NightGround"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_mat = ShaderMaterial.new()
 		_mat.shader = load("res://scripts/field/night_ground.gdshader")
 		_mat.set_shader_parameter("mask", mask)
+		_mat.set_shader_parameter("opening", opening)
+		_mat.set_shader_parameter("clouds", PixelArt.texture("night_map", "clouds"))
+		_mat.set_shader_parameter("art", ART_SIZE)
 		material = _mat
 
 	## 1막 원: 이 원 바깥은 안개 (radius 0 = 원 없음). 마스크의 초록 칸은 안개가 걷힌 큰길
@@ -130,6 +133,12 @@ class Ground extends Control:
 		if _ring != radius:
 			_ring = radius
 			queue_redraw()
+
+	## 걷히는 연출의 지금 모습 (NightClouds.wave 셋) · 큰길이 성에서 어디까지 열렸나 (지도 0~1)
+	func set_waves(waves: Array[Vector4], moving: bool, road_front: float) -> void:
+		_mat.set_shader_parameter("waves", waves)
+		_mat.set_shader_parameter("moving", moving)
+		_mat.set_shader_parameter("road_front", road_front)
 
 	## 안개 너머 주인들의 불빛: [[지도 자리 (0~1), 색]…] (4개까지)
 	func set_lamps(lamps: Array[Array]) -> void:
@@ -150,8 +159,15 @@ class Ground extends Control:
 		position = origin
 		size = side
 		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if span >= ART_SIZE else CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-		_mat.set_shader_parameter("cells", span)
+		_mat.set_shader_parameter("grain", _grain(span / ART_SIZE))
 		queue_redraw()
+
+	## 구름 한 도트가 배경 몇 px인가: 가까이는 배경 도트와 같게, 멀리는 화면에서 자글거리지 않게 두 배씩 크게
+	func _grain(scale_now: float) -> float:
+		var grain: float = 1.0
+		while grain * scale_now < 1.3:
+			grain *= 2.0
+		return grain
 
 	func _draw() -> void:
 		var tex: Texture2D = NightMapArt.background()
@@ -164,10 +180,11 @@ class Ground extends Control:
 		draw_texture_rect_region(tex, Rect2(-size * FOG_PAD, size * (1.0 + FOG_PAD * 2.0)), Rect2(-part * FOG_PAD, part * (1.0 + FOG_PAD * 2.0)), Color.WHITE, false, false)
 
 
-## 어둠 마스크: 보이는 자리마다 둥근 빛을 찍은 작은 그림 (바뀔 때만 한 번 다시 그림)
+## 구름 마스크: 보이는 자리마다 둥근 빛을 찍은 작은 그림 (바뀔 때만 한 번 다시 그림)
 class Mask extends SubViewport:
 	var _spots: Array[Vector3] = []
 	var _clear: Array[Vector3] = []
+	var _third: Array[Vector3] = []
 	var _canvas: Node2D
 
 	func _init() -> void:
@@ -187,12 +204,13 @@ class Mask extends SubViewport:
 		_canvas.draw.connect(_paint)
 		add_child(_canvas)
 
-	## spots: 밝은 곳 (빨강 칸) · clear: 1막 원 바깥의 안개가 걷힌 곳 (초록 칸). (지도 x, 지도 y, 반지름 배경 px)
-	func show_spots(spots: Array[Vector3], clear: Array[Vector3] = []) -> void:
-		if spots == _spots and clear == _clear:
+	## spots: 밝은 곳 (빨강 칸) · clear: 1막 원 바깥의 안개가 걷힌 곳 (초록 칸). (지도 x, 지도 y, 반지름 배경 px). 걷히는 연출용 마스크는 세 칸을 연출 셋의 새 자리로 씀
+	func show_spots(spots: Array[Vector3], clear: Array[Vector3] = [], third: Array[Vector3] = []) -> void:
+		if spots == _spots and clear == _clear and third == _third:
 			return
 		_spots = spots
 		_clear = clear
+		_third = third
 		_canvas.queue_redraw()
 		render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -201,6 +219,8 @@ class Mask extends SubViewport:
 			_stamp(s, Color.RED)
 		for s: Vector3 in _clear:
 			_stamp(s, Color.GREEN)
+		for s: Vector3 in _third:
+			_stamp(s, Color.BLUE)
 
 	func _stamp(s: Vector3, color: Color) -> void:
 		var r: float = s.z / ART_SIZE * MASK_SIZE

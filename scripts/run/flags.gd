@@ -15,6 +15,7 @@ const CLEARED: String = "cleared:"  # 한 번 비운 자리
 const LOOTED: String = "looted:"  # 턴 날
 const SEEN: String = "seen:"  # 본 자리 · 본 연출
 const SHOWN: String = "shown:"  # 안개가 걷힌 자리
+const CLOUDS: String = "clouds:"  # 구름이 걷히는 연출을 봄 (road · edict)
 const HEARD: String = "heard:"  # 소문으로 들은 숨은 자리
 const MAP: String = "map:"  # 지도로 아는 숨은 자리
 const USED: String = "used:"  # 다 쓴 자리

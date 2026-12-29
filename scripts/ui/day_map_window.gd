@@ -215,7 +215,7 @@ func _build_ui() -> void:
 	_zoom_changed()
 
 
-## 배경 그림 · 어둠 · 지도 겹 (포탈 지도 C-335도 같이 씀)
+## 배경 그림 · 구름 · 지도 겹 (포탈 지도 C-335도 같이 씀)
 func _build_map() -> void:
 	var bg := ColorRect.new()
 	bg.color = NightMapArt.OUTSIDE
@@ -223,7 +223,7 @@ func _build_map() -> void:
 	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.show_behind_parent = true
 	add_child(bg)
-	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 어둠 (C-214)
+	_mask = NightMapArt.Mask.new()  # 밤 지도와 같은 배경 그림 + 구름 (C-214)
 	add_child(_mask)
 	var ground_clip := Control.new()
 	ground_clip.name = "GroundClip"

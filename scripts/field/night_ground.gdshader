@@ -1,50 +1,129 @@
 shader_type canvas_item;
-// 밤 지도 바닥 (C-214): 배경 그림 + 어둠. mask 빨강 = 보이는 자리 둘레 (밝음), 가장자리는 5단계 디더.
-// 안 보이는 곳은 지형 윤곽만 남는 남색. 1막에는 성 둘레 원 (ring) 바깥이 짙은 안개, mask 초록 = 안개가 걷힌 큰길.
+// 밤 지도 바닥: 배경 그림 + 구름. mask 빨강 = 보이는 자리 둘레 (구름이 걷힌 곳), 초록 = 1막 원 바깥에서 열린 큰길.
+// 구름은 미리 그려 둔 무늬 (clouds: 점마다 덩이 한가운데 · 반지름 · 밝기, tools/make_night_clouds.gd)를 세 겹으로 되풀이.
+// 덩이 한가운데가 걷힌 곳에 들면 그 덩이가 통째로 작아지며 사라짐. 원 (ring) 바깥은 더 어둡고 안 걷힘.
 
 uniform sampler2D mask : filter_linear, repeat_disable;
-uniform float cells = 2560.0;  // 디더 한 칸 = 화면 1픽셀 (지도 한 변의 화면 길이)
-uniform vec3 night : source_color = vec3(0.04, 0.045, 0.1);
+uniform sampler2D opening : filter_linear, repeat_disable;  // 지금 열리는 곳 (빨강 · 초록 · 파랑 = 연출 셋)
+uniform vec4 waves[3];  // 연출마다: 열리기 시작하는 자리 (지도 0~1) · 구름이 밀려난 거리 (음수 = 그 자리에서 저절로) · 걷힌 정도 0~1
+uniform bool moving = false;  // 열리는 연출이 하나라도 있나
+uniform sampler2D clouds : filter_nearest, repeat_disable;
+uniform float art = 3840.0;  // 배경 그림 한 변 (px)
+uniform float grain = 1.0;  // 구름의 한 도트 = 배경 몇 px (멀리 볼수록 크게)
+uniform float drift = 2.5;  // 흐르는 빠르기 (구름 도트 / 초)
 uniform vec2 ring_center = vec2(0.5);
 uniform float ring = 0.0;  // 원 반지름 (지도 0~1), 0 = 원 없음
-uniform vec3 fog_color : source_color = vec3(0.3, 0.31, 0.44);
-uniform int lamps = 0;  // 안개 너머 주인들의 불빛 (안개 위에만 번짐)
+uniform float road_front = 9.0;  // 큰길이 성에서 이만큼까지 열림 (지도 0~1)
+uniform int lamps = 0;  // 원 바깥 주인들의 불빛: 구름을 안쪽에서 물들임
 uniform vec2 lamp_at[4];
 uniform vec4 lamp_color[4] : source_color;
-uniform float lamp_size = 0.075;  // 빛이 번지는 반지름 (지도 0~1)
+uniform float lamp_size = 0.065;  // 빛이 번지는 반지름 (지도 0~1)
 
-const int BAYER[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+const vec3 TONES[5] = vec3[5](vec3(0.155, 0.145, 0.27), vec3(0.235, 0.228, 0.4), vec3(0.32, 0.32, 0.525), vec3(0.41, 0.425, 0.64), vec3(0.5, 0.53, 0.745));
+const vec3 FAR_TONES[5] = vec3[5](vec3(0.06, 0.06, 0.1), vec3(0.095, 0.095, 0.15), vec3(0.135, 0.14, 0.205), vec3(0.18, 0.187, 0.265), vec3(0.225, 0.235, 0.325));
+const vec2 FLOW[3] = vec2[3](vec2(1.0, 0.25), vec2(0.7, -0.2), vec2(0.5, 0.35));
+const float FLAT = 1.25;  // 덩이가 옆으로 퍼진 정도 (tools/make_night_clouds.gd와 같은 값)
+const float SOFT = 0.02;  // 밀려나는 구름 끝의 폭 (지도 0~1)
+const float PUSH = 0.012;  // 구름이 밀려나는 거리
 
 float spot(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float cloud(vec2 p) {
+float haze(vec2 p) {
 	vec2 i = floor(p);
 	vec2 f = smoothstep(vec2(0.0), vec2(1.0), fract(p));
 	return mix(mix(spot(i), spot(i + vec2(1.0, 0.0)), f.x), mix(spot(i + vec2(0.0, 1.0)), spot(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-void fragment() {
-	vec3 col = texture(TEXTURE, UV).rgb;
-	ivec2 cell = ivec2(floor(UV * cells));
-	float d = (float(BAYER[(cell.y & 3) * 4 + (cell.x & 3)]) + 0.5) / 16.0;
-	vec2 seen = texture(mask, UV).rg;
-	float lit = clamp(floor(seen.r * 4.0 + d) / 4.0, 0.0, 1.0);
-	float lum = dot(col, vec3(0.3, 0.5, 0.2));
-	vec3 dark = night + vec3(lum * 0.16) + col * 0.14;
-	vec3 land = mix(dark, col, lit);
-	if (ring > 0.0) {
-		float puff = cloud(UV * 38.0) * 0.6 + cloud(UV * 95.0) * 0.4;
-		float fog = smoothstep(ring - 0.004, ring + 0.014, distance(UV, ring_center) + (puff - 0.5) * 0.012) * (1.0 - clamp(seen.g, 0.0, 1.0));
-		fog = clamp(floor(fog * 6.0 + d) / 6.0, 0.0, 1.0);
-		vec3 mist = fog_color * (0.55 + 0.6 * floor(puff * 6.0 + d) / 6.0);
-		for (int i = 0; i < lamps; i++) {
-			float near = clamp(1.0 - distance(UV, lamp_at[i]) / lamp_size + (puff - 0.5) * 0.25, 0.0, 1.0);
-			near = floor(near * near * 8.0 + d) / 8.0;
-			mist = mix(mist, lamp_color[i].rgb, clamp(near, 0.0, 1.0) * 0.8);
+// 걷힌 정도 (x) · 원 바깥에서 열린 큰길인가 (y)
+vec2 seen(vec2 p) {
+	vec2 m = texture(mask, p).rg;
+	if (moving) {
+		vec3 o = texture(opening, p).rgb;
+		for (int i = 0; i < 3; i++) {
+			vec4 w = waves[i];
+			m.r += o[i] * (w.z < 0.0 ? w.w : 1.0 - smoothstep(w.z - SOFT, w.z, distance(p, w.xy)));
 		}
-		land = mix(land, mist, fog * 0.94);
+		m.r = min(m.r, 1.0);
 	}
-	COLOR = vec4(land, 1.0);
+	m.g *= step(distance(p, ring_center), road_front);
+	return m;
+}
+
+bool is_far(vec2 p, float road) {
+	return ring > 0.0 && distance(p, ring_center) > ring && road < 0.5;
+}
+
+// 영주 쪽에서 바깥으로 밀려나는 만큼 (지도 0~1)
+vec2 pushed(vec2 p) {
+	vec2 sum = vec2(0.0);
+	if (moving) {
+		for (int i = 0; i < 3; i++) {
+			vec4 w = waves[i];
+			if (w.z >= 0.0) {
+				vec2 way = p - w.xy;
+				float far = length(way);
+				sum += way / max(far, 0.0001) * PUSH * (1.0 - w.w) * exp(-pow((far - w.z) / 0.03, 2.0));
+			}
+		}
+	}
+	return sum;
+}
+
+// 이 점을 덮은 덩이: xy = 덩이 한가운데 (지도 0~1), z = 밝기 0~4 (음수 = 구름 없음), w = 1이면 원 바깥 구름
+vec4 cloud(vec2 uv, vec2 here) {
+	vec2 slide = pushed(uv);
+	ivec2 p = ivec2(floor((uv - slide) * art / grain));
+	bool far_here = is_far(uv, here.y);
+	for (int i = 0; i < 3; i++) {
+		ivec2 flow = ivec2(floor(FLOW[i] * drift * TIME)) + ivec2(83, 47) * i;
+		ivec2 q = p - flow;
+		vec4 t = texelFetch(clouds, ivec2(q.x & 255, (q.y & 255) + i * 256), 0) * 255.0;
+		if (t.a < 1.0) {
+			continue;
+		}
+		vec2 off = floor(t.rg + 0.5) - 128.0;
+		vec2 mid = (vec2(p) + off + 0.5) * grain / art + slide;
+		vec2 there = seen(mid);
+		bool far = is_far(mid, there.y);
+		float open = far ? 0.0 : smoothstep(0.05, 0.55, there.x);
+		if (!far_here) {
+			open = max(open, smoothstep(0.45, 0.95, here.x));
+		}
+		if (length(off * vec2(1.0, FLAT)) < t.a / 8.0 * (1.0 - open)) {
+			return vec4(mid, floor(t.b / 63.0 + 0.5), far ? 1.0 : 0.0);
+		}
+	}
+	if (far_here || here.x < 0.12) {  // 덩이 사이 틈: 땅이 안 비치게
+		return vec4(uv, 0.0, far_here ? 1.0 : 0.0);
+	}
+	return vec4(uv, -1.0, 0.0);
+}
+
+void fragment() {
+	vec2 here = seen(UV);
+	vec4 c = cloud(UV, here);
+	vec3 col;
+	if (c.z >= 0.0) {
+		int tone = int(c.z);
+		float clump = 0.72 + 0.34 * haze(c.xy * art / grain / 95.0);  // 덩이 무리마다 밝기가 조금씩 다름
+		if (c.w < 0.5) {
+			col = TONES[tone] * clump;
+		} else {
+			col = FAR_TONES[tone] * clump;
+			for (int i = 0; i < lamps; i++) {
+				float near = clamp(1.0 - distance(mix(UV, c.xy, 0.5), lamp_at[i]) / lamp_size, 0.0, 1.0);
+				near = smoothstep(0.0, 0.75, near);
+				col = mix(col, lamp_color[i].rgb * (0.3 + 0.21 * float(tone)), near * 0.92);
+			}
+		}
+	} else {
+		col = texture(TEXTURE, UV).rgb;
+		vec2 above = UV - vec2(5.0, 9.0) * grain / art;  // 왼쪽 위 달빛 → 오른쪽 아래로 그림자
+		if (cloud(above, seen(above)).z >= 0.0) {
+			col = col * vec3(0.42, 0.42, 0.55);
+		}
+	}
+	COLOR = vec4(col, 1.0);
 }
