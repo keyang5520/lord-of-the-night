@@ -217,7 +217,7 @@ func _draw_portals(c: Control) -> void:
 	c.draw_rect(map_rect, VEIL)
 	var shining: Array[String] = lit_sites()
 	for s in _night.map.sites:  # 아직 안 이은 마을: 작고 어두운 포탈
-		if String(s.role) == "base" and not shining.has(String(s.id)):
+		if String(s.role) == "base" and _night.site_open(String(s.id)) and not shining.has(String(s.id)):
 			c.draw_texture_rect(DARK, Rect2((_site_pos(String(s.id)) - GATE_SMALL / 2.0).round(), GATE_SMALL), false, Color(0.6, 0.57, 0.68, 0.85))
 	var to: String = _going if _going != "" else _hover
 	if _targets.has(to):

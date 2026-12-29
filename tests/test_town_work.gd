@@ -476,10 +476,8 @@ func _test_auto_move_in() -> void:
 		t._complete_now(t.buildings[-1], "완공")
 		return t.buildings[-1]
 	var hovel: Dictionary = build.call("house", Vector2i(4, 4))
-	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.is_empty() and a.memories.filter(func(m: Dictionary) -> bool: return m.key == "together").size() == 1,
-		"오두막 완공 → ♥ 둘(피로와 상관없이)이 먼저 같이 들어감 · 기분 +5 「같은 집에 삶 ♥」 한 번")
-	var settled: Array[String] = t.life.take_notes()
-	_check(t.life.bond_of(int(a.id)).get("kind", "") == "couple" and settled.size() == 1 and settled[0].contains("같이 삽니다. ♥"), "자동 입주한 쌍은 연인 · 문장 한 줄 (%s)" % [settled])
+	_check(int(a.home) == int(hovel.uid) and int(d.home) == int(hovel.uid) and t.life.crushes.size() == 1,
+		"오두막 완공 → ♥ 둘(피로와 상관없이)이 먼저 같이 들어감 · 연인은 며칠 뒤")
 	_check(t.move_in_text == "오두막 완공: %s 외 1명이 들어가 삽니다" % [a.name if t.book.people.find(a) < t.book.people.find(d) else d.name] or t.move_in_text.begins_with("오두막 완공: ") and t.move_in_text.ends_with("외 1명이 들어가 삽니다"),
 		"알림 한 줄 (%s)" % t.move_in_text)
 	var e: Dictionary = mk.call("m", 95)

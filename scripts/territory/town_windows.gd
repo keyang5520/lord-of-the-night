@@ -301,6 +301,8 @@ static func open_journal(scene: TerritoryScene, start: String = "") -> void:
 	if scene.windows_up() or scene.the_run == null or scene.the_run.quests == null:
 		return
 	scene.hud.close_popup()
+	GameStore.now.guide_mark("first_side_quest")  # 일지를 열었으면 「일지」 안내는 끝 (버튼 · J · ✦ 줄 어느 길이든)
+	GameStore.now.first_guide.stop_ring_at("JournalButton")
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	scene.add_child(layer)

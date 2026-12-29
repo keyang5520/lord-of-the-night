@@ -19,6 +19,9 @@ const TAG: int = 13
 ## 오른쪽 상자 안 글 너비
 const BOX_W: float = 380.0
 const GRID_ROWS: int = 3
+## 장비 칸에 붙는 낀 사람 모습의 가장 긴 변 (C-345). 이보다 작은 도트는 원래 크기 그대로
+const FACE_MAX: float = 32.0
+static var _trims: Dictionary = {}
 const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
 ## 무대 장비 칸 자리 (무대 안 왼쪽 위 모서리): 무기는 왼쪽, 방어구 · 장신구는 오른쪽
 const SLOT_POS: Dictionary = {"weapon": Vector2(24, 128), "armor": Vector2(330, 66), "accessory": Vector2(330, 178)}
@@ -483,17 +486,8 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 	_corner(cell, "+%d%s" % [int(g.plus), " 착용" if worn_here else ""], Vector2(5, 1), Color(1.0, 0.5, 0.5) if worn_here else Color.WHITE)
 	if String(g.element) != "":
 		_corner(cell, BattleTypes.element_name(BattleTypes.ELEMENT_IDS[g.element]), Vector2(CELL.x - 32, 1), Color(1.0, 0.7, 0.4))
-	if not worn_here and wearer != "":
-		var face := TextureRect.new()
-		face.texture = portrait(wearer)
-		face.texture_filter = PortraitArt.filter_for(face.texture)  # 그린 초상은 부드럽게 줄임 (C-232)
-		face.custom_minimum_size = Vector2(18, 18)
-		face.size = Vector2(18, 18)
-		face.position = CELL - Vector2(22, 22)
-		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(face)
+	if wearer != "":  # 낀 사람의 작은 모습: 지금 보는 사람 · 다른 사람 모두 (C-345)
+		_wearer_face(cell, wearer)
 	var reason: String = run.gear_rack.equip_block_reason(unit_id, g)
 	if reason != "":
 		cell.modulate = Color(1, 1, 1, 0.4)
@@ -509,6 +503,41 @@ func _gear_cell(g: Dictionary, key: String) -> Button:
 		if picked == "":
 			_update_compare(key, uid))
 	return cell
+
+
+## 장비 칸 오른쪽 아래에 낀 사람의 작은 모습 (C-345): 영주 · 이름 있는 동료는 영지 도트, 없으면 카드 얼굴
+func _wearer_face(cell: Button, wearer: String) -> void:
+	var tex: Texture2D = PixelArt.hunter(run.hunter(wearer)) if wearer != "lord" else PixelArt.unit(wearer)
+	if tex == null:
+		tex = portrait(wearer)
+	if tex == null:
+		return
+	tex = _trimmed(tex)
+	var box: Vector2 = tex.get_size() * minf(1.0, FACE_MAX / maxf(tex.get_width(), tex.get_height()))
+	var face := TextureRect.new()
+	face.name = "WearerFace"
+	face.texture = tex
+	face.texture_filter = PortraitArt.filter_for(tex)  # 그린 초상은 부드럽게 줄임, 도트는 또렷하게
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.size = box
+	face.position = (CELL - box - Vector2(3, 3)).floor()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_child(face)
+	# 이름은 왼쪽으로 붙여 모습과 안 겹치게. 장신구는 오른쪽 아이콘이 이미 자리를 비움
+	cell.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if cell.icon == null:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			(cell.get_theme_stylebox(state) as StyleBoxFlat).content_margin_right = box.x + 5.0
+
+
+## 도트 둘레의 빈 곳을 잘라 냄 (동료 도트는 40×40 안에 사람이 작게 있음)
+static func _trimmed(tex: Texture2D) -> Texture2D:
+	if not _trims.has(tex):
+		var crop := AtlasTexture.new()
+		crop.atlas = tex
+		crop.region = Rect2(tex.get_image().get_used_rect())
+		_trims[tex] = crop
+	return _trims[tex]
 
 
 ## [장착] / [해제] · 더블클릭: 안 낀 것 = 장착 (다른 동료가 끼던 것도 가져옴), 낀 것 = 해제

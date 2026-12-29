@@ -5,6 +5,7 @@ extends "res://tests/support/town_test.gd"
 func _tests() -> void:
 	_run("C-005: 집 직접 배정 · 기분 미리보기", _test_home_pref)
 	_run("C-287: 사는 사람 바꾸기 (맞바꿈 · 노숙 · 모험가 · ♥)", _test_swap_home)
+	_run("집마다 맞는 영지민 (혼자가 편함 · 둘만의 집 · 들어가는 순서)", _test_home_fit)
 	_run("C-197: 일 없는 영지민의 산책", _test_stroll)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
 	_run("영지민: 사혈 정책·빼기·우선", _test_donation)
@@ -87,13 +88,106 @@ func _test_swap_home() -> void:
 	t.hunters = [] as Array[Dictionary]
 	# 서로 좋아하는 둘
 	settle.call([one.uid, one.uid, two.uid, two.uid, 0])
-	t.life.crushes = [[int(a.id), int(c.id)]]
+	t.life.crushes = []
+	t.life.couples = [[int(a.id), int(c.id)]]
+	var with_a: String = "둘만의 집"
+	_check((book.home_mood_preview(c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)) and not (book.swap_home_preview(a, c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)), "빈자리로 가면 「둘만의 집」, 그 사람과 바꾸면 없음")
+	_check((book.swap_home_preview(b, c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)), "같은 집의 다른 사람과 바꾸면 「둘만의 집」")
+	t.life.crushes = t.life.couples
 	t.life.couples = []
-	var with_a: String = "♥ %s 함께 삶" % BattleTypes.josa(String(a.name), "과", "와")
-	_check((book.home_mood_preview(c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)) and not (book.swap_home_preview(a, c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)), "빈자리로 가면 「함께 삶」, 그 사람과 바꾸면 없음")
-	_check((book.swap_home_preview(b, c, one.uid).reasons as Array).any(func(r: String) -> bool: return r.begins_with(with_a)), "같은 집의 다른 사람과 바꾸면 「함께 삶」")
 	_check(book.swap_home(a, c, one) and t.life.couples.is_empty() and t.life.crushes.size() == 1, "좋아하는 둘을 맞바꿔도 연인이 안 됨")
 	t.life.crushes = []
+
+
+## 집마다 맞는 사람: 혼자가 편한 사람 = 움막 · 연인 · 부부 = 오두막 · 여관은 덤 없음
+func _test_home_fit() -> void:
+	var t := _flat()
+	var book: ResidentBook = t.book
+	book.people.clear()
+	var solo: Array[Dictionary] = []
+	var rest: Array[Dictionary] = []
+	for i in 200:
+		var p: Dictionary = book.make("migrant", "human", {"gender": "m" if i % 2 == 0 else "f", "skills": {"wood": 1}})
+		(solo if book.solo_nature(p) else rest).append(p)
+	_check(solo.size() >= 50 and solo.size() <= 70 and book.solo_nature(book.make("native", "human", {"name": "토빈"})) and not book.solo_nature({"id": "h1"}), "열에 셋은 혼자가 편함 (200명 중 %d) · 토빈은 늘 · 동료는 없음" % solo.size())
+	var has := func(who: Dictionary, text: String) -> int:
+		for x: Dictionary in book.place_reasons(who):
+			if x.text == text:
+				return int(x.value)
+		return 0
+	var hut := _put_building(t, "hovel", Vector2i(0, 0))
+	var house := _put_building(t, "house", Vector2i(8, 0))
+	var inn := _put_building(t, "dormitory", Vector2i(0, 8))
+	var one: Dictionary = solo[0]
+	var man: Dictionary = rest.filter(func(p: Dictionary) -> bool: return p.gender == "m")[0]
+	var woman: Dictionary = rest.filter(func(p: Dictionary) -> bool: return p.gender == "f")[0]
+	book.people.assign([one, man, woman])
+	one.home = hut.uid
+	_check(has.call(one, "혼자 사는 집") == 20 and book.mood_reasons(one).any(func(x: Dictionary) -> bool: return x.text == "혼자 사는 집"), "움막에 혼자 → 「혼자 사는 집 +20」")
+	man.home = hut.uid
+	_check(has.call(man, "혼자 사는 집") == 0 and has.call(one, "혼자 사는 집") == 0, "취향이 없으면 없음 · 둘이 살면 사라짐")
+	one.home = inn.uid
+	_check(has.call(one, "혼자 사는 집") == 0 and has.call(one, "여관") == -8, "여관은 혼자 있어도 없음")
+	one.home = house.uid
+	t.hunters = [{"id": "h1", "name": "가렛", "star": 2, "home": 0}] as Array[Dictionary]
+	_check(has.call(one, "혼자 사는 집") == 20, "오두막에 혼자 살아도 받음")
+	t.hunters[0].home = house.uid
+	_check(has.call(one, "혼자 사는 집") == 0, "동료가 같이 살면 혼자가 아님")
+	t.hunters = [] as Array[Dictionary]
+	hut.level = 2
+	one.home = hut.uid
+	man.home = 0
+	one.skills = {"cook": 3}
+	man.skills = {"cook": 3}
+	_check(has.call(one, "★3에겐 초라한 집") == 0, "혼자가 편한 ★3은 판자집도 괜찮음")
+	one.home = 0
+	man.home = hut.uid
+	_check(has.call(man, "★3에겐 초라한 집") == -5, "다른 ★3은 −5 그대로")
+	# 연인 · 부부
+	t.life.couples = [[int(man.id), int(woman.id)]]
+	man.home = house.uid
+	woman.home = house.uid
+	_check(has.call(man, "둘만의 집") == 20 and has.call(woman, "둘만의 집") == 20, "연인이 오두막에 → 둘 다 +20")
+	man.home = inn.uid
+	woman.home = inn.uid
+	_check(has.call(man, "둘만의 집") == 0, "여관에 같이 살면 더해지는 기분 없음")
+	t.life.couples = [[int(one.id), int(woman.id)]]
+	_check(not book.likes_alone(one) and book.solo_nature(one), "연인이 되면 혼자 취향 대신 둘의 규칙")
+	t.life.couples = []
+	_check(book.likes_alone(one), "짝이 떠나면 원래 취향으로")
+	# 자동 입주: 피로와 상관없이 맞는 사람 먼저, 맞는 사람이 없어도 빈자리는 참
+	t.buildings.clear()
+	for p: Dictionary in book.people:
+		p.home = 0
+		p.home_pref = 0
+		p.fatigue = 90
+	one.fatigue = 0
+	hut = _put_building(t, "hovel", Vector2i(0, 0))
+	book.assign_homes()
+	_check(int(one.home) == int(hut.uid), "움막은 혼자가 편한 사람 먼저")
+	one.home = 0
+	man.fatigue = 0
+	woman.fatigue = 0
+	one.fatigue = 90
+	t.life.crushes = [[int(man.id), int(woman.id)]]
+	t.buildings.clear()
+	house = _put_building(t, "house", Vector2i(8, 0))
+	book.assign_homes()
+	_check(int(man.home) == int(house.uid) and int(woman.home) == int(house.uid) and int(one.home) == 0, "오두막은 ♥인 둘 먼저")
+	t.life.crushes = []
+	t.buildings.clear()
+	inn = _put_building(t, "dormitory", Vector2i(0, 8))
+	hut = _put_building(t, "hovel", Vector2i(0, 0))
+	for p: Dictionary in book.people:
+		p.home = 0
+	book.assign_homes()
+	_check(int(man.home) == int(inn.uid) and int(woman.home) == int(inn.uid) and int(one.home) == int(hut.uid), "여관은 나머지 먼저, 혼자가 편한 사람은 비어 있는 움막")
+	t.buildings.clear()
+	hut = _put_building(t, "hovel", Vector2i(0, 0))
+	book.people.assign([man])
+	man.home = 0
+	book.assign_homes()
+	_check(int(man.home) == int(hut.uid), "맞는 사람이 없어도 빈자리는 참")
 
 
 ## 일 없는 영지민의 산책 (C-197)

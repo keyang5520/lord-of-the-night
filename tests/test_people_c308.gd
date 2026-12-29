@@ -208,7 +208,7 @@ func _star4_joins() -> void:
 	_check(said.contains("관리인 숙소가 없어") and said.contains("영주 집에서 잡니다") and said.contains("절반만"), "결과 글에 잠자리 (%s)" % said)
 	for i in 4:
 		run.add_supervisor(2, "관리인%d" % i)
-	_check(run.rescue_log.recruit_room("sup") != "", "게시판 영입 쪽지는 여전히 막힘 (%s)" % run.rescue_log.recruit_room("sup"))
+	_check(run.rescue_log.recruit_room("sup").contains("가득"), "게시판 영입 쪽지는 4명 제한만 봄 (%s)" % run.rescue_log.recruit_room("sup"))
 	_check(run.rescue_log.recruit_note("sup").size() == 1 and run.rescue_log.recruit_note("hunter") == ["자리가 없으면 손님방에서 기다려요"], "확인 창 글: 관리인은 잠자리 · 밤 동료는 그대로")
 	# 옛 저장: 기다리는 마르타가 일지에 「떠남」으로 적힘
 	run.quests.waiting.append("rc_cook")

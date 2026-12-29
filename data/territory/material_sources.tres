@@ -177,7 +177,7 @@ rows = Array[Dictionary]([{
 }, {
 "building": "",
 "material": "ledger_scrap",
-"text": "도적 야영지나 상단 행렬을 더 털면",
+"text": "도적 야영지나 상단 행렬을 털면",
 "when": "night"
 }, {
 "building": "",
@@ -242,7 +242,7 @@ rows = Array[Dictionary]([{
 }, {
 "building": "",
 "material": "alch_oil",
-"text": "도적 야영지를 더 털면",
+"text": "도적 야영지를 털면",
 "when": "night"
 }, {
 "building": "shop",
@@ -332,6 +332,6 @@ rows = Array[Dictionary]([{
 }, {
 "building": "",
 "material": "gate",
-"text": "이웃 영지 끝의 문지기(♛)를 쓰러뜨리면 (흔적 3개로 열림)",
+"text": "동쪽 큰길 끝의 금니 바르그(♛)를 쓰러뜨리면 (10일 밤이 지나면 내려옴)",
 "when": "night"
 }])

@@ -234,6 +234,8 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 			var pay: Label = _card_line(inner, "일하면 품삯 하루 %d" % _t.wages.star_wage(p), 13, Color(1, 1, 1, 0.6))
 			pay.name = "GateWage"
 		_card_line(inner, "특성: %s" % trait_name, 14)
+		if _t.book.solo_nature(p) and (a.get("family", []) as Array).is_empty() and String(a.get("couple", "")) == "":
+			_card_line(inner, ResidentBook.SOLO_TEXT, 14).name = "GateSolo"
 		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
 			_card_line(inner, "♥ 함께: %s %s · %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?"), _t.book.years_text(member)], 13, GOLD)
 	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)

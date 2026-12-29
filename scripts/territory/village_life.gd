@@ -26,13 +26,13 @@ var confessed: Array = []
 var confess_seen: bool = false
 ## 고백한 다음 날 「같은 방」 바람을 먼저 낼 쌍 [[남 id, 여 id], …]
 var together_queue: Array = []
-## 서로 좋아하는 쌍 (축제에서 고백, 아직 같은 집에 안 삶) [[남 id, 여 id], …]
+## 서로 좋아하는 쌍 (축제의 고백 · 함께 지내다가) [[남 id, 여 id], …]
 var crushes: Array = []
-## 연인 (서로 좋아하던 둘이 같은 집에 살게 됨, C-256) [[남 id, 여 id], …]. 따로 살게 돼도 연인
+## 연인 (서로 좋아하던 둘이 같은 집에서 며칠을 이어 삶) [[남 id, 여 id], …]. 따로 살게 돼도 연인
 var couples: Array = []
-## settle()의 문장을 notes에 안 넣음 (place_together · 고백이 문장을 돌려줄 때)
-var quiet_settle: bool = false
-## 아직 사건 기록에 안 옮긴 「…에 같이 삽니다. ♥」 (10분 tick이 옮기고, 화면에서 집을 바꾸면 take_notes로 바로)
+## 둘이 이어서 함께 지낸 날수 {"작은 id_큰 id": 날}. 남남이면 같은 일터나 집 · ♥면 같은 집. 하루라도 갈리면 지워지고, 단계가 오르면 0부터
+var bond_days: Dictionary = {}
+## 아직 사건 기록에 안 옮긴 「…가 연인이 됐습니다. ♥」 (10분 tick이 옮김)
 var notes: Array[String] = []
 const BOND_WORD: Dictionary = {"spouse": "부부", "couple": "연인", "crush": "서로 좋아함"}
 ## 지금 바람 {person, kind, day} ({} = 없음) · 다음 바람이 올 수 있는 때 (날 × 10000 + 분)
@@ -186,30 +186,88 @@ func bond_pairs() -> Array:
 	return out
 
 
-## 서로 좋아하는 둘이 같은 집에 살게 되면 연인 + 기분 +5 「같은 집에 삶 ♥」 (한 번만, C-256). 문장 ("" = 아님)
-func settle(a: Dictionary, b: Dictionary) -> String:
-	if a.is_empty() or b.is_empty() or int(a.home) == 0 or int(a.home) != int(b.home):
-		return ""
-	var i: int = crushes.find_custom(func(pair: Array) -> bool: return pair.has(int(a.id)) and pair.has(int(b.id)))
-	if i < 0:
-		return ""
+## 같은 집에 삶 (노숙은 아님)
+func _same_home(a: Dictionary, b: Dictionary) -> bool:
+	return int(a.get("home", 0)) != 0 and int(a.home) == int(b.get("home", 0))
+
+
+## ♥ 상대와 같은 집에 사나
+func with_partner(person_id: int) -> bool:
+	var bond: Dictionary = bond_of(person_id)
+	var book: ResidentBook = _terr().book
+	return not bond.is_empty() and _same_home(book.by_id(person_id), book.by_id(int(bond.id)))
+
+
+## 같은 건물 칸에 앉음 (노는 사람끼리는 아님)
+func _same_work(a: Dictionary, b: Dictionary) -> bool:
+	return int(a.work) != 0 and String(a.job) != "idle" and int(a.work) == int(b.work)
+
+
+func _days_key(a: int, b: int) -> String:
+	return "%d_%d" % [mini(a, b), maxi(a, b)]
+
+
+## 새벽마다 한 번: 함께 지낸 날수를 세고, 차면 서로 좋아함 → 연인 → 부부. 한 쌍은 하루에 한 단계만
+func grow_bonds() -> void:
 	var t: TerritoryLogic = _terr()
-	couples.append(crushes[i])
-	crushes.remove_at(i)
-	t.book.add_memory_text(a, "together", "같은 집에 삶 ♥", 5, 3)
-	t.book.add_memory_text(b, "together", "같은 집에 삶 ♥", 5, 3)
-	return "%s %s %s에 같이 삽니다. ♥" % [BattleTypes.josa(String(a.name), "과", "와"), BattleTypes.josa(String(b.name), "이", "가"), t.home_name(t.by_uid(int(a.home)))]
+	var r: TerritoryRules = _rules()
+	var counted: Dictionary = {}
+	for pair: Array in couples.duplicate():
+		if _count_home_day(pair, counted) >= r.bond_marry_days and t.rng.randf() < r.bond_marry_chance:
+			_step_up(pair, "married", "부부가 됨 ♥", "%s 부부가 됐습니다. ♥", counted)
+			couples.erase(pair)
+			for i in 2:
+				var p: Dictionary = t.book.by_id(int(pair[i]))
+				p.spouse = int(pair[1 - i])
+				(p.family as Array).append(int(pair[1 - i]))
+	for pair: Array in crushes.duplicate():
+		if _count_home_day(pair, counted) >= r.bond_lover_days:
+			_step_up(pair, "together", "같은 집에 삶 ♥", "%s 연인이 됐습니다. ♥", counted)
+			crushes.erase(pair)
+			couples.append(pair)
+	var ready: Array = _count_near_days(counted)
+	if not ready.is_empty() and t.rng.randf() < r.bond_near_chance:  # 영지에서 하루 한 번만 굴림
+		var pair: Array = ready[t.rng.randi_range(0, ready.size() - 1)]
+		_step_up(pair, "confess", "서로 좋아하게 됨 ♥", "%s 서로 좋아하게 됐습니다. ♥", counted)
+		crushes.append(pair)
+	bond_days = counted
 
 
-## 이 사람이 집에 들어간 뒤: 서로 좋아하는 상대와 같은 집이면 settle (문장은 사건 기록에, quiet_settle이면 돌려주기만)
-func settle_person(p: Dictionary) -> String:
-	var bond: Dictionary = bond_of(int(p.get("id", 0)))
-	if bond.is_empty() or bond.kind != "crush":
-		return ""
-	var line: String = settle(p, _terr().book.by_id(int(bond.id)))
-	if line != "" and not quiet_settle:
-		notes.append(line)
-	return line
+## ♥인 쌍이 같은 집이면 하루를 더해 counted에 적음. 이어 산 날수 (갈렸으면 0)
+func _count_home_day(pair: Array, counted: Dictionary) -> int:
+	var book: ResidentBook = _terr().book
+	if not _same_home(book.by_id(int(pair[0])), book.by_id(int(pair[1]))):
+		return 0
+	var key: String = _days_key(int(pair[0]), int(pair[1]))
+	counted[key] = int(bond_days.get(key, 0)) + 1
+	return int(counted[key])
+
+
+## 정이 들 수 있는 짝 없는 남녀의 날수를 셈. 날이 찬 쌍 [[남 id, 여 id], …]
+func _count_near_days(counted: Dictionary) -> Array:
+	var book: ResidentBook = _terr().book
+	var ready: Array = []
+	var single: Array[Dictionary] = book.people.filter(func(p: Dictionary) -> bool: return bond_of(int(p.id)).is_empty() and not book.solo_nature(p))
+	for m: Dictionary in single:
+		if m.gender != "m":
+			continue
+		for f: Dictionary in single:
+			if f.gender != "f" or (m.family as Array).has(f.id) or not (_same_home(m, f) or _same_work(m, f)):
+				continue
+			var key: String = _days_key(int(m.id), int(f.id))
+			counted[key] = int(bond_days.get(key, 0)) + 1
+			if int(counted[key]) >= _rules().bond_near_days:
+				ready.append([int(m.id), int(f.id)])
+	return ready
+
+
+## 단계가 오름: 둘 다 기분 (고백과 같은 값) · 사건 기록 한 줄 · 날수는 0부터
+func _step_up(pair: Array, key: String, text: String, line: String, counted: Dictionary) -> void:
+	var book: ResidentBook = _terr().book
+	for id: int in pair:
+		book.add_memory_text(book.by_id(id), key, text, _rules().confession_mood, _rules().confession_mood_days)
+	notes.append(line % confess_names(pair))
+	counted[_days_key(int(pair[0]), int(pair[1]))] = 0
 
 
 func take_notes() -> Array[String]:
@@ -224,6 +282,9 @@ func forget_person(person_id: int) -> void:
 		for i in range(list.size() - 1, -1, -1):
 			if (list[i] as Array).has(person_id):
 				list.remove_at(i)
+	for key: String in bond_days.keys():
+		if key.split("_").has(str(person_id)):
+			bond_days.erase(key)
 
 
 ## 고백 쌍 수: 남녀가 각 1명 이상이면 1쌍 · 짝 없는 어른 N명마다 1쌍 더 · 최대 M쌍 (축제에 모인 사람만)
@@ -281,14 +342,10 @@ func confess() -> Array[String]:
 				if (couples[i2] as Array).has(int(a.id)) or (couples[i2] as Array).has(int(b.id)):
 					couples.remove_at(i2)
 			crushes.append(pair)
+			bond_days.erase(_days_key(int(a.id), int(b.id)))  # 고백한 날부터 셈
 		confessed.append(pair)
 		lines.append("광장 축제: %s 서로 좋아하게 됐습니다. ♥" % confess_names(pair))
-		quiet_settle = true
-		var moved_in: String = settle(a, b)  # 이미 같은 집이면 그 자리에서 연인 (다음 날 「같은 방」 바람 없음)
-		quiet_settle = false
-		if moved_in != "":
-			lines.append(moved_in)
-		else:
+		if not _same_home(a, b):  # 이미 같은 집이면 「같은 방」 바람 없음
 			together_queue.append(pair)
 	return lines
 
@@ -327,13 +384,10 @@ func place_together(index: int, home_uid: int = 0) -> String:
 		return "둘이 같이 살 빈 집이 없습니다. (2인용 집을 하나 더)"
 	a.home = 0
 	b.home = 0
-	quiet_settle = true  # 문장은 돌려주고 화면이 기록 (사건 기록에 두 번 안 남게)
 	var ok: bool = t.book.set_home(a, home_uid) and t.book.set_home(b, home_uid)
-	quiet_settle = false
 	if not ok:
 		return "둘이 같이 살 빈 집이 없습니다."
-	var line: String = settle(a, b)
-	return line if line != "" else "%s %s %s에 같이 삽니다. ♥" % [BattleTypes.josa(String(a.name), "과", "와"), BattleTypes.josa(String(b.name), "이", "가"), t.home_name(t.by_uid(home_uid))]
+	return "%s %s %s에 같이 삽니다. ♥" % [BattleTypes.josa(String(a.name), "과", "와"), BattleTypes.josa(String(b.name), "이", "가"), t.home_name(t.by_uid(home_uid))]
 
 
 ## 아무도 안 사는 집 (2명 이상, 딱 두 사람짜리 먼저). 없으면 0
@@ -366,7 +420,7 @@ func crush_of(person_id: int) -> int:
 func tick(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	lines.append_array(take_notes())  # 같은 집에 살게 된 ♥ 둘 (C-256)
+	lines.append_array(take_notes())  # 단계가 오른 ♥ 둘
 	# 광장 축제 (C-068): 20:00 고백 · 매시 소문 한 줄 · 22:00 해산
 	if festival_today():
 		if t.minute == _confession_minute():
@@ -381,7 +435,7 @@ func tick(lines: Array[String]) -> void:
 	if not TerritoryRules.act_off("wish") and wish.is_empty() and not together_queue.is_empty() and t.minute >= r.together_wish_minute and t.minute < t.work_end():
 		var pair: Array = together_queue.pop_front()
 		var i: int = crush_of(int(pair[0]))
-		if i >= 0 and (crushes[i] as Array).has(int(pair[1])):
+		if i >= 0 and (crushes[i] as Array).has(int(pair[1])) and not with_partner(int(pair[0])):
 			wish = {"person": int(pair[t.rng.randi_range(0, 1)]), "kind": "together", "day": t.day}
 			next_wish = _now() + r.wish_every
 			lines.append("%s의 바람: 「%s」" % [t.book.by_id(int(wish.person)).name, wish_text()])
@@ -439,7 +493,7 @@ func _has_condition(p: Dictionary, kind: String) -> bool:
 		"snore":
 			return int(p.home) != 0 and String(t.by_uid(int(p.home)).get("id", "")) == "dormitory"
 		"together":
-			return crush_of(int(p.id)) >= 0
+			return crush_of(int(p.id)) >= 0 and not with_partner(int(p.id))
 		"flowers":
 			return t.day >= 2 and t.count_built("flowerbed") == 0
 		"tired":
@@ -451,7 +505,7 @@ func _fulfilled(p: Dictionary, kind: String) -> bool:
 	var t: TerritoryLogic = _terr()
 	match kind:
 		"together":
-			return crush_of(int(p.id)) < 0 and int(p.home) != 0
+			return with_partner(int(p.id))
 		"tired":
 			return int(p.fatigue) < _rules().wish_tired - 20 or String(p.get("shift", "day")) == "rest"
 		"flowers":
@@ -535,6 +589,7 @@ func charmed(p: Dictionary) -> bool:
 # ── 일기 · 서재 ──────────────────────────────────────
 
 func start_day() -> void:
+	grow_bonds()
 	_start_people = _terr().book.population()
 	if not together_queue.is_empty():  # 어젯밤 고백 → 오늘 07:00 첫 바람은 「같은 방」 (C-068)
 		next_wish = mini(next_wish, _terr().day * 10000 + _rules().together_wish_minute)
@@ -581,7 +636,7 @@ func page(id: String) -> Dictionary:
 
 func to_dict() -> Dictionary:
 	return {"festival_rolled_day": festival_rolled_day, "festival_day": festival_day, "festival_count": festival_count, "confessed": confessed.duplicate(true),
-		"confess_seen": confess_seen, "together_queue": together_queue.duplicate(true), "crushes": crushes.duplicate(true), "couples": couples.duplicate(true), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
+		"confess_seen": confess_seen, "together_queue": together_queue.duplicate(true), "crushes": crushes.duplicate(true), "couples": couples.duplicate(true), "bond_days": bond_days.duplicate(), "wish": wish.duplicate(), "next_wish": next_wish, "gaze_day": gaze_day, "gaze_used": gaze_used,
 		"diary": diary.duplicate(true), "pages": pages.duplicate(), "unread": unread}
 
 
@@ -596,6 +651,9 @@ func load_dict(d: Dictionary) -> void:
 	couples.clear()
 	for pair in d.get("couples", []):
 		couples.append([int(pair[0]), int(pair[1])])
+	bond_days.clear()  # 없으면 (옛 저장) 불러온 날부터 셈
+	for key: String in d.get("bond_days", {}):
+		bond_days[key] = int(d.bond_days[key])
 	confessed.clear()
 	for pair in d.get("confessed", []):
 		confessed.append([int(pair[0]), int(pair[1])])

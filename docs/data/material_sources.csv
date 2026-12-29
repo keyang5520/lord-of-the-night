@@ -33,7 +33,7 @@ smoked,day,smokehouse,고기를 훈제함
 beast_sinew,night,,서쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 서쪽 길의 채집
 beast_sinew,night,,거미 · 박쥐 떼 · 늑대인간 정찰병이 떨어뜨림
 ledger_scrap,night,,동쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 동쪽 길의 채집
-ledger_scrap,night,,도적 야영지나 상단 행렬을 더 털면
+ledger_scrap,night,,도적 야영지나 상단 행렬을 털면
 faded_scripture,night,,남쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 남쪽 길의 채집
 faded_scripture,night,,마을 사제 · 은도끼 수도사가 떨어뜨림
 ore_husk,night,,북쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 북쪽 길의 채집
@@ -46,7 +46,7 @@ votive_wax,night,,마을 사제 · 은도끼 수도사가 떨어뜨림
 mana_ore,night,,북쪽 갱도의 채집
 mana_ore,shop,shop,장날에 묶음으로 삼
 rune_stone,night,,북쪽 드워프와 싸워 이기면 · 북쪽 길의 채집
-alch_oil,night,,도적 야영지를 더 털면
+alch_oil,night,,도적 야영지를 털면
 alch_oil,shop,shop,묶음으로 삼
 mana_stone,day,mana_grinder,마석 원석 2로 하나를 만듦
 arcane_ink,day,alchemy_lab,월광초와 영혼 재로 만듦
@@ -64,4 +64,4 @@ ember_core,night,,드워프 국경 사령관을 쓰러뜨리면
 temper_stone,night,,보물 상자에서 가끔 나옴 · 드워프 마을의 룬 새김이
 residents,day,,빈 침대가 있는 집을 지으면 새벽에 새 영지민이 찾아옴
 strong,night,,이웃 영지 안쪽 길의 강적(♛)을 쓰러뜨리면 (서장의 잿빛 송곳니는 안 셈)
-gate,night,,이웃 영지 끝의 문지기(♛)를 쓰러뜨리면 (흔적 3개로 열림)
+gate,night,,동쪽 큰길 끝의 금니 바르그(♛)를 쓰러뜨리면 (10일 밤이 지나면 내려옴)

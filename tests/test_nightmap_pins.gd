@@ -17,7 +17,7 @@ func _tests() -> void:
 	_run("C-318: 재료를 얻는 칸 (연구 창에서 연 지도)", _test_material_sites)
 	_run("C-169: 재료 길잡이 (방향 글자 · 핀 창 마법 재료)", _test_material_hints)
 	_run("C-172: 출처 없는 재료 4개 (잔불의 핵 · 화약 · 금니 조각 · 강화석)", _test_missing_drops)
-	_run("털기 위험 (C-118): 레벨 누적 · 정예 · 보상 배율 · 지면 다 잃음", _test_loot_more)
+	_run("한 칸에 전투 한 번: 도적 · 창고 · 유적 · 공방 · 교회 순찰대 · 옛 저장", _test_one_fight)
 	_run("밤의 전리품 맞추기 (C-129): 금색 보장 · 7승 / 1~3승 · 문지기 두 번 · 6번째 칸", _test_spoils_fit)
 	_run("글 이벤트 · 나그네", _test_events)
 	_run("글 이벤트 데이터 (CSV → tres)", _test_event_data)
@@ -354,12 +354,10 @@ func _test_won_hunts() -> void:
 		var win: NightMapLogic = _night(6)
 		win.night_length = 99999
 		win.battle_requested.connect(func(_r: Dictionary) -> void: pass)
-		var fights: Array = ["wolf"] if kind != "bandit" else ["wolf", "wolf", "wolf"]
-		win.pins = {"w_t1": _pin(kind, "w_t1", fights)}
+		win.pins = {"w_t1": _pin(kind, "w_t1", ["wolf"])}
 		win.move_to("w_t1")
 		win.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-		var more: bool = win.site_work.pin_options().any(func(o: Dictionary) -> bool: return String(o.label).begins_with("더 털기"))
-		_check(win.spent_site("w_t1") and more == (kind == "bandit"), "%s: 이기면 끝난 칸%s" % [kind, " · 그 밤 「더 털기」는 됨" if more else ""])
+		_check(win.spent_site("w_t1") and win.pin_at("w_t1").is_empty(), "%s: 이기면 바로 끝난 칸" % kind)
 		var back: int = 0
 		for seed in range(20):
 			var next: NightMapLogic = _night(7)
@@ -372,7 +370,7 @@ func _test_won_hunts() -> void:
 		var lose: NightMapLogic = _night(6)
 		lose.night_length = 99999
 		lose.battle_requested.connect(func(_r: Dictionary) -> void: pass)
-		lose.pins = {"w_t1": _pin(kind, "w_t1", fights)}
+		lose.pins = {"w_t1": _pin(kind, "w_t1", ["wolf"])}
 		lose.move_to("w_t1")
 		lose.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 		_check(not lose.spent_site("w_t1"), "%s: 지면 안 끝남" % kind)
@@ -401,7 +399,7 @@ func _test_won_hunts() -> void:
 	old.pins.w_t4.event_battle = true
 	var load_back: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())), load("res://data/field/rules.tres"))
 	_check(load_back.pin_at("w_t1").is_empty() and load_back.spent_site("w_t1") and load_back.pin_tooltip("w_t1").contains(NightMapLogic.SPENT_LINE), "밤 중간 저장의 반복 사냥 핀은 사라지고 회색 ✓")
-	_check(load_back.pins.has("w_t2") and load_back.pins.has("w_t4"), "「더 털기」 중 · 글에서 난 전투 핀은 남음")
+	_check(load_back.pin_at("w_t2").is_empty() and load_back.spent_site("w_t2") and not load_back.pin_at("w_t4").is_empty(), "한 번 이긴 채 저장한 야영지는 끝난 칸 · 글에서 난 전투 핀은 남음")
 	# 끝난 칸엔 어떤 전투도 다시 안 놓임 (C-332): 남작군 ⚑ · 늑대 무리 · 창고도
 	var once: NightMapLogic = _night(9)
 	for s in once.map.sites:
@@ -728,47 +726,49 @@ func _test_missing_drops() -> void:
 	_check(int(NightMapLogic.HIDDEN.forgotten_forge.loot.get("steel", 0)) == 1, "숨은 자리 잊힌 대장간: 잔불의 핵 대신 강철 (속성은 2막)")
 
 
-## C-118 털기 위험: 털 때마다 적 +1레벨 · 보상 ×1.5 누적 · 2번째 털기부터 정예 · 지면 그 자리에서 얻은 것을 다 잃음
-func _test_loot_more() -> void:
-	var night: NightMapLogic = _night(6, ["lord", "blacksmith"])
-	night.night_length = 99999
-	night.rules.loot_more_elite_chance = 1.0
-	night.rules.loot_more_good_chance = 1.0
-	var camp: Dictionary = night.pins_maker.make_pin("bandit", "e_b0_1", [])
-	_check(camp.battles.size() == 1 + night.rules.loot_more_max, "도적 야영지: 첫 전투 + 더 털기 %d번" % night.rules.loot_more_max)
-	camp.level = 3
-	night.pins = {"e_b0_1": camp}
-	night.party_power = 1.0  # 해골 0이면 싸우기 전에 「싸우지 않고 이기기」를 물으니 약한 파티로
-	_stand(night, "e_t3")
-	var asks: Array[Dictionary] = []
-	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
-	night.move_to("e_b0_1")
-	_check(asks.size() == 1 and int(asks[0].enemy_level) == 3 and is_equal_approx(float(asks[0].gold_mult), 1.0), "첫 전투: 레벨 · 보상 그대로")
-	night.site_work.add_loot("gold", 20)  # 첫 전투에서 얻은 것
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	var label: String = night.site_work.pin_options()[0].label
-	_check(label.begins_with("더 털기") and label.contains("적 Lv+1") and label.contains("보상 ×1.5") and label.contains("금고") and label.contains("지면") and not label.contains("정예"), "첫 털기 미리 보기: %s" % label)
-	night.site_work.act("fight")
-	_check(asks.size() == 2 and int(asks[1].enemy_level) == 4 and is_equal_approx(float(asks[1].gold_mult), 1.5) and is_equal_approx(float(asks[1].blood_mult), 1.5), "첫 털기: 적 +1레벨 · 보상 ×1.5")
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(int(night.loot.gold) == 20 + night.rules.bandit_vault_gold and not night.pin_at("e_b0_1").is_empty(), "첫 털기를 이기면 금고, 한 번 더 털 수 있음")
-	label = night.site_work.pin_options()[0].label
-	_check(label.contains("적 Lv+2") and label.contains("정예 100%") and label.contains("보상 ×2.25") and night.pin_tooltip("e_b0_1").contains("더 털기:"), "두 번째 털기 미리 보기: %s" % label)
-	var save: Dictionary = night.to_dict()
-	night.site_work.act("fight")
-	_check(asks.size() == 3 and int(asks[2].enemy_level) == 5 and is_equal_approx(float(asks[2].gold_mult), 2.25) and (asks[2].enemies as Array)[-1] == "bandit_raider", "두 번째 털기: 적 +2레벨 · 보상 ×2.25 · 정예가 섞임 (%s)" % [asks[2].enemies])
-	var specials: int = night.specials.size()
-	var kinds: int = night.loot.size()
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(night.pin_at("e_b0_1").is_empty() and (night.specials.size() > specials or night.loot.size() > kinds), "끝까지 털면 좋은 보상 (확률 25%, 여기선 100%)")
-	# 지면 다 잃음
-	var lost: NightMapLogic = NightMapLogic.from_dict(save, night.rules)
-	lost.rng.seed = 7
-	lost.loot["wood"] = 5  # 다른 자리에서 얻은 것은 남음
-	lost.battle_requested.connect(func(_r: Dictionary) -> void: pass)
-	lost.site_work.act("fight")
-	lost.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
-	_check(int(lost.loot.get("gold", 0)) == 0 and int(lost.loot.get("alch_oil", 0)) == 0, "털다가 지면 그 자리에서 얻은 것 (금화 · 금고)을 모두 잃음 (%s)" % [lost.loot])
+## 한 칸에 전투 한 번: 다섯 종류 모두 한 번 이기면 끝, 금고 · 창고 물건은 그 자리에서. 큰 싸움은 그대로 이어 싸움
+func _test_one_fight() -> void:
+	for want: Array in [["bandit", "e_b0_1"], ["ruin", "s_t3"], ["depot", "n_t12"], ["workshop", "n_t14"], ["church", "s_t4"]]:
+		var kind: String = want[0]
+		var at: String = want[1]
+		var night: NightMapLogic = _night(6, ["lord", "blacksmith"])
+		night.night_length = 99999
+		night.party_power = 1.0  # 해골 0이면 싸우기 전에 「싸우지 않고 이기기」를 물으니 약한 파티로
+		var asks: Array[Dictionary] = []
+		night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
+		var pin: Dictionary = night.pins_maker.make_pin(kind, at, [])
+		_check((pin.battles as Array).size() == 1, "%s: 전투 1 (%s)" % [kind, pin.battles])
+		night.pins = {at: pin}
+		night.site = at
+		night.fight.request_pin_battle(pin)
+		_check(asks.size() == 1 and int(asks[0].enemy_level) == int(pin.level), "%s: 적 레벨 그대로" % kind)
+		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+		var said: Array = night.site_work.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
+		_check(night.pin_at(at).is_empty() and not said.has("fight"), "%s: 이기면 끝, 이어 싸우는 단추 없음 (%s)" % [kind, said])
+		match kind:
+			"bandit":
+				_check(int(night.loot.get("gold", 0)) == night.rules.bandit_vault_gold and int(night.loot.get("alch_oil", 0)) == 1, "야영지: 금고가 그 전투에서 (%s)" % night.loot)
+			"depot":
+				_check(int(night.loot.get("plank", 0)) == 20 and int(night.loot.get("steel", 0)) == 10 and int(night.loot.get("meat", 0)) == 10, "창고: 판자 · 강철 · 고기가 그 전투에서 (%s)" % night.loot)
+			"ruin":
+				_check(int(night.loot.get("gold", 0)) > 0, "유적: 보물상자")
+			"workshop":
+				_check(int(night.loot.get("steel", 0)) == 10 and night.specials.any(func(x: Dictionary) -> bool: return String(x.get("id", "")) == "blast_furnace"), "공방: 설계도 · 강철")
+	var calc: NightMapLogic = _night(6)
+	_check(calc.fight.research_amount(calc.map.site("e_t3"), "bandit") == calc.rules.research_win + calc.rules.research_extra, "도적 야영지 장부 쪽지 덤 +1")
+	_check((calc.pins_maker.make_pin("baron", "e_t3", []).battles as Array).size() == 2 and (calc.pins_maker.make_pin("siege", "n_t12", []).battles as Array).size() == 2, "남작군 · 포위는 그대로 이어 싸움")
+	# 이어 싸우던 때의 밤 중간 저장
+	var old: NightMapLogic = _night(6)
+	var fresh: Dictionary = _pin("workshop", "n_t14", ["dwarf_shield|dwarf_shield|dwarf_gunner", "dwarf_shield|turret|dwarf_gunner"])
+	var ruin: Dictionary = _pin("ruin", "s_t3", ["ghoul", "ghoul"])
+	ruin.index = 1
+	var baron: Dictionary = _pin("baron", "e_t3", ["road_patrol", "road_patrol"])
+	baron.index = 1
+	old.pins = {"w_t1": _pin("bandit", "w_t1", ["bandit", "wolf", "wolf"]), "n_t14": fresh, "s_t3": ruin, "e_t3": baron}
+	var back: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(old.to_dict())), old.rules)
+	_check(back.pin_at("w_t1").battles == ["bandit"] and back.pin_at("n_t14").battles == [NightMapLogic.WORKSHOP_GROUP], "옛 저장: 안 싸운 핀은 전투 하나로")
+	_check(back.pin_at("s_t3").is_empty() and int(back.loot.get("gold", 0)) > 0, "옛 저장: 한 번 이긴 유적은 보물상자를 받고 끝 (%s)" % back.loot)
+	_check((back.pin_at("e_t3").battles as Array).size() == 2 and int(back.pin_at("e_t3").index) == 1, "옛 저장: 남작군은 그대로")
 
 
 ## C-129 밤의 전리품: 금색 보장 = 강한 몹 처치 · 가장 깊은 거점 (20칸) 첫 밤 · 포위 방어 승리 · 7승 · 현상수배 / 1~3승 금색 절반 / 문지기 밤만 두 번 (최대 2) / 첫 문지기 → 칙령 6번째 칸
@@ -903,12 +903,6 @@ func _test_night_blood_third() -> void:
 	# 한 번에 받는 선택은 적어도 1
 	var small: NightMapLogic = _night(6)
 	_check(small.blood_gain(1) == 1 and small.gain_blood(1) == 1 and int(small.loot.blood) == 1, "한 번에 받는 피는 최소 1")
-	# 털다가 지면 누적도 되돌림
-	var greedy: NightMapLogic = _night(6)
-	greedy.site = "w_t1"
-	greedy.pins = {"w_t1": _pin("bandit", "w_t1", ["bandit", "bandit"])}
-	greedy.site_work.add_loot("blood", 1, 4)
-	_check(int(greedy.pins.w_t1.gained_blood) == 4 and int(greedy.pins.w_t1.gained.blood) == 1, "털기: 이 자리에서 얻은 피를 따로 적음")
 	# 교회 순찰대: 매혹 값은 영지 피에서
 	var patrol: NightMapLogic = _night(6)
 	patrol.pins = event_pin.call("event", "church_patrol")

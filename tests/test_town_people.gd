@@ -85,7 +85,7 @@ func _test_children() -> void:
 		t.advance_day()
 		t.start_day()
 	_check(t.book.population() == 2 and t.residents == 2, "짝이 맞아도 아이가 안 생김 (영지민 %d)" % t.book.population())
-	_check(is_equal_approx(t.food_need_exact(), 3.2), "하루 음식 (대충): 영지민 2 × 1.6 = 3.2인분")
+	_check(is_equal_approx(t.food_need_exact(), 4.4), "하루 음식 (대충): 영지민 2 × 2.2 = 4.4인분")
 	# 옛 저장 (C-062 전): 아이 → 바로 어른 영지민
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	d.book["children"] = [{"id": 99, "name": "꼬마", "gender": "f", "mother": int(greta.id), "father": int(hans.id), "born_day": 1, "satiety": 60}]
@@ -96,7 +96,7 @@ func _test_children() -> void:
 	_check(not JSON.stringify(copy.to_dict()).contains("\"children\""), "저장에 아이 목록 없음")
 
 
-## C-256: ♥ 관계 세 가지 (서로 좋아함 · 연인 · 부부) · 같은 집이면 연인 · 떠나면 지움 · ♥인 둘만 +3
+## C-256: ♥ 관계 세 가지 (서로 좋아함 · 연인 · 부부) · 같은 집에서 3일이면 연인 · 5일 더 살면 부부 · 떠나면 지움
 func _test_bonds() -> void:
 	# 부부: 떠돌이 한스 · 그레타
 	var w := _open(TerritoryLogic.new(load("res://data/territory/home_basin.tres"), load("res://data/territory/rules.tres")))
@@ -146,35 +146,49 @@ func _test_bonds() -> void:
 	t.book.set_home(a, 9201)
 	_check(t.life.bond_of(int(a.id)).kind == "crush" and t.life.take_notes().is_empty(), "한 사람만 들어가면 아직 서로 좋아함")
 	t.book.set_home(b, 9201)
+	t.life.grow_bonds()
+	t.life.grow_bonds()
+	_check(t.life.bond_of(int(a.id)).kind == "crush" and t.life.take_notes().is_empty(), "같은 집 2일: 아직 서로 좋아함")
+	t.book.set_home(a, 9203)
+	t.life.grow_bonds()
+	t.book.set_home(a, 9201)
+	t.life.grow_bonds()
+	t.life.grow_bonds()
+	_check(t.life.bond_of(int(a.id)).kind == "crush", "하루라도 갈라지면 다시 셈")
+	var saved := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(saved.life.bond_days == t.life.bond_days and saved.life.bond_days.values().has(2), "저장해도 함께 지낸 날수 그대로 (%s)" % saved.life.bond_days)
+	t.life.grow_bonds()
 	var together := func(who: Dictionary) -> int:
 		return who.memories.filter(func(m: Dictionary) -> bool: return m.key == "together").size()
 	var notes: Array[String] = t.life.take_notes()
-	_check(t.life.bond_of(int(a.id)).kind == "couple" and t.life.bond_text(b).ends_with("연인") and together.call(a) == 1 and together.call(b) == 1 and notes.size() == 1,
-		"직접 같은 집에 넣어도 연인 · 기분 +5 한 번 · 문장 한 줄 (%s)" % [notes])
+	_check(t.life.bond_of(int(a.id)).kind == "couple" and t.life.bond_text(b).ends_with("연인") and together.call(a) == 1 and together.call(b) == 1 and notes.size() == 1 and notes[0].ends_with("연인이 됐습니다. ♥"),
+		"같은 집에서 3일을 이어 살면 연인 · 기분 +5 한 번 · 문장 한 줄 (%s)" % [notes])
 	t.book.set_home(a, 9203)
 	t.book.set_home(a, 9201)
 	_check(together.call(a) == 1 and t.life.bond_of(int(a.id)).kind == "couple", "나갔다 다시 들어와도 +5는 한 번 · 따로 살아도 연인")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.life.bond_of(int(a.id)).get("kind", "") == "couple", "저장하고 불러와도 연인")
-	# ♥인 둘이면 여관에서도 +3
+	_grow_up(t, a, b)
+	# 둘만의 집
 	var plus := func(who: Dictionary) -> bool:
-		return t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return String(x.text).begins_with("♥ ") and int(x.value) == t.rules.home_together_mood)
+		return t.book.place_reasons(who).any(func(x: Dictionary) -> bool: return x.text == "둘만의 집" and int(x.value) == t.rules.home_couple_mood)
+	_check(plus.call(a) and plus.call(b), "오두막에 같이 살면 둘 다 「둘만의 집」")
 	t.book.set_home(a, 9203)
 	t.book.set_home(b, 9203)
-	_check(plus.call(a) and plus.call(b), "♥인 둘이면 여관에서도 둘 다 +3")
-	# 한집에 사는 남남이 고백하면 바로 연인 · 같은 방 바람 없음
+	_check(not plus.call(a) and not plus.call(b), "여관이면 없음")
+	# 한집에 사는 남남이 고백하면 서로 좋아함부터 · 같은 방 바람 없음
 	t.book.set_home(c, 9202)
 	t.book.set_home(d, 9202)
-	_check(not plus.call(c) and t.life.bond_of(int(c.id)).is_empty(), "남남인 남녀가 같은 집: ♥ 없음 · +3 없음")
+	_check(not plus.call(c) and t.life.bond_of(int(c.id)).is_empty(), "남남인 남녀가 같은 집: ♥ 없음")
 	t.life.festival_day = t.day
 	t.life.festival_rolled_day = t.day
 	for q in [c, d]:
 		q.festival_day = t.day
 	var lines: Array[String] = t.life.confess()
-	_check(t.life.bond_of(int(c.id)).get("kind", "") == "couple" and plus.call(c) and t.life.together_queue.is_empty() and lines.size() == 2 and lines[0].ends_with("서로 좋아하게 됐습니다. ♥"),
-		"한집의 남남이 고백 → 바로 연인 · +3 (%s)" % [lines])
+	_check(t.life.bond_of(int(c.id)).get("kind", "") == "crush" and t.life.together_queue.is_empty() and lines.size() == 1 and lines[0].ends_with("서로 좋아하게 됐습니다. ♥"),
+		"한집의 남남이 고백 → 서로 좋아함부터 (%s)" % [lines])
 	# 떠나보내면 상대의 관계가 비고 다시 고백 대상
-	t.book.dismiss(d)
+	t.book.dismiss([d] as Array[Dictionary])
 	_check(t.life.bond_of(int(c.id)).is_empty() and t.life._single(c) and c.memories.any(func(m: Dictionary) -> bool: return m.text == "짝을 떠나보냄") and not t.life.couples.any(func(x: Array) -> bool: return x.has(int(d.id))),
 		"한쪽을 떠나보내면 관계가 지워지고 다시 고백할 수 있음")
 	# 노숙하는 연인은 새 집에 같이 · 나머지는 피로 순
@@ -187,6 +201,54 @@ func _test_bonds() -> void:
 	t.buildings = t.buildings.filter(func(x: Dictionary) -> bool: return int(x.uid) != 9202 and int(x.uid) != 9203)
 	t.book.assign_homes()
 	_check(int(a.home) == 9201 and int(b.home) == 9201 and int(c.home) == 0, "노숙하는 연인이 먼저 같이 들어감 (피로 높은 혼자보다)")
+
+
+## 연인 → 부부 (5일 더 이어 산 뒤 확률) · 남남 → 서로 좋아함 (4일 · 하루 한 쌍 · 혼자가 편한 사람과 가족은 빼고)
+func _grow_up(t: TerritoryLogic, a: Dictionary, b: Dictionary) -> void:
+	var u := TerritoryLogic.from_dict(t.map, t.rules.duplicate(true), t.to_dict())
+	u.rules.bond_marry_chance = 1.0
+	u.rules.bond_near_chance = 1.0
+	u.rules.solo_percent = 0
+	var life: VillageLife = u.life
+	life.bond_days.clear()
+	for i in 4:
+		life.grow_bonds()
+	_check(life.bond_of(int(a.id)).kind == "couple", "연인은 5일을 더 살기 전에는 부부가 안 됨")
+	life.take_notes()
+	life.grow_bonds()
+	var said: Array[String] = life.take_notes()
+	_check(life.bond_of(int(a.id)).kind == "spouse" and int(u.book.by_id(int(b.id)).spouse) == int(a.id) and life.couples.is_empty() and said.any(func(l: String) -> bool: return l.ends_with("부부가 됐습니다. ♥")), "5일째 새벽 → 부부 (%s)" % [said])
+	# 남남: 같은 일터 4일
+	u.book.people.clear()
+	life.crushes.clear()
+	for g: String in ["m", "f", "m", "f"]:
+		var p: Dictionary = u.book.make("migrant", "human", {"gender": g})
+		p.work = 9203
+		p.job = "gather"
+		u.book.people.append(p)
+	for i in 3:
+		life.grow_bonds()
+	_check(life.crushes.is_empty(), "같은 일터 3일: 아직")
+	life.grow_bonds()
+	_check(life.crushes.size() == 1 and life.take_notes().size() == 1, "4일째 새벽 → 한 쌍만 서로 좋아함")
+	life.crushes.clear()
+	u.rules.solo_percent = 100
+	life.grow_bonds()
+	_check(life.crushes.is_empty(), "혼자가 편한 사람은 정이 안 듦")
+	u.rules.solo_percent = 0
+	life.bond_days.clear()
+	for p: Dictionary in u.book.people:
+		p.family = u.book.people.map(func(q: Dictionary) -> int: return int(q.id))
+	for i in 6:
+		life.grow_bonds()
+	_check(life.crushes.is_empty(), "가족끼리도 안 됨")
+	for p: Dictionary in u.book.people:
+		p.family = []
+		p.work = 0
+		p.job = "idle"
+	for i in 6:
+		life.grow_bonds()
+	_check(life.crushes.is_empty(), "노는 사람끼리는 같은 일터가 아님")
 
 
 func _test_chatter() -> void:
@@ -272,8 +334,7 @@ func _test_life() -> void:
 	life.couples = []
 	t.book.assign_homes()
 	var lovers: Dictionary = t.book.by_id(int(pair[0]))
-	_check(int(lovers.home) != 0 and int(lovers.home) == int(t.book.by_id(int(pair[1])).home) and not life.crushes.has(pair) and life.couples.has(pair)
-		and lovers.memories.any(func(m: Dictionary) -> bool: return m.key == "together"), "서로 좋아하는 쌍은 빈 집에 먼저 같이 들어감 → 연인 (C-078 · C-256)")
+	_check(int(lovers.home) != 0 and int(lovers.home) == int(t.book.by_id(int(pair[1])).home) and life.crushes.has(pair), "서로 좋아하는 쌍은 빈 집에 먼저 같이 들어감")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.life.festival_day == life.festival_day and copy.life.festival_count == 1 and copy.life.crushes.size() == life.crushes.size() and copy.life.couples == life.couples and copy.dusk_day == t.dusk_day, "축제 · ♥ 저장")
 	# 감찰 날 · 28일은 굴리지 않음

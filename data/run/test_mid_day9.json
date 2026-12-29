@@ -64,8 +64,7 @@
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
 		{"id": "tax_office", "count": 1},
-		{"id": "shop", "count": 1},
-		{"id": "watchtower", "count": 1}
+		{"id": "shop", "count": 1}
 	],
 	"ledger": {"paid": 3, "yesterday": {"tax": 32, "sale": 20, "other": 40, "spent": 36}},
 	"site": {"id": "house", "progress": 0.5},
@@ -76,7 +75,7 @@
 		"steel": 0, "ore": 8, "grain": 45, "flour": 5, "fish": 10, "meat": 10,
 		"beast_sinew": 5, "ledger_scrap": 5, "faded_scripture": 5, "ore_husk": 5
 	},
-	"research": {"open": true, "level": 2, "done": ["farming", "woodwork", "kiln", "ledger", "care", "home_expand_1", "mass_housing", "trade", "store_mid", "forage", "fishing", "trapping", "millstone", "mine_shaft", "bellows", "blood_jar", "oven", "sparring"]},
+	"research": {"open": true, "level": 2, "done": ["farming", "woodwork", "kiln", "care", "home_expand_1", "mass_housing", "trade", "store_mid", "forage", "fishing", "trapping", "millstone", "mine_shaft", "bellows", "blood_jar", "oven", "sparring"]},
 	"edicts": {"equipped": ["practiced_cough", "wind_excuse", "sharp_fangs"], "drawer": ["busy_hands", "blood_cycle"]},
 	"night": {
 		"reveal": [

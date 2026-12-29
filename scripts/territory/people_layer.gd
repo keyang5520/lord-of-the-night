@@ -14,6 +14,9 @@ var _bodies: Dictionary = {}
 var _behind: Dictionary = {}
 ## _bodies를 적을 때의 카메라 자리: 그 뒤 카메라가 움직였으면 그만큼 옮겨서 봄
 var _bodies_origin: Vector2 = Vector2.ZERO
+## 오늘의 사람 머리 위 느낌표 자리와 그 사람 열쇠 (C-344): 느낌표를 눌러도 그 사람을 누른 것
+var _lie_mark: Rect2 = Rect2()
+var _lie_mark_key: String = ""
 ## 머리 위 아이콘 (C-158): 영지민 id → ResidentBook.head_icon. 기분 계산이 무거워 0.5초마다 다시 구함
 var _heads: Dictionary = {}
 var _heads_at: float = -1.0
@@ -223,6 +226,8 @@ func hit(pos: Vector2, over: bool = false) -> String:
 	var best: String = ""
 	var best_y: float = -INF
 	pos += _bodies_origin - scene.grid_view.origin
+	if _lie_mark_key != "" and _lie_mark.has_point(pos):
+		return _lie_mark_key
 	for key: String in _bodies:
 		var b: Dictionary = _bodies[key]
 		if (b.box as Rect2).has_point(pos) and not (over and b.behind) and float(b.y) > best_y:
@@ -235,6 +240,15 @@ func _mark_body(key: String, foot: Vector2, cs: float) -> void:
 	var k: float = cs / 16.0
 	var size: Vector2 = BODY_DOTS * k
 	_bodies[key] = {"box": Rect2(foot - Vector2(size.x / 2.0, size.y), size).grow(k), "y": foot.y, "behind": bool(_behind.get(key, false))}
+
+## 오늘의 사람 느낌표를 그리고 누르는 자리로 적음 (C-344)
+func _draw_lie_mark(key: String, foot: Vector2, cs: float) -> void:
+	LieUi.draw_mark(self, foot, cs, time)
+	_lie_mark_key = key
+	_lie_mark = Rect2(foot + Vector2(-cs * 0.5, -cs * 3.05), Vector2.ONE * cs)
+
+## 다른 사람보다 늘 앞에 그리는 사람의 앞뒤 값에 더함 (C-344, 화면 높이보다 큰 수)
+const ON_TOP: float = 100000.0
 
 ## 고른 사람 발밑 고리
 func _pick_ring(foot: Vector2, cs: float, color: Color = Color(1.0, 0.85, 0.3)) -> void:
@@ -319,6 +333,7 @@ func _draw() -> void:
 	_draw_props(t, grid, cs)
 	_spots.clear()
 	_bodies.clear()
+	_lie_mark_key = ""
 	_bodies_origin = grid.origin
 	_behind.clear()
 	_selected_key = ""  # 고른 표시: 영지민 · 동료 (C-249) · 관리인 (C-276)
@@ -367,10 +382,11 @@ func _draw() -> void:
 		for v: Dictionary in LieUi.visitors(t):
 			var v_foot: Vector2 = grid.cell_to_screen(v.cell)
 			_person(v.tex, v_foot, cs, Color.WHITE, v.cell)
-			_mark_body(LieUi.VISIT_KEY, v_foot, cs)
-			_spots[LieUi.VISIT_KEY] = v_foot - Vector2(0, cs)
-			if v.tex == PixelArt.character("hanna") or String(lie_now.id).begins_with("late:"):
-				LieUi.draw_mark(self, v_foot, cs, time)
+			_mark_body(String(v.key), v_foot, cs)  # 한 사람씩 (C-344): 누구를 눌러도 같은 장면
+			_bodies[String(v.key)].y += ON_TOP  # 지나가는 영지민 위에 그리므로 눌리는 것도 먼저
+			if bool(v.mark):
+				_spots[LieUi.VISIT_KEY] = v_foot - Vector2(0, cs)
+				_draw_lie_mark(LieUi.VISIT_KEY, v_foot, cs)
 	if t.day_scenes.hider_cell().x >= 0 and not scene.day_done:  # 숨어 살던 사람 (C-309)
 		var hid: Vector2 = Vector2(t.day_scenes.hider_cell()) + Vector2(0.5, 0.5)
 		var hid_foot: Vector2 = grid.cell_to_screen(hid)
@@ -521,7 +537,7 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 		elif head != "":
 			_head_mark(pos, cs, head)
 		if "p:%d" % int(p.id) == lie_key:
-			LieUi.draw_mark(self, pos, cs, time)
+			_draw_lie_mark(lie_key, pos, cs)
 		elif t.day_scenes.in_bet(int(p.id)):  # 일 내기 (C-309)
 			DaySceneUi.draw_bet_tag(self, t.day_scenes, int(p.id), pos, cs)
 		elif head != "":  # 머리 위 아이콘은 하나만 (C-158): 숟가락 · 배탈 · 다툼 · 「…」은 아이콘이 없을 때만

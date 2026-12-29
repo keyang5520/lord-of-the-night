@@ -920,6 +920,8 @@ func _unlock_check() -> void:
 		if String(a.key).begins_with("research:"):  # 연구로 연 건물은 아래 「연구 끝」 줄이 대신 (C-154)
 			continue
 		for id: String in a.ids:
+			if TerritoryLogic.build_hidden(id):  # 짓지 않고 저절로 붙는 것 (의뢰 게시판)
+				continue
 			names.append(TerritoryLogic.building_data(id).display_name)
 			if String(a.key).begins_with(BuildUnlocks.BLUEPRINT_KEY):
 				plans.append(id)
@@ -1071,13 +1073,13 @@ func opening_check() -> void:
 	var cur: Dictionary = op.current(false)
 	if cur.is_empty():
 		return
-	if in_cellar and String(cur.id) != "p_farm":  # 지하실에선 영지 일을 시키지 않음 (올라오면 말함)
+	if in_cellar and not OpeningQuest.STUDY_STEPS.has(String(cur.id)):  # 지하실에선 영지 일을 시키지 않음 (올라오면 말함)
 		return
 	if bool(cur.night) and not PortalSide.portal_open(self):  # 밤 단계는 해 질 녘에
 		return
 	if guide_flow.hard_active():  # 1일 꼭 따라가기 (서장 1장) 동안엔 그 대사 · 고리가 대신 (장 제목도 미룸)
 		return
-	if String(cur.id) == "p_farm" and the_run.cellar_scene_due():  # 농사 (지하 연구실) 대사는 「관과 책상」 뒤에 (C-231)
+	if OpeningQuest.STUDY_STEPS.has(String(cur.id)) and the_run.cellar_scene_due():  # 농사 (지하 연구실) 대사는 「관과 책상」 뒤에 (C-231)
 		return
 	var chapter: int = op.take_chapter(false)
 	if not guide:
@@ -1542,6 +1544,14 @@ var study_maker: AuditScene
 var cook_asked: int = 0
 func windows_up() -> bool:
 	return is_instance_valid(vault_screen) or is_instance_valid(storage_screen) or is_instance_valid(journal) or is_instance_valid(quest_reward) or is_instance_valid(research_screen) or is_instance_valid(smithy_screen) or is_instance_valid(map_scene) or is_instance_valid(day_map)
+
+
+## 맨 위에 열린 큰 창 (안내 고리가 그 뒤에 가리는지 볼 때). 없으면 null. 낮 지도는 연구 창 위에도 뜸
+func top_window() -> Control:
+	for window: Variant in [day_map, journal, storage_screen, vault_screen, smithy_screen, research_screen, quest_reward, manager]:
+		if is_instance_valid(window) and (window as Control).is_visible_in_tree():
+			return window
+	return null
 
 
 ## 저절로 나오는 것 (연출 · 사자 · 상인 · 유품 글 장면)을 지금 시작해도 되나 (C-231): 창 · 연출 · 안내 (대화창 · 고리 · 기다리는 줄) · 하는 일이 하나도 없을 때만
@@ -2412,7 +2422,15 @@ func _ruin_view(ruin_id: String) -> void:
 	var at := Vector2i(int(r.x), int(r.y))
 	var job: Dictionary = ClearWork.clear_job_at(terr, at)
 	side_label(r.name, 20)
-	side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s, 그리고 빈 땅이 생겨요." % [int(terr.rules.clear_minutes.get("ruin", 90)), terr.loot_text(ClearWork.ruin_loot(r))], 13)
+	var minutes: int = int(terr.rules.clear_minutes.get("ruin", 90))
+	if r.get("plot", false):  # 헐린 집터: 재료만 (C-343)
+		var debris: Dictionary = ClearWork.debris_of(r)
+		var parts: PackedStringArray = []
+		for res: String in debris:
+			parts.append("%s %d" % [Goods.title(res), int(debris[res])])
+		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s가 나오고 빈 땅이 돼요." % [minutes, " · ".join(parts)], 13)
+	else:
+		side_label("건축공이 와서 치웁니다 (%d분). 다 치우면 %s, 그리고 빈 땅이 생겨요." % [minutes, terr.loot_text(ClearWork.ruin_loot(r))], 13)
 	if not job.is_empty():
 		var state: String = "치우는 중 · %d분 남음" % ClearWork.clear_minutes_left(terr, job) if terr.logistics.crew_on_clear(String(job.key), false) > 0 \
 			else ("길이 막힘 (옆 칸이 막혀 건축공이 닿지 못함)" if bool(job.get("blocked", false)) else "공사 줄 %d번째" % WorkSide.queue_rank(self, String(job.key)))

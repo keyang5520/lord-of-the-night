@@ -593,14 +593,14 @@ func upgrade_minutes(b: Dictionary) -> float:
 	return float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
 
 
-## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −40 ÷ 한 끼 약 +25 = 1.6인분 · 동료 2 · 포로 1 (C-024)
+## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −56 ÷ 한 끼 약 +25 = 2.2인분 · 동료도 같음 · 포로 1 (C-024)
 func food_need() -> int:
 	return ceili(food_need_exact())
 
 
 func food_need_exact() -> float:
 	var humans: int = companions.size()
-	return book.people.size() * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
+	return book.people.size() * rules.food_per_head + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
 
 
 ## 건물 잠금 (C-148 열림 사슬, buildings.md 1장): "" 지을 수 있음 · 아니면 열리는 조건 한 줄 (「판자를 처음 만들면 열립니다」)
@@ -611,7 +611,7 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인 (밤에서 데려온)이 앉아 있으면 1, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
@@ -627,20 +627,17 @@ func masterwork_of(id: String) -> float:
 	return best
 
 
-## 영지에 있는 장인 종류 (영지민 · 지하 감옥 포로)
+## 영지에 있는 장인 종류
 func artisan_kinds() -> Array[String]:
 	var list: Array[String] = []
 	for p in book.people:
 		if String(p.get("artisan", "")) != "":
 			list.append(String(p.artisan))
-	for q in castle.prisoners:
-		if String(q.get("artisan", "")) != "":
-			list.append(String(q.artisan))
 	return list
 
 
-## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
-const DEFENSE_IDS: Dictionary = {"fence": "fence", "watchtower": "tower", "castle_gate": "gate", "crossbow_tower": "crossbow", "torch_pillar": "torch"}
+## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {gate, gate_lv}
+const DEFENSE_IDS: Dictionary = {"castle_gate": "gate"}
 
 
 ## 손볼 방어 시설이 있나 (C-305): 숨기지 않은 시설이 서 있거나 지금 지을 수 있음. 아니면 안내 글에서 방어 시설 말을 뺌
@@ -1435,6 +1432,20 @@ func _work_end_base() -> int:
 const NIGHT_END: int = 1440
 
 
+## 낮에 이만큼 (분) 일하면 다음 날 받는 기분 (0 = 그대로)
+func long_work_mood(minutes: int) -> int:
+	var worst: int = 0
+	for hours: int in rules.long_work_mood:
+		if minutes > hours * 60:
+			worst = mini(worst, int(rules.long_work_mood[hours]))
+	return worst
+
+
+## 「16시간」 · 「12시간 30분」
+static func work_length_text(minutes: int) -> String:
+	return "%d시간" % (minutes / 60) + (" %d분" % (minutes % 60) if minutes % 60 > 0 else "")
+
+
 ## 근무 시간 바꾸기 (C-039, 오늘부터 바로): 2~20시간, 이미 지난 시각보다 짧게는 못 줄임. 바뀌었으면 true
 func set_work_hours(h: int) -> bool:
 	if not can_work_hours(h):
@@ -1576,6 +1587,7 @@ func advance_day() -> Array[String]:
 		_chapel_mass(report)
 	# 4. 영지민: 다툼·떠남·쓰러짐. 새 사람은 늘 아침 갈림길 면접으로 (C-020 ⑥: 예전 매일 이주민 +2는 없앰)
 	book.end_of_day(report)
+	book.remember_long_work()  # 지난 기억을 줄인 뒤 (하루 동안)
 	_edicts_new_day(report)
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
@@ -1857,8 +1869,6 @@ func start_day() -> Array[String]:
 	wages.start_day()  # 어제 장부를 닫고 오늘 급료 (C-186): 결산 창이 settle을 부름
 	if wages.first_pay_line() != "":  # 처음 모두에게 품삯이 나가는 날 (C-317)
 		lines.append(wages.first_pay_line())
-	for said in castle.reveal_artisans():  # 장인 포로 정체 공개 (C-054)
-		lines.append(said)
 	quest_board.start_day(lines, rng)  # 의뢰 게시판: 빈 자리 채우기 · 영지 일 완료 · 의뢰한 사람이 떠났으면 실패 (C-114)
 	book.assign_homes()
 	book.assign_jobs()
@@ -1930,7 +1940,7 @@ func daily_yield(b: Dictionary, with_tool: bool = false, with_star: bool = false
 			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p) * star * (1.0 + rules.tool_gather_bonus if with_tool and SmithyWork.has_tool(self, p) else 1.0)
 		for h in lodge_crew(int(b.uid)):  # 사냥막 (C-195)
 			total += float(work_end()) / logistics.produce_minutes(b) * hunter_speed(h)
-		return {res: total * (1.0 + research.effect("yield_" + String(b.id)) / 100.0)}
+		return {res: total}
 	var eff: float = efficiency(b) * _level_mult(b)
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
 
@@ -1957,7 +1967,6 @@ func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 			# 영지민 1명당 1 (통치 저울 세금 보너스, C-157 · residents.md 5장)
 			var total: float = float(book.people.size())
 			total = float(book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size() * rules.office_gold_per_worker)  # C-308: 걷는 것이 아니라 일한 사람들이 만든 것을 판 돈
-			total *= 1.0 + (rules.office_study_bonus if research.done.has("ledger") else 0.0)
 			var star: float = 1.0  # 세금 일 영지민의 솜씨 「지능」 ★ (★1 ×1 · ★2 ×1.5 …, 2026-12-09)
 			for p in book.seated(b.uid, "day"):
 				star = maxf(star, book.star_speed(p, "int"))

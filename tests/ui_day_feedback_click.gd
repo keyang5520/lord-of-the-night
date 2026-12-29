@@ -132,7 +132,7 @@ func _run() -> void:
 	t.research.unseen = true
 	t.research.announce.append("farming")
 	await create_timer(1.2).timeout
-	_check(_find("ResearchDone") != null and (_find("ResearchDone") as Button).text.contains("곡식"), "농사 연구가 끝나면 큰 알림")
+	_check(_find("ResearchDone") != null and (_find("ResearchDone") as Button).text.contains("농장"), "농사 연구가 끝나면 큰 알림 (%s)" % ((_find("ResearchDone") as Button).text if _find("ResearchDone") != null else ""))
 	_check(t.research.unseen and s.grid_view.research_mark(t).size != Vector2.ZERO, "아직 안 봤으면 영주 집 위에 느낌표")
 	await _snap("research")
 	await _press("ResearchDone")

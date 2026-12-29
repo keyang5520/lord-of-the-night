@@ -274,15 +274,11 @@ func _test_east() -> void:
 	_audit(run)
 	run.baron_front.baron_flag = {"k": 6, "base": 8, "day": 8}
 	_update(run)
-	_check(String(run.quests.sides.get("sq_east", {}).get("status", "")) == "active" and String(run.quests.info("sq_east").progress) == "흔적 0/3", "8일부터 「큰길의 주인」")
-	for i in range(1, 4):
-		run.field_flags["clue:east:%d" % i] = true
-	_update(run)
-	_check(int(run.quests.info("sq_east").step) == 0 and run.quests.stage() == 3, "흔적을 먼저 모아도 대장이 남음 · 장은 그대로")
+	_check(String(run.quests.sides.get("sq_east", {}).get("status", "")) == "active" and String(run.quests.info("sq_east").progress) == "", "8일부터 「큰길의 주인」")
 	run.field_flags["slain:e_t5"] = true
 	var k: int = int(run.baron_front.baron_flag.k)
 	var lines: Array[String] = _update(run)
-	_check(String(run.quests.sides.sq_east.status) == "done" and int(run.baron_front.baron_flag.k) > k and _count(lines, "⚑") == 1, "둘 다 되면 끝 · ⚑ 뒤로 %s" % [lines])
+	_check(String(run.quests.sides.sq_east.status) == "done" and int(run.baron_front.baron_flag.k) > k and _count(lines, "⚑") == 1, "검문소 대장을 이기면 끝 · ⚑ 뒤로 %s" % [lines])
 	var other: RunState = _story(8)
 	_audit(other)
 	_update(other)

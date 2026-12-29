@@ -317,7 +317,7 @@ func _rebuild() -> void:
 	for r: Dictionary in t.map.ruins:
 		if r.building == "" or t.cleared_ruins.has(r.id):
 			continue
-		var rs: Vector2i = TerritoryLogic.building_data(r.building).size
+		var rs: Vector2i = ClearWork.ruin_size(r)
 		for y in rs.y:
 			for x in rs.x:
 				_astar.set_point_solid(Vector2i(int(r.x) + x, int(r.y) + y), true)
@@ -1236,7 +1236,6 @@ func produce_one(b: Dictionary, phase: String) -> void:
 	var bonus: float = t.masterwork(b) if b.id in ["smelter", "mill", "fishing_hut", "lumber_yard"] else 0.0
 	if b.id == "smelter" and t.count_built("blast_furnace") > 0:
 		bonus += _rules().furnace_iron + t.level_bonus("blast_furnace")
-	bonus += t.research.effect("yield_" + String(b.id)) / 100.0  # 연구 「농사」 · 「풀무」 (C-320)
 	while bonus > 0.0:
 		if bonus >= 1.0 or t.rng.randf() < bonus:
 			amount += int(_rules().produce_amount.get(b.id, 1))

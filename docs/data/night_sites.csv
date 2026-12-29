@@ -342,5 +342,5 @@ p_sw,,cross,9,2,base,은 우물,0.369,0.6332,1
 h_fang_den,west,hidden,6,1,hidden_fang_den,,0.3862,0.5573,1
 h_spider_loft,north,hidden,6,1,hidden_spider_loft,,0.4488,0.3929,1
 h_rope_barn,east,hidden,6,1,hidden_rope_barn,,0.6347,0.4578,1
-h_hunter_camp,west,hidden,8,2,hidden_hunter_camp,,0.3675,0.5683,1
+h_hunter_camp,west,hidden,7,1,hidden_hunter_camp,,0.3675,0.5683,1
 h_herb_patch,south,hidden,6,1,hidden_herb_patch,,0.5273,0.6170,1

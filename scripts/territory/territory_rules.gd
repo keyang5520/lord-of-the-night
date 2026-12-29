@@ -87,10 +87,17 @@ static func act_off(key: String) -> bool:
 @export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1},
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
 ## 게임에서 숨긴 건물 (C-305): 짓기 목록 · 건설 창 · 명인 계약서에 안 나옴 (데이터 · 그림 · 전투 코드는 남음). 되살리려면 여기서 id를 뺌.
-## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막) · 나무 울타리 · 빗물통
+## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막)
 @export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "artisan_workshop", "quest_board"]
 ## 저장을 불러올 때 거두고 재료를 돌려주는 건물 (C-330 · C-336). 되살릴 때 여기서도 뺌
 @export var removed_buildings: PackedStringArray = ["artisan_workshop", "quest_board"]
+## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
+@export var deleted_buildings: Dictionary = {
+	"fence": [{"wood": 4}, {"plank": 3}, {"plank": 5}],
+	"torch_pillar": [{"wood": 3, "stone": 1}, {"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
+	"watchtower": [{"wood": 6, "stone": 9}, {"plank": 5, "brick": 7}, {"plank": 8, "brick": 12}],
+	"crossbow_tower": [{"wood": 8, "stone": 4, "steel": 6}, {"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
+}
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
@@ -116,8 +123,10 @@ static func act_off(key: String) -> bool:
 @export_group("주민·식량")
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
-## 동료 하루 음식 (C-026: 영지민과 똑같이 = 영지민 평균 약 1.6인분, 걷기 · 포만감은 아직 없음 → 하루 끝에 뺌)
-@export var food_per_companion: float = 1.6
+## 하루 음식 어림 (임시): 영지민 1인당 인분 — 포만감 하루 약 −56 ÷ 한 끼 약 +25
+@export var food_per_head: float = 2.2
+## 동료 하루 음식 (C-026: 영지민과 똑같이 = 영지민 평균 약 2.2인분, 걷기 · 포만감은 아직 없음 → 하루 끝에 뺌)
+@export var food_per_companion: float = 2.2
 ## 포로 1명당 하루 식량 (dungeon.md 2장)
 @export var food_per_prisoner: float = 0.5
 ## 식량 부족 3일 연속이면 기분 나쁜 영지민 2명이 떠남 (territory.md 6장)
@@ -130,7 +139,7 @@ static func act_off(key: String) -> bool:
 @export var leave_mood: int = 15
 @export var leave_days: int = 3
 ## 기분 이유 값 (residents.md 4장 표)
-@export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
+@export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "hungry": -8, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
 	"donated": -3, "worship_donated": 3, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "todo": 3,
@@ -139,6 +148,9 @@ static func act_off(key: String) -> bool:
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
+## 긴 근무 (임시): 어제 일한 시간이 이 시간을 넘으면 다음 날 하루 기분 (넘은 것 가운데 가장 큰 줄) · 낮밤 연속 근무
+@export var long_work_mood: Dictionary = {12: -3, 14: -6, 16: -10}
+@export var long_work_both_mood: int = -10
 ## 기분·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 부지런함 ±10% (얼어붙은 마을 −10%는 통치 저울, C-157)
 @export var mood_high: int = 80
 @export var mood_low: int = 30
@@ -164,7 +176,7 @@ static func act_off(key: String) -> bool:
 @export var home_tiers: Dictionary = {
 	"hovel": [{"name": "움막", "beds": 1, "sleep": 5, "mood": 0, "upkeep": 0}, {"name": "판자집", "beds": 1, "sleep": 6, "mood": 3, "upkeep": 0}, {"name": "석조 주택", "beds": 1, "sleep": 8, "mood": 7, "upkeep": 1}],
 	"house": [{"name": "오두막", "beds": 2, "sleep": 6, "mood": 2, "upkeep": 0}, {"name": "연립 주택", "beds": 2, "sleep": 7, "mood": 5, "upkeep": 1}, {"name": "이층 저택", "beds": 2, "sleep": 9, "mood": 10, "upkeep": 2}],
-	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -3, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -1, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": 0, "upkeep": 3}],
+	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -8, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -6, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": -4, "upkeep": 3}],
 	"big_house": [{"name": "대저택", "beds": 4, "sleep": 9, "mood": 15, "upkeep": 4}, {"name": "귀족의 관저", "beds": 4, "sleep": 11, "mood": 22, "upkeep": 6}, {"name": "밤의 장원", "beds": 4, "sleep": 12, "mood": 30, "upkeep": 8}],
 }
 ## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)
@@ -188,17 +200,12 @@ static func act_off(key: String) -> bool:
 	"mana_grinder": ["마석 연마소", "마석 세공소", "마석 공방"],
 	"alchemy_lab": ["연금 공방", "큰 연금 공방", "대연금 공방"],
 	"shop": ["상점", "잡화점", "상회"],
-	"fence": ["나무 울타리", "높은 울타리", "말뚝 방책"],
-	"watchtower": ["망루", "높은 망루", "감시탑"],
 	"castle_gate": ["바리케이드", "쇠못 바리케이드", "철갑 바리케이드"],
-	"crossbow_tower": ["석궁 망대", "쌍석궁 망대", "대석궁 망대"],
-	"torch_pillar": ["빗물통", "큰 빗물통", "빗물 저수조"],  # C-203 6-3: 옛 횃불 기둥 (id는 그대로, 이름 임시)
 	"blast_furnace": ["드워프식 용광로", "큰 용광로", "대용광로"],
 	"artisan_workshop": ["장인의 공방", "명장의 공방", "거장의 공방"],
 	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
 	"lord_statue": ["영주의 동상", "은빛 동상", "금빛 동상"],
 	"herb_hut": ["치료소", "큰 치료소", "요양원"],
-	"portal": ["불안정한 포탈", "포탈", "밤의 관문"],
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
 	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
@@ -226,12 +233,21 @@ static func act_off(key: String) -> bool:
 	"blast_furnace": 0.25,  # 강철 덤
 	"blast_enhance": 0.1,  # 강화 금화 −
 }
-## 2인용 집에 둘이 살 때 기분 · 숙련공(품삯 받는 사람)이 1인용 1 · 2단계에 살 때 기분 (3단계는 없음)
-@export var home_together_mood: int = 3
+## 집마다 맞는 사람 (임시): 「혼자가 편함」인 사람의 비율 (%) · 여관이 아닌 집에 혼자 살 때 기분 · 연인 · 부부가 오두막 · 대저택 갈래에 함께 살 때 기분
+@export var solo_percent: int = 30
+@export var home_alone_mood: int = 20
+@export var home_couple_mood: int = 20
+## 살다 보면 부부가 됨 (임시, 모두 새벽에 셈): 같은 일터나 집에서 N일 → 영지에서 하루 한 쌍 확률로 서로 좋아함 · 같은 집 N일 → 연인 · N일 더 → 확률로 부부
+@export var bond_near_days: int = 4
+@export var bond_near_chance: float = 0.1
+@export var bond_lover_days: int = 3
+@export var bond_marry_days: int = 5
+@export var bond_marry_chance: float = 0.1
 ## C-256 지도: ♥인 둘이 이 칸 안이면 둘 사이에 하트가 떠오름 (초) · 같은 쌍은 이 초에 한 번 (실제 시간)
 @export var bond_heart_near: float = 3.0
 @export var bond_heart_seconds: float = 1.5
 @export var bond_heart_every: float = 12.0
+## ★3 ~ 5가 움막 · 판자집에 살 때 기분 (석조 주택은 없음 · 혼자가 편한 사람도 없음)
 @export var home_paid_poor_mood: int = -5
 ## 최고급 집: 2단계부터 사는 사람 효율 · 3단계에 사는 사람은 의심 셈에서 이 비율만
 @export var home_noble_eff: float = 0.1
@@ -286,9 +302,8 @@ static func act_off(key: String) -> bool:
 @export var tax_light_days: int = 3
 @export var tax_light_scale: int = 1
 ## 영지 살림 (C-308, 새 이야기 = TerritoryLogic.realm_money): 감찰이 끝난 다음 날 (8일)에 장부소가 열리고 영주 집에 의뢰 게시판이 붙고 (C-336), 그다음 새벽 (9일)부터 하루치 급료 · 제국 세금
-## 장부소: 일한 영지민 한 명이 만든 것을 판 돈 (하루 금화). 연구 「셈」 +%
+## 장부소: 일한 영지민 한 명이 만든 것을 판 돈 (하루 금화)
 @export var office_gold_per_worker: int = 2
-@export var office_study_bonus: float = 0.25
 ## 보통 영지민 한 명의 하루 급료 (숙련공 · 달인은 아래 wage_*) · 「줄인다」면 열에 몇 명이 받나
 @export var wage_common: int = 1
 @export var wage_common_cut_of_ten: int = 7
@@ -378,10 +393,12 @@ static func act_off(key: String) -> bool:
 @export var notice_per_day: PackedInt32Array = PackedInt32Array([1, 1, 2])
 @export var notice_again_cost: int = 10
 @export var skilled_signing_fee: int = 30
-## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분
+## 떠나보내기: 의심 (품삯이 밀렸으면 한 번 더) · 짝 · 같은 집 사람 기분과 그 날수
 @export var dismiss_suspicion: int = 2
 @export var dismiss_partner_mood: int = -10
 @export var dismiss_house_mood: int = -5
+@export var dismiss_partner_days: int = 5
+@export var dismiss_house_days: int = 3
 
 @export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)
@@ -427,8 +444,6 @@ static func act_off(key: String) -> bool:
 @export var execute_blood: int = 10
 @export var full_prison_blood: int = 5
 @export var interrogations: int = 3
-## 설득 성공 = 40% (+ 통치 저울 「엄격」 +10%p, C-157). 실패하면 그날 탈옥 확률 ×2
-@export var persuade_base: float = 0.4
 ## 신앙형 동료 충성 −3 (처형)
 @export var faith_execute_loyalty: int = -3
 
@@ -442,9 +457,9 @@ static func act_off(key: String) -> bool:
 @export var act1_last_stage: int = 2
 ## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
 ## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
-## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · 나머지는 길 위 서브 퀘스트 id
+## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · far_land 성 둘레 원 (1띠) 바깥의 밤의 땅 · 나머지는 길 위 서브 퀘스트 id
 @export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "envoy", "far_lords",
-	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade"])
+	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade", "far_land"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
 ## 1막에 다 볼 수 없는 연구: 숨겨서 끝낼 수 있는 나무로 보이게 (이미 끝냈거나 연구 중이면 보임)
@@ -633,7 +648,7 @@ static func act_off(key: String) -> bool:
 @export var hunter_rest_floor: int = 30
 @export var guard_fatigue: int = 10
 @export var lodge_fatigue: int = 20
-## 경비 자리 = 갈림길 1 + 다 지은 망루 · 석궁 망대 · 바리케이드 하나마다 1. (효과는 battle_rules.guard_defense)
+## 경비 자리 = 갈림길 1 + 다 지은 바리케이드 하나마다 1. 효과는 영지민 다툼을 말리는 것뿐
 @export var guard_base_seats: int = 1
 ## 사냥막 칸 (모험가만, 레벨별) · 영지민 ★ 속도에 더 곱하는 배수
 @export var lodge_seats: PackedInt32Array = [1, 2, 2]
@@ -686,15 +701,11 @@ static func act_off(key: String) -> bool:
 	"big_house": [{"gold": 100, "wood": 30, "stone": 30, "plank": 20, "brick": 22, "steel": 6}, {"gold": 170, "wood": 60, "stone": 60, "plank": 28, "brick": 30, "steel": 10}],
 	"training_yard": [{"gold": 80, "wood": 30, "stone": 40, "plank": 14, "brick": 14, "steel": 3}, {"gold": 160, "wood": 60, "stone": 60, "plank": 25, "brick": 25, "steel": 8}],
 	"lord_statue": [{"gold": 70, "stone": 40, "brick": 20}, {"gold": 150, "stone": 80, "brick": 30}],  # 짓는 값이 커서 따로 (C-191)
-	"fence": [{"plank": 3}, {"plank": 5}],  # 여럿 놓는 작은 것은 금화 없이
-	"torch_pillar": [{"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
-	"crossbow_tower": [{"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
-	"portal": [{"brick": 20, "rune_stone": 5, "soul_ash": 3}, {"brick": 35, "steel": 5, "rune_stone": 8, "soul_ash": 5}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
-## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 영주 집 바닥, 절반)
+## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 다른 건물에서, 절반)
 @export var fatigue_departure: int = 0
 @export var fatigue_battle: int = 5
 @export var fatigue_work: int = 15
@@ -716,14 +727,12 @@ static func act_off(key: String) -> bool:
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
 ## 장미 물약: 검은 장미 2 + 피 5 → 1개 (밤 출발 때 마시면 흡혈 +15%p, 보너스 id drain_plus_15)
-## 심문실: 심문 1번에 정보 2, 설득 +20%, 처형 피 +5 더
+## 심문실: 심문 1번에 정보 2, 처형 피 +5 더
 @export var interrogation_intel: int = 2
-@export var interrogation_persuade: float = 0.2
 @export var interrogation_execute_blood: int = 5
-## 핏빛 예배당: 매일 영지민 2명 숭배자로, 통치 저울 +5 (C-157), 교회 포로 설득 +30%, 아벨 충성 −5/일
+## 핏빛 예배당: 매일 영지민 2명 숭배자로, 통치 저울 +5 (C-157), 아벨 충성 −5/일
 @export var chapel_converts: int = 2
 @export var chapel_scale: int = 5
-@export var chapel_persuade: float = 0.3
 @export var chapel_loyalty: Dictionary = {"priest": -5}
 ## 안개 제단: 농장 산출 −10%
 @export var mist_farm: float = -0.1
@@ -973,17 +982,14 @@ static func act_off(key: String) -> bool:
 ## ★1 · ★2 영지민의 일 속도 덤 (관리인 「스승」, ★3 값까지만)
 @export var apprentice_speed: float = 1.2
 @export var apprentice_star_max: int = 2
-## C-258: 가장 높은 솜씨 ★마다 이름 (이름 옆 글자 · 움막 · 판자집 −5). 밤에 데려오는 장인의 솜씨 ★ · 손재주 특성은 ★4까지
+## C-258: 가장 높은 솜씨 ★마다 이름 (이름 옆 글자 · 움막 · 판자집 −5). 장인의 솜씨 ★ · 손재주 특성은 ★4까지
 @export var rank_names: Dictionary = {3: "숙련공", 4: "달인", 5: "장인"}
 @export var artisan_skill: int = 5
 @export var handy_max: int = 4
-## 장인 ★5 (밤에서만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
+## 장인 ★5 (밤의 전리품 「찾아온 사람」으로만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
 @export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
 	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
 	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "lumber_yard", "wood"]}
-## 장인 포로: 설득 +30%p · 마시면 피 +40 · 하루 지나면 정체 공개
-@export var artisan_persuade_bonus: float = 0.3
-@export var artisan_blood: int = 40
 ## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3
 @export var masterwork_tax: float = 0.5
 @export var nun_suspicion: int = 3
@@ -1079,14 +1085,14 @@ static func act_off(key: String) -> bool:
 ## 7단계 (아래 경계 min부터, 낮은 쪽 먼저). 빈 키 = 효과 없음. 키:
 ##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
 ##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 사혈 + · haggle 상인 값 −
-##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · leave_days 떠나기 기준 +일
+##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · leave_days 떠나기 기준 +일
 ##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay, suspicion_watch_day부터는 0) · donate_no_mood 사혈 기분 안 상함
 ##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "haggle": 0.2},
 	{"stage": -2, "min": -69, "name": "공포의 길", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 1.0, "tax": 0.1, "donation": 0.1, "haggle": 0.2},
-	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
+	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60},
 	{"stage": 0, "min": -9, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 15, "name": "고마움", "icon": "♥", "leave_days": 1, "checkup_mood": 2},
 	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 3, "applicants": 1, "donate_no_mood": true, "militia": 2},
@@ -1167,8 +1173,8 @@ static func act_off(key: String) -> bool:
 @export var work_turn_minutes: int = 30
 ## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
 @export var new_arrival_satiety: int = 50
-## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
-@export var satiety_awake_hour: int = 2
+## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −3, 자면 −1
+@export var satiety_awake_hour: int = 3
 @export var satiety_sleep_hour: int = 1
 ## 식량 재료 이름
 @export var ingredient_names: Dictionary = {"grain": "곡식", "fish": "생선", "meat": "고기", "fruit": "과일", "flour": "밀가루", "smoked": "훈제 고기"}
@@ -1232,13 +1238,13 @@ static func act_off(key: String) -> bool:
 ## 목표량 (C-130 · C-307): 식당 · 빵집마다 「이 건물에 늘 n인분 쌓아 두기」. 새로 지으면 dish_target_default (「1일치」, 사람이 늘면 같이 늚) ·
 ## 하루치 = 사람 수 × dish_day_per_person (적어도 dish_target_min) · [−] [+] 한 번에 · Shift + 누르기
 @export var dish_target_default: String = "day1"
-@export var dish_day_per_person: float = 2.0
+@export var dish_day_per_person: float = 3.0
 @export var dish_target_min: int = 10
 @export var dish_target_step: int = 5
 @export var dish_target_step_shift: int = 20
-## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
+## 같은 음식을 N번 연속 먹으면 기분 −5 「또 ○○이야」 (하루)
 @export var monotony_meals: int = 3
-@export var monotony_mood: int = -2
+@export var monotony_mood: int = -5
 ## 솜씨 ★ 속도 (2026-12-08): 칸에서 하는 일은 맞는 솜씨 ★1 ×1, ★ 하나마다 +N (★5 = ×3). 솜씨 없으면 ×1. ★는 최대 skill_star_max
 @export var skill_speed_per_star: float = 0.5
 @export var skill_star_max: int = 5

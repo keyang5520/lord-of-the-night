@@ -11,7 +11,7 @@ row = 3
 col = 0.36
 lane = "life"
 step = 3
-parents = PackedStringArray("kiln", "ledger")
+parents = PackedStringArray("kiln", "trade")
 opens_building = PackedStringArray("herb_hut")
 cost = {
 "brick": 6,

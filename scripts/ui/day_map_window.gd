@@ -8,6 +8,8 @@ extends "res://scripts/field/night_map_scene.gd"
 signal closed
 
 const LEGEND: String = "♛ 강적 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)   ⬟ 핵심부   👣 흔적이 있는 쪽\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
+## 1막 원일 때: 핵심부 · 흔적은 원 바깥이라 뺌
+const RING_LEGEND: String = "♛ 강적 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
 ## 재료 지도 (C-318)
 const MARK_LEGEND: String = "◎ 잘 나오는 칸   ◌ 나올 수 있는 칸 (밤마다 바뀜)   ·   주황 점선 = 하룻밤에 다녀올 수 있는 끝"
 const MARK_COLOR: Color = Color("5fb59a")
@@ -69,7 +71,7 @@ func _find_marks(dir: String) -> void:
 	var realm: String = String(DIR_REALMS.get(dir, ""))
 	_look = _clamped(_spread_pos(castle))
 	if _marks.is_empty():
-		_arrow_at = "" if _west_locked() or realm == "" else _night.farthest_trunk(realm)
+		_arrow_at = "" if _west_locked() or realm == "" or _all_lit() else _night.farthest_trunk(realm)
 		if _arrow_at != "" and not MARK_VIEW.has_point(_site_pos(_arrow_at)):
 			_look = _clamped(_spread_pos(_arrow_at))
 		return
@@ -90,10 +92,18 @@ func _west_locked() -> bool:
 	return _night.west_only and _dir not in ["서", ""]
 
 
+## 그쪽 땅에서 갈 수 있는 칸을 다 밝혔나 (1막 원 안)
+func _all_lit() -> bool:
+	var realm: String = String(DIR_REALMS.get(_dir, ""))
+	return _night.ringed and _night.map.sites.all(func(s: Dictionary) -> bool: return String(s.get("realm", "")) != realm or not _night.site_open(String(s.id)) or _night.site_visible(String(s.id)))
+
+
 ## 아래 둘째 줄
 func _material_line() -> String:
 	if _west_locked():
 		return "아직은 서쪽 숲만 갈 수 있습니다."
+	if _marks.is_empty() and _all_lit():
+		return "%s쪽에는 남은 칸이 없습니다. 다른 방향 재료 2개를 1개로 바꿔 쓰세요." % _dir
 	if _marks.is_empty():
 		return "아직 밝힌 칸에는 없습니다. %s길을 더 밝혀 보세요. (%s)" % [_dir + "쪽 " if _dir != "" else "", MaterialSources.night_text(_mat)]
 	return MaterialSources.night_text(_mat)
@@ -177,7 +187,7 @@ func _build_ui() -> void:
 	bottom.add_child(row)
 	var legend := Label.new()
 	legend.name = "LegendText"
-	legend.text = LEGEND if _mat == "" else MARK_LEGEND + "\n" + _material_line()
+	legend.text = (RING_LEGEND if _night.ringed else LEGEND) if _mat == "" else MARK_LEGEND + "\n" + _material_line()
 	legend.add_theme_font_size_override("font_size", 13)
 	legend.add_theme_color_override("font_color", MoonTheme.INK2)
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -318,14 +328,8 @@ func _zoom_changed() -> void:
 
 
 ## 전체로 볼 땐 위 한 줄 · 아래 설명에 안 가리게 그 사이에 맞춤
-func _span() -> float:
-	return FULL_BOTTOM - FULL_TOP if _full_map else super._span()
-
-
-func _origin() -> Vector2:
-	if not _full_map:
-		return super._origin()
-	return (Vector2(map_rect.get_center().x, (FULL_TOP + FULL_BOTTOM) / 2.0) - Vector2(0.5, 0.5) * _span()).round()
+func _full_box() -> Rect2:
+	return Rect2(map_rect.position.x, FULL_TOP, map_rect.size.x, FULL_BOTTOM - FULL_TOP)
 
 
 func _unhandled_input(event: InputEvent) -> void:

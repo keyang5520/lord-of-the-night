@@ -1,6 +1,6 @@
 class_name CoreHunt
 extends RefCounted
-## 동료 전용 아이템의 핵심 재료 찾기: 강적을 지난 1띠 끝 ~ 2띠 초입에서, 숨은 자리 바로 옆 칸에 서면 「!!」와 함께 옆길이 드러남 (NightMapLogic.find_core)
+## 동료 전용 아이템의 핵심 재료 찾기: 강적을 지난 1띠 끝에서, 숨은 자리 바로 옆 칸에 서면 「!!」와 함께 옆길이 드러남 (NightMapLogic.find_core)
 ## → 지키는 무리를 이기면 재료. 그 동료가 합류한 뒤에만. 저장은 숨은 자리 깃발 (heard: · cleared:)과 GearRack.exclusives뿐.
 
 static var ROWS: Dictionary = GameText.dict("core_hunt", "ROWS")

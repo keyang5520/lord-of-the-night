@@ -29,7 +29,7 @@ func _click(pos: Vector2) -> void:
 		e.pressed = pressed
 		e.position = pos
 		e.global_position = pos
-		root.push_input(e)
+		root.push_input(e, true)  # 게임 안 좌표 그대로 (창 크기가 달라도)
 		await process_frame
 
 
@@ -114,7 +114,7 @@ func _run() -> void:
 	var panel: Control = screen.find_child("VillagePanel", true, false)
 	var hall_x: float = screen.view.to_view(screen.view.spot("elder_hall")).x
 	_check(hall_x < 576.0 and panel.visible and panel.position == Vector2(VillageScreen.PANEL_RIGHT_X, VillageScreen.PANEL_Y) and absf(panel.size.x - VillageScreen.PANEL_W) < 1.0 and panel.size.y <= VillageScreen.PANEL_MAX_H,
-		"왼쪽 건물 → 창은 오른쪽 (x 832 · y 74 · 너비 308, %s %s)" % [panel.position, panel.size])
+		"왼쪽 건물 → 창은 오른쪽 (x 808 · y 74 · 너비 332, %s %s)" % [panel.position, panel.size])
 	_check(elder.has("name") and not elder.has("cell"), "건물 데이터에 칸이 없음 (자리는 자리표)")
 	await _click(screen.view.press_point("market"))
 	await _frames(2)
@@ -136,11 +136,26 @@ func _run() -> void:
 		await _frames(2)
 	_check(night.favor_now() == 30 and int(night.loot.gold) == 10 and screen._log.text.contains("선물"), "선물 금화 50 → 호감 30 · 기록에 한 줄")
 
+	screen.close_panel()  # 장로 회관 창이 주점 위에 떠 있음
+	await _click(screen.view.press_point("tavern"))
+	await _frames(2)
+	_check(not screen._scroll.get_v_scroll_bar().visible, "주점: 할 일이 다 보임 (스크롤 없음, C-348)")
+	_button(screen, "Act_rumor").pressed.emit()
+	await _frames(2)
+	await _shoot("tavern")
+	var said: Label = screen.find_child("VillageSaid", true, false)
+	var heard: VillageChoice = _button(screen, "Act_rumor")
+	_check(said != null and said.text.contains("「") and not log_box.visible and not screen._scroll.get_v_scroll_bar().visible, "들은 소문이 창 안에 남음 · 스크롤 없음 (C-348)")
+	_check(heard.disabled and heard.main_text == "소문을 듣는다" and heard.detail == "+10분" and heard.why.contains("없다"), "못 하는 일: 할 일 · 시간 · 까닭이 따로 (C-348)")
+	await _click(screen.view.press_point("elder_hall"))
+	await _frames(2)
+	_check(screen.find_child("VillageSaid", true, false) == null, "다른 건물을 누르면 들은 말은 지워짐")
+
 	var smith: Dictionary = screen.logic.data.building("smith")
 	await _click(screen.view.press_point("smith"))
 	await _frames(2)
 	var closed: Button = _button(screen, "Act_closed")
-	_check(closed != null and closed.disabled and closed.text.contains("호감 50"), "대장장이: 호감 50에서 열림 (잠김)")
+	_check(closed != null and closed.disabled and (closed as VillageChoice).main_text.contains("호감 50"), "대장장이: 호감 50에서 열림 (잠김)")
 
 	var leave: Button = _button(screen, "LeaveVillage")
 	leave.pressed.emit()
@@ -150,6 +165,7 @@ func _run() -> void:
 	await _plays(scene, night)
 	await _towns(scene, night)
 	await _lands(scene, night)
+	await _windows(scene, night)
 	await _ring(gs)
 	_end(gs)
 
@@ -303,9 +319,9 @@ func _lands(scene: Control, night: NightMapLogic) -> void:
 			var panel: Control = screen.find_child("VillagePanel", true, false)
 			var side_ok: bool = panel.position.x == (VillageScreen.PANEL_RIGHT_X if screen.view.to_view(screen.view.spot(bid)).x < 576.0 else VillageScreen.PANEL_LEFT_X)
 			if screen._open_building != bid or not panel.visible or not side_ok or Rect2(panel.position, panel.size).has_point(screen.view.to_view(screen.view.spot(bid)) - Vector2(0, 8)) \
-					or panel.position.y + panel.size.y > 648.0:
+					or panel.position.y + panel.size.y > 648.0 or screen._scroll.get_v_scroll_bar().visible:
 				bad.append("%s (창 %s %s)" % [bid, panel.position, panel.size])
-		_check(bad.is_empty(), "%s: 모든 건물이 눌리고 창이 그 건물 반대쪽 · 화면 안 (%s)" % [data.display_name, bad])
+		_check(bad.is_empty(), "%s: 모든 건물이 눌리고 창이 그 건물 반대쪽 · 화면 안 · 스크롤 없음 (%s)" % [data.display_name, bad])
 		_check(screen.view.people.size() >= 8 and screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 마을 사람 %d명이 화면 안" % [data.display_name, screen.view.people.size()])
 		await _frames(30)
 		_check(screen.view.people.all(func(p: Dictionary) -> bool: return Rect2(Vector2.ZERO, VillageView.LAND).grow(8).has_point(p.pos)), "%s: 걸어도 화면 안 (자기 길 위)" % data.display_name)
@@ -315,6 +331,90 @@ func _lands(scene: Control, night: NightMapLogic) -> void:
 		await _leave(screen)
 		if is_instance_valid(scene._village_screen):
 			await _leave(scene._village_screen)
+
+
+## 여러 창 모양에서 풍경이 꽉 차고 · 다 눌리고 · 버튼이 창 끝에 붙음. 마을 안에서 창을 바꿔도 바로 맞음
+func _windows(scene: Control, night: NightMapLogic) -> void:
+	print("[창에 꽉 차는 풍경]")
+	for at: String in ["w_t7", "e_t7", "s_t7", "n_t7"]:
+		var screen: VillageScreen = await _enter(scene, night, at, {"gold": 60})
+		var view: VillageView = screen.view
+		var title: String = screen.logic.data.display_name
+		var first_bid: String = String(screen.logic.data.buildings[0].id)
+		for window: Vector2i in [Vector2i(1920, 1017), Vector2i(1920, 1200), Vector2i(2560, 1080), Vector2i(3440, 1440), Vector2i(1600, 1200), Vector2i(1920, 1080)]:
+			screen._show_building(first_bid)  # 창이 열린 채로 크기를 바꿈
+			root.size = window
+			await _frames(3)
+			var full: Vector2 = screen.get_viewport_rect().size
+			var bad: Array[String] = []
+			var land := Rect2(view.position, view.size)
+			var filled: Rect2 = land.grow_individual(view.size.x if view.position.x > 0.0 else 0.0, view.size.y if view.position.y > 0.0 else 0.0, view.size.x if view.position.x > 0.0 else 0.0, 0.0)  # 거울 그림까지
+			if not filled.grow(0.1).encloses(Rect2(Vector2.ZERO, full)):
+				bad.append("빈 자리 %s" % filled)
+			if absf(view.size.x / view.size.y - 576.0 / 324.0) > 0.001 or -view.position.x / view.dot > 29.01 or -view.position.y / view.dot > 36.01:
+				bad.append("찌그러짐 · 너무 잘림 %s" % land)
+			var leave: Button = _button(screen, "LeaveVillage")
+			if not leave.position.is_equal_approx(full - Vector2(152, 40)):
+				bad.append("나가기 %s" % leave.position)
+			var panel: Control = screen.find_child("VillagePanel", true, false)
+			for b in screen.logic.data.clickables():
+				var bid: String = String(b.id)
+				var pos: Vector2 = view.press_point(bid)
+				if not pos.is_finite():
+					bad.append(bid + " (눌릴 곳 없음)")
+					continue
+				if bid == VillageData.GATE:
+					if view.building_at_point(pos).get("id", "") != bid:
+						bad.append(bid)
+					continue
+				var want_x: float = full.x - 344.0 if view.spot(bid).x < 288.0 else 12.0
+				if bid == first_bid and absf(panel.position.x - want_x) > 0.1:
+					bad.append("열린 창이 안 따라옴 %s" % panel.position)
+				screen.close_panel()
+				await _click(view.position + pos)
+				if screen._open_building != bid or absf(panel.position.x - want_x) > 0.1:
+					bad.append("%s (창 %s)" % [bid, panel.position])
+			_check(bad.is_empty(), "%s %s: 꽉 참 · 다 눌림 · 나가기가 오른쪽 아래 구석 (%s)" % [title, window, bad])
+			screen.close_panel()
+			await _shoot("window_%s_%d" % [screen.logic.data.id, window.x * 10000 + window.y])
+		if at == "w_t7":
+			await _window_boxes(screen)
+		root.size = Vector2i(1152, 648)
+		await _frames(3)
+		_check(view.position == Vector2.ZERO and view.size == Vector2(1152, 648) and view.dot == 2.0, "%s: 기본 창으로 돌아오면 그대로" % title)
+		night.flags["link_told:" + at] = true
+		screen.close_panel()
+		await _leave(screen)
+		if is_instance_valid(scene._village_screen):
+			await _leave(scene._village_screen)
+
+
+## 놀이 창 · 처음 글 · 세바스 한마디도 창을 따라옴
+func _window_boxes(screen: VillageScreen) -> void:
+	screen.logic.night.flags.erase(screen.logic.tonight("played"))
+	screen._show_building("trail_head")
+	screen._start_play()
+	var play: bool = is_instance_valid(screen._play)
+	screen._say("시험")
+	for window: Vector2i in [Vector2i(2560, 1080), Vector2i(1600, 1200)]:
+		root.size = window
+		await _frames(3)
+		var full: Vector2 = screen.get_viewport_rect().size
+		var gap: Vector2 = screen._play.position + screen._play.size / 2.0 - full / 2.0 if play else Vector2.INF
+		_check(play and gap.length() < 1.5, "%s: 열린 놀이 창이 한가운데 (%s)" % [window, gap])
+		_check(absf(screen._paper.position.x + 340.0 - full.x / 2.0) < 1.0 and screen._paper.position.y == 64.0, "%s: 세바스 한마디가 위 가운데" % window)
+		screen._paper_low = true
+		screen._place_ui()
+		_check(absf(full.y - screen._paper.position.y - 168.0) < 0.1, "%s: 처음 글은 창 아래에서 같은 거리" % window)
+		screen._paper_low = false
+	screen._intro.queue_free()
+	screen._intro = null
+	if play:
+		screen._play.play.quit()
+		var window: PlayWindow = screen._play
+		window.done.emit()
+		window.queue_free()
+	await _frames(2)
 
 
 ## 세 컵 · 잃은 이름 · 모루 박자를 화면으로 끝까지 (C-322 ③ ~ ⑤)

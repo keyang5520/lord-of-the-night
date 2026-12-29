@@ -19,7 +19,7 @@ const END_NAMES: Dictionary = {"done": "끝", "gave_up": "포기", "failed": "�
 const REALM_SIDES: Dictionary = {"west": ["sq_west", false], "south": ["sq_south", true], "north": ["sq_north", true]}
 ## 🏘 마을: 마을 id → 서브 id · 이웃 영지
 const VILLAGE_SIDES: Dictionary = {"dwarf_village": "sq_v_dwarf", "wolf_village": "sq_v_wolf", "goblin_market": "sq_v_goblin", "wraith_abbey": "sq_v_wraith"}
-## ♛ 동 영지 서브 (C-321, 새 이야기만): 검문소 대장 · 흔적 셋을 순서 없이. 이날부터는 동쪽에 안 가 봤어도 시작
+## ♛ 동 영지 서브 (C-321, 새 이야기만): 검문소 대장. 이날부터는 동쪽에 안 가 봤어도 시작
 const EAST_SIDE: String = "sq_east"
 const EAST_DAY: int = 8
 const REALM_VILLAGE: Dictionary = {"west": "wolf_village", "south": "wraith_abbey", "north": "dwarf_village", "east": "goblin_market"}
@@ -404,7 +404,7 @@ func sub_label(row: Dictionary) -> String:
 func sub_side(row: Dictionary) -> String:
 	if String(row.get("who", "")) == "":
 		return ""
-	var site: Dictionary = (load(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
+	var site: Dictionary = (RunState.kept(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
 	return String(((NightMapData.REALMS as Dictionary).get(String(site.get("realm", "")), {}) as Dictionary).get("name", "")).left(1) + "쪽"
 
 
@@ -587,8 +587,8 @@ func _side_progress(id: String) -> String:
 		"sq_n_outrider":
 			if int(s.get("step", 0)) == 0:
 				return "%d/3" % _outrider_clues().size()
-		"sq_west", "sq_south", "sq_north", "sq_east":
-			var realm: String = {"sq_east": "east", "sq_west": "west", "sq_south": "south", "sq_north": "north"}[id]
+		"sq_west", "sq_south", "sq_north":
+			var realm: String = {"sq_west": "west", "sq_south": "south", "sq_north": "north"}[id]
 			return "흔적 %d/3" % _clues(realm)
 		"sq_refugees":
 			if _t() != null:
@@ -964,6 +964,8 @@ func _rumor(text: String) -> void:
 
 func _update_realms(lines: Array[String]) -> void:
 	var r: RunState = run()
+	if TerritoryRules.act_off("far_land"):  # 흔적 · 문지기가 1막 원 바깥: 2막 몫
+		return
 	for realm: String in REALM_SIDES:
 		var id: String = String(REALM_SIDES[realm][0])
 		var open: bool = _has(Flags.ARRIVED + realm)  # 처음 들어선 영지 · 서는 서장을 끝낸 때 (건너뛴 서장 = 옛 저장은 처음 들어설 때)
@@ -984,19 +986,16 @@ func _update_realms(lines: Array[String]) -> void:
 				lines.append("일지: 울음숲의 핵심부는 아직 — 2막.")
 
 
-## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장 · 흔적 셋을 순서 없이. 바르그를 먼저 이기면 지나침
+## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장을 이기면 끝. 바르그를 먼저 이기면 지나침
 func _update_east(lines: Array[String]) -> void:
 	var boss: bool = _has(Flags.SLAIN + "e_t5")
-	var both: bool = boss and _clues("east") >= 3
 	var gate: bool = _has(Flags.GATE + "east")
-	if (gate and not both and not sides.has(EAST_SIDE)) or not (_has(Flags.ARRIVED + "east") or _today() >= EAST_DAY):
+	if (gate and not boss and not sides.has(EAST_SIDE)) or not (_has(Flags.ARRIVED + "east") or _today() >= EAST_DAY):
 		return
 	_start(EAST_SIDE, lines)
 	if String(sides[EAST_SIDE].status) != "active":
 		return
 	if boss:
-		_step(EAST_SIDE, 1, lines)
-	if both:
 		_end(EAST_SIDE, "done", lines)
 		var back: String = run().baron_front.baron_step_back(1) if not main_done.has("m3") else ""  # 옛 메인 3단계에서 이미 물린 저장은 빼고
 		if back != "":
@@ -1125,6 +1124,11 @@ func load_dict(d: Dictionary) -> void:
 	for id: String in sides.keys():  # 없어진 게시판 의뢰 (C-336): 벌칙 없이 사라짐
 		if id.begins_with("sq_b_") and QuestBoard.data(id.trim_prefix("sq_b_")) == null:
 			sides.erase(id)
+	if TerritoryRules.act_off("far_land"):  # 1막에서 못 끝내는 이웃 영지 서브는 일지에서 내림 (2막에 다시 시작)
+		for realm: String in REALM_SIDES:
+			var far: String = String(REALM_SIDES[realm][0])
+			if String((sides.get(far, {}) as Dictionary).get("status", "")) == "active":
+				sides.erase(far)
 	for id: String in sides:
 		for key: String in ["step", "day", "end_day"]:
 			if (sides[id] as Dictionary).has(key):

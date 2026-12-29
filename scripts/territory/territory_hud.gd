@@ -88,6 +88,7 @@ var time_panel: PanelContainer
 var _day_label: Label
 var _counter_label: Label  # ⚔ 반격 예고 한 줄 (있을 때만, C-119)
 var _speed_buttons: Array[Button] = []
+const HOURS_TIP: String = "근무 시간 (2~20시간): 영지민은 06:00부터 이만큼 일하고 알아서 잠\n줄이면 오래 자서 피로가 더 풀림 · 늘리면 더 일함 (오늘부터 바로, 지금 시각보다 짧게는 못 줄임)"
 ## 근무 시간 − + · 「16 h」 · 24시간 시계 (C-039)
 var _hours_less: Button
 var _hours_more: Button
@@ -763,6 +764,11 @@ func tick(delta: float) -> void:
 	_dial.tooltip_text = "%02d:%02d · %s까지 %d:%02d\n근무 06:00 ~ %02d:00 (%d시간)" % [minute / 60 % 24, minute % 60, end_name, left / 60, left % 60,
 		(6 + _t.work_hours) % 24, _t.work_hours]
 	_hours_label.text = work_text(scene.minute)
+	var work_minutes: int = _t.work_end()
+	var work_mood: int = _t.long_work_mood(work_minutes)
+	var hours_tip: String = "%s\n%s: 내일 기분 %s" % [HOURS_TIP, TerritoryLogic.work_length_text(work_minutes), "−%d" % absi(work_mood) if work_mood < 0 else "그대로"]
+	for item: Control in [_hours_less, _hours_more, _hours_label]:
+		item.tooltip_text = hours_tip
 	_hours_less.disabled = scene.day_done or not _t.can_work_hours(_t.work_hours - 1)
 	_hours_more.disabled = scene.day_done or not _t.can_work_hours(_t.work_hours + 1)
 	_meal_label.text = "식사 %d" % _t.meal_line
@@ -1576,16 +1582,14 @@ func _build_clock(parent: Container) -> void:
 	hours.add_theme_constant_override("separation", 4)
 	_orders_rows.append(_clock_strip(hours))
 	left.add_child(_orders_rows[-1])
-	var tip: String = "근무 시간 (2~20시간): 영지민은 06:00부터 이만큼 일하고 알아서 잠\n줄이면 오래 자서 피로가 더 풀림 · 늘리면 더 일함 (오늘부터 바로, 지금 시각보다 짧게는 못 줄임)"
-	_hours_less = _clock_square("−", "WorkHoursLess", tip)
+	_hours_less = _clock_square("−", "WorkHoursLess", HOURS_TIP)
 	_hours_less.pressed.connect(func() -> void: scene.change_work_hours(-1))
 	hours.add_child(_hours_less)
-	_hours_more = _clock_square("+", "WorkHoursMore", tip)
+	_hours_more = _clock_square("+", "WorkHoursMore", HOURS_TIP)
 	_hours_more.pressed.connect(func() -> void: scene.change_work_hours(1))
 	hours.add_child(_hours_more)
 	_hours_label = Label.new()
 	_hours_label.name = "WorkHoursLabel"
-	_hours_label.tooltip_text = tip
 	_hours_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

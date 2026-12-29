@@ -129,6 +129,8 @@ func village_seen() -> Dictionary:
 		if bool(p.get("wanted", false)) and not hidden_from_audit(p):  # 수색 명단 (C-137)
 			bump.call(minus, "수색 명단")
 	for r: Dictionary in t.map.ruins:
+		if r.get("plot", false):  # 헐린 집터는 점수에 안 셈 (C-343)
+			continue
 		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0:
 			bump.call(minus, "무너진 폐허")
 	for b in t.buildings:
@@ -177,6 +179,8 @@ func village_spots(tally: Dictionary, most: int = 4) -> Array[Dictionary]:
 			if not found.has(k):
 				found[k] = at
 	for r: Dictionary in t.map.ruins:
+		if r.get("plot", false):
+			continue
 		if r.building != "" and not t.cleared_ruins.has(r.id) and int(r.x) >= 0 and not found.has("무너진 폐허"):
 			found["무너진 폐허"] = Vector2(int(r.x) + 1.5, int(r.y) + 1.5)
 	var good: Array[Dictionary] = []

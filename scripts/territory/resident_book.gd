@@ -19,6 +19,8 @@ const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
 const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)"}
 ## 성별 (residents.md 3장, C-020)
 const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
+## 이름으로 찾는 이야기 인물: 떠난 뒤에도 장면에 나와 떠나보낼 수 없음 (LieThread도 같이 씀)
+const STORY_NAMES: Array[String] = ["토빈", "한나", "요나스"]
 ## 종족별 솜씨 경향 (residents.md 6장): 드워프 돌·대장일, 늑대인간 나무·농사
 const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["wood", "farm"]}
 ## 건물 → 맞는 솜씨 (빈 칸 「+」 고르기)
@@ -59,6 +61,13 @@ var table: ResidentTable
 var _t: WeakRef
 
 
+## 늘 「혼자가 편함」인 사람 · 연인 · 부부가 좋아하는 집 · 여관 (혼자 살아도 덤이 없음)
+const SOLO_NAME: String = "토빈"
+const COUPLE_HOMES: Array[String] = ["house", "big_house"]
+const INN: String = "dormitory"
+const SOLO_TEXT: String = "혼자 사는 게 편함"
+
+
 func _init(territory: TerritoryLogic) -> void:
 	_t = weakref(territory)
 	table = load(TABLE_PATH)
@@ -82,6 +91,22 @@ func _rng() -> RandomNumberGenerator:
 
 
 # ── 만들기 ────────────────────────────────────────────
+
+## 타고난 취향이 「혼자가 편함」인가: 나이처럼 번호로 정함 (저장 안 함). 토빈은 늘
+func solo_nature(p: Dictionary) -> bool:
+	if not p.get("id") is int:  # 모험가 · 빈 카드
+		return false
+	return String(p.get("name", "")) == SOLO_NAME or absi(int(p.id) * 61 + 7) % 100 < _rules().solo_percent
+
+
+## 지금 혼자 사는 게 편한가: 연인 · 부부가 되면 취향 대신 둘의 규칙을 따름
+func likes_alone(p: Dictionary) -> bool:
+	if not solo_nature(p):
+		return false
+	var life: VillageLife = _terr().life
+	var bond: Dictionary = life.bond_of(int(p.id)) if life != null else {}
+	return bond.is_empty() or bond.kind == "crush"
+
 
 ## 숫자 나이 (C-307): 그 사람 그림 (PixelArt.servant_art)에 맞는 범위 안에서 번호로 고정. 보여 주기만 하고 효과는 없음
 func years_for(id: int, gender: String) -> int:
@@ -311,7 +336,8 @@ func _pick_weighted(weights: Dictionary) -> String:
 # ── 집·일자리 (residents.md 7장) ──────────────────────
 
 ## 집 빈자리 (residents.md 8장, C-020 · C-078): **노숙하는 영지민만** 빈자리로 (어른 정원만큼). 집이 있는 사람은 자동으로 절대 안 옮김.
-## 들어가는 순서 (C-078 · C-256): ♥인 둘 (부부 · 연인 · 서로 좋아함, 같은 집) → 피로 높은 사람. 여관은 이 순서로 앞에서부터.
+## 들어가는 순서: 집마다 맞는 사람 먼저 (움막 = 혼자가 편한 사람 · 오두막 · 대저택 = ♥인 둘 · 여관 = 나머지),
+## 그다음 남은 자리에 ♥인 둘 → 피로 높은 사람.
 ## first_uid를 주면 그 집부터 채움 (완공 순간). 직접 고른 집(home_pref)은 건드리지 않음 (C-005 4장), 그 집이 없어지면(철거) 다시 자동.
 ## home_pref −1 = 「내보내기」 (집 없이): 내보낸 그날(out_day)만 자동에서 빠지고, 다음 날부터 다시 자동 대상.
 ## 돌려줌: 새로 들어간 사람들 [{person, uid}]
@@ -352,10 +378,21 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 	if waiting.is_empty():
 		_house_hunters(free)
 		return moved
+	_fill_homes(order, free, waiting, moved, true)  # 맞는 사람 → 아무나
+	_fill_homes(order, free, waiting, moved, false)
+	_house_hunters(free)
+	return moved
+
+
+## 빈자리를 채움. fitting = 그 집에 맞는 사람만 (안 맞으면 자리를 비워 둠)
+func _fill_homes(order: Array[int], free: Dictionary, waiting: Array[Dictionary], moved: Array[Dictionary], fitting: bool) -> void:
 	for uid: int in order:
 		if int(free[uid]) <= 0 or waiting.is_empty():
 			continue
-		for group: Array in _move_in_groups(waiting):
+		var groups: Array = _move_in_groups(waiting)
+		if fitting:
+			groups = groups.filter(_fits_home.bind(_terr().by_uid(uid)))
+		for group: Array in groups:
 			if group.size() > int(free[uid]):
 				continue  # 짝은 둘이 같이 들어갈 자리가 있을 때만 (안 되면 다음 묶음)
 			for p: Dictionary in group:
@@ -366,17 +403,24 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 			free[uid] = int(free[uid]) - group.size()
 			if int(free[uid]) <= 0:
 				break
-		while int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
+		while not fitting and int(free[uid]) > 0 and not waiting.is_empty():  # 남은 자리: 짝을 갈라서라도 피로 높은 사람부터
 			var p: Dictionary = waiting.pop_front()
 			p.home = uid
 			moved.append({"person": p, "uid": uid})
 			_write_log(p, "moved")
 			free[uid] = int(free[uid]) - 1
-	_house_hunters(free)
-	if t.life != null:  # 서로 좋아하는 상대와 같은 집이 됐으면 연인 (C-256)
-		for m: Dictionary in moved:
-			t.life.settle_person(m.person)
-	return moved
+
+
+## 이 묶음 (♥인 둘 또는 한 사람)이 이 집에 맞나
+func _fits_home(group: Array, b: Dictionary) -> bool:
+	if group.size() == 2:
+		return COUPLE_HOMES.has(String(b.id))
+	match String(b.id):
+		"hovel":
+			return likes_alone(group[0])
+		INN:
+			return not likes_alone(group[0])
+	return false
 
 
 ## 집 없는 모험가 (C-195): 영지민이 들어가고 남은 빈자리 중 잠 회복이 가장 좋은 집으로
@@ -459,9 +503,6 @@ func set_home(p: Dictionary, uid: int) -> bool:
 	if p.home != uid:
 		p.home = uid
 		_write_log(p, "moved")
-	var t: TerritoryLogic = _terr()
-	if uid != 0 and t != null and t.life != null:  # 어떤 방법으로든 서로 좋아하는 상대와 같은 집 → 연인 (C-256)
-		t.life.settle_person(p)
 	return true
 
 
@@ -497,7 +538,7 @@ static func is_hunter(who: Dictionary) -> bool:
 
 ## 사는 사람 바꾸기 (C-287, 집 창 얼굴 왼쪽 클릭): old_who (영지민 · 모험가) 자리에 new_p.
 ## 집이 있던 사람이면 둘이 집을 맞바꾸고, 노숙이었으면 살던 사람은 다른 빈자리로 (없으면 노숙). 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false.
-## old_who의 집을 먼저 비우는 순서를 지킬 것: 서로 좋아하는 둘을 맞바꿀 때 잠깐 같은 집이 되어 연인이 되지 않게 (C-256)
+## old_who의 집을 먼저 비워야 꽉 찬 집에도 들어감
 func swap_home(old_who: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
 	var uid: int = int(b.uid)
 	if not _terr().is_home(b) or int(old_who.get("home", 0)) != uid or int(new_p.home) == uid:
@@ -952,12 +993,12 @@ func skilled_count() -> int:
 	return people.filter(func(p: Dictionary) -> bool: return (p.skills as Dictionary).values().any(func(star: Variant) -> bool: return int(star) >= 3)).size()
 
 
-## 등급 줄 (상태창 「기분」 탭, C-258): 숙련공 ★3 · 달인 ★4 · 장인 ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
+## 등급 줄 (상태창 「기분」 탭, C-258): ★3 · ★4 · ★5 · 드워프 화덕장이 · 명품. ★은 처음 받은 그대로 (C-330)
 func grade_text(p: Dictionary) -> String:
 	if String(p.get("artisan", "")) != "":
-		return "장인 ★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
+		return "★%d · %s · 명품" % [top_star(p), String(_rules().artisans.get(p.artisan, [p.artisan])[0])]
 	if rank_name(p) != "":
-		return "%s ★%d" % [rank_name(p), top_star(p)]
+		return "★%d" % top_star(p)
 	return "보통"
 
 
@@ -982,15 +1023,14 @@ func skill_mark(p: Dictionary, skill: String = "") -> String:
 	return "%s %s" % [table.skills.get(skill, skill), "★%d" % stars if stars > 0 else "—"]
 
 
-## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 ""
+## 별 이름: 「숙련공」 · 「달인」 · 「장인」, ★1 ~ 2는 "". 화면엔 안 보이고 ★3부터인지 가르는 데 씀
 func rank_name(p: Dictionary) -> String:
 	return String(_rules().rank_names.get(top_star(p), ""))
 
 
-## 이름 옆 글자: 「★3 숙련공」 (없으면 "")
+## 이름 옆 글자: 「★3」 (★1 ~ 2는 "")
 func rank_label(p: Dictionary) -> String:
-	var name: String = rank_name(p)
-	return "★%d %s" % [top_star(p), name] if name != "" else ""
+	return "★%d" % top_star(p) if rank_name(p) != "" else ""
 
 
 ## 이름 옆 글자 툴팁: 「품삯 하루 금화 4 · 움막 · 판자집을 싫어함 (기분 −5)」
@@ -1095,8 +1135,10 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	var r: TerritoryRules = _rules()
 	var v: Dictionary = r.mood_values
 	var list: Array[Dictionary] = []
-	if p.satiety <= 0:
+	if int(p.satiety) < r.hunger_satiety_starving:  # 음식 경고 (food_short)와 상관없이 그 사람의 포만감만
 		list.append({"text": "굶주림", "value": v.starving})
+	elif int(p.satiety) < r.hunger_satiety_hungry:
+		list.append({"text": "배고픔", "value": v.hungry})
 	elif p.satiety >= r.fed_threshold:
 		list.append({"text": "배부름" + (" (대식가)" if has_trait(p, "glutton") else ""), "value": v.fed + (v.glutton_fed if has_trait(p, "glutton") else 0)})
 	if int(p.fatigue) >= r.rest_stop:
@@ -1118,7 +1160,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		if p.work != 0 and ["smithy", "quarry", "mine"].has(t.by_uid(p.work).get("id", "")):
 			list.append({"text": "대장간·채석장·광산 일", "value": v.dwarf_work})
 	for m: Dictionary in p.memories:
-		list.append({"text": "%s (%d일)" % [m.text, m.days], "value": m.value})
+		list.append({"text": String(m.text) if String(m.key) == LONG_WORK else "%s (%d일)" % [m.text, m.days], "value": m.value})
 	var band: int = band_mood(p, list)
 	if band != 0:  # 의심 구간 (C-161): 다른 이유를 다 더한 뒤 (경애 · 숭배 판정이 이 값에 안 걸리게)
 		list.append({"text": "의심 %d↑" % (t.secret.band() * 10) if band < 0 else "좋은 영주님 (의심 낮음)", "value": band})
@@ -1152,6 +1194,11 @@ func band_exempt(p: Dictionary, m: int) -> bool:
 	return t != null and t.rule_scale >= _rules().band_exempt_scale and attitude(p, m) in ["worship", "adore"]
 
 
+## 연인 · 부부가 함께 살면 기분이 오르는 집 (오두막 · 대저택 갈래)
+func couple_home(b: Dictionary) -> bool:
+	return COUPLE_HOMES.has(String(b.get("id", "")))
+
+
 ## 숙련공이 싫어하는 집 = 움막 · 판자집 (석조 주택 전, C-188 · C-257). 기분 규칙과 집 창 글이 같이 씀
 func poor_home(b: Dictionary) -> bool:
 	return String(b.get("id", "")) == "hovel" and int(b.get("level", 1)) < 3
@@ -1163,15 +1210,18 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	var r: TerritoryRules = _rules()
 	var list: Array[Dictionary] = []
 	var home: Vector2 = home_center(p)
-	if p.home != 0:  # 집 종류 (C-188): 단계 기분 · 2인용에 둘 · 숙련공의 초라한 집
+	if p.home != 0:  # 집 종류 (C-188): 단계 기분 · 둘만의 집 · 혼자 사는 집 · 숙련공의 초라한 집
 		var b: Dictionary = t.by_uid(p.home)
 		var kind: Array = t.home_mood_of(b)
 		if not kind.is_empty():
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
-		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):  # ♥인 둘이 같은 집 (C-256, 집 종류 · 사람 수 상관없음)
-			list.append({"text": "♥ %s 함께 삶" % BattleTypes.josa(String(by_id(int(bond.id)).name), "과", "와"), "value": r.home_together_mood})
-		if poor_home(b) and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
+		var alone: bool = likes_alone(p)
+		if couple_home(b) and not bond.is_empty() and bond.kind != "crush" and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
+			list.append({"text": "둘만의 집", "value": r.home_couple_mood})
+		elif alone and String(b.get("id", "")) != INN and living_in(int(b.uid)) == 1:
+			list.append({"text": "혼자 사는 집", "value": r.home_alone_mood})
+		if poor_home(b) and not alone and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
 			list.append({"text": "%s에겐 초라한 집" % rank_label(p), "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
 	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)
@@ -1628,29 +1678,65 @@ func end_of_day(report: Array[String]) -> void:
 			report.append("⚠ %s 짐을 싸고 있습니다. 이대로면 내일 떠납니다. (기분 %d가 %d일째)" % [BattleTypes.josa(String(p.name), "이", "가"), mood(p), p.low_days])
 
 
-## 떠나보내기 (C-186, 상태창): 영지에서 내보냄. 짝 · 같은 집 사람 기분, 의심 (품삯이 밀렸으면 한 번 더). 결과 문장
-func dismiss(p: Dictionary) -> String:
+## 떠난 뒤에도 이야기에 나와 떠나보낼 수 없는 사람인가
+func is_story(p: Dictionary) -> bool:
+	return String(p.get("name", "")) in STORY_NAMES
+
+
+## 떠나보내기 버튼이 막히는 까닭 ("" = 한 명이라도 보낼 수 있음)
+func dismiss_block(list: Array[Dictionary]) -> String:
+	if list.any(func(p: Dictionary) -> bool: return not is_story(p)):
+		return ""
+	return "%s 떠나보낼 수 없어요" % BattleTypes.josa(" · ".join(list.map(func(p: Dictionary) -> String: return String(p.name))), "은", "는")
+
+
+## 이 사람들을 떠나보내면 치르는 값: {go 떠날 사람, stay 못 떠나보내 남는 사람, suspicion 의심, owed 품삯이 밀린 사람 수, owed_suspicion 그 때문에 더 오르는 의심,
+## partners 남는 ♥ 상대, mates 남는 같은 집 사람}. 의심은 한 사람씩 내보낸 것의 합, 기분은 남는 사람만
+func dismiss_cost(list: Array[Dictionary]) -> Dictionary:
+	var t: TerritoryLogic = _terr()
+	var base: int = _rules().dismiss_suspicion
+	var go: Array[Dictionary] = list.filter(func(p: Dictionary) -> bool: return not is_story(p))
+	var partners: Array[Dictionary] = []
+	var mates: Array[Dictionary] = []
+	var cost: Dictionary = {"go": go, "stay": list.filter(is_story), "suspicion": 0, "owed": 0, "owed_suspicion": 0, "partners": partners, "mates": mates}
+	for p in go:
+		cost.suspicion += t.secret.gain_of(base)
+		if int(p.get("debt", 0)) > 0:
+			cost.owed += 1
+			cost.owed_suspicion += t.secret.gain_of(base * 2) - t.secret.gain_of(base)
+		if t.by_uid(int(p.home)).is_empty():
+			continue
+		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
+		for other in residents_of(int(p.home)):
+			if go.has(other):
+				continue
+			if not bond.is_empty() and int(bond.id) == int(other.id):  # 같은 집에 사는 ♥ 상대 (C-256)
+				partners.append(other)
+			elif not mates.has(other):
+				mates.append(other)
+	cost.mates = mates.filter(func(p: Dictionary) -> bool: return not partners.has(p))
+	return cost
+
+
+## 떠나보내기 (상태창 · 영지민 창): 영지에서 내보냄. 짝 · 같은 집 사람 기분, 의심 (품삯이 밀렸으면 한 번 더). 결과 문장 한 줄
+func dismiss(list: Array[Dictionary]) -> String:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
-	var owed: bool = int(p.get("debt", 0)) > 0
-	var home: Dictionary = t.by_uid(int(p.home))
-	if not home.is_empty():
-		var partner: Dictionary = {}  # 같은 집에 사는 ♥ 상대 (C-256)
-		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
-		if not bond.is_empty() and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
-			partner = by_id(int(bond.id))
-		for other in residents_of(int(p.home)):
-			if other == p:
-				continue
-			if other == partner:
-				add_memory_text(other, "sent_away", "짝을 떠나보냄", r.dismiss_partner_mood, 5)
-			else:
-				add_memory_text(other, "sent_away", "같은 집 사람이 쫓겨남", r.dismiss_house_mood, 3)
-	remove(p)
-	var sus: int = r.dismiss_suspicion * (2 if owed else 1)
-	t.secret.add(sus, "떠나보낸 영지민")
+	var cost: Dictionary = dismiss_cost(list)
+	var go: Array[Dictionary] = cost.go
+	if go.is_empty():
+		return dismiss_block(list)
+	for other: Dictionary in cost.partners:
+		add_memory_text(other, "sent_away", "짝을 떠나보냄", r.dismiss_partner_mood, r.dismiss_partner_days)
+	for other: Dictionary in cost.mates:
+		add_memory_text(other, "sent_away", "같은 집 사람이 쫓겨남", r.dismiss_house_mood, r.dismiss_house_days)
+	for p in go:
+		remove(p)
+	var sus: int = int(cost.suspicion) + int(cost.owed_suspicion)
+	t.secret.raise(sus, "떠나보낸 영지민")
 	t.logistics.dirty = true
-	return "%s 영지를 떠났습니다.%s (의심 +%d)" % [BattleTypes.josa(String(p.name), "이", "가"), " 못 받은 품삯 이야기를 길에서 할 겁니다." if owed else "", sus]
+	return "%s 영지를 떠났습니다.%s%s" % [BattleTypes.josa(String(go[0].name), "이", "가") if go.size() == 1 else "%d명이" % go.size(),
+		" 못 받은 품삯 이야기를 길에서 할 겁니다." if int(cost.owed) > 0 and go.size() == 1 else "", " (의심 +%d)" % sus if sus > 0 else ""]
 
 
 ## 가족에게 슬픈 기억
@@ -1835,6 +1921,35 @@ func start_shift(phase: String) -> void:
 		p.on_shift = (String(p.get("shift", "day")) in [phase, "both"])
 
 
+## 긴 근무 기억 열쇠
+const LONG_WORK: String = "long_work"
+## 오늘 칸에 앉아 낮 근무를 한 사람 id → true (저장 안 함: 낮에 불러오면 그 뒤 시간부터 다시 적힘)
+var worked_today: Dictionary = {}
+
+
+## 새벽 결산: 어제 칸에서 낮 근무를 한 영지민에게 「어제 n시간 일함」 (하루). 지쳐서 일찍 멈춘 사람도 그날 근무 시간대로
+func remember_long_work() -> void:
+	var t: TerritoryLogic = _terr()
+	var minutes: int = t.work_end()
+	for p: Dictionary in people:
+		if not worked_today.has(int(p.id)) and not _on_day_job(p):
+			continue
+		var both: bool = String(p.get("shift", "day")) == "both"
+		var value: int = _rules().long_work_both_mood if both else t.long_work_mood(minutes)
+		if value != 0:
+			add_memory_text(p, LONG_WORK, "어제 낮밤을 이어 일함" if both else "어제 %s 일함" % TerritoryLogic.work_length_text(minutes), value, 1)
+	worked_today.clear()
+
+
+func has_long_work() -> bool:
+	return people.any(func(p: Dictionary) -> bool: return (p.memories as Array).any(func(m: Dictionary) -> bool: return String(m.key) == LONG_WORK))
+
+
+## 지금 칸에 앉아 낮 근무를 하는 영지민인가
+func _on_day_job(p: Dictionary) -> bool:
+	return String(p.job) != "idle" and int(p.work) != 0 and bool(p.get("on_shift", true)) and _terr().holiday_day != _terr().day and works_in(p, "day")
+
+
 ## 영지민 낮 한 시간 (06:00부터 h번째)이 지남 — 피로도 (residents.md 7-2, C-020).
 ## 일하면 +3 (100이면 그 자리에서 쓰러져 잠 → 다음 날 오전 일 못 함) · 쓰러져 자면 노숙만큼 회복 ·
 ## 밤 근무 영지민은 06:00~14:00 낮잠, 「쉬기」 근무 · 쓰러진 다음 날 오전은 집에서 잠. 근무 시간이 끝나면 다 같이 잠 (C-039)
@@ -1842,6 +1957,8 @@ func fatigue_hour(h: int) -> void:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
 	for p in people:
+		if _on_day_job(p):
+			worked_today[int(p.id)] = true
 		if p.get("down", false):
 			p.fatigue = maxi(int(p.fatigue) - r.sleep_rough, 0)
 			p.satiety = maxi(int(p.satiety) - r.satiety_sleep_hour, 0)
@@ -1857,7 +1974,7 @@ func fatigue_hour(h: int) -> void:
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
 			p.fatigue = maxi(int(p.fatigue) - sleep_rate(p), 0)
 			asleep = true
-		# 포만감 (residents.md 7-3): 깨어 있으면 −2, 자면 −1
+		# 포만감 (residents.md 7-3): 깨어 있으면 −3, 자면 −1
 		p.satiety = maxi(int(p.satiety) - (r.satiety_sleep_hour if asleep else r.satiety_awake_hour), 0)
 
 

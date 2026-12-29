@@ -54,6 +54,8 @@ var stage_of: Callable = Callable()
 ## 끝낸 의뢰의 난이도 기본 보상 · 런이 할 일 (C-141 6장): on_reward.call(grade, 제목, 고유 보상 {}) → 문장 ("" = 없음)
 var on_reward: Callable = Callable()
 var room_check: Callable = Callable()
+## 받을 수는 있지만 알아 둘 것 (RunState가 이음, 관리인 잠자리, C-347)
+var room_note: Callable = Callable()
 ## 쪽지로 안 오고 밤 지도에서만 구하는 사람인가 (hunters.csv id → bool, C-259 새 이야기)
 var night_only: Callable = Callable()
 
@@ -653,6 +655,14 @@ func recruit_accept_block() -> String:
 	if room_check.is_valid():
 		return String(room_check.call(String(info.kind)))
 	return ""
+
+
+## 걸린 영입 쪽지에 덧붙일 줄 (막지는 않음, C-347): 관리인이고 숙소 빈 침대가 없을 때만 잠자리
+func recruit_notes() -> Array:
+	if recruit_offer.is_empty() or not room_note.is_valid():
+		return []
+	var kind: String = String(recruit_info(data(String(recruit_offer.id))).get("kind", ""))
+	return room_note.call(kind) if kind == "sup" else []
 
 
 ## 받기: path "easy" 쉬운 길 · "hard" 어려운 길 → 손님방

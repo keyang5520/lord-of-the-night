@@ -11,6 +11,7 @@ func _init() -> void:
 	_run("새 저장 왕복 (새 규칙끼리)", _test_round_trip)
 	_run("밤 지도 진행: 장면 · 마을 깃발이 있어도 남음, 옛 지도만 비움", _test_map_flags)
 	_run("진짜 옛 저장 파일 (tests/fixtures/saves)", _test_files)
+	_run("없앤 건물 넷 (망루 · 빗물통 · 울타리 · 석궁 망대): 재료를 전부, 한 번만", _test_deleted_buildings)
 	_run("불러올 때 없는 장비 · 오늘 식사 집계 · 서장 밤 번호", _test_small_values)
 	_run("밤에 들킨 일이 다음 낮으로 (NightMemo)", _test_memo)
 	print("")
@@ -109,6 +110,60 @@ func _test_files() -> void:
 			_check(night.site == String(d.night_map.site) and not night.pins.is_empty(), "%s: 밤 지도의 자리 · 핀" % id)
 		else:
 			_check(run.make_night_map() != null, "%s: 다음 밤 지도를 만듦" % id)
+
+
+## 넷을 거두고 든 재료를 전부 돌려줌: 다 지은 것 · 올린 것 · 짓는 중 · 재료를 기다리는 중 · 올리는 중 · 고치는 중
+func _test_deleted_buildings() -> void:
+	var clean: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/saves/new_day9.json"))
+	var plan: RunPlan = load(String(clean.plan))
+	clean.territory.buildings = (clean.territory.buildings as Array).filter(func(b: Dictionary) -> bool: return b.id != "watchtower")
+	var bare: TerritoryLogic = RunState.from_dict(plan, clean).territory
+	# [건물, 저장 값, 돌아올 재료]
+	var cases: Array[Array] = [
+		["fence", {}, {"wood": 4}],
+		["watchtower", {}, {"wood": 6, "stone": 9}],
+		["torch_pillar", {"level": 2}, {"wood": 3, "stone": 1, "plank": 3, "brick": 1}],
+		["crossbow_tower", {"level": 3}, {"wood": 8, "stone": 4, "plank": 15, "brick": 8, "steel": 20}],
+		["watchtower", {"days_left": 1, "cost": {"wood": 6, "stone": 9, "gold": 0}}, {"wood": 6, "stone": 9}],
+		["watchtower", {"days_left": 1, "cost": {"wood": 6, "stone": 9}, "need": {"wood": 6, "stone": 9}}, {}],
+		["fence", {"upgrading": true, "cost": {"plank": 3}}, {"wood": 4, "plank": 3}],
+		["fence", {"upgrading": true, "cost": {"plank": 3}, "need": {"plank": 3}}, {"wood": 4}],
+		["watchtower", {"days_left": 1, "cost": {"wood": 2, "stone": 3}, "need": {"wood": 2, "stone": 3}}, {"wood": 6, "stone": 9}],
+	]
+	for row: Array in cases:
+		var d: Dictionary = clean.duplicate(true)
+		var b: Dictionary = {"uid": 9500, "id": row[0], "x": 28, "y": 44, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "cost": {}}
+		b.merge(row[1], true)
+		(d.territory.buildings as Array).append(b)
+		var run: RunState = RunState.from_dict(plan, d)
+		var t: TerritoryLogic = run.territory
+		var back: Dictionary = {}
+		for res: String in ["wood", "stone", "plank", "brick", "steel"]:
+			var more: int = t.amount_of(res) - bare.amount_of(res)
+			if more != 0:
+				back[res] = more
+		var again: TerritoryLogic = RunState.from_dict(plan, JSON.parse_string(JSON.stringify(run.to_dict()))).territory
+		var once: bool = ["wood", "stone", "plank", "brick", "steel"].all(func(res: String) -> bool: return again.amount_of(res) == t.amount_of(res))
+		_check(t.by_uid(9500).is_empty() and back == row[2] and once, "%s %s → %s · 다시 열어도 그대로" % [row[0], row[1], back])
+	# 석궁 망대 설계도: 가진 것 · 재료 받은 기록 · 열림 · 알림 · 고르던 전리품에서 사라짐
+	var plans: Dictionary = clean.duplicate(true)
+	for key: String in ["blueprints", "blueprint_mats"]:
+		plans.territory[key] = ["crossbow_tower", "donor_fountain"]
+	for key: String in ["opened", "fresh"]:
+		(plans.territory.unlocks[key] as Array).append_array(["crossbow_tower", "fence", "torch_pillar"])
+	plans.territory.unlocks["blueprint_news"] = ["crossbow_tower"]
+	plans["edict_offer"] = ["blueprint:crossbow_tower"]
+	var kept: RunState = RunState.from_dict(plan, plans)
+	var u: BuildUnlocks = kept.territory.unlocks
+	_check(kept.territory.blueprints == ["donor_fountain"] and kept.territory.blueprint_mats == ["donor_fountain"], "석궁 망대 설계도만 사라짐 (피의 분수는 그대로)")
+	_check(not ["crossbow_tower", "fence", "torch_pillar"].any(func(id: String) -> bool: return u.opened.has(id) or u.fresh.has(id)) and not u.announce.any(func(a: Dictionary) -> bool: return (a.ids as Array).has("crossbow_tower")) and kept.spoils.edict_offer.is_empty(), "열림 기록 · 알림 · 고르던 카드에 빈 칸이 없음")
+	# 밤에 가져오던 중이면 귀환할 때 다른 설계도나 금화 50
+	var gold: int = kept.territory.gold
+	var night: NightMapLogic = kept.make_night_map()
+	night.specials.append({"type": "blueprint", "id": "crossbow_tower"})
+	var had: int = kept.territory.blueprints.size()
+	kept.end_night_map(night)
+	_check(not kept.territory.blueprints.has("crossbow_tower") and (kept.territory.blueprints.size() == had + 1 or kept.territory.gold >= gold + 50), "가져오던 석궁 망대 설계도 → 다른 설계도나 금화 50")
 
 
 func _test_small_values() -> void:

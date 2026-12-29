@@ -55,6 +55,9 @@ func _test_run_link() -> void:
 	_rich(t)
 	t.residents = 40
 	t.buildings.clear()
+	for r: Dictionary in t.map.ruins:  # 헐린 집터 (C-343)는 치운 땅에서
+		if r.get("plot", false):
+			t.cleared_ruins[r.id] = true
 	var o: Vector2i = Vector2i.ZERO
 	var shop := _shop(t, o + Vector2i(62, 26))  # C-178: 성벽 지도 96×60
 	_check(t.place("tax_office", o + Vector2i(56, 26)) and t.place("hunting_lodge", o + Vector2i(56, 32)), "성 옆 빈 땅에 징세소·사냥막")
@@ -237,7 +240,7 @@ func _test_c050() -> void:
 	var fear_before: int = s.rule_scale
 	var res: Dictionary = HuntersLogic.apply_result(s, 0, {})
 	_check(String(near_big.get("damaged", "")) == "burned" and int(near_big.days_left) == 1 and not (near_big.cost as Dictionary).is_empty(), "영주 집 가까운 건물 전소 → 재료 50%%로 다시 짓는 공사")
-	_check(String(near_small.get("damaged", "")) == "burned" and String(far.get("damaged", "")) == "burned", "못 막은 웨이브마다 1채: 0웨이브 = 가까운 순 3채 (울타리 없음, C-057)")
+	_check(String(near_small.get("damaged", "")) == "burned" and String(far.get("damaged", "")) == "burned", "못 막은 웨이브마다 1채: 0웨이브 = 가까운 순 3채 (시설 없음, C-057)")
 	_check(s.book.population() <= pop - 1 and s.rule_scale == maxi(fear_before - r.hunters_scale[0], -100) and s.suspicion == 60 and int(res.lord_hp_penalty) == r.hunters_zero_lord_hp_pct, "영지민이 떠남 · 저울 −10 · 의심 60 · 다음 밤 영주 HP −30%%")
 	_check(not s.secret.hunters_tonight and s.secret.hunters_rest_until == s.day + 3, "진 뒤 3일은 안 옴")
 	s.suspicion = 98
@@ -256,11 +259,11 @@ func _test_c050() -> void:
 	h.day = 9
 	var house: Dictionary = _put_building(h, "dormitory", Vector2i(26, 14))
 	house.level = 2
-	var fence: Dictionary = _put_building(h, "fence", Vector2i(24, 24))
-	_check(int(h.defense_counts().get("fence", 0)) == 1, "방어선 안 울타리 1")
+	var gate: Dictionary = _put_building(h, "castle_gate", Vector2i(24, 24))
+	_check(int(h.defense_counts().get("gate", 0)) == 1, "방어선 안 바리케이드 1")
 	var h_lines: Array = HuntersLogic.apply_result(h, 2, {}).lines
-	_check(String(fence.get("damaged", "")) == "broken" and int(fence.days_left) == 1 and String(house.get("damaged", "")) == "" and int(house.level) == 2 and h.defense_counts().is_empty()
-		and h_lines.any(func(l: String) -> bool: return l.begins_with("정비가 필요한 건물")), "2웨이브: 울타리가 대신 부서짐 (집은 무사) · 「정비가 필요한 건물 1」")
+	_check(String(gate.get("damaged", "")) == "broken" and int(gate.days_left) == 1 and String(house.get("damaged", "")) == "" and int(house.level) == 2 and h.defense_counts().is_empty()
+		and h_lines.any(func(l: String) -> bool: return l.begins_with("정비가 필요한 건물")), "2웨이브: 바리케이드가 대신 부서짐 (집은 무사) · 「정비가 필요한 건물 1」")
 	HuntersLogic.apply_result(h, 2, {})
 	_check(String(house.get("damaged", "")) == "half" and int(house.days_left) == 1 and not (house.cost as Dictionary).is_empty(), "시설이 없으면 가까운 건물 반파 → 재료 30%% 정비 공사")
 

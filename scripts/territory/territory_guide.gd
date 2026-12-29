@@ -81,14 +81,16 @@ func setup(p_scene: TerritoryScene) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or scene.ui_blocking() or OpeningFlow.edict_guiding(scene) or SmithyGuide.leading(scene) or scene.leaving or is_instance_valid(scene.map_scene) or (is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _step_left() or _leading_to_gate() or scene.ui_blocking() or OpeningFlow.edict_guiding(scene) or SmithyGuide.leading(scene) or scene.leaving or is_instance_valid(scene.map_scene) or (is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
 	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (scene.scene_up() or scene.report_box.visible or ConfirmBox.is_open())  # 고리 · 말이 그 위에 겹치지 않게 (C-270)
+	_gs().first_guide.behind = func(ring: Variant) -> bool: return is_instance_valid(self) and (hard_active() or _step_left() or _behind_window(ring))
 
 
 func _exit_tree() -> void:
 	if _gs().first_guide != null:
 		_gs().first_guide.hold = Callable()
 		_gs().first_guide.cover = Callable()
+		_gs().first_guide.behind = Callable()
 		_gs().first_guide.clear()
 
 
@@ -143,6 +145,24 @@ func show_gate() -> void:
 ## 1일 꼭 따라가기 중인가
 func hard_active() -> bool:
 	return _t.guide_on and not step.is_empty() and not bool(step.get("free", false))  # free = 지켜보기만 하는 단계 (2일 식당, C-267): 아무것도 안 막음
+
+
+## 이미 보여 준 꼭 따라가기 단계가 아직 안 끝났나: 가운데 창이 잠깐 떠서 step이 비어도 다른 처음 안내는 계속 기다림
+func _step_left() -> bool:
+	return _t.guide_on and not scene.day_done and _last_id != "" and not is_done(_last_id) \
+		and _steps().any(func(s: Dictionary) -> bool: return String(s.id) == _last_id and not bool(s.get("free", false)))
+
+
+## 맨 위에 열린 큰 창이 고리 자리를 가리나. 고리가 그 창 안을 가리키면 (창고 [버리기] 등) 안 가림
+func _behind_window(ring: Variant) -> bool:
+	var top: Control = scene.top_window()
+	if top == null:
+		return false
+	if ring is Callable and scene.smithy_led and top == scene.smithy_screen:  # 대장간 안내 (SmithyGuide): 대장간 창 안을 따라감
+		return false
+	if ring is Callable:  # 그 밖에 창 안을 가리키는 움직이는 고리는 연구 창의 「농사」 · 「풀무」뿐 (OpeningFlow.study_ring)
+		return top != scene.research_screen or not OpeningQuest.STUDY_STEPS.has(String(scene.the_run.opening.current(false).get("id", "")))
+	return not top.find_children(String(ring), "Control", true, false).any(func(c: Control) -> bool: return c.is_visible_in_tree())
 
 
 ## 꼭 따라가기 중이라 시계를 멈추나 (공사 · 벌목장 짓기 · 나무 모으기 기다림은 시계가 흐름)

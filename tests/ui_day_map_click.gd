@@ -128,7 +128,7 @@ func _run() -> void:
 		return
 	await _frames(3)
 	_check((_find(w, "DayMapLine") as Label).text == "18:00부터 출정", "위에 「18:00부터 출정」")
-	_check(w._marks.is_empty() and w._arrow_at == "" and _find(w, "MaterialMarks") == null and (_find(w, "LegendText") as Label).text == w.LEGEND, "「지도 (M)」로 열면 재료 고리 없음 (C-318)")
+	_check(w._marks.is_empty() and w._arrow_at == "" and _find(w, "MaterialMarks") == null and (_find(w, "LegendText") as Label).text == w.RING_LEGEND, "「지도 (M)」로 열면 재료 고리 없음 (C-318)")
 	var minute: float = scene.minute
 	await _frames(10)
 	_check(scene.minute == minute, "보는 동안 시계 멈춤")
@@ -168,7 +168,8 @@ func _run() -> void:
 	root.push_input(wheel)
 	await _frames(2)
 	var off: float = (w._origin() + under * w._span()).distance_to(mouse)
-	_check(w._zoom_step == 1 and off <= 2.0, "휠 아래 → 조금 멀리 · 마우스 아래 점이 그 자리에 (%.1fpx)" % off)
+	var edge: bool = w._clamped(w._look + Vector2(0.01, 0.0)).is_equal_approx(w._clamped(w._look)) or w._clamped(w._look + Vector2(0.0, 0.01)).is_equal_approx(w._clamped(w._look))  # 원 끝에서는 땅 안에 멈춤
+	_check(w._zoom_step == 1 and (off <= 2.0 or edge), "휠 아래 → 조금 멀리 · 마우스 아래 점이 그 자리에 (%.1fpx)" % off)
 	w._set_zoom(0)
 	var cam: Vector2 = w._look
 	var press := InputEventMouseButton.new()

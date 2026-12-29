@@ -11,11 +11,11 @@ extends SceneTree
 ##   days=30    이 날을 넘기면 멈춤
 ## 날마다 새벽에 한 줄 (■): 의심 · 피 · 금화 · 인구 · 레벨 · 남작군 깃발. 저장은 테스트 폴더에. 5분쯤 걸림.
 
-const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8], ["fence", 1], ["torch_pillar", 1], ["shop", 1],
+const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8], ["shop", 1],
 	["sawmill", 1], ["tax_office", 1], ["quarry", 1], ["brick_kiln", 1], ["farm", 2], ["hovel", 12], ["hunting_lodge", 1], ["hovel", 16]]
 ## 앞에서부터 한 명씩 (벌목장만 둘). 뒤 칸 사람을 빼서라도 앞 칸을 채움
 ## 먼저 시키는 연구 (나머지는 나무 순서)
-const STUDY_FIRST: Array[String] = ["farming", "woodwork", "home_expand_1", "kiln", "blood_jar", "blood_altar", "blood_altar_2", "care", "ledger", "healing_prayer"]
+const STUDY_FIRST: Array[String] = ["farming", "bellows", "woodwork", "home_expand_1", "kiln", "blood_jar", "blood_altar", "blood_altar_2", "care", "healing_prayer"]
 const SEAT_ORDER: Array[String] = ["canteen", "farm", "lumber_yard", "herb_hut", "forager_hut", "smithy", "quarry", "tax_office", "sawmill", "brick_kiln"]
 ## 도울 때 7일부터 함께하는 동료
 const HELP_COMPANIONS: Array[String] = ["h_brann", "h_sera", "h_elin"]
@@ -462,7 +462,7 @@ func _ready_party(run: RunState) -> void:
 	var deploy: String = "castle"
 	if f.has("base_open:e_t20"):
 		deploy = "e_t20"
-	elif f.has("base_open:e_t14") and (boost == 0 or f.has("clue:east:1")):
+	elif f.has("base_open:e_t14") and (boost == 0 or f.has("clue:east:1") or f.has(Flags.VARG_ROAD)):
 		deploy = "e_t14"
 	elif f.has("base_open:e_t7") and boost > 0:
 		deploy = "e_t7"
@@ -610,13 +610,13 @@ func _next_goal(night: NightMapLogic) -> String:
 	var goals: Array[Array] = []
 	if night.gate_cleared("east"):
 		goals.append([night.map.sites_by_role("core", "east")[0], 10])
-	elif night.clue_count("east") >= 3:
+	elif night.clue_count("east") >= 3 or f.has(Flags.VARG_ROAD):  # 바르그가 내려왔으면 흔적 없이
 		goals.append([night.map.sites_by_role("gate", "east")[0], 9])
 	for base: Array in [["e_t7", 4], ["e_t14", 7]]:
-		if not f.has("base_open:" + String(base[0])):
+		if not f.has("base_open:" + String(base[0])) and night.site_open(String(base[0])):
 			goals.append(base)
 	for i in [1, 2, 3]:
-		if not f.has("clue:east:%d" % i):
+		if not f.has("clue:east:%d" % i) and not night.ringed:
 			goals.append([night.map.sites_by_role("clue%d" % i, "east")[0], 2 + i * 2])
 	for goal: Array in goals:
 		if lv >= int(goal[1]) and String(goal[0]) != night.site:

@@ -5405,12 +5405,12 @@ sites = Array[Dictionary]([{
 "twig_end": false,
 "zone": "east_border"
 }, {
-"band": 2,
-&"enemy_level": 6,
+"band": 1,
+&"enemy_level": 5,
 "id": "h_hunter_camp",
 "kind": "hidden",
 &"name": "추적자의 야영지",
-"near_k": 8,
+"near_k": 7,
 "pins": "",
 "pos": Vector2(0.3675, 0.5683),
 "realm": "west",
@@ -5418,7 +5418,7 @@ sites = Array[Dictionary]([{
 "trunk_k": 0,
 "twig_depth": 0,
 "twig_end": false,
-"zone": "west_outer"
+"zone": "west_border"
 }, {
 "band": 1,
 &"enemy_level": 5,
@@ -7206,7 +7206,7 @@ roads = Array[Dictionary]([{
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "w_t8",
+"a": "w_t7",
 "b": "h_hunter_camp",
 "kind": "hidden",
 "minutes": 30

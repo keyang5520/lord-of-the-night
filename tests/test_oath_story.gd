@@ -186,7 +186,7 @@ func _go(night: NightMapLogic, at: String) -> void:
 func _night() -> void:
 	print("[1일 밤]")
 	var run: RunState = _new_run()
-	_check(OpeningQuest.steps().size() == 22 and OpeningQuest.table().chapters.size() == 6, "22단계 · 6장 (6장 = 4일 농장 · 길드)")
+	_check(OpeningQuest.steps().size() == 23 and OpeningQuest.table().chapters.size() == 6, "23단계 · 6장 (6장 = 4일 농장 · 길드)")
 	var asks: Array = []
 	var night: NightMapLogic = _night_of(run, asks)
 	_check(String(run.opening.current(true).id) == "p_wolves", "1일 낮은 끝낸 것으로, 늑대부터 (%s)" % String(run.opening.current(true).id))
@@ -357,6 +357,7 @@ func _late_first_night() -> void:
 	t.buildings.append({"uid": 9919, "id": "hovel", "pos": Vector2i(8, 4), "days_left": 1, "level": 1, "assigned": "", "build_min": 10})
 	run.opening.tick()
 	_check(run.opening.is_done("p_beds") and t.logistics.stock("grain") == grain + 5, "공사 중인 움막까지 세어 둘이면 끝 · 곡식 5")
+	_bellows(run)
 	var old_save := OpeningQuest.new(run)
 	old_save.load_dict({"done": ["p_farm", "p_spoils"]})
 	_check(old_save.is_done("p_beds"), "누울 자리가 생기기 전에 3일로 넘어간 저장: 지나간 것으로")
@@ -443,6 +444,7 @@ func _second_night() -> void:
 	# 「누울 자리」를 안 끝낸 채 송곳니를 잡음: 5장 낮 단계가 먼저, 누울 자리는 뒤로 (침대를 채우면 차례가 아니어도 끝)
 	var op: OpeningQuest = run.opening
 	var t: TerritoryLogic = run.territory
+	_check(op.is_done("p_bellows"), "송곳니를 잡으면 「식은 화덕」은 지나간 것으로")
 	op.done.erase("p_beds")
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool:
 		var data: BuildingData = TerritoryLogic.building_data(String(b.id))
@@ -493,6 +495,37 @@ func _second_night() -> void:
 		if not op.done.has(String(s.id)) and String(s.id) != "p_beds":
 			op.done.append(String(s.id))
 	_check(String(op.current(false).id) == "p_beds" and op.active() and op.line(false).contains(OpeningQuest.BEDS_COUNT % [0, need]), "나머지를 다 하면 줄은 다시 누울 자리 · 침대 수 (%s)" % op.line(false))
+
+
+## 「식은 화덕」 (2일 낮): 누울 자리 보상으로 값이 되고 · 「농사」가 아직이면 남은 시간 · 시작만 하면 끝 · 밤을 막지 않음 · 저장
+func _bellows(run: RunState) -> void:
+	var op: OpeningQuest = run.opening
+	var t: TerritoryLogic = run.territory
+	var reward: Dictionary = OpeningQuest.step_of("p_beds").reward
+	_check(int(reward.wood) == 5 and int(reward.stone) == 3 and String(op.current(false).id) == "p_bellows", "누울 자리 (보상에 나무 5 · 돌 3) 다음은 식은 화덕 (%s)" % op.current(false).id)
+	t.research.left_min = 90.0
+	_check(op.line(false).ends_with(OpeningQuest.STUDY_BUSY % ["농사", 2]) and String(op.current(true).id) == "p_wolves", "「농사」가 아직이면 남은 시간 (%s) · 밤 차례는 그대로" % op.line(false))
+	_check(op.tick().is_empty(), "시작 전엔 안 끝남")
+	t.research.open = true
+	t.research.done["farming"] = true
+	t.research.current = ""
+	_check(not op.line(false).contains("끝나기까지") and t.research.start(t, "bellows"), "「농사」 뒤에 「풀무」를 시작할 수 있음 (%s)" % op.line(false))
+	op.tick()
+	_check(op.is_done("p_bellows"), "시작만 하면 끝")
+	# 안 시킨 채 송곳니를 잡은 저장 · 끝난 서장의 옛 저장
+	var all_ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
+	var old := OpeningQuest.new(run)
+	old.load_dict({"done": all_ids.filter(func(id: String) -> bool: return id != "p_bellows")})
+	_check(old.is_done("p_bellows") and not old.active(), "끝난 서장의 옛 저장은 다시 안 켜짐")
+	# 옛 저장의 연구: 열린 건물 ↔ 끝난 연구 · 없앤 칸을 하던 중
+	var saved: Dictionary = t.to_dict()
+	saved.research = {"open": true, "level": 1, "done": ["ledger", "checkup", "farming"], "current": "ledger", "left_min": 60.0, "smithy_research": true}
+	saved.unlocks.opened = ["hovel", "smithy"]
+	var scraps: int = t.amount_of("ledger_scrap")
+	var back: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, saved)
+	back.unlocks.check(back)
+	_check(back.research.current == "" and back.amount_of("ledger_scrap") == scraps + 4 and not back.research.done.has("ledger") and not back.research.done.has("checkup"), "하던 「셈」은 멈추고 쪽지 4를 돌려줌 · 없앤 기록은 버림")
+	_check(back.unlocks.is_open("smithy") and back.research.done.has("bellows") and back.unlocks.is_open("farm") and back.research.available("temper"), "열린 대장간 → 「풀무」 끝 · 끝낸 「농사」 → 농장이 열림 · 「담금질」로 이어짐")
 
 
 ## 식당 · 창고를 안 짓고 맞은 2일 밤: 하겐 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)

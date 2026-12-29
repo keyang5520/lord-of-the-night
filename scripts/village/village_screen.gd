@@ -8,12 +8,12 @@ signal closed
 ## 이미 이은 포탈을 누름 (C-335): 밤 지도 화면이 포탈 지도를 띄움
 signal portal_pressed
 
-const SCREEN := Vector2(1152, 648)
+const SCREEN := Vector2(1152, 648)  # 기본 창. 아래 자리는 이 창에서 잰 것이고, 창이 커지면 창 끝 · 가운데에서 같은 거리로 옮김 (_place_ui)
 const TITLE_BOX := Rect2(12, 10, 332, 52)
 const PANEL_Y: float = 74.0
-const PANEL_W: float = 308.0
-const PANEL_MAX_H: float = 520.0
-const PANEL_RIGHT_X: float = 832.0  # 누른 건물이 화면 왼쪽 반에 있을 때
+const PANEL_W: float = 332.0  # 제목 상자와 같은 너비
+const PANEL_MAX_H: float = 528.0
+const PANEL_RIGHT_X: float = 808.0  # 누른 건물이 화면 왼쪽 반에 있을 때
 const PANEL_LEFT_X: float = 12.0  # 오른쪽 반에 있을 때
 const LOG_BOX := Rect2(296, 596, 560, 40)
 const LOG_SECONDS: float = 5.0  # 기록 글이 보이는 시간
@@ -21,6 +21,8 @@ const LEAVE_BOX := Rect2(1000, 608, 142, 34)
 const PLAY_BOX := Rect2(176, 44, 800, 560)
 const PLAY_DIM: float = 0.45  # 놀이 뒤 풍경을 덮는 검정
 const PAPER_W: float = 680.0  # 처음 글 · 세바스 한마디 종이 (가로 가운데)
+const PAPER_LOW_Y: float = 480.0  # 처음 글
+const PAPER_HIGH_Y: float = 64.0  # 세바스 한마디: 위쪽, 빛나는 포탈을 안 가리게
 const HINT: String = "건물이나 마을 사람을 누르세요."
 
 var logic: VillageLogic
@@ -29,6 +31,7 @@ var _play: PlayWindow
 var _play_dim: ColorRect
 var _intro: Control
 var _open_building: String = ""
+var _said: String = ""  # 이 건물에서 방금 들은 말 · 한 일: 창을 닫을 때까지 창 안에 (C-348)
 var _rng := RandomNumberGenerator.new()
 var _title: Label
 var _status: Label
@@ -39,6 +42,8 @@ var _log_box: PanelContainer
 var _log: Label
 var _log_left: float = 0.0
 var _leave_button: Button
+var _paper: PanelContainer  # 처음 글 · 세바스 한마디 종이
+var _paper_low: bool = false  # 창 아래에서 잰 자리 (처음 글)
 
 
 func setup(night: NightMapLogic, data: VillageData) -> void:
@@ -105,7 +110,6 @@ func _ready() -> void:
 	leave.name = "LeaveVillage"
 	leave.text = "마을을 나간다"
 	leave.focus_mode = Control.FOCUS_NONE
-	leave.position = LEAVE_BOX.position
 	leave.custom_minimum_size = LEAVE_BOX.size
 	leave.size = LEAVE_BOX.size
 	MoonTheme.style_button(leave)
@@ -117,6 +121,30 @@ func _ready() -> void:
 	_refresh()
 	_note.call_deferred(HINT)  # 「○○로 들어갔다」 기록 글 다음에: 처음 5초는 안내 글
 	_show_first()
+	_place_ui()
+	get_viewport().size_changed.connect(_place_ui)
+
+
+## 기본 창보다 넓고 높은 만큼
+func _extra() -> Vector2:
+	return get_viewport_rect().size - SCREEN
+
+
+## 창 크기에 맞춰 풍경과 그 위의 것을 다시 놓음 (밤 지도 _place_ui와 같은 방식)
+func _place_ui() -> void:
+	if not is_inside_tree():
+		return
+	var extra: Vector2 = _extra()
+	view.fit(get_viewport_rect().size)
+	_off_map()
+	_leave_button.position = LEAVE_BOX.position + extra
+	if _panel.visible:
+		_place_panel(_open_building)
+	if is_instance_valid(_play):
+		_play.position = PLAY_BOX.position + (extra / 2.0).round()
+	if is_instance_valid(_paper):
+		_paper.position = Vector2(roundf((SCREEN.x + extra.x - PAPER_W) / 2.0), PAPER_LOW_Y + extra.y if _paper_low else PAPER_HIGH_Y)
+	_place_log()
 
 
 func _exit_tree() -> void:
@@ -148,9 +176,10 @@ func _place_log() -> void:
 	_log_box.visible = _log_left > 0.0 and _log.text != ""
 	if not _log_box.visible:
 		return
-	var box: Rect2 = LOG_BOX
+	var extra: Vector2 = _extra()
+	var box := Rect2(LOG_BOX.position + Vector2(roundf(extra.x / 2.0), extra.y), LOG_BOX.size)
 	if _panel.visible:
-		box = Rect2(_panel.position.x, minf(_panel.position.y + _panel.size.y + 6.0, LOG_BOX.position.y), PANEL_W, LOG_BOX.size.y)
+		box = Rect2(_panel.position.x, minf(_panel.position.y + _panel.size.y + 6.0, box.position.y), PANEL_W, LOG_BOX.size.y)
 	_log.custom_minimum_size = Vector2(box.size.x - 12.0, 0)
 	_log_box.position = box.position
 	_log_box.size = Vector2(box.size.x, 0)
@@ -188,7 +217,7 @@ func _say(text: String) -> void:
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_intro)
-	_paper_label("세바스: 「%s」" % text, 64.0)  # 위쪽: 빛나는 포탈을 안 가리게
+	_paper_label("세바스: 「%s」" % text, false)
 	_intro.gui_input.connect(func(event: InputEvent) -> void:
 		if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_intro.accept_event()
@@ -205,6 +234,7 @@ func _refresh() -> void:
 
 ## 건물 창을 닫음 (빈 땅 · Esc)
 func close_panel() -> void:
+	_said = ""
 	_open_building = ""
 	view.open_building = ""
 	_clear_box()
@@ -224,43 +254,45 @@ func _clear_box() -> void:
 
 ## 건물 창: 할 수 있는 일 버튼 (잠긴 것은 이유)
 func _show_building(bid: String) -> void:
+	if bid != _open_building:
+		_said = ""
 	_open_building = bid
 	view.open_building = bid
 	_clear_box()
 	var b: Dictionary = logic.data.building(bid)
-	var head := Label.new()
-	head.text = "%s — %s" % [String(b.name), String(b.get("tip", ""))]
-	head.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	head.custom_minimum_size = Vector2(PANEL_W - 28.0, 0)
-	head.add_theme_color_override("font_color", MoonTheme.INK)
-	_box.add_child(head)
+	var width: float = PANEL_W - 28.0
+	_box.add_child(VillageChoice.wrapped(String(b.name), 17, MoonTheme.INK, width))
+	if String(b.get("tip", "")) != "":
+		_box.add_child(VillageChoice.wrapped(String(b.tip), 12, MoonTheme.INK2, width))
+	if _said != "":
+		var said: Label = VillageChoice.wrapped(_said, 14, MoonTheme.SILVER_HI, width - 20.0)
+		said.name = "VillageSaid"
+		var paper := PanelContainer.new()
+		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		paper.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH2, MoonTheme.DOING, 1, 10.0))
+		paper.add_child(said)
+		_box.add_child(paper)
 	for o in logic.options(bid):
-		var button := Button.new()
-		button.name = "Act_" + String(o.id).replace(":", "_")
-		button.text = String(o.label) if bool(o.enabled) or o.id == "closed" else "%s — %s" % [o.label, o.reason]
-		button.disabled = not bool(o.enabled)
-		button.focus_mode = Control.FOCUS_NONE
-		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		button.custom_minimum_size = Vector2(PANEL_W - 28.0, 0)
-		MoonTheme.style_button(button)
+		var button: VillageChoice = VillageChoice.make(o, width)
 		button.pressed.connect(func() -> void:
 			if String(o.id) == "play":
 				_start_play()
 				return
+			_log.text = ""
 			logic.act(bid, String(o.id))
+			_said = _log.text  # 기록 글 상자 (5초) 대신 창 안에
+			_log_left = 0.0
 			_show_building(bid)
 			_refresh())
 		_box.add_child(button)
 	_place_panel(bid)
 
 
-## 창은 누른 건물의 반대쪽에 (건물이 화면 가운데보다 왼쪽이면 오른쪽). 내용만큼 길어지고 520을 넘으면 안에서 스크롤
+## 창은 누른 건물의 반대쪽에 (건물이 풍경 가운데보다 왼쪽이면 오른쪽). 내용만큼 길어지고 528을 넘으면 안에서 스크롤
 func _place_panel(bid: String) -> void:
-	var at: Vector2 = view.to_view(view.spot(bid))
 	_panel.visible = true
-	_scroll.custom_minimum_size.y = 0.0
 	_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, PANEL_MAX_H - 20.0)
-	_panel.position = Vector2(PANEL_RIGHT_X if at.x < SCREEN.x / 2.0 else PANEL_LEFT_X, PANEL_Y)
+	_panel.position = Vector2(PANEL_RIGHT_X + _extra().x if view.spot(bid).x < VillageView.LAND.x / 2.0 else PANEL_LEFT_X, PANEL_Y)
 	_panel.size = Vector2(PANEL_W, 0)
 	_place_log()
 
@@ -272,7 +304,7 @@ func _start_play() -> void:
 		return
 	_play = PlayWindow.make(play)
 	_play.name = "VillagePlayView"
-	_play.position = PLAY_BOX.position
+	_play.position = PLAY_BOX.position + (_extra() / 2.0).round()
 	_play.size = PLAY_BOX.size
 	var bid: String = _open_building
 	_play_dim = ColorRect.new()  # 뒤 풍경은 어둡게 (화면 전체) · 풍경이 안 눌리게
@@ -299,10 +331,9 @@ func _start_play() -> void:
 
 
 ## _intro 위 종이 한 장 + 글
-func _paper_label(text: String, y: float = 480.0) -> Label:
+func _paper_label(text: String, low: bool) -> Label:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", PlayWindow.paper())
-	panel.position = Vector2((SCREEN.x - PAPER_W) / 2.0, y)
 	panel.custom_minimum_size = Vector2(PAPER_W, 110)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_intro.add_child(panel)
@@ -315,6 +346,9 @@ func _paper_label(text: String, y: float = 480.0) -> Label:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.add_theme_font_size_override("font_size", 16)
 	panel.add_child(label)
+	_paper = panel
+	_paper_low = low
+	_place_ui()
 	return label
 
 
@@ -329,7 +363,7 @@ func _show_first() -> void:
 	_intro.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_intro.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(_intro)
-	var label: Label = _paper_label(logic.data.first_text)
+	var label: Label = _paper_label(logic.data.first_text, true)
 	var step: Array[int] = [0]
 	_intro.gui_input.connect(func(event: InputEvent) -> void:
 		if not (event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):

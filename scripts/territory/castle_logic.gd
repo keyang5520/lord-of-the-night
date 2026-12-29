@@ -3,10 +3,10 @@ extends RefCounted
 ## 성의 일 (buildings.md 3장): 지하 감옥(dungeon.md) · 알현(audience.md) · 흥정 배율 (상점은 ShopLogic, merchant.md) · 피의 서약 구울(thralls.md) · 뱀파이어 식사(resources.md 2-3).
 ## TerritoryLogic이 들고 있고, 화면을 모른다. 동료(혈족)·장비처럼 런이 가진 것은 RunState가 이어서 처리한다.
 
-const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "persuade": "설득", "keep": "보관",
+const PRISONER_ACTIONS: Dictionary = {"interrogate": "심문", "donate": "피 뽑기", "keep": "보관",
 	"sell": "팔기", "execute": "처형"}
 
-## 포로: [{id, name, enemy, health, interrogations, acted_day, escape_mult}]
+## 포로: [{id, name, enemy, health, interrogations, acted_day}]
 var prisoners: Array[Dictionary] = []
 ## 다음 밤 지도에 알려 줄 정보 수 (심문, 런이 필드 시작 때 씀)
 var intel: int = 0
@@ -25,6 +25,8 @@ var drained_once: bool = false
 ## 방금 뽑은 피 (DrainScene이 씀): {first 이 저장에서 처음, dead 이번에 죽음}
 var last_drain: Dictionary = {}
 var next_id: int = 1
+## 옛 저장에서 읽은 장인 포로 종류 (settle_loaded가 비움)
+var _old_artisans: Array[String] = []
 var _t: WeakRef
 
 
@@ -87,30 +89,34 @@ func add_prisoner(enemy_id: String) -> String:
 		return "감옥이 꽉 차서 %s의 피를 그 자리에서 마셨습니다. (피 +%d)" % [data.display_name, _rules().full_prison_blood]
 	var table: ResidentTable = _book().table
 	var p: Dictionary = {"id": next_id, "name": "%s %s" % [data.display_name, table.names[t.rng.randi_range(0, table.names.size() - 1)]],
-		"enemy": enemy_id, "health": 100, "interrogations": 0, "acted_day": -1, "escape_mult": 1.0}
+		"enemy": enemy_id, "health": 100, "interrogations": 0, "acted_day": -1}
 	next_id += 1
 	prisoners.append(p)
 	return "%s 지하 감옥에 가뒀습니다." % BattleTypes.josa(String(p.name), "을", "를")
 
 
-## 장인 포로 (C-054): 밤에서 데려옴. 정체는 「?」 → 설득하거나 하루 지나면 공개. 감옥이 꽉 차도 들어옴 (장인은 귀함)
-func add_artisan_prisoner(kind: String) -> String:
-	var t: TerritoryLogic = _terr()
-	var p: Dictionary = {"id": next_id, "name": "낯선 손님 「?」", "enemy": "artisan", "artisan": kind, "reveal_day": t.day + 1,
-		"health": 100, "interrogations": 0, "acted_day": -1, "escape_mult": 1.0}
-	next_id += 1
-	prisoners.append(p)
-	return "솜씨 좋아 보이는 낯선 손님을 지하 감옥에 모셨습니다. 무엇을 하던 사람인지는 내일이면 알 수 있겠지요. (장인 「?」)"
+## 옛 저장: 밤에 감옥으로 데려오던 장인은 바로 영지민으로 (★5 · 「명품」, C-054). 보고 문장
+func welcome_artisan(kind: String) -> String:
+	var r: TerritoryRules = _rules()
+	var info: Array = r.artisans.get(kind, [])
+	if info.is_empty():
+		return ""
+	var made: Dictionary = _book().make("prisoner", "dwarf" if kind == "forge_master" else ("werewolf" if kind == "were_hunter" else "human"))
+	made.skills = {String(info[2]): r.artisan_skill}
+	made.artisan = kind
+	made.grade = "artisan"
+	made.loyalty = 40
+	var person: Dictionary = _book().add(made)
+	return "%s 영지민이 됐습니다. 이름은 %s, %s에 앉히면 「명품」." % [BattleTypes.josa(String(info[0]), "이", "가"), person.name, TerritoryLogic.building_data(String(info[1])).display_name]
 
 
-## 새벽 (start_day): 하루 지난 장인 포로의 정체 공개
-func reveal_artisans() -> Array[String]:
-	var lines_out: Array[String] = []
-	for p in prisoners:
-		if String(p.get("artisan", "")) != "" and String(p.name).ends_with("「?」") and _terr().day >= int(p.get("reveal_day", 0)):
-			p.name = String(_rules().artisans.get(p.artisan, ["장인"])[0])
-			lines_out.append("지하 감옥의 낯선 손님은 %s. 설득하면 %s에서 「명품」을 만듭니다." % [BattleTypes.josa(String(p.name), "이었습니다", "였습니다"), TerritoryLogic.building_data(String(_rules().artisans[p.artisan][1])).display_name])
-	return lines_out
+## 불러온 뒤 (건물까지 다 읽은 뒤): 옛 저장에서 감옥에 있던 장인을 영지민으로
+func settle_loaded() -> void:
+	for kind in _old_artisans:
+		var said: String = welcome_artisan(kind)
+		if said != "":
+			lines.append(said)
+	_old_artisans.clear()
 
 
 func prisoner_by_id(id: int) -> Dictionary:
@@ -167,28 +173,6 @@ func prisoner_action(id: int, action: String) -> String:
 				prisoners.erase(p)
 				t.add_scale(-r.scale_prisoner_died, "포로 죽음")
 				text += " …더는 짤 것이 없었습니다."
-		"persuade":
-			var chance: float = persuade_chance(p)
-			if t.rng.randf() < chance and String(p.get("artisan", "")) != "":  # 장인 (C-054): 정체 공개 · 그 솜씨 ★5 (C-258)
-				prisoners.erase(p)
-				var info: Array = r.artisans.get(p.artisan, ["장인", "", "smith"])
-				var made: Dictionary = _book().make("prisoner", "dwarf" if p.artisan == "forge_master" else ("werewolf" if p.artisan == "were_hunter" else "human"))
-				made.skills = {String(info[2]): r.artisan_skill}
-				made.artisan = String(p.artisan)
-				made.grade = "artisan"
-				made.loyalty = 40
-				var artisan_person: Dictionary = _book().add(made)
-				text = "%s 설득했습니다. 이제 영지민 %s · %s입니다. %s에 앉히면 「명품」. (확률 %d%%)" % [BattleTypes.josa(String(info[0]), "을", "를"), artisan_person.name, String(info[0]), TerritoryLogic.building_data(String(info[1])).display_name, roundi(chance * 100)]
-			elif t.rng.randf() < chance:
-				prisoners.erase(p)
-				var person: Dictionary = _book().add(_book().make("prisoner"))
-				person.name = (p.name as String).get_slice(" ", 1)
-				text = "%s 설득당했습니다. 이제 영지민 %s입니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "이", "가"), person.name, roundi(chance * 100)]
-				t.rng.randf()  # 동료 · 관리인을 가르던 주사위: 뒤의 굴림 순서가 안 바뀌게
-				pass  # 새 이야기 (C-308): 관리인은 정해진 사람만
-			else:
-				p.escape_mult = 2.0
-				text = "%s 침을 뱉었습니다. 오늘 밤 탈옥을 조심해야겠습니다. (확률 %d%%)" % [BattleTypes.josa(String(p.name), "은", "는"), roundi(chance * 100)]
 		"keep":
 			text = "%s 그냥 둡니다. 다음 서약의 밤 구울 후보입니다." % BattleTypes.josa(String(p.name), "은", "는")
 		"sell":
@@ -198,7 +182,7 @@ func prisoner_action(id: int, action: String) -> String:
 			prisoners.erase(p)
 			text = "떠돌이 상인이 %s 금화 %d에 사 갔습니다. 무엇에 쓰는지는 묻지 않았습니다." % [BattleTypes.josa(String(p.name), "을", "를"), price]
 		"execute":
-			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0) + (r.artisan_blood if String(p.get("artisan", "")) != "" else 0))
+			t.gain("blood", r.execute_blood + (r.interrogation_execute_blood if has_part("interrogation_room") else 0))
 			t.add_scale(-r.scale_execute, "처형")  # 처형 저울 −10 (C-157)
 			t.secret.add(r.suspicion_execution, "처형")  # 처형 의심 +10 (C-020 ⑧)
 			for person in _book().people:
@@ -227,8 +211,7 @@ func daily(fed: bool, report: Array[String]) -> void:
 				t.add_scale(-r.scale_prisoner_died, "포로 죽음")
 				report.append("포로 %s 굶어 죽었습니다. 영지민들이 수군댑니다. (%s)" % [BattleTypes.josa(String(p.name), "이", "가"), FearText.gauge(-r.scale_prisoner_died)])
 				continue
-		var chance: float = (r.escape_chance_guarded if guarded else r.escape_chance) * p.escape_mult
-		p.escape_mult = 1.0
+		var chance: float = r.escape_chance_guarded if guarded else r.escape_chance
 		if t.rng.randf() < chance:
 			prisoners.erase(p)
 			rival_tension += 5
@@ -269,19 +252,6 @@ func has_part(id: String) -> bool:
 	return parts.has(id) and _terr().day >= int(parts[id])
 
 
-## 설득 확률: 기본 + 통치 저울 엄격 +10%p (C-157) + 심문실 +20% + (교회 포로) 핏빛 예배당 +30%
-func persuade_chance(p: Dictionary) -> float:
-	var r: TerritoryRules = _rules()
-	var chance: float = r.persuade_base + float(_terr().secret.scale_effect("persuade", 0.0))
-	if has_part("interrogation_room"):
-		chance += r.interrogation_persuade
-	if ["priest", "silver_monk"].has(p.enemy) and _terr().count_on("blood_chapel") > 0:
-		chance += r.chapel_persuade
-	if String(p.get("artisan", "")) != "":
-		chance += r.artisan_persuade_bonus  # 장인은 설득이 쉬움 (C-054)
-	return minf(chance, 1.0)
-
-
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
@@ -294,12 +264,13 @@ func to_dict() -> Dictionary:
 
 func load_dict(d: Dictionary) -> void:
 	prisoners.clear()
+	_old_artisans.clear()
 	for p: Dictionary in d.get("prisoners", []):
+		if String(p.get("artisan", "")) != "":  # 옛 저장의 장인 포로 → settle_loaded에서 영지민으로
+			_old_artisans.append(String(p.artisan))
+			continue
 		prisoners.append({"id": int(p.id), "name": String(p.name), "enemy": String(p.enemy), "health": int(p.health),
-			"interrogations": int(p.interrogations), "acted_day": int(p.acted_day), "escape_mult": float(p.get("escape_mult", 1.0))})
-		if String(p.get("artisan", "")) != "":  # 장인 포로 (C-054)
-			prisoners[-1].artisan = String(p.artisan)
-			prisoners[-1].reveal_day = int(p.get("reveal_day", 0))
+			"interrogations": int(p.interrogations), "acted_day": int(p.acted_day)})
 	intel = int(d.get("intel", 0))
 	drained_once = bool(d.get("drained_once", false))
 	last_drain = {}

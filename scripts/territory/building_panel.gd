@@ -583,12 +583,12 @@ func _people(b: Dictionary, data: BuildingData) -> Control:
 		tw.tween_property(slot, "modulate", Color(1.0, 0.8, 0.35), 0.35)
 		tw.tween_property(slot, "modulate", Color.WHITE, 0.35)
 	if Foremen.can_supervise(data):  # 관리인은 일꾼과 따로, 아래 칸에 (C-306)
-		col.add_child(_supervise_part(b, data))
+		col.add_child(_supervise_part(b))
 	return col
 
 
 ## 관리인 부분 (C-306): 가로줄 아래 따로. 일꾼 칸이 아니라 동료가 앉는 덤 자리라는 한 줄
-func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
+func _supervise_part(b: Dictionary) -> Control:
 	var part := VBoxContainer.new()
 	part.name = "SupervisePart"
 	part.add_theme_constant_override("separation", 6)
@@ -603,7 +603,7 @@ func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
 	part.add_child(head)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
-	row.add_child(_supervise_card(b, data))
+	row.add_child(_supervise_card(b))
 	var note := _text("동료가 앉는 자리예요. 비어 있어도 일은 돌아가고, 앉히면 더 빨라져요.", 13, CozyTheme.INK2)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -614,7 +614,7 @@ func _supervise_part(b: Dictionary, data: BuildingData) -> Control:
 
 
 ## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 피로 막대 · 해제
-func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
+func _supervise_card(b: Dictionary) -> Control:
 	var card := _card("SuperviseSlot", CozyTheme.HONEY, 2)
 	var col: VBoxContainer = card.get_child(0)
 	col.add_child(_text("★ 감독", 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
@@ -630,7 +630,7 @@ func _supervise_card(b: Dictionary, data: BuildingData) -> Control:
 		return card
 	var unit_id: String = String(b.assigned)
 	var info: Dictionary = _t.companions.get(unit_id, {})
-	var fit: bool = data.fit_job == unit_id
+	var fit: bool = Foremen.sup_fits(_t, unit_id, String(b.id))
 	slot.icon = PixelArt.overseer_face(unit_id, info)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -810,7 +810,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	col.add_child(cards)
 	var notes: PackedStringArray = []
 	if book.poor_home(b):  # 움막 · 판자집 (C-257): 석조 주택이 되면 없음
-		notes.append("★3~5는 싫어함 (기분 %d)" % _t.rules.home_paid_poor_mood)
+		notes.append("★3~5는 싫어함 (기분 %d). 혼자가 편한 사람은 괜찮음" % _t.rules.home_paid_poor_mood)
 	notes.append("자리: " + book.place_text(b.uid))
 	if living.is_empty() and guests.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
@@ -819,7 +819,8 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 			var x: Dictionary = book.by_id(int(pair[0]))
 			var y: Dictionary = book.by_id(int(pair[1]))
 			if int(x.home) == int(b.uid) and int(y.home) == int(b.uid):
-				notes.append("♥ %s %s · 기분 %+d" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, _t.rules.home_together_mood])
+				var glad: bool = book.couple_home(b) and _t.life.bond_of(int(x.id)).kind != "crush"
+				notes.append("♥ %s %s%s" % [BattleTypes.josa(String(x.name), "과", "와"), y.name, " · 기분 %+d" % _t.rules.home_couple_mood if glad else ""])
 	if _t.wages.upkeep_of(b) > 0:
 		notes.append("유지비 금화 %d/일%s" % [_t.wages.upkeep_of(b), (" — 오늘은 못 내서 집 기분 보너스 없음" if int(_t.home_tier(b).get("mood", 0)) > 0 else " — 오늘은 유지비를 못 냄") if _t.wages.upkeep_short(b) else ""])
 	var about := _text("\n".join(notes), 13, CozyTheme.INK2)
@@ -832,7 +833,7 @@ func _out_tip() -> String:
 	return "집 없이 노숙 (잠 회복 −%d/시간 · 기분 %d 「바닥에서 잠」), 내일부터는 빈 집에 알아서 들어감" % [_t.rules.sleep_rough, _t.rules.mood_values.slept_rough]
 
 
-## 이름 아래 「★3 숙련공」 한 줄 (C-258). 안 붙는 사람은 빈 줄 (카드 높이를 맞춤)
+## 이름 아래 「★3」 한 줄 (C-258). 안 붙는 사람은 빈 줄 (카드 높이를 맞춤)
 func _rank_line(p: Dictionary) -> Label:
 	var rank: String = _t.book.rank_label(p)
 	var line := _text(rank if rank != "" else " ", 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER)

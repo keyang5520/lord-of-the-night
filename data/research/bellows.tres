@@ -7,21 +7,12 @@ script = ExtResource("1_at7ut")
 id = "bellows"
 display_name = "풀무"
 glyph = "대"
-row = 4
-col = 0.08
-step = 4
-parents = PackedStringArray("mine_shaft")
-opens_building = PackedStringArray()
-effect = {
-"yield_brick_kiln": 25
-}
+col = 0.92
+lane_row = 2
+parents = PackedStringArray()
+opens_building = PackedStringArray("smithy")
 cost = {
-"beast_sinew": 4,
-"brick": 10,
-"gold": 45,
-"ledger_scrap": 5,
-"stone": 30,
-"wood": 30
+"stone": 3,
+"wood": 5
 }
-hours = 9
-note = "벽돌 가마에서 굽는 벽돌 +25%"
+hours = 4

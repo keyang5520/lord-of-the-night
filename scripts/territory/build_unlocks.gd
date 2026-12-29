@@ -6,7 +6,7 @@ extends RefCounted
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
-const REALM_BUILDINGS: Array[String] = ["tax_office", "fence", "torch_pillar"]
+const REALM_BUILDINGS: Array[String] = ["tax_office"]
 ## 연구 「장사」를 안 해도 그 다음 날 저절로 열리는 건물 (금화를 쓸 곳)
 const SHOP: String = "shop"
 
@@ -23,7 +23,7 @@ const NEEDS_PEAK: Dictionary = {"ore": "mine", "grain": "farm"}
 static var SEBAS: Dictionary = GameText.dict("build_unlocks", "SEBAS")
 ## 설계도 알림의 키 머리 (C-307)
 const BLUEPRINT_KEY: String = "blueprint:"
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간은 연구 없이 짓는 기본 건물 (C-320), 제재소는 연구 「목공」 (C-326)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간의 연구 (「농사」 · 「풀무」)도 같이 끝난 것으로 침 (ResearchLogic.settle_opened)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_beds": ["hovel"], "p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 
@@ -126,6 +126,8 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 			return int(counts.get("companions", 0)) >= int(arg)
 		"stage":
 			return t.stage >= int(arg)
+		"realm":  # 정식 영지가 된 8일 아침 (장부소 · 의뢰 게시판)
+			return t.day >= t.wages.realm_day()
 		"research":  # 지하 연구실 (C-154): 그 연구가 끝났나
 			return t.research.done.has(arg) or (data.id == SHOP and t.day > t.wages.realm_day())
 	return false
@@ -317,10 +319,13 @@ func load_dict(d: Dictionary) -> void:
 		events[String(k)] = true
 	counts = (d.get("counts", {}) as Dictionary).duplicate()
 	for k in d.get("opened", []):
-		opened[String(k)] = true
+		if TerritoryLogic.building_data(String(k)) != null:  # 지운 건물의 기록은 버림
+			opened[String(k)] = true
 	for k in d.get("fresh", []):
-		fresh[String(k)] = true
+		if TerritoryLogic.building_data(String(k)) != null:
+			fresh[String(k)] = true
 	announce.clear()
 	for k in d.get("blueprint_news", []):  # 새벽에 받고 아침 화면을 보기 전에 저장한 설계도 알림 (C-307)
-		note_blueprint(String(k))
+		if TerritoryLogic.building_data(String(k)) != null:
+			note_blueprint(String(k))
 	stage_line = bool(d.get("stage_line", false))

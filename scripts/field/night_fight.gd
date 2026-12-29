@@ -112,7 +112,7 @@ func _site_mult(pin: Dictionary) -> Array:
 
 
 ## 초반 자리 배율 (C-266, DarkRules.early_power): 무리 전투력이 그 칸의 범위에 들게. 내 파티와 상관없이 자리마다 고정 → 강해지면 해골이 줆.
-## 더 털기로 오른 레벨 · 의심 레벨은 이 위에 그대로 더해짐
+## 의심 레벨은 이 위에 그대로 더해짐
 func _early_mult(pin: Dictionary, r: DarkRules) -> Array:
 	var night: NightMapLogic = _n()
 	var span: Array = r.early_power.get(int(night.map.site(night.pin_site(pin)).get("near_k", 0)), [])
@@ -158,7 +158,7 @@ func fight_for_base(pin: Dictionary, group: String) -> String:
 	return "전투!"
 
 
-## instant: [즉결] (C-163) — 털기 정예 굴림 뒤에도 즉결 조건이면 요청에 "instant" (화면이 전투 화면 없이 끝까지 돌림), 아니면 보통 전투
+## instant: [즉결] (C-163) — 즉결 조건이면 요청에 "instant" (화면이 전투 화면 없이 끝까지 돌림), 아니면 보통 전투
 func request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	var night: NightMapLogic = _n()
 	pin.erase("instant_ask")
@@ -168,18 +168,9 @@ func request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		var paid: String = night.site_work.pay_hidden(String(pin.hidden_reward))
 		if paid != "":
 			night.message.emit("숨은 자리로 들어간다. (%s)" % paid)
-	if night.loot_more_count(pin) >= night.rules.loot_more_elite_from and int(pin.get("elite_roll", 0)) < index and not bool(pin.get("safe_loot", false)):  # 털기 위험 (C-118): n번째 털기부터 정예가 섞일 수 있음
-		pin.elite_roll = index
-		var elite: String = night.kind_entry(night.rules.loot_more_elites, String(pin.kind))
-		if elite != "" and night.rng.randf() < night.rules.loot_more_elite_chance:
-			var group: PackedStringArray = String(pin.battles[index]).split("|", false)
-			group[-1] = elite
-			pin.battles[index] = "|".join(group)
-			night.message.emit("안쪽에 센 놈이 섞여 있다!")
 	var enemies: Array[String] = pin_enemies(pin)
 	if enemies.is_empty():
 		return
-	var loot_mult: float = pow(night.rules.loot_more_reward_mult, night.loot_more_count(pin))  # 털 때마다 보상 ×1.5 누적
 	var initiative: EncounterData.Initiative = EncounterData.Initiative.PLAYER_FIRST
 	var first: Array = pin.get("enemy_first", [])
 	if not pin.kind in ["boss", "core"] and (enemies.any(func(id: String) -> bool: return night.tier(id) == BattleTypes.Tier.ELITE) or (index < first.size() and bool(first[index]))):
@@ -194,8 +185,8 @@ func request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		"witnesses": witness_count(night.site, pin),  # 목격자 (C-127)
 		"finale": pin.kind == "core", "retreat": pin.kind == "boss" or pin.has("guest") or pin.has("oath_rescue"), "oath_rescue": String(pin.get("oath_rescue", "")), "guest": String(pin.get("guest", "")) if index == 0 else "", "reserves": (pin.get("reserves", []) as Array).duplicate(),  # 결전 (C-119): 져도 게임 오버가 아님 · 원군
 		"exp_bonus": (load(NightMapLogic.LANES_PATH) as SidePathTable).exp_bonus if pin.has("lane") and index == 0 else 0,
-		"gold_mult": (night.rules.road_gold_mult if bool(here.get("road", false)) else 1.0) * loot_mult,  # 동 큰길 (C-097)
-		"blood_mult": pow(night.rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)) * loot_mult,  # 남 지하 층 (C-097)
+		"gold_mult": night.rules.road_gold_mult if bool(here.get("road", false)) else 1.0,  # 동 큰길 (C-097)
+		"blood_mult": pow(night.rules.depth_blood_mult, maxi(int(here.get("depth", 1)) - 1, 0)),  # 남 지하 층 (C-097)
 		"blood_share": NightMapLogic.blood_share(night.rules), "blood_base": night.blood_full,  # 밤 피 비율 (C-321)
 		"back_bite": night.rules.back_bite_chance if night.day <= night.rules.back_bite_until_day and not night.west_only else 0.0, "back_bite_enemies": night.rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": night.west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
@@ -341,18 +332,18 @@ func _research_loot(s: Dictionary) -> void:
 	if mat == "" or String(s.get("kind", "")) == "cross":
 		return
 	var pin: Dictionary = night.pin_here()
-	night.site_work.add_loot(mat, research_amount(s, String(pin.get("kind", "")), int(pin.get("index", 0))))
+	night.site_work.add_loot(mat, research_amount(s, String(pin.get("kind", ""))))
 	if String(pin.get("kind", "")) == "boss":  # 경계의 표식 (C-320): 먼 곳 연구 · 포탈 수리
 		night.site_work.add_loot("realm_mark", 1)
 
 
-## 그 자리에서 이긴 전투 한 번의 연구 재료 수 (kind = 핀 종류, index = 그 핀의 몇 번째 전투)
-func research_amount(s: Dictionary, kind: String, index: int = 0) -> int:
+## 그 자리에서 이긴 전투 한 번의 연구 재료 수 (kind = 핀 종류)
+func research_amount(s: Dictionary, kind: String) -> int:
 	var night: NightMapLogic = _n()
 	var n: int = night.rules.research_strong if kind in ["elite", "boss", "core"] else night.rules.research_win
 	if String(s.get("kind", "")) == "twig":
 		n += night.rules.research_twig
-	if (kind == "bandit" and index >= 1) or s.has("depth") or bool(s.get("ore", false)):  # 동 더 털기 · 남 묘소 층 · 북 갱도 칸
+	if kind == "bandit" or s.has("depth") or bool(s.get("ore", false)):  # 동 도적 야영지 · 남 묘소 층 · 북 갱도 칸
 		n += night.rules.research_extra
 	return n
 
@@ -442,21 +433,21 @@ static func _item_droppers(mat: String) -> Array[String]:
 	return out
 
 
-## 지금 차례 전투의 적 레벨: 털 때마다 + (누적)
+## 지금 차례 전투의 적 레벨
 func pin_level(pin: Dictionary) -> int:
 	var night: NightMapLogic = _n()
-	if bool(pin.get("safe_loot", false)):  # 튜토리얼 더 털기 연습 (C-120): 위험 없음
-		return int(pin.get("level", 1))
 	var lamp: int = maxi(int(night.map.site(String(pin.get("site", ""))).get("depth", 1)) - 1, 0) if night.crypt_lamp else 0  # 묘지기의 등 (C-322)
-	return maxi(int(pin.get("level", 1)) - lamp, 1) + night.loot_more_count(pin) * night.rules.loot_more_level + night.sus.level_bonus(night.site_realm(String(pin.get("site", ""))))  # 수도원 70↑ (C-161)
+	return maxi(int(pin.get("level", 1)) - lamp, 1) + night.sus.level_bonus(night.site_realm(String(pin.get("site", ""))))  # 수도원 70↑ (C-161)
 
 
-## 첫 털기 보상: 도적의 금고 · 보급 창고 안쪽
+## 옛 저장의 이어 싸우던 핀을 끝냄 (NightMapLogic.from_dict)
+func settle_old(pin: Dictionary, at: String) -> void:
+	_end.settle_old(pin, at)
+
+
+## 이긴 자리에서 바로: 도적의 금고 · 보급 창고 안쪽
 func loot_inner(pin: Dictionary) -> void:
 	var night: NightMapLogic = _n()
-	if bool(pin.get("inner_done", false)):
-		return
-	pin.inner_done = true
 	if pin.kind == "bandit":
 		night.site_work.add_loot("gold", night.rules.bandit_vault_gold)
 		night.site_work.add_loot(ActGoods.mat("alch_oil"), night.rules.vault_alch_oil)  # C-112

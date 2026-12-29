@@ -372,11 +372,11 @@ func _test_rescues() -> void:
 	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
 	board.accept_recruit("easy")
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
-	# 관리인 쪽지: 동료 숙소 · 조건 길
+	# 관리인 쪽지: 숙소 없이 받음 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
-	_check(board.recruit_accept_block().contains("관리인 숙소"), "관리인 쪽지: 관리인 숙소가 있어야 받음")
-	_hut(t, "barracks_rest", Vector2i(16, 0))
-	board.accept_recruit("easy")
+	_check(t.count_built("barracks_rest") == 0 and board.recruit_accept_block() == "", "관리인 쪽지: 관리인 숙소가 없어도 받음 (%s)" % board.recruit_accept_block())
+	_check(board.recruit_notes().size() == 1 and String(board.recruit_notes()[0]).contains("다른 건물에서 자요"), "쪽지에 잠자리 한 줄 (막지는 않음)")
+	_check(board.accept_recruit("easy"), "숙소 없이 받기")
 	t.book.add_new(3, "migrant")
 	dawn.clear()
 	run.rescue_log.recruit_dawn(dawn)
@@ -386,6 +386,7 @@ func _test_rescues() -> void:
 		board.recruit_mark_ready()
 		run.rescue_log.recruit_dawn(dawn)
 	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "베른")[0]
+	_check(t.companions.has(String(bern.id)) and dawn.any(func(l: String) -> bool: return l.contains("베른") and l.contains("관리인 숙소가 없어")), "숙소 없이 합류 · 새벽 소식에 잠자리 (%s)" % [dawn])
 	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "관리인 ★2 건축소 · 쉬운 길 특성 (친절함)")
 	# ★4: 단계 2 · ★4 자리 전투 · 아침 합류 · 1명 뒤엔 단계 3까지 안 나옴
 	for i in range(1, 4):

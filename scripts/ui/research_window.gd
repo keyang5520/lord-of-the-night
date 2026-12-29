@@ -10,7 +10,7 @@ signal changed
 
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
-	["material", "재료 · 쇠", "iron", 2],
+	["material", "재료 · 쇠", "iron", 3],
 	["life", "살림 · 돌봄", "servants", 3],
 	["food", "먹거리 · 사냥", "food", 2],
 	["home", "주거", "house", 2],

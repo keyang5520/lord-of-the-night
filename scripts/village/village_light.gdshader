@@ -4,6 +4,8 @@ shader_type canvas_item;
 
 const int MAX_LIGHTS = 32;
 uniform vec3 tint = vec3(0.5, 0.47, 0.58);
+uniform float dot_size = 2.0; // 도트 하나의 크기
+uniform vec2 land_at = vec2(0.0); // 풍경이 시작하는 자리
 uniform int light_count = 0;
 uniform vec4 lights[MAX_LIGHTS]; // x, y (화면 좌표) · 가로 반지름 · 세기
 uniform vec3 light_colors[MAX_LIGHTS];
@@ -18,7 +20,7 @@ void vertex() {
 
 void fragment() {
 	if (raw < 0.5) {
-		vec2 p = floor(place / 2.0) * 2.0;
+		vec2 p = floor((place - land_at) / dot_size) * dot_size + land_at;
 		vec3 light = tint;
 		for (int i = 0; i < light_count; i++) {
 			vec2 d = (p - lights[i].xy) / vec2(lights[i].z, lights[i].z * 0.62);

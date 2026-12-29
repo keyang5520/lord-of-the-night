@@ -244,7 +244,7 @@ static func _pick_person(run: RunState, id: String) -> int:
 				var crew: Array[Dictionary] = t.book.seated(int(b.uid), "day")
 				if not crew.is_empty():
 					return int(crew[0].id)
-	var rest: Array[Dictionary] = pool.filter(func(p: Dictionary) -> bool: return not String(p.name) in ["토빈", "한나", "요나스"])
+	var rest: Array[Dictionary] = pool.filter(func(p: Dictionary) -> bool: return not t.book.is_story(p))
 	var from: Array[Dictionary] = rest if not rest.is_empty() else pool
 	return int(from[absi(hash("%s:%d" % [id, t.day])) % from.size()].id)
 

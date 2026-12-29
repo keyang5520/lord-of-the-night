@@ -37,7 +37,7 @@ func _init() -> void:
 
 
 ## 칸 2배 (C-178): 줄로 잇는 작은 것만 1×1 그대로 (그림도 예전 해상도)
-const KEEP_SMALL: Array[String] = ["fence", "streetlamp", "torch_pillar", "flowerbed"]
+const KEEP_SMALL: Array[String] = ["streetlamp", "flowerbed"]
 var cur_id: String = ""
 ## 방앗간 날개를 그리나 (false = 지도용 몸 mill_body, C-179)
 var mill_sails: bool = true
@@ -1046,35 +1046,6 @@ func b_mana_plant():
 
 # ════════ 방어 ════════
 
-# 나무 울타리 1x1: 뾰족 말뚝
-func b_fence():
-	var p = mk(16, 24)
-	for i in [1, 6, 11]:
-		p.rect(i, 8, 4, 14, P.LOG[0]); p.vline(i + 3, 8, 14, P.LOG[1])
-		p.px(i + 1, 7, P.LOG[0]); p.px(i + 2, 7, P.LOG[0]); p.px(i + 1, 6, P.LOG[0])
-	p.hline(1, 12, 14, P.WOOD[2]); p.hline(1, 18, 14, P.WOOD[2])
-	p.yard(1, 21, 14, 2)
-	return p
-
-
-# 망루 2x2: 높은 나무 기둥 + 발판 + 지붕
-func b_watchtower():
-	var p = mk(32, 64)
-	p.yard(3, 56, 26, 7)
-	for i in [7, 24]:
-		p.vline(i, 22, 38, P.WOOD[2]); p.vline(i + 1, 22, 38, P.WOOD[1])
-	p.line(8, 30, 24, 46, P.WOOD[2]); p.line(24, 30, 8, 46, P.WOOD[2]); p.line(8, 46, 24, 58, P.WOOD[2]); p.line(24, 46, 8, 58, P.WOOD[2])
-	p.wall_planks(4, 18, 24, 7, P.WOOD)
-	p.rect(4, 14, 24, 4, Color("2a1626"))
-	p.vline(5, 10, 8, P.WOOD[2]); p.vline(26, 10, 8, P.WOOD[2])
-	p.roof_gable(3, 1, 26, 10, P.RED, P.RED)
-	p.lantern(16, 11, P.LIT)
-	p.line(20, 56, 26, 22, P.WOOD[0])  # 사다리
-	for k in 6:
-		p.hline(20 + k, 52 - k * 6, 2, P.WOOD[0])
-	return p
-
-
 # 성문 2x2: 두 돌탑 + 아치 + 내림창살
 func b_castle_gate():
 	var p = mk(32, 56)
@@ -1095,40 +1066,6 @@ func b_castle_gate():
 			p.rect(i, 8, 2, 2, P.STONE[0])
 		p.rect(t + 3, 20, 2, 4, P.OUT)
 	p.banner(4, 0, 9, P.RED); p.banner(26, 0, 9, P.RED)
-	return p
-
-
-# 석궁 망대 2x2: 돌탑 + 위에 큰 석궁
-func b_crossbow_tower():
-	var p = mk(32, 60)
-	p.yard(3, 54, 26, 5, P.STONE)
-	p.poly([Vector2(8, 22), Vector2(24, 22), Vector2(26, 56), Vector2(6, 56)], P.STONE[0])
-	p.poly([Vector2(19, 22), Vector2(24, 22), Vector2(26, 56), Vector2(20, 56)], P.STONE[1])
-	for j in range(25, 56, 4):
-		p.hline(7, j, 19, P.STONE[2])
-	p.rect(15, 32, 2, 5, P.OUT); p.rect(15, 44, 2, 5, P.OUT)
-	p.door(13, 49, 5, 7)
-	p.rect(5, 18, 22, 5, P.STONE[0]); p.hline(5, 22, 22, P.STONE[2])
-	for i in range(5, 27, 4):
-		p.rect(i, 15, 2, 3, P.STONE[0])
-	# 큰 석궁
-	p.rect(14, 6, 4, 12, P.WOOD[1]); p.vline(14, 6, 12, P.WOOD[2])
-	p.line(4, 11, 15, 7, P.WOOD[2]); p.line(28, 11, 17, 7, P.WOOD[2])
-	p.line(4, 11, 16, 15, P.WHITE); p.line(28, 11, 16, 15, P.WHITE)
-	p.vline(16, 1, 6, P.STONE[0]); p.px(16, 0, P.WHITE)
-	return p
-
-
-# 횃불 기둥 1x1: 돌기둥 + 불 그릇
-func b_torch_pillar():
-	var p = mk(16, 32)
-	p.rect(4, 27, 8, 3, P.STONE[1])
-	p.rect(5, 13, 6, 14, P.STONE[0]); p.vline(10, 13, 14, P.STONE[1])
-	for j in [17, 22]:
-		p.hline(5, j, 6, P.STONE[2])
-	p.rect(3, 11, 10, 3, P.DSTONE[1]); p.hline(3, 13, 10, P.DSTONE[2])
-	p.glow(8, 6, 6, P.FIRE[1])
-	p.circle(8, 8, 3.5, P.FIRE[2], 3); p.circle(8, 6, 2.4, P.FIRE[1], 3.5); p.rect(7, 4, 2, 5, P.FIRE[0]); p.px(8, 2, P.FIRE[1])
 	return p
 
 

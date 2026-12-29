@@ -66,7 +66,7 @@ static func apply_damage(t: TerritoryLogic, held: int, prep: Dictionary) -> Arra
 	var r: TerritoryRules = t.rules
 	held = clampi(held, 0, 3)
 	var lines: Array[String] = []
-	# 못 막은 웨이브마다 (C-057): 방어선 안 시설이 먼저 하나 부서짐 → 시설이 없으면 울타리 밖 영주 집과 가장 가까운 건물 (0웨이브면 전소, 아니면 반파)
+	# 못 막은 웨이브마다 (C-057): 방어선 안 시설이 먼저 하나 부서짐 → 시설이 없으면 영주 집과 가장 가까운 건물 (0웨이브면 전소, 아니면 반파)
 	for i in 3 - held:
 		var facility: Dictionary = intact_facility(t)
 		if not facility.is_empty():
@@ -106,18 +106,15 @@ static func intact_facility(t: TerritoryLogic) -> Dictionary:
 	return list[0] if not list.is_empty() else {}
 
 
-## 불탈 · 부서질 건물 n채 (C-057): 울타리 밖 (방어 시설 · 방어선 안 건물이 아닌 것) 영주 집과 가장 가까운 것부터. 울타리가 하나도 없으면 방어선 안 건물도
+## 불탈 · 부서질 건물 n채 (C-057): 방어 시설 · 이미 부서진 것을 빼고 영주 집과 가장 가까운 것부터
 static func pick_targets(t: TerritoryLogic, n: int) -> Array[Dictionary]:
 	var picked: Array[Dictionary] = []
 	if n <= 0:
 		return picked
-	var fenced: bool = int(t.defense_counts().get("fence", 0)) > 0
 	var all: Array[Dictionary] = []
 	for b in t.buildings:
 		if int(b.days_left) != 0 or SPARED.has(String(b.id)) or TerritoryLogic.DEFENSE_IDS.has(b.id) or String(b.get("damaged", "")) != "":
 			continue
-		if fenced and t.in_defense_line(b):
-			continue  # 울타리 안은 안전
 		all.append(b)
 	all.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return _center(a).distance_to(t.castle_center()) < _center(c).distance_to(t.castle_center()))
 	for b in all:

@@ -1,7 +1,7 @@
 class_name ResearchLogic
 extends RefCounted
 ## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
-## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 농장 · 대장간 · 길드)은 연구 없이 (C-320 · C-326). 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 길드)은 연구 없이. 농장은 「농사」 · 대장간은 「풀무」. 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
 ## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
 ## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
 
@@ -192,9 +192,30 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 	t.events.append(finish_line(id))
 
 
-## 새 이야기 (C-308): 장부소 · 의뢰 게시판은 8일에 저절로 열리므로 「셈」은 장부소가 버는 금화를 올림
-const REALM_STUDY: String = "ledger"
-const REALM_STUDY_TEXT: String = "장부소에서 버는 금화 +25%"
+## 건물이 먼저 열릴 수 있는 연구 (서장 안전장치 · 옛 저장): 열린 건물 → 끝난 것으로 치는 연구. 열린 건물의 연구가 나무에 남지 않게
+const OPENED_STUDY: Dictionary = {"farm": "farming", "smithy": "bellows"}
+## 없앤 연구와 그 값: 옛 저장의 끝낸 기록은 버리고, 하던 중이면 멈추고 재료를 돌려줌
+const REMOVED: Dictionary = {"ledger": {"ledger_scrap": 4}, "checkup": {"faded_scripture": 8}}
+
+
+## 이미 열린 농장 · 대장간의 연구를 끝난 것으로 (하던 중이면 그 자리에서 끝남)
+func settle_opened(t: TerritoryLogic) -> void:
+	for building: String in OPENED_STUDY:
+		var id: String = OPENED_STUDY[building]
+		if done.has(id) or not t.unlocks.opened.has(building):
+			continue
+		done[id] = true
+		if current == id:
+			current = ""
+			left_min = 0.0
+
+
+## 불러온 저장을 지금 나무에 맞춤: 없앤 연구를 하던 중이었으면 재료를 돌려줌 · 이미 열린 건물의 연구는 끝난 것으로
+func settle_loaded(t: TerritoryLogic, saved: Dictionary) -> void:
+	var refund: Dictionary = REMOVED.get(String(saved.get("current", "")), {})
+	for key: String in refund:
+		t.gain(key, int(refund[key]))
+	settle_opened(t)
 
 
 ## 새 이야기 1막에서 안 보이는 연구인가: 3단계에만 열리는 것 · 표에서 미뤄 둔 것
@@ -208,23 +229,19 @@ func shown(id: String) -> bool:
 	return not put_off(id) or done.has(id) or current == id
 
 
-## 「연구 끝: 주막 — 새 건물: 선술집」 (효과 칸은 「연구 끝: 사혈 요령」만)
+## 「연구 끝: 주막 — 새 건물: 선술집」 (건물이 없으면 하는 일)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
 	if SMITHY_OPENS.has(r.opens_upgrade):
 		return "연구 끝: %s — 대장간: %s" % [r.display_name, SMITHY_OPENS[r.opens_upgrade]]
 	var names: Array[String] = []
 	for b in r.opens_building:
-		if id == REALM_STUDY:
-			continue
 		names.append(TerritoryLogic.building_data(b).display_name)
 	var tail: String = " — 새 건물: " + " · ".join(names) if not names.is_empty() else (" — 집 올리기: " + r.note if r.lane == "home" else (" — 지하실: " + r.note if r.lane == "blood" else (" — " + r.note if not r.effect.is_empty() else "")))
-	if id == REALM_STUDY:
-		tail = " — " + REALM_STUDY_TEXT
 	return "연구 끝: %s%s" % [r.display_name, tail]
 
 
-## 효과 값 (끝난 연구의 effect 키 합): clinic_checkup_plus · night_party_max_hp_pct
+## 효과 값 (끝난 연구의 effect 키 합): blood_cap · altar_level · night_party_max_hp_pct …
 func effect(key: String) -> int:
 	var n: int = 0
 	for id: String in done:
@@ -306,8 +323,6 @@ func open_cellar(t: TerritoryLogic) -> void:
 ## 연구 칸이 여는 건물 · 업그레이드 · 효과 한 줄 (연구 창 「연다」 줄)
 static func opens_text(id: String) -> String:
 	var r: ResearchData = data(id)
-	if id == REALM_STUDY:
-		return REALM_STUDY_TEXT
 	var parts: Array[String] = []
 	for b in r.opens_building:
 		parts.append(TerritoryLogic.building_data(b).display_name)
@@ -343,12 +358,15 @@ func load_dict(d: Dictionary) -> void:
 	level = int(d.get("level", 1))
 	done.clear()
 	for k in d.get("done", []):
-		done[String(k)] = true
+		if not REMOVED.has(String(k)):
+			done[String(k)] = true
 	current = String(d.get("current", ""))
 	left_min = float(d.get("left_min", 0.0))
-	if current != "" and data(current) == null:  # 옛 저장에서 하던 2막 칸 (C-170 「마력」): 멈춤
+	if current != "" and data(current) == null:  # 옛 저장에서 하던 2막 칸 (C-170 「마력」) · 없앤 칸: 멈춤
 		current = ""
 		left_min = 0.0
+	if current != "":  # 연구 시간이 짧아졌으면 그만큼만 남음
+		left_min = minf(left_min, float(data(current).hours * 60))
 	clock = int(d.get("clock", -1))
 	visited = bool(d.get("visited", false))
 	unseen = bool(d.get("unseen", false))

@@ -39,7 +39,13 @@ func _shot(name: String) -> void:
 		root.get_texture().get_image().save_png("/tmp/link_%s.png" % name)
 
 
+## 14칸 마을을 쓰는 검사라 1막 원 (far_land)을 끔 (붙잡아 둠: 놓으면 원래 규칙으로)
+var _rules_keep: TerritoryRules
+
+
 func _run() -> void:
+	_rules_keep = load("res://data/territory/rules.tres")
+	_rules_keep.act1_off = PackedStringArray(Array(_rules_keep.act1_off).filter(func(id: String) -> bool: return id != "far_land"))
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	gs.start_new_run()
@@ -153,8 +159,8 @@ func _broken(scene: Control, night: NightMapLogic) -> void:
 	_check(not gate.is_empty(), "마을에 포탈 건물")
 	await _click(screen.view.position + screen.view.press_point(VillageData.GATE))
 	await _frames(2)
-	var why: Button = screen.find_child("Act_closed", true, false)
-	_check(screen.view.gate_light() == 0.0 and not night.base_open("w_t7") and why != null and why.text.contains("성의 포탈부터"), "어둡고, 누르면 성의 포탈부터 고치라고 함")
+	var why: VillageChoice = screen.find_child("Act_closed", true, false)
+	_check(screen.view.gate_light() == 0.0 and not night.base_open("w_t7") and why != null and why.main_text.contains("성의 포탈부터"), "어둡고, 누르면 성의 포탈부터 고치라고 함")
 	await _shot("broken")
 	screen._leave_button.pressed.emit()
 	await _frames(3)

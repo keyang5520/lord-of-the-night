@@ -330,7 +330,7 @@ func _test_rule_scale() -> void:
 	t._scale_daily(report)
 	_check(t.rule_scale == 60 and sec.drift_text() == "고르는 일로만 움직임", "자애에 들어서면 저절로 안 식음 · 툴팁도 그렇게 말함")
 	t.rule_scale = -1
-	# 교수대 + 처형 → 엄격 (퇴근 1시간 일찍 · 눈빛 5시간 · 설득 +10%p)
+	# 교수대 + 처형 → 엄격 (퇴근 1시간 일찍 · 눈빛 5시간)
 	var h := _flat()
 	h.food = 999
 	_built(h, "house", Vector2i(0, 0))
@@ -343,8 +343,6 @@ func _test_rule_scale() -> void:
 	_check(h.rule_scale == -20 and RulePath.of(h) == "fear", "교수대 −10 + 처형 −10 → −20 공포의 길 (%d)" % h.rule_scale)
 	h.rule_scale = -15
 	_check(h.work_end() == h.work_hours * 60 - 60 and h.life.gaze_minutes() == h.rules.gaze_minutes + 60, "엄격: 근무 끝 1시간 일찍 (22 → 21시) · 창가의 눈빛 4 → 5시간")
-	h.castle.add_prisoner("bandit")
-	_check(is_equal_approx(h.castle.persuade_chance(h.castle.prisoners[0]), h.rules.persuade_base + 0.1), "엄격: 포로 설득 +10%p")
 	# 얼어붙은 마을: 기분 최대 70 · 혼잣말 없음
 	h.rule_scale = -90
 	h.book.add_memory_text(h.book.people[0], "test_joy", "기쁨", 90, 3)

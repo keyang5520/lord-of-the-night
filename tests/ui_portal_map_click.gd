@@ -33,7 +33,13 @@ func _point(pos: Vector2) -> void:
 	await process_frame
 
 
+## 포탈 열일곱을 다 보는 검사라 1막 원 (far_land)을 끔 (붙잡아 둠: 놓으면 원래 규칙으로)
+var _rules_keep: TerritoryRules
+
+
 func _run() -> void:
+	_rules_keep = load("res://data/territory/rules.tres")
+	_rules_keep.act1_off = PackedStringArray(Array(_rules_keep.act1_off).filter(func(id: String) -> bool: return id != "far_land"))
 	root.size = Vector2i(1152, 648)
 	(load("res://scripts/ui/portal_map_window.gd") as GDScript).set("ring_seconds", 0.0 if DisplayServer.get_name() == "headless" else 0.05)
 	var gs: Node = root.get_node("GameState")

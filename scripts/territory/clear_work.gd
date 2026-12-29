@@ -9,7 +9,7 @@ static func ruin_at(t: TerritoryLogic, pos: Vector2i) -> Dictionary:
 		for r: Dictionary in t.map.ruins:
 			if r.building == "":
 				continue
-			var size: Vector2i = TerritoryLogic.building_data(r.building).size
+			var size: Vector2i = ruin_size(r)
 			for y in size.y:
 				for x in size.x:
 					t.ruin_cells[Vector2i(r.x + x, r.y + y)] = r
@@ -25,9 +25,26 @@ static func searches_left(t: TerritoryLogic, ruin_id: String) -> int:
 	return (r.loot as Array).size() - t.ruin_searches.get(ruin_id, 0)
 
 
-## 폐허 칸 (building은 크기만 씀, C-038)
+## 폐허의 크기: w · h가 있으면 그 값 (헐린 집터 5×4, C-343), 없으면 building의 크기 (C-038)
+static func ruin_size(r: Dictionary) -> Vector2i:
+	if r.has("w") and r.has("h"):
+		return Vector2i(int(r.w), int(r.h))
+	return TerritoryLogic.building_data(r.building).size
+
+
+## 폐허 칸
 static func ruin_rect(t: TerritoryLogic, r: Dictionary) -> Rect2i:
-	return Rect2i(Vector2i(int(r.x), int(r.y)), TerritoryLogic.building_data(r.building).size)
+	return Rect2i(Vector2i(int(r.x), int(r.y)), ruin_size(r))
+
+
+## 치우면 나오는 재료, 나무부터 (지도 파일은 이름순이라 돌이 앞에 옴)
+static func debris_of(r: Dictionary) -> Dictionary:
+	var debris: Dictionary = r.get("debris", {})
+	var out: Dictionary = {}
+	if debris.has("wood"):
+		out["wood"] = debris.wood
+	out.merge(debris)
+	return out
 
 
 ## 잔해 철거 (C-059 3장): 남은 잔해 뒤지기 보상(loot) + 재료(debris)가 바로 자원에, 폐허는 치워져 빈 땅. 보고 문장
@@ -36,7 +53,7 @@ static func _clear_ruin(t: TerritoryLogic, r: Dictionary) -> String:
 	for i in range(int(t.ruin_searches.get(r.id, 0)), (r.loot as Array).size()):
 		for key: String in r.loot[i]:
 			got[key] = int(got.get(key, 0)) + int(r.loot[i][key])
-	var debris: Dictionary = r.get("debris", {})
+	var debris: Dictionary = debris_of(r)
 	for key: String in debris:
 		got[key] = int(got.get(key, 0)) + int(debris[key])
 	for key: String in got:
@@ -44,7 +61,7 @@ static func _clear_ruin(t: TerritoryLogic, r: Dictionary) -> String:
 	t.cleared_ruins[r.id] = true
 	t.ruin_searches[r.id] = (r.loot as Array).size()
 	t.logistics.dirty = true
-	return "잔해를 치웠습니다: %s" % (t.loot_text(got) if not got.is_empty() else "나온 것 없음")
+	return "%s 치웠습니다: %s" % ["헐린 집터를" if r.get("plot", false) else "잔해를", t.loot_text(got) if not got.is_empty() else "나온 것 없음"]
 
 
 ## 이 폐허를 다 치우면 나오는 것 (쓸 만한 것 + 재료)

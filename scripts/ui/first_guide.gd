@@ -51,6 +51,8 @@ var _dim: RingDim
 var hold: Callable = Callable()
 ## 화면이 여는 대화창 · 장 제목 · 연출이 떠 있나: 그동안 고리는 안 보이고 남은 초도 멈춤 (C-270)
 var cover: Callable = Callable()
+## 고리 자리(노드 이름 또는 Callable)가 지금 안 보이는 곳인가 (큰 창 뒤 · 꼭 따라가기 중): 고리만 숨기고 남은 초도 멈춤. 안내가 뜨는 것은 안 막음
+var behind: Callable = Callable()
 
 
 func _init() -> void:
@@ -136,6 +138,13 @@ func waiting() -> bool:
 	return not _queue.is_empty() or not _lines.is_empty()
 
 
+## 이 이름을 가리키는 고리만 끔 (버튼 대신 키로 그 창을 열었을 때)
+func stop_ring_at(node_name: String) -> void:
+	if _ring is String and String(_ring) == node_name:
+		_ring = null
+		_dim.follow(Rect2(), 0.0, true)
+
+
 ## 고리만 끔 (연출을 시작할 때, C-231). 기다리던 안내는 그대로 (clear()는 줄까지 비움)
 func stop_ring() -> void:
 	_ring = null
@@ -158,12 +167,17 @@ func _queued(id: String) -> bool:
 	return _queue.any(func(q: Dictionary) -> bool: return q.id == id)
 
 
+## 고리를 지금 숨기나
 func covered() -> bool:
+	return _cut() or _ring != null and behind.is_valid() and bool(behind.call(_ring))
+
+
+func _cut() -> bool:
 	return cover.is_valid() and bool(cover.call())
 
 
 func _held() -> bool:
-	return covered() or hold.is_valid() and bool(hold.call())
+	return _cut() or hold.is_valid() and bool(hold.call())
 
 
 func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false, clear_back: bool = false) -> void:

@@ -255,6 +255,8 @@ func _craft_options(bid: String, list: Array[Dictionary]) -> void:
 					list.append(_opt("fence:" + res, "%s 1 넘기기 (금화 %d, 상점보다 30%% 비쌈)" % [_name(res), fence_price(res)]))
 			if list.is_empty():
 				list.append(_opt("none", "넘길 물건이 없다 (오늘 밤 모은 마법 재료)", "없음"))
+		"map_seller" when night.ringed:  # 지도가 가리키는 굴은 1막 원 바깥
+			list.append(_opt("none", "지도 장수가 자리를 비웠다. 「새 지도 그리러 감」", "없음"))
 		"map_seller":
 			var why: String = "이미 샀다" if night.flags.has(Flags.MAP + "goblin_den") else _gold_why(r.map_price)
 			list.append(_opt("buy_map", "수상한 지도를 산다 (금화 %d)" % r.map_price, why))
@@ -526,6 +528,8 @@ func _deal(option: String) -> String:
 
 ## 소문 하나: 아직 안 들은 단서부터, 다 들었으면 아무거나
 func _rumor() -> String:
+	if night.ringed:  # 1막: 원 바깥 이야기가 없는 소문만
+		return data.near_rumors[night.rng.randi_range(0, data.near_rumors.size() - 1)] if not data.near_rumors.is_empty() else "별다른 소문은 없다."
 	var text: String = ""
 	var flags: PackedStringArray = data.rumor_flag.split(",", false)
 	var next: String = ""

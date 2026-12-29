@@ -11,7 +11,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 	var rows: Array[Dictionary] = []
 	var add := func(key: String, name: String, value: String, upkeep: bool = false) -> void:
 		rows.append({"key": key, "name": name, "value": value, "upkeep": upkeep})
-	var br: BattleRules = load("res://data/battle/rules.tres")
 	var up: int = maxi(level - 1, 0)
 	var at: Callable = func(table: Variant) -> Variant: return table[clampi(level, 1, (table as Array).size()) - 1]
 	var pct := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
@@ -45,7 +44,7 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"stable":
 			add.call("ride", "마차 이동 시간", "−" + pct.call(t.level_bonus(id, level)))
 		"herb_hut":
-			add.call("checkup", "하루 사혈", "%d명" % (at.call(t.rules.checkup_slots) + t.research.effect("clinic_checkup_plus")))
+			add.call("checkup", "하루 사혈", "%d명" % at.call(t.rules.checkup_slots))
 			add.call("seats", "진료 자리", "%d" % t.guest_seats(id, level))
 		"bathhouse":
 			add.call("bath", "저녁 손님", "%d명" % (t.rules.bath_visitors + roundi(t.level_bonus(id, level))))
@@ -59,7 +58,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 			add.call("stock", "물건 수량", "+%d" % roundi(t.level_bonus(id, level)))
 		"portal":
 			add.call("hops", "이은 마을끼리 건너가기", "제한 없음")
-			add.call("look", "레벨을 올리면", "모습만 바뀜")
 		"hunters_guild":
 			add.call("night", "밤에 데려갈 동료", "%d명" % (t.rules.guild_slots_story[mini(level, 3)]))
 		"hunting_lodge":
@@ -68,14 +66,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"training_yard":
 			add.call("seats", "자리", "%d" % at.call(t.rules.training_seats))
 			add.call("spar", "받는 경험", pct.call(at.call(t.rules.spar_ratio)))
-		"fence":
-			add.call("hold", "적 묶음", "%d초" % roundi(DarkRules.kept().fence_hold + DarkRules.kept().fence_hold_lv * up))
-		"watchtower":
-			add.call("hit", "떨어뜨리는 횃불", "%d개" % (DarkRules.kept().tower_torch_shots + up))
-		"crossbow_tower":
-			add.call("hit", "적 모두 피해", "HP " + pct.call(br.crossbow_damage_pct + br.crossbow_damage_lv * up))
-		"torch_pillar":
-			add.call("mud", "문 앞 물벼락", "%d번" % (1 + up))
 		"castle_gate":
 			add.call("gate", "적 −1인 웨이브", "%d웨이브까지" % level)
 		"blast_furnace":

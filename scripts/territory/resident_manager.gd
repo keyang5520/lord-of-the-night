@@ -15,7 +15,7 @@ const BAR_W: float = 44.0
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
 	["check", "", 24.0, false],
-	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 숙련공 + ♥ (일터 · 집에서 가져옴)
+	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 + ♥ (일터 · 집에서 가져옴)
 	["state", "상태", 32.0, false],
 	["attitude", "태도", 76.0, false],
 	["work", "일터", 88.0, true],
@@ -46,7 +46,7 @@ var tables: Dictionary = {}
 var sort_key: String = "name"
 var sort_rev: bool = false
 var search: String = ""
-var pick: int = 0
+var pick: int = 0  # 오른쪽 상세의 사람 (0 = 맨 위 사람으로 저절로 · -1 = 떠나보내서 비움)
 var checked: Dictionary = {}
 
 var _tabs: HBoxContainer
@@ -205,6 +205,9 @@ func sync() -> void:
 			if _search_box.has_focus():
 				_search_box.release_focus()
 		return
+	if not visible:  # 새로 열면 맨 위 사람부터 (떠나보내서 비운 상세를 되돌림)
+		pick = maxi(pick, 0)
+		GameStore.now.first_guide.stop_ring_at("PeopleButton")  # 버튼 · 2 키 어느 길로 열어도 「사람」 고리는 끝
 	visible = true
 	refresh()
 	_place.call_deferred()
@@ -272,7 +275,7 @@ func refresh() -> void:
 	for p in book.people:
 		moods[p.id] = book.mood(p)
 	_sort(list, moods)
-	if pick != 0 and book.by_id(pick).is_empty():
+	if pick > 0 and book.by_id(pick).is_empty():
 		pick = 0
 	for id: int in checked.keys():
 		if book.by_id(id).is_empty():
@@ -639,7 +642,7 @@ func _row(p: Dictionary, mood: int) -> Button:
 	return button
 
 
-## 이름: 얼굴 + 이름 ♂/♀ · 「★3 숙련공」 · ♥
+## 이름: 얼굴 + 이름 ♂/♀ · 「★3」 · ♥
 func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HBoxContainer) -> void:
 	# 이름: 얼굴 + 이름 ♂/♀
 	var name_cell := HBoxContainer.new()
@@ -659,7 +662,7 @@ func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HB
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
-	if rank != "":  # 이름 옆 「★3 숙련공」 (C-258)
+	if rank != "":  # 이름 옆 「★3」 (C-258)
 		var rank_mark := Label.new()
 		rank_mark.name = "RowRank_%d" % id
 		rank_mark.text = rank
@@ -824,6 +827,17 @@ func _fill_multi() -> void:
 	rest.tooltip_text = "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)"
 	rest.pressed.connect(rest_checked)
 	_multi.add_child(rest)
+	var chosen: Array[Dictionary] = _chosen()
+	var block: String = scene.terr.book.dismiss_block(chosen)
+	var away := Button.new()
+	away.name = "MultiSendAway"
+	away.text = "떠나보내기"
+	away.focus_mode = Control.FOCUS_NONE
+	away.disabled = scene.day_done or block != ""
+	away.tooltip_text = block if block != "" else "고른 사람을 영지에서 내보냄"
+	CozyTheme.style_button(away, CozyTheme.PINK)
+	away.pressed.connect(send_away_checked)
+	_multi.add_child(away)
 	var clear := Button.new()
 	clear.text = "고르기 풀기"
 	clear.flat = true
@@ -832,6 +846,25 @@ func _fill_multi() -> void:
 		checked.clear()
 		refresh())
 	_multi.add_child(clear)
+
+
+## ☐를 켠 사람들 (거르기로 표에 안 보여도 들어감)
+func _chosen() -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for id: int in checked:
+		var p: Dictionary = scene.terr.book.by_id(id)
+		if not p.is_empty():
+			list.append(p)
+	return list
+
+
+## 고른 사람을 떠나보냄: 확인 창 → 창은 열린 채 표에서 빠짐. 상세에 있던 사람이 나갔으면 상세를 비움
+func send_away_checked() -> void:
+	ResidentSide.ask_dismiss(scene, _chosen(), func() -> void:
+		checked.clear()
+		if scene.terr.book.by_id(pick).is_empty():
+			pick = -1
+		scene.refresh())
 
 
 ## 고른 사람을 이 일터로 (빈 칸이 다 차면 거기서 멈춤). uid 0 = 노는 중
@@ -904,7 +937,7 @@ func _fill_detail(mood: int) -> void:
 	var rank: String = book.rank_label(p)
 	if rank == "":
 		info.add_child(name_label)
-	else:  # 이름 옆 「★3 숙련공」 (C-258)
+	else:  # 이름 옆 「★3」 (C-258)
 		var name_line := HBoxContainer.new()
 		name_line.add_theme_constant_override("separation", 6)
 		name_line.add_child(name_label)

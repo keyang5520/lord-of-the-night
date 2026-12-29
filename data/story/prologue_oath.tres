@@ -128,7 +128,7 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 3,
 "from": 0,
-"goal": "지하 연구실에서 첫 연구 「농사」 시작하기 (곡식 +25%)",
+"goal": "지하 연구실에서 첫 연구 「농사」 시작하기 (농장이 열림)",
 "id": "p_farm",
 "night": false,
 "reward": {
@@ -136,7 +136,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "곡식 5",
 "ring": "",
-"sebas": "곡식 자루 바닥이 보입니다. 농장은 언제든 지으실 수 있지만, 「농사」를 연구해 두면 같은 밭에서 더 거둡니다. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
+"sebas": "곡식 자루 바닥이 보입니다. 밭을 일구려면 「농사」부터 연구해야 합니다. 두 시간이면 됩니다. 연구는 제가 하니 아가씨는 시키기만 하십시오.",
 "title": "곡식은 자라야 한다"
 }, {
 "chapter": 3,
@@ -145,12 +145,25 @@ steps = Array[Dictionary]([{
 "id": "p_beds",
 "night": false,
 "reward": {
-"grain": 5
+"grain": 5,
+"stone": 3,
+"wood": 5
 },
-"reward_text": "곡식 5",
+"reward_text": "곡식 5 · 나무 5 · 돌 3",
 "ring": "BuildItem_hovel",
 "sebas": "바닥에서 자는 사람이 있습니다, 아가씨. 움막을 하나만 더 놓으시지요. 나머지는 나무가 모이는 대로 하시면 됩니다.",
 "title": "누울 자리"
+}, {
+"chapter": 3,
+"from": 0,
+"goal": "지하 연구실에서 「풀무」 시작하기 (대장간이 열림)",
+"id": "p_bellows",
+"night": false,
+"reward": {},
+"reward_text": "",
+"ring": "",
+"sebas": "오늘 밤 숲의 주인을 뵈러 가시지요. 가져오실 것을 벼리려면 불부터 있어야 합니다. 「풀무」를 시켜 주십시오. 다녀오시면 끝나 있을 겁니다.",
+"title": "식은 화덕"
 }, {
 "chapter": 4,
 "from": 0,

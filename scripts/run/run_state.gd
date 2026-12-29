@@ -835,7 +835,7 @@ func duty_seats(duty: String) -> int:
 		"guard":
 			var posts: int = r.guard_base_seats
 			for b: Dictionary in territory.buildings:
-				if ["watchtower", "crossbow_tower", "castle_gate"].has(String(b.id)) and int(b.days_left) == 0 and String(b.get("damaged", "")) == "":
+				if String(b.id) == "castle_gate" and int(b.days_left) == 0 and String(b.get("damaged", "")) == "":
 					posts += 1
 			return posts
 		"lodge":
@@ -1863,6 +1863,8 @@ func sync_unlocks() -> Array[String]:
 	var list: Array[String] = []
 	if opening != null and opening.active() and not opening.skipped:  # 서장 안전장치: 지금 단계가 지으라는 건물은 엶
 		list.append_array(u.open_for_step(String(opening.current(false).get("id", ""))))
+		if not list.is_empty():
+			territory.research.settle_opened(territory)
 	list.append_array(u.check(territory))
 	return list
 
@@ -1951,6 +1953,7 @@ func run_day() -> Array[String]:
 		loyalty[unit_id] = (territory.companions[unit_id] as Dictionary).get("loyalty", loyalty.get(unit_id, 50))
 	sync_companions_to_territory()
 	last_report = territory.advance_day()
+	_long_work_line()
 	_hunter_daytime(last_report)  # 모험가 치료 · 훈련 · 쉼 (C-099)
 	_favor_daily()  # 드워프 호감 (C-099)
 
@@ -1961,6 +1964,14 @@ func run_day() -> Array[String]:
 	pull_companions_from_territory()
 	day_report = last_report.duplicate()
 	return last_report
+
+
+## 긴 근무로 기분이 처음 깎인 새벽에 한 번 (한 판에 한 번, 글은 가안)
+func _long_work_line() -> void:
+	if field_flags.has(Flags.TOLD + ResidentBook.LONG_WORK) or not territory.book.has_long_work():
+		return
+	field_flags[Flags.TOLD + ResidentBook.LONG_WORK] = true
+	last_report.append("세바스: 인간은 열두 시간이 넘으면 불평을 시작합니다. 시계 옆에서 줄일 수 있습니다.")
 
 
 ## 영지가 얻은 소모품(잔해 뒤지기의 회복약·피 주머니 …)은 소지품으로 (resources.md: 소모품은 영지 재료가 아님)
@@ -2173,7 +2184,7 @@ func sync_portal() -> void:
 	territory.set_old_gate(field_flags.keys().any(func(k: String) -> bool: return k.begins_with(Flags.BASE_OPEN)))
 
 
-## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 불안정한 포탈 · 2 포탈 · 3 밤의 관문 (C-191)
+## 포탈 건물 레벨 (C-112 ④): 0 없음 · 1 있음. 지금은 1레벨뿐 (2 · 3은 옛 저장, 효과는 같음)
 func portal_level() -> int:
 	if territory == null:
 		return 0
@@ -2322,9 +2333,9 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 				if gear_rack.give_exclusive_core(String(sp.id)):
 					var ex: ExclusiveData = ExclusiveData.of_owner(String(sp.id))
 					notes.append("%s 얻었습니다. 대장간에서 %s의 「%s」%s 만들 수 있습니다." % [BattleTypes.josa("「%s」" % ex.core, "을", "를"), ex.owner_name, ex.display_name, BattleTypes.josa(ex.display_name, "을", "를").trim_prefix(ex.display_name)])
-			"artisan":  # 장인 (C-054): 지하 감옥에 「?」 손님
+			"artisan":  # 옛 저장: 밤에 데려오던 장인은 바로 영지민으로
 				if territory != null:
-					notes.append(territory.castle.add_artisan_prisoner(String(sp.kind)))
+					notes.append(territory.castle.welcome_artisan(String(sp.kind)))
 			"blueprint":
 				if territory != null:
 					var got: String = BuildingLevels.grant_blueprint(territory, rng, String(sp.get("id", "")))
@@ -2376,7 +2387,6 @@ func make_night_map() -> NightMapLogic:
 		territory.dark_merchant.fill(day, rng)
 		night.cart = true
 	if territory != null:
-		night.artisans_owned = territory.artisan_kinds()
 		night.blueprints_owned = territory.blueprints.duplicate()
 		night.wagon = territory.count_built("stable") > 0  # 마구간 → 마차 두 칸 이동 (C-112 ③)
 		night.wagon_cut = territory.level_bonus("stable")  # 레벨마다 마차가 빨라짐 (C-191)
@@ -2530,7 +2540,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	_night_specials(night, notes)
 	if night.drank_traveler and recruited.has(NightMapLogic.MARTHA):  # C-132: 마르타는 아무 말 없이
 		notes.append("마르타가 말없이 국 한 그릇을 더 떠 두었다.")
-	take_arrivals(notes)  # 길 잃은 사람 · 낮에 설득한 포로 → 새벽에 성으로 (C-099)
+	take_arrivals(notes)  # 길 잃은 사람 → 새벽에 성으로 (C-099)
 	_count_sites(night)
 	if night.cart_visited and territory != null:  # 어둠의 상인: 들른 뒤 2밤은 안 옴
 		territory.dark_merchant.last_visit_day = night.day
@@ -2997,6 +3007,13 @@ func migrate_portal_sites() -> void:
 	portal_pick = NightMapLogic.renamed_site(portal_pick)
 	if baron_front.siege.has("site"):
 		baron_front.siege.site = NightMapLogic.renamed_site(String(baron_front.siege.site))
+	var map: NightMapData = load(FRONTIER_MAP)  # 1막 원 바깥 거점에서 나가던 저장: 성에서 출발, 바깥 거점의 포위 예고는 지움
+	if not NightMapLogic.site_in_act(map, deploy_site, field_flags):
+		deploy_site = "castle"
+	if not NightMapLogic.site_in_act(map, portal_pick, field_flags):
+		portal_pick = ""
+	if baron_front.siege.has("site") and not NightMapLogic.site_in_act(map, String(baron_front.siege.site), field_flags):
+		baron_front.siege = {}
 
 
 # ── 이름 있는 ★4 · ★5 · 영입 쪽지 (C-099 · C-123) ──────────
@@ -3009,6 +3026,7 @@ func wire_board() -> void:
 		return
 	territory.quest_board.stage_of = rescue_log.recruit_stage
 	territory.quest_board.room_check = rescue_log.recruit_room
+	territory.quest_board.room_note = rescue_log.recruit_note
 	territory.quest_board.night_only = func(named: String) -> bool: return RescueLog.RESCUES.has(named)  # 밤에 구하는 넷은 쪽지로 안 옴 (C-259)
 	territory.quest_board.on_reward = func(grade: int, title: String, keys: Dictionary) -> String: return quests.reward(grade, title, keys)  # 난이도 기본 보상 (C-141)
 

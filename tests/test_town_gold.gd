@@ -230,7 +230,7 @@ func _test_hiring() -> void:
 	var lab: TerritoryLogic = _wage_town(100, 0)
 	lab.research.open = true
 	lab.research.level = 2
-	lab.research.done["bellows"] = true
+	lab.research.done["mine_shaft"] = true
 	var steel_cost: Dictionary = ResearchLogic.data("smelting").cost
 	for key: String in steel_cost:
 		if key != "gold":
@@ -272,7 +272,7 @@ func _test_hiring() -> void:
 	t.suspicion = 20
 	q.debt = 3
 	var before: int = t.book.people.size()
-	var line: String = t.book.dismiss(q)
+	var line: String = t.book.dismiss([q] as Array[Dictionary])
 	_check(t.book.people.size() == before - 1 and t.book.by_id(int(q.id)).is_empty() and t.suspicion > 20 and line.contains("+4") and t.wages.total_debt() == 0, "떠나보내기: 그 사람만 · 빚이 있었으면 의심 +2 +2 · 빚은 사라짐 (%s)" % line)
 	# ⑤ 빵 · 밀가루 팔기
 	var bakery := _hut(t, "bakery", Vector2i(8, 8))
@@ -433,9 +433,9 @@ func _test_market() -> void:
 	t.unlocks.opened.erase("shop")
 	t.research.open_cellar(t)
 	_check(t.build_lock("shop").begins_with("지하 연구실: 「장사」 연구 뒤에 열립니다") and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
-	_check(ResearchLogic.data("trade").parents == PackedStringArray(["ledger"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 전엔 연구도 회색 칸도 없음")
-	t.research.done["ledger"] = true
-	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 뒤 「장사」 연구 가능 · 상점 회색 칸")
+	_check(ResearchLogic.data("trade").parents == PackedStringArray(["woodwork"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 전엔 연구도 회색 칸도 없음")
+	t.research.done["woodwork"] = true
+	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 뒤 「장사」 연구 가능 · 상점 회색 칸")
 	t.research.done["trade"] = true
 	t.unlocks.check(t)
 	_check(t.build_lock("shop") == "" and t.unlocks.fresh.has("shop") and t.shop.visit_due(), "「장사」 끝 → 상점 열림 · 상인이 옴")
@@ -718,7 +718,7 @@ func _test_prison() -> void:
 	_check(castle.prisoner_by_id(a).health == 80, "피 뽑기: 피 2, 건강 −20")
 	_check(String(CastleLogic.PRISONER_ACTIONS.donate) == "피 뽑기", "포로 버튼 donate의 글은 「피 뽑기」 (C-313)")
 	_check(WorkMotion.KIND.herb_hut == "leech" and WorkMotion.KIND.hospital == "bleed" and not WorkMotion.PERIOD.has("hold") and WorkMotion.PERIOD.has("pestle"), "일하는 모습: 치료소 거머리 단지 · 병원 사혈칼 (C-313)")
-	_check(t.food_need() == 17, "포로도 하루 1인분 (영지민 10 × 1.6 + 포로 1 → 17, C-024)")
+	_check(t.food_need() == 23, "포로도 하루 1인분 (영지민 10 × 2.2 + 포로 1 → 23, C-024)")
 	t.rules.escape_chance = 1.0
 	var report: Array[String] = []
 	castle.daily(true, report)
