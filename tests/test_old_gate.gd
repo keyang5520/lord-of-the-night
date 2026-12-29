@@ -45,11 +45,11 @@ func _go() -> void:
 	run.night_index = 3
 	var night: NightMapLogic = run.make_night_map()
 	night.west_only = false
-	_check(night.nearest_home("w_t9") == "castle", "이은 마을이 없으면 성까지 걸어서 (%d분)" % night.home_from("w_t9"))
+	_check(night.nearest_home("w_t6") == "castle", "이은 마을이 없으면 성까지 걸어서 (%d분)" % night.home_from("w_t6"))
 	var said: Array[String] = []
 	night.message.connect(func(text: String) -> void: said.append(text))
 	night.open_base("w_t7")
-	_check(night.nearest_home("w_t9") == "w_t7" and "".join(said).begins_with("성의 꺼진 포탈에 불이"), "이은 그 밤부터 그 마을로 귀환 (%s)" % "".join(said))
+	_check(night.nearest_home("w_t6") == "w_t7" and "".join(said).begins_with("성의 꺼진 포탈에 불이"), "이은 그 밤부터 그 마을로 귀환 (%s)" % "".join(said))
 	said.clear()
 	night.open_base("w_t14")
 	_check(not "".join(said).contains("꺼진 포탈"), "둘째 마을부터는 짧은 글")
