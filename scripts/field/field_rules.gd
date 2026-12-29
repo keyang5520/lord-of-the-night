@@ -60,7 +60,7 @@ extends Resource
 
 @export_group("연구 재료 (C-154, 임시)")
 ## 영지마다 나오는 흔한 재료 (얻는 칸은 연구 창에서 연 지도에만, C-318): 그 영지 자리에서 이긴 전투마다 research_win · 잔가지 칸 +research_twig ·
-## 정예 · 강한 몹 · 결전은 research_strong (보통 몫 대신) · 작은 채집에 research_small_chance% · 동 도적 야영지 더 털기 · 남 지하 묘소 층 · 북 갱도 칸 +research_extra
+## 정예 · 강한 몹 · 결전은 research_strong (보통 몫 대신) · 작은 채집에 research_small_chance% · 동 도적 야영지 · 남 지하 묘소 층 · 북 갱도 칸 +research_extra
 @export var research_mat: String = "west:beast_sinew|east:ledger_scrap|south:faded_scripture|north:ore_husk"
 @export var research_win: int = 1
 @export var research_twig: int = 1
@@ -81,7 +81,7 @@ extends Resource
 @export var dwarf_rune_stone: int = 1
 ## 잔가지 칸의 핀을 끝내면 그 구역 재료를 더 (구역 → 재료:수, C-117 임시): 짙은 숲 그림자 비단 · 늑대인간 숲 월광초 · 광산 룬 돌
 @export var magic_site_bonus: String = "west_outer:shadow_silk:2|west_deep:moon_herb:2|north_outer:rune_stone:2"
-## 상단 행렬 · 도적 금고 (더 털기) → 연금 기름
+## 상단 행렬 · 도적 금고 → 연금 기름
 @export var caravan_alch_oil: int = 2
 @export var vault_alch_oil: int = 1
 ## 나그네: N일 밤부터 밤마다 이 확률로 1명
@@ -156,18 +156,6 @@ extends Resource
 @export_group("목격자 (C-127, 임시)")
 ## 전투마다 목격자 수 0 · 1 · 2명 가중치 (영지마다). 동 · 남 (마을 근처)에 많고 서 · 북엔 거의 없음. 사람 적에게만 붙음
 @export var witness_weights: String = "west:90,10,0|east:20,50,30|south:20,50,30|north:85,15,0"
-
-@export_group("털기 위험 (C-118, 임시)")
-## 더 털 수 있는 횟수 (도적 야영지 · 보급 창고) · 털 때마다 적 레벨 + · 보상 배율 (누적)
-@export var loot_more_max: int = 2
-@export var loot_more_level: int = 1
-@export var loot_more_reward_mult: float = 1.5
-## n번째 털기부터 정예가 섞일 확률 · 섞이는 적 (핀 종류 → 적 id, 무리의 마지막 적과 바꿈)
-@export var loot_more_elite_from: int = 2
-@export var loot_more_elite_chance: float = 0.3
-@export var loot_more_elites: String = "bandit:bandit_raider|depot:turret"
-## 마지막 털기를 이기면 좋은 보상이 나올 확률 · 털 때마다 그 영지 분노 +
-@export var loot_more_good_chance: float = 0.25
 
 @export_group("포탈 거점 · 잔가지 끝 (C-117, 임시)")
 ## 거점 마을 일: 선물 금화 (그 밤 모은 금화) · 의뢰 받는 시간 (분) · 의뢰 적 레벨 +
@@ -336,7 +324,7 @@ extends Resource
 @export var treasure_temper_chance: int = 20
 ## 화약 도적을 쓰러뜨리면 화약 1이 나올 확률 % (C-172, C-004 임시)
 @export var powder_drop_chance: int = 30
-## 도적 야영지 「더 털기」 금고 금화 (C-004 임시)
+## 도적 야영지 금고 금화 (C-004 임시)
 @export var bandit_vault_gold: int = 40
 ## 교회 야영지와 싸우면 다음 날 의심 +N
 @export var church_suspicion: int = 3

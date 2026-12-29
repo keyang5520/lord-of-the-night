@@ -296,13 +296,13 @@ func pin_options() -> Array[Dictionary]:
 	return options
 
 
-## 전투 핀: 싸운다 · 더 털기 · 다음 웨이브 · 떠나기
+## 전투 핀: 싸운다 · 다음 웨이브 · 떠나기
 func _battle_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 	var night: NightMapLogic = _n()
 	var index: int = int(pin.index)
 	var left: int = (pin.battles as Array).size() - index
 	if index == 0:  # 도착하면 곧장 전투라 보통은 안 보임 (중단 저장에서 이어 왔을 때만)
-		options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind in ["ruin", "workshop", "siege"] else "")))
+		options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind == "siege" else "")))
 		if night.can_instant(pin):  # 즉결 (C-163): 도착 → [싸운다] / [즉결]
 			if not pin.has("fight_label"):
 				options[-1].label = String(options[-1].label).replace("전투", "싸운다")
@@ -310,13 +310,11 @@ func _battle_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		return
 	elif left > 0:
 		match String(pin.kind):
-			"bandit", "depot":
-				options.append(_option("fight", "더 털기 (%s)" % night.loot_more_note(pin)))
 			"siege":
 				options.append(_option("fight", "다음 웨이브를 막는다 (%d/%d)" % [index + 1, (pin.battles as Array).size()]))
 			_:
 				options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, (pin.battles as Array).size()]))
-		if night.can_instant(pin):  # 즉결 (C-163): 털기 정예 굴림은 누른 뒤
+		if night.can_instant(pin):  # 즉결 (C-163)
 			options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
 	if night.breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
 		options.append(_breath_option())
@@ -1100,15 +1098,8 @@ func event(event_id: String) -> NightEventData:
 func add_loot(item: String, amount: int, full: int = 0) -> void:
 	var night: NightMapLogic = _n()
 	night.blood_full += full
-	if full != 0 and NightMapLogic.LOOT_MORE_KINDS.has(String((((night.pins as Dictionary).get(night.site, {}) as Dictionary) as Dictionary).get("kind", ""))) and not bool((night.pins[night.site] as Dictionary).get("done", false)):
-		night.pins[night.site].gained_blood = int((night.pins[night.site] as Dictionary).get("gained_blood", 0)) + full
 	if amount != 0:
 		night.loot[item] = int(night.loot.get(item, 0)) + amount
-		var here: Dictionary = night.pins.get(night.site, {})
-		if NightMapLogic.LOOT_MORE_KINDS.has(String(here.get("kind", ""))) and not bool(here.get("done", false)):  # 털다가 지면 잃을 것 (C-118)
-			var gained: Dictionary = here.get("gained", {})
-			gained[item] = int(gained.get(item, 0)) + amount
-			here.gained = gained
 
 
 ## 핀 없는 칸 · 끝낸 핀 칸에 들어올 때마다 하나: 작은 채집 · 혼잣말 · 흔적 · 기습 (확률은 rules.small_chance, 1~3일 기습 없음). 한 일을 문장으로

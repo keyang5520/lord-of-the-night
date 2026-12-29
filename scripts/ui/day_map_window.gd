@@ -20,7 +20,7 @@ const DIR_REALMS: Dictionary = {"서": "west", "동": "east", "남": "south", "�
 ## 재료마다 아래 둘째 줄 (연구 재료 넷은 방향만 넣음)
 const MATERIAL_LINES: Dictionary = {
 	"moon_herb": "서쪽 숲의 채집 · 상점에서도 삼",
-	"alch_oil": "도적 야영지를 더 털면 · 상점에서도 삼",
+	"alch_oil": "도적 야영지를 이기면 · 상점에서도 삼",
 	"mana_ore": "북쪽 갱도의 채집 · 장날 상점에서도 삼",
 	"soul_ash": "남쪽 지하 묘소에서 싸워 이기면",
 	"rune_stone": "북쪽 드워프와 싸워 이기면",

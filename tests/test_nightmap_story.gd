@@ -345,23 +345,6 @@ func _test_instant() -> void:
 	night.move_to("w_t3")
 	_check(asks.size() == 2 and bool(asks[1].get("instant", false)), "설정 켬: 도착하면 바로 즉결")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	# 털기: 정예 굴림 뒤 정예가 섞이면 보통 전투로
-	night.rules = night.rules.duplicate() as FieldRules
-	night.rules.loot_more_elite_chance = 1.0
-	night.rules.loot_more_elite_from = 1
-	night.rules.loot_more_elites = "bandit:sigil_wolf"  # 정예 등급으로 (테스트)
-	var camp: Dictionary = night.pins_maker.make_pin("bandit", "w_t4", [])
-	camp.level = 1
-	camp.battles = ["bandit", "bandit", "bandit"]
-	night.pins["w_t4"] = camp
-	night.instant_no_ask = false
-	night.move_to("w_t4")
-	night.site_work.act("instant")
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	var opts: Array = night.site_work.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
-	night.site_work.act("instant")
-	_check(opts.has("instant") and asks.size() == 4 and bool(asks[3].get("instant", false)) and night.tier(String((asks[3].enemies as Array)[-1])) != BattleTypes.Tier.NORMAL,
-		"더 털기: 정예가 섞여도 해골 0이면 그대로 싸우지 않고 이김 (%s · %s · %d)" % [asks[-1].enemies, opts, asks.size()])
 
 
 ## C-160: 저울 −50↓ 「공포의 기운」 · +50↑ 「영지의 기도」가 밤 지도 전투 준비 (night_encounter → from_encounter)로 들어감.
@@ -408,7 +391,7 @@ func _test_suspicion_bands() -> void:
 	night.pins_maker.place_pins()
 	var bells: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return bool(p.get("bell", false)))
 	var churches: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "church")
-	_check(bells.size() == 1 and bool(bells[0].patrol) and (bells[0].battles as Array).size() == 2, "90↑ 종: 순찰대 핀 +1 (교회 핀 모두 %d)" % churches.size())
+	_check(bells.size() == 1 and bool(bells[0].patrol) and (bells[0].battles as Array).size() == 1, "90↑ 종: 순찰대 핀 +1 (교회 핀 모두 %d)" % churches.size())
 	# 수도원 70↑: 남 영지 적 +1레벨 (핀 레벨 그대로, 전투 레벨 +1)
 	var s2 := _night(10)
 	var south: String = _realm_site(s2, "south")

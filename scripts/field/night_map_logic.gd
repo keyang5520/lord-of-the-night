@@ -7,7 +7,7 @@ extends RefCounted
 ##   place_pins() — 밤 시작에 한 번 (튜토리얼 3~5일은 고정 핀, 그 뒤로는 무작위)
 ##   travel_minutes(자리) / can_move(자리) → move_to(자리) — 길로 이어진 옆 자리로 한 칸 (C-085), 시계가 그만큼 흐름.
 ##     도착하면 바로: 전투 핀은 곧장 전투 · 보물은 바로 받음 · 나머지는 pin_options()가 핀 창에 바로
-##   pin_options() → act(id) — 도착한 핀에서 할 일 (선택지 · 채집 · 더 털기 …)
+##   pin_options() → act(id) — 도착한 핀에서 할 일 (선택지 · 채집 …)
 ##   battle_requested 신호 → 전투 화면 → add_battle_loot(전투) · resolve_battle(결과)
 ##   use_scout() · use_shadow() · use_blood_return() · use_scent() — 영주 지도 능력 (field-play.md 7장) · 사냥 연쇄는 늘 켜짐
 ##   go_home() — 가장 가까운 성 또는 열린 포탈 거점까지 가장 빠른 길 (밤 끝)
@@ -44,6 +44,8 @@ const TWIG_KINDS: Array[String] = ["twig_small", "twig_good", "twig_great"]
 ## 드워프 핀 (분노가 오름, C-053 ⑤)
 ## 건드리면 드워프가 등을 돌리는 자리 (한 번만 셈)
 const DWARF_ANGRY: Array[String] = ["scout", "depot", "abduct", "workshop"]
+## 드워프 공방을 지키는 무리 (임시)
+const WORKSHOP_GROUP: String = "dwarf_shield|turret|dwarf_gunner"
 const DWARF_KINDS: Array[String] = ["scout", "depot", "abduct", "workshop"]
 ## 종족 마을 id → 마을 데이터 (C-112 ⑤ · ⑥). 지도에서는 그 영지 첫 포탈 거점 자리 (자리의 village, C-117). 마을 핀은 늘 있음 (적대 · 점령은 flags hostile: · occupied:<마을 id>)
 const VILLAGES: Dictionary = {"dwarf_village": "res://data/villages/dwarf_village.tres", "wolf_village": "res://data/villages/wolf_village.tres", "goblin_market": "res://data/villages/goblin_market.tres", "wraith_abbey": "res://data/villages/wraith_abbey.tres"}
@@ -1191,7 +1193,7 @@ func pin_magic(site_id: String) -> Array[String]:
 			for id in String(battles[i]).split("|", false):
 				if kill.has(id):
 					add.call(String(kill[id]))
-	if String(pin.kind) == "caravan" or (String(pin.kind) == "bandit" and Array(pin.get("battles", [])).size() > 1 and not bool(pin.get("inner_done", false))):
+	if String(pin.kind) == "caravan" or String(pin.kind) == "bandit":
 		add.call(ActGoods.mat("alch_oil"))
 	return list
 
@@ -1234,8 +1236,6 @@ func pin_tooltip(site_id: String) -> String:
 			lines.append(magic_line(site_id))
 		if String(pin.kind) in ["scout", "depot", "workshop", "dwarf_quest"] or (String(pin.kind) == "abduct" and village_dwarf(site_id)):  # 드워프 호감 (C-099)
 			lines.append("드워프 호감 %d%s" % [favor_now(), "" if String(pin.kind) in ["scout", "dwarf_quest"] else " → %d (약탈)" % clampi(favor_now() + rules.favor_loot, 0, 100)])
-		if int(pin.get("index", 0)) > 0 and loot_more_left(pin) > 0:  # 털기 위험 미리 보기 (C-118)
-			lines.append("더 털기: " + loot_more_note(pin))
 	elif String(s.get("role", "")) == "castle":
 		lines.append("성 — 지나갈 수 있음 · [귀환]을 누르면 밤이 끝남")
 	elif spent_site(site_id):
@@ -2240,8 +2240,6 @@ func pin_title() -> String:
 			head += "  · 익숙한 땅"
 		if pin.has("story") and int(pin.get("index", 0)) == 0:  # 서장 글 (C-139 몰린 사냥꾼)
 			head += "\n" + String(pin.story)
-		if int(pin.index) > 0 and pin.kind == "bandit":
-			head += "\n야영지 안쪽에 금고가 보인다. 도적이 더 남아 있다."
 		return head
 	return KIND_NAMES.get(pin.kind, pin.kind)
 
@@ -2354,9 +2352,9 @@ func _material_way(mat: String, id: String) -> Dictionary:
 	if grade != "" and mat == "rune_stone" and bool(s.get("dwarf", false)):
 		return {"grade": "sure" if steady else "maybe", "how": how, "n": rules.dwarf_rune_stone}
 	if mat == ActGoods.mat("alch_oil") and kind == "bandit":
-		return {"grade": "sure", "how": "더 털면", "n": rules.vault_alch_oil}
+		return {"grade": "sure", "how": "싸워 이기면", "n": rules.vault_alch_oil}
 	if mat == ActGoods.mat("alch_oil") and grade == "maybe" and map.pin_kinds(id).has("bandit"):
-		return {"grade": "maybe", "how": "도적이 있으면 더 털어서", "n": rules.vault_alch_oil}
+		return {"grade": "maybe", "how": "도적이 있으면 이겨서", "n": rules.vault_alch_oil}
 	var drop: int = fight.drop_count(mat, id, foe_fight)
 	if drop > 0 and String(foe_fight.get("group", "")) != "":
 		return {"grade": "sure", "how": win, "n": drop}
@@ -2405,47 +2403,6 @@ func is_warning() -> bool:
 	return minutes >= night_length - (rules.night_length - rules.warn_minutes)
 
 
-# ── 털기 위험 (C-118) ──────────────────────────────────
-
-## 더 털 수 있는 핀 (도적 야영지 · 보급 창고)
-const LOOT_MORE_KINDS: Array[String] = ["bandit", "depot"]
-
-
-## 지금 차례가 몇 번째 털기인가 (0 = 첫 전투 · 털 수 없는 핀)
-func loot_more_count(pin: Dictionary) -> int:
-	return int(pin.get("index", 0)) if LOOT_MORE_KINDS.has(String(pin.get("kind", ""))) and not bool(pin.get("event_battle", false)) else 0
-
-
-## 남은 털기 수
-func loot_more_left(pin: Dictionary) -> int:
-	return maxi((pin.get("battles", []) as Array).size() - maxi(int(pin.get("index", 0)), 1), 0) if LOOT_MORE_KINDS.has(String(pin.get("kind", ""))) else 0
-
-
-## 핀 창 · 살펴보기의 미리 보기: 「적 Lv+n · 정예 30% · 보상 ×1.5 · 지면 다 잃음」
-func loot_more_note(pin: Dictionary) -> String:
-	var n: int = loot_more_count(pin)
-	var parts: PackedStringArray = ["적 Lv+%d" % (n * rules.loot_more_level)]
-	if n >= rules.loot_more_elite_from and kind_entry(rules.loot_more_elites, String(pin.kind)) != "":
-		parts.append("정예 %d%%" % roundi(rules.loot_more_elite_chance * 100))
-	parts.append("보상 ×%s" % String.num(pow(rules.loot_more_reward_mult, n), 2))
-	if n == 1:
-		parts.append("금고" if pin.kind == "bandit" else "창고 안쪽")
-	elif n >= rules.loot_more_max:
-		parts.append("좋은 보상 %d%%" % roundi(rules.loot_more_good_chance * 100))
-	parts.append("지면 여기서 얻은 것을 다 잃음")
-	if bool(pin.get("safe_loot", false)):
-		return "연습이라 위험 없음 — 보통은 " + " · ".join(parts)
-	return " · ".join(parts)
-
-
-## "종류:값|종류:값" 에서 그 종류의 값
-func kind_entry(table: String, kind: String) -> String:
-	for entry in table.split("|", false):
-		if entry.get_slice(":", 0) == kind:
-			return entry.get_slice(":", 1)
-	return ""
-
-
 func tier(enemy_id: String) -> BattleTypes.Tier:
 	var path: String = "res://data/enemies/%s.tres" % enemy_id
 	return (load(path) as UnitData).tier if ResourceLoader.exists(path) else BattleTypes.Tier.NORMAL
@@ -2468,7 +2425,7 @@ func _reward_text(pin: Dictionary) -> String:
 		"beast":
 			return "피 조금 · 고기 · 가죽"
 		"bandit":
-			return "피 많이 · 금화 · 포로 (제압)" + (" · 금고" if (pin.battles as Array).size() > 1 else "")
+			return "피 많이 · 금화 · 포로 (제압) · 금고"
 		"ruin":
 			return "피 · 보물상자 · 무기 재료"
 		"church":
@@ -2659,7 +2616,7 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		night.loot[key] = int(d.loot[key])
 	night.flags = migrate_site_flags(d.get("flags", {}))
 	night.reserved.assign(d.get("reserved", []))
-	for at: String in night.pins.keys():  # 옛 저장의 반복 사냥 핀 (C-323: 사냥터도 한 번이면 끝). 「더 털기」 중 (index 1↑) · 이름 붙은 핀은 남김
+	for at: String in night.pins.keys():  # 옛 저장의 반복 사냥 핀 (C-323: 사냥터도 한 번이면 끝). 이름 붙은 핀은 남김. 이미 한 번 이긴 핀 (index 1↑)은 _one_fight가 끝냄
 		var old: Dictionary = night.pins[at]
 		if night.held_hunt(at) != "" and String(old.get("kind", "")) == night.held_hunt(at) and int(old.index) == 0 and not bool(old.get("event_battle", false)) and not old.has("title"):
 			night.pins.erase(at)
@@ -2678,10 +2635,25 @@ static func from_dict(d: Dictionary, p_rules: FieldRules) -> NightMapLogic:
 		if not night.visited.has(night.site):
 			night.visited.append(night.site)
 	_load_tally(d, night)
+	_one_fight(night)
 	_move_hagen(night)
 	for pin in lost_quests:
 		night.move_quest_pin(pin)
 	return night
+
+
+## 한 칸에서 이어 싸우던 때의 밤 중단 저장: 남은 전투를 하나로, 이미 한 번 이긴 핀은 끝난 핀으로
+const ONE_FIGHT_KINDS: Array[String] = ["bandit", "depot", "ruin", "workshop", "church"]
+static func _one_fight(night: NightMapLogic) -> void:
+	for at: String in night.pins:
+		var pin: Dictionary = night.pins[at]
+		var battles: Array = pin.get("battles", [])
+		if not ONE_FIGHT_KINDS.has(String(pin.get("kind", ""))) or battles.size() < 2 or bool(pin.get("event_battle", false)) or bool(pin.get("done", false)):
+			continue
+		if int(pin.index) == 0:
+			pin.battles = [WORKSHOP_GROUP if String(pin.kind) == "workshop" else String(battles[0])]
+		else:
+			night.fight.settle_old(pin, at)
 
 
 ## 하겐이 서 3칸에 있던 때의 밤 중단 저장: 아직 안 싸웠으면 북쪽 산길로 옮김

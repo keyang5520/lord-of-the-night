@@ -1292,8 +1292,6 @@ func _show_game_over() -> void:
 func _show_pin() -> void:
 	_clear_pin_box()
 	var options: Array[Dictionary] = _night.site_work.pin_options()
-	if options.any(func(o: Dictionary) -> bool: return String(o.id) == "fight" and String(o.label).begins_with("더 털기")):  # 처음 더 털기 (C-139)
-		GameStore.now.first("first_raid_more")
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
 	_pin_panel.visible = true
