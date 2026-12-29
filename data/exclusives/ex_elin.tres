@@ -9,7 +9,7 @@ owner = "h_elin"
 owner_name = "엘린"
 display_name = "약초 주머니"
 core = "묘지 약초"
-core_from = "밤 지도 남쪽 「울타리 없는 약초밭」 (낮에 엘린이 알려 줌)"
+core_from = "남쪽 강적을 지나 더 들어간 옆길 (엘린이 찾던 곳)"
 cost = {
 "stone": 10
 }

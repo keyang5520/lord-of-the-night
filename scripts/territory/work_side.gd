@@ -460,7 +460,7 @@ static func _smithy_section(scene: TerritoryScene) -> void:
 	open.pressed.connect((func() -> void: TownWindows.open_smithy(scene)))
 	scene.side_box.add_child(open)
 	if not scene.terr.orders.is_empty():
-		scene.side_label("만드는 중: %s (%s)" % [SmithyScreen.order_names(scene.terr), "오늘 밤 완성" if scene.the_run != null and scene.the_run.manual_bedtime() else "새벽에 완성"], 13)
+		scene.side_label("만드는 중: %s (%s)" % [SmithyScreen.order_names(scene.terr), SmithyScreen.done_text(scene.terr, scene.terr.orders[0], scene.order_end()) + " 완성"], 13)
 
 
 ## 예비 현장 창 (C-116): 「예비 현장 · 3번째」 · 비용 줄마다 창고 / 비용 (모자란 줄은 빨강) · 「맨 위로」

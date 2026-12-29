@@ -339,8 +339,8 @@ h_saint_tomb,south,hidden,15,3,hidden_saint_tomb,,0.6714,0.7484,1
 h_forgotten_forge,north,hidden,16,3,hidden_forgotten_forge,,0.7122,0.2156,1
 h_vampire_keep,south,hidden,20,4,hidden_vampire_keep,,0.3198,0.8476,1
 p_sw,,cross,9,2,base,은 우물,0.369,0.6332,1
-h_fang_den,west,hidden,3,1,hidden_fang_den,,0.4345,0.5535,1
-h_spider_loft,west,hidden,4,1,hidden_spider_loft,,0.3854,0.4668,1
-h_rope_barn,east,hidden,4,1,hidden_rope_barn,,0.5659,0.5101,1
-h_hunter_camp,west,hidden,6,1,hidden_hunter_camp,,0.3900,0.5490,1
-h_herb_patch,south,hidden,4,1,hidden_herb_patch,,0.5227,0.5780,1
+h_fang_den,west,hidden,6,1,hidden_fang_den,,0.3862,0.5573,1
+h_spider_loft,north,hidden,6,1,hidden_spider_loft,,0.4488,0.3929,1
+h_rope_barn,east,hidden,6,1,hidden_rope_barn,,0.6347,0.4578,1
+h_hunter_camp,west,hidden,8,2,hidden_hunter_camp,,0.3675,0.5683,1
+h_herb_patch,south,hidden,6,1,hidden_herb_patch,,0.5273,0.6170,1

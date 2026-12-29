@@ -474,7 +474,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_smithy":  # 대장간을 놓으면 (C-264, 공사는 안 기다림)
 			return not _first_building("smithy").is_empty()
 		"p_necklace":
-			return run.gear_rack.exclusive_made(BRAM) or run.gear_rack.exclusive_ordered(BRAM)  # 주문하면 됨 (새벽에 완성)
+			return run.gear_rack.exclusive_made(BRAM) or run.gear_rack.exclusive_ordered(BRAM)  # 주문하면 됨 (6시간 뒤 완성)
 		"p_edict":
 			return run.spoils.edicts.any(func(e: String) -> bool: return e != "")
 	return false

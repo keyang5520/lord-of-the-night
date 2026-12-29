@@ -684,7 +684,7 @@ func bed_minute() -> float:
 	return TerritoryHud.DAY_START + terr.work_end()
 
 
-## 대장간 주문이 완성되는 시각 (06:00부터 분, C-273): 새벽 06:00, 조용한 날은 잠드는 시각 (하루가 거기서 닫힘)
+## 대장간 주문이 아무리 늦어도 완성되는 시각 (06:00부터 분, C-273): 새벽 06:00, 조용한 날은 잠드는 시각 (하루가 거기서 닫힘)
 func order_end() -> int:
 	return terr.sleep_minute() if the_run != null and the_run.manual_bedtime() else TerritoryLogic.NIGHT_END
 
@@ -736,6 +736,7 @@ func _run_hours() -> void:
 	var hour_before: int = terr.hour
 	terr.gate.opening = the_run.opening != null and the_run.opening.active()  # 서장 동안엔 숙련 지원자가 안 옴 (C-186)
 	var lines: Array[String] = terr.work_until(elapsed)
+	_take_forged()
 	for line in lines:
 		add_event(line)
 	var events: bool = not terr.events.is_empty()
@@ -955,6 +956,20 @@ const DONE_CARD_SECONDS: float = 9.0
 func _show_done_card(research_id: String) -> void:
 	_show_card("ResearchDone", 96.0, "✔ 「%s」 연구가 끝났습니다\n%s\n누르면 지하실 연구 창이 열립니다" % [ResearchLogic.data(research_id).display_name,
 		ResearchLogic.finish_line(research_id).get_slice("— ", 1) if ResearchLogic.finish_line(research_id).contains("— ") else "효과가 바로 붙습니다"], "지하실로 내려가 다음 연구 고르기", func() -> void: TownWindows.go_research(self))
+
+
+## 대장간에서 다 된 것을 바로 받음: 큰 알림. 누르면 전용 아이템은 그 동료, 무기는 대장간 창
+func _take_forged() -> void:
+	if the_run == null or terr.finished_gear.is_empty():
+		return
+	for made: Dictionary in the_run.gear_rack.take_finished():
+		smithy_told_day = -1  # 장착 안내는 나온 그날 바로
+		var own: ExclusiveData = ExclusiveData.of(String(made.id))
+		if own != null:
+			_show_card("ForgeReady", 96.0, "✔ 「%s」 완성\n%s에게 끼워졌습니다" % [own.display_name, own.owner_name], "대장간")
+		else:
+			_show_card("ForgeReady", 96.0, "✔ 「%s」 완성\n동료 상태창의 무기 칸에서 끼웁니다" % (load("res://data/equipment/%s.tres" % made.id) as EquipmentData).display_name, "대장간")
+	refresh()
 
 
 ## 새 설계도 알림 (C-307): 누르면 짓기 목록에서 그 건물이 있는 칸이 열림

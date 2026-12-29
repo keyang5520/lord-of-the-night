@@ -226,6 +226,7 @@ func _ready() -> void:
 	_night.party_power = _run.party_power()  # 전투에서 다치거나 레벨이 오르면 해골도 (C-265)
 	_night.party_weakest = _run.party_weakest()
 	_sun_applied = _night.sun_hits
+	_run.set_core_hunt(_night)
 	_night.message.connect(_add_log)
 	_night.cart_opened.connect(_open_cart)  # 어둠의 상인 (C-099)
 	_night.village_opened.connect(_open_village)  # 종족 마을 (C-112 ⑤)
@@ -235,7 +236,8 @@ func _ready() -> void:
 		_night.party_ids = _run.tonight_party_ids()
 		_night.party_level = _run.party_level()
 		_night.party_power = _run.party_power()
-		_night.party_weakest = _run.party_weakest())
+		_night.party_weakest = _run.party_weakest()
+		_run.set_core_hunt(_night))
 	_night.changed.connect(_refresh)
 	_build_ui()
 	get_viewport().size_changed.connect(_on_window_resized)
@@ -259,6 +261,7 @@ func _ready() -> void:
 		return
 	if not fresh and not _night.pin_here().is_empty():
 		_show_pin()
+	_show_core()
 	if not _night.is_waiting_battle():  # 불러온 중단 저장은 지워졌으니 그 자리에서 다시 (C-224). 막 나선 밤도 바로: 첫 핀 전에 꺼도 같은 지도로 이어짐
 		GameStore.now.save_suspend()
 	# 처음 안내 (C-061): 첫 밤 지도
@@ -319,6 +322,9 @@ func _process(delta: float) -> void:
 	if _night == null:
 		return
 	_pan_keys(delta)
+	if _core_t > 0.0:
+		_core_t = maxf(_core_t - delta, 0.0)
+		_redraw()
 	if _cam_off != Vector2.ZERO:
 		_cam_off *= exp(-CAM_EASE * delta)
 		if _cam_off.length() * _span() < 0.5:
@@ -731,6 +737,7 @@ func _redirect(at: String) -> void:
 
 ## 연출 시작: 지금 자리 → stops 차례로. 돌아서는 중이면 떠 있는 곳에서부터 (같은 길 위면 그대로 이어서, 아니면 있던 자리를 지나)
 func _fly_begin(to: String, stops: Array) -> void:
+	_core_line = ""
 	_fly_points = PackedVector2Array([_spread_pos(_night.site)])
 	for id: String in stops:
 		_fly_points.append(_spread_pos(id))
@@ -1051,9 +1058,39 @@ func _after_action() -> void:
 		return
 	_show_pin()
 	_play_pending_story()  # 낙인 찍힌 말 (C-139): 도착하면 장면부터
+	_show_core()
 	_show_familiar()
 	GameStore.now.save_suspend()
 	_refresh()
+
+
+## 「!!」 (find_core): 영주 머리 위 느낌표 + 한 줄. 다시 떠날 때까지 떠 있음
+const CORE_POP_SECONDS: float = 0.9
+var _core_line: String = ""
+var _core_t: float = 0.0
+
+
+func _show_core() -> void:
+	_night.find_core()
+	if _night.core_line == "":
+		return
+	_core_line = _night.core_line
+	_night.core_line = ""
+	_core_t = CORE_POP_SECONDS
+	_refresh()
+
+
+func _draw_core(c: Control, pos: Vector2) -> void:
+	var hop: float = absf(sin(_core_t / CORE_POP_SECONDS * TAU)) * 14.0
+	var big: Font = NightMapArt.font(30)
+	c.draw_string_outline(big, pos + Vector2(-13, -42 - hop), "!!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color("2a1410"))
+	c.draw_string(big, pos + Vector2(-13, -42 - hop), "!!", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("ffd95a"))
+	var font: Font = NightMapArt.font(15)
+	var wide: float = font.get_string_size(_core_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0
+	var box := Rect2(Vector2(clampf(pos.x - wide / 2.0, 8.0, maxf(c.size.x - wide - 8.0, 8.0)), maxf(pos.y - 110.0, 8.0)).round(), Vector2(wide, 30))
+	c.draw_rect(box, Color(0.1, 0.07, 0.16, 0.92))
+	c.draw_rect(box, Color(0.78, 0.55, 1.0), false, 2.0)
+	c.draw_string(font, box.position + Vector2(12, 21), _core_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color.WHITE)
 
 
 ## 익숙해진 땅을 연 순간 (C-163): 처음 한 번은 세바스 대화창 (first_familiar), 그 뒤엔 알림 한 줄만. log: 전투 화면에서 열려 알림을 못 본 줄을 기록에
@@ -2373,6 +2410,8 @@ func _draw_lord(c: Control) -> void:
 		c.draw_texture_rect(tex, Rect2((pos + Vector2(-13.5, -30) * (0.5 if _full_map else 1.0)).round(), Vector2(27, 36) * (0.5 if _full_map else 1.0)), false)
 	else:
 		c.draw_rect(Rect2(pos + Vector2(-8, -30), Vector2(16, 16)), Color(0.8, 0.12, 0.25))
+	if _core_line != "" and not _full_map:
+		_draw_core(c, pos)
 
 
 ## 꺾은선 위 0~1 지점

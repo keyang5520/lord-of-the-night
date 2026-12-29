@@ -1954,10 +1954,7 @@ func run_day() -> Array[String]:
 	_hunter_daytime(last_report)  # 모험가 치료 · 훈련 · 쉼 (C-099)
 	_favor_daily()  # 드워프 호감 (C-099)
 
-	for made: Dictionary in territory.finished_gear:
-		if not gear_rack.finish_exclusive(String(made.id)):
-			gear_rack.add_gear(made.id, made.grade, made.label)
-	territory.finished_gear.clear()
+	gear_rack.take_finished()
 	gear_rack.collect_bought_gear()
 	_apply_faith_change()
 	_take_consumables()
@@ -2368,6 +2365,7 @@ func make_night_map() -> NightMapLogic:
 	night.trap_night = territory != null and territory.audit.trap == "" and night.day == territory.rules.audit_trap_day  # 남작의 덫 (C-137)
 	night.west_only = opening.west_phase()  # 서장 (C-139 · C-143): 송곳니를 잡을 때까지 서 줄기 1~5칸 한 줄 (C-146), 분노 · ⚑ 멈춤
 	night.bram_id = opening.bram_id()
+	set_core_hunt(night)
 	_open_pack(night, true)
 	night.side_state = quests.night_state() if territory != null else {}  # 서브 퀘스트 (C-141)
 	night.baron = baron_front.baron_flag.duplicate()
@@ -2430,6 +2428,14 @@ func _open_pack(night: NightMapLogic, keep: bool) -> void:
 			night.flags[Flags.SHOWN + NightMapLogic.HAGEN_SITE] = true
 		if keep:
 			field_flags[NightMapLogic.PACK_OPEN_FLAG] = true
+
+
+## 전용 재료의 옆길 (CoreHunt): 누구의 것을 찾나 · 누가 말하나
+func set_core_hunt(night: NightMapLogic) -> void:
+	night.core_wanted = CoreHunt.wanted(self)
+	night.core_ids.clear()
+	for h: Dictionary in hunter_list:
+		night.core_ids[String(h.id)] = String(h.get("named", ""))
 
 
 ## 첫 밤을 다녀왔나 (C-222): 그 전엔 낮에 지도 버튼 · M이 없음

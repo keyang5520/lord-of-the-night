@@ -244,7 +244,7 @@ var clear_pops: Array[Dictionary] = []
 var todo_list: TodoList = null
 ## 칸 → 폐허 (ruin_at 캐시)
 var ruin_cells: Dictionary = {}
-## 오늘 대장간 주문: [{id, grade}] → 낮이 끝나면 finished_gear로
+## 대장간에서 만드는 것: [{id, grade, at 주문한 시각, worked · eff · volk 만드는 동안 센 것}] → 다 되면 finished_gear로 (SmithyWork.tick)
 var orders: Array[Dictionary] = []
 ## 완성된 장비 (런이 가져감): [{id, grade, label}]
 var finished_gear: Array[Dictionary] = []
@@ -1606,7 +1606,7 @@ func advance_day() -> Array[String]:
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
 		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
 	_rest_companions(report)
-	_finish_orders(report)
+	finish_orders(report, true)
 	day += 1
 	hour = 0
 	minute = 0
@@ -1656,11 +1656,14 @@ func _rest_companions(report: Array[String]) -> void:
 
 
 ## 대장간 주문 완성 (주문마다 대성공: 한 등급 위 「명품」)
-func _finish_orders(report: Array[String]) -> void:
+## dawn = 하루가 닫힘 (남은 것도 모두 완성) · 아니면 시간이 다 된 것만
+func finish_orders(report: Array[String], dawn: bool) -> void:
 	# 6-1. 대장간 주문 완성 (주문마다 대성공: 한 등급 위 "명품")
-	var smithy_eff: float = SmithyWork.smithy_efficiency(self)
 	var waiting: Array[Dictionary] = []
 	for order in orders:
+		if not dawn and minute < SmithyWork.order_due(order):
+			waiting.append(order)
+			continue
 		if not (order.get("need", {}) as Dictionary).is_empty():  # 재료가 아직 대장간에 다 안 옴 → 내일
 			waiting.append(order)
 			continue
@@ -1673,9 +1676,9 @@ func _finish_orders(report: Array[String]) -> void:
 			finished_gear.append({"id": own.id, "grade": 0, "label": ""})
 			report.append("대장간: %s의 「%s」 완성. 세바스: 「%s」" % [own.owner_name, own.display_name, own.sebas])
 			continue
-		var grade: int = order.grade
+		var grade: int = SmithyWork.order_grade(self, order)
 		var label: String = ""
-		if rng.randf() < smithy_eff * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
+		if rng.randf() < SmithyWork.order_efficiency(self, order) * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
 			grade += 1
 			label = "명품"
 			report.append("대성공! 볼크가 오늘은 망치를 사랑스럽게 내려쳤습니다. (명품)")
@@ -1709,6 +1712,10 @@ func work_until(m: int) -> Array[String]:
 		logistics.tick()
 		minute += 1
 		research.sync(self)  # 지하 연구 (C-154): 영지 시계 그대로
+		if not orders.is_empty():
+			var forged: Array[String] = SmithyWork.tick(self)
+			lines.append_array(forged)
+			day_report.append_array(forged)
 		if not logistics.lines.is_empty():
 			lines.append_array(logistics.lines)
 			day_report.append_array(logistics.lines)
@@ -1760,6 +1767,10 @@ func _evening_until(m: int) -> Array[String]:
 		logistics.walk_tick()
 		minute += 1
 		research.sync(self)
+		if not orders.is_empty():
+			var forged: Array[String] = SmithyWork.tick(self)
+			lines.append_array(forged)
+			day_report.append_array(forged)
 		if minute % 10 == 0:
 			var life_lines: Array[String] = []
 			life.tick(life_lines)

@@ -9,7 +9,7 @@ owner = "h_brann"
 owner_name = "브란"
 display_name = "찌그러진 가슴받이"
 core = "질긴 거미줄"
-core_from = "밤 지도 서쪽 「거미가 이사 간 나무」 (낮에 브란이 알려 줌)"
+core_from = "북쪽 강적을 지나 더 들어간 옆길 (브란이 찾던 곳)"
 cost = {
 "stone": 10
 }

@@ -73,7 +73,6 @@
   "data/territory/material_sources.tres": ["test_material_sources"],
   "scripts/territory/chatter_": ["test_town_people"],
   "scripts/territory/clear_work.gd": ["test_town_build"],
-  "scripts/territory/core_scene.gd": ["test_exclusive_items"],
   "scripts/territory/companion_": ["test_town_hunters"],
   "scripts/territory/dark_merchant_logic.gd": ["test_town_gold"],
   "scripts/territory/day_scenes": ["test_day_scenes"],

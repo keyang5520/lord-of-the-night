@@ -436,7 +436,7 @@ func _fill_own() -> void:
 	_label_in(words, data.skill_line(), BODY, Color.WHITE).name = "OwnSkill"
 	var state: String = "끼고 있음 · 효과는 저절로 나요"
 	if not run.gear_rack.exclusive_made(data.owner):
-		_label_in(words, "만드는 중 (새벽에 완성)" if run.gear_rack.exclusive_ordered(data.owner) else "아직 안 만들었어요 (지금은 효과 없음)", BODY, Color(1.0, 0.6, 0.5)).name = "OwnMissing"
+		_label_in(words, "대장간에서 만드는 중" if run.gear_rack.exclusive_ordered(data.owner) else "아직 안 만들었어요 (지금은 효과 없음)", BODY, Color(1.0, 0.6, 0.5)).name = "OwnMissing"
 		state = "대장간에서 만들 수 있어요 (%s 1, %s)" % [data.core, TerritoryLogic.cost_text(data.cost)] if String(run.gear_rack.exclusives.get(data.owner, "")) == "core" \
 				else "값은 이미 냈어요" if run.gear_rack.exclusive_ordered(data.owner) \
 				else "아직 없음 · 핵심 재료 「%s」: %s" % [data.core, data.core_from]

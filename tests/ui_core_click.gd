@@ -1,5 +1,5 @@
 extends SceneTree
-## 전용 재료의 자리 (CoreHunt): 할 일 줄 → 동료의 짧은 대화 → 일지 「숨은 자리」 · 밤의 땅 지도 · 대장간의 전용 스킬 줄.
+## 전용 재료의 자리 (CoreHunt): 밤에 옆 칸에 서면 「!!」 · 일지 「숨은 자리」 · 밤의 땅 지도 · 대장간의 전용 스킬 줄.
 ##   Godot --path . --script res://tests/ui_core_click.gd  (화면 찍기: -- shot=폴더)
 
 var _failures: int = 0
@@ -53,27 +53,12 @@ func _run() -> void:
 	ConfirmBox.close_any()
 	s.refresh()
 	await _frames(4)
-	var row: Button = s.find_child("CoreTodo", true, false) as Button
-	_check(row != null and row.is_visible_in_tree(), "할 일에 하겐의 말")
-	await _snap("core_1_todo")
-	row.pressed.emit()
-	await _frames(5)
-	_check(is_instance_valid(s.map_scene), "누르면 짧은 대화")
-	await _snap("core_2_talk")
-	for i in 900:
-		if not is_instance_valid(s.map_scene) or s.map_scene._done:
-			break
-		if not s.map_scene._say.is_empty():
-			s.map_scene._advance_say()
-		await process_frame
-	await _frames(6)
-	_check(run.field_flags.has("heard:fang_den") and not is_instance_valid(s.map_scene), "끝나면 자리를 앎")
-	var next: Button = s.find_child("CoreTodo", true, false) as Button
-	_check(next != null and next != row, "다음 동료의 줄")
+	_check(s.find_child("CoreTodo", true, false) == null, "낮에는 아무도 자리를 알려 주지 않음")
+	run.field_flags["heard:fang_den"] = true  # 밤에 옆길을 찾음 (화면은 아래 [밤 지도])
 	var town: GDScript = load("res://scripts/territory/town_windows.gd")
 	town.open_journal(s, "hidden")
 	await _frames(4)
-	_check(s.find_child("JournalHidden_fang_den", true, false) != null and s.find_child("JournalHidden_rope_barn", true, false) == null, "일지: 들은 곳만 이름이 나옴")
+	_check(s.find_child("JournalHidden_fang_den", true, false) != null and s.find_child("JournalHidden_rope_barn", true, false) == null, "일지: 찾은 곳만 이름이 나옴")
 	(s.find_child("JournalHidden_fang_den", true, false) as Control).get_parent().get_parent().get_parent().set("scroll_vertical", 9999)
 	await _snap("core_3_journal")
 	s.journal.closed.emit()
@@ -104,5 +89,25 @@ func _run() -> void:
 	var own: Label = s.find_child("OwnSkill", true, false) as Label
 	_check(own != null and own.is_visible_in_tree(), "상태창 「전용」 칸: 전용 스킬 한 줄")
 	await _snap("core_6_status")
+	print("[밤 지도]")
+	run.gear_rack.exclusives.clear()
+	run.field_flags.erase("heard:fang_den")
+	gs.night_map = run.make_night_map()
+	var night: NightMapLogic = gs.night_map
+	night.pins.erase("w_t6")
+	night.site = "w_t5"
+	night.pins.erase("w_t5")
+	change_scene_to_file(gs.NIGHT_MAP_SCENE)
+	await _frames(20)
+	gs.first_guide.clear()
+	var map: Control = current_scene
+	_check(map._core_line == "" and not night.site_visible("h_fang_den"), "강적 칸에서는 아직 모름")
+	night.move_to("w_t6")
+	map._after_action()
+	await _frames(4)
+	_check(map._core_line != "" and night.site_visible("h_fang_den") and night.pins.has("h_fang_den"), "한 칸 더 가면 !! · 옆길 (%s)" % map._core_line)
+	await _snap("core_7_night")
+	map._fly_begin("w_t5", ["w_t5"])
+	_check(map._core_line == "", "다시 떠나면 사라짐")
 	print("실패 %d개" % _failures)
 	quit(1 if _failures > 0 else 0)

@@ -5361,79 +5361,79 @@ sites = Array[Dictionary]([{
 "zone": "west_outer"
 }, {
 "band": 1,
-&"enemy_level": 2,
+&"enemy_level": 5,
 "id": "h_fang_den",
 "kind": "hidden",
 &"name": "송곳니가 자던 굴",
-"near_k": 3,
-"pins": "",
-"pos": Vector2(0.4345, 0.5535),
-"realm": "west",
-"role": "hidden_fang_den",
-"trunk_k": 0,
-"twig_depth": 0,
-"twig_end": false,
-"zone": "west_entry"
-}, {
-"band": 1,
-&"enemy_level": 3,
-"id": "h_spider_loft",
-"kind": "hidden",
-&"name": "거미가 이사 간 나무",
-"near_k": 4,
-"pins": "",
-"pos": Vector2(0.3854, 0.4668),
-"realm": "west",
-"role": "hidden_spider_loft",
-"trunk_k": 0,
-"twig_depth": 0,
-"twig_end": false,
-"zone": "west_entry"
-}, {
-"band": 1,
-&"enemy_level": 3,
-"id": "h_rope_barn",
-"kind": "hidden",
-&"name": "집행인의 헛간",
-"near_k": 4,
-"pins": "",
-"pos": Vector2(0.5659, 0.5101),
-"realm": "east",
-"role": "hidden_rope_barn",
-"trunk_k": 0,
-"twig_depth": 0,
-"twig_end": false,
-"zone": "east_entry"
-}, {
-"band": 1,
-&"enemy_level": 5,
-"id": "h_hunter_camp",
-"kind": "hidden",
-&"name": "추적자의 야영지",
 "near_k": 6,
 "pins": "",
-"pos": Vector2(0.39, 0.549),
+"pos": Vector2(0.3862, 0.5573),
 "realm": "west",
-"role": "hidden_hunter_camp",
+"role": "hidden_fang_den",
 "trunk_k": 0,
 "twig_depth": 0,
 "twig_end": false,
 "zone": "west_border"
 }, {
 "band": 1,
-&"enemy_level": 3,
+&"enemy_level": 5,
+"id": "h_spider_loft",
+"kind": "hidden",
+&"name": "거미가 이사 간 나무",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.4488, 0.3929),
+"realm": "north",
+"role": "hidden_spider_loft",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "north_border"
+}, {
+"band": 1,
+&"enemy_level": 5,
+"id": "h_rope_barn",
+"kind": "hidden",
+&"name": "집행인의 헛간",
+"near_k": 6,
+"pins": "",
+"pos": Vector2(0.6347, 0.4578),
+"realm": "east",
+"role": "hidden_rope_barn",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "east_border"
+}, {
+"band": 2,
+&"enemy_level": 6,
+"id": "h_hunter_camp",
+"kind": "hidden",
+&"name": "추적자의 야영지",
+"near_k": 8,
+"pins": "",
+"pos": Vector2(0.3675, 0.5683),
+"realm": "west",
+"role": "hidden_hunter_camp",
+"trunk_k": 0,
+"twig_depth": 0,
+"twig_end": false,
+"zone": "west_outer"
+}, {
+"band": 1,
+&"enemy_level": 5,
 "id": "h_herb_patch",
 "kind": "hidden",
 &"name": "울타리 없는 약초밭",
-"near_k": 4,
+"near_k": 6,
 "pins": "",
-"pos": Vector2(0.5227, 0.578),
+"pos": Vector2(0.5273, 0.617),
 "realm": "south",
 "role": "hidden_herb_patch",
 "trunk_k": 0,
 "twig_depth": 0,
 "twig_end": false,
-"zone": "south_entry"
+"zone": "south_border"
 }])
 roads = Array[Dictionary]([{
 "a": "castle",
@@ -7191,27 +7191,27 @@ roads = Array[Dictionary]([{
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "w_b0_2",
+"a": "w_t6",
 "b": "h_fang_den",
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "w_b1_2",
+"a": "n_t6",
 "b": "h_spider_loft",
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "e_b1_1",
+"a": "e_t6",
 "b": "h_rope_barn",
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "w_t6",
+"a": "w_t8",
 "b": "h_hunter_camp",
 "kind": "hidden",
 "minutes": 30
 }, {
-"a": "s_t4",
+"a": "s_t6",
 "b": "h_herb_patch",
 "kind": "hidden",
 "minutes": 30

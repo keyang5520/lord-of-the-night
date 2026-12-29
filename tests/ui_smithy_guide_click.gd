@@ -131,7 +131,7 @@ func _run() -> void:
 	t.gain("hide", 2)
 	_talks.clear()
 	_check(await _walk(gs, func() -> bool: return not t.orders.is_empty(), "smithy_b"), "이어서 무기 주문까지 고리가 이끎 (%s)" % [t.orders])
-	_check(not _talks.is_empty() and String(_talks[0]).contains("하겐") and String(_talks[0]).contains("06:00"), "누구의 무기인지 · 언제 나오는지 말함 (%s)" % [_talks])
+	_check(not _talks.is_empty() and String(_talks[0]).contains("하겐") and String(_talks[0]).contains("여섯 시간"), "누구의 무기인지 · 언제 나오는지 말함 (%s)" % [_talks])
 	await create_timer(0.8).timeout
 	_check(not gs.first_guide.ringing() and t.guide_done.has(SmithyGuide.ORDERED), "주문하면 고리가 끝나고 기억함")
 	TownWindows.make_room(scene)

@@ -39,7 +39,6 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 		todo_row(scene, scene.todo_box, "ThreatTodo", parts[0], parts[1] if parts.size() > 1 else "", CozyTheme.ROSE, scene.select_castle, String(threat.text), CozyTheme.ROSE)
 	var studying: bool = false
 	if not scene.day_done:
-		CoreScene.todos(scene, scene.todo_box)  # 서약한 동료가 알려 주는 전용 재료의 자리
 		LieUi.todos(scene, scene.todo_box)  # 핑계를 묻는 사람 · 문 앞의 가족: 해 지면 사라지니 급한 줄
 	var job: Dictionary = SebasErrand.open_row(scene.the_run) if not scene.day_done else {}
 	var job_first: bool = not job.is_empty() and (OpeningFlow.opening_free(scene) or OpeningFlow.opening_rising(scene))

@@ -197,7 +197,7 @@ func give_exclusive_core(named: String) -> bool:
 	return true
 
 
-## 대장간에서 만드는 중인가 (새벽에 완성)
+## 대장간에서 만드는 중인가 (6시간)
 func exclusive_ordered(named: String) -> bool:
 	return String(exclusives.get(named, "")) == "order"
 
@@ -239,14 +239,14 @@ func exclusive_block_reason(data: ExclusiveData) -> String:
 	if no_smith != "":
 		return no_smith
 	if run.territory.orders.size() >= SmithyWork.max_orders(run.territory):
-		return "오늘 주문은 %d개까지" % SmithyWork.max_orders(run.territory)
+		return "한 번에 %d개까지" % SmithyWork.max_orders(run.territory)
 	for key: String in data.cost:
 		if run.territory.available(key) < int(data.cost[key]):
 			return "%s 부족 (%d 필요)" % [Goods.title(key), int(data.cost[key])]
 	return ""
 
 
-## 대장간에 주문: 값은 바로 내고 새벽에 완성 (finish_exclusive)
+## 대장간에 주문: 값은 바로 내고 6시간 뒤 완성 (finish_exclusive)
 func craft_exclusive(data: ExclusiveData) -> bool:
 	var run: RunState = _r()
 	if exclusive_block_reason(data) != "":
@@ -264,6 +264,17 @@ func finish_exclusive(item_id: String) -> bool:
 		return false
 	exclusives[data.owner] = "made"
 	return true
+
+
+## 대장간에서 다 된 것을 받음 (낮에도 · 새벽 정산에도): 무기는 창고, 전용 아이템은 주인에게. 받은 것 [{id, grade, label}]
+func take_finished() -> Array[Dictionary]:
+	var run: RunState = _r()
+	var made: Array[Dictionary] = run.territory.finished_gear.duplicate()
+	run.territory.finished_gear.clear()
+	for item: Dictionary in made:
+		if not finish_exclusive(String(item.id)):
+			add_gear(item.id, item.grade, item.label)
+	return made
 
 
 ## 강화 성공 확률 (C-056: +1~+3 실패 없음)

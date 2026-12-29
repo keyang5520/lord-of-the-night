@@ -71,18 +71,18 @@ func _test_gear_smithy() -> void:
 	_check(SmithyWork.order_craft(t, blade) and t.steel == 4 and t.ore == 2 and t.gold == t.rules.start_gold + 200 - 40,
 		"철 칼 주문: 금화 40 · 철광석 2를 바로 냄 (강철은 그대로, C-280)")
 	var steps: Array[float] = []
-	for m: int in [120, 780, 1440]:
+	for m: int in [120, 300, 480]:
 		t.minute = m
 		steps.append(SmithyWork.order_progress(t))
-	_check(steps[0] == 0.0 and steps[1] == 0.5 and steps[2] == 1.0, "제작 진행: 주문한 시각 0 → 21:00 절반 → 새벽 06:00 가득 %s" % [steps])
+	_check(steps[0] == 0.0 and steps[1] == 0.5 and steps[2] == 1.0, "제작 진행: 주문한 시각 0 → 3시간 절반 → 6시간 가득 %s" % [steps])
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	_check(int(TerritoryLogic.from_dict(t.map, t.rules, saved).orders[0].at) == 120, "저장 · 불러오기 뒤에도 주문한 시각 그대로")
 	saved.orders[0].erase("at")
 	_check(int(TerritoryLogic.from_dict(t.map, t.rules, saved).orders[0].at) == 0, "옛 저장 (시각 없음) = 06:00에 주문한 것으로")
 	t.minute = was
-	_check(SmithyWork.craft_block_reason(t, load("res://data/equipment/iron_plate.tres")).begins_with("오늘 주문은 1개"), "하루 주문 1개 (효율 150% 미만)")
+	_check(SmithyWork.craft_block_reason(t, load("res://data/equipment/iron_plate.tres")).begins_with("한 번에 1개"), "한 번에 1개 (효율 150% 미만)")
 	t.book.unseat(smith)
-	t.minute = 780
+	t.minute = 300
 	_check(not t.has_owner(forge) and SmithyWork.order_progress(t) == 0.5, "주문한 뒤 주인을 빼도 진행은 계속 (C-281)")
 	t.minute = was
 	t.rules = t.rules.duplicate()
@@ -114,6 +114,9 @@ func _test_gear_smithy() -> void:
 	Foremen.assign(t, "blacksmith", SmithyWork.smithy(t).uid)
 	_check(SmithyWork.craft_grade(t) == BattleTypes.Grade.UNCOMMON, "볼크 배치: 고급 제작")
 	t.companions.blacksmith.level = 8
+	var forge_town: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	forge_town.companions = t.companions.duplicate(true)  # 관리인은 런이 채움
+	_six_hours(forge_town)
 	_check(SmithyWork.craft_grade(t) == BattleTypes.Grade.RARE, "볼크 8레벨: 희귀 제작")
 
 	var g: Dictionary = run.gear_rack.gear[0]
@@ -813,3 +816,27 @@ func _test_companion_portraits() -> void:
 		"카드의 큰 초상은 바닥에 붙이고 부드럽게 줄임")
 	one.free()
 	two.free()
+
+
+## 무기는 6시간: 낮에 바로 완성, 등급은 만드는 동안 볼크가 있던 시간으로
+func _six_hours(t: TerritoryLogic) -> void:
+	print("[6시간]")
+	t.day_started = true
+	t.minute = 60
+	t.orders.assign([{"id": "iron_blade", "grade": 0, "at": 60}])
+	t.finished_gear.clear()
+	t.work_until(419)
+	_check(t.finished_gear.is_empty() and t.orders.size() == 1, "5시간 59분: 아직")
+	t.work_until(420)
+	_check(t.orders.is_empty() and t.finished_gear.size() == 1 and int(t.finished_gear[0].grade) == BattleTypes.Grade.RARE, "6시간: 낮에 바로 완성 · 볼크가 내내 있었으면 희귀")
+	t.finished_gear.clear()
+	Foremen.unassign(t, "blacksmith")
+	t.orders.assign([{"id": "iron_blade", "grade": 0, "at": 420}])
+	t.work_until(700)
+	Foremen.assign(t, "blacksmith", SmithyWork.smithy(t).uid)
+	t.work_until(780)
+	_check(t.finished_gear.size() == 1 and int(t.finished_gear[0].grade) == BattleTypes.Grade.COMMON, "끝날 때만 볼크를 앉히면 일반")
+	t.finished_gear.clear()
+	t.orders.assign([{"id": "tool", "grade": 0, "at": 0}])
+	_check(SmithyWork.order_due(t.orders[0]) == TerritoryLogic.NIGHT_END and SmithyWork.order_due({"id": "iron_blade", "at": 1300}) == TerritoryLogic.NIGHT_END, "도구 · 늦은 주문은 새벽")
+	t.orders.clear()

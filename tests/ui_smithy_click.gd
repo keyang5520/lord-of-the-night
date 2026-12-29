@@ -148,14 +148,14 @@ func _run() -> void:
 	await _press("SmithyAction")
 	_check(t.orders.size() == 1 and t.gold == gold - int(cost.gold) and t.available("ore") == ore - int(cost.ore), "주문 1 · 금화 %d · 철광석 %d 줄어듦" % [int(cost.gold), int(cost.ore)])
 	_check(_up() and _find("SmithyBar") != null and is_equal_approx((_find("SmithyBar") as ProgressBar).value, snappedf(SmithyWork.order_progress(t, s.order_end()), 0.001)), "창은 열린 채 위 칸에 막대 (지도 게이지와 같은 진행)")
-	t.minute = t.minute + 700
+	t.minute = t.minute + 200
 	_screen().refresh()
 	var half: float = (_find("SmithyBar") as ProgressBar).value
 	_check(half > 0.3 and half < 0.9 and is_equal_approx(half, snappedf(SmithyWork.order_progress(t, s.order_end()), 0.001)), "시간이 지나면 막대도 참 (%.2f)" % half)
 	await _snap("order")
-	t.minute = t.minute - 700
+	t.minute = t.minute - 200
 	if SmithyWork.max_orders(t) == 1:
-		_check(act.disabled and (_find("SmithyWarn") as Label).text.contains("오늘 주문은"), "하루 주문을 다 쓰면 막힘 (%s)" % (_find("SmithyWarn") as Label).text)
+		_check(act.disabled and (_find("SmithyWarn") as Label).text.contains("한 번에"), "만드는 자리를 다 쓰면 막힘 (%s)" % (_find("SmithyWarn") as Label).text)
 	await _key(KEY_ENTER)
 	_check(t.orders.size() <= SmithyWork.max_orders(t), "막혀 있으면 Enter로도 안 됨 (주문 %d / %d)" % [t.orders.size(), SmithyWork.max_orders(t)])
 	t.orders.clear()

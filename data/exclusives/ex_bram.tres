@@ -9,7 +9,7 @@ owner = "h_bram"
 owner_name = "하겐"
 display_name = "송곳니 목걸이"
 core = "송곳니의 이빨"
-core_from = "밤 지도 서쪽 「송곳니가 자던 굴」 (낮에 하겐이 알려 줌)"
+core_from = "서쪽 강적을 지나 더 들어간 옆길 (하겐이 찾던 곳)"
 cost = {
 "wood": 10
 }

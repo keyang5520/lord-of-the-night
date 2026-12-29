@@ -2079,6 +2079,8 @@ func auto_step(next: String, last: bool) -> String:
 		return CHOICE_MET_LINE % (must_choose_event(pin_here()).display_name if must_choose_event(pin_here()) != null else String(pin_here().get("title", "")))
 	if story_pending != "":
 		return "장면"
+	if find_core():  # 옆길이 드러남: 지나치지 않게 멈춤
+		return "옆길을 찾았다"
 	if fresh and not last:
 		return "%s에 처음 들어섰다 — 둘러보고 계속 가기" % String(((NightMapData.REALMS as Dictionary).get(realm, {}) as Dictionary).get("short", realm))
 	return ""
@@ -2795,7 +2797,7 @@ func staged(value: Variant) -> int:
 
 # ── 잔가지 끝 보상 · 숨은 자리 (C-117 · C-112 ⑦) ─────────────
 
-## 숨은 자리 6 + 전용 재료 자리 5 (core = 동료, CoreHunt) (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
+## 숨은 자리 6 + 전용 재료 자리 5 (core = 동료, 옆 칸에 서면 드러남, find_core) (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
 ## 그리지도 이동하지도 않음 (안개가 걷혀도 · 「그림자 군주」로도). 단서를 얻으면 1막 내내 보임 · 안 닫힘. 그 칸에 지키는 무리 핀 (자리 레벨 +2) → 여는 조건이 맞으면 싸움 → 이기면 보상, cleared:<id>.
 ## site 숨은 칸 · band 띠 · open 여는 조건 ("" 없음 · solo 영주 혼자 · midnight 0~2시 · item:<아이템> 1개 씀 · companion:<동료 id>|<자원>:<수> 동료가 파티에 또는 자원을 씀, blacksmith = 볼크) ·
 ## lock 조건이 안 맞을 때 핀 창 한 줄 · rumor 소문 문장 (마을 소문 · 희귀 보상) · clues 단서 (설명용)
@@ -2808,6 +2810,32 @@ static func hidden_rows(all_flags: Dictionary) -> Array[Dictionary]:
 		var state: String = "cleared" if all_flags.has(Flags.CLEARED + id) else ("known" if all_flags.has(Flags.HEARD + id) or all_flags.has(Flags.MAP + id) else "unknown")
 		rows.append({"id": id, "name": String(h.name), "state": state, "band": int(h.band), "realm": String(h.realm), "lock": String(h.get("lock", "")), "core": String(h.get("core", ""))})
 	return rows
+
+
+## 전용 재료를 아직 못 찾은 합류한 동료 (CoreHunt.wanted, 밤을 만들 때 · 지도 화면을 열 때 채움)
+var core_wanted: Array[String] = []
+## 방금 드러난 옆길의 한 줄 ("" = 없음). 화면이 「!!」로 보여 주고 비움
+var core_line: String = ""
+
+
+## 전용 재료의 숨은 자리 바로 옆 칸에 서 있으면 옆길이 드러남 (그 칸의 싸움 · 고르기를 끝낸 뒤). 새로 드러났으면 true
+func find_core() -> bool:
+	if core_wanted.is_empty() or returned or is_waiting_battle() or instant_asking() or choice_asking() or fights_on_arrival(pin_here()):
+		return false
+	for near: String in neighbor_list(site):
+		var id: String = hidden_id_of(near)
+		var named: String = String((HIDDEN.get(id, {}) as Dictionary).get("core", ""))
+		if named == "" or not core_wanted.has(named) or hidden_known(id):
+			continue
+		core_line = CoreHunt.line(named, party_ids.any(func(u: String) -> bool: return core_ids.get(u, "") == named))
+		flags[Flags.SHOWN + near] = true  # 다음 밤에 둘레가 안개여도 그 자리는 보임
+		reveal_hidden(id, "옆길을 찾았다 — %s" % String(HIDDEN[id].name))
+		return true
+	return false
+
+
+## 유닛 id → 이름 있는 동료 id (누가 말하나)
+var core_ids: Dictionary = {}
 
 
 ## 그레이 길잡이 (C-176): 파티에 있으면 숨은 칸 바로 옆에 들어설 때 단서 없이도 드러남
@@ -2843,13 +2871,14 @@ func reveal_hidden(id: String, why: String = "") -> bool:
 	var h: Dictionary = HIDDEN[id]
 	if why != "":
 		message.emit(why)
-	message.emit("세바스: 「%s」 — 지도에 표시해 두었습니다. (%d띠 · %s)" % [String(h.name), int(h.band), String(((NightMapData.REALMS as Dictionary).get(site_realm(String(h.site)), {}) as Dictionary).get("short", ""))])
+	if not h.has("core"):
+		message.emit("세바스: 「%s」 — 지도에 표시해 두었습니다. (%d띠 · %s)" % [String(h.name), int(h.band), String(((NightMapData.REALMS as Dictionary).get(site_realm(String(h.site)), {}) as Dictionary).get("short", ""))])
 	if not west_only and site_open(String(h.site)):
 		pins_maker.place_hidden_pin(id)
 	return true
 
 
-## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 전용 재료 자리는 그 동료만 알려 줌 (CoreHunt). 다 드러났으면 ""
+## 단서 없는 숨은 자리 하나에 소문 (희귀 보상). 전용 재료 자리는 옆 칸에 서야만 (find_core). 다 드러났으면 ""
 func reveal_hidden_clue() -> String:
 	var left: Array[String] = hidden_unknown()
 	if left.is_empty():

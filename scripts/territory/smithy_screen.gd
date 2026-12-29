@@ -165,7 +165,7 @@ func _build_side() -> void:
 	_done.name = "SmithyResult"
 	_seat = _button("SmithySeat", "일할 사람 앉히기", func() -> void: seat_wanted.emit())
 	_seat.custom_minimum_size = Vector2(0, 36)
-	_seat.tooltip_text = "비워 두면 세바스가 두드립니다.\n솜씨 좋은 사람을 앉히면 재료 −10% · 하루 주문 2개 · 대성공"
+	_seat.tooltip_text = "비워 두면 세바스가 두드립니다.\n솜씨 좋은 사람을 앉히면 재료 −10% · 한 번에 2개 · 대성공"
 	outer.add_child(_seat)
 	_action = _button("SmithyAction", "", act)
 	_action.custom_minimum_size = Vector2(0, 46)
@@ -307,7 +307,7 @@ func forging() -> bool:
 	return _forge != null
 
 
-## 전용 아이템을 주문하면 (C-306): 옆 창을 걷고 대장장이 (없으면 세바스)가 모루에서 두드림 → 카드 (완성은 새벽). 누르면 바로 끝까지
+## 전용 아이템을 주문하면 (C-306): 옆 창을 걷고 대장장이 (없으면 세바스)가 모루에서 두드림 → 카드 (완성은 6시간 뒤). 누르면 바로 끝까지
 func _start_forge(data: ExclusiveData) -> void:
 	_forge = data
 	_forge_t = 0.0
@@ -362,7 +362,7 @@ func _end_forge() -> void:
 	var pic: TextureRect = _picture(_forge.icon(), 80)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(pic)
-	for entry: Array in [[_forge.display_name, 20], ["%s 완성 · %s에게 끼워짐" % [_dawn_text(), _forge.owner_name], 14], [_forge.effect, 13]]:
+	for entry: Array in [[_forge.display_name, 20], ["%s 완성 · %s에게 끼워짐" % [done_text(_t, _t.orders[-1], _order_end), _forge.owner_name], 14], [_forge.effect, 13]]:
 		var line: Label = _label(col, String(entry[0]), int(entry[1]))
 		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		line.custom_minimum_size.x = 320
@@ -550,7 +550,7 @@ func _fill_orders() -> void:
 	line.add_theme_constant_override("separation", 10)
 	_orders.add_child(line)
 	if _t.orders.is_empty():
-		_label(line, "오늘 주문 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(line, "만드는 중 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_label(line, "만드는 것 없음", 13, CozyTheme.INK2, false)
 		_orders.reset_size()
 		return
@@ -561,7 +561,7 @@ func _fill_orders() -> void:
 	var head := HBoxContainer.new()
 	col.add_child(head)
 	_label(head, "%s 만드는 중" % order_names(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_label(head, _dawn_text() + " 완성", 13, CozyTheme.INK2, false)
+	_label(head, done_text(_t, _t.orders[0], _order_end) + " 완성", 13, CozyTheme.INK2, false)
 	var bar := ProgressBar.new()
 	bar.name = "SmithyBar"
 	bar.max_value = 1.0
@@ -580,13 +580,20 @@ static func order_names(t: TerritoryLogic) -> String:
 		return own.display_name if own != null else "도구" if String(o.id) == "tool" else (load("res://data/equipment/%s.tres" % o.id) as EquipmentData).display_name)))
 
 
-func _dawn_text() -> String:
-	return "오늘 밤" if _quiet() else "새벽 06:00"
+## 완성되는 때 (건물 창도 씀): 「16:20」, 하루가 닫힐 때까지 걸리면 「새벽 06:00」 (조용한 날 「오늘 밤」)
+static func done_text(t: TerritoryLogic, order: Dictionary, end: int) -> String:
+	var due: int = SmithyWork.order_due(order, end)
+	if due >= end:
+		return "새벽 06:00" if end >= TerritoryLogic.NIGHT_END else "오늘 밤"
+	var clock: int = (due + 360) % 1440
+	return "%02d:%02d" % [clock / 60, clock % 60]
 
 
-## 조용한 날 (C-030): 하루가 잠드는 시각에 닫힘
-func _quiet() -> bool:
-	return _run.manual_bedtime()
+## 지금 주문하면 되는 때
+func _ready_at(id: String) -> String:
+	var order: Dictionary = {"id": id, "at": _t.minute}
+	var hours: String = "" if id == "tool" else "%d시간 · " % (SmithyWork.FORGE_MINUTES / 60) if SmithyWork.order_due(order, _order_end) < _order_end else ""
+	return hours + done_text(_t, order, _order_end)
 
 
 func _fill_info(e: Dictionary) -> void:
@@ -620,7 +627,7 @@ func _info_craft(e: Dictionary) -> void:
 		var grade: int = SmithyWork.craft_grade(_t)
 		_title(data.display_name, GRADES[grade])
 		if grade <= BattleTypes.Grade.COMMON:
-			_label(_info, "볼크를 대장간 관리인으로 앉히면 고급", 13, CozyTheme.INK2)
+			_label(_info, "만드는 동안 볼크가 관리인이면 고급", 13, CozyTheme.INK2)
 		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 14)
 		cost = SmithyWork.craft_cost(_t, data)
 	else:
@@ -629,7 +636,7 @@ func _info_craft(e: Dictionary) -> void:
 		_tool_users()
 		cost = SmithyWork.tool_cost(_t)
 	_cost_box(cost)
-	_ready_line("오늘 밤" if _quiet() else "내일 새벽 06:00")
+	_ready_line(_ready_at((e.gear as EquipmentData).id if e.has("gear") else "tool"))
 
 
 ## 도구를 쓰는 사람 (C-341): 「쓰는 중 3 / 3」 + 얼굴 · 이름 · 건물, 넷까지 보이고 나머지는 「외 n명」
@@ -662,7 +669,7 @@ func _info_exclusive(data: ExclusiveData) -> void:
 		return
 	if not _run.gear_rack.exclusive_ordered(data.owner):
 		_cost_box(data.cost, data)
-	_ready_line("%s · %s에게 끼워짐" % [_dawn_text(), data.owner_name])
+	_ready_line("%s · %s에게 끼워짐" % [_ready_at(data.id) if not _run.gear_rack.exclusive_ordered(data.owner) else "만드는 중", data.owner_name])
 
 
 func _info_enhance(g: Dictionary) -> void:

@@ -9,7 +9,7 @@ owner = "h_sera"
 owner_name = "세라"
 display_name = "추적자의 화살통"
 core = "추적자의 가죽끈"
-core_from = "밤 지도 서쪽 「추적자의 야영지」 (낮에 세라가 알려 줌)"
+core_from = "서쪽 강적과 마을을 지난 옆길 (세라가 찾던 곳)"
 cost = {
 "wood": 10
 }
