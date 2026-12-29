@@ -1,5 +1,5 @@
 extends "res://tests/ui_new_story_click.gd"
-## 대장간 안내가 끝까지 이어지는지: 고리만 따라 눌러 사람 앉히기 → 목걸이 → 동료 무기 주문 → (새벽) → 장착. 뒤에 1일 밤 [귀환] 안내.
+## 대장간 안내가 끝까지 이어지는지: 고리만 따라 눌러 목걸이 (사람은 안 앉혀도 됨) → 동료 무기 주문 → (새벽) → 장착. 뒤에 1일 밤 [귀환] 안내.
 ## 실행: Godot_v4.8-stable_win64_console.exe --headless --path . --script res://tests/ui_smithy_guide_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 
 
@@ -69,6 +69,9 @@ func _run() -> void:
 	gs.run.territory.day = 3
 	gs.run.territory.guide_on = true
 	gs.run.territory.audit.ledger_told = true
+	# 이빨은 어젯밤 숨은 자리에서 찾아 옴 (아침에 이미 있음)
+	var bram: String = gs.run.add_hunter(RescueData.of("h_bram").join_star, RescueData.of("h_bram").job, "하겐", "h_bram")
+	gs.run.gear_rack.exclusives["h_bram"] = "core"
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames_n(20)
 	var scene: Control = current_scene
@@ -87,9 +90,7 @@ func _run() -> void:
 		gs.guide_mark(String(entry.id))
 	var t: TerritoryLogic = scene.terr
 	var rack: GearRack = gs.run.gear_rack
-	print("[3일 낮: 앉히기 → 목걸이]")
-	var bram: String = gs.run.add_hunter(RescueData.of("h_bram").join_star, RescueData.of("h_bram").job, "하겐", "h_bram")
-	rack.exclusives["h_bram"] = "core"
+	print("[3일 낮: 목걸이]")
 	t.buildings.append({"uid": 9901, "id": "smithy", "pos": Vector2i(20, 26), "days_left": 0, "level": 1, "upgrading": false, "assigned": "", "build_min": 0})
 	t.gain("wood", 20)
 	t.gain("ore", 6)
@@ -99,7 +100,7 @@ func _run() -> void:
 	await _close_dialogs(gs)
 	scene.refresh()
 	await _frames_n(4)
-	_check(await _walk(gs, func() -> bool: return rack.exclusive_made("h_bram"), "smithy_a"), "고리만 따라 누르면 목걸이가 완성됨")
+	_check(await _walk(gs, func() -> bool: return rack.exclusive_ordered("h_bram"), "smithy_a"), "고리만 따라 누르면 목걸이를 주문함 (새벽에 완성)")
 	for i in 40:  # 벼리는 장면 → 완성 카드 → 닫기
 		await create_timer(0.2).timeout
 		if scene.find_child("ForgeOk", true, false) != null:
@@ -110,6 +111,15 @@ func _run() -> void:
 	await _frames_n(3)
 	TownWindows.make_room(scene)
 	gs.first_guide.stop_ring()
+	rack.exclusives.erase("h_bram")
+	gs.run.opening.done.erase("p_necklace")
+	_check(String(gs.run.opening.current(false).get("id", "")) != "p_necklace", "이빨을 못 찾았으면 목걸이 단계가 무기 안내를 막지 않음")
+	gs.run.opening.done.append("p_necklace")
+	rack.exclusives["h_bram"] = "order"
+	# 하룻밤: 하루 주문은 하나라 무기는 목걸이가 나온 다음 날
+	rack.finish_exclusive("ex_bram")
+	t.orders.clear()
+	t.day += 1
 	print("[동료 무기 주문]")
 	for i in 40:
 		await create_timer(0.1).timeout

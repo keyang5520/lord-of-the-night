@@ -1,26 +1,28 @@
 class_name SmithyGuide
 extends RefCounted
-## 대장간 안내를 끝까지 (서장 「송곳니 목걸이」부터): 사람 앉히기 → [제작하기] → 목걸이 → 동료 무기 주문 → 새벽에 나온 무기를 그 동료에게 장착.
+## 대장간 안내를 끝까지 (서장 「송곳니 목걸이」부터): [제작하기] → 목걸이 → 동료 무기 주문 → 새벽에 나온 무기를 그 동료에게 장착.
 ## 고리는 다음에 누를 곳으로 옮겨 감. 만드는 규칙 (사람 · 시간 · 재료)은 모르고, 주문이 있나 · 나왔나 · 꼈나만 봄
 
 ## 본 안내 (guide_done): 무기를 주문해 봄 · 벼린 무기를 끼워 봄
 const ORDERED: String = "smithy_weapon_ordered"
 const WORN: String = "smithy_weapon_worn"
 const RING_SECONDS: float = 90.0
-const ORDER_LINES: Array[String] = ["목걸이는 한 사람의 것이지요. 다음은 무기입니다. 「%s」 하나면 %s의 손이 달라질 겁니다.",
+## 목걸이를 막 주문했을 때만 앞에 붙는 말 (이빨을 못 찾았으면 목걸이 없이 무기부터)
+const AFTER_NECKLACE: String = "목걸이는 한 사람의 것이지요. 다음은 무기입니다. "
+const ORDER_LINES: Array[String] = ["「%s」 하나면 %s의 손이 달라질 겁니다.",
 	"대장간의 [제작하기]에서 고르고 [만들기]를 누르십시오. 값은 바로 치르고, 물건은 새벽 06:00에 나옵니다."]
 ## 재료나 금화가 모자랄 때 한 번 (동료에게 맞는 가장 싼 무기 기준). 갖추면 ORDER_LINES로 이어짐
 const SHORT: String = "smithy_weapon_short"
-const SHORT_LINE: String = "목걸이는 한 사람의 것이지요. 다음은 무기입니다. 「%s」에 드는 것은 %s. 철광석은 광산에서 캡니다. 갖추시면 제가 다시 여쭙겠습니다."
+const SHORT_LINE: String = "다음은 무기입니다. 「%s」에 드는 것은 %s. 철광석은 광산에서 캡니다. 갖추시면 제가 다시 여쭙겠습니다."
 const WEAR_LINE: String = "밤새 벼린 「%s」, 나왔습니다. 무기는 상자 안에서 아무도 베지 못하지요. %s에게 쥐여 주시지요. 「장착」을 누르시면 됩니다."
 const DONE_LINE: String = "이제 그 손이 제값을 하겠군요. 다음 무기도 같은 차례입니다. 대장간에서 주문하고, 새벽에 받아, 상태창에서 끼우시면 됩니다."
 
 
-## 0.5초마다 (영지 화면): 목걸이를 만든 뒤 한 번씩, 하루에 한 번만 말함 (끝낼 때까지 조르지 않게)
+## 0.5초마다 (영지 화면): 대장간이 서면 (목걸이 단계가 와 있으면 그 뒤에) 한 번씩, 하루에 한 번만 말함 (끝낼 때까지 조르지 않게)
 static func check(scene: TerritoryScene) -> void:
 	var run: RunState = scene.the_run
 	var t: TerritoryLogic = scene.terr
-	if run == null or t.guide_done.has(WORN) or not GameStore.now.guide_is_on() or not run.opening.is_done("p_necklace") or run.opening.skipped:
+	if run == null or t.guide_done.has(WORN) or not GameStore.now.guide_is_on() or run.opening.skipped or String(run.opening.current(false).get("id", "")) == OpeningQuest.NECKLACE_STEP:
 		return
 	if not t.guide_done.has(ORDERED):
 		if _ordering(t) or not _newest_weapon(run).is_empty():  # 이미 벼려 본 옛 저장
@@ -77,7 +79,8 @@ static func _say_order(scene: TerritoryScene) -> void:
 		return
 	scene.smithy_told_day = scene.terr.day
 	var data: EquipmentData = pick[0]
-	lead(scene, [ORDER_LINES[0] % [data.display_name, pick[1]], ORDER_LINES[1]] as Array[String], data.id)
+	var before: String = AFTER_NECKLACE if scene.the_run.gear_rack.exclusive_ordered(OpeningQuest.BRAM) or scene.the_run.gear_rack.exclusive_made(OpeningQuest.BRAM) else ""
+	lead(scene, [before + ORDER_LINES[0] % [data.display_name, pick[1]], ORDER_LINES[1]] as Array[String], data.id)
 
 
 static func _say_wear(scene: TerritoryScene, made: Dictionary) -> void:
@@ -117,9 +120,7 @@ static func ring(scene: TerritoryScene, weapon: String = "") -> Callable:
 		var b: Dictionary = _building(t)
 		if b.is_empty():
 			return Rect2()
-		if SmithyWork.smithy_block(t) != "" and t.book.sent_to(int(b.uid)).is_empty():
-			return scene.guide_flow.ring_seat(int(b.uid), "OwnerSlot").call()
-		if int(b.days_left) > 0:  # 앉혔고 아직 짓는 중: 고리는 숨어서 기다림
+		if int(b.days_left) > 0:  # 아직 짓는 중: 고리는 숨어서 기다림
 			return TerritoryScene.FIELD_AIMING
 		if scene.selected_uid == int(b.uid):
 			var open: Control = scene.guide_flow.find_target("SmithyOpen")
@@ -129,16 +130,13 @@ static func ring(scene: TerritoryScene, weapon: String = "") -> Callable:
 		return scene.guide_flow.building_rect(b)
 
 
-## 대장간 창 안: 탭 → 줄 → [만들기] (사람이 없으면 [일할 사람 앉히기]). 지금 못 만들면 숨음
+## 대장간 창 안: 탭 → 줄 → [만들기]. 사람은 없어도 만들어지니 앉히라고 하지 않음. 지금 못 만들면 숨음
 static func _in_screen(scene: TerritoryScene, tab: String, row: String) -> Rect2:
 	var screen: SmithyScreen = scene.smithy_screen
 	if screen.tab != tab:
 		return scene.guide_flow.node_rect("SmithyTab_" + tab)
 	if String(screen.current().get("id", "")) != row:
 		return scene.guide_flow.node_rect("SmithyRow_" + row)
-	var seat: Rect2 = scene.guide_flow.node_rect("SmithySeat")
-	if seat.size != Vector2.ZERO:
-		return seat
 	var act: Button = scene.guide_flow.find_target("SmithyAction") as Button
 	return act.get_global_rect() if act != null and not act.disabled else TerritoryScene.FIELD_AIMING
 
