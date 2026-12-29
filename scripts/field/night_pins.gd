@@ -1020,16 +1020,6 @@ func sound_alarm() -> void:
 	night.message.emit("🔔🔔🔔 경보! 드워프들이 깨어났다 — 남은 북쪽 적 +%d레벨%s" % [night.rules.alarm_level_up, " · 순찰대가 %s에" % String(night.map.site(best).name) if best != "" else ""])
 
 
-## 장인 (C-054): 아직 없는 종류면 확률로 → 귀환하면 지하 감옥에 「?」 손님
-func maybe_artisan(kind: String, chance: float) -> void:
-	var night: NightMapLogic = _n()
-	if night.artisans_owned.has(kind) or night.specials.any(func(sp: Dictionary) -> bool: return String(sp.get("kind", "")) == kind):
-		return
-	if night.rng.randf() < chance:
-		night.specials.append({"type": "artisan", "kind": kind})
-		night.message.emit("솜씨 좋아 보이는 사람이 있다. 데려가자. (장인 「?」 — 귀환하면 지하 감옥)")
-
-
 ## 상단 행렬 (C-053 ④): 영주가 움직일 때마다 길 하나만큼 옮겨 감 (앞질러 가서 기다리면 기습)
 func move_caravans() -> void:
 	var night: NightMapLogic = _n()

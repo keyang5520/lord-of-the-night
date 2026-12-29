@@ -611,7 +611,7 @@ func build_lock(id: String) -> String:
 	return unlocks.lock_line(self, id)
 
 
-## 명품 (C-054): 이 건물에 맞는 장인 (밤에서 데려온)이 앉아 있으면 1, 아니면 0
+## 명품 (C-054): 이 건물에 맞는 장인이 앉아 있으면 1, 아니면 0
 func masterwork(b: Dictionary) -> float:
 	if b.is_empty() or int(b.get("days_left", 0)) > 0:
 		return 0.0
@@ -627,15 +627,12 @@ func masterwork_of(id: String) -> float:
 	return best
 
 
-## 영지에 있는 장인 종류 (영지민 · 지하 감옥 포로)
+## 영지에 있는 장인 종류
 func artisan_kinds() -> Array[String]:
 	var list: Array[String] = []
 	for p in book.people:
 		if String(p.get("artisan", "")) != "":
 			list.append(String(p.artisan))
-	for q in castle.prisoners:
-		if String(q.get("artisan", "")) != "":
-			list.append(String(q.artisan))
 	return list
 
 
@@ -1829,8 +1826,6 @@ func start_day() -> Array[String]:
 	wages.start_day()  # 어제 장부를 닫고 오늘 급료 (C-186): 결산 창이 settle을 부름
 	if wages.first_pay_line() != "":  # 처음 모두에게 품삯이 나가는 날 (C-317)
 		lines.append(wages.first_pay_line())
-	for said in castle.reveal_artisans():  # 장인 포로 정체 공개 (C-054)
-		lines.append(said)
 	quest_board.start_day(lines, rng)  # 의뢰 게시판: 빈 자리 채우기 · 영지 일 완료 · 의뢰한 사람이 떠났으면 실패 (C-114)
 	book.assign_homes()
 	book.assign_jobs()

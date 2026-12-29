@@ -298,11 +298,7 @@ extends Resource
 @export var spring_minutes: int = 60
 @export var altar_blood: int = 20
 @export var peddler_gold: int = 30
-## 장인 · 설계도 (C-054): 나올 확률 (마을 빼 오기 · 호송대 · 상단 50% / 늑대인간 숲 30% / 도적 25% / 수수께끼 15%) · 설계도 30% · 행상 설계도 금화 60
-@export var artisan_chance_high: float = 0.5
-@export var artisan_chance_mid: float = 0.3
-@export var artisan_chance_low: float = 0.25
-@export var artisan_chance_rare: float = 0.15
+## 설계도 (C-054): 나올 확률 30% · 행상 설계도 금화 60
 @export var blueprint_chance: float = 0.3
 @export var peddler_blueprint_gold: int = 60
 ## 장신구 (C-056): 보물상자에서 나올 확률

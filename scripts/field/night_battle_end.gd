@@ -221,7 +221,6 @@ func _won_village(pin: Dictionary, at: String) -> void:
 		if night.village_dwarf(at):
 			night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_force})
 			night.message.emit("드워프 %d명을 끌고 간다." % night.rules.abduct_force)
-			night.pins_maker.maybe_artisan("forge_master", night.rules.artisan_chance_high)
 		elif night.village_data(at) != null:  # 다른 마을 습격 (C-112 ⑥)
 			var raided: Dictionary = night.village_data(at).raid_loot
 			for key: String in raided:
@@ -242,7 +241,7 @@ func _won_errand(pin: Dictionary) -> void:
 			night.message.emit(String(night.village_data(String(pin.village_quest)).quest.text))
 
 
-## 종류별 덤: 거점 열기 · 점령 · 장인 · 설계도 · 문지기 뒤의 길
+## 종류별 덤: 거점 열기 · 점령 · 설계도 · 문지기 뒤의 길
 func _extras(pin: Dictionary, at: String) -> void:
 	var night: NightMapLogic = _n()
 	var zone: String = String(night.map.site(at).get("zone", ""))
@@ -253,11 +252,6 @@ func _extras(pin: Dictionary, at: String) -> void:
 		"abduct":
 			if bool(pin.get("occupy", false)):
 				_occupy(at)
-		"bandit":
-			night.pins_maker.maybe_artisan("clerk", night.rules.artisan_chance_low)
-		"beast":
-			if zone == "west_deep":
-				night.pins_maker.maybe_artisan("were_hunter", night.rules.artisan_chance_mid)
 		"ruin":
 			if zone == "south_entry" and night.rng.randf() < night.rules.blueprint_chance:
 				night.site_work.blueprint("donor_fountain")
@@ -298,8 +292,6 @@ func _reward(pin: Dictionary) -> void:
 	var night: NightMapLogic = _n()
 	var at: String = night.pin_site(pin)
 	if pin.has("village_after"):  # 부탁 전투 (C-322): 고르는 창이 남음, 짐은 고른 대로
-		if pin.kind == "caravan":
-			night.pins_maker.maybe_artisan("miller", night.rules.artisan_chance_high)
 		return
 	if pin.has("road_after"):
 		return
@@ -324,7 +316,6 @@ func _reward(pin: Dictionary) -> void:
 			night.site_work.add_loot("gold", night.rules.caravan_gold)
 			night.site_work.add_loot("plank", night.rules.caravan_goods)
 			night.site_work.add_loot(ActGoods.mat("alch_oil"), night.rules.caravan_alch_oil)
-			night.pins_maker.maybe_artisan("miller", night.rules.artisan_chance_high)
 			night.message.emit("상단의 짐: 금화 +%d · 판자 +%d · %s +%d" % [night.rules.caravan_gold, night.rules.caravan_goods, night.item_name(ActGoods.mat("alch_oil")), night.rules.caravan_alch_oil])
 		"convoy":
 			pin.freed = true

@@ -2329,9 +2329,9 @@ func _night_specials(night: NightMapLogic, notes: Array[String]) -> void:
 				if gear_rack.give_exclusive_core(String(sp.id)):
 					var ex: ExclusiveData = ExclusiveData.of_owner(String(sp.id))
 					notes.append("%s 얻었습니다. 대장간에서 %s의 「%s」%s 만들 수 있습니다." % [BattleTypes.josa("「%s」" % ex.core, "을", "를"), ex.owner_name, ex.display_name, BattleTypes.josa(ex.display_name, "을", "를").trim_prefix(ex.display_name)])
-			"artisan":  # 장인 (C-054): 지하 감옥에 「?」 손님
+			"artisan":  # 옛 저장: 밤에 데려오던 장인은 바로 영지민으로
 				if territory != null:
-					notes.append(territory.castle.add_artisan_prisoner(String(sp.kind)))
+					notes.append(territory.castle.welcome_artisan(String(sp.kind)))
 			"blueprint":
 				if territory != null:
 					var got: String = BuildingLevels.grant_blueprint(territory, rng, String(sp.get("id", "")))
@@ -2382,7 +2382,6 @@ func make_night_map() -> NightMapLogic:
 		territory.dark_merchant.fill(day, rng)
 		night.cart = true
 	if territory != null:
-		night.artisans_owned = territory.artisan_kinds()
 		night.blueprints_owned = territory.blueprints.duplicate()
 		night.wagon = territory.count_built("stable") > 0  # 마구간 → 마차 두 칸 이동 (C-112 ③)
 		night.wagon_cut = territory.level_bonus("stable")  # 레벨마다 마차가 빨라짐 (C-191)
@@ -2528,7 +2527,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	_night_specials(night, notes)
 	if night.drank_traveler and recruited.has(NightMapLogic.MARTHA):  # C-132: 마르타는 아무 말 없이
 		notes.append("마르타가 말없이 국 한 그릇을 더 떠 두었다.")
-	take_arrivals(notes)  # 길 잃은 사람 · 낮에 설득한 포로 → 새벽에 성으로 (C-099)
+	take_arrivals(notes)  # 길 잃은 사람 → 새벽에 성으로 (C-099)
 	_count_sites(night)
 	if night.cart_visited and territory != null:  # 어둠의 상인: 들른 뒤 2밤은 안 옴
 		territory.dark_merchant.last_visit_day = night.day

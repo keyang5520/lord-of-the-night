@@ -17,7 +17,7 @@ extends Resource
 @export var gear_options: PackedStringArray = []
 ## 감독 ★1~5 (companions.csv star, C-099: 맞는 건물 · 다른 건물 보너스). 영주·적은 0
 @export var star: int = 0
-## 시작 충성도 0~100 (companions.csv, companion-roster.md 5-1: 시작 50 · 구출 60 · 설득 40 · 방문 50)
+## 시작 충성도 0~100 (companions.csv, companion-roster.md 5-1: 시작 50 · 구출 60 · 방문 50)
 @export var start_loyalty: int = 50
 ## 충성 성향 (companion-roster.md 5장): fear 두려움 · loyal 의리 · ambition 야심 · faith 신앙 · contract 계약. 혈족 반응에 씀
 @export var loyalty_type: String = ""

@@ -442,8 +442,6 @@ static func act_off(key: String) -> bool:
 @export var execute_blood: int = 10
 @export var full_prison_blood: int = 5
 @export var interrogations: int = 3
-## 설득 성공 = 40% (+ 통치 저울 「엄격」 +10%p, C-157). 실패하면 그날 탈옥 확률 ×2
-@export var persuade_base: float = 0.4
 ## 신앙형 동료 충성 −3 (처형)
 @export var faith_execute_loyalty: int = -3
 
@@ -723,14 +721,12 @@ static func act_off(key: String) -> bool:
 @export var distill_out: int = 3
 @export var rare_blood_distill_mult: float = 2.0
 ## 장미 물약: 검은 장미 2 + 피 5 → 1개 (밤 출발 때 마시면 흡혈 +15%p, 보너스 id drain_plus_15)
-## 심문실: 심문 1번에 정보 2, 설득 +20%, 처형 피 +5 더
+## 심문실: 심문 1번에 정보 2, 처형 피 +5 더
 @export var interrogation_intel: int = 2
-@export var interrogation_persuade: float = 0.2
 @export var interrogation_execute_blood: int = 5
-## 핏빛 예배당: 매일 영지민 2명 숭배자로, 통치 저울 +5 (C-157), 교회 포로 설득 +30%, 아벨 충성 −5/일
+## 핏빛 예배당: 매일 영지민 2명 숭배자로, 통치 저울 +5 (C-157), 아벨 충성 −5/일
 @export var chapel_converts: int = 2
 @export var chapel_scale: int = 5
-@export var chapel_persuade: float = 0.3
 @export var chapel_loyalty: Dictionary = {"priest": -5}
 ## 안개 제단: 농장 산출 −10%
 @export var mist_farm: float = -0.1
@@ -962,17 +958,14 @@ static func act_off(key: String) -> bool:
 ## ★1 · ★2 영지민의 일 속도 덤 (관리인 「스승」, ★3 값까지만)
 @export var apprentice_speed: float = 1.2
 @export var apprentice_star_max: int = 2
-## C-258: 가장 높은 솜씨 ★마다 이름 (이름 옆 글자 · 움막 · 판자집 −5). 밤에 데려오는 장인의 솜씨 ★ · 손재주 특성은 ★4까지
+## C-258: 가장 높은 솜씨 ★마다 이름 (이름 옆 글자 · 움막 · 판자집 −5). 장인의 솜씨 ★ · 손재주 특성은 ★4까지
 @export var rank_names: Dictionary = {3: "숙련공", 4: "달인", 5: "장인"}
 @export var artisan_skill: int = 5
 @export var handy_max: int = 4
-## 장인 ★5 (밤에서만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
+## 장인 ★5 (밤의 전리품 「찾아온 사람」으로만, 한 종류 한 명, 솜씨 = artisan_skill): 종류 → [이름, 맞는 건물, 솜씨]. 맞는 건물에 앉으면 「명품」
 @export var artisans: Dictionary = {"forge_master": ["드워프 화덕장이", "smelter", "smith"], "builder": ["떠돌이 건축가", "carpenter", "smith"],
 	"clerk": ["몰락한 귀족 서기", "tax_office", "int"], "nun": ["교회 탈주 수녀", "hospital", "int"], "were_hunter": ["늑대인간 어부", "fishing_hut", "farm"],
 	"miller": ["제분 장인", "mill", "farm"], "crone": ["숲의 노파", "lumber_yard", "wood"]}
-## 장인 포로: 설득 +30%p · 마시면 피 +40 · 하루 지나면 정체 공개
-@export var artisan_persuade_bonus: float = 0.3
-@export var artisan_blood: int = 40
 ## 명품 효과: 세금 +50% · 수녀 하루 의심 −3 · 숲지기 나무 자람 ×3
 @export var masterwork_tax: float = 0.5
 @export var nun_suspicion: int = 3
@@ -1068,14 +1061,14 @@ static func act_off(key: String) -> bool:
 ## 7단계 (아래 경계 min부터, 낮은 쪽 먼저). 빈 키 = 효과 없음. 키:
 ##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
 ##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 사혈 + · haggle 상인 값 −
-##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · leave_days 떠나기 기준 +일
+##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · leave_days 떠나기 기준 +일
 ##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay, suspicion_watch_day부터는 0) · donate_no_mood 사혈 기분 안 상함
 ##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
 		"tax": 0.15, "donation": 0.15, "haggle": 0.2},
 	{"stage": -2, "min": -69, "name": "공포의 길", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 1.0, "tax": 0.1, "donation": 0.1, "haggle": 0.2},
-	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
+	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60},
 	{"stage": 0, "min": -9, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 15, "name": "고마움", "icon": "♥", "leave_days": 1, "checkup_mood": 2},
 	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 3, "applicants": 1, "donate_no_mood": true, "militia": 2},

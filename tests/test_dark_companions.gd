@@ -105,7 +105,7 @@ func _test_named_only() -> void:
 	_check(hunters == 0, "성문 면접: 모험가 지원자가 안 나옴 (60일 · 그날 성문에 선 사람 %d명 가운데 0)" % people)
 	# 옛 저장에 남은 모험가 도착 → 관리인으로
 	t.arrivals.clear()
-	t.arrivals.append({"type": "hunter", "star": 2, "why": "설득한 포로"})
+	t.arrivals.append({"type": "hunter", "star": 2, "why": "길 잃은 사람"})
 	var before_h: int = run.hunter_list.size()
 	var before_s: int = run.sup_list.size()
 	var report: Array[String] = []

@@ -560,18 +560,23 @@ func _test_artisans() -> void:
 	_check(is_equal_approx(t.book.star_speed(p, "smith", smelter), 1.2) and is_equal_approx(t.book.star_speed(p, "smith", {}), 1.2) and is_equal_approx(t.book.star_speed({"name": "세바스"}, "smith", smelter), 1.0), "스승만: ×1.2 (앉은 건물로도 셈) · 영지민이 아니면 덤 없음")
 	Foremen.unassign(t, "teacher")
 	t.companions.erase("teacher")
-	# 장인 포로: 「?」 → 다음 날 공개 → 설득 → 영지민 장인
-	t.castle.add_artisan_prisoner("forge_master")
-	var q: Dictionary = t.castle.prisoners[-1]
-	_check(String(q.name).ends_with("「?」") and t.artisan_kinds().has("forge_master"), "장인 포로는 「?」, 한 종류 한 명 (이미 있음으로 셈)")
-	t.day += 1
-	t.castle.reveal_artisans()
-	_check(String(q.name) == "드워프 화덕장이", "하루 지나면 정체 공개")
-	t.rules.persuade_base = 1.0
-	t.castle.prisoner_action(int(q.id), "persuade")
+	# 포로 설득 없음. 옛 저장의 감옥에 있던 장인은 영지민으로, 보통 포로는 그대로 (탈옥 ×2는 안 읽음)
+	_check(not CastleLogic.PRISONER_ACTIONS.has("persuade"), "감옥에 [설득] 없음")
+	t.castle.add_prisoner("bandit")
+	var old_jail: Dictionary = t.to_dict()
+	old_jail.castle.prisoners[0].escape_mult = 2.0
+	old_jail.castle.prisoners.append({"id": 77, "name": "낯선 손님 「?」", "enemy": "artisan", "artisan": "forge_master", "reveal_day": 1, "health": 100, "interrogations": 0, "acted_day": -1, "escape_mult": 1.0})
+	var freed := TerritoryLogic.from_dict(t.map, t.rules, old_jail)
+	var came: Dictionary = freed.book.people[-1]
+	_check(freed.castle.prisoners.size() == 1 and not freed.castle.prisoners[0].has("escape_mult") and freed.book.people.size() == t.book.people.size() + 1
+		and came.get("artisan", "") == "forge_master" and int(came.loyalty) == 40 and freed.castle.lines.size() == t.castle.lines.size() + 1, "옛 저장: 감옥의 장인 → 영지민 · 도적은 그대로")
+	var again := TerritoryLogic.from_dict(t.map, t.rules, freed.to_dict())
+	_check(again.book.people.size() == freed.book.people.size(), "다시 저장하고 불러와도 한 명")
+	t.castle.prisoners.clear()
+	t.castle.welcome_artisan("forge_master")
 	var master: Dictionary = t.book.people[-1]
-	_check(t.castle.prisoners.is_empty() and master.artisan == "forge_master" and int(master.skills.smith) == 5 and master.race == "dwarf" and t.book.rank_label(master) == "★5"
-		and t.book.grade_text(master) == "★5 · 드워프 화덕장이 · 명품", "설득 → 영지민 장인 (드워프 · 대장일 ★5, C-258)")
+	_check(master.artisan == "forge_master" and int(master.skills.smith) == 5 and master.race == "dwarf" and t.book.rank_label(master) == "★5" and t.artisan_kinds().has("forge_master")
+		and t.book.grade_text(master) == "★5 · 드워프 화덕장이 · 명품", "장인 영지민 (드워프 · 대장일 ★5, C-258)")
 	t.book.seat(master, int(smelter.uid))
 	_check(is_equal_approx(t.masterwork(smelter), 1.0) and t.book.master_of(smelter) == master, "맞는 건물(제련소)에 앉으면 명품")
 	t.steel = 0

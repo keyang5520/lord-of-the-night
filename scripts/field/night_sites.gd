@@ -749,7 +749,6 @@ func _act_pin(option: String, pin: Dictionary) -> String:
 	var text: String = ""
 	if option == "free":
 		add_loot("residents", night.rules.convoy_residents)
-		night.pins_maker.maybe_artisan("builder" if night.rng.randf() < 0.5 else "nun", night.rules.artisan_chance_high)
 		if night.rng.randf() < night.rules.blueprint_chance:  # 호송대에 끌려가던 귀족 (C-054)
 			blueprint("lord_hall")
 		text = "사슬을 끊어 줬다. 포로들이 영주님을 따라온다. (내일 영지민 +%d)" % night.rules.convoy_residents
@@ -810,7 +809,6 @@ func _act_village(option: String, pin: Dictionary) -> String:
 		night.flags[Flags.RAIDED + night.village_id(night.site)] = true  # 빼 오기 · 습격은 합쳐서 한 번 (C-332)
 		night.flags[Flags.HOSTILE + night.village_id(night.site)] = true  # 적대 (C-112 ⑤)
 		night.specials.append({"type": "dwarf_residents", "n": night.rules.abduct_charm})
-		night.pins_maker.maybe_artisan("forge_master", night.rules.artisan_chance_high)
 		text = "영주의 눈이 붉게 빛났다. 드워프 %d명이 짐을 싸서 따라온다. (영주 HP −%d%%)" % [night.rules.abduct_charm, night.rules.abduct_hp_pct]
 		night.pins[night.site] = night.pins_maker.make_pin("abduct", night.site, [])  # 마을 핀은 그대로 · 이제 적대 (C-112 ⑤)
 	elif option == "force" or option == "raid":  # 습격 = 적대 마을 다시 털기 (C-112 ⑤)
@@ -1076,8 +1074,6 @@ func _choose(pin: Dictionary, i: int) -> String:
 	if paid:
 		night.use_up(night.site)
 	var text: String = String(c.text) + (" — " + ", ".join(parts) if not parts.is_empty() else "")
-	if pin.kind in ["event", "grave", "trap"]:
-		night.pins_maker.maybe_artisan("crone", night.rules.artisan_chance_rare)  # 수수께끼 핀의 숲의 노파 (C-054)
 	if fx.has("battle"):
 		pin.battles = [String(fx.battle)]
 		pin.level = level
