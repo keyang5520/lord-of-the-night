@@ -18,9 +18,11 @@ effect = {
 "traveler_cut": 1
 }
 cost = {
-"gold": 100,
+"gold": 85,
 "soul_ash": 2,
-"steel": 5
+"steel": 5,
+"stone": 45,
+"wood": 45
 }
 hours = 14
 lab_level = 2

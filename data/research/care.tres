@@ -16,7 +16,7 @@ opens_building = PackedStringArray("herb_hut")
 cost = {
 "brick": 6,
 "faded_scripture": 4,
-"gold": 20,
+"gold": 15,
 "herb": 6,
 "plank": 6,
 "realm_mark": 1

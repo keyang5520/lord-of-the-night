@@ -16,8 +16,11 @@ parents = PackedStringArray("tavern", "oven")
 opens_building = PackedStringArray("training_yard")
 cost = {
 "beast_sinew": 6,
-"gold": 50,
+"gold": 45,
 "ledger_scrap": 4,
-"plank": 15
+"plank": 15,
+"steel": 3,
+"stone": 30,
+"wood": 30
 }
 hours = 10

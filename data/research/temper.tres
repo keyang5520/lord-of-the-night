@@ -17,8 +17,11 @@ opens_upgrade = "smithy_enhance"
 cost = {
 "beast_sinew": 4,
 "brick": 10,
-"gold": 50,
-"ledger_scrap": 4
+"gold": 45,
+"ledger_scrap": 4,
+"steel": 3,
+"stone": 30,
+"wood": 30
 }
 hours = 10
 note = "장비 강화 +1 ~ +3"

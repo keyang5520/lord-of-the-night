@@ -15,9 +15,11 @@ opens_building = PackedStringArray("smelter")
 opens_upgrade = "steel_upgrades"
 cost = {
 "brick": 15,
-"gold": 60,
+"gold": 50,
 "ore_husk": 10,
-"rune_stone": 2
+"rune_stone": 2,
+"stone": 45,
+"wood": 45
 }
 hours = 12
 lab_level = 2

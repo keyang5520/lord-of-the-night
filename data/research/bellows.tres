@@ -18,8 +18,10 @@ effect = {
 cost = {
 "beast_sinew": 4,
 "brick": 10,
-"gold": 50,
-"ledger_scrap": 5
+"gold": 45,
+"ledger_scrap": 5,
+"stone": 30,
+"wood": 30
 }
 hours = 9
 note = "벽돌 가마에서 굽는 벽돌 +25%"

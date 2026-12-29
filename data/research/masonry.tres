@@ -15,8 +15,9 @@ parents = PackedStringArray("home_improve_2")
 opens_building = PackedStringArray()
 cost = {
 "brick": 15,
-"gold": 50,
-"stone": 40
+"gold": 45,
+"stone": 52,
+"wood": 30
 }
 hours = 9
 note = "판자집 → 석조 주택"

@@ -15,9 +15,11 @@ step = 6
 parents = PackedStringArray("luxury")
 opens_building = PackedStringArray()
 cost = {
-"gold": 120,
+"gold": 100,
 "plank": 20,
-"steel": 4
+"steel": 4,
+"stone": 45,
+"wood": 45
 }
 hours = 14
 lab_level = 2

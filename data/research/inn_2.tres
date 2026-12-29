@@ -16,8 +16,10 @@ parents = PackedStringArray("inn_1")
 opens_building = PackedStringArray()
 cost = {
 "brick": 18,
-"gold": 50,
-"plank": 20
+"gold": 45,
+"plank": 20,
+"stone": 30,
+"wood": 30
 }
 hours = 10
 note = "중형 여관 → 대형 여관 (8명)"

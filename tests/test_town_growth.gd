@@ -499,10 +499,10 @@ func _test_upgrade() -> void:
 	_check(BuildingLevels.upgrade_block_reason(t, lodge.uid).begins_with("가죽 부족"), "2레벨: 밤 재료(가죽 3) 없으면 못 올림 (%s)" % BuildingLevels.upgrade_block_reason(t, lodge.uid))
 	t.items["hide"] = 3
 	var cost: Dictionary = BuildingLevels.upgrade_cost(t, lodge)
-	_check(cost == {"gold": 30, "plank": 16, "brick": 6, "hide": 3}, "비용: 금화 15 · 나무 16 · 돌 6 × 2 → 금화 30 · 판자 16 · 벽돌 6 (업그레이드는 가공 재료, C-021) + 가죽 3 (%s)" % cost)
+	_check(cost == {"gold": 27, "plank": 15, "wood": 26, "brick": 10, "hide": 3}, "비용: 금화 15 × 1.75 · 나무 22 · 돌 8 × 2.5 → 금화 27 · 판자 15 (넘는 13은 나무 26) · 벽돌 10 (업그레이드는 가공 재료, C-021) + 가죽 3 (%s)" % cost)
 	var plank: int = t.plank
-	_check(BuildingLevels.upgrade(t, lodge.uid) and t.available("hide") == 0 and t.plank == plank - 16 and t.under_construction() == 1,
-		"업그레이드 주문: 금화 30 · 판자 16 · 벽돌 6 · 가죽 3을 바로 냄 (C-059), 현장 1곳")
+	_check(BuildingLevels.upgrade(t, lodge.uid) and t.available("hide") == 0 and t.plank == plank - 15 and t.under_construction() == 1,
+		"업그레이드 주문: 금화 27 · 나무 26 · 판자 15 · 벽돌 10 · 가죽 3을 바로 냄 (C-059), 현장 1곳")
 	t.residents = 10
 	_plain(t)
 	t.hunters = [{"id": "h", "star": 1, "doing": "lodge", "post": lodge.uid}] as Array[Dictionary]  # 사냥막은 모험가만 (C-195)
@@ -525,7 +525,7 @@ func _test_upgrade() -> void:
 	t.advance_day()
 	_check(BuildingLevels.night_bonuses(t) == ["companion_heal_5", "cards_ready"] and BuildingLevels.upgrade_block_reason(t, lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
 	var tax := _built(t, "tax_office", Vector2i(8, 0))
-	_check(BuildingLevels.upgrade_cost(t, tax) == {"gold": 40, "plank": 16, "brick": 24}, "징세소 2레벨: 건설비 × 2 (C-191, %s)" % BuildingLevels.upgrade_cost(t, tax))
+	_check(BuildingLevels.upgrade_cost(t, tax) == {"gold": 27, "plank": 15, "brick": 15, "wood": 40, "stone": 40, "steel": 2}, "징세소 2레벨: 건설비 × 2.5, 가공품은 15 · 원재료는 40까지 + 강철 2 (C-191, %s)" % BuildingLevels.upgrade_cost(t, tax))
 
 
 ## 뒤로 갈수록 비싸지되 낼 수 없는 비용은 없음: 1막 건설 · 업그레이드 · 연구가 창고 하나 (1레벨)의 상한 안

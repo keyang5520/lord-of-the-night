@@ -16,7 +16,7 @@ parents = PackedStringArray("mass_housing")
 opens_building = PackedStringArray()
 cost = {
 "brick": 10,
-"gold": 30,
+"gold": 25,
 "plank": 12
 }
 hours = 8
