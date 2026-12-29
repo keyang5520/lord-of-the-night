@@ -226,7 +226,7 @@ func _test_hiring() -> void:
 	for rid: String in ResearchLogic.order():
 		var rd: ResearchData = ResearchLogic.data(rid)
 		if rd.lab_level >= 2 and not rd.lane in ["home", "blood"]:
-			_check(int(rd.cost.get("gold", 0)) >= 20 and int(rd.cost.gold) <= 60, "연구 %s (%d시간): 금화 %d" % [rd.display_name, rd.hours, int(rd.cost.get("gold", 0))])
+			_check(int(rd.cost.get("gold", 0)) >= 20 and int(rd.cost.gold) <= 100, "연구 %s (%d시간): 금화 %d" % [rd.display_name, rd.hours, int(rd.cost.get("gold", 0))])
 	var lab: TerritoryLogic = _wage_town(100, 0)
 	lab.research.open = true
 	lab.research.level = 2
@@ -451,7 +451,7 @@ func _test_market() -> void:
 	t.buildings.pop_back()
 	t.shop.accept_visit()
 	_check(not t.blueprints.has("shop") and not t.shop.visit_due(), "[좋다] → 다시 안 옴 · 설계도 없음")
-	_check(t.build_cost("shop") == {"wood": 7, "stone": 8, "plank": 2}, "첫 상점은 재료 절반 (나무 7 · 판자 2 · 돌 8): %s" % t.build_cost("shop"))
+	_check(t.build_cost("shop") == {"gold": 15, "wood": 10, "stone": 11, "plank": 3}, "첫 상점은 절반 (금화 15 · 나무 10 · 판자 3 · 돌 11): %s" % t.build_cost("shop"))
 	# ③ 상점이 없으면 장날 칸 · 장날 없음
 	t.day = 10
 	_check(not t.castle.is_market_day() and t.shop.buy_entries().is_empty(), "상점이 없으면 장날도 물건도 없음")

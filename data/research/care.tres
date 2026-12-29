@@ -14,8 +14,11 @@ step = 3
 parents = PackedStringArray("kiln", "ledger")
 opens_building = PackedStringArray("herb_hut")
 cost = {
+"brick": 6,
 "faded_scripture": 4,
+"gold": 20,
 "herb": 6,
+"plank": 6,
 "realm_mark": 1
 }
 hours = 9

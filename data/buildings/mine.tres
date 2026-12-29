@@ -7,10 +7,10 @@ script = ExtResource("1_bym1h")
 id = "mine"
 display_name = "광산"
 size = Vector2i(4, 4)
-cost_gold = 30
-cost_wood = 10
-cost_stone = 8
-cost_plank = 7
+cost_gold = 50
+cost_wood = 15
+cost_stone = 12
+cost_plank = 10
 build_seconds = 120
 unlock_by = "research"
 unlock_arg = "mine_shaft"
@@ -23,6 +23,8 @@ worker = "광부"
 purpose = "사람을 넣으면 철광석을 캠"
 tooltip = PackedStringArray("채집 칸 1명: 60분 → 철광석 1", "철광석은 제련소에서 강철로")
 max_level = 3
-upgrade_items = Array[Dictionary]([{}, {}])
+upgrade_items = Array[Dictionary]([{}, {
+"steel": 3
+}])
 night_bonuses = PackedStringArray("", "")
 upgrade_reqs = PackedStringArray("", "")

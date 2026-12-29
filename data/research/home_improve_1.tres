@@ -14,8 +14,9 @@ step = 2
 parents = PackedStringArray("home_expand_1")
 opens_building = PackedStringArray()
 cost = {
-"stone": 7,
-"wood": 4
+"gold": 10,
+"stone": 16,
+"wood": 12
 }
 hours = 5
 note = "움막 → 판자집"

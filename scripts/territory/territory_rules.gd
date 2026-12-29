@@ -517,8 +517,12 @@ static func act_off(key: String) -> bool:
 @export var food_per_meat: int = 3  # C-024: 밤 전리품 고기 1 → 고기 재료 3
 
 @export_group("업그레이드·채집 (day-play.md 3장)")
-## 업그레이드 비용 배율 (건설비 ×): 2레벨 1.5, 3레벨 2.5. 3레벨은 영지 2단계부터
-@export var upgrade_cost_mult: Array[float] = [1.5, 2.5]
+## 업그레이드 비용 배율 (건설비 ×, 임시): 2레벨 2, 3레벨 4. 3레벨은 영지 2단계부터
+@export var upgrade_cost_mult: Array[float] = [2.0, 4.0]
+## 어느 건물이든 업그레이드에 드는 최소 금화 [2레벨, 3레벨] (임시. 배율로 나온 금화가 더 크면 그 값. upgrade_costs로 따로 정한 건물은 빼고)
+@export var upgrade_gold_min: Array[int] = [20, 60]
+## 배율로 나온 판자 · 벽돌은 한 번에 이만큼까지, 넘는 하나는 나무 · 돌 2로 (창고 하나와 「채울 수」 30으로 늘 낼 수 있게)
+@export var upgrade_refined_max: int = 30
 @export var level3_stage: int = 2
 ## 생산 건물은 레벨마다 산출 +N (임시값, 문서에 없음)
 @export var production_per_level: float = 0.2
@@ -673,13 +677,15 @@ static func act_off(key: String) -> bool:
 @export var dark_contract_blood: int = 60
 ## 레벨별 업그레이드 비용을 따로 정한 건물 (C-099, 임시 C-004): id → [2레벨, 3레벨, 4레벨 …]. 있으면 upgrade_cost_mult 대신
 @export var upgrade_costs: Dictionary = {
-	"hunters_guild": [{"plank": 8, "stone": 22, "gold": 50}, {"plank": 14, "brick": 19, "gold": 120}],
-	"hovel": [{"wood": 2, "plank": 2}, {"plank": 2, "brick": 4}],  # 집 4종 (C-188)
-	"house": [{"plank": 3, "brick": 4}, {"plank": 6, "brick": 8, "steel": 1, "gold": 30}],
-	"dormitory": [{"plank": 5, "brick": 4}, {"plank": 8, "brick": 10, "steel": 2, "gold": 40}],
-	"big_house": [{"gold": 100, "plank": 12, "brick": 15, "steel": 4}, {"gold": 150, "plank": 15, "brick": 20, "steel": 6}],
-	"training_yard": [{"plank": 12, "brick": 16, "gold": 60}, {"plank": 20, "brick": 27, "gold": 120, "steel": 4}],
-	"lord_statue": [{"brick": 30, "gold": 40}, {"brick": 50, "gold": 100}],  # 짓는 값이 커서 따로 (C-191)
+	"hunters_guild": [{"gold": 80, "stone": 32, "plank": 12}, {"gold": 180, "plank": 22, "brick": 30}],
+	"hovel": [{"wood": 4, "plank": 4}, {"gold": 10, "plank": 5, "brick": 8}],  # 집 4종 (C-188)
+	"house": [{"gold": 15, "plank": 6, "brick": 7}, {"gold": 50, "plank": 12, "brick": 15, "steel": 2}],
+	"dormitory": [{"gold": 25, "plank": 10, "brick": 8}, {"gold": 80, "plank": 16, "brick": 18, "steel": 3}],
+	"big_house": [{"gold": 150, "plank": 20, "brick": 24, "steel": 5}, {"gold": 250, "plank": 28, "brick": 30, "steel": 8}],
+	"training_yard": [{"gold": 90, "plank": 18, "brick": 24}, {"gold": 180, "plank": 30, "brick": 30, "steel": 6}],
+	"lord_statue": [{"gold": 80, "brick": 30}, {"gold": 180, "brick": 50}],  # 짓는 값이 커서 따로 (C-191)
+	"fence": [{"plank": 3}, {"plank": 5}],  # 여럿 놓는 작은 것은 금화 없이
+	"torch_pillar": [{"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
 	"crossbow_tower": [{"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
 	"portal": [{"brick": 20, "rune_stone": 5, "soul_ash": 3}, {"brick": 35, "steel": 5, "rune_stone": 8, "soul_ash": 5}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)

@@ -15,7 +15,8 @@ opens_building = PackedStringArray()
 opens_upgrade = "clinic_lv2"
 cost = {
 "faded_scripture": 10,
-"gold": 30,
+"gold": 60,
+"plank": 12,
 "soul_ash": 3
 }
 hours = 12
