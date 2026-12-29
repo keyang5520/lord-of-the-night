@@ -101,6 +101,8 @@ func _story_steps(pin: Dictionary, at: String) -> void:
 	var night: NightMapLogic = _n()
 	if pin.has("prep"):  # 10일 준비를 끝냄 (C-260)
 		FinalePlan.prep_done(night.flags, String(pin.prep))
+		if not FinalePlan.road_after(String(pin.prep)).is_empty():  # 자애 · 공포의 옆길: 이긴 자리에서 하나를 고름
+			pin.road_after = String(pin.prep)
 		if String(pin.prep) == "powder":  # 화약 수레 호위병의 피: 결전 전 각성에 보탬
 			night.gain_drink(night.rules.prep_blood)
 		night.message.emit(String(pin.prep_won))
@@ -296,6 +298,8 @@ func _reward(pin: Dictionary) -> void:
 	if pin.has("village_after"):  # 부탁 전투 (C-322): 고르는 창이 남음, 짐은 고른 대로
 		if pin.kind == "caravan":
 			night.pins_maker.maybe_artisan("miller", night.rules.artisan_chance_high)
+		return
+	if pin.has("road_after"):
 		return
 	match String(pin.kind):
 		"elite":  # 정예 무리 (C-117): 보물상자

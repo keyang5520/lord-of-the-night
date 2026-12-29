@@ -90,11 +90,11 @@ func _defend() -> void:
 	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
-## 개간 신청 접수 소식 (C-136): 편지를 보낸 날 해 질 녘. 새 이야기 (C-228)는 2일 식당 뒤에 보내므로 2일, 아니면 1일
+## 개간 신청 접수 소식 (C-136): 편지를 보낸 날 해 질 녘. 새 이야기는 3일 대장간 뒤에 보냄
 func _letter_answered() -> bool:
 	if _run.territory == null:
 		return false
-	return _night_day() == (2) and (_run.territory.audit.ledger_told)
+	return _night_day() == OpeningFlow.LEDGER_DAY and _run.territory.audit.ledger_told
 
 
 func _refresh() -> void:

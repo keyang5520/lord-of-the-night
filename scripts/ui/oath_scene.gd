@@ -52,7 +52,7 @@ static func oath(named: String, count: int) -> OathScene:
 	scene.friend = DarkActor.new(String(ACTORS.get(named, "")))
 	scene.lit = clampi(count, 1, LAMPS)
 	if data.oath_promise != "":
-		scene.pages.append({"kind": "scene", "lines": ["늑대들이 물러간 숲. %s 다친 다리로 겨우 서 있다." % BattleTypes.josa(data.display_name, "은", "는") if named == "h_bram" else "싸움이 그친 자리. %s 아직 숨을 고르고 있다." % BattleTypes.josa(data.display_name, "은", "는"),
+		scene.pages.append({"kind": "scene", "lines": ["늑대들이 물러간 산길. %s 다친 다리로 겨우 서 있다." % BattleTypes.josa(data.display_name, "은", "는") if named == "h_bram" else "싸움이 그친 자리. %s 아직 숨을 고르고 있다." % BattleTypes.josa(data.display_name, "은", "는"),
 			"미라벨이 다가가 손을 내민다."]})
 		scene.pages.append({"kind": "talk", "who": "미라벨", "text": data.oath_promise})
 		scene.pages.append({"kind": "talk", "who": data.display_name, "text": data.oath_answer if data.oath_answer != "" else data.quote})

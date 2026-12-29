@@ -20,6 +20,8 @@ static func kept() -> DarkRules:
 ## 피해 배율 · 쓰러뜨렸을 때 지닌 피 · 손이 돌아오는 초 (어둠 속은 snatch_cooldown) · 드러난 뒤 맞기 시작할 때까지의 초
 @export var lit_snatch_power: float = 2.0
 @export var lit_kill_blood: int = 2
+## 빛 속에서 한 번 낚아채이고도 버틴 적은 손을 본 셈: 어둠에 한 번 들어갔다 나올 때까지 빛 속 손의 피해 배율이 이것 (강적 · 망령 · 서장은 빼고)
+@export var lit_wary_power: float = 0.5
 @export var lit_snatch_cooldown: float = 2.5
 @export var lit_penalty_delay: float = 0.5
 
@@ -218,7 +220,7 @@ static func kept() -> DarkRules:
 @export var early_power: Dictionary = {}
 ## 보통 밤 전투의 세기 곡선: [적 레벨이 이 이하, HP 배율, 공격력 배율] 앞에서부터. 강적 · 구출 · 서장 · 결전은 빼고.
 ## HP로 늘리지 않고 공격으로 올림: 밤이 깊을수록 스킬로 답하지 않은 대가가 커짐
-@export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.4], [4, 1.0, 2.7], [5, 1.0, 2.3], [6, 1.0, 1.35], [7, 1.0, 1.7], [99, 0.95, 1.35]]
+@export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.8], [4, 1.0, 1.5], [5, 1.0, 1.25], [99, 1.0, 1.12]]
 ## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력 (밤 전투 · 강적)
 @export var crowd_mult: Array[float] = [0.2, 0.25]
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
@@ -294,6 +296,8 @@ static func kept() -> DarkRules:
 @export_group("이름 부르기 (C-223): 동료 카드를 눌러 그 동료의 재주를 바로")
 ## 전투마다 (방어전은 웨이브마다) 부를 수 있는 횟수. 0 = 끔
 @export var calls_per_battle: int = 1
+## 동료가 이 수를 넘으면 한 명마다 한 번 더 부름 (넷 = 2번, 다섯 = 3번. 같은 동료는 한 번만)
+@export var calls_crowd: int = 3
 ## 카드가 반짝이는 때 (부를 만한 순간): 동료 HP가 이 비율 아래면 위급 · 재주 대기가 이 초보다 많이 남았을 때만 (곧 스스로 쓸 재주는 안 알림)
 @export var call_hint_hp: float = 0.4
 @export var call_hint_wait: float = 2.0

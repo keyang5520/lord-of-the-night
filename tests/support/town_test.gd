@@ -468,3 +468,9 @@ func _work_hour(t: TerritoryLogic) -> Array[String]:
 	var lines: Array[String] = t.start_day()
 	lines.append_array(t.work_until((t.hour + 1) * 60))
 	return lines
+
+
+## 1막에서 끈 일 (TerritoryRules.act1_off)을 이 테스트에서만 켬: 규칙은 2막 몫으로 남아 있음
+func _switch_on(names: Array) -> void:
+	var rules: TerritoryRules = load("res://data/territory/rules.tres")
+	rules.act1_off = PackedStringArray(Array(rules.act1_off).filter(func(id: String) -> bool: return not names.has(id)))

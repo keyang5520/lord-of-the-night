@@ -126,6 +126,27 @@ func _pick_task(pin: Dictionary, id: String) -> String:
 	return String(c.get("text", ""))
 
 
+## 자애 · 공포의 10일 옆길에서 이긴 뒤 고름 (FinalePlan.road_after)
+func _pick_road(pin: Dictionary, id: String) -> String:
+	var night: NightMapLogic = _n()
+	var kind: String = String(pin.road_after)
+	var fx: Dictionary = (FinalePlan.road_rules()[kind].after as Dictionary).get(id, {})
+	if fx.is_empty():
+		return ""
+	night.flags[Flags.ROAD10_END] = id
+	if int(fx.get("suspicion", 0)) > 0:
+		night.suspicion += int(fx.suspicion)
+	else:
+		night.suspicion_cut -= int(fx.get("suspicion", 0))
+	if fx.has("blood"):
+		night.gain_drink(int(fx.blood))
+	pin.erase("road_after")
+	finish_pin(pin)
+	var text: String = String(FinalePlan.PREP_TEXT[kind].after[id][1])
+	night.notes.append(text)
+	return text
+
+
 ## 마을 의뢰를 마침 (한 번뿐): 호감 + · 망령 수도원은 숨은 자리 단서 (잠든 성자의 묘, C-176)
 ## result = 고른 것 (C-322, flags "vq:<마을>"): 호감은 그 값으로, 포탈은 호감과 상관없이 열림
 func village_quest_done(vid: String, result: String = "") -> void:
@@ -146,7 +167,12 @@ func village_quest_done(vid: String, result: String = "") -> void:
 	night.reveal_hidden("saint_tomb", "망령이 속삭인다. " + String(NightMapLogic.HIDDEN.saint_tomb.rumor))  # 숨은 자리 단서 (C-176)
 
 
+const ROAD_FIRE_LINE: String = "순찰병이 두고 간 불이 꺼져 간다. 그 곁에서 숨을 골랐다. 큰길 너머로 망치 소리가 들린다. 교수대를 고치는 소리다. 이 밤중에, 부지런하기도 하지. (모두 HP 가득)"
+
+
 func _breath_option() -> Dictionary:
+	if _n().pin_here().has("road_fire"):
+		return _option("breath", "숨 고르기 (+%d분 · 모두 HP 가득, 한 번)" % NightMapLogic.BREATH_MINUTES)
 	return _option("breath", "숨 고르기 (+%d분 · 영주 · 하겐 HP 가득, 한 번)" % NightMapLogic.BREATH_MINUTES)
 
 
@@ -219,6 +245,10 @@ func pin_options() -> Array[Dictionary]:
 		return options
 	if pin.has("village_after"):  # 부탁 전투를 이긴 자리 (C-322): 꼭 하나를 고름
 		_choice_options(pin, "after", "after:", options)
+		return options
+	if pin.has("road_after"):
+		for row: Dictionary in FinalePlan.road_after(String(pin.road_after)):
+			options.append(_option("road:" + String(row.id), String(row.label)))
 		return options
 	if pin.has("hidden_reward") and int(pin.get("index", 0)) == 0 and night.hidden_lock_reason(String(pin.hidden_reward)) != "":  # 숨은 자리 여는 조건 (C-176)
 		var why: String = night.hidden_lock_reason(String(pin.hidden_reward))
@@ -645,6 +675,8 @@ func act(option: String) -> String:
 		return ""
 	if pin.has("village_after") and not option.begins_with("after:"):
 		return ""
+	if pin.has("road_after") and not option.begins_with("road:"):
+		return ""
 	if option in ["pass", "leave"] and night.must_choose_event(pin) != null:  # C-310: 꼭 골라야 하는 이벤트는 그냥 못 지나감
 		return ""
 	var text: String = ""
@@ -677,6 +709,8 @@ func act(option: String) -> String:
 			return text
 	elif option.begins_with("after:"):
 		text = _pick_task(pin, option.get_slice(":", 1))
+	elif option.begins_with("road:"):
+		text = _pick_road(pin, option.get_slice(":", 1))
 	elif option == "leave":
 		text = "자리를 떴다."
 		finish_pin(pin)
@@ -860,8 +894,9 @@ func _act_base(option: String, pin: Dictionary) -> String:
 		night.breath_used = true
 		night.party_floor_pct = maxi(night.party_floor_pct, NightMapLogic.BREATH_PCT)
 		night.spend(NightMapLogic.BREATH_MINUTES)
-		night.flags[Flags.OPENING + "p_rest"] = true
-		text = "하겐: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 하겐 HP 가득)"
+		if not pin.has("road_fire"):
+			night.flags[Flags.OPENING + "p_rest"] = true
+		text = ROAD_FIRE_LINE if pin.has("road_fire") else "하겐: 「붕대는 있소. 한 번뿐이오.」 거친 천으로 상처를 동였다. (영주 · 하겐 HP 가득)"
 		if String(pin.kind) == "breath":
 			finish_pin(pin)
 	elif option == "rest":

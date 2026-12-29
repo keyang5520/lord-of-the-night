@@ -441,9 +441,10 @@ static func act_off(key: String) -> bool:
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 그 위 단계와, 거기서만 열리는 연구는 화면에서도 안 보임 (진행을 막지 않음)
 @export var act1_last_stage: int = 2
 ## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
-## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · 나머지는 길 위 서브 퀘스트 id
+## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
+## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · 나머지는 길 위 서브 퀘스트 id
 @export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "envoy", "far_lords",
-	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider"])
+	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
 ## 1막에 다 볼 수 없는 연구: 숨겨서 끝낼 수 있는 나무로 보이게 (이미 끝냈거나 연구 중이면 보임)
@@ -737,7 +738,7 @@ static func act_off(key: String) -> bool:
 ## 3일 아침 영지민 30명↑ 금화 +50
 @export var crowd_population: int = 30
 @export var crowd_gold: int = 50
-## 실패: 저녁 식사 예 = 피 +20 · 의심 +30 / 아니오 = 의심 +15
+## 실패: 저녁 식사 예 = 피 +20 · 의심 +20 / 아니오 = 의심 +10 (그 뒤로 저절로 식지 않으니 전보다 작게)
 @export var dine_blood: int = 20
 ## C-030: 7일 18:00 감찰 (장부 40 · 마을 40 · 밤 20). 장부 기준
 @export var audit_day: int = 7
@@ -747,7 +748,7 @@ static func act_off(key: String) -> bool:
 @export var audit_housed: float = 0.7
 @export var audit_satiety: int = 55
 @export var audit_fatigue: int = 45
-@export var audit_suspicion: int = 25
+@export var audit_suspicion: int = 30
 ## 마을 점수 (C-209, 영지 전체): 종류마다 이만큼에 한 단계 (감점은 올림 · 가점은 내림), 종류마다 최대 단계 · 기본 점수 · 한 단계 점수
 @export var audit_view_per: Dictionary = {"노숙자": 2, "쓰러진 사람": 1, "배탈 난 사람": 2, "수색 명단": 1, "무너진 폐허": 3, "교수대": 1, "화단": 2, "우물": 1, "식당에서 밥 먹는 사람들": 1, "2레벨 이상 건물": 3, "빈자리 없는 집": 4}
 @export var audit_view_max: int = 3
@@ -787,12 +788,14 @@ static func act_off(key: String) -> bool:
 @export var audit_grade_a: int = 70
 @export var audit_grade_b: int = 50
 @export var audit_grade_gold: Dictionary = {"S": 160, "A": 100, "B": 60, "C": 0}
-@export var dine_suspicion: int = 30
-@export var refuse_suspicion: int = 15
+@export var dine_suspicion: int = 20
+@export var refuse_suspicion: int = 10
 
 ## 거짓말 한 줄기 (LieThread): 물음이 나오는 날 · 말이 맞음 의심 − · 어긋남 + · 해 질 녘까지 안 만남 + · 거울 값
 @export var lie_days: Dictionary = {"window": 2, "wine": 3, "mirror": 6}
 @export var lie_match_cut: int = 2
+## 2일의 첫 물음이 보이는 때 (06:00부터 분, 13:00)
+@export var lie_first_minute: int = 420
 @export var lie_slip_suspicion: int = 4
 @export var lie_miss_suspicion: int = 3
 @export var lie_mirror_gold: int = 20
@@ -805,7 +808,7 @@ static func act_off(key: String) -> bool:
 ## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
 @export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
 @export var fear_eff: Array[float] = [0.15, 0.25, 0.35]  # 일하는 사람마다 효율 (생산 · 공사)
-@export var fear_blood: PackedInt32Array = PackedInt32Array([6, 9, 12])  # 새벽마다 거두는 피의 합 (문을 잠그지 않은 사람 한 명에 1까지)
+@export var fear_blood: PackedInt32Array = PackedInt32Array([6, 7, 9])  # 새벽마다 거두는 피의 합 (문을 잠그지 않은 사람 한 명에 1까지)
 @export var fear_shut: PackedInt32Array = PackedInt32Array([1, 1, 2])  # 문을 더 잠그는 사람
 @export var fear_word: PackedInt32Array = PackedInt32Array([2, 3, 4])  # 새벽마다 오르는 의심 (밀고)
 @export var fear_levy: Dictionary = {"plank": 3, "brick": 3, "food": 2}  # 문을 잠근 집 하나마다 거두는 것
@@ -814,6 +817,15 @@ static func act_off(key: String) -> bool:
 ## 2단계 승급: 영지민이 이만큼이면 되고, 표에서 모자란 한 명마다 피를 더 냄
 @export var fear_stage_residents: int = 8
 @export var fear_stage_blood: int = 6
+## 10일부터 이틀 밤의 옆길 (보통은 서쪽 늑대): 자애 = 숨겨 준 마을 사람이 잡혀감 · 공포 = 밀고하러 나선 사람.
+## site 자리 · enemies · level · mult [HP, 공격력] · after 이긴 자리에서 하나를 고름 (suspicion · blood · residents 그 밤에, baron 결전 셋째 판 적 HP 배율) · miss 이틀을 넘기면 (suspicion · lost 영지민)
+@export var road10: Dictionary = {
+	"love": {"site": "e_t2", "enemies": "road_patrol|crossbowman|road_patrol", "level": 6, "mult": [0.6, 0.75],
+		"after": {"home": {"suspicion": -10}, "guide": {"suspicion": 4, "baron": 0.88}}, "miss": {"suspicion": 6, "lost": 1}},
+	"fear": {"site": "s_t2", "enemies": "road_patrol|silver_monk|road_patrol", "level": 6, "mult": [0.6, 0.75],
+		"after": {"drink": {"blood": 10, "suspicion": -6}, "letter": {"baron": 0.88}}, "miss": {"suspicion": 14, "lost": 0}},
+}
+@export var road10_nights: int = 2
 ## 5일 피난민: 모두 · 사제만 빼고 · 돌려보냄 → 저울
 @export var refugee_scale: Dictionary = {"all": 12, "no_priest": 4, "away": -20}
 ## 요나스의 가족: 사실을 말함 + · 노자 · 살려 준 가족의 소문 − · 살려 준 사람에게 말함 + (두 사람 기분 +)
@@ -914,8 +926,13 @@ static func act_off(key: String) -> bool:
 @export var hunters_repair_ratio: float = 0.3
 
 @export_group("의심 (residents.md 10장, C-020)")
-## 하루 끝 자연 감소 −3. 우물을 처음 지으면 −5
-@export var suspicion_decay: int = 3
+## 하루 끝 자연 감소. 우물을 처음 지으면 −5
+@export var suspicion_decay: int = 2
+## 남작의 눈: 감찰이 끝난 이 날부터는 저절로 식지 않고 (자애만 sus_decay만큼 식음) 새벽마다 이만큼 오름 → 낮추려면 손을 써야 함 (헌금 · 심부름 · 재판)
+@export var suspicion_watch_day: int = 8
+@export var suspicion_watch: int = 3
+## 남작의 눈이 있는 동안 의심이 이 값부터면 할 일 상자에 [헌금] 줄이 뜸
+@export var suspicion_todo_from: int = 40
 @export var suspicion_well: int = 5
 ## 영주의 동상 (C-044): 처음 지으면 의심 −10 (한 번만)
 @export var suspicion_lord_statue: int = 10
@@ -1037,7 +1054,7 @@ static func act_off(key: String) -> bool:
 ##   eff 효율 (− 쪽은 건물 전체, + 쪽은 태도 「겁먹음」 영지민만, C-158) · sus_gain 의심 오름 배율 차 (−0.3 = −30%) · applicants 면접 지원자 · no_leave 못 떠남 · inform 밀고 확률 배율 (0 = 밀고 없음)
 ##   mood_cap 기분 최대 · no_chatter 혼잣말 없음 · tax · donation 세금 · 사혈 + · haggle 상인 값 −
 ##   gaze_minutes 창가의 눈빛 시간 + · work_end 근무 끝 (분) + · persuade 포로 설득 %p · leave_days 떠나기 기준 +일
-##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay) · donate_no_mood 사혈 기분 안 상함
+##   checkup_mood 치료소 사혈 기분 + · sus_decay 의심 하루 감소 (없으면 suspicion_decay, suspicion_watch_day부터는 0) · donate_no_mood 사혈 기분 안 상함
 ##   militia 진격 민병 칸 (태도 「경애」 영지민 수까지, C-158) · embrace 의심 100 날 한 번 이 값으로 · no_trial 마녀 재판 못 함 · hospital_slots 병원 자리 + · volunteer_mood 자원 사혈 기분 +
 @export var scale_stages: Array[Dictionary] = [
 	{"stage": -3, "min": -100, "name": "얼어붙은 마을", "icon": "☠", "applicants": -1, "no_leave": true, "inform": 2.0, "mood_cap": 70, "no_chatter": true,
@@ -1046,8 +1063,8 @@ static func act_off(key: String) -> bool:
 	{"stage": -1, "min": -19, "name": "엄격", "icon": "", "gaze_minutes": 60, "work_end": -60, "persuade": 0.1},
 	{"stage": 0, "min": -9, "name": "보통", "icon": "", "sus_gain": -0.1},
 	{"stage": 1, "min": 15, "name": "고마움", "icon": "♥", "leave_days": 1, "checkup_mood": 2},
-	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 4, "applicants": 1, "donate_no_mood": true, "militia": 2},
-	{"stage": 3, "min": 70, "name": "성녀 영주", "icon": "♥", "sus_decay": 4, "applicants": 1, "donate_no_mood": true, "militia": 3,
+	{"stage": 2, "min": 30, "name": "자애의 길", "icon": "♥", "sus_decay": 3, "applicants": 1, "donate_no_mood": true, "militia": 2},
+	{"stage": 3, "min": 70, "name": "성녀 영주", "icon": "♥", "sus_decay": 3, "applicants": 1, "donate_no_mood": true, "militia": 3,
 		"embrace": 90, "no_trial": true, "hospital_slots": 2, "volunteer_mood": 2},
 ]
 ## 하루 (새벽): 굶주린 영지민이 있으면 − · 노숙 0 · 굶주림 0이면 + · 기분 평균 scale_mood_at↑ + · 떠나려는 사람을 보내 줌 +
@@ -1071,12 +1088,9 @@ static func act_off(key: String) -> bool:
 @export var scale_prisoner_died: int = 1
 
 @export_group("저울과 게임 연결 (C-160, 임시)")
-## 공포 쪽 「늦은 근무」 (영주 지침): 저울이 이 값 이하면 켤 수 있음 (넘으면 자동으로 꺼짐) · 근무 끝 + 분 · 생산 + · 일한 사람 피로 하루 + · 켠 날마다 저울 −
-@export var late_shift_scale: int = -20
+## 공포의 길의 늦은 근무 (TerritoryLogic.works_late): 근무 끝 + 분 · 일한 사람 피로 하루 +
 @export var late_shift_minutes: int = 120
-@export var late_shift_eff: float = 0.15
 @export var late_shift_fatigue: int = 6
-@export var late_shift_scale_day: int = 1
 ## 자애 쪽 「자발적 일손」 · 공사 거들기: 저울이 이 값 이상이면 매 시각 노는 영지민 1명이 빈 칸에 스스로 앉음 · 대성공 + · 건축공이 짓는 현장마다 노는 영지민 1명이 거들면 공사 속도 +
 @export var volunteer_scale: int = 30
 @export var volunteer_crit: float = 0.05

@@ -141,7 +141,7 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 3,
 "from": 0,
-"goal": "집을 더 지어 모두 재우고 빈 침대 1칸 남기기 (공사 중에도)",
+"goal": "움막 하나 더 놓기 (공사 중에도)",
 "id": "p_beds",
 "night": false,
 "reward": {
@@ -149,7 +149,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "곡식 5",
 "ring": "BuildItem_hovel",
-"sebas": "바닥에서 자는 사람이 있습니다, 아가씨. 움막을 더 지으시지요. 빈 침대가 하나는 남아야 새로 오는 사람도 첫날부터 바닥에서 자지 않습니다.",
+"sebas": "바닥에서 자는 사람이 있습니다, 아가씨. 움막을 하나만 더 놓으시지요. 나머지는 나무가 모이는 대로 하시면 됩니다.",
 "title": "누울 자리"
 }, {
 "chapter": 4,
@@ -165,13 +165,13 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 4,
 "from": 0,
-"goal": "길목에서 늑대 떼에 몰린 사냥꾼 구하기",
+"goal": "북쪽 산길에서 늑대 떼에 몰린 사냥꾼 구하기",
 "id": "p_pack",
 "night": true,
 "reward": {},
 "reward_text": "하겐의 서약 · 한 획",
 "ring": "",
-"sebas": "숲에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
+"sebas": "북쪽 산길에 들어간 사냥꾼이 사흘째 안 나온답니다. 덫만 자꾸 는다는군요.",
 "title": "덫을 놓는 사냥꾼"
 }, {
 "chapter": 4,

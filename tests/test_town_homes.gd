@@ -432,31 +432,19 @@ func _test_scale_links() -> void:
 	# 새벽 소식 한 줄
 	var report: Array[String] = t.advance_day()
 	_check(report.any(func(l: String) -> bool: return l.begins_with("스스로 일을 찾은 영지민")) and book.self_found.is_empty(), "새벽 소식 「스스로 일을 찾은 영지민 n명」")
-	# 늦은 근무 (공포 쪽)
+	# 공포의 길: 시키지 않아도 늦게까지 일함
 	var h := _flat()
 	var hy := _built(h, "lumber_yard", Vector2i(0, 0))
-	h.rule_scale = -19
-	_check(not h.can_late_shift() and not h.set_late_shift(true), "저울 −19: 「늦은 근무」 못 켬")
+	h.rule_scale = -9
+	_check(not h.works_late() and h.work_end() == h.work_hours * 60, "보통: 근무는 정한 시간까지")
 	h.rule_scale = -20
-	var end0: int = h.work_end()
-	var eff0: float = h._efficiency_raw(hy)
-	_check(h.set_late_shift(true) and h.late_shift, "저울 −20: 「늦은 근무」 켬")
-	_check(h.work_end() == mini(h.work_hours * 60 + 120, h.rules.work_hours_max * 60) and h.work_end() > end0, "근무 +2시간 (엄격의 1시간 일찍 대신, %d → %d분)" % [end0, h.work_end()])
-	_check(is_equal_approx(h._efficiency_raw(hy) - eff0, h.rules.late_shift_eff), "생산 +15%")
+	_check(h.works_late() and h.work_end() == mini(h.work_hours * 60 + h.rules.late_shift_minutes, h.rules.work_hours_max * 60), "공포의 길: 근무 +2시간 (%d분)" % h.work_end())
 	h.book.people.clear()
 	var w: Dictionary = h.book.add(h.book.make("migrant", "human", {"name": "라", "skills": {"wood": 1}}))
 	w.fatigue = 10
 	h.book.seat(w, int(hy.uid))
 	h._close_work_day()
 	_check(int(w.fatigue) == 10 + h.rules.late_shift_fatigue, "일한 사람 피로 하루 +6 (%d)" % int(w.fatigue))
-	var lines: Array[String] = []
-	h.scale_ledger.clear()
-	h._scale_daily(lines)
-	_check(lines[-1].contains("늦은 근무 -1") and h.rule_scale == -20 - 1 + h.rules.scale_drift, "켠 날마다 저울 −1 (%s)" % lines[-1])
-	var copy := TerritoryLogic.from_dict(h.map, h.rules, JSON.parse_string(JSON.stringify(h.to_dict())))
-	_check(copy.late_shift, "저장 · 불러오기: 늦은 근무 그대로")
-	h.add_scale(15, "시험")
-	_check(not h.late_shift and h.work_end() == h.work_hours * 60, "저울이 −20을 넘으면 저절로 꺼짐")
 
 
 func _test_resume_spots() -> void:

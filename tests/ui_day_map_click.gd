@@ -132,7 +132,7 @@ func _run() -> void:
 	var minute: float = scene.minute
 	await _frames(10)
 	_check(scene.minute == minute, "보는 동안 시계 멈춤")
-	_check(w._night.pins.values().all(func(p: Dictionary) -> bool: return String(p.kind) in ["boss", "core", "clue", "base", "abduct"]), "정해진 것만 (무작위 무리 없음)")
+	_check(w._night.pins.values().all(func(p: Dictionary) -> bool: return String(p.kind) in ["boss", "core", "clue", "base", "abduct", "rescue", "prep"]), "정해진 것만 (무작위 무리 없음)")
 	await _shot("4_map_mid.png")
 	await _click(w.get_global_transform() * w._site_pos("w_t1"))
 	await _frames(20)

@@ -75,6 +75,7 @@ func _run() -> void:
 	gs = root.get_node("GameState")
 	await _guide_toggle()
 	gs.start_test_run("res://data/run/test_mid_day6.json")
+	gs.run = RunState.from_dict(gs.run.plan, JSON.parse_string(JSON.stringify(gs.run.to_dict())))  # 테스트 영지의 옛 값 (브란 ★1 …)은 불러올 때 지금 규칙으로 바뀌므로 먼저 한 번 거침
 	gs.run.territory.guide_on = false
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(6)
@@ -107,6 +108,7 @@ func _run() -> void:
 	await _press("PauseSave")
 	_check(FileAccess.file_exists(gs.manual_path) and _find("PauseNote").text.begins_with("저장했어요"), "낮 저장 → 「%s」" % _find("PauseNote").text)
 	await _shot("pause_saved")
+	gs.run.quests.update([] as Array[String])  # 불러오면 할 일을 한 번 다시 셈
 	var before: Dictionary = JSON.parse_string(_snapshot())
 	await _press("PauseSettings")
 	_check(_find("SetVolume") != null and _find("StorageToggle") != null, "환경설정")
@@ -141,6 +143,7 @@ func _run() -> void:
 	await _frames(6)
 	var diff: Array = []
 	for d: Dictionary in [before, after]:
+		d.quests.main_done = (d.quests.main_done as Array).filter(func(k: String) -> bool: return not k.contains(":"))  # 세바스가 이미 말했나 (said: · title:)는 새 화면이 뜨며 채움
 		d.territory.erase("guide")  # 안내 끔이면 새 화면이 뜨자마자 「본 것」으로 채움
 	_diff(before, after, "", diff)
 	_check(current_scene != scene and not paused and current_scene.scene_file_path == gs.TERRITORY_SCENE, "불러오기 → 영지 새로 뜸")

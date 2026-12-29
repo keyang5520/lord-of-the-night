@@ -1,6 +1,6 @@
 # 1막 줄거리 「쫓겨난 자의 마을」 (v4.0 · 2026-12-18 C-132: 복수 이야기 · 이름)
 
-> ⚠ 옛 말 정리 전 (`changes/draft/old-changes-leftovers.md`): 「혈창고」 같은 옛 말이 남아 있음 (혈창고 → 병원 · 영주 집, 구울 없음, 일꾼 · 일손 → 건물 칸 일 (C-052)). 고칠 일은 `draft/early-game.md` 정할 것
+> ⚠ 옛 말 정리 전: 「혈창고」 같은 옛 말이 남아 있음 (혈창고 → 병원 · 영주 집, 구울 없음, 일꾼 · 일손 → 건물 칸 일 (C-052)). 고칠 일은 `changes/draft/open-decisions.md`
 
 > 기획 가이드 G3 (+ G4 이웃 영지). 날짜 끝이 없는 1막 (목표 약 12일): 이웃 영지 넷, 영지마다 강적 셋 (강적 · 문지기 · 핵심부 영주), 동료 6명 (`systems/companion-roster.md`, 아벨 · 가렛 · 니엘은 2막)에 맞춘 뼈대예요. 규칙은 `systems/field-play.md` 5 · 10장 · `systems/rivals.md`.
 > 톤: 어두운 고딕 + 블랙유머. 대사는 `writer`가 나중에 다듬어요. 2 · 3막은 아직 초안 (`changes/draft/revenge-story.md`).

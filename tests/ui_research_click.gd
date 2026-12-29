@@ -135,6 +135,14 @@ func _run() -> void:
 	if win == null:
 		quit(1)
 		return
+	_check(win.selected == "farming" and win.node_buttons.size() <= 6 and win.node_buttons.keys().all(func(id: String) -> bool: return win.state_of(id) != "locked"), "첫 연구 전: 할 수 있는 것만 · 농사부터 %s" % [win.node_buttons.keys()])
+	await _snap("research_first")
+	win.close()
+	await _frames(3)
+	t.research.done["farming"] = true
+	await _click(cellar.cell_to_screen(Vector2(6.5, 4.0)))
+	await _frames(3)
+	win = scene.research_screen
 	var letters: Array = win._node_parts.keys().filter(func(id: String) -> bool: return win._node_parts[id][2] is Label)
 	_check(win._node_parts.size() > 24 and letters.is_empty(), "글자 한 자로 나오는 연구 칸 없음 (C-286) %s" % [letters])
 	_check(win.selected == "woodwork" and win.start_button != null and not win.start_button.disabled, "처음엔 「연구 가능」 첫 칸 (목공) · 버튼 초록")

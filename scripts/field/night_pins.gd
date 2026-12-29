@@ -422,6 +422,33 @@ func place_oath_rescues(list: Array[Dictionary]) -> void:
 		night.recruit_points[at] = "oath:" + String(info.named)
 		night.flags[Flags.SHOWN + at] = true
 		night.pins[at] = pin
+		if String(info.named) == "h_kas":
+			_calm_gallows_road()
+
+
+## 카스의 교수대로 가는 큰길: 첫 칸만 싸우고, 둘째 칸은 비고, 바로 앞 칸은 순찰병이 두고 간 모닥불 (한 번 숨 고르기).
+## 동료 둘로 길목 전투를 두세 번 치르고 닿으면 첫 자유로운 밤이 거의 패배로 끝났음. 구할 때까지 밤마다. 이야기가 선 자리는 안 건드림
+const GALLOWS_EMPTY: String = "e_t2"
+const GALLOWS_FIRE: String = "e_t3"
+
+
+func _calm_gallows_road() -> void:
+	var night: NightMapLogic = _n()
+	for at: String in [GALLOWS_EMPTY, GALLOWS_FIRE]:
+		var old: Dictionary = night.pins.get(at, {})
+		if at in [night.baron_site(), night.siege_site] or String(old.get("kind", "")) in ["boss", "core", "base", "baron", "siege", "rescue"] or ["side", "story", "guest", "village_quest", "prep"].any(func(key: String) -> bool: return old.has(key)):
+			continue
+		night.pins.erase(at)
+		if at == GALLOWS_EMPTY:
+			if not night.reserved.has(at):
+				night.reserved.append(at)  # 옆길 · 작은 일도 이 밤은 안 놓음
+			continue
+		var fire: Dictionary = make_pin("breath", at, [] as Array[NightEventData])
+		fire.battles = []
+		fire.title = "꺼져 가는 모닥불"
+		fire.road_fire = true
+		night.flags[Flags.SHOWN + at] = true
+		night.pins[at] = fire
 
 
 ## 4일 밤 모닥불 옆의 요나스 (LieThread, 새 이야기): 이 밤 나그네는 이 사람뿐. 지나는 길목이라 꼭 만나고, 하나를 골라야 지나감
@@ -449,7 +476,7 @@ func _place_prep_pin(info: Dictionary) -> void:
 	var at: String = String(info.site)
 	if night.map.site(at).is_empty() or at in [night.baron_site(), night.siege_site] or String((night.pins.get(at, {}) as Dictionary).get("kind", "")) == "rescue":
 		return
-	if String(info.id) == "powder":  # 메인 퀘스트가 가리키는 자리라 옮기지 않음 (C-332, reserved_sites로 비워 둠)
+	if String(info.id) in ["powder", "love", "fear"]:  # 메인과 길의 옆길은 정해진 자리에서 (이미 지나간 칸이라도 이 밤 다시)
 		night.reopen(at)
 	if night.spent_site(at):  # 끝난 칸이면 가까운 안 끝난 칸에서 (C-332)
 		at = night.open_near(at)
@@ -779,8 +806,8 @@ func _place_clues(events: Array[NightEventData]) -> void:
 				night.pins[at] = pin
 
 
-## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 길목 (서 3칸)이 하겐 구출 (낮 준비가 덜 됐어도).
-## 하겐을 이미 구한 전 저장 (C-228 ~ C-309)은 길목에 늑대 넷
+## 서장의 고정 핀 목록. 새 이야기 (C-320)는 서 4칸이 브란 구출 (1일 밤), 그 밤 귀환 뒤의 밤부터는 북쪽 산길 (북 3칸)이 하겐 구출 (낮 준비가 덜 됐어도).
+## 하겐을 이미 구한 전 저장 (C-228 ~ C-309)은 길목 (서 3칸)에 늑대 넷
 func first_night_entries() -> Array:
 	var night: NightMapLogic = _n()
 	var list: Array = night.map.tutorial.get(1, [])

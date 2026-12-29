@@ -34,7 +34,12 @@ func _snap(file: String) -> void:
 	root.get_texture().get_image().save_png(_shot.path_join(file + ".png"))
 
 
+## 1막에서 꺼 둔 일을 이 테스트에서만 켬 (붙잡고 있어야 캐시가 안 풀림)
+var _act_rules: TerritoryRules = load("res://data/territory/rules.tres")
+
+
 func _run() -> void:
+	_act_rules.act1_off = PackedStringArray(Array(_act_rules.act1_off).filter(func(id: String) -> bool: return not ["wanted_hide"].has(id)))
 	await process_frame
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")

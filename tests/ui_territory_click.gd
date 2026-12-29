@@ -104,7 +104,12 @@ func _rect(c: Control) -> Rect2:
 	return Rect2(c.global_position, c.size)
 
 
+## 1막에서 꺼 둔 일을 이 테스트에서만 켬 (붙잡고 있어야 캐시가 안 풀림)
+var _act_rules: TerritoryRules = load("res://data/territory/rules.tres")
+
+
 func _run() -> void:
+	_act_rules.act1_off = PackedStringArray(Array(_act_rules.act1_off).filter(func(id: String) -> bool: return not ["board_news", "contract", "wanted_hide"].has(id)))
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	var plan: RunPlan = load(gs.FIELD_PLAN)
@@ -3287,7 +3292,7 @@ func _test_journal(scene: Control) -> void:
 	_check(scene.find_child("JournalButton", true, false) != null and (scene.find_child("JournalButton", true, false) as Button).text.contains("•"), "「일지」 버튼에 새 서브 점")
 	await _key(KEY_J)
 	await process_frame
-	var w: JournalWindow = scene._journal
+	var w: JournalWindow = scene.journal
 	_check(is_instance_valid(w) and w.find_child("JournalTab_main", true, false) != null and not q.dot, "J → 일지 창 (탭 셋) · 점 사라짐")
 	if not is_instance_valid(w):
 		return
@@ -3335,12 +3340,12 @@ func _test_journal(scene: Control) -> void:
 		_check(labels.all(func(l: Node) -> bool: return (l as Label).get_global_rect().end.x <= panel.get_global_rect().end.x) and root.get_visible_rect().encloses(panel.get_global_rect()), "일지 %s: 창 안에 다 들어옴" % id)
 	await _key(KEY_ESCAPE)
 	await process_frame
-	_check(not is_instance_valid(scene._journal), "Esc → 닫힘")
+	_check(not is_instance_valid(scene.journal), "Esc → 닫힘")
 	(scene.find_child("SideTodo_sq_south", true, false) as Button).pressed.emit()
 	await process_frame
-	_check(is_instance_valid(scene._journal) and scene._journal.tab == "sub" and scene._journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
-	if is_instance_valid(scene._journal):
-		scene._journal.close()
+	_check(is_instance_valid(scene.journal) and scene.journal.tab == "sub" and scene.journal.picked == "sq_south", "✦ 줄 클릭 → 일지 그 서브")
+	if is_instance_valid(scene.journal):
+		scene.journal.close()
 	await process_frame
 
 

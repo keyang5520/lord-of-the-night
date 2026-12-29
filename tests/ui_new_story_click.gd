@@ -269,7 +269,7 @@ func _run() -> void:
 	_check(gs.run.opening.is_done("p_return1") and not gs.run.opening.is_done("p_canteen"), "2일 아침: 할 일은 식당부터 (%s)" % gs.run.opening.current(false).id)
 	seen = await _follow(gs, scene, "h_canteen_up")
 	_check(seen == ["h_canteen", "h_owner", "h_storage", "h_canteen_up"], "식당 → 요리사 → 창고 → 식당 짓는 모습 (%s)" % [seen])
-	_check(gs.run.opening.chapter_shown == 3 and _talks.has("LedgerTalk"), "장 제목 먼저 · 식당 뒤에 장부 이야기 (%s)" % [_talks])
+	_check(gs.run.opening.chapter_shown == 3 and not _talks.has("LedgerTalk"), "2일에는 장 제목만, 장부 이야기는 3일 (%s)" % [_talks])
 	_check(_talks.has("coffin") and t.research.open and (t.research.current == "farming" or t.research.done.has("farming")) and gs.run.opening.is_done("p_farm"), "창고 뒤 「관과 책상」 → 고리만 따라 눌러 농사 연구 (%s %s)" % [_talks, _farm_path])
 	_check(gs.run.opening.current(false).id == "p_beds" and not t.buildings.any(func(b: Dictionary) -> bool: return b.id == "farm"), "농사 다음은 누울 자리 · 농장 짓기는 안 시킴 (%s)" % gs.run.opening.current(false).id)
 	print("  창고 놓은 때 %02d:%02d 나무 %d" % [t.minute / 60, t.minute % 60, t.wood])
@@ -288,9 +288,9 @@ func _run() -> void:
 			break
 		await process_frame
 	print("  지금 줄: %s · 고리 %s · 말함 %s · 꼭 %s · 창 %s" % [gs.run.opening.line(false), gs.first_guide.ringing(), scene._opening_said, scene.guide_flow.hard_active(), scene.windows_up()])
-	_check(said.contains("빈 침대") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
+	_check(said.contains("하나만 더") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
 	await _close_dialogs(gs)
-	var beds_short: int = t.book.people.size() + t.hunters.size() + OpeningQuest.SPARE_BEDS - t.housing()
+	var beds_short: int = OpeningQuest.BEDS_GOAL - t.housing()
 	t.gain("wood", maxi(int(t.build_cost("hovel").get("wood", 0)) * beds_short - t.wood, 0))  # 나무가 모이기를 기다리지 않음
 	for y in range(0, 60, 3):
 		for x in range(0, 96, 3):

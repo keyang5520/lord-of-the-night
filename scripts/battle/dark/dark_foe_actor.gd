@@ -34,6 +34,23 @@ var _last_judge: float = 0.0
 var _winding: bool = false
 
 
+## 이름 없는 우리 편 (민병 · 하룻밤 용병 · 늑대 원군)이 빌려 입는 그림. 이 표에도 없으면 null (동그라미)
+const GUEST_AS: Dictionary = {"militia": "vigilante", "guest_hired": "bounty_hunter"}
+
+
+static func guest(unit: DarkUnit) -> DarkFoeActor:
+	var look_id: String = String(unit.data.get_meta(GuestIds.LOOK, unit.data.id))
+	look_id = String(GUEST_AS.get(look_id, look_id))
+	if of(unit) == null and not _table.has(look_id):
+		return null
+	var made := DarkFoeActor.new(look_id)
+	made.face = 1
+	if made._off != null:  # 우리 편은 횃불을 안 듦
+		made._on = made._off
+		made.tex = made._off
+	return made if made.tex != null else null
+
+
 ## 이 적의 그림. 없으면 null (동그라미)
 static func of(unit: DarkUnit) -> DarkFoeActor:
 	if _table.is_empty():

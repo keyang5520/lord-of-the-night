@@ -1428,7 +1428,19 @@ func _cam_at() -> Vector2:
 		return _tour_at
 	if _look_on:
 		return _look
-	return _spread_pos(_night.site)
+	return _home_cam(_span())
+
+
+## 따로 옮겨 보지 않을 때: 영주를 가운데. 목표로 가는 다음 칸이 위쪽 시계 창 뒤에 숨으면 (성에서 북쪽 산길) 그 칸이 보일 만큼만 위로
+const NEXT_TOP: float = 125.0
+
+
+func _home_cam(span: float) -> Vector2:
+	var at: Vector2 = _spread_pos(_night.site)
+	if _full_map or _goal_next == "":
+		return at
+	at.y = minf(at.y, _spread_pos(_goal_next).y + (map_rect.size.y / 2.0 - NEXT_TOP) / span)
+	return at
 
 
 func _site_pos(site_id: String) -> Vector2:
@@ -2838,6 +2850,8 @@ func quest_rows() -> Array[Dictionary]:
 			for at: String in _night.pins:
 				if String((_night.pins[at] as Dictionary).get("kind", "")) == "trap_box" and not bool((_night.pins[at] as Dictionary).get("done", false)):
 					main_at = at
+		if bool(star.get("wait", false)):  # 할 일을 끝냈으면 더 사냥할 까닭을 (QuestLog.wait_line)
+			main = q.wait_line(main, _night.loot, _night.sus.spy and not _night.sus.fought.has("east"))
 		out.append({"text": "★ " + main, "at": main_at})
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
@@ -2924,7 +2938,7 @@ func show_site(at: String) -> void:
 		return
 	_peek_left = 0.0
 	_tour_marks = []
-	await _tour_move(_spread_pos(_night.site), home_zoom, 0.0)
+	await _tour_move(_home_cam(maxf(BASE_SIZE.y * home_zoom, maxf(map_rect.size.x, map_rect.size.y))), home_zoom, 0.0)
 	if not is_inside_tree():
 		return
 	_tour_on = false
@@ -3060,7 +3074,7 @@ func _opening_tick() -> void:
 	if not done.is_empty() or chapter > 0:
 		var cur: Dictionary = _run.opening.current(true)
 		if not cur.is_empty() and String(cur.sebas) != "":
-			var at: String = String(OpeningQuest.STEP_SITES.get(String(cur.id), ""))
+			var at: String = _run.opening.step_site(String(cur.id))
 			if String(cur.id) == "p_return2" and _night.side_open():  # 송곳니 뒤에 열린 옆길 (C-269)
 				say_step = func() -> void: _tour([{"at": NightMapLogic.SIDE_PATH.keys(), "names": ["새로 열린 옆길", "", ""], "zoom": TOUR_CLOSE, "line": SIDE_PATH_LINE}])
 			elif at != "":  # 말하는 자리를 지도에서 바로 보여 줌 (C-267)
@@ -3155,7 +3169,7 @@ func _tour(stops: Array, then: Callable = Callable()) -> void:
 		if not GameStore.now.guide_is_on():  # 「안내 그만 보기」
 			break
 	_tour_marks = []
-	await _tour_move(_spread_pos(_night.site), home_zoom, 0.0)
+	await _tour_move(_home_cam(maxf(BASE_SIZE.y * home_zoom, maxf(map_rect.size.x, map_rect.size.y))), home_zoom, 0.0)
 	if not is_inside_tree():
 		return
 	_tour_on = false
@@ -3270,4 +3284,6 @@ func _draw_fog_walls(c: Control) -> void:
 		var pos: Vector2 = _site_pos(id)
 		for i in 3:
 			c.draw_circle(pos + Vector2((i - 1) * 9.0, sin(i * 2.0) * 4.0), SITE_RADIUS * 1.6, Color(0.45, 0.46, 0.6, 0.35))
+		if _tour_on and _tour_marks.any(func(m: Dictionary) -> bool: return absf(pos.x - _site_pos(String(m.id)).x) < 110.0 and absf(pos.y - _site_pos(String(m.id)).y + SITE_RADIUS + 34.0) < 34.0):  # 가리키는 자리의 이름표를 가리지 않게
+			continue
 		c.draw_string(NightMapArt.font(15), pos + Vector2(-30, 5), "안개", HORIZONTAL_ALIGNMENT_CENTER, 60, 15, Color(0.95, 0.95, 1.0, 0.9))

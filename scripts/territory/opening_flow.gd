@@ -230,6 +230,17 @@ static func play_opening(scene: TerritoryScene) -> void:
 	layer.add_child(cut)
 
 
+## 「장부에 오르기」를 들을 때인가: 3일 대장간을 놓은 뒤 (새 굴뚝 연기), 늦어도 3일 12:00. 2일 아침엔 장 제목 · 식당 · 「관과 책상」이 이미 몰려 있음
+const LEDGER_DAY: int = 3
+const LEDGER_LATEST_MINUTE: int = 360
+
+
+static func ledger_due(op: OpeningQuest, t: TerritoryLogic) -> bool:
+	if t.audit.ledger_told or not op.is_done("p_canteen") or t.day < LEDGER_DAY:
+		return false
+	return t.day > LEDGER_DAY or op.is_done("p_smithy") or t.minute >= LEDGER_LATEST_MINUTE
+
+
 ## 오프닝 창 (C-136 「장부에 오르기」): 개간 신청 · 7일 감찰 소식 → 안내를 받을지 → 갈림길 면접
 static func _show_opening(scene: TerritoryScene) -> void:
 	# 세바스 대화창 (2026-12-09): 화면 아래, 클릭하면 다음 말 → 마지막 말에서 안내를 받을지

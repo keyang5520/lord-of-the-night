@@ -338,12 +338,13 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData) -> void:
 	if encounter.dark_kind == "finale" and logic.get_result() == BattleOutcome.Result.VICTORY:
 		carried_blood = maxi(carried_blood, BaronRules.kept().finale_blood)
 	thirst_gauge = logic.thirst_gauge  # 갈증 게이지는 밤 동안 이어짐 (C-128)
+	var healer: bool = logic.units.any(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and u.data.talent == "aid")
 	for unit in logic.units:
 		if unit.team != BattleUnit.Team.PLAYER:
 			continue
 		hp[unit.data.id] = unit.hp
 		if encounter.dark_kind == "finale" and unit.hp > 0 and logic.get_result() == BattleOutcome.Result.VICTORY:  # 결전 사이 숨 고르기
-			hp[unit.data.id] = mini(unit.hp + roundi(unit.data.max_hp * BaronRules.kept().finale_rest), unit.data.max_hp)
+			hp[unit.data.id] = mini(unit.hp + roundi(unit.data.max_hp * (BaronRules.kept().finale_rest if healer else BaronRules.kept().finale_rest_alone)), unit.data.max_hp)
 		if unit.data.is_lord and unit.hp <= 0 and logic is DarkBattleLogic:  # 새 전투에서 쓰러진 영주 (쫓겨 돌아옴 · 강한 몹 · 결전): 세바스가 끌고 옴 → HP 1
 			hp[unit.data.id] = 1
 		if unit.hp <= 0 and not unit.data.is_lord and not injured.has(unit.data.id):
@@ -2413,11 +2414,13 @@ func reserved_sites() -> Array[String]:
 	return out
 
 
-## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 길목에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
+## 새 이야기: 1일 밤 귀환을 끝낸 뒤의 밤이면 북쪽 산길에 하겐 구출을 엶 (식당 · 창고 준비와 상관없음 — 송곳니 굴만 준비를 봄)
 ## keep = 진짜 밤 (런에도 남겨 서장 줄이 그 밤의 출발 · 구출 단계로 넘어감), false = 낮에 보는 지도 (런은 안 바뀜)
 func _open_pack(night: NightMapLogic, keep: bool) -> void:
 	if opening.active() and opening.done.has(OpeningQuest.RETURN_STEPS[0]):
 		night.flags[NightMapLogic.PACK_OPEN_FLAG] = true
+		if night.north_open():  # 가 본 적 없는 땅이라 그 자리를 미리 밝힘
+			night.flags[Flags.SHOWN + NightMapLogic.HAGEN_SITE] = true
 		if keep:
 			field_flags[NightMapLogic.PACK_OPEN_FLAG] = true
 
@@ -3193,8 +3196,9 @@ func add_hired(encounter: EncounterData) -> void:
 	var guest: UnitData = (Units.of("militia") as UnitData).duplicate()
 	guest.id = HIRED_ID
 	guest.display_name = "용병"
-	guest.max_hp = 90 + 14 * level
-	guest.attack = 9 + 2 * level
+	var rules: BaronRules = BaronRules.kept()
+	guest.max_hp = roundi(rules.hired_hp[0] + rules.hired_hp[1] * level)
+	guest.attack = roundi(rules.hired_atk[0] + rules.hired_atk[1] * level)
 	guest.defense = 3 + level / 2
 	Units.extra[guest.id] = guest
 	encounter.party.append(guest)
@@ -3210,6 +3214,7 @@ func _add_reserve_ally(encounter: EncounterData, enemy_id: String) -> void:
 		return
 	var guest: UnitData = base.duplicate()
 	guest.id = GuestIds.RESERVE
+	guest.set_meta(GuestIds.LOOK, enemy_id)
 	guest.display_name = base.display_name + " (원군)"
 	var mult: Array[float] = BaronRules.kept().militia_mult if ours else BaronRules.kept().ally_mult
 	guest.max_hp = roundi(guest.max_hp * mult[0])

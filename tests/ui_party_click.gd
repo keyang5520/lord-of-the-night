@@ -97,6 +97,7 @@ func _run() -> void:
 	t.buildings.append({"uid": t.next_uid, "id": "hunters_guild", "pos": Vector2i(2, 2), "days_left": 0, "assigned": "", "level": 1, "upgrading": false,
 		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 	t.next_uid += 1
+	var x: String = run.add_hunter(1, "warrior")  # 늘 파티에 있는 한 사람 (길드 1레벨 = 3칸)
 	var a: String = run.add_hunter(1, "warrior")
 	var b: String = run.add_hunter(2, "archer")
 	var c: String = run.add_hunter(3, "beast")
@@ -113,8 +114,8 @@ func _run() -> void:
 	if is_instance_valid(scene.map_scene):
 		scene.map_scene.queue_free()
 	await _frames(3)
-	print("[합류: 빈 칸 둘은 저절로, 셋째부터 밖]")
-	_check(run.party_pick == [a, b] and run.hunter_slots() == 2, "길드 1레벨 = 2칸, 먼저 온 둘이 파티 (%s)" % [run.party_pick])
+	print("[합류: 빈 칸 셋은 저절로, 넷째부터 밖]")
+	_check(run.party_pick == [x, a, b] and run.hunter_slots() == 3, "길드 1레벨 = 3칸, 먼저 온 셋이 파티 (%s)" % [run.party_pick])
 	_check(scene.event_lines.any(func(l: String) -> bool: return l.contains("파티 칸이 찼습니다")), "칸이 차서 밖 → 기록 「파티 칸이 찼습니다」")
 
 	print("[영주 동그라미 → 「파티」]")
@@ -129,20 +130,20 @@ func _run() -> void:
 	_check(_find(scene, "PartySlot_lord") != null and _find(scene, "PartySlot_" + a) != null and _find(scene, "PartySlot_" + b) != null, "칸 줄: 미라벨 + 고른 둘")
 	_check(_find(scene, "PartySlot_locked") != null, "다음 레벨 칸 🔒")
 	var head: Label = _find(scene, "PartyHead")
-	_check(head != null and head.text.contains("2 / 2칸"), "「영주 + 동료 2 / 2칸」 (%s)" % (head.text if head != null else "?"))
+	_check(head != null and head.text.contains("3 / 3칸"), "「영주 + 동료 3 / 3칸」 (%s)" % (head.text if head != null else "?"))
 	_check(_card(scene, d) != null and _card(scene, d).modulate.a < 0.9, "다친 동료 카드는 흐림")
 
 	print("[누르기: 꽉 찬 칸 거절 → 빼기 → 넣기]")
 	await _press(_card(scene, c))
 	var msg: Label = _find(scene, "PartyMsg")
-	_check(run.party_pick == [a, b] and msg != null and msg.text.contains("칸이 찼습니다"), "꽉 찬 칸에 넣기 → 거절 한 줄 (%s)" % (msg.text if msg != null else "?"))
+	_check(run.party_pick == [x, a, b] and msg != null and msg.text.contains("칸이 찼습니다"), "꽉 찬 칸에 넣기 → 거절 한 줄 (%s)" % (msg.text if msg != null else "?"))
 	await _press(_find(scene, "PartySlot_" + a))
-	_check(run.party_pick == [b], "파티 칸의 동료를 누르면 빠짐")
+	_check(run.party_pick == [x, b], "파티 칸의 동료를 누르면 빠짐")
 	await _press(_card(scene, c))
-	_check(run.party_pick == [b, c], "밖의 카드를 누르면 빈 칸으로 (%s)" % [run.party_pick])
+	_check(run.party_pick == [x, b, c], "밖의 카드를 누르면 빈 칸으로 (%s)" % [run.party_pick])
 	_check(_card(scene, c) == null and _find(scene, "PartySlot_" + c) != null and _card(scene, a) != null, "파티에 든 동료는 위 칸에만, 빠진 동료는 아래 카드에만")
 	await _press(_card(scene, d))
-	_check(run.party_pick == [b, c], "다친 동료는 눌러도 안 들어감")
+	_check(run.party_pick == [x, b, c], "다친 동료는 눌러도 안 들어감")
 	await _press(_find(scene, "PartySlot_" + b), MOUSE_BUTTON_RIGHT)
 	_check(scene.lord_menu.status.visible, "오른쪽 클릭 → 상태창")
 
@@ -183,7 +184,7 @@ func _run() -> void:
 	await _frames(10)
 	_check(current_scene.scene_file_path == gs.NIGHT_MAP_SCENE, "[예] → 밤 지도 (%s)" % current_scene.scene_file_path)
 	var night: NightMapLogic = gs.night_map
-	_check(night != null and night.party_ids == ["lord", b, c], "밤 지도 파티 = 고른 순서 (%s)" % [night.party_ids if night != null else []])
+	_check(night != null and night.party_ids == ["lord", x, b, c], "밤 지도 파티 = 고른 순서 (%s)" % [night.party_ids if night != null else []])
 
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(0 if _failures == 0 else 1)

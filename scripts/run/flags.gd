@@ -54,6 +54,7 @@ const ERRAND_DAY: String = "errand_day:"  # 세바스 심부름을 보낸 날
 const ACT1_BARON: String = "act1_baron:"  # 남작의 끝
 const RING: String = "ring:"  # 반지
 const TOLD: String = "told:"  # 한 번만 하는 말
+const MENACE_SEEN: String = "menace_seen:"  # 노림의 종류마다 답을 알려 준 횟수
 const RULE_TOLD: String = "rule_told:"  # 공포 · 자애의 길 안내
 const BLOOD_TOLD: String = "blood_told:"  # 피의 길 안내
 
@@ -67,6 +68,9 @@ const VARG_ROAD: String = "varg_road"  # 금니의 길을 앎
 const VARG_COIN: String = "varg_coin"  # 금니의 동전
 const VANGUARD: String = "vanguard"  # 선발대 방어전 (held · lost)
 const PREP10_PICK: String = "prep10_pick"  # 10일 준비에서 고른 것
+const ROAD10: String = "road10"  # 10일 옆길이 어느 길의 일인가 (love · fear · wolf), 준비를 고를 때 굳음
+const ROAD10_DAY: String = "road10_day"  # 그 옆길이 열린 밤
+const ROAD10_END: String = "road10_end"  # 그 옆길의 끝 (home · guide · drink · letter · missed)
 const WOLF_PEACE_UNTIL: String = "wolf_peace_until"  # 늑대 마을 휴전이 끝나는 날
 const ALIBI: String = "alibi"  # 알리바이를 지켰나
 const ALIBI_SLIP: String = "alibi_slip"  # 알리바이가 샌 까닭

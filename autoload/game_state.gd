@@ -174,15 +174,24 @@ func guide_busy() -> bool:
 
 # ── 런 ────────────────────────────────────────────────
 
+## 한 판에만 사는 값을 비움. 새 게임 · 불러오기 · 끝내기가 모두 부름: 하나라도 남으면 새 판의 밤 전투가 앞 판의 방어전으로 열림
+func _reset_session() -> void:
+	dungeon = null
+	selected_encounter = null
+	night_map = null
+	field_encounter = null
+	field_region_chosen = false
+	prep_from_territory = false
+	hunters_battle = false
+
+
 func start_new_run(plan_path: String = FIELD_PLAN) -> void:
+	_reset_session()
 	run = RunState.new(load(plan_path))
 	run.rng.randomize()
 	run.start()
 	if run.territory != null:
 		run.territory.wood = run.territory.rules.oath_start_wood
-	selected_encounter = null
-	night_map = null
-	field_encounter = null
 	for path: String in [suspend_path, dawn_path, dawn_prev_path, manual_path]:
 		_remove_save(path)
 	save_run()
@@ -323,16 +332,10 @@ func load_run(path: String = "") -> bool:
 	var real: String = _readable_save(path) if path != "" else ""
 	if real == "":
 		return false
-	dungeon = null  # 던전 시험판 도중 불러오기 (C-324): 본편 전투가 던전으로 돌아가지 않게
+	_reset_session()
 	var parsed: Dictionary = _parse_save(real)
 	run = RunState.from_dict(load(String(parsed.plan)), parsed)
 	run.rng.randomize()
-	selected_encounter = null
-	night_map = null
-	field_encounter = null
-	field_region_chosen = false
-	prep_from_territory = false
-	hunters_battle = false
 	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(NightMapLogic.renamed_site(String(parsed.night_map.site))).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
 		night_map.rng.randomize()
@@ -568,10 +571,8 @@ func delete_dawn() -> void:
 
 
 func end_run() -> void:
-	dungeon = null
+	_reset_session()
 	run = null
-	night_map = null
-	field_encounter = null
 
 
 ## 저장 파일은 있는데 지난 이야기의 것이라 못 여나 (타이틀 「이어하기」 글)

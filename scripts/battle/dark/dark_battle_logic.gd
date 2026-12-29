@@ -369,7 +369,7 @@ func start() -> void:
 	if _started:
 		return
 	_started = true
-	calls_left = dark.calls_per_battle if calls_open() else 0
+	_refill_calls()
 	for i in stage.light_spots.size():
 		var kind: int = DarkTypes.LIGHT_IDS.get(stage.light_kinds[i], DarkTypes.Light.CAMPFIRE)
 		var radius: float = stage.light_radii[i] if i < stage.light_radii.size() and stage.light_radii[i] > 0.0 else dark.campfire_radius
@@ -578,6 +578,8 @@ func step() -> void:
 			message.emit("%s 횃불을 들고 나타났다 — 낚아챈 자리에 횃불을 던진다" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 			tracker_arrived.emit(unit)
 	for unit in stage_units:
+		if unit.wary and not unit_lit(unit):  # 어둠에 들면 방금 본 손을 잊음
+			unit.wary = false
 		_tick_unit(unit, dt)
 		if check_over():
 			return
@@ -893,6 +895,16 @@ func calls_open() -> bool:
 	return dark.calls_per_battle > 0 and not kind in ["prologue", "opening"]
 
 
+## 부를 수 있는 횟수를 채움 (전투 시작 · 방어전의 웨이브마다): 동료가 많을수록 여러 번, 같은 동료는 한 번
+func _refill_calls() -> void:
+	var mates: int = 0
+	for unit in stage_units:
+		if unit.is_ally():
+			unit.called = false
+			mates += 1 if unit.talent != "" else 0
+	calls_left = dark.calls_per_battle + maxi(mates - dark.calls_crowd, 0) if calls_open() else 0
+
+
 ## 이 동료를 지금 부를 수 없는 이유 ("" = 부를 수 있음). 쓸 대상이 있는지는 불러 봐야 앎 (call_ally)
 func call_block_reason(unit: DarkUnit) -> String:
 	if not _started or is_over() or not calls_open():
@@ -906,6 +918,8 @@ func call_block_reason(unit: DarkUnit) -> String:
 			return "약속은 하나씩 (%d초)" % ceili(gimmick.call_wait())
 	elif calls_left <= 0:
 		return "이번 웨이브에서는 이미 불렀어요" if defense_mode else "이번 전투에서는 이미 불렀어요"
+	elif unit.called:
+		return "%s 이미 불렀어요 (남은 부르기 %d번)" % [BattleTypes.josa(unit.get_display_name(), "은", "는"), calls_left]
 	if not unit.on_stage():
 		return "쓰러져서 못 와요"
 	if unit.is_held():
@@ -923,6 +937,7 @@ func call_ally(unit: DarkUnit) -> String:
 		return String(DarkTypes.CALL_MISS.get(unit.talent, "지금은 쓸 데가 없어요"))
 	if gimmick == null or not gimmick.calls_each():
 		calls_left -= 1
+		unit.called = true
 	ally_called.emit(unit)
 	changed.emit()
 	return ""
@@ -1910,7 +1925,7 @@ func _defense_up(kind: String) -> int:
 func _spawn_wave() -> void:
 	var list: Array = later_waves.pop_front()
 	wave_index += 1
-	calls_left = dark.calls_per_battle if calls_open() else 0
+	_refill_calls()
 	for i in list.size():
 		add_foe(list[i] as UnitData, Vector2(dark.stage_width - dark.margin_side - 20.0 - 30.0 * (i % 2), dark.stage_height * (0.2 + 0.6 * float(i) / maxf(list.size() - 1, 1))))
 	message.emit("%d웨이브가 들어온다 (%d / %d)" % [wave_offset + wave_index + 1, wave_offset + wave_index + 1, waves_total()])
@@ -2204,9 +2219,19 @@ func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	return list
 
 
+## 빛 속 손의 피해 배율: 처음은 세지만, 버틴 적은 손을 봐서 다음부터는 잘 안 통함
+func lit_power(target: DarkUnit) -> float:
+	return dark.lit_wary_power if target.wary else dark.lit_snatch_power
+
+
+## 빛 속에서 버티면 손을 외우는 적인가. 강적 (장치가 따로 있음) · 망령 (빛 속에서만 잡힘) · 영주 혼자 · 서장은 빼고
+func _learns_hand(target: DarkUnit) -> bool:
+	return not target.data.is_boss and target.tag != "wraith" and not kind in ["prologue", "opening"] and not lord_solo()
+
+
 ## 불빛 속 낚아채기가 줄 피해 (누르기 전에 보여 줌)
 func lit_snatch_damage(target: DarkUnit) -> int:
-	return maxi(roundi(snatch_damage(target) * (dark.mark_mult if target.marked > 0.0 else 1.0) * dark.lit_snatch_power), 1)
+	return maxi(roundi(snatch_damage(target) * (dark.mark_mult if target.marked > 0.0 else 1.0) * lit_power(target)), 1)
 
 
 ## 지금 불빛 속에서 낚아채면 나를 볼 적 모두 (머리 위에 눈): 볼 사람 + 덤빌 적
@@ -2360,7 +2385,7 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 			for unit in stage_units:
 				if unit != target and unit.on_stage() and not unit.fleeing and _may_witness(unit):
 					seen.append(unit)
-	var amount: int = maxi(roundi(snatch_damage(target) * power * (dark.mark_mult if target.marked > 0.0 else 1.0) * (dark.lit_snatch_power if lit and not fang else 1.0)), 1)
+	var amount: int = maxi(roundi(snatch_damage(target) * power * (dark.mark_mult if target.marked > 0.0 else 1.0) * (lit_power(target) if lit and not fang else 1.0)), 1)
 	if beats != null and beats.one_blow(target):
 		amount = maxi(amount, target.hp + target.shield)
 	target.charmed = 0.0
@@ -2389,6 +2414,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	else:
 		damage(target, amount, null, {"snatch": true, "lit": lit})
 	var killed: bool = not target.is_active()
+	if lit and not killed and _learns_hand(target):
+		target.wary = true
 	if menace != null:
 		menace.touched(target, lit)
 	if target.tag == "silver" and not killed and carried_blood > 0:  # 은 수도사: 낚아채면 손이 덴다

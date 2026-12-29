@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_rules_keep.act1_off = PackedStringArray()  # 광장 축제 · 바람은 2막 몫: 여기서만 켬
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
 	_run("♥ 관계: 서로 좋아함 · 연인 · 부부 (C-256)", _test_bonds)
@@ -371,9 +372,10 @@ func _test_attitude() -> void:
 	_check(book.with_attitude("grudge").is_empty() and not t.secret.informant_at_gate(), "원망이 없으면 진격 밀고자도 없음")
 	# 효율: 겁먹음만 공포의 길 +10% · 경애 +5%
 	var eff_scared: float = book.efficiency(b)
+	var path_eff: float = RulePath.eff(t)
 	t.rule_scale = 0
 	var eff_plain: float = book.efficiency(b)
-	_check(is_equal_approx(eff_scared - eff_plain, 0.1), "공포의 길 효율 +10%%는 겁먹은 영지민이 받음 (%.2f → %.2f)" % [eff_plain, eff_scared])
+	_check(path_eff > 0.0 and is_equal_approx(eff_scared - eff_plain, path_eff), "공포의 길 효율은 일하는 영지민이 받음 (%.2f → %.2f)" % [eff_plain, eff_scared])
 	t.rule_scale = 60
 	_set_mood(t, b, 75)
 	var adore_eff: float = book.efficiency(b)

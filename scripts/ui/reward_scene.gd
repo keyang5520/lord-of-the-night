@@ -56,7 +56,7 @@ func _ready() -> void:
 	_refresh_loot()
 	_refresh_party()
 	if _run.spoils.picks_left <= 0:
-		_after_pick("오늘 밤은 여기까지입니다. 칙령을 내릴 만한 전리품은 아직 없습니다.")
+		_after_pick("")
 		return
 	GameStore.now.first("first_spoils")  # 처음 전리품 (C-061)
 	_show_offer()

@@ -1,8 +1,13 @@
 extends "res://tests/support/nightmap_test.gd"
 ## 종족 마을 · 거점
 
+var _act2: TerritoryRules  # 붙잡아 둠 (놓으면 캐시가 풀려 원래 규칙으로)
+
 
 func _tests() -> void:
+	_act2 = load("res://data/territory/rules.tres")  # 마을 의뢰는 2막 몫: 여기서만 켜고 재료도 원래대로
+	_act2.act1_off = PackedStringArray()
+	_act2.act1_swap = {}
 	ActGoods.off = true  # 2막 재료 표까지 봄 (1막 바꿈은 test_day_flow)
 	_run("C-117 포탈 거점: 마을 일 → 열림 → 출전 · 쉬기 · 밤 끝", _test_bases)
 	_run("C-112 ⑥: 마을 3곳 (늑대인간 · 고블린 · 망령)", _test_villages_more)

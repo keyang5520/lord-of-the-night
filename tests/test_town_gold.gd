@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_switch_on(["contract"])
 	_run("C-186: 금화 장부 (세율 · 급료 · 유지비 · 외상 → 태업 · 피의 압박 · 저장)", _test_wages)
 	_run("C-186: 고용 (숙련 지원자 · 구인 공고 · 떠나보내기) · 빵 팔기", _test_hiring)
 	_run("C-187: 상인 시세 (3일 · 찾는 것 · 장날 · 많이 팖) · 납품 계약 · 단골 · 저장", _test_shop_prices)
@@ -428,16 +429,17 @@ func _test_market() -> void:
 	var t := _flat()
 	t.rng.seed = 8
 	# ① 상점은 연구 「장사」로 열림 (C-189): 설계도 · 날짜 · 건물 수는 안 봄 → 끝나면 바로 지을 수 있고 상인이 찾아옴
-	t.day = 9
+	t.day = 8  # 9일이면 연구 없이도 저절로 열림
 	t.unlocks.opened.erase("shop")
 	t.research.open_cellar(t)
-	_check(t.build_lock("shop") == "지하 연구실: 「장사」 연구 뒤에 열립니다" and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
+	_check(t.build_lock("shop").begins_with("지하 연구실: 「장사」 연구 뒤에 열립니다") and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
 	_check(ResearchLogic.data("trade").parents == PackedStringArray(["ledger"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 전엔 연구도 회색 칸도 없음")
 	t.research.done["ledger"] = true
 	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 뒤 「장사」 연구 가능 · 상점 회색 칸")
 	t.research.done["trade"] = true
 	t.unlocks.check(t)
 	_check(t.build_lock("shop") == "" and t.unlocks.fresh.has("shop") and t.shop.visit_due(), "「장사」 끝 → 상점 열림 · 상인이 옴")
+	t.day = 9
 	# ② [나중에] → 3일 뒤 다시 (상점은 계속 지을 수 있음)
 	t.shop.postpone_visit()
 	t.day = 11
@@ -509,7 +511,7 @@ func _test_dark_merchant() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
 	var dm: DarkMerchantLogic = t.dark_merchant
-	_check(not dm.cart_due(7, true, 0.0) and dm.cart_due(8, true, 0.0) and not dm.cart_due(8, false, 0.0) and not dm.cart_due(8, true, 0.5), "8일 전엔 안 옴 · 초소 출전 밤엔 안 옴 · 30%")
+	_check(not dm.cart_due(t.rules.dark_from_day - 1, true, 0.0) and dm.cart_due(t.rules.dark_from_day, true, 0.0) and not dm.cart_due(t.rules.dark_from_day, false, 0.0) and not dm.cart_due(t.rules.dark_from_day, true, 0.5), "9일 전엔 안 옴 · 초소 출전 밤엔 안 옴 · 30%")
 	dm.last_visit_day = 8
 	_check(not dm.cart_due(10, true, 0.0) and dm.cart_due(11, true, 0.0), "들른 뒤 2밤은 안 옴")
 	t.rng.seed = 7

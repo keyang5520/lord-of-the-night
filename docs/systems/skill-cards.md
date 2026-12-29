@@ -100,4 +100,4 @@
 | 마르타 | 처형 (고유) | 12초 | HP 30% 이하인 적 | 배율 2.0, 쓰러뜨리면 대기 초기화 |
 | 오스릭 | 응급 물약 (고유) | 12초 | 아군 HP 50% 이하 | 그 아군 최대 HP 30% 회복 |
 
-- 동료 방향 스킬 (4장 표) · 특기 · 완성 보너스는 **임시 목록** (C-056, `changes/C-004` 55번). 최종 목록은 `changes/draft/renewal.md` 정할 것 2에서 정하면 `docs/data/units.csv` `levelup_skills` (① 3 · 6 · 9 → ② 3 · 6 · 9 순)와 `skills.csv`를 바꿔요.
+- 동료 방향 스킬 (4장 표) · 특기 · 완성 보너스는 **임시 목록** (C-056, `changes/C-004` 55번). 최종 목록은 `changes/draft/open-decisions.md`에서 정하면 `docs/data/units.csv` `levelup_skills` (① 3 · 6 · 9 → ② 3 · 6 · 9 순)와 `skills.csv`를 바꿔요.

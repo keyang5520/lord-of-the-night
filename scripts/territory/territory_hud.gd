@@ -476,7 +476,7 @@ func _refresh_people() -> void:
 	people_rows[0].tooltip_text = "영지민 기분 평균 (포로는 지하 감옥)\n%s\n누르면 영지민 목록" % _mood_top3()
 	_scale_bar.value = _t.rule_scale
 	_scale_label.text = "%+d %s" % [_t.rule_scale, _t.secret.scale_name()]
-	var scale_tip: String = "통치 저울 %+d · %s (− 공포 · + 자애, 새벽마다 0 쪽으로 %d)\n%s\n%s" % [_t.rule_scale, _t.secret.scale_name(), _t.rules.scale_drift, _t.secret.scale_text(), _t.secret.scale_next_text()]
+	var scale_tip: String = "통치 저울 %+d · %s (− 공포 · + 자애, %s)\n%s\n%s" % [_t.rule_scale, _t.secret.scale_name(), _t.secret.drift_text(), _t.secret.scale_text(), _t.secret.scale_next_text()]
 	_scale_bar.tooltip_text = scale_tip
 	_scale_label.tooltip_text = scale_tip
 	(_scale_bar.get_parent() as Control).tooltip_text = scale_tip

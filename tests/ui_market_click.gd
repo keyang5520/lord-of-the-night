@@ -132,7 +132,12 @@ func _enter_does_nothing(t: TerritoryLogic, what: String) -> void:
 	_check(before == [t.gold, t.wood, t.plank, t.brick, t.shop.market.contract] and not ConfirmBox.is_open() and _action().disabled, "%s: Enter를 눌러도 아무 일 없음" % what)
 
 
+## 1막에서 꺼 둔 일을 이 테스트에서만 켬 (붙잡고 있어야 캐시가 안 풀림)
+var _act_rules: TerritoryRules = load("res://data/territory/rules.tres")
+
+
 func _run() -> void:
+	_act_rules.act1_off = PackedStringArray(Array(_act_rules.act1_off).filter(func(id: String) -> bool: return not ["contract"].has(id)))
 	root.size = Vector2i(1152, 648)
 	var gs: Node = root.get_node("GameState")
 	OpeningCutscene.skip_next = true

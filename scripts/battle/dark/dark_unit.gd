@@ -32,6 +32,8 @@ var idle_for: float = 0.0
 var lured: float = 0.0
 ## 홀린 등: 속삭임에 끌려 어둠에 닿은 뒤 남은 초 (다음 낚아채기 한 번이 더 아픔)
 var charmed: float = 0.0
+## 빛 속에서 영주의 손을 보고 버팀: 어둠에 들어가기 전까지 빛 속 손이 잘 안 통함
+var wary: bool = false
 ## 굳음 (목격 「!」): 남은 초 동안 못 움직이고 못 때림
 var frozen: float = 0.0
 ## 목격자로 달아나는 중
@@ -43,6 +45,8 @@ var haste: float = 0.0
 var talent: String = ""
 var talent_star: int = 1
 var talent_cd: float = 0.0
+## 이 전투 (방어전은 웨이브)에서 이름을 불렀나
+var called: bool = false
 ## 동료의 낮 (C-309): 이 전투에서 재주를 처음 쓴 뒤 대기 없이 한 번 더
 var encore: bool = false
 var traps_left: int = 0

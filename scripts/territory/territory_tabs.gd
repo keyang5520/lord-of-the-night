@@ -865,11 +865,6 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	scale_label.tooltip_text = sec.scale_text()
 	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hud.popup_line(box, sec.scale_text())
-	var late_why: String = scene.late_shift_block()  # 영주 지침 「늦은 근무」 (C-160)
-	var late: Button = hud.popup_button(box, scene.late_shift_text() + ("" if late_why == "" else " — " + late_why), func() -> void:
-		scene.toggle_late_shift()
-		refresh(), late_why != "", scene.late_shift_tip() + ("\n" + late_why if late_why != "" else ""))
-	late.name = "LateShift"
 	hud.popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
 	hud.popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
 	var band_label: Label = box.get_child(box.get_child_count() - 1)
@@ -937,7 +932,7 @@ func _fill_band_trades(box: VBoxContainer, sec: SecretLogic) -> void:
 			scene.prompt.text = line
 		scene.refresh()
 		refresh()
-	if _t.suspicion >= r.wolf_trade_from:
+	if _t.suspicion >= r.wolf_trade_from and not TerritoryRules.act_off("wolf_trade"):
 		var tonight: String = sec.wolf_tonight()
 		if tonight != "":
 			hud.popup_line(box, "늑대 거래: 오늘 밤 %s" % ("서 영지 시야 +1칸" if tonight == "sight" else "서 전투 한 번 늑대 지원"), hud.WARN)
@@ -991,7 +986,7 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
-	if _t.quest_board.fresh and _t.quest_board.is_up():  # 새 쪽지 (C-336): 누르면 영주 집 [의뢰] 탭
+	if _t.quest_board.fresh and _t.quest_board.is_up() and not TerritoryRules.act_off("board_news"):  # 새 쪽지 (C-336): 누르면 영주 집 [의뢰] 탭
 		list.append({"text": QuestBoard.NEW_LINE, "tab": "", "quests": true, "plain": true})
 	if _t.research.any_startable(_t):  # 지하 연구 (C-154): 연구가 없고 「연구하기」가 초록인 칸이 있으면
 		list.append({"text": "세바스가 지하에서 놀고 있어요", "tab": "", "research": true})

@@ -167,7 +167,7 @@ func _close_territory_window(scene: Node) -> bool:
 	elif scene.report_box.visible:
 		var debt: Button = scene.report_box.find_child("LedgerDebt", true, false)
 		var go: Button = scene.ledger_ui._go if is_instance_valid(scene.ledger_ui._go) else null
-		if go != null and go.disabled and debt != null:
+		if debt != null and (go == null or go.disabled):  # 돈이 모자란 날엔 「하루 시작」이 없음
 			debt.pressed.emit()
 		elif not scene.ledger_ui.accept() and not _press_first(scene.report_panel, ["거절", "나가", "그만"]):
 			_press_first(scene.report_panel)
@@ -263,10 +263,16 @@ func _dawn_line(t: TerritoryLogic) -> void:
 	_night_fights = 0
 	print("■ %d일 저울 %+d(%s) 의심 %d(%s) 피 %d 금 %d 음식 %d 인구 %d/%d 문잠금 %d 단계 %d | Lv %d 동료 %d | 서장 %s | 승급 %s | 믿음 %d 등급 %s | %s" % [t.day, t.rule_scale, t.secret.scale_name(), t.suspicion, t.secret.stage_name(), t.blood, t.gold, t.food, t.book.people.size(), t.housing(),
 		t.secret.shut_count(), t.stage, _lord_level(), run.hunter_list.size(), run.opening.current(false).get("id", "끝"), BuildingLevels.stage_up_block_reason(t), LieThread.trust(run), t.audit.result.get("grade", "-"), run.baron_front.baron_text()])
+	print("      연구 %s%s · 벽돌 %d · 판자 %d · 가마 %d · 힘줄 %d 쪽지 %d 돌 %d" % [", ".join(PackedStringArray(t.research.done.keys())), " (하는 중 %s)" % t.research.current if t.research.current != "" else "", t.amount_of("brick"), t.amount_of("plank"), t.count_built("brick_kiln"), t.amount_of("beast_sinew"), t.amount_of("ledger_scrap"), t.amount_of("stone")])
+	for line: String in run.last_report:
+		if line.contains(" → ") and (line.begins_with("의심 ") or line.begins_with("소문 ")):
+			print("      " + line)
 
 
 ## 피와 금화를 씀: 할 수 있으면 각성 · 상점의 되풀이 상품 (피 → 깃발 → 용병). 결전 전날부터는 용병 먼저
 func _spend(run: RunState, t: TerritoryLogic) -> void:
+	if t.suspicion >= t.rules.hunters_warn and t.secret.tithe_block_reason() == "":  # 세바스가 경고하면 헌금
+		print("  ✝ %d일 %s" % [t.day, t.secret.pay_tithe()])
 	if run.awaken_block_reason() == "" and run.awaken_cost() > 0 and t.blood - run.awaken_cost() >= t.lord_meal() + 2 + (0 if t.stage >= 2 else int(BuildingLevels.stage_up_cost(t).get("blood", 0))):
 		print("  ◆ %d일 %s" % [t.day, run.awaken()])
 	if t.shop.is_open():
@@ -329,7 +335,11 @@ func _manage(t: TerritoryLogic) -> void:
 	_build(t, "portal")  # 새 이야기 (C-320): 포탈이 있어야 거점에서 출발
 	if t.book.builders().is_empty():
 		preload("res://tests/support/town_help.gd").add_builder(t)
-	for id: String in SEAT_ORDER:
+	_seats = SEAT_ORDER.duplicate()
+	if t.stage < 2 and t.amount_of("brick") < 15:  # 할 일이 「승급까지 벽돌 n」이라고 하면 가마부터
+		_seats.erase("brick_kiln")
+		_seats.insert(3, "brick_kiln")
+	for id: String in _seats:
 		for b: Dictionary in t.buildings:
 			if String(b.id) == id:
 				_fill_seat(t, b, 2 if id == "lumber_yard" else 1)
@@ -343,6 +353,20 @@ func _manage(t: TerritoryLogic) -> void:
 		for entry: String in run.spoils.edict_set.drawer.duplicate():
 			if run.spoils.equip_edict(entry):
 				break
+	if fear:
+		_fear_edicts(run.spoils)
+
+
+## 공포로 가는 사람은 저울을 자애로 미는 번영 칙령을 내리고 군림을 검
+func _fear_edicts(spoils: Object) -> void:
+	for down: String in ["bonfire_festival", "benevolent_lord", "supply_line", "forge_ember"]:
+		if not spoils.edict_set.worn.has(down):
+			continue
+		var up: Array = spoils.edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e) and EdictSet.load_card(e).tags.has("dominion"))
+		if not up.is_empty():
+			spoils.equip_edict(up[0], down)
+		elif down == "bonfire_festival" or spoils.edict_set.tag_level("prosperity") >= EdictSet.TITLE:
+			spoils.unequip_edict(down)
 
 
 ## 오늘 찾아온 사람에게 답함 (말은 늘 맞춤)
@@ -362,6 +386,9 @@ func _meet(run: RunState, who: Dictionary) -> String:
 	return LateDays.answer(run, late, String({"varg": "kept", "after": "drink", "door": "rest", "elin": "fine", "eyes": "scare"}[late] if fear else {"varg": "back", "after": "stay", "door": "mine", "elin": "fine", "eyes": "cover"}[late]))
 
 
+var _seats: Array[String] = []
+
+
 ## 노는 사람이 없으면 덜 급한 칸에서 한 명을 옮겨 옴
 func _fill_seat(t: TerritoryLogic, b: Dictionary, need: int) -> void:
 	for i in 6:
@@ -370,9 +397,9 @@ func _fill_seat(t: TerritoryLogic, b: Dictionary, need: int) -> void:
 		if t.book.seat_best(b):
 			continue
 		var moved: bool = false
-		for k in range(SEAT_ORDER.size() - 1, _seat_rank(String(b.id)), -1):
+		for k in range(_seats.size() - 1, _seat_rank(String(b.id)), -1):
 			for o: Dictionary in t.buildings:
-				if not moved and String(o.id) == SEAT_ORDER[k] and not t.book.sent_to(int(o.uid)).is_empty():
+				if not moved and String(o.id) == _seats[k] and not t.book.sent_to(int(o.uid)).is_empty():
 					t.book.unseat_last(int(o.uid))
 					moved = true
 		if not moved:
@@ -380,7 +407,7 @@ func _fill_seat(t: TerritoryLogic, b: Dictionary, need: int) -> void:
 
 
 func _seat_rank(id: String) -> int:
-	return SEAT_ORDER.find(id) if SEAT_ORDER.has(id) else 99
+	return _seats.find(id) if _seats.has(id) else 99
 
 
 func _ring(r: int) -> Array[Vector2i]:
@@ -485,7 +512,7 @@ func _night() -> void:
 			await _frames(3)
 			return
 	if _night_steps == 0:
-		print("      목표 %d일: %s → %s%s" % [night.day, run.quests.main_line(night.flags, true).left(40), scene.goal_site(), " (길목)" if scene.goal_far else ""])
+		print("      목표 %d일: %s → %s%s" % [night.day, String(scene.quest_rows()[0].text).left(70) if not scene.quest_rows().is_empty() else "", scene.goal_site(), " (길목)" if scene.goal_far else ""])
 	_night_steps += 1
 	if _night_steps > 200:
 		_stop("밤이 안 끝남 (%d일, %s)" % [night.day, night.site])
@@ -560,6 +587,8 @@ func _act_here(scene: Node, night: NightMapLogic) -> bool:
 func _next_goal(night: NightMapLogic) -> String:
 	var f: Dictionary = night.flags
 	if gs.run.opening.west_phase():
+		if String(night.pin_at(NightMapLogic.HAGEN_SITE).get("oath_rescue", "")) != "" and night.site != NightMapLogic.HAGEN_SITE and night.north_open():  # 2일 밤: 하겐부터
+			return NightMapLogic.HAGEN_SITE
 		var west: Dictionary = {"w_t1": ["opening:p_wolves", "clue:west_tutorial:1"], "w_t2": ["clue:west_tutorial:1"], "w_t3": ["clue:west_tutorial:2"], "w_t4": ["clue:west_tutorial:3"], "w_t5": []}
 		for at: String in west:
 			if at != night.site and not f.has("slain:" + at) and not (west[at] as Array).any(func(flag: String) -> bool: return f.has(flag)):

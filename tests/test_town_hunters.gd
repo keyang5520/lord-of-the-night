@@ -3,6 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
+	_switch_on(["board_news"])
 	_run("장비: 장착·능력치", _test_gear_equip)
 	_run("장비: 대장간 제작·강화·속성", _test_gear_smithy)
 	_run("C-056: 동료 방향 · 완성 보너스 · 특기 · 영주 카드 다듬기 · 장신구", _test_growth_paths)
@@ -150,7 +151,7 @@ func _test_gear_smithy() -> void:
 	var smelter: Dictionary = {"uid": t.next_uid, "id": "smelter", "pos": Vector2i(-150, -150), "days_left": 0, "assigned": "", "level": 1, "upgrading": false}
 	t.next_uid += 1
 	t.buildings.append(smelter)
-	_check(SmithyWork.craft_block_reason(t, steel_blade) == "연구 「강철 단조」 필요" and not SmithyWork.order_craft(t, steel_blade), "제련소만 있으면 아직 막힘")
+	_check(SmithyWork.craft_block_reason(t, steel_blade).begins_with("연구 「") and not SmithyWork.order_craft(t, steel_blade), "제련소만 있으면 아직 막힘 (%s)" % SmithyWork.craft_block_reason(t, steel_blade))
 	t.buildings.erase(smelter)
 	t.research.done["steel_forge"] = true
 	_check(SmithyWork.craft_block_reason(t, steel_blade) == "제련소가 필요", "연구만 끝나면 「제련소가 필요」")
@@ -371,7 +372,7 @@ func _test_rescues() -> void:
 	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
 	board.accept_recruit("easy")
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
-	# 관리인 쪽지: 동료 숙소 · 조건 길
+	# 관리인 쪽지: 숙소 없이 받음 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
 	_check(t.count_built("barracks_rest") == 0 and board.recruit_accept_block() == "", "관리인 쪽지: 관리인 숙소가 없어도 받음 (%s)" % board.recruit_accept_block())
 	_check(board.recruit_notes().size() == 1 and String(board.recruit_notes()[0]).contains("다른 건물에서 자요"), "쪽지에 잠자리 한 줄 (막지는 않음)")

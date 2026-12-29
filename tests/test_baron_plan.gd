@@ -168,8 +168,43 @@ func _test_prep() -> void:
 		_check(night.fight.battle.size() > 0 and (night.fight.battle.dark_mult as Array).size() == 2, "전투가 열림")
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		_check(night.flags.has("prep10:" + id.get_slice(":", 0)) and FinalePlan.prep_pin(night.flags, id.get_slice(":", 0)).is_empty(), "이기면 준비가 끝남")
+	_test_road()
 	BaronPlan.pick_prep(run, "none")
 	_check(FinalePlan.prep_pin(run.field_flags).is_empty(), "안 골라도 됨")
+
+
+## 자애 · 공포의 10일 옆길: 늑대 대신 그 길의 일, 이긴 자리에서 하나를 고름, 이틀을 넘기면 뒤탈
+func _test_road() -> void:
+	for road: String in ["love", "fear"]:
+		for id: String in TerritoryRules.new().road10[road].after:
+			var run: RunState = _story(10)
+			run.night_index = 9
+			run.territory.rule_scale = 40 if road == "love" else -40
+			BaronPlan.pick_prep(run, "powder")
+			run.field_flags["held:" + String(TerritoryRules.new().road10[road].site)] = true  # 이미 지나간 칸이라도 섬
+			run.territory.rule_scale = 0  # 그 뒤 저울이 바뀌어도 그대로
+			var night: NightMapLogic = run.make_night_map()
+			var pins: Array[Dictionary] = FinalePlan.prep_pins(night.flags)
+			_check(pins.size() == 2 and pins[1].id == road, "%s: 화약과 그 길의 옆길" % road)
+			night.site = String(pins[1].site)
+			night.fight.request_pin_battle(night.pin_at(night.site))
+			night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+			var row: Dictionary = night.site_work.pin_options().filter(func(o: Dictionary) -> bool: return o.id == "road:" + id)[0]
+			_check(night.choice_asking() and night.site_work.act("leave") == "" and night.site_work.pin_options().size() == 2, "이긴 뒤 꼭 하나를 고름: %s" % row.label)
+			var before: int = night.suspicion - night.suspicion_cut
+			var fx: Dictionary = run.territory.rules.road10[road].after[id]
+			_check(night.site_work.act("road:" + id) != "" and not night.choice_asking() and night.suspicion - night.suspicion_cut - before == int(fx.get("suspicion", 0)), "%s:%s 의심 %+d" % [road, id, int(fx.get("suspicion", 0))])
+			_check(is_equal_approx(FinalePlan.road_soft(night.flags, 2), float(fx.get("baron", 1.0))) and FinalePlan.road_soft(night.flags, 1) == 1.0, "결전 셋째 판 HP 배율")
+			run.field_flags.merge(night.flags, true)
+			_check(BaronPlan.road_dawn(run, 12).is_empty(), "해냈으면 뒤탈 없음")
+		var late: RunState = _story(10)
+		late.night_index = 8  # 10일 해 질 녘
+		late.territory.rule_scale = 40 if road == "love" else -40
+		BaronPlan.pick_prep(late, "powder")
+		var people: int = late.territory.book.people.size()
+		_check(BaronPlan.road_dawn(late, 11).is_empty(), "하룻밤은 기다려 줌")
+		var said: Array[String] = BaronPlan.road_dawn(late, 12)
+		_check(said.size() == 1 and late.territory.suspicion > 0 and late.territory.book.people.size() == people - (1 if road == "love" and people > 1 else 0) and FinalePlan.prep_pin(late.field_flags, road).is_empty(), "%s: 이틀을 넘기면 %s" % [road, said])
 
 
 func _test_varg() -> void:
@@ -235,9 +270,9 @@ func _test_dawn() -> void:
 	_check("".join(BaronPlan.dawn_lines(run, 3)).contains("하나 매단답니다") and BaronPlan.dawn_lines(run, 3).is_empty(), "3일: 교수형 소문 한 번")
 	run.add_hunter(3, "assassin", "카스", "h_kas", [])
 	run.add_hunter(3, "archer", "세라", "h_sera", [])
-	var said: String = "".join(BaronPlan.dawn_lines(run, 6))
-	_check(said.contains("받는 사람 칸만 긁혀") and said.contains("태양 도장") and said.contains("마차가 두 대"), "카스의 장부 · 세라의 수배서 · 마차 두 대")
-	_check("".join(BaronPlan.dawn_lines(run, 10)).contains("북쪽 고개"), "10일: 화약 수레 소문")
+	var first: Array[String] = BaronPlan.dawn_lines(run, 6)
+	var second: Array[String] = BaronPlan.dawn_lines(run, 7)
+	_check(first.size() == 1 and first[0].contains("큰돈이 들어왔어") and second.size() == 1 and second[0].contains("서명 꼬리"), "카스의 장부 이야기 둘은 하루에 하나씩")
 	run.field_flags["gate:east"] = true
 	run.field_flags.erase("clue:east:1")
 	_check(run.main_quest_stage() == 5, "바르그 뒤 = 마지막 목표")

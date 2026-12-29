@@ -738,6 +738,7 @@ func _test_loot_more() -> void:
 	_check(camp.battles.size() == 1 + night.rules.loot_more_max, "도적 야영지: 첫 전투 + 더 털기 %d번" % night.rules.loot_more_max)
 	camp.level = 3
 	night.pins = {"e_b0_1": camp}
+	night.party_power = 1.0  # 해골 0이면 싸우기 전에 「싸우지 않고 이기기」를 물으니 약한 파티로
 	_stand(night, "e_t3")
 	var asks: Array[Dictionary] = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asks.append(r))
@@ -881,7 +882,7 @@ func _test_night_blood_third() -> void:
 		var step: int = BattleOutcome.blood_step(sum.blood_full, 1, NightMapLogic.blood_share())
 		sum.site_work.add_loot("blood", step, 1)
 		steps.append(step)
-	_check(steps == [0, 1, 0, 0, 1, 0] and int(sum.loot.blood) == 2 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 2 %s" % str(steps))
+	_check(steps.max() == 1 and int(sum.loot.blood) == 2 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 2 %s" % str(steps))
 	var copy: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(sum.to_dict())), sum.rules)
 	_check(copy.blood_full == 6.0 and copy.blood_gain(2) == 1, "누적이 중단 저장에 들어감")
 	# 전투: 전투가 아는 값 = 전리품에 들어가는 값

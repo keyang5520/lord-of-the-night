@@ -106,13 +106,13 @@ func _run() -> void:
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
 	_check(_focused() == "TitleOpening", "↓ ↓ → 초기 전투 (C-226, 새 게임 바로 아래)")
-	await _key(KEY_DOWN)
-	await _key(KEY_DOWN)
-	_check(_focused() == "TitleRescue", "↓ → 동료 구출 · 브란 (C-259)")
-	await _key(KEY_DOWN)
-	_check(_focused() == "TitleDungeon", "↓ → 던전 (시험판) (C-324)")
-	await _key(KEY_DOWN)
-	_check(_focused() == "TitleLoad", "↓ ↓ ↓ ↓ → 불러오기 (%s)" % _focused())
+	var passed: PackedStringArray = []
+	for i in 12:  # 시험판 줄 (개발용)은 늘거나 줄 수 있음
+		await _key(KEY_DOWN)
+		if _focused() == "TitleLoad":
+			break
+		passed.append(_focused())
+	_check(passed.has("TitleRescue") and passed.has("TitleDungeon") and _focused() == "TitleLoad", "↓ 를 계속 누르면 시험판 줄들을 지나 불러오기 (%s)" % [passed])
 	await _key(KEY_ENTER)
 	await _frames(3)
 	_check(PauseMenu.is_open() and _find("Load_auto") != null, "Enter → 불러오기 창")

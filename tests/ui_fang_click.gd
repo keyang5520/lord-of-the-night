@@ -1,5 +1,5 @@
 extends "res://tests/ui_oath_click.gd"
-## 새 이야기 2일 밤 화면 테스트 (C-267): 길목의 하겐 구출 (C-320) → 잿빛 송곳니 HP 절반에서 구름이 걷히고 첫 본모습 → 결과 → 귀환 화면 → 3일 새벽.
+## 새 이야기 2일 밤 화면 테스트 (C-267): 북쪽 산길의 하겐 구출 (C-320) → 잿빛 송곳니 HP 절반에서 구름이 걷히고 첫 본모습 → 결과 → 귀환 화면 → 3일 새벽.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_fang_click.gd   (화면 찍기: -- shot=폴더, --headless 없이)
 
 
@@ -25,23 +25,26 @@ func _run() -> void:
 		return
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _until(gs.NIGHT_MAP_SCENE)
-	for i in 600:  # 장 제목 → 지도가 길목으로 옮겨 감 → 세바스 한마디
+	for i in 600:  # 장 제목 → 지도가 산길로 옮겨 감 → 세바스 한마디
 		if gs.guide_busy() and current_scene._tour_on:
 			break
 		await process_frame
-	_check(current_scene._tour_on and current_scene._tour_marks.size() == 1 and current_scene._tour_marks[0].id == "w_t3", "세바스가 말하는 자리를 지도에서 가리킴 (길목)")
+	_check(current_scene._tour_on and current_scene._tour_marks.size() == 1 and current_scene._tour_marks[0].id == "n_t3", "세바스가 말하는 자리를 지도에서 가리킴 (북쪽 산길)")
 	await _snap("1_tour")
 	await _hush(gs)
 	_check(not current_scene._tour_on, "말이 끝나면 제자리로")
 	await _snap("1_map")
-	gs.night_map.move_to("w_t1")
-	gs.night_map.move_to("w_t2")
-	print("[길목]")
-	_check(await _to_fight(gs, "w_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene.battle.lord_skills[0].id == "dh_bless" and current_scene.hold_button.visible and not current_scene.form_button.visible, "하겐 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
+	gs.night_map.move_to("n_t1")
+	gs.night_map.move_to("n_t2")
+	print("[북쪽 산길]")
+	_check(await _to_fight(gs, "n_t3") and current_scene.rescue != null and _shown_slots(current_scene)[0] == 0 and current_scene.battle.lord_skills[0].id == "dh_bless" and current_scene.hold_button.visible and not current_scene.form_button.visible, "하겐 구출: 피의 가호 한 칸 · 태도 버튼 · 본모습은 아직")
 	await _snap("2_pack")
 	await _finish(gs)
 	await _hush(gs)
 	_check(gs.run.hunter_list.size() == 2 and gs.run.training.lord_equipped() == (["dh_bless", "dh_stroke"] as Array[String]), "하겐 합류 · 한 획")
+	gs.night_map.move_to("n_t2")
+	gs.night_map.move_to("w_t2")
+	gs.night_map.move_to("w_t3")
 	gs.night_map.move_to("w_t4")
 	print("[잿빛 송곳니]")
 	_check(await _to_fight(gs, "w_t5"), "송곳니 굴")
@@ -50,7 +53,7 @@ func _run() -> void:
 	await _wait(0.6)
 	await _snap("3_fang")
 	var fang: DarkUnit = battle.battle.bare_at_half
-	battle.battle._damage(fang, 9999, null, {"snatch": true, "lit": false})
+	battle.battle.damage(fang, 9999, null, {"snatch": true, "lit": false})
 	await _frames(3)
 	_check(fang.hp == ceili(fang.data.max_hp / 2.0) and battle.battle.clouds.is_empty(), "한 방에 깎여도 절반에서 멈추고 구름이 걷힘")
 	_check(battle.form_button.visible and battle.time_scale() == 0.0 and gs.guide_busy(), "본모습 버튼이 처음 보임 · 멈춤 · 세바스 한마디")

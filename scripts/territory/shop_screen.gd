@@ -123,6 +123,7 @@ func _ready() -> void:
 	_tabs.add_theme_constant_override("separation", 6)
 	outer.add_child(_tabs)
 	_deal_tab = _tab_button("ShopDealTab", "의뢰", "deal")
+	_deal_tab.visible = not TerritoryRules.act_off("contract") or not _shop.market.contract.is_empty()
 	_buy_tab = _tab_button("ShopBuyTab", "사기", "buy")
 	_sell_tab = _tab_button("ShopSellTab", "팔기", "sell")
 	var scroll := ScrollContainer.new()  # 글이 길어도 아래 단추는 늘 보임

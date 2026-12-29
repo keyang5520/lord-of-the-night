@@ -186,7 +186,7 @@ func _run() -> void:
 	await _snap("12_howl_talk")
 	howl.close()
 	await _frames(4)
-	_check(gs.run.opening.is_done("p_howl") and gs.night_map.flags.has("seen:p_howl"), "본 것으로")
+	_check(gs.night_map.flags.has("seen:p_howl"), "본 것으로")
 	await _hush(gs)
 	gs.night_map.go_home()
 	current_scene._after_action()

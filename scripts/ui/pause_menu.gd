@@ -266,6 +266,7 @@ func _settings(body: VBoxContainer) -> void:
 	body.add_child(HSeparator.new())
 	body.add_child(_text("전투", 13, MoonTheme.INK2))
 	_check(body, "해골 없는 전투는 묻지 않고 넘기기", "SetInstant", "instant_no_ask", "해골이 없는 무리는 도착하면 바로 결과가 나옵니다")
+	_check(body, "노림에 답할 스킬 늘 알려 주기", "SetMenaceHelp", "menace_help", "끄면 처음 몇 번만 알려 줍니다")
 	var run: RunState = _gs().run
 	if run == null or run.territory == null or where_now == "title":
 		return
@@ -343,6 +344,8 @@ func _box_row(body: VBoxContainer, text: String, node_name: String, on: bool, ti
 	c.focus_mode = Control.FOCUS_NONE
 	c.button_pressed = on
 	if not _bright:
+		for state: String in ["normal", "hover", "pressed", "hover_pressed"]:  # 줄 간격을 밝은 쪽과 같게 (창이 화면 높이를 안 넘게)
+			c.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 		c.add_theme_color_override("checkbox_unchecked_color", MoonTheme.SILVER_HI)
 		c.add_theme_icon_override("unchecked", _empty_box())  # 기본 그림은 어두운 바탕에서 안 보임
 	body.add_child(c)
