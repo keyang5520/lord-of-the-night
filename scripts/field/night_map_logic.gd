@@ -135,7 +135,7 @@ const WEST_NORTH_LINE: String = "세바스: 오늘은 북쪽 산길과 서쪽 �
 const PROLOGUE_SIDE_LINE: String = "세바스: 오늘은 이 길만 따라가시지요. 옆길은 나중에 보셔도 됩니다."
 const PROLOGUE_LOCK_LINE: String = "세바스: 앞의 일부터 끝내시지요."
 ## 처음 가는 길 (first_way): 가 본 길이 없어 자동 이동이 안 되는 먼 자리 — 칸 수 · 한 칸씩 갈 때 시간
-const FIRST_WAY_LINE: String = "처음 가는 길 — 빛나는 옆 칸부터 한 칸씩 (%d칸 · %s)"
+const FIRST_WAY_LINE: String = "처음 가는 길 — 안 가 본 칸을 지남 (%d칸 · %s)"
 const FANG_SITE: String = "w_t5"
 var bram_id: String = ""
 ## 서브 퀘스트 (C-141): 런이 밤 시작에 넘겨 줌 — 퀘스트 id → {status ("" 아직 · "active" · …), step, passes}. 이 밤 한 일은 flags "side:<id>:…"로
@@ -249,7 +249,6 @@ var _vis_cache: Dictionary = {}
 var home_cache: Dictionary = {}
 ## 자동 이동 길 캐시 (C-174): {key, result}
 var _auto_cache: Dictionary = {}
-var _first_cache: Dictionary = {}  # first_way (처음 가는 길) 기억
 ## 이 밤 자동 이동으로 지나친 보물 · 잔가지 끝 (기록 줄)
 var passed_treasure: int = 0
 
@@ -640,7 +639,7 @@ func move_block_reason(to: String) -> String:
 	if step_minutes(to) < 0:
 		var roads: Array[Dictionary] = _roads_between(site, to)
 		if roads.is_empty():
-			return "먼 자리 — 누르면 가 본 자리를 따라 가는 길 미리보기"
+			return "먼 자리 — 누르면 길을 따라 감"
 		return "문지기가 길을 막고 있다 — 쓰러뜨려야 지나갈 수 있다"
 	return ""  # 해 뜨기 전에 못 돌아와도 갈 수 있음 (C-306): 화면이 late_note로 벌을 알림
 
@@ -1150,7 +1149,9 @@ func hover_lines(site_id: String) -> PackedStringArray:
 	else:
 		var far: Dictionary = auto_route(site_id) if move_block_reason(site_id).begins_with("먼 자리") else {}  # 먼 칸 = 자동 이동 (C-174)
 		if int(far.get("minutes", -1)) >= 0:
-			lines.append("%d칸 · %s → %s 도착%s (누르면 미리보기)" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes)), " · 🌅" if bool(far.late) else ""])
+			lines.append("%d칸 · %s → %s 도착%s" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes)), " · 🌅" if bool(far.late) else ""])
+			if first_way_text(site_id) != "":
+				lines.append("처음 가는 길 — 안 가 본 칸을 지남")
 		else:
 			var first: String = first_way_text(site_id)  # 안개 때문이면 먼저 누를 옆 칸을 알림
 			lines.append(first if first != "" else ("가 본 자리로 이어진 길이 없다" if not far.is_empty() or move_block_reason(site_id).begins_with("먼 자리") else move_block_reason(site_id)))
@@ -1896,17 +1897,20 @@ func go_home() -> String:
 
 # ── 자동 이동 · 확보한 길 (C-174) ─────────
 
-## 가 본 자리를 따라 먼 칸까지 가는 길 (C-174 ①). 비용 = 한 칸씩 간 것과 같음 (30분 · 이 밤 지나온 길 15분, 사냥 연쇄 0분은 안 씀).
-## 지나가는 칸은 가 본 자리 (seen:)만, 마지막 칸만 보이면 됨. 같은 시간이면 ① 멈추는 칸이 적은 길 ② 지나온 길이 많은 길 ③ 줄기 칸이 많은 길.
+## 보이는 먼 칸까지 가는 길 (C-174 ①): 가 본 자리만 지나는 길이 먼저, 없으면 안 가 본 칸을 거침 (fresh = true, 한 칸씩 드러나며 감). 비용 = 한 칸씩 간 것과 같음 (30분 · 이 밤 지나온 길 15분, 사냥 연쇄 0분은 안 씀).
+## 마지막 칸은 보여야 함. 같은 시간이면 ① 멈추는 칸이 적은 길 ② 지나온 길이 많은 길 ③ 줄기 칸이 많은 길.
 ## {minutes, path: [지금 자리 … to], stops: [멈출 칸], passes: [지나칠 보물 칸], back: 돌아오는 시간, late: 🌅, alt: 30분 안쪽 다른 길 {minutes, path, stops, passes} 또는 {}}. 못 가면 minutes = -1
 func auto_route(to: String) -> Dictionary:
-	var none: Dictionary = {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false, "alt": {}}
+	var none: Dictionary = {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false, "alt": {}, "fresh": false}
 	if to == site or returned or not site_visible(to) or _auto_block(to) != "":
 		return none
 	var key: String = "%s>%s|%d|%d|%d|%d|%d" % [site, to, walked.size(), flags.size(), pins.size(), minutes, hash(pins.keys())]
 	if String(_auto_cache.get("key", "")) == key:
 		return _auto_cache.result
 	var best: Dictionary = _auto_search(to, {})
+	var fresh: bool = int(best.minutes) < 0
+	if fresh:  # 가 본 길이 없으면 안 가 본 칸을 거쳐서
+		best = _auto_search(to, {}, true)
 	if int(best.minutes) < 0:
 		_auto_cache = {"key": key, "result": none}
 		return none
@@ -1914,7 +1918,8 @@ func auto_route(to: String) -> Dictionary:
 	for i in range(1, (best.path as Array).size() - 1):
 		banned[best.path[i]] = true
 	best.alt = {}
-	if not banned.is_empty():  # 다른 길: 1등 길의 가운데 칸을 하나도 안 지나는 길 (칸이 겹치기만 하는 길은 버림)
+	best.fresh = fresh
+	if not banned.is_empty() and not fresh:  # 다른 길: 1등 길의 가운데 칸을 하나도 안 지나는 길 (칸이 겹치기만 하는 길은 버림)
 		var other: Dictionary = _auto_search(to, banned)
 		if int(other.minutes) >= 0 and int(other.minutes) - int(best.minutes) <= rules.auto_alt_margin_minutes:
 			best.alt = other
@@ -1922,21 +1927,15 @@ func auto_route(to: String) -> Dictionary:
 	return best
 
 
-## 처음 가는 길: 가 본 자리로 이어진 길 (auto_route)은 없지만, 안 가 본 칸을 거치면 닿는 자리 (안개 때문에만 막힌 곳).
-## {next: 먼저 누를 옆 칸, steps: 칸 수, minutes: 한 칸씩 갈 때 시간}. 그런 길이 없으면 (문지기 · 숨은 길 · 서장 장벽) {}
+## 처음 가는 길: 가 본 자리로 이어진 길은 없지만, 안 가 본 칸을 거치면 닿는 자리 (auto_route의 fresh).
+## {next: 먼저 지날 옆 칸, steps: 칸 수, minutes: 한 칸씩 갈 때 시간}. 그런 길이 없으면 (문지기 · 숨은 길 · 서장 장벽) {}
 func first_way(to: String) -> Dictionary:
 	if to == site or returned or not site_visible(to) or _auto_block(to) != "":
 		return {}
-	var key: String = "%s>%s|%d|%d|%d|%d|%d" % [site, to, walked.size(), flags.size(), pins.size(), minutes, hash(pins.keys())]
-	if String(_first_cache.get("key", "")) == key:
-		return _first_cache.result
-	var result: Dictionary = {}
-	if int(auto_route(to).minutes) < 0:
-		var found: Dictionary = _auto_search(to, {}, true)
-		if int(found.minutes) >= 0 and (found.path as Array).size() >= 3 and can_move(String(found.path[1])):
-			result = {"next": String(found.path[1]), "steps": (found.path as Array).size() - 1, "minutes": int(found.minutes)}
-	_first_cache = {"key": key, "result": result}
-	return result
+	var found: Dictionary = auto_route(to)
+	if not bool(found.fresh) or (found.path as Array).size() < 3 or not can_move(String(found.path[1])):
+		return {}
+	return {"next": String(found.path[1]), "steps": (found.path as Array).size() - 1, "minutes": int(found.minutes)}
 
 
 ## 안개 속 자리로 가는 길에서 지금 보이는 가장 먼 칸 ("" = 길이 없음). 오늘의 목표가 아직 안 보일 때 고리가 붙을 곳
@@ -2014,7 +2013,7 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 				continue
 			if nxt != to and ((not fog and not site_seen(nxt)) or _auto_block(nxt) != ""):
 				continue
-			var stop: int = 1 if nxt != to and _auto_stop_site(nxt) else 0
+			var stop: int = 1 if nxt != to and site_visible(nxt) and _auto_stop_site(nxt) else 0
 			var trunk: int = 1 if String(map.site(nxt).get("kind", "")) == "trunk" else 0
 			var cost: Array = [int(here[0]) + int(link[1]), int(here[1]) + stop, int(here[2]) - int(link[2]), int(here[3]) - trunk, int(here[4]) + int(link[3])]
 			if not best.has(nxt) or _cost_less(cost, best[nxt]):
@@ -2029,6 +2028,8 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 	var stops: Array[String] = []
 	var passes: Array[String] = []
 	for i in range(1, path.size() - 1):
+		if not site_visible(path[i]):  # 안개 속 칸의 핀은 미리 알려 주지 않음
+			continue
 		if _auto_stop_site(path[i]):
 			stops.append(path[i])
 		elif _auto_pass_site(path[i]):

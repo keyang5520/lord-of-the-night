@@ -29,7 +29,7 @@ extends Resource
 
 @export_group("밤 지도 (C-049, field-play.md)")
 ## 핀으로 날아가는 연출 (초). C-049: 1.5초 고정
-@export var move_anim_seconds: float = 1.5
+@export var move_anim_seconds: float = 0.6
 ## 이 밤 지나온 길로 되돌아갈 때 칸마다 드는 시간 비율 (C-118: 30분 → 15분). [귀환] · 🌅 범위도 이 기준
 @export var return_ratio: float = 0.5
 ## 늦게 나가도 밤은 이만큼은 남음 (분, C-068: 03:00 출발 같은 때)

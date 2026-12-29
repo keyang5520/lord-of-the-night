@@ -19,7 +19,7 @@
   "scripts/dungeon/": ["test_dungeon_logic"],
   "scripts/dungeon/dungeon_scene.gd": ["test_dungeon_logic", "ui_dungeon_click"],
   "scripts/field/": ["test_nightmap_moves", "test_dark_night"],
-  "scripts/field/night_map_scene.gd": ["ui_field_click"],
+  "scripts/field/night_map_scene.gd": ["ui_field_click", "ui_night_move_click"],
   "scripts/field/night_map_logic.gd": ["test_nightmap_moves", "test_nightmap_story", "test_dark_night"],
   "scripts/field/night_pins.gd": ["test_nightmap_pins"],
   "scripts/field/night_event_data.gd": ["test_nightmap_pins"],

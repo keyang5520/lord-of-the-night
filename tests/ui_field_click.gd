@@ -33,6 +33,14 @@ func _click(pos: Vector2) -> void:
 		await process_frame
 
 
+## 지도가 영주에게 미끄러져 돌아올 때까지
+func _settle(scene: Control) -> void:
+	for i in 240:
+		if scene._cam_off == Vector2.ZERO:
+			return
+		await process_frame
+
+
 func _mouse(button: MouseButton, pos: Vector2, pressed: bool) -> void:
 	var e := InputEventMouseButton.new()
 	e.button_index = button
@@ -89,7 +97,7 @@ func _zoom_part(scene: Control, night: NightMapLogic) -> void:
 	off = (scene._origin() + under * scene._span()).distance_to(mouse)
 	_check(scene._zoom_step == 0 and off <= 2.0, "휠 위 → 가까이 · 그 자리 그대로 (%.1fpx)" % off)
 	scene._look_home()
-	await _frames(1)
+	await _settle(scene)
 	# 오른쪽 끌기 = 옮겨 보기 (핀 창은 안 열림)
 	var from: Vector2 = scene._site_pos("w_t1")
 	await _mouse(MOUSE_BUTTON_RIGHT, from, true)
@@ -103,6 +111,7 @@ func _zoom_part(scene: Control, night: NightMapLogic) -> void:
 	await _mouse(MOUSE_BUTTON_RIGHT, from + Vector2(-120, 0), false)
 	_check(scene._look_on and absf(scene._site_pos("w_t1").x - (from.x - 120.0)) <= 2.0 and scene._selected == "" and home.visible, "오른쪽 끌기 → 지도가 따라 옮겨짐 · 핀 창은 안 열림 · [내 자리]가 보임")
 	await _key_action("camera_home")
+	await _settle(scene)
 	_check(not scene._look_on and scene._site_pos("w_t1").distance_to(from) <= 1.0 and not home.visible, "Home → 다시 영주에게")
 	# 안 움직인 오른쪽 클릭 = 핀 창 (떼는 순간)
 	await _mouse(MOUSE_BUTTON_RIGHT, from, true)
@@ -119,15 +128,16 @@ func _zoom_part(scene: Control, night: NightMapLogic) -> void:
 	Input.action_release("camera_right")
 	await _frames(1)
 	_check(scene._site_pos("w_t1").x < x0 - 20.0 and night.site == "castle" and night.minutes == clock and scene._look_on, "D를 누르고 있으면 화면이 오른쪽으로 · 영주 자리와 시계는 그대로")
-	# 이동을 시작하면 영주가 다시 가운데 · 날아가는 중 휠은 안 먹음
+	# 이동을 시작하면 영주가 다시 가운데 · 날아가는 중에도 휠은 먹고 영주를 따라감
 	scene._fly("w_t1")
 	_check(not scene._look_on and scene._fly_to == "w_t1", "이동을 시작하면 영주에게 돌아옴")
 	await _mouse(MOUSE_BUTTON_WHEEL_DOWN, mouse, true)
-	_check(scene._zoom_step == 0, "날아가는 중 휠은 안 먹음")
+	_check(scene._zoom_step == 1 and not scene._look_on, "날아가는 중 휠 → 조금 멀리 · 영주를 계속 따라감")
+	await _mouse(MOUSE_BUTTON_WHEEL_UP, mouse, true)
 	scene._fly_to = ""  # 이 검사만: 도착 전에 되돌림 (아래 검사들은 성에서 시작)
 	scene._fly_points.clear()
 	scene._redraw()
-	await _frames(1)
+	await _settle(scene)
 
 
 func _button(parent: Node, node_name: String) -> Button:
@@ -216,17 +226,17 @@ func _run() -> void:
 	_check(scene._site_at(scene._site_pos("n_t23")) == "n_t23" and scene._site_at(scene._site_pos("w_t7")) == "w_t7" and not night.site_visible("n_t23") and scene._site_at(scene._site_pos("n_t22")) != "n_t22", "처음부터 보이는 아이콘 (핵심부 · 거점)은 안개 속이어도 살펴볼 수 있음 · 보통 자리는 안 집힘")
 	scene._set_zoom(0)
 	scene._look_home()
-	await _frames(2)
+	await _settle(scene)
 
-	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 1.5초 날아감 → 도착하면 바로 전투 화면
+	# C-085: 처음엔 성과 성 옆 칸만 보임 · 이웃을 한 번 누르면 바로 날아감 (0.6초) → 도착하면 바로 전투 화면
 	_check(night.site_visible("w_t1") and not night.site_visible("w_t2") and scene.get_node_or_null("MapView") != null, "성 옆 숲길만 보임 (약초 숲은 안개)")
 	await _click(scene._site_pos("w_t2"))
 	_check(scene._fly_to == "" and night.site == "castle", "안 보이는 자리를 눌러도 안 감")
 	await _click(scene._site_pos("w_t1"))
 	_check(scene._fly_to == "w_t1" and night.minutes == 0, "숲길 한 번 클릭 → 바로 날아가기 시작 (시계는 도착할 때)")
-	await create_timer(1.0).timeout
-	_check(night.site == "castle", "1.0초엔 아직 가는 중 (연출 1.5초)")
-	await create_timer(0.6).timeout
+	await create_timer(0.3).timeout
+	_check(night.site == "castle", "0.3초엔 아직 가는 중 (연출 0.6초)")
+	await create_timer(0.45).timeout
 	_check(night.site == "w_t1" and night.clock_text() == "18:30" and night.is_waiting_battle(), "도착: 숲길 · 18:30 (이동 30분) · 바로 전투")
 	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.8).timeout
@@ -376,7 +386,7 @@ func _instant_part(gs: Node) -> void:
 	_check(scene._fly_to == "w_t2", "[그래도 간다] → 이동")
 
 
-## 자동 이동 (C-174): 먼 칸 첫 클릭 = 미리보기 · 같은 칸 다시 클릭 = 자동 이동 (한 칸 0.4초) · Esc = 취소
+## 자동 이동 (C-174): 먼 칸 한 번 클릭 = 자동 이동 (한 칸 0.4초) · 미리보기는 Esc = 취소
 func _auto_part(gs: Node) -> void:
 	print("[자동 이동 (C-174)]")
 	gs.start_new_run()
@@ -396,9 +406,9 @@ func _auto_part(gs: Node) -> void:
 	scene._refresh()
 	scene._redraw()
 	await _frames(2)
-	await _click(scene._site_pos("w_t3"))
+	scene._preview_set("w_t3", night.auto_route("w_t3"))  # 다른 길 보기 · 해 뜬 뒤 물음의 [아니오]에서 나오는 창
 	var go: Button = _button(scene._pin_box, "AutoGo")
-	_check(scene._fly_to == "" and night.site == "castle" and scene._preview_to == "w_t3" and go != null and go.text.begins_with("출발 (3칸"), "먼 칸 첫 클릭 → 미리보기 + [출발 (3칸 · 도착)] (%s)" % (go.text if go else "?"))
+	_check(scene._fly_to == "" and night.site == "castle" and scene._preview_to == "w_t3" and go != null and go.text.begins_with("출발 (3칸"), "길 미리보기 + [출발 (3칸 · 도착)] (%s)" % (go.text if go else "?"))
 	var info: Label = scene.find_child("AutoInfo", true, false)
 	_check(info != null and info.text.contains("3칸") and info.text.contains("1시간 30분"), "오른쪽 창: ○○까지 3칸 · 1시간 30분 → 도착 · 돌아오기 (%s)" % (info.text if info else "?"))
 	var esc := InputEventAction.new()
@@ -407,8 +417,7 @@ func _auto_part(gs: Node) -> void:
 	scene._unhandled_input(esc)
 	_check(scene._preview_to == "", "Esc → 미리보기 취소")
 	await _click(scene._site_pos("w_t3"))
-	await _click(scene._site_pos("w_t3"))
-	_check(not scene._auto_path.is_empty() or scene._fly_to != "", "같은 칸 다시 클릭 → 자동 이동 시작 (확인 창 없음)")
+	_check(scene._fly_to == "w_t1" and scene._auto_target == "w_t3", "먼 칸 한 번 클릭 → 바로 자동 이동")
 	await create_timer(1.0).timeout
 	await _frames(3)
 	var more: Button = _button(scene._pin_box, "AutoContinue")

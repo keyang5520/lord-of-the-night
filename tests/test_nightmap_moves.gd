@@ -114,11 +114,14 @@ func _test_clock() -> void:
 func _test_route() -> void:
 	var night: NightMapLogic = _night(6)
 	night.flags["seen:w_t1"] = true
-	_check(night.site_visible("w_t2") and not night.can_move("w_t2") and night.move_block_reason("w_t2").begins_with("먼 자리"), "이웃이 아닌 자리는 보여도 한 번에 못 감 → 자동 이동 미리보기 (%s)" % night.move_block_reason("w_t2"))
+	_check(night.site_visible("w_t2") and not night.can_move("w_t2") and night.move_block_reason("w_t2").begins_with("먼 자리"), "이웃이 아닌 자리는 보여도 한 번에 못 감 → 길을 따라 자동 이동 (%s)" % night.move_block_reason("w_t2"))
 	var way: Dictionary = night.first_way("e_t2")
-	_check(night.site_visible("e_t2") and int(night.auto_route("e_t2").minutes) < 0 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 60, "가 본 길이 없는 먼 자리 = 처음 가는 길: 먼저 누를 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
-	_check("\n".join(night.hover_lines("e_t2")).contains("처음 가는 길 — 빛나는 옆 칸부터 한 칸씩 (2칸 · ") and night.pin_tooltip("e_t2").contains("처음 가는 길") and not night.pin_tooltip("e_t2").contains("미리보기"), "처음 가는 길은 마우스 글 · 살펴보기 글이 같은 말 (%s)" % "\n".join(night.hover_lines("e_t2")))
+	_check(night.site_visible("e_t2") and bool(night.auto_route("e_t2").fresh) and int(night.auto_route("e_t2").minutes) == 60 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 60, "가 본 길이 없는 먼 자리도 안 가 본 칸을 거쳐 감 = 처음 가는 길: 먼저 지날 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
+	_check("\n".join(night.hover_lines("e_t2")).contains("2칸 · ") and "\n".join(night.hover_lines("e_t2")).contains("처음 가는 길") and night.pin_tooltip("e_t2").contains("처음 가는 길"), "처음 가는 길은 마우스 글 · 살펴보기 글이 같은 말 (%s)" % "\n".join(night.hover_lines("e_t2")))
 	_check(night.first_way("w_t2").is_empty() and night.first_way("e_t1").is_empty() and night.first_way("n_t14").is_empty(), "가 본 길이 있는 먼 자리 · 옆 칸 · 안개 너머는 처음 가는 길이 아님")
+	var refused: Array = night.visible_sites().keys().filter(func(id: String) -> bool: return id != night.site and not night.can_move(id) and int(night.auto_route(id).minutes) < 0)
+	_check(refused.is_empty(), "첫 자리에서 보이는 칸은 모두 한 번에 갈 수 있음 (거절 %s)" % [refused])
+	_check(int(night.auto_route("n_t14").minutes) < 0 and not bool(night.auto_route("w_t2").fresh), "안개 너머는 그대로 못 감 · 가 본 길이 있으면 가 본 칸만 지남")
 	_check(night.movable_neighbors().size() == 4 and night.can_move("n_t1") and night.can_move("e_t1") and night.can_move("s_t1"), "성 이웃 4곳 (네 방향 줄기 1칸)")
 	_check(not night.can_move("castle"), "성에 있으면 성으로는 이동 없음")
 	_check(night.route("castle", "w_t5").minutes == 150 and night.route("castle", "n_t7").minutes == 210, "가장 빠른 길: 성 → 서 5칸 2시간 30분 · 북 거점 ① 3시간 30분 (모두 30분씩)")
