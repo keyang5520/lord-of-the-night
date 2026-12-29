@@ -411,12 +411,35 @@ func drop_count(mat: String, id: String, fight: Dictionary) -> int:
 	for entry in ActGoods.text(night.rules.magic_kill).split("|", false):
 		if entry.get_slice(":", 1) == mat:
 			droppers.append(entry.get_slice(":", 0))
+	if droppers.is_empty():  # 적의 전리품 (가죽 · 뼈 · 은 조각 …)
+		droppers = _item_droppers(mat)
+	if droppers.is_empty():
+		return 0
 	if String(fight.group) != "":
 		return Array(String(fight.group).split("|", false)).filter(func(e: String) -> bool: return droppers.has(e)).size()
 	if String(fight.kind) == "" and not bool(night.map.site(id).get("twig_end", false)) and not Array(night.map.pin_kinds(id)).any(func(k: String) -> bool: return _fight_kind_ok(k, id) and not NightMapLogic.FIXED_GROUP_KINDS.has(k)):
 		return 0
 	var table: String = String(night.map.zone(String(night.map.site(id).get("zone", ""))).get("encounters", "")).replace(";", "|")
 	return 1 if Array(table.split("|", false)).any(func(e: String) -> bool: return droppers.has(e)) else 0
+
+
+static var _droppers: Dictionary = {}
+
+
+## 그 아이템을 떨어뜨리는 적 id들 (enemies.csv reward_items). 한 번 찾아 둠
+static func _item_droppers(mat: String) -> Array[String]:
+	if _droppers.is_empty():
+		for file_name in DirAccess.get_files_at("res://data/enemies/"):
+			var foe: UnitData = load("res://data/enemies/" + file_name.trim_suffix(".remap")) as UnitData
+			if foe == null:
+				continue
+			for entry in foe.reward_items:
+				var id: String = ItemData.id_by_name(entry.rsplit(" ", true, 1)[0])
+				var list: Array = _droppers.get_or_add(id, [])
+				list.append(foe.id)
+	var out: Array[String] = []
+	out.assign(_droppers.get(mat, []))
+	return out
 
 
 ## 지금 차례 전투의 적 레벨: 털 때마다 + (누적)

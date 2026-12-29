@@ -17,17 +17,6 @@ const MARK_MIN_RADIUS: float = 6.0
 ## 처음 볼 때 위 한 줄 · 아래 설명에 가리지 않는 곳
 const MARK_VIEW: Rect2 = Rect2(20, 70, 1112, 490)
 const DIR_REALMS: Dictionary = {"서": "west", "동": "east", "남": "south", "북": "north"}
-## 재료마다 아래 둘째 줄 (연구 재료 넷은 방향만 넣음)
-const MATERIAL_LINES: Dictionary = {
-	"moon_herb": "서쪽 숲의 채집 · 상점에서도 삼",
-	"alch_oil": "도적 야영지를 더 털면 · 상점에서도 삼",
-	"mana_ore": "북쪽 갱도의 채집 · 장날 상점에서도 삼",
-	"soul_ash": "남쪽 지하 묘소에서 싸워 이기면",
-	"rune_stone": "북쪽 드워프와 싸워 이기면",
-	"moon_fang": "늑대인간 정찰병이 떨어뜨림",
-	"votive_wax": "사제 · 은도끼 수도사가 떨어뜨림",
-	"shadow_silk": "거미 · 박쥐 떼가 떨어뜨림",
-}
 ## 전체 지도가 들어갈 세로 자리 (px)
 const FULL_TOP: float = 40.0
 const FULL_BOTTOM: float = 592.0
@@ -80,7 +69,7 @@ func _find_marks(dir: String) -> void:
 	var realm: String = String(DIR_REALMS.get(dir, ""))
 	_look = _clamped(_spread_pos(castle))
 	if _marks.is_empty():
-		_arrow_at = "" if _west_locked() else _night.farthest_trunk(realm)
+		_arrow_at = "" if _west_locked() or realm == "" else _night.farthest_trunk(realm)
 		if _arrow_at != "" and not MARK_VIEW.has_point(_site_pos(_arrow_at)):
 			_look = _clamped(_spread_pos(_arrow_at))
 		return
@@ -98,7 +87,7 @@ func _find_marks(dir: String) -> void:
 
 ## 서장이라 서쪽만 갈 수 있는데 다른 쪽 재료인가
 func _west_locked() -> bool:
-	return _night.west_only and _dir != "서"
+	return _night.west_only and _dir not in ["서", ""]
 
 
 ## 아래 둘째 줄
@@ -106,8 +95,8 @@ func _material_line() -> String:
 	if _west_locked():
 		return "아직은 서쪽 숲만 갈 수 있습니다."
 	if _marks.is_empty():
-		return "아직 밝힌 칸에는 없습니다. %s쪽 길을 더 밝혀 보세요." % _dir
-	return String(MATERIAL_LINES.get(_mat, "%s쪽에서 싸워 이기면 나옵니다" % _dir))
+		return "아직 밝힌 칸에는 없습니다. %s길을 더 밝혀 보세요. (%s)" % [_dir + "쪽 " if _dir != "" else "", MaterialSources.night_text(_mat)]
+	return MaterialSources.night_text(_mat)
 
 
 func _ready() -> void:

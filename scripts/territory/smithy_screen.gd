@@ -712,19 +712,23 @@ func _cost_box(cost: Dictionary, ex: ExclusiveData = null) -> void:
 	_info.add_child(HSeparator.new())
 	_label(_info, "드는 것", 13, CozyTheme.INK2)
 	if ex != null:
-		_cost_line(ex.core_icon(), ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0)
+		_cost_line(ex.core_icon(), ex.core, ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0, ex.core_from)
 	for key: String in cost:
 		if int(cost[key]) > 0:
-			_cost_line(BuildingPanel.res_icon(key), Goods.title(key), int(cost[key]), _t.available(key))
+			_cost_line(BuildingPanel.res_icon(key), key, Goods.title(key), int(cost[key]), _t.available(key))
 
 
-func _cost_line(icon: Texture2D, text: String, need: int, have: int) -> void:
+## key = 재료 id. 모자라면 누르는 글자 → 공급처 창 (MaterialLink). more = 표에 없는 공급처 (핵심 재료)
+func _cost_line(icon: Texture2D, key: String, text: String, need: int, have: int, more: String = "") -> void:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 8)
 	_info.add_child(line)
 	line.add_child(_picture(icon, 16))
 	var short: bool = have < need
-	_label(line, "%s %d" % [text, need], 14, CozyTheme.ROSE if short else CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(MaterialLink.cell(_t, key, "%s %d" % [text, need], have, need, 14, CozyTheme.INK, CozyTheme.ROSE, more))
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(gap)
 	_label(line, "가진 수 %d" % have, 13, CozyTheme.ROSE if short else CozyTheme.INK2, false)
 
 

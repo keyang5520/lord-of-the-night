@@ -7,11 +7,7 @@ extends Control
 signal closed
 ## 연구를 시작했을 때 (영지 화면이 자원 바 · 배지를 다시 그림)
 signal changed
-## 빨간 밤 재료를 누름 → 영지 화면이 얻는 칸 지도를 엶 (C-318)
-signal map_wanted(material: String, want: int)
 
-## 영지에서 만드는 재료가 모자랄 때 설명 한 줄 (C-318, 지도는 안 엶)
-const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "장부소 · 상점에 팔기"}
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
 	["material", "재료 · 쇠", "iron", 2],
@@ -62,13 +58,10 @@ var _first: bool = false
 const FIRST_STUDY: String = "farming"
 const FIRST_ROW_H: float = 64.0
 const FIRST_NOTE: String = "연구를 하나 끝내면 다음 칸들이 나무로 펼쳐집니다."
-## 낮 지도를 열 수 있나 (첫 밤을 다녀온 뒤)
-var _map_ok: bool = false
 
 
-func setup(territory: TerritoryLogic, map_ok: bool = false) -> void:
+func setup(territory: TerritoryLogic) -> void:
 	_t = territory
-	_map_ok = map_ok
 	var r: ResearchLogic = _t.research
 	_first = r.done.is_empty()
 	if r.current != "":
@@ -659,13 +652,13 @@ func _build_costs(r: ResearchLogic, d: ResearchData) -> void:
 	for key: String in d.cost:
 		var have: int = _t.amount_of(key)
 		var want: int = int(d.cost[key])
-		var line: String = "%s %d / %d" % [_t.material_label(key), have, want] + (" · 밤의 강적에게서" if key == "realm_mark" else "")
+		var line: String = "%s %d / %d" % [_t.material_label(key), have, want]
 		if paid:
 			mats.append([line, MoonTheme.INK3])
 		elif have >= want:
 			mats.append([line, MoonTheme.INK])
 		else:
-			mats.append(_short_line(key, line, want))
+			mats.append(MaterialLink.cell(_t, key, line, have, want, 14, MoonTheme.INK, MoonTheme.BLOOD_HI))
 	_column("재료", mats)
 	var offer: Dictionary = r.swap_offer(_t, selected) if state_of(selected) in ["short", "available"] else {}
 	if not offer.is_empty():  # 다른 방향 재료 2 → 모자란 재료 1 (C-320)
@@ -682,33 +675,6 @@ func _build_costs(r: ResearchLogic, d: ResearchData) -> void:
 				changed.emit()
 				rebuild())
 		_detail.add_child(swap)
-
-
-## 모자란 재료 한 줄 (C-318): 밤 재료 = 누르면 얻는 칸 지도 · 영지 재료 = 누르면 어디서 만드는지 한 줄. 누를 것이 없으면 빨간 글자
-func _short_line(key: String, line: String, want: int) -> Variant:
-	var from_night: bool = _t.rules.material_dir.has(key)
-	if (from_night and not _map_ok) or (not from_night and not HOME_HINTS.has(key)):
-		return [line, MoonTheme.BLOOD_HI]
-	var b := LinkButton.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
-	b.add_theme_color_override("font_pressed_color", MoonTheme.BLOOD_HI)
-	for state: String in ["font_hover_color", "font_hover_pressed_color"]:
-		b.add_theme_color_override(state, MoonTheme.BLOOD_HI.lightened(0.35))
-	if from_night:
-		b.name = "MatMap_" + key
-		b.text = "🗺 " + line
-		b.underline = LinkButton.UNDERLINE_MODE_ALWAYS
-		b.tooltip_text = "밤 지도에서 얻는 칸 보기"
-		b.pressed.connect(func() -> void: map_wanted.emit(key, want))
-	else:
-		b.name = "MatHint_" + key
-		b.text = line
-		b.underline = LinkButton.UNDERLINE_MODE_ON_HOVER
-		b.tooltip_text = String(HOME_HINTS[key])
-		b.pressed.connect(func() -> void: b.text = "%s — %s" % [line, HOME_HINTS[key]])
-	return b
 
 
 ## 아래 띠 한 칸: 위 작은 이름표 + 아래 글 줄들 ([글, 색] 또는 버튼)

@@ -2752,7 +2752,7 @@ func _test_blueprint_ui(scene: Control) -> void:
 	scene.refresh()
 	await process_frame
 	var cost_box: Node = scene.side_box.find_child("BlueprintCost", true, false)
-	var wood_line: Label = scene.side_box.find_child("Need_wood", true, false)
+	var wood_line: Variant = scene.side_box.find_child("Need_wood", true, false)
 	_check(cost_box != null and wood_line != null and wood_line.text == "나무 0 / 6", "현장 창: 비용 줄 「나무 0 / 6」")
 	_check(scene.side_box.find_child("BlueprintFirst", true, false) != null, "현장 창: 「맨 위로」")
 	t.logistics.add("wood", 2)

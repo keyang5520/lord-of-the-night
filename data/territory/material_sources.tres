@@ -1,0 +1,337 @@
+[gd_resource type="Resource" script_class="MaterialSources" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/material_sources.gd" id="1_x8p5u"]
+
+[resource]
+script = ExtResource("1_x8p5u")
+rows = Array[Dictionary]([{
+"building": "lumber_yard",
+"material": "wood",
+"text": "나무를 베어 만듦",
+"when": "day"
+}, {
+"building": "",
+"material": "wood",
+"text": "영지의 나무를 「치울 곳으로 표시」하면 건축공이 베어 옴",
+"when": "day"
+}, {
+"building": "shop",
+"material": "wood",
+"text": "묶음으로 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "wood",
+"text": "서쪽 · 동쪽 길의 작은 채집",
+"when": "night"
+}, {
+"building": "quarry",
+"material": "stone",
+"text": "돌을 캠",
+"when": "day"
+}, {
+"building": "",
+"material": "stone",
+"text": "영지의 바위 · 잔해를 「치울 곳으로 표시」하면 건축공이 옮겨 옴",
+"when": "day"
+}, {
+"building": "shop",
+"material": "stone",
+"text": "묶음으로 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "stone",
+"text": "남쪽 길의 채집 · 북쪽 길의 작은 채집",
+"when": "night"
+}, {
+"building": "sawmill",
+"material": "plank",
+"text": "나무 2로 하나를 만듦",
+"when": "day"
+}, {
+"building": "",
+"material": "plank",
+"text": "보급 창고나 상단 행렬을 털면",
+"when": "night"
+}, {
+"building": "brick_kiln",
+"material": "brick",
+"text": "돌 2로 하나를 만듦",
+"when": "day"
+}, {
+"building": "mine",
+"material": "ore",
+"text": "갱도에서 캠",
+"when": "day"
+}, {
+"building": "shop",
+"material": "ore",
+"text": "장날에 묶음으로 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "ore",
+"text": "북쪽 길의 채집 · 드워프 방패병과 포탑을 쓰러뜨리면",
+"when": "night"
+}, {
+"building": "smelter",
+"material": "steel",
+"text": "철광석 2로 하나를 만듦",
+"when": "day"
+}, {
+"building": "",
+"material": "steel",
+"text": "북쪽 길의 채집 · 보급 창고를 털면",
+"when": "night"
+}, {
+"building": "tax_office",
+"material": "gold",
+"text": "일한 영지민 수만큼 날마다 들어옴",
+"when": "day"
+}, {
+"building": "shop",
+"material": "gold",
+"text": "남는 물건을 팔기",
+"when": "shop"
+}, {
+"building": "",
+"material": "gold",
+"text": "싸워 이기면 · 도적 야영지를 털면 · 보물 상자",
+"when": "night"
+}, {
+"building": "",
+"material": "blood",
+"text": "싸워 이기면 (사람을 사냥하면 많이)",
+"when": "night"
+}, {
+"building": "herb_hut",
+"material": "blood",
+"text": "영지민을 사혈하며 조금씩 받음",
+"when": "day"
+}, {
+"building": "donor_fountain",
+"material": "blood",
+"text": "새벽마다 고임",
+"when": "day"
+}, {
+"building": "",
+"material": "blood",
+"text": "지하 감옥의 포로에게서 받음",
+"when": "day"
+}, {
+"building": "farm",
+"material": "grain",
+"text": "밭에서 거둠",
+"when": "day"
+}, {
+"building": "",
+"material": "grain",
+"text": "동쪽 길의 채집",
+"when": "night"
+}, {
+"building": "mill",
+"material": "flour",
+"text": "곡식 2로 하나를 만듦",
+"when": "day"
+}, {
+"building": "fishing_hut",
+"material": "fish",
+"text": "물가에서 낚음",
+"when": "day"
+}, {
+"building": "hunting_lodge",
+"material": "meat",
+"text": "동료가 낮에 사냥함",
+"when": "day"
+}, {
+"building": "",
+"material": "meat",
+"text": "서쪽 길의 채집 · 늑대를 쓰러뜨리면",
+"when": "night"
+}, {
+"building": "forager_hut",
+"material": "fruit",
+"text": "과일을 따 옴",
+"when": "day"
+}, {
+"building": "smokehouse",
+"material": "smoked",
+"text": "고기를 훈제함",
+"when": "day"
+}, {
+"building": "",
+"material": "beast_sinew",
+"text": "서쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 서쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "beast_sinew",
+"text": "거미 · 박쥐 떼 · 늑대인간 정찰병이 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "ledger_scrap",
+"text": "동쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 동쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "ledger_scrap",
+"text": "도적 야영지나 상단 행렬을 더 털면",
+"when": "night"
+}, {
+"building": "",
+"material": "faded_scripture",
+"text": "남쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 남쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "faded_scripture",
+"text": "마을 사제 · 은도끼 수도사가 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "ore_husk",
+"text": "북쪽 길에서 싸워 이기면 (강한 몹은 더 많이) · 북쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "moon_herb",
+"text": "서쪽 숲의 채집",
+"when": "night"
+}, {
+"building": "shop",
+"material": "moon_herb",
+"text": "묶음으로 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "shadow_silk",
+"text": "거미 · 박쥐 떼가 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "moon_fang",
+"text": "늑대인간 정찰병이 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "soul_ash",
+"text": "남쪽 지하 묘소에서 싸워 이기면 · 남쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "votive_wax",
+"text": "마을 사제 · 은도끼 수도사가 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "mana_ore",
+"text": "북쪽 갱도의 채집",
+"when": "night"
+}, {
+"building": "shop",
+"material": "mana_ore",
+"text": "장날에 묶음으로 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "rune_stone",
+"text": "북쪽 드워프와 싸워 이기면 · 북쪽 길의 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "alch_oil",
+"text": "도적 야영지를 더 털면",
+"when": "night"
+}, {
+"building": "shop",
+"material": "alch_oil",
+"text": "묶음으로 삼",
+"when": "shop"
+}, {
+"building": "mana_grinder",
+"material": "mana_stone",
+"text": "마석 원석 2로 하나를 만듦",
+"when": "day"
+}, {
+"building": "alchemy_lab",
+"material": "arcane_ink",
+"text": "월광초와 영혼 재로 만듦",
+"when": "day"
+}, {
+"building": "",
+"material": "realm_mark",
+"text": "밤 지도의 강적(♛)을 쓰러뜨리면",
+"when": "night"
+}, {
+"building": "",
+"material": "herb",
+"text": "서쪽 길의 채집 · 남쪽 길의 작은 채집",
+"when": "night"
+}, {
+"building": "",
+"material": "hide",
+"text": "서쪽 길의 늑대 · 늑대인간 정찰병이 떨어뜨림",
+"when": "night"
+}, {
+"building": "hunting_lodge",
+"material": "hide",
+"text": "고기를 잡다 가끔 함께 얻음",
+"when": "day"
+}, {
+"building": "",
+"material": "ash_fur",
+"text": "잿빛 송곳니를 쓰러뜨리면",
+"when": "night"
+}, {
+"building": "",
+"material": "bone",
+"text": "남쪽 길의 구울 · 유적 해골이 떨어뜨림",
+"when": "night"
+}, {
+"building": "",
+"material": "silver_shard",
+"text": "은도끼 수도사 · 교단 심판관 · 제국 사냥꾼 정찰병이 떨어뜨림",
+"when": "night"
+}, {
+"building": "shop",
+"material": "silver_shard",
+"text": "장날에 가끔 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "powder",
+"text": "화약 도적이 떨어뜨림",
+"when": "night"
+}, {
+"building": "shop",
+"material": "powder",
+"text": "장날에 가끔 삼",
+"when": "shop"
+}, {
+"building": "",
+"material": "ember_core",
+"text": "드워프 국경 사령관을 쓰러뜨리면",
+"when": "night"
+}, {
+"building": "",
+"material": "temper_stone",
+"text": "보물 상자에서 가끔 나옴 · 드워프 마을의 룬 새김이",
+"when": "night"
+}, {
+"building": "",
+"material": "residents",
+"text": "빈 침대가 있는 집을 지으면 새벽에 새 영지민이 찾아옴",
+"when": "day"
+}, {
+"building": "",
+"material": "strong",
+"text": "이웃 영지 안쪽 길의 강적(♛)을 쓰러뜨리면 (서장의 잿빛 송곳니는 안 셈)",
+"when": "night"
+}, {
+"building": "",
+"material": "gate",
+"text": "이웃 영지 끝의 문지기(♛)를 쓰러뜨리면 (흔적 3개로 열림)",
+"when": "night"
+}])

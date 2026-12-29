@@ -280,6 +280,7 @@ func _build_all() -> void:
 	for row in _read_csv("night_events.csv"):
 		_make_night_event(row)
 	_make_research(_read_csv("research.csv"))  # 지하 연구실 연구 나무 (C-154)
+	_make_material_sources(_read_csv("material_sources.csv"))  # 재료의 공급처 (resources.md 2-4)
 	for row in _read_csv("stages.csv"):  # 새 전투 무대 틀 (C-203)
 		_make_stage(row)
 	_make_beats(_read_csv("battle_beats.csv"))  # 전투 진행표 (C-226)
@@ -1317,6 +1318,26 @@ func _make_research(rows: Array) -> void:
 		if r.hours <= 0 or r.cost.is_empty():
 			_error("연구 %s: 시간 · 재료가 비었음" % row.id)
 		_save(r, "res://data/research/%s.tres" % r.id)
+
+
+## 재료의 공급처: material_sources.csv → data/territory/material_sources.tres. 재료마다 여러 줄, 건물 id를 검사
+func _make_material_sources(rows: Array) -> void:
+	var building_ids: Dictionary = {}
+	for row in _read_csv("buildings.csv"):
+		building_ids[String(row.id)] = true
+	var table := MaterialSources.new()
+	for row in rows:
+		var key: String = row.material
+		if not (key in RESOURCE_KEYS or key in STORAGE_KEYS or _items.has(key) or MaterialSources.OTHER_TITLES.has(key)):
+			_error("재료 공급처: 모르는 재료 '%s'" % key)
+		if not MaterialSources.WHEN_TEXT.has(String(row.when)):
+			_error("재료 공급처 %s: 모르는 때 '%s'" % [key, row.when])
+		if String(row.building) != "" and not building_ids.has(String(row.building)):
+			_error("재료 공급처 %s: 모르는 건물 '%s'" % [key, row.building])
+		if String(row.text) == "":
+			_error("재료 공급처 %s: 글이 비었음" % key)
+		table.rows.append({"material": key, "when": String(row.when), "building": String(row.building), "text": String(row.text)})
+	_save(table, MaterialSources.PATH)
 
 
 func _make_quest(row: Dictionary) -> void:

@@ -186,6 +186,24 @@ static func queue_rank(scene: TerritoryScene, key: String) -> int:
 
 ## 대장간 패널: 제작 주문 (equipment.md 6장)
 ## 창고: 늘려 주는 상한 · 생산 건물: 멈춘 이유 (C-059)
+## 지금 하나도 못 만들게 하는 재료 줄 「모자란 재료: 고기 0 / 1」 (누르면 공급처). 다 있으면 줄 없음
+static func short_row(scene: TerritoryScene, need: Dictionary) -> void:
+	var short: Array = need.keys().filter(func(key: String) -> bool: return scene.terr.available(key) < int(need[key]))
+	if short.is_empty():
+		return
+	var row := HFlowContainer.new()
+	row.name = "ShortRow"
+	row.add_theme_constant_override("h_separation", 8)
+	var title := Label.new()
+	title.text = "모자란 재료"
+	title.add_theme_font_size_override("font_size", 13)
+	row.add_child(title)
+	for key: String in short:
+		var have: int = maxi(scene.terr.available(key), 0)
+		row.add_child(MaterialLink.cell(scene.terr, key, "%s %d / %d" % [Goods.title(key), have, int(need[key])], have, int(need[key]), 13, CozyTheme.LEAF, CozyTheme.ROSE))
+	scene.side_box.add_child(row)
+
+
 ## 가공 주문 (C-077): 「나무 2 → 판자 1 · 30분」 · 「만들 수 [−] n [+] [∞ 계속]」 · 진행 막대. 0개면 「만들 수」 줄이 깜빡.
 ## 제재소 · 벽돌 가마 (C-303)는 「채울 수」: 자원마다 숫자 하나를 같이 쓰고, 막대 = 지금 영지에 있는 양 / 채울 수.
 ## − / + 는 1씩, Shift + 누르기 = 5씩 (rules.craft_step_big). 숫자 칸을 눌러 직접 입력 (0 ~ 99, Enter로 적용)
@@ -201,6 +219,7 @@ static func craft_section(scene: TerritoryScene, b: Dictionary) -> void:
 		ins.append("%s %d" % [Goods.title(res), int(need[res])])
 	var out: String = "%s 1" % Goods.title(lg.produce_res(b))
 	scene.side_label("%s → %s · %d분" % [" · ".join(ins), out, int(scene.terr.rules.produce_minutes.get(b.id, 0))], 13)
+	short_row(scene, need)
 	var loop: bool = c.mode == "loop"
 	var row := HBoxContainer.new()
 	row.name = "CraftRow"
@@ -366,6 +385,7 @@ static func _menu_grid(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void
 	# 메뉴 켜기 / 끄기: 지금 레벨 것은 체크, 다음 레벨은 🔒 흐림
 	var menu := GridContainer.new()
 	menu.name = "MenuGrid"
+	var wants: Dictionary = {}  # 켜 둔 메뉴에 드는 재료
 	menu.columns = 2
 	menu.add_theme_constant_override("h_separation", 8)
 	menu.add_theme_constant_override("v_separation", 0)
@@ -387,6 +407,8 @@ static func _menu_grid(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void
 			check.modulate.a = 0.5
 		else:
 			var lack: String = k.lacking(rec)
+			for res: String in (rec.input if Kitchen.menu_on(b, id) else {}):
+				wants[res] = maxi(int(wants.get(res, 0)), int(rec.input[res]))
 			check.text = String(rec.name) + (" (%s 없음)" % lack if lack != "" else "")
 			check.button_pressed = Kitchen.menu_on(b, id)
 			if lack != "":
@@ -397,6 +419,7 @@ static func _menu_grid(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void
 				scene.refresh())
 		menu.add_child(check)
 	scene.side_box.add_child(menu)
+	short_row(scene, wants)
 
 
 static func storage_section(scene: TerritoryScene, b: Dictionary) -> void:
@@ -446,12 +469,11 @@ static func blueprint_section(scene: TerritoryScene, b: Dictionary) -> void:
 	box.name = "BlueprintCost"
 	box.add_theme_constant_override("separation", 0)
 	for key: String in b.get("cost", {}):
-		var label := Label.new()
-		label.name = "Need_" + key
 		var have: int = int(got.get(key, 0)) + (maxi(scene.terr.available(key), 0) if need.has(key) else 0)
-		label.text = "%s %d / %d" % [Goods.title(key), have, int(b.cost[key])]
-		label.add_theme_font_size_override("font_size", 13)
-		label.add_theme_color_override("font_color", CozyTheme.ROSE if need.has(key) and have < int(b.cost[key]) else CozyTheme.LEAF)
+		var want: int = int(b.cost[key])
+		var label: Control = MaterialLink.cell(scene.terr, key, "%s %d / %d" % [Goods.title(key), have, want], have if need.has(key) else want, want, 13, CozyTheme.LEAF, CozyTheme.ROSE)
+		label.name = "Need_" + key
+		label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		box.add_child(label)
 	scene.side_box.add_child(box)
 	var first := Button.new()
