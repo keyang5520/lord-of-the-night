@@ -237,7 +237,7 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 5,
 "from": 0,
-"goal": "대장간에 한 명 앉히고 하겐의 송곳니 목걸이 만들기",
+"goal": "대장간에서 하겐의 송곳니 목걸이 만들기 (새벽에 완성)",
 "id": "p_necklace",
 "night": false,
 "reward": {
@@ -245,7 +245,7 @@ steps = Array[Dictionary]([{
 },
 "reward_text": "하겐 전용 아이템 · 곡식 5",
 "ring": "",
-"sebas": "대장간에 사람부터 하나 앉히시지요. 망치는 혼자 움직이지 않습니다. 만들면 사냥꾼이 바로 목에 겁니다.",
+"sebas": "앉힐 사람이 없으면 제가 밤새 두드리지요. 이웃에는 천둥이라고 하겠습니다. 새벽이면 사냥꾼이 목에 겁니다.",
 "title": "송곳니 목걸이"
 }, {
 "chapter": 6,

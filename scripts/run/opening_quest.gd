@@ -42,8 +42,8 @@ const NOT_READY_COOK_LINE: String = "서장 · 숲의 주인은 내일 — 낮�
 const NOT_READY_COOK_MORE_LINE: String = "서장 · 숲의 주인은 내일 — 낮에 식당 요리사 칸에 한 명을 앉히고 %s 갖추세요 (지금은 성으로 귀환)"
 ## 낮 「따뜻한 한 끼」: 식당을 이미 놓았으면 할 일 줄의 끝 조건은 요리사만
 const COOK_GOAL: String = "식당 요리사 칸에 1명 앉히기 (노는 사람이 없으면 벌목장에서 빼기)"
-## 「뿌릴 땅」 · 「송곳니 목걸이」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
-const HAND_STEPS: Dictionary = {"p_field": "farm", "p_necklace": "smithy"}
+## 「뿌릴 땅」: 앉힐 건물 칸이 비었는데 노는 사람이 없으면 할 일 줄 끝에 붙는 말 (단계 → 건물)
+const HAND_STEPS: Dictionary = {"p_field": "farm"}
 const NO_HAND_HINT: String = " (노는 사람이 없으면 벌목장에서 빼기)"
 ## 「누울 자리」 (p_beds): 이만큼만 놓으면 끝 (첫날 움막 + 하나 더). 움막이 1인용이라 모두 재우기를 목표로 하면 넷을 더 놓으며 나무만 기다렸음. 나머지는 하고 싶을 때
 const BEDS_GOAL: int = 2
@@ -469,7 +469,7 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_smithy":  # 대장간을 놓으면 (C-264, 공사는 안 기다림)
 			return not _first_building("smithy").is_empty()
 		"p_necklace":
-			return run.gear_rack.exclusive_made(BRAM)
+			return run.gear_rack.exclusive_made(BRAM) or run.gear_rack.exclusive_ordered(BRAM)  # 주문하면 됨 (새벽에 완성)
 		"p_edict":
 			return run.spoils.edicts.any(func(e: String) -> bool: return e != "")
 	return false

@@ -66,12 +66,18 @@ func _items() -> void:
 	run.territory.logistics.remove("wood", run.territory.available("wood"))
 	_check(run.gear_rack.exclusive_block_reason(bram).contains("부족"), "흔한 재료 부족: 「%s」" % run.gear_rack.exclusive_block_reason(bram))
 	run.territory.gain("wood", 12)
-	var smith: Dictionary = run.territory.book.seated(9901)[0]
-	run.territory.book.unseat(smith)
-	_check(run.gear_rack.exclusive_block_reason(bram) == "대장간에 일할 사람이 없습니다" and not run.gear_rack.craft_exclusive(bram), "주인을 빼면 전용 아이템도 막힘 (C-281)")
-	run.territory.book.seat(smith, 9901)
+	run.territory.book.unseat(run.territory.book.seated(9901)[0])
+	run.territory.orders.append({"id": "tool", "grade": 0, "at": 0})
+	_check(run.gear_rack.exclusive_block_reason(bram).begins_with("오늘 주문은 1개"), "하루 주문 수를 무기 · 도구와 같이 씀")
+	run.territory.orders.clear()
 	var wood: int = run.territory.available("wood")
-	_check(run.gear_rack.exclusive_of(id) == null and run.gear_rack.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "만들면 나무 10만 빠짐")
+	_check(run.gear_rack.exclusive_of(id) == null and run.gear_rack.craft_exclusive(bram) and run.territory.available("wood") == wood - 10, "빈 대장간에서도 주문됨 · 나무 10만 빠짐")
+	_check(run.gear_rack.exclusive_of(id) == null and run.gear_rack.exclusive_ordered("h_bram") and run.gear_rack.exclusive_block_reason(bram) == "만드는 중", "아직 끼지 않음: 만드는 중")
+	run = _reload(run)
+	_check(run.gear_rack.exclusive_ordered("h_bram") and String(run.territory.orders[0].id) == "ex_bram", "만드는 중에 저장하고 불러와도 그대로")
+	var had: int = run.gear_rack.gear.size()
+	run.run_day()
+	_check(run.territory.orders.is_empty() and run.gear_rack.gear.size() == had and run.last_report.any(func(l: String) -> bool: return l.contains("송곳니 목걸이") and l.contains("완성")), "새벽에 완성 · 보고 한 줄")
 	_check(run.gear_rack.exclusive_of(id) == bram and run.unit_view(id).gear_options.has("ex_bram") and not run.unit_view("lord").gear_options.has("ex_bram"), "하겐에게 바로 끼워짐 (영주는 아님)")
 	_check(not run.gear_rack.craft_exclusive(bram), "두 번 못 만듦")
 	var back: RunState = _reload(run)
@@ -122,7 +128,7 @@ func _steps() -> void:
 	run.territory.gain("wood", 20)
 	run.gear_rack.craft_exclusive(ExclusiveData.of("ex_bram"))
 	run.opening.tick()
-	_check(run.opening.is_done("p_necklace") and run.gear_rack.exclusive_of(bram) != null, "만들면 단계 끝")
+	_check(run.opening.is_done("p_necklace") and run.gear_rack.exclusive_of(bram) == null, "주문하면 단계 끝 (완성은 새벽)")
 
 
 func _preset() -> void:
@@ -133,6 +139,7 @@ func _preset() -> void:
 	_check(warn.is_empty(), "경고 없음 %s" % [warn])
 	_check(run.gear_rack.exclusive_list().size() == 5 and not SmithyWork.smithy(run.territory).is_empty(), "다섯 · 대장간")
 	for data in run.gear_rack.exclusive_list():
+		run.territory.orders.clear()  # 하루 주문 수는 빼고 봄
 		_check(run.gear_rack.craft_exclusive(data), "%s 만듦 %s" % [data.display_name, run.gear_rack.exclusive_block_reason(data)])
 
 

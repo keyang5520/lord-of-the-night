@@ -1955,7 +1955,8 @@ func run_day() -> Array[String]:
 	_favor_daily()  # 드워프 호감 (C-099)
 
 	for made: Dictionary in territory.finished_gear:
-		gear_rack.add_gear(made.id, made.grade, made.label)
+		if not gear_rack.finish_exclusive(String(made.id)):
+			gear_rack.add_gear(made.id, made.grade, made.label)
 	territory.finished_gear.clear()
 	gear_rack.collect_bought_gear()
 	_apply_faith_change()

@@ -1641,6 +1641,11 @@ func _finish_orders(report: Array[String]) -> void:
 			items["tool"] = int(items.get("tool", 0)) + 1
 			report.append("대장간: 도구 1개 완성 (채집 +%d%%, 지금 %d개)" % [roundi(rules.tool_gather_bonus * 100), int(items.tool)])
 			continue
+		var own: ExclusiveData = ExclusiveData.of(String(order.id))
+		if own != null:  # 동료 전용 아이템: run_state가 주인에게 끼움
+			finished_gear.append({"id": own.id, "grade": 0, "label": ""})
+			report.append("대장간: %s의 「%s」 완성. 세바스: 「%s」" % [own.owner_name, own.display_name, own.sebas])
+			continue
 		var grade: int = order.grade
 		var label: String = ""
 		if rng.randf() < smithy_eff * rules.critical_per_efficiency and grade < BattleTypes.Grade.RARE:
