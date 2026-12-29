@@ -11,7 +11,7 @@ extends SceneTree
 ##   days=30    이 날을 넘기면 멈춤
 ## 날마다 새벽에 한 줄 (■): 의심 · 피 · 금화 · 인구 · 레벨 · 남작군 깃발. 저장은 테스트 폴더에. 5분쯤 걸림.
 
-const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8], ["fence", 1], ["torch_pillar", 1], ["shop", 1],
+const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen", 1], ["storehouse", 1], ["hovel", 5], ["farm", 1], ["herb_hut", 1], ["hunters_guild", 1], ["smithy", 1], ["forager_hut", 1], ["hovel", 8], ["shop", 1],
 	["sawmill", 1], ["tax_office", 1], ["quarry", 1], ["brick_kiln", 1], ["farm", 2], ["hovel", 12], ["hunting_lodge", 1], ["hovel", 16]]
 ## 앞에서부터 한 명씩 (벌목장만 둘). 뒤 칸 사람을 빼서라도 앞 칸을 채움
 ## 먼저 시키는 연구 (나머지는 나무 순서)

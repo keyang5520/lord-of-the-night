@@ -77,21 +77,6 @@ extends Resource
 
 @export_group("제압")
 
-@export_group("교단의 진격 · 방어 시설 (C-057)")
-## 나무 울타리: 웨이브마다 앞줄 적이 처음 이만큼(초) 못 다가옴 · 망루: 웨이브마다 적 하나 (뒷줄 먼저) 최대 HP의 % · 석궁 망대: 적 전원 % · 횃불 기둥: 우리 편 공격 +% (2개까지)
-@export var fence_hold: float = 3.0
-@export var tower_damage_pct: float = 0.35
-@export var crossbow_damage_pct: float = 0.2
-@export var torch_attack: float = 0.05
-## 방어 시설 레벨마다 더 (C-191, 임시): 울타리 초 · 망루 % · 석궁 망대 % · 횃불 %
-@export var fence_hold_lv: float = 1.0
-## 경비 서는 모험가 한 명마다 방어 시설 효과 + (C-195)
-@export var guard_defense: float = 0.15
-@export var tower_damage_lv: float = 0.1
-@export var crossbow_damage_lv: float = 0.03
-@export var torch_attack_lv: float = 0.02
-## 함정: 웨이브마다 앞줄 적 출혈 (값 · 초) · 예비 칸 · 민병이 빈자리에 들어오는 데 걸리는 초
-@export var reserve_delay: float = 2.0
 @export_group("교단의 진격 (C-051 10장)")
 ## 웨이브를 다 쓰러뜨리면 다음 웨이브까지 숨 고르기
 @export_group("동료 특성 (C-121, 임시)")

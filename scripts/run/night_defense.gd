@@ -97,7 +97,7 @@ func defense_hint(text: String) -> String:
 func defense_summary() -> String:
 	var run: RunState = _r()
 	var counts: Dictionary = run.territory.defense_counts()
-	var names: Dictionary = {"fence": "울타리", "tower": "망루", "gate": "바리케이드", "crossbow": "석궁 망대", "torch": "빗물통"}
+	var names: Dictionary = {"gate": "바리케이드"}
 	var parts: PackedStringArray = []
 	for key: String in names:
 		if int(counts.get(key, 0)) > 0:
@@ -149,9 +149,6 @@ func start_hunters(prep: Dictionary) -> void:
 		reserves.append("militia")
 	run.apply_duties()
 	var defense: Dictionary = run.territory.defense_counts()
-	var guards: int = run.territory.guard_count()  # 경비 서는 모험가 (C-195): 방어 시설 효과 +
-	if guards > 0:
-		defense["guard"] = guards
 	if int(defense.get("gate", 0)) > 0:
 		paid["gate"] = int(defense.get("gate_lv", 1))  # 바리케이드 레벨만큼의 웨이브에서 적 −1 (C-191)
 	if run.territory.secret.informant_at_gate():  # 공포의 길 이하: 밀고자가 문을 엶 → 1웨이브 적 +1

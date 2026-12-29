@@ -240,26 +240,12 @@ static func kept() -> DarkRules:
 @export var door_limit: int = 3
 ## 웨이브 사이에 동료가 돌아와 서는 줄 (무대 폭의 비율)
 @export var guard_line: float = 0.6
-## 석궁 망대: 웨이브가 들어올 때 적이 꿰여 서는 초 · 빗물통: 문을 두드리는 적이 굳는 초 (웨이브마다 통 수만큼)
-@export var crossbow_pin: float = 3.0
-@export var barrel_soak: float = 6.0
-@export var barrel_reach: float = 230.0
-## 빗물통이 만든 진창: 문에서 무대 폭의 여기까지 · 걸음 배율
-@export var mud_x: float = 0.6
-@export var mud_slow: float = 0.4
 ## 문에 닿은 적이 문을 부수는 초 · 튼튼한 성문이 더해 주는 초
 @export var door_seconds: float = 12.0
 @export var door_seconds_gate: float = 4.0
 @export var door_reach: float = 26.0
 @export var defense_aggro: float = 170.0
-## 나무 울타리: 행렬이 멈추는 초 (+ 레벨마다) · 울타리 자리 (무대 폭의 비율) / 망루: 시설 하나가 웨이브마다 떨구는 횃불 수 /
-## 빗물통 (옛 횃불 기둥): 꽂힌 횃불 · 성광탄을 일찍 끄는 초 (하나마다, barrel_max개까지) / 함정 준비: 웨이브마다 깔리는 덫 수 / 예비 칸이 들어오는 초
-@export var fence_hold: float = 6.0
-@export var fence_hold_lv: float = 1.0
-@export var fence_x: float = 0.6
-@export var tower_torch_shots: int = 2
-@export var barrel_cut: float = 4.0
-@export var barrel_max: int = 2
+## 함정 준비: 웨이브마다 깔리는 덫 수 / 예비 칸이 들어오는 초
 @export var defense_traps: int = 2
 @export var reserve_delay: float = 2.0
 ## 성 앞 방어의 적 배율 [HP, 공격력] (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함)

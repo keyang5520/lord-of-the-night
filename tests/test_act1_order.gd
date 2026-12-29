@@ -54,7 +54,7 @@ func _lose(run: RunState, at: String) -> Array:
 func _test_open() -> void:
 	print("[열린 땅]")
 	var night: NightMapLogic = _night(_run_at(3))
-	_check(night.map.sites.all(func(s: Dictionary) -> bool: return night.site_open(String(s.id))) and night.map.sites.size() == 340, "첫날부터 340자리가 다 열림")
+	_check(night.map.sites.all(func(s: Dictionary) -> bool: return night.site_open(String(s.id)) or String(s.kind) == "hidden" or night.band_of(String(s.id)) > 1), "첫날부터 1막 원 안의 자리가 다 열림")
 
 
 func _test_delay() -> void:

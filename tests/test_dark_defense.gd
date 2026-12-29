@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 전투 단계 5 (C-203 6-3 · 6-4): 성 앞 방어 (거꾸로 된 무대 · 3웨이브 · 문에 닿음 패배 · 방어 시설 다섯 · 함정 · 예비 칸 · 경비) ·
+## 새 전투 단계 5 (C-203 6-3 · 6-4): 성 앞 방어 (거꾸로 된 무대 · 3웨이브 · 문에 닿음 패배 · 바리케이드 · 함정 · 예비 칸) ·
 ## 낮 사건 전투 (햇빛과 그늘 · 박쥐 장막 안 통함 · 그 자리에서 챙기는 지닌 피 · 영주 HP 0 = 나쁜 결과). 화면 없이 로직만.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_defense.gd
 
@@ -12,7 +12,7 @@ func _init() -> void:
 	_run("데이터: 스위치 · 무대 둘 · 빗물통", _test_data)
 	_run("거꾸로 된 무대 · 3웨이브 · 숨 고르기", _test_waves)
 	_run("문에 닿음 = 패배 · 영주 HP 0 = 패배 · 막는 동료", _test_door)
-	_run("방어 시설 다섯 + 함정 + 경비", _test_facilities)
+	_run("바리케이드 · 함정 · 없앤 시설 넷", _test_facilities)
 	_run("예비 칸", _test_reserves)
 	_run("런: 교단의 진격을 새 전투로 (시작 → 웨이브 → 결과)", _test_run_crusade)
 	print("")
@@ -97,8 +97,7 @@ func _foes(logic: DarkBattleLogic) -> Array:
 func _test_data() -> void:
 	var yard: DarkStageData = DarkStageData.find("crusade_yard")
 	_check(yard != null and yard.light_spots.is_empty() and yard.ally_spots[0].x < 300.0 and yard.enemy_spots[0].x > 700.0, "무대 crusade_yard: 고정 빛 없음 · 동료는 왼쪽 (영주 집 앞) · 적은 오른쪽 끝")
-	var barrel: BuildingData = TerritoryLogic.building_data("torch_pillar")
-	_check(barrel != null and barrel.display_name == "빗물통" and TerritoryLogic.DEFENSE_IDS.get("torch_pillar", "") == "torch", "횃불 기둥 → 「빗물통」 (건물 id · 방어 시설 열쇠는 그대로)")
+	_check(TerritoryLogic.DEFENSE_IDS == {"castle_gate": "gate"} and ["fence", "watchtower", "torch_pillar", "crossbow_tower"].all(func(id: String) -> bool: return TerritoryLogic.building_data(id) == null), "방어 시설은 바리케이드뿐 (울타리 · 망루 · 빗물통 · 석궁 망대는 없앰)")
 
 
 func _test_waves() -> void:
@@ -163,47 +162,20 @@ func _test_door() -> void:
 
 
 func _test_facilities() -> void:
-	var rules: BattleRules = load("res://data/battle/rules.tres")
-	# 석궁 망대: 웨이브마다 전원 피해 (그대로)
-	var bow := _defense([_data("전사", 5000, 0)], [_man("하나", 1000), _man("둘", 1000)], [], {"crossbow": 1})
-	_check((_foes(bow)[0] as DarkUnit).hp == 1000 - roundi(1000 * rules.crossbow_damage_pct), "석궁 망대: 들어오는 적 전원 HP −%d%% (그대로)" % roundi(rules.crossbow_damage_pct * 100))
-	var bow_guard := _defense([_data("전사", 5000, 0)], [_man("하나", 1000)], [], {"crossbow": 1, "guard": 2})
-	_check((_foes(bow_guard)[0] as DarkUnit).hp == 1000 - roundi(1000 * rules.crossbow_damage_pct * (1.0 + 2 * rules.guard_defense)), "경비 2명: 방어 시설 효과 +%d%%씩 (석궁 피해 %d)" % [roundi(rules.guard_defense * 100), 1000 - (_foes(bow_guard)[0] as DarkUnit).hp])
-	# 망루: 든 횃불을 쏴 떨어뜨림 (웨이브마다 2개)
-	var tower := _defense([_data("전사", 5000, 0)], [_man("횃불 하나", 300, {"light_role": "torch"}), _man("횃불 둘", 300, {"light_role": "torch"}), _man("횃불 셋", 300, {"light_role": "torch"})], [], {"tower": 1})
-	var off: int = 0
-	for u: DarkUnit in _foes(tower):
-		off += 1 if u.torch_off > 0.0 else 0
-	_check(off == 2 and not tower.is_lit((_foes(tower)[0] as DarkUnit).pos) and tower.is_lit((_foes(tower)[2] as DarkUnit).pos), "망루: 웨이브마다 든 횃불 2개를 쏴 떨어뜨림 (셋 중 둘이 꺼짐)")
-	# 나무 울타리: 행렬이 울타리 앞에서 6초 멈춤
-	var fence := _defense([_data("전사", 5000, 0, {"speed": 0.001})], [_man("하나", 300)], [], {"fence": 1})
-	for u in fence.stage_units:
-		if u.is_ally():
-			u.pos = Vector2(60, 480)
-	var f: DarkUnit = _foes(fence)[0]
-	var line_x: float = fence.dark.stage_width * fence.dark.fence_x
-	fence.run_for(4.0)
-	_check(f.pos.x <= line_x + 1.0 and f.pos.x > line_x - 20.0, "나무 울타리: 행렬이 울타리 자리 (무대 60%%)에서 멈춤 (x %.0f)" % f.pos.x)
-	var at: float = f.pos.x
-	fence.run_for(4.0)
-	_check(absf(f.pos.x - at) < 1.0, "… 6초 동안 서 있음 (낚아챌 시간)")
-	fence.run_for(4.0)
-	_check(f.pos.x < at - 50.0 or not f.on_stage(), "그 뒤 다시 들어옴")
+	# 방어 도중에 저장한 옛 판: 없앤 시설 넷 · 경비가 적혀 있어도 효과 없이 이어짐
+	var old: Dictionary = {"fence": 1, "tower": 1, "crossbow": 1, "torch": 1, "guard": 2}
+	var foes: Array = [_man("횃불 하나", 1000, {"light_role": "torch"}), _man("둘", 1000)]
+	var past := _defense([_data("전사", 5000, 0, {"speed": 0.001})], foes, [], old)
+	var plain_fight := _defense([_data("전사", 5000, 0, {"speed": 0.001})], foes)
+	for logic: DarkBattleLogic in [past, plain_fight]:
+		logic.run_for(4.0)
+	var where: Callable = func(logic: DarkBattleLogic) -> Array: return logic.stage_units.map(func(u: DarkUnit) -> Array: return [u.hp, u.pos, u.torch_off])
+	_check(where.call(past) == where.call(plain_fight), "옛 저장에 없앤 시설 넷이 있어도 시설 없는 전투와 똑같음")
 	# 성문: 웨이브의 적 −1 (런의 웨이브 구성, 그대로)
 	var r: TerritoryRules = load("res://data/territory/rules.tres")
 	var plain: Array[Dictionary] = HuntersLogic.waves(r, 1, 1, {})
 	var gated: Array[Dictionary] = HuntersLogic.waves(r, 1, 1, {"gate": 1})
 	_check((gated[0].enemies as Array).size() == (plain[0].enemies as Array).size() - 1 and (gated[1].enemies as Array).size() == (plain[1].enemies as Array).size(), "성문: 1웨이브 적 −1 (그대로 · 웨이브 구성에서)")
-	# 빗물통: 꽂힌 횃불 · 성광탄을 4초 일찍 끔
-	var barrel := _defense([_data("전사", 5000, 0)], [_man("하나", 5000, {"speed": 0.001})], [], {"torch": 1})
-	barrel.add_flare(Vector2(400, 200), Vector2(800, 100), 0.0)
-	barrel.temp_lights.append({"kind": DarkTypes.Light.HOLY, "pos": Vector2(300, 400), "radius": 120.0, "life": 6.0, "smoke": 0.0})
-	barrel.run_for(0.1)
-	_check(absf(float(barrel.flares[0].life) - (barrel.dark.flare_seconds - 4.0)) < 0.3 and float(barrel.temp_lights[0].life) < 2.1, "빗물통: 꽂힌 횃불 (%s초 → %.1f) · 성광탄 (6초 → %.1f)을 4초 일찍 끔" % [str(barrel.dark.flare_seconds), float(barrel.flares[0].life), float(barrel.temp_lights[0].life)])
-	var none := _defense([_data("전사", 5000, 0)], [_man("하나", 5000, {"speed": 0.001})])
-	none.add_flare(Vector2(400, 200), Vector2(800, 100), 0.0)
-	none.run_for(0.1)
-	_check(float(none.flares[0].life) > barrel.dark.flare_seconds - 0.3, "빗물통이 없으면 그대로")
 	# 함정 준비: 웨이브마다 덫 2개
 	var trap := _defense([_data("전사", 5000, 0)], [_man("하나", 5000, {"speed": 0.001})], [[_man("둘", 5000, {"speed": 0.001})]], {"trap": true})
 	_check(trap.traps.size() == 2, "준비 「함정」: 덫 2개가 깔린 채 시작")

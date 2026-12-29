@@ -31,4 +31,4 @@ upgrade_items = Array[Dictionary]([{
 "steel": 5
 }])
 night_bonuses = PackedStringArray("def_plus_1", "counter_dmg_20")
-upgrade_reqs = PackedStringArray("built:watchtower", "built:castle_gate")
+upgrade_reqs = PackedStringArray("", "built:castle_gate")

@@ -1314,30 +1314,6 @@ func _recolor(p, y0: int, y1: int, from: Array, to: Array) -> void:
 
 # ════════ 방어 ════════
 
-# 높은 망루: 돌 밑단 + 두 층 발판
-func b_watchtower_2():
-	var p = _base("watchtower", 10)
-	p.wall_stone(4, 50, 24, 19, P.STONE); _battlement(p, 3, 46, 26, P.STONE); p.door(13, 61, 5, 8)
-	p.rect(3, 34, 26, 2, P.WOOD[0]); p.hline(3, 36, 26, P.WOOD[2]); p.banner(24, 37, 9, P.RED)
-	return p
-
-
-# 감시탑: 돌탑 + 큰 등불방 + 푸른 원뿔 지붕
-func b_watchtower_3():
-	var p = mk(32, 86)
-	p.yard(2, 77, 28, 8, P.STONE)
-	p.poly([Vector2(8, 36), Vector2(24, 36), Vector2(27, 82), Vector2(5, 82)], P.STONE[0])
-	p.poly([Vector2(19, 36), Vector2(24, 36), Vector2(27, 82), Vector2(20, 82)], P.STONE[1])
-	for j in range(40, 82, 5):
-		p.hline(7, j, 19, P.STONE[2])
-	_battlement(p, 4, 31, 24, P.STONE)
-	p.rect(7, 20, 18, 11, P.WOOD[2]); p.rect(9, 22, 6, 8, P.LIT); p.rect(17, 22, 6, 8, P.LIT); p.rect(9, 27, 6, 3, P.LIT2); p.rect(17, 27, 6, 3, P.LIT2)
-	p.roof_cone(16, 5, 24, 15, P.SLATE); _finial(p, 15.5, 5)
-	p.rect(15, 46, 3, 6, P.DARK); p.rect(15, 58, 3, 6, P.DARK); p.door(13, 73, 6, 9)
-	p.banner(5, 44, 14, P.SLATE); p.banner(22, 44, 14, P.SLATE)
-	return p
-
-
 # 쇠못 바리케이드: 높은 탑 + 쇠못
 func b_castle_gate_2():
 	var p = _base("castle_gate", 8)
@@ -1363,38 +1339,6 @@ func b_castle_gate_3():
 	for t in [0, 22]:
 		p.wall_stone(t, 26, 10, 48, P.DSTONE); p.roof_cone(t + 5, 9, 11, 16, P.RED); _finial(p, t + 4.5, 9)
 		p.rect(t + 4, 33, 2, 5, P.LIT2); p.rect(t + 4, 48, 2, 5, P.DARK); _band(p, t, 43, 10); _band(p, t, 60, 10)
-	return p
-
-
-# 쌍석궁 망대: 석궁 둘 + 넓은 위
-func b_crossbow_tower_2():
-	var p = _base("crossbow_tower", 10)
-	p.rect(0, 0, 32, 28, CLR)
-	p.rect(2, 26, 28, 7, P.STONE[0]); p.hline(2, 32, 28, P.STONE[2]); _battlement(p, 2, 22, 28, P.STONE); _band(p, 6, 42, 20, BRONZE)
-	for c in [8, 23]:
-		_bow(p, c, 12, 7)
-	return p
-
-
-## 석궁: 가운데 cx, 위 y, 반 폭 r
-func _bow(p, cx: int, y: int, r: int, m: Array = []) -> void:
-	var w: Array = P.WOOD if m.is_empty() else m
-	p.rect(cx - 1, y, 3, 12, w[1]); p.vline(cx - 1, y, 12, w[2])
-	p.line(cx - r, y + 5, cx - 1, y + 1, w[2]); p.line(cx + r, y + 5, cx + 1, y + 1, w[2])
-	p.line(cx - r, y + 5, cx, y + 9, P.WHITE); p.line(cx + r, y + 5, cx, y + 9, P.WHITE)
-	p.vline(cx, y - 5, 6, P.STONE[0]); p.px(cx, y - 6, P.WHITE)
-
-
-# 대석궁 망대: 검은 돌탑 + 금 장식 거대 석궁
-func b_crossbow_tower_3():
-	var p = mk(32, 84)
-	p.yard(2, 76, 28, 7, P.STONE)
-	p.wall_stone(5, 34, 22, 46, P.DSTONE); p.rect(3, 72, 26, 8, P.STONE[1]); p.hline(3, 72, 26, P.STONE[0])
-	p.rect(1, 30, 30, 6, P.DSTONE[0]); p.hline(1, 35, 30, P.DSTONE[2]); _battlement(p, 1, 26, 30, P.DSTONE); _band(p, 1, 33, 30)
-	_bow(p, 16, 13, 15, [P.GOLD, BRONZE, Color("7a4a1e")]); p.rect(14, 20, 5, 8, BRONZE); _band(p, 14, 23, 5)
-	for x in [9, 20]:
-		p.rect(x, 42, 3, 6, P.LIT2); p.box(x - 1, 41, 5, 8, P.DARK)
-	p.banner(14, 40, 16, P.RED); p.door(13, 71, 6, 9, P.RED)
 	return p
 
 

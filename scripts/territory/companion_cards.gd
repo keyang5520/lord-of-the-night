@@ -124,7 +124,7 @@ static func duty_pick(run: RunState, id: String, on_change: Callable, width: flo
 	var r: TerritoryRules = run.territory.rules
 	var effects: Dictionary = {"rest": "피로 %d (사는 집이 좋을수록 많이 풀림)" % run.hunter_rest(id),
 		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
-		"guard": "교단의 진격 때 방어 시설 효과 +%d%% · 영지민 다툼을 말림 · 피로 +%d" % [roundi((load("res://data/battle/rules.tres") as BattleRules).guard_defense * 100), r.guard_fatigue],
+		"guard": "영지민 다툼을 말림 · 피로 +%d" % r.guard_fatigue,
 		"lodge": "사냥막에서 고기를 잡음 · 피로 +%d" % r.lodge_fatigue}
 	var pick := OptionButton.new()
 	pick.name = "HunterDuty_" + id

@@ -835,6 +835,8 @@ func load_dict(d: Dictionary) -> void:
 	edict_offer = PackedStringArray(Array(d.get("edict_offer", [])).map(func(x: Variant) -> String: return String(x)))
 	if Array(edict_offer).any(func(e: String) -> bool: return e.begins_with("edict:") and load_edict(e.trim_prefix("edict:")) == null):  # 없어진 칙령이 섞인 3장은 다시 뽑음
 		edict_offer.clear()
+	if Array(edict_offer).any(func(e: String) -> bool: return e.begins_with("blueprint:") and TerritoryLogic.building_data(e.trim_prefix("blueprint:")) == null):  # 지운 건물의 설계도 카드도 다시 뽑음
+		edict_offer.clear()
 	night_wins = int(d.get("night_wins", 0))
 	bounty_tonight = bool(d.get("bounty_tonight", false))
 	spoils_gold_night = bool(d.get("spoils_gold_night", false))

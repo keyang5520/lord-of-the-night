@@ -6,7 +6,7 @@ extends RefCounted
 ## 화면은 announce를 꺼내 알림 · 세바스 한 줄을 띄움.
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
-const REALM_BUILDINGS: Array[String] = ["tax_office", "fence", "torch_pillar"]
+const REALM_BUILDINGS: Array[String] = ["tax_office"]
 ## 연구 「장사」를 안 해도 그 다음 날 저절로 열리는 건물 (금화를 쓸 곳)
 const SHOP: String = "shop"
 
@@ -319,10 +319,13 @@ func load_dict(d: Dictionary) -> void:
 		events[String(k)] = true
 	counts = (d.get("counts", {}) as Dictionary).duplicate()
 	for k in d.get("opened", []):
-		opened[String(k)] = true
+		if TerritoryLogic.building_data(String(k)) != null:  # 지운 건물의 기록은 버림
+			opened[String(k)] = true
 	for k in d.get("fresh", []):
-		fresh[String(k)] = true
+		if TerritoryLogic.building_data(String(k)) != null:
+			fresh[String(k)] = true
 	announce.clear()
 	for k in d.get("blueprint_news", []):  # 새벽에 받고 아침 화면을 보기 전에 저장한 설계도 알림 (C-307)
-		note_blueprint(String(k))
+		if TerritoryLogic.building_data(String(k)) != null:
+			note_blueprint(String(k))
 	stage_line = bool(d.get("stage_line", false))

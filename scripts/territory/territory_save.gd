@@ -67,7 +67,11 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.secret.load_dict(d.get("secret", {}))
 	t.quest_board.load_dict(d.get("quests", {}))
 	t.gate.load_dict(d.get("gate", {}))
+	var deleted: Array[Dictionary] = []
 	for b: Dictionary in d.get("buildings", []):
+		if p_rules.deleted_buildings.has(String(b.id)):  # 데이터까지 지운 건물: 재료는 맨 끝에 돌려줌
+			deleted.append(b)
+			continue
 		if TerritoryLogic.building_data(String(b.id)) == null:  # 없앤 건물은 빼고 읽음
 			continue
 		var cost: Dictionary = {}
@@ -127,6 +131,10 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
 	_settle_old_plots(d, t)
 	_take_away_removed(t)
+	for b in deleted:
+		var back: Dictionary = _spent_on(b, p_rules.deleted_buildings[String(b.id)])
+		for res: String in back:
+			t.gain(res, int(back[res]))
 	t.settling = false
 	t.settle_pending_sites(true)
 	t.logistics.restore_agents(["p:"] as Array[String])  # 영지민 자리 · 하던 일 (C-242). 동료 · 관리인은 런이 목록을 채운 뒤
@@ -162,6 +170,38 @@ static func _take_away_removed(t: TerritoryLogic) -> void:
 		if String(b.id) == QuestBoard.BUILDING and int(b.days_left) == 0:  # 이미 지어 쓰던 게시판 → 영주 집에 붙은 것으로
 			t.quest_board.built_before = true
 		t.demolish(int(b.uid))
+
+
+## 지운 건물 하나에 들어간 재료 전부. steps = 레벨마다 들던 재료 (rules.deleted_buildings), b = 저장된 그대로의 건물.
+## 다 지은 것 = 지은 값 + 올린 값 (올리는 중이면 이미 낸 몫도) · 짓는 중 = 이미 낸 몫 · 부서져 고치는 중 = 지은 값 + 올린 값 + 고치는 데 낸 몫
+static func _spent_on(b: Dictionary, steps: Array) -> Dictionary:
+	var parts: Array[Dictionary] = []
+	var level: int = int(b.get("level", 1))
+	var cost: Dictionary = _int_dict(b.get("cost", {}))
+	var new_site: bool = int(b.days_left) > 0 and level == 1 and _same_cost(cost, steps[0])
+	if not new_site:
+		for i in mini(level, steps.size()):
+			parts.append(steps[i])
+	if int(b.days_left) > 0 or bool(b.get("upgrading", false)):
+		var need: Dictionary = _int_dict(b.get("need", {}))
+		var paid: Dictionary = {}
+		for res: String in cost:
+			paid[res] = maxi(int(cost[res]) - int(need.get(res, 0)), 0)
+		parts.append(paid)
+	var back: Dictionary = {}
+	for part in parts:
+		for res: String in part:
+			if int(part[res]) > 0:
+				back[res] = int(back.get(res, 0)) + int(part[res])
+	return back
+
+
+## 저장된 비용이 이 재료 그대로인가 (0인 칸은 없는 것으로)
+static func _same_cost(cost: Dictionary, want: Dictionary) -> bool:
+	for res: String in cost:
+		if int(cost[res]) != int(want.get(res, 0)):
+			return false
+	return want.keys().all(func(res: String) -> bool: return cost.has(res))
 
 
 ## 다스리는 값: 저울 · 근무 시간 · 식사 기준 · 야근
@@ -221,9 +261,11 @@ static func _read_story(d: Dictionary, t: TerritoryLogic) -> void:
 
 	t.masterwork_day = int(d.get("masterwork_day", -1))
 	for id in d.get("blueprints", []):
-		t.blueprints.append(String(id))
+		if TerritoryLogic.building_data(String(id)) != null:  # 지운 건물의 설계도는 버림
+			t.blueprints.append(String(id))
 	for id in d.get("blueprint_mats", []):
-		t.blueprint_mats.append(String(id))
+		if TerritoryLogic.building_data(String(id)) != null:
+			t.blueprint_mats.append(String(id))
 	t.directive = String(d.get("directive", ""))
 	t.directive_day = int(d.get("directive_day", -1))
 	t.clears_today = int(d.get("clears_today", 0))

@@ -778,17 +778,17 @@ func _run() -> void:
 	# C-082: 건설 카드 창에 잔해 칩 없음 · 철거 도구로 잔해 클릭 → 보상 + 빈 땅
 	_check(scene.tabs.chip_buttons.size() == 9 and not scene.tabs.chip_buttons.has("ruin") and not scene.tabs.chip_buttons.has("defense") and scene.tabs.dock_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 9개 (C-054 설계도 · C-104 사냥, 잔해 · 방어 없음, C-082 · C-180)")
 	var village_all: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
-	_check(["fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"].all(func(id: String) -> bool: return village_all.has(id)), "방어 시설 5개는 「마을」 칩 끝 (C-180)")
+	_check(village_all[-1] == "castle_gate" and not ["fence", "torch_pillar", "watchtower", "crossbow_tower"].any(func(id: String) -> bool: return village_all.has(id)), "방어 시설은 「마을」 칩 끝의 바리케이드뿐 (C-180)")
 	# C-104: 「마을」 다음 「모험」 칩 → 길드 · 대련장. 사냥막은 먹거리 그대로
 	var chip_ids: Array = TerritoryTabs.CHIPS.map(func(e: Array) -> String: return String(e[0]))
 	_check(chip_ids.find("hunt") == chip_ids.find("village") + 1, "「모험」 칩은 「마을」 다음 (%s)" % [chip_ids])
-	var was: int = scene.terr.stage  # C-305: 숨긴 건물은 카드가 없음 · 2단계 망루는 있음
+	var was: int = scene.terr.stage  # C-305: 숨긴 건물은 카드가 없음
 	scene.terr.stage = 2
 	scene.tabs.active = "build"
 	scene.tabs.chip = "village"
 	scene.tabs.refresh()
 	var village_box: Node = scene.tabs.build_panel.find_child("BuildCards", true, false)
-	_check(["fence", "torch_pillar", "mana_plant", "school"].all(func(id: String) -> bool: return village_box.find_child("BuildItem_" + id, false, false) == null) and village_box.find_child("BuildItem_watchtower", false, false) != null, "「마을」 칩: 울타리 · 빗물통 · 발전소 · 교리당 없음 · 망루 있음")
+	_check(["fence", "torch_pillar", "watchtower", "crossbow_tower", "castle_gate", "mana_plant", "school"].all(func(id: String) -> bool: return village_box.find_child("BuildItem_" + id, false, false) == null), "「마을」 칩: 1막에는 방어 시설 · 발전소 · 교리당이 없음")
 	var told: Array[String] = ["세바스: 교단 도착까지 하루. 방어 시설을 손보시죠."]
 	var crusade_was: int = scene.terr.secret.crusade_day
 	scene.terr.secret.crusade_day = scene.terr.day + 1
@@ -798,7 +798,7 @@ func _run() -> void:
 		scene.ledger_ui.set_news(told)
 		var a: Dictionary = scene.ledger_ui.alerts[0]
 		seen_texts.append([a.sub, scene.ledger_ui._shortcut(a).is_empty(), scene.tabs.urgent_items().any(func(i: Dictionary) -> bool: return String(i.text).contains("방어 시설을 손보세요"))])
-	_check(seen_texts == [["방어 시설을 손볼 것", false, true], ["함정 재료를 챙길 것", true, false]], "결산 카드 · 급한 일: 2단계는 방어 시설, 1단계는 함정 · 버튼 없음 (%s)" % [seen_texts])
+	_check(seen_texts == [["함정 재료를 챙길 것", true, false], ["함정 재료를 챙길 것", true, false]], "결산 카드 · 급한 일: 1막은 2단계도 1단계도 함정 · 버튼 없음 (%s)" % [seen_texts])
 	scene.terr.secret.crusade_day = crusade_was
 	scene.ledger_ui.set_news([] as Array[String])
 	scene.terr.stage = was
@@ -3655,7 +3655,7 @@ func _building_text_trim(scene: Node) -> void:
 	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 3 · 5 · 7명 · 피 1 × 피 맛 · 혈액량 −20」이 한 줄 (%s)" % [one_line])
 	t.buildings.erase(hut)
 	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
-	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "watchtower", "torch_pillar", "training_yard", "herb_hut", "canteen", "hospital"]:
+	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen", "hospital"]:
 		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
 		t.next_uid += 1
 		t.buildings.append(bb)

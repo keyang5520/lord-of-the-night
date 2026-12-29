@@ -309,7 +309,6 @@ func _reward(pin: Dictionary) -> void:
 			night.message.emit(night.site_work.twig_reward(pin))
 		"wanted":
 			night.flags[Flags.WANTED + String(pin.get("wanted", ""))] = true
-			night.site_work.blueprint("crossbow_tower")
 			night.site_work.add_loot("gold", int(pin.get("gold", 50)))
 			night.message.emit("현상수배 %s 처치! 현상금 금화 +%d" % [String(pin.get("wanted_name", "")), int(pin.get("gold", 50))])
 		"caravan":

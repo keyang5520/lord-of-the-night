@@ -87,10 +87,17 @@ static func act_off(key: String) -> bool:
 @export var produce_input: Dictionary = {"sawmill": {"wood": 2}, "brick_kiln": {"stone": 2}, "smelter": {"ore": 2}, "mill": {"grain": 2}, "smokehouse": {"meat": 1},
 	"mana_grinder": {"mana_ore": 2}, "alchemy_lab": {"moon_herb": 1, "soul_ash": 1}}
 ## 게임에서 숨긴 건물 (C-305): 짓기 목록 · 건설 창 · 명인 계약서에 안 나옴 (데이터 · 그림 · 전투 코드는 남음). 되살리려면 여기서 id를 뺌.
-## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막) · 나무 울타리 · 빗물통
+## 검은 장막탑 (C-019) · 교리당 (C-099, 1막) · 마력 발전소 (C-170, 1막)
 @export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "artisan_workshop", "quest_board"]
 ## 저장을 불러올 때 거두고 재료를 돌려주는 건물 (C-330 · C-336). 되살릴 때 여기서도 뺌
 @export var removed_buildings: PackedStringArray = ["artisan_workshop", "quest_board"]
+## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
+@export var deleted_buildings: Dictionary = {
+	"fence": [{"wood": 4}, {"plank": 3}, {"plank": 5}],
+	"torch_pillar": [{"wood": 3, "stone": 1}, {"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
+	"watchtower": [{"wood": 6, "stone": 9}, {"plank": 5, "brick": 7}, {"plank": 8, "brick": 12}],
+	"crossbow_tower": [{"wood": 8, "stone": 4, "steel": 6}, {"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
+}
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
@@ -193,11 +200,7 @@ static func act_off(key: String) -> bool:
 	"mana_grinder": ["마석 연마소", "마석 세공소", "마석 공방"],
 	"alchemy_lab": ["연금 공방", "큰 연금 공방", "대연금 공방"],
 	"shop": ["상점", "잡화점", "상회"],
-	"fence": ["나무 울타리", "높은 울타리", "말뚝 방책"],
-	"watchtower": ["망루", "높은 망루", "감시탑"],
 	"castle_gate": ["바리케이드", "쇠못 바리케이드", "철갑 바리케이드"],
-	"crossbow_tower": ["석궁 망대", "쌍석궁 망대", "대석궁 망대"],
-	"torch_pillar": ["빗물통", "큰 빗물통", "빗물 저수조"],  # C-203 6-3: 옛 횃불 기둥 (id는 그대로, 이름 임시)
 	"blast_furnace": ["드워프식 용광로", "큰 용광로", "대용광로"],
 	"artisan_workshop": ["장인의 공방", "명장의 공방", "거장의 공방"],
 	"lord_hall": ["영주의 연회장", "큰 연회장", "달빛 연회장"],
@@ -640,7 +643,7 @@ static func act_off(key: String) -> bool:
 @export var hunter_rest_floor: int = 30
 @export var guard_fatigue: int = 10
 @export var lodge_fatigue: int = 20
-## 경비 자리 = 갈림길 1 + 다 지은 망루 · 석궁 망대 · 바리케이드 하나마다 1. (효과는 battle_rules.guard_defense)
+## 경비 자리 = 갈림길 1 + 다 지은 바리케이드 하나마다 1. 효과는 영지민 다툼을 말리는 것뿐
 @export var guard_base_seats: int = 1
 ## 사냥막 칸 (모험가만, 레벨별) · 영지민 ★ 속도에 더 곱하는 배수
 @export var lodge_seats: PackedInt32Array = [1, 2, 2]
@@ -694,7 +697,6 @@ static func act_off(key: String) -> bool:
 	"training_yard": [{"plank": 12, "brick": 16, "gold": 60}, {"plank": 20, "brick": 27, "gold": 120, "steel": 4}],
 	"lord_statue": [{"brick": 30, "gold": 40}, {"brick": 50, "gold": 100}],  # 짓는 값이 커서 따로 (C-191)
 	"blast_furnace": [{"gold": 60, "brick": 15, "steel": 8}, {"gold": 100, "brick": 25, "steel": 14}],
-	"crossbow_tower": [{"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
 	"portal": [{"brick": 20, "rune_stone": 5, "soul_ash": 3}, {"brick": 35, "steel": 5, "rune_stone": 8, "soul_ash": 5}],  # 불안정한 포탈 → 포탈 (C-112 ④, 임시)
 }
 

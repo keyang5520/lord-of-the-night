@@ -11,7 +11,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 	var rows: Array[Dictionary] = []
 	var add := func(key: String, name: String, value: String, upkeep: bool = false) -> void:
 		rows.append({"key": key, "name": name, "value": value, "upkeep": upkeep})
-	var br: BattleRules = load("res://data/battle/rules.tres")
 	var up: int = maxi(level - 1, 0)
 	var at: Callable = func(table: Variant) -> Variant: return table[clampi(level, 1, (table as Array).size()) - 1]
 	var pct := func(x: float) -> String: return "%d%%" % roundi(x * 100.0)
@@ -67,14 +66,6 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"training_yard":
 			add.call("seats", "자리", "%d" % at.call(t.rules.training_seats))
 			add.call("spar", "받는 경험", pct.call(at.call(t.rules.spar_ratio)))
-		"fence":
-			add.call("hold", "적 묶음", "%d초" % roundi(DarkRules.kept().fence_hold + DarkRules.kept().fence_hold_lv * up))
-		"watchtower":
-			add.call("hit", "떨어뜨리는 횃불", "%d개" % (DarkRules.kept().tower_torch_shots + up))
-		"crossbow_tower":
-			add.call("hit", "적 모두 피해", "HP " + pct.call(br.crossbow_damage_pct + br.crossbow_damage_lv * up))
-		"torch_pillar":
-			add.call("mud", "문 앞 물벼락", "%d번" % (1 + up))
 		"castle_gate":
 			add.call("gate", "적 −1인 웨이브", "%d웨이브까지" % level)
 		"blast_furnace":

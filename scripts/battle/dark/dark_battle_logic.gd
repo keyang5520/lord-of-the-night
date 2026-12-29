@@ -124,8 +124,6 @@ var rest_left: float = 0.0
 var door: Vector2 = Vector2.ZERO
 var door_hits: int = 0
 var door_broken: bool = false
-## 이 웨이브에 남은 빗물통
-var _barrels: int = 0
 var reserves: Array[UnitData] = []
 var reserves_used: int = 0
 var reserve_wait: float = 0.0
@@ -402,7 +400,7 @@ func start() -> void:
 	if dark.attack_start_jitter > 0.0:  # 첫 공격까지의 흔들림 (판마다 조금씩 다르게)
 		for unit in stage_units:
 			unit.attack_cd = rng.randf() * maxf(unit.data.beat, 0.2) * dark.attack_start_jitter
-	if defense_mode:  # 첫 웨이브: 오른쪽에서 들어온 것으로 · 방어 시설 효과
+	if defense_mode:  # 첫 웨이브: 오른쪽에서 들어온 것으로 · 함정
 		reserve_wait = dark.reserve_delay
 		_defense_wave()
 	if lord_walks:  # 영주도 동료 곁에서 시작
@@ -1872,7 +1870,7 @@ func stage_flag(flag: String) -> bool:
 # ── 성 앞 방어 (교단의 진격 · 반격 방어전, 6-3) ───────────────
 
 ## 성 앞 방어로 바꿈: 지금 무대의 적 = 첫 웨이브, more = 뒤 웨이브들 (스케일된 UnitData 목록). 시작 전에 부름.
-## p_defense = 방어 시설 수 {fence · tower · gate · crossbow · torch (빗물통) · *_lv · guard · trap}, p_reserves = 예비 칸 (쓰러지면 들어옴)
+## p_defense = {gate (바리케이드 수) · gate_lv · trap (함정 준비)}, p_reserves = 예비 칸 (쓰러지면 들어옴)
 func setup_defense(p_defense: Dictionary, more: Array, p_reserves: Array[UnitData]) -> void:
 	defense_mode = true
 	defense = p_defense.duplicate()
@@ -1886,39 +1884,15 @@ func waves_total() -> int:
 	return wave_offset + wave_index + 1 + later_waves.size()
 
 
-## 경비 서는 모험가 (C-195): 한 명마다 방어 시설 효과 +15% (옛 규칙 값 그대로)
-func guard_mult() -> float:
-	return 1.0 + float(defense.get("guard", 0)) * rules.guard_defense
-
-
-## 웨이브가 들어올 때의 방어 시설 (6-3 새 효과): 석궁 망대 = 전원 피해 (그대로) · 망루 = 든 횃불을 쏴 떨어뜨림 · 함정 = 덫 2개가 깔린 채
+## 웨이브가 들어올 때: 적은 모두 이쪽을 알고 옴 · 함정 준비 = 덫 2개가 깔린 채
 func _defense_wave() -> void:
-	_barrels = mini(int(defense.get("torch", 0)), dark.barrel_max) + _defense_up("torch")
-	var foes: Array[DarkUnit] = []
 	for unit in stage_units:
 		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
-			foes.append(unit)
 			unit.noticed = true
-			unit.fence_left = (dark.fence_hold + dark.fence_hold_lv * _defense_up("fence")) * guard_mult() if int(defense.get("fence", 0)) > 0 else 0.0
-	if int(defense.get("crossbow", 0)) > 0:
-		for foe in foes:
-			foe.take_damage(mini(maxi(roundi(foe.data.max_hp * (rules.crossbow_damage_pct + rules.crossbow_damage_lv * _defense_up("crossbow")) * guard_mult()), 1), foe.hp - 1))
-			freeze(foe, dark.crossbow_pin)
-		message.emit("석궁 망대가 적 모두에게 볼트를 퍼붓는다")
-	var shots: int = roundi(int(defense.get("tower", 0)) * (dark.tower_torch_shots + _defense_up("tower")) * guard_mult())
-	for foe in foes:
-		if shots > 0 and foe.torch_radius > 0.0 and foe.torch_off <= 0.0:
-			foe.torch_off = 9999.0
-			shots -= 1
-			message.emit("망루지기가 %s의 횃불을 쏴 떨어뜨렸다" % foe.get_display_name())
 	if bool(defense.get("trap", false)):
 		for i in dark.defense_traps:
 			traps.append({"pos": Vector2(dark.stage_width * 0.45, dark.stage_height * (0.35 + 0.3 * i)), "root": DarkRules.by_star_f(dark.trap_root, 2), "branch": "", "attack": 0})
 		message.emit("앞마당에 덫 %d개가 깔려 있다" % dark.defense_traps)
-
-
-func _defense_up(kind: String) -> int:
-	return maxi(int(defense.get(kind + "_lv", 1)) - 1, 0)
 
 
 ## 다음 웨이브가 오른쪽 끝에서 들어옴
@@ -1958,7 +1932,7 @@ func fit_unit(unit: DarkUnit) -> void:
 	unit.attack_cd = maxf(unit.data.beat, 0.2) * 0.5
 
 
-## 방어전의 흐름: 웨이브 사이 숨 고르기 → 다음 웨이브 · 쓰러진 동료 자리에 예비 칸 · 빗물통 (꽂힌 횃불 · 성광탄을 일찍 끔)
+## 방어전의 흐름: 웨이브 사이 숨 고르기 → 다음 웨이브 · 쓰러진 동료 자리에 예비 칸
 func _tick_defense(dt: float) -> void:
 	if not defense_mode or is_over():
 		return
@@ -1966,16 +1940,6 @@ func _tick_defense(dt: float) -> void:
 		rest_left -= dt
 		if rest_left <= 0.0 and not later_waves.is_empty():
 			_spawn_wave()
-	var barrel: float = dark.barrel_cut * mini(int(defense.get("torch", 0)), dark.barrel_max) * guard_mult()
-	if barrel > 0.0:
-		for flare in flares:
-			if not flare.has("wet"):
-				flare["wet"] = true
-				flare.life = maxf(float(flare.life) - barrel, 0.5)
-		for light in temp_lights:
-			if int(light.kind) == DarkTypes.Light.HOLY and not light.has("wet"):
-				light["wet"] = true
-				light.life = maxf(float(light.life) - barrel, 0.5)
 	if not reserves.is_empty():  # 예비 칸: 쓰러진 동료가 생기면 N초 뒤 왼쪽 끝에서 걸어 들어옴
 		var fallen: int = 0
 		for unit in stage_units:
@@ -2029,24 +1993,12 @@ func _loose_foe(unit: DarkUnit) -> DarkUnit:
 
 ## 방어전의 적: 가까이 (defense_aggro)에 동료가 없으면 영주 집 문으로 감. 문에 닿으면 사라지고 닿은 수 +1 (3명이면 못 막음)
 func _march_to_door(unit: DarkUnit, dt: float) -> bool:
-	if unit.fence_left > 0.0 and unit.pos.x <= dark.stage_width * dark.fence_x:  # 나무 울타리: 행렬이 울타리 앞에서 멈춤
-		unit.fence_left -= dt
-		return true
 	var foe: DarkUnit = nearest_foe(unit)
 	if foe != null and unit.pos.distance_to(foe.pos) <= dark.defense_aggro:
 		return false
 	if unit.pos.distance_to(door) <= dark.door_reach:
 		if unit.door_left < 0.0:  # 문을 두드리기 시작: 부수기까지 막을 틈이 있음
 			unit.door_left = dark.door_seconds + dark.door_seconds_gate * int(defense.get("gate", 0))
-			if _barrels > 0:  # 빗물통: 문을 두드리는 적에게 물벼락
-				_barrels -= 1
-				for near in stage_units:  # 문 앞에 몰린 적이 모두 젖음
-					if not near.is_ally() and near.on_stage() and near.pos.distance_to(door) < dark.barrel_reach:
-						near.torch_off = 9999.0
-						if near.door_left >= 0.0:
-							near.door_left += dark.barrel_soak
-						freeze(near, dark.barrel_soak)
-				message.emit("빗물통이 쏟아졌다 — 문 앞의 적이 흠뻑 젖어 굳었다")
 			unit.attack_cd = maxf(unit.data.beat, 0.2)
 			message.emit("%s 영주 집 문을 두드린다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 			door_knocked.emit(unit)
@@ -2058,8 +2010,7 @@ func _march_to_door(unit: DarkUnit, dt: float) -> bool:
 		message.emit("%s 영주 집 문에 닿았다! (%d / %d)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), door_hits, door_limit()])
 		door_reached.emit(unit)
 		return true
-	var muddy: bool = int(defense.get("torch", 0)) > 0 and unit.pos.x < dark.stage_width * dark.mud_x  # 빗물통: 문 앞 진창에 발이 빠짐
-	move_to_now(unit, door, dt, dark.mud_slow if muddy else 1.0)
+	move_to_now(unit, door, dt, 1.0)
 	return true
 
 

@@ -179,7 +179,7 @@ func _test_research() -> void:
 	var opens: Dictionary = {}
 	for line: Array in BuildingLevels.stage_opens(t):
 		opens[line[0]] = line[1]
-	_check(["광장", "영주의 동상", "망루"].all(func(n: String) -> bool: return String(opens["새 건물"]).contains(n)) and not String(opens["새 건물"]).contains("교리당"), "2단계에 열리는 것: 건물 (%s)" % opens["새 건물"])
+	_check(["광장", "영주의 동상"].all(func(n: String) -> bool: return String(opens["새 건물"]).contains(n)) and not String(opens["새 건물"]).contains("교리당"), "2단계에 열리는 것: 건물 (%s)" % opens["새 건물"])
 	_check(String(opens["지하 연구"]).contains("칸") and opens["영주 식사"] == "하루 피 3 → 5", "2단계에 열리는 것: 연구 · 식사 (%s · %s)" % [opens["지하 연구"], opens["영주 식사"]])
 	t.stage = 2
 	_check(BuildingLevels.stage_opens(t).is_empty(), "2단계부터는 목록 없음 (3단계 몫은 안 정함)")
@@ -273,7 +273,7 @@ func _test_levels_all() -> void:
 			elif data.max_level != 3 or (data.beds == 0 and (names.size() != 3 or (names[0] != data.display_name and data.id != "portal"))):
 				bad.append(data.id)
 	_check(bad.is_empty(), "장식 · 피의 분수 = 레벨 없음, 나머지는 3레벨 + 단계 이름 3개 (%s)" % [bad])
-	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and BuildingLevels.level_rows(t, {"id": "tax_office"}, 3)[-1].value == "×1.5" and BuildingLevels.level_rows(t, {"id": "watchtower"}, 2)[0].value == "3개" and BuildingLevels.level_rows(t, {"id": "portal"}, 3)[0].value == "5번", "단계 이름 · 효과 한 줄")
+	_check(t.home_name({"id": "farm", "level": 3}) == "대농장" and BuildingLevels.level_rows(t, {"id": "tax_office"}, 3)[-1].value == "×1.5" and BuildingLevels.level_rows(t, {"id": "castle_gate"}, 2)[0].value == "2웨이브까지" and BuildingLevels.level_rows(t, {"id": "portal"}, 3)[0].value == "5번", "단계 이름 · 효과 한 줄")
 	_check(BuildingLevels.upgrade_block_reason(t, int(_put_building(t, "plaza", Vector2i(2, 28)).uid)) == "업그레이드 없음", "광장(장식)은 업그레이드 없음")
 	# 효과
 	var minutes: float = t.logistics.produce_minutes(a)
@@ -296,10 +296,10 @@ func _test_levels_all() -> void:
 	var mood: int = t.book.mood(p)
 	_put_building(t, "well", Vector2i(16, 2)).level = 3
 	_check(t.book.mood(p) == mood + 4, "우물 3레벨: 기분 +4 (%d → %d)" % [mood, t.book.mood(p)])
-	var fence: Dictionary = _put_building(t, "fence", Vector2i(14, 18))
-	_check(not t.defense_counts().has("fence_lv"), "1레벨 울타리는 레벨 표시 없음")
-	fence.level = 3
-	_check(int(t.defense_counts().get("fence_lv", 0)) == 3, "방어선은 가장 높은 레벨을 넘김")
+	var gate: Dictionary = _put_building(t, "castle_gate", Vector2i(14, 18))
+	_check(not t.defense_counts().has("gate_lv"), "1레벨 바리케이드는 레벨 표시 없음")
+	gate.level = 3
+	_check(int(t.defense_counts().get("gate_lv", 0)) == 3, "방어선은 가장 높은 레벨을 넘김")
 	var count: Callable = func(prep: Dictionary) -> Array: return HuntersLogic.waves(t.rules, 1, 0, prep).map(func(w: Dictionary) -> int: return w.enemies.size())
 	var base: Array = count.call({})
 	_check(count.call({"gate": 1}) == [base[0] - 1, base[1], base[2]] and count.call({"gate": 3}) == [base[0] - 1, base[1] - 1, base[2] - 1], "바리케이드 1 · 3레벨: 1웨이브 · 세 웨이브 적 −1")
@@ -596,8 +596,6 @@ func _test_artisans() -> void:
 	var stone: int = t.logistics.stock("mana_stone")
 	BuildingLevels.grant_blueprint(t, t.rng, "portal")
 	_check(t.logistics.stock("rune_stone") == rune and t.logistics.stock("mana_stone") == stone and BuildingLevels.blueprint_bonus(t, "portal").is_empty(), "포탈 설계도는 재료 없음")
-	BuildingLevels.grant_blueprint(t, t.rng, "crossbow_tower")
-	_check(t.last_blueprint_bonus == "", "마법 재료가 없는 설계도는 그대로")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, t.to_dict())
 	_check(copy.blueprint_mats.has("donor_fountain"), "재료 받은 기록 저장")
 	_check(copy.blueprints.has("donor_fountain"), "설계도 저장")

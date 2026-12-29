@@ -64,8 +64,7 @@
 		{"id": "flowerbed", "count": 2},
 		{"id": "herb_hut", "count": 1},
 		{"id": "tax_office", "count": 1},
-		{"id": "shop", "count": 1},
-		{"id": "watchtower", "count": 1}
+		{"id": "shop", "count": 1}
 	],
 	"ledger": {"paid": 3, "yesterday": {"tax": 32, "sale": 20, "other": 40, "spent": 36}},
 	"site": {"id": "house", "progress": 0.5},

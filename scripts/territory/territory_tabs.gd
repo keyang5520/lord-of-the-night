@@ -15,7 +15,7 @@ const CHIPS: Array[Array] = [
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "mill", "bakery"]],  # 훈제막은 1막 꺼 둠 (C-177)
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
 	["village", "마을", ["shop", "well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
-		"fence", "torch_pillar", "watchtower", "castle_gate", "crossbow_tower"]],  # 방어 시설은 마을 끝에 (C-180: 방어 칩 없앰)
+		"castle_gate"]],  # 방어 시설 (바리케이드, 2막)은 마을 끝에 (C-180: 방어 칩 없앰)
 	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "hospital"]],
 	["decor", "장식", ["flowerbed", "streetlamp", "statue", "fountain", "plaza"]],

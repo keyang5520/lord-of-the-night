@@ -636,8 +636,8 @@ func artisan_kinds() -> Array[String]:
 	return list
 
 
-## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {fence, tower, gate, crossbow, torch}
-const DEFENSE_IDS: Dictionary = {"fence": "fence", "watchtower": "tower", "castle_gate": "gate", "crossbow_tower": "crossbow", "torch_pillar": "torch"}
+## 방어선 (C-057): 영주 집 반경 rules.defense_radius (8칸) 안에 서 있는 멀쩡한 방어 시설 수 {gate, gate_lv}
+const DEFENSE_IDS: Dictionary = {"castle_gate": "gate"}
 
 
 ## 손볼 방어 시설이 있나 (C-305): 숨기지 않은 시설이 서 있거나 지금 지을 수 있음. 아니면 안내 글에서 방어 시설 말을 뺌

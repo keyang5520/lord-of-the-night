@@ -835,7 +835,7 @@ func duty_seats(duty: String) -> int:
 		"guard":
 			var posts: int = r.guard_base_seats
 			for b: Dictionary in territory.buildings:
-				if ["watchtower", "crossbow_tower", "castle_gate"].has(String(b.id)) and int(b.days_left) == 0 and String(b.get("damaged", "")) == "":
+				if String(b.id) == "castle_gate" and int(b.days_left) == 0 and String(b.get("damaged", "")) == "":
 					posts += 1
 			return posts
 		"lodge":

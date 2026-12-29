@@ -83,8 +83,6 @@ var hunting: bool = false
 ## 남 · 북의 특별한 적 표시 (enemies.csv light_role 그대로: priest · turret · silver · shield · golem · bat · wraith · judge) ·
 ## 기도가 끊긴 남은 초 · 탐조등 방향 · 성광탄 대기 · 큰 기술 대기 / 모으는 남은 초
 var tag: String = ""
-## 성 앞 방어: 나무 울타리 앞에서 멈춰 있을 남은 초
-var fence_left: float = 0.0
 ## 영주 집 문을 부수기까지 남은 초 (-1 = 아직 안 두드림)
 var door_left: float = -1.0
 var pray_break: float = 0.0

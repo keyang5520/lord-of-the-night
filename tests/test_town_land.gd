@@ -300,7 +300,7 @@ func _test_move_people_stay() -> void:
 
 ## C-305: 숨긴 다섯 · 불러올 때 셋을 거두고 재료 전부 · 두 번 안 돌려줌 · 방어 시설 안내
 func _test_hidden_buildings() -> void:
-	_check(["veil_tower", "school", "mana_plant", "stable", "alchemy_lab"].all(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)) and not ["watchtower", "fence", "torch_pillar"].any(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)), "뺀 건물 · 2막 건물은 숨김, 망루 · 울타리 · 빗물통은 보임")
+	_check(["veil_tower", "school", "mana_plant", "stable", "alchemy_lab"].all(func(id: String) -> bool: return TerritoryLogic.build_hidden(id)), "뺀 건물 · 2막 건물은 숨김")
 
 
 func _test_walled_start() -> void:
