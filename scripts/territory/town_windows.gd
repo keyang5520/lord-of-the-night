@@ -3,6 +3,37 @@ extends RefCounted
 ## 영지 화면 가운데에 뜨는 창 열기: 서재 · 상점 · 창고 · 금고 · 연구 · 대장간 · 제단 · 일지 · 낮 지도 · 퀘스트
 
 
+## 플레이어가 답하거나 끝까지 봐야 하는 것이 떠 있나 (사건 · 결산 · 확인 · 넘친 물건 · 대화 · 연출 · 보상 고르기 · 벼리는 장면).
+## 저절로 뜨는 것은 이것이 끝나기를 기다림 (부르는 쪽이 0.5초마다 또는 매 프레임 다시 봄)
+static func answer_up(scene: TerritoryScene) -> bool:
+	if scene.modal_up() or scene.report_box.visible or GameStore.now.guide_busy() or is_instance_valid(scene.quest_reward):
+		return true
+	if scene.scene_up():
+		return true
+	return is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()
+
+
+## 새로 뜨는 사건 · 대화 앞에 자리를 비움: 둘러보려고 열어 둔 창을 모두 닫음. 답을 기다리는 창 (answer_up)은 건드리지 않음.
+## 층이 서로 달라 (영지 2 · 대화 20 · 큰 창 30) 그냥 띄우면 새것이 옛 창 밑에 깔림
+static func make_room(scene: TerritoryScene) -> void:
+	scene.hud.close_popup()
+	var smithy: SmithyScreen = scene.smithy_screen if is_instance_valid(scene.smithy_screen) and not scene.smithy_screen.forging() else null
+	for window: Variant in [scene.day_map, scene.research_screen, scene.storage_screen, scene.vault_screen, scene.journal, scene.shop_screen, smithy]:
+		if is_instance_valid(window) and not (window as Node).is_queued_for_deletion():
+			(window as Node).call("close")
+	if scene.lord_menu != null and scene.lord_menu.is_open():
+		scene.lord_menu.close()
+	if scene.picker != null and scene.picker.visible:
+		scene.picker.hide_list()
+	if is_instance_valid(scene.wall_box):
+		scene.cellar.selected = ""
+		scene.wall_box.queue_free()
+	if scene.tabs != null and scene.tabs.active != "":
+		scene.tabs.toggle("")
+	if scene.selection_open():
+		scene.close_selection()
+
+
 ## 6일의 「식탁 연습」 줄: 낮에 눌러 미리 할 수도 있음. 지금 못 하면 까닭을 한 줄로
 static func press_study(scene: TerritoryScene) -> void:
 	var why: String = scene.terr.audit.study_block(scene.terr.day)
@@ -101,6 +132,7 @@ static func center_window_up(scene: TerritoryScene) -> bool:
 static func open_research(scene: TerritoryScene) -> void:
 	if scene.windows_up() or not scene.terr.research.open:
 		return
+	scene.terr.research.unseen = false
 	scene.hud.close_popup()
 	var layer := CanvasLayer.new()
 	layer.layer = 30
@@ -117,6 +149,17 @@ static func open_research(scene: TerritoryScene) -> void:
 			return
 		scene.refresh())
 	layer.add_child(scene.research_screen)
+
+
+## 연구 완료 알림 · 영주 집 위 느낌표를 누름: 열려 있던 창을 닫고 지하실로 내려가 바로 연구 창
+static func go_research(scene: TerritoryScene) -> void:
+	if answer_up(scene) or scene.leaving or scene.day_done or scene.guide_flow.hard_active():
+		return
+	make_room(scene)
+	if scene.in_cellar:
+		open_research(scene)
+	else:
+		scene.enter_cellar(true)
 
 
 ## 대장간 창 (C-278): 가운데 큰 창 (시계 멈춤). 여는 곳 = 대장간 건물 창 [제작하기] · 할 일 「송곳니 목걸이」 (전용 탭)
@@ -308,8 +351,9 @@ static func _add_day_map(scene: TerritoryScene, layer_index: int, material: Stri
 
 ## 낮 퀘스트 보상 창 (C-141 6장): 퀘스트 전리품 · 「찾아온 사람들」이 남아 있으면 그 자리에서
 static func open_quest_reward(scene: TerritoryScene) -> void:
-	if scene.windows_up() or scene.grade_due() or scene.the_run == null or not scene.the_run.spoils.quest_rewards_pending() or scene.day_done or scene.report_box.visible or scene.modal_up() or ConfirmBox.is_open():
+	if answer_up(scene) or scene.windows_up() or is_instance_valid(scene.shop_screen) or scene.leaving or scene.grade_due() or scene.the_run == null or not scene.the_run.spoils.quest_rewards_pending() or scene.day_done:
 		return
+	make_room(scene)
 	var layer := CanvasLayer.new()
 	layer.layer = 30
 	scene.add_child(layer)

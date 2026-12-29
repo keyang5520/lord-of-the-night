@@ -81,8 +81,8 @@ func setup(p_scene: TerritoryScene) -> void:
 	_say_label.add_theme_color_override("font_color", CozyTheme.INK)
 	_say.add_child(_say_label)
 	# 꼭 따라가기 · 갈림길로 이끄는 동안 · 확인 창 · 출발하는 중엔 처음 안내가 줄에서 기다림
-	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or ConfirmBox.is_open() or OpeningFlow.edict_guiding(scene) or scene.leaving or is_instance_valid(scene.map_scene) or (is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
-	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (is_instance_valid(scene.talk) or is_instance_valid(scene.cutscene) or is_instance_valid(scene.map_scene))  # 고리가 그 위에 겹치지 않게 (C-270)
+	_gs().first_guide.hold = func() -> bool: return is_instance_valid(self) and (hard_active() or _leading_to_gate() or scene.ui_blocking() or OpeningFlow.edict_guiding(scene) or scene.leaving or is_instance_valid(scene.map_scene) or (is_instance_valid(scene.smithy_screen) and scene.smithy_screen.forging()))  # 지도 위 연출 중에도 (C-231) · 벼리는 장면 중에도 (C-306)
+	_gs().first_guide.cover = func() -> bool: return is_instance_valid(self) and (scene.scene_up() or scene.report_box.visible or ConfirmBox.is_open())  # 고리 · 말이 그 위에 겹치지 않게 (C-270)
 
 
 func _exit_tree() -> void:
@@ -748,8 +748,10 @@ func _check_firsts() -> void:
 		return
 	if scene.tool_mode == scene.Mode.ROAD and not _t.guide_done.has("first_road"):  # 처음 도로를 쥠 (C-150): 꼭 따라가기 중에도 줄에서 안 기다리고 바로
 		_gs().first("first_road", null, func() -> void: pass)
-	if scene.day_done or scene.ui_blocking():
+	if scene.day_done or scene.ui_blocking() or _looking():  # 고리는 지도 · 바를 가리키니 창을 닫은 뒤에
 		return
+	if _gs().run != null and _gs().run.quests != null and _gs().run.quests.dot and _journal_time():  # 처음 서브 퀘스트 (C-141)
+		_first("first_side_quest", "JournalButton")
 	var sites: Array[Dictionary] = []
 	for b in _t.buildings:
 		if _t.is_build_site(b):
@@ -815,7 +817,21 @@ func _check_firsts() -> void:
 func _first(id: String, ring: Variant = null) -> void:
 	if _t.guide_done.has(id):
 		return
-	_gs().first(id, ring)
+	_gs().first(id, ring, Callable(), func() -> bool: return is_instance_valid(self) and not _looking())
+
+
+## 큰 창 · 영주 메뉴를 보는 중인가 (고리가 가리킬 곳이 그 밑에 깔림)
+func _looking() -> bool:
+	return scene.windows_up() or is_instance_valid(scene.shop_screen) or scene.lord_menu.is_open()
+
+
+## 「일지」를 가리켜도 되나: 아침 결산 · 서장 말이 다 끝나고 아무 창 · 고리도 없을 때 (할 일 상자가 보여야 단추도 보임)
+func _journal_time() -> bool:
+	if not scene.calm() or scene.selection_open():
+		return false
+	var op: OpeningQuest = _gs().run.opening
+	var cur: Dictionary = op.current(false)
+	return not op.active() or cur.is_empty() or bool(cur.night) or scene.opening_told(String(cur.id))
 
 
 ## 전역 상태

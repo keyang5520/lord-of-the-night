@@ -32,6 +32,8 @@ var state: GuideNotes
 var table: GuideTable
 ## 줄: [{id, lines, ring, then, still}]
 var _queue: Array[Dictionary] = []
+## 앞의 대화 · 연출이 끝나기를 기다리는 말 (안내 줄보다 먼저): [{lines, ring, then, seconds, follow, clear_back, from, homeless}]
+var _lines: Array[Dictionary] = []
 var _dialog: SebasDialog
 ## 지금 고리: 화면 사각형을 주는 Callable 또는 노드 이름 · 남은 초
 var _ring: Variant = null
@@ -115,7 +117,7 @@ func ringing() -> bool:
 
 ## 줄에서 기다리는 안내가 있나 (C-231)
 func waiting() -> bool:
-	return not _queue.is_empty()
+	return not _queue.is_empty() or not _lines.is_empty()
 
 
 ## 고리만 끔 (연출을 시작할 때, C-231). 기다리던 안내는 그대로 (clear()는 줄까지 비움)
@@ -133,9 +135,7 @@ func say(lines: Array[String], then: Callable = Callable()) -> void:
 
 ## 뒤 화면을 어둡게 누르지 않고 말함 (밤 지도가 자리를 보여 주며 말할 때, C-267)
 func say_over(line: String, then: Callable = Callable()) -> void:
-	_open([line] as Array[String], null, then)
-	if busy():
-		_dialog.see_through = true
+	_open([line] as Array[String], null, then, RING_SECONDS, false, true)
 
 
 func _queued(id: String) -> bool:
@@ -150,17 +150,20 @@ func _held() -> bool:
 	return covered() or hold.is_valid() and bool(hold.call())
 
 
-func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false) -> void:
+func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float = RING_SECONDS, follow: bool = false, clear_back: bool = false) -> void:
 	if state.test_auto:  # 테스트 자동 (C-177, F9): 대화창 없이 (멈추지 않게) 다음 일만
 		if then.is_valid():
 			then.call()
 		return
-	if busy():  # 앞의 대화창이 아직 떠 있음 (창 앞 안내가 겹침): 앞의 것을 닫고 이것부터
-		_dialog.queue_free()
+	if busy() or covered():  # 앞의 대화 · 연출이 아직 떠 있음: 겹치지도 지우지도 않고 차례를 기다림
+		_lines.append({"lines": lines, "ring": ring, "then": then, "seconds": seconds, "follow": follow, "clear_back": clear_back,
+			"from": weakref(get_tree().current_scene), "homeless": get_tree().current_scene == null})
+		return
 	_ring = null
 	_dialog = SebasDialog.new()
 	_dialog.corner_text = "안내 그만 보기"
 	_dialog.setup(lines)
+	_dialog.see_through = clear_back
 	var dialog: SebasDialog = _dialog
 	var from: WeakRef = weakref(get_tree().current_scene)  # 대화창이 떠 있는 동안 화면이 바뀔 수 있음
 	var homeless: bool = get_tree().current_scene == null
@@ -188,6 +191,10 @@ func _open(lines: Array[String], ring: Variant, then: Callable, seconds: float =
 
 ## 줄의 다음 것 (조건이 아직 맞는 것만)
 func _next() -> void:
+	while not _lines.is_empty() and not busy() and not covered():
+		var l: Dictionary = _lines.pop_front()
+		if bool(l.homeless) or (l.from as WeakRef).get_ref() == get_tree().current_scene:  # 부른 화면이 이미 닫혔으면 버림
+			_open(l.lines, l.ring, l.then, l.seconds, l.follow, l.clear_back)
 	while not _queue.is_empty() and not busy() and not _held():
 		var q: Dictionary = _queue.pop_front()
 		if not state.wants(String(q.id)):
@@ -207,6 +214,7 @@ func _next() -> void:
 ## 줄을 비움 (장면이 바뀔 때: 영지 → 밤 지도 등)
 func clear() -> void:
 	_queue.clear()
+	_lines.clear()
 	_ring = null
 	if busy():
 		_dialog.queue_free()
@@ -216,7 +224,7 @@ func clear() -> void:
 
 func _process(delta: float) -> void:
 	_pulse += delta
-	if not _queue.is_empty() and not busy():
+	if waiting() and not busy():
 		_next()
 	if _ring is Callable and not _ring_alive():  # 고리를 준 화면이 닫힘 (밤 지도 → 전투)
 		_ring = null

@@ -31,6 +31,7 @@ static func storage_soon(scene: TerritoryScene) -> bool:
 
 ## 장 제목 큰 글 (C-139): 1.5초 · 누르면 넘김, 떠 있는 동안 시계 멈춤 (cutscene)
 static func show_chapter(scene: TerritoryScene, text: String, then: Callable = Callable()) -> void:
+	TownWindows.make_room(scene)
 	var layer := CanvasLayer.new()
 	layer.layer = 25
 	scene.add_child(layer)
