@@ -429,10 +429,12 @@ func _test_market() -> void:
 	var t := _flat()
 	t.rng.seed = 8
 	# ① 상점은 연구 「장사」로 열림 (C-189): 설계도 · 날짜 · 건물 수는 안 봄 → 끝나면 바로 지을 수 있고 상인이 찾아옴
-	t.day = 8  # 9일이면 연구 없이도 저절로 열림
 	t.unlocks.opened.erase("shop")
 	t.research.open_cellar(t)
-	_check(t.build_lock("shop").begins_with("지하 연구실: 「장사」 연구 뒤에 열립니다") and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
+	_check(t.build_lock("shop") == "지하 연구실: 「장사」 연구 뒤에 열립니다" and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
+	t.day = 12
+	_check(not t.unlocks.check(t).has("shop") and t.build_lock("shop") != "" and not t.unlocks.fresh.has("shop"), "연구 없이는 9일이 지나도 잠긴 채 · 새 건물 알림 없음")
+	t.day = 8
 	_check(ResearchLogic.data("trade").parents == PackedStringArray(["woodwork"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 전엔 연구도 회색 칸도 없음")
 	t.research.done["woodwork"] = true
 	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 뒤 「장사」 연구 가능 · 상점 회색 칸")

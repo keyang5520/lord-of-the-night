@@ -7,8 +7,6 @@ extends RefCounted
 
 ## 새 이야기 (C-308, TerritoryLogic.realm_money): 연구가 아니라 8일 아침에 저절로 열리는 건물. 그 전엔 짓기 목록에 잠긴 채 보임
 const REALM_BUILDINGS: Array[String] = ["tax_office"]
-## 연구 「장사」를 안 해도 그 다음 날 저절로 열리는 건물 (금화를 쓸 곳)
-const SHOP: String = "shop"
 
 ## 이름표 (짓기 목록 · 툴팁의 묶음 이름일 뿐, 규칙은 조건만 봄)
 const LABELS: Array[String] = ["", "① 살아남기", "② 다듬기", "③ 돌의 성"]
@@ -129,7 +127,7 @@ func met(t: TerritoryLogic, data: BuildingData) -> bool:
 		"realm":  # 정식 영지가 된 8일 아침 (장부소 · 의뢰 게시판)
 			return t.day >= t.wages.realm_day()
 		"research":  # 지하 연구실 (C-154): 그 연구가 끝났나
-			return t.research.done.has(arg) or (data.id == SHOP and t.day > t.wages.realm_day())
+			return t.research.done.has(arg)
 	return false
 
 
@@ -263,7 +261,7 @@ func lock_line(t: TerritoryLogic, id: String) -> String:
 			return "승급 의식 뒤에 열립니다"
 		"research":
 			var r: ResearchData = ResearchLogic.data(arg)
-			return "지하 연구실: 「%s」 연구 뒤에 열립니다%s" % [r.display_name if r != null else arg, " (안 해도 %d일에)" % (t.wages.realm_day() + 1) if id == SHOP else ""]
+			return "지하 연구실: 「%s」 연구 뒤에 열립니다" % (r.display_name if r != null else arg)
 	return "아직 열리지 않았습니다"
 
 
