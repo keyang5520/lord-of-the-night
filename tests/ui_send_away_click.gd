@@ -115,6 +115,14 @@ func _run() -> void:
 	s.open_residents("")
 	await _frames()
 	print("[영지민 창 떠나보내기]")
+	# 근무 시간 [−] [+] 툴팁의 내일 기분
+	var hours_was: int = s.terr.work_hours
+	for want: Array in [[16, "−6"], [12, "그대로"]]:
+		s.terr.work_hours = want[0]
+		s.hud.tick(0.0)
+		var tips: Array = ["WorkHoursLess", "WorkHoursMore", "WorkHoursLabel"].map(func(id: String) -> String: return (s.find_child(id, true, false) as Control).tooltip_text)
+		_check(tips.all(func(tip: String) -> bool: return tip.ends_with("%d시간: 내일 기분 %s" % want)), "툴팁 「%d시간: 내일 기분 %s」" % want)
+	s.terr.work_hours = hours_was
 	_check(house != 0 and _away() == null or not s.manager._multi.visible, "아무도 안 고르면 줄이 없음")
 	for p: Dictionary in [a, b, c, tobin]:
 		await _tick(p)

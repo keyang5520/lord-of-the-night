@@ -85,7 +85,7 @@ func _test_children() -> void:
 		t.advance_day()
 		t.start_day()
 	_check(t.book.population() == 2 and t.residents == 2, "짝이 맞아도 아이가 안 생김 (영지민 %d)" % t.book.population())
-	_check(is_equal_approx(t.food_need_exact(), 3.2), "하루 음식 (대충): 영지민 2 × 1.6 = 3.2인분")
+	_check(is_equal_approx(t.food_need_exact(), 4.4), "하루 음식 (대충): 영지민 2 × 2.2 = 4.4인분")
 	# 옛 저장 (C-062 전): 아이 → 바로 어른 영지민
 	var d: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
 	d.book["children"] = [{"id": 99, "name": "꼬마", "gender": "f", "mother": int(greta.id), "father": int(hans.id), "born_day": 1, "satiety": 60}]

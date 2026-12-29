@@ -1066,8 +1066,10 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 	var r: TerritoryRules = _rules()
 	var v: Dictionary = r.mood_values
 	var list: Array[Dictionary] = []
-	if p.satiety <= 0:
+	if int(p.satiety) < r.hunger_satiety_starving:  # 음식 경고 (food_short)와 상관없이 그 사람의 포만감만
 		list.append({"text": "굶주림", "value": v.starving})
+	elif int(p.satiety) < r.hunger_satiety_hungry:
+		list.append({"text": "배고픔", "value": v.hungry})
 	elif p.satiety >= r.fed_threshold:
 		list.append({"text": "배부름" + (" (대식가)" if has_trait(p, "glutton") else ""), "value": v.fed + (v.glutton_fed if has_trait(p, "glutton") else 0)})
 	if int(p.fatigue) >= r.rest_stop:
@@ -1089,7 +1091,7 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		if p.work != 0 and ["smithy", "quarry", "mine"].has(t.by_uid(p.work).get("id", "")):
 			list.append({"text": "대장간·채석장·광산 일", "value": v.dwarf_work})
 	for m: Dictionary in p.memories:
-		list.append({"text": "%s (%d일)" % [m.text, m.days], "value": m.value})
+		list.append({"text": String(m.text) if String(m.key) == LONG_WORK else "%s (%d일)" % [m.text, m.days], "value": m.value})
 	var band: int = band_mood(p, list)
 	if band != 0:  # 의심 구간 (C-161): 다른 이유를 다 더한 뒤 (경애 · 숭배 판정이 이 값에 안 걸리게)
 		list.append({"text": "의심 %d↑" % (t.secret.band() * 10) if band < 0 else "좋은 영주님 (의심 낮음)", "value": band})
@@ -1833,6 +1835,35 @@ func start_shift(phase: String) -> void:
 		p.on_shift = (String(p.get("shift", "day")) in [phase, "both"])
 
 
+## 긴 근무 기억 열쇠
+const LONG_WORK: String = "long_work"
+## 오늘 칸에 앉아 낮 근무를 한 사람 id → true (저장 안 함: 낮에 불러오면 그 뒤 시간부터 다시 적힘)
+var worked_today: Dictionary = {}
+
+
+## 새벽 결산: 어제 칸에서 낮 근무를 한 영지민에게 「어제 n시간 일함」 (하루). 지쳐서 일찍 멈춘 사람도 그날 근무 시간대로
+func remember_long_work() -> void:
+	var t: TerritoryLogic = _terr()
+	var minutes: int = t.work_end()
+	for p: Dictionary in people:
+		if not worked_today.has(int(p.id)) and not _on_day_job(p):
+			continue
+		var both: bool = String(p.get("shift", "day")) == "both"
+		var value: int = _rules().long_work_both_mood if both else t.long_work_mood(minutes)
+		if value != 0:
+			add_memory_text(p, LONG_WORK, "어제 낮밤을 이어 일함" if both else "어제 %s 일함" % TerritoryLogic.work_length_text(minutes), value, 1)
+	worked_today.clear()
+
+
+func has_long_work() -> bool:
+	return people.any(func(p: Dictionary) -> bool: return (p.memories as Array).any(func(m: Dictionary) -> bool: return String(m.key) == LONG_WORK))
+
+
+## 지금 칸에 앉아 낮 근무를 하는 영지민인가
+func _on_day_job(p: Dictionary) -> bool:
+	return String(p.job) != "idle" and int(p.work) != 0 and bool(p.get("on_shift", true)) and _terr().holiday_day != _terr().day and works_in(p, "day")
+
+
 ## 영지민 낮 한 시간 (06:00부터 h번째)이 지남 — 피로도 (residents.md 7-2, C-020).
 ## 일하면 +3 (100이면 그 자리에서 쓰러져 잠 → 다음 날 오전 일 못 함) · 쓰러져 자면 노숙만큼 회복 ·
 ## 밤 근무 영지민은 06:00~14:00 낮잠, 「쉬기」 근무 · 쓰러진 다음 날 오전은 집에서 잠. 근무 시간이 끝나면 다 같이 잠 (C-039)
@@ -1840,6 +1871,8 @@ func fatigue_hour(h: int) -> void:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
 	for p in people:
+		if _on_day_job(p):
+			worked_today[int(p.id)] = true
 		if p.get("down", false):
 			p.fatigue = maxi(int(p.fatigue) - r.sleep_rough, 0)
 			p.satiety = maxi(int(p.satiety) - r.satiety_sleep_hour, 0)
@@ -1855,7 +1888,7 @@ func fatigue_hour(h: int) -> void:
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
 			p.fatigue = maxi(int(p.fatigue) - sleep_rate(p), 0)
 			asleep = true
-		# 포만감 (residents.md 7-3): 깨어 있으면 −2, 자면 −1
+		# 포만감 (residents.md 7-3): 깨어 있으면 −3, 자면 −1
 		p.satiety = maxi(int(p.satiety) - (r.satiety_sleep_hour if asleep else r.satiety_awake_hour), 0)
 
 

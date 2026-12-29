@@ -718,7 +718,7 @@ func _test_prison() -> void:
 	_check(castle.prisoner_by_id(a).health == 80, "피 뽑기: 피 2, 건강 −20")
 	_check(String(CastleLogic.PRISONER_ACTIONS.donate) == "피 뽑기", "포로 버튼 donate의 글은 「피 뽑기」 (C-313)")
 	_check(WorkMotion.KIND.herb_hut == "leech" and WorkMotion.KIND.hospital == "bleed" and not WorkMotion.PERIOD.has("hold") and WorkMotion.PERIOD.has("pestle"), "일하는 모습: 치료소 거머리 단지 · 병원 사혈칼 (C-313)")
-	_check(t.food_need() == 17, "포로도 하루 1인분 (영지민 10 × 1.6 + 포로 1 → 17, C-024)")
+	_check(t.food_need() == 23, "포로도 하루 1인분 (영지민 10 × 2.2 + 포로 1 → 23, C-024)")
 	t.rules.escape_chance = 1.0
 	var report: Array[String] = []
 	castle.daily(true, report)

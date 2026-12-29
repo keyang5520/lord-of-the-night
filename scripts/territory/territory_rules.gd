@@ -116,8 +116,10 @@ static func act_off(key: String) -> bool:
 @export_group("주민·식량")
 ## 하루 식량: 주민 1명당 0.5, 동료 1명당 1 (territory.md 6장, 2026-12-03 밸런스)
 @export var food_per_resident: float = 0.5
-## 동료 하루 음식 (C-026: 영지민과 똑같이 = 영지민 평균 약 1.6인분, 걷기 · 포만감은 아직 없음 → 하루 끝에 뺌)
-@export var food_per_companion: float = 1.6
+## 하루 음식 어림 (임시): 영지민 1인당 인분 — 포만감 하루 약 −56 ÷ 한 끼 약 +25
+@export var food_per_head: float = 2.2
+## 동료 하루 음식 (C-026: 영지민과 똑같이 = 영지민 평균 약 2.2인분, 걷기 · 포만감은 아직 없음 → 하루 끝에 뺌)
+@export var food_per_companion: float = 2.2
 ## 포로 1명당 하루 식량 (dungeon.md 2장)
 @export var food_per_prisoner: float = 0.5
 ## 식량 부족 3일 연속이면 기분 나쁜 영지민 2명이 떠남 (territory.md 6장)
@@ -130,7 +132,7 @@ static func act_off(key: String) -> bool:
 @export var leave_mood: int = 15
 @export var leave_days: int = 3
 ## 기분 이유 값 (residents.md 4장 표)
-@export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
+@export var mood_values: Dictionary = {"fed": 5, "glutton_fed": 3, "starving": -15, "hungry": -8, "slept": 3, "tired": -8, "anemia": -5, "severe_anemia": -12,
 	"donated": -3, "worship_donated": 3, "castle": -3, "pious_castle": -5,
 	"dwarf_table": -8, "dwarf_work": 5, "family_donated": -3, "family_ghoul": -10, "family_executed": -20, "petition_yes": 8, "petition_no": -5,
 	"stubborn_no": -10, "dismissed": -2, "praised": 5, "fight": -5, "prisoner_start": -10, "todo": 3,
@@ -139,6 +141,9 @@ static func act_off(key: String) -> bool:
 @export var mood_days: Dictionary = {"donated": 2, "worship_donated": 2, "family_donated": 3, "family_ghoul": 5, "family_executed": 10,
 	"petition_yes": 3, "petition_no": 3, "stubborn_no": 3, "dismissed": 2, "praised": 3, "fight": 3, "prisoner_start": 3, "todo": 3,
 	"slept_rough": 1, "cold_bread": 1, "diet_ok": 1, "feast": 1, "checkup": 2}
+## 긴 근무 (임시): 어제 일한 시간이 이 시간을 넘으면 다음 날 하루 기분 (넘은 것 가운데 가장 큰 줄) · 낮밤 연속 근무
+@export var long_work_mood: Dictionary = {12: -3, 14: -6, 16: -10}
+@export var long_work_both_mood: int = -10
 ## 기분·빈혈 → 개인 효율 (residents.md 4·5장): 기분 80↑ +10%, 30↓ −20%, 빈혈 −20%, 부지런함 ±10% (얼어붙은 마을 −10%는 통치 저울, C-157)
 @export var mood_high: int = 80
 @export var mood_low: int = 30
@@ -1143,8 +1148,8 @@ static func act_off(key: String) -> bool:
 @export var work_turn_minutes: int = 30
 ## 새로 온 사람 (면접 · 구출 · 이주 · 노예)은 이 포만감으로 옴 ("먼 길을 왔습니다"). 시작 5명은 70
 @export var new_arrival_satiety: int = 50
-## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −2, 자면 −1
-@export var satiety_awake_hour: int = 2
+## 포만감이 줄어드는 양 (시간당): 깨어 있으면 −3, 자면 −1
+@export var satiety_awake_hour: int = 3
 @export var satiety_sleep_hour: int = 1
 ## 식량 재료 이름
 @export var ingredient_names: Dictionary = {"grain": "곡식", "fish": "생선", "meat": "고기", "fruit": "과일", "flour": "밀가루", "smoked": "훈제 고기"}
@@ -1208,13 +1213,13 @@ static func act_off(key: String) -> bool:
 ## 목표량 (C-130 · C-307): 식당 · 빵집마다 「이 건물에 늘 n인분 쌓아 두기」. 새로 지으면 dish_target_default (「1일치」, 사람이 늘면 같이 늚) ·
 ## 하루치 = 사람 수 × dish_day_per_person (적어도 dish_target_min) · [−] [+] 한 번에 · Shift + 누르기
 @export var dish_target_default: String = "day1"
-@export var dish_day_per_person: float = 2.0
+@export var dish_day_per_person: float = 3.0
 @export var dish_target_min: int = 10
 @export var dish_target_step: int = 5
 @export var dish_target_step_shift: int = 20
-## 같은 음식을 N번 연속 먹으면 기분 −2 「또 ○○이야」 (하루)
+## 같은 음식을 N번 연속 먹으면 기분 −5 「또 ○○이야」 (하루)
 @export var monotony_meals: int = 3
-@export var monotony_mood: int = -2
+@export var monotony_mood: int = -5
 ## 솜씨 ★ 속도 (2026-12-08): 칸에서 하는 일은 맞는 솜씨 ★1 ×1, ★ 하나마다 +N (★5 = ×3). 솜씨 없으면 ×1. ★는 최대 skill_star_max
 @export var skill_speed_per_star: float = 0.5
 @export var skill_star_max: int = 5

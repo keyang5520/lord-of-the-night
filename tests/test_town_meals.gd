@@ -4,6 +4,7 @@ extends "res://tests/support/town_test.gd"
 
 func _tests() -> void:
 	_run("C-039: 근무 시간", _test_work_hours)
+	_run("영지민 기분이 내려가는 일: 긴 근무 · 배고픔 · 같은 음식 · 음식 양", _test_mood_down)
 	_run("버그: 근무 끝이 18:00 (12시간)이면 퇴근을 안 함", _test_work_end_dusk)
 	_run("C-116: 식사 기준 (영주 지침) · 즉시 취침 · 칸 빼기", _test_meal_line_sleep_now)
 	_run("C-307: 근무 중 식사 · 음식 경고 두 가지 · 목표 단추", _test_c307_food)
@@ -22,6 +23,70 @@ func _tests() -> void:
 
 
 ## C-039: 근무 시간 2~20시간 (기본 16 = 22:00), 오늘부터 바로 · 지금보다 짧게는 못 줄임 · 짧게 일하면 오래 자서 피로가 더 풀림 · 저장
+func _test_mood_down() -> void:
+	var t := _flat()
+	_plain(t)
+	_check([12 * 60, 12 * 60 + 1, 14 * 60, 14 * 60 + 1, 16 * 60, 16 * 60 + 1, 20 * 60].map(func(m: int) -> int: return t.long_work_mood(m)) == [0, -3, -3, -6, -6, -10, -10], "12시간까지 0 · 14까지 −3 · 16까지 −6 · 넘으면 −10")
+	t.residents = 4
+	var hut: Dictionary = _put_building(t, "forager_hut", Vector2i(0, 0))
+	var hand: Dictionary = t.book.people[0]
+	var idle: Dictionary = t.book.people[1]
+	_plain(t)
+	t.book.set_job(hand, "gather", int(hut.uid))
+	idle.job_pref = "idle"
+	idle.shift = "rest"
+	t.food = 300
+	var why: Callable = func(p: Dictionary) -> Array: return t.book.mood_reasons(p).map(func(r: Dictionary) -> String: return "%s %d" % [r.text, r.value])
+	var one_day: Callable = func() -> void:
+		for p: Dictionary in t.book.people:
+			p.fatigue = 0
+		t.advance_day()
+	one_day.call()
+	_check((why.call(hand) as Array).has("어제 16시간 일함 -6") and not (why.call(idle) as Array).any(func(x: String) -> bool: return x.begins_with("어제")), "16시간 → 「어제 16시간 일함 −6」, 쉬는 사람은 없음 (%s | %s)" % [why.call(hand), why.call(idle)])
+	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(copy.book.has_long_work(), "저장해도 남음")
+	t.set_work_hours(12)
+	one_day.call()
+	_check(not t.book.has_long_work(), "12시간으로 줄인 다음 날에는 사라짐")
+	t.set_work_hours(16)
+	t.work_until(720)
+	_check(t.sleep_now(), "18:00 즉시 취침")
+	one_day.call()
+	_check(not t.book.has_long_work(), "[즉시 취침]으로 18:00에 끝낸 다음 날에도 없음")
+	t.work_until(720)
+	hand.fatigue = 90
+	t.advance_day()
+	_check((why.call(hand) as Array).has("어제 16시간 일함 -6"), "일하다 지쳐 (80↑) 멈춘 사람도 받음")
+	hand.shift = "both"
+	one_day.call()
+	_check((why.call(hand) as Array).has("어제 낮밤을 이어 일함 -10"), "낮밤 연속은 −10")
+	# 배고픔: 그 사람의 포만감만
+	for want: Array in [[30, ""], [29, "배고픔 -8"], [10, "배고픔 -8"], [9, "굶주림 -15"], [0, "굶주림 -15"]]:
+		hand.satiety = want[0]
+		var hungry: Array = (why.call(hand) as Array).filter(func(x: String) -> bool: return x.begins_with("배고픔") or x.begins_with("굶주림"))
+		_check(hungry == ([] if want[1] == "" else [want[1]]), "포만감 %d → %s" % [want[0], hungry])
+	t.food = 0
+	for res: String in Kitchen.INGREDIENTS:
+		t.logistics.stock_of[res] = 0
+	hand.satiety = 40
+	_check(t.food_short() and t.hunger_stage(hand) == 1 and not (why.call(hand) as Array).has("배고픔 -8"), "음식 경고만으로는 기분이 안 깎임")
+	_check(t.rules.monotony_mood == -5 and t.rules.satiety_awake_hour == 3 and t.rules.satiety_sleep_hour == 1, "같은 음식 −5 · 깨어 있으면 −3 · 자면 −1")
+	var many := _flat()
+	many.residents = 20
+	_check(many.kitchen.day_dishes() == 60, "영지민 20명의 1일치 = 60인분")
+	# 세바스의 말은 한 판에 한 번
+	var run := RunState.new(load("res://data/run/stage1_field.tres"))
+	run.start()
+	run.territory = t
+	t.food = 300
+	var said: int = 0
+	for i in 3:
+		for p: Dictionary in t.book.people:
+			p.fatigue = 0
+		said += run.run_day().filter(func(l: String) -> bool: return l.contains("열두 시간")).size()
+	_check(said == 1, "세바스의 말은 한 번만 (%d)" % said)
+
+
 func _test_work_hours() -> void:
 	var t := _flat()
 	_check(t.work_hours == 16 and t.work_end() == 960, "기본 16시간 = 22:00까지")
@@ -153,10 +218,10 @@ func _test_c307_food() -> void:
 	var k: Kitchen = w.kitchen
 	w.book.add_new(20, "migrant")
 	var day: int = ceili(w.book.people.size() * w.rules.dish_day_per_person)
-	_check(k.target_mode(hall) == "day1" and k.target(hall) == mini(maxi(day, w.rules.dish_target_min), k.cap(hall)), "처음 목표 1일치 = 사람 %d × 2 (%d)" % [w.book.people.size(), k.target(hall)])
+	_check(k.target_mode(hall) == "day1" and k.target(hall) == mini(maxi(day, w.rules.dish_target_min), k.cap(hall)), "처음 목표 1일치 = 사람 %d × 3 (%d)" % [w.book.people.size(), k.target(hall)])
 	var was: int = k.target(hall)
 	w.book.add_new(4, "migrant")
-	_check(k.target(hall) == mini(was + 8, k.cap(hall)), "사람이 늘면 목표도 따라 오름 (%d → %d)" % [was, k.target(hall)])
+	_check(k.target(hall) == mini(was + 12, k.cap(hall)), "사람이 늘면 목표도 따라 오름 (%d → %d)" % [was, k.target(hall)])
 	k.set_target_mode(hall, "max")
 	_check(k.target(hall) == k.cap(hall), "최대 = 보관 상한 (%d)" % k.cap(hall))
 	var copy := TerritoryLogic.from_dict(w.map, w.rules, JSON.parse_string(JSON.stringify(w.to_dict())))
@@ -221,7 +286,7 @@ func _test_kitchen() -> void:
 	_check(String(c.kitchen.choose_recipe(hall).get("id", "")) != "fish_stew", "한 음식이 절반을 넘으면 다음 음식")
 	# 목표량 (C-130): 이 건물 음식이 목표에 닿으면 쉼 · 상한보다 크게 못 정함 · 새로 지으면 30
 	var kc: Kitchen = c.kitchen
-	_check(kc.target_mode(hall) == "day1" and kc.target(hall) == maxi(c.book.people.size() * 2, c.rules.dish_target_min) and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 1일치 (사람 × 2, C-307) · 메뉴 8가지 (2레벨이면 다 열림)")
+	_check(kc.target_mode(hall) == "day1" and kc.target(hall) == maxi(c.book.people.size() * 3, c.rules.dish_target_min) and kc.menu(hall).size() == 8 and kc.unlocked(hall).size() == 8, "식당: 새로 지으면 목표 1일치 (사람 × 3, C-307) · 메뉴 8가지 (2레벨이면 다 열림)")
 	hall.erase("cooking")  # 앞 조리가 남아 있으면 「만드는 중」
 	kc.set_target(hall, 10)
 	kc.dishes[int(hall.uid)] = {"porridge": 10}
@@ -270,7 +335,7 @@ func _test_kitchen() -> void:
 	for i in 3:
 		p.satiety = 10
 		c.kitchen.eat(p, {"kind": "dish", "uid": int(hall.uid)})
-	_check(p.memories.any(func(m: Dictionary) -> bool: return m.text == "또 귀리죽이야" and m.value == -2), "같은 음식 3번 연속 → 「또 귀리죽이야 −2」")
+	_check(p.memories.any(func(m: Dictionary) -> bool: return m.text == "또 귀리죽이야" and m.value == -5), "같은 음식 3번 연속 → 「또 귀리죽이야 −5」")
 	c.kitchen.dishes[int(hall.uid)] = {"fish_stew": 1}
 	c.kitchen.eat(p, {"kind": "dish", "uid": int(hall.uid)})
 	_check(p.memories.any(func(m: Dictionary) -> bool: return m.text == "따뜻한 스튜" and m.value == 3), "생선 스튜 → 기분 +3 「따뜻한 스튜」 (하루)")

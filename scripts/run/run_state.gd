@@ -1944,6 +1944,7 @@ func run_day() -> Array[String]:
 		loyalty[unit_id] = (territory.companions[unit_id] as Dictionary).get("loyalty", loyalty.get(unit_id, 50))
 	sync_companions_to_territory()
 	last_report = territory.advance_day()
+	_long_work_line()
 	_hunter_daytime(last_report)  # 모험가 치료 · 훈련 · 쉼 (C-099)
 	_favor_daily()  # 드워프 호감 (C-099)
 
@@ -1956,6 +1957,14 @@ func run_day() -> Array[String]:
 	pull_companions_from_territory()
 	day_report = last_report.duplicate()
 	return last_report
+
+
+## 긴 근무로 기분이 처음 깎인 새벽에 한 번 (한 판에 한 번, 글은 가안)
+func _long_work_line() -> void:
+	if field_flags.has(Flags.TOLD + ResidentBook.LONG_WORK) or not territory.book.has_long_work():
+		return
+	field_flags[Flags.TOLD + ResidentBook.LONG_WORK] = true
+	last_report.append("세바스: 인간은 열두 시간이 넘으면 불평을 시작합니다. 시계 옆에서 줄일 수 있습니다.")
 
 
 ## 영지가 얻은 소모품(잔해 뒤지기의 회복약·피 주머니 …)은 소지품으로 (resources.md: 소모품은 영지 재료가 아님)

@@ -593,14 +593,14 @@ func upgrade_minutes(b: Dictionary) -> float:
 	return float(building_data(b.id).build_seconds) * float(rules.upgrade_time_mult.get(int(b.get("level", 1)) + 1, 1.5)) * edict_build_mult()
 
 
-## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −40 ÷ 한 끼 약 +25 = 1.6인분 · 동료 2 · 포로 1 (C-024)
+## 하루 음식 (인분, 대충): 사람마다 하루 포만감 약 −56 ÷ 한 끼 약 +25 = 2.2인분 · 동료도 같음 · 포로 1 (C-024)
 func food_need() -> int:
 	return ceili(food_need_exact())
 
 
 func food_need_exact() -> float:
 	var humans: int = companions.size()
-	return book.people.size() * 1.6 + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
+	return book.people.size() * rules.food_per_head + humans * rules.food_per_companion + castle.prisoners.size() * rules.food_per_prisoner
 
 
 ## 건물 잠금 (C-148 열림 사슬, buildings.md 1장): "" 지을 수 있음 · 아니면 열리는 조건 한 줄 (「판자를 처음 만들면 열립니다」)
@@ -1408,6 +1408,20 @@ func _work_end_base() -> int:
 const NIGHT_END: int = 1440
 
 
+## 낮에 이만큼 (분) 일하면 다음 날 받는 기분 (0 = 그대로)
+func long_work_mood(minutes: int) -> int:
+	var worst: int = 0
+	for hours: int in rules.long_work_mood:
+		if minutes > hours * 60:
+			worst = mini(worst, int(rules.long_work_mood[hours]))
+	return worst
+
+
+## 「16시간」 · 「12시간 30분」
+static func work_length_text(minutes: int) -> String:
+	return "%d시간" % (minutes / 60) + (" %d분" % (minutes % 60) if minutes % 60 > 0 else "")
+
+
 ## 근무 시간 바꾸기 (C-039, 오늘부터 바로): 2~20시간, 이미 지난 시각보다 짧게는 못 줄임. 바뀌었으면 true
 func set_work_hours(h: int) -> bool:
 	if not can_work_hours(h):
@@ -1549,6 +1563,7 @@ func advance_day() -> Array[String]:
 		_chapel_mass(report)
 	# 4. 영지민: 다툼·떠남·쓰러짐. 새 사람은 늘 아침 갈림길 면접으로 (C-020 ⑥: 예전 매일 이주민 +2는 없앰)
 	book.end_of_day(report)
+	book.remember_long_work()  # 지난 기억을 줄인 뒤 (하루 동안)
 	_edicts_new_day(report)
 	if hunger_days >= rules.hunger_leave_days:
 		var names: Array[String] = book.leave_unhappiest(mini(rules.leave_per_day, residents))
