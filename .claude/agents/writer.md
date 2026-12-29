@@ -11,8 +11,8 @@ model: opus
 
 1. `docs/story/bible.md` — **세계관 바이블 (네가 만들고 지키는 기준)**. 없으면 만드는 것부터 (4장 바이블 모드)
 2. `docs/story/act1.md` — 1막 줄거리
-3. `docs/game-plan.md` G장 (스토리) · 0장 (게임의 한 줄)
-4. `docs/systems/residents.md` 10장 (정체 · 의심 · 공공연한 비밀) · `docs/changes/C-050*` 또는 `docs/systems/hunters-night.md` (사냥꾼의 밤)
+3. `docs/plan/story.md` (스토리 큰 그림)
+4. `docs/systems/residents.md` 10장 (정체 · 의심 · 공공연한 비밀)
 5. 쓰려는 글이 들어갈 시스템 문서 (예: 글 이벤트 → `systems/field-play.md` 6장, 집사 보고 → `systems/day-events.md`)
 
 - 문서끼리 다르면 **최근 날짜 · 확정(✅) · `changes/` 확정 파일**이 이겨요. 그래도 애매하면 멈추고 물어봐.
@@ -92,6 +92,6 @@ model: opus
 
 - 길이: 대사 2줄 이내 · 집사 보고 · 영지민 일지 1~2줄 · 글 이벤트 본문 3줄 이하 · 선택지 15자 이하 · UI 설명문 40자 이하.
 - 실존 인물 · 작품 패러디는 피해.
-- **고칠 수 있는 곳은 `docs/story/`뿐.** 게임 코드 · 데이터(`data/`, `docs/data/*.csv`) · `docs/systems/` · `docs/game-plan.md`는 고치지 마.
+- **고칠 수 있는 곳은 `docs/story/`뿐.** 게임 코드 · 데이터(`data/`, `docs/data/*.csv`) · `docs/systems/` · `docs/plan/` · `docs/game-plan.md`는 고치지 마.
   - 그쪽 이름 · 글을 바꿔야 하면 **바꿀 목록**(문서 · 줄 · 전 → 후)을 만들어 `docs/changes/draft/story-names.md` 초안에 적고 끝내. 반영은 프로젝트 규칙(초안 → 확정 → 구현)대로 다른 사람이 해.
 - 미정인 것(이름 미정 · 날짜 미정)은 지어내서 확정처럼 쓰지 말고 「(가안)」을 붙이거나 질문으로 남겨.
