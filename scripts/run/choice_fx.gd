@@ -6,7 +6,7 @@ extends RefCounted
 
 const MOOD_DAYS: int = 3
 ## 이보다 길면 얻음 · 잃음 · 공포를 줄마다 (고르기 단추 폭)
-const ONE_LINE: int = 44
+const ONE_LINE: int = 38
 ## 바로 바뀌지 않고 부른 쪽 · 밤이 하는 것
 const LATER: Array[String] = ["people", "who_mood", "who", "trust", "heard", "flag", "hunted", "drop", "soft", "soft_hp", "finale", "night"]
 ## 많을수록 나쁜 것

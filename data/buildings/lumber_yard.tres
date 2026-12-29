@@ -21,7 +21,7 @@ slots_gather = 2
 slots_per_level = 1
 worker = "나무꾼"
 purpose = "사람을 넣으면 나무를 만듦"
-tooltip = PackedStringArray("채집 칸 1명: 45분 → 나무 1", "나무가 상한이면 쉼 (창고를 지으면 다시)")
+tooltip = PackedStringArray("일꾼 1명: 45분마다 나무 1", "나무가 상한이면 쉼 (창고를 지으면 다시)")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {
 "steel": 3

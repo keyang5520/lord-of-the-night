@@ -302,7 +302,7 @@ func _build_time_panel(row: HBoxContainer) -> void:
 	dusk_button.visible = false
 	dusk_button.pressed.connect(func() -> void: EveningFlow.ask_skip_to_dusk(scene))
 	line1.add_child(dusk_button)
-	_orders_button = _clock_square("지침", "OrdersToggle", "근무 시간 · 식사 기준 · 즉시 취침")
+	_orders_button = _clock_square("근무·식사", "OrdersToggle", "근무 시간 · 식사 기준 · 즉시 취침")
 	_orders_button.add_theme_font_size_override("font_size", 13)
 	_orders_button.pressed.connect(func() -> void:
 		scene.set_pref("orders_open", not scene.pref("orders_open", false))
@@ -673,7 +673,7 @@ func _refresh_time() -> void:
 	for row: Control in _orders_rows:
 		row.visible = orders
 	_orders_button.visible = _t.day >= 2
-	_orders_button.text = "지침 ▴" if orders else "지침 ▾"
+	_orders_button.text = "근무·식사 ▴" if orders else "근무·식사 ▾"
 	_dial.custom_minimum_size = Vector2(60, 60) if orders else Vector2(44, 44)
 	for i in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == scene.day_speed)
@@ -1338,7 +1338,9 @@ func _refresh_states() -> void:
 			_:
 				color = CozyTheme.GOOD if v >= 50 else (CozyTheme.WARN if v >= 30 else CozyTheme.BAD)
 		(cell.value as Label).add_theme_color_override("font_color", color)
-		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v]  # 숫자만 (2026-12-08)
+		cell.panel.tooltip_text = "%s %d / 100" % [cell.title, v] + String({
+			"fatigue": "\n영지민 평균 피로. 높으면 일이 느려집니다. 집에서 자면 내려갑니다",
+			"satiety": "\n영지민 평균 배부름. 낮으면 배고파서 기분이 나빠집니다. 식당에서 먹습니다"}.get(key, ""))
 		if key == "suspicion":  # 의심 10구간 (C-161): 지금 구간 효과 + 다음 구간까지 · 눈금 다시 그림
 			cell.panel.tooltip_text = _t.secret.band_tooltip()
 			(cell.ticks as Control).queue_redraw()

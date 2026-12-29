@@ -620,7 +620,7 @@ func _info_craft(e: Dictionary) -> void:
 		var grade: int = SmithyWork.craft_grade(_t)
 		_title(data.display_name, GRADES[grade])
 		if grade <= BattleTypes.Grade.COMMON:
-			_label(_info, "볼크를 감독으로 두면 고급", 13, CozyTheme.INK2)
+			_label(_info, "볼크를 대장간 관리인으로 앉히면 고급", 13, CozyTheme.INK2)
 		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 14)
 		cost = SmithyWork.craft_cost(_t, data)
 	else:

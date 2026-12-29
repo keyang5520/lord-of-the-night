@@ -20,7 +20,7 @@ slots_per_level = 1
 slots_max = 2
 worker = "벽돌공"
 purpose = "돌을 벽돌로 구움"
-tooltip = PackedStringArray("칸 1명: 돌 2 → 벽돌 1 / 40분", "30개까지 채움 · 원료는 자원에서 바로 · 없으면 쉼")
+tooltip = PackedStringArray("일꾼 1명: 40분마다 돌 2 → 벽돌 1", "30개까지 채움 · 원료는 자원에서 바로 · 없으면 쉼")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {
 "steel": 3

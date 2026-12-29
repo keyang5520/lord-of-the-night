@@ -340,9 +340,9 @@ func _build_top() -> void:
 		var locked: bool = in_night() and not encounter.auto_ok
 		return ["자동 잠김" if locked else "자동", "" if locked else "A", auto, locked])
 	hold_button = _order_button("HoldButton", func() -> void: _set_hold(not battle.hold), func() -> Array:
-		return ["기다려라" if battle.hold else "들어가라", "F1" if battle.hold else "F2", battle.hold, not battle.hold_open])
+		return ["기다리는 중" if battle.hold else "들어가는 중", "F1" if battle.hold else "F2", battle.hold, not battle.hold_open])
 	subdue_button = _order_button("SubdueButton", func() -> void: battle.set_subdue(not battle.subdue_mode), func() -> Array:
-		return ["제압 켬" if battle.subdue_mode else "제압", "", battle.subdue_mode, false])
+		return ["제압 켬" if battle.subdue_mode else "제압 끔", "", battle.subdue_mode, false])
 	var pause_button: Button = _order_button("PauseButton", _toggle_pause, func() -> Array: return ["||", "Space", paused, false])
 	pause_button.text = "일시정지 [Space]"
 	if _is_test_plan():  # 5인 테스트 전투: 도중에도 스킬 · 단계를 바꿔 다시 시작
@@ -1478,7 +1478,7 @@ func _refresh() -> void:
 	auto_button.text = "[자동] 켜짐 (A)" if auto else ("[자동] 잠김" if in_night() and not encounter.auto_ok else "[자동] 꺼짐 (A)")
 	auto_button.tooltip_text = "켜면 영주의 손을 「조심스러운 손」이 대신 써요 (불빛 안은 안 건드림)" + ("\n" + encounter.auto_lock_text if in_night() and not encounter.auto_ok else "")
 	hold_button.text = "태도: 기다려라 (F1 들어가라)" if battle.hold else "태도: 들어가라 (F2 기다려라)"
-	hold_button.tooltip_text = "동료의 태도 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 길드 2레벨부터)")
+	hold_button.tooltip_text = "누르면 바뀜 · 들어가라 (F1): 적에게 붙음 · 기다려라 (F2): 어둠에서 기다림" + ("" if battle.hold_open else "\n(「기다려라」는 길드 2레벨부터)")
 	if _lesson_no == 0 and opening == null:  # 제압할 수 있는 적이 있는 전투에서만 (C-223)
 		subdue_button.visible = _has_subduable()
 	subdue_button.text = "제압: 켬" if battle.subdue_mode else "제압: 끔"

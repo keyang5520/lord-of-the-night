@@ -367,9 +367,9 @@ func _on_cards_wheel(event: InputEvent) -> void:
 		_cards_scroll.accept_event()
 
 
-## 마을이 자리를 잡으면 (SLIM_FROM_DAY) 건설 띠를 얇게: 이름 · 묶음 머리 없이 그림만. 카드 창을 열거나 마우스를 올리면 다시 펴짐
+## 마을이 자리를 잡으면 (SLIM_FROM_DAY) 건설 띠를 얇게: 묶음 머리 없이 그림 + 이름만. 카드 창을 열거나 마우스를 올리면 다시 펴짐
 const SLIM_FROM_DAY: int = 5
-const DOCK_SLIM := Vector2(46, 42)
+const DOCK_SLIM := Vector2(50, 60)
 var _dock_heads: Array[Control] = []
 var _dock_near: bool = false
 
@@ -406,7 +406,7 @@ func layout_bottom() -> void:
 	for id: String in _dock_buttons:
 		var button: Button = _dock_buttons[id]
 		button.custom_minimum_size = full
-		button.text = "" if slim() else String(button.get_meta("label"))
+		button.text = String(button.get_meta("label"))
 		button.tooltip_text = String(button.get_meta("label"))
 	for head: Control in _dock_heads:
 		head.visible = not slim()
@@ -1019,7 +1019,7 @@ func _refresh_urgent() -> void:
 		_urgent_item = {}
 		return
 	_urgent_item = list[0]
-	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  +%d" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  · 알림 %d개 더" % (list.size() - 1) if list.size() > 1 else ""]
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 

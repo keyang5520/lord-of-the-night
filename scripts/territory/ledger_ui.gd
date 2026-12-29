@@ -426,7 +426,7 @@ func _safe_column(then: Callable, y: Dictionary, income: int, out: int, short: b
 	safe.name = "LedgerSafe"
 	_row(col, "RowIncome", "어제 번 돈", income, [], true)
 	_row(col, "RowSpent", "어제 쓴 돈", -int(y.spent), detail(y, "spent"), true)
-	_row(col, "RowOut", "오늘 살림", -out, [], true)
+	_row(col, "RowOut", "오늘 나갈 돈", -out, [], true)
 	if not alerts.is_empty():
 		var more: Button = _button(col, "LedgerDetail", "◂ 챙길 일 보기" if details else "내역 펼치기", func() -> void:
 			_detail_open = not _detail_open
