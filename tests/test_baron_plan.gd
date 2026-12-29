@@ -161,6 +161,10 @@ func _test_prep() -> void:
 		var night: NightMapLogic = run.make_night_map()
 		_check(FinalePlan.prep_pins(night.flags)[0].site == "n_t4" and FinalePlan.prep_pins(night.flags).size() == (3 if id.begins_with("bond") else 2), "북쪽 화약이 늘 맨 앞, 옆길은 늑대%s" % (" · 부탁" if id.begins_with("bond") else ""))
 		var info: Dictionary = FinalePlan.prep_pin(night.flags, id.get_slice(":", 0))
+		if id == "wolf":  # 서 8칸은 1막 원 바깥: 안쪽의 가장 가까운 칸으로
+			for at: String in night.pins:
+				if String((night.pins[at] as Dictionary).get("prep", "")) == "wolf":
+					info.site = at
 		var pin: Dictionary = night.pin_at(String(info.site))
 		_check(String(pin.get("prep", "")) == id.get_slice(":", 0) and night.is_battle_pin(pin) and pin.level > 0, "%s → %s에 「%s」" % [id, info.site, pin.get("title", "")])
 		night.site = String(info.site)

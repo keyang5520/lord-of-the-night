@@ -46,6 +46,7 @@ tribute = {
 "votive_wax": 2
 }
 rumors = Array[String](["「지하 묘소 셋째 층 밑에 성자가 잠들어 있소. 등불 없이는 아무도 내려가지 못했지.」", "「남과 서 사이, 이름 없는 길 끝에 무너진 성이 있다 하오. 당신 같은 자들의 성이었지.」"])
+near_rumors = Array[String](["「산 자들의 종은 시각을 알리고, 우리 종은 잊으라고 울리오. 둘 다 늦는 법은 없소.」", "「새 무덤이 줄었소. 반가운 일인데, 형제들이 조금 심심해하는구려.」"])
 rumor_flag = "heard:saint_tomb,heard:vampire_keep"
 gifts = {
 "votive_wax": 1

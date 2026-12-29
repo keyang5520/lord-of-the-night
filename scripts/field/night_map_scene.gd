@@ -27,6 +27,9 @@ const ZOOM_ROAD: Array[float] = [1.0, 1.0, 0.7, 0.45]
 ## 메달로 그리는 마지막 단계 (그 뒤는 점) · 「둘레」 단계
 const ZOOM_MEDAL_LAST: int = 1
 const ZOOM_AROUND: int = 2
+## 1막 원 (NightMapLogic.ringed)일 때의 「둘레」 배율 · 원 (또는 열린 큰길 끝)에서 화면 끝까지 남기는 지도 폭 (0~1)
+const RING_AROUND: float = 3.9
+const RING_MARGIN: float = 0.012
 const FULL_SHIFT: Vector2 = Vector2(0, 28)
 ## 누르는 범위: 자리 반지름 + 이만큼 (여럿이면 가장 가까운 것)
 const CLICK_PAD: float = 10.0
@@ -535,6 +538,8 @@ func _gui_input(event: InputEvent) -> void:
 				_preview_clear()
 				_show_pin()
 				_redraw()
+			elif at == "" and event.is_action_pressed("move_click") and _past_ring(click.position):
+				_add_log(NightMapLogic.RING_LINE)
 			return
 		if drag_key:  # 핀 정보: 안 움직이고 뗀 오른쪽 클릭
 			_select(at)
@@ -589,7 +594,66 @@ func _zoom_changed() -> void:
 ## 지도 끝에서 멈춤 (_origin과 같은 끝: 멈춘 뒤 거꾸로 끌 때 헛돌지 않게)
 func _clamped(at: Vector2) -> Vector2:
 	var half: Vector2 = map_rect.size / 2.0 / _span()
-	return Vector2(clampf(at.x, half.x, 1.0 - half.x) if half.x < 0.5 else 0.5, clampf(at.y, half.y, 1.0 - half.y) if half.y < 0.5 else 0.5)
+	var land: Rect2 = _land()
+	var mid: Vector2 = land.get_center()
+	return Vector2(clampf(at.x, land.position.x + half.x, land.end.x - half.x) if half.x < land.size.x / 2.0 else mid.x,
+		clampf(at.y, land.position.y + half.y, land.end.y - half.y) if half.y < land.size.y / 2.0 else mid.y)
+
+
+## 지도에서 보여 주는 땅 (0~1): 밤의 땅 전체. 1막에는 성 둘레 원, 동쪽 큰길이 열리면 그 끝까지
+func _land() -> Rect2:
+	if not _night.ringed:
+		return Rect2(0, 0, 1, 1)
+	var r: float = _ring_radius() + RING_MARGIN
+	var land := Rect2(_castle_at() - Vector2(r, r), Vector2(r, r) * 2.0)
+	for id: String in _open_road():
+		land = land.merge(Rect2((_night.map.site(id).pos as Vector2) - Vector2.ONE * RING_MARGIN * 2.0, Vector2.ONE * RING_MARGIN * 4.0))
+	return land
+
+
+## 1막 원의 반지름 (지도 0~1)
+func _ring_radius() -> float:
+	if _rings.is_empty():
+		_rings = _night.map.band_rings()
+	return _rings[0]
+
+
+## 원 바깥으로 열린 동쪽 큰길 칸들. 열린 끝이 바뀔 때만 다시 셈 (그릴 때마다 묻는 값)
+var _road_cache: Array[String] = []
+var _road_cache_end: int = -1
+
+
+func _open_road() -> Array[String]:
+	var end: int = NightMapLogic.east_road_end(_night.flags) if _night.ringed else 0
+	if end == _road_cache_end:
+		return _road_cache
+	_road_cache_end = end
+	_road_cache = []
+	var out: Array[String] = _road_cache
+	if end == 0:
+		return out
+	for s in _night.map.sites:
+		if _night.band_of(String(s.id)) > 1 and _night.site_open(String(s.id)):
+			out.append(String(s.id))
+	return out
+
+
+## 화면의 그 점이 아직 막힌 원 바깥인가
+func _past_ring(pos: Vector2) -> bool:
+	if not _night.ringed or _night.west_only:
+		return false
+	var p: Vector2 = (pos - _origin()) / _span()
+	return p.distance_to(_castle_at()) > _ring_radius() and not _open_road().any(func(id: String) -> bool: return p.distance_to(_spread_pos(id)) < NightMapArt.LIGHT_RADIUS / NightMapArt.ART_SIZE)
+
+
+## 확대 단계의 배율
+func _zoom_of(step: int) -> float:
+	return RING_AROUND if _night.ringed and step == ZOOM_AROUND else ZOOMS[step]
+
+
+## 확대 단계마다 다른 그림 크기 (1막 원에서는 「전체」도 「둘레」만큼 가까워서 그 크기로)
+func _by_zoom(table: Array[float]) -> float:
+	return table[ZOOM_AROUND if _full_map and _night.ringed else _zoom_step]
 
 
 ## 화면을 px만큼 옮겨 봄 (끌기 · WASD). 영주가 걷는 것은 아님. 전체 지도에선 안 움직임
@@ -1387,10 +1451,17 @@ func _redraw() -> void:
 
 ## 지도 한 변의 화면 길이 (px)
 func _span() -> float:
-	var span: float = BASE_SIZE.y * (_tour_zoom if _tour_on else ZOOMS[_zoom_step])
+	var span: float = BASE_SIZE.y * (_tour_zoom if _tour_on else _zoom_of(_zoom_step))
 	if _full_map and not _tour_on:
-		return span + map_rect.size.y - BASE_SIZE.y  # 세로로 긴 창이면 그만큼 크게
+		var land: Vector2 = _land().size
+		return minf(_full_box().size.y / land.y, _full_box().size.x / land.x)
 	return maxf(span, maxf(map_rect.size.x, map_rect.size.y))  # 가로로 긴 창에서도 지도 밖이 안 보이게
+
+
+## 「전체」의 땅이 들어갈 화면 칸 (위아래 판을 비켜 조금 아래로). 세로로 긴 창이면 그만큼 크게
+func _full_box() -> Rect2:
+	var tall: float = BASE_SIZE.y * ZOOMS[-1] + map_rect.size.y - BASE_SIZE.y
+	return Rect2(Vector2(map_rect.position.x, map_rect.get_center().y + FULL_SHIFT.y - tall / 2.0), Vector2(map_rect.size.x, tall))
 
 
 func _castle_at() -> Vector2:
@@ -1401,11 +1472,11 @@ func _castle_at() -> Vector2:
 func _origin() -> Vector2:
 	var span: float = _span()
 	var at: Vector2 = _cam_at()
-	var half: Vector2 = map_rect.size / 2.0 / span
-	var cam := Vector2(clampf(at.x, half.x, 1.0 - half.x) if half.x < 0.5 else 0.5, clampf(at.y, half.y, 1.0 - half.y) if half.y < 0.5 else 0.5)
 	if _tour_on:  # 끝에서 멈추지 않고 말하는 자리를 가운데 위로
 		return (map_rect.get_center() + TOUR_SHIFT * _tour_lift - at * span).round()
-	return (map_rect.get_center() + (FULL_SHIFT if _full_map else Vector2.ZERO) - cam * span).round()
+	if _full_map:
+		return (_full_box().get_center() - _land().get_center() * span).round()
+	return (map_rect.get_center() - _clamped(at) * span).round()
 
 
 ## 지도 안 좌표 (0~1) → 화면 좌표. 성 둘레는 바깥으로 벌림 (C-214, 데이터는 그대로)
@@ -1478,7 +1549,7 @@ func _leave_box(from: Vector2, to: Vector2) -> Vector2:
 
 ## 지금 확대 단계의 자리 반지름
 func _radius() -> float:
-	return ZOOM_RADIUS[_zoom_step]
+	return _by_zoom(ZOOM_RADIUS)
 
 
 func _site_at(pos: Vector2) -> String:
@@ -1543,10 +1614,10 @@ func draw_map(c: Control) -> void:
 	if _fly_to == "" and not _night.returned and not _view_only:
 		near = _night.movable_neighbors()
 		near.append_array(_night.wagon_targets())  # 마차 두 칸도 밝게 (C-112 ③)
-	var thin: float = ZOOM_ROAD[_zoom_step]  # 확대 단계마다 길 굵기
+	var thin: float = _by_zoom(ZOOM_ROAD)  # 확대 단계마다 길 굵기
 	var picked: Array[String] = _picked_path(near)
 	for road in _night.map.roads:
-		if not (_shown(road.a) and _shown(road.b)):
+		if not (_shown(road.a) and _shown(road.b)) or not (_night.site_open(String(road.a)) and _night.site_open(String(road.b))):
 			continue
 		var ends: PackedVector2Array = _road_ends(String(road.a), String(road.b))
 		var a: Vector2 = ends[0]
@@ -1609,7 +1680,7 @@ func _draw_preview(c: Control) -> void:
 		return
 	var pick: Dictionary = _preview_route()
 	var other: Dictionary = _preview if _preview_alt else _preview.get("alt", {})
-	var thin: float = ZOOM_ROAD[_zoom_step]
+	var thin: float = _by_zoom(ZOOM_ROAD)
 	if not other.is_empty():
 		var o: Array = other.path
 		for i in o.size() - 1:
@@ -1734,11 +1805,15 @@ func _draw_faces(c: Control) -> void:
 	var to_screen: Callable = func(a: float, r: float) -> Vector2: return _map_to_screen(center + Vector2(cos(a), sin(a)) * r)
 	for i in _floor.size():
 		var cell: Dictionary = _floor[i]
+		if _night.ringed and int(cell.band) > 1:  # 원 바깥은 안개
+			break
 		var next: Dictionary = _floor[i + 1 - FLOOR_STEPS if (i + 1) % FLOOR_STEPS == 0 else i + 1]
 		if String(next.realm) != String(cell.realm):  # 영지 경계선
 			c.draw_line(to_screen.call(cell.a1, cell.r0), to_screen.call(cell.a1, cell.r1), REALM_EDGE_COLOR, 1.5)
 	var mid_screen: Vector2 = _map_to_screen(center)
 	for band in _rings.size():
+		if _night.ringed and band > 0:
+			break
 		var radius: float = _rings[band] * span
 		if band == _rings.size() - 1:  # 4띠 바깥: 점선
 			for i in 96:
@@ -1746,7 +1821,7 @@ func _draw_faces(c: Control) -> void:
 					c.draw_arc(mid_screen, radius, TAU * i / 96.0, TAU * (i + 1) / 96.0, 3, BAND_RING_COLOR, 1.5)
 		else:
 			c.draw_arc(mid_screen, radius, 0, TAU, 128, BAND_RING_COLOR, 1.5)
-		if _full_map:  # 띠 이름 (오른쪽 위 비스듬히)
+		if _full_map and not _night.ringed:  # 띠 이름 (오른쪽 위 비스듬히)
 			var at: Vector2 = mid_screen + Vector2(cos(-PI / 4.0), sin(-PI / 4.0)) * radius
 			c.draw_string(NightMapArt.font(15), at + Vector2(4, -2), "%d띠" % (band + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.95, 0.8, 0.6))
 	_draw_contacts(c)
@@ -1757,7 +1832,7 @@ func _draw_faces(c: Control) -> void:
 		if tip.is_empty():
 			continue
 		var dir: Vector2 = (Vector2(tip.pos) - center).normalized().rotated(REALM_LABEL_TURN)  # 핵심부 아이콘을 비켜 조금 돌려서
-		var at: Vector2 = _map_to_screen(center + dir * (_rings[-1] - 0.03))
+		var at: Vector2 = _map_to_screen(center + dir * (_ring_radius() + 0.012 if _night.ringed else _rings[-1] - 0.03))
 		var info: Dictionary = NightMapData.REALMS[realm]
 		var label: String = String(info.name)
 		if realm == "east" and _run != null and _run.territory != null and _run.territory.audit.envoy_choice != "":  # C-136: 남작의 사자 뒤 제국 태양 문장
@@ -1773,7 +1848,7 @@ func _draw_realm_box(c: Control, realm: String, label: String) -> void:
 	var total: int = 0
 	var seen: int = 0
 	for s in _night.map.sites:
-		if String(s.get("realm", "")) != realm or String(s.get("kind", "")) == "hidden":
+		if String(s.get("realm", "")) != realm or String(s.get("kind", "")) == "hidden" or not _night.site_open(String(s.id)):
 			continue
 		total += 1
 		if _night.site_seen(String(s.id)):
@@ -1790,13 +1865,13 @@ func _draw_contacts(c: Control) -> void:
 	var r: float = maxf(_radius(), 5.0)
 	for road in _night.map.roads:
 		var kind: String = String(road.get("kind", ""))
-		if kind != "cross_link" or not (_shown(String(road.a)) or _shown(String(road.b))):
+		if kind != "cross_link" or not (_shown(String(road.a)) or _shown(String(road.b))) or not (_night.site_open(String(road.a)) and _night.site_open(String(road.b))):
 			continue
 		var mid: Vector2 = (_site_pos(String(road.a)) + _site_pos(String(road.b))) / 2.0
 		c.draw_arc(mid, r * 0.6, 0, TAU, 16, CONTACT_COLOR, 1.5)
 	for s in _night.map.sites:
 		var id: String = String(s.id)
-		if String(s.get("kind", "")) == "cross" and (_shown(id) or _night.prologue_site(id)):
+		if String(s.get("kind", "")) == "cross" and _night.site_open(id) and (_shown(id) or _night.prologue_site(id)):
 			var edge: PackedVector2Array = _polygon(_site_pos(id), r + 4.0, 6)
 			edge.append(edge[0])
 			c.draw_polyline(edge, Color(GOLD, 0.8), 1.5)
@@ -1846,7 +1921,11 @@ func _update_mask() -> void:
 		for i in range(1, steps):
 			var m: Vector2 = a.lerp(b, float(i) / steps)
 			spots.append(Vector3(m.x, m.y, NightMapArt.LIGHT_RADIUS * 0.8))
-	_mask.show_spots(spots)
+	var clear: Array[Vector3] = []  # 원 바깥 안개가 걷힌 동쪽 큰길
+	for id: String in _open_road():
+		clear.append(Vector3(_spread_pos(id).x, _spread_pos(id).y, NightMapArt.LIGHT_RADIUS))
+	_mask.show_spots(spots, clear)
+	_ground.set_ring(_castle_at(), _ring_radius() if _night.ringed else 0.0)
 
 
 ## 지도 위 글의 바탕 띠: 어떤 땅 위에서도 읽히게. 왼쪽 끝에 색 표시
@@ -1872,13 +1951,15 @@ func _draw_range(c: Control) -> void:
 	radius += 16.0
 	var steps: int = maxi(int(radius * TAU / 11.0), 24)  # 촘촘한 작은 점: 길 · 갈림 점선과 헷갈리지 않게
 	for i in steps:
-		c.draw_circle(center + Vector2.from_angle(TAU * i / steps) * radius, 1.6, Color(1.0, 0.72, 0.36, 0.55))
+		var dot: Vector2 = center + Vector2.from_angle(TAU * i / steps) * radius
+		if map_rect.has_point(dot) and not _past_ring(dot):  # 1막 원 바깥의 안개 위에는 안 그림
+			c.draw_circle(dot, 1.6, Color(1.0, 0.72, 0.36, 0.55))
 	var words: String = "해 뜨기 전에 돌아올 수 있는 끝"
 	var wide: float = NightMapArt.font(15).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16.0
 	for i in 24:  # 화면 안에 드는 첫 자리에 이름표 하나
 		var at: Vector2 = center + Vector2.from_angle(PI * 0.62 + TAU * i / 24.0) * radius
 		var box := Rect2((at - Vector2(wide / 2.0, 11.0)).round(), Vector2(wide, 22))
-		if map_rect.grow(-8.0).encloses(box) and not _hud_rects().any(func(r: Rect2) -> bool: return r.intersects(box)) and not _covers_medal("", box):
+		if map_rect.grow(-8.0).encloses(box) and not _past_ring(at) and not _hud_rects().any(func(r: Rect2) -> bool: return r.intersects(box)) and not _covers_medal("", box):
 			_band(c, box, Color(1.0, 0.72, 0.36))
 			c.draw_string(NightMapArt.font(15), box.position + Vector2(10, 16), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.86, 0.62))
 			_tags.append(box)
@@ -2096,7 +2177,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at or lane
 	var plain: bool = not bright and NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) and not pin.has("oath_rescue") and not pin.has("prep") and not pin.has("side")  # 이름 없는 무리는 점으로 물러남
 	if role != "castle" and (near.has(id) or id == _hover or id == _selected):
-		c.draw_arc(pos, r + ZOOM_RING[_zoom_step], 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
+		c.draw_arc(pos, r + _by_zoom(ZOOM_RING), 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
 		c.draw_string(NightMapArt.font(15), pos + Vector2(-14, -r - 8), "출전", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.85, 0.5))
 	# 이름 · 🌅 · 해골 · 이동 시간 · 피 양은 마우스 상자 · 핀 창으로 (C-116)
@@ -2176,7 +2257,7 @@ func goal_site() -> String:
 	for start: String in ["★", "♥", "◆"]:  # ◇ 옆길 · ✦ 이웃 영지 이야기는 목표가 아님 (제 이름표가 있음). 메인이 먼저 (C-325): 못 구한 동료가 남아 있어도 그날의 메인을 가리킴
 		for row: Dictionary in quest_rows():
 			var at: String = String(row.at)
-			if not String(row.text).begins_with(start) or at == "" or at == _night.site or _night.map.site(at).is_empty() or not _night.prologue_site(at):
+			if not String(row.text).begins_with(start) or at == "" or at == _night.site or not _night.site_open(at) or not _night.prologue_site(at):
 				continue
 			if _shown(at) or _night.site_marked(at):
 				return at
@@ -2920,7 +3001,7 @@ func show_site(at: String) -> void:
 	if _tour_on or _leaving or _fly_to != "" or _night.is_waiting_battle() or _night.map.site(at).is_empty():
 		return
 	_tour_at = _cam_at()
-	_tour_zoom = ZOOMS[_zoom_step]
+	_tour_zoom = _span() / BASE_SIZE.y
 	_tour_lift = 0.0
 	var home_zoom: float = _tour_zoom
 	_tour_on = true
@@ -3142,7 +3223,7 @@ func _tour(stops: Array, then: Callable = Callable()) -> void:
 	if not is_inside_tree() or _leaving:
 		return
 	_tour_at = _cam_at()
-	_tour_zoom = ZOOMS[_zoom_step]
+	_tour_zoom = _span() / BASE_SIZE.y
 	var home_zoom: float = _tour_zoom
 	_tour_lift = 0.0
 	_tour_on = true
@@ -3203,6 +3284,9 @@ func _draw_tour(c: Control) -> void:
 	var font: Font = NightMapArt.font(16)
 	for mark: Dictionary in _tour_marks:
 		var pos: Vector2 = _site_pos(String(mark.id))
+		if not _night.site_open(String(mark.id)):  # 안개 너머를 가리킬 땐 불빛 하나
+			for glow: Vector2 in [Vector2(30, 0.35), Vector2(12, 0.9)]:
+				c.draw_texture_rect(NightMapArt.light(), Rect2(pos - Vector2.ONE * glow.x, Vector2.ONE * glow.x * 2.0), false, Color(1.0, 0.72, 0.34, glow.y))
 		c.draw_arc(pos, SITE_RADIUS + 12.0 + (absf(sin(Time.get_ticks_msec() / 260.0)) * 9.0 if _peek_left > 0.0 else 0.0), 0, TAU, 48, Color(1.0, 0.82, 0.4), 4.0, true)
 		var text: String = String(mark.name)
 		if text == "":

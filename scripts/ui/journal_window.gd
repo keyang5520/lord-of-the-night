@@ -39,6 +39,8 @@ func setup(run: RunState, night_flags: Dictionary = {}, start: String = "") -> v
 	_run = run
 	_nf = night_flags
 	tab = last_tab
+	if tab == "hidden" and TerritoryRules.act_off("far_land"):  # 숨은 자리는 모두 1막 원 바깥
+		tab = "main"
 	if start in TABS:
 		tab = start
 	elif start != "":
@@ -134,6 +136,8 @@ func rebuild() -> void:
 	_tabs.add_theme_constant_override("separation", 6)
 	root.add_child(_tabs)
 	for id: String in TABS:
+		if id == "hidden" and TerritoryRules.act_off("far_land"):
+			continue
 		var b := Button.new()
 		b.name = "JournalTab_" + id
 		b.text = TAB_NAMES[id] + (" %d" % _run.quests.active_ids().size() if id == "sub" else "")

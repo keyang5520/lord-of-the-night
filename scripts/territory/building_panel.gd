@@ -242,7 +242,7 @@ func _castle_stages(reason: String) -> Control:
 	for n: Dictionary in BuildingLevels.stage_up_needs(_t):
 		var need := _text("%s %d ✓" % [n.name, n.want] if n.ok else "%s %d / %d" % [n.name, n.have, n.want], 13, CozyTheme.LEAF if n.ok else CozyTheme.ROSE)
 		need.mouse_filter = Control.MOUSE_FILTER_PASS
-		need.tooltip_text = {"strong": "이웃 영지 5칸의 ♛ (동 검문소 대장 · 남 은도끼 수도사단 · 북 광산 골렘). 서장의 잿빛 송곳니는 안 셈", "gate": "이웃 영지 17칸의 ♛ (흔적 3으로 열림)"}.get(n.key, "")
+		need.tooltip_text = {"strong": "이웃 영지 5칸의 ♛ (동 검문소 대장 · 남 은도끼 수도사단 · 북 광산 골렘). 서장의 잿빛 송곳니는 안 셈", "gate": "동쪽 큰길 17칸의 ♛ 금니 바르그 (10일 밤이 지나면 내려옴)" if TerritoryRules.act_off("far_land") else "이웃 영지 17칸의 ♛ (흔적 3으로 열림)"}.get(n.key, "")
 		items.add_child(need)
 	inner.add_child(items)
 	col.add_child(box)

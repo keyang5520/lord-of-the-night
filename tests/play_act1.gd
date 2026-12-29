@@ -462,7 +462,7 @@ func _ready_party(run: RunState) -> void:
 	var deploy: String = "castle"
 	if f.has("base_open:e_t20"):
 		deploy = "e_t20"
-	elif f.has("base_open:e_t14") and (boost == 0 or f.has("clue:east:1")):
+	elif f.has("base_open:e_t14") and (boost == 0 or f.has("clue:east:1") or f.has(Flags.VARG_ROAD)):
 		deploy = "e_t14"
 	elif f.has("base_open:e_t7") and boost > 0:
 		deploy = "e_t7"
@@ -610,13 +610,13 @@ func _next_goal(night: NightMapLogic) -> String:
 	var goals: Array[Array] = []
 	if night.gate_cleared("east"):
 		goals.append([night.map.sites_by_role("core", "east")[0], 10])
-	elif night.clue_count("east") >= 3:
+	elif night.clue_count("east") >= 3 or f.has(Flags.VARG_ROAD):  # 바르그가 내려왔으면 흔적 없이
 		goals.append([night.map.sites_by_role("gate", "east")[0], 9])
 	for base: Array in [["e_t7", 4], ["e_t14", 7]]:
-		if not f.has("base_open:" + String(base[0])):
+		if not f.has("base_open:" + String(base[0])) and night.site_open(String(base[0])):
 			goals.append(base)
 	for i in [1, 2, 3]:
-		if not f.has("clue:east:%d" % i):
+		if not f.has("clue:east:%d" % i) and not night.ringed:
 			goals.append([night.map.sites_by_role("clue%d" % i, "east")[0], 2 + i * 2])
 	for goal: Array in goals:
 		if lv >= int(goal[1]) and String(goal[0]) != night.site:

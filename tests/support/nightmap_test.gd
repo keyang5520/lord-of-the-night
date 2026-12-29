@@ -8,9 +8,12 @@ const WOLF: String = "w_t7"
 const GOBLIN: String = "e_t7"
 const ABBEY: String = "s_t7"
 var _failures: int = 0
+## 밤의 땅 전체를 보는 검사라 1막 원 (far_land)을 끔. 원은 test_act1_ring이 봄
+var _rules_keep: TerritoryRules = load("res://data/territory/rules.tres")
 
 
 func _init() -> void:
+	_rules_keep.act1_off = PackedStringArray(Array(_rules_keep.act1_off).filter(func(id: String) -> bool: return id != "far_land"))
 	NightMapLogic.blood_override = 1.0  # 아래 옛 피 검사는 다 받는 비율로 그대로
 	_tests()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

@@ -2995,6 +2995,13 @@ func migrate_portal_sites() -> void:
 	portal_pick = NightMapLogic.renamed_site(portal_pick)
 	if baron_front.siege.has("site"):
 		baron_front.siege.site = NightMapLogic.renamed_site(String(baron_front.siege.site))
+	var map: NightMapData = load(FRONTIER_MAP)  # 1막 원 바깥 거점에서 나가던 저장: 성에서 출발, 바깥 거점의 포위 예고는 지움
+	if not NightMapLogic.site_in_act(map, deploy_site, field_flags):
+		deploy_site = "castle"
+	if not NightMapLogic.site_in_act(map, portal_pick, field_flags):
+		portal_pick = ""
+	if baron_front.siege.has("site") and not NightMapLogic.site_in_act(map, String(baron_front.siege.site), field_flags):
+		baron_front.siege = {}
 
 
 # ── 이름 있는 ★4 · ★5 · 영입 쪽지 (C-099 · C-123) ──────────

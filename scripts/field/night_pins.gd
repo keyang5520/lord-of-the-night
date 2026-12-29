@@ -133,11 +133,11 @@ func _lane_sites(row: Dictionary, table: SidePathTable) -> Array[String]:
 	for s: Dictionary in night.map.sites:
 		var at: String = String(s.id)
 		var pin: Dictionary = night.pins.get(at, {})
-		if night.site_realm(at) != String(row.realm) or _lane_step(s) > table.reach or String(s.get("role", "")) != "" or String(s.kind) == "hidden":
+		if night.site_realm(at) != String(row.realm) or _lane_step(s) > table.reach or not night.site_open(at) or String(s.get("role", "")) != "" or String(s.kind) == "hidden":
 			continue
 		if pin.is_empty() and not night.spent_site(at) and not night.site_reserved(at) and not bool(s.get("twig_end", false)):
 			out.append(at)
-		elif (NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) or (NightMapLogic.LANE_SPARE.has(String(pin.get("kind", ""))) and String(pin.get("event", "")) != "traveler_jonas")) 				and not ["title", "side", "village_quest", "lane", "guest", "prep", "oath_rescue", "story"].any(func(key: String) -> bool: return pin.has(key)):
+		elif not pin.is_empty() and _plain_pin(pin):
 			out.append(at)
 	return out
 
@@ -371,7 +371,7 @@ func _run_length(at: String, cat: String) -> int:
 func _place_bases(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()
 	for at in night.map.sites_by_role("base"):
-		if not night.pins.has(at):
+		if not night.pins.has(at) and night.site_open(at):
 			night.pins[at] = make_pin("abduct" if night.village_id(at) != "" else "base", at, events)
 
 
@@ -381,7 +381,7 @@ func _place_twig_ends(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()
 	for s in night.map.sites:
 		var at: String = String(s.id)
-		if not bool(s.get("twig_end", false)) or night.pins.has(at) or night.site_marked(at) or night.flags.has(Flags.USED + at):
+		if not bool(s.get("twig_end", false)) or night.pins.has(at) or night.site_marked(at) or not night.site_open(at) or night.flags.has(Flags.USED + at):
 			continue
 		var grade: int = 1 if night.flags.has(Flags.TWIG_TAKEN + at) else clampi(int(s.twig_depth), 1, 3)
 		night.pins[at] = make_pin(NightMapLogic.TWIG_KINDS[grade - 1], at, events)
@@ -483,8 +483,8 @@ func _place_prep_pin(info: Dictionary) -> void:
 		return
 	if String(info.id) in ["powder", "love", "fear"]:  # 메인과 길의 옆길은 정해진 자리에서 (이미 지나간 칸이라도 이 밤 다시)
 		night.reopen(at)
-	if night.spent_site(at):  # 끝난 칸이면 가까운 안 끝난 칸에서 (C-332)
-		at = night.open_near(at)
+	if night.spent_site(at) or not night.site_open(at):  # 끝난 칸 · 1막 원 바깥이면 가까운 안 끝난 칸에서 (C-332)
+		at = _spare_near(at)
 		if at == "":
 			return
 	var pin: Dictionary = make_pin("rescue", at, [])
@@ -497,6 +497,31 @@ func _place_prep_pin(info: Dictionary) -> void:
 	night.recruit_points.erase(at)
 	night.flags[Flags.SHOWN + at] = true
 	night.pins[at] = pin
+
+
+## 이야기 핀을 옮겨 놓을 자리: 같은 영지의 가장 가까운 안 끝난 길 칸 (비었거나 보통 핀만 선 칸). 다 끝났으면 가장 가까운 칸을 이 밤 다시 엶
+func _spare_near(from: String) -> String:
+	var night: NightMapLogic = _n()
+	var spent: String = ""
+	for at: String in night.sites_within(from, 99):
+		if not night.site_open(at) or night.site_role(at) != "" or night.site_realm(at) != night.site_realm(from) or not night.site_kind(at) in ["trunk", "branch"] or night.site_reserved(at) or at in [night.baron_site(), night.siege_site] or not _plain_pin(night.pins.get(at, {})):
+			continue
+		if not night.spent_site(at):
+			return at
+		if spent == "":
+			spent = at
+	if spent != "":
+		night.reopen(spent)
+	return spent
+
+
+## 이야기가 걸리지 않은 보통 핀인가 (없는 것도)
+func _plain_pin(pin: Dictionary) -> bool:
+	var kind: String = String(pin.get("kind", ""))
+	if pin.is_empty():
+		return true
+	return (NightMapLogic.LANE_KINDS.has(kind) or (NightMapLogic.LANE_SPARE.has(kind) and String(pin.get("event", "")) != "traveler_jonas")) \
+		and not ["title", "side", "village_quest", "lane", "guest", "prep", "oath_rescue", "story"].any(func(key: String) -> bool: return pin.has(key))
 
 
 ## 사연 자리 (C-203 4-3): 1띠 = 그 영지 줄기 1 ~ 5칸 · 2띠 = 8 ~ 14칸의 빈 자리 하나에 전투 핀. 이기면 recruited("story:<id>")
@@ -744,7 +769,7 @@ func next_wanted() -> Dictionary:
 func _wanted_site(wanted_id: String) -> String:
 	var night: NightMapLogic = _n()
 	for s in night.map.sites:
-		if String(s.get("wanted", "")) == wanted_id:
+		if String(s.get("wanted", "")) == wanted_id and night.site_open(String(s.id)):
 			return String(s.id)
 	return ""
 
@@ -782,13 +807,15 @@ func _place_strong(events: Array[NightEventData]) -> void:
 	if night.flags.has(Flags.ACT_WON):
 		return
 	for site_id in night.map.sites_by_role("core"):
-		if night.map.finale.has(night.site_realm(site_id)):
+		if night.map.finale.has(night.site_realm(site_id)) and night.site_open(site_id):
 			night.pins[site_id] = make_pin("core", site_id, events)
 
 
 ## 흔적 핀: 영지마다 아직 못 찾은 흔적 자리 (role clue1~3, 잔가지 끝)에. 문지기를 쓰러뜨린 영지는 그만
 func _place_clues(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()
+	if night.ringed:  # 문지기는 1막 원 바깥: 흔적은 2막 몫 (바르그는 흔적 없이 내려옴)
+		return
 	for realm: String in NightMapData.REALMS:
 		if night.gate_cleared(realm):
 			continue
@@ -1030,7 +1057,7 @@ func move_caravans() -> void:
 		var nexts: Array[String] = []
 		for road in night.map.roads:
 			var other: String = road.b if road.a == at else (road.a if road.b == at else "")
-			if other != "" and other != night.site and not night.pins.has(other) and String(night.map.site(other).get("role", "")) == "":
+			if other != "" and other != night.site and night.site_open(other) and not night.pins.has(other) and String(night.map.site(other).get("role", "")) == "":
 				nexts.append(other)
 		if nexts.is_empty():
 			continue
@@ -1167,7 +1194,7 @@ func base_quest_site(base: String) -> String:
 	var night: NightMapLogic = _n()
 	var target: String = ""
 	for at in night.sites_within(base, 99):
-		if at != night.site and night.site_role(at) == "" and not bool(night.map.site(at).get("twig_end", false)) and night.site_realm(at) != "" and not night.spent_site(at) and not night.site_reserved(at):
+		if at != night.site and night.site_open(at) and night.site_role(at) == "" and not bool(night.map.site(at).get("twig_end", false)) and night.site_realm(at) != "" and not night.spent_site(at) and not night.site_reserved(at):
 			if target == "":
 				target = at
 			if night.pin_at(at).is_empty() or not night.is_battle_pin(night.pin_at(at)):

@@ -54,6 +54,7 @@
 ### 코드
 33. 큰 파일 나누기: `dark_battle_logic.gd` · `run_state.gd` · `night_map_scene.gd`
 34. 화면 클릭 테스트가 옛 화면 기준 (`ui_territory_click.gd` 등) → 화면마다 작은 파일로
+35. 2막: 1막 밤 지도의 원을 없애고 바깥 땅을 여는 안 (추천, 스위치 `far_land`를 끄면 됨). 2막을 만들 때 정함
 
 ## 내용
 (없음)

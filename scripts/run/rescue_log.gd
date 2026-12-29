@@ -167,7 +167,8 @@ func _site_name(site_id: String) -> String:
 	return String((load(path) as NightMapData).site(site_id).get("name", site_id))
 
 
-## 영입 쪽지 단계 (C-123): 0 게시판 뒤 · 1 잿빛 송곳니를 잡음 · 2 어느 영지든 흔적 3 (문지기 열림) · 3 문지기를 잡음
+## 영입 쪽지 단계 (C-123): 0 게시판 뒤 · 1 잿빛 송곳니를 잡음 · 2 어느 영지든 흔적 3 (문지기 열림) · 3 문지기를 잡음.
+## 흔적을 안 찾는 1막 (far_land)에는 2 = 송곳니 말고 다른 강적을 하나 잡음 (임시)
 func recruit_stage() -> int:
 	var run: RunState = _r()
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
@@ -175,6 +176,9 @@ func recruit_stage() -> int:
 		if run.field_flags.has(Flags.SLAIN + gate):
 			return 3
 	var need: int = (load("res://data/field/rules.tres") as FieldRules).clue_need
+	if TerritoryRules.act_off("far_land"):
+		if map.sites_by_role("elite").any(func(at: String) -> bool: return at != "w_t5" and run.field_flags.has(Flags.SLAIN + at)):
+			return 2
 	for realm: String in NightMapData.REALMS:
 		var n: int = 0
 		for i in range(1, need + 1):
@@ -220,6 +224,8 @@ func recruit_fight() -> Dictionary:
 	if String(task.type) != "fight":
 		return {}
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
+	var land := NightMapLogic.new(map)  # 1막 원 안의 자리만
+	land.flags = run.field_flags
 	var info: Dictionary = QuestBoard.recruit_info(qd)
 	var guard: String = String(task.group)
 	var realm: String = String(task.realm)
@@ -230,12 +236,17 @@ func recruit_fight() -> Dictionary:
 		guard = r.guard
 		realm = String(map.site(r.site).get("realm", "west"))
 		var star4: Array[String] = map.sites_by_role("star4", realm)
-		return {"site": star4[0], "guard": guard} if not star4.is_empty() else {}
+		if not land.ringed or star4.is_empty():
+			return {"site": star4[0], "guard": guard} if not star4.is_empty() else {}
 	var best: String = ""  # 그 영지 가지 칸 중 줄기 3칸부터 가장 가까운 빈 자리 (C-004)
 	var best_k: int = 999
 	for s in map.sites:
-		if String(s.get("realm", "")) == realm and String(s.get("kind", "")) == "branch" and String(s.get("role", "")) == "" and int(s.get("near_k", 0)) >= 3 and not run.field_flags.has(Flags.HELD + String(s.id)) and not run.field_flags.has(Flags.USED + String(s.id)):
+		if String(s.get("realm", "")) == realm and String(s.get("kind", "")) == "branch" and String(s.get("role", "")) == "" and int(s.get("near_k", 0)) >= 3 and land.site_open(String(s.id)):
 			var k: int = int(s.near_k)
+			if run.field_flags.has(Flags.HELD + String(s.id)) or run.field_flags.has(Flags.USED + String(s.id)):
+				if not land.ringed:
+					continue
+				k += 100  # 원 안이 다 끝났으면 가까운 칸을 이 밤 다시 엶
 			if k < best_k or (k == best_k and String(s.id) < best):
 				best = String(s.id)
 				best_k = k

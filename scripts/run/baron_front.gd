@@ -155,7 +155,7 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 		for s: Dictionary in map.sites:
 			var at: String = String(s.id)
 			if String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.get("trunk_k", 0)) == k_now \
-					and run.field_flags.has(Flags.BASE_OPEN + at) and int(run.field_flags.get(Flags.BASE_CLOSED + at, 0)) <= dawn_day:
+					and run.field_flags.has(Flags.BASE_OPEN + at) and int(run.field_flags.get(Flags.BASE_CLOSED + at, 0)) <= dawn_day and NightMapLogic.site_in_act(map, at, run.field_flags):
 				siege = {"day": dawn_day, "site": at, "baron": true}
 				notes.append("세바스: 남작군 깃발이 %s에 닿았습니다. **오늘 밤** 거점이 포위됩니다. 거기서 출전하면 막을 수 있습니다." % String(s.get("name", "")))
 

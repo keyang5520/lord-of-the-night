@@ -257,6 +257,7 @@ func _test_quests() -> void:
 	run.field_flags["side:sq_n_serfs:start"] = run.current_day()
 	run.field_flags["entered:goblin_market"] = true
 	run.field_flags["arrived:south"] = true
+	run.field_flags["arrived:north"] = true
 	q.update(lines)
 	actives = q.active_ids()
 	for id: String in actives:
