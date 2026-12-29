@@ -1424,13 +1424,13 @@ func _say(text: String) -> void:
 	_toast.set_meta("until", Time.get_ticks_msec() + 1800)
 
 
-## 이 무대 자리의 적 (클릭 반지름 안에서 가장 가까운). 없으면 null
+## 이 무대 자리의 적: 보이는 몸 (발 ~ 머리)이 커서에 가장 가까운 적. 발밑만 재면 앞에 선 적의 가슴을 눌러도 뒤에 선 적이 잡힘. 없으면 null
 func enemy_at(p: Vector2) -> DarkUnit:
 	var best: DarkUnit = null
 	var best_d: float = battle.dark.snatch_click_radius
 	for unit in battle.stage_units:
 		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
-			var d: float = stage_view.seat(unit).distance_to(p)  # 비켜 그린 자리 기준 (C-229)
+			var d: float = stage_view.body_distance(unit, p) if opening == null else stage_view.seat(unit).distance_to(p)  # 비켜 그린 자리 기준 (C-229). 시작 전투는 발밑 그대로
 			if d < best_d:
 				best_d = d
 				best = unit

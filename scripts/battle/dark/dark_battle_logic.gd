@@ -1450,8 +1450,9 @@ func _push_apart() -> void:
 			var a: DarkUnit = list[i]
 			var b: DarkUnit = list[k]
 			var d: float = a.pos.distance_to(b.pos)
-			if d < dark.body_gap and d > 0.01:
-				var push: Vector2 = (a.pos - b.pos) / d * (dark.body_gap - d)
+			if d < dark.body_gap:
+				var way: Vector2 = (a.pos - b.pos) / d if d > 0.01 else Vector2.from_angle(i * 2.4 + k)  # 똑같은 자리면 순서로 정한 쪽으로 (안 그러면 영영 안 풀림)
+				var push: Vector2 = way * (dark.body_gap - d)
 				if a.team != b.team:  # 맞붙은 적과 아군: 비켜서는 쪽은 늘 아군 (동료 둘이 붙었다고 적이 불빛 밖으로 밀려나지 않게)
 					if a.is_ally():
 						a.pos += push * dark.foe_gap

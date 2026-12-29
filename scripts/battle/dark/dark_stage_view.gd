@@ -25,9 +25,9 @@ const TINT_DARK := Color(0.72, 0.75, 0.92)
 const TINT_LIT := Color(1.0, 0.97, 0.88)
 
 ## 같은 편끼리 겹치면 비켜 그리기 (C-229): 그림 폭의 이만큼은 떨어짐 · 앞뒤로는 이만큼 (무대 좌표) · 한 유닛이 비켜 서는 한도 (옆 · 앞뒤)
-const ASIDE_WIDE: float = 0.8
-const ASIDE_DEEP: float = 30.0
-const ASIDE_MOST := Vector2(84.0, 26.0)
+const ASIDE_WIDE: float = 1.0
+const ASIDE_DEEP: float = 42.0
+const ASIDE_MOST := Vector2(84.0, 36.0)
 ## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
 const ASIDE_FOE: float = 0.85
 
@@ -698,6 +698,24 @@ func _draw_foe(unit: DarkUnit, who: DarkFoeActor, d: float) -> void:
 	if unit.lured > 0.0 or unit.puppet > 0.0:
 		foot_ring(who.shown, 16.5, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
 	draw_actor(who, at, tint, unit.flash > 0.0)
+
+
+## 커서에서 이 유닛의 보이는 몸 가운데 줄 (발 ~ 머리)까지의 거리 (무대 좌표). 그림이 없으면 발밑까지
+func body_distance(unit: DarkUnit, p: Vector2) -> float:
+	var who: DarkActor = actor(unit)
+	if who == null or not who.is_placed():
+		return seat(unit).distance_to(p)
+	var k: float = dot() * HERO_DOT
+	var foot: Vector2 = foot_of(who.shown)
+	var middle: float = 0.0
+	var high: float = who.tall * who.size
+	if who is DarkFoeActor:  # 몸 상자의 가운데 (활 · 횃불 때문에 치우친 그림도)
+		var box: Rect2 = (who as DarkFoeActor).body
+		middle = box.get_center().x * who.face * who.size
+		high = minf(high, -box.position.y * who.size)
+	var low: Vector2 = foot + Vector2(middle, minf(-high * 0.12, 0.0)) * k
+	var top: Vector2 = foot + Vector2(middle, -high * 0.88) * k
+	return minf(to_stage(Geometry2D.get_closest_point_to_segment(to_view(p), low, top)).distance_to(p), seat(unit).distance_to(p) + 6.0)
 
 
 ## 이 무대 자리에 그려진 적의 몸 (C-229). 겹치면 앞에 선 적, 없으면 null
