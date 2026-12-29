@@ -207,6 +207,7 @@ func sync() -> void:
 		return
 	if not visible:  # 새로 열면 맨 위 사람부터 (떠나보내서 비운 상세를 되돌림)
 		pick = maxi(pick, 0)
+		GameStore.now.first_guide.stop_ring_at("PeopleButton")  # 버튼 · 2 키 어느 길로 열어도 「사람」 고리는 끝
 	visible = true
 	refresh()
 	_place.call_deferred()

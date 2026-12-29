@@ -1506,6 +1506,14 @@ func windows_up() -> bool:
 	return is_instance_valid(vault_screen) or is_instance_valid(storage_screen) or is_instance_valid(journal) or is_instance_valid(quest_reward) or is_instance_valid(research_screen) or is_instance_valid(smithy_screen) or is_instance_valid(map_scene) or is_instance_valid(day_map)
 
 
+## 맨 위에 열린 큰 창 (안내 고리가 그 뒤에 가리는지 볼 때). 없으면 null. 낮 지도는 연구 창 위에도 뜸
+func top_window() -> Control:
+	for window: Variant in [day_map, journal, storage_screen, vault_screen, smithy_screen, research_screen, quest_reward, manager]:
+		if is_instance_valid(window) and (window as Control).is_visible_in_tree():
+			return window
+	return null
+
+
 ## 저절로 나오는 것 (연출 · 사자 · 상인 · 유품 글 장면)을 지금 시작해도 되나 (C-231): 창 · 연출 · 안내 (대화창 · 고리 · 기다리는 줄) · 하는 일이 하나도 없을 때만
 func calm() -> bool:
 	if modal_up() or report_box.visible or windows_up() or is_instance_valid(shop_screen) or (lord_menu != null and lord_menu.is_open()):

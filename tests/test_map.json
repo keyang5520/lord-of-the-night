@@ -88,7 +88,7 @@
   "scripts/ui/drain_scene.gd": ["test_drain_scene"],
   "scripts/ui/edict_panel.gd": ["test_edicts"],
   "scripts/ui/ending_scene.gd": ["ui_ending_click"],
-  "scripts/ui/first_guide.gd": ["ui_new_story_click"],
+  "scripts/ui/first_guide.gd": ["ui_new_story_click", "ui_guide_window_click"],
   "scripts/ui/party_picker.gd": ["ui_party_click"],
   "scripts/ui/pause_menu.gd": ["ui_pause_click"],
   "scripts/ui/portal_map_window.gd": ["ui_portal_map_click"],
