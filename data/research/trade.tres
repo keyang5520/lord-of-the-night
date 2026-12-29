@@ -7,12 +7,10 @@ script = ExtResource("1_yr75e")
 id = "trade"
 display_name = "장사"
 glyph = "상"
-row = 3
-col = 0.7
+row = 2
 lane = "life"
-lane_row = 2
-step = 3
-parents = PackedStringArray("ledger")
+step = 2
+parents = PackedStringArray("woodwork")
 opens_building = PackedStringArray("shop")
 cost = {
 "ledger_scrap": 8,

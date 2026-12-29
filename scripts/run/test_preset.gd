@@ -116,6 +116,7 @@ static func _research(t: TerritoryLogic, r: Dictionary, warn: Array[String]) -> 
 			warn.append("없는 연구 %s" % id)
 			continue
 		t.research.done[String(id)] = true
+	t.research.settle_opened(t)
 
 ## 서장 끝 (24/24, 보상은 받은 것으로) · 안내 끔 · 처음 3일 잠금 · 1일 첫 장면 표시 끔
 static func _skip_opening(run: RunState, t: TerritoryLogic) -> void:

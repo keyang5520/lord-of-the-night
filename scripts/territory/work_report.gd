@@ -65,7 +65,7 @@ static func tip_text(t: TerritoryLogic, line: String, data: BuildingData, level:
 		return line
 	var lv: int = clampi(level, 1, 3)
 	return line.format({
-		"checkup": t.rules.checkup_slots[mini(lv, t.rules.checkup_slots.size()) - 1] + t.research.effect("clinic_checkup_plus"),  # clinic_quota()와 같은 값
+		"checkup": t.rules.checkup_slots[mini(lv, t.rules.checkup_slots.size()) - 1],  # clinic_quota()와 같은 값
 		"build_slots": data.slots(data.slot_kind(), lv),
 		"spar_seats": t.rules.training_seats[mini(lv, t.rules.training_seats.size()) - 1],
 		"spar_pct": roundi(t.rules.spar_ratio[mini(lv, t.rules.spar_ratio.size()) - 1] * 100.0),

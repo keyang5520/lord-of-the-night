@@ -1856,6 +1856,8 @@ func sync_unlocks() -> Array[String]:
 	var list: Array[String] = []
 	if opening != null and opening.active() and not opening.skipped:  # 서장 안전장치: 지금 단계가 지으라는 건물은 엶
 		list.append_array(u.open_for_step(String(opening.current(false).get("id", ""))))
+		if not list.is_empty():
+			territory.research.settle_opened(territory)
 	list.append_array(u.check(territory))
 	return list
 

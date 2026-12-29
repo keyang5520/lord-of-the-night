@@ -910,6 +910,8 @@ func _unlock_check() -> void:
 		if String(a.key).begins_with("research:"):  # 연구로 연 건물은 아래 「연구 끝」 줄이 대신 (C-154)
 			continue
 		for id: String in a.ids:
+			if TerritoryLogic.build_hidden(id):  # 짓지 않고 저절로 붙는 것 (의뢰 게시판)
+				continue
 			names.append(TerritoryLogic.building_data(id).display_name)
 			if String(a.key).begins_with(BuildUnlocks.BLUEPRINT_KEY):
 				plans.append(id)
@@ -1044,13 +1046,13 @@ func opening_check() -> void:
 	var cur: Dictionary = op.current(false)
 	if cur.is_empty():
 		return
-	if in_cellar and String(cur.id) != "p_farm":  # 지하실에선 영지 일을 시키지 않음 (올라오면 말함)
+	if in_cellar and not OpeningQuest.STUDY_STEPS.has(String(cur.id)):  # 지하실에선 영지 일을 시키지 않음 (올라오면 말함)
 		return
 	if bool(cur.night) and not PortalSide.portal_open(self):  # 밤 단계는 해 질 녘에
 		return
 	if guide_flow.hard_active():  # 1일 꼭 따라가기 (서장 1장) 동안엔 그 대사 · 고리가 대신 (장 제목도 미룸)
 		return
-	if String(cur.id) == "p_farm" and the_run.cellar_scene_due():  # 농사 (지하 연구실) 대사는 「관과 책상」 뒤에 (C-231)
+	if OpeningQuest.STUDY_STEPS.has(String(cur.id)) and the_run.cellar_scene_due():  # 농사 (지하 연구실) 대사는 「관과 책상」 뒤에 (C-231)
 		return
 	var chapter: int = op.take_chapter(false)
 	if not guide:

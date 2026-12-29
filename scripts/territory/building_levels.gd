@@ -45,7 +45,7 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 		"stable":
 			add.call("ride", "마차 이동 시간", "−" + pct.call(t.level_bonus(id, level)))
 		"herb_hut":
-			add.call("checkup", "하루 사혈", "%d명" % (at.call(t.rules.checkup_slots) + t.research.effect("clinic_checkup_plus")))
+			add.call("checkup", "하루 사혈", "%d명" % at.call(t.rules.checkup_slots))
 			add.call("seats", "진료 자리", "%d" % t.guest_seats(id, level))
 		"bathhouse":
 			add.call("bath", "저녁 손님", "%d명" % (t.rules.bath_visitors + roundi(t.level_bonus(id, level))))

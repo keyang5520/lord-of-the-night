@@ -122,6 +122,7 @@ static func read(p_map: TerritoryMapData, p_rules: TerritoryRules, d: Dictionary
 	t.unlocks.load_dict(d.get("unlocks", {}))
 	t.unlocks.baseline(t)
 	t.research.load_dict(d.get("research", {}))
+	t.research.settle_loaded(t, d.get("research", {}))
 	t.wages.load_dict(d.get("wages", {}))  # 금화 장부 (C-186)
 	_settle_old_plots(d, t)
 	_take_away_removed(t)

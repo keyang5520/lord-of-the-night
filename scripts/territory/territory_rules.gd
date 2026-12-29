@@ -291,9 +291,8 @@ static func act_off(key: String) -> bool:
 @export var tax_light_days: int = 3
 @export var tax_light_scale: int = 1
 ## 영지 살림 (C-308, 새 이야기 = TerritoryLogic.realm_money): 감찰이 끝난 다음 날 (8일)에 장부소가 열리고 영주 집에 의뢰 게시판이 붙고 (C-336), 그다음 새벽 (9일)부터 하루치 급료 · 제국 세금
-## 장부소: 일한 영지민 한 명이 만든 것을 판 돈 (하루 금화). 연구 「셈」 +%
+## 장부소: 일한 영지민 한 명이 만든 것을 판 돈 (하루 금화)
 @export var office_gold_per_worker: int = 2
-@export var office_study_bonus: float = 0.25
 ## 보통 영지민 한 명의 하루 급료 (숙련공 · 달인은 아래 wage_*) · 「줄인다」면 열에 몇 명이 받나
 @export var wage_common: int = 1
 @export var wage_common_cut_of_ten: int = 7

@@ -230,7 +230,7 @@ func _test_hiring() -> void:
 	var lab: TerritoryLogic = _wage_town(100, 0)
 	lab.research.open = true
 	lab.research.level = 2
-	lab.research.done["bellows"] = true
+	lab.research.done["mine_shaft"] = true
 	var steel_cost: Dictionary = ResearchLogic.data("smelting").cost
 	for key: String in steel_cost:
 		if key != "gold":
@@ -433,9 +433,9 @@ func _test_market() -> void:
 	t.unlocks.opened.erase("shop")
 	t.research.open_cellar(t)
 	_check(t.build_lock("shop").begins_with("지하 연구실: 「장사」 연구 뒤에 열립니다") and not t.shop.visit_due(), "연구 전: 상점 잠김 · 상인 안 옴 (%s)" % t.build_lock("shop"))
-	_check(ResearchLogic.data("trade").parents == PackedStringArray(["ledger"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 전엔 연구도 회색 칸도 없음")
-	t.research.done["ledger"] = true
-	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「셈」 뒤 「장사」 연구 가능 · 상점 회색 칸")
+	_check(ResearchLogic.data("trade").parents == PackedStringArray(["woodwork"]) and not t.research.available("trade") and not t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 전엔 연구도 회색 칸도 없음")
+	t.research.done["woodwork"] = true
+	_check(t.research.available("trade") and t.unlocks.is_next(TerritoryLogic.building_data("shop"), t), "「목공」 뒤 「장사」 연구 가능 · 상점 회색 칸")
 	t.research.done["trade"] = true
 	t.unlocks.check(t)
 	_check(t.build_lock("shop") == "" and t.unlocks.fresh.has("shop") and t.shop.visit_due(), "「장사」 끝 → 상점 열림 · 상인이 옴")

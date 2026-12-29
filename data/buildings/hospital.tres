@@ -32,4 +32,4 @@ upgrade_items = Array[Dictionary]([{
 "silver_shard": 2
 }])
 night_bonuses = PackedStringArray("companion_heal_5", "companion_heal_10")
-upgrade_reqs = PackedStringArray("built:bathhouse", "research:checkup|residents:40")
+upgrade_reqs = PackedStringArray("built:bathhouse", "residents:40")

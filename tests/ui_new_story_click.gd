@@ -300,7 +300,33 @@ func _run() -> void:
 		if gs.run.opening.is_done("p_beds"):
 			break
 		await process_frame
-	_check(beds_short == 0 and gs.run.opening.is_done("p_beds") and gs.run.opening.current(false).id == "p_depart2", "움막을 더 놓으면 (공사 중) 누울 자리 끝 (남은 %d칸 · %s)" % [beds_short, gs.run.opening.current(false).id])
+	_check(beds_short == 0 and gs.run.opening.is_done("p_beds") and gs.run.opening.current(false).id == "p_bellows", "움막을 더 놓으면 (공사 중) 누울 자리 끝 · 다음은 식은 화덕 (남은 %d칸 · %s)" % [beds_short, gs.run.opening.current(false).id])
+	t.research.advance(t, 999.0)  # 「농사」가 끝난 뒤
+	await _frames_n(6)
+	_check(t.unlocks.is_open("farm"), "「농사」 끝 → 농장이 열림")
+	var lab_path: Array[Vector2] = []
+	for i in 60:
+		if t.research.current == "bellows":
+			break
+		if gs.guide_busy():
+			await _close_dialogs(gs)
+		elif gs.first_guide.ringing() and gs.first_guide.ring_rect().size != Vector2.ZERO:
+			await create_timer(0.4 * Engine.time_scale).timeout
+			lab_path.append(gs.first_guide.ring_rect().get_center().round())
+			await _click(lab_path[-1])
+		await _frames_n(4)
+	_check(t.research.current == "bellows", "고리만 따라 눌러 「풀무」 시작 %s" % [lab_path])
+	if is_instance_valid(scene.research_screen):
+		scene.research_screen.close()
+		await _frames_n(6)
+	if scene.in_cellar:
+		scene.leave_cellar()
+		await _frames_n(6)
+	for i in 240:
+		if gs.run.opening.is_done("p_bellows"):
+			break
+		await process_frame
+	_check(gs.run.opening.is_done("p_bellows") and gs.run.opening.current(false).id == "p_depart2", "시작만 하면 끝 · 다음은 해 질 녘 (%s)" % gs.run.opening.line(false))
 	await _close_dialogs(gs)
 	await _frames_n(40)
 	_check(gs.run.field_flags.has(NightMapLogic.READY_FLAG), "송곳니 굴이 열림")

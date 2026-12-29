@@ -1902,7 +1902,7 @@ func daily_yield(b: Dictionary, with_tool: bool = false, with_star: bool = false
 			total += float(work_end()) / logistics.produce_minutes(b) * book.efficiency(p) * star * (1.0 + rules.tool_gather_bonus if with_tool and SmithyWork.has_tool(self, p) else 1.0)
 		for h in lodge_crew(int(b.uid)):  # 사냥막 (C-195)
 			total += float(work_end()) / logistics.produce_minutes(b) * hunter_speed(h)
-		return {res: total * (1.0 + research.effect("yield_" + String(b.id)) / 100.0)}
+		return {res: total}
 	var eff: float = efficiency(b) * _level_mult(b)
 	return _rate(b, eff, book.labor_mult(b.uid, "day"))
 
@@ -1929,7 +1929,6 @@ func _rate(b: Dictionary, eff: float, labor: float) -> Dictionary:
 			# 영지민 1명당 1 (통치 저울 세금 보너스, C-157 · residents.md 5장)
 			var total: float = float(book.people.size())
 			total = float(book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle").size() * rules.office_gold_per_worker)  # C-308: 걷는 것이 아니라 일한 사람들이 만든 것을 판 돈
-			total *= 1.0 + (rules.office_study_bonus if research.done.has("ledger") else 0.0)
 			var star: float = 1.0  # 세금 일 영지민의 솜씨 「지능」 ★ (★1 ×1 · ★2 ×1.5 …, 2026-12-09)
 			for p in book.seated(b.uid, "day"):
 				star = maxf(star, book.star_speed(p, "int"))

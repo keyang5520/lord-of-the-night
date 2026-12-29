@@ -107,8 +107,8 @@ static func say_opening_ring(scene: TerritoryScene, cur: Dictionary) -> void:
 			if is_instance_valid(scene) and not scene.leaving:
 				_show_edicts(scene))
 		return
-	if String(cur.id) == "p_farm":  # 연구대 → 「농사」 → [연구하기]로 옮겨 가는 고리 (C-267)
-		GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], farm_ring(scene), TerritoryScene.EDICT_RING_SECONDS, true)
+	if OpeningQuest.STUDY_STEPS.has(String(cur.id)):  # 연구대 → 「농사」 · 「풀무」 → [연구하기]로 옮겨 가는 고리 (C-267)
+		GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], study_ring(scene, String(OpeningQuest.STUDY_STEPS[String(cur.id)])), TerritoryScene.EDICT_RING_SECONDS, true)
 		return
 	if String(cur.id) == "p_field":  # 농장 카드 → 놓은 농장의 빈 칸으로 옮겨 가는 고리 (C-285)
 		GameStore.now.first_guide.say_ring([String(cur.sebas)] as Array[String], field_ring(scene), TerritoryScene.EDICT_RING_SECONDS, true)
@@ -136,9 +136,9 @@ static func edict_done(scene: TerritoryScene) -> void:
 	GameStore.now.first_guide.say(TerritoryScene.EDICT_MORE)
 
 
-## 칙령 (· 농사 연구 · 농장) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
+## 칙령 (· 농사 · 풀무 연구 · 농장) 고리가 떠 있는 동안엔 다른 처음 안내가 끼어들지 않음
 static func edict_guiding(scene: TerritoryScene) -> bool:
-	return scene.the_run != null and GameStore.now.first_guide.ringing() and String(scene.the_run.opening.current(false).get("id", "")) in ["p_edict", "p_farm", "p_field"]
+	return scene.the_run != null and GameStore.now.first_guide.ringing() and String(scene.the_run.opening.current(false).get("id", "")) in ["p_edict", "p_farm", "p_bellows", "p_field"]
 
 
 ## 칙령을 끼울 때까지 다음에 누를 곳을 따라가는 고리. 끼웠으면 없음
@@ -152,13 +152,13 @@ static func edict_ring(scene: TerritoryScene) -> Callable:
 		return scene.guide_flow.node_rect("LordItem_edicts" if scene.lord_menu.expanded() else "LordButton")
 
 
-## 「농사」 연구를 시작할 때까지 다음에 누를 곳: 영주 집 → [내려가기] → 연구대 → 「농사」 칸 → [연구하기]. 다른 연구 중이거나 시작했으면 없음 (C-267)
-static func farm_ring(scene: TerritoryScene) -> Callable:
+## 그 연구 (「농사」 · 「풀무」)를 시작할 때까지 다음에 누를 곳: 영주 집 → [내려가기] → 연구대 → 연구 칸 → [연구하기]. 다른 연구 중이거나 시작했으면 없음 (C-267)
+static func study_ring(scene: TerritoryScene, study: String) -> Callable:
 	return func() -> Rect2:
-		if not is_instance_valid(scene) or scene.terr.research.current != "" or scene.terr.research.done.has("farming"):
+		if not is_instance_valid(scene) or scene.terr.research.current != "" or scene.terr.research.done.has(study):
 			return Rect2()
 		if is_instance_valid(scene.research_screen):
-			var press: Button = scene.research_screen.start_button if scene.research_screen.selected == "farming" else scene.research_screen.node_buttons.get("farming")
+			var press: Button = scene.research_screen.start_button if scene.research_screen.selected == study else scene.research_screen.node_buttons.get(study)
 			return press.get_global_rect() if is_instance_valid(press) else Rect2()
 		if scene.in_cellar:
 			var desk: Rect2 = scene.cellar.sprite_rect("desk")

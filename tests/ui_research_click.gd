@@ -140,6 +140,7 @@ func _run() -> void:
 	win.close()
 	await _frames(3)
 	t.research.done["farming"] = true
+	t.gain("wood", 10)  # 「목공」 값
 	await _click(cellar.cell_to_screen(Vector2(6.5, 4.0)))
 	await _frames(3)
 	win = scene.research_screen
@@ -152,8 +153,8 @@ func _run() -> void:
 	await _press(win.start_button)
 	_check(t.research.current == "", "회색 버튼은 눌러도 아무 일 없음")
 	_check(not _all_text(win).contains("서쪽") and not _all_text(win).contains("한 번에"), "방향 · 규칙 글 없음")
-	# 대장간 연구 셋 (C-280): 담금질은 풀무 바로 아래, 나머지는 그 줄 오른쪽
-	for id: String in ["temper", "steel_forge", "rune_etch"]:
+	# 대장간 연구 (강철 단조 · 속성 새김은 2막): 담금질은 풀무 바로 오른쪽
+	for id: String in ["temper"]:
 		var node: Button = win.node_buttons[id]
 		var box: Node = node.get_parent()
 		while box != null and not box is ScrollContainer:
@@ -166,7 +167,8 @@ func _run() -> void:
 		_check(win.selected == id and win.start_button.disabled and _all_text(win).contains(ResearchLogic.opens_text(id)), "%s: 누르면 여는 것 「%s」" % [ResearchLogic.data(id).display_name, ResearchLogic.opens_text(id)])
 	var over: Control = win.node_buttons["bellows"]
 	var under: Control = win.node_buttons["temper"]
-	_check(is_equal_approx(over.position.x, under.position.x) and under.position.y > over.position.y, "담금질은 풀무 바로 아래 칸")
+	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "풀무 → 담금질은 「재료 · 쇠」 셋째 줄")
+	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 28, "1막 28칸 · 「셈」 「사혈 요령」 없음")
 	for a: String in win.node_buttons:
 		for b: String in win.node_buttons:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):

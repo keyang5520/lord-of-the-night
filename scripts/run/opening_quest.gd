@@ -48,6 +48,11 @@ const NO_HAND_HINT: String = " (노는 사람이 없으면 벌목장에서 빼�
 ## 「누울 자리」 (p_beds): 이만큼만 놓으면 끝 (첫날 움막 + 하나 더). 움막이 1인용이라 모두 재우기를 목표로 하면 넷을 더 놓으며 나무만 기다렸음. 나머지는 하고 싶을 때
 const BEDS_GOAL: int = 2
 const BEDS_STEP: String = "p_beds"
+## 지하 연구실에서 연구를 시작하기만 하면 끝나는 단계 → 연구
+const STUDY_STEPS: Dictionary = {"p_farm": "farming", "p_bellows": "bellows"}
+## 「식은 화덕」: 다른 연구가 아직이면 할 일 줄 끝에 붙는 말. 송곳니를 잡으면 안 했어도 지나간 것으로 (3일 대장간 단계가 대장간을 엶)
+const BELLOWS_STEP: String = "p_bellows"
+const STUDY_BUSY: String = " (「%s」 끝나기까지 %d시간)"
 ## 「누울 자리」 할 일 줄 끝에 붙는 지금 수: 지은 집 + 짓는 집의 침대 / 필요한 침대
 const BEDS_COUNT: String = " (침대 %d/%d)"
 ## 「이빨을 벼릴 곳」 (p_smithy): 새 이야기에서 이 단계가 차례가 됐는데 대장간 값의 이 재료가 모자라면 그 값까지 한 번만 채워 줌.
@@ -290,6 +295,9 @@ func line(night: bool) -> String:
 		goal = COOK_GOAL
 	elif String(s.id) == BEDS_STEP and _r() != null and _r().territory != null:
 		goal += BEDS_COUNT % [_beds_planned(_r().territory), _beds_needed(_r().territory)]
+	elif String(s.id) == BELLOWS_STEP and _r() != null and _r().territory != null and _r().territory.research.current != "":
+		var study: ResearchLogic = _r().territory.research
+		goal += STUDY_BUSY % [ResearchLogic.data(study.current).display_name, study.hours_left()]
 	elif HAND_STEPS.has(String(s.id)) and _no_hand(String(HAND_STEPS[String(s.id)])):
 		goal += NO_HAND_HINT
 	return "서장 · %s — %s" % [String(s.title), goal]
@@ -309,6 +317,8 @@ func tick(ctx: Dictionary = {}) -> Array[Dictionary]:
 		return finished
 	_settle_old_guest()
 	var night: bool = ctx.get("night") != null or bool(ctx.get("returned", false))
+	if not done.has(BELLOWS_STEP) and _has_flag(Flags.SLAIN + FANG_SITE, ctx):
+		done.append(BELLOWS_STEP)
 	var beds: Dictionary = step_of(BEDS_STEP)
 	if not beds.is_empty() and not done.has(BEDS_STEP) and _beds_left(beds, night) and _met(BEDS_STEP, ctx):  # 미뤄 둔 「누울 자리」: 차례가 아니어도 침대를 채우면 끝
 		done.append(BEDS_STEP)
@@ -452,8 +462,8 @@ func _met(id: String, ctx: Dictionary) -> bool:
 		"p_guild":
 			return run.guild_level() > 0
 
-		"p_farm":
-			return t.research.current == "farming" or t.research.done.has("farming")  # 새 이야기 (C-267): 2일 낮에는 연구를 시키기만 (농장은 3일 p_field)
+		"p_farm", "p_bellows":  # 2일 낮에는 연구를 시키기만 (농장은 4일 p_field · 대장간은 3일 p_smithy)
+			return t.research.current == STUDY_STEPS[id] or t.research.done.has(STUDY_STEPS[id])
 		"p_field":  # 3일 낮 (C-285): 농장을 놓고 한 명 (공사 중에 미리 앉혀도)
 			return t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == "farm" and not t.book.sent_to(int(b.uid)).is_empty())
 		"p_fang":
@@ -547,6 +557,8 @@ func load_dict(d: Dictionary) -> void:
 		done.append("p_farm")
 	if done.has("p_spoils") and not done.has("p_beds"):  # 「누울 자리」가 2일 낮에 들어오기 전 저장: 이미 지나간 날은 끝난 것으로
 		done.append("p_beds")
+	if done.has("p_fang") and not done.has(BELLOWS_STEP):  # 「식은 화덕」이 들어오기 전 저장 · 안 하고 송곳니를 잡음: 지나간 것으로
+		done.append(BELLOWS_STEP)
 	if done.has("p_guild") and not done.has("p_field"):  # 「뿌릴 땅」이 들어오기 전 저장 (C-285): 지나간 것으로 (끝난 서장이 다시 켜지지 않게). 지금은 농장이 길드 바로 앞 (4일)이라 길드로 봄
 		done.append("p_field")
 	notes = (d.get("notes", {}) as Dictionary).duplicate()

@@ -14,7 +14,7 @@ signal map_wanted(material: String, want: int)
 const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "장부소 · 상점에 팔기"}
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
-	["material", "재료 · 쇠", "iron", 2],
+	["material", "재료 · 쇠", "iron", 3],
 	["life", "살림 · 돌봄", "servants", 3],
 	["food", "먹거리 · 사냥", "food", 2],
 	["home", "주거", "house", 2],

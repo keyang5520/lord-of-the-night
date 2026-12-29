@@ -46,9 +46,10 @@ func _before() -> void:
 	_check(int(t.wages.dues().total) == 0 and int(t.wages.dues(8).empire) == 0, "7일까지는 급료 · 세금 없음")
 	_check(not t.unlocks.is_open("tax_office") and t.unlocks.is_next(TerritoryLogic.building_data("tax_office"), t) and t.build_lock("tax_office").contains("8일"), "장부소: 처음부터 잠긴 채 보임 (%s)" % t.build_lock("tax_office"))
 	_check(not t.quest_board.is_up() and TerritoryLogic.build_hidden("quest_board"), "의뢰 게시판: 짓지 않음 · 7일까지는 영주 집에 안 붙음 (C-336)")
-	t.research.done["ledger"] = true
+	for id: String in ResearchLogic.order():
+		t.research.done[id] = true
 	t.unlocks.check(t)
-	_check(not t.quest_board.is_up() and not t.unlocks.is_open("tax_office"), "연구 「셈」으로는 안 열림 · 안 붙음")
+	_check(not t.quest_board.is_up() and not t.unlocks.is_open("tax_office"), "연구를 다 해도 8일 전엔 안 열림 · 안 붙음")
 	t.day = 8
 	t.unlocks.check(t)
 	_check(t.quest_board.is_up() and t.quest_board.level() == 1 and t.unlocks.is_open("tax_office"), "8일 아침에 장부소가 저절로 열리고 게시판이 영주 집에 붙음")

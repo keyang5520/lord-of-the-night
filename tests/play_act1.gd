@@ -15,7 +15,7 @@ const BUILD_ORDER: Array[Array] = [["lumber_yard", 1], ["hovel", 3], ["canteen",
 	["sawmill", 1], ["tax_office", 1], ["quarry", 1], ["brick_kiln", 1], ["farm", 2], ["hovel", 12], ["hunting_lodge", 1], ["hovel", 16]]
 ## 앞에서부터 한 명씩 (벌목장만 둘). 뒤 칸 사람을 빼서라도 앞 칸을 채움
 ## 먼저 시키는 연구 (나머지는 나무 순서)
-const STUDY_FIRST: Array[String] = ["farming", "woodwork", "home_expand_1", "kiln", "blood_jar", "blood_altar", "blood_altar_2", "care", "ledger", "healing_prayer"]
+const STUDY_FIRST: Array[String] = ["farming", "bellows", "woodwork", "home_expand_1", "kiln", "blood_jar", "blood_altar", "blood_altar_2", "care", "healing_prayer"]
 const SEAT_ORDER: Array[String] = ["canteen", "farm", "lumber_yard", "herb_hut", "forager_hut", "smithy", "quarry", "tax_office", "sawmill", "brick_kiln"]
 ## 도울 때 7일부터 함께하는 동료
 const HELP_COMPANIONS: Array[String] = ["h_brann", "h_sera", "h_elin"]

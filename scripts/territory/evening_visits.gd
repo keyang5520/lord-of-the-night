@@ -21,7 +21,7 @@ static func clinic_quota(t: TerritoryLogic, b: Dictionary) -> int:
 	if b.id != "herb_hut" or not t.is_on(b) or t.book.seated(b.uid).is_empty():
 		return 0
 	var level: int = clampi(int(b.get("level", 1)), 1, t.rules.checkup_slots.size())
-	return t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus")  # 연구 「사혈 요령」 +1 (C-154)
+	return t.rules.checkup_slots[level - 1]
 
 
 ## 이 병원이 하루에 받는 사혈 수 (자리 5 × 효율 · 성녀 영주: 스스로 받는 사혈 자리 +2, C-157)

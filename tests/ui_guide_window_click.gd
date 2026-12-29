@@ -164,7 +164,7 @@ func _run() -> void:
 	t.research.done.erase("farming")
 	TownWindows.open_research(s)
 	await _frames(5)
-	guide.say_ring(["시험"] as Array[String], OpeningFlow.farm_ring(s), 60.0, true)  # 실제처럼 자리를 따라가는 고리
+	guide.say_ring(["시험"] as Array[String], OpeningFlow.study_ring(s, "farming"), 60.0, true)  # 실제처럼 자리를 따라가는 고리
 	await _talk_done()
 	await create_timer(0.5).timeout
 	_check(is_instance_valid(s.research_screen) and _shown() and s.research_screen.get_global_rect().encloses(guide.ring_rect()), "「농사」 고리는 연구 창 안에서 보임")

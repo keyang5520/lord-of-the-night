@@ -10,12 +10,8 @@ glyph = "농"
 col = 0.95
 lane = "food"
 parents = PackedStringArray()
-opens_building = PackedStringArray()
-effect = {
-"yield_farm": 25
-}
+opens_building = PackedStringArray("farm")
 cost = {
 "stone": 2
 }
 hours = 2
-note = "농장에서 거두는 곡식 +25%"

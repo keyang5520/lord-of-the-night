@@ -158,8 +158,8 @@ func _behind_window(ring: Variant) -> bool:
 	var top: Control = scene.top_window()
 	if top == null:
 		return false
-	if ring is Callable:  # 창 안을 가리키는 움직이는 고리는 연구 창의 「농사」뿐 (OpeningFlow.farm_ring)
-		return top != scene.research_screen or String(scene.the_run.opening.current(false).get("id", "")) != "p_farm"
+	if ring is Callable:  # 창 안을 가리키는 움직이는 고리는 연구 창의 「농사」 · 「풀무」뿐 (OpeningFlow.study_ring)
+		return top != scene.research_screen or not OpeningQuest.STUDY_STEPS.has(String(scene.the_run.opening.current(false).get("id", "")))
 	return not top.find_children(String(ring), "Control", true, false).any(func(c: Control) -> bool: return c.is_visible_in_tree())
 
 
