@@ -11,7 +11,7 @@ signal changed
 signal map_wanted(material: String, want: int)
 
 ## 영지에서 만드는 재료가 모자랄 때 설명 한 줄 (C-318, 지도는 안 엶)
-const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "장부소 · 상점에 팔기"}
+const HOME_HINTS: Dictionary = {"wood": "벌목장에서", "stone": "채석장에서", "plank": "제재소에서", "brick": "벽돌 가마에서", "steel": "제련소에서", "gold": "장부소 · 상점에 팔기", "herb": "밤 서쪽 숲의 채집 · 상점에서도 팖"}
 ## 갈래: id → [이름, 아이콘 (assets/pixel/icons), 갈래 안 줄 수]
 const LANES: Array[Array] = [
 	["material", "재료 · 쇠", "iron", 3],

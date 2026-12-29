@@ -481,7 +481,8 @@ static func act_off(key: String) -> bool:
 @export var shop_close_minute: int = 960
 ## 기본 칸 (아침마다 다시 채움): kind item · bundle, amount 한 번에, count 하루 수, price 금화. 정화약 · 숫돌은 전투 효과가 없어 뺌 (C-004)
 @export var shop_stock: Array[Dictionary] = [{"kind": "item", "id": "potion_small", "amount": 1, "count": 3, "price": 15}, {"kind": "bundle", "id": "wood", "amount": 20, "count": 2, "price": 30}, {"kind": "bundle", "id": "stone", "amount": 20, "count": 2, "price": 40},
-	{"kind": "bundle", "id": "moon_herb", "amount": 3, "count": 1, "price": 30}, {"kind": "bundle", "id": "alch_oil", "amount": 3, "count": 1, "price": 30}]  # 마법 재료 늘 (C-112, 임시)
+	{"kind": "bundle", "id": "moon_herb", "amount": 3, "count": 1, "price": 30}, {"kind": "bundle", "id": "alch_oil", "amount": 3, "count": 1, "price": 30},
+	{"kind": "bundle", "id": "herb", "amount": 6, "count": 1, "price": 30}]  # 마법 재료 늘 (C-112, 임시) · 약초 6 = 연구 「돌봄」 한 번 값 (임시)
 ## 장날 칸 묶음 (장비 2 · 밤 재료 2개와 함께)
 @export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}, {"key": "mana_ore", "amount": 5, "price": 40, "count": 1}]  # 마석 원석 묶음 (C-112)
 ## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)

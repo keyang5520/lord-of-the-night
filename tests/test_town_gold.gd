@@ -480,6 +480,16 @@ func _test_market() -> void:
 	_check(next_day.filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0].left == 3 and not next_day.any(func(e: Dictionary) -> bool: return e.festival),
 		"다음 날: 기본 칸 다시 3개 · 장날 칸 사라짐")
 	_check(next_day.any(func(e: Dictionary) -> bool: return e.kind == "gear"), "기본 칸에 그 단계 무기 1개")
+	var herbs: Dictionary = next_day.filter(func(e: Dictionary) -> bool: return e.id == "herb")[0]
+	var had: int = int(t.items.get("herb", 0))
+	var paid: int = t.gold
+	_check(t.shop.entry_name(herbs) == "약초 6" and herbs.left == 1 and ResourceLoader.exists("res://assets/pixel/icons/herb.png"), "약초 묶음 하루 1 (%s)" % t.shop.entry_name(herbs))
+	t.shop.buy(herbs)
+	_check(int(t.items.get("herb", 0)) == had + 6 and t.gold == paid - t.shop.price_of(herbs) and t.shop.buy_block(t.shop.buy_entries().filter(func(e: Dictionary) -> bool: return e.id == "herb")[0]) == "다 팔림", "약초 6이 늘고 다 팔림")
+	t.day = 13
+	_check(t.shop.buy_entries().filter(func(e: Dictionary) -> bool: return e.id == "herb")[0].left == 1, "다음 날 다시 채움")
+	t.day = 12
+	next_day = t.shop.buy_entries()
 	var wood: int = t.wood
 	t.shop.buy(next_day.filter(func(e: Dictionary) -> bool: return e.id == "wood")[0])
 	_check(t.wood == wood + 20, "나무 20 묶음 사기 → 바로 자원")
