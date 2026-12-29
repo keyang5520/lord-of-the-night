@@ -178,7 +178,7 @@ func _run() -> void:
 	win.rebuild()
 	await _frames(2)
 	var part: Array = win._node_parts["woodwork"]
-	_check(win.look_of("woodwork") == "short" and (part[3] as TextureRect).visible and (part[3] as TextureRect).texture != null and (part[1] as Label).text == "3/10 부족", "재료 부족: 그림 + 모자란 수 (%s)" % (part[1] as Label).text)
+	_check(win.look_of("woodwork") == "short" and (part[3] as TextureRect).visible and (part[3] as TextureRect).texture != null and (part[1] as Label).text.ends_with("3/10"), "재료 부족: 그림 + 모자란 수 (%s)" % (part[1] as Label).text)
 	await _snap("research_short")
 	t.logistics.stock_of["wood"] = wood_had
 	win.rebuild()

@@ -464,11 +464,11 @@ func rebuild() -> void:
 				width = 3
 				(parts[4] as ProgressBar).value = r.progress()
 			"available":
-				sub.text = "가능 %d시간" % d.hours
+				sub.text = "지금 가능 · %d시간" % d.hours
 			"short":
 				var key: String = _short_key(d)
 				(parts[3] as TextureRect).texture = BuildingPanel.res_icon(key)
-				sub.text = "%d/%d 부족" % [_t.amount_of(key), int(d.cost[key])]
+				sub.text = "%s %d/%d" % [_t.material_label(key).get_slice(" (", 0), _t.amount_of(key), int(d.cost[key])]
 				sub_color = MoonTheme.BLOOD_HI
 			_:
 				sub.text = "🔒 %d단계" % d.need_stage if d.need_stage > _t.stage else ("🔒 %d레벨" % d.lab_level if d.lab_level > r.level else "🔒 앞 연구")

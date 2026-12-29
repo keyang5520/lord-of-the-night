@@ -1328,7 +1328,7 @@ func _refresh_states() -> void:
 			cell.title = _t.secret.gauge_name()
 		var v: int = int(values[key])
 		_open_cell("state:" + key, cell.panel, key == "suspicion" or _t.day >= 2 or v >= 40 and key == "fatigue")
-		cell.value.text = str(v) if key != "suspicion" else "%d %s" % [v, _t.secret.stage_name()]
+		cell.value.text = str(v) if key != "suspicion" else "%s %d" % [cell.title, v]
 		var color: Color
 		match key:
 			"suspicion":
