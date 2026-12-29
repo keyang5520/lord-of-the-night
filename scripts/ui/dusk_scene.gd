@@ -2,12 +2,23 @@ extends Control
 ## 출발 준비 (screens.md ①, C-068). 영지 갈림길 확인 창의 「출발 준비 ›」로 열림: 출전 위치 (성 · 장악한 초소, C-053) · 파티 (영주 메뉴 「파티」 창과 같은 부품, C-168) · 동료 지도 능력 · 소지품 · 성채 보너스
 ## → [출발] (하루를 닫고 자동 저장 → 밤 지도) 또는 [닫기] (영지 그대로 돌아감). 교단의 진격은 18:00에 저절로 뜸 ([성을 지킨다] / [사냥을 나간다]).
 ## 영주 스킬 장착 (C-047) · 칙령 바꾸기 (장착 ↔ 서랍 · 자리 · 포고 쓰기 · 서랍 넓히기, C-055). 준비물 고르기 · 직접 막기는 뒤 단계 (M2).
+## 자리: 위 = 머리 띠 (몇 일 밤 · 알릴 것 · 탭 둘) / 가운데 = [파티 · 스킬] 왼쪽 파티 + 오른쪽 스킬 · 오늘 밤, 또는 [칙령 제단] / 아래 = 지닌 피와 [출발] (늘 보임)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
 var _run: RunState
 var _region: String = ""
+## 지금 채우는 칸 (_label이 여기에 씀)
 var _box: VBoxContainer
+var _head: HBoxContainer
+var _left: VBoxContainer
+var _right: VBoxContainer
+var _altar: VBoxContainer
+var _party_page: HBoxContainer
+var _altar_page: ScrollContainer
+var _foot: HBoxContainer
+## 보이는 탭: "party" · "edict"
+var _tab: String = "party"
 ## 교단의 진격 준비 (C-057): barrier · donation · hide · trap · call_all → 고름
 var _prep: Dictionary = {}
 ## 칙령 제단 상태 {"pick": 고른 카드, "from": "altar" · "drawer"} (EdictPanel, C-113)
@@ -75,6 +86,7 @@ func _hunters_panel() -> void:
 		var block: String = _run.defense.hunters_prep_block(key)
 		check.text = String(option[1]) + ("  (%s)" % block if block != "" else "")
 		check.disabled = block != ""
+		check.add_theme_font_size_override("font_size", 14)
 		check.button_pressed = bool(_prep.get(key, false)) and block == ""
 		check.toggled.connect(func(on: bool) -> void: _prep[key] = on)
 		_box.add_child(check)
@@ -98,98 +110,171 @@ func _letter_answered() -> bool:
 
 
 func _refresh() -> void:
-	for child in _box.get_children():
-		child.queue_free()
-	_label("%d일 밤 · 출발 준비" % _night_day(), 24, Color(1.0, 0.75, 0.45))
+	for area: Container in [_head, _left, _right, _altar, _foot]:
+		for child in area.get_children():
+			area.remove_child(child)
+			child.queue_free()
 	var hunters: bool = _run.defense.hunters_due() and not _from_territory
+	_build_head(hunters)
+	_party_page.visible = _tab == "party"
+	_altar_page.visible = _tab == "edict"
 	if hunters:
+		_box = _section(_left, "성을 지킬 준비")
 		_hunters_panel()
-	else:
-		_label("오늘 밤 어디로, 누구와 갈지 정하자.", 14, Color(1, 1, 1, 0.7))
-		if _letter_answered():
-			var hans: bool = _run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
-			_label(_run.rescue_log.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"), 14, Color(0.85, 0.8, 0.65))
-
 	_deploy_rows()
-	if _run.threat_text() != "":
-		_label(_run.threat_text(), 13, Color(1.0, 0.6, 0.4))
-	_label("드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor, 13, Color(0.75, 0.85, 1.0))  # C-099
-
-	var party: Array[UnitData] = _party()
-	_label("파티", 18, Color.WHITE)
 	if not hunters:  # 밤 파티 고르기 (C-168): 영주 메뉴 「파티」 창과 같은 부품. 교단의 진격 밤은 그대로 (동료 모두 부르기)
+		_box = _section(_left, "")
 		var picker := PartyPicker.new().setup(_run)
 		picker.changed.connect(_refresh.call_deferred)
 		_box.add_child(picker)
-	_party_rows(party)
+	_party_rows(_party())
 	_lord_skills_panel()
-	_edict_panel()
-	_label("HP는 출발할 때 가득 찹니다. 출정하면 동료 피로 +%d." % _run.territory_rules().fatigue_departure, 13, Color(1, 1, 1, 0.55))
+	_tonight_panel()
+	EdictPanel.build(_altar, _run, _edict_state, _refresh, false)  # 칙령 바꾸기 (cards.md 2장, C-055): 낮 영주 메뉴 「칙령」 창과 같은 모양 (C-092)
+	_build_foot(hunters)
+
+
+## 머리 띠: 왼쪽 = 몇 일 밤 + 알릴 것 한 줄, 오른쪽 = 탭 둘
+func _build_head(hunters: bool) -> void:
+	var words := VBoxContainer.new()
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_theme_constant_override("separation", 0)
+	_head.add_child(words)
+	_box = words
+	_label("%d일 밤 · 출발 준비" % _night_day(), 22, MoonTheme.SILVER_HI)
+	var news: PackedStringArray = []
+	if not hunters and _letter_answered():
+		var hans: bool = _run.territory.book.people.any(func(p: Dictionary) -> bool: return String(p.get("name", "")) == "한스")
+		news.append(_run.rescue_log.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"))
+	if _run.threat_text() != "":
+		news.append(_run.threat_text())
+	_label(" · ".join(news) if not news.is_empty() else ("준비를 고르고, 성을 지킬지 사냥을 나갈지 정하세요" if hunters else "데려갈 동료와 쓸 스킬을 고르고 [출발]을 누르세요"), 13, MoonTheme.BLOOD_HI if _run.threat_text() != "" else MoonTheme.INK2)
+	for entry: Array in [["party", "파티 · 스킬"], ["edict", "칙령 제단 %d / %d" % [_run.spoils.edict_set.worn.size(), _run.spoils.edict_slots()]]]:
+		var tab := Button.new()
+		tab.name = "DuskTab_" + String(entry[0])
+		tab.text = entry[1]
+		tab.toggle_mode = true
+		tab.button_pressed = _tab == entry[0]
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.custom_minimum_size = Vector2(150, 38)
+		tab.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var id: String = entry[0]
+		tab.pressed.connect(func() -> void:
+			_tab = id
+			_refresh())
+		_head.add_child(tab)
+
+
+## 「오늘 밤」: 식사 · 체력 · 보너스 · 소지품 (고를 것은 없고 알고만 가는 것)
+func _tonight_panel() -> void:
+	_box = _section(_right, "오늘 밤")
 	if _run.territory != null:
-		var cost: int = _run.meal_cost()
 		var hungry: bool = _run.territory.blood < _run.territory.lord_meal()
 		if _run.meal_night == _night_day():  # 18:00에 이미 먹음 (C-068)
-			_label("영주 식사: 18:00에 마심%s" % (" — 굶주림: 이 밤 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else " — 푹 잤습니다: 이 밤 최대 HP +%d%%" % -_run.meal_penalty if _run.meal_penalty < 0 else ""), 13, Color(1.0, 0.55, 0.55) if _run.meal_penalty > 0 else Color(1, 1, 1, 0.8))
+			_fact("영주 식사", "굶주림: 최대 HP −%d%%" % _run.meal_penalty if _run.meal_penalty > 0 else ("푹 잤음: 최대 HP +%d%%" % -_run.meal_penalty if _run.meal_penalty < 0 else "마셨음"), _run.meal_penalty > 0)
 		else:
-			_label("영주 식사 (18:00): 피 %d (가진 피 %d)%s%s" % [cost, _run.territory.blood,
-				" — 영주님이 굶습니다: 이 밤 최대 HP −%d%%" % _run.territory.next_hunger_pct() if hungry else "",
-				" · 혈족 의식: 이 밤 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""], 13, Color(1.0, 0.55, 0.55) if hungry else Color(1, 1, 1, 0.8))
-
+			_fact("영주 식사", "18:00에 피 %d (지금 %d)" % [_run.meal_cost(), _run.territory.blood] + ("\n굶습니다: 최대 HP −%d%%" % _run.territory.next_hunger_pct() if hungry else "")
+				+ ("\n혈족 의식: 최대 HP −%d%%" % _run.pending_hp_penalty if _run.pending_hp_penalty > 0 else ""), hungry)
+	var tired: int = _run.territory_rules().fatigue_departure
+	_fact("체력", "모두 가득 채워 출발" + (" · 동료 피로 +%d" % tired if tired > 0 else ""))
+	var bonuses: Array[String] = _run.night_bonuses()
+	if not bonuses.is_empty():
+		_fact("성채 보너스", "\n".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))))
 	var items: PackedStringArray = []
 	for item_id: String in _run.inventory:
 		if _run.inventory[item_id] > 0:
 			var path: String = "res://data/items/%s.tres" % item_id
 			items.append("%s %d" % [(load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id, _run.inventory[item_id]])
-	_label("소지품: " + (", ".join(items) if not items.is_empty() else "없음"), 14, Color(1, 1, 1, 0.9))
-	var bonuses: Array[String] = _run.night_bonuses()
-	if not bonuses.is_empty():
-		_label("성채 보너스: " + ", ".join(bonuses.map(func(id: String) -> String: return TerritoryLogic.BONUS_TEXT.get(id, id))), 14, Color(1.0, 0.85, 0.5))
+	_fact("소지품", ", ".join(items) if not items.is_empty() else "없음")
+	_fact("드워프 호감", "%d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor)  # C-099
 
+
+## 아래 띠: 왼쪽 = 지닌 피, 오른쪽 = 단추. 굴려도 늘 보임
+func _build_foot(hunters: bool) -> void:
 	_carry_row()  # 지닌 피 챙기기 (C-203 2-3): 창고 피에서 0 ~ 10. 출발할 때 빠지고, 귀환하면 남은 것은 돌아옴
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 16)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_foot.add_child(gap)
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
-		var defend := Button.new()
-		defend.name = "Defend"
-		defend.text = "성을 지킨다 ▶ (영주 집 앞 %d웨이브)" % _run.defense.defense_wave_count()
-		defend.custom_minimum_size = Vector2(280, 48)
-		defend.pressed.connect(_defend)
-		buttons.add_child(defend)
 		var away := Button.new()
 		away.name = "HuntAnyway"
 		away.text = "사냥을 나간다 (영지 무방비)"
 		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · 저울 −10 · 다음 밤 영주 최대 HP −%d%%%s" % [_run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
-		away.custom_minimum_size = Vector2(240, 48)
+		away.custom_minimum_size = Vector2(230, 44)
 		away.disabled = _region == ""
 		away.pressed.connect(func() -> void:
 			_run.defense.skip_hunters()
 			_depart())
-		buttons.add_child(away)
-		_box.add_child(buttons)
+		_foot.add_child(away)
+		_foot.add_child(_go_button("Defend", "성을 지킨다 ▶ (%d웨이브)" % _run.defense.defense_wave_count(), _defend))
 		return
-	var go := Button.new()
-	go.name = "Depart"
-	go.text = "%d일 밤 출발 ▶ (자동 저장)" % _night_day()
-	go.custom_minimum_size = Vector2(240, 48)
-	go.disabled = _region == ""
-	go.pressed.connect(_depart)
-	buttons.add_child(go)
 	if _from_territory:
 		var close := Button.new()
 		close.name = "Close"
-		close.text = "닫기"
-		close.tooltip_text = "영지로 돌아감 (시각 그대로). 갈림길을 다시 누르면 출발"
-		close.custom_minimum_size = Vector2(160, 48)
+		close.text = "영지로 돌아가기"
+		close.tooltip_text = "시각은 그대로. 갈림길을 다시 누르면 출발"
+		close.custom_minimum_size = Vector2(160, 44)
 		close.pressed.connect(_close)
-		buttons.add_child(close)
-	_box.add_child(buttons)
+		_foot.add_child(close)
+	var go: Button = _go_button("Depart", "출발 ▶", _depart)
+	go.tooltip_text = "자동 저장하고 밤 지도로 나감"
+	go.disabled = _region == ""
+	_foot.add_child(go)
+
+
+## 이 화면에서 가장 큰 단추 하나 (핏빛)
+func _go_button(id: String, text: String, act: Callable) -> Button:
+	var b := Button.new()
+	b.name = id
+	b.text = text
+	b.custom_minimum_size = Vector2(230, 44)
+	b.add_theme_font_size_override("font_size", 18)
+	b.add_theme_stylebox_override("normal", MoonTheme.box(Color("6b1c33"), MoonTheme.BLOOD, 2, 7.0))
+	b.add_theme_stylebox_override("hover", MoonTheme.box(Color("8a2040"), MoonTheme.BLOOD_HI, 2, 7.0))
+	b.add_theme_stylebox_override("pressed", MoonTheme.box(MoonTheme.HEAD, MoonTheme.BLOOD, 2, 7.0))
+	b.pressed.connect(act)
+	return b
+
+
+## 묶음 상자 하나 (제목 「◆ 파티」, ""면 제목 없음). 돌려주는 것 = 안쪽 칸
+func _section(parent: Container, title: String) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", MoonTheme.box(MoonTheme.PARCH, MoonTheme.LINE, 1, 10.0))
+	parent.add_child(panel)
+	var inner := VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 6)
+	panel.add_child(inner)
+	if title != "":
+		inner.add_child(MoonTheme.head_label(title, 14))
+	return inner
+
+
+## 「소지품  포션 3」 한 줄: 왼쪽 이름 (흐림) · 오른쪽 값
+func _fact(title: String, value: String, bad: bool = false) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var name_label := Label.new()
+	name_label.text = title
+	name_label.custom_minimum_size = Vector2(76, 0)
+	name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	name_label.add_theme_font_size_override("font_size", 13)
+	name_label.add_theme_color_override("font_color", MoonTheme.INK3)
+	row.add_child(name_label)
+	var text := Label.new()
+	text.text = value
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_font_size_override("font_size", 13)
+	text.add_theme_color_override("font_color", MoonTheme.BLOOD_HI if bad else MoonTheme.INK)
+	row.add_child(text)
+	_box.add_child(row)
 
 
 ## 출전 위치 (C-117): 성 또는 열린 포탈 거점
 func _deploy_rows() -> void:
 	var deploys: Array[Dictionary] = _run.deploy_options()
 	if deploys.size() > 1:  # 출전 위치 (C-117): 성 또는 열린 포탈 거점 (이동 0분 · 전투 없음)
-		_label("출전 위치", 18, Color.WHITE)
+		_box = _section(_left, "출전 위치")
 		var flow := HFlowContainer.new()
 		flow.name = "Deploy"
 		for d in deploys:
@@ -207,32 +292,41 @@ func _deploy_rows() -> void:
 		_box.add_child(flow)
 
 
-## 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
+## 고른 사람마다 한 줄: 배고픔 표정 · 이름 | 성향 | 장신구
 func _party_rows(party: Array[UnitData]) -> void:
-	for unit in party:  # 고른 사람마다: 배고픔 · 지도 능력 · 성향 · 장신구
-		var text: String = unit.display_name
+	_box = _section(_left, "싸우는 법 · 장신구 (누를 때마다 바뀜)")
+	for unit in party:
+		var row := HBoxContainer.new()
+		row.name = "PartyRow_" + unit.id
+		row.add_theme_constant_override("separation", 8)
 		var hunger: int = -1
 		if not unit.is_lord and _run.territory != null:  # 배고픔 표정 (C-015)
 			hunger = _run.territory.companion_hunger_stage(unit.id)
-			if hunger > 0:
-				text += " · " + TerritoryLogic.HUNGER_NAMES[hunger]
-		_label("· " + text, 14, Color(1, 1, 1, 0.9))
+		var face := TextureRect.new()
+		face.custom_minimum_size = Vector2(20, 20)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		if hunger >= 0:
-			var label: Label = _box.get_child(_box.get_child_count() - 1)
-			var row := HBoxContainer.new()
-			var face := TextureRect.new()
 			face.texture = HungerFace.face(hunger)
-			face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			face.custom_minimum_size = Vector2(20, 20)
-			face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			_box.remove_child(label)
-			label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			row.add_child(face)
-			row.add_child(label)
-			_box.add_child(row)
-		if not unit.is_lord:
-			_stance_button(unit.id)
-		_trinket_button(unit.id)
+		row.add_child(face)
+		var who := Label.new()
+		who.text = unit.display_name + (" · " + TerritoryLogic.HUNGER_NAMES[hunger] if hunger > 0 else "")
+		who.custom_minimum_size = Vector2(130, 0)
+		who.add_theme_font_size_override("font_size", 14)
+		if hunger > 0:
+			who.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+		row.add_child(who)
+		if unit.is_lord:
+			var own := Label.new()
+			own.text = "직접 싸움"
+			own.custom_minimum_size = Vector2(130, 0)
+			own.add_theme_font_size_override("font_size", 13)
+			own.add_theme_color_override("font_color", MoonTheme.INK3)
+			row.add_child(own)
+		else:
+			_stance_button(unit.id, row)
+		_trinket_button(unit.id, row)
+		_box.add_child(row)
 
 
 ## 영주 스킬 장착 (skill-cards.md 5장): 아는 스킬 중 4개 (각성 ② +1). 누르면 켜고 끔
@@ -241,16 +335,22 @@ func _carry_row() -> void:
 	var cap: int = _run.carry_cap()
 	var max_blood: int = DarkRules.kept().blood_max
 	var pick: int = mini(_run.carry_pick, cap)
-	_label("지닌 피 챙기기 — 전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 그대로, 더 찬 몫은 %d%%만 창고로 (쫓겨 돌아오면 잃음)" % roundi((load("res://data/field/rules.tres") as FieldRules).night_blood_mult * 100.0), 14, Color(1.0, 0.75, 0.75))
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
 	if not (_run.opening != null and _run.opening.active() and not _run.field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE)):
 		(func() -> void: GameStore.now.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_STOP
+	row.tooltip_text = "전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 그대로, 더 찬 몫은 %d%%만 창고로 (쫓겨 돌아오면 잃음)" % roundi((load("res://data/field/rules.tres") as FieldRules).night_blood_mult * 100.0)
+	var title := Label.new()
+	title.text = "지닌 피"
+	title.add_theme_font_size_override("font_size", 16)
+	title.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+	row.add_child(title)
 	var less := Button.new()
 	less.name = "CarryLess"
 	less.text = "−"
-	less.custom_minimum_size = Vector2(40, 32)
+	less.custom_minimum_size = Vector2(40, 36)
 	less.focus_mode = Control.FOCUS_NONE
 	less.disabled = pick <= 0
 	less.pressed.connect(func() -> void:
@@ -267,7 +367,7 @@ func _carry_row() -> void:
 	var more := Button.new()
 	more.name = "CarryMore"
 	more.text = "+"
-	more.custom_minimum_size = Vector2(40, 32)
+	more.custom_minimum_size = Vector2(40, 36)
 	more.focus_mode = Control.FOCUS_NONE
 	more.disabled = pick >= cap
 	more.pressed.connect(func() -> void:
@@ -275,20 +375,21 @@ func _carry_row() -> void:
 		_refresh())
 	row.add_child(more)
 	var stored := Label.new()
-	stored.text = "창고 피 %d (식사 뒤 남은 것에서 빠짐)" % (_run.territory.blood if _run.territory != null else _run.blood)
-	stored.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	stored.text = "창고 피 %d에서 가져감\n전투에서 영주 스킬에 씀" % (_run.territory.blood if _run.territory != null else _run.blood)
+	stored.add_theme_font_size_override("font_size", 13)
+	stored.add_theme_color_override("font_color", MoonTheme.INK2)
 	row.add_child(stored)
-	_box.add_child(row)
+	_foot.add_child(row)
 
 
 func _lord_skills_panel() -> void:
 	var known: Array[SkillData] = _run.training.lord_known()
 	var equipped: Array[String] = _run.training.lord_equipped()
 	if _run.lord_back_open():  # 영주 자리 (C-125): 레벨 6부터 앞줄 · 뒷줄
-		_label("영주 자리", 16, Color(1.0, 0.75, 0.75))
+		_box = _section(_right, "영주 자리")
 		var rows := HBoxContainer.new()
 		rows.name = "LordRow"
-		for entry: Array in [["front", "앞줄 (근접 카드 · 기본 공격)"], ["back", "뒷줄 (핏방울 · 근접 카드 잠김)"]]:
+		for entry: Array in [["front", "앞줄 · 근접 스킬"], ["back", "뒷줄 · 핏방울"]]:
 			var b := Button.new()
 			b.name = "LordRow_" + String(entry[0])
 			b.toggle_mode = true
@@ -296,14 +397,16 @@ func _lord_skills_panel() -> void:
 			b.focus_mode = Control.FOCUS_NONE
 			b.text = String(entry[1])
 			b.tooltip_text = "뒷줄이면 기본 공격이 핏방울 (원거리 0.8 어둠)이 되고 근접 카드는 못 씀. 앞줄 아군이 다 쓰러지면 앞으로 나섬" if entry[0] == "back" else "앞줄 가운데: 근접 카드 · 기본 공격"
-			b.custom_minimum_size = Vector2(220, 32)
+			b.custom_minimum_size = Vector2(150, 32)
+			b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			b.add_theme_font_size_override("font_size", 13)
 			var row_id: String = entry[0]
 			b.pressed.connect(func() -> void:
 				_run.lord_row = row_id
 				_refresh())
 			rows.add_child(b)
 		_box.add_child(rows)
-	_label("영주 스킬 장착 %d / %d칸" % [equipped.size(), _run.training.lord_equip_slots()], 16, Color(1.0, 0.75, 0.75))
+	_box = _section(_right, "영주 스킬 %d / %d칸 (눌러서 켜고 끔)" % [equipped.size(), _run.training.lord_equip_slots()])
 	var flow := HFlowContainer.new()
 	flow.name = "LordSkills"
 	for skill in known:
@@ -314,9 +417,11 @@ func _lord_skills_panel() -> void:
 		button.button_pressed = on
 		button.focus_mode = Control.FOCUS_NONE
 		button.text = ("● " if on else "○ ") + skill.display_name + (" · " + skill.cost_label() if skill.cost_label() != "" else "") + (" · 근접" if skill.usable_row == BattleTypes.Row.FRONT else "")
-		button.tooltip_text = skill.description
+		button.tooltip_text = skill.description + ("\n칸이 찼어요. 켜 둔 것을 하나 끄면 고를 수 있어요" if not on and equipped.size() >= _run.training.lord_equip_slots() else "")
+		button.add_theme_font_size_override("font_size", 13)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.disabled = not on and equipped.size() >= _run.training.lord_equip_slots()
-		button.custom_minimum_size = Vector2(150, 32)
+		button.custom_minimum_size = Vector2(168, 32)
 		button.pressed.connect(func() -> void:
 			_run.training.set_lord_equip(skill.id, not on)
 			_refresh())
@@ -324,22 +429,20 @@ func _lord_skills_panel() -> void:
 	_box.add_child(flow)
 
 
-## 칙령 바꾸기 (cards.md 2장, C-055): 낮 영주 메뉴 「칙령」 창과 같은 모양 (EdictPanel, C-092)
-func _edict_panel() -> void:
-	EdictPanel.build(_box, _run, _edict_state, _refresh)
-
-
 ## 장신구 끼우기 (C-056): 누를 때마다 가진 장신구를 차례로 (없음 → 하나씩)
-func _trinket_button(unit_id: String) -> void:
+func _trinket_button(unit_id: String, row: HBoxContainer) -> void:
 	var owned: Array = _run.gear_rack.gear.filter(func(g: Dictionary) -> bool: return GearRack.gear_data(g).slot == EquipmentData.Slot.ACCESSORY)
 	if owned.is_empty():
 		return
 	var button := Button.new()
 	button.name = "Trinket_" + unit_id
 	button.focus_mode = Control.FOCUS_NONE
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
+	button.custom_minimum_size = Vector2(0, 30)
+	button.add_theme_font_size_override("font_size", 14)
 	var current: Dictionary = _run.gear_rack.equipped_gear(unit_id, "accessory")
-	button.text = "    장신구: %s ▸" % (_run.gear_rack.gear_name(current) if not current.is_empty() else "없음")
+	button.text = "장신구: %s ▸" % (_run.gear_rack.gear_name(current) if not current.is_empty() else "없음")
 	if not current.is_empty():
 		button.tooltip_text = String(RunState.TRINKET_TEXT.get(GearRack.gear_data(current).option, ""))
 	button.pressed.connect(func() -> void:
@@ -352,22 +455,24 @@ func _trinket_button(unit_id: String) -> void:
 		else:
 			_run.gear_rack.equip(unit_id, int(owned[next].uid))
 		_refresh())
-	_box.add_child(button)
+	row.add_child(button)
 
 
 ## 동료 전투 성향 (battle.md 4-2): 누를 때마다 공격 → 균형 → 보호 → 끊기 (C-156). 전투 중에도 동료 칸 오른쪽 클릭으로 바꿀 수 있다
-func _stance_button(unit_id: String) -> void:
+func _stance_button(unit_id: String, row: HBoxContainer) -> void:
 	var button := Button.new()
 	button.focus_mode = Control.FOCUS_NONE
-	button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	button.name = "Stance_" + unit_id
+	button.custom_minimum_size = Vector2(130, 30)
+	button.add_theme_font_size_override("font_size", 14)
 	button.tooltip_text = "공격: HP가 가장 적은 적 · 피해 스킬 먼저\n균형: 영주를 노리는 적 → 앞줄\n보호: 영주를 치려는 적 · 수호·회복 먼저 · HP 40% 이하면 방어\n끊기: 예고 바 · 도망 바를 띄운 적 먼저 · 기절 · 늦추기 스킬은 그때만"
 	var refresh: Callable = func() -> void:
-		button.text = "    성향: %s ▸" % BattleTypes.STANCE_NAMES[_run.stance_of(unit_id)]
+		button.text = "%s ▸" % BattleTypes.STANCE_NAMES[_run.stance_of(unit_id)]
 	refresh.call()
 	button.pressed.connect(func() -> void:
 		_run.set_stance(unit_id, ((_run.stance_of(unit_id) + 1) % BattleTypes.Stance.size()) as BattleTypes.Stance)
 		refresh.call())
-	_box.add_child(button)
+	row.add_child(button)
 
 
 func _label(text: String, font_size: int, color: Color) -> void:
@@ -380,18 +485,61 @@ func _label(text: String, font_size: int, color: Color) -> void:
 
 
 func _build_ui() -> void:
+	theme = MoonTheme.theme()
 	var background := ColorRect.new()
-	background.color = Color(0.12, 0.07, 0.1)
+	background.color = MoonTheme.PARCH2
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(background)
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var page := VBoxContainer.new()
+	page.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	page.add_theme_constant_override("separation", 0)
+	add_child(page)
+	_head = _band(page, MoonTheme.HEAD)
+	var body := MarginContainer.new()
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	for side: String in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
-	add_child(margin)
+		body.add_theme_constant_override("margin_" + side, 12)
+	page.add_child(body)
+	_party_page = HBoxContainer.new()
+	_party_page.add_theme_constant_override("separation", 12)
+	body.add_child(_party_page)
+	_left = _column(_party_page, 1.9)
+	_right = _column(_party_page, 1.0)
+	var holder := HBoxContainer.new()  # 칙령 제단 (폭 900 그림)은 가운데
+	_altar_page = ScrollContainer.new()
+	_altar_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	body.add_child(_altar_page)
+	holder.alignment = BoxContainer.ALIGNMENT_CENTER
+	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_altar_page.add_child(holder)
+	_altar = VBoxContainer.new()
+	_altar.custom_minimum_size = Vector2(900, 0)
+	holder.add_child(_altar)
+	_foot = _band(page, MoonTheme.PARCH)
+
+
+## 위 · 아래 띠
+func _band(parent: Container, color: Color) -> HBoxContainer:
+	var band := PanelContainer.new()
+	band.add_theme_stylebox_override("panel", MoonTheme.box(color, MoonTheme.LINE, 1, 10.0))
+	(band.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_left = 20.0
+	(band.get_theme_stylebox("panel") as StyleBoxFlat).content_margin_right = 20.0
+	parent.add_child(band)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	band.add_child(row)
+	return row
+
+
+## 세로로 굴리는 칸 하나 (넘칠 때만 막대)
+func _column(parent: Container, ratio: float) -> VBoxContainer:
 	var scroll := ScrollContainer.new()
-	margin.add_child(scroll)
-	_box = VBoxContainer.new()
-	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_box.add_theme_constant_override("separation", 10)
-	scroll.add_child(_box)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_stretch_ratio = ratio
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var col := VBoxContainer.new()
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation", 10)
+	scroll.add_child(col)
+	return col
