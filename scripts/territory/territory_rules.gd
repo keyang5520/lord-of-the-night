@@ -804,6 +804,13 @@ static func act_off(key: String) -> bool:
 @export var lie_hard_cut: int = 6
 @export var lie_hard_scale: int = 12
 @export var lie_soft_scale: int = 6
+## 고민거리 (임시): 웃어넘김 · 겁을 줌 → 모두 기분 (3일) · 값이 되는 것을 챙김 → 금화와 의심
+@export var lie_soft_mood: int = 3
+@export var lie_hard_mood: int = -4
+@export var lie_take_gold: int = 30
+@export var lie_take_suspicion: int = 5
+## 첫날과 다른 핑계를 대면 마을이 그 핑계에 맞춰 챙겨 주는 것 (ChoiceFx). 의심 · 남작의 귀와 맞바꿈 (임시)
+@export var lie_gifts: Dictionary = {"sick": {"food": 6}, "pray": {"gold": 20}, "sleep": {"fatigue": -12}}
 ## 공포의 길 (RulePath): 이득도 대가도 영지민에게서
 ## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
 @export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
@@ -834,6 +841,11 @@ static func act_off(key: String) -> bool:
 @export var lie_spared_cut: int = 4
 @export var lie_hint_suspicion: int = 3
 @export var lie_known_mood: int = 8
+## (임시) 못 봤다고 하면 한나 기분 · 말하면 한나가 뜬 장갑에 모두 기분 · 돌려보내면 의심 − · 살려 준 사람에게 말하면 요나스가 쌓아 두는 판자
+@export var lie_lied_mood: int = -6
+@export var lie_truth_mood: int = 4
+@export var lie_send_cut: int = 4
+@export var lie_known_plank: int = 12
 ## 불빛 속 낚아채기가 한 밤에 이만큼이면 멀리서 본 사람이 생김 · 그 이야기는 며칠에 한 번
 ## 첫 움막이 이 칸 안이면 창에서 영주 집 뒷문이 보임 · 그때 말이 어긋나면 더 붙는 의심
 @export var lie_door_cells: int = 12
@@ -846,12 +858,18 @@ static func act_off(key: String) -> bool:
 @export var late_eyes_gold: int = 150
 @export var late_eyes_bribe: int = 5
 @export var late_eyes_miss: int = 14
-## 감찰 뒤 문 앞의 사람들 (LateDays): 저울 · 바르그의 선금 · 위험한 말의 의심 · 어린 병사의 피 · 기분 · 피로
+## 자애: 온종일 줄을 선 마을의 피로 · 공포: 진짜로 짚게 했을 때의 의심 (임시)
+@export var late_eyes_queue: int = 10
+@export var late_eyes_fear: int = 12
+## 감찰 뒤 문 앞의 사람들 (LateDays, 임시): 저울 · 바르그의 선금 · 위험한 말의 의심 · 어린 병사의 피 · 기분 · 피로
 @export var late_scale: int = 8
-@export var late_coin: int = 30
+@export var late_coin: int = 60
 @export var late_risk: int = 3
-@export var late_blood: int = 5
-@export var late_mood: int = 3
+@export var late_blood: int = 10
+@export var late_mood: int = 5
+## 어린 병사를 마신 뒤 목도리가 남긴 의심 · 니코의 진군 북에 깨는 마을의 피로 (임시)
+@export var late_drink_suspicion: int = 5
+@export var late_drum: int = 6
 @export var late_rest: int = 15
 ## 7일 식탁에서 말을 바꿈
 @export var lie_table_suspicion: int = 8

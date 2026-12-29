@@ -197,7 +197,7 @@ func _test_all_effects() -> void:
 	_check(LieThread.cough(run) == 3, "연습한 기침")
 	run.field_flags["lie:open"] = true
 	t.suspicion = 40
-	LieThread.answer_react(run, "witness:0", false)
+	LieThread.answer_react(run, "witness:0", "soft")
 	_check(t.suspicion == 40 - t.rules.lie_react_cut - 3, "… 웃어넘기면 의심이 3 더 내려감 (%d)" % t.suspicion)
 	put.call(["night_atlas"])
 	var night: NightMapLogic = run.make_night_map()

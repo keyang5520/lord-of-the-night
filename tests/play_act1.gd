@@ -375,7 +375,7 @@ func _meet(run: RunState, who: Dictionary) -> String:
 		"talk":
 			return str(LieThread.answer_talk(run, who.id, LieThread.alibi(run)).get("line", ""))
 		"react":
-			return LieThread.answer_react(run, who.id, fear)
+			return LieThread.answer_react(run, who.id, "hard" if fear else "soft")
 	if String(who.id) == "march":
 		var said: Array[String] = run.territory.audit.take_refugees("away" if fear else "all")
 		LieThread.end_march(run)

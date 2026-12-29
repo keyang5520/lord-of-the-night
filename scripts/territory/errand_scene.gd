@@ -17,7 +17,7 @@ func build() -> CutsceneData:
 		return null
 	var options: Array = []
 	for side: String in ["a", "b"]:
-		options.append({"name": "Errand_" + side, "text": "%s  (%s)" % [row[side].title, row[side].gain], "on": _answer.bind(side, String(row[side].say))})
+		options.append({"name": "Errand_" + side, "text": "%s\n%s" % [row[side].title, ChoiceFx.text(SebasErrand.outcome(row, side), _t)], "on": _answer.bind(side, String(row[side].say))})
 	options.append({"name": "Errand_later", "text": "조금 있다가 정할게.", "on": func() -> Array: return []})
 	return _data([{"do": "choice", "who": "sebas", "portrait": "sebas", "text": "저는 하나뿐입니다, 아가씨. 오늘은 둘 중 무엇을 할까요?", "options": options}, {"do": "caption", "text": ""}])
 

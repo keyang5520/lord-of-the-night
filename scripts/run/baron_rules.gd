@@ -13,6 +13,8 @@ static func kept() -> BaronRules:
 ## 남작에게 되물었을 때 (「남작님은 어디 계셨나요?」) · 모른다고 답했을 때 오르는 의심
 @export var ask_suspicion: int = 6
 @export var odd_suspicion: int = 4
+## 되물은 뒤 8일 선발대의 HP 배율 (모른 척했으면 물결마다 하나 빠짐, ErrandEffects.drops) (임시)
+@export var asked_vanguard_hp: float = 0.85
 ## 마차 뒤지기 (C-308): 시간 (초) · 카스가 마부를 재우면 더 받는 시간 · 한 곳을 누르고 있을 시간
 @export var cart_seconds: float = 30.0
 @export var cart_kas_seconds: float = 10.0
