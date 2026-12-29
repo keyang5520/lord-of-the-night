@@ -26,7 +26,9 @@ const TINT_LIT := Color(1.0, 0.97, 0.88)
 
 ## 같은 편끼리 겹치면 비켜 그리기 (C-229): 그림 폭의 이만큼은 떨어짐 · 앞뒤로는 이만큼 (무대 좌표) · 한 유닛이 비켜 서는 한도 (옆 · 앞뒤)
 const ASIDE_WIDE: float = 1.0
-const ASIDE_DEEP: float = 42.0
+const ASIDE_DEEP: float = 48.0
+## 앞뒤로 줄지어 섰을 때 옆으로 비키는 몫 (임시)
+const ASIDE_SIDE: float = 0.7
 const ASIDE_MOST := Vector2(84.0, 36.0)
 ## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
 const ASIDE_FOE: float = 0.85
@@ -229,6 +231,8 @@ func _step_aside(logic: DarkBattleLogic, dt: float) -> void:
 				var way: Vector2 = gap / near if near > 0.05 else Vector2(-1.0, 0.3).normalized()
 				if foes:  # 동료는 왼쪽, 적은 오른쪽으로
 					way = Vector2((-1.0 if a.is_ally() else 1.0) if absf(gap.x) < 0.35 else signf(gap.x), 0.0)
+				elif absf(way.x) < ASIDE_SIDE:  # 위아래로 줄지어 서면 앞사람 머리가 뒷사람 가슴을 덮음: 옆으로도 비킴
+					way = Vector2(ASIDE_SIDE if gap.x >= 0.0 else -ASIDE_SIDE, way.y).normalized()
 				var push: Vector2 = way * (1.0 - near) * reach * 0.5
 				var share: float = _yields(b) / maxf(_yields(a) + _yields(b), 0.01)
 				want[a] = ((want[a] as Vector2) + push * (1.0 - share) * 2.0).clamp(-ASIDE_MOST, ASIDE_MOST)

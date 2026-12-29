@@ -88,7 +88,7 @@ func _go() -> void:
 		(pair[n] as DarkUnit).pos = Vector2(820.0, 120.0 + n * 50.0)
 	front.pos = Vector2(400, 330)
 	back.pos = Vector2(412, 296)  # 발이 앞 적의 가슴께
-	for unit: DarkUnit in [front, back]:
+	for unit: DarkUnit in pair:  # 그려진 자리도 같이 (멀리 보낸 적의 그림이 남아 클릭을 가로채지 않게)
 		view.actor(unit).aside = Vector2.ZERO
 		view.actor(unit).shown = unit.pos
 	_check(scene.enemy_at(view.to_stage(view.chest(front))) == front, "앞 적의 가슴 = 앞 적 (뒤 적의 발밑이 더 가까워도)")
