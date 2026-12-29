@@ -103,7 +103,7 @@
   "scripts/territory/village_": ["test_town_people"],
   "scripts/territory/wage_ledger.gd": ["test_realm_money", "test_town_gold"],
   "scripts/ui/": [],
-  "scripts/ui/blood_scene.gd": ["test_blood_return", "ui_blood_scene_click"],
+  "scripts/ui/blood_scene.gd": ["test_blood_return", "ui_blood_scene_click", "ui_heart_night_click"],
   "scripts/ui/day_map_window.gd": ["ui_day_map_click"],
   "scripts/ui/drain_scene.gd": ["test_drain_scene"],
   "scripts/ui/edict_panel.gd": ["test_edicts"],
