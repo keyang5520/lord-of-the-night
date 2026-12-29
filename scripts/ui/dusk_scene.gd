@@ -199,7 +199,7 @@ func _build_foot(hunters: bool) -> void:
 		var away := Button.new()
 		away.name = "HuntAnyway"
 		away.text = "사냥을 나간다 (영지 무방비)"
-		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · 저울 −10 · 다음 밤 영주 최대 HP −%d%%%s" % [_run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
+		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · %s · 다음 밤 영주 최대 HP −%d%%%s" % [FearText.gauge(-_run.territory_rules().hunters_scale[0]), _run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
 		away.custom_minimum_size = Vector2(230, 44)
 		away.disabled = _region == ""
 		away.pressed.connect(func() -> void:

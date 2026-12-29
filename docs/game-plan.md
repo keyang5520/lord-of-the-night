@@ -31,7 +31,7 @@
 | 장비 · 아이템 | ✅ 장비 / 🔧 아이템 | `equipment.md` · `items.md` | `equipment.csv` · `exclusives.csv` · `items.csv` | `items/` · `run/gear_rack.gd` |
 | 칙령 · 귀환 보상 | ✅ | `cards.md` · `card-list.md` · `rewards.md` | `cards.csv` | `cards/` · `run/spoils.gd` |
 | 동료 · 관리인 | ✅ 명단 / 🔧 상세 | `companion-roster.md` · `companions.md` | `companions.csv` · `hunters.csv` · `masters.csv` | `territory/hunters_logic.gd` · `foremen.gd` |
-| 영지민 · 의심 · 통치 저울 | ✅ | `residents.md` | `territory_rules.gd` | `territory/secret_logic.gd` · `resident_*.gd` · `run/rule_path.gd` |
+| 영지민 · 의심 · 공포 | ✅ | `residents.md` | `territory_rules.gd` | `territory/secret_logic.gd` · `resident_*.gd` · `run/rule_path.gd` |
 | 포로 | ✅ | `dungeon.md` | `territory_rules.gd` | `territory/prison_side.gd` |
 | 영지 지도 | ✅ | `territory.md` | `stages.csv` | `territory/territory_logic.gd` |
 | 건물 | 🔧 | `buildings.md` | `buildings.csv` | `territory/building_*.gd` |

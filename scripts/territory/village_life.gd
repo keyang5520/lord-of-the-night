@@ -131,7 +131,7 @@ func open_festival() -> String:
 		n += 1
 	t.secret.add(r.festival_suspicion)
 	t.add_scale(r.scale_festival, "광장 축제")
-	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · 저울 +%d)" % [n, r.festival_mood, r.festival_suspicion, r.scale_festival]
+	return "광장 축제가 열렸습니다. 영지민 %d명이 일을 멈추고 광장에 모입니다. (기분 +%d 「축제」 · 의심 %d · %s)" % [n, r.festival_mood, r.festival_suspicion, FearText.gauge(r.scale_festival)]
 
 
 ## 고백에 뽑힐 수 있나 (C-256): 부부 · 같은 집에 사는 연인은 안 뽑힘

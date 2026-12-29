@@ -248,14 +248,14 @@ func _policies() -> Control:
 	var tax: Array[Array] = []
 	for key: String in w.rate_names():
 		tax.append([key, w.rate_names()[key], "장부소가 있어야 함" if no_office else "하루 %s" % signed(roundi(w.tax_per_day(key))) + String({
-			"light": " · %d일마다 저울 %s" % [r.tax_light_days, signed(r.tax_light_scale)],
-			"heavy": " · 저울 %s · 기분 %s" % [signed(r.tax_heavy_scale), signed(r.tax_heavy_mood)]}.get(key, ""))])
+			"light": " · %d일마다 %s" % [r.tax_light_days, FearText.gauge(r.tax_light_scale)],
+			"heavy": " · %s · 기분 %s" % [FearText.gauge(r.tax_heavy_scale), signed(r.tax_heavy_mood)]}.get(key, ""))])
 	col.add_child(_chips("내다 파는 양", "VaultRate_", tax, w.rate, no_office or _tax_locked, func(key: String) -> void: w.rate = key))
 	var pay: Array[Array] = []
 	for key: String in WageLedger.PAY_NAMES:
 		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key, _t.day + 1)) + String({
 			"cut": " · 기분 %s" % signed(r.wage_cut_mood),
-			"bonus": " · 기분 %s · %d일마다 저울 %s" % [signed(r.wage_bonus_mood), r.wage_bonus_days, signed(r.wage_bonus_scale)]}.get(key, ""))])
+			"bonus": " · 기분 %s · %d일마다 %s" % [signed(r.wage_bonus_mood), r.wage_bonus_days, FearText.gauge(r.wage_bonus_scale)]}.get(key, ""))])
 	var row: Control = _chips("품삯 지침", "VaultPay_", pay, w.pay_rule, false, func(key: String) -> void: w.pay_rule = key)
 	for key: String in WageLedger.PAY_NAMES:
 		(row.find_child("VaultPay_" + key, false, false) as Control).tooltip_text = LedgerUi.pay_tip(_t, key, _t.day + 1)

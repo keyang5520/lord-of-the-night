@@ -57,6 +57,8 @@
   "scripts/territory/building_": ["test_town_growth", "test_town_build"],
   "scripts/territory/building_panel.gd": ["ui_people_click", "ui_build_words_click"],
   "scripts/territory/work_side.gd": ["ui_build_words_click", "ui_material_click"],
+  "scripts/territory/fear_": ["test_fear_text", "ui_fear_click"],
+  "scripts/territory/scale_bar.gd": ["test_fear_text"],
   "scripts/territory/material_sources.gd": ["test_material_sources"],
   "scripts/ui/dusk_scene.gd": ["ui_dusk_click", "ui_hunters_click"],
   "scripts/ui/material_link.gd": ["ui_material_click"],

@@ -264,7 +264,7 @@ func _apply(effect: String) -> PackedStringArray:
 			"scale":
 				if t != null:
 					t.add_scale(int(f[1]), "사연")
-				lines.append("통치 저울 %+d" % int(f[1]))
+				lines.append(FearText.gauge(int(f[1])))
 			"happy":
 				if t != null:
 					for p: Dictionary in t.book.people:

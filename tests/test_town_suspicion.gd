@@ -322,7 +322,7 @@ func _test_rule_scale() -> void:
 	t.rule_scale = 25
 	var report: Array[String] = []
 	t._scale_daily(report)
-	_check(t.rule_scale == 25 - t.rules.scale_drift and report[-1].begins_with("저울 +25 → +%d (보통)" % t.rule_scale) and report[-1].contains("하루 -%d" % t.rules.scale_drift), "새벽: 0 쪽으로 2 (%s)" % report[-1])
+	_check(t.rule_scale == 25 - t.rules.scale_drift and report[-1].begins_with("공포 −25 → −%d (보통)" % t.rule_scale) and report[-1].contains("하루 +%d" % t.rules.scale_drift), "새벽: 0 쪽으로 2 (%s)" % report[-1])
 	t.rule_scale = -1
 	t._scale_daily(report)
 	_check(t.rule_scale == -1, "공포 쪽은 저절로 안 식음 (−1 그대로)")

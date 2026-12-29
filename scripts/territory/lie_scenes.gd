@@ -99,7 +99,7 @@ func _react(id: String, p: Dictionary) -> Array:
 	var options: Array = []
 	for hard: bool in [false, true]:
 		var words: String = String(row.hard if hard else row.soft)
-		options.append({"name": "React_hard" if hard else "React_soft", "text": words + (" (겁을 준다 · 저울 −%d)" % _t.rules.lie_hard_scale if hard else " (웃어넘긴다 · 저울 +%d)" % _t.rules.lie_soft_scale), "on": func() -> Array:
+		options.append({"name": "React_hard" if hard else "React_soft", "text": words + (" (겁을 준다 · %s)" % FearText.gauge(-_t.rules.lie_hard_scale) if hard else " (웃어넘긴다 · %s)" % FearText.gauge(_t.rules.lie_soft_scale)), "on": func() -> Array:
 			var line: String = LieThread.answer_react(_run, id, hard)
 			_log(line)
 			return [_say("mirabel", words.trim_prefix("「").trim_suffix("」"), "smug" if hard else "cough"), _say("", String(row.hard_end if hard else row.soft_end)), _say("", line)]})
@@ -130,9 +130,9 @@ func _march() -> Array:
 	steps.append_array([_say("", "진흙투성이 사람들이 큰길을 따라 왔습니다. 수인 가족 둘, 신을 잃은 사제, 도망친 농노."),
 		_say("사제", "정화령에 쫓기는 사람들입니다. 받아 주시면 감찰관의 명단과 겹칠 겁니다.", face_of_art("elder")), _say("sebas", "(작게) 받으시면 7일까지 숨겨야 합니다, 아가씨.")])
 	var options: Array = []
-	for row: Array in [["all", "「모두 들어와.」 (영지민 +4 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_all, int(r.refugee_scale.all)]],
-			["no_priest", "「사제만 빼고.」 (영지민 +3 · 의심 +%d · 저울 %+d)" % [r.refugee_suspicion_some, int(r.refugee_scale.no_priest)]],
-			["away", "「다른 마을로 가.」 (마을 기분 −%d · 저울 %+d)" % [r.refugee_mood, int(r.refugee_scale.away)]]]:
+	for row: Array in [["all", "「모두 들어와.」 (영지민 +4 · 의심 +%d · %s)" % [r.refugee_suspicion_all, FearText.gauge(int(r.refugee_scale.all))]],
+			["no_priest", "「사제만 빼고.」 (영지민 +3 · 의심 +%d · %s)" % [r.refugee_suspicion_some, FearText.gauge(int(r.refugee_scale.no_priest))]],
+			["away", "「다른 마을로 가.」 (마을 기분 −%d · %s)" % [r.refugee_mood, FearText.gauge(int(r.refugee_scale.away))]]]:
 		options.append({"name": "Refugee_" + String(row[0]), "text": row[1], "on": _march_answer.bind(String(row[0]))})
 	return steps + [{"do": "choice", "who": "사제", "portrait": face_of_art("elder"), "text": "저희는 네 사람입니다. 아이는 없습니다. 오는 길에 없어졌습니다.", "options": options}]
 
@@ -160,7 +160,7 @@ func _widow() -> Array:
 		{"do": "choice", "who": "한나", "portrait": "hanna", "text": "영주님은 사람을 돌려보내지 않으신다고 들었어요. 혹시, 보셨어요?", "options": [
 			{"name": "Visit_lied", "text": "「…못 봤어. 길이 험하니까, 조금 늦는 거겠지.」", "on": _lied},
 			{"name": "Visit_truth", "text": "「내가 봤어. 마지막까지.」 (위험)", "on": _truth},
-			{"name": "Visit_sent", "text": "「세바스, 이분들께 노자를 드려.」 (금화 −%d · 저울 −%d)" % [_t.rules.lie_send_gold, _t.rules.lie_hard_scale], "on": _sent}]}]
+			{"name": "Visit_sent", "text": "「세바스, 이분들께 노자를 드려.」 (금화 −%d · %s)" % [_t.rules.lie_send_gold, FearText.gauge(-_t.rules.lie_hard_scale)], "on": _sent}]}]
 
 
 func _glove_panel(box: VBoxContainer, done: Callable) -> void:

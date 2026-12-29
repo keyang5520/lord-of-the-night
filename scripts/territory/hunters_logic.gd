@@ -84,7 +84,7 @@ static func apply_damage(t: TerritoryLogic, held: int, prep: Dictionary) -> Arra
 		lines.append_array(_leave(t, leave))
 	if r.hunters_scale[held] > 0:  # 진격 패배: 통치 저울 − (C-157)
 		t.add_scale(-r.hunters_scale[held], "진격 패배")
-		lines.append("통치 저울 −%d." % r.hunters_scale[held])
+		lines.append(FearText.gauge(-r.hunters_scale[held]) + ".")
 	return lines
 
 

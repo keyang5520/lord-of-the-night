@@ -359,9 +359,9 @@ static func answer_react(run: RunState, id: String, hard: bool) -> String:
 	run.field_flags[Flags.LIE + "end:" + id.get_slice(":", 0)] = "hard" if hard else "soft"
 	if hard:
 		t.add_scale(-t.rules.lie_hard_scale, "입을 다물게 함")
-		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · 저울 −%d)" % [row.todo, _sus(run, -t.rules.lie_hard_cut - cough(run), "겁을 줌"), t.rules.lie_hard_scale])
+		return _note(run, "%s: 겁을 줘 조용해졌습니다. (의심 %+d · %s)" % [row.todo, _sus(run, -t.rules.lie_hard_cut - cough(run), "겁을 줌"), FearText.gauge(-t.rules.lie_hard_scale)])
 	t.add_scale(t.rules.lie_soft_scale, "웃어넘김")
-	return _note(run, "%s: 웃어넘겼습니다. (의심 %+d · 저울 +%d)" % [row.todo, _sus(run, -t.rules.lie_react_cut - cough(run), "웃어넘김"), t.rules.lie_soft_scale])
+	return _note(run, "%s: 웃어넘겼습니다. (의심 %+d · %s)" % [row.todo, _sus(run, -t.rules.lie_react_cut - cough(run), "웃어넘김"), FearText.gauge(t.rules.lie_soft_scale)])
 
 
 ## 요나스의 가족 · 요나스에게. 마셨으면 lied · truth · sent, 살렸으면 dream · known. 결과 문장
@@ -382,7 +382,7 @@ static func answer_visit(run: RunState, how: String) -> String:
 		"sent":
 			t.gold = maxi(t.gold - t.rules.lie_send_gold, 0)
 			t.add_scale(-t.rules.lie_hard_scale, "가족을 돌려보냄")
-			return _note(run, "한나와 리제에게 노자를 쥐여 보냈습니다. (금화 −%d · 저울 −%d)" % [t.rules.lie_send_gold, t.rules.lie_hard_scale])
+			return _note(run, "한나와 리제에게 노자를 쥐여 보냈습니다. (금화 −%d · %s)" % [t.rules.lie_send_gold, FearText.gauge(-t.rules.lie_hard_scale)])
 		"known":
 			_join(t, ["한나", "요나스"], "모닥불 옆에 앉아 준 사람", t.rules.lie_known_mood)
 			return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 요나스는 그 밤 일을 아무에게도 말하지 않습니다. (영지민 +2 · 의심 %+d · 두 사람 기분 +%d)" % [_sus(run, t.rules.lie_hint_suspicion, "요나스에게 말함"), t.rules.lie_known_mood])

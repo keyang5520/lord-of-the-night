@@ -50,7 +50,7 @@ static func answer(run: RunState, name: String, how: String) -> String:
 		"varg:back":
 			run.field_flags[Flags.VARG_COIN] = "back"
 			t.add_scale(r.late_scale, "금화를 돌려줌")
-			line = "바르그의 금화를 돌려주었습니다. 마을이 그것을 보았습니다. (저울 +%d)" % r.late_scale
+			line = "바르그의 금화를 돌려주었습니다. 마을이 그것을 보았습니다. (%s)" % FearText.gauge(r.late_scale)
 		"varg:kept":
 			run.field_flags[Flags.VARG_COIN] = "kept"
 			t.gold += r.late_coin
@@ -64,11 +64,11 @@ static func answer(run: RunState, name: String, how: String) -> String:
 		"after:stay":
 			t.book.add(t.book.make("rescued", "human", {"name": "니코", "gender": "m", "years": 15, "traits": ["diligent"], "skills": {"wood": 1}}))
 			t.add_scale(r.late_scale, "어린 병사를 받아 줌")
-			line = "니코가 마을에 남았습니다. 투구는 화분이 됐습니다. (영지민 +1 · 저울 +%d)" % r.late_scale
+			line = "니코가 마을에 남았습니다. 투구는 화분이 됐습니다. (영지민 +1 · %s)" % FearText.gauge(r.late_scale)
 		"after:drink":
 			t.add_scale(-r.lie_hard_scale, "어린 병사를 마심")
 			t.blood = mini(t.blood + r.late_blood, t.blood_cap())
-			line = "어린 병사는 잠든 채 숲 어귀에서 발견됐습니다. 목도리가 새로 매여 있었습니다. (피 +%d · 저울 −%d)" % [r.late_blood, r.lie_hard_scale]
+			line = "어린 병사는 잠든 채 숲 어귀에서 발견됐습니다. 목도리가 새로 매여 있었습니다. (피 +%d · %s)" % [r.late_blood, FearText.gauge(-r.lie_hard_scale)]
 		"door:mine":
 			_mood(run, "lord_door", "영주님 방문이 마을 문이 됨", r.late_mood)
 			line = "미라벨의 방문을 떼어 마을 문을 막았습니다. (모두 기분 +%d)" % r.late_mood

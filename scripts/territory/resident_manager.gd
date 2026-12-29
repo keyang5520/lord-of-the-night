@@ -412,7 +412,7 @@ func _fill_chips() -> void:
 	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, CozyTheme.WARN if free > 0 else CozyTheme.INK2, "free")
 	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, CozyTheme.BAD if homeless > 0 else CozyTheme.INK2, "homeless")
 	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", CozyTheme.INK, "")
-	_chip("skull" if t.rule_scale < 0 else "mood-smile", "저울 %+d" % t.rule_scale, "통치 저울 %+d (%s): %s" % [t.rule_scale, t.secret.scale_name(), t.secret.scale_text()], CozyTheme.INK, "")
+	_chip("skull" if t.rule_scale < 0 else "mood-smile", FearText.gauge(t.rule_scale), "%s (%s): %s" % [FearText.gauge(t.rule_scale), t.secret.scale_name(), t.secret.scale_text()], CozyTheme.INK, "")
 	var bonds: int = t.life.bond_pairs().size()
 	if bonds > 0:  # 부부 · 연인 · 서로 좋아함 합친 쌍 수 (C-256)
 		_chip("", "♥ %d쌍" % bonds, "부부 · 연인 · 서로 좋아하는 쌍 (누르면 그 사람만)", HEART, "bond")

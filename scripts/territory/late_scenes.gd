@@ -75,7 +75,7 @@ func _after() -> Array:
 			_say("niko", "정말요? 아무도 안 믿을 텐데요."), _say("mirabel", "응. 나도 매일 겪어.", "troubled")]),
 		_pick("Late_stay", "「투구부터 벗어. 여기선 화분으로 써.」 (영지민 +1)", "after", "stay", [_say("mirabel", "투구부터 벗어. 여기선 화분으로 써.", "pout"),
 			_say("niko", "…저 북도 칠 줄 알아요. 밥 먹으라고 칠까요?"), _say("", "그날부터 잿불령은 끼니마다 북소리가 납니다. 진군 북밖에 모른답니다.")]),
-		_pick("Late_drink", "「졸리지? 눈 감아 봐.」 (피 +%d · 저울 −%d)" % [_t.rules.late_blood, _t.rules.lie_hard_scale], "after", "drink", [_say("mirabel", "졸리지? 눈 감아 봐.", "troubled"),
+		_pick("Late_drink", "「졸리지? 눈 감아 봐.」 (피 +%d · %s)" % [_t.rules.late_blood, FearText.gauge(-_t.rules.lie_hard_scale)], "after", "drink", [_say("mirabel", "졸리지? 눈 감아 봐.", "troubled"),
 			_say("", "아주 조금이었습니다. 덜 자란 맛이 났습니다. 미라벨은 제 목도리를 풀어, 자국 위에 매 줍니다.")])]})
 	return steps
 

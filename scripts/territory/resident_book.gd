@@ -1307,7 +1307,7 @@ func attitude_icon(id: String) -> String:
 	return String(ATTITUDE_TEXT.get(id, ["", "?"])[1])
 
 
-## 태도가 나온 이유 한 줄 (관리창 상세): "기분 28 · 저울 −62 → 원망"
+## 태도가 나온 이유 한 줄 (관리창 상세): "기분 28 · 공포 +62 → 원망"
 func attitude_reason(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var m: int = mood(p)
@@ -1317,7 +1317,7 @@ func attitude_reason(p: Dictionary) -> String:
 	var parts: PackedStringArray = ["기분 %d" % m]
 	if id == "leaving":
 		parts.append("%d일째" % int(p.get("low_days", 0)))
-	parts.append("저울 %+d" % (t.rule_scale if t != null else 0))
+	parts.append(FearText.gauge(t.rule_scale if t != null else 0))
 	for trait_id: String in ["coward", "pious", "stubborn", "chatty"]:
 		if has_trait(p, trait_id):
 			parts.append(table.trait_name(trait_id))

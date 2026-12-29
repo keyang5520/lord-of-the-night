@@ -112,7 +112,7 @@ var day_scenes: DayScenes
 var blood: int = 0
 ## 의심 (residents.md 10장, C-020): 영지 하나의 값 0~100. 오르내리는 규칙은 SecretLogic
 var suspicion: int = 0
-## 통치 저울 (C-157, residents.md 10-2장): −100 (공포) ~ +100 (자애), 처음 0. 단계 · 효과는 SecretLogic.scale_stage() · rules.scale_stages.
+## 공포 (안쪽 값, C-157, residents.md 10-2장): −100 (공포) ~ +100 (자애), 처음 0. 화면에는 부호를 뒤집어 보임 (FearText). 단계 · 효과는 SecretLogic.scale_stage() · rules.scale_stages.
 ## 바꿀 땐 add_scale (이유가 새벽 소식 저울 내역에 쌓임)
 var rule_scale: int = 0
 ## 오늘 저울 내역: 이유 → 합 · 하루가 시작될 때 값 (새벽 소식 한 줄 「저울 +35 → +31 (고마움) · 칭찬 +2 · 하루 −2」)
@@ -1326,15 +1326,15 @@ func _scale_daily(report: Array[String]) -> void:
 	scale_from = rule_scale
 
 
-## 새벽 소식 저울 내역: "저울 +35 → +31 (고마움) · 칭찬 +2 · 입을 막음 −5 · 하루 −2"
+## 새벽 소식 저울 내역: "공포 −35 → −31 (자애) · 칭찬 −2 · 입을 막음 +5 · 하루 +1" (보이는 부호, FearText)
 func scale_line() -> String:
 	var parts: PackedStringArray = []
 	var total: int = 0
 	for key: String in scale_ledger:
 		total += int(scale_ledger[key])
 		if int(scale_ledger[key]) != 0:
-			parts.append("%s %+d" % [key, int(scale_ledger[key])])
-	return "저울 %+d → %+d (%s)%s" % [rule_scale - total, rule_scale, secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
+			parts.append("%s %s" % [key, FearText.num(int(scale_ledger[key]))])
+	return FearText.LINE_HEAD + "%s → %s (%s)%s" % [FearText.num(rule_scale - total), FearText.num(rule_scale), secret.scale_name(), " · " + " · ".join(parts) if not parts.is_empty() else ""]
 
 
 ## 병원 사혈 하루 (C-157): 짜내기로 뽑은 날 저울 −2 · 가볍게 3일 연속 +1
@@ -1565,7 +1565,7 @@ func advance_day() -> Array[String]:
 	secret.daily(report)
 	_scale_daily(report)  # 통치 저울 (C-157): 하루 오르내림 · 0 쪽으로 2 → 한 줄
 	book.assign_homes()
-	report.append("영지민 %d명 · 행복 %d · 저울 %+d (%s)" % [residents, happiness, rule_scale, secret.scale_name()])
+	report.append("영지민 %d명 · 행복 %d · %s (%s)" % [residents, happiness, FearText.gauge(rule_scale), secret.scale_name()])
 	var idle_n: int = idle_people().size()
 	if idle_n > 0:  # C-052: 노는 영지민 한 줄
 		report.append("노는 영지민 %d명 (빈 칸이 있는 건물에 앉히거나, 건축공이 없으면 공사를 돕습니다)" % idle_n)
@@ -2062,7 +2062,7 @@ func _on_completed(b: Dictionary, label: String, report: Array[String]) -> void:
 		add_scale(-rules.scale_gallows, "교수대")
 		for p in book.people:
 			book.write_log(p, "gallows")
-		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (저울 −%d)" % rules.scale_gallows)
+		report.append("교수대가 섰습니다. 영지민들이 갑자기 예의 바르게 굽니다. (%s)" % FearText.gauge(-rules.scale_gallows))
 
 
 ## 밤 근무 (residents.md 7-1): 영주가 사냥하는 동안 밤 근무 영지민이 낮 산출의 절반을 효율 −10%로.
