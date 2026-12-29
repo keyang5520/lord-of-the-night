@@ -487,7 +487,7 @@ func fit_line(card_id: String) -> String:
 	for other: String in edict_tag_counts():
 		if int(edict_tag_counts()[other]) >= EdictSet.HABIT:
 			top = other
-	return "%s 1장째 · 2장이면 효과%s" % [name, " (지금은 %s %d장)" % [CardData.TAG_NAMES[top], int(edict_tag_counts()[top])] if top != "" else ""]
+	return "%s 1장째 · 2장이면 효과%s" % [name, "\n(지금은 %s %d장)" % [CardData.TAG_NAMES[top], int(edict_tag_counts()[top])] if top != "" else ""]
 
 
 ## 서랍의 포고를 쓴다 (한 번 쓰면 사라짐). 결과 문장 ("" = 못 씀)
