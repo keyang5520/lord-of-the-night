@@ -16,9 +16,10 @@ parents = PackedStringArray("sparring", "trapping")
 opens_building = PackedStringArray("stable")
 cost = {
 "beast_sinew": 10,
-"gold": 30,
+"gold": 60,
 "moon_fang": 1,
-"moon_herb": 3
+"moon_herb": 3,
+"plank": 12
 }
 hours = 12
 lab_level = 2

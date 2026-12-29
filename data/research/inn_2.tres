@@ -15,8 +15,9 @@ step = 4
 parents = PackedStringArray("inn_1")
 opens_building = PackedStringArray()
 cost = {
-"brick": 6,
-"plank": 6
+"brick": 18,
+"gold": 50,
+"plank": 20
 }
 hours = 10
 note = "중형 여관 → 대형 여관 (8명)"

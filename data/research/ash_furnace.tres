@@ -18,7 +18,8 @@ effect = {
 "traveler_cut": 3
 }
 cost = {
-"brick": 8,
+"brick": 16,
+"gold": 40,
 "ore_husk": 3
 }
 hours = 12

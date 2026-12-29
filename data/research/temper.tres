@@ -16,6 +16,8 @@ opens_building = PackedStringArray()
 opens_upgrade = "smithy_enhance"
 cost = {
 "beast_sinew": 4,
+"brick": 10,
+"gold": 50,
 "ledger_scrap": 4
 }
 hours = 10

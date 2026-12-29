@@ -19,7 +19,7 @@ effect = {
 }
 cost = {
 "beast_sinew": 2,
-"gold": 20,
+"gold": 60,
 "ledger_scrap": 2
 }
 hours = 12

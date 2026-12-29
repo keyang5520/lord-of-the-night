@@ -22,6 +22,8 @@ worker = "제재공"
 purpose = "나무를 판자로 켬"
 tooltip = PackedStringArray("칸 1명: 나무 2 → 판자 1 / 30분", "30개까지 채움 · 원료는 자원에서 바로 · 없으면 쉼")
 max_level = 3
-upgrade_items = Array[Dictionary]([{}, {}])
+upgrade_items = Array[Dictionary]([{}, {
+"steel": 3
+}])
 night_bonuses = PackedStringArray("", "")
 upgrade_reqs = PackedStringArray("", "")

@@ -15,7 +15,8 @@ parents = PackedStringArray("smelting")
 opens_building = PackedStringArray()
 opens_upgrade = "steel_weapons"
 cost = {
-"gold": 30,
+"brick": 15,
+"gold": 70,
 "ore_husk": 10
 }
 hours = 14

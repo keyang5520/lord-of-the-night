@@ -11,6 +11,7 @@ func _tests() -> void:
 	_run("C-191: 낚시터 7×7 · 일 배정 걷기 · 모든 건물 3레벨 · 창고 연구", _test_levels_all)
 	_run("C-188: 집 4종 × 3단계 (연구로 순서대로 · 기분 · 유지비 · 자는 사람 · 옛 저장 · 연구실 2일)", _test_home_tiers)
 	_run("업그레이드·생산 증가", _test_upgrade)
+	_run("1막 비용을 다 낼 수 있음", _test_costs_payable)
 	_run("C-054: 영지민 성장 · 장인 · 명품 · 설계도", _test_artisans)
 	_run("동료 배치·효율", _test_efficiency)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
@@ -498,10 +499,10 @@ func _test_upgrade() -> void:
 	_check(BuildingLevels.upgrade_block_reason(t, lodge.uid).begins_with("가죽 부족"), "2레벨: 밤 재료(가죽 3) 없으면 못 올림 (%s)" % BuildingLevels.upgrade_block_reason(t, lodge.uid))
 	t.items["hide"] = 3
 	var cost: Dictionary = BuildingLevels.upgrade_cost(t, lodge)
-	_check(cost == {"plank": 9, "brick": 3, "hide": 3}, "비용: 나무 11 · 돌 3 × 1.5 → 판자 9 · 벽돌 3 (업그레이드는 가공 재료, C-021) + 가죽 3 (%s)" % cost)
+	_check(cost == {"gold": 30, "plank": 16, "brick": 6, "hide": 3}, "비용: 금화 15 · 나무 16 · 돌 6 × 2 → 금화 30 · 판자 16 · 벽돌 6 (업그레이드는 가공 재료, C-021) + 가죽 3 (%s)" % cost)
 	var plank: int = t.plank
-	_check(BuildingLevels.upgrade(t, lodge.uid) and t.available("hide") == 0 and t.plank == plank - 9 and t.under_construction() == 1,
-		"업그레이드 주문: 판자 9 · 벽돌 3 · 가죽 3을 바로 냄 (C-059), 현장 1곳")
+	_check(BuildingLevels.upgrade(t, lodge.uid) and t.available("hide") == 0 and t.plank == plank - 16 and t.under_construction() == 1,
+		"업그레이드 주문: 금화 30 · 판자 16 · 벽돌 6 · 가죽 3을 바로 냄 (C-059), 현장 1곳")
 	t.residents = 10
 	_plain(t)
 	t.hunters = [{"id": "h", "star": 1, "doing": "lodge", "post": lodge.uid}] as Array[Dictionary]  # 사냥막은 모험가만 (C-195)
@@ -524,7 +525,34 @@ func _test_upgrade() -> void:
 	t.advance_day()
 	_check(BuildingLevels.night_bonuses(t) == ["companion_heal_5", "cards_ready"] and BuildingLevels.upgrade_block_reason(t, lodge.uid) == "최고 레벨", "3레벨: 보너스 둘 다, 더는 못 올림")
 	var tax := _built(t, "tax_office", Vector2i(8, 0))
-	_check(BuildingLevels.upgrade_cost(t, tax) == {"plank": 8, "brick": 12}, "징세소 2레벨: 건설비 × 1.5 (C-191, %s)" % BuildingLevels.upgrade_cost(t, tax))
+	_check(BuildingLevels.upgrade_cost(t, tax) == {"gold": 40, "plank": 16, "brick": 24}, "징세소 2레벨: 건설비 × 2 (C-191, %s)" % BuildingLevels.upgrade_cost(t, tax))
+
+
+## 뒤로 갈수록 비싸지되 낼 수 없는 비용은 없음: 1막 건설 · 업그레이드 · 연구가 창고 하나 (1레벨)의 상한 안
+func _test_costs_payable() -> void:
+	var t := _flat()
+	t.stage = 1
+	_built(t, "storehouse", Vector2i(0, 0))
+	_real_cellar(t)  # _built 뒤에
+	var bad: Array[String] = []
+	for id: String in ResearchLogic.order():
+		if not ResearchLogic.put_off(id) and not t.over_capacity(ResearchLogic.data(id).cost).is_empty():
+			bad.append("연구 " + id)
+	for data: BuildingData in TerritoryLogic.buildable_list(2):
+		if not t.over_capacity(data.cost()).is_empty():
+			bad.append("건설 " + data.id)
+		var last: int = 0
+		for level in range(1, data.max_level):
+			var cost: Dictionary = BuildingLevels.upgrade_cost(t, {"id": data.id, "level": level})
+			if not t.over_capacity(cost).is_empty():
+				bad.append("%s %d레벨 %s" % [data.id, level + 1, cost])
+			var worth: int = 0  # 원재료로 친 값
+			for key: String in cost:
+				worth += int(cost[key]) * int({"plank": 2, "brick": 2, "steel": 4}.get(key, 1))
+			if not cost.is_empty() and worth <= last:
+				bad.append("%s %d레벨이 앞 레벨보다 안 비쌈" % [data.id, level + 1])
+			last = worth
+	_check(bad.is_empty() and t.logistics.capacity("plank") == 50, "1막 비용은 창고 하나로 다 낼 수 있고 레벨마다 비싸짐 (판자 상한 %d · %s)" % [t.logistics.capacity("plank"), ", ".join(bad)])
 
 
 func _test_artisans() -> void:

@@ -18,7 +18,7 @@ effect = {
 "altar_level": 1
 }
 cost = {
-"gold": 60,
+"gold": 120,
 "moon_fang": 1,
 "votive_wax": 2
 }

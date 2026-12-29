@@ -14,7 +14,8 @@ parents = PackedStringArray("smelting", "healing_prayer")
 opens_building = PackedStringArray("alchemy_lab")
 cost = {
 "alch_oil": 4,
-"gold": 40,
+"brick": 15,
+"gold": 80,
 "ledger_scrap": 10
 }
 hours = 13

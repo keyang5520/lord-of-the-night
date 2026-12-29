@@ -171,7 +171,7 @@ static func _give_blueprint_mats(t: TerritoryLogic, id: String) -> void:
 		t.gain(key, int(bonus[key]))  # 상한을 넘으면 넘친 물건 창 (logistics)
 
 
-## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 1.5 / × 2.5 + 밤 재료). 더 못 올리면 {}
+## 업그레이드 비용: {gold·wood·stone·steel·blood·재료 id: 수} (건설비 × 2 / × 4 + 밤 재료, 적어도 금화 20 / 60). 더 못 올리면 {}
 static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var level: int = b.get("level", 1)
@@ -191,9 +191,14 @@ static func upgrade_cost(t: TerritoryLogic, b: Dictionary) -> Dictionary:
 		if cost.has(pair[0]):
 			cost[pair[1]] = int(cost.get(pair[1], 0)) + ceili(int(cost[pair[0]]) / 2.0)
 			cost.erase(pair[0])
+		var over: int = int(cost.get(pair[1], 0)) - t.rules.upgrade_refined_max
+		if over > 0:  # 넘는 가공품은 원재료 두 배로
+			cost[pair[1]] = t.rules.upgrade_refined_max
+			cost[pair[0]] = over * 2
 	var extra: Dictionary = data.upgrade_items[level - 1]
 	for key: String in extra:
 		cost[key] = cost.get(key, 0) + int(extra[key])
+	cost["gold"] = maxi(int(cost.get("gold", 0)), t.rules.upgrade_gold_min[level - 1])  # 금화가 안 들던 건물도 조금은
 	var off: int = int(t.quest_board.discounts.get(String(b.id), 0))  # 의뢰 보상 「업그레이드 할인」 (C-114)
 	if off > 0:
 		for key: String in cost:

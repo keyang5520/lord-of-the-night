@@ -19,8 +19,9 @@ effect = {
 }
 cost = {
 "beast_sinew": 10,
-"gold": 60,
+"gold": 100,
 "moon_herb": 3,
+"plank": 15,
 "votive_wax": 2
 }
 hours = 16
