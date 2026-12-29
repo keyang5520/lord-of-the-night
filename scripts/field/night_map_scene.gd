@@ -2783,6 +2783,7 @@ func _refresh() -> void:
 			GameStore.now.first("first_night_encounter")
 			break
 	_home_button.text = "귀환\n%s" % NightMapLogic.duration_text(home)
+	_light_home()
 	_fake_button.visible = _night.fake_hunt_site != "" and not _night.fake_hunt_done
 	_bar.reset_size()
 	_bar.position = Vector2(map_rect.end.x - 10 - 36 - 42 - 8 - _bar.size.x, map_rect.end.y - 8 - _bar.size.y)
@@ -3058,6 +3059,27 @@ func _after_oath(was_howl: bool) -> void:
 	GameStore.now.save_suspend()
 
 
+## 서장의 귀환 단계: 왜 · 어떻게 돌아가는지까지 말하고 [귀환]에 고리
+const HOME_LINES: Array[String] = ["이겼다고 밤이 끝난 것은 아닙니다. 얻으신 것은 성까지 가져오셔야 창고에 들어갑니다. 해가 뜬 뒤에 오시면 전리품의 %d%%를 길에 흘리십니다.",
+	"오른쪽 아래의 [귀환]을 누르십시오. 왔던 길을 되짚으실 것 없습니다. 성에 닿으면 새벽 결산이 나오고, 새날이 시작됩니다."]
+## 고리가 머무는 초 (임시). 그 뒤에도 [귀환] 단추는 금빛으로 남음
+const HOME_RING_SECONDS: float = 60.0
+
+func _say_home(line: String) -> void:
+	GameStore.now.first_guide.say_ring([line, HOME_LINES[0] % roundi(_night.rules.dawn_loss_ratio * 100.0), HOME_LINES[1]] as Array[String], "Home", HOME_RING_SECONDS)
+
+
+## 서장이 귀환만 남겼으면 [귀환] 단추를 금빛으로
+var _home_lit: bool = false
+
+func _light_home() -> void:
+	var on: bool = not _view_only and _run != null and _run.opening.active() and OpeningQuest.RETURN_STEPS.has(String(_run.opening.current(true).get("id", "")))
+	if on == _home_lit:
+		return
+	_home_lit = on
+	_home_button.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.BUTTON_ON if on else MoonTheme.PARCH, Color("ffd873") if on else MoonTheme.SILVER, 4 if on else 2, 8, 36))
+
+
 ## 서장 (C-139): 해낸 단계는 기록 한 줄 (보상은 바로), [안내 받기]면 장 제목 · 다음 단계의 세바스 한 줄
 func _opening_tick() -> void:
 	if _run == null or not _run.opening.active():
@@ -3080,7 +3102,7 @@ func _opening_tick() -> void:
 			elif at != "":  # 말하는 자리를 지도에서 바로 보여 줌 (C-267)
 				say_step = func() -> void: _tour([{"at": [at], "names": [String(cur.title)], "zoom": TOUR_CLOSE, "line": String(cur.sebas)}])
 			else:
-				say_step = func() -> void: GameStore.now.first_guide.say([String(cur.sebas)] as Array[String])
+				say_step = func() -> void: _say_home(String(cur.sebas)) if OpeningQuest.RETURN_STEPS.has(String(cur.id)) else GameStore.now.first_guide.say([String(cur.sebas)] as Array[String])
 	if chapter > 0:  # 큰 글이 사라진 뒤에 세바스 한 줄 → 처음 안내 (그동안 줄에서 기다림)
 		var layer := CanvasLayer.new()
 		layer.layer = 45

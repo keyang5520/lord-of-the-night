@@ -88,7 +88,7 @@ steps = Array[Dictionary]([{
 }, {
 "chapter": 2,
 "from": 0,
-"goal": "성으로 귀환",
+"goal": "오른쪽 아래 [귀환]으로 성에 돌아가기",
 "id": "p_return1",
 "night": true,
 "reward": {
