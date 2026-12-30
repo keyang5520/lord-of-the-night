@@ -149,9 +149,14 @@ func _run() -> void:
 		s.refresh()
 		await _frames(2)
 		_check(ui.open(s), "장면: " + name)
+		if name == "varg":  # 긴 장면: 끝까지 보기는 ui_varg_visit_click
+			s.map_scene.skip()
 		b = await _until({"varg": "Late_asked", "after": "Late_stay", "eyes": "Late_cover"}[name])
 		await _snap("lie_late_" + name)
 		b.pressed.emit()
+		if name == "varg":
+			await _frames(2)
+			s.map_scene.skip()
 		await _until("없음")
 		await _frames(3)
 		_check(run.field_flags.has("late:" + name), "끝맺음: " + name)

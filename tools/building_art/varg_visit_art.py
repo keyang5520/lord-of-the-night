@@ -1,5 +1,5 @@
 """8일 낮의 바르그: 걷기 시트 (160x120, 앞 = 지금 varg 그림 그대로) + 타고 오는 검은 말 (마차의 말에서 수레를 뗌)
-python draw_varg.py <저장소> <내보낼 폴더>"""
+python tools/building_art/varg_visit_art.py <저장소> <내보낼 폴더>"""
 import sys, os
 from PIL import Image
 G, OUT = sys.argv[1], sys.argv[2]
@@ -65,6 +65,3 @@ for n in ('cart', 'cart_w0', 'cart_w1', 'cart_w2', 'cart_w3'):
         for x in range(20, 26):
             ride.putpixel((x, y), rgb(K if x in (20, 25) or y == 45 else COAT[1] if y < 41 else '3a2620'))
     ride.save(OUT + '/varg_ride_%s.png' % n)
-c = Image.new('RGBA', (1160, 420), (110, 150, 84, 255))
-for r in range(3): c.alpha_composite(sheet.crop((0, r * 40, 120, r * 40 + 40)).resize((420, 140), 0), (0, r * 140))
-c.alpha_composite(Image.open(OUT + '/varg_horse_cart.png').resize((348, 420), 0), (430, 0)); c.alpha_composite(Image.open(OUT + '/varg_ride_cart_w1.png').resize((348, 420), 0), (790, 0)); c.save('/tmp/f5/bb.png')

@@ -23,9 +23,7 @@ const MAN_UP: float = 1.3
 
 
 static func make(t: TerritoryLogic, night: int) -> CutsceneData:
-	var gate: Dictionary = t.gate_building()
-	var cells: Vector2 = Vector2(TerritoryLogic.building_data("portal").size)
-	var door: Vector2 = Vector2(gate.pos as Vector2i) + Vector2(cells.x / 2.0, cells.y) - t.castle_center()
+	var door: Vector2 = _door(t)
 	var side: float = -1.0 if door.x < 0.0 else 1.0
 	var to_door := Vector2(side, 0)
 	var to_house := Vector2(-side, 0)
@@ -36,9 +34,7 @@ static func make(t: TerritoryLogic, night: int) -> CutsceneData:
 	data.title = "지켜보는 불빛 (처음 나가는 밤)"
 	data.end_view = "territory"
 	data.click_ends = true
-	data.steps = [{"do": "black"}, {"do": "hide_people"}, {"do": "sky", "minute": NIGHT_MINUTE}, {"do": "fronts"}, {"do": "zoom", "px": minf(ZOOM, floorf(SCREEN_W / (absf(door.x) + SIDE_CELLS)))},
-		{"do": "camera", "at": Vector2(door.x / 2.0, 1.7 if absf(door.y) < 8.0 else door.y / 2.0)}, {"do": "tone", "color": NIGHT},
-		{"do": "caption", "text": "%d일 밤" % night}, {"do": "wait", "sec": 0.8},
+	data.steps = [{"do": "black"}, {"do": "hide_people"}] + _frame(door) + [{"do": "caption", "text": "%d일 밤" % night}, {"do": "wait", "sec": 0.8},
 		# 등불이 어둠에서 와서 돌문 뒤로, 몸 반쪽만 내밀고 집을 봄
 		{"do": "actor", "id": "man", "at": man_at.call(FAR_X), "sprite": MAN}, {"do": "act", "id": "man", "tint": MAN_TINT, "lamp": 1.0, "lamp_to": 1.0},
 		{"do": "speed", "value": 3.0}, {"do": "walk", "id": "man", "to": man_at.call(HIDE_X), "follow": false}, {"do": "caption", "text": ""}, {"do": "wait", "sec": 0.5},
@@ -58,3 +54,27 @@ static func make(t: TerritoryLogic, night: int) -> CutsceneData:
 		{"do": "act", "id": "man", "lamp_to": 1.0}, {"do": "wait", "sec": 0.7}, {"do": "act", "id": "man", "lamp_side": null},
 		{"do": "speed", "value": 4.4}, {"do": "walk", "id": "man", "to": man_at.call(FAR_X + 0.5), "follow": false}, {"do": "dark", "sec": 0.6}]
 	return data
+
+
+## 포탈의 바닥 가운데 (영주 집 가운데에서 떨어진 칸)
+static func _door(t: TerritoryLogic) -> Vector2:
+	var cells: Vector2 = Vector2(TerritoryLogic.building_data("portal").size)
+	return Vector2(t.gate_building().pos as Vector2i) + Vector2(cells.x / 2.0, cells.y) - t.castle_center()
+
+
+## 집과 포탈이 한 화면에 드는 밤
+static func _frame(door: Vector2) -> Array:
+	return [{"do": "sky", "minute": NIGHT_MINUTE}, {"do": "fronts"}, {"do": "zoom", "px": minf(ZOOM, floorf(SCREEN_W / (absf(door.x) + SIDE_CELLS)))},
+		{"do": "camera", "at": Vector2(door.x / 2.0, 1.7 if absf(door.y) < 8.0 else door.y / 2.0)}, {"do": "tone", "color": NIGHT}]
+
+
+## 8일 바르그의 말에 떠오르는 그 밤 (약 4초): 미라벨이 지나가고, 남자가 돌문 뒤에서 봄
+static func memory(t: TerritoryLogic) -> Array:
+	var door: Vector2 = _door(t)
+	var side: float = -1.0 if door.x < 0.0 else 1.0
+	var man := door + Vector2(side * PEEK_X, -MAN_UP)
+	return [{"do": "memory", "on": true}] + _frame(door) + [
+		{"do": "actor", "id": "man", "at": man, "sprite": MAN}, {"do": "act", "id": "man", "tint": MAN_TINT}, {"do": "face", "id": "man", "dir": Vector2(-side, 0)},
+		{"do": "actor", "id": "mirabel", "at": Vector2(side * 2.5, -1.0)}, {"do": "act", "id": "mirabel", "tint": LADY_TINT, "speed": 3.0},
+		{"do": "walk", "id": "mirabel", "path": [Vector2(side * 4.4, -0.9), Vector2(side * 4.5, 0.2), Vector2(side * 4.5, 7.6)], "follow": false},
+		{"do": "leave", "id": "mirabel"}, {"do": "wait", "sec": 0.6}, {"do": "memory", "on": false}]

@@ -69,19 +69,8 @@ func _night_stage(at: Vector2, tone: Color) -> Array:
 	return steps
 
 
-## 마차가 설 줄: 서는 자리에 막힌 칸이 가장 적은 곳
 func _cart_row() -> float:
-	var best: float = CART_ROWS[0]
-	var least: int = 9999
-	for row: float in CART_ROWS:
-		var blocked: int = 0
-		for x in CART_CELLS:
-			for y: float in [row - 0.6, row + 0.6]:  # 바퀴 줄 · 사람이 내리는 줄
-				blocked += 0 if _t.logistics.lord_walkable(_cell_of(Vector2(CART_X + x, y))) else 1
-		if blocked < least:
-			least = blocked
-			best = row
-	return best
+	return open_row(_t, CART_X, CART_CELLS, CART_ROWS)
 
 
 func _meet() -> Array:

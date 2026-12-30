@@ -384,7 +384,12 @@ func _draw() -> void:
 		for v: Dictionary in LieUi.visitors(t):
 			var v_foot: Vector2 = grid.cell_to_screen(v.cell)
 			_person(v.tex, v_foot, cs, Color.WHITE, v.cell)
+			var v_size: Vector2 = Vector2((v.tex as Texture2D).get_size()) * cs / 16.0 if v.has("ride") else Vector2.ZERO
+			if v.has("ride"):  # 말 탄 사람: 느낌표 · 말풍선은 탄 사람 머리 위에
+				v_foot += (v.ride as Vector2) * cs / 16.0
 			_mark_body(String(v.key), v_foot, cs)  # 한 사람씩 (C-344): 누구를 눌러도 같은 장면
+			if v.has("ride"):  # 말을 눌러도
+				_bodies[String(v.key)].box = Rect2(grid.cell_to_screen(v.cell) - Vector2(v_size.x / 2.0, v_size.y), v_size)
 			_bodies[String(v.key)].y += ON_TOP  # 지나가는 영지민 위에 그리므로 눌리는 것도 먼저
 			if bool(v.mark):
 				_spots[LieUi.VISIT_KEY] = v_foot - Vector2(0, cs)

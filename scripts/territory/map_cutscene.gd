@@ -43,6 +43,12 @@ var _house: Dictionary = {}
 var _cart: Dictionary = {}
 var _wind: Dictionary = {}
 var _shade: Dictionary = {}
+## 금화 {from, to, t, sec, high, loop} (CoinFx) · 회상: 덮는 막과 돌아올 때 되돌릴 것들 (MemoryVeil, 「금니 바르그」)
+var _coin: Dictionary = {}
+var _veil: MemoryVeil
+var _present: Dictionary = {}
+## 마차 대신 말 한 마리인 그림 (수레 바퀴 · 등불이 없음)
+const HORSES: PackedStringArray = ["varg_ride_", "varg_horse_"]
 ## 이 칸 안에 선 사람만 확 밝아진 등빛을 받음
 const FLARE_CELLS: float = 3.2
 const LAMP_SPEED: float = 2.4  # 등불이 켜지고 꺼지는 빠르기 (밝기/초)
@@ -222,6 +228,8 @@ func _finish_moves() -> void:
 	if not _hop.is_empty():
 		_hop_at(1.0)
 		_hop = {}
+	if not _coin.is_empty():
+		_coin.t = _coin.sec
 
 
 ## 마차가 멈춤: 바퀴 소리도 같이 멎음
@@ -328,6 +336,8 @@ func _process(delta: float) -> void:
 		if _wait_left <= 0.0:
 			_busy = false
 	_clock += delta
+	if not _coin.is_empty():
+		_coin.t += delta
 	if not _dim.is_empty():
 		_dim.t += delta
 		_dark = clampf(_dim.t / _dim.sec, 0.0, 1.0)
@@ -538,7 +548,7 @@ func _play_step(s: Dictionary) -> void:
 		"roll":
 			_roll = {"from": _cell(s.from as Vector2), "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec), "sound": String(s.get("sound", ""))}
 			_roll.even = bool(s.get("even", false))
-			_cart = {"art": String(s.get("art", "")), "lit": bool(s.get("lit", false))}
+			_cart = {"art": String(s.get("art", "")), "lit": bool(s.get("lit", false)), "flip": bool(s.get("flip", false))}
 			_props.cart = _roll.from
 			if String(_roll.sound) != "" and not _skipping:
 				sounds.play(String(_roll.sound))
@@ -558,6 +568,10 @@ func _play_step(s: Dictionary) -> void:
 					who.erase(k)
 				else:
 					who[k] = s[k]
+		"coin":
+			_coin = {"from": String(s.from), "to": String(s.get("to", s.from)), "t": 0.0, "sec": float(s.sec), "high": float(s.high), "loop": bool(s.get("loop", false))} if s.has("from") else {}
+		"memory":
+			_remember(bool(s.on))
 		"cart_lit":
 			_cart.lit = bool(s.on)
 		"wind":
@@ -574,6 +588,37 @@ func _play_step(s: Dictionary) -> void:
 		"wait":
 			_wait_left = float(s.sec)
 			_busy = true
+
+
+## 회상으로 갔다가 (지금 화면을 통째로 적어 둠) 그대로 돌아옴
+func _remember(on: bool) -> void:
+	var grid: GridView = scene.grid_view
+	if _veil == null:
+		_veil = MemoryVeil.new()
+		add_child(_veil)
+		move_child(_veil, 0)  # 버튼 밑
+	_veil.turn(on, not _skipping)
+	if on:
+		_present = {"actors": _actors, "props": _props, "house": _house, "coin": _coin, "tone": _tone, "camera": _camera, "speed": _speed, "fronts": _fronts, "zoom": grid.zoom_px, "sky": scene.sky_at}
+		_actors = {}
+		_props = {}
+		_house = {}
+		_coin = {}
+		return
+	if _present.is_empty():
+		return
+	_actors = _present.actors
+	_props = _present.props
+	_house = _present.house
+	_coin = _present.coin
+	_tone = _present.tone
+	_camera = _present.camera
+	_speed = _present.speed
+	_fronts = _present.fronts
+	scene.sky_at = _present.sky
+	grid.zoom_px = _present.zoom
+	grid.focus_cell(_camera)
+	_present = {}
 
 
 ## 식탁: 말하는 사람을 제 자리에 앉힘 (미라벨은 늘 오른쪽, 나머지는 왼쪽에 바꿔 앉음)
@@ -665,7 +710,8 @@ func _place_box(choice: bool) -> void:
 	if choice and _backdrop != "":  # 식탁: 두 얼굴 사이
 		_box.position = Vector2((size.x - _box.size.x) / 2.0, size.y - DialogBox.BOX_BOTTOM - DialogBox.BOX_H - 10.0 - _box.size.y).round()
 	elif choice:
-		_box.position = Vector2(size.x - DialogBox.BOX_MARGIN - _box.size.x, size.y - DialogBox.BOX_BOTTOM - DialogBox.BOX_H - 12.0 - _box.size.y)
+		var under: float = 0.0 if String(_say.get("text", "")) == "" else DialogBox.BOX_H + 12.0  # 글 없는 고르기는 대화창 자리까지 내려와 사람을 안 가림
+		_box.position = Vector2(size.x - DialogBox.BOX_MARGIN - _box.size.x, size.y - DialogBox.BOX_BOTTOM - under - _box.size.y)
 	else:
 		_box.position = ((size - _box.size) / 2.0).round()
 
@@ -708,9 +754,13 @@ func _draw() -> void:
 		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
 			var tex: Texture2D = PixelArt.texture("cellar", String(_cart.get("art", "")) + ("cart" if _roll.is_empty() or _roll.t > _roll.sec - HOOF_STOP else "cart_w%d" % (int(_clock / HOOF_BEAT) % 4)))
 			var rect: Rect2 = _cart_rect(grid, tex)
-			for wheel: Vector3 in [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
+			var horse: bool = HORSES.has(String(_cart.get("art", "")))
+			for wheel: Vector3 in [Vector3(22, 66, 16)] if horse else [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
 				_shadow(rect.position + Vector2(wheel.x, wheel.y) * px, wheel.z * px)
+			if bool(_cart.get("flip", false)):
+				draw_set_transform(Vector2(rect.get_center().x * 2.0, 0), 0.0, Vector2(-1, 1))
 			draw_texture_rect(tex, rect, false)
+			draw_set_transform(Vector2.ZERO)
 		var ids: Array = _actors.keys()
 		ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
 		for id: String in ids:
@@ -740,7 +790,7 @@ func _draw() -> void:
 			HouseLife.draw(self, grid, scene.terr, _house)
 		if _tone.a > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, view), _tone)
-			if _props.has("cart"):  # 마차 등불은 새벽빛 위에
+			if _props.has("cart") and not HORSES.has(String(_cart.get("art", ""))):  # 마차 등불은 새벽빛 위에
 				var lit: Texture2D = PixelArt.texture("cellar/lights", "cart")
 				draw_texture_rect(lit, _cart_rect(grid, lit), false)
 			if bool(_cart.get("lit", false)):
@@ -751,6 +801,7 @@ func _draw() -> void:
 			var holder: Dictionary = _actors[id]
 			if bool(holder.get("gate_lamp", false)):
 				BaronFx.lamp(self, grid.cell_to_screen(holder.cell as Vector2), px, holder.get("dir", Vector2.DOWN) as Vector2)
+		CoinFx.draw(self, grid, _actors, _coin, px)
 		if not _wind.is_empty():
 			BaronFx.wind(self, view, float(_wind.t) / float(_wind.sec), float(_wind.t))
 		if not _mark.is_empty():  # 감찰관 눈에 띈 것 (C-209)
@@ -769,7 +820,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, view), Color(0.01, 0.01, 0.03, _dark))
 	DialogBox.draw_bars(self, view)
 	DialogBox.draw_caption(self, view, _caption)
-	if _say.is_empty():
+	if _say.is_empty() or String(_say.text) == "":  # 글 없는 고르기: 단추만
 		return
 	var box: Rect2 = DialogBox.draw_say(self, view, String(_say.who), String(_say.get("face", "")), String(_say.text), _shown)
 	next_button.visible = not is_instance_valid(_box)

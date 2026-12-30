@@ -22,6 +22,8 @@ extends Resource
 ## 「남작의 사자」 (EnvoyScene)에서 더 쓰는 것: house_set {curtain, open: 0 닫힘 · 1 한 짝 · 2 활짝, who} 영주 집의 커튼 친 창 · 문 · 문 안에 선 사람 (HouseLife, 적은 것만 바뀜) · act의 speed 그 사람만의 걷는 속도
 ## 「남작의 방문」 (BaronAuditScene, 그리기는 BaronFx)에서 더 쓰는 것: roll {…, art: 마차 그림 앞에 붙는 말 (baron_), lit 창 안의 성문 등, even 천천히 출발} · prop cart {at, art, lit} 세워 둔 마차 · cart_lit {on}
 ##   wind {sec} 바람 한 줄기 (기다리지 않음) · true_shadow {id, on, sec} 그 배우 발밑에 본모습의 그림자 · act의 gate_lamp 흔들리지 않는 성문 등을 듦
+## 「금니 바르그」 (LateScenes)에서 더 쓰는 것: roll · prop cart의 art varg_ride_ 말 탄 바르그 · varg_horse_ 말만, roll의 flip 왼쪽을 봄 · coin {from, to, sec, high, loop} 금화 (CoinFx, 적은 것이 없으면 치움)
+##   memory {on} 회상: 배우 · 소품 · 집 · 카메라 · 하늘을 적어 두고 비움, 끄면 그대로 되돌림 (MemoryVeil) · choice의 text가 ""이면 대화창 없이 단추만
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""

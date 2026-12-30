@@ -143,6 +143,21 @@ func _free(want: Vector2, taken: Array = []) -> Vector2:
 	return best
 
 
+## 마차나 말이 설 줄: 왼쪽 끝 x부터 cells칸에 막힌 칸이 가장 적은 곳 (rows의 앞의 것부터)
+static func open_row(t: TerritoryLogic, x: float, cells: int, rows: Array[float]) -> float:
+	var best: float = rows[0]
+	var least: int = 9999
+	for row: float in rows:
+		var blocked: int = 0
+		for i in cells:
+			for y: float in [row - 0.6, row + 0.6]:  # 바퀴 줄 · 사람이 내리는 줄
+				blocked += 0 if t.logistics.lord_walkable(Vector2i((Vector2(x + i, y) + t.castle_center()).floor())) else 1
+		if blocked < least:
+			least = blocked
+			best = row
+	return best
+
+
 func _apart(at: Vector2, taken: Array) -> bool:
 	return taken.all(func(p: Vector2) -> bool: return at.distance_to(p) >= APART)
 
