@@ -52,7 +52,7 @@ static func face_of_art(art: String) -> String:
 	var key: String = "servant:" + art
 	if not Portraits.cache.has(key):
 		var bust := AtlasTexture.new()
-		bust.atlas = PixelArt.texture("characters/residents", art)
+		bust.atlas = PixelArt.servant_file(art)
 		bust.region = Rect2(0, 0, 18, 19)
 		Portraits.cache[key] = bust
 	return key

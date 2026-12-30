@@ -125,12 +125,24 @@ const RESIDENTS_M: Array[String] = ["farmer", "elder", "boy", "smith", "guard"]
 const RESIDENTS_F: Array[String] = ["baker", "girl", "weaver", "herbwife", "maid"]
 
 
+## 첫 건축공 토빈: 새 게임이 늘 1번으로 만드는 사람 (ResidentBook). 제 그림이 따로 있음 (characters/tobin · walk/tobin)
+const TOBIN_ID: int = 1
+const TOBIN_ART: String = "tobin"
+
+
 static func servant(id: int, gender: String = "") -> Texture2D:
-	return texture("characters/residents", servant_art(id, gender))
+	return servant_file(servant_art(id, gender))
+
+
+## 그림 이름 (servant_art) → 그림
+static func servant_file(art: String) -> Texture2D:
+	return character(art) if art == TOBIN_ART else texture("characters/residents", art)
 
 
 ## 그 영지민의 그림 이름 (번호로 고정). 나이 범위도 이 이름으로 정함 (C-307)
 static func servant_art(id: int, gender: String = "") -> String:
+	if id == TOBIN_ID and gender == "m":
+		return TOBIN_ART
 	var pool: Array[String] = RESIDENTS_M if gender == "m" else RESIDENTS_F if gender == "f" else RESIDENTS_M + RESIDENTS_F
 	return pool[absi(id * 7 + floori(id / 3.0)) % pool.size()]
 
@@ -171,12 +183,13 @@ static func walk_region(look: int, frame: int, cell: Vector2 = WALK_CELL) -> Rec
 	return Rect2(Vector2(frame, look) * cell, cell)
 
 
-## 지도 위 연출 배우 한 명 (map_cutscene · cellar_view): 발 = foot, 도트 하나 = px. a = {dir: 걷는 쪽, moving: 걷는 중}.
+## 지도 위 연출 배우 한 명 (map_cutscene · cellar_view): 발 = foot, 도트 하나 = px. a = {dir: 걷는 쪽, moving: 걷는 중, look: 서 있어도 dir를 봄, lean: 몸 기울기 (라디안), hop: 뜬 높이 (도트)}.
 ## 네 방향 시트가 있으면 걷는 쪽을 보고 발을 바꿔 디딤, 없으면 한 장 그림을 살짝 들썩
 static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float, a: Dictionary) -> void:
 	var moving: bool = bool(a.get("moving", false))
 	var dir: Vector2 = a.get("dir", Vector2.DOWN)
 	var tick: int = int(Time.get_ticks_msec() / 150.0) % 4
+	foot.y -= float(a.get("hop", 0.0)) * px
 	var sheet: Texture2D = walk_sheet(tex)
 	if sheet == null:
 		var ts: Vector2 = Vector2(tex.get_size()) * px
@@ -184,12 +197,12 @@ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float,
 		ci.draw_texture_rect(tex, Rect2(foot - Vector2(ts.x / 2.0, ts.y + hop), ts), false)
 		return
 	var look: int = Look.DOWN
-	if moving:
+	if moving or bool(a.get("look", false)):
 		look = Look.SIDE if absf(dir.x) >= absf(dir.y) else Look.UP if dir.y < 0.0 else Look.DOWN
 	var frame: int = [1, 0, 2, 0][tick] if moving else 0
 	var cell: Vector2 = walk_cell(sheet)
 	var size: Vector2 = cell * px
-	ci.draw_set_transform(foot, 0.0, Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
+	ci.draw_set_transform(foot, float(a.get("lean", 0.0)), Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
 	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame, cell))
 	ci.draw_set_transform(Vector2.ZERO)
 

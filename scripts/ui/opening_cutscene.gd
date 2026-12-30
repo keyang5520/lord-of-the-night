@@ -3,7 +3,7 @@ extends Control
 ## 새 게임 오프닝 컷씬 (act1-tutorial.md 0장, 2026-12-08). 웹으로 치면 전체 화면 슬라이드쇼 컴포넌트:
 ## 장면 4개 (불타는 성 · 도망치는 마차 · 안개 숲 · 새벽의 옛 마을)를 도형으로 그리고, 아래 자막이 한 글자씩 나옴.
 ## 클릭 · Space · Enter = 다음 (글이 나오는 중이면 한 번에 다 보임), Esc · 「건너뛰기」 = 끝. 끝나면 finished 시그널.
-## 대사는 데이터 (RunPlan.opening_lines · opening_scenes, stage1_field.tres) — 미확정.
+## 지금은 새 게임에서 안 씀 (「지하의 토빈」이 대신). 테스트의 skip_next만 살아 있음
 
 signal finished
 

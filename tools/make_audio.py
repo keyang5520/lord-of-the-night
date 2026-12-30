@@ -2,7 +2,7 @@
 
 외부 소리 파일을 하나도 쓰지 않음 (사인파 · 사각파 · 잡음 · Karplus-Strong 현).
 결과물은 이 프로젝트가 직접 만든 것이라 상업용으로 자유롭게 씀.
-실행: python tools/make_audio.py [music|sfx]   (음악은 numpy 필요, 효과음은 표준 라이브러리만)
+실행: python tools/make_audio.py [music|sfx|scene]   (음악은 numpy 필요, 효과음은 표준 라이브러리만)
 """
 import math
 import os
@@ -320,6 +320,50 @@ def sfx_skills():
     write_wav("sfx/menace.wav", lowpass(x, 0.25))
 
 
+def sfx_scenes():
+    """연출의 효과음 (「지하의 토빈」 · 도망 컷씬). 제 난수를 써서 다른 소리는 안 바뀜."""
+    r = random.Random(41)
+
+    # 마차 바퀴: 자갈길에 구르는 낮은 소리 + 말발굽 + 삐걱. 마차가 멈추면 게임이 끊음 (가장 긴 굴러오기보다 길게)
+    n = int(9.0 * SR)
+    x, y, z = [], 0.0, 0.0
+    for i in range(n):
+        t = i / SR
+        y += 0.05 * (r.uniform(-1, 1) - y)
+        z += 0.35 * (r.uniform(-1, 1) - z)
+        x.append((y * 3.2 + z * 0.16) * (0.75 + 0.25 * math.sin(2 * math.pi * 3.1 * t)) * min(1.0, t / 0.5))
+    beat, k = 0.0, 0
+    while beat < 8.7:  # 발굽: 따각 따각 (네 박 = 말 다리 네 장)
+        clop = tone(520 if k % 2 else 430, 0.05, "tri", 240, a=0.001, d=0.04, s=0.0, r=0.01, vol=0.75)
+        mix_into(clop, noise(0.02, d=0.015, vol=0.4, lp=0.4), 0)
+        mix_into(x, clop, beat + r.uniform(0, 0.015), 0.8 if k % 2 else 1.0)
+        beat += 0.2 if k % 2 == 0 else 0.32
+        k += 1
+    for at in (1.3, 3.4, 5.2, 7.1):  # 나무 축이 삐걱
+        mix_into(x, lowpass(tone(310, 0.32, "saw", 390, a=0.08, d=0.1, s=0.5, r=0.12, vol=0.16, vib=0.05), 0.3), at)
+    write_wav("sfx/cart_wheels.wav", x, 0.55)
+
+    # 쇠사슬 끌리는 소리: 고리가 잇달아 부딪치며 바닥을 긁음
+    x = noise(1.3, a=0.15, d=0.5, s=0.5, r=0.5, vol=0.12, lp=0.5)
+    at = 0.05
+    while at < 1.2:
+        f = r.uniform(1500, 3400)
+        mix_into(x, tone(f, 0.07, "tri", f * 0.97, a=0.001, d=0.05, s=0.1, r=0.02, vol=r.uniform(0.3, 0.8)), at)
+        mix_into(x, tone(f * 1.51, 0.05, "sin", a=0.001, d=0.04, s=0.0, r=0.01, vol=0.3), at)
+        at += r.uniform(0.035, 0.11)
+    write_wav("sfx/chain_drag.wav", reverb(lowpass(x, 0.55), 0.3), 0.6)
+
+    # 철컥: 자물쇠가 돌고 (틱) 쇠가 풀려 떨어짐 (쿵 · 짤랑)
+    x = []
+    mix_into(x, tone(1900, 0.04, "sq", 1300, a=0.001, d=0.03, s=0.0, r=0.01, vol=0.4), 0)
+    mix_into(x, noise(0.03, d=0.02, vol=0.5, lp=0.6), 0)
+    mix_into(x, tone(780, 0.12, "tri", 420, a=0.001, d=0.1, s=0.0, r=0.02, vol=0.9), 0.11)
+    mix_into(x, noise(0.05, d=0.04, vol=0.7, lp=0.35), 0.11)
+    for k, f in enumerate((2300, 1850, 2600)):
+        mix_into(x, tone(f, 0.09, "tri", f * 0.98, a=0.001, d=0.07, s=0.1, r=0.02, vol=0.35 - 0.08 * k), 0.24 + 0.07 * k)
+    write_wav("sfx/chain_open.wav", reverb(x, 0.2), 0.7)
+
+
 def pad(freqs, dur, vol=0.12, kind="tri"):
     """천천히 부풀었다 사라지는 화음 (오르간 · 현 패드)."""
     n = int(dur * SR)
@@ -589,10 +633,14 @@ def music_supper():
 if __name__ == "__main__":
     import sys
     want = sys.argv[1] if len(sys.argv) > 1 else ""
+    if want == "scene":
+        sfx_scenes()
+        sys.exit()
     if want != "music":
         sfx_all()
         sfx_gate_bell()
         sfx_skills()
+        sfx_scenes()
     if want != "sfx":
         for song in (music_day, music_night, music_battle, music_strong, music_finale, music_supper):
             song()

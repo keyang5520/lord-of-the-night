@@ -204,7 +204,7 @@ func _run() -> void:
 	for i in 12:
 		await process_frame
 	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and not gs.opening_battle_due() and gs.selected_encounter == null, "영지로 이어짐")
-	_check(is_instance_valid(current_scene.cutscene) and current_scene.cutscene.lines.size() == 2, "성의 밤을 되풀이하지 않는 짧은 자막")
+	_check(is_instance_valid(current_scene.map_scene) and current_scene.map_scene.data.id == "tobin_arrival", "이어서 지도 위 연출 「지하의 토빈」")
 	await create_timer(1.5).timeout
 	await _snap("16_village")
 	gs.end_run()

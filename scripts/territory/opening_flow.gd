@@ -213,27 +213,17 @@ static func opening_rising(scene: TerritoryScene) -> bool:
 	return false
 
 
-## 새 게임 오프닝 컷씬 (act1-tutorial.md 0장, 2026-12-08): 장면 4개 + 자막 → 끝나면 오프닝 창 (감찰 소식 · 안내 받을지).
-## 대사는 미확정 — 데이터(stage1_field.tres의 opening_lines · opening_scenes)에 있음
+## 새 게임 처음 (act1-tutorial.md 0장): 지도 위 연출 「지하의 토빈」 (RunPlan.opening_scene) → 세바스 대화창 (안내를 받을지).
+## 화면 테스트가 OpeningCutscene.skip_next를 켜면 바로 대화창
 static func play_opening(scene: TerritoryScene) -> void:
-	var layer := CanvasLayer.new()
-	layer.layer = 20  # 안내 고리(10)보다 위
-	scene.add_child(layer)
-	var test_skip: bool = OpeningCutscene.skip_next  # 화면 테스트가 오프닝을 건너뛰면 글 장면도 건너뜀
-	var cut := OpeningCutscene.new()
-	scene.cutscene = cut
-	if not scene.the_run.plan.oath_opening_lines.is_empty():
-		cut.setup(scene.the_run.plan.oath_opening_lines, scene.the_run.plan.oath_opening_scenes)
-	else:
-		cut.setup(scene.the_run.plan.opening_lines, scene.the_run.plan.opening_scenes)
-	cut.finished.connect(func() -> void:
-		layer.queue_free()
-		if test_skip or scene.the_run.plan.opening_story == "" or not ResourceLoader.exists(scene.the_run.plan.opening_story):
-			scene.cutscene = null
-			_show_opening(scene)
-		else:
-			scene.play_story(load(scene.the_run.plan.opening_story), (func() -> void: _show_opening(scene))))
-	layer.add_child(cut)
+	var data: CutsceneData = load(scene.the_run.plan.opening_scene) as CutsceneData if scene.the_run.plan.opening_scene != "" else null
+	if OpeningCutscene.skip_next or data == null:
+		OpeningCutscene.skip_next = false
+		_show_opening(scene)
+		return
+	scene.play_map_scene(data, func() -> void:
+		scene.grid_view.fit_view()
+		_show_opening(scene))
 
 
 ## 「장부에 오르기」를 들을 때인가: 3일 대장간을 놓은 뒤 (새 굴뚝 연기), 늦어도 3일 12:00. 2일 아침엔 장 제목 · 식당 · 「관과 책상」이 이미 몰려 있음

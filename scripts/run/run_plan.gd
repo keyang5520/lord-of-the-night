@@ -7,15 +7,8 @@ extends Resource
 @export var night_map: bool = false
 ## 필드 모드: 해 질 녘에 고르는 지역 "id:이름:열리는 날|…" (field-play.md 7장). 지도가 있는 지역만 갈 수 있음
 @export var regions: String = ""
-## 0일 낮 오프닝 대사 (act1-tutorial.md 0일차, 대사는 미확정 — writer 몫)
-@export var opening_lines: PackedStringArray = []
-## 오프닝 컷씬에서 줄마다 보여 줄 장면 (0 불타는 성 · 1 마차 · 2 안개 숲 · 3 옛 마을, OpeningCutscene)
-@export var opening_scenes: PackedInt32Array = []
-## 새 이야기: 시작 전투 (DarkOpening)가 성의 밤을 보여 준 뒤라, 그다음 장면만
-@export var oath_opening_lines: PackedStringArray = []
-@export var oath_opening_scenes: PackedInt32Array = []
-## 오프닝 컷씬 다음 · 1일 06:00 전에 보는 글 장면 (C-075 「지하의 토빈」, StoryScript 경로, 비우면 없음)
-@export var opening_story: String = ""
+## 새 게임 처음 · 1일 06:00 전에 보는 지도 위 연출 (「지하의 토빈」, CutsceneData 경로, 비우면 없음)
+@export var opening_scene: String = ""
 ## 필드 모드: 영지 분지 지도 (비우면 영지 없음)
 @export var territory_map: String = ""
 ## 런 시작 소지품 "potion_small:3|blood_pouch:1"

@@ -52,9 +52,9 @@ var _fitted: bool = false
 var show_desk: bool = true
 var show_sebas: bool = true
 var tone: Color = Color(0, 0, 0, 0)
-## 배우: id → {cell: Vector2, carry: bool}. sebas · mirabel
+## 배우: id → {cell: Vector2, carry: bool, …}. sebas · mirabel · tobin (나머지 값은 CutsceneData의 act)
 var actors: Dictionary = {}
-## 소품: "coffin" → 칸 (관 몸통) · lid_t (뚜껑이 책상으로 0 → 1)
+## 소품: "coffin" → 칸 (관 몸통) · lid_t (뚜껑이 책상으로 0 → 1) · "chains" → 칸 (바닥에 떨어진 사슬)
 var props: Dictionary = {}
 ## 처음 나타난 가구 반짝임 (초)
 var _glow: Dictionary = {}
@@ -308,6 +308,8 @@ func _draw() -> void:
 	if show_desk:
 		_put("rug", 4.5 * ART, 107)
 	draw_texture_rect(_tex("jail_back"), sprite_rect("jail"), false)
+	if props.has("chains"):
+		_fallen_chains(props.chains)
 	# 놓인 것 · 사람: 발이 위에 있는 것부터 (아래 것이 앞)
 	var list: Array = []  # [발 y (칸), 그리는 함수]
 	for it: Array in _objects():
@@ -513,15 +515,54 @@ func _sebas_bob() -> float:
 	return float(_beat(260 if research != null and research.current != "" else 900))
 
 
-## 연출 배우 (세바스 · 미라벨): 걷는 쪽을 봄. carry = 천에 싼 관을 머리 위로
+## 연출 배우 (세바스 · 미라벨 · 토빈): 걷는 쪽을 봄. carry = 천에 싼 관을 머리 위로 · hide = 다른 그림 안에 있어서 숨김
 func _actor(id: String, a: Dictionary) -> void:
 	var cell: Vector2 = a.cell
 	var foot: Vector2 = cell_to_screen(cell)
+	if bool(a.get("hide", false)):
+		return
 	_foot_shadow(foot)
-	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else "sebas"), foot, _px(), a)
+	if bool(a.get("chain", false)):
+		_wall_chains(cell)
+	if a.has("pose"):  # 특별한 자세 한 장: [그림 이름, 발이 놓이는 그림 x (도트)]
+		var tex: Texture2D = PixelArt.character(String(a.pose[0]))
+		draw_texture_rect(tex, Rect2(foot - Vector2(float(a.pose[1]), tex.get_height()) * _px(), Vector2(tex.get_size()) * _px()), false)
+		return
+	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else id), foot, _px(), a)
 	if bool(a.get("carry", false)):
 		var b: Texture2D = _tex("bundle")
 		draw_texture_rect(b, _foot_rect(b, cell - Vector2(0, 0.72)), false)
+
+
+const CHAIN_INK := Color("1b1020")
+const CHAIN_LIGHT := Color("d8d4ea")
+const CHAIN_DARK := Color("8f89a8")
+const CHAIN_LINKS: int = 13
+
+
+## 벽 고리에서 두 손목까지 늘어진 쇠사슬 (cell = 묶인 사람의 발)
+func _wall_chains(cell: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		var ring := Vector2(cell.x * ART + side * 22.0, 4.0)
+		var wrist: Vector2 = cell * ART + Vector2(side * 8.0, -10.0)
+		draw_circle(origin + ring * _px(), 3.0 * _px(), Color("5d5670"))
+		var links: Array[Vector2] = []
+		for i in CHAIN_LINKS:
+			var k: float = i / float(CHAIN_LINKS - 1)
+			links.append((ring.lerp(wrist, k) + Vector2(0, sin(k * PI) * 4.0)).round())
+		for q: Vector2 in links:
+			_bar(q.x - 2, q.y - 2, 4, 4, CHAIN_INK)
+		for i in CHAIN_LINKS:
+			_bar(links[i].x - 1, links[i].y - 1, 2, 2, CHAIN_LIGHT if i % 2 == 0 else CHAIN_DARK)
+
+
+## 풀려서 바닥에 떨어진 사슬
+func _fallen_chains(cell: Vector2) -> void:
+	for side: float in [-1.0, 1.0]:
+		for i in 6:
+			var q: Vector2 = (cell * ART + Vector2(side * (6.0 + i * 3.0), -1.0 + (i % 2))).round()
+			_bar(q.x - 1, q.y - 1, 4, 4, CHAIN_INK)
+			_bar(q.x, q.y, 2, 2, CHAIN_LIGHT if i % 2 == 0 else CHAIN_DARK)
 
 
 ## 사람 한 명: 발밑 그림자 + 그림 (up = 위로 들썩인 도트 수)

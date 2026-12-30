@@ -1652,11 +1652,7 @@ func _play_coffin_desk() -> void:
 	map_scene.finished.connect(func() -> void:
 		layer.queue_free()
 		map_scene = null
-		cellar.show_desk = true
-		cellar.show_sebas = true
-		cellar.actors.clear()
-		cellar.props.clear()
-		cellar.tone = Color(0, 0, 0, 0)
+		_cellar_stage_off()
 		people.visible = true
 		if not in_cellar:
 			enter_cellar()
@@ -1667,6 +1663,16 @@ func _play_coffin_desk() -> void:
 			terr.research.visited = true
 			_say_bubble("먼지는 좀 털어 두었습니다. 쥐는… 곧 털겠습니다."))
 	layer.add_child(map_scene)
+
+
+## 지하실을 연출 전 모습으로: 책상 · 세바스가 보이고 배우 · 소품 · 화면 톤 · 확대를 치움
+func _cellar_stage_off() -> void:
+	cellar.show_desk = true
+	cellar.show_sebas = true
+	cellar.actors.clear()
+	cellar.props.clear()
+	cellar.tone = Color(0, 0, 0, 0)
+	cellar.zoom_px = CellarView.ZOOMS[1]
 
 
 ## 지도 위 연출 아무거나 (C-209 감찰관): 단계표를 재생하고 끝나면 then
@@ -1690,6 +1696,7 @@ func play_map_scene(data: CutsceneData, then: Callable) -> void:
 		layer.queue_free()
 		map_scene = null
 		people.visible = true
+		_cellar_stage_off()
 		refresh()
 		then.call())
 	layer.add_child(map_scene)
@@ -1761,7 +1768,7 @@ func cutscene_view(to: String) -> void:
 
 ## 영주 집 창 [지하실] → 지하실 지도 (짓기 UI 숨김 · 시계는 그대로). research = 바로 연구 창
 func enter_cellar(research: bool = false) -> void:
-	if not terr.research.open:
+	if not terr.research.open and not is_instance_valid(map_scene):  # 연출 (0일 「지하의 토빈」)은 잠긴 지하실도 보여 주기만 함
 		return
 	hud.close_popup()
 	set_mode(Mode.SELECT)

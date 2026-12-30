@@ -13,6 +13,10 @@ extends Resource
 ## 승급 연출 (C-210 · C-308, StageUpScene이 만듦): zoom {px} 확대 바꾸기 · land {sec, shake} 숲이 물러남 · cross {sec, shake} 이정표가 새 자리에 섬
 ##   rumble {sec, from, to} 기다리면서 땅이 흔들림 (세기 from → to, 1배에서 픽셀) · house {sec} 영주 집이 다시 지어짐 (HouseBuildFx)
 ##   shake가 없으면 0 (다른 연출은 그대로). 일시정지 메뉴 「화면 흔들림」이 꺼져 있으면 늘 0
+## 「지하의 토빈」 (tobin_arrival.tres)에서 더 쓰는 것: black 검은 화면에서 밝아짐 · speed {value} 걷는 속도 바꾸기 · roll {from, to, sec} 마차가 굴러옴 (말 다리 네 장)
+##   hop {id, to, sec, high, lean} 폴짝 (높이는 도트, 도는 동안 몸 기울기) · face {id, dir} 멈춰 서서 바라보는 쪽
+##   act {id, …} 배우 모습 바꾸기 (null = 되돌림): lean 몸 기울기 · chain 벽 쇠사슬에 묶임 · pose [그림, 발 x 도트] 특별한 자세 · hide 숨김
+##   cellar_zoom {px, at, screen} 지하실 칸 at을 화면의 screen (0 ~ 1) 자리에 두고 확대 · 지하실의 prop chains {at} 바닥에 남은 사슬
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""

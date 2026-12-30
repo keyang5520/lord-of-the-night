@@ -135,50 +135,14 @@ func _run() -> void:
 	var cs: float = grid.cell_size()
 	var tabs: TerritoryTabs = scene.tabs
 	print("[영지 화면 클릭]  칸 %d픽셀" % cs)
-	# 새 게임 오프닝 컷씬 (2026-12-08): 장면 + 자막, 클릭 = 다음, Esc = 건너뛰기
-	var cut: OpeningCutscene = scene.cutscene
-	_check(is_instance_valid(cut) and not scene.report_box.visible, "새 게임 → 오프닝 컷씬부터 (오프닝 창은 아직)")
-	if is_instance_valid(cut):
-		var cut_text: Label = cut.find_child("CutsceneText", true, false)
-		var first: String = cut_text.text
-		var m0: float = scene.minute
-		await _click(Vector2(576, 300))
-		_check(cut_text.visible_characters == -1 and cut_text.text == first and first != "", "글이 나오는 중 클릭 → 한 줄이 한 번에 다 보임 (%s)" % first)
-		await _click(Vector2(576, 300))
-		_check(cut_text.text != first and scene.minute == m0, "다시 클릭 → 다음 줄 (%s), 컷씬 동안 시계 멈춤" % cut_text.text)
+	# 새 게임 처음 = 지도 위 연출 「지하의 토빈」 (자세한 것은 ui_tobin_scene_click)
+	_check(is_instance_valid(scene.map_scene) and not scene.report_box.visible and not is_instance_valid(scene.talk), "새 게임 → 「지하의 토빈」부터 (세바스 대화창은 아직)")
+	if is_instance_valid(scene.map_scene):
 		await _key(KEY_ESCAPE)
-		await process_frame
-	# 오프닝 끝 글 장면 「지하의 토빈」 (C-075): 데이터 6장 · 클릭으로 넘김 · 속마음 붉은 글 · 속삭임 · 건너뛰기 → 1일 06:00
-	await process_frame
-	var story: StoryScene = scene.cutscene as StoryScene
-	_check(story != null and story.script_data.id == "tobin_cellar" and story.script_data.pages.size() == 6 and not is_instance_valid(scene.talk),
-		"컷씬 다음 → 글 장면 「지하의 토빈」 6장 (세바스 대화창은 아직)")
-	if story != null:
-		var s_text: Label = story.find_child("StoryText", true, false)
-		var s_name: Label = story.find_child("StoryName", true, false)
-		var s_m0: float = scene.minute
-		_check(s_name.text == "세바스" and s_text.text.begins_with("주인 없는 마을입니다"), "1장 세바스 (%s: %s)" % [s_name.text, s_text.text])
-		await _click(Vector2(576, 300))
-		_check(s_text.visible_characters == -1, "글이 찍히는 중 클릭 → 한 번에 다 보임")
-		for i in 40:  # 3장 미라벨 속마음까지 넘김 (장이 바뀔 때 잠깐 어두워짐)
-			if story.current_kind() == "thought":
-				break
-			story.advance()
-			await create_timer(0.12).timeout
-		var red: Color = s_text.get_theme_color("font_color")
-		_check(story.current_kind() == "thought" and s_name.text.contains("(속마음)") and red.r > 0.8 and red.g < 0.5, "3장: 미라벨 속마음 = 붉은 글 · 이름 줄 「(속마음)」 (%s)" % s_name.text)
-		for i in 40:
-			if story.current_kind() == "whisper":
-				break
-			story.advance()
-			await create_timer(0.12).timeout
-		_check(story.current_kind() == "whisper" and s_name.text.contains("(속삭임)") and s_text.get_theme_font_size("font_size") < 18, "4장: 속삭임 = 작은 글 · 「(속삭임)」 (%s)" % s_text.text)
-		_check(scene.minute == s_m0, "글 장면 동안 시계 멈춤")
-		await _click((story.find_child("StorySkip", true, false) as Button).get_global_rect().get_center())
 		await process_frame
 		await process_frame
 	var talk: SebasDialog = scene.talk
-	_check(not is_instance_valid(scene.cutscene) and is_instance_valid(talk) and not scene.report_box.visible and scene.terr.day == 1 and scene.terr.minute == 0,
+	_check(not is_instance_valid(scene.map_scene) and is_instance_valid(talk) and not scene.report_box.visible and scene.terr.day == 1 and scene.terr.minute == 0,
 		"「건너뛰기」 → 바로 1일 06:00, 화면 아래 세바스 대화창 (2026-12-09 · C-075)")
 	var minute: float = scene.minute
 	await process_frame

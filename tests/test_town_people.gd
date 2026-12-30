@@ -529,7 +529,7 @@ func _test_resident_years() -> void:
 			if years < 18 or years > 74 or years < r[0] or years > r[1] or years != book.years_for(id, gender) or not book.table.age_ranges.has(PixelArt.servant_art(id, gender)):
 				bad.append("%d%s=%d" % [id, gender, years])
 	_check(bad.is_empty(), "1 ~ 60번 남녀: 18 ~ 74세 · 자기 그림 범위 안 · 같은 번호는 같은 나이 %s" % [bad.slice(0, 5)])
-	_check(book.table.age_ranges.size() == PixelArt.RESIDENTS_M.size() + PixelArt.RESIDENTS_F.size(), "영지민 그림 열 가지 모두 나이 범위가 있음")
+	_check(book.table.age_ranges.size() == PixelArt.RESIDENTS_M.size() + PixelArt.RESIDENTS_F.size() + 1, "영지민 그림 열 가지와 토빈 모두 나이 범위가 있음")
 	_check(book.table.age_band(34) == "young" and book.table.age_band(35) == "middle" and book.table.age_band(54) == "middle" and book.table.age_band(55) == "old", "나이대 경계: 34 젊음 · 35 · 54 중년 · 55 노년")
 	t.gate.arrive_wanderers()
 	t.gate.accept_wanderers()

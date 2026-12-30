@@ -28,6 +28,17 @@ var _view: String = "territory"
 ## 장면이 바뀐 뒤 검은 화면에서 밝아지기 (1 → 0, C-271)
 var _fade: float = 0.0
 var _done: bool = false
+## 걷는 속도 (칸/초): 처음은 단계표의 값, speed 단계가 바꿈
+var _speed: float = 2.5
+## 마차 굴러오기 {from, to, t, sec} · 폴짝 {id, from, to, t, sec, high, lean} (「지하의 토빈」)
+var _roll: Dictionary = {}
+var _hop: Dictionary = {}
+## 말 다리가 바뀌는 간격 (초) · 멈추기 직전 다리를 모으는 시간
+const HOOF_BEAT: float = 0.13
+const HOOF_STOP: float = 0.15
+## 이 연출의 효과음 (바퀴 · 쇠사슬 · 철컥). 건너뛰는 동안엔 새로 안 냄
+var sounds := SceneSounds.new()
+var _skipping: bool = false
 var next_button: Button
 var skip_button: Button
 ## 카메라 미끄러지기 {from, to, t, sec} · 지도 위 꼬리표 {at, text, color} · 고르기 · 창이 떠 있나 (C-209)
@@ -62,6 +73,7 @@ var _shake_left: float = 0.0
 func setup(p_scene: TerritoryScene, p_data: CutsceneData) -> void:
 	scene = p_scene
 	data = p_data
+	_speed = data.walk_speed
 
 
 func _ready() -> void:
@@ -69,6 +81,7 @@ func _ready() -> void:
 	if size == Vector2.ZERO:
 		size = get_viewport_rect().size
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(sounds)
 	skip_button = GameTheme.skip_button("CutsceneSkip", skip)
 	add_child(skip_button)
 	next_button = Button.new()
@@ -120,6 +133,7 @@ func _input(event: InputEvent) -> void:
 func skip() -> void:
 	if _done or is_instance_valid(_box):
 		return
+	sounds.stop_all()
 	if data.end_view == "territory":
 		_skip_ahead()
 		return
@@ -131,12 +145,14 @@ func skip() -> void:
 
 ## 다음 고르기 · 창까지 (없으면 끝까지) 단계를 한꺼번에 적용
 func _skip_ahead() -> void:
+	_skipping = true
 	_say = {}
 	_shown = 0.0
 	next_button.visible = false
 	_wait_left = 0.0
 	if not _walk.is_empty():
 		_finish_walk()
+	_finish_moves()
 	_pan = {}
 	_end_land()
 	_busy = false
@@ -148,6 +164,7 @@ func _skip_ahead() -> void:
 		_next()
 		if not _walk.is_empty():
 			_finish_walk()
+		_finish_moves()
 		if not _pan.is_empty():
 			_camera = _pan.to
 			scene.grid_view.focus_cell(_camera)
@@ -156,6 +173,7 @@ func _skip_ahead() -> void:
 		_wait_left = 0.0
 		if not is_instance_valid(_box):
 			_busy = false
+	_skipping = false
 
 
 func _end_land() -> void:
@@ -165,6 +183,31 @@ func _end_land() -> void:
 		if _land.key == "t":
 			_tone.a = 0.0
 		_land = {}
+
+
+## 굴러오던 마차 · 뛰던 사람을 끝 자리로
+func _finish_moves() -> void:
+	if not _roll.is_empty():
+		_props.cart = _roll.to
+		_end_roll()
+	if not _hop.is_empty():
+		_hop_at(1.0)
+		_hop = {}
+
+
+## 마차가 멈춤: 바퀴 소리도 같이 멎음
+func _end_roll() -> void:
+	if String(_roll.sound) != "":
+		sounds.stop(String(_roll.sound))
+	_roll = {}
+
+
+## 폴짝 (k = 0 ~ 1): 자리 · 뜬 높이 (도트) · 몸 기울기
+func _hop_at(k: float) -> void:
+	var a: Dictionary = _actor_dict(String(_hop.id))
+	a.cell = (_hop.from as Vector2).lerp(_hop.to, ease(k, 0.4))
+	a.hop = roundf(sin(k * PI) * float(_hop.high))
+	a.lean = float(_hop.lean) * sin(k * PI) if k < 1.0 else 0.0
 
 
 func _finish_walk() -> void:
@@ -200,11 +243,11 @@ func _process(delta: float) -> void:
 		var a: Dictionary = _actor_dict(String(_walk.id))
 		var path: Array = _walk.path
 		var to: Vector2 = path[0]
-		_step(a, (a.cell as Vector2).move_toward(to, data.walk_speed * delta))
+		_step(a, (a.cell as Vector2).move_toward(to, _speed * delta))
 		if _walk.trail != "":  # 따라오는 배우: 한 칸 남짓 뒤에서
 			var b: Dictionary = _actor_dict(String(_walk.trail))
 			var gap: float = (b.cell as Vector2).distance_to(a.cell)
-			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, data.walk_speed * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
+			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, _speed * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
 		if _view == "territory" and bool(_walk.follow):
 			_camera = a.cell
 			scene.grid_view.focus_cell(a.cell)
@@ -214,6 +257,19 @@ func _process(delta: float) -> void:
 				_stand()
 				_walk = {}
 				_busy = false
+	if not _roll.is_empty():
+		_roll.t += delta
+		_props.cart = (_roll.from as Vector2).lerp(_roll.to, ease(clampf(_roll.t / _roll.sec, 0.0, 1.0), 0.6))
+		if _roll.t >= _roll.sec:
+			_end_roll()
+			_busy = false
+	if not _hop.is_empty():
+		_hop.t += delta
+		var hop_k: float = clampf(_hop.t / _hop.sec, 0.0, 1.0)
+		_hop_at(hop_k)
+		if hop_k >= 1.0:
+			_hop = {}
+			_busy = false
 	if not _pan.is_empty():
 		_pan.t += delta
 		var k: float = clampf(_pan.t / maxf(_pan.sec, 0.01), 0.0, 1.0)
@@ -328,10 +384,11 @@ func _next() -> void:
 		"show_people":
 			scene.people.visible = true
 		"prop":
+			var pool: Dictionary = cellar.props if _view == "cellar" else _props
 			if s.has("at"):
-				_props[String(s.id)] = _cell(s.at as Vector2)
+				pool[String(s.id)] = _cell(s.at as Vector2)
 			else:
-				_props.erase(String(s.id))
+				pool.erase(String(s.id))
 		"actor":
 			_actor_dict(String(s.id))
 			var a: Dictionary = _actor_dict(String(s.id))
@@ -413,6 +470,37 @@ func _play_step(s: Dictionary) -> void:
 		"rumble":
 			_rumble = {"t": 0.0, "sec": float(s.sec), "from": float(s.get("from", 0.0)), "to": float(s.get("to", 0.0))}
 			_busy = true
+		"black":
+			_fade = 1.0
+		"sound":
+			if not _skipping:
+				sounds.play(String(s.id))
+		"speed":
+			_speed = float(s.value)
+		"roll":
+			_roll = {"from": _cell(s.from as Vector2), "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec), "sound": String(s.get("sound", ""))}
+			_props.cart = _roll.from
+			if String(_roll.sound) != "" and not _skipping:
+				sounds.play(String(_roll.sound))
+			_busy = true
+		"hop":
+			_hop = {"id": String(s.id), "from": _actor_dict(String(s.id)).cell, "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec), "high": float(s.get("high", 5.0)), "lean": float(s.get("lean", 0.0))}
+			_busy = true
+		"face":
+			_actor_dict(String(s.id)).dir = s.dir
+			_actor_dict(String(s.id)).look = true
+		"act":
+			var who: Dictionary = _actor_dict(String(s.id))
+			for k: String in s:
+				if k in ["do", "id"]:
+					continue
+				if s[k] == null:
+					who.erase(k)
+				else:
+					who[k] = s[k]
+		"cellar_zoom":
+			cellar.zoom_px = float(s.px)
+			cellar.origin = (cellar.size * (s.screen as Vector2) - (s.at as Vector2) * cellar.zoom_px).round()
 		"wait":
 			_wait_left = float(s.sec)
 			_busy = true
@@ -544,7 +632,7 @@ func _draw() -> void:
 		var cs: float = grid.cell_size()
 		var px: float = cs / 16.0  # 그림 도트 하나 (영지 건물 · 영지민과 같은 배율)
 		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
-			var tex: Texture2D = PixelArt.texture("cellar", "cart")
+			var tex: Texture2D = PixelArt.texture("cellar", "cart" if _roll.is_empty() or _roll.t > _roll.sec - HOOF_STOP else "cart_w%d" % (int(_clock / HOOF_BEAT) % 4))
 			var rect: Rect2 = _cart_rect(grid, tex)
 			for wheel: Vector3 in [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
 				_shadow(rect.position + Vector2(wheel.x, wheel.y) * px, wheel.z * px)
