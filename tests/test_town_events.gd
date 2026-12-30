@@ -85,18 +85,19 @@ func _test_inspection_story() -> void:
 	_check(told.audit.ledger_told, "옛 저장 (C-150 전): 장부 대화는 들은 것으로")
 	# 남작의 사자 (4일)
 	var sus: int = t.suspicion
-	var said: Array[String] = t.audit.meet_envoy("bold")
-	_check(t.suspicion == sus + t.rules.audit_envoy_bold_suspicion and said.any(func(l: String) -> bool: return l.contains("맹랑하다")) and said[-1].contains("법은 우리 편") and t.audit.meet_envoy("polite").is_empty(), "남작의 사자: 직접 나서면 의심 +3 · 한 번만")
+	var said: Array[String] = t.audit.meet_envoy()
+	_check(t.suspicion == sus and said[-1].contains("법은 우리 편") and t.audit.meet_envoy().is_empty(), "남작의 사자: 한 번만 · 의심은 그대로")
 	# 에버른 가 공부
 	_check(t.audit.study_block(5) != "" and t.audit.study_block(6) == "", "식탁 연습은 감찰 전날 한 번")
 	_check(t.audit.study("crest", "붉은 달과 박쥐") != "" and t.audit.studied.is_empty(), "틀리면 못 외움")
 	for page: String in AuditLogic.STUDY_ORDER:
 		t.audit.study(page, String(AuditLogic.STUDY[page].answer))
+	t.suspicion = 20
 	var worry: int = t.suspicion
 	_check(t.audit.finish_study(6).contains("3개") and t.suspicion < worry and t.audit.study_block(6) != "", "셋을 외우고 의심이 덜함 · 하루에 끝")
 	var copy := AuditLogic.new(t)
 	copy.load_dict(JSON.parse_string(JSON.stringify(t.audit.to_dict())))
-	_check(copy.studied.size() == 3 and copy.envoy_choice == "bold" and copy.study_day == 6, "저장: 공부 · 사자")
+	_check(copy.studied.size() == 3 and copy.envoy_choice == "polite" and copy.study_day == 6, "저장: 공부 · 사자")
 	# 신분 확인: 외웠으면 저절로 맞음 / 안 외웠으면 틀리면 의심 +15
 	t.day = t.rules.audit_day
 	t.audit.start()

@@ -443,18 +443,13 @@ func rescore_dine() -> void:
 		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
 
 
-## 4일 새벽 남작의 사자 (세바스 대화창): "polite" 정중히 돌려보냄 · "bold" 「병약한 영애」가 직접 나섬 (의심 +3 · 남작 일지). 대사 목록
-func meet_envoy(choice: String) -> Array[String]:
+## 4일 새벽 남작의 사자가 다녀감 (지도 위 연출 AuditScene.envoy). 기록에 남길 말, 한 번만
+func meet_envoy() -> Array[String]:
 	var lines: Array[String] = []
 	if envoy_choice != "":
 		return lines
-	envoy_choice = choice
-	if choice == "bold":
-		_terr().secret.add(_rules().audit_envoy_bold_suspicion, "남작의 사자")
-		lines.append("미라벨: 「콜록… 남작님께 전해 주세요. 도망 농노는 없고, 아픈 계집애 하나뿐이라고요. 그 계집애가 %d일에 감찰관님께 차를 대접할 거라고요.」" % _rules().audit_day)
-		lines.append("사자가 얼굴을 붉히고 돌아갑니다. (의심 +%d) 케일 성읍 어딘가의 일지: 「계집이 맹랑하다.」" % _rules().audit_envoy_bold_suspicion)
-	else:
-		lines.append("세바스가 사자에게 물 한 잔을 내주고 정중히 돌려보냈습니다.")
+	envoy_choice = "polite"
+	lines.append("남작의 사자가 다녀갔습니다. 남작이 이 마을을 제 땅이라며 감찰청에 고발했습니다.")
 	lines.append("세바스: 「남작은 버린 땅이 아까워진 모양입니다. 감찰만 넘기면 법은 우리 편입니다.」")
 	return lines
 

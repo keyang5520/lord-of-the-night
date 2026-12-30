@@ -456,9 +456,9 @@ static func act_off(key: String) -> bool:
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 거기서만 열리는 연구는 잠긴 채 보임
 @export var act1_last_stage: int = 2
 ## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
-## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · envoy 남작 사자의 대화창 (4일 심부름이 대신) · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
+## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
 ## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · far_land 성 둘레 원 (1띠) 바깥의 밤의 땅 · 나머지는 길 위 서브 퀘스트 id
-@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "envoy", "far_lords",
+@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "far_lords",
 	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade", "far_land"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
@@ -774,9 +774,8 @@ static func act_off(key: String) -> bool:
 ## 7일 밤: 저녁 식사 좋은 답 하나 +7 (최대 20) · 쉼 10 · 몰래 사냥 30% 들킴 (0점 · 의심 +20)
 @export var audit_dine_answer: int = 7
 @export var audit_rest_score: int = 10
-## 감찰 이야기 (C-136, 임시): 신분 확인을 틀림 · 붉은달 성 질문에 일부러 나쁜 답 · 남작의 사자에게 직접 나섬 → 의심 +
+## 감찰 이야기 (C-136, 임시): 신분 확인을 틀림 · 붉은달 성 질문에 일부러 나쁜 답 → 의심 +
 @export var audit_identity_suspicion: int = 15
-@export var audit_envoy_bold_suspicion: int = 3
 ## 남작의 사자가 오는 날 (새벽 소식 뒤)
 @export var audit_envoy_day: int = 4
 ## 감찰 선택 (C-137, 임시): 5일 피난민 행렬 (모두 받으면 의심 +8 · 셋이면 +4 · 기분 ±3 n일) · 진단서 금화 · 6일 밤 상자를 못 치우면 의심 +

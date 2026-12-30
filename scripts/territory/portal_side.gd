@@ -221,8 +221,10 @@ static func _gate_wait(scene: TerritoryScene) -> void:
 static func _leave_through(scene: TerritoryScene, id: String) -> void:
 	if TerritoryScene.ask_depart_on and not DepartureFx.skip_all and LieUi.ask_alibi(scene, func() -> void: _leave_through(scene, id)):
 		return
-	scene.leaving = true
 	scene.the_run.portal_pick = id
+	if EveningFlow.play_first_night(scene):
+		return
+	scene.leaving = true
 	EveningFlow.leave_by_gate(scene, false)
 
 
@@ -253,6 +255,8 @@ static func _portal_change(scene: TerritoryScene) -> void:
 ## 갈림길 출발 → 자동 저장 → 밤 지도 (지역 · 파티는 출발 준비에서 마지막으로 정한 그대로)
 static func portal_go(scene: TerritoryScene) -> void:
 	if TerritoryScene.ask_depart_on and not DepartureFx.skip_all and LieUi.ask_alibi(scene, func() -> void: portal_go(scene)):  # 갈림길을 바로 눌러 나가도 핑계는 한 번
+		return
+	if EveningFlow.play_first_night(scene):
 		return
 	if scene.terr.map.crossroads.is_empty() or DepartureFx.skip_all or scene.the_run.departure_region(scene.the_run.next_night_day()).is_empty():
 		EveningFlow.leave_by_gate(scene, false)

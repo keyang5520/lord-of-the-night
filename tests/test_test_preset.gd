@@ -109,7 +109,7 @@ func _check_state(run: RunState, when: String) -> void:
 	_check(int(t.wages.dues().sups) == 6 and int(t.wages.dues().upkeep) == 6 and int(t.wages.dues().wages) == t.wages.paid_people().size() * t.rules.wage_skilled,
 		"6일: 품삯은 계약한 숙련공만 (C-308) · 관리인 6 · 유지비 6 (%s)" % [t.wages.dues()])
 	# 지하 연구실 (C-154)
-	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 9 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
+	_check(t.research.open and t.research.level == 1 and t.research.done.has("care") and t.research.done.size() == 10 and t.amount_of("beast_sinew") == 5 and t.amount_of("ore_husk") == 5,
 		"지하실 열림 · 농사 · 목공 · 가마 · 셈 · 돌봄 끝 · 흔한 재료 각 5 (C-154, %s · 힘줄 %d · 껍질 %d)" % [t.research.done.keys(), t.amount_of("beast_sinew"), t.amount_of("ore_husk")])
 	# ③ 영주
 	_check(int(run.levels.get("lord", 0)) == 6 and run.training.next_skill_pick().is_empty() and run.training.lord_known().size() >= 3, "영주 Lv6 · 고를 레벨업 스킬 0 (아는 스킬 %d)" % run.training.lord_known().size())

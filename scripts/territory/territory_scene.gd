@@ -287,7 +287,10 @@ func _ready() -> void:
 	for line in terr.start_day():  # 06:00 정리 (새벽 사건·일자리·아침 자원). 낮 도중 다시 들어오면 이미 했으니 빈 배열
 		add_event(line)
 	refresh()
-	if opening_due():
+	if GameStore.now.depart_on_arrival:  # 출발 준비 화면에서 첫 밤을 나섬
+		GameStore.now.depart_on_arrival = false
+		(func() -> void: PortalSide.portal_go(self)).call_deferred()
+	elif opening_due():
 		OpeningFlow.play_opening(self)
 	elif the_run.dawn_pending:
 		EveningFlow.start_dawn(self)
@@ -1448,11 +1451,17 @@ func set_mode(mode: Mode, build_id: String = "") -> void:
 var dark_homes: Dictionary = {}
 
 
+## 연출이 정한 시각의 하늘빛으로 바로 (-1 = 시계대로). MapCutscene의 sky 단계
+var sky_at: float = -1.0
+
+
 ## 하늘빛 (screens.md ⑧): 시계를 따라 지도가 해 질 녘엔 노을빛, 밤엔 푸르게 어두워짐. 하루가 끝난 뒤(18:00 보고)에도 땅거미(19:00)까지 천천히 더 어두워짐.
 ## 시계가 확 뛰면 (빨리 감기 · 새 아침) 실제 1~2초 동안 따라감
 func _update_daylight(delta: float) -> void:
-	var first: bool = _sky_minute < 0.0
-	if day_done:
+	var first: bool = _sky_minute < 0.0 or sky_at >= 0.0
+	if sky_at >= 0.0:
+		_sky_minute = sky_at
+	elif day_done:
 		_sky_minute = move_toward(maxf(_sky_minute, minute), maxf(minute, DUSK_AFTER_DAY), DUSK_MINUTES_PER_SEC * delta)
 	else:
 		_sky_minute = minute  # 빨리 감기로 시계가 뛰어도 색은 아래에서 천천히 따라감

@@ -77,6 +77,7 @@ const ALIBI_SLIP: String = "alibi_slip"  # 알리바이가 샌 까닭
 const TOLD_EDICT5: String = "told_edict5"  # 칙령 다섯 장 안내를 봄
 const MARKET_RECRUIT: String = "market_recruit"  # 장날에 온 사람
 const SUPPER12: String = "supper12"  # 12일 저녁을 먹음
+const FIRST_OUT: String = "first_out"  # 처음으로 밤에 나간 날 (그 밤에 「지켜보는 불빛」)
 const FIRST_MEAL_TOLD: String = "first_meal_told"  # 첫 식사 안내를 봄
 const DUSK_AUTO: String = "dusk_auto"  # 저녁을 저절로 넘김
 const GATE_FIXED: String = "gate_fixed"  # 성의 부서진 포탈을 고침 (C-335)

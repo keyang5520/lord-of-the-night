@@ -801,7 +801,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 		if String(it.kind) == "sink":  # 꺼지는 숲 나무 (C-308): 그림만, 누르는 것 아님
 			_draw_sink(it, fx)
 			continue
-		var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1)), "open": String(it.kind) == "building" and String(it.b.id) == "training_yard"}
+		var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1)), "solid": String(it.kind) != "building" or int(it.b.days_left) == 0, "open": String(it.kind) == "building" and String(it.b.id) == "training_yard"}
 		var alpha: float = 1.0
 		if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
 			alpha = SEE_THROUGH

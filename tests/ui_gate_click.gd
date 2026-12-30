@@ -341,14 +341,12 @@ func _run() -> void:
 	t.audit.envoy_choice = ""
 	for i in 3:
 		await process_frame
-	var envoy: SebasDialog = scene.talk
-	_check(is_instance_valid(envoy) and _find_button(envoy, "정중히 돌려보낸다") != null, "4일: 남작의 사자 (세바스 대화창 · 고르기 둘)")
-	if is_instance_valid(envoy):
-		envoy.skip_to_end()
-		await process_frame
-		await _press(_find_button(envoy, "정중히 돌려보낸다"))
-		await process_frame
-	_check(t.audit.envoy_choice == "polite" and not is_instance_valid(scene.talk) and scene.event_lines.any(func(l: String) -> bool: return l.contains("법은 우리 편")), "정중히 돌려보냄 → 세바스 한마디")
+	_check(is_instance_valid(scene.map_scene), "4일: 남작의 사자 (지도 위 연출, 자세한 것은 ui_envoy_click)")
+	if is_instance_valid(scene.map_scene):
+		scene.map_scene.skip()
+		for i in 60:
+			await process_frame
+	_check(t.audit.envoy_choice == "polite", "사자가 다녀감")
 	_check(scene.find_child("StudyTodo", true, false) == null, "4일: 식탁 연습은 아직 없음 (감찰 전날에)")
 	_check(scene.hud._day_label.text.contains("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene.hud._day_label.text)
 	print("[C-138 우물 옆 기침]")

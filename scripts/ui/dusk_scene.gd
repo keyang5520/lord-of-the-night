@@ -54,6 +54,10 @@ func _party() -> Array[UnitData]:
 func _depart() -> void:
 	if _from_territory:
 		_run.region = _region
+		if EveningFlow.first_night_due(_run):  # 처음 나가는 밤: 영지 지도 위 연출부터
+			GameStore.now.depart_on_arrival = true
+			get_tree().change_scene_to_file(GameStore.TERRITORY_SCENE)
+			return
 		_run.leave_by_gate()
 		if _run.is_finished():
 			get_tree().change_scene_to_file(MENU_SCENE)

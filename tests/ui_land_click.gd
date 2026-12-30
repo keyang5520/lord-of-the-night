@@ -172,6 +172,7 @@ func _run() -> void:
 	_check(not is_instance_valid(scene.map_scene) and scene.land_fx.is_empty(), "건너뛰기 → 바로 넓어진 땅")
 
 	print("[18:00 갈림길 → 걸어 나감 → 밤 지도]")
+	gs.run.field_flags[Flags.FIRST_OUT] = 1  # 첫 밤의 연출은 ui_watching_click에서
 	var goer: String = gs.run.add_hunter(2, "archer", "하겐", "h_bram")  # 이름 있는 동료 둘, 한 명만 파티 (C-279)
 	var stayer: String = gs.run.add_hunter(1, "warrior", "브란", "h_brann")
 	gs.run.sync_companions_to_territory()

@@ -46,6 +46,7 @@ func _run() -> void:
 	OpeningCutscene.skip_next = true
 	gs.start_new_run()
 	gs.run.opening.skip()
+	gs.run.field_flags[Flags.FIRST_OUT] = 1  # 첫 밤의 연출은 ui_watching_click에서
 	change_scene_to_file(gs.run_scene())
 	await _wait(10)
 	var scene: Control = current_scene

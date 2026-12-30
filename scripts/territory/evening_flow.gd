@@ -180,29 +180,15 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 	layer.add_child(scene.talk)
 
 
-## 4일 새벽 「남작의 사자」 (C-136): 새벽 소식 · 면접 · 알현 창이 다 닫힌 뒤 한 번. 세바스 대화창 (이름 줄 [사자])
+## 4일 새벽 「남작의 사자」: 새벽 소식 · 면접 · 알현 창이 다 닫힌 뒤 한 번. 지도 위로 걸어 들어와 말하고 돌아감 → 4일 심부름
 static func check_baron_envoy(scene: TerritoryScene) -> void:
-	if TerritoryRules.act_off("envoy") or scene.terr.day != scene.terr.rules.audit_envoy_day or scene.terr.audit.envoy_choice != "" or scene.day_done or scene.leaving:
+	if scene.terr.day != scene.terr.rules.audit_envoy_day or scene.terr.audit.envoy_choice != "" or scene.day_done or scene.leaving:
 		return
 	if not scene.calm():  # 안내 고리 · 영주 메뉴를 보는 중엔 기다림 (C-231)
 		return
-	TownWindows.make_room(scene)
-	var layer := CanvasLayer.new()
-	layer.layer = 20
-	scene.add_child(layer)
-	scene.talk = SebasDialog.new()
-	var lines: Array[String] = ["{worried} 아가씨, 동쪽에서 말 탄 사람이 왔습니다. 케일 남작의 문장을 달았군요.",
-		"[사자] 케일 남작님의 말씀이오. 이 마을은 본디 케일 남작령이다. 감찰청에 무단 정착과 도망 농노를 숨긴 죄로 고발했으니, 7일에 끝장날 줄 알라. 도망 농노도 돌려보내라."]
-	lines.append("[사자] 남작님께서는 이웃의 등불이 밤마다 꺼져 있는 것을 걱정하십니다.")  # C-260: 등불 이야기의 첫 씨앗
-	lines.assign(lines.map(scene.the_run.rescue_log.story_text))
-	scene.talk.setup(lines, [{"name": "EnvoyPolite", "text": "정중히 돌려보낸다", "main": true}, {"name": "EnvoyBold", "text": "「병약한 영애」가 직접 나선다 (의심 +%d)" % scene.terr.rules.audit_envoy_bold_suspicion, "main": false}])
-	scene.talk.chosen.connect(func(choice: String) -> void:
-		layer.queue_free()
-		scene.talk = null
-		for line in scene.terr.audit.meet_envoy("bold" if choice == "EnvoyBold" else "polite"):
-			scene.add_event(line)
-		scene.refresh())
-	layer.add_child(scene.talk)
+	for line in scene.terr.audit.meet_envoy():
+		scene.add_event(line)
+	scene.play_map_scene(AuditScene.new(scene, scene.terr).envoy(), scene.grid_view.fit_view)
 
 
 ## 상인 방문 (C-086 1장 · C-189): 연구 「장사」가 끝나면 바로 (다른 창이 다 닫히고 도구를 안 쥔 때), 「나중에」 뒤엔 그날 아침 (07:00 전)
@@ -361,6 +347,34 @@ static func leave_by_gate(scene: TerritoryScene, to_prep: bool = false) -> void:
 		scene.get_tree().change_scene_to_file(GameStore.DUSK_SCENE)
 		return
 	GameStore.now.depart_to_field(region.id)
+
+
+## 처음으로 밤에 나가는 때인가 (「지켜보는 불빛」). 부서진 포탈이 없는 옛 지도 · 성을 지키는 밤이면 아님
+static func first_night_due(run: RunState) -> bool:
+	return not DepartureFx.skip_all and not run.went_out() and not run.territory.gate_building().is_empty() and not run.defense.hunters_due() \
+		and not run.departure_region(run.next_night_day()).is_empty()
+
+
+## 처음 나가는 밤의 연출 → 바로 밤 지도. 나올 차례가 아니면 false (늘 하던 출정 연출로)
+static func play_first_night(scene: TerritoryScene) -> bool:
+	if not first_night_due(scene.the_run):
+		return false
+	scene.leaving = true
+	scene.hud.close_popup()
+	scene.set_mode(TerritoryScene.Mode.SELECT)
+	scene.close_selection()
+	if scene.in_cellar:
+		scene.leave_cellar()
+	scene.ui_root.visible = false
+	var layer := CanvasLayer.new()
+	layer.layer = 24
+	scene.add_child(layer)
+	scene.map_scene = MapCutscene.new()
+	scene.map_scene.name = "MapCutscene"
+	scene.map_scene.setup(scene, WatchingLight.make(scene.terr, scene.the_run.next_night_day()))
+	scene.map_scene.finished.connect(func() -> void: (func() -> void: leave_by_gate(scene, false)).call_deferred(), CONNECT_ONE_SHOT)  # 까만 화면은 밤 지도가 뜰 때까지 그대로
+	layer.add_child(scene.map_scene)
+	return true
 
 
 ## 파티가 갈림길을 지나 어두운 숲으로 걸어 나감 (C-210) → then

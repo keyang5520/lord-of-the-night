@@ -254,6 +254,11 @@ func leave_by_gate() -> void:
 	leave_territory()
 
 
+## 밤에 나가 본 적이 있나 (이 기록이 생기기 전의 저장은 걷힌 안개로 앎)
+func went_out() -> bool:
+	return field_flags.has(Flags.FIRST_OUT) or field_flags.keys().any(func(key: String) -> bool: return key.begins_with(Flags.SHOWN))
+
+
 ## 영지에서 해 질 녘 출발: 첫 사냥이면 조용한 날을 끝내고 첫 밤으로, 아니면 다음 밤으로
 func leave_territory() -> void:
 	if prologue:

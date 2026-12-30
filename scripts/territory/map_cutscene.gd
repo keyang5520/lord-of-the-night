@@ -33,6 +33,13 @@ var _speed: float = 2.5
 ## 마차 굴러오기 {from, to, t, sec} · 폴짝 {id, from, to, t, sec, high, lean} (「지하의 토빈」)
 var _roll: Dictionary = {}
 var _hop: Dictionary = {}
+## 배우가 앞의 건물 · 나무에 가려지나 · 끝에 까매지기 {t, sec} · 까만 정도 (「지켜보는 불빛」)
+var _fronts: bool = false
+var _dim: Dictionary = {}
+var _dark: float = 0.0
+const LAMP_SPEED: float = 2.4  # 등불이 켜지고 꺼지는 빠르기 (밝기/초)
+const LAMP_GLOW: float = 46.0  # 바닥에 번지는 빛 (도트)
+const ACTOR_BOX: Vector2 = Vector2(40, 48)  # 가려질 때 다시 그릴 네모 (도트)
 ## 말 다리가 바뀌는 간격 (초) · 멈추기 직전 다리를 모으는 시간
 const HOOF_BEAT: float = 0.13
 const HOOF_STOP: float = 0.15
@@ -100,6 +107,8 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_stop_shake()
+	if is_instance_valid(scene):
+		scene.sky_at = -1.0
 	if data.end_view != "territory" and is_instance_valid(scene) and is_instance_valid(scene.ui_root):
 		scene.ui_root.visible = true
 
@@ -107,7 +116,10 @@ func _exit_tree() -> void:
 func _gui_input(event: InputEvent) -> void:
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-		_advance_say()
+		if data.click_ends:
+			skip()
+		else:
+			_advance_say()
 		accept_event()
 
 
@@ -125,7 +137,10 @@ func _input(event: InputEvent) -> void:
 		skip()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_accept") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_SPACE):
-		_advance_say()
+		if data.click_ends:
+			skip()
+		else:
+			_advance_say()
 		get_viewport().set_input_as_handled()
 
 
@@ -134,6 +149,12 @@ func skip() -> void:
 	if _done or is_instance_valid(_box):
 		return
 	sounds.stop_all()
+	if data.click_ends:  # 끝 = 까만 화면
+		_done = true
+		_dark = 1.0
+		queue_redraw()
+		finished.emit()
+		return
 	if data.end_view == "territory":
 		_skip_ahead()
 		return
@@ -298,6 +319,15 @@ func _process(delta: float) -> void:
 		if _wait_left <= 0.0:
 			_busy = false
 	_clock += delta
+	if not _dim.is_empty():
+		_dim.t += delta
+		_dark = clampf(_dim.t / _dim.sec, 0.0, 1.0)
+		if _dark >= 1.0:
+			_dim = {}
+			_busy = false
+	for lit: Dictionary in _actors.values():
+		if lit.has("lamp"):
+			lit.lamp = move_toward(float(lit.lamp), float(lit.get("lamp_to", lit.lamp)), delta * LAMP_SPEED)
 	_fade = move_toward(_fade, 0.0, delta / FADE_SECONDS)
 	if not _say.is_empty():
 		_shown += delta * data.chars_per_second
@@ -472,6 +502,13 @@ func _play_step(s: Dictionary) -> void:
 			_busy = true
 		"black":
 			_fade = 1.0
+		"sky":
+			scene.sky_at = float(s.minute)
+		"fronts":
+			_fronts = true
+		"dark":
+			_dim = {"t": 0.0, "sec": float(s.sec)}
+			_busy = true
 		"sound":
 			if not _skipping:
 				sounds.play(String(s.id))
@@ -648,8 +685,15 @@ func _draw() -> void:
 				tex = PixelArt.texture("companions", file)
 			if tex == null:
 				continue
+			if a.has("lamp"):
+				_lamp_glow(at, px, a)
 			_shadow(at + Vector2(0, px), px * 7.0)
 			PixelArt.draw_actor(self, tex, at + Vector2(0, px * 2.0), px, a)
+			if a.has("lamp"):
+				_lamp_draw(at, px, a)
+			if _fronts:
+				var wide: Vector2 = Vector2(LAMP_GLOW, LAMP_GLOW) * 2.4 if a.has("lamp") else ACTOR_BOX
+				_draw_fronts(grid, a.cell as Vector2, Rect2(at - Vector2(wide.x / 2.0, wide.y * 0.7) * px, wide * px))
 			if bool(a.carry):  # 천에 싼 관을 머리 위로
 				var b: Texture2D = PixelArt.texture("cellar", "bundle")
 				var bs: Vector2 = Vector2(b.get_size()) * px
@@ -671,6 +715,8 @@ func _draw() -> void:
 		return
 	if _fade > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, _fade))
+	if _dark > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, view), Color(0.01, 0.01, 0.03, _dark))
 	DialogBox.draw_bars(self, view)
 	DialogBox.draw_caption(self, view, _caption)
 	if _say.is_empty():
@@ -716,6 +762,46 @@ func _draw_asks() -> void:
 			frame = 1 + int(since / 0.12) if since < 0.8 else 8 + (int(_clock / 0.14) + i * 3) % 8
 			StoryArt.glow(self, at + Vector2(cell.x / 2.0, 102.0), 44.0, StoryArt.EMBER, 0.55 * clampf(since / 0.8, 0.0, 1.0))
 		draw_texture_rect_region(PixelArt.texture("story", "oath_lamp"), Rect2(at, cell), Rect2(Vector2(frame * cell.x, 0), cell))
+
+
+## 이 칸보다 앞에 선 건물 · 나무를 area 안쪽만 한 번 더 그림 → 뒤에 선 배우와 빛이 가려짐. 짓는 중인 반투명 건물은 빼고
+func _draw_fronts(grid: GridView, cell: Vector2, area: Rect2) -> void:
+	for thing: Dictionary in grid.sprites:
+		var rect: Rect2 = thing.rect
+		if thing.tex == null or not bool(thing.get("solid", true)) or (thing.foot as Rect2).end.y <= cell.y or not rect.intersects(area):
+			continue
+		var part: Rect2 = rect.intersection(area)
+		var tex: Texture2D = thing.tex
+		var dots: Vector2 = Vector2(tex.get_size()) / rect.size
+		var from := Rect2((part.position - rect.position) * dots, part.size * dots)
+		draw_texture_rect_region(tex, part, from, grid.modulate)
+		var light: Texture2D = NightLights.light_of(tex)
+		if light != null:
+			draw_texture_rect_region(light, part, from, Color(1, 1, 1, NightLights.amount(grid.modulate)))
+
+
+## 든 등불의 자리: 손 옆, 걸으면 흔들림
+func _lamp_at(at: Vector2, px: float, a: Dictionary) -> Vector2:
+	var side: float = float(a.lamp_side) if a.has("lamp_side") else -1.0 if (a.get("dir", Vector2.LEFT) as Vector2).x < 0.0 else 1.0
+	return at + Vector2(side * 8.0, -5.0 + (roundf(sin(_clock * 7.0)) if bool(a.get("moving", false)) else 0.0)) * px
+
+
+## 등불 빛: 땅에 납작한 빛 웅덩이 + 등 둘레의 둥근 빛
+func _lamp_glow(at: Vector2, px: float, a: Dictionary) -> void:
+	var k: float = float(a.lamp) * (0.94 + 0.06 * sin(_clock * 9.0))
+	draw_set_transform(at + Vector2(0, px), 0.0, Vector2(1.0, 0.45))
+	StoryArt.glow(self, Vector2.ZERO, LAMP_GLOW * px, Color("ffb13b"), 0.5 * k)
+	draw_set_transform(Vector2.ZERO)
+	StoryArt.glow(self, _lamp_at(at, px, a), 24.0 * px, Color("ffc766"), 0.6 * k)
+
+
+func _lamp_draw(at: Vector2, px: float, a: Dictionary) -> void:
+	var c: Vector2 = _lamp_at(at, px, a)
+	var k: float = float(a.lamp)
+	draw_rect(Rect2(c + Vector2(-2, -4) * px, Vector2(4, 7) * px), Color("1b1020"))
+	draw_rect(Rect2(c + Vector2(-1, -5) * px, Vector2(2, 1) * px), Color("1b1020"))
+	draw_rect(Rect2(c + Vector2(-1, -2) * px, Vector2(2, 4) * px), Color("4a2c1e").lerp(Color("ffd873"), k))
+	draw_rect(Rect2(c + Vector2(-1, -1) * px, Vector2(1, 2) * px), Color("5a3a20").lerp(Color("fff6c8"), k))
 
 
 ## 마차 그림이 놓일 자리: 바퀴가 그 칸 바닥, 뒷문이 그 칸 왼쪽

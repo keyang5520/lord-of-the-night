@@ -55,6 +55,8 @@ var hunters_battle: bool = false
 var field_region_chosen: bool = false
 ## 출발 준비 화면을 영지 갈림길에서 열었나 (C-068: [닫기]로 영지에 돌아감 · 하루는 [출발] 때 닫음)
 var prep_from_territory: bool = false
+## 출발 준비 화면에서 첫 밤을 나섬: 영지로 돌아가 「지켜보는 불빛」을 보고 떠남
+var depart_on_arrival: bool = false
 ## 전투 [자동] (battle.md 0장): 켜 두면 다음 전투로 이어짐 (보스 · 정예 전투는 꺼진 채 시작).
 var battle_auto: bool = false
 ## 테스트 자동 (C-177, F9 · 에디터에서만): 전투 [자동]을 잠금 무시하고 켬 · 밤 지도 자동 사냥 · 처음 안내 대화창 안 띄움. 저장 안 함
@@ -182,6 +184,7 @@ func _reset_session() -> void:
 	field_encounter = null
 	field_region_chosen = false
 	prep_from_territory = false
+	depart_on_arrival = false
 	hunters_battle = false
 
 
@@ -415,6 +418,8 @@ func rewind_to(path: String) -> bool:
 func depart_to_field(region_id: String) -> void:
 	run.region = region_id
 	field_region_chosen = true
+	if not run.went_out():
+		run.field_flags[Flags.FIRST_OUT] = run.current_day()
 	night_map = null
 	clear_suspend()
 	save_run()

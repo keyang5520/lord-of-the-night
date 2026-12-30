@@ -370,7 +370,7 @@ static func _audit(t: TerritoryLogic, d: Dictionary) -> void:
 	t.audit.study_day = int(d.get("study_day", -1))
 	var envoy: String = String(d.get("envoy", ""))
 	if envoy != "":
-		t.audit.meet_envoy(envoy)
+		t.audit.meet_envoy()
 
 
 ## N일 06:00 = N−1일 밤에서 돌아온 다음 날 (새벽 소식 · 컷씬 없음)
