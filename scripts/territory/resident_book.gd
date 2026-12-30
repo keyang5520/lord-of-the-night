@@ -1495,6 +1495,9 @@ func activity(p: Dictionary) -> String:
 		return "쓰러져 자는 중 (내일 오전 일 못 함)"
 	if is_hurt(p):
 		return Injuries.text(_terr(), p)
+	var look: String = ComfortVisits.text(_terr(), p)
+	if look != "":
+		return look
 	if int(p.fatigue) >= _rules().rest_stop:
 		return "너무 지쳐 쉬는 중 (피로 %d)" % int(p.fatigue)
 	var t: TerritoryLogic = _terr()

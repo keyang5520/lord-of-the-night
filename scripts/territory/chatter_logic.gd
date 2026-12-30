@@ -135,6 +135,15 @@ func pick(rng: RandomNumberGenerator, busy: Array = []) -> Dictionary:
 	return {}
 
 
+## 분수대 · 동상 앞의 한마디 (ComfortVisits). 얼어붙은 마을에서는 ""
+func look_line(key: String, rng: RandomNumberGenerator) -> String:
+	var t: TerritoryLogic = terr.get_ref()
+	var options: Array = table.lines.get(key, [])
+	if options.is_empty() or bool(t.secret.scale_effect("no_chatter", false)):
+		return ""
+	return String(options[rng.randi_range(0, options.size() - 1)])
+
+
 ## 이 사람이 다시 말할 수 있나 (마지막 말 뒤 COOLDOWN_MIN분, 날이 바뀌면 다시)
 func ready(pid: int) -> bool:
 	if not _last.has(pid):

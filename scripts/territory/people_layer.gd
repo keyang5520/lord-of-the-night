@@ -42,6 +42,8 @@ static var _nudges: Array[Vector2] = []
 var _step_t: float = 0.0
 ## "p:<id>" → {at 지난 자리, off 아직 덜 옮긴 거리, mode, look, flip, moving}
 var _moves: Dictionary = {}
+## 분수대에 던진 동전 (ComfortVisits): 영지민 id → 던진 때 (time)
+var _coins: Dictionary = {}
 ## 서 있는 사람의 비켜선 자리: 열쇠 → {base, at}. 0.25초마다 다시 봄
 var _stands: Dictionary = {}
 var _stands_at: float = -1.0
@@ -436,6 +438,8 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 				at = _queue_spot(lg, agent, at)
 			if not (agent.path as Array).is_empty():
 				mode = "walk"
+			elif ComfortVisits.looking(agent):  # 분수대 · 동상 앞
+				mode = "work"
 			elif not lg.action(agent).is_empty():  # 짓기 · 치우기
 				mode = "work"
 				taken.append(Rect2(at + BODY_BOX.position, BODY_BOX.size))
@@ -498,8 +502,11 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 		var slot: int = maxi((seats.get(seat_uid, []) as Array).find(int(p.id)), 0)  # 자리마다 다른 일 (C-179)
 		var guest: String = lg.guest_stage(int(p.id))
 		var eats: bool = row.mode == "stand" and not move.moving and guest == "eat" and (lg.eating(int(p.id)) or String(t.by_uid(int(agent.task.uid)).get("id", "")) == "tavern")
+		var gaze: String = String(t.by_uid(int(agent.task.uid)).get("id", "")) if ComfortVisits.looking(agent) and not move.moving else ""
 		if dancing and scene.plaza_cell().size() > 0:
 			_face_target(move, {"at": t.center_of(scene.plaza_cell()), "half": Vector2.ZERO})
+		elif gaze != "":
+			_face_target(move, {"at": t.center_of(t.by_uid(int(agent.task.uid))), "half": Vector2.ZERO})
 		elif act.has("half"):
 			_face_target(move, act)
 		elif row.mode == "seat" and not move.moving:
@@ -518,6 +525,12 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 		var pos: Vector2 = foot + (_work_dip(act, p.id, cs, foot) if WorkMotion.kind_of(act) == "" else Vector2.ZERO)  # 발 자리
 		if dancing and scene.day_speed > 0:
 			pos.y -= absf(sin(time * 4.0 + p.id)) * cs * 0.06
+		if gaze == "lord_statue":  # 숭배는 고개를 숙임 · 겁먹음은 떪
+			match book.attitude_now(p):
+				"worship":
+					pos.y += cs / 16.0 * (2.0 if fmod(time, 2.4) < 1.6 else 0.0)
+				"scared":
+					pos.x += sin(time * 40.0) * cs / 24.0
 		var color: Color = Color.WHITE.lerp(RACE_COLORS.get(p.race, Color.WHITE), 0.2)  # 종족은 옅은 물빛 (C-178: 그림이 색이 많아 옅게)
 		_person_at[int(p.id)] = at
 		if "p:%d" % int(p.id) == _selected_key or int(p.id) == _bond_other:  # 고른 사람 노랑 · 그 ♥ 상대 분홍 (C-256)
@@ -532,6 +545,10 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 			_work_tool(act, p.id, pos, cs, true)
 			_person(PixelArt.servant(p.id, String(p.get("gender", ""))), pos, cs, color, at, move.flip, move.look, _walk_frame(move, int(p.id)), "p:%d" % p.id)
 			_work_tool(act, p.id, pos, cs)
+		if gaze == "fountain":
+			_draw_coin(int(p.id), pos, grid.cell_to_screen(t.center_of(t.by_uid(int(agent.task.uid)))), cs)
+		else:
+			_coins.erase(int(p.id))
 		var head: String = String(_heads.get(int(p.id), ""))
 		if guest in ["wait", "eat"] and head in ["starving", "hungry"]:  # 먹으러 와 있는 사람은 배고픔 대신 시계 (C-213)
 			head = ""
@@ -566,10 +583,22 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 			pass
 		elif (p.memories as Array).any(func(m: Dictionary) -> bool: return m.key == "fight"):
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-3, -cs * 2.2), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.3, 0.3))
-		elif book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
+		elif not ComfortVisits.is_look(agent) and book.idle_reason(p) in ["none", "no_seat"]:  # 쉬는 영지민 (일 없음 · 칸 없음): 머리 위 「…」 (screens.md ⑧-1)
 			draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * 2.15), "…", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 		_spots[key] = pos - Vector2(0, cs * 1.0)  # C-178: 16×32 몸 가운데
 		_mark_body(key, pos, cs)
+
+
+## 분수대에 동전 하나 (한 번 볼 때 한 번): 손에서 물까지 포물선
+func _draw_coin(id: int, from: Vector2, to: Vector2, cs: float) -> void:
+	if not _coins.has(id):
+		_coins[id] = time
+	var k: float = (time - float(_coins[id])) / 0.8
+	if k < 0.0 or k > 1.0:
+		return
+	var at: Vector2 = (from - Vector2(0, cs)).lerp(to, k) - Vector2(0, sin(k * PI) * cs * 1.2)
+	var dot: float = cs / 8.0
+	draw_rect(Rect2(at - Vector2(dot, dot) / 2.0, Vector2(dot, dot)), Color(1.0, 0.85, 0.35))
 
 
 ## 감독하는 관리인 (C-052 · C-074): 그 건물 앞에 서 있음

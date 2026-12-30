@@ -1220,6 +1220,13 @@ static func act_off(key: String) -> bool:
 ## 선술집: 주인이 있으면 근무가 끝난 영지민이 들름 (기분 낮은 순) · 기분 +N (기억 날 수, 2 = 다음 날까지)
 @export var tavern_mood: int = 4
 @export var tavern_mood_days: int = 2
+## 기분이 나쁜 영지민이 밥을 먹고 들르는 곳 (ComfortVisits, 모두 임시): 한꺼번에 서는 사람 수 · 이 기분 아래면 감 · 보는 시간 (분) · 겁먹은 사람이 영주의 동상 앞에 서 있는 시간 · 기분과 날 (2 = 다음 날까지)
+@export var look_seats: Dictionary = {"statue": 2, "fountain": 4, "lord_statue": 6}
+@export var look_mood_below: int = 50
+@export var look_minutes: int = 10
+@export var look_minutes_scared: int = 5
+@export var look_mood: int = 3
+@export var look_mood_days: int = 2
 ## 메뉴 (C-130, buildings.md 3-1): 건물 레벨 = 메뉴 단계, kitchen = 만드는 건물 (없으면 식당 · "bakery" 빵집).
 ## input 재료 → out 인분, 포만감, 기분 +N (하루), 조리 분 (요리 ★1 · 효율 100%)
 @export var recipes: Array[Dictionary] = [

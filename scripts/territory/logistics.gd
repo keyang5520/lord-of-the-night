@@ -42,6 +42,9 @@ var _stroll_rng := RandomNumberGenerator.new()
 var startled: Array[int] = []
 ## 이 시간에 실제로 일한 영지민 id → 건물 uid (부상 판정, 저장 안 함)
 var _worked: Dictionary = {}
+## 분수대 · 동상 앞의 일 (ComfortVisits, 화면이 꺼내 감): [{pid, key}] 말풍선 · [{cell, text}] 떠오르는 「기분 +3」
+var look_lines: Array[Dictionary] = []
+var look_pops: Array[Dictionary] = []
 ## 한 번이라도 생긴 재고 자원 (자원 바 펼침 목록은 이것만 보임, C-079): 자원 → true
 var seen: Dictionary = {}
 ## 오늘 06:00부터 들어온 양 · 나간 양 (펼침 목록 줄 툴팁 「오늘 +14 · −6」, C-079): 자원 → 수
@@ -478,6 +481,9 @@ func building_moved(uid: int, old_door: Vector2i, stood: Array[Dictionary] = [])
 			continue
 		if a.kind == "hurt" and int(a.task.uid) == uid and String(a.task.stage) == "eat":  # 치료소 안에 있음: 건물과 같이
 			_snap(a, new_door)
+			continue
+		if ComfortVisits.is_look(a) and int(a.task.uid) == uid:  # 보던 것이 옮겨짐: 그만 보고 하던 일로
+			_clear_task(a)
 			continue
 		var mine: bool = int(a.home) == uid or int((a.task as Dictionary).get("uid", -1)) == uid or _guest_uid(a) == uid
 		var here: bool = (a.path as Array).is_empty() and mine and a.cell == old_door
@@ -1021,6 +1027,8 @@ func tick() -> void:
 		if int(a.get("daze", 0)) > 0:  # 건물이 옮겨져 어리둥절 (C-188)
 			a.daze = int(a.daze) - 1
 			continue
+		if ComfortVisits.is_look(a) and not ComfortVisits.open_place(_terr(), _terr().by_uid(int(a.task.uid))):  # 헐림
+			_clear_task(a)
 		if not (a.path as Array).is_empty() and _idle_builder(a):
 			_find_site(a)  # 건축소로 돌아가던 건축공: 현장이 있으면 걷던 자리에서 방향을 바꿈 (C-100)
 		if not (a.path as Array).is_empty() and not _move(a) and not (a.task as Dictionary).get("around", false):
@@ -1033,6 +1041,9 @@ func tick() -> void:
 			continue
 		if (a.task as Dictionary).get("type", "") == "eat":
 			_do_eat(a)
+			continue
+		if ComfortVisits.is_look(a):
+			_do_look(a)
 			continue
 		if a.kind == "post":  # 낮 일이 있는 동료 (C-230 · C-290): 제자리와 그 둘레를 오감
 			_beat(a)
@@ -1210,7 +1221,7 @@ func _carpenter(a: Dictionary, shop: Dictionary) -> void:
 
 ## 건축소 칸에 앉아 노는 건축공인가 (맡은 현장 없음 · 밥 먹으러 가는 중 · 배고픔 아님 — 배고프면 건축소에서 먹으러 감)
 func _idle_builder(a: Dictionary) -> bool:
-	if a.kind != "seat" or (a.task as Dictionary).get("type", "") in ["build", "clear", "eat"] or _hungry(a):
+	if a.kind != "seat" or (a.task as Dictionary).get("type", "") in ["build", "clear", "eat", "look"] or _hungry(a):
 		return false
 	var shop: Dictionary = _terr().by_uid(int(a.home))
 	return not shop.is_empty() and shop.id == "carpenter" and int(shop.days_left) == 0
@@ -1808,7 +1819,42 @@ func _do_eat(a: Dictionary) -> void:
 	a.work -= 1.0
 	if a.work > 0.0:
 		return
-	_terr().kitchen.eat(a.who, task.src)  # 그 사이 없어졌으면 못 먹음 → 다음 분에 다시 찾음
+	var ate: bool = _terr().kitchen.eat(a.who, task.src)  # 그 사이 없어졌으면 못 먹음 → 다음 분에 다시 찾음
+	_clear_task(a)
+	if ate:
+		_start_look(a)
+
+
+## 기분이 나쁘면 밥을 먹고 분수대 · 동상에 들름 (ComfortVisits). 갈 곳이 없으면 그대로
+func _start_look(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	if not a.kind in ["seat", "stroll"] or not String(a.key).begins_with("p:") or not ComfortVisits.wants(t, a.who):
+		return
+	var place: Dictionary = ComfortVisits.choose(t, a.who, a.cell)
+	if place.is_empty() or not _go(a, place.spot):
+		return
+	a.who.look_day = t.day
+	a.task = {"type": "look", "stage": "go", "uid": int(place.uid)}
+	if a.kind == "stroll":
+		a.slow = 1.0
+
+
+## 앞에 닿음 → 한마디 → 다 보면 기분이 오르고 하던 일로
+func _do_look(a: Dictionary) -> void:
+	var t: TerritoryLogic = _terr()
+	var b: Dictionary = t.by_uid(int(a.task.uid))
+	if String(a.task.stage) == "go":
+		a.task.stage = "look"
+		a.work = float(ComfortVisits.minutes(t, a.who, b))
+		var key: String = ComfortVisits.line_key(t, a.who, b)
+		if key != "":
+			look_lines.append({"pid": int(a.who.id), "key": key})
+		return
+	a.work -= 1.0
+	if a.work > 0.0:
+		return
+	if ComfortVisits.finish(t, a.who, b):
+		look_pops.append({"cell": Vector2(a.cell) - Vector2(0.5, 1.5), "text": "기분 +%d" % t.rules.look_mood})
 	_clear_task(a)
 
 
@@ -2027,7 +2073,7 @@ func _agent_back(t: TerritoryLogic, e: Dictionary) -> Dictionary:
 	if kind in ["seat", "super"] and home != CASTLE and t.by_uid(home).is_empty():
 		return {}  # 일하던 건물이 없어짐
 	var task: Dictionary = _task_back(e.get("task", {}))
-	if task.has("uid") and String(task.get("type", "")) in ["build", "visit"] and t.by_uid(int(task.uid)).is_empty():
+	if task.has("uid") and String(task.get("type", "")) in ["build", "visit", "look"] and t.by_uid(int(task.uid)).is_empty():
 		return {}
 	var a: Dictionary = {"key": key, "kind": kind, "who": who, "home": home, "cell": cell, "path": path, "task": task}
 	for k: String in _AGENT_INTS:

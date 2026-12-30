@@ -309,6 +309,9 @@ func _update_chatter(delta: float) -> void:
 		delta = 0.0
 	for pop: Dictionary in ClearWork.take_clear_pops(terr):
 		pops.append({"cell": pop.cell, "text": pop.text, "left": POP_SECONDS})
+	for pop: Dictionary in terr.logistics.look_pops:  # 분수대 · 동상을 다 봄 「기분 +3」
+		pops.append({"cell": pop.cell, "text": pop.text, "left": POP_SECONDS})
+	terr.logistics.look_pops.clear()
 	for pop in pops:
 		pop.left -= delta
 	pops = pops.filter(func(pop: Dictionary) -> bool: return pop.left > 0.0)
@@ -318,12 +321,21 @@ func _update_chatter(delta: float) -> void:
 	var asleep: bool = terr.minute >= terr.work_end() and not terr.life.evening()  # 근무가 끝나 모두 잠 (C-068)
 	var running: bool = chatter_on and not day_done and not asleep and not to_dawn and not to_dusk and day_speed > 0 and not report_box.visible and not is_instance_valid(cutscene) and not is_instance_valid(talk) and not is_instance_valid(_fx) and not modal_up() and not guide_flow.holds_clock()
 	if not running:
+		terr.logistics.look_lines.clear()
 		terr.book.shout_queue.clear()  # 빨리 감기 · 창이 떠 있는 동안 스스로 앉은 말은 버림
 		return
 	while not terr.book.shout_queue.is_empty():  # 자발적 일손 (C-160): 머리 위 「제가 해 볼게요!」
 		var pid: int = terr.book.shout_queue.pop_front()
 		bubbles = bubbles.filter(func(b: Dictionary) -> bool: return int(b.pid) != pid)
 		bubbles.append({"pid": pid, "text": terr.rules.volunteer_line, "left": CHATTER_SECONDS})
+	if _chatter == null or _chatter.terr.get_ref() != terr:
+		_chatter = ChatterLogic.new(terr)
+	for look: Dictionary in terr.logistics.look_lines:  # 분수대 · 동상 앞의 한마디
+		var words: String = _chatter.look_line(String(look.key), _chatter_rng)
+		if words != "":
+			bubbles = bubbles.filter(func(b: Dictionary) -> bool: return int(b.pid) != int(look.pid))
+			bubbles.append({"pid": int(look.pid), "text": words, "left": CHATTER_SECONDS})
+	terr.logistics.look_lines.clear()
 	_chatter_wait -= delta
 	if _chatter_wait > 0.0 or bubbles.size() >= CHATTER_MAX:
 		return
@@ -335,8 +347,6 @@ func _update_chatter(delta: float) -> void:
 		if not scene_said.is_empty() and not bubbles.any(func(b: Dictionary) -> bool: return String(b.get("key", "p:%d" % int(b.pid))) == String(scene_said.key)):
 			bubbles.append({"pid": -1, "key": scene_said.key, "text": scene_said.text, "left": CHATTER_SECONDS})
 			return
-	if _chatter == null or _chatter.terr.get_ref() != terr:
-		_chatter = ChatterLogic.new(terr)
 	var said: Dictionary = _chatter.pick(_chatter_rng, bubbles.map(func(b: Dictionary) -> int: return int(b.pid)))
 	if not said.is_empty():
 		bubbles.append({"pid": said.pid, "text": said.text, "left": CHATTER_SECONDS})

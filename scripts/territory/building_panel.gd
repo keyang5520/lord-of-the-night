@@ -735,6 +735,8 @@ func _doing(b: Dictionary, p: Dictionary) -> Array:
 		return ["쉬는 중", CozyTheme.GRAPE]
 	if String((a.task as Dictionary).get("type", "")) == "eat":
 		return ["밥 먹는 중", CozyTheme.INK2]
+	if ComfortVisits.is_look(a):
+		return ["바람 쐬는 중", CozyTheme.INK2]
 	if not lg.action(a).is_empty():
 		var job: String = TerritoryLogic.building_data(b.id).worker
 		return ["%s 일하는 중" % job if job != "" else "일하는 중", CozyTheme.LEAF]
