@@ -15,7 +15,7 @@ extends Resource
 ##   shake가 없으면 0 (다른 연출은 그대로). 일시정지 메뉴 「화면 흔들림」이 꺼져 있으면 늘 0
 ## 「지하의 토빈」 (tobin_arrival.tres)에서 더 쓰는 것: black 검은 화면에서 밝아짐 · speed {value} 걷는 속도 바꾸기 · roll {from, to, sec} 마차가 굴러옴 (말 다리 네 장)
 ##   hop {id, to, sec, high, lean} 폴짝 (높이는 도트, 도는 동안 몸 기울기) · face {id, dir} 멈춰 서서 바라보는 쪽
-##   act {id, …} 배우 모습 바꾸기 (null = 되돌림): lean 몸 기울기 · chain 벽 쇠사슬에 묶임 · pose [그림, 발 x 도트] 특별한 자세 · hide 숨김
+##   act {id, …} 배우 모습 바꾸기 (null = 되돌림): lean 몸 기울기 · chain 벽 쇠사슬에 묶임 · pose [그림, 발 x 도트] 특별한 자세 · hide 숨김 · sword 목검을 손 앞에 세워 듦 (지하실, 「관과 책상」)
 ##     tint 물들이기 · lamp 든 등불의 밝기 (0 ~ 1) · lamp_to 그 밝기로 서서히 · lamp_side 등불을 든 쪽 (1 오른쪽 · -1 왼쪽, 없으면 걷는 쪽)
 ##   cellar_zoom {px, at, screen} 지하실 칸 at을 화면의 screen (0 ~ 1) 자리에 두고 확대 · 지하실의 prop chains {at} 바닥에 남은 사슬
 ## 「지켜보는 불빛」 (WatchingLight)에서 더 쓰는 것: sky {minute} 그 시각의 하늘빛으로 (22:00 = 1320) · fronts 이제부터 배우가 앞에 선 건물 · 나무에 가려짐 · dark {sec} 까매져서 끝까지 그대로

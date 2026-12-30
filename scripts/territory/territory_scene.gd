@@ -1683,6 +1683,7 @@ func _cellar_stage_off() -> void:
 	cellar.props.clear()
 	cellar.tone = Color(0, 0, 0, 0)
 	cellar.zoom_px = CellarView.ZOOMS[1]
+	cellar.center()
 
 
 ## 지도 위 연출 아무거나 (C-209 감찰관): 단계표를 재생하고 끝나면 then

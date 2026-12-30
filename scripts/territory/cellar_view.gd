@@ -529,9 +529,23 @@ func _actor(id: String, a: Dictionary) -> void:
 		draw_texture_rect(tex, Rect2(foot - Vector2(float(a.pose[1]), tex.get_height()) * _px(), Vector2(tex.get_size()) * _px()), false)
 		return
 	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else id), foot, _px(), a)
+	if bool(a.get("sword", false)):
+		_sword(foot - Vector2(0.0, float(a.get("hop", 0.0))) * _px(), (a.get("dir", Vector2.LEFT) as Vector2).x)
 	if bool(a.get("carry", false)):
 		var b: Texture2D = _tex("bundle")
 		draw_texture_rect(b, _foot_rect(b, cell - Vector2(0, 0.72)), false)
+
+
+## 어린 카시안의 목검: 손 앞에 세워 듦 (도트 네모 [x, y, 폭, 높이, 색], 손잡이가 0)
+const SWORD: Array[Array] = [[-2, -15, 4, 20, "1b1020"], [-3, -3, 6, 4, "1b1020"], [-1, -14, 1, 11, "e8b880"], [0, -14, 1, 11, "b06a40"],
+	[-2, -2, 4, 2, "95583b"], [-1, 0, 2, 4, "5a2c28"]]
+const SWORD_HAND: Vector2 = Vector2(9, -6)
+
+
+func _sword(foot: Vector2, side: float) -> void:
+	var hand: Vector2 = foot + SWORD_HAND * Vector2(-1.0 if side < 0.0 else 1.0, 1.0) * _px()
+	for bit: Array in SWORD:
+		draw_rect(Rect2(hand + Vector2(bit[0], bit[1]) * _px(), Vector2(bit[2], bit[3]) * _px()), Color(String(bit[4])))
 
 
 const CHAIN_INK := Color("1b1020")

@@ -6,4 +6,4 @@
 script = ExtResource("1_s")
 id = "relic_sword"
 title = "붉은달 성의 유품 ② 어린 카시안의 목검 (C-138 영주 집 3레벨, 대사 임시 — writer가 다듬음)"
-pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "관에서 나온 작은 목검을 궤짝에 넣으려다, 손잡이의 서툰 「C」를 다시 본다."}, {"who": "mirabel", "kind": "thought", "face": "mirabel/troubled", "text": "성 뜰에서 기사 흉내를 내던 꼬마… 은빛 갑옷을 입고 돌아와 성에 불을 질렀지."}, {"who": "sebas", "kind": "say", "face": "sebas/worried", "text": "버릴까요, 아가씨?"}, {"who": "mirabel", "kind": "say", "face": "mirabel/pout", "text": "…아니. 두어. 칼끝이 어디를 향했었는지 잊지 않게."}]}])
+pages = Array[Dictionary]([{"bg": "cellar", "left": "mirabel", "right": "sebas", "lines": [{"kind": "narr", "text": "관에서 나온 작은 목검을 궤짝에 넣으려다, 손잡이의 서툰 「C」를 다시 본다."}, {"who": "mirabel", "kind": "thought", "face": "mirabel/troubled", "text": "성 뜰에서 기사 흉내를 내던 꼬마… 은빛 투구를 쓰고 적들 사이에 서 있었지."}, {"who": "sebas", "kind": "say", "face": "sebas/worried", "text": "버릴까요, 아가씨?"}, {"who": "mirabel", "kind": "say", "face": "mirabel/pout", "text": "…아니. 두어. 칼끝이 어디를 향했었는지 잊지 않게."}]}])
