@@ -7,6 +7,7 @@ func _tests() -> void:
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
 	_run("♥ 관계: 서로 좋아함 · 연인 · 부부 (C-256)", _test_bonds)
+	_run("면접에 온 부부: 한 명씩 · 갈라지면 −30 · 떠나보내기 · 옛 저장", _test_couple_cards)
 	_run("영지민 혼잣말 말풍선", _test_chatter)
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("C-158: 영지민 태도 7종 (경계 · 특성 4 · 효과 · 떠날 마음 예고 · 머리 위 아이콘 · 막대 단계)", _test_attitude)
@@ -111,8 +112,9 @@ func _test_bonds() -> void:
 	# 부부 카드
 	var husband: Dictionary = w.gate._make_normal("m")
 	var wife: Dictionary = w.gate._make_normal("f")
-	husband.family = [wife.person]
-	w.gate.applicants.assign([husband])
+	GateLogic.couple_up(husband, wife)
+	w.gate.applicants.assign([husband, wife])
+	w.gate.accept(0, GateLogic.AUTO_HOME)
 	w.gate.accept(0, GateLogic.AUTO_HOME)
 	var hb: Dictionary = w.book.people[-2]
 	_check(w.life.bond_of(int(hb.id)).get("kind", "") == "spouse" and int(w.life.bond_of(int(hb.id)).id) == int(w.book.people[-1].id) and not w.life._single(hb), "부부 카드 → 부부 · 고백에 안 뽑힘")
@@ -551,4 +553,102 @@ func _test_resident_years() -> void:
 	var again := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(old.to_dict())))
 	_check(stripped >= 4 and years_of.call(old.book) == years_of.call(book) and years_of.call(again.book) == years_of.call(book), "옛 저장 (나이 없음 %d명): 나이가 생기고 두 번 불러와도 같음 %s" % [stripped, years_of.call(old.book)])
 
+## 부부 카드 두 장을 갈림길에 세움
+func _couple(t: TerritoryLogic) -> Array[Dictionary]:
+	var a: Dictionary = t.gate._make_normal("m")
+	var b: Dictionary = t.gate._make_normal("f")
+	GateLogic.couple_up(a, b)
+	t.gate.applicants.assign([a, b])
+	t.gate._stamp()
+	return [a, b] as Array[Dictionary]
 
+
+func _split(p: Dictionary) -> Array:
+	return p.memories.filter(func(m: Dictionary) -> bool: return m.key == "couple_split").map(func(m: Dictionary) -> int: return int(m.value))
+
+
+func _test_couple_cards() -> void:
+	var t := _flat()
+	var gate: GateLogic = t.gate
+	t.book.people.clear()
+	t.buildings.clear()
+	_put_building(t, "house", Vector2i(0, 0)).level = 1
+	var big := _put_building(t, "hovel", Vector2i(8, 0))
+	big.level = 3  # 잠은 석조 주택이 더 좋지만 침대가 하나
+	var pair: Array[Dictionary] = _couple(t)
+	_check(gate.couple_text(pair[0]) == "♥ %s 부부" % BattleTypes.josa(String(pair[1].person.name), "과", "와") and gate.couple_text(pair[1]).contains(String(pair[0].person.name)) and gate.waiting() == 2, "두 장 모두 짝 줄 (%s)" % gate.couple_text(pair[0]))
+	gate.accept(0)
+	var a: Dictionary = t.book.people[0]
+	_check(t.book.people.size() == 1 and int(a.home) != int(big.uid) and int(a.spouse) == 0, "한 명만 늘고 침대가 둘 빈 집을 고름")
+	_check(gate.couple_text(pair[1]).begins_with("♥ ") and gate.reject_text(pair[1]) == "%s 기분 −30 (10일)" % a.name, "둘째 카드: 짝 줄 그대로 · 돌려보내기 값 (%s)" % gate.reject_text(pair[1]))
+	gate.accept(0)
+	var b: Dictionary = t.book.people[1]
+	_check(int(a.spouse) == int(b.id) and int(b.spouse) == int(a.id) and a.home == b.home and _split(a) == [] and _split(b) == [], "둘 다 받으면 부부 · 같은 집 · 벌 없음")
+	# 떠나보내기: 따로 살아도 −30, 같은 집 사람이 쫓겨나도 그대로
+	b.home = 0
+	_check(t.book.dismiss_cost([b] as Array[Dictionary]).spouses == [a], "노숙하는 부부를 보내도 남는 짝에 셈")
+	_check(t.book.dismiss_cost([a, b] as Array[Dictionary]).spouses.is_empty(), "둘을 함께 보내면 없음")
+	t.book.dismiss([b] as Array[Dictionary])
+	_check(_split(a) == [-30], "부부 한 명을 떠나보내면 남은 짝 −30")
+	var mate: Dictionary = t.book.add(t.book.make("migrant"))
+	mate.home = a.home
+	t.book.dismiss([mate] as Array[Dictionary])
+	_check(_split(a) == [-30] and a.memories.any(func(m: Dictionary) -> bool: return m.key == "sent_away" and int(m.value) == -5), "같은 집 사람이 쫓겨나도 −30은 남음")
+	# 첫째를 받고 둘째를 돌려보냄 / 기다리다 떠남 / 나머지 돌려보내기
+	for way: String in ["reject", "leave", "rest"]:
+		pair = _couple(t)
+		gate.accept(0)
+		var p: Dictionary = t.book.people[-1]
+		if way == "reject":
+			gate.reject(0)
+		elif way == "rest":
+			gate.reject_rest()
+		else:
+			pair[1].until = gate.clock()
+			gate.leave_tick()
+		_check(gate.applicants.is_empty() and _split(p) == [-30] and int(p.memories.filter(func(m: Dictionary) -> bool: return m.key == "couple_split")[0].days) == 10, "받고 → 짝이 %s: −30, 10일" % way)
+	# 첫째를 돌려보냄 / 떠남 → 저장 → 둘째를 [모두 받기]
+	for way: String in ["reject", "leave"]:
+		pair = _couple(t)
+		if way == "reject":
+			gate.reject(0)
+		else:
+			pair[0].until = gate.clock()
+			_check(gate.leave_tick().size() == 1, "떠나면 한 사람에 한 줄")
+		_reload_gate(t)
+		_check(gate.couple_text(gate.applicants[0]) == "짝과 헤어짐 · 받으면 기분 −30 (10일)", "남은 카드의 줄 (저장 뒤에도)")
+		gate.accept_all()
+		_check(_split(t.book.people[-1]) == [-30], "짝이 %s → 받으면 −30" % way)
+	# 둘 다 안 받음 · 둘 다 [모두 받기] · 받은 짝이 그 사이 떠남
+	var count: int = t.book.people.size()
+	_couple(t)
+	gate.reject_rest()
+	_check(gate.applicants.is_empty() and t.book.people.size() == count, "둘 다 돌려보내면 아무 일 없음")
+	_couple(t)
+	gate.accept_all()
+	_check(int(t.book.people[-1].spouse) == int(t.book.people[-2].id) and _split(t.book.people[-1]) == [] and _split(t.book.people[-2]) == [], "[모두 받기]: 부부 · 벌 없음")
+	pair = _couple(t)
+	gate.accept(0)
+	_reload_gate(t)
+	_check(gate.couple_text(gate.applicants[0]).begins_with("♥ "), "첫째를 받고 저장해도 짝 줄이 남음")
+	t.book.remove(t.book.people[-1])
+	_check(gate.couple_text(gate.applicants[0]) == "" and gate.reject_text(gate.applicants[0]) == "", "받은 짝이 영지를 떠나면 보통 사람")
+	gate.accept(0)
+	_check(_split(t.book.people[-1]) == [] and int(t.book.people[-1].spouse) == 0, "보통 사람으로 받음")
+	# 옛 저장: 한 장 → 두 장
+	var one: Dictionary = gate._make_normal("m")
+	var two: Dictionary = gate._make_normal("f")
+	one.family = [two.person]
+	one.until = 5000
+	gate.applicants.assign([one])
+	gate.total_today = 1
+	_reload_gate(t)
+	_check(gate.applicants.size() == 2 and gate.total_today == 2 and int(gate.applicants[0].until) == 5000 and int(gate.applicants[1].until) == 5000 and gate.applicants.all(func(x: Dictionary) -> bool: return gate.couple_text(x).begins_with("♥ ") and not x.has("family")), "옛 저장의 부부 카드는 두 장 · 떠나는 때는 같음")
+	gate.accept_all()
+	_check(int(t.book.people[-1].spouse) == int(t.book.people[-2].id), "옛 저장 카드도 둘 다 받으면 부부")
+
+
+## 갈림길만 JSON으로 저장했다가 다시 읽음
+func _reload_gate(t: TerritoryLogic) -> void:
+	var raw: Dictionary = JSON.parse_string(JSON.stringify(t.gate.to_dict()))
+	t.gate.load_dict(raw)

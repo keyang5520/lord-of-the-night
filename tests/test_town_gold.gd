@@ -674,9 +674,10 @@ func _test_gate_no_job() -> void:
 	var wife: Dictionary = gate._make_normal("f")
 	husband.person.skills = {"wood": 2}
 	wife.person.skills = {"cook": 2}
-	husband.family = [wife.person]
+	GateLogic.couple_up(husband, wife)
 	_put_building(t, "house", Vector2i(8, 0))
-	gate.applicants.assign([husband])
+	gate.applicants.assign([husband, wife])
+	gate.accept(0, GateLogic.AUTO_HOME)
 	gate.accept(0, GateLogic.AUTO_HOME)
 	var h: Dictionary = t.book.people[-2]
 	var w: Dictionary = t.book.people[-1]

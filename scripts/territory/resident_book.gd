@@ -1715,19 +1715,23 @@ func dismiss_block(list: Array[Dictionary]) -> String:
 
 
 ## 이 사람들을 떠나보내면 치르는 값: {go 떠날 사람, stay 못 떠나보내 남는 사람, suspicion 의심, owed 품삯이 밀린 사람 수, owed_suspicion 그 때문에 더 오르는 의심,
-## partners 남는 ♥ 상대, mates 남는 같은 집 사람}. 의심은 한 사람씩 내보낸 것의 합, 기분은 남는 사람만
+## spouses 남는 부부 (따로 살아도), partners 같은 집에 남는 연인 · 서로 좋아함, mates 남는 같은 집 사람}. 의심은 한 사람씩 내보낸 것의 합, 기분은 남는 사람만
 func dismiss_cost(list: Array[Dictionary]) -> Dictionary:
 	var t: TerritoryLogic = _terr()
 	var base: int = _rules().dismiss_suspicion
 	var go: Array[Dictionary] = list.filter(func(p: Dictionary) -> bool: return not is_story(p))
+	var spouses: Array[Dictionary] = []
 	var partners: Array[Dictionary] = []
 	var mates: Array[Dictionary] = []
-	var cost: Dictionary = {"go": go, "stay": list.filter(is_story), "suspicion": 0, "owed": 0, "owed_suspicion": 0, "partners": partners, "mates": mates}
+	var cost: Dictionary = {"go": go, "stay": list.filter(is_story), "suspicion": 0, "owed": 0, "owed_suspicion": 0, "spouses": spouses, "partners": partners, "mates": mates}
 	for p in go:
 		cost.suspicion += t.secret.gain_of(base)
 		if int(p.get("debt", 0)) > 0:
 			cost.owed += 1
 			cost.owed_suspicion += t.secret.gain_of(base * 2) - t.secret.gain_of(base)
+		var spouse: Dictionary = by_id(int(p.get("spouse", 0)))
+		if not spouse.is_empty() and not go.has(spouse):
+			spouses.append(spouse)
 		if t.by_uid(int(p.home)).is_empty():
 			continue
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null else {}
@@ -1738,7 +1742,8 @@ func dismiss_cost(list: Array[Dictionary]) -> Dictionary:
 				partners.append(other)
 			elif not mates.has(other):
 				mates.append(other)
-	cost.mates = mates.filter(func(p: Dictionary) -> bool: return not partners.has(p))
+	cost.mates = mates.filter(func(p: Dictionary) -> bool: return not partners.has(p) and not spouses.has(p))
+	cost.partners = partners.filter(func(p: Dictionary) -> bool: return not spouses.has(p))
 	return cost
 
 
@@ -1750,6 +1755,8 @@ func dismiss(list: Array[Dictionary]) -> String:
 	var go: Array[Dictionary] = cost.go
 	if go.is_empty():
 		return dismiss_block(list)
+	for other: Dictionary in cost.spouses:
+		add_split(other)
 	for other: Dictionary in cost.partners:
 		add_memory_text(other, "sent_away", "짝을 떠나보냄", r.dismiss_partner_mood, r.dismiss_partner_days)
 	for other: Dictionary in cost.mates:
@@ -1761,6 +1768,11 @@ func dismiss(list: Array[Dictionary]) -> String:
 	t.logistics.dirty = true
 	return "%s 영지를 떠났습니다.%s%s" % [BattleTypes.josa(String(go[0].name), "이", "가") if go.size() == 1 else "%d명이" % go.size(),
 		" 못 받은 품삯 이야기를 길에서 할 겁니다." if int(cost.owed) > 0 and go.size() == 1 else "", " (의심 +%d)" % sus if sus > 0 else ""]
+
+
+## 부부가 갈라져 남은 사람 (면접 · 떠나보내기). 열쇠가 sent_away와 달라 「같은 집 사람이 쫓겨남」이 덮어쓰지 않음
+func add_split(p: Dictionary) -> void:
+	add_memory_text(p, "couple_split", "짝과 헤어짐", _rules().couple_split_mood, _rules().couple_split_days)
 
 
 ## 가족에게 슬픈 기억

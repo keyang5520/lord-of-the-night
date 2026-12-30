@@ -172,11 +172,14 @@ func _close_and_wait(scene: Control) -> void:
 	# 저녁에 온 사람은 다음 날 15:00부터 알림 · 부부 카드 · 떠돌이
 	t.gate.applicants.clear()
 	t.gate.applicants.append(t.gate._make_normal("m"))
-	t.gate.applicants[0].family = [t.gate._make_normal("f").person]
+	t.gate.applicants.append(t.gate._make_normal("f"))
+	GateLogic.couple_up(t.gate.applicants[0], t.gate.applicants[1])
 	t.minute = 840  # 20:00
 	t.gate.leave_tick()
 	var pair: Dictionary = t.gate.applicants[0]
-	var both: String = BattleTypes.josa(String(pair.person.name), "과", "와") + " " + BattleTypes.josa(String(pair.family[0].name), "이", "가") + " 기다리다 떠났습니다."
+	var both: Array[String] = []
+	for a: Dictionary in t.gate.applicants:
+		both.append(BattleTypes.josa(String(a.person.name), "이", "가") + " 기다리다 떠났습니다.")
 	t.day += 1
 	t.minute = 539
 	var early: bool = t.gate.leaving(pair)
@@ -184,7 +187,7 @@ func _close_and_wait(scene: Control) -> void:
 	_check(not early and t.gate.leaving(pair) and int(t.gate.leaving_soon().people) == 2, "20:00에 온 사람은 다음 날 15:00부터 알림")
 	t.minute = 840
 	t.gate.applicants.append(t.gate._make_wanderer(t.book.wanderer_specials()[0]))
-	_check(t.gate.leave_tick() == ([both] as Array[String]), "부부 카드는 한 줄 (%s)" % both)
+	_check(t.gate.leave_tick() == both, "부부도 한 사람에 한 줄 (%s)" % [both])
 	t.day += 5
 	_check(t.gate.leave_tick().is_empty() and t.gate.applicants.size() == 1, "1일 떠돌이는 안 떠남")
 	t.gate.applicants.clear()

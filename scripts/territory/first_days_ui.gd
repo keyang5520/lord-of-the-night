@@ -133,6 +133,7 @@ func show_gate(then: Callable) -> void:
 			_said(gate.reject(0))
 			show_gate(then))
 		pass_by.name = "GateReject"
+		_reject_price(buttons, a)
 		return
 	# 일 · 집은 고르지 않음: 노는 영지민으로 (일은 영주가 정함, C-241) · 집은 잠 회복이 좋은 빈 침대, 없으면 노숙
 	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
@@ -144,6 +145,7 @@ func show_gate(then: Callable) -> void:
 		show_gate(then))
 	no.custom_minimum_size = Vector2(120, 34)
 	no.name = "GateReject"
+	_reject_price(buttons, a)
 	var all: Button = _button(buttons, "모두 받기", func() -> void:
 		_said("%d명을 받았습니다." % gate.accept_all())
 		for unit_id: String in _t.gate.take_joined():
@@ -151,11 +153,21 @@ func show_gate(then: Callable) -> void:
 		scene.refresh()
 		show_gate(then))
 	all.name = "GateAcceptAll"
-	all.tooltip_text = "남은 보통 · 부부 카드를 모두 받음. 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어가고 없으면 바닥에서 잠. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
-	_button(buttons, "나머지 돌려보내기", func() -> void:
+	all.tooltip_text = "남은 보통 지원자를 모두 받음 (부부도 둘 다). 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어가고 없으면 바닥에서 잠. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
+	var rest: Button = _button(buttons, "나머지 돌려보내기", func() -> void:
 		gate.reject_rest()
 		_said("남은 지원자를 돌려보냈습니다.")
 		show_gate(then))
+	rest.tooltip_text = "\n".join(list.map(gate.reject_text).filter(func(price: String) -> bool: return price != ""))
+
+
+## [돌려보내기] 옆 「한스 기분 −30 (10일)」: 짝을 먼저 받았을 때만
+func _reject_price(buttons: Container, a: Dictionary) -> void:
+	var price: String = _t.gate.reject_text(a)
+	if price != "":
+		var label: Label = _label(buttons, price, 13, CozyTheme.BAD)
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF  # 가로 줄 안이라 줄바꿈하면 한 글자 폭이 됨
+		label.name = "GateRejectPrice"
 
 
 ## 면접 창 머리 줄 (C-296): 가운데 제목 + 오른쪽 [✕]. 닫으면 아무도 정하지 않고 그대로 기다림
@@ -214,6 +226,9 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 	var table: ResidentTable = _t.book.table
 	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), _t.book.years_text(p)]
 	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
+	var bond: String = _t.gate.couple_text(a)
+	if bond != "":  # 부부로 온 사람: 이름 바로 아래
+		_card_line(inner, bond, 14, GOLD).name = "GateCouple"
 	var face := TextureRect.new()
 	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
 	face.custom_minimum_size = Vector2(96, 96)
@@ -234,10 +249,8 @@ func _gate_card(a: Dictionary) -> PanelContainer:
 			var pay: Label = _card_line(inner, "일하면 품삯 하루 %d" % _t.wages.star_wage(p), 13, Color(1, 1, 1, 0.6))
 			pay.name = "GateWage"
 		_card_line(inner, "특성: %s" % trait_name, 14)
-		if _t.book.solo_nature(p) and (a.get("family", []) as Array).is_empty() and String(a.get("couple", "")) == "":
+		if _t.book.solo_nature(p) and bond == "" and (a.kind != "wanderer" or String(a.get("couple", "")) == ""):
 			_card_line(inner, ResidentBook.SOLO_TEXT, 14).name = "GateSolo"
-		for member: Dictionary in a.get("family", []):  # 부부 카드 (C-031 ④)
-			_card_line(inner, "♥ 함께: %s %s · %s" % [member.name, {"m": "♂", "f": "♀"}.get(member.gender, "?"), _t.book.years_text(member)], 13, GOLD)
 	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
 		var strip := PanelContainer.new()
 		strip.name = "FeeStrip"

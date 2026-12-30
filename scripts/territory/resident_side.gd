@@ -146,6 +146,8 @@ static func dismiss_notes(t: TerritoryLogic, list: Array[Dictionary]) -> Array[S
 		notes.append("· 의심 +%d" % int(cost.suspicion))
 	if int(cost.owed_suspicion) > 0:
 		notes.append("· 밀린 품삯이 있는 %d명 때문에 의심 +%d 더" % [int(cost.owed), int(cost.owed_suspicion)])
+	if not (cost.spouses as Array).is_empty():
+		notes.append("· 남는 사람: %s (♥) 기분 −%d, %d일" % [names.call(cost.spouses), absi(r.couple_split_mood), r.couple_split_days])
 	if not (cost.partners as Array).is_empty():
 		notes.append("· 남는 사람: %s (♥) 기분 −%d, %d일" % [names.call(cost.partners), absi(r.dismiss_partner_mood), r.dismiss_partner_days])
 	if not (cost.mates as Array).is_empty():

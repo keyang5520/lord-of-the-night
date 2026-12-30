@@ -162,6 +162,15 @@ func _run() -> void:
 	await _click(_away())
 	_check(_lines() == ["2명을 떠나보낼까요?", "%s · %s" % [d.name, e.name], "· 의심 +%d" % (one * 2)], "♥ 둘을 같이 내보내면 짝 기분 줄이 없음 (%s)" % [_lines()])
 	await _click(ConfirmBox.current.no_button)
+	# 부부는 따로 살아도 −30, 10일
+	d.spouse = int(e.id)
+	e.spouse = int(d.id)
+	e.home = 0
+	var split_notes: Array[String] = ResidentSide.dismiss_notes(t, [d] as Array[Dictionary])
+	_check(split_notes.has("· 남는 사람: %s (♥) 기분 −30, 10일" % e.name), "부부 줄은 −30, 10일 (%s)" % [split_notes])
+	d.spouse = 0
+	e.spouse = 0
+	e.home = house
 	# 상태창: 같은 확인 창 · 이야기 인물은 회색
 	s.select_person("p:%d" % int(tobin.id))
 	await _frames()

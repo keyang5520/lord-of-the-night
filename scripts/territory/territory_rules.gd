@@ -396,6 +396,9 @@ static func act_off(key: String) -> bool:
 @export var dismiss_house_mood: int = -5
 @export var dismiss_partner_days: int = 5
 @export var dismiss_house_days: int = 3
+## 부부가 갈라짐 「짝과 헤어짐」 (면접에서 한 명만 받음 · 부부 한 명을 떠나보냄): 남은 사람 기분 · 날수 (임시)
+@export var couple_split_mood: int = -30
+@export var couple_split_days: int = 10
 
 @export_group("뱀파이어 식사 · 권속 (resources.md 2-3, thralls.md)")
 ## 하루 피: 영주 (영지 단계별, C-050) · 혈족 5 · 구울 1. 해 질 녘 출발(또는 쉬기) 때 먹음. meal_lord는 옛 값 (안 씀)

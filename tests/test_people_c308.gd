@@ -85,10 +85,10 @@ func _arrivals() -> void:
 		var line: String = t.gate.morning_plan()
 		var n: int = 0
 		for a in t.gate.applicants:
-			n += GateLogic.card_people(a) if a.kind == "normal" else 0
+			n += 1 if a.kind == "normal" else 0
 		came.append(n)
 		if day == 3:
-			_check(t.gate.applicants[0].family.size() == 1 and line.contains("2명"), "3일은 부부 한 쌍 (%s)" % line)
+			_check(GateLogic.is_couple(t.gate.applicants[0]) and t.gate.applicants[0].couple == t.gate.applicants[1].couple and t.gate.total_today == 2 and line.contains("2명"), "3일은 부부 한 쌍 (%s)" % line)
 	_check(came == [1, 2, 1, 0, 1, 0, 2, 2, 3, 2, 0], "2~12일에 오는 사람 %s" % [came])
 	t.buildings = t.buildings.filter(func(b: Dictionary) -> bool: return not t.is_home(b))
 	t.gate.applicants.clear()
@@ -102,10 +102,8 @@ func _arrivals() -> void:
 	var guest: Dictionary = t.book.people[-1]
 	_check(String(guest.name) == name_9 and int(guest.home) == 0 and int(guest.get("home_pref", 0)) == 0, "받으면 노숙 · 집이 생기면 알아서 들어갈 사람")
 	_add(t, "hovel")
-	var pair: Dictionary = {"kind": "normal", "person": card.person, "family": [card.person]}
-	_check(t.gate.rough_text(pair).contains("한 명은"), "부부인데 침대 하나: %s" % t.gate.rough_text(pair))
 	_add(t, "hovel")
-	_check(t.gate.rough_text(pair) == "" and t.gate.rough_text(t.gate.applicants[0]) == "", "빈 침대가 생기면 그 줄은 없음")
+	_check(t.gate.rough_text(t.gate.applicants[0]) == "", "빈 침대가 생기면 그 줄은 없음")
 	t.book.assign_homes()
 	_check(int(guest.home) != 0, "집이 생기면 들어감")
 	var saved: Dictionary = t.gate.to_dict()

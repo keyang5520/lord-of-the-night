@@ -4,6 +4,7 @@ extends RefCounted
 ## 사람은 늘 면접으로 들어와요 (예전 매일 이주민 +2를 없앰). TerritoryLogic이 들고 있고, 화면을 모른다.
 ## 지원자: {kind: normal · suspicious · companion, person: 영지민 사전 (아직 명단 밖, 동료는 {}), unit: 동료 유닛 id,
 ##   sus_id: 수상한 지원자 id (garlic · clerk), title, quote, whisper, tip, suspicion, until: 떠나는 때 (clock()과 같은 분, 0 = 안 떠남, C-296)}
+## 부부로 온 둘은 카드가 따로 (couple_up): couple 같은 열쇠 · mate_name 짝 이름 · mate_id 먼저 받은 짝의 영지민 번호 (0 = 아직 카드) · split 짝을 돌려보냈거나 짝이 떠남
 
 ## 기다리다 떠난 사람의 사건 기록 끝말 (C-296)
 const LEFT_TEXT: String = " 기다리다 떠났습니다."
@@ -59,10 +60,7 @@ func _pick(list: Array) -> String:
 func waiting() -> int:
 	if wanderers_waiting:
 		return 0
-	var n: int = 0
-	for a in applicants:
-		n += card_people(a)
-	return n
+	return applicants.size()
 
 
 ## 갈림길에 면접 볼 사람이 있음 (오늘 아침 면접을 아직 안 열었으면 열어 봄 — 아무도 없는 날이 대부분)
@@ -85,7 +83,7 @@ func open_today() -> Array[Dictionary]:
 	for unit_id: String in offers:
 		if companion_due(unit_id):
 			offered.append(unit_id)
-			applicants.insert(mini(1, applicants.size()), _make_companion(unit_id))
+			applicants.insert(2 if applicants.size() > 1 and is_couple(applicants[0]) and _mate_card(applicants[0]) == applicants[1] else mini(1, applicants.size()), _make_companion(unit_id))  # 부부 사이에는 안 끼움
 	total_today = applicants.size()
 	_stamp()
 	return applicants
@@ -132,8 +130,7 @@ func morning_plan() -> String:
 	for i in plan:
 		fresh.append(_make_skilled() if t.rng.randf() < r.skilled_applicant_chance else _make_normal(["m", "f"][i % 2]))
 	if t.day == 3 and plan == 2 and fresh.all(func(a: Dictionary) -> bool: return a.kind == "normal"):  # 3일은 부부 한 쌍
-		fresh[0].family = [fresh[1].person]
-		fresh.remove_at(1)
+		couple_up(fresh[0], fresh[1])
 	applicants.append_array(fresh)
 	if t.day >= r.suspicious_from_day and not table.suspicious.is_empty() and t.rng.randf() < r.suspicious_chance / 2.0:
 		applicants.append(_make_suspicious(table.suspicious[t.rng.randi_range(0, table.suspicious.size() - 1)]))
@@ -142,9 +139,67 @@ func morning_plan() -> String:
 	return "갈림길에 %s 사람이 %d명 왔습니다." % [r.gate_plan_why.get(t.day, "일자리를 찾는"), plan]
 
 
-## 카드 한 장의 사람 수 (부부 카드 2)
-static func card_people(a: Dictionary) -> int:
-	return 1 + Array(a.get("family", [])).size()
+# ── 부부로 온 둘 ──────────────────────────────────────
+
+## 두 지원자를 부부로 묶음 (카드는 한 사람에 한 장)
+static func couple_up(a: Dictionary, b: Dictionary) -> void:
+	for pair: Array in [[a, b], [b, a]]:
+		pair[0].couple = "pair_%d" % int(a.person.id)
+		pair[0].mate_name = String(pair[1].person.name)
+		pair[0].mate_id = 0
+		pair[0].split = false
+
+
+## 부부로 온 보통 지원자인가 (1일 떠돌이는 따로, accept_wanderers)
+static func is_couple(a: Dictionary) -> bool:
+	return a.kind == "normal" and String(a.get("couple", "")) != ""
+
+
+## 아직 카드로 기다리는 짝 ({} = 없음)
+func _mate_card(a: Dictionary) -> Dictionary:
+	if is_couple(a):
+		for o in applicants:
+			if is_couple(o) and o.couple == a.couple and int(o.person.id) != int(a.person.id):
+				return o
+	return {}
+
+
+## 먼저 받아서 지금 영지에 사는 짝 ({} = 없음)
+func _mate_here(a: Dictionary) -> Dictionary:
+	return _terr().book.by_id(int(a.mate_id)) if is_couple(a) and int(a.get("mate_id", 0)) != 0 else {}
+
+
+## 카드의 짝 줄 ("" = 부부가 아님 · 받은 짝이 그 사이 영지를 떠남)
+func couple_text(a: Dictionary) -> String:
+	if not is_couple(a):
+		return ""
+	if bool(a.get("split", false)):
+		return "짝과 헤어짐 · 받으면 %s" % _split_text()
+	if _mate_card(a).is_empty() and _mate_here(a).is_empty():
+		return ""
+	return "♥ %s 부부" % BattleTypes.josa(String(a.mate_name), "과", "와")
+
+
+## 돌려보내면 먼저 받은 짝이 치르는 값 「한스 기분 −30 (10일)」 ("" = 없음)
+func reject_text(a: Dictionary) -> String:
+	var mate: Dictionary = _mate_here(a)
+	return "%s %s" % [mate.name, _split_text()] if not mate.is_empty() else ""
+
+
+func _split_text() -> String:
+	var r: TerritoryRules = _terr().rules
+	return "기분 −%d (%d일)" % [absi(r.couple_split_mood), r.couple_split_days]
+
+
+## 이 지원자를 안 받게 됨 (돌려보냄 · 기다리다 떠남, 명단에서 뺀 뒤에 부름): 받은 짝은 슬퍼하고, 기다리는 짝은 헤어진 카드가 됨
+func _part(a: Dictionary) -> void:
+	var card: Dictionary = _mate_card(a)
+	if not card.is_empty():
+		card.split = true
+		return
+	var mate: Dictionary = _mate_here(a)
+	if not mate.is_empty():
+		_terr().book.add_split(mate)
 
 
 ## 이 동료가 오늘 갈림길에 오나: 정한 날(돌려보냈으면 다시 오는 날)이 됐고, 필요한 건물이 있음 (마르타 = 식당을 지은 다음 날 면접)
@@ -380,32 +435,37 @@ func home_choices(a: Dictionary) -> Array[Dictionary]:
 		var data: BuildingData = TerritoryLogic.building_data(b.id)
 		var living: Array[Dictionary] = t.book.residents_of(b.uid)
 		var beds: int = t.home_beds(b)
-		if t.book.living_in(int(b.uid)) + card_people(a) > beds:
+		if t.book.living_in(int(b.uid)) >= beds:
 			continue
 		var heart: bool = beds == 2 and data.rooms <= 1 and living.size() == 1 and String(living[0].gender) != String(a.person.gender)
 		var text: String = "%s (%d/%d)" % [t.home_name(b), t.book.living_in(int(b.uid)), beds]
 		if not living.is_empty():  # ♥는 서로 좋아하는 사이에만 (C-256): 글은 이름만
 			text += " · " + ", ".join(living.map(func(o: Dictionary) -> String: return o.name))
 		var sleep: int = t.home_sleep(b)
-		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep})
+		list.append({"uid": b.uid, "text": text, "heart": heart, "sleep": sleep, "free": beds - t.book.living_in(int(b.uid))})
 	list.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return int(x.sleep) > int(y.sleep) if int(x.sleep) != int(y.sleep) else int(x.uid) < int(y.uid))
 	return list
 
 
-## 기본으로 골라 둘 집: 잠 회복이 좋은 빈 침대 먼저, 없으면 0 (집 없이 = 노숙, C-068)
+## 기본으로 골라 둘 집: 잠 회복이 좋은 빈 침대 먼저, 없으면 0 (집 없이 = 노숙, C-068).
+## 부부: 먼저 받은 짝의 집에 자리가 있으면 그 집 · 짝이 아직 기다리면 침대가 둘 빈 집 먼저
 func default_home(a: Dictionary) -> int:
 	var list: Array[Dictionary] = home_choices(a)
+	var mate: Dictionary = _mate_here(a)
+	var pair_waits: bool = not _mate_card(a).is_empty()
+	for c: Dictionary in list:
+		if (not mate.is_empty() and int(c.uid) == int(mate.home)) or (pair_waits and int(c.free) >= 2):
+			return int(c.uid)
 	return int(list[0].uid) if not list.is_empty() else 0
 
 
-## 받으면 바닥에서 자게 되는 카드에 붙는 한 줄 (C-339, "" = 침대가 됨 · 영지민이 아님). 부부는 따로 자도 침대 둘이면 됨 (근무가 끝나면 assign_homes가 나눠 넣음)
+## 받으면 바닥에서 자게 되는 카드에 붙는 한 줄 (C-339, "" = 침대가 됨 · 영지민이 아님)
 func rough_text(a: Dictionary) -> String:
 	if a.kind in ["companion", "hunter"]:
 		return ""
-	var free: int = _terr().free_adult_beds()
-	if free >= card_people(a):
+	if _terr().free_adult_beds() > 0:
 		return ""
-	return "빈 침대가 %s 바닥에서 잡니다 (기분 %d)" % ["없어" if free == 0 else "모자라 한 명은", _terr().rules.mood_values.slept_rough]
+	return "빈 침대가 없어 바닥에서 잡니다 (기분 %d)" % _terr().rules.mood_values.slept_rough
 
 
 # ── 기다리다 떠나기 (C-296) ───────────────────────────
@@ -437,10 +497,9 @@ func leave_tick() -> Array[String]:
 			reject(i)  # 옛 동료 카드는 이틀 뒤 다시 옴
 		else:
 			applicants.remove_at(i)
+			_part(a)
 		total_today = maxi(total_today - 1, 0)
 		var who: String = String(a.title) if a.kind == "companion" else String(a.person.name)
-		for member: Dictionary in a.get("family", []):
-			who = BattleTypes.josa(who, "과 ", "와 ") + String(member.name)
 		lines.append(BattleTypes.josa(who, "이", "가") + LEFT_TEXT)
 	return lines
 
@@ -463,7 +522,7 @@ func leaving_soon() -> Dictionary:
 		if soon.is_empty() or int(a.until) < int(soon.until):
 			soon = {"people": 0, "until": int(a.until)}
 		if int(a.until) == int(soon.until):
-			soon.people += card_people(a)
+			soon.people += 1
 	return soon
 
 
@@ -526,15 +585,16 @@ func accept(index: int, home_uid: int = AUTO_HOME) -> String:
 		t.book.set_home(p, home_uid)
 	var line: String = "%s 받았습니다. (%s · %s)" % [BattleTypes.josa(String(p.name), "을", "를"), t.book.job_text(p),
 		t.book.place_text_short(p)]
-	var members: Array = a.get("family", [])
-	for member: Dictionary in members:  # 부부 · 가족 카드 (C-031 ④): 같은 집에, 일은 없음 (C-241)
-		var q: Dictionary = t.book.add(member)
-		if members.size() == 1 and String(q.gender) != String(p.gender):  # 부부 (C-256)
-			p.spouse = int(q.id)
-			q.spouse = int(p.id)
-		if int(p.home) != 0:
-			t.book.set_home(q, int(p.home))
-		line += " + %s (%s)" % [q.name, t.book.job_text(q)]
+	if is_couple(a):
+		var card: Dictionary = _mate_card(a)
+		var mate: Dictionary = _mate_here(a)
+		if bool(a.get("split", false)):  # 짝을 먼저 돌려보냄
+			t.book.add_split(p)
+		elif not card.is_empty():
+			card.mate_id = int(p.id)
+		elif not mate.is_empty():  # 둘 다 받음: 부부 (C-256)
+			p.spouse = int(mate.id)
+			mate.spouse = int(p.id)
 	if fee > 0:
 		line += " 계약금 금화 %d · 품삯 하루 %d" % [fee, t.wages.star_wage(p)]
 	if int(a.suspicion) > 0:
@@ -551,6 +611,7 @@ func reject(index: int) -> String:
 		return ""
 	var a: Dictionary = applicants[index]
 	applicants.remove_at(index)
+	_part(a)
 	if a.kind == "companion" or a.kind == "hidden":
 		offered.erase(a.unit)
 		retry[a.unit] = _terr().day + _terr().rules.gate_companion_retry_days
@@ -560,7 +621,7 @@ func reject(index: int) -> String:
 	return "%s 돌려보냈습니다." % BattleTypes.josa(String(a.person.name), "을", "를")
 
 
-## C-031 ④ 「모두 받기」 (C-241): 남은 보통 · 부부 카드를 노는 영지민 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
+## C-031 ④ 「모두 받기」 (C-241): 남은 보통 지원자를 노는 영지민 · 기본 집(잠 회복이 좋은 빈 침대 → 노숙)으로. 수상한 지원자 · 동료는 남김. 받은 사람 수
 func accept_all() -> int:
 	var n: int = 0
 	var i: int = 0
@@ -569,14 +630,17 @@ func accept_all() -> int:
 		if a.kind != "normal" or int(a.get("fee", 0)) > 0:  # 계약금이 드는 사람은 따로 물어봄 (C-186)
 			i += 1
 			continue
-		n += card_people(a)
+		n += 1
 		accept(i, AUTO_HOME)
 	return n
 
 
 ## 남은 일반 지원자를 모두 돌려보냄 (동료는 남김)
 func reject_rest() -> void:
-	applicants = applicants.filter(func(a: Dictionary) -> bool: return a.kind == "companion" or a.kind == "hidden")
+	var gone: Array[Dictionary] = applicants.filter(func(a: Dictionary) -> bool: return not a.kind in ["companion", "hidden"])
+	applicants = applicants.filter(func(a: Dictionary) -> bool: return a.kind in ["companion", "hidden"])
+	for a in gone:
+		_part(a)
 
 
 ## 받은 동료 id (한 번만)
@@ -597,6 +661,7 @@ func to_dict() -> Dictionary:
 func load_dict(d: Dictionary) -> void:
 	var book: ResidentBook = _terr().book
 	applicants.clear()
+	var split_cards: int = 0
 	for raw: Dictionary in d.get("applicants", []):
 		var a: Dictionary = raw.duplicate(true)
 		a.person = book.normalize_person(a.person) if not Dictionary(a.get("person", {})).is_empty() else {}
@@ -607,14 +672,28 @@ func load_dict(d: Dictionary) -> void:
 			a.until = int(a.until)
 		for key in ["kind", "unit", "sus_id", "title", "quote", "whisper", "tip"]:
 			a[key] = String(a.get(key, ""))
+		if a.has("mate_name"):
+			a.mate_id = int(a.get("mate_id", 0))
+			a.split = bool(a.get("split", false))
 		applicants.append(a)
+		var family: Array = a.get("family", [])  # 옛 저장의 부부 카드 한 장 → 두 장 (떠나는 때는 같게)
+		a.erase("family")
+		if not family.is_empty():
+			var q: Dictionary = book.normalize_person(family[0])
+			var second: Dictionary = {"kind": "normal", "person": q, "unit": "", "sus_id": "", "title": "", "quote": _pick(table.quotes.get(top_skill(q), [])),
+				"whisper": _pick(table.whispers.get(q.taste, [])), "tip": "", "suspicion": 0, "fee": 0, "notice": false}
+			if a.has("until"):
+				second.until = a.until
+			couple_up(a, second)
+			applicants.append(second)
+			split_cards += 1
 	var posted: Array = d.get("notice", [-1, -1, ""])
 	notice_day = int(posted[0])
 	notice_at = int(posted[1])
 	notice_skill = String(posted[2])
 	notice_count = int(posted[3]) if posted.size() > 3 else 1  # 옛 저장: 붙인 날이면 한 번
 	gate_day = int(d.get("gate_day", -1))
-	total_today = int(d.get("total_today", 0))
+	total_today = int(d.get("total_today", 0)) + split_cards
 	accepted_today = int(d.get("accepted_today", 0))
 	wanderers_waiting = bool(d.get("wanderers_waiting", false))
 	turned_away = int(d.get("turned_away", 0))
