@@ -1,10 +1,10 @@
 extends Control
 ## 1막 끝 화면 (C-119, story/act1.md 4장). RunState.act_over로 갈림:
-##   "won:<영지>"       결전 승리 — 케일 남작령이면 7장면 (반지 · 남작 처리 고르기 · 깃발 · 명령서 · 카시안 · 은빛 행렬 · 「나라를 지으시죠」, C-132)
+##   "won:<영지>"       결전 승리 — 움직이는 장면 「남작의 성」 → 글 한 장 (모닥불) → 「돌아온 마을 · 수도 기록청」 (단계표 EndingPlay, 재생 EndingCutscene) → 메뉴
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
 ## 이긴 판을 끝까지 본 저장을 다시 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] (C-224)
-## 글을 한 장씩 넘기고, 끝에 [메뉴로]. 진 판은 저장을 지우지 않고 마지막 장에서 「앞선 새벽으로」 되돌아감 (하루 앞 · 그날 새벽)
+## 진 판은 글을 한 장씩 넘기고, 끝에 [메뉴로]. 저장을 지우지 않고 마지막 장에서 「앞선 새벽으로」 되돌아감 (하루 앞 · 그날 새벽)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 
@@ -14,19 +14,20 @@ var _won: bool = false
 var _title: Label
 var _text: Label
 var _next: Button
-## 케일 남작 처리 고르기 버튼 줄 (C-132, 고르기 줄에서만 보임)
-var _choices: HBoxContainer
+## 움직이는 장면 (없으면 글 화면)
+var _scene: EndingCutscene
+## 이긴 판의 두 장면 사이 (모닥불 한 장)인가
+var _between: bool = false
 ## 엔딩을 끝까지 봄 (field_flags, C-224)
 const SEEN_FLAG: String = "act1_ending_seen"
 var _again: Button
-var _lamp: GateLampArt
 ## 뒤에 깔린 도트 배경 (StoryArt) · 흐른 초 · 어둠에서 밝아지기
 var _art: Control
 var _done_card: ActDoneCard
 var _panel: PanelContainer
 var _place: String = ""
 var _people: Array = []
-## 붉은 등을 마을 문에 건 뒤인가 (그다음부터 문이 나오면 늘 켜져 있음)
+## 붉은 등이 마을 문에 걸려 있나 (「1막 완료」 화면)
 var _hung: bool = false
 var _clock: float = 0.0
 var _dark: float = 1.0
@@ -45,17 +46,15 @@ func _ready() -> void:
 		_build_dawns()
 	if _won and run.field_flags.has(SEEN_FLAG):
 		_show_done()
+	elif _won:
+		_play_hall()
 	else:
 		_show()
 
 
-## 넘겨 볼 글. 남작 처리를 이미 골랐으면 (보다가 끈 저장) 다시 묻지 않음
 func _read_lines() -> void:
 	var run: RunState = GameStore.now.run
 	_lines = EndingText.lines_for(run.act_over if run != null else "", run.current_day() if run != null else 0, run)
-	var chosen: String = _baron_choice()
-	if chosen != "":
-		_lines = EndingText.with_choice(_lines, chosen)
 
 
 ## 고른 남작 처리 id (아직이면 "")
@@ -83,10 +82,7 @@ func _show_done() -> void:
 	add_child(_done_card)
 	_place_done()
 	_again.visible = true
-	_choices.visible = false
-	_next.visible = true
 	_next.text = "메뉴로"
-	_index = _lines.size() - 1
 
 
 ## 결과 카드: 글 상자 위 빈자리 가운데
@@ -111,8 +107,34 @@ func _watch_again() -> void:
 	_title.visible = true
 	_text.custom_minimum_size.y = 62
 	_title.text = "1막 · 피의 깃발"
-	_index = 0
-	_show()
+	_hung = false
+	_play_hall()
+
+
+## 장면 1: 남작의 성. 이미 골랐으면 (보다가 끈 저장 · 다시 보기) 묻지 않고 고른 쪽
+func _play_hall() -> void:
+	_play(EndingPlay.hall(GameStore.now.run, _baron_choice(), _choose), func() -> void:
+		_between = true
+		_show())
+
+
+func _play_home() -> void:
+	_between = false
+	_play(EndingPlay.home(GameStore.now.run), _leave)
+
+
+func _play(steps: CutsceneData, after: Callable) -> void:
+	_panel.visible = false
+	_scene = EndingCutscene.new()
+	_scene.name = "EndingCutscene"
+	_scene.play(steps)
+	_scene.finished.connect(func() -> void:
+		_scene.queue_free()
+		_scene = null
+		_panel.visible = true
+		_dark = 1.0
+		after.call(), CONNECT_ONE_SHOT)
+	add_child(_scene)
 
 
 func _build_ui(over: String) -> void:
@@ -172,22 +194,6 @@ func _build_ui(over: String) -> void:
 	buttons.add_child(_again)
 	buttons.add_child(_next)
 	box.add_child(buttons)
-	_choices = HBoxContainer.new()
-	_choices.name = "EndingChoices"
-	_choices.alignment = BoxContainer.ALIGNMENT_CENTER
-	_choices.add_theme_constant_override("separation", 16)
-	_choices.visible = false
-	box.add_child(_choices)
-	for c: Dictionary in EndingText.BARON_CHOICES:
-		var pick := Button.new()
-		pick.name = "EndingChoice_" + String(c.id)
-		pick.text = "%s (%s)" % [c.label, c.path]
-		pick.focus_mode = Control.FOCUS_NONE
-		pick.custom_minimum_size = Vector2(220, 40)
-		pick.pressed.connect(_choose.bind(String(c.id)))
-		MoonTheme.style_button(pick, 8.0)
-		_choices.add_child(pick)
-
 
 ## 되돌아갈 새벽 버튼 (GameState.rewind_dawns): 하루 앞 새벽부터. 하나라도 있으면 끝에 세바스의 한 장을 더함
 func _build_dawns() -> void:
@@ -219,36 +225,17 @@ func _rewind(path: String) -> void:
 
 
 func _show() -> void:
-	var line: String = _lines[_index] if _index < _lines.size() else ""
-	var choosing: bool = line == EndingText.CHOICE
-	_text.text = EndingText.CHOICE_PROMPT if choosing else line
-	_show_lamp(EndingText.lamp_of(line))
+	var line: String = _lines[_index]
+	_text.text = line
 	var row: Array = EndingText.place_of(line)
 	_people = row.slice(1)
-	_hung = _hung or _lines.find(EndingText.LAMP_HUNG) in range(0, _index)
 	if not row.is_empty() and row[0] != _place:
 		_place = row[0]
 		_dark = 1.0
-	_choices.visible = choosing
-	_next.visible = not choosing
-	var last: bool = _index >= _lines.size() - 1
+	var last: bool = _index >= _lines.size() - 1 and not _between
 	_next.text = "메뉴로" if last else "▶"
 	if _dawns != null:
 		_dawns.visible = last
-
-
-## 성문 등 그림 (C-260): 빼앗은 등은 화면 가운데 크게 (불이 꺼지고 문장이 드러남), 다시 켠 등은 마을 문 들보에
-func _show_lamp(look: String) -> void:
-	if is_instance_valid(_lamp):
-		_lamp.queue_free()
-	_lamp = null
-	if look == "":
-		return
-	_lamp = GateLampArt.new(look, look != "red", false)
-	add_child(_lamp)
-	move_child(_lamp, _art.get_index() + 1)
-	_lamp.size = _lamp.custom_minimum_size
-	_lamp.position = Vector2((size.x - _lamp.size.x) / 2.0, 82.0 if look == "red" else 6.0)
 
 
 func _process(delta: float) -> void:
@@ -259,7 +246,7 @@ func _process(delta: float) -> void:
 
 func _draw_art() -> void:
 	var lit: int = GameStore.now.run.rescue_log.oath_done.size() if GameStore.now.run != null else 0
-	StoryArt.draw(_art, _art.size, _place, _clock, {"shadow": 0.9, "lit": lit, "hung": _hung and _lamp == null})
+	StoryArt.draw(_art, _art.size, _place, _clock, {"shadow": 0.9, "lit": lit, "hung": _hung})
 	for i in _people.size():
 		if String(_people[i]) != "":
 			StoryArt.person(_art, _art.size, String(_people[i]).get_slice("/", 0), String(_people[i]).get_slice("/", 1) if String(_people[i]).contains("/") else "", i == 0, _panel.position.y + DialogBox.PORTRAIT_SINK, minf(300.0, _art.size.y * 0.46), true, 0.05)
@@ -269,29 +256,34 @@ func _draw_art() -> void:
 		_art.draw_rect(Rect2(Vector2.ZERO, _art.size), Color(0, 0, 0, _dark))
 
 
-## 케일 남작 처리 (C-132): 고른 것을 런에 남기고 (2막에 흔적) 그 뒷글로 바꿔 보임
+## 케일 남작 처리 (C-132): 고른 것을 런에 남김 (2막에 흔적)
 func _choose(id: String) -> void:
 	var run: RunState = GameStore.now.run
-	if run != null:
-		for c: Dictionary in EndingText.BARON_CHOICES:
-			run.field_flags.erase(Flags.ACT1_BARON + String(c.id))
-		run.field_flags[Flags.ACT1_BARON + id] = true
+	for c: Dictionary in EndingText.BARON_CHOICES:
+		run.field_flags.erase(Flags.ACT1_BARON + String(c.id))
+	run.field_flags[Flags.ACT1_BARON + id] = true
+	GameStore.now.save_run()
+
+
+## 끝까지 봄 → 메뉴
+func _leave() -> void:
+	if _won and not GameStore.now.run.field_flags.has(SEEN_FLAG):
+		GameStore.now.run.field_flags[SEEN_FLAG] = true
 		GameStore.now.save_run()
-	_lines = EndingText.with_choice(_lines, id)
-	_show()
+	GameStore.now.night_map = null
+	GameStore.now.field_encounter = null
+	GameStore.now.hunters_battle = false
+	if not _won:
+		GameStore.now.run = null
+	get_tree().change_scene_to_file(MENU_SCENE)
 
 
 func _advance() -> void:
-	if _index >= _lines.size() - 1:
-		if _won and not GameStore.now.run.field_flags.has(SEEN_FLAG):
-			GameStore.now.run.field_flags[SEEN_FLAG] = true
-			GameStore.now.save_run()
-		GameStore.now.night_map = null
-		GameStore.now.field_encounter = null
-		GameStore.now.hunters_battle = false
-		if not _won:
-			GameStore.now.run = null
-		get_tree().change_scene_to_file(MENU_SCENE)
+	if _between:
+		_play_home()
+		return
+	if _won or _index >= _lines.size() - 1:
+		_leave()
 		return
 	_index += 1
 	_show()

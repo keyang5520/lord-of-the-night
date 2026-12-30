@@ -52,6 +52,7 @@ const AUDIT7: String = "audit7:"  # 7일 식탁에서 있었던 일
 const LIE: String = "lie:"  # 거짓말 줄기
 const LATE: String = "late:"  # 후반 며칠의 일
 const ERRAND_DAY: String = "errand_day:"  # 세바스 심부름을 보낸 날
+const FINALE_PARTY: String = "finale_party"  # 결전에 같이 간 사람들 (id를 쉼표로)
 const ACT1_BARON: String = "act1_baron:"  # 남작의 끝
 const RING: String = "ring:"  # 반지
 const TOLD: String = "told:"  # 한 번만 하는 말

@@ -5,7 +5,9 @@ class_name DialogBox
 
 const BAR_H: float = 56.0
 const NAMES: Dictionary = {"sebas": "세바스", "mirabel": "미라벨", "bram": "하겐", "otto": "감찰관 오토", "luka": "서기 루카", "baron": "케일 남작",
-	"h_bram": "하겐", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈", "hanna": "한나", "liese": "리제", "jonas": "요나스", "varg": "바르그", "niko": "어린 병사", "envoy": "남작의 사자"}
+	"h_bram": "하겐", "h_brann": "브란", "h_kas": "카스", "h_sera": "세라", "h_elin": "엘린", "finch": "핀치", "martha": "마르타", "tobin": "토빈", "hanna": "한나", "liese": "리제", "jonas": "요나스", "varg": "바르그", "niko": "어린 병사", "envoy": "남작의 사자", "cassian": "카시안"}
+## 얼굴을 안 보이는 사람: 초상 없이 이름표만
+const FACELESS: Array[String] = ["cassian"]
 ## 대화창 (도트 초상, 달밤의 성채 색): 아래 넓은 상자 · 초상이 상자 위로 섬 · 이름표는 초상 아래
 const BOX_H: float = 132.0
 const BOX_MARGIN: float = 56.0  # 상자 왼 · 오른 여백
@@ -52,7 +54,9 @@ static func draw_say(canvas: CanvasItem, view: Vector2, who: String, face: Strin
 	var box := Rect2(Vector2(BOX_MARGIN, view.y - BOX_BOTTOM - BOX_H), Vector2(view.x - BOX_MARGIN * 2.0, BOX_H))
 	draw_panel(canvas, box)
 	var text_rect := Rect2(box.position + Vector2(28, 0), Vector2(box.size.x - 56, box.size.y))
-	if who != "":
+	if FACELESS.has(who):
+		draw_name_plate(canvas, Vector2(box.position.x + 28.0 + NAME_W / 2.0, box.position.y), String(NAMES[who]))
+	elif who != "":
 		var left: bool = Portraits.on_left(who)  # 세바스 · 그 밖은 왼쪽 · 미라벨 오른쪽
 		var pr: Rect2 = draw_portrait(canvas, view, box, left, Portraits.texture(face), who)
 		draw_name_plate(canvas, Vector2(pr.get_center().x, box.end.y - NAME_H * 0.5), String(NAMES.get(who, who)))

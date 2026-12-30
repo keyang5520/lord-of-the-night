@@ -208,11 +208,12 @@ func _test_trust() -> void:
 	_check(LieThread.sees_back_door(run), "가까운 움막: 뒷문이 보임")
 	run.field_flags["jonas_end"] = "truth"
 	var good: String = "|".join(EndingText.lines_for("won:east", 12, run))
+	_check(EndingText.village(run) == "trusted", "믿게 한 판: 창문이 켜짐")
 	run.field_flags.erase("lie:trust")
 	run.field_flags["lie:said:wine"] = "pray"
 	run.field_flags["jonas_end"] = "dream"
 	var other: String = "|".join(EndingText.lines_for("won:east", 12, run))
-	_check(good.contains("모두가 맞다고") and good.contains("붉은 장갑") and other.contains("요정이다") and not other.contains("모두가 맞다고"), "결말 두 장이 판마다 다름")
+	_check(good.contains("붉은 장갑") and other.contains("요정이다") and EndingText.village(run) == "slip", "모닥불과 창문이 판마다 다름")
 	_check(EndingText.done_text("잿불령", 12, 8, 20, "jailed", run).contains("내가 한 말"), "1막 완료 화면에 이 판의 거짓말")
 
 

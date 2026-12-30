@@ -1,31 +1,14 @@
 class_name EndingText
 extends RefCounted
-## 1막 끝 화면의 글 (C-119 · C-132, story/act1.md 4장). 화면 (ending_scene.gd)과 떼어 화면 없이도 테스트
+## 1막 끝 화면의 글 (C-119 · C-132, story/act1.md 4장). 화면 (ending_scene.gd)과 떼어 화면 없이도 테스트.
+## 이긴 판의 움직이는 장면은 EndingPlay, 여기에는 그 사이의 글 한 장 (모닥불)과 진 판의 글.
 
-## 이 줄이 오면 화면이 [▶] 대신 고르기 버튼을 보임 (케일 남작 처리, C-132)
-const CHOICE: String = "@choice"
-## 남작 처리 고르기 (C-132): 글만 · 2막에 흔적 — 런의 field_flags에 「act1_baron:<id>」를 남김
+## 남작 처리 고르기 (C-132): 2막에 흔적. 런의 field_flags에 「act1_baron:<id>」를 남김
 const BARON_CHOICES: Array[Dictionary] = [
-	{"id": "drank", "label": "피를 마신다", "path": "공포의 길",
-		"text": "미라벨이 남작의 목덜미를 잡는다. 비명은 길지 않았다. 반지 낀 손이 바닥에서 한 번 떨리고 멈춘다. \"겁 맛이었어.\" 미라벨이 입을 헹군다. \"그게 다였어.\""},
-	{"id": "jailed", "label": "감옥에 가둔다", "path": "자애의 길",
-		"text": "남작은 지하 감옥으로 끌려간다. 하룻밤 만에 벽에 길을 그린다. 기사단이 올 길이다. 미라벨은 계단에 등을 하나 걸어 준다. 바람이 불면 꺼지는, 보통 등이다."},
+	{"id": "drank", "label": "피를 마신다", "path": "공포의 길"},
+	{"id": "jailed", "label": "감옥에 가둔다", "path": "자애의 길"},
 ]
-## 고르기 위에 보일 글
-const CHOICE_PROMPT: String = "떨고 있는 남작을 내려다본다. 이 자를 어떻게 할까."
-
-
-## 새 이야기에만 있는 장면 (C-260)
-const LAMP_TAKEN: String = "불이 꺼진 성문 등을 미라벨이 들어 올린다. 칼로 긁어 낸 자리 아래, 붉은 달이 그대로 있다. \"…찾았다. 집에 가자.\""
-static var LAMP_HUNG: String = GameText.table("ending_text", "LAMP_HUNG")
-## 어머니의 일기 마지막 장 · 카시안의 목검 (2일 → 11일 서명)과 다음 막의 한마디
-const DIARY_LAST: String = "젖어 붙어 있던 어머니의 일기, 마지막 장이 떨어진다. 「오늘 밤이 마지막이라면, 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」 미라벨은 넘길 장이 없는 일기를 오래 들고 서 있다."
-const SWORD_LAST: String = "등 아래, 문 바로 안쪽에 목검을 세워 둔다. \"문을 열어 준 애니까, 닫는 법도 물어봐야지.\" 세바스가 고개를 숙인다. \"숨을 시간은 끝났습니다, 아가씨. 이제… 나라를 지으시죠.\""
-## 고르기 앞: 7년을 쫓은 사람과의 짧은 대화
-const BARON_TALK: String = "\"그 밤, 길이 어둡지는 않았어?\" 미라벨이 묻는다. \"…밝았소. 창문에서 영애가 손을 흔드셨소. 손님인 줄 알고.\" 남작은 한참 만에 말한다. \"…나도 흔들었소. 하나도 안 변하셨더군. 그래서 아닌 줄 알았소. 사람이라면 스물이 넘었을 텐데.\" 그리고 한참 뒤에. \"성문은 두드리지도 않았소. 안에서 열렸으니까.\""
-
-## 마을이 문을 여는가: 믿게 한 말 (LieThread.trusted) · 공포의 길 · 말이 어긋난 판. %s = 첫날의 핑계
-static var VILLAGE_END: Dictionary = GameText.dict("ending_text", "VILLAGE_END")
+const CHOICE_PROMPT: String = "이 사람을 어떻게 할까."
 ## 4일 밤 모닥불의 끝 (LieThread jonas_end). "" = 못 만남
 static var FIRE_END: Dictionary = GameText.dict("ending_text", "FIRE_END")
 
@@ -33,52 +16,25 @@ static var FIRE_END: Dictionary = GameText.dict("ending_text", "FIRE_END")
 const REWIND: String = "관 뚜껑이 열린다. 세바스가 식은 차를 치우고 새 차를 내려놓는다. \"악몽을 꾸셨습니까, 아가씨. …꿈이었다면, 아직 고칠 수 있겠군요.\""
 
 
-## 끝 종류 (RunState.act_over: won:<영지> · exposed · conquered:<영지>)마다 넘겨 볼 글
-## 이긴 판은 열 장. 가운데 두 장 (모닥불 · 마을)은 이 판의 선택에 따라 다름. 등을 문에 다는 장은 끝에서 둘째
+## 끝 종류 (RunState.act_over: won:<영지> · exposed · conquered:<영지>)마다 넘겨 볼 글. 이긴 판은 두 장면 사이의 모닥불 한 장
 static func lines_for(over: String, day: int, run: RunState = null) -> PackedStringArray:
 	if not over.begins_with("won"):
 		return _lost_lines(over, day)
-	var fin: Dictionary = (load(RunState.FRONTIER_MAP) as NightMapData).finale.get(NightMapLogic.ACT1_FINALE_REALM, {})
-	var how: String = "slip"
-	var fire: String = ""
-	if run != null and run.territory != null:
-		how = "fear" if RulePath.of(run.territory) == "fear" else "trusted" if LieThread.trusted(run) else "slip"
-		fire = String(run.field_flags.get(Flags.JONAS_END, ""))
-	return PackedStringArray([
-		LAMP_TAKEN,
-		"%s 무릎을 꿇고 %s 바닥에 내려놓는다. \"나는 길만 알려 줬어! 불은 카시안이 질렀다!\"" % [BattleTypes.josa(String(fin.get("lord", "남작")), "이", "가"), BattleTypes.josa(String(fin.get("symbol", "인장 반지")), "을", "를")],
-		BARON_TALK,
-		CHOICE,
-		String(FIRE_END.get(fire, FIRE_END[""])),
-		String(VILLAGE_END[how]) % LieThread.said(run) if how == "trusted" else String(VILLAGE_END[how]),
-		"수도 기록청. 은서약 기사단장 카시안 발레르가 변경 장부를 넘기다 멈춘다. 「잿불령 · 미라벨 에버른 · 병약함 · 문제없음.」 그가 장부를 덮는다. \"…너무 평범하군.\" 그 옆에 봉인된 명령서 한 장. 「정화령 2차. 해빙기에 출발.」",
-		DIARY_LAST,
-		LAMP_HUNG,
-		SWORD_LAST,
-	])
+	var fire: String = String(run.field_flags.get(Flags.JONAS_END, "")) if run != null else ""
+	return PackedStringArray([String(FIRE_END.get(fire, FIRE_END[""]))])
 
 
-## 남작을 어떻게 했는지 고른 뒤: 고르기 줄을 뒷글로 바꿈
-static func with_choice(lines: PackedStringArray, id: String) -> PackedStringArray:
-	var out: PackedStringArray = lines.duplicate()
-	var at: int = out.find(CHOICE)
-	if at >= 0 and choice_text(id) != "":
-		out[at] = choice_text(id)
-	return out
-
-
-## 그 줄에 같이 보일 성문 등 (GateLampArt.look, 없으면 "")
-static func lamp_of(line: String) -> String:
-	return {LAMP_TAKEN: "out", LAMP_HUNG: "red"}.get(line, "")
+## 마을이 창문을 여는가: "fear" 공포의 길 · "trusted" 믿게 한 말 (LieThread.trusted) · "slip" 말이 어긋난 판
+static func village(run: RunState) -> String:
+	if run.territory != null and RulePath.of(run.territory) == "fear":
+		return "fear"
+	return "trusted" if LieThread.trusted(run) else "slip"
 
 
 ## 그 줄의 뒤에 깔 도트 배경 (StoryArt.BACKS) · 왼쪽 사람 · 오른쪽 사람 ("인물/표정", 없으면 ""). 못 찾으면 앞 장의 배경을 그대로
-const PLACES: Array[Array] = [["나도 흔들었소", "hall", "baron", "mirabel/troubled"],
-	["마을 창문", "gate_home", "tobin", "mirabel/flustered"], ["한나의 집에", "gate_home", "hanna", "mirabel/troubled"], ["한나가 문 앞에", "gate_home", "hanna", "mirabel/troubled"],
+const PLACES: Array[Array] = [["한나의 집에", "gate_home", "hanna", "mirabel/troubled"], ["한나가 문 앞에", "gate_home", "hanna", "mirabel/troubled"],
 	["남쪽에서 편지가", "supper", "sebas/worried", "mirabel/troubled"], ["요나스네 굴뚝", "gate_home", "liese", "mirabel/pout"], ["요나스가 모닥불", "gate_home", "jonas", "mirabel/troubled"], ["숲길의 모닥불", "gate_home", "", "mirabel/troubled"],
-	["불이 꺼진 성문 등", "gate_stone", "", ""], ["무릎을 꿇고", "hall", "baron", "mirabel/fang"], ["@choice", "hall", "baron", "mirabel/fang"], ["남작의 목덜미", "hall", "", "mirabel/fang"],
-	["지하 감옥으로", "cellar", "baron", "mirabel/troubled"], ["마을 문에 등을", "gate_home", "", ""], ["수도 기록청", "archive", "", ""], ["어머니의 일기", "cellar", "", "mirabel/troubled"],
-	["나라를 지으", "gate_home", "sebas/smile", "mirabel/smug"], ["갈림길을 넘었다", "burning", "", ""], ["영주 집 문을 부쉈다", "burning", "", ""], ["관 뚜껑이 열린다. 세바스", "cellar", "sebas", ""]]
+	["갈림길을 넘었다", "burning", "", ""], ["영주 집 문을 부쉈다", "burning", "", ""], ["관 뚜껑이 열린다. 세바스", "cellar", "sebas", ""]]
 
 
 ## 그 줄의 [배경, 왼쪽, 오른쪽] (없으면 빈 배열)
@@ -117,11 +73,3 @@ static func done_text(place: String, day: int, level: int, residents: int, baron
 		"",
 		"2막은 아직 준비 중입니다. 이 저장은 지워지지 않습니다.",
 	]))
-
-
-## 남작 처리 고르기의 뒷글 (없는 id면 "")
-static func choice_text(id: String) -> String:
-	for c: Dictionary in BARON_CHOICES:
-		if String(c.id) == id:
-			return String(c.text)
-	return ""

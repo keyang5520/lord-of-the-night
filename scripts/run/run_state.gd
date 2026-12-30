@@ -2204,6 +2204,7 @@ func _dwarf_dawn(night: NightMapLogic, notes: Array[String]) -> void:
 		notes.append("세바스: %s이 성으로 옵니다. **%d일 뒤 밤**입니다. 그 밤을 못 넘기면… 끝입니다, 아가씨." % [String((armies.get(night.finale_realm, {}) as Dictionary).get("army", "그들")), r.counter_delay_days])
 	if night.finale_result == "won":  # 결전 승리 = 1막 끝
 		act_over = "won:" + night.finale_realm
+		field_flags[Flags.FINALE_PARTY] = ",".join(PackedStringArray(night.party_ids))
 	_suspicion_warnings(notes)
 
 

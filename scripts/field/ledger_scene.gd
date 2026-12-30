@@ -19,7 +19,7 @@ static func build(run: RunState, party: Array[String], day: int) -> CutsceneData
 	data.id = "varg_ledger"
 	data.title = "금니의 장부"
 	data.end_view = "territory"
-	var mates: Array[Dictionary] = _mates(run, party)
+	var mates: Array[Dictionary] = mates_of(run, party)
 	var voice: Dictionary = _voice(mates)
 	var steps: Array = _camp(mates, day)
 	steps.append_array(_coin(String(run.field_flags.get(Flags.VARG_COIN, ""))))
@@ -31,7 +31,7 @@ static func build(run: RunState, party: Array[String], day: int) -> CutsceneData
 
 
 ## 그 밤에 같이 나온 동료 [{id, name}], 카스가 있으면 맨 앞 (장부를 같이 읽음)
-static func _mates(run: RunState, party: Array[String]) -> Array[Dictionary]:
+static func mates_of(run: RunState, party: Array[String]) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id: String in party:
 		var h: Dictionary = run.hunter(id)

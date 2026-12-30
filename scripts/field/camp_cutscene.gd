@@ -1,6 +1,6 @@
 class_name CampCutscene
 extends MapCutscene
-## 밤 지도 위에 덮는 야영지 연출: 영지 지도 없이 전투 배경 한 장 앞에서 MapCutscene의 단계 (말 · 걷기 · 금화 …)를 재생.
+## 밤 지도 위에 덮는 야영지 연출 (1막 엔딩 EndingCutscene이 이어 씀): 영지 지도 없이 전투 배경 한 장 앞에서 MapCutscene의 단계 (말 · 걷기 · 금화 …)를 재생.
 ## 더 아는 단계 (go · arrive · horse · paper · still, act의 book · lean_to)는 CutsceneData 머리말에.
 
 ## 그림은 장면이 끝날 때까지 쥐고 있음 (그리는 함수에서만 부르면 흰 화면이 됨)
@@ -79,9 +79,9 @@ func _play_step(s: Dictionary) -> void:
 			var had: Array = [_paper.shown, not (_paper.note as Array).is_empty()] if same else [0, false]
 			# t = 펼친 뒤 · k = 이번 줄들이 나온 뒤 흐른 초, from = 앞서 보이던 줄 수
 			_paper = {"title": s.title, "lines": s.lines, "shown": int(s.show), "red": int(s.red), "kid": bool(s.get("kid", false)), "bill": bool(s.get("bill", false)),
-				"note": s.get("note", []), "t": float(_paper.t) if same else 0.0, "k": 0.0, "from": had[0], "had_note": had[1]}
+				"torn": bool(s.get("torn", false)), "note": s.get("note", []), "t": float(_paper.t) if same else 0.0, "k": 0.0, "from": had[0], "had_note": had[1]}
 		"still":
-			_still = {"t": 0.0, "sec": float(s.sec)}
+			_still = {"t": 0.0, "sec": float(s.sec), "tex": load(String(s.art)) if s.has("art") else WAVE}
 			_wait_left = float(s.sec)
 			_busy = true
 		_:
@@ -132,7 +132,7 @@ func _actor_art(id: String, file: String) -> Texture2D:
 
 func _draw() -> void:
 	var px: float = dot()
-	_draw_camp(px)
+	_draw_back(px)
 	var ids: Array = _actors.keys()
 	ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
 	for id: String in ids:
@@ -147,10 +147,11 @@ func _draw() -> void:
 		_draw_paper()
 	if not _still.is_empty():
 		_draw_still()
+	_draw_over()
 	super()  # 밝아지기 · 검은 띠 · 자막 · 대화창
 
 
-func _draw_camp(px: float) -> void:
+func _draw_back(px: float) -> void:
 	var mid: Vector2 = _middle(px)
 	draw_texture_rect(CAMP, Rect2(mid + CAMP_AT * px, Vector2(CAMP.get_size()) * px), false, CAMP_LIGHT)
 	var at: Vector2 = mid + FIRE_AT * px
@@ -162,6 +163,11 @@ func _draw_camp(px: float) -> void:
 		var rect := Rect2(place(_horse) + Vector2(-0.4, 0.4) * CELL * px - Vector2(0, tall.y), tall)
 		_shadow(rect.position + Vector2(22, 66) * px, 16.0 * px)
 		draw_texture_rect(HORSE, rect, false)
+
+
+## 사람 · 종이 위, 대화창 밑에 덮는 것 (이어 쓰는 연출용)
+func _draw_over() -> void:
+	pass
 
 
 ## 손에 든 장부
@@ -184,10 +190,13 @@ func _draw_paper() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.0, 0.0, 0.03, 0.35 * e))
 	var r: Rect2 = paper_rect()
 	r.position.y -= (1.0 - e) * 60.0
-	draw_rect(r.grow(12), Color("1b1020", e))
-	draw_rect(r.grow(9), Color("5a3324", e))
+	if not bool(_paper.torn):
+		draw_rect(r.grow(12), Color("1b1020", e))
+		draw_rect(r.grow(9), Color("5a3324", e))
 	draw_rect(r, Color("1b1020", e))
 	draw_rect(r.grow(-3), Color("efe6cc" if bool(_paper.bill) else "e6d3a3", e))
+	if bool(_paper.torn):
+		_draw_torn(r.grow(-3), e)
 	var font: Font = ThemeDB.fallback_font
 	draw_string(font, r.position + Vector2(24, 44), String(_paper.title), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("4a1c28", e))
 	var lines: Array = _paper.lines
@@ -215,6 +224,15 @@ func _draw_paper() -> void:
 		draw_set_transform(Vector2.ZERO)
 
 
+## 뜯긴 종이 한 장: 표지 없이 아래가 들쭉날쭉
+func _draw_torn(r: Rect2, e: float) -> void:
+	const TEETH: int = 12
+	for ink: bool in [true, false]:  # 테두리를 다 깐 뒤 종이
+		for i in TEETH:
+			var tooth := Rect2(r.position.x + i * r.size.x / TEETH, r.end.y - 1.0, r.size.x / TEETH, 4.0 + float(i * 7 % 5) * 3.0)
+			draw_rect(tooth.grow_individual(3, 0, 3, 3) if ink else tooth, Color("1b1020" if ink else "e6d3a3", e))
+
+
 ## 새로 나오는 줄 가운데 i번째가 얼마나 보이나 (0 ~ 1)
 func _come(i: int) -> float:
 	return clampf((float(_paper.k) - i * ROW_GAP) * 3.0, 0.0, 1.0)
@@ -227,8 +245,9 @@ func _draw_still() -> void:
 	var view := Rect2(Vector2.ZERO, size)
 	if t > 0.2:
 		draw_rect(view, Color("08070c"))
-		var art: Vector2 = Vector2(WAVE.get_size()) * size.x / WAVE.get_width() * (1.0 + 0.05 * t)
-		draw_texture_rect(WAVE, Rect2((size - art) / 2.0, art), false)
+		var tex: Texture2D = _still.tex
+		var art: Vector2 = Vector2(tex.get_size()) * size.x / tex.get_width() * (1.0 + 0.05 * t)
+		draw_texture_rect(tex, Rect2((size - art) / 2.0, art), false)
 	var white: float = t / 0.2 if t < 0.2 else maxf(0.0, 1.0 - (t - 0.2) / 0.35)
 	if left < 0.25:
 		white = maxf(white, 1.0 - left / 0.25)

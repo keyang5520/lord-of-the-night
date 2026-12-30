@@ -26,6 +26,7 @@ extends Resource
 ##   memory {on} 회상: 배우 · 소품 · 집 · 카메라 · 하늘을 적어 두고 비움, 끄면 그대로 되돌림 (MemoryVeil) · choice의 text가 ""이면 대화창 없이 단추만
 ## 「금니의 장부」 (LedgerScene, 밤 지도 위 CampCutscene만 앎): go {id, path: [칸…], look: 멈춰서 볼 쪽} 기다리지 않고 걷기 · arrive 걷던 사람이 다 멈출 때까지
 ##   horse {at} 세워 둔 말 · paper {title, lines, show 보이는 줄 수, red 붉은 줄, kid 첫 줄이 서툰 큰 글씨, bill 영수증, note 여백 글 | 없으면 접음} · still {sec} 흰 번쩍임 사이의 그림 · act의 book 장부를 듦 · lean_to 그 기울기로 서서히
+## 「1막 엔딩」 (EndingPlay)의 단계는 EndingCutscene 머리말에.
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""
