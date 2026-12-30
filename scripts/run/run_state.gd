@@ -863,7 +863,7 @@ func sync_duties() -> void:
 ## 오늘 낮 일이 바꾸는 피로 (쉬기 −, 나머지 +)
 func duty_fatigue(id: String) -> int:
 	var r: TerritoryRules = territory_rules()
-	return {"train": r.training_fatigue, "guard": r.guard_fatigue, "lodge": r.lodge_fatigue}.get(duty_of(id), hunter_rest(id))
+	return {"train": r.training_fatigue, "guard": r.guard_fatigue, "lodge": r.lodge_fatigue}.get(duty_of(id), hunter_rest())
 
 
 ## 오늘 밤 나갈 때의 피로: 낮 일을 아직 셈하지 않았으면 미리 더해 봄
@@ -924,13 +924,10 @@ func _hunter_daytime(report: Array[String]) -> void:
 	sync_duties()
 
 
-## 쉬는 모험가의 하루 피로 (C-195): 사는 집의 잠 회복 × 10 (움막 −50 · 오두막 −60 · 대저택 −90 …), 집이 없으면 영주 집 바닥 −30
-func hunter_rest(id: String) -> int:
+## 쉬는 동료의 하루 피로: 길드에서 자면 −60 (길드 레벨과 상관없음), 길드가 없으면 영주 집 바닥 −30
+func hunter_rest() -> int:
 	var r: TerritoryRules = territory_rules()
-	var b: Dictionary = territory.by_uid(int(hunter(id).get("home", 0))) if territory != null else {}
-	if b.is_empty() or not territory.is_home(b):
-		return -r.hunter_rest_floor
-	return -int(territory.home_tier(b).get("sleep", 5)) * r.hunter_rest_per_sleep
+	return -r.hunter_rest_guild if territory != null and territory.guild_uid() != 0 else -r.hunter_rest_floor
 
 
 ## 대련 경험: 전투 경험과 같은 표로 레벨업하되 영주 레벨 −1에서 멈춤 (C-122)
@@ -1838,7 +1835,7 @@ func sync_companions_to_territory() -> void:
 	territory.hunter_room_free = hunter_cap()  # 길드가 차 있어도 한 명을 내보내고 받을 수 있음 (C-121) → 길드가 있기만 하면 됨
 	territory.hunters = hunter_list
 	territory.hunter_injury = beds.down
-	territory.book.assign_homes()  # 모험가도 빈 집에 (C-195)
+	territory.book.assign_homes()
 	sync_duties()
 	territory.logistics.restore_agents(["c:", "h:"] as Array[String])  # 저장한 동료 · 관리인 자리 (C-242): 목록이 찬 뒤 한 번 (두 번째부터는 남은 것이 없음)
 
@@ -2859,7 +2856,9 @@ static func _load_people(d: Dictionary, run: RunState) -> void:
 	for h in d.get("hunter_list", []):
 		var entry: Dictionary = h
 		entry.traits = Array(entry.get("traits", []))
-		for key in ["home", "home_pref", "post", "bed"]:
+		entry.erase("home")  # 동료도 집에 살던 때의 저장: 자리를 비움 (노숙하던 영지민이 assign_homes로 들어감)
+		entry.erase("home_pref")
+		for key in ["post", "bed"]:
 			entry[key] = int(entry.get(key, 0))
 		if String(entry.get("named", "")) != "":  # ★1로 합류하던 때의 저장 (브란): 합류 ★까지 올려 둠 · 이름은 늘 표의 것 (하겐의 옛 이름)
 			entry.name = RescueData.of(String(entry.named)).display_name

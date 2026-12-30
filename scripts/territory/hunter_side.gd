@@ -2,9 +2,9 @@ class_name HunterSide
 extends RefCounted
 ## 지도에서 동료를 누르면 뜨는 오른쪽 상태창 (C-249): 영지민 상태창과 같은 자리 · 같은 모양.
 ## 머리 · 막대 · 탭 줄은 TerritoryScene의 side_head · side_bars · side_tabs를 같이 씀.
-## 위에서 아래로: 얼굴 · 이름 ★ ⚔ · 직업 Lv 🩸 · 지금 하는 일 → 피로 · 경험치 → [파티] [상태창 ▸] → 탭 「일 · 집 / 스킬 / 사연」 → 「◂ 목록으로」
+## 위에서 아래로: 얼굴 · 이름 ★ ⚔ · 직업 Lv 🩸 · 지금 하는 일 → 피로 · 경험치 → [파티] [상태창 ▸] → 탭 「낮 일 / 스킬 / 사연」 → 「◂ 목록으로」
 
-const TAB_NAMES: Dictionary = {"work": "일 · 집", "skill": "스킬", "story": "사연"}
+const TAB_NAMES: Dictionary = {"work": "낮 일", "skill": "스킬", "story": "사연"}
 
 
 static func build(scene: TerritoryScene, id: String) -> void:
@@ -122,20 +122,20 @@ static func _buttons(scene: TerritoryScene, id: String, run: RunState, side: Con
 		add_line(side, why, 13, CozyTheme.INK2, "HunterPartyWhy")
 
 
-## 「일 · 집」: 낮 일 · 집 · 피로 저녁 · 특성
+## 「낮 일」: 낮 일 · 잠자리 · 피로 저녁 · 특성
 static func _work_tab(scene: TerritoryScene, side: Control, run: RunState, id: String, h: Dictionary) -> void:
 	var t: TerritoryLogic = scene.terr
-	for pick: Array in [["낮 일", CompanionCards.duty_pick(run, id, scene.refresh, 200.0, "")], ["집", CompanionCards.home_pick(run, id, scene.refresh, 200.0)]]:
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		var key := Label.new()
-		key.text = String(pick[0])
-		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 13)
-		key.add_theme_color_override("font_color", CozyTheme.INK2)
-		row.add_child(key)
-		row.add_child(pick[1])
-		side.add_child(row)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	var key := Label.new()
+	key.text = "낮 일"
+	key.custom_minimum_size.x = 44
+	key.add_theme_font_size_override("font_size", 13)
+	key.add_theme_color_override("font_color", CozyTheme.INK2)
+	row.add_child(key)
+	row.add_child(CompanionCards.duty_pick(run, id, scene.refresh, 200.0, ""))
+	side.add_child(row)
+	side.add_child(CompanionCards.bed_line(run, id))
 	var state: Array = (scene.manager.tables.hunter as CompanionTable).hunter_state(id)
 	add_line(side, "피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), run.beds.full_text(id) if run.beds.is_hurt(id) else String(state[0])], 12, state[1], "HunterFatigue")
 	var traits := HFlowContainer.new()

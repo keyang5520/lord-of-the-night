@@ -776,11 +776,10 @@ func _locked_card(level: int) -> Control:
 
 # ── 사는 사람 (집, C-204) ─────────────────────────────
 
-## 집 창 (residents.md 8장): 일터 창과 같은 모양 — 「사는 사람 n / m [−][+]」 + 얼굴 카드 (영지민 · 모험가 · 빈자리 · 다음 단계 🔒) + 자리 · 짝 · 유지비 한 줄씩
+## 집 창 (residents.md 8장): 일터 창과 같은 모양 — 「사는 사람 n / m [−][+]」 + 얼굴 카드 (영지민 · 빈자리 · 다음 단계 🔒) + 자리 · 짝 · 유지비 한 줄씩
 func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var book: ResidentBook = _t.book
 	var living: Array[Dictionary] = book.residents_of(b.uid)
-	var guests: Array[Dictionary] = _t.hunters_in(int(b.uid))  # 동료도 집에서 잠 (C-195)
 	var beds: int = _t.home_beds(b)
 	var col := VBoxContainer.new()
 	col.name = "HomeBox"
@@ -788,7 +787,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 4)
 	head.add_child(_text("사는 사람", 15, CozyTheme.INK))
-	var count := _text("%d / %d명 · 잠 회복 −%d/시간" % [living.size() + guests.size(), beds, _t.home_sleep(b)], 13, CozyTheme.INK2)
+	var count := _text("%d / %d명 · 잠 회복 −%d/시간" % [living.size(), beds, _t.home_sleep(b)], 13, CozyTheme.INK2)
 	count.name = "HomeCount"
 	count.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -800,7 +799,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	head.add_child(minus)
 	var plus := _small_button(" + ", "옆에 영지민 목록을 열어 이 집에 들일 사람을 고름")
 	plus.name = "HomePlus"
-	plus.disabled = scene.day_done or living.size() + guests.size() >= beds
+	plus.disabled = scene.day_done or living.size() >= beds
 	plus.pressed.connect(func() -> void: scene.picker.open(int(b.uid), "home"))
 	head.add_child(plus)
 	col.add_child(head)
@@ -811,9 +810,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	var ranked: bool = living.any(func(q: Dictionary) -> bool: return book.rank_label(q) != "")
 	for p in living:
 		cards.add_child(_resident_card(b, p, ranked))
-	for h in guests:
-		cards.add_child(_lodger_card(b, h))
-	for i in maxi(beds - living.size() - guests.size(), 0):
+	for i in maxi(beds - living.size(), 0):
 		cards.add_child(_empty_bed_card(b))
 	var level: int = int(b.get("level", 1))
 	if level < BuildingLevels.top_level(_t, b):
@@ -824,7 +821,7 @@ func _home_people(b: Dictionary, data: BuildingData) -> Control:
 	if book.poor_home(b):  # 움막 · 판자집 (C-257): 석조 주택이 되면 없음
 		notes.append("★3~5는 싫어함 (기분 %d). 혼자가 편한 사람은 괜찮음" % _t.rules.home_paid_poor_mood)
 	notes.append("자리: " + book.place_text(b.uid))
-	if living.is_empty() and guests.is_empty():
+	if living.is_empty():
 		notes.append("빈 집입니다. 노숙하는 사람이 생기면 알아서 들어옵니다.")
 	elif _t.life != null:  # ♥인 둘이 같이 살면 쌍마다 한 줄, 아니면 줄 없음 (C-256)
 		for pair: Array in _t.life.bond_pairs():
@@ -878,24 +875,6 @@ func _resident_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Contr
 		col.add_child(_rank_line(p))
 	col.add_child(_text("%s · 기분 %d" % [gender, _t.book.mood(p)], 13, CozyTheme.INK2, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(_fatigue_bar(int(p.fatigue)))
-	return card
-
-
-## 이 집에서 자는 모험가 카드 (왼쪽 클릭 = 영지민으로 바꾸기, C-287. 내보내기 없음, 새벽에 빈 집으로 알아서 들어감)
-func _lodger_card(b: Dictionary, h: Dictionary) -> Control:
-	var id: String = String(h.id)
-	var card := _card("LodgerCard_" + id, CozyTheme.HONEY, 1)
-	var col: VBoxContainer = card.get_child(0)
-	var slot := _face_button("Lodger_" + id, CozyTheme.HONEY)
-	slot.icon = PixelArt.unit(id) if PixelArt.unit(id) != null else PixelArt.servant(absi(hash(id)))
-	slot.expand_icon = true
-	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "%s · 동료 %s\n왼쪽 클릭: 다른 사람으로 바꾸기" % [h.name, "★".repeat(int(h.star))]
-	slot.disabled = scene.day_done
-	slot.pressed.connect(func() -> void: scene.picker.open(int(b.uid), "home", 0, id))
-	col.add_child(_center(slot))
-	col.add_child(_text(String(h.name), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
-	col.add_child(_text("동료", 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	return card
 
 

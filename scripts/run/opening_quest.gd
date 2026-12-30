@@ -3,7 +3,7 @@ extends RefCounted
 ## 서장 퀘스트 (C-139 · C-143, story/act1-tutorial.md): 1일 밤 잿빛 송곳니 → 2일 낮 길드까지 22단계 한 줄 (C-150).
 ## 단계 글 · 보상은 data/story/prologue_oath.tres (OpeningTable), 끝 조건은 여기서 id로. 지금 단계 하나만 보고, 맞으면 완료 (해낸 일은 건너뜀).
 ## 밤에는 밤 단계가 앞에 끼어듦 (낮 단계가 남아 있어도). 새 게임만 켜짐 — 옛 저장은 끝난 것으로 (load_dict).
-## 하겐 (C-143 · C-204): 서 4칸에서 구하면 바로 정식 동료 · 서장 동안 늘 동행. 잠은 다른 모험가처럼 빈 집에서
+## 하겐 (C-143 · C-204): 서 4칸에서 구하면 바로 정식 동료 · 서장 동안 늘 동행. 잠은 다른 동료처럼 길드 (없으면 영주 집)에서
 
 ## 하겐 (이름 있는 ★2 궁수, docs/data/hunters.csv h_bram)
 const BRAM: String = "h_bram"

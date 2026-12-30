@@ -372,19 +372,12 @@ func assign_homes(first_uid: int = 0) -> Array[Dictionary]:
 			free[p.home] -= 1
 		elif p.home != 0:
 			p.home = 0
-	for h in t.hunters:  # 모험가도 집에 삶 (C-195): 사는 집은 그대로, 없어진 집이면 다시 자동
-		if free.has(int(h.get("home", 0))) and int(free[int(h.home)]) > 0:
-			free[int(h.home)] -= 1
-		else:
-			h.home = 0
 	var moved: Array[Dictionary] = []
 	var waiting: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool: return int(p.home) == 0 and int(p.get("home_pref", 0)) == 0)
 	if waiting.is_empty():
-		_house_hunters(free)
 		return moved
 	_fill_homes(order, free, waiting, moved, true)  # 맞는 사람 → 아무나
 	_fill_homes(order, free, waiting, moved, false)
-	_house_hunters(free)
 	return moved
 
 
@@ -427,32 +420,9 @@ func _fits_home(group: Array, b: Dictionary) -> bool:
 	return false
 
 
-## 집 없는 모험가 (C-195): 영지민이 들어가고 남은 빈자리 중 잠 회복이 가장 좋은 집으로
-func _house_hunters(free: Dictionary) -> void:
-	var t: TerritoryLogic = _terr()
-	for h in t.hunters:
-		if int(h.get("home", 0)) != 0:
-			continue
-		var best: int = 0
-		var best_sleep: int = -1
-		for uid: int in free:
-			var sleep: int = int(t.home_tier(t.by_uid(uid)).get("sleep", 0))
-			if int(free[uid]) > 0 and sleep > best_sleep:
-				best = uid
-				best_sleep = sleep
-		if best != 0:
-			h.home = best
-			free[best] -= 1
-
-
-## 모험가가 들어갈 수 있는 집 (지금 집 포함)
-func hunter_home_options(h: Dictionary) -> Array[int]:
-	return home_options(h)
-
-
-## 이 집에 사는 수 (영지민 + 모험가)
+## 이 집에 사는 수. 동료는 길드에서 자서 안 셈
 func living_in(uid: int) -> int:
-	return residents_of(uid).size() + _terr().hunters_in(uid).size()
+	return residents_of(uid).size()
 
 
 ## 들어갈 묶음 (C-078 · C-256): ♥인 둘 (서로 좋아함 · 따로 사는 연인 · 부부) → 한 사람씩 (피로 높은 순). waiting은 피로 높은 순으로 정렬해 둠
@@ -535,12 +505,7 @@ func _preview_move(p: Dictionary, move: Callable, back: Callable) -> Dictionary:
 	return result
 
 
-## 모험가인가 (id가 글자). 영지민 id는 숫자
-static func is_hunter(who: Dictionary) -> bool:
-	return who.get("id") is String
-
-
-## 사는 사람 바꾸기 (C-287, 집 창 얼굴 왼쪽 클릭): old_who (영지민 · 모험가) 자리에 new_p.
+## 사는 사람 바꾸기 (C-287, 집 창 얼굴 왼쪽 클릭): old_who 자리에 new_p.
 ## 집이 있던 사람이면 둘이 집을 맞바꾸고, 노숙이었으면 살던 사람은 다른 빈자리로 (없으면 노숙). 먼저 검사하고, 안 되면 아무것도 안 바꾸고 false.
 ## old_who의 집을 먼저 비워야 꽉 찬 집에도 들어감
 func swap_home(old_who: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
@@ -552,20 +517,14 @@ func swap_home(old_who: Dictionary, new_p: Dictionary, b: Dictionary) -> bool:
 	if not set_home(new_p, uid):
 		old_who.home = uid
 		return false
-	if from != 0:
-		if is_hunter(old_who):
-			if hunter_home_options(old_who).has(from):
-				old_who.home = from
-				return true
-		elif set_home(old_who, from):
-			return true
-	if not is_hunter(old_who):  # 「내보내기」 (set_home 0)가 아님: 오늘도 빈자리가 있으면 들어감
-		old_who.home_pref = 0
+	if from != 0 and set_home(old_who, from):
+		return true
+	old_who.home_pref = 0  # 「내보내기」 (set_home 0)가 아님: 오늘도 빈자리가 있으면 들어감
 	assign_homes()
 	return true
 
 
-## 바꾸기 미리 보기 (C-287): 둘 다 옮긴 상태로 재고 되돌림. {mood, reasons: 새 사람, old_mood: 살던 사람 (모험가 · 갈 집이 안 정해졌으면 0)}
+## 바꾸기 미리 보기 (C-287): 둘 다 옮긴 상태로 재고 되돌림. {mood, reasons: 새 사람, old_mood: 살던 사람 (갈 집이 안 정해졌으면 0)}
 func swap_home_preview(old_who: Dictionary, new_p: Dictionary, uid: int) -> Dictionary:
 	var from: int = int(new_p.home)
 	var old_home: int = int(old_who.home)
@@ -576,7 +535,7 @@ func swap_home_preview(old_who: Dictionary, new_p: Dictionary, uid: int) -> Dict
 		old_who.home = old_home
 		new_p.home = from
 	var result: Dictionary = _preview_move(new_p, move, back)
-	result["old_mood"] = int(_preview_move(old_who, move, back).mood) if from != 0 and not is_hunter(old_who) else 0
+	result["old_mood"] = int(_preview_move(old_who, move, back).mood) if from != 0 else 0
 	return result
 
 

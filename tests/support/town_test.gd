@@ -295,7 +295,7 @@ func _house_site(t: TerritoryLogic) -> Dictionary:
 	return b
 
 
-## 모험가의 낮 일 · 집 (C-195)
+## 동료의 낮 일 · 잠자리 (C-195)
 func _test_hunter_days(run: RunState, a: String, b: String) -> void:
 	var t: TerritoryLogic = run.territory
 	var report: Array[String] = []
@@ -308,8 +308,31 @@ func _test_hunter_days(run: RunState, a: String, b: String) -> void:
 		p.home_pref = -1 if p != t.book.people[0] else 0
 		p.out_day = t.day
 	run.sync_companions_to_territory()
-	_check(int(run.hunter(a).home) == int(good.uid) and t.book.living_in(int(good.uid)) == 2 and run.hunter_rest(a) == -90, "모험가는 남은 자리 중 가장 좋은 집에 · 대저택에서 쉬면 −90")
-	_check(t.book.home_options({"home": 0}).has(int(good.uid)) and t.free_adult_beds() == t.housing() - 3, "모험가도 집 자리를 차지함")
+	var housed: int = t.book.people.filter(func(p: Dictionary) -> bool: return int(p.home) != 0).size()
+	_check(t.book.living_in(int(good.uid)) == t.book.residents_of(int(good.uid)).size() and t.book.home_options({"home": 0}).has(int(good.uid)) and t.free_adult_beds() == t.housing() - housed, "빈집이 있어도 동료는 안 들어가고 자리도 안 셈")
+	var guilds: Array = t.buildings.filter(func(x: Dictionary) -> bool: return x.id == "hunters_guild")
+	for g: Dictionary in guilds:
+		t.buildings.erase(g)
+	_check(run.hunter_rest() == -30 and t.logistics.rest_door(run.hunter(a)) == t.logistics.door(Logistics.CASTLE), "길드가 없으면 영주 집 바닥 −30 · 영주 집 앞")
+	var guild := _hut(t, "hunters_guild", Vector2i(40, 12))
+	_check(run.hunter_rest() == -60 and t.logistics.rest_door(run.hunter(a)) == t.logistics.door(int(guild.uid)), "길드가 있으면 −60 · 다친 동료는 길드 앞")
+	guild.upgrading = true
+	_check(run.hunter_rest() == -60, "길드를 올리는 중에도 길드에서")
+	guild.upgrading = false
+	guild.days_left = 1
+	_check(run.hunter_rest() == -30, "짓는 중인 길드에서는 못 잠")
+	t.buildings.erase(guild)
+	t.buildings.append_array(guilds)
+	# 동료가 집에 살던 옛 저장: 자리를 비우고, 노숙하던 영지민이 들어감
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+	for h: Dictionary in saved.hunter_list:
+		h.home = int(good.uid)
+		h.home_pref = int(good.uid)
+	for q: Dictionary in saved.territory.book.people:
+		q.home_pref = 0
+	var old := RunState.from_dict(run.plan, saved)
+	old.sync_companions_to_territory()
+	_check(not old.hunter(a).has("home") and not old.hunter(a).has("home_pref") and old.territory.book.residents_of(int(good.uid)).size() > t.book.residents_of(int(good.uid)).size(), "옛 저장: 동료의 집이 지워지고 노숙하던 영지민이 들어감")
 	_check(run.set_duty(a, "lodge") == "사냥막이 없음" and run.duty_of(a) == "rest", "사냥막이 없으면 사냥막 일을 못 고름")
 	var lodge := _hut(t, "hunting_lodge", Vector2i(16, 12))
 	_check(TerritoryLogic.building_data("hunting_lodge").slot_kind() == "" and not t.book.seat(t.book.people[0], int(lodge.uid)), "영지민은 사냥막에 못 앉음")

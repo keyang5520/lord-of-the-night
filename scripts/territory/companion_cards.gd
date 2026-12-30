@@ -109,20 +109,20 @@ static func fit_buildings(t: TerritoryLogic, id: String) -> Array[String]:
 
 # ── 화면 ──────────────────────────────────────────────
 
-## 모험가의 낮 일 · 집 고르기 두 칸 (C-195). 바꾸면 on_change
+## 동료의 낮 일 고르기 (C-195) · 잠자리 한 줄. 바꾸면 on_change
 static func duty_row(run: RunState, id: String, on_change: Callable) -> Control:
 	var box := VBoxContainer.new()
 	box.name = "HunterDay_" + id
 	box.add_theme_constant_override("separation", 2)
 	box.add_child(duty_pick(run, id, on_change, CARD_SIZE.x))
-	box.add_child(home_pick(run, id, on_change, CARD_SIZE.x))
+	box.add_child(bed_line(run, id))
 	return box
 
 
 ## 낮 일 고르기 상자 하나 (이름 HunterDuty_<id>): 동료 표 줄 (C-238) · 상세 낮 일 줄이 같이 씀
 static func duty_pick(run: RunState, id: String, on_change: Callable, width: float, prefix: String = "낮: ") -> OptionButton:
 	var r: TerritoryRules = run.territory.rules
-	var effects: Dictionary = {"rest": "피로 %d (사는 집이 좋을수록 많이 풀림)" % run.hunter_rest(id),
+	var effects: Dictionary = {"rest": "피로 %d (%s에서 잠)" % [run.hunter_rest(), bed_text(run)],
 		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
 		"heal": "치료소 침대에 누워 HP를 채움 (1시간에 +%d%% · 병원 +%d%%, 안 누우면 +%d%%) · 피로는 쉬기처럼 풀림" % [roundi(run.beds.heal_of(1)), roundi(run.beds.heal_of(2)), roundi(r.heal_rest)],
 		"guard": "영지민 다툼을 말림 · 피로 +%d" % r.guard_fatigue,
@@ -151,30 +151,21 @@ static func duty_pick(run: RunState, id: String, on_change: Callable, width: flo
 	return pick
 
 
-## 집 고르기 상자 하나 (이름 HunterHome_<id>)
-static func home_pick(run: RunState, id: String, on_change: Callable, width: float) -> OptionButton:
-	var r: TerritoryRules = run.territory.rules
-	var h: Dictionary = run.hunter(id)
-	var homes := OptionButton.new()
-	homes.name = "HunterHome_" + id
-	homes.focus_mode = Control.FOCUS_NONE
-	homes.fit_to_longest_item = false
-	homes.clip_text = true
-	homes.custom_minimum_size.x = width
-	homes.add_theme_font_size_override("font_size", 13)
-	var uids: Array[int] = run.territory.book.home_options(h)
-	if int(h.get("home", 0)) == 0:
-		uids.push_front(0)
-	for uid: int in uids:
-		homes.add_item("집: 영주 집 바닥" if uid == 0 else "집: %s" % run.territory.home_name(run.territory.by_uid(uid)))
-		if uid == int(h.get("home", 0)):
-			homes.select(homes.item_count - 1)
-	homes.disabled = uids.size() <= 1
-	homes.tooltip_text = "쉬는 날 풀리는 피로 = 집의 잠 회복 × %d" % r.hunter_rest_per_sleep
-	homes.item_selected.connect(func(i: int) -> void:
-		h.home = uids[i]
-		on_change.call())
-	return homes
+## 동료가 자는 곳 (고르기 없음)
+static func bed_text(run: RunState) -> String:
+	return "길드" if run.territory.guild_uid() != 0 else "영주 집 바닥"
+
+
+## 「잠자리: 길드」 한 줄 (이름 HunterBed_<id>)
+static func bed_line(run: RunState, id: String) -> Label:
+	var line := Label.new()
+	line.name = "HunterBed_" + id
+	line.text = "잠자리: " + bed_text(run)
+	line.add_theme_font_size_override("font_size", 13)
+	line.add_theme_color_override("font_color", CozyTheme.INK2)
+	line.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.tooltip_text = "쉬는 날 피로 %d%s" % [run.hunter_rest(), "" if run.territory.guild_uid() != 0 else " (길드를 지으면 %d)" % -run.territory.rules.hunter_rest_guild]
+	return line
 
 
 ## 카드 한 장 (CardTile, C-113 공통 카드 씬). 이름 Card_<id>. 얼굴은 assets/ui/portraits/<id>.png가 있으면 그것, 없으면 조합 도트

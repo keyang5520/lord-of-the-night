@@ -478,7 +478,7 @@ func _fill_companions() -> void:
 			button.pressed.connect(func() -> void: show_status(id, "" if is_sup else "weapon", 0, true))
 		if is_sup:
 			grid.add_child(button)
-		else:  # 낮 일 · 집 (C-195): 바꾸면 지도도 같이 (큰 창과 같은 길)
+		else:  # 낮 일 · 잠자리 (C-195): 바꾸면 지도도 같이 (큰 창과 같은 길)
 			var cell := VBoxContainer.new()
 			cell.add_child(button)
 			cell.add_child(CompanionCards.duty_row(run, id, scene.refresh))

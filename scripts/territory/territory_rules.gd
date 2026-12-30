@@ -642,8 +642,8 @@ static func act_off(key: String) -> bool:
 @export var guild_hold: PackedInt32Array = [3, 5, 6]
 ## 새 이야기의 밤 파티 칸 (C-308): 길드 없이 (영주 집) · 1 · 2 · 3레벨
 @export var guild_slots_story: PackedInt32Array = [2, 3, 4, 5]
-## 모험가의 낮 일 (C-195, 임시 C-004): 쉬기 = 사는 집의 잠 회복 × 10 (집이 없으면 영주 집 바닥) · 경비 · 사냥막 일은 피로가 쌓임
-@export var hunter_rest_per_sleep: int = 10
+## 모험가의 낮 일 (C-195, 임시 C-004): 쉬기 = 길드에서 자면 guild · 길드가 없으면 영주 집 바닥 floor · 경비 · 사냥막 일은 피로가 쌓임
+@export var hunter_rest_guild: int = 60
 @export var hunter_rest_floor: int = 30
 @export var guard_fatigue: int = 10
 @export var lodge_fatigue: int = 20

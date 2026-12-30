@@ -188,9 +188,12 @@ func guard_count() -> int:
 	return hunters.filter(func(h: Dictionary) -> bool: return String(h.get("doing", "")) == "guard").size()
 
 
-## 이 집에 사는 모험가
-func hunters_in(uid: int) -> Array[Dictionary]:
-	return hunters.filter(func(h: Dictionary) -> bool: return int(h.get("home", 0)) == uid)
+## 동료가 자는 길드 uid: 다 지은 것 (올리는 중에도 그대로). 없으면 0 = 영주 집 바닥
+func guild_uid() -> int:
+	for b: Dictionary in buildings:
+		if String(b.id) == "hunters_guild" and int(b.days_left) == 0:
+			return int(b.uid)
+	return 0
 ## 정체 · 의심 · 감찰 (C-020 ⑧ ⑩) · 갈림길 면접 (C-020 ⑥)
 var secret: SecretLogic
 ## 의뢰 게시판 (C-114)
@@ -2330,7 +2333,7 @@ func has_kitchen() -> bool:
 
 ## 아침 면접 때 비어 있는 침대 (C-033)
 func free_adult_beds() -> int:
-	return maxi(housing() - (book.people + hunters).filter(func(p: Dictionary) -> bool: return int(p.get("home", 0)) != 0).size(), 0)
+	return maxi(housing() - book.people.filter(func(p: Dictionary) -> bool: return int(p.get("home", 0)) != 0).size(), 0)
 
 
 ## 목마른 영주 (C-032): 이틀 연속 굶음

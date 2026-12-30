@@ -825,7 +825,7 @@ func _town_hunters() -> Array[Dictionary]:
 	return _terr().hunters.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) != "")
 
 
-## 동료가 서 있을 칸. (−1, −1) = 산책 (쉬기). 부상 = 집 문 앞 (없으면 영주 집) · 대련 = 대련장 앞 · 경비 = 갈림길 옆 · 사냥막 일 = 그 사냥막 앞
+## 동료가 서 있을 칸. (−1, −1) = 산책 (쉬기). 부상 = 길드 앞 (없으면 영주 집) · 대련 = 대련장 앞 · 경비 = 갈림길 옆 · 사냥막 일 = 그 사냥막 앞
 func hunter_spot(h: Dictionary) -> Vector2i:
 	var t: TerritoryLogic = _terr()
 	if String(h.get("doing", "")) == CompanionBeds.DUTY and not t.by_uid(int(h.get("bed", 0))).is_empty():  # 치료소 침대: 문 앞까지 걸어가 안으로 들어감
@@ -856,7 +856,7 @@ func hunter_spot(h: Dictionary) -> Vector2i:
 	return Vector2i(-1, -1)
 
 
-## 동료를 agents에 맞춤: 처음엔 집 문 앞에서. 낮 일이 바뀌면 서 있던 자리에서 새 자리로 (쉬기면 그 자리에서 산책). 축제 · 저녁엔 집으로
+## 동료를 agents에 맞춤: 처음엔 길드 앞에서. 낮 일이 바뀌면 서 있던 자리에서 새 자리로 (쉬기면 그 자리에서 산책). 축제 · 저녁엔 길드로
 func _sync_hunters(evening: bool) -> void:
 	var live: Dictionary = {}
 	if not evening:
@@ -1896,16 +1896,18 @@ func end_day() -> void:
 		if a.kind == "home":
 			continue
 		if not key.begins_with("p:") and not key.begins_with("h:"):
-			agents.erase(key)  # 관리인는 성으로 (그리지 않음). 동료는 영지민처럼 집으로 (C-230)
+			agents.erase(key)  # 관리인는 성으로 (그리지 않음). 동료는 길드로 (C-230)
 			continue
 		if a.kind == "hurt" and Injuries.in_treatment(_terr(), a.who):  # 이미 안에 있는 사람은 치료를 마저 받음
 			continue
 		_to_home(a)  # 퇴근 (C-078): 일하던 자리에서 집 문까지 걸어감 (집이 없으면 갈림길)
 
 
-## 이 영지민이 쉬는 자리 (집 문 · 집이 없으면 갈림길 · 첫 건축공 토빈은 건축소 앞, C-076)
+## 이 영지민이 쉬는 자리 (집 문 · 집이 없으면 갈림길 · 첫 건축공 토빈은 건축소 앞, C-076). 동료 (id가 글자)는 길드 앞, 없으면 영주 집 앞
 func rest_door(p: Dictionary) -> Vector2i:
 	var t: TerritoryLogic = _terr()
+	if p.get("id") is String:
+		return door(t.guild_uid())  # 0 = CASTLE
 	if int(p.get("home", 0)) != 0 and not t.by_uid(int(p.home)).is_empty():
 		return door(int(p.home))
 	if int(p.get("stand", 0)) != 0 and not t.by_uid(int(p.stand)).is_empty():
@@ -1931,7 +1933,8 @@ func walk_home(p: Dictionary) -> void:
 
 func _to_home(a: Dictionary) -> void:
 	a.kind = "home"
-	a.home = int((a.who as Dictionary).get("home", 0)) if int(a.home) < 0 else int(a.home)
+	var who: Dictionary = a.who
+	a.home = (_terr().guild_uid() if who.get("id") is String else int(who.get("home", 0))) if int(a.home) < 0 else int(a.home)
 	a.erase("slow")
 	a.task = {"type": "home"}
 	a.work = 0.0

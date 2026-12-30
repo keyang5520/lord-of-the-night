@@ -4,7 +4,7 @@ extends "res://tests/support/town_test.gd"
 
 func _tests() -> void:
 	_run("C-005: 집 직접 배정 · 기분 미리보기", _test_home_pref)
-	_run("C-287: 사는 사람 바꾸기 (맞바꿈 · 노숙 · 모험가 · ♥)", _test_swap_home)
+	_run("C-287: 사는 사람 바꾸기 (맞바꿈 · 노숙 · ♥)", _test_swap_home)
 	_run("집마다 맞는 영지민 (혼자가 편함 · 둘만의 집 · 들어가는 순서)", _test_home_fit)
 	_run("C-197: 일 없는 영지민의 산책", _test_stroll)
 	_run("C-213: 손님 자리 (식당 · 선술집 · 치료소 · 병원) · 줄 서기", _test_guest_seats)
@@ -76,17 +76,6 @@ func _test_swap_home() -> void:
 	d.home_pref = -1  # 오늘 내보낸 사람: 자동으로 빈자리를 안 채움
 	d.out_day = t.day
 	_check(book.swap_home(a, e, one) and int(e.home) == one.uid and int(a.home) == two.uid, "다른 집에 빈자리가 있으면 살던 사람은 거기로")
-	# 모험가 자리
-	settle.call([one.uid, 0, two.uid, two.uid, 0])
-	b.home_pref = -1
-	b.out_day = t.day
-	e.home_pref = -1
-	e.out_day = t.day
-	var h: Dictionary = {"id": "h1", "name": "가렛", "star": 2, "home": one.uid}
-	t.hunters = [h] as Array[Dictionary]
-	_check(int(book.swap_home_preview(h, c, one.uid).old_mood) == 0 and book.swap_home(h, c, one) and int(c.home) == one.uid and int(h.home) == two.uid, "모험가와 영지민도 맞바뀜")
-	_check(book.swap_home(h, b, two) and int(b.home) == two.uid and int(h.home) == 0, "노숙하는 영지민이 오면 모험가는 빈자리 없이 노숙")
-	t.hunters = [] as Array[Dictionary]
 	# 서로 좋아하는 둘
 	settle.call([one.uid, one.uid, two.uid, two.uid, 0])
 	t.life.crushes = []
@@ -140,11 +129,7 @@ func _test_home_fit() -> void:
 	one.home = inn.uid
 	_check(has.call(one, "혼자 사는 집") == 0 and has.call(one, "여관") == -8, "여관은 혼자 있어도 없음")
 	one.home = house.uid
-	t.hunters = [{"id": "h1", "name": "가렛", "star": 2, "home": 0}] as Array[Dictionary]
 	_check(has.call(one, "혼자 사는 집") == 20, "오두막에 혼자 살아도 받음")
-	t.hunters[0].home = house.uid
-	_check(has.call(one, "혼자 사는 집") == 0, "동료가 같이 살면 혼자가 아님")
-	t.hunters = [] as Array[Dictionary]
 	hut.level = 2
 	one.home = hut.uid
 	man.home = 0

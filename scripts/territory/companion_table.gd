@@ -14,7 +14,6 @@ const HUNTER_COLUMNS: Array = [
 	["state", "상태", 84.0, false],
 	["duty", "낮 일", 104.0, false],
 	["fatigue", "피로", 54.0, true],
-	["home", "집", 96.0, false],
 	["go", "", 30.0, false],
 ]
 const SUP_COLUMNS: Array = [
@@ -417,8 +416,6 @@ func _hunter_row(id: String) -> Button:
 	row.add_child(ResidentManager.make_cell(duty, _width("duty"), ResidentManager.ROW_H))
 	keep.append(duty)
 	_bar_cell(row, id, int(run.fatigue.get(id, 0)))
-	var home: int = int(h.get("home", 0))
-	_text_cell(row, "home", "RowHome_" + id, t.home_name(t.by_uid(home)) if home != 0 and not t.by_uid(home).is_empty() else "없음", CozyTheme.INK if home != 0 else CozyTheme.INK2)
 	keep.append(_go_cell(row, id, hunter_cell(id).x > -9000.0, "창을 닫고 이 동료에게로", look_at.bind(id)))
 	m.ignore_mouse(row, keep)
 	return button
@@ -516,7 +513,7 @@ func _hunter_detail(id: String) -> void:
 	day.name = "DetailDay"
 	day.add_theme_constant_override("separation", 2)
 	day.add_child(CompanionCards.duty_pick(run, id, m.scene.refresh, 200.0))
-	day.add_child(CompanionCards.home_pick(run, id, m.scene.refresh, 200.0))
+	day.add_child(CompanionCards.bed_line(run, id))
 	m.detail.add_child(day)
 	var state: Array = hunter_state(id)
 	m.detail_label("피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), run.beds.full_text(id) if run.beds.is_hurt(id) else String(state[0])], 12, state[1]).name = "DetailFatigue"

@@ -270,7 +270,7 @@ func _test_hunters() -> void:
 	run.levels["lord"] = 1
 	run.fatigue[a] = 70
 	run._hunter_daytime(report)
-	_check(int(run.fatigue[a]) == 40, "집이 없으면 쉬어도 영주 집 바닥 −30 (C-195)")
+	_check(int(run.fatigue[a]) == 10, "길드가 있으면 쉬는 날 −60")
 	_test_hunter_days(run, a, b)
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.hunter_list.size() == run.hunter_list.size() and copy.hunter(b).job == "archer" and int(copy.hunter(b).star) == 5 and Units.exists(b), "모험가 저장 · 불러오기")
@@ -701,7 +701,7 @@ func _test_town_hunters() -> void:
 	_check(lg.agents[hk].kind == "stroll" and lg.agents[hk].cell == from, "다시 쉬기 → 그 자리에서 산책 시작")
 	t.hunter_injury = {hid: 2}
 	lg._sync_agents()
-	_check(lg.agents[hk].kind == "post" and lg.hunter_spot(h) == lg.rest_door(h), "부상이면 집 앞 (집이 없으면 영주 집 앞)에 섬")
+	_check(lg.agents[hk].kind == "post" and lg.hunter_spot(h) == lg.rest_door(h), "부상이면 길드 앞 (길드가 없으면 영주 집 앞)에 섬")
 	for i in 300:
 		lg.tick()
 	var far: float = 0.0
@@ -710,7 +710,7 @@ func _test_town_hunters() -> void:
 		lg.tick()
 		beat[lg.agents[hk].cell] = true
 		far = maxf(far, (lg.agents[hk].cell as Vector2i).distance_to(lg.rest_door(h)))
-	_check(beat.size() >= 2 and far <= 8.0, "다친 동료는 집 앞에서만 천천히 (5시간에 %d칸 · 가장 멀리 %.1f칸)" % [beat.size(), far])
+	_check(beat.size() >= 2 and far <= 8.0, "다친 동료는 길드 앞에서만 천천히 (5시간에 %d칸 · 가장 멀리 %.1f칸)" % [beat.size(), far])
 	t.companions["s9"] = {"name": "감독", "loyalty": 50}
 	beat.clear()
 	for i in 240:

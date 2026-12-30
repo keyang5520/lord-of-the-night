@@ -2080,8 +2080,10 @@ func _test_home_swap(scene: Control, house: Dictionary, greta: Dictionary) -> vo
 	greta.home_pref = int(house.uid)
 	var hid: String = scene.the_run.add_hunter(2, "warrior", "가렛")
 	scene.the_run.sync_companions_to_territory()
-	var h: Dictionary = scene.the_run.hunter(hid)
-	h.home = int(house.uid)
+	var fill: Array = t.book.people.filter(func(p: Dictionary) -> bool: return p.id != greta.id and p.id != other.id)
+	for i: int in t.home_beds(house) - 1:  # 꽉 찬 집
+		fill[i].home = int(house.uid)
+		fill[i].home_pref = int(house.uid)
 	var face := func(node_name: String) -> void:
 		await _click(_rect(scene.side_box.find_child(node_name, true, false)).get_center())
 		await process_frame
@@ -2106,12 +2108,10 @@ func _test_home_swap(scene: Control, house: Dictionary, greta: Dictionary) -> vo
 	await _click(_rect(picker.find_child("PickerMoveOut", true, false)).get_center())
 	await process_frame
 	_check(int(other.home) == 0 and int(other.home_pref) == -1 and not picker.visible and scene.selected_uid == int(house.uid), "[내보내기] → 노숙 · 집 창 그대로")
-	await face.call("Lodger_" + hid)
-	_check(picker.visible and picker.swap_hunter == hid and picker._title.text.contains("가렛 대신") and picker.find_child("PickerMoveOut", true, false) == null and picker.find_child("PickerStatus", true, false) != null, "모험가 얼굴 → 같은 목록 · [상태창]만")
-	_check_current(picker, "★2", "모험가 별")
-	await _click(_rect(picker.find_child("Pick_%d" % int(greta.id), true, false)).get_center())
+	_check(scene.side_box.find_child("Lodger_" + hid, true, false) == null, "집 창에 동료가 안 보임")
+	greta.home = int(house.uid)
+	scene.refresh()
 	await process_frame
-	_check(int(greta.home) == int(house.uid) and int(h.home) == 9903 and not picker.visible, "모험가와도 맞바뀜")
 	await face.call("Home_%d" % int(greta.id))
 	await _click(_rect(picker.find_child("PickerStatus", true, false)).get_center())
 	await process_frame
