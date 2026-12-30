@@ -125,7 +125,17 @@ func _test_home_fit() -> void:
 	book.people.assign([one, man, woman])
 	one.home = hut.uid
 	_check(has.call(one, "혼자 사는 집") == 20 and book.mood_reasons(one).any(func(x: Dictionary) -> bool: return x.text == "혼자 사는 집"), "움막에 혼자 → 「혼자 사는 집 +20」")
+	_check(has.call(one, "움막") == -3, "혼자가 편해도 「움막 −3」은 따로 붙음")
 	man.home = hut.uid
+	_check(has.call(man, "움막") == -3 and has.call(one, "움막") == -3, "누구든 움막에 살면 −3")
+	var man_skills: Dictionary = man.skills
+	man.skills = {"cook": 3}
+	_check(has.call(man, "★3에겐 초라한 집") == -5 and has.call(man, "움막") == 0, "★3은 「초라한 집 −5」 한 줄만")
+	man.skills = man_skills
+	hut.level = 2
+	_check(has.call(man, "움막") == 0 and has.call(man, "판자집") == 3, "판자집이 되면 −3이 사라지고 +3")
+	hut.level = 1
+	_check("".join(TerritoryLogic.building_data("hovel").tooltip).contains("기분 −3"), "움막 건설 툴팁에 「기분 −3」")
 	_check(has.call(man, "혼자 사는 집") == 0 and has.call(one, "혼자 사는 집") == 0, "취향이 없으면 없음 · 둘이 살면 사라짐")
 	one.home = inn.uid
 	_check(has.call(one, "혼자 사는 집") == 0 and has.call(one, "여관") == -8, "여관은 혼자 있어도 없음")

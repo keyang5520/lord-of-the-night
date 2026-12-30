@@ -1229,15 +1229,16 @@ func place_reasons(p: Dictionary) -> Array[Dictionary]:
 	if p.home != 0:  # 집 종류 (C-188): 단계 기분 · 둘만의 집 · 혼자 사는 집 · 숙련공의 초라한 집
 		var b: Dictionary = t.by_uid(p.home)
 		var kind: Array = t.home_mood_of(b)
-		if not kind.is_empty():
+		var alone: bool = likes_alone(p)
+		var poor: bool = poor_home(b) and not alone and p.has("skills") and rank_name(p) != ""  # ★3 ~ 5 (품삯과 상관없이, C-258)
+		if not kind.is_empty() and not (poor and int(kind[1]) < 0):  # 「초라한 집」과 「움막 −3」은 겹쳐 깎지 않음
 			list.append({"text": String(kind[0]), "value": int(kind[1])})
 		var bond: Dictionary = t.life.bond_of(int(p.id)) if t.life != null and p.has("id") else {}
-		var alone: bool = likes_alone(p)
 		if couple_home(b) and not bond.is_empty() and bond.kind != "crush" and int(by_id(int(bond.id)).get("home", 0)) == int(p.home):
 			list.append({"text": "둘만의 집", "value": r.home_couple_mood})
 		elif alone and String(b.get("id", "")) != INN and living_in(int(b.uid)) == 1:
 			list.append({"text": "혼자 사는 집", "value": r.home_alone_mood})
-		if poor_home(b) and not alone and p.has("skills") and rank_name(p) != "":  # ★3 ~ 5 (품삯과 상관없이, C-258)
+		if poor:
 			list.append({"text": "%s에겐 초라한 집" % rank_label(p), "value": r.home_paid_poor_mood})
 	var seen: Dictionary = {}
 	for src: Dictionary in t.aura_sources():  # 영지 전체 효과만 (반경 0, 예: 영주의 동상)
