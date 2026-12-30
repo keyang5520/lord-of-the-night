@@ -2981,7 +2981,7 @@ func _test_dark_cart(scene: Control) -> void:
 	await process_frame
 
 
-## 공사 줄 [맨 위로] (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
+## C-326: 공사 줄 ▲ ▼ 한 칸씩 (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
 func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var kept: Array[Dictionary] = t.clear_jobs.duplicate()
 	var add := func(key: String, kind: String) -> void:
@@ -3009,17 +3009,19 @@ func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var first: int = rows.size() - 4  # 나무 · 잔해 · 돌 × 3 · 잔해
 	_check(rows[first + 2].items.size() == 3, "돌 셋은 한 줄")
 	var box: Node = scene.side_box.find_child("WorkQueue", true, false)
-	_check(box.get_child(0).get_node_or_null("First") == null and box.find_child("Up", true, false) == null and box.find_child("Down", true, false) == null, "맨 윗줄에는 [맨 위로]가 없고 ▲ ▼는 어디에도 없음")
-	await press.call(first + 3, "First")
-	_check(keys.call() == ["q_ruin2", tree, "q_ruin", "q_r0", "q_r1", "q_r2"], "[맨 위로] → 맨 앞, 나머지는 그대로 한 칸씩 밀림 (%s)" % [keys.call()])
-	await press.call(WorkSide._queue_rows(scene).size() - 1, "First")
-	_check(keys.call() == ["q_r0", "q_r1", "q_r2", "q_ruin2", tree, "q_ruin"], "묶음 [맨 위로] → 셋이 같이 (%s)" % [keys.call()])
-	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
+	_check((box.get_child(0).get_node("Up") as Button).disabled and (box.get_child(rows.size() - 1).get_node("Down") as Button).disabled, "맨 위 ▲ · 맨 아래 ▼는 못 누름")
+	await press.call(first + 3, "Up")
+	_check(keys.call() == [tree, "q_ruin", "q_ruin2", "q_r0", "q_r1", "q_r2"], "▲ → 돌 묶음 한 줄을 통째로 넘어 한 칸 위 (%s)" % [keys.call()])
+	await press.call(first + 2, "Down")
+	_check(keys.call() == [tree, "q_ruin", "q_r0", "q_r1", "q_r2", "q_ruin2"], "▼ → 한 칸 아래 (%s)" % [keys.call()])
+	await press.call(first + 2, "Up")
+	_check(keys.call() == [tree, "q_r0", "q_r1", "q_r2", "q_ruin", "q_ruin2"], "묶음 ▲ → 셋이 같이 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(first + 1).get_child(0) as Button).pressed.emit()
 	await process_frame
 	_check(WorkSide._queue_rows(scene).size() == rows.size() + 2, "묶음 펼침 → 셋 다 한 줄씩")
-	await press.call(2, "First")
-	_check(keys.call() == ["q_r2", "q_r0", "q_r1", "q_ruin2", tree, "q_ruin"] and WorkSide._queue_rows(scene).size() == rows.size() + 2, "펼친 묶음 안에서도 하나만 맨 위로, 펼친 채로 (%s)" % [keys.call()])
-	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
+	await press.call(first + 1, "Down")
+	_check(keys.call() == [tree, "q_r1", "q_r0", "q_r2", "q_ruin", "q_ruin2"] and WorkSide._queue_rows(scene).size() == rows.size() + 2, "펼친 묶음 안에서도 한 칸, 펼친 채로 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(first + 1).get_child(0) as Button).pressed.emit()
 	await process_frame
 	_check(WorkSide._queue_rows(scene).size() == rows.size(), "첫 줄 ▴ → 접힘")
 	t.clear_jobs.assign(kept)

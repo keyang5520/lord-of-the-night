@@ -52,7 +52,7 @@ static func _queue_rows(scene: TerritoryScene) -> Array[Dictionary]:
 	return rows
 
 
-## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · [맨 위로] · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침 · ▴ 접음)
+## 건축소 창 「공사 줄」 (C-153): 줄 순서대로 번호 · 이름 · 상태 · ▲ ▼ 한 칸씩 · ✕ 취소. 이어진 같은 종류 치울 곳은 한 줄로 묶음 (▾ 펼침 · ▴ 접음)
 static func queue_section(scene: TerritoryScene) -> void:
 	var count: int = scene.terr.work_queue().size()
 	scene.side_label("공사 줄 %d" % count if count > 0 else "공사 줄: 비어 있음", 14)
@@ -65,12 +65,15 @@ static func queue_section(scene: TerritoryScene) -> void:
 	scene.side_box.add_child(box)
 
 
-## 보이는 줄 하나 (접힌 묶음은 통째로)를 맨 위로. 창도 맨 윗줄이 보이게
-static func _queue_first(scene: TerritoryScene, index: int) -> void:
+## 보이는 줄 하나 (접힌 묶음은 통째로)를 위 (−1) · 아래 (+1) 줄과 맞바꿈
+static func _queue_move(scene: TerritoryScene, index: int, step: int) -> void:
 	var rows: Array[Dictionary] = _queue_rows(scene)
-	if index <= 0 or index >= rows.size():
+	if index + step < 0 or index + step >= rows.size():
 		return
-	rows.push_front(rows.pop_at(index))
+	var row: Dictionary = rows[index]
+	var moved: String = ClearWork.work_key((row.items as Array)[0])
+	rows[index] = rows[index + step]
+	rows[index + step] = row
 	var keys: Array[String] = []
 	for r in rows:
 		for item: Dictionary in r.items:
@@ -78,10 +81,23 @@ static func _queue_first(scene: TerritoryScene, index: int) -> void:
 	ClearWork.set_work_order(scene.terr, keys)
 	scene.terr.logistics.wake_builders()
 	scene.refresh()
+	_queue_follow(scene, moved, "Up" if step < 0 else "Down")
+
+
+## 마우스 화살표가 옮겨 간 줄의 같은 버튼을 따라감 (이어서 누르게). 줄이 창 밖이면 굴림
+static func _queue_follow(scene: TerritoryScene, key: String, button_name: String) -> void:
 	await scene.get_tree().process_frame  # 새 줄의 자리가 잡힌 뒤
 	var box: Node = scene.side_box.find_child("WorkQueue", false, false)
-	if box != null and box.get_child_count() > 0:
-		scene.select_scroll.ensure_control_visible(box.get_child(0))
+	var rows: Array[Dictionary] = _queue_rows(scene)
+	for i in rows.size():
+		if box == null or i >= box.get_child_count() or not (rows[i].items as Array).any(func(it: Dictionary) -> bool: return ClearWork.work_key(it) == key):
+			continue
+		var button: Button = box.get_child(i).get_node(button_name)
+		scene.select_scroll.ensure_control_visible(button)
+		await scene.get_tree().process_frame
+		if is_instance_valid(button) and button.is_inside_tree():
+			button.warp_mouse(button.size / 2.0)
+		return
 
 
 static func queue_name(scene: TerritoryScene, item: Dictionary) -> String:
@@ -138,15 +154,14 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 				scene.queue_open_groups.erase(k)
 			scene.refresh())
 	row.add_child(label)
-	if index > 0:  # 맨 윗줄에는 없음
-		var first := Button.new()
-		first.name = "First"
-		first.text = "맨 위로"
-		first.tooltip_text = "이 일을 가장 먼저 합니다. 하던 일은 마저 끝냅니다"
-		first.disabled = scene.day_done
-		first.add_theme_font_size_override("font_size", 13)
-		first.pressed.connect(func() -> void: _queue_first(scene, index))
-		row.add_child(first)
+	for step: int in [-1, 1]:
+		var move := Button.new()
+		move.name = "Up" if step < 0 else "Down"
+		move.text = "▲" if step < 0 else "▼"
+		move.tooltip_text = "한 칸 위로" if step < 0 else "한 칸 아래로"
+		move.disabled = scene.day_done or index + step < 0 or index + step >= rows.size()
+		move.pressed.connect(func() -> void: _queue_move(scene, index, step))
+		row.add_child(move)
 	var raising: bool = item.kind == "site" and bool((item.b as Dictionary).get("upgrading", false))
 	var x := Button.new()
 	x.name = "Cancel"
