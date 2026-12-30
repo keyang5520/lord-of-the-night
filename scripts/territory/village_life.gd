@@ -121,7 +121,7 @@ func open_festival() -> String:
 	confess_seen = false
 	var n: int = 0
 	for p in t.book.people:
-		if p.get("down", false) or t.book.is_sick(p) or not t.book.can_rest_work(p):  # 휴식 중 (피로 80↑ · 심한 빈혈)은 집에
+		if p.get("down", false) or t.book.is_sick(p) or t.book.is_hurt(p) or not t.book.can_rest_work(p):  # 휴식 중 (피로 80↑ · 심한 빈혈)은 집에
 			continue
 		p.festival_day = t.day
 		var mood: int = r.festival_mood

@@ -1184,6 +1184,16 @@ static func act_off(key: String) -> bool:
 @export var sick_minutes: int = 240
 @export var sick_fatigue: int = 20
 
+@export_group("영지민 부상")
+## 다칠 수 있는 일터 · 이 피로부터 (녹초) · 실제로 일한 1시간마다 확률. 하루에 영지 전체에서 한 명까지 (모두 임시)
+@export var hurt_buildings: PackedStringArray = PackedStringArray(["lumber_yard", "quarry", "mine", "sawmill"])
+@export var hurt_fatigue: int = 60
+@export var hurt_chance: float = 0.02
+## 치료를 못 받으면 다친 때부터 N분 뒤에 저절로 나음 · 치료소 레벨마다 치료 분 (약초사 지능 ★1) · 다쳐 있는 동안 기분
+@export var hurt_rest_minutes: int = 1800
+@export var hurt_treat_minutes: Array[int] = [120, 60, 30]
+@export var hurt_mood: int = -5
+
 @export_group("복지 · 장식 (C-044)")
 ## 치료소 → 병원 → 대병원 (id herb_hut): 주인이 있으면 하루 사혈 자리 (레벨별, 주인 효율과 상관없음) · 「가볍게」는 혈액량 이만큼 이상만 · 혈액량 −N
 @export var checkup_slots: Array[int] = [3, 6, 10]

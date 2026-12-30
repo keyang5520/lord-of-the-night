@@ -748,6 +748,7 @@ func _run_hours() -> void:
 	terr.gate.opening = the_run.opening != null and the_run.opening.active()  # 서장 동안엔 숙련 지원자가 안 옴 (C-186)
 	var lines: Array[String] = terr.work_until(elapsed)
 	_take_forged()
+	_tell_hurt()
 	for line in lines:
 		add_event(line)
 	for line in the_run.beds.sync():  # 다친 동료의 HP (1시간마다)
@@ -985,6 +986,18 @@ func _take_forged() -> void:
 		else:
 			_show_card("ForgeReady", 96.0, "✔ 「%s」 완성\n동료 상태창의 무기 칸에서 끼웁니다" % (load("res://data/equipment/%s.tres" % made.id) as EquipmentData).display_name, "대장간")
 	refresh()
+
+
+## 다친 순간 (Injuries): 알림 한 줄, 누르면 그 사람의 상태창. 처음 한 번은 세바스가 한마디
+func _tell_hurt() -> void:
+	if terr.book.hurt_news.is_empty() or TownWindows.answer_up(self):
+		return
+	var news: Dictionary = terr.book.hurt_news.pop_front()
+	var id: int = int(news.id)
+	_show_card("HurtCard", 96.0, String(news.text), "누르면 상태창", func() -> void:
+		if not terr.book.by_id(id).is_empty():
+			select_person("p:%d" % id))
+	GameStore.now.first("first_hurt")
 
 
 ## 새 설계도 알림 (C-307): 누르면 짓기 목록에서 그 건물이 있는 칸이 열림

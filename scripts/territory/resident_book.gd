@@ -16,7 +16,7 @@ const JOBS: Array[String] = ["build", "gather", "food", "cook", "tax", "owner"]
 const JOB_TEXT: Dictionary = {"build": "건축공", "gather": "채집", "food": "식량", "cook": "요리", "tax": "장부", "owner": "주인", "": "노는 중"}
 ## 건물 하나를 맡는 일 (칸 1, 비면 그 건물이 멈춤): 요리 = 식당 · 세금 = 징세소 · 주인 = 나머지 (BuildingData.OWNER_JOB)
 const OWNER_JOBS: Array[String] = ["cook", "tax", "owner"]
-const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)"}
+const IDLE_TEXT: Dictionary = {"rest": "휴식 (피로 · 빈혈 · 쉬기 근무)", "none": "노는 중", "no_seat": "노는 중 (빈 칸이 없음)", "site": "공사 중 (완공되면 일하러 감)", "hurt": "다침"}
 ## 성별 (residents.md 3장, C-020)
 const GENDER_TEXT: Dictionary = {"m": "남", "f": "여"}
 ## 이름으로 찾는 이야기 인물: 떠난 뒤에도 장면에 나와 떠나보낼 수 없음 (LieThread도 같이 씀)
@@ -27,7 +27,7 @@ const RACE_SKILLS: Dictionary = {"dwarf": ["stone", "smith"], "werewolf": ["wood
 ## 칸 건물 → 맞는 솜씨 (빈 칸 「+」 순서 · ★ 속도). 낚시터는 낚시 솜씨가 없어 농사 (C-195, 임시 C-004)
 const SKILL_FOR: Dictionary = {"canteen": "cook", "smithy": "smith", "quarry": "stone", "mine": "stone", "lumber_yard": "wood", "farm": "farm",
 	"sawmill": "wood", "brick_kiln": "stone", "smelter": "smith", "bakery": "cook", "carpenter": "build",
-	"mill": "farm", "smokehouse": "cook", "fishing_hut": "farm", "tax_office": "int", "mana_grinder": "smith", "alchemy_lab": "int"}  # C-112
+	"mill": "farm", "smokehouse": "cook", "fishing_hut": "farm", "tax_office": "int", "mana_grinder": "smith", "alchemy_lab": "int", "herb_hut": "int"}  # C-112. 치료소의 지능은 부상 치료 시간에만 (Injuries)
 ## 기분 이유 이름 (기억 key → 상태창 글)
 const MEMORY_TEXT: Dictionary = {"donated": "어제 사혈을 받음", "worship_donated": "사혈의 기쁨", "checkup": "영주님이 건강을 챙겨 주심", "family_donated": "가족이 사혈을 너무 자주 받음",
 	"family_executed": "가족이 처형됨", "family_died": "가족을 잃음", "petition_yes": "청원이 받아들여짐",
@@ -40,12 +40,16 @@ const MEMORY_TEXT: Dictionary = {"donated": "어제 사혈을 받음", "worship_
 const ATTITUDE_TEXT: Dictionary = {"worship": ["숭배", "🩸"], "adore": ["경애", "👍"], "follow": ["따름", "·"], "wary": ["눈치", "👀"],
 	"scared": ["겁먹음", "😨"], "grudge": ["원망", "💢"], "leaving": ["떠날 마음", "⚠"]}
 ## 머리 위 아이콘 우선순위 (C-158): 하나만 그림. 나머지는 상태창에서
-const HEAD_ICONS: Array[String] = ["leaving", "strike", "shut", "starving", "severe_anemia", "down", "grudge", "hungry", "anemia", "scared", "adore"]
+const HEAD_ICONS: Array[String] = ["leaving", "strike", "shut", "starving", "severe_anemia", "down", "hurt", "grudge", "hungry", "anemia", "scared", "adore"]
 ## 상태 막대 단계 이름 (C-158): 0 좋음 · 1 보통 · 2 나쁨 · 3 아주 나쁨 (보통은 이름 없음, 피로만 「지침」)
 const BAR_STAGE_TEXT: Dictionary = {"mood": ["신남", "", "우울", "절망"], "satiety": ["배부름", "", "배고픔", "굶주림"],
 	"fatigue": ["개운함", "지침", "녹초", "쓰러짐"], "blood_vol": ["넉넉함", "", "빈혈", "심한 빈혈"]}
 
 var people: Array[Dictionary] = []
+## 부상 (Injuries): 마지막으로 누가 다친 날 · 다칠 수 있게 된 날 (−1 = 서장 중) · 화면이 꺼내 갈 소식 [{id, text}] (저장 안 함)
+var hurt_day: int = -1
+var hurt_from: int = -1
+var hurt_news: Array[Dictionary] = []
 ## attitude_now 캐시 (저장 안 함): 게임 분 도장 → {id: 태도}
 var _attitude_stamp: int = -1
 var _attitude_cache: Dictionary = {}
@@ -665,7 +669,7 @@ func _self_pool() -> Array[Dictionary]:
 	for p: Dictionary in t.idle_people():
 		if not can_work_today(p) or not String(p.get("shift", "day")) in ["day", "both"] or int(p.get("self_off_day", -1)) == t.day:
 			continue
-		if bool(p.get("down", false)) or helping.values().has(int(p.id)):
+		if bool(p.get("down", false)) or is_hurt(p) or helping.values().has(int(p.id)):
 			continue
 		out.append(p)
 	return out
@@ -867,7 +871,7 @@ func seat_best(b: Dictionary) -> bool:
 	var kind: String = TerritoryLogic.building_data(b.id).slot_kind()
 	if kind == "" or free_seats(b) <= 0:
 		return false
-	var pool: Array[Dictionary] = seat_candidates(b).filter(func(p: Dictionary) -> bool: return p.job == "idle" and can_work_today(p))
+	var pool: Array[Dictionary] = seat_candidates(b).filter(func(p: Dictionary) -> bool: return p.job == "idle" and can_work_today(p) and not is_hurt(p))
 	if pool.is_empty():
 		return false
 	return set_job(pool[0], kind, b.uid)
@@ -885,8 +889,10 @@ func work_power(p: Dictionary, b: Dictionary) -> float:
 	return star_speed(p, String(SKILL_FOR.get(b.id, "")), b) * efficiency(p)
 
 
-## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 피로 80↑
+## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 다침 · 피로 80↑
 func pick_block_reason(p: Dictionary) -> String:
+	if is_hurt(p):
+		return "다쳐서 나을 때까지 일을 못 해요"
 	if int(p.fatigue) >= _rules().fatigue_no_work:
 		return "쓰러지기 직전이라 쉬어야 해요"
 	return ""
@@ -966,6 +972,8 @@ func unseat_last(uid: int) -> Dictionary:
 func idle_reason(p: Dictionary) -> String:
 	if p.job != "idle":
 		return ""
+	if is_hurt(p):
+		return "hurt"
 	if not can_work_today(p):
 		return "rest"
 	if String(p.get("job_pref", "")) == "":
@@ -1058,13 +1066,18 @@ func works_in(p: Dictionary, phase: String) -> bool:
 		return false  # 태업 (C-186)
 	if _terr() != null and _terr().secret != null and _terr().secret.is_shut(p):
 		return false  # 의심 10↑: 문을 걸어 잠근 날 (SecretLogic.shut_in)
-	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p)
+	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p) and not is_hurt(p)
 
 
 ## 날생선 · 날고기로 배탈 (C-024): sick_until (날 × 10000 + 분)까지 일 못 함
 func is_sick(p: Dictionary) -> bool:
 	var t: TerritoryLogic = _terr()
 	return t != null and t.day * 10000 + t.minute < int(p.get("sick_until", -1))
+
+
+## 다쳐서 일을 못 하나 (Injuries)
+func is_hurt(p: Dictionary) -> bool:
+	return Injuries.is_hurt(_terr(), p)
 
 
 ## 지금 깨어 있나 (낮 시계 안에서): 쓰러짐 · 밤 근무 낮잠 · 쓰러진 다음 날 오전이면 잠
@@ -1150,6 +1163,8 @@ func mood_reasons(p: Dictionary) -> Array[Dictionary]:
 		list.append({"text": "심한 빈혈", "value": v.severe_anemia})
 	elif p.blood_vol <= r.anemia_threshold:
 		list.append({"text": "빈혈", "value": v.anemia})
+	if is_hurt(p):
+		list.append({"text": "다쳐서 아픔", "value": r.hurt_mood})
 	list.append_array(place_reasons(p))
 	if t.wages != null and t.wages.heavy_on():  # 세율 무겁게 (C-186)
 		list.append({"text": "쓸 것까지 내다 팖", "value": r.tax_heavy_mood})
@@ -1418,7 +1433,7 @@ func head_icon(p: Dictionary) -> String:
 	var hunger: int = t.hunger_stage(p) if t != null else 0
 	var blood: int = int(p.get("blood_vol", 100))
 	var down: bool = bool(p.get("down", false)) or r.fatigue_stage(int(p.get("fatigue", 0))) >= 3
-	var have: Dictionary = {"leaving": att == "leaving", "strike": t != null and t.wages != null and t.wages.striking(p), "shut": t != null and t.secret != null and t.secret.is_shut(p), "starving": hunger >= 2, "severe_anemia": blood <= r.severe_anemia_threshold, "down": down,
+	var have: Dictionary = {"leaving": att == "leaving", "strike": t != null and t.wages != null and t.wages.striking(p), "shut": t != null and t.secret != null and t.secret.is_shut(p), "starving": hunger >= 2, "severe_anemia": blood <= r.severe_anemia_threshold, "down": down, "hurt": Injuries.is_hurt(t, p),
 		"grudge": att == "grudge", "hungry": hunger == 1, "anemia": blood <= r.anemia_threshold, "scared": att == "scared", "adore": att == "adore"}
 	for key: String in HEAD_ICONS:
 		if bool(have[key]):
@@ -1478,6 +1493,8 @@ func home_center(p: Dictionary) -> Vector2:
 func activity(p: Dictionary) -> String:
 	if p.get("down", false):
 		return "쓰러져 자는 중 (내일 오전 일 못 함)"
+	if is_hurt(p):
+		return Injuries.text(_terr(), p)
 	if int(p.fatigue) >= _rules().rest_stop:
 		return "너무 지쳐 쉬는 중 (피로 %d)" % int(p.fatigue)
 	var t: TerritoryLogic = _terr()
@@ -1528,7 +1545,7 @@ func donor_list() -> Array[Dictionary]:
 	var r: TerritoryRules = _rules()
 	var threshold: int = int(r.donation_policies.get(policy, 60))
 	var candidates: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
-		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and (p.blood_vol >= threshold or p.donate == "priority") and p.blood_vol > r.severe_anemia_threshold)
+		return p.donate != "exclude" and not is_hurt(p) and t.day > p.rest_until and not p.donated_today and (p.blood_vol >= threshold or p.donate == "priority") and p.blood_vol > r.severe_anemia_threshold)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		var pa: int = (1000 if a.donate == "priority" else 0) + a.blood_vol
 		var pb: int = (1000 if b.donate == "priority" else 0) + b.blood_vol
@@ -1601,7 +1618,7 @@ func checkup_list() -> Array[Dictionary]:
 	var t: TerritoryLogic = _terr()
 	var r: TerritoryRules = _rules()
 	var list: Array[Dictionary] = people.filter(func(p: Dictionary) -> bool:
-		return p.donate != "exclude" and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
+		return p.donate != "exclude" and not is_hurt(p) and t.day > p.rest_until and not p.donated_today and p.blood_vol >= r.checkup_threshold)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a.donate == "priority") != (b.donate == "priority"):
 			return a.donate == "priority"
@@ -1793,13 +1810,15 @@ func place_text_short(p: Dictionary) -> String:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"people": people.duplicate(true), "next_id": next_id, "policy": policy}
+	return {"people": people.duplicate(true), "next_id": next_id, "policy": policy, "hurt_day": hurt_day, "hurt_from": hurt_from}
 
 
 func load_dict(d: Dictionary) -> void:
 	people.clear()
 	next_id = int(d.get("next_id", 1))
 	policy = String(d.get("policy", "light"))
+	hurt_day = int(d.get("hurt_day", -1))
+	hurt_from = int(d.get("hurt_from", -1))
 	for raw: Dictionary in d.get("people", []):
 		people.append(normalize_person(raw))
 	for p in people:  # 옛 저장 (C-256 전): 서로 family가 상대 한 명뿐이고 성별이 다르면 부부
@@ -1867,6 +1886,9 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key in ["id", "home", "work", "satiety", "fatigue", "blood_vol", "health", "loyalty", "donations", "low_days", "petition_day", "rest_until", "stand"]:
 		p[key] = int(p.get(key, 0))
 	p.sick_until = int(p.get("sick_until", -1))
+	p.hurt_at = int(p.get("hurt_at", -1))  # 부상 (없으면 안 다침)
+	p.treat_until = int(p.get("treat_until", -1))
+	p.treat_uid = int(p.get("treat_uid", 0))
 	p.paid = bool(p.get("paid", false))  # 금화 장부 (C-186): 계약금을 받고 온 사람 (시작 날 전에도 품삯, C-317) · 밀린 품삯
 	p.debt = int(p.get("debt", 0))
 	p.erase("raise_no")  # 옛 저장 (C-317 전)
@@ -1959,6 +1981,11 @@ func _on_day_job(p: Dictionary) -> bool:
 func fatigue_hour(h: int) -> void:
 	var r: TerritoryRules = _rules()
 	var t: TerritoryLogic = _terr()
+	var laid_up: Dictionary = {}  # 이 시간에 이미 다쳐 있던 사람
+	for p in people:
+		if is_hurt(p):
+			laid_up[int(p.id)] = true
+	Injuries.roll(t, t.logistics.take_worked())  # 피로를 올리기 전 값으로
 	for p in people:
 		if _on_day_job(p):
 			worked_today[int(p.id)] = true
@@ -1969,7 +1996,11 @@ func fatigue_hour(h: int) -> void:
 		var shift: String = String(p.get("shift", "day"))
 		var late: bool = int(p.get("late_day", -1)) == t.day and h < r.collapse_late_hours
 		var asleep: bool = false
-		if (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
+		if laid_up.has(int(p.id)):  # 다친 사람: 집에서 쉬는 동안은 잘 때처럼 풀림, 치료소에 간 동안은 그대로
+			if not t.logistics.to_clinic(int(p.id)):
+				p.fatigue = maxi(int(p.fatigue) - sleep_rate(p), 0)
+				asleep = true
+		elif (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
 			if not t.life.charmed(p) and not t.life.evening() and not t.logistics.order_rest(int(p.work)):  # 눈빛 받은 사람 · 광장 축제 중 · 가공 주문 끝 · 0개로 앉아 쉬는 사람은 안 지침 (C-031 · C-068 · C-077)
 				p.fatigue = int(p.fatigue) + r.rest_work_hour
 			if p.fatigue >= 100:

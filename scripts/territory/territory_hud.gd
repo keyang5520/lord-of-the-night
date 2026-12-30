@@ -478,9 +478,9 @@ func _refresh_people() -> void:
 		book.people.filter(func(p: Dictionary) -> bool: return String(p.get("shift", "day")) in ["night", "both"]).size()]
 	var w: Dictionary = WorkReport.resident_warnings(_t)
 	var parts: PackedStringArray = []
-	for key: String in ["hungry", "anemia", "tired"]:
+	for key: String in ["hungry", "anemia", "tired", "hurt"]:
 		if int(w[key]) > 0:
-			parts.append("%s %d" % [{"hungry": "굶주림", "anemia": "빈혈", "tired": "지침"}[key], w[key]])
+			parts.append("%s %d" % [{"hungry": "굶주림", "anemia": "빈혈", "tired": "지침", "hurt": "다침"}[key], w[key]])
 	_warn.text = ("⚠ " + " · ".join(parts)) if not parts.is_empty() else ""
 	_warn.visible = not parts.is_empty()
 

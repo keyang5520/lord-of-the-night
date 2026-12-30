@@ -119,6 +119,7 @@
   "scripts/ui/reward_scene.gd": ["ui_reward_skill_click"],
   "scripts/ui/title_": ["ui_title_click"],
   "scripts/village/": ["test_nightmap_villages"],
+  "scripts/territory/injuries.gd": ["test_town_injury", "ui_injury_click"],
   "scripts/territory/seat_picker.gd": ["test_town_growth", "ui_supervisor_fit", "ui_home_list_click"],
   "scripts/territory/status_screen.gd": ["ui_gear_wearer"],
   "scripts/territory/lie_ui.gd": ["test_lie_thread", "ui_lie_door_click"],

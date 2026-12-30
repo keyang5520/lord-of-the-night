@@ -1781,6 +1781,10 @@ func _end_hour() -> Array[String]:
 			continue
 		_produce(b, eff, "day", false, lines, share, false)
 	book.fatigue_hour(hour)
+	for news: Dictionary in book.hurt_news:
+		if not bool(news.get("told", false)):  # 다친 순간 사건 한 줄 (Injuries)
+			news.told = true
+			lines.append(String(news.text))
 	book.volunteer_hour()  # 자발적 일손 (C-160): 저울 +50↑이면 노는 영지민 1명이 빈 칸에
 	logistics.refresh_eff()
 	hour += 1
@@ -1817,6 +1821,7 @@ func start_day() -> Array[String]:
 	day_started = true
 	day_acc.clear()
 	day_got.clear()
+	book.hurt_news.clear()  # 어제 화면이 못 꺼낸 소식
 	kitchen.start_day()
 	logistics.start_day()  # 오늘 들어온 · 나간 양 0으로 (C-079)
 	research.sync(self)  # 지난밤 (사냥 · 잠) 동안의 연구를 한꺼번에 (C-154)

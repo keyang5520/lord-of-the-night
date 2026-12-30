@@ -1792,6 +1792,8 @@ func cellar_scene_due() -> bool:
 func sync_unlocks() -> Array[String]:
 	if territory == null:
 		return []
+	if territory.book.hurt_from < 0 and (opening == null or not opening.active()):  # 부상은 서장이 끝난 다음 날부터
+		territory.book.hurt_from = territory.day + 1
 	var u: BuildUnlocks = territory.unlocks
 	u.counts["companions"] = hunter_list.size()
 	if field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE):

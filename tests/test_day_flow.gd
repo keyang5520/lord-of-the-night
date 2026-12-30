@@ -112,7 +112,7 @@ func _later_act() -> void:
 	t.stage = 2
 	var seen: Array = ResearchLogic.order().filter(func(id: String) -> bool: return not ResearchLogic.put_off(id))
 	var hours: int = seen.reduce(func(n: int, id: String) -> int: return n + ResearchLogic.data(id).hours, 0)
-	_check(seen.size() == 38 and hours == 291, "1막 연구 %d칸 · %d시간" % [seen.size(), hours])
+	_check(seen.size() == 39 and hours == 299, "1막 연구 %d칸 · %d시간" % [seen.size(), hours])
 	var swap: Dictionary = t.rules.act1_swap
 	_check(seen.all(func(id: String) -> bool: return not ResearchLogic.data(id).cost.keys().any(func(k: String) -> bool: return swap.has(k))), "남은 연구는 미룬 재료를 안 씀")
 	_check(seen.all(func(id: String) -> bool: return ResearchLogic.data(id).parents.is_empty() or Array(ResearchLogic.data(id).parents).any(func(p: String) -> bool: return seen.has(p))), "앞 연구가 끊긴 칸 없음")

@@ -671,6 +671,10 @@ func _hand_card(b: Dictionary, p: Dictionary, ranked: bool = false) -> Control:
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	slot.tooltip_text = "%s · %s · %s · 효율 %d%%\n왼쪽 클릭: 다른 사람으로 바꾸기 · 오른쪽 클릭: 이 건물에서 빼기" % [p.name, book.years_text(p), book.job_text(p), roundi(book.efficiency(p) * 100)]
+	if book.is_hurt(p):
+		slot.tooltip_text += "\n" + book.activity(p)
+	elif Injuries.at_risk(_t, p, b):
+		slot.tooltip_text += "\n녹초: 이대로 일하면 다칠 수 있음"
 	if b.days_left > 0:  # 공사 중 칸에 미리 앉음 (C-153): 얼굴 흐리게
 		slot.modulate = Color(1, 1, 1, 0.5)
 	slot.disabled = scene.day_done

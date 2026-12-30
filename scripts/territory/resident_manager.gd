@@ -782,7 +782,7 @@ func _state_icon(p: Dictionary) -> Control:
 	if hunger > 0:
 		icon = scene.row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
 		tips.append(WorkReport.hunger_tip(t, p))
-	elif bool(p.get("down", false)) or WorkReport.resident_matches(t, p, "tired"):
+	elif bool(p.get("down", false)) or t.book.is_hurt(p) or WorkReport.resident_matches(t, p, "tired"):
 		icon = scene.row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
 	elif WorkReport.resident_matches(t, p, "free"):
 		icon = scene.row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")

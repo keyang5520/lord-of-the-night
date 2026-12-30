@@ -46,9 +46,9 @@ static func tavern_quota(t: TerritoryLogic, b: Dictionary) -> int:
 	return t.guest_seats_of(b) * t.rules.tavern_rounds
 
 
-## 선술집에 들를 사람: 기분 낮은 순 n명 (누운 사람 · 배탈 빼고)
+## 선술집에 들를 사람: 기분 낮은 순 n명 (누운 사람 · 배탈 · 다친 사람 빼고)
 static func tavern_guests(t: TerritoryLogic, n: int) -> Array[Dictionary]:
-	var guests: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not t.book.is_sick(p))
+	var guests: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not t.book.is_sick(p) and not t.book.is_hurt(p))
 	guests.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return t.book.mood(a) < t.book.mood(b) if t.book.mood(a) != t.book.mood(b) else int(a.id) < int(b.id))
 	return guests.slice(0, n)
 
@@ -130,7 +130,7 @@ static func _potion(t: TerritoryLogic, b: Dictionary, lines: Array[String]) -> v
 
 ## 근무가 끝나 집에 가는 길 (C-044): 목욕탕 (피로 높은 순 8명/채 · 피로 −15 · 그날 사혈 피 +10%) · 선술집 (주인이 있으면 기분 낮은 순, 한 채에 자리 × 3명 · 기분 +4, C-213)
 static func evening_visits(t: TerritoryLogic, lines: Array[String]) -> void:
-	var awake: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not t.book.is_sick(p))
+	var awake: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return not p.get("down", false) and not t.book.is_sick(p) and not t.book.is_hurt(p))
 	var baths: int = 0
 	for b in t.buildings:
 		if b.id == "bathhouse" and t.is_on(b):

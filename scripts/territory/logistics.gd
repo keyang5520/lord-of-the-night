@@ -40,6 +40,8 @@ var keep_goal: Dictionary = {}
 var _stroll_rng := RandomNumberGenerator.new()
 ## 방금 옮긴 건물에서 일하던 영지민 id (화면이 「!?」를 띄우고 비움, C-188)
 var startled: Array[int] = []
+## 이 시간에 실제로 일한 영지민 id → 건물 uid (부상 판정, 저장 안 함)
+var _worked: Dictionary = {}
 ## 한 번이라도 생긴 재고 자원 (자원 바 펼침 목록은 이것만 보임, C-079): 자원 → true
 var seen: Dictionary = {}
 ## 오늘 06:00부터 들어온 양 · 나간 양 (펼침 목록 줄 툴팁 「오늘 +14 · −6」, C-079): 자원 → 수
@@ -474,6 +476,9 @@ func building_moved(uid: int, old_door: Vector2i, stood: Array[Dictionary] = [])
 	for a: Dictionary in agents.values():
 		if String((a.task as Dictionary).get("type", "")) == "build" and int((a.task as Dictionary).get("uid", -1)) == uid:
 			continue
+		if a.kind == "hurt" and int(a.task.uid) == uid and String(a.task.stage) == "eat":  # 치료소 안에 있음: 건물과 같이
+			_snap(a, new_door)
+			continue
 		var mine: bool = int(a.home) == uid or int((a.task as Dictionary).get("uid", -1)) == uid or _guest_uid(a) == uid
 		var here: bool = (a.path as Array).is_empty() and mine and a.cell == old_door
 		if not here and ((a.path as Array).is_empty() or (a.path as Array)[-1] != old_door):
@@ -651,11 +656,14 @@ func _sync_agents() -> void:
 		var sb: Dictionary = Foremen.assigned_building(t, unit_id)
 		if not evening and not sb.is_empty() and sb.days_left == 0:
 			want["c:" + unit_id] = [t.companions[unit_id], int(sb.uid)]
+	_sync_hurt(evening)
 	var walk_from: Dictionary = {}
 	for key: String in agents.keys():
 		if key.begins_with("h:"):  # 동료는 _sync_hunters (C-230)
 			continue
 		var a: Dictionary = agents[key]
+		if key.begins_with("p:") and here.has(int(a.who.id)) and t.book.is_hurt(a.who):  # 다친 사람은 _sync_hurt가 맡음
+			continue
 		if key.begins_with("c:") and a.kind == "stroll" and not want.has(key):  # 맡은 건물이 없는 관리인 (C-290)
 			if evening or not t.companions.has(key.substr(2)):
 				agents.erase(key)
@@ -709,6 +717,95 @@ func _sync_agents() -> void:
 		if not agents.has(key) and _strolls(p):
 			agents[key] = {"key": key, "kind": "stroll", "who": p, "home": -1, "cell": rest_door(p), "path": [] as Array[Vector2i],
 				"step": 0.0, "step_cost": 0.0, "task": {"type": "stroll"}, "work": 0.0, "wait": _stroll_rng.randi_range(0, _rules().stroll_wait[0]), "eff": 1.0, "slow": _rules().stroll_slow}
+
+
+# ── 다친 영지민 (Injuries) ─────────────────────────────
+
+## 지난 한 시간에 일한 사람을 꺼냄 (id → 건물 uid)
+func take_worked() -> Dictionary:
+	var out: Dictionary = _worked
+	_worked = {}
+	return out
+
+
+## 다쳐서 치료소에 가 있나 (가는 중 · 줄 · 안)
+func to_clinic(person_id: int) -> bool:
+	var a: Dictionary = agents.get("p:%d" % person_id, {})
+	return String(a.get("kind", "")) == "hurt"
+
+
+## 다친 사람을 맞춤: 열린 치료소 가운데 가장 가까운 곳으로, 없으면 집으로. 다 나은 사람은 그 자리에서 풀어 줌 (일터 · 집은 _sync_agents가)
+func _sync_hurt(evening: bool) -> void:
+	var t: TerritoryLogic = _terr()
+	for p: Dictionary in t.book.people:
+		if int(p.get("hurt_at", -1)) < 0:
+			continue
+		var key: String = "p:%d" % int(p.id)
+		var a: Dictionary = agents.get(key, {})
+		if not t.book.is_hurt(p):
+			_recover(a, p)
+			continue
+		if Injuries.in_treatment(t, p):
+			if not t.by_uid(int(p.treat_uid)).is_empty():
+				if not to_clinic(int(p.id)):  # 안에 있던 자리를 잃었으면 (저장을 못 되살림) 다시
+					agents[key] = _hurt_agent(p, door(int(p.treat_uid)), int(p.treat_uid), "eat")
+				continue
+			Injuries.stop_treatment(p)  # 치료소가 헐림: 다른 곳을 다시 찾음
+			if not a.is_empty():
+				_to_home(a)
+				a = agents.get(key, {})
+		if String((a.get("task", {}) as Dictionary).get("type", "")) == "eat":  # 밥은 마저 먹음
+			continue
+		if not evening and to_clinic(int(p.id)) and Injuries.clinic_open(t, t.by_uid(int(a.task.uid))):
+			continue
+		var from: Vector2i = a.cell if not a.is_empty() else rest_door(p)
+		var uid: int = 0 if evening else _nearest_clinic(from)
+		if uid == 0:
+			if not a.is_empty() and a.kind != "home":
+				_to_home(a)
+			continue
+		var walker: Dictionary = _hurt_agent(p, from, uid, "go")
+		agents[key] = walker
+		if not _go(walker, door(uid)):
+			_to_home(walker)
+
+
+func _hurt_agent(p: Dictionary, at: Vector2i, uid: int, stage: String) -> Dictionary:
+	return {"key": "p:%d" % int(p.id), "kind": "hurt", "who": p, "home": 0, "cell": at, "path": [] as Array[Vector2i],
+		"step": 0.0, "step_cost": 0.0, "task": {"type": "visit", "stage": stage, "uid": uid, "ticket": 0}, "work": 0.0, "wait": 0, "eff": 1.0}
+
+
+## 다 나음: 기록을 지우고, 치료소에서 나온 사람은 문 앞에서 집 쪽으로 (근무가 남았으면 _sync_agents가 일터로 돌림)
+func _recover(a: Dictionary, p: Dictionary) -> void:
+	Injuries.clear(p)
+	if String(a.get("kind", "")) == "hurt":
+		_to_home(a)
+
+
+## 약초사가 일하고 있는 치료소 가운데 걸어서 가장 가까운 곳 (0 = 없음)
+func _nearest_clinic(from: Vector2i) -> int:
+	var t: TerritoryLogic = _terr()
+	var start: Vector2i = from if walkable(from) else nearest_walkable(from)
+	var best: int = 0
+	var least: int = 0
+	for b: Dictionary in t.buildings:
+		if not Injuries.clinic_open(t, b):
+			continue
+		var steps: int = path_between(start, door(int(b.uid))).size()
+		if steps > 0 and (best == 0 or steps < least):
+			best = int(b.uid)
+			least = steps
+	return best
+
+
+## 치료소 문 앞의 다친 사람 1분: 자리가 나면 들어감. 끝나는 때는 _sync_hurt · walk_tick이 봄
+func _do_hurt(a: Dictionary) -> void:
+	var b: Dictionary = _terr().by_uid(int(a.task.uid))
+	if String(a.task.stage) == "eat" or not Injuries.clinic_open(_terr(), b):
+		return
+	if _take_seat(a):
+		a.task.stage = "eat"
+		Injuries.admit(_terr(), a.who, b)
 
 
 # ── 이름 있는 동료 (C-230) ─────────────────────────────
@@ -930,6 +1027,9 @@ func tick() -> void:
 			continue
 		if a.kind == "home":
 			arrived.append(String(a.key))  # 집 문에 닿음 → 들어감 (그림은 집 앞, C-078)
+			continue
+		if a.kind == "hurt":
+			_do_hurt(a)
 			continue
 		if (a.task as Dictionary).get("type", "") == "eat":
 			_do_eat(a)
@@ -1531,6 +1631,7 @@ func _seat(a: Dictionary) -> void:
 					return  # 남은 주문을 다른 칸 사람이 다 맡음 (C-077: 건물 하나에 주문 하나)
 				task.claim = is_craft(b)
 			var done: float = a.eff * _star(a, ResidentBook.SKILL_FOR.get(b.id, "")) * _tool(a) * t.day_scenes.pace(int(a.who.id), int(b.uid))
+			_worked[int(a.who.id)] = int(b.uid)
 			t.day_scenes.worked(int(a.who.id), int(b.uid), done / maxf(produce_minutes(b), 0.01))  # 일 내기 (C-309)
 			a.work -= done
 			if a.work <= 0.0:
@@ -1618,7 +1719,11 @@ func queue_rank(a: Dictionary) -> int:
 	var uid: int = _guest_uid(a)
 	var n: int = 0
 	for o: Dictionary in agents.values():
-		if _guest_uid(o) == uid and String(o.task.stage) == "wait" and int(o.task.ticket) < int(a.task.ticket):
+		if _guest_uid(o) != uid or String(o.task.stage) != "wait":
+			continue
+		if o.kind != a.kind and "hurt" in [o.kind, a.kind]:  # 다친 사람은 사혈 받을 사람보다 먼저
+			n += 1 if o.kind == "hurt" else 0
+		elif int(o.task.ticket) < int(a.task.ticket):
 			n += 1
 	return n
 
@@ -1747,6 +1852,8 @@ func end_day() -> void:
 		if not key.begins_with("p:") and not key.begins_with("h:"):
 			agents.erase(key)  # 관리인는 성으로 (그리지 않음). 동료는 영지민처럼 집으로 (C-230)
 			continue
+		if a.kind == "hurt" and Injuries.in_treatment(_terr(), a.who):  # 이미 안에 있는 사람은 치료를 마저 받음
+			continue
 		_to_home(a)  # 퇴근 (C-078): 일하던 자리에서 집 문까지 걸어감 (집이 없으면 갈림길)
 
 
@@ -1793,6 +1900,10 @@ func walk_tick() -> void:
 		var a: Dictionary = agents[key]
 		if int(a.get("daze", 0)) > 0:  # 건물이 옮겨져 어리둥절 (C-188 · C-244): 저녁에도 낮처럼 잠깐 멈춤
 			a.daze = int(a.daze) - 1
+			continue
+		if a.kind == "hurt":
+			if not t.book.is_hurt(a.who):
+				_recover(a, a.who)
 			continue
 		if a.kind == "visit" and not (t.life != null and t.life.attending(a.who)):
 			if (a.path as Array).is_empty() or _move(a):

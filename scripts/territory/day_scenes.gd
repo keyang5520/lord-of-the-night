@@ -346,7 +346,7 @@ func hider() -> Dictionary:
 func set_guard() -> String:
 	if bread.is_empty() or bool(bread.found) or int(bread.guard) != 0:
 		return ""
-	var list: Array[Dictionary] = _terr().book.people.filter(func(p: Dictionary) -> bool: return not bool(p.get("down", false)) and int(p.fatigue) < _rules().rest_stop)
+	var list: Array[Dictionary] = _terr().book.people.filter(func(p: Dictionary) -> bool: return not bool(p.get("down", false)) and not _terr().book.is_hurt(p) and int(p.fatigue) < _rules().rest_stop)
 	if list.is_empty():
 		return "모두 지쳐서 밤을 새울 사람이 없어요"
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.fatigue) < int(b.fatigue) if int(a.fatigue) != int(b.fatigue) else int(a.id) < int(b.id))

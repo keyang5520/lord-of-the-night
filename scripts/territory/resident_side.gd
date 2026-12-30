@@ -428,6 +428,7 @@ static func clinic_section(scene: TerritoryScene, b: Dictionary) -> void:
 				scene.refresh())
 			row.add_child(button)
 		scene.side_box.add_child(row)
+	scene.side_label(Injuries.clinic_line(t, b), 13)
 	if t.book.seated(b.uid).is_empty():
 		scene.side_label("약초사가 없어 사혈을 쉽니다.", 13)
 		return

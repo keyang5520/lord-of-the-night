@@ -12,9 +12,9 @@ static func guest_text(t: TerritoryLogic, b: Dictionary) -> String:
 	return "%s %d/%d%s" % [t.rules.guest_seat_names.get(b.id, "자리"), t.logistics.guests_seated(int(b.uid)), seats, " · %d명 기다림" % waiting if waiting > 0 else ""]
 
 
-## 영지민 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 너무 지친 (피로 80↑ · 쓰러짐) 영지민 수
+## 영지민 패널 경고 (screens.md ⑧-1 ①): 굶주림 · 빈혈 · 너무 지친 (피로 80↑ · 쓰러짐) · 다친 영지민 수
 static func resident_warnings(t: TerritoryLogic) -> Dictionary:
-	var d: Dictionary = {"hungry": 0, "anemia": 0, "tired": 0}
+	var d: Dictionary = {"hungry": 0, "anemia": 0, "tired": 0, "hurt": 0}
 	for p in t.book.people:
 		if t.hunger_stage(p) == 2:
 			d.hungry += 1
@@ -22,6 +22,8 @@ static func resident_warnings(t: TerritoryLogic) -> Dictionary:
 			d.anemia += 1
 		if not t.book.can_rest_work(p):
 			d.tired += 1
+		if t.book.is_hurt(p):
+			d.hurt += 1
 	return d
 
 

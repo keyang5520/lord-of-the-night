@@ -419,6 +419,9 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 			sleepers[int(p.home)] = int(sleepers.get(int(p.home), 0)) + 1
 			_moves.erase(key)
 			continue
+		if Injuries.in_treatment(t, p):  # 치료소 안: 안 보임
+			_moves.erase(key)
+			continue
 		var agent: Dictionary = lg.agents.get(key, {})
 		var at: Vector2
 		var mode: String = "stand"
@@ -531,6 +534,8 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 			_work_tool(act, p.id, pos, cs)
 		var head: String = String(_heads.get(int(p.id), ""))
 		if guest in ["wait", "eat"] and head in ["starving", "hungry"]:  # 먹으러 와 있는 사람은 배고픔 대신 시계 (C-213)
+			head = ""
+		if guest == "wait" and head == "hurt":  # 치료소 줄도 시계
 			head = ""
 		if head in ["starving", "hungry"]:
 			_hunger_mark(pos, cs, t.hunger_stage(p), p.id)
@@ -952,7 +957,7 @@ func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> v
 
 ## 머리 위 아이콘 (C-158, 배고픔 · 굶주림 빼고): 떠날 마음 ⚠ (깜빡) · 심한 빈혈 · 빈혈 (핏방울) · 쓰러짐 💤 · 원망 💢 · 겁먹음 (떨림) · 경애 👍 (♥는 서로 좋아하는 사이에만, C-256)
 const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "strike": ["✊", Color(1.0, 0.8, 0.4)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
-	"down": ["💤", Color(0.8, 0.85, 1.0)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["👍", Color(0.7, 0.95, 0.6)]}
+	"down": ["💤", Color(0.8, 0.85, 1.0)], "hurt": ["🩹", Color(1.0, 0.85, 0.7)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["👍", Color(0.7, 0.95, 0.6)]}
 
 ## 문을 걸어 잠근 사람의 자물쇠 (도트 9×11, 2배)
 func _lock(at: Vector2) -> void:
