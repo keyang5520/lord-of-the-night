@@ -1,0 +1,273 @@
+diff --git a/scripts/territory/cellar_view.gd b/scripts/territory/cellar_view.gd
+index de4ac997..ba013573 100644
+--- a/scripts/territory/cellar_view.gd
++++ b/scripts/territory/cellar_view.gd
+@@ -262,7 +262,7 @@ static func _tex(file: String) -> Texture2D:
+ 
+ ## 0 · 1을 번갈아 (불꽃 · 물결)
+ func _beat(ms: int) -> int:
+-	return int(Time.get_ticks_msec() / float(ms)) % 2
++	return int(int(Engine.get_process_frames() * 1000 / 30) / float(ms)) % 2
+ 
+ 
+ ## 시설의 지금 그림 이름 (레벨마다 다름, 움직이는 것은 두 칸)
+@@ -328,7 +328,7 @@ func _draw() -> void:
+ 	var n: int = castle.prisoners.size() if castle != null else 0
+ 	for i in mini(n, JAIL_CELLS.size()):
+ 		var who: int = int(castle.prisoners[i].id)
+-		var breath: float = float((Time.get_ticks_msec() / 900 + who) % 2)
++		var breath: float = float((int(Engine.get_process_frames() * 1000 / 30) / 900 + who) % 2)
+ 		list.append([JAIL_CELLS[i].y, func() -> void: _person(PixelArt.prisoner(who), JAIL_CELLS[i], breath)])
+ 	list.append([9.0, func() -> void: _put("jail_front", ART, 9 * ART - _tex("jail_front").get_height())])
+ 	list.sort_custom(func(p: Array, q: Array) -> bool: return p[0] < q[0])
+@@ -440,7 +440,7 @@ func _update_dark() -> void:
+ 	var add := func(x: float, y: float, r: float, c: Color, k: float) -> void:
+ 		at.append(Vector4(x, y, r, k))
+ 		colors.append(Vector4(c.r, c.g, c.b, 1.0))
+-	var tick: int = int(Time.get_ticks_msec() / 160.0)
++	var tick: int = int(int(Engine.get_process_frames() * 1000 / 30) / 160.0)
+ 	for tx: int in TORCHES:
+ 		add.call(tx * ART + 16, 16, 120, WARM, 0.94 + 0.06 * float((tick * 7 + tx * 3) % 3))
+ 	add.call(64, 8, 90, BLUE, 0.8)
+@@ -518,7 +518,32 @@ func _actor(id: String, a: Dictionary) -> void:
+ 	var cell: Vector2 = a.cell
+ 	var foot: Vector2 = cell_to_screen(cell)
+ 	_foot_shadow(foot)
+-	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else "sebas"), foot, _px(), a)
++	if bool(a.get("chain", false)):
++		for sx: float in [-1.0, 1.0]:
++			var p0: Vector2 = origin + Vector2(cell.x * ART + sx * 22.0, 4.0) * _px()
++			var p1: Vector2 = foot + Vector2(sx * 8.0, -10.0) * _px()
++			draw_circle(p0, 3.0 * _px(), Color("5d5670"))
++			for pass_i in 2:
++				for i in 13:
++					var k: float = i / 12.0
++					var q: Vector2 = ((p0.lerp(p1, k) + Vector2(0, sin(k * PI) * 4.0 * _px()) - origin) / _px()).round() * _px() + origin
++					if pass_i == 0:
++						draw_rect(Rect2(q - Vector2(2, 2) * _px(), Vector2(4, 4) * _px()), Color("1b1020"))
++					else:
++						draw_rect(Rect2(q - Vector2(1, 1) * _px(), Vector2(2, 2) * _px()), Color("d8d4ea") if i % 2 == 0 else Color("8f89a8"))
++	if a.has("fallen"):
++		for sx: float in [-1.0, 1.0]:
++			for i in 6:
++				var q: Vector2 = cell_to_screen(a.fallen) + Vector2(sx * (6.0 + i * 3.0), -1.0 + (i % 2)) * _px()
++				draw_rect(Rect2(q - Vector2.ONE * _px(), Vector2(4, 4) * _px()), Color("1b1020"))
++				draw_rect(Rect2(q, Vector2(2, 2) * _px()), Color("d8d4ea") if i % 2 == 0 else Color("8f89a8"))
++	if bool(a.get("hide", false)):
++		return
++	if a.has("pose"):  # 손잡은 그림 · 내민 손 그림: [이름, 발 x (도트)]
++		var pt: Texture2D = PixelArt.character(String(a.pose[0]))
++		draw_texture_rect(pt, Rect2(foot - Vector2(float(a.pose[1]), pt.get_height()) * _px(), Vector2(pt.get_size()) * _px()), false)
++		return
++	PixelArt.draw_actor(self, PixelArt.character("lord" if id == "mirabel" else id), foot - Vector2(0, float(a.get("hop", 0.0))) * _px(), _px(), a)
+ 	if bool(a.get("carry", false)):
+ 		var b: Texture2D = _tex("bundle")
+ 		draw_texture_rect(b, _foot_rect(b, cell - Vector2(0, 0.72)), false)
+diff --git a/scripts/territory/map_cutscene.gd b/scripts/territory/map_cutscene.gd
+index 5626f642..bc5e5416 100644
+--- a/scripts/territory/map_cutscene.gd
++++ b/scripts/territory/map_cutscene.gd
+@@ -28,6 +28,9 @@ var _view: String = "territory"
+ ## 장면이 바뀐 뒤 검은 화면에서 밝아지기 (1 → 0, C-271)
+ var _fade: float = 0.0
+ var _done: bool = false
++var _hold: float = 0.0
++var _roll: Dictionary = {}
++var _hop: Dictionary = {}
+ var next_button: Button
+ var skip_button: Button
+ ## 카메라 미끄러지기 {from, to, t, sec} · 지도 위 꼬리표 {at, text, color} · 고르기 · 창이 떠 있나 (C-209)
+@@ -71,6 +74,7 @@ func _ready() -> void:
+ 	mouse_filter = Control.MOUSE_FILTER_STOP
+ 	skip_button = GameTheme.skip_button("CutsceneSkip", skip)
+ 	add_child(skip_button)
++	skip_button.visible = false
+ 	next_button = Button.new()
+ 	next_button.name = "CutsceneNext"
+ 	next_button.text = "다음"
+@@ -200,7 +204,7 @@ func _process(delta: float) -> void:
+ 		var a: Dictionary = _actor_dict(String(_walk.id))
+ 		var path: Array = _walk.path
+ 		var to: Vector2 = path[0]
+-		_step(a, (a.cell as Vector2).move_toward(to, data.walk_speed * delta))
++		_step(a, (a.cell as Vector2).move_toward(to, float(a.get("speed", data.walk_speed)) * delta))
+ 		if _walk.trail != "":  # 따라오는 배우: 한 칸 남짓 뒤에서
+ 			var b: Dictionary = _actor_dict(String(_walk.trail))
+ 			var gap: float = (b.cell as Vector2).distance_to(a.cell)
+@@ -242,9 +246,33 @@ func _process(delta: float) -> void:
+ 		if _wait_left <= 0.0:
+ 			_busy = false
+ 	_clock += delta
++	if not _hop.is_empty():
++		_hop.t += delta
++		var hk: float = clampf(_hop.t / _hop.sec, 0.0, 1.0)
++		var ha: Dictionary = _actor_dict(String(_hop.id))
++		ha.cell = (_hop.from as Vector2).lerp(_hop.to, ease(hk, 0.4))
++		ha["hop"] = roundf(sin(hk * PI) * float(_hop.high))
++		ha["lean"] = float(_hop.lean) * sin(hk * PI)
++		if hk >= 1.0:
++			_hop = {}
++			_busy = false
++	if not _roll.is_empty():
++		_roll.t += delta
++		_props.cart = (_roll.from as Vector2).lerp(_roll.to, ease(clampf(_roll.t / _roll.sec, 0.0, 1.0), 0.6))
++		if _roll.t >= _roll.sec:
++			_roll = {}
++			_busy = false
++	for la: Dictionary in _actors.values():
++		if la.has("lamp") and la.has("lamp_to"):
++			la.lamp = move_toward(float(la.lamp), float(la.lamp_to), delta * 2.4)
+ 	_fade = move_toward(_fade, 0.0, delta / FADE_SECONDS)
+ 	if not _say.is_empty():
+ 		_shown += delta * data.chars_per_second
++		if _shown >= String(_say.text).length():
++			_hold += delta
++			if _hold > 0.9 + String(_say.text).length() * 0.032:
++				_hold = 0.0
++				_advance_say()
+ 		_show_choice()
+ 	queue_redraw()
+ 	while not _busy and not _done:
+@@ -340,6 +368,22 @@ func _next() -> void:
+ 			a.sprite = String(s.get("sprite", ""))
+ 		"leave":
+ 			(scene.cellar.actors if _view == "cellar" else _actors).erase(String(s.id))
++		"cz":
++			cellar.zoom_px = 64.0
++			cellar.origin = Vector2(576.0 - 6.6 * 64.0, 190.0 - 2.3 * 64.0).round()
++		"hop":
++			_hop = {"id": String(s.id), "from": _actor_dict(String(s.id)).cell, "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec), "high": float(s.get("high", 5.0)), "lean": float(s.get("lean", 0.0))}
++			_busy = true
++		"unset":
++			_actor_dict(String(s.id)).erase(String(s.key))
++		"roll":
++			_roll = {"from": _cell(s.from as Vector2), "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec)}
++			_busy = true
++		"set":
++			_actor_dict(String(s.id))[String(s.key)] = s.value
++		"face":
++			_actor_dict(String(s.id)).dir = s.dir
++			_actor_dict(String(s.id))["look"] = true
+ 		"carry":
+ 			_actor_dict(String(s.id)).carry = bool(s.on)
+ 		"camera":
+@@ -544,15 +588,22 @@ func _draw() -> void:
+ 		var cs: float = grid.cell_size()
+ 		var px: float = cs / 16.0  # 그림 도트 하나 (영지 건물 · 영지민과 같은 배율)
+ 		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
+-			var tex: Texture2D = PixelArt.texture("cellar", "cart")
++			var tex: Texture2D = PixelArt.texture("cellar", "cart" if _roll.is_empty() or _roll.t > _roll.sec - 0.15 else "cart_w%d" % (int(_clock / 0.13) % 4))
+ 			var rect: Rect2 = _cart_rect(grid, tex)
+ 			for wheel: Vector3 in [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
+ 				_shadow(rect.position + Vector2(wheel.x, wheel.y) * px, wheel.z * px)
+ 			draw_texture_rect(tex, rect, false)
+ 		var ids: Array = _actors.keys()
+ 		ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
++		ids = ids.filter(func(q: String) -> bool: return bool(_actors[q].get("behind", false))) + ids.filter(func(q: String) -> bool: return not bool(_actors[q].get("behind", false)))
++		var house_done: bool = not _props.has("house_front")
+ 		for id: String in ids:
+ 			var a: Dictionary = _actors[id]
++			if not house_done and not bool(a.get("behind", false)):
++				house_done = true
++				_draw_house_front(grid)
++			if bool(a.get("hide", false)):
++				continue
+ 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
+ 			var file: String = String(a.get("sprite", ""))
+ 			var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
+@@ -560,12 +611,18 @@ func _draw() -> void:
+ 				tex = PixelArt.texture("companions", file)
+ 			if tex == null:
+ 				continue
++			if a.has("lamp"):
++				_lamp_glow(at, px, a)
+ 			_shadow(at + Vector2(0, px), px * 7.0)
+ 			PixelArt.draw_actor(self, tex, at + Vector2(0, px * 2.0), px, a)
++			if a.has("lamp") and not bool(a.get("lamp_hide", false)):
++				_lamp_draw(at, px, a)
+ 			if bool(a.carry):  # 천에 싼 관을 머리 위로
+ 				var b: Texture2D = PixelArt.texture("cellar", "bundle")
+ 				var bs: Vector2 = Vector2(b.get_size()) * px
+ 				draw_texture_rect(b, Rect2(at + Vector2(-bs.x / 2.0, -21.0 * px - bs.y), bs), false)
++		if not house_done:
++			_draw_house_front(grid)
+ 		if _tone.a > 0.0:
+ 			draw_rect(Rect2(Vector2.ZERO, view), _tone)
+ 			if _props.has("cart"):  # 마차 등불은 새벽빛 위에
+@@ -630,6 +687,46 @@ func _draw_asks() -> void:
+ 		draw_texture_rect_region(PixelArt.texture("story", "oath_lamp"), Rect2(at, cell), Rect2(Vector2(frame * cell.x, 0), cell))
+ 
+ 
++## 집 뒤에 있는 배우를 가리게 영주 집을 한 번 더 그림
++func _draw_house_front(grid: GridView) -> void:
++	var t: TerritoryLogic = scene.terr
++	var castle: Rect2i = t.map.castle_rect()
++	var tex: Texture2D = PixelArt.td_building(grid.lord_house_art(t))
++	var rect: Rect2 = grid.sprite_rect(tex, Vector2(castle.position), Vector2(castle.size))
++	draw_texture_rect(tex, rect, false, grid.modulate)
++	var light: Texture2D = NightLights.light_of(tex)
++	if light != null:
++		draw_texture_rect(light, rect, false, Color(1, 1, 1, NightLights.amount(grid.modulate)))
++	for b: Dictionary in t.buildings:  # 부서진 포탈 뒤에 숨은 배우도 가림
++		if b.id == "portal":
++			var ptex: Texture2D = GridView._building_tex(t, b)
++			draw_texture_rect(ptex, grid.sprite_rect(ptex, Vector2(b.pos), Vector2(TerritoryLogic.building_data(b.id).size)), false, grid.modulate)
++
++
++func _lamp_at(at: Vector2, px: float, a: Dictionary) -> Vector2:
++	var side: float = float(a.lamp_side) if a.has("lamp_side") else -1.0 if (a.get("dir", Vector2.LEFT) as Vector2).x < 0.0 else 1.0
++	var swing: float = roundf(sin(_clock * 7.0)) if bool(a.get("moving", false)) else 0.0
++	return at + Vector2(side * 8.0, -5.0 + swing - float(a.get("raise", 0.0))) * px
++
++
++## 등불 빛: 땅에 납작한 빛 웅덩이 + 둥근 빛 (계단 있는 도트 빛)
++func _lamp_glow(at: Vector2, px: float, a: Dictionary) -> void:
++	var k: float = float(a.lamp) * (0.94 + 0.06 * sin(_clock * 9.0))
++	draw_set_transform(at + Vector2(0, px), 0.0, Vector2(1.0, 0.45))
++	StoryArt.glow(self, Vector2.ZERO, 46.0 * px, Color("ffb13b"), 0.5 * k)
++	draw_set_transform(Vector2.ZERO)
++	StoryArt.glow(self, _lamp_at(at, px, a), 24.0 * px, Color("ffc766"), 0.6 * k)
++
++
++func _lamp_draw(at: Vector2, px: float, a: Dictionary) -> void:
++	var c: Vector2 = _lamp_at(at, px, a)
++	var k: float = float(a.lamp)
++	draw_rect(Rect2(c + Vector2(-2, -4) * px, Vector2(4, 7) * px), Color("1b1020"))
++	draw_rect(Rect2(c + Vector2(-1, -5) * px, Vector2(2, 1) * px), Color("1b1020"))
++	draw_rect(Rect2(c + Vector2(-1, -2) * px, Vector2(2, 4) * px), Color("4a2c1e").lerp(Color("ffd873"), k))
++	draw_rect(Rect2(c + Vector2(-1, -1) * px, Vector2(1, 2) * px), Color("5a3a20").lerp(Color("fff6c8"), k))
++
++
+ ## 마차 그림이 놓일 자리: 바퀴가 그 칸 바닥, 뒷문이 그 칸 왼쪽
+ func _cart_rect(grid: GridView, tex: Texture2D) -> Rect2:
+ 	var cs: float = grid.cell_size()
+diff --git a/scripts/ui/pixel_art.gd b/scripts/ui/pixel_art.gd
+index aa1b7aed..82ff5fce 100644
+--- a/scripts/ui/pixel_art.gd
++++ b/scripts/ui/pixel_art.gd
+@@ -176,7 +176,7 @@ static func walk_region(look: int, frame: int, cell: Vector2 = WALK_CELL) -> Rec
+ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float, a: Dictionary) -> void:
+ 	var moving: bool = bool(a.get("moving", false))
+ 	var dir: Vector2 = a.get("dir", Vector2.DOWN)
+-	var tick: int = int(Time.get_ticks_msec() / 150.0) % 4
++	var tick: int = int(int(Engine.get_process_frames() * 1000 / 30) / 150.0) % 4
+ 	var sheet: Texture2D = walk_sheet(tex)
+ 	if sheet == null:
+ 		var ts: Vector2 = Vector2(tex.get_size()) * px
+@@ -184,13 +184,13 @@ static func draw_actor(ci: CanvasItem, tex: Texture2D, foot: Vector2, px: float,
+ 		ci.draw_texture_rect(tex, Rect2(foot - Vector2(ts.x / 2.0, ts.y + hop), ts), false)
+ 		return
+ 	var look: int = Look.DOWN
+-	if moving:
++	if moving or bool(a.get("look", false)):
+ 		look = Look.SIDE if absf(dir.x) >= absf(dir.y) else Look.UP if dir.y < 0.0 else Look.DOWN
+ 	var frame: int = [1, 0, 2, 0][tick] if moving else 0
+ 	var cell: Vector2 = walk_cell(sheet)
+ 	var size: Vector2 = cell * px
+-	ci.draw_set_transform(foot, 0.0, Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
+-	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame, cell))
++	ci.draw_set_transform(foot, float(a.get("lean", 0.0)), Vector2(-1.0 if look == Look.SIDE and dir.x < 0.0 else 1.0, 1.0))
++	ci.draw_texture_rect_region(sheet, Rect2(Vector2(-size.x / 2.0, -size.y), size), walk_region(look, frame, cell), a.get("tint", Color.WHITE))
+ 	ci.draw_set_transform(Vector2.ZERO)
+ 
+ 
