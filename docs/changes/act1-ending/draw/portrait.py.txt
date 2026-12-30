@@ -1,0 +1,55 @@
+# 남작의 야비한 표정 둘 (56x60 도트, 6배): 비웃음 baron_sly · 손 흔들기 baron_wave
+from PIL import Image
+src=Image.open('/tmp/g/assets/portraits/baron_dot.png').convert('RGBA').resize((56,60),0)
+K,SK,SD,BR,BL,BD,HR,HL,W=[tuple(int(h[i:i+2],16) for i in(0,2,4))+(255,) for h in('1b1020','f0bc92','b87a68','53505f','5a7a9c','33506e','8b8893','c9c6cc','ffffff')]
+TE=(246,232,200,255);GO=(224,168,64,255);RD=(120,34,44,255)
+def sly(o=0):
+    m=src.copy();p=m.load()
+    def R(x,y,w,h,c):
+        for i in range(x,x+w):
+            for j in range(y,y+h):
+                if 0<=i<56 and 0<=j<60:p[i,j]=c
+    R(18,22,21,14,SK)                     # 얼굴 가운데를 비움
+    R(17,24,2,10,SK); R(38,26,2,8,SK)
+    # 눈썹: 왼쪽은 눌리고 오른쪽은 치켜 올라감
+    for x,y in((17,25),(18,25),(19,26),(20,26),(21,27),(22,27),(23,28)): R(x,y,1,2,BR)
+    for x,y in((32,25),(33,24),(34,23),(35,22),(36,22),(37,22),(38,23)): R(x,y,1,2,BR)
+    # 가늘게 뜬 눈, 옆을 봄
+    R(18,29,7,1,K); R(18,30,7,2,W); R(22,30,2,2,BL); R(23,30,1,2,BD); R(19,32,5,1,SD); p[17,30]=K;p[25,30]=K
+    R(32,28,7,1,K); R(32,29,7,2,W); R(36,29,2,2,BL); R(37,29,1,2,BD); R(33,31,5,1,SD); p[31,29]=K;p[39,29]=K
+    p[16,32]=SD;p[17,33]=SD;p[40,31]=SD;p[39,32]=SD
+    R(28,31,2,3,SD); p[27,34]=SD;p[30,34]=SD
+    # 콧수염은 끝이 올라가고, 그 밑으로 삐딱한 웃음
+    R(17,35,24,9,SK)
+    for x,y,w in((21,36,16),(19,35,4),(35,35,4),(17,34,3),(38,33,3)): R(x,y,w,2,HR)
+    R(24,36,10,1,HL); R(17,33,2,1,K);R(39,32,2,1,K); R(22,38,14,1,K)
+    for x,y,w in((19,37,3),(36,37,3),(18,36,1),(39,35,2)): R(x,y,w,1,K)
+    R(20,39,19,1,K); R(21,40,17,2,TE); R(38,38,2,2,K); R(22,42,14,1,K); R(37,40,1,2,K); R(20,40,1,1,K)
+    for x in(24,27,30,33,36): R(x,40,1,2,SD)
+    R(31,40,2,2,GO)
+    R(24,43,10,1,HR); p[41,36]=SD; p[41,37]=SD; p[16,37]=SD
+    return m
+def wave():
+    m=sly();o=Image.new('RGBA',(56,60),(0,0,0,0));p=o.load()
+    def R(x,y,w,h,c):
+        for i in range(x,x+w):
+            for j in range(y,y+h):
+                if 0<=i<56 and 0<=j<60:p[i,j]=c
+    # 얼굴 옆에 펴 든 손과 소매
+    R(43,34,3,7,SK);R(46,32,3,9,SK);R(49,33,3,8,SK);R(52,36,2,6,SK); R(43,41,11,7,SK); R(40,41,3,3,SK); R(39,40,2,2,SK)
+    for x,y,h in((45,35,6),(48,34,7),(51,35,6)): R(x,y,1,h,SD)
+    R(45,44,6,1,SD); R(44,48,9,2,SD)
+    q=o.copy();a=q.load();b=Image.new('RGBA',(56,60),(0,0,0,0));bb=b.load()
+    for i in range(56):
+        for j in range(60):
+            if a[i,j][3]==0 and any(0<=i+u<56 and 0<=j+v<60 and a[i+u,j+v][3] for u,v in((1,0),(-1,0),(0,1),(0,-1))): bb[i,j]=K
+    b.alpha_composite(q); p=b.load()
+    for y in range(50,60): 
+        for x in range(42,55): p[x,y]=(74,77,108,255) if x not in(42,54) else K
+    for x in range(42,55): p[x,50]=K; p[x,51]=(255,215,94,255); p[x,52]=(192,138,48,255); p[x,53]=K
+    m.alpha_composite(b); return m
+for n,m in(('baron_sly',sly()),('baron_wave',wave())): m.resize((336,360),0).save('/tmp/g/assets/portraits/%s.png'%n)
+S=Image.new('RGB',(1500,560),(232,220,196))
+for i,n in enumerate(('baron_dot','baron_sly','baron_wave')):
+    m=Image.open('/tmp/g/assets/portraits/%s.png'%n).convert('RGBA').resize((504,540),0); S.paste(m,(i*500,10),m)
+S.save('/tmp/f5/pp.png')

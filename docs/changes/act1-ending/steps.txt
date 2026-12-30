@@ -1,0 +1,278 @@
+「1막 엔딩」 견본의 단계표 (참고용, 게임이 읽지 않음). 설명은 ../act1-ending.md
+say(누가, 표정, 글). 견본의 이름이라 지금 게임의 map_cutscene.gd에 맞게 옮겨 써도 됨. set {id, key, value} = 지금 게임의 act.
+견본은 영지 지도 위에 배경 그림을 덮어 찍었음. 좌표는 영주 집 가운데에서 떨어진 칸 (화면 가운데 = (0.4, 3.7), 한 칸 48픽셀). L/R = 왼쪽/오른쪽.
+엔딩 화면에는 영지 지도가 없으니 어디에 띄울지는 구현할 때 정하고, 화면에서의 자리만 맞추면 됨.
+견본의 시계는 한 프레임 1/30초로 셈. 게임에서는 delta를 쓸 것.
+hand_wave.png = assets/cutscene/opening/03.png / gate_open.png = opening/06.png / h_bram = 하겐
+
+===== 남작의 성 =====
+	if n == 11:
+		var D := Vector2(0, 1)
+		return [{"do": "hide_people"}, {"do": "zoom", "px": 48.0}, {"do": "camera", "at": Vector2(0.4, 3.7)},
+			{"do": "stage", "bg": "res://assets/pixel/battle/bg/hall_lit.png", "off": Vector2(108, 0), "k": 3.0, "mod": Color(0.62, 0.55, 0.68)}, {"do": "caption", "text": "12일 밤, 케일 남작의 성"},
+			{"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "gold"},
+			{"do": "actor", "id": "baron", "at": Vector2(1.6, 5.6), "sprite": "baron_day"}, {"do": "face", "id": "baron", "dir": L}, {"do": "set", "id": "baron", "key": "lean", "value": 0.18},
+			{"do": "actor", "id": "mirabel", "at": Vector2(-3.4, 5.7)}, {"do": "face", "id": "mirabel", "dir": R}, {"do": "actor", "id": "h_kas", "at": Vector2(-5.2, 5.1), "sprite": "h_kas"}, {"do": "face", "id": "h_kas", "dir": R}, {"do": "actor", "id": "h_bram", "at": Vector2(-5.0, 6.3), "sprite": "h_bram"}, {"do": "face", "id": "h_bram", "dir": R}, {"do": "wait", "sec": 1.5},
+			{"do": "set", "id": "baron", "key": "lean", "value": 0.0}, {"do": "set", "id": "baron", "key": "kneel", "value": true}, {"do": "rumble", "sec": 0.25, "from": 2.0, "to": 0.0}, {"do": "wait", "sec": 0.8}, {"do": "caption", "text": ""},
+			say("baron", "", "아이고, 살려 주시오! 나는 길만 알려 줬소! 불은 카시안이 질렀소!"),
+			{"do": "set", "id": "mirabel", "key": "speed", "value": 1.8}, {"do": "walk", "id": "mirabel", "to": Vector2(-0.6, 5.7), "follow": false}, {"do": "wait", "sec": 0.3},
+			say("mirabel", "resolve", "알아. 장부에서 봤어."),
+			say("mirabel", "resolve", "하나만 대답해. 그날 밤 숲에서 등불을 들고 있던 사람, 당신이지?"), {"do": "wait", "sec": 0.6},
+			{"do": "wait", "sec": 0.5},
+			say("baron", "baron_sly", "…하, 그걸 기억해? 창문에서 네가 손을 흔들었지. 손님인 줄 알고."),
+			{"do": "still", "path": "res://assets/cutscene/hand_wave.png", "sec": 3.2}, {"do": "wait", "sec": 0.3},
+			say("baron", "baron_sly", "그래서 나도 흔들어 줬지. 아주 반갑게."), {"do": "wave", "sec": 6.6}, {"do": "wait", "sec": 0.6},
+			say("mirabel", "down", "…우리가 뱀파이어인 것도 알고 있었어?"),
+			say("baron", "baron_sly", "당연하지. 그러니까 금화를 오백이나 받았지. 사람 사는 성이면 그 값을 안 쳐 줘."), {"do": "wait", "sec": 0.4},
+			say("mirabel", "resolve", "그럼 우리 집에 왔을 때, 나인 것도 알았어?"),
+			{"do": "set", "id": "baron", "key": "bow", "value": 0.0}, 
+			say("baron", "baron_sly", "설마 했지. 그 성에서는 아무도 못 살아 나왔다고 들었으니까. 알았으면 너도 팔았을 텐데, 아까워."), {"do": "wait", "sec": 0.4},
+			say("mirabel", "resolve", "우리 성문은 아주 튼튼했어. 어떻게 부쉈어?"), {"do": "wait", "sec": 0.9},
+			say("baron", "baron_sly", "부숴? 두드리지도 않았어."), {"do": "wait", "sec": 0.8},
+			say("baron", "baron_sly", "안에서 열렸으니까."), {"do": "rumble", "sec": 0.3, "from": 2.0, "to": 0.0},
+			{"do": "still", "path": "res://assets/cutscene/gate_open.png", "sec": 3.4}, {"do": "hop", "id": "mirabel", "to": Vector2(-1.0, 5.7), "sec": 0.5, "high": 0.0}, {"do": "wait", "sec": 0.5},
+			say("mirabel", "troubled", "…안에서?"),
+			say("baron", "baron_sly", "몰랐어? 너희 식구가 활짝 열어 줬잖아. 누군지는 나도 못 봤지만."),
+			{"do": "walk", "id": "h_kas", "to": Vector2(-2.6, 5.2), "follow": false}, {"do": "face", "id": "h_kas", "dir": R},
+			say("h_kas", "", "거짓말하는 거 아니야?"),
+			say("baron", "baron_sly", "이제 와서 거짓말을 해서 뭐가 남는다고."), {"do": "face", "id": "mirabel", "dir": D}, {"do": "wait", "sec": 0.8},
+			say("mirabel", "down", "…누가 그랬을까. 다 우리 식구였는데."), {"do": "wait", "sec": 0.5}, {"do": "face", "id": "mirabel", "dir": R},
+			{"do": "actor", "id": "spot", "at": Vector2(0.5, 6.4)}, {"do": "set", "id": "spot", "key": "hide", "value": true},
+			{"do": "coin", "from": "baron", "to": "spot", "sec": 0.6, "high": 8.0}, {"do": "wait", "sec": 0.8},
+			say("baron", "baron_sly", "자, 내 인장 반지야. 땅도 덤으로 줄게. 이 정도면 목숨값은 되잖아?"),
+			{"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "out"}, {"do": "wait", "sec": 0.09}, {"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "gold"}, {"do": "wait", "sec": 0.22}, {"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "out"}, {"do": "wait", "sec": 0.07}, {"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "gold"}, {"do": "wait", "sec": 0.4}, {"do": "floor", "id": "lamp", "at": Vector2(3.6, 5.3), "look": "out"}, {"do": "mod", "mod": Color(0.4, 0.4, 0.58)}, {"do": "wait", "sec": 0.9},
+			say("h_kas", "", "어, 등불이 꺼졌어. 안 꺼지는 등이라며?"),
+			say("baron", "baron_sly", "기사단에 한 맹세로 타는 불이야. 내가 졌으니 끝난 거지."), {"do": "wait", "sec": 0.3},
+			{"do": "pick", "text": "이 사람을 어떻게 할까.", "opts": [["피를 마신다", "공포의 길"], ["감옥에 가둔다", "자애의 길"]], "on": 1, "sec": 3.4},
+			say("mirabel", "resolve", "필요 없어. 우리 집 지하에서 그날 일을 전부 적어. 한 줄도 빼지 말고."),
+			{"do": "walk", "id": "h_bram", "path": [Vector2(-1.0, 6.9), Vector2(2.2, 6.6)], "follow": false}, {"do": "face", "id": "h_bram", "dir": L}, {"do": "wait", "sec": 0.3},
+			{"do": "set", "id": "baron", "key": "kneel", "value": false}, {"do": "coin", "off": true}, {"do": "wait", "sec": 0.4}, {"do": "set", "id": "baron", "key": "speed", "value": 2.2}, {"do": "set", "id": "h_bram", "key": "speed", "value": 2.2},
+			{"do": "walk", "id": "baron", "path": [Vector2(0.4, 6.7), Vector2(-6.0, 6.7), Vector2(-13.5, 6.7)], "trail": "h_bram", "follow": false},
+			{"do": "walk", "id": "mirabel", "path": [Vector2(2.7, 5.6)], "follow": false}, {"do": "face", "id": "mirabel", "dir": R}, {"do": "wait", "sec": 0.6},
+			{"do": "lampshow", "look": "out", "sec": 3.8, "skip": 1.1}, {"do": "floor", "id": "lamp", "off": true}, {"do": "set", "id": "mirabel", "key": "lamp_look", "value": "out"}, {"do": "set", "id": "mirabel", "key": "gate_lamp", "value": true}, {"do": "wait", "sec": 0.5},
+			say("mirabel", "down", "…붉은 달. 우리 집 등이야."), {"do": "face", "id": "mirabel", "dir": L}, {"do": "wait", "sec": 0.4},
+			say("mirabel", "resolve", "돌아가자. 이 등을 걸 곳이 있어."), {"do": "walk", "id": "mirabel", "to": Vector2(0.0, 5.9), "follow": false}, {"do": "dim", "to": 1.0, "sec": 0.8}]
+
+===== 돌아온 마을 + 수도 기록청 =====
+	if n == 12:
+		var D := Vector2(0, 1)
+		var U := Vector2(0, -1)
+		var home: String = "res://assets/pixel/story/gate_home.png"
+		var diary: Array = ["오늘 밤이 마지막이라면,", "카시안에게 문을 맡긴다.", "그 아이는 알 것이다."]
+		var roll: Array = ["잿불령", "영주  미라벨 에버른", "병약함", "문제없음"]
+		return [{"do": "hide_people"}, {"do": "zoom", "px": 48.0}, {"do": "camera", "at": Vector2(0.4, 3.7)}, {"do": "dim", "to": 1.0, "sec": 0.01},
+			{"do": "stage", "bg": "res://assets/pixel/story/gate_home_dark.png", "lit": home, "k": 2.0}, {"do": "caption", "text": "해 뜨기 전, 잿불 마을"},
+			{"do": "actor", "id": "sebas", "at": Vector2(2.6, 6.5)}, {"do": "face", "id": "sebas", "dir": L},
+			{"do": "actor", "id": "h_kas", "at": Vector2(-13.0, 6.1), "sprite": "h_kas"}, {"do": "actor", "id": "h_bram", "at": Vector2(-14.2, 7.0), "sprite": "h_bram"},
+			{"do": "actor", "id": "mirabel", "at": Vector2(-11.8, 6.6)}, {"do": "set", "id": "mirabel", "key": "lamp_look", "value": "out"}, {"do": "set", "id": "mirabel", "key": "gate_lamp", "value": true}, {"do": "dim", "to": 0.0, "sec": 0.7},
+			{"do": "walk", "id": "mirabel", "to": Vector2(-0.4, 6.6), "trail": "h_kas", "follow": false}, {"do": "face", "id": "mirabel", "dir": R}, {"do": "walk", "id": "h_bram", "to": Vector2(-3.6, 7.1), "follow": false}, {"do": "face", "id": "h_bram", "dir": R}, {"do": "face", "id": "h_kas", "dir": R}, {"do": "caption", "text": ""}, {"do": "wait", "sec": 0.3},
+			say("sebas", "smile", "잘 다녀오셨습니까, 아가씨."), {"do": "walk", "id": "sebas", "to": Vector2(1.6, 6.6), "follow": false}, {"do": "face", "id": "sebas", "dir": L}, {"do": "wait", "sec": 0.3},
+			say("mirabel", "resolve", "찾아왔어. 우리 집 등."), {"do": "wait", "sec": 0.6}, {"do": "face", "id": "sebas", "dir": D}, {"do": "wait", "sec": 0.5}, {"do": "face", "id": "sebas", "dir": L},
+			say("sebas", "worried", "…제가 밤마다 기름을 채우던 등이군요."), {"do": "wait", "sec": 0.5},
+			{"do": "walk", "id": "h_kas", "to": Vector2(-3.4, 6.0), "follow": false}, {"do": "face", "id": "h_kas", "dir": R}, {"do": "set", "id": "sebas", "key": "book", "value": true},
+			{"do": "walk", "id": "sebas", "to": Vector2(1.3, 6.6), "follow": false}, {"do": "face", "id": "sebas", "dir": L}, {"do": "wait", "sec": 0.2},
+			say("sebas", "worried", "기다리는 동안 어머님의 일기가 다 말랐습니다. 붙어 있던 마지막 장이 떨어졌습니다."),
+			{"do": "paper", "title": "어머니의 일기, 마지막 장", "lines": diary, "show": 1, "torn": true}, {"do": "wait", "sec": 1.6}, {"do": "paper", "title": "어머니의 일기, 마지막 장", "lines": diary, "show": 2, "hl": 1, "torn": true}, {"do": "wait", "sec": 2.0}, {"do": "paper", "title": "어머니의 일기, 마지막 장", "lines": diary, "show": 3, "hl": 1, "torn": true}, {"do": "wait", "sec": 1.6},
+			say("mirabel", "troubled", "카시안에게 문을… 그럼 성문을 연 사람이 카시안이야?"), {"do": "paper", "off": true, "lines": []}, {"do": "wait", "sec": 0.4},
+			{"do": "face", "id": "sebas", "dir": D}, {"do": "wait", "sec": 0.6},
+			say("sebas", "worried", "…저도 지금 알았습니다. 어머님은 저에게 아무 말씀도 없으셨습니다."),
+			say("mirabel", "down", "엄마는 왜 카시안한테 그런 걸 맡겼을까."), {"do": "wait", "sec": 0.9}, {"do": "face", "id": "sebas", "dir": L}, {"do": "set", "id": "sebas", "key": "book", "value": false}, {"do": "set", "id": "sebas", "key": "sword", "value": true}, {"do": "wait", "sec": 0.4},
+			say("sebas", "sigh", "그 아이의 목검도 가져왔습니다."), {"do": "set", "id": "sebas", "key": "sword", "value": false}, {"do": "set", "id": "mirabel", "key": "sword", "value": true}, {"do": "set", "id": "mirabel", "key": "gate_lamp", "value": false}, {"do": "set", "id": "h_kas", "key": "lamp_look", "value": "out"}, {"do": "set", "id": "h_kas", "key": "gate_lamp", "value": true}, {"do": "wait", "sec": 0.5},
+			{"do": "set", "id": "mirabel", "key": "speed", "value": 2.6}, {"do": "walk", "id": "mirabel", "to": Vector2(-3.4, 6.9), "follow": false}, {"do": "face", "id": "mirabel", "dir": L}, {"do": "wait", "sec": 0.3}, {"do": "set", "id": "mirabel", "key": "sword", "value": false}, {"do": "floor", "id": "sword", "at": Vector2(-4.7, 6.9)}, {"do": "wait", "sec": 0.6},
+			say("mirabel", "resolve", "여기 세워 둬. 카시안을 만나면 이걸 돌려주고 물을 거야. 왜 그랬는지."), {"do": "face", "id": "mirabel", "dir": R}, {"do": "walk", "id": "mirabel", "to": Vector2(-1.6, 7.0), "follow": false}, {"do": "face", "id": "mirabel", "dir": R},
+			{"do": "walk", "id": "h_kas", "to": Vector2(0.0, 6.0), "follow": false}, {"do": "face", "id": "h_kas", "dir": L}, 
+			say("h_kas", "", "등은 여기 걸면 돼? 이제는 바람이 불면 꺼질 텐데."),
+			say("mirabel", "resolve", "꺼지면 다시 켤 거야. 몇 번이든."), {"do": "face", "id": "mirabel", "dir": U},
+			{"do": "hop", "id": "h_kas", "to": Vector2(0.4, 6.0), "sec": 0.6, "high": 62.0}, {"do": "set", "id": "h_kas", "key": "gate_lamp", "value": false},
+			{"do": "lampshow", "look": "red", "sec": 4.0}, {"do": "hung"}, {"do": "face", "id": "sebas", "dir": U}, {"do": "face", "id": "h_kas", "dir": U}, {"do": "face", "id": "h_bram", "dir": U}, {"do": "wait", "sec": 1.2}, {"do": "windows"}, {"do": "wait", "sec": 4.4},
+			{"do": "face", "id": "sebas", "dir": L}, {"do": "walk", "id": "sebas", "to": Vector2(0.9, 7.1), "follow": false}, {"do": "face", "id": "sebas", "dir": L}, 
+			say("sebas", "", "숨을 시간은 끝났습니다, 아가씨."), {"do": "face", "id": "mirabel", "dir": R}, {"do": "wait", "sec": 0.5},
+			say("sebas", "smile", "이제… 나라를 지으시죠."), {"do": "wait", "sec": 0.5},
+			say("mirabel", "resolve", "그래. 다시는 도망치지 않아."), {"do": "wait", "sec": 0.8}, {"do": "dim", "to": 1.0, "sec": 0.9},
+			{"do": "stage", "bg": "res://assets/pixel/story/archive.png", "k": 2.0, "push": 0.008}, {"do": "caption", "text": "같은 새벽, 수도 기록청"}, {"do": "dim", "to": 0.0, "sec": 0.8}, {"do": "wait", "sec": 1.8}, {"do": "caption", "text": ""},
+			{"do": "paper", "title": "변경 장부", "lines": roll, "show": 2, "hl": 1, "torn": true}, {"do": "wait", "sec": 1.8},
+			say("cassian", "", "미라벨…"), {"do": "paper", "title": "변경 장부", "lines": roll, "show": 4, "hl": 3, "torn": true}, {"do": "wait", "sec": 1.6}, {"do": "paper", "off": true, "lines": []}, {"do": "wait", "sec": 0.8},
+			say("cassian", "", "…너무 평범하군."), {"do": "wait", "sec": 0.5},
+			{"do": "paper", "title": "명령서", "lines": ["정화령 2차", "해빙기에 출발"], "show": 1, "torn": true}, {"do": "wait", "sec": 1.2}, {"do": "paper", "title": "명령서", "lines": ["정화령 2차", "해빙기에 출발"], "show": 2, "hl": 1, "torn": true}, {"do": "wait", "sec": 2.0}, {"do": "paper", "off": true, "lines": []}, {"do": "dim", "to": 1.0, "sec": 1.0}, {"do": "caption", "text": "1막 끝"}, {"do": "wait", "sec": 2.4}]
+
+===== 말풍선 도우미 =====
+func say(w: String, p: String, t: String) -> Dictionary: return {"do": "say", "who": w, "portrait": p, "text": t}
+
+
+===== 새 단계 (step 처리) =====
+		"stage":  # 배경 한 장을 지도 위에: {bg, off (그림 도트), k (한 도트 = 화면 픽셀), mod, push (천천히 다가감)}
+			_stage = {"tex": load(String(s.bg)), "off": s.get("off", Vector2.ZERO), "k": float(s.get("k", 2.0)), "mod": s.get("mod", Color.WHITE), "push": float(s.get("push", 0.0)), "t": 0.0, "hung": bool(s.get("hung", false)), "lit": load(String(s.lit)) if s.has("lit") else null, "win": -1.0}
+			if bool(s.get("clear", true)):
+				_actors.clear()
+				_floor = {}
+				_coin = {}
+		"windows":  # 집집마다 창문이 하나씩 켜짐 (불 꺼진 배경 위에 켜진 그림의 그 창만 덮음)
+			_stage.win = 0.0
+		"hung":
+			_stage.hung = true
+		"dim":  # 검게 (to 1) · 밝게 (to 0)
+			_dim.to = float(s.to); _dim.sec = float(s.sec)
+			_wait_left = float(s.sec)
+			_busy = true
+		"floor":  # 바닥에 놓인 것: {id: lamp · sword, at, look} / {id, off}
+			if s.has("off"):
+				_floor.erase(String(s.id))
+			else:
+				_floor[String(s.id)] = {"at": _cell(s.at as Vector2), "look": String(s.get("look", ""))}
+		"mod":  # 배경 빛깔 바꾸기
+			_stage.mod = s.mod
+		"lampshow":  # 성문 등을 크게 (StoryArt의 큰 등): look out · red
+			_show = {"look": String(s.look), "sec": float(s.sec), "t": 0.0, "skip": float(s.get("skip", 0.0))}
+			_wait_left = float(s.sec)
+			_busy = true
+		"pick":  # 고르기 화면 흉내
+			_pick = {"text": String(s.text), "opts": s.opts, "on": int(s.on), "t": 0.0}
+			_wait_left = float(s.sec)
+			_busy = true
+		"wave":  # 잉크 만화: 등불 든 남작이 웃으며 손을 흔듦 (res://assets/cutscene/baron_wave/00~06.jpg)
+			_wave = {"t": 0.0, "sec": float(s.sec), "tex": range(7).map(func(i: int) -> Texture2D: return load("res://assets/cutscene/baron_wave/%02d.jpg" % i)),
+				"shade": range(18).map(func(i: int) -> Texture2D: return load("res://assets/cutscene/baron_wave/shade/%02d.png" % i))}
+			_wait_left = float(s.sec)
+			_busy = true
+
+===== 그리는 함수 =====
+const WINDOWS: Array = [Rect2(486, 187, 18, 19), Rect2(14, 195, 16, 17), Rect2(537, 187, 18, 19), Rect2(42, 195, 16, 17), Rect2(306, 191, 32, 21),
+	Rect2(512, 149, 16, 14), Rect2(278, 157, 18, 21), Rect2(242, 167, 16, 24), Rect2(316, 157, 18, 21), Rect2(30, 199, 12, 6), Rect2(242, 133, 16, 24), Rect2(297, 120, 18, 20)]
+
+func _draw_wave(view: Vector2) -> void:
+	_wave.t += 1.0 / 30.0
+	var t: float = float(_wave.t)
+	var left: float = float(_wave.sec) - t
+	if left <= 0.0:
+		_wave = {}
+		return
+	# 등불만 → 어둠이 걷혀 웃는 입만 (잠깐 멈춤) → 눈까지 → 손을 들어 흔듦
+	var f: int = 1 if t < 3.7 else 2 if t < 3.82 else 3 if t < 3.98 else [4, 5, 6, 5][int((t - 3.98) / 0.17) % 4]
+	var sh: float = 0.0 if t < 0.7 else remap(t, 0.7, 1.8, 0.0, 7.0) if t < 1.8 else 7.0 if t < 2.5 else minf(remap(t, 2.5, 3.2, 7.0, 17.0), 17.0)
+	var z: float = 1.0 + 0.016 * t
+	var c := Vector2(view.x * 0.51, view.y * 0.42)
+	draw_rect(Rect2(Vector2.ZERO, view), Color.BLACK)
+	draw_texture_rect(_wave.tex[f], Rect2(c - c * z, view * z), false)
+	if sh < 17.0:
+		draw_texture_rect(_wave.shade[int(sh)], Rect2(c - c * z, view * z), false)
+	var k: float = maxf(1.0 - t / 0.35, 1.0 - left / 0.3)
+	if k > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, view), Color(0, 0, 0, k))
+
+
+
+func _draw_stage(view: Vector2, px: float) -> void:
+	_stage.t += 1.0 / 30.0
+	var k: float = float(_stage.k) * (1.0 + float(_stage.push) * float(_stage.t))
+	var mid: Vector2 = view / 2.0
+	var org: Vector2 = mid - (mid / float(_stage.k) + (_stage.off as Vector2)) * k
+	draw_rect(Rect2(Vector2.ZERO, view), Color("0a080d"))
+	draw_texture_rect(_stage.tex, Rect2(org, Vector2(576, 324) * k), false, _stage.mod)
+	if float(_stage.win) >= 0.0:
+		_stage.win += 1.0 / 30.0
+		for i in WINDOWS.size():
+			var on: float = clampf((float(_stage.win) - i * 0.32) / 0.12, 0.0, 1.0)
+			if on > 0.0:
+				var w: Rect2 = WINDOWS[i]
+				StoryArt.glow(self, org + w.get_center() * k, 26.0 * k, Color("ffb050"), 0.3 * on)
+				draw_texture_rect_region(_stage.lit, Rect2(org + w.position * k, w.size * k), w, Color(1, 1, 1, on))
+	if bool(_stage.hung):
+		StoryArt.glow(self, org + Vector2(288, 92) * k, 120.0 * k, StoryArt.EMBER, 0.55 + 0.04 * sin(_clock * 6.0))
+		draw_set_transform(org + Vector2(288 - 24, 56) * k, 0.0, Vector2(k, k) * 0.5)
+		StoryArt.gate_lamp(self, "lamp", Vector2.ZERO, "red", 10.0 + _clock)
+		draw_set_transform(Vector2.ZERO)
+	var grid: GridView = scene.grid_view
+	for id: String in _floor:
+		var at: Vector2 = grid.cell_to_screen(_floor[id].at as Vector2)
+		_shadow(at + Vector2(0, px), px * 5.0)
+		if id == "sword":
+			_draw_sword(at, px)
+		else:
+			_small_lamp(at - Vector2(0, 5) * px, px, String(_floor[id].look))
+
+
+
+func _draw_show(view: Vector2) -> void:
+	_show.t += 1.0 / 30.0
+	var t: float = float(_show.t)
+	var left: float = float(_show.sec) - t
+	if left <= 0.0:
+		_show = {}
+		return
+	var e: float = clampf(minf(t / 0.35, left / 0.35), 0.0, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, view), Color(0.03, 0.02, 0.05, 0.93 * e))
+	if e < 0.6:
+		return
+	var at: Vector2 = view / 2.0 - Vector2(208, 244)
+	var look: String = String(_show.look)
+	var lt: float = maxf(0.0, t - 0.6) + float(_show.skip)
+	var mid: Vector2 = view / 2.0
+	if look == "out" and lt < 1.1:
+		StoryArt.glow(self, mid, 420.0, StoryArt.GOLD, 0.45 * clampf(1.25 - lt, 0.0, 1.0))
+	elif look == "red" and lt > 0.95:
+		StoryArt.glow(self, mid, 460.0, StoryArt.EMBER, clampf(lt - 0.95, 0.0, 0.6))
+	draw_set_transform(at, 0.0, Vector2(2, 2))
+	StoryArt.gate_lamp(self, "lampbig", Vector2.ZERO, look, lt)
+	draw_set_transform(Vector2.ZERO)
+
+
+
+func _draw_sword(c: Vector2, px: float) -> void:
+	c = c.round()
+	for bit: Array in [[-2, -15, 4, 20, "1b1020"], [-3, -3, 6, 4, "1b1020"], [-1, -14, 1, 11, "e8b880"], [0, -14, 1, 11, "b06a40"], [-2, -2, 4, 2, "95583b"], [-1, 0, 2, 4, "5a2c28"]]:
+		draw_rect(Rect2(c + Vector2(bit[0], bit[1]) * px, Vector2(bit[2], bit[3]) * px), Color(bit[4]))
+
+
+
+func _small_lamp(c: Vector2, px: float, look: String) -> void:
+	var gold: bool = look == "gold"
+	c = c.round()
+	if gold:
+		StoryArt.glow(self, c, 44.0 * px, Color("ffc04a"), 0.42)
+	var m: String = "d9a93c" if gold else "6a6480"
+	for bit: Array in [[-1, -9, 3, 2, "1b1020"], [-3, -7, 7, 2, "1b1020"], [-2, -7, 5, 1, m], [-4, -5, 9, 9, "1b1020"], [-3, -5, 7, 8, m], [-2, -4, 5, 6, "ffd45e" if gold else "2a2438"], [-1, -3, 3, 5, "fff3b8" if gold else "342c48"], [-4, 3, 9, 3, "1b1020"], [-3, 3, 7, 1, m], [-1, 4, 3, 1, "8e2238" if gold else "ff4a5e"]]:
+		draw_rect(Rect2(c + Vector2(bit[0], bit[1]) * px, Vector2(bit[2], bit[3]) * px), Color(bit[4]))
+
+
+
+func _draw_still(view: Vector2) -> void:
+	_still.t += 1.0 / 30.0
+	var k: float = float(_still.t)
+	var left: float = float(_still.sec) - k
+	if left <= 0.0:
+		_still = {}
+		return
+	if k > 0.2:
+		draw_rect(Rect2(Vector2.ZERO, view), Color("08070c"))
+		var ts: Vector2 = Vector2((_still.tex as Texture2D).get_size())
+		var z: float = view.x / ts.x * (1.0 + 0.05 * k)
+		draw_texture_rect(_still.tex, Rect2(view / 2.0 - ts * z / 2.0, ts * z), false)
+	var white: float = k / 0.2 if k < 0.2 else maxf(0.0, 1.0 - (k - 0.2) / 0.35)
+	if left < 0.25:
+		white = maxf(white, 1.0 - left / 0.25)
+	draw_rect(Rect2(Vector2.ZERO, view), Color(1, 1, 1, white))
+
+
+
+func _draw_pick(view: Vector2) -> void:
+	_pick.t += 1.0 / 30.0
+	var t: float = float(_pick.t)
+	if _wait_left <= 0.04:
+		_pick = {}
+		return
+	var font: Font = ThemeDB.fallback_font
+	draw_rect(Rect2(Vector2.ZERO, view), Color(0.02, 0.01, 0.04, 0.45 * minf(t / 0.3, 1.0)))
+	var tw: float = font.get_string_size(String(_pick.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	draw_string(font, Vector2(view.x / 2.0 - tw / 2.0, 190), String(_pick.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color("ece4d4"))
+	for i in (_pick.opts as Array).size():
+		var on: bool = i == int(_pick.on) and t > 1.8
+		var r := Rect2(view.x / 2.0 - 330.0 + i * 340.0, 225, 320, 92)
+		draw_rect(r.grow(3), Color("f0c060") if on else Color("1b1020"))
+		draw_rect(r, Color("fdf4dc") if not on else Color("fff9e6"))
+		var o: Array = _pick.opts[i]
+		for j in 2:
+			var s: int = 24 if j == 0 else 17
+			var w: float = font.get_string_size(String(o[j]), HORIZONTAL_ALIGNMENT_LEFT, -1, s).x
+			draw_string(font, Vector2(r.position.x + 160.0 - w / 2.0, r.position.y + 40.0 + j * 30.0), String(o[j]), HORIZONTAL_ALIGNMENT_LEFT, -1, s, Color("3a1c28") if j == 0 else Color("8e5a5a"))
+
+

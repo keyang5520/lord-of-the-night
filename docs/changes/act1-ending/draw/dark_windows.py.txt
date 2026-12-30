@@ -1,0 +1,13 @@
+# gate_home.png에서 창문 불을 끈 그림 gate_home_dark.png을 만듦. python3 dark_windows.py 폴더
+from PIL import Image
+import sys
+D=sys.argv[1]; im=Image.open(D+'/gate_home.png').convert('RGBA'); p=im.load()
+KEEP=[(272,192,8,11),(299,198,7,11)]          # 영주 집 문 옆 등 둘은 켜 둠 (세바스가 기다림)
+n=0
+for y in range(110,240):
+    for x in range(576):
+        r,g,b,a=p[x,y]
+        if any(X<=x<X+W and Y<=y<Y+H for X,Y,W,H in KEEP): continue
+        if r>190 and g>95 and r-b>50:
+            l=(r+g+b)/3; p[x,y]=(52,60,98,255) if l>205 else (38,44,78,255) if l>150 else (29,33,62,255); n+=1
+im.save(D+'/gate_home_dark.png'); print(n)
