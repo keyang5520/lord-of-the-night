@@ -15,7 +15,7 @@ opening,13,time,33,미라벨,say,,흥. 이 정도로 노크스의 문을 두드�
 opening,14,time,41,,rule,blood_free=0|pull=0|snatch=0|lord_floor=0.3|keep=5,
 opening,15,time,41,,carry_lamp,,
 opening,16,time,41,,shake,,
-opening,17,time,41,,say,,성문이 안에서 열렸다
+opening,17,time,41,,say,,성문의 등이 떨어졌다. 본대가 들어온다
 opening,18,time,41.5,,spawn,op_archer:880:200|op_archer:880:380|op_soldier:870:260|op_soldier:870:320|op_soldier:850:420,
 opening,19,time,44,,spawn,op_judge:880:290,
 opening,20,time,45,심판관,say,,서약으로 빌린 힘이다. 기사를 베면 꺼진다.

@@ -65,7 +65,7 @@ func _run() -> void:
 		next.pressed.emit()
 		await _frames(2)
 		talk += text.text
-	_check(talk.contains("나도 흔들었소"), "고르기 앞의 대화")
+	_check(talk.contains("나도 흔들었소") and talk.contains("안에서 열렸으니까"), "고르기 앞의 대화")
 	var jail: Button = current_scene.find_child("EndingChoice_jailed", true, false)
 	_check(jail != null and jail.is_visible_in_tree() and not next.visible and current_scene.find_child("EndingChoice_drank", true, false).is_visible_in_tree(),
 		"② 고르기: [피를 마신다] · [감옥에 가둔다] ([▶] 숨김)")

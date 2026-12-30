@@ -175,6 +175,7 @@ func _run() -> void:
 	for i in 3:
 		await process_frame
 	_check(_said.contains("mirabel: 저 등 밑에서 책을 읽었어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 창밖의 등불로 끝남")
+	_check(_said.count("잉크가 마르기 전에 되찾는다") == 1, "무엇을 골라도 남작의 한마디가 한 번")
 	_check(not done.is_empty() and scene.audit_stay(), "연출이 끝나고 손님이 묵는 밤 (사냥 없음)")
 	var notes: Array[String] = t.audit.finish()
 	_check(bool(t.audit.result.done) and String(t.audit.result.grade) != "", "8일 아침 등급이 나옴 (%s · 밤 %d점)" % [t.audit.result.grade, t.audit.result.night_score])

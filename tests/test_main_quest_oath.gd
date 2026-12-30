@@ -124,7 +124,7 @@ func _test_days() -> void:
 	var audit: AuditLogic = run.territory.audit
 	_check(run.quests.sub_label(run.quests.main_now().row) == "카스 구하기" and run.quests.sub_side(run.quests.main_now().row) == "동쪽", "「카스 구하기 · 동쪽」")
 	_check(_star(run) == "c1b" and String(run.quests.main_now().goal).begins_with("해 질 녘부터 · "), "3일 낮: 밤 단계 (해 질 녘부터)")
-	_check(run.quests.take_say() == "", "구출은 세바스 줄이 없음")
+	_check(run.quests.take_say().contains("장부를 훔쳐본 자") and run.quests.take_say() == "", "구출도 까닭 한 줄, 한 번만")
 	_night(run, 3)
 	_check(_star(run, true) == "c1b", "3일 밤 카스")
 	_join(run, "h_kas")

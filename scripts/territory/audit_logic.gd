@@ -279,6 +279,10 @@ func choose_night(choice: String) -> String:
 	return ""
 
 
+## 등급과 상관없이 8일 아침에: 남작이 땅을 내놓으라는 까닭 (세금 때문에 지운 마을)
+const OTTO_ON_BARON: String = "오토: 「케일 남작은 재미있는 분이더군. 없는 마을이라고 신고하더니, 돌려 달라고도 하고.」"
+
+
 ## 8일 06:00: 등급 · 보상 (C는 「아침 식사에 모실까요?」를 남김). 보고 문장
 func finish() -> Array[String]:
 	var t: TerritoryLogic = _terr()
@@ -305,7 +309,10 @@ func finish() -> Array[String]:
 		"C":
 			result.dine = "pending"
 			lines.append("등록 보류 — 이 마을은 아직 장부에 「잿불 마을」로만 남습니다. (다음 감찰은 2막)")
+			lines.append(OTTO_ON_BARON)
 			lines.append("오토가 고개를 젓습니다. 세바스: \"감찰관님을 아침 식사에 모실까요?\"")
+	if grade != "C":
+		lines.append(OTTO_ON_BARON)
 	if grade in ["S", "A"]:  # C-136: 남작의 고발은 끝
 		lines.append("오토 (떠나며): 「케일 남작에겐 내가 말해 두지. 법은 끝났다고.」")
 	return lines

@@ -14,7 +14,7 @@ static func due(run: RunState) -> String:
 	var day: int = run.territory.day
 	if f.has(Flags.ACT_WON) or run.opening.west_phase():
 		return ""
-	if not f.has(Flags.LATE + "varg") and not f.has(Flags.VANGUARD) and not f.has(Flags.GATE + "east") and not run.defense.counter.is_empty() and bool(run.defense.counter.get("vanguard", false)):
+	if not f.has(Flags.LATE + "varg") and not f.has(Flags.VANGUARD) and not f.has(Flags.GATE + "east") and not run.territory.secret.hunters_tonight and not run.defense.counter.is_empty() and bool(run.defense.counter.get("vanguard", false)):
 		return "varg"
 	if f.has(Flags.VANGUARD) and not f.has(Flags.LATE + "after") and day <= run.rescue_log.story_date(run.territory.rules.audit_day + 2) + 1:
 		return "after" if String(f.vanguard) == "held" else "door"

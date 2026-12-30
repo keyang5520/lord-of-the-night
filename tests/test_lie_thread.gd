@@ -194,6 +194,7 @@ func _test_late() -> void:
 	_check(str(BaronPlan.dawn_lines(run, 11)).contains("노새"), "11일 새벽: 노새는 한 줄")
 	var text: String = str(BaronScenes.varg_ledger(run).pages)
 	_check(text.contains("정말이었네"), "11일 장부에 바르그의 값")
+	_check(["밀린 품삯 대신 맡음", "잿불 마을까지", "조용히 처리할 것", "새 병사를 삽니다", "성 숲길 안내"].all(func(w: String) -> bool: return text.contains(w)), "장부: 영수증 · 땅 · 안 알린 까닭 · 서두르는 까닭")
 
 
 func _test_trust() -> void:

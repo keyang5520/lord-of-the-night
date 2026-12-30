@@ -22,7 +22,7 @@ static var LAMP_HUNG: String = GameText.table("ending_text", "LAMP_HUNG")
 const DIARY_LAST: String = "젖어 붙어 있던 어머니의 일기, 마지막 장이 떨어진다. 「오늘 밤이 마지막이라면, 카시안에게 문을 맡긴다. 그 아이는 알 것이다.」 미라벨은 넘길 장이 없는 일기를 오래 들고 서 있다."
 const SWORD_LAST: String = "등 아래, 문 바로 안쪽에 목검을 세워 둔다. \"문을 열어 준 애니까, 닫는 법도 물어봐야지.\" 세바스가 고개를 숙인다. \"숨을 시간은 끝났습니다, 아가씨. 이제… 나라를 지으시죠.\""
 ## 고르기 앞: 7년을 쫓은 사람과의 짧은 대화
-const BARON_TALK: String = "\"그 밤, 길이 어둡지는 않았어?\" 미라벨이 묻는다. \"…밝았소. 창문에서 영애가 손을 흔드셨소. 손님인 줄 알고.\" 남작은 한참 만에 말한다. \"…나도 흔들었소.\""
+const BARON_TALK: String = "\"그 밤, 길이 어둡지는 않았어?\" 미라벨이 묻는다. \"…밝았소. 창문에서 영애가 손을 흔드셨소. 손님인 줄 알고.\" 남작은 한참 만에 말한다. \"…나도 흔들었소. 하나도 안 변하셨더군. 그래서 아닌 줄 알았소. 사람이라면 스물이 넘었을 텐데.\" 그리고 한참 뒤에. \"성문은 두드리지도 않았소. 안에서 열렸으니까.\""
 
 ## 마을이 문을 여는가: 믿게 한 말 (LieThread.trusted) · 공포의 길 · 말이 어긋난 판. %s = 첫날의 핑계
 static var VILLAGE_END: Dictionary = GameText.dict("ending_text", "VILLAGE_END")
@@ -96,7 +96,7 @@ static func _lost_lines(over: String, day: int) -> PackedStringArray:
 		return PackedStringArray([
 			"%s 갈림길을 넘었다. 방어선은 한 밤을 버티지 못했다." % BattleTypes.josa(String(fin.get("army", "이웃 군대")), "이", "가"),
 			"영주 집 지붕에 %s 걸렸다. 영지민들은 새 주인에게 고개를 숙였다." % BattleTypes.josa(String(fin.get("flag", fin.get("symbol", "남의 깃발"))), "이", "가"),
-			"세바스: \"마차는 준비해 뒀습니다. …이번에도, 성은 못 챙겼습니다.\"",
+			"세바스: \"마차는 준비해 뒀습니다. …이번에도, 집은 못 지켰습니다.\"",
 			"영지는 지도에서 지워졌다. (%d일)" % day,
 		])
 	return PackedStringArray([

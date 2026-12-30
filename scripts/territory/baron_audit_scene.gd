@@ -8,7 +8,7 @@ extends AuditScene
 const DIARY: String = "미라벨의 일기: 「우리 집 등이 우리 집에 왔다. 남의 손에 들려서. 나는 따뜻해 보인다고 말해 주었다.」"
 ## 마차에서 뒤질 곳: 깃발 · 본 것
 const CART: Array[Dictionary] = [
-	{"id": "orders", "find": "접힌 명령서 한 장. 「8일 밤, 잿불령 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
+	{"id": "orders", "find": "접힌 명령서 한 장. 「8일 밤, 잿불 마을 성문. 선발대는 가볍게.」", "gain": "내일 밤 어디로 올지 알았습니다. (8일 밤 웨이브마다 적 −1)"},
 	{"id": "powder", "find": "판자 틈에 검은 가루. 화약입니다. 큰길 쪽 진흙도 묻어 있습니다.", "gain": "세바스가 그 길목에 덫을 놓아 두겠답니다. (8일 밤 덫 2개)"},
 	{"id": "lamp", "find": "받침의 문장을 누가 칼로 긁어 냈습니다. 그 아래 붉은 초승달이 비칩니다.", "gain": "지운다고 남의 것이 되지는 않습니다. 이제 증거가 있습니다."},
 ]
@@ -110,12 +110,21 @@ func _go_in() -> Array:
 	return steps
 
 
+## 마차에 오르기 전 남작의 한마디 (왜 창을 보내나: 땅 · 의심). 바르그를 이미 이긴 판엔 선발대가 안 오니 없음
+func _last_word() -> Array:
+	if _flags().has(Flags.GATE + "east"):
+		return []
+	return [_say("", "남작이 마부에게 낮게 말합니다. 창은 닫혀 있지만, 미라벨은 귀가 밝습니다."),
+		_say("baron", "장부에 오르면 저 땅은 영영 남의 것이야. 잉크가 마르기 전에 되찾는다."),
+		_say("baron", "…그리고 저 아가씨, 내 등을 보고 따뜻해 보인다더군. 눈은 안 그랬는데. 큰길에 전해라. 걸음 빠른 놈들부터.")]
+
+
 ## 세 갈래가 모이는 끝: 남작의 마차가 먼저 떠나고, 미라벨은 창가에서 등불을 봄
 func _part() -> Array:
 	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
 	_t.day_report.append(DIARY)
 	_log(DIARY)
-	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"},
+	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"}] + _last_word() + [
 		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
 		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
 		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤. 바람이 불어도 안 꺼지니까.", "troubled"),

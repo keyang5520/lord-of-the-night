@@ -3,6 +3,7 @@ extends RefCounted
 ## 남작군 ⚑ (C-134 · C-260): 큰길에 선 깃발이 새벽마다 다가옴 · 선발대 · 거점 포위 예고. RunState가 하나 들고 있음 (run.baron_front).
 ## 남작군 ⚑ (C-134, 동 영지 분노 대신): {k: 성까지 칸, base: 출발 칸, day: 나타난 날, hold: 이번 새벽 안 움직임, forced: 결전 패배 뒤 (넓히기와 상관없이 1칸),
 ## grew: 영지민 50 넘김 +1을 씀, warned: 3칸 경고, siege: 이 밤 ⚑ 포위 결과 (held · lost), refugees: 다음 새벽 영지민 +n, gone: 동 문지기 처치로 멈춤} · {} = 아직 안 나타남
+const DEFENSE_HINT: String = " (낮에 방어 시설을 지을 수 있음)"
 var baron_flag: Dictionary = {}
 var siege: Dictionary = {}
 
@@ -91,11 +92,17 @@ func baron_dawn(dawn_day: int, expanded: bool, notes: Array[String], pushed: boo
 			return
 		var k: int = r.baron_c_start_k if grade == "C" else r.baron_start_k
 		baron_flag = {"k": k, "base": k, "day": dawn_day}
-		notes.append("세바스: 동쪽 큰길에 금빛 태양 깃발이 섰습니다. 장부로 안 되니 창을 보냈군요. 본대보다 먼저 **오늘 밤** 선발대가 성 앞까지 올 겁니다.%s" % run.defense.defense_hint(" (낮에 방어 시설을 지을 수 있음)"))  # 새 이야기 (C-260): 깃발은 이틀 서 있고, 오늘 밤엔 선발대가 옴
-		run.territory.reasons.advise_defense()
 		_call_vanguard(dawn_day)
+		var flag: String = "세바스: 동쪽 큰길에 금빛 태양 깃발이 섰습니다. 장부로 안 되니 창을 보냈군요."
+		if _vanguard_on(dawn_day):  # 새 이야기 (C-260): 깃발은 이틀 서 있고, 오늘 밤엔 선발대가 옴
+			notes.append("%s 본대보다 먼저 **오늘 밤** 선발대가 성 앞까지 올 겁니다.%s" % [flag, run.defense.defense_hint(DEFENSE_HINT)])
+		else:
+			notes.append("%s 오늘 밤은 먼저 오는 손님이 있으니, 선발대는 그다음 밤에 올 겁니다." % flag if _busy_on(dawn_day) else "%s 다른 군대가 먼저 잡혀 있으니, 선발대는 그다음 밤에 올 겁니다." % flag)
+		run.territory.reasons.advise_defense()
 		return
 	_call_vanguard(dawn_day)  # 다른 군대와 겹쳤으면 비는 밤에
+	if _vanguard_on(dawn_day):  # 밀렸던 선발대가 정말 오는 날
+		notes.append("세바스: 미뤄 두었던 손님입니다. **오늘 밤** 남작의 선발대가 성 앞까지 올 겁니다.%s" % run.defense.defense_hint(DEFENSE_HINT))
 	if dawn_day < int(baron_flag.get("day", dawn_day)) + BaronRules.kept().flag_wait and not pushed:
 		return
 	var refugees: int = int(baron_flag.get("refugees", 0))
@@ -193,6 +200,18 @@ func _call_vanguard(dawn_day: int) -> void:
 	run.territory.reasons.vanguard = "wait"
 
 
+## 이 새벽의 밤에 정말 선발대가 오나 (교단의 진격과 겹치면 교단이 먼저 — NightDefense.counter_tonight)
+func _vanguard_on(dawn_day: int) -> bool:
+	var run: RunState = _r()
+	return not run.field_flags.has(Flags.VANGUARD) and bool(run.defense.counter.get("vanguard", false)) and int(run.defense.counter.day) <= dawn_day and run.territory.secret.crusade_day != dawn_day
+
+
+## 오늘 밤 다른 군대 (교단 · 이웃 영지)가 오나
+func _busy_on(dawn_day: int) -> bool:
+	var run: RunState = _r()
+	return run.territory.secret.crusade_day == dawn_day or (not run.defense.counter.is_empty() and int(run.defense.counter.day) <= dawn_day)
+
+
 ## 10일 밤이 지난 새벽 (C-260): 바르그가 큰길로 내려옴 → 동 14칸 거점이 비어 열리고, 흔적 없이도 바르그에게 갈 수 있음
 func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	var run: RunState = _r()
@@ -203,7 +222,7 @@ func _varg_dawn(dawn_day: int, notes: Array[String]) -> void:
 	if not run.field_flags.has(Flags.BASE_OPEN + r.varg_base):
 		run.field_flags[Flags.BASE_OPEN + r.varg_base] = true
 		run.sync_portal()  # C-335
-	notes.append("세바스: 「금니 바르그가 제 성을 비우고 큰길로 내려왔답니다. 금고를 싣고요.」 (%s)" % run.base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
+	notes.append("세바스: 「금니 바르그가 제 성을 비우고 본대를 끌고 큰길로 내려왔답니다. 금고를 싣고요. 품삯이 밀렸으니, 못 받으면 그대로 떠날 셈이겠지요.」 (%s)" % run.base_start_text(r.varg_base, "방앗간 마을").trim_suffix("."))
 	notes.append("세바스: 「남작은 등을 성안으로 들여놓았답니다. 등 대신 사람을 세웠군요. 큰길이 모처럼 어둡습니다.」")  # 큰길이 열리는 까닭 (가안)
 
 

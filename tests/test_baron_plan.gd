@@ -62,19 +62,38 @@ func _test_flag() -> void:
 	_check(_dawn(run, 7).is_empty() and run.baron_front.baron_flag.is_empty(), "7일까지는 깃발 없음")
 	var notes: Array[String] = _dawn(run, 8)
 	_check(int(run.baron_front.baron_flag.get("k", 0)) == 8 and "".join(notes).contains("창을 보냈군요"), "감찰 A여도 8일 새벽에 8칸")
+	_check(_card(notes) == ["오늘 밤", "남작의 선발대가 성 앞까지 옵니다", "defense"] and String(DawnAlerts.pick(notes)[0].sub).contains("땅을 되찾으러"), "8일 결산 창 카드: 까닭까지")
 	_check(bool(run.defense.counter.get("vanguard", false)) and int(run.defense.counter.day) == 8 and run.territory.reasons.defense_advice == "due", "오늘 밤 선발대 · 방어 시설 권유")
-	_dawn(run, 9)
+	run.field_flags["vanguard"] = "held"
+	run.defense.counter = {}
+	_check(_card(_dawn(run, 9)).is_empty(), "막은 뒤 새벽엔 카드 없음")
 	_check(int(run.baron_front.baron_flag.k) == 8, "9일 새벽: 깃발이 서 있음")
 	_dawn(run, 10)
 	_check(int(run.baron_front.baron_flag.k) < 8, "10일 새벽부터 걸어옴 (%d칸)" % int(run.baron_front.baron_flag.k))
 	var low: RunState = _story(8)
 	low.territory.audit.result = {"grade": "C", "done": true, "day": 7}
 	low.defense.counter = {"day": 9, "realm": "north", "finale": false}
-	_dawn(low, 8)
+	var wait: Array[String] = _dawn(low, 8)
+	_check("".join(wait).contains("그다음 밤에") and not "".join(wait).contains("오늘 밤") and _card(wait).is_empty(), "겹친 날: 「그다음 밤에」 · 카드 없음")
 	_check(int(low.baron_front.baron_flag.k) == 7 and not bool(low.defense.counter.get("vanguard", false)), "C면 7칸 · 다른 반격이 잡혀 있으면 미룸")
 	low.defense.counter = {}
-	_dawn(low, 9)
+	_check(_card(_dawn(low, 9)).size() == 3, "정말 오는 날 새벽에 카드")
 	_check(bool(low.defense.counter.get("vanguard", false)) and int(low.defense.counter.day) == 9, "빈 밤에 다시 잡힘")
+	var church: RunState = _story(8)  # 교단의 진격이 그날 밤이면 선발대는 다음 밤
+	church.territory.audit.result = {"grade": "B", "done": true, "day": 7}
+	church.territory.secret.crusade_day = 8
+	var both: Array[String] = _dawn(church, 8)
+	_check("".join(both).contains("그다음 밤에") and _card(both).is_empty(), "교단과 겹친 날도 「그다음 밤에」")
+	church.territory.secret.crusade_day = -1
+	_check(_card(_dawn(church, 9)).size() == 3, "교단이 지나간 새벽에 카드")
+
+
+## 선발대 카드의 [꼬리표, 제목, 갈 곳] (없으면 [])
+func _card(notes: Array[String]) -> Array:
+	for a: Dictionary in DawnAlerts.pick(notes):
+		if String(a.title).contains("선발대"):
+			return [a.tag, a.title, a.go]
+	return []
 
 
 func _test_vanguard() -> void:

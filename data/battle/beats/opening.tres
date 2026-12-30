@@ -105,7 +105,7 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 41.0,
 "do": "say",
-"text": "성문이 안에서 열렸다",
+"text": "성문의 등이 떨어졌다. 본대가 들어온다",
 "who": ""
 }, {
 "args": PackedStringArray("op_archer:880:200", "op_archer:880:380", "op_soldier:870:260", "op_soldier:870:320", "op_soldier:850:420"),
