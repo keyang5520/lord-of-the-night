@@ -4,13 +4,7 @@ extends AuditScene
 ## 미라벨은 해가 떠 있어 문 밖으로 안 나옴 (HouseLife가 문 안에 그림). 자리는 영주 집 가운데에서 떨어진 칸이고, 지은 건물과 겹치면 가까운 빈칸으로 옮김.
 
 const MORNING: Color = Color(1.0, 0.8, 0.5, 0.06)
-const ZOOM: float = 48.0
-const UP: Vector2 = Vector2(0, -1)
-const DOWN: Vector2 = Vector2(0, 1)
 const ENVOY_PACE: float = 3.0
-## 두 사람이 이보다 붙어 서지 않게 (칸)
-const APART: float = 0.8
-const SEARCH: int = 4
 ## 토빈: 몸 반쪽만 보이는 자리 (영주 집 단계별, 그림의 벽 끝에 맞춤) · 숨을 때 더 들어가는 칸 · 나올 때 벗어나는 칸
 const PEEK_X: Array[float] = [2.7, 3.3, 4.3]
 const HIDE_IN: float = 1.5
@@ -23,7 +17,7 @@ func make() -> CutsceneData:
 	var door: bool = HouseLife.fits(_scene.grid_view, _t)  # 커진 집은 창 · 문 자리가 달라 커튼과 문 연출을 뺌
 	# 서는 자리: 문 앞에서 마주 봄 → 창 쪽 → 반대쪽 창
 	var envoy: Array[Vector2] = [_free(Vector2(-1.3, 5.5)), _free(Vector2(-0.7, 4.6)), _free(Vector2(1.9, 4.8))]
-	var sebas: Array[Vector2] = [_free(Vector2(0.4, 5.1), envoy[0]), _free(Vector2(0.15, 4.4), envoy[1]), _free(Vector2(0.9, 4.5), envoy[2])]
+	var sebas: Array[Vector2] = [_free(Vector2(0.4, 5.1), [envoy[0]]), _free(Vector2(0.15, 4.4), [envoy[1]]), _free(Vector2(0.9, 4.5), [envoy[2]])]
 	var enter: Array = [Vector2(0.3, 10.5), Vector2(0.3, 6.5)]
 	if not _clear(enter[0], enter[1]):
 		enter = _inward()
@@ -80,7 +74,7 @@ func _after(tobin: bool, door: bool, sebas: Vector2, side: float, peek: float) -
 		steps.append({"do": "house_set", "open": HouseLife.WIDE})
 	if tobin:
 		var from := Vector2(side * (peek + OUT), 1.0)
-		var at: Vector2 = _free(Vector2(side * 2.1, 4.9), sebas)
+		var at: Vector2 = _free(Vector2(side * 2.1, 4.9), [sebas])
 		steps.append_array([{"do": "act", "id": "tobin", "speed": 3.2}, {"do": "actor", "id": "tobin", "at": from},
 			_go("tobin", _through(from, [Vector2(from.x, 4.8), at])), _look("tobin", sebas - at), _look("sebas", at - sebas), _wait(0.2),
 			_say("tobin", "저… 저를 돌려보내시는 건 아니죠?", "tobin_weak"), _say("mirabel", "안 보내. 너는 우리 목수잖아.", "pout"),
@@ -107,78 +101,6 @@ func _finish(steps: Array) -> CutsceneData:
 
 func _sour(text: String) -> Dictionary:
 	return _say("envoy", text, "envoy_sour")
-
-
-func _go(id: String, path: Array) -> Dictionary:
-	return {"do": "walk", "id": id, "path": path, "follow": false}
-
-
-func _look(id: String, dir: Vector2) -> Dictionary:
-	return {"do": "face", "id": id, "dir": dir}
-
-
-func _wait(sec: float) -> Dictionary:
-	return {"do": "wait", "sec": sec}
-
-
-# ── 자리 찾기 ────────────────────────────────────────
-
-func _cell_of(at: Vector2) -> Vector2i:
-	return Vector2i((at + _t.castle_center()).floor())
-
-
-## 이 자리에 설 수 있으면 그대로, 막혔으면 집 앞쪽의 가장 가까운 빈칸 (other = 마주 선 사람, 겹치지 않게)
-func _free(want: Vector2, other: Vector2 = Vector2.INF) -> Vector2:
-	if _t.logistics.lord_walkable(_cell_of(want)) and want.distance_to(other) >= APART:
-		return want
-	var best: Vector2 = want
-	var gap: float = INF
-	var front: int = _t.map.castle_rect().end.y
-	var home: Vector2i = _cell_of(want)
-	for y in range(maxi(home.y - SEARCH, front), home.y + SEARCH + 1):
-		for x in range(home.x - SEARCH, home.x + SEARCH + 1):
-			var at: Vector2 = _rel(Vector2i(x, y))
-			if at.distance_to(want) < gap and at.distance_to(other) >= APART and _t.logistics.lord_walkable(Vector2i(x, y)):
-				best = at
-				gap = at.distance_to(want)
-	return best
-
-
-## 곧장 걸어도 막힌 칸을 안 지나나
-func _clear(from: Vector2, to: Vector2) -> bool:
-	var n: int = maxi(ceili(from.distance_to(to) * 4.0), 1)
-	for i in n + 1:
-		if not _t.logistics.lord_walkable(_cell_of(from.lerp(to, float(i) / n))):
-			return false
-	return true
-
-
-## 걸어갈 길 (from은 빼고): 곧장, 막혔으면 돌아서. 길이 없으면 곧장
-func _route(from: Vector2, to: Vector2) -> Array:
-	if _clear(from, to):
-		return [to]
-	var out: Array = []
-	for c: Vector2i in _t.logistics.path_for_lord(_cell_of(from), _cell_of(to)):
-		out.append(_rel(c))
-	if not out.is_empty():
-		out.remove_at(out.size() - 1)
-	out.append(to)
-	return out
-
-
-func _through(from: Vector2, points: Array) -> Array:
-	var out: Array = []
-	for p: Vector2 in points:
-		out.append_array(_route(from, p))
-		from = p
-	return out
-
-
-## 곧장 내려가는 길이 막혔을 때: 들어온 길로 되돌아감
-func _outward(from: Vector2) -> Array:
-	var back: Array = _inward()
-	back.reverse()
-	return _route(from, back[0]) + back.slice(1)
 
 
 func _peek_x() -> float:

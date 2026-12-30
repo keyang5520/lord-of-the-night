@@ -1,5 +1,5 @@
 """7일 밤의 남작: 걷기 시트 (160x120, 앞 = 지금 baron_day 그림 그대로) + 남작의 마차 (지금 마차의 색만 바꾸고 초승달을 뺌)
-python draw_baron.py <저장소> <내보낼 폴더>"""
+python tools/building_art/baron_visit_art.py <저장소> <내보낼 폴더>"""
 import sys, os
 from PIL import Image
 G, OUT = sys.argv[1], sys.argv[2]
@@ -60,6 +60,3 @@ for n in ('cart', 'cart_w0', 'cart_w1', 'cart_w2', 'cart_w3'):
         for x, ch in enumerate(r):
             if ch != '.': px[27 + x, 24 + y] = rgb({'K': K, 'g': 'c08a30', 'f': '7a4634', 'F': '482634'}[ch])
     im.save(OUT + '/baron_%s.png' % n)
-c = Image.new('RGBA', (1160, 420), (74, 120, 84, 255))
-for r in range(3): c.alpha_composite(sheet.crop((0, r * 40, 80, r * 40 + 40)).resize((280, 140), 0), (0, r * 140))
-c.alpha_composite(Image.open(OUT + '/baron_cart.png').resize((768, 420), 0), (340, 0)); c.save('/tmp/f5/bb.png')

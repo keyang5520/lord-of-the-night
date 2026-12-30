@@ -39,6 +39,12 @@ var _dim: Dictionary = {}
 var _dark: float = 0.0
 ## 영주 집의 커튼 · 문 · 문 안의 사람 (HouseLife, 「남작의 사자」)
 var _house: Dictionary = {}
+## 마차 {art: 그림 이름 앞에 붙는 말, lit: 창 안의 성문 등} · 바람 {t, sec} · 본모습의 그림자 {id, k, to, sec} (BaronFx, 「남작의 방문」)
+var _cart: Dictionary = {}
+var _wind: Dictionary = {}
+var _shade: Dictionary = {}
+## 이 칸 안에 선 사람만 확 밝아진 등빛을 받음
+const FLARE_CELLS: float = 3.2
 const LAMP_SPEED: float = 2.4  # 등불이 켜지고 꺼지는 빠르기 (밝기/초)
 const LAMP_GLOW: float = 46.0  # 바닥에 번지는 빛 (도트)
 const ACTOR_BOX: Vector2 = Vector2(40, 48)  # 가려질 때 다시 그릴 네모 (도트)
@@ -283,7 +289,7 @@ func _process(delta: float) -> void:
 				_busy = false
 	if not _roll.is_empty():
 		_roll.t += delta
-		_props.cart = (_roll.from as Vector2).lerp(_roll.to, ease(clampf(_roll.t / _roll.sec, 0.0, 1.0), 0.6))
+		_props.cart = (_roll.from as Vector2).lerp(_roll.to, ease(clampf(_roll.t / _roll.sec, 0.0, 1.0), 1.5 if _roll.even else 0.6))  # 떠날 때는 천천히 출발, 올 때는 천천히 멈춤
 		if _roll.t >= _roll.sec:
 			_end_roll()
 			_busy = false
@@ -328,6 +334,14 @@ func _process(delta: float) -> void:
 		if _dark >= 1.0:
 			_dim = {}
 			_busy = false
+	if not _wind.is_empty():
+		_wind.t += delta
+		if _wind.t >= _wind.sec:
+			_wind = {}
+	if not _shade.is_empty():
+		_shade.k = move_toward(float(_shade.k), float(_shade.to), delta / float(_shade.sec))
+		if float(_shade.k) <= 0.0 and float(_shade.to) <= 0.0:
+			_shade = {}
 	for lit: Dictionary in _actors.values():
 		if lit.has("lamp"):
 			lit.lamp = move_toward(float(lit.lamp), float(lit.get("lamp_to", lit.lamp)), delta * LAMP_SPEED)
@@ -420,8 +434,12 @@ func _next() -> void:
 			var pool: Dictionary = cellar.props if _view == "cellar" else _props
 			if s.has("at"):
 				pool[String(s.id)] = _cell(s.at as Vector2)
+				if s.has("art"):
+					_cart = {"art": String(s.art), "lit": bool(s.get("lit", false))}
 			else:
 				pool.erase(String(s.id))
+				if String(s.id) == "cart":
+					_cart = {}
 		"actor":
 			_actor_dict(String(s.id))
 			var a: Dictionary = _actor_dict(String(s.id))
@@ -519,6 +537,8 @@ func _play_step(s: Dictionary) -> void:
 			_speed = float(s.value)
 		"roll":
 			_roll = {"from": _cell(s.from as Vector2), "to": _cell(s.to as Vector2), "t": 0.0, "sec": float(s.sec), "sound": String(s.get("sound", ""))}
+			_roll.even = bool(s.get("even", false))
+			_cart = {"art": String(s.get("art", "")), "lit": bool(s.get("lit", false))}
 			_props.cart = _roll.from
 			if String(_roll.sound) != "" and not _skipping:
 				sounds.play(String(_roll.sound))
@@ -538,6 +558,12 @@ func _play_step(s: Dictionary) -> void:
 					who.erase(k)
 				else:
 					who[k] = s[k]
+		"cart_lit":
+			_cart.lit = bool(s.on)
+		"wind":
+			_wind = {"t": 0.0, "sec": float(s.sec)}
+		"true_shadow":
+			_shade = {"id": String(s.id), "k": float(_shade.get("k", 0.0)), "to": 1.0 if bool(s.on) else 0.0, "sec": float(s.sec)}
 		"house_set":
 			for k: String in s:
 				if k != "do":
@@ -675,26 +701,26 @@ func _draw() -> void:
 		var grid: GridView = scene.grid_view
 		var cs: float = grid.cell_size()
 		var px: float = cs / 16.0  # 그림 도트 하나 (영지 건물 · 영지민과 같은 배율)
+		var front: float = float(scene.terr.map.castle_rect().end.y)
+		var housed: bool = _props.has("cart") and (_props.cart as Vector2).y >= front
+		if housed:  # 커튼 · 문은 집 앞을 지나는 마차 밑에
+			HouseLife.draw(self, grid, scene.terr, _house)
 		if _props.has("cart"):  # 마차: 뒷문 (그림 왼쪽 끝)이 그 칸
-			var tex: Texture2D = PixelArt.texture("cellar", "cart" if _roll.is_empty() or _roll.t > _roll.sec - HOOF_STOP else "cart_w%d" % (int(_clock / HOOF_BEAT) % 4))
+			var tex: Texture2D = PixelArt.texture("cellar", String(_cart.get("art", "")) + ("cart" if _roll.is_empty() or _roll.t > _roll.sec - HOOF_STOP else "cart_w%d" % (int(_clock / HOOF_BEAT) % 4)))
 			var rect: Rect2 = _cart_rect(grid, tex)
 			for wheel: Vector3 in [Vector3(14, 68, 12), Vector3(50, 68, 10), Vector3(92, 66, 16)]:
 				_shadow(rect.position + Vector2(wheel.x, wheel.y) * px, wheel.z * px)
 			draw_texture_rect(tex, rect, false)
 		var ids: Array = _actors.keys()
 		ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
-		var front: float = float(scene.terr.map.castle_rect().end.y)
-		var housed: bool = false  # 커튼 · 문은 집 뒤에 선 사람 다음, 집 앞에 선 사람 전에
 		for id: String in ids:
 			var a: Dictionary = _actors[id]
-			if not housed and (a.cell as Vector2).y >= front:
+			if not housed and (a.cell as Vector2).y >= front:  # 집 뒤에 선 사람 다음, 집 앞에 선 사람 전에
 				HouseLife.draw(self, grid, scene.terr, _house)
 				housed = true
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
 			var file: String = String(a.get("sprite", ""))
-			var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
-			if tex == null:  # 이름 있는 동료는 companions/ 그림
-				tex = PixelArt.texture("companions", file)
+			var tex: Texture2D = _actor_art(id, file)
 			if tex == null:
 				continue
 			if a.has("lamp"):
@@ -717,6 +743,16 @@ func _draw() -> void:
 			if _props.has("cart"):  # 마차 등불은 새벽빛 위에
 				var lit: Texture2D = PixelArt.texture("cellar/lights", "cart")
 				draw_texture_rect(lit, _cart_rect(grid, lit), false)
+			if bool(_cart.get("lit", false)):
+				BaronFx.cart_lamp(self, _cart_rect(grid, PixelArt.texture("cellar", "cart")), px)
+		if not _shade.is_empty() and _actors.has(_shade.id):
+			_draw_flare(grid, px, ids)
+		for id: String in ids:  # 성문 등은 밤빛 위에: 언제나 같은 밝기
+			var holder: Dictionary = _actors[id]
+			if bool(holder.get("gate_lamp", false)):
+				BaronFx.lamp(self, grid.cell_to_screen(holder.cell as Vector2), px, holder.get("dir", Vector2.DOWN) as Vector2)
+		if not _wind.is_empty():
+			BaronFx.wind(self, view, float(_wind.t) / float(_wind.sec), float(_wind.t))
 		if not _mark.is_empty():  # 감찰관 눈에 띈 것 (C-209)
 			var font: Font = ThemeDB.fallback_font
 			var w: float = font.get_string_size(String(_mark.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
@@ -776,6 +812,29 @@ func _draw_asks() -> void:
 			frame = 1 + int(since / 0.12) if since < 0.8 else 8 + (int(_clock / 0.14) + i * 3) % 8
 			StoryArt.glow(self, at + Vector2(cell.x / 2.0, 102.0), 44.0, StoryArt.EMBER, 0.55 * clampf(since / 0.8, 0.0, 1.0))
 		draw_texture_rect_region(PixelArt.texture("story", "oath_lamp"), Rect2(at, cell), Rect2(Vector2(frame * cell.x, 0), cell))
+
+
+func _actor_art(id: String, file: String) -> Texture2D:
+	var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
+	return tex if tex != null else PixelArt.texture("companions", file)  # 이름 있는 동료는 companions/ 그림
+
+
+## 성문 등을 들이민 순간: 등빛 → 바닥의 본모습 그림자 → 그 위에 빛을 받은 가까운 사람들
+func _draw_flare(grid: GridView, px: float, ids: Array) -> void:
+	var k: float = float(_shade.k)
+	var cell: Vector2 = _actors[_shade.id].cell
+	BaronFx.flare(self, grid.cell_to_screen(cell), px, k)
+	BaronFx.true_shadow(self, grid.cell_to_screen(cell) + Vector2(px, px), px, k, _clock)
+	var night: Color = Color.WHITE.lerp(Color(_tone, 1.0), _tone.a)
+	for id: String in ids:
+		var a: Dictionary = _actors[id]
+		var far: float = (a.cell as Vector2).distance_to(cell)
+		var tex: Texture2D = _actor_art(id, String(a.get("sprite", "")))
+		if far > FLARE_CELLS or tex == null:
+			continue
+		var lit: Dictionary = a.duplicate()
+		lit["tint"] = night.lerp(Color(1.0, 0.92, 0.8), k * (1.0 - clampf((far - 1.4) / 1.8, 0.0, 1.0)))
+		PixelArt.draw_actor(self, tex, grid.cell_to_screen(a.cell as Vector2) + Vector2(0, px * 2.0), px, lit)
 
 
 ## 이 칸보다 앞에 선 건물 · 나무를 area 안쪽만 한 번 더 그림 → 뒤에 선 배우와 빛이 가려짐. 짓는 중인 반투명 건물은 빼고

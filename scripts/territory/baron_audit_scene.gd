@@ -1,9 +1,22 @@
 class_name BaronAuditScene
 extends AuditScene
-## 새 이야기의 7일 저녁 (C-260 2장): 감찰관의 마차 뒤로 케일 남작이 꺼지지 않는 등불을 들고 옴.
+## 새 이야기의 7일 저녁 (C-260 2장): 감찰관 다음에 케일 남작이 꺼지지 않는 등불을 들고 옴 (「남작의 방문」, 등 · 바람 · 그림자는 BaronFx).
+## 등을 들이밀면 바닥의 그림자만 본모습이 되고, 알아챈 사람은 세바스뿐. 모두 잠든 뒤 남작이 떠나는 _part까지.
 ## 신분 확인 · 장부 · 마을은 AuditScene 그대로. 밤에는 식탁에서 속인다 / 남작의 마차를 뒤진다 / 일찍 잔다. 셋 다 8일로 이어짐.
 ## 식탁의 첫 물음은 1일 저녁에 고른 핑계 (LieThread). 미라벨은 자기 집 등불을 보자마자 알아보지만 말하지 못함.
 ## 남긴 깃발 (field_flags): audit7:alibi vouched · kept · broken · audit7:orders 명령서 · audit7:powder 화약 자국 · audit7:lamp 긁힌 문장 · audit7:asked 남작에게 되물음
+
+## 두 장면의 밤빛 · 하늘 (22:00): 해가 진 뒤
+const DUSK_TONE: Color = Color(0.06, 0.07, 0.24, 0.3)
+const DEEP_TONE: Color = Color(0.05, 0.06, 0.24, 0.4)
+const DARK_MINUTE: float = 1320.0
+## 남작의 마차: 그림 앞에 붙는 말 · 서는 곳 (뒷바퀴 쪽 끝) · 마차 폭 (칸) · 설 줄 (앞의 것부터, 빈 줄)
+const CART_ART: String = "baron_"
+const CART_X: float = -10.4
+const CART_CELLS: int = 8
+const CART_ROWS: Array[float] = [5.6, 6.6, 4.6, 7.6, 8.6]
+## 마차 문 앞 (사람이 타고 내리는 곳)
+const CART_DOOR: float = -8.3
 
 const DIARY: String = "미라벨의 일기: 「우리 집 등이 우리 집에 왔다. 남의 손에 들려서. 나는 따뜻해 보인다고 말해 주었다.」"
 ## 마차에서 뒤질 곳: 깃발 · 본 것
@@ -22,49 +35,117 @@ func _kas() -> bool:
 	return GameStore.now.run.hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == "h_kas")
 
 
-## 문 앞에 섬 + 남작
+## 문 앞에 섬 + 등을 든 남작
 func _stand(with_guests: bool) -> Array:
 	var steps: Array = super(with_guests)
 	if with_guests and not bool(_t.audit.result.get("done", false)):  # 8일 아침에는 남작의 마차가 먼저 떠나고 없음
-		steps.append({"do": "actor", "id": "baron", "at": _baron_spot(), "sprite": "baron_day"})
+		steps.append_array(_baron_at(_spot([Vector2(-1.4, 2.6), Vector2(-1.4, 3.4), Vector2(0, 4.2), Vector2(2.4, 3.0)])))
 	return steps
 
 
-func _baron_spot() -> Vector2:
-	return _spot([Vector2(-1.4, 2.6), Vector2(-1.4, 3.4), Vector2(0, 4.2), Vector2(2.4, 3.0)])
+func _baron_at(at: Vector2) -> Array:
+	return [{"do": "actor", "id": "baron", "at": at, "sprite": "baron_day"}, {"do": "act", "id": "baron", "gate_lamp": true}]
 
 
 func arrive() -> CutsceneData:
+	_zoom_before = _scene.grid_view.zoom_px
 	var d: CutsceneData = super()
 	_t.audit.result["baron"] = ""
-	var at: int = 0
-	while at < d.steps.size() and not (String(d.steps[at].do) == "say" and String(d.steps[at].who) == "luka"):
-		at += 1
-	var steps: Array = d.steps.slice(0, at + 1)
-	steps.append_array(_baron_comes())
-	steps.append_array(d.steps.slice(at + 1))
-	d.steps = steps
 	return d
 
 
-func _baron_comes() -> Array:
-	var inward: Array = _road.duplicate()
-	inward.reverse()
-	inward = inward.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 3.4)
-	inward.append(_baron_spot())
-	return [{"do": "caption", "text": "마차가 한 대 더 섭니다"},
-		{"do": "actor", "id": "baron", "at": inward[0], "sprite": "baron_day"},
-		{"do": "walk", "id": "baron", "path": inward, "follow": false},
-		{"do": "caption", "text": ""},
-		_say("baron", "베르톨트 케일이오. 이웃이 될지도 모르는 분인데, 얼굴은 봐야지."),
-		_say("", "바람이 붑니다. 남작이 든 등불은 흔들리지 않습니다."),
-		_say("baron", "기사단에서 받은 귀한 등입니다. 어떤 바람에도 안 꺼지지요."),
-		{"do": "panel", "build": _lamp_panel.bind("gold", "받침에 문장이 있던 자리가 긁혀 나가 있습니다.")},
-		_say("mirabel", "(…우리 집 성문에 걸려 있던 등이다.)", "angry"),
-		_say("", "세바스가 찻잔을 내려놓습니다. 받침과 부딪히는 소리가 납니다. 백 년 동안 한 번도 난 적 없는 소리입니다."),
-		_say("mirabel", "콜록… 참, 따뜻해 보이네요.", "cough"),
-		_say("baron", "이런 깊은 숲에서 길을 찾는 건 제 특기였지요."),
-		_say("", "미라벨은 아무 대답도 하지 않습니다.")]
+# ── 저녁: 남작의 방문 ─────────────────────────────────────
+
+## 연출을 시작하기 전의 지도 배율
+var _zoom_before: float = 0.0
+
+
+## 밤빛 · 커튼 친 집. at = 카메라
+func _night_stage(at: Vector2, tone: Color) -> Array:
+	var steps: Array = [{"do": "hide_people"}, {"do": "sky", "minute": DARK_MINUTE}, {"do": "fronts"}, {"do": "zoom", "px": ZOOM},
+		{"do": "camera", "at": at + Vector2(0, (_cart_row() - CART_ROWS[0]) * 0.6)}, {"do": "tone", "color": tone}]
+	if HouseLife.fits(_scene.grid_view, _t):
+		steps.append({"do": "house_set", "curtain": true})
+	return steps
+
+
+## 마차가 설 줄: 서는 자리에 막힌 칸이 가장 적은 곳
+func _cart_row() -> float:
+	var best: float = CART_ROWS[0]
+	var least: int = 9999
+	for row: float in CART_ROWS:
+		var blocked: int = 0
+		for x in CART_CELLS:
+			for y: float in [row - 0.6, row + 0.6]:  # 바퀴 줄 · 사람이 내리는 줄
+				blocked += 0 if _t.logistics.lord_walkable(_cell_of(Vector2(CART_X + x, y))) else 1
+		if blocked < least:
+			least = blocked
+			best = row
+	return best
+
+
+func _meet() -> Array:
+	var row: float = _cart_row()
+	var baron: Vector2 = _free(Vector2(-1.3, 5.3))
+	var lady: Array[Vector2] = [_free(Vector2(0.9, 5.0), [baron]), _free(Vector2(0.3, 5.1), [baron])]
+	var otto: Vector2 = _free(Vector2(4.0, 5.6))
+	var luka: Vector2 = _free(Vector2(5.2, 5.5), [otto])
+	var sebas: Array[Vector2] = [_free(Vector2(2.2, 4.8), [lady[0], otto, luka]), _free(Vector2(1.15, 5.0), [lady[1], baron])]
+	var steps: Array = _night_stage(Vector2(0.4, 3.7), DUSK_TONE)
+	steps.append_array([{"do": "caption", "text": "%d일 저녁" % _t.rules.audit_day},
+		{"do": "actor", "id": "mirabel", "at": lady[0]}, {"do": "actor", "id": "sebas", "at": sebas[0]},
+		{"do": "actor", "id": "otto", "at": otto, "sprite": "otto"}, {"do": "actor", "id": "luka", "at": luka, "sprite": "luka"}, {"do": "act", "id": "luka", "lamp": 1.0, "lamp_to": 1.0},
+		_look("luka", RIGHT), _look("mirabel", RIGHT), _look("sebas", RIGHT), _look("otto", LEFT), _wait(1.0),
+		_say("sebas", "먼 길 오셨습니다, 감찰관님. 아가씨께서 몸이 약하셔서… 안에서 모시겠습니다."),
+		_say("otto", "제국 서기관 오토요. 길게 걸리진 않소. 장부와 마을, 그리고 하룻밤이면 되지."),
+		_say("luka", "저… 저는 적기만 해요. 신경 쓰지 마세요."),
+		_say("otto", "케일 남작도 곧 도착할 거요."), {"do": "caption", "text": ""}, _look("mirabel", LEFT), _look("sebas", LEFT)])
+	# 마차가 서고, 사자가 먼저 내려 문 옆에 섬. 남작이 등을 들고 걸어옴
+	var step_down := Vector2(CART_DOOR, row + 0.6)
+	steps.append_array([{"do": "roll", "from": Vector2(-20.0, row), "to": Vector2(CART_X, row), "sec": 3.6, "art": CART_ART, "lit": true, "sound": "cart_wheels"}, _wait(0.4),
+		{"do": "actor", "id": "envoy", "at": Vector2(-3.0, row + 0.6), "sprite": "envoy"}, {"do": "act", "id": "envoy", "speed": 4.2},
+		_go("envoy", [Vector2(-9.3, row + 0.7)]), _look("envoy", RIGHT), _wait(0.2), {"do": "cart_lit", "on": false}])
+	steps.append_array(_baron_at(step_down))
+	steps.append_array([_look("baron", DOWN), _wait(0.6), {"do": "act", "id": "baron", "speed": 2.3},
+		_go("baron", _through(step_down, [_free(Vector2(-2.6, 6.4)), baron])), _look("baron", RIGHT), _wait(0.4),
+		_say("baron", "베르톨트 케일이오. 이웃이 될지도 모르는 분이라, 얼굴은 보러 왔소."),
+		# 바람: 루카의 등불만 꺼짐
+		{"do": "wind", "sec": 1.9}, _wait(0.7), {"do": "act", "id": "luka", "lamp_to": 0.0}, {"do": "hop", "id": "luka", "to": luka + Vector2(0.2, 0), "sec": 0.25, "high": 4.0}, _wait(1.1),
+		_say("luka", "앗, 불이…! 바람에 꺼졌어요."), _wait(0.4),
+		_say("baron", "이 등은 걱정 없소. 어떤 바람에도 안 꺼지니까. 기사단에서 받은 귀한 등이지."), _wait(0.5),
+		{"do": "act", "id": "mirabel", "speed": 1.2}, _go("mirabel", _route(lady[0], lady[1])), _look("mirabel", baron - lady[1]), _wait(0.5),
+		_say("mirabel", "(속마음) …저건 우리 집 성문에 걸려 있던 등이야.", "flustered"), _wait(0.4),
+		_go("sebas", _route(sebas[0], sebas[1])), _look("sebas", LEFT), {"do": "act", "id": "sebas", "lean": -0.12}, _wait(0.2),
+		_say("sebas", "(귓속말) 아가씨. 지금은 안 됩니다.", "stern"), {"do": "act", "id": "sebas", "lean": 0.0}, _wait(0.3)])
+	steps.append_array(_flare(baron, lady[1], sebas[1]))
+	return steps
+
+
+## 등을 들이밂 → 바닥의 그림자가 본모습이 됨 → 세바스가 뛰어들어 가림
+func _flare(baron: Vector2, lady: Vector2, sebas: Vector2) -> Array:
+	var near: Vector2 = baron.lerp(lady, 0.22)
+	var back: Vector2 = baron - Vector2(0.45, 0)
+	if not _clear(baron, back):
+		back = baron
+	var between: Vector2 = _free(Vector2(0.25, 5.75), [near])
+	if between.distance_to(lady) > 1.2:  # 앞이 막혔으면 두 사람 사이에
+		between = lady.lerp(near, 0.5) + Vector2(0, 0.2)
+	var aside: Vector2 = _free(Vector2(1.05, 5.6), [lady, baron])
+	return [_say("baron", "왜 그러시오? 가까이서 보시겠소?"),
+		{"do": "act", "id": "baron", "speed": 1.3}, _go("baron", [near]), _look("baron", lady - near), _wait(0.2),
+		{"do": "true_shadow", "id": "mirabel", "on": true, "sec": 1.1}, _wait(2.1),
+		_look("sebas", DOWN), {"do": "hop", "id": "sebas", "to": sebas, "sec": 0.25, "high": 4.0}, _wait(0.15),
+		{"do": "act", "id": "sebas", "speed": 6.5}, _go("sebas", [Vector2(lerpf(sebas.x, lady.x, 0.3), maxf(between.y, lady.y)), between]), _look("sebas", LEFT),
+		{"do": "true_shadow", "id": "mirabel", "on": false, "sec": 0.3}, _wait(0.5),
+		_say("sebas", "등을 조금만 치워 주시겠습니까. 아가씨는 몸이 약해서 밝은 빛을 힘들어하십니다.", "smile"),
+		_go("baron", [back]), _look("baron", RIGHT), _wait(0.2),
+		_say("baron", "이런, 실례했소. …그런데 이 등을 본 적이 있소?"), _wait(0.3),
+		{"do": "act", "id": "sebas", "speed": 1.6}, _go("sebas", _route(between, aside)), _look("sebas", LEFT), _wait(0.4),
+		_say("mirabel", "콜록… 아니요. 참, 따뜻해 보여서요.", "cough"), _wait(0.6),
+		_say("sebas", "밤길이 어두운데, 이 깊은 곳까지 용케 찾아오셨습니다.", "smile"),
+		_say("baron", "숲에서 길을 찾는 건 내 특기요. 아무리 깊은 숲이라도."), _wait(0.3),
+		_look("sebas", DOWN), _wait(0.35), _look("mirabel", RIGHT), _wait(0.9),
+		_say("otto", "인사는 그쯤 하고, 장부부터 봅시다."), _wait(0.6)]
 
 
 func _lamp_panel(box: VBoxContainer, done: Callable, look: String, text: String) -> void:
@@ -76,7 +157,7 @@ func _lamp_panel(box: VBoxContainer, done: Callable, look: String, text: String)
 
 
 func _tour(res: Dictionary) -> Array:
-	return [{"do": "leave", "id": "baron"}] + super(res)
+	return [{"do": "leave", "id": "baron"}, {"do": "leave", "id": "envoy"}, {"do": "zoom", "px": _zoom_before}] + super(res)
 
 
 # ── 밤 고르기 ─────────────────────────────────────────
@@ -90,7 +171,7 @@ func _night_options() -> Array:
 			return [{"do": "tone", "color": NIGHT}, {"do": "caption", "text": "저녁 식사 · 영주 집 식당"}] + _go_in() + [{"do": "backdrop", "bg": "supper", "lamp": "sill", "guest": "otto"}] + _question(0)},
 		{"name": "NightCart", "text": "남작의 마차를 뒤진다: 창가의 등불 빛을 피해 세 곳을 뒤집니다 (들키면 위험)", "on": func() -> Array:
 			_log(audit.choose_night("cart"))
-			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
+			var steps: Array = [{"do": "tone", "color": NIGHT}] + _go_in() + [{"do": "cart_lit", "on": true}, {"do": "caption", "text": "한밤 · 남작의 마차"}, _say("", "모두 잠든 뒤, 미라벨이 뒷문으로 나갑니다. 마차 안에서 등불이 혼자 타고 있습니다.")]
 			if _kas():
 				steps.append(_say("h_kas", "마부는 내가 재워 뒀어. 천천히 봐."))
 			return steps + _search()},
@@ -105,31 +186,59 @@ func _night_options() -> Array:
 ## 손님들이 집 안으로
 func _go_in() -> Array:
 	var steps: Array = [{"do": "walk", "id": "otto", "path": [_road[0] + Vector2(0, 0.3)], "trail": "luka", "follow": false}]
-	for id: String in ["otto", "luka", "baron", "sebas", "mirabel"]:
+	for id: String in ["otto", "luka", "baron", "envoy", "sebas", "mirabel"]:
 		steps.append({"do": "leave", "id": id})
 	return steps
 
 
-## 마차에 오르기 전 남작의 한마디 (왜 창을 보내나: 땅 · 의심). 바르그를 이미 이긴 판엔 선발대가 안 오니 없음
-func _last_word() -> Array:
-	if _flags().has(Flags.GATE + "east"):
-		return []
-	return [_say("", "남작이 마부에게 낮게 말합니다. 창은 닫혀 있지만, 미라벨은 귀가 밝습니다."),
-		_say("baron", "장부에 오르면 저 땅은 영영 남의 것이야. 잉크가 마르기 전에 되찾는다."),
-		_say("baron", "…그리고 저 아가씨, 내 등을 보고 따뜻해 보인다더군. 눈은 안 그랬는데. 큰길에 전해라. 걸음 빠른 놈들부터.")]
+# ── 모두 잠든 뒤: 남작이 떠남 ─────────────────────────────
 
-
-## 세 갈래가 모이는 끝: 남작의 마차가 먼저 떠나고, 미라벨은 창가에서 등불을 봄
+## 세 갈래가 모이는 끝: 문틈의 미라벨이 남작의 말을 엿듣고, 마차가 떠난 뒤에야 나와 등불을 봄
 func _part() -> Array:
-	var out: Array = _road.filter(func(p: Vector2) -> bool: return p.distance_to(_road[0]) > 2.4)
 	_t.day_report.append(DIARY)
 	_log(DIARY)
-	return [{"do": "caption", "text": "새벽녘 · 창밖"}, {"do": "actor", "id": "baron", "at": out[0], "sprite": "baron_day"}] + _last_word() + [
-		{"do": "walk", "id": "baron", "path": out, "follow": false}, {"do": "leave", "id": "baron"},
-		_say("", "남작의 마차가 먼저 떠납니다. 숲길 끝까지, 등불 하나가 흔들리지 않고 멀어집니다."),
-		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤. 바람이 불어도 안 꺼지니까.", "troubled"),
-		_say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다. …오늘 드시면, 감찰관이 시신을 하나 더 적습니다.", "stern"),
-		_say("mirabel", "알아. …그래서 따뜻해 보인다고 했잖아.", "angry")] + road("window") + [{"do": "caption", "text": ""}]
+	var row: float = _cart_row()
+	var door: bool = HouseLife.fits(_scene.grid_view, _t)
+	var steps: Array = [{"do": "backdrop", "bg": ""}, {"do": "black"}] + _night_stage(Vector2(-2.6, 3.7), DEEP_TONE)
+	if door:
+		steps.append({"do": "house_set", "open": HouseLife.HALF, "who": "lord"})
+	var talk := Vector2(-6.7, row + 0.7)
+	steps.append_array([{"do": "prop", "id": "cart", "at": Vector2(CART_X, row), "art": CART_ART}, {"do": "caption", "text": "그날 밤, 모두 잠든 뒤"},
+		{"do": "actor", "id": "envoy", "at": Vector2(-5.2, row + 0.7), "sprite": "envoy"}, _look("envoy", LEFT)])
+	steps.append_array(_baron_at(Vector2(-7.3, row + 0.6)))
+	steps.append_array([_look("baron", RIGHT), _wait(1.4)])
+	var vanguard: bool = not _flags().has(Flags.GATE + "east")  # 바르그를 이미 이긴 판엔 선발대가 안 옴
+	if vanguard:
+		steps.append(_say("baron", "장부에 오르면 저 땅은 영영 남의 것이야. 잉크가 마르기 전에 되찾아야 해."))
+	steps.append_array([{"do": "caption", "text": ""}, _say("envoy", "그 아가씨는 어떻게 보셨습니까?"), _wait(0.3),
+		{"do": "act", "id": "baron", "speed": 1.6}, _go("baron", [talk]), _look("baron", RIGHT), _wait(0.6),
+		_say("baron", "내 등을 보고 따뜻해 보인다더군. …그런데 눈은 안 그랬어."), _wait(0.7), _say("envoy", "등을 알아본 걸까요?", "envoy_sour"),
+		_say("baron", "그럴 리가. 그 성에서 살아 나온 사람은 없다고 들었어."), _wait(0.7)])
+	if vanguard:
+		steps.append(_say("baron", "…큰길에 전해라. 걸음 빠른 놈들부터 보내라고."))
+	steps.append_array([_go("baron", [Vector2(CART_DOOR, row + 0.5)]), _look("baron", UP), _wait(0.3), {"do": "leave", "id": "baron"}, {"do": "cart_lit", "on": true},
+		{"do": "act", "id": "envoy", "speed": 3.4}, _go("envoy", [Vector2(-6.3, row + 0.4)]), _look("envoy", UP), _wait(0.2), {"do": "leave", "id": "envoy"}, _wait(0.4),
+		{"do": "roll", "from": Vector2(CART_X, row), "to": Vector2(11.5, row), "sec": 5.0, "art": CART_ART, "lit": true, "even": true, "sound": "cart_wheels"}, {"do": "prop", "id": "cart"}])
+	steps.append_array(_after_cart(door))
+	return steps + road("window") + [{"do": "caption", "text": ""}, {"do": "zoom", "px": _zoom_before}]
+
+
+## 마차가 떠난 뒤: 뛰어나온 미라벨을 세바스가 막아섬
+func _after_cart(door: bool) -> Array:
+	var out: Vector2 = _free(Vector2(0.3, 4.3))
+	var lady: Array[Vector2] = [_free(Vector2(0.9, 5.4)), _free(Vector2(2.6, 5.4))]
+	var sebas: Array[Vector2] = [_free(Vector2(-0.3, 5.2), [lady[0]]), _free(Vector2(3.9, 5.5), [lady[1]])]
+	var steps: Array = []
+	if door:
+		steps.append_array([{"do": "house_set", "open": HouseLife.WIDE}, _wait(0.4), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
+	return steps + [{"do": "actor", "id": "mirabel", "at": out}, {"do": "act", "id": "mirabel", "speed": 2.4}, _go("mirabel", _route(out, lady[0])), _look("mirabel", RIGHT), _wait(0.6),
+		{"do": "actor", "id": "sebas", "at": out}, {"do": "act", "id": "sebas", "speed": 2.4}, _go("sebas", _route(out, sebas[0])), _look("sebas", RIGHT), _wait(0.3),
+		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤.", "troubled"), _say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다.", "sigh"), _wait(0.5),
+		{"do": "act", "id": "mirabel", "speed": 4.5}, _go("mirabel", _route(lady[0], lady[1])), _look("mirabel", RIGHT), _say("mirabel", "지금 쫓아가면 되찾을 수 있어.", "angry"),
+		{"do": "act", "id": "sebas", "speed": 6.0}, _go("sebas", _through(sebas[0], [_free(Vector2(2.4, 6.2), [lady[1]]), sebas[1]])), _look("sebas", lady[1] - sebas[1]), _wait(0.3),
+		_say("sebas", "안에 감찰관이 자고 있습니다. 오늘 싸우시면 이 마을까지 잃습니다.", "stern"), _wait(0.8), _look("mirabel", DOWN), _wait(0.4),
+		_say("mirabel", "…알아. 그래서 참았잖아.", "troubled"), _say("sebas", "잘 참으셨습니다.", "smile"), _wait(0.5), _look("mirabel", RIGHT), _wait(0.4),
+		_say("mirabel", "꼭 찾아올 거야. 저건 우리 집 등이야.", "angry"), _wait(1.6)]
 
 
 # ── 식탁 ──────────────────────────────────────────────

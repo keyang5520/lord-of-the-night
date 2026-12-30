@@ -8,7 +8,7 @@ var _said: String = ""
 
 
 func _initialize() -> void:
-	create_timer(110.0).timeout.connect(func() -> void:
+	create_timer(110.0, true, false, true).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -99,6 +99,7 @@ func _run() -> void:
 		scene.talk = null
 	t.dusk_day = 7
 	var worry: int = t.suspicion
+	Engine.time_scale = 4.0
 	var done: Array = []
 	scene.first_ui.show_audit(func() -> void: done.append(true))
 	await process_frame
@@ -111,7 +112,7 @@ func _run() -> void:
 		_check(false, "밤 고르기가 안 나옴 (%s)" % [id_box.get_children() if id_box != null else "없음"])
 		quit(1)
 		return
-	_check(_said.contains("baron: 기사단에서 받은") and _said.contains("깊은 숲에서"), "남작이 등불을 들고 와 말함")
+	_check(_said.contains("기사단에서 받은 귀한 등") and _said.contains("깊은 숲이라도"), "남작이 등불을 들고 와 말함")
 	_check(cut._actors.has("baron"), "남작이 문 앞에 섬")
 	_check(cut.find_child("NightSneak", true, false) == null and cut.find_child("NightCart", true, false) != null and cut.find_child("NightRest", true, false) != null, "밤 고르기 셋")
 	await _snap("baron_2_choice")
@@ -174,8 +175,8 @@ func _run() -> void:
 			_check(run.pending_hp_penalty == -BaronRules.kept().sleep_hp_pct, "다음 밤 HP가 오름")
 	for i in 3:
 		await process_frame
-	_check(_said.contains("mirabel: 저 등 밑에서 책을 읽었어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 창밖의 등불로 끝남")
-	_check(_said.count("잉크가 마르기 전에 되찾는다") == 1, "무엇을 골라도 남작의 한마디가 한 번")
+	_check(_said.contains("mirabel: 저 등 밑에서 책을 읽었어.") and not _said.contains("어디서 봤지"), "세 갈래 모두 떠나는 마차와 등불로 끝남")
+	_check(_said.count("잉크가 마르기 전에 되찾아야 해") == 1, "무엇을 골라도 남작의 한마디가 한 번")
 	_check(not done.is_empty() and scene.audit_stay(), "연출이 끝나고 손님이 묵는 밤 (사냥 없음)")
 	var notes: Array[String] = t.audit.finish()
 	_check(bool(t.audit.result.done) and String(t.audit.result.grade) != "", "8일 아침 등급이 나옴 (%s · 밤 %d점)" % [t.audit.result.grade, t.audit.result.night_score])
