@@ -1,0 +1,56 @@
+「관과 책상」 견본의 단계표 (data/scenes/coffin_desk.tres를 이것으로 바꿀 때의 참고용, 게임이 읽지 않음)
+설명은 ../act1-coffin-desk.md. 좌표는 지하실 칸. L = Vector2(-1, 0) 왼쪽, R = Vector2(1, 0) 오른쪽.
+say(누가, 표정, 글) = {"do": "say", "who", "portrait", "text"}
+단계 이름은 지금 게임의 map_cutscene.gd에 맞춰 옮겨 적음. 새로 필요한 것은 act의 "sword" 하나뿐.
+
+		return [{"do": "view", "to": "cellar"}, {"do": "cellar_zoom", "px": 64.0, "at": Vector2(6.6, 2.3), "screen": Vector2(0.5, 0.293)}, {"do": "speed", "value": 2.8}, {"do": "tone", "color": Color(0.1, 0.16, 0.45, 0.4)}, {"do": "caption", "text": "2일 새벽"},
+			{"do": "actor", "id": "sebas", "at": Vector2(2, 2.6), "carry": true},
+			{"do": "walk", "id": "sebas", "path": [Vector2(2, 3.5), Vector2(4.6, 3.5), Vector2(4.9, 5.5)]}, {"do": "face", "id": "sebas", "dir": R},
+			say("sebas", "sebas", "병약한 소녀 집에 관이 있으면 곤란하지요. 감찰관이 옵니다."), {"do": "caption", "text": ""},
+			{"do": "walk", "id": "sebas", "to": Vector2(6.5, 5.6)}, {"do": "carry", "id": "sebas", "on": false},
+			{"do": "coffin", "at": Vector2(6.5, 4)}, {"do": "face", "id": "sebas", "dir": Vector2(0, -1)}, {"do": "wait", "sec": 0.4}, {"do": "lid", "sec": 1.2},
+			{"do": "face", "id": "sebas", "dir": Vector2(0, 1)},
+			say("sebas", "sigh", "(혼잣말) 부술 수는 없고… 뚜껑만. …이건 언제 넣어 두셨습니까."), {"do": "tone", "color": Color(0, 0, 0, 0)},
+			{"do": "actor", "id": "mirabel", "at": Vector2(2, 2.6)}, {"do": "walk", "id": "mirabel", "path": [Vector2(2, 3.5), Vector2(4.3, 3.6)]},
+			{"do": "face", "id": "mirabel", "dir": R}, {"do": "face", "id": "sebas", "dir": L},
+			{"do": "hop", "id": "mirabel", "to": Vector2(4.3, 3.6), "sec": 0.25, "high": 4.0}, {"do": "wait", "sec": 0.2},
+			say("mirabel", "flustered", "…내 관을. 책상으로?"),
+			say("sebas", "smile", "아가씨는 제재소가 뭔지도 모르시잖습니까. 밤에 주워 오시는 것들을, 여기서 뜯어보지요."),
+			{"do": "walk", "id": "mirabel", "path": [Vector2(4.5, 4.6), Vector2(4.8, 5.6)]}, {"do": "face", "id": "mirabel", "dir": R},
+			say("mirabel", "pout", "…제재소 정도는 안다."),
+			{"do": "face", "id": "sebas", "dir": Vector2(0, -1)}, {"do": "wait", "sec": 0.7}, {"do": "face", "id": "sebas", "dir": L},
+			{"do": "act", "id": "sebas", "sword": true}, {"do": "wait", "sec": 0.4},
+			say("sebas", "worried", "관 바닥에서 이런 것도 나왔습니다. 목검입니다. 손잡이에 서툰 글씨로 「C」. …버릴까요?"),
+			{"do": "walk", "id": "mirabel", "to": Vector2(5.3, 5.6)}, {"do": "face", "id": "mirabel", "dir": R}, {"do": "wait", "sec": 0.2},
+			{"do": "act", "id": "sebas", "sword": false}, {"do": "act", "id": "mirabel", "sword": true}, {"do": "wait", "sec": 0.3},
+			say("mirabel", "troubled", "…카시안 거잖아. 두어."),
+			say("sebas", "sigh", "기사가 되겠다고, 매일 마당에서 이걸 휘두르던 아이였지요."),
+			say("mirabel", "pout", "크면 나를 지켜 주겠다고 했어."), {"do": "wait", "sec": 0.8},
+			{"do": "walk", "id": "mirabel", "to": Vector2(4.7, 5.9)}, {"do": "face", "id": "mirabel", "dir": L}, {"do": "wait", "sec": 0.7},
+			say("mirabel", "troubled", "그런데 그날은 적들 사이에 서 있었어. 투구를 썼어도 목소리는 알아."), {"do": "wait", "sec": 0.3},
+			say("sebas", "worried", "…."),
+			{"do": "face", "id": "mirabel", "dir": R}, {"do": "wait", "sec": 0.3},
+			say("mirabel", "troubled", "왜 그랬을까. 우리 성에서 자란 애잖아. 글씨도 네가 가르쳤고."),
+			{"do": "walk", "id": "sebas", "to": Vector2(5.7, 5.8)}, {"do": "face", "id": "sebas", "dir": L}, {"do": "wait", "sec": 0.3},
+			say("sebas", "worried", "저도 모르겠습니다. 그럴 아이가 아니었습니다."),
+			say("mirabel", "troubled", "나를 '영애'라고 부르는데, 목소리가 떨렸어."),
+			say("sebas", "sigh", "…하기 싫은 일이었을까요."),
+			{"do": "hop", "id": "mirabel", "to": Vector2(4.95, 5.9), "sec": 0.2, "high": 2.0},
+			say("mirabel", "angry", "그럼 왜 했는데."), {"do": "wait", "sec": 0.3},
+			{"do": "face", "id": "sebas", "dir": Vector2(0, 1)}, {"do": "wait", "sec": 1.4},
+			say("mirabel", "angry", "…찾아서 직접 물어볼 거야."), {"do": "wait", "sec": 0.6},
+			{"do": "face", "id": "sebas", "dir": L},
+			say("sebas", "worried", "그날 밤은 저도 이상한 게 있습니다. 그 많은 군대가 어두운 숲길을 한 번도 헤매지 않고 왔습니다."), {"do": "wait", "sec": 0.5},
+			say("mirabel", "troubled", "…맨 앞에 등불이 하나 있었어. 손님인 줄 알고 내가 손을 흔들었잖아."),
+			say("sebas", "stern", "그 사람이 길을 안내했군요. 카시안이었습니까?"),
+			say("mirabel", "troubled", "아니. 걔는 걸음만 봐도 알아. 모르는 사람이었어."),
+			say("sebas", "stern", "저도 얼굴은 못 봤습니다. …찾을 사람이 둘이군요."), {"do": "wait", "sec": 1.4}]
+
+
+목검을 든 모습 (견본의 cellar_view.gd, foot = 발 자리, _px() = 도트 하나 크기)
+
+	if bool(a.get("sword", false)):  # 목검: 두 손 앞에 세워 듦
+		var sd: float = -1.0 if (a.get("dir", Vector2.LEFT) as Vector2).x < 0.0 else 1.0
+		var c: Vector2 = foot + Vector2(sd * 9.0, -6.0 - float(a.get("sword_up", 0.0))) * _px()
+		for bit: Array in [[-2, -15, 4, 20, "1b1020"], [-3, -3, 6, 4, "1b1020"], [-1, -14, 1, 11, "e8b880"], [0, -14, 1, 11, "b06a40"], [-2, -2, 4, 2, "95583b"], [-1, 0, 2, 4, "5a2c28"]]:
+			draw_rect(Rect2(c + Vector2(bit[0], bit[1]) * _px(), Vector2(bit[2], bit[3]) * _px()), Color(bit[4]))
