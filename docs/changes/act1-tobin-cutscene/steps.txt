@@ -1,0 +1,89 @@
+「지하의 토빈」 견본의 단계표 (그대로 옮겨 쓰는 참고용, 게임이 읽지 않음)
+설명은 옆의 ../act1-tobin-cutscene.md. say(누가, 초상, 글) = 대사 한 줄. DARK = Color(0.04, 0.05, 0.2, 0.62)
+좌표는 지도 칸. 자리와 시간은 견본에서 눈으로 맞춘 값이라 게임에서 조금 고쳐도 됨.
+
+# 1. 마을 도착 (걷는 속도 3.8)
+	if n == 1:
+		return [{"do": "hide_people"}, {"do": "tone", "color": DARK}, {"do": "zoom", "px": 32.0}, {"do": "camera", "at": Vector2(-3, 3)},
+			{"do": "caption", "text": "장부에서 지워진 마을, 잿불 마을"},
+			{"do": "roll", "from": Vector2(-31, 5.4), "to": Vector2(-15.6, 5.4), "sec": 6.0}, {"do": "wait", "sec": 0.6},
+			{"do": "caption", "text": ""},
+			{"do": "actor", "id": "sebas", "at": Vector2(-13.2, 6.0)}, {"do": "wait", "sec": 0.5},
+			{"do": "actor", "id": "mirabel", "at": Vector2(-14.4, 6.0)},
+			{"do": "walk", "id": "sebas", "path": [Vector2(1.2, 6.0)], "trail": "mirabel", "follow": false},
+			{"do": "walk", "id": "mirabel", "to": Vector2(-0.5, 6.0), "follow": false},
+			{"do": "face", "id": "sebas", "dir": Vector2(0, -1)}, {"do": "face", "id": "mirabel", "dir": Vector2(0, -1)}, {"do": "wait", "sec": 0.4},
+			{"do": "face", "id": "sebas", "dir": Vector2(-1, 0)}, {"do": "face", "id": "mirabel", "dir": Vector2(1, 0)},
+			say("sebas", "sigh", "전 주인은 이사를 가신 듯합니다. 아주 오래전에, 아주 급하게."),
+			say("sebas", "worried", "주인 없는 마을입니다, 아가씨. 집도, 사람도…"),
+			{"do": "face", "id": "sebas", "dir": Vector2(0, 1)}, {"do": "face", "id": "mirabel", "dir": Vector2(0, 1)},
+			{"do": "rumble", "sec": 0.5, "from": 2.0, "to": 0.0},
+			say("", "", "발밑, 촌장 집 아래에서 쇠사슬 끌리는 소리가 난다."),
+			say("sebas", "surprised", "…아니, 사람은 하나 있군요."),
+			{"do": "walk", "id": "sebas", "path": [Vector2(0.3, 5.0), Vector2(0.3, 3.2)], "trail": "mirabel", "follow": false}, {"do": "wait", "sec": 0.2}]
+
+# L = 왼쪽, R = 오른쪽
+	var L := Vector2(-1, 0)
+	var R := Vector2(1, 0)
+
+# 2. 지하실 (걷는 속도 2.8)
+	if n == 2:
+		return [{"do": "view", "to": "cellar"}, {"do": "cz"}, {"do": "tone", "color": Color(0.02, 0.02, 0.12, 0.5)},
+			{"do": "actor", "id": "tobin", "at": Vector2(6.6, 2.8)}, {"do": "set", "id": "tobin", "key": "chain", "value": true},
+			{"do": "wait", "sec": 0.6}, {"do": "actor", "id": "sebas", "at": Vector2(2, 2.6)},
+			{"do": "walk", "id": "sebas", "path": [Vector2(2, 3.5), Vector2(4.6, 3.5), Vector2(5.4, 3.0)]}, {"do": "face", "id": "sebas", "dir": R},
+			{"do": "tone", "color": Color(0, 0, 0, 0)}, {"do": "wait", "sec": 0.5},
+			{"do": "face", "id": "tobin", "dir": L},
+			say("tobin", "tobin_weak", "물… 아니, 빵… 아니, 아무거나요…"),
+			{"do": "actor", "id": "mirabel", "at": Vector2(2, 2.6)},
+			{"do": "walk", "id": "mirabel", "path": [Vector2(2, 4.4), Vector2(7.4, 4.4), Vector2(7.9, 3.0)]},
+			{"do": "face", "id": "mirabel", "dir": L}, {"do": "face", "id": "tobin", "dir": R}, {"do": "wait", "sec": 0.3},
+			say("mirabel", "fang", "(속마음) …야식이 제 발로, 아니, 사슬로 기다리고 있었군."),
+			{"do": "walk", "id": "mirabel", "to": Vector2(7.35, 2.95)}, {"do": "face", "id": "mirabel", "dir": L},
+			{"do": "walk", "id": "sebas", "path": [Vector2(5.6, 3.9), Vector2(8.0, 3.9), Vector2(7.93, 3.0)]},
+			{"do": "face", "id": "sebas", "dir": L}, {"do": "face", "id": "mirabel", "dir": R},
+			{"do": "set", "id": "sebas", "key": "lean", "value": -0.12}, {"do": "wait", "sec": 0.3},
+			say("sebas", "stern", "(귓속말) 아가씨. 지금 우리에게 귀한 것은 피보다 일손입니다. 게다가 이 자는 너무 말랐습니다."),
+			{"do": "set", "id": "sebas", "key": "lean", "value": 0.0}, {"do": "set", "id": "mirabel", "key": "lean", "value": 0.1},
+			say("mirabel", "pout", "(귓속말) …흥. 맛없어 보여서 살려 주는 거다."),
+			{"do": "set", "id": "mirabel", "key": "lean", "value": 0.0},
+			{"do": "walk", "id": "mirabel", "path": [Vector2(7.7, 3.7), Vector2(7.9, 4.3)]}, {"do": "face", "id": "mirabel", "dir": L},
+			{"do": "walk", "id": "sebas", "to": Vector2(7.3, 2.85)}, {"do": "face", "id": "sebas", "dir": L}, {"do": "wait", "sec": 0.6},
+			{"do": "set", "id": "tobin", "key": "chain", "value": false}, {"do": "set", "id": "tobin", "key": "fallen", "value": Vector2(6.6, 2.8)},
+			{"do": "caption", "text": "철컥"}, {"do": "hop", "id": "tobin", "to": Vector2(6.6, 2.9), "sec": 0.4, "high": 5.0}, {"do": "wait", "sec": 0.6}, {"do": "caption", "text": ""},
+			{"do": "walk", "id": "tobin", "path": [Vector2(6.3, 3.6), Vector2(7.306, 4.3)]},
+			{"do": "face", "id": "tobin", "dir": R}, {"do": "face", "id": "sebas", "dir": Vector2(0, 1)},
+			{"do": "set", "id": "tobin", "key": "pose", "value": ["tobin_kneel", 9]}, {"do": "wait", "sec": 0.18},
+			{"do": "set", "id": "tobin", "key": "pose", "value": ["tobin_hold", 14]}, {"do": "set", "id": "mirabel", "key": "hide", "value": true}, {"do": "wait", "sec": 0.5},
+			say("tobin", "tobin_weak", "살았다…! …어? 손이 얼음장이시네. 몸이 약하신가 봐요, 아가씨."),
+			{"do": "set", "id": "tobin", "key": "pose", "value": ["tobin_kneel", 9]}, {"do": "set", "id": "mirabel", "key": "hide", "value": false},
+			{"do": "hop", "id": "mirabel", "to": Vector2(8.85, 4.3), "sec": 0.32, "high": 7.0, "lean": 0.25},
+			{"do": "wait", "sec": 0.7}, {"do": "unset", "id": "tobin", "key": "pose"}, {"do": "wait", "sec": 0.3},
+			say("tobin", "tobin_weak", "빈집에서 못이나 좀 뽑아 팔려다가… 금니 한 사람들한테 걸렸어요. 여기 넣어 두고, 곧 데리러 온댔는데."),
+			{"do": "walk", "id": "sebas", "path": [Vector2(7.9, 3.2), Vector2(7.9, 4.3)]}, {"do": "face", "id": "sebas", "dir": L},
+			say("sebas", "stern", "오면 그런 사람 없다고 하지요."),
+			say("sebas", "smile", "이분은 햇볕도 못 쬐시는 약한 분이라 밤에만 다니시지요. …에버른 가 아가씨시다. 남쪽에서 오셨지."),
+			{"do": "walk", "id": "mirabel", "to": Vector2(8.48, 4.3)}, {"do": "face", "id": "mirabel", "dir": L}, {"do": "face", "id": "sebas", "dir": R},
+			{"do": "set", "id": "mirabel", "key": "lean", "value": -0.12}, {"do": "wait", "sec": 0.2},
+			say("mirabel", "flustered", "(귓속말) …에버른? 지난번엔 과부의 조카였잖아."),
+			{"do": "set", "id": "mirabel", "key": "lean", "value": 0.0}, {"do": "set", "id": "sebas", "key": "lean", "value": 0.12},
+			say("sebas", "smile", "(귓속말) 그 이름은 두고 왔습니다. 이번 것은 아껴 두었지요. 아가씨가 태어나시기 전부터요."),
+			say("sebas", "sigh", "(귓속말) 그 댁 막내따님도 미라벨입니다. 아가씨 이름을 따라 지었지요."),
+			{"do": "set", "id": "sebas", "key": "lean", "value": 0.0}, {"do": "face", "id": "sebas", "dir": L},
+			{"do": "walk", "id": "tobin", "path": [Vector2(4.4, 4.0), Vector2(2, 3.6), Vector2(2, 2.6)]}, {"do": "leave", "id": "tobin"}, {"do": "wait", "sec": 0.4}]
+
+# 3. 작업장의 새벽 (걷는 속도 3.8)
+	return [{"do": "hide_people"}, {"do": "tone", "color": Color(0.3, 0.16, 0.38, 0.45)}, {"do": "zoom", "px": 32.0}, {"do": "camera", "at": Vector2(-3, 3)},
+		{"do": "prop", "id": "cart", "at": Vector2(-15.6, 5.4)},
+		{"do": "actor", "id": "tobin", "at": Vector2(0.3, 3.3)},
+		{"do": "walk", "id": "tobin", "path": [Vector2(0.3, 4.7), Vector2(-2.6, 4.3)], "follow": false},
+		{"do": "actor", "id": "sebas", "at": Vector2(0.3, 3.3)},
+		{"do": "walk", "id": "sebas", "path": [Vector2(0.3, 4.4), Vector2(1.2, 6.0)], "follow": false},
+		{"do": "actor", "id": "mirabel", "at": Vector2(0.3, 3.3)},
+		{"do": "walk", "id": "mirabel", "path": [Vector2(0.3, 4.4), Vector2(-0.5, 6.0)], "follow": false},
+		{"do": "face", "id": "mirabel", "dir": L}, {"do": "face", "id": "sebas", "dir": L},
+		{"do": "walk", "id": "tobin", "path": [Vector2(-3.4, 3.6), Vector2(-6.6, 2.3)], "follow": false},
+		{"do": "face", "id": "tobin", "dir": R},
+		say("tobin", "tobin_happy", "이 목숨, 영주님 겁니다! 일단 이 다 쓰러진 작업장부터 고쳐 놓을게요!"),
+		{"do": "hop", "id": "tobin", "to": Vector2(-6.6, 2.3), "sec": 0.35, "high": 0.0},
+		{"do": "tone", "color": Color(0.8, 0.4, 0.35, 0.32)}, {"do": "caption", "text": "1일"}, {"do": "wait", "sec": 1.6}]
