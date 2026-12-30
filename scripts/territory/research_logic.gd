@@ -193,12 +193,12 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 
 
 ## 건물이 먼저 열릴 수 있는 연구 (서장 안전장치 · 옛 저장): 열린 건물 → 끝난 것으로 치는 연구. 열린 건물의 연구가 나무에 남지 않게
-const OPENED_STUDY: Dictionary = {"farm": "farming", "smithy": "bellows"}
+const OPENED_STUDY: Dictionary = {"farm": "farming", "smithy": "bellows", "bathhouse": "hot_water"}
 ## 없앤 연구와 그 값: 옛 저장의 끝낸 기록은 버리고, 하던 중이면 멈추고 재료를 돌려줌
 const REMOVED: Dictionary = {"ledger": {"ledger_scrap": 4}, "checkup": {"faded_scripture": 8}}
 
 
-## 이미 열린 농장 · 대장간의 연구를 끝난 것으로 (하던 중이면 그 자리에서 끝남)
+## 이미 열린 농장 · 대장간 · 목욕탕의 연구를 끝난 것으로 (하던 중이면 그 자리에서 끝남)
 func settle_opened(t: TerritoryLogic) -> void:
 	for building: String in OPENED_STUDY:
 		var id: String = OPENED_STUDY[building]
@@ -352,7 +352,7 @@ static func opens_text(id: String) -> String:
 			if _stand_in("steel_weapons") == id:
 				parts.append(SMITHY_OPENS.steel_weapons)
 		"clinic_lv2":
-			parts.append("치료소 → 병원 · 목욕탕")
+			parts.append("치료소 → 병원")
 		"smithy_enhance", "steel_weapons", "weapon_element":
 			parts.append(SMITHY_OPENS[r.opens_upgrade])
 	if r.note != "" and r.opens_building.is_empty() and r.opens_upgrade == "":

@@ -168,7 +168,7 @@ func _run() -> void:
 	var over: Control = win.node_buttons["bellows"]
 	var under: Control = win.node_buttons["temper"]
 	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "풀무 → 담금질은 「재료 · 쇠」 넷째 줄")
-	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 54 and win.node_buttons.size() == 54, "연구 54칸 · 「셈」 「사혈 요령」 없음")
+	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 55 and win.node_buttons.size() == 55, "연구 55칸 · 「셈」 「사혈 요령」 없음")
 	for a: String in win.node_buttons:
 		for b: String in win.node_buttons:
 			if a < b and (win.node_buttons[a] as Control).get_rect().intersects((win.node_buttons[b] as Control).get_rect()):

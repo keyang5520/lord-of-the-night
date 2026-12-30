@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="ResearchData" format=3]
+
+[ext_resource type="Script" path="res://scripts/territory/research_data.gd" id="1_g3ge0"]
+
+[resource]
+script = ExtResource("1_g3ge0")
+id = "hot_water"
+display_name = "더운물"
+glyph = "욕"
+row = 5
+col = 0.64
+lane = "life"
+lane_row = 1
+step = 5
+parents = PackedStringArray("care", "guestroom")
+opens_building = PackedStringArray("bathhouse")
+cost = {
+"brick": 10,
+"gold": 35,
+"stone": 30,
+"wood": 30
+}
+hours = 8
+lab_level = 2
+need_stage = 2

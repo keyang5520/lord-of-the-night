@@ -113,7 +113,12 @@ func _test_unlock_chain() -> void:
 	_check(lifted.has("smelter") and not lifted.has("big_house") and lifted.has("plaza") and lifted.has("lord_statue"), "제련 → 제련소 · 승급 (2단계) → 광장 · 영주의 동상 (대저택은 연구로, %s)" % [lifted])
 	t.stage = 1
 	t.buildings.append({"uid": 9002, "id": "herb_hut", "pos": Vector2i(-120, -120), "days_left": 0, "level": 2, "assigned": "", "ruin": ""})
-	_check(run.sync_unlocks().has("bathhouse"), "치료소 2레벨 (병원) → 목욕탕")
+	_check(not run.sync_unlocks().has("bathhouse") and t.build_lock("bathhouse").contains("더운물"), "치료소 2레벨 (병원)로는 목욕탕이 안 열림")
+	t.research.done["hot_water"] = true
+	_check(run.sync_unlocks().has("bathhouse") and u.announce.any(func(a: Dictionary) -> bool: return String(a.key) == "research:hot_water" and String(a.sebas) != ""), "연구 「더운물」 끝 → 목욕탕 + 알림")
+	t.research.done.erase("hot_water")  # 열린 채 연구 기록이 없는 옛 저장
+	var old_bath := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
+	_check(old_bath.unlocks.is_open("bathhouse") and old_bath.research.done.has("hot_water"), "옛 저장: 목욕탕이 열려 있으면 「더운물」은 끝난 것으로")
 	_check(not u.stage_line, "승급 진행 줄은 대장간 전엔 없음")
 	t.buildings.append({"uid": 9003, "id": "smithy", "pos": Vector2i(-140, -140), "days_left": 0, "level": 1, "assigned": "", "ruin": ""})
 	run.sync_unlocks()
@@ -125,7 +130,7 @@ func _test_unlock_chain() -> void:
 	_check(BuildUnlocks.josa("돌", "을", "를") == "돌을" and BuildUnlocks.josa("나무", "을", "를") == "나무를", "조사: 돌을 · 나무를")
 
 
-## 연구를 승급마다 열기: 26 · 12 · 10 · 6칸, 1승급 칸은 승급 + 벽, 2 · 3승급 칸은 보이기만, 풍작 · 가공은 만드는 양 +%
+## 연구를 승급마다 열기: 26 · 13 · 10 · 6칸, 1승급 칸은 승급 + 벽, 2 · 3승급 칸은 보이기만, 풍작 · 가공은 만드는 양 +%
 func _test_ranks() -> void:
 	var shared: TerritoryRules = load("res://data/territory/rules.tres")
 	var was: Array = [shared.act1_hidden_research, shared.act1_last_stage]
@@ -143,7 +148,7 @@ func _test_ranks() -> void:
 		cells[d.need_stage] = int(cells.get(d.need_stage, 0)) + 1
 		hours[d.need_stage] = int(hours.get(d.need_stage, 0)) + d.hours
 		spots["%s:%d:%d" % [d.lane, d.lane_row, d.step]] = true
-	_check(cells == {1: 26, 2: 12, 3: 10, 4: 6} and hours[1] == 173 and hours[2] == 118 and spots.size() == 54, "승급 전 26칸 173시간 · 1승급 12칸 118시간 · 2승급 10칸 · 3승급 6칸 · 겹치는 자리 없음 (%s · %s)" % [cells, hours])
+	_check(cells == {1: 26, 2: 13, 3: 10, 4: 6} and hours[1] == 173 and hours[2] == 126 and spots.size() == 55, "승급 전 26칸 173시간 · 1승급 13칸 126시간 · 2승급 10칸 · 3승급 6칸 · 겹치는 자리 없음 (%s · %s)" % [cells, hours])
 	for id: String in ["forage", "store_mid", "fishing"]:
 		r.done[id] = true
 	var ones: Array[String] = ["fishing", "trapping", "store_big"]
@@ -209,10 +214,10 @@ func _test_research() -> void:
 	var hours: int = 0
 	for id: String in ResearchLogic.order():
 		hours += ResearchLogic.data(id).hours
-	_check(ResearchLogic.all().size() == 56 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 504, "연구 56칸 (나무에서 뺀 강철 단조 · 귀족의 품격까지) · %d시간" % hours)
+	_check(ResearchLogic.all().size() == 57 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 512, "연구 57칸 (나무에서 뺀 강철 단조 · 귀족의 품격까지) · %d시간" % hours)
 	var lv1_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.need_stage != 1 or id == "farming" or (d.hours >= 4 and d.hours <= 10))
-	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return ResearchLogic.data(id).need_stage >= 3 or id == "repose" or ResearchLogic.data(id).parents.is_empty() or Array(ResearchLogic.data(id).parents).any(func(p: String) -> bool: return ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
-	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-320): 농사 2시간 · 승급 전 칸 4 ~ 10시간 · 앞 칸보다 짧은 칸은 안식뿐")
+	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return ResearchLogic.data(id).need_stage >= 3 or id in ["repose", "hot_water"] or ResearchLogic.data(id).parents.is_empty() or Array(ResearchLogic.data(id).parents).any(func(p: String) -> bool: return ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
+	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-320): 농사 2시간 · 승급 전 칸 4 ~ 10시간 · 앞 칸보다 짧은 칸은 안식 · 더운물뿐")
 	var first_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.hours > 6 or not (d.cost.has("faded_scripture") or d.cost.has("ore_husk") or d.cost.has("realm_mark")))
 	_check(first_ok and ["mine_shaft", "care", "trade"].all(func(id: String) -> bool: return int(ResearchLogic.data(id).cost.get("realm_mark", 0)) == 1), "1단계 연구는 서 · 동 재료만 · 갱도 · 돌봄 · 장사는 경계의 표식 1")
 	_swap(t, r)
