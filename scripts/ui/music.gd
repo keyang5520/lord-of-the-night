@@ -10,6 +10,8 @@ const TRACKS: Dictionary = {
 	"strong": ["strong_loop", 0.78], "finale": ["finale_loop", 0.8], "supper": ["supper_loop", 0.62],
 }
 const DIR: String = "res://assets/audio/music/%s.wav"
+## hold(노드, QUIET): 그 노드가 있는 동안 고요
+const QUIET: String = "quiet"
 ## 겹쳐 넘어가는 초 · 화면을 보는 간격
 const FADE: float = 1.4
 const LOOK: float = 0.2
@@ -72,7 +74,7 @@ func _process(delta: float) -> void:
 func _choose() -> Dictionary:
 	_held.assign(_held.filter(func(h: Dictionary) -> bool: return is_instance_valid(h.who) and (h.who as Node).is_inside_tree()))
 	if not _held.is_empty():
-		return {String(_held[-1].id): 1.0}
+		return {String(_held[-1].id): 1.0} if String(_held[-1].id) != QUIET else {}
 	var scene: Node = get_tree().current_scene
 	if scene == null:
 		return mix

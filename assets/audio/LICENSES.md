@@ -33,6 +33,7 @@
 | `sfx/gate_bell.wav` | 갈림길 면접 종 (C-220) | 자체 합성 | 자체 |
 | `sfx/skill_*.wav` · `sfx/menace.wav` | 영주 스킬 8개 · 전투의 「노림」 | 자체 합성 | 자체 |
 | `sfx/cart_wheels.wav` | 연출: 마차 바퀴와 말발굽 (「지하의 토빈」 · 도망 컷씬) | 자체 합성 (`sfx_scenes()`) | 자체 |
+| `sfx/cry.wav` | 도망 컷씬: 관 속의 우는 소리 | 자체 합성 (`sfx_scenes()`) | 자체 |
 | `sfx/chain_drag.wav` · `sfx/chain_open.wav` | 연출: 쇠사슬 끌리는 소리 · 철컥 | 자체 합성 (`sfx_scenes()`) | 자체 |
 | `music/day_territory_loop.wav` | 낮 영지 · 타이틀 (G장조 3/4, 78초) | `music_day()` | 자체 |
 | `music/night_loop.wav` | 밤 지도 · 타이틀 (D단조 4/4, 91초) | `music_night()` | 자체 |

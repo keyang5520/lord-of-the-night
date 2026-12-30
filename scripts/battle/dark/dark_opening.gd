@@ -1,13 +1,19 @@
 class_name DarkOpening
 extends Control
 ## 시작 전투 「붉은달 성의 밤」 (C-226)의 화면: 전투 화면 (DarkBattleScene) 위에 한 겹.
-## 웹으로 치면 게임 캔버스 위의 튜토리얼 오버레이. 규칙은 DarkBeatRunner, 여기서는 배우는 안내 · 서약등 · 대사 · 마지막 검은 화면만.
+## 웹으로 치면 게임 캔버스 위의 튜토리얼 오버레이. 규칙은 DarkBeatRunner, 여기서는 배우는 안내 · 서약등 · 대사와,
+## 앞뒤의 그림 컷씬 (「손 인사」 → 뛰어 들어옴 → 전투 → 「도망」 → 「7년 뒤」)만.
 
 const TITLE_SCENE: String = "res://scenes/ui/title.tscn"
-## 전투 뒤 검은 화면의 쪽: [글, 저절로 넘어가는 초, 글자 크기 (DarkHud)]
-const PAGES: Array[Array] = [["미라벨. 그 힘은 네 것이 아니었다.\n이제부터 네 것을 찾아라.", 4.0, "t"],
-	["세바스 「아가씨, 짐은 다 챙겼습니다.\n성은… 못 챙겼습니다.」", 4.2, "t"], ["7년 뒤", 2.6, "l"]]
+## 「도망」 뒤 검은 화면의 글 · 저절로 넘어가는 초
+const LATER: String = "7년 뒤"
+const LATER_SECONDS: float = 2.6
 const PAGE_FADE: float = 0.5
+## 「손 인사」 뒤 무대가 밝아지며 미라벨과 서약기사 넷이 뛰어 들어오는 초 · 떨어진 거리 (무대 좌표) · 외치는 때
+const ENTRY_SECONDS: float = 2.6
+const ENTRY_FAR: float = 320.0
+const ENTRY_CRY: float = 0.7
+const ENTRY_LINE: String = "서약기사 「영애를 지켜라!」"
 const SAY_SECONDS: float = 3.0
 const BLINK_SECONDS: float = 2.0
 const FADE_SECONDS: float = 1.2
@@ -32,10 +38,12 @@ var _line: Label
 var _say_left: float = 0.0
 var _said: String = ""
 var _shade: ColorRect
-var _mother: Label
+var _later: Label
 var _after: float = 0.0
-var _page: int = -1
-var _page_t: float = 0.0
+## 떠 있는 그림 컷씬 (없으면 null) · 뛰어 들어온 초 · 「7년 뒤」가 뜬 뒤의 초 (-1 = 아직)
+var film: OpeningCutscene = null
+var _entry: float = 0.0
+var _later_t: float = -1.0
 var _left: bool = false
 var _bearer := DarkActor.new("bram")
 
@@ -69,23 +77,60 @@ func _ready() -> void:
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_shade)
-	_mother = Label.new()
-	_mother.name = "MotherLine"
-	_mother.add_theme_color_override("font_color", Color("e8c8d0"))
-	_mother.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_mother.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_mother.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_mother.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_mother.visible = false
-	add_child(_mother)
+	_later = Label.new()
+	_later.name = "LaterLine"
+	_later.add_theme_color_override("font_color", DarkHud.INK)
+	_later.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_later.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_later.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_later.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_later.add_theme_font_override("font", DarkHud.font("l"))
+	_later.add_theme_font_size_override("font_size", DarkHud.font_size("l") + 4)
+	_later.visible = false
+	add_child(_later)
 	runner.beat.connect(_on_beat)
+	_play_film("START", func() -> void: mouse_filter = Control.MOUSE_FILTER_STOP)
 	_show_slots()
 	scene.stage_view.ground_mat.set_shader_parameter("red_night", RED_NIGHT)
 
 
-## 이 동안 시간이 멈춤 (배우는 것을 쓸 때까지)
+func _play_film(part: String, after: Callable) -> void:
+	film = OpeningCutscene.new(part)
+	film.finished.connect(func() -> void:
+		film.queue_free()
+		film = null
+		after.call(), CONNECT_ONE_SHOT)
+	add_child(film)
+
+
+## 이 동안 시간이 멈춤 (앞의 컷씬 · 뛰어 들어오기 · 배우는 것을 쓸 때까지)
 func waiting() -> bool:
-	return runner.learning != ""
+	return entering() or runner.learning != ""
+
+
+## 아직 싸움 전: 「손 인사」가 떠 있거나 뛰어 들어오는 중
+func entering() -> bool:
+	return not scene.over and _entry < ENTRY_SECONDS
+
+
+## 뛰어 들어오기를 바로 끝냄 (클릭 · 키)
+func end_entry() -> void:
+	_entry = ENTRY_SECONDS
+	_place_entry()
+
+
+func _place_entry() -> void:
+	var left: float = 1.0 - _entry / ENTRY_SECONDS
+	_shade.color.a = clampf(1.0 - _entry / PAGE_FADE, 0.0, 1.0)
+	scene.stage_view.stride_in(ENTRY_FAR * left, _entry)
+	if left <= 0.0:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func _gui_input(event: InputEvent) -> void:
+	if entering() and event is InputEventMouseButton and event.is_pressed():
+		accept_event()
+		end_entry()
 
 
 func _on_beat(id: String, row: Dictionary) -> void:
@@ -122,6 +167,11 @@ func _lesson() -> String:
 
 ## Esc = 건너뛰기 (다른 장면과 같게). 조준 중이면 전투가 받아 조준만 취소, 메뉴가 떠 있으면 메뉴가 받음
 func _input(event: InputEvent) -> void:
+	if entering() and film == null and event is InputEventKey:
+		get_viewport().set_input_as_handled()
+		if event.is_pressed() and not event.is_echo():
+			end_entry()
+		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo() and not scene.over and not scene.is_aiming() and not get_tree().paused:
 		get_viewport().set_input_as_handled()
 		skip_all()
@@ -135,7 +185,7 @@ func skip_all() -> void:
 	scene.finish()
 
 
-## 전투 끝: 결과 창 대신 검은 화면 → 어머니 → 세바스 → 「7년 뒤」 → 밝은 영지 (새 게임이 아니면 시작 화면)
+## 전투 끝: 결과 창 대신 검은 화면 → 「도망」 → 「7년 뒤」 → 밝은 영지 (새 게임이 아니면 시작 화면)
 func finish() -> void:
 	scene.stage_view.fx.clear()
 	_line.visible = false
@@ -146,23 +196,19 @@ func finish() -> void:
 			leave())
 
 
-## 다음 쪽 (클릭 · Enter). 화면이 다 어두워진 뒤에만 (전투 끝의 클릭이 이어져 넘어가지 않게)
+## 「7년 뒤」를 넘김 (클릭 · Enter)
 func leave() -> void:
-	if _page >= 0 and _page_t >= PAGE_FADE:
-		_turn_page()
+	if _later_t >= PAGE_FADE:
+		_go_on()
 
 
-func _turn_page() -> void:
-	_page += 1
-	_page_t = 0.0
-	if _page < PAGES.size():
-		var kind: String = PAGES[_page][2]
-		_mother.text = PAGES[_page][0]
-		_mother.add_theme_font_override("font", DarkHud.font(kind))
-		_mother.add_theme_font_size_override("font_size", DarkHud.font_size(kind) + 4)
-		_mother.visible = true
-		return
-	_mother.visible = false
+func _show_later() -> void:
+	_later_t = 0.0
+	_later.text = LATER
+	_later.visible = true
+
+
+func _go_on() -> void:
 	if _left:
 		return
 	_left = true
@@ -173,12 +219,22 @@ func _turn_page() -> void:
 
 func _process(delta: float) -> void:
 	if scene.over:
+		var before: float = _after
 		_after += delta
 		_shade.color.a = clampf(_after / FADE_SECONDS, 0.0, 1.0)
-		_page_t += delta
-		if _page < 0 and _after >= FADE_SECONDS or _page in range(PAGES.size()) and _page_t >= float(PAGES[_page][1]):
-			_turn_page()
-		_mother.modulate.a = clampf(_page_t / PAGE_FADE, 0.0, 1.0)
+		if before < FADE_SECONDS and _after >= FADE_SECONDS:
+			_play_film("ESCAPE", _show_later)
+		if _later_t >= 0.0:
+			_later_t += delta
+			_later.modulate.a = clampf(_later_t / PAGE_FADE, 0.0, 1.0)
+			if _later_t >= LATER_SECONDS:
+				_go_on()
+	elif entering():
+		if film == null:
+			_entry = minf(_entry + delta * (0.0 if scene.paused else 1.0), ENTRY_SECONDS)
+			_line.text = ENTRY_LINE if _entry >= ENTRY_CRY else ""
+		_line.visible = film == null and _line.text != ""
+		_place_entry()
 	else:
 		_say_left = maxf(_say_left - delta * (0.0 if scene.paused else 1.0), 0.0)
 		_line.text = _lesson() if waiting() else (_said if _say_left > 0.0 else "")
@@ -247,7 +303,7 @@ func make_actor(unit: DarkUnit) -> DarkActor:
 
 ## 미라벨의 붉은 빛: 남은 서약등만큼 진함 (다섯 → 없음)
 func draw_lord_glow(view: DarkStageView, at: Vector2) -> void:
-	var left: int = runner.lamps_left()
+	var left: int = mini(runner.lamps_left(), ceili(5.0 * _entry / ENTRY_SECONDS))  # 뛰어 들어오는 동안 하나씩 켜짐
 	var body: Vector2 = view.foot_of(at) - Vector2(0, 22.0 * view.dot())
 	for i in left:
 		view.draw_circle(body, (12.0 + 6.0 * i) * view.dot(), Color(1.0, 0.12, 0.2, 0.07))

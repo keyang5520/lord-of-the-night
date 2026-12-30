@@ -40,6 +40,8 @@ var _lord := DarkActor.new("mirabel")
 var _lord_spot: Vector2 = Vector2.ZERO
 var _lord_for: Vector2 = Vector2.INF
 var _lord_flash: float = 0.0
+## 왼쪽에서 뛰어 들어오는 동안 떨어진 거리 (시작 전투)
+var _lord_far: float = 0.0
 ## 걸어 다니는 영주가 멈춰 선 지 지난 초
 var _lord_still: float = 1.0
 ## 「한 획」의 끝에 잠깐 나타난 자리 (어둠 속일 때만, 할퀴는 동작이 끝나면 없음)
@@ -294,7 +296,25 @@ func lord_at() -> Vector2:
 		return fx.form_spot()
 	if _lord_dash != Vector2.INF and not _lord_visible(battle_logic()):
 		return _lord_dash
-	return _lord_spot if _lord_for == battle_logic().lord_place() else scene.lord_mark()
+	return (_lord_spot if _lord_for == battle_logic().lord_place() else scene.lord_mark()) - Vector2(_lord_far, 0.0)
+
+
+## 뛰어 들어올 때 발놀림의 배율
+const STRIDE: float = 1.5
+
+## 시작 전투: 영주와 동료가 제자리에서 far만큼 왼쪽에 있고 뛰는 중 (0 = 다 옴). clock = 뛴 초. 규칙의 자리는 안 바뀜
+func stride_in(far: float, clock: float) -> void:
+	_lord_far = far
+	var friends: Array[DarkActor] = [_lord]
+	for unit in battle_logic().stage_units:
+		var who: DarkActor = actor(unit) if unit.is_ally() else null
+		if who != null:
+			who.shown = unit.pos + who.aside - Vector2(far, 0.0)
+			friends.append(who)
+	for who in friends:
+		who.face = 1
+		who.play("walk" if far > 0.0 else "idle")
+		who.t = clock * STRIDE
 
 
 ## 영주가 스킬을 씀 (C-227): 어둠 속이면 그동안만 어둑하게 보임
@@ -577,7 +597,7 @@ func _draw_menace(logic: DarkBattleLogic, d: float) -> void:
 ## 영주가 드러나 있나: 드러남 (C-204) · 적이 영주에게 덤비는 중 · 쓰러짐
 func _lord_visible(logic: DarkBattleLogic) -> bool:
 	var lord: BattleUnit = logic.get_lord()
-	return logic.lord_stands or logic.lord_exposed > 0.0 or logic.lord_hunted() or (lord != null and lord.hp <= 0) \
+	return _lord_far > 0.0 or logic.lord_stands or logic.lord_exposed > 0.0 or logic.lord_hunted() or (lord != null and lord.hp <= 0) \
 			or logic.stage_units.any(func(u: DarkUnit) -> bool: return u.hunting and u.on_stage())
 
 

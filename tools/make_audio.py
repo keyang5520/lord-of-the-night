@@ -363,6 +363,16 @@ def sfx_scenes():
         mix_into(x, tone(f, 0.09, "tri", f * 0.98, a=0.001, d=0.07, s=0.1, r=0.02, vol=0.35 - 0.08 * k), 0.24 + 0.07 * k)
     write_wav("sfx/chain_open.wav", reverb(x, 0.2), 0.7)
 
+    # 우는 소리: 관 뚜껑 너머의 흐느낌. 들이쉬는 숨 (잡음) + 떨리며 내려가는 목소리, 뒤로 갈수록 작아짐
+    x = []
+    for at, f, dur, vol in ((0.0, 470, 0.55, 0.8), (0.75, 500, 0.32, 0.9), (1.15, 460, 0.7, 1.0), (2.35, 520, 0.28, 0.8), (2.72, 480, 0.26, 0.8),
+                            (3.05, 450, 0.85, 0.95), (4.4, 440, 0.4, 0.6), (4.95, 400, 0.9, 0.5)):
+        mix_into(x, noise(0.16, a=0.07, d=0.04, s=0.5, r=0.05, vol=0.35 * vol, lp=0.45), max(0.0, at - 0.16))
+        for k, part in ((1.0, 1.0), (2.0, 0.5), (3.0, 0.22)):  # 목소리 = 배음 셋
+            mix_into(x, tone(f * k, dur, "sin", f * k * 0.74, a=0.05, d=0.1, s=0.75, r=dur * 0.4, vol=part * vol, vib=0.022), at)
+        mix_into(x, noise(dur, a=0.05, d=0.1, s=0.5, r=dur * 0.4, vol=0.12 * vol, lp=0.3), at)
+    write_wav("sfx/cry.wav", reverb(lowpass(x, 0.16), 0.22), 0.5)
+
 
 def pad(freqs, dur, vol=0.12, kind="tri"):
     """천천히 부풀었다 사라지는 화음 (오르간 · 현 패드)."""

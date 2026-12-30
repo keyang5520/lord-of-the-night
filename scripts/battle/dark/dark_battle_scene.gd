@@ -699,7 +699,7 @@ func guide_line() -> PackedVector2Array:
 
 ## 처음 누를 적 (서장 전투 1의 고리): 영주 자리에서 가장 가까운 어둠 속의 적. 없으면 null
 func first_target() -> DarkUnit:
-	if not (_first_wait or (opening != null and opening.runner.learning == "snatch")) or over:
+	if not (_first_wait or (opening != null and not opening.entering() and opening.runner.learning == "snatch")) or over:
 		return null
 	var best: DarkUnit = null
 	for u: DarkUnit in battle.stage_units:

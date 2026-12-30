@@ -1,5 +1,5 @@
 extends SceneTree
-## 시작 전투 「붉은달 성의 밤」 화면: 「새 게임 시작」 → 하나씩 배움 → 힘을 잃음 → 「7년 뒤」 → 영지. 도중에 껐다 켜기 · 건너뛰기.
+## 시작 전투 「붉은달 성의 밤」 화면: 「새 게임 시작」 → 「손 인사」 → 하나씩 배움 → 힘을 잃음 → 「도망」 → 「7년 뒤」 → 영지. 도중에 껐다 켜기 · 건너뛰기.
 ## 기본 창 1152 × 648. 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_opening_battle_click.gd
 ## 화면 찍기 (창이 있을 때): … --script res://tests/ui_opening_battle_click.gd -- shot=폴더
 
@@ -14,7 +14,7 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("shot="):
 			_shot = arg.trim_prefix("shot=")
-	create_timer(240.0).timeout.connect(func() -> void:
+	create_timer(100.0).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -101,6 +101,36 @@ func _until(scene: Control, at: float) -> void:
 		await process_frame
 
 
+## 그림 컷씬을 끝까지 넘김: 처음 대사는 클릭으로, 나머지는 시간을 당겨서. 나온 대사를 차례로 돌려줌
+func _watch(scene: Control, file: String) -> Array[String]:
+	var film: OpeningCutscene = scene.opening.film
+	var said: Array[String] = []
+	var total: float = 0.0
+	var count: int = film.shots.size()
+	for i in count:
+		_check(film.index == i and ResourceLoader.exists(OpeningCutscene.ART % film.shots[i].art), "그림 %s" % film.shots[i].art)
+		total += float(film.shots[i].seconds)
+		for row: Dictionary in film.shots[i].get("lines", []):
+			film.time = maxf(film.time, OpeningCutscene.CLICK_AFTER)
+			await _click(Vector2(576, 324))
+			said.append(String(film.line().get("text", "")))
+			film.time = float(row.at) + 0.5
+			await _snap("%s_%s_%d" % [file, film.shots[i].art, said.size()])
+		film.time = maxf(film.time, float(film.shots[i].seconds) - 0.7)
+		await _snap("%s_%s_end" % [file, film.shots[i].art])
+		if i == count - 1:
+			for id: String in ["chain_drag", "chain_open", "gate_bell"] if file == "start" else ["cry", "cart_wheels"]:
+				_check(film.sounds.played.has(id), "소리 %s" % id)
+		film.time = float(film.shots[i].seconds)
+		await process_frame
+		await process_frame
+		if i < count - 1 and not is_instance_valid(scene.opening.film):
+			_check(false, "도중에 끝남")
+			break
+	print("  길이 %d초" % total)
+	return said
+
+
 func _foe(scene: Control, want: Callable) -> DarkUnit:
 	for u in scene.battle.stage_units:
 		if u.team == E and u.on_stage() and want.call(u):
@@ -122,6 +152,21 @@ func _run() -> void:
 		quit(1)
 		return
 	var logic: DarkBattleLogic = scene.battle
+	print("[손 인사]")
+	_check(is_instance_valid(scene.opening.film) and scene.time_scale() == 0.0 and scene.first_target() == null, "맨 앞에 그림 컷씬 · 전투는 멈춤")
+	await _key(KEY_1)
+	_check(is_instance_valid(scene.opening.film), "컷씬 동안 전투 키는 안 먹음")
+	var said: Array[String] = await _watch(scene, "start")
+	_check(said.size() == 11 and said[0].begins_with("이백 년째") and said.has("곧 따라가마. 여기는 걱정 말고.") and said[-1].begins_with("손님을 두고"), "대사가 차례로 (%d)" % said.size())
+	_check(not said.any(func(l: String) -> bool: return l.contains("안에서")), "성문이 안에서 열렸다는 말은 없음")
+	_check(scene.opening.film == null and scene.opening.entering() and logic.beats.clock == 0.0, "끊기지 않고 전투 무대로: 뛰어 들어옴")
+	await create_timer(1.2).timeout
+	await _snap("0_entry")
+	_check(scene.opening._line.text.contains("영애를 지켜라") and scene.opening._line.visible, "서약기사 「영애를 지켜라!」")
+	await create_timer(0.8).timeout
+	await _snap("0_entry_b")
+	await create_timer(1.0).timeout
+	_check(not scene.opening.entering() and scene.opening._shade.color.a == 0.0 and scene.opening.mouse_filter == Control.MOUSE_FILTER_IGNORE, "제자리에 서면 손 버튼을 배움")
 	_check(scene.time_scale() == 0.0 and scene.first_target() != null, "멈춘 채 시작 · 첫 적에 고리")
 	_check(scene.skill_buttons.all(func(b: Button) -> bool: return not b.visible), "처음에는 손 버튼만")
 	_check(not (scene.auto_button.visible or scene.form_button.visible or scene.dawn_bar.is_visible_in_tree() or scene.witness.is_visible_in_tree()), "자동 · 본모습 · 새벽 · 목격자 칸은 숨김")
@@ -179,28 +224,34 @@ func _run() -> void:
 	await _snap("13_lamp")
 	await _until(scene, 999.0)
 	for i in 400:
-		if scene.opening._mother.visible:
+		if is_instance_valid(scene.opening.film):
 			break
 		await process_frame
-	_check(scene.over and scene._result == null and scene.opening._mother.visible, "결과 창 없이 어머니의 말")
-	await create_timer(0.7).timeout
-	await _snap("14_mother")
+	_check(scene.over and scene._result == null and is_instance_valid(scene.opening.film), "결과 창 없이 「도망」")
+	said = await _watch(scene, "escape")
+	_check(said.size() == 6 and said[0] == "…끝내자. …영애." and said[1].begins_with("미라벨. 그 힘은") and said[4] == "….", "어머니 · 세바스 「….」 (%d)" % said.size())
+	_check(scene.opening.film == null and scene.opening._later.visible and scene.opening._later.text == "7년 뒤", "「7년 뒤」")
 	print("[도중에 끄고 이어하기]")
 	gs.end_run()
 	scene = await _enter(false)
 	_check(scene.get("opening") != null and gs.run != null, "끝나기 전에 껐으면 이어하기 = 이 전투 처음부터")
 	print("[건너뛰기 → 7년 뒤 → 영지]")
+	await _click((scene.opening.film.get_node("CutsceneSkip") as Control).get_global_rect().get_center())
+	await process_frame
+	_check(scene.opening.film == null and scene.opening.entering() and not scene.over, "컷씬 건너뛰기 → 전투로")
+	await _click(Vector2(576, 324))
+	_check(not scene.opening.entering() and scene.battle.snatches == 0, "클릭 → 바로 제자리 (낚아채기로 안 셈)")
 	await _click((scene.opening.get_node("SkipButton") as Control).get_global_rect().get_center())
-	_check(scene.over, "건너뛰기 → 바로 마지막")
-	for page in 3:
-		for i in 300:
-			if scene.opening._page == page and scene.opening._page_t > 0.55:
-				break
-			await process_frame
-		if page == 2:
-			_check(scene.opening._mother.text == "7년 뒤", "마지막 쪽은 「7년 뒤」")
-			await _snap("15_seven")
-		await _click(Vector2(576, 324))
+	_check(scene.over, "전투 건너뛰기 → 바로 마지막")
+	for i in 400:
+		if is_instance_valid(scene.opening.film):
+			break
+		await process_frame
+	await _key(KEY_ESCAPE)
+	_check(scene.opening._later.visible and scene.opening._later.text == "7년 뒤", "Esc → 「7년 뒤」")
+	await create_timer(0.7).timeout
+	await _snap("15_seven")
+	await _click(Vector2(576, 324))
 	for i in 12:
 		await process_frame
 	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and not gs.opening_battle_due() and gs.selected_encounter == null, "영지로 이어짐")
