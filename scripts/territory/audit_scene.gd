@@ -8,7 +8,6 @@ const GOLD: Color = CozyTheme.WARN
 const EVENING: Color = Color(0.9, 0.45, 0.2, 0.12)
 const NIGHT: Color = Color(0.1, 0.12, 0.35, 0.38)
 ## 걸어 들어오는 길이 (칸)
-const ENVOY_ART: String = "residents/guard"
 const WALK_CELLS: int = 9
 const NAMES: Dictionary = {"오토": "otto", "루카": "luka", "세바스": "sebas", "미라벨": "mirabel"}
 
@@ -97,31 +96,6 @@ func _inward() -> Array:
 	if inward.size() > 2:  # 문 앞 두 칸은 이미 지났으면 뺌
 		inward = inward.filter(func(p: Vector2) -> bool: return p == inward[-1] or p.distance_to(_road[0]) > 2.4)
 	return inward
-
-
-# ── 4일 아침: 남작의 사자 ────────────────────────────────
-
-## 걸어 들어와 땅을 내놓으라고 하고 돌아감. 고르기는 없음 (이어지는 4일 심부름에서 고름)
-func envoy() -> CutsceneData:
-	var inward: Array = _inward()
-	var outward: Array = inward.duplicate()
-	outward.reverse()
-	outward.remove_at(0)
-	var lady: Vector2 = _spot([Vector2(1.3, 0), Vector2(-1.3, 0), Vector2(0, 2.0)])
-	var story: Callable = _scene.the_run.rescue_log.story_text  # 이야기가 밀린 판은 날짜도 밀림
-	var steps: Array = [{"do": "hide_people"}, {"do": "actor", "id": "sebas", "at": _road[0], "sprite": "sebas"},
-		{"do": "actor", "id": "envoy", "at": inward[0], "sprite": ENVOY_ART}, {"do": "camera", "at": (inward[0] as Vector2).lerp(_road[0] as Vector2, 0.5)},
-		{"do": "walk", "id": "envoy", "path": inward, "follow": false}, {"do": "face", "id": "envoy", "dir": Vector2(0, -1)},
-		_say("sebas", "동쪽에서 사람이 왔습니다. 케일 남작의 문장이군요."),
-		_say("envoy", "이 땅은 본디 남작령이오. 성읍에 들어온 개간 신청서는 남작님 눈도 지나가지요."),
-		_say("sebas", "신청서를 내며 옛 장부를 봤습니다. 세금 낼 때는 없는 마을이라 하셨더군요. 남작님 서명으로요.", "smile"),
-		_say("envoy", story.call("…무단 정착으로 고발했소. 7일에 감찰관과 함께 남작님도 오실 거요. 그 집 지하에 있던 사람도 돌려보내시오.")),
-		{"do": "walk", "id": "envoy", "path": outward, "follow": false}, {"do": "leave", "id": "envoy"},
-		{"do": "actor", "id": "mirabel", "at": lady, "sprite": "lord"},
-		{"do": "face", "id": "mirabel", "dir": (_road[0] as Vector2) - lady}, {"do": "wait", "sec": 0.4},
-		_say("mirabel", "지하는 어떻게 알지? 감찰관한테 이를까?", "angry"),
-		_say("sebas", "누가 먼저 다녀갔군요. 지하 이야기는 꺼내지 마시지요. 보자고 하면 관부터 보입니다.", "stern")]
-	return _data(steps)
 
 
 # ── 6일 저녁: 식탁 연습 ─────────────────────────────────

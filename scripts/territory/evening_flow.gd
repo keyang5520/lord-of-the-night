@@ -188,7 +188,7 @@ static func check_baron_envoy(scene: TerritoryScene) -> void:
 		return
 	for line in scene.terr.audit.meet_envoy():
 		scene.add_event(line)
-	scene.play_map_scene(AuditScene.new(scene, scene.terr).envoy(), scene.grid_view.fit_view)
+	scene.play_map_scene(EnvoyScene.new(scene, scene.terr).make(), scene.grid_view.fit_view)
 
 
 ## 상인 방문 (C-086 1장 · C-189): 연구 「장사」가 끝나면 바로 (다른 창이 다 닫히고 도구를 안 쥔 때), 「나중에」 뒤엔 그날 아침 (07:00 전)

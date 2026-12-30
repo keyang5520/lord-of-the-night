@@ -443,7 +443,7 @@ func rescore_dine() -> void:
 		result.night_score = mini(questions().filter(func(q: Dictionary) -> bool: return q.ok).size() * _rules().audit_dine_answer, 20)
 
 
-## 4일 새벽 남작의 사자가 다녀감 (지도 위 연출 AuditScene.envoy). 기록에 남길 말, 한 번만
+## 4일 새벽 남작의 사자가 다녀감 (지도 위 연출 EnvoyScene). 기록에 남길 말, 한 번만
 func meet_envoy() -> Array[String]:
 	var lines: Array[String] = []
 	if envoy_choice != "":

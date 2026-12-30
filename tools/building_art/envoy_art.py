@@ -1,5 +1,5 @@
 """남작의 사자: 대화창 초상 (56x60 -> 336x360) + 지도 도트 (한 장 40x40, 걷기 160x120)
-python draw_envoy.py <저장소 폴더> <내보낼 폴더>   (tools/building_art/talk_people.py의 붓을 빌려 씀)"""
+python tools/building_art/envoy_art.py <저장소 폴더> <내보낼 폴더>   (tools/building_art/talk_people.py의 붓을 빌려 씀)"""
 import sys, os
 sys.path.insert(0, os.path.join(sys.argv[1], 'tools/building_art'))
 from PIL import Image

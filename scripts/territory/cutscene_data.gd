@@ -19,6 +19,7 @@ extends Resource
 ##     tint 물들이기 · lamp 든 등불의 밝기 (0 ~ 1) · lamp_to 그 밝기로 서서히 · lamp_side 등불을 든 쪽 (1 오른쪽 · -1 왼쪽, 없으면 걷는 쪽)
 ##   cellar_zoom {px, at, screen} 지하실 칸 at을 화면의 screen (0 ~ 1) 자리에 두고 확대 · 지하실의 prop chains {at} 바닥에 남은 사슬
 ## 「지켜보는 불빛」 (WatchingLight)에서 더 쓰는 것: sky {minute} 그 시각의 하늘빛으로 (22:00 = 1320) · fronts 이제부터 배우가 앞에 선 건물 · 나무에 가려짐 · dark {sec} 까매져서 끝까지 그대로
+## 「남작의 사자」 (EnvoyScene)에서 더 쓰는 것: house_set {curtain, open: 0 닫힘 · 1 한 짝 · 2 활짝, who} 영주 집의 커튼 친 창 · 문 · 문 안에 선 사람 (HouseLife, 적은 것만 바뀜) · act의 speed 그 사람만의 걷는 속도
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""

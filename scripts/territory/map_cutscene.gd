@@ -37,6 +37,8 @@ var _hop: Dictionary = {}
 var _fronts: bool = false
 var _dim: Dictionary = {}
 var _dark: float = 0.0
+## 영주 집의 커튼 · 문 · 문 안의 사람 (HouseLife, 「남작의 사자」)
+var _house: Dictionary = {}
 const LAMP_SPEED: float = 2.4  # 등불이 켜지고 꺼지는 빠르기 (밝기/초)
 const LAMP_GLOW: float = 46.0  # 바닥에 번지는 빛 (도트)
 const ACTOR_BOX: Vector2 = Vector2(40, 48)  # 가려질 때 다시 그릴 네모 (도트)
@@ -264,11 +266,12 @@ func _process(delta: float) -> void:
 		var a: Dictionary = _actor_dict(String(_walk.id))
 		var path: Array = _walk.path
 		var to: Vector2 = path[0]
-		_step(a, (a.cell as Vector2).move_toward(to, _speed * delta))
+		var pace: float = float(a.get("speed", _speed))
+		_step(a, (a.cell as Vector2).move_toward(to, pace * delta))
 		if _walk.trail != "":  # 따라오는 배우: 한 칸 남짓 뒤에서
 			var b: Dictionary = _actor_dict(String(_walk.trail))
 			var gap: float = (b.cell as Vector2).distance_to(a.cell)
-			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, _speed * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
+			_step(b, (b.cell as Vector2).move_toward(a.cell, minf(gap - 1.1, pace * 1.5 * delta)) if gap > 1.1 else b.cell as Vector2)
 		if _view == "territory" and bool(_walk.follow):
 			_camera = a.cell
 			scene.grid_view.focus_cell(a.cell)
@@ -535,6 +538,10 @@ func _play_step(s: Dictionary) -> void:
 					who.erase(k)
 				else:
 					who[k] = s[k]
+		"house_set":
+			for k: String in s:
+				if k != "do":
+					_house[k] = s[k]
 		"cellar_zoom":
 			cellar.zoom_px = float(s.px)
 			cellar.origin = (cellar.size * (s.screen as Vector2) - (s.at as Vector2) * cellar.zoom_px).round()
@@ -676,8 +683,13 @@ func _draw() -> void:
 			draw_texture_rect(tex, rect, false)
 		var ids: Array = _actors.keys()
 		ids.sort_custom(func(p: String, q: String) -> bool: return (_actors[p].cell as Vector2).y < (_actors[q].cell as Vector2).y)
+		var front: float = float(scene.terr.map.castle_rect().end.y)
+		var housed: bool = false  # 커튼 · 문은 집 뒤에 선 사람 다음, 집 앞에 선 사람 전에
 		for id: String in ids:
 			var a: Dictionary = _actors[id]
+			if not housed and (a.cell as Vector2).y >= front:
+				HouseLife.draw(self, grid, scene.terr, _house)
+				housed = true
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
 			var file: String = String(a.get("sprite", ""))
 			var tex: Texture2D = PixelArt.character(file if file != "" else "lord" if id == "mirabel" else id)
@@ -698,6 +710,8 @@ func _draw() -> void:
 				var b: Texture2D = PixelArt.texture("cellar", "bundle")
 				var bs: Vector2 = Vector2(b.get_size()) * px
 				draw_texture_rect(b, Rect2(at + Vector2(-bs.x / 2.0, -21.0 * px - bs.y), bs), false)
+		if not housed:
+			HouseLife.draw(self, grid, scene.terr, _house)
 		if _tone.a > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, view), _tone)
 			if _props.has("cart"):  # 마차 등불은 새벽빛 위에
