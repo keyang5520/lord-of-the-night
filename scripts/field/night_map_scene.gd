@@ -453,9 +453,12 @@ func _test_auto_tick(delta: float) -> void:
 	if _test_wait > 0.0:
 		return
 	_test_wait = TEST_STEP_SECONDS
-	var story: StoryScene = find_child("NightStory", true, false) as StoryScene
-	if story != null:  # 글 장면은 넘김
-		story.skip()
+	var story: Node = find_child("NightStory", true, false)
+	if story is StoryScene:  # 글 장면은 넘김
+		(story as StoryScene).skip()
+		return
+	if story is CampCutscene:
+		(story as CampCutscene).skip()
 		return
 	if ConfirmBox.is_open():
 		ConfirmBox.close_any()
@@ -3531,7 +3534,7 @@ func _side_sites(id: String) -> Array[String]:
 var _story_layer: CanvasLayer
 
 
-## 밤 로직이 남긴 글 장면 (C-133 금니의 장부): 지도 위에 덮어 띄움. 밤 시계는 행동할 때만 흐르니 보는 동안 그대로
+## 밤 로직이 남긴 장면 (유품 글 장면 · 금니의 장부는 야영지 연출 LedgerScene): 지도 위에 덮어 띄움. 밤 시계는 행동할 때만 흐르니 보는 동안 그대로
 func _play_pending_story() -> void:
 	var path: String = _night.story_pending
 	_night.story_pending = ""
@@ -3541,9 +3544,16 @@ func _play_pending_story() -> void:
 	layer.layer = 40
 	add_child(layer)
 	_story_layer = layer
+	if path == NightMapLogic.VARG_LEDGER:
+		var camp := CampCutscene.new()
+		camp.name = "NightStory"
+		camp.play(LedgerScene.build(_run, _night.party_ids, _night.day))
+		camp.finished.connect(layer.queue_free)
+		layer.add_child(camp)
+		return
 	var story := StoryScene.new()
 	story.name = "NightStory"
-	story.setup(BaronScenes.varg_ledger(_run) if path == NightMapLogic.VARG_LEDGER else load(path))
+	story.setup(load(path))
 	story.finished.connect(layer.queue_free)
 	layer.add_child(story)
 

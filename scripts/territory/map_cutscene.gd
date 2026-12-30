@@ -10,6 +10,7 @@ signal finished
 const FADE_SECONDS: float = 0.35
 const BAR_H: float = DialogBox.BAR_H  # 대화창 · 띠 그리기는 DialogBox (C-167 전투 앞 연출과 같이 씀)
 
+## 영지 화면. 밤 지도에서 여는 야영지 연출 (CampCutscene)은 없음 (null)
 var scene: TerritoryScene
 var data: CutsceneData
 var step: int = -1
@@ -386,6 +387,8 @@ func shake_level() -> float:
 
 ## 지도 · 사람 층을 같이 흔듦 (GridView.shake — origin은 안 건드림). 대화창 · 검은 띠 · 자막은 안 흔들림
 func _apply_shake(delta: float) -> void:
+	if scene == null:
+		return
 	var grid: GridView = scene.grid_view
 	var level: float = shake_level()
 	if level <= 0.0:
@@ -419,7 +422,7 @@ func _next() -> void:
 		finished.emit()
 		return
 	var s: Dictionary = data.steps[step]
-	var cellar: CellarView = scene.cellar
+	var cellar: CellarView = scene.cellar if scene != null else null
 	match String(s.do):
 		"tone":
 			_tone = s.color as Color
@@ -479,7 +482,7 @@ func _next() -> void:
 
 ## 이야기 단계: 고르기 · 걷기 · 말 · 화면 바꾸기 · 땅 연출 · 기다림
 func _play_step(s: Dictionary) -> void:
-	var cellar: CellarView = scene.cellar
+	var cellar: CellarView = scene.cellar if scene != null else null
 	match String(s.do):
 		"choice":
 			_say = {"who": String(s.who), "text": String(s.text), "face": Portraits.face_of(String(s.who), String(s.get("portrait", "")))}
@@ -769,16 +772,8 @@ func _draw() -> void:
 				HouseLife.draw(self, grid, scene.terr, _house)
 				housed = true
 			var at: Vector2 = grid.cell_to_screen(a.cell as Vector2)
-			var file: String = String(a.get("sprite", ""))
-			var tex: Texture2D = _actor_art(id, file)
-			if tex == null:
+			if not _draw_person(id, a, at, px):
 				continue
-			if a.has("lamp"):
-				_lamp_glow(at, px, a)
-			_shadow(at + Vector2(0, px), px * 7.0)
-			PixelArt.draw_actor(self, tex, at + Vector2(0, px * 2.0), px, a)
-			if a.has("lamp"):
-				_lamp_draw(at, px, a)
 			if _fronts:
 				var wide: Vector2 = Vector2(LAMP_GLOW, LAMP_GLOW) * 2.4 if a.has("lamp") else ACTOR_BOX
 				_draw_fronts(grid, a.cell as Vector2, Rect2(at - Vector2(wide.x / 2.0, wide.y * 0.7) * px, wide * px))
@@ -801,7 +796,7 @@ func _draw() -> void:
 			var holder: Dictionary = _actors[id]
 			if bool(holder.get("gate_lamp", false)):
 				BaronFx.lamp(self, grid.cell_to_screen(holder.cell as Vector2), px, holder.get("dir", Vector2.DOWN) as Vector2)
-		CoinFx.draw(self, grid, _actors, _coin, px)
+		CoinFx.draw(self, grid.cell_to_screen, _actors, _coin, px)
 		if not _wind.is_empty():
 			BaronFx.wind(self, view, float(_wind.t) / float(_wind.sec), float(_wind.t))
 		if not _mark.is_empty():  # 감찰관 눈에 띈 것 (C-209)
@@ -863,6 +858,20 @@ func _draw_asks() -> void:
 			frame = 1 + int(since / 0.12) if since < 0.8 else 8 + (int(_clock / 0.14) + i * 3) % 8
 			StoryArt.glow(self, at + Vector2(cell.x / 2.0, 102.0), 44.0, StoryArt.EMBER, 0.55 * clampf(since / 0.8, 0.0, 1.0))
 		draw_texture_rect_region(PixelArt.texture("story", "oath_lamp"), Rect2(at, cell), Rect2(Vector2(frame * cell.x, 0), cell))
+
+
+## 배우 한 명 (발 = at): 등불 빛 → 발밑 그림자 → 몸 → 든 등불. 그림이 없으면 거짓
+func _draw_person(id: String, a: Dictionary, at: Vector2, px: float) -> bool:
+	var tex: Texture2D = _actor_art(id, String(a.get("sprite", "")))
+	if tex == null:
+		return false
+	if a.has("lamp"):
+		_lamp_glow(at, px, a)
+	_shadow(at + Vector2(0, px), px * 7.0)
+	PixelArt.draw_actor(self, tex, at + Vector2(0, px * 2.0), px, a)
+	if a.has("lamp"):
+		_lamp_draw(at, px, a)
+	return true
 
 
 func _actor_art(id: String, file: String) -> Texture2D:

@@ -89,7 +89,7 @@ var finale_result: String = ""
 var finale_realm: String = ""
 ## 1막 결전 상대 (C-133): 제국 산하 케일 남작령만. 다른 영지의 결전 데이터 (map.finale)는 2막용으로 남김
 const ACT1_FINALE_REALM: String = "east"
-## 동 문지기 금니 바르그를 쓰러뜨리면 보는 글 장면 (C-133)
+## 동 문지기 금니 바르그를 쓰러뜨리면 보는 야영지 장면 (C-133, LedgerScene). 이 경로는 표시로만 쓰고 파일의 옛 글은 안 읽음
 const VARG_LEDGER: String = "res://data/scenes/varg_ledger.tres"
 ## 서장 뒤 동쪽 들머리 1칸을 처음 밟을 때 (C-139 7장): 글 장면 「낙인 찍힌 말」
 const BRANDED_HORSE: String = "res://data/scenes/branded_horse.tres"

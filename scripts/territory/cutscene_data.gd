@@ -24,6 +24,8 @@ extends Resource
 ##   wind {sec} 바람 한 줄기 (기다리지 않음) · true_shadow {id, on, sec} 그 배우 발밑에 본모습의 그림자 · act의 gate_lamp 흔들리지 않는 성문 등을 듦
 ## 「금니 바르그」 (LateScenes)에서 더 쓰는 것: roll · prop cart의 art varg_ride_ 말 탄 바르그 · varg_horse_ 말만, roll의 flip 왼쪽을 봄 · coin {from, to, sec, high, loop} 금화 (CoinFx, 적은 것이 없으면 치움)
 ##   memory {on} 회상: 배우 · 소품 · 집 · 카메라 · 하늘을 적어 두고 비움, 끄면 그대로 되돌림 (MemoryVeil) · choice의 text가 ""이면 대화창 없이 단추만
+## 「금니의 장부」 (LedgerScene, 밤 지도 위 CampCutscene만 앎): go {id, path: [칸…], look: 멈춰서 볼 쪽} 기다리지 않고 걷기 · arrive 걷던 사람이 다 멈출 때까지
+##   horse {at} 세워 둔 말 · paper {title, lines, show 보이는 줄 수, red 붉은 줄, kid 첫 줄이 서툰 큰 글씨, bill 영수증, note 여백 글 | 없으면 접음} · still {sec} 흰 번쩍임 사이의 그림 · act의 book 장부를 듦 · lean_to 그 기울기로 서서히
 ## 영지 지도의 칸 (at · to)은 영주 집 가운데에서 떨어진 칸, 지하실은 지하실 칸 그대로.
 
 @export var id: String = ""

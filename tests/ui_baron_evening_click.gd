@@ -1,5 +1,5 @@
 extends SceneTree
-## 새 이야기의 10일 준비 고르기 · 12일 마지막 저녁 · 금니의 장부 · 엔딩 (C-260).
+## 새 이야기의 10일 준비 고르기 · 12일 마지막 저녁 · 엔딩 (C-260).
 ## 실행: Godot --path . --script res://tests/ui_baron_evening_click.gd [-- shot=<폴더>]
 
 var _failures: int = 0
@@ -113,16 +113,6 @@ func _run() -> void:
 	_check(text.contains("카스: 떠나도 된다길래") and text.contains("하겐: 숲에서") and text.contains("세라: ") and not text.contains("엘린"), "있는 동료만 한마디")
 	await _frames(3)
 	_check(not is_instance_valid(scene.cutscene) and run.field_flags.has("supper12") and not BaronPlan.supper_due(run), "한 번만")
-	print("[금니의 장부]")
-	run.field_flags["audit7:asked"] = true
-	var layer := CanvasLayer.new()
-	root.add_child(layer)
-	story = StoryScene.new()
-	story.setup(BaronScenes.varg_ledger(run))
-	layer.add_child(story)
-	text = await _read(story, "지금 간다", "evening_3_ledger")
-	_check(text.contains("덤으로 성문 등 하나") and text.contains("또 오백이네") and text.contains("잔을 내려놓더라") and text.contains("이번엔 같이"), "새 줄이 모두 나옴")
-	layer.queue_free()
 	print("[엔딩]")
 	run.act_over = "won:east"
 	change_scene_to_file("res://scenes/ui/ending.tscn")

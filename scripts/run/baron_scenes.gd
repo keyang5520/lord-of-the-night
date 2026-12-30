@@ -1,6 +1,6 @@
 class_name BaronScenes
 extends RefCounted
-## 새 이야기의 남작 글 장면 (C-260): 11일 금니의 장부 · 12일 마지막 저녁. 그때 곁에 있는 사람에 따라 줄이 달라져서 코드가 StoryScript를 만듦.
+## 새 이야기의 남작 글 장면 (C-260): 12일 마지막 저녁 (11일 금니의 장부는 LedgerScene). 그때 곁에 있는 사람에 따라 줄이 달라져서 코드가 StoryScript를 만듦.
 ## 대사는 임시 (writer가 다듬음)
 
 ## 저녁 식탁에서 동료 다음에 한마디 하는 관리인
@@ -24,53 +24,6 @@ static func _narr(text: String) -> Dictionary:
 
 static func _say(who: String, text: String, face: String = "") -> Dictionary:
 	return {"who": who, "kind": "say", "face": who + ("/" + face if face != "" else ""), "text": text}
-
-
-# ── 11일 밤: 금니의 장부 ──────────────────────────────
-
-static func varg_ledger(run: RunState) -> StoryScript:
-	var reader: String = "finch" if run.recruited.has("finch") else "h_kas" if run.has_named("h_kas") else "sebas"
-	var opener: String = {"finch": "줄임말이네요. 잠깐만요… 읽을 수 있어요.", "h_kas": "이 숫자, 본 적 있어. 7년 전에 한 번 들어온 그 큰돈이야. 준 사람 칸이 여긴 안 긁혔군."}.get(reader, "군대에서 쓰는 줄임말입니다. 읽어 드리지요.")
-	var ledger: Array = [
-		_narr("쓰러진 바르그의 품에서 기름에 전 장부 한 권이 떨어진다. 숫자와 줄임말뿐이다."),
-		_narr("장부 사이에 접힌 영수증 한 장이 끼워져 있다. 여백에 바르그의 글씨. 「밀린 품삯 대신 맡음.」"),
-		_say(reader, opener),
-		_narr("「길잡이 보상금. 붉은달 성 숲길 안내, 금화 500. 지급인 은서약 기사단. 수령 베르톨트 케일.」"),
-		_narr("그 줄 아래. 「땅은 따로. 국경 너머 큰길에서 잿불 마을까지.」"),
-		_say("mirabel", "…우리 집을 태우고 받은 땅이었네.", "angry"),
-		_say("sebas", "주인 없는 마을이라 골랐습니다. 그 땅이 누구의 상이었는지까지는 못 봤습니다. 제 잘못입니다.", "worried"),
-	]
-	ledger.append_array([_narr("영수증 끝에 확인 서명이 있다. 「C. 발레르」. 끝을 올려 쓰는 버릇."),
-		_say("sebas", "…제가 가르친 글씨입니다. 끝을 올려 쓰지 말라고, 몇 번이나 말했는데.", "worried"),
-		_say("mirabel", "목검에 새긴 C도 저랬지. 카시안은 어릴 때부터 말을 안 들었어.", "troubled")])
-	if run.has_named("h_sera"):
-		ledger.append(_say("mirabel", "또 오백이네. 우리 집안 값은 늘 같구나.", "angry"))
-	ledger.append(_narr("그 아래 작은 글씨 한 줄. 「덤으로 성문 등 하나. 꺼지지 않음. 본인이 원함.」"))
-	ledger.append(_narr("여백에 남작의 새 글씨. 「기사단이 오면 땅도 기사단 것이 된다. 조용히 처리할 것.」"))
-	if run.field_flags.has(Flags.AUDIT7 + "lamp"):
-		ledger.append(_say("mirabel", "긁어 낸 문장. 역시 우리 달이었어.", "angry"))
-	if run.field_flags.has(Flags.AUDIT7 + "asked"):
-		ledger.append(_say("mirabel", "그날 밤 어디 계셨냐고 물었더니 잔을 내려놓더라. 여기 있었네.", "angry"))
-	var coin: String = String(run.field_flags.get(Flags.VARG_COIN, ""))  # 8일 낮 바르그의 금화 (LateDays)
-	ledger.append(_narr("맨 첫 장에는 다른 글씨가 있다. 어린아이의 글씨다. 「나. 은화 2.」 그 아래로 사람 이름과 값이 빼곡하고, 마지막 줄만 값이 비어 있다. 「잿불 마을 —」"))
-	match coin:
-		"asked":
-			ledger.append(_say("mirabel", "정말이었네. 은화 두 닢.", "troubled"))
-		"back":
-			ledger.append(_say("mirabel", "안 파는 물건이라고 했잖아. 그래서 못 적었구나.", "troubled"))
-		"kept":
-			ledger.append(_narr("그 옆에 작게 적혀 있다. 「선금을 받음. 이상한 아가씨.」"))
-	var leave: Array = [
-		_say("mirabel", "지금 간다.", "angry"),
-		_say("sebas", "바르그가 없으니 성이 비었습니다. 며칠이면 남작은 새 병사를 삽니다.", "stern"),
-		_say("sebas", "…그런데, 혼자서요?", "worried"),
-		_narr("아무도 대답하지 않는다. 대신 %s 말없이 짐을 챙긴다." % ("동료들이" if run.hunter_list.size() > 1 else "옆에 있던 동료가" if run.hunter_list.size() == 1 else "세바스가")),
-		_say("mirabel", "…아니. 이번엔 같이."),
-	]
-	return _story("varg_ledger_oath", "금니의 장부 (새 이야기)", [
-		{"bg": "bandit_camp", "left": reader if reader != "sebas" else "sebas", "right": "mirabel", "lines": ledger},
-		{"bg": "bandit_camp", "left": "sebas", "right": "mirabel", "lamp": "crest", "lines": leave},
-	] as Array[Dictionary])
 
 
 # ── 12일 저녁: 마지막 식사 ────────────────────────────
