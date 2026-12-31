@@ -67,6 +67,7 @@ const JONAS_DAY: String = "jonas_day"  # 요나스를 만난 날
 const JONAS_END: String = "jonas_end"  # 요나스 이야기의 끝
 const VARG_ROAD: String = "varg_road"  # 금니의 길을 앎
 const VARG_COIN: String = "varg_coin"  # 금니의 동전
+const RAID_SEEN: String = "raid_seen"  # 횃불 행렬을 본 판 (두 번째부터는 짧게)
 const VANGUARD: String = "vanguard"  # 선발대 방어전 (held · lost)
 const PREP10_PICK: String = "prep10_pick"  # 10일 준비에서 고른 것
 const ROAD10: String = "road10"  # 10일 옆길이 어느 길의 일인가 (love · fear · wolf), 준비를 고를 때 굳음

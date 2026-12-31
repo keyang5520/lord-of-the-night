@@ -5,6 +5,8 @@
   "scripts/battle/sfx.gd": [],
   "scripts/battle/dark/": ["test_dark_battle_logic", "test_dark_lord_skills", "test_skill_forms", "test_dark_menace"],
   "scripts/battle/dark/gimmicks/": ["test_baron_battles", "test_dark_realms"],
+  "scripts/battle/dark/dark_defense_view.gd": ["ui_defense_click", "ui_hunters_click"],
+  "scripts/territory/raid_": ["ui_raid_click", "ui_raid_eve_click"],
   "scripts/battle/dark/dark_battle_scene.gd": ["ui_dark_battle_click", "ui_battle_hud_click", "ui_dark_crowd_click"],
   "scripts/battle/dark/dark_hud.gd": ["ui_battle_hud_click"],
   "scripts/battle/dark/dark_stage_view.gd": ["ui_dark_battle_click", "ui_dark_crowd_click"],

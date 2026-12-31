@@ -203,6 +203,8 @@ func _exit_tree() -> void:
 var resident_filter: String = ""
 ## 지도 위 영지민 동그라미 (걷기·클릭)
 var people: PeopleLayer
+## 선발대가 오는 날 오후: 먼 북소리 · 숨는 마을
+var eve: RaidEve
 var last_result: String = ""
 ## 지도 위에 떠 있는 UI 층 (C-006): 빈 곳은 클릭이 지도로 지나감
 var ui_root: Control
@@ -1448,6 +1450,8 @@ func set_mode(mode: Mode, build_id: String = "") -> void:
 
 ## 모두 자러 들어가 불 꺼진 집 (집 uid → true)
 var dark_homes: Dictionary = {}
+## 군대가 오는 저녁에 일부러 끈 집 (집 uid → true)
+var shut_homes: Dictionary = {}
 
 
 ## 연출이 정한 시각의 하늘빛으로 바로 (-1 = 시계대로). MapCutscene의 sky 단계
@@ -1468,6 +1472,7 @@ func _update_daylight(delta: float) -> void:
 	grid_view.modulate = want if first else grid_view.modulate.lerp(want, minf(delta * 1.5, 1.0))
 	NightLights.follow(grid_view)  # 밤 창 불빛
 	var dark: Dictionary = terr.book.dark_homes()
+	dark.merge(shut_homes)
 	if dark != dark_homes:  # 자러 들어감 · 일어남: 그 집 불만 끄고 켬
 		dark_homes = dark
 		grid_view.queue_redraw()
@@ -1612,7 +1617,7 @@ func calm() -> bool:
 
 
 ## 지도 위 연출을 시작할 때 (C-231): 영주 메뉴 · 안내 고리를 치움 (끝나도 남아 있지 않게). 기다리던 안내는 그대로
-func _clear_for_scene() -> void:
+func clear_for_scene() -> void:
 	TownWindows.make_room(self)
 	if GameStore.now.first_guide != null:
 		GameStore.now.first_guide.stop_ring()
@@ -1649,7 +1654,7 @@ func _cellar_opened_line() -> void:
 
 ## 지도 위 연출 「관과 책상」 (data/scenes/coffin_desk.tres): 끝나면 (Esc 포함) 지하실 지도에서 그대로 조작
 func _play_coffin_desk() -> void:
-	_clear_for_scene()
+	clear_for_scene()
 	close_selection()
 	tabs.toggle("")
 	var layer := CanvasLayer.new()
@@ -1687,7 +1692,7 @@ func _cellar_stage_off() -> void:
 
 ## 지도 위 연출 아무거나 (C-209 감찰관): 단계표를 재생하고 끝나면 then
 func play_map_scene(data: CutsceneData, then: Callable) -> void:
-	_clear_for_scene()
+	clear_for_scene()
 	hud.close_popup()
 	set_mode(Mode.SELECT)
 	close_selection()

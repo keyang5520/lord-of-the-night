@@ -2,7 +2,7 @@
 
 외부 소리 파일을 하나도 쓰지 않음 (사인파 · 사각파 · 잡음 · Karplus-Strong 현).
 결과물은 이 프로젝트가 직접 만든 것이라 상업용으로 자유롭게 씀.
-실행: python tools/make_audio.py [music|sfx|scene]   (음악은 numpy 필요, 효과음은 표준 라이브러리만)
+실행: python tools/make_audio.py [music|sfx|scene|raid]   (음악은 numpy 필요, 효과음은 표준 라이브러리만)
 """
 import math
 import os
@@ -374,6 +374,68 @@ def sfx_scenes():
     write_wav("sfx/cry.wav", reverb(lowpass(x, 0.16), 0.22), 0.5)
 
 
+def sfx_raid():
+    """쳐들어오는 소리 (행렬 · 방어전): 북 · 쿵 · 뿔피리 · 발소리 · 빗장 · 횃불 · 바람 · 문 부서짐. 임시 소리. 제 난수를 써서 다른 소리는 안 바뀜."""
+    r = random.Random(3)
+
+    def hiss(dur, fc, fade, gain=1.0, rise=0.0):
+        """낮은 잡음 (fc Hz 아래, 두 번 걸러 부드럽게), 1초에 e^-fade 배로 잦아듦"""
+        k = 1 - math.exp(-2 * math.pi * fc / SR)
+        out, y, z = [], 0.0, 0.0
+        for i in range(int(dur * SR)):
+            t = i / SR
+            y += k * (r.uniform(-1, 1) - y)
+            z += k * (y - z)
+            out.append(z / math.sqrt(k) * 1.6 * gain * math.exp(-t * fade) * (min(1.0, t / rise) if rise > 0 else 1.0))
+        return out
+
+    def skin(dur, f, drop, rate, fade, gain=1.0, over=0.0):
+        """북 가죽: 높은 데서 f로 뚝 떨어지는 울림 (over = 위에 얹는 배음)"""
+        out, ph = [], 0.0
+        for i in range(int(dur * SR)):
+            t = i / SR
+            ph += 2 * math.pi * f * (1 + drop * math.exp(-t * rate)) / SR
+            out.append(gain * (math.sin(ph) * math.exp(-t * fade) + over * math.sin(ph * 1.6) * math.exp(-t * fade * 2.1)))
+        return out
+
+    def mix(*parts):  # (소리, 초, 세기)
+        out = []
+        for x, at, gain in parts:
+            mix_into(out, x, at, gain)
+        return out
+
+    write_wav("sfx/war_drum.wav", reverb(mix((skin(1.4, 52, 1.1, 28, 4.2, 1.0, 0.5), 0, 1), (hiss(0.2, 900, 45), 0, 0.8)), 0.22), 0.8)
+    write_wav("sfx/war_boom.wav", reverb(mix((skin(2.6, 38, 1.5, 14, 1.7), 0, 1), (hiss(0.7, 500, 9), 0, 0.7)), 0.25), 0.9)
+
+    dur, ph, x = 2.6, 0.0, []
+    for i in range(int(dur * SR)):  # 뿔피리: 배음 여덟, 뒤로 갈수록 떨림
+        t = i / SR
+        ph += 2 * math.pi * 98 * (1 + 0.012 * math.sin(2 * math.pi * 4.5 * t) * min(1.0, max(0.0, t - 0.6))) / SR
+        x.append(sum(math.sin(ph * k) / k ** 1.15 for k in range(1, 9)) * min(1.0, t / 0.25) * min(1.0, (dur - t) / 0.9))
+    write_wav("sfx/war_horn.wav", reverb(lowpass(x, 0.22), 0.25), 0.55)
+
+    x = [0.0] * int(6.2 * SR)
+    for k in range(29):  # 열둘의 발이 조금씩 어긋나며, 다가올수록 커짐
+        for _ in range(3):
+            mix_into(x, hiss(0.12, 700, 50), k * 0.2 + r.random() * 0.05, 0.10 + 0.012 * k)
+    write_wav("sfx/war_steps.wav", x, 0.5)
+
+    knock = lambda: mix((skin(0.3, 170, 0.0, 1, 40), 0, 1), (hiss(0.2, 1500, 70), 0, 0.8))
+    write_wav("sfx/door_bolt.wav", reverb(mix((knock(), 0, 1), (knock(), 0.14, 0.8)), 0.15), 0.5)
+    write_wav("sfx/torch_lit.wav", hiss(0.5, 2500, 8, rise=0.03), 0.45)
+    x = hiss(12.0, 260, 0)
+    for i in range(len(x)):
+        t = i / SR
+        x[i] *= (0.6 + 0.4 * math.sin(2 * math.pi * t / 7)) * min(1.0, t / 0.8) * min(1.0, (12.0 - t) / 2.5)
+    write_wav("sfx/night_wind.wav", x, 0.3)
+
+    x = []
+    for at, g in ((0.0, 1.0), (0.09, 0.7), (0.22, 0.8), (0.41, 0.4), (0.6, 0.25)):  # 쩍 갈라지고 조각이 떨어짐
+        mix_into(x, skin(0.5, 90, 0.8, 30, 14), at, g)
+        mix_into(x, hiss(0.4, 3200, 26), at, g * 1.2)
+    write_wav("sfx/door_break.wav", reverb(x, 0.22), 0.9)
+
+
 def pad(freqs, dur, vol=0.12, kind="tri"):
     """천천히 부풀었다 사라지는 화음 (오르간 · 현 패드)."""
     n = int(dur * SR)
@@ -646,11 +708,15 @@ if __name__ == "__main__":
     if want == "scene":
         sfx_scenes()
         sys.exit()
+    if want == "raid":
+        sfx_raid()
+        sys.exit()
     if want != "music":
         sfx_all()
         sfx_gate_bell()
         sfx_skills()
         sfx_scenes()
+        sfx_raid()
     if want != "sfx":
         for song in (music_day, music_night, music_battle, music_strong, music_finale, music_supper):
             song()

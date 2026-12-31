@@ -27,6 +27,7 @@
 | 전투 | 타격 둘 · 흡혈 · 본모습 종 · 영주 스킬 8 · 「노림」 | `scripts/battle/sfx.gd` |
 | 화면 | 클릭 · 확인 · 취소 | — |
 | 영지 | 건설 시작과 완료 · 금화 · 면접 종 | — |
+| 성 앞 방어 | 북 · 뿔피리 · 쿵 · 발소리 · 빗장 · 횃불 · 바람 · 문 부서짐 (임시, `tools/make_audio.py raid`). 북 하나로 이음: 8일 오후 멀리서 → 18:00 가까이 → 전투에서 크게 → 막으면 뚝. 북은 빨간 줄과 횃불로, 뿔피리는 큰 글자로, 쿵은 붉은 빛으로 화면에도 보임 | `scripts/territory/raid_eve.gd` · `raid_march.gd` · `scripts/battle/dark/dark_defense_view.gd` |
 | 연출 | 마차 바퀴 · 쇠사슬 끌림 · 철컥 (「지하의 토빈」 · 시작과 도망 컷씬) · 우는 소리 (「도망」의 관). 건너뛰면 바로 멎음 | `scripts/ui/scene_sounds.gd` |
 | 그 밖 | 레벨업 · 밤 시작 | — |
 

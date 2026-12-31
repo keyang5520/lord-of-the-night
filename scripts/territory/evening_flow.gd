@@ -121,7 +121,7 @@ static func dusk(scene: TerritoryScene) -> void:
 		scene.gate_map_after = false
 		scene.the_run.defense.hold_hunters()
 		scene.leaving = true
-		(func() -> void: leave_by_gate(scene, true)).call_deferred()
+		RaidMarch.play(scene, func() -> void: (func() -> void: leave_by_gate(scene, true)).call_deferred())  # 횃불 행렬 → 준비 창
 		return
 	if scene.terr.audit.due():  # 7일 제국 감찰 (C-030)
 		scene.first_ui.show_audit((func() -> void: _after_audit(scene)))

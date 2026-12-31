@@ -46,6 +46,7 @@ var _dynamic: Dictionary = {}
 ## 「지금 가장 급한 일」 한 줄 (이름 UrgentLine)
 var urgent: Button
 var _urgent_item: Dictionary = {}
+var _urgent_red: bool = false
 
 
 func _init(p_scene: TerritoryScene, p_hud: TerritoryHud) -> void:
@@ -965,6 +966,9 @@ func urgent_items() -> Array[Dictionary]:
 		if starving > 0:
 			why.append("굶주림 %d명" % starving)
 		list.append({"text": " · ".join(why), "tab": "canteen"})
+	var eve: String = RaidEve.line(scene.the_run)
+	if eve != "":  # 오늘 저녁 남작의 선발대: 무엇보다 먼저
+		list.push_front({"text": eve, "tab": "build" if _t.defense_ready() else "", "raid": true})
 	var left: int = _t.secret.crusade_minutes_left()
 	if left >= 0:  # 교단의 진격 예고 (C-057)
 		list.append({"text": "교단 도착까지 %d시간%s" % [ceili(left / 60.0), " · 방어 시설을 손보세요" if _t.defense_ready() else ""], "tab": "build" if _t.defense_ready() else ""})
@@ -1018,6 +1022,11 @@ func _refresh_urgent() -> void:
 	if list.is_empty():
 		_urgent_item = {}
 		return
+	if _urgent_red != list[0].has("raid"):  # 선발대는 빨간 줄
+		_urgent_red = list[0].has("raid")
+		CozyTheme.style_button(urgent, CozyTheme.BAD if _urgent_red else CozyTheme.LEMON, 5.0)
+		if _urgent_red:
+			urgent.add_theme_color_override("font_color", CozyTheme.PAPER)
 	_urgent_item = list[0]
 	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  · 알림 %d개 더" % (list.size() - 1) if list.size() > 1 else ""]
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)

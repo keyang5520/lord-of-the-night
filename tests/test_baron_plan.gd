@@ -181,11 +181,11 @@ func _test_results() -> void:
 	_check("".join(won.last_night.notes).contains("이틀이면 본대가 온다"), "달아나던 병사의 한마디")
 	for held: int in [1, 0]:
 		var lost: RunState = _finish(held)
-		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "" and not lost.field_flags.has("base_open:e_t7"), "%d웨이브만 막음: 게임 오버 아님 · 거점은 안 열림" % held)
+		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "conquered:east" and not lost.field_flags.has("base_open:e_t7") and not "".join(lost.last_night.notes).contains("이틀이면"), "%d웨이브만 막음: 1막 끝 (함락) · 거점은 안 열림" % held)
 	var away: RunState = _story(8)
 	away.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
 	away.defense.finish_counter(0, {})
-	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "", "사냥을 나가도 이야기는 이어짐")
+	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "conquered:east", "하나도 못 막으면 끝")
 
 
 func _test_market() -> void:

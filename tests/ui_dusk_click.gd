@@ -146,6 +146,17 @@ func _run() -> void:
 		_check(_find(id) != null, "%s가 있음" % id)
 	_check_fits("교단의 진격", ["Defend", "HuntAnyway"])
 	await _snap("dusk_hunters")
+
+	print("[남작의 선발대]")
+	run.territory.secret.hunters_tonight = false
+	run.defense.counter = {"day": run.next_night_day(), "realm": "east", "finale": false, "vanguard": true}
+	change_scene_to_file(DUSK)
+	await _frames(8)
+	_check(run.defense.vanguard_tonight() and _find("HuntAnyway") == null and _find("Prep_hide") == null, "[사냥을 나간다] · 「영지민을 숨긴다」 없음")
+	_check(["Defend", "Prep_barrier", "Prep_donation", "Prep_trap", "Prep_call_all"].all(func(id: String) -> bool: return _find(id) != null), "[성을 지킨다]와 준비 넷")
+	_check(current_scene.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("못 막으면 끝입니다")), "「못 막으면 끝입니다」")
+	_check_fits("남작의 선발대", ["Defend"])
+	await _snap("dusk_vanguard")
 	gs.end_run()
 	print("실패 %d" % _failures)
 	quit(1 if _failures > 0 else 0)

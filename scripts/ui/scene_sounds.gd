@@ -25,6 +25,20 @@ func play(sound: String, louder: float = 0.0) -> void:
 	player.play()
 
 
+## 겹쳐 울리는 소리 (북 · 횃불): 앞서 난 같은 소리를 안 끊고, 다 울리면 스스로 치워짐
+func ring(sound: String, louder: float = 0.0) -> void:
+	if not playing.has(sound):
+		play(sound, louder)
+		return
+	var last: AudioStreamPlayer = playing[sound] as AudioStreamPlayer
+	if last != null and last.playing:
+		last.finished.connect(last.queue_free)
+	elif last != null:
+		last.queue_free()
+	playing.erase(sound)
+	play(sound, louder)
+
+
 func stop(sound: String) -> void:
 	var player: AudioStreamPlayer = playing.get(sound) as AudioStreamPlayer
 	if player != null:
@@ -36,3 +50,5 @@ func stop(sound: String) -> void:
 func stop_all() -> void:
 	for sound: String in playing.keys():
 		stop(sound)
+	for node in get_children():  # 겹쳐 울리던 꼬리
+		node.queue_free()

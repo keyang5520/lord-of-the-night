@@ -430,6 +430,13 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 			_moves.erase(key)
 			continue
 		var agent: Dictionary = lg.agents.get(key, {})
+		var hide: Dictionary = scene.eve.spot(p, _eve_from(p, agent, lg, gate)) if scene.eve != null else {}  # 선발대가 오는 저녁: 집으로 숨음
+		if hide.has("gone"):
+			_moves.erase(key)
+			continue
+		if hide.has("at"):
+			rows.append({"key": key, "p": p, "agent": {}, "at": hide.at, "mode": "walk", "seat": 0, "dancing": false})
+			continue
 		var at: Vector2
 		var mode: String = "stand"
 		var seat_uid: int = _seat_uid(agent)
@@ -467,6 +474,16 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 		rows.append(row)
 		if mode == "stand":
 			idle.append(row)
+
+
+## 숨으러 나서는 자리: 지금 그려지던 곳
+func _eve_from(p: Dictionary, agent: Dictionary, lg: Logistics, gate: Vector2) -> Vector2:
+	var m: Dictionary = _moves.get("p:%d" % int(p.id), {})
+	if m.has("at"):
+		return m.at
+	if not agent.is_empty():
+		return _walk_pos(agent)
+	return gate if int(p.home) == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
 
 
 ## 이름 있는 동료 (C-230): 낮에 쉬면 돌아다니고, 낮 일이 있으면 그 자리 둘레
@@ -858,7 +875,7 @@ func _draw_work_buildings(t: TerritoryLogic, grid: GridView, cs: float, seats: D
 			continue
 		var working: bool = false
 		for pid: int in seats.get(int(b.uid), []):
-			if not t.logistics.action(t.logistics.agents.get("p:%d" % pid, {})).is_empty():
+			if not t.logistics.action(t.logistics.agents.get("p:%d" % pid, {})).is_empty() and not (scene.eve != null and scene.eve.gone(pid)):
 				working = true
 				break
 		var count: int = (seats.get(int(b.uid), []) as Array).size()

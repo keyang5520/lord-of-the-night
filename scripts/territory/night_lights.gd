@@ -40,6 +40,13 @@ static func draw(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0
 	ci.draw_texture_rect(light, rect, false, Color(undo.r, undo.g, undo.b, k))
 
 
+## 숨죽인 집의 꺼진 창문 (RaidEve): 건물 그림의 노란 창을 어둡게 덮음. 낮에도 꺼진 티가 남
+static func snuff(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0) -> void:
+	var light: Texture2D = light_of(tex)
+	if light != null:
+		ci.draw_texture_rect(light, rect, false, Color(0.2, 0.17, 0.3, alpha))
+
+
 ## 하늘빛이 눈에 띄게 바뀌었으면 지도를 다시 그림 (불빛 세기가 따라가게)
 static func follow(grid: CanvasItem) -> void:
 	var k: float = snappedf(amount(grid.modulate), 0.05)

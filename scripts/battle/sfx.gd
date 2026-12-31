@@ -13,6 +13,8 @@ const SOUNDS: Dictionary = {
 	# 스킬마다 제 소리 (tools/make_audio.py sfx_skills)
 	"veil": ["skill_veil", 1.0, 0.0], "snuff": ["skill_snuff", 1.0, -1.0], "whisper": ["skill_whisper", 1.0, -2.0], "tether": ["skill_tether", 1.0, 0.0],
 	"bless": ["skill_bless", 1.0, -1.0], "parry": ["skill_parry", 1.0, -1.0], "dread": ["skill_dread", 1.0, 0.0], "oath": ["skill_oath", 1.0, -2.0], "menace": ["menace", 1.0, -6.0],
+	# 성 앞 방어전 (tools/make_audio.py sfx_raid)
+	"drum": ["war_drum", 1.0, -5.0], "horn": ["war_horn", 1.0, -3.0], "boom": ["war_boom", 1.0, 0.0], "door_break": ["door_break", 1.0, 0.0], "torch_lit": ["torch_lit", 0.8, -2.0],
 }
 const PLAYERS: int = 8
 const SAME_GAP_MS: int = 50
