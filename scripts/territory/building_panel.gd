@@ -24,7 +24,9 @@ func fill(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	side.add_child(_head(b, data))
 	if b.id == "storehouse" and b.days_left == 0:  # [건물] [창고] 탭 (C-188)
-		side.add_child(_store_tabs())
+		side.add_child(_store_tabs("storage", "창고", "쌓인 자원 보기 · 버리기 (I)", func() -> void: TownWindows.open_storage(scene, "keep")))
+	if b.id == "portal" and b.days_left == 0 and _t.gate_lit:  # [건물] [포탈] 탭: 낮 = 기다릴지 묻기 · 저녁 = 포탈 지도 · 못 나가면 까닭
+		side.add_child(_store_tabs("portal", "포탈", "이은 마을을 골라 거기서 밤을 시작", func() -> void: PortalSide.show_portal_pick(scene)))
 	side.add_child(_top(b, data))
 	if b.id == "tax_office" and b.days_left == 0:  # 세율 (C-186)
 		side.add_child(scene.ledger_ui.tax_section())
@@ -53,12 +55,12 @@ func fill(b: Dictionary) -> void:
 	_foot(b, data)
 
 
-## 창고 건물 창의 탭 (C-188): [건물] = 이 창, [창고] = 가운데 창고 창 [보관 · 버리기]
-func _store_tabs() -> Control:
+## 건물 창 맨 위의 탭 (C-188): [건물] = 이 창, 둘째 = 따로 뜨는 창 (창고 = 가운데 창고 창 · 포탈 = 묻는 창이나 포탈 지도)
+func _store_tabs(id: String, title: String, tip: String, open: Callable) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "StoreTabs"
 	row.add_theme_constant_override("separation", 6)
-	for entry: Array in [["StoreTab_building", "건물"], ["StoreTab_storage", "창고"]]:
+	for entry: Array in [["StoreTab_building", "건물"], ["StoreTab_" + id, title]]:
 		var tab := Button.new()
 		tab.name = entry[0]
 		tab.text = entry[1]
@@ -69,8 +71,8 @@ func _store_tabs() -> Control:
 			tab.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
 			tab.add_theme_color_override("font_color", CozyTheme.INK)
 		else:
-			tab.tooltip_text = "쌓인 자원 보기 · 버리기 (I)"
-			tab.pressed.connect(func() -> void: TownWindows.open_storage(scene, "keep"))
+			tab.tooltip_text = tip
+			tab.pressed.connect(open)
 		row.add_child(tab)
 	return row
 

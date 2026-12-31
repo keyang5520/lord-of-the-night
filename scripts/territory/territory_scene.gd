@@ -1351,10 +1351,9 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 			selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
 			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
 				(func() -> void: TownWindows.open_shop(self)).call_deferred()
-			if not b.is_empty() and b.id == "portal" and (int(b.days_left) == 0 or not terr.gate_lit):  # 성의 포탈 (C-335)
+			if not b.is_empty() and b.id == "portal" and not terr.gate_lit:  # 성의 포탈 (C-335)이 부서짐 · 고치는 중 · 꺼짐: 작은 창만. 켜졌으면 건물 창만 뜨고, 나가기는 그 창의 [포탈] 탭
 				(func() -> void: PortalSide.show_portal_pick(self)).call_deferred()
-				if not terr.gate_lit:  # 부서짐 · 고치는 중 · 꺼짐: 작은 창만 (건물 창은 이은 뒤부터)
-					selected_uid = 0
+				selected_uid = 0
 			side_view = ""
 			if b.is_empty() and not castle_selected:
 				# 땅을 누르면 글 없음 (빈 땅 · 나무 · 돌 · 잔해)
