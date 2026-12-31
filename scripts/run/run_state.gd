@@ -241,6 +241,7 @@ func manual_bedtime() -> bool:
 func end_quiet_day() -> void:
 	eat_meal()
 	quiet_day += 1
+	day_report.append_array(beds.dawn())  # 새벽 소식에 보임
 	last_night = {"quiet": true, "gained": {}, "night_work": night_work()}
 	dawn_pending = true
 
@@ -917,7 +918,7 @@ func _training_mult() -> float:
 	return best
 
 
-## 동료의 낮 (C-099 10장 · C-122): 대련 (그날 밤 파티가 받은 경험의 60%, 영주 레벨 −1까지) · 다친 동료는 새벽까지 찬 HP. 피로는 낮 일마다 (C-195, 해 질 녘에 셈)
+## 동료의 낮 (C-099 10장 · C-122): 대련 (그날 밤 파티가 받은 경험의 60%, 영주 레벨 −1까지) · 다친 동료의 밤 시간은 새벽에 (beds.dawn). 피로는 낮 일마다 (C-195, 해 질 녘에 셈)
 func _hunter_daytime(report: Array[String]) -> void:
 	apply_duties()
 	duty_applied = false
@@ -925,7 +926,7 @@ func _hunter_daytime(report: Array[String]) -> void:
 		if duty_of(String(h.id)) == "train":
 			hunter_exp(String(h.id), roundi(night_exp * _training_mult()), report)
 		h.erase("idle_today")
-	report.append_array(beds.dawn())
+	beds.close_day()
 	sync_duties()
 
 
@@ -1892,7 +1893,9 @@ func run_day() -> Array[String]:
 	for unit_id: String in territory.companions:
 		loyalty[unit_id] = (territory.companions[unit_id] as Dictionary).get("loyalty", loyalty.get(unit_id, 50))
 	sync_companions_to_territory()
+	var healed: Array[String] = beds.sync()  # 다친 동료는 나가는 이 시각까지만 참
 	last_report = territory.advance_day()
+	last_report.append_array(healed)
 	_long_work_line()
 	_hunter_daytime(last_report)  # 모험가 치료 · 훈련 · 쉼 (C-099)
 	_favor_daily()  # 드워프 호감 (C-099)
@@ -2478,6 +2481,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	var notes: Array[String] = night.notes.duplicate()
 	notes.append_array(sus_notes)
 	_wound_dawn(notes)
+	notes.append_array(beds.dawn())
 	_night_specials(night, notes)
 	if night.drank_traveler and recruited.has(NightMapLogic.MARTHA):  # C-132: 마르타는 아무 말 없이
 		notes.append("마르타가 말없이 국 한 그릇을 더 떠 두었다.")
@@ -2634,13 +2638,12 @@ func rest_night() -> void:
 	for unit_id: String in roster().keys() + companion_roster().keys():
 		if unit_id != "lord":
 			fatigue[unit_id] = 0
-	beds.rest_all()  # 하룻밤 푹 쉼 (C-263)
+	var notes: Array[String] = beds.dawn(true)  # 하룻밤 푹 쉼 (C-263)
 	injured.clear()
 	carry_injuries()
 	night_done = true
 	departed = true
 	spoils.picks_left = 0
-	var notes: Array[String] = []
 	if rescue_log.opening_behind(current_day()):
 		rescue_log.delay_story(current_day() + 1)
 	baron_front.baron_dawn(current_day() + 1, false, notes)  # 쉰 밤 = 넓힌 일 없음 (C-134)

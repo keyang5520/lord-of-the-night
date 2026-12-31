@@ -972,13 +972,14 @@ func _hurt_list(uid: int) -> Control:
 		var id: String = String(h.id)
 		if not run.beds.is_hurt(id) or not run.beds.bed_of(id).is_empty():
 			continue
-		var pick := _small_button("%s · %s" % [h.name, run.beds.state_text(id)], run.beds.full_text(id))
+		var why: String = "오늘 낮은 끝났음" if scene.day_done else run.beds.lie_block(id, uid)
+		var pick := _small_button("%s · %s%s" % [h.name, run.beds.state_text(id), " — " + why if why != "" else ""], run.beds.full_text(id) + ("\n" + why if why != "" else ""))
 		pick.name = "LieDown_" + id
 		pick.icon = _companion_face(id)
 		pick.expand_icon = true
 		pick.custom_minimum_size.y = 34
 		pick.add_theme_font_size_override("font_size", 13)
-		pick.disabled = scene.day_done or run.beds.lie_block(id, uid) != ""
+		pick.disabled = why != ""
 		pick.pressed.connect(func() -> void:
 			scene.bed_pick_uid = 0
 			run.beds.lie(id, uid)

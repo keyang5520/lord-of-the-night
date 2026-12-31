@@ -249,6 +249,8 @@ func _test_hunters() -> void:
 	run._hunter_daytime(report)
 	t.day += 3
 	run._hunter_daytime(report)
+	_check(run.beds.pct(a) == 0, "하루를 닫을 때는 넘어간 밤 시간을 아직 안 더함")
+	report.append_array(run.beds.dawn())
 	_check(not run.beds.is_hurt(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("다 나았습니다")), "사흘 지나면 다 나음")
 	_hut(t, "training_yard", Vector2i(32, 0))
 	run.hunter(b).duty = "train"

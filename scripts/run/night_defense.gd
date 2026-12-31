@@ -259,6 +259,7 @@ func finish_hunters() -> Array[String]:
 			run.act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
 	run.beds.come_home()  # 싸운 동료는 남은 HP 그대로
+	lines.append_array(run.beds.dawn())
 	run.return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
 	run.baron_front.baron_dawn(run.current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
 	if run.territory != null and not run.baron_front.baron_flag.is_empty():  # C-138
