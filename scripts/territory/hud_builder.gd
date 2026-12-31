@@ -301,3 +301,4 @@ static func _map_layers(scene: TerritoryScene) -> void:
 	scene.grid_view.add_child(scene.people)
 	scene.eve = RaidEve.new(scene)
 	scene.add_child(scene.eve)
+	scene.add_child(scene.building_sounds)

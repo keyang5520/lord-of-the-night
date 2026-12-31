@@ -205,6 +205,8 @@ var resident_filter: String = ""
 var people: PeopleLayer
 ## 선발대가 오는 날 오후: 먼 북소리 · 숨는 마을
 var eve: RaidEve
+## 건물을 누르면 나는 소리
+var building_sounds := BuildingSounds.new()
 var last_result: String = ""
 ## 지도 위에 떠 있는 UI 층 (C-006): 빈 곳은 클릭이 지도로 지나감
 var ui_root: Control
@@ -1346,6 +1348,7 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 				ask_demolish(b)  # 건물은 확인 창 → [예]일 때만 (C-071). 나무 · 돌 · 잔해 칸은 위에서 바로
 		Mode.SELECT:
 			var b: Dictionary = terr.building_at(cell)
+			building_sounds.press(terr, b)
 			selected_uid = b.uid if not b.is_empty() else 0
 			castle_selected = b.is_empty() and terr.ground(cell) == "C"
 			castle_tab = "house"  # 집을 누르면 [영주 집], 그림 속 게시판은 GridView가 먼저 받아 [의뢰] (C-336)
