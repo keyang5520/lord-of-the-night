@@ -313,8 +313,12 @@ func _run() -> void:
 		scene.talk._finish("FestivalYes")
 	for i in 3:
 		await process_frame
-	_check(scene.departure_shown(), "[열어 준다] 뒤 횃불 · 이정표 빛 (C-253)")
-	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 갈림길 횃불이 켜짐 · 창 없음")
+	_check(not scene.departure_shown() and not scene.hud.depart_button.visible, "[열어 준다] 뒤: 횃불 · 이정표 빛 · 「출정 가능 ›」 없음")
+	_check(t.life.festival_today() and t.life.evening() and not scene.gate_lit() and not scene.dusk_busy and not box.visible, "열어 준다 → 축제 (모두 광장) · 오늘 밤은 못 나감 · 창 없음")
+	PortalSide.show_portal(scene)
+	_check(ConfirmBox.is_open() and ConfirmBox.current.find_child("PortalYes", true, false) == null and _has_text(ConfirmBox.current, "오늘 밤은 축제입니다"), "축제 밤에 갈림길 → 까닭 한 줄, [예] 없음")
+	ConfirmBox.close_any()
+	_check(EveningFlow.can_skip_to_dawn(scene), "축제 밤에도 [새벽까지 ▶▶]")
 	t.rules.festival_chance = 0.2
 	ConfirmBox.close_any()  # 「출발을 준비할까요?」 (C-306)는 ui_portal_click에서 봄
 	scene.day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄

@@ -188,9 +188,37 @@ func _run() -> void:
 	EveningFlow._ask_festival(scene)
 	await _wait(3)
 	_check(is_instance_valid(scene.talk) and not is_instance_valid(scene.day_map), "축제 질문 동안엔 포탈 지도 없음")
+	var note: Label = scene.talk.find_child("SebasNote", true, false) as Label
+	_check(note != null and note.text.contains("사냥을 나갈 수 없습니다"), "축제 질문 아래 작은 글")
+	scene.talk.skip_to_end()
+	await _wait(2)
+	await _shot("festival")
 	scene.talk.chosen.emit("FestivalYes")
 	await _wait(5)
-	_check(is_instance_valid(scene.day_map), "축제 질문이 끝나면 포탈 지도")
+	_check(not is_instance_valid(scene.day_map) and not scene.gate_map_after and not scene.gate_lit(), "[열어 준다]: 예약한 포탈 지도가 취소됨")
+	await _open_panel(scene)
+	await _click_tab(scene)
+	_check(_texts().contains("오늘 밤은 축제입니다") and not is_instance_valid(scene.day_map), "축제 밤의 [포탈] 탭: 까닭 (%s)" % _texts())
+	ConfirmBox.close_any()
+	PortalSide.show_portal(scene)
+	_check(_texts().contains("오늘 밤은 축제입니다") and ConfirmBox.current.find_child("PortalYes", true, false) == null, "축제 밤의 갈림길: 까닭, [예] 없음")
+	ConfirmBox.close_any()
+	scene.ask_depart_on = true
+	scene.ask_after_ms = 0
+	scene.ask_at = 0
+	await _wait(20)
+	_check(not ConfirmBox.is_open() and not scene.hud.depart_button.visible and EveningFlow.can_skip_to_dawn(scene), "축제 밤: 「출발을 준비할까요?」 · 「출정 가능 ›」 없음, [새벽까지 ▶▶]는 있음")
+	scene.ask_depart_on = false
+	t.life.festival_day = -1
+	scene.gate_map_after = true
+	EveningFlow._ask_festival(scene)
+	await _wait(3)
+	scene.talk.chosen.emit("FestivalNo")
+	await _wait(3)
+	if is_instance_valid(scene._fx):
+		scene._fx.finished.emit()
+	await _wait(5)
+	_check(is_instance_valid(scene.day_map), "[오늘은 안 된다] 뒤엔 포탈 지도")
 	if is_instance_valid(scene.day_map):
 		scene.day_map.close()
 	await _wait(5)

@@ -100,7 +100,7 @@ func attending(p: Dictionary) -> bool:
 	return festival_today() and int(p.get("festival_day", -1)) == _terr().day
 
 
-## 18:00 광장 축제 굴리기 (하루 한 번): 광장 1채 이상 · 감찰 날 · 1막 마지막 날 · blocked (사냥꾼의 밤)이면 안 굴림. 열자고 하면 true
+## 18:00 광장 축제 굴리기 (하루 한 번): 광장 1채 이상 · 감찰 날 · 1막 마지막 날 · blocked (꼭 나가야 하는 이야기가 있는 밤, BaronPlan.must_go_out)면 안 굴림. festival_sure_day는 반드시. 열자고 하면 true
 func roll_festival(blocked: bool = false) -> bool:
 	var t: TerritoryLogic = _terr()
 	if festival_rolled_day == t.day:
@@ -108,7 +108,7 @@ func roll_festival(blocked: bool = false) -> bool:
 	festival_rolled_day = t.day
 	if TerritoryRules.act_off("festival") or blocked or t.count_built("plaza") == 0 or t.day == _rules().audit_day or t.day >= _rules().festival_last_day:
 		return false
-	return t.rng.randf() < _rules().festival_chance
+	return t.day == _rules().festival_sure_day or t.rng.randf() < _rules().festival_chance
 
 
 ## [열어 준다]: 휴식 중이 아닌 영지민이 모임 → 기분 「축제」 (술꾼 더 · 칙령 「광장 축제」 더) · 의심 · 통치 저울 +3 (C-157). 사건 문장

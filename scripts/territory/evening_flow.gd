@@ -143,7 +143,7 @@ static func _after_audit(scene: TerritoryScene) -> void:
 
 ## ③ 광장 축제 굴리기 → 오픈 연출 → (처음이면 세바스 안내) → 질문
 static func _dusk_festival(scene: TerritoryScene) -> void:
-	if not scene.terr.life.roll_festival():
+	if not scene.terr.life.roll_festival(BaronPlan.must_go_out(scene.the_run)):
 		scene.open_gate()
 		return
 	var table: FestivalTable = scene.terr.life.festival_table()
@@ -164,6 +164,7 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 	layer.layer = 20
 	scene.add_child(layer)
 	scene.talk = SebasDialog.new()
+	scene.talk.note_text = table.question_note
 	var lines: Array[String] = [table.question]
 	scene.talk.setup(lines, [{"name": "FestivalYes", "text": "열어 준다 (%s)" % FearText.gauge(scene.terr.rules.scale_festival), "main": true}, {"name": "FestivalNo", "text": "오늘은 안 된다", "main": false}])
 	scene.talk.chosen.connect(func(choice: String) -> void:
@@ -172,12 +173,19 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 		if choice == "FestivalYes":
 			scene.add_event("세바스: " + table.yes_line)
 			scene.add_event(scene.terr.life.open_festival())
-			scene.refresh()
-			scene.open_gate()
+			_festival_night(scene)
 		else:
 			scene.add_event("세바스: " + table.no_line)
 			scene.play_fx(func(fx: FestivalFx) -> void: fx.play_fall(scene.plaza_screen(), table.lanterns), scene.open_gate))
 	layer.add_child(scene.talk)
+
+
+## 축제를 연 밤: 사냥을 쉼 (TerritoryScene.gate_lit가 막음). 횃불 소식 · 저녁 이야기 (open_gate) 없이 저녁을 흘려보내고, 낮에 예약한 출발도 지움
+static func _festival_night(scene: TerritoryScene) -> void:
+	scene.portal_after_report = false
+	scene.gate_map_after = false
+	scene.dusk_busy = false
+	scene.refresh()
 
 
 ## 4일 새벽 「남작의 사자」: 새벽 소식 · 면접 · 알현 창이 다 닫힌 뒤 한 번. 지도 위로 걸어 들어와 말하고 돌아감 → 4일 심부름

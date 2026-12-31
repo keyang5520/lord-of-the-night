@@ -3,7 +3,7 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
-	_rules_keep.act1_off = PackedStringArray()  # 광장 축제 · 바람은 2막 몫: 여기서만 켬
+	_rules_keep.act1_off = PackedStringArray()  # 바람은 2막 몫: 여기서만 켬
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
 	_run("솜씨는 한 사람에 하나: 새 영지민 · 구인 공고 · 옛 저장", _test_one_skill)

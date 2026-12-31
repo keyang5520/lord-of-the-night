@@ -455,10 +455,10 @@ static func act_off(key: String) -> bool:
 
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 거기서만 열리는 연구는 잠긴 채 보임
 @export var act1_last_stage: int = 2
-## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
+## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 ·
 ## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
 ## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · far_land 성 둘레 원 (1띠) 바깥의 밤의 땅 · 나머지는 길 위 서브 퀘스트 id
-@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "far_lords",
+@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "cough", "village_quest", "far_lords",
 	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade", "far_land"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
@@ -1280,6 +1280,8 @@ static func act_off(key: String) -> bool:
 @export var gate_close_minute: int = 1320
 ## C-068 광장 축제: 광장이 있으면 18:00에 이 확률 · 22시에 해산 · 모인 사람 기분 「축제」 · 22:00 피로 · 영지 의심 · 공포
 @export var festival_chance: float = 0.2
+## 이날은 주사위 없이 반드시 물음 (선발대를 막은 다음 날의 잔치. 이야기가 밀리면 같이 밀림)
+@export var festival_sure_day: int = 9
 ## 이날부터는 축제를 굴리지 않음 (1막 마지막 날)
 @export var festival_last_day: int = 28
 @export var festival_end_hour: int = 22

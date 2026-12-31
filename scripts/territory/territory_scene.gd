@@ -1982,9 +1982,9 @@ func open_gate() -> void:
 var prep_asked: int = 0
 
 
-## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날
+## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날 (감찰관이 묵는 밤 · 축제를 연 밤은 아님)
 func gate_lit() -> bool:
-	return not the_run.is_quiet_day() and not day_done and terr.dusk_day == terr.day and terr.minute < terr.rules.gate_close_minute and not audit_stay()
+	return not the_run.is_quiet_day() and not day_done and terr.dusk_day == terr.day and terr.minute < terr.rules.gate_close_minute and not audit_stay() and not terr.life.festival_today()
 
 
 ## 나갈 시간 표시를 보일까 (C-253): 횃불 · 이정표 빛 · 「출정 가능」 버튼. 18:00 순서 (식사 → 감찰 → 축제)가 다 끝난 뒤부터
