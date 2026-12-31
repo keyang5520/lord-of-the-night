@@ -8,7 +8,7 @@ var _failures: int = 0
 
 func _initialize() -> void:
 	ProjectSettings.set_setting("gui/timers/tooltip_delay_sec", 3600.0)
-	create_timer(200.0).timeout.connect(func() -> void:
+	create_timer(200.0, true, false, true).timeout.connect(func() -> void:
 		print("FAIL 시간 초과 (200초)")
 		quit(2))
 	_run.call_deferred()
