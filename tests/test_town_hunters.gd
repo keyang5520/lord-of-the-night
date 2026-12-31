@@ -336,7 +336,7 @@ func _test_rescues() -> void:
 	_check(run.rescue_log.recruit_stage() == 3, "단계 3: 문지기를 잡음")
 	for key: String in ["slain:w_t5", "clue:north:1", "clue:north:2", "clue:north:3", "slain:n_t17"]:
 		run.field_flags.erase(key)
-	# 게시판 → ★2 쪽지 · 숙소가 없으면 못 받음
+	# 게시판 → ★2 쪽지
 	board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.day = 4
 	board.fill_recruit(t.rng)
@@ -373,11 +373,10 @@ func _test_rescues() -> void:
 	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
 	board.accept_recruit("easy")
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
-	# 관리인 쪽지: 숙소 없이 받음 · 조건 길
+	# 관리인 쪽지 · 조건 길
 	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
-	_check(t.count_built("barracks_rest") == 0 and board.recruit_accept_block() == "", "관리인 쪽지: 관리인 숙소가 없어도 받음 (%s)" % board.recruit_accept_block())
-	_check(board.recruit_notes().size() == 1 and String(board.recruit_notes()[0]).contains("다른 건물에서 자요"), "쪽지에 잠자리 한 줄 (막지는 않음)")
-	_check(board.accept_recruit("easy"), "숙소 없이 받기")
+	_check(board.recruit_accept_block() == "", "관리인 쪽지: 받을 수 있음 (%s)" % board.recruit_accept_block())
+	_check(board.accept_recruit("easy"), "관리인 쪽지 받기")
 	t.book.add_new(3, "migrant")
 	dawn.clear()
 	run.rescue_log.recruit_dawn(dawn)
@@ -387,7 +386,7 @@ func _test_rescues() -> void:
 		board.recruit_mark_ready()
 		run.rescue_log.recruit_dawn(dawn)
 	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "베른")[0]
-	_check(t.companions.has(String(bern.id)) and dawn.any(func(l: String) -> bool: return l.contains("베른") and l.contains("관리인 숙소가 없어")), "숙소 없이 합류 · 새벽 소식에 잠자리 (%s)" % [dawn])
+	_check(t.companions.has(String(bern.id)) and dawn.any(func(l: String) -> bool: return l.contains("베른") and not l.contains("숙소")), "합류 · 새벽 소식 (%s)" % [dawn])
 	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "관리인 ★2 건축소 · 쉬운 길 특성 (친절함)")
 	# ★4: 단계 2 · ★4 자리 전투 · 아침 합류 · 1명 뒤엔 단계 3까지 안 나옴
 	for i in range(1, 4):
@@ -488,7 +487,7 @@ func _test_star5() -> void:
 	t.companions[mid].effect_kind = ""
 	var base: float = Foremen.sup_bonus(t, mid, mill)
 	run.sync_companions_to_territory()
-	_check(is_equal_approx(Foremen.sup_bonus(t, mid, mill) - base, 1.0 * t.rules.fatigue_supervise_mult[0]), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, Foremen.sup_bonus(t, mid, mill)])
+	_check(is_equal_approx(Foremen.sup_bonus(t, mid, mill) - base, 1.0), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, Foremen.sup_bonus(t, mid, mill)])
 	run.recruit("m_training")
 	var tid: String = String(run.sup_list[-1].id)
 	var yard := _hut(t, "training_yard", Vector2i(24, 0))

@@ -548,7 +548,7 @@ func _person_tip(who: String) -> String:
 			if not terr.companions.has(id):
 				return ""
 			var place: Dictionary = Foremen.assigned_building(terr, id)
-			return "%s (관리인)\n%s" % [Foremen.companion_name(terr, id), "💤 쉬는 중" if place.is_empty() else "👁 감독: " + terr.home_name(place)]
+			return "%s (관리인)\n%s" % [Foremen.companion_name(terr, id), "맡은 건물 없음" if place.is_empty() else "👁 감독: " + terr.home_name(place)]
 		"h":  # 이름 있는 동료 (C-230): 이름 · 낮 일
 			var h: Dictionary = the_run.hunter(id) if the_run != null else {}
 			return "" if h.is_empty() else "%s\n%s" % [h.name, hunter_doing_text(id)]

@@ -1599,7 +1599,7 @@ func advance_day() -> Array[String]:
 			book.add_memory_text(p, "lord_feast", "영주님의 연회", rules.feast_mood + feast_more, 3)
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
 		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
-	_rest_companions(report)
+	_foremen_day(report)
 	finish_orders(report, true)
 	day += 1
 	hour = 0
@@ -1616,16 +1616,12 @@ func advance_day() -> Array[String]:
 	return report
 
 
-## 동료 피로 (C-052)와 감독 특성 기분 (C-099)
-func _rest_companions(report: Array[String]) -> void:
-	# 6. 피로
-	# 관리인 (C-052 · C-328): 감독 하루 +15 · 쉬면 숙소 침대 −60, 침대가 없어 다른 건물에서 자면 −30
-	var sleeps: Dictionary = Foremen.sleep_places(self)  # 도는 중에 감독이 풀려도 안 바뀌게 먼저 한 번
+## 관리인의 하루 (C-099): 감독 경험 · 욕심쟁이의 금화 · 특성 기분
+func _foremen_day(report: Array[String]) -> void:
 	for unit_id: String in companions:
 		var info: Dictionary = companions[unit_id]
-		var change: int = roundi(rules.fatigue_work * _sup_fatigue_mult(unit_id))
 		var at: Dictionary = Foremen.assigned_building(self, unit_id)
-		if not at.is_empty() and int(at.days_left) == 0 and Foremen.sup_working(self, unit_id):  # 감독 경험 (C-099): 감독한 날마다 +50, 레벨 × 150
+		if not at.is_empty() and int(at.days_left) == 0 and Foremen.sup_working(self, unit_id):  # 감독한 날마다 +50, 레벨 × 150
 			info.exp = int(info.get("exp", 0)) + rules.sup_exp_per_day
 			while int(info.exp) >= int(info.get("level", 1)) * rules.sup_exp_per_level:
 				info.exp = int(info.exp) - int(info.get("level", 1)) * rules.sup_exp_per_level
@@ -1633,12 +1629,6 @@ func _rest_companions(report: Array[String]) -> void:
 				report.append("%s: 감독 레벨 %d (효율 +%d%%)" % [Foremen.companion_name(self, unit_id), int(info.level), roundi(rules.eff_per_level * 100 * (int(info.level) - 1))])
 		if Foremen.sup_traits(self, unit_id).has("greedy"):  # 욕심쟁이: 하루 금화 −5
 			gold = maxi(gold - rules.sup_greedy_gold, 0)
-		if at.is_empty():
-			change = rules.fatigue_lodging if bool((sleeps.get(unit_id, {}) as Dictionary).get("bed", false)) else rules.fatigue_floor
-		info.fatigue = clampi(info.get("fatigue", 0) + change, 0, 100)
-		if info.fatigue >= rules.fatigue_no_work and not Foremen.assigned_building(self, unit_id).is_empty():  # 쓰러지기 직전: 감독 못 함 → 숙소로 (C-052)
-			Foremen.unassign(self, unit_id)
-			report.append("%s: 너무 지쳐 감독을 그만두고 쉬러 갔습니다. (피로 %d)" % [Foremen.companion_name(self, unit_id), info.fatigue])
 	# 감독 특성 기분 (C-099): 친절함 = 그 건물 일꾼 +2 · 카리스마 = 영지 전체 +3 (하루)
 	for b: Dictionary in buildings:
 		if Foremen.sup_trait_on(self, b, "kind"):
@@ -2524,15 +2514,3 @@ static func clock_text(m: int) -> String:
 
 # ── 보라 늪 · 마녀의 집 (C-018) ────────────────────────
 ## 늪 칸은 짓기·개간이 안 되고(빈 땅이 아님) 영지민 길이 아님 (Logistics.SOLID). 영주만 진흙·오솔길·독버섯을 걸음 (Logistics.lord_walkable).
-
-## 감독 피로 배율 (C-099 특성): 게으름 ×1.5 · 부지런함 ×0.8 · 철인 ×0.5
-func _sup_fatigue_mult(unit_id: String) -> float:
-	var mult: float = 1.0
-	var traits: Array = Foremen.sup_traits(self, unit_id)
-	if traits.has("lazy"):
-		mult *= rules.sup_lazy_fatigue
-	if traits.has("diligent"):
-		mult *= rules.sup_diligent_fatigue
-	if traits.has("ironman"):
-		mult *= rules.sup_ironman_fatigue
-	return mult

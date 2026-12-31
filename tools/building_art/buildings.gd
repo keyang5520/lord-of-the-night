@@ -1120,27 +1120,6 @@ func b_lord_hall():
 
 # ════════ 사냥꾼 ════════
 
-# 동료 숙소 2x2: 천막 둘 + 모닥불 + 통나무 의자
-func b_barracks_rest():
-	var p = mk(32, 40)
-	p.yard(1, 24, 30, 15)
-	for t in [[2, 8, P.PLASTER], [16, 6, Color("8a9a6a")]]:
-		var m: Array = t[2] if t[2] is Array else [t[2], t[2].darkened(0.2), t[2].darkened(0.45)]
-		p.poly([Vector2(t[0], 26), Vector2(t[0] + 7, t[1]), Vector2(t[0] + 14, 26)], m[0])
-		p.poly([Vector2(t[0] + 7, t[1]), Vector2(t[0] + 14, 26), Vector2(t[0] + 10, 26)], m[1])
-		p.poly([Vector2(t[0] + 5, 26), Vector2(t[0] + 7, t[1] + 8), Vector2(t[0] + 9, 26)], Color("2a1626"))
-		p.vline(t[0] + 7, t[1] - 2, 3, P.WOOD[2])
-	p.banner(29, 4, 20, P.TEAL)
-	# 모닥불
-	p.glow(16, 33, 5, P.FIRE[1])
-	p.line(12, 36, 20, 33, P.LOG[2]); p.line(12, 33, 20, 36, P.LOG[1])
-	p.circle(16, 32, 2.2, P.FIRE[1], 3); p.rect(15, 30, 2, 3, P.FIRE[0])
-	# 통나무 의자
-	p.rect(3, 33, 6, 3, P.LOG[1]); p.circle(3, 34.5, 1.5, P.WOOD[0])
-	p.rect(23, 33, 6, 3, P.LOG[1]); p.circle(29, 34.5, 1.5, P.WOOD[0])
-	return p
-
-
 # 사냥 길드 2x2: 초록 깃발 건물 + 교차한 활 간판 + 짐승 머리
 func b_hunters_guild():
 	var p = mk(32, 50)

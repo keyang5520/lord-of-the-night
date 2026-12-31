@@ -14,10 +14,9 @@ forage,채집,채,2,0.98,farming,forager_hut,,,wood:12|stone:6,4,1,농사 다음
 fishing,낚시,낚,3,0.98,forage,fishing_hut,,,gold:10|wood:12|stone:8|beast_sinew:2,5,2,,1,food,1,5,2
 trapping,덫 사냥,덫,4,0.98,fishing,hunting_lodge,,,gold:35|wood:30|stone:30|beast_sinew:6,8,2,,1,food,1,6,2
 bellows,풀무,대,1,0.92,,smithy,,,wood:5|stone:3,4,1,,1,material,3,1,1
-guestroom,객실,동,4,0.64,care|tavern,barracks_rest,,,gold:45|wood:30|stone:30|plank:15|ledger_scrap:8,10,1,,1,life,1,4,1
 sparring,대련,련,4,0.92,tavern|oven,training_yard,,,gold:45|wood:30|stone:30|plank:15|steel:3|beast_sinew:6|ledger_scrap:4,10,1,,1,life,2,4,1
 smelting,제련,철,5,0.2,mine_shaft,smelter,steel_upgrades,,gold:50|wood:45|stone:45|brick:15|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,2
-healing_prayer,치유의 기도,병,5,0.5,care|guestroom,,clinic_lv2,,gold:50|wood:45|stone:45|plank:12|faded_scripture:10|soul_ash:3,12,2,치료소 → 병원,1,life,0,5,2
+healing_prayer,치유의 기도,병,5,0.5,care,,clinic_lv2,,gold:50|wood:45|stone:45|plank:12|faded_scripture:10|soul_ash:3,12,2,치료소 → 병원,1,life,0,5,2
 horses,말 다루기,마,5,0.8,trapping,stable,,,gold:50|wood:45|stone:45|plank:12|beast_sinew:10|moon_herb:3|moon_fang:1,12,1,,1,food,1,7,3
 mana_cut,마석 깎기,석,6,0.2,smelting,mana_grinder|streetlamp,,,gold:70|wood:45|stone:45|brick:15|ore_husk:10|mana_ore:4,13,1,,1,material,0,7,3
 alchemy,연금술,연,6,0.5,healing_prayer,alchemy_lab,,,gold:70|wood:45|stone:45|brick:15|ledger_scrap:10|alch_oil:4,13,1,,1,life,0,7,3
@@ -50,7 +49,7 @@ harvest_2,풍작 2단계,풍,3,0.99,harvest_1,,,yield_farm:15,wood:30|stone:30|p
 refine_1,가공 1단계,공,3,0.03,kiln,,,yield_sawmill:10|yield_brick_kiln:10,wood:20|stone:20,5,1,판자 · 벽돌 +10%,1,material,2,3,1
 refine_2,가공 2단계,공,4,0.03,refine_1,,,yield_sawmill:15|yield_brick_kiln:15,wood:30|stone:30|brick:10,8,1,판자 · 벽돌 +25%,1,material,2,4,1
 smoking,훈제,훈,5,0.92,oven,smokehouse,,,gold:35|wood:30|stone:30,8,2,,1,food,0,6,2
-hot_water,더운물,욕,5,0.64,care|guestroom,bathhouse,,,gold:35|wood:30|stone:30|brick:10,8,2,,1,life,1,5,2
+hot_water,더운물,욕,5,0.64,care,bathhouse,,,gold:35|wood:30|stone:30|brick:10,8,2,,1,life,1,5,2
 repose,안식,안,6,0.64,healing_prayer,graveyard,,,gold:35|wood:20|stone:45,8,2,,1,life,1,6,2
 dwarf_fire,드워프의 불,불,6,0.22,smelting,blast_furnace,,,,0,1,,1,material,1,7,3
 bell_keeper,종지기,종,6,0.66,repose,,,,,0,1,종탑,1,life,1,7,3

@@ -195,7 +195,8 @@ func advance(t: TerritoryLogic, minutes: float) -> void:
 ## 건물이 먼저 열릴 수 있는 연구 (서장 안전장치 · 옛 저장): 열린 건물 → 끝난 것으로 치는 연구. 열린 건물의 연구가 나무에 남지 않게
 const OPENED_STUDY: Dictionary = {"farm": "farming", "smithy": "bellows", "bathhouse": "hot_water"}
 ## 없앤 연구와 그 값: 옛 저장의 끝낸 기록은 버리고, 하던 중이면 멈추고 재료를 돌려줌
-const REMOVED: Dictionary = {"ledger": {"ledger_scrap": 4}, "checkup": {"faded_scripture": 8}}
+const REMOVED: Dictionary = {"ledger": {"ledger_scrap": 4}, "checkup": {"faded_scripture": 8},
+	"guestroom": {"gold": 45, "wood": 30, "stone": 30, "plank": 15, "ledger_scrap": 8}}
 
 
 ## 이미 열린 농장 · 대장간 · 목욕탕의 연구를 끝난 것으로 (하던 중이면 그 자리에서 끝남)

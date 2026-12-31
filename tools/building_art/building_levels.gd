@@ -967,32 +967,6 @@ func b_smithy_3():
 	return p
 
 
-# 큰 동료 숙소: 통나무 숙소 + 천막 하나
-func b_barracks_rest_2():
-	var p = _base("barracks_rest", 14)
-	p.rect(0, 0, 27, 40, CLR)
-	p.chimney(4, 8, 8, P.STONE, true)
-	p.roof_side(2, 14, 20, 12, P.TEAL); p.wall_planks(2, 26, 19, 14, P.LOG)
-	p.door(9, 32, 5, 8); p.window(4, 30, 3, 4); p.window(16, 30, 3, 4)
-	p.poly([Vector2(20, 40), Vector2(26, 22), Vector2(32, 40)], P.PLASTER[0]); p.poly([Vector2(26, 22), Vector2(32, 40), Vector2(28, 40)], P.PLASTER[1]); p.poly([Vector2(24, 40), Vector2(26, 31), Vector2(28, 40)], P.DARK)
-	return p
-
-
-# 동료 회관: 돌 · 나무 두 층 회관 + 방패 문장 + 깃발 둘
-func b_barracks_rest_3():
-	var p = _base("barracks_rest", 30)
-	p.rect(0, 0, 32, 55, CLR)
-	p.chimney(24, 8, 8, P.STONE, true)
-	p.wall_timber(3, 28, 26, 13, P.PLASTER, P.WOOD, false); p.wall_stone(3, 41, 26, 15, P.STONE)
-	p.roof_side(2, 14, 28, 14, P.TEAL)
-	p.wall_timber(10, 24, 12, 17, P.PLASTER, P.WOOD, false); p.roof_gable(10, 9, 12, 15, P.TEAL); _finial(p, 15.5, 8)
-	p.circle(16, 32, 4, P.DARK); p.circle(16, 32, 3.2, P.TEAL[1]); p.vline(16, 29, 6, P.GOLD); p.hline(14, 32, 5, P.GOLD)
-	p.window(5, 32, 3, 5); p.window(24, 32, 3, 5)
-	p.door(13, 47, 6, 9, P.TEAL); p.window(6, 46, 3, 5); p.window(23, 46, 3, 5)
-	p.banner(1, 36, 18, P.TEAL); p.banner(26, 40, 14, P.TEAL)
-	return p
-
-
 # 높은 교수대: 돌 단 + 두 기둥 + 올가미 둘
 func b_gallows_2():
 	var p = mk(16, 38)

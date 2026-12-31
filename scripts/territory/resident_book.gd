@@ -1982,7 +1982,7 @@ func fatigue_hour(h: int) -> void:
 				asleep = true
 		elif (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
 			if not t.life.charmed(p) and not t.life.evening() and not t.logistics.order_rest(int(p.work)):  # 눈빛 받은 사람 · 광장 축제 중 · 가공 주문 끝 · 0개로 앉아 쉬는 사람은 안 지침 (C-031 · C-068 · C-077)
-				p.fatigue = int(p.fatigue) + r.rest_work_hour
+				p.fatigue = int(p.fatigue) + (mini(r.rest_work_hour, r.sup_ironman_hour) if _under_ironman(p) else r.rest_work_hour)
 			if p.fatigue >= 100:
 				collapse(p)
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
@@ -1990,6 +1990,12 @@ func fatigue_hour(h: int) -> void:
 			asleep = true
 		# 포만감 (residents.md 7-3): 깨어 있으면 −3, 자면 −1
 		p.satiety = maxi(int(p.satiety) - (r.satiety_sleep_hour if asleep else r.satiety_awake_hour), 0)
+
+
+## 「철인」 관리인이 감독하는 건물에서 일하나
+func _under_ironman(p: Dictionary) -> bool:
+	var b: Dictionary = _terr().by_uid(int(p.work))
+	return not b.is_empty() and Foremen.sup_trait_on(_terr(), b, "ironman")
 
 
 ## 피로 100: 그 자리에서 쓰러져 잠 (오늘 남은 시간 일 안 함, 다음 날 오전도 못 함)

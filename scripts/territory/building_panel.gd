@@ -621,7 +621,7 @@ func _supervise_part(b: Dictionary) -> Control:
 	return part
 
 
-## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 피로 막대 · 해제
+## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 해제 (관리인은 피로가 없음)
 func _supervise_card(b: Dictionary) -> Control:
 	var card := _card("SuperviseSlot", CozyTheme.HONEY, 2)
 	var col: VBoxContainer = card.get_child(0)
@@ -642,7 +642,7 @@ func _supervise_card(b: Dictionary) -> Control:
 	slot.icon = PixelArt.overseer_face(unit_id, info)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), ("맞는 건물 " if fit else "") + _sup_pct(info, fit),
+	slot.tooltip_text = "%s%s\n누르면 다른 관리인으로 바꾸기" % [("맞는 건물 " if fit else "") + _sup_pct(info, fit),
 		" · " + String(scene.SUPERVISE_SPECIAL.get(unit_id, "")) if fit and scene.SUPERVISE_SPECIAL.has(unit_id) else ""]
 	var who := VBoxContainer.new()
 	who.name = "SuperviseWho"
@@ -650,8 +650,7 @@ func _supervise_card(b: Dictionary) -> Control:
 	who.add_child(_text(Foremen.companion_name(_t, unit_id), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	who.add_child(_text(("◎ " if fit else "") + _sup_pct(info, fit), 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(who)
-	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
-	var out := _small_button("해제", "감독 해제 (쉬러 감)")
+	var out := _small_button("해제", "감독 해제")
 	out.name = "SuperviseOut"
 	out.flat = true
 	out.add_theme_font_size_override("font_size", 13)

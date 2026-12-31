@@ -91,12 +91,14 @@ static func act_off(key: String) -> bool:
 @export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "artisan_workshop", "quest_board"]
 ## 저장을 불러올 때 거두고 재료를 돌려주는 건물 (C-330 · C-336). 되살릴 때 여기서도 뺌
 @export var removed_buildings: PackedStringArray = ["artisan_workshop", "quest_board"]
-## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
+## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대 · 관리인 숙소): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
 @export var deleted_buildings: Dictionary = {
 	"fence": [{"wood": 4}, {"plank": 3}, {"plank": 5}],
 	"torch_pillar": [{"wood": 3, "stone": 1}, {"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
 	"watchtower": [{"wood": 6, "stone": 9}, {"plank": 5, "brick": 7}, {"plank": 8, "brick": 12}],
 	"crossbow_tower": [{"wood": 8, "stone": 4, "steel": 6}, {"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
+	"barracks_rest": [{"gold": 25, "wood": 12, "stone": 13, "plank": 8, "brick": 9}, {"gold": 44, "wood": 40, "stone": 40, "plank": 15, "brick": 15, "hide": 2, "steel": 2},
+		{"gold": 75, "wood": 70, "stone": 70, "plank": 25, "brick": 25, "hide": 4, "silver_shard": 1}],
 }
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
@@ -209,7 +211,6 @@ static func act_off(key: String) -> bool:
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
 	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
-	"barracks_rest": ["관리인 숙소", "큰 관리인 숙소", "관리인 회관"],
 	"hunting_lodge": ["사냥막", "사냥 산장", "사냥 별장"],
 	"gallows": ["교수대", "높은 교수대", "처형대"],
 	"mana_plant": ["마력 발전소", "마력 증폭소", "마력로"],
@@ -583,15 +584,15 @@ static func act_off(key: String) -> bool:
 @export var sup_exp_per_level: int = 150
 ## 감독 특성 (C-099 2장, 이름 · 수치 임시 C-004): id → {name, tier (bad · normal · good · best), text}
 @export var sup_traits: Dictionary = {
-	"lazy": {"name": "게으름", "tier": "bad", "text": "감독 피로 +50%"},
+	"lazy": {"name": "게으름", "tier": "bad", "text": "그 건물 효율 −5%"},
 	"greedy": {"name": "욕심쟁이", "tier": "bad", "text": "하루 금화 −5"},
 	"coward": {"name": "겁쟁이", "tier": "bad", "text": "의심 60↑이면 감독 안 함"},
-	"diligent": {"name": "부지런함", "tier": "normal", "text": "감독 피로 −20%"},
+	"diligent": {"name": "부지런함", "tier": "normal", "text": "그 건물 효율 +5%"},
 	"careful": {"name": "꼼꼼함", "tier": "normal", "text": "그 건물 대성공 +5%"},
 	"kind": {"name": "친절함", "tier": "normal", "text": "그 건물 일꾼 기분 +2"},
 	"workaholic": {"name": "일벌레", "tier": "good", "text": "그 건물 효율 +15%"},
 	"mentor": {"name": "스승", "tier": "good", "text": "그 건물 ★1 · ★2 일꾼의 일 속도 +20%"},
-	"ironman": {"name": "철인", "tier": "good", "text": "감독 피로 −50%"},
+	"ironman": {"name": "철인", "tier": "good", "text": "그 건물 일꾼의 피로가 덜 쌓임 (1시간 +3 → +2)"},
 	"two_buildings": {"name": "두 건물", "tier": "best", "text": "맞닿은 건물도 감독 보너스 절반"},
 	"legend_hand": {"name": "전설의 손", "tier": "best", "text": "감독 보너스 ×2"},
 	"charisma": {"name": "카리스마", "tier": "best", "text": "영지 전체 기분 +3"},
@@ -599,9 +600,10 @@ static func act_off(key: String) -> bool:
 ## ★별 특성 뽑기: 칸마다 tier (★1은 bad_chance로 나쁜 특성)
 @export var sup_trait_slots: Array = [["normal"], ["normal"], ["normal", "good"], ["good", "good"], ["best", "good", "good"]]
 @export var sup_bad_chance: float = 0.3
-@export var sup_lazy_fatigue: float = 1.5
-@export var sup_diligent_fatigue: float = 0.8
-@export var sup_ironman_fatigue: float = 0.5
+## 게으름 · 부지런함: 감독 효율에 더함 / 철인: 그 건물 일꾼이 일한 1시간에 쌓이는 피로 (보통은 rest_work_hour)
+@export var sup_lazy: float = -0.05
+@export var sup_diligent: float = 0.05
+@export var sup_ironman_hour: int = 2
 @export var sup_greedy_gold: int = 5
 @export var sup_coward_suspicion: int = 60
 @export var sup_careful_crit: float = 0.05
@@ -705,19 +707,14 @@ static func act_off(key: String) -> bool:
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
-## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 다른 건물에서, 절반)
+## 동료 피로: 밤 출정 0 · 전투 한 번 +5. 관리인은 피로가 없음
 @export var fatigue_departure: int = 0
 @export var fatigue_battle: int = 5
-@export var fatigue_work: int = 15
-@export var fatigue_lodging: int = -60
-@export var fatigue_floor: int = -30
-@export var lodging_capacity: int = 4
-## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 · 감독 불가)
+## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 불가)
 @export var fatigue_tired: int = 30
 @export var fatigue_exhausted: int = 60
 @export var fatigue_no_work: int = 80
-## 단계별: 동료 감독 효과 배율 · 동료 공격력 감소 · 영지민 효율 감소 (지침 · 녹초)
-@export var fatigue_supervise_mult: PackedFloat32Array = [1.0, 0.7, 0.4]
+## 단계별: 동료 공격력 감소 · 영지민 효율 감소 (지침 · 녹초)
 @export var fatigue_attack_cut: PackedFloat32Array = [0.0, 0.1, 0.2]
 @export var fatigue_resident_cut: PackedFloat32Array = [0.0, 0.1, 0.3]
 

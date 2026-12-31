@@ -206,8 +206,6 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	if _board.recruit_wall_text() != "":
 		box.add_child(_text(_board.recruit_wall_text(), 11, Color(0.2, 0.3, 0.5), WIDTH - 20.0))
 	box.add_child(_text("받으면 성 손님방에 머묾 (식량 1/일) · 기한 없음 · 포기하면 떠남", 10, Color(0.45, 0.3, 0.25), WIDTH - 20.0))
-	for line: String in _board.recruit_notes():
-		box.add_child(_text(line, 10, Color(0.45, 0.3, 0.25), WIDTH - 20.0))
 	if why != "":
 		box.add_child(_why(why))
 	return note

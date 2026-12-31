@@ -62,8 +62,6 @@ func _init(p_scene: TerritoryScene) -> void:
 	CozyTheme.ink_button(_sort, true)
 	head.add_child(_sort)
 	var popup: PopupMenu = _sort.get_popup()
-	for i in ResidentBook.PICK_SORTS.size():
-		popup.add_radio_check_item(String(ResidentBook.PICK_SORT_TEXT[ResidentBook.PICK_SORTS[i]]), i)
 	popup.id_pressed.connect(func(id: int) -> void: set_sort(ResidentBook.PICK_SORTS[id]))
 	var close := Button.new()
 	close.name = "PickerClose"
@@ -142,9 +140,15 @@ func rebuild() -> void:
 		return
 	_sort.visible = kind != "home"  # 집은 노숙하는 사람 → 기분이 많이 오르는 순
 	var popup: PopupMenu = _sort.get_popup()
+	var sort: String = "power" if kind == "supervise" and t.pick_sort == "fatigue" else t.pick_sort  # 관리인은 피로가 없음
+	popup.clear()
 	for i in ResidentBook.PICK_SORTS.size():
-		popup.set_item_checked(i, ResidentBook.PICK_SORTS[i] == t.pick_sort)
-	_sort.tooltip_text = "정렬: %s" % ResidentBook.PICK_SORT_TEXT.get(t.pick_sort, "")
+		var id: String = ResidentBook.PICK_SORTS[i]
+		if kind == "supervise" and id == "fatigue":
+			continue
+		popup.add_radio_check_item(String(ResidentBook.PICK_SORT_TEXT[id]), i)
+		popup.set_item_checked(popup.item_count - 1, id == sort)
+	_sort.tooltip_text = "정렬: %s" % ResidentBook.PICK_SORT_TEXT.get(sort, "")
 	var now: String = _signature(b)
 	if now != "" and now == _drawn:  # 내용이 그대로면 줄을 다시 안 만듦: 누르는 중에 줄이 바뀌면 클릭이 사라짐
 		_place.call_deferred()
@@ -442,23 +446,21 @@ func _fill_supervise(b: Dictionary) -> void:
 		_empty("감독할 동료가 없어요")
 		return
 	for unit_id in ids:
-		var info: Dictionary = t.companions[unit_id]
 		if Foremen.sup_star(t, unit_id) >= 5 and not Foremen.sup_fits(t, unit_id, String(b.id)):
 			continue  # ★5는 그 건물 전용: 다른 건물 목록엔 안 뜸 (C-099)
 		var at: Dictionary = Foremen.supervising(t, unit_id)
 		var reason: String = Foremen.assign_block_reason(t, unit_id, int(b.uid))
-		var fatigue: int = int(info.get("fatigue", 0))
 		var fits: bool = Foremen.sup_fits(t, unit_id, String(b.id))
 		var star: int = clampi(Foremen.sup_star(t, unit_id), 1, 5)
 		var bonus: float = t.rules.sup_fit_bonus[star - 1] if fits else t.rules.sup_other_bonus[star - 1]
 		var traits: String = Foremen.sup_trait_names(t, unit_id)
-		var tip: String = "★%d · 피로 %d (%s) · %s효율 +%d%%%s" % [star, fatigue, FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], "맞는 건물: " if fits else "",
+		var tip: String = "★%d · %s효율 +%d%%%s" % [star, "맞는 건물: " if fits else "",
 			roundi(bonus * 100), ("\n특성: " + traits) if traits != "" else ""]
 		var best: Array[String] = CompanionCards.fit_buildings(t, unit_id)
 		var good_at: String = String(b.id) if fits else (best[0] if not best.is_empty() else "")
 		var mark: String = "%s%s%s" % ["◎ " if fits else "", TerritoryLogic.building_data(good_at).display_name + " " if good_at != "" else "", "★".repeat(star)]
 		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
-			mark, fatigue, tip + ("\n" + reason if reason != "" else ""), reason != "", false, "", "", "", CozyTheme.WARN if fits else DIM)
+			mark, -1, tip + ("\n" + reason if reason != "" else ""), reason != "", false, "", "", "", CozyTheme.WARN if fits else DIM)
 		row.pressed.connect(func() -> void:
 			if Foremen.assign_block_reason(t, unit_id, int(b.uid)) == "":
 				var from: Dictionary = Foremen.supervising(t, unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
@@ -470,7 +472,7 @@ func _fill_supervise(b: Dictionary) -> void:
 			scene.refresh())
 
 
-## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점. gender = 이름 바로 뒤 ♂/♀ (집 목록). 좁으면 이름만 말줄임. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
+## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점 (fatigue −1 = 관리인, 점 없음). gender = 이름 바로 뒤 ♂/♀ (집 목록). 좁으면 이름만 말줄임. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
 func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "", mark_color: Color = CozyTheme.WARN, gender: String = "") -> Button:
 	var t: TerritoryLogic = scene.terr
 	var button := Button.new()
@@ -520,7 +522,8 @@ func _row(row_name: String, who: String, where: String, mark: String, fatigue: i
 	var mark_label: Label = _text(mark, 13, mark_color)
 	mark_label.name = "PickMark"
 	line.add_child(mark_label)
-	line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
+	if fatigue >= 0:
+		line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
 	_rows.add_child(button)
 	_fit_names(line, name_label, love if heart.length() > 1 else null)
 	return button

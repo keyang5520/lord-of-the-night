@@ -385,10 +385,9 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData) -> void:
 		if unit.data.id == GuestIds.RESCUE:
 			guest_ratio = float(unit.hp) / maxf(unit.data.max_hp, 1.0)
 	var list: Array[String] = night_bonuses()
-	var battle_fatigue: int = mini(3, territory_rules().fatigue_battle) if list.has("battle_fatigue_5") else territory_rules().fatigue_battle
 	for unit in logic.units:
 		if unit.team == BattleUnit.Team.PLAYER and not unit.data.is_lord:
-			fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + battle_fatigue, 100)
+			fatigue[unit.data.id] = mini(fatigue.get(unit.data.id, 0) + territory_rules().fatigue_battle, 100)
 	_post_battle_heal(logic, list)
 	_forget_guest()
 	return
@@ -1810,7 +1809,7 @@ func sync_unlocks() -> Array[String]:
 	return list
 
 
-## 영지에 넘길 감독 상태 (C-099): 동료 id → {star, traits, level, exp, fatigue, injured, loyalty}. 특성은 처음 넘길 때 ★별로 한 번 뽑음
+## 영지에 넘길 감독 상태 (C-099): 동료 id → {star, traits, level, exp, injured, loyalty}. 특성은 처음 넘길 때 ★별로 한 번 뽑음
 func sync_companions_to_territory() -> void:
 	if territory == null:
 		return
@@ -1823,7 +1822,7 @@ func sync_companions_to_territory() -> void:
 		if not sup_traits.has(unit_id):
 			sup_traits[unit_id] = Foremen.roll_sup_traits(territory.rules, star, rng)
 		info[unit_id] = {"star": star, "traits": (sup_traits[unit_id] as Array).duplicate(), "level": levels.get(unit_id, 1), "exp": int(sup_exp.get(unit_id, 0)),
-			"fatigue": fatigue.get(unit_id, 0), "injured": injured.has(unit_id), "loyalty": loyalty.get(unit_id, unit.start_loyalty)}
+			"injured": injured.has(unit_id), "loyalty": loyalty.get(unit_id, unit.start_loyalty)}
 	for unit_id: String in recruited:  # 유닛 데이터가 없는 관리인 (루 · 오스릭, C-099): 이름 · ★은 구출 데이터에서
 		var rd: RescueData = RescueData.of(unit_id)
 		if Units.exists(unit_id) or rd == null or rd.kind != "sup":
@@ -1831,13 +1830,15 @@ func sync_companions_to_territory() -> void:
 		if not sup_traits.has(unit_id):
 			sup_traits[unit_id] = Foremen.roll_sup_traits(territory.rules, rd.star, rng)
 		info[unit_id] = {"name": rd.display_name, "star": rd.star, "traits": (sup_traits[unit_id] as Array).duplicate(), "level": levels.get(unit_id, 1), "exp": int(sup_exp.get(unit_id, 0)),
-			"fatigue": fatigue.get(unit_id, 0), "injured": false, "loyalty": int(loyalty.get(unit_id, 100))}
+			"injured": false, "loyalty": int(loyalty.get(unit_id, 100))}
 	for s: Dictionary in sup_list:  # 무작위 감독 ★1~3 (C-099)
 		var sid: String = String(s.id)
 		info[sid] = {"name": s.name, "star": int(s.star), "fit": Array(s.fit), "traits": Array(s.traits), "level": levels.get(sid, 1), "exp": int(sup_exp.get(sid, 0)),
 			"master": String(s.get("master", "")), "effect_kind": RescueData.of(String(s.master)).effect_kind if s.has("master") else "", "effect_value": RescueData.of(String(s.master)).effect_value if s.has("master") else 0.0,
-			"fatigue": fatigue.get(sid, 0), "injured": false, "loyalty": int(loyalty.get(sid, 100))}
+			"injured": false, "loyalty": int(loyalty.get(sid, 100))}
 	territory.companions = info
+	for unit_id: String in info:  # 관리인은 피로가 없음 (옛 저장에 남은 값)
+		fatigue.erase(unit_id)
 	territory.hunter_room_free = hunter_cap()  # 길드가 차 있어도 한 명을 내보내고 받을 수 있음 (C-121) → 길드가 있기만 하면 됨
 	territory.hunters = hunter_list
 	territory.hunter_injury = beds.down
@@ -1846,13 +1847,12 @@ func sync_companions_to_territory() -> void:
 	territory.logistics.restore_agents(["c:", "h:"] as Array[String])  # 저장한 동료 · 관리인 자리 (C-242): 목록이 찬 뒤 한 번 (두 번째부터는 남은 것이 없음)
 
 
-## 영지가 바꾼 동료 상태(피로·충성)를 런으로 다시 가져온다 (낮 진행 뒤, 영지를 떠날 때)
+## 영지가 바꾼 관리인 상태 (충성 · 경험)를 런으로 다시 가져온다 (낮 진행 뒤, 영지를 떠날 때)
 func pull_companions_from_territory() -> void:
 	if territory == null:
 		return
 	for unit_id: String in territory.companions:
 		var info: Dictionary = territory.companions[unit_id]
-		fatigue[unit_id] = info.get("fatigue", 0)
 		loyalty[unit_id] = info.get("loyalty", 50)
 		sup_exp[unit_id] = int(info.get("exp", 0))  # 감독 경험 · 레벨 (C-099)
 		levels[unit_id] = maxi(int(levels.get(unit_id, 1)), int(info.get("level", 1)))
@@ -2635,8 +2635,8 @@ func rest_night() -> void:
 		rested_days.append(current_day())
 	dinner()
 	apply_duties()
-	for unit_id: String in roster().keys() + companion_roster().keys():
-		if unit_id != "lord":
+	for unit_id: String in roster().keys():
+		if unit_id != "lord" and not companion_roster().has(unit_id):
 			fatigue[unit_id] = 0
 	var notes: Array[String] = beds.dawn(true)  # 하룻밤 푹 쉼 (C-263)
 	injured.clear()
@@ -2966,7 +2966,6 @@ func wire_board() -> void:
 		return
 	territory.quest_board.stage_of = rescue_log.recruit_stage
 	territory.quest_board.room_check = rescue_log.recruit_room
-	territory.quest_board.room_note = rescue_log.recruit_note
 	territory.quest_board.night_only = func(named: String) -> bool: return RescueLog.RESCUES.has(named)  # 밤에 구하는 넷은 쪽지로 안 옴 (C-259)
 	territory.quest_board.on_reward = func(grade: int, title: String, keys: Dictionary) -> String: return quests.reward(grade, title, keys)  # 난이도 기본 보상 (C-141)
 
