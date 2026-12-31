@@ -1,0 +1,42 @@
+import numpy as np, wave
+SR=44100; L=30.4; n=int(L*SR); out=np.zeros(n); rng=np.random.default_rng(3)
+def add(x,at,g=1):
+    i=int(at*SR); j=min(n,i+len(x)); out[i:j]+=x[:j-i]*g
+def lp(x,fc):
+    X=np.fft.rfft(x);f=np.fft.rfftfreq(len(x),1/SR);return np.fft.irfft(X/(1+(f/fc)**4),len(x))
+def T(d): return np.arange(int(d*SR))/SR
+def drum(low=52,d=1.4):
+    t=T(d);ph=2*np.pi*np.cumsum(low*(1+1.1*np.exp(-t*28)))/SR
+    return np.sin(ph)*np.exp(-t*4.2)+0.5*np.sin(ph*1.6)*np.exp(-t*9)+lp(rng.normal(size=len(t)),900)*np.exp(-t*45)*1.2
+def boom():
+    t=T(3);ph=2*np.pi*np.cumsum(38*(1+1.5*np.exp(-t*14)))/SR
+    return np.sin(ph)*np.exp(-t*1.7)+lp(rng.normal(size=len(t)),500)*np.exp(-t*9)
+def horn(d=2.6):
+    t=T(d);f=98*(1+0.012*np.sin(2*np.pi*4.5*t)*np.clip(t-0.6,0,1));ph=2*np.pi*np.cumsum(f)/SR
+    x=sum(np.sin(ph*k)/k**1.15 for k in range(1,9));return lp(x,900)*np.clip(t/0.25,0,1)*np.clip((d-t)/0.9,0,1)
+def step():
+    t=T(0.12);return lp(rng.normal(size=len(t)),700)*np.exp(-t*50)
+def bolt():
+    x=np.zeros(int(.5*SR))
+    for at,g in((0,1),(.14,.8)):
+        t=T(.3);y=(np.sin(2*np.pi*170*t)*np.exp(-t*40)+lp(rng.normal(size=len(t)),1500)*np.exp(-t*70))*g;i=int(at*SR);x[i:i+len(y)]+=y[:len(x)-i]
+    return x
+def ignite():
+    t=T(.5);return lp(rng.normal(size=len(t)),2500)*np.clip(t/.03,0,1)*np.exp(-t*8)
+w=lp(rng.normal(size=n),260);t=np.arange(n)/SR
+out+=w/np.abs(w).max()*0.10*(0.6+0.4*np.sin(2*np.pi*t/7))
+B=[(7.0,.30),(8.2,.36),(9.1,.42),(9.8,.48),(10.4,.55),(11.2,.6),(12.0,.65),(12.8,.7),(13.6,.75),(14.4,.8),(15.2,.85),(16.0,.9),(16.8,.55),(18.4,.45),(20.0,.5),(21.6,.55),(23.2,.65),(24.6,1.0)]
+for i,(at,g) in enumerate(B):
+    add(drum(),at,g)
+    if 11<at<16.5: add(drum(70,.7),at+.4,g*.45)
+for at,g in((7.0,.3),(8.2,.3),(9.1,.4),(9.8,.4),(10.4,.5)): add(ignite(),at,g*.8)
+for at,g in((3.5,.35),(3.95,.3),(4.3,.2)): add(bolt(),at,g)
+for k in range(int((16.8-11)/.2)):
+    for _ in range(3): add(step(),11+k*.2+rng.random()*.05,.10+.012*k)
+for k in range(36): add(step(),17+k*.2,.05+.002*k)
+add(horn(),24.75,.16)
+add(boom(),26.0,1.0)
+ir=np.exp(-T(1.6)*4)*rng.normal(size=int(1.6*SR));ir/=np.sqrt((ir**2).sum())
+N=2**21;wet=np.fft.irfft(np.fft.rfft(out,N)*np.fft.rfft(ir,N),N)[:n]
+out=out+.22*wet;out*=np.clip((L-t)/1.2,0,1);out=np.tanh(out/np.abs(out).max()*1.5)*.85
+f=wave.open('/tmp/shot/a.wav','wb');f.setnchannels(1);f.setsampwidth(2);f.setframerate(SR);f.writeframes((out*32767).astype('<i2').tobytes())
