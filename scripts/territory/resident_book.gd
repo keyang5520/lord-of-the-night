@@ -1006,8 +1006,7 @@ func rank_label(p: Dictionary) -> String:
 func rank_tip(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var wage: int = t.wages.wage_of(p) if t != null and t.wages != null else 0
-	var none: String = "일터가 없어 품삯 없음" if t != null and t.wages != null and t.wages.started() else "아직 품삯 없음"
-	var pay: String = "품삯 하루 금화 %d" % wage if wage > 0 else none
+	var pay: String = "품삯 하루 금화 %d" % wage if wage > 0 else "아직 품삯 없음"
 	if rank_name(p) == "":
 		return pay
 	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % [pay, _rules().home_paid_poor_mood]).replace("-", "−")

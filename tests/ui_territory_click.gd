@@ -3646,16 +3646,16 @@ func _building_text_trim(scene: Node) -> void:
 		await process_frame
 		var text: String = _texts_of(scene.side_box)
 		seen.append(text)
-		var want: String = "하루 사혈 %d명 · 가볍게면 혈액량 −20 · 기분 +2" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
+		var want: String = "하루 사혈 %d명 · 가볍게 혈액량 −20 · 기분 +2" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
 		var hit: Array = scene.side_box.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == want)
 		one_line.append(not hit.is_empty() and (hit[0] as Label).get_line_count() == 1)
 	var first: String = seen[0]
 	_check(not first.contains("차면") and not first.contains("사실은") and not first.contains("의심 안 오름") and not first.contains(">") and not first.contains("(2레벨") and first.contains("영지민에게 사혈 치료를 하고 피를 얻음"),
 		"치료소 창: 「차면」 · 「사실은」 · 「의심 안 오름」 · 「>」 · 「(2레벨」 없음")
-	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 n명 · 가볍게면 혈액량 −20 · 기분 +2」가 한 줄 (%s)" % [one_line])
+	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 n명 · 가볍게 혈액량 −20 · 기분 +2」가 한 줄 (%s)" % [one_line])
 	t.buildings.erase(hut)
 	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
-	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen"]:
+	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen", "mill", "smelter", "smokehouse", "mana_grinder"]:
 		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
 		t.next_uid += 1
 		t.buildings.append(bb)
@@ -3692,7 +3692,7 @@ func _building_text_trim(scene: Node) -> void:
 			left.append(d.id + " 카드")
 	_check(left.is_empty(), "모든 건물 창 · 카드 글에 「{」 · 「>」가 안 남음 %s" % [left])
 	var card: String = BuildingTip.for_build(t, TerritoryLogic.building_data("herb_hut"))
-	_check(card.contains("[table=2]") and card.contains("하루 사혈 3명 · 가볍게면 혈액량 −20 · 기분 +2"), "건설 카드: 두 칸 표 · 1레벨 값")
+	_check(card.contains("[table=2]") and card.contains("하루 사혈 3명 · 가볍게 혈액량 −20 · 기분 +2"), "건설 카드: 두 칸 표 · 1레벨 값")
 	t.logistics.dirty = true
 	scene.close_selection()
 	scene.refresh()

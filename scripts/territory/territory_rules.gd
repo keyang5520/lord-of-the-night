@@ -351,7 +351,7 @@ static func act_off(key: String) -> bool:
 ## 06:00 급료: 숙련공 ★3 · 달인 ★4 · 장인 ★5 일당 (★4부터 wage_master) · 관리인 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
 @export var wage_skilled: int = 4
 @export var wage_master: int = 6
-## 06:00 급료: 칸이 있는 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
+## 06:00 급료: 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
 @export var wage_by_star: Array[int] = [1, 2, 4, 6, 8]
 @export var wage_supervisor_per_star: int = 2
 @export var wage_bonus_mult: float = 1.5

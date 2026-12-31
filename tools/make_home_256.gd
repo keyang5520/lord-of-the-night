@@ -11,7 +11,7 @@ extends SceneTree
 const SIZE: int = 256
 const SEED: int = 20261205
 const EDGE: int = 5
-## 옛 본 분지를 놓는 자리 (= 옛 저장 좌표를 옮기는 만큼, TerritoryMapData.legacy_offset)
+## 본 분지를 놓는 자리
 const HOME_AT := Vector2i(108, 108)  # C-178: 본 분지 40×40 (옛 20×20을 2배)
 const MAIN := Rect2i(88, 88, 80, 80)
 ## 마녀의 집 가운데 (C-018): 본 분지 가운데(128, 128)에서 약 60칸 북서쪽 · 보라 늪 반경
@@ -58,8 +58,6 @@ func _init() -> void:
 	var m := TerritoryMapData.new()
 	m.id = "home_256"
 	m.display_name = "영지"
-	m.legacy_offset = HOME_AT
-	m.swamp_radius = SWAMP_RADIUS
 	var rows := PackedStringArray()
 	for y in SIZE:
 		rows.append(_g[y].get_string_from_ascii())

@@ -74,6 +74,13 @@ func _daily() -> void:
 	t.book.people[0].paid = true
 	var d: Dictionary = t.wages.dues()
 	_check(int(d.empire) == 10 and int(d.wages) == 9 + 4 and int(d.wage_count) == 10, "제국 세금 10 · 급료 보통 9 + 숙련 4 (%s)" % [d.wage_list])
+	var worker: Dictionary = t.book.people[0]  # 일터가 있든 없든 품삯은 똑같이 나감
+	var seat_was: int = int(worker.work_pref)
+	worker.work_pref = 0
+	var idle_pay: int = int(t.wages.dues().wages)
+	worker.work_pref = int(t.buildings[0].uid)
+	_check(idle_pay == int(d.wages) and int(t.wages.dues().wages) == idle_pay and t.wages.wage_text(worker).begins_with("품삯 "), "일터가 없어도 품삯은 그대로 나감 (%d · %s)" % [idle_pay, t.wages.wage_text(worker)])
+	worker.work_pref = seat_was
 	t.wages.pay_rule = "cut"
 	_check(int(t.wages.dues().wages) < 13 and int(t.wages.dues().wages) >= 7, "줄인다: 열에 일곱만 (%d)" % int(t.wages.dues().wages))
 	t.wages.pay_rule = "normal"

@@ -1,6 +1,6 @@
 class_name WageLedger
 extends RefCounted
-## 금화 장부 (C-186, residents.md 7장 · 9장): 세율 · 하루 들어온 돈 / 쓴 돈 · 06:00 급료와 큰 건물 유지비 · 외상 (빚) · 태업. 품삯은 일하는 영지민 모두에게 ★마다 (C-317).
+## 금화 장부 (C-186, residents.md 7장 · 9장): 세율 · 하루 들어온 돈 / 쓴 돈 · 06:00 급료와 큰 건물 유지비 · 외상 (빚) · 태업. 품삯은 일터가 있든 없든 영지민 모두에게.
 ## TerritoryLogic이 들고 있고 화면을 모른다. 새벽 결산 창 · 태업 창은 LedgerUi.
 ## 웹으로 치면 가계부 스토어: gold 세터가 움직인 돈을 여기에 알리고 (note), 06:00에 하루치를 닫음 (start_day).
 
@@ -16,7 +16,7 @@ var light_days: int = 0
 ## 품삯 지침 (C-205): cut · normal · bonus. 한 번 정하면 이어짐. 웃돈이 이어진 날
 var pay_rule: String = "normal"
 var bonus_days: int = 0
-## 이 날 06:00부터 일하는 영지민 모두에게 품삯 (C-317, 첫 징세소 완공 다음 날. −1 = 아직)
+## 이 날 06:00부터 영지민 모두에게 품삯 (C-317, 첫 징세소 완공 다음 날. −1 = 아직)
 var wage_from_day: int = -1
 ## 지난날들의 수지 [{day, net}] (오래된 순, 오늘 빼고 6일). net = 그날 들어온 돈 − 다음 06:00의 품삯 · 유지비 (건설 · 구입 · 밀린 품삯은 빼고)
 var history: Array[Dictionary] = []
@@ -219,8 +219,7 @@ static func _top_wage(p: Dictionary) -> bool:
 	return String(p.get("grade", "")) == "artisan" or ResidentBook.top_star(p) >= 4
 
 
-## 이 영지민이 on_day 06:00에 받을 일당 (-1 = 오늘). 정체를 숨긴 동료 · 일터 없음 0 · 시작 날 전엔 계약한 사람 (paid)만.
-## 일터 = 앉은 칸 (work_pref): 아프거나 쓰러져 못 나간 날 (work 0)도 받음
+## 이 영지민이 on_day 06:00에 받을 일당. 일터가 없어도 · 아프거나 쓰러져도 똑같이 받음. 시작 날 전엔 계약한 사람 (paid)만.
 ## 새 이야기 (C-308): 숙련공 wage_skilled · 달인 · 장인 wage_master는 전처럼, 보통 영지민은 급료가 시작되면 한 명 wage_common (-1 = 내일 새벽 기준)
 func wage_of(p: Dictionary, on_day: int = -1) -> int:
 	if bool(p.get("paid", false)):
@@ -228,11 +227,9 @@ func wage_of(p: Dictionary, on_day: int = -1) -> int:
 	return _terr().rules.wage_common if realm_pays(on_day if on_day >= 0 else _terr().day + 1) else 0
 
 
-## 상태창 이름 옆: 「품삯 4」 · 「품삯 없음」 (시작 날 뒤 일터가 없음) · "" (아직)
+## 상태창 이름 옆: 「품삯 4」 · "" (아직 품삯이 시작되기 전)
 func wage_text(p: Dictionary) -> String:
-	if wage_of(p) > 0:
-		return "품삯 %d" % wage_of(p)
-	return "품삯 없음" if started() and String(p.get("companion_id", "")) == "" else ""
+	return "품삯 %d" % wage_of(p) if wage_of(p) > 0 else ""
 
 
 ## 처음 모두에게 품삯이 나가는 날의 사건 기록 한 줄 (아니면 "", 대사는 임시)

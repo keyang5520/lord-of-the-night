@@ -1,6 +1,6 @@
 extends SceneTree
 ## 금화 장부 화면 (C-186): 테스트 영지 6일 아침 → 결산 창 (줄 · 툴팁 · 웃돈 · Enter) → 모자라면 [외상] [피의 압박] → 07:00 태업 창 ·
-## 징세소 세율 칩 · 선술집 구인 공고 · 금색 띠 계약 카드 · 품삯 없음 → 품삯 n · 떠나보내기. 실제 클릭 · 키 (기본 창 1152×648).
+## 징세소 세율 칩 · 선술집 구인 공고 · 금색 띠 계약 카드 · 일터가 없어도 같은 품삯 · 떠나보내기. 실제 클릭 · 키 (기본 창 1152×648).
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_ledger_click.gd   (-- --shot=폴더 : 창을 띄워 돌리면 화면도 저장)
 
 var _failures: int = 0
@@ -343,11 +343,12 @@ func _run() -> void:
 	t.book.seat(p, 0)
 	_scene.select_person("p:%d" % int(p.id))
 	await _frames(4)
-	_check(_find("RankMark") != null and (_find("RankMark") as Label).text == "품삯 없음" and _find("RankMark").tooltip_text.begins_with("일터가 없으면 품삯이 없습니다"), "노는 영지민 상태창 「품삯 없음」 · 툴팁")
+	var idle_mark: String = (_find("RankMark") as Label).text if _find("RankMark") != null else ""
+	_check(not idle_mark.contains("품삯 없음"), "일터가 없어도 「품삯 없음」이 아님 (%s)" % idle_mark)
 	_check(seat != 0 and t.book.seat(p, seat), "칸에 앉힘")
 	_scene.refresh()
 	await _frames(4)
-	_check(_find("RankMark") != null and (_find("RankMark") as Label).text == "품삯 2" and _find("SendAway") != null, "앉히면 ★2 「품삯 2」 · [떠나보내기]")
+	_check(_find("RankMark") != null and (_find("RankMark") as Label).text == idle_mark and _find("SendAway") != null, "일터에 앉혀도 품삯 글은 같음 · [떠나보내기]")
 	await _shot("resident")
 	people = t.book.people.size()
 	await _press("SendAway")
