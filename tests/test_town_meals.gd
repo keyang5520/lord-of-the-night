@@ -797,9 +797,10 @@ func _test_first_minutes() -> void:
 
 func _test_day_flow() -> void:
 	var run := _field_run()
-	run.fatigue["blacksmith"] = 45
+	var mate: String = run.add_hunter(2, "archer", "하겐", "h_bram")  # 피로는 싸우는 동료만 (관리인은 없음)
+	run.fatigue[mate] = 45
 	run.rest_night()
-	_check(run.night_done and run.fatigue["blacksmith"] == 0 and run.spoils.picks_left == 0, "쉬기: 밤 끝, 피로 0, 귀환 보상 없음")
+	_check(run.night_done and int(run.fatigue.get(mate, -1)) == 0 and run.spoils.picks_left == 0, "쉬기: 밤 끝, 피로 0, 귀환 보상 없음")
 	_check(run.dawn_pending and run.last_night.rested, "쉬기 뒤 새벽 소식 대기")
 	var d: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
 	var loaded := RunState.from_dict(run.plan, d)

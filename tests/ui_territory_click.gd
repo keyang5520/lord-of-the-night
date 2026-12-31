@@ -2835,12 +2835,38 @@ func _test_shop(scene: Control) -> void:
 		"build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}})
 	t.next_uid += 1
 	t.gold = 500
+	var shop: Dictionary = t.buildings.back()
+	var keep_terr: int = t.minute
+	var tab := func() -> Button: return scene.side_box.find_child("StoreTab_shop", true, false) as Button
+	shop.days_left = 1
+	scene.on_cell_clicked(shop.pos, MOUSE_BUTTON_LEFT)
+	for i in 3:
+		await process_frame
+	_check(scene.selected_uid == int(shop.uid) and tab.call() == null, "짓는 중인 상점엔 탭 없음")
+	shop.days_left = 0
+	t.minute = t.rules.shop_close_minute - 1
+	scene.on_cell_clicked(shop.pos, MOUSE_BUTTON_LEFT)
+	for i in 3:
+		await process_frame
+	_check(not is_instance_valid(scene.shop_screen) and scene.select_panel.visible and not scene.windows_up() and scene.select_foot.find_child("UpgradeButton", true, false) != null, "상점 클릭 → 건물 창만 (이동 · 업그레이드가 바로)")
+	_check(tab.call() != null and not (tab.call() as Button).disabled, "탭 [건물] [상점], 21:59엔 눌림")
+	t.minute = t.rules.shop_close_minute
 	scene.refresh()
-	TownWindows.open_shop(scene)
+	for i in 3:
+		await process_frame
+	_check((tab.call() as Button).disabled and (tab.call() as Button).tooltip_text.contains("06:00~22:00"), "창을 띄워 둔 채 22:00 → [상점] 탭이 흐려짐 · 까닭")
+	await _press(tab.call())
+	await process_frame
+	_check(not is_instance_valid(scene.shop_screen), "흐린 탭은 눌러도 안 열림")
+	t.minute = keep_terr
+	scene.refresh()
+	for i in 3:
+		await process_frame
+	await _press(tab.call())
 	await process_frame
 	await process_frame
 	var screen: ShopScreen = scene.shop_screen
-	_check(is_instance_valid(screen) and screen.tab == "buy", "상점 화면이 [사기] 탭으로 열림")
+	_check(is_instance_valid(screen) and screen.tab == "buy", "[상점] 탭 → 상점 화면이 [사기]로 열림")
 	if not is_instance_valid(screen):
 		scene.minute = keep_minute
 		return
@@ -2879,6 +2905,16 @@ func _test_shop(scene: Control) -> void:
 	await process_frame
 	await process_frame
 	_check(not is_instance_valid(scene.shop_screen), "Esc → 상점 화면 닫힘")
+	_check(scene.selected_uid == int(shop.uid) and scene.select_panel.visible and tab.call() != null, "닫으면 건물 창 그대로")
+	var before: float = scene.minute
+	var keep_speed: float = scene.day_speed
+	scene.day_speed = 1
+	for i in 5:
+		await process_frame
+	_check(scene.minute > before, "건물 창만 떠 있으면 시계가 계속 감 (%.3f → %.3f)" % [before, scene.minute])
+	scene.day_speed = keep_speed
+	scene.selected_uid = 0
+	scene.refresh()
 	scene.minute = keep_minute
 
 

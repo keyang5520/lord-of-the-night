@@ -93,7 +93,7 @@ func _run() -> void:
 		_check(sounds.get_child_count() == 0, "다 나면 치워짐")
 	b.id = "shop"
 	_press(scene, b)
-	_check(int(sounds.played.get("shop", 0)) == 1, "상점도 창이 열리며 소리")
+	_check(int(sounds.played.get("shop", 0)) == 1, "상점도 건물 창이 열리며 소리")
 	b.id = "house"
 	await _frames(3)
 	var gate: Dictionary = t.gate_building()
