@@ -32,11 +32,11 @@ func _ready() -> void:
 	_silent = DisplayServer.get_name() == "headless"
 
 
-## who가 살아 있는 동안 이 곡. id "" = 그만
-func hold(who: Node, id: String) -> void:
+## who가 살아 있는 동안 이 곡을 이 크기 (0 ~ 1, 사용자의 음악 크기가 그 위에 곱해짐)로. id "" = 그만
+func hold(who: Node, id: String, level: float = 1.0) -> void:
 	_held.assign(_held.filter(func(h: Dictionary) -> bool: return is_instance_valid(h.who) and h.who != who))
 	if id != "":
-		_held.append({"who": who, "id": id})
+		_held.append({"who": who, "id": id, "level": level})
 	_wait = 0.0
 
 
@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 func _choose() -> Dictionary:
 	_held.assign(_held.filter(func(h: Dictionary) -> bool: return is_instance_valid(h.who) and (h.who as Node).is_inside_tree()))
 	if not _held.is_empty():
-		return {String(_held[-1].id): 1.0} if String(_held[-1].id) != QUIET else {}
+		return {String(_held[-1].id): float(_held[-1].level)} if String(_held[-1].id) != QUIET else {}
 	var scene: Node = get_tree().current_scene
 	if scene == null:
 		return mix

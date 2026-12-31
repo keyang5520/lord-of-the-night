@@ -64,7 +64,7 @@ static func _wait(sec: float) -> Dictionary:
 
 
 static func _camp(mates: Array[Dictionary], day: int) -> Array:
-	var out: Array = [{"do": "black"}, {"do": "tone", "color": Color(0.05, 0.05, 0.2, 0.12)}, {"do": "caption", "text": "%d일 밤, 동쪽 큰길" % day},
+	var out: Array = [SceneCue.music("night", SceneCue.SOFT), SceneCue.ambience("campfire"), {"do": "black"}, {"do": "tone", "color": Color(0.05, 0.05, 0.2, 0.12)}, {"do": "caption", "text": "%d일 밤, 동쪽 큰길" % day},
 		{"do": "horse", "at": Vector2(-10.5, 4.4)},
 		{"do": "actor", "id": "varg", "at": Vector2(-0.1, 6.0), "sprite": "varg"}, {"do": "act", "id": "varg", "lean": 0.4}, {"do": "face", "id": "varg", "dir": L},
 		{"do": "actor", "id": "mirabel", "at": Vector2(-3.6, 5.8)}, {"do": "face", "id": "mirabel", "dir": R}]
@@ -80,11 +80,11 @@ static func _coin(coin: String) -> Array:
 	var out: Array = [_say("varg", "", "…졌군. 값을 잘못 매겼소."), _wait(0.3),
 		{"do": "act", "id": "mirabel", "speed": 1.8}, {"do": "go", "id": "mirabel", "path": [Vector2(-1.9, 6.0)], "look": R}, {"do": "arrive"}, _wait(0.4)]
 	if toss:
-		out.append_array([{"do": "coin", "from": "mirabel", "to": "varg", "sec": 0.8, "high": 26.0}, _wait(1.1)])
+		out.append_array([SceneCue.sound("toss8"), {"do": "coin", "from": "mirabel", "to": "varg", "sec": 0.8, "high": 26.0}, _wait(1.1)])
 	out.append_array([_say("mirabel", "", "이거 돌려주러 왔어. 우리 마을은 안 팔아." if toss else "안 판다고 했잖아." if coin == "back" else "우리 마을은 못 줘."), _wait(0.6),
 		_say("varg", "", ("…그럼 이것도 가져가시오." if toss else "…그럼 이걸 가져가시오.") + " 남작이 일곱 달 밀린 품삯 대신 맡긴 거요."),
 		{"do": "coin"}, {"do": "act", "id": "mirabel", "book": true}, _wait(0.7),
-		{"do": "act", "id": "varg", "lean_to": 0.8}, _wait(0.35), {"do": "act", "id": "varg", "lean_to": 1.45}, _wait(0.9)])
+		{"do": "act", "id": "varg", "lean_to": 0.8}, _wait(0.35), SceneCue.sound("fall"), {"do": "act", "id": "varg", "lean_to": 1.45}, _wait(0.9)])
 	return out
 
 
@@ -116,11 +116,11 @@ static func _book(coin: String, voice: Dictionary) -> Array:
 
 static func _bill(run: RunState, voice: Dictionary) -> Array:
 	var who: String = String(voice.who)
-	var out: Array = [_say(who, "", String(voice.receipt)), _receipt(0), _wait(0.6), _receipt(1, 0), _wait(1.4),
+	var out: Array = [_say(who, "", String(voice.receipt)), SceneCue.hush(), _receipt(0), _wait(0.6), _receipt(1, 0), _wait(1.4),
 		_say("mirabel", "flustered", "붉은달 성? …우리 집이잖아."),
 		_say("sebas", "stern", "그 숲길은 아는 사람이 거의 없었습니다. 어떻게 들어왔는지 늘 궁금했는데, 길잡이가 있었군요."),
-		_receipt(4, 3), _wait(1.8), _say("mirabel", "flustered", "베르톨트 케일. …남작이야."), {"do": "paper"}, _wait(0.3),
-		{"do": "still", "sec": 3.8}, _wait(0.3),
+		SceneCue.sound("twist", CampCutscene.ROW_GAP * 2.0 - SceneCue.TWIST_LEAD), _receipt(4, 3), _wait(1.8), _say("mirabel", "flustered", "베르톨트 케일. …남작이야."), {"do": "paper"}, _wait(0.3),
+		SceneCue.sound("recall"), {"do": "still", "sec": 3.8}, _wait(0.3), SceneCue.music("night", SceneCue.SOFT),
 		_say("mirabel", "troubled", "그날 밤 숲에 등불이 하나 있었어. 그게 남작이었어.")]
 	if run.field_flags.has(Flags.AUDIT7 + "lamp"):
 		out.append(_say("mirabel", "troubled", "등에서 긁어 낸 문장도 우리 달이었어."))
@@ -131,7 +131,7 @@ static func _bill(run: RunState, voice: Dictionary) -> Array:
 		_say("mirabel", "troubled", "세바스도 몰랐잖아."), _wait(0.2),
 		_receipt(5, NOTE_ROW, true), _wait(1.4), _say(who, "", String(voice.note)),
 		_say("mirabel", "", "그래서 기사단에는 말하지 않은 거구나. 땅을 뺏길까 봐."), _wait(0.2),
-		_say(who, "worried" if who == "sebas" else "", String(voice.sign)), _receipt(6, 5, true), _wait(1.8),
+		_say(who, "worried" if who == "sebas" else "", String(voice.sign)), SceneCue.hush()] + SceneCue.twist(_receipt(6, 5, true)) + [_wait(1.8),
 		_say("sebas", "worried", "제가 가르친 글씨입니다." if who == "sebas" else "…제가 가르친 글씨입니다."),
 		{"do": "paper"}, _wait(0.7), {"do": "face", "id": "mirabel", "dir": L}, _wait(0.4),
 		_say("mirabel", "flustered", "카시안이야? 카시안이 왜 이런 데 서명을 해?"),
@@ -144,7 +144,7 @@ static func _bill(run: RunState, voice: Dictionary) -> Array:
 static func _together(mates: Array[Dictionary], voice: Dictionary) -> Array:
 	var out: Array = [{"do": "act", "id": "mirabel", "book": false}, {"do": "face", "id": "mirabel", "dir": R}, _wait(0.5),
 		{"do": "act", "id": "mirabel", "speed": RUN}, {"do": "go", "id": "mirabel", "path": [Vector2(0.4, 7.0), Vector2(4.6, 7.0)], "look": R}, {"do": "arrive"},
-		_say("mirabel", "angry", "지금 갈래. 남작한테 가서 다 물어볼 거야."), {"do": "face", "id": "sebas", "dir": R},
+		SceneCue.music("night"), _say("mirabel", "angry", "지금 갈래. 남작한테 가서 다 물어볼 거야."), {"do": "face", "id": "sebas", "dir": R},
 		_say("sebas", "worried", "…혼자서요?"), _wait(0.9), {"do": "face", "id": "mirabel", "dir": L}, _wait(0.3)]
 	if mates.is_empty():
 		out.append_array([{"do": "act", "id": "sebas", "speed": FOLLOW}, {"do": "go", "id": "sebas", "path": [Vector2(-1.4, 7.0), Vector2(3.0, 6.9)], "look": R}])

@@ -48,6 +48,9 @@ var _shade: Dictionary = {}
 var _coin: Dictionary = {}
 var _veil: MemoryVeil
 var _present: Dictionary = {}
+## 조금 뒤에 날 소리 {id, left} · 이 연출이 정한 음악 {track, level} ({} = 화면의 원래 음악, SceneCue)
+var _later: Array[Dictionary] = []
+var _tune: Dictionary = {}
 ## 마차 대신 말 한 마리인 그림 (수레 바퀴 · 등불이 없음)
 const HORSES: PackedStringArray = ["varg_ride_", "varg_horse_"]
 ## 이 칸 안에 선 사람만 확 밝아진 등빛을 받음
@@ -164,6 +167,7 @@ func skip() -> void:
 	if _done or is_instance_valid(_box):
 		return
 	sounds.stop_all()
+	_later.clear()
 	if data.click_ends:  # 끝 = 까만 화면
 		_done = true
 		_dark = 1.0
@@ -337,6 +341,11 @@ func _process(delta: float) -> void:
 		if _wait_left <= 0.0:
 			_busy = false
 	_clock += delta
+	for cue: Dictionary in _later:
+		cue.left -= delta
+		if cue.left <= 0.0:
+			sounds.play(String(cue.id))
+	_later = _later.filter(func(cue: Dictionary) -> bool: return cue.left > 0.0)
 	if not _coin.is_empty():
 		_coin.t += delta
 	if not _dim.is_empty():
@@ -435,9 +444,7 @@ func _next() -> void:
 			_backdrop = String(s.bg)
 			if _backdrop == "":
 				_asked = 0
-			var gs: GameStore = GameStore.now
-			if gs != null:
-				gs.music.hold(self, "supper" if _backdrop != "" else "")
+			_play_music()
 			_backdrop_opts = {"lamp": String(s.get("lamp", "")), "shadow": 1.0}
 		"hide_people":
 			scene.people.visible = false
@@ -544,8 +551,15 @@ func _play_step(s: Dictionary) -> void:
 			_dim = {"t": 0.0, "sec": float(s.sec)}
 			_busy = true
 		"sound":
-			if not _skipping:
-				sounds.play(String(s.id))
+			if _skipping:
+				return
+			if float(s.get("after", 0.0)) > 0.0:
+				_later.append({"id": String(s.id), "left": float(s.after)})
+			else:
+				sounds.play(String(s.id), 0.0, bool(s.get("loop", false)))
+		"music":
+			_tune = {"track": String(s.track), "level": float(s.get("level", 1.0))}
+			_play_music()
 		"speed":
 			_speed = float(s.value)
 		"roll":
@@ -591,6 +605,18 @@ func _play_step(s: Dictionary) -> void:
 		"wait":
 			_wait_left = float(s.sec)
 			_busy = true
+
+
+## 식당이면 식탁 곡, 아니면 이 연출이 정한 곡. 연출이 사라지면 화면의 원래 음악으로 돌아감 (Music.hold)
+func _play_music() -> void:
+	if GameStore.now == null:
+		return
+	if _backdrop != "":
+		GameStore.now.music.hold(self, "supper")
+	elif _tune.is_empty():
+		GameStore.now.music.hold(self, "")
+	else:
+		GameStore.now.music.hold(self, String(_tune.track) if String(_tune.track) != "" else Music.QUIET, float(_tune.level))
 
 
 ## 회상으로 갔다가 (지금 화면을 통째로 적어 둠) 그대로 돌아옴

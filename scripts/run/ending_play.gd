@@ -93,12 +93,12 @@ static func _lamp(look: String) -> Dictionary:
 
 
 static func _beg(mates: Array[Dictionary], day: int) -> Array:
-	var out: Array = [{"do": "black"}, {"do": "stage", "bg": "hall"}, {"do": "caption", "text": "%d일 밤, 케일 남작의 성" % day}, _lamp("gold"),
+	var out: Array = [SceneCue.music("night", SceneCue.SOFT), {"do": "black"}, {"do": "stage", "bg": "hall"}, {"do": "caption", "text": "%d일 밤, 케일 남작의 성" % day}, _lamp("gold"),
 		{"do": "actor", "id": "baron", "at": Vector2(1.6, 5.6), "sprite": "baron_day"}, _face("baron", L), {"do": "act", "id": "baron", "lean": 0.18},
 		{"do": "actor", "id": "mirabel", "at": Vector2(-3.4, 5.7)}, _face("mirabel", R)]
 	for i in mates.size():
 		out.append_array([{"do": "actor", "id": mates[i].id, "at": HALL_SPOTS[i], "sprite": mates[i].id}, _face(mates[i].id, R)])
-	out.append_array([_wait(1.5), {"do": "act", "id": "baron", "lean": 0.0, "kneel": true}, {"do": "rumble", "sec": 0.25, "from": 2.0, "to": 0.0}, _wait(0.8), {"do": "caption", "text": ""},
+	out.append_array([_wait(1.5), SceneCue.sound("fall"), {"do": "act", "id": "baron", "lean": 0.0, "kneel": true}, {"do": "rumble", "sec": 0.25, "from": 2.0, "to": 0.0}, _wait(0.8), {"do": "caption", "text": ""},
 		_say("baron", "", "아이고, 살려 주시오! 나는 길만 알려 줬소! 불은 카시안이 질렀소!"),
 		{"do": "act", "id": "mirabel", "speed": 1.8}])
 	out.append_array(_walk("mirabel", [Vector2(-0.6, 5.7)], R))
@@ -111,27 +111,27 @@ static func _confess(mates: Array[Dictionary]) -> Array:
 	var alone: bool = mates.is_empty()
 	var who: String = "mirabel" if alone else String(mates[0].id)
 	var out: Array = [_say("baron", "baron_sly", "…하, 그걸 기억해? 창문에서 네가 손을 흔들었지. 손님인 줄 알고."),
-		{"do": "still", "sec": 3.2}, _wait(0.3), _say("baron", "baron_sly", "그래서 나도 흔들어 줬지. 아주 반갑게."),
-		{"do": "smile", "sec": 6.6}, _wait(0.6),
+		SceneCue.sound("recall"), {"do": "still", "sec": 3.2}, _wait(0.3), _say("baron", "baron_sly", "그래서 나도 흔들어 줬지. 아주 반갑게."),
+		SceneCue.sound("smile"), {"do": "smile", "sec": 6.6}, _wait(0.6),
 		_say("mirabel", "down", "…우리가 뱀파이어인 것도 알고 있었어?"),
 		_say("baron", "baron_sly", "당연하지. 그러니까 금화를 오백이나 받았지. 사람 사는 성이면 그 값을 안 쳐 줘."), _wait(0.4),
 		_say("mirabel", "resolve", "그럼 우리 집에 왔을 때, 나인 것도 알았어?"),
 		_say("baron", "baron_sly", "설마 했지. 그 성에서는 아무도 못 살아 나왔다고 들었으니까. 알았으면 너도 팔았을 텐데, 아까워."), _wait(0.4),
 		_say("mirabel", "resolve", "우리 성문은 아주 튼튼했어. 어떻게 부쉈어?"), _wait(0.9),
-		_say("baron", "baron_sly", "부숴? 두드리지도 않았어."), _wait(0.8),
-		_say("baron", "baron_sly", "안에서 열렸으니까."), {"do": "rumble", "sec": 0.3, "from": 2.0, "to": 0.0},
-		{"do": "still", "sec": 3.4, "art": "res://assets/cutscene/opening/06.png"}, {"do": "hop", "id": "mirabel", "to": Vector2(-1.0, 5.7), "sec": 0.5, "high": 0.0}, _wait(0.5),
+		SceneCue.hush(), _say("baron", "baron_sly", "부숴? 두드리지도 않았어."), _wait(0.8),
+		_say("baron", "baron_sly", "안에서 열렸으니까.")] + SceneCue.twist({"do": "rumble", "sec": 0.3, "from": 2.0, "to": 0.0}) + [
+		SceneCue.sound("gate"), {"do": "still", "sec": 3.4, "art": "res://assets/cutscene/opening/06.png"}, {"do": "hop", "id": "mirabel", "to": Vector2(-1.0, 5.7), "sec": 0.5, "high": 0.0}, _wait(0.5),
 		_say("mirabel", "troubled", "…안에서?"),
 		_say("baron", "baron_sly", "몰랐어? 너희 식구가 활짝 열어 줬잖아. 누군지는 나도 못 봤지만.")]
 	if not alone:
 		out.append_array(_walk(who, [Vector2(-2.6, 5.2)], R))
 	out.append_array([_say(who, "down" if alone else "", "…거짓말." if alone else String(_voice(mates).doubt)),
 		_say("baron", "baron_sly", "이제 와서 거짓말을 해서 뭐가 남는다고."), _face("mirabel", D), _wait(0.8),
-		_say("mirabel", "down", "…누가 그랬을까. 다 우리 식구였는데."), _wait(0.5), _face("mirabel", R),
+		SceneCue.music("night", SceneCue.SOFT), _say("mirabel", "down", "…누가 그랬을까. 다 우리 식구였는데."), _wait(0.5), _face("mirabel", R),
 		{"do": "actor", "id": "ring", "at": RING_AT}, {"do": "act", "id": "ring", "hide": true},
-		{"do": "coin", "from": "baron", "to": "ring", "sec": 0.6, "high": 8.0}, _wait(0.8),
+		SceneCue.sound("toss6"), {"do": "coin", "from": "baron", "to": "ring", "sec": 0.6, "high": 8.0}, _wait(0.8),
 		_say("baron", "baron_sly", "자, 내 인장 반지야. 땅도 덤으로 줄게. 이 정도면 목숨값은 되잖아?"),
-		_lamp("out"), _wait(0.09), _lamp("gold"), _wait(0.22), _lamp("out"), _wait(0.07), _lamp("gold"), _wait(0.4),
+		SceneCue.hush(), SceneCue.sound("lampdie"), _lamp("out"), _wait(0.09), _lamp("gold"), _wait(0.22), _lamp("out"), _wait(0.07), _lamp("gold"), _wait(0.4),
 		_lamp("out"), {"do": "stage_light", "on": false}, _wait(0.9),
 		_say(who, "down" if alone else "", "…안 꺼지는 등이라더니." if alone else String(_voice(mates).out)),
 		_say("baron", "baron_sly", "기사단에 한 맹세로 타는 불이야. 내가 졌으니 끝난 거지."), _wait(0.3)])
@@ -164,7 +164,7 @@ static func _ask(box: VBoxContainer, pick: Callable) -> void:
 
 ## 고른 뒤: 남작이 사라지고, 미라벨이 꺼진 등을 들어 올림
 static func _fate(id: String, mates: Array[Dictionary]) -> Array:
-	var out: Array = []
+	var out: Array = [SceneCue.music("night", SceneCue.SOFT)]
 	var gone: Array = [{"do": "dim", "to": 1.0, "sec": 0.6}, {"do": "coin"}, {"do": "leave", "id": "baron"}, _wait(0.7), {"do": "dim", "to": 0.0, "sec": 0.6}, _wait(0.4)]
 	if id == "drank":
 		out.append_array(gone)
@@ -188,7 +188,7 @@ static func _fate(id: String, mates: Array[Dictionary]) -> Array:
 
 
 static func _arrive(mates: Array[Dictionary]) -> Array:
-	var out: Array = [{"do": "dim", "to": 1.0, "sec": 0.01}, {"do": "stage", "bg": "home"}, {"do": "caption", "text": "해 뜨기 전, 잿불 마을"},
+	var out: Array = [SceneCue.music("supper"), {"do": "dim", "to": 1.0, "sec": 0.01}, {"do": "stage", "bg": "home"}, {"do": "caption", "text": "해 뜨기 전, 잿불 마을"},
 		{"do": "actor", "id": "sebas", "at": Vector2(2.6, 6.5)}, _face("sebas", L),
 		{"do": "actor", "id": "mirabel", "at": Vector2(-11.8, 6.6)}, {"do": "act", "id": "mirabel", "dead_lamp": true}]
 	for i in mates.size():
@@ -212,11 +212,11 @@ static func _diary() -> Array:
 	var out: Array = [{"do": "act", "id": "sebas", "book": true}]
 	out.append_array(_walk("sebas", [Vector2(1.3, 6.6)], L))
 	out.append_array([_wait(0.2), _say("sebas", "worried", "기다리는 동안 어머님의 일기가 다 말랐습니다. 붙어 있던 마지막 장이 떨어졌습니다."),
-		page.call(1, -1), _wait(1.6), page.call(2, 1), _wait(2.0), page.call(3, 1), _wait(1.6),
+		SceneCue.hush(), page.call(1, -1)] + SceneCue.twist_after(1.6, page.call(2, 1)) + [_wait(2.0), page.call(3, 1), _wait(1.6),
 		_say("mirabel", "troubled", "카시안에게 문을… 그럼 성문을 연 사람이 카시안이야?"), {"do": "paper"}, _wait(0.4), _face("sebas", D), _wait(0.6),
 		_say("sebas", "worried", "…저도 지금 알았습니다. 어머님은 저에게 아무 말씀도 없으셨습니다."),
 		_say("mirabel", "down", "엄마는 왜 카시안한테 그런 걸 맡겼을까."), _wait(0.9), _face("sebas", L), {"do": "act", "id": "sebas", "book": false, "sword": true}, _wait(0.4),
-		_say("sebas", "sigh", "그 아이의 목검도 가져왔습니다.")])
+		SceneCue.music("supper", SceneCue.SOFT), _say("sebas", "sigh", "그 아이의 목검도 가져왔습니다.")])
 	return out
 
 
@@ -237,20 +237,25 @@ static func _hang(mates: Array[Dictionary], windows: String) -> Array:
 	out.append_array([_say(who, "", "등은 여기 걸겠습니다. 이제는 바람이 불면 꺼질 겁니다." if alone else String(_voice(mates).hang)),
 		_say("mirabel", "resolve", "꺼지면 다시 켤 거야. 몇 번이든."), _face("mirabel", U),
 		{"do": "hop", "id": who, "to": Vector2(0.4, 6.0), "sec": 0.6, "high": 62.0}, {"do": "act", "id": who, "dead_lamp": false},
-		{"do": "lamp_close", "look": "red", "sec": 4.0}, {"do": "hung"}, _face("sebas", U)])
+		SceneCue.hush(), SceneCue.sound("redlamp", 0.9), {"do": "lamp_close", "look": "red", "sec": 4.0}, {"do": "hung"}, _face("sebas", U)])
 	for m: Dictionary in mates:
 		out.append(_face(m.id, U))
-	out.append_array([_wait(1.2), {"do": "windows", "how": windows}, _wait(4.4 if windows == "trusted" else 3.2), _face("sebas", L)])
+	out.append(_wait(1.2))
+	if windows == "trusted":
+		out.append(SceneCue.sound("windows"))
+	elif windows == "slip":
+		out.append(SceneCue.sound("window_one", EndingCutscene.SLIP_ON))
+	out.append_array([{"do": "windows", "how": windows}, _wait(4.4 if windows == "trusted" else 3.2), _face("sebas", L)])
 	out.append_array(_walk("sebas", [Vector2(0.9, 7.1)], L))
-	out.append_array([_say("sebas", "", "숨을 시간은 끝났습니다, 아가씨."), _face("mirabel", R), _wait(0.5),
+	out.append_array([SceneCue.music("supper"), _say("sebas", "", "숨을 시간은 끝났습니다, 아가씨."), _face("mirabel", R), _wait(0.5),
 		_say("sebas", "smile", "이제… 나라를 지으시죠."), _wait(0.5),
 		_say("mirabel", "resolve", "그래. 다시는 도망치지 않아."), _wait(0.8), {"do": "dim", "to": 1.0, "sec": 0.9}])
 	return out
 
 
 static func _archive() -> Array:
-	return [{"do": "stage", "bg": "archive"}, {"do": "caption", "text": "같은 새벽, 수도 기록청"}, {"do": "dim", "to": 0.0, "sec": 0.8}, _wait(1.8), {"do": "caption", "text": ""},
+	return [SceneCue.music("night", SceneCue.SOFT), {"do": "stage", "bg": "archive"}, {"do": "caption", "text": "같은 새벽, 수도 기록청"}, {"do": "dim", "to": 0.0, "sec": 0.8}, _wait(1.8), {"do": "caption", "text": ""},
 		_page("변경 장부", "ROLL", 2, 1), _wait(1.8), _say("cassian", "", "미라벨…"),
 		_page("변경 장부", "ROLL", 4, 3), _wait(1.6), {"do": "paper"}, _wait(0.8), _say("cassian", "", "…너무 평범하군."), _wait(0.5),
-		_page("명령서", "ORDER", 1, -1), _wait(1.2), _page("명령서", "ORDER", 2, 1), _wait(2.0), {"do": "paper"},
+		SceneCue.hush(), _page("명령서", "ORDER", 1, -1), _wait(1.2), _page("명령서", "ORDER", 2, 1), _wait(2.0), {"do": "paper"},
 		{"do": "dim", "to": 1.0, "sec": 1.0}, {"do": "caption", "text": "1막 끝"}, _wait(2.4)]

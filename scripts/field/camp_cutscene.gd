@@ -76,6 +76,8 @@ func _play_step(s: Dictionary) -> void:
 				_paper = {}
 				return
 			var same: bool = String(_paper.get("title", "")) == String(s.title)
+			if not same and not _skipping:
+				sounds.play("c_paper")
 			var had: Array = [_paper.shown, not (_paper.note as Array).is_empty()] if same else [0, false]
 			# t = 펼친 뒤 · k = 이번 줄들이 나온 뒤 흐른 초, from = 앞서 보이던 줄 수
 			_paper = {"title": s.title, "lines": s.lines, "shown": int(s.show), "red": int(s.red), "kid": bool(s.get("kid", false)), "bill": bool(s.get("bill", false)),

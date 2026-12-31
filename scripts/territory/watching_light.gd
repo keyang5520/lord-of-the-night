@@ -34,7 +34,7 @@ static func make(t: TerritoryLogic, night: int) -> CutsceneData:
 	data.title = "지켜보는 불빛 (처음 나가는 밤)"
 	data.end_view = "territory"
 	data.click_ends = true
-	data.steps = [{"do": "black"}, {"do": "hide_people"}] + _frame(door) + [{"do": "caption", "text": "%d일 밤" % night}, {"do": "wait", "sec": 0.8},
+	data.steps = [SceneCue.hush(), SceneCue.ambience("night"), {"do": "black"}, {"do": "hide_people"}] + _frame(door) + [{"do": "caption", "text": "%d일 밤" % night}, {"do": "wait", "sec": 0.8},
 		# 등불이 어둠에서 와서 돌문 뒤로, 몸 반쪽만 내밀고 집을 봄
 		{"do": "actor", "id": "man", "at": man_at.call(FAR_X), "sprite": MAN}, {"do": "act", "id": "man", "tint": MAN_TINT, "lamp": 1.0, "lamp_to": 1.0},
 		{"do": "speed", "value": 3.0}, {"do": "walk", "id": "man", "to": man_at.call(HIDE_X), "follow": false}, {"do": "caption", "text": ""}, {"do": "wait", "sec": 0.5},
@@ -43,7 +43,7 @@ static func make(t: TerritoryLogic, night: int) -> CutsceneData:
 		# 미라벨이 집 뒤에서 빼꼼 → 등불을 끄고 쏙
 		{"do": "actor", "id": "mirabel", "at": lady_at.call(1.2, -1.0)}, {"do": "act", "id": "mirabel", "tint": LADY_TINT},
 		{"do": "speed", "value": 2.2}, {"do": "walk", "id": "mirabel", "to": lady_at.call(2.5, -1.0), "follow": false}, {"do": "face", "id": "mirabel", "dir": to_door}, {"do": "wait", "sec": 0.25},
-		{"do": "act", "id": "man", "lamp_to": 0.0}, {"do": "hop", "id": "man", "to": man_at.call(HIDE_X), "sec": 0.2, "high": 1.0}, {"do": "wait", "sec": 1.1},
+		{"do": "act", "id": "man", "lamp_to": 0.0}, SceneCue.sound("hide"), {"do": "hop", "id": "man", "to": man_at.call(HIDE_X), "sec": 0.2, "high": 1.0}, {"do": "wait", "sec": 1.1},
 		# 나와서 반대쪽을 살피는 사이 얼굴만 다시
 		{"do": "speed", "value": 3.6}, {"do": "walk", "id": "mirabel", "to": lady_at.call(4.4, -0.9), "follow": false}, {"do": "face", "id": "mirabel", "dir": to_house}, {"do": "wait", "sec": 0.3},
 		{"do": "speed", "value": 1.6}, {"do": "walk", "id": "man", "to": man_at.call(PEEK_X), "follow": false}, {"do": "face", "id": "man", "dir": to_house}, {"do": "wait", "sec": 0.3},
@@ -73,7 +73,7 @@ static func memory(t: TerritoryLogic) -> Array:
 	var door: Vector2 = _door(t)
 	var side: float = -1.0 if door.x < 0.0 else 1.0
 	var man := door + Vector2(side * PEEK_X, -MAN_UP)
-	return [{"do": "memory", "on": true}] + _frame(door) + [
+	return [SceneCue.sound("recall"), {"do": "memory", "on": true}] + _frame(door) + [
 		{"do": "actor", "id": "man", "at": man, "sprite": MAN}, {"do": "act", "id": "man", "tint": MAN_TINT}, {"do": "face", "id": "man", "dir": Vector2(-side, 0)},
 		{"do": "actor", "id": "mirabel", "at": Vector2(side * 2.5, -1.0)}, {"do": "act", "id": "mirabel", "tint": LADY_TINT, "speed": 3.0},
 		{"do": "walk", "id": "mirabel", "path": [Vector2(side * 4.4, -0.9), Vector2(side * 4.5, 0.2), Vector2(side * 4.5, 7.6)], "follow": false},
