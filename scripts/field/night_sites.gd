@@ -595,10 +595,11 @@ func portal_hop_targets() -> Array[String]:
 	return list
 
 
-## 건너가기를 할 수 있나: 성의 포탈 · 지금 자리가 열린 거점 · 갈 곳
+## 건너가기를 할 수 있나: 성의 포탈 · 지금 자리가 성이나 열린 거점 · 갈 곳
 func can_portal_hop() -> bool:
 	var night: NightMapLogic = _n()
-	return night.portal_on and night.site_role(night.site) == "base" and night.base_open(night.site) and not night.returned and not night.is_waiting_battle() and not portal_hop_targets().is_empty()
+	var gate_here: bool = night.site == night.castle() or (night.site_role(night.site) == "base" and night.base_open(night.site))
+	return night.portal_on and gate_here and not night.returned and not night.is_waiting_battle() and not portal_hop_targets().is_empty()
 
 
 ## 포탈로 건너감 (C-171): 0분 · 전투 없음 · 가운데 칸 일 없음. 도착한 거점 핀 창이 그대로 열림
