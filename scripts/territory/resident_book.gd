@@ -185,9 +185,13 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 	else:
 		var pool: Array = RACE_SKILLS.get(race, SKILL_IDS)
 		var count: int = 1 if rng.randf() < 0.6 else 2
-		while (p.skills as Dictionary).size() < count:
-			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if (p.skills as Dictionary).is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
-			p.skills[skill] = 2 if race != "human" and (p.skills as Dictionary).is_empty() else (1 if rng.randf() < 0.75 else 2)
+		var rolled: Dictionary = {}  # 솜씨는 한 사람에 하나 (처음 뽑힌 것). 둘째도 굴리고 버림: 빼면 같은 시드의 다음 이름 · 특성이 모두 밀림
+		while rolled.size() < count:
+			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if rolled.is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
+			var star: int = 2 if race != "human" and rolled.is_empty() else (1 if rng.randf() < 0.75 else 2)
+			if rolled.is_empty():
+				p.skills = {skill: star}
+			rolled[skill] = true
 		if (p.traits as Array).has("handy"):  # 손재주 +1은 ★4까지 (C-258: ★5는 장인 밑에서만)
 			var first: String = (p.skills as Dictionary).keys()[0]
 			p.skills[first] = maxi(int(p.skills[first]), mini(int(p.skills[first]) + 1, _rules().handy_max))
@@ -1891,7 +1895,8 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key: String in p.get("skills", {}):
 		var to: String = "farm" if key == "hunt" else key  # 사냥 솜씨는 없어짐 (C-195) → 농사
 		skills[to] = maxi(int(skills.get(to, 0)), int(p.skills[key]))
-	p.skills = skills
+	var best: String = GateLogic.top_skill({"skills": skills})  # 옛 저장의 솜씨 둘: ★이 높은 하나만 (같으면 먼저 적힌 것)
+	p.skills = {best: int(skills[best])} if best != "" else {}
 	for gone: String in ["exp", "trait_offer", "heir"]:  # C-330: ★은 처음 받은 그대로 — 옛 저장의 경험 · 특성 고르기 · 배운 장인 표시는 버림
 		p.erase(gone)
 	var memories: Array = []
