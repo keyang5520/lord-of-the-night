@@ -723,7 +723,7 @@ func _test_dwarf_favor() -> void:
 	_check(not quest.favor_quest_done and quest.choice_asking(), "이긴 자리에서 꼭 고름")
 	quest.site_work.act("after:people")
 	_check(quest.favor_quest_done and _link(quest, DWARF), "드워프 의뢰를 마치면 호감 + · 드워프 교역 마을의 포탈이 열림")
-	# 런: 호감 60 → ★5 드워프 갱도장 (광산만)
+	# 런: 호감 100 + 의뢰를 끝냄 → ★5 드워프 갱도장 (광산만)
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터
@@ -736,9 +736,18 @@ func _test_dwarf_favor() -> void:
 	var notes: Array[String] = []
 	run._dwarf_dawn(done, notes)
 	var sup: Dictionary = run.sup_list[-1] if not run.sup_list.is_empty() else {}
-	_check(run.dwarf_favor == 60 and int(sup.get("star", 0)) == 5 and Array(sup.get("fit", [])) == ["mine"] and notes.any(func(l: String) -> bool: return l.contains("드워프 갱도장")), "호감 60 → ★5 드워프 갱도장 (%s)" % [notes])
+	_check(run.dwarf_favor == 60 and sup.is_empty() and run.favor_quest_day == 16, "호감 60: 의뢰를 끝냈어도 아직 안 옴")
+	run.dwarf_favor = 95
+	run.favor_quest_day = -99
+	done.favor_quest_done = false
+	run._dwarf_dawn(done, notes)
+	_check(run.dwarf_favor == 100 and run.sup_list.is_empty(), "호감 100이어도 의뢰를 안 끝냈으면 안 옴")
+	done.favor_quest_done = true
+	run._dwarf_dawn(done, notes)
+	sup = run.sup_list[-1] if not run.sup_list.is_empty() else {}
+	_check(run.dwarf_favor == 100 and String(run.sup_why.get(String(sup.get("id", "")), "")) == "드워프 호감" and int(sup.get("star", 0)) == 5 and Array(sup.get("fit", [])) == ["mine"] and notes.any(func(l: String) -> bool: return l.contains("드워프 갱도장")), "호감 100 + 의뢰 끝 → ★5 드워프 갱도장 (%s)" % [notes])
 	_check(run.favor_quest_day == 16, "의뢰를 마친 날 → 3일 뒤 다시")
 	run._dwarf_dawn(done, notes)
 	_check(run.sup_list.size() == 1, "보상은 한 번만")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.dwarf_favor == run.dwarf_favor and copy.favor_rewards == [60], "호감 저장")
+	_check(copy.dwarf_favor == run.dwarf_favor and copy.favor_rewards == [100], "호감 저장")

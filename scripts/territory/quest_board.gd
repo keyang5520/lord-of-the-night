@@ -587,7 +587,7 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 		var qd: QuestData = data(String(recruit_offer.id))
 		if qd != null and String(recruit_info(qd).get("kind", "")) == "hunter" and _recruit_can_offer(qd, stars):
 			return
-		if qd != null and int(recruit_info(qd).get("star", 0)) >= int(stars[0]):
+		if qd != null and int(recruit_info(qd).get("star", 0)) >= int(stars[0]) and not NOT_ON_NOTE.has(qd.id):
 			return
 		recruit_offer = {}
 	var pool: Array[QuestData] = []
@@ -604,7 +604,9 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 		if roll <= 0:
 			var info: Dictionary = recruit_info(q)
 			var person: String = String(info.name)
-			if person == "":
+			if person == "" and String(info.kind) == "sup":  # ★2~3 관리인은 쪽지에 적힌 말이 이름
+				person = q.title
+			elif person == "":
 				person = t.book.new_name("m" if rng.randf() < 0.55 else "f", rng)
 			recruit_offer = {"uid": seq, "id": q.id, "name": person}
 			seq += 1
@@ -612,6 +614,8 @@ func fill_recruit(rng: RandomNumberGenerator) -> void:
 
 
 const BRANN_NOTE: String = "rc_h_brann"
+## 쪽지로 안 오는 사람: 핀치는 3장 보상 · 리라와 루는 1막에 안 나옴
+const NOT_ON_NOTE: Array[String] = ["rc_tax_officer", "rc_hunter", "rc_wolf_child"]
 ## 그 건물이 열린 뒤에만 걸리는 영입 쪽지: 쪽지 → 건물 (은퇴한 조련사는 사냥막을 맡으러 옴)
 const NEEDS_OPEN: Dictionary = {"rc_tamer": "hunting_lodge"}
 
@@ -632,7 +636,7 @@ func _recruit_can_offer(q: QuestData, stars: Array) -> bool:
 		var who: Dictionary = recruit_info(q)
 		if String(who.get("kind", "")) == "hunter":  # 밤 동료는 이름 있는 1막 다섯뿐 (C-203 4-1): 무작위 · 뒤 막 동료 쪽지는 안 걸림. 단계는 hunters.csv note_stage
 			return String(who.get("named", "")) != "" and int(who.get("act", 0)) == 1 and int(who.get("note_stage", 0)) <= recruit_stage()
-	if recruit_gone.has(q.id) or q.stage > recruit_stage() or t.day < q.day_from:
+	if recruit_gone.has(q.id) or NOT_ON_NOTE.has(q.id) or q.stage > recruit_stage() or t.day < q.day_from:
 		return false
 	if NEEDS_OPEN.has(q.id) and not t.unlocks.is_open(String(NEEDS_OPEN[q.id])):
 		return false
@@ -659,9 +663,22 @@ func recruit_accept_block() -> String:
 	return ""
 
 
+## 이 쪽지에서 고를 수 있는 길: ★4부터 관리인은 싸우기만 (쉬운 길 글은 그 전에 받은 옛 저장이 씀)
+static func recruit_paths(qd: QuestData) -> Array[String]:
+	var info: Dictionary = recruit_info(qd)
+	return ["hard"] if String(info.get("kind", "")) == "sup" and int(info.get("star", 0)) >= 4 else ["easy", "hard"]
+
+
+## 그 길의 이름
+static func path_name(qd: QuestData, path: String) -> String:
+	if recruit_paths(qd).size() == 1 and path == "hard":
+		return "싸우기"
+	return "쉬운 길" if path == "easy" else "어려운 길"
+
+
 ## 받기: path "easy" 쉬운 길 · "hard" 어려운 길 → 손님방
 func accept_recruit(path: String) -> bool:
-	if recruit_accept_block() != "" or not path in ["easy", "hard"]:
+	if recruit_accept_block() != "" or not recruit_paths(data(String(recruit_offer.id))).has(path):
 		return false
 	recruit_active = recruit_offer.duplicate()
 	recruit_since = t.day

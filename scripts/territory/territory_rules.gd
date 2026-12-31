@@ -562,9 +562,40 @@ static func act_off(key: String) -> bool:
 ## 볼크 N레벨 이상이 대장간에 있으면 희귀 제작
 @export var smithy_rare_level: int = 8
 
+@export_group("관리인 부르는 말 (companion-roster.md 3장)")
+## ★1 ~ ★3 관리인의 이름: 맞는 건물 → [★1 견습, ★2 일손, ★3 고참]. 맨 아래 넷은 2막 몫
+@export var sup_ranks: Dictionary = {
+	"canteen": ["간 못 맞추는 식당 견습", "손 빠른 식당 일손", "손맛 좋은 식당 고참"],
+	"bakery": ["빵 태우는 빵집 견습", "새벽잠 없는 빵집 일손", "반죽에 통달한 빵집 고참"],
+	"farm": ["씨앗 흘리는 농장 견습", "흙 묻은 농장 일손", "하늘만 봐도 아는 농장 고참"],
+	"mill": ["밀가루 뒤집어쓴 방앗간 견습", "자루 잘 메는 방앗간 일손", "맷돌 소리 아는 방앗간 고참"],
+	"fishing_hut": ["미끼만 뺏기는 낚시터 견습", "끈기 있는 낚시터 일손", "물때를 아는 낚시터 고참"],
+	"forager_hut": ["길 잘 잃는 채집꾼 견습", "눈 밝은 채집꾼 일손", "숲을 꿰는 채집꾼 고참"],
+	"smokehouse": ["연기에 우는 훈제막 견습", "불 잘 지키는 훈제막 일손", "연기 냄새 밴 훈제막 고참"],
+	"lumber_yard": ["도끼 놓치는 벌목장 견습", "어깨 넓은 벌목장 일손", "숲에서 늙은 벌목장 고참"],
+	"quarry": ["제 발등 찧는 채석장 견습", "팔심 좋은 채석장 일손", "돌결 읽는 채석장 고참"],
+	"mine": ["어둠이 무서운 광산 견습", "허리 튼튼한 광산 일손", "광맥 찾는 광산 고참"],
+	"sawmill": ["톱밥 뒤집어쓴 제재소 견습", "톱질 곧은 제재소 일손", "눈대중 정확한 제재소 고참"],
+	"brick_kiln": ["불씨 꺼뜨리는 벽돌 가마 견습", "불 잘 때는 벽돌 가마 일손", "불 조절 능한 벽돌 가마 고참"],
+	"smelter": ["눈썹 태운 제련소 견습", "더위 안 타는 제련소 일손", "쇳물 다루는 제련소 고참"],
+	"smithy": ["어리숙한 대장간 견습", "망치질 고른 대장간 일손", "담금질에 밝은 대장간 고참"],
+	"carpenter": ["못 구부리는 건축소 견습", "사다리 잘 타는 건축소 일손", "집 여럿 올린 건축소 고참"],
+	"tax_office": ["셈 틀리는 장부소 견습", "계산 빠른 장부소 일손", "장부에 밝은 장부소 고참"],
+	"herb_hut": ["피 보면 어지러운 치료소 견습", "손 따뜻한 치료소 일손", "맥 잘 짚는 치료소 고참"],
+	"tavern": ["잔 깨먹는 선술집 견습", "넉살 좋은 선술집 일손", "단골 다 외우는 선술집 고참"],
+	"training_yard": ["목검에 맞는 대련장 견습", "맷집 좋은 대련장 일손", "잔뼈 굵은 대련장 고참"],
+	"hunting_lodge": ["발소리 큰 사냥막 견습", "덫 잘 놓는 사냥막 일손", "발자국 읽는 사냥막 고참"],
+	"military": ["창 거꾸로 든 군사시설 견습", "보초 잘 서는 군사시설 일손", "전장 겪은 군사시설 고참"],
+	"mana_grinder": ["손 잘 베는 마석 연마소 견습", "손끝 여문 마석 연마소 일손", "빛깔 보는 마석 연마소 고참"],
+	"alchemy_lab": ["자꾸 터뜨리는 연금 공방 견습", "저울 잘 보는 연금 공방 일손", "냄새로 아는 연금 공방 고참"],
+}
+## 1막에서 무작위 관리인의 맞는 건물로 안 뽑는 건물
+@export var act1_no_sup: PackedStringArray = PackedStringArray(["hunting_lodge"])
+## 밤에 길 잃은 사람을 데려오면 관리인이 따라올 확률 (처음 한 번은 꼭 ★1) · 그 관리인이 ★1일 확률 (나머지 ★2). 임시
+@export var lost_sup_chance: float = 0.4
+@export var lost_sup_star1: float = 0.5
+
 @export_group("배치 효율 (territory.md 4장)")
-## 새 이야기: 8일에 고르지 않은 관리인이 장날에 찾아오는 날 (C-308)
-@export var market_recruit_day: int = 10
 ## 이름 있는 관리인이 맡은 일 (C-308): 카드에 이름과 함께
 @export var sup_titles: Dictionary = {"tax_officer": "장부지기", "cook": "주방장", "blacksmith": "대장장이", "hunter": "사냥꾼", "alchemist": "의사", "wolf_child": "벌목꾼"}
 ## 감독 특수 효과 (C-052): 맞는 건물을 감독하는 동료만. 핀치 세금 +50% · 오스릭 사혈 피 +20% · 리라 고기 ×2 · 마르타 조리 ×2 + 먹은 영지민 기분 +3
@@ -679,8 +710,8 @@ static func act_off(key: String) -> bool:
 @export var dark_dwarf_day: int = 8
 @export var dark_were_day: int = 15
 @export var dark_slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
-## 사람 (★2 · ★3 감독 · 모험가): ★3은 15일부터, 값 금화 · 피 [★2, ★3]
-@export var dark_star3_day: int = 15
+## 사람 (★2 · ★3 감독 · 모험가): ★3은 상인이 오는 첫날부터 반반, 값 금화 · 피 [★2, ★3]
+@export var dark_star3_day: int = 9
 @export var dark_person_gold: Array[int] = [80, 150]
 @export var dark_person_blood: Array[int] = [10, 20]
 ## 장비 · 밤 재료 값 배율 · 수상한 소모품 · 사람 · 노예를 사면 의심

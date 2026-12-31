@@ -17,11 +17,11 @@ const HUNTER_COLUMNS: Array = [
 	["go", "", 30.0, false],
 ]
 const SUP_COLUMNS: Array = [
-	["name", "이름", 140.0, true],
+	["name", "이름", 224.0, true],
 	["star", "★", 62.0, true],
-	["fit", "맞는 건물", 110.0, false],
-	["place", "맡은 건물", 184.0, false],
-	["effect", "효과", 70.0, false],
+	["fit", "맞는 건물", 84.0, false],
+	["place", "맡은 건물", 134.0, false],
+	["effect", "효과", 62.0, false],
 	["go", "", 30.0, false],
 ]
 ## 처음 누를 때 방향: true = 큰 값이 위
@@ -180,7 +180,7 @@ func _empty(rows: VBoxContainer) -> void:
 	rows.add_child(none)
 	var how := Label.new()
 	how.name = "CompanionsHow"
-	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "관리인: 밤에 길 잃은 사람 · 구출"
+	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "밤에 길 잃은 사람을 데려오면 만날 수 있어요"
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.add_theme_font_size_override("font_size", 13)
 	how.add_theme_color_override("font_color", CozyTheme.INK2)
@@ -566,6 +566,8 @@ func _sup_detail(id: String) -> void:
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = Foremen.assigned_building(t, id)
 	m.detail_label("👁 감독: " + t.home_name(place) if not place.is_empty() else "맡은 건물 없음", 13, CozyTheme.INK).name = "DetailPlace"
+	if String(c.get("why", "")) != "":
+		m.detail_label("온 까닭: " + String(c.why), 13, CozyTheme.INK2).name = "DetailWhy"
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:
 		m.detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)

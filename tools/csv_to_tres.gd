@@ -1430,8 +1430,10 @@ func _make_main_quest(rows: Array[Dictionary], path: String) -> void:
 	for row in rows:
 		var picks: Array = []
 		for id in String(row.recruit_pick).split("|", false):
-			if QuestBoard.data(id) == null and not ResourceLoader.exists("res://data/quests/%s.tres" % id):
-				_error("메인 %s: 영입 쪽지 '%s' 없음" % [row.id, id])
+			var sup: PackedStringArray = id.split(":")  # sup:★:맞는 건물 · named:이름 있는 관리인
+			if not (sup[0] == "sup" and sup.size() == 3 and int(sup[1]) in [1, 2, 3] and TerritoryLogic.building_data(sup[2]) != null) \
+				and not (sup[0] == "named" and sup.size() == 2 and ResourceLoader.exists("res://data/quests/rc_%s.tres" % sup[1])):
+				_error("메인 %s: 찾아오는 관리인 '%s'" % [row.id, id])
 			picks.append(id)
 		table.rows.append({"id": row.id, "stage": int(row.stage), "sub": int(row.sub), "title": row.title, "goal": row.goal, "grade": int(row.grade), "unique": row.unique, "recruit_pick": picks,
 			"when": row.get("when", ""), "from": int(row.get("from", "0")), "who": row.get("who", ""), "sebas": row.get("sebas", ""), "done": row.get("done", ""),

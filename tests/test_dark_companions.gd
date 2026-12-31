@@ -140,12 +140,6 @@ func _test_notes() -> void:
 	_check(not before and board._recruit_can_offer(tamer, [3]), "은퇴한 조련사는 사냥막이 열린 뒤에만")
 	board.stage_of = stage_was
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 2 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 2 · 세라 2)")
-	# 메인 보상 후보
-	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
-	var picks4: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"]})
-	_check(picks4.all(func(id: String) -> bool:
-		var info: Dictionary = QuestBoard.recruit_info(QuestBoard.data(id))
-		return String(info.kind) == "sup" or ACT1.has(String(info.named))), "빈 칸은 관리인으로 채움")
 
 
 func _win(run: RunState, ids: Array, n: int = 1) -> void:

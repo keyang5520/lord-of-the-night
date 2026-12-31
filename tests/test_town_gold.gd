@@ -534,7 +534,17 @@ func _test_dark_merchant() -> void:
 	var first: Array = dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e))
 	dm.fill(12, t.rng)
 	_check(dm.buy_entries().map(func(e: Dictionary) -> String: return dm.entry_name(e)) != first, "올 때마다 칸을 새로 채움")
-	_check(not dm.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "person" and int(e.star) == 3), "15일 전엔 ★3 사람 없음")
+	var stars: Dictionary = {2: 0, 3: 0}
+	for i in 200:
+		dm.fill(9, t.rng)
+		for e: Dictionary in dm.buy_entries():
+			if e.kind == "person":
+				stars[int(e.star)] += 1
+	_check(stars[2] > 70 and stars[3] > 70, "첫날부터 관리인 ★2 · ★3 반반 %s" % [stars])
+	for i in 50:  # 아래 값 검사는 ★2로
+		if dm.buy_entries().any(func(e: Dictionary) -> bool: return e.kind == "person" and int(e.star) == 2):
+			break
+		dm.fill(9, t.rng)
 	t.gold = 500
 	t.blood = 50
 	var people: int = t.book.people.size()

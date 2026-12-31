@@ -28,6 +28,9 @@ static func build(scene: TerritoryScene, id: String) -> void:
 		if line != "":
 			HunterSide.add_line(side, line, 13, CozyTheme.INK, "")
 	side.add_child(_traits(info.traits))
+	var why: String = String((t.companions[id] as Dictionary).get("why", ""))
+	if why != "":
+		HunterSide.add_line(side, "온 까닭: " + why, 13, CozyTheme.INK2, "SupWhy")
 	# 배고픔 (큰 창 관리인 상세와 같은 조건 · 같은 글)
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:

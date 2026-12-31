@@ -7,7 +7,7 @@ extends PanelContainer
 const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
 const SWAP_WIDTH: float = 276.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
 const HOME_WIDTH: float = 340.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♂ ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
-const SUPERVISE_WIDTH: float = 300.0  # 감독 목록: 「마르타 농장 감독 중 → 옮김 ◎ 식당 ★★★★」
+const SUPERVISE_WIDTH: float = 340.0  # 감독 목록: 「밀가루 뒤집어쓴 방앗간 견습 ◎ 방앗간 ★」
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 30.0
 ## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)

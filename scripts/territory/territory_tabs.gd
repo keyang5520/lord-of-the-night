@@ -882,7 +882,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	tithe.name = "TitheButton"
 	var run: RunState = scene.the_run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
-		hud.popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
+		hud.popup_line(box, "드워프 호감 %d (100이고 「무너진 갱도」를 끝내면 갱도장이 옴)" % run.dwarf_favor)
 	if not _t.audit.sun_note and _t.audit.result.is_empty() and _t.day <= _t.rules.audit_day:  # 햇빛 병 진단서 (C-137, 감찰 전 한 번)
 		var note_why: String = _t.audit.note_block()
 		var note: Button = hud.popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:

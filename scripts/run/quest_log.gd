@@ -555,7 +555,7 @@ func info(id: String) -> Dictionary:
 			var path: String = String(board.recruit_active.get("path", "easy")) if board != null else "easy"
 			out.grade = recruit_grade(qd, path)
 			out.steps = [QuestBoard.recruit_task_text(qd, path)]
-			out.unique = "합류 (%s 길)" % ("어려운" if path == "hard" else "쉬운")
+			out.unique = "합류 (%s)" % QuestBoard.path_name(qd, path)
 		else:
 			out.grade = qd.grade
 			out.steps = [QuestBoard.task_text(qd)]
@@ -711,7 +711,7 @@ func _update_main(lines: Array[String]) -> void:
 
 
 
-## 단계 끝 보상 (2 · 3 · 4): 난이도 기본 보상 + 고유 + 「찾아온 사람들」
+## 단계 끝 보상 (2 · 3 · 4): 난이도 기본 보상 + 고유 + 정해진 관리인 한 명
 func _finish_stage(st: int, lines: Array[String]) -> void:
 	var row: Dictionary = stage_row(st)
 	if row.is_empty() or main_done.has(String(row.id)):
@@ -733,55 +733,56 @@ func _finish_stage(st: int, lines: Array[String]) -> void:
 	if base != "":
 		parts.insert(0, base)
 	lines.append("★ 끝: %s %s → %s" % [String(row.title), QuestRewards.skulls(grade), ", ".join(parts)])
-	var picks: Array[String] = _recruit_picks(row)
-	if not picks.is_empty():
-		recruits.append({"stage": st, "title": String(row.title), "picks": picks})
+	for spec: String in row.get("recruit_pick", []):
+		var said: String = _send_manager(spec, st - 1)
+		if said != "":
+			lines.append(said)
 
 
-## 「찾아온 사람들」 후보 3명: 이미 데려온 사람은 빼고 남은 이름 있는 ★4로 채움 (오도 → 그 밖)
-func _recruit_picks(row: Dictionary) -> Array[String]:
+## 장이 끝나 찾아오는 관리인 (고르지 않음): "sup:3:lumber_yard" = ★3 그 건물 · "named:tax_officer" = 이름 있는 ★4. 문장
+const CHAPTER_WORDS: Dictionary = {
+	"lumber_yard": ["새 영지가 사람을 받는다는 소문을 듣고 한 사람이 찾아왔습니다.", "나무는 어디서나 같은 소리로 넘어갑디다. 사람을 받는 데는 여기뿐이고."],
+	"smithy": ["남작의 징집을 피해 도망친 사람이 뒷문을 두드렸습니다.", "남작은 칼 백 자루를 치라더군요. 저는 냄비가 좋습니다."],
+}
+## 핀치가 이미 와 있으면 대신 올 사람 (이 차례로 아직 안 온 한 명)
+const CHAPTER_SPARE: Array[String] = ["rc_blacksmith", "rc_cook", "rc_alchemist"]
+
+
+func _send_manager(spec: String, chapter: int) -> String:
+	var why: String = "%d장을 끝내고 찾아옴" % chapter
+	var r: RunState = run()
+	if spec.begins_with("sup:"):
+		var fit: String = spec.get_slice(":", 2)
+		r.add_supervisor(int(spec.get_slice(":", 1)), "", fit, [], why)
+		var s: Dictionary = r.sup_list[-1]
+		var words: Array = CHAPTER_WORDS.get(fit, ["한 사람이 찾아왔습니다.", ""])
+		return "세바스: %s 이제 관리인입니다. %s %s · 맞는 건물: %s%s" % [words[0], s.name, "★".repeat(int(s.star)), TerritoryLogic.building_data(fit).display_name,
+			" 「%s」" % words[1] if String(words[1]) != "" else ""]
+	var qid: String = "rc_" + spec.trim_prefix("named:")
 	var board: QuestBoard = _t().quest_board
-	var taken: Callable = func(qid: String) -> bool:
-		var qd: QuestData = QuestBoard.data(qid)
-		if qd == null or board.recruit_gone.has(qid) or String(board.recruit_active.get("id", "")) == qid or waiting.has(qid):
-			return true
-		var named: String = String(QuestBoard.recruit_info(qd).get("named", ""))
-		if board.night_only.is_valid() and board.night_only.call(named):  # 밤에 직접 구하는 넷 (C-259)
-			return true
-		return named != "" and (run().recruited.has(named) or run().rescue_log.rescue_done.has(named) or run().hunter_list.any(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named))
-	var later: Callable = func(qid: String) -> bool:  # 뒤 막 · 예비 동료 (C-203 4-1: 1막 동료는 다섯뿐)
-		var who: Dictionary = QuestBoard.recruit_info(QuestBoard.data(qid)) if QuestBoard.data(qid) != null else {}
-		return String(who.get("kind", "")) == "hunter" and int(who.get("act", 0)) != 1
-	var out: Array[String] = []
-	for qid in row.get("recruit_pick", []):
-		if not taken.call(String(qid)) and not later.call(String(qid)):
-			out.append(String(qid))
-	if int(row.get("stage", 0)) == 2:  # 새 이야기 (C-308): 8일 아침엔 핀치와 마르타 중 하나, 남은 한 명은 10일 장날에
-		return out
-	var fill: Array[String] = ["rc_h_odo"]
-	for qd: QuestData in QuestBoard.all():
-		if qd.kind == "recruit" and qd.recruit.begins_with("named:") and int(QuestBoard.recruit_info(qd).get("star", 0)) == 4 and not fill.has(qd.id):
-			fill.append(qd.id)
-	for qid: String in fill:
-		if out.size() >= 3:
-			break
-		if not out.has(qid) and not taken.call(qid) and not _picked_before(qid) and not later.call(qid):
-			out.append(qid)
-	return out
-
-
-## 10일 장날: 8일에 고르지 않은 관리인이 찾아옴 (C-308, 새벽에 한 번)
-func market_recruit() -> void:
-	var qids: Array[String] = _recruit_picks({"stage": 2, "recruit_pick": ["rc_tax_officer", "rc_cook"]})
-	if qids.size() == 1:  # 둘 다 남았으면 8일에 아직 안 고른 것
-		recruits.append({"stage": 2, "title": "장날", "picks": qids})
-
-
-func _picked_before(qid: String) -> bool:
-	for r: Dictionary in recruits:
-		if (r.get("picks", []) as Array).has(qid):
-			return true
-	return false
+	var here: Callable = func(id: String) -> bool:
+		var named: String = String(QuestBoard.recruit_info(QuestBoard.data(id)).get("named", ""))
+		return r.recruited.has(named) or r.rescue_log.rescue_done.has(named) or waiting.has(id)
+	var opener: String = "바르그의 장부를 쓰던 사람이 제 발로 따라왔습니다."
+	if here.call(qid):
+		var spare: Array[String] = CHAPTER_SPARE.filter(func(id: String) -> bool: return not here.call(id) and String(board.recruit_active.get("id", "")) != id)
+		if spare.is_empty():
+			return ""
+		qid = spare[0]
+		opener = "바르그가 쓰러졌다는 소문을 듣고 한 사람이 찾아왔습니다."
+	if String(board.recruit_active.get("id", "")) == qid:  # 손님방에 있으면 부탁과 상관없이 합류
+		board.recruit_active = {}
+	if String(board.recruit_offer.get("id", "")) == qid:
+		board.recruit_offer = {}
+	for list: Array[String] in [board.recruit_gone, board.recruit_done]:
+		if not list.has(qid):
+			list.append(qid)
+	r.rescue_log.join_named_recruit(qid, why)
+	var qd: QuestData = QuestBoard.data(qid)
+	var info: Dictionary = QuestBoard.recruit_info(qd)
+	var fits: Array[String] = CompanionCards.fit_buildings(_t(), String(info.named))
+	return "세바스: %s 이제 관리인입니다. %s %s%s 「%s」" % [opener, info.name, "★".repeat(int(info.star)),
+		" · 맞는 건물: %s" % TerritoryLogic.building_data(fits[0]).display_name if not fits.is_empty() else "", qd.quote]
 
 
 ## 난이도 기본 보상: 금화 · 자원은 바로, 경험치는 영주 + 지금 파티, 💀3↑ 퀘스트 전리품은 화면 차례로. 문장
@@ -1077,13 +1078,14 @@ func _update_home(lines: Array[String]) -> void:
 func take_recruit(qid: String) -> String:
 	if recruits.is_empty():
 		return ""
+	var chapter: int = int(recruits[0].get("stage", 2)) - 1  # 옛 저장에 떠 있던 「찾아온 사람들」
 	recruits.pop_front()
 	var board: QuestBoard = _t().quest_board
 	if not board.recruit_gone.has(qid):
 		board.recruit_gone.append(qid)
 	if String(board.recruit_offer.get("id", "")) == qid:
 		board.recruit_offer = {}
-	var said: String = run().rescue_log.join_named_recruit(qid)
+	var said: String = run().rescue_log.join_named_recruit(qid, "%d장을 끝내고 찾아옴" % chapter)
 	if said == "":
 		waiting.append(qid)
 		_start("sq_rc_" + qid, [])

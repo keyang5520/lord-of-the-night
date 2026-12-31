@@ -230,6 +230,9 @@ var main_lost: bool = false
 var stage: int = 1
 ## 소각로 (C-201): 나그네 피를 다 마셨을 때 내일 의심에서 빼는 값
 var traveler_cut: int = 0
+## 이 밤 길 잃은 사람을 따라나선 관리인 [{star, fit, name}] (새벽에 성으로) · 런이 이어 줌 (저장 안 함): RunState.lost_person_sup
+var sup_found: Array[Dictionary] = []
+var sup_roll: Callable = Callable()
 var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
@@ -2600,7 +2603,7 @@ func to_dict() -> Dictionary:
 		"minutes": minutes, "routed": routed, "main_lost": main_lost, "returned": returned, "site": site, "pins": pins.duplicate(true), "loot": loot.duplicate(), "flags": flags.duplicate(), "guide_wolf": guide_wolf, "smoke_ready": smoke_ready, "crypt_lamp": crypt_lamp, "village_junk": village_junk.duplicate(true),
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "oath_rescues": oath_rescues.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "blood_return_left": blood_return_left, 
 		"walked": walked.duplicate(), "sun_hits": sun_hits,
-		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "wins": wins,
+		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "sup_found": sup_found.duplicate(true), "wins": wins,
 		"move_mult": move_mult, "night_length": night_length, "sun_grace": sun_grace, "no_fog": no_fog, "dread_drop": dread_drop, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "reserved": reserved.duplicate(), "home_site": home_site, "blood_pool": blood_pool, "blood_full": blood_full, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
@@ -2821,6 +2824,8 @@ static func _load_tally(d: Dictionary, night: NightMapLogic) -> void:
 	night.loyalty_change = int(d.get("loyalty_change", 0))
 	night.stage = int(d.get("stage", 1))
 	night.traveler_cut = int(d.get("traveler_cut", 0))
+	for s: Dictionary in d.get("sup_found", []):
+		night.sup_found.append({"star": int(s.star), "fit": String(s.fit), "name": String(s.name)})
 
 
 ## 키가 자리 ("<자리>" · 길 "<자리>|<자리>")인 표에서 없어진 자리 (C-320)를 뺌

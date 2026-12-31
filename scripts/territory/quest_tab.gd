@@ -89,7 +89,7 @@ func _recruit_row(a: Dictionary) -> PanelContainer:
 	if not bool(a.ready):
 		buttons.append(_button("RecruitGiveUp", "포기", func() -> void:
 			ConfirmBox.ask("%s 내보낼까요?" % BattleTypes.josa(String(a.name), "을", "를"), ["벌칙은 없습니다", "그 사람은 떠나고 다시 오지 않습니다"], func() -> void: _done(_board.give_up_recruit()))))
-	return _green_row("RecruitActive", "손님방: %s (%s)" % [String(a.name), "쉬운 길" if String(a.path) == "easy" else "어려운 길"],
+	return _green_row("RecruitActive", "손님방: %s (%s)" % [String(a.name), QuestBoard.path_name(qd, String(a.path))],
 		"%s · %s" % [QuestBoard.recruit_task_text(qd, String(a.path)), state], buttons, "RecruitProgress")
 
 
@@ -162,7 +162,7 @@ func _note(q: Dictionary) -> PanelContainer:
 	return note
 
 
-## 영입 쪽지 (노란 종이): 실루엣 · 「영입 · 이름 ★」 · 관리인 (맞는 건물) · 사연 · 쉬운 길 → 특성 [받기] · 어려운 길 → 특성 [받기]
+## 영입 쪽지 (노란 종이): 실루엣 · 「영입 · 이름 ★」 · 관리인 (맞는 건물) · 사연 · 쉬운 길 → 특성 [받기] · 어려운 길 → 특성 [받기] (★4부터 싸우기 하나)
 func _recruit_note(q: Dictionary) -> PanelContainer:
 	var qd: QuestData = QuestBoard.data(String(q.id))
 	var info: Dictionary = QuestBoard.recruit_info(qd)
@@ -187,16 +187,16 @@ func _recruit_note(q: Dictionary) -> PanelContainer:
 	box.add_child(head)
 	box.add_child(_text("「%s」" % qd.text, 11, Color(0.3, 0.22, 0.15), WIDTH - 20.0))
 	var why: String = _board.recruit_accept_block()
-	for path: String in ["easy", "hard"]:
+	for path: String in QuestBoard.recruit_paths(qd):
 		var row := HBoxContainer.new()
 		row.add_theme_constant_override("separation", 6)
-		var line := _text("%s %s: %s → %s" % ["쉬운 길" if path == "easy" else "어려운 길", QuestRewards.skulls(QuestLog.recruit_grade(qd, path)),
+		var line := _text("%s %s: %s → %s" % [QuestBoard.path_name(qd, path), QuestRewards.skulls(QuestLog.recruit_grade(qd, path)),
 			QuestBoard.recruit_task_text(qd, path), _board.trait_names(qd, path)], 11, CozyTheme.INK if path == "easy" else Color(0.5, 0.12, 0.08), WIDTH - 20.0 - BUTTON_W - 6.0)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(line)
 		var take := _button("RecruitAccept_" + path, "받기", func() -> void:
 			if _board.accept_recruit(path):
-				_done("%s 손님방에 머문다 (%s)" % [BattleTypes.josa(String(q.name), "이", "가"), "쉬운 길" if path == "easy" else "어려운 길"])
+				_done("%s 손님방에 머문다 (%s)" % [BattleTypes.josa(String(q.name), "이", "가"), QuestBoard.path_name(qd, path)])
 			else:
 				scene.refresh())
 		take.size_flags_vertical = Control.SIZE_SHRINK_CENTER

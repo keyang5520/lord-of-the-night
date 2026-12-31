@@ -22,6 +22,8 @@ func _run() -> void:
 	for id: String in ["cook", "blacksmith"]:
 		gs.run.recruited.append(id)
 	gs.run.add_supervisor(2, "한스", "canteen")
+	gs.run.add_supervisor(1, "", "mill", [], "3일 밤 숲길에서 데려옴")  # 가장 긴 이름
+	gs.run.add_supervisor(3, "", "brick_kiln")
 	gs.run.add_supervisor(3, "막시밀리안", "brick_kiln")
 	gs.run.add_supervisor(5, "명인 요리사", "canteen")
 	gs.run.add_supervisor(5, "명인 화덕장", "smelter")
@@ -77,12 +79,28 @@ func _run() -> void:
 	var order: Array = scene.picker._rows.get_children().map(func(r: Node) -> bool: return _mark(scene, String(r.name).trim_prefix("Sup_")).text.begins_with("◎"))
 	_check(order.count(true) == 3 and order.slice(0, 3) == [true, true, true], "맞는 사람 셋이 맨 앞 (%s)" % [order])
 	var box: Rect2 = scene.picker.get_global_rect()
-	_check(absf(box.size.x - SeatPicker.SUPERVISE_WIDTH) < 1.5 and Rect2(0, 0, 1152, 648).encloses(box), "목록 폭 300 · 화면 안 (%s)" % box)
+	_check(absf(box.size.x - SeatPicker.SUPERVISE_WIDTH) < 1.5 and Rect2(0, 0, 1152, 648).encloses(box), "목록 폭 340 · 화면 안 (%s)" % box)
 	for r: Node in scene.picker._rows.get_children():
 		var mark: Label = r.find_child("PickMark", true, false)
 		var at: Rect2 = mark.get_global_rect()  # 줄이 많으면 세로로 스크롤되니 가로만 봄
 		_check(at.position.x >= box.position.x and at.end.x <= box.end.x and mark.get_combined_minimum_size().x <= mark.size.x + 0.5, "별이 안 잘림 (%s)" % mark.text)
+	var mill: String = ids["밀가루 뒤집어쓴 방앗간 견습"]
+	var pick_name: Label = scene.picker.find_child("Sup_" + mill, true, false).find_child("PickName", true, false)
+	_check(_text_width(pick_name) <= pick_name.size.x + 0.5, "감독 목록: 긴 이름이 안 잘림 (%s)" % pick_name.text)
 	await _snap("sup_list")
+	scene.picker.hide_list()
+	scene.open_people("sup", mill)
+	await _frames_n(6)
+	for id: String in t.companions:
+		var cell: Label = scene.manager.find_child("RowName_" + id, true, false)
+		_check(cell != null and _text_width(cell) <= cell.size.x + 0.5, "관리인 표: 이름이 안 잘림 (%s)" % (cell.text if cell != null else id))
+	var why: Label = scene.manager.find_child("DetailWhy", true, false)
+	_check(why != null and why.text == "온 까닭: 3일 밤 숲길에서 데려옴", "상세에 온 까닭")
+	await _snap("sup_table")
+	scene.close_selection()
+	scene.selected_uid = canteen
+	scene.refresh()
+	await _frames_n(3)
 	var pct: Dictionary = {"한스": "◎ +20%", "명인 요리사": "◎ +100%"}
 	for who: String in pct:
 		scene.picker.open(canteen, "supervise")
@@ -110,6 +128,10 @@ func _put(t: TerritoryLogic, id: String, pos: Vector2i) -> int:
 	t.next_uid += 1
 	t.logistics.dirty = true
 	return int(t.buildings[-1].uid)
+
+
+func _text_width(label: Label) -> float:
+	return label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 
 
 func _mark(scene: Control, id: String) -> Label:

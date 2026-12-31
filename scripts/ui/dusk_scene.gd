@@ -190,7 +190,7 @@ func _tonight_panel() -> void:
 			var path: String = "res://data/items/%s.tres" % item_id
 			items.append("%s %d" % [(load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id, _run.inventory[item_id]])
 	_fact("소지품", ", ".join(items) if not items.is_empty() else "없음")
-	_fact("드워프 호감", "%d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor)  # C-099
+	_fact("드워프 호감", "%d (100이고 「무너진 갱도」를 끝내면 갱도장이 옴)" % _run.dwarf_favor)  # C-099
 
 
 ## 아래 띠: 왼쪽 = 지닌 피, 오른쪽 = 단추. 굴려도 늘 보임

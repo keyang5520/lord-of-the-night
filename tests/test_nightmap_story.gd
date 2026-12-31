@@ -202,8 +202,9 @@ func _test_quests() -> void:
 	lines.clear()
 	q.update(lines)
 	_check(run.territory.gold >= gold + QuestRewards.STEP_GOLD * 2 + QuestRewards.row(2).gold, "하위 단계 금화 15 × 2 + 💀2 기본 금화 (%d → %d)" % [gold, run.territory.gold])
-	_check(q.recruits.size() == 1 and not (q.recruits[0].picks as Array).is_empty(), "② 끝 → 「찾아온 사람들」 후보 (%s)" % [q.recruits])
-	var pick: String = String(q.recruits[0].picks[0])
+	_check(q.recruits.is_empty() and lines.any(func(l: String) -> bool: return l.contains("숲에서 늙은 벌목장 고참")), "② 끝 → 고르는 창 없이 벌목장 고참")
+	q.recruits.append({"stage": 2, "title": "찾아온 사람들", "picks": ["rc_cook"]})  # 옛 저장에 떠 있던 고르기
+	var pick: String = "rc_cook"
 	var said: String = q.take_recruit(pick)
 	_check(said != "" and run.territory.quest_board.recruit_gone.has(pick) and q.recruits.is_empty(), "한 명을 고름 → 합류 (또는 손님방) · 쪽지에 다시 안 나옴 (%s)" % said)
 	run.night_index = 7

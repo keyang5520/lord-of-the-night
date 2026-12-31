@@ -1050,6 +1050,10 @@ func _choose(pin: Dictionary, i: int) -> String:
 		parts.append("내일 영지민 +%d" % n)
 		paid = paid or n > 0
 		if String(pin.get("event", "")) == "lost_person":
+			var sup: Dictionary = night.sup_roll.call(night) if night.sup_roll.is_valid() else {}
+			if not sup.is_empty():
+				night.sup_found.append(sup)
+				parts.append("%s 따라나섭니다. 새벽에 성으로 옵니다" % SupNames.with_star(String(sup.name), int(sup.star)))
 			night.quest_rescued += 1  # 의뢰 「길 잃은 가족」 (C-114)
 			night.reveal_hidden("fairy_ring", "길 잃은 사람이 떨며 말한다. 「…숲 북쪽에서 아이들이 웃었어요. 혼자 있을 때만요.」")
 	if fx.has("captive"):
