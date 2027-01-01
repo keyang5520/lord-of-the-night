@@ -216,5 +216,8 @@ static func _leave(t: TerritoryLogic, n: int, stay: Array[String] = [], first: A
 		book.remove(p)
 	var lines: Array[String] = ["영지민 %d명이 짐을 쌌습니다: %s." % [going.size(), ", ".join(names)]]
 	if not going.is_empty():
-		lines.append("세바스: %s 가족이 떠나면서 '영주님은 좋은 분이었어요, 아마도'라고 하더군요." % String(going[0].name))
+		if first.has(String(going[0].name)):  # 2막: 거짓말을 들은 한나
+			lines.append("세바스: %s 먼저 떠났습니다. 아무 말도 안 하셨습니다. 식탁에 밥 한 그릇이 덮여 있더군요." % BattleTypes.josa(String(going[0].name), "이", "가"))
+		else:
+			lines.append("세바스: %s 가족이 떠나면서 '영주님은 좋은 분이었어요, 아마도'라고 하더군요." % String(going[0].name))
 	return lines
