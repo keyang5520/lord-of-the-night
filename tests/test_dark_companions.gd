@@ -74,7 +74,7 @@ func _test_data() -> void:
 	act1.sort()
 	var want: Array[String] = ACT1.duplicate()
 	want.sort()
-	_check(act1 == want and later == 8, "hunters.csv act 열: 1막 = 하겐 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
+	_check(act1 == want and later == 9,"hunters.csv act 열: 1막 = 하겐 · 브란 · 세라 · 카스 · 엘린 (나머지 %d명은 뒤 막 · 예비)" % later)
 	_check(RescueData.of("h_brann").join_star == 2 and RescueData.of("h_sera").join_star == 2 and RescueData.of("h_kas").join_star == 2 and RescueData.of("h_elin").join_star == 2, "합류 ★: 넷 다 2")
 	_check(RescueData.of("h_bram").join_star == 2 and OpeningQuest.BRAM_STAR == 2, "하겐은 지금 게임 값 ★2 그대로 (C-203 표의 ★1과 다름 → 물어볼 것)")
 	var stories: Array[StoryData] = StoryQuests.all()
@@ -392,7 +392,7 @@ func _ally(logic: DarkBattleLogic, i: int = 0) -> DarkUnit:
 
 
 func _test_branches() -> void:
-	_check(DarkTypes.branch_name("trap", "a") == "길들인 이빨" and DarkTypes.branch_name("aid", "b") == "살아 계시죠" and DarkTypes.BRANCH_NAMES.size() == 5, "갈래 이름 10 (재주 5 × 가 · 나)")
+	_check(DarkTypes.branch_name("trap", "a") == "길들인 이빨" and DarkTypes.branch_name("aid", "b") == "살아 계시죠" and DarkTypes.BRANCH_NAMES.size() == 8, "갈래 이름 16 (재주 8 × 가 · 나. 2막 셋 더함)")
 	var plain := _logic([_ally_data("trap", "", {"star": 2})], [_man("도적")])
 	_check(_ally(plain).talent_branch == "" and _ally(plain).talent_star == 2, "★2는 갈래 없음")
 	# 하겐 가: 길들인 이빨
@@ -605,6 +605,17 @@ func _test_call_hint() -> void:
 				foe.fleeing = true
 			"aid":
 				who.hp = roundi(who.data.max_hp * 0.3)
+			"shade":  # 2막 동료 셋
+				foe.pos = FIRE
+				logic.no_prey_for = 3.0
+			"howl":
+				foe.data.faction = "beast"
+				foe.pos = Vector2(200, 250)
+				_check(logic.call_hint() == null, "울음: 한 마리에는 아낌")
+				logic.add_foe(foe.data, Vector2(200, 300))
+			"drum":
+				foe.data.is_boss = true
+				foe.noticed = true
 		_check(logic.call_hint() == who, "%s: 부를 만한 순간에 반짝임" % id)
 		who.talent_cd = 1.0
 		_check(logic.call_hint() == null, "%s: 곧 스스로 쓸 재주면 안 반짝임" % id)

@@ -425,6 +425,17 @@ static func answer_visit(run: RunState, how: String) -> String:
 	return _note(run, "요나스의 가족이 마을에 자리를 잡았습니다. 어디서나 이 마을 이야기를 좋게 합니다.%s" % settle(run, fx, "좋은 소문"))
 
 
+## 2막 시험판의 시작: 요나스의 가족이 마을에 삶. lied면 한나에게 「못 봤어」라고 한 채 1막을 끝낸 것으로 (한나만)
+static func settle_trial(run: RunState, lied: bool) -> void:
+	if not lied:  # 시작값의 이야기 (jonas_end = dream): 살려 보낸 요나스가 가족과 와서 삶
+		_join(run.territory, ["한나", "요나스"], "제일 따뜻한 집", 0)
+		run.territory.book.assign_jobs()
+		return
+	run.field_flags[Flags.JONAS] = "drank"
+	run.field_flags[Flags.JONAS_END] = "lied"
+	_join(run.territory, ["한나"], "기다리는 사람이 있음", run.territory.rules.lie_lied_mood)
+
+
 static func _join(t: TerritoryLogic, names: Array, memory: String, mood: int) -> void:
 	var made: Array[Dictionary] = []
 	for row: Dictionary in JONAS_PEOPLE:

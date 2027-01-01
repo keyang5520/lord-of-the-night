@@ -25,6 +25,17 @@ const PEOPLE: Dictionary = {
 	"h_kas": ["카스", Color(0.3, 0.32, 0.4)],
 	"h_sera": ["세라", Color(0.3, 0.46, 0.32)],
 	"h_elin": ["엘린", Color(0.6, 0.56, 0.44)],
+	"astra": ["아스트라", Color(0.56, 0.6, 0.68)],
+	"h_grey": ["그레이", Color(0.46, 0.48, 0.54)],
+	"rowan": ["로완", Color(0.56, 0.42, 0.28)],
+	"otto": ["오토", Color(0.36, 0.4, 0.5)],
+	"luka": ["루카", Color(0.42, 0.46, 0.4)],
+	"isolde": ["이졸데", Color(0.66, 0.68, 0.76)],
+	"bron": ["브론", Color(0.6, 0.5, 0.42)],
+	"h_hargan": ["그림발트", Color(0.44, 0.44, 0.52)],
+	"cassian": ["카시안", Color(0.3, 0.34, 0.5)],
+	"odo": ["오도", Color(0.4, 0.46, 0.5)],
+	"evern": ["에버른", Color(0.66, 0.6, 0.5)],
 }
 const TEXT_COLOR: Color = Color(0.94, 0.9, 0.82)
 const THOUGHT_COLOR: Color = Color(0.95, 0.35, 0.35)
@@ -250,7 +261,7 @@ func _show_blank() -> void:
 func _show_line(line: Dictionary) -> void:
 	_seen += 1
 	if line.has("left"):
-		_left = String(line.left)
+		_left = _dressed(String(line.left))
 	if line.has("right"):
 		_right = String(line.right)
 	_speaker = String(line.get("who", ""))
@@ -278,6 +289,12 @@ func _show_line(line: Dictionary) -> void:
 	_box.add_theme_stylebox_override("panel", _whisper_style if _kind == "whisper" else _say_style)
 	_shown = 0.0
 	_text.visible_characters = 0
+
+
+## 왼쪽에 설 사람: 이 장에 처음부터 적힌 사람이 다시 나서면 그 옷차림 그대로 (병동의 에버른)
+func _dressed(slot: String) -> String:
+	var first: String = String(script_data.pages[_page].get("left", ""))
+	return first if _face(slot) == "" and _who(first) == slot else slot
 
 
 ## "tobin/cry" → "tobin"
@@ -308,6 +325,8 @@ func _draw_art() -> void:
 		"cellar":
 			var gs: GameStore = GameStore.now
 			opts = {"lit": gs.run.rescue_log.oath_done.size() if gs != null and gs.run != null else 0}
+		"gate_home", "gate_day", "gate_dawn":  # 2막: 되찾은 등이 마을 문에 걸려 있음
+			opts = {"hung": _page >= 0 and bool(script_data.pages[_page].get("hung", false))}
 	StoryArt.draw(_art, view, _bg, _clock, opts)
 	_draw_person(_left, Vector2(view.x * 0.2, view.y * 0.48), true)
 	_draw_person(_right, Vector2(view.x * 0.8, view.y * 0.48), false)

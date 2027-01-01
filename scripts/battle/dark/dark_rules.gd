@@ -266,7 +266,7 @@ static func kept() -> DarkRules:
 @export var prologue_bram_corner: float = 0.5
 @export var oath_bram_corner: float = 1.25
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 하겐이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
+@export var prologue_lines: Dictionary = {"act2_throw": "그레이: 「던져 봐. 이렇게.」 내던지기 ({dh_tether}번)를 누르고, 적을 누른 채 뒤로 당겼다 놓으세요.","tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 하겐이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
 @export var oath_lines: Dictionary = {"tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 화면을 누르거나 6번을 눌러 본모습을 드러내세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
@@ -322,6 +322,42 @@ static func kept() -> DarkRules:
 ## 그림자 올가미: 어둠이 이 거리 안에 있어야 · 어둠 쪽으로 당기는 거리
 @export var tether_reach: float = 140.0
 @export var tether_pull: float = 120.0
+## 내던지기 (2막 시험판, 임시): 가장 멀리 날아가는 거리 · 당긴 거리 1에 날아가는 거리 · 이만큼은 당겨야 던짐 · 지나가며 부딪히는 폭 · 나는 빠르기 · 당기는 동안 시간 비율. 휘청임은 tether_stagger
+## throw_power: 부딪힐 때마다 부딪힌 적과 던져진 적이 받는 피해 (영주 공격력 ×, 방어력 무시. 낚아채기는 snatch_power)
+@export var throw_power: float = 2.0
+## 피안개 (2막 시험판, 임시. 밤안개를 바꿈): 안에 있는 적이 N초마다 받는 피해 (영주 공격력 ×, 방어력 무시) · 그 간격. 크기와 길이는 밤안개와 같음 (smoke_*)
+@export var fog_power: float = 0.75
+@export var fog_interval: float = 1.0
+## 내던져져 피안개 안에 떨어진 적이 그 안개에서 받는 피해 배율
+@export var fog_thrown_mult: float = 2.0
+@export var throw_length: float = 320.0
+@export var throw_gain: float = 3.2
+@export var throw_min_pull: float = 18.0
+@export var throw_width: float = 38.0
+@export var throw_speed: float = 620.0
+@export var throw_time_scale: float = 0.15
+## 사냥 순서 (2막 시험판, 임시. 피의 표식을 바꿈): 몇 번째 손인가에 따른 피해 배율 (수 = 찍을 수 있는 적) · 다 찍고 첫 손까지 초 · 손과 손 사이 초
+@export var order_mults: PackedFloat32Array = PackedFloat32Array([1.0, 1.5, 2.0])
+@export var order_delay: float = 0.4
+@export var order_gap: float = 0.3
+## 실 끌기 (2막 시험판, 임시. 꼭두각시를 바꿈): 끌고 다니는 초 · 끌려오는 빠르기 · 끄는 동안 시간 비율. 같은 적 내성은 puppet_resist
+@export var string_seconds: float = 3.0
+@export var string_speed: float = 220.0
+@export var string_time_scale: float = 0.5
+## 그림자 목줄 (시험판, 임시. 불씨 삼키기 자리): 지닌 피 · 재사용 · 묶여 있는 초 · 줄 길이 · 묶인 자리에 생기는 어둠의 반지름
+@export var leash_cost: int = 2
+@export var leash_cd: float = 8.0
+@export var leash_seconds: float = 6.0
+@export var leash_length: float = 110.0
+@export var leash_dark: float = 48.0
+## 검은 울타리 (시험판, 임시. 서약의 잔 자리): 지닌 피 · 재사용 · 서 있는 초 · 최대 / 최소 길이 · 막는 두께 · 둘레 어둠의 반지름
+@export var wall_cost: int = 3
+@export var wall_cd: float = 12.0
+@export var wall_seconds: float = 5.0
+@export var wall_length: float = 260.0
+@export var wall_least: float = 40.0
+@export var wall_thick: float = 12.0
+@export var wall_dark: float = 38.0
 ## 한 획: 최대 길이 · 선에서 벨 수 있는 거리 · 낚아채기 피해 × · 긋는 동안 시간 비율 (화면) · 2명 이상 벨 때 한 명마다 지닌 피 +
 @export var stroke_length: float = 340.0
 @export var stroke_width: float = 20.0
@@ -485,7 +521,7 @@ func dawn_from_at(night_hour: float) -> float:
 
 @export_group("동료 재주 (4-2). 값 둘은 ★1 · ★2")
 ## 누가 어떤 재주를 쓰나: 이름 있는 동료 (hunters.csv id) 먼저, 없으면 직업. 단계 3에서 hunters.csv `role` 열로 옮김
-@export var role_by_named: Dictionary = {"h_bram": "trap", "h_brann": "pull", "h_sera": "torch_shot", "h_kas": "grab", "h_elin": "aid"}
+@export var role_by_named: Dictionary = {"h_bram": "trap", "h_brann": "pull", "h_sera": "torch_shot", "h_kas": "grab", "h_elin": "aid", "h_grey": "howl", "h_rowan": "drum", "h_hargan": "shade"}
 @export var role_by_job: Dictionary = {"warrior": "pull", "archer": "trap", "assassin": "grab", "healer": "aid"}
 ## 재주 대기는 전투 시작 때 이 비율만큼 남은 채 (특성 「질풍」이면 0)
 @export var talent_start_ratio: float = 0.5
@@ -594,3 +630,44 @@ func thirst_bonus(blood: int) -> float:
 	if blood <= thirst_blood_1:
 		return thirst_bonus_1
 	return 0.0
+
+
+## 2막 동료의 재주 (시험판, 임시). 울음 (그레이): 대기 · 반지름 · 짐승 / 사람이 굳는 초 · 어둠 속 공격 + / 북소리 (로완): 대기 · 이어지는 초 · 공격 +% · 느린 박자에 굳는 초
+@export var cry_cooldown: float = 12.0
+@export var cry_radius: float = 200.0
+@export var cry_beast: float = 3.0
+@export var cry_human: float = 2.0
+@export var cry_dark_attack: float = 0.3
+@export var drum_cooldown: float = 14.0
+@export var drum_seconds: float = 6.0
+@export var drum_attack: float = 25.0
+@export var drum_slow: float = 2.0
+## 정체가 드러난 뒤 (2막 시험판): 횃불을 던지기까지의 초 (불빛 속 손이 돌아오는 lit_snatch_cooldown보다 길어야 손으로 끊을 수 있음) · 무대에 놓이는 횃불 수 (간격은 flare_cooldown)
+@export var reveal_windup: float = 3.5
+@export var reveal_flares: int = 3
+## 성 앞에서 아무도 안 들켰을 때 의심으로 던지기까지의 초 (둘째 웨이브부터 웨이브마다 한 번) · 점령한 땅의 등을 껐을 때 모든 빛이 멈추는 초
+@export var reveal_suspect: float = 7.0
+@export var still_seconds: float = 8.0
+## 붉은 갓을 내린 동안 낚아채기 피해 · 던진 횃불이 타는 초와 반지름 · 2막의 붙잡기가 스스로 달려드는 거리
+@export var still_snatch: float = 1.5
+@export var reveal_life: float = 18.0
+@export var reveal_radius: float = 95.0
+@export var grab_reach: float = 180.0
+## 방패 그늘 (그림발트): 대기 · 반지름 · 이어지는 초
+@export var shade_cooldown: float = 11.0
+@export var shade_radius: float = 70.0
+@export var shade_seconds: float = 5.0
+## 4성 (이름을 부르면 다음 스킬에 이어짐): 이어지는 초 · 닿은 적의 거리 · 도발과 약화의 초 · 끄는 거리 · 어둠의 반지름과 초 · 흩어지는 거리
+@export var link_seconds: float = 8.0
+## ★4를 다시 부를 수 있을 때까지의 초
+@export var link_rest: float = 20.0
+@export var link_reach: float = 110.0
+@export var link_taunt: float = 4.0
+@export var link_drag: float = 90.0
+@export var link_shade: float = 45.0
+@export var link_shade_seconds: float = 5.0
+@export var link_scatter: float = 60.0
+## 5성 (밤에 한 번): 이어지는 초 · 함께 낚아채는 피해 배율 · 되돌리는 영주 HP
+@export var vow_seconds: float = 12.0
+@export var vow_grab_power: float = 0.7
+@export var vow_heal: float = 0.4

@@ -17,4 +17,6 @@ return {
   {"road_patrol_off","human"}, {"vigilante_off","human"}, {"empire_scout_off","human"}, {"bounty_hunter_off","human"},
   -- 시작 전투 (C-226): 은서약 군대 · 서약기사 (적 41종에는 안 셈)
   {"op_soldier","human"}, {"op_torch","human"}, {"op_archer","human"}, {"op_judge","human",true}, {"op_knight1","human"}, {"op_knight2","human"}, {"op_knight3","human"}, {"op_knight4","human"},
+  -- 2막: 이졸데 · 새 동료 셋 (적 41종에는 안 셈)
+  {"isolde","human",true}, {"h_grey","human"}, {"h_rowan","human"}, {"h_hargan","human"},
 }

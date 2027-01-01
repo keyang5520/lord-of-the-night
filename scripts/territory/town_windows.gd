@@ -382,7 +382,12 @@ static func _add_day_map(scene: TerritoryScene, layer_index: int, material: Stri
 		layer.queue_free()
 		scene.day_map = null
 		scene.refresh())
+	scene.day_map.land_said.connect(scene.add_event)
 	layer.add_child(scene.day_map)
+	if scene.the_run.in_act2():  # 누른 단추의 도움말이 땅 카드를 덮지 않게 (닫으면 refresh가 되돌림)
+		scene.hud.map_button.tooltip_text = ""
+		for row: Button in scene.todo_box.find_children("*", "Button", true, false):
+			row.tooltip_text = ""
 
 
 ## 낮 퀘스트 보상 창 (C-141 6장): 퀘스트 전리품 · 「찾아온 사람들」이 남아 있으면 그 자리에서

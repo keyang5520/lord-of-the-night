@@ -112,6 +112,7 @@ const LAMP_COLORS: Dictionary = {"west": Color(0.36, 0.62, 1.0), "north": Color(
 class Ground extends Control:
 	## 1막 원이면 지도 끝 바깥도 안개로 이어 그리는 폭 (지도 한 변의 몇 배)
 	const FOG_PAD: float = 0.3
+	var pad: float = FOG_PAD
 	var _mat: ShaderMaterial
 	var _ring: float = 0.0
 
@@ -177,7 +178,7 @@ class Ground extends Control:
 			draw_texture_rect(tex, Rect2(Vector2.ZERO, size), false)
 			return
 		var part: Vector2 = tex.get_size()
-		draw_texture_rect_region(tex, Rect2(-size * FOG_PAD, size * (1.0 + FOG_PAD * 2.0)), Rect2(-part * FOG_PAD, part * (1.0 + FOG_PAD * 2.0)), Color.WHITE, false, false)
+		draw_texture_rect_region(tex, Rect2(-size * pad, size * (1.0 + pad * 2.0)), Rect2(-part * pad, part * (1.0 + pad * 2.0)), Color.WHITE, false, false)
 
 
 ## 구름 마스크: 보이는 자리마다 둥근 빛을 찍은 작은 그림 (바뀔 때만 한 번 다시 그림)

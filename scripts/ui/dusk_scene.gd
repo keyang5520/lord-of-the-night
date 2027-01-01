@@ -74,13 +74,13 @@ func _close() -> void:
 ## 교단의 진격 (C-057): 세바스 한 줄 · 방어선 시설 · 준비 5개 (여러 개 가능)
 func _hunters_panel() -> void:
 	var r: TerritoryRules = _run.territory_rules()
-	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.defense.counter_text(), "" if _run.defense.vanguard_tonight() else " — 반격 방어전"] if _run.defense.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
+	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.defense.counter_text(), "" if _run.defense.vanguard_tonight() or bool(_run.defense.counter.get("reveal", false)) else " — 반격 방어전"] if _run.defense.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
 	var vanguard: bool = _run.defense.counter_tonight() and _run.defense.vanguard_tonight()
-	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
+	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "이졸데의 기사단: 사냥 대신 영주 집 앞에서 세 웨이브를 막습니다. 져도 이야기는 이어지지만 마을이 상하고 떠나는 사람이 늘어납니다. 둘째 웨이브부터 불빛 속에서 손을 쓰면 본 적이 횃불을 던집니다. " if bool(_run.defense.counter.get("reveal", false)) else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
-		["trap", "함정 (판자 %d · 강철 %d): 웨이브마다 덫 2개" % [r.hunters_trap_plank, r.hunters_trap_iron]],
+		["trap", String(Act2Plan.REVEAL.deny_trap) if _run.defense.free_trap() else "함정 (판자 %d · 강철 %d): 웨이브마다 덫 2개" % [r.hunters_trap_plank, r.hunters_trap_iron]],
 		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
 	_label(_run.defense.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
@@ -125,7 +125,8 @@ func _refresh() -> void:
 	if hunters:
 		_box = _section(_left, "성을 지킬 준비")
 		_hunters_panel()
-	_deploy_rows()
+	if not (hunters and _run.in_act2()):  # 2막의 성 앞 방어전: 나갈 곳이 없음
+		_deploy_rows()
 	if not hunters:  # 밤 파티 고르기 (C-168): 영주 메뉴 「파티」 창과 같은 부품. 교단의 진격 밤은 그대로 (동료 모두 부르기)
 		_box = _section(_left, "")
 		var picker := PartyPicker.new().setup(_run)
@@ -206,6 +207,7 @@ func _build_foot(hunters: bool) -> void:
 		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · %s · 다음 밤 영주 최대 HP −%d%%%s" % [FearText.gauge(-_run.territory_rules().hunters_scale[0]), _run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
 		away.custom_minimum_size = Vector2(230, 44)
 		away.disabled = _region == ""
+		away.visible = not bool(_run.defense.counter.get("reveal", false))  # 2막 공개의 밤은 사냥이 없음
 		away.pressed.connect(func() -> void:
 			_run.defense.skip_hunters()
 			_depart())

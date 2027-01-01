@@ -82,7 +82,7 @@ func _show_done() -> void:
 	add_child(_done_card)
 	_place_done()
 	_again.visible = true
-	_next.text = "메뉴로"
+	_next.text = "메뉴로" if not run.field_flags.has(Flags.ACT2_TRIAL) else "2막으로"
 
 
 ## 결과 카드: 글 상자 위 빈자리 가운데
@@ -273,6 +273,11 @@ func _leave() -> void:
 	GameStore.now.night_map = null
 	GameStore.now.field_encounter = null
 	GameStore.now.hunters_battle = false
+	if _won and GameStore.now.run.field_flags.has(Flags.ACT2_TRIAL):  # 2막 시험판: 메뉴 대신 다음 날 아침으로
+		GameStore.now.run.begin_act2()
+		GameStore.now.save_dawn()
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
+		return
 	if not _won:
 		GameStore.now.run = null
 	get_tree().change_scene_to_file(MENU_SCENE)

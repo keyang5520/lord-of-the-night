@@ -86,6 +86,16 @@ person("vigilante", {dim={tw=1.02}, legs={pants=PANT,boot=HIDE,cuff=RAGC}, arm={
     for i=0,3 do E.R({-12+i*0.8,-12.6},{-13+i,-11.6},{-14+i*1.2,-11},{-15+i*1.4,-9.6},0.4,0.4,0.1,STRAW,{k=i%2}) end
     return facing("angry",p), TN("#4A3426","#A89060","#4C3C26") end})
 
+---------------------------------------------------------------- 로완 (2막 동료): 밀짚모자 · 짧은 수염 · 허리에 멘 붉은 북. 횃불은 안 듦
+local DRUM = ramp("#E8707A","#B83444","#7C2030","#4C1622","#2C1018")
+MOVES.h_rowan = MOVES.vigilante
+person("h_rowan", {dim={tw=1.06}, legs={pants=MOSS,boot=LEATH,cuff=RAGC}, arm={up=LINEN,hand=DSKN}, gx=36,
+  coat=function(c) local S, T = c.S, c.T; skirt(c,47,2,5,1,MOSS,{k=1}); torso2(c,LINEN); vest(c,LEATH,2.4); belt(S(26.4,36.6),S(37.8,36.6),HIDE,0.9); bar(S(26.4,22.6),S(38,35),0.9,0.9,0.9,DRUM,{clip=true}) end,
+  weapon=function(h,a) return spear2(h,a,13,20,IRNR,WOOD,{fork=true}) end,
+  top=function(c) return brush(function() local q = c.T(25.4,41.4); local x, y = q[1]-c.w*0.3, q[2]; mass({{x-5.6,y-3.4},{x+5.6,y-3.4},{x+5,y+5},{x-5,y+5}}, DRUM); ball(x,y+4.8,5,1.5,DRUM,2); for i=0,4 do bar({x-5+i*2.2,y-2.6},{x-3.9+i*2.2,y+4.6},0.28,0.3,0.28,GOLD); bar({x-3.9+i*2.2,y+4.6},{x-2.8+i*2.2,y-2.6},0.28,0.3,0.28,GOLD) end; ball(x,y-3.6,5.8,2.1,LEATH,1); ball(x,y-3.9,5,1.6,IVOR,0) end) end,
+  head=function(E) local p = E.p; E.sidehair(NUTB,4,0); E.B(-0.2,-13.4,9,9,NUTB,1); E.face(DSKN); E.ear(DSKN); E.beard(NUTB,2.6,9); E.mouth(DSKN); E.shade(DSKN[3],-12); E.straw(STRAW,DRUM)
+    return facing("calm",p), TN("#5A3E2C","#A8C090","#4C5C38") end})
+
 ---------------------------------------------------------------- 석궁병
 MOVES.crossbowman = {kind="aim", muzzle=20, base={nh={28,39},sa=26}}
 for i, q in ipairs{{30,33},{32,27.6},{33,27},{29,26},{30,31},{29,37}} do MOVES.crossbowman[i] = {nh=q} end

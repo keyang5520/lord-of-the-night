@@ -78,6 +78,19 @@ static func head_label(text: String, size: int = 12) -> Label:
 	return l
 
 
+static var _tip: Theme = null
+
+
+## 밤 화면의 단추 하나에 거는 도움말 모양 (어두운 받침 + 은테). 단추 자체의 모양은 안 바꿈
+static func tip_theme() -> Theme:
+	if _tip == null:
+		_tip = Theme.new()
+		_tip.set_stylebox("panel", "TooltipPanel", box(Color(PARCH, 0.97), SILVER, 2, 8.0))
+		_tip.set_color("font_color", "TooltipLabel", INK)
+		_tip.set_font_size("font_size", "TooltipLabel", 15)
+	return _tip
+
+
 static var _theme: Theme = null
 
 

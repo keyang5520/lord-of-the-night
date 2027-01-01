@@ -102,6 +102,19 @@ var shrouded: float = 0.0
 var puppet: float = 0.0
 var puppet_spot: Vector2 = Vector2.ZERO
 var puppet_resist_until: float = -1.0
+## 「내던지기」로 날아가는 중: 남은 길 (ZERO = 안 남) · 이번에 이미 부딪힌 적
+var fly: Vector2 = Vector2.ZERO
+var fly_hits: Array[DarkUnit] = []
+## 「그림자 목줄」: 남은 초 · 묶인 자리
+var leash: float = 0.0
+var leash_spot: Vector2 = Vector2.ZERO
+
+## 싸우지 않는 물건 (거울): 동료와 적이 노리지 않음
+var scenery: bool = false
+## 5성의 약속 (2막): 이 밤에 아직 쓸 수 있나 · 이 전투에서 썼나
+var call_rest: float = 0.0  # ★4: 이름을 다시 부를 수 있을 때까지의 초
+var vow_ready: bool = false
+var vow_used: bool = false
 
 ## 화면용: 방금 맞아 번쩍이는 남은 초
 var flash: float = 0.0

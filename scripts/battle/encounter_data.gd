@@ -86,3 +86,5 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var bond: String = ""
 ## 던전 보스 방의 초 (C-324): 무대의 빛과 같은 순서로 1 = 켜짐 · 0 = 꺼짐
 @export var candles: PackedInt32Array = []
+## 2막 시험판에서만 켜는 새 손동작 (lantern은 「2막 시작」의 밤 지도도 씀): throw = 그림자 올가미 대신 「내던지기」 · fog = 밤안개 대신 「피안개」 · order = 피의 표식 대신 「사냥 순서」 · string = 꼭두각시 대신 「실 끌기」 · leash = 불씨 삼키기 자리에 「그림자 목줄」 · wall = 서약의 잔 자리에 「검은 울타리」 · lantern · bell = 등 훔치기 ① ② (GimmickLantern · GimmickBellLantern) · cloud = 등을 훔쳐 주인전이 유리하게 시작 · revealed = 정체가 드러난 뒤 (본 적이 횃불을 던짐). 비면 1막 그대로
+@export var hands: PackedStringArray = []

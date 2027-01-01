@@ -28,7 +28,7 @@ signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
 
-const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "elite", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "baron", "patrol", "rescue", "dwarf_quest", "base_quest", "ambush", "core", "side_fight"]
+const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "elite", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "baron", "patrol", "rescue", "dwarf_quest", "base_quest", "ambush", "core", "side_fight", "lamp", "land_guard", "land_lord", "land_raid", "fortress"]
 static var KIND_NAMES: Dictionary = GameText.dict("night_map_logic", "KIND_NAMES")
 ## 핀 아이콘 묶음 (C-053 · C-141): ⚔ 사냥 · ☠ 강적 · 👤 사람 · ⛺ 쉼터 · ? 수수께끼 · ♛ 강한 몹 · ✦ 서브 퀘스트 (⚔ 조우 · 다음 단계 자리)
 const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt", "church": "hunt", "wolfpack": "hunt", "caravan": "hunt", "patrol": "hunt",
@@ -36,7 +36,7 @@ const PIN_GROUPS: Dictionary = {"beast": "hunt", "bandit": "hunt", "ruin": "hunt
 	"traveler": "people", "convoy": "people", "lost": "people", "abduct": "people", "village_task": "side",
 	"breath": "rest", "spring": "rest", "altar": "rest", "gather": "rest", "treasure": "rest", "peddler": "rest", "base": "rest",
 	"twig_small": "rest", "twig_good": "rest", "twig_great": "rest",
-	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "clue": "mystery", "trap_box": "side", "boss": "boss", "core": "boss", "side": "side", "side_fight": "side"}
+	"event": "mystery", "grave": "mystery", "trap": "mystery", "scout": "mystery", "clue": "mystery", "trap_box": "side", "boss": "boss", "core": "boss", "side": "side", "side_fight": "side", "lamp": "elite", "land_guard": "elite", "land_lord": "boss", "land_open": "people", "land_raid": "elite", "fortress": "boss"}
 const GROUP_ICONS: Dictionary = {"hunt": "⚔", "elite": "☠", "people": "👤", "rest": "⛺", "mystery": "?", "boss": "♛", "side": "✦"}
 const GROUP_NAMES: Dictionary = {"hunt": "사냥", "elite": "강적", "people": "사람", "rest": "쉼터", "mystery": "수수께끼", "boss": "강적", "side": "서브 퀘스트"}
 ## 잔가지 끝 핀 (C-117): 길이 1 · 2 · 3칸 → 등급
@@ -130,7 +130,7 @@ var trap_cleared: bool = false
 var checkpoint_slain: bool = false
 ## 서장 (C-139 · C-146, RunState가 넣음): 서 줄기 1~5칸 한 줄 · 분노 멈춤 · 송곳니 굴은 하겐이 파티에 있어야
 var west_only: bool = false
-## 1막 원: 성 둘레 1띠 바깥을 막음 (TerritoryRules act1_off의 far_land). 2막에서는 끔
+## 1막 원: 성 둘레 1띠 바깥을 막음 (TerritoryRules act1_off의 far_land). 2막 시험판에서는 땅마다 따로 엶 (_act2_open)
 var ringed: bool = false
 ## 까닭 = 네 땅의 주인이 저마다 켜 둔 꺼지지 않는 등 (글은 모두 가안). 땅마다 처음 누를 때 한 줄 (LAMP_FIRST) · 그 뒤 · 큰길이 열린 뒤 옆길
 const RING_LINE: String = "주인의 등이 켜져 있다. 숨을 어둠이 없다."
@@ -314,7 +314,33 @@ func ring_open(site_id: String) -> bool:
 	var s: Dictionary = map.site(site_id)
 	if s.is_empty() or (band_of(site_id) <= 1 and (String(s.get("kind", "")) != "hidden" or core_site(site_id))):
 		return true
+	if _act2_open(s):
+		return true
 	return String(s.get("realm", "")) == "east" and String(s.get("kind", "")) == "trunk" and int(s.trunk_k) <= east_road_end(flags)
+
+
+## 2막에 열린 땅 (Act2Plan): 처음엔 등이 있는 14칸까지 줄기만, 등을 훔치면 2띠의 옆 가지까지
+func _act2_open(s: Dictionary) -> bool:
+	var realm: String = String(s.get("realm", ""))
+	var road: String = Act2Plan.road_of(flags, realm) if realm != "" else ""
+	if road == "":
+		return false
+	if String(s.get("kind", "")) == "trunk":
+		return int(s.trunk_k) <= (int(Act2Plan.land(realm).road_end) if Act2Plan.duel_of(flags, realm) == "" else 99)
+	return road == Act2Plan.DARK and String(s.get("kind", "")) != "hidden" and band_of(String(s.id)) <= 2
+
+
+## 2막에 처음 걷는 줄기 (8 ~ 13칸): 결판 전에는 싸움이 없음
+func quiet_road(at: String) -> bool:
+	var s: Dictionary = map.site(at)
+	if flags.has(Flags.ACT2) and site_realm(at) == "east" and String(s.get("kind", "")) == "trunk" and int(s.trunk_k) > 20:  # 백야 요새로 가는 길
+		return true
+	return String(s.get("kind", "")) == "trunk" and int(s.trunk_k) > RING_END_K and String(s.get("role", "")) == "" and Act2Plan.road_of(flags, site_realm(at)) != ""
+
+
+## 원 바깥으로 열린 땅이 바뀌었는지 보는 표 (화면이 열린 칸을 기억해 둘 때)
+func open_mark() -> String:
+	return "%d|%s" % [east_road_end(flags), "|".join(Act2Plan.ORDER.map(func(realm: String) -> String: return Act2Plan.road_of(flags, realm) + Act2Plan.duel_of(flags, realm)))]
 
 
 ## 동료 전용 재료의 옆길 자리인가 (1막 원 안에도 있음, field-play.md 16장)
@@ -351,7 +377,7 @@ func _tell_ring_end(at: String) -> void:
 	var key: String = Flags.TOLD + "ring_end"
 	if not ringed or west_only or flags.has(key) or site_kind(at) != "trunk" or int(map.site(at).get("trunk_k", 0)) != RING_END_K:
 		return
-	if site_realm(at) == "east" and east_road_end(flags) > 0:
+	if (site_realm(at) == "east" and east_road_end(flags) > 0) or Act2Plan.road_of(flags, site_realm(at)) != "":
 		return
 	flags[key] = true
 	message.emit(RING_END_LINES)
@@ -1044,7 +1070,7 @@ func familiar_key_text(site_id: String) -> String:
 
 ## 이 핀 전투의 [자동] 잠금 이유 ("" = 켤 수 있음): 강한 몹 · 결전 · 서장 전투 · 익숙하지 않은 땅
 func auto_lock_text(pin: Dictionary, lesson: int = 0) -> String:
-	if String(pin.get("kind", "")) in ["boss", "core"] or lesson != 0 or pin.has("oath_rescue"):
+	if String(pin.get("kind", "")) in ["boss", "core", "land_guard", "land_lord", "land_raid", "fortress"] or lesson != 0 or pin.has("oath_rescue"):
 		return AUTO_LOCK_HARD
 	return familiar_key_text(pin_site(pin))
 
@@ -1088,12 +1114,12 @@ func instant_asking() -> bool:
 func choice_asking() -> bool:
 	if returned or is_waiting_battle():
 		return false
-	return pin_here().has("village_after") or pin_here().has("road_after") or must_choose_event(pin_here()) != null  # 부탁 전투 뒤 고르기 (C-322)도
+	return pin_here().has("village_after") or pin_here().has("road_after") or pin_here().has("land_after") or must_choose_event(pin_here()) != null  # 부탁 전투 뒤 고르기 (C-322)도
 
 
 ## 고르기 전에 떠나려 할 때 한 줄
 func choice_line() -> String:
-	return "여기서 어떻게 할지 먼저 고르세요" if pin_here().has("village_after") or pin_here().has("road_after") else CHOICE_ASK_LINE
+	return "여기서 어떻게 할지 먼저 고르세요" if pin_here().has("village_after") or pin_here().has("road_after") or pin_here().has("land_after") else CHOICE_ASK_LINE
 
 
 ## 그 핀이 꼭 골라야 하는 글 이벤트면 그 이벤트, 아니면 null
@@ -1577,6 +1603,8 @@ static var CLUE_TEXT: Dictionary = GameText.dict("night_map_logic", "CLUE_TEXT")
 ## 강한 몹 · 핵심부가 잠겨 있으면 여는 조건 한 줄 ("" = 열림). 경계 강적은 늘 열림 · 문지기는 그 영지 흔적 clue_need · 핵심부는 문지기 처치
 func strong_lock_reason(site_id: String) -> String:
 	var realm: String = site_realm(site_id)
+	if Act2Plan.duel_of(flags, realm) != "" and site_role(site_id) in ["gate", "core"]:  # 2막 결판
+		return ""
 	match site_role(site_id):
 		"elite":  # 서쪽 잿빛 송곳니 (C-120): 튜토리얼 밤 동안은 흔적 셋을 따라가야 굴이 열림 (튜토리얼이 끝나면 늘 열림)
 			if realm == "west" and fang_too_early() and tutorial_clue_count() >= TUTORIAL_CLUES.size():
@@ -2309,6 +2337,10 @@ func pin_title() -> String:
 	if pin.kind == "base":
 		var town_text: String = String(SmallVillageData.of(site).get("text", ""))
 		return "%s\n%s%s" % [String(map.site(site).name), town_text + "\n" if town_text != "" else "", role_note(site)]
+	if pin.has("land_after"):
+		return "%s\n무릎을 꿇은 주인이 미라벨의 말을 기다린다." % String(pin.title)
+	if pin.kind == "land_open":
+		return "%s\n%s" % [String(pin.title), String(Act2Plan.land(String(pin.land)).guard.open)]
 	if pin.has("road_after"):
 		return "%s\n%s" % [String(pin.title), String(pin.prep_won)]
 	if pin.has("village_after"):

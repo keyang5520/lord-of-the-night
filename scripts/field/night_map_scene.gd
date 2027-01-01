@@ -290,6 +290,8 @@ func _ready() -> void:
 	if not fresh:
 		_play_oath()  # 새 이야기 (C-228): 서약 장면 → 짧은 싸움 · 큰 울음소리
 		_ask_oath_slot()
+	if _night.returned and _story_layer != null:  # 장면을 본 뒤 끝 (2막 요새)
+		return
 	if _night.returned:  # 결전이 끝나 돌아옴 (C-119)
 		_end_night()
 		return
@@ -679,19 +681,19 @@ func _ring_radius() -> float:
 	return _rings[0]
 
 
-## 원 바깥으로 열린 동쪽 큰길 칸들. 열린 끝이 바뀔 때만 다시 셈 (그릴 때마다 묻는 값)
+## 원 바깥으로 열린 칸들 (동쪽 큰길 · 2막에 열린 땅). 열린 끝이 바뀔 때만 다시 셈 (그릴 때마다 묻는 값)
 var _road_cache: Array[String] = []
-var _road_cache_end: int = -1
+var _road_cache_end: String = "-"
 
 
 func _open_road() -> Array[String]:
-	var end: int = NightMapLogic.east_road_end(_night.flags) if _night.ringed else 0
+	var end: String = _night.open_mark() if _night.ringed else ""
 	if end == _road_cache_end:
 		return _road_cache
 	_road_cache_end = end
 	_road_cache = []
 	var out: Array[String] = _road_cache
-	if end == 0:
+	if end == "":
 		return out
 	for s in _night.map.sites:
 		if _night.band_of(String(s.id)) > 1 and _night.site_open(String(s.id)):
@@ -733,6 +735,10 @@ func _lamps() -> Array[Array]:
 		var at: Vector2 = _castle_at() + ((next.pos as Vector2) - _castle_at()).normalized() * (_ring_radius() + LAMP_OUT)
 		if realm == "east" and NightMapLogic.east_road_end(_night.flags) > 0:
 			at = _night.map.site("e_t23").pos
+		if Act2Plan.lamp_of(_night.flags, realm) == Act2Plan.STOLEN:  # 2막: 훔쳐 온 등
+			continue
+		if Act2Plan.road_of(_night.flags, realm) != "":
+			at = _night.map.site(String(Act2Plan.land(realm).lamp_site)).pos
 		out.append([at, NightMapArt.LAMP_COLORS[realm]])
 	return out
 
@@ -1836,25 +1842,27 @@ func draw_map(c: Control) -> void:
 	_draw_tour(c)
 	if _night.is_warning():  # 04:00부터 지도 가장자리가 붉어짐 (field.md 2장)
 		c.draw_rect(map_rect, Color(0.8, 0.15, 0.1, 0.8 if _night.is_dawn() else 0.5), false, 6.0)
-	if _full_map and not _familiar.is_empty():  # 범례 (C-163): 왼쪽 아래 [-] [+] 줄 (C-309) 위
+	if _full_map and not _familiar.is_empty() and _familiar_legend_shown():  # 범례 (C-163): 왼쪽 아래 [-] [+] 줄 (C-309) 위
 		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, map_rect.size.y - 96), FAMILIAR_LEGEND, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.95, 0.75, 0.75))
 	var realm: String = rule_realm()
+	var low: float = 8.0 if _run != null and _run.in_act2() else 0.0  # 2막: 왼쪽 위 영주 상자에 안 걸리게 조금 아래로
 	if realm != "":  # 방향 규칙 한 줄 (C-097): 마우스를 올린 자리, 아니면 지금 자리의 영지. 왼쪽 위 작은 줄 아래 흐리게
 		var info: Dictionary = NightMapData.REALMS[realm]
 		var words: String = "%s · %s" % [info.name, info.rule]
-		_band(c, Rect2(map_rect.position + Vector2(10, 84), Vector2(NightMapArt.font(15).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0, 23)), info.color)
-		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(24, 100), words, HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x - 40.0, 15, (info.color as Color).lightened(0.5))
+		_band(c, Rect2(map_rect.position + Vector2(10, 84 + low), Vector2(NightMapArt.font(15).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 24.0, 23)), info.color)
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(24, 100 + low), words, HORIZONTAL_ALIGNMENT_LEFT, map_rect.size.x - 40.0, 15, (info.color as Color).lightened(0.5))
 	var sus_line: String = sus_realm_line(realm)
 	if sus_line != "":  # 의심 효과 한 줄 (C-161): 규칙 줄 아래
-		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 120), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color(1.0, 0.6, 0.5, 0.8))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 120 + low), sus_line, HORIZONTAL_ALIGNMENT_LEFT, 780, 15, Color(1.0, 0.6, 0.5, 0.8))
 	if _night.alarm > 0 or realm == "north":  # 북 경보 종 (C-097)
 		var bell: String = "🔔 경보 %d/%d" % [_night.alarm, _night.rules.alarm_max]
-		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, 140 if sus_line != "" else 120), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 15, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
+		c.draw_string(NightMapArt.font(15), map_rect.position + Vector2(16, (140 if sus_line != "" else 120) + low), bell, HORIZONTAL_ALIGNMENT_LEFT, 160, 15, Color(1.0, 0.55, 0.25) if _night.alarm >= _night.rules.alarm_max else Color(1.0, 0.85, 0.5, 0.9))
 	_draw_range(c)
 	var near: Array[String] = _near_now()
 	_draw_road_lines(c, near)
 	_draw_preview(c)
 	_draw_sites(c, near)
+	_draw_lamp_pins(c)
 	_draw_name_tags(c)
 	_draw_goal(c)
 	_draw_first_step(c)
@@ -2066,6 +2074,11 @@ func _hover_lines(id: String) -> PackedStringArray:
 	return lines
 
 
+## 전체 지도의 「밝은 길」 줄을 지도 위에 쓰나 (2막 낮 지도는 아래 설명에)
+func _familiar_legend_shown() -> bool:
+	return true
+
+
 ## 규칙 한 줄을 보여 줄 영지: 마우스를 올린 자리, 아니면 지금 자리 (성이면 없음)
 func rule_realm() -> String:
 	if _hover != "" and _night.site_realm(_hover) != "":
@@ -2137,7 +2150,10 @@ func _draw_faces(c: Control) -> void:
 		if _full_map:
 			_draw_realm_box(c, realm, String(info.short) + (" ☀" if label.ends_with("☀") else ""))
 		else:
-			c.draw_string(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, Color((info.color as Color).lightened(0.3), 0.7))
+			var act2: bool = _run != null and _run.in_act2()
+			if act2:  # 땅 색에 안 묻히게 검은 테
+				c.draw_string_outline(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, 5, NightMapArt.INK)
+			c.draw_string(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, Color((info.color as Color).lightened(0.45 if act2 else 0.3), 1.0 if act2 else 0.7))
 
 
 ## 전체 지도 옆의 영지 상자: 「은갈기 부족령 · 가 본 곳 14 / 151」 (C-214)
@@ -2314,6 +2330,7 @@ func _update_mask() -> void:
 	_mask.show_spots(spots, clear)
 	if _open_mask != null:
 		_open_mask.show_spots(opening[0], opening[1], opening[2])
+	_ground.pad = 1.0 if _run != null and _run.in_act2() else NightMapArt.Ground.FOG_PAD  # 2막 「전체」는 더 멀리 보여 안개도 더 넓게
 	_ground.set_ring(_castle_at(), _ring_radius() if _night.ringed else 0.0)
 	_ground.set_lamps(_lamps())
 
@@ -2480,6 +2497,8 @@ func _draw_name_tags(c: Control) -> void:
 		var strong: bool = String(s.role) != "base" and _night.strong_state(id) != "slain"
 		var crowned: bool = strong and _night.strong_state(id) == "open" and _zoom_step < ZOOM_AROUND
 		var box: Rect2 = _tag_box(id, Vector2(width, 22), crowned)
+		if _run != null and _run.in_act2() and _hud_rects().any(func(r: Rect2) -> bool: return r.intersects(box)):  # 떠 있는 창 밑으로 삐져나오지 않게
+			continue
 		if not map_rect.intersects(box):
 			continue
 		c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.88), MoonTheme.BLOOD if strong else MoonTheme.INK3, 1, 0), box)
@@ -2716,6 +2735,17 @@ func _draw_first_step(c: Control) -> void:
 
 
 ## 오늘의 목표 (C-320): 하나만 뛰는 고리와 이름표
+func _draw_lamp_pins(c: Control) -> void:
+	for id: String in _night.pins:  # 2막: 아직 안 훔친 이웃의 등
+		if String(_night.pins[id].kind) != "lamp" or _night.pin_at(id).is_empty():
+			continue
+		var tex: Texture2D = FrontierCards.lamp_art(_night.site_realm(id))
+		var box: Vector2 = FrontierCards.LAMP_CELL * (1.0 if _full_map else 2.0)
+		var at: Vector2 = _site_pos(id)
+		_draw_glow(c, at, box.y * 0.9, Color(1.0, 0.8, 0.4, 0.7))
+		c.draw_texture_rect(tex, Rect2((at - box / 2.0).round(), box), false)
+
+
 func _draw_goal(c: Control) -> void:
 	if not _goal_shown():
 		return
@@ -2733,6 +2763,8 @@ func _draw_goal(c: Control) -> void:
 
 ## 전체 지도: 그림의 네 변을 어둠으로 흐려 양옆 땅과 이어지게
 func _draw_map_edge(c: Control) -> void:
+	if _night.ringed and _run != null and _run.in_act2():  # 안개가 화면 끝까지 이어져 흐릴 변이 없음
+		return
 	var land := Rect2(_origin(), Vector2.ONE * _span())
 	var dark := Color(NightMapArt.OUTSIDE, 1.0)
 	var clear := Color(NightMapArt.OUTSIDE, 0.0)
@@ -3538,7 +3570,7 @@ var _story_layer: CanvasLayer
 func _play_pending_story() -> void:
 	var path: String = _night.story_pending
 	_night.story_pending = ""
-	if path == "" or not ResourceLoader.exists(path):
+	if path == "" or (path != Act2Plan.ENDING and not ResourceLoader.exists(path)):
 		return
 	var layer := CanvasLayer.new()
 	layer.layer = 40
@@ -3553,8 +3585,11 @@ func _play_pending_story() -> void:
 		return
 	var story := StoryScene.new()
 	story.name = "NightStory"
-	story.setup(load(path))
-	story.finished.connect(layer.queue_free)
+	story.setup(load(path) as StoryScript if path != Act2Plan.ENDING else Act2Plan.take_scene(_run, "cassian"))
+	story.finished.connect(func() -> void:
+		layer.queue_free()
+		if path == Act2Plan.ENDING:  # 요새를 넘은 밤은 여기서 끝
+			_end_night())
 	layer.add_child(story)
 
 

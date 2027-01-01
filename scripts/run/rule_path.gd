@@ -124,5 +124,7 @@ static func line(t: TerritoryLogic) -> String:
 의심 %d부터 일 +%d%% · 피 +%d · 의심 +%d%s" % [t.rules.fear_band[band(t)], roundi(float(t.rules.fear_eff[next]) * 100.0), t.rules.fear_blood[next], t.rules.fear_word[next], " · 도주" if next >= 2 else ""]
 			return text
 		"love":
+			if t.secret.baron_gone:  # 2막: 결전은 끝남. 공개 뒤에는 의심도 없음
+				return "자애: 이웃의 요구가 절반" + ("" if t.secret.revealed else " · 의심이 하루 %d 저절로 식음" % int(t.secret.scale_effect("sus_decay", 0)))
 			return "자애: 의심이 하루 %d 저절로 식음 · 결전에 마을 사람이 따라나섬" % int(t.secret.scale_effect("sus_decay", 0))
 	return ""

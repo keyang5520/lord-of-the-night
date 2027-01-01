@@ -139,6 +139,16 @@ static func repair_cost(t: TerritoryLogic, data: BuildingData) -> Dictionary:
 	return need
 
 
+## 건물 하나 반파 · 영지민 n명이 떠남 (2막 성 앞 방어전이 씀)
+static func damage_one(t: TerritoryLogic, b: Dictionary) -> String:
+	return _half(t, b)
+
+
+## stay = 안 떠나는 사람 · first = 먼저 떠나는 사람 (이름) · gone을 주면 떠난 사람의 기록을 담아 줌 (2막: 그 사람으로 돌아오게)
+static func send_off(t: TerritoryLogic, n: int, stay: Array[String] = [], first: Array[String] = [], gone: Array = []) -> Array[String]:
+	return _leave(t, n, stay, first, gone)
+
+
 ## 반파 · 시설 부서짐 (C-057): 정비 공사 = 원래 재료의 30% (그동안 일 멈춤). 레벨은 그대로
 static func _half(t: TerritoryLogic, b: Dictionary, facility: bool = false) -> String:
 	var data: BuildingData = TerritoryLogic.building_data(String(b.id))
@@ -180,10 +190,14 @@ static func _burn(t: TerritoryLogic, b: Dictionary) -> String:
 
 
 ## 떠나는 영지민: 기분이 가장 낮은 사람부터, 같은 집 가족은 함께. 보고 문장
-static func _leave(t: TerritoryLogic, n: int) -> Array[String]:
+static func _leave(t: TerritoryLogic, n: int, stay: Array[String] = [], first: Array[String] = [], gone: Array = []) -> Array[String]:
 	var book: ResidentBook = t.book
 	var sorted: Array[Dictionary] = book.people.duplicate()
 	sorted.sort_custom(func(a: Dictionary, c: Dictionary) -> bool: return book.mood(a) < book.mood(c))
+	if not stay.is_empty():
+		sorted = sorted.filter(func(p: Dictionary) -> bool: return not stay.has(String(p.name)))
+	if not first.is_empty():
+		sorted = sorted.filter(func(p: Dictionary) -> bool: return first.has(String(p.name))) + sorted.filter(func(p: Dictionary) -> bool: return not first.has(String(p.name)))
 	var going: Array[Dictionary] = []
 	for p in sorted:
 		if going.size() >= n:
@@ -193,9 +207,10 @@ static func _leave(t: TerritoryLogic, n: int) -> Array[String]:
 		going.append(p)
 		for id: int in p.get("family", []):
 			var other: Dictionary = book.by_id(id)
-			if not other.is_empty() and not going.has(other) and int(other.get("home", 0)) == int(p.get("home", 0)):
+			if not other.is_empty() and not going.has(other) and not stay.has(String(other.name)) and int(other.get("home", 0)) == int(p.get("home", 0)):
 				going.append(other)
 	var names: PackedStringArray = []
+	gone.append_array(going.duplicate(true))  # 관계가 지워지기 전의 기록
 	for p in going:
 		names.append(String(p.name))
 		book.remove(p)

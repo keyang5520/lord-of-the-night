@@ -28,7 +28,7 @@ const ROLE_NAMES: Dictionary = {
 ## 동료 재주 (4-2): id → 이름. 누가 무엇을 쓰는지는 DarkRules.role_by_named · role_by_job
 ## ★3 갈래 이름 (C-203 4-2, 임시): 재주 → [가 (어둠 쪽), 나 (불빛 쪽)]
 const BRANCH_NAMES: Dictionary = {"trap": ["길들인 이빨", "터지는 덫"], "pull": ["등을 맡긴다", "칼값"], "torch_shot": ["젖은 화살", "정확한 셈"],
-	"grab": ["남의 목", "빚 독촉"], "aid": ["잠드는 향", "살아 계시죠"]}
+	"grab": ["남의 목", "빚 독촉"], "aid": ["잠드는 향", "살아 계시죠"], "howl": ["무리의 목소리", "달을 등지고"], "drum": ["느린 박자", "진군 박자"], "shade": ["깊은 그늘", "세워 둔 문"]}
 
 
 static func branch_name(talent: String, branch: String) -> String:
@@ -41,15 +41,17 @@ static func branch_name(talent: String, branch: String) -> String:
 const CALL_MISS: Dictionary = {
 	"trap": "덫 놓을 어둠이 없어요", "pull": "불빛 안에 적이 없어요", "torch_shot": "끌 횃불이 없어요",
 	"grab": "달아나는 적이 없어요", "aid": "다친 사람도, 켜진 불도 없어요",
+	"howl": "울음을 들을 짐승이 가까이 없어요", "drum": "북을 칠 상대가 없어요", "shade": "막아설 상대가 없어요",
 }
 ## 지금이 부를 만한 순간인 까닭 (카드가 반짝일 때 설명 상자에, C-223)
 const CALL_HINT: Dictionary = {
 	"trap": "다친 동료에게 적이 다가와요", "pull": "적이 모두 불빛 안이에요", "torch_shot": "횃불이 적을 지키고 있어요",
 	"grab": "적이 달아나고 있어요", "aid": "동료가 위험해요",
+	"howl": "울음에 굳을 적이 모여 있어요", "drum": "모두 힘껏 칠 때예요", "shade": "어둠이 하나도 없어요",
 }
 ## 부를 만한 동료가 여럿이면 앞의 것 하나만 반짝임
-const CALL_HINT_ORDER: Array[String] = ["aid", "grab", "trap", "torch_shot", "pull"]
-const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기"}
+const CALL_HINT_ORDER: Array[String] = ["aid", "grab", "trap", "torch_shot", "pull", "shade", "howl", "drum"]
+const TALENT_NAMES: Dictionary = {"trap": "덫 놓기", "pull": "끌어내기", "torch_shot": "횃불 쏘기", "grab": "붙잡기", "aid": "응급 처치 · 향 피우기", "howl": "울음", "drum": "북소리", "shade": "방패 그늘"}
 ## 전투 시작 (2-8): 먼저 공격 · 선제 · 기습당함
 enum Start { FIRST, AMBUSH, ENEMY_FIRST }
 ## stages.csv lights의 종류 → 값 (무대에 놓는 고정 빛)

@@ -1,5 +1,5 @@
 {
-	"_comment": "대화창 도트 초상: 표정 id → 그림 (tools/building_art/talk_people.py가 만듦). 세바스는 늘 왼쪽 · 미라벨은 늘 오른쪽. 세바스 표정은 sebas_ 붙은 id",
+	"_comment": "대화창 도트 초상: 표정 id → 그림 (tools/building_art/talk_people.py · 2막 사람들은 talk_act2.py가 만듦). 세바스는 늘 왼쪽 · 미라벨은 늘 오른쪽. 세바스 표정은 sebas_ 붙은 id",
 	"sebas": "res://assets/portraits/sebas.png",
 	"sebas_smile": "res://assets/portraits/sebas_smile.png",
 	"sebas_stern": "res://assets/portraits/sebas_stern.png",
@@ -42,6 +42,16 @@
 	"hanna": "res://assets/portraits/hanna.png",
 	"liese": "res://assets/portraits/liese.png",
 	"jonas": "res://assets/portraits/jonas.png",
+	"astra": "res://assets/portraits/astra.png",
+	"h_grey": "res://assets/portraits/grey.png",
+	"odo": "res://assets/portraits/odo.png",
+	"isolde": "res://assets/portraits/isolde.png",
+	"bron": "res://assets/portraits/bron.png",
+	"h_hargan": "res://assets/portraits/hargan.png",
+	"cassian": "res://assets/portraits/cassian.png",
+	"rowan": "res://assets/portraits/rowan.png",
+	"evern": "res://assets/portraits/evern.png",
+	"evern_bed": "res://assets/portraits/evern_bed.png",
 	"varg": "res://assets/portraits/varg.png",
 	"niko": "res://assets/portraits/niko.png",
 	"doctor": "res://assets/portraits/doctor.png"

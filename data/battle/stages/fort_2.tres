@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_w4ao6"]
+
+[resource]
+script = ExtResource("1_w4ao6")
+id = "fort_2"
+display_name = "백야 요새 — 거울의 방 (2)"
+region = "fort"
+site = "fort"
+pin_kinds = PackedStringArray()
+backdrop = "fort_mirror"
+light_kinds = PackedStringArray("campfire", "campfire")
+light_spots = PackedVector2Array(600, 180, 690, 320)
+light_radii = PackedFloat32Array(140, 140)
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(590, 160, 620, 220, 680, 300, 700, 350, 650, 250)
+enemy_roles = PackedStringArray("", "", "", "", "")

@@ -3,9 +3,12 @@ extends "res://scripts/field/night_map_scene.gd"
 ## 낮에 보는 밤의 땅 지도 (C-222, screens.md 「낮 지도 창」): 시계 상자의 「지도 (M)」. 밤 지도 화면의 그리기를 그대로 쓰고 이동 · 행동만 뺀 것.
 ## 길 · 강한 몹 · 포탈 거점 · 흔적처럼 이미 정해진 것만 보임 (무작위 무리는 밤마다 새로). 런 · 영지는 아무것도 바꾸지 않음.
 ## 재료를 하나 받으면 (C-318, 연구 창의 빨간 재료) 그 재료를 얻는 칸에 청록 고리, 나머지 칸은 흐리게.
+## 2막 시험판: 양옆에 땅 카드 (FrontierCards)가 붙고, 거기서만 오늘 밤 갈 땅을 고름.
 ## 끌기 · WASD · 화살표 = 옮겨 보기 · 휠 = 확대 (마우스 자리 기준, 밤 지도와 같은 함수 C-309) · M · Esc · ✕ = 닫기
 
 signal closed
+## 땅 카드에서 한 일의 글 (2막)
+signal land_said(text: String)
 
 const LEGEND: String = "♛ 강적 (빨강 = 지금 싸울 수 있음 · 회색 = 잠김)   ⬢ 포탈 거점 (보라 = 열림)   ⬟ 핵심부   👣 흔적이 있는 쪽\n주황 점선 = 하룻밤에 다녀올 수 있는 끝   ·   보통 무리 · 보물은 밤마다 바뀌어 나가야 보입니다"
 ## 1막 원일 때: 핵심부 · 흔적은 원 바깥이라 뺌
@@ -38,6 +41,8 @@ var _arrow_at: String = ""
 ## 흐린 칸 · 고리와 마우스 상자를 그리는 겹 (지도 겹 위에 차례로)
 var _dim_layer: MarkLayer
 var _mark_layer: MarkLayer
+## 2막의 땅 카드 (없으면 null)
+var _cards: FrontierCards
 
 
 ## 지도 위에 덧그리는 겹
@@ -57,6 +62,8 @@ func setup(run: RunState, evening: bool, p_material: String = "", have: int = 0,
 	_look = _map_pos(_night.site)  # 이 창은 늘 「옮겨 본 곳」을 봄 (영주를 따라가지 않음)
 	_look_on = true
 	_mat = p_material
+	if _mat == "" and run.in_act2():
+		_zoom_step = ZOOMS.size() - 1  # 땅 카드와 함께 전체로
 	_have = have
 	_want = want
 	if _mat != "":
@@ -188,6 +195,8 @@ func _build_ui() -> void:
 	var legend := Label.new()
 	legend.name = "LegendText"
 	legend.text = (RING_LEGEND if _night.ringed else LEGEND) if _mat == "" else MARK_LEGEND + "\n" + _material_line()
+	if _mat == "" and _run.in_act2():  # 땅 카드가 왼쪽 아래를 쓸 수 있어 지도 위 한 줄을 여기로
+		legend.text += "   ·   " + FAMILIAR_LEGEND
 	legend.add_theme_font_size_override("font_size", 13)
 	legend.add_theme_color_override("font_color", MoonTheme.INK2)
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -199,9 +208,30 @@ func _build_ui() -> void:
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(b)
 		_zoom_buttons.append(b)
-	bottom.size = Vector2(map_rect.size.x - 24, 0)
-	bottom.position = Vector2(12, map_rect.end.y - 8 - bottom.get_combined_minimum_size().y)
+	if _mat == "" and _run.in_act2():  # 설명 두 줄은 [?]를 눌러야 펼쳐짐
+		legend.visible = false
+		var ask := _tool("?", "지도 기호 설명", func() -> void:
+			legend.visible = not legend.visible
+			_place_legend(bottom))
+		ask.name = "LegendAsk"
+		ask.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ask)
+	_place_legend(bottom)
+	if _mat == "" and _run.in_act2():
+		_cards = FrontierCards.new()
+		_cards.setup(_run)
+		_cards.acted.connect(_act_land)
+		_cards.settled.connect(_redraw)
+		add_child(_cards)
 	_zoom_changed()
+
+
+## 아래 설명 상자: 설명이 접혀 있으면 단추만 오른쪽 아래에
+func _place_legend(bottom: PanelContainer) -> void:
+	var open: bool = (bottom.find_child("LegendText", true, false) as Control).visible
+	var need: Vector2 = bottom.get_combined_minimum_size()
+	bottom.size = Vector2(map_rect.size.x - 24 if open else need.x, 0)
+	bottom.position = Vector2(12 if open else map_rect.end.x - 12 - need.x, map_rect.end.y - 8 - need.y)
 
 
 ## 배경 그림 · 구름 · 지도 겹 (포탈 지도 C-335도 같이 씀)
@@ -229,6 +259,23 @@ func _build_map() -> void:
 	_map_view.clip_contents = true
 	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_map_view)
+
+
+## 땅 카드의 단추 (2막): 한 일을 적용하고 지도를 다시 그림
+func _act_land(realm: String, id: String, sure: bool = false) -> void:
+	if id == "fold" and not sure:  # 되돌릴 수 없음
+		_cards.hush()
+		ConfirmBox.ask(String(Act2Plan.CARD.fold_ask) % String(Act2Plan.land(realm).short), Act2Plan.CARD.fold_notes, _act_land.bind(realm, id, true), _cards.refresh, {"yes_text": String(Act2Plan.CARD.fold), "no_text": String(Act2Plan.CARD.fold_no), "danger": true})
+		return
+	var said: String = Act2Plan.card_act(_run, realm, id)
+	if said == "":
+		return
+	land_said.emit(said)
+	_night = _run.day_map()
+	_hover = ""
+	_update_visible()
+	_cards.refresh()
+	_redraw()
 
 
 func _add_layer(node_name: String, paint: Callable) -> MarkLayer:
@@ -322,13 +369,56 @@ func close() -> void:
 func _zoom_changed() -> void:
 	_look_on = true
 	_look = _clamped(_look)
+	if _cards != null:
+		_cards.set_open(_full_map)
 	for i in _zoom_buttons.size():
 		_zoom_buttons[i].set_pressed_no_signal(i == _zoom_step)
 	_redraw()
 
 
-## 전체로 볼 땐 위 한 줄 · 아래 설명에 안 가리게 그 사이에 맞춤
+## 땅 카드가 가리는 것은 안 그림: 영지 상자 (남쪽 카드와 같은 자리) · 왼쪽 위 방향 규칙 줄 · 「밝은 길」 (아래 설명에 적음)
+func _draw_realm_box(c: Control, realm: String, label: String) -> void:
+	if _cards == null:
+		super._draw_realm_box(c, realm, label)
+
+
+func _familiar_legend_shown() -> bool:
+	return _cards == null
+
+
+## 이름표가 땅 카드 · 아래 설명 밑에 깔리지 않게
+func _hud_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = super._hud_rects()
+	if _cards != null:
+		for box in _cards.covers():
+			out.append(box.grow(3.0))
+		out.append(Rect2(0, FULL_BOTTOM - 8.0, map_rect.size.x, map_rect.size.y - FULL_BOTTOM + 8.0))
+	return out
+
+
+## 지도 끝 (동쪽 줄기 끝)의 이름이 카드에 걸리면 카드 안쪽으로 밀어 세움
+func _tag_box(id: String, size: Vector2, crowned: bool = false) -> Rect2:
+	if _cards == null or not _full_map:
+		return super._tag_box(id, size, crowned)
+	var pos: Vector2 = _site_pos(id)  # 「전체」에서는 표시가 작으니 바로 곁에
+	var near: float = _radius() + 5.0
+	var spots: Array[Vector2] = [pos + Vector2(-size.x / 2.0, near), pos + Vector2(-size.x / 2.0, -near - size.y), pos + Vector2(near, -size.y / 2.0), pos + Vector2(-near - size.x, -size.y / 2.0)]
+	var box: Rect2 = _free_box(id, spots, size)
+	for cover in _cards.covers():
+		if cover.intersects(box):
+			box.position.x = cover.end.x + 6.0 if cover.position.x < map_rect.size.x / 2.0 else cover.position.x - 6.0 - box.size.x
+	box.position.y = minf(box.position.y, FULL_BOTTOM - 10.0 - box.size.y)
+	return box
+
+
+func rule_realm() -> String:
+	return "" if _cards != null else super.rule_realm()
+
+
+## 전체로 볼 땐 위 한 줄 · 아래 설명에 안 가리게 그 사이에 맞춤. 2막의 땅 카드가 있으면 카드 사이에
 func _full_box() -> Rect2:
+	if _cards != null:
+		return Rect2(FrontierCards.SIDE, FULL_TOP, map_rect.size.x - FrontierCards.SIDE * 2.0, FULL_BOTTOM - FULL_TOP)
 	return Rect2(map_rect.position.x, FULL_TOP, map_rect.size.x, FULL_BOTTOM - FULL_TOP)
 
 
@@ -367,7 +457,7 @@ func _hover_lines(id: String) -> PackedStringArray:
 		return lines
 	var pin: Dictionary = _night.pin_at(id)
 	var head: String = String(_night.map.site(id).get("name", id))
-	if not pin.is_empty() and String(pin.kind) in ["boss", "core", "clue", "beast"]:
+	if not pin.is_empty() and String(pin.kind) in ["boss", "core", "clue", "beast", "lamp", "land_guard", "land_lord", "land_open"]:
 		head += " · " + String(pin.get("title", NightMapLogic.KIND_NAMES.get(pin.kind, pin.kind)))
 		if _night.fight.danger(pin) > 0:
 			head += " " + NightMapLogic.danger_text(_night.fight.danger(pin))

@@ -208,6 +208,52 @@ func start_test_run(path: String) -> Array[String]:
 	return warn
 
 
+## 저장을 두는 곳을 바꿈. "" = 본편, "act2_" = 「2막 시작 (시험판)」. 타이틀로 돌아오면 늘 본편으로 (TitleScene)
+var saves_prefix: String = ""
+
+
+func use_saves(prefix: String) -> void:
+	if prefix == saves_prefix:
+		return
+	saves_prefix = prefix
+	save_path = user_file(prefix + "save.json")
+	suspend_path = user_file(prefix + "suspend.json")
+	dawn_path = user_file(prefix + "dawn.json")
+	dawn_prev_path = user_file(prefix + "dawn_prev.json")
+	manual_path = user_file(prefix + "manual.json")
+
+
+const ACT2_SAVES: String = "act2_"
+const ACT2_START: String = "res://data/run/act2_start.json"
+
+
+## 「2막 시작 (시험판)」: 1막을 평균치로 막 이긴 판. ending = 엔딩부터, 아니면 다음 날 아침부터. 본편 저장은 안 건드림
+## lied = 요나스를 마시고 한나에게 거짓말한 판
+func start_act2_trial(ending: bool, lied: bool = false) -> Array[String]:
+	use_saves(ACT2_SAVES)
+	var warn: Array[String] = start_test_run(ACT2_START)
+	LieThread.settle_trial(run, lied)
+	run.field_flags[Flags.ACT2_TRIAL] = true
+	if not ending:
+		run.field_flags[Flags.ACT1_BARON + String(EndingText.BARON_CHOICES[1].id)] = true
+		run.begin_act2()
+	save_dawn()
+	return warn
+
+
+## 시험판을 하던 곳부터. 저장이 없으면 false
+func continue_act2_trial() -> bool:
+	use_saves(ACT2_SAVES)
+	if load_run():
+		return true
+	use_saves("")
+	return false
+
+
+func has_act2_trial() -> bool:
+	return FileAccess.file_exists(user_file(ACT2_SAVES + "save.json"))
+
+
 ## 새 게임의 맨 앞: 시작 전투 「붉은달 성의 밤」을 아직 안 끝냈나. 도중에 껐다 켜면 그 전투 처음부터
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const OPENING_DUE: String = "opening_battle"

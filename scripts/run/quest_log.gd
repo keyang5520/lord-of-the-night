@@ -222,6 +222,8 @@ func current_sub(nf: Dictionary = {}) -> Dictionary:
 ## 할 일 줄 한 칸: 「장부에 오르기 · 에버른 가 공부 0/3 — 셋 다 외움 · 또는 7일 06:00  💀💀」 ("" = 없음, 서장은 opening이)
 func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 	var st: int = stage(nf)
+	if run().in_act2() and run().act_over == "":
+		return Act2Plan.line(run(), nf)  # 2막은 단계표 대신 Act2Plan
 	if st == 0:
 		return ""
 	if st == 1:
@@ -238,6 +240,8 @@ const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4
 const OATH_SITES: Dictionary = {"c1p": "w_t7", "c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
 
 func main_site(nf: Dictionary = {}) -> String:
+	if run().in_act2():
+		return Act2Plan.goal_site(run(), nf)
 	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
 		return run().opening.night_site()
 	if stage(nf) >= 2:
@@ -247,6 +251,8 @@ func main_site(nf: Dictionary = {}) -> String:
 
 ## 끝 조건 (툴팁)
 func main_goal(nf: Dictionary = {}) -> String:
+	if run().in_act2():
+		return Act2Plan.goal(run(), nf)
 	if stage(nf) >= 2:
 		return String(main_now(nf, not nf.is_empty()).goal)
 	var sub: Dictionary = current_sub(nf)

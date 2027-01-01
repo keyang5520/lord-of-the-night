@@ -40,6 +40,8 @@ func counter_text() -> String:
 	var run: RunState = _r()
 	if counter.is_empty():
 		return ""
+	if bool(counter.get("reveal", false)):
+		return String(Act2Plan.REVEAL.tonight)
 	var army: String = String((((load(RunState.FRONTIER_MAP) as NightMapData).finale as Dictionary).get(String(counter.realm), {}) as Dictionary).get("army", "이웃 군대"))
 	if vanguard_tonight() and not run.territory.secret.hunters_tonight:
 		return "오늘 밤 남작의 선발대가 옵니다"
@@ -75,10 +77,14 @@ func _hunters_day() -> int:
 func hunters_prep_block(key: String) -> String:
 	var run: RunState = _r()
 	var r: TerritoryRules = run.territory_rules()
+	if key == "trap" and free_trap():
+		return ""
 	match key:
 		"barrier":
 			return "" if run.territory.blood >= r.hunters_barrier_blood else "피 %d 필요" % r.hunters_barrier_blood
 		"donation":
+			if bool(counter.get("reveal", false)):
+				return "기사단에는 안 통함"
 			return "" if run.territory.gold >= r.hunters_donation_gold else "금화 %d 필요" % r.hunters_donation_gold
 		"trap":
 			return "" if run.territory.plank >= r.hunters_trap_plank and run.territory.steel >= r.hunters_trap_iron else "판자 %d · 강철 %d 필요" % [r.hunters_trap_plank, r.hunters_trap_iron]
@@ -123,6 +129,11 @@ func _reserve_companions() -> Array[String]:
 	return list
 
 
+## 2막에서 부인한 밤: 에버른이 번 시간에 함정을 값 없이 깖 (첫 웨이브도 약해짐)
+func free_trap() -> bool:
+	return bool(counter.get("reveal", false)) and String(_r().field_flags.get(Flags.ACT2_REVEAL, "")) == "denied"
+
+
 ## [성을 지킨다]: 준비 비용을 내고 3웨이브 방어 시작. 식사 · HP 가득 · 사냥 없음
 func start_hunters(prep: Dictionary) -> void:
 	var run: RunState = _r()
@@ -137,7 +148,7 @@ func start_hunters(prep: Dictionary) -> void:
 		run.territory.holiday_day = run.territory.day + 1
 	if paid.has("donation"):
 		run.territory.gold -= r.hunters_donation_gold
-	if paid.has("trap"):
+	if paid.has("trap") and not free_trap():
 		run.territory.plank -= r.hunters_trap_plank
 		run.territory.steel -= r.hunters_trap_iron
 	var reserves: Array[String] = []
@@ -167,6 +178,8 @@ func start_hunters(prep: Dictionary) -> void:
 	if counter_tonight():  # 반격 방어전 (C-119): 그 영지 군대 3웨이브 (교단의 진격 화면을 씀)
 		hunters["counter"] = String(counter.realm)
 		hunters["waves"] = _counter_waves()
+		if bool(counter.get("reveal", false)):
+			hunters["reveal"] = true
 		if vanguard_tonight():
 			hunters["vanguard"] = true
 			if run.field_flags.has(Flags.AUDIT7 + "powder"):  # 7일 밤 마차 바닥의 화약 자국 (C-260): 길목을 알고 덫을 미리 깖
@@ -176,6 +189,8 @@ func start_hunters(prep: Dictionary) -> void:
 func defense_title() -> String:
 	if bool(hunters.get("vanguard", false)):
 		return "남작의 선발대"
+	if bool(hunters.get("reveal", false)):
+		return String(Act2Plan.REVEAL.title)
 	return "반격 방어전" if hunters.has("counter") else "교단의 진격"
 
 
@@ -197,6 +212,11 @@ func hunters_encounter(wave: int = -1) -> EncounterData:
 	if bool(hunters.get("vanguard", false)):
 		encounter.enemy_hp_mult = BaronRules.kept().vanguard_mult[0] * ErrandEffects.soften(run.field_flags, "vanguard")
 		encounter.enemy_atk_mult = BaronRules.kept().vanguard_mult[1]
+	if bool(hunters.get("reveal", false)):
+		encounter.enemy_hp_mult = float(Act2Plan.REVEAL.mult[0])
+		encounter.enemy_atk_mult = float(Act2Plan.REVEAL.mult[1])
+	if run.in_act2():
+		encounter.hands = PackedStringArray(Act2Plan.hands(run.field_flags)) + run.still_hand()
 	encounter.gimmicks = true
 	encounter.carried_blood = run.carried_blood
 	var full: Array[UnitData] = []  # 웨이브의 적은 옛 다섯 칸에 안 묶임
@@ -268,6 +288,7 @@ func finish_hunters() -> Array[String]:
 	run.rescue_log.open_rescues(run.current_day())  # 방어전 밤도 하룻밤으로 셈 (C-259)
 	run.rescue_log.rescue_dawn(run.current_day() + 1, lines)
 	run.rescue_log.rescue_rumors(run.current_day() + 1, lines)
+	Act2Plan.dawn(run, lines)
 	hunters = {}
 	run.night_done = true
 	run.departed = true
@@ -289,6 +310,8 @@ func _counter_waves() -> Array[Dictionary]:
 	var run: RunState = _r()
 	if bool(counter.get("vanguard", false)):
 		return BaronPlan.vanguard_waves(run)
+	if bool(counter.get("reveal", false)):
+		return Act2Plan.reveal_waves(hunters.get("prep", {}), free_trap())
 	var fin: Dictionary = (load(RunState.FRONTIER_MAP) as NightMapData).finale.get(String(counter.realm), {})
 	var battles: Array = fin.get("battles", [])
 	var boss: bool = bool(counter.get("finale", false))
@@ -306,6 +329,9 @@ func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 	var run: RunState = _r()
 	if bool(counter.get("vanguard", false)):
 		return _finish_vanguard(held, prep)
+	if bool(counter.get("reveal", false)):
+		counter = {}
+		return Act2Plan.finish_reveal(run, held, prep)
 	var r: FieldRules = load("res://data/field/rules.tres")
 	var map: NightMapData = load(RunState.FRONTIER_MAP)
 	var realm: String = String(counter.get("realm", hunters.get("counter", "")))
@@ -371,7 +397,7 @@ func to_dict() -> Dictionary:
 
 func load_dict(d: Dictionary) -> void:
 	var ct: Dictionary = d.get("counter", {})
-	counter = {} if ct.is_empty() else {"day": int(ct.day), "realm": String(ct.realm), "finale": bool(ct.get("finale", false)), "vanguard": bool(ct.get("vanguard", false))}
+	counter = {} if ct.is_empty() else {"day": int(ct.day), "realm": String(ct.realm), "finale": bool(ct.get("finale", false)), "vanguard": bool(ct.get("vanguard", false)), "reveal": bool(ct.get("reveal", false))}
 	hunters = d.get("hunters", {})
 	if hunters.has("done_days"):  # JSON은 숫자를 실수로
 		hunters["done_days"] = Array(hunters.done_days).map(func(x: Variant) -> int: return int(x))

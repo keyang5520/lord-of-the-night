@@ -89,7 +89,7 @@ const LOWER_TEXT: String = "낮추는 길: 영주 집 서재에서 헌금 −10 
 ## 8일부터는 **다음 날 밤 교단의 진격** 예고 (그때까지 100에서 멈춤), 그 밖 (8일 전 두 번째 · 진 뒤 쉬는 날)은 99에서 멈춤
 func add(amount: int, source: String = "기타") -> void:
 	var t: TerritoryLogic = _terr()
-	if amount == 0:
+	if amount == 0 or revealed:
 		return
 	if crusade_pending() or hunters_tonight:
 		return  # 교단이 오기로 함: 100에서 멈춤
@@ -109,7 +109,7 @@ func gain_of(amount: int) -> int:
 ## 이미 셈이 끝난 양을 그대로 더함 (gain_of를 거친 값의 합 · 빼기)
 func raise(amount: int, source: String) -> void:
 	var t: TerritoryLogic = _terr()
-	if amount == 0:
+	if amount == 0 or revealed:
 		return
 	var before: int = t.suspicion
 	t.suspicion = clampi(t.suspicion + amount, 0, 100)
@@ -123,6 +123,8 @@ func raise(amount: int, source: String) -> void:
 		t.suspicion = int(scale_effect("embrace", 90))
 		ledger[source] = int(ledger.get(source, 0)) + (t.suspicion - before)
 		_say("세바스: 아가씨, 마을 사람들이 교회 사람들 앞에서 입을 모아 영주님을 감쌌습니다. (의심 → %d, 한 번뿐)" % t.suspicion)
+		return
+	if baron_gone:  # 2막: 100이어도 교단은 안 옴 (대가는 정체가 드러나는 날, 아직 안 만듦)
 		return
 	if t.day >= t.rules.hunters_from_day and t.day > hunters_rest_until and hunters_warned_day < 0 and before < t.rules.hunters_warn:
 		hunters_warned_day = t.day  # 경고 한 번 없이 단숨에 닿았으면 하루를 줌
@@ -650,8 +652,14 @@ func daily(report: Array[String]) -> void:
 
 
 ## 남작의 눈: 감찰 뒤로는 소문을 캐묻는 사람이 마을에 남아, 의심이 저절로 식지 않고 새벽마다 오름
+## 2막: 남작이 졌으니 캐묻는 사람도, 그 말을 듣고 올 교단의 진격도 없음 (저장은 RunState가 깃발로 되살림)
+var baron_gone: bool = false
+## 2막: 정체가 드러남. 의심은 더 안 움직임 (저장은 RunState가 깃발로 되살림)
+var revealed: bool = false
+
+
 func watched() -> bool:
-	return _terr().day >= _terr().rules.suspicion_watch_day
+	return not baron_gone and _terr().day >= _terr().rules.suspicion_watch_day
 
 
 ## 하루 끝에 저절로 식는 의심 (감찰 뒤에는 자애만)
@@ -846,7 +854,7 @@ func morning(lines: Array[String]) -> void:
 	elif crusade_pending():
 		lines.append("세바스: 교단 도착까지 하루. %s" % ("방어 시설을 손보시죠." if t.defense_ready() else "함정에 쓸 판자와 강철을 챙겨 두시죠."))  # C-305
 	# 수배 단계 경고 (80↑): 하루 한 번
-	if t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight and not crusade_pending():
+	if not baron_gone and t.suspicion >= r.hunters_warn and t.day >= r.hunters_from_day - 1 and hunters_warned_day != t.day and not hunters_tonight and not crusade_pending():
 		hunters_warned_day = t.day
 		lines.append("세바스: 국경 너머 교회에서 아가씨 이야기를 한다더군요. (%s %d · %s — 100이 되면 다음 날 밤 교단이 옵니다. %s)" % [gauge_name(), t.suspicion, stage_name(), LOWER_TEXT])
 	if trial_open():

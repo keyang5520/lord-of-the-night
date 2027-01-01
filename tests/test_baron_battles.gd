@@ -105,7 +105,7 @@ func _test_switch() -> void:
 		var unit: UnitData = load("res://data/enemies/" + file) as UnitData
 		if unit != null and unit.gimmick != "":
 			kinds[unit.gimmick] = unit.display_name
-	_check(kinds.size() == 9, "강한 몹 여덟과 촛불지기 (C-324)에 장치 하나씩 %s" % str(kinds))
+	_check(kinds.size() == 13, "강한 몹 여덟과 촛불지기 (C-324), 2막의 아스트라 · 오도 · 브론 · 이졸데에 장치 하나씩 %s" % str(kinds))
 
 
 func _test_bell() -> void:

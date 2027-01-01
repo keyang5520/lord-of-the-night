@@ -90,7 +90,7 @@ static func refresh_todos(scene: TerritoryScene) -> void:
 		TodoCard.note(scene.todo_box, "WatchLine", scene.terr.secret.watch_line(), 13)
 	if not scene.day_done and scene.terr.secret.watched() and scene.terr.suspicion >= scene.terr.rules.suspicion_todo_from and scene.terr.secret.tithe_day != scene.terr.day:
 		var why: String = scene.terr.secret.tithe_block_reason()
-		var alms: Button = todo_row(scene, scene.todo_box, "TitheTodo", "교회 헌금 · 의심 −%d" % scene.terr.rules.tithe_value, "", CozyTheme.ROSE, Callable(), "하루 한 번. 의심이 100이 되면 다음 날 밤 교단이 옵니다")
+		var alms: Button = todo_row(scene, scene.todo_box, "TitheTodo", "교회 헌금 · 의심 −%d" % scene.terr.rules.tithe_value, "", CozyTheme.ROSE, Callable(), "하루 한 번. 의심이 100이 되면 다음 날 밤 교단이 옵니다" if scene.the_run == null or not scene.the_run.in_act2() else "하루 한 번. 의심은 감찰의 날까지 남아 있어요")
 		var pay: Button = todo_button(scene, alms, "TithePay", "금화 %d" % scene.terr.secret.tithe_cost(), func() -> void:
 			scene.add_event(scene.terr.secret.pay_tithe())
 			scene.refresh())
@@ -127,6 +127,23 @@ static func _add_main_line(scene: TerritoryScene, quests: QuestLog, box: VBoxCon
 			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if parts.size() > 1:
 			_todo_note(scene, "MainGoal", parts[1], box)
+		return false
+	if scene.the_run.in_act2():  # 2막 (Act2Plan): 땅 카드를 쓸 일이 있는 날은 누르면 지도, 그 밑에 할 일과 지금 상태
+		var act2: PackedStringArray = quests.main_line().split(" — ", true, 1)
+		var open_map: Callable = func() -> void: TownWindows.open_day_map(scene)
+		todo_row(scene, box, "MainQuest", act2[0], "", CozyTheme.GRAPE, open_map if Act2Plan.on_map(scene.the_run) and not scene.day_done else (func() -> void: TownWindows.open_journal(scene)), quests.main_goal())
+		_todo_note(scene, "MainGoal", act2[1], box)
+		if not scene.day_done:
+			for job: Dictionary in Act2Plan.todos(scene.the_run):
+				var opens: String = String(job.get("open", ""))
+				var press: Callable = open_map
+				if opens == "journal":
+					press = func() -> void: TownWindows.open_journal(scene)
+				elif opens != "":
+					press = func() -> void: EveningFlow.ask_act2(scene, opens)
+				todo_row(scene, box, "LandTodo_%d" % box.get_child_count(), String(job.text), String(job.right), CozyTheme.ROSE if bool(job.hot) else CozyTheme.GRAPE, press, String(Act2Plan.TODO.tip) if opens == "" else "", CozyTheme.ROSE if bool(job.hot) else CozyTheme.INK)
+			if Act2Plan.light_line(scene.the_run) != "":
+				TodoCard.note(box, "MirrorLine", Act2Plan.light_line(scene.the_run), 13)
 		return false
 	var stage: Dictionary = quests.stage_row(quests.stage())
 	var sub: Dictionary = quests.current_sub()
