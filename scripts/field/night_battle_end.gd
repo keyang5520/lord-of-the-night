@@ -44,6 +44,7 @@ func lost(pin: Dictionary, at: String, routs: bool) -> void:
 			_back_home(String(Act2Plan.SAID.raid_lost if bool(pin.get("keep", false)) else Act2Plan.SAID.retake_lost))
 		"fortress":
 			night.flags[Flags.ACT2_EASED] = int(night.flags.get(Flags.ACT2_EASED, 0)) + 1  # 질 때마다 다음 밤이 조금 쉬워짐
+			night.flags[Flags.ACT2_FELL] = true  # 값은 새벽에 (Act2Plan._fort_toll)
 			_back_home(String(Act2Plan.SAID.fort_lost))
 		"land_guard", "land_lord":  # 2막 결판: 그 밤은 끝, 다음 밤 다시 (세 번째면 접어 둔 땅)
 			night.flags[Flags.ACT2_FOUGHT] = true

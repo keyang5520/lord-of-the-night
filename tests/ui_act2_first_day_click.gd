@@ -125,7 +125,7 @@ func _run() -> void:
 	gs.night_map = run.make_night_map()
 	change_scene_to_file("res://scenes/field/night_map.tscn")
 	await _frames(20)
-	_check(gs.night_map.site == "w_t7" and String(gs.night_map.pin_at("w_t14").get("kind", "")) == "lamp", "늑대 부락에서 시작하고 14칸에 등이 있음")
+	_check(gs.night_map.site == "w_t11" and String(gs.night_map.pin_at("w_t14").get("kind", "")) == "lamp", "마차가 내려 준 11칸에서 시작하고 14칸에 등이 있음")
 	_check(_find("HowlScene") == null, "1막에서 본 울음소리 장면이 또 안 나옴")
 	await create_timer(2.0).timeout
 	await _shot("7_night.png")

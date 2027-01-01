@@ -28,6 +28,7 @@ func _go() -> void:
 	_test_light()
 	_test_mornings()
 	_test_toll()
+	_test_front()
 	_test_gone()
 	_test_chiefs()
 	if"all" in OS.get_cmdline_user_args():  # 밤을 여러 번 만드는 느린 것 (-- all)
@@ -421,6 +422,45 @@ func _test_toll() -> void:
 	_check(Act2Plan._fits(run, "asker:some") and Act2Plan._fits(run, "home:요나스"), "시험판의 마을에 요나스가 삶")
 
 
+## 남쪽부터 고르기 · 둘째 땅은 정문으로 · 요새에서 진 값 · ★3도 약속
+func _test_front() -> void:
+	print("[남쪽부터 · 정문으로 · 요새에서 진 값]")
+	var run: RunState = _day(0, {}, 0, true)
+	_check(Act2Plan.pick(run, "south") != "" and Act2Plan.target(run.field_flags) == "south" and not Act2Plan.can_pick(run, "west"), "남쪽부터 고를 수 있음")
+	Act2Plan.depart(run)
+	_check(Act2Plan.road_of(run.field_flags, "west") == "", "나가도 서쪽이 저절로 안 골라짐")
+	run = _day(0, {"south": "ally"}, 0, true)
+	_check(Act2Plan.next_land(run.field_flags) == "west" and Act2Plan.can_front(run, "west"), "남은 서쪽은 정문으로도 갈 수 있음")
+	run = _day(0, {"west": "occupy"}, 0, true)
+	for key: String in Act2Plan.demand_cost(run, "south"):
+		run.territory.gain(key, 300)
+	var gold: int = run.territory.gold
+	_check(Act2Plan.card_act(run, "south", "front") != "" and run.territory.gold < gold, "정문: 요구를 낮에 들어줌")
+	_check(Act2Plan.step(run) == "guard" and Act2Plan.line(run).contains("비켜") and run.deploy_site == "s_t14", "그 밤 바로 결판: %s" % Act2Plan.line(run))
+	_check(Act2Plan.SCENES.has("south_asked") and Act2Plan.SCENES.has("west_asked"), "정문으로 간 낮의 장면")
+	_check(JSON.stringify(Act2Plan.take_scene(run, "south_asked").pages).contains("배에서부터"), "진짜 미라벨은 이 길에서도 만남")
+	var map: NightMapLogic = run.day_map()
+	_check(String(map.pin_at("s_t17").get("kind", "")) == "land_open" and String(map.pin_at("s_t23").get("kind", "")) == "land_lord" and map.pin_at("s_t14").get("lamp", "") == "", "경비 없이 로완만, 등 훔치기도 없음")
+	_check(Act2Plan.after_options(run.field_flags, "south").all(func(o: Dictionary) -> bool: return bool(o.enabled)) and Act2Plan.choose(run.field_flags, "south", "ally").contains("두드리고"), "이기면 동맹도 고름")
+	run = _day(24, {"west": "ally", "south": "ally"}, 0, true)
+	run.field_flags[Flags.ACT2_PREPPED] = true
+	for realm: String in ["west", "south"]:
+		run.field_flags[Flags.ACT2_PREP + realm] = true
+	var light: int = Act2Plan.fort_light(run.field_flags)
+	run.field_flags[Flags.ACT2_FELL] = true
+	var notes: Array[String] = []
+	var wood: int = run.territory.amount_of("wood")
+	Act2Plan.dawn(run, notes)
+	_check(not Act2Plan.prepped(run.field_flags, "south") and Act2Plan.prepped(run.field_flags, "west") and run.territory.amount_of("wood") == wood and not run.field_flags.has(Flags.ACT2_FELL), "요새에서 지면 준비 하나와 하루치 재료를 잃음")
+	_check(Act2Plan.fort_light(run.field_flags) == light, "부서져도 첫 준비의 빛 −1은 남음")
+	run = _day(23, {"west": "ally"}, 0, true)
+	for h: Dictionary in run.hunter_list:
+		h["star"] = 3
+	_check(not Act2Plan.five_due(run).is_empty(), "사연을 마친 ★3도 약속을 돌려줌")
+	for id: String in ["told", "denied", "mirror"]:
+		_check(JSON.stringify(Act2Plan.take_scene(run, id).pages).contains("제 책상이라서요"), "%s: 해 지기를 기다리는 까닭" % id)
+
+
 ## 2막의 모든 강적 전투: 강적만 대장이고 대장 자리에 섬 (목록에서 몇째든) · 장치가 끈 불은 안 켜짐
 func _test_chiefs() -> void:
 	print("[강적은 대장]")
@@ -457,7 +497,7 @@ func _test_mornings() -> void:
 	_check(Act2Plan.question_due(run) == "five", "★5는 23일")
 	run = _day(19, {"west": "ally", "south": "ally"})
 	run.stories.check_open()
-	_check(Act2Plan.todos(run).any(func(t: Dictionary) -> bool: return String(t.get("open", "")) == "journal" and String(t.right) == "★4로 가는 길"), "사연이 할 일에")
+	_check(Act2Plan.todos(run).any(func(t: Dictionary) -> bool: return String(t.get("open", "")) == "journal" and String(t.right) == String(Act2Plan.TODO.story_for)), "사연이 할 일에")
 
 
 ## 떠난 사람이 그 사람으로 돌아옴 · 안 고르고 쉰 이틀

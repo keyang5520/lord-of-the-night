@@ -153,14 +153,14 @@ func _build_ui() -> void:
 		_dim_layer.modulate.a = DIM_ALPHA
 		_mark_layer = _add_layer("MaterialMarks", _draw_marks)
 	var pill := PanelContainer.new()
-	pill.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.94, 8.0))
+	pill.add_theme_stylebox_override("panel", CozyTheme.window(8.0) if _cozy() else MoonTheme.float_panel(0.94, 8.0))
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(pill)
 	var line := Label.new()
 	line.name = "DayMapLine"
 	line.text = "지금 출정할 수 있음 — 마을 남쪽 갈림길로" if _evening else "18:00부터 출정"
 	line.add_theme_font_size_override("font_size", 18)
-	line.add_theme_color_override("font_color", MoonTheme.INK)
+	line.add_theme_color_override("font_color", CozyTheme.INK if _cozy() else MoonTheme.INK)
 	if _mat == "":
 		pill.add_child(line)
 	else:
@@ -187,7 +187,7 @@ func _build_ui() -> void:
 	add_child(x)
 	var bottom := PanelContainer.new()
 	bottom.name = "DayMapLegend"
-	bottom.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.9, 8.0))
+	bottom.add_theme_stylebox_override("panel", CozyTheme.window(8.0) if _cozy() else MoonTheme.float_panel(0.9, 8.0))
 	add_child(bottom)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -198,7 +198,7 @@ func _build_ui() -> void:
 	if _mat == "" and _run.in_act2():  # 땅 카드가 왼쪽 아래를 쓸 수 있어 지도 위 한 줄을 여기로
 		legend.text += "   ·   " + FAMILIAR_LEGEND
 	legend.add_theme_font_size_override("font_size", 13)
-	legend.add_theme_color_override("font_color", MoonTheme.INK2)
+	legend.add_theme_color_override("font_color", CozyTheme.INK2 if _cozy() else MoonTheme.INK2)
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(legend)
 	for i in ZOOM_NAMES.size():
@@ -349,13 +349,23 @@ func _draw_marks(c: Control) -> void:
 	_draw_hover_box(c)
 
 
+## 2막의 「변경」 지도: 낮 화면의 다른 창과 같은 크림 종이
+func _cozy() -> bool:
+	return _mat == "" and _run != null and _run.in_act2()
+
+
 func _tool(text: String, tip: String, on_press: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.tooltip_text = tip
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 13)
-	MoonTheme.style_button(b)
+	if _cozy():
+		b.add_theme_font_override("font", ThemeDB.fallback_font)
+		b.add_theme_font_size_override("font_size", 15)
+		CozyTheme.style_button(b)
+	else:
+		MoonTheme.style_button(b)
 	b.pressed.connect(on_press)
 	return b
 

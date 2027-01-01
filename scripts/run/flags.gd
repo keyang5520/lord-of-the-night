@@ -65,7 +65,7 @@ const ACT_WON: String = "act_won"  # 결전을 이긴 영지
 const ACT2: String = "act2"  # 2막이 시작된 날 (시험판, 1막을 이긴 다음 날)
 const ACT2_TRIAL: String = "act2_trial"  # 타이틀의 「2막 시작 (시험판)」으로 만든 판: 엔딩 뒤에 2막으로 이어짐
 const ACT2_ROAD: String = "act2_road:"  # 2막에 열린 땅 (뒤에 영지 id): road = 14칸까지 줄기만 · dark = 옆 가지까지 (Act2Plan)
-const ACT2_LAMP: String = "act2_lamp:"  # 그 땅 주인의 등 (뒤에 영지 id): stolen · missed
+const ACT2_LAMP: String = "act2_lamp:"  # 그 땅 주인의 등 (뒤에 영지 id): stolen · missed · asked (정문으로 감)
 const ACT2_DUEL: String = "act2_duel:"  # 결판: open 갈 수 있음 · guard 경비를 넘음 · won · folded 접어 둠
 const ACT2_OUT: String = "act2_out:"  # 얻은 땅: occupy 점령 · ally 동맹
 const ACT2_LOST: String = "act2_lost:"  # 결판을 놓친 밤 수
@@ -99,6 +99,8 @@ const ACT2_VOW: String = "act2_vow:"  # 5성의 약속을 쓴 밤 (뒤에 동료
 const ACT2_TRIED: String = "act2_tried"  # 이 밤 등 앞에서 싸우기는 함 (새벽에 지움)
 const ACT2_RESTED: String = "act2_rested:"  # 싸우러도 안 가고 등을 놓친 땅 (없으면 가서 실패한 것)
 const ACT2_PREP: String = "act2_prep:"  # 그 땅의 재료로 해 둔 요새 준비
+const ACT2_PREPPED: String = "act2_prepped"  # 요새 준비를 한 번이라도 함 (부서져도 요새의 빛 −1은 남음)
+const ACT2_FELL: String = "act2_fell"  # 이 밤 백야 요새에서 짐 (새벽에 값을 치르고 지움)
 const ACT2_STILL: String = "act2_still:"  # 점령한 땅의 등으로 빛을 끈 밤 (뒤에 땅)
 const ACT2_BEATEN: String = "act2_beaten"  # 행렬을 직접 돌려보낸 수 (요새의 빛 −1씩)
 const ACT2_LIGHT: String = "act2_light"  # 요새를 넘은 밤의 요새의 빛 (「이번 밤들」)

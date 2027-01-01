@@ -2,15 +2,16 @@ class_name FrontierCards
 extends Control
 ## 낮 지도 양옆의 땅 카드 셋 (2막 시험판, screens.md 「변경 카드」): 왼쪽 위 서 · 오른쪽 위 북 · 오른쪽 아래 남 (늘 같은 귀퉁이). 길어지면 카드 안에서 넘겨 봄.
 ## 카드 = 땅 이름 · 주인과 등 · 지금 상태 한 줄 · 단추 (Act2Plan.card_actions, 지킴이는 [지킴이 세우기]를 눌러야 이름이 펼쳐짐). 지도를 확대하면 이름만 남고 접힘.
+## 낮에 여는 창이라 할 일 상자와 같은 크림 종이 (CozyTheme) · 본문 글꼴 16. 한 줄로 안 끝나는 설명은 도움말에.
 
 signal acted(realm: String, id: String)
 ## 카드의 자리와 크기가 정해짐 (지도가 이름표를 비켜 그리게)
 signal settled
 
-const CARD_WIDTH: float = 250.0
+const CARD_WIDTH: float = 264.0
 ## 카드가 차지하는 양옆 폭 (지도는 그 사이에)
-const SIDE: float = 268.0
-const SPOTS: Dictionary = {"west": Vector2(12, 48), "south": Vector2(890, 320), "north": Vector2(890, 48)}
+const SIDE: float = 284.0
+const SPOTS: Dictionary = {"west": Vector2(12, 48), "south": Vector2(876, 320), "north": Vector2(876, 48)}
 ## 카드가 내려갈 수 있는 끝 (아래 설명 위) · 카드 사이
 const BOTTOM: float = 580.0
 const GAP: float = 8.0
@@ -22,7 +23,9 @@ const LAMP_ART: String = "res://assets/pixel/battle/props/a2_lamp_%s.png"
 const LAMP_CELL := Vector2(28, 34)
 const LAMP_SCALE: float = 2.0
 ## 단추와 재료 줄에 그림으로 나오는 재료. 2막에서 처음 쓰는 것은 props/a2_good_*
-const SOFT: Color = Color("d0c6e0")  # 본문 회색 (INK2보다 한 단계 밝게)
+const SOFT: Color = CozyTheme.INK2
+## 본문 글자 크기
+const TEXT: int = 16
 const GOODS: Array[String] = ["gold", "steel", "wood", "stone", "plank", "brick", "grain", "meat", "beast_sinew", "faded_scripture", "ore_husk", "soul_ash"]
 
 var _run: RunState
@@ -37,6 +40,7 @@ var _picking: String = ""
 func setup(run: RunState) -> void:
 	_run = run
 	name = "FrontierCards"
+	theme = CozyTheme.theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -132,8 +136,8 @@ func _goods_row(goods: Dictionary, need: bool) -> HBoxContainer:
 		var n := Label.new()
 		n.text = str(goods[key])
 		n.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		NightMapArt.set_font(n, 15)
-		n.add_theme_color_override("font_color", MoonTheme.BLOOD_HI if need and _run.territory.amount_of(key) < int(goods[key]) else MoonTheme.INK)
+		_set_font(n, TEXT)
+		n.add_theme_color_override("font_color", CozyTheme.ROSE if need and _run.territory.amount_of(key) < int(goods[key]) else CozyTheme.INK)
 		row.add_child(n)
 		var gap := Control.new()
 		gap.custom_minimum_size.x = 5.0
@@ -213,14 +217,14 @@ func _card(realm: String) -> void:
 	var state: String = Act2Plan.card_state(_run, realm)
 	var panel := PanelContainer.new()
 	panel.name = "Frontier_" + realm
-	panel.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.94, 10.0))
+	panel.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
 	panel.custom_minimum_size.x = CARD_WIDTH
 	panel.position = SPOTS[realm]
 	add_child(panel)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 4)
 	panel.add_child(rows)
-	rows.add_child(_label("Name", String(land.name), 18, MoonTheme.INK))
+	rows.add_child(_label("Name", String(land.name), 20, CozyTheme.INK))
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 6)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -249,9 +253,9 @@ func _card(realm: String) -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(words)
-	words.add_child(_label("Lord", String(land.lord), 15, SOFT))
+	words.add_child(_label("Lord", String(land.lord), TEXT, SOFT))
 	var full: String = Act2Plan.state_text(_run, realm)
-	var said: Label = _label("State", full.get_slice(" · ", 0) if state == Act2Plan.OCCUPY else full, 15, MoonTheme.INK if state != "later" else MoonTheme.INK2)
+	var said: Label = _label("State", full.get_slice(" · ", 0) if state == Act2Plan.OCCUPY else full, TEXT, CozyTheme.INK if state != "later" else CozyTheme.INK3)
 	said.mouse_filter = Control.MOUSE_FILTER_PASS
 	said.tooltip_text = full
 	words.add_child(said)
@@ -259,8 +263,11 @@ func _card(realm: String) -> void:
 		line.custom_minimum_size.x = CARD_WIDTH - 30.0 - LAMP_CELL.x * LAMP_SCALE - 10.0
 	if Act2Plan.march_line(_run, realm) != "":
 		_march(body, Act2Plan.march_line(_run, realm))
-	if state in ["hostile", "tonight", "later"]:
-		body.add_child(_label("Gift", String(land.gift), 15, SOFT))
+	if state in ["hostile", "tonight"]:  # 고르는 데 쓰는 것만: 그 땅에서 얻는 손과 동료
+		var got: Label = _label("Reward", String(Act2Plan.CARD.reward) % String(land.reward), TEXT, SOFT)
+		got.mouse_filter = Control.MOUSE_FILTER_PASS
+		got.tooltip_text = String(land.gift)
+		body.add_child(got)
 	elif state in [Act2Plan.OCCUPY, Act2Plan.ALLY] and _picking != realm and (_urgent == "" or _urgent == realm) and not Act2Plan.touched(_run.field_flags, Act2Plan.date(_run)).has(realm):
 		_goods(body, realm, state)
 	_buttons(body, realm)
@@ -269,9 +276,9 @@ func _card(realm: String) -> void:
 ## 행렬 줄. 「(a / b)」가 붙어 있으면 막는 힘이라 방패와 막대로 그림
 func _march(body: VBoxContainer, line: String) -> void:
 	var short: bool = line.contains("모자람")
-	var tint: Color = Color("ffb0a0") if short else MoonTheme.SILVER_HI
+	var tint: Color = CozyTheme.ROSE if short else CozyTheme.LEAF
 	var cut: int = line.rfind(" (")
-	body.add_child(_label("March", line if cut < 0 else line.left(cut), 15, tint))
+	body.add_child(_label("March", line if cut < 0 else line.left(cut), TEXT, tint))
 	if cut < 0:
 		return
 	var counts: PackedStringArray = line.substr(cut + 2).trim_suffix(")").split(" / ")
@@ -286,14 +293,14 @@ func _march(body: VBoxContainer, line: String) -> void:
 	bar.draw.connect(func() -> void:
 		bar.draw_texture(good_art("shield"), Vector2(0, 3))
 		var box := Rect2(22, 5, bar.size.x - 76.0, 12)
-		bar.draw_rect(box.grow(1.0), MoonTheme.SILVER if not short else MoonTheme.BLOOD)
-		bar.draw_rect(box, MoonTheme.PARCH2)
-		bar.draw_rect(Rect2(box.position, Vector2(box.size.x * minf(float(have) / need, 1.0), box.size.y)), MoonTheme.BLOOD if short else MoonTheme.DONE)
+		bar.draw_rect(box.grow(1.0), CozyTheme.WOOD if not short else CozyTheme.ROSE)
+		bar.draw_rect(box, CozyTheme.LINE)
+		bar.draw_rect(Rect2(box.position, Vector2(box.size.x * minf(float(have) / need, 1.0), box.size.y)), CozyTheme.ROSE if short else CozyTheme.LEAF)
 		if need <= 12:  # 칸이 보일 만큼이면 금을 그음
 			for i in range(1, need):
 				var x: float = roundf(box.position.x + box.size.x * i / need)
-				bar.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y), MoonTheme.PARCH2, 2.0)
-		bar.draw_string(NightMapArt.font(15), Vector2(box.end.x + 6.0, 17), "%d / %d" % [have, need], HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - box.end.x - 6.0, 15, tint))
+				bar.draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y), CozyTheme.PAPER, 2.0)
+		bar.draw_string(ThemeDB.fallback_font, Vector2(box.end.x + 6.0, 17), "%d / %d" % [have, need], HORIZONTAL_ALIGNMENT_RIGHT, bar.size.x - box.end.x - 6.0, TEXT, tint))
 	body.add_child(bar)
 
 
@@ -305,21 +312,21 @@ func _goods(body: VBoxContainer, realm: String, state: String) -> void:
 	row.name = "Goods"
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.tooltip_text = Act2Plan.goods_line(_run, realm)
-	var head: Label = _label("Dawn", "새벽", 15, SOFT)
+	var head: Label = _label("Dawn", "새벽", TEXT, SOFT)
 	head.custom_minimum_size.x = 0.0
 	head.autowrap_mode = TextServer.AUTOWRAP_OFF
 	head.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_child(head)
 	row.move_child(head, 0)
 	if half:
-		var more: Label = _label("Twice", "지킴이 ×3", 15, SOFT)
+		var more: Label = _label("Twice", "지킴이 ×3", TEXT, SOFT)
 		more.custom_minimum_size.x = 0.0
 		more.autowrap_mode = TextServer.AUTOWRAP_OFF
 		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(more)
 	body.add_child(row)
 	if Act2Plan.prepped(_run.field_flags, realm):
-		body.add_child(_label("Prep", "요새 준비: %s" % String(Act2Plan.FORT.prep[realm].short), 15, SOFT))
+		body.add_child(_label("Prep", "요새 준비: %s" % String(Act2Plan.FORT.prep[realm].short), TEXT, SOFT))
 
 
 func _buttons(body: VBoxContainer, realm: String) -> void:
@@ -361,7 +368,7 @@ func _buttons(body: VBoxContainer, realm: String) -> void:
 		return
 	var head := HBoxContainer.new()  # 제목과 접기
 	body.add_child(head)
-	var ask: Label = _label("KeepAsk", "누구를 세울까", 16, MoonTheme.INK)
+	var ask: Label = _label("KeepAsk", "누구를 세울까", TEXT, CozyTheme.INK)
 	ask.custom_minimum_size.x = 0.0
 	head.add_child(ask)
 	var back: Button = _button(head, realm, {"id": "unpick", "text": "접기", "tip": "", "enabled": true})
@@ -392,19 +399,17 @@ func _small_face(id: String) -> Texture2D:
 	return head
 
 
-## 단추의 무게: 으뜸은 핏빛 바탕에 은테, 물러나는 것 (접어 두기 · 불러들이기 · 가지 않기)은 테 없이 흐리게
+## 단추의 무게: 으뜸은 분홍 바탕, 물러나는 것 (접어 두기 · 불러들이기 · 가지 않기)은 테 없이 흐리게
 func _looks(body: VBoxContainer, main: Dictionary) -> void:
 	for b: Button in body.find_children("Act_*", "Button", true, false):
 		var id: String = b.get_meta("act")
 		if not main.is_empty() and id == String(main.id):
-			b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 42.0 if id.begins_with("go:") else 34.0)
-			b.add_theme_font_size_override("font_size", 17 if id.begins_with("go:") else 16)
-			b.add_theme_stylebox_override("normal", MoonTheme.box(MoonTheme.HEAD.lightened(0.08), MoonTheme.BLOOD, 2, 6.0))
-			b.add_theme_stylebox_override("hover", MoonTheme.box(MoonTheme.HEAD.lightened(0.18), MoonTheme.BLOOD_HI, 2, 6.0))
-			b.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+			b.custom_minimum_size.y = maxf(b.custom_minimum_size.y, 40.0 if id.begins_with("go:") else 34.0)
+			b.add_theme_font_size_override("font_size", 18 if id.begins_with("go:") else 17)
+			CozyTheme.style_button(b, CozyTheme.PINK, 6.0)
 		elif id == "go:" or id.get_slice(":", 0) in QUIET:
-			b.add_theme_stylebox_override("normal", MoonTheme.box(Color.TRANSPARENT, MoonTheme.LINE, 1, 6.0))
-			b.add_theme_color_override("font_color", MoonTheme.INK2)
+			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.PAPER, CozyTheme.LINE, 4.0))
+			b.add_theme_color_override("font_color", CozyTheme.INK2)
 
 
 func _button(box: Container, realm: String, act: Dictionary) -> Button:
@@ -420,7 +425,7 @@ func _button(box: Container, realm: String, act: Dictionary) -> Button:
 	if not cost.is_empty():  # 이름 아래에 재료 그림 + 수
 		b.text = ""
 		var tight: bool = cost.size() <= 2  # 값이 한두 가지면 이름 옆에, 더 많으면 아래 줄에
-		b.custom_minimum_size.y = 30 if tight else 42
+		b.custom_minimum_size.y = 30 if tight else 52
 		var inside: BoxContainer = HBoxContainer.new() if tight else VBoxContainer.new()
 		inside.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		inside.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -428,7 +433,7 @@ func _button(box: Container, realm: String, act: Dictionary) -> Button:
 		inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		inside.modulate.a = 1.0 if bool(act.enabled) else 0.6
 		b.add_child(inside)
-		var title: Label = _label("Title", String(act.text).get_slice("\n", 0), 15, MoonTheme.INK)
+		var title: Label = _label("Title", String(act.text).get_slice("\n", 0), TEXT, CozyTheme.INK)
 		title.custom_minimum_size.x = 0.0
 		title.autowrap_mode = TextServer.AUTOWRAP_OFF
 		if tight:
@@ -440,8 +445,9 @@ func _button(box: Container, realm: String, act: Dictionary) -> Button:
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		inside.add_child(row)
 	var long: bool = b.text.length() > 26  # 값이 긴 단추가 카드를 안 넓히게
-	b.add_theme_font_size_override("font_size", 13 if long else 15)
-	MoonTheme.style_button(b, 3.0 if long else 6.0)
+	b.add_theme_font_size_override("font_size", 14 if long else TEXT)
+	b.add_theme_font_override("font", ThemeDB.fallback_font)
+	CozyTheme.style_button(b, CozyTheme.PAPER2, 3.0 if long else 5.0)
 	b.clip_text = long
 	if not String(act.id) in ["keepers", "unpick"]:
 		b.pressed.connect(func() -> void:
@@ -458,6 +464,12 @@ func _label(node_name: String, text: String, font_size: int, color: Color) -> La
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size.x = CARD_WIDTH - 28.0 # 폭을 먼저 알아야 줄 수를 맞게 셈
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	NightMapArt.set_font(l, font_size)
+	_set_font(l, font_size)
 	l.add_theme_color_override("font_color", color)
 	return l
+
+
+## 20은 제목 글꼴 (도트), 나머지는 낮 창과 같은 본문 글꼴
+static func _set_font(node: Control, font_size: int) -> void:
+	node.add_theme_font_override("font", GameTheme.pixel(20) if font_size == 20 else ThemeDB.fallback_font)
+	node.add_theme_font_size_override("font_size", font_size)

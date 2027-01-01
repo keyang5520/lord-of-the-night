@@ -765,9 +765,10 @@ func _test_white() -> void:
 	_check(lamp.call_wait() > 0.0, "다음 이름까지 %.0f초" % lamp.call_wait())
 	lamp.steps = 1
 	_check(lamp.soften(lamp.boss, 100, {}) == 160, "어두우면 피해가 큼")
-	lamp._grow = 0.1
+	lamp.window = 0.0
 	logic.run_for(0.3)
-	_check(lamp.steps == 2, "내버려 두면 다시 밝아짐")
+	_check(lamp.steps == 1, "틈이 열리지 않으면 저절로는 안 밝아짐")
+	lamp.steps = 2
 	lamp._gap = 0.0
 	_check(logic.call_ally(names[0]) != "" and lamp.steps == 2, "같은 동료를 잇달아 못 부름")
 	_check(logic.call_ally(names[1]) == "" and lamp.steps == 1 and lamp.window > 0.0, "다른 동료를 부르면 이졸데의 틈")

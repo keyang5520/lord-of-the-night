@@ -1,13 +1,12 @@
 class_name GimmickWhiteLamp
 extends DarkGimmick
-## 이졸데의 백야등 (2막 시험판, 백야 요새 마지막 판): 1막 성문 등과 같은 규칙. 동료의 이름을 부를 때마다 빛이 한 칸 줄고, 시간이 지나면 다시 한 칸 밝아짐.
-## 한 칸이면 이졸데가 비틀거리고 (피해 +), 7초 뒤 등을 다시 세 칸으로 치켜듦. HP 절반: 다시 밝아지는 것과 치켜드는 것이 빨라짐.
+## 이졸데의 백야등 (2막 시험판, 백야 요새 마지막 판): 1막 성문 등과 같은 규칙. 단계마다 답이 하나이고, 맞힐 때마다 빛이 한 칸 줄어듦. 저절로는 안 밝아짐.
+## 한 칸이면 이졸데가 비틀거리고 (피해 +), 7초 뒤 등을 다시 세 칸으로 치켜듦. HP 절반: 치켜드는 것이 빨라짐.
 ## HP 셋째마다 답이 바뀜: ① 이름 (한 차례에 한 번씩) ② 투구를 내려 이름이 안 들림 → 등을 든 이졸데를 낚아챔 (되받아침) ③ 빛을 나눠 든 부하를 낚아챔 (사냥 순서면 한꺼번에 셋). ② ③의 이름은 재주와 이어 쓰기만. 열린 틈은 단계가 바뀌어도 끝까지 감.
 ## 적을 던지거나 끌어 이졸데에게 부딪히면 언제나 한 칸. 아무 스킬이 없어도 이름과 손만으로 풀림.
 
 var steps: int = 0
 var _gap: float = 0.0
-var _grow: float = 0.0
 ## 어두워진 등을 다시 치켜들 때까지 남은 초 (0 = 아직 밝음) · 이번 차례에 이미 부른 동료
 var window: float = 0.0
 var _asked: Array[DarkUnit] = []
@@ -23,7 +22,6 @@ func setup(encounter: EncounterData) -> void:
 
 func begin() -> void:
 	logic.kill_fires()
-	_grow = rules.white_grow
 	for unit in foes():
 		if unit != boss and _guard == null:
 			_guard = unit.data
@@ -52,7 +50,6 @@ func _next_stage() -> void:
 		logic.refill_calls()
 	for unit in allies():  # 새 단계: ★4의 이름도 다시 부를 수 있음
 		unit.call_rest = 0.0
-	_grow = rules.white_grow_half if is_half else rules.white_grow
 	said.emit(boss, "투구를 내려라. 이름은 듣지 않는다." if stage == 2 else "빛을 나눠 들어라. 하나도 놓치지 마라!")
 	happened.emit("lamp", boss.pos)
 	if _guard != null:
@@ -107,15 +104,7 @@ func tick(dt: float) -> void:
 		if window <= 0.0 and boss.on_stage():  # 이졸데가 등을 다시 치켜듦: 이름도 처음부터
 			steps = rules.white_back
 			_asked.clear()
-			_grow = rules.white_grow_half if is_half else rules.white_grow
 			said.emit(boss, "등을 들어라. 이름 따위로는 꺼지지 않는다.")
-			happened.emit("lamp", boss.pos)
-		return
-	_grow -= dt
-	if _grow <= 0.0:
-		_grow = rules.white_grow_half if is_half else rules.white_grow
-		if steps < rules.white_radius.size() - 1:
-			steps += 1
 			happened.emit("lamp", boss.pos)
 
 
@@ -145,7 +134,6 @@ func called(unit: DarkUnit) -> bool:
 	if allies().all(func(u: DarkUnit) -> bool: return _asked.has(u) or u.talent == ""):
 		_asked.clear()
 	_gap = rules.white_gap
-	_grow = maxf(_grow, rules.white_gap)
 	said.emit(null, "미라벨: 「%s!」" % unit.get_display_name())
 	_dim()
 	return true
@@ -191,13 +179,13 @@ func douse_block() -> String:
 
 func hint() -> String:
 	if steps <= 1:
-		return "백야등이 어두워졌습니다! 이졸데를 낚아채세요 (%d초 · 피해 ×%s)" % [ceili(window), BattleOutcome.sec(rules.white_weak)]
+		return "지금! 이졸데를 낚아채세요 (%d초 · 피해 ×%s)" % [ceili(window), BattleOutcome.sec(rules.white_weak)]
 	match stage:
 		2:
-			return "이름으로는 안 어두워집니다 · %s이졸데를 낚아채세요 (되받아침 · 남은 빛 %d칸)" % ["적을 부딪히게 하거나 " if logic.can_throw() or logic.can_string() else "", steps]
+			return "② 손 · 등을 든 이졸데를 낚아채세요 (되받아침 · 남은 빛 %d칸)" % steps
 		3:
-			return "빛을 나눠 들었습니다 · 부하를 낚아챌 때마다 한 칸%s (남은 빛 %d칸)" % [" (사냥 순서면 한꺼번에)" if logic.can_order() else "", steps]
-	return "백야등 · 동료의 이름을 차례로 부르면 어두워집니다 (남은 빛 %d칸%s)" % [steps, " · 다음 이름까지 %d초" % ceili(_gap) if _gap > 0.0 else ""]
+			return "③ 부하 · 빛을 나눠 든 부하를 낚아채세요 (남은 빛 %d칸)" % steps
+	return "① 이름 · 동료를 차례로 부르세요 (남은 빛 %d칸%s)" % [steps, " · 다음 이름까지 %d초" % ceili(_gap) if _gap > 0.0 else ""]
 
 
 func marks() -> Array[Dictionary]:

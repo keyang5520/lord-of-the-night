@@ -128,6 +128,7 @@ func _test_story() -> void:
 	var grey: Dictionary = run.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.named) == "h_grey")[0]
 	_check(Act2Plan.branch_due(run) == "" and run.unit_view(String(grey.id)).talent_branch == "a", "갈래가 전투에 들어감")
 	_check(Act2Plan.card_state(run, "west") == "ally" and Act2Plan.step(run) == "pick" and run.deploy_site == "castle", "다음 땅을 고를 차례: %s" % run.quests.main_line())
+	run.territory.gain("grain", 9)  # 이 무렵 곡식이 떨어져 있을 수 있음
 	_check(Act2Plan.card_act(run, "west", "ask") != "" and Act2Plan.helper(run.field_flags) == "west" and Act2Plan.card_act(run, "west", "ask") == "", "부탁은 하루에 하나")
 	night = _night(run)
 	night.pins["w_t15"] = night.pins_maker.make_pin("beast", "w_t15", [])

@@ -205,11 +205,9 @@ extends Resource
 ## 은빛 행렬: 떼는 데 걸리는 배율 (북쪽의 몇 배) · 사제가 노래하는 동안의 빠르기
 @export var raid_slow: float = 1.5
 @export var raid_song: float = 2.2
-## 백야등: 칸마다의 반지름 · 이름과 이름 사이 · 다시 밝아지는 초 (HP 절반부터) · 한 칸일 때 받는 피해
+## 백야등: 칸마다의 반지름 · 이름과 이름 사이 · 한 칸일 때 받는 피해
 @export var white_radius: PackedFloat32Array = [0.0, 70.0, 180.0, 320.0, 500.0]
 @export var white_gap: float = 4.0
-@export var white_grow: float = 13.0
-@export var white_grow_half: float = 9.0
 @export var white_weak: float = 1.6
 ## 어두워진 등을 이졸데가 다시 치켜들기까지의 초 (HP 절반부터) · 치켜든 뒤의 칸
 @export var white_window: float = 7.0

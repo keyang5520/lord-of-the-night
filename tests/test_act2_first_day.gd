@@ -74,7 +74,7 @@ func _test_morning() -> void:
 	run.field_flags.erase("prep10:powder")
 	_check(not JSON.stringify(Act2Plan.take_scene(run, "house").pages).contains("화약 수레 1대"), "안 턴 판에는 없음")
 	_check(run.quests.main_line().contains("이웃의 등") and Act2Plan.step(run) == "pick", "할 일: %s" % run.quests.main_line())
-	_check(Act2Plan.card_state(run, "west") == "hostile" and Act2Plan.card_state(run, "north") == "later" and Act2Plan.card_state(run, "south") == "later", "지금은 서쪽만 고를 수 있음")
+	_check(Act2Plan.card_state(run, "west") == "hostile" and Act2Plan.card_state(run, "north") == "later" and Act2Plan.card_state(run, "south") == "hostile" and not Act2Plan.can_front(run, "south"), "서쪽과 남쪽 가운데 고름, 첫 땅은 정문으로 못 감")
 	_check(not run.day_map().site_open("w_t8"), "고르기 전에는 8칸이 막힘")
 	_check(Act2Plan.pick(run, "north") == "" and Act2Plan.pick(run, "west") != "" and Act2Plan.pick(run, "west") == "", "서쪽을 한 번 고름")
 	var map: NightMapLogic = run.day_map()

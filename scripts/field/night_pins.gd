@@ -160,7 +160,7 @@ func _place_duel(realm: String) -> void:
 	var stage: String = Act2Plan.duel_stage(night.flags, realm)
 	if stage == "":
 		return
-	var feared: bool = String(night.flags.get(Flags.RULE_PATH, "")) == "fear"
+	var feared: bool = String(night.flags.get(Flags.RULE_PATH, "")) == "fear" or Act2Plan.lamp_of(night.flags, realm) == Act2Plan.ASKED  # 정문으로 간 땅도 경비가 비켜 있음
 	if stage == "guard":
 		_land_pin(realm, land.guard, "land_open" if feared else "land_guard")
 	_land_pin(realm, land.duel, "land_lord")
