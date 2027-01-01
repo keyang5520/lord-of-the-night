@@ -2569,6 +2569,8 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	if (night.main_lost and rescue_log.story_fight_left(night.day)) or rescue_log.opening_behind(night.day):  # C-325
 		rescue_log.delay_story(night.day + 1)
 		notes.append("세바스: 「서두르실 것 없습니다, 아가씨. 하루 늦춰 다시 가시지요. 다음 일도 그만큼 기다려 줄 겁니다.」 (이야기 날짜가 하루 밀림)")
+	if in_act2() and not night.walked.is_empty():  # 등까지 못 갔어도 나가기는 함 (쉰 밤의 말이 안 나오게)
+		field_flags[Flags.ACT2_TRIED] = true
 	Act2Plan.dawn(self, notes)
 	rescue_log.rescue_dawn(night.day + 1, notes)
 	_skipped_army(notes)
@@ -2582,7 +2584,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 				notes.append(road)
 	if night.trap_night:  # 남작의 덫 (C-137)
 		trap_dawn(night.trap_cleared, notes)
-	if night.suspicion > 0:
+	if night.suspicion > 0 and not field_flags.has(Flags.ACT2_REVEAL):
 		notes.append("어젯밤 일로 영지에 수군거림이 돕니다. (%s +%d)" % [territory.secret.gauge_name() if territory != null else "의심", night.suspicion])
 	night_done = true
 	rescue_log.rescued_tonight.clear()

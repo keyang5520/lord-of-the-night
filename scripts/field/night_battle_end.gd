@@ -77,7 +77,7 @@ func _routed() -> void:
 	night.routed = true
 	night.site = night.castle()
 	night.returned = true
-	night.take_toll(NightToll.rout(night.loot, dark_rules.rout_loot_ratio, dark_rules.rout_suspicion))
+	night.take_toll(NightToll.rout(night.loot, dark_rules.rout_loot_ratio, 0 if night.flags.has(Flags.ACT2_REVEAL) else dark_rules.rout_suspicion))  # 공개 뒤에는 의심이 안 움직임
 
 
 # ── 이김 ──────────────────────────────────────────────

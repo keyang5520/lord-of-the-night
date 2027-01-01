@@ -387,7 +387,7 @@ static func march_line(run: RunState, realm: String) -> String:
 	for on: int in [today, today + 1]:
 		if touched(run.field_flags, on).has(realm):
 			var state: String = guard_state(run, realm, on)
-			return "%s · %s" % [String(MARCH.tonight if on == today else MARCH.tomorrow), String(MARCH.states[state]) + (" (%d / %d)" % [power(run, realm), need(run, realm, on)] if state in ["held", "short"] else "")]
+			return "%s · %s" % [String(MARCH.tonight if on == today else (MARCH.after_duel if current(run.field_flags) == LATE else MARCH.tomorrow)), String(MARCH.states[state]) + (" (%d / %d)" % [power(run, realm), need(run, realm, on)] if state in ["held", "short"] else "")]
 	for ahead in range(today + 1, 23):
 		if ((MARCH.dates as Dictionary).get(str(ahead), []) as Array).has(realm):
 			return String(MARCH.ahead) % (ahead - today)
@@ -873,7 +873,7 @@ static func todos(run: RunState) -> Array[Dictionary]:
 	for on: int in [today, today + 1]:
 		for realm: String in touched(flags, on):
 			var state: String = guard_state(run, realm, on)
-			out.append({"text": String(TODO.tonight if on == today else TODO.tomorrow) % String(land(realm).short), "right": String(TODO.power) % [power(run, realm), need(run, realm, on)] if state in ["held", "short"] else String(MARCH.states[state]), "hot": state == "short" and on == today})
+			out.append({"text": String(TODO.tonight if on == today else (TODO.after_duel if current(flags) == LATE else TODO.tomorrow)) % String(land(realm).short), "right": String(TODO.power) % [power(run, realm), need(run, realm, on)] if state in ["held", "short"] else String(MARCH.states[state]), "hot": state == "short" and on == today})
 	for realm: String in ORDER:
 		if flags.has(Flags.ACT2_TAKEN + realm):
 			out.append({"text": String(TODO.taken) % String(land(realm).short), "right": String(MARCH.states.go) if String(flags.get(Flags.ACT2_GO, "")) == realm else String(TODO.taken_now), "hot": false})

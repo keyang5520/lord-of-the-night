@@ -400,9 +400,9 @@ func _hud_rects() -> Array[Rect2]:
 func _tag_box(id: String, size: Vector2, crowned: bool = false) -> Rect2:
 	if _cards == null or not _full_map:
 		return super._tag_box(id, size, crowned)
-	var pos: Vector2 = _site_pos(id)  # 「전체」에서는 표시가 작으니 바로 곁에
+	var pos: Vector2 = _site_pos(id)  # 「전체」에서는 표시가 작으니 바로 곁에 (오른쪽은 그 길의 핀을 안 덮게 조금 아래)
 	var near: float = _radius() + 5.0
-	var spots: Array[Vector2] = [pos + Vector2(-size.x / 2.0, near), pos + Vector2(-size.x / 2.0, -near - size.y), pos + Vector2(near, -size.y / 2.0), pos + Vector2(-near - size.x, -size.y / 2.0)]
+	var spots: Array[Vector2] = [pos + Vector2(-size.x / 2.0, near), pos + Vector2(-size.x / 2.0, -near - size.y), pos + Vector2(near, 6.0), pos + Vector2(-near - size.x, -size.y / 2.0)]
 	var box: Rect2 = _free_box(id, spots, size)
 	for cover in _cards.covers():
 		if cover.intersects(box):

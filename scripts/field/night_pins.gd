@@ -133,7 +133,7 @@ func place_march(run: RunState) -> void:
 		var row: Dictionary = (Act2Plan.MARCH.retake if retake else Act2Plan.MARCH.raid as Dictionary).duplicate(true)
 		row.site = Act2Plan.land(going).lamp_site
 		row.stage = Act2Plan.land(going).stage
-		if not retake and Act2Plan.need(run, going, Act2Plan.date(run)) >= 3:  # 밀고가 나간 밤: 기사 하나 더
+		if not retake:  # 행렬을 직접 맞는 판은 심판관 하나 더
 			row.battles[0] = String(row.battles[0]) + "|hunter_knight"
 		_land_pin(going, row, "land_raid")
 		night.pins[String(row.site)].keep = not retake

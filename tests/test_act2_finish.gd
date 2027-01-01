@@ -827,6 +827,7 @@ func _test_stars() -> void:
 	_check(logic.link_of(mate) == 0.0 and logic.link_of(other) == 0.0, "다음 스킬 하나에 함께 이어짐")
 	_check(logic.use_vow(mate) != "", "★4는 약속을 못 씀")
 	mate.data.star = 5
+	mate.talent = "trap"
 	mate.vow_ready = true
 	_check(logic.use_vow(mate) == "" and logic.use_vow(mate) != "", "★5의 약속은 밤에 한 번")
 	var foe: DarkUnit = _foes(logic)[0]

@@ -443,7 +443,7 @@ func _build_lord() -> void:
 			DarkHud.order(ci, label % (left - int(battle.still_used)), "", battle.still_block() == "", battle.still_block() != ""))
 		still_button.name = "StillButton"
 		still_button.theme = MoonTheme.tip_theme()  # 도움말에 어두운 받침
-		still_button.tooltip_text = "점령한 땅의 등에 붉은 갓을 내려요. %s초 동안 모든 빛이 멈추고 낚아채기 피해가 ×%s가 돼요 (땅마다 밤에 한 번, 한 싸움에 하나)" % [BattleOutcome.sec(battle.dark.still_seconds), BattleOutcome.sec(battle.dark.still_snatch)]
+		still_button.tooltip_text = "%s초 동안 모든 빛이 멈추고 낚아채기가 ×%s (한 싸움에 하나)" % [BattleOutcome.sec(battle.dark.still_seconds), BattleOutcome.sec(battle.dark.still_snatch)]
 		still_button.pressed.connect(func() -> void: _say("멈춘 동안은 쓸 수 없어요" if paused else battle.use_still()))
 		_place(still_button, "bl", 6, 332, DarkHud.order_width(label % left, ""), 16)
 
