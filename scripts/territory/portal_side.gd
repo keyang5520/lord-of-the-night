@@ -32,7 +32,7 @@ static func show_portal(scene: TerritoryScene, from_portal: bool = false) -> voi
 	box.yes_button.disabled = region.is_empty()
 
 
-## 오늘 밤 못 나가는 까닭 창 (갈림길 · 성의 포탈 같이 씀): 사냥 없는 날 · 감찰관이 묵는 저녁 · 04:00 뒤. 띄웠으면 true
+## 오늘 밤 못 나가는 까닭 창 (갈림길 · 성의 포탈 같이 씀): 사냥 없는 날 · 감찰관이 묵는 저녁 · 축제를 연 밤 · 04:00 뒤. 띄웠으면 true
 static func _ask_closed(scene: TerritoryScene) -> bool:
 	var evening: bool = scene.terr.dusk_day == scene.terr.day
 	var closed: String = ""
@@ -40,6 +40,8 @@ static func _ask_closed(scene: TerritoryScene) -> bool:
 		closed = "꺼진 돌문입니다.|세바스: 밤 사냥 문은 아직 닫혀 있습니다."
 	elif evening and scene.audit_stay():
 		closed = "오늘 밤은 나갈 수 없습니다.|세바스: 손님방에 감찰관이 묵고 있습니다."
+	elif evening and scene.terr.life.festival_today():
+		closed = scene.terr.life.festival_table().closed_line
 	elif evening and scene.terr.minute >= scene.terr.rules.gate_close_minute:
 		closed = "곧 동이 틉니다. 오늘 밤은 늦었습니다."
 	if closed == "":

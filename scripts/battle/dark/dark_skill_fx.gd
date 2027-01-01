@@ -623,7 +623,7 @@ func pace(delta: float, flow: float) -> Array[float]:
 
 ## 무대 전체의 흔들림 (화면 픽셀, 도트 단위로 끊음)
 func shake_offset() -> Vector2:
-	if _shake_left <= 0.0:
+	if _shake_left <= 0.0 or not GameSettings.now.fx_shake:
 		return Vector2.ZERO
 	var fade: float = _shake_left / _shake_time
 	var beat: float = (_shake_time - _shake_left) * 70.0

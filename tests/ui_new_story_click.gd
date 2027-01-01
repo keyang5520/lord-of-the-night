@@ -5,6 +5,24 @@ extends "res://tests/ui_guide_click.gd"
 ## 주의: user://save.json · suspend.json을 새로 만들었다가 지운다.
 
 var _shot: String = ""
+## 닫은 세바스 대화창의 말 전부 (다음 말이 바로 이어 떠서 같이 닫혀도 놓치지 않게)
+var _heard: String = ""
+
+
+func _close_dialogs(gs: Node) -> int:
+	var n: int = 0
+	for i in 40:
+		if not gs.guide_busy():
+			break
+		var lines: String = " ".join(gs.first_guide._dialog._lines)
+		if not _heard.ends_with(lines):
+			_heard += "\n" + lines
+		await _click(Vector2(576, 560))
+		await process_frame
+		if not gs.guide_busy():
+			n += 1
+			await process_frame
+	return n
 
 
 func _snap(id: String) -> void:
@@ -157,7 +175,6 @@ func _run() -> void:
 	var guide: TerritoryGuide = scene.guide_flow
 	t.rules.suspicious_chance = 0.0
 	print("[1일 낮]")
-	create_timer(115.0, true, false, true).timeout.connect(func() -> void: quit(3))
 	_check(t.wood == t.rules.oath_start_wood, "새 이야기 · 시작 나무 %d" % t.wood)
 	scene.talk.skip_to_end()
 	await process_frame
@@ -285,14 +302,14 @@ func _run() -> void:
 	_check(said.contains("제가 여쭙겠습니다") and not said.contains("갈림길"), "2일 할 일이 끝나도 18:00 전에는 나가라고 안 함 (%s)" % said.left(40))
 	await _close_dialogs(gs)
 	print("[2일 낮: 누울 자리]")
-	said = ""
 	for i in 900:
 		if gs.guide_busy():
-			said = " ".join(gs.first_guide._dialog._lines)
+			await _close_dialogs(gs)
+		if _heard.contains("하나만 더"):
 			break
 		await process_frame
 	print("  지금 줄: %s · 고리 %s · 말함 %s · 꼭 %s · 창 %s" % [gs.run.opening.line(false), gs.first_guide.ringing(), scene._opening_said, scene.guide_flow.hard_active(), scene.windows_up()])
-	_check(said.contains("하나만 더") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리 (%s)" % said.left(40))
+	_check(_heard.contains("하나만 더") and gs.run.opening.line(false).contains("누울 자리"), "세바스 · 할 일 줄: 누울 자리")
 	await _close_dialogs(gs)
 	var beds_short: int = OpeningQuest.BEDS_GOAL - t.housing()
 	t.gain("wood", maxi(int(t.build_cost("hovel").get("wood", 0)) * beds_short - t.wood, 0))  # 나무가 모이기를 기다리지 않음
@@ -372,7 +389,7 @@ func _run() -> void:
 	_check(gs.run.spoils.edicts.size() == 1, "고리만 따라 눌러 칙령을 끼움 (%s)" % [path])
 	await create_timer(0.8).timeout
 	said = " ".join(gs.first_guide._dialog._lines) if gs.guide_busy() else ""
-	_check(said.contains("한 칸 넓히기") and said.contains("승급"), "끼우면 늘리는 법 (C-306) (%s)" % said.left(40))
+	_check(said.contains("하루에 한 장만") and said.contains("같은 무늬"), "끼우면 바꾸는 법 · 무늬 말 (%s)" % said.left(40))
 	await _close_dialogs(gs)
 	await create_timer(0.8).timeout
 	_check(gs.run.opening.is_done("p_edict") and not gs.first_guide.ringing(), "끼우면 단계 끝 · 고리 사라짐")
@@ -380,9 +397,10 @@ func _run() -> void:
 	_check(gs.run.opening.current(false).id == "p_smithy", "3일의 다음 할 일 = 대장간 (농장은 아직)")
 	gs.run.opening.done.append_array(["p_smithy", "p_necklace"])
 	_check(gs.run.opening.current(false).is_empty(), "목걸이까지 하면 3일 낮은 끝")
-	t.day = 4
+	t.day = gs.run.rescue_log.story_date(4)  # 이야기가 밀린 판이면 그만큼 뒤
 	t.audit.envoy_choice = "polite"
-	_check(gs.run.opening.current(false).id == "p_field", "다음 할 일 = 농장")
+	t.audit.ledger_told = true  # 「장부에 오르기」 대화는 ui_gate_click에서
+	_check(gs.run.opening.current(false).get("id", "") == "p_field", "다음 할 일 = 농장 (%d일 · %s)" % [t.day, gs.run.opening.current(false).get("id", "없음")])
 	scene.lord_menu.close()
 	said = ""
 	for i in 600:

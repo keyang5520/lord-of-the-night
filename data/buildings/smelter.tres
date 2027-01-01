@@ -22,7 +22,7 @@ slots_gather = 2
 slots_per_level = 1
 worker = "제련공"
 purpose = "철광석을 강철로 녹임"
-tooltip = PackedStringArray("칸 2: 한 명 철광석 2 → 강철 1 / 60분", "주문 수만큼 · 원료는 자원에서 바로 · 없으면 쉼", "강철은 건설 · 무기 강화에")
+tooltip = PackedStringArray("칸 2: 한 명 철광석 2 → 강철 1 / 60분", "주문 수만큼 · 원료는 자원에서 · 없으면 쉼", "강철은 건설 · 무기 강화에")
 max_level = 3
 upgrade_items = Array[Dictionary]([{}, {
 "steel": 5

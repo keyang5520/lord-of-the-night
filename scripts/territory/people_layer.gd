@@ -430,6 +430,13 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 			_moves.erase(key)
 			continue
 		var agent: Dictionary = lg.agents.get(key, {})
+		var hide: Dictionary = scene.eve.spot(p, _eve_from(p, agent, lg, gate)) if scene.eve != null else {}  # 선발대가 오는 저녁: 집으로 숨음
+		if hide.has("gone"):
+			_moves.erase(key)
+			continue
+		if hide.has("at"):
+			rows.append({"key": key, "p": p, "agent": {}, "at": hide.at, "mode": "walk", "seat": 0, "dancing": false})
+			continue
 		var at: Vector2
 		var mode: String = "stand"
 		var seat_uid: int = _seat_uid(agent)
@@ -467,6 +474,16 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 		rows.append(row)
 		if mode == "stand":
 			idle.append(row)
+
+
+## 숨으러 나서는 자리: 지금 그려지던 곳
+func _eve_from(p: Dictionary, agent: Dictionary, lg: Logistics, gate: Vector2) -> Vector2:
+	var m: Dictionary = _moves.get("p:%d" % int(p.id), {})
+	if m.has("at"):
+		return m.at
+	if not agent.is_empty():
+		return _walk_pos(agent)
+	return gate if int(p.home) == 0 else Vector2(lg.door(int(p.home))) + Vector2(0.5, 0.5)
 
 
 ## 이름 있는 동료 (C-230): 낮에 쉬면 돌아다니고, 낮 일이 있으면 그 자리 둘레
@@ -633,7 +650,7 @@ func _draw_foremen(t: TerritoryLogic, grid: GridView, cs: float, lg: Logistics, 
 		_person(PixelArt.overseer(unit_id, t.companions.get(unit_id, {})), pos, cs, Color.WHITE, at, move.flip, move.look, _walk_frame(move, seed_n), key)
 		_spots[key] = pos - Vector2(0, cs * 0.75)
 		_mark_body(key, pos, cs)
-	_draw_resting_companions(t, grid, cs)
+	_draw_idle_foremen(t, grid, cs)
 	_draw_festival_lanterns(t, grid, cs)
 
 
@@ -858,7 +875,7 @@ func _draw_work_buildings(t: TerritoryLogic, grid: GridView, cs: float, seats: D
 			continue
 		var working: bool = false
 		for pid: int in seats.get(int(b.uid), []):
-			if not t.logistics.action(t.logistics.agents.get("p:%d" % pid, {})).is_empty():
+			if not t.logistics.action(t.logistics.agents.get("p:%d" % pid, {})).is_empty() and not (scene.eve != null and scene.eve.gone(pid)):
 				working = true
 				break
 		var count: int = (seats.get(int(b.uid), []) as Array).size()
@@ -964,27 +981,24 @@ func _work_hands(act: Dictionary, salt: int, foot: Vector2, hand: Vector2, side:
 			if fmod(_work_time * 0.8 + salt * 0.2, 1.0) < 0.5:
 				draw_circle(up, maxf(cs * 0.08, 2.5), Color(0.85, 0.2, 0.25))
 
-const OVERSEER_MARK_Y: float = 1.95  # 쉬는 관리인 머리 위 💤 높이 (칸, 키 25 + 올림머리 · 귀 5도트 위, C-274)
 
-## 근무가 끝난 뒤 쉬는 관리인 (C-052 · 낮에는 돌아다님 C-290): 각자 잠자리 건물 앞 (없으면 영주 집 앞, C-328)에 나란히, 머리 위 💤
-func _draw_resting_companions(t: TerritoryLogic, grid: GridView, cs: float) -> void:
-	var sleeps: Dictionary = Foremen.sleep_places(t)
+## 근무가 끝난 뒤 맡은 건물이 없는 관리인 (낮에는 돌아다님 C-290): 맞는 건물 → 식당 → 영주 집 앞 (C-328)에 나란히
+func _draw_idle_foremen(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 	var counts: Dictionary = {}  # 건물 uid (영주 집 0) → 그 앞에 선 사람 수
 	for unit_id: String in t.companions:
 		if not Foremen.assigned_building(t, unit_id).is_empty() or t.logistics.agents.has("c:" + unit_id):  # 낮에는 돌아다님 (C-290)
 			continue
-		var bed: Dictionary = (sleeps.get(unit_id, {}) as Dictionary).get("building", {})
-		var house: Rect2 = Rect2(t.map.castle_rect()) if bed.is_empty() else Rect2(Vector2(bed.pos), Vector2(TerritoryLogic.building_data(String(bed.id)).size))
+		var by: Dictionary = Foremen.idle_building(t, unit_id)
+		var house: Rect2 = Rect2(t.map.castle_rect()) if by.is_empty() else Rect2(Vector2(by.pos), Vector2(TerritoryLogic.building_data(String(by.id)).size))
 		var front := Vector2(house.get_center().x, house.end.y)  # 건물 앞 가운데 (logistics.door()는 옆 칸을 줄 때가 있어 안 씀)
-		var i: int = int(counts.get(int(bed.get("uid", 0)), 0))
-		counts[int(bed.get("uid", 0))] = i + 1
+		var i: int = int(counts.get(int(by.get("uid", 0)), 0))
+		counts[int(by.get("uid", 0))] = i + 1
 		# 건물 앞에 넷씩 나란히, 문 앞은 비움 (C-274: 몸 폭 18도트 = 1.1칸이라 1.5칸 넘게 벌림)
 		var at: Vector2 = front + Vector2(0, 0.9) + Vector2([-1.5, 1.5, -3.0, 3.0][i % 4] + 0.4 * (i / 4 % 2), 1.6 * (i / 4))
 		var pos: Vector2 = grid.cell_to_screen(at)
 		if "c:" + unit_id == _selected_key:
 			_pick_ring(pos, cs)
 		_person(PixelArt.overseer(unit_id, t.companions.get(unit_id, {})), pos, cs, Color(1, 1, 1, 0.85), at, 1.0, PixelArt.Look.DOWN, 0, "c:" + unit_id)
-		draw_string(ThemeDB.fallback_font, pos + Vector2(-6, -cs * OVERSEER_MARK_Y), "💤", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.85, 1.0))
 		_spots["c:" + unit_id] = pos - Vector2(0, cs * 0.75)
 		_mark_body("c:" + unit_id, pos, cs)
 

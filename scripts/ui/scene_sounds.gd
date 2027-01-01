@@ -10,7 +10,8 @@ var played: Dictionary = {}
 var playing: Dictionary = {}
 
 
-func play(sound: String, louder: float = 0.0) -> void:
+## loop = 멈출 때까지 이음새 없이 되풀이
+func play(sound: String, louder: float = 0.0, loop: bool = false) -> void:
 	stop(sound)
 	played[sound] = int(played.get(sound, 0)) + 1
 	playing[sound] = null
@@ -18,11 +19,33 @@ func play(sound: String, louder: float = 0.0) -> void:
 	if DisplayServer.get_name() == "headless" or volume <= 0.001 or not ResourceLoader.exists(PATH % sound):
 		return
 	var player := AudioStreamPlayer.new()
-	player.stream = load(PATH % sound)
+	player.stream = _looped(load(PATH % sound)) if loop else load(PATH % sound)
 	player.volume_db = linear_to_db(volume) + louder
 	add_child(player)
 	playing[sound] = player
 	player.play()
+
+
+func _looped(once: AudioStreamWAV) -> AudioStreamWAV:
+	var wav := once.duplicate() as AudioStreamWAV
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = roundi(wav.get_length() * wav.mix_rate)
+	return wav
+
+
+## 겹쳐 울리는 소리 (북 · 횃불): 앞서 난 같은 소리를 안 끊고, 다 울리면 스스로 치워짐
+func ring(sound: String, louder: float = 0.0) -> void:
+	if not playing.has(sound):
+		play(sound, louder)
+		return
+	var last: AudioStreamPlayer = playing[sound] as AudioStreamPlayer
+	if last != null and last.playing:
+		last.finished.connect(last.queue_free)
+	elif last != null:
+		last.queue_free()
+	playing.erase(sound)
+	play(sound, louder)
 
 
 func stop(sound: String) -> void:
@@ -36,3 +59,5 @@ func stop(sound: String) -> void:
 func stop_all() -> void:
 	for sound: String in playing.keys():
 		stop(sound)
+	for node in get_children():  # 겹쳐 울리던 꼬리
+		node.queue_free()

@@ -93,7 +93,10 @@ func _close_and_wait(scene: Control) -> void:
 	scene.minute = float(TerritoryHud.DAY_START + 240)
 	t.gate.applicants.clear()
 	t.gate.total_today = 0
-	t.gate.visit_hour()
+	for gender: String in ["m", "f"]:
+		t.gate.applicants.append(t.gate._make_normal(gender))
+	t.gate.total_today = 2
+	t.gate._stamp()
 	var due: int = t.day * 1440 + 240 + 1440
 	_check(t.gate.applicants.size() == 2 and t.gate.applicants.all(func(a: Dictionary) -> bool: return int(a.until) == due), "나그네 둘: 떠나는 때 = 온 때 + 24시간")
 	for i in 3:
@@ -277,13 +280,26 @@ func _run() -> void:
 	_check(_has_text(box, "한스") and _has_text(box, "그레타") and _has_text(box, "엘시"), "앞면: 한스 · 그레타 · 엘시")
 	await _press(go)
 	_check(t.residents == 4 and not t.gate.pending(), "「함께 영지로」 → 셋 다 영지민 (일 없음 · 노숙), 토빈까지 4명 (C-063)")
-	_check(not box.visible and is_instance_valid(scene.talk) and scene.talk.name == "LedgerTalk" and scene.SEBAS_LEDGER.any(func(l: String) -> bool: return l.contains("감찰관")), "1일: 면접 창이 닫히면 「장부에 오르기」 대화창 ([혼자 하기]도, C-150)")
-	scene.talk.skip_to_end()
-	await _click(Vector2(576, 560))
-	await process_frame
-	_check(not is_instance_valid(scene.talk) and t.audit.ledger_told and scene.todo_badge.text.contains("감찰 D-6") and scene.tool_mode == scene.Mode.SELECT, "장부 대화 뒤: 할 일 머리 「감찰 D-6」 · 영지로")
+	_check(not box.visible and not is_instance_valid(scene.talk) and not t.audit.ledger_told and not scene.todo_badge.text.contains("감찰"), "1일: 면접 창이 닫혀도 장부 이야기는 아직 (3일에)")
 	_check(not box.visible and not t.gate.pending(), "오늘 면접은 끝")
 
+	print("[3일 12:00 「장부에 오르기」]")
+	gs.run.opening.done.append("p_canteen")  # 식당까지 했고 대장간은 아직인 판
+	t.day = 3
+	t.minute = OpeningFlow.LEDGER_LATEST_MINUTE - 1
+	_check(not OpeningFlow.ledger_due(gs.run.opening, t), "3일 11:59: 대장간을 안 놓았으면 아직")
+	t.minute = OpeningFlow.LEDGER_LATEST_MINUTE
+	scene.minute = float(TerritoryHud.DAY_START + t.minute)
+	scene.opening_check()
+	await process_frame
+	_check(is_instance_valid(scene.talk) and scene.talk.name == "LedgerTalk" and scene.SEBAS_LEDGER.any(func(l: String) -> bool: return l.contains("감찰관")), "3일 12:00: 「장부에 오르기」 대화창 ([혼자 하기]도)")
+	if is_instance_valid(scene.talk):
+		scene.talk.skip_to_end()
+		await _click(Vector2(576, 560))
+		await process_frame
+	_check(not is_instance_valid(scene.talk) and t.audit.ledger_told and scene.todo_badge.text.contains("감찰 D-4") and scene.tool_mode == scene.Mode.SELECT, "장부 대화 뒤: 할 일 머리 「감찰 D-4」 · 영지로 (%s)" % scene.todo_badge.text)
+
+	gs.run.opening.skipped = true  # 서장 밤에는 축제를 안 물음 → 서장이 끝난 판으로
 	t.day = 2
 	t.gate.offers = {}
 	scene.day_speed = 1
@@ -299,7 +315,7 @@ func _run() -> void:
 	scene.minute = TerritoryHud.DAY_START + t.rules.dusk_minute + 5
 	for i in 3:
 		await process_frame
-	_check(is_instance_valid(scene.skill_fx) and t.dusk_day == t.day and not scene.day_done, "2일 18:00: 광장이 있으면 축제 오픈 연출 (시계 멈춤)")
+	_check(is_instance_valid(scene._fx) and t.dusk_day == t.day and not scene.day_done, "2일 18:00: 광장이 있으면 축제 오픈 연출 (시계 멈춤)")
 	var m_fx: float = scene.minute
 	await process_frame
 	_check(scene.minute == m_fx, "연출 중 시계 멈춤")
@@ -313,8 +329,12 @@ func _run() -> void:
 		scene.talk._finish("FestivalYes")
 	for i in 3:
 		await process_frame
-	_check(scene.departure_shown(), "[열어 준다] 뒤 횃불 · 이정표 빛 (C-253)")
-	_check(t.life.festival_today() and t.life.evening() and scene.gate_lit() and not box.visible, "열어 준다 → 축제 (모두 광장) · 갈림길 횃불이 켜짐 · 창 없음")
+	_check(not scene.departure_shown() and not scene.hud.depart_button.visible, "[열어 준다] 뒤: 횃불 · 이정표 빛 · 「출정 가능 ›」 없음")
+	_check(t.life.festival_today() and t.life.evening() and not scene.gate_lit() and not scene.dusk_busy and not box.visible, "열어 준다 → 축제 (모두 광장) · 오늘 밤은 못 나감 · 창 없음")
+	PortalSide.show_portal(scene)
+	_check(ConfirmBox.is_open() and ConfirmBox.current.find_child("PortalYes", true, false) == null and _has_text(ConfirmBox.current, "오늘 밤은 축제입니다"), "축제 밤에 갈림길 → 까닭 한 줄, [예] 없음")
+	ConfirmBox.close_any()
+	_check(EveningFlow.can_skip_to_dawn(scene), "축제 밤에도 [새벽까지 ▶▶]")
 	t.rules.festival_chance = 0.2
 	ConfirmBox.close_any()  # 「출발을 준비할까요?」 (C-306)는 ui_portal_click에서 봄
 	scene.day_done = false  # 아래는 날을 바꿔 낮 장면을 이어 봄
@@ -332,11 +352,7 @@ func _run() -> void:
 	t.audit.envoy_choice = "polite"  # C-136: 4일 남작의 사자는 따로 확인 (이 테스트는 감찰 장부)
 	scene.refresh()
 	await process_frame
-	_check(scene.todo_badge.text == "감찰 D-3" and scene.find_child("TaxButton", true, false) != null, "4일: 할 일 상자에 장부 (D-3) · 세금 납부")
-	t.gold = 999
-	scene.refresh()
-	await process_frame
-	await _press(scene.find_child("TaxButton", true, false))
+	_check(scene.todo_badge.text == "감찰 D-3" and scene.find_child("TaxButton", true, false) == null, "4일: 할 일 머리 「감찰 D-3」 (%s) · 세금 납부는 없음" % scene.todo_badge.text)
 	print("[C-136 남작의 사자 · 에버른 가 공부]")
 	t.audit.envoy_choice = ""
 	for i in 3:
@@ -359,15 +375,17 @@ func _run() -> void:
 	scene.tabs.toggle("")
 	scene.tabs.toggle("")
 
-	print("[낮 나그네 (2026-12-09: 갈림길은 확률로)]")
+	print("[낮에 온 사람]")
 	_check(not t.gate.pending(), "4일 아침: 아무도 안 옴 (동료 날이 아니면)")
-	scene.minute = TerritoryHud.DAY_START + (t.minute / 60 + 1) * 60 + 1
 	var rung: int = scene.bell.rings
+	t.gate.applicants.append(t.gate._make_normal("m"))
+	t.gate.total_today = 1
+	t.gate._stamp()
 	for i in 3:
 		await process_frame
-	_check(not box.visible and scene.bell.rings == rung + 1, "나그네가 오면 창 없이 종만 울림 (C-220)")
+	_check(not box.visible and scene.bell.rings == rung + 1, "사람이 오면 창 없이 종만 울림 (C-220)")
 	await _press_bell(scene)
-	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1") and scene.event_lines.any(func(l: String) -> bool: return l.contains("나그네가 1명")), "종을 누름 → 면접 창 (나그네 1명)")
+	_check(box.visible and _has_text(box, "갈림길 면접 · 1/1"), "종을 누름 → 면접 창 (1명)")
 	await _press(_find_button(box, "받기"))
 	_check(_has_text(box, "오늘 1명을 받았습니다"), "받기 → 오늘 1명")
 	await _press(_find_button(box, "영지로"))

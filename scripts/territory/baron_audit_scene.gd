@@ -80,7 +80,7 @@ func _meet() -> Array:
 	var otto: Vector2 = _free(Vector2(4.0, 5.6))
 	var luka: Vector2 = _free(Vector2(5.2, 5.5), [otto])
 	var sebas: Array[Vector2] = [_free(Vector2(2.2, 4.8), [lady[0], otto, luka]), _free(Vector2(1.15, 5.0), [lady[1], baron])]
-	var steps: Array = _night_stage(Vector2(0.4, 3.7), DUSK_TONE)
+	var steps: Array = [SceneCue.music("night")] + _night_stage(Vector2(0.4, 3.7), DUSK_TONE)
 	steps.append_array([{"do": "caption", "text": "%d일 저녁" % _t.rules.audit_day},
 		{"do": "actor", "id": "mirabel", "at": lady[0]}, {"do": "actor", "id": "sebas", "at": sebas[0]},
 		{"do": "actor", "id": "otto", "at": otto, "sprite": "otto"}, {"do": "actor", "id": "luka", "at": luka, "sprite": "luka"}, {"do": "act", "id": "luka", "lamp": 1.0, "lamp_to": 1.0},
@@ -99,11 +99,11 @@ func _meet() -> Array:
 		_go("baron", _through(step_down, [_free(Vector2(-2.6, 6.4)), baron])), _look("baron", RIGHT), _wait(0.4),
 		_say("baron", "베르톨트 케일이오. 이웃이 될지도 모르는 분이라, 얼굴은 보러 왔소."),
 		# 바람: 루카의 등불만 꺼짐
-		{"do": "wind", "sec": 1.9}, _wait(0.7), {"do": "act", "id": "luka", "lamp_to": 0.0}, {"do": "hop", "id": "luka", "to": luka + Vector2(0.2, 0), "sec": 0.25, "high": 4.0}, _wait(1.1),
+		SceneCue.hush(), SceneCue.sound("gust"), {"do": "wind", "sec": 1.9}, _wait(0.7), {"do": "act", "id": "luka", "lamp_to": 0.0}, {"do": "hop", "id": "luka", "to": luka + Vector2(0.2, 0), "sec": 0.25, "high": 4.0}, _wait(1.1),
 		_say("luka", "앗, 불이…! 바람에 꺼졌어요."), _wait(0.4),
 		_say("baron", "이 등은 걱정 없소. 어떤 바람에도 안 꺼지니까. 기사단에서 받은 귀한 등이지."), _wait(0.5),
 		{"do": "act", "id": "mirabel", "speed": 1.2}, _go("mirabel", _route(lady[0], lady[1])), _look("mirabel", baron - lady[1]), _wait(0.5),
-		_say("mirabel", "(속마음) …저건 우리 집 성문에 걸려 있던 등이야.", "flustered"), _wait(0.4),
+		SceneCue.sound("oathlamp"), _say("mirabel", "(속마음) …저건 우리 집 성문에 걸려 있던 등이야.", "flustered"), _wait(0.4),
 		_go("sebas", _route(sebas[0], sebas[1])), _look("sebas", LEFT), {"do": "act", "id": "sebas", "lean": -0.12}, _wait(0.2),
 		_say("sebas", "(귓속말) 아가씨. 지금은 안 됩니다.", "stern"), {"do": "act", "id": "sebas", "lean": 0.0}, _wait(0.3)])
 	steps.append_array(_flare(baron, lady[1], sebas[1]))
@@ -121,12 +121,12 @@ func _flare(baron: Vector2, lady: Vector2, sebas: Vector2) -> Array:
 		between = lady.lerp(near, 0.5) + Vector2(0, 0.2)
 	var aside: Vector2 = _free(Vector2(1.05, 5.6), [lady, baron])
 	return [_say("baron", "왜 그러시오? 가까이서 보시겠소?"),
-		{"do": "act", "id": "baron", "speed": 1.3}, _go("baron", [near]), _look("baron", lady - near), _wait(0.2),
-		{"do": "true_shadow", "id": "mirabel", "on": true, "sec": 1.1}, _wait(2.1),
+		{"do": "act", "id": "baron", "speed": 1.3}, SceneCue.sound("oathlamp"), _go("baron", [near]), _look("baron", lady - near), _wait(0.2),
+		SceneCue.sound("shadow"), {"do": "true_shadow", "id": "mirabel", "on": true, "sec": 1.1}, _wait(2.1),
 		_look("sebas", DOWN), {"do": "hop", "id": "sebas", "to": sebas, "sec": 0.25, "high": 4.0}, _wait(0.15),
 		{"do": "act", "id": "sebas", "speed": 6.5}, _go("sebas", [Vector2(lerpf(sebas.x, lady.x, 0.3), maxf(between.y, lady.y)), between]), _look("sebas", LEFT),
 		{"do": "true_shadow", "id": "mirabel", "on": false, "sec": 0.3}, _wait(0.5),
-		_say("sebas", "등을 조금만 치워 주시겠습니까. 아가씨는 몸이 약해서 밝은 빛을 힘들어하십니다.", "smile"),
+		SceneCue.music("night", SceneCue.SOFT), _say("sebas", "등을 조금만 치워 주시겠습니까. 아가씨는 몸이 약해서 밝은 빛을 힘들어하십니다.", "smile"),
 		_go("baron", [back]), _look("baron", RIGHT), _wait(0.2),
 		_say("baron", "이런, 실례했소. …그런데 이 등을 본 적이 있소?"), _wait(0.3),
 		{"do": "act", "id": "sebas", "speed": 1.6}, _go("sebas", _route(between, aside)), _look("sebas", LEFT), _wait(0.4),
@@ -188,7 +188,7 @@ func _part() -> Array:
 	_log(DIARY)
 	var row: float = _cart_row()
 	var door: bool = HouseLife.fits(_scene.grid_view, _t)
-	var steps: Array = [{"do": "backdrop", "bg": ""}, {"do": "black"}] + _night_stage(Vector2(-2.6, 3.7), DEEP_TONE)
+	var steps: Array = [SceneCue.music("night", SceneCue.SOFT), {"do": "backdrop", "bg": ""}, {"do": "black"}] + _night_stage(Vector2(-2.6, 3.7), DEEP_TONE)
 	if door:
 		steps.append({"do": "house_set", "open": HouseLife.HALF, "who": "lord"})
 	var talk := Vector2(-6.7, row + 0.7)
@@ -201,7 +201,7 @@ func _part() -> Array:
 		steps.append(_say("baron", "장부에 오르면 저 땅은 영영 남의 것이야. 잉크가 마르기 전에 되찾아야 해."))
 	steps.append_array([{"do": "caption", "text": ""}, _say("envoy", "그 아가씨는 어떻게 보셨습니까?"), _wait(0.3),
 		{"do": "act", "id": "baron", "speed": 1.6}, _go("baron", [talk]), _look("baron", RIGHT), _wait(0.6),
-		_say("baron", "내 등을 보고 따뜻해 보인다더군. …그런데 눈은 안 그랬어."), _wait(0.7), _say("envoy", "등을 알아본 걸까요?", "envoy_sour"),
+		_say("baron", "내 등을 보고 따뜻해 보인다더군. …그런데 눈은 안 그랬어."), _wait(0.7), SceneCue.hush(), _say("envoy", "등을 알아본 걸까요?", "envoy_sour"),
 		_say("baron", "그럴 리가. 그 성에서 살아 나온 사람은 없다고 들었어."), _wait(0.7)])
 	if vanguard:
 		steps.append(_say("baron", "…큰길에 전해라. 걸음 빠른 놈들부터 보내라고."))
@@ -217,9 +217,9 @@ func _after_cart(door: bool) -> Array:
 	var out: Vector2 = _free(Vector2(0.3, 4.3))
 	var lady: Array[Vector2] = [_free(Vector2(0.9, 5.4)), _free(Vector2(2.6, 5.4))]
 	var sebas: Array[Vector2] = [_free(Vector2(-0.3, 5.2), [lady[0]]), _free(Vector2(3.9, 5.5), [lady[1]])]
-	var steps: Array = []
+	var steps: Array = [SceneCue.music("night", SceneCue.SOFT)]
 	if door:
-		steps.append_array([{"do": "house_set", "open": HouseLife.WIDE}, _wait(0.4), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
+		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.WIDE}, _wait(0.4), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
 	return steps + [{"do": "actor", "id": "mirabel", "at": out}, {"do": "act", "id": "mirabel", "speed": 2.4}, _go("mirabel", _route(out, lady[0])), _look("mirabel", RIGHT), _wait(0.6),
 		{"do": "actor", "id": "sebas", "at": out}, {"do": "act", "id": "sebas", "speed": 2.4}, _go("sebas", _route(out, sebas[0])), _look("sebas", RIGHT), _wait(0.3),
 		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤.", "troubled"), _say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다.", "sigh"), _wait(0.5),
@@ -227,7 +227,7 @@ func _after_cart(door: bool) -> Array:
 		{"do": "act", "id": "sebas", "speed": 6.0}, _go("sebas", _through(sebas[0], [_free(Vector2(2.4, 6.2), [lady[1]]), sebas[1]])), _look("sebas", lady[1] - sebas[1]), _wait(0.3),
 		_say("sebas", "안에 감찰관이 자고 있습니다. 오늘 싸우시면 이 마을까지 잃습니다.", "stern"), _wait(0.8), _look("mirabel", DOWN), _wait(0.4),
 		_say("mirabel", "…알아. 그래서 참았잖아.", "troubled"), _say("sebas", "잘 참으셨습니다.", "smile"), _wait(0.5), _look("mirabel", RIGHT), _wait(0.4),
-		_say("mirabel", "꼭 찾아올 거야. 저건 우리 집 등이야.", "angry"), _wait(1.6)]
+		SceneCue.music("night"), _say("mirabel", "꼭 찾아올 거야. 저건 우리 집 등이야.", "angry"), _wait(1.6)]
 
 
 # ── 식탁 ──────────────────────────────────────────────

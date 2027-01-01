@@ -203,6 +203,10 @@ func _exit_tree() -> void:
 var resident_filter: String = ""
 ## 지도 위 영지민 동그라미 (걷기·클릭)
 var people: PeopleLayer
+## 선발대가 오는 날 오후: 먼 북소리 · 숨는 마을
+var eve: RaidEve
+## 건물을 누르면 나는 소리
+var building_sounds := BuildingSounds.new()
 var last_result: String = ""
 ## 지도 위에 떠 있는 UI 층 (C-006): 빈 곳은 클릭이 지도로 지나감
 var ui_root: Control
@@ -549,7 +553,7 @@ func _person_tip(who: String) -> String:
 			if not terr.companions.has(id):
 				return ""
 			var place: Dictionary = Foremen.assigned_building(terr, id)
-			return "%s (관리인)\n%s" % [Foremen.companion_name(terr, id), "💤 쉬는 중" if place.is_empty() else "👁 감독: " + terr.home_name(place)]
+			return "%s (관리인)\n%s" % [Foremen.companion_name(terr, id), "맡은 건물 없음" if place.is_empty() else "👁 감독: " + terr.home_name(place)]
 		"h":  # 이름 있는 동료 (C-230): 이름 · 낮 일
 			var h: Dictionary = the_run.hunter(id) if the_run != null else {}
 			return "" if h.is_empty() else "%s\n%s" % [h.name, hunter_doing_text(id)]
@@ -1345,17 +1349,15 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 				ask_demolish(b)  # 건물은 확인 창 → [예]일 때만 (C-071). 나무 · 돌 · 잔해 칸은 위에서 바로
 		Mode.SELECT:
 			var b: Dictionary = terr.building_at(cell)
+			building_sounds.press(terr, b)
 			selected_uid = b.uid if not b.is_empty() else 0
 			castle_selected = b.is_empty() and terr.ground(cell) == "C"
 			castle_tab = "house"  # 집을 누르면 [영주 집], 그림 속 게시판은 GridView가 먼저 받아 [의뢰] (C-336)
 			var ruin: Dictionary = ClearWork.ruin_at(terr, cell)
 			selected_ruin = ruin.id if not ruin.is_empty() and b.is_empty() else ""
-			if not b.is_empty() and b.id == "shop" and int(b.days_left) == 0:  # 상점 클릭 → 상점 화면 (C-086)
-				(func() -> void: TownWindows.open_shop(self)).call_deferred()
-			if not b.is_empty() and b.id == "portal" and (int(b.days_left) == 0 or not terr.gate_lit):  # 성의 포탈 (C-335)
+			if not b.is_empty() and b.id == "portal" and not terr.gate_lit:  # 성의 포탈 (C-335)이 부서짐 · 고치는 중 · 꺼짐: 작은 창만. 켜졌으면 건물 창만 뜨고, 나가기는 그 창의 [포탈] 탭
 				(func() -> void: PortalSide.show_portal_pick(self)).call_deferred()
-				if not terr.gate_lit:  # 부서짐 · 고치는 중 · 꺼짐: 작은 창만 (건물 창은 이은 뒤부터)
-					selected_uid = 0
+				selected_uid = 0
 			side_view = ""
 			if b.is_empty() and not castle_selected:
 				# 땅을 누르면 글 없음 (빈 땅 · 나무 · 돌 · 잔해)
@@ -1450,6 +1452,8 @@ func set_mode(mode: Mode, build_id: String = "") -> void:
 
 ## 모두 자러 들어가 불 꺼진 집 (집 uid → true)
 var dark_homes: Dictionary = {}
+## 군대가 오는 저녁에 일부러 끈 집 (집 uid → true)
+var shut_homes: Dictionary = {}
 
 
 ## 연출이 정한 시각의 하늘빛으로 바로 (-1 = 시계대로). MapCutscene의 sky 단계
@@ -1470,6 +1474,7 @@ func _update_daylight(delta: float) -> void:
 	grid_view.modulate = want if first else grid_view.modulate.lerp(want, minf(delta * 1.5, 1.0))
 	NightLights.follow(grid_view)  # 밤 창 불빛
 	var dark: Dictionary = terr.book.dark_homes()
+	dark.merge(shut_homes)
 	if dark != dark_homes:  # 자러 들어감 · 일어남: 그 집 불만 끄고 켬
 		dark_homes = dark
 		grid_view.queue_redraw()
@@ -1614,7 +1619,7 @@ func calm() -> bool:
 
 
 ## 지도 위 연출을 시작할 때 (C-231): 영주 메뉴 · 안내 고리를 치움 (끝나도 남아 있지 않게). 기다리던 안내는 그대로
-func _clear_for_scene() -> void:
+func clear_for_scene() -> void:
 	TownWindows.make_room(self)
 	if GameStore.now.first_guide != null:
 		GameStore.now.first_guide.stop_ring()
@@ -1651,7 +1656,7 @@ func _cellar_opened_line() -> void:
 
 ## 지도 위 연출 「관과 책상」 (data/scenes/coffin_desk.tres): 끝나면 (Esc 포함) 지하실 지도에서 그대로 조작
 func _play_coffin_desk() -> void:
-	_clear_for_scene()
+	clear_for_scene()
 	close_selection()
 	tabs.toggle("")
 	var layer := CanvasLayer.new()
@@ -1689,7 +1694,7 @@ func _cellar_stage_off() -> void:
 
 ## 지도 위 연출 아무거나 (C-209 감찰관): 단계표를 재생하고 끝나면 then
 func play_map_scene(data: CutsceneData, then: Callable) -> void:
-	_clear_for_scene()
+	clear_for_scene()
 	hud.close_popup()
 	set_mode(Mode.SELECT)
 	close_selection()
@@ -1984,9 +1989,9 @@ func open_gate() -> void:
 var prep_asked: int = 0
 
 
-## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날
+## 갈림길 횃불이 켜졌나 (C-068): 18:00 순서 뒤 ~ 04:00, 사냥을 나갈 수 있는 날 (감찰관이 묵는 밤 · 축제를 연 밤은 아님)
 func gate_lit() -> bool:
-	return not the_run.is_quiet_day() and not day_done and terr.dusk_day == terr.day and terr.minute < terr.rules.gate_close_minute and not audit_stay()
+	return not the_run.is_quiet_day() and not day_done and terr.dusk_day == terr.day and terr.minute < terr.rules.gate_close_minute and not audit_stay() and not terr.life.festival_today()
 
 
 ## 나갈 시간 표시를 보일까 (C-253): 횃불 · 이정표 빛 · 「출정 가능」 버튼. 18:00 순서 (식사 → 감찰 → 축제)가 다 끝난 뒤부터

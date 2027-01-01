@@ -138,6 +138,9 @@ func place_march(run: RunState) -> void:
 		_land_pin(going, row, "land_raid")
 		night.pins[String(row.site)].keep = not retake
 	if Act2Plan.date(run) >= 24 and not night.flags.has(Flags.ACT2_DONE):
+		for at: String in night.pins.keys():  # 요새로 가는 길에는 꼭 골라야 하는 사건 (순찰대 등)도 없음
+			if night.site_realm(at) == "east" and night.quiet_road(at) and night.must_choose_event(night.pins[at]) != null:
+				night.pins.erase(at)
 		var fort: Dictionary = make_pin("fortress", String(Act2Plan.FORT.site), [] as Array[NightEventData])
 		fort.battles = (Act2Plan.FORT.battles as Array).duplicate()
 		fort.battles[0] = Act2Plan.fort_gate(night.flags)  # 북쪽 준비: 성문의 적 하나 줄임

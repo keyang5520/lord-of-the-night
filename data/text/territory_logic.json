@@ -12,7 +12,6 @@
 		"cards_ready": "전투 시작 때 영주 카드가 모두 차 있음 (기습당하면 안 됨)",
 		"companion_ready": "전투 시작 때 동료 스킬 대기 0",
 		"depart_fatigue_15": "출정 피로 없음 (C-052부터 출정 피로 0이라 효과 없음)",
-		"battle_fatigue_5": "전투 피로 +5 → +3",
 		"weaken_one": "전투 시작 시 적 1명 약화",
 		"weaken_all": "전투 시작 시 적 전원 약화",
 		"loyalty_1": "동료 충성 매일 +1 (구현 전)",

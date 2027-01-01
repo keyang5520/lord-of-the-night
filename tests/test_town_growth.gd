@@ -15,6 +15,7 @@ func _tests() -> void:
 	_run("1막 비용을 다 낼 수 있음", _test_costs_payable)
 	_run("C-054: 영지민 성장 · 장인 · 명품 · 설계도", _test_artisans)
 	_run("동료 배치·효율", _test_efficiency)
+	_run("관리인 특성 「철인」", _test_ironman)
 	_run("C-052: 감독 칸 · 특수 효과", _test_supervise)
 	_run("C-065: 칸 「+」 목록 · 능률순 · 옮기기 · 감독 목록", _test_pick_list)
 
@@ -130,7 +131,7 @@ func _test_unlock_chain() -> void:
 	_check(BuildUnlocks.josa("돌", "을", "를") == "돌을" and BuildUnlocks.josa("나무", "을", "를") == "나무를", "조사: 돌을 · 나무를")
 
 
-## 연구를 승급마다 열기: 26 · 13 · 10 · 6칸, 1승급 칸은 승급 + 벽, 2 · 3승급 칸은 보이기만, 풍작 · 가공은 만드는 양 +%
+## 연구를 승급마다 열기: 25 · 13 · 10 · 6칸, 1승급 칸은 승급 + 벽, 2 · 3승급 칸은 보이기만, 풍작 · 가공은 만드는 양 +%
 func _test_ranks() -> void:
 	var shared: TerritoryRules = load("res://data/territory/rules.tres")
 	var was: Array = [shared.act1_hidden_research, shared.act1_last_stage]
@@ -148,7 +149,7 @@ func _test_ranks() -> void:
 		cells[d.need_stage] = int(cells.get(d.need_stage, 0)) + 1
 		hours[d.need_stage] = int(hours.get(d.need_stage, 0)) + d.hours
 		spots["%s:%d:%d" % [d.lane, d.lane_row, d.step]] = true
-	_check(cells == {1: 26, 2: 13, 3: 10, 4: 6} and hours[1] == 173 and hours[2] == 126 and spots.size() == 55, "승급 전 26칸 173시간 · 1승급 13칸 126시간 · 2승급 10칸 · 3승급 6칸 · 겹치는 자리 없음 (%s · %s)" % [cells, hours])
+	_check(cells == {1: 25, 2: 13, 3: 10, 4: 6} and hours[1] == 163 and hours[2] == 126 and spots.size() == 54, "승급 전 25칸 163시간 · 1승급 13칸 126시간 · 2승급 10칸 · 3승급 6칸 · 겹치는 자리 없음 (%s · %s)" % [cells, hours])
 	for id: String in ["forage", "store_mid", "fishing"]:
 		r.done[id] = true
 	var ones: Array[String] = ["fishing", "trapping", "store_big"]
@@ -214,7 +215,7 @@ func _test_research() -> void:
 	var hours: int = 0
 	for id: String in ResearchLogic.order():
 		hours += ResearchLogic.data(id).hours
-	_check(ResearchLogic.all().size() == 57 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 512, "연구 57칸 (나무에서 뺀 강철 단조 · 귀족의 품격까지) · %d시간" % hours)
+	_check(ResearchLogic.all().size() == 56 and ResearchLogic.order()[0] == "woodwork" and ResearchLogic.data(ResearchLogic.order()[-1]).row == 7 and hours == 502, "연구 56칸 (나무에서 뺀 강철 단조 · 귀족의 품격까지) · %d시간" % hours)
 	var lv1_ok: bool = ResearchLogic.order().all(func(id: String) -> bool: var d: ResearchData = ResearchLogic.data(id); return d.need_stage != 1 or id == "farming" or (d.hours >= 4 and d.hours <= 10))
 	var no_shorter: bool = ResearchLogic.order().all(func(id: String) -> bool: return ResearchLogic.data(id).need_stage >= 3 or id in ["repose", "hot_water"] or ResearchLogic.data(id).parents.is_empty() or Array(ResearchLogic.data(id).parents).any(func(p: String) -> bool: return ResearchLogic.data(p).hours <= ResearchLogic.data(id).hours))
 	_check(ResearchLogic.data("farming").hours == 2 and lv1_ok and no_shorter, "연구 시간 (C-320): 농사 2시간 · 승급 전 칸 4 ~ 10시간 · 앞 칸보다 짧은 칸은 안식 · 더운물뿐")
@@ -763,7 +764,7 @@ func _test_artisans() -> void:
 func _test_efficiency() -> void:
 	var t := _flat()
 	var b := _built(t, "tax_office", Vector2i(0, 0))
-	t.companions = {"tax_officer": {"star": 4, "level": 1, "fatigue": 0}, "blacksmith": {"star": 4, "level": 3, "fatigue": 0}}
+	t.companions = {"tax_officer": {"star": 4, "level": 1}, "blacksmith": {"star": 4, "level": 3}}
 	_check(t.efficiency(b) == 0.0, "주인도 동료도 없음: 멈춤")
 	t.book.set_job(t.book.people[0], "owner", b.uid)
 	_check(is_equal_approx(t.efficiency(b), 1.0), "영지민 주인만: 100%")
@@ -774,19 +775,22 @@ func _test_efficiency() -> void:
 	t.book.seat(t.book.people[0], 0)
 	_check(not t.has_owner(b) and t.efficiency(b) == 0.0, "감독 칸은 일꾼 칸과 따로: 동료만 있고 주인이 없으면 멈춤 (C-052)")
 	t.book.seat(t.book.people[0], b.uid)
-	t.companions.tax_officer.fatigue = 40
-	_check(is_equal_approx(t.efficiency(b), 1.42), "피로 40: 더한 몫 × 70%% → 142%% (%.2f)" % t.efficiency(b))
-	t.companions.tax_officer.fatigue = 0
+	t.companions.tax_officer.fatigue = 85  # 옛 저장에 남은 값
+	_check(is_equal_approx(t.efficiency(b), 1.6) and Foremen.special(t, b, "tax_officer"), "관리인은 피로가 없음: 160%% 그대로 · 특수 효과도 (%.2f)" % t.efficiency(b))
 	# ★ 표 (C-099 2장)
-	t.companions["sup1"] = {"star": 1, "level": 1, "fatigue": 0, "fit": ["tax_office"]}
+	t.companions["sup1"] = {"star": 1, "level": 1, "fit": ["tax_office"]}
 	Foremen.assign(t, "sup1", b.uid)
 	_check(is_equal_approx(t.efficiency(b), 1.1), "★1 맞는 건물: +10%% (%.2f)" % t.efficiency(b))
 	t.companions.sup1.fit = []
 	_check(is_equal_approx(t.efficiency(b), 1.05), "★1 다른 건물: +5%% (%.2f)" % t.efficiency(b))
-	t.companions["sup5"] = {"star": 5, "level": 1, "fatigue": 0, "fit": ["farm"]}
+	t.companions["sup5"] = {"star": 5, "level": 1, "fit": ["farm"]}
 	_check(Foremen.assign_block_reason(t, "sup5", b.uid) == "★5 감독은 맞는 건물만", "★5는 다른 건물 감독 못 함")
 	t.companions.sup1.traits = ["workaholic"]
 	_check(is_equal_approx(t.efficiency(b), 1.2), "일벌레: +15%% (%.2f)" % t.efficiency(b))
+	t.companions.sup1.traits = ["diligent"]
+	_check(is_equal_approx(t.efficiency(b), 1.1), "부지런함: +5%% (%.2f)" % t.efficiency(b))
+	t.companions.sup1.traits = ["lazy"]
+	_check(is_equal_approx(t.efficiency(b), 1.0), "게으름: −5%% (%.2f)" % t.efficiency(b))
 	t.companions.sup1.traits = ["legend_hand"]
 	_check(is_equal_approx(t.efficiency(b), 1.1), "전설의 손: 감독 보너스 ×2 (%.2f)" % t.efficiency(b))
 	t.companions.sup1.traits = ["coward"]
@@ -798,20 +802,37 @@ func _test_efficiency() -> void:
 	var best: Array[String] = Foremen.roll_sup_traits(t.rules, 5, t.rng)
 	_check(best.size() == 3 and t.rules.sup_traits[best[0]].tier == "best", "★5 특성 = 최상 1 + 좋은 2 (%s)" % [best])
 	Foremen.assign(t, "tax_officer", b.uid)
-	t.companions.tax_officer.fatigue = 85
 	var house := _built(t, "house", Vector2i(10, 0))
 	_check(Foremen.assign_block_reason(t, "tax_officer", house.uid) == "감독 칸이 없는 건물", "주거지엔 감독 칸 없음")
-	_check(Foremen.assign_block_reason(t, "tax_officer", b.uid).begins_with("쓰러지기 직전"), "피로 80↑ 감독 불가")
-	_check(not Foremen.special(t, b, "tax_officer"), "피로 80↑이면 특수 효과도 꺼짐")
 	var yard := _built(t, "sawmill", Vector2i(20, 28))
 	_check(Foremen.assign_block_reason(t, "blacksmith", yard.uid) == "", "일꾼 칸이 있는 건물은 모두 감독 칸 (제재소, C-052)")
+
+
+## 「철인」: 그 건물에서 일하는 사람만 1시간에 피로 +2 (보통 +3)
+func _test_ironman() -> void:
+	var t := _flat()
+	t.food = 999
+	var tired: Dictionary = {}
+	for traits: Array in [[], ["ironman"]]:
+		var yard := _built(t, "lumber_yard", Vector2i(0, 12 * tired.size()))
+		var p: Dictionary = t.book.people[tired.size()]
+		t.book.seat(p, yard.uid)
+		p.fatigue = 0
+		t.companions["s%d" % tired.size()] = {"star": 3, "level": 1, "traits": traits}
+		Foremen.assign(t, "s%d" % tired.size(), yard.uid)
+		tired[int(p.id)] = 0
+	for id: int in tired:
+		t.book.by_id(id).fatigue = 0
+	t.book.fatigue_hour(3)
+	var got: Array = tired.keys().map(func(id: int) -> int: return int(t.book.by_id(id).fatigue))
+	_check(got == [t.rules.rest_work_hour, t.rules.sup_ironman_hour] and got == [3, 2], "철인: 그 건물 일꾼의 1시간 피로 +3 → +2 (%s)" % [got])
 
 
 func _test_supervise() -> void:
 	var t := _flat()
 	_rich(t)
 	t.food = 999
-	var info := func() -> Dictionary: return {"fatigue": 0, "level": 1}
+	var info := func() -> Dictionary: return {"level": 1}
 	t.companions = {"hunter": info.call(), "alchemist": info.call(), "wolf_child": info.call(), "cook": info.call()}
 	var lodge: Dictionary = _hut(t, "hunting_lodge", Vector2i(0, 0))
 	t.hunters = [{"id": "h", "star": 1, "doing": "lodge", "post": lodge.uid}] as Array[Dictionary]
@@ -835,10 +856,8 @@ func _test_supervise() -> void:
 	var lodge2: Dictionary = _hut(run.territory, "hunting_lodge", _spot_near(run.territory, "hunting_lodge", Vector2i(0, 0)))
 	Foremen.assign(run.territory, "hunter", lodge2.uid)
 	_check(run.make_night_map().extra_battle_pins == 1, "리라 감독: 다음 밤 사냥 핀 +1")
-	# 피로 80↑: 하루가 끝나면 감독을 그만둠
-	t.companions.hunter.fatigue = 75
-	var report: Array[String] = t.advance_day()
-	_check(Foremen.assigned_building(t, "hunter").is_empty() and report.any(func(l: String) -> bool: return l.contains("감독을 그만두고")), "피로 80↑ → 감독 해제 · 보고 한 줄")
+	t.advance_day()
+	_check(int(Foremen.assigned_building(t, "hunter").uid) == int(lodge.uid), "하루가 끝나도 감독을 그대로 함")
 
 
 func _test_pick_list() -> void:
@@ -879,17 +898,17 @@ func _test_pick_list() -> void:
 	a.down = true
 	_check(not book.swap_seat(b, a, yard) and int(b.work_pref) == yard.uid, "쓰러진 사람으로는 못 바꿈")
 	a.down = false
-	# 감독 목록: 맞는 건물(루 = 벌목장) 먼저 → 피로 낮은 순
-	t.companions["blacksmith"] = {"fatigue": 0, "loyalty": 50}
-	t.companions["wolf_child"] = {"fatigue": 40, "loyalty": 50}
-	t.companions["cook"] = {"fatigue": 90, "loyalty": 50}
+	# 감독 목록: 맞는 건물(루 = 벌목장) 먼저 → 이름순 (이름을 안 주면 id 순)
+	t.companions["blacksmith"] = {"loyalty": 50}
+	t.companions["wolf_child"] = {"loyalty": 50}
+	t.companions["cook"] = {"loyalty": 50}
 	var ids: Array[String] = Foremen.supervise_list(t, yard)
-	_check(ids == ["wolf_child", "blacksmith", "cook"], "감독 능률순: 맞는 동료(루) → 피로 낮은 순 (%s)" % [ids])
-	_check(Foremen.assign_block_reason(t, "cook", yard.uid) != "", "피로 90 동료는 못 고름")
-	t.companions["sup1"] = {"fatigue": 60, "star": 2, "fit": ["lumber_yard"], "name": "한스"}
-	t.companions["sup2"] = {"fatigue": 10, "star": 3, "fit": ["farm"], "name": "막스"}
+	_check(ids == ["wolf_child", "blacksmith", "cook"], "감독 능률순: 맞는 관리인 (루) → 이름순 (%s)" % [ids])
+	_check(Foremen.supervise_list(t, yard, "fatigue") == ids, "「피로 낮은 순」을 기억하고 있어도 감독 목록은 능률순")
+	t.companions["sup1"] = {"star": 2, "fit": ["lumber_yard"], "name": "한스"}
+	t.companions["sup2"] = {"star": 3, "fit": ["farm"], "name": "막스"}
 	ids = Foremen.supervise_list(t, yard)
-	_check(ids == ["wolf_child", "sup1", "blacksmith", "sup2", "cook"], "맞는 건물이 따로 적힌 무작위 관리인도 앞으로 (%s)" % [ids])
+	_check(ids == ["sup1", "wolf_child", "blacksmith", "cook", "sup2"], "맞는 건물이 따로 적힌 무작위 관리인도 앞으로 (%s)" % [ids])
 	t.companions.erase("sup1")
 	t.companions.erase("sup2")
 	Foremen.assign(t, "blacksmith", mill.uid)

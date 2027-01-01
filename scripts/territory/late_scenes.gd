@@ -8,6 +8,8 @@ const NOON: Color = Color(1.0, 0.93, 0.7, 0.05)
 const HORSE_X: float = -8.6
 const RIDER_X: float = -10.5
 const HORSE_CELLS: int = 4
+## 금화 한 번 튕기는 초
+const FLIP: float = 0.7
 const HORSE_ROWS: Array[float] = [5.7, 6.7, 4.7, 7.7, 8.7]
 
 
@@ -58,21 +60,23 @@ func _varg() -> Array:
 	var porch: Vector2 = _free(Vector2(1.6, 5.0))
 	var bench: Vector2 = _free(Vector2(4.5, 5.4), [porch])
 	var down := Vector2(HORSE_X + 2.0, row + 0.6)
-	var steps: Array = [{"do": "hide_people"}, {"do": "fronts"}, {"do": "zoom", "px": ZOOM}, {"do": "camera", "at": Vector2(0.4, 3.7 + (row - HORSE_ROWS[0]) * 0.6)}, {"do": "tone", "color": NOON}]
+	var steps: Array = [SceneCue.music("day"), {"do": "hide_people"}, {"do": "fronts"}, {"do": "zoom", "px": ZOOM}, {"do": "camera", "at": Vector2(0.4, 3.7 + (row - HORSE_ROWS[0]) * 0.6)}, {"do": "tone", "color": NOON}]
 	if door:
 		steps.append({"do": "house_set", "curtain": true})
 	steps.append_array([{"do": "caption", "text": "%d일 낮" % _t.day}, {"do": "actor", "id": "tobin", "at": bench}, _look("tobin", RIGHT), {"do": "actor", "id": "sebas", "at": porch}, _look("sebas", RIGHT)])
 	for i in 3:  # 통나무를 다듬는 중
 		steps.append_array([_hop_to("tobin", bench, 2.0), _wait(0.2)])
 	# 말에서 내려 금화를 튕기며 걸어옴
-	steps.append_array([{"do": "roll", "from": Vector2(-15.5, row), "to": Vector2(HORSE_X, row), "sec": 3.0, "art": "varg_ride_"}, {"do": "caption", "text": ""}, _look("sebas", LEFT), _wait(0.5),
+	steps.append_array([SceneCue.sound("hoofs"), {"do": "roll", "from": Vector2(-15.5, row), "to": Vector2(HORSE_X, row), "sec": 3.0, "art": "varg_ride_"}, {"do": "caption", "text": ""}, _look("sebas", LEFT), _wait(0.5),
 		{"do": "actor", "id": "varg", "at": down, "sprite": "varg"}, _look("varg", DOWN), {"do": "prop", "id": "cart", "at": Vector2(HORSE_X, row), "art": "varg_horse_"},
-		_hop_to("varg", down + Vector2(0.4, 0.1), 6.0), _look("varg", RIGHT), _wait(0.4), {"do": "coin", "from": "varg", "loop": true, "sec": 0.7, "high": 22.0},
+		_hop_to("varg", down + Vector2(0.4, 0.1), 6.0), _look("varg", RIGHT), _wait(0.4), {"do": "coin", "from": "varg", "loop": true, "sec": FLIP, "high": 22.0},
+		SceneCue.sound("coin"), SceneCue.sound("coin", FLIP * CoinFx.REST), SceneCue.sound("coin", FLIP * CoinFx.REST * 2.0),  # 처음 세 번만
 		_pace("sebas", 2.4), _go("sebas", _route(porch, sebas)), _look("sebas", LEFT),
 		_pace("varg", 2.0), _go("varg", _through(down + Vector2(0.4, 0.1), [_free(Vector2(-3.2, 6.2)), gate])), _look("varg", RIGHT), _wait(0.4),
 		_say("sebas", "어느 댁에서 오셨습니까."), _say("varg", "바르그요. 다들 금니라고 부르지. 땅을 못 내놓겠다니, 남작님 답장을 가져왔소.")])
+	steps.append(SceneCue.music("day", SceneCue.SOFT))
 	if door:
-		steps.append_array([{"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.5)])
+		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.5)])
 	steps.append_array([_say("varg", "오늘 해가 지기 전에 마을을 비우시오. 그러면 아무도 안 다치오."), _say("sebas", "감찰은 이미 끝났습니다. 남작님도 보고 가셨지요.", "stern"),
 		_say("varg", "감찰관 장부가 수도에 닿으려면 닷새가 걸리오. 그 전에는 아직 누구 땅도 아니지."), _wait(0.4)])
 	# 토빈을 알아봄. 자리는 모두 토빈에게서 잼
@@ -92,6 +96,7 @@ func _varg() -> Array:
 		_say("sebas", "들으셨지요. 저희 목수입니다.", "stern"), _wait(0.4),
 		_say("varg", "%s 저 녀석을 찾으러 사람을 하나 보냈소. 그런데 빈손으로 돌아왔더군." % night)])
 	if out:
+		steps.append(SceneCue.hush())
 		steps.append(_say("varg", "대신 재미있는 걸 봤다고 했소. 한밤중에 뒷문으로 나가는 아가씨를."))
 		steps.append_array(WatchingLight.memory(_t))
 		steps.append_array([_wait(0.6), _say("mirabel", "(속마음) …나를 본 사람이 있었어.", "flustered")])
@@ -99,8 +104,9 @@ func _varg() -> Array:
 	var knock: Vector2 = _free(Vector2(0.4, 6.0))
 	var guard: Vector2 = _free(Vector2(1.5, 5.1), [knock])
 	steps.append_array([_go("varg", _through(back, [_free(Vector2(1.6, 6.4)), knock])), _look("varg", UP)])
+	steps.append(SceneCue.hush())  # 밤에 나간 적이 없어 회상이 없는 판은 여기서부터 멎음
 	if door:
-		steps.append({"do": "house_set", "open": HouseLife.SHUT, "who": ""})
+		steps.append_array([SceneCue.sound("doorshut"), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
 	steps.append_array([_wait(0.8), _say("varg", "그런데 영애께서는 %s 「%s」고 하셨다면서?" % ["그날 밤" if first else "첫날 밤", LieThread.said(_run)]),
 		_pace("sebas", 5.0), _go("sebas", _route(between, guard)), _look("sebas", LEFT), _say("sebas", "아가씨는 한번 한 말은 지키시는 분입니다.", "stern"),
 		_say("varg", "그럼 오늘 밤도 %s고 전하시오. 밖에 나오면 다칠 테니까." % ("누워 계시라" if LieThread.said(_run) == String(LieThread.ALIBI.sick.said) else "꼭 그러시라")), _wait(0.4),
@@ -111,7 +117,7 @@ func _varg() -> Array:
 		steps.append(_say("h_kas", "(문 뒤에서, 작게) 저 자가 내 목값을 매겼어. 은화 여섯. 깎은 거래."))
 	steps.append(_wait(0.5))
 	if door:
-		steps.append_array([{"do": "house_set", "open": HouseLife.WIDE, "who": "lord"}, _wait(0.7)])
+		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.WIDE, "who": "lord"}, _wait(0.7)])
 	steps.append_array([_look("varg", UP), {"do": "choice", "who": "", "text": "", "options": _varg_options(knock, far, guard, row, night if out else "")}])
 	return steps + [{"do": "caption", "text": ""}, {"do": "zoom", "px": _scene.grid_view.zoom_px}]
 
@@ -135,13 +141,13 @@ func _ride_off(from: Vector2, row: float, glance: bool) -> Array:
 	var steps: Array = [_pace("varg", 2.6), _go("varg", _route(from, way))]
 	if glance:
 		steps.append_array([_wait(0.7), _look("varg", RIGHT), _wait(0.9)])
-	return steps + [_go("varg", _route(way, Vector2(HORSE_X + 2.2, row + 0.6))), {"do": "leave", "id": "varg"},
+	return steps + [_go("varg", _route(way, Vector2(HORSE_X + 2.2, row + 0.6))), {"do": "leave", "id": "varg"}, SceneCue.sound("hoofsgo"),
 		{"do": "roll", "from": Vector2(HORSE_X, row), "to": Vector2(-15.8, row), "sec": 2.6, "art": "varg_ride_", "flip": true, "even": true}, {"do": "prop", "id": "cart"}]
 
 
 func _after_varg(tobin: Vector2, sebas: Vector2, night: String) -> Array:
 	var at: Vector2 = _free(Vector2(2.7, 5.6), [sebas])
-	var steps: Array = [_pace("tobin", 3.0), _go("tobin", _route(tobin, at)), _look("tobin", LEFT), _look("sebas", UP), _wait(0.3), _say("tobin", "저 사람이에요. 저를 지하에 가둔 사람.")]
+	var steps: Array = [_pace("tobin", 3.0), _go("tobin", _route(tobin, at)), _look("tobin", LEFT), _look("sebas", UP), _wait(0.3), SceneCue.music("day", SceneCue.LOW), _say("tobin", "저 사람이에요. 저를 지하에 가둔 사람.")]
 	if night != "":
 		steps.append(_say("mirabel", "%s 지켜본 것도 저 사람 부하였어. 그래서 남작이 다 알고 있던 거야." % night, "troubled"))
 	return steps + [_say("sebas", "오늘 밤에 올 겁니다. 해가 지기 전에 준비하겠습니다.", "stern"), _wait(0.3)]
@@ -157,7 +163,7 @@ func _hop_to(id: String, to: Vector2, high: float) -> Dictionary:
 
 ## 금화를 높이 던짐: 받는 사람이 얼결에 폴짝 (at = 받는 사람이 선 곳), 금화는 그 손에 남음
 func _toss(from: String, to: String, at: Vector2) -> Array:
-	return [{"do": "coin", "from": from, "to": to, "sec": 0.9, "high": 46.0}, _wait(0.9), _hop_to(to, at, 3.0), _wait(0.3)]
+	return [SceneCue.sound("toss9"), {"do": "coin", "from": from, "to": to, "sec": 0.9, "high": 46.0}, _wait(0.9), _hop_to(to, at, 3.0), _wait(0.3)]
 
 
 # ── 9일: 어젯밤의 뒤 ───────────────────────────────────

@@ -249,6 +249,8 @@ func _test_hunters() -> void:
 	run._hunter_daytime(report)
 	t.day += 3
 	run._hunter_daytime(report)
+	_check(run.beds.pct(a) == 0, "하루를 닫을 때는 넘어간 밤 시간을 아직 안 더함")
+	report.append_array(run.beds.dawn())
 	_check(not run.beds.is_hurt(a) and not run.injured.has(a) and report.any(func(l: String) -> bool: return l.contains("다 나았습니다")), "사흘 지나면 다 나음")
 	_hut(t, "training_yard", Vector2i(32, 0))
 	run.hunter(b).duty = "train"
@@ -334,7 +336,7 @@ func _test_rescues() -> void:
 	_check(run.rescue_log.recruit_stage() == 3, "단계 3: 문지기를 잡음")
 	for key: String in ["slain:w_t5", "clue:north:1", "clue:north:2", "clue:north:3", "slain:n_t17"]:
 		run.field_flags.erase(key)
-	# 게시판 → ★2 쪽지 · 숙소가 없으면 못 받음
+	# 게시판 → ★2 쪽지
 	board.built_before = true  # 영주 집에 붙은 게시판 (C-336)
 	t.day = 4
 	board.fill_recruit(t.rng)
@@ -371,21 +373,20 @@ func _test_rescues() -> void:
 	board.recruit_offer = {"uid": 902, "id": "rc_sword", "name": "카를"}
 	board.accept_recruit("easy")
 	_check(board.give_up_recruit().contains("떠났") and board.recruit_active.is_empty() and board.recruit_gone.has("rc_sword"), "포기하면 떠남 (그 판엔 다시 안 나옴)")
-	# 관리인 쪽지: 숙소 없이 받음 · 조건 길
-	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "베른"}
-	_check(t.count_built("barracks_rest") == 0 and board.recruit_accept_block() == "", "관리인 쪽지: 관리인 숙소가 없어도 받음 (%s)" % board.recruit_accept_block())
-	_check(board.recruit_notes().size() == 1 and String(board.recruit_notes()[0]).contains("다른 건물에서 자요"), "쪽지에 잠자리 한 줄 (막지는 않음)")
-	_check(board.accept_recruit("easy"), "숙소 없이 받기")
+	# 관리인 쪽지 · 조건 길
+	board.recruit_offer = {"uid": 903, "id": "rc_carpenter", "name": "술꾼 목수"}
+	_check(board.recruit_accept_block() == "", "관리인 쪽지: 받을 수 있음 (%s)" % board.recruit_accept_block())
+	_check(board.accept_recruit("easy"), "관리인 쪽지 받기")
 	t.book.add_new(3, "migrant")
 	dawn.clear()
 	run.rescue_log.recruit_dawn(dawn)
 	var mood_ok: bool = t.book.average_mood() >= 55
-	_check(mood_ok == run.sup_list.any(func(s: Dictionary) -> bool: return s.name == "베른"), "조건 길 (영지민 기분 55): 맞으면 아침에 관리인으로 (기분 %d)" % t.book.average_mood())
+	_check(mood_ok == run.sup_list.any(func(s: Dictionary) -> bool: return s.name == "술꾼 목수"), "조건 길 (영지민 기분 55): 맞으면 아침에 관리인으로 (기분 %d)" % t.book.average_mood())
 	if not mood_ok:
 		board.recruit_mark_ready()
 		run.rescue_log.recruit_dawn(dawn)
-	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "베른")[0]
-	_check(t.companions.has(String(bern.id)) and dawn.any(func(l: String) -> bool: return l.contains("베른") and l.contains("관리인 숙소가 없어")), "숙소 없이 합류 · 새벽 소식에 잠자리 (%s)" % [dawn])
+	var bern: Dictionary = run.sup_list.filter(func(s: Dictionary) -> bool: return s.name == "술꾼 목수")[0]
+	_check(t.companions.has(String(bern.id)) and dawn.any(func(l: String) -> bool: return l.contains("술꾼 목수") and not l.contains("숙소")), "합류 · 새벽 소식 (%s)" % [dawn])
 	_check(Array(bern.fit) == ["carpenter"] and Array(bern.traits) == ["kind"] and int(bern.star) == 2, "관리인 ★2 건축소 · 쉬운 길 특성 (친절함)")
 	# ★4: 단계 2 · ★4 자리 전투 · 아침 합류 · 1명 뒤엔 단계 3까지 안 나옴
 	for i in range(1, 4):
@@ -403,7 +404,9 @@ func _test_rescues() -> void:
 	_check(seen4, "단계 2: 가끔 이름 있는 ★4 쪽지")
 	# 이름 있는 관리인 (볼크): 조건 길
 	board.recruit_offer = {"uid": 905, "id": "rc_blacksmith", "name": "볼크"}
-	board.accept_recruit("easy")
+	_check(QuestBoard.recruit_paths(QuestBoard.data("rc_blacksmith")) == ["hard"] and not board.accept_recruit("easy"), "★4 쪽지는 쉬운 길이 없음")
+	board.accept_recruit("hard")
+	board.recruit_active.path = "easy"  # 쉬운 길로 받아 둔 옛 저장은 그대로 끝낼 수 있음
 	dawn.clear()
 	run.rescue_log.recruit_dawn(dawn)
 	_check(not run.recruited.has("blacksmith"), "볼크 쉬운 길: 대장간 2레벨 전엔 아직")
@@ -432,18 +435,20 @@ func _test_no_hunter_sources() -> void:
 	t.blood = 50
 	t.hunter_room_free = 0
 	var person: Dictionary = dm.buy_entries().filter(func(e: Dictionary) -> bool: return e.kind == "person")[0]
-	_check(dm.buy_block(person) == "" and dm.entry_name(person).begins_with("관리인 후보"), "길드가 없어도 살 수 있음 (%s)" % dm.entry_name(person))
+	_check(dm.buy_block(person) == "" and dm.entry_name(person).begins_with(SupNames.title(t.rules, int(person.star), String(person.fit))), "길드가 없어도 살 수 있음 (%s)" % dm.entry_name(person))
 	dm.buy(person)
 	var sups: int = run.sup_list.size()
 	var hunters: int = run.hunter_list.size()
 	var report: Array[String] = []
 	run.take_arrivals(report)
-	_check(run.sup_list.size() == sups + 1 and run.hunter_list.size() == hunters and int(run.sup_list[-1].star) == int(person.star), "산 다음 새벽에 관리인이 옴 (%s)" % [report])
+	_check(run.sup_list.size() == sups + 1 and run.hunter_list.size() == hunters and int(run.sup_list[-1].star) == int(person.star) and run.sup_list[-1].name == person.name and Array(run.sup_list[-1].fit) == [person.fit] and run.sup_why[run.sup_list[-1].id] == "어둠의 상인", "산 다음 새벽에 관리인이 옴 (%s)" % [report])
 	# 저장에 진열된 모험가 칸
 	var d: Dictionary = dm.to_dict()
 	for e: Dictionary in d.stock:
 		if e.kind == "person":
 			e.id = "hunter"
+			e.erase("name")
+			e.erase("fit")
 			e.star = 3
 			e.price = 150
 			e.left = 1
@@ -486,7 +491,7 @@ func _test_star5() -> void:
 	t.companions[mid].effect_kind = ""
 	var base: float = Foremen.sup_bonus(t, mid, mill)
 	run.sync_companions_to_territory()
-	_check(is_equal_approx(Foremen.sup_bonus(t, mid, mill) - base, 1.0 * t.rules.fatigue_supervise_mult[0]), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, Foremen.sup_bonus(t, mid, mill)])
+	_check(is_equal_approx(Foremen.sup_bonus(t, mid, mill) - base, 1.0), "★5 풍차 주인: 방앗간 효율 +100%%p 더 (%.2f → %.2f)" % [base, Foremen.sup_bonus(t, mid, mill)])
 	run.recruit("m_training")
 	var tid: String = String(run.sup_list[-1].id)
 	var yard := _hut(t, "training_yard", Vector2i(24, 0))

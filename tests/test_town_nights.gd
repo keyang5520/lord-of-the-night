@@ -71,11 +71,12 @@ func _test_run_link() -> void:
 	night.loot = {"gold": 100}
 	run.end_night_map(night)
 	_check(t.gold == gold + 110, "핀치가 징세소에: 밤에 얻은 금화 +10%")
-	run.fatigue["tax_officer"] = 50
+	run.fatigue["tax_officer"] = 50  # 옛 저장에 남은 값
+	run.sync_companions_to_territory()
 	run.run_day()
-	_check(run.fatigue.tax_officer == 65, "낮에 감독하면 피로 +15가 런에 반영")
+	_check(not run.fatigue.has("tax_officer") and not Foremen.assigned_building(t, "tax_officer").is_empty(), "관리인은 하루를 감독해도 피로가 없음")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(copy.territory.buildings.size() == run.territory.buildings.size() + 1 and not Foremen.assigned_building(copy.territory, "tax_officer").is_empty() and copy.fatigue.tax_officer == 65, "저장 → 불러오기: 영지·배치·피로")
+	_check(copy.territory.buildings.size() == run.territory.buildings.size() + 1 and not Foremen.assigned_building(copy.territory, "tax_officer").is_empty() and not copy.fatigue.has("tax_officer"), "저장 → 불러오기: 영지 · 배치")
 
 
 func _test_night_bonuses() -> void:
@@ -85,12 +86,12 @@ func _test_night_bonuses() -> void:
 	run.prologue = false
 	var t: TerritoryLogic = run.territory
 	t.stage = 2
-	for id in ["smithy", "herb_hut", "canteen", "hunting_lodge", "barracks_rest", "gallows"]:
+	for id in ["smithy", "herb_hut", "canteen", "hunting_lodge", "gallows"]:
 		t.buildings.append({"uid": t.next_uid, "id": id, "pos": Vector2i(0, 0), "days_left": 0, "assigned": "", "level": 3, "upgrading": false})
 		t.next_uid += 1
 	t.residents = 14
 	var list: Array[String] = run.night_bonuses()
-	_check(list.size() == 9, "1단계 건물 6개 × 3레벨 = 밤 보너스 9가지 (겹치는 것은 한 번) (%d)" % list.size())
+	_check(list.size() == 8, "1단계 건물 5개 × 3레벨 = 밤 보너스 8가지 (겹치는 것은 한 번) (%d)" % list.size())
 	var encounter: EncounterData = run.make_field_encounter(["wolf", "wolf"], 1, EncounterData.Initiative.PLAYER_FIRST)
 	var lord_base: UnitData = load("res://data/units/lord.tres")
 	var logic := run.battle_of(encounter)
@@ -100,7 +101,7 @@ func _test_night_bonuses() -> void:
 	_check(lord.cooldowns.is_empty(), "사냥막 3레벨: 전투 시작 때 영주 카드가 모두 차 있음")
 	_check(logic.units.all(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER or u.has_status(BattleTypes.Status.WEAKEN)), "교수대 3레벨: 적 전원 약화")
 	run.depart()
-	_check(int(run.fatigue.get("blacksmith", 0)) == 0, "출정 피로 0 (C-052, 숙소 2레벨 보너스도 0)")
+	_check(int(run.fatigue.get("blacksmith", 0)) == 0, "출정 피로 0 (C-052)")
 
 
 func _test_meal_and_capture() -> void:

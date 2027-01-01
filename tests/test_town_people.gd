@@ -3,15 +3,48 @@ extends "res://tests/support/town_test.gd"
 
 
 func _tests() -> void:
-	_rules_keep.act1_off = PackedStringArray()  # 광장 축제 · 바람은 2막 몫: 여기서만 켬
+	_rules_keep.act1_off = PackedStringArray()  # 바람은 2막 몫: 여기서만 켬
 	_run("영지민: 한 명씩·기분 이유·평균·일자리·떠남", _test_residents)
 	_run("아이 없음: ♥ 짝은 남음 · 옛 저장 아이 → 어른 (C-062)", _test_children)
+	_run("솜씨는 한 사람에 하나: 새 영지민 · 구인 공고 · 옛 저장", _test_one_skill)
 	_run("♥ 관계: 서로 좋아함 · 연인 · 부부 (C-256)", _test_bonds)
 	_run("면접에 온 부부: 한 명씩 · 갈라지면 −30 · 떠나보내기 · 옛 저장", _test_couple_cards)
 	_run("영지민 혼잣말 말풍선", _test_chatter)
 	_run("C-034 · C-068: 빈 시간 채우기 (광장 축제 · 고백 → 같은 방 바람 · 눈빛 · 서재)", _test_life)
 	_run("C-158: 영지민 태도 7종 (경계 · 특성 4 · 효과 · 떠날 마음 예고 · 머리 위 아이콘 · 막대 단계)", _test_attitude)
 	_run("C-307: 영지민 숫자 나이 (그림 범위 · 정해진 네 사람 · 옛 저장)", _test_resident_years)
+
+
+func _test_one_skill() -> void:
+	var m: TerritoryMapData = load("res://data/territory/home_basin.tres")
+	var t := _open(TerritoryLogic.new(m, _rules2()))
+	for race: String in ["human", "dwarf", "werewolf"]:
+		var counts: Dictionary = {}
+		var racial: bool = true
+		for i in 300:
+			var p: Dictionary = t.book.make("migrant", race)
+			counts[(p.skills as Dictionary).size()] = true
+			racial = racial and (race == "human" or (ResidentBook.RACE_SKILLS.get(race, ResidentBook.SKILL_IDS).has(p.skills.keys()[0]) and int(p.skills.values()[0]) >= 2))
+		_check(counts.keys() == [1] and racial, "%s 300명: 모두 솜씨 1개 (다른 종족은 종족 솜씨 ★2부터)" % race)
+	var gate: GateLogic = t.gate
+	var fine: bool = true
+	for i in 60:
+		gate.applicants.clear()
+		gate.notice_skill = "cook"
+		gate.notice_day = t.day
+		gate.notice_at = t.minute
+		gate.notice_count = 1
+		gate.notice_tick()
+		var a: Dictionary = gate.applicants[0]
+		fine = fine and a.person.skills.keys() == ["cook"] and int(a.person.skills.cook) >= 2 and Array(gate.table.quotes.cook).has(a.quote)
+	_check(fine, "「요리」 공고 60번: 첫 지원자는 늘 요리 ★2 이상 하나 · 한마디도 요리")
+	t.book.people[0].skills = {"wood": 1, "cook": 2}
+	t.book.people[1].skills = {"mine": 2, "farm": 2}
+	gate.applicants[0].person.skills = {"wood": 1, "cook": 2}
+	var back: TerritoryLogic = TerritoryLogic.from_dict(m, t.rules, t.to_dict())
+	_check(back.book.people[0].skills == {"cook": 2} and back.book.people[1].skills == {"mine": 2} and back.gate.applicants[0].person.skills == {"cook": 2}, "옛 저장: ★이 높은 하나만, 같으면 먼저 적힌 것 (지원자도)")
+	var again: TerritoryLogic = TerritoryLogic.from_dict(m, t.rules, JSON.parse_string(JSON.stringify(back.to_dict())))
+	_check(again.book.people[0].skills == {"cook": 2} and again.gate.applicants[0].person.skills == {"cook": 2}, "다시 저장하고 열어도 같음")
 
 
 func _test_residents() -> void:

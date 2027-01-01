@@ -3,8 +3,8 @@ extends "res://tests/support/town_test.gd"
 
 ## 스토리 쪽에서 같이 고치는 글 (심부름 표 · 칙령 표). 고치면 여기서 지움
 const LATER: Array[String] = []
-## 물건으로서의 저울 (물물교환 장면)
-const REAL_SCALES: String = "저울도 말도 없다"
+## 물건으로서의 저울 (물물교환 장면 · 연금 공방 관리인의 이름)
+const REAL_SCALES: Array[String] = ["저울도 말도 없다", "저울 잘 보는 연금 공방 일손"]
 
 
 func _tests() -> void:
@@ -37,7 +37,7 @@ func _test_no_old_name() -> void:
 			if code.begins_with("#") or code.begins_with("@export_group"):
 				continue
 			var hit: RegExMatch = quoted.search(code.get_slice("  #", 0))
-			if hit != null and not hit.get_string().contains(REAL_SCALES):
+			if hit != null and not REAL_SCALES.any(func(s: String) -> bool: return hit.get_string().contains(s)):
 				bad.append("%s: %s" % [path, hit.get_string()])
 	for path in _files("res://data", [".tres", ".json"]):
 		if not LATER.has(path) and FileAccess.get_file_as_string(path).contains("저울"):

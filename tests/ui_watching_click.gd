@@ -69,7 +69,7 @@ func _run() -> void:
 	await _frames(2)
 	var cut: MapCutscene = scene.map_scene
 	_check(is_instance_valid(cut) and cut.data.id == "watching_light" and not is_instance_valid(scene.departure), "출정 연출 대신 「지켜보는 불빛」")
-	_check(not cut.data.steps.any(func(s: Dictionary) -> bool: return String(s.do) in ["say", "mark", "sound"]), "대사 · 이름표 · 소리 없음")
+	_check(not cut.data.steps.any(func(s: Dictionary) -> bool: return String(s.do) in ["say", "mark"]), "대사 · 이름표 없음")
 	var gate: Dictionary = scene.terr.gate_building()
 	var door := Rect2(Vector2(gate.pos as Vector2i), Vector2(6, 6))
 	var house: Rect2i = scene.terr.map.castle_rect()

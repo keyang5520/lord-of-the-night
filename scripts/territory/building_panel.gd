@@ -24,7 +24,11 @@ func fill(b: Dictionary) -> void:
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	side.add_child(_head(b, data))
 	if b.id == "storehouse" and b.days_left == 0:  # [건물] [창고] 탭 (C-188)
-		side.add_child(_store_tabs())
+		side.add_child(_store_tabs("storage", "창고", "쌓인 자원 보기 · 버리기 (I)", func() -> void: TownWindows.open_storage(scene, "keep")))
+	if b.id == "shop" and b.days_left == 0:  # [건물] [상점] 탭: 문 닫은 시간엔 흐림 (시간이 바뀔 때마다 창을 다시 그려서 22:00에 저절로)
+		side.add_child(_store_tabs("shop", "상점", "사고팔기 · 상인의 의뢰", func() -> void: TownWindows.open_shop(scene), "" if _t.shop.is_open() else "상점 문이 닫혔습니다 (06:00~22:00)"))
+	if b.id == "portal" and b.days_left == 0 and _t.gate_lit:  # [건물] [포탈] 탭: 낮 = 기다릴지 묻기 · 저녁 = 포탈 지도 · 못 나가면 까닭
+		side.add_child(_store_tabs("portal", "포탈", "이은 마을을 골라 거기서 밤을 시작", func() -> void: PortalSide.show_portal_pick(scene)))
 	side.add_child(_top(b, data))
 	if b.id == "tax_office" and b.days_left == 0:  # 세율 (C-186)
 		side.add_child(scene.ledger_ui.tax_section())
@@ -53,12 +57,12 @@ func fill(b: Dictionary) -> void:
 	_foot(b, data)
 
 
-## 창고 건물 창의 탭 (C-188): [건물] = 이 창, [창고] = 가운데 창고 창 [보관 · 버리기]
-func _store_tabs() -> Control:
+## 건물 창 맨 위의 탭 (C-188): [건물] = 이 창, 둘째 = 따로 뜨는 창 (창고 = 가운데 창고 창 · 상점 = 상점 화면 · 포탈 = 묻는 창이나 포탈 지도). shut = 못 여는 까닭 (있으면 둘째 탭이 흐림)
+func _store_tabs(id: String, title: String, tip: String, open: Callable, shut: String = "") -> Control:
 	var row := HBoxContainer.new()
 	row.name = "StoreTabs"
 	row.add_theme_constant_override("separation", 6)
-	for entry: Array in [["StoreTab_building", "건물"], ["StoreTab_storage", "창고"]]:
+	for entry: Array in [["StoreTab_building", "건물"], ["StoreTab_" + id, title]]:
 		var tab := Button.new()
 		tab.name = entry[0]
 		tab.text = entry[1]
@@ -69,8 +73,9 @@ func _store_tabs() -> Control:
 			tab.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
 			tab.add_theme_color_override("font_color", CozyTheme.INK)
 		else:
-			tab.tooltip_text = "쌓인 자원 보기 · 버리기 (I)"
-			tab.pressed.connect(func() -> void: TownWindows.open_storage(scene, "keep"))
+			tab.tooltip_text = tip if shut == "" else shut
+			tab.disabled = shut != ""
+			tab.pressed.connect(open)
 		row.add_child(tab)
 	return row
 
@@ -619,7 +624,7 @@ func _supervise_part(b: Dictionary) -> Control:
 	return part
 
 
-## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 피로 막대 · 해제
+## 감독 카드 (은색 테두리 · 「★ 감독」): 얼굴 칸을 누르면 옆에 동료 목록. 아래 이름 · 보너스 · 해제 (관리인은 피로가 없음)
 func _supervise_card(b: Dictionary) -> Control:
 	var card := _card("SuperviseSlot", CozyTheme.HONEY, 2)
 	var col: VBoxContainer = card.get_child(0)
@@ -640,7 +645,7 @@ func _supervise_card(b: Dictionary) -> Control:
 	slot.icon = PixelArt.overseer_face(unit_id, info)
 	slot.expand_icon = true
 	slot.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	slot.tooltip_text = "피로 %d · %s%s\n누르면 다른 동료로 바꾸기" % [int(info.get("fatigue", 0)), ("맞는 건물 " if fit else "") + _sup_pct(info, fit),
+	slot.tooltip_text = "%s%s\n누르면 다른 관리인으로 바꾸기" % [("맞는 건물 " if fit else "") + _sup_pct(info, fit),
 		" · " + String(scene.SUPERVISE_SPECIAL.get(unit_id, "")) if fit and scene.SUPERVISE_SPECIAL.has(unit_id) else ""]
 	var who := VBoxContainer.new()
 	who.name = "SuperviseWho"
@@ -648,8 +653,7 @@ func _supervise_card(b: Dictionary) -> Control:
 	who.add_child(_text(Foremen.companion_name(_t, unit_id), 13, CozyTheme.INK, HORIZONTAL_ALIGNMENT_CENTER))
 	who.add_child(_text(("◎ " if fit else "") + _sup_pct(info, fit), 13, CozyTheme.WARN, HORIZONTAL_ALIGNMENT_CENTER))
 	col.add_child(who)
-	col.add_child(_fatigue_bar(int(info.get("fatigue", 0))))
-	var out := _small_button("해제", "감독 해제 (쉬러 감)")
+	var out := _small_button("해제", "감독 해제")
 	out.name = "SuperviseOut"
 	out.flat = true
 	out.add_theme_font_size_override("font_size", 13)
@@ -972,13 +976,14 @@ func _hurt_list(uid: int) -> Control:
 		var id: String = String(h.id)
 		if not run.beds.is_hurt(id) or not run.beds.bed_of(id).is_empty():
 			continue
-		var pick := _small_button("%s · %s" % [h.name, run.beds.state_text(id)], run.beds.full_text(id))
+		var why: String = "오늘 낮은 끝났음" if scene.day_done else run.beds.lie_block(id, uid)
+		var pick := _small_button("%s · %s%s" % [h.name, run.beds.state_text(id), " — " + why if why != "" else ""], run.beds.full_text(id) + ("\n" + why if why != "" else ""))
 		pick.name = "LieDown_" + id
 		pick.icon = _companion_face(id)
 		pick.expand_icon = true
 		pick.custom_minimum_size.y = 34
 		pick.add_theme_font_size_override("font_size", 13)
-		pick.disabled = scene.day_done or run.beds.lie_block(id, uid) != ""
+		pick.disabled = why != ""
 		pick.pressed.connect(func() -> void:
 			scene.bed_pick_uid = 0
 			run.beds.lie(id, uid)

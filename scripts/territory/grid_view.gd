@@ -824,6 +824,8 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 				_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
 				if b.days_left == 0 and not scene.dark_homes.has(int(b.uid)):
 					NightLights.draw(self, it.tex, it.rect, tint.a)  # 밤 창 불빛 (모두 잠든 집은 꺼짐)
+				elif scene.shut_homes.has(int(b.uid)):
+					NightLights.snuff(self, it.tex, it.rect, tint.a)
 				if b.days_left == 0:
 					VillageMood.home(self, RulePath.of(t), it.tex, it.rect, tint)  # 자애 열린 덧창 · 공포 마늘
 				var rect: Rect2 = it.rect

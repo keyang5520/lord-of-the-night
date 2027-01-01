@@ -811,10 +811,14 @@ func _close_instant() -> void:
 func _click_site(at: String) -> void:
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
 		return
-	if at == _night.castle():  # 성을 누르면 귀환 확인 창 (C-307). 성을 지나 다른 쪽으로 갈 때는 그 자리를 바로 누름
+	if at == _night.castle():  # 성을 누르면 포탈 지도 (성에 서 있고 건너갈 마을이 있으면) 아니면 귀환 확인 창 (C-307). 성을 지나 다른 쪽으로 갈 때는 그 자리를 바로 누름
 		_selected = ""
 		_preview_clear()
-		_go_home()
+		if _night.site_work.can_portal_hop() and _night.site == at and not _night.instant_asking() and not _night.choice_asking():
+			_close_instant()
+			_open_portal_map()
+		else:
+			_go_home(true)
 		return
 	if at == _night.site:
 		_selected = ""
@@ -870,6 +874,7 @@ func _redirect(at: String) -> void:
 	_auto_path.clear()
 	_auto_target = ""
 	_auto_halt = false
+	_to_portal = false
 	_click_site(at)
 
 
@@ -1028,8 +1033,37 @@ func _auto_arrived(to: String) -> void:
 	_auto_next()  # 화면은 도착할 때 (NightMapLogic.changed) 이미 다시 그림
 
 
+## 성의 포탈로 걸어가는 중: 성에 닿으면 포탈 지도가 저절로 뜸. 가다가 멈추거나 돌아서면 끝
+var _to_portal: bool = false
+
+
+## 「성의 포탈로 가기 (3칸 · 21:30 도착) ›」: 성 밖에서 성을 눌렀을 때 귀환 창 아래 한 줄. 포탈을 못 쓰거나 · 길이 없거나 · 이은 마을에 서 있으면 null
+func _portal_walk_button() -> Button:
+	if not _night.portal_on or _night.site == _night.castle() or _night.base_open(_night.site) or _night.site_work.portal_hop_targets().is_empty():
+		return null
+	var found: Dictionary = _night.auto_route(_night.castle())
+	if int(found.minutes) < 0:
+		return null
+	var go := Button.new()
+	go.name = "WalkToPortal"
+	go.focus_mode = Control.FOCUS_NONE
+	go.text = "성의 포탈로 가기 (%d칸 · %s 도착) ›" % [(found.path as Array).size() - 1, _night.clock_text(_night.minutes + int(found.minutes))]
+	go.pressed.connect(func() -> void:
+		ConfirmBox.close_any()
+		_preview_set(_night.castle(), found)
+		_ask_late(_night.castle(), _portal_walk, int(found.minutes), int(found.back)))
+	return go
+
+
+func _portal_walk() -> void:
+	_to_portal = true
+	_auto_start()
+
+
 ## 자동 이동 끝 (도착 · 멈춤). 남은 길이 있으면 기록 줄 + [계속 가기]
 func _auto_end(reason: String) -> void:
+	var at_portal: bool = _to_portal and reason == "" and _auto_path.is_empty() and _night.site == _night.castle()
+	_to_portal = false
 	var left: bool = not _auto_path.is_empty()
 	var front: String = _auto_path[0] if left and _night.auto_stop_site(_auto_path[0]) else ""  # 싸울 무리 앞에서 멈춤
 	_auto_path.clear()
@@ -1049,6 +1083,8 @@ func _auto_end(reason: String) -> void:
 		_pin_box.add_child(more)
 	else:
 		_auto_target = ""
+	if at_portal and _night.site_work.can_portal_hop() and not _leaving:
+		_open_portal_map()
 
 
 ## [계속 가기]: 남은 길을 그 자리에서 다시 계산
@@ -1288,10 +1324,12 @@ var _portal_map: PortalMapWindow
 
 
 func _open_portal_map() -> void:
-	if ConfirmBox.is_open() or is_instance_valid(_portal_map) or _night.returned or _night.is_waiting_battle() or not _night.base_open(_night.site):
+	if ConfirmBox.is_open() or is_instance_valid(_portal_map) or _night.returned or _night.is_waiting_battle() or not (_night.base_open(_night.site) or (_night.site == _night.castle() and _night.site_work.can_portal_hop())):
 		return
 	var castle: String = _night.castle()
-	var targets: Dictionary = {castle: PackedStringArray(["포탈로 성에 돌아감", "오늘 밤을 끝냅니다"])}
+	var targets: Dictionary = {}
+	if _night.site != castle:  # 성에 서 있으면 성 = 「지금 여기」
+		targets[castle] = PackedStringArray(["포탈로 성에 돌아감", "오늘 밤을 끝냅니다"])
 	var blocked: Dictionary = {}
 	var note: String = "보랏빛 포탈을 누르십시오"
 	var why: String = "성의 포탈이 없어 건너갈 수 없다"
@@ -3250,8 +3288,8 @@ func _ask_link(leave: Callable) -> bool:
 	return true
 
 
-## [귀환] → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳
-func _go_home() -> void:
+## [귀환] · R · 성 누르기 → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳. by_castle = 지도의 성을 눌렀을 때만 포탈로 가는 줄이 붙음
+func _go_home(by_castle: bool = false) -> void:
 	_close_instant()
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
 		return
@@ -3261,7 +3299,7 @@ func _go_home() -> void:
 	if _night.choice_asking():  # 꼭 골라야 하는 이벤트 앞 (C-310): 확인 창 대신 안내 한 줄
 		_add_log(_night.choice_line())
 		return
-	if _ask_link(_go_home):
+	if _ask_link(_go_home.bind(by_castle)):
 		return
 	var at: String = _night.nearest_home(_night.site)
 	var notes: Array[String] = []
@@ -3274,7 +3312,8 @@ func _go_home() -> void:
 		notes.append("아직 갈 수 있는 곳 %d곳" % left)
 	if _night.home_late():
 		notes.append("🌅 " + _night.late_note(_night.minutes + _night.home_minutes()))
-	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now)
+	var walk: Button = _portal_walk_button() if by_castle else null
+	ConfirmBox.ask("오늘 밤 사냥을 끝내고 성으로 돌아가시겠습니까?", notes, _go_home_now, Callable(), {"after": [walk]} if walk != null else {})
 
 
 func _go_home_now() -> void:

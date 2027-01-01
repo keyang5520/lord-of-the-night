@@ -159,7 +159,7 @@ static func dismiss_notes(t: TerritoryLogic, list: Array[Dictionary]) -> Array[S
 
 ## 이름 옆 「★3 · 품삯 4」 · 밀린 품삯
 static func _rank_and_wage(scene: TerritoryScene, book: ResidentBook, p: Dictionary, name_row: HBoxContainer, rank: String, wage: String, owed: int) -> void:
-	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 · 품삯 4」 · 「품삯 1」 · 「품삯 없음」 (C-258 · C-317)
+	if rank != "" or wage != "" or owed > 0:  # 이름 옆 「★3 · 품삯 4」 · 「품삯 1」 (C-258 · C-317)
 		var bits: PackedStringArray = []
 		if rank != "":
 			bits.append(rank)
@@ -175,8 +175,6 @@ static func _rank_and_wage(scene: TerritoryScene, book: ResidentBook, p: Diction
 			tips.append(book.rank_tip(p))
 		if scene.terr.wages.wage_of(p) > 0 and rank == "":
 			tips.append("품삯 하루 금화 %d (06:00)" % scene.terr.wages.wage_of(p))
-		elif wage != "" and scene.terr.wages.wage_of(p) == 0:
-			tips.append("일터가 없으면 품삯이 없습니다")
 		if owed > 0:
 			tips.append("밀린 품삯 %d" % owed)
 		mark.tooltip_text = "\n".join(tips)

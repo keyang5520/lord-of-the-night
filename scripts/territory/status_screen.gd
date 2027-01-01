@@ -393,7 +393,7 @@ func _level_flash() -> void:
 	_flash_left = 1.2
 
 
-## 「자세히」 상자 줄 [이름, 값]: 박자 · 본모습 게이지 · 각성 단계 · 의심 / 동료는 박자 · 피로
+## 「자세히」 상자 줄 [이름, 값]: 박자 · 본모습 게이지 · 각성 단계 · 의심 / 동료는 박자 · 피로 / 관리인은 박자
 func _details() -> Array[Array]:
 	var data: UnitData = run.unit_view(unit_id)
 	var lines: Array[Array] = [["박자", "%.1f초마다 행동" % data.beat]]
@@ -402,9 +402,8 @@ func _details() -> Array[Array]:
 		lines.append(["본모습", "갈증 게이지 %d이 차면 6번 키" % roundi(dark.thirst_full * (1.0 - run.awakening_thirst_ease()))])
 		lines.append(["영주 각성", "%d / %d%s" % [run.awakening, RunState.awaken_top(run), (" · " + " · ".join(RunState.AWAKEN_TEXT.slice(0, run.awakening))) if run.awakening > 0 else ""]])
 		lines.append(["의심", str(scene.terr.suspicion)])
-	else:
-		var info: Dictionary = scene.terr.companions.get(unit_id, {})
-		lines.append(["피로", str(int(info.get("fatigue", 0)))])
+	elif not scene.terr.companions.has(unit_id):  # 관리인은 피로가 없음
+		lines.append(["피로", str(int(run.fatigue.get(unit_id, 0)))])
 	return lines
 
 

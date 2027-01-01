@@ -14,7 +14,7 @@ const CHIPS: Array[Array] = [
 	["house", "집", ["hovel", "house", "dormitory", "big_house"]],
 	["food", "먹거리", ["canteen", "farm", "forager_hut", "fishing_hut", "hunting_lodge", "smokehouse", "mill", "bakery"]],
 	["material", "재료", ["carpenter", "lumber_yard", "quarry", "sawmill", "brick_kiln", "mine", "smelter", "mana_grinder", "alchemy_lab", "storehouse"]],
-	["village", "마을", ["shop", "well", "tax_office", "smithy", "barracks_rest", "gallows", "school", "mana_plant", "military",
+	["village", "마을", ["shop", "well", "tax_office", "smithy", "gallows", "school", "mana_plant", "military",
 		"castle_gate"]],  # 방어 시설 (바리케이드, 2막)은 마을 끝에 (C-180: 방어 칩 없앰)
 	["hunt", "모험", ["hunters_guild", "training_yard", "stable"]],  # C-104: 모험가 건물 (C-099). 사냥막은 먹거리 · 마구간 (C-112)
 	["welfare", "복지", ["herb_hut", "tavern", "bathhouse", "graveyard"]],
@@ -46,6 +46,7 @@ var _dynamic: Dictionary = {}
 ## 「지금 가장 급한 일」 한 줄 (이름 UrgentLine)
 var urgent: Button
 var _urgent_item: Dictionary = {}
+var _urgent_red: bool = false
 
 
 func _init(p_scene: TerritoryScene, p_hud: TerritoryHud) -> void:
@@ -882,7 +883,7 @@ func _fill_suspicion(box: VBoxContainer) -> void:
 	tithe.name = "TitheButton"
 	var run: RunState = scene.the_run
 	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
-		hud.popup_line(box, "드워프 호감 %d (60 · 100이면 드워프 장인이 옴)" % run.dwarf_favor)
+		hud.popup_line(box, "드워프 호감 %d (100이고 「무너진 갱도」를 끝내면 갱도장이 옴)" % run.dwarf_favor)
 	if not _t.audit.sun_note and _t.audit.result.is_empty() and _t.day <= _t.rules.audit_day:  # 햇빛 병 진단서 (C-137, 감찰 전 한 번)
 		var note_why: String = _t.audit.note_block()
 		var note: Button = hud.popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:
@@ -965,6 +966,9 @@ func urgent_items() -> Array[Dictionary]:
 		if starving > 0:
 			why.append("굶주림 %d명" % starving)
 		list.append({"text": " · ".join(why), "tab": "canteen"})
+	var eve: String = RaidEve.line(scene.the_run)
+	if eve != "":  # 오늘 저녁 남작의 선발대: 무엇보다 먼저
+		list.push_front({"text": eve, "tab": "build" if _t.defense_ready() else "", "raid": true})
 	var left: int = _t.secret.crusade_minutes_left()
 	if left >= 0:  # 교단의 진격 예고 (C-057)
 		list.append({"text": "교단 도착까지 %d시간%s" % [ceili(left / 60.0), " · 방어 시설을 손보세요" if _t.defense_ready() else ""], "tab": "build" if _t.defense_ready() else ""})
@@ -1018,6 +1022,11 @@ func _refresh_urgent() -> void:
 	if list.is_empty():
 		_urgent_item = {}
 		return
+	if _urgent_red != list[0].has("raid"):  # 선발대는 빨간 줄
+		_urgent_red = list[0].has("raid")
+		CozyTheme.style_button(urgent, CozyTheme.BAD if _urgent_red else CozyTheme.LEMON, 5.0)
+		if _urgent_red:
+			urgent.add_theme_color_override("font_color", CozyTheme.PAPER)
 	_urgent_item = list[0]
 	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  · 알림 %d개 더" % (list.size() - 1) if list.size() > 1 else ""]
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)

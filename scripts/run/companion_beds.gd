@@ -16,6 +16,8 @@ var down: Dictionary = {}
 var out: Dictionary = {}
 ## 여기까지 셈한 때 (1일 06:00부터가 아니라 0일부터 센 시간). −1 = 아직
 var clock: int = -1
+## 하루를 닫을 때 (밤에 나가기 전) 넘어간 밤 시간. 아직 안 더했고 새벽에 영지에 남은 동료에게만 더함. −1 = 낮
+var night: int = -1
 
 var _run: WeakRef
 
@@ -47,6 +49,11 @@ func pct(id: String) -> int:
 	return clampi(floori(ratio(id) + 0.001), 0, 100)
 
 
+## 하루를 닫은 뒤 새벽이 오기 전인가 (출발 준비 · 밤)
+func in_night() -> bool:
+	return night >= 0 or (_r().departed and not _r().night_done)
+
+
 ## 이 HP로 싸움을 시작함
 func start_hp(id: String, max_hp: int) -> int:
 	return max_hp if not hurt.has(id) else clampi(floori(max_hp * ratio(id) / 100.0), 1, max_hp)
@@ -74,7 +81,7 @@ func hours_left(id: String) -> int:
 ## 오늘 저녁 6시의 HP %. 이미 저녁이거나 밤이면 지금 값
 func dusk_pct(id: String) -> int:
 	var run: RunState = _r()
-	if run.territory == null or run.departed or not hurt.has(id):
+	if run.territory == null or in_night() or not hurt.has(id):
 		return pct(id)
 	return clampi(floori(ratio(id) + rate(id) * maxi(DUSK_HOUR - run.territory.minute / 60, 0) + 0.001), 0, 100)
 
@@ -87,7 +94,7 @@ func state_text(id: String) -> String:
 ## 「저녁 6시에 85%」 (저녁이면 "")
 func dusk_text(id: String) -> String:
 	var run: RunState = _r()
-	if not hurt.has(id) or run.territory == null or run.departed or run.territory.minute >= DUSK_HOUR * 60:
+	if not hurt.has(id) or run.territory == null or in_night() or run.territory.minute >= DUSK_HOUR * 60:
 		return ""
 	var then: int = dusk_pct(id)
 	return "저녁 6시에 %s" % ("가득" if then >= 100 else "%d%%" % then)
@@ -144,7 +151,7 @@ func lie_block(id: String, uid: int = 0) -> String:
 		return "치료소가 없음"
 	if not hurt.has(id):
 		return "다친 데가 없음"
-	if out.has(id) or (_r().departed and not _r().night_done):
+	if out.has(id) or in_night():
 		return "밤이 지나야 함"
 	if uid != 0:
 		return "" if beds_in(t.by_uid(uid)) > sleepers(uid).size() else "침대가 찼음"
@@ -261,6 +268,12 @@ func sync() -> Array[String]:
 		return lines
 	var hours: int = now - clock if clock >= 0 else 0
 	clock = now
+	return _fill(hours)
+
+
+## 밤에 나가 있는 동료 빼고 이 시간만큼 채움
+func _fill(hours: int) -> Array[String]:
+	var lines: Array[String] = []
 	if hours <= 0:
 		return lines
 	for id: String in hurt.keys():
@@ -282,10 +295,22 @@ func sync() -> Array[String]:
 	return lines
 
 
-## 새벽: 돌아온 동료도 이제부터 참. 다친 동료가 있고 빈 침대가 있으면 한 줄
-func dawn() -> Array[String]:
+## 하루를 닫아 다음 날로 넘어간 바로 뒤 (먼저 sync()로 그 시각까지 채워 둠): 넘어간 밤 시간은 적어만 둠
+func close_day() -> void:
+	var now: int = now_hour()
+	night = maxi(night, 0) + (now - clock if clock >= 0 and now >= 0 else 0)
+	clock = now
+
+
+## 새벽 (사냥에서 돌아옴 · 쉰 밤 · 성 앞 방어 뒤): 영지에 남았던 동료는 밤 시간만큼 차고, 돌아온 동료도 이제부터 참.
+## rested = 쉰 밤. 다친 동료가 있고 빈 침대가 있으면 한 줄
+func dawn(rested: bool = false) -> Array[String]:
 	var lines: Array[String] = sync()
+	lines.append_array(_fill(night))
+	night = -1
 	out.clear()
+	if rested:
+		rest_all()
 	var names: PackedStringArray = []
 	for h: Dictionary in _r().hunter_list:
 		if hurt.has(String(h.id)) and bed_of(String(h.id)).is_empty():
@@ -299,7 +324,7 @@ func dawn() -> Array[String]:
 # ── 저장 ──────────────────────────────────────────────
 
 func to_dict() -> Dictionary:
-	return {"hurt": hurt.duplicate(), "down": down.duplicate(), "out": out.keys(), "clock": clock}
+	return {"hurt": hurt.duplicate(), "down": down.duplicate(), "out": out.keys(), "clock": clock, "night": night}
 
 
 func load_dict(d: Dictionary) -> void:
@@ -310,6 +335,9 @@ func load_dict(d: Dictionary) -> void:
 	for id: Variant in d.get("out", []):
 		out[String(id)] = true
 	clock = int(d.get("clock", -1))
+	night = int(d.get("night", -1))
+	if _r().night_done:  # 옛 저장: 낮인데 「어젯밤 나간 동료」 표시가 남아 못 눕던 것
+		out.clear()
 
 
 ## 침대가 없던 때의 저장: 「부상 n일」 → 0%부터 · 「다침」 → 적힌 시작 HP. 침대는 모두 빈 채

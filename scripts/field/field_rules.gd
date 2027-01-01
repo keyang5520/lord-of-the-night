@@ -372,8 +372,8 @@ extends Resource
 ## 호감 30: 드워프 교역 마을에서 강철 사기 (금화 / 개, 밤마다 상한)
 @export var favor_steel_price: int = 8
 @export var favor_steel_max: int = 10
-## 호감 60 · 100: ★5 감독 (드워프 갱도장 · 화덕장)
-@export var favor_sup_steps: Array[Dictionary] = [{"at": 60, "name": "드워프 갱도장", "fit": "mine"}, {"at": 100, "name": "드워프 화덕장", "fit": "smelter"}]
+## 호감 100이고 의뢰 「무너진 갱도」도 끝냄: ★5 감독 드워프 갱도장 (화덕장은 2막으로)
+@export var favor_sup_steps: Array[Dictionary] = [{"at": 100, "name": "드워프 갱도장", "fit": "mine"}]
 
 ## 어둠의 상인에 들르면 (C-099 9장, 한 번만)
 @export var dark_visit_minutes: int = 30

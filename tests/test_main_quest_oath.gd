@@ -158,7 +158,9 @@ func _test_days() -> void:
 	_at(run, 8)
 	var lines: Array[String] = _update(run)
 	_check(_count(lines, "★ 끝: 1장") == 1 and _count(_update(run), "★ 끝") == 0, "1장 보상 한 번")
-	_check(run.quests.recruits.size() == 1 and (run.quests.recruits[0].picks as Array).size() == 3, "찾아온 사람들 %s" % [run.quests.recruits])
+	var first: Dictionary = run.sup_list[-1] if not run.sup_list.is_empty() else {}
+	_check(run.quests.recruits.is_empty() and run.sup_list.size() == 1 and int(first.star) == 3 and Array(first.fit) == ["lumber_yard"] and first.name == "숲에서 늙은 벌목장 고참"
+		and run.sup_why[first.id] == "1장을 끝내고 찾아옴" and _count(lines, "숲에서 늙은 벌목장 고참") == 1, "1장 끝: 고르는 창 없이 ★3 벌목장 고참 %s" % [run.sup_list])
 	run.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
 	_check(_star(run) == "c2a" and not String(run.quests.main_now().goal).contains("다른 군대"), "8일: 성 앞 방어전")
 	run.defense.counter = {"day": 9, "realm": "north", "finale": false}

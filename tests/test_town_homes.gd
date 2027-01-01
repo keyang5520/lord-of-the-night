@@ -12,7 +12,7 @@ func _tests() -> void:
 	_run("C-069: 치료소 사혈 치료 · 빈혈 치료", _test_clinic)
 	_run("병원이 따로 있던 옛 저장 → 치료소 하나로", _test_old_hospital)
 	_run("C-044: 복지 · 장식 · 기념물", _test_welfare)
-	_run("피로", _test_fatigue)
+	_run("관리인은 안 지침", _test_foreman_days)
 	_run("C-160: 저울과 게임 연결 (늦은 근무 · 자발적 일손 · 공사 거들기 · 저장)", _test_scale_links)
 	_run("C-242: 이어하기 = 끝낸 자리 그대로 (사람 자리 · 하던 일 저장)", _test_resume_spots)
 
@@ -516,15 +516,18 @@ func _test_welfare() -> void:
 	_check(t.book.people.all(func(x: Dictionary) -> bool: return x.memories.any(func(m: Dictionary) -> bool: return m.key == "tavern" and int(m.value) == 4 and int(m.days) == 2)), "선술집: 주인이 있으면 들른 사람 기분 +4 (다음 날까지)")
 
 
-func _test_fatigue() -> void:
+## 앉혀 두고 7일을 넘겨도 효율이 그대로이고 자리에서 안 내려옴
+func _test_foreman_days() -> void:
 	var t := _flat()
 	t.food = 999
 	var b := _built(t, "tax_office", Vector2i(0, 0))
-	_built(t, "barracks_rest", Vector2i(8, 0))
-	t.companions = {"tax_officer": {"level": 1, "fatigue": 50}, "hunter": {"level": 1, "fatigue": 50}}
+	t.companions = {"tax_officer": {"star": 4, "level": 1}}
 	Foremen.assign(t, "tax_officer", b.uid)
-	t.advance_day()
-	_check(t.companions.tax_officer.fatigue == 65 and t.companions.hunter.fatigue == 0, "감독하면 피로 +15, 숙소에서 쉬면 −60 (C-052)")
+	var bonus: float = Foremen.sup_bonus(t, "tax_officer", b)
+	t.rules.sup_exp_per_day = 0  # 레벨이 올라 붙는 몫은 빼고 봄
+	for i in 8:
+		t.advance_day()
+	_check(String(b.assigned) == "tax_officer" and is_equal_approx(bonus, 0.6) and is_equal_approx(Foremen.sup_bonus(t, "tax_officer", b), bonus) and not t.companions.tax_officer.has("fatigue"), "8일 내내 감독: +60%% 그대로 (%.2f)" % Foremen.sup_bonus(t, "tax_officer", b))
 
 
 ## C-161: 이웃 영지 (밤 지도 · 공물 · 남 분노 · 남작군 ⚑)

@@ -185,9 +185,13 @@ func make(origin: String, race: String = "human", special: Dictionary = {}) -> D
 	else:
 		var pool: Array = RACE_SKILLS.get(race, SKILL_IDS)
 		var count: int = 1 if rng.randf() < 0.6 else 2
-		while (p.skills as Dictionary).size() < count:
-			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if (p.skills as Dictionary).is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
-			p.skills[skill] = 2 if race != "human" and (p.skills as Dictionary).is_empty() else (1 if rng.randf() < 0.75 else 2)
+		var rolled: Dictionary = {}  # 솜씨는 한 사람에 하나 (처음 뽑힌 것). 둘째도 굴리고 버림: 빼면 같은 시드의 다음 이름 · 특성이 모두 밀림
+		while rolled.size() < count:
+			var skill: String = pool[rng.randi_range(0, pool.size() - 1)] if rolled.is_empty() else SKILL_IDS[rng.randi_range(0, SKILL_IDS.size() - 1)]
+			var star: int = 2 if race != "human" and rolled.is_empty() else (1 if rng.randf() < 0.75 else 2)
+			if rolled.is_empty():
+				p.skills = {skill: star}
+			rolled[skill] = true
 		if (p.traits as Array).has("handy"):  # 손재주 +1은 ★4까지 (C-258: ★5는 장인 밑에서만)
 			var first: String = (p.skills as Dictionary).keys()[0]
 			p.skills[first] = maxi(int(p.skills[first]), mini(int(p.skills[first]) + 1, _rules().handy_max))
@@ -1024,8 +1028,7 @@ func rank_label(p: Dictionary) -> String:
 func rank_tip(p: Dictionary) -> String:
 	var t: TerritoryLogic = _terr()
 	var wage: int = t.wages.wage_of(p) if t != null and t.wages != null else 0
-	var none: String = "일터가 없어 품삯 없음" if t != null and t.wages != null and t.wages.started() else "아직 품삯 없음"
-	var pay: String = "품삯 하루 금화 %d" % wage if wage > 0 else none
+	var pay: String = "품삯 하루 금화 %d" % wage if wage > 0 else "아직 품삯 없음"
 	if rank_name(p) == "":
 		return pay
 	return ("%s · 움막 · 판자집을 싫어함 (기분 %d)" % [pay, _rules().home_paid_poor_mood]).replace("-", "−")
@@ -1913,7 +1916,8 @@ func normalize_person(raw: Dictionary) -> Dictionary:
 	for key: String in p.get("skills", {}):
 		var to: String = "farm" if key == "hunt" else key  # 사냥 솜씨는 없어짐 (C-195) → 농사
 		skills[to] = maxi(int(skills.get(to, 0)), int(p.skills[key]))
-	p.skills = skills
+	var best: String = GateLogic.top_skill({"skills": skills})  # 옛 저장의 솜씨 둘: ★이 높은 하나만 (같으면 먼저 적힌 것)
+	p.skills = {best: int(skills[best])} if best != "" else {}
 	for gone: String in ["exp", "trait_offer", "heir"]:  # C-330: ★은 처음 받은 그대로 — 옛 저장의 경험 · 특성 고르기 · 배운 장인 표시는 버림
 		p.erase(gone)
 	var memories: Array = []
@@ -1999,7 +2003,7 @@ func fatigue_hour(h: int) -> void:
 				asleep = true
 		elif (shift == "day" or shift == "both") and p.get("on_shift", true) and not late and int(p.fatigue) < r.rest_stop:
 			if not t.life.charmed(p) and not t.life.evening() and not t.logistics.order_rest(int(p.work)):  # 눈빛 받은 사람 · 광장 축제 중 · 가공 주문 끝 · 0개로 앉아 쉬는 사람은 안 지침 (C-031 · C-068 · C-077)
-				p.fatigue = int(p.fatigue) + r.rest_work_hour
+				p.fatigue = int(p.fatigue) + (mini(r.rest_work_hour, r.sup_ironman_hour) if _under_ironman(p) else r.rest_work_hour)
 			if p.fatigue >= 100:
 				collapse(p)
 		elif shift == "rest" or late or (shift == "night" and h < r.night_hours):
@@ -2007,6 +2011,12 @@ func fatigue_hour(h: int) -> void:
 			asleep = true
 		# 포만감 (residents.md 7-3): 깨어 있으면 −3, 자면 −1
 		p.satiety = maxi(int(p.satiety) - (r.satiety_sleep_hour if asleep else r.satiety_awake_hour), 0)
+
+
+## 「철인」 관리인이 감독하는 건물에서 일하나
+func _under_ironman(p: Dictionary) -> bool:
+	var b: Dictionary = _terr().by_uid(int(p.work))
+	return not b.is_empty() and Foremen.sup_trait_on(_terr(), b, "ironman")
 
 
 ## 피로 100: 그 자리에서 쓰러져 잠 (오늘 남은 시간 일 안 함, 다음 날 오전도 못 함)

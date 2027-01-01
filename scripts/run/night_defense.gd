@@ -51,7 +51,7 @@ func counter_text() -> String:
 	return "오늘 밤 %s이 옵니다" % army if days <= 0 else "%s 진격까지 %d일" % [army, days]
 
 
-## 오늘 밤 걸린 것이 남작의 선발대인가 (C-260, 새 이야기 8일): 두 웨이브 · 문에 둘이 닿으면 짐 · 져도 이야기는 이어짐
+## 오늘 밤 걸린 것이 남작의 선발대인가 (C-260, 새 이야기 8일): 두 웨이브 · 문에 둘이 닿으면 짐 · 지면 1막 끝
 func vanguard_tonight() -> bool:
 	return counter_due() and bool(counter.get("vanguard", false))
 
@@ -279,6 +279,7 @@ func finish_hunters() -> Array[String]:
 			run.act_over = "exposed"
 			lines.append("심판관들이 영주 집 문을 부쉈습니다. 다정한 영주의 정체가 드러났습니다.")
 	run.beds.come_home()  # 싸운 동료는 남은 HP 그대로
+	lines.append_array(run.beds.dawn())
 	run.return_carry(false)  # 방어전에 챙겼던 지닌 피의 남은 것은 창고로
 	run.baron_front.baron_dawn(run.current_day() + 1, false, lines)  # 방어전 밤 = 넓힌 일 없음 (C-134, 반격을 막았으면 출발 칸에서 멈춤)
 	if run.territory != null and not run.baron_front.baron_flag.is_empty():  # C-138
@@ -328,7 +329,7 @@ func _counter_waves() -> Array[Dictionary]:
 func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 	var run: RunState = _r()
 	if bool(counter.get("vanguard", false)):
-		return _finish_vanguard(held, prep)
+		return _finish_vanguard(held)
 	if bool(counter.get("reveal", false)):
 		counter = {}
 		return Act2Plan.finish_reveal(run, held, prep)
@@ -363,8 +364,8 @@ func finish_counter(held: int, prep: Dictionary) -> Array[String]:
 	return lines
 
 
-## 8일 선발대 결과 (C-260): 다 막으면 금화 · 버리고 간 야영지 (동 7칸 거점) · 10일 장날. 못 막아도 건물 피해만 (게임 오버 아님)
-func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
+## 8일 선발대 결과 (C-260): 다 막으면 금화 · 버리고 간 야영지 (동 7칸 거점) · 10일 장날. 못 막으면 본대의 반격과 같이 1막 끝 (게임 오버)
+func _finish_vanguard(held: int) -> Array[String]:
 	var run: RunState = _r()
 	var lines: Array[String] = []
 	var won: bool = held >= BaronRules.kept().vanguard_waves.size()
@@ -382,10 +383,10 @@ func _finish_vanguard(held: int, prep: Dictionary) -> Array[String]:
 			run.field_flags[Flags.BASE_OPEN + at] = true
 			run.sync_portal()  # C-335
 			lines.append("버리고 간 야영지를 차지했습니다. %s" % run.base_start_text(at, "고블린 땅굴 시장"))
+		lines.append("달아나던 병사가 소리쳤습니다. 「이틀이면 본대가 온다!」")
 	else:
-		lines.append("선발대를 %d웨이브까지 막았습니다. 문은 지켰지만 마을이 상했습니다." % held)
-		lines.append_array(HuntersLogic.apply_damage(run.territory, held + 1, prep))
-	lines.append("달아나던 병사가 소리쳤습니다. 「이틀이면 본대가 온다!」")
+		run.act_over = "conquered:east"
+		lines.append("남작의 선발대가 영주 집을 차지했습니다. 영지는 지도에서 지워졌습니다.")
 	return lines
 
 

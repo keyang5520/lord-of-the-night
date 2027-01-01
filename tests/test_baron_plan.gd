@@ -13,6 +13,7 @@ func _init() -> void:
 	_run("장날 10일", _test_market)
 	_run("10일 준비 핀", _test_prep)
 	_run("바르그가 내려옴", _test_varg)
+	_run("광장 축제: 묻는 밤 · 안 묻는 밤", _test_festival)
 	_run("결전 구성 · 원군 · 못 온 동료", _test_finale)
 	_run("저장", _test_save)
 	_run("새벽 소식", _test_dawn)
@@ -54,6 +55,40 @@ func _dawn(run: RunState, day: int, expanded: bool = false) -> Array[String]:
 	var notes: Array[String] = []
 	run.baron_front.baron_dawn(day, expanded, notes)
 	return notes
+
+
+func _test_festival() -> void:
+	var ask: Callable = func(day: int, late: bool, change: Callable) -> bool:
+		var run: RunState = _story(day)
+		if late:
+			run.rescue_log.delay_story(3)
+		var t: TerritoryLogic = run.territory
+		t.rules = t.rules.duplicate()
+		t.rules.festival_chance = 0.0
+		t.buildings.append({"id": "plaza", "days_left": 0, "level": 1, "uid": 9002, "pos": Vector2i(4, 4), "assigned": ""})
+		change.call(run)
+		return t.life.roll_festival(BaronPlan.must_go_out(run))
+	var as_is: Callable = func(_run: RunState) -> void: pass
+	var sure: Callable = func(run: RunState) -> void: run.territory.rules.festival_chance = 1.0
+	_check(ask.call(9, false, as_is), "9일: 주사위 없이 반드시")
+	_check(not ask.call(9, true, as_is) and ask.call(10, true, as_is), "하루 밀린 판: 9일이 아니라 10일")
+	_check(not ask.call(9, false, func(run: RunState) -> void: run.territory.buildings.pop_back()), "광장이 없으면 9일에도 안 물음")
+	_check(not ask.call(9, false, func(run: RunState) -> void: run.territory.secret.hunters_tonight = true), "9일에 성을 지키는 밤이 겹치면 안 물음")
+	_check(not ask.call(5, false, as_is) and ask.call(5, false, sure), "다른 날은 확률대로")
+	for day: int in [6, 7, 10]:
+		_check(not ask.call(day, false, sure), "%d일: 안 물음" % day)
+		_check(not ask.call(day + 1, true, sure), "하루 밀린 판의 %d일: 안 물음" % (day + 1))
+	_check(not ask.call(5, false, func(run: RunState) -> void:
+		sure.call(run)
+		run.opening.skipped = false
+		run.opening.done.clear()), "서장 중: 안 물음")
+	_check(not ask.call(11, false, func(run: RunState) -> void:
+		sure.call(run)
+		run.field_flags[Flags.VARG_ROAD] = true), "바르그가 내려온 뒤: 안 물음")
+	_check(ask.call(13, false, func(run: RunState) -> void:
+		sure.call(run)
+		run.field_flags[Flags.VARG_ROAD] = true
+		run.field_flags[Flags.ACT_WON] = true), "1막이 끝난 뒤: 다시 물음")
 
 
 func _test_flag() -> void:
@@ -146,11 +181,11 @@ func _test_results() -> void:
 	_check("".join(won.last_night.notes).contains("이틀이면 본대가 온다"), "달아나던 병사의 한마디")
 	for held: int in [1, 0]:
 		var lost: RunState = _finish(held)
-		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "" and not lost.field_flags.has("base_open:e_t7"), "%d웨이브만 막음: 게임 오버 아님 · 거점은 안 열림" % held)
+		_check(lost.field_flags.get("vanguard") == "lost" and lost.act_over == "conquered:east" and not lost.field_flags.has("base_open:e_t7") and not "".join(lost.last_night.notes).contains("이틀이면"), "%d웨이브만 막음: 1막 끝 (함락) · 거점은 안 열림" % held)
 	var away: RunState = _story(8)
 	away.defense.counter = {"day": 8, "realm": "east", "finale": false, "vanguard": true}
 	away.defense.finish_counter(0, {})
-	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "", "사냥을 나가도 이야기는 이어짐")
+	_check(away.field_flags.get("vanguard") == "lost" and away.act_over == "conquered:east", "하나도 못 막으면 끝")
 
 
 func _test_market() -> void:

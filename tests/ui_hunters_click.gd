@@ -60,6 +60,9 @@ func _run() -> void:
 	_check(logic.defense_mode and logic.stage.id == "crusade_yard" and logic.no_dawn and logic.kind == "crusade", "성 앞 방어: 영주 집 앞마당 무대 · 새벽빛 없음")
 	_check(logic.later_waves.size() == 2 and logic.waves_total() == 3 and (foes.call() as Array).size() == 2, "한 화면에서 3웨이브 (남은 2웨이브 대기) · 자경단 2명 (결계)")
 	_check(not bool(current_scene.get("auto")), "교단의 진격: [자동] 없음")
+	var show: DarkDefenseView = current_scene.get("defense_view")
+	var crowd: int = show.waiting()
+	_check(show.title == "첫 번째 물결" and show.since < 2.0 and show.scene.stage_view.fx.sfx.played.get("horn", 0) == 1, "「첫 번째 물결」 큰 글자 + 뿔피리")
 	var first: DarkUnit = (foes.call() as Array)[0]
 	var x0: float = first.pos.x
 	logic.run_for(1.0)
@@ -71,6 +74,8 @@ func _run() -> void:
 		if wave < 2:
 			logic.run_for(5.4)
 			await _frames(3)
+			_check(show.title == ["두 번째 물결", "마지막 물결"][wave] and show.waiting() < crowd, "「%s」 · 기다리는 횃불이 줄어듦 (%d → %d)" % [show.title, crowd, show.waiting()])
+			crowd = show.waiting()
 			_check(logic.wave_index == wave + 1 and int(run.defense.hunters.wave) == wave + 1 and not (foes.call() as Array).is_empty(), "%d웨이브 끝 → 5초 숨 고르기 → 다음 웨이브가 걸어 들어옴 (저장 %d)" % [wave + 1, int(run.defense.hunters.wave)])
 			if wave == 0:  # 웨이브 저장 뒤 이어 하기: 저장된 런은 2웨이브부터
 				var saved: RunState = RunState.from_dict(run.plan, run.to_dict())
@@ -79,6 +84,9 @@ func _run() -> void:
 		else:
 			logic.run_for(0.2)
 			await _frames(4)
+			_check(show.won and show.end_t >= 0.0 and _find(current_scene, "ResultTitle") == null, "이긴 뒤 장면이 먼저 (달아나는 횃불 → 창문)")
+			show.skip_end()
+			await _frames(3)
 	var title: Label = _find(current_scene, "ResultTitle") as Label
 	var body: Node = _find(current_scene, "ResultLines")  # 줄마다 글 하나 (C-267, NightReport.notes)
 	var lines: String = "\n".join(body.get_children().map(func(l: Node) -> String: return (l as Label).text)) if body != null else ""

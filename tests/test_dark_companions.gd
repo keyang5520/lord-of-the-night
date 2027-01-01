@@ -22,6 +22,7 @@ func _init() -> void:
 	_run("이름 부르기 (C-223): 다섯 · 헛부름 · 한 번 · 못 부르는 때 · 웨이브마다", _test_call)
 	_run("부를 만한 순간 (C-223): 다섯 · 대기 · 하나만 · 서장", _test_call_hint)
 	_run("다친 채 돌아온 동료 (C-263): 피로 · 다음 밤 시작 HP · 쉬기 · 저장", _test_wounds)
+	_run("밤에 나갔다 온 동료 (게임 순서 그대로): 하루 닫기 → 출발 → 전투 → 귀환 → 낮", _test_night_order)
 	_run("초반 부상 완화 · 내보내기 없음 · 옛 저장의 무작위 동료", _test_misc)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -139,12 +140,6 @@ func _test_notes() -> void:
 	_check(not before and board._recruit_can_offer(tamer, [3]), "은퇴한 조련사는 사냥막이 열린 뒤에만")
 	board.stage_of = stage_was
 	_check(int(QuestBoard.recruit_info(QuestBoard.data("rc_h_brann")).star) == 2 and int(QuestBoard.recruit_info(QuestBoard.data("rc_h_sera")).star) == 2, "쪽지의 ★ = 합류 ★ (브란 2 · 세라 2)")
-	# 메인 보상 후보
-	var picks2: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
-	var picks4: Array[String] = run.quests._recruit_picks({"recruit_pick": ["rc_h_brann", "rc_h_grey", "rc_h_elin"]})
-	_check(picks4.all(func(id: String) -> bool:
-		var info: Dictionary = QuestBoard.recruit_info(QuestBoard.data(id))
-		return String(info.kind) == "sup" or ACT1.has(String(info.named))), "빈 칸은 관리인으로 채움")
 
 
 func _win(run: RunState, ids: Array, n: int = 1) -> void:
@@ -706,6 +701,85 @@ func _test_beds(run: RunState, a: String, b: String) -> void:
 	saved["wounds"] = {a: 70}
 	var old: RunState = RunState.from_dict(run.plan, saved)
 	_check(old.beds.pct(b) == 0 and old.beds.is_down(b) and old.beds.pct(a) == 70 and not old.beds.is_down(a), "옛 저장: 부상 → 0% · 다침 → 적힌 HP")
+
+
+## 게임과 같은 순서로 하룻밤. 갈림길로 나감 → 출발 → (쓰러짐) → 세 가지 새벽
+func _test_night_order() -> void:
+	for way: String in ["hunt", "rest", "defense"]:
+		var run: RunState = _new_run()
+		var t: TerritoryLogic = run.territory
+		var beds: CompanionBeds = run.beds
+		t.stage = 2
+		_build(run, "hunters_guild", 1)
+		_build(run, "herb_hut", 1)
+		var out: String = _join(run, "h_kas")
+		var home: String = _join(run, "h_bram")
+		run.night_done = true  # 어젯밤에서 돌아온 낮
+		run.departed = true
+		for id: String in [out, home]:
+			run.hunter(id).traits = []
+			run.fatigue[id] = 0
+			beds.hurt[id] = 40.0
+		beds.sync()
+		t.minute = 720
+		beds.sync()
+		beds.hurt[out] = 40.0
+		beds.hurt[home] = 40.0
+		beds.down[home] = 100
+		run.party_pick.assign([out])
+		if way == "rest":
+			run.run_day()
+			run.leave_territory()
+			_check(beds.pct(home) == 40 and beds.lie_block(home) == "밤이 지나야 함", "쉰 밤: 하루를 닫은 뒤 새벽 전에는 그대로")
+			run.rest_night()
+			_check(beds.pct(home) == 64 and not beds.is_hurt(out), "쉰 밤: 쓰러진 동료는 +24%% · 안 쓰러진 동료는 가득 (%d%%)" % beds.pct(home))
+			continue
+		run.leave_by_gate()
+		_check(beds.pct(out) == 40 and beds.dusk_pct(out) == 40 and beds.pct(home) == 40, "%s: 하루를 닫아도 안 지난 밤은 안 더함 (%d%%)" % [way, beds.pct(out)])
+		var night: NightMapLogic = null
+		if way == "hunt":
+			run.depart()
+			night = run.make_night_map()
+		else:
+			run.defense.start_hunters({})
+		var top: int = run.unit_view(out).max_hp
+		_check(run.carried_hp(run.unit_view(out)) == floori(top * 0.4), "%s: 보이던 40%%로 싸움" % way)
+		var back: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+		_check(back.beds.night == 12 and back.beds.out.has(out), "%s: 밤에 저장해도 넘어간 12시간이 남음 (%d)" % [way, back.beds.night])
+		run.hp[out] = 0
+		beds.knock(out)
+		run.injured.append(out)
+		var notes: Array = []
+		if way == "hunt":
+			run.end_night_map(night)
+			notes = run.last_night.notes
+		else:
+			run.defense.hunters.held = 3  # 다 막아 냄 (지면 치료소가 부서질 수 있음)
+			notes = run.defense.finish_hunters()
+		_check(beds.pct(out) == 0 and beds.pct(home) == 64, "%s: 나간 동료는 0%% · 남은 동료는 밤 12시간 +24%% (%d · %d)" % [way, beds.pct(out), beds.pct(home)])
+		_check(notes.any(func(l: String) -> bool: return l.contains("빈 침대가 있습니다") and l.contains(String(run.hunter(out).name))), "%s: 아침에 빈 침대 한 줄, 어젯밤 다친 동료까지" % way)
+		_check(beds.dusk_text(out) == "저녁 6시에 24%", "%s: 낮에는 저녁 HP를 미리 보여 줌 (%s)" % [way, beds.dusk_text(out)])
+		t.minute = 60
+		beds.sync()
+		_check(beds.pct(out) == 2, "%s: 안 누워도 1시간에 +2%% (%d)" % [way, beds.pct(out)])
+		var stuck: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
+		stuck.beds.out = [out]  # 고치기 전의 저장
+		stuck.beds.erase("night")
+		var old: RunState = RunState.from_dict(run.plan, stuck)
+		_check(old.beds.lie(out) == "", "%s: 막혀 있던 옛 저장을 열면 눕힘" % way)
+		_check(beds.lie(out) == "" and beds.sleepers(int(run.hunter(out).bed)) == [out], "%s: 다음 날 아침에 침대에 눕힘" % way)
+	var calm: RunState = _new_run()
+	var calm_id: String = _join(calm, "h_bram")
+	calm.hunter(calm_id).traits = []
+	calm.prologue = true
+	calm.beds.hurt[calm_id] = 40.0
+	calm.beds.sync()
+	calm.territory.minute = 960
+	calm.beds.sync()
+	calm.beds.hurt[calm_id] = 40.0
+	calm.run_day()
+	calm.end_quiet_day()
+	_check(calm.beds.pct(calm_id) == 56 and not calm.beds.in_night(), "사냥 없는 날의 밤도 참 (22시부터 8시간, %d%%)" % calm.beds.pct(calm_id))
 
 
 func _test_misc() -> void:

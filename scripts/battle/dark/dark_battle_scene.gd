@@ -126,6 +126,8 @@ var opening: DarkOpening = null
 var rescue: DarkRescue = null
 ## 강한 몹의 장치를 그리는 것 (C-260). 장치가 없는 전투는 null
 var gimmick_view: DarkGimmickView = null
+## 성 앞 방어전에 덧입히는 화면 (물결 글자 · 기다리는 횃불 · 문 쿵 · 끝 장면). 다른 전투는 null
+var defense_view: DarkDefenseView = null
 ## 5인 테스트 전투의 셋팅 화면이 위에 떠 있으면 그것 (개발용)
 var _setup: DarkTestSetup = null
 
@@ -166,6 +168,9 @@ func _ready() -> void:
 		add_child(gimmick_view)
 		if in_night() and encounter.dark_kind == "strong" and String(BloodReturn.line(GameStore.now.night_map.site, "open")[1]) != "":  # 그날 밤을 아는 강적의 한마디 (J-5)
 			battle.gimmick.said.emit.call_deferred(battle.gimmick.boss, BloodReturn.line(GameStore.now.night_map.site, "open")[1])
+	if battle.defense_mode:
+		defense_view = DarkDefenseView.new(self)
+		add_child(defense_view)
 	stage_view.fx.red_light = rescue != null or (GameStore.now.run != null)
 	_connect_fx()
 	battle.start()
@@ -1934,6 +1939,9 @@ func finish() -> void:
 	_pause_label.visible = false
 	if opening != null:
 		opening.finish()
+		return
+	if defense_view != null and not quick:
+		defense_view.play_end(_show_result)
 		return
 	_show_result()
 

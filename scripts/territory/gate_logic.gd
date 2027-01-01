@@ -322,7 +322,10 @@ func notice_tick() -> String:
 		var want: String = notice_skill if i == 0 else ""
 		var a: Dictionary = _make_skilled(want) if not opening and t.rng.randf() < skilled else _make_normal("")
 		if want != "":
-			a.person.skills[want] = maxi(int((a.person.skills as Dictionary).get(want, 0)), 2)
+			var had: String = top_skill(a.person)  # 솜씨는 하나: 고른 솜씨로 바꿈 (★은 원래 ★과 ★2 가운데 높은 쪽)
+			a.person.skills = {want: maxi(int((a.person.skills as Dictionary).get(had, 0)), 2)}
+			if had != want:
+				a.quote = _pick(table.quotes.get(want, []))
 		a.notice = true
 		applicants.append(a)
 	total_today += n

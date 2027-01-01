@@ -66,6 +66,14 @@ static func prep_due(run: RunState) -> bool:
 	return run.next_night_day() >= run.rescue_log.story_date(BaronRules.kept().prep_day) and not run.field_flags.has(Flags.PREP10_PICK) and not run.field_flags.has(Flags.ACT_WON) and not run.opening.west_phase()
 
 
+## 오늘 밤 안 나가면 이야기가 멈추거나 사라지는 것이 있나 (광장 축제를 안 묻는 밤): 서장 · 6일 수상한 상자 · 성을 지키는 밤 · 10일 준비 · 바르그가 내려온 뒤 ~ 1막 끝.
+## 감찰 날과 막의 마지막 날은 VillageLife.roll_festival이 봄
+static func must_go_out(run: RunState) -> bool:
+	var night: int = run.territory.day
+	return run.opening.active() or run.defense.hunters_due() or night == run.territory.rules.audit_trap_day or night == run.rescue_log.story_date(BaronRules.kept().prep_day) \
+		or ((run.field_flags.has(Flags.VARG_ROAD) or run.field_flags.has(Flags.GATE + "east")) and not run.field_flags.has(Flags.ACT_WON))
+
+
 ## 부탁을 들어 줄 수 있는 동료 (서약했고 지금 곁에 있는 다섯)
 static func bond_list(run: RunState) -> Array[String]:
 	var out: Array[String] = []

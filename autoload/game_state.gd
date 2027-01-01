@@ -47,6 +47,8 @@ var night_map: NightMapLogic = null:
 		night_map = value
 		if run != null:
 			run.opening.night_flags = night_map.flags if night_map != null else {}
+			if night_map != null:
+				night_map.sup_roll = run.lost_person_sup
 ## 필드에서 만난 전투 (전투 화면이 읽고, 끝나면 null)
 var field_encounter: EncounterData = null
 ## 사냥꾼의 밤 웨이브 전투 (C-050): 끝나면 다음 웨이브 또는 새벽으로

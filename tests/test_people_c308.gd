@@ -10,7 +10,8 @@ func _init() -> void:
 	_managers()
 	_auto_seats()
 	_star4_joins()
-	_sleep_places()
+	_star_ways()
+	_idle_places()
 	_names()
 	print("FAIL %d" % _fails if _fails > 0 else "ALL OK")
 	quit(1 if _fails > 0 else 0)
@@ -131,15 +132,10 @@ func _managers() -> void:
 	_check(before == 2 and run.spoils.edict_slots() == 3, "칙령 칸 2칸, 5일부터 3칸")
 	t.stage = 2
 	_check(run.spoils.edict_slots() == 4, "승급하면 4칸")
-	var picks: Array[String] = run.quests._recruit_picks({"stage": 2, "recruit_pick": ["rc_tax_officer", "rc_cook", "rc_h_sera"]})
-	_check(picks == ["rc_tax_officer", "rc_cook"], "8일: 핀치와 마르타 중 하나 %s" % [picks])
-	run.rescue_log.rescue_done.append("tax_officer")
 	t.day = 10
 	var notes: Array[String] = []
 	run._story_dawn(notes)
-	_check(run.quests.recruits.size() == 1 and run.quests.recruits[0].picks == ["rc_cook"], "10일 장날: 남은 한 명")
-	run._story_dawn(notes)
-	_check(run.quests.recruits.size() == 1, "한 번만")
+	_check(run.quests.recruits.is_empty() and run.sup_list.is_empty(), "10일 장날: 저절로 오는 관리인 없음")
 	for i in 60:
 		if run.spoils._random_visitor().begins_with("visitor:sup"):
 			_check(false, "전리품에 무작위 관리인이 나옴")
@@ -195,19 +191,19 @@ func _auto_seats() -> void:
 	_check(t.book.swap_seat(hand, other, at) and not bool(hand.seat_lock) and bool(other.seat_lock), "바꿔 앉히면 새 사람만 잠김")
 
 
-## C-328: 찾아온 ★4 관리인은 숙소 · 4명 제한 없이 바로 합류, 기다리던 사람도 합류
+## C-328: 찾아온 ★4 관리인은 4명 제한 없이 바로 합류, 기다리던 사람도 합류
 func _star4_joins() -> void:
 	print("[찾아온 ★4 바로 합류]")
 	var run: RunState = _new_run()
 	var t: TerritoryLogic = run.territory
 	run.quests.recruits.append({"title": "찾아온 사람들", "picks": ["rc_tax_officer", "rc_cook"]})
 	var said: String = run.quests.take_recruit("rc_tax_officer")
-	_check(t.companions.has("tax_officer") and run.quests.waiting.is_empty() and t.quest_board.recruit_done.has("rc_tax_officer"), "숙소 없이 핀치 → 바로 관리인, 기다리는 사람 없음")
-	_check(said.contains("관리인 숙소가 없어") and said.contains("영주 집에서 잡니다") and said.contains("절반만"), "결과 글에 잠자리 (%s)" % said)
+	_check(t.companions.has("tax_officer") and run.quests.waiting.is_empty() and t.quest_board.recruit_done.has("rc_tax_officer"), "핀치 → 바로 관리인, 기다리는 사람 없음")
+	_check(said.contains("관리인") and not ["숙소", "잡니다", "피로"].any(func(w: String) -> bool: return said.contains(w)), "결과 글에 잠자리 · 피로 없음 (%s)" % said)
 	for i in 4:
 		run.add_supervisor(2, "관리인%d" % i)
-	_check(run.rescue_log.recruit_room("sup").contains("가득"), "게시판 영입 쪽지는 4명 제한만 봄 (%s)" % run.rescue_log.recruit_room("sup"))
-	_check(run.rescue_log.recruit_note("sup").size() == 1 and run.rescue_log.recruit_note("hunter") == ["자리가 없으면 손님방에서 기다려요"], "확인 창 글: 관리인은 잠자리 · 밤 동료는 그대로")
+	_check(run.rescue_log.recruit_room("sup") == "", "관리인이 5명이어도 영입 쪽지를 받을 수 있음")
+	_check(run.rescue_log.recruit_note("sup").is_empty() and run.rescue_log.recruit_note("hunter") == ["자리가 없으면 손님방에서 기다려요"], "확인 창 글: 관리인은 없음 · 밤 동료는 그대로")
 	# 옛 저장: 기다리는 마르타가 일지에 「떠남」으로 적힘
 	run.quests.waiting.append("rc_cook")
 	t.quest_board.recruit_gone.append("rc_cook")
@@ -220,33 +216,65 @@ func _star4_joins() -> void:
 	_check(t.companions.size() == before + 1, "두 번 불러도 한 명")
 
 
-## C-328: 잠자리 = 숙소 침대 → 맞는 건물 → 식당 → 영주 집, 침대가 아니면 쉴 때 피로가 절반만
-func _sleep_places() -> void:
-	print("[관리인 잠자리]")
+## 관리인 ★마다 얻는 길: 이름 · 길 잃은 사람 · 장 보상 · 까닭
+func _star_ways() -> void:
+	print("[관리인 ★마다 얻는 길]")
 	var run: RunState = _new_run()
 	var t: TerritoryLogic = run.territory
-	t.food = 999
-	t.companions = {"tax_officer": {"level": 1, "fatigue": 80}}
-	_check(Foremen.sleep_building(t, "tax_officer").is_empty() and Foremen.sleep_name(t, "tax_officer") == "영주 집", "아무 건물도 없음 → 영주 집")
+	var fits: Array[String] = SupNames.fits(t)
+	_check(not fits.is_empty() and not fits.has("hunting_lodge") and fits.all(func(id: String) -> bool: return not TerritoryLogic.build_hidden(id)), "맞는 건물 후보에 사냥막 · 숨긴 건물 없음 %s" % [fits])
+	for i in fits.size() + 1:
+		run.add_supervisor(1)
+	var names: Array = run.sup_list.map(func(s: Dictionary) -> String: return s.name)
+	_check(names.slice(0, fits.size()).all(func(n: String) -> bool: return n.ends_with("견습")) and String(names[-1]).ends_with("둘째"), "아직 없는 조합부터, 다 차면 「둘째」 (%s)" % names[-1])
+	run.sup_list.clear()
+	run.sync_companions_to_territory()
+	# 길 잃은 사람
+	var night: NightMapLogic = run.make_night_map()
+	night.west_only = true
+	_check(run.lost_person_sup(night).is_empty(), "서장 밤에는 안 따라옴")
+	night.west_only = false
+	var said: String = night.site_work._choose({"event": "lost_person", "kind": "event"}, 0)
+	_check(night.sup_found.size() == 1 and int(night.sup_found[0].star) == 1 and said.contains("★1이 따라나섭니다"), "처음 한 번은 꼭 ★1 (%s)" % said)
+	var back := NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(night.to_dict())), night.rules)
+	_check(back.sup_found == night.sup_found, "밤 중간 저장")
+	var name: String = String(night.sup_found[0].name)
+	var day: int = night.day
+	run._bring_lost_sups(night)
+	var notes: Array[String] = []
+	run.take_arrivals(notes)
+	var id: String = String(run.sup_list[-1].id)
+	_check(run.sup_list[-1].name == name and t.companions[id].why == "%d일 밤 숲길에서 데려옴" % day and notes[0].begins_with("어젯밤 숲길에서 데려온"), "새벽에 옴 · 까닭 (%s)" % [notes])
+	var stars: Dictionary = {0: 0, 1: 0, 2: 0}
+	night.rng.seed = 7
+	for i in 1000:
+		stars[int(run.lost_person_sup(night).get("star", 0))] += 1
+	_check(absi(stars[0] - 600) < 60 and absi(stars[1] - 200) < 50 and absi(stars[2] - 200) < 50, "그다음은 40%%, ★1 · ★2 반반 %s" % [stars])
+	# 장 보상
+	run.quests._send_manager("sup:3:smithy", 2)
+	_check(run.sup_list[-1].name == "담금질에 밝은 대장간 고참" and int(run.sup_list[-1].star) == 3, "2장: 대장간 고참")
+	var board: QuestBoard = t.quest_board
+	board.recruit_active = {"uid": 1, "id": "rc_tax_officer", "name": "핀치", "path": "easy", "progress": 0, "ready": false}
+	var line: String = run.quests._send_manager("named:tax_officer", 3)
+	_check(run.recruited.has("tax_officer") and t.companions["tax_officer"].why == "3장을 끝내고 찾아옴" and board.recruit_active.is_empty() and line.contains("핀치"), "3장: 손님방의 핀치가 합류 (%s)" % line)
+	run.quests._send_manager("named:tax_officer", 3)
+	_check(run.recruited.has("blacksmith"), "핀치가 이미 있으면 볼크")
+	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
+	copy.sync_companions_to_territory()
+	_check(copy.sup_why == run.sup_why and copy.stories.flags.has(Flags.LOST_SUP) and copy.territory.companions[id].why != "", "까닭 · 「처음 한 번」 저장")
+	_check(["rc_tax_officer", "rc_hunter", "rc_wolf_child"].all(func(q: String) -> bool: return not board._recruit_can_offer(QuestBoard.data(q), [4])), "쪽지에 핀치 · 리라 · 루 없음")
+
+
+## 맡은 건물이 없는 관리인이 저녁에 서 있는 곳: 맞는 건물 → 식당 → 영주 집 (짓는 중이면 안 씀)
+func _idle_places() -> void:
+	print("[맡은 건물이 없는 관리인의 자리]")
+	var t: TerritoryLogic = _new_run().territory
+	t.companions = {"tax_officer": {"level": 1}}
+	_check(Foremen.idle_building(t, "tax_officer").is_empty(), "아무 건물도 없음 → 영주 집")
 	var canteen: Dictionary = _add(t, "canteen")
 	canteen.days_left = 1
-	_check(Foremen.sleep_building(t, "tax_officer").is_empty(), "짓는 중인 식당은 안 씀")
+	_check(Foremen.idle_building(t, "tax_officer").is_empty(), "짓는 중인 식당은 안 씀")
 	canteen.days_left = 0
-	_check(int(Foremen.sleep_building(t, "tax_officer").uid) == int(canteen.uid), "식당")
+	_check(int(Foremen.idle_building(t, "tax_officer").uid) == int(canteen.uid), "식당")
 	var office: Dictionary = _add(t, "tax_office")
-	_check(int(Foremen.sleep_building(t, "tax_officer").uid) == int(office.uid) and not Foremen.sleep_bed(t, "tax_officer"), "맞는 건물 (징세소)이 식당보다 먼저")
-	t.advance_day()
-	_check(int(t.companions.tax_officer.fatigue) == 50, "숙소 없이 쉼: 80 → 50 (%d)" % int(t.companions.tax_officer.fatigue))
-	_add(t, "barracks_rest")
-	t.companions = {}
-	for i in 5:
-		t.companions["m%d" % i] = {"level": 1, "fatigue": 80}
-	_check(Foremen.sleep_bed(t, "m3") and not Foremen.sleep_bed(t, "m4") and Foremen.sleep_name(t, "m0") == "관리인 숙소", "숙소 한 채: 넷은 침대 · 다섯째는 다른 건물")
-	t.companions.m0.fatigue = 0  # 피로 80이면 감독을 못 함
-	Foremen.assign(t, "m0", office.uid)  # 감독 중인 사람은 침대 차례가 뒤
-	_check(Foremen.sleep_bed(t, "m4") and not Foremen.sleep_bed(t, "m0"), "쉬는 사람이 침대 먼저")
-	Foremen.unassign(t, "m0")
-	t.companions.m0.fatigue = 80
-	t.advance_day()
-	var left: Array = range(5).map(func(i: int) -> int: return int(t.companions["m%d" % i].fatigue))
-	_check(left == [20, 20, 20, 20, 50], "쉬는 다섯: 넷 −60 · 하나 −30 %s" % [left])
+	_check(int(Foremen.idle_building(t, "tax_officer").uid) == int(office.uid), "맞는 건물 (징세소)이 식당보다 먼저")

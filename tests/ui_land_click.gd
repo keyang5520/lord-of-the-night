@@ -6,6 +6,9 @@ var _failures: int = 0
 
 
 func _init() -> void:
+	create_timer(300.0, true, false, true).timeout.connect(func() -> void:
+		print("FAIL 시간 초과 (300초)")
+		quit(2))
 	_run.call_deferred()
 
 
@@ -138,19 +141,12 @@ func _run() -> void:
 	_check(GridProbe.land_count(scene) == before, "연출 전후 나무 · 돌 칸 수가 같음 (그림만, %s)" % [before])
 	_check(float(scene.land_fx.get("house", 1.0)) == 1.0 and scene.grid_view.lord_house_art(t) == "castle", "끝난 뒤 영주 집 = 성")
 
-	print("[3단계: 문장 메뉴의 승급 의식 · 흔들림 끔 · 건너뛰기]")
-	var easy: Array = t.rules.stage_up.duplicate(true)
-	easy[t.stage - 1] = {"residents": 1}
-	t.rules.stage_up.assign(easy)
-	scene.hud.toggle_popup("castle", scene.ui_root, false, scene.hud._castle_popup)
-	await _frames(3)
-	var ritual: Button = scene.find_child("StageUp", true, false)
-	_check(ritual != null and not ritual.disabled, "문장 메뉴에 「승급 의식」")
+	print("[3단계: 1막에선 막힘 · 2막 것을 켜면 흔들림 끔 · 건너뛰기]")
+	_check(BuildingLevels.stage_up_block_reason(t) == "더 오를 단계 없음", "1막은 2단계까지 (%s)" % BuildingLevels.stage_up_block_reason(t))
+	t.rules.act1_last_stage = 3  # 넓어지는 연출은 2막에서 씀 (rules는 이 판만의 사본)
 	GameSettings.now.fx_shake = false
-	if ritual != null:
-		ritual.pressed.emit()
-	await _frames(2)
-	_check(t.stage == 3 and is_instance_valid(scene.map_scene), "문장 메뉴로 승급해도 3단계 연출 (C-308)")
+	await _rise(scene)
+	_check(t.stage == 3 and is_instance_valid(scene.map_scene), "3단계 연출 (C-308)")
 	var still: bool = true
 	for i in 600:
 		if float(scene.land_fx.get("t", 0.0)) > 0.3:
@@ -176,6 +172,8 @@ func _run() -> void:
 	var goer: String = gs.run.add_hunter(2, "archer", "하겐", "h_bram")  # 이름 있는 동료 둘, 한 명만 파티 (C-279)
 	var stayer: String = gs.run.add_hunter(1, "warrior", "브란", "h_brann")
 	gs.run.sync_companions_to_territory()
+	gs.run.opening.skipped = true  # 서장 동안은 하겐 · 브란이 늘 함께 나감 → 서장이 끝난 판으로
+	gs.run.sync_party()
 	scene.fast_to_dusk()
 	await _frames(3)
 	gs.first_guide.clear()
@@ -195,6 +193,11 @@ func _run() -> void:
 	var yes: Button = ConfirmBox.current.find_child("PortalYes", true, false) if ConfirmBox.is_open() else null
 	if yes != null:
 		yes.pressed.emit()
+	await _frames(5)
+	var alibi: Button = ConfirmBox.current.find_child("Alibi_sick", true, false) if ConfirmBox.is_open() else null
+	_check(alibi != null, "감찰 전 첫 외출 → 핑계 고르기")
+	if alibi != null:
+		alibi.pressed.emit()
 	await _frames(5)
 	_check(is_instance_valid(scene.departure) and current_scene == scene, "[예] → 바로 넘어가지 않고 걸어 나감")
 	var fx: DepartureFx = scene.departure

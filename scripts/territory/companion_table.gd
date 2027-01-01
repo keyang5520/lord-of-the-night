@@ -17,18 +17,17 @@ const HUNTER_COLUMNS: Array = [
 	["go", "", 30.0, false],
 ]
 const SUP_COLUMNS: Array = [
-	["name", "이름", 140.0, true],
+	["name", "이름", 224.0, true],
 	["star", "★", 62.0, true],
-	["fit", "맞는 건물", 110.0, false],
-	["place", "맡은 건물", 130.0, false],
-	["effect", "효과", 70.0, false],
-	["fatigue", "피로", 54.0, true],
+	["fit", "맞는 건물", 84.0, false],
+	["place", "맡은 건물", 134.0, false],
+	["effect", "효과", 62.0, false],
 	["go", "", 30.0, false],
 ]
 ## 처음 누를 때 방향: true = 큰 값이 위
 const FIRST_DESC: Dictionary = {"name": false, "star": true, "job": false, "level": true, "fatigue": true}
 const HUNTER_FILTERS: Array = [["", "전부"], ["party", "파티"], ["rest", "쉬는"], ["work", "일하는"], ["down", "부상·지침"]]
-const SUP_FILTERS: Array = [["", "전부"], ["work", "감독 중"], ["rest", "쉬는"]]
+const SUP_FILTERS: Array = [["", "전부"], ["work", "감독 중"], ["rest", "빈 손"]]
 
 var m: ResidentManager
 var kind: String
@@ -119,7 +118,7 @@ func _sort_value(id: String) -> Variant:
 		"level":
 			return int(run.levels.get(id, 1))
 		"fatigue":
-			return int((run.fatigue as Dictionary).get(id, 0)) if kind == "hunter" else int(((_t().companions as Dictionary).get(id, {}) as Dictionary).get("fatigue", 0))
+			return int((run.fatigue as Dictionary).get(id, 0))
 	return 0
 
 
@@ -181,7 +180,7 @@ func _empty(rows: VBoxContainer) -> void:
 	rows.add_child(none)
 	var how := Label.new()
 	how.name = "CompanionsHow"
-	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "관리인: 밤에 길 잃은 사람 · 구출"
+	how.text = "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류" if kind == "hunter" else "밤에 길 잃은 사람을 데려오면 만날 수 있어요"
 	how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	how.add_theme_font_size_override("font_size", 13)
 	how.add_theme_color_override("font_color", CozyTheme.INK2)
@@ -204,7 +203,7 @@ func _fill_chips() -> void:
 		return
 	var resting: int = all_ids().filter(func(id: String) -> bool: return matches(id, "rest")).size()
 	_chip("users", "관리인 %d" % all_ids().size(), "관리인 = 낮에 건물 감독 (건물 창의 감독 칸에서 앉힘)", CozyTheme.INK, Callable())
-	_chip("player-pause", "쉬는 %d" % resting, "맡은 건물이 없는 관리인 %d명 (누르면 그 사람만)" % resting, CozyTheme.WARN if resting > 0 else CozyTheme.INK2,
+	_chip("player-pause", "빈 손 %d" % resting, "맡은 건물이 없는 관리인 %d명 (누르면 그 사람만)" % resting, CozyTheme.WARN if resting > 0 else CozyTheme.INK2,
 		func() -> void: set_filter("" if filter == "rest" else "rest")).name = "HeaderChip_rest"
 
 
@@ -426,7 +425,7 @@ func _sup_row(id: String) -> Button:
 	var info: Dictionary = t.companions.get(id, {})
 	var place: Dictionary = Foremen.assigned_building(t, id)
 	var star: int = clampi(Foremen.sup_star(t, id), 1, 5)
-	var frame: Array = _row_frame(id, "%s · 관리인 Lv%d · 피로 %d" % [Foremen.companion_name(t, id), int(info.get("level", 1)), int(info.get("fatigue", 0))])
+	var frame: Array = _row_frame(id, "%s · 관리인 Lv%d" % [Foremen.companion_name(t, id), int(info.get("level", 1))])
 	var button: Button = frame[0]
 	var row: HBoxContainer = frame[1]
 	var keep: Array[Control] = []
@@ -434,15 +433,14 @@ func _sup_row(id: String) -> Button:
 	_text_cell(row, "star", "RowStar_" + id, "★".repeat(star), ResidentManager.GOLD)
 	var fits: Array[String] = CompanionCards.fit_buildings(t, id)
 	_text_cell(row, "fit", "RowFit_" + id, TerritoryLogic.building_data(fits[0]).display_name if not fits.is_empty() else "—", CozyTheme.INK if not fits.is_empty() else CozyTheme.INK2)
-	_text_cell(row, "place", "RowPlace_" + id, t.home_name(place) if not place.is_empty() else "쉬는 중", CozyTheme.INK if not place.is_empty() else CozyTheme.WARN)
+	_text_cell(row, "place", "RowPlace_" + id, t.home_name(place) if not place.is_empty() else "맡은 건물 없음", CozyTheme.INK if not place.is_empty() else CozyTheme.WARN)
 	_text_cell(row, "effect", "RowEffect_" + id, sup_effect(id))
-	_bar_cell(row, id, int(info.get("fatigue", 0)))
 	keep.append(_go_cell(row, id, not place.is_empty(), "맡은 건물로" if not place.is_empty() else "맡은 건물이 없어요", _show_building.bind(id)))
 	m.ignore_mouse(row, keep)
 	return button
 
 
-## 관리인 효과 칸: 맡은 건물이 맞는 건물이면 맞는 보너스, 아니면 다른 건물 보너스, 쉬면 —
+## 관리인 효과 칸: 맡은 건물이 맞는 건물이면 맞는 보너스, 아니면 다른 건물 보너스, 없으면 —
 func sup_effect(id: String) -> String:
 	var t: TerritoryLogic = _t()
 	var place: Dictionary = Foremen.assigned_building(t, id)
@@ -567,12 +565,9 @@ func _sup_detail(id: String) -> void:
 	var c: Dictionary = t.companions.get(id, {})
 	_card(info, PixelArt.foreman_bust(id, c) if PixelArt.is_foreman(id, c) else PortraitArt.supervisor(id, String(info.master), String(info.fit)))
 	var place: Dictionary = Foremen.assigned_building(t, id)
-	m.detail_label("%s · 피로 %d" % ["👁 감독: " + t.home_name(place) if not place.is_empty() else "💤 쉬는 중", int(c.get("fatigue", 0))], 13, CozyTheme.INK).name = "DetailPlace"
-	var bed: bool = Foremen.sleep_bed(t, id)  # 잠자리 (C-328)
-	var sleep: Label = m.detail_label(Foremen.sleep_line(t, id), 13, CozyTheme.INK2 if bed else CozyTheme.WARN)
-	sleep.name = "DetailSleep"
-	sleep.mouse_filter = Control.MOUSE_FILTER_STOP
-	sleep.tooltip_text = "" if bed else Foremen.SLEEP_TIP
+	m.detail_label("👁 감독: " + t.home_name(place) if not place.is_empty() else "맡은 건물 없음", 13, CozyTheme.INK).name = "DetailPlace"
+	if String(c.get("why", "")) != "":
+		m.detail_label("온 까닭: " + String(c.why), 13, CozyTheme.INK2).name = "DetailWhy"
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:
 		m.detail_label("%s · 식당에서 같이 먹음" % TerritoryLogic.HUNGER_NAMES[hunger], 13, CozyTheme.WARN)

@@ -76,12 +76,14 @@ func _hunters_panel() -> void:
 	var r: TerritoryRules = _run.territory_rules()
 	_label("세바스: 오늘 밤, 갈림길 너머에 횃불이 보입니다.%s" % (" (%s%s)" % [_run.defense.counter_text(), "" if _run.defense.vanguard_tonight() or bool(_run.defense.counter.get("reveal", false)) else " — 반격 방어전"] if _run.defense.counter_tonight() else " (교단의 진격 — 못 막으면 끝입니다)"), 16, Color(1.0, 0.45, 0.4))
 	var vanguard: bool = _run.defense.counter_tonight() and _run.defense.vanguard_tonight()
-	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿으면 집니다. 져도 이야기는 이어지지만 마을이 상하고 10일 장이 안 섭니다. " if vanguard else "이졸데의 기사단: 사냥 대신 영주 집 앞에서 세 웨이브를 막습니다. 져도 이야기는 이어지지만 마을이 상하고 떠나는 사람이 늘어납니다. 둘째 웨이브부터 불빛 속에서 손을 쓰면 본 적이 횃불을 던집니다. " if bool(_run.defense.counter.get("reveal", false)) else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음. 영주가 쓰러져도 게임 오버는 아님 (관으로 피함).", 13, Color(1, 1, 1, 0.8))
+	_label(("남작의 선발대: 사냥 대신 영주 집 앞에서 두 웨이브를 막습니다. 적 둘이 문에 닿거나 영주가 쓰러지면 집니다. 못 막으면 끝입니다. " if vanguard else "이졸데의 기사단: 사냥 대신 영주 집 앞에서 세 웨이브를 막습니다. 져도 이야기는 이어지지만 마을이 상하고 떠나는 사람이 늘어납니다. 둘째 웨이브부터 불빛 속에서 손을 쓰면 본 적이 횃불을 던집니다. " if bool(_run.defense.counter.get("reveal", false)) else "교단의 진격: 사냥 대신 영주 집 앞에서 3웨이브를 막습니다. ") + "동료 HP 가득으로 시작 · 웨이브 사이 쉬지 않음 · 도망 없음." + ("" if vanguard else " 영주가 쓰러져도 게임 오버는 아님 (관으로 피함)."), 13, Color(1, 1, 1, 0.8))
 	var options: Array = [["barrier", "피의 결계 (피 %d): 1웨이브 적 1명 줄임" % r.hunters_barrier_blood],
 		["donation", "교회 뒷돈 (금화 %d): 2웨이브 사제가 안 옴" % r.hunters_donation_gold],
 		["hide", "영지민을 숨긴다: 다음 날 모두 일 쉼 · 지면 떠나는 영지민 절반"],
 		["trap", String(Act2Plan.REVEAL.deny_trap) if _run.defense.free_trap() else "함정 (판자 %d · 강철 %d): 웨이브마다 덫 2개" % [r.hunters_trap_plank, r.hunters_trap_iron]],
 		["call_all", "동료 모두 부르기: 감독을 멈추고 예비 칸으로 (앞에서 쓰러지면 2초 뒤 교대)"]]
+	if vanguard:  # 지면 끝이라 다음 날 숨길 사람이 없음
+		options = options.filter(func(o: Array) -> bool: return o[0] != "hide")
 	_label(_run.defense.defense_summary(), 13, Color(1.0, 0.85, 0.55))
 	for option: Array in options:
 		var key: String = option[0]
@@ -153,7 +155,7 @@ func _build_head(hunters: bool) -> void:
 		news.append(_run.rescue_log.story_text("한스: 「접수됐답니다. 7일에 온대요.」" if hans else "세바스: 「접수하고 왔습니다. 7일에 온답니다.」"))
 	if _run.threat_text() != "":
 		news.append(_run.threat_text())
-	_label(" · ".join(news) if not news.is_empty() else ("준비를 고르고, 성을 지킬지 사냥을 나갈지 정하세요" if hunters else "데려갈 동료와 쓸 스킬을 고르고 [출발]을 누르세요"), 13, MoonTheme.BLOOD_HI if _run.threat_text() != "" else MoonTheme.INK2)
+	_label(" · ".join(news) if not news.is_empty() else ("준비를 고르고 [성을 지킨다]를 누르세요" if hunters and _run.defense.vanguard_tonight() else "준비를 고르고, 성을 지킬지 사냥을 나갈지 정하세요" if hunters else "데려갈 동료와 쓸 스킬을 고르고 [출발]을 누르세요"), 13, MoonTheme.BLOOD_HI if _run.threat_text() != "" else MoonTheme.INK2)
 	for entry: Array in [["party", "파티 · 스킬"], ["edict", "칙령 제단 %d / %d" % [_run.spoils.edict_set.worn.size(), _run.spoils.edict_slots()]]]:
 		var tab := Button.new()
 		tab.name = "DuskTab_" + String(entry[0])
@@ -191,7 +193,7 @@ func _tonight_panel() -> void:
 			var path: String = "res://data/items/%s.tres" % item_id
 			items.append("%s %d" % [(load(path) as ItemData).display_name if ResourceLoader.exists(path) else item_id, _run.inventory[item_id]])
 	_fact("소지품", ", ".join(items) if not items.is_empty() else "없음")
-	_fact("드워프 호감", "%d (60 · 100이면 드워프 장인이 옴)" % _run.dwarf_favor)  # C-099
+	_fact("드워프 호감", "%d (100이고 「무너진 갱도」를 끝내면 갱도장이 옴)" % _run.dwarf_favor)  # C-099
 
 
 ## 아래 띠: 왼쪽 = 지닌 피, 오른쪽 = 단추. 굴려도 늘 보임
@@ -200,6 +202,9 @@ func _build_foot(hunters: bool) -> void:
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_foot.add_child(gap)
+	if hunters and _run.defense.counter_tonight() and _run.defense.vanguard_tonight():  # 선발대: 지키는 것뿐
+		_foot.add_child(_go_button("Defend", "성을 지킨다 ▶ (%d웨이브)" % _run.defense.defense_wave_count(), _defend))
+		return
 	if hunters:  # 교단의 진격: [성을 지킨다] / [사냥을 나간다] (쉬기 없음)
 		var away := Button.new()
 		away.name = "HuntAnyway"

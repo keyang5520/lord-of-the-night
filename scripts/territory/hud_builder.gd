@@ -299,3 +299,6 @@ static func _map_layers(scene: TerritoryScene) -> void:
 	scene.people.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scene.people.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scene.grid_view.add_child(scene.people)
+	scene.eve = RaidEve.new(scene)
+	scene.add_child(scene.eve)
+	scene.add_child(scene.building_sounds)

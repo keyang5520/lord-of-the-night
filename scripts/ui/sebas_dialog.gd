@@ -8,6 +8,8 @@ extends Control
 signal chosen(name: String)
 
 var corner_text: String = ""
+## 말 아래 · 단추 위의 작은 글 (고르면 무엇이 달라지는지 한 줄). 비우면 없음
+var note_text: String = ""
 ## 뒤 화면을 어둡게 누르지 않음 (지도 훑어보기처럼 뒤를 보여 주며 말할 때, C-267)
 var see_through: bool = false:
 	set(value):
@@ -113,6 +115,14 @@ func _ready() -> void:
 	_text.add_theme_font_size_override("font_size", GameTheme.read_size(19))
 	_text.add_theme_color_override("font_color", CozyTheme.INK if _bright else Color(0.95, 0.92, 1.0))
 	col.add_child(_text)
+	if note_text != "":
+		var note := Label.new()
+		note.name = "SebasNote"
+		note.text = note_text
+		note.add_theme_font_size_override("font_size", 13)
+		note.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else Color(0.8, 0.75, 0.9, 0.8))
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(note)
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(bottom)

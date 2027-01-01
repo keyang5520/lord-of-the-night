@@ -1,7 +1,7 @@
 class_name DarkMerchantLogic
 extends ShopLogic
 ## 어둠의 상인 「검은 마차」 (C-099 9장): 8일부터 밤에 성을 나설 때 가끔 성 칸에 핀. 상점 화면을 다시 씀 (사기만, 어두운 색).
-## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (관리인 ★2, 15일부터 ★3 · C-277) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
+## 올 때마다 6칸을 새로 채움: 노예 1~2 · 사람 1 (관리인 ★2 · ★3 반반, C-277) · 장비 2 · 밤 재료 · 설계도 1 · 수상한 소모품 1
 ## (+ 15일부터 10% 명인 계약서, C-099 ⑧). 사람 · 노예를 사면 의심 +3. 웹으로 치면 같은 상점 컴포넌트에 다른 데이터 소스.
 
 ## 마지막으로 들른 밤 (그 뒤 2밤은 안 옴) · 칸을 채운 밤
@@ -63,6 +63,7 @@ func fill(day: int, rng: RandomNumberGenerator) -> void:
 	var who: String = "sup"  # 동료는 밤에 구해서만 (C-277)
 	var person: Dictionary = _entry("person", who, 1, r.dark_person_gold[star - 2], 1, false)
 	person.star = star
+	person.merge(SupNames.roll(t, star, rng))  # 맞는 건물 · 이름을 사기 전에 앎
 	person.blood = r.dark_person_blood[star - 2]
 	person.confirm = true
 	stock.append(person)
@@ -159,7 +160,7 @@ func buy(entry: Dictionary) -> String:
 			t.gold -= price_of(own)
 			t.blood -= int(own.get("blood", 0))
 			own.left = 0
-			t.arrivals.append({"type": String(own.id), "star": int(own.star), "why": "어둠의 상인"})
+			t.arrivals.append({"type": String(own.id), "star": int(own.star), "name": String(own.get("name", "")), "fit": String(own.get("fit", "")), "why": "어둠의 상인"})
 			if String(own.id) == "hunter":
 				t.hunter_room_free -= 1
 			t.secret.add(r.dark_people_suspicion, "어둠의 상인")
@@ -185,7 +186,8 @@ func entry_name(entry: Dictionary) -> String:
 			var m: RescueData = RescueData.of(String(entry.id))
 			return "명인 계약서: %s ★★★★★ (%s)" % [m.display_name, TerritoryLogic.building_data(m.fit).display_name] if m != null else "명인 계약서"
 		"person":
-			return "%s %s" % ["관리인 후보" if String(entry.id) == "sup" else "동료 후보", "★".repeat(int(entry.star))]
+			var who: String = String(entry.get("name", ""))  # 옛 저장의 칸은 이름이 없음
+			return "%s %s" % [who if who != "" else "관리인 후보", "★".repeat(int(entry.star))]
 	return super.entry_name(entry)
 
 
@@ -210,7 +212,7 @@ func load_dict(d: Dictionary) -> void:
 			id = "sup"
 		var entry: Dictionary = _entry(String(e.kind), id, int(e.amount), int(e.price), int(e.count), false, int(e.get("grade", 0)))
 		entry.left = int(e.get("left", e.count))
-		for key: String in ["person", "star", "blood", "confirm"]:
+		for key: String in ["person", "star", "fit", "name", "blood", "confirm"]:
 			if e.has(key):
 				entry[key] = e[key]
 		if entry.has("person"):

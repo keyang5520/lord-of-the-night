@@ -47,6 +47,8 @@ func _go() -> void:
 			gs.run.defense.start_hunters({})
 			var enc2: EncounterData = gs.run.defense.hunters_encounter()
 			gs.run.defense.dark_defense(enc2, 1).run_to_end()
+			for wave: Dictionary in gs.run.defense.hunters.waves:  # 지면 1막 끝이라 (선발대도) 막은 것으로 치고 이어 감
+				gs.run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)
 			gs.run.defense.finish_hunters()
 			print("  방어전 ", gs.run.act_over)
 	var ok: bool = gs.run != null and gs.run.defense != null and gs.run.territory.day == 14 and gs.run.field_flags.has("vanguard") and gs.rewind_dawns().size() == 2

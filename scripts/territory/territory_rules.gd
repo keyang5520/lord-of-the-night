@@ -91,12 +91,14 @@ static func act_off(key: String) -> bool:
 @export var hidden_buildings: PackedStringArray = ["veil_tower", "school", "mana_plant", "artisan_workshop", "quest_board"]
 ## 저장을 불러올 때 거두고 재료를 돌려주는 건물 (C-330 · C-336). 되살릴 때 여기서도 뺌
 @export var removed_buildings: PackedStringArray = ["artisan_workshop", "quest_board"]
-## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
+## 데이터까지 지운 건물 (망루 · 빗물통 · 나무 울타리 · 석궁 망대 · 관리인 숙소): 옛 저장에 있으면 거두고 든 재료를 전부 돌려줌. id → [처음 짓기, 2레벨, 3레벨]에 들던 재료
 @export var deleted_buildings: Dictionary = {
 	"fence": [{"wood": 4}, {"plank": 3}, {"plank": 5}],
 	"torch_pillar": [{"wood": 3, "stone": 1}, {"plank": 3, "brick": 1}, {"plank": 4, "brick": 2}],
 	"watchtower": [{"wood": 6, "stone": 9}, {"plank": 5, "brick": 7}, {"plank": 8, "brick": 12}],
 	"crossbow_tower": [{"wood": 8, "stone": 4, "steel": 6}, {"plank": 6, "brick": 3, "steel": 5}, {"plank": 9, "brick": 5, "steel": 9}],
+	"barracks_rest": [{"gold": 25, "wood": 12, "stone": 13, "plank": 8, "brick": 9}, {"gold": 44, "wood": 40, "stone": 40, "plank": 15, "brick": 15, "hide": 2, "steel": 2},
+		{"gold": 75, "wood": 70, "stone": 70, "plank": 25, "brick": 25, "hide": 4, "silver_shard": 1}],
 }
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
@@ -209,7 +211,6 @@ static func act_off(key: String) -> bool:
 	"training_yard": ["대련장", "큰 대련장", "무예 도장"],
 	"canteen": ["식당", "큰 식당", "대식당"],
 	"smithy": ["대장간", "큰 대장간", "명장의 대장간"],
-	"barracks_rest": ["관리인 숙소", "큰 관리인 숙소", "관리인 회관"],
 	"hunting_lodge": ["사냥막", "사냥 산장", "사냥 별장"],
 	"gallows": ["교수대", "높은 교수대", "처형대"],
 	"mana_plant": ["마력 발전소", "마력 증폭소", "마력로"],
@@ -350,7 +351,7 @@ static func act_off(key: String) -> bool:
 ## 06:00 급료: 숙련공 ★3 · 달인 ★4 · 장인 ★5 일당 (★4부터 wage_master) · 관리인 ★당 (economy_report로 맞춤, C-004). 웃돈 ×1.5 → 기분 +5
 @export var wage_skilled: int = 4
 @export var wage_master: int = 6
-## 06:00 급료: 칸이 있는 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
+## 06:00 급료: 영지민 일당 ★1 ~ ★5 (가장 높은 솜씨, C-317 · 임시 값 C-004) · 관리인 ★당. 웃돈 ×1.5 → 기분 +5
 @export var wage_by_star: Array[int] = [1, 2, 4, 6, 8]
 @export var wage_supervisor_per_star: int = 2
 @export var wage_bonus_mult: float = 1.5
@@ -455,10 +456,10 @@ static func act_off(key: String) -> bool:
 
 ## 새 이야기 1막에서 오를 수 있는 마지막 단계. 거기서만 열리는 연구는 잠긴 채 보임
 @export var act1_last_stage: int = 2
-## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 · festival 광장 축제와 고백 ·
+## 1막에서 끈 사건 (데이터와 코드는 그대로, 2막에서 이름을 빼면 다시 나옴): bet 일 내기 · bread 숨은 남매와 짐꾼 · wish 영지민의 바람 ·
 ## cough 우물 옆 기침 · village_quest 종족 마을 의뢰 · far_lords 동쪽 말고 세 땅 끝의 주인 표시 · contract 상인의 납품 의뢰 · board_news 게시판 새 부탁 알림 ·
 ## branded_horse 큰길의 낙인 찍힌 말 · wanted_hide 감찰날 피난민을 손으로 숨기기 (세바스가 알아서 숨김) · wolf_trade 의심 60의 늑대 거래 · far_land 성 둘레 원 (1띠) 바깥의 밤의 땅 · 나머지는 길 위 서브 퀘스트 id
-@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "festival", "cough", "village_quest", "far_lords",
+@export var act1_off: PackedStringArray = PackedStringArray(["bet", "bread", "wish", "cough", "village_quest", "far_lords",
 	"sq_n_trapped_wolf", "sq_n_relic", "sq_n_miner", "sq_n_outrider", "contract", "board_news", "branded_horse", "wanted_hide", "wolf_trade", "far_land"])
 ## 1막 동료의 ★ 상한 (StoryQuests): 모두 ★2로 합류하므로 1막에는 승급 · 사연이 없음. 3성 (두 갈래 사연)은 2막
 @export var act1_last_star: int = 2
@@ -561,9 +562,40 @@ static func act_off(key: String) -> bool:
 ## 볼크 N레벨 이상이 대장간에 있으면 희귀 제작
 @export var smithy_rare_level: int = 8
 
+@export_group("관리인 부르는 말 (companion-roster.md 3장)")
+## ★1 ~ ★3 관리인의 이름: 맞는 건물 → [★1 견습, ★2 일손, ★3 고참]. 맨 아래 넷은 2막 몫
+@export var sup_ranks: Dictionary = {
+	"canteen": ["간 못 맞추는 식당 견습", "손 빠른 식당 일손", "손맛 좋은 식당 고참"],
+	"bakery": ["빵 태우는 빵집 견습", "새벽잠 없는 빵집 일손", "반죽에 통달한 빵집 고참"],
+	"farm": ["씨앗 흘리는 농장 견습", "흙 묻은 농장 일손", "하늘만 봐도 아는 농장 고참"],
+	"mill": ["밀가루 뒤집어쓴 방앗간 견습", "자루 잘 메는 방앗간 일손", "맷돌 소리 아는 방앗간 고참"],
+	"fishing_hut": ["미끼만 뺏기는 낚시터 견습", "끈기 있는 낚시터 일손", "물때를 아는 낚시터 고참"],
+	"forager_hut": ["길 잘 잃는 채집꾼 견습", "눈 밝은 채집꾼 일손", "숲을 꿰는 채집꾼 고참"],
+	"smokehouse": ["연기에 우는 훈제막 견습", "불 잘 지키는 훈제막 일손", "연기 냄새 밴 훈제막 고참"],
+	"lumber_yard": ["도끼 놓치는 벌목장 견습", "어깨 넓은 벌목장 일손", "숲에서 늙은 벌목장 고참"],
+	"quarry": ["제 발등 찧는 채석장 견습", "팔심 좋은 채석장 일손", "돌결 읽는 채석장 고참"],
+	"mine": ["어둠이 무서운 광산 견습", "허리 튼튼한 광산 일손", "광맥 찾는 광산 고참"],
+	"sawmill": ["톱밥 뒤집어쓴 제재소 견습", "톱질 곧은 제재소 일손", "눈대중 정확한 제재소 고참"],
+	"brick_kiln": ["불씨 꺼뜨리는 벽돌 가마 견습", "불 잘 때는 벽돌 가마 일손", "불 조절 능한 벽돌 가마 고참"],
+	"smelter": ["눈썹 태운 제련소 견습", "더위 안 타는 제련소 일손", "쇳물 다루는 제련소 고참"],
+	"smithy": ["어리숙한 대장간 견습", "망치질 고른 대장간 일손", "담금질에 밝은 대장간 고참"],
+	"carpenter": ["못 구부리는 건축소 견습", "사다리 잘 타는 건축소 일손", "집 여럿 올린 건축소 고참"],
+	"tax_office": ["셈 틀리는 장부소 견습", "계산 빠른 장부소 일손", "장부에 밝은 장부소 고참"],
+	"herb_hut": ["피 보면 어지러운 치료소 견습", "손 따뜻한 치료소 일손", "맥 잘 짚는 치료소 고참"],
+	"tavern": ["잔 깨먹는 선술집 견습", "넉살 좋은 선술집 일손", "단골 다 외우는 선술집 고참"],
+	"training_yard": ["목검에 맞는 대련장 견습", "맷집 좋은 대련장 일손", "잔뼈 굵은 대련장 고참"],
+	"hunting_lodge": ["발소리 큰 사냥막 견습", "덫 잘 놓는 사냥막 일손", "발자국 읽는 사냥막 고참"],
+	"military": ["창 거꾸로 든 군사시설 견습", "보초 잘 서는 군사시설 일손", "전장 겪은 군사시설 고참"],
+	"mana_grinder": ["손 잘 베는 마석 연마소 견습", "손끝 여문 마석 연마소 일손", "빛깔 보는 마석 연마소 고참"],
+	"alchemy_lab": ["자꾸 터뜨리는 연금 공방 견습", "저울 잘 보는 연금 공방 일손", "냄새로 아는 연금 공방 고참"],
+}
+## 1막에서 무작위 관리인의 맞는 건물로 안 뽑는 건물
+@export var act1_no_sup: PackedStringArray = PackedStringArray(["hunting_lodge"])
+## 밤에 길 잃은 사람을 데려오면 관리인이 따라올 확률 (처음 한 번은 꼭 ★1) · 그 관리인이 ★1일 확률 (나머지 ★2). 임시
+@export var lost_sup_chance: float = 0.4
+@export var lost_sup_star1: float = 0.5
+
 @export_group("배치 효율 (territory.md 4장)")
-## 새 이야기: 8일에 고르지 않은 관리인이 장날에 찾아오는 날 (C-308)
-@export var market_recruit_day: int = 10
 ## 이름 있는 관리인이 맡은 일 (C-308): 카드에 이름과 함께
 @export var sup_titles: Dictionary = {"tax_officer": "장부지기", "cook": "주방장", "blacksmith": "대장장이", "hunter": "사냥꾼", "alchemist": "의사", "wolf_child": "벌목꾼"}
 ## 감독 특수 효과 (C-052): 맞는 건물을 감독하는 동료만. 핀치 세금 +50% · 오스릭 사혈 피 +20% · 리라 고기 ×2 · 마르타 조리 ×2 + 먹은 영지민 기분 +3
@@ -583,15 +615,15 @@ static func act_off(key: String) -> bool:
 @export var sup_exp_per_level: int = 150
 ## 감독 특성 (C-099 2장, 이름 · 수치 임시 C-004): id → {name, tier (bad · normal · good · best), text}
 @export var sup_traits: Dictionary = {
-	"lazy": {"name": "게으름", "tier": "bad", "text": "감독 피로 +50%"},
+	"lazy": {"name": "게으름", "tier": "bad", "text": "그 건물 효율 −5%"},
 	"greedy": {"name": "욕심쟁이", "tier": "bad", "text": "하루 금화 −5"},
 	"coward": {"name": "겁쟁이", "tier": "bad", "text": "의심 60↑이면 감독 안 함"},
-	"diligent": {"name": "부지런함", "tier": "normal", "text": "감독 피로 −20%"},
+	"diligent": {"name": "부지런함", "tier": "normal", "text": "그 건물 효율 +5%"},
 	"careful": {"name": "꼼꼼함", "tier": "normal", "text": "그 건물 대성공 +5%"},
 	"kind": {"name": "친절함", "tier": "normal", "text": "그 건물 일꾼 기분 +2"},
 	"workaholic": {"name": "일벌레", "tier": "good", "text": "그 건물 효율 +15%"},
 	"mentor": {"name": "스승", "tier": "good", "text": "그 건물 ★1 · ★2 일꾼의 일 속도 +20%"},
-	"ironman": {"name": "철인", "tier": "good", "text": "감독 피로 −50%"},
+	"ironman": {"name": "철인", "tier": "good", "text": "그 건물 일꾼의 피로가 덜 쌓임 (1시간 +3 → +2)"},
 	"two_buildings": {"name": "두 건물", "tier": "best", "text": "맞닿은 건물도 감독 보너스 절반"},
 	"legend_hand": {"name": "전설의 손", "tier": "best", "text": "감독 보너스 ×2"},
 	"charisma": {"name": "카리스마", "tier": "best", "text": "영지 전체 기분 +3"},
@@ -599,9 +631,10 @@ static func act_off(key: String) -> bool:
 ## ★별 특성 뽑기: 칸마다 tier (★1은 bad_chance로 나쁜 특성)
 @export var sup_trait_slots: Array = [["normal"], ["normal"], ["normal", "good"], ["good", "good"], ["best", "good", "good"]]
 @export var sup_bad_chance: float = 0.3
-@export var sup_lazy_fatigue: float = 1.5
-@export var sup_diligent_fatigue: float = 0.8
-@export var sup_ironman_fatigue: float = 0.5
+## 게으름 · 부지런함: 감독 효율에 더함 / 철인: 그 건물 일꾼이 일한 1시간에 쌓이는 피로 (보통은 rest_work_hour)
+@export var sup_lazy: float = -0.05
+@export var sup_diligent: float = 0.05
+@export var sup_ironman_hour: int = 2
 @export var sup_greedy_gold: int = 5
 @export var sup_coward_suspicion: int = 60
 @export var sup_careful_crit: float = 0.05
@@ -677,8 +710,8 @@ static func act_off(key: String) -> bool:
 @export var dark_dwarf_day: int = 8
 @export var dark_were_day: int = 15
 @export var dark_slave_prices: Dictionary = {"human": 30, "dwarf": 80, "werewolf": 100}
-## 사람 (★2 · ★3 감독 · 모험가): ★3은 15일부터, 값 금화 · 피 [★2, ★3]
-@export var dark_star3_day: int = 15
+## 사람 (★2 · ★3 감독 · 모험가): ★3은 상인이 오는 첫날부터 반반, 값 금화 · 피 [★2, ★3]
+@export var dark_star3_day: int = 9
 @export var dark_person_gold: Array[int] = [80, 150]
 @export var dark_person_blood: Array[int] = [10, 20]
 ## 장비 · 밤 재료 값 배율 · 수상한 소모품 · 사람 · 노예를 사면 의심
@@ -705,19 +738,14 @@ static func act_off(key: String) -> bool:
 }
 
 @export_group("피로 (companions.md 2장, C-052)")
-## 동료 피로: 밤 출정 0 · 전투 한 번 +5 · 감독 하루 +15 · 휴식 하루 −60 (숙소 침대가 없으면 다른 건물에서, 절반)
+## 동료 피로: 밤 출정 0 · 전투 한 번 +5. 관리인은 피로가 없음
 @export var fatigue_departure: int = 0
 @export var fatigue_battle: int = 5
-@export var fatigue_work: int = 15
-@export var fatigue_lodging: int = -60
-@export var fatigue_floor: int = -30
-@export var lodging_capacity: int = 4
-## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 · 감독 불가)
+## 피로 4단계 (동료 · 영지민 같음): 0~29 쌩쌩 · 30~59 지침 · 60~79 녹초 · 80↑ 쓰러지기 직전 (출정 불가)
 @export var fatigue_tired: int = 30
 @export var fatigue_exhausted: int = 60
 @export var fatigue_no_work: int = 80
-## 단계별: 동료 감독 효과 배율 · 동료 공격력 감소 · 영지민 효율 감소 (지침 · 녹초)
-@export var fatigue_supervise_mult: PackedFloat32Array = [1.0, 0.7, 0.4]
+## 단계별: 동료 공격력 감소 · 영지민 효율 감소 (지침 · 녹초)
 @export var fatigue_attack_cut: PackedFloat32Array = [0.0, 0.1, 0.2]
 @export var fatigue_resident_cut: PackedFloat32Array = [0.0, 0.1, 0.3]
 
@@ -1280,6 +1308,8 @@ static func act_off(key: String) -> bool:
 @export var gate_close_minute: int = 1320
 ## C-068 광장 축제: 광장이 있으면 18:00에 이 확률 · 22시에 해산 · 모인 사람 기분 「축제」 · 22:00 피로 · 영지 의심 · 공포
 @export var festival_chance: float = 0.2
+## 이날은 주사위 없이 반드시 물음 (선발대를 막은 다음 날의 잔치. 이야기가 밀리면 같이 밀림)
+@export var festival_sure_day: int = 9
 ## 이날부터는 축제를 굴리지 않음 (1막 마지막 날)
 @export var festival_last_day: int = 28
 @export var festival_end_hour: int = 22

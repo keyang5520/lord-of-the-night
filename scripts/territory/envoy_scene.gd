@@ -21,7 +21,7 @@ func make() -> CutsceneData:
 	var enter: Array = [Vector2(0.3, 10.5), Vector2(0.3, 6.5)]
 	if not _clear(enter[0], enter[1]):
 		enter = _inward()
-	var steps: Array = [{"do": "hide_people"}, {"do": "fronts"}, {"do": "zoom", "px": ZOOM}, {"do": "camera", "at": Vector2(0.4, 3.7)}, {"do": "tone", "color": MORNING}]
+	var steps: Array = [SceneCue.music("day"), {"do": "hide_people"}, {"do": "fronts"}, {"do": "zoom", "px": ZOOM}, {"do": "camera", "at": Vector2(0.4, 3.7)}, {"do": "tone", "color": MORNING}]
 	if door:
 		steps.append({"do": "house_set", "curtain": true})
 	steps.append_array([{"do": "caption", "text": "%d일 아침" % _t.day}, {"do": "wait", "sec": 0.6},
@@ -52,6 +52,7 @@ func make() -> CutsceneData:
 	if tobin:
 		steps.append_array([{"do": "actor", "id": "tobin", "at": hide}, {"do": "act", "id": "tobin", "speed": 2.0},
 			_go("tobin", [Vector2(side * peek, PEEK_Y)]), _look("tobin", DOWN), _wait(0.5)])
+	steps.append(SceneCue.music("day", SceneCue.SOFT))
 	steps.append(_sour("…그리고 이 집 지하에 있던 사람. 그자도 돌려보내시오."))
 	if tobin:
 		steps.append({"do": "hop", "id": "tobin", "to": hide, "sec": 0.22, "high": 3.0})
@@ -68,7 +69,7 @@ func make() -> CutsceneData:
 func _after(tobin: bool, door: bool, sebas: Vector2, side: float, peek: float) -> Array:
 	var steps: Array = []
 	if door:
-		steps.append_array([{"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.6)])
+		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.6)])
 	steps.append_array([_say("mirabel", "…갔어?", "troubled"), _look("sebas", UP), _wait(0.2), _say("sebas", "갔습니다. 나오지는 마십시오. 해가 떴습니다.")])
 	if door:
 		steps.append({"do": "house_set", "open": HouseLife.WIDE})
@@ -80,12 +81,12 @@ func _after(tobin: bool, door: bool, sebas: Vector2, side: float, peek: float) -
 			_say("tobin", "저… 저를 돌려보내시는 건 아니죠?", "tobin_weak"), _say("mirabel", "안 보내. 너는 우리 목수잖아.", "pout"),
 			{"do": "hop", "id": "tobin", "to": at, "sec": 0.3, "high": 4.0}, _wait(0.3)])
 	var seen: String = "…나도 봤을까? 밤에 나가는 거." if _scene.the_run.went_out() else "…나도 봤을까?"
-	steps.append_array([_say("mirabel", "그런데 이상해. 토빈이 지하에 있던 건 우리밖에 모르는데.", "troubled"), _look("sebas", UP), _wait(0.3),
+	steps.append_array([SceneCue.hush(), _say("mirabel", "그런데 이상해. 토빈이 지하에 있던 건 우리밖에 모르는데.", "troubled"), _look("sebas", UP), _wait(0.3),
 		_say("sebas", "저희 말고도 누가 이 집을 지켜보고 있었군요.", "worried"), _wait(0.6),
 		_say("mirabel", seen, "troubled"), _say("sebas", "모르겠습니다. 7일까지는 더 조심하셔야겠습니다.", "worried"),
-		_say("mirabel", "감찰관이 지하를 보자고 하면 어떡해.", "troubled"), _say("sebas", "그래서 관을 책상으로 바꿔 둔 겁니다.", "smile"), _wait(0.5)])
+		_say("mirabel", "감찰관이 지하를 보자고 하면 어떡해.", "troubled"), SceneCue.music("day"), _say("sebas", "그래서 관을 책상으로 바꿔 둔 겁니다.", "smile"), _wait(0.5)])
 	if door:
-		steps.append_array([{"do": "house_set", "open": HouseLife.HALF}, _wait(0.3), {"do": "house_set", "open": HouseLife.SHUT}, _wait(1.2)])
+		steps.append_array([{"do": "house_set", "open": HouseLife.HALF}, _wait(0.3), SceneCue.sound("doorshut"), {"do": "house_set", "open": HouseLife.SHUT}, _wait(1.2)])
 	return steps
 
 

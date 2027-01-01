@@ -20,14 +20,12 @@ static func assign_block_reason(t: TerritoryLogic, unit_id: String, uid: int) ->
 		return "동료가 아님"
 	if info.get("injured", false):
 		return "부상"
-	if info.get("fatigue", 0) >= t.rules.fatigue_no_work:
-		return "쓰러지기 직전 (피로 %d)" % info.fatigue
 	if sup_star(t, unit_id) >= 5 and not sup_fits(t, unit_id, String(b.id)):  # ★5는 그 건물 전용 (C-099 2장)
 		return "★5 감독은 맞는 건물만"
 	return ""
 
 
-## 이 건물을 맞는 동료가 감독하는 중인가 (C-052 특수 효과): 완공 · 관리인 = 그 건물의 맞는 동료 · 피로 80 아래
+## 이 건물을 맞는 동료가 감독하는 중인가 (C-052 특수 효과): 완공 · 관리인 = 그 건물의 맞는 동료
 static func special(t: TerritoryLogic, b: Dictionary, unit_id: String) -> bool:
 	if b.is_empty() or b.days_left > 0 or String(b.get("assigned", "")) != unit_id or TerritoryLogic.building_data(b.id).fit_job != unit_id:
 		return false
@@ -61,7 +59,7 @@ static func assigned_building(t: TerritoryLogic, unit_id: String) -> Dictionary:
 	return {}
 
 
-## 감독이 더해 주는 효율 (C-099 2장): ★ 표 (맞는 건물 ◎ · 다른 건물) + 레벨당 2% + 특성, × 피로
+## 감독이 더해 주는 효율 (C-099 2장): ★ 표 (맞는 건물 ◎ · 다른 건물) + 레벨당 2% + 특성
 static func sup_bonus(t: TerritoryLogic, unit_id: String, b: Dictionary) -> float:
 	var info: Dictionary = t.companions.get(unit_id, {})
 	var star: int = clampi(sup_star(t, unit_id), 1, 5)
@@ -71,11 +69,14 @@ static func sup_bonus(t: TerritoryLogic, unit_id: String, b: Dictionary) -> floa
 		bonus += float(info.get("effect_value", 0.0))
 	if sup_traits(t, unit_id).has("workaholic"):
 		bonus += t.rules.sup_workaholic
+	if sup_traits(t, unit_id).has("diligent"):
+		bonus += t.rules.sup_diligent
+	if sup_traits(t, unit_id).has("lazy"):
+		bonus += t.rules.sup_lazy
 	if sup_traits(t, unit_id).has("legend_hand"):
 		bonus *= 2.0
-	var tired_mult: float = t.rules.fatigue_supervise_mult[mini(t.rules.fatigue_stage(int(info.get("fatigue", 0))), 2)]  # 감독 ×1 · 0.7 · 0.4 (C-052)
 	bonus *= 1.0 + t.edict_value("oath_of_loyalty") / 100.0  # 칙령 「충성의 맹세」
-	return bonus * tired_mult  # 피로는 감독이 더해 준 몫에만 (주민만으로도 100%는 돌아감)
+	return bonus
 
 
 ## 「두 건물」 특성 감독이 맞닿은 건물에 감독 보너스 절반 (감독이 없는 건물만)
@@ -107,47 +108,17 @@ static func sup_traits(t: TerritoryLogic, unit_id: String) -> Array:
 	return (t.companions.get(unit_id, {}) as Dictionary).get("traits", [])
 
 
-## 관리인의 잠자리 (C-328): 쉬는 사람부터 숙소 침대 (한 채 4), 없으면 맞는 건물 → 식당 → {} (영주 집)
-## {id: {"building": 건물 또는 {}, "bed": 숙소 침대인가}}. 다 지은 건물만 · 그 건물의 칸은 차지하지 않음
-static func sleep_places(t: TerritoryLogic) -> Dictionary:
-	var places: Dictionary = {}
-	var ready: Array = t.buildings.filter(func(b: Dictionary) -> bool: return int(b.days_left) == 0)
-	var lodges: Array = ready.filter(func(b: Dictionary) -> bool: return b.id == "barracks_rest")
-	var canteens: Array = ready.filter(func(b: Dictionary) -> bool: return b.id == "canteen")
-	var order: Array = t.companions.keys().filter(func(id: String) -> bool: return assigned_building(t, id).is_empty())
-	order.append_array(t.companions.keys().filter(func(id: String) -> bool: return not assigned_building(t, id).is_empty()))
-	var beds: int = 0
-	for unit_id: String in order:
-		if beds < lodges.size() * t.rules.lodging_capacity:
-			places[unit_id] = {"building": lodges[beds / t.rules.lodging_capacity], "bed": true}
-			beds += 1
+## 맡은 건물이 없는 관리인이 저녁에 서 있는 건물 (C-328): 맞는 건물 → 식당 → {} (영주 집). 다 지은 건물만
+static func idle_building(t: TerritoryLogic, unit_id: String) -> Dictionary:
+	var canteen: Dictionary = {}
+	for b: Dictionary in t.buildings:
+		if int(b.days_left) > 0:
 			continue
-		var fits: Array = ready.filter(func(b: Dictionary) -> bool: return sup_fits(t, unit_id, String(b.id))) + canteens
-		places[unit_id] = {"building": fits[0] if not fits.is_empty() else {}, "bed": false}
-	return places
-
-
-## 그 관리인이 자는 건물 ({} = 영주 집)
-static func sleep_building(t: TerritoryLogic, unit_id: String) -> Dictionary:
-	return (sleep_places(t).get(unit_id, {}) as Dictionary).get("building", {})
-
-
-## 잠자리 이름 (관리인 상세 · 합류 글): 「관리인 숙소」 / 「식당」 / 「영주 집」
-static func sleep_name(t: TerritoryLogic, unit_id: String) -> String:
-	var at: Dictionary = sleep_building(t, unit_id)
-	return t.home_name(at) if not at.is_empty() else "영주 집"
-
-
-static func sleep_bed(t: TerritoryLogic, unit_id: String) -> bool:
-	return bool((sleep_places(t).get(unit_id, {}) as Dictionary).get("bed", false))
-
-
-## 관리인 상세의 잠자리 한 줄 · 툴팁
-static func sleep_line(t: TerritoryLogic, unit_id: String) -> String:
-	return "잠자리: %s%s" % [sleep_name(t, unit_id), "" if sleep_bed(t, unit_id) else " · 쉴 때 피로가 절반만 풀림"]
-
-
-const SLEEP_TIP: String = "관리인 숙소를 지으면 피로가 다 풀려요 (연구 「객실」)"
+		if sup_fits(t, unit_id, String(b.id)):
+			return b
+		if canteen.is_empty() and b.id == "canteen":
+			canteen = b
+	return canteen
 
 
 ## 맞는 건물 (◎): 건물 데이터의 맞는 동료 · 감독마다 정해진 건물 (★1~3 무작위, C-099)
@@ -155,11 +126,8 @@ static func sup_fits(t: TerritoryLogic, unit_id: String, building_id: String) ->
 	return TerritoryLogic.building_data(building_id).fit_job == unit_id or Array((t.companions.get(unit_id, {}) as Dictionary).get("fit", [])).has(building_id)
 
 
-## 지금 감독하고 있나: 피로 80 아래 · 겁쟁이는 의심 60↑이면 안 함
+## 지금 감독하고 있나: 겁쟁이는 의심 60↑이면 안 함
 static func sup_working(t: TerritoryLogic, unit_id: String) -> bool:
-	var info: Dictionary = t.companions.get(unit_id, {})
-	if int(info.get("fatigue", 0)) >= t.rules.fatigue_no_work:
-		return false
 	return not (sup_traits(t, unit_id).has("coward") and t.suspicion >= t.rules.sup_coward_suspicion)
 
 
@@ -194,7 +162,7 @@ static func roll_sup_traits(r: TerritoryRules, star: int, roll: RandomNumberGene
 	return list
 
 
-## 감독 칸 「+」 목록 (C-065): 동료 id (display = id → 화면 이름, 이름순용). 능률순 = 맞는 건물 먼저 → 피로 낮은 순 → 이름순 (피로 · 이름 정렬은 ResidentBook.pick_list와 같게)
+## 감독 칸 「+」 목록 (C-065): 동료 id (display = id → 화면 이름, 이름순용). 능률순 = 맞는 건물 먼저 → 이름순. 관리인은 피로가 없어 「피로 낮은 순」을 기억하고 있어도 능률순
 static func supervise_list(t: TerritoryLogic, b: Dictionary, sort: String = "power", display: Dictionary = {}) -> Array[String]:
 	var ids: Array[String] = []
 	for unit_id: String in t.companions:
@@ -206,19 +174,11 @@ static func supervise_list(t: TerritoryLogic, b: Dictionary, sort: String = "pow
 		names[unit_id] = String(display.get(unit_id, unit_id))
 		fits[unit_id] = sup_fits(t, unit_id, String(b.id))
 	ids.sort_custom(func(a: String, c: String) -> bool:
-		var fa: int = int((t.companions[a] as Dictionary).get("fatigue", 0))
-		var fc: int = int((t.companions[c] as Dictionary).get("fatigue", 0))
 		var by_name: bool = String(names[a]) < String(names[c]) if names[a] != names[c] else a < c
-		match sort:
-			"name":
-				return by_name
-			"fatigue":
-				if fa != fc:
-					return fa < fc
+		if sort == "name":
+			return by_name
 		if bool(fits[a]) != bool(fits[c]):
 			return fits[a]
-		if fa != fc:
-			return fa < fc
 		return by_name)
 	return ids
 

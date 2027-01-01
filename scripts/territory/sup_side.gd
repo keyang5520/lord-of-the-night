@@ -1,7 +1,7 @@
 class_name SupSide
 extends RefCounted
 ## 지도에서 관리인을 누르면 뜨는 오른쪽 상태창 (C-276): 영지민 · 동료 (HunterSide) 상태창과 같은 자리 · 같은 모양. 탭은 없음.
-## 위에서 아래로: 얼굴 · 이름 ★ · 역할 · 지금 하는 일 → 피로 → 효과 · 특성 → 배고픔 → [건물 보기] [상태창 ▸] → 「◂ 목록으로」
+## 위에서 아래로: 얼굴 · 이름 ★ · 역할 · 지금 하는 일 → 효과 · 특성 → 배고픔 → [건물 보기] [상태창 ▸] → 「◂ 목록으로」
 
 
 static func build(scene: TerritoryScene, id: String) -> void:
@@ -23,17 +23,14 @@ static func build(scene: TerritoryScene, id: String) -> void:
 	(parts[2] as HBoxContainer).add_child(stars)
 	HunterSide.add_line(box, String(info.role), 13, CozyTheme.INK2, "SupRole")
 	HunterSide.add_line(box, "지금: " + doing(t, id), 13, CozyTheme.INK, "SupNow")
-	var bed: bool = Foremen.sleep_bed(t, id)  # 잠자리 (C-328)
-	var sleep: Label = HunterSide.add_line(box, Foremen.sleep_line(t, id), 13, CozyTheme.INK2 if bed else CozyTheme.WARN, "SupSleep")
-	sleep.mouse_filter = Control.MOUSE_FILTER_STOP
-	sleep.tooltip_text = "" if bed else Foremen.SLEEP_TIP
 	side.add_child(parts[0])
-	var tired: int = int((t.companions[id] as Dictionary).get("fatigue", 0))
-	scene.side_bars([["피로", tired, false, "피로도 %d / 100 (높을수록 나쁨)" % tired, "SupBar_fatigue", str(tired)]])
 	for line: String in info.effect:
 		if line != "":
 			HunterSide.add_line(side, line, 13, CozyTheme.INK, "")
 	side.add_child(_traits(info.traits))
+	var why: String = String((t.companions[id] as Dictionary).get("why", ""))
+	if why != "":
+		HunterSide.add_line(side, "온 까닭: " + why, 13, CozyTheme.INK2, "SupWhy")
 	# 배고픔 (큰 창 관리인 상세와 같은 조건 · 같은 글)
 	var hunger: int = t.companion_hunger_stage(id)
 	if hunger > 0:
@@ -63,7 +60,7 @@ static func build(scene: TerritoryScene, id: String) -> void:
 ## 지금 하는 일 한 줄
 static func doing(t: TerritoryLogic, id: String) -> String:
 	var place: Dictionary = Foremen.assigned_building(t, id)
-	return "쉬는 중" if place.is_empty() else "%s 감독 중" % t.home_name(place)
+	return "맡은 건물 없음" if place.is_empty() else "%s 감독 중" % t.home_name(place)
 
 
 static func _traits(list: Array) -> HFlowContainer:

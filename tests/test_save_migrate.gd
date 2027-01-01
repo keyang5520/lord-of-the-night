@@ -11,7 +11,7 @@ func _init() -> void:
 	_run("새 저장 왕복 (새 규칙끼리)", _test_round_trip)
 	_run("밤 지도 진행: 장면 · 마을 깃발이 있어도 남음, 옛 지도만 비움", _test_map_flags)
 	_run("진짜 옛 저장 파일 (tests/fixtures/saves)", _test_files)
-	_run("없앤 건물 넷 (망루 · 빗물통 · 울타리 · 석궁 망대): 재료를 전부, 한 번만", _test_deleted_buildings)
+	_run("없앤 건물 다섯 (망루 · 빗물통 · 울타리 · 석궁 망대 · 관리인 숙소): 재료를 전부, 한 번만", _test_deleted_buildings)
 	_run("불러올 때 없는 장비 · 오늘 식사 집계 · 서장 밤 번호", _test_small_values)
 	_run("밤에 들킨 일이 다음 낮으로 (NightMemo)", _test_memo)
 	print("")
@@ -112,11 +112,11 @@ func _test_files() -> void:
 			_check(run.make_night_map() != null, "%s: 다음 밤 지도를 만듦" % id)
 
 
-## 넷을 거두고 든 재료를 전부 돌려줌: 다 지은 것 · 올린 것 · 짓는 중 · 재료를 기다리는 중 · 올리는 중 · 고치는 중
+## 다섯을 거두고 든 재료를 전부 돌려줌: 다 지은 것 · 올린 것 · 짓는 중 · 재료를 기다리는 중 · 올리는 중 · 고치는 중
 func _test_deleted_buildings() -> void:
 	var clean: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/saves/new_day9.json"))
 	var plan: RunPlan = load(String(clean.plan))
-	clean.territory.buildings = (clean.territory.buildings as Array).filter(func(b: Dictionary) -> bool: return b.id != "watchtower")
+	clean.territory.buildings = (clean.territory.buildings as Array).filter(func(b: Dictionary) -> bool: return not b.id in ["watchtower", "barracks_rest"])
 	var bare: TerritoryLogic = RunState.from_dict(plan, clean).territory
 	# [건물, 저장 값, 돌아올 재료]
 	var cases: Array[Array] = [
@@ -129,7 +129,12 @@ func _test_deleted_buildings() -> void:
 		["fence", {"upgrading": true, "cost": {"plank": 3}}, {"wood": 4, "plank": 3}],
 		["fence", {"upgrading": true, "cost": {"plank": 3}, "need": {"plank": 3}}, {"wood": 4}],
 		["watchtower", {"days_left": 1, "cost": {"wood": 2, "stone": 3}, "need": {"wood": 2, "stone": 3}}, {"wood": 6, "stone": 9}],
+		["barracks_rest", {}, {"gold": 25, "wood": 12, "stone": 13, "plank": 8, "brick": 9}],
+		["barracks_rest", {"days_left": 1, "cost": {"gold": 25, "wood": 12, "stone": 13, "plank": 8, "brick": 9}}, {"gold": 25, "wood": 12, "stone": 13, "plank": 8, "brick": 9}],
+		["barracks_rest", {"level": 2}, {"gold": 69, "wood": 52, "stone": 53, "plank": 23, "brick": 24, "hide": 2, "steel": 2}],
+		["barracks_rest", {"upgrading": true, "cost": {"gold": 44, "wood": 40}, "need": {"wood": 40}}, {"gold": 69, "wood": 12, "stone": 13, "plank": 8, "brick": 9}],
 	]
+	var kinds: Array[String] = ["gold", "wood", "stone", "plank", "brick", "steel", "hide"]
 	for row: Array in cases:
 		var d: Dictionary = clean.duplicate(true)
 		var b: Dictionary = {"uid": 9500, "id": row[0], "x": 28, "y": 44, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "cost": {}}
@@ -138,13 +143,27 @@ func _test_deleted_buildings() -> void:
 		var run: RunState = RunState.from_dict(plan, d)
 		var t: TerritoryLogic = run.territory
 		var back: Dictionary = {}
-		for res: String in ["wood", "stone", "plank", "brick", "steel"]:
+		for res: String in kinds:
 			var more: int = t.amount_of(res) - bare.amount_of(res)
 			if more != 0:
 				back[res] = more
 		var again: TerritoryLogic = RunState.from_dict(plan, JSON.parse_string(JSON.stringify(run.to_dict()))).territory
-		var once: bool = ["wood", "stone", "plank", "brick", "steel"].all(func(res: String) -> bool: return again.amount_of(res) == t.amount_of(res))
+		var once: bool = kinds.all(func(res: String) -> bool: return again.amount_of(res) == t.amount_of(res))
 		_check(t.by_uid(9500).is_empty() and back == row[2] and once, "%s %s → %s · 다시 열어도 그대로" % [row[0], row[1], back])
+	# 없앤 연구 「객실」: 하던 중이면 멈추고 돌려줌 · 끝냈으면 기록만 사라짐 · 그 덕에 하던 뒤 연구는 그대로
+	for state: String in ["doing", "done", "next"]:
+		var d: Dictionary = clean.duplicate(true)
+		var r: Dictionary = d.territory.research
+		r.done = (r.done as Array).filter(func(id: Variant) -> bool: return not String(id) in ["guestroom", "care", "healing_prayer"])
+		r.current = ""
+		var before: TerritoryLogic = RunState.from_dict(plan, d.duplicate(true)).territory
+		if state != "doing":
+			(r.done as Array).append("guestroom")
+		r.current = {"doing": "guestroom", "done": "", "next": "healing_prayer"}[state]
+		r.left_min = 100.0
+		var now: TerritoryLogic = RunState.from_dict(plan, d).territory
+		var got: Array = ["gold", "wood", "stone", "plank", "ledger_scrap"].map(func(res: String) -> int: return now.amount_of(res) - before.amount_of(res))
+		_check(got == ([45, 30, 30, 15, 8] if state == "doing" else [0, 0, 0, 0, 0]) and now.research.current == ("healing_prayer" if state == "next" else "") and not now.research.done.has("guestroom"), "객실 (%s): 돌아온 것 %s · 연구 중 「%s」" % [state, got, now.research.current])
 	# 석궁 망대 설계도: 가진 것 · 재료 받은 기록 · 열림 · 알림 · 고르던 전리품에서 사라짐
 	var plans: Dictionary = clean.duplicate(true)
 	for key: String in ["blueprints", "blueprint_mats"]:
