@@ -6,8 +6,8 @@ class_name SceneCue
 const FULL: float = 1.0
 const LOW: float = 0.35
 const SOFT: float = 0.15
-## 콰쾅 파일이 시작되고 터지기까지 (초)
-const TWIST_LEAD: float = 0.12
+## 반전의 콰쾅 네 가지 (c_twist_<이름>): 파일이 시작되고 터지기까지 (초). 터지는 순간이 글자 · 흔들림과 맞게 그만큼 먼저 냄
+const TWIST_LEAD: Dictionary[String, float] = {"baron": 0.30, "sign": 0.46, "gate": 0.55, "diary": 0.50}
 
 
 static func music(track: String, level: float = FULL) -> Dictionary:
@@ -30,10 +30,20 @@ static func ambience(id: String) -> Dictionary:
 
 
 ## 콰쾅과 함께 step (앞이 대사라 미리 낼 수 없을 때)
-static func twist(step: Dictionary) -> Array:
-	return [sound("twist"), {"do": "wait", "sec": TWIST_LEAD}, step]
+static func twist(id: String, step: Dictionary) -> Array:
+	return [sound("twist_" + id), {"do": "wait", "sec": TWIST_LEAD[id]}, step]
 
 
 ## sec초 기다린 뒤 step, 그 순간에 콰쾅
-static func twist_after(sec: float, step: Dictionary) -> Array:
-	return [sound("twist", sec - TWIST_LEAD), {"do": "wait", "sec": sec}, step]
+static func twist_after(id: String, sec: float, step: Dictionary) -> Array:
+	return [twist_in(id, sec), {"do": "wait", "sec": sec}, step]
+
+
+## 지금부터 sec초 뒤에 터지는 콰쾅 (기다리지 않음)
+static func twist_in(id: String, sec: float) -> Dictionary:
+	return sound("twist_" + id, sec - TWIST_LEAD[id])
+
+
+## 새로 펴는 종이 (CampCutscene의 paper 단계)가 c_paper 대신 내는 소리
+static func paper(id: String, page: Dictionary) -> Dictionary:
+	return page.merged({"sound": "c_paper_" + id})

@@ -37,7 +37,7 @@
 | `sfx/chain_drag.wav` · `sfx/chain_open.wav` | 연출: 쇠사슬 끌리는 소리 · 철컥 | 자체 합성 (`sfx_scenes()`) | 자체 |
 | `sfx/war_*.wav` · `sfx/door_bolt.wav` · `sfx/door_break.wav` · `sfx/torch_lit.wav` · `sfx/night_wind.wav` | 쳐들어오는 밤: 북 · 쿵 · 뿔피리 · 발소리 · 빗장 · 문 부서짐 · 횃불 · 바람 (임시) | 자체 합성 (`sfx_raid()`) | 자체 |
 | `sfx/b_*.wav` (21개) | 건물 누르는 소리 | 자체 합성 (`tools/make_building_sounds.py`, numpy) | 자체 (상업용 가능) |
-| `sfx/c_*.wav` (25개) | 1막 컷신의 소리 | 자체 합성 (`tools/make_cutscene_sounds.py`, numpy) | 자체 (상업용 가능) |
+| `sfx/c_*.wav` (39개) | 1막 컷신의 소리 | 자체 합성 (`tools/make_cutscene_sounds.py`, numpy) | 자체 (상업용 가능) |
 | `music/day_territory_loop.wav` | 낮 영지 · 타이틀 (G장조 3/4, 78초) | `music_day()` | 자체 |
 | `music/night_loop.wav` | 밤 지도 · 타이틀 (D단조 4/4, 91초) | `music_night()` | 자체 |
 | `music/battle_loop.wav` | 보통 전투 (D단조 4/4, 69초) | `music_battle()` | 자체 |

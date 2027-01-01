@@ -76,7 +76,7 @@ func _varg() -> Array:
 		_say("sebas", "어느 댁에서 오셨습니까."), _say("varg", "바르그요. 다들 금니라고 부르지. 땅을 못 내놓겠다니, 남작님 답장을 가져왔소.")])
 	steps.append(SceneCue.music("day", SceneCue.SOFT))
 	if door:
-		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.5)])
+		steps.append_array([SceneCue.sound("door_peek"), {"do": "house_set", "open": HouseLife.HALF, "who": "lord"}, _wait(0.5)])
 	steps.append_array([_say("varg", "오늘 해가 지기 전에 마을을 비우시오. 그러면 아무도 안 다치오."), _say("sebas", "감찰은 이미 끝났습니다. 남작님도 보고 가셨지요.", "stern"),
 		_say("varg", "감찰관 장부가 수도에 닿으려면 닷새가 걸리오. 그 전에는 아직 누구 땅도 아니지."), _wait(0.4)])
 	# 토빈을 알아봄. 자리는 모두 토빈에게서 잼
@@ -106,7 +106,7 @@ func _varg() -> Array:
 	steps.append_array([_go("varg", _through(back, [_free(Vector2(1.6, 6.4)), knock])), _look("varg", UP)])
 	steps.append(SceneCue.hush())  # 밤에 나간 적이 없어 회상이 없는 판은 여기서부터 멎음
 	if door:
-		steps.append_array([SceneCue.sound("doorshut"), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
+		steps.append_array([SceneCue.sound("shut_bolt"), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
 	steps.append_array([_wait(0.8), _say("varg", "그런데 영애께서는 %s 「%s」고 하셨다면서?" % ["그날 밤" if first else "첫날 밤", LieThread.said(_run)]),
 		_pace("sebas", 5.0), _go("sebas", _route(between, guard)), _look("sebas", LEFT), _say("sebas", "아가씨는 한번 한 말은 지키시는 분입니다.", "stern"),
 		_say("varg", "그럼 오늘 밤도 %s고 전하시오. 밖에 나오면 다칠 테니까." % ("누워 계시라" if LieThread.said(_run) == String(LieThread.ALIBI.sick.said) else "꼭 그러시라")), _wait(0.4),
@@ -117,7 +117,7 @@ func _varg() -> Array:
 		steps.append(_say("h_kas", "(문 뒤에서, 작게) 저 자가 내 목값을 매겼어. 은화 여섯. 깎은 거래."))
 	steps.append(_wait(0.5))
 	if door:
-		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.WIDE, "who": "lord"}, _wait(0.7)])
+		steps.append_array([SceneCue.sound("door_push"), {"do": "house_set", "open": HouseLife.WIDE, "who": "lord"}, _wait(0.7)])
 	steps.append_array([_look("varg", UP), {"do": "choice", "who": "", "text": "", "options": _varg_options(knock, far, guard, row, night if out else "")}])
 	return steps + [{"do": "caption", "text": ""}, {"do": "zoom", "px": _scene.grid_view.zoom_px}]
 

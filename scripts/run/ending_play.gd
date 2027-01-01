@@ -119,7 +119,7 @@ static func _confess(mates: Array[Dictionary]) -> Array:
 		_say("baron", "baron_sly", "설마 했지. 그 성에서는 아무도 못 살아 나왔다고 들었으니까. 알았으면 너도 팔았을 텐데, 아까워."), _wait(0.4),
 		_say("mirabel", "resolve", "우리 성문은 아주 튼튼했어. 어떻게 부쉈어?"), _wait(0.9),
 		SceneCue.hush(), _say("baron", "baron_sly", "부숴? 두드리지도 않았어."), _wait(0.8),
-		_say("baron", "baron_sly", "안에서 열렸으니까.")] + SceneCue.twist({"do": "rumble", "sec": 0.3, "from": 2.0, "to": 0.0}) + [
+		_say("baron", "baron_sly", "안에서 열렸으니까.")] + SceneCue.twist("gate", {"do": "rumble", "sec": 0.3, "from": 2.0, "to": 0.0}) + [
 		SceneCue.sound("gate"), {"do": "still", "sec": 3.4, "art": "res://assets/cutscene/opening/06.png"}, {"do": "hop", "id": "mirabel", "to": Vector2(-1.0, 5.7), "sec": 0.5, "high": 0.0}, _wait(0.5),
 		_say("mirabel", "troubled", "…안에서?"),
 		_say("baron", "baron_sly", "몰랐어? 너희 식구가 활짝 열어 줬잖아. 누군지는 나도 못 봤지만.")]
@@ -212,7 +212,7 @@ static func _diary() -> Array:
 	var out: Array = [{"do": "act", "id": "sebas", "book": true}]
 	out.append_array(_walk("sebas", [Vector2(1.3, 6.6)], L))
 	out.append_array([_wait(0.2), _say("sebas", "worried", "기다리는 동안 어머님의 일기가 다 말랐습니다. 붙어 있던 마지막 장이 떨어졌습니다."),
-		SceneCue.hush(), page.call(1, -1)] + SceneCue.twist_after(1.6, page.call(2, 1)) + [_wait(2.0), page.call(3, 1), _wait(1.6),
+		SceneCue.hush(), SceneCue.paper("diary", page.call(1, -1))] + SceneCue.twist_after("diary", 1.6, page.call(2, 1)) + [_wait(2.0), page.call(3, 1), _wait(1.6),
 		_say("mirabel", "troubled", "카시안에게 문을… 그럼 성문을 연 사람이 카시안이야?"), {"do": "paper"}, _wait(0.4), _face("sebas", D), _wait(0.6),
 		_say("sebas", "worried", "…저도 지금 알았습니다. 어머님은 저에게 아무 말씀도 없으셨습니다."),
 		_say("mirabel", "down", "엄마는 왜 카시안한테 그런 걸 맡겼을까."), _wait(0.9), _face("sebas", L), {"do": "act", "id": "sebas", "book": false, "sword": true}, _wait(0.4),
@@ -255,7 +255,7 @@ static func _hang(mates: Array[Dictionary], windows: String) -> Array:
 
 static func _archive() -> Array:
 	return [SceneCue.music("night", SceneCue.SOFT), {"do": "stage", "bg": "archive"}, {"do": "caption", "text": "같은 새벽, 수도 기록청"}, {"do": "dim", "to": 0.0, "sec": 0.8}, _wait(1.8), {"do": "caption", "text": ""},
-		_page("변경 장부", "ROLL", 2, 1), _wait(1.8), _say("cassian", "", "미라벨…"),
+		SceneCue.paper("roll", _page("변경 장부", "ROLL", 2, 1)), _wait(1.8), _say("cassian", "", "미라벨…"),
 		_page("변경 장부", "ROLL", 4, 3), _wait(1.6), {"do": "paper"}, _wait(0.8), _say("cassian", "", "…너무 평범하군."), _wait(0.5),
-		SceneCue.hush(), _page("명령서", "ORDER", 1, -1), _wait(1.2), _page("명령서", "ORDER", 2, 1), _wait(2.0), {"do": "paper"},
+		SceneCue.hush(), SceneCue.paper("order", _page("명령서", "ORDER", 1, -1)), _wait(1.2), _page("명령서", "ORDER", 2, 1), _wait(2.0), {"do": "paper"},
 		{"do": "dim", "to": 1.0, "sec": 1.0}, {"do": "caption", "text": "1막 끝"}, _wait(2.4)]

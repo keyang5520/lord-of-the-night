@@ -107,7 +107,7 @@ static func _book(coin: String, voice: Dictionary) -> Array:
 		_say("mirabel", "", "괜찮아. 이거 바르그의 장부야. 같이 보자.")]
 	if who != "sebas":
 		out.append_array([{"do": "act", "id": who, "speed": FOLLOW}, {"do": "go", "id": who, "path": [Vector2(-3.2, 5.1)], "look": R}, {"do": "arrive"}])
-	out.append_array([_wait(0.3), _page(1, 0), _wait(1.6),
+	out.append_array([_wait(0.3), SceneCue.paper("book", _page(1, 0)), _wait(1.6),
 		_say("mirabel", "troubled", "「나. 은화 2.」 …정말이었네." if coin == "asked" else "「나. 은화 2.」 …자기 값부터 적었어."),
 		_page(5), _wait(2.0), _page(6, 5), _wait(0.8),
 		_say(who, "", String(voice.price)), {"do": "paper"}, _wait(0.4)])
@@ -119,19 +119,19 @@ static func _bill(run: RunState, voice: Dictionary) -> Array:
 	var out: Array = [_say(who, "", String(voice.receipt)), SceneCue.hush(), _receipt(0), _wait(0.6), _receipt(1, 0), _wait(1.4),
 		_say("mirabel", "flustered", "붉은달 성? …우리 집이잖아."),
 		_say("sebas", "stern", "그 숲길은 아는 사람이 거의 없었습니다. 어떻게 들어왔는지 늘 궁금했는데, 길잡이가 있었군요."),
-		SceneCue.sound("twist", CampCutscene.ROW_GAP * 2.0 - SceneCue.TWIST_LEAD), _receipt(4, 3), _wait(1.8), _say("mirabel", "flustered", "베르톨트 케일. …남작이야."), {"do": "paper"}, _wait(0.3),
+		SceneCue.twist_in("baron", CampCutscene.ROW_GAP * 2.0), _receipt(4, 3), _wait(1.8), _say("mirabel", "flustered", "베르톨트 케일. …남작이야."), {"do": "paper"}, _wait(0.3),
 		SceneCue.sound("recall"), {"do": "still", "sec": 3.8}, _wait(0.3), SceneCue.music("night", SceneCue.SOFT),
 		_say("mirabel", "troubled", "그날 밤 숲에 등불이 하나 있었어. 그게 남작이었어.")]
 	if run.field_flags.has(Flags.AUDIT7 + "lamp"):
 		out.append(_say("mirabel", "troubled", "등에서 긁어 낸 문장도 우리 달이었어."))
 	if run.field_flags.has(Flags.AUDIT7 + "asked"):
 		out.append(_say("mirabel", "troubled", "그날 밤 어디 계셨냐고 물었더니 잔을 내려놓더라."))
-	out.append_array([_receipt(4, 1), _wait(1.0), _say("mirabel", "", "그럼 우리가 사는 마을은…"),
+	out.append_array([SceneCue.paper("again", _receipt(4, 1)), _wait(1.0), _say("mirabel", "", "그럼 우리가 사는 마을은…"),
 		_say("sebas", "worried", "성을 태운 값으로 받은 땅입니다. 그것도 모르고 제가 골랐습니다. 제 잘못입니다."),
 		_say("mirabel", "troubled", "세바스도 몰랐잖아."), _wait(0.2),
 		_receipt(5, NOTE_ROW, true), _wait(1.4), _say(who, "", String(voice.note)),
 		_say("mirabel", "", "그래서 기사단에는 말하지 않은 거구나. 땅을 뺏길까 봐."), _wait(0.2),
-		_say(who, "worried" if who == "sebas" else "", String(voice.sign)), SceneCue.hush()] + SceneCue.twist(_receipt(6, 5, true)) + [_wait(1.8),
+		_say(who, "worried" if who == "sebas" else "", String(voice.sign)), SceneCue.hush()] + SceneCue.twist("sign", _receipt(6, 5, true)) + [_wait(1.8),
 		_say("sebas", "worried", "제가 가르친 글씨입니다." if who == "sebas" else "…제가 가르친 글씨입니다."),
 		{"do": "paper"}, _wait(0.7), {"do": "face", "id": "mirabel", "dir": L}, _wait(0.4),
 		_say("mirabel", "flustered", "카시안이야? 카시안이 왜 이런 데 서명을 해?"),

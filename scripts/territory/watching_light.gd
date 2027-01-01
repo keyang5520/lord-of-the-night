@@ -73,7 +73,7 @@ static func memory(t: TerritoryLogic) -> Array:
 	var door: Vector2 = _door(t)
 	var side: float = -1.0 if door.x < 0.0 else 1.0
 	var man := door + Vector2(side * PEEK_X, -MAN_UP)
-	return [SceneCue.sound("recall"), {"do": "memory", "on": true}] + _frame(door) + [
+	return [SceneCue.sound("recall_spy"), {"do": "memory", "on": true}] + _frame(door) + [
 		{"do": "actor", "id": "man", "at": man, "sprite": MAN}, {"do": "act", "id": "man", "tint": MAN_TINT}, {"do": "face", "id": "man", "dir": Vector2(-side, 0)},
 		{"do": "actor", "id": "mirabel", "at": Vector2(side * 2.5, -1.0)}, {"do": "act", "id": "mirabel", "tint": LADY_TINT, "speed": 3.0},
 		{"do": "walk", "id": "mirabel", "path": [Vector2(side * 4.4, -0.9), Vector2(side * 4.5, 0.2), Vector2(side * 4.5, 7.6)], "follow": false},

@@ -37,7 +37,7 @@ func _tune(cut: MapCutscene) -> String:
 ## 끝까지 보며: tunes 대사 → 음악, lines 순서대로, heard 난 소리, booms 콰쾅이 터진 때 (연출의 초), shown 붉은 줄 · 흔들림이 나온 때
 func _watch(cut: MapCutscene) -> Dictionary:
 	var got: Dictionary = {"tunes": {}, "first": "", "heard": {}, "booms": [], "shown": [], "early": true, "loops": true}
-	var twists: int = 0
+	var twists: Array = []
 	var red: String = ""
 	var shook: bool = false
 	Engine.time_scale = 8.0 if cut is CampCutscene else 20.0  # 콰쾅을 재는 장면은 천천히
@@ -53,10 +53,11 @@ func _watch(cut: MapCutscene) -> Dictionary:
 		if not is_instance_valid(cut) or cut._done:
 			break
 		got.heard = cut.sounds.played.duplicate()
-		var n: int = int(got.heard.get("c_twist", 0))
-		if n > twists:
-			twists = n
-			got.booms.append(cut._clock + SceneCue.TWIST_LEAD)
+		for id: String in SceneCue.TWIST_LEAD:
+			if twists.has(id) or not got.heard.has("c_twist_" + id):
+				continue
+			twists.append(id)
+			got.booms.append(cut._clock + SceneCue.TWIST_LEAD[id])
 			got.early = got.early and _tune(cut) == "quiet"
 		if cut is CampCutscene:
 			var paper: Dictionary = (cut as CampCutscene)._paper
@@ -117,6 +118,23 @@ func _camp(cut: CampCutscene, data: CutsceneData) -> CampCutscene:
 	cut.play(data)
 	root.add_child(cut)
 	return cut
+
+
+## id 소리가 나는 순간까지 보다가 건너뜀: 나던 소리와 기다리던 소리가 다 멎음
+func _skip_at(cut: MapCutscene, id: String, tag: String) -> void:
+	Engine.time_scale = 20.0
+	while is_instance_valid(cut) and not cut._done and not cut.sounds.played.has(id):
+		if not cut._say.is_empty():
+			cut._shown = 999.0
+			if not is_instance_valid(cut._box):
+				cut._advance_say()
+		await process_frame
+	Engine.time_scale = 1.0
+	var rang: bool = is_instance_valid(cut) and cut.sounds.playing.has(id)
+	if rang:
+		cut.skip()
+	_check(rang and (not is_instance_valid(cut) or (cut.sounds.playing.is_empty() and cut._later.is_empty())), "%s: %s 도중에 건너뛰면 바로 멎음" % [tag, id])
+	await _close(cut)
 
 
 ## 다 본 뒤: 연출이 사라지면 부탁한 음악도 없음
@@ -187,7 +205,7 @@ func _run() -> void:
 	scene.play_map_scene(LateScenes.new(scene, t).late("varg"), none)
 	got = await _watch(scene.map_scene)
 	_match(got, [["어느 댁에서", "day 1.0"], ["오늘 해가", "day 0.15"], ["대신 재미있는", "quiet"], ["저 사람이에요", "day 0.35"]], "8일")
-	_heard(got, {"c_hoofs": 1, "c_coin": 3, "c_door": 2, "c_recall": 1, "c_doorshut": 1, "c_toss9": 2, "c_hoofsgo": 1}, "8일")
+	_heard(got, {"c_hoofs": 1, "c_coin": 3, "c_door_peek": 1, "c_door_push": 1, "c_recall_spy": 1, "c_shut_bolt": 1, "c_toss9": 2, "c_hoofsgo": 1}, "8일")
 	run.field_flags.erase(Flags.FIRST_OUT)
 	run.field_flags.erase(Flags.LATE + "varg")
 	var plain: CutsceneData = LateScenes.new(scene, t).late("varg")
@@ -205,7 +223,7 @@ func _run() -> void:
 	await _frames(3)
 	cut.skip()
 	await _frames(2)
-	_check(cut.sounds.playing.is_empty() and cut._later.is_empty() and not cut.sounds.played.has("c_recall") and not cut.sounds.played.has("c_toss9"), "고르기까지 건너뛰면 지나간 소리는 안 남 %s" % cut.sounds.played)
+	_check(cut.sounds.playing.is_empty() and cut._later.is_empty() and not cut.sounds.played.has("c_recall_spy") and not cut.sounds.played.has("c_toss9"), "고르기까지 건너뛰면 지나간 소리는 안 남 %s" % cut.sounds.played)
 	_check(_tune(cut) == "quiet", "고르는 동안은 그 순간의 음악 (멎음)")
 	(cut.find_child("Late_back", true, false) as Button).pressed.emit()
 	await _frames(1)
@@ -225,7 +243,7 @@ func _run() -> void:
 	_check(not got.tunes.values().any(func(m: String) -> bool: return m.begins_with("day") or m == ""), "저녁 내내 낮 음악이 안 남")
 	_match(got, [["먼 길 오셨", "night 1.0"], ["앗, 불이", "quiet"], ["등을 조금만", "night 0.15"], ["오토가 수저", "supper 1.0"], ["장부에 오르면", "night 0.15"], ["등을 알아본", "quiet"],
 		["저 등 밑에서", "night 0.15"], ["꼭 찾아올", "night 1.0"]], "7일")
-	_heard(got, {"cart_wheels": 2, "c_gust": 1, "c_oathlamp": 2, "c_shadow": 1, "c_door": 1}, "7일")
+	_heard(got, {"cart_wheels": 2, "c_gust": 1, "c_oathlamp": 1, "c_lamp_near": 1, "c_shadow": 1, "c_door_rush": 1}, "7일")
 	await _close(null)
 
 	print("[11일 금니의 장부]")
@@ -234,7 +252,7 @@ func _run() -> void:
 	cut = _camp(CampCutscene.new(), LedgerScene.build(run, party, 11))
 	got = await _watch(cut)
 	_match(got, [["…졌군", "night 0.15"], ["붉은달 성?", "quiet"], ["그날 밤 숲에", "night 0.15"], ["…제가 가르친" if got.tunes.has("…제가 가르친 글씨입니다.") else "제가 가르친", "quiet"], ["지금 갈래", "night 1.0"]], "11일")
-	_heard(got, {"c_campfire": 1, "c_toss8": 1, "c_fall": 1, "c_paper": 3, "c_twist": 2, "c_recall": 1}, "11일")
+	_heard(got, {"c_campfire": 1, "c_toss8": 1, "c_fall": 1, "c_paper_book": 1, "c_paper": 1, "c_paper_again": 1, "c_twist_baron": 1, "c_twist_sign": 1, "c_recall": 1}, "11일")
 	_booms(got, ["길잡이 보상금 4", "길잡이 보상금 6"], "11일")
 	_check(got.loops, "모닥불은 끝까지 이어짐")
 	await _close(cut)
@@ -243,14 +261,14 @@ func _run() -> void:
 	cut = _camp(EndingCutscene.new(), EndingPlay.hall(run, "", func(_id: String) -> void: pass))
 	got = await _watch(cut)
 	_match(got, [["아이고", "night 0.15"], ["부숴?", "quiet"], ["…누가 그랬을까", "night 0.15"], ["…안 꺼지는" if got.tunes.has("…안 꺼지는 등이라더니.") else String(EndingPlay._voice(EndingPlay._mates(run)).out).left(8), "quiet"], ["필요 없어", "night 0.15"]], "남작의 성")
-	_heard(got, {"c_fall": 1, "c_recall": 1, "c_smile": 1, "c_twist": 1, "c_gate": 1, "c_toss6": 1, "c_lampdie": 1}, "남작의 성")
+	_heard(got, {"c_fall": 1, "c_recall": 1, "c_smile": 1, "c_twist_gate": 1, "c_gate": 1, "c_toss6": 1, "c_lampdie": 1}, "남작의 성")
 	_booms(got, ["흔들림"], "남작의 성")
 	await _close(cut)
 	cut = _camp(EndingCutscene.new(), EndingPlay.home(run))
 	var how: String = EndingText.village(run)
 	got = await _watch(cut)
 	_match(got, [["잘 다녀오", "supper 1.0"], ["카시안에게 문을", "quiet"], ["그 아이의", "supper 0.15"], ["숨을 시간은", "supper 1.0"], ["미라벨…", "night 0.15"]], "돌아온 마을 · 기록청")
-	var want: Dictionary = {"c_paper": 3, "c_twist": 1, "c_redlamp": 1}
+	var want: Dictionary = {"c_paper_diary": 1, "c_paper_roll": 1, "c_paper_order": 1, "c_twist_diary": 1, "c_redlamp": 1}
 	want.merge({"trusted": {"c_windows": 1}, "slip": {"c_window_one": 1}}.get(how, {}))
 	_heard(got, want, "돌아온 마을 (창문 %s)" % how)
 	_booms(got, ["어머니의 일기, 마지막 장 2"], "돌아온 마을")
@@ -258,6 +276,19 @@ func _run() -> void:
 	for row: Array in [["trusted", "c_windows"], ["slip", "c_window_one"], ["fear", ""]]:
 		var ids: Array = EndingPlay._hang([], row[0]).filter(func(s: Dictionary) -> bool: return String(s.do) == "sound" and String(s.id).begins_with("c_window")).map(func(s: Dictionary) -> String: return String(s.id))
 		_check(ids == ([row[1]] if row[1] != "" else []), "창문 %s → %s" % [row[0], ids])
+
+	print("[중간에 건너뛰기]")
+	await _skip_at(_camp(CampCutscene.new(), LedgerScene.build(run, party, 11)), "c_twist_sign", "11일")
+	await _skip_at(_camp(EndingCutscene.new(), EndingPlay.hall(run, "", func(_id: String) -> void: pass)), "c_twist_gate", "남작의 성")
+	await _skip_at(_camp(EndingCutscene.new(), EndingPlay.home(run)), "c_twist_diary", "돌아온 마을")
+	scene = await _territory()
+	scene.terr.day = 7
+	scene.terr.minute = 700
+	scene.terr.dusk_day = 7
+	scene.terr.audit.result = {}
+	scene.first_ui.show_audit(none)
+	await process_frame
+	await _skip_at(scene.map_scene, "c_lamp_near", "7일")
 
 	print("[크기]")
 	var who := Node.new()
@@ -271,8 +302,9 @@ func _run() -> void:
 	root.add_child(sounds)
 	var loop: AudioStreamWAV = sounds._looped(load(SceneSounds.PATH % "c_night"))
 	_check(loop.loop_mode == AudioStreamWAV.LOOP_FORWARD and is_equal_approx(loop.loop_end / float(loop.mix_rate), 8.0), "밤 소리는 8초를 되풀이 (%d)" % loop.loop_end)
-	var lost: Array = "night hide coffin door doorshut gust oathlamp shadow hoofs hoofsgo coin toss9 toss8 toss6 recall campfire paper fall smile gate lampdie redlamp windows window_one twist".split(" ")
-	_check(lost.size() == 25 and lost.all(func(id: String) -> bool: return ResourceLoader.exists(SceneSounds.PATH % ("c_" + id))), "소리 파일 25개")
+	var lost: Array = "night hide coffin door doorshut gust oathlamp shadow hoofs hoofsgo coin toss9 toss8 toss6 recall campfire paper fall smile gate lampdie redlamp windows window_one twist_baron twist_sign twist_gate twist_diary recall_spy paper_book paper_again paper_diary paper_roll paper_order door_rush door_peek door_push shut_bolt lamp_near".split(" ")
+	_check(lost.size() == 39 and lost.all(func(id: String) -> bool: return ResourceLoader.exists(SceneSounds.PATH % ("c_" + id))), "소리 파일 39개")
+	_check(not ResourceLoader.exists(SceneSounds.PATH % "c_twist"), "옛 콰쾅 파일은 없음")
 	sounds.queue_free()
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])

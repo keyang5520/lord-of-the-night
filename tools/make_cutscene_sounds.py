@@ -1,10 +1,10 @@
-"""1막 컷신의 소리 25개를 코드로 합성 (numpy만, 외부 소리 없음). 부품은 make_building_sounds.py의 것을 같이 씀.
+"""1막 컷신의 소리 39개를 코드로 합성 (numpy만, 외부 소리 없음). 부품은 make_building_sounds.py의 것을 같이 씀.
 실행: python tools/make_cutscene_sounds.py [나갈 폴더 = assets/audio/sfx]   →  c_<이름>.wav (22050Hz · 16비트 · 모노)
 소리마다 씨앗이 고정이라 매번 같은 소리가 나옴. 언제 나는지는 단계표 (SceneCue)가 정함."""
 import os, sys, wave, zlib
 import numpy as np
 import make_building_sounds as B
-from make_building_sounds import SR, T, env, hump, band, modes, sweep, mix, room, wood, thud, creak, rustle, coin, pluck, stone, hz
+from make_building_sounds import SR, T, env, hump, band, modes, sweep, mix, room, wood, thud, creak, rustle, whoosh, coin, pluck, stone, hz
 
 U = lambda a, b, n=None: B.R.uniform(a, b, n)
 line = lambda d, *pts: np.interp(T(d), [p[0] for p in pts], [p[1] for p in pts])   # (초, 값)을 잇는 크기 곡선
@@ -58,6 +58,37 @@ def fade(x, a=.4, b=.6):
 
 def ting():
     return mix((coin(2350), 0, .8), (coin(2350) * np.sin(2 * np.pi * 26 * T(.3)[:len(coin(2350))]) ** 2, .06, .3))
+
+rev = lambda x: x[::-1].copy()
+leaf = lambda d, lo, hi, n: rustle(d, lo, hi, n)   # 종잇장
+def brass(d, notes, k=4, a=.02, v=1.0, shake=0):
+    """낮은 금관과 현이 한꺼번에"""
+    t = T(d); x = np.zeros(len(t))
+    for n in notes:
+        for cents in (-6, 0, 7):
+            f = hz(n) * 2 ** (cents / 1200)
+            x += sum(np.sin(2 * np.pi * f * h * t + h * cents) / h ** 1.1 * np.exp(-t * h * .35) for h in range(1, 12) if f * h < 5000)
+    x *= 1 - shake * (.5 + .5 * np.sin(2 * np.pi * 11 * t))
+    return v * x / np.abs(x).max() * env(d, a, k)
+def big_bell(f, d=3.2, sour=1.0):
+    """금 간 큰 종"""
+    return modes(d, [(f * .5, .7, d * .34), (f, 1, d * .26), (f * 1.19 * sour, .6, d * .2), (f * 1.5, .35, d * .16), (f * 2.02, .5, d * .12), (f * 2.74, .35, d * .07), (f * 4.1, .2, d * .03)], .002)
+def steel(d=.9, f=2600):
+    """칼이 미끄러져 나옴"""
+    return mix((band(d * .5, 2200, 8500) * line(d * .5, (0, .1), (d * .42, 1), (d * .5, 0)), 0, .7), (modes(d, [(f, 1, .28), (f * 1.47, .6, .2), (f * 2.13, .4, .13), (f * .53, .4, .22)], .01), d * .38, .5))
+def choir(d, notes, v=1.0):
+    """아아 하는 낮은 목소리들"""
+    t = T(d); x = np.zeros(len(t))
+    for n in notes:
+        for c in (-9, -3, 4, 10):
+            f0 = hz(n) * 2 ** (c / 1200); ph = 2 * np.pi * f0 * t + .5 * np.sin(2 * np.pi * (4.6 + c * .05) * t + c)
+            for h in range(1, 14):
+                fh = f0 * h; g = np.exp(-((fh - 620) / 220) ** 2) + .7 * np.exp(-((fh - 1080) / 260) ** 2) + .25 / h
+                x += g * np.sin(ph * h + c * h)
+    return v * x / np.abs(x).max()
+def tilt(x):
+    """낮은 울림이 다 먹지 않게: 150Hz 아래를 줄이고 300~3500Hz를 올림"""
+    f = np.fft.rfftfreq(len(x), 1 / SR); g = np.interp(f, [0, 40, 110, 200, 320, 3500, 6000, SR], [.2, .35, .42, .8, 1.7, 1.7, 1, 1]); return np.fft.irfft(np.fft.rfft(x) * g, len(x))
 
 
 # ---------- 소리 ----------
@@ -131,10 +162,37 @@ def windows():        # 창문 12개가 0.32초마다 하나씩 켜짐 (EndingCu
     return room(mix(*[(pluck(hz(n - 12), 1.3), .06 + .32 * i, .5 + .02 * i) for i, n in enumerate(up)]), 1.0, .4, 2800)
 def window_one():     # 창문 하나만. windows에 이어서 뽑음 (씨앗을 새로 안 정함)
     return room(mix((pluck(hz(50), 1.3), .06, .5)), 1.0, .4, 2800)
-def twist():          # 반전의 콰쾅: 0.12초에 벼락이 터지고 콰르릉 (SceneCue.TWIST_LEAD)
-    roll = band(3.2, 60, 480) * line(3.2, (0, 0), (.1, 1), (.45, .45), (.7, .8), (1.2, .35), (1.6, .5), (3.2, 0))
-    crack = mix(*[(crash(.12, 500, 7500, 6), at, v) for at, v in ((0, .5), (.05, .3), (.12, 1), (.17, .7), (.26, .45), (.36, .25))])
-    return room(mix((crack, 0, .8), (boom(1.4, 110, 42), .12, .38), (roll, .12, 1.0), (crash(1.1, 200, 2600, 6), .12, 1.1)), 1.4, .4, 2600)
+def twist_baron():    # 반전 · 남작의 이름: 금 간 종이 울리며 0.30초에 쾅 (터지는 때는 SceneCue.TWIST_LEAD)
+    return room(mix((thud(70, .2), 0, .25), (boom(1.5, 120, 44), .30, .40), (crash(.8, 180, 3000, 8), .30, .7), (big_bell(138, 3.4, 1.06), .30, 1.1), (brass(2.2, (38, 39, 50), 4, .02), .30, .6)), 1.6, .45, 2400)
+def twist_sign():     # 반전 · 카시안의 서명: 칼을 뽑아 0.46초에 꽂음
+    return room(mix((steel(.95, 2500), 0, .75), (thud(120, .25), .46, .9), (crash(.45, 250, 4500, 8), .46, .9), (boom(1.5, 115, 40), .46, .4), (modes(1.8, [(890, 1, .5), (1330, .6, .4), (2410, .4, .25)], .002), .46, .35), (brass(2.6, (38, 45, 51, 57), 4, .08, 1, .3), .50, .7)), 1.4, .4, 3000)
+def twist_gate():     # 반전 · 안에서 열렸으니까: 빗장이 떨어지고 0.55초에 문짝이 쾅
+    return room(mix((wood(190, .22), .02, .6), (groan(.5, 30, 60, 420), .05, .35), (stone(700, .12), .50, .4), (boom(1.3, 130, 42), .55, .45), (crash(.7, 140, 2400, 7), .55, 1.0), (wood(120, .4), .55, 1.2), (wood(95, .45), .80, 1.0), (boom(1.5, 105, 38), .80, .38), (crash(1.2, 90, 1500, 5), .80, .8)), 2.0, .6, 1900)
+def twist_diary():    # 반전 · 카시안에게 문을 맡긴다: 0.50초에 낮은 합창이 쾅
+    return room(mix((rev(choir(.5, (50, 57)) * env(.5, .01, 3)), 0, .5), (boom(1.6, 110, 40), .50, .38), (crash(.7, 140, 1800, 8), .50, .4), (choir(3.2, (38, 50, 53, 57, 62)) * line(3.2, (0, 0), (.04, 1), (1.0, .7), (3.2, 0)), .50, 1.2)), 2.2, .6, 2800)
+def recall_spy():     # 8일: 누가 나를 봤다. 불안한 음이 하나씩
+    return room(mix(*[(pluck(hz(n), 1.4, v), at, 1) for n, at, v in ((50, .1, .8), (51, .75, .7), (50, 1.4, .8), (56, 2.05, .9))], (pad(3.4, [(hz(38), 1), (hz(44), .6)], .01) * hump(3.4, .8), 0, .4)), 1.3, .45, 2300)
+def paper_book():     # 바르그의 장부: 두꺼운 책
+    return room(mix((creak(.22, 50, 85, 600), 0, .25), (thud(125, .2), .24, .9), (wood(260, .12), .24, .35), (leaf(.35, 900, 5000, 12), .32, .7)), .3, .15)
+def paper_again():    # 영수증을 다시 폄: 떨리는 손
+    return mix(*[(leaf(.10, 1700, 6500, 4), .09 * i + U(0, .03), U(.4, .9)) for i in range(6)])
+def paper_diary():    # 말라붙은 일기 장을 천천히 떼어 냄
+    return room(mix((band(.75, 500, 2800) * line(.75, (0, 0), (.6, .8), (.75, 0)) * (.6 + .4 * np.sin(2 * np.pi * 27 * T(.75))), 0, .7), (leaf(.35, 800, 3500, 6), .68, .6)), .5, .25, 2600)
+def paper_roll():     # 기록청의 변경 장부: 무거운 책, 넓은 방
+    return room(mix((thud(85, .3), .02, .9), (leaf(.55, 500, 3600, 12), .25, .9)), 1.2, .5, 2200)
+def paper_order():    # 정화 명령서: 펼치고 0.58초에 도장
+    return room(mix((band(.5, 800, 4200) * line(.5, (0, .2), (.45, 1), (.5, 0)), 0, .6), (thud(80, .35), .58, 1.0), (crash(.2, 150, 1400, 7), .58, .5)), 1.2, .5, 2100)
+def door_rush():      # 7일: 벌컥 열려 벽에 쿵
+    return room(mix((wood(520, .08), 0, .5), (whoosh(.32, 200, 1600), .05, .6), (creak(.22, 90, 170, 850), .06, .4), (thud(115, .2), .36, .8)), .35, .18)
+def door_peek():      # 8일: 아주 천천히 삐이익
+    return creak(.75, 22, 34, 1050) * line(.8, (0, 0), (.2, 1), (.8, .2))
+def door_push():      # 8일: 거침없이 확
+    return room(mix((wood(330, .12), 0, .8), (whoosh(.4, 150, 1100), .05, .7), (wood(130, .3), .42, 1.0)), .5, .25, 2400)
+def shut_bolt():      # 8일: 삐걱이다 쿵, 걸쇠
+    return room(mix((creak(.2, 70, 50, 760), 0, .4), (thud(100, .28), .22, 1.0), (modes(.15, [(1250, 1, .02), (1900, .6, .015)]), .30, .4)), .35, .2)
+def lamp_near():      # 7일: 등을 코앞에 들이밂. 점점 커짐
+    d = 2.6; g = line(d, (0, .1), (1.5, 1), (d, 0))
+    t = T(d); return room((pad(d, [(hz(45), .9), (hz(51), .8), (hz(57), .4)], .01) * (.7 + .3 * np.sin(2 * np.pi * np.cumsum(line(d, (0, 3), (1.5, 9), (d, 9))) / SR)) + .5 * band(d, 120, 900)) * g, .9, .35, 2200)
 
 JOBS = {  # 이름: (함수, 크기, 도는 소리인가, 씨앗: 후보에서 고른 것, 들은 소리 그대로)
     "night": (night, .022, 1, "night2"), "hide": (hide, .07, 0, "hide1"), "coffin": (coffin, .09, 0, "coffin1"), "door": (door, .085, 0, "door3"), "doorshut": (doorshut, .09, 0, "doorshut1"),
@@ -143,7 +201,22 @@ JOBS = {  # 이름: (함수, 크기, 도는 소리인가, 씨앗: 후보에서 �
     "toss9": (lambda: toss(.9), .075, 0, "toss1"), "toss8": (lambda: toss(.8), .075, 0, "toss1"), "toss6": (lambda: toss(.6), .07, 0, "toss1"),
     "recall": (recall, .08, 0, "recall1"), "campfire": (campfire, .032, 1, "campfire1"), "paper": (paper, .07, 0, "paper3"), "fall": (fall, .1, 0, "fall1"),
     "smile": (smile, .1, 0, "smile3"), "gate": (gate, .1, 0, "gate1"), "lampdie": (lampdie, .085, 0, "lampdie3"), "redlamp": (redlamp, .085, 0, "redlamp1"),
-    "windows": (windows, .075, 0, "windows1"), "window_one": (window_one, .06, 0, ""), "twist": (twist, .17, 0, "twist2")}
+    "windows": (windows, .075, 0, "windows1"), "window_one": (window_one, .06, 0, ""),
+    "twist_baron": (lambda: tilt(twist_baron()), .165, 0, "twist_baron1"),
+    "twist_sign": (twist_sign, .165, 0, "twist_sign1"),
+    "twist_gate": (lambda: tilt(twist_gate()), .165, 0, "twist_gate1"),
+    "twist_diary": (twist_diary, .16, 0, "twist_diary2"),
+    "recall_spy": (recall_spy, .085, 0, "recall_spy2"),
+    "paper_book": (paper_book, .085, 0, "paper_book1"),
+    "paper_again": (paper_again, .06, 0, "paper_again1"),
+    "paper_diary": (paper_diary, .075, 0, "paper_diary2"),
+    "paper_roll": (paper_roll, .08, 0, "paper_roll1"),
+    "paper_order": (paper_order, .09, 0, "paper_order2"),
+    "door_rush": (door_rush, .09, 0, "door_rush1"),
+    "door_peek": (door_peek, .06, 0, "door_peek1"),
+    "door_push": (door_push, .1, 0, "door_push2"),
+    "shut_bolt": (shut_bolt, .1, 0, "shut_bolt2"),
+    "lamp_near": (lamp_near, .085, 0, "lamp_near1")}
 
 def finish(x, loud, looped):
     x = x - x.mean(); x = x * (loud / B.loudness(x))

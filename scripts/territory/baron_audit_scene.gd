@@ -121,7 +121,7 @@ func _flare(baron: Vector2, lady: Vector2, sebas: Vector2) -> Array:
 		between = lady.lerp(near, 0.5) + Vector2(0, 0.2)
 	var aside: Vector2 = _free(Vector2(1.05, 5.6), [lady, baron])
 	return [_say("baron", "왜 그러시오? 가까이서 보시겠소?"),
-		{"do": "act", "id": "baron", "speed": 1.3}, SceneCue.sound("oathlamp"), _go("baron", [near]), _look("baron", lady - near), _wait(0.2),
+		{"do": "act", "id": "baron", "speed": 1.3}, SceneCue.sound("lamp_near"), _go("baron", [near]), _look("baron", lady - near), _wait(0.2),
 		SceneCue.sound("shadow"), {"do": "true_shadow", "id": "mirabel", "on": true, "sec": 1.1}, _wait(2.1),
 		_look("sebas", DOWN), {"do": "hop", "id": "sebas", "to": sebas, "sec": 0.25, "high": 4.0}, _wait(0.15),
 		{"do": "act", "id": "sebas", "speed": 6.5}, _go("sebas", [Vector2(lerpf(sebas.x, lady.x, 0.3), maxf(between.y, lady.y)), between]), _look("sebas", LEFT),
@@ -219,7 +219,7 @@ func _after_cart(door: bool) -> Array:
 	var sebas: Array[Vector2] = [_free(Vector2(-0.3, 5.2), [lady[0]]), _free(Vector2(3.9, 5.5), [lady[1]])]
 	var steps: Array = [SceneCue.music("night", SceneCue.SOFT)]
 	if door:
-		steps.append_array([SceneCue.sound("door"), {"do": "house_set", "open": HouseLife.WIDE}, _wait(0.4), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
+		steps.append_array([SceneCue.sound("door_rush"), {"do": "house_set", "open": HouseLife.WIDE}, _wait(0.4), {"do": "house_set", "open": HouseLife.SHUT, "who": ""}])
 	return steps + [{"do": "actor", "id": "mirabel", "at": out}, {"do": "act", "id": "mirabel", "speed": 2.4}, _go("mirabel", _route(out, lady[0])), _look("mirabel", RIGHT), _wait(0.6),
 		{"do": "actor", "id": "sebas", "at": out}, {"do": "act", "id": "sebas", "speed": 2.4}, _go("sebas", _route(out, sebas[0])), _look("sebas", RIGHT), _wait(0.3),
 		_say("mirabel", "저 등 밑에서 책을 읽었어. 이백 년쯤.", "troubled"), _say("sebas", "압니다. 제가 밤마다 기름을 채웠습니다.", "sigh"), _wait(0.5),
