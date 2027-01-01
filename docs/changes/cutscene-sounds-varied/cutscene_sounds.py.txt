@@ -1,0 +1,232 @@
+"""1막 컷신에 넣을 소리 견본: 소리마다 후보 셋을 코드로 합성 (numpy만, 외부 소리 없음).
+실행: python cutscene_sounds.py <나갈 폴더>  →  <이름>_<번호>.wav (22050Hz · 16비트 · 모노)
+부품은 건물 소리를 만든 building_sounds.py의 것을 그대로 씀."""
+import os, sys, wave, zlib
+import numpy as np
+import building_sounds as B
+from building_sounds import (SR, T, env, hump, band, modes, sweep, mix, room, wood, thud, creak, crackle, rustle, whoosh, coin, pluck, drum, stone, hz)
+
+U = lambda a, b, n=None: B.R.uniform(a, b, n)
+line = lambda d, *pts: np.interp(T(d), [p[0] for p in pts], [p[1] for p in pts])   # (초, 값)을 잇는 크기 곡선
+
+def pad(d, notes, wob=.004, rate=.7, bright=.35):
+    """낮고 부드러운 화음: 조금씩 어긋난 사인 셋씩"""
+    t = T(d); x = np.zeros(len(t))
+    for f, v in notes:
+        for k in (-1, 0, 1):
+            ph = 2 * np.pi * f * (1 + .0025 * k) * t + wob * f / rate * np.sin(2 * np.pi * rate * t + k)
+            x += v * (np.sin(ph + k) + bright * np.sin(2 * ph) + bright ** 2 * np.sin(3 * ph)) / 3
+    return x
+
+def howl(d, pts, wide=60, low=.25):
+    """바람: 음높이가 휘는 좁은 잡음"""
+    f = line(d, *pts); n = band(d, 15, wide)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    return n * np.sin(ph) + low * band(d, 150, 900)
+
+def puff(v=1.0):
+    """불꽃이 훅 꺼짐"""
+    return v * mix((band(.16, 120, 1400) * env(.16, .006, 6), 0, 1), (band(.5, 2500, 7500) * env(.5, .02, 6), .06, .13))
+
+def flap(d=.24, v=1.0, lo=90, hi=1100):
+    """가죽 날개 한 번 펄럭"""
+    return v * mix((band(d, lo, hi) * hump(d, 1.4), 0, 1), (sweep(d, 95, 55) * hump(d), 0, .5), (band(.05, 600, 3000) * hump(.05), d * .45, .3))
+
+def beat(v=1.0, f=62):
+    """심장 쿵-쿵"""
+    return v * mix((sweep(.22, f * 1.5, f, .5) * env(.22, .006, 5), 0, 1), (sweep(.26, f * 1.3, f * .85, .5) * env(.26, .006, 5), .23, .7), (band(.05, 120, 700) * env(.05), 0, .25))
+
+def groan(d, f0, f1, body, v=1.0):
+    """커다란 경첩이 우는 소리"""
+    return v * mix((creak(d, f0, f1, body), 0, .8), (creak(d, f0 * 1.31, f1 * 1.2, body * 1.7), .04, .3))
+
+def loop(x, sec=1.0):
+    """끝을 처음에 겹쳐 이음새 없이 도는 소리"""
+    n = int(sec * SR); k = np.linspace(0, 1, n)
+    y = x[:-n].copy(); y[:n] = y[:n] * np.sqrt(k) + x[-n:] * np.sqrt(1 - k)
+    return y
+
+def fade(x, a=.4, b=.6):
+    n, m = int(a * SR), int(b * SR); x = x.copy()
+    x[:n] *= np.linspace(0, 1, n); x[-m:] *= np.linspace(1, 0, m)
+    return x
+
+# ---------- 소리마다 후보 셋 ----------
+def gust(k):          # 바람이 불고 1.2초에 루카의 등이 꺼짐
+    if k == 1: w = band(2.0, 200, 1500) * line(2, (0, 0), (.5, .7), (.8, .4), (1.2, 1), (2, 0))
+    if k == 2: w = howl(2.2, [(0, 330), (.6, 520), (.9, 430), (1.25, 610), (2.2, 300)]) * line(2.2, (0, 0), (.6, .8), (1.2, 1), (2.2, 0)) * 1.2
+    if k == 3: w = mix((band(1.6, 300, 2600) * line(1.6, (0, 0), (1.0, .5), (1.2, 1), (1.6, 0)), 0, .9), (rustle(1.0, 1500, 6500, 18), .4, .45))
+    return room(mix((w, 0, 1), (puff(), 1.2, 1.1)), .3, .1)
+
+def oathlamp(k):      # 안 꺼지는 등: 가까이 오면 들리는 낮은 울림
+    d = 4.6
+    if k == 1: x = pad(d, [(98, 1), (147, .55), (196, .3)], rate=.5) * (.8 + .2 * np.sin(2 * np.pi * .9 * T(d)))
+    if k == 2: x = pad(d, [(220, .8), (233.1, .5), (330, .35)], .006, 4.2, .15) + .25 * band(d, 700, 1500)
+    if k == 3: x = mix((pad(d, [(73.4, 1), (110, .5)], bright=.6), 0, .8), (band(d, 90, 500) * (.45 + .55 * np.sin(2 * np.pi * .75 * T(d)) ** 2), 0, .7))
+    return room(fade(x, .9, 1.3), .8, .3, 2000)
+
+def shadow(k):        # 그림자가 날개를 폄
+    if k == 1: return room(mix((sweep(1.5, 48, 74) * hump(1.5, 1.2), 0, .6), (flap(.34), .30, 1), (flap(.26, .7), .78, .8), (flap(.22, .5), 1.12, .7)), .8, .35, 1800)
+    if k == 2:
+        s = band(.75, 100, 1800) * np.linspace(0, 1, int(.75 * SR)) ** 3
+        return room(mix((s, 0, .9), (flap(.42, 1, 70, 800), .70, 1.3), (sweep(1.4, 70, 46) * env(1.4, .02, 3), .74, .7)), 1.0, .4, 1500)
+    d = 2.2; t = T(d)
+    s = sum(np.sign(np.sin(2 * np.pi * f * t)) * .3 + np.sin(2 * np.pi * f * t) for f in (110, 116.5, 164.8)) / 3
+    s = np.convolve(s, np.ones(24) / 24, "same") * (.55 + .45 * np.sin(2 * np.pi * 11 * t)) * hump(d, .9)
+    return room(mix((s, 0, .7), *[(flap(.07, .5, 300, 2500), .3 + i * .085, .5 * np.sin(np.pi * (i + 1) / 14)) for i in range(13)]), .8, .35, 2500)
+
+def door(k):          # 문이 삐걱 열림
+    if k == 1: return room(mix((stone(900, .05), 0, .25), (creak(.55, 48, 85, 780), .08, .7)), .25, .15)
+    if k == 2: return room(mix((wood(260, .1), 0, .5), (creak(.75, 34, 52, 480), .06, .8)), .4, .22, 2200)
+    return room(mix((modes(.08, [(1250, 1, .02), (1880, .5, .014)]), 0, .3), (creak(.3, 85, 130, 1050), .06, .5), (whoosh(.3, 150, 900), .1, .3)), .2, .12)
+
+def doorshut(k):      # 문이 닫힘
+    if k == 1: return room(mix((wood(175, .2), 0, .9), (thud(88, .25), 0, 1), (modes(.09, [(1100, 1, .02), (1700, .5, .014)]), .11, .28)), .35, .2, 2200)
+    if k == 2: return room(mix((creak(.22, 70, 50, 700), 0, .4), (thud(72, .35), .22, 1.1), (wood(140, .22), .22, .7), (stone(700, .08), .40, .4), (thud(150, .1), .40, .4)), .5, .25, 1800)
+    return room(mix((wood(230, .12), 0, .8), (thud(120, .14), 0, .7)), .2, .12)
+
+def hoofs(k, away=False):   # 말이 걸어옴 (다가오며 커지고 느려짐) · 떠남
+    f, soft = ((150, .5), (105, .2), (260, 1.0))[k - 1]
+    items = []; t = .05; n = 0; d = 2.7
+    while t < d:
+        q = t / d
+        for i, off in enumerate((0, .085) if k != 2 else (0,)):
+            v = (q if not away else 1 - q) * .85 + .12
+            h = mix((thud(f * U(.94, 1.06), .09), 0, 1), (stone(f * 5.5, .04), 0, .28 * soft), (band(.06, 250, 1800) * env(.06), 0, .5))
+            items.append((h, t + off, v * (1, .75)[i]))
+        g = (.27, .30, .25)[k - 1]
+        t += g * (1 + (.55 * q ** 3 if not away else .35 * (1 - q) ** 3)); n += 1
+    if k == 2: items += [(modes(.12, [(2600, 1, .02), (3700, .6, .015)]), .2 + i * .55, .05) for i in range(5)]
+    return room(mix(*items), .2, .1)
+
+def ting(k):          # 금화를 튕김
+    if k == 1: return mix((coin(2350), 0, .8), (coin(2350) * np.sin(2 * np.pi * 26 * T(.3)[:len(coin(2350))]) ** 2, .06, .3))
+    if k == 2: return modes(.5, [(1480, 1, .10), (2210, .5, .07), (3350, .2, .04)], .002) * .9
+    return mix((band(.012, 2000, 7000) * env(.012), 0, .7), (modes(.16, [(3000, 1, .022), (4450, .6, .015)]), 0, .8))
+
+def flip(k):          # 튕기고 손바닥에 탁
+    return mix((ting(k), 0, .8), (band(.05, 300, 1900) * env(.05, .002, 6), .62, .35))
+
+def toss(k, land=.9): # 높이 던져 상대가 받음
+    spin = [(ting(k), .13 * i, .32 / (i + 1)) for i in range(1, int(land / .15))]
+    return mix((ting(k), 0, .9), *spin, (band(.07, 250, 1700) * env(.07, .002, 6), land, .6), (thud(170, .07), land, .35), (ting(k), land, .2))
+
+def recall(k):        # 하얗게 번지며 옛날로
+    r = lambda d, lo, hi: band(d, lo, hi) * np.linspace(0, 1, int(d * SR)) ** 2.5
+    if k == 1: return room(mix((r(.35, 200, 2500), 0, .7), (pad(2.6, [(110, .8), (164.8, .6), (246.9, .35)], .003, .6) * line(2.6, (0, 0), (.25, 1), (2.6, 0)), .30, .9)), 1.2, .5, 2200)
+    if k == 2: return room(mix((r(.4, 100, 1200), 0, .8), (howl(2.4, [(0, 420), (1, 330), (2.4, 260)]) * line(2.4, (0, 0), (.3, 1), (2.4, 0)), .32, .8), (beat(.8), .40, .9)), 1.0, .4, 1800)
+    return room(mix((r(.3, 200, 1800), 0, .4), *[(pluck(hz(n), 1.6), .30 + i * .42, v) for i, (n, v) in enumerate(((62, .8), (69, .7), (65, .6), (64, .5)))]), 1.2, .5, 2600)
+
+def campfire(k):      # 모닥불 (도는 소리)
+    d = 9.0; n = (60, 34, 95)[k - 1]
+    x = [(band(d, 60, (420, 240, 600)[k - 1]) * (.8 + .2 * band(d, .2, 2)), 0, (.30, .55, .16)[k - 1])]
+    for _ in range(n):
+        g = U(.005, .018 if k != 2 else .03)
+        x.append((band(g, (900, 500, 1500)[k - 1], (7000, 4200, 9000)[k - 1]) * env(g, .0005, 6), U(0, d - .05), U(.12, 1) ** 1.6))
+    if k == 2: x += [(thud(150, .1), U(0, 8.5), .4) for _ in range(4)]
+    return loop(mix(*x)[:int(d * SR)])
+
+def paper(k):         # 종이 한 장
+    if k == 1: return mix((band(.30, 1500, 7000) * hump(.30, 1.6), 0, .8), (band(.07, 700, 5000) * env(.07, .004, 6), .27, .5))
+    if k == 2: return mix((rustle(.45, 1800, 8000, 20), 0, .9), (band(.05, 900, 5000) * env(.05), .40, .4))
+    return mix((band(.42, 450, 3000) * hump(.42, 1.2), 0, .8), (rustle(.35, 900, 4200, 9), .06, .5), (thud(180, .07), .44, .25))
+
+def fall(k):          # 사람이 털썩 주저앉음
+    if k == 1: return room(mix((rustle(.2, 500, 3000, 6), 0, .35), (thud(92, .22), .08, 1), (band(.12, 120, 900) * env(.12), .08, .6)), .3, .18, 1800)
+    if k == 2: return room(mix((thud(115, .16), 0, .8), (thud(98, .16), .13, .7), (thud(76, .3), .36, 1), (modes(.12, [(1900, 1, .025), (2750, .6, .018)]), .37, .13), (rustle(.25, 500, 2800, 7), .30, .35)), .35, .2, 2000)
+    return room(mix((thud(66, .4), 0, 1.1), (band(.2, 100, 900) * env(.2), 0, 1.0)), .5, .25, 1500)
+
+def smile(k):         # 남작의 웃음이 드러남: 1.3~1.8초에 얼굴, 3.8초에 손
+    d = 6.4
+    if k == 1:
+        hb = [(beat(.5 + .1 * i), at, 1) for i, at in enumerate((.1, 1.15, 2.1, 2.95, 3.75, 4.5, 5.2))]
+        return fade(room(mix((pad(d, [(55, 1), (58.3, .7), (82.4, .3)], bright=.7) * line(d, (0, 0), (1.7, .9), (5.6, 1), (d, 0)), 0, .55), *hb), .5, .25, 1500)[:int(6.6 * SR)], .02, .5)
+    if k == 2:
+        t = T(d); x = np.zeros(len(t))
+        for f, to in ((196, 233), (207.6, 246.9), (311, 370), (415, 392)):
+            g = line(d, (0, f), (1.7, to), (d, to * 1.02)) * (1 + .006 * np.sin(2 * np.pi * 5.7 * t + f))
+            p = np.cumsum(g) / SR
+            x += sum(np.sin(2 * np.pi * h * p) / h for h in range(1, 8)) / 4
+        x *= (.75 + .25 * band(d, 8, 26)) * line(d, (0, .05), (1.3, .5), (1.8, 1), (3.6, .45), (3.9, .9), (5.8, .5), (d, 0))
+        return room(mix((x, 0, .6), (sweep(1.2, 60, 42) * env(1.2, .01, 3), 1.7, .8)), .8, .35, 2600)
+    tune = [(0, 72), (.55, 76), (1.1, 79), (1.7, 76), (2.35, 74), (3.05, 77), (3.8, 71), (4.7, 72.4)]
+    bent = lambda n: pluck(hz(n - 12) * U(.985, 1.012), 1.4)
+    return fade(room(mix((pad(d, [(65.4, 1), (69.3, .5)], bright=.5) * line(d, (0, 0), (1.8, 1), (d, .2)), 0, .5), *[(bent(n), at, .55 + .05 * i) for i, (at, n) in enumerate(tune)]), 1.0, .45, 2400), .02, .6)
+
+def gate(k):          # 성문이 안에서 열림
+    march = [(thud(70 + 8 * (i % 2), .12), 1.3 + i * .36, .10 + .035 * i) for i in range(6)]
+    if k == 1: return room(mix((groan(1.7, 20, 34, 330), .05, .9), (thud(48, .7), 1.65, 1.1), (band(1.8, 60, 400) * hump(1.8), 0, .3), *march), 1.2, .5, 1600)
+    if k == 2: return room(mix((stone(520, .12), 0, .6), (thud(85, .2), .02, .8), (wood(150, .25), .30, .8), (thud(62, .35), .32, .9), (groan(1.6, 24, 38, 420), .62, .8), (thud(50, .6), 2.15, .9)), 1.1, .45, 1900)
+    return room(mix((groan(2.0, 16, 24, 210), 0, .8), (howl(2.8, [(0, 240), (1.4, 400), (2.8, 280)], low=.5) * line(2.8, (0, 0), (1.3, 1), (2.8, 0)), .3, .7), (crackle(2.0, 26), 1.0, .35)), 1.0, .45, 1700)
+
+def lampdie(k):       # 맹세의 불이 깜빡이다 0.95초에 꺼짐
+    on = line(.95, (0, 0), (.02, .1), (.10, 1), (.31, 1), (.33, .15), (.38, .15), (.42, 1), (.93, 1), (.95, 0))
+    if k == 1: return room(mix((pad(.95, [(98, 1), (147, .55)]) * on, 0, .7), (band(.95, 90, 700) * on, 0, .3), (puff(), .93, 1), (sweep(.9, 98, 44) * env(.9, .01, 4), .93, .5)), .8, .35, 2200)
+    if k == 2: return room(mix((band(.95, 200, 2400) * on, 0, .45), (puff(1.1), .93, 1), (pad(1.9, [(110, 1), (164.8, .5)]) * line(1.9, (0, 1), (1.9, 0)) ** 2, .93, .45), (sweep(1.9, 165, 82, .7) * env(1.9, .02, 4), .95, .35)), .9, .4, 2200)
+    return room(mix((band(.95, 150, 1200) * on, 0, .3), (puff(.9), .93, 1), (modes(2.2, [(82.4, 1, .8), (164.6, .5, .5), (247, .25, .3), (331, .12, .2)], .004), .95, .8)), 1.0, .4, 1500)
+
+def redlamp(k):       # 붉은 등이 켜짐: 0.6초에 환해짐
+    catch = mix((band(.12, 800, 5000) * env(.12, .01, 4), .05, .5), (band(.7, 80, 900) * line(.7, (0, 0), (.15, 1), (.7, 0)), .50, .9))
+    if k == 1: return room(mix((catch, 0, 1), (pad(2.8, [(146.8, .8), (220, .7), (293.7, .4)], .003) * line(2.8, (0, 0), (.5, 1), (2.8, 0)), .55, .7)), 1.0, .4, 2600)
+    if k == 2: return room(mix((catch, 0, .9), *[(pluck(hz(n), 2.0), .60 + i * .10, .6) for i, n in enumerate((50, 57, 62, 66, 69))]), 1.1, .45, 3000)
+    return room(mix((catch, 0, 1.2), (crackle(2.0, 16), .7, .5), (sweep(1.6, 60, 73) * hump(1.6), .5, .4)), .5, .2, 2500)
+
+WIN = (0, .22, .55, .92, 1.35, 1.55, 1.95, 2.25, 2.75, 3.15, 3.45)   # 견본 영상에서 창문이 켜지는 때
+def windows(k):       # 창문이 하나씩 켜짐
+    up = (62, 57, 66, 69, 62, 74, 69, 66, 74, 78, 81)
+    lit = lambda v: v * mix((band(.10, 150, 1300) * env(.10, .012, 5), 0, 1), (thud(150, .08), 0, .3))
+    if k == 1: return room(mix(*[(pluck(hz(n - 12), 1.3), at, .5 + .02 * i) for i, (at, n) in enumerate(zip(WIN, up))]), 1.0, .4, 2800)
+    if k == 2: return room(mix(*[(lit(U(.8, 1)), at, .8) for at in WIN], *[(modes(.7, [(hz(n - 12), 1, .22), (hz(n), .2, .1)], .015), at, .35) for at, n in zip(WIN, up)]), .5, .25, 2400)
+    d = 5.2; x = [(pad(d - at, [(hz(n - 12), 1)], .003, .6, .2) * line(d - at, (0, 0), (.5, 1), (d - at - 1.2, 1), (d - at, 0)), at, .20) for at, n in zip(WIN[::2], (50, 57, 62, 66, 69, 74))]
+    return room(mix(*x, *[(lit(.8), at, .3) for at in WIN]), 1.0, .35, 2600)
+
+def coffin(k):        # 관을 내려놓고 뚜껑을 덮음: 0.1초 쿵, 0.6~1.7초 밀림, 1.75초 덮임
+    f, lo, hi, w = ((80, 250, 1500, 190), (58, 160, 900, 130), (105, 400, 2600, 250))[k - 1]
+    s = band(1.1, lo, hi) * (.55 + .45 * np.abs(np.sin(np.pi * np.cumsum(np.linspace(26, 48, int(1.1 * SR))) / SR))) * hump(1.1, .5)
+    return room(mix((thud(f, .4), .1, 1), (wood(w, .22), .1, .6), (s, .6, .42), (thud(f * 1.15, .25), 1.75, .7), (wood(w * 1.2, .15), 1.75, .5)), .7, .35, 2000)
+
+def night(k):         # 밤 풀벌레 (도는 소리)
+    d = 9.0; t = T(d); x = [(band(d, 150, 700) * (.6 + .4 * np.sin(2 * np.pi * t / 4.0)), 0, .12 if k != 2 else .6)]
+    if k in (1, 3):
+        for f, rate, ph, v in ((3900, 2.1, 0, .22), (4350, 1.7, 1.2, .14)):
+            trill = np.maximum(0, np.sin(2 * np.pi * 27 * t)) * np.maximum(0, np.sin(2 * np.pi * rate / 2 * t + ph)) ** 2
+            x.append((np.sin(2 * np.pi * f * t) * trill, 0, v * (1 if k == 1 else .5)))
+    if k in (2, 3):
+        o = lambda v: v * mix((sweep(.28, 400, 370) * hump(.28), 0, .8), (sweep(.6, 385, 345, .6, .01, 7) * hump(.6, .8), .42, 1))
+        x += [(room(o(1), 1.0, .6, 1500), 2.6, .4 if k == 2 else .3)]
+    return loop(mix(*x)[:int(d * SR)])
+
+def hide(k):          # 얼른 등을 가리고 숨음
+    if k == 1: return mix((rustle(.28, 700, 4500, 10), 0, .8), (modes(.1, [(1350, 1, .018), (2050, .5, .012)]), .16, .3), (thud(130, .1), .22, .4))
+    if k == 2: return mix((whoosh(.26, 250, 2600), 0, .8), (puff(.6), .14, .7))
+    return mix((band(.09, 500, 3500) * env(.09, .006, 5), 0, .7), (band(.09, 400, 3000) * env(.09, .006, 5), .13, .8), (rustle(.18, 600, 3500, 6), .16, .6))
+
+ONE = .105   # 짧은 소리의 크기 (건물 소리와 같음)
+JOBS = {  # 파일 이름: (함수, 크기, 도는 소리인가)
+    "gust": (gust, .08, 0), "oathlamp": (oathlamp, .068, 0), "shadow": (shadow, .095, 0), "door": (door, .085, 0), "doorshut": (doorshut, .09, 0),
+    "hoofs": (hoofs, .085, 0), "hoofsgo": (lambda k: hoofs(k, True), .075, 0), "coin": (flip, .065, 0), "toss9": (toss, .075, 0), "toss8": (lambda k: toss(k, .8), .075, 0),
+    "toss6": (lambda k: toss(k, .6), .07, 0), "recall": (recall, .08, 0), "campfire": (campfire, .032, 1), "paper": (paper, .07, 0), "fall": (fall, .1, 0),
+    "smile": (smile, .1, 0), "gate": (gate, .1, 0), "lampdie": (lampdie, .085, 0), "redlamp": (redlamp, .085, 0), "windows": (windows, .075, 0),
+    "coffin": (coffin, .09, 0), "night": (night, .022, 1), "hide": (hide, .07, 0)}
+
+def finish(x, loud, looped):
+    x = x - x.mean(); x = x * (loud / B.loudness(x))
+    x = np.where(np.abs(x) > .6, np.sign(x) * (.6 + .3 * np.tanh((np.abs(x) - .6) / .3)), x)
+    if looped: return x
+    keep = np.nonzero(np.abs(x) > .003)[0]; x = x[:keep[-1] + 1]
+    n = min(len(x), int(.06 * SR)); x[-n:] *= np.linspace(1, 0, n)
+    return x
+
+if __name__ == "__main__":
+    out = sys.argv[1] if len(sys.argv) > 1 else "."
+    os.makedirs(out, exist_ok=True)
+    for name, (fn, loud, looped) in JOBS.items():
+        for k in (1, 2, 3):
+            seed = "hoofs" if name == "hoofsgo" else "toss" if name[:4] == "toss" else name
+            B.R = np.random.default_rng(zlib.crc32(f"{seed}{k}".encode()))
+            x = finish(fn(k), loud, looped)
+            with wave.open(os.path.join(out, f"{name}_{k}.wav"), "wb") as w:
+                w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+                w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
+            f = np.abs(np.fft.rfft(x)) ** 2; fr = np.fft.rfftfreq(len(x), 1 / SR); c = np.cumsum(f) / f.sum()
+            print(f"{name:9s}{k} {len(x) / SR:5.2f}s peak {np.abs(x).max():.2f} loud {B.loudness(x):.3f}  50% {fr[np.searchsorted(c, .5)]:5.0f}Hz 90% {fr[np.searchsorted(c, .9)]:5.0f}Hz")
