@@ -14,6 +14,9 @@ const RESCUE_BATTLE: String = "res://data/encounters/dark/rescue_%s.tres"
 ## 시험판 줄의 나머지 셋: 단추 이름 · 글 · 전투
 const RESCUES: Array[Array] = [["TitleRescueBram", "하겐", "bram"], ["TitleRescueKas", "카스", "kas"], ["TitleRescueSera", "세라", "sera"], ["TitleRescueElin", "엘린", "elin"]]
 
+## 2막 전투 시험판 (docs/changes/act2-battle-trials.md)
+const ACT2_BATTLE: String = "res://data/encounters/dark/act2_%s.tres"
+
 ## 시험판 · 개발용 줄을 보일지. 보통은 숨기고, 개발 빌드에서 debug_menu (F10)로 켜고 끔. --dev나 --script (테스트)로 뜨면 처음부터 보임
 static var dev_lines: bool = OS.is_debug_build() and _asked_for_dev()
 
@@ -26,6 +29,7 @@ var _bgm: Button
 
 
 func _ready() -> void:
+	GameStore.now.use_saves("")  # 2막 시험판에서 돌아왔으면 본편 저장으로
 	GameStore.now.dungeon = null  # 일시정지 메뉴로 나온 던전 시험판도 여기서 끝 (C-324)
 	_art = TitleArt.new()
 	_art.name = "TitleArt"
@@ -74,9 +78,10 @@ func _make_menu() -> void:
 	resume.disabled = GameStore.now.continue_info() == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
 	if dev_lines:
-		_item("초기 전투", "TitleOpening", _opening_battle)
+		_trial_row()
 		_rescue_row()
-		_item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
+		_act2_row()
+		_act2_start_row()
 	var load_item: Button = _item("불러오기", "TitleLoad", _open_page.bind("load"))
 	load_item.disabled = GameStore.now.save_slots().is_empty()
 	_item("환경설정", "TitleSettings", _open_page.bind("settings"))
@@ -111,6 +116,58 @@ func _rescue_row() -> void:
 		var b: Button = _item(one[1], one[0], _rescue_trial.bind(one[2]))
 		_items.erase(b)
 		b.reparent(row)
+
+
+## 초기 전투와 던전 시험판을 한 줄에 (줄이 많아 메뉴가 창 아래로 넘치지 않게)
+func _trial_row() -> void:
+	var row := HBoxContainer.new()
+	var first: Button = _item("초기 전투", "TitleOpening", _opening_battle)
+	_menu.add_child(row)
+	first.reparent(row)
+	var second: Button = _item("던전 (시험판) · 꺼지지 않는 납골당", "TitleDungeon", _dungeon_trial)
+	_items.erase(second)
+	second.reparent(row)
+
+
+## 2막 전투 시험판도 한 줄에 (위아래 이동은 내던지기만)
+func _act2_row() -> void:
+	var row := HBoxContainer.new()
+	var first: Button = _item("2막 전투 (시험판) · 내던지기", "TitleAct2Throw", _act2_trial.bind("throw"))
+	_menu.add_child(row)
+	first.reparent(row)
+	var second: Button = _item("등 훔치기", "TitleAct2Lantern", _act2_trial.bind("lantern"))
+	_items.erase(second)
+	second.reparent(row)
+	var third: Button = _item("새 스킬 넷", "TitleAct2Skills", _act2_trial.bind("skills"))
+	_items.erase(third)
+	third.reparent(row)
+	var fourth: Button = _item("도망 막기", "TitleAct2Catch", _act2_trial.bind("catch"))
+	_items.erase(fourth)
+	fourth.reparent(row)
+
+
+## 「2막 시작」: 1막을 평균치로 막 이긴 판으로. 저장은 본편과 따로 둠 (GameStore.use_saves)
+func _act2_start_row() -> void:
+	var row := HBoxContainer.new()
+	var first: Button = _item("2막 시작 (시험판) · 1막 엔딩부터", "TitleAct2Ending", _act2_start.bind(true))
+	_menu.add_child(row)
+	first.reparent(row)
+	var others: Array[Button] = [_item("다음 날 아침부터", "TitleAct2Morning", _act2_start.bind(false)), _item("거짓말한 판", "TitleAct2Lied", _act2_start.bind(false, true))]
+	if GameStore.now.has_act2_trial():
+		others.append(_item("하던 곳부터", "TitleAct2Continue", _act2_continue))
+	for b in others:
+		_items.erase(b)
+		b.reparent(row)
+
+
+func _act2_start(ending: bool, lied: bool = false) -> void:
+	GameStore.now.start_act2_trial(ending, lied)
+	get_tree().change_scene_to_file(GameStore.now.run_scene())
+
+
+func _act2_continue() -> void:
+	if GameStore.now.continue_act2_trial():
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
 
 
 func _item(text: String, node_name: String, on_press: Callable) -> Button:
@@ -161,6 +218,13 @@ func _opening_battle() -> void:
 func _rescue_trial(who: String) -> void:
 	GameStore.now.end_run()
 	GameStore.now.selected_encounter = load(RESCUE_BATTLE % who)
+	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
+
+
+## 2막 전투 하나만 먼저 해 보는 시험판. 저장은 안 건드리고, 끝나면 시작 화면으로
+func _act2_trial(id: String) -> void:
+	GameStore.now.end_run()
+	GameStore.now.selected_encounter = load(ACT2_BATTLE % id)
 	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 

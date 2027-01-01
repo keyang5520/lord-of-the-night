@@ -112,7 +112,7 @@ func _run() -> void:
 		if _focused() == "TitleLoad":
 			break
 		passed.append(_focused())
-	_check(passed.has("TitleRescue") and passed.has("TitleDungeon") and _focused() == "TitleLoad", "↓ 를 계속 누르면 시험판 줄들을 지나 불러오기 (%s)" % [passed])
+	_check(passed.has("TitleRescue") and passed.has("TitleAct2Ending") and _focused() == "TitleLoad", "↓ 를 계속 누르면 시험판 줄들을 지나 불러오기 (%s)" % [passed])
 	await _key(KEY_ENTER)
 	await _frames(3)
 	_check(PauseMenu.is_open() and _find("Load_auto") != null, "Enter → 불러오기 창")

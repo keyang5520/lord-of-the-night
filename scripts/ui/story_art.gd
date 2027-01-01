@@ -11,6 +11,14 @@ const BACKS: Dictionary = {
 	"cellar": ["res://assets/pixel/story/cellar.png", Color.WHITE],
 	"village_night": ["res://assets/pixel/story/gate_home.png", Color.WHITE],
 	"gate_home": ["res://assets/pixel/story/gate_home.png", Color.WHITE],
+	"gate_day": ["res://assets/pixel/story/gate_day.png", Color.WHITE],
+	"gate_dawn": ["res://assets/pixel/story/gate_dawn.png", Color.WHITE],
+	"cloister": ["res://assets/pixel/story/cloister.png", Color.WHITE],
+	"cloister_candle": ["res://assets/pixel/story/cloister_candle.png", Color.WHITE],
+	"fort_hall": ["res://assets/pixel/story/fort_hall.png", Color.WHITE],
+	"kale_day": ["res://assets/pixel/story/kale_day.png", Color.WHITE],
+	"kale_dawn": ["res://assets/pixel/story/kale_dawn.png", Color.WHITE],
+	"ward": ["res://assets/pixel/story/ward.png", Color.WHITE],
 	"gate_stone": ["res://assets/pixel/story/gate_stone.png", Color.WHITE],
 	"hall": ["res://assets/pixel/story/hall.png", Color.WHITE],
 	"march": ["res://assets/pixel/story/march.png", Color.WHITE],
@@ -60,9 +68,9 @@ static func draw(ci: CanvasItem, view: Vector2, bg: String, t: float, opts: Dict
 	match bg:
 		"supper":
 			_supper(ci, t, opts)
-		"gate_home":
+		"gate_home", "gate_day", "gate_dawn":
 			if bool(opts.get("hung", false)):
-				glow(ci, Vector2(288, 104), 116.0, EMBER, 0.6 + 0.03 * sin(t * 6.0))
+				glow(ci, Vector2(288, 104), 116.0, EMBER, (0.6 if bg != "gate_day" else 0.25) + 0.03 * sin(t * 6.0))
 				gate_lamp(ci, "lamp", Vector2(240, 44), "red", 10.0 + t)
 		"cellar":
 			_cellar(ci, t, int(opts.get("lit", 0)), float(opts.get("fresh", 1.0)))

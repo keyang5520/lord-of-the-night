@@ -384,6 +384,7 @@ func _process(delta: float) -> void:
 	if _unlock_bubble_left > 0.0:
 		_unlock_bubble_left -= delta
 		unlock_bubble.visible = _unlock_bubble_left > 0.0
+	EveningFlow.check_act2(self)  # 2막의 아침 장면
 	EveningFlow.check_baron_envoy(self)  # C-136: 4일 남작의 사자 (상인보다 먼저)
 	EveningFlow.check_merchant(self)
 	_check_wanderers()

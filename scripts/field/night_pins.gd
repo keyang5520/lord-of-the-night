@@ -99,6 +99,93 @@ func clear_east_road() -> void:
 				night.pins.erase(at)
 
 
+## 2막에 열린 땅 (Act2Plan): 처음 걷는 줄기에는 싸움이 없고, 아직 안 훔친 등이 있으면 그 거점에 등 훔치기 핀
+func place_lamp() -> void:
+	var night: NightMapLogic = _n()
+	for realm: String in Act2Plan.ORDER:
+		if Act2Plan.road_of(night.flags, realm) == "":
+			continue
+		var land: Dictionary = Act2Plan.land(realm)
+		for at: String in night.pins.keys():
+			if night.site_realm(at) == realm and night.quiet_road(at) and (not (night.pins[at] as Dictionary).has("dark_stage") and night.is_battle_pin(night.pins[at]) or night.must_choose_event(night.pins[at]) != null):
+				night.pins.erase(at)
+		_place_duel(realm)
+		if Act2Plan.lamp_of(night.flags, realm) != "":
+			continue
+		for at: String in night.pins.keys():  # 첫 밤에는 떠도는 늑대 무리도 비켜 줌
+			if night.site_realm(at) == realm and String(night.pins[at].kind) == "wolfpack":
+				night.pins.erase(at)
+		var pin: Dictionary = make_pin("lamp", String(land.lamp_site), [] as Array[NightEventData])
+		pin.battles = (land.battles as Array).duplicate()
+		pin.level = int(land.level)
+		pin.mult = (land.mult as Array).duplicate()
+		pin.title = String(land.pin_title)
+		pin.lamp = realm
+		night.pins[String(land.lamp_site)] = pin
+
+
+## 2막: 내가 직접 맞는 행렬 · 되찾을 땅 (그 땅 14칸) / 24일의 백야 요새
+func place_march(run: RunState) -> void:
+	var night: NightMapLogic = _n()
+	var going: String = String(night.flags.get(Flags.ACT2_GO, ""))
+	if going != "":
+		var retake: bool = night.flags.has(Flags.ACT2_TAKEN + going)
+		var row: Dictionary = (Act2Plan.MARCH.retake if retake else Act2Plan.MARCH.raid as Dictionary).duplicate(true)
+		row.site = Act2Plan.land(going).lamp_site
+		row.stage = Act2Plan.land(going).stage
+		if not retake:  # 행렬을 직접 맞는 판은 심판관 하나 더
+			row.battles[0] = String(row.battles[0]) + "|hunter_knight"
+		_land_pin(going, row, "land_raid")
+		night.pins[String(row.site)].keep = not retake
+	if Act2Plan.date(run) >= 24 and not night.flags.has(Flags.ACT2_DONE):
+		for at: String in night.pins.keys():  # 요새로 가는 길에는 꼭 골라야 하는 사건 (순찰대 등)도 없음
+			if night.site_realm(at) == "east" and night.quiet_road(at) and night.must_choose_event(night.pins[at]) != null:
+				night.pins.erase(at)
+		var fort: Dictionary = make_pin("fortress", String(Act2Plan.FORT.site), [] as Array[NightEventData])
+		fort.battles = (Act2Plan.FORT.battles as Array).duplicate()
+		fort.battles[0] = Act2Plan.fort_gate(night.flags)  # 북쪽 준비: 성문의 적 하나 줄임
+		if Act2Plan.mirror_lands(night.flags).contains(Act2Plan.OCCUPY):  # 점령한 땅마다 둘째 판에 기사 하나
+			for i in Act2Plan.mirror_lands(night.flags).count(Act2Plan.OCCUPY):
+				fort.battles[1] = String(fort.battles[1]) + "|road_patrol"
+		fort.level = int(Act2Plan.FORT.level)
+		fort.mult = (Act2Plan.FORT.mult[0] as Array).duplicate()
+		fort.title = String(Act2Plan.FORT.title)
+		fort.index = clampi(int(night.flags.get(Flags.ACT2_FORT_AT, 0)), 0, 2)  # 넘은 판은 기억함
+		night.pins[String(Act2Plan.FORT.site)] = fort
+
+
+## 2막의 결판: 17칸 경비 (공포의 길이면 달아나고 없음) → 23칸 주인
+func _place_duel(realm: String) -> void:
+	var night: NightMapLogic = _n()
+	var land: Dictionary = Act2Plan.land(realm)
+	for at: String in [String(land.guard.site), String(land.duel.site)]:
+		night.pins.erase(at)
+	var stage: String = Act2Plan.duel_stage(night.flags, realm)
+	if stage == "":
+		return
+	var feared: bool = String(night.flags.get(Flags.RULE_PATH, "")) == "fear" or Act2Plan.lamp_of(night.flags, realm) == Act2Plan.ASKED  # 정문으로 간 땅도 경비가 비켜 있음
+	if stage == "guard":
+		_land_pin(realm, land.guard, "land_open" if feared else "land_guard")
+	_land_pin(realm, land.duel, "land_lord")
+	if (land.guard as Dictionary).has("more") and Act2Plan.lamp_of(night.flags, realm) == Act2Plan.MISSED:  # 등을 못 지켰으면 기사 둘이 더 (공포로 경비를 건너뛰면 주인전에)
+		var where: String = String(land.duel.site) if feared else String(land.guard.site)
+		if night.pins.has(where) and not (night.pins[where].battles as Array).is_empty():
+			night.pins[where].battles[0] = String(night.pins[where].battles[0]) + "|" + String(land.guard.more)
+
+
+func _land_pin(realm: String, row: Dictionary, kind: String) -> void:
+	var night: NightMapLogic = _n()
+	var pin: Dictionary = make_pin(kind, String(row.site), [] as Array[NightEventData])
+	if kind != "land_open":
+		pin.battles = (row.battles as Array).duplicate()
+	pin.level = int(row.level)
+	pin.mult = (row.mult as Array).duplicate()
+	pin.title = String(row.title)
+	pin.land = realm
+	pin.land_stage = String(row.stage)
+	night.pins[String(row.site)] = pin
+
+
 ## (구출 · 준비 · 요나스를 놓은 뒤에 부름) 채운 보통 무리 가운데 둘에 이름과 정해진 보상을 붙임. 가까운 자리부터, 이미 다른 이름이 있는 핀은 안 건드림
 func place_lanes() -> void:
 	var night: NightMapLogic = _n()

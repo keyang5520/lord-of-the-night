@@ -44,7 +44,7 @@ static func is_open() -> bool:
 
 ## 창을 띄움. opts: yes_text · no_text · yes_name · no_name · no_only (버튼 하나 = 「아니오」 자리, 글은 no_text) ·
 ## extra (질문 아래 · 버튼 위에 붙일 Control 배열) · after (버튼 아래에 붙일 Control 배열) · width ·
-## locked (버튼으로만 닫힘: Esc · 창 밖 클릭은 아무 일 없음)
+## danger (되돌릴 수 없는 「예」: 분홍) · locked (버튼으로만 닫힘: Esc · 창 밖 클릭은 아무 일 없음)
 static func ask(question: String, notes: Array = [], on_yes: Callable = Callable(), on_no: Callable = Callable(), opts: Dictionary = {}) -> ConfirmBox:
 	close_any()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -121,7 +121,9 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	if not opts.get("no_only", false):
 		yes_button = _button(String(opts.get("yes_text", "예")), String(opts.get("yes_name", "ConfirmYes")))
 		if _bright:
-			CozyTheme.style_button(yes_button, CozyTheme.MINT)
+			CozyTheme.style_button(yes_button, CozyTheme.PINK if opts.get("danger", false) else CozyTheme.MINT)
+			if opts.get("danger", false):
+				yes_button.add_theme_color_override("font_color", CozyTheme.ROSE)
 		yes_button.pressed.connect(func() -> void: close(true))
 		buttons.add_child(yes_button)
 	no_button = _button(String(opts.get("no_text", "아니오")), String(opts.get("no_name", "ConfirmNo")))

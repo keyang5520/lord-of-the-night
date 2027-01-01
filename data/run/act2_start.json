@@ -1,0 +1,412 @@
+{
+	"_comment": "「2막 시작 (시험판)」: 1막 결전을 막 이긴 12일 밤. 값은 tests/play_act1.gd (boost=0, 씨앗 1 ~ 4)로 1막을 네 판 끝까지 돌린 평균 (2027-01-01, 네 판 모두 12일 승리). 다르게 둔 것: 집 (자동 플레이는 움막만 40채) · 세라와 엘린의 레벨 (재 보니 2 · 4, 자동 플레이가 늘 같은 셋만 데려감) · 식당 음식 (재 보니 0 ~ 3)",
+	"title": "2막 시작 · 1막 평균치",
+	"info": [
+		"12일 밤 결전 승리 직후",
+		"영주 Lv9 · 동료 다섯 · 영지민 37명"
+	],
+	"day": 13,
+	"nights_done": 12,
+	"stage": 2,
+	"lord": {
+		"level": 9,
+		"accessory": "silvermane_fur"
+	},
+	"hunters": [
+		{
+			"star": 2,
+			"job": "warrior",
+			"name": "브란",
+			"named": "h_brann",
+			"level": 9,
+			"traits": [
+				"h_sturdy"
+			]
+		},
+		{
+			"star": 2,
+			"job": "archer",
+			"name": "하겐",
+			"named": "h_bram",
+			"level": 8,
+			"traits": [
+				"h_nimble"
+			]
+		},
+		{
+			"star": 2,
+			"job": "assassin",
+			"name": "카스",
+			"named": "h_kas",
+			"level": 8,
+			"traits": [
+				"h_vampiric"
+			]
+		},
+		{
+			"star": 2,
+			"job": "archer",
+			"name": "세라",
+			"named": "h_sera",
+			"level": 5,
+			"traits": [
+				"h_vital"
+			]
+		},
+		{
+			"star": 2,
+			"job": "healer",
+			"name": "엘린",
+			"named": "h_elin",
+			"level": 5,
+			"traits": [
+				"h_quick_heal"
+			]
+		}
+	],
+	"story": {
+		"estate_name": "잿불령",
+		"rescued": {
+			"h_brann": 1,
+			"h_bram": 2,
+			"h_kas": 3,
+			"h_sera": 4,
+			"h_elin": 9
+		},
+		"wins": {
+			"h_bram": 32,
+			"h_brann": 33,
+			"h_kas": 29,
+			"h_sera": 2,
+			"h_elin": 2
+		},
+		"cough": "",
+		"taste": "plenty",
+		"refugees": "all",
+		"trap": "cleared",
+		"audit_night": "dine",
+		"vanguard": "held"
+	},
+	"residents": {
+		"total": 35,
+		"wanderers": 3,
+		"satiety": 60,
+		"fatigue": 30,
+		"blood_vol": 100
+	},
+	"suspicion": 24,
+	"buildings": [
+		{
+			"id": "carpenter",
+			"count": 1
+		},
+		{
+			"id": "hunters_guild",
+			"count": 1
+		},
+		{
+			"id": "smithy",
+			"count": 1
+		},
+		{
+			"id": "canteen",
+			"count": 1
+		},
+		{
+			"id": "storehouse",
+			"count": 1
+		},
+		{
+			"id": "house",
+			"count": 14
+		},
+		{
+			"id": "hovel",
+			"count": 10
+		},
+		{
+			"id": "lumber_yard",
+			"count": 1
+		},
+		{
+			"id": "quarry",
+			"count": 1
+		},
+		{
+			"id": "sawmill",
+			"count": 1
+		},
+		{
+			"id": "brick_kiln",
+			"count": 1
+		},
+		{
+			"id": "farm",
+			"count": 2
+		},
+		{
+			"id": "forager_hut",
+			"count": 1
+		},
+		{
+			"id": "herb_hut",
+			"count": 1
+		},
+		{
+			"id": "tax_office",
+			"count": 1
+		},
+		{
+			"id": "shop",
+			"count": 1
+		}
+	],
+	"canteen": {
+		"dish": "porridge",
+		"servings": 40
+	},
+	"resources": {
+		"gold": 285,
+		"blood": 138,
+		"wood": 44,
+		"stone": 45,
+		"plank": 44,
+		"brick": 45,
+		"steel": 16,
+		"grain": 21,
+		"flour": 3,
+		"beast_sinew": 2,
+		"faded_scripture": 9,
+		"ledger_scrap": 29,
+		"ore_husk": 6,
+		"soul_ash": 3,
+		"realm_mark": 1
+	},
+	"items": {
+		"hide": 26,
+		"wolf_fang": 24,
+		"bone": 10,
+		"ash_fur": 3,
+		"herb": 3,
+		"silver_shard": 3,
+		"temper_stone": 1,
+		"gold_tooth_shard": 1
+	},
+	"research": {
+		"open": true,
+		"level": 2,
+		"done": [
+			"farming",
+			"bellows",
+			"woodwork",
+			"home_expand_1",
+			"kiln",
+			"store_mid",
+			"millstone",
+			"blood_jar",
+			"blood_altar",
+			"forage",
+			"care",
+			"trade",
+			"harvest_1",
+			"home_improve_1",
+			"mass_housing",
+			"refine_1",
+			"oven",
+			"harvest_2",
+			"fishing",
+			"home_improve_2"
+		]
+	},
+	"audit": {
+		"studied": [
+			"crest",
+			"mother",
+			"river"
+		],
+		"study_day": 6,
+		"envoy": "polite"
+	},
+	"night": {
+		"reveal": [
+			{
+				"realm": "east",
+				"trunk_to": 23,
+				"branches": false
+			},
+			{
+				"realm": "west",
+				"trunk_to": 6,
+				"branches": true
+			},
+			{
+				"realm": "south",
+				"trunk_to": 4,
+				"branches": false
+			},
+			{
+				"realm": "north",
+				"trunk_to": 4,
+				"branches": false
+			}
+		]
+	},
+	"act1_end": {
+		"finale": [
+			"h_brann",
+			"h_bram",
+			"h_kas"
+		],
+		"hearts": {
+			"e_t5": "evolve:dh_bless"
+		},
+		"rule_scale": 57,
+		"flags": {
+			"alibi": "sick",
+			"arrived:east": true,
+			"arrived:north": true,
+			"arrived:south": true,
+			"arrived:west": true,
+			"audit7:alibi": "vouched",
+			"audit7:asked": true,
+			"baron_walk": 2,
+			"base_open:e_t14": true,
+			"base_open:e_t7": true,
+			"clouds:road": true,
+			"clue:west_tutorial:1": true,
+			"clue:west_tutorial:2": true,
+			"clue:west_tutorial:3": true,
+			"errand:d11": "a",
+			"errand:d2": "a",
+			"errand:d3": "a",
+			"errand:d4": "a",
+			"errand:fin": "a",
+			"errand_day:d11": "11",
+			"errand_day:d2": "2",
+			"errand_day:d3": "3",
+			"errand_day:d4": "4",
+			"errand_day:fin": "12",
+			"errand_done:d11": true,
+			"errand_done:d2": true,
+			"errand_done:d3": true,
+			"errand_done:d4": true,
+			"errand_done:fin": true,
+			"first_meal_told": true,
+			"first_out": 1,
+			"gate:east": true,
+			"gate_fixed": true,
+			"heard:fang_den": true,
+			"hired_night": 11,
+			"jonas": "spared",
+			"jonas_day": 4,
+			"jonas_end": "dream",
+			"late:after": "stay",
+			"late:eyes": "cover",
+			"late:varg": "back",
+			"lie:drunk": 0,
+			"lie:end:witness": "soft",
+			"lie:said:mirror": "sick",
+			"lie:said:window": "sick",
+			"lie:said:wine": "sick",
+			"main:box": true,
+			"main:open1": true,
+			"opening:day2_ready": true,
+			"opening:p_howl": true,
+			"opening:p_pack": true,
+			"opening:p_rest": true,
+			"opening:p_wolves": true,
+			"opening:pack_open": true,
+			"prep10:bond": "h_brann",
+			"prep10:powder": true,
+			"prep10_pick": "bond:h_brann",
+			"road10_day": 10,
+			"seen:castle": true,
+			"seen:e_b0_1": true,
+			"seen:e_b0_2": true,
+			"seen:e_b1_1": true,
+			"seen:e_t1": true,
+			"seen:e_t10": true,
+			"seen:e_t11": true,
+			"seen:e_t12": true,
+			"seen:e_t13": true,
+			"seen:e_t14": true,
+			"seen:e_t15": true,
+			"seen:e_t16": true,
+			"seen:e_t17": true,
+			"seen:e_t18": true,
+			"seen:e_t19": true,
+			"seen:e_t2": true,
+			"seen:e_t20": true,
+			"seen:e_t21": true,
+			"seen:e_t22": true,
+			"seen:e_t23": true,
+			"seen:e_t3": true,
+			"seen:e_t4": true,
+			"seen:e_t5": true,
+			"seen:e_t9": true,
+			"seen:n_b0_1": true,
+			"seen:n_t1": true,
+			"seen:p_howl": true,
+			"seen:n_t2": true,
+			"seen:n_t3": true,
+			"seen:n_t4": true,
+			"seen:s_t1": true,
+			"seen:s_t2": true,
+			"seen:s_t3": true,
+			"seen:s_t4": true,
+			"seen:w_b0_1": true,
+			"seen:w_b1_1": true,
+			"seen:w_b1_2": true,
+			"seen:w_b1_3": true,
+			"seen:w_t1": true,
+			"seen:w_t2": true,
+			"seen:w_t3": true,
+			"seen:w_t4": true,
+			"seen:w_t5": true,
+			"seen:w_t6": true,
+			"seen:w_tw2_1": true,
+			"shown:e_t17": true,
+			"shown:e_t23": true,
+			"shown:e_t3": true,
+			"shown:e_t4": true,
+			"shown:h_fang_den": true,
+			"shown:n_t3": true,
+			"shown:n_t4": true,
+			"shown:s_t4": true,
+			"shown:w_b0_1": true,
+			"shown:w_b0_2": true,
+			"shown:w_b0_3": true,
+			"shown:w_t6": true,
+			"slain:e_t17": true,
+			"slain:e_t5": true,
+			"slain:w_t5": true,
+			"supper12": true,
+			"told:gallows": true,
+			"told:h_elin:9": true,
+			"told:h_kas:3": true,
+			"told:h_sera:4": true,
+			"told:jonas": true,
+			"told:kas_ledger": true,
+			"told:kas_valere": true,
+			"told:long_work": true,
+			"told:mule": true,
+			"vanguard": "held",
+			"varg_coin": "back",
+			"varg_road": true
+		},
+		"edicts": {
+			"equipped": [
+				"guild_charter",
+				"forge_ember",
+				"mirror_edict",
+				"busy_hands",
+				"undying_coffin"
+			],
+			"drawer": [
+				"supply_line",
+				"bonfire_festival",
+				"benevolent_lord"
+			]
+		}
+	}
+}

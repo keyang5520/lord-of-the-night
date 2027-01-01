@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="DarkStageData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/dark/dark_stage_data.gd" id="1_u0mw6"]
+
+[resource]
+script = ExtResource("1_u0mw6")
+id = "fort_3"
+display_name = "백야 요새 — 백야등 앞 (3)"
+region = "fort"
+site = "fort"
+pin_kinds = PackedStringArray()
+backdrop = "fort_lamp"
+light_kinds = PackedStringArray("campfire", "campfire", "campfire")
+light_spots = PackedVector2Array(560, 160, 660, 250, 580, 350)
+light_radii = PackedFloat32Array(140, 150, 140)
+cloud_spots = PackedFloat32Array()
+flags = PackedStringArray()
+web_spots = PackedVector2Array()
+web_radii = PackedFloat32Array()
+ally_spots = PackedVector2Array(280, 215, 290, 300, 200, 255, 215, 180)
+enemy_spots = PackedVector2Array(680, 250, 560, 170, 580, 340, 640, 200, 640, 310)
+enemy_roles = PackedStringArray("boss", "", "", "", "")

@@ -125,7 +125,7 @@ func answer() -> bool:
 		return true
 	for id in ANSWERS:
 		var skill: SkillData = DarkLordAi.skill_of(logic, id)
-		if skill == null or not answered_by(id) or logic.skill_block_reason(skill, by if logic.skill_target_kind(skill) == "enemy" else null) != "":
+		if skill == null or not answered_by(id) or logic.skill_block_reason(skill, by if logic.skill_target_kind(skill) in ["enemy", "throw", "drag"] else null) != "":
 			continue
 		if id == "dh_bless" and at != null and at.haste > left:  # 이미 버틸 준비가 됨
 			return false

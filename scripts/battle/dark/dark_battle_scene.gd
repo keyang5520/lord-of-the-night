@@ -60,6 +60,8 @@ var _painted: Array[Control] = []
 ## 붙는 자리 6곳 (왼쪽 위 tl · 가운데 위 tc · 오른쪽 위 tr · 아래 bl bc br): 창 비율이 달라도 그 귀퉁이에 붙음
 var _corners: Dictionary = {}
 var foe_line: DarkHud.Art
+## 왼쪽 위 칸에 맞게 줄인 전투 이름
+var _foe_title: String = ""
 var witness: DarkHud.Art
 var _orders: HBoxContainer
 var _lord_panel: DarkHud.Art
@@ -93,6 +95,7 @@ var auto_button: Button
 var quick: bool = false
 var hold_button: Button
 var subdue_button: Button
+var still_button: Button
 var item_box: Control
 ## 한 획 (끌어 긋기): 끄는 중인가 · 시작 자리. 갈증 게이지 · 본모습 버튼 (6번 키)
 var line_on: bool = false
@@ -109,6 +112,13 @@ var _form_wait: bool = false
 var _skills_box: Control
 var _intro_left: float = 0.0
 var line_from: Vector2 = Vector2.ZERO
+## 내던지기 (2막 시험판): 누르고 있는 적. 당기는 동안에는 line_on
+var throw_unit: DarkUnit = null
+## 사냥 순서 (2막 시험판): 지금까지 찍은 적 · 실 끌기: 누른 자리에서 그 적의 발밑까지
+var order_picks: Array[DarkUnit] = []
+var _string_from: Vector2 = Vector2.ZERO
+## 등 훔치기: 마우스로 등을 누르고 있나
+var _gripping: bool = false
 var form_button: Button
 ## 시작 전투 「붉은달 성의 밤」의 화면 (C-226). 다른 전투는 null
 var opening: DarkOpening = null
@@ -260,6 +270,11 @@ func _build_ui() -> void:
 		_intro_left = INTRO_SECONDS if encounter.intro == "bram_rescue" else 0.0
 		lesson_label.text = "\n".join(battle.dark.prologue_bram_before) if _intro_left > 0.0 else lesson_text
 		add_child(lesson_label)
+		if battle.lesson == "act2_throw":  # 한 번 던져 보면 사라짐
+			lesson_label.visible = gimmick_view == null
+			battle.throw_landed.connect(func(_unit: DarkUnit, _hits: int) -> void:
+				_throw_told = true
+				lesson_label.visible = false)
 	_setup_lesson()
 
 
@@ -309,10 +324,16 @@ func _build_top() -> void:
 		var w: float = ci.size.x / DarkHud.U
 		DarkHud.panel(ci, 0, 0, w, 34)
 		DarkHud.art(ci, DarkHud.GLYPH + "medal_battle.png", 5, 4)
-		DarkHud.text(ci, Vector2(35, 5), encounter.title, DarkHud.INK)
+		DarkHud.text(ci, Vector2(35, 5), _foe_title, DarkHud.INK)
 		DarkHud.text(ci, Vector2(35, 19), "%s · 적 %d" % [battle.stage.display_name, left], DarkHud.SUB))
 	foe_line.name = "PlacePanel"
 	var place_w: float = clampf(maxf(DarkHud.text_width(encounter.title), DarkHud.text_width(battle.stage.display_name + " · 적 00")) + 44.0, 120.0, 250.0)
+	_foe_title = encounter.title
+	for unit in battle.stage_units:
+		if not unit.is_ally() and unit.data.is_boss:
+			_foe_title = DarkHud.fit_names(encounter.title, place_w - 44.0, unit.get_display_name())
+			break
+	_foe_title = DarkHud.fit_names(_foe_title, place_w - 44.0)
 	_place(foe_line, "tl", 8, 6, place_w, 34)
 
 	dawn_bar = DarkHud.Art.new(func(ci: Control) -> void:
@@ -418,6 +439,18 @@ func _build_lord() -> void:
 	form_button.position = Vector2(63, 51) * DarkHud.U
 	form_button.size = Vector2(128, 14) * DarkHud.U
 	_lord_panel.add_child(form_button)
+	if battle.stills:  # 점령한 땅의 등 (2막): 밤마다 땅 하나에 한 번, 전투에 하나
+		var left: int = 1 if GameStore.now.run == null else maxi(Act2Plan.stills(GameStore.now.run).size(), 1)
+		var label: String = "붉은 갓 내리기 · %d"
+		still_button = DarkHud.ArtButton.new(func(ci: Button) -> void:
+			if battle.still_left > 0.0:
+				DarkHud.glow(ci, 0, 0, ci.size.x / DarkHud.U, 16, DarkHud.RED)
+			DarkHud.order(ci, label % (left - int(battle.still_used)), "", battle.still_block() == "", battle.still_block() != ""))
+		still_button.name = "StillButton"
+		still_button.theme = MoonTheme.tip_theme()  # 도움말에 어두운 받침
+		still_button.tooltip_text = "%s초 동안 모든 빛이 멈추고 낚아채기가 ×%s (한 싸움에 하나)" % [BattleOutcome.sec(battle.dark.still_seconds), BattleOutcome.sec(battle.dark.still_snatch)]
+		still_button.pressed.connect(func() -> void: _say("멈춘 동안은 쓸 수 없어요" if paused else battle.use_still()))
+		_place(still_button, "bl", 6, 332, DarkHud.order_width(label % left, ""), 16)
 
 
 ## 아이템 칸: 두 개까지는 영주 판 옆, 더 많으면 위로 쌓음
@@ -488,7 +521,7 @@ func _paint_skill(ci: Button, i: int) -> void:
 	if rescue != null and rescue.waiting() and rescue.runner.learning == skill.id and aim != skill:
 		DarkHud.glow(ci, 0, 0, 51, 60, DarkHud.GOLD)
 	DarkHud.skill(ci, {"id": skill.id, "name": skill.display_name, "evolved": skill.evolved, "number": i + 1, "cost": battle.skill_cost(skill), "blood": battle.carried_blood,
-			"cd": float(battle.skill_cd.get(skill.id, 0.0)), "total": battle.skill_cooldown(skill), "block": battle.skill_block_reason(skill), "aiming": aim == skill})
+			"cd": float(battle.skill_cd.get(skill.id, 0.0)), "total": battle.skill_cooldown(skill), "block": battle.skill_block_reason(skill), "aiming": aim == skill, "full": battle.renamed.has(skill.id) and skill.id.begins_with("dh_")})
 	if _menace_help and _menace_on() and aim != skill and battle.menace.answered_by(skill.id) and battle.skill_block_reason(skill) == "":  # 지금의 노림에 답이 되는 스킬
 		DarkHud.glow(ci, 0, 0, 51, 60, Color(DarkHud.READY, 0.6 + 0.4 * sin(Time.get_ticks_msec() / 130.0)))
 		var way: int = 2 if battle.menace.kind == DarkMenace.Kind.DRAIN else (1 if skill.id == "dh_bless" else 0)
@@ -496,6 +529,10 @@ func _paint_skill(ci: Button, i: int) -> void:
 		DarkHud.box(ci, 1, -14, 49, 14, DarkHud.WELL, DarkHud.READY)
 		DarkHud.art(ci, "ui/" + ["tag_break", "tag_guard", "tag_spend"][way], 3, -12.5)
 		DarkHud.text(ci, Vector2(32, -12), tag, DarkHud.READY, "s", 0, false)
+	elif battle.link_left > 0.0 and battle.link_unit != null and aim != skill and not over and battle.skill_block_reason(skill) == "":  # ★4의 이름을 부름: 지금 쓰면 그 동료가 이어서 움직임
+		DarkHud.glow(ci, 0, 0, 51, 60, Color(DarkHud.READY, 0.55))
+		DarkHud.box(ci, 1, -14, 49, 14, DarkHud.WELL, DarkHud.READY)
+		DarkHud.text(ci, Vector2(25.5, -12), "%d초" % ceili(battle.link_left), DarkHud.READY, "s", 0, false)
 
 
 ## 새 이야기: 아직 안 켜진 칸은 꺼진 서약등
@@ -526,7 +563,7 @@ func _menace_on() -> bool:
 
 ## 커서가 가리키는, 지금 낚아채면 드러나는 적 (손 버튼 · 커서 · 눈 표시가 같이 봄). 없으면 null
 func lit_hover() -> DarkUnit:
-	if over or not mouse_on or is_aiming():
+	if over or not mouse_on or is_aiming() or not battle.order_queue.is_empty():
 		return null
 	var target: DarkUnit = enemy_at(mouse_stage)
 	return target if target != null and battle.would_expose(target) and not battle.in_web(target.pos) else null
@@ -556,10 +593,12 @@ func _build_allies() -> void:
 					battle.call_block_reason(unit) == "" and not over, sin(PI * float(_called.get(unit, 0.0)) / CALL_LIFT_SECONDS) * 7.0,
 					float(_hint_glow.get(unit, 0.0)) * (0.65 + 0.35 * sin(_hint_clock * TAU / HINT_PULSE_SECONDS)))
 			if _menace_on() and battle.menace.at == unit:
-				DarkHud.glow(ci, 0, 0, card_w, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0))))
+				DarkHud.glow(ci, 0, 0, card_w, 70, Color(EYE, 0.65 + 0.35 * sin(Time.get_ticks_msec() / 110.0)))
+			_paint_star(ci, unit, card_w))
 		card.name = "Ally_" + unit.data.id
 		card.text = unit.get_display_name()
 		card.custom_minimum_size = Vector2(card_w, 70) * DarkHud.U
+		card.button_down.connect(_hold_card.bind(unit))
 		card.pressed.connect(_press_ally.bind(unit))
 		card.mouse_entered.connect(func() -> void: hover_ally = unit)
 		card.mouse_exited.connect(func() -> void:
@@ -726,8 +765,11 @@ func _connect_fx() -> void:
 		var unit: DarkUnit = victim as DarkUnit
 		if unit == null:
 			return
+		if bool(info.get("fog", false)):  # 피안개: 작고 붉은 숫자가 톡톡
+			show_float(stage_view.seat(unit) + Vector2(0, -24), "-%d" % amount, Color("ff3b52") if bool(info.get("soaked", false)) else Color("ff6b7a"), 0.8, "m" if bool(info.get("soaked", false)) else "s")
+			return
 		var color: Color = Color("ffb3a8") if unit.is_ally() else Color("ffe1a8")
-		var mine: bool = bool(info.get("snatch", false))  # 영주의 손은 크게, 나머지 주고받는 숫자는 작게 비켜서
+		var mine: bool = bool(info.get("snatch", false)) or bool(info.get("throw", false))  # 영주의 손은 크게, 나머지 주고받는 숫자는 작게 비켜서
 		var heavy: bool = mine or bool(info.get("menace", false))
 		_damage_number(unit, amount, mine, heavy, info, color)
 		if attacker == null and bool(info.get("stroke", false)):  # 낚아채기는 snatched에서 (영주가 선 쪽을 알아야 해서)
@@ -743,6 +785,13 @@ func _connect_fx() -> void:
 				if not quick:
 					GameStore.now.first("first_ally_down"))
 	battle.snatched.connect(func(target: DarkUnit, lit: bool, killed: bool) -> void:
+		if battle.order_running:  # 사냥 순서: 할퀴는 대신 스치며 그음
+			stage_view.on_order_cut(target, lit, killed)
+			if lit:
+				_later(PENALTY_AFTER, func() -> void:
+					if not skill_fx.any(func(f: Dictionary) -> bool: return f.get("text", "") == "드러났다!"):
+						show_float(stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m"))
+			return
 		stage_view.on_snatch(target, lit, killed)
 		if lit:  # 얻은 것이 먼저, 치를 값은 조금 뒤
 			var talking: bool = skill_fx.any(func(f: Dictionary) -> bool: return String(f.kind) == "line")  # 말풍선이 떠 있으면 발밑에
@@ -756,7 +805,7 @@ func _connect_fx() -> void:
 			stage_view.fx.stop_left = DarkSkillFx.LIT_STOP
 			stage_view.fx.shake(2.2, 0.3)
 			stage_view.fx.shot_on("pierce", unit, "chest")
-		show_float(stage_view.seat(unit) + Vector2(0, -56), text, GOLD if kind in ["parry", "charm", "fury"] else Color("c4b4ff"), 1.3, "m" if kind in ["parry", "charm"] else "s"))
+		show_float(stage_view.seat(unit) + Vector2(0, -56 if kind != "order" else 34), text, GOLD if kind in ["parry", "charm", "fury", "order"] else Color("c4b4ff"), 1.3, "m" if kind in ["parry", "charm"] else "s"))
 	if battle.menace != null:
 		battle.menace.started.connect(func(_by: DarkUnit, _at: DarkUnit) -> void:
 			_count_menace()
@@ -898,8 +947,8 @@ func _damage_number(unit: DarkUnit, amount: int, mine: bool, heavy: bool, info: 
 	for one in skill_fx:  # 앞의 큰 숫자는 위로 밀어 올림
 		if one.get("big") == unit:
 			one.pos = (one.pos as Vector2) - Vector2(0, 26)
-	var size_kind: String = "l" if mine and not bool(info.get("stroke", false)) else "m"
-	show_float(at + Vector2(0, -34), "-%d%s" % [amount, "!" if bool(info.get("crit", false)) else ""], GOLD if bool(info.get("lit", false)) else (Color.WHITE if mine else EYE), 1.0, size_kind)
+	var size_kind: String = "l" if mine and not bool(info.get("stroke", false)) and not bool(info.get("throw", false)) and not battle.order_running else "m"
+	show_float(at + Vector2(0, -34 if not battle.order_running else -66), "-%d%s" % [amount, "!" if bool(info.get("crit", false)) else ""], GOLD if bool(info.get("lit", false)) else (Color.WHITE if mine else EYE), 1.0, size_kind)
 	skill_fx[-1]["big"] = unit
 
 
@@ -955,12 +1004,38 @@ func time_scale() -> float:
 		return 0.0
 	if _talent_left > 0.0:  # 동료의 재주를 처음 보는 순간 (C-269)
 		return TALENT_SLOW
+	if is_pulling():
+		return battle.dark.string_time_scale
 	if aim != null and line_on:  # 한 획을 긋는 동안: 시간 15%
-		return battle.dark.stroke_time_scale
+		return battle.dark.stroke_time_scale if throw_unit == null else battle.dark.throw_time_scale
 	return battle.dark.aim_time_scale if aim != null else 1.0
 
 
+## 내던지기를 처음 쓸 수 있게 된 전투: 장치전에서는 위쪽 안내가 한 줄만 보이게, 던질 수 있는 동안만 장치 글 대신 잠깐 (던지거나 몇 초 지나면 끝)
+var _throw_told: bool = false
+var _throw_tell: float = 6.0
+
+
+func _tell_throw(delta: float) -> void:
+	if battle.lesson != "act2_throw" or lesson_label == null or gimmick_view == null or _throw_told or over:
+		return
+	var ready: bool = battle.lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_tether" and battle.skill_block_reason(s) == "")
+	lesson_label.visible = ready
+	if ready and not paused:
+		_throw_tell -= delta
+		if _throw_tell <= 0.0:
+			_throw_told = true
+			lesson_label.visible = false
+
+
+## 위쪽에 배우는 글이 떠 있나 (장치 글은 그동안 쉼)
+func is_teaching() -> bool:
+	return battle.lesson == "act2_throw" and lesson_label != null and lesson_label.visible
+
+
 func _process(delta: float) -> void:
+	_tick_vow_hold()
+	_tell_throw(delta)
 	if _intro_left > 0.0 and lesson_label != null:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
@@ -977,6 +1052,15 @@ func _process(delta: float) -> void:
 	var pace: Array[float] = stage_view.fx.pace(delta, delta * time_scale())  # 맞는 순간의 멈춤 · 변신 (C-227)
 	var flow: float = pace[0]
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
+	if throw_unit != null and not throw_unit.on_stage():  # 당기는 사이에 쓰러짐
+		throw_unit = null
+		line_on = false
+	if battle.skill_target_kind(aim) == "order":  # 찍는 사이에 쓰러진 적은 빠짐
+		order_picks.assign(order_picks.filter(func(u: DarkUnit) -> bool: return u.on_stage()))
+	else:
+		order_picks.clear()
+	if is_pulling():
+		battle.pull_string(mouse_stage + _string_from)
 	for unit: DarkUnit in _called:
 		_called[unit] = maxf(float(_called[unit]) - delta, 0.0)
 	_advance_hint(delta)
@@ -1036,7 +1120,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if aim != null or _aim_item != null:
+		if is_aiming():
 			cancel_aim()
 		else:
 			_open_menu()
@@ -1088,33 +1172,121 @@ func _on_stage_input(event: InputEvent) -> void:
 		mouse_stage = stage_view.to_stage((event as InputEventMouse).position)
 		if not over:
 			battle.set_eye(mouse_stage)
+	elif event is InputEventMouseButton and not event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _gripping:  # 등: 떼면 멈춤
+		_gripping = false
+		(battle.gimmick as GimmickLantern).grip(false)
+		stage_view.accept_event()
+	elif event is InputEventMouseButton and not event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and is_pulling():  # 실 끌기: 놓으면 끝
+		battle.let_string()
+		stage_view.accept_event()
 	elif event is InputEventMouseButton and not event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and line_on:  # 한 획: 놓으면 그음
 		mouse_stage = stage_view.to_stage((event as InputEventMouse).position)
 		line_on = false
-		if aim != null and not over and not paused:
+		if throw_unit != null:
+			_let_fly()
+		elif aim != null and not over and not paused:
 			if not guide_line().is_empty() and (battle.stroke_preview(line_from, mouse_stage).hits as Array).size() < 2:
 				_say("금색 선을 따라 그어 보세요")  # 처음 배울 때는 헛긋지 않게 (C-267)
 			elif line_from.distance_to(mouse_stage) >= 10.0 and battle.use_skill(aim, null, line_from, mouse_stage):
 				aim = null
 			else:
-				_say("한 획: 끌어서 선을 그으세요")
+				_say("%s: %s" % [aim.display_name, "더 길게 그으세요" if battle.skill_target_kind(aim) == "wall" and battle.skill_block_reason(aim) == "" else "끌어서 선을 그으세요"])
 		stage_view.accept_event()
 	elif event is InputEventMouseButton and event.is_pressed():
 		mouse_on = true
 		mouse_stage = stage_view.to_stage((event as InputEventMouse).position)
-		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and aim != null and battle.skill_target_kind(aim) == "line" and not over and not paused:
+		if (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and aim != null and battle.skill_target_kind(aim) in ["line", "wall"] and not over and not paused:
 			line_on = true  # 한 획: 누른 자리에서 끌기 시작
 			line_from = mouse_stage
+			stage_view.accept_event()
+		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and aim != null and battle.skill_target_kind(aim) == "throw" and not over and not paused:
+			throw_unit = enemy_at(mouse_stage)  # 내던지기: 적을 누른 자리에서 당기기 시작
+			line_on = throw_unit != null
+			line_from = mouse_stage
+			if throw_unit == null:
+				_say("던질 적을 누르고 뒤로 당기세요")
+			stage_view.accept_event()
+		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and aim != null and battle.skill_target_kind(aim) == "drag" and not over and not paused:
+			_grab_string(enemy_at(mouse_stage))
+			stage_view.accept_event()
+		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT and _on_lantern(mouse_stage):
+			_gripping = (battle.gimmick as GimmickLantern).grip(true)
 			stage_view.accept_event()
 		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 			_click_stage(mouse_stage)
 			stage_view.accept_event()
-		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and (aim != null or _aim_item != null):
+		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and is_aiming():
 			cancel_aim()
 			stage_view.accept_event()
 		elif (event as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT and not over and not paused and opening == null:  # 표적: 적 오른쪽 클릭 (다시 누르면 끔)
 			battle.set_focus(enemy_at(mouse_stage))
 			stage_view.accept_event()
+
+
+## 누를 수 있는 등 위인가 (등 훔치기). 적과 겹치면 등이 먼저
+func _on_lantern(p: Vector2) -> bool:
+	var lantern: GimmickLantern = battle.gimmick as GimmickLantern
+	if lantern == null or not lantern.can_grip() or aim != null or _aim_item != null or over or paused:
+		return false
+	var up: float = 24.0 if lantern.state == GimmickLantern.State.HOME else 9.0
+	return stage_view.to_view(p).distance_to(stage_view.foot_at(lantern.pos) - Vector2(0, up * stage_view.dot())) < 20.0 * stage_view.dot()
+
+
+## 내던지기: 당긴 만큼 옮긴 자리 (적의 발밑 기준. 몸 어디를 눌렀든 당긴 거리만 봄)
+func throw_spot() -> Vector2:
+	return throw_unit.pos + mouse_stage - line_from
+
+
+func _let_fly() -> void:
+	var unit: DarkUnit = throw_unit
+	var spot: Vector2 = throw_spot()
+	throw_unit = null
+	if aim == null or over or paused:
+		return
+	if battle.throw_path(unit, spot) == Vector2.ZERO:
+		_say("내던지기: 뒤로 더 당겼다 놓으세요")
+	elif battle.use_skill(aim, unit, spot):
+		aim = null
+	else:
+		_say(battle.skill_block_reason(aim, unit))
+
+
+## 실 끌기: 누른 적을 실에 걸고, 놓을 때까지 커서를 따라오게 함
+func _grab_string(unit: DarkUnit) -> void:
+	if unit == null:
+		_say("끌고 갈 적을 누른 채 움직이세요")
+	elif battle.use_skill(aim, unit, unit.pos):
+		aim = null
+		battle.string_hand = true
+		_string_from = unit.pos - mouse_stage
+	else:
+		_say(battle.skill_block_reason(aim, unit))
+
+
+func is_pulling() -> bool:
+	return battle != null and battle.string_unit != null and battle.string_hand
+
+
+## 사냥 순서: 하나씩 찍음. 다 찍었거나 더 찍을 적이 없으면 바로 시작
+func _pick_order(unit: DarkUnit) -> void:
+	if unit == null:
+		return
+	if order_picks.has(unit):
+		_say("이미 찍은 적이에요")
+		return
+	order_picks.append(unit)
+	var foes: int = battle.stage_units.filter(func(u: DarkUnit) -> bool: return u.team == BattleUnit.Team.ENEMY and u.on_stage()).size()
+	if order_picks.size() >= mini(battle.dark.order_mults.size(), foes):
+		_begin_order()
+
+
+func _begin_order() -> void:
+	battle.order_picks = order_picks.duplicate()
+	if battle.use_skill(aim, order_picks[0]):
+		aim = null
+	else:
+		_say(battle.skill_block_reason(aim, order_picks[0]))
+	order_picks.clear()
 
 
 ## 무대를 찍음: 조준 중이면 그 스킬을 찍은 적에게, 아니면 낚아채기
@@ -1126,6 +1298,8 @@ func _click_stage(p: Vector2) -> void:
 		return
 	battle.set_eye(p)
 	var target: DarkUnit = enemy_at(p)
+	if target == null and aim == null and _aim_item == null and battle.gimmick != null and battle.gimmick.touch(p):  # 오도의 종을 직접 울림
+		return
 	if is_ally_aim():  # 물약 · 서약의 잔: 무대 위의 동료를 눌러도 됨
 		var ally: DarkUnit = ally_at(p)
 		if ally != null:
@@ -1140,6 +1314,8 @@ func _click_stage(p: Vector2) -> void:
 		return
 	if aim != null:
 		match battle.skill_target_kind(aim):
+			"order":
+				_pick_order(target)
 			"spot":  # 자리를 찍는 스킬 (밤안개 · 달 가리기)
 				if battle.use_skill(aim, null, p):
 					aim = null
@@ -1168,6 +1344,9 @@ func _press_skill(i: int) -> void:
 		return
 	var skill: SkillData = battle.lord_skills[i]
 	if aim == skill:
+		if not order_picks.is_empty():  # 사냥 순서: 셋을 다 안 찍고 시작
+			_begin_order()
+			return
 		if is_ally_aim():  # 서약의 잔: 한 번 더 누르면 알아서 (HP가 가장 많은 동료)
 			battle.use_skill(skill)
 		cancel_aim()
@@ -1186,7 +1365,7 @@ func _press_skill(i: int) -> void:
 
 ## 조준 중인가 · 그중 동료를 고르는 중인가 (물약 · 서약의 잔)
 func is_aiming() -> bool:
-	return aim != null or _aim_item != null
+	return aim != null or _aim_item != null or is_pulling()
 
 
 func is_ally_aim() -> bool:
@@ -1227,7 +1406,55 @@ func _lord_input(event: InputEvent) -> void:
 
 
 ## 동료 카드 (또는 무대 위의 동료)를 누름: 물약 · 서약의 잔을 고르는 중이면 그 동료에게 씀. 평소에는 이름 부르기 (C-223): 재주를 바로, 전투마다 한 번
+## 동료 카드를 누르기 시작한 때 (꾹 누르면 고리가 차고, 다 차면 5성의 약속)
+const VOW_HOLD_MS: int = 450
+var _card_down: int = 0
+var _card_unit: DarkUnit = null
+var _vow_fired: bool = false
+
+
+func _hold_card(unit: DarkUnit) -> void:
+	_card_down = Time.get_ticks_msec()
+	_card_unit = unit
+	_vow_fired = false
+
+
+## 이 카드를 꾹 누른 정도 (0 ~ 1). 약속을 쓸 수 있는 ★5만
+func _vow_hold(unit: DarkUnit) -> float:
+	if _card_down <= 0 or _card_unit != unit or over or paused or is_aiming() or is_ally_aim() or not (ally_cards[unit] as Button).button_pressed or battle.vow_block(unit) != "":
+		return 0.0
+	return clampf(float(Time.get_ticks_msec() - _card_down) / VOW_HOLD_MS, 0.0, 1.0)
+
+
+func _tick_vow_hold() -> void:
+	if _card_unit != null and _vow_hold(_card_unit) >= 1.0:
+		_card_down = 0
+		_vow_fired = true
+		_say(battle.use_vow(_card_unit))
+
+
+## ★4 · ★5의 상태를 카드에: 이어 쓰기 · 약속의 남은 초, 꾹 누르는 고리, 이어진 스킬 칸까지의 빛줄기
+func _paint_star(ci: Button, unit: DarkUnit, w: float) -> void:
+	if unit.data.star < 4 or unit.hp <= 0 or over:
+		return
+	if battle.link_of(unit) > 0.0:
+		for i in battle.lord_skills.size():
+			if battle.skill_block_reason(battle.lord_skills[i]) == "":
+				var slot: Button = skill_buttons[i]
+				DarkHud.thread(ci, Vector2(w / 2.0, -2.0) * DarkHud.U, slot.global_position - ci.global_position + Vector2(25.5, -16.0) * DarkHud.U)
+		DarkHud.mate_tag(ci, w, "이어 쓰기 %d" % ceili(battle.link_of(unit)), battle.link_of(unit) / battle.dark.link_seconds, DarkHud.READY)
+	elif battle.vow_left(unit) > 0.0:
+		DarkHud.mate_tag(ci, w, "약속 %d" % ceili(battle.vow_left(unit)), battle.vow_left(unit) / battle.dark.vow_seconds, DarkHud.GOLD)
+	elif battle.vow_block(unit) == "" and _vow_hold(unit) <= 0.0:
+		DarkHud.mate_tag(ci, w, "꾹 · 약속", 0.0, Color(DarkHud.GOLD, 0.7))
+	DarkHud.hold_ring(ci, w, _vow_hold(unit))
+
+
 func _press_ally(unit: DarkUnit) -> void:
+	_card_down = 0
+	if _vow_fired:  # 꾹 눌러 약속을 쓴 손을 뗌: 이름까지 부르지 않음
+		_vow_fired = false
+		return
 	if over:
 		return
 	if not is_ally_aim():
@@ -1250,6 +1477,10 @@ func _press_ally(unit: DarkUnit) -> void:
 func cancel_aim() -> void:
 	aim = null
 	line_on = false
+	throw_unit = null
+	order_picks.clear()
+	if is_pulling():
+		battle.let_string()
 	_aim_item = null
 
 
@@ -1436,6 +1667,8 @@ func _say(text: String) -> void:
 
 ## 이 무대 자리의 적: 보이는 몸 (발 ~ 머리)이 커서에 가장 가까운 적. 발밑만 재면 앞에 선 적의 가슴을 눌러도 뒤에 선 적이 잡힘. 없으면 null
 func enemy_at(p: Vector2) -> DarkUnit:
+	if _gripping or _on_lantern(p):  # 등 훔치기: 등 위에서는 뒤의 적을 겨누지 않음
+		return null
 	var best: DarkUnit = null
 	var best_d: float = battle.dark.snatch_click_radius
 	for unit in battle.stage_units:
@@ -1552,8 +1785,28 @@ func _advance_hint(delta: float) -> void:
 		_hint_glow[unit] = move_toward(float(_hint_glow.get(unit, 0.0)), 1.0 if unit == _hint_ally else 0.0, delta / HINT_FADE_SECONDS)
 
 
+## 2막: 무대 아래를 안 가리게 두 줄만 (재주가 하는 일 · 누르면 되는 일)
+func _ally_tip_short(unit: DarkUnit) -> String:
+	if unit.hp <= 0:
+		return "%s · 쓰러졌어요" % unit.get_display_name()
+	var wait: String = "" if unit.talent_cd <= 0.0 else " (%d초 뒤)" % ceili(unit.talent_cd)
+	var first: String = "%s · %s%s" % [unit.get_display_name(), DarkHud.TALENT_HELP.get(unit.talent, ""), wait] if unit.talent != "" else unit.get_display_name()
+	if is_ally_aim():
+		return first + "\n" + ("클릭: %s" % (_aim_item.display_name if _aim_item != null else aim.display_name) if can_pick(unit) else "이 동료에게는 지금 못 써요")
+	if not battle.calls_open() or unit.talent == "":
+		return first
+	var block: String = battle.call_block_reason(unit)
+	var second: String = "클릭: 이름 부르기" if block == "" else block
+	if unit.data.star >= 4 and battle.vow_block(unit) == "":
+		var vow: Dictionary = (Act2Plan.STARS.five as Dictionary).get(ally_named(unit), {})
+		second += " · 꾹: 약속 「%s」" % String(vow.get("name", ""))
+	return first + "\n" + second
+
+
 ## 동료 카드 설명: 이름 · 재주 (무엇을 하는지 · 남은 대기) · HP
 func _ally_tip_text(unit: DarkUnit) -> String:
+	if GameStore.now != null and GameStore.now.run != null and GameStore.now.run.in_act2():
+		return _ally_tip_short(unit)
 	var lines: PackedStringArray = ["%s  HP %d / %d" % [unit.get_display_name(), maxi(unit.hp, 0), unit.data.max_hp]]
 	if unit.talent != "":
 		lines.append("%s ★%d — %s" % [DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent), unit.talent_star, DarkHud.TALENT_HELP.get(unit.talent, "")])
@@ -1569,8 +1822,15 @@ func _ally_tip_text(unit: DarkUnit) -> String:
 	elif battle.calls_open() and unit.talent != "" and unit.hp > 0:
 		var each: String = "웨이브" if battle.defense_mode else "전투"
 		var most: String = "한 번"
+		if unit.data.star >= 4:
+			lines.append("이름을 부르고 %d초 안에 스킬을 쓰면 이어서 움직여요" % roundi(battle.dark.link_seconds))
+			if battle.vow_block(unit) == "":
+				var vow: Dictionary = (Act2Plan.STARS.five as Dictionary).get(ally_named(unit), {})
+				lines.append("꾹 누르기: 약속 「%s」 (밤에 한 번)" % String(vow.get("name", "")))
 		if battle.gimmick != null and battle.gimmick.calls_each():
 			each = "동료"
+		elif unit.data.star >= 4:
+			each = "%d초" % roundi(battle.dark.link_rest)
 		elif battle.calls_left > 1:
 			most = "여러 번 · 남은 부르기 %d번" % battle.calls_left
 		var call_block: String = battle.call_block_reason(unit)
@@ -1590,6 +1850,8 @@ func _hint_text() -> String:
 				"영주나 동료를" if can_pick_lord() else "동료를", ("가장 다친 사람" if can_pick_lord() else "가장 다친 동료") if _aim_item != null else "HP가 가장 많은 동료"]
 	if _aim_item != null:
 		return "%s: %s 클릭하세요 (Esc 취소)" % [_aim_item.display_name, "자리를" if battle.item_target_kind(_aim_item) == "spot" else "적을"]
+	if is_pulling():
+		return "실 끌기: %s초 남음 · 놓으면 끝 (끄는 동안 낚아채기는 못 해요)" % String.num(battle.string_unit.puppet, 1)
 	if aim != null:
 		if target != null and battle.skill_block_reason(aim, target) != "":
 			return "%s: %s" % [aim.display_name, battle.skill_block_reason(aim, target)]
@@ -1599,6 +1861,15 @@ func _hint_text() -> String:
 					var view: Dictionary = battle.stroke_preview(line_from, mouse_stage)
 					return "%s: 벨 적 %d명 · 볼 적 %d명 — 놓으면 그어요 (Esc 취소)" % [aim.display_name, (view.hits as Array).size(), (view.seen as Array).size()]
 				return "%s: 끌어서 선을 그으세요 (길이 %d까지 · 어둠 속 적만 벰 · Esc 취소)" % [aim.display_name, roundi(battle.dark.stroke_length)]
+			"wall":
+				return "%s: 끌어서 선을 그으면 담이 서요 (길이 %d까지 · 적만 막음 · Esc 취소)" % [aim.display_name, roundi(battle.dark.wall_length)]
+			"throw":
+				return "%s: 적을 누른 채 뒤로 당겼다 놓으세요 (반대쪽으로 날아감 · 오른쪽 클릭이나 Esc 취소)" % aim.display_name
+			"order":
+				var seen: int = order_picks.filter(func(u: DarkUnit) -> bool: return battle.would_expose(u)).size()
+				return "%s: %d번째로 벨 적을 클릭하세요 (%s%s)" % [aim.display_name, order_picks.size() + 1, "불빛 속 %d명 = 드러남 · " % seen if seen > 0 else "", "스킬 키를 한 번 더 누르면 바로 시작" if not order_picks.is_empty() else "다 찍으면 저절로 이어서 벰 · Esc 취소"]
+			"drag":
+				return "%s: 적을 누른 채 끌고 다니세요 (횃불을 든 적은 빛도 따라와요 · Esc 취소)" % aim.display_name
 			"spot":
 				return "%s: 자리를 클릭하세요 (Esc 취소)" % aim.display_name
 			"light":
@@ -1612,6 +1883,12 @@ func _hint_text() -> String:
 		return ""
 	if in_night() and GameStore.now.run.current_day() > HINT_NIGHTS:  # 익숙해진 뒤에는 안 보임 (C-223)
 		return ""
+	if battle.leashes and battle.fences:
+		return "1번 목줄: 달아나는 적을 클릭하면 튕겨 돌아와요 · 2번 울타리: 끌어서 그으면 길을 막아요"
+	if battle.orders and battle.strings:
+		return "1 ~ 4번을 누르면 쓰는 법이 여기에 나와요 · 어둠 속의 적을 클릭하면 낚아채요"
+	if battle.throws:
+		return "1번 내던지기: 적을 누른 채 뒤로 당겼다 놓으면 날아가요 · 3번 피안개: 그 안의 적은 피가 닳아요 · 어둠 속의 적을 클릭하면 낚아채요"
 	return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
 
 

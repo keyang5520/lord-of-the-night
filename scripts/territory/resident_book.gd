@@ -325,6 +325,28 @@ func remove(p: Dictionary) -> void:
 	assign_jobs()  # 빠진 사람의 칸이 비게
 
 
+## 떠났던 사람이 그 사람으로 돌아옴 (2막): 적어 둔 기록 그대로 (이름 · 기억 · 일지). 마을에 남은 가족 · 친구와 다시 이어짐
+func come_back(raw: Dictionary) -> Dictionary:
+	var p: Dictionary = normalize_person(raw)
+	p.erase("_old_spouse")
+	p.home = 0
+	for kind: String in ["family", "friends", "rivals"]:
+		p[kind] = (p[kind] as Array).filter(func(id: Variant) -> bool: return not by_id(int(id)).is_empty())
+		for id: Variant in p[kind]:
+			var ties: Array = by_id(int(id))[kind]
+			if not ties.has(int(p.id)):
+				ties.append(int(p.id))
+	var mate: Dictionary = by_id(int(p.get("spouse", 0)))
+	if mate.is_empty() or int(mate.get("spouse", 0)) != 0:
+		p.spouse = 0
+	else:
+		mate.spouse = int(p.id)
+	people.append(p)
+	assign_homes()
+	assign_jobs()
+	return p
+
+
 func has_trait(p: Dictionary, id: String) -> bool:
 	return (p.traits as Array).has(id)
 

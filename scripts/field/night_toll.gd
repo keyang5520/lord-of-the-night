@@ -37,5 +37,5 @@ static func rout(have: Dictionary, keep: float, add: int) -> NightToll:
 				left.erase(key)
 	toll.loot = left
 	toll.suspicion = add
-	toll.said = "영주가 쓰러졌다. 쫓겨 성으로 돌아왔다. (이 밤 전리품 절반 · 내일 의심 +%d)" % add
+	toll.said = "영주가 쓰러졌다. 쫓겨 성으로 돌아왔다. (이 밤 전리품 절반%s)" % (" · 내일 의심 +%d" % add if add > 0 else "")
 	return toll

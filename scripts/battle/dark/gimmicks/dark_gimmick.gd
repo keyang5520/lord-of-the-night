@@ -73,6 +73,69 @@ func add_lights(_out: Array[Dictionary]) -> void:
 	pass
 
 
+## 적을 다 쓰러뜨려도 아직 안 이김 · 장치로 이김 · 그때의 결과 제목 (등 훔치기)
+func blocks_win() -> bool:
+	return false
+
+
+func won() -> bool:
+	return false
+
+
+func win_title() -> String:
+	return ""
+
+
+## 불빛 속에서 낚아채인 이 적이 드러난 영주를 되받아치나 (2막의 강적. 1막은 대상이 안 침)
+func hits_back(_unit: DarkUnit) -> bool:
+	return false
+
+
+## 제 손에 든 빛이 안개 · 연기를 이기는 적인가 (2막)
+func outshines(_unit: DarkUnit) -> bool:
+	return false
+
+
+## 점령한 땅의 등을 껐을 때: true면 모든 빛을 멈추는 대신 장치가 제 몫만 받음 (2막)
+func stilled() -> bool:
+	return false
+
+
+## 지금 등을 꺼도 헛되이 쓰이는 까닭 ("" = 써도 됨, 2막)
+func still_waste() -> String:
+	return ""
+
+
+## 이 대장이 「큰 기술」을 쓰나. 2막의 강적은 장치가 그 몫이라 안 씀
+func casts(_unit: DarkUnit) -> bool:
+	return true
+
+
+## 불빛 속에서 이 적을 낚아챈 것을 「거듭 드러날수록 아픈 벌」에 세나 (2막의 강적은 안 셈)
+func counts_lit(_unit: DarkUnit) -> bool:
+	return true
+
+
+## 지금 강적을 되받아치지 않게 낚아챌 수 있나 (발밑 고리를 밝게 그릴 때, 재사용은 안 봄)
+func boss_ready() -> bool:
+	return boss != null and boss.on_stage() and logic.can_grab(boss) and (not logic.would_expose(boss) or not hits_back(boss))
+
+
+## 지금 이 적을 못 낚아채는 까닭 ("" = 됨, 2막)
+func snatch_refuse(_unit: DarkUnit) -> String:
+	return ""
+
+
+## 적이 없는 자리를 누름: 장치에 손을 뻗었으면 true (오도의 종, 2막)
+func touch(_p: Vector2) -> bool:
+	return false
+
+
+## 장치 때문에 영주가 무대에 드러나 서 있나 (등을 떼는 중 · 들고 걷는 중)
+func shows_lord() -> bool:
+	return false
+
+
 ## 본모습도 못 숨는 빛 안인가 (성문 등)
 func sees_all(_unit: DarkUnit) -> bool:
 	return false
@@ -149,6 +212,18 @@ func bring(data: UnitData, at: Vector2, hp_ratio: float = 1.0) -> DarkUnit:
 	var unit: DarkUnit = logic.add_foe(one, at)
 	unit.noticed = true
 	return unit
+
+
+## 내던지기가 있으면 닿는 부하 하나를 그 자리로 던짐 (AI가 씀, 2막)
+func ai_toss(at: Vector2) -> bool:
+	var toss: SkillData = DarkLordAi.skill_of(logic, "dh_tether") if logic.throws else null
+	if toss == null or logic.skill_block_reason(toss) != "":
+		return false
+	for unit in foes():
+		var gap: float = unit.pos.distance_to(at)
+		if unit != boss and logic.can_fly(unit) and gap > 40.0 and gap <= logic.dark.throw_length:
+			return logic.use_skill(toss, unit, unit.pos - (at - unit.pos).normalized() * logic.dark.throw_length / logic.dark.throw_gain)
+	return false
 
 
 ## 어둠 속의 그 적을 낚아챔 (AI가 씀)

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="EncounterData" format=3]
+
+[ext_resource type="Script" path="res://scripts/battle/encounter_data.gd" id="1_s"]
+[ext_resource type="Script" path="res://scripts/battle/unit_data.gd" id="2_u"]
+[ext_resource type="Resource" path="res://data/units/lord.tres" id="p_lord"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bram.tres" id="m_bram"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/bran.tres" id="m_bran"]
+[ext_resource type="Resource" path="res://data/encounters/dark/mates/sera.tres" id="m_sera"]
+[ext_resource type="Resource" path="res://data/enemies/bandit.tres" id="e_bandit"]
+[ext_resource type="Resource" path="res://data/enemies/vigilante.tres" id="e_vigilante"]
+[ext_resource type="Resource" path="res://data/enemies/bandit_archer.tres" id="e_archer"]
+[ext_resource type="Resource" path="res://data/enemies/bandit_raider.tres" id="e_raider"]
+[ext_resource type="Resource" path="res://data/battle/rules.tres" id="r1"]
+
+[resource]
+script = ExtResource("1_s")
+title = "내던지기 (2막 시험판)"
+enemy_level = 5
+party = Array[ExtResource("2_u")]([ExtResource("p_lord"), ExtResource("m_bram"), ExtResource("m_bran"), ExtResource("m_sera")])
+party_levels = PackedInt32Array(7, 7, 7, 7)
+party_cards = PackedStringArray("dh_tether|dh_stroke|dh_mist|dh_bless", "", "", "")
+enemies = Array[ExtResource("2_u")]([ExtResource("e_archer"), ExtResource("e_raider"), ExtResource("e_bandit"), ExtResource("e_bandit"), ExtResource("e_archer"), ExtResource("e_vigilante")])
+rules = ExtResource("r1")
+stage = "east_camp_02"
+carried_blood = 8
+dark_kind = "night"
+hands = PackedStringArray("throw", "fog")

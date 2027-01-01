@@ -1,6 +1,6 @@
 # 스킬 이펙트 도트 (C-227)
 
-전투 무대 (`hero_night` 인물)와 **같은 도트 크기**의 이펙트. 영주 (`lord/`, 41장) · 동료 (`party/`, 24장 · 대표 스킬 큰 그림 `party_big/`, 9장).
+전투 무대 (`hero_night` 인물)와 **같은 도트 크기**의 이펙트. 영주 (`lord/`, 48장. `bump` · `land` · `mist_red` · `hunt_cut` · `hunt_smoke` · `wall_on` · `leash_peg`는 `.aseprite`에 바로 그린 것이라 고칠 때는 only=export) · 동료 (`party/`, 24장 · 대표 스킬 큰 그림 `party_big/`, 9장).
 
 | 파일 | 무엇 |
 | --- | --- |
@@ -34,6 +34,8 @@ python "$($src)party_big.py" # 동료 대표 스킬 (브람 턱 · 브란 방패
 ```
 
 칸 크기 · 기준점을 바꾸면 `frames.txt`도 맞춰야 함. 장수 · 시간은 `.aseprite`를 따름.
+
+2막 장치의 소품 (종틀 · 종 · 백야등 · 냄새 · 기둥 · 거울)은 `src/act2_props.lua`를 Aseprite로 돌리면 `a2_*.aseprite`와 `assets/pixel/battle/props/a2_*.png`가 같이 나옴 (맨 위 `ROOT`만 이 컴퓨터 경로로).
 
 ## 그림 규칙
 

@@ -78,7 +78,10 @@ static func apply(run: RunState, p: Dictionary) -> Array[String]:
 	t.suspicion = int(p.get("suspicion", 0))
 	_set_day(run, t, int(p.get("day", 1)), int(p.get("nights_done", 0)))
 	_story(run, t, p.get("story", {}), warn)
+	_act1_end(run, t, p.get("act1_end", {}), warn)
 	_resources(t, p.get("resources", {}), warn)
+	for item_id: String in p.get("items", {}):
+		t.items[item_id] = int(p.items[item_id])
 	_canteen(t, p.get("canteen", {}), warn)
 	_ledger(t, p.get("ledger", {}))
 	run.sync_portal()  # 성의 포탈 (C-335)
@@ -476,6 +479,39 @@ static func _story(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[
 	for i in 2:  # 첫 번째 = 지난 단계를 끝낸 것으로, 두 번째 = 「새 목표」 줄까지
 		run.quests.update(quiet)
 	run.quests.take_chapter()  # 장 제목은 본 것으로 (C-321)
+
+
+## 1막 결전을 막 이긴 밤 (2막 시험판): 엔딩 화면부터 열림. {finale: 같이 간 동료 [named], hearts: 마신 심장, rule_scale, flags: 1막에서 남은 표시와 값}
+static func _act1_end(run: RunState, t: TerritoryLogic, d: Dictionary, warn: Array[String]) -> void:
+	if d.is_empty():
+		return
+	for key: String in d.get("flags", {}):
+		var value: Variant = d.flags[key]
+		run.field_flags[key] = int(value) if value is float else value  # JSON의 수는 모두 소수로 읽힘
+	for at: String in d.get("hearts", {}):
+		run.training.hearts[at] = String(d.hearts[at])
+	t.rule_scale = int(d.get("rule_scale", t.rule_scale))
+	var party: Array[String] = ["lord"]
+	for named: String in d.get("finale", []):
+		var found: Array = run.hunter_list.filter(func(h: Dictionary) -> bool: return String(h.get("named", "")) == named)
+		if found.is_empty():
+			warn.append("결전에 같이 간 동료가 없음: %s" % named)
+		else:
+			party.append(String(found[0].id))
+	run.field_flags[Flags.FINALE_PARTY] = ",".join(PackedStringArray(party))
+	run.field_flags[Flags.ACT_WON] = "east"
+	run.field_flags.erase(NO_CUTSCENES)
+	_edicts(run, d.get("edicts", {}), warn)  # 칸이 날짜와 문지기로 열려서 여기서 끼움
+	run.defense.counter = {}
+	run.baron_front.baron_flag = {"gone": true}
+	var quiet: Array[String] = []  # 끝낸 퀘스트의 보상은 이미 받은 것으로 (자원은 뒤에서 맞춤)
+	for i in 3:
+		run.quests.update(quiet)
+	run.quests.take_chapter()
+	run.quests.spoils.clear()
+	run.quests.recruits.clear()
+	run.quests.scenes.clear()
+	run.act_over = "won:east"
 
 
 ## 1일 낮을 끝내고 막 출발한 상태로 (밤을 보는 테스트가 씀)

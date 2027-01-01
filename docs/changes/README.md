@@ -53,6 +53,7 @@
 | `eight-points-handoff` | 1막 다듬기 이어받기 (6라운드에서 고칠 것) |
 | `main-quest-review` | 메인 퀘스트 검토 (정할 것 2개) |
 | `act2-act3-ideas` · `act2-act3-plan` | 2 · 3막 모음 · 날마다의 줄거리 |
+| `act2-team-review/` | 2막 기획 검토 (디자인 · 흐름 · 스토리 · 전투 · 재미요소). `00-summary.md`부터, 마지막 조율은 `07-final-round.md`. 다른 2막 초안보다 이것이 최신 |
 | `act2-companion-stars` · `companion-3star-stories` | 2막 동료 3성과 사연 |
 | `act2-research-buildings` | 2막에 여는 연구와 건물 |
 | `revenge-story` | 복수 이야기의 처음 구상 · 결말 셋 |

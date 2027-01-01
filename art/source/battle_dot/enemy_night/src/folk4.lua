@@ -55,6 +55,26 @@ person("op_judge", {dim={tw=1.22,hw=1.04,lw=1.14,aw=1.2}, legs={pants=STEEL,boot
     R({-8.2,-20.6},{-3,-23.4},{4,-23.4},{8.8,-20.6},0.8,1,0.8,GOLD); R({3.8,-23},{4.4,-16},{4.2,-8},{3.8,1.2},0.7,0.85,0.6,GOLD); R({-6.6,-11.6},{-1,-12.2},{5,-12.2},{9,-11.4},0.65,0.75,0.65,GOLD); R({-6,-9.8},{-1,-10.4},{5,-10.4},{9,-9.8},0.75,0.9,0.75,STEEL,{k=4}); for i=0,8 do E.B(-3.2+(i%3)*1.9,-6+floor(i/3)*1.9,0.5,0.5,STEEL,4) end; for i=0,5 do E.B(5.6+(i%2)*1.6,-6+floor(i/2)*1.9,0.45,0.5,STEEL,4) end
     E.after = function(im, px) if E.p.blink or XF then return end; for _, x in ipairs{-0.4,0.6,6.2,7.2} do px(x,-10,hex("#EAF4FF")) end end end})
 
+---------------------------------------------------------------- 이졸데 (2막, 큰 칸): 투구를 벗은 부단장. 땋아 올린 잿빛 금발 · 은빛 망토 · 금빛 해
+local ASHH = ramp("#FBF0CC","#DCC48C","#A08454","#64503A","#3E3228")
+local FAIR = ramp("#F4D2B8","#CCA088","#946C5C","#5E443C","#3A2C2C")
+local SNOW = ramp("#FFFFFF","#D4DEF0","#94A4C4","#5A6890","#363F60")
+MOVES.isolde = {kind="chop", fx="silver", boss=true, reach=6, thick=5.4, kneel=false, mote={"#FFFFFF","#FFF0B0"}, tipat=24, base={nh={29,42},sa=30,two=5}}
+person("isolde", {dim={tw=1.1,hw=1,lw=1.04,aw=1.06}, legs={pants=STEEL,boot=STEEL,cuff=GOLD,knee=STEEL,style="plate",metal=STEEL}, arm={up=STEEL,low=STEEL,hand=STEEL,style="plate"}, neck=FAIR, gx=36,
+  cape=function(c) return cape2(c,SNOW,60,{n=3,amp=1,x=3.6}) end,
+  coat=function(c) local S, T = c.S, c.T; skirt(c,51,2.6,5,1,STEEL,{k=2}); torso2(c,STEEL); cuirass(c,STEEL,GOLD); tassets(c,STEEL); panel(c,28.8,37.2,31,56,SNOW,{n=2,amp=1}); for _, x in ipairs{29.4,36.6} do ribbon(S(x,31.4),S(x,34),S(x,37),T(x+(x<33 and -1.2 or 1.2),55),0.4,0.45,0.4,GOLD,{clip=true}) end; belt(S(25.8,37),S(38.4,37),LEATH,1.2); local q = T(33,45); ball(q[1],q[2],2.6,2.6,GOLD,0); for i=0,7 do local a = i*0.785; bar({q[1]+cos(a)*3.3,q[2]+sin(a)*3.3},{q[1]+cos(a)*4.9,q[2]+sin(a)*4.9},0.5,0.45,0.2,GOLD) end end,
+  after=function(im,c) badge(im,c.S(31,36),BUCK,GBK) end,
+  collar=function(c) local S = c.S; return brush(function() ribbon(S(27,24.6),S(30,27),S(35.4,27),S(38.4,24),1.5,1.7,1.4,STEEL,{k=-1}); ribbon(S(27,25.6),S(30,28.2),S(35.4,28.2),S(38.4,25),0.35,0.4,0.35,GOLD) end) end,
+  weapon=function(h,a) return blade2(h,a,34,1.8,SILV,LEATH,GOLD,{g=1.5,clean=true}) end,
+  pauld=function(c) local a = pauldron2(c,true,STEEL,3,3.4,GOLD); a:drawImage(pauldron2(c,false,STEEL,3,4,GOLD)); return a end,
+  head=function(E) local p, R, LK = E.p, E.R, E.LK
+    E.B(-8.6,-14,4.4,4.6,ASHH,1); for i=0,2 do R({-11.6+i*0.8,-16+i*2.2},{-9.6,-17+i*2.2},{-7,-15.6+i*2},{-5.6,-13+i*1.6},0.5,0.7,0.3,ASHH,{k=i%2==0 and -1 or 2}) end   -- 땋아 올린 머리
+    E.sidehair(ASHH,2,-5); E.B(-0.4,-13.6,9,9.2,ASHH,1); E.face(FAIR); E.ear(FAIR); R({1,-2},{2.4,-1.7},{3.6,-1.7},{4.8,-2.1},0.3,0.4,0.3,FAIR,{k=3})
+    E.crown(ASHH,{back=2,bang={{-5.6,-11.6,1.5},{-4,-14.6,1.3},{7.6,-15,1.1},{8.8,-12.4,1.1}}})
+    for i=0,3 do LK({2.6-i*0.6,-21.6},{5-i*3.4,-21.4+i*0.5},{-1-i*1.8,-18.6+i*0.8},{-6.4-i*0.5,-15+i*1.2},1,ASHH,{k=i%2==0 and -1 or 1}) end
+    E.after = function(im, px) if p.blink or XF then return end; for i=0,4 do px(5.6+i*0.35,-14.4+i*1.1,hex("#A8544C")) end end
+    local f = facing("angry",p); return f, TN("#8A6A40","#8FD0F4","#3E6E98",{q="#A87C6A",s="#8C4C48"}) end})
+
 ---------------------------------------------------------------- 서약기사 공용: 창백한 얼굴 · 검은 갑옷
 local function knightcoat(c, o) o = o or {}; local S = c.S; skirt(c,o.y or 50,2.6,5,1.8,WINE,{k=1}); torso2(c,NOIR); if not o.light then cuirass(c,NOIR,GOLD); tassets(c,NOIR) end; belt(S(26,37),S(38,37),LEATH,1.1) end
 local function moon(im, q) badge(im,q,{".rrr.","rr...","r....","rr..r",".rrr."},{r=hex("#C8505E")}) end

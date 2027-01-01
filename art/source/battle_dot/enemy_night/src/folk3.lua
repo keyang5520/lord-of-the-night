@@ -81,6 +81,25 @@ person("dwarf_shield", {dim=DW, legs={pants=GREY,boot=IRON,cuff=COPR,knee=IRON},
   weapon=function(h,a) return hammer2(h,a,3.4,11,0.78,IRON,WOOD,COPR) end, pauld=function(c) return pauldron2(c,false,IRON,3,3.8,COPR) end,
   head=function(E) local p = E.p; E.B(-0.6,-11,8.8,9.4,IRON,2); E.face(DSK2); E.beard(GING,9.4,10,{taper=0.86}); E.mouth(DSK2); braid(E,GING,-1.4,3.4,2,COPR,0.9); braid(E,GING,4.4,3.4,2,COPR,0.9); E.B(6.8,-6.6,1.7,1.5,DSK2,-1); dwarfhelm(E,IRON,COPR); return facing("angry",p), TN("#8A4C28","#A8C0C8","#4C5E68") end})
 
+---------------------------------------------------------------- 그림발트 (2막 동료): 둥근 방패 · 배까지 오는 주황 수염 · 구리 사슬
+MOVES.h_hargan = MOVES.dwarf_shield
+local PINE = ramp("#6CB0A4","#3A7C78","#245456","#183A40","#10262C")
+person("h_hargan", {dim=P(DW,{tw=1.42}), legs={pants=HIDE,boot=LEATH,cuff=COPR,knee=COPR}, arm={up=PINE,low=LEATH,hand=GLOVE}, neck=false, gx=46,
+  cape=function(c) return cape2(c,PINE,57,{n=4,amp=1.4,x=1.2}) end,
+  coat=function(c) local S = c.S; skirt(c,52,2.4,4,1,PINE,{k=1}); torso2(c,PINE); panel(c,28.4,37.4,30,53,HIDE,{n=2,amp=0.6}); belt(S(25.8,37),S(38.4,37),LEATH,1.8) end,
+  after=function(im,c) badge(im,c.S(31,36),{"MMMMm","M...m","mmmmm"},GBK) end,
+  collar=function(c) return furcollar(c,FUR,1,0.9) end,
+  farover=function(h,c) return brush(function() local x, y = h[1]+1.6, h[2]+0.6; ball(x,y,10.4,10.4,COPR,0); ball(x,y,8.7,8.7,PINE,0)
+    -- 문장: 열린 문 (문을 연 죄로 갇혔던 사람)
+    mass({{x-3.4,y+5},{x-3.4,y-2.6},{x-1.8,y-4.8},{x+1.8,y-4.8},{x+3.4,y-2.6},{x+3.4,y+5}}, IVOR); mass({{x-1.8,y+5},{x-1.8,y-1.8},{x+1.8,y-3},{x+1.8,y+5}}, FLAME); bar({x-1.8,y-1.8},{x-1.8,y+5},0.6,0.6,0.6,COPR,{k=2})
+    for i=0,7 do local a = i*0.785+0.39; ball(x+cos(a)*9.5,y+sin(a)*9.5,0.75,0.75,GOLD,0) end end) end,
+  weapon=function(h,a) return hammer2(h,a,3.4,11,0.78,IRON,WOOD,COPR) end, pauld=function(c) return pauldron2(c,false,COPR,2,3.6,GOLD) end,
+  beardover=function(c) return brush(function() local S = c.S; for s=-1,1,2 do for i=0,5 do local y = 21.6+i*2.9; local x = 32.8+s*(3.3-i*0.12)-c.w*i*0.05; ball(S(x,y)[1],S(x,y)[2],2.5-i*0.16,1.9,GING,(i+(s>0 and 1 or 0))%2) end; bar(S(32.8+s*2.9-1.3,37.6),S(32.8+s*2.9+1.3,37.6),0.9,1,0.9,GOLD) end
+    for i=0,2 do ribbon(S(31+i*1.8,19.6),S(31+i*1.8,23),S(31.4+i*1.4,26),S(32.8,29.6),1.5,1.5,0.3,GING,{k=i-1,soft=true}) end end) end,
+  head=function(E) local p = E.p; E.B(-0.6,-11,9.4,9.8,GING,2); E.face(DSK2); E.beard(GING,9.4,10,{taper=0.9}); E.mouth(DSK2); E.B(6.8,-6.6,1.7,1.5,DSK2,-1)
+    E.B(-0.2,-17,9.2,6.8,LEATH,0); for i=0,8 do E.R({-9.4+i*2.4,-13.4},{-9.6+i*2.4,-15},{-8.8+i*2.4,-16.4},{-8+i*2.3,-17.4},1.5,1.6,0.3,FUR,{k=i%2}) end   -- 털모자
+    return facing("old",p), TN("#C86A30","#7CC0E0","#3C6A88") end})
+
 ---------------------------------------------------------------- 드워프 화약병
 MOVES.dwarf_gunner = {{nh={30,33}},{nh={32,27.6}},{nh={33,27}},{nh={29,26}},{nh={30,31}},{nh={29,37}}, kind="aim", gun=true, muzzle=22, dy=7, stride=5.6, lift=2.6, lie={y=-3}, base={nh={26,38},sa=24}}
 person("dwarf_gunner", {dim=P(DW,{tw=1.28}), legs={pants=PANT,boot=LEATH,cuff=COPR}, arm={up=RAGC,low=HIDE,hand=GLOVE}, neck=false, gx=38, farfront=true, wback=true,
@@ -152,6 +171,14 @@ werewolf("were_scout", {tw=1.12,sy=25,hy=40,hw=1.08,lw=0.98,aw=1.08,al=9.6,hs=1,
   coat=function(c) local S, T = c.S, c.T; skirt(c,48,1.4,5,2.6,HIDE,{k=1}); belt(S(26.4,37.6),S(37.8,37.6),LEATH,1.1); bar(S(26,24),S(38,35),0.9,0.9,0.9,LEATH,{clip=true}) end,
   after=function(im,c) badge(im,c.S(31,36.6),BUCK,BKR); stain(im,c.S(35,30),1.4,3) end,
   collar=function(c) local S = c.S; return brush(function() for i=0,6 do local t = i/6; local q = S(28.6+t*9,24.6+sin(t*3.14)*4.4); bar({q[1],q[2]-0.6},{q[1]-0.2,q[2]+1.8},0.7,0.6,0.1,BONE,{k=i%2}) end end) end})
+-- 그레이 (2막 동료): 해진 초록 목도리 · 재 묻은 갈색 털
+WERE.h_grey = {fur=ramp("#B4A294","#84726A","#584A48","#393234","#231E22"), pale=ramp("#E8DACA","#BAA694","#86766A","#564A46","#322C2E"), eye="#FFD060", mane=1.2, bulk=1, head=1.02}
+MOVES.h_grey = MOVES.were_scout
+local GSC = ramp("#A8C0A0","#66836C","#3C5248","#283830","#1A2420")
+werewolf("h_grey", {tw=1.12,sy=25,hy=40,hw=1.08,lw=0.98,aw=1.08,al=9.6,hs=1,hx=4,hdy=-2.6}, {claw=7,
+  coat=function(c) local S, T = c.S, c.T; skirt(c,48,1.4,5,2.6,DARK,{k=1}); belt(S(26.4,37.6),S(37.8,37.6),LEATH,1.1) end,
+  after=function(im,c) badge(im,c.S(31,36.6),BUCK,BKR) end,
+  collar=function(c) local S = c.S; return brush(function() ribbon(S(29,31),{S(26,34)[1],S(26,34)[2]},{S(23,36)[1]-c.w*0.4,S(23,36)[2]},{S(19,40)[1]-c.w,S(19,40)[2]},2,2.3,1.6,GSC,{k=1}); for i=2,0,-1 do ribbon(S(25.4,24.6+i*1.8),S(29,29+i*1.9),S(37,29.4+i*1.8),S(41,23.6+i*1.6),1.7,2.1,1.5,GSC,{k=i%2}) end; for i=0,3 do bar(S(28+i*3,28.6+i%2),S(28.8+i*3,31.4+i%2),0.25,0.3,0.25,GSC,{k=2,clip=true}) end end) end})
 MOVES.astra = {kind="claw", fx="silver", boss=true, dy=1, reach=4, stride=8, lift=4.4, mote={"#E8F6FF","#7FB8E8"}, tipat=4, lie={y=0}}
 werewolf("astra", {tw=1.26,sy=23,hy=40,hw=1.08,lw=1.1,aw=1.24,al=9.8,hs=1,hx=3.4,hdy=-3}, {claw=8,
   cape=function(c) return cape2(c,ramp("#5C6C94","#3C4A70","#29334F","#1A2136","#111624"),57,{n=6,amp=3,x=1.6}) end,

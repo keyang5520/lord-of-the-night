@@ -273,6 +273,9 @@ func on_rescued(unit_id: String) -> void:
 	if unit_id.begins_with("story:"):  # 사연 전투를 이김 (C-203 4-3)
 		run.stories.on_won(unit_id.trim_prefix("story:"))
 		return
+	if unit_id.begins_with("land:"):  # 2막 이웃 땅의 동료
+		Act2Plan.meet(run, unit_id.trim_prefix("land:"))
+		return
 	if unit_id.begins_with("oath:"):  # 동료 구출 (C-259)
 		win_oath_rescue(unit_id.trim_prefix("oath:"))
 		return

@@ -35,18 +35,22 @@ const SKILL_BRANCH: Dictionary = {
 	"dh_stroke": "fang", "dh_mark": "fang", "dh_fang": "fang", "dh_trail": "fang",
 	"dh_whisper": "charm", "dh_tether": "charm", "dh_puppet": "charm",
 	"dh_bless": "rule", "dh_oath": "rule", "dh_dread": "rule", "dh_frenzy": "rule",
+	"a2_leash": "charm", "a2_wall": "veil",
 }
 ## 칸 (51 도트)에 안 들어가는 이름은 짧게. 툴팁에는 온 이름
-const SHORT: Dictionary = {"dh_snuff": "삼키기", "dh_tether": "올가미", "dh_dread": "돌아보지"}
+const SHORT: Dictionary = {"dh_snuff": "삼키기", "dh_tether": "올가미", "dh_dread": "돌아보지", "a2_leash": "목줄", "a2_wall": "울타리"}
 ## 동료 칸 바탕 (재주별) [바탕, 윗빛]
 const ALLY_TINT: Dictionary = {
 	"trap": [Color("2c4a34"), Color("3e6846")], "pull": [Color("2a3f6c"), Color("3c5890")], "torch_shot": [Color("1e4c50"), Color("2c6a6c")],
 	"aid": [Color("40385e"), Color("5c5284")], "grab": [Color("3c2650"), Color("58386e")],
+	"howl": [Color("3a4250"), Color("566074")], "drum": [Color("503a26"), Color("74563a")], "shade": [Color("3a3a48"), Color("585870")],
 }
 const TALENT_HELP: Dictionary = {
 	"trap": "적 앞 어둠에 덫을 놓아요. 밟으면 다치고 기절한 뒤 발이 묶여요", "pull": "불빛 안의 적을 도발해 어둠으로 끌고 나와요",
 	"torch_shot": "적이 든 횃불을 쏴서 떨어뜨려요", "grab": "달아나는 적에게 달려가 붙잡아요",
 	"aid": "가장 다친 동료의 HP를 채우고, 향 연기로 어둠을 만들어요",
+	"howl": "가까운 짐승과 늑대인간을 울음으로 굳혀요. 어둠 속에서는 더 세게 때려요", "drum": "북을 쳐서 동료 모두의 공격을 잠깐 올려요",
+	"shade": "방패를 세워 등 뒤에 어둠을 만들어요",
 }
 
 ## 글 종류 → [글꼴, 크기]. 창 1152에서 또렷한 크기만 씀 (갈무리 14 = 15px · 9의 두 배 = 20px · 11 굵게의 배수)
@@ -151,6 +155,29 @@ static func radial(ci: CanvasItem, id: String, x: float, y: float, ratio: float)
 
 static func text_width(line: String, kind: String = "s") -> float:
 	return font(kind).get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size(kind)).x / U
+
+
+## 「13일 밤 · 유적 해골 2, 마을 사제, 망령 수도원장 오도」가 칸 (most 도트)보다 길면 뒤의 이름을 「외 N」으로 줄임. first = 꼭 남길 이름 (강한 적)
+static func fit_names(line: String, most: float, first: String = "") -> String:
+	if text_width(line) <= most:
+		return line
+	var at: int = line.rfind(" · ")
+	var head: String = line.substr(0, at + 3) if at >= 0 else ""
+	var names: PackedStringArray = line.substr(at + 3 if at >= 0 else 0).split(", ")
+	for i in names.size():
+		if first != "" and names[i].begins_with(first) and i > 0:
+			var lead: String = names[i]
+			names.remove_at(i)
+			names.insert(0, lead)
+			break
+	for keep in range(names.size() - 1, 0, -1):
+		var rest: int = 0
+		for i in range(keep, names.size()):
+			rest += maxi(names[i].get_slice(" ", names[i].get_slice_count(" ") - 1).to_int(), 1)
+		var short: String = "%s%s 외 %d" % [head, ", ".join(names.slice(0, keep)), rest]
+		if text_width(short) <= most:
+			return short
+	return line
 
 
 ## 글 한 줄. at = 위 끝 (도트), align −1 왼쪽 · 0 가운데 · 1 오른쪽
@@ -291,7 +318,7 @@ static func skill(ci: ArtButton, d: Dictionary) -> void:
 		rect(ci, 3, 43 - h, 45, 1, SILVER)
 	rect(ci, 3, 44, 45, 13, WELL)
 	rect(ci, 3, 43, 45, 1, Color("3a3448") if off else tone[2])
-	text(ci, Vector2(25.5, 45), String(d.name if bool(d.get("evolved", false)) else SHORT.get(id, d.name)), DIM if off else INK, "s", 0, false)
+	text(ci, Vector2(25.5, 45), String(d.name if bool(d.get("evolved", false)) or bool(d.get("full", false)) else SHORT.get(id, d.name)), DIM if off else INK, "s", 0, false)
 	if cd > 0.0:
 		text(ci, Vector2(25.5, 12), "%d" % ceili(cd), INK, "l", 0)
 	elif low:
@@ -396,6 +423,39 @@ static func ally(ci: ArtButton, unit: DarkUnit, face: Texture2D, wait: float, pi
 		art(ci, "talents/" + unit.talent, mid - icon.get_width() / 2.0, 60.0 - icon.get_height() / 2.0, Color.WHITE if ready else Color(0.55, 0.53, 0.66))
 	else:  # 그림이 아직 없으면 이름
 		text(ci, Vector2(mid, 54.5), talent_name(unit.talent), READY if ready else DIM, "s", 0, false)
+
+
+## ★4 · ★5: 카드 위의 작은 이름표 (이어 쓰기 · 약속). ratio = 남은 만큼 아래 줄, 0이면 줄 없이 글만
+static func mate_tag(ci: CanvasItem, w: float, line: String, ratio: float, color: Color) -> void:
+	var wide: float = maxf(w, ceilf(text_width(line)) + 8.0)
+	var x: float = floorf((w - wide) / 2.0)
+	if ratio > 0.0:
+		glow(ci, 0, 0, w, 70, color)
+	box(ci, x, -17, wide, 16, WELL, color)
+	text(ci, Vector2(w / 2.0, -15), line, color, "s", 0, false)
+	if ratio > 0.0:
+		rect(ci, x + 2, -4, (wide - 4.0) * clampf(ratio, 0.0, 1.0), 2, color)
+
+
+## 꾹 누르는 동안 얼굴 둘레로 차는 고리
+static func hold_ring(ci: CanvasItem, w: float, ratio: float) -> void:
+	if ratio <= 0.0:
+		return
+	var at := Vector2(w / 2.0, 22.0) * U
+	ci.draw_arc(at, 17.0 * U, 0.0, TAU, 40, Color(DARK, 0.8), 6.0 * U)
+	ci.draw_arc(at, 17.0 * U, -PI / 2.0, -PI / 2.0 + TAU * ratio, 40, GOLD, 3.0 * U)
+
+
+## 부른 동료의 카드에서 스킬 칸까지 늘어진 빛 (화면 픽셀 자리). 빛 알갱이가 칸 쪽으로 흐름
+static func thread(ci: CanvasItem, from: Vector2, to: Vector2) -> void:
+	var points: PackedVector2Array = []
+	for i in 17:
+		var t: float = i / 16.0
+		points.append(from.lerp(to, t) + Vector2(0, -sin(t * PI) * 26.0 * U))
+	ci.draw_polyline(points, Color(READY, 0.25), 4.0 * U)
+	ci.draw_polyline(points, Color(READY, 0.8), 1.0 * U)
+	var run: float = fposmod(Time.get_ticks_msec() / 700.0, 1.0)
+	ci.draw_circle(points[int(run * 16.0)], 2.5 * U, SILVER_HI)
 
 
 ## 작은 금색 서약등 (5 × 8): 이 동료의 이름을 부를 수 있음

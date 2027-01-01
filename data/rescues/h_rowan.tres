@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RescueData" format=3]
+
+[ext_resource type="Script" path="res://scripts/run/rescue_data.gd" id="1_qnlt3"]
+
+[resource]
+script = ExtResource("1_qnlt3")
+id = "h_rowan"
+kind = "hunter"
+display_name = "로완"
+job = "buffer"
+act = 2
+note_stage = 9
+site = "s_b2_2"
+need = "bed"
+guard = "ruin_skeleton|ruin_skeleton|ghoul"
+quote = "종은 산 사람이 치는 거예요. 다들 저를 귀신인 줄 알지만."

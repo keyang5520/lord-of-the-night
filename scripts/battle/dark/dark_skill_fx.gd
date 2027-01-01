@@ -49,6 +49,14 @@ const CHAIN: Array[Color] = [Color("0f0e14"), Color("5c5f70"), Color("d4d9e6")]
 ## 화살이 나는 빠르기 (화면 도트 / 초) · 카스가 쫓을 때 잔상 간격 (초)
 const ARROW_SPEED: float = 1500.0
 const DASH_GAP: float = 0.07
+## 내던져진 적의 잔상 간격 (초)
+const FLY_GAP: float = 0.03
+## 사냥 순서: 칼자국 크기 (보통 손 · 끝 손) · 손마다 기울기를 엇갈리게 · 베는 동안 무대가 어두워지는 초와 빛깔
+const CUT_SIZE: Array[float] = [1.3, 1.7]
+const CUT_TILT: float = 0.35
+const HUNT_SECONDS: float = 0.55
+const HUNT_NIGHT := Color(0.03, 0.0, 0.07, 0.62)
+const HUNT_SHADE := Color(0.36, 0.2, 0.62)
 ## 동료 대표 스킬 (큰 그림): 규칙은 이미 들었으니 앞부분을 이만큼 건너뛰고 시작 (초) · 화면이 울리는 때 (그림 시작부터의 초)
 const MAW_SKIP: float = 0.3
 const MAW_BITE: float = 0.57
@@ -97,6 +105,10 @@ var _rng := RandomNumberGenerator.new()
 var _bound: Array[DarkUnit] = []
 var _new_traps: Array[Dictionary] = []
 var _dash_wait: float = 0.0
+var _fly_wait: float = 0.0
+## 사냥 순서: 이번에 벤 적 · 무대가 어두운 남은 초
+var _cuts: Array[DarkUnit] = []
+var _hunt_left: float = 0.0
 
 
 func _init(p_view: DarkStageView) -> void:
@@ -108,6 +120,13 @@ func listen(logic: DarkBattleLogic) -> void:
 	logic.skill_used.connect(_on_used)
 	logic.stroked.connect(_on_stroked)
 	logic.role_used.connect(_on_role)
+	logic.bumped.connect(_on_bumped)
+	logic.throw_landed.connect(_on_landed)
+	logic.walled.connect(_on_walled)
+	logic.leash_snapped.connect(func(unit: DarkUnit) -> void:
+		shot_on("hunt_smoke", unit, "foot")
+		sfx.play("tether", 1.3, 2.0)
+		shake(0.9))
 	logic.true_form_changed.connect(func(active: bool) -> void:
 		if active:
 			view.lord_pose("reveal")
@@ -124,6 +143,8 @@ func clear() -> void:
 	_shots.clear()
 	_flies.clear()
 	_ghosts.clear()
+	_cuts.clear()
+	_hunt_left = 0.0
 	_reel.clear()
 	_bound.clear()
 	_new_traps.clear()
@@ -249,6 +270,12 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 			shake(2.0, 0.4)
 		"dh_oath":
 			sfx.play("oath")
+		"a2_leash":
+			sfx.play("tether", 0.8)
+			shot_on("hunt_smoke", target, "foot")
+		"a2_wall":
+			sfx.play("veil", 0.6)
+			shake(1.0, 0.3)
 		"dh_mist", "dh_eclipse", "dh_trail", "dh_mark":
 			sfx.play("veil", 0.75, -4.0)
 	match id:
@@ -278,7 +305,8 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 			shot("snuff", func() -> Vector2: return flame)
 			_give_blood(flame, logic.dark.snuff_blood, 0.35)
 		"dh_tether":
-			_pull = {"unit": target, "from": target.pos, "t": 0.0, "rope": ROPE}
+			if not logic.throws:  # 내던지기는 규칙이 진짜로 날려 보냄
+				_pull = {"unit": target, "from": target.pos, "t": 0.0, "rope": ROPE}
 			shot_on("tether", target, "chest")
 		"dh_whisper":
 			for i in 5:
@@ -299,13 +327,17 @@ func _on_used(id: String) -> void:
 	var logic: DarkBattleLogic = view.battle_logic()
 	match id:
 		"dh_mist":
-			_zones.append({"zone": logic.dark_zones.back(), "t": 0.0, "kind": "mist"})
+			_zones.append({"zone": logic.dark_zones.back(), "t": 0.0, "kind": "mist", "sheet": "mist_red" if logic.fogs else "mist"})
 		"dh_eclipse":
 			_zones.append({"zone": logic.eclipse_zones.back(), "t": 0.0, "kind": "eclipse"})
 		"dh_puppet":
 			if _target != null and _target.puppet <= 0.0:  # 정예가 버팀: 실이 끊어짐
 				shot_on("puppet_off", _target, "foot")
 		"dh_mark":
+			if logic.orders:
+				_hunt_left = logic.dark.order_delay + HUNT_SECONDS  # 찍은 순간부터 어둠에 잠김
+			for i in logic.order_queue.size():
+				shot_on("mark", logic.order_queue[i], "chest", 0.12 * i)
 			for unit in logic.stage_units:
 				if _target != null and unit.marked > 0.0 and is_equal_approx(unit.marked, _target.marked):
 					shot_on("mark", unit, "chest", 0.0 if unit == _target else 0.22)
@@ -364,10 +396,76 @@ func on_snatch(target: DarkUnit, lit: bool, killed: bool, lord_pos: Vector2) -> 
 		_give_blood(_at(target, "chest"), 2 if killed else 1, 0.08)
 
 
+## 사냥 순서의 한 손: 그림자로 찢어져 사라졌다가 적을 지나친 자리에 나타나고, 얇은 칼자국만 남음. 끝 손은 엇갈려 두 번 긋고, 앞에서 벤 적들의 상처까지 한꺼번에 터짐
+func on_order_cut(target: DarkUnit, from: Vector2, to: Vector2, lit: bool, killed: bool) -> void:
+	var logic: DarkBattleLogic = view.battle_logic()
+	var last: bool = logic.order_last
+	if logic.order_done == 0:
+		_cuts.clear()
+	var left: bool = to.x < from.x
+	if logic.order_done > 0:
+		shot("hunt_smoke", func() -> Vector2: return view.foot_at(from))
+	for i in 5:
+		_ghosts.append({"pos": from.lerp(to, (i + 1) / 6.0), "face": -1 if left else 1, "t": 0.12 - i * 0.012, "tint": HUNT_SHADE})
+	if last and logic.lord_exposed <= 0.0:  # 어둠 속이면 그대로 사라짐
+		shot("hunt_smoke", func() -> Vector2: return view.foot_at(to), 0.45)
+	var turn: float = (view.to_view(to) - view.to_view(from)).angle() + CUT_TILT * (1.0 if logic.order_done % 2 == 0 else -1.0)
+	_cut_line(target, turn, CUT_SIZE[1] if last else CUT_SIZE[0], 0.0)
+	if last:
+		_cut_line(target, turn + PI * 0.4, CUT_SIZE[1], 0.07)
+		for unit in _cuts:
+			if unit != target and unit.on_stage():
+				shot_on("gash", unit, "chest", 0.16)
+				_reel[unit] = {"way": Vector2(0.0, -0.6), "t": 0.0, "power": 0.6}
+	shot_on("gash", target, "chest", 0.05)
+	if lit:
+		shot("lit_burst", _at.bind(target, "chest"))
+	_cuts.append(target)
+	_reel[target] = {"way": (to - from).normalized(), "t": 0.0, "power": 1.5 if last else 0.8}
+	_hunt_left = HUNT_SECONDS
+	stop_left = LIT_STOP if last else HIT_STOP * 0.6
+	shake(1.8 if last else 0.6)
+	sfx.play("stroke", 0.85 if last else 1.1 + 0.15 * logic.order_done, 2.0 if last else 0.0)
+	if last:
+		sfx.play("thud", 0.75, 3.0)
+	if killed and not target.subdued and logic.has_blood(target):
+		_give_blood(_at(target, "chest"), 2, 0.08)
+
+
+## 적의 가슴을 가운데로 지나는 한 줄
+func _cut_line(target: DarkUnit, turn: float, big: float, wait: float) -> void:
+	shot("hunt_cut", _at.bind(target, "chest"), wait, false, turn, Vector2(big, -big if cos(turn) < 0.0 else big))
+
+
 ## 한 획이 적에게 닿음 (장면의 hit에서)
 func on_stroke_hit(unit: DarkUnit) -> void:
 	shot_on("gash", unit, "chest", 0.05)
 	_reel[unit] = {"way": Vector2(0.0, -0.6), "t": 0.0, "power": 0.7}
+
+
+## 내던지기: 부딪힐 때마다 터지고, 날아온 쪽으로 밀리고, 잠깐 멈춤. 여럿일수록 세게 · 높은 소리로
+func _on_bumped(other: DarkUnit, way: Vector2, count: int) -> void:
+	shot_on("bump", other, "chest")
+	_reel[other] = {"way": way, "t": 0.0, "power": 1.6}
+	stop_left = HIT_STOP
+	shake(1.0 + 0.4 * minf(count, 4.0))
+	sfx.play("thud", 0.9 + 0.12 * minf(count, 4.0), 2.0)
+
+
+## 검은 울타리에 막힘: 날아와 부딪히면 크게 터지고, 걸어와 닿으면 툭 밀려남
+func _on_walled(unit: DarkUnit, way: Vector2, slam: bool) -> void:
+	_reel[unit] = {"way": -way, "t": 0.0, "power": 1.8 if slam else 0.8}
+	sfx.play("thud", 0.65 if slam else 1.0, 4.0 if slam else -2.0)
+	if slam:
+		shot_on("bump", unit, "chest")
+		stop_left = KILL_STOP
+		shake(2.0)
+
+
+func _on_landed(unit: DarkUnit, hits: int) -> void:
+	shot_on("land", unit, "foot")
+	sfx.play("thud", 0.7, 1.0 if hits > 0 else -3.0)
+	shake(0.7)
 
 
 func shake(power: float, seconds_long: float = SHAKE_SECONDS) -> void:
@@ -617,6 +715,7 @@ func advance(dt: float) -> void:
 		if float(_reel[unit].t) >= REEL_SECONDS:
 			_reel.erase(unit)
 	_bless_left = maxf(_bless_left - dt, 0.0)
+	_hunt_left = maxf(_hunt_left - dt, 0.0)
 	if logic.frenzy_left <= 0.0 and _moon_t >= 0.0:  # 붉은 달이 핏방울과 박쥐로 흩어짐
 		shot("frenzy_off", func() -> Vector2: return view.size * MOON_AT, 0.0, true)
 	_moon_t = (maxf(_moon_t, 0.0) + dt) if logic.frenzy_left > 0.0 else -1.0
@@ -643,6 +742,10 @@ func advance(dt: float) -> void:
 	var dash: bool = _dash_wait <= 0.0
 	if dash:
 		_dash_wait = DASH_GAP
+	_fly_wait -= dt
+	var trail: bool = _fly_wait <= 0.0
+	if trail:
+		_fly_wait = FLY_GAP
 	for one in _zones:
 		one.t = float(one.t) + dt
 	_zones.assign(_zones.filter(func(o: Dictionary) -> bool: return float(o.zone.life) > 0.0001))
@@ -662,7 +765,7 @@ func advance(dt: float) -> void:
 		_state(unit, "root", here and unit.rooted > 0.0, dt)
 		_state(unit, "bound", here and _bound.has(unit), dt)
 		_state(unit, "drowse", here and not unit.is_ally() and logic.dark_zones.any(func(z: Dictionary) -> bool: return z.has("slow") and unit.pos.distance_to(z.pos) < float(z.radius)), dt)
-		if dash and here and unit.grab_target != null:  # 카스가 쫓는 동안: 보랏빛 잔상
+		if here and (dash and unit.grab_target != null or trail and unit.fly != Vector2.ZERO):  # 카스가 쫓는 동안 · 내던져져 나는 동안: 보랏빛 잔상
 			var who: DarkActor = view.actor(unit)
 			if who != null:
 				_ghosts.append({"pos": who.shown, "face": who.face, "t": 0.0, "tex": who.tex, "src": who.source(true)})
@@ -691,11 +794,17 @@ func draw_under() -> void:
 		view.draw_rect(Rect2(Vector2.ZERO, view.size), Color(RED_NIGHT, RED_NIGHT.a * minf(_moon_t / 0.5, 1.0) * fade))
 		var rise: float = seconds("frenzy")
 		_paint("frenzy" if _moon_t < rise else "frenzy_on", view.size * MOON_AT, _moon_t if _moon_t < rise else _moon_t - rise)
+	if _hunt_left > 0.0:  # 사냥 순서: 베는 동안 무대가 어둠에 잠김
+		view.draw_rect(Rect2(Vector2.ZERO, view.size), Color(HUNT_NIGHT, HUNT_NIGHT.a * minf(_hunt_left / 0.3, 1.0)))
 	if form == "off" and form_t < 0.6:  # 풀림: 화면의 붉은 기가 빠져나감
 		view.draw_rect(Rect2(Vector2.ZERO, view.size), Color(RED_NIGHT, RED_NIGHT.a * 1.6 * (1.0 - form_t / 0.6)))
 	for zone in logic.dark_zones:  # 붉은 자국이 남긴 어둠 (반지름으로 가려냄)
 		if is_equal_approx(float(zone.radius), logic.dark.trail_width / 2.0):
 			_paint("stain", view.to_view(zone.pos), clock + float(zone.pos.x) * 0.013, true, clampf(float(zone.life) / 0.8, 0.0, 1.0))
+	draw_walls(logic.walls)
+	for unit in logic.stage_units:
+		if unit.on_stage() and unit.leash > 0.0:
+			_paint("leash_peg", view.foot_at(unit.leash_spot), clock, true, clampf(unit.leash / 0.4, 0.0, 1.0), 0.0, Vector2(1.5, 1.5))
 	_draw_mist(0)
 	_draw_states(true)
 	_draw_shots(true)
@@ -705,7 +814,7 @@ func draw_under() -> void:
 			view.draw_texture_rect_region(ghost.tex, Rect2(-DarkActor.FOOT, DarkActor.CELL), ghost.src, Color(0.42, 0.32, 0.72, 0.5 * (1.0 - float(ghost.t) / 0.4)))
 			view.draw_set_transform(Vector2.ZERO)
 		elif float(ghost.t) >= 0.0:
-			view.draw_ghost(ghost.pos, int(ghost.face), Color(0.85, 0.12, 0.2, 0.55 * (1.0 - float(ghost.t) / 0.4)))
+			view.draw_ghost(ghost.pos, int(ghost.face), Color(ghost.get("tint", Color(0.85, 0.12, 0.2)) as Color, 0.55 * (1.0 - float(ghost.t) / 0.4)))
 
 
 ## 인물 앞 층 (HP 바 · 이름은 이 위)
@@ -713,6 +822,9 @@ func draw_over() -> void:
 	var logic: DarkBattleLogic = view.battle_logic()
 	_draw_mist(1)
 	_draw_rope()
+	for unit in logic.stage_units:
+		if unit.on_stage() and unit.leash > 0.0:
+			_draw_leash(unit, logic.dark.leash_length)
 	_draw_states(false)
 	for one in _zones:
 		if one.kind == "eclipse":
@@ -803,6 +915,40 @@ func _draw_eclipse(one: Dictionary) -> void:
 		_paint("mote", at + Vector2(cos(a), sin(a)) * r * minf(t / 0.4, 1.0), t + i * 0.17, true, alpha)
 	var moon: Vector2 = at - Vector2(0, r * 0.62 + sin(t * 1.6) * 2.0 * _px())
 	_paint("eclipse" if t < rise else "eclipse_on", moon, t if t < rise else t - rise, true, alpha)
+
+
+## 검은 울타리: 가시가 차례로 솟아 일렁이다 가라앉음. 긋는 동안의 미리보기도 (life가 없으면 옅게)
+func draw_walls(list: Array[Dictionary]) -> void:
+	for wall in list:
+		var a: Vector2 = wall.a
+		var b: Vector2 = wall.b
+		if a.y > b.y:  # 뒤 (위)부터
+			a = wall.b
+			b = wall.a
+		var count: int = maxi(roundi(view.foot_at(a).distance_to(view.foot_at(b)) / (30.0 * _px())), 1)
+		for i in count + 1:
+			var up: float = 1.0
+			if wall.has("life"):
+				up = minf(clampf((float(wall.total) - float(wall.life)) / 0.18 - i * 0.25, 0.0, 1.0), clampf(float(wall.life) / 0.35, 0.0, 1.0))
+			if up > 0.0:
+				_paint("wall_on", view.foot_at(a.lerp(b, float(i) / count)), clock + i * 0.29, true, 1.0 if wall.has("life") else 0.45, 0.0, Vector2(-1.0 if i % 2 == 1 else 1.0, up))
+
+
+## 그림자 목줄: 말뚝에서 발목까지. 느슨하면 처지고, 팽팽해질수록 곧고 밝아짐
+func _draw_leash(unit: DarkUnit, most: float) -> void:
+	var px: float = _px()
+	var a: Vector2 = view.foot_at(unit.leash_spot) - Vector2(0, 20.0) * px
+	var b: Vector2 = view.unit_foot(unit) - Vector2(0, 8.0) * px
+	var tight: float = clampf(unit.pos.distance_to(unit.leash_spot) / most, 0.0, 1.0)
+	var count: int = maxi(int(a.distance_to(b) / (2.0 * px)), 2)
+	for pass_i in 2:
+		for i in count + 1:
+			var u: float = float(i) / count
+			var p: Vector2 = (a.lerp(b, u) + Vector2(0, sin(u * PI) * 14.0 * (1.0 - tight)) * px).round()
+			if pass_i == 0:
+				view.draw_rect(Rect2(p - Vector2(3, 3) * px, Vector2(6, 6) * px), Color("24123e"))
+			else:
+				view.draw_rect(Rect2(p - Vector2(1.5, 1.5) * px, Vector2(3, 3) * px), Color("c49af6").lerp(Color.WHITE, tight * tight))
 
 
 ## 그림자 올가미의 줄: 어둠에서 적의 가슴까지, 출렁이다 팽팽해짐

@@ -42,6 +42,12 @@ signal status_added(unit: BattleUnit, id: int)
 signal tracker_arrived(unit: DarkUnit)
 ## 한 획을 그음 (from → to, 벤 수) · 본모습 시작 / 끝
 signal stroked(from: Vector2, to: Vector2, hits: int)
+## 내던지기: 날아가던 적이 other와 부딪힘 (count = 이번에 몇 번째) · 떨어짐 (hits = 부딪힌 수)
+signal bumped(other: DarkUnit, way: Vector2, count: int)
+signal throw_landed(unit: DarkUnit, hits: int)
+## 그림자 목줄이 팽팽해져 튕겨 돌아감 · 검은 울타리에 막힘 (slam = 날아와 세게 부딪힘)
+signal leash_snapped(unit: DarkUnit)
+signal walled(unit: DarkUnit, way: Vector2, slam: bool)
 signal true_form_changed(active: bool)
 ## 첫 본모습 (C-228 단계 4): HP 절반에서 구름이 걷힘 · 구름이 돌아옴
 signal moon_bared()
@@ -80,6 +86,15 @@ var stage_units: Array[DarkUnit] = []
 var fires: Array[Dictionary] = []
 ## 꽂힌 횃불: {pos, radius, delay (떨어지는 중 남은 초), life (남은 초), from (던진 자리)}
 var flares: Array[Dictionary] = []
+## 2막, 정체가 드러난 뒤: 불빛 속의 손을 본 사람 적이 달아나지 않고 가장 가까운 어둠에 횃불을 던짐. 성 앞에서는 둘째 웨이브부터
+var revealed: bool = false
+## 던지는 중인 적 · 날아갈 횃불 · 다음에 던질 수 있을 때까지의 초
+var _thrower: DarkUnit = null
+var _thrown: Dictionary = {}
+var _throw_wait: float = 0.0
+## 마지막으로 횃불을 던진 웨이브 · 아무도 안 던진 채 지난 초
+var _torch_wave: int = -1
+var _torch_wait: float = 0.0
 ## 어둠 구역 (연기 · 밤안개): {pos, radius, life}. 빛을 이김 (새벽빛은 못 이김)
 var dark_zones: Array[Dictionary] = []
 
@@ -225,6 +240,35 @@ var gimmick: DarkGimmick = null
 var menace: DarkMenace = null
 ## 문에 이만큼 닿으면 못 막음 (0 = 규칙 값 door_limit, 8일 선발대는 둘)
 var door_most: int = 0
+## 2막 시험판: 그림자 올가미가 「내던지기」 (당겼다 놓기)로 바뀐 전투인가
+var throws: bool = false
+## 2막의 전투인가 (EncounterData.hands가 있음): 아무도 안 달아나는 판에서도 동료의 재주가 나가게
+var act2: bool = false
+## 2막 시험판: 밤안개가 「피안개」로 바뀜 (안에 있는 적의 피가 조금씩 닳음)
+var fogs: bool = false
+## 2막 시험판: 피의 표식이 「사냥 순서」 (1 · 2 · 3 차례로 찍기) · 꼭두각시가 「실 끌기」 (누른 채 끌고 다니기)
+var orders: bool = false
+var strings: bool = false
+## 시험판: 불씨 삼키기 자리에 「그림자 목줄」 · 서약의 잔 자리에 「검은 울타리」
+var leashes: bool = false
+var fences: bool = false
+## 서 있는 울타리들: {a, b, life, total, met: 이미 부딪혀 휘청인 적}
+var walls: Array[Dictionary] = []
+## 시험판에서 이름과 설명이 바뀐 스킬 id
+var renamed: PackedStringArray = []
+## 사냥 순서: 스킬을 쓰기 전에 화면이 찍은 적 · 아직 안 벤 적 (앞이 다음) · 다음 손까지 초 · 벤 수 · 지금 베는 중인가 · 그것이 끝 손인가 · 불빛 속에서 벴나
+var order_picks: Array[DarkUnit] = []
+var order_queue: Array[DarkUnit] = []
+var order_left: float = 0.0
+var order_done: int = 0
+var order_running: bool = false
+var order_last: bool = false
+var _order_lit: bool = false
+var _order_power: float = 1.0
+## 실 끌기: 실에 걸린 적 (남은 초는 그 적의 puppet) · 끌고 갈 자리 · 마우스로 쥐고 있나 (아니면 자리에 닿자마자 놓음)
+var string_unit: DarkUnit = null
+var string_spot: Vector2 = Vector2.ZERO
+var string_hand: bool = false
 
 
 # ── 만들기 ────────────────────────────────────────────
@@ -256,7 +300,14 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 			logic.stage_units.append(ally)
 	var scaled: Dictionary = {}
 	var spot: int = 0
-	for base in (encounter.enemies if encounter.beats == null else []):  # 진행표가 있으면 적은 진행표가 넣음
+	var lineup: Array[UnitData] = []
+	if encounter.beats == null:  # 진행표가 있으면 적은 진행표가 넣음
+		lineup.assign(encounter.enemies)
+	var led: bool = not encounter.hands.is_empty() and lineup.any(func(d: UnitData) -> bool: return d.is_boss)
+	if led:  # 2막의 강적: 목록의 어디에 있든 대장 자리에 서고, 무대 역할은 안 덮어씀 (부하가 대장이 되지 않게)
+		var chiefs: Array[UnitData] = lineup.filter(func(d: UnitData) -> bool: return d.is_boss)
+		lineup.assign(chiefs + lineup.filter(func(d: UnitData) -> bool: return not d.is_boss))
+	for base in lineup:
 		if not scaled.has(base):
 			var unit_mult: Array = logic.dark.night_unit_mult.get(base.id, [1.0, 1.0]) if encounter.dark_kind == "night" else encounter.enemy_unit_mult.get(base.id, [1.0, 1.0])
 			scaled[base] = prologue_scale(scale_enemy_dark(base, encounter.enemy_level, logic.dark), encounter.enemy_hp_mult * float(unit_mult[0]), encounter.enemy_atk_mult * float(unit_mult[1]))
@@ -264,7 +315,7 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 		enemy.role = DarkTypes.ROLE_IDS.get(base.light_role, DarkTypes.Role.FIGHTER)
 		enemy.tag = base.light_role  # 남 · 북의 특별한 적 (5-1): priest · turret · silver · shield · golem · bat · wraith · judge
 		if enemy.role != DarkTypes.Role.TRACKER:  # 추적자는 늦게 들어와서 시작 자리를 안 씀
-			if spot < logic.stage.enemy_roles.size() and logic.stage.enemy_roles[spot] != "":
+			if not led and spot < logic.stage.enemy_roles.size() and logic.stage.enemy_roles[spot] != "":
 				enemy.role = DarkTypes.ROLE_IDS.get(logic.stage.enemy_roles[spot], enemy.role)
 				enemy.tag = logic.stage.enemy_roles[spot]
 			logic.spawn_index[enemy] = spot
@@ -307,6 +358,18 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 		logic.blood_stage = side.blood_stage
 	for i in encounter.items.size():
 		logic.add_item(encounter.items[i], encounter.item_counts[i])
+	logic.act2 = not encounter.hands.is_empty()
+	logic.throws = encounter.hands.has("throw")
+	logic.fogs = encounter.hands.has("fog")
+	logic.orders = encounter.hands.has("order")
+	logic.strings = encounter.hands.has("string")
+	logic.leashes = encounter.hands.has("leash")
+	logic.fences = encounter.hands.has("wall")
+	logic.revealed = encounter.hands.has("revealed")
+	logic.stills = encounter.hands.has("still")
+	for hand in encounter.hands:
+		if hand.begins_with("fort_light:"):
+			logic.fort_light = clampi(hand.get_slice(":", 1).to_int(), 0, 3)
 	logic.pick_lord_skills(side != null)
 	if encounter.beats != null:
 		if encounter.dark_kind == "rescue":  # 구출 전투 (C-259): 적도 레벨 · 배율대로
@@ -316,7 +379,7 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 			logic.beats = DarkRescueRunner.new(logic, encounter.beats, foes)
 		else:
 			logic.beats = DarkBeatRunner.new(logic, encounter.beats, encounter.enemies)
-	if encounter.gimmicks:
+	if encounter.gimmicks or encounter.hands.has("lantern") or encounter.hands.has("bell") or encounter.hands.has("keep") or encounter.hands.has("mirrors") or encounter.hands.has("gate"):
 		logic.gimmick = GimmickMaker.find(logic, encounter)
 	if DarkMenace.fits(logic):
 		logic.menace = DarkMenace.new(logic)
@@ -358,8 +421,35 @@ func pick_lord_skills(in_run: bool = false) -> void:
 			var path: String = "res://data/skills/%s.tres" % id
 			if ResourceLoader.exists(path):
 				lord_skills.append(load(path))
+	if throws:
+		_rename_skill("dh_tether", "내던지기", "유혹 · 지닌 피 %d. 적을 누르고 뒤로 당겼다 놓으면 반대쪽으로 %d까지 날아감. 적끼리 부딪히면 둘 다 피해 %d · %s초 휘청임. 강적은 안 날아가고 휘청이기만", [roundi(dark.throw_length), bump_damage(), sec(dark.tether_stagger)])
+	if fogs:
+		_rename_skill("dh_mist", "피안개", "장막 · 지닌 피 %d. 찍은 자리 반지름 %d이 %s초 동안 어둠. 그 안의 적은 %s초마다 피해 %d (던져 넣은 적은 ×%s). 동료는 안 다침", [roundi(dark.smoke_radius), sec(dark.smoke_seconds), sec(dark.fog_interval), fog_damage(), sec(dark.fog_thrown_mult)])
+	if orders:
+		_rename_skill("dh_mark", "사냥 순서", "송곳니 · 지닌 피 %d. 적을 1 · 2 · 3 차례로 찍으면 그 순서로 스치며 이어서 낚아챔. 피해 " + " → ".join(Array(dark.order_mults).map(func(m: float) -> String: return "×" + sec(m))) + ". 불빛 속의 적을 넣으면 드러남. 지닌 피는 쓰러뜨렸을 때만 참", [])
+	if strings:
+		_rename_skill("dh_puppet", "실 끌기", "유혹 · 지닌 피 %d. 적을 누른 채 %s초 동안 끌고 다님. 횃불을 든 적은 빛도 따라오고, 다른 적은 닿은 제 편을 침. 끄는 동안 낚아채기는 못 함. 강적은 안 걸림", [sec(dark.string_seconds)])
+	if leashes:
+		_rename_skill("dh_snuff", "그림자 목줄", "유혹 · 지닌 피 %d. 적 1명의 그림자를 %s초 동안 땅에 묶음. 줄 (%d)이 팽팽해지면 묶인 자리로 튕겨 돌아오고, 부딪힌 적과 둘 다 피해 %d. 묶인 자리는 어둠. 강적은 안 묶임", [sec(dark.leash_seconds), roundi(dark.leash_length), bump_damage()], "a2_leash", dark.leash_cost, dark.leash_cd)
+	if fences:
+		_rename_skill("dh_oath", "검은 울타리", "장막 · 지닌 피 %d. 끌어서 선을 그으면 %s초 동안 어둠의 담이 섬 (길이 %d까지). 적은 못 넘고 처음 닿으면 휘청임. 날아와 부딪히면 피해 %d. 동료와 화살은 지나감. 강적은 못 막음", [sec(dark.wall_seconds), roundi(dark.wall_length), bump_damage()], "a2_wall", dark.wall_cost, dark.wall_cd)
 	for skill in lord_skills:
 		skill_cd[skill.id] = 0.0
+
+
+## 시험판에서만 이름과 설명을 바꿈 (데이터는 그대로). text의 첫 %d는 지닌 피 값. new_id를 주면 아예 다른 스킬로 (값 · 재사용도)
+func _rename_skill(id: String, title: String, text: String, values: Array, new_id: String = "", cost: int = 0, cooldown: float = 0.0) -> void:
+	for i in lord_skills.size():
+		if lord_skills[i].id == id:
+			var copy: SkillData = lord_skills[i].duplicate()
+			copy.display_name = title
+			if new_id != "":
+				copy.id = new_id
+				copy.cost = cost
+				copy.cooldown_sec = cooldown
+			copy.description = text % ([copy.cost] + values)
+			lord_skills[i] = copy
+			renamed.append(copy.id)
 
 
 # ── 시작 ──────────────────────────────────────────────
@@ -369,7 +459,7 @@ func start() -> void:
 	if _started:
 		return
 	_started = true
-	_refill_calls()
+	refill_calls()
 	for i in stage.light_spots.size():
 		var kind: int = DarkTypes.LIGHT_IDS.get(stage.light_kinds[i], DarkTypes.Light.CAMPFIRE)
 		var radius: float = stage.light_radii[i] if i < stage.light_radii.size() and stage.light_radii[i] > 0.0 else dark.campfire_radius
@@ -506,6 +596,12 @@ func talent_cooldown(unit: DarkUnit) -> float:
 			return dark.grab_cooldown
 		"aid":
 			return dark.aid_cooldown
+		"howl":
+			return dark.cry_cooldown
+		"drum":
+			return dark.drum_cooldown
+		"shade":
+			return dark.shade_cooldown
 	return 0.0
 
 
@@ -577,15 +673,25 @@ func step() -> void:
 			unit.entered = true
 			message.emit("%s 횃불을 들고 나타났다 — 낚아챈 자리에 횃불을 던진다" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 			tracker_arrived.emit(unit)
+	for wall in walls:
+		wall.life = float(wall.life) - dt
+	walls = _keep(walls, func(w: Dictionary) -> bool: return float(w.life) > 0.0001)
 	for unit in stage_units:
 		if unit.wary and not unit_lit(unit):  # 어둠에 들면 방금 본 손을 잊음
 			unit.wary = false
+		var before: Vector2 = unit.pos
 		_tick_unit(unit, dt)
+		if not walls.is_empty():
+			_hold_at_wall(unit, before)
 		if check_over():
 			return
 	_push_apart()
 	_tick_exclusives(dt)
 	_spring_traps()
+	_tick_fog(dt)
+	_tick_order(dt)
+	if string_unit != null and not string_unit.on_stage():
+		let_string()
 	if check_over():
 		return
 	no_prey_for = no_prey_for + dt if _no_prey() else 0.0
@@ -598,9 +704,12 @@ func step() -> void:
 
 
 func _tick_lights(dt: float) -> void:
+	_tick_stars(dt)
+	if revealed:
+		_tick_thrower(dt)
 	for i in fires.size():
 		var fire: Dictionary = fires[i]
-		if not fire.off:
+		if not fire.off or bool(fire.get("dead", false)):  # dead = 장치가 끈 불 (2막): 아무도 못 켬
 			continue
 		fire.off_for = float(fire.off_for) + dt
 		if float(fire.get("wet", 0.0)) > 0.0:  # 젖은 화살로 끈 불: N초 뒤 저절로 다시 붙음
@@ -633,6 +742,13 @@ func _tick_lights(dt: float) -> void:
 			cloud.x = -float(cloud.w) / 2.0
 
 
+## 장치가 무대의 불을 모두 끔 (빛이 장치뿐인 2막의 무대). 불지기도 다시 못 켬
+func kill_fires() -> void:
+	for fire in fires:
+		fire.off = true
+		fire["dead"] = true
+
+
 ## Array.filter()는 타입 없는 배열을 돌려줘서, typed 배열로 받으려면 이걸 쓴다
 static func _keep(list: Array[Dictionary], condition: Callable) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
@@ -653,8 +769,14 @@ func _keeper_of(fire_index: int) -> DarkUnit:
 
 func _tick_unit(unit: DarkUnit, dt: float) -> void:
 	unit.flash = maxf(unit.flash - dt, 0.0)
-	if not unit.on_stage():
+	if not unit.on_stage() or unit.scenery:  # 거울 같은 세간은 안 움직임
 		return
+	if unit.fly != Vector2.ZERO:
+		_tick_throw(unit, dt)
+		if not unit.on_stage():  # 부딪힌 피해로 쓰러짐
+			return
+	elif unit.leash > 0.0:
+		_tick_leash(unit, dt)
 	unit.torch_off = maxf(unit.torch_off - dt, 0.0)
 	var rate: float = 1.0 / maxf(1.0 - dark.bless_interval_cut, 0.1) if unit.haste > 0.0 else 1.0
 	if unit.team == BattleUnit.Team.ENEMY:
@@ -672,6 +794,9 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 			if not unit.on_stage():
 				return
 	unit.tick_statuses(dt)
+	if unit == string_unit:  # 실 끌기: 굳어 있어도 끌려감
+		_tick_string(unit, dt)
+		return
 	if unit.frozen > 0.0:  # 굳음: 움직이지도 때리지도 못함
 		unit.frozen = maxf(unit.frozen - dt, 0.0)
 		return
@@ -741,7 +866,7 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		return
 	if gimmick != null and gimmick.act(unit, dt):  # 강한 몹의 장치 (C-260)
 		return
-	if unit.role == DarkTypes.Role.BOSS and unit.noticed:  # 강한 몹: N초마다 큰 기술 예고
+	if unit.role == DarkTypes.Role.BOSS and unit.noticed and (gimmick == null or gimmick.casts(unit)):  # 강한 몹: N초마다 큰 기술 예고
 		unit.wind_cd -= dt
 		if unit.wind_cd <= 0.0:
 			unit.wind_left = dark.boss_cast_seconds if unit.data.is_boss else dark.boss_cast_seconds_small
@@ -816,7 +941,7 @@ func _act_ally(unit: DarkUnit, dt: float) -> void:
 		return
 	if unit.grab_target != null:  # 붙잡기: 달아나는 적에게 걸음 ×2로 붙어 기절
 		var runner: DarkUnit = unit.grab_target
-		if not runner.on_stage() or not runner.fleeing:
+		if not runner.on_stage() or not (runner.fleeing or act2):
 			unit.grab_target = null
 		elif unit.pos.distance_to(runner.pos) > unit.attack_range:
 			move_to_now(unit, runner.pos, dt, dark.grab_speed)
@@ -897,7 +1022,7 @@ func calls_open() -> bool:
 
 
 ## 부를 수 있는 횟수를 채움 (전투 시작 · 방어전의 웨이브마다): 동료가 많을수록 여러 번, 같은 동료는 한 번
-func _refill_calls() -> void:
+func refill_calls() -> void:
 	var mates: int = 0
 	for unit in stage_units:
 		if unit.is_ally():
@@ -917,6 +1042,9 @@ func call_block_reason(unit: DarkUnit) -> String:
 			return "이 동료의 약속은 이미 외쳤어요"
 		if gimmick.call_wait() > 0.0:
 			return "약속은 하나씩 (%d초)" % ceili(gimmick.call_wait())
+	elif unit.data.star >= 4:  # ★4 (2막): 전투에 한 번이 아니라 쉬었다 다시. 여럿을 불러 두면 다음 스킬에 함께 이어짐
+		if unit.call_rest > 0.0:
+			return "다시 부르기까지 %d초" % ceili(unit.call_rest)
 	elif calls_left <= 0:
 		return "이번 웨이브에서는 이미 불렀어요" if defense_mode else "이번 전투에서는 이미 불렀어요"
 	elif unit.called:
@@ -934,14 +1062,238 @@ func call_ally(unit: DarkUnit) -> String:
 	if block != "":
 		return block
 	var freed: bool = gimmick != null and gimmick.called(unit)
-	if not use_role(unit, true) and not freed:
+	if not use_role(unit, true) and not freed and unit.data.star < 4:  # ★4는 재주를 쓸 데가 없어도 이어 쓰기가 열림
 		return String(DarkTypes.CALL_MISS.get(unit.talent, "지금은 쓸 데가 없어요"))
-	if gimmick == null or not gimmick.calls_each():
+	if unit.data.star >= 4:
+		unit.call_rest = dark.link_rest
+	elif gimmick == null or not gimmick.calls_each():
 		calls_left -= 1
 		unit.called = true
+	if unit.data.star >= 4:
+		if link_left > 0.0 and link_unit != null and link_unit != unit:
+			_links[link_unit] = link_left
+		_links.erase(unit)
+		link_unit = unit
+		link_left = dark.link_seconds
 	ally_called.emit(unit)
 	changed.emit()
 	return ""
+
+
+# ── 4성 · 5성 (2막 시험판) ─────────────────────────────
+
+## 이름을 부른 ★4 동료와 이어진 남은 초: 그 안에 쓰는 다음 스킬에 따라붙음
+var link_unit: DarkUnit = null
+var link_left: float = 0.0
+## 그 앞에 불러 아직 안 이어진 동료들: 동료 → 남은 초. 다음 스킬 하나에 모두 함께 이어짐
+var _links: Dictionary = {}
+## 붉은 갓을 내린 뒤 남은 초 (낚아채기가 세짐)
+var still_left: float = 0.0
+## 5성의 약속이 이어지는 남은 초: 숲 (덫에 걸린 적은 어둠) · 대신 맞기 · 빛 멈춤 · 함께 낚아채기
+var vow_shade: float = 0.0
+var vow_guard: float = 0.0
+var vow_guard_by: DarkUnit = null
+var vow_blind: float = 0.0
+## 점령한 땅의 등을 끌 수 있는 밤인가 · 이 전투에서 껐나 (런이 깃발로 적음) / 요새의 빛 0 ~ 3: 클수록 요새의 장치가 빨라짐 (1 = 보통)
+var stills: bool = false
+var still_used: bool = false
+var fort_light: int = 1
+var vow_grab: float = 0.0
+var _vow_grabbing: bool = false
+
+
+func _tick_stars(dt: float) -> void:
+	link_left = maxf(link_left - dt, 0.0)
+	still_left = maxf(still_left - dt, 0.0)
+	for waiting: DarkUnit in _links.keys():
+		_links[waiting] = float(_links[waiting]) - dt
+		if float(_links[waiting]) <= 0.0 or not waiting.on_stage():
+			_links.erase(waiting)
+	for unit in stage_units:
+		unit.call_rest = maxf(unit.call_rest - dt, 0.0)
+	vow_shade = maxf(vow_shade - dt, 0.0)
+	vow_guard = maxf(vow_guard - dt, 0.0)
+	vow_blind = maxf(vow_blind - dt, 0.0)
+	vow_grab = maxf(vow_grab - dt, 0.0)
+
+
+## 스킬에 「닿은 적」 셋까지: 찍은 적 → 자리 둘레의 적 → 노리는 적 → 가장 가까운 적
+func _touched_foes(target: DarkUnit, spot: Vector2) -> Array[DarkUnit]:
+	var out: Array[DarkUnit] = []
+	if target != null and not target.is_ally() and target.on_stage():
+		out.append(target)
+	var at: Vector2 = target.pos if target != null else spot
+	if at.x >= 0.0:
+		for unit in stage_units:
+			if not unit.is_ally() and unit.on_stage() and not unit.scenery and not out.has(unit) and unit.pos.distance_to(at) <= dark.link_reach:
+				out.append(unit)
+	if out.is_empty() and menace != null and menace.by != null and menace.by.on_stage():
+		out.append(menace.by)
+	if out.is_empty() and link_unit != null and nearest_foe(link_unit) != null:
+		out.append(nearest_foe(link_unit))
+	return out.slice(0, 3)
+
+
+## 이 동료의 이어 쓰기가 남은 초 (카드에 보임)
+func link_of(unit: DarkUnit) -> float:
+	return link_left if unit == link_unit else float(_links.get(unit, 0.0))
+
+
+## 부른 동료 모두가 이 스킬에 이어서 움직임
+func _follow_skill(target: DarkUnit, spot: Vector2) -> void:
+	var mates: Array[DarkUnit] = []
+	mates.assign(_links.keys())
+	if link_left > 0.0 and link_unit != null:
+		mates.append(link_unit)
+	mates.assign(mates.filter(func(u: DarkUnit) -> bool: return u.on_stage()))
+	if mates.is_empty():
+		return
+	var foes: Array[DarkUnit] = _touched_foes(target, spot)
+	if foes.is_empty():
+		return
+	link_left = 0.0
+	_links.clear()
+	for mate in mates:
+		_follow_one(mate, foes.filter(func(u: DarkUnit) -> bool: return u.on_stage()))
+
+
+func _follow_one(mate: DarkUnit, foes: Array[DarkUnit]) -> void:
+	if foes.is_empty():
+		return
+	for foe in foes:
+		match mate.talent:
+			"trap":
+				traps.append({"pos": foe.pos, "root": DarkRules.by_star_f(dark.trap_root, 2), "branch": "", "attack": mate.data.attack})
+			"pull":
+				foe.taunt_by = mate
+				foe.taunt_left = dark.link_taunt
+				foe.noticed = true
+			"torch_shot":
+				if foe.torch_radius > 0.0 and foe.torch_off <= 0.0:
+					foe.torch_off = dark.torch_shot_seconds
+				else:
+					add_status(foe, BattleTypes.Status.VULNERABLE, dark.link_taunt, 30)
+			"grab":
+				if foe.data.is_boss:  # 강적은 안 끌려옴: 대신 틈이 벌어짐
+					add_status(foe, BattleTypes.Status.VULNERABLE, dark.link_taunt, 30)
+				elif foe == foes[0]:
+					foe.pos = clamp_stage(foe.pos + _dark_dir(foe.pos, dark.link_drag) * dark.link_drag)
+					freeze(foe, 0.5)
+			"aid":
+				add_dark_zone(foe.pos, dark.link_shade, dark.link_shade_seconds)
+			"howl":
+				if foe.data.is_boss:
+					add_status(foe, BattleTypes.Status.WEAKEN, dark.link_taunt)
+				else:
+					var away: Vector2 = (foe.pos - foes[0].pos).normalized() if foe != foes[0] else Vector2.RIGHT
+					foe.pos = clamp_stage(foe.pos + away * dark.link_scatter)
+					freeze(foe, 0.8)
+			"drum":
+				add_status(foe, BattleTypes.Status.WEAKEN, dark.link_taunt)
+			"shade":
+				add_dark_zone(foe.pos, dark.link_shade, dark.link_shade_seconds)
+	role_used.emit(mate, "link", {"target": foes[0]})
+	message.emit("%s 이어서 움직인다" % BattleTypes.josa(mate.get_display_name(), "이", "가"))
+
+
+## 5성의 약속을 지금 못 쓰는 까닭 ("" = 쓸 수 있음)
+func vow_block(unit: DarkUnit) -> String:
+	if unit == null or unit.data.star < 5:
+		return "아직 그런 약속은 없어요"
+	if not _started or is_over() or not unit.on_stage():
+		return "지금은 쓸 수 없어요"
+	return "" if unit.vow_ready and not unit.vow_used else "오늘 밤은 이미 썼어요"
+
+
+## 5성: 밤에 한 번 규칙을 어김 (동료 카드를 꾹 누름)
+func use_vow(unit: DarkUnit) -> String:
+	var why: String = vow_block(unit)
+	if why != "":
+		return why
+	unit.vow_used = true
+	match unit.talent:
+		"trap":
+			vow_shade = dark.vow_seconds
+			for foe in stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not u.scenery).slice(0, 3):
+				traps.append({"pos": foe.pos, "root": DarkRules.by_star_f(dark.trap_root, 2), "branch": "", "attack": unit.data.attack})
+		"pull":
+			vow_guard = dark.vow_seconds
+			vow_guard_by = unit
+		"torch_shot":
+			_still_lights(dark.vow_seconds)
+		"grab":
+			vow_grab = dark.vow_seconds
+		"aid":
+			var lord: BattleUnit = get_lord()
+			if lord != null:
+				lord.heal(roundi(lord.data.max_hp * dark.vow_heal))
+	ally_called.emit(unit)
+	message.emit("%s의 약속" % unit.get_display_name())
+	changed.emit()
+	return ""
+
+
+## 그 동료의 약속이 이어지는 남은 초 (카드에 보임)
+func vow_left(unit: DarkUnit) -> float:
+	if not unit.vow_used:
+		return 0.0
+	match unit.talent:
+		"trap":
+			return vow_shade
+		"pull":
+			return vow_guard
+		"torch_shot":
+			return vow_blind
+		"grab":
+			return vow_grab
+	return 0.0
+
+
+## 모든 빛이 멈춤 (새벽빛만 남음): 모닥불 · 횃불 · 달빛 · 성광 · 탐조등 · 강적 장치의 빛
+func _still_lights(seconds: float) -> void:
+	vow_blind = maxf(vow_blind, seconds)
+	for other in stage_units:
+		if not other.is_ally():
+			other.torch_off = maxf(other.torch_off, seconds)
+
+
+## 점령한 땅의 등 끄기 (2막, 밤에 한 번)를 지금 못 쓰는 까닭 ("" = 쓸 수 있음)
+func still_block() -> String:
+	if not stills:
+		return "갓을 내릴 등이 없어요"
+	if still_used:
+		return "이 싸움에서는 이미 내렸어요"
+	if gimmick != null and gimmick.still_waste() != "":
+		return gimmick.still_waste()
+	return "" if _started and not is_over() else "지금은 쓸 수 없어요"
+
+
+func use_still() -> String:
+	var why: String = still_block()
+	if why != "":
+		return why
+	still_used = true
+	still_left = dark.still_seconds
+	if gimmick != null and gimmick.stilled():  # 백야등은 한 칸만 (마지막 싸움을 건너뛰지 않게)
+		changed.emit()
+		return ""
+	_still_lights(dark.still_seconds)
+	message.emit("먼 땅의 등에 붉은 갓이 내려온다 — %s초 동안 모든 빛이 멈춘다" % sec(dark.still_seconds))
+	changed.emit()
+	return ""
+
+
+## 그 스킬을 지금 끼고 있나 (배웠어도 안 꼈으면 안내하지 않음). 내던지기 dh_tether · 사냥 순서 dh_mark · 실 끌기 dh_puppet
+func can_throw() -> bool:
+	return throws and lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_tether")
+
+
+func can_order() -> bool:
+	return orders and lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_mark")
+
+
+func can_string() -> bool:
+	return strings and lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_puppet")
 
 
 ## 지금 부를 만한 동료 하나 (카드가 반짝임, 없으면 null). 보기만 하고 아무것도 안 바꿈
@@ -950,7 +1302,7 @@ func call_hint() -> DarkUnit:
 		return gimmick.call_hint()
 	if gimmick != null and gimmick.calls_each():
 		return null
-	if calls_left <= 0 or not calls_open():
+	if not calls_open():
 		return null
 	for id in DarkTypes.CALL_HINT_ORDER:
 		for unit in stage_units:
@@ -968,7 +1320,7 @@ func _worth_calling(unit: DarkUnit) -> bool:
 			return _ally_in_danger() or (unit.talent_branch == "b" and not unit.revive_used \
 					and stage_units.any(func(u: DarkUnit) -> bool: return u.is_ally() and u != unit and u.hp <= 0 and not u.escaped))
 		"grab":  # 목격자가 달아나는 중
-			return unit.grab_target == null and _grab_pick(unit) != null
+			return unit.grab_target == null and (_grab_runner(unit) != null or _thrower != null or (act2 and no_prey_for >= dark.call_hint_no_prey and _grab_pick(unit) != null))
 		"trap":  # 위급한 동료가 있는데 근접 적이 아직 다가오는 중 (이미 붙은 적은 묶어도 때림)
 			var foe: DarkUnit = nearest_foe(unit)
 			if foe == null or foe.rooted > 0.0 or foe.attack_range > dark.trap_distance or not _ally_in_danger():
@@ -980,6 +1332,13 @@ func _worth_calling(unit: DarkUnit) -> bool:
 			return bearer != null and no_prey_for >= dark.call_hint_no_prey and not in_dawn(bearer.pos) and lights_at(bearer.pos).size() <= 1
 		"pull":  # 낚아챌 적이 없음
 			return no_prey_for >= dark.call_hint_no_prey and unit.pulling <= 0.0 and not _pull_picks(unit, true).is_empty()
+		"howl":  # 2막 동료 셋: 울음을 들을 적이 둘 이상
+			return stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not u.data.is_boss and not u.scenery \
+					and u.pos.distance_to(unit.pos) <= dark.cry_radius).size() >= 2
+		"drum":  # 동료가 위급하거나 강적과 싸우는 중
+			return nearest_foe(unit) != null and (_ally_in_danger() or stage_units.any(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and u.data.is_boss and u.noticed))
+		"shade":  # 낚아챌 적이 없음
+			return no_prey_for >= dark.call_hint_no_prey and nearest_foe(unit) != null
 	return false
 
 
@@ -1021,12 +1380,67 @@ func use_role(unit: DarkUnit, forced: bool = false) -> bool:
 		"torch_shot":
 			done = _torch_shot(unit)
 		"grab":
-			done = _grab(unit)
+			done = _grab(unit, forced)
+		"howl":
+			done = _cry(unit)
+		"drum":
+			done = _drum(unit)
+		"shade":
+			done = _shade(unit)
 	if done:
 		unit.talent_cd = talent_cooldown(unit)
 		_encore(unit)
 		changed.emit()
 	return done
+
+
+## 울음 (그레이, 2막 시험판): 가까운 짐승과 늑대인간이 굳음. 갈래 「무리의 목소리」면 사람 적도
+func _cry(unit: DarkUnit) -> bool:
+	var heard: int = 0
+	for foe in stage_units:
+		if foe.is_ally() or not foe.on_stage() or foe.data.is_boss or foe.pos.distance_to(unit.pos) > dark.cry_radius:
+			continue
+		if foe.data.faction in ["beast", "werewolf"]:
+			freeze(foe, dark.cry_beast)
+		elif unit.talent_branch == "a":
+			freeze(foe, dark.cry_human)
+		elif act2 and not foe.scenery:  # 2막: 갈래가 없어도 사람과 드워프 · 망자가 잠깐 움찔함
+			freeze(foe, dark.cry_human / 2.0)
+		else:
+			continue
+		heard += 1
+	if heard > 0:
+		role_used.emit(unit, "howl", {"count": heard})
+	return heard > 0
+
+
+## 방패 그늘 (그림발트, 2막 시험판): 등 뒤에 어둠. 갈래 「깊은 그늘」이면 넓고, 「세워 둔 문」이면 오래
+func _shade(unit: DarkUnit) -> bool:
+	if nearest_foe(unit) == null:
+		return false
+	var at: Vector2 = clamp_stage(unit.pos + Vector2(-45.0, 0.0))
+	add_dark_zone(at, dark.shade_radius * (1.4 if unit.talent_branch == "a" else 1.0), dark.shade_seconds * (1.6 if unit.talent_branch == "b" else 1.0))
+	role_used.emit(unit, "shade", {"at": at})
+	return true
+
+
+## 북소리 (로완, 2막 시험판): 동료 모두 공격 +. 갈래 「느린 박자」면 가까운 적 둘이 굳고, 「진군 박자」면 더 세고 오래
+func _drum(unit: DarkUnit) -> bool:
+	var foe: DarkUnit = nearest_foe(unit)
+	if foe == null:
+		return false
+	var fast: bool = unit.talent_branch == "b"
+	for mate in stage_units:
+		if mate.is_ally() and mate.on_stage():
+			mate.remove_status(BattleTypes.Status.ATK_UP)
+			add_status(mate, BattleTypes.Status.ATK_UP, dark.drum_seconds * (1.4 if fast else 1.0), roundi(dark.drum_attack * (1.6 if fast else 1.0)))
+	if unit.talent_branch == "a":
+		var near: Array[DarkUnit] = stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not u.data.is_boss)
+		near.sort_custom(func(a: DarkUnit, b: DarkUnit) -> bool: return a.pos.distance_to(unit.pos) < b.pos.distance_to(unit.pos))
+		for slow in near.slice(0, 2):
+			freeze(slow, dark.drum_slow)
+	role_used.emit(unit, "drum", {})
+	return true
 
 
 ## 동료의 낮 (C-309): 재주를 쓴 직후 한 번만 대기를 비움
@@ -1052,6 +1466,8 @@ func _lay_trap(unit: DarkUnit, star: int, called: bool = false) -> bool:
 		spot = clamp_stage(unit.pos + (foe.pos - unit.pos).normalized() * minf(unit.pos.distance_to(foe.pos) - dark.trap_radius, dark.trap_throw))
 	else:
 		spot = _trap_spot(unit, foe)
+		if spot.x < 0.0 and act2 and called:  # 2막: 온통 환한 판에서도 이름을 부르면 적 앞에 놓음
+			spot = clamp_stage(unit.pos + (foe.pos - unit.pos).limit_length(dark.trap_distance))
 		if spot.x < 0.0:
 			return false
 	unit.traps_left = maxi(unit.traps_left - 1, 0)
@@ -1081,7 +1497,7 @@ func _spring_traps() -> void:
 	for trap in traps:
 		var caught: DarkUnit = null
 		for unit in stage_units:
-			if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.pos.distance_to(trap.pos) < dark.trap_radius:
+			if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.scenery and unit.pos.distance_to(trap.pos) < dark.trap_radius:
 				caught = unit
 				break
 		if caught == null:
@@ -1134,8 +1550,8 @@ func _pull(unit: DarkUnit, star: int, called: bool = false) -> bool:
 func _pull_picks(unit: DarkUnit, called: bool) -> Array[DarkUnit]:
 	var lit_foes: Array[DarkUnit] = []
 	for other in stage_units:
-		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and not other.fleeing and other.role != DarkTypes.Role.TRACKER \
-				and other.taunt_left <= 0.0 and (called or unit.pos.distance_to(other.pos) <= dark.pull_reach) and (is_lit(other.pos) or in_web(other.pos)):
+		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and not other.scenery and not other.fleeing and other.role != DarkTypes.Role.TRACKER \
+				and other.taunt_left <= 0.0 and (called or unit.pos.distance_to(other.pos) <= dark.pull_reach) and (is_lit(other.pos) or in_web(other.pos) or (act2 and called)):
 			lit_foes.append(other)
 	return lit_foes
 
@@ -1153,13 +1569,24 @@ func _torch_shot(unit: DarkUnit) -> bool:
 					role_used.emit(unit, "douse", {"at": fire.pos})
 					message.emit("%s 젖은 화살로 모닥불을 껐다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), sec(dark.wet_arrow_seconds)])
 					return true
-		return false
+		return _open_shot(unit)
 	best.torch_off = 9999.0 if unit.talent_branch == "a" else dark.torch_shot_seconds  # 젖은 화살: 떨군 횃불은 다시 못 주움
 	if unit.talent_branch == "b":  # 정확한 셈: 횃불을 놓친 적 취약
 		add_status(best, BattleTypes.Status.VULNERABLE, dark.count_vulnerable_seconds, dark.count_vulnerable_pct)
 	role_used.emit(unit, "torch", {"target": best, "branch": unit.talent_branch})
 	_quiver_blood(unit)
 	message.emit("%s %s의 횃불을 쏴 떨어뜨렸다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), best.get_display_name(), sec(dark.torch_shot_seconds)])
+	return true
+
+
+## 2막: 쏠 횃불이 없는 판에서는 가장 가까운 적의 빈틈을 쏨 (취약)
+func _open_shot(unit: DarkUnit) -> bool:
+	var foe: DarkUnit = nearest_foe(unit) if act2 else null
+	if foe == null or foe.has_status(BattleTypes.Status.VULNERABLE):
+		return false
+	add_status(foe, BattleTypes.Status.VULNERABLE, dark.link_taunt, 30)
+	role_used.emit(unit, "link", {"target": foe})
+	message.emit("%s %s의 빈틈을 쐈다 (취약 %s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), foe.get_display_name(), sec(dark.link_taunt)])
 	return true
 
 
@@ -1174,15 +1601,32 @@ func _torch_pick(unit: DarkUnit) -> DarkUnit:
 
 
 ## 붙잡기: 달아나는 적 (가장 가까운)을 쫓기 시작
-func _grab(unit: DarkUnit) -> bool:
+func _grab(unit: DarkUnit, forced: bool = false) -> bool:
 	var best: DarkUnit = _grab_pick(unit)
-	if best == null:
+	if best == null or (not forced and not best.fleeing and unit.pos.distance_to(best.pos) > dark.grab_reach):  # 2막의 안 달아나는 적: 스스로는 가까울 때만
 		return false
 	unit.grab_target = best
 	return true
 
 
+## 붙잡을 적: 달아나는 적 → (2막) 횃불을 던지려는 적 → 횃불 든 적 → 가까운 부하
 func _grab_pick(unit: DarkUnit) -> DarkUnit:
+	var runner: DarkUnit = _grab_runner(unit)
+	if runner != null or not act2:
+		return runner
+	if _thrower != null and _thrower.on_stage():
+		return _thrower
+	if _torch_pick(unit) != null and not _torch_pick(unit).data.is_boss:
+		return _torch_pick(unit)
+	var best: DarkUnit = null
+	for other in stage_units:
+		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and not other.data.is_boss and not other.scenery and not other.is_held():
+			if best == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(best.pos):
+				best = other
+	return best
+
+
+func _grab_runner(unit: DarkUnit) -> DarkUnit:
 	var best: DarkUnit = null
 	for other in stage_units:
 		if other.team == BattleUnit.Team.ENEMY and other.on_stage() and other.fleeing and not other.has_status(BattleTypes.Status.STUN):
@@ -1365,6 +1809,42 @@ func lord_place() -> Vector2:
 	return lord_spot if _lord_placed else Vector2(dark.margin_side + 20.0, dark.stage_height / 2.0)
 
 
+## 장치가 영주를 옮김 (등 훔치기)
+func put_lord(p: Vector2) -> void:
+	lord_spot = p
+	_lord_placed = true
+
+
+## 장치가 영주를 치게 함 (등빛 속의 영주)
+func hit_lord(attacker: DarkUnit, mult: float, why: String) -> void:
+	if get_lord() != null and get_lord().hp > 0:
+		_hit_lord(attacker, get_lord(), mult, why)
+
+
+## 영주가 적이 아닌 것에 손을 뻗음 (오도의 종): 그 자리에 드러나고, 불빛 속 손처럼 늦게 돌아옴. 빛 속의 부하만 덤빔
+func reach_out(p: Vector2) -> void:
+	eye = p
+	put_lord(p)
+	lord_stay = dark.lord_stay_sec
+	snatch_cd = dark.lit_snatch_cooldown
+	snatch_cd_from = snatch_cd
+	lord_exposed = dark.lord_exposed_sec
+	_lord_attackers = stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage() and not u.data.is_boss and not u.scenery and not u.is_held() and u.data.basic_attack != null and unit_lit(u))
+	changed.emit()
+
+
+## 장치의 빛에 영주가 뎀 (거울의 방): 최대 HP의 비율. 이것만으로는 안 쓰러짐 (HP 1까지)
+func burn_lord(ratio: float, why: String) -> void:
+	var lord: BattleUnit = get_lord()
+	if lord == null or lord.hp <= 1:
+		return
+	var amount: int = mini(maxi(roundi(lord.data.max_hp * ratio), 1), lord.hp - 1)
+	lord.hp -= amount
+	lord.hit_at = time
+	hit.emit(null, lord, amount, {"lord": true})
+	message.emit("%s (HP −%d)" % [why, amount])
+
+
 ## 걸어 다니는 영주가 돌아갈 자리: 서 있는 동료들의 가운데에서 조금 뒤 (왼쪽). 동료가 없으면 지금 자리
 func _lord_home() -> Vector2:
 	var sum := Vector2.ZERO
@@ -1403,15 +1883,7 @@ func _act_hunt_lord(unit: DarkUnit, dt: float) -> void:
 func _flee(unit: DarkUnit, dt: float) -> void:
 	if unit.rooted > 0.0:  # 발 묶임: 못 달아남
 		return
-	var exit_x: float = dark.stage_width + 30.0 if unit.pos.x > dark.stage_width / 2.0 else -30.0
-	var to_side: float = absf(exit_x - unit.pos.x)
-	var to_top: float = unit.pos.y
-	var to_bottom: float = dark.stage_height - unit.pos.y
-	var walk: float = unit.speed * dark.flee_speed_mult * dt
-	if to_side <= to_top and to_side <= to_bottom:
-		unit.pos.x += signf(exit_x - unit.pos.x) * walk
-	else:
-		unit.pos.y += (-1.0 if to_top < to_bottom else 1.0) * walk
+	unit.pos += flee_way(unit) * unit.speed * dark.flee_speed_mult * dt
 	if unit.pos.x < 0.0 or unit.pos.x > dark.stage_width or unit.pos.y < dark.margin_top / 2.0 or unit.pos.y > dark.stage_height:
 		unit.escaped = true
 		unit.fleeing = false
@@ -1430,6 +1902,17 @@ func _flee(unit: DarkUnit, dt: float) -> void:
 		escaped.emit(unit)
 
 
+## 달아나는 쪽: 가장 가까운 무대 끝
+func flee_way(unit: DarkUnit) -> Vector2:
+	var exit_x: float = dark.stage_width + 30.0 if unit.pos.x > dark.stage_width / 2.0 else -30.0
+	var to_side: float = absf(exit_x - unit.pos.x)
+	var to_top: float = unit.pos.y
+	var to_bottom: float = dark.stage_height - unit.pos.y
+	if to_side <= to_top and to_side <= to_bottom:
+		return Vector2(signf(exit_x - unit.pos.x), 0.0)
+	return Vector2(0.0, -1.0 if to_top < to_bottom else 1.0)
+
+
 func move_to_now(unit: DarkUnit, target: Vector2, dt: float, mult: float = 1.0) -> void:
 	var d: float = unit.pos.distance_to(target)
 	if d < 1.0 or unit.rooted > 0.0:  # 발 묶임: 못 움직임 (공격은 함)
@@ -1444,7 +1927,7 @@ func move_to_now(unit: DarkUnit, target: Vector2, dt: float, mult: float = 1.0) 
 func _push_apart() -> void:
 	var list: Array[DarkUnit] = []
 	for unit in stage_units:
-		if unit.on_stage() and not unit.fleeing:
+		if unit.on_stage() and not unit.fleeing and not unit.scenery:
 			list.append(unit)
 	for i in list.size():
 		for k in range(i + 1, list.size()):
@@ -1478,7 +1961,7 @@ func nearest_foe(unit: DarkUnit) -> DarkUnit:
 	var best: DarkUnit = null
 	var best_d: float = INF
 	for other in stage_units:
-		if other.team != unit.team and other.on_stage():
+		if other.team != unit.team and other.on_stage() and not other.scenery:
 			var d: float = unit.pos.distance_to(other.pos)
 			if d < best_d:
 				best_d = d
@@ -1512,6 +1995,8 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 		attack *= 1.0 + dark.pull_price_attack
 	if attacker.talent == "grab" and not is_lit(attacker.pos):  # 붙잡기 (카스): 어둠 속 공격 +
 		attack *= 1.0 + dark.grab_dark_attack
+	if attacker.talent == "howl" and (attacker.talent_branch == "b" or not is_lit(attacker.pos)):  # 밤눈 (그레이): 어둠에서 강함 · 「달을 등지고」면 어디서나
+		attack *= 1.0 + dark.cry_dark_attack
 	if _opt(attacker, "h_blood_oath") and carried_blood <= dark.trait_oath_blood:  # 피의 맹세: 지닌 피 3 이하
 		attack *= 1.0 + dark.trait_oath_atk
 	if attacker.next_up > 0:  # 화살촉: 다음 공격 +%
@@ -1695,6 +2180,8 @@ func _allies_left() -> int:
 ## 지금 켜져 있는 빛 (새벽빛 빼고): {kind, pos, radius, owner (든 횃불이면 든 사람), index (모닥불 번호 · 꽂힌 횃불 번호)}
 func lights() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	if vow_blind > 0.0:
+		return out
 	for i in fires.size():
 		if not fires[i].off:
 			out.append({"kind": fires[i].kind, "pos": fires[i].pos, "radius": fires[i].radius, "owner": null, "index": i})
@@ -1730,7 +2217,7 @@ func lights_at(p: Vector2) -> Array[Dictionary]:
 
 ## 달빛 아래인가: 달이 뜬 무대에서 구름 그림자 밖
 func moon_lit(p: Vector2) -> bool:
-	if not moon:
+	if not moon or vow_blind > 0.0:
 		return false
 	for cloud in clouds:
 		if absf(p.x - float(cloud.x)) < float(cloud.w) / 2.0:
@@ -1850,7 +2337,7 @@ func praying(unit: DarkUnit) -> bool:
 
 ## 포탑의 탐조등이 켜져 있나 · 그 부채꼴 안인가 (길이 search_length · 각 search_angle, search_turn초에 한 바퀴)
 func beam_on(unit: DarkUnit) -> bool:
-	return unit.tag == "turret" and unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.is_held()
+	return vow_blind <= 0.0 and unit.tag == "turret" and unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.is_held()
 
 
 func in_beam(unit: DarkUnit, p: Vector2) -> bool:
@@ -1906,7 +2393,7 @@ func _defense_wave() -> void:
 func _spawn_wave() -> void:
 	var list: Array = later_waves.pop_front()
 	wave_index += 1
-	_refill_calls()
+	refill_calls()
 	for i in list.size():
 		add_foe(list[i] as UnitData, Vector2(dark.stage_width - dark.margin_side - 20.0 - 30.0 * (i % 2), dark.stage_height * (0.2 + 0.6 * float(i) / maxf(list.size() - 1, 1))))
 	message.emit("%d웨이브가 들어온다 (%d / %d)" % [wave_offset + wave_index + 1, wave_offset + wave_index + 1, waves_total()])
@@ -2097,6 +2584,8 @@ func snatch_damage(target: DarkUnit = null) -> int:
 		raw *= 1.0 + dark.trinket_held
 	if target != null and target.charmed > 0.0:  # 속삭임에 홀린 등
 		raw *= dark.charm_mult
+	if still_left > 0.0:  # 붉은 갓 (2막): 빛이 멈춘 동안 손이 세짐
+		raw *= dark.still_snatch
 	if beats != null:
 		raw *= beats.rule.snatch_power
 	return maxi(roundi(raw), 1)
@@ -2120,15 +2609,30 @@ func snatch_block_reason(target: DarkUnit) -> String:
 		return "낚아챌 적이 없음"
 	if beats != null and beats.snatch_block() != "":
 		return beats.snatch_block()
+	if string_unit != null:
+		return "실을 쥐고 있어요 (놓으면 낚아챌 수 있음)"
+	if not order_queue.is_empty() and not order_running:
+		return "차례로 사냥하는 중"
 	if snatch_cd > 0.0001:
 		return "낚아채기 재사용 %s초" % sec(ceilf(snatch_cd * 10.0) / 10.0)
 	if dazzle > 0.0001:
 		return "눈이 부셔요 (%s초)" % sec(ceilf(dazzle * 10.0) / 10.0)
 	if in_web(target.pos):
 		return "거미줄이 손을 막아요 (끌어내야 함)"
-	if target.tag == "wraith" and not unit_lit(target) and true_form_left <= 0.0 and target.charmed <= 0.0:  # 망령: 어둠 속에서는 안 잡힘 (규칙을 뒤집는 적)
+	if gimmick != null and gimmick.snatch_refuse(target) != "":
+		return gimmick.snatch_refuse(target)
+	if target.tag == "wraith" and vow_blind <= 0.0 and not unit_lit(target) and true_form_left <= 0.0 and target.charmed <= 0.0:  # 망령: 어둠 속에서는 안 잡힘 (규칙을 뒤집는 적)
 		return "어둠 속의 망령은 손에 안 잡혀요 (불빛 안에서만)"
 	return ""
+
+
+## 재사용만 다 차면 낚아챌 수 있는 적인가 (드러나는 것은 안 봄)
+func can_grab(target: DarkUnit) -> bool:
+	var cd: float = snatch_cd
+	snatch_cd = 0.0
+	var free: bool = snatch_block_reason(target) == ""
+	snatch_cd = cd
+	return free
 
 
 ## 재사용만 다 차면 안 드러나고 낚아챌 수 있는 적인가 (C-223 은색 고리): 어둠 속 (본모습이면 불빛 안도) · 거미줄 · 망령 규칙 그대로
@@ -2157,13 +2661,14 @@ func _sees_all(target: DarkUnit) -> bool:
 ## 어둠 속이거나 새벽빛만 있는 곳이면 빈 목록
 func attackers_for(target: DarkUnit) -> Array[DarkUnit]:
 	var list: Array[DarkUnit] = []
-	if target == null or in_dark_zone(target.pos) or target.pos.x < left_dark:
+	if target == null or ((in_dark_zone(target.pos) or target.pos.x < left_dark) and not _outshines(target)):
 		return list
 	var around: Array[Dictionary] = lights_at(target.pos)
 	if around.is_empty():
 		return list
+	var back: bool = lord_solo() or (gimmick != null and gimmick.hits_back(target))  # 2막의 강적은 낚아채인 그 자리에서 되받아침
 	for unit in stage_units:  # 사람 적 (곧 보고 달아날 목격자)도 침 — 드러난 영주는 누구나 친다 (사용자 2026-12-23)
-		if (unit == target and not lord_solo()) or unit.team != BattleUnit.Team.ENEMY or not unit.on_stage() or unit.fleeing or unit.is_held() \
+		if (unit == target and not back) or unit.scenery or unit.team != BattleUnit.Team.ENEMY or not unit.on_stage() or unit.fleeing or unit.is_held() \
 				or unit.role == DarkTypes.Role.TRACKER or unit.data.basic_attack == null:
 			continue
 		for light in around:
@@ -2258,6 +2763,10 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 	var raw: float = hit_damage(attack * skill.power, roll, dark.weakness_multiplier if weak else 1.0, dark.crit_multiplier if crit else 1.0,
 			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult * mult * (1.0 - dark.trinket_church if _opt(lord, "church_cut_30") and attacker.data.faction == "church" else 1.0)
 	var amount: int = maxi(roundi(raw), 1)
+	if vow_guard > 0.0 and vow_guard_by != null and vow_guard_by.on_stage():  # 미끼는 없다 (브란 5성): 대신 맞고, 안 쓰러짐
+		vow_guard_by.hp = maxi(vow_guard_by.hp - amount, 1)
+		hit.emit(attacker, vow_guard_by, amount, {"guard": true})
+		return
 	lord.take_damage(amount)
 	if beats != null:
 		beats.hold_lord(lord)
@@ -2285,9 +2794,18 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 
 ## 적 하나가 지금 불빛 안인가 (낚아채기 · 한 획이 보는 것). 「돌아보지 마」에 굳은 적은 그동안 어둠 속으로 침
 func unit_lit(unit: DarkUnit) -> bool:
+	if unit != null and _outshines(unit):
+		return true
+	if unit != null and vow_shade > 0.0 and unit.rooted > 0.0 and not unit.is_ally():  # 숲이 된 자리 (하겐 5성)
+		return false
 	if unit != null and unit.rooted > 0.0 and stage_flag("trap_shade"):  # 사연 「옛 사냥터」: 덫에 걸린 적 발밑만 그늘
 		return false
 	return unit != null and unit.shrouded <= 0.0 and is_lit(unit.pos)
+
+
+## 제 손에 든 큰 빛이 안개 · 연기를 이기는 강적인가 (2막의 브론 · 이졸데). 빛이 모두 멈춘 동안은 아님
+func _outshines(unit: DarkUnit) -> bool:
+	return gimmick != null and vow_blind <= 0.0 and gimmick.outshines(unit)
 
 
 ## 낚아채기 재사용 (레벨업 강화까지, C-308)
@@ -2350,7 +2868,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	_exclusive_on_snatch(target)
 	eye = spot
 	if lit:  # 불빛 안 (C-204): 그 자리에 잠깐 드러남 → 같은 빛 안의 적이 영주를 침
-		lit_snatches += 1
+		if gimmick == null or gimmick.counts_lit(target):  # 2막 강적에게 뻗은 손은 「거듭 드러날수록 아픈 벌」에 안 셈 (장치의 값이 따로 있음)
+			lit_snatches += 1
 		lord_exposed = dark.lord_exposed_sec
 		_lord_attackers = attackers_for(target)
 	lord_spot = spot  # 영주 자리 = 마지막으로 낚아챈 자리 (동료가 없으면 적이 이리로 덤빔)
@@ -2376,11 +2895,13 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 		target.wary = true
 	if menace != null:
 		menace.touched(target, lit)
+	if target == _thrower:  # 2막: 팔을 든 적을 붙들면 횃불을 떨어뜨림 (안 쓰러져도)
+		_drop_torch()
 	if target.tag == "silver" and not killed and carried_blood > 0:  # 은 수도사: 낚아채면 손이 덴다
 		carried_blood = maxi(carried_blood - dark.silver_burn, 0)
 		message.emit("은에 손이 데었다 (지닌 피 −%d)" % dark.silver_burn)
 	if not lit and has_blood(target) and not captured:
-		_gain_blood((dark.snatch_kill_gain if killed else dark.snatch_gain) * (dark.fang_gain_mult if fang else 1) + (dark.snatch_up_blood if killed and int(snatch_up.get("blood", 0)) > 0 else 0))
+		_gain_blood((dark.snatch_kill_gain if killed else (0 if order_running else dark.snatch_gain)) * (dark.fang_gain_mult if fang else 1) + (dark.snatch_up_blood if killed and int(snatch_up.get("blood", 0)) > 0 else 0))
 	if killed and not captured and has_blood(target) and edicts.has("sharp_fangs") and not _fangs_fed:  # 칙령 「날카로운 송곳니」: 전투마다 첫 사냥감
 		_fangs_fed = true
 		_gain_blood(roundi(edicts.sharp_fangs))
@@ -2415,6 +2936,13 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 	_tracker_throw(spot)
 	if gimmick != null:
 		gimmick.snatched(target, killed)
+	if vow_grab > 0.0 and not _vow_grabbing:  # 외상 없는 손 (카스 5성): 어둠 속의 다른 적 하나도 함께
+		_vow_grabbing = true
+		for other: DarkUnit in stage_units.duplicate():
+			if other != target and not other.is_ally() and other.on_stage() and not unit_lit(other) and other.tag != "wraith":
+				_snatch_hit(other, dark.vow_grab_power, false)
+				break
+		_vow_grabbing = false
 	snatched.emit(target, lit, killed)
 	return killed
 
@@ -2491,7 +3019,69 @@ func _gain_blood(amount: int) -> void:
 
 
 ## 본 사람 적들: 굳었다가 달아남
+## 공개 뒤: 본 사람 적 하나가 팔을 들고, 손이 닿은 자리에서 가장 가까운 어둠에 횃불을 던짐 (떨어질 자리는 미리 보임)
+func _answer_with_fire(seen: Array[DarkUnit]) -> void:
+	if (defense_mode and wave_offset + wave_index < 1) or _throw_wait > 0.0 or flares.size() >= dark.reveal_flares:
+		return
+	var spot: Vector2 = _near_dark(lord_spot)
+	if spot == Vector2.INF:
+		return
+	for unit in seen:
+		if unit.data.humanoid and unit.on_stage() and not unit.is_held():
+			_thrower = unit
+			add_flare(spot, unit.pos, dark.reveal_windup)
+			_thrown = flares[-1]
+			_thrown.life = dark.reveal_life  # 내버려 두면 오래, 넓게 어둠을 빼앗음
+			_thrown.radius = dark.reveal_radius
+			_throw_wait = dark.flare_cooldown
+			_torch_wave = wave_index
+			_torch_wait = 0.0
+			skill_felt.emit(unit, "startle", "횃불을 든다!")
+			message.emit("%s 어둠에 횃불을 던지려 한다 (%s초 안에 붙들면 떨어뜨림)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), sec(dark.reveal_windup)])
+			flare_thrown.emit(unit.pos, spot)
+			return
+
+
+## 그 자리에서 가장 가까운 어둠 (없으면 INF)
+func _near_dark(from: Vector2) -> Vector2:
+	for ring in range(0, 9):
+		for i in 12:
+			var p: Vector2 = clamp_stage(from + Vector2.RIGHT.rotated(TAU * i / 12.0) * 30.0 * ring)
+			if not is_lit(p):
+				return p
+	return Vector2.INF
+
+
+func _tick_thrower(dt: float) -> void:
+	_throw_wait = maxf(_throw_wait - dt, 0.0)
+	if _thrower == null:
+		if defense_mode and wave_offset + wave_index >= 1 and _torch_wave != wave_index:  # 성 앞: 조심해서 안 들켜도 웨이브마다 한 번은 의심스러운 어둠에 던짐
+			_torch_wait += dt
+			if _torch_wait >= dark.reveal_suspect:
+				_torch_wait = 0.0
+				_answer_with_fire(stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage()))
+		return
+	if float(_thrown.get("delay", 0.0)) <= 0.0:
+		_thrower = null
+	elif not _thrower.on_stage() or _thrower.is_held():  # 던지기 전에 붙들림
+		_drop_torch()
+
+
+func _drop_torch() -> void:
+	flares.erase(_thrown)
+	_thrower = null
+	message.emit("횃불을 떨어뜨렸다")
+
+
+## 지금 횃불을 던지려고 팔을 든 적 (없으면 null)
+func torch_hand() -> DarkUnit:
+	return _thrower
+
+
 func _make_witnesses(seen: Array[DarkUnit]) -> void:
+	if revealed:
+		_answer_with_fire(seen)
+		return
 	var runners: Array[DarkUnit] = []
 	for unit in seen:
 		unit.lured = 0.0
@@ -2587,12 +3177,19 @@ const SKILL_TARGETS: Dictionary = {
 	"dh_whisper": "enemy", "dh_puppet": "enemy", "dh_tether": "enemy",
 	"dh_stroke": "line", "dh_mark": "enemy", "dh_trail": "none", "dh_fang": "enemy",
 	"dh_bless": "none", "dh_dread": "none", "dh_frenzy": "none", "dh_oath": "ally",
+	"a2_leash": "enemy", "a2_wall": "wall",  # 시험판
 }
 
 
 func skill_target_kind(skill: SkillData) -> String:
 	if skill == null or (skill.evolved and skill.id == "dh_oath"):  # 도는 잔: 모두에게서
 		return "none"
+	if throws and skill.id == "dh_tether":
+		return "throw"
+	if orders and skill.id == "dh_mark":
+		return "order"
+	if strings and skill.id == "dh_puppet":
+		return "drag"
 	return String(SKILL_TARGETS.get(skill.id, "none"))
 
 
@@ -2606,7 +3203,7 @@ func _next_foe(target: DarkUnit, from: Vector2, fits: Callable) -> DarkUnit:
 	var best: DarkUnit = null
 	var best_d: float = dark.form_reach
 	for unit in stage_units:
-		if unit != target and unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.pos.distance_to(from) <= best_d and fits.call(unit):
+		if unit != target and unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.scenery and unit.pos.distance_to(from) <= best_d and fits.call(unit):
 			best = unit
 			best_d = unit.pos.distance_to(from)
 	return best
@@ -2620,7 +3217,7 @@ func _form_mark(unit: DarkUnit) -> void:
 
 ## 대상을 찍어야 하는 스킬인가 (화면: 조준). 동료를 고르는 스킬 (서약의 잔)은 안 찍어도 나감
 func needs_target(skill: SkillData) -> bool:
-	return skill_target_kind(skill) in ["enemy", "spot", "light", "line"]
+	return skill_target_kind(skill) in ["enemy", "spot", "light", "line", "throw", "order", "drag", "wall"]
 
 
 ## 지닌 피 값 (본모습이 끝난 뒤엔 그 전투 동안 +1)
@@ -2641,6 +3238,10 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 		return "전투 중이 아님"
 	if skill == null or not lord_skills.has(skill):
 		return "안 낀 스킬"
+	if string_unit != null:
+		return "실을 쥐고 있어요"
+	if not order_queue.is_empty():
+		return "차례로 사냥하는 중"
 	if beats != null and beats.skill_block(skill.id) != "":
 		return beats.skill_block(skill.id)
 	if float(skill_cd.get(skill.id, 0.0)) > 0.0001:
@@ -2648,8 +3249,10 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 	if carried_blood < skill_cost(skill):
 		return "지닌 피가 모자라요 (%d 필요)" % skill_cost(skill)
 	var foe_ok: bool = target != null and target.team == BattleUnit.Team.ENEMY and target.on_stage()
-	if target != null and skill_target_kind(skill) == "enemy" and not foe_ok:
+	if target != null and skill_target_kind(skill) in ["enemy", "throw", "order", "drag"] and not foe_ok:
 		return "대상이 될 적이 없음"
+	if foe_ok and target.scenery and not skill.id in ["dh_fang", "dh_mark"]:  # 거울의 방
+		return "%s 낚아채거나, 적을 던져 맞혀야 깨져요" % BattleTypes.josa(target.get_display_name(), "은", "는")
 	match skill.id:
 		"dh_veil":
 			if not _has_dousable():
@@ -2668,9 +3271,9 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 			if foe_ok and time < target.puppet_resist_until:
 				return "아직 다시 못 걸어요 (내성)"
 		"dh_tether":
-			if foe_ok and not unit_lit(target):
+			if foe_ok and not throws and not unit_lit(target):  # 내던지기는 어둠 속 적도 던짐
 				return "이미 어둠 속이에요"
-			if foe_ok and _dark_dir(target.pos, dark.tether_reach) == Vector2.ZERO:
+			if foe_ok and not throws and _dark_dir(target.pos, dark.tether_reach) == Vector2.ZERO:
 				return "어둠이 너무 멀어요 (%d 안)" % roundi(dark.tether_reach)
 		"dh_fang":
 			if foe_ok and dazzle > 0.0001:
@@ -2690,7 +3293,12 @@ func skill_block_reason(skill: SkillData, target: DarkUnit = null, spot: Vector2
 			var giver: DarkUnit = oath_giver(target)
 			if giver == null:
 				return "피를 내줄 동료가 없어요 (HP %d%% 아래는 안 됨)" % roundi(dark.oath_hp_ratio * 100)
-		"dh_mist", "dh_eclipse", "dh_mark", "dh_trail":
+		"a2_leash":
+			if foe_ok and (not can_fly(target) or target.role == DarkTypes.Role.TRACKER):
+				return "%s 안 묶여요" % BattleTypes.josa(target.get_display_name(), "은", "는")
+			if foe_ok and target.leash > 0.0:
+				return "이미 묶여 있어요"
+		"dh_mist", "dh_eclipse", "dh_mark", "dh_trail", "a2_wall":
 			pass
 		_:
 			return "모르는 스킬"
@@ -2702,14 +3310,23 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 	if skill_block_reason(skill, target, spot) != "":
 		return false
 	var kind: String = skill_target_kind(skill)
-	if kind == "enemy" and target == null:
+	if kind in ["enemy", "order", "drag"] and target == null:
 		return false
 	if kind == "spot" and spot.x < 0.0:
 		return false
-	if kind == "line" and (spot.x < 0.0 or spot2.x < 0.0):
+	if kind in ["line", "wall"] and (spot.x < 0.0 or spot2.x < 0.0):
+		return false
+	if kind == "wall" and spot.distance_to(spot2) < dark.wall_least:
 		return false
 	if kind == "light" and snuff_target(target, spot).is_empty():
 		return false
+	if kind == "throw":
+		if target == null:
+			return false
+		if spot == Vector2(-1, -1):  # 자리를 안 정함 (영주 AI): 가까운 어둠으로
+			spot = target.pos - _dark_dir(target.pos, dark.throw_length) * dark.throw_length
+		if throw_path(target, spot) == Vector2.ZERO:
+			return false
 	var k: float = _scale(skill)
 	var cost: int = skill_cost(skill)
 	skill_casting.emit(skill.id, target, spot)
@@ -2725,12 +3342,15 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 						_form_mark(unit)
 		"dh_mist":
 			add_dark_zone(spot, dark.smoke_radius, dark.smoke_seconds * k)
+			if fogs:
+				dark_zones[-1]["bleed"] = dark.fog_interval / 2.0  # 다음 피해까지
+				dark_zones[-1]["thrown"] = []  # 던져 넣은 적
 			if skill.evolved:
 				for unit in stage_units:
 					if not unit.is_ally() and unit.on_stage() and not unit.data.is_boss and unit.pos.distance_to(spot) < dark.smoke_radius:
 						freeze(unit, dark.form_mist)
 						skill_felt.emit(unit, "startle", "여기가 어디지?")
-			message.emit("밤안개: 찍은 자리가 %s초 동안 어둠" % sec(dark.smoke_seconds * k))
+			message.emit(skill.display_name + ": 찍은 자리가 %s초 동안 어둠" % sec(dark.smoke_seconds * k))
 		"dh_eclipse":
 			eclipse_zones.append({"pos": spot, "radius": dark.eclipse_radius, "life": dark.eclipse_seconds * k})
 			if skill.evolved:
@@ -2758,23 +3378,46 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 				unit.noticed = true
 			message.emit("속삭임: %s 홀린 듯 어둠으로 걸어 나온다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
 		"dh_puppet":
-			_puppet(target, spot, k)
-			var second: DarkUnit = _next_foe(target, target.pos, func(u: DarkUnit) -> bool: return not u.data.is_boss and u.role != DarkTypes.Role.BOSS and u.role != DarkTypes.Role.TRACKER and time >= u.puppet_resist_until) if skill.evolved else null
+			if strings:
+				_take_string(target, spot, k)
+			else:
+				_puppet(target, spot, k)
+			var second: DarkUnit = _next_foe(target, target.pos, func(u: DarkUnit) -> bool: return not u.data.is_boss and u.role != DarkTypes.Role.BOSS and u.role != DarkTypes.Role.TRACKER and time >= u.puppet_resist_until) if skill.evolved and not strings else null
 			if second != null:
 				_puppet(second, spot, k)
 		"dh_tether":
-			var tied: DarkUnit = _next_foe(target, target.pos, func(u: DarkUnit) -> bool: return unit_lit(u) and _dark_dir(u.pos, dark.tether_reach) != Vector2.ZERO) if skill.evolved else null
-			_tether(target, k)
-			if tied != null:
-				_tether(tied, k)
+			if throws:
+				var way: Vector2 = throw_path(target, spot)
+				_throw(target, way * k)
+				var also: DarkUnit = _next_foe(target, target.pos, func(_u: DarkUnit) -> bool: return true) if skill.evolved else null
+				if also != null:
+					_throw(also, way * k)
+				message.emit("내던지기: %s 날아간다" % BattleTypes.josa(target.get_display_name(), "이", "가") if can_fly(target) else "내던지기: %s 휘청일 뿐 안 날아간다" % BattleTypes.josa(target.get_display_name(), "은", "는"))
+			else:
+				var tied: DarkUnit = _next_foe(target, target.pos, func(u: DarkUnit) -> bool: return unit_lit(u) and _dark_dir(u.pos, dark.tether_reach) != Vector2.ZERO) if skill.evolved else null
+				_tether(target, k)
+				if tied != null:
+					_tether(tied, k)
 		"dh_stroke":
 			_stroke(spot, spot2, k)
+		"a2_leash":
+			target.leash = dark.leash_seconds * k
+			target.leash_spot = target.pos
+			target.lured = 0.0
+			target.noticed = true
+			add_dark_zone(target.pos, dark.leash_dark, target.leash)
+			message.emit("그림자 목줄: %s 묶였다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
+		"a2_wall":
+			_raise_wall(clamp_stage(spot), wall_end(spot, spot2), k)
 		"dh_mark":
-			var marked: Array[DarkUnit] = _mark_targets(target, stage_units.size() if skill.evolved else dark.mark_count)
-			for unit in marked:
-				unit.marked = dark.mark_seconds * k * (dark.form_mark_all if skill.evolved else 1.0)
-				unit.mark_lit = unit_lit(unit)
-			message.emit("피의 표식: 적 %d명" % marked.size())
+			if orders:
+				_set_order(target, k)
+			else:
+				var marked: Array[DarkUnit] = _mark_targets(target, stage_units.size() if skill.evolved else dark.mark_count)
+				for unit in marked:
+					unit.marked = dark.mark_seconds * k * (dark.form_mark_all if skill.evolved else 1.0)
+					unit.mark_lit = unit_lit(unit)
+				message.emit("피의 표식: 적 %d명" % marked.size())
 		"dh_trail":
 			trail_left = dark.trail_seconds * k
 			if skill.evolved:
@@ -2834,6 +3477,7 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 	if edicts.has("blood_cycle") and skill.id != "dh_fang" and skill.id != "dh_stroke":  # 칙령 「피의 순환」: 스킬에 쓴 지닌 피 1마다 다음 낚아채기 피해 +N%
 		cycle_pending += cost * float(edicts.blood_cycle)
 	skill_cd[skill.id] = skill_cooldown(skill)
+	_follow_skill(target, spot)
 	skill_used.emit(skill.id)
 	check_over()
 	changed.emit()
@@ -2892,6 +3536,274 @@ func _tether(target: DarkUnit, k: float) -> void:
 			freeze(unit, dark.tether_stagger)
 			skill_felt.emit(unit, "bump", "부딪혔다!")
 	message.emit("그림자 올가미: %s 어둠 쪽으로 끌려왔다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
+
+
+## 강적은 안 날아가고 휘청이기만
+func can_fly(unit: DarkUnit) -> bool:
+	return not unit.data.is_boss and unit.role != DarkTypes.Role.BOSS and not unit.scenery
+
+
+## 내던지기: spot까지 당겼다 놓으면 날아갈 길 (당긴 반대쪽). 덜 당겼으면 ZERO
+func throw_path(target: DarkUnit, spot: Vector2) -> Vector2:
+	var pull: Vector2 = target.pos - spot
+	if pull.length() < dark.throw_min_pull:
+		return Vector2.ZERO
+	return pull.normalized() * minf(pull.length() * dark.throw_gain, dark.throw_length)
+
+
+## 놓기 전에 보일 것: {end: 떨어질 자리, hits: 부딪힐 적, lit: 떨어질 자리가 밝은가}. 든 횃불은 같이 날아가니 밝음
+func throw_preview(target: DarkUnit, spot: Vector2) -> Dictionary:
+	var end: Vector2 = clamp_stage(target.pos + throw_path(target, spot)) if can_fly(target) else target.pos
+	var hits: Array[DarkUnit] = []
+	for unit in stage_units:
+		if _bumps(target, unit, target.pos, end):
+			hits.append(unit)
+	return {"end": end, "hits": hits, "fog": in_fog(end), "lit": _lit_without(end, target) or (target.torch_radius > 0.0 and target.torch_off <= 0.0)}
+
+
+## 그 자리가 이 적이 든 횃불 말고 다른 빛에 밝은가
+func _lit_without(p: Vector2, holder: DarkUnit) -> bool:
+	if in_eclipse(p):
+		return false
+	if in_dawn(p):
+		return true
+	if p.x < left_dark or in_dark_zone(p):
+		return false
+	return lights_at(p).any(func(l: Dictionary) -> bool: return l.get("owner") != holder)
+
+
+func _bumps(thrown: DarkUnit, unit: DarkUnit, from: Vector2, to: Vector2) -> bool:
+	return unit != thrown and unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and from != to \
+			and Geometry2D.get_closest_point_to_segment(unit.pos, from, to).distance_to(unit.pos) <= dark.throw_width
+
+
+## 피안개 안에서 한 번 닳는 피해
+func fog_damage() -> int:
+	var lord: BattleUnit = get_lord()
+	return maxi(roundi((lord.data.attack if lord != null else 0) * dark.fog_power), 1)
+
+
+func in_fog(p: Vector2) -> bool:
+	return dark_zones.any(func(z: Dictionary) -> bool: return z.has("bleed") and p.distance_to(z.pos) < float(z.radius))
+
+
+func _tick_fog(dt: float) -> void:
+	for zone: Dictionary in dark_zones.duplicate():
+		if not zone.has("bleed"):
+			continue
+		zone.bleed = float(zone.bleed) - dt
+		if float(zone.bleed) > 0.0001:
+			continue
+		zone.bleed = float(zone.bleed) + dark.fog_interval
+		for unit: DarkUnit in stage_units.duplicate():
+			if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.entered and unit.pos.distance_to(zone.pos) < float(zone.radius):
+				var soaked: bool = (zone.thrown as Array).has(unit)
+				damage(unit, roundi(fog_damage() * (dark.fog_thrown_mult if soaked else 1.0)), null, {"fog": true, "soaked": soaked})
+
+
+## 한 번 부딪힐 때의 피해
+func bump_damage() -> int:
+	var lord: BattleUnit = get_lord()
+	return maxi(roundi((lord.data.attack if lord != null else 0) * dark.throw_power), 1)
+
+
+func _throw(target: DarkUnit, way: Vector2) -> void:
+	target.noticed = true
+	target.lured = 0.0
+	freeze(target, dark.tether_stagger)
+	if not can_fly(target):
+		return
+	target.fly = clamp_stage(target.pos + way) - target.pos
+	target.fly_hits.clear()
+
+
+## 날아가는 한 박자: 지나가며 닿은 적은 다치고 휘청임. 던져진 적은 다 날고 떨어질 때 부딪힌 수만큼 한꺼번에 다침 (미리 본 길을 끝까지 가게)
+func _tick_throw(unit: DarkUnit, dt: float) -> void:
+	var from: Vector2 = unit.pos
+	var move: Vector2 = unit.fly.limit_length(dark.throw_speed * dt)
+	var way: Vector2 = move.normalized()
+	var stop: Vector2 = _wall_stop(from, from + move + way * dark.wall_thick)
+	var slam: bool = stop != Vector2.INF
+	if slam:  # 검은 울타리에 부딪힘: 담 앞에서 멈춤
+		move = way * maxf(from.distance_to(stop) - dark.wall_thick, 0.0)
+		unit.fly = move
+	unit.pos += move
+	unit.fly -= move
+	for other: DarkUnit in stage_units.duplicate():
+		if not unit.fly_hits.has(other) and _bumps(unit, other, from, unit.pos):
+			unit.fly_hits.append(other)
+			other.noticed = true
+			freeze(other, dark.tether_stagger)
+			bumped.emit(other, way, unit.fly_hits.size())
+			damage(other, bump_damage(), null, {"throw": true})
+	freeze(unit, dark.tether_stagger)  # 떨어진 때부터 셈
+	if unit.fly.length() < 0.5:
+		unit.fly = Vector2.ZERO
+		for zone in dark_zones:  # 피안개에 던져 넣음: 그 안개에서는 피해 2배
+			if zone.has("bleed") and unit.pos.distance_to(zone.pos) < float(zone.radius) and not (zone.thrown as Array).has(unit):
+				(zone.thrown as Array).append(unit)
+		throw_landed.emit(unit, unit.fly_hits.size())
+		if slam:
+			walled.emit(unit, way, true)
+		var knocks: int = unit.fly_hits.size() + (1 if slam else 0)
+		if knocks > 0:
+			damage(unit, bump_damage() * knocks, null, {"throw": true})
+
+
+## 목줄에 묶인 한 박자: 줄이 팽팽해지거나 무대 밖으로 나가려 하면 묶인 자리로 튕겨 돌아감. 풀릴 때까지 되풀이
+func _tick_leash(unit: DarkUnit, dt: float) -> void:
+	unit.leash = maxf(unit.leash - dt, 0.0)
+	if unit.leash <= 0.0 or unit == string_unit or unit.frozen > 0.0:
+		return
+	var way: Vector2 = unit.leash_spot - unit.pos
+	var edge: bool = unit.fleeing and (unit.pos.x < 14.0 or unit.pos.x > dark.stage_width - 14.0 or unit.pos.y < dark.margin_top / 2.0 + 14.0 or unit.pos.y > dark.stage_height - 14.0)
+	if way.length() < dark.leash_length and not edge:
+		return
+	leash_snapped.emit(unit)
+	freeze(unit, dark.tether_stagger)
+	unit.lured = 0.0
+	if way.length() > 1.0:
+		unit.fly = way
+		unit.fly_hits.clear()
+
+
+# ── 검은 울타리 ───────────────────────────────────────
+
+## 울타리의 끝점: 길이를 wall_length까지로 자름
+func wall_end(from: Vector2, to: Vector2) -> Vector2:
+	return clamp_stage(from + (to - from).limit_length(dark.wall_length))
+
+
+func _raise_wall(a: Vector2, b: Vector2, k: float) -> void:
+	var life: float = dark.wall_seconds * k
+	walls.append({"a": a, "b": b, "life": life, "total": life, "met": []})
+	var steps: int = maxi(ceili(a.distance_to(b) / 45.0), 1)
+	for i in steps + 1:
+		add_dark_zone(a.lerp(b, float(i) / steps), dark.wall_dark, life)
+	message.emit("검은 울타리가 솟았다 (%s초)" % sec(life))
+
+
+## from에서 to로 가다 울타리에 닿는 자리. 안 닿으면 INF
+func _wall_stop(from: Vector2, to: Vector2) -> Vector2:
+	var best := Vector2.INF
+	for wall in walls:
+		var at: Variant = Geometry2D.segment_intersects_segment(from, to, wall.a, wall.b)
+		if at != null and from.distance_to(at) < from.distance_to(best):
+			best = at
+	return best
+
+
+## 걸어서는 못 넘음. 처음 닿으면 휘청임. 동료 · 강적 · 추적자 · 날아가는 적 (따로 셈)은 빼고
+func _hold_at_wall(unit: DarkUnit, before: Vector2) -> void:
+	if unit.is_ally() or not unit.on_stage() or unit.fly != Vector2.ZERO or unit.pos == before or not can_fly(unit) or unit.role == DarkTypes.Role.TRACKER:
+		return
+	for wall in walls:
+		var now: float = Geometry2D.get_closest_point_to_segment(unit.pos, wall.a, wall.b).distance_to(unit.pos)
+		var was: float = Geometry2D.get_closest_point_to_segment(before, wall.a, wall.b).distance_to(before)
+		if (now < dark.wall_thick and now < was) or Geometry2D.segment_intersects_segment(before, unit.pos, wall.a, wall.b) != null:
+			var way: Vector2 = (unit.pos - before).normalized()
+			unit.pos = before
+			if not (wall.met as Array).has(unit):
+				(wall.met as Array).append(unit)
+				freeze(unit, dark.tether_stagger)
+				walled.emit(unit, way, false)
+			return
+
+
+## 사냥 순서를 걺. 화면이 찍은 순서가 없으면 (영주 AI) 찍은 적과 가까운 어둠 속 적을 HP가 낮은 차례로 (센 적이 끝)
+func _set_order(target: DarkUnit, k: float) -> void:
+	var picks: Array[DarkUnit] = order_picks.duplicate()
+	order_picks.clear()
+	if picks.is_empty() or picks[0] != target:
+		picks.assign(_mark_targets(target, stage_units.size()).filter(func(u: DarkUnit) -> bool: return u == target or not unit_lit(u)).slice(0, dark.order_mults.size()))
+		picks.sort_custom(func(a: DarkUnit, b: DarkUnit) -> bool: return a.hp < b.hp)
+	order_queue.assign(picks.filter(func(u: DarkUnit) -> bool: return u.on_stage()))
+	order_left = dark.order_delay
+	order_done = 0
+	_order_power = k
+	_order_lit = false
+	message.emit("사냥 순서: %s" % " → ".join(order_queue.map(func(u: DarkUnit) -> String: return u.get_display_name())))
+
+
+## 몇 번째 손의 배율
+func order_mult(done: int) -> float:
+	return dark.order_mults[mini(done, dark.order_mults.size() - 1)]
+
+
+## 사냥 순서의 한 박자: 간격마다 다음 적을 저절로 낚아챔. 동료가 먼저 쓰러뜨린 적은 빠지고 다음 번호가 당겨짐
+func _tick_order(dt: float) -> void:
+	if order_queue.is_empty():
+		return
+	order_queue.assign(order_queue.filter(func(u: DarkUnit) -> bool: return u.on_stage()))
+	order_left -= dt
+	if order_left <= 0.0001:
+		order_left = dark.order_gap
+		_cut_next()
+	if order_queue.is_empty():  # 다 벰: 손이 돌아오는 시간은 여기서부터
+		snatch_cd = maxf(snatch_cooldown(), dark.lit_snatch_cooldown) if _order_lit else snatch_cooldown()
+		snatch_cd_from = snatch_cd
+
+
+## 다음 적 하나를 벰. 거미줄 속처럼 손이 안 닿는 적은 건너뜀
+func _cut_next() -> void:
+	order_running = true
+	while not order_queue.is_empty():
+		var target: DarkUnit = order_queue.pop_front()
+		snatch_cd = 0.0
+		if snatch_block_reason(target) != "":
+			continue
+		order_last = order_queue.is_empty()
+		_order_lit = _order_lit or would_expose(target)
+		snatches += 1
+		skill_felt.emit(target, "order", "%d  ×%s" % [order_done + 1, sec(order_mult(order_done))])
+		_snatch_hit(target, order_mult(order_done) * _order_power, false)
+		order_done += 1
+		break
+	order_running = false
+
+
+## 실 끌기: 실을 걺. 자리를 안 정하면 (영주 AI) 왼쪽 어둠으로
+func _take_string(target: DarkUnit, spot: Vector2, k: float) -> void:
+	target.puppet_resist_until = time + dark.puppet_resist
+	target.puppet = dark.string_seconds * k
+	target.fleeing = false  # 본 것을 잊음
+	target.lured = 0.0
+	target.noticed = true
+	target.fly = Vector2.ZERO
+	target.attack_cd = 0.0
+	string_unit = target
+	string_hand = false
+	pull_string(spot if spot.x >= 0.0 else Vector2(dark.margin_side + 40.0, target.pos.y))
+	message.emit("실 끌기: %s 실에 걸렸다" % BattleTypes.josa(target.get_display_name(), "이", "가"))
+
+
+func pull_string(spot: Vector2) -> void:
+	string_spot = clamp_stage(spot)
+
+
+func let_string() -> void:
+	if string_unit != null:
+		string_unit.puppet = 0.0
+	string_unit = null
+	string_hand = false
+
+
+## 실에 걸린 한 박자: 끌려감. 횃불 없는 적은 닿은 제 편을 침
+func _tick_string(unit: DarkUnit, dt: float) -> void:
+	unit.frozen = maxf(unit.frozen - dt, 0.0)
+	unit.puppet = maxf(unit.puppet - dt, 0.0)
+	unit.pos = clamp_stage(unit.pos + (string_spot - unit.pos).limit_length(dark.string_speed * dt))
+	if unit.puppet <= 0.0001 or (not string_hand and unit.pos.distance_to(string_spot) < 2.0):
+		let_string()
+		return
+	if unit.torch_radius > 0.0 or unit.is_held():
+		return
+	var mate: DarkUnit = null
+	for other in stage_units:
+		if other != unit and other.team == BattleUnit.Team.ENEMY and other.on_stage() and (mate == null or unit.pos.distance_to(other.pos) < unit.pos.distance_to(mate.pos)):
+			mate = other
+	if mate != null and unit.pos.distance_to(mate.pos) <= unit.attack_range:
+		try_attack(unit, mate)
 
 
 ## 든 횃불 · 꽂힌 횃불이 켜져 있나
@@ -3424,7 +4336,9 @@ func check_over() -> bool:
 			wave_cleared.emit(wave_index)
 			message.emit("%d웨이브를 막았다 — 숨 고르기 %s초" % [wave_offset + wave_index + 1, sec(dark.wave_rest)])
 		return false
-	if foes_left() == 0 and (beats == null or beats.ended):  # 구출 전투 (C-259): 적이 잠깐 없어도 진행표가 끝나야 이김
+	if gimmick != null and gimmick.won():
+		_result = Result.VICTORY
+	elif foes_left() == 0 and (beats == null or beats.ended) and (gimmick == null or not gimmick.blocks_win()):  # 구출 전투 (C-259): 적이 잠깐 없어도 진행표가 끝나야 이김
 		_result = Result.VICTORY
 	elif lord_down:  # 지는 조건은 영주 HP 0 하나 (C-204 덧붙임) = 쫓겨 돌아옴. 동료가 다 쓰러져도 전투는 안 끝남 (밖은 is_routed()만 봄)
 		_result = Result.DEFEAT
@@ -3486,6 +4400,8 @@ func get_suspicion() -> int:
 func result_title() -> String:
 	match _result:
 		Result.VICTORY:
+			if gimmick != null and gimmick.win_title() != "":
+				return gimmick.win_title()
 			if is_clean():
 				return "뒤탈 없는 사냥"
 			return "소문이 남은 사냥" if witness_escaped > 0 else "거친 사냥"

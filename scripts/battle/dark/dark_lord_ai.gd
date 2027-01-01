@@ -25,6 +25,10 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 		return true
 	if logic.menace != null and logic.menace.answer():  # 동료를 노리는 적부터 끊는다
 		return true
+	if logic.torch_hand() != null and logic.get_lord().hp_ratio() > 0.5 and logic.snatch(logic.torch_hand()):  # 2막: 횃불을 던지려는 손
+		return true
+	if _stars(logic):
+		return true
 	if _extras(logic):
 		return true
 	if _snatch_dark(logic):
@@ -58,6 +62,22 @@ static func _careful(logic: DarkBattleLogic) -> bool:
 	return false
 
 
+## ★4 · ★5 동료 (2막에만 있음): 부를 만하면 이름을 부르고, 위급하면 약속을 씀
+static func _stars(logic: DarkBattleLogic) -> bool:
+	var mates: Array = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally() and u.on_stage() and u.data.star >= 4)
+	if mates.is_empty():
+		return false
+	var lord_low: bool = logic.get_lord().hp_ratio() < 0.5
+	if lord_low or mates.any(func(u: DarkUnit) -> bool: return u.hp_ratio() < 0.4):
+		for unit: DarkUnit in mates:
+			if (unit.talent != "aid" or lord_low) and logic.vow_block(unit) == "" and logic.use_vow(unit) == "":
+				return true
+	if logic.gimmick != null and logic.gimmick.calls_each():  # 백야등은 장치의 손이 부름
+		return false
+	var who: DarkUnit = logic.call_hint()
+	return who != null and who.data.star >= 4 and logic.call_ally(who) == ""
+
+
 ## 새 영주 스킬 12 (C-203 3-1): 끼고 있을 때만 쓰는 단순한 손 (리포트 · 즉결용). 기본 3개 (장막 · 속삭임 · 가호)만 든 판에서는 아무것도 안 함
 static func _extras(logic: DarkBattleLogic) -> bool:
 	var has_new: bool = false
@@ -80,6 +100,17 @@ static func _extras(logic: DarkBattleLogic) -> bool:
 	var dread: SkillData = skill_of(logic, "dh_dread")
 	if dread != null and lit_list.any(func(u: DarkUnit) -> bool: return u.fleeing) and logic.use_skill(dread):
 		return true
+	var leash: SkillData = skill_of(logic, "a2_leash")
+	var wall: SkillData = skill_of(logic, "a2_wall")
+	for unit: DarkUnit in all:
+		if not unit.fleeing or unit.leash > 0.0:
+			continue
+		if leash != null and logic.skill_block_reason(leash, unit) == "" and logic.use_skill(leash, unit):
+			return true
+		if wall != null and logic.walls.is_empty() and logic.skill_block_reason(wall) == "":  # 달아나는 길 앞을 가로막음
+			var way: Vector2 = logic.flee_way(unit)
+			if logic.use_skill(wall, null, logic.clamp_stage(unit.pos + way * 45.0 - way.orthogonal() * 120.0), logic.clamp_stage(unit.pos + way * 45.0 + way.orthogonal() * 120.0)):
+				return true
 	var stroke: SkillData = skill_of(logic, "dh_stroke")
 	if stroke != null and dark_list.size() >= 2 and logic.skill_block_reason(stroke) == "":
 		var best: Array = []
@@ -95,7 +126,7 @@ static func _extras(logic: DarkBattleLogic) -> bool:
 		if not best.is_empty() and logic.use_skill(stroke, null, best[0], best[1]):
 			return true
 	var mark: SkillData = skill_of(logic, "dh_mark")
-	if mark != null and not dark_list.is_empty() and _spare(logic, mark) and not all.any(func(u: DarkUnit) -> bool: return u.marked > 0.0) and logic.use_skill(mark, _lowest(dark_list)):
+	if mark != null and not dark_list.is_empty() and _spare(logic, mark) and not all.any(func(u: DarkUnit) -> bool: return u.marked > 0.0) and logic.order_queue.is_empty() and logic.use_skill(mark, _lowest(dark_list)):
 		return true
 	var fang: SkillData = skill_of(logic, "dh_fang")
 	if fang != null and not dark_list.is_empty() and logic.use_skill(fang, _lowest(dark_list)):

@@ -5,7 +5,7 @@ extends DarkActor
 ## 이름_off = 든 불이 꺼진 그림 (횃불 · 등불을 든 적, 추적자)
 
 ## 자기 그림이 아직 없는 적 → 빌려 쓰는 그림 (촛불지기, C-324)
-const SAME_AS: Dictionary = {"candle_keeper": "wraith"}
+const SAME_AS: Dictionary = {"candle_keeper": "wraith", "mirror": "turret"}
 const TABLE: String = "res://assets/pixel/battle/foe/foes.json"
 const LOOPS: Array[String] = ["idle", "walk", "cast", "pray"]
 ## 끝까지 보여 줄 한 번짜리 동작

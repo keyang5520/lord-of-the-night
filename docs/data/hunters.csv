@@ -4,6 +4,7 @@ h_sera,세라,archer,4,w_b2_3,bed,were_scout|wolf|wolf,화살 열 대면 늑대�
 h_odo,오도,buffer,4,e_b1_3,bed,bandit_raider|bandit_archer|bandit,북은 제가 칠 테니 싸움은 나리들이.,2,2,9,,,,,,,,,,
 h_kas,카스,assassin,4,e_t10,bed,road_patrol|crossbowman|road_patrol,빚은 목으로 갚지. 남의 목으로.,1,2,2,dh_veil,빚으로 묶지 않겠다. 떠나도 좋다.,3,e_t4,새벽 교수대,검문소 대장은 일찍 잔답니다. 교수형은 새벽이고요. 그 사이가 비는군요.,…문 열어 주고 안 잡는 건 처음이군.,교수형이 또 미뤄졌답니다. 남작이 밧줄값을 깎는 중이라는군요.,h_vampiric,"세바스: 떠나도 좋다고 하셨다면서요. 등은 바로 그때 켜졌습니다, 아가씨."
 h_grey,그레이,beast,4,w_b2_2,bed,bat_swarm|bat_swarm|ghoul,(코를 킁킁) …피 냄새. 같은 편이군.,2,2,9,,,,,,,,,,
+h_rowan,로완,buffer,4,s_b2_2,bed,ruin_skeleton|ruin_skeleton|ghoul,종은 산 사람이 치는 거예요. 다들 저를 귀신인 줄 알지만.,2,2,9,,,,,,,,,,
 h_elin,엘린,healer,4,s_t6,bed,ghoul|wraith|ghoul,살아 있는 분이면 누구든 고쳐 드려요. 살아 계시죠?,1,2,2,dh_oath,"데리러 가자. 산 사람부터, 하나도 안 두고.",9,s_t4,맥이 없는 환자,남쪽 묘지에서 누가 환자를 보고 있답니다. 환자들은 다 묻혔다고 하고요.,기도는 사흘을 했는데 아무도 안 왔어요. 당신은 왔고요.,묘지의 수녀가 아직 환자를 보고 있답니다. 환자는 늘지도 줄지도 않았고요.,h_quick_heal,엘린: 기도는 계속할 거예요. 방해되면 말씀하세요.|미라벨: 해 뜨게 해 달라는 것만 빼고 해.
 h_hargan,그림발트,warrior,5,n_b7_2,,dwarf_commander|dwarf_shield|dwarf_shield,감옥에서 나가게 해 주면 칼을 빌려 드리지.,2,2,9,,,,,,,,,,
 h_nia,니아,archer,5,w_b5_3,,were_scout|were_scout|wolf,달이 보는 건 저도 봐요.,3,2,9,,,,,,,,,,

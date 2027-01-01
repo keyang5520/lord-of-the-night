@@ -17,6 +17,10 @@ func _n() -> NightMapLogic:
 ## 빛에 밀려남 (C-203 2-9): 자리는 못 얻음 (핀 그대로, 다시 올 수 있음). 밤 시간 = 전투 + 철수
 func pushed_back(minutes: int) -> void:
 	_n().spend(minutes)
+	if (_n().pins.get(_n().site, {}) as Dictionary).has("lamp"):  # 2막: 등 앞까지는 갔음
+		_n().flags[Flags.ACT2_TRIED] = true
+	elif String((_n().pins.get(_n().site, {}) as Dictionary).get("kind", "")) in ["land_guard", "land_lord"]:
+		_n().flags[Flags.ACT2_FOUGHT] = true
 	_n().message.emit("새벽빛에 밀려 물러났다. 그 무리는 제자리에 있다. (밤 시간 +%s)" % NightMapLogic.duration_text(minutes))
 
 
@@ -34,6 +38,18 @@ func lost(pin: Dictionary, at: String, routs: bool) -> void:
 	match kind:
 		"boss":  # 강적 (C-119): 게임 오버가 아님 — 핀은 그대로 (다음 밤 다시)
 			_back_home("%s에게 밀려 물러났다. 그놈은 제 자리에 그대로 있다. 다음 밤 다시 도전할 수 있다." % String(pin.get("title", "강적")))
+		"lamp":
+			night.flags[Flags.ACT2_TRIED] = true
+		"land_raid":
+			_back_home(String(Act2Plan.SAID.raid_lost if bool(pin.get("keep", false)) else Act2Plan.SAID.retake_lost))
+		"fortress":
+			night.flags[Flags.ACT2_EASED] = int(night.flags.get(Flags.ACT2_EASED, 0)) + 1  # 질 때마다 다음 밤이 조금 쉬워짐
+			night.flags[Flags.ACT2_FELL] = true  # 값은 새벽에 (Act2Plan._fort_toll)
+			_back_home(String(Act2Plan.SAID.fort_lost))
+		"land_guard", "land_lord":  # 2막 결판: 그 밤은 끝, 다음 밤 다시 (세 번째면 접어 둔 땅)
+			night.flags[Flags.ACT2_FOUGHT] = true
+			var last: bool = int(night.flags.get(Flags.ACT2_LOST + String(pin.land), 0)) + 1 >= Act2Plan.DUEL_TRIES
+			_back_home(String(Act2Plan.SAID.last_lost if last else (Act2Plan.SAID.guard_lost if kind == "land_guard" else Act2Plan.SAID.duel_lost)) % String(pin.title))
 		"core":  # 결전 (C-119): 2일 뒤 반격 (런이 처리)
 			night.finale_result = "lost"
 			night.finale_realm = night.site_realm(at)
@@ -41,7 +57,7 @@ func lost(pin: Dictionary, at: String, routs: bool) -> void:
 	if pin.has("vq"):  # 부탁 전투 (C-322): 다시 고를 수 있게
 		pin.kind = "village_task"
 		pin.erase("vq")
-	if routs and not pin.has("guest") and not pin.has("oath_rescue") and not String(pin.get("kind", "")) in ["boss", "core"]:
+	if routs and not pin.has("guest") and not pin.has("oath_rescue") and not String(pin.get("kind", "")) in ["boss", "core", "land_guard", "land_lord", "land_raid", "fortress"]:
 		_routed()
 	if night.returned:
 		night.main_lost = true
@@ -62,7 +78,7 @@ func _routed() -> void:
 	night.routed = true
 	night.site = night.castle()
 	night.returned = true
-	night.take_toll(NightToll.rout(night.loot, dark_rules.rout_loot_ratio, dark_rules.rout_suspicion))
+	night.take_toll(NightToll.rout(night.loot, dark_rules.rout_loot_ratio, 0 if night.flags.has(Flags.ACT2_REVEAL) else dark_rules.rout_suspicion))  # 공개 뒤에는 의심이 안 움직임
 
 
 # ── 이김 ──────────────────────────────────────────────
@@ -85,6 +101,10 @@ func won(pin: Dictionary, at: String, minutes: int) -> void:
 		_loot_steps(pin)
 	_recruit(pin, at)
 	if int(pin.index) < (pin.battles as Array).size() and not bool(pin.get("event_battle", false)):
+		if pin.kind == "fortress":  # 판 사이 숨 고르기. 져도 다음 밤은 진 판부터
+			night.flags[Flags.ACT2_FORT_AT] = int(pin.index)
+			night.party_heal_pct += Act2Plan.fort_rest(night.flags)
+			night.message.emit(String(Act2Plan.FORT.between[int(pin.index) - 1]))
 		return
 	if pin.kind == "core":
 		_won_core(pin, at)
@@ -133,6 +153,8 @@ func _recruit(pin: Dictionary, at: String) -> void:
 	night.recruited.emit(unit_id)
 	if unit_id.begins_with("oath:"):
 		night.message.emit("%s 새벽까지 함께한다." % BattleTypes.josa(String(pin.get("rescue_name", "구한 사람")), "이", "가"))
+	elif unit_id.begins_with("land:"):
+		pass  # 글은 meet_mate가
 	elif unit_id.begins_with("story:"):
 		night.message.emit("%s의 사연이 한 고비를 넘었다." % String(pin.get("rescue_name", "")))
 	else:
@@ -173,6 +195,28 @@ func _clear_pin(pin: Dictionary, at: String) -> void:
 			night.message.emit(night.site_work.open_treasure(1.0))
 		"abduct":
 			_won_village(pin, at)
+		"lamp":
+			if bool(pin.get("lamp_lost", false)):  # 이겼지만 등은 빼앗김: 새벽에 못 지킨 것으로
+				night.flags[Flags.ACT2_TRIED] = true
+				night.message.emit(String(Act2Plan.SAID.lamp_taken))
+			else:
+				_won_lamp(String(pin.lamp), at)
+		"land_raid":
+			if bool(pin.get("lamp_lost", false)):
+				night.message.emit(String(Act2Plan.SAID.lamp_taken))
+			else:
+				night.flags[Flags.ACT2_RAID + String(pin.land)] = true
+				night.message.emit(String(Act2Plan.MARCH.raid_won))
+			_back_home(String(Act2Plan.MARCH.raid_home))
+		"fortress":
+			night.flags[Flags.ACT2_DONE] = true
+			night.story_pending = Act2Plan.ENDING
+			night.returned = true
+		"land_guard":
+			_won_guard(String(pin.land), at)
+		"land_lord":  # 이긴 자리에서 점령 · 동맹을 고름
+			pin.land_after = String(pin.land)
+			night.flags[Flags.SLAIN + at] = true
 	night.hold(at, String(pin.kind))  # 확보한 길 (C-174 ④)
 	if pin.has("hidden_reward"):  # 숨은 자리 (C-112 ⑦)
 		night.site_work.hidden_reward(String(pin.hidden_reward))
@@ -187,6 +231,35 @@ func _clear_pin(pin: Dictionary, at: String) -> void:
 	_reward(pin)
 	if pin.kind in ["abduct", "base"] and is_same(night.pins.get(at), pin):  # 마을 · 거점 핀은 늘 있음 (C-112 ⑤)
 		night.pins[at] = night.pins_maker.make_pin(String(pin.kind), at, [])
+	elif pin.kind == "lamp":  # 등이 사라진 거점은 보통 거점으로
+		night.pins[at] = night.pins_maker.make_pin("abduct" if night.village_id(at) != "" else "base", at, [])
+
+
+## 이웃의 등을 들고 나옴 (2막): 그 땅 바깥이 어두워지고, 그 거점의 포탈로 돌아올 수 있음
+func _won_lamp(realm: String, at: String) -> void:
+	var night: NightMapLogic = _n()
+	Act2Plan.stole(night.flags, realm)
+	night.path_cache.clear()
+	night.home_cache.clear()
+	night.message.emit(String(Act2Plan.land(realm).get("lamp_won", "")) if Act2Plan.land(realm).has("lamp_won") else BattleTypes.fill_name(String(Act2Plan.SAID.lamp_won), String(Act2Plan.land(realm).lamp)))
+	if night.flags.has(Flags.GATE_FIXED):
+		night.open_base(at)
+	else:
+		night.deed_base(at)
+	if bool((Act2Plan.land(realm).mate as Dictionary).get("early", false)) and not night.flags.has(Flags.ACT2_MET + realm):  # 종을 치던 로완을 그 자리에서 만남
+		night.site_work.meet_mate(realm)
+
+
+## 경비를 넘음: 안쪽 길이 열리고, 갇힌 동료를 구함
+func _won_guard(realm: String, at: String) -> void:
+	var night: NightMapLogic = _n()
+	night.flags[Flags.SLAIN + at] = true
+	night.flags[Flags.ACT2_DUEL + realm] = Act2Plan.GUARD
+	night.clear_gate(realm)
+	night.party_heal_pct += 25
+	if not night.flags.has(Flags.ACT2_MET + realm):
+		night.message.emit(String(Act2Plan.land(realm).guard.won))
+		night.site_work.meet_mate(realm)
 
 
 ## 강한 몹 처치 (C-119): 다시 안 나옴
@@ -292,7 +365,7 @@ func _reward(pin: Dictionary) -> void:
 	var at: String = night.pin_site(pin)
 	if pin.has("village_after"):  # 부탁 전투 (C-322): 고르는 창이 남음, 짐은 고른 대로
 		return
-	if pin.has("road_after"):
+	if pin.has("road_after") or pin.has("land_after"):
 		return
 	match String(pin.kind):
 		"elite":  # 정예 무리 (C-117): 보물상자

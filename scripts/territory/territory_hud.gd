@@ -690,6 +690,9 @@ func _refresh_time() -> void:
 	dawn_button.disabled = scene.to_dawn
 	dawn_button.text = "넘기는 중 ▶▶" if scene.to_dawn else "새벽까지 ▶▶"
 	map_button.visible = scene.the_run != null and scene.the_run.day_map_open()
+	if scene.the_run != null and scene.the_run.in_act2():  # 2막: 양옆에 땅 카드가 붙음
+		map_button.text = "변경 (M)"
+		map_button.tooltip_text = "" if is_instance_valid(scene.day_map) else "변경 [M]: 세 이웃의 땅을 보고 오늘 밤 갈 곳을 고르기"  # 열려 있는 동안은 카드를 안 덮게
 
 
 ## ⑥ 도구 바: 지금 도구 표시, 잠긴 묶음 흐리게

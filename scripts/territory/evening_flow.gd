@@ -180,6 +180,121 @@ static func _ask_festival(scene: TerritoryScene) -> void:
 	layer.add_child(scene.talk)
 
 
+## 2막의 아침 장면 (Act2Plan): 새벽 소식 · 면접 창이 다 닫힌 뒤, 해 지기 전에 한 번
+static func check_act2(scene: TerritoryScene) -> void:
+	if scene.the_run == null or not scene.the_run.in_act2() or scene.terr.dusk_day == scene.terr.day or scene.the_run.dawn_pending or scene.terr.wages.pending:
+		return
+	if not scene.calm():
+		return
+	var id: String = Act2Plan.scene_due(scene.the_run)
+	if id != "":
+		scene.play_story(Act2Plan.take_scene(scene.the_run, id), scene.refresh)
+		return
+	var recap: Array[String] = Act2Plan.recap(scene.the_run)
+	if not recap.is_empty() and not ConfirmBox.is_open():  # 2막 끝: 「이번 밤들」
+		ConfirmBox.ask(String(Act2Plan.RECAP.title), recap, Callable(), func() -> void: scene.the_run.field_flags[Flags.ACT2_RECAP] = true,
+			{"no_only": true, "no_text": String(Act2Plan.RECAP.close), "no_name": "RecapClose", "width": 520})
+		return
+	match Act2Plan.question_due(scene.the_run):
+		"reveal":
+			_ask_reveal(scene)
+		"four":
+			_ask_names(scene, Act2Plan.STARS.four_question, Act2Plan.four_due(scene.the_run), Act2Plan.STARS.four, "Four_", "", func(run: RunState, id: String) -> String:
+				Act2Plan.asked(run)
+				return Act2Plan.raise_four(run, id))
+		"five":
+			_ask_names(scene, Act2Plan.STARS.question if Act2Plan.date(scene.the_run) < 24 else Act2Plan.STARS.question_late, Act2Plan.five_due(scene.the_run), Act2Plan.STARS.five_fx, "Five_", "FiveDone", func(run: RunState, id: String) -> String:
+				Act2Plan.asked(run)
+				return Act2Plan.raise_five(run, id))
+
+
+## 할 일 줄을 눌러 여는 물음: sorry 떠난 사람 · branch 새 동료의 갈래
+static func ask_act2(scene: TerritoryScene, what: String) -> void:
+	if not scene.calm():
+		return
+	if what == "sorry" and Act2Plan.sorry_due(scene.the_run):
+		_ask_sorry(scene)
+	elif what == "branch" and Act2Plan.branch_due(scene.the_run) != "":
+		_ask_branch(scene, Act2Plan.branch_due(scene.the_run))
+
+
+## 2막 물음 하나: 세바스 대화창 + 단추들. 고르면 then(단추 이름)
+static func _ask(scene: TerritoryScene, lines: Array, buttons: Array, then: Callable) -> void:
+	TownWindows.make_room(scene)
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	scene.add_child(layer)
+	scene.talk = SebasDialog.new()
+	var said: Array[String] = []
+	said.assign(lines)
+	scene.talk.setup(said, buttons)
+	scene.talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		scene.talk = null
+		var text: String = then.call(choice)
+		if text != "":
+			scene.add_event(text)
+		scene.refresh())
+	layer.add_child(scene.talk)
+
+
+## 떠난 사람을 찾아감 (할 일 줄에서)
+static func _ask_sorry(scene: TerritoryScene) -> void:
+	var m: Dictionary = Act2Plan.MARCH
+	_ask(scene, m.sorry, [{"name": "SorrySay", "text": String(m.sorry_say), "main": true}, {"name": "SorryLamp", "text": String(m.sorry_lamp), "main": true}, {"name": "SorryLater", "text": "오늘은 안 간다", "main": false}],
+		func(choice: String) -> String: return Act2Plan.say_sorry(scene.the_run, {"SorrySay": "say", "SorryLamp": "lamp"}.get(choice, "")))
+
+
+## 이름을 고르는 물음 (19일 ~ ★4 한 사람 · 23일 ★5 둘까지): 단추마다 이름과 그 사람의 효과 한 줄
+static func _ask_names(scene: TerritoryScene, lines: Array, people: Array[Dictionary], fx: Dictionary, prefix: String, done: String, then: Callable) -> void:
+	var buttons: Array = []
+	for h: Dictionary in people:
+		buttons.append({"name": prefix + String(h.id), "text": "%s\n%s" % [String(h.name), String(fx[String(h.named)])], "main": true})
+	if done != "":
+		buttons.append({"name": done, "text": "그만", "main": false})
+	_ask(scene, lines, buttons, func(choice: String) -> String: return then.call(scene.the_run, choice.trim_prefix(prefix)))
+
+
+## 2막의 공개: [내 입으로 말한다] / [부인한다]. 의심이 100이었으면 고를 틈 없이 거울
+static func _ask_reveal(scene: TerritoryScene) -> void:
+	if scene.terr.suspicion >= 100:
+		Act2Plan.reveal(scene.the_run, "mirror")
+		return
+	TownWindows.make_room(scene)
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	scene.add_child(layer)
+	scene.talk = SebasDialog.new()
+	var lines: Array[String] = []
+	lines.assign(Act2Plan.REVEAL.question)
+	scene.talk.setup(lines, [{"name": "RevealTell", "text": String(Act2Plan.REVEAL.tell), "main": true}, {"name": "RevealDeny", "text": String(Act2Plan.REVEAL.deny), "main": false}])
+	scene.talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		scene.talk = null
+		Act2Plan.reveal(scene.the_run, "told" if choice == "RevealTell" else "denied")
+		scene.refresh())
+	layer.add_child(scene.talk)
+
+
+## 2막의 새 동료: 「여기서 어떻게 살래」라는 첫 물음 = ★3 갈래
+static func _ask_branch(scene: TerritoryScene, realm: String) -> void:
+	TownWindows.make_room(scene)
+	var mate: Dictionary = Act2Plan.land(realm).mate
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	scene.add_child(layer)
+	scene.talk = SebasDialog.new()
+	var lines: Array[String] = []
+	lines.assign(mate.question)
+	scene.talk.setup(lines, [{"name": "BranchA", "text": String(mate.branches.a.button), "main": true}, {"name": "BranchB", "text": String(mate.branches.b.button), "main": true}])
+	scene.talk.chosen.connect(func(choice: String) -> void:
+		layer.queue_free()
+		scene.talk = null
+		scene.add_event(Act2Plan.pick_branch(scene.the_run, realm, "a" if choice == "BranchA" else "b"))
+		scene.refresh())
+	layer.add_child(scene.talk)
+
+
 ## 축제를 연 밤: 사냥을 쉼 (TerritoryScene.gate_lit가 막음). 횃불 소식 · 저녁 이야기 (open_gate) 없이 저녁을 흘려보내고, 낮에 예약한 출발도 지움
 static func _festival_night(scene: TerritoryScene) -> void:
 	scene.portal_after_report = false

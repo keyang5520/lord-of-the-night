@@ -13,6 +13,8 @@ const PROMOTE: String = "promote"
 const DONE: String = "done"
 ## 대련 준비의 피로 (C-004 임시)
 const SPAR_FATIGUE: int = 15
+## 2막에서 사연이 열리는 함께 이긴 전투 수
+const ACT2_WINS: int = 4
 
 var _run: WeakRef
 ## 함께 이긴 전투 수: 이름 있는 동료 id (h_bram …) → 횟수
@@ -69,6 +71,8 @@ func status(id: String) -> String:
 
 ## 열리는 데 필요한 함께 이긴 전투 수 (★3 사연: ★2로 합류한 동료는 적게)
 func need_wins(story: StoryData) -> int:
+	if _r().in_act2():  # 2막: 늦게 만난 세라 · 엘린도 요새 전에 이룰 수 있게 (레벨도 하나 낮게, check_open)
+		return mini(ACT2_WINS, story.wins)
 	var data: RescueData = RescueData.of(story.hunter)
 	return story.wins_star2 if data != null and data.join_star >= 2 else story.wins
 
@@ -90,6 +94,8 @@ func note_victory(unit_ids: Array) -> void:
 func put_off(story: StoryData) -> bool:
 	var run: RunState = _r()
 	var last: int = run.territory.rules.act1_last_star if run.territory != null else 2
+	if run.in_act2():  # 2막: 1막 동료의 ★3 사연이 열림
+		last = 3
 	return (story.to_star > last or int(hunter_of(story).get("star", 0)) >= story.to_star) and status(story.id) in ["", OPEN, READY]
 
 
@@ -119,7 +125,7 @@ func check_open() -> Array[String]:
 		var h: Dictionary = hunter_of(story)
 		if h.is_empty() or int(h.star) != story.to_star - 1:
 			continue
-		if wins_of(story.hunter) < need_wins(story) or int(_r().levels.get(String(h.id), 1)) < story.min_level:
+		if wins_of(story.hunter) < need_wins(story) or int(_r().levels.get(String(h.id), 1)) < story.min_level - int(_r().in_act2()):
 			continue
 		if all().any(func(other: StoryData) -> bool: return other.hunter == story.hunter and status(other.id) in [OPEN, READY, WON, PROMOTE]):
 			continue  # 한 동료의 사연은 한 번에 하나

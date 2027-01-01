@@ -60,7 +60,7 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 		if dwarf:
 			options.append(_option("charm", "매혹해 데려온다 (드워프 %d명 · 영주 HP %d%% · 적대가 됨)" % [night.rules.abduct_charm, night.rules.abduct_hp_pct]))
 			options.append(_option("force", "힘으로 끌고 온다 (전투 · %s · 적대가 됨)" % raid_gain))
-		else:
+		elif not night.flags.has(Flags.ACT2):  # 2막: 이웃이 된 (될) 땅의 마을은 안 텀
 			options.append(_option("force", "습격한다 (전투 · %s · 적대가 됨)" % raid_gain))
 	options.append(_option("pass", "지나간다"))
 
@@ -143,6 +143,30 @@ func _pick_road(pin: Dictionary, id: String) -> String:
 	pin.erase("road_after")
 	finish_pin(pin)
 	var text: String = String(FinalePlan.PREP_TEXT[kind].after[id][1])
+	night.notes.append(text)
+	return text
+
+
+## 2막: 그 땅의 동료를 만나 약속하고 새 스킬을 받음 (합류는 Act2Plan.meet, 런이 신호를 받아)
+func meet_mate(realm: String) -> void:
+	var night: NightMapLogic = _n()
+	if night.flags.has(Flags.ACT2_MET + realm):
+		return
+	night.flags[Flags.ACT2_MET + realm] = night.day  # 만난 날: 다음 아침에 첫 만남 장면 (날이 없는 옛 저장에는 안 나옴)
+	night.recruited.emit("land:" + realm)
+	night.message.emit(String(Act2Plan.land(realm).mate.said))
+
+
+## 2막 결판: 주인을 이긴 자리에서 점령 · 동맹
+func _pick_land(pin: Dictionary, how: String) -> String:
+	var night: NightMapLogic = _n()
+	var realm: String = String(pin.land_after)
+	if not Act2Plan.after_options(night.flags, realm).any(func(o: Dictionary) -> bool: return String(o.id) == "land:" + how and bool(o.enabled)):
+		return ""
+	pin.erase("land_after")
+	finish_pin(pin)
+	var text: String = Act2Plan.choose(night.flags, realm, how)
+	night.path_cache.clear()
 	night.notes.append(text)
 	return text
 
@@ -246,6 +270,11 @@ func pin_options() -> Array[Dictionary]:
 	if pin.has("village_after"):  # 부탁 전투를 이긴 자리 (C-322): 꼭 하나를 고름
 		_choice_options(pin, "after", "after:", options)
 		return options
+	if pin.has("land_after"):
+		return Act2Plan.after_options(night.flags, String(pin.land_after))
+	if pin.kind == "land_open":
+		options.append(_option("land_wait", "문을 붙잡고 기다린다"))
+		return options
 	if pin.has("road_after"):
 		for row: Dictionary in FinalePlan.road_after(String(pin.road_after)):
 			options.append(_option("road:" + String(row.id), String(row.label)))
@@ -316,6 +345,8 @@ func _battle_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 				options.append(_option("fight", "더 들어간다 (전투 %d/%d)" % [index + 1, (pin.battles as Array).size()]))
 		if night.can_instant(pin):  # 즉결 (C-163)
 			options.append(_option("instant", NightMapLogic.INSTANT_LABEL))
+	if pin.kind == "fortress":  # 요새 안에서는 못 돌아감
+		return
 	if night.breath_ready():  # 서장 숨 고르기 (C-143): 구출에 이긴 자리에서 한 번
 		options.append(_breath_option())
 	options.append(_option("leave", "떠나기"))
@@ -670,6 +701,8 @@ func act(option: String) -> String:
 		return ""
 	if pin.has("road_after") and not option.begins_with("road:"):
 		return ""
+	if pin.has("land_after") and not option.begins_with("land:"):
+		return ""
 	if option in ["pass", "leave"] and night.must_choose_event(pin) != null:  # C-310: 꼭 골라야 하는 이벤트는 그냥 못 지나감
 		return ""
 	var text: String = ""
@@ -702,6 +735,15 @@ func act(option: String) -> String:
 			return text
 	elif option.begins_with("after:"):
 		text = _pick_task(pin, option.get_slice(":", 1))
+	elif option.begins_with("land:"):
+		text = _pick_land(pin, option.get_slice(":", 1))
+	elif option == "land_wait":  # 공포의 길: 경비가 없음
+		finish_pin(pin)
+		night.flags[Flags.SLAIN + night.site] = true
+		night.flags[Flags.ACT2_DUEL + String(pin.land)] = Act2Plan.GUARD
+		night.clear_gate(String(pin.land))
+		meet_mate(String(pin.land))
+		text = "한참 뒤에 그가 문밖으로 한 발을 내디뎠다."
 	elif option.begins_with("road:"):
 		text = _pick_road(pin, option.get_slice(":", 1))
 	elif option == "leave":
@@ -1103,7 +1145,7 @@ func small_event() -> String:
 	var table: Dictionary = {}
 	for entry in night.rules.small_chance.split("|", false):
 		table[entry.get_slice(":", 0)] = float(entry.get_slice(":", 1))
-	if night.day <= night.rules.small_ambush_until_day:
+	if night.day <= night.rules.small_ambush_until_day or night.quiet_road(night.site):
 		table.erase("ambush")
 	var total: float = 0.0
 	for w: float in table.values():
