@@ -278,7 +278,7 @@ static func card_act(run: RunState, realm: String, id: String) -> String:
 		"fold":
 			run.field_flags[Flags.ACT2_DUEL + realm] = FOLDED
 			_aim(run)
-			return String(land(realm).folded)
+			return folded_text(run.field_flags, realm)
 		"keep", "call":
 			var who: String = id.get_slice(":", 1)
 			var list: Array[String] = keepers_at(run.field_flags, realm)
@@ -542,6 +542,12 @@ static func fort_gate(flags: Dictionary) -> String:
 	return "|".join(foes)
 
 
+## 요새의 판 사이에 나오는 글 (at = 0부터): 이졸데의 말은 공개한 날을 기억함
+static func fort_between(flags: Dictionary, at: int) -> String:
+	var said: Dictionary = FORT.between_said
+	return "%s %s" % [String(FORT.between[at]), String(said.get(String(flags.get(Flags.ACT2_REVEAL, "told")), said.told)[at])]
+
+
 static func fort_hands(flags: Dictionary) -> Array:
 	return ["lamp_low"] if prepped(flags, "south") else []
 
@@ -776,9 +782,15 @@ static func _late(run: RunState, realm: String, notes: Array[String], costs: boo
 			toll += String(SAID.lost_sus) % (run.territory.suspicion - before)
 	if lost >= DUEL_TRIES:
 		flags[Flags.ACT2_DUEL + realm] = FOLDED
-		notes.append(String(land(realm).folded) + (" (%s)" % toll.trim_prefix(" · ") if toll != "" else ""))
+		notes.append(folded_text(flags, realm) + (" (%s)" % toll.trim_prefix(" · ") if toll != "" else ""))
 	else:
 		notes.append(said + " (결판이 하루 밀림 · %d번 더 갈 수 있음%s)" % [DUEL_TRIES - lost, toll])
+
+
+## 접어 둔 땅의 글: 훔쳐 둔 등은 돌려놓음. 주인은 등을 안으로 들이고 문을 닫아 행렬도 못 떼어 감
+static func folded_text(flags: Dictionary, realm: String) -> String:
+	var back: String = String(land(realm).get("folded_stolen", "")) if lamp_of(flags, realm) == STOLEN else ""
+	return String(land(realm).folded) + (" " + back if back != "" else "")
 
 
 ## 카드의 재료 글: 지금 들어오는 양 (지킴이 없는 점령지면 세웠을 때의 양도) · 해 둔 요새 준비
@@ -1135,6 +1147,12 @@ static func _fits(run: RunState, rule: String) -> bool:
 		return ORDER.any(func(realm: String) -> bool: return _fits(run, "here:" + realm) and outcome_of(run.field_flags, realm) == ALLY)
 	if rule == "left:some":  # 공개 때 떠난 사람이 있음
 		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) > 0
+	if rule == "left:few":  # 떠난 사람이 없거나 한 사람뿐 (다 막아도 한 사람은 망설임)
+		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) <= 1
+	if rule == "left:many":
+		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) > 1
+	if rule == "stole:some":  # 이웃의 등을 훔친 적이 있음 (북쪽은 지킨 것이라 안 셈)
+		return ORDER.any(func(realm: String) -> bool: return realm != LATE and lamp_of(run.field_flags, realm) == STOLEN)
 	if rule.begins_with("out:"):  # out:west=ally
 		return card_state(run, rule.get_slice(":", 1).get_slice("=", 0)) == rule.get_slice("=", 1)
 	if rule.begins_with("mate:"):
