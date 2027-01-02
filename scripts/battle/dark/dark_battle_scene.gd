@@ -790,6 +790,12 @@ func _connect_fx() -> void:
 			stage_view.fx.on_stroke_hit(unit, bool(info.get("back", false)))
 		elif attacker is DarkUnit and (attacker as DarkUnit).ranged:
 			stage_view.fx.arrow(attacker as DarkUnit, unit))
+	battle.guards_came.connect(func(list: Array[DarkUnit], left: int) -> void:  # 남작의 호위가 더 들어옴
+		stage_view.fx.sfx.play("horn")
+		stage_view.fx.sfx.play("door_break", 1.0, -4.0)
+		stage_view.fx.shake(3.0, 0.5)
+		_banner("문이 부서질 듯 열린다! 호위 %d명 더%s" % [list.size(), "" if left > 0 else " · 마지막 무리"], RED, 2.4))
+	battle.guards_ran.connect(func(_count: int) -> void: _banner("남은 호위가 무기를 버리고 달아난다", Color("9be0a0"), 2.4))
 	battle.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
