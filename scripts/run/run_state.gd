@@ -2485,6 +2485,7 @@ func make_night_map() -> NightMapLogic:
 	if territory != null:  # 받은 의뢰: 할 자리가 없으면 하나 놓음
 		night.quests.rows = territory.quest_board.night_rows(rescue_log.rescue_pins(day))
 		night.quests.place_missing()
+	quests.watch(night)
 	return night
 
 

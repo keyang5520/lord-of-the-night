@@ -310,7 +310,7 @@ static func short_row(scene: TerritoryScene, need: Dictionary) -> void:
 
 
 ## 가공 주문 (C-077): 「나무 2 → 판자 1 · 30분」 · 「만들 수 [−] n [+] [∞ 계속]」 · 진행 막대. 0개면 「만들 수」 줄이 깜빡.
-## 제재소 · 벽돌 가마 (C-303)는 「채울 수」: 자원마다 숫자 하나를 같이 쓰고, 막대 = 지금 영지에 있는 양 / 채울 수.
+## 제재소 · 벽돌 가마 · 방앗간 (C-303)은 「채울 수」: 자원마다 숫자 하나를 같이 쓰고, 막대 = 지금 영지에 있는 양 / 채울 수.
 ## − / + 는 1씩, Shift + 누르기 = 5씩 (rules.craft_step_big). 숫자 칸을 눌러 직접 입력 (0 ~ 99, Enter로 적용)
 static func craft_section(scene: TerritoryScene, b: Dictionary) -> void:
 	var lg: Logistics = scene.terr.logistics

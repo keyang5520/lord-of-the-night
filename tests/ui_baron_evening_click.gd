@@ -19,6 +19,15 @@ func _check(ok: bool, text: String) -> void:
 		_failures += 1
 
 
+## 준비 창 맨 아래의 고른 것 딱지들
+func _sums(panel: BaronPrepPanel) -> Array[String]:
+	var out: Array[String] = []
+	for badge: Node in panel.find_child("PrepSummary", true, false).get_children():
+		if badge is PanelContainer and not badge.is_queued_for_deletion():
+			out.append((badge.get_child(0) as Label).text)
+	return out
+
+
 func _frames(n: int) -> void:
 	for i in n:
 		await process_frame
@@ -119,15 +128,28 @@ func _run() -> void:
 		return
 	await _snap("evening_1_prep")
 	_check(panel.find_child("Prep_powder", true, false) == null and panel.find_child("Prep_wolf", true, false) == null and panel.find_child("Prep_bond_h_kas", true, false) != null, "북쪽은 정해짐 · 고르는 것은 부탁 들을 동료뿐")
+	_check(Rect2(Vector2.ZERO, panel.size).encloses((panel.find_child("Window", true, false) as Control).get_global_rect()), "창이 화면 안에 다 들어감 (%s / %s)" % [(panel.find_child("Window", true, false) as Control).size, panel.size])
 	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(not is_instance_valid(scene.cutscene) and String(run.field_flags.get("prep10_pick", "")) == "powder" and not scene.dusk_busy, "부탁을 안 들어도 북쪽은 감, 횃불이 켜짐")
 	run.field_flags.erase("prep10_pick")
 	scene.prep_asked = 0
+	t.gold = 1000
 	scene.open_gate()
 	await _frames(3)
-	((scene.cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
+	panel = scene.cutscene as BaronPrepPanel
+	var blood: int = t.blood
+	(panel.find_child("Prep_bond_h_sera", true, false) as Button).pressed.emit()
+	(panel.find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
+	(panel.find_child("PrepGold_bribe", true, false) as Button).pressed.emit()
+	(panel.find_child("PrepGold_blood", true, false) as Button).pressed.emit()
 	await _frames(3)
+	_check(is_instance_valid(scene.cutscene) and not run.field_flags.has("prep10_pick") and t.gold == 1000, "고르기만 해서는 안 닫히고 금화도 안 나감")
+	_check(_sums(panel) == ["북쪽 화약", "카스의 부탁", "지하 통"], "아래에 고른 것 (%s)" % [_sums(panel)])
+	await _snap("evening_1b_prep_picked")
+	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
+	await _frames(3)
+	_check(t.gold == 1000 - BaronRules.kept().gold_blood_cost and t.blood > blood, "출발할 때 금고가 열림 (금화 %d · 피 %d → %d)" % [t.gold, blood, t.blood])
 	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene.cutscene), "카스의 부탁을 고름")
 	_check(String(FinalePlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
 	print("[12일 저녁]")

@@ -125,6 +125,7 @@
   "scripts/territory/territory_hud.gd": ["ui_territory_click", "ui_gate_click"],
   "scripts/territory/territory_map_data.gd": ["test_town_land"],
   "scripts/territory/audit_": ["test_town_events"],
+  "scripts/territory/baron_prep_panel.gd": ["ui_baron_evening_click", "test_baron_plan"],
   "scripts/territory/baron_": ["test_baron_plan", "ui_baron_click", "ui_baron_visit_click"],
   "tests/ui_baron_visit_click.gd": ["ui_baron_visit_click"],
   "scripts/territory/build_unlocks.gd": ["test_town_growth"],

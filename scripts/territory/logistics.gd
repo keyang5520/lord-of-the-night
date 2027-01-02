@@ -1384,7 +1384,7 @@ func is_craft(b: Dictionary) -> bool:
 	return not b.is_empty() and _rules().craft_order.has(String(b.id))
 
 
-## 늘 채워 두는 건물인가 (C-303: 제재소 · 벽돌 가마). 주문 (craft) 대신 자원마다 숫자 하나 (keep_goal)
+## 늘 채워 두는 건물인가 (C-303: 제재소 · 벽돌 가마 · 방앗간). 주문 (craft) 대신 자원마다 숫자 하나 (keep_goal)
 func is_keep(b: Dictionary) -> bool:
 	return is_craft(b) and _rules().keep_default.has(produce_res(b))
 
