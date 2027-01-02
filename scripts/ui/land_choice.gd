@@ -166,7 +166,8 @@ func _rows(box: VBoxContainer, how: String) -> void:
 		wealth.add_child(_goods(goods[Act2Plan.ALLY], String(mine.goods_bare), true))
 	_row(box, String(words.dawn), wealth, MoonTheme.DONE)
 	var wide: float = PICTURE.x - CAPTION - 8.0
-	_row(box, String(words.power), _text(String(mine.power).format(nums), TEXT, MoonTheme.INK, wide), MoonTheme.DONE)
+	if _realm != Act2Plan.LATE:  # 북쪽에는 은빛 행렬이 안 옴
+		_row(box, String(words.power), _text(String(mine.power).format(nums), TEXT, MoonTheme.INK, wide), MoonTheme.DONE)
 	_row(box, String(words.cost), _text(String(mine.cost).format(nums), TEXT, MoonTheme.INK, wide), MoonTheme.BLOOD_HI)
 
 
