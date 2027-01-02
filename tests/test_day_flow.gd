@@ -169,8 +169,8 @@ func _walk() -> void:
 	print("[깃발과 결전]")
 	var foes: Callable = func(walk: int) -> int:
 		return Array(FinalePlan.finale_battles({FinalePlan.WALK_KEY: walk})).reduce(func(n: int, line: Variant) -> int: return n + String(line).split("|").size(), 0)
-	_check(foes.call(0) == 7 and foes.call(1) == 8 and foes.call(2) == 9 and foes.call(6) == 10, "걸어온 칸 0 · 1 · 2 · 6 → 결전 적 7 · 8 · 9 · 10")
-	_check(Array(FinalePlan.finale_battles({})).size() == 3 and String(FinalePlan.finale_battles({})[0]).split("|").size() == 3, "옛 저장은 그대로")
+	_check(foes.call(0) == 20 and foes.call(1) == 21 and foes.call(2) == 22 and foes.call(6) == 23, "걸어온 칸 0 · 1 · 2 · 6 → 결전 적 20 · 21 · 22 · 23")
+	_check(Array(FinalePlan.finale_battles({})).size() == 3 and String(FinalePlan.finale_battles({})[0]).split("|").size() == 8, "옛 저장은 그대로")
 
 
 func _stage() -> void:

@@ -238,7 +238,7 @@ func _run() -> void:
 	await create_timer(0.3).timeout
 	_check(night.site == "castle", "0.3초엔 아직 가는 중 (연출 0.6초)")
 	await create_timer(0.45).timeout
-	_check(night.site == "w_t1" and night.clock_text() == "18:30" and night.is_waiting_battle(), "도착: 숲길 · 18:30 (이동 30분) · 바로 전투")
+	_check(night.site == "w_t1" and night.clock_text() == "18:20" and night.is_waiting_battle(), "도착: 숲길 · 18:20 (이동 20분) · 바로 전투")
 	_check(_button(scene._pin_box, "Pin_fight") == null and _button(scene._pin_box, "Pin_leave") == null, "핀 창에 [싸운다] · 지나가기 버튼 없음")
 	await create_timer(0.8).timeout
 	await _frames(5)
@@ -250,11 +250,11 @@ func _run() -> void:
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(10)
 	scene = current_scene
-	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "19:00", "지도로 돌아옴: 핀 끝 · 19:00")
+	_check(night.pin_at("w_t1").is_empty() and night.clock_text() == "18:50", "지도로 돌아옴: 핀 끝 · 18:50")
 	_check(night.site_visible("w_t2") and night.movable_neighbors().has("w_t2") and night.movable_neighbors().has("castle"), "숲길의 이웃 (약초 숲 · 성)이 드러나 밝게")
 	var home: Button = _button(scene, "Home")
 	_check(home != null and home.text == "귀환
-15분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
+10분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
 	_check(scene._info.text == "1일 밤" + (" · 👁 +%d" % night.suspicion if night.suspicion > 0 else ""), "전투를 이긴 뒤 정보 줄 = 날 · 내일 의심만 (사냥 연쇄는 없어짐) (%s)" % scene._info.text)
 
 	# 중단 저장에서 이어하기
@@ -365,7 +365,7 @@ func _instant_part(gs: Node) -> void:
 	_check(current_scene == scene and title != null and title.text == "싸우지 않고 승리" and scene.find_child("InstantLines", true, false) != null, "[즉결] → 전투 화면 없이 결과 창")
 	var got: int = int(night.loot.get("blood", 0))
 	_check(got > 0 and got == roundi(night.blood_full * night.rules.night_blood_mult) and blood != null and int(blood.get("count")) == got, "결과 창의 피 칸 = 이 밤에 모은 피 전체의 절반을 반올림한 값 (C-321) (%d, 원래 %s)" % [got, night.blood_full])
-	_check(night.minutes >= clock + 60 and night.pin_at("w_t1").is_empty() and gs.run.hp.has("lord"), "밤 시계 이동 30분 + 전투 30분 · 핀 끝 · 영주 HP가 런에 (%s)" % night.clock_text())
+	_check(night.minutes >= clock + 50 and night.pin_at("w_t1").is_empty() and gs.run.hp.has("lord"), "밤 시계 이동 20분 + 전투 30분 · 핀 끝 · 영주 HP가 런에 (%s)" % night.clock_text())
 	var ok: Button = _button(scene._pin_box, "InstantOk")
 	if ok != null:
 		ok.pressed.emit()
@@ -415,7 +415,7 @@ func _auto_part(gs: Node) -> void:
 	var go: Button = _button(scene._pin_box, "AutoGo")
 	_check(scene._fly_to == "" and night.site == "castle" and scene._preview_to == "w_t3" and go != null and go.text.begins_with("출발 (3칸"), "길 미리보기 + [출발 (3칸 · 도착)] (%s)" % (go.text if go else "?"))
 	var info: Label = scene.find_child("AutoInfo", true, false)
-	_check(info != null and info.text.contains("3칸") and info.text.contains("1시간 30분"), "오른쪽 창: ○○까지 3칸 · 1시간 30분 → 도착 · 돌아오기 (%s)" % (info.text if info else "?"))
+	_check(info != null and info.text.contains("3칸") and info.text.contains("· 1시간 →"), "오른쪽 창: ○○까지 3칸 · 1시간 → 도착 · 돌아오기 (%s)" % (info.text if info else "?"))
 	var esc := InputEventAction.new()
 	esc.action = "ui_cancel"
 	esc.pressed = true
@@ -432,4 +432,4 @@ func _auto_part(gs: Node) -> void:
 	more.pressed.emit()
 	await create_timer(1.2).timeout
 	await _frames(3)
-	_check(night.site == "w_t3" and night.clock_text() == "19:30" and scene._auto_path.is_empty(), "[계속 가기] → 남은 2칸 (0.4초씩) 도착 · 19:30 (한 칸씩 간 것과 같은 시간: %s)" % night.clock_text())
+	_check(night.site == "w_t3" and night.clock_text() == "19:00" and scene._auto_path.is_empty(), "[계속 가기] → 남은 2칸 (0.4초씩) 도착 · 19:00 (한 칸씩 간 것과 같은 시간: %s)" % night.clock_text())
