@@ -19,7 +19,7 @@ var _scene: EndingCutscene
 ## 이긴 판의 두 장면 사이 (모닥불 한 장)인가
 var _between: bool = false
 ## 엔딩을 끝까지 봄 (field_flags, C-224)
-const SEEN_FLAG: String = "act1_ending_seen"
+const SEEN_FLAG: String = Flags.ACT1_ENDING_SEEN
 var _again: Button
 var _menu: Button
 ## 「1막 완료」에서 다시 보는 중: 끝나면 2막이 아니라 그 화면으로

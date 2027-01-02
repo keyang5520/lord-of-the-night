@@ -1,0 +1,9648 @@
+{
+	"act_over": "",
+	"awakening": 1,
+	"baron_front": {
+		"baron_flag": {
+			"gone": true
+		},
+		"siege": {}
+	},
+	"battles_tonight": 3,
+	"beds": {
+		"clock": 322,
+		"down": {},
+		"hurt": {},
+		"night": -1,
+		"out": []
+	},
+	"blood": 0,
+	"captives": [],
+	"carried_blood": 0,
+	"carried_taken": 0,
+	"carried_tonight": false,
+	"carry_pick": 3,
+	"coffin_spent": false,
+	"collected_once": {},
+	"dawn_pending": false,
+	"day_report": [],
+	"day_view": {
+		"center": [
+			57.6875,
+			37.875
+		],
+		"mark": "13:605",
+		"minute": 965.721314806608,
+		"speed": 3,
+		"zoom": 16.0
+	},
+	"decree_night_minutes": 0,
+	"defense": {
+		"counter": {},
+		"hunters": {}
+	},
+	"depart_clock": -1,
+	"departed": true,
+	"deploy_site": "castle",
+	"duty_applied": true,
+	"dwarf_favor": 0,
+	"exp": {
+		"h1": 470,
+		"h2": 699,
+		"h3": 647,
+		"h4": 880,
+		"h5": 162,
+		"lord": 608
+	},
+	"fatigue": {
+		"h1": 15,
+		"h2": 15,
+		"h3": 5,
+		"h4": 15,
+		"h5": 15
+	},
+	"favor_quest_day": -99,
+	"favor_rewards": [],
+	"field_flags": {
+		"act1_baron:drank": true,
+		"act1_ending_seen": true,
+		"act2": 13,
+		"act2_scene:house": true,
+		"act_won": "east",
+		"alibi": "sleep",
+		"alibi_slip": "window",
+		"arrived:east": true,
+		"arrived:north": true,
+		"arrived:south": true,
+		"arrived:west": true,
+		"baron_walk": 0,
+		"base_open:e_t14": true,
+		"base_open:e_t20": true,
+		"base_open:e_t7": true,
+		"base_open:w_t7": true,
+		"cleared:fang_den": true,
+		"cleared:hunter_camp": true,
+		"cleared:rope_barn": true,
+		"cleared:spider_loft": true,
+		"clouds:road": true,
+		"clue:west_tutorial:1": true,
+		"clue:west_tutorial:2": true,
+		"clue:west_tutorial:3": true,
+		"entered:wolf_village": true,
+		"errand:d11": "a",
+		"errand:d2": "a",
+		"errand:d3": "a",
+		"errand:d4": "a",
+		"errand:fin": "a",
+		"errand_day:d11": "11",
+		"errand_day:d2": "2",
+		"errand_day:d3": "3",
+		"errand_day:d4": "4",
+		"errand_day:fin": "12",
+		"errand_done:d11": true,
+		"errand_done:d2": true,
+		"errand_done:d3": true,
+		"errand_done:d4": true,
+		"errand_done:fin": true,
+		"favor:wraith_abbey": 26,
+		"finale_party": "lord,h4,h2,h1,h5",
+		"first_meal_told": true,
+		"first_out": 1,
+		"gate:east": true,
+		"gate_fixed": true,
+		"guild_room:h3": 4,
+		"guild_room:h4": 5,
+		"guild_room:h5": 10,
+		"heard:fang_den": true,
+		"heard:hunter_camp": true,
+		"heard:rope_barn": true,
+		"heard:spider_loft": true,
+		"held:e_b0_1": "bandit",
+		"held:e_b1_2": "bandit",
+		"held:e_b1_3": "bandit",
+		"held:e_b1_3_br01": "road",
+		"held:e_t1": "bandit",
+		"held:e_t10": "road",
+		"held:e_t11": "bandit",
+		"held:e_t12": "bandit",
+		"held:e_t2": "road",
+		"held:e_t3": "bandit",
+		"held:e_t4": "road",
+		"held:e_t6": "road",
+		"held:e_t8": "road",
+		"held:e_t9": "road",
+		"held:n_t1": "ruin",
+		"held:n_t2": "beast",
+		"held:n_t3": "road",
+		"held:n_t4": "road",
+		"held:s_b0_2": "ruin",
+		"held:s_b1_1": "ruin",
+		"held:s_b1_2": "ruin",
+		"held:s_t1": "church",
+		"held:s_t2": "road",
+		"held:s_t3": "church",
+		"held:s_t4": "road",
+		"held:w_b0_1": "beast",
+		"held:w_b0_3": "bandit",
+		"held:w_b1_1": "road",
+		"held:w_t1": "beast",
+		"held:w_t2": "beast",
+		"held:w_t3": "road",
+		"held:w_t4": "road",
+		"held:w_t6": "road",
+		"held:w_tw6_1": "road",
+		"hired_night": 12,
+		"hostile:dwarf_village": true,
+		"jonas": "spared",
+		"jonas_day": 4,
+		"jonas_end": "dream",
+		"last_night": {
+			"battles": 3.0,
+			"day": 12.0,
+			"lit": 13.0,
+			"lit_kills": 2.0
+		},
+		"late:after": "home",
+		"late:eyes": "cover",
+		"late:varg": "kept",
+		"lie:day": 13,
+		"lie:drunk": 1,
+		"lie:end:witness": "none",
+		"lie:n:witness": 1,
+		"lie:said:mirror": "bought",
+		"lie:said:window": "sick",
+		"lie:said:wine": "sleep",
+		"lie:seen": 1,
+		"looted:dwarf_village": 10,
+		"main:box": true,
+		"main:open1": true,
+		"menace_seen:strike": 2,
+		"opening:day2_ready": true,
+		"opening:p_howl": true,
+		"opening:p_pack": true,
+		"opening:p_wolves": true,
+		"opening:pack_open": true,
+		"perk:e_t14:11": true,
+		"played:wolf_village:6": true,
+		"prep10:bond": "h_brann",
+		"prep10:powder": true,
+		"prep10:wolf": true,
+		"prep10_pick": "bond:h_brann",
+		"raid_seen": true,
+		"raided:dwarf_village": true,
+		"road10": "wolf",
+		"road10_day": 10,
+		"rule_path": "",
+		"rumor:wolf_village:6": true,
+		"seen:castle": true,
+		"seen:e_b0_1": true,
+		"seen:e_b1_1": true,
+		"seen:e_b1_2": true,
+		"seen:e_b1_3": true,
+		"seen:e_b1_3_br01": true,
+		"seen:e_t1": true,
+		"seen:e_t10": true,
+		"seen:e_t11": true,
+		"seen:e_t12": true,
+		"seen:e_t13": true,
+		"seen:e_t14": true,
+		"seen:e_t15": true,
+		"seen:e_t16": true,
+		"seen:e_t17": true,
+		"seen:e_t18": true,
+		"seen:e_t19": true,
+		"seen:e_t2": true,
+		"seen:e_t20": true,
+		"seen:e_t21": true,
+		"seen:e_t22": true,
+		"seen:e_t23": true,
+		"seen:e_t3": true,
+		"seen:e_t4": true,
+		"seen:e_t5": true,
+		"seen:e_t6": true,
+		"seen:e_t7": true,
+		"seen:e_t8": true,
+		"seen:e_t9": true,
+		"seen:e_tw6_1": true,
+		"seen:h_fang_den": true,
+		"seen:h_hunter_camp": true,
+		"seen:h_rope_barn": true,
+		"seen:h_spider_loft": true,
+		"seen:n_t1": true,
+		"seen:n_t2": true,
+		"seen:n_t3": true,
+		"seen:n_t4": true,
+		"seen:n_t5": true,
+		"seen:n_t6": true,
+		"seen:n_t7": true,
+		"seen:p_howl": true,
+		"seen:s_b0_2": true,
+		"seen:s_b0_2_w1": true,
+		"seen:s_b1_1": true,
+		"seen:s_b1_2": true,
+		"seen:s_b1_3": true,
+		"seen:s_b1_4": true,
+		"seen:s_b1_4_w1": true,
+		"seen:s_b1_4_w2": true,
+		"seen:s_t1": true,
+		"seen:s_t2": true,
+		"seen:s_t3": true,
+		"seen:s_t4": true,
+		"seen:s_t5": true,
+		"seen:village:wolf_village": true,
+		"seen:w_b0_1": true,
+		"seen:w_b0_2": true,
+		"seen:w_b0_3": true,
+		"seen:w_b1_1": true,
+		"seen:w_b1_2": true,
+		"seen:w_t1": true,
+		"seen:w_t2": true,
+		"seen:w_t3": true,
+		"seen:w_t4": true,
+		"seen:w_t5": true,
+		"seen:w_t6": true,
+		"seen:w_t7": true,
+		"seen:w_tw2_1": true,
+		"seen:w_tw6_1": true,
+		"seen:w_tw6_2": true,
+		"shown:e_b0_2_w2": true,
+		"shown:e_t10": true,
+		"shown:e_t17": true,
+		"shown:e_t2": true,
+		"shown:e_t23": true,
+		"shown:e_t3": true,
+		"shown:e_t4": true,
+		"shown:h_fang_den": true,
+		"shown:h_hunter_camp": true,
+		"shown:h_rope_barn": true,
+		"shown:h_spider_loft": true,
+		"shown:n_t3": true,
+		"shown:n_t4": true,
+		"shown:s_t4": true,
+		"shown:w_b0_1": true,
+		"shown:w_b0_2": true,
+		"shown:w_b0_3": true,
+		"shown:w_b1_1": true,
+		"shown:w_b1_2": true,
+		"shown:w_t6": true,
+		"slain:e_t17": true,
+		"slain:e_t5": true,
+		"slain:n_t5": true,
+		"slain:s_t5": true,
+		"slain:w_t5": true,
+		"supper12": true,
+		"talent_told:h1": true,
+		"talent_told:h2": true,
+		"talent_told:h3": true,
+		"talent_told:h4": true,
+		"talent_told:h5": true,
+		"told:gallows": true,
+		"told:h_elin:9": true,
+		"told:h_kas:3": true,
+		"told:h_sera:4": true,
+		"told:jonas": true,
+		"told:kas_ledger": true,
+		"told:kas_valere": true,
+		"told:lamp:south": true,
+		"told:lamp:west": true,
+		"told:long_work": true,
+		"told:mule": true,
+		"told:ring_end": true,
+		"used:e_b1_1": true,
+		"used:e_t13": true,
+		"used:e_t18": true,
+		"used:e_tw6_1": true,
+		"used:n_t6": true,
+		"used:s_b0_2_w1": true,
+		"used:s_b1_3": true,
+		"used:s_b1_4_w2": true,
+		"used:w_b0_2": true,
+		"used:w_b1_2": true,
+		"used:w_tw2_1": true,
+		"used:w_tw6_2": true,
+		"vanguard": "held",
+		"varg_coin": "kept",
+		"varg_road": true
+	},
+	"gear_rack": {
+		"equipped": {
+			"h5": {
+				"weapon": 3
+			}
+		},
+		"exclusives": {
+			"h_bram": "made",
+			"h_brann": "made",
+			"h_kas": "made",
+			"h_sera": "made"
+		},
+		"gear": [
+			{
+				"element": "",
+				"fails": 0,
+				"grade": 1,
+				"id": "bloody_ribbon",
+				"label": "",
+				"plus": 1,
+				"uid": 1
+			},
+			{
+				"element": "",
+				"fails": 0,
+				"grade": 1,
+				"id": "ashen_fang_tooth",
+				"label": "",
+				"plus": 3,
+				"uid": 2
+			},
+			{
+				"element": "",
+				"fails": 0,
+				"grade": 2,
+				"id": "steel_focus",
+				"label": "",
+				"plus": 0,
+				"uid": 3
+			},
+			{
+				"element": "",
+				"fails": 0,
+				"grade": 1,
+				"id": "broken_vial",
+				"label": "",
+				"plus": 0,
+				"uid": 4
+			}
+		],
+		"next_gear_uid": 5
+	},
+	"gold": 0,
+	"hp": {
+		"h1": 231,
+		"h3": 161
+	},
+	"hunter_list": [
+		{
+			"bed": 0,
+			"doing": "rest",
+			"id": "h1",
+			"job": "warrior",
+			"name": "브란",
+			"named": "h_brann",
+			"post": 0,
+			"star": 2,
+			"traits": [
+				"h_sturdy"
+			]
+		},
+		{
+			"bed": 0,
+			"doing": "rest",
+			"id": "h2",
+			"job": "archer",
+			"name": "하겐",
+			"named": "h_bram",
+			"post": 0,
+			"star": 2,
+			"traits": [
+				"h_nimble"
+			]
+		},
+		{
+			"bed": 0,
+			"doing": "rest",
+			"id": "h3",
+			"job": "assassin",
+			"name": "카스",
+			"named": "h_kas",
+			"post": 0,
+			"star": 2,
+			"traits": [
+				"h_vampiric"
+			]
+		},
+		{
+			"bed": 0,
+			"doing": "rest",
+			"id": "h4",
+			"job": "archer",
+			"name": "세라",
+			"named": "h_sera",
+			"post": 0,
+			"star": 2,
+			"traits": [
+				"h_vital"
+			]
+		},
+		{
+			"bed": 0,
+			"doing": "rest",
+			"id": "h5",
+			"job": "healer",
+			"name": "엘린",
+			"named": "h_elin",
+			"post": 0,
+			"star": 2,
+			"traits": [
+				"h_quick_heal"
+			]
+		}
+	],
+	"hunter_seq": 6,
+	"hunter_waiting": [],
+	"injured": [],
+	"inventory": {
+		"blood_pouch": 1,
+		"potion_small": 14,
+		"whetstone": 3
+	},
+	"last_meal": {
+		"eaten": 5.0,
+		"lord_fed": true
+	},
+	"last_night": {
+		"dawn_loss": false,
+		"gained": {},
+		"rested": false
+	},
+	"levels": {
+		"h1": 10,
+		"h2": 9,
+		"h3": 8,
+		"h4": 9,
+		"h5": 9,
+		"lord": 10,
+		"s1": 4,
+		"s2": 5,
+		"s3": 6,
+		"tax_officer": 1
+	},
+	"lord_bonus_hp": 0,
+	"lord_hp_penalty": 0,
+	"lord_row": "front",
+	"loyalty": {
+		"s1": 100,
+		"s2": 100,
+		"s3": 100,
+		"tax_officer": 40
+	},
+	"meal_night": 12,
+	"meal_penalty": 0,
+	"menu_seen": {
+		"companions": [
+			"tax_officer:1"
+		],
+		"edicts": [
+			"guild_charter",
+			"golden_ledger",
+			"busy_hands",
+			"night_workshop",
+			"kneel",
+			"blood_pact",
+			"rumor_master",
+			"blood_cycle"
+		],
+		"level": 10
+	},
+	"night_done": true,
+	"night_exp": 928,
+	"night_index": 11,
+	"night_items": [],
+	"oath_story": true,
+	"opening": {
+		"bram": "joined",
+		"chapter_shown": 6,
+		"done": [
+			"p_carpenter",
+			"p_lumber",
+			"p_hut",
+			"p_depart",
+			"p_wolves",
+			"p_alpha",
+			"p_rescue",
+			"p_return1",
+			"p_canteen",
+			"p_storage",
+			"p_farm",
+			"p_beds",
+			"p_bellows",
+			"p_depart2",
+			"p_pack",
+			"p_fang",
+			"p_return2",
+			"p_spoils",
+			"p_edict",
+			"p_smithy",
+			"p_field",
+			"p_guild",
+			"p_necklace"
+		],
+		"end_shown": true,
+		"notes": {
+			"spoils": true
+		},
+		"reveal_pending": false,
+		"skipped": false
+	},
+	"party_bram_set": true,
+	"party_out": [],
+	"party_pick": [
+		"h3",
+		"h4",
+		"h2",
+		"h1",
+		"h5"
+	],
+	"party_slots_known": 5,
+	"pending_hp_penalty": 0,
+	"plan": "res://data/run/stage1_field.tres",
+	"portal_pick": "",
+	"prayer_spent": false,
+	"prologue": false,
+	"quests": {
+		"dot": true,
+		"main_done": [
+			"c1a",
+			"c0",
+			"title:2",
+			"said:c1b",
+			"c1b",
+			"said:c1r",
+			"said:c1c",
+			"c1c",
+			"said:c1g",
+			"said:c1p",
+			"c1r",
+			"c1g",
+			"said:c1s",
+			"c1s",
+			"said:c1l",
+			"said:c1d",
+			"c1p",
+			"c1d",
+			"said:c1e",
+			"c1l",
+			"c1e",
+			"c1",
+			"title:3",
+			"said:c2a",
+			"c2a",
+			"said:c2b",
+			"c2b",
+			"said:c2c",
+			"c2c",
+			"c2",
+			"title:4",
+			"title:5",
+			"c3a",
+			"c3",
+			"said:c4a",
+			"c4a",
+			"said:c4b"
+		],
+		"main_stage": 5,
+		"main_ver": 2,
+		"recruits": [],
+		"rumors": [],
+		"scenes": [],
+		"sides": {
+			"sq_b_bakery_build": {
+				"day": 9,
+				"end_day": 9,
+				"pinned": false,
+				"status": "done",
+				"step": 0
+			},
+			"sq_b_elite_ghoul": {
+				"day": 9,
+				"end_day": 11,
+				"pinned": false,
+				"status": "done",
+				"step": 0
+			},
+			"sq_b_hungry_meat": {
+				"day": 7,
+				"pinned": false,
+				"status": "active",
+				"step": 0
+			},
+			"sq_b_lost_family": {
+				"day": 7,
+				"end_day": 9,
+				"pinned": false,
+				"status": "done",
+				"step": 0
+			},
+			"sq_b_wolf_pack": {
+				"day": 11,
+				"pinned": true,
+				"status": "active",
+				"step": 0
+			},
+			"sq_east": {
+				"day": 3,
+				"end_day": 5,
+				"pinned": false,
+				"status": "done",
+				"step": 0
+			},
+			"sq_rc_rc_blacksmith": {
+				"day": 7,
+				"pinned": true,
+				"status": "active",
+				"step": 0
+			},
+			"sq_relics": {
+				"day": 6,
+				"given": 1,
+				"pinned": true,
+				"status": "active",
+				"step": 1
+			}
+		},
+		"spoils": [],
+		"waiting": []
+	},
+	"quiet_day": 1,
+	"recruited": [
+		"tax_officer"
+	],
+	"region": "frontier",
+	"rescue_log": {
+		"oath_done": [
+			"h_brann",
+			"h_bram",
+			"h_kas",
+			"h_sera",
+			"h_elin"
+		],
+		"oath_scenes": [],
+		"oath_swap": "",
+		"oath_told": true,
+		"rescue_core_day": 0,
+		"rescue_cores": [],
+		"rescue_days": {
+			"h_elin": 9,
+			"h_kas": 3,
+			"h_sera": 4
+		},
+		"rescue_done": [
+			"h_brann",
+			"h_bram",
+			"h_kas",
+			"h_sera",
+			"h_elin",
+			"tax_officer"
+		],
+		"rescue_talks": [],
+		"rescued_tonight": [],
+		"story_delays": []
+	},
+	"rested_days": [
+		7
+	],
+	"reward_pending": false,
+	"seen_levels": {
+		"guest_rescue": 1,
+		"guest_reserve": 1,
+		"h1": 10,
+		"h2": 9,
+		"h3": 8,
+		"h4": 9,
+		"h5": 9,
+		"lord": 10
+	},
+	"site_visits": {
+		"castle": 8,
+		"e_b0_1": 1,
+		"e_b1_1": 1,
+		"e_b1_2": 1,
+		"e_b1_3": 1,
+		"e_b1_3_br01": 1,
+		"e_t1": 4,
+		"e_t10": 2,
+		"e_t11": 2,
+		"e_t12": 2,
+		"e_t13": 2,
+		"e_t14": 2,
+		"e_t15": 2,
+		"e_t16": 2,
+		"e_t17": 2,
+		"e_t18": 2,
+		"e_t19": 1,
+		"e_t2": 4,
+		"e_t20": 1,
+		"e_t21": 1,
+		"e_t22": 1,
+		"e_t23": 1,
+		"e_t3": 4,
+		"e_t4": 4,
+		"e_t5": 3,
+		"e_t6": 3,
+		"e_t7": 2,
+		"e_t8": 2,
+		"e_t9": 2,
+		"e_tw6_1": 1,
+		"h_fang_den": 1,
+		"h_hunter_camp": 1,
+		"h_rope_barn": 1,
+		"h_spider_loft": 1,
+		"n_t1": 2,
+		"n_t2": 2,
+		"n_t3": 2,
+		"n_t4": 1,
+		"n_t5": 1,
+		"n_t6": 1,
+		"n_t7": 1,
+		"s_b0_2": 1,
+		"s_b0_2_w1": 1,
+		"s_b1_1": 1,
+		"s_b1_2": 1,
+		"s_b1_3": 1,
+		"s_b1_4": 1,
+		"s_b1_4_w1": 1,
+		"s_b1_4_w2": 1,
+		"s_t1": 1,
+		"s_t2": 1,
+		"s_t3": 1,
+		"s_t4": 1,
+		"s_t5": 1,
+		"w_b0_1": 1,
+		"w_b0_2": 1,
+		"w_b0_3": 1,
+		"w_b1_1": 1,
+		"w_b1_2": 1,
+		"w_t1": 3,
+		"w_t2": 5,
+		"w_t3": 5,
+		"w_t4": 5,
+		"w_t5": 3,
+		"w_t6": 2,
+		"w_t7": 1,
+		"w_tw2_1": 2,
+		"w_tw6_1": 1,
+		"w_tw6_2": 1
+	},
+	"site_wins": {
+		"e_b0_1": 1,
+		"e_b1_2": 1,
+		"e_b1_3": 1,
+		"e_t1": 1,
+		"e_t10": 1,
+		"e_t11": 1,
+		"e_t12": 1,
+		"e_t17": 1,
+		"e_t2": 1,
+		"e_t23": 1,
+		"e_t3": 1,
+		"e_t4": 1,
+		"e_t5": 1,
+		"e_t6": 1,
+		"e_t8": 1,
+		"e_t9": 1,
+		"h_fang_den": 1,
+		"h_hunter_camp": 1,
+		"h_rope_barn": 1,
+		"h_spider_loft": 1,
+		"n_t1": 1,
+		"n_t2": 1,
+		"n_t3": 1,
+		"n_t4": 1,
+		"n_t5": 1,
+		"s_b0_2": 1,
+		"s_b1_1": 1,
+		"s_b1_2": 1,
+		"s_t1": 1,
+		"s_t2": 1,
+		"s_t3": 1,
+		"s_t4": 1,
+		"s_t5": 1,
+		"w_b0_1": 1,
+		"w_b0_3": 1,
+		"w_b1_1": 1,
+		"w_t1": 1,
+		"w_t2": 1,
+		"w_t3": 1,
+		"w_t4": 1,
+		"w_t5": 1,
+		"w_t6": 1,
+		"w_tw6_1": 1
+	},
+	"spoils": {
+		"bounty_tonight": false,
+		"edict_offer": [],
+		"edict_set": {
+			"down_at": 14613,
+			"down_day": 10,
+			"down_id": "blood_pact",
+			"drawer": [
+				"blood_pact",
+				"rumor_master",
+				"blood_cycle"
+			],
+			"drawer_bought": 0,
+			"hung": {
+				"busy_hands": 7200,
+				"golden_ledger": 12054,
+				"guild_charter": 5048,
+				"kneel": 17306,
+				"night_workshop": 14621
+			},
+			"plus": [
+				"golden_ledger",
+				"kneel",
+				"blood_pact"
+			],
+			"worn": [
+				"guild_charter",
+				"golden_ledger",
+				"busy_hands",
+				"night_workshop",
+				"kneel"
+			]
+		},
+		"gatekeeper_tonight": "",
+		"night_wins": 4,
+		"opening_spoils": false,
+		"picks_left": 0,
+		"quest_spoil_now": {},
+		"spoils_gold_night": true
+	},
+	"stances": {},
+	"stock": {},
+	"stories": {
+		"flags": {
+			"lost_sup": true,
+			"told_edict5": true
+		},
+		"news": [],
+		"picks": {},
+		"state": {},
+		"wins": {
+			"h_bram": 37,
+			"h_brann": 45,
+			"h_elin": 19,
+			"h_kas": 35,
+			"h_sera": 34
+		}
+	},
+	"sup_exp": {
+		"s1": 200,
+		"s2": 100,
+		"s3": 100,
+		"tax_officer": 50
+	},
+	"sup_list": [
+		{
+			"fit": [
+				"lumber_yard"
+			],
+			"id": "s1",
+			"name": "숲에서 늙은 벌목장 고참",
+			"star": 3.0,
+			"traits": [
+				"careful",
+				"workaholic"
+			]
+		},
+		{
+			"fit": [
+				"carpenter"
+			],
+			"id": "s2",
+			"name": "못 구부리는 건축소 견습",
+			"star": 1.0,
+			"traits": [
+				"careful"
+			]
+		},
+		{
+			"fit": [
+				"smithy"
+			],
+			"id": "s3",
+			"name": "담금질에 밝은 대장간 고참",
+			"star": 3.0,
+			"traits": [
+				"kind",
+				"ironman"
+			]
+		}
+	],
+	"sup_seq": 4,
+	"sup_traits": {
+		"tax_officer": [
+			"workaholic",
+			"mentor"
+		]
+	},
+	"sup_why": {
+		"s1": "1장을 끝내고 찾아옴",
+		"s2": "9일 밤 숲길에서 데려옴",
+		"s3": "2장을 끝내고 찾아옴",
+		"tax_officer": "3장을 끝내고 찾아옴"
+	},
+	"suspicion_warned": 0,
+	"territory": {
+		"acc": {
+			"b:34:day:gold": 0.984113485296401
+		},
+		"arrivals": [],
+		"audit": {
+			"envoy_choice": "polite",
+			"ledger_told": true,
+			"refugee_choice": "all",
+			"result": {
+				"baron": "",
+				"caught": false,
+				"day": 7,
+				"dine": "",
+				"done": true,
+				"grade": "A",
+				"identity": "mother",
+				"identity_ok": true,
+				"ledger": {
+					"fed_rest": true,
+					"housed": true,
+					"population": true,
+					"suspicion": true
+				},
+				"ledger_score": 40,
+				"night": "rest",
+				"night_score": 10,
+				"people": 15.0,
+				"seen": {
+					"minus": {
+						"무너진 폐허": 5.0
+					},
+					"plus": {
+						"2레벨 이상 건물": 3.0,
+						"빈자리 없는 집": 10.0,
+						"식당에서 밥 먹는 사람들": 1.0
+					}
+				},
+				"total": 78,
+				"walk": {
+					"minus": {
+						"무너진 폐허": 2.0
+					},
+					"plus": {
+						"2레벨 이상 건물": 1.0,
+						"빈자리 없는 집": 2.0,
+						"식당에서 밥 먹는 사람들": 1.0
+					}
+				},
+				"walk_score": 28
+			},
+			"studied": [
+				"mother",
+				"river"
+			],
+			"study_day": 6,
+			"sun_note": false,
+			"taste": "plenty",
+			"trap": "cleared"
+		},
+		"bed_minute": 960,
+		"blood": 163,
+		"blueprint_mats": [
+			"donor_fountain"
+		],
+		"blueprints": [
+			"donor_fountain"
+		],
+		"book": {
+			"hurt_day": 13,
+			"hurt_from": 5,
+			"next_id": 48,
+			"people": [
+				{
+					"age": "middle",
+					"arrived": 1.0,
+					"bed_fatigue": 81.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 63,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 5,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 1,
+					"job": "build",
+					"job_pref": "build",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"1일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"1일: 새 집으로 옮겼다.",
+						"1일: 영주님은 아침잠이 많으시대. 아주 많으시대.",
+						"4일: 영주님은 피부가 약하셔서 양산을 쓰신대.",
+						"7일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "토빈",
+					"on_shift": true,
+					"origin": "native",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"quote": "지하만 아니면 어디서든 잘 수 있습니다!",
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 58,
+					"seat_lock": true,
+					"self_off_day": 7.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"build": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 1,
+					"taste": "thin",
+					"traits": [
+						"diligent"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 13,
+					"work_pref": 13,
+					"years": 42
+				},
+				{
+					"age": "middle",
+					"arrived": 1.0,
+					"bed_fatigue": 84.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [
+						3
+					],
+					"fatigue": 66,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 7,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 2,
+					"job": "cook",
+					"job_pref": "cook",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"1일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"1일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "한스",
+					"on_shift": true,
+					"origin": "native",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 54,
+					"seat_lock": false,
+					"self_off_day": 4.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 3,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"sturdy",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 11,
+					"work_pref": 11,
+					"years": 45
+				},
+				{
+					"age": "middle",
+					"arrived": 1.0,
+					"bed_fatigue": 88.0,
+					"blood_vol": 100,
+					"cook_told": true,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [
+						2
+					],
+					"fatigue": 78,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 4,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 3,
+					"job": "cook",
+					"job_pref": "cook",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"1일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"1일: 새 집으로 옮겼다.",
+						"2일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "그레타",
+					"on_shift": true,
+					"origin": "native",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 54,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"stone": 1
+					},
+					"slept_home": true,
+					"spouse": 2,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"chatty",
+						"sturdy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 11,
+					"work_pref": 11,
+					"years": 43
+				},
+				{
+					"age": "young",
+					"arrived": 1.0,
+					"bed_fatigue": 88.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 54,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 6,
+					"home_pref": 0,
+					"hurt_at": 19140,
+					"id": 4,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"1일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"1일: 새 집으로 옮겼다.",
+						"6일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						}
+					],
+					"name": "엘시",
+					"on_shift": true,
+					"origin": "native",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 68,
+					"seat_lock": true,
+					"self_off_day": 12.0,
+					"shift": "day",
+					"shut_day": 12.0,
+					"sick_until": -1,
+					"skills": {
+						"cook": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"diligent",
+						"glutton"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 28,
+					"work_pref": 28,
+					"years": 22
+				},
+				{
+					"age": "old",
+					"arrived": 2.0,
+					"bed_fatigue": 59.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 25,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 10,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 5,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"2일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"2일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "그레고르",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 64,
+					"seat_lock": true,
+					"self_off_day": 3.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"cook": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "thin",
+					"traits": [
+						"pious",
+						"drunkard"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 19,
+					"work_pref": 19,
+					"years": 61
+				},
+				{
+					"age": "middle",
+					"arrived": 3.0,
+					"bed_fatigue": 82.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 72,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 14,
+					"home_pref": 14,
+					"hurt_at": -1,
+					"id": 6,
+					"job": "idle",
+					"job_pref": "",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"3일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"3일: 새 집으로 옮겼다.",
+						"3일: 영주님은 피부가 약하셔서 양산을 쓰신대.",
+						"12일: 거울을 다 치우신 건 검소하셔서래."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "테오",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 62,
+					"seat_lock": false,
+					"self_off_day": 9.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 2
+					},
+					"slept_home": true,
+					"spouse": 7,
+					"stand": 0,
+					"taste": "thin",
+					"traits": [
+						"worshipper",
+						"frail"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 0,
+					"work_pref": 0,
+					"years": 39
+				},
+				{
+					"age": "young",
+					"arrived": 3.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 17,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 7,
+					"job": "food",
+					"job_pref": "food",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"3일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"3일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						}
+					],
+					"name": "엘사",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 50,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"stone": 1
+					},
+					"slept_home": true,
+					"spouse": 6,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"frail",
+						"diligent"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 18,
+					"work_pref": 18,
+					"years": 24
+				},
+				{
+					"age": "middle",
+					"arrived": 4.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 16,
+					"home_pref": 16,
+					"hurt_at": -1,
+					"id": 8,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"4일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"4일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "레온",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 56,
+					"seat_lock": true,
+					"self_off_day": 11.0,
+					"shift": "day",
+					"shut_day": 11.0,
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"worshipper",
+						"glutton"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 9,
+					"work_pref": 9,
+					"years": 51
+				},
+				{
+					"age": "old",
+					"arrived": 5.0,
+					"bed_fatigue": 44.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 20,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 16,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 9,
+					"job": "owner",
+					"job_pref": "owner",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다.",
+						"5일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "sup_kind",
+							"text": "친절한 감독",
+							"value": 2
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "프리츠",
+					"on_shift": true,
+					"origin": "refugee",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "werewolf",
+					"refugee_role": "수인 가족",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 62,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"chatty",
+						"glutton"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"wanted": true,
+					"work": 20,
+					"work_pref": 20,
+					"years": 74
+				},
+				{
+					"age": "old",
+					"arrived": 5.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 17,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 10,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "빌마",
+					"on_shift": true,
+					"origin": "refugee",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "werewolf",
+					"refugee_role": "수인 가족",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"self_off_day": 7.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"coward",
+						"worshipper"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"wanted": true,
+					"work": 3,
+					"work_pref": 3,
+					"years": 57
+				},
+				{
+					"age": "middle",
+					"arrived": 5.0,
+					"bed_fatigue": 6.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 0,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 25,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 11,
+					"job": "food",
+					"job_pref": "food",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "페트라",
+					"on_shift": true,
+					"origin": "refugee",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"refugee_role": "이단 사제",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 62,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"cook": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"frail",
+						"handy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"wanted": true,
+					"work": 26,
+					"work_pref": 26,
+					"years": 35
+				},
+				{
+					"age": "middle",
+					"arrived": 5.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 25,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 12,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "로만",
+					"on_shift": true,
+					"origin": "refugee",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"refugee_role": "도망 농노",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"pious",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"wanted": true,
+					"work": 9,
+					"work_pref": 9,
+					"years": 43
+				},
+				{
+					"age": "young",
+					"arrived": 5.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [
+						14
+					],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 27,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 13,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다.",
+						"9일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "한나",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"self_off_day": 6.0,
+					"shift": "day",
+					"shut_day": 6.0,
+					"sick_until": -1,
+					"skills": {
+						"cook": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"diligent"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 12,
+					"work_pref": 12,
+					"years": 31
+				},
+				{
+					"age": "young",
+					"arrived": 5.0,
+					"bed_fatigue": 54.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [
+						13
+					],
+					"fatigue": 12,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 27,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 14,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"5일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"5일: 새 집으로 옮겼다.",
+						"10일: 영주님 식사는 늘 와인이라던데 냄새가 철분 같아."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						}
+					],
+					"name": "요나스",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 62,
+					"seat_lock": true,
+					"self_off_day": 9.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"sturdy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 19,
+					"work_pref": 19,
+					"years": 34
+				},
+				{
+					"age": "young",
+					"arrived": 6.0,
+					"bed_fatigue": 87.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 69,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 29,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 15,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"6일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"7일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "마르틴",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 19,
+					"seat_lock": true,
+					"self_off_day": 7.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"int": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"handy",
+						"pious"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 28,
+					"work_pref": 28,
+					"years": 33
+				},
+				{
+					"age": "young",
+					"arrived": 8.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 29,
+					"home_pref": 29,
+					"hurt_at": -1,
+					"id": 16,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"8일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"8일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "토비아스",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"pious",
+						"coward"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 9,
+					"work_pref": 9,
+					"years": 19
+				},
+				{
+					"age": "middle",
+					"arrived": 8.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 31,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 17,
+					"job": "build",
+					"job_pref": "build",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"8일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"8일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "게르다",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"handy",
+						"sturdy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 1,
+					"work_pref": 1,
+					"years": 37
+				},
+				{
+					"age": "young",
+					"arrived": 8.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 31,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 18,
+					"job": "owner",
+					"job_pref": "owner",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"8일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"8일: 새 집으로 옮겼다.",
+						"8일: 영주님은 아침잠이 많으시대. 아주 많으시대."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "볼커",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"self_off_day": 10.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"int": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rich",
+					"traits": [
+						"glutton",
+						"diligent"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 39,
+					"work_pref": 39,
+					"years": 23
+				},
+				{
+					"age": "young",
+					"arrived": 8.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"cook_told": true,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 32,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 19,
+					"job": "cook",
+					"job_pref": "cook",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"8일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"8일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "릴리",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"self_off_day": 10.0,
+					"shift": "day",
+					"shut_day": 10.0,
+					"sick_until": -1,
+					"skills": {
+						"cook": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rare",
+					"traits": [
+						"chatty",
+						"pious"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 40,
+					"work_pref": 40,
+					"years": 19
+				},
+				{
+					"age": "old",
+					"arrived": 9.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 32,
+					"home_pref": 32,
+					"hurt_at": -1,
+					"id": 20,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"9일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"9일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "라이너",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"stubborn",
+						"pious"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 24,
+					"work_pref": 24,
+					"years": 61
+				},
+				{
+					"age": "young",
+					"arrived": 9.0,
+					"bed_fatigue": 66.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 48,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 35,
+					"home_pref": 35,
+					"hurt_at": -1,
+					"id": 21,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"9일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"9일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "마르가",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 56,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"cook": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"handy",
+						"chatty"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 9,
+					"work_pref": 9,
+					"years": 24
+				},
+				{
+					"age": "old",
+					"arrived": 9.0,
+					"bed_fatigue": 54.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 30,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 35,
+					"home_pref": 35,
+					"hurt_at": -1,
+					"id": 22,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"9일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"9일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "미로",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 56,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"lazy",
+						"frail"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 24,
+					"work_pref": 24,
+					"years": 60
+				},
+				{
+					"age": "old",
+					"arrived": 9.0,
+					"bed_fatigue": 87.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 77,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 38,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 23,
+					"job": "tax",
+					"job_pref": "tax",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"9일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"9일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "브리타",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 66,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rich",
+					"traits": [
+						"glutton",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 34,
+					"work_pref": 34,
+					"years": 58
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 82.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 72,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 38,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 24,
+					"job": "food",
+					"job_pref": "food",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "로테",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 64,
+					"seat_lock": true,
+					"self_off_day": 10.0,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"pious",
+						"coward"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 36,
+					"work_pref": 36,
+					"years": 29
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 82.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 72,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 38,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 25,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [],
+					"name": "에밀",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 54,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"int": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rich",
+					"traits": [
+						"coward",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 45,
+					"work_pref": 45,
+					"years": 30
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 60.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 42,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 37,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 31,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						}
+					],
+					"name": "미나",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"pious",
+						"lazy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 28,
+					"work_pref": 28,
+					"years": 31
+				},
+				{
+					"age": "middle",
+					"arrived": 10.0,
+					"bed_fatigue": 76.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 66,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 37,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 32,
+					"job": "food",
+					"job_pref": "food",
+					"last_meals": [],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "하인리히",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"smith": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"chatty",
+						"frail"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 36,
+					"work_pref": 36,
+					"years": 41
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 37,
+					"home_pref": 37,
+					"hurt_at": -1,
+					"id": 26,
+					"job": "food",
+					"job_pref": "food",
+					"last_meals": [],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "쿠르트",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"handy",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 18,
+					"work_pref": 18,
+					"years": 33
+				},
+				{
+					"age": "middle",
+					"arrived": 10.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 37,
+					"home_pref": 37,
+					"hurt_at": -1,
+					"id": 27,
+					"job": "build",
+					"job_pref": "build",
+					"last_meals": [],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						}
+					],
+					"name": "에르나",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 0,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"frail",
+						"glutton"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 13,
+					"work_pref": 13,
+					"years": 46
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 60.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 33,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 38,
+					"home_pref": 38,
+					"hurt_at": -1,
+					"id": 28,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"10일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "하르트",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"smith": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"lazy",
+						"coward"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 21,
+					"work_pref": 21,
+					"years": 33
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 41,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 30,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "울리히",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "thin",
+					"traits": [
+						"frail",
+						"handy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 12,
+					"work_pref": 12,
+					"years": 33
+				},
+				{
+					"age": "young",
+					"arrived": 10.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"grade": "skilled",
+					"health": 100,
+					"home": 41,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 29,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"10일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "라스",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": true,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 52,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"frail"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 12,
+					"work_pref": 12,
+					"years": 24
+				},
+				{
+					"age": "young",
+					"arrived": 11.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 41,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 35,
+					"job": "cook",
+					"job_pref": "cook",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "모니카",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "dwarf",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 50,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"farm": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"sturdy",
+						"handy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 40,
+					"work_pref": 40,
+					"years": 28
+				},
+				{
+					"age": "young",
+					"arrived": 11.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 42,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 36,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "레오니",
+					"on_shift": true,
+					"origin": "rescued",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "dwarf",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 50,
+					"seat_lock": true,
+					"self_off_day": 13,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"stone": 2
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"glutton",
+						"sturdy"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 45,
+					"work_pref": 45,
+					"years": 27
+				},
+				{
+					"age": "old",
+					"arrived": 11.0,
+					"artisan": "clerk",
+					"bed_fatigue": 60.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 42,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"grade": "artisan",
+					"health": 100,
+					"home": 41,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 37,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "tavern",
+							"text": "선술집에서 한잔",
+							"value": 4
+						},
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "카를",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 48,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"int": 5
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"lazy",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 3,
+					"work_pref": 3,
+					"years": 60
+				},
+				{
+					"age": "middle",
+					"arrived": 11.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 42,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 38,
+					"job": "build",
+					"job_pref": "build",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"sebas_bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "dish:sebas_bread",
+							"text": "세바스의 빵",
+							"value": 2
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						}
+					],
+					"name": "게오르크",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 38,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"smith": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rich",
+					"traits": [
+						"pious",
+						"stubborn"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 1,
+					"work_pref": 1,
+					"years": 43
+				},
+				{
+					"age": "young",
+					"arrived": 11.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 42,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 39,
+					"job": "idle",
+					"job_pref": "",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다.",
+						"11일: 영주님 식사는 늘 와인이라던데 냄새가 철분 같아."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "루드밀라",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 58,
+					"seat_lock": false,
+					"self_off_day": 13,
+					"shift": "day",
+					"shut_day": 13,
+					"sick_until": -1,
+					"skills": {
+						"smith": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"frail",
+						"coward"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 0,
+					"work_pref": 0,
+					"years": 20
+				},
+				{
+					"age": "middle",
+					"arrived": 11.0,
+					"bed_fatigue": 68.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 58,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 42,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 40,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"11일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"11일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "디터",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 58,
+					"seat_lock": true,
+					"self_off_day": 13,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "thin",
+					"traits": [
+						"diligent",
+						"chatty"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 30,
+					"work_pref": 30,
+					"years": 39
+				},
+				{
+					"age": "young",
+					"arrived": 12.0,
+					"bed_fatigue": 54.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 35,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 43,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 41,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"12일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"12일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "루돌프",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 54,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"wood": 1
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "rich",
+					"traits": [
+						"chatty",
+						"glutton"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 21,
+					"work_pref": 21,
+					"years": 33
+				},
+				{
+					"age": "old",
+					"arrived": 12.0,
+					"bed_fatigue": 54.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 44,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "f",
+					"grade": "skilled",
+					"health": 100,
+					"home": 43,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 42,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread",
+						"bread",
+						"bread"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"12일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"12일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 빵이야",
+							"value": -5
+						}
+					],
+					"name": "조피아",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": true,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 54,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"cook": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"pious"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 24,
+					"work_pref": 24,
+					"years": 57
+				},
+				{
+					"age": "young",
+					"arrived": 12.0,
+					"bed_fatigue": 54.0,
+					"blood_vol": 100,
+					"debt": 0,
+					"debt_since": -1,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 44,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "m",
+					"grade": "skilled",
+					"health": 100,
+					"home": 43,
+					"home_pref": 0,
+					"hurt_at": -1,
+					"id": 43,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge",
+						"porridge",
+						"porridge"
+					],
+					"late_day": -1,
+					"leave_day": -1,
+					"log": [
+						"12일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"12일: 새 집으로 옮겼다."
+					],
+					"look_day": 13,
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "long_work",
+							"text": "어제 16시간 일함",
+							"value": -6
+						},
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						},
+						{
+							"days": 1,
+							"key": "monotony",
+							"text": "또 귀리죽이야",
+							"value": -5
+						},
+						{
+							"days": 2,
+							"key": "look:lord_statue",
+							"text": "영주의 동상을 보고 옴",
+							"value": 3
+						}
+					],
+					"name": "에곤",
+					"on_shift": true,
+					"origin": "migrant",
+					"out_day": -1,
+					"paid": false,
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 64,
+					"seat_lock": true,
+					"shift": "day",
+					"sick_until": -1,
+					"skills": {
+						"cook": 3
+					},
+					"slept_home": true,
+					"spouse": 0,
+					"stand": 0,
+					"taste": "normal",
+					"traits": [
+						"handy",
+						"chatty"
+					],
+					"treat_uid": 0,
+					"treat_until": -1,
+					"work": 3,
+					"work_pref": 3,
+					"years": 33
+				},
+				{
+					"age": "young",
+					"arrived": 13,
+					"blood_vol": 100,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 21,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 43,
+					"home_pref": 43,
+					"id": 44,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread"
+					],
+					"late_day": -1,
+					"log": [
+						"13일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"13일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						}
+					],
+					"name": "요제프",
+					"origin": "migrant",
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 59,
+					"seat_lock": true,
+					"shift": "day",
+					"skills": {
+						"farm": 2
+					},
+					"spouse": 0,
+					"taste": "rich",
+					"traits": [
+						"pious",
+						"drunkard"
+					],
+					"work": 46,
+					"work_pref": 46,
+					"years": 19
+				},
+				{
+					"age": "middle",
+					"arrived": 13,
+					"blood_vol": 100,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 21,
+					"favorite": "canteen",
+					"friends": [],
+					"gender": "f",
+					"health": 100,
+					"home": 48,
+					"home_pref": 0,
+					"id": 45,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"porridge"
+					],
+					"late_day": -1,
+					"log": [
+						"13일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"13일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 요리를 먹었다",
+							"value": 3
+						}
+					],
+					"name": "힐데",
+					"origin": "migrant",
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 49,
+					"seat_lock": true,
+					"shift": "day",
+					"skills": {
+						"cook": 1
+					},
+					"spouse": 0,
+					"taste": "thin",
+					"traits": [
+						"chatty",
+						"lazy"
+					],
+					"work": 46,
+					"work_pref": 46,
+					"years": 35
+				},
+				{
+					"age": "young",
+					"arrived": 13,
+					"blood_vol": 100,
+					"donate": "",
+					"donated_today": false,
+					"donations": 0,
+					"down": false,
+					"family": [],
+					"fatigue": 21,
+					"favorite": "bread",
+					"friends": [],
+					"gender": "m",
+					"health": 100,
+					"home": 48,
+					"home_pref": 0,
+					"id": 46,
+					"job": "gather",
+					"job_pref": "gather",
+					"last_meals": [
+						"bread"
+					],
+					"late_day": -1,
+					"log": [
+						"13일: 영지에 왔다. 성을 올려다보고 잠깐 망설였다.",
+						"13일: 새 집으로 옮겼다."
+					],
+					"low_days": 0,
+					"loyalty": 30,
+					"memories": [
+						{
+							"days": 1,
+							"key": "favorite",
+							"text": "좋아하는 빵을 먹었다",
+							"value": 3
+						}
+					],
+					"name": "아르민",
+					"origin": "migrant",
+					"petition_day": -99,
+					"race": "human",
+					"rest_until": -1,
+					"rivals": [],
+					"satiety": 59,
+					"seat_lock": true,
+					"shift": "day",
+					"skills": {
+						"cook": 1
+					},
+					"spouse": 0,
+					"taste": "rich",
+					"traits": [
+						"drunkard",
+						"worshipper"
+					],
+					"work": 30,
+					"work_pref": 30,
+					"years": 23
+				}
+			],
+			"policy": "light"
+		},
+		"buildings": [
+			{
+				"assigned": "",
+				"cost": {},
+				"days_left": 0,
+				"id": "carpenter",
+				"level": 1,
+				"off_day": -1,
+				"order": 0,
+				"ruin": "",
+				"start": true,
+				"uid": 1,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 37,
+				"y": 27
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"stone": 20
+				},
+				"days_left": 0,
+				"id": "portal",
+				"level": 1,
+				"off_day": -1,
+				"order": 97,
+				"ruin": "",
+				"start": true,
+				"uid": 2,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 39,
+				"y": 46
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 7,
+					"gold": 18,
+					"plank": 7
+				},
+				"days_left": 0,
+				"id": "lumber_yard",
+				"level": 2,
+				"off_day": -1,
+				"order": 203,
+				"ruin": "",
+				"start": false,
+				"uid": 3,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 52,
+				"y": 29
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 4
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 1,
+				"off_day": -1,
+				"order": 13,
+				"ruin": "",
+				"start": false,
+				"uid": 4,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 42,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"plank": 2,
+					"stone": 8,
+					"wood": 8
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 2,
+				"off_day": -1,
+				"order": 93,
+				"ruin": "",
+				"start": false,
+				"uid": 5,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 40,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 4
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 1,
+				"off_day": -1,
+				"order": 11,
+				"ruin": "",
+				"start": false,
+				"uid": 6,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 42,
+				"y": 40
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"plank": 2,
+					"stone": 8,
+					"wood": 8
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 2,
+				"off_day": -1,
+				"order": 94,
+				"ruin": "",
+				"start": false,
+				"uid": 7,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 40,
+				"y": 40
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 7,
+					"gold": 15,
+					"plank": 15,
+					"wood": 8
+				},
+				"days_left": 0,
+				"id": "storehouse",
+				"level": 2,
+				"off_day": -1,
+				"order": 210,
+				"ruin": "",
+				"start": false,
+				"uid": 8,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 37,
+				"y": 31
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"gold": 45,
+					"plank": 25,
+					"steel": 3
+				},
+				"days_left": 0,
+				"id": "quarry",
+				"level": 3,
+				"off_day": -1,
+				"order": 204,
+				"ruin": "",
+				"start": false,
+				"uid": 9,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 52,
+				"y": 37
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 4
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 1,
+				"off_day": -1,
+				"order": 23,
+				"ruin": "",
+				"start": false,
+				"uid": 10,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 44,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cooking": {
+					"dish": "porridge",
+					"left": 11.1000003218651
+				},
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 10,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 30
+				},
+				"days_left": 0,
+				"id": "canteen",
+				"level": 1,
+				"menu_off": [
+					"grilled_fish",
+					"smoked_roast",
+					"fruit_compote"
+				],
+				"off_day": -1,
+				"order": 24,
+				"ruin": "",
+				"start": false,
+				"target": "max",
+				"uid": 11,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 45,
+				"y": 20
+			},
+			{
+				"assigned": "s1",
+				"cost": {
+					"brick": 13,
+					"gold": 45,
+					"plank": 13,
+					"steel": 3
+				},
+				"days_left": 0,
+				"id": "lumber_yard",
+				"level": 3,
+				"off_day": -1,
+				"order": 207,
+				"ruin": "",
+				"start": false,
+				"uid": 12,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 52,
+				"y": 25
+			},
+			{
+				"assigned": "s2",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 5,
+					"wood": 10
+				},
+				"days_left": 0,
+				"id": "carpenter",
+				"level": 1,
+				"off_day": -1,
+				"order": 35,
+				"ruin": "",
+				"start": false,
+				"uid": 13,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 33,
+				"y": 27
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 4
+				},
+				"days_left": 0,
+				"id": "hovel",
+				"level": 1,
+				"off_day": -1,
+				"order": 34,
+				"ruin": "",
+				"start": false,
+				"uid": 14,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 44,
+				"y": 40
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 7,
+					"gold": 15,
+					"plank": 15,
+					"wood": 8
+				},
+				"days_left": 0,
+				"id": "storehouse",
+				"level": 2,
+				"off_day": -1,
+				"order": 199,
+				"ruin": "",
+				"start": false,
+				"uid": 15,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 33,
+				"y": 31
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 47,
+				"ruin": "",
+				"start": false,
+				"uid": 16,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 36,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 48,
+				"ruin": "",
+				"start": false,
+				"uid": 17,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 32,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 20
+				},
+				"days_left": 0,
+				"id": "farm",
+				"level": 1,
+				"off_day": -1,
+				"order": 46,
+				"ruin": "",
+				"start": false,
+				"uid": 18,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 39,
+				"y": 20
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 18,
+					"gold": 45,
+					"plank": 18,
+					"steel": 3
+				},
+				"days_left": 0,
+				"id": "sawmill",
+				"level": 3,
+				"off_day": -1,
+				"order": 208,
+				"ruin": "",
+				"start": false,
+				"uid": 19,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 56,
+				"y": 25
+			},
+			{
+				"assigned": "s3",
+				"cost": {
+					"blood": 0,
+					"brick": 15,
+					"gold": 20,
+					"plank": 10,
+					"steel": 0,
+					"stone": 0,
+					"wood": 0
+				},
+				"days_left": 0,
+				"id": "smithy",
+				"level": 1,
+				"off_day": -1,
+				"order": 54,
+				"ruin": "",
+				"start": false,
+				"uid": 20,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 51,
+				"y": 19
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 25,
+					"gold": 45,
+					"plank": 13,
+					"steel": 3
+				},
+				"days_left": 0,
+				"id": "brick_kiln",
+				"level": 3,
+				"off_day": -1,
+				"order": 200,
+				"ruin": "",
+				"start": false,
+				"uid": 21,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 56,
+				"y": 37
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 7,
+					"gold": 15,
+					"plank": 15,
+					"wood": 8
+				},
+				"days_left": 0,
+				"id": "storehouse",
+				"level": 2,
+				"off_day": -1,
+				"order": 198,
+				"ruin": "",
+				"start": false,
+				"uid": 22,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 29,
+				"y": 31
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"brick": 20,
+					"gold": 150,
+					"plank": 22,
+					"stone": 50,
+					"wood": 50
+				},
+				"days_left": 0,
+				"id": "hunters_guild",
+				"level": 3,
+				"off_day": -1,
+				"order": 194,
+				"ruin": "",
+				"start": false,
+				"uid": 23,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 29,
+				"y": 27
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"gold": 18,
+					"plank": 13
+				},
+				"days_left": 0,
+				"id": "quarry",
+				"level": 2,
+				"off_day": -1,
+				"order": 205,
+				"ruin": "",
+				"start": false,
+				"uid": 24,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 52,
+				"y": 41
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 92,
+				"ruin": "",
+				"start": false,
+				"uid": 25,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 28,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 8,
+					"gold": 15,
+					"plank": 6,
+					"steel": 0,
+					"stone": 12,
+					"wood": 10
+				},
+				"craft": {
+					"done": 31,
+					"goal": 31,
+					"mode": "count",
+					"told": true
+				},
+				"days_left": 0,
+				"id": "mill",
+				"level": 1,
+				"off_day": -1,
+				"order": 95,
+				"ruin": "",
+				"start": false,
+				"uid": 26,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 35,
+				"y": 22
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 96,
+				"ruin": "",
+				"start": false,
+				"uid": 27,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 24,
+				"y": 38
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"gold": 18,
+					"plank": 13
+				},
+				"days_left": 0,
+				"id": "quarry",
+				"level": 2,
+				"off_day": -1,
+				"order": 206,
+				"ruin": "",
+				"start": false,
+				"uid": 28,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 56,
+				"y": 41
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 102,
+				"ruin": "",
+				"start": false,
+				"uid": 29,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 36,
+				"y": 42
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 45,
+					"plank": 10,
+					"steel": 0,
+					"stone": 16,
+					"wood": 20
+				},
+				"days_left": 0,
+				"id": "mine",
+				"level": 1,
+				"off_day": -1,
+				"order": 170,
+				"ruin": "",
+				"start": false,
+				"uid": 30,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 60,
+				"y": 37
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 129,
+				"ruin": "",
+				"start": false,
+				"uid": 31,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 32,
+				"y": 42
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 128,
+				"ruin": "",
+				"start": false,
+				"uid": 32,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 28,
+				"y": 42
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"gold": 13,
+					"plank": 3,
+					"stone": 15,
+					"wood": 14
+				},
+				"days_left": 0,
+				"id": "shop",
+				"level": 1,
+				"off_day": -1,
+				"order": 133,
+				"ruin": "",
+				"start": false,
+				"uid": 33,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 25,
+				"y": 27
+			},
+			{
+				"assigned": "tax_officer",
+				"cost": {
+					"blood": 0,
+					"brick": 12,
+					"gold": 15,
+					"plank": 8,
+					"steel": 0,
+					"stone": 16,
+					"wood": 12
+				},
+				"days_left": 0,
+				"id": "tax_office",
+				"level": 1,
+				"off_day": -1,
+				"order": 134,
+				"ruin": "",
+				"start": false,
+				"uid": 34,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 25,
+				"y": 31
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 186,
+				"ruin": "",
+				"start": false,
+				"uid": 35,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 40,
+				"y": 42
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 8,
+					"gold": 25,
+					"plank": 9,
+					"steel": 0,
+					"stone": 12,
+					"wood": 13
+				},
+				"days_left": 0,
+				"id": "bakery",
+				"level": 1,
+				"off_day": -1,
+				"order": 187,
+				"ruin": "",
+				"start": false,
+				"target": 60,
+				"uid": 36,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 31,
+				"y": 22
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 19
+				},
+				"days_left": 0,
+				"id": "dormitory",
+				"level": 1,
+				"off_day": -1,
+				"order": 188,
+				"ruin": "",
+				"start": false,
+				"uid": 37,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 22,
+				"y": 42
+			},
+			{
+				"assigned": "",
+				"build_min": 168.75,
+				"cost": {
+					"brick": 6,
+					"gold": 20,
+					"plank": 8,
+					"steel": 2,
+					"stone": 20,
+					"wood": 20
+				},
+				"days_left": 0,
+				"id": "dormitory",
+				"level": 1,
+				"off_day": -1,
+				"order": 215,
+				"ruin": "",
+				"start": false,
+				"uid": 38,
+				"upgrading": true,
+				"work_min": 160.649999718368,
+				"x": 18,
+				"y": 36
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 35,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 20
+				},
+				"days_left": 0,
+				"id": "tavern",
+				"level": 1,
+				"off_day": -1,
+				"order": 191,
+				"ruin": "",
+				"start": false,
+				"uid": 39,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 28,
+				"y": 46
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 10,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 30
+				},
+				"days_left": 0,
+				"id": "canteen",
+				"level": 1,
+				"off_day": -1,
+				"order": 196,
+				"ruin": "",
+				"start": false,
+				"target": "max",
+				"uid": 40,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 45,
+				"y": 14
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 19
+				},
+				"days_left": 0,
+				"id": "dormitory",
+				"level": 1,
+				"off_day": -1,
+				"order": 197,
+				"ruin": "",
+				"start": false,
+				"uid": 41,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 18,
+				"y": 30
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 19
+				},
+				"days_left": 0,
+				"id": "dormitory",
+				"level": 1,
+				"off_day": -1,
+				"order": 201,
+				"ruin": "",
+				"start": false,
+				"uid": 42,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 18,
+				"y": 24
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 19
+				},
+				"days_left": 0,
+				"id": "dormitory",
+				"level": 1,
+				"off_day": -1,
+				"order": 202,
+				"ruin": "",
+				"start": false,
+				"uid": 43,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 18,
+				"y": 18
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 30,
+					"gold": 0,
+					"plank": 0,
+					"steel": 4,
+					"stone": 60,
+					"wood": 0
+				},
+				"days_left": 0,
+				"id": "lord_statue",
+				"level": 1,
+				"off_day": -1,
+				"order": 209,
+				"ruin": "",
+				"start": false,
+				"uid": 44,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 52,
+				"y": 46
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "forager_hut",
+				"level": 1,
+				"off_day": -1,
+				"order": 211,
+				"ruin": "",
+				"start": false,
+				"uid": 45,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 32,
+				"y": 18
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 0,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "forager_hut",
+				"level": 1,
+				"off_day": -1,
+				"order": 212,
+				"ruin": "",
+				"start": false,
+				"uid": 46,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 32,
+				"y": 14
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 25,
+					"plank": 0,
+					"steel": 0,
+					"stone": 16,
+					"wood": 12
+				},
+				"days_left": 0,
+				"id": "herb_hut",
+				"level": 1,
+				"off_day": -1,
+				"order": 213,
+				"ruin": "",
+				"start": false,
+				"uid": 47,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 57,
+				"y": 19
+			},
+			{
+				"assigned": "",
+				"cost": {
+					"blood": 0,
+					"brick": 0,
+					"gold": 0,
+					"plank": 0,
+					"steel": 0,
+					"stone": 3,
+					"wood": 6
+				},
+				"days_left": 0,
+				"id": "house",
+				"level": 1,
+				"off_day": -1,
+				"order": 214,
+				"ruin": "",
+				"start": false,
+				"uid": 48,
+				"upgrading": false,
+				"work_min": 0.0,
+				"x": 32,
+				"y": 46
+			}
+		],
+		"bush_ripe_day": {},
+		"castle": {
+			"bought_gear": [],
+			"drained_once": false,
+			"dwarf_table": false,
+			"intel": 0,
+			"lines": [
+				"상점: 판자 10개를 금화 20에 팔았습니다.",
+				"상점: 판자 10개를 금화 20에 팔았습니다.",
+				"상점: 판자 10개를 금화 14에 팔았습니다.",
+				"상점: 판자 10개를 금화 14에 팔았습니다.",
+				"상점: 판자 10개를 금화 14에 팔았습니다.",
+				"상점: 하룻밤 용병 — 오늘 밤 싸움마다 한 사람 더"
+			],
+			"next_id": 1,
+			"parts": {},
+			"prisoners": [],
+			"rival_tension": 0
+		},
+		"checkups": {
+			"light": 0,
+			"today": 0,
+			"total": 0
+		},
+		"clear_jobs": [],
+		"clear_tally": {},
+		"cleared": [
+			"28,38",
+			"29,38",
+			"28,39",
+			"29,39",
+			"30,38",
+			"31,38",
+			"30,39",
+			"31,39",
+			"28,40",
+			"29,40",
+			"28,41",
+			"29,41",
+			"30,40",
+			"31,40",
+			"30,41",
+			"31,41",
+			"34,40",
+			"35,40",
+			"34,41",
+			"35,41",
+			"32,40",
+			"33,40",
+			"32,41",
+			"33,41",
+			"28,42",
+			"29,42",
+			"28,43",
+			"29,43",
+			"32,42",
+			"33,42",
+			"32,43",
+			"33,43",
+			"30,42",
+			"31,42",
+			"30,43",
+			"31,43",
+			"34,42",
+			"35,42",
+			"34,43",
+			"35,43",
+			"26,42",
+			"27,42",
+			"26,43",
+			"27,43",
+			"32,44",
+			"33,44",
+			"32,45",
+			"33,45",
+			"34,44",
+			"35,44",
+			"34,45",
+			"35,45",
+			"54,40",
+			"55,40",
+			"54,41",
+			"55,41",
+			"54,42",
+			"55,42",
+			"54,43",
+			"55,43",
+			"54,44",
+			"55,44",
+			"54,45",
+			"55,45",
+			"56,44",
+			"57,44",
+			"56,45",
+			"57,45",
+			"66,42",
+			"67,42",
+			"66,43",
+			"67,43",
+			"68,42",
+			"69,42",
+			"68,43",
+			"69,43",
+			"70,42",
+			"71,42",
+			"70,43",
+			"71,43",
+			"22,28",
+			"23,28",
+			"22,29",
+			"23,29",
+			"20,30",
+			"21,30",
+			"20,31",
+			"21,31",
+			"22,30",
+			"23,30",
+			"22,31",
+			"23,31",
+			"24,30",
+			"25,30",
+			"24,31",
+			"25,31",
+			"34,18",
+			"35,18",
+			"34,19",
+			"35,19",
+			"32,18",
+			"33,18",
+			"32,19",
+			"33,19",
+			"28,20",
+			"29,20",
+			"28,21",
+			"29,21",
+			"30,20",
+			"31,20",
+			"30,21",
+			"31,21",
+			"34,20",
+			"35,20",
+			"34,21",
+			"35,21",
+			"32,20",
+			"33,20",
+			"32,21",
+			"33,21",
+			"68,34",
+			"69,34",
+			"68,35",
+			"69,35",
+			"48,12",
+			"49,12",
+			"48,13",
+			"49,13",
+			"70,34",
+			"71,34",
+			"70,35",
+			"71,35",
+			"72,36",
+			"73,36",
+			"72,37",
+			"73,37",
+			"72,34",
+			"73,34",
+			"72,35",
+			"73,35",
+			"72,38",
+			"73,38",
+			"72,39",
+			"73,39",
+			"50,12",
+			"51,12",
+			"50,13",
+			"51,13",
+			"48,14",
+			"49,14",
+			"48,15",
+			"49,15",
+			"50,14",
+			"51,14",
+			"50,15",
+			"51,15",
+			"48,16",
+			"49,16",
+			"48,17",
+			"49,17",
+			"60,14",
+			"61,14",
+			"60,15",
+			"61,15",
+			"62,14",
+			"63,14",
+			"62,15",
+			"63,15",
+			"66,16",
+			"67,16",
+			"66,17",
+			"67,17",
+			"68,16",
+			"69,16",
+			"68,17",
+			"69,17",
+			"62,16",
+			"63,16",
+			"62,17",
+			"63,17",
+			"70,16",
+			"71,16",
+			"70,17",
+			"71,17",
+			"70,18",
+			"71,18",
+			"70,19",
+			"71,19",
+			"70,20",
+			"71,20",
+			"70,21",
+			"71,21",
+			"70,22",
+			"71,22",
+			"70,23",
+			"71,23",
+			"68,32",
+			"69,32",
+			"68,33",
+			"69,33",
+			"70,32",
+			"71,32",
+			"70,33",
+			"71,33",
+			"32,14",
+			"33,14",
+			"32,15",
+			"33,15",
+			"34,14",
+			"35,14",
+			"34,15",
+			"35,15",
+			"36,14",
+			"37,14",
+			"36,15",
+			"37,15",
+			"38,14",
+			"39,14",
+			"38,15",
+			"39,15",
+			"40,14",
+			"41,14",
+			"40,15",
+			"41,15",
+			"36,12",
+			"37,12",
+			"36,13",
+			"37,13",
+			"42,14",
+			"43,14",
+			"42,15",
+			"43,15",
+			"40,16",
+			"41,16",
+			"40,17",
+			"41,17",
+			"64,44",
+			"65,44",
+			"64,45",
+			"65,45",
+			"66,44",
+			"67,44",
+			"66,45",
+			"67,45",
+			"68,44",
+			"69,44",
+			"68,45",
+			"69,45",
+			"78,16",
+			"79,16",
+			"78,17",
+			"79,17",
+			"74,18",
+			"75,18",
+			"74,19",
+			"75,19",
+			"80,16",
+			"81,16",
+			"80,17",
+			"81,17",
+			"76,18",
+			"77,18",
+			"76,19",
+			"77,19",
+			"76,20",
+			"77,20",
+			"76,21",
+			"77,21",
+			"78,18",
+			"79,18",
+			"78,19",
+			"79,19",
+			"78,20",
+			"79,20",
+			"78,21",
+			"79,21",
+			"80,22",
+			"81,22",
+			"80,23",
+			"81,23",
+			"78,22",
+			"79,22",
+			"78,23",
+			"79,23",
+			"84,22",
+			"85,22",
+			"84,23",
+			"85,23",
+			"80,24",
+			"81,24",
+			"80,25",
+			"81,25",
+			"82,24",
+			"83,24",
+			"82,25",
+			"83,25",
+			"84,24",
+			"85,24",
+			"84,25",
+			"85,25",
+			"84,26",
+			"85,26",
+			"84,27",
+			"85,27",
+			"80,26",
+			"81,26",
+			"80,27",
+			"81,27",
+			"86,26",
+			"87,26",
+			"86,27",
+			"87,27",
+			"82,28",
+			"83,28",
+			"82,29",
+			"83,29",
+			"84,28",
+			"85,28",
+			"84,29",
+			"85,29",
+			"86,28",
+			"87,28",
+			"86,29",
+			"87,29",
+			"78,38",
+			"79,38",
+			"78,39",
+			"79,39",
+			"76,40",
+			"77,40",
+			"76,41",
+			"77,41",
+			"78,40",
+			"79,40",
+			"78,41",
+			"79,41",
+			"78,42",
+			"79,42",
+			"78,43",
+			"79,43",
+			"72,48",
+			"73,48",
+			"72,49",
+			"73,49",
+			"44,6",
+			"45,6",
+			"44,7",
+			"45,7",
+			"70,48",
+			"71,48",
+			"70,49",
+			"71,49",
+			"42,6",
+			"43,6",
+			"42,7",
+			"43,7",
+			"50,6",
+			"51,6",
+			"50,7",
+			"51,7",
+			"48,6",
+			"49,6",
+			"48,7",
+			"49,7",
+			"40,6",
+			"41,6",
+			"40,7",
+			"41,7",
+			"52,6",
+			"53,6",
+			"52,7",
+			"53,7",
+			"40,8",
+			"41,8",
+			"40,9",
+			"41,9",
+			"44,8",
+			"45,8",
+			"44,9",
+			"45,9",
+			"42,8",
+			"43,8",
+			"42,9",
+			"43,9",
+			"54,8",
+			"55,8",
+			"54,9",
+			"55,9",
+			"48,8",
+			"49,8",
+			"48,9",
+			"49,9",
+			"58,8",
+			"59,8",
+			"58,9",
+			"59,9",
+			"60,8",
+			"61,8",
+			"60,9",
+			"61,9",
+			"56,8",
+			"57,8",
+			"56,9",
+			"57,9",
+			"66,8",
+			"67,8",
+			"66,9",
+			"67,9",
+			"56,6",
+			"57,6",
+			"56,7",
+			"57,7",
+			"44,10",
+			"45,10",
+			"44,11",
+			"45,11",
+			"42,10",
+			"43,10",
+			"42,11",
+			"43,11",
+			"68,8",
+			"69,8",
+			"68,9",
+			"69,9",
+			"66,12",
+			"67,12",
+			"66,13",
+			"67,13",
+			"66,10",
+			"67,10",
+			"66,11",
+			"67,11",
+			"48,10",
+			"49,10",
+			"48,11",
+			"49,11",
+			"68,10",
+			"69,10",
+			"68,11",
+			"69,11",
+			"30,8",
+			"31,8",
+			"30,9",
+			"31,9",
+			"30,10",
+			"31,10",
+			"30,11",
+			"31,11",
+			"28,10",
+			"29,10",
+			"28,11",
+			"29,11",
+			"28,8",
+			"29,8",
+			"28,9",
+			"29,9",
+			"30,12",
+			"31,12",
+			"30,13",
+			"31,13",
+			"32,12",
+			"33,12",
+			"32,13",
+			"33,13",
+			"16,32",
+			"17,32",
+			"16,33",
+			"17,33",
+			"12,38",
+			"13,38",
+			"12,39",
+			"13,39",
+			"30,48",
+			"31,48",
+			"30,49",
+			"31,49",
+			"30,50",
+			"31,50",
+			"30,51",
+			"31,51",
+			"32,48",
+			"33,48",
+			"32,49",
+			"33,49",
+			"54,46",
+			"55,46",
+			"54,47",
+			"55,47",
+			"54,48",
+			"55,48",
+			"54,49",
+			"55,49",
+			"56,48",
+			"57,48",
+			"56,49",
+			"57,49",
+			"58,48",
+			"59,48",
+			"58,49",
+			"59,49",
+			"54,50",
+			"55,50",
+			"54,51",
+			"55,51",
+			"60,48",
+			"61,48",
+			"60,49",
+			"61,49",
+			"56,50",
+			"57,50",
+			"56,51",
+			"57,51",
+			"58,50",
+			"59,50",
+			"58,51",
+			"59,51",
+			"60,50",
+			"61,50",
+			"60,51",
+			"61,51",
+			"74,12",
+			"75,12",
+			"74,13",
+			"75,13",
+			"76,12",
+			"77,12",
+			"76,13",
+			"77,13",
+			"74,14",
+			"75,14",
+			"74,15",
+			"75,15",
+			"76,14",
+			"77,14",
+			"76,15",
+			"77,15"
+		],
+		"cleared_ruins": [
+			"plot_2",
+			"ruin_5",
+			"plot_3",
+			"ruin_6",
+			"plot_1",
+			"plot_4",
+			"ruin_2",
+			"ruin_4",
+			"ruin_1",
+			"ruin_3",
+			"ruin_9",
+			"ruin_10",
+			"ruin_7",
+			"ruin_11",
+			"ruin_8"
+		],
+		"clears_today": 0,
+		"companions_revealed": false,
+		"curfew_scaled": false,
+		"dark_merchant": {
+			"cart_day": 10,
+			"last_visit_day": 10,
+			"stock": [
+				{
+					"amount": 1,
+					"confirm": true,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "slave_0",
+					"kind": "slave",
+					"left": 1,
+					"person": {
+						"age": "middle",
+						"blood_vol": 100.0,
+						"donate": "",
+						"donated_today": false,
+						"donations": 0.0,
+						"down": false,
+						"family": [],
+						"fatigue": 0.0,
+						"favorite": "canteen",
+						"friends": [],
+						"gender": "f",
+						"health": 100.0,
+						"home": 0.0,
+						"home_pref": 0.0,
+						"id": 33,
+						"job": "idle",
+						"job_pref": "",
+						"late_day": -1.0,
+						"log": [],
+						"low_days": 0.0,
+						"loyalty": 30.0,
+						"memories": [
+							{
+								"days": 5.0,
+								"key": "slave_start",
+								"text": "노예로 팔려 옴",
+								"value": -20.0
+							}
+						],
+						"name": "마그다",
+						"origin": "slave",
+						"petition_day": -99.0,
+						"race": "human",
+						"rest_until": -1.0,
+						"rivals": [],
+						"satiety": 50.0,
+						"shift": "day",
+						"skills": {
+							"int": 2.0
+						},
+						"spouse": 0.0,
+						"taste": "normal",
+						"traits": [
+							"sturdy",
+							"glutton"
+						],
+						"work": 0.0,
+						"work_pref": 0.0,
+						"years": 43.0
+					},
+					"price": 30
+				},
+				{
+					"amount": 1,
+					"confirm": true,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "slave_1",
+					"kind": "slave",
+					"left": 1,
+					"person": {
+						"age": "middle",
+						"blood_vol": 100.0,
+						"donate": "",
+						"donated_today": false,
+						"donations": 0.0,
+						"down": false,
+						"family": [],
+						"fatigue": 0.0,
+						"favorite": "bread",
+						"friends": [],
+						"gender": "m",
+						"health": 100.0,
+						"home": 0.0,
+						"home_pref": 0.0,
+						"id": 34,
+						"job": "idle",
+						"job_pref": "",
+						"late_day": -1.0,
+						"log": [],
+						"low_days": 0.0,
+						"loyalty": 30.0,
+						"memories": [
+							{
+								"days": 5.0,
+								"key": "slave_start",
+								"text": "노예로 팔려 옴",
+								"value": -20.0
+							}
+						],
+						"name": "베노",
+						"origin": "slave",
+						"petition_day": -99.0,
+						"race": "dwarf",
+						"rest_until": -1.0,
+						"rivals": [],
+						"satiety": 50.0,
+						"shift": "day",
+						"skills": {
+							"stone": 2.0
+						},
+						"spouse": 0.0,
+						"taste": "rich",
+						"traits": [
+							"handy",
+							"glutton"
+						],
+						"work": 0.0,
+						"work_pref": 0.0,
+						"years": 43.0
+					},
+					"price": 80
+				},
+				{
+					"amount": 1,
+					"blood": 20.0,
+					"confirm": true,
+					"count": 1,
+					"festival": false,
+					"fit": "mine",
+					"grade": 0,
+					"id": "sup",
+					"kind": "person",
+					"left": 1,
+					"name": "광맥 찾는 광산 고참",
+					"price": 150,
+					"star": 3.0
+				},
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 3,
+					"id": "dwarf_earplug",
+					"kind": "gear",
+					"left": 1,
+					"price": 168
+				},
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 2,
+					"id": "steel_focus",
+					"kind": "gear",
+					"left": 0,
+					"price": 177
+				},
+				{
+					"amount": 3,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "mana_stone",
+					"kind": "bundle",
+					"left": 1,
+					"price": 94
+				},
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "stimulant",
+					"kind": "item",
+					"left": 1,
+					"price": 30
+				}
+			]
+		},
+		"day": 13,
+		"day_delta": {
+			"blood": -35,
+			"brick": -17,
+			"food": -32,
+			"gold": -139,
+			"ore": 33,
+			"plank": 29,
+			"steel": -8,
+			"stone": -18,
+			"wood": 46
+		},
+		"day_report": [
+			"완공: 영주의 동상",
+			"광장에 영주님의 동상이 섰습니다. 「이렇게 인자한 얼굴이 뱀파이어일 리가.」 (의심 −10)",
+			"창고 → 중형 창고",
+			"완공: 채집꾼 오두막",
+			"완공: 채집꾼 오두막",
+			"완공: 오두막",
+			"오두막 완공: 힐데 외 1명이 들어가 삽니다",
+			"엘시가 채석장에서 다쳤습니다. 너무 지쳐 있었습니다.",
+			"완공: 치료소",
+			"대장간: 카스의 「끊어진 밧줄」 완성. 세바스: 「자기 목에 걸렸던 밧줄을 들고 다니겠답니다. 취향이지요.」",
+			"대장간: 세라의 「추적자의 화살통」 완성. 세바스: 「쫓던 자의 화살로 쫓는 자를 쏜다. 셈이 정확하군요.」"
+		],
+		"day_scenes": {
+			"bet": {},
+			"bet_day": -1,
+			"bread": {},
+			"bread_done": 0,
+			"bread_from": -1,
+			"fought": [],
+			"mate": {
+				"id": "h1",
+				"named": "h_brann",
+				"pick": 0,
+				"uid": 9
+			},
+			"mate_last": "h1"
+		},
+		"day_started": true,
+		"directive": "",
+		"directive_day": -1,
+		"dusk_day": 12,
+		"evening_day": 12,
+		"fear_applied": [],
+		"first_day": {
+			"clear": true,
+			"late": false,
+			"roof": -1,
+			"speed": false
+		},
+		"first_days": true,
+		"food": 109,
+		"gate": {
+			"accepted_today": 3,
+			"applicants": [],
+			"gate_day": 13,
+			"joined": [],
+			"notice": [
+				-1,
+				-1,
+				"",
+				0
+			],
+			"offered": [],
+			"retry": {},
+			"total_today": 4,
+			"wanderers_waiting": false
+		},
+		"gate_kills": 1,
+		"gold": 491,
+		"got": {
+			"b:12:day:wood": 91,
+			"b:18:day:grain": 36,
+			"b:19:day:plank": 10,
+			"b:21:day:brick": 26,
+			"b:24:day:stone": 34,
+			"b:28:day:stone": 26,
+			"b:30:day:ore": 15,
+			"b:34:day:gold": 200,
+			"b:3:day:wood": 40,
+			"b:45:day:fruit": 4,
+			"b:46:day:fruit": 5,
+			"b:9:day:stone": 52
+		},
+		"guide": {
+			"done": [
+				"first_build",
+				"first_carpenter",
+				"first_upgrade",
+				"first_slot",
+				"first_interview",
+				"first_pending_site",
+				"first_build_wait",
+				"first_night_map",
+				"first_strong",
+				"first_danger",
+				"first_levelup",
+				"first_suspicion",
+				"first_call",
+				"first_subdue",
+				"first_spoils",
+				"first_edict",
+				"first_keep",
+				"first_party",
+				"first_familiar",
+				"first_witness",
+				"first_event_pin",
+				"first_side_quest",
+				"first_smithy",
+				"first_road",
+				"first_tired",
+				"first_craft",
+				"first_calm",
+				"first_resident_window",
+				"first_hurt",
+				"first_promote",
+				"first_hunter",
+				"first_inspection",
+				"first_lord_house",
+				"first_tax",
+				"first_carry",
+				"first_bakery",
+				"first_traveler",
+				"first_dawn",
+				"first_ally_down",
+				"first_companion"
+			],
+			"on": false
+		},
+		"holiday_day": -1,
+		"hour": 10,
+		"hunger_days": 0,
+		"hunger_event": {},
+		"items": {
+			"ash_fur": 3,
+			"bone": 9,
+			"gold_tooth_shard": 1,
+			"herb": 0,
+			"hide": 34,
+			"silver_shard": 6,
+			"temper_stone": 2,
+			"tool": 1,
+			"wolf_fang": 21
+		},
+		"kitchen": {
+			"dishes": {
+				"11": {
+					"porridge": 49
+				},
+				"40": {
+					"fruit_compote": 1,
+					"porridge": 59
+				}
+			},
+			"lots": {},
+			"made_ever": [
+				"roast",
+				"porridge",
+				"bread",
+				"fruit_compote"
+			],
+			"sits": [],
+			"today": {
+				"eaten": 45,
+				"made": {
+					"fruit_compote": 2,
+					"porridge": 50
+				},
+				"missed": 0,
+				"missed_ids": [],
+				"raw_eaten": 0,
+				"sick_today": 0
+			},
+			"told_raw": false
+		},
+		"late_crew": [],
+		"life": {
+			"bond_days": {
+				"11_12": 8,
+				"12_21": 3,
+				"16_21": 3,
+				"21_22": 4,
+				"22_42": 1,
+				"24_25": 4,
+				"24_32": 3,
+				"26_27": 3,
+				"26_31": 3,
+				"27_32": 3,
+				"29_35": 2,
+				"30_35": 2,
+				"31_32": 3,
+				"35_37": 2,
+				"39_40": 2,
+				"42_43": 1,
+				"8_21": 1
+			},
+			"confess_seen": false,
+			"confessed": [],
+			"couples": [],
+			"crushes": [],
+			"diary": [
+				{
+					"day": 1.0,
+					"text": "오늘 영지민이 3명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 세바스가 와인 병을 셌다. 나는 세지 않았다. 귀족은 그런 걸 세지 않는 법이다."
+				},
+				{
+					"day": 2.0,
+					"text": "오늘 영지민이 1명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 오늘도 아무도 나를 의심하지 않았다. 흥, 당연하지. …아마도."
+				},
+				{
+					"day": 3.0,
+					"text": "오늘 영지민이 2명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 오늘도 아무도 나를 의심하지 않았다. 흥, 당연하지. …아마도."
+				},
+				{
+					"day": 4.0,
+					"text": "오늘 영지민이 1명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 인간들은 빵이라는 것을 하루 세 번 먹는다. 질리지도 않나. 나는 300년째 같은 것을 마시지만."
+				},
+				{
+					"day": 5.0,
+					"text": "오늘 영지민이 6명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 오늘도 아무도 나를 의심하지 않았다. 흥, 당연하지. …아마도."
+				},
+				{
+					"day": 6.0,
+					"text": "오늘 영지민이 1명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 세바스가 와인 병을 셌다. 나는 세지 않았다. 귀족은 그런 걸 세지 않는 법이다."
+				},
+				{
+					"day": 7.0,
+					"text": "오늘은 인간의 수가 그대로였다. 평범한 하루. 평범한 척은 내 특기다. 나쁘지 않군. 창밖은 여전히 너무 밝다. 커튼을 한 겹 더 달도록 했다. 세바스가 「그건 이불입니다」라고 했다."
+				},
+				{
+					"day": 8.0,
+					"text": "오늘 영지민이 4명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 오늘도 아무도 나를 의심하지 않았다. 흥, 당연하지. …아마도."
+				},
+				{
+					"day": 9.0,
+					"text": "오늘 영지민이 4명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 인간들은 빵이라는 것을 하루 세 번 먹는다. 질리지도 않나. 나는 300년째 같은 것을 마시지만."
+				},
+				{
+					"day": 10.0,
+					"text": "오늘 영지민이 32명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 창밖은 여전히 너무 밝다. 커튼을 한 겹 더 달도록 했다. 세바스가 「그건 이불입니다」라고 했다."
+				},
+				{
+					"day": 11.0,
+					"text": "오늘 영지민이 3명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 오늘도 아무도 나를 의심하지 않았다. 흥, 당연하지. …아마도."
+				},
+				{
+					"day": 12.0,
+					"text": "오늘 영지민이 3명 늘었다. 다들 혈색이 좋다. …좋은 뜻이다. 아마도. 인간의 「아침 인사」를 연습했다. 세바스가 「그건 저녁 인사입니다」라고 했다."
+				}
+			],
+			"festival_count": 0,
+			"festival_day": -1,
+			"festival_rolled_day": 12,
+			"gaze_day": -1,
+			"gaze_used": 0,
+			"next_wish": 0,
+			"pages": [
+				"chronicle_1",
+				"empire_1",
+				"empire_2"
+			],
+			"together_queue": [],
+			"unread": true,
+			"wish": {}
+		},
+		"logistics": {
+			"agents": [
+				{
+					"cell": [
+						56,
+						29
+					],
+					"eff": 1.0,
+					"home": 12,
+					"key": "c:s1",
+					"kind": "super",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"type": "supervise"
+					},
+					"wait": 1,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						34,
+						26
+					],
+					"eff": 1.0,
+					"home": 13,
+					"key": "c:s2",
+					"kind": "super",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"type": "supervise"
+					},
+					"wait": 9,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						48,
+						34
+					],
+					"eff": 1.0,
+					"home": 20,
+					"key": "c:s3",
+					"kind": "super",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						26,
+						35
+					],
+					"eff": 1.0,
+					"home": 34,
+					"key": "c:tax_officer",
+					"kind": "super",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"type": "supervise"
+					},
+					"wait": 2,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						49,
+						41
+					],
+					"eff": 1.0,
+					"home": 23,
+					"key": "h:h1",
+					"kind": "post",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"at": [
+							51,
+							41
+						],
+						"beat": "rest",
+						"out": true,
+						"type": "post"
+					},
+					"wait": 1,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						43,
+						34
+					],
+					"eff": 1.0,
+					"home": 23,
+					"key": "h:h2",
+					"kind": "stroll",
+					"path": [
+						[
+							42,
+							33
+						],
+						[
+							41,
+							32
+						]
+					],
+					"slow": 2.0,
+					"step": 0.485199999999999,
+					"step_cost": 2.8284,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 17,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						63,
+						41
+					],
+					"eff": 1.0,
+					"home": 23,
+					"key": "h:h3",
+					"kind": "stroll",
+					"path": [],
+					"slow": 2.0,
+					"step": 1.61733333333333,
+					"step_cost": 2.0,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 1,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						52,
+						34
+					],
+					"eff": 1.0,
+					"home": 23,
+					"key": "h:h4",
+					"kind": "stroll",
+					"path": [],
+					"slow": 2.0,
+					"step": 0.141999999999999,
+					"step_cost": 2.0,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 11,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						17,
+						32
+					],
+					"eff": 1.0,
+					"home": 23,
+					"key": "h:h5",
+					"kind": "stroll",
+					"path": [
+						[
+							17,
+							33
+						],
+						[
+							17,
+							34
+						],
+						[
+							17,
+							35
+						],
+						[
+							17,
+							36
+						],
+						[
+							17,
+							37
+						],
+						[
+							17,
+							38
+						]
+					],
+					"slow": 2.0,
+					"step": 1.33333333333333,
+					"step_cost": 2.0,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 17,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						34,
+						26
+					],
+					"eff": 0.799999988079071,
+					"home": 13,
+					"key": "p:1",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						53,
+						33
+					],
+					"eff": 0.899999998509884,
+					"home": 3,
+					"key": "p:10",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 25.3500000201166
+				},
+				{
+					"cell": [
+						36,
+						26
+					],
+					"eff": 1.0,
+					"home": 26,
+					"key": "p:11",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 30.0
+				},
+				{
+					"cell": [
+						51,
+						41
+					],
+					"eff": 0.849999998509884,
+					"home": 9,
+					"key": "p:12",
+					"kind": "seat",
+					"path": [],
+					"step": 0.717933333333332,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 6.81428576494967
+				},
+				{
+					"cell": [
+						56,
+						29
+					],
+					"eff": 0.999999998509884,
+					"home": 12,
+					"key": "p:13",
+					"kind": "seat",
+					"path": [],
+					"step": 0.485199999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 3.96450749207752
+				},
+				{
+					"cell": [
+						57,
+						29
+					],
+					"eff": 1.0,
+					"home": 19,
+					"key": "p:14",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 3.42857142857143
+				},
+				{
+					"cell": [
+						37,
+						46
+					],
+					"eat_wait": 28,
+					"eff": 0.649999988079071,
+					"home": 28,
+					"key": "p:15",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 32.5666668335596
+				},
+				{
+					"cell": [
+						37,
+						46
+					],
+					"eat_wait": 28,
+					"eff": 0.849999998509884,
+					"home": 9,
+					"key": "p:16",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 7.66428576345956
+				},
+				{
+					"cell": [
+						36,
+						48
+					],
+					"eat_wait": 29,
+					"eff": 0.899999998509884,
+					"home": 1,
+					"key": "p:17",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						29,
+						50
+					],
+					"eat_wait": 28,
+					"eff": 0.999999998509884,
+					"home": 39,
+					"key": "p:18",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						33,
+						50
+					],
+					"eat_wait": 28,
+					"eff": 0.849999998509884,
+					"home": 40,
+					"key": "p:19",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						44,
+						19
+					],
+					"eff": 0.699999988079071,
+					"home": 11,
+					"key": "p:2",
+					"kind": "seat",
+					"path": [],
+					"step": 0.899399999999999,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						36,
+						48
+					],
+					"eat_wait": 28,
+					"eff": 0.849999998509884,
+					"home": 24,
+					"key": "p:20",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 11.0666667203108
+				},
+				{
+					"cell": [
+						51,
+						41
+					],
+					"eff": 0.899999998509884,
+					"home": 9,
+					"key": "p:21",
+					"kind": "seat",
+					"path": [],
+					"step": 0.394466666666666,
+					"step_cost": 1.4142,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 25.814285730677
+				},
+				{
+					"cell": [
+						53,
+						45
+					],
+					"eff": 0.799999998509884,
+					"home": 24,
+					"key": "p:22",
+					"kind": "seat",
+					"path": [],
+					"step": 0.141999999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 16.9666666741173
+				},
+				{
+					"cell": [
+						25,
+						35
+					],
+					"eff": 0.699999988079071,
+					"home": 34,
+					"key": "p:23",
+					"kind": "seat",
+					"path": [
+						[
+							26,
+							35
+						]
+					],
+					"step": 0.384599999999999,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "go",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						32,
+						26
+					],
+					"eff": 0.649999988079071,
+					"home": 36,
+					"key": "p:24",
+					"kind": "seat",
+					"path": [],
+					"step": 0.899399999999999,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						31,
+						17
+					],
+					"eff": 0.699999988079071,
+					"home": 45,
+					"key": "p:25",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 42.5000002980232
+				},
+				{
+					"cell": [
+						24,
+						48
+					],
+					"eat_wait": 28,
+					"eff": 0.899999998509884,
+					"home": 18,
+					"key": "p:26",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 27.8500000201166
+				},
+				{
+					"cell": [
+						23,
+						48
+					],
+					"eat_wait": 26,
+					"eff": 0.899999998509884,
+					"home": 13,
+					"key": "p:27",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						60,
+						41
+					],
+					"eff": 0.799999998509884,
+					"home": 21,
+					"key": "p:28",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": true,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 17.3714285922902
+				},
+				{
+					"cell": [
+						56,
+						29
+					],
+					"eff": 0.899999998509884,
+					"home": 12,
+					"key": "p:29",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 19.9645074682357
+				},
+				{
+					"cell": [
+						44,
+						19
+					],
+					"eff": 0.699999988079071,
+					"home": 11,
+					"key": "p:3",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						56,
+						29
+					],
+					"eff": 0.899999998509884,
+					"home": 12,
+					"key": "p:30",
+					"kind": "seat",
+					"path": [],
+					"step": 0.485199999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 13.2145074794115
+				},
+				{
+					"cell": [
+						24,
+						48
+					],
+					"eat_wait": 28,
+					"eff": 0.749999998509884,
+					"home": 28,
+					"key": "p:31",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 10.9166667277614
+				},
+				{
+					"cell": [
+						26,
+						48
+					],
+					"eat_wait": 28,
+					"eff": 0.699999988079071,
+					"home": 36,
+					"key": "p:32",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						47,
+						13
+					],
+					"eff": 0.899999998509884,
+					"home": 40,
+					"key": "p:35",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						31,
+						17
+					],
+					"eff": 0.899999998509884,
+					"home": 45,
+					"key": "p:36",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 7.80000008642673
+				},
+				{
+					"cell": [
+						59,
+						30
+					],
+					"eff": 0.799999998509884,
+					"home": 3,
+					"key": "p:37",
+					"kind": "seat",
+					"path": [
+						[
+							60,
+							29
+						],
+						[
+							60,
+							28
+						],
+						[
+							60,
+							27
+						],
+						[
+							60,
+							26
+						],
+						[
+							60,
+							25
+						],
+						[
+							60,
+							24
+						],
+						[
+							61,
+							23
+						],
+						[
+							61,
+							22
+						],
+						[
+							61,
+							21
+						],
+						[
+							61,
+							20
+						],
+						[
+							61,
+							19
+						],
+						[
+							61,
+							18
+						],
+						[
+							60,
+							18
+						],
+						[
+							59,
+							18
+						],
+						[
+							58,
+							18
+						],
+						[
+							57,
+							18
+						],
+						[
+							56,
+							18
+						],
+						[
+							55,
+							17
+						],
+						[
+							54,
+							16
+						],
+						[
+							53,
+							15
+						],
+						[
+							52,
+							14
+						],
+						[
+							51,
+							13
+						],
+						[
+							50,
+							13
+						],
+						[
+							49,
+							13
+						],
+						[
+							48,
+							13
+						],
+						[
+							47,
+							13
+						],
+						[
+							46,
+							13
+						],
+						[
+							45,
+							13
+						],
+						[
+							44,
+							13
+						],
+						[
+							44,
+							14
+						],
+						[
+							44,
+							15
+						],
+						[
+							44,
+							16
+						],
+						[
+							44,
+							17
+						],
+						[
+							44,
+							18
+						],
+						[
+							44,
+							19
+						]
+					],
+					"step": 0.6568,
+					"step_cost": 1.4142,
+					"task": {
+						"src": {
+							"kind": "dish",
+							"pos": [
+								44,
+								19
+							],
+							"uid": 11
+						},
+						"stage": "go",
+						"type": "eat"
+					},
+					"wait": 0,
+					"work": 29.5000000149012
+				},
+				{
+					"cell": [
+						17,
+						23
+					],
+					"eff": 0.849999998509884,
+					"home": 1,
+					"key": "p:38",
+					"kind": "seat",
+					"path": [
+						[
+							17,
+							22
+						],
+						[
+							17,
+							21
+						],
+						[
+							17,
+							20
+						],
+						[
+							17,
+							19
+						],
+						[
+							17,
+							18
+						],
+						[
+							17,
+							17
+						],
+						[
+							18,
+							17
+						],
+						[
+							19,
+							17
+						],
+						[
+							20,
+							17
+						],
+						[
+							21,
+							17
+						],
+						[
+							22,
+							17
+						],
+						[
+							23,
+							17
+						],
+						[
+							24,
+							17
+						],
+						[
+							24,
+							18
+						],
+						[
+							24,
+							19
+						],
+						[
+							24,
+							20
+						],
+						[
+							24,
+							21
+						],
+						[
+							24,
+							22
+						],
+						[
+							24,
+							23
+						],
+						[
+							24,
+							24
+						],
+						[
+							24,
+							25
+						],
+						[
+							24,
+							26
+						],
+						[
+							24,
+							27
+						],
+						[
+							24,
+							28
+						],
+						[
+							24,
+							29
+						],
+						[
+							24,
+							30
+						],
+						[
+							24,
+							31
+						],
+						[
+							24,
+							32
+						],
+						[
+							24,
+							33
+						],
+						[
+							24,
+							34
+						],
+						[
+							24,
+							35
+						],
+						[
+							24,
+							36
+						]
+					],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"around": true,
+						"mins": 189,
+						"type": "build",
+						"uid": 38
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						42,
+						27
+					],
+					"eff": 0.899999998509884,
+					"home": -1,
+					"key": "p:39",
+					"kind": "stroll",
+					"path": [],
+					"slow": 2.0,
+					"step": 1.49506666666667,
+					"step_cost": 2.0,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 2,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						61,
+						41
+					],
+					"eff": 0.999999998509884,
+					"home": 30,
+					"key": "p:40",
+					"kind": "seat",
+					"path": [],
+					"step": 0.8284,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 4.00000008344644
+				},
+				{
+					"cell": [
+						60,
+						41
+					],
+					"eff": 0.899999998509884,
+					"home": 21,
+					"key": "p:41",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"claim": true,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 15.9714285922902
+				},
+				{
+					"cell": [
+						53,
+						45
+					],
+					"eff": 0.849999998509884,
+					"home": 24,
+					"key": "p:42",
+					"kind": "seat",
+					"path": [],
+					"step": 0.141999999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 11.0666667203108
+				},
+				{
+					"cell": [
+						58,
+						31
+					],
+					"eff": 0.899999998509884,
+					"home": 3,
+					"key": "p:43",
+					"kind": "seat",
+					"path": [
+						[
+							57,
+							32
+						],
+						[
+							56,
+							33
+						],
+						[
+							55,
+							33
+						],
+						[
+							54,
+							33
+						],
+						[
+							53,
+							33
+						]
+					],
+					"step": 0.727799999999999,
+					"step_cost": 1.4142,
+					"task": {
+						"stage": "go",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						31,
+						18
+					],
+					"eff": 0.95,
+					"home": 46,
+					"key": "p:44",
+					"kind": "seat",
+					"path": [],
+					"step": 0.899399999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 45.75
+				},
+				{
+					"cell": [
+						34,
+						13
+					],
+					"eff": 0.9,
+					"home": 46,
+					"key": "p:45",
+					"kind": "seat",
+					"path": [
+						[
+							35,
+							13
+						],
+						[
+							36,
+							13
+						],
+						[
+							37,
+							14
+						],
+						[
+							38,
+							15
+						],
+						[
+							39,
+							16
+						],
+						[
+							40,
+							17
+						],
+						[
+							41,
+							18
+						],
+						[
+							42,
+							18
+						],
+						[
+							43,
+							19
+						],
+						[
+							44,
+							19
+						]
+					],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"src": {
+							"kind": "dish",
+							"pos": [
+								44,
+								19
+							],
+							"uid": 11
+						},
+						"stage": "go",
+						"type": "eat"
+					},
+					"wait": 0,
+					"work": 3.30000000000006
+				},
+				{
+					"cell": [
+						61,
+						41
+					],
+					"eff": 1.0,
+					"home": 30,
+					"key": "p:46",
+					"kind": "seat",
+					"path": [],
+					"step": 0.485199999999999,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 6.0
+				},
+				{
+					"cell": [
+						57,
+						29
+					],
+					"eff": 0.95,
+					"home": 19,
+					"key": "p:5",
+					"kind": "seat",
+					"path": [],
+					"step": 1.0,
+					"step_cost": 1.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 1.47857142857144
+				},
+				{
+					"cell": [
+						61,
+						28
+					],
+					"eff": 0.699999988079071,
+					"home": -1,
+					"key": "p:6",
+					"kind": "stroll",
+					"path": [
+						[
+							61,
+							29
+						],
+						[
+							61,
+							30
+						],
+						[
+							62,
+							31
+						],
+						[
+							62,
+							32
+						],
+						[
+							62,
+							33
+						],
+						[
+							62,
+							34
+						],
+						[
+							63,
+							35
+						],
+						[
+							64,
+							36
+						],
+						[
+							64,
+							37
+						],
+						[
+							64,
+							38
+						],
+						[
+							64,
+							39
+						],
+						[
+							64,
+							40
+						],
+						[
+							64,
+							41
+						],
+						[
+							63,
+							41
+						],
+						[
+							62,
+							41
+						],
+						[
+							61,
+							42
+						],
+						[
+							60,
+							42
+						]
+					],
+					"slow": 2.0,
+					"step": 0.970399999999999,
+					"step_cost": 2.0,
+					"task": {
+						"type": "stroll"
+					},
+					"wait": 9,
+					"work": 0.0
+				},
+				{
+					"cell": [
+						41,
+						26
+					],
+					"eff": 0.999999998509884,
+					"home": 18,
+					"key": "p:7",
+					"kind": "seat",
+					"path": [],
+					"step": 0.8284,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 17.0000000342726
+				},
+				{
+					"cell": [
+						51,
+						41
+					],
+					"eff": 0.899999998509884,
+					"home": 9,
+					"key": "p:8",
+					"kind": "seat",
+					"path": [],
+					"step": 0.717933333333332,
+					"step_cost": 1.0,
+					"task": {
+						"claim": false,
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 6.01428576345955
+				},
+				{
+					"cell": [
+						32,
+						26
+					],
+					"eff": 1.0,
+					"home": 20,
+					"key": "p:9",
+					"kind": "seat",
+					"path": [],
+					"step": 0.0,
+					"step_cost": 0.0,
+					"task": {
+						"stage": "work",
+						"type": "produce"
+					},
+					"wait": 0,
+					"work": 0.0
+				}
+			],
+			"history": {
+				"beast_sinew": [
+					-6,
+					0,
+					0,
+					-2,
+					6,
+					0,
+					0
+				],
+				"brick": [
+					28,
+					-25,
+					-4,
+					-8,
+					36,
+					10,
+					-17
+				],
+				"faded_scripture": [
+					0,
+					0,
+					0,
+					16,
+					0,
+					-4,
+					0
+				],
+				"flour": [
+					0,
+					3,
+					-3
+				],
+				"grain": [
+					8,
+					6,
+					-5,
+					-11,
+					-21,
+					-10,
+					41
+				],
+				"ledger_scrap": [
+					-9,
+					0,
+					0,
+					-2,
+					0,
+					14,
+					8
+				],
+				"meat": [
+					-3,
+					-6,
+					0,
+					0,
+					15,
+					-15,
+					0
+				],
+				"ore": [
+					24,
+					33
+				],
+				"ore_husk": [
+					0,
+					0,
+					0,
+					0,
+					8,
+					0,
+					0
+				],
+				"plank": [
+					-8,
+					-23,
+					16,
+					23,
+					25,
+					34,
+					29
+				],
+				"realm_mark": [
+					-1,
+					0,
+					0,
+					1,
+					1,
+					0,
+					0
+				],
+				"soul_ash": [
+					0,
+					0,
+					0,
+					0,
+					0,
+					0,
+					0
+				],
+				"steel": [
+					0,
+					0,
+					5,
+					0,
+					5,
+					7,
+					-8
+				],
+				"stone": [
+					44,
+					16,
+					-4,
+					-11,
+					-27,
+					-11,
+					-18
+				],
+				"wood": [
+					-14,
+					41,
+					63,
+					-36,
+					-32,
+					-47,
+					46
+				]
+			},
+			"incoming": {},
+			"keep_goal": {
+				"brick": 51,
+				"plank": 40
+			},
+			"seen": [
+				"wood",
+				"stone",
+				"grain",
+				"meat",
+				"beast_sinew",
+				"steel",
+				"ore_husk",
+				"realm_mark",
+				"ledger_scrap",
+				"brick",
+				"plank",
+				"faded_scripture",
+				"soul_ash",
+				"flour",
+				"ore",
+				"fruit"
+			],
+			"stock": {
+				"beast_sinew": 4,
+				"brick": 41,
+				"faded_scripture": 15,
+				"fruit": 7,
+				"grain": 99,
+				"ledger_scrap": 25,
+				"ore": 72,
+				"ore_husk": 9,
+				"plank": 71,
+				"realm_mark": 2,
+				"soul_ash": 3,
+				"steel": 11,
+				"stone": 10,
+				"wood": 61
+			},
+			"ticket": 355,
+			"today_in": {
+				"brick": 26,
+				"fruit": 9,
+				"grain": 36,
+				"ore": 15,
+				"plank": 10,
+				"stone": 112,
+				"wood": 131
+			},
+			"today_out": {
+				"beast_sinew": 4,
+				"brick": 23,
+				"fruit": 2,
+				"grain": 25,
+				"ledger_scrap": 4,
+				"plank": 73,
+				"steel": 5,
+				"stone": 103,
+				"wood": 122
+			}
+		},
+		"lord_hunger_days": 0,
+		"map_id": "home_ruins_96",
+		"masterwork_day": -1,
+		"meal_line": 50,
+		"minute": 605,
+		"next_uid": 49,
+		"night_sites": [],
+		"one_clinic": true,
+		"orders": [],
+		"pick_sort": "power",
+		"pinned": [
+			"",
+			""
+		],
+		"plots": true,
+		"prev_amounts": {
+			"ash_fur": 3,
+			"blood": 250,
+			"bone": 9,
+			"brick": 38,
+			"food": 103,
+			"gold": 592,
+			"gold_tooth_shard": 1,
+			"herb": 0,
+			"hide": 34,
+			"ore": 57,
+			"plank": 134,
+			"silver_shard": 6,
+			"steel": 16,
+			"stone": 1,
+			"temper_stone": 2,
+			"tool": 1,
+			"wolf_fang": 21,
+			"wood": 52
+		},
+		"quests": {
+			"active": [
+				{
+					"id": "hungry_meat",
+					"progress": 0.0,
+					"ready": false,
+					"uid": 1.0,
+					"who": "resident",
+					"who_id": 11.0,
+					"who_name": "페트라"
+				},
+				{
+					"id": "wolf_pack",
+					"progress": 0.0,
+					"ready": false,
+					"uid": 4.0,
+					"who": "resident",
+					"who_id": 4.0,
+					"who_name": "엘시"
+				}
+			],
+			"built_before": false,
+			"discounts": {},
+			"done": 3,
+			"failed": 0,
+			"first": true,
+			"fresh": false,
+			"history": {
+				"bakery_build": {
+					"day": 10.0,
+					"status": "done"
+				},
+				"elite_ghoul": {
+					"day": 12.0,
+					"status": "done"
+				},
+				"lost_family": {
+					"day": 10.0,
+					"status": "done"
+				}
+			},
+			"named_joined": 0,
+			"offers": [],
+			"recruit_active": {
+				"id": "rc_blacksmith",
+				"name": "볼크",
+				"path": "hard",
+				"progress": 0.0,
+				"ready": false,
+				"uid": 5.0
+			},
+			"recruit_done": [
+				"rc_tax_officer"
+			],
+			"recruit_gone": [
+				"rc_tax_officer"
+			],
+			"recruit_offer": {},
+			"recruit_since": 8,
+			"seq": 7,
+			"star5_done": false
+		},
+		"reasons": {
+			"baron_seen": true,
+			"blockade": "",
+			"cough": "",
+			"defense_advice": "done",
+			"relic_queue": [],
+			"relics_seen": [
+				2
+			],
+			"temp_market_day": 0,
+			"vanguard": "held"
+		},
+		"research": {
+			"clock": 19325,
+			"current": "temper",
+			"done": [
+				"farming",
+				"home_expand_1",
+				"woodwork",
+				"bellows",
+				"kiln",
+				"store_mid",
+				"refine_1",
+				"home_improve_1",
+				"millstone",
+				"trade",
+				"oven",
+				"blood_jar",
+				"mine_shaft",
+				"tavern",
+				"home_improve_2",
+				"refine_2",
+				"mass_housing",
+				"inn_1",
+				"blood_altar",
+				"harvest_1",
+				"harvest_2",
+				"care",
+				"forage"
+			],
+			"left_min": 586.0,
+			"level": 1,
+			"open": true,
+			"smithy_research": true,
+			"unseen": false,
+			"visited": true
+		},
+		"road_kinds": {},
+		"roads": [
+			"29,35",
+			"30,35",
+			"31,35",
+			"32,35",
+			"33,35",
+			"34,35",
+			"35,35",
+			"36,35",
+			"37,35",
+			"38,35",
+			"39,35",
+			"40,35",
+			"41,35",
+			"42,35",
+			"43,35",
+			"44,35",
+			"45,35",
+			"46,35",
+			"47,35",
+			"48,35",
+			"49,35",
+			"50,35",
+			"51,35",
+			"52,35",
+			"53,35",
+			"54,35",
+			"54,33",
+			"54,34"
+		],
+		"ruin_searches": {
+			"plot_1": 0,
+			"plot_2": 0,
+			"plot_3": 0,
+			"plot_4": 0,
+			"ruin_1": 1,
+			"ruin_10": 1,
+			"ruin_11": 1,
+			"ruin_2": 1,
+			"ruin_3": 1,
+			"ruin_4": 1,
+			"ruin_5": 1,
+			"ruin_6": 1,
+			"ruin_7": 1,
+			"ruin_8": 1,
+			"ruin_9": 1
+		},
+		"rule_scale": 21,
+		"scale_from": 21,
+		"scale_ledger": {},
+		"secret": {
+			"accomplice_day": 0,
+			"band_seen": 5,
+			"baron_report": "",
+			"bounty_scraps": 0,
+			"clerk_hint": "",
+			"counted": [],
+			"crowd_paid": false,
+			"crusade_day": -1,
+			"embraced": false,
+			"estate_name": "테스트1",
+			"fake_hunt_days": [],
+			"fake_hunt_pending": 0,
+			"high_seen_day": 13,
+			"hunters_count": 0,
+			"hunters_rest_until": 0,
+			"hunters_tonight": false,
+			"hunters_warned_day": -1,
+			"last_trial_day": -100,
+			"ledger": {
+				"끄나풀": -5,
+				"밤 (나그네 · 사냥)": 3,
+				"영주의 동상": -10
+			},
+			"ledger_from": 58,
+			"open_secret": false,
+			"statue_done": true,
+			"tithe_day": -1,
+			"trial": {},
+			"trials_done": 0,
+			"ultimatum_done": false,
+			"well_done": false,
+			"wolf_day": -100,
+			"wolf_den_used": false,
+			"wolf_offered": false,
+			"wolf_pick": "",
+			"wolf_traded": false
+		},
+		"shop": {
+			"deals": {
+				"deal_hired": 2
+			},
+			"discount_used": true,
+			"flag_day": -9,
+			"market": {
+				"contract": {},
+				"fair_extra": {},
+				"glut": {
+					"id": "stone",
+					"mult": 0.6
+				},
+				"period_start_day": 12,
+				"regular": false,
+				"sold_day": 13,
+				"sold_today": {
+					"plank": 5
+				},
+				"streak": 0,
+				"wanted": [
+					{
+						"id": "bread",
+						"mult": 1.8
+					},
+					{
+						"id": "wood",
+						"mult": 1.5
+					}
+				]
+			},
+			"state": "unlocked",
+			"stock": [
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 1,
+					"id": "steel_focus",
+					"kind": "gear",
+					"left": 1,
+					"price": 191
+				},
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "deal_blood",
+					"kind": "deal",
+					"left": 1,
+					"price": 100
+				},
+				{
+					"amount": 1,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "deal_hired",
+					"kind": "deal",
+					"left": 0,
+					"price": 180
+				},
+				{
+					"amount": 1,
+					"count": 3,
+					"festival": false,
+					"grade": 0,
+					"id": "potion_small",
+					"kind": "item",
+					"left": 3,
+					"price": 15
+				},
+				{
+					"amount": 20,
+					"count": 2,
+					"festival": false,
+					"grade": 0,
+					"id": "wood",
+					"kind": "bundle",
+					"left": 2,
+					"price": 30
+				},
+				{
+					"amount": 20,
+					"count": 2,
+					"festival": false,
+					"grade": 0,
+					"id": "stone",
+					"kind": "bundle",
+					"left": 2,
+					"price": 40
+				},
+				{
+					"amount": 3,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "beast_sinew",
+					"kind": "bundle",
+					"left": 1,
+					"price": 30
+				},
+				{
+					"amount": 3,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "ledger_scrap",
+					"kind": "bundle",
+					"left": 1,
+					"price": 30
+				},
+				{
+					"amount": 6,
+					"count": 1,
+					"festival": false,
+					"grade": 0,
+					"id": "herb",
+					"kind": "bundle",
+					"left": 1,
+					"price": 30
+				}
+			],
+			"stock_day": 13,
+			"visit_day": -1
+		},
+		"site_seq": 216,
+		"sleep_now": [
+			-1,
+			0
+		],
+		"slept_day": 13,
+		"stage": 2,
+		"strong_kills": 3,
+		"suspicion": 46,
+		"today_snaps": [
+			{
+				"ash_fur": 3,
+				"blood": 250,
+				"bone": 9,
+				"brick": 38,
+				"food": 103,
+				"gold": 592,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 57,
+				"plank": 134,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 1,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 52
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 38,
+				"food": 98,
+				"gold": 494,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 59,
+				"plank": 138,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 9,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 58
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 41,
+				"food": 99,
+				"gold": 516,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 60,
+				"plank": 142,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 17,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 66
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 43,
+				"food": 102,
+				"gold": 461,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 62,
+				"plank": 94,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 22,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 81
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 44,
+				"food": 102,
+				"gold": 468,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 63,
+				"plank": 79,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 27,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 67
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 50,
+				"food": 105,
+				"gold": 465,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 64,
+				"plank": 79,
+				"silver_shard": 6,
+				"steel": 16,
+				"stone": 19,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 59
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 45,
+				"food": 100,
+				"gold": 461,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 66,
+				"plank": 71,
+				"silver_shard": 6,
+				"steel": 14,
+				"stone": 7,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 36
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 50,
+				"food": 98,
+				"gold": 480,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 66,
+				"plank": 71,
+				"silver_shard": 6,
+				"steel": 14,
+				"stone": 9,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 43
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 51,
+				"food": 103,
+				"gold": 499,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 68,
+				"plank": 71,
+				"silver_shard": 6,
+				"steel": 14,
+				"stone": 17,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 56
+			},
+			{
+				"ash_fur": 3,
+				"blood": 208,
+				"bone": 9,
+				"brick": 51,
+				"food": 108,
+				"gold": 518,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 70,
+				"plank": 71,
+				"silver_shard": 6,
+				"steel": 14,
+				"stone": 30,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 74
+			},
+			{
+				"ash_fur": 3,
+				"blood": 163,
+				"bone": 9,
+				"brick": 41,
+				"food": 109,
+				"gold": 491,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 72,
+				"plank": 71,
+				"silver_shard": 6,
+				"steel": 11,
+				"stone": 10,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 60
+			}
+		],
+		"unlocks": {
+			"blueprint_news": [],
+			"counts": {
+				"companions": 5
+			},
+			"events": [
+				"night_return",
+				"first_cook",
+				"fang"
+			],
+			"fresh": [
+				"flowerbed",
+				"statue",
+				"well",
+				"fountain",
+				"plaza",
+				"quest_board"
+			],
+			"got": [
+				"wood",
+				"stone",
+				"meat",
+				"beast_sinew",
+				"hide",
+				"wolf_fang",
+				"grain",
+				"steel",
+				"whetstone",
+				"ore_husk",
+				"realm_mark",
+				"ledger_scrap",
+				"ash_fur",
+				"brick",
+				"plank",
+				"faded_scripture",
+				"soul_ash",
+				"silver_shard",
+				"tool",
+				"temper_stone",
+				"potion_small",
+				"bone",
+				"flour",
+				"herb",
+				"ore",
+				"gold_tooth_shard",
+				"fruit"
+			],
+			"opened": [
+				"canteen",
+				"hovel",
+				"lumber_yard",
+				"quarry",
+				"flowerbed",
+				"storehouse",
+				"statue",
+				"well",
+				"hunters_guild",
+				"farm",
+				"house",
+				"sawmill",
+				"smithy",
+				"fountain",
+				"brick_kiln",
+				"mill",
+				"shop",
+				"bakery",
+				"mine",
+				"tavern",
+				"lord_statue",
+				"plaza",
+				"quest_board",
+				"tax_office",
+				"dormitory",
+				"herb_hut",
+				"forager_hut"
+			],
+			"peak": {
+				"ash_fur": 3,
+				"beast_sinew": 17,
+				"bone": 9,
+				"brick": 90,
+				"faded_scripture": 19,
+				"flour": 3,
+				"fruit": 7,
+				"gold_tooth_shard": 1,
+				"grain": 99,
+				"herb": 6,
+				"hide": 34,
+				"ledger_scrap": 29,
+				"meat": 33,
+				"ore": 72,
+				"ore_husk": 9,
+				"plank": 150,
+				"potion_small": 2,
+				"realm_mark": 2,
+				"silver_shard": 5,
+				"soul_ash": 3,
+				"steel": 29,
+				"stone": 72,
+				"temper_stone": 2,
+				"tool": 1,
+				"whetstone": 1,
+				"wolf_fang": 31,
+				"wood": 138
+			},
+			"stage_line": true
+		},
+		"veil_freebie_used": false,
+		"wages": {
+			"bonus_days": 0,
+			"empire_debt": 0,
+			"empire_since": -1,
+			"history": [
+				{
+					"day": 7,
+					"net": 127
+				},
+				{
+					"day": 8,
+					"net": 114
+				},
+				{
+					"day": 9,
+					"net": 79
+				},
+				{
+					"day": 10,
+					"net": 91
+				},
+				{
+					"day": 11,
+					"net": 443
+				},
+				{
+					"day": 12,
+					"net": 289
+				}
+			],
+			"light_days": 0,
+			"off_day": 13,
+			"off_uids": [],
+			"pay_rule": "normal",
+			"pending": false,
+			"rate": "normal",
+			"strike": {},
+			"sup_debt": {},
+			"today": {
+				"contract": 0,
+				"detail": {
+					"sale": {
+						"판자 10개": 82
+					},
+					"spent": {
+						"건설": 60,
+						"상점에서 산 것": 159,
+						"연구": 45
+					},
+					"tax": {
+						"장부소": 200
+					}
+				},
+				"other": 0,
+				"sale": 82,
+				"spent": 264,
+				"tax": 200
+			},
+			"wage_from_day": 9,
+			"yesterday": {
+				"contract": 0,
+				"detail": {
+					"other": {
+						"그 밖에": 40,
+						"밤 전리품": 219
+					},
+					"spent": {
+						"건설": 189,
+						"계약금": 30
+					},
+					"tax": {
+						"장부소": 149
+					}
+				},
+				"other": 259,
+				"sale": 0,
+				"spent": 219,
+				"tax": 149
+			}
+		},
+		"work_hours": 16,
+		"yesterday_snaps": [
+			{
+				"ash_fur": 3,
+				"blood": 250,
+				"bone": 9,
+				"brick": 55,
+				"food": 135,
+				"gold": 512,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 24,
+				"plank": 105,
+				"silver_shard": 5,
+				"steel": 24,
+				"stone": 19,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 6
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 68,
+				"food": 142,
+				"gold": 419,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 25,
+				"plank": 117,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 23,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 17
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 63,
+				"food": 145,
+				"gold": 407,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 27,
+				"plank": 114,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 19,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 12
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 67,
+				"food": 146,
+				"gold": 413,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 28,
+				"plank": 117,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 6,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 3
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 69,
+				"food": 139,
+				"gold": 420,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 31,
+				"plank": 119,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 8,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 2
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 72,
+				"food": 138,
+				"gold": 426,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 33,
+				"plank": 127,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 9,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 5
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 77,
+				"food": 136,
+				"gold": 433,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 36,
+				"plank": 139,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 10,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 9
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 83,
+				"food": 136,
+				"gold": 439,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 38,
+				"plank": 149,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 10,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 9
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 88,
+				"food": 134,
+				"gold": 445,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 40,
+				"plank": 149,
+				"silver_shard": 5,
+				"steel": 29,
+				"stone": 10,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 24
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 60,
+				"food": 135,
+				"gold": 279,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 43,
+				"plank": 76,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 11,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 26
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 66,
+				"food": 131,
+				"gold": 294,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 44,
+				"plank": 83,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 10,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 26
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 68,
+				"food": 131,
+				"gold": 309,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 46,
+				"plank": 91,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 14,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 27
+			},
+			{
+				"ash_fur": 3,
+				"blood": 220,
+				"bone": 9,
+				"brick": 68,
+				"food": 128,
+				"gold": 325,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 48,
+				"plank": 102,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 22,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 27
+			},
+			{
+				"ash_fur": 3,
+				"blood": 215,
+				"bone": 9,
+				"brick": 68,
+				"food": 127,
+				"gold": 341,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 50,
+				"plank": 112,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 29,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 33
+			},
+			{
+				"ash_fur": 3,
+				"blood": 215,
+				"bone": 9,
+				"brick": 68,
+				"food": 119,
+				"gold": 357,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 52,
+				"plank": 115,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 39,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 32
+			},
+			{
+				"ash_fur": 3,
+				"blood": 215,
+				"bone": 9,
+				"brick": 68,
+				"food": 117,
+				"gold": 373,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 54,
+				"plank": 123,
+				"silver_shard": 5,
+				"steel": 20,
+				"stone": 50,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 34
+			},
+			{
+				"ash_fur": 3,
+				"blood": 215,
+				"bone": 9,
+				"brick": 38,
+				"food": 112,
+				"gold": 373,
+				"gold_tooth_shard": 1,
+				"herb": 0,
+				"hide": 34,
+				"ore": 57,
+				"plank": 134,
+				"silver_shard": 5,
+				"steel": 16,
+				"stone": 1,
+				"temper_stone": 2,
+				"tool": 1,
+				"wolf_fang": 21,
+				"wood": 32
+			}
+		]
+	},
+	"thirst_gauge": 40.0,
+	"training": {
+		"boss_skills": 3,
+		"cards": {
+			"lord": [
+				"dh_bless",
+				"dh_stroke",
+				"dh_veil",
+				"dh_mist",
+				"dh_tether"
+			]
+		},
+		"hearts": {
+			"e_t5": "evolve:dh_stroke",
+			"n_t5": "evolve:dh_mist",
+			"s_t5": "evolve:dh_tether"
+		},
+		"lord_loadout": [
+			"dh_bless",
+			"dh_stroke",
+			"dh_veil",
+			"dh_tether"
+		],
+		"lord_refines": {
+			"dh_stroke": {
+				"cd": 0,
+				"pow": 1
+			},
+			"dh_veil": {
+				"cd": 1,
+				"pow": 0
+			},
+			"snatch": {
+				"cd": 1,
+				"pow": 1
+			}
+		},
+		"skill_done": {
+			"lord": 9
+		},
+		"skill_offer": {}
+	},
+	"version": 2
+}

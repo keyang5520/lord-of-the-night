@@ -245,6 +245,39 @@ func has_act2_trial() -> bool:
 	return FileAccess.file_exists(user_file(ACT2_SAVES + "save.json"))
 
 
+const MY_SAVES: String = "my_act1_"
+## 사람이 직접 1막을 끝낸 판 (2027-01-02, 13일 10시 05분의 저장 그대로)
+const MY_ACT1_END: String = "res://data/run/my_act1_end.json"
+
+
+## 타이틀 「내가 끝낸 판」: 직접 논 판의 1막 끝에서. ending = 남작을 이긴 밤의 엔딩부터, 아니면 저장한 13일 아침 그대로.
+## 저장은 본편 · 시험판과 따로. 저장 판이 바뀌어 못 열면 false
+func start_my_act1_end(ending: bool) -> bool:
+	use_saves(MY_SAVES)
+	if not load_run(MY_ACT1_END):
+		use_saves("")
+		return false
+	if ending:  # begin_act2가 적어 둔 것을 되돌림: 엔딩을 다시 보고 고르면 13일 새벽부터
+		for key: String in run.field_flags.keys():
+			if key == Flags.ACT2 or key == Flags.ACT1_ENDING_SEEN or key.begins_with(Flags.ACT2_SCENE) or key.begins_with(Flags.ACT1_BARON):
+				run.field_flags.erase(key)
+		run.act_over = "won:east"
+	save_dawn()
+	return true
+
+
+func continue_my_act1_end() -> bool:
+	use_saves(MY_SAVES)
+	if load_run():
+		return true
+	use_saves("")
+	return false
+
+
+func has_my_act1_end() -> bool:
+	return FileAccess.file_exists(user_file(MY_SAVES + "save.json"))
+
+
 ## 새 게임의 맨 앞: 시작 전투 「붉은달 성의 밤」을 아직 안 끝냈나. 도중에 껐다 켜면 그 전투 처음부터
 const OPENING_BATTLE: String = "res://data/encounters/dark/opening.tres"
 const OPENING_DUE: String = "opening_battle"
