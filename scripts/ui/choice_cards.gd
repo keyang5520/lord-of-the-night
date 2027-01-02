@@ -86,7 +86,7 @@ func _card(choice: Dictionary, width: float, short: bool, bright: bool) -> Butto
 	for note: String in look.notes:
 		var bad: bool = (Act2Plan.CARD.losses as Array).any(func(w: String) -> bool: return note.contains(w))
 		var tint: Color = (CozyTheme.BAD if bad else CozyTheme.GOOD) if bright else (MoonTheme.BLOOD_HI if bad else MoonTheme.DONE)
-		box.add_child(_line(("− " if bad else "＋ ") + note, TEXT, tint, inner))
+		box.add_child(_line(("" if String(look.sub) != "" else ("− " if bad else "＋ ")) + note, TEXT, tint, inner))
 	DayKit.let_through(card)
 	var fit := func() -> void: card.custom_minimum_size = Vector2(width, pad.get_combined_minimum_size().y)
 	pad.minimum_size_changed.connect(fit)
