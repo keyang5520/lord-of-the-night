@@ -20,6 +20,7 @@ const HEARD: String = "heard:"  # 소문으로 들은 숨은 자리
 const MAP: String = "map:"  # 지도로 아는 숨은 자리
 const USED: String = "used:"  # 다 쓴 자리
 const TWIG_TAKEN: String = "twig_taken:"  # 잔가지 보상을 가져감
+const BOSS_MET: String = "boss_met:"  # 등장 연출을 본 보스 (다음엔 짧게, 뒤에 적 id)
 
 # 영지 (뒤에 영지 id)
 const GATE: String = "gate:"  # 문지기를 쓰러뜨림
