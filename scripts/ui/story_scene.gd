@@ -161,6 +161,7 @@ func _process(delta: float) -> void:
 
 ## 입력은 여기서 다 받음 (영지 단축키 · 지도 클릭보다 먼저)
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if _done or not is_visible_in_tree():
 		return
 	if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -174,7 +175,7 @@ func _input(event: InputEvent) -> void:
 		advance()
 	elif not (event is InputEventKey or event is InputEventMouseButton or event is InputEventJoypadButton):
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 
 
 func typing_done() -> bool:

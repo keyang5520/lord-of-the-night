@@ -253,6 +253,7 @@ func _finish(name: String) -> void:
 
 ## 입력은 여기서 먼저 받음 (영지 단축키 · 지도 클릭은 막음). 고를 버튼 위 클릭은 버튼이 받게 둠
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if _done or not is_visible_in_tree():
 		return
 	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point((event as InputEventMouse).position):
@@ -265,4 +266,4 @@ func _input(event: InputEvent) -> void:
 		advance()
 	elif not (event is InputEventKey or event is InputEventMouseButton):
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()

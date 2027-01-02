@@ -94,11 +94,12 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if closed or ConfirmBox.is_open() or not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if event.is_pressed() and not event.is_echo() and event.is_action_pressed("ui_cancel"):
 		_back()
-	get_viewport().set_input_as_handled()  # 메뉴 뒤 화면의 단축키는 안 받음
+	view.set_input_as_handled()  # 메뉴 뒤 화면의 단축키는 안 받음
 
 
 func close() -> void:

@@ -142,24 +142,25 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if is_instance_valid(_box):  # 고르기 · 창: 글자 입력 · 버튼에 맡기고 Esc만 막음
 		if event.is_action_pressed("ui_cancel"):
-			get_viewport().set_input_as_handled()
+			view.set_input_as_handled()
 		elif not _box.visible and event.is_action_pressed("ui_accept"):  # 찍히는 중: 마저 보이고 고르기
 			_advance_say()
-			get_viewport().set_input_as_handled()
+			view.set_input_as_handled()
 		return
 	if event.is_echo() or not event.is_pressed():
 		return
 	if event.is_action_pressed("ui_cancel"):
 		skip()
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 	elif event.is_action_pressed("ui_accept") or (event is InputEventKey and (event as InputEventKey).keycode == KEY_SPACE):
 		if data.click_ends:
 			skip()
 		else:
 			_advance_say()
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 
 
 ## 끝 상태로 바로 (연구대 놓임 · 지하실 지도). 화면 쪽 정리는 finished를 받은 territory_scene이

@@ -289,15 +289,16 @@ func _show_mask() -> void:
 
 ## 바깥을 누르면 접힘 (지도 빈 곳 · 다른 버튼). 누름은 그대로 아래로 (먹지 않음). Esc = 접힘
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if not is_open() or ConfirmBox.is_open():
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
 		if not (status.visible and status.back()):  # 격자면 정보로, 아니면 다 접힘
 			close()
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if window_up() and event is InputEventKey and _key(event):
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
