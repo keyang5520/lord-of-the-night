@@ -91,6 +91,8 @@ func _test_tale() -> void:
 	run.defense.start_hunters({})
 	_check((run.defense.hunters.waves as Array).size() == 3 and run.defense.defense_title() == "이졸데의 기사단", "세 웨이브")
 	var encounter: EncounterData = run.defense.hunters_encounter()
+	var last: Callable = func(denied: bool, mirrored: bool) -> Array: return Act2Plan.reveal_waves({}, denied, mirrored)[2].enemies
+	_check(last.call(false, false).has("hunter_knight") and last.call(true, false).has("hunter_knight") and not last.call(false, true).has("hunter_knight"), "거울이 말한 판만 마지막 웨이브의 기사가 안 옴")
 	_check(Array(encounter.hands).has("revealed") and Array(encounter.hands).has("leash"), "공개 뒤 규칙 · 새 스킬 %s" % [encounter.hands])
 	for i in 3:
 		run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)

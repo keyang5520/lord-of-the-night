@@ -296,6 +296,25 @@ func _test_share() -> void:
 	_check(Act2Plan.goods_line(run, "west").contains("나무 6") and Act2Plan.goods_line(run, "west").contains("세우면 나무 18"), "카드: %s" % Act2Plan.goods_line(run, "west").replace("\n", " / "))
 	Act2Plan.card_act(run, "west", "keep:" + String(run.hunter_list[0].id))
 	_check(Act2Plan.goods_line(run, "west").contains("나무 18") and not Act2Plan.goods_line(run, "west").contains("세우면"), "지킴이가 서면 다 들어오는 양만")
+	run.territory.gain("grain", 20)
+	_check(Act2Plan.card_act(run, "west", "polish") != "" and not _has(run, "west", "polish"), "점령한 땅의 등을 하루 한 번 닦음")
+	run.run_day()
+	_check(Act2Plan.stills(run) == (["west", "west"] as Array[String]), "그 밤은 붉은 갓 두 번 %s" % [Act2Plan.stills(run)])
+	Act2Plan.use_still(run)
+	_check(Act2Plan.stills(run).size() == 1, "하나 쓰면 하나 남음")
+	Act2Plan.use_still(run)
+	_check(Act2Plan.stills(run).is_empty(), "둘 다 씀")
+	_check(not _has(_day(20, {"west": "occupy"}, 0, true), "west", "polish"), "행렬이 오는 날에는 못 닦음")
+	run = _day(21, {"west": "ally", "south": "ally", "north": "ally"}, 0, true)
+	for realm: String in Act2Plan.ORDER:
+		run.field_flags[Flags.ACT2_ASK + realm] = (Act2Plan.land(realm).asks as Array).size()
+	var came: Array[String] = []
+	for i in 4:
+		came.append(Act2Plan.helper(run.field_flags, 21))
+		run.field_flags[Flags.ACT2_HELPED + ":" + came[-1]] = 21
+	_check(came == (["west", "south", "north", ""] as Array[String]) and Act2Plan.helper(run.field_flags, 22) == "west", "이웃마다 밤에 한 번씩 도우러 옴 %s" % [came])
+	_check(not String(Act2Plan.after_options(run.field_flags, "north")[1].label).contains("행렬"), "행렬이 안 오는 북쪽의 동맹 글에는 행렬이 없음")
+	run = _day(0, {"west": "occupy", "south": "ally"}, 0, true)
 	var gold: int = run.territory.gold
 	_check(Act2Plan.card_act(run, "south", "ask") != "" and run.territory.gold == gold - 22, "부탁에는 작은 값")
 	run.territory.stone = 0
@@ -411,6 +430,22 @@ func _test_toll() -> void:
 	_check(Act2Plan.power(run, "south") == 3 and Act2Plan.power(run, "west") == 0, "동맹은 셋을 보탬")
 	run.field_flags[Flags.ACT2_KEEP + "west"] = String(run.hunter_list[0].id)
 	_check(Act2Plan.power(run, "west") == int(run.hunter_list[0].star) + 1, "점령지는 지킴이가 서면 하나 더")
+	run = _day(22, {"west": "occupy", "south": "ally"}, 0, true)
+	var usual: int = Act2Plan.need(run, "south", 22)
+	_check(String(Act2Plan.card_actions(run, "west").filter(func(a: Dictionary) -> bool: return String(a.id) == "go:west")[0].tip).contains("필요한 힘 +1"), "두 땅에 오는 밤: 단추가 미리 알림")
+	Act2Plan.card_act(run, "west", "go:west")
+	_check(Act2Plan.need(run, "south", 22) == usual + 1 and Act2Plan.need(run, "west", 22) == usual, "내가 간 사이 다른 땅은 하나 더 필요")
+	run.field_flags[Flags.ACT2_RAID + "west"] = true
+	run.field_flags[Flags.ACT2_KEEP + "south"] = String(run.hunter_list[0].id)
+	run.hunter_list[0]["star"] = usual - 3  # 동맹 3을 보태면 꼭 그날의 값: 내가 안 갔으면 막았을 힘
+	Act2Plan.dawn(run, notes)
+	_check(Act2Plan.card_state(run, "south") == "taken" and Act2Plan.card_state(run, "west") == "occupy", "새벽의 셈도 같음: 서쪽은 지키고 남쪽은 빼앗김")
+	run = _day(20, {"west": "occupy"}, 0, true)
+	var first: int = Act2Plan.need(run, "west", 20)
+	var later: int = Act2Plan.need(run, "west", 22)
+	run.field_flags[Flags.ACT2_REVEAL] = "denied"
+	_check(Act2Plan.need(run, "west", 20) == first - 2 and Act2Plan.need(run, "west", 22) == later, "부인한 판은 첫 행렬만 약함")
+	run = _day(21, {"west": "occupy", "south": "ally"}, 0, true)
 	run.field_flags[Flags.ACT2_EASED] = 1
 	run.field_flags[Flags.ACT2_PREP + "west"] = true
 	_check(Act2Plan.fort_light(run.field_flags) == 0, "요새에서 진 밤과 첫 준비는 빛을 하나씩 줄임")
