@@ -319,6 +319,7 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 	if led:  # 2막의 강적: 목록의 어디에 있든 대장 자리에 서고, 무대 역할은 안 덮어씀 (부하가 대장이 되지 않게)
 		var chiefs: Array[UnitData] = lineup.filter(func(d: UnitData) -> bool: return d.is_boss)
 		lineup.assign(chiefs + lineup.filter(func(d: UnitData) -> bool: return not d.is_boss))
+	var chiefed: bool = lineup.any(func(d: UnitData) -> bool: return d.is_boss)  # 1막의 강적도: 목록의 둘째면 첫 부하가 「대장」이 되거나 강적이 불지기가 되던 것을 막음
 	var index: int = 0
 	for base in lineup:
 		if not scaled.has(base):
@@ -330,7 +331,8 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 		enemy.role = DarkTypes.ROLE_IDS.get(base.light_role, DarkTypes.Role.FIGHTER)
 		enemy.tag = base.light_role  # 남 · 북의 특별한 적 (5-1): priest · turret · silver · shield · golem · bat · wraith · judge
 		if enemy.role != DarkTypes.Role.TRACKER:  # 추적자는 늦게 들어와서 시작 자리를 안 씀
-			if not led and not extra and spot < logic.stage.enemy_roles.size() and logic.stage.enemy_roles[spot] != "":
+			if not led and not extra and not base.is_boss and spot < logic.stage.enemy_roles.size() and logic.stage.enemy_roles[spot] != "" \
+					and not (chiefed and logic.stage.enemy_roles[spot] == "boss"):
 				enemy.role = DarkTypes.ROLE_IDS.get(logic.stage.enemy_roles[spot], enemy.role)
 				enemy.tag = logic.stage.enemy_roles[spot]
 			logic.spawn_index[enemy] = spot

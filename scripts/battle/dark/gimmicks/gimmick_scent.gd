@@ -3,6 +3,7 @@ extends DarkGimmick
 ## 은갈기 아스트라의 냄새 (2막 시험판): 영주가 마지막으로 손을 쓴 자리에 냄새가 남고, 아스트라가 맡아 2초 뒤 그 자리를 덮침. 어둠 속이어도.
 ## 그사이 다른 자리의 적을 낚아채면 냄새가 옮겨 가 헛치고, 등을 보임. 던진 적에게는 냄새가 묻어 아스트라가 제 편을 덮침.
 ## 아스트라를 낚아채도 냄새가 남고, 혼자 남으면 무리를 한 마리씩 부름.
+## 무리도 다 떨어졌으면 (냄새를 옮길 적이 없음) 빈 땅을 짚어 (누름) 냄새를 옮김: 그 손은 늦게 돌아옴.
 ## HP 절반: 구름이 얇아져 달빛이 넓어짐. 등을 훔쳤으면 (hands의 cloud) 구름 하나가 더 있는 채 시작.
 
 var _has: bool = false
@@ -56,6 +57,18 @@ func snatched(target: DarkUnit, _killed: bool) -> void:
 		_has = false
 		return
 	_mark(target.pos)
+
+
+## 맡는 동안 곁에 다른 적이 하나도 없으면 빈 땅을 짚어 냄새를 옮길 수 있음
+func touch(p: Vector2) -> bool:
+	if _sniff <= 0.0 or foes().size() > 1 or not hand_free() or p.distance_to(_aim) <= rules.scent_radius:
+		return false
+	logic.reach_out(logic.clamp_stage(p))
+	_on = null
+	_mark(logic.clamp_stage(p))
+	happened.emit("stop", _spot)
+	said.emit(null, "미라벨이 빈 땅을 짚어 냄새를 옮겼습니다")
+	return true
 
 
 ## 냄새가 묻은 적이 쓰러지면 냄새도 사라짐 (던져 부딪혀 죽은 자리에 안 남게)
@@ -144,7 +157,7 @@ func _leap() -> void:
 func _miss() -> void:
 	_open = rules.scent_open
 	logic.freeze(boss, rules.scent_open)
-	happened.emit("stop", boss.pos)
+	happened.emit("open", boss.pos)
 
 
 ## 냄새를 맡는 동안은 제자리
@@ -174,6 +187,8 @@ func half() -> void:
 func hint() -> String:
 	if _open > 0.0:
 		return "아스트라가 등을 보입니다! 지금 낚아채세요 (피해 ×%s)" % BattleOutcome.sec(rules.scent_open_mult)
+	if _sniff > 0.0 and foes().size() <= 1:
+		return "아스트라가 냄새를 맡았습니다! 떨어진 빈 땅을 눌러 냄새를 옮기세요"
 	if _sniff > 0.0:
 		return "아스트라가 냄새를 맡았습니다! 다른 자리의 적을 낚아채 냄새를 옮기세요" + (" · 던진 적에게도 묻습니다" if logic.can_throw() else "")
 	return "냄새 · 마지막으로 손을 쓴 자리를 아스트라가 덮칩니다 (물리면 지닌 피 −%d)" % rules.scent_blood
@@ -197,5 +212,7 @@ func ai() -> bool:
 		for unit in foes():
 			if unit != boss and unit.pos.distance_to(_aim) > rules.scent_radius and ai_grab(unit):
 				return true
+		if foes().size() <= 1:
+			return touch(Vector2(200.0 if _aim.x > 450.0 else 700.0, 250.0))
 		return _on == null and _sniff < 1.2 and ai_toss(boss.pos)
 	return false
