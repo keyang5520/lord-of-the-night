@@ -344,6 +344,7 @@ func _clear(box: Container) -> void:
 
 ## Esc · I = 닫기 · 방향키 = 고르기 · Tab = 다음 분류 · Enter = 상점에 팔러 가기
 func _unhandled_key_input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if not event.is_pressed() or ConfirmBox.is_open():
 		return
 	var step: int = 0
@@ -358,7 +359,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	elif event.is_echo():
 		return
 	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_storage"):
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		close()
 		return
 	elif event.is_action_pressed("shop_tab"):
@@ -369,12 +370,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		var sell := find_child("StorageShop", true, false) as Button
 		if sell == null or sell.disabled:
 			return
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		sell.pressed.emit()
 		return
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 	if step != 0:
 		_step(step)
 

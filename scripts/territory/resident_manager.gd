@@ -209,6 +209,7 @@ static func paper(margin: float) -> PanelContainer:
 
 ## 영주 메뉴 창과 같은 키: ↑ ↓ 옆 사람 · Tab ← → 옆 탭 · Enter 오른쪽의 큰 단추 (이름을 치는 중엔 글 칸이 먼저 받음)
 func _input(event: InputEvent) -> void:  # Tab은 글 칸 옮기기 · 저장소 키보다 먼저 받아야 함
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	var click := event as InputEventMouseButton
 	if click != null and visible and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and not ConfirmBox.is_open() and not GameStore.now.guide_busy() and not get_global_rect().has_point(click.position):
 		scene.close_selection()  # 바깥을 누르면 닫힘. 누름은 그대로 아래로 (영주 메뉴 창과 같음)
@@ -235,7 +236,7 @@ func _input(event: InputEvent) -> void:  # Tab은 글 칸 옮기기 · 저장소
 		_scroll.ensure_control_visible.call_deferred(rows.get_child(next))
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 
 
 ## 이 이름의 줄이 보이게 굴림

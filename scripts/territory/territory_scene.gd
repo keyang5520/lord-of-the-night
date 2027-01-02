@@ -788,10 +788,11 @@ func _run_hours() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if hud == null or event.is_echo():
 		return
 	if report_box.visible and event.is_action_pressed("ui_accept") and not ConfirmBox.is_open() and ledger_ui.accept():  # 결산 창 「하루 시작」 (C-186)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if is_instance_valid(shop_screen) or windows_up():  # 상점 · 가운데 창이 키를 받음 (C-086)
 		return
@@ -802,35 +803,35 @@ func _input(event: InputEvent) -> void:
 	if portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 갈림길 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
 		if event.is_action_pressed("ui_cancel") and modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			portal_box.visible = false
-			get_viewport().set_input_as_handled()
+			view.set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and first_ui.close_gate():  # 면접 창 (C-296): 닫고 나중에
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if in_cellar and event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and side_view == "" and not is_instance_valid(map_scene) and not is_instance_valid(wall_box):  # Esc = 영지로
 		leave_cellar()
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if scene_up() and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 연출 중엔 확대 · Home도 (C-327)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if in_cellar and (event.is_action_pressed("camera_home") or event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out")):  # 지하실 지도 (C-154)
 		if event.is_action_pressed("camera_home"):
 			cellar.center()
 		else:
 			cellar.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, cellar.size / 2.0)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if event.is_action_pressed("camera_home"):  # Home: 성으로 (C-019: C-017 "영주에게" → 예전처럼)
 		grid_view.fit_view()
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if event.is_action_pressed("camera_zoom_in") or event.is_action_pressed("camera_zoom_out"):
 		grid_view.zoom_step(1 if event.is_action_pressed("camera_zoom_in") else -1, grid_view.size / 2.0)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if not scene_up() and _window_key(event):  # 장 제목 · 대화 위로 창을 열지 않음
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not report_box.visible:  # Esc: 작은 창 → 도구 → 선택 창 → 탭 패널 순으로 닫기
 		if picker.visible:  # 칸 「+」 목록 먼저 (C-065)
@@ -849,14 +850,14 @@ func _input(event: InputEvent) -> void:
 			hud.open_menu()  # 닫을 것이 없으면 일시정지 메뉴 (C-207)
 		else:
 			return
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 		return
 	if event.is_action_pressed("time_pause"):
 		set_speed(0 if day_speed > 0 else 1)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 	elif event.is_action_pressed("time_speed"):
 		set_speed({2: 3, 3: 1}.get(day_speed, 2))  # F: 1배 → 2배 → 3배 → 1배 (일시정지면 2배)
-		get_viewport().set_input_as_handled()
+		view.set_input_as_handled()
 
 
 ## G: 누른 건물 (창이 열린 것)을, 없으면 커서 아래 건물을 옮기기 시작. 옮기는 중에 다시 누르면 취소

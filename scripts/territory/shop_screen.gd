@@ -1146,6 +1146,7 @@ static func goods_icon(e: Dictionary) -> Texture2D:
 # ── 키 ────────────────────────────────────────────────
 
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if ConfirmBox.is_open():
 		return
 	if event.is_action_pressed("ui_left", true):
@@ -1170,7 +1171,7 @@ func _input(event: InputEvent) -> void:
 		act()
 	else:
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 
 
 ## 다음 탭 (지금 막에서 안 보이는 의뢰 탭은 건너뜀)
