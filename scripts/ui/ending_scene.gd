@@ -1,9 +1,9 @@
 extends Control
 ## 1막 끝 화면 (C-119, story/act1.md 4장). RunState.act_over로 갈림:
-##   "won:<영지>"       결전 승리 — 움직이는 장면 「남작의 성」 → 글 한 장 (모닥불) → 「돌아온 마을 · 수도 기록청」 (단계표 EndingPlay, 재생 EndingCutscene) → 메뉴
+##   "won:<영지>"       결전 승리 — 움직이는 장면 「남작의 성」 → 글 한 장 (모닥불) → 「돌아온 마을 · 수도 기록청」 (단계표 EndingPlay, 재생 EndingCutscene) → 「변경의 밤」 (TurnScene) → 다음 날 아침 (13일 영지)
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
-## 이긴 판을 끝까지 본 저장을 다시 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] (C-224)
+## 2막이 이어지기 전에 1막을 끝낸 저장을 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] · [다음 이야기로]
 ## 진 판은 글을 한 장씩 넘기고, 끝에 [메뉴로]. 저장을 지우지 않고 마지막 장에서 「앞선 새벽으로」 되돌아감 (하루 앞 · 그날 새벽)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
@@ -21,6 +21,11 @@ var _between: bool = false
 ## 엔딩을 끝까지 봄 (field_flags, C-224)
 const SEEN_FLAG: String = "act1_ending_seen"
 var _again: Button
+var _menu: Button
+## 「1막 완료」에서 다시 보는 중: 끝나면 2막이 아니라 그 화면으로
+var _rewatch: bool = false
+## 이 화면을 이미 떠남 (두 번 넘어가지 않게)
+var _left: bool = false
 ## 뒤에 깔린 도트 배경 (StoryArt) · 흐른 초 · 어둠에서 밝아지기
 var _art: Control
 var _done_card: ActDoneCard
@@ -44,7 +49,7 @@ func _ready() -> void:
 	_build_ui(over)
 	if not _won:
 		_build_dawns()
-	if _won and run.field_flags.has(SEEN_FLAG):
+	if _won and run.field_flags.has(SEEN_FLAG) and _baron_choice() != "":  # 남작을 어떻게 할지 안 고른 옛 저장은 엔딩부터 (2막이 그 답을 씀)
 		_show_done()
 	elif _won:
 		_play_hall()
@@ -69,7 +74,7 @@ func _baron_choice() -> String:
 ## 「1막 완료」 화면: 이 판의 결과 한 장
 func _show_done() -> void:
 	var run: RunState = GameStore.now.run
-	_title.text = "1막 완료"
+	_title.text = "피의 깃발"
 	_place = "gate_home"
 	_hung = true
 	_people = []
@@ -82,7 +87,8 @@ func _show_done() -> void:
 	add_child(_done_card)
 	_place_done()
 	_again.visible = true
-	_next.text = "메뉴로" if not run.field_flags.has(Flags.ACT2_TRIAL) else "2막으로"
+	_menu.visible = true
+	_next.text = "다음 이야기로"
 
 
 ## 결과 카드: 글 상자 위 빈자리 가운데
@@ -102,11 +108,13 @@ func _place_done() -> void:
 
 func _watch_again() -> void:
 	_again.visible = false
+	_menu.visible = false
+	_rewatch = true
 	if is_instance_valid(_done_card):
 		_done_card.queue_free()
 	_title.visible = true
 	_text.custom_minimum_size.y = 62
-	_title.text = "1막 · 피의 깃발"
+	_title.text = "피의 깃발"
 	_hung = false
 	_play_hall()
 
@@ -120,7 +128,7 @@ func _play_hall() -> void:
 
 func _play_home() -> void:
 	_between = false
-	_play(EndingPlay.home(GameStore.now.run), _leave)
+	_play(EndingPlay.home(GameStore.now.run), _show_done if _rewatch else _leave)
 
 
 func _play(steps: CutsceneData, after: Callable) -> void:
@@ -145,7 +153,7 @@ func _build_ui(over: String) -> void:
 	add_child(_art)
 	_title = Label.new()
 	_title.name = "EndingTitle"
-	_title.text = "1막 · 피의 깃발" if _won else ("들킨 영주" if over == "exposed" else "함락")
+	_title.text = "피의 깃발" if _won else ("들킨 영주" if over == "exposed" else "함락")
 	GameTheme.title(_title, 24)
 	_title.add_theme_color_override("font_color", GameTheme.GOLD if _won else MoonTheme.BLOOD_HI)
 	_title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.06, 0.9))
@@ -179,21 +187,30 @@ func _build_ui(over: String) -> void:
 	_next.custom_minimum_size = Vector2(200, 40)
 	_next.pressed.connect(_advance)
 	MoonTheme.style_button(_next, 8.0)
-	_again = Button.new()
-	_again.name = "EndingAgain"
-	_again.text = "엔딩 다시 보기"
-	_again.focus_mode = Control.FOCUS_NONE
-	_again.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_again.custom_minimum_size = Vector2(200, 40)
-	_again.visible = false
-	_again.pressed.connect(_watch_again)
-	MoonTheme.style_button(_again, 8.0)
+	_again = _done_button("EndingAgain", "엔딩 다시 보기", _watch_again)
+	_menu = _done_button("EndingMenu", "메뉴로", _to_menu)
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 16)
 	buttons.add_child(_again)
+	buttons.add_child(_menu)
 	buttons.add_child(_next)
 	box.add_child(buttons)
+
+
+## 「1막 완료」 화면에서만 보이는 단추
+func _done_button(id: String, text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.name = id
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	b.custom_minimum_size = Vector2(200, 40)
+	b.visible = false
+	b.pressed.connect(on_press)
+	MoonTheme.style_button(b, 8.0)
+	return b
+
 
 ## 되돌아갈 새벽 버튼 (GameState.rewind_dawns): 하루 앞 새벽부터. 하나라도 있으면 끝에 세바스의 한 장을 더함
 func _build_dawns() -> void:
@@ -265,22 +282,40 @@ func _choose(id: String) -> void:
 	GameStore.now.save_run()
 
 
-## 끝까지 봄 → 메뉴
+## 끝까지 봄 → 이긴 판은 2막의 첫 아침, 진 판은 메뉴. 저장은 한 번에 바뀜: 그 앞에 꺼지면 엔딩부터, 뒤에 꺼지면 13일 아침부터
 func _leave() -> void:
-	if _won and not GameStore.now.run.field_flags.has(SEEN_FLAG):
-		GameStore.now.run.field_flags[SEEN_FLAG] = true
-		GameStore.now.save_run()
-	GameStore.now.night_map = null
-	GameStore.now.field_encounter = null
-	GameStore.now.hunters_battle = false
-	if _won and GameStore.now.run.field_flags.has(Flags.ACT2_TRIAL):  # 2막 시험판: 메뉴 대신 다음 날 아침으로
-		GameStore.now.run.begin_act2()
-		GameStore.now.save_dawn()
-		get_tree().change_scene_to_file(GameStore.now.run_scene())
+	if not _won:
+		_to_menu()
 		return
+	if _left:
+		return
+	_left = true
+	_clear_night()
+	GameStore.now.run.field_flags[SEEN_FLAG] = true
+	GameStore.now.run.begin_act2()
+	GameStore.now.save_dawn()
+	_panel.visible = false
+	if is_instance_valid(_done_card):
+		_done_card.visible = false
+	var turn: TurnScene = TurnScene.new().setup(GameStore.now.run.territory.day)
+	turn.finished.connect(func() -> void: get_tree().change_scene_to_file(GameStore.now.run_scene()), CONNECT_ONE_SHOT)
+	add_child(turn)
+
+
+func _to_menu() -> void:
+	if _left:
+		return
+	_left = true
+	_clear_night()
 	if not _won:
 		GameStore.now.run = null
 	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func _clear_night() -> void:
+	GameStore.now.night_map = null
+	GameStore.now.field_encounter = null
+	GameStore.now.hunters_battle = false
 
 
 func _advance() -> void:

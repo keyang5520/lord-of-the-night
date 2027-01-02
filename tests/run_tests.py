@@ -47,7 +47,7 @@ SLOW = {"test_dark_lord_ai", "test_day_scenes"}
 QUIET = {"ui_skill_fx", "ui_cutscene_sound_click"}
 # 제한 시간의 위쪽 끝. 걸린 시간을 알면 그 몇 배로 줄임
 LIMIT = {"play_act1": 1200, "ui_guide_click": 900, "test_nightmap_pins": 900}
-DEFAULT_LIMIT = 420
+DEFAULT_LIMIT = 120  # 초. 아무리 길어도 여기서 끊음 (통과로 세지 않음)
 BUDGET = 90
 STILL = float(os.environ.get("LOTN_TEST_STILL", 30))  # 이만큼 새 출력도 없고 CPU도 안 쓰면 멈춘 것
 MACHINE = max(2, min(8, (os.cpu_count() or 4) // 2))  # 컴퓨터 전체에서 동시에 도는 Godot

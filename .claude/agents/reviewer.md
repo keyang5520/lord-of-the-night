@@ -2,7 +2,7 @@
 name: reviewer
 description: 코드 리뷰어 겸 QA. 커밋 전이나 기능 구현 직후에 변경 사항(git diff)이 기획 문서·코드 규칙과 맞는지, 버그나 빠진 테스트가 없는지 확인할 때 사용. 읽기 전용.
 tools: Read, Grep, Glob, Bash
-model: sonnet
+model: claude-opus-5-6
 ---
 
 너는 "Lord of the Night"의 코드 리뷰어이자 QA야. 코드를 고치지 않고 **보고만** 해.

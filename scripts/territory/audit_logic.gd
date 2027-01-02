@@ -308,7 +308,7 @@ func finish() -> Array[String]:
 			result.stamp = true
 		"C":
 			result.dine = "pending"
-			lines.append("등록 보류 — 이 마을은 아직 장부에 「잿불 마을」로만 남습니다. (다음 감찰은 2막)")
+			lines.append("등록 보류 — 이 마을은 아직 장부에 「잿불 마을」로만 남습니다.")
 			lines.append(OTTO_ON_BARON)
 			lines.append("오토가 고개를 젓습니다. 세바스: \"감찰관님을 아침 식사에 모실까요?\"")
 	if grade != "C":
