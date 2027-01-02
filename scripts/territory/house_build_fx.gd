@@ -28,7 +28,7 @@ const STARS: int = 10
 
 
 ## 그림 속 의뢰 게시판 네모 (C-336): 그림 이름 → 왼쪽 x · 위 y · 폭 · 높이 (도트). 지도 배율을 곱해 누르는 자리로 씀
-const BOARD_BOX: Dictionary = {"manor_board": Rect2(62, 102, 32, 38), "castle_board": Rect2(82, 124, 38, 48), "castle_3_board": Rect2(98, 198, 46, 46)}
+const BOARD_BOX: Dictionary = {"manor_board": Rect2(62, 102, 32, 38), "castle_board": Rect2(94, 113, 38, 58), "castle_3_board": Rect2(98, 198, 46, 46)}
 
 
 ## 영주 집 그림 이름: 1단계 큰 집 · 2단계 작은 돌성 · 3단계 밤의 성 (그림 파일이 없으면 2단계 성).

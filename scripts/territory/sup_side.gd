@@ -151,7 +151,7 @@ static func _place_card(scene: TerritoryScene, id: String, entry: Dictionary, si
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
 	card.add_child(col)
-	var pic: TextureRect = DayKit.picture(PixelArt.td_level(String(b.id), int(b.get("level", 1))), 44.0)
+	var pic: TextureRect = DayKit.picture(PixelArt.td_of(b), 44.0)
 	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	col.add_child(pic)
 	for words: Array in [[TerritoryLogic.building_data(b.id).display_name, CozyTheme.INK], ["+%d%%%s" % [int(entry.percent), " 바꾸기" if instead != "" else (" 맞음" if fit else "")], CozyTheme.GOOD if fit else CozyTheme.INK2]]:
@@ -203,7 +203,7 @@ static func post_line(scene: TerritoryScene, id: String, place: Dictionary, size
 	box.add_theme_stylebox_override("panel", CozyTheme.tile(tint.lerp(CozyTheme.PAPER, 0.45), CozyTheme.edge(tint), 6.0))
 	var line: HBoxContainer = DayKit.row(8)
 	box.add_child(line)
-	line.add_child(DayKit.picture(PixelArt.td_level(String(place.id), int(place.get("level", 1))), 44.0))
+	line.add_child(DayKit.picture(PixelArt.td_of(place), 44.0))
 	var words: VBoxContainer = DayKit.column(0)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL

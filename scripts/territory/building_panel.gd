@@ -29,7 +29,7 @@ func fill(b: Dictionary) -> void:
 	var side: VBoxContainer = scene.side_box
 	var data: BuildingData = TerritoryLogic.building_data(b.id)
 	var status: Array = _status(b, data)
-	side.add_child(_head(_t.home_name(b), PixelArt.td_level(String(b.id), int(b.get("level", 1))), _level_text(b, data), status))
+	side.add_child(_head(_t.home_name(b), PixelArt.td_of(b), _level_text(b, data), status))
 	if b.id == "storehouse" and b.days_left == 0:  # [건물] [창고] 탭 (C-188)
 		side.add_child(_store_tabs("storage", "창고", "쌓인 자원 보기 · 버리기 (I)", func() -> void: TownWindows.open_storage(scene)))
 	if b.id == "shop" and b.days_left == 0:  # [건물] [상점] 탭: 문 닫은 시간엔 흐림 (시간이 바뀔 때마다 창을 다시 그려서 22:00에 저절로)
@@ -273,7 +273,7 @@ func fill_castle() -> void:
 	var status: Array = ["마지막 단계", CozyTheme.LEAF]
 	if not needs.is_empty():
 		status = ["승급할 수 있어요", CozyTheme.GRAPE] if reason == "" else ["승급까지 %d가지 남음" % left, CozyTheme.INK2]
-	side.add_child(_head("영주 집", PixelArt.td_building(HouseBuildFx.art(_t.stage, board)), "%d단계 영지" % _t.stage, status))
+	side.add_child(_head("영주 집", PixelArt.td_building(HouseBuildFx.art(_t.stage, board)), "%d단계 영지" % _t.stage, status, true))
 	_fix_width()
 	if board:  # [영주 집] [의뢰 n] (C-336): 게시판이 붙기 전에는 탭 줄 자체가 없음
 		side.add_child(_castle_tabs())
@@ -397,35 +397,50 @@ func _stage_opens_box(opens: Array[Array]) -> Control:
 # ── 머리 ───────────────────────────────────────────
 
 ## [건물 그림] 이름 / ● 상태 / 분류 · 레벨 … ✕. 이 창에서 큰 것은 그림과 이름뿐
-func _head(title: String, art: Texture2D, about: String, status: Array) -> Control:
-	var row: HBoxContainer = DayKit.row(10)
-	row.name = "BuildingHead"
-	row.add_child(DayKit.picture(art, 60.0))
-	var col: VBoxContainer = DayKit.column(1)
-	col.name = "BuildingTop"
-	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var name_label := _text(title, HEAD, CozyTheme.INK)
+func _head(title: String, art: Texture2D, about: String, status: Array, tall: bool = false) -> Control:
+	var view := BuildingBanner.new()
+	view.name = "BuildingHead"
+	view.setup(art, tall)
+	var plank := PanelContainer.new()
+	plank.name = "BuildingTop"
+	plank.position = Vector2(8, 8)
+	var wood: StyleBoxTexture = CozyTheme.tile(BuildingBanner.PLANK, BuildingBanner.PLANK_EDGE, 4.0)
+	wood.content_margin_left = 10.0
+	wood.content_margin_right = 10.0
+	plank.add_theme_stylebox_override("panel", wood)
+	var col: VBoxContainer = DayKit.column(-2)
+	var name_label := _text(title, DayKit.HEAD, BuildingBanner.SIGN_INK)
 	name_label.name = "BuildingName"
 	col.add_child(name_label)
-	var state := _text("● " + String(status[0]), BODY, status[1])
+	col.add_child(_text(about, NOTE, BuildingBanner.SIGN_INK2))
+	plank.add_child(col)
+	view.add_child(plank)
+	var pill := PanelContainer.new()
+	pill.name = "BuildingState"
+	var back: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER, status[1], 3.0)
+	back.content_margin_left = 7.0
+	back.content_margin_right = 7.0
+	pill.add_theme_stylebox_override("panel", back)
+	var state := _text("● " + String(status[0]), NOTE, status[1])
 	state.name = "BuildingStatus"
-	col.add_child(state)
-	col.add_child(_text(about, NOTE, CozyTheme.INK2))
-	row.add_child(col)
+	pill.add_child(state)
+	pill.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 8)
+	pill.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	view.add_child(pill)
 	var close := Button.new()  # ✕ (선택 창 위 ✕ 줄 대신, C-181)
 	close.name = "BuildingClose"
 	close.text = "✕"
 	close.tooltip_text = "닫기 (Esc · 빈 땅 클릭)"
 	close.focus_mode = Control.FOCUS_NONE
-	close.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	close.custom_minimum_size = Vector2(28, 28)
 	close.add_theme_font_size_override("font_size", BODY)
 	CozyTheme.style_button(close, CozyTheme.PAPER2, 3.0)
 	close.pressed.connect(scene.close_selection)
-	row.add_child(close)
+	close.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	close.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	view.add_child(close)
 	scene.select_close.visible = false
-	return row
+	return view
 
 
 ## 건물 창 설명 글 한 덩어리 (줄바꿈 · 낱말 단위 넘김)
@@ -1085,7 +1100,7 @@ func _main_look(b: Button) -> void:
 	b.add_theme_font_size_override("font_size", HEAD)
 	b.custom_minimum_size.y = 34
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyTheme.style_button(b, CozyTheme.MINT, 7.0)
+	CozyTheme.style_button(b, CozyTheme.GO, 7.0)
 
 
 ## 얼굴 칸 하나: 상자 없이 얼굴 · 막대 · 글 (네모 안의 네모를 안 만듦)

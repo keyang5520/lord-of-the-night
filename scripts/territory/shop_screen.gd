@@ -127,8 +127,9 @@ func _ready() -> void:
 	add_child(frame)
 	_stage = Control.new()
 	_stage.name = "ShopStage"
-	_stage.position = Vector2(FRAME, FRAME)
-	_stage.size = box_size - Vector2(FRAME, FRAME) * 2.0
+	var rim: float = CozyTheme.FRAME if bright else FRAME
+	_stage.position = Vector2(rim, rim)
+	_stage.size = box_size - Vector2(rim, rim) * 2.0
 	_stage.mouse_filter = Control.MOUSE_FILTER_STOP
 	_stage.clip_contents = true
 	_stage.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -924,7 +925,7 @@ func _goods_counter(e: Dictionary) -> void:
 	_abandon.visible = false
 	_price_name.get_parent_control().visible = not e.is_empty()
 	_icon.texture = goods_icon(e) if not e.is_empty() else PixelArt.icon("clear")
-	_look.style_button(_action, CozyTheme.MINT, 6.0, true)
+	_look.style_button(_action, CozyTheme.GO, 6.0, true)
 	_action.text = "사기 (Enter)" if tab == "buy" else "팔기 (Enter)"
 	_warn.text = ""
 	_effect.text = ""
@@ -1038,7 +1039,7 @@ func _deal_counter() -> void:
 	_warn.visible = _warn.text != ""
 	_decline.visible = live and m.offered()
 	_abandon.visible = live and m.accepted()
-	_look.style_button(_action, CozyTheme.MINT, 6.0, true)
+	_look.style_button(_action, CozyTheme.GO, 6.0, true)
 	_action.text = "넘기기 (Enter)" if live and m.accepted() else "받기 (Enter)"
 	_action.disabled = not live or (m.accepted() and m.deliver_block() != "")
 

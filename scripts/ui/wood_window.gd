@@ -32,7 +32,7 @@ static func open(host: Control, node_name: String, most: Vector2, on_close: Call
 	var wall := MarginContainer.new()
 	wall.clip_contents = true
 	for side: String in ["left", "right", "top", "bottom"]:
-		wall.add_theme_constant_override("margin_" + side, 10)
+		wall.add_theme_constant_override("margin_" + side, 4)
 	wall.draw.connect(func() -> void: ShopLook.wall(wall, wall.size, 4.0, false))
 	panel.add_child(wall)
 	var inside := DayKit.column()
@@ -43,7 +43,7 @@ static func open(host: Control, node_name: String, most: Vector2, on_close: Call
 ## 벽에 붙은 종이 한 장 (오른쪽 설명 · 장부). 안쪽 세로 상자를 돌려줌 (종이 자체는 .get_parent())
 static func paper(margin: float = 12.0) -> VBoxContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", CozyTheme.window(margin))
+	panel.add_theme_stylebox_override("panel", CozyTheme.sheet(margin))
 	var box := DayKit.column(6)
 	panel.add_child(box)
 	return box

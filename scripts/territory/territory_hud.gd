@@ -17,7 +17,7 @@ const ICON_PATH: String = "res://assets/icons/%s.svg"
 const TOOL_SIZE: Vector2 = Vector2(40, 46)
 ## 오른쪽 위 시계 상자 · 할 일 상자의 안쪽 너비 (둘이 같아 양 끝이 맞음) · 상자 옆 여백
 const SIDE_INNER: float = 224.0
-const SIDE_MARGIN: float = 8.0
+const SIDE_MARGIN: float = 14.0
 ## 왼쪽 아래 사건 기록 창 (C-219): 화면 가장자리 여백 · 목록이 가장 낮을 때의 높이
 const LOG_MARGIN: float = 8.0
 const LOG_MIN_HEIGHT: float = 54.0
@@ -213,6 +213,9 @@ func _build_resource_bar(row: HBoxContainer) -> void:
 	strip.add_theme_constant_override("separation", 0)
 	res_strip = _panel(strip)
 	res_strip.name = "ResourceBar"
+	var strip_style: StyleBox = res_strip.get_theme_stylebox("panel")  # 1152 창에서 영주 판과 안 겹치게
+	strip_style.content_margin_left = CozyTheme.FRAME
+	strip_style.content_margin_right = CozyTheme.FRAME
 	res_strip.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.add_child(res_strip)
 	for key: String in Logistics.BAR_GROUPS:
@@ -270,8 +273,8 @@ func _build_time_panel(row: HBoxContainer) -> void:
 	var time_style: StyleBox = time_panel.get_theme_stylebox("panel")
 	time_style.content_margin_left = SIDE_MARGIN
 	time_style.content_margin_right = SIDE_MARGIN
-	time_style.content_margin_top = 7
-	time_style.content_margin_bottom = 7
+	time_style.content_margin_top = 13
+	time_style.content_margin_bottom = 13
 	time_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(time_panel)
 	var line1: HBoxContainer = DayKit.row(8)
@@ -1438,10 +1441,10 @@ func _ruins_left() -> Array[Dictionary]:
 func _panel(child: Control) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style: StyleBoxTexture = CozyTheme.window()  # 밝은 종이 상자 (C-211)
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 3
-	style.content_margin_bottom = 3
+	style.content_margin_left = 14
+	style.content_margin_right = 14
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
 	panel.add_theme_stylebox_override("panel", style)
 	panel.add_child(child)
 	return panel
@@ -1529,7 +1532,7 @@ func _res_cell(parent: Container, key: String) -> void:
 ## 아이콘 + 숫자 칸 하나 (자원 · 의심/피로/포만 공용, 툴팁만 받음). 글자 칸은 meta "value"
 func _icon_cell(parent: Container, tex: Texture2D, tint: Color) -> VBoxContainer:
 	var cell := VBoxContainer.new()
-	var pill: StyleBoxTexture = CozyTheme.tile(tint, CozyTheme.edge(tint))  # 칸 바탕: 상자를 더 넣지 않고 칸이 직접 그림
+	var pill: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE)  # 칸 바탕: 상자를 더 넣지 않고 칸이 직접 그림
 	cell.draw.connect(func() -> void: cell.draw_style_box(pill, Rect2(1, 0, cell.size.x - 2, cell.size.y)))
 	cell.add_theme_constant_override("separation", 0)
 	cell.alignment = BoxContainer.ALIGNMENT_CENTER

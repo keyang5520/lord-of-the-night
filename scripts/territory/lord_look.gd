@@ -4,7 +4,7 @@ extends RefCounted
 ## 같은 크기 · 같은 자리 · 같은 머리 (이름 + 다섯 탭 + ✕), 그리고 사람 그림 · 얼굴 칸 · 능력치 칸.
 ## 웹으로 치면 다섯 페이지를 감싸는 레이아웃 컴포넌트 (위 내비게이션 + 본문).
 
-const WINDOW: Vector2 = Vector2(1080, 600)
+const WINDOW: Vector2 = Vector2(1096, 616)
 const FRAME: float = 6.0
 const HEAD: float = 46.0
 ## 본문 크기 (창 − 테두리 − 머리 − 머리 아래 틈)

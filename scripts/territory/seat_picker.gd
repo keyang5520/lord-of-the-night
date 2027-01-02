@@ -4,10 +4,11 @@ extends PanelContainer
 ## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채, swap_id가 있으면 그 사람과 바꾸고 닫힘 C-282) · "home" = 집 빈자리 (C-204, 같은 방식 · 바꾸기는 C-287) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
 ## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
 
-const WIDTH: float = 312.0  # 얼굴 + 「벌목 ★★ · 지금 채석장」 + 「+50%」가 한 카드에
-const SWAP_WIDTH: float = 312.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
-const HOME_WIDTH: float = 340.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♂ ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
-const SUPERVISE_WIDTH: float = 340.0  # 감독 목록: 「밀가루 뒤집어쓴 방앗간 견습 ◎ 방앗간 ★」
+const WIDTH: float = 328.0  # 얼굴 + 「벌목 ★★ · 지금 채석장」 + 「+50%」가 한 카드에
+const SWAP_WIDTH: float = 328.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
+const HOME_WIDTH: float = 356.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♂ ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
+const SUPERVISE_WIDTH: float = 356.0  # 감독 목록: 「밀가루 뒤집어쓴 방앗간 견습 ◎ 방앗간 ★」
+const INSET: float = CozyTheme.FRAME + 16.0  # 좌우 액자와 여백 (CozyTheme.window(6.0))
 const GAP: float = 6.0
 const ROW_HEIGHT: float = 50.0  # 얼굴 (머리 18×17의 두 배) + 글 두 줄
 ## 피로 4단계 이름
@@ -343,7 +344,7 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 		hide_list()
 		on_out.call())
 	_current.visible = true
-	var room: float = _width() - 12.0 - _current.get_combined_minimum_size().x  # 이름 말고 남은 너비
+	var room: float = _width() - INSET - _current.get_combined_minimum_size().x  # 이름 말고 남은 너비
 	label.custom_minimum_size.x = clampf(want, 0.0, maxf(room, 0.0))
 
 
@@ -587,7 +588,7 @@ func _finish(button: Button, face: Texture2D, gain: String, color: Color) -> voi
 func _fit_names(line: HBoxContainer, name_label: Label, love: Label) -> void:
 	var want: float = _elide(name_label)
 	var want_love: float = _elide(love) if love != null else 0.0
-	var room: float = _width() - 12.0 - 8.0 - _scroll.get_v_scroll_bar().get_combined_minimum_size().x - line.get_combined_minimum_size().x
+	var room: float = _width() - INSET - 8.0 - _scroll.get_v_scroll_bar().get_combined_minimum_size().x - line.get_combined_minimum_size().x
 	name_label.custom_minimum_size.x = clampf(want, 0.0, maxf(room - want_love, room / 2.0))
 	if love != null:
 		love.custom_minimum_size.x = clampf(want_love, 0.0, maxf(room - name_label.custom_minimum_size.x, 0.0))
@@ -626,7 +627,7 @@ func _place() -> void:
 			height = minf(height, screen.y - scene.tabs.bottom_space() - rect.position.y)
 	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	height = minf(height, head_h + maxf(_rows.get_combined_minimum_size().y, ROW_HEIGHT * 2))  # 몇 명 없으면 그만큼만
-	_scroll.custom_minimum_size = Vector2(width - 12, maxf(height - head_h, ROW_HEIGHT * 2))
+	_scroll.custom_minimum_size = Vector2(width - INSET, maxf(height - head_h, ROW_HEIGHT * 2))
 	global_position = Vector2(x, rect.position.y)
 	size = Vector2(width, height)
 

@@ -132,10 +132,10 @@ const DOCK_GROUPS: Array[Array] = [
 ]
 ## 묶음 머리 표시 · 색과 칸 바탕 (C-211): DOCK_GROUPS 순서대로 [표시, 표시 색, 칸 바탕]
 const DOCK_LOOKS: Array[Array] = [
-	["tool", Color("d2566c"), CozyTheme.PINK],
-	["house", Color("e58a34"), CozyTheme.PEACH],
-	["leaf", Color("5aa858"), CozyTheme.MINT],
-	["crown", Color("9468cf"), CozyTheme.LILAC],
+	["tool", Color("c9573f"), CozyTheme.PAPER2],
+	["house", Color("c98634"), CozyTheme.PAPER2],
+	["leaf", Color("5f9a45"), CozyTheme.PAPER2],
+	["crown", Color("7a4f9a"), CozyTheme.PAPER2],
 ]
 ## 도구 버튼: id → [아이콘, 이름]
 const DOCK_TOOLS: Dictionary = {"road": ["route", "도로"], "demolish": ["bulldozer", "철거"]}
@@ -259,7 +259,10 @@ func _build_card_window(parent: Control) -> void:
 	build_panel = PanelContainer.new()
 	build_panel.name = "BuildPanel"
 	build_panel.visible = false
-	build_panel.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
+	var build_style: StyleBoxTexture = CozyTheme.window(10.0)
+	build_style.content_margin_top = CozyTheme.FRAME  # 카드 창이 지도를 덜 가리게 위아래는 얇게
+	build_style.content_margin_bottom = CozyTheme.FRAME
+	build_panel.add_theme_stylebox_override("panel", build_style)
 	parent.add_child(build_panel)
 	var inner := VBoxContainer.new()
 	inner.add_theme_constant_override("separation", 6)
@@ -333,7 +336,7 @@ func _build_road_bar(parent: Control) -> void:
 			_sync_road_bar())
 		card.name = "RoadCard_" + kind
 		card.toggle_mode = true
-		_card_look(card, CozyTheme.MINT, CARD_FOOT)  # 도로는 마을 묶음 색
+		_card_look(card, CozyTheme.PAPER2, CARD_FOOT)
 		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 노란 바탕 + 장밋빛 테 (C-211)
 			card.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.ROSE, 7.0))
 			_keep_foot(card, state, CARD_FOOT)

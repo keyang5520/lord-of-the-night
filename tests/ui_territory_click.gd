@@ -3723,10 +3723,8 @@ func _hovel_levels(scene: Node) -> void:
 	_check(seen == ["hovel", "hovel_2", "hovel_3"], "움막 1 · 2 · 3레벨 그림 = hovel · hovel_2 · hovel_3 (%s)" % [seen])
 	_check(PixelArt.has_level_art("hovel", 3) and PixelArt.has_level_art("house", 2) and PixelArt.td_level("house", 2) != PixelArt.td_building("house"), "오두막도 2레벨 그림이 따로 있음")
 	var panel_art := func() -> String:
-		for r: TextureRect in scene.side_box.find_children("*", "TextureRect", true, false):
-			if r.texture != null and r.texture.resource_path.get_file().begins_with("hovel"):
-				return r.texture.resource_path.get_file().get_basename()
-		return ""
+		var head: BuildingBanner = scene.side_box.find_child("BuildingHead", true, false)  # 그림 머리
+		return head.art().resource_path.get_file().get_basename() if head != null else ""
 	b.level = 2
 	scene.side_view = ""
 	scene.selected_uid = int(b.uid)

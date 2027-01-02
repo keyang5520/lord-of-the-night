@@ -41,7 +41,7 @@ static func things(t: TerritoryLogic) -> Array[Dictionary]:
 
 ## 영주 집 앞마당 (돌 광장): 영지 2단계로 승급하면 깔림 (날짜와 상관없음). 그림의 이 점이 영주 집 아래 가운데
 const YARD_FROM_STAGE: int = 2
-const YARD_FOOT := Vector2(136, 150)
+const YARD_FOOT := Vector2(196, 156)
 
 
 static func yard(t: TerritoryLogic) -> Texture2D:

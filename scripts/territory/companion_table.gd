@@ -498,7 +498,7 @@ func _sup_row(id: String) -> Button:
 	var at: HBoxContainer = DayKit.row(6)
 	at.name = "RowPlace_" + id
 	if not place.is_empty():
-		at.add_child(DayKit.picture(PixelArt.td_level(String(place.id), int(place.get("level", 1))), 40.0))
+		at.add_child(DayKit.picture(PixelArt.td_of(place), 40.0))
 	var seat: OptionButton = SupSide.seat_pick(m.scene, id, "RowSeat_" + id)
 	if place.is_empty():
 		seat.text = "자리 정하기"
@@ -566,7 +566,7 @@ func _hunter_quiet(ids: Array[String]) -> void:
 	all.custom_minimum_size = Vector2(190, 30)
 	all.add_theme_font_size_override("font_size", DayKit.NOTE)
 	all.tooltip_text = "위에 보이는 동료의 낮 할 일을 한 번에 바꿔요 (거르기를 먼저 누르면 그 사람들만)"
-	CozyTheme.style_button(all, CozyTheme.MINT, 6.0)
+	CozyTheme.style_button(all, CozyTheme.GO, 6.0)
 	for entry: Array in RunState.DUTIES:
 		all.add_item(String(entry[1]))
 		all.set_item_disabled(all.item_count - 1, not ids.any(func(id: String) -> bool: return _can_duty(id, String(entry[0]))))
@@ -650,7 +650,7 @@ func _hunter_detail(id: String) -> void:
 	var why: String = party_block(id)
 	var inside: bool = run.party_pick.has(id) or run.prologue_mates().has(id)
 	var party: Button = _foot_button("파티에서 빼기" if inside else "파티에 넣기", _toggle_party.bind(id), "DetailParty", why if why != "" else "오늘 밤 파티 (파티 창과 같음)")
-	_main_look(party, CozyTheme.PEACH if inside else CozyTheme.MINT)
+	_main_look(party, CozyTheme.PEACH if inside else CozyTheme.GO)
 	party.disabled = why != ""
 	if why != "":
 		var said: Label = DayKit.text(why, DayKit.NOTE, CozyTheme.BAD, 200.0)

@@ -11,7 +11,7 @@ const START_ZOOM: float = 32.0
 ## 이보다 작게 보면 칸 그림 대신 지도 한 장 그림 (65,536칸을 하나씩 안 그림)
 const OVERVIEW_BELOW: float = 12.0
 ## 땅 색 (멀리 볼 때)
-const OVERVIEW_COLORS: Dictionary = {".": Color(0.22, 0.52, 0.26), "F": Color(0.09, 0.3, 0.2), "R": Color(0.46, 0.43, 0.54), "W": Color(0.2, 0.36, 0.7),
+const OVERVIEW_COLORS: Dictionary = {".": Color(0.4, 0.68, 0.33), "F": Color(0.16, 0.42, 0.27), "R": Color(0.46, 0.43, 0.54), "W": Color(0.2, 0.36, 0.7),
 	"=": Color(0.6, 0.45, 0.25), "#": Color(0.05, 0.05, 0.08), "L": Color(0.42, 0.42, 0.46), "N": Color(0.04, 0.09, 0.08), "C": Color(0.55, 0.22, 0.62), "P": Color(0.8, 0.55, 1.0), "H": Color(0.5, 0.85, 0.3),
 	"M": Color(0.85, 0.3, 0.6), "I": Color(0.35, 0.6, 1.0),
 	"V": Color(0.36, 0.16, 0.43), "U": Color(0.5, 0.3, 0.55), "K": Color(0.55, 0.4, 0.3), "D": Color(0.8, 0.78, 0.85), "T": Color(0.45, 0.95, 0.4), "J": Color(0.3, 1.0, 0.35)}
@@ -44,6 +44,8 @@ const PAN_SPEED: float = 700.0
 const OUTSIDE: int = 24
 ## 가려진 칸을 가리킬 때 앞 그림의 투명도
 const SEE_THROUGH: float = 0.35
+## 철거 표시 (모서리 · 팻말 막대)의 어두운 테
+const MARK_DARK := Color("4a2f2a")
 var scene: TerritoryScene
 var zoom_px: float = 32.0
 var origin: Vector2 = Vector2.ZERO
@@ -344,12 +346,16 @@ func _gui_input(event: InputEvent) -> void:
 ## 도로 그림 (C-040 · C-083): 한 칸 그림은 RoadArt (카드 그림 · 끄는 동안 그림자와 같음, C-089)
 func _draw_roads(t: TerritoryLogic, view: Rect2i) -> void:
 	var area: Rect2i = view.grow(1)
+	var path: Dictionary = LandArt.trail(t.map, t.stage, t.map.open_sides) if not t.map.land.is_empty() else {}
 	var fill := func(r: Rect2, col: Color) -> void: draw_rect(r, col)
 	for key: String in t.roads:
 		var c: Vector2i = TerritoryLogic.cell_of(key)
 		if not area.has_point(c):
 			continue
 		var kind: String = ClearWork.road_kind(t, c)
+		if kind == "dirt":  # 흙길: 영지 앞 오솔길과도 이어짐
+			draw_texture_rect(TownGround.dirt(c, func(dir: Vector2i) -> bool: return ClearWork.road_kind(t, c + dir) == kind or path.has(c + dir)), cell_rect(Vector2(c)), false)
+			continue
 		RoadArt.paint(fill, cell_rect(Vector2(c)), kind, c, func(dir: Vector2i) -> bool: return ClearWork.road_kind(t, c + dir) == kind)
 
 ## 끄는 동안 그림자 (C-089): 깔릴 칸 = 고른 도로 반투명 · 못 까는 칸 · 재료 모자란 칸 = 빨강 · 지워질 칸 = 흐린 점선
@@ -362,7 +368,11 @@ func _draw_road_preview(t: TerritoryLogic) -> void:
 		var rect: Rect2 = cell_rect(Vector2(c), Vector2.ONE)
 		match String(plan.get(c, "blocked")):
 			"lay":
-				RoadArt.paint(ghost, rect, kind, c, func(dir: Vector2i) -> bool: return cells.has(c + dir) and plan.get(c + dir, "") == "lay")
+				var joined := func(dir: Vector2i) -> bool: return cells.has(c + dir) and plan.get(c + dir, "") == "lay"
+				if kind == "dirt":
+					draw_texture_rect(TownGround.dirt(c, joined), rect, false, Color(1, 1, 1, 0.55))
+				else:
+					RoadArt.paint(ghost, rect, kind, c, joined)
 			"remove":
 				var dash: float = rect.size.x / 4.0
 				for i in 4:
@@ -401,12 +411,6 @@ func is_bare(cell: Vector2i) -> bool:
 	var t: TerritoryLogic = scene.terr
 	return t.ground(cell) != "C" and t.building_at(cell).is_empty() and ClearWork.ruin_at(t, cell).is_empty() and not t.map.portal_rect().has_point(cell) and not t.map.bell_rect().has_point(cell)
 
-## 나무 · 돌 하나의 화면 네모 (C-234): 짝수 2×2칸 (반만 남은 나무도 2×2칸). 나무 · 돌이 아니면 그 한 칸
-func thing_rect(t: TerritoryLogic, cell: Vector2i) -> Rect2:
-	if not t.ground(cell) in ["F", "R"]:
-		return cell_rect(Vector2(cell), Vector2.ONE)
-	return cell_rect(Vector2(cell.x - posmod(cell.x, 2), cell.y - posmod(cell.y, 2)), Vector2(2, 2))
-
 ## 쥔 도구와 가리키는 칸에 맞는 마우스 모양 (C-308)
 func tool_look() -> void:
 	ToolCursor.setup()
@@ -427,29 +431,64 @@ func tool_look() -> void:
 		shape = Control.CURSOR_POINTING_HAND
 	mouse_default_cursor_shape = shape
 
-## 철거로 끄는 동안 (C-308): 붉은 점선 네모 + 고른 수. 시작 칸이 이미 치울 곳이면 취소라 회색
-func _draw_clear_box(t: TerritoryLogic) -> void:
-	var from: Vector2i = scene.box_from
-	if from == scene.hover_cell or scene.hover_cell.x < 0:
+## 철거로 끄는 동안 (C-308): 옅은 크림 점선 + 네 모서리. 들어온 것은 저마다 모양대로 테두리 (ring_color), 고른 수는 사람보다 위라 사람 층이 적음. 시작 칸이 이미 치울 곳이면 취소라 회색
+func _draw_clear_box() -> void:
+	if not clear_box_on():
 		return
-	var cancel: bool = not ClearWork.clear_job_at(t, from).is_empty()
-	var box: Rect2i = box_rect(from, scene.hover_cell)
+	var box: Rect2i = box_rect(scene.box_from, scene.hover_cell)
 	var r: Rect2 = cell_rect(Vector2(box.position), Vector2(box.size))
-	var color := Color(1.0, 0.3, 0.28) if not cancel else Color(0.85, 0.85, 0.85)
-	draw_rect(r, Color(color, 0.16))
+	var color: Color = Color(0.85, 0.85, 0.85) if clear_box_cancels() else ShapeRing.AIMED
+	var dot: float = art_scale()
+	draw_rect(r, Color(color, 0.1))
 	for side: Array in [[r.position, Vector2(r.end.x, r.position.y)], [Vector2(r.end.x, r.position.y), r.end], [r.end, Vector2(r.position.x, r.end.y)], [Vector2(r.position.x, r.end.y), r.position]]:
-		draw_dashed_line(side[0], side[1], color, 3.0, 9.0)
-	var n: Dictionary = ClearWork.count_clear_box(t, from, scene.hover_cell, cancel)
-	var parts: PackedStringArray = []
-	for entry: Array in [["F", "나무"], ["R", "돌"], ["ruin", "잔해"]]:
-		if int(n.get(entry[0], 0)) > 0:
-			parts.append("%s %d" % [entry[1], int(n[entry[0]])])
-	var text: String = ("취소: " if cancel else "") + (", ".join(parts) if not parts.is_empty() else "치울 것 없음")
-	var font: Font = ThemeDB.fallback_font
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0
-	var tag := Rect2(Vector2(clampf(r.get_center().x - w / 2.0, 4.0, maxf(size.x - w - 4.0, 4.0)), maxf(r.position.y - 30.0, 60.0)), Vector2(w, 24))
-	draw_rect(tag, Color(0.12, 0.06, 0.06, 0.88))
-	draw_string(font, tag.position + Vector2(7, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffe9cf"))
+		draw_dashed_line(side[0], side[1], Color(color, 0.75), dot, dot * 4.0)
+	for rim: float in [dot, 0.0]:  # 모서리 넷: 어두운 테 먼저
+		for c: Array in [[r.position, 1, 1], [Vector2(r.end.x, r.position.y), -1, 1], [Vector2(r.position.x, r.end.y), 1, -1], [r.end, -1, -1]]:
+			var at: Vector2 = (c[0] as Vector2) - Vector2(c[1], c[2]) * dot
+			for arm: Vector2 in [Vector2(10, 3), Vector2(3, 10)]:
+				draw_rect(Rect2(at, arm * Vector2(c[1], c[2]) * dot).abs().grow(rim), MARK_DARK if rim > 0.0 else color)
+
+
+## 지금 철거로 끄는 중인가 · 그 끌기가 「취소」인가
+func clear_box_on() -> bool:
+	return scene.tool_mode == TerritoryScene.Mode.DEMOLISH and scene.box_from.x >= 0 and scene.hover_cell.x >= 0 and scene.box_from != scene.hover_cell
+
+
+func clear_box_cancels() -> bool:
+	return not ClearWork.clear_job_at(scene.terr, scene.box_from).is_empty()
+
+
+## 솟는 것 하나의 테두리 색 (ShapeRing): 고른 건물 · 영주 집 · 폐허 노랑, 철거로 가리키거나 끌어서 고른 것 크림, 치울 곳으로 표시한 것 노랑. 없으면 투명
+func ring_color(t: TerritoryLogic, it: Dictionary) -> Color:
+	match String(it.kind):
+		"building":
+			return ShapeRing.PICKED if int(it.b.uid) == scene.selected_uid else ShapeRing.NONE
+		"castle":
+			return ShapeRing.PICKED if scene.castle_selected else ShapeRing.NONE
+		"object", "ruin":
+			pass
+		_:
+			return ShapeRing.NONE
+	if String(it.kind) == "ruin" and scene.selected_ruin == String(it.ruin.id):
+		return ShapeRing.PICKED
+	if scene.tool_mode != TerritoryScene.Mode.DEMOLISH and t.clear_jobs.is_empty():
+		return ShapeRing.NONE
+	var body := Rect2i(Vector2i(it.pos), Vector2i(it.size))
+	var cell: Vector2i = body.position
+	if String(it.kind) == "object":  # 반만 남은 나무: 남은 칸으로 봄 (C-234)
+		for q: Vector2i in [cell, cell + Vector2i(1, 0), cell + Vector2i(0, 1), cell + Vector2i(1, 1)]:
+			if t.ground(q) in ["F", "R"]:
+				cell = q
+				break
+	var marked: bool = not ClearWork.clear_job_at(t, cell).is_empty()
+	if scene.tool_mode == TerritoryScene.Mode.DEMOLISH:
+		if clear_box_on():
+			if marked == clear_box_cancels() and box_rect(scene.box_from, scene.hover_cell).intersects(body):
+				return ShapeRing.AIMED
+		elif body.has_point(pick_hover if pick_hover.x >= 0 else scene.hover_cell):
+			return ShapeRing.AIMED
+	return ShapeRing.MARKED if marked else ShapeRing.NONE
+
 
 ## 철거 도구가 고르는 칸 (C-234): 누른 칸에 치울 것 · 건물이 없으면 그 자리를 덮은 맨 앞 나무 · 돌 그림 (투명한 곳은 통과)
 func demolish_pick(pos: Vector2) -> Vector2i:
@@ -490,11 +529,10 @@ func sprite_cell(pos: Vector2) -> Vector2i:
 ## 흙길 (C-210, 꾸미기): 영주 집 앞 → 갈림길. 건물 · 깐 도로 · 나무가 있는 칸은 그쪽이 덮음. 숲속 길은 숲 그림에 있음
 func _draw_trail(t: TerritoryLogic, view: Rect2i, fx: Dictionary) -> void:
 	var path: Dictionary = LandArt.trail(t.map, t.stage, t.map.open_sides)
-	var fill := func(r: Rect2, col: Color) -> void: draw_rect(r, col)
 	var area: Rect2i = view.grow(1)
 	for c: Vector2i in path:
 		if area.has_point(c) and t.base_ground(c) in [".", "P"] and (fx.is_empty() or veil(t, c, fx) < 1.0):
-			RoadArt.paint(fill, cell_rect(Vector2(c)), "dirt", c, func(dir: Vector2i) -> bool: return path.has(c + dir))
+			draw_texture_rect(TownGround.dirt(c, func(dir: Vector2i) -> bool: return path.has(c + dir) or ClearWork.road_kind(t, c + dir) == "dirt"), cell_rect(Vector2(c)), false)
 
 func _draw_forest(t: TerritoryLogic) -> void:
 	var tex: Texture2D = LandArt.forest(t.map, t.stage, t.map.open_sides)
@@ -600,7 +638,7 @@ static func _building_tex(t: TerritoryLogic, b: Dictionary) -> Texture2D:
 	var level: int = int(b.get("level", 1))
 	if b.id == "portal" and t.old_gate and level == 1:
 		return PixelArt.td_building(PortalSide.gate_art(t, b))
-	return PixelArt.td_map(b.id, level) if b.days_left == 0 else PixelArt.td_level(b.id, level)
+	return PixelArt.td_map(PixelArt.art_id(b), level) if b.days_left == 0 else PixelArt.td_of(b)
 
 ## 영주 집 그림: 1단계 큰 집 (manor) · 2단계 작은 돌성 (castle) · 3단계 밤의 성 (castle_3, C-308)
 static func lord_house_art(t: TerritoryLogic, stage: int = 0) -> String:
@@ -685,14 +723,35 @@ func _draw() -> void:
 		focus = Rect2(Vector2(scene.hover_cell), Vector2.ONE)
 	var focus_screen := cell_rect(focus.position, focus.size)
 	var tags: Array[Array] = []
+	if not far:
+		_draw_shadows(t, items, fx)
 	_draw_items(t, s, fx, items, focus, moving, focus_screen, tags)
 	if not fx.is_empty() and not far:
 		_draw_reveal(t, fx, view)
-	_draw_picked(t, castle)
+	_draw_picked(t)
 	_draw_previews(t, moving)
 	# 6. 글자 (맨 위)
 	for tag in tags:
 		_tag(tag[0], tag[1], tag[2])
+
+
+## 솟은 것마다 그림자 (모두 같은 쪽으로): 그림들보다 먼저 한 번에 그려서 앞뒤 그림을 덮지 않음
+func _draw_shadows(t: TerritoryLogic, items: Array[Dictionary], fx: Dictionary) -> void:
+	var s: float = art_scale()
+	for it: Dictionary in items:
+		var kind: String = String(it.kind)
+		var alpha: float = 1.0
+		if kind == "sink" or (kind == "ruin" and bool((it.ruin as Dictionary).get("plot", false))):
+			continue
+		if kind == "building":
+			if TownGround.FLAT.has(String(it.b.id)):
+				continue
+			alpha = 1.0 if int(it.b.days_left) == 0 else 0.4
+		if not fx.is_empty():
+			if kind in ["castle", "crossroad", "bell"]:
+				continue
+			alpha *= 1.0 - veil(t, Vector2i(it.pos), fx)
+		TownGround.shadow(self, it.tex, it.rect, (4.0 if kind in ["object", "crossroad", "bell"] else 7.0) * s, alpha)
 
 
 ## 땅 칸: 멀리 보면 지도 한 장 그림, 가까우면 칸마다
@@ -700,6 +759,13 @@ func _draw_ground(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, dark: Tex
 	if far:  # 멀리: 지도 밖은 검게, 안은 지도 한 장 그림 (C-010)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.05))
 		draw_texture_rect(overview(), cell_rect(Vector2.ZERO, Vector2(map_size)), false)
+	var grass: Texture2D = TownGround.grass()
+	if grass != null and not far:
+		var first := Vector2i((Vector2(view.position) / TownGround.PATCH).floor())
+		var last := Vector2i((Vector2(view.end) / TownGround.PATCH).floor())
+		for y in range(first.y, last.y + 1):
+			for x in range(first.x, last.x + 1):
+				draw_texture_rect(grass, cell_rect(Vector2(x, y) * TownGround.PATCH, Vector2.ONE * TownGround.PATCH), false)
 	for y in range(maxi(view.position.y, -OUTSIDE), mini(view.end.y, map_size.y + OUTSIDE)) if not far else []:
 		for x in range(maxi(view.position.x, -OUTSIDE), mini(view.end.x, map_size.x + OUTSIDE)):
 			var cell := Vector2i(x, y)
@@ -726,7 +792,9 @@ func _draw_ground(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, dark: Tex
 					for k in 4:
 						draw_circle(rect.get_center() + Vector2(cos(k * 1.7), sin(k * 1.7)) * rect.size.x * 0.22, maxf(rect.size.x * 0.07, 1.0), Color(0.85, 0.2, 0.25))
 				continue
-			var tex: Texture2D = PixelArt.td_ground("." if ch in ["F", "R"] and not t.map.land.is_empty() else ch, cell)  # 폐허 지도: 나무 · 돌 밑도 풀 (C-210)
+			if grass != null and (not PixelArt.TD_GROUND.has(ch) or (ch in ["F", "R"] and not t.map.land.is_empty())):  # 풀밭은 위에서 한 장으로. 폐허 지도는 나무 · 돌 밑도 풀 (C-210)
+				continue
+			var tex: Texture2D = PixelArt.td_ground(ch, cell)
 			if tex != null:
 				draw_texture_rect(tex, rect, false, Color(0.75, 0.85, 1.0) if ch == "I" else Color.WHITE)
 			else:
@@ -736,6 +804,12 @@ func _draw_ground(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, dark: Tex
 ## 도로 (C-040): 흙길 · 나무길 · 돌길, 이웃 도로 쪽은 테두리 없이
 func _draw_road_tiles(t: TerritoryLogic, view: Rect2i, far: bool, fx: Dictionary) -> void:
 	if not far:
+		for b: Dictionary in t.buildings:  # 문 앞 닳은 흙
+			var wide: Vector2i = TerritoryLogic.building_data(b.id).size
+			if b.days_left == 0 and not TownGround.FLAT.has(String(b.id)) and view.intersects(Rect2i(b.pos, wide + Vector2i.ONE)):
+				var worn: Texture2D = TownGround.door(wide.x, int(b.uid))
+				var half: Vector2 = Vector2(worn.get_size()) / TownGround.CELL / 2.0
+				draw_texture_rect(worn, cell_rect(Vector2(b.pos.x + wide.x / 2.0, b.pos.y + wide.y) - half, half * 2.0), false)
 		if not t.map.land.is_empty():
 			_draw_trail(t, view, fx)
 		_draw_roads(t, view)
@@ -767,7 +841,7 @@ func _gather_items(t: TerritoryLogic, map_size: Vector2i, view: Rect2i, far: boo
 			if (ch == "F" or ch == "R") and PeopleLayer.object_anchor(t, Vector2i(x, y), ch):  # C-178: 나무 · 바위 그림이 2배라 2×2 칸마다 하나
 				var base := Vector2i(x - posmod(x, 2), y - posmod(y, 2))  # 그림 · 자리는 짝수 2×2칸 기준 (반만 남은 나무도 그대로, C-234)
 				items.append({"key": MapGrid.sort_key(base.y + 2, base.x), "kind": "object", "pos": Vector2(base), "size": Vector2(2, 2), "cell": Vector2i(-1, -1), "thing": base,
-					"tex": LandArt.rock_art(t.map, base) if ch != "F" else PixelArt.td_object("tree2" if (base.x * 3 + base.y) % 4 == 0 else "tree"), "vein": ch == "I", "shrink": 1.0})
+					"tex": LandArt.rock_art(t.map, base) if ch != "F" else PixelArt.td_object(LandArt.tree_name(base)), "vein": ch == "I", "shrink": 1.0})
 	var castle: Rect2i = t.map.castle_rect()
 	items.append({"key": MapGrid.sort_key(castle.end.y, castle.position.x), "kind": "castle", "pos": Vector2(castle.position), "size": Vector2(castle.size),
 		"cell": castle.position + Vector2i.ONE, "tex": PixelArt.td_building(lord_house_art(t) if fx.is_empty() or float(fx.get("house", 1.0)) > 0.0 else lord_house_art(t, int(fx.from))), "fallback": Color(0.35, 0.18, 0.4)})
@@ -810,6 +884,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 		if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
 			alpha = SEE_THROUGH
 		var hidden: float = veil(t, Vector2i(it.pos), fx) if not fx.is_empty() and String(it.kind) in ["object", "ruin"] else 0.0  # 승급 연출: 빛이 아직 안 닿은 정도
+		ShapeRing.draw(self, it.tex, it.rect, ring_color(t, it), s)
 		match String(it.kind):
 			"object":
 				if it.tex != null:
@@ -903,18 +978,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 
 
 ## 고른 것 테두리 (바닥 사각형, 그림 위에)
-func _draw_picked(t: TerritoryLogic, castle: Rect2i) -> void:
-	# 4. 고른 것 테두리 (바닥 사각형, 그림 위에)
-	var gold := Color(1.0, 0.85, 0.3)
-	if scene.castle_selected:
-		draw_rect(cell_rect(Vector2(castle.position), Vector2(castle.size)), gold, false, 3.0)
-	var sel: Dictionary = t.by_uid(scene.selected_uid)
-	if not sel.is_empty():
-		draw_rect(cell_rect(Vector2(sel.pos), Vector2(TerritoryLogic.building_data(sel.id).size)), gold, false, 3.0)
-	if scene.selected_ruin != "":
-		var r: Dictionary = t.map.ruin(scene.selected_ruin)
-		if not r.is_empty():
-			draw_rect(cell_rect(Vector2(r.x, r.y), Vector2(ClearWork.ruin_size(r))), gold, false, 3.0)
+func _draw_picked(t: TerritoryLogic) -> void:
 	if scene.storage_overlay_on():
 		_draw_storage_overlay(t)
 
@@ -936,20 +1000,10 @@ func _draw_previews(t: TerritoryLogic, moving: Dictionary) -> void:
 		var mdata: BuildingData = TerritoryLogic.building_data(moving.id)
 		var mok: bool = t.move_block_reason(int(moving.uid), scene.hover_cell) == ""
 		draw_rect(cell_rect(Vector2(scene.hover_cell), Vector2(mdata.size)), Color(0.3, 1.0, 0.4, 0.35) if mok else Color(1.0, 0.3, 0.3, 0.45))
-		var mtex: Texture2D = PixelArt.td_level(mdata.id, int(moving.get("level", 1)))  # 지금 단계 모습으로 (C-251)
+		var mtex: Texture2D = PixelArt.td_of(moving)  # 지금 단계 모습으로 (C-251)
 		if mtex != null:
 			draw_texture_rect(mtex, sprite_rect(mtex, Vector2(scene.hover_cell), Vector2(mdata.size)), false, Color(1, 1, 1, 0.55))
-	# 5-1. 철거 (C-059): 커서 아래 나무 · 돌 칸 · 잔해를 밝게 (누르면 바로 치움)
-	var aim: Vector2i = pick_hover if pick_hover.x >= 0 else scene.hover_cell  # 밝은 것 = 눌리는 것 (보이는 나무 그림을 가리켜도, C-234)
-	if scene.tool_mode == TerritoryScene.Mode.DEMOLISH and aim.x >= 0 and t.building_at(aim).is_empty():
-		var ruin: Dictionary = ClearWork.ruin_at(t, aim)
-		if not ruin.is_empty():
-			var rr: Rect2i = ClearWork.ruin_rect(t, ruin)
-			draw_rect(cell_rect(Vector2(rr.position), Vector2(rr.size)), Color(1.0, 0.6, 0.4, 0.35))
-		elif t.ground(aim) in ["F", "R"]:
-			draw_rect(thing_rect(t, aim), Color(0.55, 1.0, 0.45, 0.45) if t.ground(aim) == "F" else Color(1.0, 0.85, 0.45, 0.45))
-	if scene.tool_mode == TerritoryScene.Mode.DEMOLISH and scene.box_from.x >= 0:
-		_draw_clear_box(t)
+	_draw_clear_box()  # 5-1. 철거로 끄는 네모. 가리킨 것 · 고른 것 표시는 저마다의 테두리 (ring_color)
 	# 5-2. 도로 줄 그림자 (C-040 · C-089)
 	if scene.tool_mode == TerritoryScene.Mode.ROAD and scene.hover_cell.x >= 0:
 		_draw_road_preview(t)

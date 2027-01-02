@@ -115,7 +115,7 @@ static func mate_section(scene: TerritoryScene, id: String) -> void:
 	var place: String = TerritoryLogic.building_data(b.id).display_name
 	side.add_child(PersonLook.rule())
 	var top: HBoxContainer = DayKit.row(8)  # [건물] 오늘 낮 · 대장간 / 하는 일
-	top.add_child(DayKit.picture(PixelArt.td_level(String(b.id), int(b.get("level", 1))), 32.0))
+	top.add_child(DayKit.picture(PixelArt.td_of(b), 32.0))
 	var words: VBoxContainer = DayKit.column(0)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.add_child(DayKit.text("오늘 낮 · " + place, PersonLook.SIDE_BODY))

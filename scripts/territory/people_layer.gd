@@ -453,6 +453,7 @@ func _draw() -> void:
 		_draw_torches(grid, cross, cs)
 	if t.gate.waiting() > 0 and not scene.day_done and scene.land_fx.is_empty():
 		scene.bell.draw_call_out(self, grid, t, cs, time)  # 면접 종 위 「면접 n명」 (C-220)
+	_draw_clear_count(t, grid)
 	# 갈림길 집사 세바스: 2026-12-09 지도에서 안 보이게 함 (다시 켤 때 아래 두 줄 주석 해제)
 	#var sebas: Vector2 = gate + Vector2(0.9, 0.3)
 	#_person(PixelArt.character("sebas"), grid.cell_to_screen(sebas), cs, Color.WHITE, sebas)
@@ -1169,7 +1170,8 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 
 ## 치울 곳 (C-153): 주황 테두리 + 도끼 (나무) · 곡괭이 (돌) · 망치 (잔해), 치우는 중이면 진행 막대.
 ## 줄 순번은 철거 도구를 쥐었거나 공사 줄을 열었을 때만 (나무가 많으면 지저분해서)
-const CLEAR_COLOR: Color = Color(1.0, 0.6, 0.2)
+## 팻말을 바닥에서 올리는 도트 수
+const MARK_UP: Dictionary = {"axe": 24, "pick": 6, "hammer": 14}
 func _draw_clear_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 	var font: Font = ThemeDB.fallback_font
 	for pop: Dictionary in scene.pops:  # 「+나무 2」 떠오름
@@ -1194,18 +1196,50 @@ func _draw_clear_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		var foot: Rect2 = grid.cell_rect(Vector2(lo), Vector2(hi - lo + Vector2i.ONE))
 		if String(job.kind) != "ruin":  # 나무 · 돌 하나 = 짝수 2×2칸 네모 (반만 남은 것도, C-234)
 			foot = grid.cell_rect(Vector2(lo.x - posmod(lo.x, 2), lo.y - posmod(lo.y, 2)), Vector2(2, 2))
-		draw_rect(foot.grow(-1), Color(CLEAR_COLOR, 0.9), false, maxf(cs * 0.06, 1.5))
 		var tool: String = {"F": "axe", "R": "pick"}.get(String(job.kind), "hammer")
-		_draw_tool(tool, foot.get_center() + Vector2(0, cs * 0.1), -35.0, 1.0, cs * 0.7)
-		var top: Vector2 = Vector2(foot.get_center().x, foot.position.y)
+		var dot: float = cs / MapGrid.ART_CELL
+		var board: Texture2D = PixelArt.td("marks", tool)  # 둥근 나무 팻말: 나무는 윗부분 높이 (앞 나무에 안 가리게)
+		var box := Rect2(Vector2.ZERO, board.get_size() * dot)
+		box.position = Vector2(foot.get_center().x - box.size.x / 2.0, foot.end.y - box.size.y - (float(MARK_UP[tool]) - 1.0) * dot)
+		draw_texture_rect(board, box, false)
+		var top := Vector2(foot.get_center().x, box.position.y)
 		if float(job.work_min) > 0.0:
-			var bar := Rect2(top - Vector2(cs * 0.4, 6), Vector2(cs * 0.8, 4))
-			draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
-			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ClearWork.clear_progress(t, job), bar.size.y)), CLEAR_COLOR)
+			var bar := Rect2(top - Vector2(11, 6) * dot, Vector2(22, 3) * dot)
+			draw_rect(bar.grow(dot), GridView.MARK_DARK)
+			draw_rect(bar, Color("a5795f"))
+			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ClearWork.clear_progress(t, job), bar.size.y)), ShapeRing.MARKED)
 		elif bool(job.get("blocked", false)):
 			draw_string(font, top - Vector2(cs * 0.4, 2), "길이 막힘", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.5, 0.45))
-		if numbers:
-			draw_string(font, foot.position + Vector2(2, 13), str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
+		if numbers:  # 순번: 팻말 옆 빨간 동그라미 (글자가 읽히게 너무 작아지지 않음)
+			var round_at: Vector2 = box.position + Vector2(17, 3) * dot
+			var size: int = maxi(roundi(6.0 * dot), 13)
+			var wide: float = font.get_string_size(str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			var ring: float = maxf(size * 0.62, wide / 2.0 + 2.0)
+			draw_circle(round_at, ring + dot, GridView.MARK_DARK)
+			draw_circle(round_at, ring, Color("c8433f"))
+			draw_string(font, round_at + Vector2(-wide / 2.0, size * 0.36), str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color.WHITE)
+
+
+## 철거로 끄는 동안 고른 수: 밝은 종이 위에. 지도 층이 아니라 여기서, 사람들을 그린 다음에 (사람에 안 가리게)
+func _draw_clear_count(t: TerritoryLogic, grid: GridView) -> void:
+	if not grid.clear_box_on():
+		return
+	var cancel: bool = grid.clear_box_cancels()
+	var n: Dictionary = ClearWork.count_clear_box(t, scene.box_from, scene.hover_cell, cancel)
+	var parts: PackedStringArray = []
+	for entry: Array in [["F", "나무"], ["R", "돌"], ["ruin", "잔해"]]:
+		if int(n.get(entry[0], 0)) > 0:
+			parts.append("%s %d" % [entry[1], int(n[entry[0]])])
+	var text: String = ("취소: " if cancel else "") + (", ".join(parts) if not parts.is_empty() else "치울 것 없음")
+	var picked: Rect2i = GridView.box_rect(scene.box_from, scene.hover_cell)
+	var r: Rect2 = grid.cell_rect(Vector2(picked.position), Vector2(picked.size))
+	var font: Font = ThemeDB.fallback_font
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 14.0
+	var tag := Rect2(Vector2(clampf(r.get_center().x - w / 2.0, 4.0, maxf(size.x - w - 4.0, 4.0)), maxf(r.position.y - 30.0, 60.0)), Vector2(w, 24))
+	draw_rect(tag.grow(2), CozyTheme.WOOD)
+	draw_rect(tag, CozyTheme.PAPER)
+	draw_string(font, tag.position + Vector2(7, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, CozyTheme.INK)
+
 
 ## 점선 네모 (예비 현장 테두리, C-081)
 func _dashed_rect(r: Rect2, color: Color, dash: float) -> void:

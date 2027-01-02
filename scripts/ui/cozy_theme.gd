@@ -6,28 +6,35 @@ extends RefCounted
 ## 상자는 그림 파일 없이 코드로 그린 작은 도트 그림을 9조각으로 늘려 씀 (StyleBoxTexture).
 
 ## 바탕: 크림 종이 · 안쪽 조금 진한 종이 · 칸막이 줄
-const PAPER := Color("fff6e0")
-const PAPER2 := Color("fbe8c4")
-const LINE := Color("e6c596")
+const PAPER := Color("fdf3da")
+const PAPER2 := Color("f4e2bd")
+const LINE := Color("dcc192")
+## 이 창에서 가장 중요한 단추: 초록 바탕 + 크림 글 (업그레이드 · 승급 · 만들기 …)
+const GO := Color("6fa04a")
+const GO_EDGE := Color("35592c")
+const GO_INK := Color("fffbe9")
+## 창 머리 띠: 꿀색
+const BAND := Color("ebc988")
+const BAND_EDGE := Color("a87438")
 ## 글: 코코아색 · 흐린 · 더 흐린
-const INK := Color("553427")
-const INK2 := Color("86614c")
+const INK := Color("47291f")
+const INK2 := Color("7a5743")
 const INK3 := Color("b08d72")
 ## 테두리: 나무 갈색 (바깥) · 꿀색 (안쪽) · 못 누르는 것
-const WOOD := Color("7a4a34")
-const HONEY := Color("eebb6a")
+const WOOD := Color("6b3f2a")
+const HONEY := Color("d3a257")
 const FADED := Color("cdb494")
-## 파스텔 바탕 (묶음마다 다르게)
-const PINK := Color("ffc9cd")
-const PEACH := Color("ffdcae")
-const MINT := Color("cdebc0")
-const LILAC := Color("e2d4f7")
-const SKY := Color("cfe6f7")
-const LEMON := Color("fff0a8")
+## 칸과 단추 바탕은 크림 하나 (PEACH · SKY = PAPER2). 뜻이 있는 것만 색: 철거 · 나쁨 PINK, 좋음 MINT, 밤 · 이상한 것 LILAC, 고른 것 LEMON
+const PINK := Color("efbfa6")
+const PEACH := PAPER2
+const MINT := Color("cfe0a8")
+const LILAC := Color("d9d3e6")
+const SKY := PAPER2
+const LEMON := Color("ffdf7e")
 ## 크림 바탕에서 읽히는 글 색: 급함 · 하는 중 · 끝 · 좋음 · 보통 · 나쁨 · 가득 참
 const ROSE := Color("c93a56")
 const GRAPE := Color("8257c2")
-const LEAF := Color("2f8560")
+const LEAF := Color("3f7a3a")
 const GOOD := Color("2f7d33")
 const WARN := Color("b3730c")
 const BAD := Color("cf3a3a")
@@ -40,9 +47,61 @@ static var _cache: Dictionary = {}
 static var _theme: Theme = null
 
 
-## 큰 상자 (할 일 · 건설 바 · 카드 창): 나무 테두리 + 꿀색 안쪽 테 + 아래 그림자
+## 나무 액자의 두께 (화면 px)
+const FRAME: float = 12.0
+
+
+## 큰 상자 (할 일 · 건설 바 · 카드 창): 나무 널빤지 액자 + 모서리 쇠못 + 아래 그림자. 안쪽 여백은 window_margin
 static func window(margin: float = 8.0) -> StyleBoxTexture:
+	if not _cache.has("frame"):
+		_cache["frame"] = _draw_frame()
+	var s := StyleBoxTexture.new()
+	s.texture = _cache["frame"]
+	s.set_texture_margin_all(9 * DOT)
+	s.texture_margin_bottom = 11 * DOT
+	s.expand_margin_bottom = 2 * DOT  # 그림자는 상자 밖으로
+	s.set_content_margin_all(window_margin(margin))
+	return s
+
+
+## window(margin)의 실제 안쪽 여백: 액자가 두꺼운 만큼 더함
+static func window_margin(margin: float) -> float:
+	return maxf(margin, 8.0) + FRAME / 2.0
+
+
+## 액자 창 안에 놓이는 종이 (창고의 설명 · 대장간 칸 · 계산대): 얇은 테두리. 액자 안에 액자를 안 겹치게
+static func sheet(margin: float = 8.0) -> StyleBoxTexture:
 	return patch(PAPER, WOOD, HONEY, 4, true, margin)
+
+
+## 액자 그림: 널빤지 테 · 쇠못 · 안쪽 종이
+static func _draw_frame() -> Texture2D:
+	var n: int = 22
+	var img := Image.create(n, n + 2, false, Image.FORMAT_RGBA8)
+	var ring: Array[Color] = [Color("38201f"), Color("cf9a5c"), Color("a5683a"), Color("8a5530"), Color("4a2a20"), Color("d9bd8a")]
+	for y in n + 2:
+		for x in n:
+			if y >= 2 and _inside(x, y - 2, n, 2):
+				img.set_pixel(x, y, Color("2a1820", 0.55))
+	for y in n:
+		for x in n:
+			if not _inside(x, y, n, 2):
+				continue
+			var d: int = mini(mini(x, n - 1 - x), mini(y, n - 1 - y))
+			if _on_edge(x, y, n, 2, 1):
+				d = 0
+			var c: Color = PAPER if d >= ring.size() else ring[d]
+			if d in [1, 2, 3] and (y > n / 2 and n - 1 - y == d):  # 아래 널은 그늘
+				c = c.darkened(0.14)
+			img.set_pixel(x, y, c)
+	for p: Vector2i in [Vector2i(3, 3), Vector2i(n - 4, 3), Vector2i(3, n - 4), Vector2i(n - 4, n - 4)]:
+		for q: Vector2i in [Vector2i(-1, -1), Vector2i(0, -1), Vector2i(1, -1), Vector2i(-1, 0), Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 1), Vector2i(0, 1), Vector2i(1, 1)]:
+			img.set_pixelv(p + q, Color("4a2a20"))
+		img.set_pixelv(p, Color("e6c98e"))
+		img.set_pixelv(p + Vector2i(1, 0), Color("a08a72"))
+		img.set_pixelv(p + Vector2i(0, 1), Color("a08a72"))
+	img.resize(n * DOT, (n + 2) * DOT, Image.INTERPOLATE_NEAREST)
+	return ImageTexture.create_from_image(img)
 
 
 ## 지금 화면이 낮 영지인가: 밤 지도 · 시작 화면과 같이 쓰는 창 (일지 · 일시정지 · 동료 카드 · 칙령 제단)이 밝게 그릴지 정함
@@ -96,11 +155,16 @@ static func tile(bg: Color, border: Color, margin: float = 4.0) -> StyleBoxTextu
 
 ## 파스텔 바탕에 어울리는 테두리: 회색으로 죽지 않게 더 진하고 조금 어둡게
 static func edge(bg: Color) -> Color:
+	if bg.is_equal_approx(PAPER2):
+		return Color("b98a52")
 	return Color.from_hsv(bg.h, minf(bg.s * 1.7 + 0.08, 1.0), bg.v * 0.82)
 
 
 ## 버튼: 바탕색을 정해 주면 보통 · 올림 · 눌림(고름) · 못 누름을 한 번에
 static func style_button(button: Button, bg: Color = PAPER2, margin: float = 6.0) -> void:
+	if bg == GO:
+		_style_go(button, margin)
+		return
 	var line: Color = edge(bg)
 	button.add_theme_stylebox_override("normal", tile(bg, line, margin))
 	button.add_theme_stylebox_override("hover", tile(bg.lightened(0.4), WOOD, margin))
@@ -109,6 +173,18 @@ static func style_button(button: Button, bg: Color = PAPER2, margin: float = 6.0
 	button.add_theme_stylebox_override("disabled", tile(bg.lerp(PAPER, 0.6), Color(FADED, 0.8), margin))
 	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	ink_button(button)
+
+
+static func _style_go(button: Button, margin: float) -> void:
+	button.add_theme_stylebox_override("normal", tile(GO, GO_EDGE, margin))
+	button.add_theme_stylebox_override("hover", tile(GO.lightened(0.15), GO_EDGE, margin))
+	button.add_theme_stylebox_override("pressed", tile(GO.darkened(0.1), GO_EDGE, margin))
+	button.add_theme_stylebox_override("hover_pressed", tile(GO, GO_EDGE, margin))
+	button.add_theme_stylebox_override("disabled", tile(Color("e3d7b8"), Color(FADED, 0.9), margin))
+	button.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	for state: String in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(state, GO_INK)
+	button.add_theme_color_override("font_disabled_color", INK3)
 
 
 ## 버튼 글 · 아이콘만 코코아색으로 (바탕 없는 버튼). icon = 흰 선 아이콘도 물들일지 (도트 그림은 false)
@@ -151,7 +227,7 @@ static func theme() -> Theme:
 	t.set_icon("checked", "CheckBox", _dots(tick, WOOD))
 	t.set_icon("unchecked_disabled", "CheckBox", _dots(blank, FADED))
 	t.set_icon("checked_disabled", "CheckBox", _dots(tick, FADED))
-	t.set_stylebox("normal", "LineEdit", tile(PAPER.lightened(0.5), edge(PAPER2), 5.0))
+	t.set_stylebox("normal", "LineEdit", tile(PAPER.lightened(0.5), LINE, 5.0))
 	t.set_stylebox("read_only", "LineEdit", tile(PAPER2, FADED, 5.0))
 	t.set_stylebox("focus", "LineEdit", StyleBoxEmpty.new())
 	t.set_color("font_color", "LineEdit", INK)
@@ -222,9 +298,9 @@ static func _dots(rows: Array, color: Color) -> Texture2D:
 	return ImageTexture.create_from_image(img)
 
 
-## 창 머리 띠 (창고 · 금고): 분홍 판
+## 창 머리 띠: 꿀색 판
 static func head_band(margin: float = 6.0) -> StyleBoxTexture:
-	return tile(PINK, edge(PINK), margin)
+	return tile(BAND, BAND_EDGE, margin)
 
 
 ## 세로 칸막이 색
@@ -306,8 +382,13 @@ static func _draw_patch(bg: Color, border: Color, inner: Color, radius: int, sha
 				color = border
 			elif shadow and _on_edge(x, y, n, radius, 2):  # 큰 상자: 안쪽 꿀색 테 한 바퀴
 				color = inner
-			elif not shadow and y == 1:  # 작은 상자: 위쪽만 밝게
+			elif not shadow and border.is_equal_approx(LINE):  # 글 상자: 눌린 종이 (위가 그늘)
+				if y == 1:
+					color = bg.darkened(0.06)
+			elif not shadow and y == 1:  # 단추 · 칸: 위는 밝게, 아래 한 도트는 진하게 (도톰하게)
 				color = inner
+			elif not shadow and y == n - 2:
+				color = bg.darkened(0.16)
 			img.set_pixel(x, y, color)
 	img.resize(img.get_width() * DOT, img.get_height() * DOT, Image.INTERPOLATE_NEAREST)
 	return ImageTexture.create_from_image(img)

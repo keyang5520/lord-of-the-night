@@ -91,7 +91,7 @@ static func go(inner: VBoxContainer, row: Button) -> void:
 	var b: Button = DayKit.button(String(row.get_meta("go", "가기")), "main", func() -> void: row.pressed.emit(), "MainGo")
 	b.add_theme_font_size_override("font_size", TEXT)
 	b.custom_minimum_size = Vector2(72, 28)
-	CozyTheme.style_button(b, CozyTheme.MINT, 4.0)
+	CozyTheme.style_button(b, CozyTheme.GO, 4.0)
 	line.add_child(b)
 
 

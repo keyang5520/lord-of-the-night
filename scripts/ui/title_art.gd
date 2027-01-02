@@ -150,7 +150,7 @@ func _draw_ground(w: int) -> void:
 	for y in range(GROUND_Y, int(ROWS), 16):
 		for x in range(0, w, 16):
 			var cell := Vector2i((w - x) / 16, y / 16)  # 오른쪽부터 세서 창 너비가 바뀌어도 저택 앞은 그대로
-			_put(PixelArt.td_ground(".", cell), Vector2(x, y))
+			draw_texture_rect_region(TownGround.grass(), Rect2(x, y, 16, 16), Rect2(TownGround.grass_at(cell)), _tint)
 	for x in range(0, w, 3):  # 숲 그늘과 닿는 풀 가장자리
 		draw_rect(Rect2(x, GROUND_Y - (x * 7) % 3, 2, 3), _tint * Color("3f8f56"))
 	draw_rect(Rect2(0, GROUND_Y, w, 5), Color(0, 0, 0, 0.14))
@@ -170,11 +170,9 @@ func _stand(tex: Texture2D, foot: Vector2) -> void:
 func _draw_yard(w: int, night: float) -> void:
 	var cx: int = w - 72  # 저택 가운데
 	for y in range(188, int(ROWS), 16):  # 문 앞 흙길
-		for x: int in [cx - 20, cx - 4]:
-			_put(PixelArt.tile("dirt"), Vector2(x, y))
-	for y in range(188, int(ROWS), 3):
-		draw_rect(Rect2(cx - 21 - y % 2, y, 2, 2), _tint * Color("a9774f"))
-		draw_rect(Rect2(cx + 11 + y % 2, y, 2, 2), _tint * Color("a9774f"))
+		for side: int in 2:
+			var joined := func(dir: Vector2i) -> bool: return side + dir.x in [0, 1]
+			_put(TownGround.dirt(Vector2i(side, y / 16), joined), Vector2(cx - 20 + side * 16, y))
 	_stand(PixelArt.td_object("tree"), Vector2(cx - 92, 176))
 	_stand(PixelArt.td_building("ruin_arch"), Vector2(cx - 116, 196))
 	_stand(PixelArt.td_object("ruin_pillar"), Vector2(cx - 70, 184))

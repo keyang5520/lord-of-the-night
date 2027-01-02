@@ -82,13 +82,15 @@ func _init(p_scene: TerritoryScene) -> void:
 		_dots[id] = _dot(button, SMALL)
 	card = PanelContainer.new()  # 밝은 종이 판 (시계 · 할 일 상자와 같은 모양, C-218)
 	card.name = "LordCard"
-	card.add_theme_stylebox_override("panel", CozyTheme.window(8.0))
+	var card_style: StyleBoxTexture = CozyTheme.window()
+	card_style.set_content_margin_all(CozyTheme.FRAME)
+	card.add_theme_stylebox_override("panel", card_style)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP  # 판을 눌러도 아래 지도가 안 눌리게
 	card.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_bar.add_child(card)
 	var lord_row := HBoxContainer.new()  # 영주 동그라미 + 오른쪽 레벨 패 (C-144)
 	lord_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lord_row.add_theme_constant_override("separation", 8)
+	lord_row.add_theme_constant_override("separation", 5)
 	card.add_child(lord_row)
 	level_badge = LordLevel.new(true)
 	level_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER

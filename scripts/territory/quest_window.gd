@@ -170,7 +170,7 @@ func rebuild() -> void:
 
 ## 왼쪽 칸의 너비
 func _left_w() -> float:
-	return _box.x - PAD * 2.0 - SIDE_W - 10.0
+	return _box.x - CozyTheme.window_margin(PAD) * 2.0 - SIDE_W - 10.0
 
 
 # ── 받은 의뢰 ─────────────────────────────────────────

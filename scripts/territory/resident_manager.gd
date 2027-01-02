@@ -540,7 +540,7 @@ func small_button(words: String, act: Callable, node_name: String, tip: String) 
 	b.custom_minimum_size.y = 30
 	b.tooltip_text = tip
 	b.disabled = scene.day_done
-	CozyTheme.style_button(b, CozyTheme.MINT, 6.0)
+	CozyTheme.style_button(b, CozyTheme.GO, 6.0)
 	return b
 
 
@@ -884,7 +884,7 @@ func _fill_multi() -> void:
 	work.custom_minimum_size = Vector2(150, 30)
 	work.add_theme_font_size_override("font_size", DayKit.NOTE)
 	work.disabled = scene.day_done
-	CozyTheme.style_button(work, CozyTheme.MINT, 6.0)
+	CozyTheme.style_button(work, CozyTheme.GO, 6.0)
 	var places: Array = ResidentSide.workplace_items(scene, {"work_pref": -1})
 	work.add_item("일터 한꺼번에")
 	work.set_item_disabled(0, true)

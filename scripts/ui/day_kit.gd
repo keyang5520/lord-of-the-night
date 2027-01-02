@@ -22,7 +22,7 @@ static func header(title: String, icon: Texture2D, tint: Color, close_name: Stri
 	var panel := PanelContainer.new()
 	panel.name = "Header"
 	panel.custom_minimum_size.y = 46.0
-	panel.add_theme_stylebox_override("panel", CozyTheme.tile(tint, CozyTheme.edge(tint), 6.0))
+	panel.add_theme_stylebox_override("panel", CozyTheme.head_band(6.0) if tint == CozyTheme.PAPER2 else CozyTheme.tile(tint, CozyTheme.edge(tint), 6.0))
 	var line := row(GAP)
 	line.name = "HeaderRow"
 	panel.add_child(line)
@@ -232,7 +232,7 @@ static func button(words: String, kind: String, on_press: Callable, node_name: S
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", HEAD if kind == "main" else BODY)
 	b.custom_minimum_size = Vector2(120, 42) if kind == "main" else Vector2(0, 34)
-	CozyTheme.style_button(b, {"main": CozyTheme.MINT, "danger": CozyTheme.PINK, "tab": CozyTheme.PAPER2}.get(kind, CozyTheme.PEACH), 7.0)
+	CozyTheme.style_button(b, {"main": CozyTheme.GO, "danger": CozyTheme.PINK, "tab": CozyTheme.PAPER2}.get(kind, CozyTheme.PEACH), 7.0)
 	if on_press.is_valid():
 		b.pressed.connect(on_press)
 	return b

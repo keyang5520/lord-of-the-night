@@ -17,7 +17,7 @@ signal seat_wanted
 
 const TOOL_ROWS: int = 4  ## 도구 쓰는 사람을 보이는 줄 수 (C-341)
 const WINDOW: Vector2 = Vector2(1080, 600)
-const FRAME: float = 6.0
+const FRAME: float = CozyTheme.FRAME
 const LIST_W: float = 266.0
 const ORDERS_W: float = 360.0
 const SIDE_W: float = 330.0
@@ -110,7 +110,7 @@ func _ready() -> void:
 	_build_list()
 	_orders = PanelContainer.new()
 	_orders.name = "SmithyOrders"
-	_orders.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
+	_orders.add_theme_stylebox_override("panel", CozyTheme.sheet(10.0))
 	_orders.custom_minimum_size = Vector2(ORDERS_W, 0)
 	_orders.position = Vector2(roundf((LIST_W + GAP + _stage.size.x - SIDE_W - GAP - ORDERS_W) / 2.0), GAP)
 	_stage.add_child(_orders)
@@ -170,7 +170,7 @@ func _build_side() -> void:
 	outer.add_child(_seat)
 	_action = _button("SmithyAction", "", act)
 	_action.custom_minimum_size = Vector2(0, 46)
-	CozyTheme.style_button(_action, CozyTheme.MINT)
+	CozyTheme.style_button(_action, CozyTheme.GO)
 	outer.add_child(_action)
 	var leave := _button("SmithyExit", "나가기 (Esc)", close)
 	leave.custom_minimum_size = Vector2(0, 36)
@@ -182,7 +182,7 @@ func _panel(node_name: String, at: Vector2, box: Vector2, margin: float) -> Pane
 	panel.name = node_name
 	panel.position = at
 	panel.size = box
-	panel.add_theme_stylebox_override("panel", CozyTheme.window(margin))
+	panel.add_theme_stylebox_override("panel", CozyTheme.sheet(margin))
 	_stage.add_child(panel)
 	return panel
 

@@ -79,7 +79,7 @@ func _run() -> void:
 	var order: Array = scene.picker._rows.get_children().map(func(r: Node) -> bool: return _mark(scene, String(r.name).trim_prefix("Sup_")).text.begins_with("◎"))
 	_check(order.count(true) == 3 and order.slice(0, 3) == [true, true, true], "맞는 사람 셋이 맨 앞 (%s)" % [order])
 	var box: Rect2 = scene.picker.get_global_rect()
-	_check(absf(box.size.x - SeatPicker.SUPERVISE_WIDTH) < 1.5 and Rect2(0, 0, 1152, 648).encloses(box), "목록 폭 340 · 화면 안 (%s)" % box)
+	_check(absf(box.size.x - SeatPicker.SUPERVISE_WIDTH) < 1.5 and Rect2(0, 0, 1152, 648).encloses(box), "목록 폭 · 화면 안 (%s)" % box)
 	for r: Node in scene.picker._rows.get_children():
 		var mark: Label = r.find_child("PickMark", true, false)
 		var at: Rect2 = mark.get_global_rect()  # 줄이 많으면 세로로 스크롤되니 가로만 봄

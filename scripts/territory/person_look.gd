@@ -302,7 +302,7 @@ static func place_cards(scene: TerritoryScene, p: Dictionary, size: int, done: C
 		col.alignment = BoxContainer.ALIGNMENT_CENTER
 		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
 		card.add_child(col)
-		var pic: TextureRect = DayKit.picture(PixelArt.td_level(String(b.id), int(b.get("level", 1))), 44.0)
+		var pic: TextureRect = DayKit.picture(PixelArt.td_of(b), 44.0)
 		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		col.add_child(pic)
 		var gain: int = roundi((float(entry.power) - 1.0) * 100.0)
@@ -393,7 +393,7 @@ static func foot_button(scene: TerritoryScene, words: String, tint: Color, act: 
 static func foot_look(b: Button, tint: Color, main: bool) -> void:
 	b.custom_minimum_size = Vector2(0, 34)
 	b.add_theme_font_size_override("font_size", SIDE_HEAD if main else SIDE_BODY)
-	CozyTheme.style_button(b, tint, 6.0)
+	CozyTheme.style_button(b, CozyTheme.GO if main and tint == CozyTheme.MINT else tint, 6.0)
 	if main:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 

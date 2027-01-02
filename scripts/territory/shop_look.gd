@@ -71,7 +71,7 @@ static func of(tab: String, dark: bool, bright_paper: bool) -> ShopLook:
 
 ## 종이 상자 (계산대)
 func paper(margin: float) -> StyleBox:
-	return CozyTheme.window(margin) if bright else MoonTheme.talk(margin)
+	return CozyTheme.sheet(margin) if bright else MoonTheme.talk(margin)
 
 
 ## 단추 모양: 낮은 파스텔, 밤은 보라. main = 사기 · 팔기처럼 가장 중요한 단추 (밤에도 눈에 띄게)

@@ -87,6 +87,21 @@ static func td_level(id: String, level: int) -> Texture2D:
 	return tex if tex != null else td_building(id)
 
 
+## 오두막 지붕색 셋 (주황 · 청록 · 노랑): 집마다 uid로 정해져 껐다 켜도 그대로 (저장 안 함). 단계 그림도 셋씩
+const HOUSE_ROOFS: Array[String] = ["house", "house_b", "house_c"]
+
+
+## 지어 둔 이 건물의 그림 이름
+static func art_id(b: Dictionary) -> String:
+	var id: String = String(b.id)
+	return HOUSE_ROOFS[posmod(int(b.get("uid", 0)), HOUSE_ROOFS.size())] if id == "house" else id
+
+
+## 지어 둔 이 건물의 지금 단계 그림 (창 · 목록에서)
+static func td_of(b: Dictionary) -> Texture2D:
+	return td_level(art_id(b), int(b.get("level", 1)))
+
+
 ## 영지 지도에 그리는 다 지은 건물 그림: 단계 그림, 방앗간은 날개 없는 몸 (날개는 WorkMotion이 돌려 그림)
 static func td_map(id: String, level: int) -> Texture2D:
 	var body: Texture2D = td_level("mill_body", level) if id == "mill" else null

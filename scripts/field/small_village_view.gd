@@ -56,6 +56,10 @@ func _draw() -> void:
 		if tex == null:
 			continue
 		var s: Vector2 = tex.get_size()
-		draw_texture_rect(tex, Rect2(Vector2(roundf(it[1] - s.x / 2.0), GROUND + it[2] - s.y), s), false, Color(0.72, 0.72, 0.92))
+		var spot := Rect2(Vector2(roundf(it[1] - s.x / 2.0), GROUND + it[2] - s.y), s)
+		draw_texture_rect(tex, spot, false, Color(0.72, 0.72, 0.92))
+		var light: Texture2D = NightLights.light_of(tex) if String(it[0]).begins_with("b:") else null
+		if light != null:  # 밤이라 창에 불빛
+			draw_texture_rect(light, spot, false)
 	draw_set_transform(Vector2.ZERO)
 	draw_rect(Rect2(Vector2.ONE, custom_minimum_size - Vector2(2, 2)), Color("c98c4a"), false, 2.0)

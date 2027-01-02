@@ -1,6 +1,6 @@
 class_name RoadArt
 extends RefCounted
-## 도로 한 칸 그림 (C-040 · C-083 · C-089): 흙길 = 다진 흙 + 자갈 · 나무길 = 가로 판자 + 틈 + 못 · 돌길 = 회색 판석 + 이끼.
+## 도로 한 칸 그림 (C-040 · C-083 · C-089): 나무길 = 가로 판자 + 틈 + 못 · 돌길 = 회색 판석 + 이끼. 흙길은 TownGround.dirt (가장자리가 구불함).
 ## 같은 종류 이웃이 없는 쪽만 어두운 테두리. 지도(CanvasItem) · 카드 그림(Image)이 같은 그림을 쓰게 「네모 채우기」 함수를 받음.
 
 ## 한 칸: fill(rect: Rect2, color: Color) 로 그림. same(dir: Vector2i) -> bool = 그 쪽 이웃이 같은 종류인가
@@ -28,26 +28,6 @@ static func paint(fill: Callable, rect: Rect2, kind: String, c: Vector2i, same: 
 						fill.call(stone, Color("a29bb4") if (col + row + c.x) % 2 == 0 else Color("8d86a0"))
 			if absi(c.x * 13 + c.y * 29) % 4 == 0:  # 틈에 이끼 조금
 				fill.call(Rect2(rect.position + Vector2(7.0 * px, 7.0 * px), Vector2(2.0 * px, px)), Color(0.35, 0.5, 0.3))
-		_:  # 흙길 (2026-12-22 새 느낌): 짙은 흙 + 큰 얼룩 + 가장자리 풀 · 어두운 선
-			fill.call(rect, Color("b57f5c"))
-			for k in 2:  # 둥근 흙 얼룩 (2026-12-22 새 느낌: 잔무늬 없이 큼직하게)
-				var h: int = absi(c.x * 73 + c.y * 37 + k * 59) % 90
-				var at: Vector2 = rect.position + Vector2((h % 9 + 2) * px, (floori(h / 9.0) + 2) * px)
-				fill.call(Rect2(at + Vector2(px, 0), Vector2(px * 3, px * 3)), Color("96634e"))
-				fill.call(Rect2(at + Vector2(0, px), Vector2(px * 5, px)), Color("96634e"))
-			var lip: float = maxf(px, 1.0)
-			if not same.call(Vector2i.UP):
-				fill.call(Rect2(rect.position + Vector2(0, lip), Vector2(rect.size.x, lip)), Color("24604a"))
-				fill.call(Rect2(rect.position, Vector2(rect.size.x, lip)), Color("3f9a48"))
-			if not same.call(Vector2i.DOWN):
-				fill.call(Rect2(rect.position + Vector2(0, rect.size.y - lip), Vector2(rect.size.x, lip)), Color("24604a"))
-			if not same.call(Vector2i.LEFT):
-				fill.call(Rect2(rect.position, Vector2(lip, rect.size.y)), Color("24604a"))
-				fill.call(Rect2(rect.position + Vector2(lip, 0), Vector2(lip, rect.size.y)), Color("96634e"))
-			if not same.call(Vector2i.RIGHT):
-				fill.call(Rect2(rect.position + Vector2(rect.size.x - lip, 0), Vector2(lip, rect.size.y)), Color("24604a"))
-				fill.call(Rect2(rect.position + Vector2(rect.size.x - 2 * lip, 0), Vector2(lip, rect.size.y)), Color("96634e"))
-			return
 	var w: float = maxf(px * 1.5, 1.0)
 	if not same.call(Vector2i.UP):
 		fill.call(Rect2(rect.position, Vector2(rect.size.x, w)), edge)
@@ -77,7 +57,10 @@ static func card_texture(kind: String) -> Texture2D:
 			var same := func(dir: Vector2i) -> bool:
 				var n: Vector2i = cell + dir
 				return n.x >= 0 and n.x < 2 and n.y >= 0 and n.y < 2
-			paint(fill, Rect2(Vector2(x * 16, y * 16), Vector2(16, 16)), kind, cell, same)
+			if kind == "dirt":
+				img.blit_rect(TownGround.dirt_image(cell, same), Rect2i(0, 0, 16, 16), cell * 16)
+			else:
+				paint(fill, Rect2(Vector2(x * 16, y * 16), Vector2(16, 16)), kind, cell, same)
 	var tex := ImageTexture.create_from_image(img)
 	_cards[kind] = tex
 	return tex

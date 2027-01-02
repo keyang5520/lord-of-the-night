@@ -122,7 +122,7 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 		yes_button = _button(String(opts.get("yes_text", "예")), String(opts.get("yes_name", "ConfirmYes")))
 		var danger: bool = bool(opts.get("danger", cannot_undo(question)))
 		if _bright:
-			CozyTheme.style_button(yes_button, CozyTheme.PINK if danger else CozyTheme.MINT)
+			CozyTheme.style_button(yes_button, CozyTheme.PINK if danger else CozyTheme.GO)
 			if danger:
 				yes_button.add_theme_color_override("font_color", CozyTheme.ROSE)
 		elif danger:

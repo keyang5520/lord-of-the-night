@@ -773,7 +773,7 @@ func _story(row: Dictionary) -> void:
 				_page.add_child(_words(block, TAG, "warn"))
 			var prep: Button = _foot_button("준비한다", "StoryPrep_" + id, func() -> void:
 				_run.stories.do_prep(id)
-				rebuild(), CozyTheme.MINT)
+				rebuild(), CozyTheme.GO)
 			prep.disabled = block != ""
 			prep.tooltip_text = block
 		StoryQuests.WON:
@@ -843,4 +843,4 @@ func _detail(id: String, ended: bool) -> void:
 	pin.disabled = full
 	pin.tooltip_text = "할 일 판에는 %d개까지 고정할 수 있습니다" % QuestLog.PIN_MAX if full else ""
 	if not board_wanted.get_connections().is_empty() and (recruit or String(i.branch) == "board"):
-		_foot_button("게시판에서 보기", "JournalBoard", func() -> void: board_wanted.emit(id), CozyTheme.MINT)
+		_foot_button("게시판에서 보기", "JournalBoard", func() -> void: board_wanted.emit(id), CozyTheme.GO)

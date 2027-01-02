@@ -213,7 +213,7 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 	label.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.focus_mode = Control.FOCUS_NONE
-	label.icon = PixelArt.td_level(String(item.b.id), int((item.b as Dictionary).get("level", 1))) if item.kind == "site" else DayKit.goods("wood" if String(item.job.kind) == "F" else "stone")
+	label.icon = PixelArt.td_of(item.b) if item.kind == "site" else DayKit.goods("wood" if String(item.job.kind) == "F" else "stone")
 	label.expand_icon = true
 	label.add_theme_constant_override("icon_max_width", 26)
 	label.custom_minimum_size.y = 38

@@ -2263,7 +2263,7 @@ func _fit_select_panel() -> void:
 	if tabs != null and tabs.dock_panel != null and tabs.dock_panel.is_visible_in_tree() and dock_r.end.x > select_panel.get_global_rect().position.x - 2.0:  # 아래 바 (C-180)와 겹치면 그 위까지만 (C-181: 보통은 바가 왼쪽으로 비킴)
 		var dock_top: float = get_viewport_rect().size.y - TerritoryTabs.DOCK_MARGIN - tabs.dock_panel.get_combined_minimum_size().y
 		room = minf(room, dock_top - 6.0 - middle.get_global_rect().position.y - overhead)
-	elif select_foot.visible:  # 건물 창 (C-181): 아래 바가 비켜서 화면 아래까지
+	elif select_foot.visible or castle_selected:  # 건물 창 (C-181) · 영주 집: 아래 바가 비켜서 화면 아래까지
 		room = get_viewport_rect().size.y - TerritoryTabs.DOCK_MARGIN - middle.get_global_rect().position.y - overhead
 	var cap: float = room if select_foot.visible else minf(get_viewport_rect().size.y * 0.7, room)
 	select_scroll.custom_minimum_size.y = maxf(minf(h, cap), 60.0)
@@ -2460,7 +2460,7 @@ func ask_demolish(b: Dictionary) -> void:
 		var done: String = "%s %s" % [data.display_name, "공사 취소" if fresh else "철거"]
 		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else ("낸 비용을 전부 돌려받았다." if unfinished else "비용 50%를 돌려받았다.")]
 		add_event(done)
-		refresh(), Callable(), {"icon": PixelArt.td_level(String(b.id), int(b.get("level", 1))), "danger": true})
+		refresh(), Callable(), {"icon": PixelArt.td_of(b), "danger": true})
 
 
 ## 업그레이드 취소 확인 창 (공사 줄 ✕ · 건물 창 [업그레이드 취소]): 건물은 원래 레벨로 남음
@@ -2476,7 +2476,7 @@ func ask_cancel_upgrade(b: Dictionary) -> void:
 		var done: String = "%s 업그레이드 취소" % bname
 		prompt.text = "%s — %s" % [done, "돌려받은 것 없음." if back.is_empty() else "낸 비용을 전부 돌려받았다."]
 		add_event(done)
-		refresh(), Callable(), {"icon": PixelArt.td_level(String(b.id), int(b.get("level", 1)))})
+		refresh(), Callable(), {"icon": PixelArt.td_of(b)})
 
 
 ## 업그레이드 확인 창 (C-071 ②): 드는 것 → [예]일 때 재료가 빠짐
@@ -2494,7 +2494,7 @@ func ask_upgrade(b: Dictionary) -> void:
 	var bname: String = terr.home_name(b)
 	ConfirmBox.ask("%s%s %d레벨로 올리시겠습니까?" % [bname, ConfirmBox.obj(bname), int(b.get("level", 1)) + 1], notes, func() -> void:
 		BuildingLevels.upgrade(terr, b.uid)
-		refresh(), Callable(), {"icon": PixelArt.td_level(String(b.id), level + 1), "extra": [_cost_cells(cost)]})
+		refresh(), Callable(), {"icon": PixelArt.td_level(PixelArt.art_id(b), level + 1), "extra": [_cost_cells(cost)]})
 
 
 ## 확인 창의 「드는 것」: 재료 그림 칸 (가진 수 / 드는 수)
