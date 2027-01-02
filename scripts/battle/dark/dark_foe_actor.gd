@@ -32,6 +32,8 @@ var _yaw: float = 0.0
 var _last_flare: float = 0.0
 var _last_judge: float = 0.0
 var _winding: bool = false
+## 고유 기술을 예고하는 중 (FoeArtView가 켬): 큰 기술처럼 무기를 치켜든 채
+var _raised: bool = false
 
 
 ## 이름 없는 우리 편 (민병 · 하룻밤 용병 · 늑대 원군)이 빌려 입는 그림. 이 표에도 없으면 null (동그라미)
@@ -146,6 +148,15 @@ func strike(toward_x: float) -> void:
 	look(toward_x)
 
 
+## 고유 기술의 예고 시작 · 끝. 끊겼으면 내려치지 않고 팔을 내림
+func raise(on: bool, broke: bool = false) -> void:
+	_raised = on
+	if broke and _winding:
+		_winding = false
+		if not act in ["down", "kneel"]:
+			play("idle")
+
+
 func hurt() -> void:
 	if act in ["idle", "walk", "pray"]:  # 공격 · 모으기 · 쓰러짐은 안 끊음
 		play("hit")
@@ -203,7 +214,7 @@ func follow(unit: DarkUnit, logic: DarkBattleLogic, dt: float) -> void:
 		face = 1
 		play("turn")
 		return
-	if unit.wind_left > 0.0:  # 큰 기술을 모으는 중: 전용 동작이 없으면 무기를 치켜든 채
+	if unit.wind_left > 0.0 or _raised:  # 큰 기술을 모으는 중: 전용 동작이 없으면 무기를 치켜든 채
 		_winding = true
 		if _tags.has("cast"):
 			play("cast")

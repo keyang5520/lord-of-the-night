@@ -44,6 +44,7 @@
 | --- | --- | --- |
 | 전투 | 타격 둘 · 흡혈 · 본모습 종 · 영주 스킬 8 · 「노림」 | `scripts/battle/sfx.gd` |
 | 보스전 | 등장 (`boss_enter`) 뒤에 보스마다 다른 소리 (늑대 울음 · 뿔피리 · 금화 · 성문 종 · 쿵) · 단계가 바뀜 (`boss_phase`) · 쓰러짐 (`boss_fall`, 그동안 곡은 멎음) · 남작의 방과 비 오는 검문소의 천둥 (`boss_thunder`). 화면에도 띠 · 번쩍임 · 글로 보임 | `scripts/battle/dark/boss_show.gd` · `tools/make_boss_sounds.py` |
+| 적의 고유 기술 | 기술마다 예고와 터짐이 다름. 예고: 늑대 울음 · 종 · 금화 · 으르렁 (`art_growl`) · 북 …. 터짐: 재 늑대 (`art_wolf`) · 불화살 (`art_fire`) · 금화 폭발 (`art_gold`) · 빛기둥 (`art_beam`) · 은빛 십자 (`art_silver`) · 땅울림은 쿵과 천둥. 끊으면 쨍그랑 (`art_break`). 보통 적의 기술은 작게. 바닥의 모양 · 이름 · 「끊었다!」로 화면에도 보임 | `scripts/battle/dark/foe_art_view.gd` · `tools/make_boss_sounds.py arts` |
 | 화면 | 클릭 · 확인 · 취소 | — |
 | 영지 | 건설 시작과 완료 · 금화 · 면접 종 · **건물을 누르면 그 건물의 짧은 소리** (일하는 곳 · 가게 · 모험 건물 21채, 다 지은 것만. 집 · 먹거리 · 꾸미기 · 영주 집은 없음. 한 번에 하나, 음높이 ±4%) | `scripts/territory/building_sounds.gd` |
 | 성 앞 방어 | 북 · 뿔피리 · 쿵 · 발소리 · 빗장 · 횃불 · 바람 · 문 부서짐 (임시, `tools/make_audio.py raid`). 북 하나로 이음: 8일 오후 멀리서 → 18:00 가까이 → 전투에서 크게 → 막으면 뚝. 북은 빨간 줄과 횃불로, 뿔피리는 큰 글자로, 쿵은 붉은 빛으로 화면에도 보임 | `scripts/territory/raid_eve.gd` · `raid_march.gd` · `scripts/battle/dark/dark_defense_view.gd` |

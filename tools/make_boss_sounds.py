@@ -2,7 +2,8 @@
 
 곡: boss_loop (보스전) · boss_hot_loop (HP가 줄면 그 위에 겹침, 같은 길이) · finale_hot_loop (남작, finale_loop와 같은 박자 · 길이)
 효과음: boss_enter 등장 · boss_phase 단계 · boss_fall 쓰러짐 · boss_howl 늑대 울음 · boss_thunder 천둥
-실행: python tools/make_boss_sounds.py [music|sfx]   (numpy 필요)
+적의 고유 기술: art_wolf 재 늑대 · art_fire 불화살 · art_gold 금화 폭발 · art_beam 금빛 기둥 · art_silver 은빛 십자 · art_growl 으르렁 · art_break 끊김
+실행: python tools/make_boss_sounds.py [music|sfx|arts]   (numpy 필요)
 """
 import sys
 
@@ -172,11 +173,84 @@ def sfx_boss():
     _save("boss_thunder", x, 0.72)
 
 
+def _ting(note, sec, fall):
+    """유리 · 은 · 금화: 배음이 어긋난 맑은 소리."""
+    t = _t(sec)
+    f = note_hz(note)
+    return sum(a * np.sin(2 * np.pi * f * r * t) * np.exp(-fall * d * t) for r, a, d in ((1, 1, 1), (2.76, 0.5, 1.7), (5.4, 0.25, 2.6)) if f * r < SR * 0.45)
+
+
+def sfx_arts():
+    """적의 고유 기술 (FoeArtView)."""
+    global rnd
+    rnd = np.random.RandomState(41)  # 보스 소리를 먼저 만들었든 아니든 같은 결과
+
+    x = np.zeros(int(0.9 * SR))  # 재 늑대: 낮은 으르렁이 실린 바람이 스쳐 지나감
+    t = _t(0.8)
+    swell = np.sin(np.pi * np.clip(t / 0.7, 0, 1)) ** 2
+    _add(x, np.convolve(rnd.randn(len(t)), np.ones(9) / 9, "same") * swell, 0.0, 1.4)
+    saw = ((t * (95 - 30 * t)) % 1) * 2 - 1
+    _add(x, np.convolve(saw, np.ones(12) / 12, "same") * swell * (0.7 + 0.3 * np.sin(2 * np.pi * 31 * t)), 0.0, 0.5)
+    _add(x, _boom(0.4, 55, 2.0, 9), 0.2, 0.7)
+    _save("art_wolf", x, 0.72)
+
+    x = np.zeros(int(1.0 * SR))  # 불화살: 내리꽂힘 → 확 번짐 → 타닥
+    _add(x, _hiss(0.12, 2, 20), 0.0, 1.0)
+    _add(x, _boom(0.5, 62, 2.4, 8), 0.02, 1.0)
+    t = _t(0.8)
+    _add(x, np.convolve(rnd.randn(len(t)), np.ones(22) / 22, "same") * 4 * np.minimum(t / 0.06, 1) * np.exp(-4.5 * t), 0.03, 0.8)
+    for _ in range(14):
+        _add(x, _hiss(0.03, 2, 90), 0.15 + rnd.rand() * 0.6, 0.7 * rnd.rand())
+    _save("art_fire", x, 0.74)
+
+    x = np.zeros(int(1.5 * SR))  # 금화 폭발: 펑 + 쏟아지는 금화
+    _add(x, _boom(0.7, 52, 2.8, 6), 0.0, 1.5)
+    _add(x, _hiss(0.25, 3, 16), 0.0, 1.0)
+    for k in range(34):
+        at = 0.06 + 1.15 * rnd.rand() ** 1.6
+        _add(x, _ting(91 + rnd.randint(0, 14), 0.25, 16), at, 0.3 * (1.1 - at / 1.4))
+    _save("art_gold", x, 0.8)
+
+    x = np.zeros(int(2.4 * SR))  # 금빛 기둥: 넓게 깔리는 화음이 떨며 지나감
+    t = _t(2.3)
+    env = np.minimum(t / 0.15, 1) * np.minimum((2.3 - t) / 0.8, 1)
+    for note, g in ((50, 0.9), (57, 0.7), (62, 0.6), (66, 0.5), (74, 0.3)):
+        for off in (-0.004, 0.004):
+            _add(x, np.sin(2 * np.pi * note_hz(note) * (1 + off) * t) * env * (0.8 + 0.2 * np.sin(2 * np.pi * 7 * t)), 0.0, 0.3 * g)
+    _add(x, np.convolve(rnd.randn(len(t)), np.ones(3) / 3, "same") * env, 0.0, 0.1)
+    _add(x, _boom(0.8, 48, 2.2, 5), 0.0, 1.0)
+    _save("art_beam", x, 0.66)
+
+    x = np.zeros(int(1.5 * SR))  # 은빛 십자: 날 선 쇳소리 두 번이 겹쳐 길게 울림
+    _add(x, _hiss(0.15, 2, 24), 0.0, 0.9)
+    _add(x, _boom(0.6, 58, 2.4, 7), 0.0, 0.9)
+    for at, note, g in ((0.0, 81, 0.6), (0.05, 88, 0.5), (0.1, 93, 0.35), (0.0, 69, 0.4)):
+        _add(x, _ting(note, 1.3, 3.2), at, g)
+    _save("art_silver", x, 0.74)
+
+    x = np.zeros(int(1.0 * SR))  # 으르렁
+    t = _t(0.95)
+    saw = ((np.cumsum(78 + 16 * np.sin(2 * np.pi * 1.1 * t)) / SR) % 1) * 2 - 1
+    growl = np.convolve(saw + 0.5 * rnd.randn(len(t)), np.ones(16) / 16, "same") * (0.55 + 0.45 * np.sin(2 * np.pi * 24 * t))
+    _add(x, growl * np.minimum(t / 0.2, 1) * np.minimum((0.95 - t) / 0.3, 1), 0.0)
+    _save("art_growl", x, 0.6)
+
+    x = np.zeros(int(1.0 * SR))  # 끊김: 쨍그랑 + 밝게 올라가는 세 음
+    _add(x, _hiss(0.1, 2, 34), 0.0, 1.0)
+    for _ in range(12):
+        _add(x, _ting(94 + rnd.randint(0, 16), 0.3, 14), 0.01 + 0.3 * rnd.rand() ** 2, 0.25)
+    for k, note in enumerate((74, 79, 86)):
+        _add(x, _ting(note, 0.7, 6), 0.03 + k * 0.06, 0.5)
+    _save("art_break", x, 0.76)
+
+
 if __name__ == "__main__":
     want = sys.argv[1] if len(sys.argv) > 1 else ""
-    if want != "music":
+    if want in ("", "sfx"):
         sfx_boss()
-    if want != "sfx":
+    if want in ("", "arts"):
+        sfx_arts()
+    if want in ("", "music"):
         music_boss()
         music_boss_hot()
         music_finale_hot()

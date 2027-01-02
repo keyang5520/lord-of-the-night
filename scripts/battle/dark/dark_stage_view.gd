@@ -52,6 +52,8 @@ var _lord_still: float = 1.0
 var _lord_dash: Vector2 = Vector2.INF
 ## 스킬 이펙트 (C-227)
 var fx := DarkSkillFx.new(self)
+## 적의 고유 기술 연출
+var arts: FoeArtView
 ## 커서가 가리킨 유닛 (이름 · HP 바를 보여 줌)
 var _pointed: DarkUnit = null
 ## 커서가 가리킨 적의 그림: 맨 앞에 밝게, 겹친 둘레는 한 겹 어둡게 (난전에서 표적이 안 묻히게)
@@ -76,6 +78,8 @@ func _ready() -> void:
 	_back.material = ground_mat
 	add_child(_back)
 	add_child(fx.sfx)
+	arts = FoeArtView.new(self)
+	arts.listen(battle_logic())
 
 
 func battle_logic() -> DarkBattleLogic:
@@ -196,6 +200,7 @@ func advance(dt: float) -> void:
 		_lord.play("idle")
 		_lord_dash = Vector2.INF
 	fx.advance(dt)
+	arts.advance(dt)
 
 
 ## 걸어 다니는 영주 (5인 테스트 전투): 보이는 자리가 규칙의 자리를 부드럽게 따라감. 낚아챈 자리에 서 있는 동안은 적 옆 그대로
@@ -514,7 +519,7 @@ func _draw() -> void:
 		if scene.opening == null and _lord_visible(logic) and logic.get_lord() != null and logic.get_lord().hp > 0:
 			side_plate(lord_at(), 13.0, true)
 		for unit in units:
-			if unit.hp > 0 and unit.wind_left > 0.0 and unit.on_stage():
+			if _common_cast(unit):
 				_draw_cast(logic, unit, d)
 		for unit in units:
 			if unit.hp > 0 and not unit.subdued and not unit.is_ally() and actor(unit) != null:
@@ -536,7 +541,7 @@ func _draw() -> void:
 	if fx.form == "in":  # 변신하는 동안은 고리 · HP 바 · 이름 없이
 		return
 	for unit in units:
-		if unit.hp > 0 and unit.wind_left > 0.0 and unit.on_stage():
+		if _common_cast(unit):
 			_draw_cast_edge(unit, 0.6)
 	_bars.clear()
 	var urgent: bool = _urgent(logic)
@@ -545,7 +550,7 @@ func _draw() -> void:
 			if unit.hp > 0 and not (unit.subdued and actor(unit) is DarkFoeActor) and _bar_loud(logic, unit, hover) == loud:
 				_draw_marks(logic, unit, aim, hover, unit == first_mark, d, loud, urgent)
 	for unit in units:  # 큰 기술을 모으는 강한 몹: HP 바들보다 위에 (닿을 자리는 바닥에, _draw_cast)
-		if unit.hp > 0 and unit.wind_left > 0.0 and unit.on_stage():
+		if _common_cast(unit):
 			say(unit_top(unit) - Vector2(0, 10.0 * d), "큰 기술!", EYE, "m")
 	if _lord_visible(logic) and fx.form == "" and scene.opening == null:
 		_draw_lord_marks(d)
@@ -624,6 +629,11 @@ func cast_reach(unit: DarkUnit) -> float:
 	return unit.attack_range + battle_logic().dark.boss_cast_reach
 
 
+## 공통 큰 기술을 모으는 중인가 (고유 기술이면 FoeArtView의 예고만 보임)
+func _common_cast(unit: DarkUnit) -> bool:
+	return unit.hp > 0 and unit.wind_left > 0.0 and unit.on_stage() and not arts.casting(unit)
+
+
 ## 큰 기술 예고: 닿을 자리를 바닥에 붉게, 터질 때가 되면 안쪽이 다 참. 안에 선 우리 편은 굵은 붉은 고리
 func _draw_cast(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
 	var at: Vector2 = to_view(unit.pos)
@@ -674,8 +684,10 @@ func _float_at(one: Dictionary) -> Vector2:
 	return to_view(one.pos) - Vector2(0, (1.0 - float(one.life) / float(one.total)) * 10.0 * dot())
 
 
-## 「큰 기술!」 글의 네모 (화면): 숫자가 비켜 감
+## 「큰 기술!」 · 고유 기술 이름의 네모 (화면): 숫자가 비켜 감
 func cast_word(unit: DarkUnit) -> Rect2:
+	if arts.casting(unit):
+		return arts.word_box(unit)
 	var box := Vector2(DarkHud.text_width("큰 기술!", "m") * DarkHud.U, DarkHud.font_size("m") * 1.2)
 	return Rect2(unit_top(unit) - Vector2(box.x / 2.0, 10.0 * dot() + box.y / 2.0), box)
 
