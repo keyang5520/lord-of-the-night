@@ -83,6 +83,11 @@ func windup() -> float:
 	return sum(TIMES["bow"], STRIKE_BOW) if BOWS.has(id) else sum(TIMES["attack"], STRIKE)
 
 
+## 이 그림에 있는 동작인가
+func knows(p_act: String) -> bool:
+	return FIRST.has(p_act)
+
+
 func play(p_act: String) -> void:
 	if act != p_act:
 		act = p_act
