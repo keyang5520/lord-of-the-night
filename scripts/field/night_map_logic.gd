@@ -627,7 +627,7 @@ func _road_cost(a: String, b: String, road_minutes: int) -> int:
 ## 포탈 거점이 성과 이어졌나 (C-117 · C-335): 그 마을의 포탈을 눌러 봄 (점령한 마을도 눌러야 함). 적대 마을은 닫힘
 func base_open(site_id: String) -> bool:
 	var vid: String = village_id(site_id)
-	if vid != "" and flags.has(Flags.HOSTILE + vid) and not flags.has(Flags.OCCUPIED + vid):
+	if vid != "" and flags.has(Flags.HOSTILE + vid) and not flags.has(Flags.OCCUPIED + vid) and Act2Plan.road_of(flags, site_realm(site_id)) == "":  # 2막에 큰길이 열린 땅은 1막에 등을 돌린 마을의 포탈도 씀
 		return false
 	if int(flags.get(Flags.BASE_CLOSED + site_id, 0)) >= day:  # 포위 · 반격으로 닫힌 포탈 (C-119): 그날 밤까지
 		return false

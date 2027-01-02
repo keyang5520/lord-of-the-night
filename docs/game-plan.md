@@ -17,7 +17,7 @@
 
 ## 시스템 지도
 
-상태 — ✅ 구현됨 · 문서가 기준 / 🔧 구현됨 · 문서에 옛 규칙이 섞임 (문서 맨 위 ⚠ 먼저, 다르면 코드가 지금 규칙) / 📝 구현 전 · 자유롭게 고쳐도 됨 / 💤 꺼 둠
+상태 — ✅ 구현됨 · 문서가 기준 / 🔧 구현됨 · 문서에 옛 규칙이 섞임 (문서 맨 위 ⚠ 먼저, 다르면 코드가 지금 규칙) / 🔨 만들어 놓고 해 보는 중 · 확정 파일이 기준 / 📝 구현 전 · 자유롭게 고쳐도 됨 / 💤 꺼 둠
 **✅ · 🔧는 완료된 기획**이라 바꾸기 전에 알려야 해요 (`.claude/rules/plan-vs-code.md`).
 
 | 시스템 | 상태 | 문서 (`systems/`) | 숫자 · 데이터 | 코드 (`scripts/`) |
@@ -45,6 +45,7 @@
 | 종족 마을 | ✅ | `field-play.md` 15장 | `data/villages/` | `village/` |
 | 이웃 영지 · 남작 · 결전 | 🔧 | `rivals.md` | `data/run/` | `run/baron_*.gd` · `run/finale_plan.gd` |
 | 메인 퀘스트 | ✅ | `story/act1.md` | `prologue_oath.csv` · `main_quest_oath.csv` | `run/opening_quest.gd` · `run/quest_log.gd` |
+| 2막 (1막 엔딩 뒤 이어짐) | 🔨 해 보는 중 | `changes/act2-start.md` | `data/text/act2_plan.json` · `data/run/act2_start.json` (시험판) | `run/act2_plan.gd` |
 | 화면 · 조작 | ✅ | `screens.md` · `controls.md` | — | `ui/` · `territory/territory_hud.gd` |
 | 던전 (타이틀 시험판만) | 📝 본편 연결 | `changes/draft/dungeon.md` | `data/dungeon/` | `dungeon/` |
 | 알현 · 권속 | 💤 | `audience.md` · `thralls.md` | — | — |
