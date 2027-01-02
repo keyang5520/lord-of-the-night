@@ -137,7 +137,7 @@ func _test_lines() -> void:
 			"%s일 %s → %s | %s" % [row[0], (row[1] as Dictionary).values(), run.quests.main_line(), todo])
 		_check(Act2Plan.on_map(run) == (todo != ""), "할 일이 있으면 눌러서 지도")
 	var run: RunState = _day(0, {"west": "occupy"})
-	_check(run.quests.main_line().contains("이웃의 등") and Act2Plan.on_map(run), "다음 땅을 고를 차례도 지도")
+	_check(run.quests.main_line().contains("둘째 이웃") and _todo(run).contains("정문으로도") and Act2Plan.on_map(run), "다음 땅을 고를 차례도 지도")
 	_check(run.quests.main_goal().contains("거울이 먼저") and run.quests.main_goal().contains("의심 %d" % run.territory.suspicion), "공개 전부터 거울을 알림")
 	Act2Plan.pick(run, "south")
 	run.field_flags[Flags.ACT2_LAMP + "south"] = Act2Plan.STOLEN
@@ -339,7 +339,7 @@ func _test_prep() -> void:
 	made.night.site_work.act("fight")
 	made.night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 	_sunrise(run, made.night)
-	_check(Act2Plan.step(run) == "fort" and Act2Plan.ORDER.all(func(realm: String) -> bool: return Act2Plan.prepped(run.field_flags, realm)), "져도 준비는 그대로")
+	_check(Act2Plan.step(run) == "fort" and Act2Plan.ORDER.filter(func(realm: String) -> bool: return Act2Plan.prepped(run.field_flags, realm)).size() == 2, "지면 준비 하나만 부서짐")
 	var copy: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(Act2Plan.prepped(copy.field_flags, "south"), "저장해도 그대로")
 	made = _fort(run, 2)

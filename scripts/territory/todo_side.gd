@@ -161,7 +161,7 @@ static func _add_main_line(scene: TerritoryScene, quests: QuestLog, box: VBoxCon
 					press = func() -> void: TownWindows.open_journal(scene)
 				elif opens != "":
 					press = func() -> void: EveningFlow.ask_act2(scene, opens)
-				todo_row(scene, more, "LandTodo_%d" % more.get_child_count(), String(job.text), String(job.right), CozyTheme.ROSE if bool(job.hot) else CozyTheme.GRAPE, press, String(Act2Plan.TODO.tip) if opens == "" else "", CozyTheme.ROSE if bool(job.hot) else CozyTheme.INK)
+				todo_row(scene, more, "LandTodo_%d" % more.get_child_count(), String(job.text), String(job.right), CozyTheme.ROSE if bool(job.hot) else CozyTheme.GRAPE, press, String(job.get("tip", Act2Plan.TODO.tip if opens == "" else "")), CozyTheme.ROSE if bool(job.hot) else CozyTheme.INK)
 			if Act2Plan.light_line(scene.the_run) != "":
 				TodoCard.note(box, "MirrorLine", Act2Plan.light_line(scene.the_run))
 		return false
