@@ -109,7 +109,7 @@ func _go() -> void:
 	_card("lane").pressed.emit()
 	await _settle()
 	_check(scene._goal_real == lane and not scene._guide.is_empty() and String((scene._guide.path as Array).back()) == lane, "옆길 카드 → 금빛 길 · 고리가 그리로 (%s)" % scene._goal_real)
-	_check(not panel.visible and toggle.text.begins_with(String(_row("lane").name)), "고르면 접히고 단추에 고른 곳 (%s)" % toggle.text)
+	_check(not panel.visible and toggle.tooltip_text.contains(String(_row("lane").name)), "고르면 접히고 단추 설명에 고른 곳 (%s)" % toggle.tooltip_text)
 	_check(scene._star_sites.has(main_at), "다른 길을 고르면 메인 자리에 작은 ★")
 	await _open()
 	panel = scene.find_child("QuestPanel", true, false)
@@ -135,8 +135,8 @@ func _go() -> void:
 	_check(panel.visible, "아직 안 움직인 밤: 펴짐")
 	scene._fly_to = "x"
 	scene._sync_todo()
-	_check(not panel.visible and toggle.text.ends_with("▼") and toggle.text.contains("칸"), "첫 이동에서 저절로 접힘 (%s)" % toggle.text)
-	_check(toggle.get_global_rect().end.x <= 1152.0 and toggle.size.x <= 330.0 and toggle.size.y <= 32.0, "한 줄 단추 %s" % toggle.get_global_rect())
+	_check(not panel.visible and toggle.tooltip_text.contains("칸"), "첫 이동에서 저절로 접힘 (%s)" % toggle.tooltip_text)
+	_check(toggle.get_global_rect().end.x <= 1152.0 and toggle.size.x <= 40.0 and toggle.size.y <= 32.0, "작은 네모 단추 %s" % toggle.get_global_rect())
 	scene._fly_to = ""
 	scene._sync_todo()
 	await _frames(3)
@@ -206,11 +206,36 @@ func _go() -> void:
 			var box: Rect2 = pin.get_global_rect()
 			var hits: Array = [home, scene._menu_button, scene._log_button, toggle].filter(func(c: Control) -> bool: return c.get_global_rect().intersects(box))
 			_check(pin.visible and hits.is_empty() and Rect2(0, 0, 1152, 648).encloses(box) and not panel.visible, "%s%s: 단추와 안 겹침 %s" % [id, " (늦은 밤)" if late else "", box])
+	for id: String in ["w_t14", "s_t14", "n_t14", "e_t14", "p_ne", "p_es", "p_wn", "p_sw"]:  # 작은 마을: 고를 것이 안 잘림
+		night.flags[Flags.BASE_OPEN + id] = true
+		night.pins[id] = night.pins_maker.make_pin("base", id, [] as Array[NightEventData])
+		night.site = id
+		night.minutes = 0
+		scene._lord_at = Vector2.INF
+		scene._refresh()
+		scene._show_pin()
+		await _frames(6)
+		var seen: Rect2 = scene._pin_scroll.get_global_rect().grow(1.0)
+		var cut: Array = pin.find_children("Pin_*", "Button", true, false).filter(func(b: Button) -> bool: return not seen.encloses(b.get_global_rect()))
+		_check(pin.visible and cut.is_empty(), "%s: 고를 것 %d개가 다 보임 (남는 높이 %d)" % [night.map.site(id).name, night.site_work.pin_options().size(), scene._side_room() - scene._pin_box.size.y])
 	toggle = scene.find_child("QuestButton", true, false)
 	await _click(toggle.get_global_rect().get_center())
 	_check(panel.visible and not pin.visible, "마을 창 위에서 목록을 펴면 잠깐 바뀜")
 	await _click(toggle.get_global_rect().get_center())
 	_check(not panel.visible and pin.visible, "접으면 마을 창이 돌아옴")
+	var fold: Button = scene.find_child("PinFold", true, false)
+	var behind: Vector2 = pin.get_global_rect().get_center()
+	_check(fold.visible and not fold.get_global_rect().intersects(toggle.get_global_rect()) and not fold.get_global_rect().intersects(pin.get_global_rect()), "[창 접기]가 창 위에 (%s)" % fold.get_global_rect())
+	await _click(fold.get_global_rect().get_center())
+	_check(not pin.visible and not panel.visible and toggle.size.x <= 40.0, "창을 접으면 오른쪽 위에 작은 단추만")
+	var from: Vector2 = scene._origin()
+	await _drag(behind, Vector2(-60, 30))
+	_check(scene._origin() != from, "창이 있던 자리의 지도를 만질 수 있음")
+	await _click(toggle.get_global_rect().get_center())
+	await _click(toggle.get_global_rect().get_center())
+	_check(not pin.visible and not panel.visible, "목록을 폈다 접어도 접은 창은 접힌 채")
+	await _click(fold.get_global_rect().get_center())
+	_check(pin.visible, "다시 누르면 창이 돌아옴")
 	for i in 14:  # 아주 긴 창도 안에서 굴림
 		scene._pin_box.add_child(scene._small_line("Long", "긴 줄", Color.WHITE))
 	await _frames(4)

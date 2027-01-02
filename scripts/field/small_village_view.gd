@@ -4,6 +4,8 @@ extends Control
 
 const SIZE := Vector2(268, 140)
 const GROUND: float = 116.0
+## 고를 것이 많을 때의 낮은 그림: 하늘을 잘라 단추 자리를 냄
+const LOW: float = 92.0
 ## 장면마다 [그림, 가로, 앞뒤 (아래로 몇 점), 뒤집기]. b: 건물 · o: 자연물 · v: 마을 그림
 const SCENES: Dictionary = {
 	"kiln": [["o:tree", 30, 0], ["o:tree2", 238, 0], ["b:brick_kiln", 128, 6], ["b:hovel", 196, 2], ["o:torch_0", 74, 10]],
@@ -19,8 +21,8 @@ const SCENES: Dictionary = {
 var scene: String = ""
 
 
-func _init() -> void:
-	custom_minimum_size = SIZE
+func _init(low: bool = false) -> void:
+	custom_minimum_size = Vector2(SIZE.x, LOW) if low else SIZE
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -38,6 +40,8 @@ static func tex_of(key: String) -> Texture2D:
 
 
 func _draw() -> void:
+	var cut: float = SIZE.y - custom_minimum_size.y
+	draw_set_transform(Vector2(0, -cut))
 	draw_rect(Rect2(Vector2.ZERO, SIZE), Color("1c1a3a"))
 	for i in 14:  # 별
 		draw_rect(Rect2((i * 71) % 262, (i * 37) % 46, 2, 2), Color(1, 0.96, 0.85, 0.35 + 0.1 * (i % 4)))
@@ -53,4 +57,5 @@ func _draw() -> void:
 			continue
 		var s: Vector2 = tex.get_size()
 		draw_texture_rect(tex, Rect2(Vector2(roundf(it[1] - s.x / 2.0), GROUND + it[2] - s.y), s), false, Color(0.72, 0.72, 0.92))
-	draw_rect(Rect2(Vector2.ONE, SIZE - Vector2(2, 2)), Color("c98c4a"), false, 2.0)
+	draw_set_transform(Vector2.ZERO)
+	draw_rect(Rect2(Vector2.ONE, custom_minimum_size - Vector2(2, 2)), Color("c98c4a"), false, 2.0)
