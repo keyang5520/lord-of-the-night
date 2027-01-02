@@ -233,7 +233,8 @@ class Runner:
     def launch(self, name: str, args: list, env: dict, log_path: str, limit: float):
         """(끝 코드, 걸린 시간). 출력은 바로 파일로 (도는 중에도 볼 수 있게)"""
         with open(log_path, "wb") as log:
-            process = subprocess.Popen([self.godot, "--headless", "--path", ROOT] + args, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
+            process = subprocess.Popen([self.godot, "--headless", "--path", ROOT] + args, env=env, stdin=subprocess.DEVNULL, stdout=log,
+                                       stderr=subprocess.STDOUT, creationflags=Leash.PAUSED)
             leash = Leash(process)
             start = time.time()
             self.running[name] = (start, leash)

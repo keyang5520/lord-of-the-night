@@ -82,7 +82,7 @@ def main() -> int:
         write("scripts/b.gd", "var b")
         write("tests/test_map.json", json.dumps({"scripts/a.gd": ["test_a", "test_slow"], "data/": [], "scripts/b.gd": ["test_b"]}))
         for name in ("a", "b", "slow"):
-            write(f"tests/test_{name}.gd", "# sleep 1")
+            write(f"tests/test_{name}.gd", "# sleep 2")
         git("init", "-b", "main")
         git("add", ".")
         git("commit", "-m", "처음")
@@ -143,7 +143,7 @@ def main() -> int:
             if left.startswith("busy_"):
                 os.remove(os.path.join(top, left))
 
-        write("tests/ui_moody.gd", "# sleep 1\n# hate_crowd")
+        write("tests/ui_moody.gd", "# sleep 0.5\n# hate_crowd")
         code, out = run("ui_moody", "test_a", "--again")
         check("흔들림 1" in out and "1/2 통과" in out, "같이 돌 때만 실패하면 흔들림으로 보여 줌", out)
         code, out = run("ui_moody", "test_a", "--again")

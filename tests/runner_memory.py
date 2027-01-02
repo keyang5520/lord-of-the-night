@@ -340,7 +340,9 @@ class Slots:
 
 
 class Leash:
-    """Windows 작업 개체: 닫히면 (실행기가 강제로 꺼져도) 안의 프로세스가 모두 끝남. 다른 운영체제에서는 그 프로세스만 끝냄"""
+    """Windows 작업 개체: 닫히면 (실행기가 강제로 꺼져도) 안의 프로세스가 모두 끝남. 다른 운영체제에서는 그 프로세스만 끝냄.
+    프로세스는 PAUSED로 멈춘 채 띄워야 함. 안 그러면 콘솔 exe가 묶이기 전에 안쪽 Godot을 켜서, CPU가 0으로 보이고 끊어도 살아남음"""
+    PAUSED = 4 if os.name == "nt" else 0  # CREATE_SUSPENDED
 
     def __init__(self, process: subprocess.Popen):
         self.process, self.job = process, None
@@ -365,7 +367,13 @@ class Leash:
         rule = Extended()
         rule.basic.flags = 0x2000  # 닫히면 모두 끝내기
         self.api.SetInformationJobObject(self.job, 9, ctypes.byref(rule), ctypes.sizeof(rule))
-        self.api.AssignProcessToJobObject(self.job, int(process._handle))
+        held = self.api.AssignProcessToJobObject(self.job, int(process._handle))
+        system = ctypes.WinDLL("ntdll")
+        system.NtResumeProcess.argtypes = [wintypes.HANDLE]
+        system.NtResumeProcess(int(process._handle))
+        if not held:  # 못 묶으면 CPU를 모르는 것으로 (시간으로만 끊음)
+            self.api.CloseHandle(self.job)
+            self.job = None
 
     def cpu(self):
         """우리가 띄운 것과 그 자식이 쓴 CPU 초. 모르면 None"""
