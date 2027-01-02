@@ -3882,18 +3882,31 @@
 		"soldiers": "병사를 둔다",
 		"post": "병사를 이리로",
 		"feast": "연회를 열어 맡긴다",
-		"soldiers_cost": {
-			"steel": 8,
-			"gold": 70,
-			"plank": 20,
-			"brick": 20
+		"hosting": "오늘 밤은 연회",
+		"away": "오늘 밤 직접 나서기로 함",
+		"buildings": {
+			"military": {
+				"land": "",
+				"sebas": "군사시설을 지으면 병사 한 무리를 이웃 땅에 보낼 수 있습니다. 용사를 키우는 영주는 좋은 영주지요."
+			},
+			"stable": {
+				"land": "west",
+				"sebas": "마구간이 있으면 밤길을 두 칸씩 달리실 수 있습니다."
+			},
+			"lord_hall": {
+				"land": "south",
+				"sebas": ""
+			},
+			"blast_furnace": {
+				"land": "north",
+				"sebas": ""
+			}
 		},
 		"feast_cost": {
 			"gold": 100
 		},
 		"said_go": "세바스: 「오늘 밤은 그 땅에서 시작하시지요. 등 앞에 의자를 하나 놓아 두겠습니다.」",
 		"said_stay": "직접 가지 않기로 했습니다.",
-		"said_soldiers": "병사 한 무리를 두었습니다. 날마다 한 땅에 보낼 수 있습니다. 세바스: 「용사를 키우는 영주는 좋은 영주지요.」",
 		"said_post": "병사를 %s으로 보냈습니다.",
 		"said_feast": "이웃들을 불러 상을 차렸습니다. 세바스: 「손님이 문을 지키는 연회는 처음입니다.」",
 		"results": {

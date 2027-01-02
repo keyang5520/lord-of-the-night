@@ -399,6 +399,16 @@ static func build_hidden(id: String) -> bool:
 	return r.hidden_buildings.has(id) or r.act1_hidden_buildings.has(id)
 
 
+## 이 영지에서 숨길 건물인가: 2막의 땅이 연 건물은 보임
+func hides(id: String) -> bool:
+	return build_hidden(id) and not unlocks.lands.has(id)
+
+
+## 영지 단계가 되나 (2막의 땅이 연 건물은 단계를 안 따짐)
+func stage_ok(data: BuildingData) -> bool:
+	return data.unlock_stage <= stage or unlocks.lands.has(data.id)
+
+
 ## 지금 단계에서 지을 수 있는 건물
 static func buildable_list(p_stage: int) -> Array[BuildingData]:
 	if _all_cache.is_empty():
@@ -1128,7 +1138,7 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "지을 수 없음"
 	if data.castle_part:
 		return "영주 집 증축 (영주 집 → 지하 감옥에서)"
-	if data.unlock_stage > stage:
+	if not stage_ok(data):
 		return "영지 %d단계부터" % data.unlock_stage
 	var lock: String = build_lock(id)
 	if lock != "":
@@ -1582,7 +1592,7 @@ func advance_day() -> Array[String]:
 		for p in book.people:
 			book.add_memory_text(p, "lord_feast", "영주님의 연회", rules.feast_mood + feast_more, 3)
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
-		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
+		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d%s)" % [rules.feast_mood + feast_more, "" if secret.revealed else " · 의심 −%d" % (rules.feast_suspicion + feast_more)])
 	_foremen_day(report)
 	finish_orders(report, true)
 	day += 1

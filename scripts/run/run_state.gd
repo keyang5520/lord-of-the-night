@@ -1930,7 +1930,7 @@ func sync_unlocks() -> Array[String]:
 	u.counts["companions"] = hunter_list.size()
 	if field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE):
 		u.note("fang")
-	var list: Array[String] = []
+	var list: Array[String] = Act2Plan.open_buildings(self)
 	if opening != null and opening.active() and not opening.skipped:  # 서장 안전장치: 지금 단계가 지으라는 건물은 엶
 		list.append_array(u.open_for_step(String(opening.current(false).get("id", ""))))
 		if not list.is_empty():

@@ -969,7 +969,7 @@ func _unlock_check() -> void:
 		if String(a.key).begins_with("research:"):  # 연구로 연 건물은 아래 「연구 끝」 줄이 대신 (C-154)
 			continue
 		for id: String in a.ids:
-			if TerritoryLogic.build_hidden(id):  # 짓지 않고 저절로 붙는 것 (의뢰 게시판)
+			if terr.hides(id):  # 짓지 않고 저절로 붙는 것 (의뢰 게시판)
 				continue
 			names.append(TerritoryLogic.building_data(id).display_name)
 			if String(a.key).begins_with(BuildUnlocks.BLUEPRINT_KEY):

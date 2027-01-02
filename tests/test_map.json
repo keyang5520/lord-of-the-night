@@ -15,6 +15,7 @@
   "data/encounters/dark/act2_lantern": ["test_act2_lantern", "ui_act2_lantern_click"],
   "data/run/act2_start": ["test_act2_start"],
   "tests/test_act2_flow.gd": ["test_act2_flow"],
+  "tests/test_act2_buildings.gd": ["test_act2_buildings"],
   "tests/test_act2_whole.gd": ["test_act2_whole"],
   "scripts/run/act2_plan.gd": ["test_act2_link", "test_act2_flow", "test_act2_whole", "test_act2_finish", "ui_act2_finish_click", "test_act2_first_day", "test_act2_start", "test_act2_lands", "test_act2_reveal", "ui_act2_first_day_click", "ui_act2_lands_click"],
   "data/text/act2_plan": ["test_act2_flow", "test_act2_finish", "ui_act2_finish_click", "test_act2_first_day", "test_act2_lands", "test_act2_reveal", "ui_act2_lands_click"],
