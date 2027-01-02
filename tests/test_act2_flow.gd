@@ -299,6 +299,7 @@ func _test_share() -> void:
 	run.territory.gain("grain", 20)
 	_check(Act2Plan.card_act(run, "west", "polish") != "" and not _has(run, "west", "polish"), "점령한 땅의 등을 하루 한 번 닦음")
 	run.run_day()
+	run.leave_territory()
 	_check(Act2Plan.stills(run) == (["west", "west"] as Array[String]), "그 밤은 붉은 갓 두 번 %s" % [Act2Plan.stills(run)])
 	Act2Plan.use_still(run)
 	_check(Act2Plan.stills(run).size() == 1, "하나 쓰면 하나 남음")
