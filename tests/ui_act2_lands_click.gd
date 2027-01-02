@@ -55,6 +55,16 @@ func _press(button: Control) -> void:
 	await _wait(0.1)
 
 
+func _key(code: Key) -> void:
+	for down: bool in [true, false]:
+		var e := InputEventKey.new()
+		e.keycode = code
+		e.physical_keycode = code
+		e.pressed = down
+		root.push_input(e)
+		await process_frame
+
+
 func _shot(file: String) -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("shot="):
@@ -93,7 +103,12 @@ func _open_map() -> void:
 		if b.text == "하루 시작" and b.is_visible_in_tree():
 			await _press(b)
 			break
-	await _wait(0.3)
+	await _wait(0.5)
+	for b: Button in root.find_children("*", "Button", true, false):  # 땅을 얻은 다음 아침의 숲 연출은 넘김
+		if b.text.begins_with("건너뛰기") and b.is_visible_in_tree():
+			await _press(b)
+			await _wait(1.0)
+			break
 	await _press(_find("MapButton") as Control)
 
 
@@ -109,6 +124,44 @@ func _battle(site: String) -> Node:
 	change_scene_to_file(gs.BATTLE_SCENE)
 	await _wait(1.2)
 	return current_scene
+
+
+## 점령 / 동맹 화면을 진짜 마우스와 키보드로: 잠긴 동맹 → 키보드로 동맹 → (되돌려) 마우스로 점령
+func _choose_land() -> void:
+	var flags: Dictionary = gs.night_map.flags
+	var pin: Dictionary = gs.night_map.pin_here()
+	var asked: Variant = flags["act2_demand:west"]
+	flags.erase("act2_demand:west")
+	change_scene_to_file("res://scenes/field/night_map.tscn")
+	await _wait(1.0)
+	await _press(_find("Pin_land_ally") as Control)
+	_check((_find("LandGo") as Button).disabled and not flags.has("act2_out:west"), "요구를 안 들어줬으면 동맹은 눌러도 안 골라짐")
+	await _shot("13b_locked.png")
+	flags["act2_demand:west"] = asked
+	var pin_before: Dictionary = pin.duplicate(true)
+	var flags_before: Dictionary = flags.duplicate(true)
+	change_scene_to_file("res://scenes/field/night_map.tscn")
+	await _wait(1.0)
+	await _shot("13_choose.png")
+	await _key(KEY_ENTER)
+	_check(not flags.has("act2_out:west"), "고르기 전의 Enter는 아무 일 없음")
+	await _key(KEY_RIGHT)
+	await _key(KEY_RIGHT)
+	_check((_find("Pin_land_ally") as Button).button_pressed and not flags.has("act2_out:west"), "→ 두 번이면 동맹이 골라지고 아직 안 정해짐")
+	await _shot("13c_picked.png")
+	await _key(KEY_ENTER)
+	_check(flags.get("act2_out:west", "") == "ally", "Enter로 동맹을 정함")
+	pin.clear()
+	pin.merge(pin_before)
+	flags.clear()
+	flags.merge(flags_before)
+	change_scene_to_file("res://scenes/field/night_map.tscn")
+	await _wait(1.0)
+	await _press(_find("Pin_land_occupy") as Control)
+	_check(not flags.has("act2_out:west"), "카드를 한 번 누르면 고르기만")
+	await _press(_find("LandGo") as Control)
+	await _wait(0.2)
+	_check(flags.get("act2_out:west", "") == "occupy" and _find("LandChoice") == null, "아래 단추로 점령을 정하고 화면이 닫힘")
 
 
 func _run() -> void:
@@ -146,11 +199,7 @@ func _run() -> void:
 	await _shot("12_astra.png")
 	gs.night_map.fight.resolve_battle(load("res://scripts/battle/battle_outcome.gd").Result.VICTORY)
 	gs.field_encounter = null
-	change_scene_to_file("res://scenes/field/night_map.tscn")
-	await _wait(1.0)
-	await _shot("13_choose.png")
-	gs.night_map.site_work.act("land:occupy")
-	_check(gs.night_map.flags.get("act2_out:west", "") == "occupy", "점령을 고름")
+	await _choose_land()
 	gs.night_map.returned = true
 	gs.run.end_night_map(gs.night_map)
 	gs.night_map = null
@@ -233,7 +282,11 @@ func _run() -> void:
 			await _mouse(pos, false)
 	_check(_find("RevealTell") != null, "말할지 부인할지 묻는 창")
 	await _shot("19_ask.png")
-	await _press(_find("RevealTell") as Control)
+	await _key(KEY_ENTER)
+	_check(_find("RevealTell") != null and not gs.run.field_flags.has("act2_reveal"), "고르기 전의 Enter는 아무 일 없음")
+	await _key(KEY_RIGHT)
+	_check((_find("RevealTell") as Button).button_pressed, "→로 첫 카드를 고름")
+	await _key(KEY_ENTER)
 	for i in 60:
 		await _wait(0.1)
 		if _find("StoryScene") != null:
