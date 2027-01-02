@@ -136,7 +136,7 @@ func _run() -> void:
 	_check((list as Control).visible and list.find_child("GuideHead", true, false) != null, "밤 시작에는 「오늘 밤 갈 곳」이 펴져 있음")
 	toggle.button_pressed = false
 	await _frames(2)
-	_check(not (list as Control).visible and toggle.text.begins_with("★ "), "접으면 한 줄 단추만 (%s)" % toggle.text)
+	_check(not (list as Control).visible and toggle.tooltip_text.contains("★ "), "접으면 작은 단추만 (%s)" % toggle.tooltip_text)
 	await _snap("c308_6_fold")
 	toggle.button_pressed = true
 	await _frames(2)

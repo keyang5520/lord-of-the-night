@@ -51,6 +51,8 @@ func _go() -> void:
 	_check(current_scene.find_child("EndingCutscene", true, false) != null, "엔딩 장면이 뜸")
 	current_scene._choose("jailed")
 	current_scene._leave()
+	await _frames(2)
+	(current_scene.find_child("TurnScene", true, false) as TurnScene).skip()  # 「변경의 밤」
 	await _frames(12)
 	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and gs.run.in_act2() and gs.run.act_over == "" and gs.run.territory.day == 13, "엔딩이 끝나면 13일 아침 영지로 (%s)" % current_scene.scene_file_path.get_file())
 	_check(gs.run.field_flags.has(Flags.ACT1_BARON + "jailed"), "남작을 어떻게 했는지 이어짐")
