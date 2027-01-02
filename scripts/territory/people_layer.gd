@@ -20,6 +20,12 @@ var _lie_mark_key: String = ""
 ## 머리 위 아이콘 (C-158): 영지민 id → ResidentBook.head_icon. 기분 계산이 무거워 0.5초마다 다시 구함
 var _heads: Dictionary = {}
 var _heads_at: float = -1.0
+## 공사하던 사람: 열쇠 → 현장 uid (완공된 순간을 앎) · 기뻐하는 사람: 열쇠 → {from 시작 (_work_time), at 자리}
+var _crews: Dictionary = {}
+var _joys: Dictionary = {}
+## 완공하면 두 번 뜀 · 축제에서는 이만큼마다 셋에 하나가 한 번 (초, 임시)
+const JOY_TIMES: int = 2
+const JOY_GAP: float = 4.0
 
 
 func _process(delta: float) -> void:
@@ -223,6 +229,39 @@ func _walk_frame(m: Dictionary, salt: int) -> int:
 		return 0
 	return [1, 0, 2, 0][int(time * 8.0 + salt) % 4]
 
+## 영지민의 지금 장면 (ResidentMotion). 일시정지면 _work_time이 멈춰 그 자세 그대로
+func _resident_shot(row: Dictionary, tex: Texture2D) -> Dictionary:
+	var move: Dictionary = row.move
+	var salt: int = int(row.p.id)
+	var step: int = floori(_work_time / ResidentMotion.FRAME)
+	if row.has("joy"):
+		return ResidentMotion.shot(tex, "joy", floori((_work_time - float(row.joy)) / ResidentMotion.FRAME) % 8)
+	if row.dancing and not row.get("arriving", false):  # 축제: 가끔, 사람마다 어긋나게
+		var t: float = _work_time + salt * 0.73
+		if absi(hash(salt * 31 + floori(t / JOY_GAP))) % 3 == 0 and fmod(t, JOY_GAP) < 8 * ResidentMotion.FRAME:
+			return ResidentMotion.shot(tex, "joy", floori(fmod(t, JOY_GAP) / ResidentMotion.FRAME) % 8)
+	if move.moving:
+		return ResidentMotion.shot(tex, "run" if row.get("run", false) else "walk", (step + salt) % 8, move.look)
+	return ResidentMotion.shot(tex, "breath", ResidentMotion.BREATH[floori(_work_time / ResidentMotion.BREATH_FRAME + salt * 2.6) % 8], move.look)
+
+
+## 막 완공된 현장의 건축공을 기뻐하게. 로직은 그대로 (다음 현장으로 떠나도 그림만 그 자리에서 뜀)
+func _watch_crews(t: TerritoryLogic, lg: Logistics) -> void:
+	var now: Dictionary = {}
+	for key: String in lg.agents:
+		var task: Dictionary = lg.agents[key].task
+		if key.begins_with("p:") and String(task.get("type", "")) == "build" and (lg.agents[key].path as Array).is_empty():
+			now[key] = int(task.uid)
+	for key: String in _crews:
+		var site: Dictionary = t.by_uid(int(_crews[key]))
+		if int(now.get(key, 0)) != int(_crews[key]) and not site.is_empty() and not t.is_build_site(site) and _moves.has(key):
+			_joys[key] = {"from": _work_time, "at": _moves[key].at}
+	_crews = now
+	for key: String in _joys.keys():
+		if _work_time - float(_joys[key].from) >= JOY_TIMES * 8 * ResidentMotion.FRAME:
+			_joys.erase(key)
+
+
 ## 이 화면 자리의 사람 (맨 앞, "" = 없음). over = 건물 · 영주 집 · 잔해의 칸이나 그림 위인가 → 건물 뒤에 가려진 사람은 뺌 (C-276)
 func hit(pos: Vector2, over: bool = false) -> String:
 	var best: String = ""
@@ -368,6 +407,7 @@ func _draw() -> void:
 				taken.append(Rect2(box.position + foot - (plan.spots[i].at as Vector2), box.size))
 			else:
 				taken.append(Rect2(foot + BODY_BOX.position, BODY_BOX.size))
+	_watch_crews(t, lg)
 	_gather_residents(t, book, lg, gate, seats, sleepers, rows, idle, taken)
 	var ring_keys: Array[String] = lg.sparring()
 	var ring_yard: Dictionary = lg.spar_yard()
@@ -435,7 +475,10 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 			_moves.erase(key)
 			continue
 		if hide.has("at"):
-			rows.append({"key": key, "p": p, "agent": {}, "at": hide.at, "mode": "walk", "seat": 0, "dancing": false})
+			rows.append({"key": key, "p": p, "agent": {}, "at": hide.at, "mode": "walk", "seat": 0, "dancing": false, "run": true})
+			continue
+		if _joys.has(key):
+			rows.append({"key": key, "p": p, "agent": {}, "at": _joys[key].at, "mode": "joy", "seat": 0, "dancing": false, "joy": _joys[key].from})
 			continue
 		var at: Vector2
 		var mode: String = "stand"
@@ -470,7 +513,7 @@ func _gather_residents(t: TerritoryLogic, book: ResidentBook, lg: Logistics, gat
 			mode = "walk"
 		if mode == "stand" and not lg.eating(int(p.id)) and lg.guest_stage(int(p.id)) == "" and book.idle_reason(p) in ["none", "no_seat"]:
 			at = _loiter_spot(t, p, at)
-		var row: Dictionary = {"key": key, "p": p, "agent": agent, "at": at, "mode": mode, "seat": seat_uid, "dancing": dancing}
+		var row: Dictionary = {"key": key, "p": p, "agent": agent, "at": at, "mode": mode, "seat": seat_uid, "dancing": dancing, "arriving": dancing and not _festival_full(t)}
 		rows.append(row)
 		if mode == "stand":
 			idle.append(row)
@@ -539,13 +582,17 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 				_face(move, plan.spots[slot].look, plan.spots[slot].flip)
 		elif eats:
 			_face(move, PixelArt.Look.DOWN if int(p.id) % 3 == 0 else PixelArt.Look.SIDE, 1.0 if int(p.id) % 3 == 1 else -1.0)
+		elif row.has("joy"):
+			_face(move, PixelArt.Look.DOWN)
 		elif not move.moving and act.is_empty():
 			_look_around(move, int(p.id))
 		var foot: Vector2 = grid.cell_to_screen(at)
-		if move.moving and scene.day_speed > 0:
+		var tex: Texture2D = PixelArt.servant(p.id, String(p.get("gender", "")))
+		var lively: bool = ResidentMotion.has(tex)  # 8장 걷기 · 숨쉬기 (몸의 오르내림이 장면에 들어 있음)
+		if move.moving and scene.day_speed > 0 and not lively:
 			foot.y -= absf(sin(time * 9.0 + int(p.id))) * cs * 0.06
 		var pos: Vector2 = foot + (_work_dip(act, p.id, cs, foot) if WorkMotion.kind_of(act) == "" else Vector2.ZERO)  # 발 자리
-		if dancing and scene.day_speed > 0:
+		if dancing and scene.day_speed > 0 and not lively:
 			pos.y -= absf(sin(time * 4.0 + p.id)) * cs * 0.06
 		if gaze == "lord_statue":  # 숭배는 고개를 숙임 · 겁먹음은 떪
 			match book.attitude_now(p):
@@ -558,14 +605,13 @@ func _draw_rows(t: TerritoryLogic, grid: GridView, cs: float, book: ResidentBook
 		if "p:%d" % int(p.id) == _selected_key or int(p.id) == _bond_other:  # 고른 사람 노랑 · 그 ♥ 상대 분홍 (C-256)
 			_pick_ring(pos, cs, Color(1.0, 0.85, 0.3) if int(p.id) != _bond_other else Color(1.0, 0.45, 0.65))
 		if WorkMotion.kind_of(act) != "":  # 일하는 모습 (C-179): 그 영지민 그림 + 팔 자세 · 도구 · 소품
-			var tex: Texture2D = PixelArt.servant(p.id, String(p.get("gender", "")))
 			var water: bool = WorkMotion.kind_of(act) != "rod" or String(act.get("b", "")) == "fishing_hut" or t.map.tile(Vector2i(at + Vector2(1.4, 0.6))) == "W"  # 낚시찌 자리
 			WorkMotion.draw_worker(self, tex, foot, cs / 16.0, act, p.id, _work_time, color, water, slot, move.look, move.flip)
 		elif eats:
-			WorkMotion.draw_eater(self, PixelArt.servant(p.id, String(p.get("gender", ""))), foot, cs / 16.0, p.id, _work_time, color, move.look, move.flip)
+			WorkMotion.draw_eater(self, tex, foot, cs / 16.0, p.id, _work_time, color, move.look, move.flip)
 		else:
 			_work_tool(act, p.id, pos, cs, true)
-			_person(PixelArt.servant(p.id, String(p.get("gender", ""))), pos, cs, color, at, move.flip, move.look, _walk_frame(move, int(p.id)), "p:%d" % p.id)
+			_person(tex, pos, cs, color, at, move.flip, move.look, _walk_frame(move, int(p.id)), "p:%d" % p.id, _resident_shot(row, tex) if lively else {})
 			_work_tool(act, p.id, pos, cs)
 		if gaze == "fountain":
 			_draw_coin(int(p.id), pos, grid.cell_to_screen(t.center_of(t.by_uid(int(agent.task.uid)))), cs)
@@ -746,6 +792,12 @@ func _festival_spot(t: TerritoryLogic, p: Dictionary, home: Vector2) -> Vector2:
 	var spot: Vector2 = t.center_of(plaza) + Vector2(cos(ang), sin(ang)) * radius
 	var k: float = clampf((m - start) / 30.0, 0.0, 1.0) if m < end else 1.0 - clampf((m - end) / 30.0, 0.0, 1.0)
 	return home.lerp(spot, smoothstep(0.0, 1.0, k))
+
+
+## 축제에 다 모여 둘러선 동안인가 (오가는 30분은 아님)
+func _festival_full(t: TerritoryLogic) -> bool:
+	var m: float = scene.minute - TerritoryHud.DAY_START
+	return m >= t.rules.dusk_minute + 30.0 and m < t.life.festival_end_minute()
 
 
 ## 노는 사람 둘 가운데 하나는 광장 (없으면 영주 집 앞뜰)에 나와 섬: 집집마다 문 앞에 몰려 있지 않게. 걸을 수 있는 자리가 없으면 그대로
@@ -1252,7 +1304,7 @@ func _notification(what: int) -> void:
 		_holes.clear()
 		BodyHole.show(scene.grid_view.material as ShaderMaterial, [], scene.grid_view.art_scale())
 
-func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0, fade_key: String = "") -> void:
+func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0, fade_key: String = "", shot: Dictionary = {}) -> void:
 	var sheet: Texture2D = PixelArt.walk_sheet(tex)
 	var size := Vector2(cs, cs * 2.0) if tex == null else Vector2(tex.get_size()) * (cs / 16.0)  # 그림 크기대로 (영지민 16×32 · 구울 16×24)
 	var cell: Vector2 = PixelArt.walk_cell(sheet)  # 한 칸 크기는 시트마다 (영지민 18×29 · 동료 40×40, C-230)
@@ -1263,7 +1315,12 @@ func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, 
 	if fade_key != "":
 		_behind[fade_key] = behind  # 누르는 자리가 다시 안 재게 (C-276)
 	_hole(fade_key, behind, pos, at.y)
-	if tex == null:
+	if not shot.is_empty():  # 만들어 둔 장면 (ResidentMotion): 그림 (0, 0) = 발에서 왼쪽 9 · 위 29칸
+		var pic: Texture2D = shot.tex
+		draw_set_transform(pos, 0.0, Vector2(-1.0 if facing < 0.0 else 1.0, 1.0) * cs / 16.0)
+		draw_texture_rect(pic, Rect2(Vector2(shot.at as Vector2i) - Vector2(9, 29), pic.get_size()), false, tint)
+		draw_set_transform(Vector2.ZERO)
+	elif tex == null:
 		draw_circle(rect.get_center(), cs * 0.25, tint)
 	elif sheet != null or facing < 0.0:  # 네 방향 시트 · 왼쪽을 볼 땐 좌우를 뒤집어 그림
 		draw_set_transform(pos, 0.0, Vector2(-1.0 if facing < 0.0 else 1.0, 1.0))
