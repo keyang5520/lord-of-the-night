@@ -1,6 +1,7 @@
 extends SceneTree
-## 세바스 안내 (C-027 · C-061): 새 게임 → 「안내 받기」 → 1일 꼭 따라가기 7단계 (단계마다 대화창) → 처음 하는 일 안내 · 줄 서기 · 고리 · 「안내 그만 보기」
+## 세바스 안내 (C-027 · C-061): 새 게임 → 「안내 받기」 → 1일 꼭 따라가기 10단계 (단계마다 대화창) → 처음 하는 일 안내 · 줄 서기 · 고리 · 「안내 그만 보기」
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_guide_click.gd
+## 2일 꼭 따라가기 (식당 → 요리사 → 창고)와 진짜 시계로 끝까지 가는지는 ui_new_story_click에서 봄
 ## 주의: user://save.json을 새로 만든다 (새 게임).
 
 var _failures: int = 0
@@ -199,28 +200,22 @@ func _run() -> void:
 	var minute: float = scene.minute
 	await process_frame
 	_check(scene.minute == minute and guide.holds_clock(), "꼭 따라가기 동안 시계 멈춤")
-	# 꼭 따라가기 7단계를 고리 자리 클릭으로 끝까지 (공사 · 벌목장 · 식당 짓기는 시간을 흘림)
+	# 1일 꼭 따라가기 10단계를 고리 자리 클릭으로 끝까지 (지켜보는 단계는 시간을 흘림)
 	var seen: Array[String] = []
 	var said: int = 1
 	var gate_clicked: bool = false
 	var gate_off_screen: bool = false
 	var picked_other: bool = false
-	var ledger_lines: Array = []
-
+	var watched: Dictionary = {}
+	var last_say: String = ""
 	for i in 400:
 		await process_frame
 		if gs.guide_busy():  # 단계마다 세바스 대화창
+			last_say = " ".join(gs.first_guide._dialog._lines)
 			said += await _close_dialogs(gs)
 			continue
-		if is_instance_valid(scene.talk) and scene.talk.name == "LedgerTalk":  # C-150: 첫 면접 뒤 「장부에 오르기」 대화창
-			ledger_lines = scene.talk._lines.duplicate()
-			_check(not t.audit.ledger_told and scene.hud._countdown.text.find("감찰") < 0 and scene.hud._day_label.text.contains("이름 없는 마을"), "장부 대화 전: 이름 칸 「…」 · 감찰 D-n 없음 (%s / %s)" % [scene.hud._day_label.text, scene.hud._countdown.text])
-			while is_instance_valid(scene.talk):
-				await _click(Vector2(576, 560))
-				await process_frame
-			continue
 		var id: String = String(guide.step.get("id", ""))
-		if guide.is_done("h_owner"):
+		if guide.is_done("h_hut_up"):
 			break
 		if not seen.has(id):
 			seen.append(id)
@@ -235,7 +230,7 @@ func _run() -> void:
 			"h_decide":  # 1일 떠돌이: 뒤집힌 카드 → 다 뒤집으면 「함께 영지로」 (고리가 차례로 가리킴)
 				await _click(guide.target.get_center())
 				await create_timer(0.4).timeout  # 뒤집는 연출
-			"h_builder", "h_owner":  # 건축소 · 식당 → 빈 칸 「+」 → 목록이 열리면 마지막 줄 (C-101: 고리는 줄 전체, 아무나)
+			"h_builder":  # 건축소 → 빈 칸 「+」 → 목록이 열리면 마지막 줄 (C-101: 고리는 줄 전체, 아무나)
 				var last: Button = _last_pick_row(scene)
 				if last != null:
 					await _click(last.get_global_rect().get_center())
@@ -273,7 +268,7 @@ func _run() -> void:
 					_check(guide._say.visible and not say_rect.intersects(list_rect) and not say_rect.intersects(guide.ring_bounds()),
 						"⑥ 말풍선이 목록 · 고리와 안 겹침 (말풍선 %s · 목록 %s)" % [say_rect, list_rect])
 					_check(not say_rect.intersects(scene.select_panel.get_global_rect()), "⑥ 말풍선이 건물 창과도 안 겹침 (건물 창 %s)" % scene.select_panel.get_global_rect())
-					_check(guide._say_label.text.contains("누구든"), "⑥ 목록이 열린 뒤 대사: 「누구든 한 사람 골라 앉히시죠」")
+					_check(guide._say_label.text == "세바스: " + String(guide.step.text_pick) and guide._say_label.text.contains("새로 온 셋 가운데 한 사람"), "⑥ 목록이 열린 뒤 대사: 「새로 온 셋 가운데 한 사람을 앉히시죠」 (%s)" % guide._say_label.text)
 					var close: Control = scene.picker.find_child("PickerClose", true, false)
 					_check(close != null and guide._hole.encloses(close.get_global_rect()), "⑥ 닫기(✕) · 정렬도 어두운 판 구멍 안 (눌림)")
 					if rows.size() >= 2:
@@ -290,46 +285,36 @@ func _run() -> void:
 					await _click(guide.target.get_center())
 				else:
 					_pass_time(scene)
-			"h_place", "h_storage", "h_yard", "h_canteen":
-				if id == "h_storage" and not t.can_pay(t.build_cost("storehouse")):
-					t.wood += 20
-				if id == "h_canteen" and not t.can_pay(t.build_cost("canteen")):
-					t.wood = maxi(t.wood, int(t.build_cost("canteen").get("wood", 0)))  # 테스트: 나무 모으기를 건너뜀 (그동안 시계가 흐르는지는 아래에서) · 상한 40을 넘기면 「넘친 물건」 창이 클릭을 막음
+			"h_yard", "h_hut":
 				if scene.tool_mode == scene.Mode.BUILD:
 					await _click_cell(scene, _free_cell(scene))
-					await _key(KEY_ESCAPE)
-				elif guide.target.size != Vector2.ZERO and (guide.holds_clock() or id == "h_place"):
+					await process_frame
+					if scene.tool_mode == scene.Mode.BUILD:  # 놓으면 도구가 저절로 내려감 (빈손의 Esc는 메뉴)
+						await _key(KEY_ESCAPE)
+				elif guide.target.size != Vector2.ZERO:
 					await _click(guide.target.get_center())
-				else:
-					_pass_time(scene)
-			"h_site":
+			"h_ruin":  # 아래 바 [철거] → 폐허
+				if guide.target.size != Vector2.ZERO:
+					await _click(guide.target.get_center())
+			"h_yard_up", "h_wood", "h_hut_up":  # 지켜보기만: 시계가 흐르고 아무것도 안 막음 · 3배속
+				watched[id] = not guide.holds_clock() and not guide._shades[0].visible and scene.day_speed == 3
 				_pass_time(scene)
 
 	_check(picked_other, "⑥ 벌목장 칸 목록을 열어 봄 (C-101 검사를 지나감)")
-	_check(guide.is_done("h_owner") and not t.book.sent_to(int(guide._canteen().uid)).is_empty() and scene.event_lines.any(func(l: String) -> bool: return l.contains("해 질 녘까지 넘깁니다")),
-		"7단계 끝: 식당 요리사 칸에 미리 한 명 (C-153) → 「갈림길을 누르면 해 질 녘까지 넘깁니다」 (C-150) (지나간 단계 %s)" % [seen])
-	_check(seen == ["h_builder", "h_place", "h_storage", "h_yard", "h_gate", "h_decide", "h_lumber", "h_canteen", "h_owner"],
-		"토빈을 건축소에 → 움막 (놓으면 넘어감, C-153) → 창고 → 벌목장 놓기 → 갈림길 → 면접 → 벌목장 칸 → 식당 → 요리사 차례로 (C-076, %s)" % [seen])
+	_check(seen == ["h_builder", "h_yard", "h_gate", "h_decide", "h_lumber", "h_yard_up", "h_ruin", "h_wood", "h_hut", "h_hut_up"],
+		"1일 10단계: 토빈을 건축소에 → 벌목장 놓기 → 갈림길 → 면접 → 벌목장 칸 → 짓는 모습 → 폐허 철거 → 나무 → 움막 → 짓는 모습 (C-267, %s)" % [seen])
+	_check(watched == {"h_yard_up": true, "h_wood": true, "h_hut_up": true}, "지켜보는 세 단계는 시계가 흐르고 화면을 안 막음 · 3배속 (%s)" % watched)
 	_check(said >= 9, "단계마다 세바스 대화창 (%d번)" % said)
-	for k in 60:  # 움막 · 식당이 다 지어질 때까지 시간을 흘림 (C-153: 서장은 완공을 안 기다림)
-		if t.has_owner(guide._canteen()) and t.is_home(guide._first_of("hovel")):
-			break
-		while gs.guide_busy():
-			said += await _close_dialogs(gs)
-		var later_btn: Button = _find_button(scene.report_box, "나중에") if scene.report_box.visible else null
-		if later_btn == null and scene.report_box.visible:  # 10:00 늦은 지원자 면접
-			later_btn = _find_button(scene.report_box, "받기")
-		if later_btn != null:  # 1일 10:00 「지붕」 창
-			await _click(later_btn.global_position + later_btn.size / 2.0)
-			continue
-		_pass_time(scene)
+	gs.run.field_flags["dusk_auto"] = true  # 저절로 저녁까지 감기는 ui_new_story_click에서 봄
+	for i in 3:
 		await process_frame
-	if scene.selection_open():
-		scene.close_selection()  # 식당 창 · 칸 목록을 닫음 (식당 요리사 칸이 둘이라 목록이 남음)
-	_check(t.has_owner(guide._canteen()) and scene.event_lines.any(func(l: String) -> bool: return l.contains("제 집이요?")),
-		"완공되면 미리 앉힌 요리사가 일함 · 움막 완공 때 토빈 「제 집이요?」 한 줄 (C-153)")
-	_check(t.audit.ledger_told and not ledger_lines.is_empty() and String(ledger_lines[-1]).contains("한스") and scene.hud._countdown.text.contains("감찰") and scene.hud._day_label.text.contains("잿불 마을"),
-		"첫 면접이 닫힌 뒤 「장부에 오르기」 (끝 줄 한스) → 이름 칸 「잿불 마을」 · 감찰 D-n (%s)" % [ledger_lines.back() if not ledger_lines.is_empty() else ""])
+	if gs.guide_busy():
+		last_say = " ".join(gs.first_guide._dialog._lines)
+	_check(last_say.contains("저물면 제가 여쭙겠습니다") and scene.day_speed == 1, "마지막 단계 대사 · 1배속으로 되돌림 (C-306) (%s)" % last_say.left(40))
+	await _close_dialogs(gs)
+	_check(not guide._leading_to_gate() and gs.first_guide.ring_rect() != PortalSide.portal_rect(scene), "18:00 전에는 갈림길로 안 이끎 (C-306)")
+	_check(t.is_home(guide._first_new("hovel")) and scene.event_lines.any(func(l: String) -> bool: return l.contains("제 집이요?")), "움막 완공 때 토빈 「제 집이요?」 한 줄 (C-153)")
+	_check(not t.audit.ledger_told and scene.hud._countdown.text.find("감찰") < 0 and t.audit.place_name() == "이름 없는 마을", "1일엔 장부 이야기 없음: 이름 칸 「이름 없는 마을」 · 감찰 D-n 없음 (%s / %s)" % [scene.hud._day_label.text, scene.hud._countdown.text])
 	var tobin: Dictionary = t.book.people.filter(func(q: Dictionary) -> bool: return q.name == "토빈").front()
 	_check(int(tobin.home) != 0 and t.by_uid(int(tobin.home)).id == "hovel" and scene.event_lines.any(func(l: String) -> bool: return l.contains("토빈가 새 움막") or l.contains("토빈이 새 움막")),
 		"움막 완공 → 토빈이 새 움막에 들어감 (②-끝)")
@@ -339,13 +324,14 @@ func _run() -> void:
 	await _check_say_spot(scene, guide)
 	# 처음 하는 일: 꼭 따라가기 동안 줄 선 안내가 하나씩 → 닫고 나면 다시 안 뜸
 	await create_timer(0.7).timeout
-	for k in 6:  # 마지막 단계 대사를 닫음 (한 마디씩)
-		if not gs.guide_busy():
-			break
-		await _click(Vector2(576, 560))
-	_check(not scene.selection_open(), "1장 끝 → 건물 창을 닫음 (갈림길이 안 가리게)")
+	await _close_dialogs(gs)
+	gs.first_guide.stop_ring()
+	guide.lead_to_gate(["시험"] as Array[String])  # 횃불이 켜진 뒤 마지막 단계를 끝내면 갈림길로 이끎
+	await process_frame
+	await _close_dialogs(gs)
+	_check(not scene.selection_open(), "갈림길로 이끌 때 건물 창을 닫음 (갈림길이 안 가리게)")
 	var gate_at: Vector2 = PortalSide.portal_rect(scene).get_center()
-	_check(gs.first_guide.ring_rect() == PortalSide.portal_rect(scene) and Rect2(60, 60, 760, 440).has_point(gate_at), "1장 끝 → 갈림길이 화면 안 (아래 바 위) · 고리 = 갈림길 (%s)" % gate_at)
+	_check(gs.first_guide.ring_rect() == PortalSide.portal_rect(scene) and Rect2(60, 60, 760, 440).has_point(gate_at), "갈림길로 이끌면 갈림길이 화면 안 (아래 바 위) · 고리 = 갈림길 (%s)" % gate_at)
 	await create_timer(0.7).timeout
 	_check(not gs.guide_busy() and gs.first_guide.ringing(), "갈림길 고리가 떠 있는 동안 다른 처음 안내가 덮지 않음")
 	await _click(PortalSide.portal_rect(scene).position + Vector2(40, 16))  # 이정표 그림 위
@@ -399,7 +385,7 @@ func _run() -> void:
 	_check(not t.guide_on and not gs.guide_busy() and not paused, "「안내 그만 보기」 → 안내 끔 · 게임 다시 흐름")
 	_check(not gs.first("first_hungry") and t.guide_done.has("first_hungry"), "끈 동안 일어난 일은 본 것으로 (켜도 안 뜸)")
 	var copy := TerritoryLogic.from_dict(t.map, t.rules, JSON.parse_string(JSON.stringify(t.to_dict())))
-	_check(not copy.guide_on and copy.guide_done.has("h_owner") and copy.guide_done.has("first_tired"), "저장: 안내 켜짐 · 끝낸 단계 · 본 안내")
+	_check(not copy.guide_on and copy.guide_done.has("h_hut_up") and copy.guide_done.has("first_tired"), "저장: 안내 켜짐 · 끝낸 단계 · 본 안내")
 	await _no_cutscene_during_guide(gs)
 	await _guild_ring(gs)
 	gs.delete_save()
@@ -470,30 +456,33 @@ func _wait_seen(scene: Node, seconds: float) -> bool:
 	return seen
 
 
-## C-231: 2일 아침 장비 · 칙령 안내 중엔 「관과 책상」이 안 나옴 → 칙령을 끼우고 영주 메뉴를 닫으면 연출 → 농사 대사. 09:00 뒤엔 저절로
+## C-231 · C-267: 2일 낮 「관과 책상」은 창고를 놓은 뒤, 안내 · 영주 메뉴가 다 닫혀야 나옴 → 연출 → 농사 대사. 창고 전에는 09:00이 지나도 안 나옴
 func _no_cutscene_during_guide(gs: Node) -> void:
 	print("[C-231 안내 중에는 컷신이 안 나오게]")
-	var scene: Control = await _day_two(gs)
+	var scene: Control = await _day_two(gs, "p_storage")
 	var t: TerritoryLogic = scene.terr
 	var run: RunState = gs.run
 	var seen: bool = false
-	for i in 12:  # 장 제목 · 장비 대사
+	t.minute = 180
+	scene.minute = TerritoryHud.DAY_START + t.minute
+	for i in 12:  # 장 제목 · 창고 대사
 		seen = seen or await _wait_seen(scene, 0.3)
 		await _close_dialogs(gs)
-	var tooth: Dictionary = run.gear_rack.add_gear(OpeningQuest.FANG_TOOTH)
-	_check(run.gear_rack.equip("lord", int(tooth.uid)), "송곳니 이빨을 영주에게")
-	for i in 12:  # 장비 끝 → 칙령 대사 · 처음 안내 「칙령」
-		seen = seen or await _wait_seen(scene, 0.3)
-		await _close_dialogs(gs)
-	_check(not seen and not t.research.open, "장비 → 칙령 대사가 나오는 동안 지도 위 연출이 한 번도 안 생김")
+		gs.first_guide.stop_ring()
+	_check(String(run.opening.current(false).get("id", "")) == "p_storage" and not seen and not t.research.open, "창고를 놓기 전: 대사가 나오는 동안도, 09:00이 지나 화면이 비어도 연출 없음 (%s)" % run.opening.current(false).get("id", ""))
 	scene.lord_menu.open("edicts")
 	await process_frame
-	_check(run.spoils.equip_edict(String(run.spoils.edict_set.drawer[0])), "칙령 1장 장착")
+	t.gain("wood", int(t.build_cost("storehouse").get("wood", 0)))
+	var placed: bool = false
+	for y in range(0, 60, 2):
+		for x in range(0, 96, 2):
+			if not placed and t.place_block_reason("storehouse", Vector2i(x, y)) == "":
+				placed = t.place("storehouse", Vector2i(x, y))
 	seen = false
 	for i in 6:
 		seen = seen or await _wait_seen(scene, 0.3)
 		await _close_dialogs(gs)
-	_check(run.opening.is_done("p_edict") and not seen and scene.lord_menu.is_open(), "칙령 창을 연 채 칙령 장착 끝 → 창을 닫기 전엔 연출 없음")
+	_check(placed and run.opening.is_done("p_storage") and not seen and scene.lord_menu.is_open(), "칙령 창을 연 채 창고 단계가 끝남 → 창을 닫기 전엔 연출 없음")
 	scene.lord_menu.close()
 	gs.first_guide.stop_ring()  # 고리 자리를 누른 셈
 	await _close_dialogs(gs)
@@ -521,40 +510,29 @@ func _no_cutscene_during_guide(gs: Node) -> void:
 	_check(not is_instance_valid(scene.map_scene) and farm, "건너뛰면 「농사부터 연구하지요」 (%s)" % _dialog_text(gs).left(20))
 	await _close_dialogs(gs)
 	gs.first_guide.stop_ring()
-	print("[C-231 아무것도 안 하면 09:00 뒤에]")
-	scene = await _day_two(gs)
-	t = scene.terr
-	await _close_dialogs(gs)
-	gs.first_guide.stop_ring()
-	seen = await _wait_seen(scene, 1.2)
-	_check(not seen and not t.research.open, "08:59까지는 연출 없음")
-	t.minute = t.rules.cellar_scene_latest_minute
-	for i in 30:
-		scene.report_box.visible = false  # 무작위 낮 사건 창이 먼저 뜨면 연출은 (맞게) 기다림 → 닫음
-		await _close_dialogs(gs)
-		gs.first_guide.stop_ring()
-		if is_instance_valid(scene.map_scene):
-			break
-		await create_timer(0.2).timeout
-	_check(is_instance_valid(scene.map_scene), "09:00 뒤 화면이 비면 연출 시작")
 
 
-## 2일 아침 · 안내 받기 · 1일 꼭 따라가기는 끝 · 서장은 p_spoils까지 · 서랍에 칙령 1장
-func _day_two(gs: Node, until: String = "") -> Control:
+## 2일 (또는 이야기의 그 날) 아침 · 안내 받기 · 꼭 따라가기는 끝 · 서장은 until 앞까지 · 서랍에 칙령 1장
+func _day_two(gs: Node, until: String, story_day: int = 2) -> Control:
 	OpeningCutscene.skip_next = true
 	gs.start_new_run()
 	var run: RunState = gs.run
 	run.prologue = false
-	run.territory.day = 2
+	run.night_index = run.rescue_log.story_date(story_day) - 2  # 영지의 날 = 밤 번호 + 2
+	run.territory.day = run.territory_day()
+	run.territory.audit.ledger_told = story_day > 2  # 3일의 「장부에 오르기」는 ui_gate_click에서 봄
+	if story_day > 2:
+		run.territory.audit.envoy_choice = "polite"  # 4일 아침 남작의 사자는 ui_envoy_click에서 봄
+		run.territory.research.open_cellar(run.territory)  # 「관과 책상」은 2일에 이미 봄 (안 열어 두면 여기서 시작해 지하실에서 끝남)
 	run.territory.guide_on = true
 	var ids: Array = OpeningQuest.steps().map(func(s: Dictionary) -> String: return String(s.id))
-	run.opening.done.assign(ids.slice(0, ids.find("p_spoils") + 1) if until == "" else ids.slice(0, ids.find(until)))
+	run.opening.done.assign(ids.slice(0, ids.find(until)))
 	run.spoils.edict_set.drawer.append("busy_hands")
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	for i in 10:
 		await process_frame
 	var scene: Control = current_scene
-	for s: Dictionary in scene.guide_flow.table.steps:
+	for s: Dictionary in scene.guide_flow._steps():
 		if not scene.terr.guide_done.has(String(s.id)):
 			scene.terr.guide_done.append(String(s.id))
 	scene.guide_flow._refresh()
@@ -569,7 +547,7 @@ func _day_two(gs: Node, until: String = "") -> Control:
 ## C-240: 서장 「함께 나갈 자리」 고리 = 「모험」 칩 → 「길드」 카드 → 고르면 사라짐 · 고리는 대상에 딱 맞게
 func _guild_ring(gs: Node) -> void:
 	print("[C-240 길드 단계 고리]")
-	var scene: Control = await _day_two(gs, "p_guild")
+	var scene: Control = await _day_two(gs, "p_guild", 4)  # 길드는 이야기 4일부터
 	var run: RunState = gs.run
 	for e: Dictionary in gs.first_guide.table.first:  # 2일 낮이면 건설 칩 · 카드 처음 안내는 이미 봄 (처음 안내 대화창이 뜨면 고리가 꺼짐)
 		gs.guide_mark(String(e.id))

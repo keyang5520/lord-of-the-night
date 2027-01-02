@@ -6,8 +6,8 @@
 [resource]
 script = ExtResource("2_j8k3b")
 id = "dh_mist"
-display_name = "밤안개"
-description = "장막 · 지닌 피 3. 찍은 자리 반지름 90이 8초 동안 어둠"
+display_name = "피안개"
+description = "장막 · 지닌 피 3. 찍은 자리 반지름 90이 8초 동안 어둠. 그 안의 적은 1초마다 피가 닳음 (던져 넣은 적은 2배). 동료는 안 다침"
 owner = "lord"
 weight = 0
 cost_type = 2

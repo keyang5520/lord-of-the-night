@@ -53,7 +53,7 @@ func _run() -> void:
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	await _frames(14)
 	var row: Control = _find("LedgerScale")
-	_check(row != null and (row.get_child(1) as Label).text == "+40" and (row.get_child(2) as Label).text == "▲6" and row.tooltip_text.contains("처형 +6"), "결산: 공포 +40 ▲6 · 내역 툴팁")
+	_check(row != null and (row.find_child("Value", true, false) as Label).text == "+40" and (row.find_child("Change", true, false) as Label).text == "▲6" and row.tooltip_text.contains("처형 +6"), "결산: 공포 +40 ▲6 · 내역 툴팁")
 	await _snap("ledger")
 	current_scene.report_box.visible = false
 	t.gold = 98765

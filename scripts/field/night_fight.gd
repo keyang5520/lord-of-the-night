@@ -32,6 +32,41 @@ func pin_enemies(pin: Dictionary) -> Array[String]:
 	return ErrandEffects.drop_from(list, less) if less > 0 else list
 
 
+## 보통 밤 전투에 덤으로 나오는 잔챙이 (DarkRules.swarm_*): 그 무리의 특별한 재주가 없는 적을 차례로 하나 더. 이어지는 웨이브 전투 · 무대가 정해진 전투는 아님
+func extra_foes(pin: Dictionary) -> Array[String]:
+	var out: Array[String] = []
+	if _n().dark_kind(pin) != "night" or pin.has("oath_rescue") or pin.has("prep") or pin.has("lamp") or pin.has("land") or pin.has("guest") or pin.has("dark_stage") or String(pin.kind) == "fortress" or wave_count(pin) > 1:
+		return out
+	var list: Array[String] = pin_enemies(pin)
+	var plain: Array[String] = list.filter(func(id: String) -> bool:
+		var data: UnitData = load("res://data/enemies/%s.tres" % id)
+		return data != null and data.tier == BattleTypes.Tier.NORMAL and data.light_role == "")
+	if plain.is_empty():
+		return out
+	for i in clampi(DarkRules.kept().swarm_most - list.size(), 0, DarkRules.kept().swarm_add):
+		out.append(plain[i % plain.size()])
+	return out
+
+
+## 한 전투로 이어서 싸울 무리 수 (1 = 웨이브 없음): 점령 · 남작군 · 포위는 남은 무리 모두, 결전은 성벽과 안뜰까지 (영주는 따로)
+func wave_count(pin: Dictionary) -> int:
+	var left: int = (pin.get("battles", []) as Array).size() - int(pin.get("index", 0))
+	if left <= 1 or _n().west_only or _n().in_tutorial() or String(pin.get("kind", "")) in ["boss", "fortress"] or pin.has("lamp") or pin.has("land") or pin.has("oath_rescue") or pin.has("dark_stage") or not (pin.get("lessons", []) as Array).is_empty() or bool(pin.get("event_battle", false)):
+		return 1
+	return maxi(left - 1, 1) if String(pin.get("kind", "")) == "core" else left
+
+
+## 나중에 들어올 무리들 (첫 무리 빼고): 저마다 제 차례의 배율로
+func _later_waves(pin: Dictionary) -> Array:
+	var out: Array = []
+	for i in range(1, wave_count(pin)):
+		var next: Dictionary = pin.duplicate()
+		next.index = int(pin.get("index", 0)) + i
+		var mult: Array = foe_mult(next)
+		out.append({"ids": pin_enemies(next), "level": pin_level(pin), "mult": mult if mult.size() >= 2 else [1.0, 1.0]})
+	return out
+
+
 ## 위험도 0~4 (C-266): 적 전투력 ÷ 파티 전투력 → 승률 어림 (BattlePower). 95% 이상 0 · 80% 이상 1 · 60% 이상 2 · 40% 이상 3 · 그 아래 4 = 위험.
 ## 강한 몹도 같은 셈 (적어도 1), 핵심부 결전 (연속 3판)은 적어도 3, 동료 구출은 적어도 1 · 동료가 다쳤거나 HP가 낮으면 4 (BattlePower.rescue_*)
 func danger(pin: Dictionary) -> int:
@@ -55,7 +90,7 @@ func foe_power(pin: Dictionary) -> float:
 	var night: NightMapLogic = _n()
 	var kind: String = night.dark_kind(pin)
 	var mates: int = night.party_ids.filter(func(id: String) -> bool: return id != "lord").size()
-	var power: float = BattlePower.rules().foes(pin_enemies(pin), pin_level(pin), foe_mult(pin), kind == "night", mates) * BattlePower.rules().skull_mult(pin_enemies(pin), mates)
+	var power: float = BattlePower.rules().foes(pin_enemies(pin) + extra_foes(pin), pin_level(pin), foe_mult(pin), kind == "night", mates) * BattlePower.rules().skull_mult(pin_enemies(pin), mates)
 	for id in pin_enemies(pin):  # 추적자 한 명마다 × (C-203 8-1)
 		var foe: UnitData = load("res://data/enemies/%s.tres" % id)
 		if foe != null and foe.light_role == "tracker":
@@ -121,8 +156,10 @@ func _early_mult(pin: Dictionary, r: DarkRules) -> Array:
 	if night.side_open() and NightMapLogic.SIDE_PATH.has(night.pin_site(pin)):  # 2일 밤 옆길 (C-269): 송곳니와 싸운 뒤라 조금 쉽게
 		span = r.side_path_power
 	if span.size() < 3 or not r.early_kinds.has(String(pin.get("kind", ""))):
-		return [1.0, 1.0]
-	var plain: float = BattlePower.rules().foes(pin_enemies(pin), int(pin.get("level", 1)), [1.0, 1.0], true, int(span[2]))
+		var few: int = pin_enemies(pin).size()  # 수가 는 만큼 하나하나는 약하게
+		var thin: float = float(few) / maxi(few + extra_foes(pin).size(), 1)
+		return [thin, thin]
+	var plain: float = BattlePower.rules().foes(pin_enemies(pin) + extra_foes(pin), int(pin.get("level", 1)), [1.0, 1.0], true, int(span[2]))
 	if plain <= 0.0:
 		return [1.0, 1.0]
 	var m: float = clampf(plain, float(span[0]), float(span[1])) / plain
@@ -192,6 +229,9 @@ func request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 		"blood_share": NightMapLogic.blood_share(night.rules), "blood_base": night.blood_full,  # 밤 피 비율 (C-321)
 		"back_bite": night.rules.back_bite_chance if night.day <= night.rules.back_bite_until_day and not night.west_only else 0.0, "back_bite_enemies": night.rules.back_bite_enemies,  # 1~3일 늑대 뒷줄 (C-098). 서장엔 없음 (C-146)
 		"no_enrage": night.west_only}  # 서장 (C-146): 70초 뒤 적 공격력 누적 없음
+	battle.extras = extra_foes(pin)
+	battle.waves = _later_waves(pin)
+	battle.rounds = wave_count(pin)
 	var kind_switch: String = night.dark_kind(pin)  # 새 전투 「어둠 속의 손」으로 넘긴 종류인가 (C-203 10-3)
 	battle.dark_kind = kind_switch
 	battle.realm = night.site_realm(night.site)
@@ -296,6 +336,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 	if result == BattleOutcome.Result.VICTORY:  # 섞인 끄나풀 · 현상금 사냥꾼을 잡음 (C-161)
 		night.sus.won(battle.get("sus", {}))
 	var was_dark: bool = String(battle.get("dark_kind", "")) != ""
+	var rounds: int = int(battle.get("rounds", 1))
 	battle = {}
 	var pin: Dictionary = night.pins.get(at, {})
 	match result:
@@ -304,7 +345,7 @@ func resolve_battle(result: BattleOutcome.Result, extra_minutes: int = 0) -> voi
 		BattleOutcome.Result.DEFEAT:
 			_end.lost(pin, at, was_dark)
 		BattleOutcome.Result.VICTORY:
-			_end.won(pin, at, minutes)
+			_end.won(pin, at, minutes, rounds)
 	night.changed.emit()
 
 
@@ -313,7 +354,7 @@ func add_battle_loot(logic: BattleOutcome) -> void:
 	var night: NightMapLogic = _n()
 	if logic.get_result() != BattleOutcome.Result.VICTORY and logic.get_result() != BattleOutcome.Result.RETREAT:
 		return
-	if String(night.pin_here().get("kind", "")) == "core" and int(night.pin_here().get("index", 0)) == 1 and logic.witness_escaped > 0:  # 안뜰의 목격자를 놓침 (C-260)
+	if String(night.pin_here().get("kind", "")) == "core" and int(night.pin_here().get("index", 0)) + int(battle.get("rounds", 1)) == 2 and logic.witness_escaped > 0:  # 안뜰의 목격자를 놓침 (C-260)
 		var last: Array = night.pin_here().battles
 		last[2] = String(last[2]) + "|" + BaronRules.kept().finale_extra
 		night.message.emit("달아난 병사가 남작에게 알렸다. (마지막 전투의 적 +1)")

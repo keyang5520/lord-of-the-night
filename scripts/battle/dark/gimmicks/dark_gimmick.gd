@@ -216,7 +216,7 @@ func bring(data: UnitData, at: Vector2, hp_ratio: float = 1.0) -> DarkUnit:
 
 ## 내던지기가 있으면 닿는 부하 하나를 그 자리로 던짐 (AI가 씀, 2막)
 func ai_toss(at: Vector2) -> bool:
-	var toss: SkillData = DarkLordAi.skill_of(logic, "dh_tether") if logic.throws else null
+	var toss: SkillData = DarkLordAi.skill_of(logic, "dh_tether")
 	if toss == null or logic.skill_block_reason(toss) != "":
 		return false
 	for unit in foes():

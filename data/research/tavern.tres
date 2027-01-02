@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_s0rcw")
 id = "tavern"
-display_name = "주막"
+display_name = "선술집 열기"
 glyph = "선"
 row = 3
 col = 0.64

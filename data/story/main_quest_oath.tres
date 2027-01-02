@@ -348,7 +348,7 @@ rows = Array[Dictionary]([{
 "answer": "",
 "done": "",
 "from": 1,
-"goal": "동쪽 끝 남작 성에서 결전 세 판을 이기고 등불 빼앗기",
+"goal": "동쪽 끝 남작 성에서 결전 두 판을 이기고 등불 빼앗기",
 "grade": 0,
 "id": "c4b",
 "question": "",

@@ -107,7 +107,7 @@ static func apply_cheats(logic: DarkBattleLogic) -> void:
 			if not logic.lord_skills[i].evolved:
 				logic.lord_skills[i] = LordTraining.evolved_form(logic.lord_skills[i])
 	if on("blood"):
-		logic.carried_blood = logic.dark.blood_max
+		logic.carried_blood = logic.blood_max
 	if on("cooldown"):
 		logic.snatch_cd = 0.0
 		logic.item_cd = 0.0

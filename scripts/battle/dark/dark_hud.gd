@@ -38,7 +38,7 @@ const SKILL_BRANCH: Dictionary = {
 	"a2_leash": "charm", "a2_wall": "veil",
 }
 ## 칸 (51 도트)에 안 들어가는 이름은 짧게. 툴팁에는 온 이름
-const SHORT: Dictionary = {"dh_snuff": "삼키기", "dh_tether": "올가미", "dh_dread": "돌아보지", "a2_leash": "목줄", "a2_wall": "울타리"}
+const SHORT: Dictionary = {"dh_snuff": "삼키기", "dh_tether": "던지기", "dh_dread": "돌아보지", "a2_leash": "목줄", "a2_wall": "울타리"}
 ## 동료 칸 바탕 (재주별) [바탕, 윗빛]
 const ALLY_TINT: Dictionary = {
 	"trap": [Color("2c4a34"), Color("3e6846")], "pull": [Color("2a3f6c"), Color("3c5890")], "torch_shot": [Color("1e4c50"), Color("2c6a6c")],

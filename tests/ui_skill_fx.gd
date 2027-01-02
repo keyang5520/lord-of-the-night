@@ -6,7 +6,7 @@ extends SceneTree
 const BATTLE: String = "res://scenes/battle/dark_battle.tscn"
 ## 스킬 → 뜨는 첫 그림 · 찍을 순간 (초)
 const CASES: Dictionary = {
-	"snatch": ["claw_4", [0.02, 0.08, 0.2, 0.4]],
+	"snatch": ["claw_2", [0.02, 0.08, 0.2, 0.4]],
 	"dh_veil": ["veil", [0.15, 0.35, 0.55, 0.8]],
 	"dh_mist": ["", [0.15, 0.6, 2.0, 5.0]],
 	"dh_eclipse": ["", [0.2, 0.45, 1.0, 3.0]],
@@ -136,7 +136,7 @@ func _one(id: String, out: String) -> void:
 				for foe in foes:
 					if foe.torch_radius > 0.0:
 						target = foe
-			"enemy":
+			"enemy", "throw":
 				target = dark[0] if id == "dh_fang" or lit.is_empty() else lit[0]
 		if id == "dh_dread":
 			for i in mini(3, foes.size()):

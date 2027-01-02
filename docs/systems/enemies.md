@@ -207,7 +207,7 @@
 | 남 · 성 오도 수도원령 | 은도끼 수도사단 `silver_monk|axe_prior|silver_monk` | 뼈 수도원장 `wraith|bone_abbot|ruin_golem` | 망령 수도원장 |
 | 북 · 브론의 드워프 국경령 | 광산 골렘 `ore_beast|mine_golem|ore_beast` | 국경 사령관 `dwarf_shield|dwarf_commander|dwarf_gunner` | 강철수염 브론 |
 
-**핵심부 결전 무리** (연속 전투 3, 사이 회복 없음. 거점 포위 2웨이브 · 반격 방어전 3웨이브도 이 무리를 씀)
+**핵심부 결전 무리** (성벽 · 안뜰은 한 전투의 두 웨이브, 영주는 따로 한 판, `battle.md`. 거점 포위 2웨이브 · 반격 방어전 3웨이브도 이 무리를 씀)
 
 | 영지 | 성벽 | 안뜰 | 영주 |
 | --- | --- | --- | --- |

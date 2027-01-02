@@ -17,4 +17,5 @@ reward = {
 weight = 6
 day_from = 6
 text = "사냥막을 한 칸만 넓혀 주시면 고기를 더 걸 수 있어요."
+where = "낮에 사냥막을 눌러 올리기"
 grade = 2

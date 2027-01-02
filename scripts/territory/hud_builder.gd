@@ -99,46 +99,38 @@ static func build_ui(scene: TerritoryScene) -> void:
 	scene.set_mode(TerritoryScene.Mode.SELECT)
 
 
-## 할 일 상자: 분홍 머리 (접기 · 배지 · 일지) + 줄이 들어갈 칸
+## 할 일 판: 머리 한 줄 (접기 · 배지 · 일지) + 줄이 들어갈 칸. 판 안에 다시 네모를 넣지 않음
 static func _todo_panel(scene: TerritoryScene) -> void:
 	scene.todo_panel = TerritoryScene.overlay_panel()
 	scene.todo_panel.name = "TodoPanel"
 	scene.todo_panel.add_theme_stylebox_override("panel", CozyTheme.window(8.0))  # 밝은 종이 상자 (C-211)
 	scene.todo_panel.size_flags_horizontal = Control.SIZE_SHRINK_END  # 오른쪽 위 시계 아래 (2026-12-08, 예전 계획 탭)
 	var todo_inner := VBoxContainer.new()
-	todo_inner.custom_minimum_size = Vector2(TerritoryHud.SIDE_INNER, 0)  # 위 시계 상자와 같은 너비
+	todo_inner.add_theme_constant_override("separation", 4)
+	todo_inner.custom_minimum_size = Vector2(TodoCard.WIDE, 0)
 	scene.todo_panel.add_child(todo_inner)
 	scene.todo_toggle = Button.new()
 	scene.todo_toggle.flat = true
 	scene.todo_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	scene.todo_toggle.focus_mode = Control.FOCUS_NONE
-	scene.todo_toggle.add_theme_font_size_override("font_size", 14)
+	scene.todo_toggle.add_theme_font_size_override("font_size", TodoCard.TEXT)
 	CozyTheme.ink_button(scene.todo_toggle)
 	scene.todo_toggle.tooltip_text = "누르면 접기 · 펼치기"
 	scene.todo_toggle.pressed.connect(func() -> void:
 		scene.set_pref("todo_open", not scene.pref("todo_open", true))
 		TodoSide.refresh_todos(scene))
 	var todo_head := HBoxContainer.new()
-	var head_panel := PanelContainer.new()  # 머리 띠: 분홍 (C-211). 머리를 누르면 상자가 머리 한 줄로 접힘
-	head_panel.name = "TodoHead"
-	var head_style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PINK, CozyTheme.edge(CozyTheme.PINK), 2.0)
-	head_style.content_margin_left = 8
-	head_panel.add_theme_stylebox_override("panel", head_style)
-	head_panel.add_child(todo_head)
-	todo_inner.add_child(head_panel)
+	todo_head.name = "TodoHead"
 	todo_head.add_theme_constant_override("separation", 6)
-	todo_head.add_child(CozyTheme.mark_rect("heart", CozyTheme.ROSE))
+	todo_inner.add_child(todo_head)
 	todo_head.add_child(scene.todo_toggle)
 	var badge := PanelContainer.new()  # 「감찰 D-2」 「✦ 3」 (C-208)
 	badge.name = "TodoBadge"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var badge_style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER, CozyTheme.ROSE, 1.0)
-	badge_style.content_margin_left = 7
-	badge_style.content_margin_right = 7
-	badge.add_theme_stylebox_override("panel", badge_style)
+	badge.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	scene.todo_badge = Label.new()
-	scene.todo_badge.add_theme_font_size_override("font_size", 13)
+	scene.todo_badge.add_theme_font_size_override("font_size", TodoCard.SMALL)
 	scene.todo_badge.add_theme_color_override("font_color", CozyTheme.ROSE)
 	badge.add_child(scene.todo_badge)
 	todo_head.add_child(badge)
@@ -149,6 +141,9 @@ static func _todo_panel(scene: TerritoryScene) -> void:
 	scene.journal_button = Button.new()  # 일지 창 (C-141): 새 서브가 생기면 점
 	scene.journal_button.name = "JournalButton"
 	scene.journal_button.text = "일지"
+	scene.journal_button.icon = NightMapArt.glyph("book")
+	scene.journal_button.add_theme_constant_override("icon_max_width", 18)
+	scene.journal_button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	scene.journal_button.flat = true
 	scene.journal_button.focus_mode = Control.FOCUS_NONE
 	scene.journal_button.tooltip_text = "일지 (J) — 메인 · 서브 퀘스트"
@@ -157,7 +152,7 @@ static func _todo_panel(scene: TerritoryScene) -> void:
 	scene.journal_button.pressed.connect((func() -> void: TownWindows.open_journal(scene)))
 	todo_head.add_child(scene.journal_button)
 	scene.todo_box = VBoxContainer.new()
-	scene.todo_box.add_theme_constant_override("separation", 3)
+	scene.todo_box.add_theme_constant_override("separation", 2)
 	todo_inner.add_child(scene.todo_box)
 
 
@@ -184,7 +179,7 @@ static func _select_panel(scene: TerritoryScene, right: Control) -> void:
 	scene.select_close = close
 	scene.select_scroll = ScrollContainer.new()
 	scene.select_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scene.select_scroll.custom_minimum_size = Vector2(340, 0)
+	scene.select_scroll.custom_minimum_size = Vector2(300, 0)
 	select_inner.add_child(scene.select_scroll)
 	scene.side_box = VBoxContainer.new()
 	scene.side_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL

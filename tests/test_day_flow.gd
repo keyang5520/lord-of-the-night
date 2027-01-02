@@ -92,7 +92,7 @@ func _village() -> void:
 	var t: TerritoryLogic = run.territory
 	for v: int in [10, 40, 70, 95]:
 		t.suspicion = v
-		_check(int(t.secret.band_effect("shut", 0)) == {10: 1, 40: 1, 70: 3, 95: 3}[v], "의심 %d → 하루 %d명 문을 잠금" % [v, t.secret.band_effect("shut", 0)])
+		_check(int(t.secret.band_effect("shut", 0)) == {10: 1, 40: 1, 70: 3, 95: 3}[v], "의심 %d → 하루 %d명 겁에 질림" % [v, t.secret.band_effect("shut", 0)])
 	t.book.people.clear()
 	t.day = 10
 	var lines: Array[String] = []

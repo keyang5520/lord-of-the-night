@@ -15,6 +15,8 @@ static var ROAD: Dictionary = GameText.dict("lie_thread", "ROAD")
 static var TALKS: Dictionary = GameText.dict("lie_thread", "TALKS")
 static var GIFTS: Dictionary = GameText.dict("lie_thread", "GIFTS")
 const TRUST_MAX: int = 3
+## 이만큼이면 감찰 뒤 마을이 한목소리로 감싸 줌
+const TRUST_HOLD: int = 2
 ## 움막 창에서 뒷문이 보일 때 (2일): 첫마디가 하나 더. 어긋나면 의심이 더 큼
 const BACK_DOOR: String = "아, 그리고요. 저희 움막 창에서 영주 집 뒷문이 바로 보이더라고요. 새벽에 문이 열리던데… 맨발이셨어요."
 ## 정해진 날의 차례
@@ -82,7 +84,8 @@ static func journal(run: RunState) -> Array[String]:
 	if not on(run):
 		return out
 	if alibi(run) != "":
-		out.append("첫날 밤에는 「%s」  — %s" % [said(run), trust_text(run)])
+		out.append("첫날 밤에는 「%s」" % said(run))
+		out.append(trust_help(run))
 	for id: String in TALK_ORDER:
 		var a: String = String(run.field_flags.get(Flags.LIE + "said:" + id, ""))
 		if ALIBI.has(a):
@@ -275,12 +278,15 @@ static func outcomes(run: RunState, id: String) -> Dictionary:
 			if String(run.field_flags.get(Flags.JONAS, "")) == "drank":
 				return {"lied": {"people": 1, "who": "한나", "who_mood": r.lie_lied_mood},
 					"truth": {"people": 1, "mood": r.lie_truth_mood, "suspicion": r.lie_truth_suspicion},
-					"sent": {"suspicion": -r.lie_send_cut, "gold": -r.lie_send_gold, "scale": -r.lie_hard_scale}}
+					"sent": {"suspicion": -r.lie_send_cut, "gold": -r.lie_send_gold}}
 			return {"dream": {"people": 2, "suspicion": -r.lie_spared_cut},
 				"known": {"people": 2, "plank": r.lie_known_plank, "who": "두 사람", "who_mood": r.lie_known_mood, "suspicion": r.lie_hint_suspicion}}
+	var finds: Array = r.lie_take.get(id.get_slice(":", 0), [{}])  # 이야기마다 챙기는 물건이 다름
+	var found: Dictionary = (finds[int(id.get_slice(":", 1)) % finds.size()] as Dictionary).duplicate()
+	found["suspicion"] = r.lie_take_suspicion
 	return {"soft": {"suspicion": -r.lie_react_cut - cough(run), "mood": r.lie_soft_mood, "scale": r.lie_soft_scale},
 		"hard": {"suspicion": -r.lie_hard_cut - cough(run), "mood": r.lie_hard_mood, "scale": -r.lie_hard_scale},
-		"take": {"gold": r.lie_take_gold, "suspicion": r.lie_take_suspicion}}
+		"take": found}
 
 
 ## 단추 글: 대답 + 다음 줄에 얻고 잃는 것
@@ -305,7 +311,7 @@ static func move(run: RunState, amount: int, why: String) -> int:
 	return _sus(run, amount, why)
 
 
-## 「마을이 믿는 말」 0 ~ 3: 첫날 한 말과 같게 대답한 수 + 심부름으로 얻은 것
+## 「마을의 믿음」 0 ~ 3 (내 말을 마을이 얼마나 믿나): 첫날 한 말과 같게 대답한 수 + 심부름으로 얻은 것
 static func trust(run: RunState) -> int:
 	var n: int = int(run.field_flags.get(Flags.LIE + "trust", 0))
 	for id: String in TALK_ORDER:
@@ -319,12 +325,19 @@ static func add_trust(run: RunState) -> void:
 
 
 static func trust_text(run: RunState) -> String:
-	return "마을이 믿는 말 %d/%d" % [trust(run), TRUST_MAX]
+	return "마을의 믿음 %d/%d" % [trust(run), TRUST_MAX]
+
+
+## 일지에 덧붙는 설명: 무엇이고 무엇이 좋은가
+static func trust_help(run: RunState) -> String:
+	var n: int = trust(run)
+	var need: String = "이대로면 감찰 뒤 병사들 앞에서 마을이 나를 감싸 줍니다" if n >= TRUST_HOLD else "%d이 되면 감찰 뒤 병사들 앞에서 마을이 나를 감싸 줍니다" % TRUST_HOLD
+	return "%s — 첫날 한 말을 똑같이 지킬 때마다 +1. %s." % [trust_text(run), need]
 
 
 ## 감찰 뒤 마을이 한목소리로 감싸 주는가: 둘 이상 믿게 했고, 식탁에서 말을 바꾸지 않음
 static func trusted(run: RunState) -> bool:
-	return trust(run) >= 2 and String(run.field_flags.get(Flags.AUDIT7 + "alibi", "")) != "broken"
+	return trust(run) >= TRUST_HOLD and String(run.field_flags.get(Flags.AUDIT7 + "alibi", "")) != "broken"
 
 
 static func lives(run: RunState, name: String) -> bool:
@@ -388,7 +401,7 @@ static func buy_mirror(run: RunState) -> String:
 	return _note(run, "거울 하나를 걸었습니다.%s 세바스: 「아가씨는 비치지 않으시니, 장식입니다.」" % settle(run, fx, "거울"))
 
 
-## 어젯밤 일에 반응한 사람에게: soft 웃어넘김 (마을 기분 +) · hard 겁을 줌 (의심 많이 − · 마을 기분 −) · take 값이 되는 것을 챙김 (금화 · 의심 +)
+## 어젯밤 일에 반응한 사람에게: soft 웃어넘김 (마을 기분 +) · hard 겁을 줌 (의심 많이 − · 마을 기분 −) · take 남은 물건을 챙김 (이야기마다 다름 · 의심 +)
 static func answer_react(run: RunState, id: String, how: String) -> String:
 	var row: Dictionary = react_row(id)
 	if row.is_empty() or not run.field_flags.has(Flags.LIE + "open"):
@@ -396,7 +409,7 @@ static func answer_react(run: RunState, id: String, how: String) -> String:
 	var fx: Dictionary = outcomes(run, id)[how]
 	_close(run)
 	run.field_flags[Flags.LIE + "end:" + id.get_slice(":", 0)] = how
-	return _note(run, "%s: %s%s" % [row.todo, {"soft": "웃어넘겼습니다.", "hard": "겁을 줘 조용해졌습니다.", "take": "이야기는 두고, 값이 되는 것만 챙겼습니다."}[how],
+	return _note(run, "%s: %s%s" % [row.todo, {"soft": "웃어넘겼습니다.", "hard": "겁을 줘 조용해졌습니다.", "take": "이야기는 두고, 남은 물건만 챙겼습니다."}[how],
 		settle(run, fx, {"soft": "웃어넘김", "hard": "겁을 줌", "take": "챙긴 물건"}[how])])
 
 

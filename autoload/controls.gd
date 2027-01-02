@@ -39,6 +39,7 @@ const DEFAULTS: Dictionary = {
 	"storage_overlay": [KEY_TAB],
 	"shop_tab": [KEY_TAB],  # 상점 화면: 사기 ↔ 팔기 (C-086, 상점이 열려 있으면 storage_overlay보다 먼저)
 	"open_storage": [KEY_I],  # 창고 창 (C-140, 영지 화면만)
+	"building_move": [KEY_G],  # 건물 이동: 누른 건물 (창이 열린 것), 없으면 커서 아래 건물
 	"open_journal": [KEY_J],  # 일지 창 (C-141, 영지 · 밤 지도)
 	# 전투 (controls.md 2장, C-203 「어둠 속의 손」): 낚아채기 = 적 왼쪽 클릭 · Enter · 스킬 1~4 · 본모습 6 · 아이템 Q · [자동] A · 일시정지 Space
 	# 표적 T (= 적 오른쪽 클릭) · 태도 F1 · F2

@@ -2,7 +2,7 @@ extends "res://tests/ui_rescue_click.gd"
 ## 동료 구출 시험판 화면 (C-259) 하겐 · 카스 · 세라 · 엘린: 시작 화면 → 대사 → 풀려남 → 약속 → 되찾은 스킬 → 결과.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_rescue_more_click.gd (화면 찍기는 -- shot=폴더)
 
-const MORE: Array[Array] = [["TitleRescueBram", "bram", "dh_stroke"], ["TitleRescueKas", "kas", "dh_veil"], ["TitleRescueSera", "sera", "dh_snuff"], ["TitleRescueElin", "elin", "dh_oath"]]
+const MORE: Array[Array] = [["TitleRescueBram", "bram", "dh_stroke"], ["TitleRescueKas", "kas", "dh_veil"], ["TitleRescueSera", "sera", "dh_mist"], ["TitleRescueElin", "elin", "dh_tether"]]
 
 
 func _run() -> void:
@@ -45,7 +45,12 @@ func _one(item: String, who: String, skill: String) -> void:
 	_check(rescue._talking() and rescue.runner.freed.size() == 1, "풀려나 말함")
 	rescue._shown = 999.0
 	await _snap(who + "_3_freed")
-	await _key(KEY_ESCAPE)
+	for i in 8:  # 말 사이에 쉼이 있는 동료 (카스)는 한 번 더
+		if rescue._oath != null:
+			break
+		if rescue._talking():
+			await _key(KEY_ESCAPE)
+		await _play(scene, 10)
 	_check(rescue._oath != null, "서약 장면")
 	rescue._oath.close()
 	await _frames(3)
@@ -72,6 +77,14 @@ func _one(item: String, who: String, skill: String) -> void:
 		await _move(_screen(scene, line[1]), true)
 		await _snap(who + "_5b_line")
 		await _button(_screen(scene, line[1]), false)
+	elif skill == "dh_tether":  # 내던지기: 적을 누른 채 뒤로 당겼다 놓음
+		var foe: DarkUnit = rescue.lesson_targets()[0]
+		var seat: Vector2 = scene.stage_view.seat(foe)  # 보이는 자리
+		await _move(_screen(scene, seat) - Vector2(0, 14))
+		await _button(_screen(scene, seat) - Vector2(0, 14), true)
+		await _move(_screen(scene, seat - Vector2(110, 0)) - Vector2(0, 14), true)
+		await _snap(who + "_5b_pull")
+		await _button(_screen(scene, seat - Vector2(110, 0)) - Vector2(0, 14), false)
 	elif skill != "dh_veil":
 		_check(scene.aim != null, "번호로 조준")
 		await _click(_screen(scene, rescue.lesson_targets()[0].pos) - Vector2(0, 14))

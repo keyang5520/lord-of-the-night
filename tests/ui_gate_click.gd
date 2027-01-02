@@ -364,7 +364,8 @@ func _run() -> void:
 			await process_frame
 	_check(t.audit.envoy_choice == "polite", "사자가 다녀감")
 	_check(scene.find_child("StudyTodo", true, false) == null, "4일: 식탁 연습은 아직 없음 (감찰 전날에)")
-	_check(scene.hud._day_label.text.contains("잿불 마을"), "영지 이름 칸 「잿불 마을」 (%s)" % scene.hud._day_label.text)
+	var tight: bool = scene.hud.dusk_button.visible or scene.hud.dawn_button.visible or scene.hud.depart_button.visible  # 넘기기 단추가 보이면 날짜만
+	_check(t.audit.place_name() == "잿불 마을" and scene.hud._day_label.text == ("4일" if tight else "4일 · 잿불 마을"), "영지 이름 「잿불 마을」 · 시계 칸은 %s (%s)" % ["단추가 있어 날짜만" if tight else "날짜와 이름", scene.hud._day_label.text])
 	print("[C-138 우물 옆 기침]")
 	scene.first_ui.show_cough()
 	await process_frame

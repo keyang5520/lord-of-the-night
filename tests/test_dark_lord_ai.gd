@@ -1,6 +1,6 @@
 extends SceneTree
 ## 새 전투 영주 AI 「조심스러운 손」 (C-203 2-11): 불빛 안을 안 건드리는지 · 목격자를 먼저 잡는지 · 스킬을 언제 쓰는지 +
-## 시안 구성으로 40판 승률 (손 안 씀 10% 아래 · 조심스러운 손 85% 위) · 같은 씨앗 = 같은 결과.
+## 시안 구성으로 40판 승률 (손 안 씀은 느리고 동료가 다침 · 조심스러운 손 75% 위) · 같은 씨앗 = 같은 결과.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_dark_lord_ai.gd
 
 const E := BattleUnit.Team.ENEMY
@@ -41,6 +41,7 @@ func _dark() -> DarkRules:
 	d.enemy_hp_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
+	d.deal_mult = 1.0  # 고르는 순서를 보는 시험: 배수 없이
 	d.lord_hit_mult = 1.0
 	d.lord_exposed_sec = 1.5
 	d.ai_bless_one_ratio = 0.0
@@ -162,7 +163,7 @@ func _test_policies() -> void:
 	logic.snatch_cd = 0.0
 	_check(DarkLordAi.act(logic, DarkTypes.Policy.GREEDY) and _foe(logic, 1).hp == 20 and logic.lit_snatches == 1 and logic.lord_exposed > 0.0, "욕심: 불빛 안이어도 HP가 가장 낮은 적 (영주가 드러남)")
 	logic.run_for(3.2)
-	_check(_foe(logic, 2).fleeing, "→ 곁에서 본 적이 (영주를 한 대 치고) 달아남")
+	_check(_foe(logic, 1).fleeing and not _foe(logic, 2).fleeing, "→ 맞고 버틴 그 사람만 달아남 (곁의 사람은 아님)")
 
 
 func _play(seed_value: int, policy: DarkTypes.Policy) -> DarkBattleLogic:
@@ -183,6 +184,8 @@ func _signature(logic: DarkBattleLogic) -> String:
 func _test_winrate() -> void:
 	var names: Dictionary = {DarkTypes.Policy.NONE: "손 안 씀", DarkTypes.Policy.CAREFUL: "조심스러운 손", DarkTypes.Policy.SNATCH_ONLY: "낚아채기만", DarkTypes.Policy.GREEDY: "욕심"}
 	var rates: Dictionary = {}
+	var times: Dictionary = {}
+	var falls: Dictionary = {}
 	var careful_lit: int = 0
 	var careful_sigs: PackedStringArray = []
 	for policy: DarkTypes.Policy in names:
@@ -212,9 +215,12 @@ func _test_winrate() -> void:
 				careful_lit += logic.lit_snatches
 				careful_sigs.append(_signature(logic))
 		rates[policy] = 100.0 * wins / GAMES
+		times[policy] = seconds / GAMES
+		falls[policy] = float(downed) / GAMES
 		print("       %s: 승 %d · 패 %d · 철수 %d (승률 %.1f%%) | 평균 %.1f초 · 달아남 %.2f명 · 남은 지닌 피 %.1f · 쓰러진 동료 %.2f명 · 뒤탈 없는 사냥 %d판"
 				% [names[policy], wins, wipes, dawns, rates[policy], seconds / GAMES, float(escaped) / GAMES, float(blood) / GAMES, float(downed) / GAMES, clean])
-	_check(rates[DarkTypes.Policy.NONE] < 10.0, "손 안 씀 승률 10%% 아래 (%.1f%%)" % rates[DarkTypes.Policy.NONE])
+	# 주는 피해 2배 (사용자가 정함) 뒤로는 손을 안 써도 이길 때가 많음. 대신 손을 쓰면 훨씬 빠르고 동료가 안 다침
+	_check(times[DarkTypes.Policy.NONE] > times[DarkTypes.Policy.CAREFUL] * 1.5 and falls[DarkTypes.Policy.NONE] > falls[DarkTypes.Policy.CAREFUL] + 0.3, "손을 쓰면 빠르고 동료가 덜 쓰러짐 (%.0f초 → %.0f초 · %.2f명 → %.2f명)" % [times[DarkTypes.Policy.NONE], times[DarkTypes.Policy.CAREFUL], falls[DarkTypes.Policy.NONE], falls[DarkTypes.Policy.CAREFUL]])
 	_check(rates[DarkTypes.Policy.CAREFUL] > 75.0, "조심스러운 손 승률 75%% 위 (%.1f%%)" % rates[DarkTypes.Policy.CAREFUL])
 	_check(careful_lit < GAMES * 3, "조심스러운 손은 불빛 안을 거의 안 낚아챔 (40판에 %d번)" % careful_lit)
 	var same: int = 0

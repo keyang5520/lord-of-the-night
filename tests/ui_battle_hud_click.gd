@@ -45,6 +45,10 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)  # headless 기본 창은 64×64라 그 밖 클릭이 버려짐
 	await process_frame
 	var encounter: EncounterData = load("res://tests/fixtures/dark_east_camp.tres").duplicate()
+	encounter.party.assign(encounter.party.map(func(u: UnitData) -> UnitData:  # 1막 동료 (★3까지): 부르기는 전투마다 한 번
+		var mate: UnitData = u.duplicate()
+		mate.star = mini(mate.star, 3)
+		return mate))
 	encounter.items.assign([load("res://data/items/potion_small.tres"), load("res://data/items/revive_incense.tres")])
 	encounter.item_counts = PackedInt32Array([3, 1])
 	root.get_node("GameState").selected_encounter = encounter

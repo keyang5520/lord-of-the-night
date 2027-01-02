@@ -2,7 +2,7 @@ extends SceneTree
 ## 새 이야기 (C-228) 서약 규칙 + 1일 밤: 합류 = 영주 스킬 하나 · 10레벨 + 다섯 명 = 12개 · 저장 · 굴 잠김 · 서 4칸 싸움 하나 (브란 구출) · 27단계 표 · 기존 새 게임은 그대로.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_oath_story.gd
 
-const FIVE: Dictionary = {"h_brann": "dh_bless", "h_bram": "dh_stroke", "h_kas": "dh_veil", "h_sera": "dh_snuff", "h_elin": "dh_oath"}
+const FIVE: Dictionary = {"h_brann": "dh_bless", "h_bram": "dh_stroke", "h_kas": "dh_veil", "h_sera": "dh_mist", "h_elin": "dh_tether"}
 var _failures: int = 0
 
 
@@ -437,7 +437,7 @@ func _second_night() -> void:
 		_check(r[0] == 20 and r[2] == 20 and r[3] == 20, "송곳니 %s: %d / 20판 · 한 판 %.1f초 · 구름이 걷힌 판 %d" % [policy[0], r[0], r[1], r[2]])
 	var blood: int = int(night.loot.get("blood", 0))
 	_win(night, run)
-	_check(run.opening.is_done("p_fang") and int(night.loot.get("blood", 0)) == roundi(night.blood_full / 3.0) and int(night.loot.blood) >= blood + 2, "송곳니까지 이 밤에 번 영지 피 %d → %d (비율 전 %d의 1/3, C-321)" % [blood, int(night.loot.blood), int(night.blood_full)])
+	_check(run.opening.is_done("p_fang") and int(night.loot.get("blood", 0)) == roundi(night.blood_full * NightMapLogic.blood_share()) and int(night.loot.blood) >= blood + 2, "송곳니까지 이 밤에 번 영지 피 %d → %d (비율 전 %d의 절반)" % [blood, int(night.loot.blood), int(night.blood_full)])
 	_side_path(run, night, asks)
 	run.opening.tick({"returned": true, "night": night})
 	_check(String(run.opening.current(false).id) == "p_spoils", "귀환 → 3일 낮 첫 전리품 (%s)" % run.opening.current(false).id)
@@ -509,7 +509,7 @@ func _bellows(run: RunState) -> void:
 	t.research.open = true
 	t.research.done["farming"] = true
 	t.research.current = ""
-	_check(not op.line(false).contains("끝나기까지") and t.research.start(t, "bellows"), "「농사」 뒤에 「풀무」를 시작할 수 있음 (%s)" % op.line(false))
+	_check(not op.line(false).contains("끝나기까지") and t.research.start(t, "bellows"), "「농사」 뒤에 「대장간 불 피우기」를 시작할 수 있음 (%s)" % op.line(false))
 	op.tick()
 	_check(op.is_done("p_bellows"), "시작만 하면 끝")
 	# 안 시킨 채 송곳니를 잡은 저장 · 끝난 서장의 옛 저장
@@ -525,7 +525,7 @@ func _bellows(run: RunState) -> void:
 	var back: TerritoryLogic = TerritoryLogic.from_dict(t.map, t.rules, saved)
 	back.unlocks.check(back)
 	_check(back.research.current == "" and back.amount_of("ledger_scrap") == scraps + 4 and not back.research.done.has("ledger") and not back.research.done.has("checkup"), "하던 「셈」은 멈추고 쪽지 4를 돌려줌 · 없앤 기록은 버림")
-	_check(back.unlocks.is_open("smithy") and back.research.done.has("bellows") and back.unlocks.is_open("farm") and back.research.available("temper"), "열린 대장간 → 「풀무」 끝 · 끝낸 「농사」 → 농장이 열림 · 「담금질」로 이어짐")
+	_check(back.unlocks.is_open("smithy") and back.research.done.has("bellows") and back.unlocks.is_open("farm") and back.research.available("temper"), "열린 대장간 → 「대장간 불 피우기」 끝 · 끝낸 「농사」 → 농장이 열림 · 「장비 강화」로 이어짐")
 
 
 ## 식당 · 창고를 안 짓고 맞은 2일 밤: 하겐 구출은 그대로 열리고, 송곳니만 다음 밤으로 (★ 줄이 남은 건물을 말함)

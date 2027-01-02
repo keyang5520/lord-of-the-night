@@ -1,14 +1,14 @@
 extends SceneTree
-## 칙령 카드 (32장의 효과 · 칸 · 하루에 한 장) · 건물 · 장비 · 아이템 데이터 · 조사.
+## 칙령 카드 (31장의 효과 · 칸 · 하루에 한 장) · 건물 · 장비 · 아이템 데이터 · 조사.
 ## 실행: python tests/run_tests.py edicts
 
 var _failures: int = 0
 
 
 func _init() -> void:
-	_run("칙령 32장 · 전리품 · 칸", _test_edicts)
+	_run("칙령 31장 · 전리품 · 칸", _test_edicts)
 	_run("하루에 한 장", _test_swap)
-	_run("32장의 효과", _test_all_effects)
+	_run("31장의 효과", _test_all_effects)
 	_run("데이터: 건물 · 카드 · 장비 · 아이템", _test_other_data)
 	_run("조사", _test_josa)
 	_run("아이템 아이콘 (C-095)", _test_item_icons)
@@ -57,7 +57,7 @@ func _test_edicts() -> void:
 		if not per.has(key):
 			per[key] = [0, 0, 0, 0]
 		per[key][card.grade - BattleTypes.Grade.COMMON] += 1
-	_check(per.size() == 4 and per.values().all(func(n: Array) -> bool: return n == [3, 2, 2, 1]), "네 태그 모두 일반 3 · 고급 2 · 희귀 2 · 유니크 1 (%s)" % per)
+	_check(per.size() == 4 and per.keys().all(func(tag: String) -> bool: return per[tag] == ([3, 2, 1, 1] if tag == "shadow" else [3, 2, 2, 1])), "태그마다 일반 3 · 고급 2 · 희귀 2 (그림자만 1) · 유니크 1 (%s)" % per)
 	for tag: String in CardData.TAG_NAMES:
 		var costs: int = Spoils.all_edicts().filter(func(c: CardData) -> bool: return c.tags.has(tag) and c.special == CardData.Special.COST).size()
 		_check(costs == 1, "%s: 대가 카드 하나" % CardData.TAG_NAMES[tag])
@@ -100,7 +100,7 @@ func _test_edicts() -> void:
 	_check(s.edict_tag_level("blood") == 3 and s.edict_set.title() == "피의 군주", "같은 태그 3장 → 칭호")
 	# 지금 빌드에 어떻게 맞나
 	s.edict_set.wear(["quiet_hand", "wind_excuse"])
-	_check(s.fit_line("shadow_lord").contains("보이지 않는 영주") and s.fit_line("kneel").contains("그림자 2장"), "전리품 한 줄: 「%s」 / 「%s」" % [s.fit_line("shadow_lord"), s.fit_line("kneel")])
+	_check(s.fit_line("accomplice_village").contains("보이지 않는 영주") and s.fit_line("kneel").contains("그림자 2장"), "전리품 한 줄: 「%s」 / 「%s」" % [s.fit_line("accomplice_village"), s.fit_line("kneel")])
 	# 저장 왕복 · 없어진 칙령은 조용히 버림
 	s.edict_set.drawer.assign(["decree:amnesty", "tithe_box"])
 	s.edict_set.plus.assign(["quiet_hand"])
@@ -110,6 +110,11 @@ func _test_edicts() -> void:
 	var old: Dictionary = JSON.parse_string(JSON.stringify(run.to_dict()))
 	old.spoils.edict_set = {"battle": ["sharp_fangs", "hunt_journal", "dread_aura"], "home": ["stone_roads", "busy_hands"], "drawer": ["wide_storage"], "plus": ["hunt_journal"], "growth": {"hunt_journal": 3}, "drawer_bought": 0}
 	old.spoils.edict_offer = ["edict:cold_gaze", "refine"]
+	var shadow: Dictionary = old.duplicate(true)  # 걸어 둔 「그림자 군주」 (없앤 칙령)도 조용히 빠짐
+	shadow.spoils.edict_set = {"worn": ["sharp_fangs", "shadow_lord"], "drawer": ["shadow_lord", "busy_hands"], "plus": ["shadow_lord"]}
+	shadow.spoils.edict_offer = ["edict:shadow_lord", "refine"]
+	var calm := RunState.from_dict(run.plan, shadow)
+	_check(calm.spoils.edicts == ["sharp_fangs"] and calm.spoils.edict_set.drawer == ["busy_hands"] and calm.spoils.edict_set.plus.is_empty() and calm.spoils.edict_offer.is_empty() and not calm.make_night_map().no_fog, "옛 저장의 「그림자 군주」: 조용히 빠지고 밤이 시작됨")
 	var back := RunState.from_dict(run.plan, old)
 	_check(back.spoils.edicts == ["sharp_fangs", "dread_aura"] and back.spoils.edict_set.drawer == ["busy_hands"] and back.spoils.edict_set.plus.is_empty() and back.spoils.edict_offer.is_empty(), "칸이 둘로 나뉘던 저장: 없어진 칙령은 버리고 넘친 것은 서랍 (%s · %s)" % [back.spoils.edicts, back.spoils.edict_set.drawer])
 
@@ -139,7 +144,7 @@ func _test_swap() -> void:
 	_check(s.edict_slots() == 5 and s.locked_slots().is_empty(), "승급 · 바르그까지 5칸")
 
 
-## 32장 모두 하는 일이 실제로 켜지나. 여기서 본 카드를 모아 빠진 것이 없는지 셈
+## 31장 모두 하는 일이 실제로 켜지나. 여기서 본 카드를 모아 빠진 것이 없는지 셈
 func _test_all_effects() -> void:
 	var run := _field_run()
 	var t: TerritoryLogic = run.territory
@@ -207,9 +212,6 @@ func _test_all_effects() -> void:
 	t.suspicion = 10
 	dawn.call()
 	_check(night.night_length == plain.night_length + 120 and t.suspicion > 10, "관 밖의 새벽: 밤 +2시간 · 의심 +")
-	put.call(["shadow_lord"])
-	night = run.make_night_map()
-	_check(night.no_fog and night.night_length == plain.night_length + 60, "그림자 군주")
 	put.call(["accomplice_village"])
 	_check(is_equal_approx(s.night_suspicion_mult(), 1.0), "공범의 마을: 마을이 아직 안 믿으면 그대로")
 	run.field_flags["lie:trust"] = 2
@@ -269,7 +271,7 @@ func _test_all_effects() -> void:
 	_test_battle_effects(seen)
 	put.call(["mirror_edict"])
 	var missing: Array = Spoils.all_edicts().map(func(c: CardData) -> String: return c.id).filter(func(id: String) -> bool: return not seen.has(id))
-	_check(missing.is_empty(), "32장 모두 봄 %s" % [missing])
+	_check(missing.is_empty(), "31장 모두 봄 %s" % [missing])
 
 
 func _data(unit_name: String, hp: int, atk: int, props: Dictionary = {}) -> UnitData:

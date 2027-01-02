@@ -1,7 +1,7 @@
 class_name ResearchLogic
 extends RefCounted
 ## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
-## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 길드)은 연구 없이. 농장은 「농사」 · 대장간은 「풀무」. 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 길드)은 연구 없이. 농장은 「농사」 · 대장간은 「대장간 불 피우기」. 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
 ## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
 ## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
 
@@ -250,7 +250,7 @@ func lock_text(id: String) -> String:
 	return "" if parents_done(id) else "앞 연구"
 
 
-## 「연구 끝: 주막 — 새 건물: 선술집」 (건물이 없으면 하는 일)
+## 「연구 끝: 선술집 열기 — 새 건물: 선술집」 (건물이 없으면 하는 일)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
 	if SMITHY_OPENS.has(r.opens_upgrade):
@@ -318,7 +318,7 @@ static func upgrade_research(key: String) -> String:
 	return ""
 
 
-## 그 업그레이드가 아직이면 까닭 「연구 「담금질」 필요」, 열렸으면 "" (대장간, C-280)
+## 그 업그레이드가 아직이면 까닭 「연구 「장비 강화」 필요」, 열렸으면 "" (대장간, C-280)
 func need_text(key: String) -> String:
 	return "" if upgrade_open(key) else "연구 「%s」 필요" % upgrade_research(key)
 
@@ -408,6 +408,6 @@ func calls(t: TerritoryLogic) -> bool:
 	return open and (unseen or any_startable(t))
 
 
-## 남은 시간 (시간, 올림) — 배지 「연구 · 돌봄 5h」
+## 남은 시간 (시간, 올림) — 배지 「연구 · 아픈 사람 돌보기 5h」
 func hours_left() -> int:
 	return ceili(left_min / 60.0)

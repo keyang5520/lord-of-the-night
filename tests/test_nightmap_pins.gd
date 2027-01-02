@@ -216,7 +216,7 @@ func _test_hidden_sites() -> void:
 	_check(bands.size() == 4, "띠마다 하나 이상")
 	var den: String = "h_goblin_den"
 	_stand(night, "e_b0_2_w3")
-	_check(not night.site_visible(den) and not night.can_move(den) and not night.pins.has(den), "단서 없이: 숨은 칸이 안 보이고 (그림자 군주 「안개 없음」이어도) 못 감 · 핀 없음")
+	_check(not night.site_visible(den) and not night.can_move(den) and not night.pins.has(den), "단서 없이: 숨은 칸이 안 보이고 (안개를 꺼도) 못 감 · 핀 없음")
 	_check(not night.road_open({"a": "e_b0_2_w3", "b": den, "kind": "hidden"}), "단서 없이: 숨은 길 닫힘")
 	_check(night.reveal_hidden("goblin_den", "") and night.site_visible(den) and night.can_move(den) and night.pins.has(den) and not night.reveal_hidden("goblin_den"), "단서 하나 → 숨은 칸 · 길이 드러나고 지키는 무리 핀 (다시 얻어도 그대로)")
 	_check(int(night.pins[den].level) == night.site_level(den) + NightMapLogic.HIDDEN_LEVEL_UP, "지키는 무리 = 자리 레벨 +2")
@@ -875,14 +875,14 @@ func _test_night_blood_third() -> void:
 	_check(is_equal_approx(NightMapLogic.blood_share(), night_blood_default()), "기본값은 규칙 값")
 	var event_pin := func(kind: String, event: String) -> Dictionary:
 		return {"w_t1": {"kind": kind, "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": event, "done": false}}
-	# 반올림은 밤 전체로: 늑대의 피 1도 세 번이면 1
+	# 반올림은 밤 전체로: 늑대의 피 1도 두 번이면 1
 	var steps: Array[int] = []
 	var sum: NightMapLogic = _night(6)
 	for i in 6:
 		var step: int = BattleOutcome.blood_step(sum.blood_full, 1, NightMapLogic.blood_share())
 		sum.site_work.add_loot("blood", step, 1)
 		steps.append(step)
-	_check(steps.max() == 1 and int(sum.loot.blood) == 2 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 2 %s" % str(steps))
+	_check(steps.max() == 1 and int(sum.loot.blood) == 3 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 3 (절반) %s" % str(steps))
 	var copy: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(sum.to_dict())), sum.rules)
 	_check(copy.blood_full == 6.0 and copy.blood_gain(2) == 1, "누적이 중단 저장에 들어감")
 	# 전투: 전투가 아는 값 = 전리품에 들어가는 값

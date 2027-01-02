@@ -3,7 +3,7 @@ extends SceneTree
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/test_rescue_more.gd
 
 const E := BattleUnit.Team.ENEMY
-const SKILL: Dictionary = {"bram": "dh_stroke", "kas": "dh_veil", "sera": "dh_snuff", "elin": "dh_oath"}
+const SKILL: Dictionary = {"bram": "dh_stroke", "kas": "dh_veil", "sera": "dh_mist", "elin": "dh_tether"}
 const NAMES: Dictionary = {"bram": "하겐", "kas": "카스", "sera": "세라", "elin": "엘린"}
 var _failures: int = 0
 
@@ -70,12 +70,13 @@ func _order(who: String) -> void:
 	_check(logic.lord_skills[-1].id == SKILL[who], "마지막 칸 (%d)" % logic.lord_skills.size())
 	_check(logic.skill_block_reason(load("res://data/skills/dh_whisper.tres")) != "", "배우는 동안은 그 스킬만")
 	var skill: SkillData = logic.lord_skills[-1]
-	var target: DarkUnit = _foes(logic)[0] if who == "sera" else null
+	var target: DarkUnit = _foes(logic)[0] if who == "elin" else null
+	var spot: Vector2 = _foes(logic)[1].pos if who == "sera" else (target.pos + Vector2(200, 0) if target != null else Vector2.INF)
 	if who == "bram":
 		var line: PackedVector2Array = logic.best_stroke()
 		_check((logic.stroke_preview(line[0], line[1]).hits as Array).size() == 3 and logic.use_skill(skill, null, line[0], line[1]) and run.learning == "", "한 획에 늑대 셋")
 	else:
-		_check(logic.skill_block_reason(skill, target) == "" and logic.use_skill(skill, target) and run.learning == "", "바로 써짐")
+		_check((logic.use_skill(skill, target, spot) if spot != Vector2.INF else logic.use_skill(skill, target)) and run.learning == "", "바로 써짐")
 	for i in 900:
 		if logic.is_over():
 			break
@@ -166,7 +167,7 @@ func _flare() -> void:
 	_check(tracker.hp <= 0, "약속 뒤에는 쓰러짐")
 
 
-## 엘린: 지닌 피가 3 이하면 구울이 남아 있어도 약속. 서약의 잔 뒤에 엘린이 치료
+## 엘린: 지닌 피가 3 이하면 구울이 남아 있어도 약속. 풀려나면 지닌 피를 채워 주고 내던지기를 배움
 func _dry() -> void:
 	print("[마른 피]")
 	var logic: DarkBattleLogic = _battle("elin")
@@ -183,11 +184,9 @@ func _dry() -> void:
 	logic.step()
 	_check(run.freed.has("엘린") and _foes(logic).size() == 3, "피가 3이면 구울 앞에서 약속")
 	_to_learn(logic, false)
-	var healed: Array[bool] = [false]
-	logic.role_used.connect(func(_u: DarkUnit, kind: String, _i: Dictionary) -> void: healed[0] = healed[0] or kind == "aid")
-	var blood: int = logic.carried_blood
-	logic.use_skill(logic.lord_skills[-1])
-	_check(logic.carried_blood >= mini(blood + 3, logic.dark.blood_max), "지닌 피 +3 (%d → %d)" % [blood, logic.carried_blood])
-	for i in 10:
-		logic.step()
-	_check(healed[0], "엘린이 바로 치료함")
+	_check(logic.carried_blood >= 5, "엘린이 피를 채워 줌 (3 → %d)" % logic.carried_blood)
+	var ghoul: DarkUnit = _foes(logic)[0]
+	var hp: int = ghoul.hp
+	_check(logic.use_skill(logic.lord_skills[-1], ghoul, ghoul.pos + Vector2(200, 0)), "줄지어 선 구울을 던짐")
+	logic.run_for(1.0)
+	_check(ghoul.hp < hp, "부딪히면 다침 (%d → %d)" % [hp, ghoul.hp])

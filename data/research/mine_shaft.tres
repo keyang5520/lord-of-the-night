@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_psurl")
 id = "mine_shaft"
-display_name = "갱도"
+display_name = "광산 파기"
 glyph = "광"
 row = 3
 col = 0.08

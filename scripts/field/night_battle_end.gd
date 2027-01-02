@@ -83,23 +83,25 @@ func _routed() -> void:
 
 # ── 이김 ──────────────────────────────────────────────
 
-func won(pin: Dictionary, at: String, minutes: int) -> void:
+## rounds: 한 전투에서 웨이브로 이어 이긴 무리 수 (밤 시간 · 승수는 무리마다)
+func won(pin: Dictionary, at: String, minutes: int, rounds: int = 1) -> void:
 	var night: NightMapLogic = _n()
 	var here: Dictionary = night.map.site(at)
-	night.spend(minutes)
-	night.wins += 1
+	night.spend(minutes * rounds)
+	night.wins += rounds
 	if bool(here.get("road", false)):  # 동 · 눈에 띔
 		night.take_toll(NightToll.road(night.rules.road_suspicion))
 	if String(here.get("realm", "")) == "east":  # 넓히는 일 (C-134): 동 영지 전투 n번
-		night.east_wins += 1
+		night.east_wins += rounds
 	if pin.is_empty():
 		return
-	pin.index = int(pin.index) + 1
-	night.pins_maker.take_lane(pin)
-	_story_steps(pin, at)
-	if not bool(pin.get("event_battle", false)):
-		_loot_steps(pin)
-	_recruit(pin, at)
+	for i in rounds:
+		pin.index = int(pin.index) + 1
+		night.pins_maker.take_lane(pin)
+		_story_steps(pin, at)
+		if not bool(pin.get("event_battle", false)):
+			_loot_steps(pin)
+		_recruit(pin, at)
 	if int(pin.index) < (pin.battles as Array).size() and not bool(pin.get("event_battle", false)):
 		if pin.kind == "fortress":  # 판 사이 숨 고르기. 져도 다음 밤은 진 판부터
 			night.flags[Flags.ACT2_FORT_AT] = int(pin.index)

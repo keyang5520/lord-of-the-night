@@ -166,7 +166,7 @@ func _test_story() -> void:
 	if not _walk(night, "s", 23):
 		return
 	logic = run.dark_battle(run.night_encounter(night.fight.battle), 5)
-	_check(logic.gimmick is GimmickToll and logic.orders and logic.throws, "오도의 종소리 · 사냥 순서와 내던지기")
+	_check(logic.gimmick is GimmickToll and logic.orders, "오도의 종소리 · 사냥 순서와 내던지기")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(night.site_work.act("land:ally") == "", "요구를 안 들어줬으면 동맹을 못 고름")
 	night.site_work.act("land:occupy")

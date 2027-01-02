@@ -77,6 +77,7 @@ func _bet() -> void:
 	print("[일 내기]")
 	var t: TerritoryLogic = _land(6).territory
 	var d: DayScenes = t.day_scenes
+	t.suspicion = 0  # 의심 10↑이면 아침마다 한 사람이 겁에 질려 하루 쉼 → 둘이 겨룰 자리가 안 남음
 	_two_workers(t)
 	t.work_until(119)
 	_check(d.bet.is_empty(), "08:00 전에는 없음")

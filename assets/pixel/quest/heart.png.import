@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cm2uiqkmnmdd8"
-path="res://.godot/imported/lock_mark.png-adfce0c9636fd857baf95b5bff9efe54.ctex"
+uid="uid://c1w4yyafqn67l"
+path="res://.godot/imported/heart.png-8c4b27f6663ccf106ddacbf4ca224b06.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/pixel/ui/lock_mark.png"
-dest_files=["res://.godot/imported/lock_mark.png-adfce0c9636fd857baf95b5bff9efe54.ctex"]
+source_file="res://assets/pixel/quest/heart.png"
+dest_files=["res://.godot/imported/heart.png-8c4b27f6663ccf106ddacbf4ca224b06.ctex"]
 
 [params]
 

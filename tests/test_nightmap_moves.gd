@@ -8,7 +8,7 @@ func _tests() -> void:
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
 	_run("C-138 큰길 열기 · 방어 권유 (새벽)", _test_road_open)
 	_run("새벽 · 햇빛 · 범위 🌅", _test_dawn_reach)
-	_run("안개: 처음부터 보이는 아이콘 · 1막 동안 · 그림자 군주", _test_fog)
+	_run("안개: 처음부터 보이는 아이콘 · 1막 동안 · 안개를 끈 지도", _test_fog)
 	_run("런: 지도 만들기 · 귀환 정산 · 의심 · 새벽 한 줄", _test_run)
 	_run("중단 저장: to_dict → from_dict · 옛 저장", _test_suspend)
 	_run("C-320 곁가지 줄이기: 꼭 있어야 할 자리 · 없어진 자리의 옛 저장", _test_gone_sites)
@@ -223,7 +223,7 @@ func _test_fog() -> void:
 	_check(next.day == 2 and next.site_visible("w_t2"), "2일 밤: 어젯밤 드러난 자리가 그대로 (1막 동안)")
 	var shadow: NightMapLogic = _night(1)
 	shadow.no_fog = true
-	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("p_sw") and not shadow.site_visible("h_moon_gate"), "칙령 「그림자 군주」: 안개 없음 (1일에도 모든 자리가 보임, 숨은 칸만 빼고)")
+	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("p_sw") and not shadow.site_visible("h_moon_gate"), "안개를 끈 지도 (시험용) (1일에도 모든 자리가 보임, 숨은 칸만 빼고)")
 
 
 func _test_run() -> void:

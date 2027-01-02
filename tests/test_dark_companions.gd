@@ -325,6 +325,7 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
+	d.deal_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
 	d.unnoticed_seconds = 0.0
@@ -439,7 +440,7 @@ func _test_branches() -> void:
 	_foe(price, 0).taunt_by = b2
 	_foe(price, 0).taunt_left = 6.0
 	var seen: Array[DarkUnit] = price.witnesses_for(_foe(price, 1))
-	_check(seen.size() == 1 and seen[0] == _foe(price, 2), "… 그와 싸우는 사람 적은 목격자가 못 됨 (보는 적만 목격자)")
+	_check(seen == ([_foe(price, 1)] as Array[DarkUnit]) and price.witnesses_for(_foe(price, 0)).is_empty(), "… 그와 싸우는 사람 적은 낚아채여도 목격자가 못 됨")
 	# 세라 가: 젖은 화살
 	var wet := _logic([_ally_data("torch_shot", "a")], [_man("횃불 든 적", 1000, {"light_role": "torch"}), _man("도적")])
 	var sera: DarkUnit = _ally(wet)

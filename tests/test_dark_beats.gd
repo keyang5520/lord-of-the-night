@@ -4,7 +4,7 @@ extends SceneTree
 
 const OPENING: String = "res://data/encounters/dark/opening.tres"
 const E := BattleUnit.Team.ENEMY
-const ORDER: Array[String] = ["dh_dread", "dh_whisper", "dh_snuff", "dh_stroke"]
+const ORDER: Array[String] = ["dh_dread", "dh_whisper", "dh_mist", "dh_stroke"]
 
 var _failures: int = 0
 
@@ -38,9 +38,9 @@ func _hand(logic: DarkBattleLogic) -> void:
 	match logic.beats.learning:
 		"dh_stroke":
 			logic.use_skill(logic.lord_skills[0], null, Vector2(540, 200), Vector2(540, 430))
-		"dh_snuff":
+		"dh_mist":
 			for u in foes:
-				if u.torch_radius > 0.0 and logic.use_skill(logic.lord_skills[1], u):
+				if u.torch_radius > 0.0 and logic.use_skill(logic.lord_skills[1], null, u.pos):
 					break
 		"dh_whisper":
 			for u in foes:
@@ -94,7 +94,7 @@ func _run() -> void:
 	print("[시작]")
 	var logic: DarkBattleLogic = _make()
 	_check(logic.beats != null and logic.beats.learning == "snatch" and _foes(logic).size() == 1, "멈춘 채 시작: 어둠 속 병사 하나 · 낚아채기를 배우는 중")
-	_check(logic.lord_skills.map(func(s: SkillData) -> String: return s.id) == ["dh_stroke", "dh_snuff", "dh_whisper", "dh_dread"], "스킬 칸 1 ~ 4 순서")
+	_check(logic.lord_skills.map(func(s: SkillData) -> String: return s.id) == ["dh_stroke", "dh_mist", "dh_whisper", "dh_dread"], "스킬 칸 1 ~ 4 순서")
 	_check(logic.skill_block_reason(logic.lord_skills[0]) != "", "아직 안 켜진 스킬은 못 씀")
 	_check(logic.get_blood_to_storage() >= 0 and logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally()).size() == 4, "서약기사 넷")
 
@@ -114,7 +114,7 @@ func _run() -> void:
 		var idle: Dictionary = _play(_make(s), false)
 		_check(idle.time > 90.0 and idle.time <= 93.1 and idle.off == ORDER and idle.early == 0, "아무것도 안 함 %d: 저절로 끝 (%.1f초) · 꺼진 순서 · 기사는 정해진 때만 · 영주 최저 %d%%" % [s, idle.time, roundi(idle.low * 100)])
 		var good: Dictionary = _play(_make(s), true)
-		_check(good.learned == ["dh_stroke", "dh_snuff", "dh_whisper", "dh_dread"] and good.off == ORDER and good.early == 0 and good.blood_70 == 10 and good.time > 60.0,
+		_check(good.learned == ["dh_stroke", "dh_mist", "dh_whisper", "dh_dread"] and good.off == ORDER and good.early == 0 and good.blood_70 == 10 and good.time > 60.0,
 				"사람처럼 %d: 다섯을 배우고 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, good.time, roundi(good.low * 100)])
 		var greedy: Dictionary = _play(_make(s), true, true)
 		_check(greedy.off == ORDER and greedy.early == 0 and greedy.time <= 93.1, "불빛 안도 마구 낚아챔 %d: 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, greedy.time, roundi(greedy.low * 100)])

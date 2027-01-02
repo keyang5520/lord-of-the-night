@@ -48,7 +48,8 @@ static func level_rows(t: TerritoryLogic, b: Dictionary, level: int) -> Array[Di
 			add.call("checkup", "하루 사혈", "%d명" % at.call(t.rules.checkup_slots))
 			add.call("policy", "사혈 방침", "고를 수 있음" if ward else "늘 가볍게")
 			add.call("seats", "진료 자리", "%d" % t.guest_seats(id, level))
-			add.call("ward_beds", "동료 침대", "%d개 · 1시간에 HP +%d%%" % [at.call(t.rules.clinic_beds), roundi(at.call(t.rules.heal_bed))])
+			add.call("ward_beds", "동료 침대", "%d개" % at.call(t.rules.clinic_beds))
+			add.call("ward_heal", "1시간에 HP", "+%d%%" % roundi(at.call(t.rules.heal_bed)))
 			add.call("health", "영지민 건강", "+%d / 일" % (3 + (t.rules.hospital_health if ward else 0)))
 			add.call("upkeep", "유지비", "금화 %d / 일" % at.call(t.rules.level_upkeep[id]) if int(at.call(t.rules.level_upkeep[id])) > 0 else "없음", true)
 		"bathhouse":
@@ -98,6 +99,43 @@ static func level_changes(t: TerritoryLogic, b: Dictionary, level: int, next: in
 		(tail if bool(r.upkeep) else out).append({"name": r.name, "now": was, "next": r.value, "upkeep": r.upkeep})
 	out.append_array(tail)
 	return out
+
+
+## 짓기 카드의 「바로 앞 건물보다」: {name 앞 건물, rows: [{name, now, next, better 1 · -1 · 0}]}. 짝이 없으면 {} (rules.build_before)
+static func against_before(t: TerritoryLogic, id: String) -> Dictionary:
+	var before: String = String(t.rules.build_before.get(id, ""))
+	if before == "":
+		return {}
+	var old: Dictionary = {}
+	for r in level_rows(t, _sample(before), 1):
+		old[r.key] = r
+	var rows: Array[Dictionary] = []
+	for r in level_rows(t, _sample(id), 1):
+		var was: String = String(old[r.key].value) if old.has(r.key) else "없음"
+		if was == String(r.value):
+			continue
+		var gap: int = _number(String(r.value)) - _number(was)
+		if r.key == "sleep":  # 「−6 / 시간」: 많이 풀릴수록 좋음
+			gap = -gap
+		rows.append({"name": r.name, "now": was, "next": r.value, "better": signi(-gap if bool(r.upkeep) else gap)})
+	return {"name": TerritoryLogic.building_data(before).display_name, "rows": rows}
+
+
+## 짓기 카드의 「2레벨이 되면」: 지을 건물을 한 번 올렸을 때 바뀌는 줄 (level_changes와 같은 모양)
+static func next_if_built(t: TerritoryLogic, id: String) -> Array[Dictionary]:
+	if TerritoryLogic.building_data(id).max_level < 2:
+		return []
+	return level_changes(t, _sample(id), 1, 2)
+
+
+static func _sample(id: String) -> Dictionary:
+	return {"id": id, "uid": 0, "level": 1, "days_left": 0, "assigned": "", "upgrading": false}
+
+
+## 「−6 / 시간」 · 「금화 2 / 일」 · 「없음」 → 숫자
+static func _number(text: String) -> int:
+	var digits := RegEx.create_from_string("[-−]?\\d+").search(text)
+	return int(digits.get_string().replace("−", "-")) if digits != null else 0
 
 
 ## 설계도 하나 주기 (C-053 · C-054): want가 있고 아직 없으면 그것, 아니면 아직 없는 설계도 건물 중 무작위. 다 있으면 ""

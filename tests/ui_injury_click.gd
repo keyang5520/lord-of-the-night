@@ -31,7 +31,7 @@ func _run() -> void:
 		elif String(b.id) == "lumber_yard" and int(b.days_left) == 0:
 			yard = b
 	if clinic.is_empty():
-		clinic = {"uid": 9904, "id": "herb_hut", "pos": _free_spot(t), "days_left": 0, "level": 1, "assigned": "", "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
+		clinic = {"uid": 9904, "id": "herb_hut", "pos": _clinic_spot(t), "days_left": 0, "level": 1, "assigned": "", "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
 		t.buildings.append(clinic)
 		t.logistics.dirty = true
 	var worker: Dictionary = book.people[0]
@@ -55,7 +55,7 @@ func _run() -> void:
 	scene.selected_uid = int(clinic.uid)
 	scene.refresh()
 	await process_frame
-	_check(_all_text(scene.side_box).contains("약초사가 없어 부상 치료를 쉽니다"), "약초사 없음")
+	_check(_all_text(scene.side_box).contains("약초사가 앉으면 시작"), "약초사 없음")
 	scene.picker.open(int(clinic.uid), "hands")
 	for i in 4:
 		await process_frame
@@ -67,7 +67,7 @@ func _run() -> void:
 	scene.refresh()
 	for i in 3:
 		await process_frame
-	_check(_all_text(scene.side_box).contains(Injuries.clinic_line(t, clinic)) and Injuries.clinic_line(t, clinic).contains("약초사 지능 ★3"), Injuries.clinic_line(t, clinic))
+	_check(_all_text(scene.side_box).contains(Injuries.clinic_line(t, clinic).trim_prefix("부상 치료 ")) and Injuries.clinic_line(t, clinic).contains("약초사 지능 ★3"), Injuries.clinic_line(t, clinic))
 	await _shot("clinic")
 	print("[다친 순간 · 상태창 · 안에 있을 때]")
 	scene.close_selection()
@@ -97,7 +97,7 @@ func _run() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-func _free_spot(t: TerritoryLogic) -> Vector2i:
+func _clinic_spot(t: TerritoryLogic) -> Vector2i:
 	for y in t.map.size().y:
 		for x in t.map.size().x:
 			if t.place_block_reason("herb_hut", Vector2i(x, y)) == "" or t.ground(Vector2i(x, y)) == "." and t.place_block_reason("herb_hut", Vector2i(x, y)).contains("모자"):

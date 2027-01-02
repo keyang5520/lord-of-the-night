@@ -16,7 +16,7 @@ const ICON_PATH: String = "res://assets/icons/%s.svg"
 ## 도구 바 버튼 크기 (아이콘 20 + 글자 11)
 const TOOL_SIZE: Vector2 = Vector2(40, 46)
 ## 오른쪽 위 시계 상자 · 할 일 상자의 안쪽 너비 (둘이 같아 양 끝이 맞음) · 상자 옆 여백
-const SIDE_INNER: float = 248.0
+const SIDE_INNER: float = 224.0
 const SIDE_MARGIN: float = 8.0
 ## 왼쪽 아래 사건 기록 창 (C-219): 화면 가장자리 여백 · 목록이 가장 낮을 때의 높이
 const LOG_MARGIN: float = 8.0
@@ -99,6 +99,7 @@ var _meal_less: Button
 var _meal_more: Button
 var _sleep_button: Button
 var _dial: DayDial
+var _clock_label: Label  # 지금 시각 (이 칸에서 가장 큰 글)
 var _countdown: Button
 ## 「지도 (M)」 (C-222): 낮에 보는 밤의 땅 지도. 첫 밤을 다녀온 뒤부터
 var map_button: Button
@@ -262,93 +263,113 @@ func _build_resource_bar(row: HBoxContainer) -> void:
 
 ## ③ 오른쪽 위: 날 · 시계 · 출정 · 달력 · 지도
 func _build_time_panel(row: HBoxContainer) -> void:
-	# ③
-	var time := VBoxContainer.new()
-	time.add_theme_constant_override("separation", 2)
+	# ③ [시계] 14:20 … ≡ / 9일 · 잿불령 / 배속 / 달력 · 근무 · 지도 / (펴면) 근무 · 식사
+	var time: VBoxContainer = DayKit.column(5)
 	time.custom_minimum_size = Vector2(SIDE_INNER, 0)
 	time_panel = _panel(time)
 	var time_style: StyleBox = time_panel.get_theme_stylebox("panel")
 	time_style.content_margin_left = SIDE_MARGIN
 	time_style.content_margin_right = SIDE_MARGIN
-	time_style.content_margin_top = 6
-	time_style.content_margin_bottom = 6
+	time_style.content_margin_top = 7
+	time_style.content_margin_bottom = 7
 	time_panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(time_panel)
-	var line1 := HBoxContainer.new()
+	var line1: HBoxContainer = DayKit.row(8)
 	time.add_child(line1)
-	_day_label = Label.new()
-	_day_label.add_theme_font_size_override("font_size", 13)
-	_day_label.add_theme_color_override("font_color", CozyTheme.INK)
-	_day_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_dial = DayDial.new()
+	_dial.name = "DayDial"
+	_dial.custom_minimum_size = Vector2(44, 44)
+	_dial.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line1.add_child(_dial)
+	var words: VBoxContainer = DayKit.column(0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line1.add_child(words)
+	_clock_label = DayKit.text("06:00", 15)
+	_clock_label.name = "ClockNow"
+	words.add_child(_clock_label)
+	_day_label = DayKit.text("", 12, CozyTheme.INK2)
 	_day_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # 길어도 상자가 넓어지지 않게 (전체는 툴팁)
 	_day_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	line1.add_child(_day_label)
-	dawn_button = Button.new()
-	dawn_button.name = "DawnSkip"
-	dawn_button.text = "새벽까지 ▶▶"
-	dawn_button.tooltip_text = "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복)"
-	dawn_button.focus_mode = Control.FOCUS_NONE
-	CozyTheme.style_button(dawn_button, CozyTheme.LILAC, 3.0)
-	dawn_button.add_theme_font_size_override("font_size", 13)
-	dawn_button.visible = false
+	words.add_child(_day_label)
+	dawn_button = _skip_button("DawnSkip", "새벽까지 ▶▶", "오늘 밤은 나가지 않고 06:00까지 넘기기 (쉰 밤: 동료 피로 0 · 부상 회복)")
 	dawn_button.pressed.connect(func() -> void: EveningFlow.ask_skip_to_dawn(scene))
 	line1.add_child(dawn_button)
-	dusk_button = Button.new()  # 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때만 (새벽까지 ▶▶와 같은 자리 · 같이 보이지 않음)
-	dusk_button.name = "DuskSkip"
-	dusk_button.text = "저녁까지 ▶▶"
-	dusk_button.tooltip_text = "18:00까지 빨리 감기 (도중에 일이 생기면 멈춤 · 출발은 18:00에 물음)"
-	dusk_button.focus_mode = Control.FOCUS_NONE
-	CozyTheme.style_button(dusk_button, CozyTheme.LILAC, 3.0)
-	dusk_button.add_theme_font_size_override("font_size", 13)
-	dusk_button.visible = false
+	dusk_button = _skip_button("DuskSkip", "저녁까지 ▶▶", "18:00까지 빨리 감기 (도중에 일이 생기면 멈춤 · 출발은 18:00에 물음)")  # 새 이야기 서장: 낮 할 일을 다 하고 18:00을 기다릴 때만 (새벽까지 ▶▶와 같은 자리 · 같이 보이지 않음)
 	dusk_button.pressed.connect(func() -> void: EveningFlow.ask_skip_to_dusk(scene))
 	line1.add_child(dusk_button)
-	_orders_button = _clock_square("근무·식사", "OrdersToggle", "근무 시간 · 식사 기준 · 즉시 취침")
-	_orders_button.add_theme_font_size_override("font_size", 13)
-	_orders_button.pressed.connect(func() -> void:
-		scene.set_pref("orders_open", not scene.pref("orders_open", false))
-		_refresh_time())
 	var menu_small := _icon_button("menu-2", "메뉴 [Esc]: 저장 · 불러오기 · 설정 · 나가기")
 	menu_small.name = "MenuButton"
+	menu_small.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	menu_small.pressed.connect(open_menu)
 	_menu_anchor = menu_small
 	line1.add_child(menu_small)
-	_counter_label = Label.new()
+	_counter_label = DayKit.text("", 13, CozyTheme.ROSE)
 	_counter_label.name = "CounterLine"
-	_counter_label.add_theme_font_size_override("font_size", 13)
-	_counter_label.add_theme_color_override("font_color", CozyTheme.ROSE)
 	_counter_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_counter_label.visible = false
 	time.add_child(_counter_label)
-	_build_clock(time)
-	depart_button = Button.new()
-	depart_button.name = "DepartReady"
-	depart_button.text = "출정 가능 ›"
-	depart_button.tooltip_text = "밤 사냥을 나갈 수 있습니다 (04:00까지). 누르면 화면이 갈림길로 갑니다."
-	depart_button.add_theme_font_size_override("font_size", 13)
-	CozyTheme.style_button(depart_button, CozyTheme.LEMON, 3.0)
-	depart_button.focus_mode = Control.FOCUS_NONE
+	_build_speeds(time)
+	depart_button = _skip_button("DepartReady", "출정 가능 ›", "밤 사냥을 나갈 수 있습니다 (04:00까지). 누르면 화면이 갈림길로 갑니다.")
+	CozyTheme.style_button(depart_button, CozyTheme.LEMON, 4.0)
 	depart_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	depart_button.visible = false
 	depart_button.pressed.connect(func() -> void: scene.guide_flow.show_gate())
 	time.add_child(depart_button)
-	var line3 := HBoxContainer.new()
-	line3.add_theme_constant_override("separation", 2)
+	var line3: HBoxContainer = DayKit.row(2)
 	time.add_child(line3)
-	_countdown = _flat_button("calendar-event", 11)
+	_countdown = _quiet_button("", "", "calendar-event")
 	_countdown.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	CozyTheme.ink_button(_countdown, true)
 	_countdown.pressed.connect(func() -> void: toggle_popup("calendar", _countdown, false, _calendar_popup))
 	line3.add_child(_countdown)
+	_orders_button = _quiet_button("근무", "근무 시간 · 식사 기준 · 즉시 취침")
+	_orders_button.name = "OrdersToggle"
+	_orders_button.pressed.connect(func() -> void:
+		scene.set_pref("orders_open", not scene.pref("orders_open", false))
+		_refresh_time())
 	line3.add_child(_orders_button)
-	map_button = _icon_button("map-2", "밤의 땅 지도 [M]: 오늘 밤 갈 곳을 미리 보기")
+	map_button = _quiet_button("지도 (M)", "밤의 땅 지도 [M]: 오늘 밤 갈 곳을 미리 보기", "map-2")
 	map_button.name = "MapButton"
-	map_button.text = "지도 (M)"
-	map_button.add_theme_font_size_override("font_size", 13)
-	map_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	map_button.visible = false
 	map_button.pressed.connect(func() -> void: TownWindows.open_day_map(scene))
 	line3.add_child(map_button)
+	_build_orders(time)
+
+
+## 시계 칸의 넘기기 단추 (새벽까지 · 저녁까지 · 출정 가능). 처음엔 숨김
+func _skip_button(node_name: String, words: String, tip: String) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = words
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.add_theme_font_size_override("font_size", 13)
+	CozyTheme.style_button(b, CozyTheme.LILAC, 4.0)
+	b.visible = false
+	return b
+
+
+## 시계 칸 아래 줄의 조용한 단추: 바탕 없이 그림 · 글 12. 올리면 노란 칸
+func _quiet_button(words: String, tip: String, icon_id: String = "") -> Button:
+	var b := Button.new()
+	b.text = words
+	b.tooltip_text = tip
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size", 12)
+	if icon_id != "":
+		b.icon = icon(icon_id)
+		b.add_theme_constant_override("icon_max_width", 14)
+		b.add_theme_constant_override("h_separation", 4)
+	for state: String in ["normal", "disabled", "focus"]:
+		var bare := StyleBoxEmpty.new()
+		bare.set_content_margin_all(3)
+		b.add_theme_stylebox_override(state, bare)
+	b.add_theme_stylebox_override("hover", CozyTheme.tile(CozyTheme.LEMON.lightened(0.3), CozyTheme.HONEY, 3.0))
+	b.add_theme_stylebox_override("pressed", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 3.0))
+	CozyTheme.ink_button(b, true)
+	return b
 
 
 ## 아래 줄: ④ 사건 기록 | ⑥ 도구 바 (도구 · 건물 · 관리)
@@ -663,9 +684,17 @@ func show_gains(list: Array[Dictionary]) -> void:
 		tween.chain().tween_callback(label.queue_free)
 
 
+## 날짜 줄: 넘기기 단추가 옆에 있으면 좁아서 날짜만 (이름이 잘리지 않게)
+func _show_day() -> void:
+	var tight: bool = dusk_button.visible or dawn_button.visible or depart_button.visible
+	var words: String = "%d일" % _t.day if tight else "%d일 · %s" % [_t.day, _t.audit.place_name()]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
+	if _day_label.text != words:
+		_day_label.text = words
+
+
 ## ③ 날짜·시간 (시계는 매 프레임 tick에서)
 func _refresh_time() -> void:
-	_day_label.text = "%d일 · %s" % [_t.day, _t.audit.place_name()]  # C-136: 「잿불 마을」 → 감찰 B↑ 「잿불령」
+	_show_day()
 	var counter: String = scene.the_run.defense.counter_text() if scene.the_run != null else ""  # 반격 예고 (C-119): 「○○ 진격까지 2일」
 	_counter_label.text = "⚔ " + counter
 	_counter_label.visible = counter != ""
@@ -674,8 +703,7 @@ func _refresh_time() -> void:
 	for row: Control in _orders_rows:
 		row.visible = orders
 	_orders_button.visible = _t.day >= 2
-	_orders_button.text = "근무·식사 ▴" if orders else "근무·식사 ▾"
-	_dial.custom_minimum_size = Vector2(60, 60) if orders else Vector2(44, 44)
+	_orders_button.text = "근무 ▴" if orders else "근무 ▾"
 	for i in _speed_buttons.size():
 		_speed_buttons[i].set_pressed_no_signal(i == scene.day_speed)
 	var events: Array[Dictionary] = WorkReport.upcoming_events(_t)
@@ -750,6 +778,7 @@ func tick(delta: float) -> void:
 			for i in 3:
 				tween.tween_property(depart_button, "modulate", Color(1.25, 1.2, 1.0), 0.18)
 				tween.tween_property(depart_button, "modulate", Color.WHITE, 0.18)
+	_show_day()
 	# 18:00 전은 해 질 녘까지, 18:00 뒤는 새벽까지 (C-068). 사냥 없는 날은 근무가 끝나 잠드는 시각 (C-039)
 	var end: int = DAY_END
 	var end_name: String = "해 질 녘"
@@ -761,6 +790,8 @@ func tick(delta: float) -> void:
 		end_name = "새벽"
 	var left: int = maxi(end - minute, 0)
 	_dial.minute = scene.minute
+	_clock_label.text = "%02d:%02d" % [minute / 60 % 24, minute % 60]
+	_clock_label.add_theme_color_override("font_color", CozyTheme.BAD if left <= 120 and not scene.day_done else CozyTheme.INK)
 	_dial.work_end = scene.bed_minute()
 	_dial.late = left <= 120 and not scene.day_done
 	_dial.queue_redraw()
@@ -1074,7 +1105,7 @@ func _food_specs() -> Array[Dictionary]:
 		list.append({"name": "Empty", "text": "먹을 것 없음"})
 	var rows: Array[String] = FOOD_INGREDIENTS.filter(func(res: String) -> bool: return lg.seen.has(res) or lg.stock(res) > 0)
 	if not rows.is_empty():
-		list.append({"name": "Ingredients", "text": "── 재료 ──"})
+		list.append({"name": "Ingredients", "text": "요리 재료"})
 		for res: String in rows:
 			list.append(_stock_spec(res, CozyTheme.INK2))
 	return list
@@ -1093,13 +1124,14 @@ func _canteen_dish_sums() -> Dictionary:
 	return sum
 
 
-## 목록 한 줄: 아이콘 · 글 · 오른쪽 작은 세로 막대 (지금 / 상한, 90%↑ 주황 · 상한 빨강, 상한 없으면 막대 없음).
+## 목록 한 줄: 아이콘 · 글 · 오른쪽 작은 가로 막대 (지금 / 상한, 90%↑ 주황 · 상한 빨강, 상한 없으면 막대 없음).
 ## 마우스 = 툴팁, 누르면 그 자원을 만드는 건물로 카메라 (여럿이면 차례로)
 func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 	var res: String = spec.res
 	var row := HBoxContainer.new()
 	row.name = spec.name
-	row.add_theme_constant_override("separation", 4)
+	row.add_theme_constant_override("separation", 6)
+	row.custom_minimum_size.y = 24
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
 	row.tooltip_text = spec.tip
 	if res != "" and not _t.logistics.producers(res).is_empty():
@@ -1110,10 +1142,11 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 			row.accept_event())
 	box.add_child(row)
 	var pic := TextureRect.new()
-	pic.texture = _row_icon(String(spec.icon))
+	pic.texture = _drop_icon(String(spec.name).trim_prefix("Row_"), String(spec.icon))
 	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.custom_minimum_size = Vector2(16, 16)
+	pic.custom_minimum_size = Vector2(20, 20)
+	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(pic)
@@ -1129,9 +1162,9 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 		return
 	var bar := ProgressBar.new()
 	bar.name = "Fill"
-	bar.fill_mode = ProgressBar.FILL_BOTTOM_TO_TOP
 	bar.show_percentage = false
-	bar.custom_minimum_size = Vector2(5, 16)
+	bar.custom_minimum_size = Vector2(46, 6)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var back := StyleBoxFlat.new()
 	back.bg_color = CozyTheme.LINE
@@ -1141,7 +1174,7 @@ func _drop_row(box: VBoxContainer, spec: Dictionary) -> void:
 	row.add_child(bar)
 
 
-## 세로 막대 채우기 · 색 (90%↑ 주황, 상한 = 빨강). 색 이름은 meta "tone" (테스트용)
+## 막대 채우기 · 색 (90%↑ 주황, 상한 = 빨강). 색 이름은 meta "tone" (테스트용)
 func _paint_bar(bar: ProgressBar, now: int, cap: int) -> void:
 	bar.max_value = cap
 	bar.value = mini(now, cap)
@@ -1265,28 +1298,13 @@ func place_log(top: float, bottom: float) -> Rect2:
 ## ④ 오늘 전체 기록
 func _log_popup(box: VBoxContainer) -> void:
 	popup_title(box, "오늘의 기록 (%d일)" % _t.day)
-	var scroll := ScrollContainer.new()
-	scroll.name = "LogScroll"
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	box.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tall: float = 0.0
-	scroll.add_child(list)
-	if scene.event_lines.is_empty():
-		var empty := Label.new()
-		empty.text = "아직 아무 일도 없었어요."
-		list.add_child(empty)
-	for line: String in scene.event_lines:
-		var label := Label.new()
-		label.text = line
-		label.add_theme_font_size_override("font_size", 13)
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x = LOG_TEXT_W
-		list.add_child(label)
-		tall += label.get_theme_font("font").get_multiline_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, LOG_TEXT_W, 13).y + 4.0
-	scroll.custom_minimum_size = Vector2(LOG_TEXT_W + 16.0, clampf(tall, 24.0, 300.0))
-	scroll.set_meta("full_height", scroll.custom_minimum_size.y)
+	LogView.fill(self, box)
+
+
+## 열린 작은 창을 그 자리에서 다시 채움 (기록의 거르기 칩)
+func refill_popup() -> void:
+	if popup.visible:
+		_fill_popup()
 
 
 func _calendar_popup(box: VBoxContainer) -> void:
@@ -1550,20 +1568,10 @@ func _icon_cell(parent: Container, tex: Texture2D, tint: Color) -> VBoxContainer
 const CLOCK_CREAM := Color(0.925, 0.9, 0.96)
 
 
-## 속도 줄 · 근무 줄 · 24시간 시계 (C-039, screens.md ⑧ ③)
-func _build_clock(parent: Container) -> void:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	parent.add_child(row)
-	var left := VBoxContainer.new()
-	left.add_theme_constant_override("separation", 3)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(left)
-	# 속도: ‖ · > · >> · >>>
-	var speeds := HBoxContainer.new()
-	speeds.add_theme_constant_override("separation", 2)
-	left.add_child(_clock_strip(speeds))
+## 속도 줄: ‖ · > · >> · >>> (C-039, screens.md ⑧ ③)
+func _build_speeds(parent: Container) -> void:
+	var speeds: HBoxContainer = DayKit.row(2)
+	parent.add_child(_clock_strip(speeds))
 	var group := ButtonGroup.new()
 	for speed in 4:
 		var button := SpeedButton.new()
@@ -1580,55 +1588,47 @@ func _build_clock(parent: Container) -> void:
 		button.pressed.connect(func() -> void: scene.set_speed(speed))
 		speeds.add_child(button)
 		_speed_buttons.append(button)
-	# 근무 시간: − + 「16 h」
-	var hours := HBoxContainer.new()
-	hours.add_theme_constant_override("separation", 4)
-	_orders_rows.append(_clock_strip(hours))
-	left.add_child(_orders_rows[-1])
+
+
+## [근무 ▾]를 펴면 나오는 두 줄: 근무 시간 · 식사 기준과 즉시 취침
+func _build_orders(parent: Container) -> void:
+	var hours: HBoxContainer = DayKit.row(4)
+	_orders_rows.append(hours)
+	parent.add_child(hours)
+	_hours_label = _order_label("WorkHoursLabel", HOURS_TIP)
+	hours.add_child(_hours_label)
 	_hours_less = _clock_square("−", "WorkHoursLess", HOURS_TIP)
 	_hours_less.pressed.connect(func() -> void: scene.change_work_hours(-1))
 	hours.add_child(_hours_less)
 	_hours_more = _clock_square("+", "WorkHoursMore", HOURS_TIP)
 	_hours_more.pressed.connect(func() -> void: scene.change_work_hours(1))
 	hours.add_child(_hours_more)
-	_hours_label = Label.new()
-	_hours_label.name = "WorkHoursLabel"
-	_hours_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_hours_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_hours_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_hours_label.add_theme_font_size_override("font_size", 13)
-	_hours_label.add_theme_color_override("font_color", CozyTheme.INK)
-	hours.add_child(_hours_label)
 	# 식사 기준 (영주 지침, C-116): 「식사 50」 [−][+] · [즉시 취침]
-	var meal := HBoxContainer.new()
-	meal.add_theme_constant_override("separation", 4)
-	_orders_rows.append(_clock_strip(meal))
-	left.add_child(_orders_rows[-1])
+	var meal: HBoxContainer = DayKit.row(4)
+	_orders_rows.append(meal)
+	parent.add_child(meal)
 	var meal_tip: String = "식사 기준 (영주 지침, %d~%d): 영지민은 포만감이 이 아래로 떨어지면 하던 일을 마치고 밥 먹으러 감\n높이면 자주 먹어 덜 지침 · 낮추면 일을 덜 끊음 (영지 전체 하나)" % [_t.rules.meal_line_min, _t.rules.meal_line_max]
+	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
+	_sleep_button.add_theme_font_size_override("font_size", 12)
+	_sleep_button.pressed.connect(func() -> void: scene.ask_sleep_now())
+	_meal_label = _order_label("MealLineLabel", meal_tip)
+	meal.add_child(_meal_label)
+	meal.add_child(_sleep_button)
 	_meal_less = _clock_square("−", "MealLineLess", meal_tip)
 	_meal_less.pressed.connect(func() -> void: scene.change_meal_line(-1))
 	meal.add_child(_meal_less)
 	_meal_more = _clock_square("+", "MealLineMore", meal_tip)
 	_meal_more.pressed.connect(func() -> void: scene.change_meal_line(1))
 	meal.add_child(_meal_more)
-	_meal_label = Label.new()
-	_meal_label.name = "MealLineLabel"
-	_meal_label.tooltip_text = meal_tip
-	_meal_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	_meal_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_meal_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_meal_label.add_theme_font_size_override("font_size", 13)
-	_meal_label.add_theme_color_override("font_color", CozyTheme.INK)
-	meal.add_child(_meal_label)
-	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
-	_sleep_button.add_theme_font_size_override("font_size", 13)
-	_sleep_button.pressed.connect(func() -> void: scene.ask_sleep_now())
-	meal.add_child(_sleep_button)
-	_dial = DayDial.new()
-	_dial.name = "DayDial"
-	_dial.custom_minimum_size = Vector2(60, 60)
-	_dial.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(_dial)
+
+
+func _order_label(node_name: String, tip: String) -> Label:
+	var l: Label = DayKit.text("", 12)
+	l.name = node_name
+	l.tooltip_text = tip
+	l.mouse_filter = Control.MOUSE_FILTER_PASS
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	return l
 
 
 ## 둥근 도트 모서리 띠
@@ -1681,7 +1681,7 @@ class SpeedButton extends Button:
 
 
 ## 24시간 시계 (C-039): 정오가 위 · 자정이 아래. 둘레 띠 = 근무 시간 (06:00 ~ 근무 끝, 주황) · 잠 (보라), 바늘 = 지금.
-## 가운데 아래 지금 시각. 근무 끝 2시간 전부터 바늘이 붉어짐
+## 지금 시각은 옆 글 (ClockNow). 근무 끝 2시간 전부터 바늘이 붉어짐
 class DayDial extends Control:
 	const NIGHT_FACE := Color("cdbcf0")
 	var minute: float = 360.0
@@ -1720,11 +1720,16 @@ class DayDial extends Control:
 		var color: Color = CozyTheme.BAD if late else CozyTheme.INK
 		draw_line(c, c + Vector2(cos(hand), sin(hand)) * (r - 6.0), color, 2.5)
 		draw_circle(c, 3.0, CozyTheme.ROSE)
-		# 지금 시각
-		var font: Font = ThemeDB.fallback_font
-		var text: String = "%02d:%02d" % [int(minute) / 60 % 24, int(minute) % 60]
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-		draw_string(font, c + Vector2(-w / 2.0, r * 0.62), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, CozyTheme.INK)
+
+
+## 펼침 줄 그림: 상점 선반에 그 물건 그림이 있으면 그것 (곡식 · 생선 · 밀가루도 서로 다르게), 요리는 그릇
+func _drop_icon(res: String, fallback: String) -> Texture2D:
+	if res.begins_with("dish_"):
+		return PixelArt.icon("satiety")
+	var key: String = "bread" if res == "castle_bread" else res
+	if Goods.NAMES.has(key) or ResourceLoader.exists("res://assets/pixel/shop/%s.png" % key):
+		return DayKit.goods(key)
+	return _row_icon(fallback)
 
 
 func _row_icon(res: String) -> Texture2D:

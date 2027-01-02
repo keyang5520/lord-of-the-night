@@ -94,7 +94,7 @@ func step(dt: float) -> void:
 
 func _free_blood() -> void:
 	if rule.blood_free > 0.0:
-		logic.carried_blood = logic.dark.blood_max
+		logic.carried_blood = logic.blood_max
 
 
 func _run_due() -> void:

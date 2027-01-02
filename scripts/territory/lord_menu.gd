@@ -2,12 +2,12 @@ class_name LordMenu
 extends Control
 ## 왼쪽 위 「영주」 탭 (C-092 · C-218, screens.md ⑧-1): 밝은 종이 판 = 영주 동그라미 + 큰 레벨 패.
 ## 동그라미를 누르면 아래로 작은 동그라미 (인벤토리 · 칙령 · 상태창 · 동료 · 파티),
-## 작은 동그라미를 누르면 가운데 창. 웹으로 치면 화면 구석 플로팅 버튼 (FAB) + 펼쳐지는 메뉴 + 가운데 모달.
+## 작은 동그라미를 누르면 가운데 창. 다섯 창은 한 벌 (LordLook): 같은 크기 · 같은 자리 · 같은 머리, 머리의 탭 (Tab · ← →)으로 바로 오감. 웹으로 치면 화면 구석 플로팅 버튼 (FAB) + 펼쳐지는 메뉴 + 가운데 모달.
 ## 시계는 안 멈춤 (서재 창처럼). 밤에는 없음 (영지 화면에서만).
 ## 자신은 화면 전체를 덮지만 마우스는 그대로 통과 (IGNORE) — 바깥을 누르면 접히는 것만 여기서 봄.
 
 const BIG: float = 76.0
-const SMALL: float = 44.0
+const SMALL: float = 48.0
 const MARGIN: float = 8.0
 ## 작은 동그라미: [id, 아이콘, 이름] — 위(영주 탭 바로 아래)부터 아래로
 const ITEMS: Array[Array] = [
@@ -17,7 +17,6 @@ const ITEMS: Array[Array] = [
 	["companions", "sword", "동료"],
 	["party", "users", "파티"],  # C-168: 밤 파티 고르기 (동료 바로 아래, 깃발 아이콘이 없어 users)
 ]
-const SLOT_NAMES: Dictionary = {"weapon": "무기", "armor": "방어구", "accessory": "장신구"}
 
 var scene: TerritoryScene
 ## 영주 동그라미 (이름 LordButton, 안내 고리 대상) · 작은 동그라미 id → Button (이름 LordItem_<id>)
@@ -34,16 +33,16 @@ var _bar: VBoxContainer
 ## 가운데 창 (이름 LordWindow) · 지금 연 창 id ("" = 닫힘)
 var window: PanelContainer
 var current: String = ""
-## 창 머리 줄: 칙령 창에서는 핏빛 띠 (C-295), 나머지 창은 바탕 없음
-var _band: PanelContainer
+## 창 뒤를 어둡게 (누름은 그대로 지나감)
+var _dim: ColorRect
 var _title: Label
-var _close_button: Button
-var _scroll: ScrollContainer
-var _content: VBoxContainer
-## 칙령 창 상태 (EdictPanel) · 상태창에서 펼친 장비 칸
+var _frame: VBoxContainer
+var _body: Control
+var _expanded: bool = false
+## 창마다 보던 자리 (다시 그리거나 탭을 오가도 남음): 칙령 (EdictPanel) · 가방 (LordBag) · 동료 (LordPeople)
 var edict_state: Dictionary = {}
-## 동료 카드 창에서 보는 탭 (C-275): "hunter" 동료 · "sup" 관리인. 열 때마다 동료부터
-var _comp_tab: String = "hunter"
+var bag_state: Dictionary = {}
+var people_state: Dictionary = {}
 ## 상태창 (C-093): 영주 · 동료 같은 모양의 큰 가로 창
 var status: StatusScreen
 
@@ -68,13 +67,15 @@ func _init(p_scene: TerritoryScene) -> void:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 6)
-		var button := _round(entry[1], SMALL)
+		var button := _round("", SMALL)
+		button.icon = LordLook.tab_icon(id)  # 창 머리 탭과 같은 그림
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		for state: String in ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]:
+			button.add_theme_color_override(state, Color.WHITE)  # 도트 그림은 제 색 그대로
 		button.name = "LordItem_" + id
 		button.pressed.connect(func() -> void: open(id))
 		row.add_child(button)
-		var label := _caption(entry[2])
-		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		row.add_child(label)
+		row.add_child(_caption(entry[2], id))
 		_items_box.add_child(row)
 		item_buttons[id] = button
 		_rows[id] = row
@@ -106,6 +107,13 @@ func _init(p_scene: TerritoryScene) -> void:
 	lord_row.add_child(level_badge)
 	_dots["lord"] = _dot(lord_button, BIG)
 	_bar.add_child(_items_box)
+	_dim = ColorRect.new()
+	_dim.name = "LordDim"
+	_dim.color = Color(0.08, 0.03, 0.08, 0.5)
+	_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dim.visible = false
+	add_child(_dim)
 	_build_window()
 	status = StatusScreen.new(scene)
 	add_child(status)
@@ -122,23 +130,24 @@ func _place_bar() -> void:
 	_bar.position = Vector2(MARGIN, MARGIN)
 
 
-## 가운데 창 자리: 화면 가운데, 영주 탭과 겹치면 그 아래로 (화면 안에서)
-func _center_spot(box: Vector2) -> Vector2:
-	var at: Vector2 = (size - box) / 2.0
-	var tab := Rect2(_bar.position, card.size)
-	if Rect2(at, box).intersects(tab):
-		at.y = maxf(at.y, minf(tab.end.y + 6.0, size.y - box.y - MARGIN))
-	return at.round()
+## 가운데 창 자리: 늘 화면 한가운데 (다섯 창이 같은 자리)
+func _center_spot() -> Vector2:
+	return ((size - LordLook.WINDOW) / 2.0).round().max(Vector2.ZERO)
+
+
+## 가운데 창 (다섯 가운데 하나)이 떠 있나
+func window_up() -> bool:
+	return window.visible or status.visible
 
 
 # ── 펼치기 · 접기 ─────────────────────────────────────
 
 func expanded() -> bool:
-	return _items_box.visible
+	return _expanded
 
 
 func is_open() -> bool:
-	return expanded() or window.visible or status.visible
+	return expanded() or window_up()
 
 
 ## 영주 동그라미: 펼침 ↔ 접힘 (창도 닫음)
@@ -154,8 +163,10 @@ func expand() -> void:
 		scene.tabs.toggle("")
 	if scene.hud.log_visible():  # 왼쪽 아래 사건 기록과도 (C-219)
 		scene.hud.close_popup()
+	_expanded = true
 	refresh()
-	_items_box.visible = true
+	if window_up():
+		return
 	lord_button.set_pressed_no_signal(true)
 	var shown: Array[Control] = []
 	for entry: Array in ITEMS:  # 위(인벤토리)부터 차례로 튀어나옴
@@ -174,7 +185,9 @@ func expand() -> void:
 
 
 func close() -> void:
+	_expanded = false
 	_items_box.visible = false
+	_dim.visible = false
 	window.visible = false
 	status.visible = false
 	current = ""
@@ -183,21 +196,18 @@ func close() -> void:
 	_place_bar.call_deferred()
 
 
-## 작은 동그라미 → 가운데 창 (같은 창이면 닫음). 연 창의 ●는 지움.
-## 「동료」는 카드 창 (C-275, 늘 동료 탭부터). 장비창이 떠 있을 때 다시 누르면 카드 창으로 돌아옴. 사람 큰 창 (6 · 2 키)은 먼저 닫힘
+## 작은 동그라미 · 창 머리의 탭 · 단축키 → 그 창 (같은 창이면 닫음). 연 창의 ●는 지움.
+## 「동료」는 늘 동료 탭부터 (C-275). 사람 큰 창 (6 · 2 키)은 먼저 닫힘
 func open(id: String) -> void:
 	_close_people()
-	var to_cards: bool = id == "companions" and status.visible
-	if (window.visible or status.visible) and current == id and not to_cards and (id != "status" or status.unit_id == "lord"):
-		window.visible = false
-		status.visible = false
-		current = ""
+	if window_up() and current == id and (id != "status" or status.unit_id == "lord"):
+		close()
 		refresh()
 		return
 	if not expanded():
 		expand()
 	current = id
-	_comp_tab = "hunter"
+	people_state.erase("tab")
 	edict_state.clear()
 	scene.the_run.see_menu(id)
 	if id == "status":
@@ -207,6 +217,20 @@ func open(id: String) -> void:
 	status.visible = false
 	window.visible = true
 	refresh()
+
+
+## 머리의 탭: 지금 탭을 다시 눌러도 닫히지 않음
+func _go(id: String) -> void:
+	if id == current and (id != "status" or status.unit_id == "lord"):
+		refresh()
+		return
+	open(id)
+
+
+## 탭 옆으로 (Tab · ← →)
+func _turn(delta: int) -> void:
+	var at: int = ITEMS.find_custom(func(e: Array) -> bool: return e[0] == current)
+	_go(String(ITEMS[posmod(at + delta, ITEMS.size())][0]))
 
 
 ## 상태창의 「◂ 목록으로」: 카드 창에서 왔으면 보던 탭 그대로 카드 창 (C-275)
@@ -220,11 +244,11 @@ func back_to_cards() -> void:
 ## 상태창 (C-093): 영주 · 동료. from_cards = 카드 창에서 옴 (「◂ 목록으로」가 돌아갈 곳, C-275)
 func show_status(unit_id: String, slot: String = "", pick_uid: int = 0, from_cards: bool = false) -> void:
 	_close_people()
-	current = "status" if unit_id == "lord" else "companions"
+	_expanded = true
+	current = "status"
 	window.visible = false
 	status.from_cards = from_cards
 	status.show_unit(unit_id, false, slot, pick_uid)  # 바로 아래 refresh()가 상태창도 그림 (C-233)
-	_place_status.call_deferred()
 	refresh()
 
 
@@ -263,11 +287,6 @@ func _show_mask() -> void:
 	_mask = now
 
 
-func _place_status() -> void:
-	status.reset_size()
-	status.position = _center_spot(status.size)
-
-
 ## 바깥을 누르면 접힘 (지도 빈 곳 · 다른 버튼). 누름은 그대로 아래로 (먹지 않음). Esc = 접힘
 func _input(event: InputEvent) -> void:
 	if not is_open() or ConfirmBox.is_open():
@@ -277,12 +296,60 @@ func _input(event: InputEvent) -> void:
 			close()
 		get_viewport().set_input_as_handled()
 		return
+	if window_up() and event is InputEventKey and _key(event):
+		get_viewport().set_input_as_handled()
+		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
-		var inside: bool = _bar.get_global_rect().has_point(click.position) or (window.visible and window.get_global_rect().has_point(click.position)) \
-			or (status.visible and status.get_global_rect().has_point(click.position))
+		var inside: bool
+		if window_up():
+			inside = Rect2(_center_spot(), LordLook.WINDOW).has_point(click.position)
+		else:
+			inside = _bar.get_global_rect().has_point(click.position)
 		if not inside:
 			close()
+
+
+## 창이 떠 있을 때의 키: Tab · ← → = 옆 창, ↑ ↓ = 앞 · 다음 것, Enter = 그 창의 할 일. 쓴 키면 true
+func _key(event: InputEvent) -> bool:
+	if GameStore.now.guide_busy():
+		return false
+	if event.is_action_pressed("ui_focus_prev", false, true) or event.is_action_pressed("ui_left", false, true):
+		_turn(-1)
+	elif event.is_action_pressed("ui_focus_next", false, true) or event.is_action_pressed("ui_right", false, true):
+		_turn(1)
+	elif event.is_action_pressed("ui_up", true, true):
+		_step(-1)
+	elif event.is_action_pressed("ui_down", true, true):
+		_step(1)
+	elif event.is_action_pressed("ui_text_submit", false, true):
+		_do()
+	else:
+		return false
+	return true
+
+
+func _step(delta: int) -> void:
+	if status.visible:
+		status.step(delta)
+		return
+	match current:
+		"inventory":
+			(_body.get_child(0) as LordBag).step(delta)
+		"edicts":
+			EdictPanel.step(scene.the_run, edict_state, delta)
+			refresh()
+		"companions":
+			(_body.get_child(0) as LordPeople).step(delta)
+
+
+func _do() -> void:
+	if status.visible:
+		status.main_act()
+	elif current == "edicts" and EdictPanel.act(scene.the_run, edict_state):
+		scene.refresh()
+	elif current == "companions":
+		(_body.get_child(0) as LordPeople).main_act()
 
 
 # ── 다시 그리기 ───────────────────────────────────────
@@ -292,199 +359,61 @@ func refresh() -> void:
 	level_badge.show_run(run)
 	_show_mask()
 	var news: Array[String] = run.menu_news()
+	var up: bool = window_up()
 	for id: String in item_buttons:
 		(_dots[id] as Control).visible = news.has(id) and current != id
-		(item_buttons[id] as Button).set_pressed_no_signal((window.visible or status.visible) and current == id)
-	(_dots["lord"] as Control).visible = not news.is_empty() and not window.visible and not status.visible
+		(item_buttons[id] as Button).set_pressed_no_signal(up and current == id)
+	(_dots["lord"] as Control).visible = not news.is_empty() and not up
+	_dim.visible = up
+	_items_box.visible = _expanded and not up  # 창이 뜨면 머리의 탭이 대신함
 	if status.visible:
+		status.position = _center_spot()
 		status.refresh()
 	if not window.visible:
 		return
-	for child in _content.get_children():
-		_content.remove_child(child)
-		child.queue_free()
-	_title.text = {"inventory": "인벤토리", "edicts": "칙령 제단", "companions": "동료", "party": "파티"}.get(current, "")
-	var altar: bool = current == "edicts"  # 칙령 창만 낮에도 어두운 제단 (C-295)
-	window.add_theme_stylebox_override("panel", EdictPanel.window_style() if altar else CozyTheme.window(10.0))
-	_band.add_theme_stylebox_override("panel", EdictPanel.band_style() if altar else StyleBoxEmpty.new())
-	_title.add_theme_color_override("font_color", MoonTheme.INK if altar else CozyTheme.INK)
-	for look: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-		if altar:
-			_close_button.add_theme_color_override(look, MoonTheme.INK)
-		else:
-			_close_button.remove_theme_color_override(look)
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if current in ["companions", "party"] else HORIZONTAL_ALIGNMENT_LEFT  # 동료 · 파티 창은 제목 가운데 (C-112 · C-168)
+	window.position = _center_spot()
+	for box: Control in [_frame, _body]:
+		for child in box.get_children():
+			if child != _body:
+				box.remove_child(child)
+				child.queue_free()
+	var head: PanelContainer = make_head(current, "LordWindowClose")
+	_title = head.find_child("Title", true, false)
+	_frame.add_child(head)
+	_frame.move_child(head, 0)
 	match current:
 		"inventory":
-			_fill_inventory()
+			_body.add_child(LordBag.new().setup(scene, bag_state))
 		"edicts":
-			EdictPanel.build(_content, run, edict_state, func() -> void:
+			var page := VBoxContainer.new()
+			_body.add_child(page)
+			EdictPanel.build(page, run, edict_state, func() -> void:
 				run.see_menu("edicts")
 				scene.refresh(), false)
 		"companions":
-			_fill_companions()
+			_body.add_child(LordPeople.new().setup(scene, people_state))
 		"party":
 			_fill_party()
-	_fit_window.call_deferred()
 
 
-func _fit_window() -> void:
-	if not is_instance_valid(window):
-		return
-	var view: Vector2 = size
-	_scroll.custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, view.y * (0.78 if current in ["edicts", "party"] else 0.7))  # 칙령 창은 한눈에 다 보이게
-	var fits: bool = _scroll.custom_minimum_size.y >= _content.get_combined_minimum_size().y
-	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fits else ScrollContainer.SCROLL_MODE_AUTO  # 다 들어가면 막대 자리를 안 남김
-	window.reset_size()
-	window.position = _center_spot(window.size)
+## 창 머리 (상태창도 같이 씀)
+func make_head(id: String, close_name: String) -> PanelContainer:
+	return LordLook.head(id, scene.the_run.menu_news(), _go, close_name, func() -> void:
+		close()
+		refresh())
 
 
 # ── 창 내용 ───────────────────────────────────────────
 
-## 인벤토리: 물건 · 안 낀 장비 · 설계도 · 귀중품. 칸 그리드, 마우스 = 이름 · 효과 툴팁
-func _fill_inventory() -> void:
-	var run: RunState = scene.the_run
-	var t: TerritoryLogic = scene.terr
-	var goods: Array[Dictionary] = []
-	var valuables: Array[Dictionary] = []
-	var counts: Dictionary = {}
-	for source: Dictionary in [run.inventory, t.items]:
-		for item_id: String in source:
-			if int(source[item_id]) > 0:
-				counts[item_id] = int(counts.get(item_id, 0)) + int(source[item_id])
-	for item_id: String in counts:
-		var path: String = "res://data/items/%s.tres" % item_id
-		var item: ItemData = load(path) if ResourceLoader.exists(path) else null
-		var cell: Dictionary = {"key": "item:" + item_id, "icon": item_id, "name": item.display_name if item != null else Goods.title(item_id), "count": int(counts[item_id]),
-			"tip": item.description if item != null else ""}
-		if item != null and item.kind == ItemData.Kind.VALUABLE:
-			cell.tip = "%s\n[color=#c8b88a]팔면 금화 %d[/color]" % [cell.tip, item.price] if item.price > 0 else cell.tip
-			valuables.append(cell)
-		else:
-			goods.append(cell)
-	var worn: Array = []
-	for unit_id: String in run.gear_rack.equipped:
-		worn.append_array(Dictionary(run.gear_rack.equipped[unit_id]).values())
-	var spare: Array[Dictionary] = []
-	for g: Dictionary in run.gear_rack.gear:
-		if worn.has(g.uid):
-			continue
-		var data: EquipmentData = GearRack.gear_data(g)
-		var tip: String = SLOT_NAMES.get(GearRack.slot_key(data), "")
-		if data.slot == EquipmentData.Slot.ACCESSORY:
-			tip += "\n" + String(RunState.TRINKET_TEXT.get(data.option, ""))
-		spare.append({"key": "gear:%d" % int(g.uid), "icon": "accessory" if data.slot == EquipmentData.Slot.ACCESSORY else "", "name": run.gear_rack.gear_name(g), "count": 1, "tip": tip})
-	var plans: Array[Dictionary] = []
-	for building_id: String in t.blueprints:
-		var b: BuildingData = TerritoryLogic.building_data(building_id)
-		plans.append({"key": "plan:" + building_id, "name": b.display_name if b != null else building_id, "count": 1,
-			"tip": "설계도: 이 건물을 지을 수 있음 (영지에 하나)"})
-	var any: bool = false
-	for section: Array in [["물건", goods], ["장비 (안 낀 것)", spare], ["설계도", plans], ["귀중품", valuables]]:
-		var cells: Array[Dictionary] = section[1]
-		if cells.is_empty():
-			continue
-		any = true
-		_label(section[0], 13, Color(1.0, 0.85, 0.5))
-		var grid := GridContainer.new()
-		grid.name = "Inventory_" + {"물건": "goods", "장비 (안 낀 것)": "gear", "설계도": "plans", "귀중품": "valuables"}[section[0]]
-		grid.columns = 5
-		grid.add_theme_constant_override("h_separation", 4)
-		grid.add_theme_constant_override("v_separation", 4)
-		for cell: Dictionary in cells:
-			grid.add_child(_cell(cell))
-		_content.add_child(grid)
-	if not any:
-		_label("가진 물건이 없어요.", 13, Color(1, 1, 1, 0.6))
-
-
-func _cell(cell: Dictionary) -> Button:
-	var button := Button.new()
-	button.name = "Cell_" + String(cell.key).replace(":", "_")
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(76, 44)
-	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 13)
-	button.text = "%s%s" % [cell.name, "\n×%d" % int(cell.count) if int(cell.count) > 1 else ""]
-	if LootGrid.put_icon(button, String(cell.get("icon", ""))):  # 아이템 그림 (C-095): 위에 그림, 아래 이름
-		button.custom_minimum_size = Vector2(76, 76)
-	var tip: String = "[b]%s[/b]%s" % [cell.name, "\n" + String(cell.tip) if String(cell.tip) != "" else ""]
-	scene.tip_on(button, String(cell.key), func() -> String: return tip)
-	return button
-
-
-## 파티 창 (C-168): 밤 파티 고르기 부품 (출발 준비 ①과 같음). 오른쪽 클릭 · 미라벨 칸 = 상태창
+## 파티 창 (C-168): 밤 파티 고르기 부품 (출발 준비 ①과 같음). 오른쪽 클릭 · 미라벨 = 상태창
 func _fill_party() -> void:
 	var picker := PartyPicker.new().setup(scene.the_run, scene.tip_on)
+	picker.size = LordLook.BODY
+	picker.custom_minimum_size = LordLook.BODY
 	picker.status_requested.connect(func(unit_id: String) -> void: show_status(unit_id))
-	picker.changed.connect(func() -> void:
-		scene.refresh()
-		_fit_window.call_deferred())
-	_content.add_child(picker)
+	picker.changed.connect(func() -> void: scene.refresh())
+	_body.add_child(picker)
 	GameStore.now.first("first_party")  # 처음 파티 창 (class_name 스크립트라 오토로드 이름 대신 경로)
-
-
-## 동료 창: 맨 위 탭 「동료 n」 · 「관리인 n」 + 별 등급 카드 격자 (한 줄 5장, C-112). 카드를 누르면 상태창 (C-093)
-## 동료 카드 창 (C-275): 탭 「동료 n · 관리인 n」 + 별 등급 카드 (한 줄 5장). 동료 카드 = 장비창 (무기 고르기가 펼쳐진 상태창), 관리인 카드 = 상태창 정보
-func _fill_companions() -> void:
-	var run: RunState = scene.the_run
-	var t: TerritoryLogic = scene.terr
-	var sups: Array[String] = CompanionCards.supervisor_ids(run, t)
-	var hunters: Array[String] = CompanionCards.hunter_ids(run)
-	var is_sup: bool = _comp_tab == "sup"
-	var tabs := HBoxContainer.new()
-	tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	tabs.add_theme_constant_override("separation", 6)
-	for entry: Array in [["hunter", "동료 %d" % hunters.size()], ["sup", "관리인 %d" % sups.size()]]:
-		var tab := Button.new()
-		tab.name = "CompTab_" + String(entry[0])
-		tab.text = String(entry[1])
-		tab.toggle_mode = true
-		tab.focus_mode = Control.FOCUS_NONE
-		tab.custom_minimum_size = Vector2(110, 30)
-		tab.set_pressed_no_signal(_comp_tab == entry[0])
-		var key: String = entry[0]
-		tab.pressed.connect(func() -> void:
-			_comp_tab = key
-			refresh())
-		tabs.add_child(tab)
-	_content.add_child(tabs)
-	var ids: Array[String] = sups if is_sup else hunters
-	if ids.is_empty():  # 동료가 하나도 없어도 창은 열림 (C-115)
-		var empty: Label = _label("아직 관리인이 없습니다" if is_sup else "아직 동료가 없습니다", 14, Color(1, 1, 1, 0.8))
-		empty.name = "CompanionsEmpty"
-		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var how: Label = _label("밤에 길 잃은 사람을 데려오면 만날 수 있어요" if is_sup else "동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", 13, Color(1, 1, 1, 0.6))
-		how.name = "CompanionsHow"
-		how.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		return
-	var grid := GridContainer.new()
-	grid.name = "CompanionCards"
-	grid.columns = 5
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 16)
-	var pad := MarginContainer.new()  # ★이 카드 위에 걸쳐서 위 여백
-	pad.add_theme_constant_override("margin_top", 10)
-	pad.add_child(grid)
-	for id: String in ids:
-		var info: Dictionary = CompanionCards.info_supervisor(t, id) if is_sup else CompanionCards.info_hunter(run, t.rules, id)
-		if not is_sup and (run.party_pick.has(id) or run.prologue_mates().has(id)):
-			info.name = "⚔ " + String(info.name)  # 밤 파티에 든 동료 (C-168, 넣고 빼기는 파티 창)
-		var face: Texture2D = PortraitArt.supervisor(id, String(info.master), String(info.fit)) if is_sup else PortraitArt.hunter(id, String(info.named), String(info.job))
-		var button: Button = CompanionCards.make_card(info, face)
-		var tip: String = CompanionCards.tip(info)
-		scene.tip_on(button, "card:" + id, func() -> String: return tip)
-		if Units.exists(id):  # 유닛 데이터가 있는 사람만 (무작위 관리인은 전투 유닛이 없음)
-			button.pressed.connect(func() -> void: show_status(id, "" if is_sup else "weapon", 0, true))
-		if is_sup:
-			grid.add_child(button)
-		else:  # 낮 일 · 잠자리 (C-195): 바꾸면 지도도 같이 (큰 창과 같은 길)
-			var cell := VBoxContainer.new()
-			cell.add_child(button)
-			cell.add_child(CompanionCards.duty_row(run, id, scene.refresh))
-			grid.add_child(cell)
-	_content.add_child(pad)
-	_content.add_child(CompanionCards.legend())
 
 
 # ── 만들기 도우미 ─────────────────────────────────────
@@ -492,38 +421,20 @@ func _fill_companions() -> void:
 func _build_window() -> void:
 	window = PanelContainer.new()  # 밝은 종이 (C-217)
 	window.theme = CozyTheme.theme()
-	window.add_theme_stylebox_override("panel", CozyTheme.window(10.0))
+	window.add_theme_stylebox_override("panel", CozyTheme.window(LordLook.FRAME))
 	window.mouse_filter = Control.MOUSE_FILTER_STOP
 	window.name = "LordWindow"
 	window.visible = false
+	window.custom_minimum_size = LordLook.WINDOW
+	window.size = LordLook.WINDOW
 	add_child(window)
-	var inner := VBoxContainer.new()
-	inner.custom_minimum_size = Vector2(420, 0)
-	window.add_child(inner)
-	_band = PanelContainer.new()
-	inner.add_child(_band)
-	var head := HBoxContainer.new()
-	_band.add_child(head)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 17)
-	_title.add_theme_color_override("font_color", CozyTheme.INK)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_title)
-	var x := Button.new()
-	x.name = "LordWindowClose"
-	_close_button = x
-	x.text = "✕"
-	x.flat = true
-	x.focus_mode = Control.FOCUS_NONE
-	x.pressed.connect(func() -> void: open(current))  # 같은 창 다시 = 닫기 (작은 동그라미는 남음)
-	head.add_child(x)
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	inner.add_child(_scroll)
-	_content = VBoxContainer.new()
-	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_content.add_theme_constant_override("separation", 6)
-	_scroll.add_child(_content)
+	_frame = DayKit.column(6)
+	window.add_child(_frame)
+	_body = Control.new()
+	_body.name = "LordBody"
+	_body.custom_minimum_size = LordLook.BODY
+	_body.clip_contents = true
+	_frame.add_child(_body)
 
 
 func _round(icon_id: String, s: float) -> Button:
@@ -541,15 +452,12 @@ func _round(icon_id: String, s: float) -> Button:
 	return button
 
 
-func _caption(text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", 13)
-	label.add_theme_color_override("font_color", TerritoryHud.CLOCK_CREAM)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	label.add_theme_constant_override("outline_size", 3)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label
+## 동그라미 옆 이름: 밝은 종이 딱지. 눌러도 그 창이 열림
+func _caption(text: String, id: String) -> Button:
+	var b: Button = DayKit.button(text, "tab", func() -> void: open(id), "LordName_" + id)
+	b.custom_minimum_size = Vector2(92, 34)
+	b.add_theme_font_size_override("font_size", DayKit.HEAD)
+	return b
 
 
 ## 동그라미 오른쪽 위 빨간 ●
@@ -566,17 +474,3 @@ func _dot(button: Button, s: float) -> Label:
 	dot.visible = false
 	button.add_child(dot)
 	return dot
-
-
-func _label(text: String, font_size: int, color: Color) -> Label:
-	return _label_in(_content, text, font_size, color)
-
-
-func _label_in(box: Container, text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", CozyTheme.ink(color))
-	box.add_child(label)
-	return label

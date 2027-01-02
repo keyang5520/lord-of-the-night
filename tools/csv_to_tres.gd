@@ -38,7 +38,7 @@ const COLORS: Dictionary = {
 const GROWTH_BY_APTITUDE: Dictionary = {"S": [10, 2], "A": [8, 2], "B": [7, 1], "C": [5, 1]}
 const LORD_GROWTH: Array = [12, 2]
 ## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
-const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.0, "berserker": 0.5}
+const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.5, "berserker": 0.5}
 const LORD_DEF_GROWTH: float = 0.5
 const DEFAULT_DEF_GROWTH: float = 1.0 / 3.0
 ## 고유 스킬 강화판 id 접미사와 그 레벨 (progression.md 4장 고비 레벨)
@@ -1368,6 +1368,9 @@ func _make_quest(row: Dictionary) -> void:
 	q.day_from = int(row.day_from)
 	q.rare = row.rare == "true"
 	q.text = row.text
+	q.where = String(row.get("where", ""))
+	if q.where == "" and q.kind != "recruit":
+		_error("의뢰 %s: where(어디서)가 비었음" % row.id)
 	q.grade = clampi(int(row.get("grade", "1")) if String(row.get("grade", "")).is_valid_int() else 1, 1, 4)  # 난이도 💀1~4 (C-141 6장)
 	if q.kind == "recruit":  # 영입 쪽지 (C-123)
 		q.recruit = row.recruit

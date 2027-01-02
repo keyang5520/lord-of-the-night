@@ -11,4 +11,4 @@ grade = 3
 tags = PackedStringArray("shadow")
 value = 50.0
 value2 = 2.0
-effect_text = "「마을이 믿는 말」 (낮의 물음에 첫날 핑계와 같게 대답한 수)이 2 이상이면 밤에 오르는 의심 절반"
+effect_text = "「마을의 믿음」 (낮에 묻는 사람에게 첫날 핑계와 똑같이 대답할 때마다 +1)이 2 이상이면 밤에 오르는 의심 절반"

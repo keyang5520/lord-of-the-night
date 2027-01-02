@@ -336,7 +336,7 @@ func _run() -> void:
 			lab_path.append(gs.first_guide.ring_rect().get_center().round())
 			await _click(lab_path[-1])
 		await _frames_n(4)
-	_check(t.research.current == "bellows", "고리만 따라 눌러 「풀무」 시작 %s" % [lab_path])
+	_check(t.research.current == "bellows", "고리만 따라 눌러 「대장간 불 피우기」 시작 %s" % [lab_path])
 	if is_instance_valid(scene.research_screen):
 		scene.research_screen.close()
 		await _frames_n(6)

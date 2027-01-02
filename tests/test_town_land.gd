@@ -45,8 +45,8 @@ func _test_start() -> void:
 	_check(t.book.people.map(sig) == other.book.people.map(sig), "언제 시작해도 셋은 같음 (나이 · 피 맛 · 특성 · 솜씨)")
 	var village: Array = t.buildings.map(func(b: Dictionary) -> String: return "%s%s" % [b.id, "" if b.days_left == 0 else "(짓는 중)"])
 	_check(village == ["carpenter"] and t.map.castle_rect().size == Vector2i(6, 6), "시작 마을: 영주 집 3×3 + 건축소만, 창고 없음 (C-063) (%s)" % [village])
-	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.capacity("wood") == 40 and t.food == t.rules.start_bread and t.kitchen.store_total(Logistics.CASTLE) == 8 and t.logistics.stock("grain") == 15,
-		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 40 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
+	_check(t.wood == 35 and t.stone == 20 and t.gold == 40 and t.logistics.capacity("wood") == 150 and t.food == t.rules.start_bread and t.kitchen.store_total(Logistics.CASTLE) == 8 and t.logistics.stock("grain") == 15,
+		"시작 나무 35 · 돌 20 · 금화 40 (C-023), 나무 상한 = 영주 집 150 (C-063: 창고 없음), 세바스의 빵 8인분은 영주 집에 · 곡식 15 (C-130)")
 	_check(not t.todo_met({"check": "build", "arg": "hovel"}), "시작 움막은 할 일 「짓기」에 안 셈")
 	_check(t.blood_cap() == 100, "피 상한 = 영주 집 1레벨 100 (C-022)")
 	_check(BuildingLevels.stage_up_text(t) == "2단계: 영지민 12 + 피 24 + 판자 15 + 벽돌 15 + 강적 1", "승급 조건 1 → 2: %s (buildings.md 3장)" % BuildingLevels.stage_up_text(t))
@@ -326,7 +326,7 @@ func _test_start_builder() -> void:
 	rules.start_builder = true
 	var t := _open(TerritoryLogic.new(load("res://data/territory/home_ruins.tres"), rules))
 	var shop: Dictionary = t.buildings.filter(func(b: Dictionary) -> bool: return b.id == "carpenter").front()
-	_check(t.buildings.size() == 1 and t.logistics.capacity("wood") == 40 and t.logistics.capacity("stone") == 40, "건물은 건축소 하나 (영주 집은 지도) · 상한 = 영주 집 기본 40")
+	_check(t.buildings.size() == 1 and t.logistics.capacity("wood") == 150 and t.logistics.capacity("stone") == 120, "건물은 건축소 하나 (영주 집은 지도) · 상한 = 영주 집 기본 150 · 120")
 	_check(t.residents == 1, "06:00 영지민 1명 (%d)" % t.residents)
 	var p: Dictionary = t.book.people[0]
 	_check(p.name == "토빈" and p.gender == "m" and int(p.skills.get("build", 0)) == 2 and p.skills.size() == 1, "토빈 · 남 · 건축 ★2 하나 (%s %s)" % [p.name, p.skills])

@@ -162,7 +162,7 @@ func _behind_window(ring: Variant) -> bool:
 		return false
 	if ring is Callable and scene.smithy_led and top == scene.smithy_screen:  # 대장간 안내 (SmithyGuide): 대장간 창 안을 따라감
 		return false
-	if ring is Callable:  # 그 밖에 창 안을 가리키는 움직이는 고리는 연구 창의 「농사」 · 「풀무」뿐 (OpeningFlow.study_ring)
+	if ring is Callable:  # 그 밖에 창 안을 가리키는 움직이는 고리는 연구 창의 「농사」 · 「대장간 불 피우기」뿐 (OpeningFlow.study_ring)
 		return top != scene.research_screen or not OpeningQuest.STUDY_STEPS.has(String(scene.the_run.opening.current(false).get("id", "")))
 	return not top.find_children(String(ring), "Control", true, false).any(func(c: Control) -> bool: return c.is_visible_in_tree())
 
@@ -418,7 +418,7 @@ func covers(opening_id: String) -> bool:
 func _fill(text: String) -> String:
 	if not text.contains("{"):
 		return text
-	var id: String = String({"h_yard_up": "lumber_yard", "h_wood": "hovel", "h_hut_up": "hovel", "h_canteen": "canteen", "h_canteen_up": "canteen", "h_storage": "storehouse"}.get(String(step.id), ""))
+	var id: String = String({"h_yard_up": "lumber_yard", "h_wood": "hovel", "h_hut_up": "hovel", "h_canteen": "canteen", "h_canteen_up": "canteen", "h_storage": "storehouse"}.get(String(step.get("id", "")), ""))
 	var site: Dictionary = _first_new(id)
 	var ruin: Dictionary = _near_ruin()
 	return text.format({"ruin": _t.loot_text(ClearWork.ruin_loot(ruin)) if not ruin.is_empty() else "", "tree": _t.loot_text(_t.rules.clear_yield.F), "rock": _t.loot_text(_t.rules.clear_yield.R),
@@ -518,15 +518,22 @@ func _on_new_step(s: Dictionary) -> void:
 		scene.set_speed(int(s.get("speed", 1)))
 	var lines: Array[String] = _pending_say.duplicate()
 	_pending_say.clear()
-	for line: String in _lines(s.get("say", [])):
-		lines.append(_fill(line))
+	lines.append_array(filled(s.get("say", [])))
 	if not lines.is_empty():
 		_gs().first_guide.say(lines)
 
 
 ## 꼭 따라가기 한 단계를 해냄: 움막 완공 → 노숙하던 첫 건축공이 그 움막에 들어감 (C-076 ②-끝, 미리 다른 집에 넣었으면 그대로) · done_say
 func _on_step_done(s: Dictionary) -> Array[String]:
-	return _lines(s.get("done_say", []))
+	return filled(s.get("done_say", []))
+
+
+## 표의 대사를 화면에 낼 글로: {tree} · {ruin} 같은 빈칸을 모두 실제 값으로. 표의 대사 (say · done_say)는 반드시 이 길로 (소스 조각이 새지 않게)
+func filled(raw: Array) -> Array[String]:
+	var out: Array[String] = []
+	for line: String in _lines(raw):
+		out.append(_fill(line))
+	return out
 
 
 func _lines(raw: Array) -> Array[String]:

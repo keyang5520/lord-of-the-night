@@ -40,7 +40,7 @@ func _village_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 			raid.reason = "이미 털었음"
 		options.append(raid)
 		if data != null:
-			options.append(_option("occupy", "점령한다 (전투 %d번 · 이기면 내 마을%s)" % [data.occupy_battles.size(), ""]))
+			options.append(_option("occupy", "점령한다 (한 전투에 웨이브 %d · 이기면 내 마을%s)" % [data.occupy_battles.size(), ""]))
 		options.append(_option("pass", "지나간다"))
 		return
 	var vid: String = night.village_id(night.site)
@@ -296,7 +296,7 @@ func pin_options() -> Array[Dictionary]:
 	if pin.kind == "core":
 		if not bool(pin.get("finale_started", false)):
 			var realm: String = night.site_realm(night.site)
-			options.append(_option("finale", "결전을 시작한다 (연속 전투 3 · 돌아갈 수 없음)"))
+			options.append(_option("finale", "결전을 시작한다 (성벽 · 안뜰은 웨이브로 → 영주 · 돌아갈 수 없음)"))
 			var surrender: Dictionary = _option("surrender", "항복을 권한다 (성벽을 건너뛰고 안뜰부터)")
 			if night.surrender_block(realm) != "":
 				surrender.enabled = false
@@ -331,7 +331,7 @@ func _battle_options(pin: Dictionary, options: Array[Dictionary]) -> void:
 	var index: int = int(pin.index)
 	var left: int = (pin.battles as Array).size() - index
 	if index == 0:  # 도착하면 곧장 전투라 보통은 안 보임 (중단 저장에서 이어 왔을 때만)
-		options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (전투 %d번)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind == "siege" else "")))
+		options.append(_option("fight", String(pin.fight_label)) if pin.has("fight_label") else _option("fight", "전투" + (" (웨이브 %d)" % (pin.battles as Array).size() if (pin.battles as Array).size() > 1 and pin.kind == "siege" else "")))
 		if night.can_instant(pin):  # 즉결 (C-163): 도착 → [싸운다] / [즉결]
 			if not pin.has("fight_label"):
 				options[-1].label = String(options[-1].label).replace("전투", "싸운다")
@@ -691,8 +691,78 @@ func _option(id: String, label: String) -> Dictionary:
 	return {"id": id, "label": label, "enabled": true, "reason": ""}
 
 
-## pin_options()의 id를 실행. 결과 문장
-func act(option: String) -> String:
+## 이 선택에 붙는 짧은 손놀이 {kind, look} ({} = 없음): 고르기만 하던 일 가운데 손맛이 어울리는 것만
+func hand_play(option: String) -> Dictionary:
+	var night: NightMapLogic = _n()
+	var pin: Dictionary = night.pin_here()
+	var verb: String = option.get_slice(":", 0)
+	match verb:
+		"gather":
+			var row: Array = HandPlay.GATHER.get(option.get_slice(":", 1), ["pick", "herb"])
+			return {"kind": row[0], "look": row[1]}
+		"open":
+			return {"kind": "lock", "look": "chest"}
+		"spring":
+			return {"kind": "hold", "look": "spring"}
+		"drink":
+			return {"kind": "hold", "look": "blood"}
+		"free":
+			return {"kind": "tie", "look": "free"}
+		"choice":
+			var fx: Dictionary = choice_effects(option)
+			if fx.has("captive"):
+				return {"kind": "tie", "look": "bind"}
+			if night.staged(fx.get("blood", 0)) > 0 and not String(pin.get("event", "")).begins_with("traveler_"):
+				return {"kind": "hold", "look": "blood"}
+	return {}
+
+
+## 글 사건 선택지의 효과 ({} = 글 사건이 아님)
+func choice_effects(option: String) -> Dictionary:
+	var ev: NightEventData = event(String(_n().pin_here().get("event", "")))
+	var i: int = int(option.get_slice(":", 1))
+	return ev.choices[i].effects if ev != null and option.begins_with("choice:") and i < ev.choices.size() else {}
+
+
+## 손놀이를 잘한 만큼 더 받는 것. 기본 양은 이미 받은 뒤라 덜 받는 일은 없음. 글 ("" = 없음)
+func _skill_bonus(option: String, play: Dictionary, before: Dictionary, heal: int, skill: float) -> String:
+	var night: NightMapLogic = _n()
+	if play.is_empty() or skill < 0.5:
+		return ""
+	var share: float = night.rules.hand_play_bonus * skill
+	if option == "spring":
+		var more: int = roundi((night.party_heal_pct - heal) * share)
+		night.party_heal_pct += more
+		return "파티 HP +%d%%" % more
+	var key: String = option.get_slice(":", 1) if option.begins_with("gather:") else ("blood" if String(play.look) == "blood" else "gold")
+	var got: int = int(night.loot.get(key, 0)) - int(before.get(key, 0))
+	if key == "blood":
+		if got <= 0:
+			return ""
+		var drop: int = maxi(roundi(got * share), 1)
+		night.gain_drink(drop)
+		return "피 +%d" % drop
+	var extra: int = maxi(roundi(got * share), 1) if got > 0 else roundi(night.rules.hand_play_gold * skill)
+	add_loot(key, extra)
+	return "%s +%d" % [night.item_name(key), extra]
+
+
+## pin_options()의 id를 실행. skill = 손놀이 점수 0~1 (0 = 안 함 · 건너뜀). 결과 문장
+func act(option: String, skill: float = 0.0) -> String:
+	var play: Dictionary = hand_play(option) if skill > 0.0 else {}
+	var before: Dictionary = _n().loot.duplicate()
+	var heal: int = _n().party_heal_pct
+	var text: String = _do(option)
+	if text == "" or _n().is_waiting_battle():
+		return text
+	var more: String = _skill_bonus(option, play, before, heal, skill)
+	if more != "":
+		_n().message.emit("솜씨가 좋아 더 챙겼습니다: " + more)
+		_n().changed.emit()
+	return text
+
+
+func _do(option: String) -> String:
 	var night: NightMapLogic = _n()
 	var pin: Dictionary = night.pin_here()
 	if pin.is_empty() or night.returned or night.is_waiting_battle():

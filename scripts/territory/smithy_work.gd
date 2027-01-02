@@ -59,7 +59,7 @@ static func smithy_efficiency(t: TerritoryLogic) -> float:
 
 
 ## 지금 만들 수 있는 장비 (대장간 제작, 재질 단계 ≤ 영지 단계)
-## 무기 재질 (C-056): 1 철 · 2 강철 = 제련소 + 연구 「강철 단조」 (C-280) · 3 드워프강 = 화덕장이 명품 또는 드워프식 용광로
+## 무기 재질 (C-056): 1 철 · 2 강철 = 제련소 + 연구 「강철 무기 만들기」 (C-280) · 3 드워프강 = 화덕장이 명품 또는 드워프식 용광로
 static func material_open(t: TerritoryLogic, tier: int) -> bool:
 	match tier:
 		1:

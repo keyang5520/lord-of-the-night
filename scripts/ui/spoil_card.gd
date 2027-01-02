@@ -25,7 +25,7 @@ const EDICT_ICONS: Dictionary = {
 	"dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold", "guild_charter": "servants", "hungry_night": "food",
 	"iron_curfew": "demolish", "kneel": "royal_medal", "legion_of_dread": "dispatch", "lord_of_thirst": "blood", "mirror_edict": "silver_shard",
 	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "dispatch", "outside_dawn": "fatigue",
-	"practiced_cough": "herb", "quiet_hand": "select", "rumor_master": "suspicion", "shadow_lord": "fatigue", "sharp_fangs": "wolf_fang",
+	"practiced_cough": "herb", "quiet_hand": "select", "rumor_master": "suspicion", "sharp_fangs": "wolf_fang",
 	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "willing_tribute": "gold_ring", "wind_excuse": "smoke_bomb",
 }
 const KIND_ICONS: Dictionary = {"decree": "orders", "refine": "whetstone", "blueprint": "old_map_piece", "trinket": "accessory", "visitor": "companion", "skill": "special"}

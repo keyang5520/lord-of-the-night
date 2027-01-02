@@ -197,8 +197,9 @@ func _build_ui() -> void:
 	legend.text = (RING_LEGEND if _night.ringed else LEGEND) if _mat == "" else MARK_LEGEND + "\n" + _material_line()
 	if _mat == "" and _run.in_act2():  # 땅 카드가 왼쪽 아래를 쓸 수 있어 지도 위 한 줄을 여기로
 		legend.text += "   ·   " + FAMILIAR_LEGEND
-	legend.add_theme_font_size_override("font_size", 13)
-	legend.add_theme_color_override("font_color", CozyTheme.INK2 if _cozy() else MoonTheme.INK2)
+	legend.add_theme_font_override("font", ThemeDB.fallback_font)  # 픽셀 글꼴은 긴 설명을 읽기 어려움
+	legend.add_theme_font_size_override("font_size", 13 if _run.in_act2() else 15)
+	legend.add_theme_color_override("font_color", CozyTheme.INK if _cozy() else MoonTheme.INK)
 	legend.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(legend)
 	for i in ZOOM_NAMES.size():

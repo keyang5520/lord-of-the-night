@@ -304,7 +304,11 @@ extends Resource
 ## 지도 능력 스위치 (C-205): false = 영주 지도 능력 5 · 모험가 지도 능력을 꺼 둠 (버튼 · 단축키 · 출발 준비 능력 줄이 안 보이고 규칙이 안 걸림). true면 예전 그대로
 ## 꺼진 동안 밤의 전리품 후보 · 짓기 목록에서 빠지는 것 (효과가 지도 능력 · 선제 시작에만 걸린 칙령 · 건물. 데이터는 그대로)
 ## 밤에 나가서 벌어 오는 영지 피의 비율 (C-321): 전투 · 나그네 · 글 이벤트 · 숨은 자리의 피, 챙겨 간 것보다 많이 남은 지닌 피에 곱함. 1 = 다 받음 · 0 = 밤에는 안 들어옴
-@export var night_blood_mult: float = 0.4
+@export var night_blood_mult: float = 0.5
+## 손놀이 (채집 · 상자 · 샘 · 포로): 길이 (초) · 다 맞히면 더 받는 비율 · 양이 없는 일 (포로 · 사슬)에서 더 줍는 금화
+@export var hand_play_seconds: float = 8.0
+@export var hand_play_bonus: float = 0.3
+@export var hand_play_gold: int = 6
 ## 채집 핀: 하나 골라 많이 "아이템:수|…" (C-004 임시). 방향마다 다름 (C-320), 영지 없는 자리는 gather_options
 @export var gather_options: String = "wood:12|herb:4"
 @export var gather_by_realm: Dictionary = {"west": "herb:6|meat:3|moon_herb:2", "east": "grain:10|gold:20|alch_oil:2",

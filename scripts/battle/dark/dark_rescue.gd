@@ -292,6 +292,9 @@ func _draw_lesson() -> void:
 	for target in lesson_targets():
 		var from: Vector2 = origin + view.to_view(view.seat(target)) - Vector2(0.0, 18.0)
 		draw_arc(from, 38.0 + sin(_t * 5.0) * 3.0, 0.0, TAU, 40, DarkHud.GOLD, 3.0)
+		if runner.learning == "dh_tether":
+			_draw_throw_way(target, from)
+			continue
 		if runner.learning != "dh_whisper":
 			continue
 		var out: Vector2 = target.pos
@@ -303,7 +306,28 @@ func _draw_lesson() -> void:
 			draw_line(to, to + Vector2.LEFT.rotated(side) * 18.0, Color(DarkHud.GOLD, 0.9), 3.0)
 
 
-## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 = 횃불 든 적 · 서약의 잔 = 피를 내줄 동료 · 박쥐 장막 = 횃불 든 적 모두 · 피의 가호 = 가장 다친 동료
+## 내던지기를 배울 때: 줄지어 선 적 쪽으로 날아갈 길 (금색) + 반대로 당기는 길 (점선, 흰 점이 끄는 쪽으로 흐름)
+func _draw_throw_way(target: DarkUnit, from: Vector2) -> void:
+	var view: DarkStageView = scene.stage_view
+	var aim: Vector2 = Vector2.ZERO
+	var near: float = INF
+	for unit in scene.battle.stage_units:  # 가장 가까운 다른 적 쪽으로
+		if unit != target and not unit.is_ally() and unit.on_stage() and unit.pos.distance_to(target.pos) < near:
+			near = unit.pos.distance_to(target.pos)
+			aim = view.to_view(unit.pos) - view.to_view(target.pos)
+	if aim == Vector2.ZERO:
+		return
+	var way: Vector2 = aim.normalized()
+	var back: Vector2 = from - way * 150.0
+	draw_dashed_line(from - way * 44.0, back, Color(DarkHud.SILVER_HI, 0.85), 3.0, 12.0)
+	draw_circle((from - way * 44.0).lerp(back, fmod(_t / 1.1, 1.0)), 6.0, Color.WHITE)
+	var to: Vector2 = from + way * maxf(aim.length() + 40.0, 110.0)
+	draw_line(from + way * 44.0, to, Color(DarkHud.GOLD, 0.85), 4.0)
+	for side: float in [-2.6, 2.6]:
+		draw_line(to, to + way.rotated(side) * 20.0, DarkHud.GOLD, 4.0)
+
+
+## 배우는 스킬이 들을 사람들 (금색 고리): 속삭임 = 거미줄 안의 적 하나 · 돌아보지 마 = 달아나는 적 모두 · 불씨 삼키기 · 피안개 = 횃불 든 적 · 내던지기 = 맨 앞의 적 · 서약의 잔 = 피를 내줄 동료 · 박쥐 장막 = 횃불 든 적 모두 · 피의 가호 = 가장 다친 동료
 func lesson_targets() -> Array[DarkUnit]:
 	var logic: DarkBattleLogic = scene.battle
 	var out: Array[DarkUnit] = []
@@ -330,7 +354,13 @@ func lesson_targets() -> Array[DarkUnit]:
 			"dh_dread":
 				if unit.fleeing:
 					out.append(unit)
-			"dh_snuff", "dh_veil":
+			"dh_tether":  # 영주 쪽에 가장 가까운 하나: 그 뒤로 줄지어 있음
+				if logic.can_fly(unit):
+					if out.is_empty():
+						out.append(unit)
+					elif unit.pos.x < out[0].pos.x:
+						out[0] = unit
+			"dh_snuff", "dh_veil", "dh_mist":
 				if unit.torch_radius > 0.0 and unit.torch_off <= 0.0:
 					out.append(unit)
 	out.erase(null)

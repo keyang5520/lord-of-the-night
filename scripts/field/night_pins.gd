@@ -611,6 +611,30 @@ func _plain_pin(pin: Dictionary) -> bool:
 		and not ["title", "side", "village_quest", "lane", "guest", "prep", "oath_rescue", "story"].any(func(key: String) -> bool: return pin.has(key))
 
 
+## 받은 의뢰를 할 자리가 오늘 밤 하나도 없을 때 놓을 곳: 성에서 가까운 이름 없는 자리 ("" = 없음)
+func errand_site(row: Dictionary) -> String:
+	var night: NightMapLogic = _n()
+	var best: String = ""
+	var best_cost: Array = []
+	for s: Dictionary in night.map.sites:
+		var at: String = String(s.id)
+		var pin: Dictionary = night.pins.get(at, {})
+		if not String(s.get("kind", "")) in ["trunk", "branch"] or String(s.get("role", "")) != "" or not night.ring_open(at) or not night.site_open(at) or not _plain_pin(pin) or night.site_reserved(at):
+			continue
+		if bool(pin.get("done", false)) or (pin.is_empty() and not night.can_place(at)):
+			continue
+		if String(row.kind) == "fetch" and not Array(night.site_work.gather_list(at)).any(func(entry: String) -> bool: return entry.get_slice(":", 0) == String(row.mat)):
+			continue
+		var wild: bool = String(row.kind) == "kill" and String((row.foes as Array)[0]).begins_with("wolf")
+		var undead: bool = String(row.kind) == "kill" and not wild
+		var wrong: int = 1 if (wild and night.site_realm(at) != "west") or (undead and night.site_realm(at) != "south") else 0
+		var cost: Array = [wrong, absi(int(s.get("trunk_k", s.get("near_k", 0))) - 3), at]
+		if best == "" or cost < best_cost:
+			best = at
+			best_cost = cost
+	return best
+
+
 ## 사연 자리 (C-203 4-3): 1띠 = 그 영지 줄기 1 ~ 5칸 · 2띠 = 8 ~ 14칸의 빈 자리 하나에 전투 핀. 이기면 recruited("story:<id>")
 func _place_stories(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()

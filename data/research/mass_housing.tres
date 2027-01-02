@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_5fv8m")
 id = "mass_housing"
-display_name = "대규모 수용"
+display_name = "여관 짓기"
 glyph = "숙"
 row = 2
 col = 1.2

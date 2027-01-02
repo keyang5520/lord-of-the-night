@@ -52,7 +52,7 @@ func _use(logic: DarkBattleLogic, unit: DarkUnit, id: String, value: float) -> S
 		"ex_brann":
 			var foe: DarkUnit = logic.nearest_foe(unit)
 			logic.add_status(foe, BattleTypes.Status.STUN, STUN_SECONDS)
-			logic.damage(foe, maxi(roundi(unit.data.attack * value), 1), unit, {})
+			logic.damage(foe, maxi(roundi(unit.data.attack * value * logic.dark.deal_mult), 1), unit, {})
 			return "기절"
 		"ex_kas":
 			var foe: DarkUnit = foes[0]
@@ -70,7 +70,7 @@ func _use(logic: DarkBattleLogic, unit: DarkUnit, id: String, value: float) -> S
 				if other.hp < foe.hp:
 					foe = other
 			logic.add_status(foe, BattleTypes.Status.WEAKEN, WEAKEN_SECONDS)
-			logic.damage(foe, maxi(roundi(unit.data.attack * value), 1), unit, {})
+			logic.damage(foe, maxi(roundi(unit.data.attack * value * logic.dark.deal_mult), 1), unit, {})
 			return "약화"
 		"ex_elin":
 			var ours: Array[DarkUnit] = []

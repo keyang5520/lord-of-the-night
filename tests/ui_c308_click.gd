@@ -131,15 +131,16 @@ func _run() -> void:
 	var map: Control = current_scene
 	var list: Node = map.find_child("NightQuests", true, false)
 	print("    ", String(map.quest_lines()).replace("\n", " / "))
-	_check(list.get_child_count() == 1, "평소에는 한 줄")
+	var lines: Callable = func() -> Array: return list.get_children().filter(func(n: Node) -> bool: return n is Button)
+	_check(lines.call().size() == 1 and list.find_child("GuideHead", false, false) != null, "평소에는 「지금 할 일」 한 줄 (받은 의뢰 없음)")
 	await _snap("c308_6_fold")
 	var toggle: Button = map.find_child("QuestButton", true, false) as Button
 	toggle.button_pressed = true
 	await _frames(2)
-	_check(list.get_child_count() == map.quest_rows().size(), "펴면 모두 (%d줄)" % list.get_child_count())
+	_check(lines.call().size() == map.quest_rows().size() and lines.call().size() > 1, "펴면 모두 (%d줄)" % lines.call().size())
 	await _snap("c308_7_open")
 	var go: Button = null
-	for b: Button in list.get_children():
+	for b: Button in lines.call():
 		if go == null and not b.disabled:
 			go = b
 	_check(go != null, "누를 수 있는 줄")

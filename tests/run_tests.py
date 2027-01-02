@@ -76,6 +76,10 @@ def related(paths: list) -> list:
             names.update(table[max(keys, key=len)])
         elif path.startswith("scripts/") or path.startswith("data/"):
             unknown.append(path)
+    linked = {name for tests in table.values() if isinstance(tests, list) for name in tests}
+    lonely = [name for name in pick(["all"]) if name not in linked and name not in ("test_typed_access", "play_act1")]
+    if lonely:  # 평소에 안 돌아 규칙이 바뀌어도 낡은 줄 모르게 됨
+        print("어느 파일에도 안 이어진 테스트 (tests/test_map.json에 넣을 것): " + " · ".join(lonely[:8]))
     if unknown:
         print("관련 테스트를 모르는 파일 (tests/test_map.json에 줄을 넣을 것): " + " · ".join(unknown[:8]))
     return sorted(names)

@@ -265,6 +265,8 @@ var passed_treasure: int = 0
 
 
 var fight: NightFight
+## 받은 의뢰의 자리 · 진행 (목록은 런이 넣음)
+var quests: QuestMarks
 
 
 var pins_maker: NightPins
@@ -287,6 +289,7 @@ func _init(p_map: NightMapData, p_rules: FieldRules = null, p_day: int = 1, p_st
 	fight = NightFight.new(self)
 	pins_maker = NightPins.new(self)
 	site_work = NightSites.new(self)
+	quests = QuestMarks.new(self)
 	ringed = TerritoryRules.act_off("far_land")
 
 
@@ -426,7 +429,7 @@ func site_marked(site_id: String) -> bool:
 
 
 ## 지도에 보이나 (C-085 안개 · C-097): 가 본 자리 + 거기서 길로 2칸 (서 · 짙은 숲은 바로 옆 1칸) + 피 냄새 · 정찰로 드러낸 자리.
-## flags에 남으니 한 번 보인 자리는 1막 동안 계속 보임. 칙령 「그림자 군주」면 다 보임
+## flags에 남으니 한 번 보인 자리는 1막 동안 계속 보임
 func site_visible(site_id: String) -> bool:
 	return visible_sites().has(site_id)
 
@@ -440,7 +443,7 @@ func visible_sites() -> Dictionary:
 	var frontier: Array[String] = []
 	for s in map.sites:
 		var id: String = String(s.id)
-		if not hidden_shown(id):  # 숨은 칸 (C-176): 단서 전엔 안개가 걷혀도 · 「그림자 군주」로도 안 보임
+		if not hidden_shown(id):  # 숨은 칸 (C-176): 단서 전엔 안개가 걷혀도 안 보임
 			continue
 		if no_fog or flags.has(Flags.SHOWN + id):
 			found[id] = true
@@ -970,6 +973,8 @@ const DANGER_TEXT: String = "위험"
 var familiar_pending: String = ""
 ## 설정 「약한 전투는 묻지 않고 즉결」 (화면이 GameState.instant_no_ask로 넣음, 저장 안 함)
 var instant_no_ask: bool = false
+## 보물에 닿으면 바로 열지 않고 손으로 여나 (화면이 켬, 저장 안 함). 끄면 예전처럼 바로 받음: 자동 진행 · 테스트
+var hands_on: bool = false
 const INSTANT_ASK_LINE: String = "눈앞의 무리부터 — 직접 싸울지, 싸우지 않고 이길지 고르세요"
 ## 꼭 골라야 하는 글 이벤트 (교회 순찰대, C-310) 앞에서 떠나려 할 때 · 자동 이동이 그 칸에서 멈출 때 · 「숨는다」가 해를 넘길 때 (글은 가안)
 const CHOICE_ASK_LINE: String = "순찰대가 코앞입니다. 숨을지, 싸울지 먼저 고르세요"
@@ -1250,11 +1255,13 @@ func hover_lines(site_id: String) -> PackedStringArray:
 		var m: int = step_minutes(site_id) if step_minutes(site_id) >= 0 else two_step_minutes(site_id)
 		lines.append("%s → %s 도착" % [duration_text(m), clock_text(minutes + m)])
 		if late_home_at(site_id) >= 0:
-			lines.append("🌅 해 뜬 뒤에 돌아옴: " + late_note(late_home_at(site_id)))
+			lines.append("🌅 %s: %s" % [reach_line(site_id), late_note(late_home_at(site_id))])
 	else:
 		var far: Dictionary = auto_route(site_id) if move_block_reason(site_id).begins_with("먼 자리") else {}  # 먼 칸 = 자동 이동 (C-174)
 		if int(far.get("minutes", -1)) >= 0:
-			lines.append("%d칸 · %s → %s 도착%s" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes)), " · 🌅" if bool(far.late) else ""])
+			lines.append("%d칸 · %s → %s 도착" % [(far.path as Array).size() - 1, duration_text(int(far.minutes)), clock_text(minutes + int(far.minutes))])
+			if bool(far.late):
+				lines.append("🌅 해 뜨기 전에 못 돌아옵니다" + (": " + late_note(minutes + int(far.minutes) + int(far.back)) if int(far.back) >= 0 else ""))
 			if first_way_text(site_id) != "":
 				lines.append("처음 가는 길 — 안 가 본 칸을 지남")
 		else:
@@ -1322,7 +1329,7 @@ func pin_tooltip(site_id: String) -> String:
 		if lock != "":
 			lines.append("잠김 — " + lock)
 		elif String(pin.kind) == "core":
-			lines.append("들어가면 결전 (연속 전투 3: 성벽 → 안뜰 → 영주 · 돌아갈 수 없음)")
+			lines.append("들어가면 결전 (두 판: 성벽과 안뜰 → 영주 · 돌아갈 수 없음)")
 		elif String(pin.kind) == "boss":
 			lines.append("열림 — 아무 밤에나 도전 (도착하면 바로 전투)")
 		if String(pin.kind) == "boss" and BloodReturn.text(site_id, "before") != "":
@@ -1358,7 +1365,7 @@ func pin_tooltip(site_id: String) -> String:
 		if why != "":
 			lines.append(why)
 		elif late_home_at(site_id) >= 0:  # C-306: 막지 않고 늦는 시각 · 벌만
-			lines.append("🌅 해 뜬 뒤에 돌아옴: " + late_note(late_home_at(site_id)))
+			lines.append("🌅 %s: %s" % [reach_line(site_id), late_note(late_home_at(site_id))])
 	if site_realm(site_id) != "":
 		lines.append("%s · %s" % [String(NightMapData.REALMS[site_realm(site_id)].name), kind_text(site_id)])
 	var note: String = site_rule_note(site_id)
@@ -1974,7 +1981,7 @@ func arrive_pin(plan: String = "") -> void:
 				message.emit("약한 무리다. 직접 싸우거나, 싸우지 않고 이길 수 있다.")
 		else:
 			site_work.act("fight")
-	elif pin.kind == "treasure" or TWIG_KINDS.has(String(pin.kind)):
+	elif not hands_on and (pin.kind == "treasure" or TWIG_KINDS.has(String(pin.kind))):
 		site_work.act("open")
 
 
@@ -2093,6 +2100,39 @@ func _auto_pass_site(id: String) -> bool:
 ## 길 찾기 한 번 (banned 칸은 안 지남). 비용 = [분, 멈추는 칸, −지나온 길, −줄기 칸] 을 앞에서부터 비교.
 ## fog = 안 가 본 칸 (안개 속 포함)도 지남 (first_way: 처음 가는 길, 살펴보기의 「이동 n시간」과 같은 길)
 func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictionary:
+	var found: Dictionary = _auto_flood(to, banned, fog)
+	var best: Dictionary = found.best
+	var came: Dictionary = found.came
+	if not best.has(to):
+		return {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false}
+	var path: Array[String] = [to]
+	while path[0] != site:
+		path.push_front(String(came[path[0]]))
+	var stops: Array[String] = []
+	var passes: Array[String] = []
+	for i in range(1, path.size() - 1):
+		if not site_visible(path[i]):  # 안개 속 칸의 핀은 미리 알려 주지 않음
+			continue
+		if auto_stop_site(path[i]):
+			stops.append(path[i])
+		elif _auto_pass_site(path[i]):
+			passes.append(path[i])
+	var cost: Vector2i = _way_cost(to, best[to])
+	return {"minutes": cost.x, "path": path, "stops": stops, "passes": passes, "back": cost.y, "late": cost.y < 0 or minutes + cost.x + cost.y > night_length}
+
+
+## 길 찾기 결과 한 줄 → (가는 분, 돌아오는 분. 못 돌아오면 −1)
+func _way_cost(to: String, row: Array) -> Vector2i:
+	if int((_home_paths().dist as Dictionary).get(to, -1)) == 0:  # 성 · 열린 거점
+		return Vector2i(_scaled(int(row[0])), 0)
+	var here_home: int = home_from(site)
+	var direct: int = home_from(to)
+	var retrace: int = _scaled(int(row[4])) + here_home if here_home >= 0 else -1
+	return Vector2i(_scaled(int(row[0])), direct if retrace < 0 else (retrace if direct < 0 else mini(direct, retrace)))
+
+
+## 지금 자리에서 퍼뜨린 길: {best: {자리: [분, 멈춤, −지나온 길, −줄기, 되짚는 분]}, came}. to가 ""면 닿는 자리 모두 (안개를 안 지날 땐 안 가 본 칸에서 멈춤)
+func _auto_flood(to: String, banned: Dictionary, fog: bool) -> Dictionary:
 	var links: Dictionary = {}
 	for road in map.roads:
 		if not road_open(road):
@@ -2111,14 +2151,14 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 	while head < queue.size():
 		var cur: String = queue[head]
 		head += 1
-		if cur != site and cur == to:
+		if cur != site and (cur == to or (to == "" and not fog and not site_seen(cur))):
 			continue
 		var here: Array = best[cur]
 		for link: Array in links.get(cur, []):
 			var nxt: String = String(link[0])
 			if nxt == site or banned.has(nxt):
 				continue
-			if nxt != to and ((not fog and not site_seen(nxt)) or _auto_block(nxt) != ""):
+			if nxt != to and ((to != "" and not fog and not site_seen(nxt)) or _auto_block(nxt) != ""):
 				continue
 			var stop: int = 1 if nxt != to and site_visible(nxt) and auto_stop_site(nxt) else 0
 			var trunk: int = 1 if String(map.site(nxt).get("kind", "")) == "trunk" else 0
@@ -2127,28 +2167,58 @@ func _auto_search(to: String, banned: Dictionary, fog: bool = false) -> Dictiona
 				best[nxt] = cost
 				came[nxt] = cur
 				queue.append(nxt)
-	if not best.has(to):
-		return {"minutes": -1, "path": [], "stops": [], "passes": [], "back": -1, "late": false}
-	var path: Array[String] = [to]
-	while path[0] != site:
-		path.push_front(String(came[path[0]]))
-	var stops: Array[String] = []
-	var passes: Array[String] = []
-	for i in range(1, path.size() - 1):
-		if not site_visible(path[i]):  # 안개 속 칸의 핀은 미리 알려 주지 않음
-			continue
-		if auto_stop_site(path[i]):
-			stops.append(path[i])
-		elif _auto_pass_site(path[i]):
-			passes.append(path[i])
-	var m: int = _scaled(int(best[to][0]))
-	var here_home: int = home_from(site)
-	var direct: int = home_from(to)
-	var retrace: int = _scaled(int(best[to][4])) + here_home if here_home >= 0 else -1
-	var back_m: int = direct if retrace < 0 else (retrace if direct < 0 else mini(direct, retrace))
-	if int((_home_paths().dist as Dictionary).get(to, -1)) == 0:  # 성 · 열린 거점
-		back_m = 0
-	return {"minutes": m, "path": path, "stops": stops, "passes": passes, "back": back_m, "late": back_m < 0 or minutes + m + back_m > night_length}
+	return {"best": best, "came": came}
+
+
+## 보이는 자리마다 오늘 밤 갈 만한가 {자리: REACH_OK · REACH_LATE · REACH_SHUT}. 누르면 가게 되는 길 (옆 칸 · auto_route)과 같은 셈, 지금 자리는 뺌
+const REACH_OK: String = "ok"  ## 해 뜨기 전에 다녀올 수 있음
+const REACH_LATE: String = "late"  ## 갈 수는 있지만 해 뜬 뒤에 돌아옴
+const REACH_SHUT: String = "shut"  ## 아예 못 감 (길이 막힘 · 아직 안 열린 땅)
+var _reach_cache: Dictionary = {}
+
+
+func reach_states() -> Dictionary:
+	var key: String = "%s|%d|%d|%d|%d|%s" % [site, walked.size(), flags.size(), minutes, night_length, instant_asking() or choice_asking()]
+	if String(_reach_cache.get("key", "")) == key:
+		return _reach_cache.states
+	var out: Dictionary = {}
+	if not returned:
+		var seen: Dictionary = _auto_flood("", {}, false).best
+		var fog: Dictionary = _auto_flood("", {}, true).best
+		for id: String in visible_sites():
+			if id == site:
+				continue
+			if _auto_block(id) != "":
+				out[id] = REACH_SHUT
+			elif can_move(id):
+				out[id] = REACH_LATE if late_home_at(id) >= 0 else REACH_OK
+			elif not seen.has(id) and not fog.has(id):
+				out[id] = REACH_SHUT
+			else:
+				var cost: Vector2i = _way_cost(id, seen.get(id, fog.get(id, [])))
+				out[id] = REACH_LATE if cost.y < 0 or minutes + cost.x + cost.y > night_length else REACH_OK
+	_reach_cache = {"key": key, "states": out}
+	return out
+
+
+## 갈 만한지 한 줄 ("" = 다녀올 수 있음 · 지금 자리): 마우스 상자와 누른 뒤의 안내가 같이 씀
+func reach_line(to: String) -> String:
+	match String(reach_states().get(to, "")):
+		REACH_LATE:
+			return "해 뜨기 전에 못 돌아옵니다"
+		REACH_SHUT:
+			return "지금은 갈 수 없습니다"
+	return ""
+
+
+## 지금 할 일의 자리까지 길 안내 (안개 속 칸도 셈): {path, minutes, back, late}. 길이 없으면 {}
+func guide_way(to: String) -> Dictionary:
+	if to == "" or to == site or returned or map.site(to).is_empty() or _auto_block(to) != "":
+		return {}
+	var found: Dictionary = auto_route(to)
+	if int(found.minutes) < 0:
+		found = _auto_search(to, {}, true)
+	return found if int(found.minutes) >= 0 else {}
 
 
 static func _cost_less(a: Array, b: Array) -> bool:
@@ -2905,7 +2975,7 @@ func staged(value: Variant) -> int:
 # ── 잔가지 끝 보상 · 숨은 자리 (C-117 · C-112 ⑦) ─────────────
 
 ## 숨은 자리 6 + 전용 재료 자리 5 (core = 동료, 옆 칸에 서면 드러남, find_core) (C-176, field-play.md 16장): 띠마다 정해진 숨은 칸 (지도 kind hidden · role hidden_<id>) + 숨은 길. 단서 깃발 (heard:<id> 소문 · map:<id> 지도)이 없으면
-## 그리지도 이동하지도 않음 (안개가 걷혀도 · 「그림자 군주」로도). 단서를 얻으면 1막 내내 보임 · 안 닫힘. 그 칸에 지키는 무리 핀 (자리 레벨 +2) → 여는 조건이 맞으면 싸움 → 이기면 보상, cleared:<id>.
+## 그리지도 이동하지도 않음 (안개가 걷혀도). 단서를 얻으면 1막 내내 보임 · 안 닫힘. 그 칸에 지키는 무리 핀 (자리 레벨 +2) → 여는 조건이 맞으면 싸움 → 이기면 보상, cleared:<id>.
 ## site 숨은 칸 · band 띠 · open 여는 조건 ("" 없음 · solo 영주 혼자 · midnight 0~2시 · item:<아이템> 1개 씀 · companion:<동료 id>|<자원>:<수> 동료가 파티에 또는 자원을 씀, blacksmith = 볼크) ·
 ## lock 조건이 안 맞을 때 핀 창 한 줄 · rumor 소문 문장 (마을 소문 · 희귀 보상) · clues 단서 (설명용)
 static var HIDDEN: Dictionary = ActGoods.deep(GameText.dict("night_map_logic", "HIDDEN"))
@@ -3031,11 +3101,3 @@ func hidden_lock_reason(id: String) -> String:
 const HIDDEN_LEVEL_UP: int = 2
 
 
-## 의뢰 「길 잃은 가족」 (C-114): 가 본 자리의 길 잃은 사람 핀을 데려오지 못했으면 수
-func quest_missed_lost() -> int:
-	var n: int = 0
-	for at in pins:
-		var pin: Dictionary = pins[at] if pins[at] is Dictionary else {}
-		if String(pin.get("kind", "")) == "lost" and not bool(pin.get("done", false)) and visited.has(String(at)):
-			n += 1
-	return n

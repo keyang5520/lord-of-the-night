@@ -17,6 +17,7 @@ static func _button(box: Container, node_name: String, text: String, tip: String
 	b.focus_mode = Control.FOCUS_NONE
 	b.disabled = why != ""
 	b.tooltip_text = tip + ("\n" + why if why != "" else "")
+	b.add_theme_font_size_override("font_size", PersonLook.SIDE_BODY)
 	CozyTheme.style_button(b, CozyTheme.PEACH)
 	b.pressed.connect(on_press)
 	box.add_child(b)
@@ -68,17 +69,38 @@ static func bet_section(scene: TerritoryScene, p: Dictionary) -> void:
 		return
 	var r: TerritoryRules = scene.terr.rules
 	var rival: Dictionary = d.rival_of(id)
-	scene.side_label("일 내기: %s %.1f, %s %.1f (%s까지)" % [p.name, d.bet_score(id), rival.get("name", "?"), d.bet_score(int(rival.get("id", 0))), TerritoryLogic.clock_text(r.bet_end)], 13)
-	var row := HFlowContainer.new()
+	var side: VBoxContainer = scene.side_box
+	side.add_child(PersonLook.rule())
+	side.add_child(WorkSide.head_row("일 내기", "%s까지" % TerritoryLogic.clock_text(r.bet_end)))
+	var most: float = maxf(maxf(d.bet_score(id), d.bet_score(int(rival.get("id", 0)))), 1.0)
+	for who: Dictionary in [p, rival]:  # 얼굴 · 이름 · 막대 · 해낸 수 (앞선 쪽이 초록, 건 사람은 노란 딱지)
+		if who.is_empty():
+			continue
+		var score: float = d.bet_score(int(who.id))
+		var line: HBoxContainer = DayKit.row(6)
+		line.name = "Bet_%d" % int(who.id)
+		line.add_child(DayKit.picture(PersonLook.head(who), 24.0))
+		var title: Label = DayKit.text(String(who.name), PersonLook.SIDE_BODY)
+		title.custom_minimum_size.x = 48
+		line.add_child(title)
+		if int(d.bet.pick) == int(who.id):
+			line.add_child(PersonLook.badge("걸었음", CozyTheme.LEMON, PersonLook.SIDE_NOTE))
+		line.add_child(DayKit.bar(score, most, CozyTheme.LEAF if score >= most else CozyTheme.HONEY, 8.0))
+		line.add_child(DayKit.text("%.1f" % score, PersonLook.SIDE_BODY))
+		side.add_child(line)
+	var row := VBoxContainer.new()
 	row.name = "BetRow"
 	if int(d.bet.pick) == 0:
 		_button(row, "BetPick", "%s에게 걸기" % p.name, "이기면 이 사람의 기분이 크게 오릅니다. 져도 잃는 것은 없습니다", d.pick_block(id), func() -> void: _press(scene, d.pick(id)))
 	elif int(d.bet.pick) == id:
-		_button(row, "BetSnack", "새참 주기", "음식 1인분. 밥 먹으러 자리를 비우지 않고 %d분 동안 더 빨리 일합니다. 창가의 눈빛도 도움이 됩니다" % r.bet_snack_minutes, d.snack_block(id), func() -> void: _press(scene, d.snack(id)))
-	else:
-		scene.side_label("%s에게 걸었습니다." % rival.get("name", "?"), 12)
-	if row.get_child_count() > 0:
-		scene.side_box.add_child(row)
+		_button(row, "BetSnack", "새참 주기 (음식 1)", "음식 1인분. 밥 먹으러 자리를 비우지 않고 %d분 동안 더 빨리 일합니다. 창가의 눈빛도 도움이 됩니다" % r.bet_snack_minutes, d.snack_block(id), func() -> void: _press(scene, d.snack(id)))
+	if row.get_child_count() == 0:
+		row.free()
+		return
+	var why: String = d.pick_block(id) if int(d.bet.pick) == 0 else d.snack_block(id)
+	if why != "":
+		row.add_child(DayKit.text(why, PersonLook.SIDE_NOTE, CozyTheme.INK2))
+	side.add_child(row)
 
 
 ## 동료 상태창: 오늘 하는 일과 옆에 붙일 사람
@@ -87,20 +109,62 @@ static func mate_section(scene: TerritoryScene, id: String) -> void:
 	var d: DayScenes = t.day_scenes
 	if d.mate_uid(id) == 0:
 		return
+	var side: VBoxContainer = scene.side_box
 	var name_text: String = d.mate_name()
-	var place: String = TerritoryLogic.building_data(t.by_uid(int(d.mate.uid)).id).display_name
+	var b: Dictionary = t.by_uid(int(d.mate.uid))
+	var place: String = TerritoryLogic.building_data(b.id).display_name
+	side.add_child(PersonLook.rule())
+	var top: HBoxContainer = DayKit.row(8)  # [건물] 오늘 낮 · 대장간 / 하는 일
+	top.add_child(DayKit.picture(PixelArt.td_level(String(b.id), int(b.get("level", 1))), 32.0))
+	var words: VBoxContainer = DayKit.column(0)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.add_child(DayKit.text("오늘 낮 · " + place, PersonLook.SIDE_BODY))
+	words.add_child(DayKit.text(String(d.mate_info().act), PersonLook.SIDE_NOTE, CozyTheme.INK2, 180.0))
+	top.add_child(words)
+	side.add_child(top)
 	if int(d.mate.pick) != 0:
-		scene.side_label("%s에서 %s 함께 일합니다. 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다." % [place, BattleTypes.josa(String(t.book.by_id(int(d.mate.pick)).get("name", "영지민")), "과", "와"), name_text], 13)
+		var p: Dictionary = t.book.by_id(int(d.mate.pick))
+		var line: HBoxContainer = DayKit.row(8)
+		line.name = "MateDone"
+		line.add_child(DayKit.slot(PersonLook.head(p), 32.0, CozyTheme.MINT))
+		var about: VBoxContainer = DayKit.column(0)
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		about.add_child(DayKit.text("%s 함께 일하는 중" % BattleTypes.josa(String(p.get("name", "영지민")), "과", "와"), PersonLook.SIDE_BODY))
+		about.add_child(DayKit.text("오늘 밤 전투마다 %s의 재주 한 번 더" % name_text, PersonLook.SIDE_NOTE, CozyTheme.GOOD, 180.0))
+		line.add_child(about)
+		side.add_child(line)
 		return
-	scene.side_label("%s에서 %s. 누구를 옆에 붙일까요?" % [place, String(d.mate_info().act)], 13)
-	var row := HFlowContainer.new()
+	side.add_child(WorkSide.head_row("누구를 옆에 붙일까요?"))
+	var row: HBoxContainer = DayKit.row(6)
 	row.name = "MateRow"
 	var skill: String = d.mate_skill()
 	for p: Dictionary in d.helpers():
-		var label: String = String(p.name) + (" (%s ★%d)" % [(t.book.table.skills as Dictionary).get(skill, skill), maxi(int((p.skills as Dictionary).get(skill, 0)), 1)] if skill != "" else "")
-		_button(row, "MatePick_%d" % int(p.id), label, "이 사람이 옆에서 거듭니다. %s 오늘 %d%% 빨라지고, 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다" % [BattleTypes.josa(place, "이", "가"), roundi(t.rules.mate_speed * 100), name_text],
-			"", func() -> void: _press(scene, d.join(int(p.id))))
-	scene.side_box.add_child(row)
+		row.add_child(_mate_card(scene, p, skill, "이 사람이 옆에서 거듭니다. %s 오늘 %d%% 빨라지고, 오늘 밤 전투마다 %s의 재주가 한 번 더 나갑니다" % [BattleTypes.josa(place, "이", "가"), roundi(t.rules.mate_speed * 100), name_text]))
+	side.add_child(row)
+	side.add_child(DayKit.text("%s +%d%% · 오늘 밤 전투마다 재주 한 번 더" % [place, roundi(t.rules.mate_speed * 100)], PersonLook.SIDE_NOTE, CozyTheme.GOOD, 200.0))
+
+
+## 옆에 붙일 사람 카드: 얼굴 · 이름 · 솜씨 ★ (누르면 바로 붙음)
+static func _mate_card(scene: TerritoryScene, p: Dictionary, skill: String, tip: String) -> Button:
+	var t: TerritoryLogic = scene.terr
+	var card: Button = DayKit.pick_card(false, func() -> void: _press(scene, t.day_scenes.join(int(p.id))), "MatePick_%d" % int(p.id), CozyTheme.PAPER2)
+	card.custom_minimum_size = Vector2(93, 88)
+	card.tooltip_text = tip
+	var col: VBoxContainer = DayKit.column(1)
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 3)
+	card.add_child(col)
+	var pic: TextureRect = DayKit.picture(PersonLook.head(p), 44.0)
+	pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	col.add_child(pic)
+	var about: String = "%s ★%d" % [(t.book.table.skills as Dictionary).get(skill, skill), maxi(int((p.skills as Dictionary).get(skill, 0)), 1)] if skill != "" else ""
+	for entry: Array in [[String(p.name), CozyTheme.INK], [about, CozyTheme.WARN]]:
+		var label: Label = DayKit.text(String(entry[0]), PersonLook.SIDE_NOTE, entry[1])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.clip_text = true
+		col.add_child(label)
+	DayKit.let_through(card)
+	return card
 
 
 ## 숨어 살던 사람 창 (오른쪽 선택 창)
@@ -111,9 +175,9 @@ static func hider_view(scene: TerritoryScene) -> void:
 		scene.close_selection()
 		return
 	var h: Dictionary = d.hider()
-	var parts: Array = scene.side_head(hider_texture(d), String(h.title))
+	var parts: Array = PersonLook.side_head(scene, DayKit.slot(hider_texture(d), 66.0, CozyTheme.SKY), String(h.title), "숨어 살던 사람", CozyTheme.WARN, "HiderNow")
 	scene.side_box.add_child(parts[0])
-	scene.side_label("「%s」" % h.hello, 14)
+	scene.side_box.add_child(DayKit.text("「%s」" % h.hello, PersonLook.SIDE_BODY, CozyTheme.INK, 200.0))
 	var row := VBoxContainer.new()
 	row.name = "HiderRow"
 	_button(row, "HiderIn", "받아 준다\n" + ChoiceFx.text({"people": 1, "scale": t.rules.bread_scale}, t), String(h.join), "", func() -> void: _answer(scene, true))

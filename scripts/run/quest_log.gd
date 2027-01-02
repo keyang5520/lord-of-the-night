@@ -554,14 +554,14 @@ func info(id: String) -> Dictionary:
 		var recruit: bool = id.begins_with("sq_rc_")
 		var board: QuestBoard = _t().quest_board if _t() != null else null
 		out.branch = "recruit" if recruit else "board"
-		out.title = ("영입 · " + String(board.recruit_active.get("name", qd.title)) if recruit and board != null and String(board.recruit_active.get("id", "")) == qd.id else qd.title)
+		out.title = (String(board.recruit_active.get("name", qd.title)) + "의 부탁" if recruit and board != null and String(board.recruit_active.get("id", "")) == qd.id else qd.title)
 		out.story = qd.text
 		out.where = "영주 집 · 의뢰"
 		if recruit:
 			var path: String = String(board.recruit_active.get("path", "easy")) if board != null else "easy"
 			out.grade = recruit_grade(qd, path)
 			out.steps = [QuestBoard.recruit_task_text(qd, path)]
-			out.unique = "합류 (%s)" % QuestBoard.path_name(qd, path)
+			out.unique = "성에 들어옴"
 		else:
 			out.grade = qd.grade
 			out.steps = [QuestBoard.task_text(qd)]

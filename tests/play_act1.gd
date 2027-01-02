@@ -679,9 +679,16 @@ func _battle() -> void:
 	if scene.find_child("ResultTitle", true, false) == null:
 		scene._ai_finish()
 	await _frames(4)
+	if is_instance_valid(scene) and scene.over and scene.defense_view != null:  # 성 앞 방어: 끝나는 연출을 클릭으로 넘긴 것처럼
+		scene.defense_view.skip_end()
+		await _frames(4)
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	var ok: Button = scene.find_child("ResultOk", true, false)
 	if title == null or ok == null:
+		for u: DarkUnit in scene.battle.stage_units:  # 안 끝나는 까닭을 남김
+			print("   남은: %s %s HP %d/%d 무대 %s 달아남 %s 빛 %s" % [u.get_display_name(), u.pos, u.hp, u.data.max_hp, u.on_stage(), u.fleeing, scene.battle.unit_lit(u)])
+		print("   전투 %.0f초 · 낚아챔 %d · 무대 %s · 웨이브 %d" % [scene.battle.time, scene.battle.snatches, scene.battle.encounter_id if "encounter_id" in scene.battle else "", scene.battle.wave_index])
+		print("   끝 %s · 화면 끝 %s · 방어 %s · 남은 웨이브 %d · 쉼 %.1f · 장치 %s · 끝 연출 %s" % [scene.battle.get_result(), scene.over, scene.battle.defense_mode, scene.battle.later_waves.size(), scene.battle.rest_left, scene.battle.gimmick, scene.defense_view.end_t if scene.defense_view != null else -9.0])
 		_stop("전투 결과 창이 안 뜸")
 		return
 	var kind: String = scene.encounter.dark_kind
@@ -718,7 +725,8 @@ func _ending() -> void:
 	for i in 30:
 		if _place() != "ending":
 			return
-		_press_first(current_scene)
+		if not _press_first(current_scene, ["건너뛰기"]):  # 고르는 단추 먼저, 없으면 건너뛰기
+			_press_first(current_scene)
 		await _frames(3)
 	_stop("엔딩이 안 넘어감")
 

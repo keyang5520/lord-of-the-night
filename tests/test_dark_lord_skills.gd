@@ -44,6 +44,7 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
+	d.deal_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
 	d.unnoticed_seconds = 999.0
@@ -171,7 +172,6 @@ func _test_lure_branch() -> void:
 	var logic := _logic("dh_puppet|dh_tether", [_man("도적 하나", 1000, {"speed": 80.0}), _man("도적 둘"), _man("자경단", 1000, {"light_role": "torch", "speed": 80.0}),
 		_man("두목", 1000, {"light_role": "boss"}), _man("정예", 1000, {"tier": BattleTypes.Tier.ELITE})])
 	var puppet: SkillData = _skill(logic, "dh_puppet")
-	var tether: SkillData = _skill(logic, "dh_tether")
 	var a: DarkUnit = _foe(logic, 0)
 	var b: DarkUnit = _foe(logic, 1)
 	var torch: DarkUnit = _foe(logic, 2)
@@ -201,18 +201,6 @@ func _test_lure_branch() -> void:
 		one.use_skill(_skill(one, "dh_puppet"), _foe(one, 0))
 		elite_hits += 1 if _foe(one, 0).puppet > 0.0 else 0
 	_check(elite_hits > 10 and elite_hits < 30, "정예는 50%%쯤만 걸림 (40번 중 %d번)" % elite_hits)
-	# 그림자 올가미
-	logic.carried_blood = 10
-	torch.pos = Vector2(850, 450)  # 든 횃불은 멀리 치워 둠
-	torch.puppet = 0.0
-	b.pos = FIRE + Vector2(-100, 0)
-	var bx: float = b.pos.x
-	_check(logic.is_lit(b.pos) and logic.use_skill(tether, b) and b.pos.distance_to(Vector2(bx, 250)) > 110.0 and not logic.is_lit(b.pos), "그림자 올가미: 어둠에서 140 안의 적을 어둠 쪽으로 120 당김")
-	logic.skill_cd["dh_tether"] = 0.0
-	_check(logic.skill_block_reason(tether, b) != "", "이미 어둠 속인 적에게는 못 씀")
-	var deep: DarkUnit = _foe(logic, 4)
-	deep.pos = FIRE
-	_check(logic.skill_block_reason(tether, deep) != "" and not logic.use_skill(tether, deep), "어둠이 140보다 멀면 못 씀 (불 한가운데)")
 
 
 func _test_fang_branch() -> void:
@@ -232,7 +220,7 @@ func _test_fang_branch() -> void:
 	var view: Dictionary = logic.stroke_preview(Vector2(100, 200), Vector2(700, 200))
 	_check((view.hits as Array).size() == 3 and (view.seen as Array).is_empty(), "미리보기: 벨 적 3 (선에서 20 안의 어둠 속 적) · 볼 적 0 (선이 340에서 끝나 불빛에 안 닿음)")
 	var cross: Dictionary = logic.stroke_preview(Vector2(300, 250), Vector2(640, 250))
-	_check((cross.hits as Array).is_empty() and (cross.seen as Array).size() == 2, "선이 불빛을 지나면 그 빛 안의 사람 적이 봄 (볼 적 2) · 불빛 안의 적은 못 벰")
+	_check((cross.hits as Array).is_empty() and (cross.seen as Array).is_empty(), "선이 불빛을 지나도 맞은 적이 없으면 아무도 안 봄 · 불빛 안의 적은 못 벰")
 	_check(logic.use_skill(stroke, null, Vector2(100, 200), Vector2(700, 200)) and _foe(logic, 0).hp == 940 and _foe(logic, 1).hp == 940 and _foe(logic, 2).hp == 940, "낚아채기 피해 40 × 1.5 = 60씩")
 	_check(logic.carried_blood == 10 - 2 + 0 or logic.carried_blood == 10, "2명 이상 베면 한 명마다 지닌 피 +1 (상한 10) · 값 2")
 	_check(is_equal_approx(float(logic.skill_cd["dh_stroke"]), 7.0) and is_equal_approx(logic.dark.stroke_time_scale, 0.15), "재사용 7초 · 긋는 동안 시간 15% (화면)")
@@ -246,7 +234,7 @@ func _test_fang_branch() -> void:
 	_foe(seen, 1).pos = FIRE + Vector2(-100, 30)
 	_foe(seen, 2).pos = FIRE + Vector2(50, 0)
 	seen.use_skill(_skill(seen, "dh_stroke"), null, Vector2(380, 250), Vector2(700, 250))
-	_check(_foe(seen, 0).hp == 940 and _foe(seen, 1).fleeing and _foe(seen, 2).fleeing and is_equal_approx(seen.lord_exposed, 0.0), "불빛을 지난 획: 어둠 속 적은 베고, 그 빛 안의 사람 적은 봄 (영주는 안 드러남)")
+	_check(_foe(seen, 0).hp == 940 and not _foe(seen, 1).fleeing and not _foe(seen, 2).fleeing and is_equal_approx(seen.lord_exposed, 0.0), "불빛을 지난 획: 어둠 속 적만 베고, 안 맞은 사람 적은 안 달아남 (영주도 안 드러남)")
 	# 피의 표식
 	logic.carried_blood = 10
 	var marked_one: DarkUnit = _foe(logic, 3)
@@ -295,7 +283,7 @@ func _test_fang_branch() -> void:
 	_foe(wide, 0).pos = FIRE
 	_foe(wide, 1).pos = Vector2(150, 100)
 	wide.use_skill(_skill(wide, "dh_fang"), _foe(wide, 0))
-	_check(_foe(wide, 1).fleeing and wide.lord_exposed > 0.0, "불빛 안이면 무대의 사람 적이 모두 봄 (다른 빛 안의 적도) · 영주도 드러남")
+	_check(_foe(wide, 0).fleeing and not _foe(wide, 1).fleeing and wide.lord_exposed > 0.0, "불빛 안이면 맞고 버틴 그 사람만 봄 · 영주도 드러남")
 
 
 func _test_rule_branch() -> void:
@@ -375,7 +363,7 @@ func _test_true_form() -> void:
 	logic.snatch(foe)
 	logic.run_for(0.5)
 	_check(is_equal_approx(logic.lord_exposed, 0.0) and logic.get_lord().hp == lord_hp and logic.carried_blood == blood + 1, "불빛 안을 낚아채도 안 맞고 지닌 피가 참")
-	_check(_foe(logic, 1).fleeing, "그동안 본 사람 적은 목격자 (달아남)")
+	_check(foe.fleeing and not _foe(logic, 1).fleeing, "맞고 버틴 그 사람만 목격자 (달아남)")
 	_check(logic.snatch_cd <= 0.3 and logic.snatch_cd > 0.1, "낚아채기 재사용 0.75초")
 	_check(is_equal_approx(logic.thirst_gauge, 0.0), "본모습 중엔 게이지가 안 참")
 	var cost: int = logic.skill_cost(_skill(logic, "dh_bless"))

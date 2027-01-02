@@ -777,6 +777,9 @@ func _draw_foe(unit: DarkUnit, who: DarkFoeActor, d: float) -> void:
 		foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
 	if unit.lured > 0.0 or unit.puppet > 0.0:
 		foot_ring(who.shown, 16.5, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
+	if unit.fleeing:  # 겁에 질림: 창백하게 부들부들 떨림
+		at.x += sin(Time.get_ticks_msec() / 22.0) * 1.6
+		tint = tint.lerp(Color(0.62, 0.78, 1.0, tint.a), 0.55)
 	draw_actor(who, at, tint, unit.flash > 0.0)
 
 
@@ -898,10 +901,24 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 	if unit.door_left > 0.0:  # 문을 부수는 중: 남은 초
 		say(top + Vector2(w * d, -10.0 * d), "문! %d" % ceili(unit.door_left), EYE, "m")
 	if unit.fleeing:
-		say(top + Vector2(w * d, -7.0 * d), "!", GOLD, "m")
+		_draw_fear(top + Vector2(w * d, 0.0), d)
 	if unit.on_stage() and unit.wind_left > 0.0:  # 큰 기술을 모으는 강한 몹 (예고 테)
 		draw_arc(up, (r + 6.0) * d, -PI / 2.0, -PI / 2.0 + TAU * unit.wind_left / maxf(logic.dark.boss_cast_seconds, 0.1), 32, EYE, 2.5 * d)
 		say(top + Vector2(w * d, -10.0 * d), "큰 기술!", EYE, "m")
+
+
+## 겁에 질려 달아나는 적: 머리에서 튀는 식은땀과 떨리는 줄 (「!」 대신)
+func _draw_fear(head: Vector2, d: float) -> void:
+	var t: float = Time.get_ticks_msec() / 1000.0
+	for i in 4:
+		var u: float = fposmod(t * 1.9 + i * 0.25, 1.0)
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var p: Vector2 = head + Vector2(side * (5.0 + 8.0 * u), 2.0 - 9.0 * u + 13.0 * u * u) * d
+		draw_circle(p, 1.7 * d, Color(0.55, 0.8, 1.0, 1.0 - u))
+		draw_circle(p - Vector2(0.4, 0.5) * d, 0.7 * d, Color(1, 1, 1, 1.0 - u))
+	for i in 3:
+		var x: float = (i - 1) * 3.5 + sin(t * 38.0 + i) * 0.5
+		draw_line(head + Vector2(x, -5.0) * d, head + Vector2(x, -9.5) * d, Color("bcd4f0"), 1.2 * d)
 
 
 ## 크게 보일 체력바: 노리는 적 · 맞을 동료 · 표적 · 가리킨 유닛 · 위급한 동료 · 강한 적. 나머지는 가는 줄

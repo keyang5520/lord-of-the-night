@@ -131,7 +131,7 @@ func edict_battle_values() -> Dictionary:
 	return values
 
 
-## 밤에 오른 의심에 곱할 값: 철의 통금 · 공범의 마을 (마을이 믿는 말 2 이상)
+## 밤에 오른 의심에 곱할 값: 철의 통금 · 공범의 마을 (마을의 믿음 2 이상)
 func night_suspicion_mult() -> float:
 	var mult: float = 1.0 - edict_value("iron_curfew") / 100.0
 	if has_edict("accomplice_village") and LieThread.trust(_r()) >= roundi(edict_set.value2("accomplice_village")):

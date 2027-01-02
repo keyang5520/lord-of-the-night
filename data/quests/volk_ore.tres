@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_i3bph")
 id = "volk_ore"
-title = "볼크의 부탁"
+title = "볼크에게 철광석을"
 requester = "companion:blacksmith"
 need = {
 "ore": 4
@@ -15,3 +15,4 @@ reward = {
 }
 weight = 8
 text = "좋은 쇳돌 네 덩이면 됩니다. 망치가 심심해합니다."
+where = "밤에 북쪽 채집 자리에서"

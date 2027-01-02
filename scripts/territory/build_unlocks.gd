@@ -21,7 +21,7 @@ const NEEDS_PEAK: Dictionary = {"ore": "mine", "grain": "farm"}
 static var SEBAS: Dictionary = GameText.dict("build_unlocks", "SEBAS")
 ## 설계도 알림의 키 머리 (C-307)
 const BLUEPRINT_KEY: String = "blueprint:"
-## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간의 연구 (「농사」 · 「풀무」)도 같이 끝난 것으로 침 (ResearchLogic.settle_opened)
+## 서장 안전장치: 서장 단계 → 그 단계가 지으라고 하는 건물 (그 단계가 되면 조건과 상관없이 엶). 농장 · 대장간의 연구 (「농사」 · 「대장간 불 피우기」)도 같이 끝난 것으로 침 (ResearchLogic.settle_opened)
 const STEP_BUILDINGS: Dictionary = {"p_hut": ["hovel"], "p_lumber": ["lumber_yard"], "p_canteen": ["canteen"], "p_storage": ["storehouse"],
 	"p_beds": ["hovel"], "p_guild": ["hunters_guild"], "p_smithy": ["smithy"], "p_field": ["farm"]}
 

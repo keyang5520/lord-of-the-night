@@ -125,7 +125,9 @@ func _test_carry() -> void:
 	else:
 		run.blood = 30
 	var stored := func() -> int: return run.territory.blood if run.territory != null else run.blood
-	_check(run.carry_cap() == 10, "챙길 수 있는 최대 10")
+	_check(run.carry_cap() == 5, "챙길 수 있는 최대: 처음엔 5")
+	run.territory.research.done["blood_jar"] = true
+	_check(run.carry_cap() == 10, "「피 항아리」를 연구하면 10")
 	run.set_carry_pick(14)
 	_check(run.carry_pick == 10, "0 ~ 10만 고를 수 있음")
 	run.set_carry_pick(6)
@@ -151,12 +153,12 @@ func _test_carry() -> void:
 	var left: int = run.carried_blood
 	var before: int = stored.call()
 	var back: int = run.return_carry(false)
-	_check(back == mini(left, 6) + roundi(maxi(left - 6, 0) * NightMapLogic.blood_share()) and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d → 챙겨 간 6까지는 그대로, 더 찬 몫은 밤 피 비율로 (%d, C-321)" % [left, back])
+	_check(back == left and stored.call() == before + back and run.carried_blood == 0 and not run.carried_tonight, "귀환: 남은 지닌 피 %d → 줄지 않고 모두 창고로 (%d)" % [left, back])
 	run.carry_pick = 3
 	run.take_carry()
 	run.carried_blood = 10  # 낚아채서 더 참
 	var again: RunState = RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
-	_check(again.carried_taken == 3 and again.return_carry(false) == 3 + roundi(7 * NightMapLogic.blood_share()), "챙겨 간 양이 저장에 들어감: 3 챙겨 10 남으면 3 + 더 찬 7의 비율")
+	_check(again.carried_taken == 3 and again.return_carry(false) == 10, "챙겨 간 양이 저장에 들어감 · 3 챙겨 10 남으면 10 모두 창고로")
 	var old_save: Dictionary = run.to_dict()
 	old_save.erase("carried_taken")
 	_check(RunState.from_dict(run.plan, old_save).return_carry(false) == 10, "옛 밤 중단 저장: 지닌 만큼 다 돌아옴")
@@ -230,7 +232,7 @@ func _test_instant() -> void:
 	carried.ai_policy = DarkTypes.Policy.CAREFUL
 	carried.run_to_end()
 	run.battle_done_lines(carried, enc)
-	_check(int(run.hp["lord"]) == 60, "전투가 끝나면 영주 HP를 런에 돌려줌 (60)")
+	_check(int(run.hp["lord"]) == carried.get_lord().hp, "전투가 끝나면 영주 HP를 런에 돌려줌 (%d)" % carried.get_lord().hp)
 	RunState.settle_night_battle(carried, night)
 	_check(night.wins == 1 and night.flags.has("held:w_t2") and int(night.loot.get("blood", 0)) == carried.get_blood_to_storage(), "정산: 승리 수 · 불 꺼진 땅 · 전리품 피 %d" % carried.get_blood_to_storage())
 

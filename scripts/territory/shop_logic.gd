@@ -274,6 +274,13 @@ func buy(entry: Dictionary) -> String:
 			return _note("%s%s 금화 %d에 샀습니다." % [entry_name(own), ConfirmBox.obj(entry_name(own)), price])
 
 
+## 한 번에 살 수 있는 수 (남은 수 · 가진 금화까지). 못 사면 0
+func most_buy(entry: Dictionary) -> int:
+	if buy_block(entry) != "":
+		return 0
+	return mini(int(entry.left), floori(_terr().gold / float(maxi(price_of(entry), 1))))
+
+
 func _find(entry: Dictionary) -> Dictionary:
 	for e: Dictionary in stock:
 		if e.kind == entry.kind and e.id == entry.id and bool(e.festival) == bool(entry.festival) and int(e.amount) == int(entry.amount):
@@ -346,6 +353,21 @@ func sell_name(entry: Dictionary) -> String:
 		return "%s %d개" % [Goods.title(String(entry.id)), int(entry.amount)]
 	var path: String = "res://data/items/%s.tres" % entry.id
 	return (load(path) as ItemData).display_name if ResourceLoader.exists(path) else String(entry.id)
+
+
+## 한 번에 팔 수 있는 묶음 수
+func most_sell(entry: Dictionary) -> int:
+	return floori(int(entry.have) / float(maxi(int(entry.amount), 1)))
+
+
+## n묶음을 이어서 팔면 받을 금화 (세 번째 묶음부터 싸지는 것까지 셈, 팔지는 않음)
+func sell_total(entry: Dictionary, n: int) -> int:
+	if String(entry.kind) != "resource":
+		return int(entry.price) * n
+	var total: int = 0
+	for k in n:
+		total += market.price(String(entry.id), int(_rules().shop_sell_prices[String(entry.id)]), k)
+	return total
 
 
 ## 팔기 (확인 창 다음). 결과 문장

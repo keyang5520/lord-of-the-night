@@ -329,7 +329,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		# 그다음 커서 아래 바닥 칸: 건물·폐허·성·포탈 칸이면 앞 그림이 덮고 있어도 그 칸 (C-008 2장)
-		if scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(click.position):  # 그림 속 의뢰 게시판 → 영주 집 [의뢰] 탭 (C-336)
+		if scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(click.position):  # 그림 속 의뢰 게시판 → 의뢰 게시판 창 (C-336)
 			scene.select_castle_quests()
 			accept_event()
 			return

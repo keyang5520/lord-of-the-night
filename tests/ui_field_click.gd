@@ -255,7 +255,7 @@ func _run() -> void:
 	var home: Button = _button(scene, "Home")
 	_check(home != null and home.text == "귀환
 15분" and not (scene.find_child("PinPanel", true, false) as Control).visible, "[귀환 n분] — 지나온 길은 절반 · 끝낸 자리엔 핀 창 없음 (%s)" % (home.text if home else "?"))
-	_check(scene._info.text.contains("사냥 연쇄"), "전투를 이긴 뒤 정보 줄에 사냥 연쇄 안내 (%s)" % scene._info.text)
+	_check(scene._info.text == "1일 밤" + (" · 👁 +%d" % night.suspicion if night.suspicion > 0 else ""), "전투를 이긴 뒤 정보 줄 = 날 · 내일 의심만 (사냥 연쇄는 없어짐) (%s)" % scene._info.text)
 
 	# 중단 저장에서 이어하기
 	gs.save_suspend()
@@ -361,7 +361,10 @@ func _instant_part(gs: Node) -> void:
 	instant.pressed.emit()
 	await _frames(3)
 	var title: Label = scene.find_child("InstantTitle", true, false)
-	_check(current_scene == scene and title != null and title.text == "싸우지 않고 승리" and scene.find_child("InstantLines", true, false) != null and scene.find_child("Loot_blood", true, false) == null, "[즉결] → 전투 화면 없이 결과 창 (늑대 하나의 피는 1/3이라 아직 0, 피 칸은 없음 · C-321)")
+	var blood: Control = scene.find_child("Loot_blood", true, false)
+	_check(current_scene == scene and title != null and title.text == "싸우지 않고 승리" and scene.find_child("InstantLines", true, false) != null, "[즉결] → 전투 화면 없이 결과 창")
+	var got: int = int(night.loot.get("blood", 0))
+	_check(got > 0 and got == roundi(night.blood_full * night.rules.night_blood_mult) and blood != null and int(blood.get("count")) == got, "결과 창의 피 칸 = 이 밤에 모은 피 전체의 절반을 반올림한 값 (C-321) (%d, 원래 %s)" % [got, night.blood_full])
 	_check(night.minutes >= clock + 60 and night.pin_at("w_t1").is_empty() and gs.run.hp.has("lord"), "밤 시계 이동 30분 + 전투 30분 · 핀 끝 · 영주 HP가 런에 (%s)" % night.clock_text())
 	var ok: Button = _button(scene._pin_box, "InstantOk")
 	if ok != null:

@@ -125,7 +125,7 @@ func _leap() -> void:
 		var prey: DarkUnit = _on
 		_on = null
 		said.emit(null, "냄새에 속은 아스트라가 %s 덮쳤습니다" % BattleTypes.josa(prey.get_display_name(), "을", "를"))
-		logic.damage(prey, maxi(roundi(boss.data.attack * rules.scent_prey), 1), boss, {"cast": true})
+		logic.damage(prey, maxi(roundi(boss.data.attack * rules.scent_prey * logic.dark.deal_mult), 1), boss, {"cast": true})
 		_miss()
 	elif _has and scent().distance_to(_aim) <= rules.scent_radius:
 		logic.hit_lord(boss, rules.scent_hit, "냄새")

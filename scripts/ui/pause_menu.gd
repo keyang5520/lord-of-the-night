@@ -9,7 +9,7 @@ const MENU_SCENE: String = "res://scenes/ui/title.tscn"
 ## 도움말 표: [하는 일, 키]
 const HELP: Dictionary = {
 	"어디서나": [["메뉴 열기 · 창 닫기", "Esc"], ["일지 창", "J"]],
-	"영지 (낮)": [["일시정지 · 배속", "Space · F"], ["건설 창", "1"], ["영지민 창", "2"], ["할 일 접기 · 펼치기", "4"], ["영주 메뉴 · 파티 창", "C · P"], ["창고 창 · 창고 현황", "I · Tab"], ["지도 움직이기", "WASD · 오른쪽 드래그"], ["확대 · 축소 · 처음 자리", "휠 · Home"]],
+	"영지 (낮)": [["일시정지 · 배속", "Space · F"], ["건설 창", "1"], ["영지민 창", "2"], ["할 일 접기 · 펼치기", "4"], ["영주 메뉴 · 파티 창", "C · P"], ["창고 창 · 창고 현황", "I · Tab"], ["건물 이동", "G"], ["지도 움직이기", "WASD · 오른쪽 드래그"], ["확대 · 축소 · 처음 자리", "휠 · Home"]],
 	"밤 지도": [["귀환", "R"], ["지도 크기", "M"]],
 	"전투": [["낚아채기", "적 왼쪽 클릭 · Enter"], ["영주 스킬 · 본모습", "1~4 · 6"], ["표적", "적 오른쪽 클릭 · T"], ["태도: 들어가라 · 기다려라", "F1 · F2"], ["아이템 · 자동", "Q · A"], ["일시정지", "Space"]],
 }
@@ -266,6 +266,7 @@ func _settings(body: VBoxContainer) -> void:
 	body.add_child(HSeparator.new())
 	body.add_child(_text("전투", 13, MoonTheme.INK2))
 	_check(body, "해골 없는 전투는 묻지 않고 넘기기", "SetInstant", "instant_no_ask", "해골이 없는 무리는 도착하면 바로 결과가 나옵니다")
+	_check(body, "채집 · 상자 손놀이 하기", "SetHandPlays", "hand_plays", "끄면 고르는 즉시 기본만큼 얻습니다")
 	_check(body, "노림에 답할 스킬 늘 알려 주기", "SetMenaceHelp", "menace_help", "끄면 처음 몇 번만 알려 줍니다")
 	var run: RunState = _gs().run
 	if run == null or run.territory == null or where_now == "title":

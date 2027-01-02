@@ -121,9 +121,9 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "oath",
-"text": "켜진 횃불 하나를 눌러 끄고 지닌 피를 1 얻습니다",
+"text": "찍은 자리를 붉은 안개로 덮습니다. 안개 속은 어둠이고 적의 피가 조금씩 닳습니다",
 "when": "after",
-"who": "dh_snuff"
+"who": "dh_mist"
 }, {
 "args": PackedStringArray("ally_floor=0.3"),
 "at": 0.0,
@@ -132,7 +132,7 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("vigilante:640:180", "vigilante:660:330"),
+"args": PackedStringArray("vigilante:640:215", "vigilante:660:255", "vigilante:640:295"),
 "at": 0.0,
 "do": "spawn",
 "text": "",
@@ -142,21 +142,21 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.6,
 "do": "talk",
-"text": "한꺼번에 끄면 한꺼번에 다시 켜요. 하나씩 끄는 게 싸게 먹혀요. 셈은 정확해요.",
+"text": "횃불 셋이 붙어 다녀요. 끄면 또 켜니까 통째로 덮는 게 싸게 먹혀요. 셈은 정확해요.",
 "when": "after",
 "who": "세라"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "learn",
-"text": "{칸}번을 누르고 횃불 든 자경단을 누르세요",
+"text": "{칸}번을 누르고 횃불 셋의 가운데를 누르세요",
 "when": "after",
-"who": "dh_snuff"
+"who": "dh_mist"
 }, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "hint",
-"text": "횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요",
+"text": "안개 속은 어둠이에요. 피가 닳는 적부터 낚아채고 추적자까지 잡으세요",
 "when": "after",
 "who": ""
 }, {

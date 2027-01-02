@@ -47,6 +47,9 @@ var _dynamic: Dictionary = {}
 var urgent: Button
 var _urgent_item: Dictionary = {}
 var _urgent_red: bool = false
+## 급한 일 줄 오른쪽의 「+n」 (나머지 알림 목록)
+var _urgent_more: Button
+const MORE_W: float = 34.0
 
 
 func _init(p_scene: TerritoryScene, p_hud: TerritoryHud) -> void:
@@ -87,25 +90,15 @@ func build(parent: Container) -> void:
 	panel.visible = false
 	parent.add_child(panel)
 	var inner := VBoxContainer.new()
-	inner.custom_minimum_size = Vector2(304, 0)
+	inner.custom_minimum_size = Vector2(LibraryPage.WIDE, 0)
 	panel.add_child(inner)
-	var head := HBoxContainer.new()
+	inner.add_theme_constant_override("separation", DayKit.GAP)
+	var head: PanelContainer = DayKit.header("", PixelArt.texture("cellar", "shelf"), CozyTheme.LILAC, "LibraryClose", func() -> void: toggle(""))
+	_title = head.find_child("Title", true, false) as Label
 	inner.add_child(head)
-	_title = Label.new()
-	_title.add_theme_font_size_override("font_size", 15)
-	_title.add_theme_color_override("font_color", CozyTheme.INK)
-	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	head.add_child(_title)
-	var close := Button.new()
-	close.text = "✕"
-	close.flat = true
-	close.focus_mode = Control.FOCUS_NONE
-	close.tooltip_text = "닫기 (같은 탭 · Esc)"
-	close.pressed.connect(func() -> void: toggle(""))
-	head.add_child(close)
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.custom_minimum_size = Vector2(304, 0)
+	_scroll.custom_minimum_size = Vector2(LibraryPage.WIDE + 12.0, 0)
 	inner.add_child(_scroll)
 	_content = VBoxContainer.new()
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -153,7 +146,11 @@ const DOCK_BUTTON: Vector2 = Vector2(62, 74)
 ## 건물 창이 열렸을 때 좁힌 칸 (C-181) · 아래 바 왼쪽 끝 (영주 탭이 왼쪽 위로 가서 화면 끝까지, C-218)
 const DOCK_BUTTON_NARROW: Vector2 = Vector2(44, 74)
 const DOCK_LEFT_MIN: float = 8.0
-const CARD_SIZE: Vector2 = Vector2(92, 104)
+const CARD_SIZE: Vector2 = Vector2(116, 112)
+## 카드 아래 값 칸 높이 (재료 그림과 수 한 줄 · 두 줄 · 못 짓는 까닭 세 줄)
+const CARD_FOOT: float = 20.0
+const CARD_FOOT_TWO: float = 38.0
+const CARD_FOOT_LOCKED: float = 54.0
 const DOCK_MARGIN: float = 8.0
 
 ## 아래 바 판 (이름 BuildDock) · 안쪽 줄 · 건설 칩 묶음 (이름 Tab_build: 처음 안내 고리 대상)
@@ -336,9 +333,10 @@ func _build_road_bar(parent: Control) -> void:
 			_sync_road_bar())
 		card.name = "RoadCard_" + kind
 		card.toggle_mode = true
-		CozyTheme.style_button(card, CozyTheme.MINT, 8.0)  # 도로는 마을 묶음 색
+		_card_look(card, CozyTheme.MINT, CARD_FOOT)  # 도로는 마을 묶음 색
 		for state: String in ["pressed", "hover_pressed"]:  # 고른 카드 = 노란 바탕 + 장밋빛 테 (C-211)
-			card.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.ROSE, 8.0))
+			card.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.ROSE, 7.0))
+			_keep_foot(card, state, CARD_FOOT)
 		scene.tip_on(card, "road:" + kind, _road_tip.bind(kind))
 		road_buttons[kind] = card
 	road_bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(DOCK_MARGIN))
@@ -429,7 +427,8 @@ func layout_bottom() -> void:
 	var dock_h: float = dock_panel.get_combined_minimum_size().y
 	dock_panel.offset_bottom = -DOCK_MARGIN
 	dock_panel.offset_top = -DOCK_MARGIN - dock_h
-	var width: float = clampf(view.x - 400.0, 420.0, 900.0)
+	var cards_w: float = _cards.get_child_count() * (CARD_SIZE.x + 8.0) + 24.0
+	var width: float = clampf(cards_w, 420.0, clampf(view.x - 530.0, 420.0, 900.0))  # 카드 수만큼만 (마을 · 오른쪽 할 일 판을 덜 가리게)
 	build_panel.custom_minimum_size.x = width
 	build_panel.offset_left = -width / 2.0
 	build_panel.offset_right = width / 2.0
@@ -453,6 +452,11 @@ func _sync_road_bar() -> void:
 		var card: Button = road_buttons[kind]
 		card.set_pressed_no_signal(kind == road_kind)
 		card.disabled = road_short(kind)
+		var old: Node = card.get_node_or_null("CardFoot")
+		if old != null:  # 모자라면 값이 붉게 바뀌게 다시 그림
+			card.remove_child(old)
+			old.queue_free()
+		_card_foot(card, _cost_flow(ClearWork.road_cost(scene.terr, kind)), CARD_FOOT)
 	road_bar.reset_size()
 
 
@@ -519,8 +523,8 @@ func _chip_tint() -> Color:
 	return CozyTheme.PAPER2
 
 
-## 건물 카드 하나: 위 그림 · 아래 이름만 (C-090, 비용 · 쓸모는 마우스를 올리면 툴팁). 잠긴 건 흐리게 + 자물쇠
-func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable) -> Button:
+## 건물 카드 하나: 위 그림 · 이름 · 아래 드는 재료. 잠긴 건 흐린 그림 + 자물쇠 + 무엇을 하면 열리는지 (툴팁 없이도 보임)
+func _card(box: Container, title: String, tex: Texture2D, fallback: String, locked: bool, disabled: bool, on_press: Callable, foot: float = CARD_FOOT) -> Button:
 	var card := Button.new()
 	card.text = title
 	card.icon = tex if tex != null else TerritoryHud.icon(fallback)
@@ -532,23 +536,79 @@ func _card(box: Container, title: String, tex: Texture2D, fallback: String, lock
 	card.disabled = disabled
 	card.clip_text = true
 	card.add_theme_font_size_override("font_size", 13)
-	CozyTheme.style_button(card, _chip_tint(), 8.0)  # 밝은 카드 (C-211): 바탕 = 지금 칩의 묶음 색
-	card.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.45))
+	card.add_theme_constant_override("v_separation", 2)
+	card.add_theme_constant_override("h_separation", 2)
+	_card_look(card, _chip_tint(), foot)  # 밝은 카드 (C-211): 바탕 = 지금 칩의 묶음 색
+	card.add_theme_color_override("font_disabled_color", CozyTheme.INK2)
+	card.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.4 if locked else 0.7))
 	if tex == null:
 		card.add_theme_color_override("icon_normal_color", CozyTheme.INK)
 	card.pressed.connect(on_press)
 	box.add_child(card)
 	if locked:
-		var lock := TextureRect.new()
-		lock.texture = TerritoryHud.icon("lock")
-		lock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		lock.size = Vector2(16, 16)
-		lock.position = Vector2(CARD_SIZE.x - 20, 4)
-		lock.modulate = CozyTheme.INK2
+		var lock: TextureRect = DayKit.picture(TerritoryHud.icon("lock"), 18.0)
+		lock.size = Vector2(18, 18)
+		lock.position = Vector2(CARD_SIZE.x - 24, 6)
+		lock.modulate = CozyTheme.INK
 		lock.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(lock)
 	return card
+
+
+## 카드 바탕: 단추의 그림 · 이름이 아래 칸을 비워 두게 아래 여백을 키움 (같이 쓰는 상자라 복사해서)
+static func _card_look(card: Button, tint: Color, foot: float) -> void:
+	CozyTheme.style_button(card, tint, 7.0)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		_keep_foot(card, state, foot)
+
+
+static func _keep_foot(card: Button, state: String, foot: float) -> void:
+	var look: StyleBox = card.get_theme_stylebox(state).duplicate()
+	look.content_margin_bottom = foot + 6.0
+	card.add_theme_stylebox_override(state, look)
+
+
+## 카드 아래 칸에 붙임 (그림 · 이름은 단추가, 값 · 까닭은 여기)
+static func _card_foot(card: Button, inside: Control, height: float) -> void:
+	inside.name = "CardFoot"
+	card.add_child(inside)
+	inside.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	inside.offset_left = 5
+	inside.offset_right = -5
+	inside.offset_bottom = -6
+	inside.offset_top = -6 - height
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	DayKit.let_through(card)
+
+
+## 드는 재료: 작은 그림 + 수, 모자란 것만 붉게. 공짜면 「무료」
+func _cost_flow(cost: Dictionary) -> Control:
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 5)
+	flow.add_theme_constant_override("v_separation", 0)
+	for key: String in cost:
+		var n: int = int(cost[key])
+		if n <= 0:
+			continue
+		var cell: HBoxContainer = DayKit.row(1)
+		cell.add_child(DayKit.picture(DayKit.goods(key), 16.0))
+		cell.add_child(DayKit.text(str(n), 13, CozyTheme.BAD if _t.available(key) < n else CozyTheme.INK))
+		flow.add_child(cell)
+	if flow.get_child_count() == 0:
+		flow.add_child(DayKit.text("무료", 13, CozyTheme.LEAF))
+	return flow
+
+
+## 무엇을 하면 열리는지 (세 줄까지)
+static func _lock_words(why: String) -> Label:
+	var words: Label = DayKit.text(why.replace(" 열립니다", " 열림"), 13, CozyTheme.INK2, 20.0)
+	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	words.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	words.max_lines_visible = 3
+	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_WORD_ELLIPSIS
+	words.add_theme_constant_override("line_spacing", -2)
+	return words
 
 
 ## 그림이 아직 없는 건물 (움막 · 텃밭 …)의 카드 그림: 작은 도트 집 하나, 지붕 색은 칩마다 (지도에선 갈색 상자)
@@ -605,10 +665,25 @@ func build_urgent(parent: Control) -> void:
 	urgent.name = "UrgentLine"
 	urgent.focus_mode = Control.FOCUS_NONE
 	urgent.add_theme_font_size_override("font_size", 13)
-	CozyTheme.style_button(urgent, CozyTheme.LEMON, 5.0)
+	urgent.add_theme_constant_override("icon_max_width", 20)
+	urgent.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	urgent.visible = false
 	urgent.pressed.connect(_on_urgent)
 	parent.add_child(urgent)
+	_urgent_more = Button.new()  # 나머지 알림: 「+3」을 누르면 모두 보고 하나를 골라 감
+	_urgent_more.name = "UrgentMore"
+	_urgent_more.focus_mode = Control.FOCUS_NONE
+	_urgent_more.add_theme_font_size_override("font_size", 13)
+	_urgent_more.tooltip_text = "알림 모두 보기"
+	CozyTheme.style_button(_urgent_more, CozyTheme.PEACH, 2.0)
+	_urgent_more.pressed.connect(func() -> void: scene.hud.toggle_popup("alerts", urgent, true, _alerts_popup))
+	urgent.add_child(_urgent_more)
+	_urgent_more.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	_urgent_more.offset_left = -MORE_W - 4.0
+	_urgent_more.offset_right = -4.0
+	_urgent_more.offset_top = 4.0
+	_urgent_more.offset_bottom = -4.0
+	_style_urgent(false, false)
 
 
 ## 아래 바 칩 버튼을 누름 (C-180): 그 칩의 카드 창을 엶, 같은 칩이 열려 있으면 닫음
@@ -689,7 +764,7 @@ func _sync_chips() -> void:
 			all_n += 1
 			if data.unlock_stage <= _t.stage and _t.build_lock(b) == "":
 				open_n += 1
-	_panel_note.text = "· %d채 중 %d채 지을 수 있음" % [all_n, open_n]
+	_panel_note.text = "지을 수 있는 것 %d / %d" % [open_n, all_n]
 
 
 func _chip_name(id: String) -> String:
@@ -793,7 +868,7 @@ func refresh() -> void:
 		"build":
 			_fill_build(dyn)
 		"library":
-			_fill_library(dyn)
+			LibraryPage.new(scene, refresh).fill(dyn as VBoxContainer)
 	layout_bottom()
 	_refresh_urgent()
 
@@ -827,130 +902,38 @@ func _fill_build(box: Container) -> void:
 			open_ids.append(id)
 		elif locked_ids.size() < LOCKED_SHOWN:
 			locked_ids.append(id)
+	var foot: float = CARD_FOOT_TWO if open_ids.any(func(id: String) -> bool: return TerritoryLogic.building_data(id).cost().size() > 3) else CARD_FOOT  # 한 줄 안에서는 그림 · 이름 높이가 같게
 	for id: String in open_ids + locked_ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
 		var locked: bool = locked_ids.has(id)
 		var button := _card(box, data.display_name, _art(id), "building-castle", locked, locked or scene.day_done, func() -> void:
 			_t.unlocks.fresh.erase(id)  # 새로 열린 기록만 지움 (카드에는 이름만 나옴)
 			toggle("")  # 고르면 카드 창은 접힘, 지도엔 미리 보기만 (C-070)
-			scene.start_build(id))
+			scene.start_build(id), CARD_FOOT_LOCKED if locked else foot)
 		button.name = "BuildItem_" + id
+		if locked:
+			var why: String = _t.build_lock(id)
+			_card_foot(button, _lock_words(why if why != "" else "영지 %d단계에 열림" % data.unlock_stage), CARD_FOOT_LOCKED)
+		else:
+			_card_foot(button, _cost_flow(data.cost()), foot)
+			_card_marks(button, id)
 		scene.tip_on(button, "build:" + id, BuildingTip.for_build.bind(_t, data))  # 비용 · 쓸모 · 잠긴 이유는 툴팁에
 
 
-## 영주의 서재 (C-031 ⑧): 일기 (최근부터) · 책장. 시계는 안 멈춤
-func _fill_library(box: VBoxContainer) -> void:
-	var life: VillageLife = _t.life
-	life.unread = false
-	_fill_suspicion(box)
-	hud.popup_title(box, "영주의 일기")
-	if life.diary.is_empty():
-		hud.popup_line(box, "아직 비어 있다. 밤이 지나면 한 장씩.", hud.DIM)
-	for i in range(life.diary.size() - 1, maxi(life.diary.size() - 6, 0) - 1, -1):
-		var e: Dictionary = life.diary[i]
-		hud.popup_line(box, "%d일: %s" % [int(e.day), String(e.text)])
-	hud.popup_title(box, "책장 (%d쪽)" % life.pages.size())
-	for id: String in life.pages:
-		var page: Dictionary = life.page(id)
-		hud.popup_line(box, "「%s」" % String(page.get("title", id)), hud.WARN)
-		hud.popup_line(box, String(page.get("text", "")))
-
-
-## 서재 맨 위: 통치 저울 단계 · 다음 단계까지 (C-157) · 의심 내리기 (C-057) — 교회 헌금 · 마녀 재판
-func _fill_suspicion(box: VBoxContainer) -> void:
-	var sec: SecretLogic = _t.secret
-	hud.popup_title(box, "%s · %s" % [FearText.gauge(_t.rule_scale), sec.scale_name()])
-	hud.popup_line(box, sec.scale_next_text(), hud.DIM)
-	var scale_label: Label = box.get_child(box.get_child_count() - 1)
-	scale_label.name = "ScaleNext"
-	scale_label.tooltip_text = sec.scale_text()
-	scale_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	hud.popup_line(box, sec.scale_text())
-	hud.popup_title(box, "%s %d · %s" % [sec.gauge_name(), _t.suspicion, sec.stage_name()])
-	hud.popup_line(box, "영지민: %s" % sec.band_people_text(), hud.DIM)  # 의심 10구간 (C-161)
-	var band_label: Label = box.get_child(box.get_child_count() - 1)
-	band_label.name = "BandLine"
-	band_label.tooltip_text = sec.band_tooltip()
-	band_label.mouse_filter = Control.MOUSE_FILTER_PASS
-	var reason: String = sec.tithe_block_reason()
-	var tithe: Button = hud.popup_button(box, "교회 헌금 (금화 %d → 의심 −%d)" % [sec.tithe_cost(), _t.rules.tithe_value], func() -> void:
-		var line: String = sec.pay_tithe()
-		if line != "":
-			scene.add_event(line)
-			scene.prompt.text = line
-		scene.refresh()
-		refresh(), reason != "" or scene.day_done, reason)
-	tithe.name = "TitheButton"
-	var run: RunState = scene.the_run
-	if run != null:  # 드워프 호감 (C-099): 서재 한 줄
-		hud.popup_line(box, "드워프 호감 %d (100이고 「무너진 갱도」를 끝내면 갱도장이 옴)" % run.dwarf_favor)
-	if not _t.audit.sun_note and _t.audit.result.is_empty() and _t.day <= _t.rules.audit_day:  # 햇빛 병 진단서 (C-137, 감찰 전 한 번)
-		var note_why: String = _t.audit.note_block()
-		var note: Button = hud.popup_button(box, "햇빛 병 진단서를 써 둔다 (금화 %d) — 저녁 첫 질문이 저절로 좋은 답" % _t.rules.audit_note_gold, func() -> void:
-			var said: String = _t.audit.write_note()
-			if said != "":
-				scene.add_event(said)
-				scene.prompt.text = said
-			scene.refresh()
-			refresh(), note_why != "" or scene.day_done, note_why)
-		note.name = "SunNote"
-	if run != null and run.threat_text() != "":  # 남작군 · 포위 · 진격 예고
-		hud.popup_line(box, run.threat_text(), hud.WARN)
-	_fill_band_trades(box, sec)
-	if not sec.trial.is_empty():
-		var who: Dictionary = _t.book.by_id(int(sec.trial.person))
-		hud.popup_line(box, "마녀 재판: 오늘 18:00 우물 앞 — %s" % String(who.get("name", "?")), hud.WARN)
-	elif sec.trial_due() and sec.trial_block() != "":  # 성녀 영주: 회색 버튼 (C-157)
-		var no_trial: Button = hud.popup_button(box, "마녀 재판 — %s" % sec.trial_block(), func() -> void: pass, true, sec.trial_block())
-		no_trial.name = "TrialButton"
-	elif sec.trial_open():
-		hud.popup_line(box, "마녀 재판 (7일에 한 번): 한 사람을 내보내고 의심 −%d (수다쟁이 · 신앙심 −%d) · %s" % [_t.rules.trial_value, _t.rules.trial_value_gossip, FearText.gauge(-_t.rules.scale_trial)], hud.WARN)
-		var pick := OptionButton.new()
-		pick.name = "TrialPick"
-		pick.focus_mode = Control.FOCUS_NONE
-		var ids: Array[int] = []
-		for p in _t.book.people:
-			var tag: String = " · 수다쟁이" if _t.book.has_trait(p, "chatty") else (" · 신앙심" if _t.book.has_trait(p, "pious") else "")
-			pick.add_item("%s (기분 %d%s)" % [p.name, _t.book.mood(p), tag])
-			ids.append(int(p.id))
-		box.add_child(pick)
-		var go: Button = hud.popup_button(box, "이 사람을 재판에 세운다", func() -> void:
-			if pick.selected >= 0:
-				var line: String = sec.schedule_trial(ids[pick.selected])
-				scene.add_event(line)
-				scene.prompt.text = line
-			scene.refresh()
-			refresh(), scene.day_done)
-		go.name = "TrialButton"
-
-
-## 의심 구간 거래 (C-161): 늑대 거래 (60↑) · 늑대 굴 피난 (80↑, 예고된 진격) · 현상 수배서 조각 태우기
-func _fill_band_trades(box: VBoxContainer, sec: SecretLogic) -> void:
-	var r: TerritoryRules = _t.rules
-	var act: Callable = func(line: String) -> void:
-		if line != "":
-			scene.add_event(line)
-			scene.prompt.text = line
-		scene.refresh()
-		refresh()
-	if _t.suspicion >= r.wolf_trade_from and not TerritoryRules.act_off("wolf_trade"):
-		var tonight: String = sec.wolf_tonight()
-		if tonight != "":
-			hud.popup_line(box, "늑대 거래: 오늘 밤 %s" % ("서 영지 시야 +1칸" if tonight == "sight" else "서 전투 한 번 늑대 지원"), hud.WARN)
-		else:
-			var why: String = sec.wolf_trade_block()
-			for pick: String in ["sight", "ally"]:
-				var b: Button = hud.popup_button(box, "늑대 거래 (피 %d → 오늘 밤 %s)" % [sec.wolf_trade_cost(), "서 영지 시야 +1칸" if pick == "sight" else "서 전투 한 번 늑대 지원"],
-					func() -> void: act.call(sec.wolf_trade(pick)), why != "" or scene.day_done, why)
-				b.name = "WolfTrade_" + pick
-	if _t.suspicion >= r.wolf_den_from or sec.wolf_den_used:
-		var den_why: String = sec.wolf_den_block()
-		var den: Button = hud.popup_button(box, "늑대 굴 피난 (피 %d → 교단의 진격 하루 미룸, 한 번)" % r.wolf_den_blood, func() -> void: act.call(sec.wolf_den()), den_why != "" or scene.day_done, den_why)
-		den.name = "WolfDen"
-	if sec.bounty_scraps > 0:
-		var burn_why: String = sec.burn_scraps_block()
-		var burn: Button = hud.popup_button(box, "현상 수배서 조각 태우기 (%d/%d → 의심 −%d)" % [sec.bounty_scraps, r.bounty_scraps_burn, r.bounty_burn_value], func() -> void: act.call(sec.burn_scraps()), burn_why != "" or scene.day_done, burn_why)
-		burn.name = "BurnScraps"
+## 카드 위 작은 표: 왼쪽 지은 수 「×2」 · 오른쪽 새로 열린 것 「새」
+func _card_marks(card: Button, id: String) -> void:
+	var have: int = _t.buildings.filter(func(b: Dictionary) -> bool: return b.id == id).size()
+	if have > 0:
+		var count: Label = DayKit.text("×%d" % have, 13, CozyTheme.INK2)
+		count.name = "BuiltCount"
+		count.position = Vector2(7, 4)
+		card.add_child(count)
+	if _t.unlocks.fresh.has(id):
+		var fresh: PanelContainer = DayKit.badge("새", CozyTheme.LEMON, CozyTheme.ROSE)
+		fresh.name = "FreshMark"
+		card.add_child(fresh)
+		fresh.position = Vector2(CARD_SIZE.x - 32, 4)
+	DayKit.let_through(card)
 
 
 ## 계획: 맨 위에 최근 사건 3줄 (할 일 칸 · 경고 묶음은 옮겨 온 그대로 아래에)
@@ -990,7 +973,7 @@ func urgent_items() -> Array[Dictionary]:
 		list.append({"text": String(w.text), "tab": "", "warning": w, "notice": true})
 	if homeless > 0 and _t.minute < 900:
 		list.append({"text": "노숙 %d명 · 오늘 밤 지붕이 필요해요" % homeless, "tab": "", "filter": "homeless"})
-	if _t.quest_board.fresh and _t.quest_board.is_up() and not TerritoryRules.act_off("board_news"):  # 새 쪽지 (C-336): 누르면 영주 집 [의뢰] 탭
+	if _t.quest_board.fresh and _t.quest_board.is_up() and not TerritoryRules.act_off("board_news"):  # 새 쪽지 (C-336): 누르면 의뢰 게시판 창
 		list.append({"text": QuestBoard.NEW_LINE, "tab": "", "quests": true, "plain": true})
 	if _t.research.any_startable(_t):  # 지하 연구 (C-154): 연구가 없고 「연구하기」가 초록인 칸이 있으면
 		list.append({"text": "세바스가 지하에서 놀고 있어요", "tab": "", "research": true})
@@ -998,6 +981,58 @@ func urgent_items() -> Array[Dictionary]:
 	if rise != "":  # 승급 진행 (C-148): 대장간을 처음 지은 뒤 맨 아래, 누르면 영주 집
 		list.append({"text": rise, "tab": "", "castle": true, "progress": true})
 	return list
+
+
+## 알림의 그림: 무슨 일인지 글을 읽기 전에 보이게
+static func alert_icon(item: Dictionary) -> Texture2D:
+	if item.has("raid") or String(item.text).begins_with("교단"):
+		return QuestLook.icon("sword")
+	if item.get("notice", false):
+		return QuestLook.icon("tick")
+	for pair: Array in [["bell", "servants"], ["quests", "orders"], ["research", "mana_lantern"], ["castle", "royal_medal"]]:
+		if item.has(pair[0]):
+			return PixelArt.icon(pair[1])
+	match String(item.get("tab", "")):
+		"canteen":
+			return PixelArt.icon("food")
+		"residents":
+			return PixelArt.icon("servants")
+		"build":
+			return PixelArt.icon("material" if String((item.get("warning", {}) as Dictionary).get("id", "")).begins_with("full_") else "repair")
+	return PixelArt.icon("house" if String(item.get("filter", "")) == "homeless" else "orders")
+
+
+## 「+n」을 누르면 뜨는 알림 목록: 그림 · 한 줄, 누르면 그곳으로
+func _alerts_popup(box: VBoxContainer) -> void:
+	scene.hud.popup_title(box, "알림")
+	for item: Dictionary in urgent_items():
+		var b: Button = DayKit.button(String(item.text), "plain", func() -> void:
+			scene.hud.close_popup()
+			_go(item))
+		b.icon = alert_icon(item)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.add_theme_font_size_override("font_size", 13)
+		b.add_theme_constant_override("icon_max_width", 20)
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		b.custom_minimum_size = Vector2(260, 30)
+		b.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+		(b.get_theme_stylebox("normal") as StyleBox).set_content_margin_all(7.0)
+		box.add_child(b)
+
+
+## 선발대는 빨간 줄. more = 오른쪽에 「+n」 자리를 비움
+func _style_urgent(red: bool, more: bool) -> void:
+	_urgent_red = red
+	CozyTheme.style_button(urgent, CozyTheme.BAD if red else CozyTheme.LEMON, 7.0)
+	if red:
+		for state: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+			urgent.add_theme_color_override(state, CozyTheme.PAPER)
+	if more:
+		for state: String in ["normal", "hover", "pressed"]:
+			var look: StyleBox = urgent.get_theme_stylebox(state).duplicate()
+			look.content_margin_right = MORE_W + 12.0
+			urgent.add_theme_stylebox_override(state, look)
+	_urgent_more.visible = more
 
 
 ## 승급 진행 한 줄 「승급: 영지민 12/20 · 피 40/100 · 경계 강적 0/1」 (모자란 것만) (C-148, 대장간 첫 완공 뒤 · 더 오를 단계가 있을 때). 아니면 ""
@@ -1022,33 +1057,35 @@ func _refresh_urgent() -> void:
 	if list.is_empty():
 		_urgent_item = {}
 		return
-	if _urgent_red != list[0].has("raid"):  # 선발대는 빨간 줄
-		_urgent_red = list[0].has("raid")
-		CozyTheme.style_button(urgent, CozyTheme.BAD if _urgent_red else CozyTheme.LEMON, 5.0)
-		if _urgent_red:
-			urgent.add_theme_color_override("font_color", CozyTheme.PAPER)
+	if _urgent_red != list[0].has("raid") or _urgent_more.visible != (list.size() > 1):
+		_style_urgent(list[0].has("raid"), list.size() > 1)
+	_urgent_more.text = "+%d" % (list.size() - 1)
 	_urgent_item = list[0]
-	urgent.text = "%s%s%s" % ["" if list[0].get("plain", false) else ("✓ " if list[0].get("notice", false) else ("▲ " if list[0].get("progress", false) else "⚠ ")), list[0].text, "  · 알림 %d개 더" % (list.size() - 1) if list.size() > 1 else ""]
+	urgent.icon = alert_icon(list[0])
+	urgent.text = String(list[0].text)
 	scene.layout_dock_stack()  # 자리는 쌓기 줄이 정함 (C-102)
 
 
 ## 급한 일을 누름: 관련 탭을 열고 그곳으로 (경고와 같은 바로 가기)
 func _on_urgent() -> void:
-	if _urgent_item.is_empty():
-		return
-	open(String(_urgent_item.get("tab", "")))
-	if _urgent_item.has("research"):
+	if not _urgent_item.is_empty():
+		_go(_urgent_item)
+
+
+func _go(item: Dictionary) -> void:
+	open(String(item.get("tab", "")))
+	if item.has("research"):
 		scene.enter_cellar(true)
-	elif _urgent_item.has("bell"):
+	elif item.has("bell"):
 		scene.focus_bell()
-	elif _urgent_item.has("quests"):
+	elif item.has("quests"):
 		scene.select_castle_quests()
-	elif _urgent_item.has("castle"):
+	elif item.has("castle"):
 		scene.select_castle()
-	elif _urgent_item.has("warning"):
-		scene.on_warning(_urgent_item.warning)
-	elif _urgent_item.has("filter"):
-		scene.open_residents(String(_urgent_item.filter))
+	elif item.has("warning"):
+		scene.on_warning(item.warning)
+	elif item.has("filter"):
+		scene.open_residents(String(item.filter))
 
 
 ## 카드 그림: 도트 그림이 있으면 그것, 없으면 칩 색 작은 집

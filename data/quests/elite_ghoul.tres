@@ -5,10 +5,10 @@
 [resource]
 script = ExtResource("1_0annv")
 id = "elite_ghoul"
-title = "무덤의 그것"
+title = "무덤을 파는 해골"
 kind = "kill"
 need = {
-"starving_ghoul|ghoul": 2
+"ruin_skeleton": 3
 }
 reward = {
 "card:blood_cycle": 1
@@ -17,5 +17,6 @@ suspicion = true
 weight = 4
 day_from = 8
 rare = true
-text = "묘지에서 뭔가가 무덤을 파요. 사람인지 아닌지 모르겠어요."
+text = "묘지에서 뭔가가 무덤을 파요. 달밤에 보니 뼈만 남은 손이었어요."
+where = "밤에 남쪽 무덤가"
 grade = 3

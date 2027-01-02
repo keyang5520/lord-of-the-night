@@ -2,7 +2,7 @@ class_name ChoiceFx
 extends RefCounted
 ## 낮에 고르는 것 하나의 효과 (세바스의 심부름 · 낮 사람의 물음 · 문 앞의 손님): 단추에 보이는 말과 실제로 바뀌는 것을 같은 사전에서 만듦.
 ## fx: suspicion · scale (안쪽 저울, 화면에는 부호를 뒤집어 「공포」) · satiety · fatigue · mood (모두) · 자원 이름 = 바로 바뀜 (apply).
-##   people 영지민 · who_mood + who (그 사람 기분) · trust 마을이 믿는 말 · heard 남작의 귀에 들어감 · flag 남작군 깃발 · hunted 끌려가는 피난민 · drop / soft + soft_hp / finale 그 밤의 적 = 부른 쪽이 함 (night 그 글)
+##   people 영지민 · who_mood + who (그 사람 기분) · trust 마을의 믿음 · heard 남작의 귀에 들어감 · flag 남작군 깃발 · hunted 끌려가는 피난민 · drop / soft + soft_hp / finale 그 밤의 적 = 부른 쪽이 함 (night 그 글)
 
 const MOOD_DAYS: int = 3
 ## 이보다 길면 얻음 · 잃음 · 공포를 줄마다 (고르기 단추 폭)
@@ -81,7 +81,7 @@ static func _word(key: String, fx: Dictionary) -> String:
 		"who_mood":
 			return "%s 기분 %+d" % [fx.get("who", "그 사람"), n]
 		"trust":
-			return "마을이 믿는 말 %+d" % n
+			return "마을의 믿음 %+d (%d부터 마을이 감싸 줌)" % [n, LieThread.TRUST_HOLD]
 		"heard":
 			return "두 말이 남작의 귀에 들어감"
 		"flag":

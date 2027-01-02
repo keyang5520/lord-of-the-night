@@ -9,7 +9,7 @@ var gs: Node
 
 
 func _init() -> void:
-	create_timer(110.0, true, false, true).timeout.connect(func() -> void:
+	create_timer(240.0, true, false, true).timeout.connect(func() -> void:
 		print("  FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()

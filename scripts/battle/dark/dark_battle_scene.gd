@@ -270,11 +270,12 @@ func _build_ui() -> void:
 		_intro_left = INTRO_SECONDS if encounter.intro == "bram_rescue" else 0.0
 		lesson_label.text = "\n".join(battle.dark.prologue_bram_before) if _intro_left > 0.0 else lesson_text
 		add_child(lesson_label)
-		if battle.lesson == "act2_throw":  # 한 번 던져 보면 사라짐
+		if battle.lesson == LEASH_LESSON:  # 한 번 묶어 보면 사라짐
 			lesson_label.visible = gimmick_view == null
-			battle.throw_landed.connect(func(_unit: DarkUnit, _hits: int) -> void:
-				_throw_told = true
-				lesson_label.visible = false)
+			battle.skill_used.connect(func(id: String) -> void:
+				if id == "a2_leash":
+					_leash_told = true
+					lesson_label.visible = false)
 	_setup_lesson()
 
 
@@ -417,15 +418,15 @@ func _build_lord() -> void:
 	_blood_box.name = "BloodVials"
 	_blood_box.add_theme_constant_override("separation", 0)
 	_blood_box.mouse_filter = Control.MOUSE_FILTER_STOP
-	_blood_box.tooltip_text = "지닌 피: 어둠 속에서 낚아채면 차고 (+%d, 쓰러뜨리면 +%d), 스킬에 써요" % [battle.dark.snatch_gain, battle.dark.snatch_kill_gain]
+	_blood_box.tooltip_text = "지닌 피: 어둠 속에서 낚아채면 차고 (+%d, 쓰러뜨리면 +%d), 스킬에 써요. 해골 · 망령 · 석상은 피가 없어요" % [battle.dark.snatch_gain, battle.dark.snatch_kill_gain] + ("\n「피 항아리」를 연구하면 %d까지 지닐 수 있어요" % battle.dark.blood_max if battle.blood_max < battle.dark.blood_max else "")
 	_blood_box.position = Vector2(65, 36) * DarkHud.U
 	_lord_panel.add_child(_blood_box)
-	for i in battle.dark.blood_max:
+	for i in battle.blood_max:
 		var vial := DarkHud.Art.new(func(ci: Control) -> void:
 			var have: int = battle.carried_blood
 			var spend: int = battle.skill_cost(aim) if aim != null else 0  # 조준 중인 스킬에 들어갈 피는 금색
 			DarkHud.art(ci, "ui/drop_%s" % ("off" if i >= have else ("use" if i >= have - spend else "on")), 1, 0))
-		vial.custom_minimum_size = Vector2(minf(10.0, 104.0 / battle.dark.blood_max), 11) * DarkHud.U
+		vial.custom_minimum_size = Vector2(minf(10.0, 104.0 / battle.blood_max), 11) * DarkHud.U
 		_blood_box.add_child(vial)
 	_blood_label = line_label("BloodLabel", Color("ff98a0"))
 	_blood_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -479,7 +480,7 @@ func _build_skills() -> void:
 		DarkHud.medal(ci, 1.0 - clampf(battle.snatch_cd / maxf(battle.snatch_cd_from, battle.snatch_cooldown()), 0.0, 1.0), battle.snatch_cd, lure != null, battle.eyes_on(lure).size() if lure != null else 0, battle.lit_power(lure) if lure != null else 2.0))
 	_snatch_ring.name = "SnatchRing"
 	_snatch_ring.mouse_filter = Control.MOUSE_FILTER_STOP
-	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적은 들키지 않고 낚아채요\n불빛 속의 적은 피해 ×%s · 쓰러뜨리면 지닌 피 +%d. 대신 드러나 맞고, 본 사람이 달아나요. 못 쓰러뜨리면 손을 외워 어둠에 들 때까지 피해 ×%s (손은 %s초 뒤에)" % [BattleOutcome.sec(battle.snatch_cooldown()),
+	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적은 들키지 않고 낚아채요\n불빛 속의 적은 피해 ×%s · 쓰러뜨리면 지닌 피 +%d. 대신 드러나 맞고, 못 쓰러뜨린 그 사람은 겁에 질려 달아나요 (놓치면 의심). 못 쓰러뜨리면 손을 외워 어둠에 들 때까지 피해 ×%s (손은 %s초 뒤에)" % [BattleOutcome.sec(battle.snatch_cooldown()),
 			String.num(battle.dark.lit_snatch_power, 1), battle.dark.lit_kill_blood, String.num(battle.dark.lit_wary_power, 1), BattleOutcome.sec(battle.dark.lit_snatch_cooldown)]
 	_place(_snatch_ring, "bc", 344.5, 354.5, 79, 77)
 	_skills_box = Control.new()
@@ -661,6 +662,7 @@ func _setup_lesson() -> void:
 		_skills_box.visible = true  # 꺼진 서약등 네 칸은 처음부터 보임 (잃은 자리)
 	for c: Control in [dawn_label, dawn_bar, witness]:  # 새벽빛 · 목격자가 없는 전투 (자리는 그대로)
 		c.modulate.a = 0.0
+		c.set_meta("gone", true)
 	if _lesson_no == 1 and in_night() and not auto:
 		_first_wait = true
 		lesson_label.text = _lesson_line("tutorial_1_wait")
@@ -773,7 +775,7 @@ func _connect_fx() -> void:
 		var heavy: bool = mine or bool(info.get("menace", false))
 		_damage_number(unit, amount, mine, heavy, info, color)
 		if attacker == null and bool(info.get("stroke", false)):  # 낚아채기는 snatched에서 (영주가 선 쪽을 알아야 해서)
-			stage_view.fx.on_stroke_hit(unit)
+			stage_view.fx.on_stroke_hit(unit, bool(info.get("back", false)))
 		elif attacker is DarkUnit and (attacker as DarkUnit).ranged:
 			stage_view.fx.arrow(attacker as DarkUnit, unit))
 	battle.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
@@ -793,6 +795,10 @@ func _connect_fx() -> void:
 						show_float(stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m"))
 			return
 		stage_view.on_snatch(target, lit, killed)
+		if not lit and not target.subdued:  # 피가 안 찬 까닭을 그 자리에서
+			var why: String = "피가 없는 적" if not battle.has_blood(target) else ("은에 데었다 · 피 −%d" % battle.dark.silver_burn if target.tag == "silver" and not killed else ("피가 가득" if battle.carried_blood >= battle.blood_max else ""))
+			if why != "":
+				show_float(stage_view.seat(target) + Vector2(0, -70), why, DarkHud.SUB, 0.9)
 		if lit:  # 얻은 것이 먼저, 치를 값은 조금 뒤
 			var talking: bool = skill_fx.any(func(f: Dictionary) -> bool: return String(f.kind) == "line")  # 말풍선이 떠 있으면 발밑에
 			if gimmick_view != null:
@@ -852,9 +858,9 @@ func _show_witnesses(list: Array) -> void:
 	if in_night() and not quick:
 		GameStore.now.first("first_witness")
 	for u: DarkUnit in list:
-		show_float(stage_view.seat(u) + Vector2(0, -36), "봤다!", GOLD, 1.2)
+		show_float(stage_view.seat(u) + Vector2(0, -36), "히익…!", Color("bcd4f0"), 1.2)
 	if in_night():
-		_banner("들켰다! 본 사람 %d명 · 놓치면 의심 +%d" % [list.size(), mini(list.size() * battle.dark.witness_suspicion, battle.dark.witness_suspicion_max)], RED, 2.6)
+		_banner("들켰다! 겁에 질려 달아난다 · 놓치면 의심 +%d" % mini(list.size() * battle.dark.witness_suspicion, battle.dark.witness_suspicion_max), RED, 2.6)
 
 
 ## 벌의 연출이 보상보다 늦게 뜨는 초 · 미뤄 둔 연출 [{t, call}]
@@ -1011,31 +1017,32 @@ func time_scale() -> float:
 	return battle.dark.aim_time_scale if aim != null else 1.0
 
 
-## 내던지기를 처음 쓸 수 있게 된 전투: 장치전에서는 위쪽 안내가 한 줄만 보이게, 던질 수 있는 동안만 장치 글 대신 잠깐 (던지거나 몇 초 지나면 끝)
-var _throw_told: bool = false
-var _throw_tell: float = 6.0
+## 그림자 목줄을 처음 쓸 수 있게 된 전투 (그레이): 장치전에서는 위쪽 안내가 한 줄만 보이게, 쓸 수 있는 동안만 장치 글 대신 잠깐 (쓰거나 몇 초 지나면 끝)
+const LEASH_LESSON: String = "act2_leash"
+var _leash_told: bool = false
+var _leash_tell: float = 6.0
 
 
-func _tell_throw(delta: float) -> void:
-	if battle.lesson != "act2_throw" or lesson_label == null or gimmick_view == null or _throw_told or over:
+func _tell_leash(delta: float) -> void:
+	if battle.lesson != LEASH_LESSON or lesson_label == null or gimmick_view == null or _leash_told or over:
 		return
-	var ready: bool = battle.lord_skills.any(func(s: SkillData) -> bool: return s.id == "dh_tether" and battle.skill_block_reason(s) == "")
+	var ready: bool = battle.lord_skills.any(func(s: SkillData) -> bool: return s.id == "a2_leash" and battle.skill_block_reason(s) == "")
 	lesson_label.visible = ready
 	if ready and not paused:
-		_throw_tell -= delta
-		if _throw_tell <= 0.0:
-			_throw_told = true
+		_leash_tell -= delta
+		if _leash_tell <= 0.0:
+			_leash_told = true
 			lesson_label.visible = false
 
 
 ## 위쪽에 배우는 글이 떠 있나 (장치 글은 그동안 쉼)
 func is_teaching() -> bool:
-	return battle.lesson == "act2_throw" and lesson_label != null and lesson_label.visible
+	return battle.lesson == LEASH_LESSON and lesson_label != null and lesson_label.visible
 
 
 func _process(delta: float) -> void:
 	_tick_vow_hold()
-	_tell_throw(delta)
+	_tell_leash(delta)
 	if _intro_left > 0.0 and lesson_label != null:
 		_intro_left -= delta
 		if _intro_left <= 0.0:
@@ -1088,6 +1095,7 @@ func _process(delta: float) -> void:
 			finish()
 	stage_view.advance(delta if over else pace[1])
 	_refresh()
+	_clear_view(delta)
 
 
 func _alive_fx() -> Array[Dictionary]:
@@ -1820,7 +1828,7 @@ func _ally_tip_text(unit: DarkUnit) -> String:
 	if is_ally_aim():
 		lines.append("클릭: %s에게 %s" % [unit.get_display_name(), (_aim_item.display_name if _aim_item != null else aim.display_name)] if can_pick(unit) else "이 동료에게는 지금 못 써요")
 	elif battle.calls_open() and unit.talent != "" and unit.hp > 0:
-		var each: String = "웨이브" if battle.defense_mode else "전투"
+		var each: String = "웨이브" if battle.defense_mode or battle.waved else "전투"
 		var most: String = "한 번"
 		if unit.data.star >= 4:
 			lines.append("이름을 부르고 %d초 안에 스킬을 쓰면 이어서 움직여요" % roundi(battle.dark.link_seconds))
@@ -1887,9 +1895,32 @@ func _hint_text() -> String:
 		return "1번 목줄: 달아나는 적을 클릭하면 튕겨 돌아와요 · 2번 울타리: 끌어서 그으면 길을 막아요"
 	if battle.orders and battle.strings:
 		return "1 ~ 4번을 누르면 쓰는 법이 여기에 나와요 · 어둠 속의 적을 클릭하면 낚아채요"
-	if battle.throws:
-		return "1번 내던지기: 적을 누른 채 뒤로 당겼다 놓으면 날아가요 · 3번 피안개: 그 안의 적은 피가 닳아요 · 어둠 속의 적을 클릭하면 낚아채요"
 	return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
+
+
+## 위쪽 칸과 글에 사람이 가리면 그 칸만 비치게 (뒤의 적이 보이고 클릭도 됨). 배우는 글을 읽는 동안 (멈춤)은 그대로
+const VEIL_ALPHA: float = 0.28
+const VEIL_SPEED: float = 5.0
+
+
+func _clear_view(delta: float) -> void:
+	var bodies: Array[Rect2] = []
+	for unit: DarkUnit in battle.stage_units:
+		if unit.on_stage() and unit.entered:
+			var top: Vector2 = stage_view.unit_top(unit)
+			var foot: Vector2 = stage_view.unit_foot(unit)
+			var half: float = maxf((foot.y - top.y) * 0.35, 20.0)
+			bodies.append(Rect2(stage_view.global_position + Vector2(foot.x - half, top.y - 14.0), Vector2(half * 2.0, foot.y - top.y + 14.0)))
+	var held: bool = over or paused or (rescue != null and rescue.waiting()) or (opening != null and opening.waiting())
+	var spots: Array[Control] = [foe_line, dawn_bar, dawn_label, witness, _hint]
+	if lesson_label != null:
+		spots.append(lesson_label)
+	for spot: Control in spots:
+		if spot.has_meta("gone"):
+			continue
+		var box: Rect2 = spot.get_global_rect()
+		var hidden: bool = not held and spot.visible and bodies.any(func(b: Rect2) -> bool: return b.intersects(box))
+		spot.modulate.a = move_toward(spot.modulate.a, VEIL_ALPHA if hidden else 1.0, VEIL_SPEED * delta)
 
 
 ## 누가 무엇을 노리고, 지금 무엇으로 답할 수 있나
@@ -1924,7 +1955,7 @@ func lit_warning(target: DarkUnit) -> String:
 	var seen: int = battle.witnesses_for(target).size()
 	if seen == 0:
 		return "불빛 안! 드러나서 적 %d명에게 맞아요" % battle.attackers_for(target).size()
-	return "불빛 안! %d명이 봐요 · 놓치면 의심 +%d" % [seen, mini(seen * battle.dark.witness_suspicion, battle.dark.witness_suspicion_max)]
+	return "불빛 안! %s · 놓치면 의심 +%d" % ["%d명이 봐요" % seen if battle.revealed else "맞은 적이 달아나요", mini(seen * battle.dark.witness_suspicion, battle.dark.witness_suspicion_max)]
 
 
 

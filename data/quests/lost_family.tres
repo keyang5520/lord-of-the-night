@@ -17,4 +17,5 @@ reward = {
 }
 suspicion = true
 text = "숲에서 아이와 아비가 돌아오지 않았답니다. 밤길에 사람을 보면 데려와 주세요."
+where = "밤 지도의 「길 잃은 사람」 자리"
 grade = 2

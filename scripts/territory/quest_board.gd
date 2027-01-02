@@ -3,7 +3,7 @@ extends RefCounted
 ## 의뢰 게시판 (C-114 · C-141 · C-336, day-play.md 7-4): 짓지 않고 영주 집 문 옆에 저절로 붙음 (is_up). 단계 = 영주 집 단계: 쪽지 3 / 4 / 4장, 받은 의뢰 2 / 2 / 3개. 쪽지는 **한 판에 한 번씩** (끝 · 포기 · 실패하면 다시 안 붙음).
 ## 기한 없음: 받은 의뢰는 끝내거나 포기할 때까지 그대로, 받지 않은 쪽지도 그대로. 매일 06:00 빈 자리에 줄 선 의뢰 하나씩 (다 쓰면 빈 자리).
 ## 실패 · 포기 → 의뢰한 사람 기분 −5 (동료 충성 −3, 떠돌이 없음), 👁 의뢰는 의심 +3 (조건을 어기면 +5).
-## 화면 없는 규칙만 (화면은 영주 집 창의 [의뢰] 탭 = QuestTab). 영지(TerritoryLogic)가 하나 가지고 저장함.
+## 화면 없는 규칙만 (화면은 의뢰 게시판 창 = QuestWindow). 영지(TerritoryLogic)가 하나 가지고 저장함.
 ## 의뢰 하나 = {uid, id (QuestData), who ("resident" · "companion" · "wanderer"), who_id, who_name, progress, ready (보상 받을 수 있음)}
 ## 영입 쪽지 (C-123): 일반 의뢰와 따로 1자리 · 받으면 손님방 1명 (식량 1) · 쉬운 길 / 어려운 길 · 끝내면 다음 아침 합류 (RunState가 데려옴)
 
@@ -38,7 +38,7 @@ var history: Dictionary = {}
 var first_filled: bool = false
 ## 옛 저장에서 이미 지어 쓰던 게시판 (C-336): 날짜 · 연구와 상관없이 붙은 것으로
 var built_before: bool = false
-## 아직 안 본 새 쪽지가 있나 (쌓기 줄 「📌 새 부탁이 붙었습니다」, [의뢰] 탭을 열면 꺼짐)
+## 아직 안 본 새 쪽지가 있나 (쌓기 줄 「📌 새 부탁이 붙었습니다」, 게시판 창을 열면 꺼짐)
 var fresh: bool = false
 ## 영입 쪽지 (C-123): 걸린 쪽지 {uid, id, name} · 손님방 {uid, id, name, path ("easy" · "hard"), progress, ready} · 끝냈거나 떠난 쪽지 id · 데려온 ★4 수 · ★5를 데려왔나
 var recruit_offer: Dictionary = {}
@@ -122,7 +122,7 @@ func start_day(lines: Array[String], rng: RandomNumberGenerator) -> void:
 	fill_recruit(rng)
 
 
-## 쌓기 줄 (누르면 영주 집 [의뢰] 탭)
+## 쌓기 줄 (누르면 의뢰 게시판 창)
 const NEW_LINE: String = "📌 새 부탁이 붙었습니다"
 
 
@@ -366,8 +366,8 @@ func _built_level(bid: String) -> int:
 	return best
 
 
-## 밤이 끝난 새벽: 잡은 적 {적 id: 수} · 죽인 인간 수 · 교회와 싸움 · 구한 길 잃은 사람 · 못 데려온 길 잃은 사람 → 진행 · 완료 · 실패. 보고 문장
-func on_night(kills: Dictionary, humans: int, church: int, rescued: int, missed: int) -> Array[String]:
+## 밤이 끝난 새벽: 잡은 적 {적 id: 수} · 죽인 인간 수 · 교회와 싸움 · 구한 길 잃은 사람 → 진행 · 완료 · 실패. 보고 문장
+func on_night(kills: Dictionary, humans: int, church: int, rescued: int) -> Array[String]:
 	var lines: Array[String] = []
 	if not recruit_active.is_empty() and not bool(recruit_active.ready):  # 영입 쪽지 「처치」 (C-123)
 		var task: Dictionary = parse_task(recruit_task(data(String(recruit_active.id)), String(recruit_active.path)))
@@ -400,9 +400,6 @@ func on_night(kills: Dictionary, humans: int, church: int, rescued: int, missed:
 				if rescued > 0:
 					q.progress = mini(int(q.progress) + rescued, int(qd.need.get("lost", 1)))
 					q.ready = int(q.progress) >= int(qd.need.get("lost", 1))
-				elif missed > 0:
-					lines.append(fail(q, "찾은 사람을 데려오지 못했습니다"))
-					continue
 		if bool(q.ready):
 			lines.append("의뢰 「%s」 끝 — 영주 집에서 보상을 받으세요." % qd.title)
 	return lines
@@ -427,24 +424,68 @@ static func task_text(qd: QuestData) -> String:
 		var n: int = int(qd.need[key])
 		match qd.kind:
 			"fetch":
-				parts.append("%s %d" % [Goods.title(key), n])
+				parts.append("%s %d개" % [Goods.title(key), n])
 			"kill":
-				var first: String = key.get_slice("|", 0)
-				var unit: UnitData = load("res://data/enemies/%s.tres" % first) if ResourceLoader.exists("res://data/enemies/%s.tres" % first) else null
-				parts.append("%s %d" % [unit.display_name if unit != null else first, n])
+				parts.append("%s %d마리" % [foes_name(key), n])
 			"rescue":
-				parts.append("길 잃은 사람 %d" % n)
+				parts.append("길 잃은 사람 %d명" % n)
 			"build":
 				var bd: BuildingData = TerritoryLogic.building_data(key)
 				parts.append("%s%s" % [bd.display_name if bd != null else key, " %d레벨" % n if n > 1 else ""])
-	return " · ".join(parts) + {"fetch": " 가져오기", "kill": " 처치", "rescue": " 데려오기", "build": " 짓기" if qd.need.values().max() <= 1 else ""}[qd.kind]
+	return " · ".join(parts) + {"fetch": " 가져오기", "kill": " 잡기", "rescue": " 데려오기", "build": " 짓기" if qd.need.values().max() <= 1 else ""}[qd.kind]
+
+
+## 오늘 밤 할 의뢰 (QuestMarks.rows): 아직 안 끝난 처치 · 가져오기 · 데려오기 + 손님방 사람의 부탁. fights = 영입 전투 자리 (RescueLog.rescue_pins)
+func night_rows(fights: Dictionary = {}) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for q: Dictionary in active:
+		var qd: QuestData = data(String(q.id))
+		if qd == null or bool(q.ready) or qd.kind == "build":
+			continue
+		for key: String in qd.need:
+			out.append(_night_row("sq_b_" + qd.id, qd.title, qd.kind, key, int(qd.need[key]), int(q.progress)))
+	if recruit_active.is_empty() or bool(recruit_active.ready):
+		return out
+	var id: String = "sq_rc_" + String(recruit_active.id)
+	var title: String = "%s의 부탁" % String(recruit_active.name)
+	var task: Dictionary = parse_task(recruit_task(data(String(recruit_active.id)), String(recruit_active.path)))
+	match String(task.type):
+		"kill":
+			out.append(_night_row(id, title, "kill", String(task.enemies), int(task.n), int(recruit_active.progress)))
+		"fetch":
+			for key: String in task.pay:
+				if key != "gold":
+					out.append(_night_row(id, title, "fetch", key, int(task.pay[key]), 0))
+		"fight":
+			for at: String in fights:
+				if String(fights[at].id) == "note:" + String(recruit_active.id):
+					out.append({"id": id, "title": title, "kind": "fight", "foes": [], "mat": "", "need": 1, "base": 0, "what": "그를 쫓는 무리 이기기", "site": at, "who": String(fights[at].id)})
+	return out
+
+
+func _night_row(id: String, title: String, kind: String, key: String, need: int, progress: int) -> Dictionary:
+	var what: String = foes_name(key) if kind == "kill" else ("길 잃은 사람" if kind == "rescue" else Goods.title(key))
+	return {"id": id, "title": title, "kind": kind, "foes": Array(key.split("|", false)) if kind == "kill" else [], "mat": key if kind == "fetch" else "",
+		"need": need, "base": mini(t.amount_of(key), need) if kind == "fetch" else progress, "what": what, "site": "", "who": ""}
+
+
+## 잡을 적 이름: 하나 · 「둘 중 아무거나」 · 셋부터는 「늑대」 「도적 무리」처럼 묶어서
+static func foes_name(key: String) -> String:
+	var names: PackedStringArray = []
+	for foe: String in key.split("|", false):
+		var path: String = "res://data/enemies/%s.tres" % foe
+		var unit: UnitData = load(path) if ResourceLoader.exists(path) else null
+		names.append(unit.display_name if unit != null else foe)
+	if names.size() <= 2:
+		return " 또는 ".join(names)
+	return "늑대" if key.begins_with("wolf") else names[0] + " 무리"
 
 
 ## 진행 「가죽 3 / 5」 (가져오기는 지금 가진 양)
 func progress_text(q: Dictionary) -> String:
 	var qd: QuestData = data(String(q.id))
 	if bool(q.ready):
-		return "끝 — 보상 받기"
+		return "다 했어요. [보상 받기]를 누르세요"
 	match qd.kind:
 		"fetch":
 			var parts: PackedStringArray = []
@@ -452,11 +493,11 @@ func progress_text(q: Dictionary) -> String:
 				parts.append("%s %d / %d" % [Goods.title(key), mini(t.amount_of(key), int(qd.need[key])), int(qd.need[key])])
 			return " · ".join(parts)
 		"build":
-			return "짓는 중"
+			return "아직"
 	var total: int = 0
 	for key: String in qd.need:
 		total += int(qd.need[key])
-	return "%d / %d" % [int(q.progress), total]
+	return "%s %d / %d" % [foes_name(String(qd.need.keys()[0])) if qd.kind == "kill" else "길 잃은 사람", int(q.progress), total]
 
 
 ## 보상 글
@@ -466,9 +507,9 @@ static func reward_text(qd: QuestData) -> String:
 		var n: int = int(qd.reward[key])
 		match key:
 			"mood":
-				parts.append("기분 +%d" % n)
+				parts.append("부탁한 사람 기분 +%d" % n)
 			"happy":
-				parts.append("영지민 기분 +%d" % n)
+				parts.append("영지민 모두 기분 +%d" % n)
 			"loyalty":
 				parts.append("충성 +%d" % n)
 			"people":
@@ -477,7 +518,7 @@ static func reward_text(qd: QuestData) -> String:
 				parts.append("남작군 깃발 %d칸 물러남" % n)
 			_:
 				if key.begins_with("discount:"):
-					parts.append("%s 업그레이드 −%d%%" % [TerritoryLogic.building_data(key.trim_prefix("discount:")).display_name, n])
+					parts.append("%s 다음 업그레이드 값 −%d%%" % [TerritoryLogic.building_data(key.trim_prefix("discount:")).display_name, n])
 				elif key.begins_with("card:"):
 					parts.append("칙령 카드 1장")
 				else:
@@ -493,7 +534,7 @@ static func penalty_text(qd: QuestData, who: String) -> String:
 	elif who == "companion":
 		parts.append("포기하면 충성 %d" % FAIL_LOYALTY)
 	if qd.suspicion:
-		parts.append("👁 실패하면 의심 +%d" % FAIL_SUSPICION)
+		parts.append("포기하면 의심 +%d" % FAIL_SUSPICION)
 	return " · ".join(parts)
 
 
@@ -643,6 +684,8 @@ func _recruit_can_offer(q: QuestData, stars: Array) -> bool:
 	var info: Dictionary = recruit_info(q)
 	if info.is_empty() or not int(info.star) in stars:
 		return false
+	if recruit_paths(q).all(func(path: String) -> bool: return path_block(q, path) != ""):
+		return false  # 둘 다 지금은 못 들어줌
 	match int(info.star):
 		4:  # 1막 ★4는 1~2명: 한 명을 데려오면 다음 ★4는 단계 3에
 			return named_joined < (1 if recruit_stage() < 3 else 2)
@@ -669,16 +712,31 @@ static func recruit_paths(qd: QuestData) -> Array[String]:
 	return ["hard"] if String(info.get("kind", "")) == "sup" and int(info.get("star", 0)) >= 4 else ["easy", "hard"]
 
 
+## 그 부탁을 지금 영지에서 할 수 있나 ("" = 됨): 아직 못 짓는 건물을 바라는 부탁은 못 고름
+func path_block(qd: QuestData, path: String) -> String:
+	var task: Dictionary = parse_task(recruit_task(qd, path))
+	var need: PackedStringArray = [String(task.building)] if String(task.type) == "build" else PackedStringArray()
+	if String(task.type) == "need":
+		for part in String(task.cond).split(";", false):
+			if part.get_slice(":", 0) in ["level", "built"]:
+				need.append(part.get_slice(":", 1))
+	for bid: String in need:
+		var bd: BuildingData = TerritoryLogic.building_data(bid)
+		if _built_level(bid) == 0 and (bd == null or bd.unlock_stage > t.stage or not t.unlocks.is_open(bid)):
+			return "%s 아직 지을 수 없어요" % BattleTypes.josa(bd.display_name if bd != null else bid, "은", "는")
+	return ""
+
+
 ## 그 길의 이름
 static func path_name(qd: QuestData, path: String) -> String:
 	if recruit_paths(qd).size() == 1 and path == "hard":
-		return "싸우기"
-	return "쉬운 길" if path == "easy" else "어려운 길"
+		return "싸워서 돕기"
+	return "쉬운 부탁" if path == "easy" else "어려운 부탁"
 
 
 ## 받기: path "easy" 쉬운 길 · "hard" 어려운 길 → 손님방
 func accept_recruit(path: String) -> bool:
-	if recruit_accept_block() != "" or not recruit_paths(data(String(recruit_offer.id))).has(path):
+	if recruit_accept_block() != "" or not recruit_paths(data(String(recruit_offer.id))).has(path) or path_block(data(String(recruit_offer.id)), path) != "":
 		return false
 	recruit_active = recruit_offer.duplicate()
 	recruit_since = t.day
@@ -735,20 +793,16 @@ static func recruit_task_text(qd: QuestData, path: String) -> String:
 			var parts: PackedStringArray = []
 			for key: String in task.pay:
 				parts.append("%s %d" % [Goods.title(key), int(task.pay[key])])
-			return " · ".join(parts) + " 건네기"
+			return " · ".join(parts) + " 주기"
 		"kill":
-			var first: String = String(task.enemies).get_slice("|", 0)
-			var unit: UnitData = load("res://data/enemies/%s.tres" % first) if ResourceLoader.exists("res://data/enemies/%s.tres" % first) else null
-			return "%s 등 %d 처치" % [unit.display_name if unit != null else first, int(task.n)]
+			return "밤에 %s %d마리 잡기" % [foes_name(String(task.enemies)), int(task.n)]
 		"build":
 			var bd: BuildingData = TerritoryLogic.building_data(String(task.building))
 			return "%s%s 짓기" % [bd.display_name if bd != null else String(task.building), " %d레벨" % int(task.n) if int(task.n) > 1 else ""]
 		"need":
 			return need_text(String(task.cond))
 		"fight":
-			if String(task.group) == "guard":
-				return "그 영지 ★4 자리 (바깥 잔가지 끝)에서 지키는 적과 싸우기"
-			return "밤에 %s 쪽 자리에서 그를 노리는 무리와 싸우기" % String(((NightMapData.REALMS as Dictionary).get(String(task.realm), {}) as Dictionary).get("short", "어딘가"))
+			return "밤에 그를 쫓는 무리와 싸워 이기기 (밤 지도의 두루마리 자리)"
 	return String(task.type)
 
 
@@ -765,17 +819,34 @@ static func need_text(cond: String) -> String:
 			"built":
 				parts.append("%s 짓기" % TerritoryLogic.building_data(arg).display_name)
 			"gold":
-				parts.append("금화 %d 보유" % n)
+				parts.append("금화 %d 모아 두기" % n)
 			"mood":
-				parts.append("영지민 평균 기분 %d" % n)
+				parts.append("영지민 평균 기분 %d 넘기기" % n)
 			"checkups":
-				parts.append("사혈 치료 누적 %d명" % n)
+				parts.append("사혈 치료 %d명 하기" % n)
 			"wins":
 				parts.append("그 자리에서 %d번 이기기" % n)
 			"visits":
 				parts.append("그 자리에 %d번 가 보기" % n)
 			_:
 				parts.append(part)
+	return " · ".join(parts)
+
+
+## 조건 부탁의 지금 수 「기분 48 / 55」 ("" = 셀 것 없음)
+func need_now(cond: String) -> String:
+	var parts: PackedStringArray = []
+	for part in cond.split(";", false):
+		var n: int = int(part.get_slice(":", part.get_slice_count(":") - 1))
+		match part.get_slice(":", 0):
+			"level":
+				parts.append("지금 %d레벨" % _built_level(part.get_slice(":", 1)))
+			"gold":
+				parts.append("금화 %d / %d" % [mini(t.gold, n), n])
+			"mood":
+				parts.append("기분 %d / %d" % [t.book.average_mood(), n])
+			"checkups":
+				parts.append("%d / %d명" % [mini(t.checkups_total, n), n])
 	return " · ".join(parts)
 
 

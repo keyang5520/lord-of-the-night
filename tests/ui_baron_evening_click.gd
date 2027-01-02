@@ -7,7 +7,7 @@ var _shot: String = ""
 
 
 func _initialize() -> void:
-	create_timer(100.0).timeout.connect(func() -> void:
+	create_timer(150.0, true, false, true).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -50,6 +50,33 @@ func _read(story: StoryScene, snap_at: String, snap_name: String) -> String:
 		e.position = Vector2(500, 300)
 		root.push_input(e)
 		await _frames(2)
+	return all
+
+
+var _picks: int = 0
+var _lamp_out: bool = false
+
+
+## 엔딩의 움직이는 장면 하나를 끝까지 넘기며 대사를 모음 (고르기는 감옥)
+func _watch(ending: Control) -> String:
+	var cut: EndingCutscene = ending._scene
+	var all: String = ""
+	Engine.time_scale = 14.0
+	while is_instance_valid(cut) and not cut._done:
+		_lamp_out = _lamp_out or cut._floor.has("lamp") and cut._floor.lamp.look == "out"
+		var jail: Button = cut.find_child("EndingChoice_jailed", true, false) as Button
+		if jail != null and is_instance_valid(cut._box):
+			_picks += 1
+			jail.pressed.emit()
+			await _frames(2)
+		elif not cut._say.is_empty():
+			if not all.contains(String(cut._say.text)):
+				all += String(cut._say.text) + "\n"
+			cut._shown = 999.0
+			cut._advance_say()
+		await process_frame
+	Engine.time_scale = 1.0
+	await _frames(4)
 	return all
 
 
@@ -118,25 +145,19 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/ui/ending.tscn")
 	await _frames(6)
 	var ending: Control = current_scene
-	text = ""
-	for i in 20:
-		text += ending._text.text + "\n"
-		if ending._choices.visible:
-			(ending.find_child("EndingChoice_jailed", true, false) as Button).pressed.emit()
-			await _frames(2)
-			text += ending._text.text + "\n"
-		if ending._text.text.contains("찾았다"):
-			_check(ending._lamp != null and ending._lamp.look == "out", "빼앗은 등 그림")
-			await _snap("evening_4_lamp")
-		if ending._text.text.contains("다시 켜면"):
-			await _snap("evening_5_hung")
-		if ending._index >= ending._lines.size() - 1:
-			break
-		ending._advance()
-		await _frames(1)
-	var order: Array = ["찾았다", "무릎을 꿇고", "지하 감옥", "수도 기록청", "문을 맡긴다", "다시 켜면", "나라를 지으시죠"].map(func(w: String) -> int: return text.find(w))
+	_check(ending._scene is EndingCutscene and ending.find_child("EndingChoice_jailed", true, false) == null, "움직이는 장면부터, 고르기는 아직")
+	text = await _watch(ending)
+	_check(run.field_flags.has(Flags.ACT1_BARON + "jailed") and _picks == 1, "남작 처리는 한 번만 묻고 런에 남음")
+	_check(_lamp_out, "맹세가 깨지며 등불이 꺼짐")
+	text += ending._text.text + "\n"
+	_check(EndingText.FIRE_END.values().has(ending._text.text) and ending.find_child("EndingNext", true, false).is_visible_in_tree(), "두 장면 사이 모닥불 한 장")
+	(ending.find_child("EndingNext", true, false) as Button).pressed.emit()
+	await _frames(3)
+	text += await _watch(ending)
+	var order: Array = ["살려 주시오", "안에서 열렸으니까", "한 줄도 빼지 말고", "찾아왔어", "걸면 돼", "나라를", "평범하군"].map(func(w: String) -> int: return text.find(w))
 	var sorted: Array = order.duplicate()
 	sorted.sort()
-	_check(order == sorted and not order.has(-1), "장면 순서 %s" % [order])
+	_check(order == sorted and not order.has(-1), "장면 순서: 남작의 성 → 돌아온 마을 → 수도 기록청 %s" % [order])
+	_check(run.field_flags.has("act1_ending_seen") and current_scene.scene_file_path == "res://scenes/ui/title.tscn", "끝나면 메뉴")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

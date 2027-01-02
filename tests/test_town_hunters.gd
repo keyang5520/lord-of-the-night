@@ -120,7 +120,7 @@ func _test_gear_smithy() -> void:
 	_check(SmithyWork.craft_grade(t) == BattleTypes.Grade.RARE, "볼크 8레벨: 희귀 제작")
 
 	var g: Dictionary = run.gear_rack.gear[0]
-	_check(run.gear_rack.enhance_block_reason(g) == "연구 「담금질」 필요" and run.gear_rack.enhance(g.uid) == "연구 「담금질」 필요" and g.plus == 0, "담금질 전엔 강화 막힘 (강화석보다 먼저, C-280)")
+	_check(run.gear_rack.enhance_block_reason(g) == "연구 「장비 강화」 필요" and run.gear_rack.enhance(g.uid) == "연구 「장비 강화」 필요" and g.plus == 0, "담금질 전엔 강화 막힘 (강화석보다 먼저, C-280)")
 	t.research.done["temper"] = true
 	_check(run.gear_rack.enhance_block_reason(g) == "강화석 부족", "강화석이 있어야 강화")
 	t.items["temper_stone"] = 10
@@ -143,7 +143,7 @@ func _test_gear_smithy() -> void:
 	_check(run.gear_rack.element_block_reason(g, "dark") == "" and run.gear_rack.add_element(g.uid, "dark") and g.element == "dark", "+3 이상: 어둠 속성 (피 30)")
 	var copy := RunState.from_dict(run.plan, JSON.parse_string(JSON.stringify(run.to_dict())))
 	_check(copy.gear_rack.gear[0].plus == 3 and copy.gear_rack.gear[0].element == "dark", "저장 → 불러오기: 장비")
-	# 강철 무기 (C-280): 제련소 + 연구 「강철 단조」
+	# 강철 무기 (C-280): 제련소 + 연구 「강철 무기 만들기」
 	var steel_blade: EquipmentData = load("res://data/equipment/steel_blade.tres")
 	t.orders.clear()
 	t.gold = 200
@@ -349,7 +349,7 @@ func _test_rescues() -> void:
 	var food: int = t.food
 	board.start_day([], t.rng)
 	_check(t.food == maxi(food - QuestBoard.GUEST_FOOD, 0) and board.recruit_offer.is_empty(), "손님방은 식량 1 · 머무는 동안 새 영입 쪽지 없음")
-	var lines: Array[String] = board.on_night({"bandit": 2, "bandit_archer": 1}, 3, 0, 0, 0)
+	var lines: Array[String] = board.on_night({"bandit": 2, "bandit_archer": 1}, 3, 0, 0)
 	_check(bool(board.recruit_active.ready) and lines.any(func(l: String) -> bool: return l.contains("토마스")), "어려운 길: 도적 3 처치 → 끝")
 	run.night_index = 5
 	var level: int = run.join_level()
@@ -575,7 +575,7 @@ func _test_quest_board() -> void:
 	var said: String = qb.turn_in(hide_uid)
 	_check(said.begins_with("의뢰 끝") and t.items.hide == 1 and t.gold == gold + QuestRewards.row(1).gold and int(qb.discounts.get("hunting_lodge", 0)) == 30, "넘기기 → 가죽 −5 · 💀1 기본 금화 · 사냥막 할인 (C-141, %s)" % said)
 	# 처치: 늑대 3 → 다음 새벽 자동 완료 → 보상 받기
-	var lines: Array[String] = qb.on_night({"wolf": 2, "wolf_alpha": 1}, 0, 0, 0, 0)
+	var lines: Array[String] = qb.on_night({"wolf": 2, "wolf_alpha": 1}, 0, 0, 0)
 	var wolf: Dictionary = QuestBoard.find(qb.active, wolf_uid)
 	_check(bool(wolf.ready) and lines.size() == 1 and lines[0].contains("영주 집에서 보상을 받으세요") and qb.any_ready(), "늑대 3 처치 → 자동 완료 (%s)" % [lines])
 	_check(qb.claim(wolf_uid).begins_with("의뢰 끝") and qb.active.is_empty(), "보상 받기")
@@ -593,7 +593,7 @@ func _test_quest_board() -> void:
 	var quiet_uid: int = int(qb.offers[-1].uid)
 	qb.accept(quiet_uid)
 	var before: int = t.suspicion
-	lines = qb.on_night({"bandit": 1}, 1, 0, 0, 0)
+	lines = qb.on_night({"bandit": 1}, 1, 0, 0)
 	_check(lines.size() == 1 and lines[0].contains("약속을 어겼") and qb.active.is_empty() and t.suspicion > before, "인간을 죽이면 실패 · 의심 %d → %d (%s)" % [before, t.suspicion, lines])
 	QuestBoard.all().erase(quiet)
 	qb.history.erase("t_quiet")

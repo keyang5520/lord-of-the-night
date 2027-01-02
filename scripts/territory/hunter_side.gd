@@ -1,10 +1,7 @@
 class_name HunterSide
 extends RefCounted
-## 지도에서 동료를 누르면 뜨는 오른쪽 상태창 (C-249): 영지민 상태창과 같은 자리 · 같은 모양.
-## 머리 · 막대 · 탭 줄은 TerritoryScene의 side_head · side_bars · side_tabs를 같이 씀.
-## 위에서 아래로: 얼굴 · 이름 ★ ⚔ · 직업 Lv 🩸 · 지금 하는 일 → 피로 · 경험치 → [파티] [상태창 ▸] → 탭 「낮 일 / 스킬 / 사연」 → 「◂ 목록으로」
-
-const TAB_NAMES: Dictionary = {"work": "낮 일", "skill": "스킬", "story": "사연"}
+## 지도에서 동료를 누르면 뜨는 오른쪽 상태창 (C-249): 영지민 상태창과 같은 자리 · 같은 뼈대 (PersonLook.side_head · fold · foot_button).
+## 위에서 아래로: 얼굴 · 이름 ★ · 지금 하는 일 · 직업 Lv → (다쳤으면) 걱정 띠 → 낮 할 일 다섯 → 피로 · 경험치 → 특성 → 접어 둔 「자세히」 (무기 · 스킬 · 사연). 맨 아래 큰 단추 [파티에 넣기]
 
 
 static func build(scene: TerritoryScene, id: String) -> void:
@@ -13,65 +10,41 @@ static func build(scene: TerritoryScene, id: String) -> void:
 	var side: Control = scene.side_box
 	var h: Dictionary = run.hunter(id)
 	if h.is_empty():
-		scene.side_label("이 동료는 이제 영지에 없어요.", 14)
+		side.add_child(DayKit.text("이 동료는 이제 영지에 없어요", PersonLook.SIDE_BODY, CozyTheme.INK2, 200.0))
 		_back(scene, "")
 		return
 	run.see_menu("companions")  # 새 동료 ● (C-238)
 	var info: Dictionary = CompanionCards.info_hunter(run, t.rules, id)
 	var in_party: bool = run.hunter_party_ids().has(id)
-	var face: Texture2D = PixelArt.hunter(h)
-	if face == null:
-		face = PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", "")))
-	var parts: Array = scene.side_head(face, String(info.name))
-	var head: HBoxContainer = parts[0]
-	var box: VBoxContainer = parts[1]
-	var name_row: HBoxContainer = parts[2]
-	_name_marks(info, in_party, name_row)
+	var hurt: bool = run.beds.is_hurt(id)
 	var job: String = String(h.get("job", ""))
-	var sub := Label.new()
+	var photo := PanelContainer.new()
+	photo.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.SKY, CozyTheme.edge(CozyTheme.SKY), 2.0))
+	photo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	photo.add_child(LordLook.portrait(LordLook.face(run, t, id), Vector2(60, 62)))
+	var parts: Array = PersonLook.side_head(scene, photo, String(info.name), String(scene.hunter_doing_text(id)), CozyTheme.BAD if hurt else CozyTheme.GOOD, "HunterNow")
+	side.add_child(parts[0])
+	_name_marks(info, in_party, parts[2])
+	var sub: Label = DayKit.text("%s · Lv %d · 🩸" % [String(t.rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))], PersonLook.SIDE_NOTE, CozyTheme.INK2)
 	sub.name = "HunterRole"
-	sub.text = "%s · Lv %d · 🩸" % [String(t.rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))]
 	sub.tooltip_text = RunState.OATH_TIP
 	sub.mouse_filter = Control.MOUSE_FILTER_STOP
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", CozyTheme.INK2)
-	box.add_child(sub)
-	var now := Label.new()
-	now.name = "HunterNow"
-	if run.beds.is_hurt(id):
-		now.text = "지금: %s · %s" % [run.beds.full_text(id), String(scene.hunter_doing_text(id))]
-		now.add_theme_color_override("font_color", CozyTheme.BAD)
-	else:
-		now.text = "지금: " + String(scene.hunter_doing_text(id))
-	now.add_theme_font_size_override("font_size", 13)
-	now.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(now)
-	side.add_child(head)
-	# 막대 2: 피로 · 경험치 (최고 레벨이면 글만)
-	var tired: int = int(run.fatigue.get(id, 0))
-	var level: int = int(run.levels.get(id, 1))
-	var stats: Array = [["피로", tired, false, "피로도 %d / 100 (높을수록 나쁨)" % tired, "HunterBar_fatigue", str(tired)]]
-	if level >= run.level_cap_of(id):
-		stats.append(["경험치", 100, true, "최고 레벨", "HunterBar_exp", "최고 레벨"])
-	else:
-		var need: int = maxi(run.exp_to_next(level), 1)
-		var have: int = int(run.exp.get(id, 0))
-		stats.append(["경험치", clampi(roundi(100.0 * have / need), 0, 100), true, "다음 레벨까지 %d / %d" % [have, need], "HunterBar_exp", "%d / %d" % [have, need]])
-	scene.side_bars(stats)
+	(parts[1] as Control).add_child(sub)
+	if hurt:
+		var strip := PanelContainer.new()
+		strip.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK, CozyTheme.edge(CozyTheme.PINK), 6.0))
+		strip.add_child(DayKit.text(run.beds.full_text(id), PersonLook.SIDE_BODY, CozyTheme.INK, 200.0))
+		side.add_child(strip)
+	_duty_part(scene, side, run, id)
 	DaySceneUi.mate_section(scene, id)  # 동료의 낮 (C-309)
-	_buttons(scene, id, run, side)
-	# 탭 3 (마지막에 본 탭을 기억, 영지민 탭과 따로)
-	scene.side_tabs("HunterTab_", TAB_NAMES, scene.hunter_tab, func(key: String) -> void:
-		scene.hunter_tab = key
-		scene.refresh())
-	match String(scene.hunter_tab):
-		"skill":
-			_skill_tab(side, id, info)
-		"story":
-			_story_tab(side, run, id, h)
-		_:
-			_work_tab(scene, side, run, id, h)
-	_back(scene, id)
+	side.add_child(PersonLook.rule())
+	_bars(side, run, id)
+	side.add_child(_traits(t, h))
+	var more: VBoxContainer = PersonLook.fold(scene, "자세히 (무기 · 스킬 · 사연)", "mate_more")
+	more.add_child(CompanionCards.weapon_row(info))
+	_skill_part(more, id, info)
+	_story_part(more, run, id, h)
+	_foot(scene, id, run, side)
 
 
 ## 이름 옆 ★ · 파티
@@ -79,7 +52,7 @@ static func _name_marks(info: Dictionary, in_party: bool, name_row: HBoxContaine
 	var stars := Label.new()
 	stars.name = "HunterStars"
 	stars.text = "★".repeat(int(info.star))
-	stars.add_theme_font_size_override("font_size", 14)
+	stars.add_theme_font_size_override("font_size", PersonLook.SIDE_BODY)
 	stars.add_theme_color_override("font_color", ResidentManager.GOLD)
 	name_row.add_child(stars)
 	if in_party:
@@ -88,98 +61,86 @@ static func _name_marks(info: Dictionary, in_party: bool, name_row: HBoxContaine
 		sword.text = "⚔"
 		sword.tooltip_text = "오늘 밤 파티"
 		sword.mouse_filter = Control.MOUSE_FILTER_STOP
-		sword.add_theme_font_size_override("font_size", 14)
+		sword.add_theme_font_size_override("font_size", PersonLook.SIDE_BODY)
 		name_row.add_child(sword)
 
 
-## 버튼: 파티 · 상태창
-static func _buttons(scene: TerritoryScene, id: String, run: RunState, side: Control) -> void:
-	# 버튼: 파티 · 상태창
-	var table: CompanionTable = scene.manager.tables.hunter
-	var why: String = table.party_block(id)
-	var actions := HFlowContainer.new()
-	actions.add_theme_constant_override("h_separation", 6)
-	var party := Button.new()
-	party.name = "HunterParty"
-	party.text = "파티에서 빼기" if (run.party_pick.has(id) or run.prologue_mates().has(id)) else "파티에 넣기"
-	party.focus_mode = Control.FOCUS_NONE
+## 낮 할 일: 동료 창과 같은 그림 단추 다섯, 글만 오른쪽 판 크기로
+static func _duty_part(scene: TerritoryScene, side: Control, run: RunState, id: String) -> void:
+	var box: VBoxContainer = CompanionCards.duty_buttons(run, id, scene.refresh)
+	for label: Label in box.find_children("*", "Label", true, false):
+		var big: bool = label.get_theme_font_size("font_size") > DayKit.BODY
+		label.add_theme_font_size_override("font_size", PersonLook.SIDE_BODY if big else PersonLook.SIDE_NOTE)
+	(box.find_child("DutyText", true, false) as Control).custom_minimum_size.y = 0
+	side.add_child(box)
+	var bed: Label = CompanionCards.bed_line(run, id)
+	bed.add_theme_font_size_override("font_size", PersonLook.SIDE_NOTE)
+	side.add_child(bed)
+
+
+## 막대 둘: 피로 · 경험치 (최고 레벨이면 글만)
+static func _bars(side: Control, run: RunState, id: String) -> void:
+	var tired: int = int(run.fatigue.get(id, 0))
+	side.add_child(PersonLook.stat_line("fatigue", "피로", tired, Color("6fb45f") if tired < 40 else (Color("ec8a3a") if tired < 80 else CozyTheme.BAD), "지금 %d" % tired,
+		"피로도 %d / 100 (높을수록 나쁨)" % tired, "HunterFatigue"))
+	var level: int = int(run.levels.get(id, 1))
+	if level >= run.level_cap_of(id):
+		side.add_child(PersonLook.stat_line("star", "경험치", 100, CozyTheme.HONEY, "최고 레벨", "최고 레벨", "HunterExp"))
+		return
+	var need: int = maxi(run.exp_to_next(level), 1)
+	var have: int = int(run.exp.get(id, 0))
+	side.add_child(PersonLook.stat_line("star", "경험치", clampi(roundi(100.0 * have / need), 0, 100), CozyTheme.HONEY, "%d / %d" % [have, need], "다음 레벨까지 %d / %d" % [have, need], "HunterExp"))
+
+
+static func _traits(t: TerritoryLogic, h: Dictionary) -> HFlowContainer:
+	var flow := HFlowContainer.new()
+	flow.name = "HunterTraits"
+	flow.add_theme_constant_override("h_separation", 4)
+	for id: String in h.get("traits", []):
+		var entry: Dictionary = t.rules.hunter_traits.get(id, {})
+		var tint: Color = {"bad": CozyTheme.PINK, "rare": CozyTheme.LEMON, "good": CozyTheme.MINT}.get(String(entry.get("tier", "normal")), CozyTheme.MINT)
+		flow.add_child(PersonLook.badge(String(entry.get("name", id)), tint, PersonLook.SIDE_NOTE, String(entry.get("text", ""))))
+	if flow.get_child_count() == 0:
+		flow.add_child(DayKit.text("특성 없음", PersonLook.SIDE_NOTE, CozyTheme.INK2))
+	return flow
+
+
+## 맨 아래: [목록] [상태창] [파티에 넣기]. 못 넣으면 까닭이 단추 위에 붉은 글로
+static func _foot(scene: TerritoryScene, id: String, run: RunState, side: Control) -> void:
+	_back(scene, id)
+	if Units.exists(id):
+		PersonLook.foot_button(scene, "상태창", CozyTheme.PAPER2, func() -> void: scene.show_people_status(id), "HunterStatus").tooltip_text = "능력치 · 장비 · 스킬"
+	var why: String = (scene.manager.tables.hunter as CompanionTable).party_block(id)
+	var inside: bool = run.party_pick.has(id) or run.prologue_mates().has(id)
+	var party: Button = PersonLook.foot_button(scene, "파티에서 빼기" if inside else "파티에 넣기", CozyTheme.PEACH if inside else CozyTheme.MINT, func() -> void:
+		run.party_toggle(id)
+		scene.refresh(), "HunterParty", true)
 	party.disabled = why != ""
 	party.tooltip_text = why if why != "" else "오늘 밤 파티 (파티 창과 같음)"
-	party.pressed.connect(func() -> void:
-		run.party_toggle(id)
-		scene.refresh())
-	actions.add_child(party)
-	if Units.exists(id):
-		var status := Button.new()
-		status.name = "HunterStatus"
-		status.text = "상태창 ▸"
-		status.focus_mode = Control.FOCUS_NONE
-		status.tooltip_text = "능력치 · 장비 · 스킬"
-		status.pressed.connect(func() -> void: scene.show_people_status(id))
-		actions.add_child(status)
-	side.add_child(actions)
 	if why != "":
-		add_line(side, why, 13, CozyTheme.INK2, "HunterPartyWhy")
-
-
-## 「낮 일」: 낮 일 · 잠자리 · 피로 저녁 · 특성
-static func _work_tab(scene: TerritoryScene, side: Control, run: RunState, id: String, h: Dictionary) -> void:
-	var t: TerritoryLogic = scene.terr
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	var key := Label.new()
-	key.text = "낮 일"
-	key.custom_minimum_size.x = 44
-	key.add_theme_font_size_override("font_size", 13)
-	key.add_theme_color_override("font_color", CozyTheme.INK2)
-	row.add_child(key)
-	row.add_child(CompanionCards.duty_pick(run, id, scene.refresh, 200.0, ""))
-	side.add_child(row)
-	side.add_child(CompanionCards.bed_line(run, id))
-	var state: Array = (scene.manager.tables.hunter as CompanionTable).hunter_state(id)
-	add_line(side, "피로 지금 %d → 오늘 저녁 %d · %s" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id), run.beds.full_text(id) if run.beds.is_hurt(id) else String(state[0])], 12, state[1], "HunterFatigue")
-	var traits := HFlowContainer.new()
-	traits.name = "HunterTraits"
-	traits.add_theme_constant_override("h_separation", 4)
-	var head := Label.new()
-	head.text = "특성:"
-	head.add_theme_font_size_override("font_size", 13)
-	head.add_theme_color_override("font_color", CozyTheme.INK2)
-	traits.add_child(head)
-	for tid: String in h.get("traits", []):
-		var entry: Dictionary = t.rules.hunter_traits.get(tid, {})
-		var chip: PanelContainer = CardTile.chip(String(entry.get("name", tid)), CompanionCards.TIER_COLORS.get(String(entry.get("tier", "normal")), CompanionCards.TIER_COLORS.normal), 12)
-		chip.tooltip_text = String(entry.get("text", ""))
-		chip.mouse_filter = Control.MOUSE_FILTER_STOP
-		traits.add_child(chip)
-	if Array(h.get("traits", [])).is_empty():
-		var none := Label.new()
-		none.text = "없음"
-		none.add_theme_font_size_override("font_size", 13)
-		traits.add_child(none)
-	side.add_child(traits)
+		add_line(side, why, PersonLook.SIDE_NOTE, CozyTheme.BAD, "HunterPartyWhy")
 
 
 ## 「스킬」: 고유 스킬 · 지도 능력 · 재주 · 갈래 (이름 + 설명)
-static func _skill_tab(side: Control, id: String, info: Dictionary) -> void:
+static func _skill_part(side: Control, id: String, info: Dictionary) -> void:
 	var unit: UnitData = Units.of(id) if Units.exists(id) else null
 	for line: String in info.effect:
 		if line == "" or line.begins_with("함께 이긴 전투"):
 			continue
-		add_line(side, line, 13, CozyTheme.INK, "")
+		add_line(side, line, PersonLook.SIDE_NOTE, CozyTheme.INK, "")
 		var help: String = ""
 		if line.begins_with("재주: ") and unit != null:
 			help = String(DarkHud.TALENT_HELP.get(unit.talent, ""))
 		if help != "":
-			add_line(side, help, 13, CozyTheme.INK2, "")
+			add_line(side, help, PersonLook.SIDE_NOTE, CozyTheme.INK2, "")
 
 
 ## 「사연」: 함께 이긴 전투 · 지금 사연 한 줄
-static func _story_tab(side: Control, run: RunState, id: String, h: Dictionary) -> void:
+static func _story_part(side: Control, run: RunState, id: String, h: Dictionary) -> void:
 	var named: String = String(h.get("named", ""))
 	var told: bool = false
 	if named != "" and run.stories.more_to_tell(named):
-		add_line(side, "함께 이긴 전투 %d" % run.stories.wins_of(named), 13, CozyTheme.INK, "HunterWins")
+		add_line(side, "함께 이긴 전투 %d" % run.stories.wins_of(named), PersonLook.SIDE_NOTE, CozyTheme.INK, "HunterWins")
 	if named != "":
 		var mine: Array[String] = []
 		for story in run.stories.active():
@@ -187,11 +148,11 @@ static func _story_tab(side: Control, run: RunState, id: String, h: Dictionary) 
 				mine.append(story.id)
 		for entry: Dictionary in run.stories.journal():
 			if mine.has(String(entry.id)):
-				add_line(side, String(entry.title), 13, CozyTheme.WARN, "")
-				add_line(side, String(entry.line), 13, CozyTheme.INK2, "")
+				add_line(side, String(entry.title), PersonLook.SIDE_NOTE, CozyTheme.WARN, "")
+				add_line(side, String(entry.line), PersonLook.SIDE_NOTE, CozyTheme.INK2, "")
 				told = true
 	if not told:
-		add_line(side, "아직 들려준 이야기가 없어요." if named == "" or run.stories.more_to_tell(named) else "이야기는 아직 남았다.", 13, CozyTheme.INK2, "HunterNoStory")
+		add_line(side, "아직 들려준 이야기가 없어요." if named == "" or run.stories.more_to_tell(named) else "이야기는 아직 남았다.", PersonLook.SIDE_NOTE, CozyTheme.INK2, "HunterNoStory")
 
 
 static func add_line(side: Control, text: String, font_size: int, color: Color, node_name: String) -> Label:
@@ -206,10 +167,6 @@ static func add_line(side: Control, text: String, font_size: int, color: Color, 
 	return label
 
 
-## 「◂ 목록으로」 → 큰 창 동료 탭, 그 동료를 고른 채
+## 「목록」 → 큰 창 동료 탭, 그 동료를 고른 채
 static func _back(scene: TerritoryScene, id: String) -> void:
-	var back := Button.new()
-	back.name = "HunterBack"
-	back.text = "◂ 목록으로"
-	back.pressed.connect(func() -> void: scene.open_people("hunter", id))
-	scene.side_box.add_child(back)
+	PersonLook.foot_button(scene, "목록", CozyTheme.PAPER2, func() -> void: scene.open_people("hunter", id), "HunterBack").tooltip_text = "동료 창으로"

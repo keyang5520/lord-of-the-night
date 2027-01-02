@@ -326,11 +326,16 @@ var carried_tonight: bool = false
 ## 지금 챙길 수 있는 최대: 상한 (10)과 창고 피 가운데 적은 쪽
 func carry_cap() -> int:
 	var stored: int = territory.blood if territory != null else blood
-	return clampi(stored, 0, DarkRules.kept().blood_max)
+	return clampi(stored, 0, blood_most())
+
+
+## 지닐 수 있는 피의 상한: 처음 5, 「피 항아리」를 연구하면 10
+func blood_most() -> int:
+	return DarkRules.kept().blood_max if territory == null or territory.research.done.has("blood_jar") else DarkRules.kept().blood_max_first
 
 
 func set_carry_pick(n: int) -> void:
-	carry_pick = clampi(n, 0, DarkRules.kept().blood_max)
+	carry_pick = clampi(n, 0, blood_most())
 
 
 ## 출정: 고른 만큼 창고 피에서 빼서 지님 (모자라면 있는 만큼). 밤에 한 번 (거점 · 성에 들러도 더 못 챙김)
@@ -350,7 +355,7 @@ func take_carry() -> void:
 func return_carry(routed: bool) -> int:
 	var back: int = 0 if routed else carried_blood
 	if back > carried_taken:
-		back = carried_taken + roundi((back - carried_taken) * NightMapLogic.blood_share())
+		back = carried_taken + (back - carried_taken if NightMapLogic.blood_share() > 0.0 else 0)  # 더 찬 몫도 그대로 창고로
 	if back > 0:
 		give_blood(back)
 	carried_blood = 0
@@ -411,8 +416,8 @@ func record_battle(logic: BattleOutcome, encounter: EncounterData) -> void:
 				field_flags[Flags.ACT2_VOW + unit.data.id] = current_day()
 		if (logic as DarkBattleLogic).still_used:
 			Act2Plan.use_still(self)
-		if (logic as DarkBattleLogic).lesson == "act2_throw":
-			field_flags[Flags.TOLD + "act2_throw"] = true
+		if (logic as DarkBattleLogic).lesson == "act2_leash":
+			field_flags[Flags.TOLD + "act2_leash"] = true
 	if logic is DarkBattleLogic:  # 재주 소개는 영입 뒤 첫 전투에서만 (C-269)
 		for unit in logic.units:
 			if unit.team == BattleUnit.Team.PLAYER and not hunter(unit.data.id).is_empty():
@@ -1078,6 +1083,25 @@ func party_toggle(id: String) -> String:
 	return "in"
 
 
+## 길드 자리가 모자라 오늘 밤 함께 못 나가는 동료 (이름). 다치거나 지친 사람 · 플레이어가 일부러 뺀 사람은 안 셈
+func left_out_mates() -> Array[String]:
+	var out: Array[String] = []
+	if party_free() > 0 or guild_need() == 0:
+		return out
+	for h: Dictionary in hunter_list:
+		var id: String = String(h.id)
+		if not prologue_mates().has(id) and not party_pick.has(id) and not party_out.has(id) and can_go_out(id):
+			out.append(id)
+	return out
+
+
+## 동료 자리를 늘리려면 길드가 몇 레벨이어야 하나 (1 = 짓기, 0 = 더 안 늘어남)
+func guild_need() -> int:
+	var story: PackedInt32Array = territory_rules().guild_slots_story
+	var level: int = guild_level()
+	return level + 1 if level + 1 < story.size() and story[level + 1] > story[level] else 0
+
+
 ## 빈 칸을 저절로 채움 (C-168): 목록 위부터, 못 나가는 사람 · 플레이어가 뺀 사람 · 서장 하겐은 빼고. at_most칸까지. 들어간 id
 func fill_party_slots(at_most: int = 99) -> Array[String]:
 	var added: Array[String] = []
@@ -1102,7 +1126,7 @@ func _party_join(id: String) -> void:
 		party_pick.append(id)
 		party_notes.append("%s 오늘 밤 파티에 들어갔습니다" % BattleTypes.josa(who, "이", "가"))
 	elif hunter_slots() > 0:
-		party_notes.append("파티 칸이 찼습니다 — 영주 메뉴 「파티」에서 바꿀 수 있어요")
+		party_notes.append("파티 칸이 찼습니다 — %s" % ("길드를 %d레벨로 올리면 %s 함께 나갈 수 있어요" % [guild_need(), BattleTypes.josa(who, "이", "가")] if guild_need() > 0 else "영주 메뉴 「파티」에서 바꿀 수 있어요"))
 
 
 ## 파티 맞추기 (영지 화면이 시간마다 · 창을 열 때 부름): 떠난 동료 지우기 · 서장이 끝나면 하겐을 맨 앞에 · 길드 칸이 늘면 늘어난 칸만 채움
@@ -1253,6 +1277,11 @@ func night_encounter(request: Dictionary) -> EncounterData:
 		encounter.left_dark = DarkRules.kept().left_dark if bool(request.get("left_dark", false)) else 0.0
 		encounter.carried_blood = carried_blood
 		dark_items(encounter)
+	if encounter.dark_kind != "":  # 덤으로 나온 잔챙이 · 이어서 들어올 무리 (옛 다섯 칸에 안 묶임)
+		for id in request.get("extras", []):
+			encounter.enemies.append(load("res://data/enemies/%s.tres" % String(id)))
+			encounter.extras += 1
+		encounter.waves = request.get("waves", [])
 	encounter.finale = bool(request.get("finale", false))  # 핵심부 결전 (C-119)
 	encounter.retreat = bool(request.get("retreat", false))  # 강한 몹: 져도 물러남
 	encounter.witnesses = int(request.get("witnesses", 0))  # 목격자 (C-127)
@@ -1280,8 +1309,8 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.intro = String(request.get("intro", ""))  # 전투 앞 연출 (C-167 하겐 구출)
 	if int(request.get("lesson", 0)) > 0 and encounter.dark_kind != "rescue":  # 튜토리얼 전투 1~6 (C-051 9장): 전투 화면이 안내를 띄움
 		encounter.lesson = "tutorial_%d" % int(request.lesson)
-	elif encounter.lesson == "" and encounter.hands.has("throw") and not field_flags.has(Flags.TOLD + "act2_throw") and training.lord_equipped().has("dh_tether"):  # 2막: 그레이에게 배운 뒤 첫 싸움에서 한 번 써 보게
-		encounter.lesson = "act2_throw"
+	elif encounter.lesson == "" and encounter.hands.has("leash") and not field_flags.has(Flags.TOLD + "act2_leash") and training.lord_equipped().has("dh_snuff"):  # 2막: 그레이에게 배운 뒤 첫 싸움에서 한 번 써 보게
+		encounter.lesson = "act2_leash"
 	if in_act2():
 		encounter.hands = encounter.hands + still_hand()
 	return encounter
@@ -1356,6 +1385,7 @@ func battle_party(encounter: EncounterData) -> DarkParty:
 		side.units.append(data)
 		side.hp.append(carried_hp(data) if data != null else 0)
 	side.lord_level = int(levels.get("lord", 1))
+	side.blood_max = blood_most()
 	side.snatch_up = training.lord_refines.get(LordTraining.SNATCH, {})
 	if territory != null:  # 피 보상은 영지 단계 표로 (C-050)
 		side.blood_stage = territory.stage
@@ -2461,6 +2491,9 @@ func make_night_map() -> NightMapLogic:
 	night.pins_maker.place_lanes()
 	night.pins_maker.place_lamp()
 	night.pins_maker.place_march(self)
+	if territory != null:  # 받은 의뢰: 할 자리가 없으면 하나 놓음
+		night.quests.rows = territory.quest_board.night_rows(rescue_log.rescue_pins(day))
+		night.quests.place_missing()
 	return night
 
 
@@ -2518,7 +2551,6 @@ func day_map() -> NightMapLogic:
 	night.bram_id = opening.bram_id()
 	_open_pack(night, false)
 	night.baron = baron_front.baron_flag.duplicate()
-	night.no_fog = spoils.has_edict("shadow_lord")
 	if territory != null:
 		night.stage = territory.stage
 		night.wagon = territory.count_built("stable") > 0
@@ -2533,15 +2565,14 @@ func day_map() -> NightMapLogic:
 	return night
 
 
-## 칙령이 밤 지도에 거는 것: 밤의 지도책 · 관 밖의 새벽 · 그림자 군주 · 가지런한 신발 · 야간 행군령
+## 칙령이 밤 지도에 거는 것: 밤의 지도책 · 관 밖의 새벽 · 가지런한 신발 · 야간 행군령
 func _apply_night_edicts(night: NightMapLogic) -> void:
 	_reset_night_edicts()
 	night.move_mult -= spoils.edict_value("night_atlas") / 100.0
 	night.sun_grace = roundi(spoils.edict_set.value2("night_atlas"))
-	night.no_fog = spoils.has_edict("shadow_lord")
 	if spoils.has_edict("legion_of_dread"):
 		night.dread_drop = roundi(spoils.edict_value("legion_of_dread")) + (roundi(spoils.edict_set.value2("legion_of_dread")) if RulePath.of(territory) == "fear" else 0)
-	night.night_length += roundi(spoils.edict_value("shadow_lord") + spoils.edict_value("outside_dawn")) + decree_night_minutes
+	night.night_length += roundi(spoils.edict_value("outside_dawn")) + decree_night_minutes
 	decree_night_minutes = 0
 
 
@@ -2602,7 +2633,7 @@ func end_night_map(night: NightMapLogic) -> Dictionary:
 	_village_tribute(notes)  # 점령한 마을 공물 (C-112 ⑤)
 	_glutton_meal(notes)  # 먹보 동료 (C-121)
 	if territory != null:  # 의뢰 게시판: 처치 · 구출 진행 · 지킬 조건 (C-114)
-		notes.append_array(territory.quest_board.on_night(night.quest_kills, night.quest_humans, night.quest_church, night.quest_rescued, night.quest_missed_lost()))
+		notes.append_array(territory.quest_board.on_night(night.quest_kills, night.quest_humans, night.quest_church, night.quest_rescued))
 		rescue_log.recruit_dawn(notes)  # 영입 쪽지: 끝낸 사람이 아침에 합류 (C-123)
 		_story_dawn(notes)
 	if (night.main_lost and rescue_log.story_fight_left(night.day)) or rescue_log.opening_behind(night.day):  # C-325

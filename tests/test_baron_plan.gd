@@ -297,10 +297,8 @@ func _test_finale() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.site_work.act("finale")
 	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직 (%s)" % [asked])
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	if asked.size() < 2:
-		night.fight.request_pin_battle(night.pin_at(core))
-	var enc: EncounterData = run.night_encounter(asked[-1])
+	_check(int(asked[0].rounds) == 2, "성벽과 안뜰은 한 전투의 두 웨이브")
+	var enc: EncounterData = run.night_encounter(asked[0])
 	var logic: DarkBattleLogic = run.dark_battle(enc, 3)
 	logic.start()
 	logic.witness_escaped = 1
@@ -308,9 +306,9 @@ func _test_finale() -> void:
 	night.fight.add_battle_loot(logic)
 	_check(String(night.pin_at(core).battles[2]).ends_with("|road_patrol"), "안뜰의 목격자를 놓치면 마지막 판 적 +1")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	if asked.size() < 3:
+	if asked.size() < 2:
 		night.fight.request_pin_battle(night.pin_at(core))
-	_check(asked[-1].dark_stage == "finale_lamp" and asked[-1].reserves == ["were_scout"], "3판: 성문 등 무대 · 늑대인간 원군")
+	_check(asked[-1].dark_stage == "finale_lamp" and asked[-1].reserves == ["were_scout"], "마지막 판: 성문 등 무대 · 늑대인간 원군")
 	enc = run.night_encounter(asked[-1])
 	_check(enc.gimmicks and enc.bond == "h_kas", "장치 켜짐 · 부탁을 들어 준 동료 = 카스")
 	logic = run.dark_battle(enc, 3)

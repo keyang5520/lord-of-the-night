@@ -1007,16 +1007,16 @@ func _draw_idle_foremen(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 const HEAD_MARKS: Dictionary = {"leaving": ["⚠", Color(1.0, 0.65, 0.2)], "strike": ["✊", Color(1.0, 0.8, 0.4)], "severe_anemia": ["💧", Color(0.95, 0.25, 0.25)], "anemia": ["💧", Color(1.0, 0.75, 0.75)],
 	"down": ["💤", Color(0.8, 0.85, 1.0)], "hurt": ["🩹", Color(1.0, 0.85, 0.7)], "grudge": ["💢", Color(1.0, 0.35, 0.3)], "scared": ["😨", Color(0.75, 0.8, 1.0)], "adore": ["👍", Color(0.7, 0.95, 0.6)]}
 
-## 문을 걸어 잠근 사람의 자물쇠 (도트 9×11, 2배)
-func _lock(at: Vector2) -> void:
-	var tex: Texture2D = PixelArt.texture("ui", "lock_mark")
+## 겁에 질린 사람의 얼굴 (도트 13×12, 2배)
+func _scared_face(at: Vector2) -> void:
+	var tex: Texture2D = PixelArt.texture("ui", "scared_mark")
 	if tex != null:
 		draw_texture_rect(tex, Rect2(at.round(), tex.get_size() * 2.0), false)
 
 
 func _head_mark(foot: Vector2, cs: float, key: String) -> void:
 	if key == "shut":
-		_lock(foot + Vector2(-9.0, -cs * 2.1 - 16.0))
+		_scared_face(foot + Vector2(-13.0 + sin(time * 40.0), -cs * 2.1 - 18.0))  # 덜덜 떪
 		return
 	var mark: Array = HEAD_MARKS.get(key, [])
 	if mark.is_empty():
@@ -1101,13 +1101,13 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			text = "만석 · %d명 기다림" % lg.guests_waiting(int(b.uid))
 		elif not t.book.seated(b.uid, "day").is_empty() or not t.book.seated(b.uid, "night").is_empty():
 			text = {"full": "창고 가득", "input": "원료 없음", "held": "공사 몫 남김"}.get(lg.stop_reason(b), "")
-		if text == "" and t.secret.shut_count(int(b.uid)) > 0:  # 의심 10↑: 일꾼이 문을 걸어 잠금
-			text = "문 잠근 사람 %d" % t.secret.shut_count(int(b.uid))
-			var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 24.0
+		if text == "" and t.secret.shut_count(int(b.uid)) > 0:  # 의심 10↑: 일꾼이 겁에 질림
+			text = "겁에 질림 %d명" % t.secret.shut_count(int(b.uid))
+			var wide: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 32.0
 			var box := Rect2((top - Vector2(wide / 2.0 + 5.0, 24.0)).round(), Vector2(wide + 10.0, 26.0))
 			draw_rect(box, Color(0, 0, 0, 0.66))
-			_lock(box.position + Vector2(5, 2))
-			draw_string(font, box.position + Vector2(29, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
+			_scared_face(box.position + Vector2(5, 1))
+			draw_string(font, box.position + Vector2(37, 18), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			continue
 		if text == "":
 			continue

@@ -60,11 +60,12 @@ static func apply(tree: SceneTree) -> void:
 ## 「글자 크게」: 창 안의 줄 바꿈이 되는 글 (설명 · 문장)도 3 크게. 자리가 정해진 짧은 글 · 버튼은 그대로 (넘침 방지)
 static func _on_node(node: Node) -> void:
 	if node is Label and _setting("big_text"):
-		_grow.call_deferred(node)
+		_grow.call_deferred(node.get_instance_id())
 
 
-static func _grow(node: Label) -> void:
-	if not is_instance_valid(node) or node.autowrap_mode == TextServer.AUTOWRAP_OFF or node.has_meta("grown"):
+static func _grow(id: int) -> void:
+	var node := instance_from_id(id) as Label  # 그새 지워졌으면 null
+	if node == null or node.autowrap_mode == TextServer.AUTOWRAP_OFF or node.has_meta("grown"):
 		return
 	var px: int = node.get_theme_font_size("font_size")
 	if px >= 13 and px <= 18:

@@ -1,23 +1,28 @@
 class_name PartyPicker
 extends VBoxContainer
 ## 밤 파티 고르기 부품 (C-168): 영주 메뉴 「파티」 창 · 출발 준비 ① 파티 칸이 같이 씀. 웹으로 치면 두 페이지가 같이 쓰는 컴포넌트.
-## 위: 칸 줄 (미라벨 · 동료 칸 = 길드 칸 · 다음 레벨 칸 🔒, 칸마다 앞줄 / 뒷줄) · 아래: 동료 카드 (동료 창과 같은 카드, 파티에 든 카드는 금색 + ⚔).
-## 누르기: 밖의 카드 → 빈 칸에 · 파티 칸 / 금색 카드 → 빠짐 · 오른쪽 클릭 → 상태창. 바뀐 것은 바로 RunState.party_pick에 (따로 [확인] 없음).
+## 위: 밤 야영지에 서 있는 오늘 밤 대열 (왼쪽 = 뒷줄, 오른쪽 = 앞줄, 빈 자리, 길드를 올리면 열리는 자리) · 아래: 남은 동료 카드 (얼굴 · 능력치 · 저녁 상태 · 피로 치료).
+## 누르기: 남은 카드 → 대열로 · 서 있는 동료 → 빠짐 · 오른쪽 클릭 → 상태창. 바뀐 것은 바로 RunState.party_pick에 (따로 [확인] 없음).
 
 signal changed
 ## 오른쪽 클릭 · 미라벨 칸: 그 유닛 상태창 (unit_id)
 signal status_requested(unit_id: String)
 
-const SLOT_SIZE: Vector2 = Vector2(112, 150)
+const CAMP_DAY: float = 322.0
+const CAMP_DUSK: float = 304.0
+const SPOT_MAX: float = 124.0
+## 출발 준비의 왼쪽 칸에 들어가는 폭
+const DUSK_W: float = 684.0
+const CARD: Vector2 = Vector2(206, 112)
 const MSG_SECONDS: float = 2.0
-## 파티 창의 미라벨 얼굴 (C-232): 대화창 초상
-const LORD_FACE: String = "res://assets/portraits/mirabel_smug.png"
-
 var run: RunState
+var _spot_w: float = SPOT_MAX
 var rules: TerritoryRules
 ## 카드 툴팁 (영지 화면의 tip_on(control, key, make)) — 없으면 그냥 tooltip_text
 var tip_on: Callable = Callable()
 var _msg: Label
+## 대열 아래 (남은 동료)
+var _low: VBoxContainer
 var _msg_left: float = 0.0
 ## 다시 그린 뒤에도 남길 알림 (2초)
 var _pending_msg: String = ""
@@ -58,142 +63,236 @@ func build() -> void:
 	for id: String in run.party_pick:
 		if shown.size() < maxi(cap, fixed.size()) and not shown.has(id):
 			shown.append(id)
-	var head := Label.new()
-	head.name = "PartyHead"
-	head.text = "오늘 밤 파티 · 영주 + 동료 %d / %d칸%s" % [going.size(), maxi(cap, fixed.size()), " (길드 %d레벨)" % level if level > 0 else ""]
-	head.add_theme_font_size_override("font_size", 14)
-	head.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.85, 0.5)))
-	add_child(head)
-	# 칸 줄
+	# 대열
 	var units: Array[UnitData] = [Units.of("lord")]
 	for id: String in going:
 		units.append(Units.of(id))
 	var rows: Dictionary = run.party_rows(units)
-	var slot_row := HBoxContainer.new()
-	slot_row.name = "PartySlots"
-	slot_row.add_theme_constant_override("separation", 6)
-	add_child(slot_row)
-	var lord_face: Texture2D = load(LORD_FACE) if ResourceLoader.exists(LORD_FACE) else PixelArt.unit("lord")  # 대화창 초상 (C-232): 동료 초상과 크기 · 느낌을 맞춤
-	var lord_slot: Button = _slot("PartySlot_lord", lord_face, ["미라벨", "영주", String(rows.get("lord", ""))], Color(0.35, 0.08, 0.14))
-	lord_slot.tooltip_text = "영주 (늘 함께, 뺄 수 없음). 누르면 상태창"
-	lord_slot.pressed.connect(func() -> void: status_requested.emit("lord"))
-	slot_row.add_child(lord_slot)
+	var tall: float = CAMP_DAY if CozyTheme.day() else CAMP_DUSK
+	var camp := Camp.new()
+	camp.name = "PartyCamp"
+	camp.custom_minimum_size.y = tall
+	camp.clip_contents = true
+	add_child(camp)
+	var plate: PanelContainer = DayKit.badge("오늘 밤 · 영주와 동료 %d / %d칸" % [going.size(), maxi(cap, fixed.size())], CozyTheme.LEMON)
+	(plate.get_child(0) as Label).name = "PartyHead"
+	(plate.get_child(0) as Label).add_theme_font_size_override("font_size", DayKit.BODY)
+	plate.position = Vector2(12, 10)
+	camp.add_child(plate)
+	var line := DayKit.row(8)
+	line.name = "PartySlots"
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	line.offset_top = 44
+	line.offset_bottom = -8
+	camp.add_child(line)
 	var total: int = maxi(cap, shown.size())
-	for i in total:
-		if i < shown.size():
-			var id: String = shown[i]
-			var h: Dictionary = run.hunter(id)
-			var block: String = run.party_block_reason(id) if not fixed.has(id) else ""
-			var lines: Array = [String(h.get("name", id)), "%s %s Lv%d" % ["★".repeat(int(h.get("star", 1))), String(rules.hunter_job_names.get(String(h.get("job", "")), "")), int(run.levels.get(id, 1))],
-				"🔒 늘 동행" if fixed.has(id) else (_short_state(id) if _short_state(id) != "" else String(rows.get(id, "")))]
-			var slot: Button = _slot("PartySlot_" + id, PortraitArt.hunter(id, String(h.get("named", "")), String(h.get("job", ""))), lines,
-				Color(0.45, 0.1, 0.1) if block != "" else Color(0.14, 0.16, 0.22))
-			slot.tooltip_text = "서장 동안 늘 동행 (뺄 수 없음)" if fixed.has(id) else ("%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % block if block != "" else "%s\n누르면 파티에서 뺌 · 오른쪽 클릭 = 상태창" % _state_text(id))
-			slot.pressed.connect(_toggle.bind(id))
-			_right_click(slot, id)
-			slot_row.add_child(slot)
-		else:
-			var empty: Button = _slot("PartySlot_empty_%d" % i, null, ["빈 칸"], Color(0.1, 0.1, 0.12))
-			empty.disabled = true
-			slot_row.add_child(empty)
-	if level < (rules.guild_slots_story.size() - 1):  # 다음 레벨에 열리는 칸 하나
-		var locked: Button = _slot("PartySlot_locked", null, ["🔒", "길드", "%d레벨이면 열림" % (level + 1)], Color(0.08, 0.08, 0.1))
-		locked.disabled = true
-		slot_row.add_child(locked)
-	_msg = Label.new()
+	var more: bool = level < (rules.guild_slots_story.size() - 1)  # 다음 레벨에 열리는 칸 하나
+	_spot_w = SPOT_MAX if CozyTheme.day() else minf(SPOT_MAX, floorf(DUSK_W / (total + 1 + (1 if more else 0))) - 4.0)
+	var order: Array[String] = ["lord"]
+	order.append_array(shown)
+	for row_name: String in ["뒷줄", "앞줄"]:
+		var members: Array[String] = order.filter(func(id: String) -> bool: return String(rows.get(id, "앞줄")) == row_name)
+		if not members.is_empty():
+			var group: HBoxContainer = _group(line, "%s · %s" % [row_name, "멀리서" if row_name == "뒷줄" else "가까이서"])
+			for id: String in members:
+				group.add_child(_spot(id, fixed.has(id), tall - 82.0))
+	if total > shown.size() or more:
+		var rest_group: HBoxContainer = _group(line, "")
+		for i in range(shown.size(), total):
+			rest_group.add_child(_bare("PartySlot_empty_%d" % i, null, "빈 자리", "아래에서 선택", tall - 82.0))
+		if more:
+			rest_group.add_child(_bare("PartySlot_locked", EdictPanel.pixel("slot_locked"), "잠긴 자리", "길드 %d레벨이면 열림" % (level + 1), tall - 82.0))
+	_msg = DayKit.text("", DayKit.BODY, Color("ffe2c0"))
 	_msg.name = "PartyMsg"
-	_msg.add_theme_font_size_override("font_size", 13)
-	_msg.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.6, 0.45)))
+	_msg.position = Vector2(300, 8)
+	_msg.add_theme_stylebox_override("normal", MoonTheme.box(Color("8a2040"), Color("f0a0a8"), 2, 5.0))
 	if _msg_left > 0.0:
 		_msg.text = _pending_msg
 	_msg.visible = _msg.text != ""
-	add_child(_msg)
-	if cap == 0 and fixed.is_empty():
-		_note("길드를 지으면 동료를 데려갈 수 있어요", Color(1, 1, 1, 0.5))
-	# 동료 카드 줄
+	camp.add_child(_msg)
+	# 남은 동료
+	var pad := MarginContainer.new()
+	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	for side: String in ["left", "right"]:
+		pad.add_theme_constant_override("margin_" + side, 12 if CozyTheme.day() else 0)
+	add_child(pad)
+	_low = DayKit.column(6)
+	pad.add_child(_low)
 	if run.hunter_list.is_empty():
-		var none: Label = _note("아직 동료가 없습니다", Color(1, 1, 1, 0.8))
+		var none: Label = _note("아직 동료가 없습니다", DayKit.HEAD, Color(1, 1, 1, 0.9))
 		none.name = "PartyEmpty"
-		_note("동료: 밤 사냥에서 위험에 빠진 사람을 구하면 합류", Color(1, 1, 1, 0.6))
+		_note("밤 사냥에서 위험에 빠진 사람을 구하면 함께합니다", DayKit.BODY, Color(1, 1, 1, 0.7))
+		return
+	for id: String in shown:
+		if run.blood_heal_cost(id) > 0:  # 대열에 든 사람이 다쳤으면 바로 아래에서 치료
+			_low.add_child(_heal_row(id))
+	var rest: Array[Dictionary] = run.hunter_list.filter(func(h: Dictionary) -> bool: return not shown.has(String(h.id)))  # 대열에 든 사람은 위에만: 같은 얼굴이 두 번 안 나옴
+	_note("남은 동료 · 누르면 대열에 섭니다" if not rest.is_empty() else "모두 함께 갑니다. 대열에서 누르면 빠집니다.", DayKit.BODY, Color(1, 1, 1, 0.85))
+	var flow := HFlowContainer.new()
+	flow.name = "PartyCards"
+	flow.add_theme_constant_override("h_separation", 8)
+	flow.add_theme_constant_override("v_separation", 8)
+	for h: Dictionary in rest:
+		flow.add_child(_card(String(h.id), cap > 0 or not fixed.is_empty()))
+	if rest.is_empty() and CozyTheme.day():  # 남은 사람이 없으면 함께 가는 사람의 오늘 저녁 상태를 보임
+		for id: String in shown:
+			flow.add_child(_card(id, true))
+	if CozyTheme.day():
+		_low.add_child(DayKit.scroll(flow))
 	else:
-		_heal_rows()
-		var rest: Array[Dictionary] = run.hunter_list.filter(func(h: Dictionary) -> bool: return not shown.has(String(h.id)))  # 칸에 든 사람은 위에만: 같은 얼굴이 두 번 안 나옴
-		_note("남은 동료 (눌러서 넣기)" if not rest.is_empty() else "모두 함께 갑니다. 위 칸을 누르면 뺍니다.", Color(1, 1, 1, 0.75))
-		var grid := GridContainer.new()
-		grid.name = "PartyCards"
-		grid.columns = 5
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 10)
-		var pad := MarginContainer.new()  # ★이 카드 위에 걸쳐서 위 여백
-		pad.add_theme_constant_override("margin_top", 10)
-		pad.add_child(grid)
-		add_child(pad)
-		for h: Dictionary in rest:
-			grid.add_child(_card(String(h.id), shown.has(String(h.id)), cap > 0 or not fixed.is_empty()))
-	if CozyTheme.day():  # 출발 준비에서는 바로 아래가 [출발]이라 안 보임
-		_note("밤 파티는 갈림길로 나갈 때 그대로 데려갑니다.", Color(1, 1, 1, 0.45))
+		_low.add_child(flow)
 
 
-## 다친 동료마다 「하겐 · 부상 40% · 저녁 6시에 85% [피로 치료 · 피 18]」 (C-306): 카드보다 위라 굴리지 않아도 보임
-func _heal_rows() -> void:
-	for h: Dictionary in run.hunter_list:
-		var id: String = String(h.id)
-		if run.blood_heal_cost(id) <= 0:
-			continue
-		var row := HBoxContainer.new()
-		row.name = "HealRow_" + id
-		row.add_theme_constant_override("separation", 10)
-		var who := Label.new()
-		who.text = "%s · %s" % [String(h.name), run.beds.full_text(id)]
-		who.add_theme_font_size_override("font_size", 14)
-		who.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45)))
-		row.add_child(who)
-		var heal: Button = StatusScreen.heal_button(run, id, func() -> void:
-			changed.emit()
-			if is_inside_tree() and not is_queued_for_deletion():
-				build.call_deferred())
-		heal.custom_minimum_size.x = 150
-		row.add_child(heal)
-		add_child(row)
+## 줄 하나: 위에 작은 팻말 (앞줄 · 뒷줄), 아래에 사람들
+func _group(line: Container, title: String) -> HBoxContainer:
+	var col := DayKit.column(4)
+	line.add_child(col)
+	var sign_label: Label = DayKit.text(title, DayKit.NOTE, Color("ffe9c0"))
+	sign_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sign_label.custom_minimum_size.y = 20
+	if title != "":
+		sign_label.add_theme_stylebox_override("normal", MoonTheme.box(Color(0.16, 0.08, 0.14, 0.85), Color("a4622f"), 1, 1.0))
+	col.add_child(sign_label)
+	var group := DayKit.row(2)
+	col.add_child(group)
+	return group
 
 
-## 동료 카드 + 아래 한 줄 상태
-func _card(id: String, in_party: bool, guild: bool) -> Control:
-	var box := VBoxContainer.new()
+## 대열에 선 한 사람 (이름 PartySlot_<id>): 서 있는 모습 + 이름표 (직업 · 레벨, 나쁜 상태면 그것)
+func _spot(id: String, fixed: bool, tall: float) -> Button:
+	var b: Button = _floor("PartySlot_" + id, tall)
+	var figure := LordLook.Figure.new().setup(run, run.territory, id, 2)
+	figure.position = Vector2(-20, 0)
+	figure.size = Vector2(_spot_w + 40, tall - 46)
+	b.add_child(figure)
+	var lord: bool = id == "lord"
+	var h: Dictionary = run.hunter(id)
+	var warn: String = "" if lord else _short_state(id)
+	var block: String = "" if lord or fixed else run.party_block_reason(id)
+	figure.dim = block != ""
+	_plate(b, "미라벨" if lord else String(h.get("name", id)),
+		"%s · Lv %d" % ["영주" if lord else String(rules.hunter_job_names.get(String(h.get("job", "")), "")), int(run.levels.get(id, 1))] if warn == "" else warn, warn != "")
+	if lord:
+		b.tooltip_text = "영주는 늘 함께 나갑니다. 누르면 상태창"
+		b.pressed.connect(func() -> void: status_requested.emit("lord"))
+		return b
+	b.tooltip_text = "서장 동안은 늘 함께 갑니다" if fixed else "%s\n누르면 빠집니다 · 오른쪽 클릭 = 상태창" % (block if block != "" else _state_text(id))
+	b.pressed.connect(_toggle.bind(id))
+	_right_click(b, id)
+	return b
+
+
+## 빈 자리 · 잠긴 자리
+func _bare(node_name: String, tex: Texture2D, title: String, sub: String, tall: float) -> Button:
+	var b: Button = _floor(node_name, tall)
+	b.disabled = true
+	if tex != null:
+		var pic: TextureRect = DayKit.picture(tex, 90.0)
+		pic.position = Vector2((_spot_w - 90.0) / 2.0, tall - 156)
+		pic.size = Vector2(90, 90)
+		b.add_child(pic)
+	_plate(b, title, sub, false)
+	return b
+
+
+## 발밑 자리: 평소엔 바닥의 타원만, 마우스를 올리면 밝아짐
+func _floor(node_name: String, tall: float) -> Button:
+	var b := Spot.new()
+	b.name = node_name
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(_spot_w, tall)
+	for look: String in ["normal", "hover", "pressed", "disabled", "focus"]:
+		b.add_theme_stylebox_override(look, StyleBoxEmpty.new())
+	return b
+
+
+func _plate(b: Button, title: String, sub: String, bad: bool) -> void:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK if bad else CozyTheme.PAPER, CozyTheme.BAD if bad else CozyTheme.HONEY, 2.0))
+	panel.position = Vector2(2, b.custom_minimum_size.y - 46)
+	panel.size = Vector2(_spot_w - 4, 46)
+	b.add_child(panel)
+	var col := DayKit.column(-2)
+	panel.add_child(col)
+	for entry: Array in [[title, DayKit.BODY, CozyTheme.INK], [sub, DayKit.NOTE, CozyTheme.BAD if bad else CozyTheme.INK2]]:
+		var label: Label = DayKit.text(String(entry[0]), int(entry[1]), entry[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.clip_text = true
+		col.add_child(label)
+	DayKit.let_through(b)
+
+
+## 다친 동료 「하겐 · 부상 40% · 저녁 6시에 85% [피로 치료 · 피 18]」 (C-306)
+func _heal_row(id: String) -> HBoxContainer:
+	var row := DayKit.row(10)
+	row.name = "HealRow_" + id
+	row.add_child(DayKit.text("%s · %s" % [String(run.hunter(id).name), run.beds.full_text(id)], DayKit.BODY, CozyTheme.day_ink(Color(1.0, 0.55, 0.45))))
+	var heal: Button = _heal(id)
+	heal.custom_minimum_size.x = 150
+	row.add_child(heal)
+	return row
+
+
+func _heal(id: String) -> Button:
+	return StatusScreen.heal_button(run, id, func() -> void:
+		changed.emit()
+		if is_inside_tree() and not is_queued_for_deletion():
+			build.call_deferred())
+
+
+## 남은 동료 카드 + 아래 한 줄 상태 (다쳤으면 피로 치료)
+func _card(id: String, guild: bool) -> Control:
+	var box := DayKit.column(3)
 	box.name = "PartyCard_" + id
-	box.add_theme_constant_override("separation", 2)
 	var info: Dictionary = CompanionCards.info_hunter(run, rules, id)
-	if in_party:
-		info.name = "⚔ " + String(info.name)
-	var card: Button = CompanionCards.make_card(info, PortraitArt.hunter(id, String(info.named), String(info.job)), 196.0)  # 칸 줄 아래 굴리지 않고 보이게 낮은 카드
-	card.toggle_mode = true
-	card.set_pressed_no_signal(in_party)  # 파티에 든 카드 = 금색 테두리
+	var card: Button = DayKit.pick_card(false, _toggle.bind(id), "Card_" + id)
+	card.toggle_mode = false
+	card.custom_minimum_size = CARD
+	var col := DayKit.column(4)
+	col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 7)
+	card.add_child(col)
+	var top := DayKit.row(8)
+	col.add_child(top)
+	top.add_child(LordLook.portrait(LordLook.face(run, run.territory, id), Vector2(62, 66)))
+	var words := DayKit.column(2)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	top.add_child(words)
+	var who: Label = DayKit.text(String(info.name), DayKit.HEAD)
+	who.clip_text = true
+	words.add_child(who)
+	words.add_child(DayKit.text("%s · Lv %d" % [rules.hunter_job_names.get(info.job, info.job), int(run.levels.get(id, 1))], DayKit.NOTE, CozyTheme.INK2))
+	words.add_child(LordPeople.stars(int(info.star)))
+	var chips := DayKit.row(3)
+	col.add_child(chips)
+	var now: Dictionary = LordLook.stats_of(run, id)
+	for key: String in now:
+		chips.add_child(LordLook.chip(key, int(now[key])))
+	DayKit.let_through(card)
 	var block: String = run.party_block_reason(id)
-	var dim: bool = (block != "" and not in_party) or not guild
-	if dim:
-		card.modulate = Color(1, 1, 1, 0.45)
+	if block != "" or not guild:
+		card.modulate = Color(1, 1, 1, 0.6)
 	var tip: String = CompanionCards.tip(info)
-	var why: String = block if block != "" else ("길드를 지으면 데려갈 수 있음" if not guild else "")
+	var why: String = block if block != "" else ("길드를 지으면 데려갈 수 있습니다" if not guild else "")
 	if why != "":
 		tip += "\n[color=#ff9977]%s[/color]" % why
-	var map_line: String = String(CompanionCards.JOB_MAP_TEXT.get(String(info.job), ""))
-	if map_line != "" and not tip.contains(map_line):
-		tip += "\n" + map_line
 	if tip_on.is_valid():
 		tip_on.call(card, "party:" + id, func() -> String: return tip)
 	else:
 		card.tooltip_text = tip.replace("[b]", "").replace("[/b]", "").replace("[/color]", "").replace("[color=#ff9977]", "")
-	card.pressed.connect(_toggle.bind(id))
 	_right_click(card, id)
 	box.add_child(card)
-	var state := Label.new()
+	var state: Label = DayKit.text(_state_text(id), DayKit.NOTE, CozyTheme.day_ink(Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.8)), CARD.x)
 	state.name = "State"
-	state.text = _state_text(id)
 	state.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	state.custom_minimum_size.x = CompanionCards.CARD_SIZE.x
-	state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	state.add_theme_font_size_override("font_size", 13)
-	state.add_theme_color_override("font_color", CozyTheme.day_ink(Color(1.0, 0.55, 0.45) if block != "" else Color(1, 1, 1, 0.7)))
+	if run.blood_heal_cost(id) > 0:
+		var row := HBoxContainer.new()
+		row.name = "HealRow_" + id
+		var heal: Button = _heal(id)
+		heal.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(heal)
+		box.add_child(row)
 	box.add_child(state)
 	return box
 
@@ -258,38 +357,30 @@ func _right_click(control: Control, id: String) -> void:
 			control.accept_event())
 
 
-func _slot(slot_name: String, face: Texture2D, lines: Array, color: Color) -> Button:
-	var button := Button.new()
-	button.name = slot_name
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = SLOT_SIZE
-	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 15)
-	button.text = "\n".join(lines.filter(func(l: Variant) -> bool: return String(l) != ""))
-	button.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
-	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	button.expand_icon = true
-	if face != null:
-		button.icon = face
-		button.add_theme_constant_override("icon_max_width", 72)
-		button.texture_filter = PortraitArt.filter_for(face)  # 그린 초상은 부드럽게 줄임, 도트는 또렷하게 (C-232)
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	if CozyTheme.day():  # 낮 영지 창: 영주 · 못 감 = 분홍, 동료 = 하늘, 빈 칸 = 크림 (C-217)
-		style.bg_color = CozyTheme.PAPER2 if color.v < 0.15 else (CozyTheme.PINK if color.r > color.b else CozyTheme.SKY)
-	style.set_corner_radius_all(6 if CozyTheme.day() else 0)  # 밤 창은 각짐 (MoonTheme)
-	style.set_border_width_all(1)
-	style.border_color = CozyTheme.edge(style.bg_color) if CozyTheme.day() else Color(MoonTheme.SILVER, 0.55)
-	for state: String in ["normal", "hover", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state, style)
-	return button
-
-
-func _note(text: String, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", 13)
-	label.add_theme_color_override("font_color", CozyTheme.day_ink(color))
-	add_child(label)
+func _note(text: String, size_px: int, color: Color) -> Label:
+	var label: Label = DayKit.text(text, size_px, CozyTheme.day_ink(color), 200.0)
+	_low.add_child(label)
 	return label
+
+
+## 밤 야영지 그림 (battle/bg/camp_night를 두 배로)
+class Camp extends Control:
+	func _ready() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		resized.connect(queue_redraw)
+
+	func _draw() -> void:
+		var bg: Texture2D = DarkHud.tex("bg/camp_night")
+		if bg != null:
+			var part: Vector2 = (size / 2.0).min(bg.get_size())
+			draw_texture_rect_region(bg, Rect2(Vector2.ZERO, size), Rect2(Vector2((bg.get_width() - part.x) / 2.0, 62), part), Color(1.25, 1.2, 1.3))
+		draw_rect(Rect2(Vector2.ZERO, size), LordLook.DARK, false, 4.0)
+
+
+## 설 자리 하나: 발밑 타원. 마우스를 올리면 금빛
+class Spot extends Button:
+	func _draw() -> void:
+		var hot: bool = is_hovered() and not disabled
+		draw_set_transform(Vector2(size.x / 2.0, size.y - 56), 0.0, Vector2(1.0, 0.3))
+		draw_circle(Vector2.ZERO, 54.0, Color(LordLook.GOLD, 0.45) if hot else Color(0, 0, 0, 0.3))
+		draw_arc(Vector2.ZERO, 54.0, 0.0, TAU, 32, LordLook.GOLD if hot else Color(1, 1, 1, 0.25), 3.0)

@@ -85,6 +85,7 @@ func party(members: Array[UnitData], hp_ratio: Dictionary = {}) -> float:
 	return sqrt(_stand(rows, party_order, lord.attack * lord_weight if lord != null else 0.0)) * pow(count, count_exp)
 
 
+## 주는 피해 배율 (deal_mult)은 적이 그만큼 덜 때리는 것으로 셈
 ## 적 무리 전투력. foes = 적 id들, mult = 그 전투의 적 배율 [HP, 공격력], night = 밤의 보통 전투 (적별 배율 night_unit_mult가 걸림),
 ## companions = 맞서는 동료 수 (lone_weight)
 func foes(ids: Array[String], level: int, mult: Array = [1.0, 1.0], night: bool = false, companions: int = 3) -> float:
@@ -98,7 +99,7 @@ func foes(ids: Array[String], level: int, mult: Array = [1.0, 1.0], night: bool 
 			continue
 		var unit_mult: Array = dark.night_unit_mult.get(id, [1.0, 1.0]) if night else [1.0, 1.0]
 		var data: UnitData = BattleOutcome.prologue_scale(DarkBattleLogic.scale_enemy_dark(base, level, dark), float(mult[0]) * float(unit_mult[0]), float(mult[1]) * float(unit_mult[1]))
-		var dps: float = data.attack * dark.enemy_damage_mult / maxf(data.beat, 0.5)
+		var dps: float = data.attack * dark.enemy_damage_mult / dark.deal_mult / maxf(data.beat, 0.5)
 		var weight: float = float(foe_weight.get(id, 1.0))
 		lone += float(lone_weight.get(id, 0.0))
 		rows.append([data.max_hp * (1.0 + foe_defense * data.defense) * weight, dps * weight, data.max_hp / maxf(dps, 0.01)])
