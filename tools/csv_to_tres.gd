@@ -914,6 +914,9 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		unit.gimmick = String(row.get("gimmick", ""))
 		if unit.gimmick != "" and not GimmickMaker.KINDS.has(unit.gimmick):
 			_error("적 %s: gimmick 값 '%s'을 모름" % [row.id, unit.gimmick])
+		unit.art = String(row.get("art", ""))
+		if unit.art != "" and not FoeArts.ARTS.has(unit.art):
+			_error("적 %s: art 값 '%s'을 모름" % [row.id, unit.art])
 		unit.light_radius = float(row.get("light_radius", "")) if row.get("light_radius", "") != "" else 0.0
 
 	unit.skills = _skill_list(row.id, _split(row.skills), false)

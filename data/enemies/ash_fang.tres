@@ -26,6 +26,7 @@ levelup_skills = PackedStringArray()
 weaknesses = Array[int]([2])
 passives = Array[ExtResource("2_pghme")]([ExtResource("3_o5ech"), ExtResource("4_71nhy")])
 light_role = "boss"
+art = "moon_howl"
 ai = 1
 tier = 2
 faction = "beast"

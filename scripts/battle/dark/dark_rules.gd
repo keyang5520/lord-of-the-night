@@ -210,6 +210,22 @@ static func kept() -> DarkRules:
 @export var boss_cast_seconds_small: float = 2.0
 @export var boss_cast_power: float = 2.5
 @export var boss_cast_reach: float = 30.0
+## 적의 고유 기술 (FoeArts, enemies.csv art 칸). 강적은 위의 대기 · 예고 초를 그대로 쓰고 공통 큰 기술 대신 나감.
+## power = 동료 피해 (공격력 ×) · lord = 영주 피해 (×, 방어력 빼고) · seconds · every = 정예와 보통 적의 예고 · 대기 초 · 나머지는 모양의 크기
+@export var foe_arts: Dictionary = {
+	"moon_howl": {"power": 2.2, "lord": 1.3, "width": 48.0, "step": 0.45},
+	"fire_rain": {"power": 1.7, "lord": 1.0, "radius": 44.0, "step": 0.18, "glow": 1.2},
+	"gold_burst": {"power": 2.0, "lord": 1.2, "radius": 95.0},
+	"lamp_sweep": {"power": 1.5, "lord": 1.0, "width": 60.0, "sweep": 2.4, "pieces": 8},
+	"pounce": {"power": 1.2, "lord": 1.0, "width": 44.0, "reach": 260.0, "past": 40.0, "seconds": 1.6, "every": 10.0},
+	"silver_cross": {"power": 1.3, "lord": 1.0, "size": 120.0, "width": 44.0, "seconds": 2.0, "every": 10.0},
+	"quake": {"power": 1.3, "lord": 1.0, "radius": 90.0, "seconds": 2.0, "every": 10.0},
+	"aimed_shot": {"power": 1.2, "lord": 1.0, "width": 16.0, "past": 60.0, "seconds": 1.5, "every": 11.0},
+	"mend": {"heal": 0.08, "below": 0.7, "seconds": 2.0, "every": 14.0},
+}
+## 고유 기술 하나에 맞는 한도 (최대 HP의 비율): 동료 · 영주
+@export var art_ally_cap: float = 0.35
+@export var art_lord_cap: float = 0.25
 ## 강한 몹 전투의 적 배율 (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함): 경계 강적 (5칸) · 문지기 (17칸) · 핵심부 결전
 @export var strong_hp_mult: float = 0.3
 @export var strong_atk_mult: float = 0.6

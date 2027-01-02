@@ -64,6 +64,10 @@ signal door_reached(unit: DarkUnit)
 signal door_knocked(unit: DarkUnit)
 ## 강한 몹이 큰 기술을 모으기 시작 / 끝 (쏘았거나 끊김)
 signal cast_changed(unit: DarkUnit, on: bool)
+## 적의 고유 기술 (FoeArts): 예고 시작 (area = 무대 좌표의 모양) · 터짐 (차례로 터지면 조각마다, area.index · area.lord = 영주도 맞음) · 끊김이나 쓰러짐
+signal art_started(unit: DarkUnit, art: String, area: Dictionary, seconds: float)
+signal art_fired(unit: DarkUnit, art: String, area: Dictionary, hits: Array[DarkUnit])
+signal art_broken(unit: DarkUnit, art: String)
 
 
 ## 맞힌 적에게 거는 상태 효과 (스킬의 효과 부품 → 상태)
@@ -206,6 +210,8 @@ var moon: bool = false
 var clouds: Array[Dictionary] = []
 ## 잠깐 켜지는 빛: 화염병 불길 · 화약 섬광 {kind, pos, radius, life, smoke (꺼진 뒤 연기 초)}
 var temp_lights: Array[Dictionary] = []
+## 적의 고유 기술
+var arts: FoeArts = FoeArts.new(self)
 ## 덫 (하겐): {pos, root (발 묶임 초)}
 var traps: Array[Dictionary] = []
 ## 이번 낚아채기는 재사용 없이 바로 다시 (전용 아이템 「끊어진 밧줄」, C-264)
@@ -697,6 +703,7 @@ func step() -> void:
 		message.emit("동료가 모두 쓰러졌다 — 남은 적이 영주에게 덤빈다!")
 		lord_alone.emit()
 	_tick_lord_effects(dt)
+	arts.step(dt)
 	_tick_realm(dt)
 	if gimmick != null:
 		gimmick.step(dt)
@@ -901,6 +908,8 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		unit.coward_run = true
 		message.emit("%s 등을 돌려 달아난다!" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 		return
+	if unit.wind_left <= 0.0 and (menace == null or menace.by != unit) and arts.try_small(unit, dt):  # 정예 · 보통 적의 고유 기술
+		return
 	if unit.role == DarkTypes.Role.PRIEST or unit.role == DarkTypes.Role.TURRET:  # 사제는 서서 기도 · 포탑은 안 움직임
 		return
 	if unit.wind_left > 0.0:  # 큰 기술을 모으는 중
@@ -911,6 +920,8 @@ func _tick_unit(unit: DarkUnit, dt: float) -> void:
 		return
 	if unit.role == DarkTypes.Role.BOSS and unit.noticed and (gimmick == null or gimmick.casts(unit)):  # 강한 몹: N초마다 큰 기술 예고
 		unit.wind_cd -= dt
+		if unit.wind_cd <= 0.0 and arts.art_of(unit) != "" and arts.start(unit, dark.boss_cast_seconds if unit.data.is_boss else dark.boss_cast_seconds_small):
+			return
 		if unit.wind_cd <= 0.0:
 			unit.wind_left = dark.boss_cast_seconds if unit.data.is_boss else dark.boss_cast_seconds_small
 			message.emit("%s 큰 기술을 모은다 (%s초)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), sec(unit.wind_left)])
@@ -1859,9 +1870,16 @@ func put_lord(p: Vector2) -> void:
 
 
 ## 장치가 영주를 치게 함 (등빛 속의 영주)
-func hit_lord(attacker: DarkUnit, mult: float, why: String) -> void:
+func hit_lord(attacker: DarkUnit, mult: float, why: String, most: int = 0) -> void:
 	if get_lord() != null and get_lord().hp > 0:
-		_hit_lord(attacker, get_lord(), mult, why)
+		_hit_lord(attacker, get_lord(), mult, why, most)
+
+
+## 적의 고유 기술이 영주를 노릴 수 있나: 무대에 서 있거나 · 혼자 남았거나 · 손을 쓴 자리에 있을 때 (서장은 빼고. 다른 곳에 손을 쓰면 자리가 옮겨져 피함)
+func lord_reachable() -> bool:
+	if kind == "opening" or get_lord() == null or get_lord().hp <= 0:
+		return false
+	return lord_stands or lord_hunted() or (_lord_placed and kind != "prologue")
 
 
 ## 영주가 적이 아닌 것에 손을 뻗음 (오도의 종): 그 자리에 드러나고, 불빛 속 손처럼 늦게 돌아옴. 빛 속의 부하만 덤빔
@@ -2186,6 +2204,7 @@ func knock_out(unit: DarkUnit) -> void:
 		focus_target = null
 	unit.statuses.clear()
 	unit.status_values.clear()
+	arts.drop(unit)
 	if gimmick != null:
 		gimmick.fallen(unit)
 	var last: bool = unit.team == BattleUnit.Team.ENEMY and foes_left() == 0
@@ -2331,21 +2350,23 @@ func _tick_realm(dt: float) -> void:
 				temp_lights.append({"kind": DarkTypes.Light.HOLY, "pos": spot, "radius": dark.judge_radius, "life": dark.judge_seconds, "smoke": 0.0})
 				message.emit("%s 성광탄을 쏘아 올렸다 (%s초 · 박쥐 장막이 안 통함)" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), sec(dark.judge_seconds)])
 		if unit.wind_left > 0.0:  # 큰 기술 예고: 기절 · 굳음 · 꼭두각시로 끊김
-			if unit.is_held() or unit.puppet > 0.0:
+			if unit.is_held() or unit.puppet > 0.0 or arts.stopped(unit):
 				unit.wind_left = 0.0
-				unit.wind_cd = dark.boss_cast_every
+				unit.wind_cd = arts.rest(unit)
 				message.emit("%s의 큰 기술이 끊겼다!" % unit.get_display_name())
 				cast_changed.emit(unit, false)
+				arts.drop(unit)
 				continue
 			unit.wind_left -= dt
 			if unit.wind_left <= 0.0:
 				unit.wind_left = 0.0
-				unit.wind_cd = dark.boss_cast_every
+				unit.wind_cd = arts.rest(unit)
 				cast_changed.emit(unit, false)
-				_boss_strike(unit)
+				if not arts.release(unit):
+					_boss_strike(unit)
 
 
-## 큰 기술: 사거리 + 여유 안의 동료 모두에게 큰 한 대 (동료가 없으면 영주 자리에 닿을 때 영주에게)
+## 공통 큰 기술 (고유 기술이 없는 강적): 사거리 + 여유 안의 동료 모두에게 큰 한 대 (동료가 없으면 영주 자리에 닿을 때 영주에게)
 func _boss_strike(unit: DarkUnit) -> void:
 	var hit_any: bool = false
 	for other in stage_units:
@@ -2864,8 +2885,8 @@ func _tick_exposed(dt: float) -> void:
 		_make_witnesses(runners)
 
 
-## 영주가 맞음: 동료와 같은 피해 공식 (영주 방어력 적용)
-func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: String = "드러남") -> void:
+## 영주가 맞음: 동료와 같은 피해 공식 (영주 방어력 적용). most = 한 번에 맞는 한도 (0 = 없음)
+func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: String = "드러남", most: int = 0) -> void:
 	if mult < 0.0:
 		mult = dark.lord_hit_mult * minf(1.0 + dark.lit_again * maxi(lit_snatches - 1, 0), dark.lit_again_most)  # 같은 전투에서 거듭 드러날수록 적이 손을 외움
 	var attack: float = attacker.data.attack
@@ -2880,6 +2901,8 @@ func _hit_lord(attacker: DarkUnit, lord: BattleUnit, mult: float = -1.0, why: St
 	var raw: float = hit_damage(attack * skill.power, roll, dark.weakness_multiplier if weak else 1.0, dark.crit_multiplier if crit else 1.0,
 			float(defense_of(lord)), dark.min_damage_ratio) * dark.enemy_damage_mult * mult * (1.0 - dark.trinket_church if _opt(lord, "church_cut_30") and attacker.data.faction == "church" else 1.0)
 	var amount: int = maxi(roundi(raw), 1)
+	if most > 0:
+		amount = mini(amount, most)
 	if vow_guard > 0.0 and vow_guard_by != null and vow_guard_by.on_stage():  # 미끼는 없다 (브란 5성): 대신 맞고, 안 쓰러짐
 		vow_guard_by.hp = maxi(vow_guard_by.hp - amount, 1)
 		hit.emit(attacker, vow_guard_by, amount, {"guard": true})
@@ -3024,6 +3047,7 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 		target.wary = true
 	if menace != null:
 		menace.touched(target, lit)
+	arts.touched(target, lit)
 	if target == _thrower:  # 2막: 팔을 든 적을 붙들면 횃불을 떨어뜨림 (안 쓰러져도)
 		_drop_torch()
 	if target.tag == "silver" and not killed and carried_blood > 0:  # 은 수도사: 낚아채면 손이 덴다
@@ -4110,6 +4134,7 @@ func _stroke(from: Vector2, to: Vector2, k: float) -> void:
 				_feed_fangs(unit)
 			if menace != null:
 				menace.touched(unit)
+			arts.touched(unit, false)
 	cycle_pending = 0.0
 	if hits.size() >= 2:
 		_gain_blood(hits.size() * dark.stroke_multi_blood)
