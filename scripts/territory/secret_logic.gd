@@ -98,7 +98,7 @@ func add(amount: int, source: String = "기타") -> void:
 
 ## 의심 amount가 실제로는 얼마나 오르나 (칙령 · 통치 저울을 넣은 값). 확인 창에 미리 보일 때도 씀
 func gain_of(amount: int) -> int:
-	if amount <= 0 or crusade_pending() or hunters_tonight:
+	if amount <= 0 or revealed or crusade_pending() or hunters_tonight:
 		return 0
 	if _terr().edict_tag_level("shadow") >= 2:
 		amount = maxi(roundi(amount * 0.8), 1)  # 칙령 그림자 태그 2장: 의심 오르는 양 −20% (C-047)
@@ -576,6 +576,8 @@ func wolf_den() -> String:
 
 ## 현상 수배서 조각 태우기 (서재): 3개 → 의심 −15. 못 하는 이유 ("" = 됨)
 func burn_scraps_block() -> String:
+	if revealed:
+		return NO_NEED
 	var r: TerritoryRules = _terr().rules
 	if bounty_scraps < r.bounty_scraps_burn:
 		return "조각 %d/%d" % [bounty_scraps, r.bounty_scraps_burn]
@@ -657,7 +659,35 @@ func daily(report: Array[String]) -> void:
 ## 2막: 남작이 졌으니 캐묻는 사람도, 그 말을 듣고 올 교단의 진격도 없음 (저장은 RunState가 깃발로 되살림)
 var baron_gone: bool = false
 ## 2막: 정체가 드러남. 의심은 더 안 움직임 (저장은 RunState가 깃발로 되살림)
-var revealed: bool = false
+var revealed: bool = false:
+	set(on):
+		revealed = on
+		_terr().edict_set.revealed = on
+		_terr().research.revealed = on
+
+
+## 못 하는 까닭: 의심을 덜던 일이 쓸모없어짐
+const NO_NEED: String = "정체가 드러나 이제 소용없음"
+
+
+## 정체가 드러나는 순간: 무엇이 바뀌었는지 한 줄. 헛돈이 되는 연구는 값을 돌려줌
+func come_out() -> void:
+	var t: TerritoryLogic = _terr()
+	revealed = true
+	trial = {}
+	fake_hunt_pending = 0
+	var names: PackedStringArray = []
+	for id: String in t.edict_set.worn + t.edict_set.drawer:
+		var card: CardData = EdictSet.load_card(id)
+		if card != null and t.edict_set.changed(card):
+			names.append("「%s」" % card.display_name)
+	if t.edict_set.drawer.has(EdictSet.DECREE_PREFIX + "amnesty"):
+		names.append("포고 「사면령」")
+	if not names.is_empty():
+		_say("세바스: 이제 숨길 것이 없으니 칙령도 고쳐 적었습니다, 아가씨. (뜻이 바뀜: %s — 칙령 창에서 읽어 보기)" % " · ".join(names))
+	var back: String = t.research.drop_useless(t)
+	if back != "":
+		_say(back)
 
 
 func watched() -> bool:
@@ -706,6 +736,8 @@ func tithe_cost() -> int:
 
 func tithe_block_reason() -> String:
 	var t: TerritoryLogic = _terr()
+	if revealed:
+		return NO_NEED
 	if t.day < t.rules.tithe_from_day:
 		return "%d일부터" % t.rules.tithe_from_day
 	if tithe_day == t.day:
@@ -733,7 +765,7 @@ func pay_tithe() -> String:
 ## 마녀 재판: 60↑가 처음 된 다음 날 새벽부터 제안 (7일에 1번). 재판할 수 있나
 func trial_open() -> bool:
 	var t: TerritoryLogic = _terr()
-	return trial_block() == "" and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
+	return not revealed and trial_block() == "" and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
 
 
 ## 마녀 재판을 못 여는 이유 (통치 저울, C-157): 성녀 영주면 「영지민들이 따르지 않아요」. "" = 막힌 것 없음
@@ -744,7 +776,7 @@ func trial_block() -> String:
 ## 마녀 재판 제안을 띄울 때인가 (막힌 것과 상관없이 — 서재가 회색 버튼으로 보여 줌)
 func trial_due() -> bool:
 	var t: TerritoryLogic = _terr()
-	return high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
+	return not revealed and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
 
 
 ## 재판할 영지민 고름 → 오늘 18:00 우물 앞에서 (trial_minute)

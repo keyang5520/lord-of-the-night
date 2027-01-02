@@ -1570,7 +1570,7 @@ func hunter_slots() -> int:
 	var level: int = guild_level()
 	var story: PackedInt32Array = territory_rules().guild_slots_story  # 새 이야기 (C-308): 길드가 없어도 영주 집이 두 칸, 길드는 칸을 늘리는 건물
 	var most: int = story[mini(level, story.size() - 1)]
-	return maxi(most - Act2Plan.keepers(self).size(), mini(most, Act2Plan.KEEP_PARTY))  # 2막: 지킴이 하나마다 한 칸 (셋 아래로는 안 줆)
+	return maxi(most - Act2Plan.keepers(self).size(), mini(most, Act2Plan.KEEP_PARTY))  # 2막: 지킴이 하나마다 한 칸 (둘 아래로는 안 줆)
 
 
 ## 둘 수 있는 모험가 수 = 길드 레벨 (C-195: 3 · 5 · 6, 길드가 없으면 0)
@@ -1930,7 +1930,7 @@ func sync_unlocks() -> Array[String]:
 	u.counts["companions"] = hunter_list.size()
 	if field_flags.has(Flags.SLAIN + OpeningQuest.FANG_SITE):
 		u.note("fang")
-	var list: Array[String] = []
+	var list: Array[String] = Act2Plan.open_buildings(self)
 	if opening != null and opening.active() and not opening.skipped:  # 서장 안전장치: 지금 단계가 지으라는 건물은 엶
 		list.append_array(u.open_for_step(String(opening.current(false).get("id", ""))))
 		if not list.is_empty():
@@ -2961,6 +2961,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		if not saved.is_empty() and not bool(Dictionary(saved.get("research", {})).get("smithy_research", false)):  # 대장간 연구 (C-280) 전의 저장: 하던 것은 끝난 연구로 (한 번)
 			run.territory.research.from_before_smithy(run.territory, run.gear_rack.gear)
 		run.wire_board()
+		HomeForest.sync(run)  # 옛 저장: 얻은 땅 쪽 숲을 채움
 	run.spoils.link_edicts()
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])

@@ -30,19 +30,17 @@ func _go() -> void:
 		_test_lines()
 		_test_people()
 		_test_after()
-	else:
-		_test_story()
-		_test_lines()
-		_test_people()
-		_test_after()
-		_test_taken()
-		_test_slip()
+	elif "gimmicks" in OS.get_cmdline_user_args():  # 새 장치와 별만 (한 번에 다 돌리면 시간 제한 120초를 넘음)
 		_test_keep()
 		_test_furnace()
 		_test_mirrors()
 		_test_gate()
 		_test_white()
 		_test_stars()
+	else:
+		_test_story()
+		_test_taken()
+		_test_slip()
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
 
@@ -148,7 +146,7 @@ func _test_story() -> void:
 	Act2Plan.raise_four(run, String(_mate(run, "h_rowan").id))
 	_check(int(_mate(run, "h_rowan").star) == 4, "다음 아침 로완의 이름을 부름")
 	_check(_scenes(run).has("north_letter"), "노크스의 이름으로 편지")
-	_check(Act2Plan.march_line(run, "west").contains("모자람 (0 / 6)"), "서쪽에 행렬: %s" % Act2Plan.march_line(run, "west"))
+	_check(Act2Plan.march_line(run, "west").contains("모자람 (0 / 4)"), "부인한 판의 첫 행렬은 둘 덜. 서쪽에 행렬: %s" % Act2Plan.march_line(run, "west"))
 	var ids: Array = run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id))
 	Act2Plan.card_act(run, "west", "keep:" + String(ids[0]))
 	ids[1] = String(_mate(run, "h_grey").id)
@@ -173,6 +171,10 @@ func _test_story() -> void:
 	print("[21일: 브론]")
 	_check(Act2Plan.date(run) == 21 and Act2Plan.step(run) == "lord" and _scenes(run).has("north_stolen"), "결판의 날: %s" % run.quests.main_line())
 	_check(Act2Plan.card_act(run, "north", "demand") != "", "화약값을 대신 갚음")
+	var hargan: String = String(_mate(run, "h_hargan").id)
+	if not run.party_pick.has(hargan):  # 지킴이를 불러들이면 빈 칸은 목록 위부터 차서, 새 동료는 골라서 데려감
+		run.party_toggle(run.party_pick[-1])
+		run.party_toggle(hargan)
 	night = _night(run)
 	_check(night.home_site == "n_t14" and night.site == "n_t20" and night.pin_at("n_t17").is_empty(), "등을 지킨 값: 경비 없이 진지 앞부터")
 	if not _walk(night, "n", 23):
@@ -188,10 +190,11 @@ func _test_story() -> void:
 	_check(Act2Plan.branch_due(run) == "north", "그림발트의 갈래")
 	Act2Plan.pick_branch(run, "north", "b")
 	_check(Act2Plan.sorry_due(run) and Act2Plan.fort_light(run.field_flags) == 1, "사과는 언제든 · 요새의 빛 1")
-	run.territory.gain("gold", 400)
-	Act2Plan.card_act(run, "south", "feast")
+	for id: String in ids.slice(0, 2) + [String(_mate(run, "h_rowan").id)]:
+		if int(run.hunter(id).star) == 4:
+			Act2Plan.card_act(run, "south", "keep:" + id)
 	Act2Plan.card_act(run, "west", "go:west")
-	_check(Act2Plan.guard_state(run, "south", 22) == "feast" and run.deploy_site == "w_t14" and Act2Plan.step(run) == "go", "남쪽은 연회 · 서쪽은 내가: %s" % run.quests.main_line())
+	_check(Act2Plan.guard_state(run, "south", 22) == "held" and run.deploy_site == "w_t14" and Act2Plan.step(run) == "go", "남쪽은 ★4 둘 · 서쪽은 내가: %s" % run.quests.main_line())
 	night = _night(run)
 	_check(night.home_site == "w_t14", "숯쟁이 마을에서 시작")
 	night.arrive_pin()
@@ -262,6 +265,17 @@ func _test_lines() -> void:
 								bad.append_array(_wrong_lines(run, state, lamp, how, after, baron))
 								count += 1
 	_check(bad.is_empty(), "조합 %d개 가운데 어긋난 곳 %d (%d초) %s" % [count, bad.size(), (Time.get_ticks_msec() - began) / 1000, " / ".join(bad.slice(0, 5))])
+	# 한 사람만 떠났고 찾아간 판 · 훔친 적이 없는 판 · 훔치고 접은 땅 · 요새 사이의 말
+	_put_tale(run, "told", "say", "")
+	run.field_flags[Flags.ACT2_LEFT] = 1
+	_check(JSON.stringify(Act2Plan.take_scene(run, "cassian").pages).contains("이제 빈자리가 없어") and not JSON.stringify(Act2Plan.take_scene(run, "sorry_say").pages).contains("옆집 문"), "한 사람이 돌아오면 빈자리가 없음")
+	for lamp: String in ["stolen", "missed"]:
+		_put_lands(run, {"west": "folded", "south": "ally", "north": "ally"}, lamp)
+		_check(JSON.stringify(Act2Plan.take_scene(run, "north_stolen").pages).contains("천으로 쌌어") == (lamp == "stolen"), "천으로 싼 것은 훔친 판에만 (%s)" % lamp)
+		_check(Act2Plan.folded_text(run.field_flags, "west").contains("돌려놓았습니다") == (lamp == "stolen"), "접은 땅의 훔친 등 (%s)" % lamp)
+	for how: String in ["told", "denied", "mirror"]:
+		for at in 2:
+			_check(Act2Plan.fort_between({Flags.ACT2_REVEAL: how}, at).contains(String(Act2Plan.FORT.between_said[how][at])), "요새 사이 %s %d" % [how, at])
 	# 모든 쪽에 사람마다 있는 표정만 · 아는 사람만 · 조건에 모르는 머리말이 없음
 	for id: String in Act2Plan.SCENES:
 		for page: Dictionary in Act2Plan.SCENES[id].pages:
@@ -398,7 +412,7 @@ func _put_lands(run: RunState, state: Dictionary, lamp: String) -> void:
 func _put_tale(run: RunState, how: String, after: String, baron: String) -> void:
 	var f: Dictionary = run.field_flags
 	f[Flags.ACT2_REVEAL] = how
-	f[Flags.ACT2_LEFT] = 0 if after == "none" else 4
+	f[Flags.ACT2_LEFT] = 1 if after == "none" else 4
 	f.erase(Flags.ACT2_SORRY)
 	if after in ["say", "lamp"]:
 		f[Flags.ACT2_SORRY] = after
@@ -423,7 +437,7 @@ func _wrong_lines(run: RunState, state: Dictionary, lamp: String, how: String, a
 		if not _rules.has(id):
 			_rules[id] = JSON.stringify(Act2Plan.SCENES[id].pages)
 		# 그 장면의 조건이 보는 것이 같으면 한 번만 만듦 (모든 조합을 보되 빠르게)
-		var key: String = "%s|%s|%s|%s|%s|%s" % [id, state.values(), lamp, how if String(_rules[id]).contains(Flags.ACT2_REVEAL) else "", after if String(_rules[id]).contains(Flags.ACT2_SORRY) or String(_rules[id]).contains("left:some") else "", baron if String(_rules[id]).contains(Flags.ACT1_BARON) else ""]
+		var key: String = "%s|%s|%s|%s|%s|%s" % [id, state.values(), lamp, how if String(_rules[id]).contains(Flags.ACT2_REVEAL) else "", after if String(_rules[id]).contains(Flags.ACT2_SORRY) or String(_rules[id]).contains("left:") else "", baron if String(_rules[id]).contains(Flags.ACT1_BARON) else ""]
 		if _said.has(key):
 			said[id] = _said[key]
 			continue
@@ -444,14 +458,19 @@ func _wrong_lines(run: RunState, state: Dictionary, lamp: String, how: String, a
 	var light: int = Act2Plan.fort_light(run.field_flags)
 	var tobin: bool = Act2Plan._fits(run, "home:토빈")
 	var rows: Array = [
-		["empty", "안 쓴 그릇", after != "none"], ["empty", "남는 그릇이 없다", after == "none"],
+		["empty", "안 쓴 그릇", after != "none"], ["empty", "남는 그릇이 거의 없다", after == "none"],
 		["empty", "몇은 남았을까", after != "none" and how == "denied"], ["empty", "한참 서 있었다", after != "none" and how == "told"], ["empty", "틈은 있었어", after != "none" and how == "mirror"],
 		["empty", "제 목이 아니에요", how == "denied"], ["empty", "반은 빚", how == "mirror"], ["empty", "정원이면", how == "told"],
 		["north_letter", "이런 쓸모가", state.west == "ally"], ["north_letter", "몸은 하나", state.west == "occupy"],
-		["cassian", "아무도 안 떠났어", after == "none"], ["cassian", "몇은 돌아왔어", after == "say"], ["cassian", "거의 다 돌아왔어", after == "lamp"], ["cassian", "조금 넓어졌어", after == "left"],
+		["cassian", "거의 다 남았어", after == "none"], ["cassian", "몇은 돌아왔어", after == "say"], ["cassian", "거의 다 돌아왔어", after == "lamp"], ["cassian", "조금 넓어졌어", after == "left"],
 		["cassian", "서쪽과 남쪽의 불", state.west == "taken" and state.south == "taken"], ["cassian", "던 서쪽의 불", state.west == "taken" and state.south != "taken"],
-		["cassian", "던 남쪽의 불", state.west != "taken" and state.south == "taken"], ["cassian", "기름 냄새만", state.west != "taken" and state.south != "taken"],
-		["after_fort", "한 번 깜박인다", state.values().has("ally")], ["after_fort", "붉은 갓을 쓴", (west or south or north) and not state.values().has("ally")], ["after_fort", "아직 은빛 구름", not (west or south or north)],
+		["cassian", "던 남쪽의 불", state.west != "taken" and state.south == "taken"], ["cassian", "기름 냄새만", state.west != "taken" and state.south != "taken" and lamp != "missed"],
+		["cassian", "거의 다 기름", state.west != "taken" and state.south != "taken" and lamp == "missed"], ["cassian", "그 뒤를 따라간다", "taken" in [state.west, state.south] and lamp == "missed"],
+		["cassian", "내가. 일곱 살", true], ["cassian", "얼굴 보여", how == "told"], ["cassian", "이건 거짓말", how == "denied"], ["cassian", "네 거울에는", how == "mirror"],
+		["ember", "「시녀에게」", how == "denied"], ["ember", "거울에 없던", how == "mirror"], ["ember", "「노크스에게」", how == "told"],
+		["north_letter", "가짜 이름 할증", how == "told"], ["north_letter", "시녀라고 들었", how == "denied"], ["north_letter", "거울이 먼저", how == "mirror"],
+		["north_letter", "빈 등틀만 보고", state.west == "folded"],
+		["after_fort", "한 번 깜박인다", state.values().has("ally")], ["after_fort", "붉은 갓을 쓴", (west or south or north) and not state.values().has("ally")], ["after_fort", "문틈으로 불빛", not (west or south or north)],
 		["after_fort", "아무도 안 잔", after == "none"], ["after_fort", "어서 오세요", after == "say"], ["after_fort", "두고 온 등", after == "lamp"], ["after_fort", "마당이 쓸려", after == "left"],
 		["oath4", "밝은 데서 불러도", how == "told"], ["oath4", "시녀라고 했지", how == "denied"], ["oath4", "거울이 먼저", how == "mirror"],
 		["table", "이번엔 포도주", how == "told" and tobin], ["table", "포도주 값을", how == "told" and not tobin],
@@ -459,7 +478,7 @@ func _wrong_lines(run: RunState, state: Dictionary, lamp: String, how: String, a
 		["table", "거울은 치워", how == "mirror" and tobin], ["table", "거울을 다 떼어", how == "mirror" and not tobin],
 		["ember", "내가 돌아올 때까지", state.values().has("ally")], ["ember", "누구에게 한 약속", (west or south or north) and not state.values().has("ally")],
 		["after_fort", "빌린 글자", how == "told"], ["after_fort", "시녀 겸직", how == "denied"], ["after_fort", "거울 떼어 낸", how == "mirror"],
-		["march", "미안하다는 말은", after == "say"], ["march", "작은 등이", after == "lamp"], ["march", "굴뚝 연기가", after == "left"],
+		["march", "미안하다는 말은", after == "say"], ["march", "작은 등이", after == "lamp"], ["march", "굴뚝 연기가", after in ["left", "none"]],
 		["table", "먹을 만하다", baron == "jailed"], ["table", "겁 맛만", baron == "drank"], ["table", "찾아 두었습니다", baron == ""],
 		["house", "지하실까지", baron == "jailed"], ["house", "떠나신 것은", baron == "drank"], ["house", "반은 사실", baron == ""],
 		["north_letter", "서쪽에도", west], ["north_letter", "훔치는 쪽이 아니네", not west],
@@ -470,7 +489,7 @@ func _wrong_lines(run: RunState, state: Dictionary, lamp: String, how: String, a
 		["table", "여느 하늘과 같다", light == 0], ["table", "한 겹 더 희다", light in [1, 2]], ["table", "그림자가 둘", light == 3],
 		["table", "쫓겨난 뒤로 처음", state.west == "ally"], ["table", "숲 냄새가 안 나", state.west == "taken"],
 		["table", "빈 접시에도 기도", state.south == "ally"], ["table", "남쪽 종이 안 들려요", state.south == "taken"], ["table", "값은 나중에", state.north == "ally"],
-		["cassian", "엄마가 막아선 거", true], ["after_fort", "마늘 아님", true],
+		["cassian", "빈자리가 없어", false], ["cassian", "엄마가 막아선 거", true], ["after_fort", "마늘 아님", true],
 		["table", "먼 데서 한 번", state.west == "folded"], ["table", "조문 편지만", state.south == "folded"], ["table", "의자값은 빠져", state.north == "folded"],
 	]
 	if state.west == "ally":

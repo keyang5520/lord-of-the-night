@@ -214,6 +214,11 @@ func bring(data: UnitData, at: Vector2, hp_ratio: float = 1.0) -> DarkUnit:
 	return unit
 
 
+## 적이 아닌 것 (종 · 종 줄 · 빈 땅)에 지금 손을 뻗을 수 있나: 손이 돌아왔고, 실을 쥐거나 차례로 사냥하는 중이 아님
+func hand_free() -> bool:
+	return not logic.is_over() and logic.snatch_cd <= 0.0 and logic.dazzle <= 0.0 and logic.string_unit == null and logic.order_queue.is_empty()
+
+
 ## 내던지기가 있으면 닿는 부하 하나를 그 자리로 던짐 (AI가 씀, 2막)
 func ai_toss(at: Vector2) -> bool:
 	var toss: SkillData = DarkLordAi.skill_of(logic, "dh_tether")

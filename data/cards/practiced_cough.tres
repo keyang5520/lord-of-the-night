@@ -10,3 +10,6 @@ when = 0
 tags = PackedStringArray("shadow")
 value = 3.0
 effect_text = "핑계가 통할 때마다 의심이 3 더 내려간다 (사람들의 물음 · 세바스의 심부름)"
+open_value = 1.0
+open_value2 = 2.0
+open_text = "은빛 행렬이 길을 물으면 온 마을이 기침으로 얼버무린다: 얻은 땅마다 막는 힘 +1 · 새벽마다 영지민 기분 +2"

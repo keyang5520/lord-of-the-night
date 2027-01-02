@@ -38,6 +38,14 @@ const BELL_AT := Vector2i(4, -1)
 ## 이정표 그림이 덮는 칸: 갈림길 왼쪽 위 칸에서 (C-247: 판자를 눌러도 갈림길)
 const SIGN_AT := Vector2i(-2, -2)
 const SIGN_SIZE := Vector2i(3, 3)
+## 2막에 얻은 땅 쪽으로 열린 숲: 마지막 겹을 방향으로 나눈 조각. 모서리와 동쪽은 안 열림 (다음 승급의 몫)
+const SIDES: Array[String] = ["west", "south", "north"]
+const SIDE_STAGE: int = 2
+## 모서리로 남기는 정도 (1 = 대각선에서 바로 나뉨, 임시)
+const SIDE_CORNER: float = 1.25
+var open_sides: Array[String] = []
+var _opened: String = ""
+var _side_cells: Dictionary = {}
 ## 원본 땅 · 폐허 (rows · ruins는 지금 열린 만큼만 보이는 것)
 var full_rows: PackedStringArray = []
 var full_ruins: Array[Dictionary] = []
@@ -58,8 +66,10 @@ func for_play() -> TerritoryMapData:
 
 ## 영지 단계만큼 땅을 엶 (C-210): 안 열린 칸은 N, 갈림길은 그 단계 자리에 P. 바뀌었으면 true
 func open_land(stage: int) -> bool:
-	if full_rows.is_empty() or stage == open_stage:
+	var key: String = "%d:%s" % [stage, ",".join(open_sides)]
+	if full_rows.is_empty() or key == _opened:
 		return false
+	_opened = key
 	open_stage = stage
 	var cross: Rect2i = crossroad_at(stage)
 	var out: PackedStringArray = []
@@ -69,21 +79,25 @@ func open_land(stage: int) -> bool:
 			if cross.has_point(Vector2i(x, y)):
 				row += "P"
 			else:
-				row += full_rows[y][x] if _opens_at(x, y, stage) else "N"
+				row += full_rows[y][x] if opens(Vector2i(x, y), stage) else "N"
 		out.append(row)
 	rows = out
 	var seen: Array[Dictionary] = []
 	for r: Dictionary in full_ruins:
-		if _opens_at(int(r.x), int(r.y), stage):  # 지도를 만들 때 폐허 하나는 한 단계 땅 안에만 놓음
+		if opens(Vector2i(int(r.x), int(r.y)), stage):  # 지도를 만들 때 폐허 하나는 한 단계 땅 안에만 놓음
 			seen.append(r)
 	ruins = seen
 	_portal = Rect2i(-1, -1, 0, 0)
 	return true
 
 
-## 이 단계의 갈림길 자리
-func crossroad_at(stage: int) -> Rect2i:
-	return crossroads[clampi(stage, 1, crossroads.size()) - 1] if not crossroads.is_empty() else Rect2i()
+## 이 단계의 갈림길 자리. 남쪽 숲이 열렸으면 그 끝 (마지막 자리)으로
+func crossroad_at(stage: int, sides: Array = open_sides) -> Rect2i:
+	return crossroads[_cross_index(stage, sides)] if not crossroads.is_empty() else Rect2i()
+
+
+func _cross_index(stage: int, sides: Array) -> int:
+	return crossroads.size() - 1 if stage >= SIDE_STAGE and sides.has("south") else clampi(stage, 1, crossroads.size()) - 1
 
 
 ## 이 칸이 열리는 단계 (0 = 안 열림 · 지도 밖, 단계 없는 지도는 1)
@@ -95,17 +109,49 @@ func land_stage(pos: Vector2i) -> int:
 	return int(land[pos.y][pos.x])
 
 
-func _opens_at(x: int, y: int, stage: int) -> bool:
-	var at: int = land_stage(Vector2i(x, y))
-	return at > 0 and at <= stage
+## 이 단계와 이 방향들이 열렸을 때 열려 있는 칸인가
+func opens(pos: Vector2i, stage: int, sides: Array = open_sides) -> bool:
+	var at: int = land_stage(pos)
+	if at > 0 and at <= stage:
+		return true
+	return at > SIDE_STAGE and stage >= SIDE_STAGE and not sides.is_empty() and sides.has(side_of(pos))
+
+
+## 마지막 겹의 칸이 어느 쪽 조각인가 ("" = 모서리 · 동쪽 · 마지막 겹이 아님)
+func side_of(pos: Vector2i) -> String:
+	if _side_cells.is_empty() and not land.is_empty():
+		_find_sides()
+	return _side_cells.get(pos, "")
+
+
+## 나무 그림이 2×2칸이라 2×2칸씩. 폐허가 걸친 칸은 폐허 가운데를 따라 통째로 (반만 드러나지 않게)
+func _find_sides() -> void:
+	for y in land.size():
+		for x in land[y].length():
+			if land_stage(Vector2i(x, y)) > SIDE_STAGE:
+				_side_cells[Vector2i(x, y)] = _side_at(Vector2(x - x % 2 + 1, y - y % 2 + 1))
+	for r: Dictionary in (full_ruins if not full_ruins.is_empty() else ruins):
+		var area := Rect2i(int(r.x), int(r.y), int(r.get("w", 4)), int(r.get("h", 4)))
+		var side: String = _side_at(Vector2(area.get_center()))
+		for y in range(area.position.y - posmod(area.position.y, 2), area.end.y + posmod(area.end.y, 2)):
+			for x in range(area.position.x - posmod(area.position.x, 2), area.end.x + posmod(area.end.x, 2)):
+				if _side_cells.has(Vector2i(x, y)):
+					_side_cells[Vector2i(x, y)] = side
+
+
+func _side_at(at: Vector2) -> String:
+	var off: Vector2 = at / (Vector2(land[0].length(), land.size()) / 2.0) - Vector2.ONE
+	if absf(off.y) > absf(off.x) * SIDE_CORNER:
+		return "north" if off.y < 0.0 else "south"
+	return "west" if off.x < 0.0 and -off.x > absf(off.y) * SIDE_CORNER else ""
 
 
 ## 이 단계까지 열리는 땅 칸 수
-func land_cells(stage: int) -> int:
+func land_cells(stage: int, sides: Array = open_sides) -> int:
 	var n: int = 0
 	for y in land.size():
 		for x in land[y].length():
-			if _opens_at(x, y, stage):
+			if opens(Vector2i(x, y), stage, sides):
 				n += 1
 	return n
 
@@ -146,7 +192,9 @@ func sign_rect() -> Rect2i:
 
 ## 종이 서 있거나 승급하면 옮겨 올 칸인가 (건물 · 도로를 못 놓음, C-220)
 func keeps_for_bell(c: Vector2i) -> bool:
-	for i in range(maxi(open_stage, 1) - 1, crossroads.size()):
+	if crossroads.is_empty():  # 갈림길이 없는 옛 지도
+		return false
+	for i in range(_cross_index(maxi(open_stage, 1), open_sides), crossroads.size()):
 		if Rect2i(crossroads[i].position + BELL_AT, Vector2i(2, 2)).has_point(c):
 			return true
 	return false

@@ -40,9 +40,11 @@ const ALLY: String = "ally"
 const START_SUSPICION: int = 60
 const DUEL_TRIES: int = 3
 const KEEPERS: int = 2
-const KEEP_PARTY: int = 3
+const KEEP_PARTY: int = 2
 ## 다음 땅을 안 고르고 쉴 수 있는 밤
 const IDLE_MOST: int = 2
+## 요새에서 져서 줄어드는 요새의 빛의 아래 끝 (0은 행렬을 직접 막거나 요새를 준비해야)
+const EASE_TO: int = 1
 
 
 # ── 땅 ────────────────────────────────────────────────
@@ -209,6 +211,9 @@ static func card_actions(run: RunState, realm: String) -> Array[Dictionary]:
 			out.append({"id": "fold", "text": String(CARD.fold), "tip": "이 땅은 구름으로 남고 재료도 지원도 없어요. 다시 열 수 없어요", "enabled": true})
 		OCCUPY:
 			_keeper_actions(run, realm, out)
+			if not needs_guard(run, realm) and int(run.field_flags.get(Flags.ACT2_ASK_DAY + realm, 0)) != run.territory.day:  # 행렬이 안 오는 날의 할 거리
+				var price: Dictionary = CARD.polish_cost[realm]
+				out.append({"id": "polish", "text": "%s\n%s" % [String(CARD.polish), TerritoryLogic.cost_text(price)], "tip": String(CARD.polish_tip), "enabled": run.territory.can_pay(price)})
 		ALLY:
 			if needs_guard(run, realm):  # 행렬이 오늘이나 내일 닿음: 지킴이를 세울 수 있음
 				_keeper_actions(run, realm, out)
@@ -246,20 +251,57 @@ static func _march_actions(run: RunState, realm: String, out: Array[Dictionary])
 	var lose: String = ""  # 그 밤 북쪽에서 포기하는 것
 	if current(flags) != "":
 		lose = "\n" + String(MARCH.lose_lamp if lamp_of(flags, current(flags)) == "" else MARCH.lose_duel)
+	var host: String = "\n" + String(MARCH.hosting) if flags.has(Flags.ACT2_FEAST) else ""  # 연회를 연 밤에는 성을 못 비움
 	if flags.has(Flags.ACT2_TAKEN + realm):
-		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.take_back), "tip": String(MARCH.back_tip) + lose, "enabled": going == ""})
+		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.take_back) + host, "tip": String(MARCH.back_tip) + lose, "enabled": going == "" and host == ""})
 		return
 	if not needs_guard(run, realm):
 		return
 	var tonight: bool = touched(flags, today).has(realm)  # 아니면 내일: 지킴이와 병사만 미리
-	if tonight:
-		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.go), "tip": String(MARCH.go_tip) + lose, "enabled": going == ""})
-	if not flags.has(Flags.ACT2_SOLDIERS):
-		out.append({"id": "soldiers", "text": "%s\n%s" % [String(MARCH.soldiers), TerritoryLogic.cost_text(MARCH.soldiers_cost)], "tip": "한 번 두면 날마다 한 땅에 보낼 수 있어요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": run.territory.can_pay(MARCH.soldiers_cost)})
+	if tonight and String(flags.get(Flags.ACT2_FEAST, "")) != realm:
+		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.go) + host, "tip": String(MARCH.go_tip) + (String(MARCH.away_tip) % int(MARCH.away_need) if touched(flags, today).size() > 1 else "") + lose, "enabled": going == "" and host == ""})
+	if not has_soldiers(run):
+		out.append({"id": "soldiers", "text": "%s\n%s" % [String(MARCH.soldiers), building_need(run, "military")], "tip": "군사시설을 지으면 병사 한 무리를 날마다 한 땅에 보낼 수 있어요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": false})
 	elif String(flags.get(Flags.ACT2_POST, "")) != realm:
 		out.append({"id": "post:" + realm, "text": String(MARCH.post), "tip": "병사 한 무리는 한 땅에만 서요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": true})
 	if tonight and today >= int(MARCH.feast_from) and not flags.has(Flags.ACT2_FEASTED):
-		out.append({"id": "feast", "text": "%s\n%s" % [String(MARCH.feast), TerritoryLogic.cost_text(MARCH.feast_cost)], "tip": "한 번뿐. 오늘 밤 이 땅은 이웃이 대신 지켜요", "enabled": run.territory.can_pay(MARCH.feast_cost)})
+		var wait: String = building_need(run, "lord_hall")
+		if wait == "" and going != "":
+			wait = String(MARCH.away)
+		out.append({"id": "feast", "text": "%s\n%s" % [String(MARCH.feast), wait if wait != "" else TerritoryLogic.cost_text(MARCH.feast_cost)], "tip": "한 번뿐. 오늘 밤 이 땅은 이웃이 대신 지켜요. 연회를 연 밤에는 다른 땅을 직접 막거나 되찾으러 못 가요", "enabled": wait == "" and run.territory.can_pay(MARCH.feast_cost)})
+
+
+# ── 2막의 건물 ────────────────────────────────────────
+
+## 지을 수 있게 된 건물을 엶 (RunState.sync_unlocks, 몇 번 불러도 한 번만): 군사시설은 2막의 첫날, 나머지는 짝이 되는 땅을 얻으면. 새로 연 건물 목록
+static func open_buildings(run: RunState) -> Array[String]:
+	var out: Array[String] = []
+	if not run.in_act2() or run.territory == null:
+		return out
+	for id: String in MARCH.buildings:
+		var row: Dictionary = MARCH.buildings[id]
+		if (String(row.land) == "" or outcome_of(run.field_flags, String(row.land)) != "") and run.territory.unlocks.open_by_land(run.territory, id, String(row.sebas)):
+			out.append(id)
+	return out
+
+
+## 그 건물이 없는 까닭 한 줄 ("" = 지어서 쓰는 중)
+static func building_need(run: RunState, id: String) -> String:
+	var t: TerritoryLogic = run.territory
+	if t.count_built(id) > 0:
+		return ""
+	var title: String = TerritoryLogic.building_data(id).display_name
+	if t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == id):
+		return "%s 짓는 중" % title
+	var from: String = String(MARCH.buildings[id].land)
+	if from != "" and outcome_of(run.field_flags, from) == "":
+		return "%s 땅을 얻으면 지을 수 있음" % String(land(from).short)
+	return "%s 필요" % title
+
+
+## 병사 한 무리가 있나: 군사시설, 또는 건물이 생기기 전의 저장에서 이미 산 병사
+static func has_soldiers(run: RunState) -> bool:
+	return run.field_flags.has(Flags.ACT2_SOLDIERS) or run.territory.count_built("military") > 0
 
 
 ## 카드의 단추를 누름. 한 일의 글 ("" = 못 함)
@@ -278,7 +320,7 @@ static func card_act(run: RunState, realm: String, id: String) -> String:
 		"fold":
 			run.field_flags[Flags.ACT2_DUEL + realm] = FOLDED
 			_aim(run)
-			return String(land(realm).folded)
+			return folded_text(run.field_flags, realm)
 		"keep", "call":
 			var who: String = id.get_slice(":", 1)
 			var list: Array[String] = keepers_at(run.field_flags, realm)
@@ -300,11 +342,6 @@ static func card_act(run: RunState, realm: String, id: String) -> String:
 				run.field_flags[Flags.ACT2_GO] = realm
 			_aim(run)
 			return String(MARCH.said_stay if id == "go:" else MARCH.said_go)
-		"soldiers":
-			run.territory.pay(MARCH.soldiers_cost)
-			run.field_flags[Flags.ACT2_SOLDIERS] = true
-			run.field_flags[Flags.ACT2_POST] = realm
-			return String(MARCH.said_soldiers)
 		"post":
 			run.field_flags[Flags.ACT2_POST] = realm
 			return String(MARCH.said_post) % String(land(realm).short)
@@ -318,6 +355,10 @@ static func card_act(run: RunState, realm: String, id: String) -> String:
 			run.field_flags[Flags.ACT2_PREP + realm] = true
 			run.field_flags[Flags.ACT2_PREPPED] = true
 			return String(FORT.prep[realm].done)
+		"polish":
+			run.territory.pay(CARD.polish_cost[realm])
+			run.field_flags[Flags.ACT2_ASK_DAY + realm] = run.territory.day
+			return String(CARD.polish_done)
 		"ask":
 			var n: int = int(run.field_flags.get(Flags.ACT2_ASK + realm, 0))
 			run.territory.pay(land(realm).asks[n].cost)
@@ -376,6 +417,11 @@ static func touched(flags: Dictionary, on: int) -> Array[String]:
 	return out
 
 
+## 지금 가지고 있는 땅 수 (빼앗긴 땅은 빼고): 칙령 「소문의 주인」
+static func held_lands(flags: Dictionary) -> int:
+	return ORDER.filter(func(realm: String) -> bool: return outcome_of(flags, realm) in [OCCUPY, ALLY] and not flags.has(Flags.ACT2_TAKEN + realm)).size()
+
+
 ## 행렬이 오늘이나 내일 그 땅에 닿나
 static func needs_guard(run: RunState, realm: String) -> bool:
 	var today: int = date(run)
@@ -390,14 +436,21 @@ static func power(run: RunState, realm: String) -> int:
 		out += int(run.hunter(who).get("star", 0))
 	if outcome_of(flags, realm) == OCCUPY and keeper_of(flags, realm) != "":
 		out += int(MARCH.occupy_power)
-	if flags.has(Flags.ACT2_SOLDIERS) and String(flags.get(Flags.ACT2_POST, "")) == realm:
+	out += roundi(run.spoils.edict_value("practiced_cough")) if flags.has(Flags.ACT2_REVEAL) else 0  # 칙령 「연습한 기침」
+	if has_soldiers(run) and String(flags.get(Flags.ACT2_POST, "")) == realm:
 		out += int(MARCH.soldiers_power)
 	return out
 
 
 ## 필요한 힘: 그날의 값 + 요새의 빛이 1보다 밝은 만큼 (0이면 하나 덜) · 공포면 22일 첫 땅은 하나 더
+## 부인했으면 첫 행렬은 덜 (기사 몇이 증인으로 남음) · 내가 다른 땅에 직접 간 밤은 더 (빈 쪽으로 몰림)
 static func need(run: RunState, realm: String, on: int) -> int:
-	return int((MARCH.need as Dictionary).get(str(on), 5)) + fort_light(run.field_flags) - 1 + (1 if on == 22 and realm == ORDER[0] and RulePath.of(run.territory) == "fear" else 0)
+	var out: int = int((MARCH.need as Dictionary).get(str(on), 5)) + fort_light(run.field_flags) - 1 + (1 if on == 22 and realm == ORDER[0] and RulePath.of(run.territory) == "fear" else 0)
+	if on == 20 and String(run.field_flags.get(Flags.ACT2_REVEAL, "")) == "denied":
+		out -= int(MARCH.denied_ease)
+	if on in [date(run), date(run, run.current_day())] and not String(run.field_flags.get(Flags.ACT2_GO, "")) in ["", realm]:
+		out += int(MARCH.away_need)
+	return out
 
 
 ## 오늘 밤 그 땅이 어떻게 되나: go 내가 감 · feast 연회 · held 막음 · short 모자람
@@ -430,11 +483,14 @@ static func _settle_march(run: RunState, on: int, notes: Array[String]) -> void:
 	var flags: Dictionary = run.field_flags
 	var going: String = String(flags.get(Flags.ACT2_GO, ""))
 	var won: bool = going != "" and flags.has(Flags.ACT2_RAID + going)
-	if won and flags.has(Flags.ACT2_TAKEN + going):
+	var back: bool = won and flags.has(Flags.ACT2_TAKEN + going)  # 되찾은 밤: 같은 밤의 행렬까지 막은 것으로 또 세지 않음
+	if back:
 		flags.erase(Flags.ACT2_TAKEN + going)
 		notes.append(String(MARCH.regained) % String(land(going).short))
 	var states: Dictionary = {}  # 먼저 다 셈: 한 땅을 빼앗겨 빛이 밝아져도 같은 밤의 다른 땅은 그대로
 	for realm: String in touched(flags, on):
+		if back and realm == going:
+			continue
 		states[realm] = guard_state(run, realm, on)
 		if states[realm] == "go":
 			states[realm] = "won" if won else ("held" if power(run, realm) >= need(run, realm, on) else "short")
@@ -452,14 +508,14 @@ static func _settle_march(run: RunState, on: int, notes: Array[String]) -> void:
 	flags.erase(Flags.ACT2_FEAST)
 
 
-## 요새의 빛 (0 ~ 3, 공개한 뒤의 긴장): 1에서 시작. 빼앗긴 땅 · 못 지킨 북쪽 등 · 공개 뒤 결판에서 진 밤마다 +1, 행렬을 직접 돌려보낸 수 · 요새에서 진 수만큼 −1, 요새 준비를 한 번이라도 했으면 −1. 되찾으면 저절로 내려감
+## 요새의 빛 (0 ~ 3, 공개한 뒤의 긴장): 1에서 시작. 빼앗긴 땅 · 못 지킨 북쪽 등 · 공개 뒤 결판에서 진 밤마다 +1, 행렬을 직접 돌려보낸 수 · 요새에서 질 때마다 (1까지만) −1, 24일부터 요새에 안 간 밤마다 +1, 요새 준비를 한 번이라도 했으면 −1. 되찾으면 저절로 내려감
 static func fort_light(flags: Dictionary) -> int:
 	return clampi(_raw_light(flags), 0, 3)
 
 
 ## 자르기 전의 셈. 새벽마다 0 ~ 3을 넘친 만큼을 ACT2_SPILL에 덜어 내서, 3에서도 −1이 늘 바로 보임
 static func _raw_light(flags: Dictionary) -> int:
-	var out: int = 1 + int(flags.get(Flags.ACT2_SCARS, 0)) - int(flags.get(Flags.ACT2_BEATEN, 0)) + (1 if lamp_of(flags, LATE) == MISSED else 0)
+	var out: int = 1 + int(flags.get(Flags.ACT2_SCARS, 0)) + int(flags.get(Flags.ACT2_WAITED, 0)) - int(flags.get(Flags.ACT2_BEATEN, 0)) + (1 if lamp_of(flags, LATE) == MISSED else 0)
 	for realm: String in ORDER:
 		out += 1 if flags.has(Flags.ACT2_TAKEN + realm) else 0
 	out -= int(flags.get(Flags.ACT2_EASED, 0)) + int(_eased_by_prep(flags))
@@ -476,14 +532,26 @@ static func light_line(run: RunState) -> String:
 	return String(TODO.light) % [n, String(TODO.light_said[n])]
 
 
-## 점령한 땅의 등 가운데 오늘 밤 아직 안 쓴 것 (전투마다 하나씩 끔, 단추의 수)
+## 점령한 땅의 등 가운데 오늘 밤 아직 안 쓴 것 (전투마다 하나씩 끔, 단추의 수). 낮에 등을 닦아 둔 땅은 두 번이라 이름이 두 번 들어감
 static func stills(run: RunState) -> Array[String]:
-	return ORDER.filter(func(realm: String) -> bool: return outcome_of(run.field_flags, realm) == OCCUPY and not run.field_flags.has(Flags.ACT2_TAKEN + realm) and int(run.field_flags.get(Flags.ACT2_STILL + realm, 0)) != run.current_day())
+	var out: Array[String] = []
+	var flags: Dictionary = run.field_flags
+	var today: int = run.current_day()
+	for realm: String in ORDER:
+		if outcome_of(flags, realm) != OCCUPY or flags.has(Flags.ACT2_TAKEN + realm):
+			continue
+		if int(flags.get(Flags.ACT2_STILL + realm, 0)) != today:
+			out.append(realm)
+		if int(flags.get(Flags.ACT2_ASK_DAY + realm, 0)) == today and int(flags.get(Flags.ACT2_STILL_MORE + realm, 0)) != today:
+			out.append(realm)
+	return out
 
 
 static func use_still(run: RunState) -> void:
-	if not stills(run).is_empty():
-		run.field_flags[Flags.ACT2_STILL + stills(run)[0]] = run.current_day()
+	var left: Array[String] = stills(run)
+	if not left.is_empty():
+		var first: bool = int(run.field_flags.get(Flags.ACT2_STILL + left[0], 0)) != run.current_day()
+		run.field_flags[(Flags.ACT2_STILL if first else Flags.ACT2_STILL_MORE) + left[0]] = run.current_day()
 
 
 ## 도움 없이 요새에 가는 땅인가까지: 땅마다 occupy · ally · none (거울의 방)
@@ -542,6 +610,12 @@ static func fort_gate(flags: Dictionary) -> String:
 	return "|".join(foes)
 
 
+## 요새의 판 사이에 나오는 글 (at = 0부터): 이졸데의 말은 공개한 날을 기억함
+static func fort_between(flags: Dictionary, at: int) -> String:
+	var said: Dictionary = FORT.between_said
+	return "%s %s" % [String(FORT.between[at]), String(said.get(String(flags.get(Flags.ACT2_REVEAL, "told")), said.told)[at])]
+
+
 static func fort_hands(flags: Dictionary) -> Array:
 	return ["lamp_low"] if prepped(flags, "south") else []
 
@@ -584,17 +658,19 @@ static func story_next(run: RunState) -> Dictionary:
 	return soon if not soon.is_empty() else later
 
 
-## 23일: ★5로 올릴 수 있는 1막 동료 (둘까지). 사연을 마쳐 ★3이면 됨 (★4를 안 거쳤어도). 빈 목록 = 물을 것 없음
+## 23일부터 요새를 넘기 전까지: ★5로 올릴 수 있는 1막 동료 (둘까지). 사연을 마쳐 ★3이면 됨 (★4를 안 거쳤어도). 빈 목록 = 물을 것 없음
 static func five_due(run: RunState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if date(run) < 23 or run.field_flags.has(Flags.ACT2_FIVE) or run.field_flags.has(Flags.ACT2_DONE):
+	if date(run) < 23 or run.field_flags.has(Flags.ACT2_DONE):
 		return out
 	if run.hunter_list.filter(func(h: Dictionary) -> bool: return int(h.star) >= 5 and (STARS.five as Dictionary).has(String(h.get("named", "")))).size() >= 2:
 		return out
-	for h: Dictionary in run.hunter_list:
-		if int(h.star) in [3, 4] and (STARS.five as Dictionary).has(String(h.get("named", ""))):
-			out.append(h)
-	return out
+	return vow_ready(run)
+
+
+## 약속을 돌려줄 수 있는 사람: 사연을 마쳐 ★3 이상인 1막 동료 (이미 ★5면 빼고)
+static func vow_ready(run: RunState) -> Array[Dictionary]:
+	return run.hunter_list.filter(func(h: Dictionary) -> bool: return int(h.star) in [3, 4] and (STARS.five as Dictionary).has(String(h.get("named", ""))))
 
 
 static func raise_five(run: RunState, id: String) -> String:
@@ -692,7 +768,8 @@ static func dawn(run: RunState, notes: Array[String]) -> void:
 	var on: int = date(run, run.current_day())  # 막 끝난 밤의 날짜
 	var light: int = fort_light(flags)
 	var idle: bool = next_land(flags) != ""
-	var gone: bool = flags.has(Flags.ACT2_GO)  # 그 밤은 다른 땅을 막거나 되찾으러 감
+	var fought: bool = flags.has(Flags.ACT2_FOUGHT)
+	var gone: bool = flags.has(Flags.ACT2_GO) and (fought or flags.has(Flags.ACT2_RAID + String(flags[Flags.ACT2_GO])))  # 그 밤은 다른 땅을 막거나 되찾으러 가서 싸움 (간다고 해 놓고 쉰 밤은 쉰 밤)
 	_settle_march(run, on, notes)
 	var realm: String = current(flags)
 	var late: bool = false  # 이 밤에 할 결판을 못 끝냄: 얻은 땅의 재료도 쉼
@@ -708,7 +785,7 @@ static func dawn(run: RunState, notes: Array[String]) -> void:
 		else:
 			if lamp_of(flags, realm) == "":
 				flags[Flags.ACT2_LAMP + realm] = MISSED
-				if not flags.has(Flags.ACT2_TRIED):
+				if not flags.has(Flags.ACT2_TRIED) and not gone:
 					flags[Flags.ACT2_RESTED + realm] = true
 				notes.append(String(land(realm).missed if flags.has(Flags.ACT2_TRIED) else land(realm).get("missed_rest", land(realm).missed)))
 			_open_duel(run, realm)
@@ -718,6 +795,7 @@ static func dawn(run: RunState, notes: Array[String]) -> void:
 				flags[Flags.SLAIN + String(land(realm).guard.site)] = true
 				notes.append(String(land(realm).kept))
 		_open_base(run, String(land(realm).lamp_site))
+	_wait_fort(flags, on, fought or gone, notes)
 	var toll: String = _fort_toll(run)
 	if toll != "":
 		notes.append(toll)
@@ -742,8 +820,52 @@ static func dawn(run: RunState, notes: Array[String]) -> void:
 			notes.append(pick(run, next_land(flags)))
 	_new_date(run, date(run, run.current_day() + 1))
 	_aim(run)
+	HomeForest.dawn(run, notes)
 	if current(flags) == "" and next_land(flags) == "" and not flags.has(Flags.ACT2_TALE):
 		flags[Flags.ACT2_TALE] = run.current_day() + 1
+
+
+## 24일부터 요새에 안 간 밤: 이졸데가 등을 모아 요새의 빛 +1. 요새에서 진 다음 밤 하루와 땅을 되찾으러 간 밤은 안 오름 (3까지라 막히지는 않음)
+static func _wait_fort(flags: Dictionary, on: int, fought: bool, notes: Array[String]) -> void:
+	if on < 24 or flags.has(Flags.ACT2_DONE):
+		return
+	if flags.has(Flags.ACT2_FELL):
+		flags[Flags.ACT2_MEND] = true
+		return
+	if not fought and not flags.has(Flags.ACT2_MEND):
+		if fort_light(flags) < 3:
+			notes.append(String(SAID.fort_waited))
+		flags[Flags.ACT2_WAITED] = int(flags.get(Flags.ACT2_WAITED, 0)) + 1
+	flags.erase(Flags.ACT2_MEND)
+
+
+## 오늘 밤 쉬면 실제로 잃는 것 (새벽까지 넘기기 확인 창): 등 · 결판 기회 · 재료 · 행렬 · 요새의 빛. 빈 목록 = 없음
+static func rest_loss(run: RunState) -> Array[String]:
+	var out: Array[String] = []
+	var flags: Dictionary = run.field_flags
+	if not run.in_act2() or flags.has(Flags.ACT2_DONE):
+		return out
+	var said: Dictionary = SAID.rest_loss
+	var today: int = date(run)
+	var up: String = String(said.light) if fort_light(flags) < 3 else ""
+	var realm: String = current(flags)
+	if realm == "":
+		if not ORDER.any(func(r: String) -> bool: return road_of(flags, r) != ""):
+			out.append(String(said.first) % BattleTypes.josa(String(land(ORDER[0]).lamp), "을", "를"))
+	elif duel_of(flags, realm) != "":
+		var left: int = chances(flags, realm) - 1
+		out.append(String(said.duel) % [String(land(realm).short), left] if left > 0 else String(said.last) % String(land(realm).short))
+		if _fits(run, "lands:some"):
+			out.append(String(said.goods))
+	elif lamp_of(flags, realm) == "":
+		var lamp: String = BattleTypes.josa(String(land(realm).lamp), "을", "를")
+		out.append(String(said.keep) % [lamp, up] if realm == LATE else String(said.lamp) % lamp)
+	for at: String in touched(flags, today):
+		if String(flags.get(Flags.ACT2_FEAST, "")) != at and power(run, at) < need(run, at, today):
+			out.append(String(said.march) % [String(land(at).short), up])
+	if today >= 24 and not flags.has(Flags.ACT2_MEND) and up != "":
+		out.append(String(said.fort) % up)
+	return out
 
 
 ## 밝아 온 날: 20일 북쪽이 열림 · ★4 · 24일 요새 가는 길
@@ -776,9 +898,15 @@ static func _late(run: RunState, realm: String, notes: Array[String], costs: boo
 			toll += String(SAID.lost_sus) % (run.territory.suspicion - before)
 	if lost >= DUEL_TRIES:
 		flags[Flags.ACT2_DUEL + realm] = FOLDED
-		notes.append(String(land(realm).folded) + (" (%s)" % toll.trim_prefix(" · ") if toll != "" else ""))
+		notes.append(folded_text(flags, realm) + (" (%s)" % toll.trim_prefix(" · ") if toll != "" else ""))
 	else:
 		notes.append(said + " (결판이 하루 밀림 · %d번 더 갈 수 있음%s)" % [DUEL_TRIES - lost, toll])
+
+
+## 접어 둔 땅의 글: 훔쳐 둔 등은 돌려놓음. 주인은 등을 안으로 들이고 문을 닫아 행렬도 못 떼어 감
+static func folded_text(flags: Dictionary, realm: String) -> String:
+	var back: String = String(land(realm).get("folded_stolen", "")) if lamp_of(flags, realm) == STOLEN else ""
+	return String(land(realm).folded) + (" " + back if back != "" else "")
 
 
 ## 카드의 재료 글: 지금 들어오는 양 (지킴이 없는 점령지면 세웠을 때의 양도) · 해 둔 요새 준비
@@ -805,12 +933,12 @@ static func _harvest(run: RunState, notes: Array[String]) -> void:
 		notes.append("%s에서 온 것: %s%s" % [String(land(realm).short), TerritoryLogic.cost_text(goods), " (지킴이를 세우면 세 배)" if how == OCCUPY and keeper_of(run.field_flags, realm) == "" else ""])
 
 
-## 오늘 밤 싸움 한 번에 도우러 오는 이웃 ("" = 없음). 부탁을 다 들어준 이웃은 날마다 저절로
-static func helper(flags: Dictionary) -> String:
-	if flags.has(Flags.ACT2_HELP):
-		return String(flags[Flags.ACT2_HELP])
+## 다음 싸움에 도우러 올 이웃 ("" = 없음): 이웃마다 밤에 한 번. 부탁을 다 들어준 이웃은 날마다, 아니면 오늘 부탁을 들어준 이웃만. day = 오늘 밤 (−1 = 이미 온 것은 안 봄)
+static func helper(flags: Dictionary, day: int = -1) -> String:
 	for realm: String in ORDER:
-		if outcome_of(flags, realm) == ALLY and not flags.has(Flags.ACT2_TAKEN + realm) and int(flags.get(Flags.ACT2_ASK + realm, 0)) >= (land(realm).asks as Array).size():
+		if outcome_of(flags, realm) != ALLY or flags.has(Flags.ACT2_TAKEN + realm) or int(flags.get(Flags.ACT2_HELPED + ":" + realm, 0)) == day:
+			continue
+		if String(flags.get(Flags.ACT2_HELP, "")) == realm or int(flags.get(Flags.ACT2_ASK + realm, 0)) >= (land(realm).asks as Array).size():
 			return realm
 	return ""
 
@@ -821,7 +949,7 @@ static func helper(flags: Dictionary) -> String:
 static func after_options(flags: Dictionary, realm: String) -> Array[Dictionary]:
 	var asked: bool = flags.has(Flags.ACT2_DEMAND + realm)
 	return [{"id": "land:" + OCCUPY, "label": String(CARD.choose_occupy), "enabled": true, "reason": ""},
-		{"id": "land:" + ALLY, "label": String(CARD.choose_ally), "enabled": asked, "reason": "" if asked else "낮에 주인의 요구를 들어주지 않았다"}]
+		{"id": "land:" + ALLY, "label": String(CARD.choose_ally_late if realm == LATE else CARD.choose_ally), "enabled": asked, "reason": "" if asked else "낮에 주인의 요구를 들어주지 않았다"}]
 
 
 static func choose(flags: Dictionary, realm: String, how: String) -> String:
@@ -876,26 +1004,34 @@ static func _tale_step(run: RunState) -> String:
 
 
 static func line(run: RunState, night_flags: Dictionary = {}) -> String:
-	var realm: String = current(night_flags if not night_flags.is_empty() else run.field_flags)
-	var key: String = step(run, night_flags)
+	var key: String = _step_text(run, night_flags)
 	if key == "oath" and int(run.field_flags.get(Flags.ACT2_LEFT, 0)) <= 0:  # 아무도 안 떠난 판
 		key = "oath_full"
-	elif key == "guard" and lamp_of(run.field_flags, realm) == ASKED:
-		key = "guard_asked"
-	elif key == "table" and not ORDER.any(func(r: String) -> bool: return outcome_of(run.field_flags, r) != ""):
-		key = "table_bare"
-	return " — ".join(PackedStringArray(LINES[key])).format(land(realm))
+	return " — ".join(PackedStringArray(LINES[key])).format(land(_step_land(run, night_flags)))
+
+
+## 줄과 설명에 쓸 단계: 같은 단계라도 글이 다른 것 (정문으로 간 결판 · 얻은 땅이 없는 전날 · 둘째 땅 고르기 · 되찾으러 가는 밤)
+static func _step_text(run: RunState, night_flags: Dictionary = {}) -> String:
+	var at: String = step(run, night_flags)
+	if at == "table" and not ORDER.any(func(r: String) -> bool: return outcome_of(run.field_flags, r) != ""):
+		return "table_bare"
+	if at == "guard" and lamp_of(run.field_flags, current(run.field_flags)) == ASKED:
+		return "guard_asked"
+	if at == "pick" and ORDER.any(func(r: String) -> bool: return road_of(run.field_flags, r) != ""):
+		return "pick_next"
+	if at == "go" and run.field_flags.has(Flags.ACT2_TAKEN + String(run.field_flags[Flags.ACT2_GO])):
+		return "go_back"
+	return at
+
+
+## 줄과 설명에 이름이 들어갈 땅: 직접 가는 밤은 그 땅, 아니면 지금 얻는 땅
+static func _step_land(run: RunState, night_flags: Dictionary = {}) -> String:
+	return String(run.field_flags.get(Flags.ACT2_GO, current(night_flags if not night_flags.is_empty() else run.field_flags)))
 
 
 static func goal(run: RunState, night_flags: Dictionary = {}) -> String:
-	var at: String = step(run, night_flags)
-	if at == "table" and not ORDER.any(func(r: String) -> bool: return outcome_of(run.field_flags, r) != ""):
-		at = "table_bare"
-	elif at == "guard" and lamp_of(run.field_flags, current(run.field_flags)) == ASKED:
-		at = "guard_asked"
-	elif at == "pick" and ORDER.any(func(r: String) -> bool: return road_of(run.field_flags, r) != ""):
-		at = "pick_next"
-	var out: String = String(GOALS[at]).format(land(current(night_flags if not night_flags.is_empty() else run.field_flags)))
+	var at: String = _step_text(run, night_flags)
+	var out: String = String(GOALS[at]).format(land(_step_land(run, night_flags)))
 	if at in ["guard", "guard_asked", "lord"]:
 		out += "\n" + String(TODO.chances) % chances(run.field_flags, current(run.field_flags))
 		out += " " + (String(TODO.loss_light) if run.field_flags.has(Flags.ACT2_REVEAL) else String(TODO.loss_sus) % int(MARCH.loss_suspicion))
@@ -903,6 +1039,8 @@ static func goal(run: RunState, night_flags: Dictionary = {}) -> String:
 			out += " " + String(TODO.rest_cost)
 	if step(run, night_flags) in ["table", "fort"] and run.hunter_list.any(func(h: Dictionary) -> bool: return int(h.star) >= 5):
 		out += "\n" + String(TODO.vow)
+	if date(run) in [19, 20, 21, 22] and vow_ready(run).size() < 2 and not story_next(run).is_empty():  # 모르고 놓치지 않게 미리
+		out += "\n" + String(TODO.vow_soon) % vow_ready(run).size()
 	for realm: String in touched(run.field_flags, date(run) + 1):
 		if needs_guard(run, realm) and guard_state(run, realm, date(run) + 1) == "short":
 			out += "\n" + String(TODO.muster) % need(run, realm, date(run) + 1)
@@ -917,7 +1055,7 @@ static func mirror_line(run: RunState) -> String:
 	return String(TODO.mirror) % run.territory.suspicion
 
 
-## 지금 할 일 (낮의 할 일 상자, 넷까지): [{text, right, hot, open}]. 누르면 open: 없으면 낮 지도 · journal 일지 · sorry 사과 · branch 새 동료의 갈래
+## 지금 할 일 (낮의 할 일 상자, 넷까지): [{text, right, hot, open}]. 누르면 open: 없으면 낮 지도 · journal 일지 · five ★5 약속 · sorry 사과 · branch 새 동료의 갈래
 static func todos(run: RunState) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var flags: Dictionary = run.field_flags
@@ -934,7 +1072,11 @@ static func todos(run: RunState) -> Array[Dictionary]:
 	var now: String = current(flags)
 	if now != "" and duel_stage(flags, now) != "" and not flags.has(Flags.ACT2_DEMAND + now):
 		out.append({"text": String(TODO.demand) % String(land(now).short), "right": String(TODO.demand_for), "hot": false})
-	# 여기부터는 급한 차례 (넷에서 잘림): 요새 준비 → 떠난 사람 → 지킴이 불러들이기 → 갈래 → 사연 → 지킴이 세우기
+	if now == "" and can_front(run, next_land(flags)):
+		out.append({"text": String(TODO.front) % String(land(next_land(flags)).short), "right": String(TODO.front_for), "hot": false})
+	# 여기부터는 급한 차례 (넷에서 잘림): 약속 → 요새 준비 → 떠난 사람 → 지킴이 불러들이기 → 갈래 → 사연 → 지킴이 세우기
+	if not five_due(run).is_empty():  # 아침 물음을 미뤘어도 여기서 다시
+		out.append({"text": String(TODO.five), "right": String(TODO.five_for), "hot": true, "open": "five"})
 	var ready: Array[String] = ORDER.filter(func(realm: String) -> bool: return prep_open(run, realm))
 	var did: int = ready.filter(func(realm: String) -> bool: return prepped(flags, realm)).size()
 	if did < ready.size():
@@ -945,8 +1087,8 @@ static func todos(run: RunState) -> Array[Dictionary]:
 		out.append({"text": String(TODO.recall), "right": String(TODO.recall_for), "hot": false})
 	if branch_due(run) != "":
 		out.append({"text": String(TODO.branch) % String(land(branch_due(run)).mate.name), "right": String(TODO.branch_for), "hot": false, "open": "branch"})
-	if today < 24 and ORDER.any(func(realm: String) -> bool: return finished(flags, realm)) and not story_next(run).is_empty():
-		out.append({"text": String(TODO.story) % String(story_next(run).name), "right": String(TODO.story_for), "hot": false, "open": "journal"})
+	if ORDER.any(func(realm: String) -> bool: return finished(flags, realm)) and not story_next(run).is_empty():
+		out.append({"text": String(TODO.story) % String(story_next(run).name), "right": String(TODO.story_for), "hot": false, "open": "journal", "tip": String(TODO.story_tip)})
 	if today < 23 and keepers(run).size() < KEEPERS:
 		for realm: String in ORDER:
 			if card_state(run, realm) == OCCUPY and keeper_of(flags, realm) == "" and not out.any(func(t: Dictionary) -> bool: return String(t.text).contains(String(land(realm).short))):
@@ -1024,11 +1166,11 @@ static func scene_due(run: RunState) -> String:
 	return ""
 
 
-## 장면이 다 끝난 아침에 저절로 뜨는 물음 ("" = 없음): 공개 · ★5 (23일, 둘까지. 그날은 ★4를 안 물음) · ★4 (19일부터, 하루 한 사람). 갈래와 사과는 할 일 줄에서
+## 장면이 다 끝난 아침에 저절로 뜨는 물음 ("" = 없음): 공개 · ★5 (23일, 둘까지. 그날은 ★4를 안 물음. 미루면 할 일 줄에서) · ★4 (19일부터, 하루 한 사람). 갈래와 사과는 할 일 줄에서
 static func question_due(run: RunState) -> String:
 	if reveal_due(run):
 		return "reveal"
-	if not five_due(run).is_empty():
+	if not run.field_flags.has(Flags.ACT2_FIVE) and not five_due(run).is_empty():
 		return "five"
 	return "four" if int(run.field_flags.get(Flags.ACT2_ASKED, 0)) != run.territory.day and not four_due(run).is_empty() else ""
 
@@ -1062,11 +1204,13 @@ static func recap(run: RunState) -> Array[String]:
 	var five: Array = run.hunter_list.filter(func(h: Dictionary) -> bool: return int(h.star) >= 5).map(func(h: Dictionary) -> String: return String(h.name))
 	if not five.is_empty():
 		out.append(String(RECAP.five) % " · ".join(PackedStringArray(five)))
-	if int(flags.get(Flags.ACT2_EASED, 0)) > 0:
-		out.append(String(RECAP.fell) % int(flags[Flags.ACT2_EASED]))
+	var falls: int = int(flags.get(Flags.ACT2_FALLS, flags.get(Flags.ACT2_EASED, 0)))
+	if falls > 0:
+		out.append(String(RECAP.fell) % falls)
 	out.append(String(RECAP.other))
 	for id: String in roads:
 		out.append(String(RECAP.roads[id]))
+	out.append(String(SAID.end_note))
 	return out
 
 
@@ -1135,6 +1279,12 @@ static func _fits(run: RunState, rule: String) -> bool:
 		return ORDER.any(func(realm: String) -> bool: return _fits(run, "here:" + realm) and outcome_of(run.field_flags, realm) == ALLY)
 	if rule == "left:some":  # 공개 때 떠난 사람이 있음
 		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) > 0
+	if rule == "left:few":  # 떠난 사람이 없거나 한 사람뿐 (다 막아도 한 사람은 망설임)
+		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) <= 1
+	if rule == "left:many":
+		return int(run.field_flags.get(Flags.ACT2_LEFT, 0)) > 1
+	if rule == "stole:some":  # 이웃의 등을 훔친 적이 있음 (북쪽은 지킨 것이라 안 셈)
+		return ORDER.any(func(realm: String) -> bool: return realm != LATE and lamp_of(run.field_flags, realm) == STOLEN)
 	if rule.begins_with("out:"):  # out:west=ally
 		return card_state(run, rule.get_slice(":", 1).get_slice("=", 0)) == rule.get_slice("=", 1)
 	if rule.begins_with("mate:"):
@@ -1159,16 +1309,18 @@ static func reveal(run: RunState, how: String) -> void:
 		run.field_flags.erase(Flags.ACT2_KEEP + realm)
 	run.sync_party()
 	run.territory.suspicion = 0
-	run.territory.secret.revealed = true
+	run.territory.secret.come_out()
 	run.defense.counter = {"day": run.next_night_day(), "realm": "", "reveal": true}
 
 
-## prep = 해 질 녘 준비: 피의 결계면 첫 웨이브 하나 적음. 부인했으면 에버른이 시간을 벌어 첫 웨이브가 약함
-static func reveal_waves(prep: Dictionary, denied: bool = false) -> Array[Dictionary]:
+## prep = 해 질 녘 준비: 피의 결계면 첫 웨이브 하나 적음. 부인했으면 에버른이 시간을 벌어 첫 웨이브가 약함. 거울이 말했으면 본 기사 하나가 마지막 웨이브에 안 옴
+static func reveal_waves(prep: Dictionary, denied: bool = false, mirrored: bool = false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var rows: Array = (REVEAL.waves as Array).duplicate()
 	if denied:
 		rows[0] = REVEAL.denied_first
+	if mirrored:
+		rows[-1] = REVEAL.mirror_last
 	for line_text: String in rows:
 		var enemies: Array[String] = []
 		enemies.assign(line_text.split("|", false))

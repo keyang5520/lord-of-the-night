@@ -312,15 +312,15 @@ func request_pin_battle(pin: Dictionary, instant: bool = false) -> void:
 	night.battle_requested.emit(battle)
 
 
-## 2막: 배운 새 손동작 · 부탁을 들어준 이웃의 도움 (밤에 한 번)
+## 2막: 배운 새 손동작 · 부탁을 들어준 이웃의 도움 (이웃마다 밤에 한 번)
 func _act2_sides(request: Dictionary) -> void:
 	var night: NightMapLogic = _n()
 	var hands: Array = request.get("hands", []) + Act2Plan.hands(night.flags)
 	if not hands.is_empty():
 		request.hands = hands
-	var friend: String = Act2Plan.helper(night.flags)
-	if friend != "" and int(night.flags.get(Flags.ACT2_HELPED, 0)) != night.day and (request.reserves as Array).is_empty():
-		night.flags[Flags.ACT2_HELPED] = night.day
+	var friend: String = Act2Plan.helper(night.flags, night.day)
+	if friend != "" and (request.reserves as Array).is_empty():
+		night.flags[Flags.ACT2_HELPED + ":" + friend] = night.day
 		request.reserves = [String(Act2Plan.land(friend).help)]
 		night.message.emit(String(Act2Plan.land(friend).help_said))
 

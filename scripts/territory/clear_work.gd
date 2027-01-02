@@ -118,7 +118,7 @@ static func mark_clear(t: TerritoryLogic, pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(t, pos)
 	var kind: String = "ruin" if not r.is_empty() else t.ground(pos)
 	if kind == "N":
-		return "못 함: " + TerritoryLogic.DARK_FOREST
+		return "못 함: " + t.forest_line(pos)
 	if kind != "ruin" and kind != "F" and kind != "R":
 		return "못 함: 나무 · 돌 · 잔해가 아님"
 	var key: String = clear_key(t, pos)
@@ -304,6 +304,17 @@ static func open_land(t: TerritoryLogic) -> void:
 	t.ground_rebuild = true
 	if t.logistics != null:
 		t.logistics.dirty = true
+
+
+## 2막에 얻은 땅 쪽 숲을 엶 (한 번 열린 쪽은 안 닫힘). 새로 열린 쪽들
+static func open_sides(t: TerritoryLogic, sides: Array) -> Array[String]:
+	var fresh: Array[String] = []
+	for side: String in TerritoryMapData.SIDES:
+		if sides.has(side) and not t.map.open_sides.has(side):
+			t.map.open_sides.append(side)
+			fresh.append(side)
+	open_land(t)
+	return fresh
 
 
 ## 두 칸 사이 직선 (가로 · 세로 중 긴 쪽, 누른 칸에서 시작)

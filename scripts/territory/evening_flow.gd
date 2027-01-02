@@ -190,6 +190,9 @@ static func check_act2(scene: TerritoryScene) -> void:
 	if id != "":
 		scene.play_story(Act2Plan.take_scene(scene.the_run, id), scene.refresh)
 		return
+	if not scene.terr.forest_news.is_empty():  # 얻은 땅 쪽 숲이 열린 아침
+		scene.play_forest_open()
+		return
 	var recap: Array[String] = Act2Plan.recap(scene.the_run)
 	if not recap.is_empty() and not ConfirmBox.is_open():  # 2막 끝: 「이번 밤들」
 		ConfirmBox.ask(String(Act2Plan.RECAP.title), recap, Callable(), func() -> void: scene.the_run.field_flags[Flags.ACT2_RECAP] = true,
@@ -203,12 +206,17 @@ static func check_act2(scene: TerritoryScene) -> void:
 				Act2Plan.asked(run)
 				return Act2Plan.raise_four(run, id))
 		"five":
-			_ask_names(scene, Act2Plan.STARS.question if Act2Plan.date(scene.the_run) < 24 else Act2Plan.STARS.question_late, Act2Plan.five_due(scene.the_run), Act2Plan.STARS.five_fx, "Five_", "FiveDone", func(run: RunState, id: String) -> String:
-				Act2Plan.asked(run)
-				return Act2Plan.raise_five(run, id))
+			_ask_five(scene)
 
 
-## 할 일 줄을 눌러 여는 물음: sorry 떠난 사람 · branch 새 동료의 갈래
+## ★5 약속 (23일 아침에 저절로, 미루면 할 일 줄에서)
+static func _ask_five(scene: TerritoryScene) -> void:
+	_ask_names(scene, Act2Plan.STARS.question if Act2Plan.date(scene.the_run) < 24 else Act2Plan.STARS.question_late, Act2Plan.five_due(scene.the_run), Act2Plan.STARS.five_fx, "Five_", "FiveDone", func(run: RunState, id: String) -> String:
+		Act2Plan.asked(run)
+		return Act2Plan.raise_five(run, id))
+
+
+## 할 일 줄을 눌러 여는 물음: five ★5 약속 · sorry 떠난 사람 · branch 새 동료의 갈래
 static func ask_act2(scene: TerritoryScene, what: String) -> void:
 	if not scene.calm():
 		return
@@ -216,6 +224,8 @@ static func ask_act2(scene: TerritoryScene, what: String) -> void:
 		_ask_sorry(scene)
 	elif what == "branch" and Act2Plan.branch_due(scene.the_run) != "":
 		_ask_branch(scene, Act2Plan.branch_due(scene.the_run))
+	elif what == "five" and not Act2Plan.five_due(scene.the_run).is_empty():
+		_ask_five(scene)
 
 
 ## 2막 물음 하나: 세바스 대화창 + 단추들. 고르면 then(단추 이름)
@@ -251,7 +261,7 @@ static func _ask_names(scene: TerritoryScene, lines: Array, people: Array[Dictio
 	for h: Dictionary in people:
 		buttons.append({"name": prefix + String(h.id), "text": "%s\n%s" % [String(h.name), String(fx[String(h.named)])], "main": true})
 	if done != "":
-		buttons.append({"name": done, "text": "그만", "main": false})
+		buttons.append({"name": done, "text": "나중에 (할 일에서 다시)", "main": false})
 	_ask(scene, lines, buttons, func(choice: String) -> String: return then.call(scene.the_run, choice.trim_prefix(prefix)))
 
 
@@ -424,7 +434,7 @@ static func ask_skip_to_dawn(scene: TerritoryScene) -> void:
 	if not can_skip_to_dawn(scene) or scene.to_dawn:
 		return
 	scene.hud.close_popup()
-	ConfirmBox.ask("새벽까지 넘기시겠습니까? 오늘 밤은 나가지 않습니다.", ["쉰 밤: 동료 피로 0 · 부상 회복. 귀환 보상은 없습니다."],
+	ConfirmBox.ask("새벽까지 넘기시겠습니까? 오늘 밤은 나가지 않습니다.", ["쉰 밤: 동료 피로 0 · 부상 회복. 귀환 보상은 없습니다."] + Act2Plan.rest_loss(scene.the_run),
 		(func() -> void: _start_dawn_skip(scene)), Callable(), {"yes_name": "DawnYes"})
 
 

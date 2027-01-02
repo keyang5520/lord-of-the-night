@@ -92,9 +92,20 @@ func _next_line() -> void:
 	_told_left = TOLD_SECONDS
 
 
+## 장치가 바뀔 때의 소리: [이름 (Sfx.SOUNDS), 음높이, 크기 (dB)]
+const SOUNDS: Dictionary = {
+	"bell": ["gate_bell", 1.0, 0.0], "bell_break": ["door_break", 1.3, -6.0], "broke": ["thud", 1.5, 2.0], "charge": ["menace", 1.0, 2.0], "warn": ["menace", 1.3, 2.0],
+	"stop": ["tether", 1.2, -2.0], "open": ["parry", 1.0, 0.0], "moon": ["boss_howl", 1.2, -8.0],
+	"lamp": ["torch_lit", 1.0, 0.0], "lamp_dim": ["snuff", 1.0, 0.0], "lamp_out": ["snuff", 0.7, 2.0],
+	"lantern_up": ["tether", 0.9, -2.0], "lantern_down": ["thud", 1.2, -2.0], "lantern_home": ["torch_lit", 1.2, -2.0],
+}
+
+
 func _happen(what: String, at: Vector2) -> void:
 	if scene.quick:
 		return
+	if SOUNDS.has(what):
+		scene.stage_view.fx.sfx.play(String(SOUNDS[what][0]), float(SOUNDS[what][1]), float(SOUNDS[what][2]))
 	var color: Color = DarkBattleScene.GOLD
 	match what:
 		"stop", "lamp_out":
@@ -103,7 +114,7 @@ func _happen(what: String, at: Vector2) -> void:
 			color = MOON
 		"bones":
 			color = BONE
-		"bell_break", "broke", "charge":
+		"bell_break", "broke", "charge", "warn":
 			color = DarkBattleScene.RED
 	_waves.append({"pos": at, "color": color, "left": 0.7})
 	if what.begins_with("lamp"):
@@ -316,6 +327,8 @@ func draw_over(view: DarkStageView) -> void:
 		var top: Vector2 = view.unit_top(unit) if unit != null else view.to_view(mark.pos) - Vector2(0, 14.0 * d)
 		if String(mark.shape) == "tower":  # 종과 고리는 사람들 위에 (앞에 선 동료가 안 가리게)
 			_draw_tower(view, view.to_view(mark.pos), d, mark, true)
+			if String(mark.get("text", "")) != "":
+				view.say(view.to_view(mark.pos) + Vector2(0, 50.0 * d), String(mark.text), DarkBattleScene.GOLD)
 		elif String(mark.shape) == "lantern":
 			_draw_lantern(view, d, mark)
 		elif String(mark.shape) in ["exit", "scent", "pillar", "oil", "door", "trail"]:

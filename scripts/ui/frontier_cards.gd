@@ -278,7 +278,13 @@ func _march(body: VBoxContainer, line: String) -> void:
 	var short: bool = line.contains("모자람")
 	var tint: Color = CozyTheme.ROSE if short else CozyTheme.LEAF
 	var cut: int = line.rfind(" (")
-	body.add_child(_label("March", line if cut < 0 else line.left(cut), TEXT, tint))
+	var said: Label = _label("March", line if cut < 0 else line.left(cut), TEXT, tint)
+	said.autowrap_mode = TextServer.AUTOWRAP_OFF  # 「힘 / 모자람」으로 안 갈라지게 한 줄에: 길면 글자를 줄임
+	var px: int = TEXT
+	while px > 13 and ThemeDB.fallback_font.get_string_size(said.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > said.custom_minimum_size.x - 12.0:
+		px -= 1
+	_set_font(said, px)
+	body.add_child(said)
 	if cut < 0:
 		return
 	var counts: PackedStringArray = line.substr(cut + 2).trim_suffix(")").split(" / ")

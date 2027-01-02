@@ -12,3 +12,5 @@ tags = PackedStringArray("shadow")
 value = 50.0
 value2 = 2.0
 effect_text = "「마을의 믿음」 (낮에 묻는 사람에게 첫날 핑계와 똑같이 대답할 때마다 +1)이 2 이상이면 밤에 오르는 의심 절반"
+open_value = 100.0
+open_text = "마을이 장작을 적셔 둔다: 적이 횃불을 던지는 사이가 두 배로 길다"

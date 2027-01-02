@@ -57,7 +57,7 @@ static func yard_alpha(fx: Dictionary) -> float:
 
 ## 그 자리가 다 빈 풀밭인가 (건물 · 도로 · 나무 · 흙길이 없음)
 static func _free(t: TerritoryLogic, area: Rect2i) -> bool:
-	var trail: Dictionary = LandArt.trail(t.map, t.stage)
+	var trail: Dictionary = LandArt.trail(t.map, t.stage, t.map.open_sides)
 	for y in range(area.position.y, area.end.y):
 		for x in range(area.position.x, area.end.x):
 			var c := Vector2i(x, y)
