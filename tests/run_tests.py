@@ -7,6 +7,7 @@
   python tests/run_tests.py fast         빠른 묶음 (화면 없는 로직 테스트) ← 푸시 전
   python tests/run_tests.py all          전체 (오래 걸리는 로직 · 화면 클릭까지)
   python tests/run_tests.py check        돌리지 않고 tests/test_map.json에 빠진 것만 점검
+  python tests/run_tests.py cuts         끊긴 것의 까닭 · 로그 · 볼 곳 (.godot/test_cuts/)
   옵션: --again (통과한 것도 다시) · --budget 90 (평소 실행의 시간, 0이면 끝없이) · --list (돌리지 않고 이름만)
         -j 6 (한꺼번에 몇 개) · --slow (느린 순서도) · --godot 경로 (또는 환경 변수 GODOT)
 
@@ -35,6 +36,8 @@ from runner_memory import GONE, OUTSIDE, RUNNER, Files, Leash, Lock, Memory, Slo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNS = os.path.join(ROOT, ".godot", "test_run")
+CUTS = os.path.join(ROOT, ".godot", "test_cuts")  # 끊은 것의 기록 (하나에 .json과 .log)
+CUTS_MAX = 60
 WORK = os.path.join(RUNS, str(os.getpid()))  # 동시에 두 번 돌려도 서로 안 지우게
 # 검사가 아니라 숫자를 보여 주는 것 · 그림 찍기 (test_ · ui_로 시작하지 않는 파일)는 묶음에 안 들어감. 아래는 예외
 EXTRA_ALL = ["walk_act1", "play_act1"]
@@ -195,13 +198,12 @@ class Clock:
 
     def limit(self, name: str) -> float:
         """이만큼 지나면 끊음: 평소의 3배 (게임을 읽는 데만 15초쯤 들어 적어도 60초). 기록이 없으면 90초.
-        지난번에 늦어서 끊은 것은 정말 길어졌을 수 있어 다음 한 번은 끝까지 기다림"""
+        늦어서 끊은 것은 정말 길어졌을 수 있어 끊을 때마다 다음에는 두 배까지 기다림"""
         most, sec = LIMIT.get(name, DEFAULT_LIMIT), self.memory.seconds(name)
-        if self.memory.mine(name).get("late"):
-            return most
-        if sec is None:
-            return most if name in LIMIT or name in SLOW or not name.startswith(("test_", "ui_")) else 90  # 리포트는 원래 김
-        return min(most, max(60, sec * 3))
+        if sec is None and (name in LIMIT or name in SLOW or not name.startswith(("test_", "ui_"))):
+            return most  # 리포트는 원래 김
+        base = 90 if sec is None else max(60, sec * 3)
+        return min(most, base * 2 ** int(self.memory.mine(name).get("late") or 0))
 
     def total(self, together: list, quiet: list, lanes: int) -> float:
         """여럿이 같이 돌고, 끝나면 혼자 돌 것을 차례로"""
@@ -273,8 +275,7 @@ class Runner:
             user = os.path.join(WORK, f"user{turn}", name)
             os.makedirs(user, exist_ok=True)
             log = os.path.join(WORK, name + (".log" if turn == 1 else f".{turn}.log"))
-            # 다시 돌릴 때는 시간 기록을 못 믿으니 끝까지 기다림
-            limit = self.clock.limit(name) if turn == 1 else LIMIT.get(name, DEFAULT_LIMIT)
+            limit = self.clock.limit(name)
             code, sec = self.launch(name, ["--script", f"res://tests/{name}.gd"], dict(os.environ, APPDATA=user, XDG_DATA_HOME=user), log, limit)
         finally:
             for lock in held:
@@ -395,6 +396,50 @@ def run_all(names: list, runner: Runner, memory: Memory, lanes: int, learn) -> l
     return results
 
 
+# ── 끊은 기록 ─────────────────────────────────────────────
+
+def keep_cut(result: dict, usual) -> None:
+    """끊은 것을 로그째 따로 남김 (test_run은 하루 뒤 비워지니)"""
+    os.makedirs(CUTS, exist_ok=True)
+    spot = os.path.join(CUTS, f"{time.strftime('%Y%m%d_%H%M%S')}_{result['name']}")
+    shutil.copyfile(os.path.join(ROOT, result["log"]), spot + ".log")
+    write_json(spot + ".json", {"name": result["name"], "when": time.strftime("%Y-%m-%d %H:%M"), "sec": round(result["sec"]), "usual": usual,
+                                "kind": result["code"], "why": result["cut"], "commit": git("rev-parse", "--short", "HEAD").strip(), "end": ""})
+    for old in sorted(glob.glob(os.path.join(CUTS, "*.json")))[:-CUTS_MAX]:
+        for path in (old, old[:-5] + ".log"):
+            if os.path.exists(path):
+                os.remove(path)
+
+
+def close_cuts(result: dict) -> None:
+    """끊겼던 것이 끝까지 돌면 그 결과를 적음"""
+    for path in glob.glob(os.path.join(CUTS, f"*_{result['name']}.json")):
+        kept = read_json(path, {})
+        if kept.get("name") == result["name"] and not kept["end"]:
+            write_json(path, dict(kept, end=f"{time.strftime('%m-%d %H:%M')} {'통과' if result['ok'] else '실패'} {result['sec']:.0f}초"))
+
+
+def show_cuts() -> int:
+    """아직 끝까지 못 돈 것을 까닭과 함께. 여러 번 끊긴 것은 컴퓨터가 아니라 그 테스트나 코드 탓일 때가 많음"""
+    kept = {}
+    for path in sorted(glob.glob(os.path.join(CUTS, "*.json"))):
+        one = read_json(path, {})
+        if one:
+            kept.setdefault(one["name"], []).append(dict(one, log=os.path.relpath(path[:-5] + ".log", ROOT).replace("\\", "/")))
+    still = {name: ones for name, ones in kept.items() if not ones[-1]["end"]}
+    for name, ones in still.items():
+        last = ones[-1]
+        print(f"{name} · 끊김 {len(ones)}번 · 마지막 {last['when']} ({last['commit']}) {last['sec']}초\n    {last['why']}\n    {last['log']}")
+        if last["kind"] == "조용함" or "스크립트 오류" in last["why"]:
+            print("    볼 곳: 마지막 출력 바로 다음 코드 (오지 않는 신호를 기다림 · quit을 안 부름 · 오류로 멈춤)")
+        elif len(ones) > 1:
+            print("    볼 곳: 여러 번 늦음. 테스트나 게임 코드가 정말 느려졌는지 혼자 돌려서 봄")
+        else:
+            print("    볼 곳: 한 번 늦음. 컴퓨터가 바빴는지 먼저 봄. failed로 혼자 다시")
+    print(f"원인을 볼 것 {len(still)}개 · 나중에 끝까지 돈 것 {len(kept) - len(still)}개")
+    return 3 if still else 0
+
+
 # ── 명령 ───────────────────────────────────────────────
 
 def choose(words: list, changed: tuple, table: TestMap, memory: Memory, clock: Clock, engine: str, budget: float, lanes: int, again: bool) -> tuple:
@@ -458,6 +503,8 @@ def main() -> int:
     lanes = max(1, min(args.j, MACHINE))
     files, memory = Files(ROOT), Memory(ROOT)
     table = TestMap(files)
+    if args.what == ["cuts"]:
+        return show_cuts()
     if args.what == ["check"]:
         files.save()
         return check(table)
@@ -521,10 +568,12 @@ def main() -> int:
         if result["ok"] and result["checks"] * 2 < before.get("checks", 0):
             result["fewer"] = f"{name} 검사 {before['checks']} → {result['checks']}개"
         if result["cut"]:
-            memory.write(name, late=result["code"] == "늦음")
+            keep_cut(result, memory.seconds(name))
+            memory.write(name, late=int(before.get("late") or 0) + 1 if result["code"] == "늦음" else 0)
         elif result["code"] != "멈춤":
+            close_cuts(result)
             sec = result["sec"]
-            memory.write(name, sec=round((before["sec"] + sec) / 2 if "sec" in before else sec, 1), late=False)
+            memory.write(name, sec=round((before["sec"] + sec) / 2 if "sec" in before else sec, 1), late=0)
         if name not in prints or result["code"] == "멈춤":
             return
         if not result["ok"]:
@@ -570,6 +619,8 @@ def summary(results: list, skipped: list, later: list, edited: list, clock: Cloc
     for r in results:
         if r["name"] not in table.checks:
             print(f"출력 {r['log']}")
+    if cut:
+        print("끊은 것은 로그째 따로 남김. 원인 보기: python tests/run_tests.py cuts")
     if later:
         secs = clock.total([clock.guess(name) for name in later], [], lanes)
         print(f"미룬 것 {len(later)}개 (아직 모름, {secs:.0f}초쯤): {some(later)}\n  이어서: python tests/run_tests.py rest")

@@ -132,7 +132,13 @@ def main() -> int:
         check(code == 3 and "끊음 1" in out and "멈춤 · 마지막 출력 「ok 시작」" in out and "1/2 통과" in out, "멈춘 것만 까닭을 알리고 끊음, 나머지는 계속", out)
         code, out = run("test_b", "--list")
         check("test_b" in out.split(), "끊은 것은 통과로 기억하지 않음", out)
+        code, out = run("cuts")
+        check(code == 3 and "test_b · 끊김 1번" in out and "멈춤 · 마지막 출력" in out and "볼 것 1개" in out, "끊은 것은 까닭과 로그를 따로 남김", out)
         write("tests/test_b.gd", "# ok")
+        code, out = run("test_b")
+        check(code == 0, "고친 것은 통과", out)
+        code, out = run("cuts")
+        check(code == 0 and "볼 것 0개" in out, "끝까지 돌면 끊은 기록이 닫힘", out)
         for left in os.listdir(top):  # 끊긴 것이 못 지운 표시
             if left.startswith("busy_"):
                 os.remove(os.path.join(top, left))
