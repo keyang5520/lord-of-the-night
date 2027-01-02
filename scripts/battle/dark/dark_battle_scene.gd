@@ -2122,7 +2122,7 @@ const RESULT_WIDTH: float = 420.0
 func _show_result() -> void:
 	_result = PanelContainer.new()
 	_result.name = "ResultPanel"
-	_result.theme = NightMapArt.theme()  # 도트 글꼴 하나로 (전투 HUD · 밤 지도와 같음)
+	_result.theme = NightMapArt.theme()  # 글꼴 하나로 (전투 HUD · 밤 지도와 같음)
 	_result.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_result.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_result.grow_vertical = Control.GROW_DIRECTION_BOTH

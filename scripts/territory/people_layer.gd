@@ -1082,9 +1082,9 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			var crew: int = lg.crew_on(b.uid, false)
 			if crew > 0:  # 망치질: 건축공이 붙어 있으면 막대 위에서 「뚝딱」이 들썩임
 				var hop: float = absf(sin(Time.get_ticks_msec() / 120.0)) * 3.0
-				draw_string(font, top - Vector2(12, 13 + hop), "뚝딱", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
+				draw_string(font, top - Vector2(12, 20 + hop), "뚝딱", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			elif t.waiting_carpenter(b):
-				draw_string(font, top - Vector2(38, 13), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.75, 0.5))
+				draw_string(font, top - Vector2(38, 21), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.75, 0.5))
 			continue
 		var badge: String = lg.craft_badge(b)
 		if badge == "":
