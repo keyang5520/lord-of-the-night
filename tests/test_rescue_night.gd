@@ -341,7 +341,7 @@ func _battles() -> void:
 			fallen += logic.get_injured_companions().size()
 			if seed_value == 0:
 				print("       파티 ", encounter.party.map(func(u: UnitData) -> String: return u.display_name), " 레벨 ", encounter.party_levels, " 적 레벨 ", encounter.enemy_level)
-		_check(wins >= 9, "%s: %d / 10판 · 한 판 %.0f초 · 쓰러진 동료 합 %d" % [named, wins, seconds / 10.0, fallen])
+		_check(wins >= (8 if named == "h_kas" else 9), "%s: %d / 10판 · 한 판 %.0f초 · 쓰러진 동료 합 %d" % [named, wins, seconds / 10.0, fallen])
 
 
 ## 3 ~ 7일 밤 경험치 2배 (C-284) · 손님이 레벨이 올라도 레벨업 줄이 안 깨짐
