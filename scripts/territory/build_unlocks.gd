@@ -37,6 +37,8 @@ var counts: Dictionary = {}
 var opened: Dictionary = {}
 ## 「새로」 점 (짓기 목록에서 한 번 눌러 보면 사라짐): 건물 id → true
 var fresh: Dictionary = {}
+## 2막의 땅이 연 건물 (Act2Plan.open_buildings): 1막에서 숨긴 건물이 이 판에만 보이고, 영지 단계를 안 따짐
+var lands: Dictionary = {}
 ## 화면이 꺼내 갈 새 열림: [{ids: [건물 id], key: 조건 키, sebas: 말}]
 var announce: Array[Dictionary] = []
 ## 승급 진행 줄을 보일까 (대장간을 처음 완공한 뒤)
@@ -192,6 +194,23 @@ func open_for_step(step_id: String) -> Array[String]:
 	return list
 
 
+## 2막의 땅이 건물을 엶: 여는 연구는 끝난 것으로 치고, 설계도 건물이면 설계도와 귀한 재료도 같이. 새로 열었으면 true
+func open_by_land(t: TerritoryLogic, id: String, sebas: String) -> bool:
+	if lands.has(id):
+		return false
+	lands[id] = true
+	opened[id] = true
+	for study: String in ResearchLogic.order():
+		if ResearchLogic.data(study).opens_building.has(id):
+			t.research.done[study] = true
+	if TerritoryLogic.building_data(id).blueprint and not t.blueprints.has(id):
+		BuildingLevels.take_blueprint(t, id)
+	else:
+		fresh[id] = true
+		announce.append({"ids": [id], "key": "land:" + id, "sebas": sebas})
+	return true
+
+
 ## 설계도를 얻음 (C-307): 다른 새 건물처럼 「새로」 기록 · 아침 알림 (화면이 누르면 짓기 목록이 열리는 카드로)
 func note_blueprint(id: String) -> void:
 	fresh[id] = true
@@ -309,7 +328,7 @@ static func level_name(id: String, level: int) -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"got": got.keys(), "peak": peak.duplicate(), "events": events.keys(), "counts": counts.duplicate(), "opened": opened.keys(), "fresh": fresh.keys(), "stage_line": stage_line,
+	return {"got": got.keys(), "peak": peak.duplicate(), "events": events.keys(), "counts": counts.duplicate(), "opened": opened.keys(), "lands": lands.keys(), "fresh": fresh.keys(), "stage_line": stage_line,
 		"blueprint_news": announce.filter(func(a: Dictionary) -> bool: return String(a.key).begins_with(BLUEPRINT_KEY)).map(func(a: Dictionary) -> String: return String(a.ids[0]))}
 
 
@@ -319,6 +338,10 @@ func load_dict(d: Dictionary) -> void:
 	events.clear()
 	opened.clear()
 	fresh.clear()
+	lands.clear()
+	for k in d.get("lands", []):
+		if TerritoryLogic.building_data(String(k)) != null:
+			lands[String(k)] = true
 	for k in d.get("got", []):
 		got[String(k)] = true
 	for k in (d.get("peak", {}) as Dictionary):

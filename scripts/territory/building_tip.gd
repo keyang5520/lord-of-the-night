@@ -19,7 +19,7 @@ static func for_build(t: TerritoryLogic, data: BuildingData) -> String:
 	var lock: String = t.build_lock(data.id)  # 열림 사슬 조건 한 줄 (C-148) · 설계도
 	if lock != "":
 		lines.append("[color=%s]%s[/color]" % [RED, lock])
-	elif data.unlock_stage > t.stage:
+	elif not t.stage_ok(data):
 		lines.append("[color=%s]영지 %d단계에 열림[/color]" % [RED, data.unlock_stage])
 	return "\n".join(lines)
 

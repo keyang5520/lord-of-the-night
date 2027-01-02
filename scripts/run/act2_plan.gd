@@ -246,20 +246,57 @@ static func _march_actions(run: RunState, realm: String, out: Array[Dictionary])
 	var lose: String = ""  # 그 밤 북쪽에서 포기하는 것
 	if current(flags) != "":
 		lose = "\n" + String(MARCH.lose_lamp if lamp_of(flags, current(flags)) == "" else MARCH.lose_duel)
+	var host: String = "\n" + String(MARCH.hosting) if flags.has(Flags.ACT2_FEAST) else ""  # 연회를 연 밤에는 성을 못 비움
 	if flags.has(Flags.ACT2_TAKEN + realm):
-		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.take_back), "tip": String(MARCH.back_tip) + lose, "enabled": going == ""})
+		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.take_back) + host, "tip": String(MARCH.back_tip) + lose, "enabled": going == "" and host == ""})
 		return
 	if not needs_guard(run, realm):
 		return
 	var tonight: bool = touched(flags, today).has(realm)  # 아니면 내일: 지킴이와 병사만 미리
-	if tonight:
-		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.go), "tip": String(MARCH.go_tip) + lose, "enabled": going == ""})
-	if not flags.has(Flags.ACT2_SOLDIERS):
-		out.append({"id": "soldiers", "text": "%s\n%s" % [String(MARCH.soldiers), TerritoryLogic.cost_text(MARCH.soldiers_cost)], "tip": "한 번 두면 날마다 한 땅에 보낼 수 있어요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": run.territory.can_pay(MARCH.soldiers_cost)})
+	if tonight and String(flags.get(Flags.ACT2_FEAST, "")) != realm:
+		out.append({"id": "go:", "text": String(MARCH.stay), "tip": "", "enabled": true} if going == realm else {"id": "go:" + realm, "text": String(MARCH.go) + host, "tip": String(MARCH.go_tip) + lose, "enabled": going == "" and host == ""})
+	if not has_soldiers(run):
+		out.append({"id": "soldiers", "text": "%s\n%s" % [String(MARCH.soldiers), building_need(run, "military")], "tip": "군사시설을 지으면 병사 한 무리를 날마다 한 땅에 보낼 수 있어요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": false})
 	elif String(flags.get(Flags.ACT2_POST, "")) != realm:
 		out.append({"id": "post:" + realm, "text": String(MARCH.post), "tip": "병사 한 무리는 한 땅에만 서요 (막는 힘 +%d)" % int(MARCH.soldiers_power), "enabled": true})
 	if tonight and today >= int(MARCH.feast_from) and not flags.has(Flags.ACT2_FEASTED):
-		out.append({"id": "feast", "text": "%s\n%s" % [String(MARCH.feast), TerritoryLogic.cost_text(MARCH.feast_cost)], "tip": "한 번뿐. 오늘 밤 이 땅은 이웃이 대신 지켜요", "enabled": run.territory.can_pay(MARCH.feast_cost)})
+		var wait: String = building_need(run, "lord_hall")
+		if wait == "" and going != "":
+			wait = String(MARCH.away)
+		out.append({"id": "feast", "text": "%s\n%s" % [String(MARCH.feast), wait if wait != "" else TerritoryLogic.cost_text(MARCH.feast_cost)], "tip": "한 번뿐. 오늘 밤 이 땅은 이웃이 대신 지켜요. 연회를 연 밤에는 다른 땅을 직접 막거나 되찾으러 못 가요", "enabled": wait == "" and run.territory.can_pay(MARCH.feast_cost)})
+
+
+# ── 2막의 건물 ────────────────────────────────────────
+
+## 지을 수 있게 된 건물을 엶 (RunState.sync_unlocks, 몇 번 불러도 한 번만): 군사시설은 2막의 첫날, 나머지는 짝이 되는 땅을 얻으면. 새로 연 건물 목록
+static func open_buildings(run: RunState) -> Array[String]:
+	var out: Array[String] = []
+	if not run.in_act2() or run.territory == null:
+		return out
+	for id: String in MARCH.buildings:
+		var row: Dictionary = MARCH.buildings[id]
+		if (String(row.land) == "" or outcome_of(run.field_flags, String(row.land)) != "") and run.territory.unlocks.open_by_land(run.territory, id, String(row.sebas)):
+			out.append(id)
+	return out
+
+
+## 그 건물이 없는 까닭 한 줄 ("" = 지어서 쓰는 중)
+static func building_need(run: RunState, id: String) -> String:
+	var t: TerritoryLogic = run.territory
+	if t.count_built(id) > 0:
+		return ""
+	var title: String = TerritoryLogic.building_data(id).display_name
+	if t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == id):
+		return "%s 짓는 중" % title
+	var from: String = String(MARCH.buildings[id].land)
+	if from != "" and outcome_of(run.field_flags, from) == "":
+		return "%s 땅을 얻으면 지을 수 있음" % String(land(from).short)
+	return "%s 필요" % title
+
+
+## 병사 한 무리가 있나: 군사시설, 또는 건물이 생기기 전의 저장에서 이미 산 병사
+static func has_soldiers(run: RunState) -> bool:
+	return run.field_flags.has(Flags.ACT2_SOLDIERS) or run.territory.count_built("military") > 0
 
 
 ## 카드의 단추를 누름. 한 일의 글 ("" = 못 함)
@@ -300,11 +337,6 @@ static func card_act(run: RunState, realm: String, id: String) -> String:
 				run.field_flags[Flags.ACT2_GO] = realm
 			_aim(run)
 			return String(MARCH.said_stay if id == "go:" else MARCH.said_go)
-		"soldiers":
-			run.territory.pay(MARCH.soldiers_cost)
-			run.field_flags[Flags.ACT2_SOLDIERS] = true
-			run.field_flags[Flags.ACT2_POST] = realm
-			return String(MARCH.said_soldiers)
 		"post":
 			run.field_flags[Flags.ACT2_POST] = realm
 			return String(MARCH.said_post) % String(land(realm).short)
@@ -390,7 +422,7 @@ static func power(run: RunState, realm: String) -> int:
 		out += int(run.hunter(who).get("star", 0))
 	if outcome_of(flags, realm) == OCCUPY and keeper_of(flags, realm) != "":
 		out += int(MARCH.occupy_power)
-	if flags.has(Flags.ACT2_SOLDIERS) and String(flags.get(Flags.ACT2_POST, "")) == realm:
+	if has_soldiers(run) and String(flags.get(Flags.ACT2_POST, "")) == realm:
 		out += int(MARCH.soldiers_power)
 	return out
 
