@@ -37,8 +37,8 @@ const COLORS: Dictionary = {
 ## 레벨당 HP·공격력 성장: 전투 적성별 (progression.md 3장). 영주(피의 권능)는 HP +12
 const GROWTH_BY_APTITUDE: Dictionary = {"S": [10, 2], "A": [8, 2], "B": [7, 1], "C": [5, 1]}
 const LORD_GROWTH: Array = [12, 2]
-## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1.5, 암살자 +0.9, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
-const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.5, "berserker": 0.5, "assassin": 0.9}
+## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1.5, 암살자 +1.1, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
+const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.5, "berserker": 0.5, "assassin": 1.1}
 const LORD_DEF_GROWTH: float = 0.5
 const DEFAULT_DEF_GROWTH: float = 1.0 / 3.0
 ## 고유 스킬 강화판 id 접미사와 그 레벨 (progression.md 4장 고비 레벨)
@@ -914,6 +914,9 @@ func _make_unit(row: Dictionary, is_enemy: bool) -> void:
 		unit.gimmick = String(row.get("gimmick", ""))
 		if unit.gimmick != "" and not GimmickMaker.KINDS.has(unit.gimmick):
 			_error("적 %s: gimmick 값 '%s'을 모름" % [row.id, unit.gimmick])
+		unit.art = String(row.get("art", ""))
+		if unit.art != "" and not FoeArts.ARTS.has(unit.art):
+			_error("적 %s: art 값 '%s'을 모름" % [row.id, unit.art])
 		unit.light_radius = float(row.get("light_radius", "")) if row.get("light_radius", "") != "" else 0.0
 
 	unit.skills = _skill_list(row.id, _split(row.skills), false)

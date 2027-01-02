@@ -267,17 +267,29 @@ func leave_territory() -> void:
 		finish_return()
 
 
-## 2막의 첫날 아침 (시험판): 1막 엔딩이 끝나고, 결전 다음 날 06:00의 영지로. 남작과 관련된 위협은 모두 끝난 것으로
+## 2막의 첫날 아침: 1막 엔딩이 끝나고, 결전 다음 날 06:00의 영지로 (본편 · 시험판 같음). 남작과 관련된 위협은 모두 끝난 것으로.
+## 마지막 밤에 얻은 것은 end_night_map이 이미 넣었으니 다시 넣지 않고, 아직 안 읽은 새벽 소식 (dawn_pending)은 남겨 영지가 보여 줌. 두 번 불러도 한 번만
 func begin_act2() -> void:
 	act_over = ""
+	if in_act2():
+		return
 	reward_pending = false
 	prologue = false
+	if opening.active():  # 못 마친 서장이 2막의 밤을 잡지 않게
+		opening.skip()
 	night_done = true
-	dawn_pending = false
 	spoils.picks_left = 0
-	last_night = {"rested": false, "gained": {}, "dawn_loss": false}
+	if not dawn_pending:
+		last_night = {"rested": false, "gained": {}, "dawn_loss": false}
 	hp.clear()
+	deploy_site = "castle"
+	portal_pick = ""
 	defense.counter = {}
+	defense.hunters = {}
+	for key: String in field_flags.keys():  # 남작군이 막은 포탈이 다시 열림
+		if key.begins_with(Flags.BASE_CLOSED):
+			field_flags.erase(key)
+	field_flags[Flags.GATE + NightMapLogic.ACT1_FINALE_REALM] = true  # 24일 백야 요새까지의 동쪽 큰길
 	baron_front.siege = {}
 	baron_front.baron_flag = {"gone": true}
 	territory.day = territory_day()
@@ -288,6 +300,9 @@ func begin_act2() -> void:
 	territory.secret.baron_gone = true
 	territory.secret.crusade_day = -1
 	territory.secret.hunters_tonight = false
+	var road: String = territory.reasons.open_road(territory.day)  # 남작이 막은 큰길도 풀림
+	if road != "":
+		(last_night.get_or_add("notes", []) as Array).append(road)
 	territory.suspicion = mini(territory.suspicion, Act2Plan.START_SUSPICION)
 
 
@@ -2718,6 +2733,10 @@ func _settle_suspicion(night: NightMapLogic) -> void:
 
 ## 군대가 오는 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050 · C-119)
 func _skipped_army(notes: Array[String]) -> void:
+	if act_over.begins_with("won") and defense.hunters.has("counter"):  # 그 밤에 남작을 이김: 성으로 오던 남작군은 주인을 잃고 흩어짐
+		defense.hunters = {}
+		defense.counter = {}
+		return
 	if bool(defense.hunters.get("skipped", false)) and territory != null:  # 군대가 오는 밤에 사냥을 나감 → 무방비 = 0웨이브 결과 (C-050 · C-119)
 		if defense.hunters.has("counter"):
 			notes.append("아가씨가 사냥을 나간 사이 군대가 영주 집 앞에 왔습니다.")

@@ -104,7 +104,7 @@ func market_blocked(day: int) -> bool:
 func start_day(day: int, lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	check_clinic_built(lines)
-	if blockade == "" and baron_seen and t.shop.built() and market_days().has(day) and vanguard != "held":
+	if blockade == "" and baron_seen and not t.secret.baron_gone and t.shop.built() and market_days().has(day) and vanguard != "held":
 		blockade = "on"
 		lines.append("남작이 큰길을 막았습니다. 상인이 안 옵니다.")
 		lines.append("세바스: 식량은 우리 손으로 키우셔야겠습니다. 밭 · 농장을 늘려 두시지요.")

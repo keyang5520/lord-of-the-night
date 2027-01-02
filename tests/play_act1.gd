@@ -722,11 +722,15 @@ func _reward() -> void:
 
 # ── 이어 가기 ─────────────────────────────────────────
 
-## 끝에 닿으면 끝까지 넘기고 타이틀로
+## 끝에 닿으면 끝까지 넘김: 이긴 판은 2막의 첫 아침, 진 판은 타이틀
 func _ending() -> void:
 	print("★ 엔딩: %s (%d일, Lv%d)" % [gs.run.act_over, gs.run.current_day(), _lord_level()])
 	for i in 30:
 		if _place() != "ending":
+			if gs.run != null and gs.run.in_act2():
+				print("★ 2막: %d일 아침 (%s)" % [gs.run.territory.day, _place()])
+			elif gs.run != null:
+				_stop("이겼는데 2막으로 안 이어짐")
 			return
 		if not _press_first(current_scene, ["건너뛰기"]):  # 고르는 단추 먼저, 없으면 건너뛰기
 			_press_first(current_scene)
@@ -794,5 +798,5 @@ func _run() -> void:
 			_: await _frames(5)
 	print("전투: %s · 껐다 켠 횟수 %d" % [_fights, _reloads])
 	var won: bool = over == "won:east" and _stuck == ""
-	print("결과: %s" % ("통과 — 새 게임부터 결전 승리 엔딩까지" if won else ("엔딩 「%s」 (막힘 없음)" % over if _stuck == "" else "실패 — " + _stuck)))
+	print("결과: %s" % ("통과 — 새 게임부터 결전 승리 엔딩을 지나 2막 아침까지" if won else ("엔딩 「%s」 (막힘 없음)" % over if _stuck == "" else "실패 — " + _stuck)))
 	quit(1 if _stuck != "" else 0)

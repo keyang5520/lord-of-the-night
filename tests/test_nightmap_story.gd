@@ -20,7 +20,7 @@ func _test_strong() -> void:
 	var cores: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "core")
 	var clues: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "clue")
 	_check(strong.size() == 8 and cores.size() == 4 and clues.size() == 12 and night.map.strong.size() == 8 and night.map.finale.size() == 4, "밤마다 강한 몹 8 (경계 강적 4 · 문지기 4) · 핵심부 4 · 흔적 12 (영지마다 3)")
-	_check(night.strong_state("n_t5") == "open" and night.strong_lock_reason("n_t5") == "" and night.strong_state("n_t17") == "locked" and night.strong_lock_reason("n_t17").contains("흔적 0/3") and night.strong_state("n_t23") == "locked" and night.strong_lock_reason("n_t23").contains("2막") and night.strong_lock_reason("e_t23").contains("문지기"),
+	_check(night.strong_state("n_t5") == "open" and night.strong_lock_reason("n_t5") == "" and night.strong_state("n_t17") == "locked" and night.strong_lock_reason("n_t17").contains("흔적 0/3") and night.strong_state("n_t23") == "locked" and night.strong_lock_reason("n_t23").contains("때가 아니다") and night.strong_lock_reason("e_t23").contains("문지기"),
 		"경계 강적은 늘 열림 · 문지기는 잠김 (흔적 0/3) · 핵심부는 문지기를 쓰러뜨려야 (C-133: 서 · 남 · 북 핵심부는 1막 잠김)")
 	_check(night.pin_tooltip("n_t17").contains("잠김") and night.pin_tooltip("n_t5").contains("아무 밤에나") and String(night.pins.n_t17.title) == "국경 사령관" and int(night.pins.n_t17.level) == 10 and int(night.pins.n_t5.level) == 4 and int(night.pins.w_t5.level) == 1, "살펴보기: 잠김 · 여는 조건 / 열림 · 이름 · 레벨 (5칸 Lv4 · 17칸 Lv10 · 송곳니 Lv1, C-139)")
 	for realm in REALMS:
@@ -99,8 +99,8 @@ func _test_finale() -> void:
 	lock.pins_maker.place_pins()
 	_stand(lock, "n_t23")
 	var lock_ids: Array = lock.site_work.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
-	_check(lock_ids == ["locked", "pass"] and String(lock.site_work.pin_options()[0].label).contains("2막") and lock.strong_state("n_t23") == "locked" and lock.pin_tooltip("n_t23").contains("2막"),
-		"C-133: 북 문지기를 잡아도 핵심부는 잠김 「아직 이 땅의 주인과 싸울 때가 아니다. (2막)」 · [물러난다]만")
+	_check(lock_ids == ["locked", "pass"] and String(lock.site_work.pin_options()[0].label).contains("때가 아니다") and lock.strong_state("n_t23") == "locked" and lock.pin_tooltip("n_t23").contains("때가 아니다"),
+		"C-133: 북 문지기를 잡아도 핵심부는 잠김 「아직 이 땅의 주인과 싸울 때가 아니다.」 · [물러난다]만")
 	lock.site_work.act("finale")
 	_check(not lock.finale_fighting(), "잠긴 핵심부는 결전을 못 시작")
 	var night: NightMapLogic = _night(12, ["lord", "blacksmith"])

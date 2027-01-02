@@ -1,13 +1,16 @@
 extends SceneTree
 ## 새 이야기의 큰 전투 승률 (C-260, 테스트가 아니라 숫자 보기용): 선발대 · 검문소 대장 · 바르그 · 준비 · 결전 세 판.
 ## 영주의 손 = 「조심스러운 손」이 3초에 한 번. 결전은 세 판을 이어서 (HP · 지닌 피 이어짐). hand=99면 거의 가만히 있음.
-## 실행: Godot --headless --path . --script res://tests/baron_report.gd -- what=vanguard|captain|varg|prep|finale runs=40 levels=5,6,7 mates=3 [hand=3] [with=powder,wolf] [who=brann+bram+elin] [hired=1]
+## 실행: Godot --headless --path . --script res://tests/baron_report.gd -- what=fang|vanguard|captain|varg|prep|finale runs=40 levels=5,6,7 mates=3 [hand=3] [with=powder,wolf] [who=brann+bram+elin] [hired=1]
 
 const MATES: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
 var _a: Dictionary = {"what": "finale", "runs": "40", "levels": "6,8,10", "mates": "3", "hand": "3", "with": "", "mult": "", "grade": "B"}
 
 
 ## 판마다 [수, 시간 합, 쓰러진 동료 합, 적 수 합] (첫 전투 · 영주전)
+## 전투마다 끝난 모습: 판 수 · 영주 HP 비율 합 · 동료 HP 비율 합 · 데려간 카스 수 · 쓰러진 카스 수 · 큰 기술 예고 수 · 끊긴 수
+const NO_LEFT: Dictionary = {"n": 0, "lord": 0.0, "mates": 0.0, "kas": 0, "kas_down": 0, "casts": 0, "cut": 0}
+var _ends: Dictionary = {0: NO_LEFT.duplicate(), 2: NO_LEFT.duplicate()}
 var _stats: Dictionary = {0: [0, 0.0, 0, 0], 2: [0, 0.0, 0, 0]}
 
 
@@ -57,6 +60,11 @@ func _init() -> void:
 	for n: int in _stats:
 		if int(_stats[n][0]) > 0:
 			print("   %s: 평균 %d초 · 쓰러진 동료 %.2f · 나온 적 %.1f" % ["남작" if n == 2 else "그 밖", roundi(float(_stats[n][1]) / int(_stats[n][0])), float(_stats[n][2]) / int(_stats[n][0]), float(_stats[n][3]) / int(_stats[n][0])])
+	for k: int in _ends:
+		var e: Dictionary = _ends[k]
+		if int(e.n) > 0:
+			var n: float = float(e.n)
+			print("   %s 끝 HP: 영주 %d%% · 동료 평균 %d%% · 카스 쓰러짐 %d/%d · 한 전투에 큰 기술 예고 %.1f (끊김 %.1f)" % ["남작" if k == 2 else "그 밖", roundi(100.0 * e.lord / n), roundi(100.0 * e.mates / n), e.kas_down, e.kas, e.casts / n, e.cut / n])
 	quit(0)
 
 
@@ -87,12 +95,41 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 
 func _play(logic: DarkBattleLogic) -> bool:
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
-	logic.run_to_end()
 	var n: int = 2 if logic.units.any(func(u: BattleUnit) -> bool: return u.data.id == "baron") else 0
+	var left: Dictionary = _ends[n]
+	logic.message.connect(func(text: String) -> void: left.cut += 1 if text.contains("큰 기술이 끊겼다") else 0)
+	logic.cast_changed.connect(func(u: DarkUnit, on: bool) -> void: left.casts += 1 if on and u.role == DarkTypes.Role.BOSS else 0)
+	logic.run_to_end()
+	_count_left(logic, left)
 	_stats[n] = [_stats[n][0] + 1, _stats[n][1] + logic.time, _stats[n][2] + logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0).size(), _stats[n][3] + logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()]
 	if _a.has("show"):
 		print("   · 남은 피 %d · %s %d초 · %s" % [logic.carried_blood, "승" if logic.get_result() == BattleOutcome.Result.VICTORY else "패", roundi(logic.time), "  ".join(PackedStringArray(logic.units.map(func(u: BattleUnit) -> String: return "%s%s %d/%d(공%d)" % ["" if u.team == BattleUnit.Team.PLAYER else "적 ", u.data.display_name, u.hp, u.data.max_hp, u.data.attack]))) ])
 	return logic.get_result() == BattleOutcome.Result.VICTORY
+
+
+func _count_left(logic: DarkBattleLogic, left: Dictionary) -> void:
+	left.n += 1
+	left.lord += logic.get_lord().hp_ratio()
+	var sum: float = 0.0
+	var count: int = 0
+	for u in logic.units:
+		if u.team != BattleUnit.Team.PLAYER or u.data.is_lord:
+			continue
+		sum += maxf(u.hp_ratio(), 0.0)
+		count += 1
+		if u.data.display_name == String(Vows.NAMES.h_kas):
+			left.kas += 1
+			left.kas_down += 1 if u.hp <= 0 else 0
+	left.mates += sum / maxi(count, 1)
+
+
+## 서장 2일 밤의 잿빛 송곳니 (하겐과 둘)
+func _fang(seed_value: int, level: int) -> int:
+	var run: RunState = _party(seed_value, 2, level)
+	run.carried_blood = DarkRules.kept().prologue_carry
+	var r: DarkRules = DarkRules.kept()
+	return 3 if _play(run.dark_battle(run.night_encounter({"enemies": ["ash_fang"], "enemy_level": 1, "initiative": EncounterData.Initiative.PLAYER_FIRST,
+			"dark_kind": "prologue", "dark_stage": r.prologue_stages.w_t5, "dark_mult": r.prologue_mult.w_t5}), seed_value * 13)) else 0
 
 
 func _vanguard(seed_value: int, level: int) -> int:

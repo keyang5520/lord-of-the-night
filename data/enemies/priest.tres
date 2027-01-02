@@ -23,6 +23,7 @@ levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 light_role = "priest"
 light_radius = 120.0
+art = "mend"
 ai = 4
 faction = "church"
 region = "black_forest"

@@ -627,7 +627,7 @@ func _road_cost(a: String, b: String, road_minutes: int) -> int:
 ## 포탈 거점이 성과 이어졌나 (C-117 · C-335): 그 마을의 포탈을 눌러 봄 (점령한 마을도 눌러야 함). 적대 마을은 닫힘
 func base_open(site_id: String) -> bool:
 	var vid: String = village_id(site_id)
-	if vid != "" and flags.has(Flags.HOSTILE + vid) and not flags.has(Flags.OCCUPIED + vid):
+	if vid != "" and flags.has(Flags.HOSTILE + vid) and not flags.has(Flags.OCCUPIED + vid) and Act2Plan.road_of(flags, site_realm(site_id)) == "":  # 2막에 큰길이 열린 땅은 1막에 등을 돌린 마을의 포탈도 씀
 		return false
 	if int(flags.get(Flags.BASE_CLOSED + site_id, 0)) >= day:  # 포위 · 반격으로 닫힌 포탈 (C-119): 그날 밤까지
 		return false
@@ -1411,7 +1411,7 @@ func role_note(site_id: String) -> String:
 		"gate":
 			return "문지기 — 쓰러뜨렸다 (안쪽 길 열림)" if gate_cleared(String(s.realm)) else "문지기의 자리 — 쓰러뜨려야 안쪽으로 지나갈 수 있음"
 		"core":
-			return "핵심부 — %s의 자리 (%s)" % [String(((map.finale as Dictionary).get(String(s.realm), {}) as Dictionary).get("lord", "이 영지 주인")), "여기서 이기면 1막 끝" if String(s.realm) == ACT1_FINALE_REALM else "2막에 열림"]
+			return "핵심부 — %s의 자리 (%s)" % [String(((map.finale as Dictionary).get(String(s.realm), {}) as Dictionary).get("lord", "이 영지 주인")), "여기서 이기면 남작의 밤이 끝난다" if String(s.realm) == ACT1_FINALE_REALM else "2막에 열림"]
 	return ""
 
 
@@ -1623,7 +1623,7 @@ func strong_lock_reason(site_id: String) -> String:
 			return "" if n >= rules.clue_need or (realm == ACT1_FINALE_REALM and flags.has(Flags.VARG_ROAD)) else "흔적 %d/%d — 이 영지 잔가지 끝에서 흔적을 찾으면 열림" % [n, rules.clue_need]
 		"core":
 			if realm != ACT1_FINALE_REALM:  # C-133: 1막 결전은 케일 남작령만, 서 · 남 · 북 핵심부는 1막 내내 잠김
-				return "아직 이 땅의 주인과 싸울 때가 아니다. (2막)"
+				return "아직 이 땅의 주인과 싸울 때가 아니다."
 			return "" if gate_cleared(realm) else "문지기를 쓰러뜨려야 열림"
 	return ""
 
@@ -2628,9 +2628,9 @@ func _reward_text(pin: Dictionary) -> String:
 		"twig_small":
 			return "작은 보상 (그 영지 자원 · 금화)"
 		"twig_good":
-			return "좋은 보상 50%% (장신구 · 재료 ×2 · 마법 재료, 1막에 한 번) 아니면 작은 보상 둘"
+			return "좋은 보상 50%% (장신구 · 재료 ×2 · 마법 재료, 한 번뿐) 아니면 작은 보상 둘"
 		"twig_great":
-			return "좋은 보상 확정 (1막에 한 번) · 희귀 %d%% (설계도 · 동료 단서 · 숨은 자리 입구)" % roundi(rules.twig_rare_chance * 100)
+			return "좋은 보상 확정 (한 번뿐) · 희귀 %d%% (설계도 · 동료 단서 · 숨은 자리 입구)" % roundi(rules.twig_rare_chance * 100)
 		"wanted":
 			return "현상금 금화 %d" % int(pin.get("gold", 50))
 		"caravan":
