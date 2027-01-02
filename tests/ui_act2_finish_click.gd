@@ -257,7 +257,7 @@ func _run() -> void:
 	_check(int(gs.run.hunter(first).star) == 5, "★5가 됨")
 	_check(await _until("FiveDone") != null, "한 사람 더 묻음")
 	await _press(_find("FiveDone") as Control)
-	_check(_plan().five_due(gs.run).is_empty(), "그만두면 더 안 물음")
+	_check(_plan().question_due(gs.run) != "five" and _plan().todos(gs.run).any(func(t: Dictionary) -> bool: return t.get("open", "") == "five"), "미루면 저절로는 안 묻고 할 일에 남음")
 	print("[거울의 방 · 약속]")
 	_day(24)
 	for h: Dictionary in gs.run.hunter_list:
