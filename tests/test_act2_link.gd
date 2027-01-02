@@ -26,14 +26,14 @@ func _go() -> void:
 	await process_frame
 	gs = root.get_node("GameState")
 	_base = TestPreset.read(gs.ACT2_START)
-	_play("동료 다섯 · 자애 · 12일", {"party": 5, "day": 12, "scale": 57, "suspicion": 24})
-	_play("동료 하나 · 공포 · 10일 · 의심 95", {"party": 1, "day": 10, "scale": -60, "suspicion": 95})
-	_play("동료 없음 · 15일 · 레벨 5 · 거점 없음 · 마을이 등을 돌림", {"party": 0, "day": 15, "scale": 0, "suspicion": 50, "level": 5, "bare": true})
-	_test_leftovers()
-	_test_same_night_army()
-	_test_ways()
+	_checks()
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
+
+
+## 느려서 나눔: 다른 시작 둘은 test_act2_link_starts, 남은 일 · 반격 밤 · 이기는 길은 test_act2_link_ways
+func _checks() -> void:
+	_play("동료 다섯 · 자애 · 12일", {"party": 5, "day": 12, "scale": 57, "suspicion": 24})
 
 
 ## 결전 날 아침의 판 (시작값에서 1막 승리만 뺀 것)

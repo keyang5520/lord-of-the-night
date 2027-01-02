@@ -51,14 +51,18 @@ func _walk(night: NightMapLogic, last: int) -> Array[String]:
 	return fights
 
 
-func _go() -> void:
-	await process_frame
-	gs = root.get_node("GameState")
+## 느려서 나눔: AI 전투는 test_act2_lamp_rush · test_act2_lamp_clear
+func _checks() -> void:
 	_test_morning()
 	_test_steal()
 	_test_miss()
 	_test_suspicion()
-	_test_battle()
+
+
+func _go() -> void:
+	await process_frame
+	gs = root.get_node("GameState")
+	_checks()
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
 
@@ -154,9 +158,9 @@ func _test_suspicion() -> void:
 	_check(gs.run.territory.suspicion == 60, "60보다 높으면 60에서 시작")
 
 
-func _test_battle() -> void:
+func _test_battle(ways: Array[bool]) -> void:
 	print("[2막 첫날의 파티로 등 훔치기 (AI)]")
-	for rush: bool in [true, false]:
+	for rush: bool in ways:
 		var wins: int = 0
 		var seconds: float = 0.0
 		var hp: float = 0.0

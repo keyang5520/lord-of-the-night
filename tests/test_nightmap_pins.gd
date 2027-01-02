@@ -147,7 +147,7 @@ func _test_twig_ends() -> void:
 	small.pins_maker.place_pins()
 	_stand(small, "w_t2")
 	small.move_to("w_tw2_1")
-	_check(small.pin_at("w_tw2_1").is_empty() and not small.loot.is_empty() and small.flags.has("used:w_tw2_1") and small.minutes == 30, "1칸 끝: 도착하면 바로 작은 보상 (%s) · 한 번 받으면 끝 (C-306)" % [small.loot])
+	_check(small.pin_at("w_tw2_1").is_empty() and not small.loot.is_empty() and small.flags.has("used:w_tw2_1") and small.minutes == 20, "1칸 끝: 도착하면 바로 작은 보상 (%s) · 한 번 받으면 끝 (C-306)" % [small.loot])
 	var small_next: NightMapLogic = _night(7)
 	small_next.flags = small.flags.duplicate()
 	small_next.pins_maker.place_pins()
@@ -304,7 +304,7 @@ func _test_small_events() -> void:
 	var before: int = night.loot.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
 	night.move_to("w_t1")
 	var gained: int = night.loot.values().reduce(func(a: int, b: int) -> int: return a + b, 0) - before
-	_check(gained >= 1 and gained <= 2 and (night.loot.has("herb") or night.loot.has("wood")) and night.minutes == 30, "작은 채집: 서쪽 약초 · 나무 +1~2, 시간 안 듦 (이동 30분만)")
+	_check(gained >= 1 and gained <= 2 and (night.loot.has("herb") or night.loot.has("wood")) and night.minutes == 20, "작은 채집: 서쪽 약초 · 나무 +1~2, 시간 안 듦 (이동 20분만)")
 	night.rules.small_chance = "chatter:1"
 	var said: Array[String] = []
 	night.message.connect(func(t: String) -> void: said.append(t))
@@ -431,7 +431,7 @@ func _test_spent_sites() -> void:
 	var loot: Dictionary = night.loot.duplicate()
 	var m: int = night.minutes
 	night.move_to("w_t1")
-	_check(night.site == "w_t1" and night.loot == loot and not night.is_waiting_battle() and night.minutes - m == 15, "끝난 칸에 다시 도착: 작은 일 없음 · 시계만 (지나온 길 15분)")
+	_check(night.site == "w_t1" and night.loot == loot and not night.is_waiting_battle() and night.minutes - m == 10, "끝난 칸에 다시 도착: 작은 일 없음 · 시계만 (지나온 길 10분)")
 	night.move_to("w_t2")
 	_check(night.site == "w_t2", "끝난 칸을 지나 그 너머로")
 	# 다음 밤: 그 자리에 새 핀 없음 · 이긴 사냥터도 · 자동 이동으로 지나감
@@ -831,7 +831,7 @@ func _test_events() -> void:
 	var options: Array[Dictionary] = night.site_work.pin_options()
 	_check(options.size() == 3, "나그네: 마신다 / 조금만 / 지나간다")
 	night.site_work.act("choice:0")
-	_check(night.loot.blood == 10 and night.suspicion == 10 and night.notes.size() == 1 and night.minutes == 40, "마신다: 피 +10 · 내일 의심 +10 · 새벽 세바스 한 줄 · +10분")
+	_check(night.loot.blood == 10 and night.suspicion == 10 and night.notes.size() == 1 and night.minutes == 30, "마신다: 피 +10 · 내일 의심 +10 · 새벽 세바스 한 줄 · +10분")
 	var sip: NightMapLogic = _night(6)
 	sip.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	sip.move_to("w_t1")
