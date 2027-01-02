@@ -57,6 +57,9 @@ signal lord_alone()
 ## 성 앞 방어: 웨이브를 막음 (그 웨이브 번호) · 다음 웨이브가 들어옴 · 적이 문에 닿음
 signal wave_cleared(index: int)
 signal wave_started(index: int)
+## 대장의 호위가 더 들어옴 (들어온 유닛들 · 남은 무리 수) · 대장이 쓰러져 남은 호위가 달아남 (달아난 수)
+signal guards_came(list: Array[DarkUnit], left: int)
+signal guards_ran(count: int)
 signal door_reached(unit: DarkUnit)
 signal door_knocked(unit: DarkUnit)
 ## 강한 몹이 큰 기술을 모으기 시작 / 끝 (쏘았거나 끊김)
@@ -135,6 +138,13 @@ var later_waves: Array = []
 var wave_index: int = 0
 ## 밤 지도의 웨이브 전투인가 (문은 없고 웨이브만)
 var waved: bool = false
+## 대장의 호위 (EncounterData.guards): 아직 안 들어온 무리들 (UnitData 목록) · 이 수 이하로 줄면 부름 · 부른 뒤 들어오기까지 · 남은 초 (-1 = 안 부름)
+var guard_squads: Array = []
+var guarded: bool = false
+var guard_least: int = 0
+var guard_rest: float = 0.0
+var _guard_wait: float = -1.0
+var exp_mult: float = 1.0
 ## 이 전투에서 지닐 수 있는 피 (피 항아리 연구 전 5 · 뒤 10)
 var blood_max: int = 10
 ## 이어 하기: 이미 막은 웨이브 수 (화면 글의 웨이브 번호에만 씀)
@@ -358,6 +368,13 @@ static func from_encounter(encounter: EncounterData, side: DarkParty = null, p_d
 		logic.no_dawn = true
 		for wave: Dictionary in encounter.waves:
 			logic.later_waves.append(logic.wave_units(wave.ids, int(wave.level), wave.mult, encounter.enemy_unit_mult))
+	if not encounter.guards.is_empty():
+		logic.guarded = true
+		logic.guard_least = int(encounter.guards.least)
+		logic.guard_rest = float(encounter.guards.rest)
+		for squad: String in encounter.guards.squads:
+			logic.guard_squads.append(logic.wave_units(Array(squad.split("|", false)), encounter.enemy_level, [encounter.enemy_hp_mult, encounter.enemy_atk_mult], encounter.enemy_unit_mult).map(_no_loot))
+	logic.exp_mult = encounter.exp_mult
 	logic.bonuses = encounter.bonuses
 	logic.edicts = encounter.edicts
 	logic.left_dark = encounter.left_dark
@@ -402,6 +419,13 @@ static func _only_blood(data: UnitData) -> UnitData:
 	copy.reward_exp = 0
 	copy.reward_gold = 0
 	copy.reward_items = PackedStringArray()
+	return copy
+
+
+## 도중에 불려 온 호위: 전리품 없음 (더 부르게 해서 버는 일이 없게)
+static func _no_loot(data: UnitData) -> UnitData:
+	var copy: UnitData = _only_blood(data)
+	copy.reward_blood = 0
 	return copy
 
 
@@ -679,6 +703,7 @@ func step() -> void:
 	if menace != null:
 		menace.step(dt)
 	_tick_defense(dt)
+	_tick_guards(dt)
 	if check_over():
 		return
 	for id: String in skill_cd:
@@ -2170,6 +2195,8 @@ func knock_out(unit: DarkUnit) -> void:
 		get_lord().heal(roundi(get_lord().data.max_hp * dark.trinket_ribbon))
 		message.emit("피 묻은 리본이 풀린다. 영주 HP +%d%%" % roundi(dark.trinket_ribbon * 100.0))
 	knocked_out.emit(unit, last)
+	if guarded and unit.team == BattleUnit.Team.ENEMY and unit.data.is_boss:
+		_scatter_guards()
 
 
 func foes_left() -> int:
@@ -2421,6 +2448,49 @@ func _spawn_wave() -> void:
 	message.emit("%d웨이브가 들어온다 (%d / %d)" % [wave_offset + wave_index + 1, wave_offset + wave_index + 1, waves_total()])
 	_defense_wave()
 	wave_started.emit(wave_index)
+
+
+## 대장의 호위: 줄어들면 다음 무리가 오른쪽 문으로 들어옴 (대장이 서 있는 동안만)
+func _tick_guards(dt: float) -> void:
+	if guard_squads.is_empty() or is_over():
+		return
+	if _guard_wait < 0.0:
+		var standing: int = 0
+		var chief: bool = false
+		for unit in stage_units:
+			if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
+				chief = chief or unit.data.is_boss
+				standing += int(not unit.data.is_boss and not unit.fleeing)
+		if chief and standing <= guard_least:
+			_guard_wait = guard_rest
+		return
+	_guard_wait -= dt
+	if _guard_wait > 0.0:
+		return
+	_guard_wait = -1.0
+	var squad: Array = guard_squads.pop_front()
+	var came: Array[DarkUnit] = []
+	for i in squad.size():
+		var unit: DarkUnit = add_foe(squad[i] as UnitData, Vector2(dark.stage_width - dark.margin_side - 20.0 - 30.0 * (i % 2), dark.stage_height * (0.3 + 0.4 * float(i) / maxf(squad.size() - 1, 1))))
+		unit.noticed = true
+		came.append(unit)
+	message.emit("문이 열리고 호위 %d명이 더 들어온다 (%s)" % [came.size(), "남은 무리 %d" % guard_squads.size() if not guard_squads.is_empty() else "마지막 무리"])
+	guards_came.emit(came, guard_squads.size())
+
+
+## 대장이 쓰러짐: 남은 호위는 달아남 (목격자가 아니라 도망꾼: 의심이 안 오름)
+func _scatter_guards() -> void:
+	guard_squads.clear()
+	_guard_wait = -1.0
+	var ran: int = 0
+	for unit in stage_units:
+		if unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.data.is_boss:
+			unit.fleeing = true
+			unit.coward_run = true
+			ran += 1
+	if ran > 0:
+		message.emit("남은 호위가 무기를 버리고 달아난다")
+		guards_ran.emit(ran)
 
 
 ## 전투 도중 적 하나가 들어옴 (다음 웨이브 · 종소리에 온 순찰병)
@@ -4431,6 +4501,10 @@ func is_routed() -> bool:
 ## 빛에 밀려나도 그때까지 쓰러뜨린 적의 보상은 받음
 func _rewards_open() -> bool:
 	return _result == Result.VICTORY or _result == Result.RETREAT
+
+
+func _exp_ratio() -> float:
+	return exp_mult
 
 
 ## 뒤탈 없는 사냥: 빠져나간 적 0 · 쓰러진 동료 0으로 승리

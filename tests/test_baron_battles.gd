@@ -11,6 +11,7 @@ func _init() -> void:
 	_run("금화 던지기 (금니 바르그)", _test_coins)
 	_run("성문 등 (남작)", _test_lamp)
 	_run("성문 등: 하겐 하나만 있을 때 · 못 온 동료의 목소리", _test_lamp_alone)
+	_run("남작의 호위가 더 몰려옴", _test_guards)
 	_run("기도 · 돌 껍질", _test_pray_shell)
 	_run("달빛 · 뼈 · 방패 줄", _test_far)
 	_run("AI가 끝까지", _test_ai)
@@ -174,6 +175,33 @@ func _test_lamp_alone() -> void:
 	var bare: DarkBattleLogic = _battle("baron", true, "h_bram")
 	_hurt(bare, bare.gimmick.boss, 0.24)
 	_check((bare.gimmick as GimmickLamp).shaking, "약속이 하나뿐이어도 HP 25%면 흔들림 (막히지 않음)")
+
+
+func _test_guards() -> void:
+	var guards: Dictionary = {"squads": ["bandit|bandit_archer|bandit", "bandit|bandit"], "least": 2, "rest": 1.0}
+	var logic: DarkBattleLogic = _battle("baron|bandit|bandit|road_patrol", true, "h_bram|h_brann", {"guards": guards})
+	var baron: DarkUnit = logic.gimmick.boss
+	var down: Callable = func(n: int) -> void:
+		for unit: DarkUnit in logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u != baron and u.on_stage()).slice(0, n):
+			logic.damage(unit, 99999, null, {})
+	var came: Array = []
+	logic.guards_came.connect(func(list: Array[DarkUnit], left: int) -> void: came.append([list.size(), left]))
+	_wait_until(logic, func() -> bool: return logic.time > 3.0)
+	_check(came.is_empty(), "호위 셋이 서 있으면 안 옴")
+	down.call(1)
+	_check(_wait_until(logic, func() -> bool: return not came.is_empty()) and came[0] == [3, 1], "둘로 줄면 셋이 더 들어옴 %s" % str(came))
+	_check(logic.units.filter(func(u: BattleUnit) -> bool: return u.data.id == "bandit_archer").all(func(u: BattleUnit) -> bool: return u.data.reward_exp == 0 and u.data.reward_blood == 0), "불려 온 호위는 전리품 없음")
+	down.call(9)
+	_check(not logic.is_over(), "호위가 다 쓰러져도 남작이 서 있으면 안 끝남")
+	_check(_wait_until(logic, func() -> bool: return came.size() == 2) and came[1] == [2, 0], "마지막 무리 %s" % str(came))
+	logic.damage(baron, 99999, null, {})
+	_check(logic.stage_units.filter(func(u: DarkUnit) -> bool: return not u.is_ally() and u.on_stage()).all(func(u: DarkUnit) -> bool: return u.fleeing and u.coward_run), "남작이 쓰러지면 남은 호위는 달아남")
+	_wait_until(logic, func() -> bool: return logic.is_over())
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY and logic.get_suspicion() == 0, "이김 · 달아난 호위는 의심을 안 올림")
+	var early: DarkBattleLogic = _battle("baron|bandit|bandit|road_patrol", true, "h_bram|h_brann", {"guards": guards})
+	early.damage(early.gimmick.boss, 99999, null, {})
+	_wait_until(early, func() -> bool: return early.is_over())
+	_check(early.is_over() and early.guard_squads.is_empty(), "남작을 먼저 쓰러뜨리면 더 안 옴")
 
 
 func _test_pray_shell() -> void:

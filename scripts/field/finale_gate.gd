@@ -81,7 +81,11 @@ static func facts_of(night: NightMapLogic, run: RunState) -> Dictionary:
 	var party: PackedStringArray = []
 	for id: String in run.tonight_party_ids():
 		party.append(LordLook.hero_id(run, id))
-	return {"lord": String((night.map.finale.get(realm, {}) as Dictionary).get("lord", "영주")), "battles": battles, "missing": missing, "party": party,
+	var more: int = 0  # 줄면 더 몰려오는 호위
+	if realm == NightMapLogic.ACT1_FINALE_REALM:
+		for wave: String in BaronRules.kept().finale_guards:
+			more += wave.split("|", false).size()
+	return {"more": more, "lord": String((night.map.finale.get(realm, {}) as Dictionary).get("lord", "영주")), "battles": battles, "missing": missing, "party": party,
 		"preps": _preps(night, realm, favored), "block": night.surrender_block(realm), "warn": night.warns(pin), "back_days": night.rules.counter_delay_days}
 
 
@@ -207,7 +211,7 @@ func _make_panel() -> void:
 	if battles.size() > 2:
 		_row(wall, "안뜰", battles[1], missing[1])
 	line.add_child(wall)
-	var hall: Control = _battle_box("둘째 판 · 적 %d" % battles[-1].size(), 196.0)
+	var hall: Control = _battle_box("둘째 판 · 적 %d%s" % [battles[-1].size(), " + 호위 %d" % int(facts.more) if int(facts.more) > 0 else ""], 196.0)
 	_row(hall, "영주", battles[-1], missing[-1])
 	line.add_child(hall)
 	line.add_child(_card("finale", "결전을 벌인다", "성벽부터 영주까지 모두 상대합니다", ""))

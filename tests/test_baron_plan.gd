@@ -292,13 +292,24 @@ func _test_finale() -> void:
 	var core: String = night.map.sites_by_role("core", "east")[0]
 	night.site = core
 	var pin: Dictionary = night.pin_at(core)
-	_check(pin.battles == ["empire_scout|road_patrol|crossbowman", "bandit_raider|road_patrol", "baron|crossbowman"], "세 판 구성 (화약병이 빠짐) %s" % str(pin.battles))
+	var plan: PackedStringArray = BaronRules.kept().finale_battles
+	_check(pin.battles[0] == plan[0] and pin.battles[2] == plan[2] and not String(pin.battles[1]).contains("powder_bandit") and plan[1].contains("powder_bandit"), "세 판 구성 (화약병이 빠짐) %s" % str(pin.battles))
+	_check(range(2).all(func(i: int) -> bool: return plan[i].split("|").size() >= 7), "성벽 · 안뜰은 적이 많음")
+	var bare: Dictionary = {"prep10:powder": true, "baron_walk": 0, "late:eyes": "scare", "prep10:gold": "bribe"}
+	var least: Array = FinalePlan.finale_battles(bare)
+	_check(String(least[0]).split("|").size() == plan[0].split("|").size() - 3, "깃발 · 소문 · 매수가 하나씩 빠짐 (%s)" % str(least[0]))
+	var one: String = plan[0]
+	for i in 12:
+		one = FinalePlan._drop_last(one)
+	_check(one.split("|").size() == BaronRules.kept().finale_least, "다 겹쳐도 %d은 남음" % BaronRules.kept().finale_least)
+	_check(String(FinalePlan.finale_battles({"baron_walk": 6})[1]).split("|").size() == plan[1].split("|").size() + 1, "깃발이 많이 걸어오면 안뜰 적 +1")
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.site_work.act("finale")
 	_check(asked.size() == 1 and asked[0].dark_stage == "finale_1" and not (asked[0].reserves as Array).has("were_scout"), "1판: 바깥뜰 · 늑대는 아직 (%s)" % [asked])
 	_check(int(asked[0].rounds) == 2, "성벽과 안뜰은 한 전투의 두 웨이브")
 	var enc: EncounterData = run.night_encounter(asked[0])
+	_check(enc.exp_mult == BaronRules.kept().finale_loot and enc.guards.is_empty(), "성벽 · 안뜰: 적이 는 만큼 경험을 줄임")
 	var logic: DarkBattleLogic = run.dark_battle(enc, 3)
 	logic.start()
 	logic.witness_escaped = 1
@@ -310,6 +321,7 @@ func _test_finale() -> void:
 		night.fight.request_pin_battle(night.pin_at(core))
 	_check(asked[-1].dark_stage == "finale_lamp" and asked[-1].reserves == ["were_scout"], "마지막 판: 성문 등 무대 · 늑대인간 원군")
 	enc = run.night_encounter(asked[-1])
+	_check(enc.enemy_unit_mult.has("road_patrol") and not enc.enemy_unit_mult.has("baron") and enc.exp_mult == 1.0, "호위만 약하게 · 남작 판의 경험은 그대로")
 	_check(enc.gimmicks and enc.bond == "h_kas", "장치 켜짐 · 부탁을 들어 준 동료 = 카스")
 	logic = run.dark_battle(enc, 3)
 	logic.start()
