@@ -107,6 +107,23 @@ func _fight(foes: String, stage: String, kind: String) -> void:
 	boss.hp = floori(boss.data.max_hp * 0.5)
 	await process_frame
 	await process_frame
+	s._banner("알림 한 줄", DarkHud.RED, 0.2)
+	await process_frame
+	await process_frame
+	var tops: Array[Control] = [s.foe_line, s.dawn_bar, s.witness, s._hint, s._banner_label]
+	for button: Control in s._orders.get_children() + s._tools.get_children():
+		tops.append(button)
+	if s.gimmick_view != null:
+		tops.append_array(s.gimmick_view.lines())
+	tops.assign(tops.filter(func(c: Control) -> bool: return c.visible))
+	var boxes: Array[Rect2] = [Rect2((1152.0 - BossShow.BAR_W * DarkHud.U) / 2.0, BossShow.BAR_Y, BossShow.BAR_W * DarkHud.U, 37.5)]
+	for c in tops:
+		boxes.append(c.get_global_rect())
+	var crossed: int = 0
+	for i in boxes.size():
+		for k in range(i + 1, boxes.size()):
+			crossed += int(boxes[i].intersects(boxes[k]))
+	_check(crossed == 0, "위쪽 칸 · HP 막대 · 글이 서로 안 겹침 (겹친 짝 %d)" % crossed)
 	_check(show.stage == 1 and s.stage_view.fx.sfx.played.get("boss_phase", 0) == 1, "절반: 둘째 단계")
 	await _wait(0.4)
 	await _snap(boss.data.id + "_2")
