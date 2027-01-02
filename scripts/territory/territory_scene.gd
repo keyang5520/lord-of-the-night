@@ -1362,7 +1362,7 @@ func on_cell_clicked(cell: Vector2i, button: int) -> void:
 		return  # 지도 바깥
 	if button == MOUSE_BUTTON_LEFT and tool_mode == Mode.SELECT and terr.base_ground(cell) == "N":  # 아직 안 열린 땅 (C-210)
 		close_selection()
-		prompt.text = TerritoryLogic.DARK_FOREST
+		prompt.text = terr.forest_line(cell)
 		return
 	if day_done:
 		return
@@ -1777,32 +1777,51 @@ func play_stage_up(from: int) -> void:
 	if terr.map.land.is_empty():
 		return
 	var zoom: float = grid_view.zoom_px
-	land_fx = {"from": from, "t": 0.0, "cross": 0.0, "house": 0.0, "sec": StageUpScene.LAND_SECONDS}
-	land_fx.merge(stage_up_fx(terr, from))
+	land_fx = {"from": from, "sides": terr.map.open_sides.duplicate(), "t": 0.0, "cross": 0.0, "house": 0.0, "sec": StageUpScene.LAND_SECONDS}
+	land_fx.merge(stage_up_fx(terr, land_fx))
 	play_map_scene(StageUpScene.data(terr, from), func() -> void:
 		land_fx = {}  # 꺼질 나무 목록 · 옛 숲 바닥 그림도 여기서 놓아줌
 		grid_view.shake = Vector2.ZERO
 		grid_view.set_zoom(zoom, grid_view.size / 2.0))
 
 
+## 2막에 얻은 땅 쪽 숲이 열린 아침 (HomeForest): 승급 연출의 숲 걷히기만 그 방향으로. 땅은 새벽에 이미 열려 있음
+func play_forest_open() -> void:
+	var news: Array[String] = terr.forest_news.duplicate()
+	terr.forest_news.clear()
+	if news.is_empty():
+		return
+	var zoom: float = grid_view.zoom_px
+	land_fx = {"from": terr.stage, "sides": terr.map.open_sides.filter(func(s: String) -> bool: return not news.has(s)), "t": 0.0,
+		"cross": 0.0 if news.has("south") else 1.0, "house": 1.0, "sec": StageUpScene.LAND_SECONDS, "ring": false}
+	land_fx.merge(stage_up_fx(terr, land_fx))
+	play_map_scene(HomeForest.scene(terr, news, land_fx.sides), func() -> void:
+		land_fx = {}
+		grid_view.shake = Vector2.ZERO
+		grid_view.set_zoom(zoom, grid_view.size / 2.0)
+		prompt.text = HomeForest.line(news))
+
+
 ## 승급 연출 준비 (한 번만): 빛 물결의 처음 · 끝 거리, 옛 숲 바닥, 꺼질 나무.
 ## 꺼지는 것은 「어두운 숲」을 그린 나무뿐 — 새 땅에 원래 있는 진짜 나무 (F) 자리의 숲 나무는 뺌 (어두운 진짜 나무가 그 자리를 대신하고, 남음)
-static func stage_up_fx(t: TerritoryLogic, from: int) -> Dictionary:
+static func stage_up_fx(t: TerritoryLogic, before: Dictionary) -> Dictionary:
+	var from: int = int(before.from)
+	var sides: Array = before.sides
 	var d0: float = INF
 	var d1: float = 0.0
 	var size: Vector2i = t.map.size()
 	for y in size.y:
 		for x in size.x:
-			if t.map.land_stage(Vector2i(x, y)) == t.stage:
+			if GridView.is_new(t, Vector2i(x, y), before):
 				var d: float = GridView.wave_distance(t, Vector2(x, y))
 				d0 = minf(d0, d)
 				d1 = maxf(d1, d)
 	if d0 == INF:
 		d0 = 0.0
 	var sinks: Array[Dictionary] = []
-	for tree: Dictionary in LandArt.forest_trees(t.map, from):
+	for tree: Dictionary in LandArt.forest_trees(t.map, from, sides):
 		var cell: Vector2i = tree.cell
-		if t.map.land_stage(cell) != t.stage:
+		if not GridView.is_new(t, cell, before):
 			continue
 		var real: bool = false
 		for off: Vector2i in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
@@ -1812,7 +1831,7 @@ static func stage_up_fx(t: TerritoryLogic, from: int) -> Dictionary:
 		var sink: Dictionary = tree.duplicate()
 		sink.dist = GridView.wave_distance(t, Vector2(cell) + Vector2(0.5, 0.5))
 		sinks.append(sink)
-	return {"d0": d0, "d1": d1, "floor": LandArt.forest_floor(t.map, from), "sinks": sinks}
+	return {"d0": d0, "d1": d1, "floor": LandArt.forest_floor(t.map, from, sides), "sinks": sinks}
 
 
 ## 연출이 장면을 바꿈 ("cellar" · "territory"), 지하실 연출 상태 (연구대 · 세바스 숨김)

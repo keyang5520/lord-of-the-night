@@ -190,6 +190,9 @@ static func check_act2(scene: TerritoryScene) -> void:
 	if id != "":
 		scene.play_story(Act2Plan.take_scene(scene.the_run, id), scene.refresh)
 		return
+	if not scene.terr.forest_news.is_empty():  # 얻은 땅 쪽 숲이 열린 아침
+		scene.play_forest_open()
+		return
 	var recap: Array[String] = Act2Plan.recap(scene.the_run)
 	if not recap.is_empty() and not ConfirmBox.is_open():  # 2막 끝: 「이번 밤들」
 		ConfirmBox.ask(String(Act2Plan.RECAP.title), recap, Callable(), func() -> void: scene.the_run.field_flags[Flags.ACT2_RECAP] = true,

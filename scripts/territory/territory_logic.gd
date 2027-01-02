@@ -17,6 +17,10 @@ const TODO_PATH: String = "res://data/territory/todos.tres"
 const DARK_FOREST: String = "어두운 숲이에요 (승급하면 열려요)"
 
 var map: TerritoryMapData
+## 2막의 숲 (HomeForest): 열렸지만 연출을 안 본 쪽 (저장) · 2막인가 · 앞으로 열릴 쪽 (둘은 깃발에서 다시 셈)
+var forest_news: Array[String] = []
+var forest_act2: bool = false
+var forest_ahead: Array[String] = []
 var rules: TerritoryRules
 ## 영주 각성 단계 (RunState.awakening이 넣음): 하루 식사가 늘어남
 var lord_awakening: int = 0
@@ -1110,6 +1114,14 @@ const BELL_SPOT: String = "갈림길 종이 서는 자리예요"
 ## 도로 위에는 못 지음 · 못 옮김 (C-306)
 const ON_ROAD: String = "도로 위예요 (도로를 먼저 지워 주세요: 도로 도구로 오른쪽 클릭)"
 
+## 안 열린 땅의 까닭 한 줄: 1막은 승급, 2막은 그쪽 땅을 얻어야 (접은 땅 쪽 · 모서리 · 동쪽은 아직)
+func forest_line(pos: Vector2i) -> String:
+	if not forest_act2 or stage < rules.act1_last_stage:
+		return DARK_FOREST
+	var side: String = map.side_of(pos)
+	return HomeForest.closed_line(side if forest_ahead.has(side) else "")
+
+
 ## 이 칸들 중 아직 안 열린 땅이 있나
 func in_dark_forest(pos: Vector2i, size: Vector2i) -> bool:
 	for y in size.y:
@@ -1138,7 +1150,7 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 	if id != "carpenter" and not buildings.any(func(b: Dictionary) -> bool: return b.id == "carpenter"):
 		return "건축소가 필요해요"
 	if in_dark_forest(pos, data.size):
-		return DARK_FOREST
+		return forest_line(pos)
 	for y in data.size.y:
 		for x in data.size.x:
 			if map.keeps_for_bell(pos + Vector2i(x, y)):
@@ -1177,7 +1189,7 @@ func move_block_reason(uid: int, pos: Vector2i) -> String:
 	var size: Vector2i = building_data(b.id).size
 	var own := Rect2i(b.pos, size)
 	if in_dark_forest(pos, size):
-		return DARK_FOREST
+		return forest_line(pos)
 	var trees: bool = false
 	var wall: bool = false
 	var road: bool = false
