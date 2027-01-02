@@ -64,6 +64,7 @@ const RULE_TOLD: String = "rule_told:"  # 공포 · 자애의 길 안내
 # 하나짜리
 const RULE_PATH: String = "rule_path"  # 다스리는 길 (love · fear · "")
 const ACT_WON: String = "act_won"  # 결전을 이긴 영지
+const ACT1_ENDING_SEEN: String = "act1_ending_seen"  # 엔딩을 끝까지 봄
 const ACT2: String = "act2"  # 2막이 시작된 날 (1막을 이긴 다음 날)
 const ACT2_TRIAL: String = "act2_trial"  # 타이틀의 「2막 시작 (시험판)」으로 만든 판이라는 표시
 const ACT2_ROAD: String = "act2_road:"  # 2막에 열린 땅 (뒤에 영지 id): road = 14칸까지 줄기만 · dark = 옆 가지까지 (Act2Plan)
