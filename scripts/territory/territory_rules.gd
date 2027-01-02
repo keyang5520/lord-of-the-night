@@ -104,7 +104,7 @@ static func act_off(key: String) -> bool:
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
-@export var keep_default: Dictionary = {"plank": 30, "brick": 30}
+@export var keep_default: Dictionary = {"plank": 30, "brick": 30, "flour": 30}
 ## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
 @export var craft_max: int = 99
 @export var craft_step_big: int = 5

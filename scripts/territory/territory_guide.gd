@@ -843,7 +843,7 @@ func _check_firsts() -> void:
 			_first(String(FIRST_BUILT[b.id]), ring_building(int(b.uid)))
 		if EveningVisits.is_hospital(_t, b):  # 치료소가 처음 병원이 됨
 			_first("first_hospital", ring_building(int(b.uid)))
-		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함. 제재소 · 벽돌 가마는 저절로 채움 (C-303)
+		if _t.logistics.is_craft(b):  # 가공 건물을 처음 다 지음 (C-077): 몇 개 만들지 정해야 일함. 제재소 · 벽돌 가마 · 방앗간은 저절로 채움 (C-303)
 			_first("first_keep" if _t.logistics.is_keep(b) else "first_craft", ring_building(int(b.uid)))
 		match _t.logistics.stop_reason(b):
 			"full":

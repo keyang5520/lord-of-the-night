@@ -619,7 +619,7 @@ func road_key(a: String, b: String) -> String:
 	return a + "|" + b if a < b else b + "|" + a
 
 
-## 길 하나의 시간: 이 밤 지나온 길이면 return_ratio (30분 → 15분, C-118)
+## 길 하나의 시간: 이 밤 지나온 길이면 return_ratio (20분 → 10분, C-118)
 func _road_cost(a: String, b: String, road_minutes: int) -> int:
 	return ceili(road_minutes * rules.return_ratio) if walked.has(road_key(a, b)) else road_minutes
 
@@ -1873,15 +1873,6 @@ func realm_favor(realm: String) -> int:
 func finale_fighting() -> bool:
 	var pin: Dictionary = pins.get(site, {})
 	return String(pin.get("kind", "")) == "core" and bool(pin.get("finale_started", false)) and not bool(pin.get("done", false))
-
-
-## 결전 준비 효과 미리 보기 (확인 창)
-func finale_notes(realm: String) -> PackedStringArray:
-	var lines: PackedStringArray = []
-	lines.append("거점 마을 호감 %d — %s" % [realm_favor(realm), "성벽 적 1 줄어듦" if realm_favor(realm) >= rules.finale_favor else "%d↑이면 성벽 적 1 줄어듦" % rules.finale_favor])
-	if realm == "east":  # C-134: 남작군 ⚑
-		lines.append("남작군 깃발 — %s" % ("출발 칸에 있음: 항복을 권할 수 있다 (성벽을 건너뜀)" if surrender_block(realm) == "" else surrender_block(realm)))
-	return lines
 
 
 ## 가짜 뱀파이어 사냥: 짐승 핀을 이긴 자리에서 [시체를 꾸민다] (+60분). 했으면 true

@@ -581,7 +581,7 @@ func _test_trap_box() -> void:
 	run.night_index = run.territory.rules.audit_trap_day - 1
 	var night: NightMapLogic = run.make_night_map()
 	var boxes: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "trap_box")
-	_check(night.trap_night and boxes.size() == 1 and int(night.map.site(String(boxes[0].site)).get("near_k", 9)) <= 2, "6일 밤: 성 둘레 잔가지 끝에 「수상한 상자」 (%s)" % (boxes[0].site if not boxes.is_empty() else "없음"))
+	_check(night.trap_night and boxes.size() == 1 and String(night.map.site(String(boxes[0].site)).get("realm", "")) == "east" and int(night.map.site(String(boxes[0].site)).get("near_k", 9)) <= 3, "6일 밤: 동쪽 큰길 어귀의 갈래길에 「수상한 상자」 (%s)" % (boxes[0].site if not boxes.is_empty() else "없음"))
 	if boxes.is_empty():
 		return
 	var at: String = String(boxes[0].site)

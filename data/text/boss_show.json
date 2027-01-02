@@ -1,0 +1,19 @@
+{
+	"BOSSES": {
+		"ash_fang": {"alias": "울음숲의 주인", "air": "ash", "color": "b9c4d6", "cry": "boss_howl", "half": "피 냄새를 맡은 눈이 하나둘 켜집니다", "last": "상처 입은 짐승이 마지막으로 웁니다"},
+		"checkpoint_captain": {"alias": "남작령의 눈", "air": "rain", "color": "8fb4e0", "cry": "horn", "half": "빗속으로 순찰 등불이 모여듭니다", "last": "대장이 투구 끈을 고쳐 맵니다"},
+		"gold_tooth_varg": {"alias": "값을 부르는 자", "air": "fire", "color": "ffb347", "cry": "coin", "half": "금화가 바닥에 쏟아지고 불씨가 튑니다", "last": "금니 사이로 피가 흐릅니다"},
+		"baron": {"alias": "꺼지지 않는 등의 주인", "air": "lamp", "color": "ffe08a", "cry": "gate_bell", "half": "창밖의 번개가 가까워집니다", "last": "주인의 방이 어둠에 잠깁니다"},
+		"dwarf_commander": {"alias": "쇠뿔 고개의 방패", "air": "snow", "color": "a9c6e8", "cry": "horn", "half": "방패 부딪는 소리가 고개를 울립니다", "last": "눈보라가 거세집니다"},
+		"mine_golem": {"alias": "갱도에서 깨어난 것", "air": "fire", "color": "ff9a4a", "cry": "boom", "half": "돌 틈이 벌겋게 달아오릅니다", "last": "갈라진 몸이 무너지기 시작합니다"},
+		"axe_prior": {"alias": "기도하는 도끼", "air": "ash", "color": "f0e2b0", "cry": "gate_bell", "half": "촛불이 한꺼번에 흔들립니다", "last": "기도 소리가 비명처럼 높아집니다"},
+		"bone_abbot": {"alias": "묻히지 못한 사람", "air": "ash", "color": "d9d2bc", "cry": "gate_bell", "half": "바닥의 뼈가 달그락거립니다", "last": "종소리가 안에서부터 울립니다"},
+		"moon_wolf": {"alias": "달빛을 걷는 짐승", "air": "ash", "color": "cfe0ff", "cry": "boss_howl", "half": "숲 가장자리의 눈이 늘어납니다", "last": "달이 가까워진 듯합니다"},
+		"astra": {"alias": "은빛 갈기", "air": "ash", "color": "dfe8ff", "cry": "boss_howl", "half": "바람이 냄새를 실어 나릅니다", "last": "은빛 털이 곤두섭니다"},
+		"abbot": {"alias": "종을 떠나지 못한 사람", "air": "ash", "color": "c9b8f0", "cry": "gate_bell", "half": "종이 저절로 흔들립니다", "last": "망령의 모습이 옅어집니다"},
+		"bron": {"alias": "용광로의 주인", "air": "fire", "color": "ff8a3c", "cry": "boom", "half": "쇳물이 끓어 넘칩니다", "last": "수염 끝까지 불이 붙습니다"},
+		"isolde": {"alias": "백야등을 든 기사", "air": "snow", "color": "eef4ff", "cry": "gate_bell", "half": "흰빛이 떨리기 시작합니다", "last": "밤이 창문까지 다가왔습니다"},
+		"candle_keeper": {"alias": "끄지 못한 사람", "air": "ash", "color": "ffd9a0", "cry": "gate_bell", "half": "촛농이 바닥을 덮습니다", "last": "마지막 불꽃이 길어집니다"}
+	},
+	"OTHER": {"alias": "길을 막는 자", "air": "ash", "color": "ff8a94", "cry": "boom", "half": "숨이 거칠어집니다", "last": "물러설 곳이 없습니다"}
+}

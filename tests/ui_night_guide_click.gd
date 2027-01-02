@@ -51,9 +51,9 @@ func _go() -> void:
 	night.rules.small_chance = ""
 	print("[지금 할 일 · 의뢰]")
 	var panel: Control = scene.find_child("QuestPanel", true, false)
-	_check(panel.find_child("GuideHead", true, false) != null and panel.find_child("GuideLine", true, false) != null, "「지금 할 일」과 길 안내 줄")
-	var note: Label = panel.find_child("ErrandNote", true, false)
-	_check(note != null and note.is_visible_in_tree() and note.text != "", "접어 두어도 받은 의뢰가 보임 (%s)" % (note.text if note != null else "-"))
+	_check(panel.find_child("GuideHead", true, false) != null and panel.find_child("GuideLine", true, false) != null, "「오늘 밤 갈 곳」과 길 안내 줄")
+	var errand: Array = scene.quest_rows().filter(func(r: Dictionary) -> bool: return String(r.kind) == "errand")
+	_check(panel.is_visible_in_tree() and errand.size() == 1 and panel.find_children("QuestTitle", "Label", true, false).any(func(l: Label) -> bool: return l.text == String(errand[0].name)), "받은 의뢰도 카드로 보임 (%s)" % errand)
 	_check(not night.quests.marks().is_empty(), "의뢰 자리 표시 %s" % [night.quests.marks().keys()])
 	print("[채집: 그림 카드 → 손놀이]")
 	night.site = "w_t1"
@@ -79,6 +79,20 @@ func _go() -> void:
 	await _click((scene.find_child("Pin_gather_meat", true, false) as Button).get_global_rect().get_center())
 	await _click((scene.find_child("HandPlaySkip", true, false) as Button).get_global_rect().get_center())
 	_check(int(night.loot.get("meat", 0)) == 3, "[건너뛰기] → 기본 고기 3 (%d)" % int(night.loot.get("meat", 0)))
+	print("[의뢰를 다 채운 순간]")
+	board.active.append(board._make(QuestBoard.data("lost_family"), gs.run.rng))
+	night.quests.rows = board.night_rows()
+	scene._refresh()
+	night.pins["w_t1"] = night.pins_maker.make_pin("lost", "w_t1", night.load_events())
+	scene._show_pin()
+	await _frames(4)
+	var take: Array = scene.find_child("PinPanel", true, false).find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.text.contains("성으로 데려간다"))
+	_check(take.size() == 1, "「성으로 데려간다」 카드")
+	if not take.is_empty():
+		await _click((take[0] as Button).get_global_rect().get_center())
+	_check(night.quest_rescued == 1 and bool(night.pins["w_t1"].done), "데려옴")
+	var ended: Array = scene.quest_rows().filter(func(r: Dictionary) -> bool: return String(r.text).contains("길 잃은 가족 찾기"))
+	_check(ended.size() == 1 and String(ended[0].note).contains("새벽에"), "할 일 칸이 멈추지 않고 「다 했습니다」 %s" % [ended])
 	print("[못 돌아오는 칸]")
 	night.minutes = night.night_length - 40
 	scene._refresh()

@@ -329,16 +329,21 @@ func progress_text() -> String:
 
 ## 이 밤 지금 지닌 피 · 출발 준비에서 고른 수 (기본값 = 지난 밤에 고른 수) · 이 밤 챙겼나
 var carried_blood: int = 0
-## 출발할 때 창고에서 꺼낸 피 (C-321): 귀환하면 이만큼은 그대로, 더 찬 몫은 밤 피 비율만큼만 창고로
+## 출발할 때 챙긴 지닌 피 (C-321): 귀환하면 이만큼까지는 낸 값 그대로 (1에 영지 피 2), 더 찬 몫은 밤 피 비율 (절반)만큼만 창고로
 var carried_taken: int = 0
 var carry_pick: int = 0
 var carried_tonight: bool = false
 
 
-## 지금 챙길 수 있는 최대: 상한 (10)과 창고 피 가운데 적은 쪽
+## 지닌 피 1에 드는 영지 피
+static func carry_cost() -> int:
+	return maxi((load("res://data/field/rules.tres") as FieldRules).carry_blood_cost, 1)
+
+
+## 지금 챙길 수 있는 최대: 상한 (10)과 창고 피로 낼 수 있는 만큼 가운데 적은 쪽
 func carry_cap() -> int:
 	var stored: int = territory.blood if territory != null else blood
-	return clampi(stored, 0, blood_most())
+	return clampi(stored / carry_cost(), 0, blood_most())
 
 
 ## 지닐 수 있는 피의 상한: 처음 5, 「피 항아리」를 연구하면 10
@@ -360,14 +365,13 @@ func take_carry() -> void:
 	carried_blood = mini(carry_pick, carry_cap())
 	carried_taken = carried_blood
 	if carried_blood > 0:
-		take_blood(carried_blood)
+		take_blood(carried_blood * carry_cost())
 
 
-## 귀환: 남은 지닌 피는 창고로 (챙겨 간 만큼은 그대로 + 더 찬 몫은 밤 피 비율만큼, C-321). 쫓겨 돌아왔으면 전부 잃음. 돌려준 양
+## 귀환: 남은 지닌 피는 창고로 (챙겨 간 만큼은 낸 값 그대로 + 더 찬 몫은 밤 피 비율만큼, C-321). 쫓겨 돌아왔으면 전부 잃음. 돌려준 영지 피
 func return_carry(routed: bool) -> int:
-	var back: int = 0 if routed else carried_blood
-	if back > carried_taken:
-		back = carried_taken + (back - carried_taken if NightMapLogic.blood_share() > 0.0 else 0)  # 더 찬 몫도 그대로 창고로
+	var left: int = 0 if routed else carried_blood
+	var back: int = mini(left, carried_taken) * carry_cost() + roundi(maxi(left - carried_taken, 0) * NightMapLogic.blood_share())
 	if back > 0:
 		give_blood(back)
 	carried_blood = 0
@@ -1263,8 +1267,8 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
 	encounter.blood_share = float(request.get("blood_share", 1.0))  # C-321
 	encounter.blood_base = float(request.get("blood_base", 0.0))
-	if String(request.get("dark_kind", "")) == "finale" and (request.enemies as Array).has("baron"):  # 셋째 판에 달려온 순찰병은 지친 채 (목격자를 놓친 벌이 승패를 다 정하지 않게)
-		encounter.enemy_unit_mult = {BaronRules.kept().finale_extra: BaronRules.kept().finale_extra_mult}
+	if String(request.get("dark_kind", "")) == "finale":
+		BaronPlan.fit_guards(encounter, request.enemies)
 	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-203 10-3)
 	if encounter.dark_kind != "":
 		encounter.stage = DarkStageData.pick(String(request.get("realm", "")), String(request.get("pin_kind", "")), int(request.get("stage_seed", 0)))
@@ -2500,6 +2504,7 @@ func make_night_map() -> NightMapLogic:
 	if territory != null:  # 받은 의뢰: 할 자리가 없으면 하나 놓음
 		night.quests.rows = territory.quest_board.night_rows(rescue_log.rescue_pins(day))
 		night.quests.place_missing()
+	quests.watch(night)
 	return night
 
 

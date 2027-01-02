@@ -31,6 +31,7 @@ func _go() -> void:
 	_play("동료 없음 · 15일 · 레벨 5 · 거점 없음 · 마을이 등을 돌림", {"party": 0, "day": 15, "scale": 0, "suspicion": 50, "level": 5, "bare": true})
 	_test_leftovers()
 	_test_same_night_army()
+	_test_ways()
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
 
@@ -66,8 +67,8 @@ func _eve(how: Dictionary) -> RunState:
 	return run
 
 
-## 그 밤 남작 성까지 가서 결전 두 판을 이김
-func _win(run: RunState) -> NightMapLogic:
+## 그 밤 남작 성까지 가서 결전을 이김. way: "finale" 성벽부터 · "surrender" 항복을 권해 안뜰부터. real = 전투를 규칙으로 끝까지 돌림 (적은 아주 약하게)
+func _win(run: RunState, way: String = "finale", real: bool = false) -> NightMapLogic:
 	run.run_day()
 	run.leave_territory()
 	var night: NightMapLogic = run.make_night_map()
@@ -77,10 +78,24 @@ func _win(run: RunState) -> NightMapLogic:
 	night.pins.erase("e_t22")  # 걸어오지 않고 세운 칸: 어쩌다 놓인 순찰대가 「먼저 고르세요」로 길을 막지 않게
 	_check(night.can_move(FINALE), "남작 성으로 들어감 %s" % night.move_block_reason(FINALE))
 	night.move_to(FINALE)
-	night.site_work.act("finale")
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	night.site_work.act("fight")
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+	if way == "surrender":
+		night.baron = {"k": 8, "base": 8}
+	night.site_work.act(way)
+	_check(night.finale_fighting() and int(night.pin_here().index) == (1 if way == "surrender" else 0), "%s → 결전이 시작됨" % way)
+	for i in 3:
+		if night.returned:
+			break
+		if not night.is_waiting_battle():
+			night.site_work.act("fight")
+		if not real:
+			night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
+			continue
+		var encounter: EncounterData = run.night_encounter(night.fight.battle)
+		encounter.enemy_hp_mult *= 0.1
+		encounter.enemy_atk_mult *= 0.1
+		var logic: DarkBattleLogic = run.instant_battle(encounter)
+		_check(logic.get_result() == BattleOutcome.Result.VICTORY, "전투 %d을 끝까지 싸워 이김" % (i + 1))
+		DarkBattleScene.settle_lines(logic, encounter, run, night)
 	return night
 
 
@@ -240,3 +255,28 @@ func _test_same_night_army() -> void:
 	run.defense.skip_hunters()
 	run.end_night_map(_win(run))
 	_check(run.act_over == "won:east" and run.defense.counter.is_empty() and run.defense.hunters.is_empty(), "이긴 것이 남음 (%s)" % run.act_over)
+
+
+## 결전을 이기는 길마다 2막으로: 성벽부터 싸움 · 항복을 권해 안뜰부터. 밤 지도에 남은 1막 할 일은 2막에 안 나옴
+func _test_ways() -> void:
+	for way: String in ["finale", "surrender"]:
+		print("[이기는 길: %s]" % way)
+		var run: RunState = _eve({"party": 3, "day": 12, "scale": 0, "suspicion": 30})
+		run.field_flags.erase(Flags.PREP10 + "powder")  # 화약 · 옆길 · 부탁을 안 하고 바로 결전
+		run.field_flags.erase(Flags.ROAD10_END)
+		run.field_flags.erase(Flags.PREP10 + "bond")
+		run.field_flags[Flags.PREP10_PICK] = "bond:h_brann"
+		run.field_flags[Flags.ROAD10] = "wolf"
+		run.field_flags[Flags.ROAD10_DAY] = 11
+		run.end_night_map(_win(run, way, true))
+		_check(run.act_over == "won:east" and gs.run_scene() == gs.ENDING_SCENE, "엔딩으로 (%s)" % run.act_over)
+		run.begin_act2()
+		gs.save_dawn()
+		_check(gs.load_run() and gs.run.in_act2() and gs.run_scene() == gs.TERRITORY_SCENE and gs.run.territory.day == 13, "새벽 저장을 열면 13일 영지")
+		run = gs.run
+		_check(Act2Plan.pick(run, "west") != "", "땅을 고름")
+		var night: NightMapLogic = _out(run)
+		var q: QuestLog = run.quests
+		_check(q.stage(night.flags) == 0 and q.main_leftovers(night.flags, true).is_empty() and q.main_site(night.flags) == "w_t14", "「오늘 밤 갈 곳」의 메인은 2막 하나 (%s)" % q.main_site(night.flags))
+		var old: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.has("prep") or String(p.get("kind", "")) in ["core", "trap_box", "siege", "baron"])
+		_check(old.is_empty(), "결전 · 결전 준비 · 남작군 핀이 없음 %s" % [old.map(func(p: Dictionary) -> String: return String(p.get("title", p.get("kind", ""))))])

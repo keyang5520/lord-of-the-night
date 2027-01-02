@@ -992,19 +992,20 @@ func _west_only_pins(events: Array[NightEventData]) -> void:
 			night.pins.erase(at)
 
 
-## 6일 밤 「수상한 상자」 (C-137): 성 둘레 1~2칸 잔가지 끝 하나 (동쪽 먼저, 빈 자리)
+## 6일 밤 「수상한 상자」 (C-137): 동쪽 큰길 어귀 (3칸까지)의 갈래길 · 오솔길 가운데 성에서 가장 가까운 빈 자리. 다 찼으면 성 둘레 1~2칸 잔가지 끝.
+## 동쪽 먼저인 까닭: 5일 검문소 대장 · 남은 카스 · 포탈 잇기가 모두 동쪽이라 밤길이 안 엇갈림
 func _place_trap_box(events: Array[NightEventData]) -> void:
 	var night: NightMapLogic = _n()
 	var best: String = ""
-	var best_score: int = 999
+	var best_score: float = INF
+	var home: Vector2 = night.map.site("castle").get("pos", Vector2.ZERO)
 	for s in night.map.sites:
 		var at: String = String(s.id)
-		if not bool(s.get("twig_end", false)) or night.pins.has(at) or not night.road_reachable(at):
-			continue
 		var k: int = int(s.get("near_k", 99))
-		if k < 1 or k > 2:
+		var east: bool = String(s.get("realm", "")) == "east" and k <= 3 and String(s.get("kind", "")) in ["branch", "twig"]
+		if k < 1 or not (east or (k <= 2 and bool(s.get("twig_end", false)))) or night.pins.has(at) or night.reserved.has(at) or not night.road_reachable(at):
 			continue
-		var score: int = k * 10 + (0 if String(s.get("realm", "")) == "east" else 5)
+		var score: float = (0.0 if east else 10.0) + home.distance_to(s.pos)
 		if score < best_score:
 			best_score = score
 			best = at

@@ -154,7 +154,10 @@ func _close_territory_window(scene: Node) -> bool:
 				await _frames(2)
 				break
 		var bonds: Array[Button] = _buttons(scene.cutscene).filter(func(b: Button) -> bool: return String(b.name).begins_with("Prep_bond_"))
-		(bonds[0] if not bonds.is_empty() else scene.cutscene.find_child("PrepLater", true, false)).pressed.emit()
+		if not bonds.is_empty():
+			bonds[0].pressed.emit()
+			await _frames(2)
+		(scene.cutscene.find_child("PrepLater", true, false) as Button).pressed.emit()
 	elif is_instance_valid(scene.cutscene):
 		scene.cutscene.skip()
 	elif is_instance_valid(scene.map_scene):

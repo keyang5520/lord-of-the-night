@@ -128,13 +128,15 @@ var rescue: DarkRescue = null
 var gimmick_view: DarkGimmickView = null
 ## 성 앞 방어전에 덧입히는 화면 (물결 글자 · 기다리는 횃불 · 문 쿵 · 끝 장면). 다른 전투는 null
 var defense_view: DarkDefenseView = null
+## 보스전의 연출: 등장 · 위쪽 HP 막대 · 단계 · 마무리. 보스가 없는 전투는 null
+var boss_show: BossShow = null
 ## 5인 테스트 전투의 셋팅 화면이 위에 떠 있으면 그것 (개발용)
 var _setup: DarkTestSetup = null
 
 
 func _ready() -> void:
 	var run: RunState = GameStore.now.run
-	GameStore.now.music.follow(self, func() -> Dictionary: return BattleMusic.mix(battle, over) if battle != null else GameStore.now.music.mix)
+	GameStore.now.music.follow(self, func() -> Dictionary: return _tune() if battle != null else GameStore.now.music.mix)
 	if GameStore.now.selected_encounter != null:
 		encounter = GameStore.now.selected_encounter
 	elif run != null and GameStore.now.field_encounter != null:
@@ -171,6 +173,9 @@ func _ready() -> void:
 	if battle.defense_mode:
 		defense_view = DarkDefenseView.new(self)
 		add_child(defense_view)
+	if BossShow.wanted(self):
+		boss_show = BossShow.new(self)
+		add_child(boss_show)
 	stage_view.fx.red_light = rescue != null or (GameStore.now.run != null)
 	_connect_fx()
 	battle.start()
@@ -179,6 +184,13 @@ func _ready() -> void:
 		GameStore.now.first("first_subdue", "SubdueButton")  # 제압할 수 있는 사람 적이 처음 나옴
 	if in_night() and battle.calls_open() and battle.stage_units.any(func(u: DarkUnit) -> bool: return battle.call_block_reason(u) == ""):
 		GameStore.now.first("first_call")  # 이름을 부를 수 있는 전투가 처음 (C-223)
+
+
+## 지금 흐를 곡: 보스전은 거센 층을 겹치고, 마지막 한 방의 순간은 고요
+func _tune() -> Dictionary:
+	if boss_show != null and boss_show.end_t >= 0.0:
+		return {}
+	return BattleMusic.mix(battle, over, boss_show.heat() if boss_show != null else -1.0)
 
 
 # ── 화면 만들기 ───────────────────────────────────────
@@ -778,6 +790,12 @@ func _connect_fx() -> void:
 			stage_view.fx.on_stroke_hit(unit, bool(info.get("back", false)))
 		elif attacker is DarkUnit and (attacker as DarkUnit).ranged:
 			stage_view.fx.arrow(attacker as DarkUnit, unit))
+	battle.guards_came.connect(func(list: Array[DarkUnit], left: int) -> void:  # 남작의 호위가 더 들어옴
+		stage_view.fx.sfx.play("horn")
+		stage_view.fx.sfx.play("door_break", 1.0, -4.0)
+		stage_view.fx.shake(3.0, 0.5)
+		_banner("문이 부서질 듯 열린다! 호위 %d명 더%s" % [list.size(), "" if left > 0 else " · 마지막 무리"], RED, 2.4))
+	battle.guards_ran.connect(func(_count: int) -> void: _banner("남은 호위가 무기를 버리고 달아난다", Color("9be0a0"), 2.4))
 	battle.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
@@ -1057,7 +1075,7 @@ func _process(delta: float) -> void:
 		banner_left -= delta
 		_banner_label.visible = banner_left > 0.0 and not over
 	var pace: Array[float] = stage_view.fx.pace(delta, delta * time_scale())  # 맞는 순간의 멈춤 · 변신 (C-227)
-	var flow: float = pace[0]
+	var flow: float = pace[0] if boss_show == null or boss_show.intro_left <= 0.0 else 0.0  # 등장 그림이 가린 동안은 맞지 않음
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
 	if throw_unit != null and not throw_unit.on_stage():  # 당기는 사이에 쓰러짐
 		throw_unit = null
@@ -1093,7 +1111,7 @@ func _process(delta: float) -> void:
 			_accum = 0.0  # 프레임이 밀렸을 때 한꺼번에 몰아 돌리지 않음
 		if battle.is_over():
 			finish()
-	stage_view.advance(delta if over else pace[1])
+	stage_view.advance((delta if over else pace[1]) * (boss_show.slow() if boss_show != null else 1.0))
 	_refresh()
 	_clear_view(delta)
 
@@ -1771,7 +1789,7 @@ func _refresh() -> void:
 	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키는 동안은 숨김 (C-311, 불빛 안의 적은 머리 위 붉은 상자가 알림)
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or _menace_on() or (gimmick_view == null and enemy_at(mouse_stage) == null) or (gimmick_view == null and not mouse_on))
-	_hint.position.y = (72.0 if rescue == null and lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U
+	_hint.position.y = (72.0 if rescue == null and lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U + _boss_room()
 	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else (_menace_box if _menace_on() else _plain_box))
 	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else (DarkHud.INK if _menace_on() else Color(DarkHud.SUB, 0.75)))
 	stage_view.refresh()
@@ -1786,6 +1804,16 @@ func _has_subduable() -> bool:
 
 
 ## 부를 만한 동료의 카드를 서서히 반짝이게 (C-223). 다른 것을 고르는 중 · [자동] · 끝난 뒤에는 끔
+## 위쪽 안내 줄들이 보스 HP 막대를 비켜 내려감
+func _boss_room() -> float:
+	var by: float = boss_show.room() if boss_show != null else 0.0
+	if gimmick_view != null:
+		gimmick_view.drop = by
+	if lesson_label != null and by > 0.0:
+		lesson_label.position.y = 58.0 + by
+	return by
+
+
 func _advance_hint(delta: float) -> void:
 	_hint_ally = null if over or auto or is_aiming() or is_ally_aim() else battle.call_hint()
 	_hint_clock = fmod(_hint_clock + delta, HINT_PULSE_SECONDS)
@@ -1975,6 +2003,9 @@ func finish() -> void:
 		return
 	if defense_view != null and not quick:
 		defense_view.play_end(_show_result)
+		return
+	if boss_show != null:
+		boss_show.play_end(_show_result)
 		return
 	_show_result()
 

@@ -296,8 +296,8 @@ func pin_options() -> Array[Dictionary]:
 	if pin.kind == "core":
 		if not bool(pin.get("finale_started", false)):
 			var realm: String = night.site_realm(night.site)
-			options.append(_option("finale", "결전을 시작한다 (성벽 · 안뜰은 웨이브로 → 영주 · 돌아갈 수 없음)"))
-			var surrender: Dictionary = _option("surrender", "항복을 권한다 (성벽을 건너뛰고 안뜰부터)")
+			options.append(_option("finale", "결전을 벌인다"))
+			var surrender: Dictionary = _option("surrender", "항복을 권한다")
 			if night.surrender_block(realm) != "":
 				surrender.enabled = false
 				surrender.reason = night.surrender_block(realm)

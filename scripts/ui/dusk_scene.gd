@@ -352,7 +352,7 @@ func _carry_row() -> void:
 		(func() -> void: GameStore.now.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.tooltip_text = "전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 남은 피는 모두 창고로 (쫓겨 돌아오면 잃음)" + ("\n「피 항아리」를 연구하면 %d까지 지닐 수 있어요" % DarkRules.kept().blood_max if max_blood < DarkRules.kept().blood_max else "")
+	row.tooltip_text = "전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 낸 값 그대로, 더 번 몫은 절반이 창고로 (쫓겨 돌아오면 잃음)" + ("\n「피 항아리」를 연구하면 %d까지 지닐 수 있어요" % DarkRules.kept().blood_max if max_blood < DarkRules.kept().blood_max else "")
 	var title := Label.new()
 	title.text = "지닌 피"
 	title.add_theme_font_size_override("font_size", 16)
@@ -386,7 +386,7 @@ func _carry_row() -> void:
 		_refresh())
 	row.add_child(more)
 	var stored := Label.new()
-	stored.text = "창고 피 %d에서 가져감\n전투에서 영주 스킬에 씀" % (_run.territory.blood if _run.territory != null else _run.blood)
+	stored.text = "1에 창고 피 %d씩 · 지금 −%d\n창고 피 %d" % [RunState.carry_cost(), pick * RunState.carry_cost(), _run.territory.blood if _run.territory != null else _run.blood]
 	stored.add_theme_font_size_override("font_size", 13)
 	stored.add_theme_color_override("font_color", MoonTheme.INK2)
 	row.add_child(stored)

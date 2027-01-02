@@ -100,6 +100,15 @@ static func _bg(p: Vector2) -> Vector2:
 	return BG_AT + p * K
 
 
+## 배경 그림의 도트 자리 → 화면 · 무대 자리 → 배경 그림의 도트 자리 (보스전의 분위기 BossAir)
+func art_at(p: Vector2) -> Vector2:
+	return _origin() + p * dot()
+
+
+func art_of(p: Vector2) -> Vector2:
+	return _bg(p)
+
+
 ## 지금 빛 · 어둠을 배경 셰이더에 넘김 (장면이 매 프레임 부름)
 func refresh() -> void:
 	var logic: DarkBattleLogic = battle_logic()

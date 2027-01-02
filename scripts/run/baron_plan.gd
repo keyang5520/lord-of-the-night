@@ -195,6 +195,20 @@ static func fit_finale(run: RunState, encounter: EncounterData) -> void:
 	encounter.absent = absent
 
 
+## 결전의 적 수에 맞춤: 남작 판은 호위가 몰려오고 호위마다 약하게, 성벽 · 안뜰은 하나하나의 전리품을 줄임
+static func fit_guards(encounter: EncounterData, foes: Array) -> void:
+	var r: BaronRules = BaronRules.kept()
+	if not foes.has("baron"):
+		encounter.exp_mult = r.finale_loot
+		encounter.gold_mult *= r.finale_loot
+		encounter.blood_mult *= r.finale_loot
+		return
+	encounter.guards = {"squads": r.finale_guards, "least": r.finale_guard_least, "rest": r.finale_guard_rest}
+	for id: String in foes + Array("|".join(r.finale_guards).split("|", false)):
+		if id != "baron":
+			encounter.enemy_unit_mult[id] = r.finale_guard_mult
+
+
 ## 12일 저녁 (다 함께 먹는 마지막 저녁)을 보여 줄 때인가: 바르그를 이겼고 결전에 처음 나가는 날
 static func supper_due(run: RunState) -> bool:
 	return run.field_flags.has(Flags.GATE + "east") and not run.field_flags.has(Flags.SUPPER12) and not run.field_flags.has(Flags.ACT_WON)

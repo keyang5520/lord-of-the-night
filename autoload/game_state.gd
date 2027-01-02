@@ -390,6 +390,7 @@ func load_run(path: String = "") -> bool:
 	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(NightMapLogic.renamed_site(String(parsed.night_map.site))).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
 		night_map.rng.randomize()
+		run.quests.watch(night_map)
 		field_region_chosen = true
 	if path == suspend_path:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함
 		clear_suspend()

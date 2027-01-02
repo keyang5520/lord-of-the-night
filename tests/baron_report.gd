@@ -7,10 +7,16 @@ const MATES: Array[String] = ["h_bram", "h_brann", "h_kas", "h_sera", "h_elin"]
 var _a: Dictionary = {"what": "finale", "runs": "40", "levels": "6,8,10", "mates": "3", "hand": "3", "with": "", "mult": "", "grade": "B"}
 
 
+## 판마다 [수, 시간 합, 쓰러진 동료 합, 적 수 합] (첫 전투 · 영주전)
+var _stats: Dictionary = {0: [0, 0.0, 0, 0], 2: [0, 0.0, 0, 0]}
+
+
 func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		_a[arg.get_slice("=", 0)] = arg.get_slice("=", 1)
 	DarkRules.kept().ai_interval = float(_a.hand)
+	if _a.has("dmg"):  # dmg=받는 피해 배율 (enemy_damage_mult)
+		DarkRules.kept().enemy_damage_mult = float(_a.dmg)
 	var r: BaronRules = BaronRules.kept()
 	if _a.mult != "":
 		var m: Array[float] = [float(_a.mult.get_slice(",", 0)), float(_a.mult.get_slice(",", 1))]
@@ -28,6 +34,8 @@ func _init() -> void:
 		DarkRules.kept().aid_cooldown = float(_a.aid.get_slice(",", 1))
 	if _a.has("rest"):  # rest=엘린 없는 파티의 판 사이 회복 · hx=용병 세기 배율
 		r.finale_rest_alone = float(_a.rest)
+	if _a.has("guard"):  # guard=남작의 호위에게 더 곱하는 HP,공격력
+		r.finale_guard_mult = [float(_a.guard.get_slice(",", 0)), float(_a.guard.get_slice(",", 1))]
 	if _a.has("hx"):
 		for i in 2:
 			r.hired_hp[i] *= float(_a.hx)
@@ -46,6 +54,9 @@ func _init() -> void:
 			for k in mini(stage, 3):
 				reach[k] += 1
 		print("%-9s Lv%-2s 동료 %s · 손 %s초 %s → 승률 %d%%%s" % [_a.what, lv, _a.mates, _a.hand, _a.with, roundi(100.0 * wins / int(_a.runs)), "  (판마다 %s)" % str(reach) if _a.what in ["finale", "vanguard"] else ""])
+	for n: int in _stats:
+		if int(_stats[n][0]) > 0:
+			print("   %s: 평균 %d초 · 쓰러진 동료 %.2f · 나온 적 %.1f" % ["남작" if n == 2 else "그 밖", roundi(float(_stats[n][1]) / int(_stats[n][0])), float(_stats[n][2]) / int(_stats[n][0]), float(_stats[n][3]) / int(_stats[n][0])])
 	quit(0)
 
 
@@ -77,6 +88,8 @@ func _party(seed_value: int, day: int, level: int) -> RunState:
 func _play(logic: DarkBattleLogic) -> bool:
 	logic.ai_policy = DarkTypes.Policy.CAREFUL
 	logic.run_to_end()
+	var n: int = 2 if logic.units.any(func(u: BattleUnit) -> bool: return u.data.id == "baron") else 0
+	_stats[n] = [_stats[n][0] + 1, _stats[n][1] + logic.time, _stats[n][2] + logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.PLAYER and not u.data.is_lord and u.hp <= 0).size(), _stats[n][3] + logic.units.filter(func(u: BattleUnit) -> bool: return u.team == BattleUnit.Team.ENEMY).size()]
 	if _a.has("show"):
 		print("   · 남은 피 %d · %s %d초 · %s" % [logic.carried_blood, "승" if logic.get_result() == BattleOutcome.Result.VICTORY else "패", roundi(logic.time), "  ".join(PackedStringArray(logic.units.map(func(u: BattleUnit) -> String: return "%s%s %d/%d(공%d)" % ["" if u.team == BattleUnit.Team.PLAYER else "적 ", u.data.display_name, u.hp, u.data.max_hp, u.data.attack]))) ])
 	return logic.get_result() == BattleOutcome.Result.VICTORY
@@ -137,7 +150,7 @@ func _finale(seed_value: int, level: int) -> int:
 	var asked: Array = []
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.site_work.act("finale")
-	for i in 3:
+	for i in 2:  # 성벽과 안뜰 (웨이브로 한 전투) → 영주
 		if asked.size() <= i:
 			night.fight.request_pin_battle(night.pin_at(core))
 		var enc: EncounterData = run.night_encounter(asked[-1])

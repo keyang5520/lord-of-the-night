@@ -276,6 +276,25 @@ func _test_keep_filled() -> void:
 	_check(lg.keep_of("plank") == 30, "∞를 끄면 30으로")
 	lg.set_craft_goal(first, 0)
 	_check(lg.stop_reason(first) == "order" and lg.craft_badge(first) == "0" and lg.craft_status(first) == "채울 수 0 — 정해야 일합니다", "0 = 안 만듦")
+	# 방앗간도 같음: 새로 지으면 30, 옛 저장의 주문은 버리고 30
+	t = _flat()
+	lg = t.logistics
+	var mill := _built(t, "mill", Vector2i(8, 0))
+	lg.new_craft(mill)
+	t.book.set_job(t.book.people[0], "gather", mill.uid)
+	t.food = 999
+	t.gain("grain", 20)
+	t.gain("flour", 29)
+	_check(lg.is_keep(mill) and not mill.has("craft") and lg.keep_of("flour") == 30 and lg.craft_badge(mill) == "29/30" and lg.stop_reason(mill) == "", "새 방앗간: 정하지 않아도 30까지 (%s)" % lg.craft_badge(mill))
+	_hours(t, 3)
+	_check(t.amount_of("flour") == 30 and lg.stop_reason(mill) == "order", "29 → 30에서 멈춤 (%d)" % t.amount_of("flour"))
+	for craft: Dictionary in [{"mode": "count", "goal": 0, "done": 0}, {"mode": "loop", "goal": 0, "done": 3}]:
+		var old: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+		for b: Dictionary in old.buildings:
+			b["craft"] = craft
+		var back := TerritoryLogic.from_dict(t.map, t.rules, old)
+		var again: Dictionary = back.buildings.filter(func(b: Dictionary) -> bool: return b.id == "mill")[0]
+		_check(back.logistics.keep_of("flour") == 30 and not again.has("craft") and back.logistics.craft_badge(again) == "✓", "옛 저장 (주문 %s %d)도 30" % [craft.mode, craft.goal])
 	# 상한이 30보다 작음
 	t = _keep_yard(1)
 	lg = t.logistics

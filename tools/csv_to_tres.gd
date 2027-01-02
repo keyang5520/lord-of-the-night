@@ -37,8 +37,8 @@ const COLORS: Dictionary = {
 ## 레벨당 HP·공격력 성장: 전투 적성별 (progression.md 3장). 영주(피의 권능)는 HP +12
 const GROWTH_BY_APTITUDE: Dictionary = {"S": [10, 2], "A": [8, 2], "B": [7, 1], "C": [5, 1]}
 const LORD_GROWTH: Array = [12, 2]
-## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
-const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.5, "berserker": 0.5}
+## 레벨당 방어력 성장 (battle.md 2장, 뺄셈 공식용): 전사 +1.5, 암살자 +0.9, 영주·버서커 +1/2레벨, 나머지 +1/3레벨
+const DEF_GROWTH_BY_JOB: Dictionary = {"warrior": 1.5, "berserker": 0.5, "assassin": 0.9}
 const LORD_DEF_GROWTH: float = 0.5
 const DEFAULT_DEF_GROWTH: float = 1.0 / 3.0
 ## 고유 스킬 강화판 id 접미사와 그 레벨 (progression.md 4장 고비 레벨)
