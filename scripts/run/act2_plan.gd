@@ -408,7 +408,7 @@ static func need(run: RunState, realm: String, on: int) -> int:
 	var out: int = int((MARCH.need as Dictionary).get(str(on), 5)) + fort_light(run.field_flags) - 1 + (1 if on == 22 and realm == ORDER[0] and RulePath.of(run.territory) == "fear" else 0)
 	if on == 20 and String(run.field_flags.get(Flags.ACT2_REVEAL, "")) == "denied":
 		out -= int(MARCH.denied_ease)
-	if on == date(run) and not String(run.field_flags.get(Flags.ACT2_GO, "")) in ["", realm]:
+	if on in [date(run), date(run, run.current_day())] and not String(run.field_flags.get(Flags.ACT2_GO, "")) in ["", realm]:
 		out += int(MARCH.away_need)
 	return out
 

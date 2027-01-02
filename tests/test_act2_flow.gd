@@ -299,6 +299,7 @@ func _test_share() -> void:
 	run.territory.gain("grain", 20)
 	_check(Act2Plan.card_act(run, "west", "polish") != "" and not _has(run, "west", "polish"), "점령한 땅의 등을 하루 한 번 닦음")
 	run.run_day()
+	run.leave_territory()
 	_check(Act2Plan.stills(run) == (["west", "west"] as Array[String]), "그 밤은 붉은 갓 두 번 %s" % [Act2Plan.stills(run)])
 	Act2Plan.use_still(run)
 	_check(Act2Plan.stills(run).size() == 1, "하나 쓰면 하나 남음")
@@ -438,7 +439,7 @@ func _test_toll() -> void:
 	run.field_flags[Flags.ACT2_RAID + "west"] = true
 	run.field_flags[Flags.ACT2_KEEP + "south"] = String(run.hunter_list[0].id)
 	run.hunter_list[0]["star"] = usual - 3  # 동맹 3을 보태면 꼭 그날의 값: 내가 안 갔으면 막았을 힘
-	Act2Plan.dawn(run, notes)
+	_rest(run)
 	_check(Act2Plan.card_state(run, "south") == "taken" and Act2Plan.card_state(run, "west") == "occupy", "새벽의 셈도 같음: 서쪽은 지키고 남쪽은 빼앗김")
 	run = _day(20, {"west": "occupy"}, 0, true)
 	var first: int = Act2Plan.need(run, "west", 20)
