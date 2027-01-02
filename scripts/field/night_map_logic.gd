@@ -619,7 +619,7 @@ func road_key(a: String, b: String) -> String:
 	return a + "|" + b if a < b else b + "|" + a
 
 
-## 길 하나의 시간: 이 밤 지나온 길이면 return_ratio (30분 → 15분, C-118)
+## 길 하나의 시간: 이 밤 지나온 길이면 return_ratio (20분 → 10분, C-118)
 func _road_cost(a: String, b: String, road_minutes: int) -> int:
 	return ceili(road_minutes * rules.return_ratio) if walked.has(road_key(a, b)) else road_minutes
 

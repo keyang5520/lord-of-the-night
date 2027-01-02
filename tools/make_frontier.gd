@@ -9,7 +9,7 @@ const OUT: String = "res://data/field/maps/frontier.tres"
 const SITES_CSV: String = "res://docs/data/night_sites.csv"
 const ROADS_CSV: String = "res://docs/data/night_roads.csv"
 ## 길 하나 (분): 모두 같음
-const ROAD_MINUTES: int = 30
+const ROAD_MINUTES: int = 20
 ## 줄기 칸 1~23의 적 레벨 (0번은 성). 7 · 14 · 20 = 포탈 거점, 5 경계 강적, 17 문지기, 23 핵심부
 const TRUNK_LEVEL: Array[int] = [1, 1, 2, 2, 3, 4, 5, 5, 6, 6, 7, 7, 8, 8, 8, 9, 9, 10, 11, 11, 11, 11, 12, 12]
 

@@ -3951,7 +3951,7 @@ func quest_rows() -> Array[Dictionary]:
 		if (_night.pins[at] as Dictionary).has("prep") and not bool((_night.pins[at] as Dictionary).get("done", false)) and not (String(star.get("id", "")) == "c2c" and String(_night.pins[at].prep) == "powder"):
 			out.append({"text": "◆ %s: %s (%s쪽)" % ["결전 준비" if String(_night.pins[at].prep) == "powder" else "옆길", String(_night.pins[at].title), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)], "at": at})
 	for errand: Dictionary in _night.quests.rows:  # 받은 의뢰: 접어 두어도 보임
-		var places: Array[String] = _night.quests.sites(errand) if not _night.quests.done(errand) else [] as Array[String]
+		var places: Array[String] = _night.quests.sites(errand) if not _night.quests.done(errand) else ([] as Array[String])  # 괄호 없으면 as가 식 전체에 걸려 빈 배열에서 멈춤
 		out.append({"text": "✦ " + _night.quests.line(errand), "at": places[0] if not places.is_empty() else "", "keep": true, "note": _night.quests.where(errand)})
 	var shown: Array[String] = q.pinned_ids().filter(func(id: String) -> bool: return not _is_errand(id))
 	for id: String in q.active_ids():
