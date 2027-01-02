@@ -510,7 +510,7 @@ func _build_skills() -> void:
 		DarkHud.medal(ci, 1.0 - clampf(battle.snatch_cd / maxf(battle.snatch_cd_from, battle.snatch_cooldown()), 0.0, 1.0), battle.snatch_cd, lure != null, battle.eyes_on(lure).size() if lure != null else 0, battle.lit_power(lure) if lure != null else 2.0))
 	_snatch_ring.name = "SnatchRing"
 	_snatch_ring.mouse_filter = Control.MOUSE_FILTER_STOP
-	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적은 들키지 않고 낚아채요\n불빛 속의 적은 피해 ×%s · 쓰러뜨리면 지닌 피 +%d. 대신 드러나 맞고, 못 쓰러뜨린 그 사람은 겁에 질려 달아나요 (놓치면 의심). 못 쓰러뜨리면 손을 외워 어둠에 들 때까지 피해 ×%s (손은 %s초 뒤에)" % [BattleOutcome.sec(battle.snatch_cooldown()),
+	_snatch_ring.tooltip_text = "낚아채기 (적 왼쪽 클릭 · Enter): 재사용 %s초. 어둠 속의 적은 들키지 않고 낚아채요\n불빛 속의 적은 피해 ×%s · 쓰러뜨리면 지닌 피 +%d\n대신 드러나 맞고, 못 쓰러뜨린 그 사람은 겁에 질려 달아나요 (놓치면 의심)\n못 쓰러뜨리면 손을 외워 어둠에 들 때까지 피해 ×%s (손은 %s초 뒤에)" % [BattleOutcome.sec(battle.snatch_cooldown()),
 			String.num(battle.dark.lit_snatch_power, 1), battle.dark.lit_kill_blood, String.num(battle.dark.lit_wary_power, 1), BattleOutcome.sec(battle.dark.lit_snatch_cooldown)]
 	_place(_snatch_ring, "bc", 344.5, 354.5, 79, 77)
 	_skills_box = Control.new()
