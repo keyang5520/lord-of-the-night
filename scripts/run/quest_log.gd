@@ -519,7 +519,7 @@ func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictio
 		if int(row.sub) == 0 or int(row.stage) < 2 or int(row.stage) > st or id == String(now.id) or id == String((now.tonight as Dictionary).get("id", "")):
 			continue
 		if sub_state(id, nf) == "open" and not _not_now(row, nf, at_night):
-			out.append({"id": id, "label": sub_label(row), "side": sub_side(row), "title": String(row.title), "goal": sub_goal(row, nf, at_night), "progress": sub_progress(id, nf), "opening": false})
+			out.append({"id": id, "label": sub_label(row), "side": sub_side(row), "title": String(row.title), "goal": sub_goal(row, nf, at_night), "progress": sub_progress(id, nf), "opening": false, "at": _sub_site(row, nf)})
 	return out
 
 

@@ -51,9 +51,9 @@ func _go() -> void:
 	night.rules.small_chance = ""
 	print("[지금 할 일 · 의뢰]")
 	var panel: Control = scene.find_child("QuestPanel", true, false)
-	_check(panel.find_child("GuideHead", true, false) != null and panel.find_child("GuideLine", true, false) != null, "「지금 할 일」과 길 안내 줄")
-	var note: Label = panel.find_child("ErrandNote", true, false)
-	_check(note != null and note.is_visible_in_tree() and note.text != "", "접어 두어도 받은 의뢰가 보임 (%s)" % (note.text if note != null else "-"))
+	_check(panel.find_child("GuideHead", true, false) != null and panel.find_child("GuideLine", true, false) != null, "「오늘 밤 갈 곳」과 길 안내 줄")
+	var errand: Array = scene.quest_rows().filter(func(r: Dictionary) -> bool: return String(r.kind) == "errand")
+	_check(panel.is_visible_in_tree() and errand.size() == 1 and panel.find_children("QuestTitle", "Label", true, false).any(func(l: Label) -> bool: return l.text == String(errand[0].name)), "받은 의뢰도 카드로 보임 (%s)" % errand)
 	_check(not night.quests.marks().is_empty(), "의뢰 자리 표시 %s" % [night.quests.marks().keys()])
 	print("[채집: 그림 카드 → 손놀이]")
 	night.site = "w_t1"
