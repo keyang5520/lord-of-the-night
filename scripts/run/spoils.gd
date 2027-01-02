@@ -114,7 +114,11 @@ func edict_battle_values() -> Dictionary:
 	if has_edict("blood_oath"):  # 피의 서약의 대가: 동료가 받는 피해 +
 		values["blood_oath_cost"] = edict_set.value2("blood_oath")
 	if has_edict("rumor_master"):  # 소문의 주인: 의심 10마다
-		values["rumor_master"] = minf(edict_value("rumor_master") * floori((run.territory.suspicion if run.territory != null else 0) / 10.0), edict_set.value2("rumor_master"))
+		var steps: int = Act2Plan.held_lands(run.field_flags) if edict_set.revealed else floori((run.territory.suspicion if run.territory != null else 0) / 10.0)
+		values["rumor_master"] = minf(edict_value("rumor_master") * steps, edict_set.value2("rumor_master"))
+	if edict_set.revealed:  # 공개 뒤의 횃불 던지기를 막는 칙령 둘
+		values["fewer_torches"] = roundi(edict_value("iron_curfew"))
+		values["slow_torches"] = edict_value("accomplice_village")
 	var path: String = RulePath.of(run.territory)
 	if path == "fear" and values.has("dread_aura"):  # 「공포의 기운」: 칙령을 걸었을 때만 +3초
 		values["dread_aura"] = float(values.dread_aura) + run.plan.scale_dread_bonus
@@ -127,6 +131,8 @@ func edict_battle_values() -> Dictionary:
 
 ## 밤에 오른 의심에 곱할 값: 철의 통금 · 공범의 마을 (마을의 믿음 2 이상)
 func night_suspicion_mult() -> float:
+	if edict_set.revealed:
+		return 1.0
 	var mult: float = 1.0 - edict_value("iron_curfew") / 100.0
 	if has_edict("accomplice_village") and LieThread.trust(_r()) >= roundi(edict_set.value2("accomplice_village")):
 		mult *= 1.0 - edict_value("accomplice_village") / 100.0
@@ -139,6 +145,7 @@ func link_edicts() -> void:
 	edict_set.plus_mult = run.plan.edict_plus_mult
 	if run.territory != null:
 		run.territory.edict_set = edict_set
+		edict_set.revealed = run.territory.secret.revealed
 
 
 ## 장착한 칙령의 태그별 장수 (거울 복사 포함): {"blood": 2, …}
@@ -209,10 +216,10 @@ func spoil_info(entry: String) -> Dictionary:
 			var card: CardData = load_edict(id)
 			info.card = card
 			info.name = card.display_name if card != null else id
-			info.text = card.effect_text if card != null else ""
+			info.text = edict_set.text_of(card)
 			info.plus = edict_set.owns(id)
 		"decree":
-			var decree: Dictionary = run.plan.decrees.get(id, {})
+			var decree: Dictionary = decree_data(id)
 			info.name = String(decree.get("name", id))
 			info.text = String(decree.get("text", ""))
 		"refine":
@@ -484,14 +491,28 @@ func fit_line(card_id: String) -> String:
 	return "%s 1장째 · 2장이면 효과%s" % [name, "\n(지금은 %s %d장)" % [CardData.TAG_NAMES[top], int(edict_tag_counts()[top])] if top != "" else ""]
 
 
+## 포고의 지금 뜻: 정체가 드러난 뒤에는 의심을 덜던 포고가 다른 일을 함
+func decree_data(decree_id: String) -> Dictionary:
+	var row: Dictionary = run_decree(decree_id)
+	if edict_set.revealed and row.has("open"):
+		var open: Dictionary = (row.open as Dictionary).duplicate()
+		open["name"] = row.name
+		return open
+	return row
+
+
+func run_decree(decree_id: String) -> Dictionary:
+	return _r().plan.decrees.get(decree_id, {})
+
+
 ## 서랍의 포고를 쓴다 (한 번 쓰면 사라짐). 결과 문장 ("" = 못 씀)
 func use_decree(decree_id: String) -> String:
 	var run: RunState = _r()
 	var entry: String = EdictSet.DECREE_PREFIX + decree_id
 	if not edict_set.drawer.has(entry) or not run.plan.decrees.has(decree_id):
 		return ""
-	var decree: Dictionary = run.plan.decrees[decree_id]
-	if run.territory == null and (decree.has("mood") or decree.has("plank") or decree.has("brick") or decree.has("suspicion")):
+	var decree: Dictionary = decree_data(decree_id)
+	if run.territory == null and (decree.has("mood") or decree.has("plank") or decree.has("brick") or decree.has("suspicion") or decree.has("scale")):
 		return ""
 	edict_set.drawer.erase(entry)
 	if decree.has("mood"):
@@ -502,6 +523,8 @@ func use_decree(decree_id: String) -> String:
 			run.territory.set(res, int(run.territory.get(res)) + int(decree[res]))
 	if decree.has("suspicion"):
 		run.territory.secret.add(int(decree.suspicion), "포고")
+	if decree.has("scale"):
+		run.territory.add_scale(int(decree.scale), "포고")
 	if decree.has("night_minutes"):
 		run.decree_night_minutes += int(decree.night_minutes)
 	return "%s: %s" % [decree.name, decree.text]

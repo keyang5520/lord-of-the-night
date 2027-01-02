@@ -355,7 +355,7 @@ static func sees_back_door(run: RunState) -> bool:
 
 ## 칙령 「연습한 기침」: 핑계가 통할 때 의심이 더 내려가는 만큼
 static func cough(run: RunState) -> int:
-	return roundi(run.spoils.edict_value("practiced_cough"))
+	return 0 if run.field_flags.has(Flags.ACT2_REVEAL) else roundi(run.spoils.edict_value("practiced_cough"))
 
 
 ## 가족 없이 행렬만 온 5일의 끝

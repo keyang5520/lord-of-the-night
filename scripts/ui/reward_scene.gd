@@ -111,7 +111,7 @@ func spoil_face(info: Dictionary) -> Dictionary:
 			if card != null:
 				title = card.display_name
 				band = "칙령 · %s" % " · ".join(Array(card.tags).map(func(tag: String) -> String: return String(CardData.TAG_NAMES.get(tag, tag))))
-				body = card.effect_text.replace(". ", "\n")
+				body = String(info.text).replace(". ", "\n")
 				if info.plus:
 					foot.append("이미 가진 칙령: 고르면 「+」로 강해짐")
 				elif _run != null:  # 지금 빌드에 어떻게 맞나
@@ -240,9 +240,9 @@ func _entry_name(entry: String) -> String:
 
 func _entry_tip(entry: String) -> String:
 	if EdictSet.is_decree(entry):
-		return String(((_run.plan.decrees as Dictionary).get(entry.trim_prefix(EdictSet.DECREE_PREFIX), {}) as Dictionary).get("text", ""))
+		return String(_run.spoils.decree_data(entry.trim_prefix(EdictSet.DECREE_PREFIX)).get("text", ""))
 	var card: CardData = Spoils.load_edict(entry)
-	return card.effect_text if card != null else ""
+	return _run.spoils.edict_set.text_of(card)
 
 
 func _reroll() -> void:
@@ -493,7 +493,7 @@ static func edict_lines(run: RunState) -> PackedStringArray:
 		if row[i] == EdictSet.MIRROR:
 			var left: CardData = Spoils.load_edict(row[i - 1]) if i > 0 else null
 			copy = " → 「%s」" % left.display_name if left != null else " (첫 칸이라 쉼)"
-		lines.append("%d. %s %s%s\n    %s" % [i + 1, EdictPanel.edict_name(run, row[i]), card.tag_text(), copy, card.effect_text])
+		lines.append("%d. %s %s%s\n    %s" % [i + 1, EdictPanel.edict_name(run, row[i]), card.tag_text(), copy, run.spoils.edict_set.text_of(card)])
 	for entry: String in run.spoils.edict_set.drawer:
 		if EdictSet.is_decree(entry):
 			lines.append("서랍 · 포고 %s" % (run.plan.decrees.get(entry.trim_prefix(EdictSet.DECREE_PREFIX), {}) as Dictionary).get("name", entry))

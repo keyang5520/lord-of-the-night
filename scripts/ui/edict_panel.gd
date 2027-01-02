@@ -428,7 +428,7 @@ static func _paper(run: RunState, state: Dictionary, refresh: Callable, height: 
 	var wide: float = PAPER_W - 30.0
 	var decree: bool = EdictSet.is_decree(pick)
 	var card: CardData = null if decree else Spoils.load_edict(pick)
-	var info: Dictionary = run.plan.decrees.get(pick.trim_prefix(EdictSet.DECREE_PREFIX), {}) if decree else {}
+	var info: Dictionary = run.spoils.decree_data(pick.trim_prefix(EdictSet.DECREE_PREFIX)) if decree else {}
 	var tag: String = card.tags[0] if card != null and not card.tags.is_empty() else "decree"
 	var head := DayKit.row(10)
 	col.add_child(head)
@@ -453,7 +453,7 @@ static func _paper(run: RunState, state: Dictionary, refresh: Callable, height: 
 		_chip(chips, GRADE_NAMES[grade], CardTile.STAR_COLORS[grade].darkened(0.35))
 		_chip(chips, WHEN_SHORT[card.when], Color("3a4a7a") if card.when == CardData.When.NIGHT else Color("8a5a14"))
 	col.add_child(HSeparator.new())
-	var parts: PackedStringArray = (String(info.get("text", "")) if decree else (card.effect_text if card != null else "")).split("대가:", true, 1)
+	var parts: PackedStringArray = (String(info.get("text", "")) if decree else run.spoils.edict_set.text_of(card)).split("대가:", true, 1)
 	var effect: Label = DayKit.text(parts[0].strip_edges().trim_suffix("·").trim_suffix("/").strip_edges(), DayKit.HEAD, Color("3a1a20"), wide)
 	effect.name = "EdictEffect_0"
 	col.add_child(effect)

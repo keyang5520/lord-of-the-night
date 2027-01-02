@@ -376,6 +376,11 @@ static func touched(flags: Dictionary, on: int) -> Array[String]:
 	return out
 
 
+## 지금 가지고 있는 땅 수 (빼앗긴 땅은 빼고): 칙령 「소문의 주인」
+static func held_lands(flags: Dictionary) -> int:
+	return ORDER.filter(func(realm: String) -> bool: return outcome_of(flags, realm) in [OCCUPY, ALLY] and not flags.has(Flags.ACT2_TAKEN + realm)).size()
+
+
 ## 행렬이 오늘이나 내일 그 땅에 닿나
 static func needs_guard(run: RunState, realm: String) -> bool:
 	var today: int = date(run)
@@ -390,6 +395,7 @@ static func power(run: RunState, realm: String) -> int:
 		out += int(run.hunter(who).get("star", 0))
 	if outcome_of(flags, realm) == OCCUPY and keeper_of(flags, realm) != "":
 		out += int(MARCH.occupy_power)
+	out += roundi(run.spoils.edict_value("practiced_cough")) if flags.has(Flags.ACT2_REVEAL) else 0  # 칙령 「연습한 기침」
 	if flags.has(Flags.ACT2_SOLDIERS) and String(flags.get(Flags.ACT2_POST, "")) == realm:
 		out += int(MARCH.soldiers_power)
 	return out
@@ -1159,7 +1165,7 @@ static func reveal(run: RunState, how: String) -> void:
 		run.field_flags.erase(Flags.ACT2_KEEP + realm)
 	run.sync_party()
 	run.territory.suspicion = 0
-	run.territory.secret.revealed = true
+	run.territory.secret.come_out()
 	run.defense.counter = {"day": run.next_night_day(), "realm": "", "reveal": true}
 
 
