@@ -64,6 +64,7 @@ var foe_line: DarkHud.Art
 var _foe_title: String = ""
 var witness: DarkHud.Art
 var _orders: HBoxContainer
+var _tools: HBoxContainer
 var _lord_panel: DarkHud.Art
 var _blood_box: HBoxContainer
 var _blood_label: Label
@@ -228,9 +229,9 @@ func _build_ui() -> void:
 	_build_allies()
 
 	_hint = line_label("HintLabel", DarkHud.INK)
-	_aim_box = line_box(GOLD)
-	_menace_box = line_box(EYE)
-	_plain_box = line_box(Color.TRANSPARENT)
+	_aim_box = slim_box(GOLD)
+	_menace_box = slim_box(EYE)
+	_plain_box = slim_box(Color.TRANSPARENT)
 	_plain_box.bg_color = Color(DarkHud.DARK, 0.55)
 	_plain_box.set_border_width_all(0)
 	center(_hint, "tc", 46.0)
@@ -330,6 +331,15 @@ func line_box(line: Color) -> StyleBoxFlat:
 	return style
 
 
+## 위쪽 한 줄 글의 얇은 상자
+func slim_box(line: Color) -> StyleBoxFlat:
+	var style: StyleBoxFlat = line_box(line)
+	style.content_margin_top = 3
+	style.content_margin_bottom = 3
+	style.set_border_width_all(1)
+	return style
+
+
 ## 위: 어디 · 누구 / 새벽까지 / 목격자 · 조작 단추
 func _build_top() -> void:
 	foe_line = DarkHud.Art.new(func(ci: Control) -> void:
@@ -375,6 +385,12 @@ func _build_top() -> void:
 	_orders.add_theme_constant_override("separation", 3)
 	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_place(_orders, "tr", 440, 29, 320, 16)
+	_tools = HBoxContainer.new()  # 개발용 단추는 그 아랫줄 (지시 줄이 길어져 새벽 막대를 덮지 않게)
+	_tools.name = "Tools"
+	_tools.alignment = BoxContainer.ALIGNMENT_END
+	_tools.add_theme_constant_override("separation", 3)
+	_tools.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_place(_tools, "tr", 640, 47, 120, 16)
 	auto_button = _order_button("AutoButton", _toggle_auto, func() -> Array:
 		var locked: bool = in_night() and not encounter.auto_ok
 		return ["자동 잠김" if locked else "자동", "" if locked else "A", auto, locked])
@@ -387,9 +403,11 @@ func _build_top() -> void:
 	if _is_test_plan():  # 5인 테스트 전투: 도중에도 스킬 · 단계를 바꿔 다시 시작
 		var setup_button: Button = _order_button("SetupButton", _open_setup, func() -> Array: return ["셋팅", "", false, false])
 		setup_button.text = "스킬 셋팅"
+		setup_button.reparent(_tools, false)
 	if OS.is_debug_build():  # AI 자동전투 (개발용 임시): 에디터 실행에서만 보임. 오른쪽 위 끝
 		var ai_button: Button = _order_button("AiFinishButton", _ai_finish, func() -> Array: return ["AI", "", false, false])  # 보이는 이름은 짧게 (새벽 막대와 안 겹치게)
 		ai_button.text = "AI 자동전투"
+		ai_button.reparent(_tools, false)
 		ai_button.tooltip_text = "개발용: 이 전투를 바로 끝까지 계산해 결과로 (영주의 손은 [자동] 「조심스러운 손」 — 스킬을 보통 사람만큼 씀)"
 
 
@@ -772,7 +790,7 @@ func _connect_fx() -> void:
 	battle.hit.connect(func(attacker: BattleUnit, victim: BattleUnit, amount: int, info: Dictionary) -> void:
 		stage_view.on_hit(attacker, victim, bool(info.get("lord", false)))
 		if bool(info.get("lord", false)):  # 영주가 맞음 (C-204): 눈 자리에 숫자 + 화면 가장자리 붉은 번쩍
-			show_float(stage_view.lord_at() + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
+			show_float(stage_view.over_lord(), "-%d" % amount, EYE, 1.0, "t")
 			skill_fx.append({"kind": "bite", "pos": stage_view.lord_at(), "life": 0.35, "total": 0.35})
 			_hurt_flash = 0.45
 			return
@@ -780,7 +798,7 @@ func _connect_fx() -> void:
 		if unit == null:
 			return
 		if bool(info.get("fog", false)):  # 피안개: 작고 붉은 숫자가 톡톡
-			show_float(stage_view.seat(unit) + Vector2(0, -24), "-%d" % amount, Color("ff3b52") if bool(info.get("soaked", false)) else Color("ff6b7a"), 0.8, "m" if bool(info.get("soaked", false)) else "s")
+			show_float(stage_view.over_head(unit), "-%d" % amount, Color("ff3b52") if bool(info.get("soaked", false)) else Color("ff6b7a"), 0.8, "t" if bool(info.get("soaked", false)) else "s")
 			return
 		var color: Color = Color("ffb3a8") if unit.is_ally() else Color("ffe1a8")
 		var mine: bool = bool(info.get("snatch", false)) or bool(info.get("throw", false))  # 영주의 손은 크게, 나머지 주고받는 숫자는 작게 비켜서
@@ -799,7 +817,7 @@ func _connect_fx() -> void:
 	battle.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
-			show_float(stage_view.seat(u) + Vector2(0, -34), "" if not u.is_ally() or opening != null else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
+			show_float(stage_view.over_head(u), "" if not u.is_ally() or opening != null else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
 			if u.is_ally() and in_night() and rescue == null:  # 쓰러진 동료 (C-306): 어떻게 되는지 바로 알림
 				_banner("%s 쓰러졌다! 죽지는 않지만 오늘 밤은 더 못 싸운다" % BattleTypes.josa(u.get_display_name(), "이", "가"), RED, 3.0)
 				if not quick:
@@ -810,41 +828,41 @@ func _connect_fx() -> void:
 			if lit:
 				_later(PENALTY_AFTER, func() -> void:
 					if not skill_fx.any(func(f: Dictionary) -> bool: return f.get("text", "") == "드러났다!"):
-						show_float(stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m"))
+						show_float(stage_view.over_lord(12.0), "드러났다!", RED, 1.2, "t"))
 			return
 		stage_view.on_snatch(target, lit, killed)
 		if not lit and not target.subdued:  # 피가 안 찬 까닭을 그 자리에서
 			var why: String = "피가 없는 적" if not battle.has_blood(target) else ("은에 데었다 · 피 −%d" % battle.dark.silver_burn if target.tag == "silver" and not killed else ("피가 가득" if battle.carried_blood >= battle.blood_max else ""))
 			if why != "":
-				show_float(stage_view.seat(target) + Vector2(0, -70), why, DarkHud.SUB, 0.9)
+				show_float(stage_view.over_head(target), why, DarkHud.SUB, 0.9)
 		if lit:  # 얻은 것이 먼저, 치를 값은 조금 뒤
 			var talking: bool = skill_fx.any(func(f: Dictionary) -> bool: return String(f.kind) == "line")  # 말풍선이 떠 있으면 발밑에
 			if gimmick_view != null:
 				gimmick_view.hold(1.1)
-			show_float(stage_view.seat(target) + Vector2(0, 30 if talking else -90), "빛 속 한 방%s" % [" · 피 +%d" % battle.dark.lit_kill_blood if killed and battle.has_blood(target) else (" · 손을 봤다" if target.wary else "")], GOLD if killed or not target.wary else RED, 1.1, "m")
-			_later(PENALTY_AFTER, func() -> void: show_float(stage_view.lord_at() + Vector2(0, -58), "드러났다!", RED, 1.2, "m")))
+			show_float(stage_view.seat(target) + Vector2(0, 30) if talking else stage_view.over_head(target, 30.0), "빛 속 한 방%s" % [" · 피 +%d" % battle.dark.lit_kill_blood if killed and battle.has_blood(target) else (" · 손을 봤다" if target.wary else "")], GOLD if killed or not target.wary else RED, 1.1, "t")
+			_later(PENALTY_AFTER, func() -> void: show_float(stage_view.over_lord(12.0), "드러났다!", RED, 1.2, "t")))
 	battle.skill_felt.connect(func(unit: DarkUnit, kind: String, text: String) -> void:  # 스킬이 만든 한 가지
 		if kind == "parry":
 			stage_view.fx.sfx.play("parry")
 			stage_view.fx.stop_left = DarkSkillFx.LIT_STOP
 			stage_view.fx.shake(2.2, 0.3)
 			stage_view.fx.shot_on("pierce", unit, "chest")
-		show_float(stage_view.seat(unit) + Vector2(0, -56 if kind != "order" else 34), text, GOLD if kind in ["parry", "charm", "fury", "order"] else Color("c4b4ff"), 1.3, "m" if kind in ["parry", "charm"] else "s"))
+		show_float(stage_view.over_head(unit) if kind != "order" else stage_view.seat(unit) + Vector2(0, 34), text, GOLD if kind in ["parry", "charm", "fury", "order"] else Color("c4b4ff"), 1.3, "m" if kind in ["parry", "charm"] else "s"))
 	if battle.menace != null:
 		battle.menace.started.connect(func(_by: DarkUnit, _at: DarkUnit) -> void:
 			_count_menace()
 			stage_view.fx.sfx.play("menace"))
 		battle.menace.broken.connect(func(by: DarkUnit, why: String) -> void:
-			show_float(stage_view.seat(by) + Vector2(0, -74), "끊었다! %s" % why, DarkHud.READY, 1.3, "m"))
+			show_float(stage_view.over_head(by), "끊었다! %s" % why, DarkHud.READY, 1.3, "m"))
 		battle.menace.delayed.connect(func(by: DarkUnit) -> void:
-			show_float(stage_view.seat(by) + Vector2(0, -112), "잠깐 늦췄을 뿐이다", RED, 1.2))
+			show_float(stage_view.over_head(by, 30.0), "잠깐 늦췄을 뿐이다", RED, 1.2))
 		battle.menace.landed.connect(func(by: DarkUnit, at: DarkUnit) -> void:
 			stage_view.fx.shake(1.6, 0.3)
-			show_float(stage_view.seat(at if at != null else by) + Vector2(0, -66), ["막지 못했다", "불길이 커졌다", "상처가 아물었다", "피를 빼앗겼다 −%d" % battle.dark.drain_blood][battle.menace.kind], RED, 1.2))
+			show_float(stage_view.over_head(at if at != null else by), ["막지 못했다", "불길이 커졌다", "상처가 아물었다", "피를 빼앗겼다 −%d" % battle.dark.drain_blood][battle.menace.kind], RED, 1.2))
 	battle.role_used.connect(_tell_talent)
 	battle.role_used.connect(_show_talent)
 	battle.exclusive_used.connect(func(unit: DarkUnit, text: String) -> void:  # 동료 전용 아이템 (C-264): 주인 머리 위에
-		show_float(stage_view.seat(unit) + Vector2(0, -52), text, GOLD, 1.3))
+		show_float(stage_view.over_head(unit), text, GOLD, 1.3))
 	battle.witnessed.connect(func(list: Array) -> void: _later(PENALTY_AFTER, _show_witnesses.bind(list)))
 	battle.escaped.connect(func(unit: DarkUnit) -> void:
 		if opening != null:  # 시작 전투: 의심이 없음
@@ -854,7 +872,8 @@ func _connect_fx() -> void:
 	battle.tracker_arrived.connect(func(unit: DarkUnit) -> void:
 		if in_night() and not quick:
 			GameStore.now.first("first_hunter")
-		show_float(unit.pos + Vector2(-110, 20), "횃불 든 추적자가 왔다", GOLD, 2.2))
+		if not skill_fx.any(func(f: Dictionary) -> bool: return f.get("text", "") == "횃불 든 추적자가 왔다"):  # 둘이 같이 오면 한 번만
+			show_float(unit.pos + Vector2(-110, 20), "횃불 든 추적자가 왔다", GOLD, 2.2))
 	battle.ally_called.connect(func(unit: DarkUnit) -> void:
 		_called[unit] = CALL_LIFT_SECONDS
 		var line: String = String(battle.dark.call_lines.get(ally_named(unit), ""))
@@ -866,7 +885,7 @@ func _connect_fx() -> void:
 		if id == "dh_bless":
 			for u in battle.stage_units:
 				if u.is_ally() and u.on_stage():
-					show_float(stage_view.seat(u) + Vector2(0, -34), "+%d" % battle.bless_amount(), Color("9be0a0"), 1.0))
+					show_float(stage_view.over_head(u), "+%d" % battle.bless_amount(), Color("9be0a0"), 1.0))
 
 
 ## 본 사람들 (낚아챈 연출이 지난 뒤): 머리 위 「봤다!」 · 위쪽 큰 줄 · 처음이면 세바스 한 마디 (그동안 전투는 멈춤)
@@ -876,7 +895,7 @@ func _show_witnesses(list: Array) -> void:
 	if in_night() and not quick:
 		GameStore.now.first("first_witness")
 	for u: DarkUnit in list:
-		show_float(stage_view.seat(u) + Vector2(0, -36), "히익…!", Color("bcd4f0"), 1.2)
+		show_float(stage_view.over_head(u), "히익…!", Color("bcd4f0"), 1.2)
 	if in_night():
 		_banner("들켰다! 겁에 질려 달아난다 · 놓치면 의심 +%d" % mini(list.size() * battle.dark.witness_suspicion, battle.dark.witness_suspicion_max), RED, 2.6)
 
@@ -913,11 +932,11 @@ func _show_talent(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 	if kind == "snap":
 		var caught: DarkUnit = info.target
 		_traps_sprung += 1
-		show_float(stage_view.seat(caught) + Vector2(0, -50), "덫에 걸렸다! %s초 묶임" % BattleOutcome.sec(caught.rooted), GOLD, 1.6, "m")
+		show_float(stage_view.over_head(caught), "덫에 걸렸다! %s초 묶임" % BattleOutcome.sec(caught.rooted), GOLD, 1.6, "t")
 		skill_fx[-1]["talent"] = true
 	elif unit != null and unit.is_ally() and unit.talent != "":
 		_talent_uses[unit] = int(_talent_uses.get(unit, 0)) + 1
-		show_float(stage_view.seat(unit) + Vector2(0, -52), DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent) + "!", Color("8fd0ff"), 1.3)
+		show_float(stage_view.over_head(unit), DarkTypes.TALENT_NAMES.get(unit.talent, unit.talent) + "!", Color("8fd0ff"), 1.3)
 		skill_fx[-1]["talent"] = true
 
 
@@ -934,13 +953,13 @@ func _talent_lines() -> PackedStringArray:
 func _banner(text: String, color: Color, seconds: float) -> void:
 	if _banner_label == null:
 		_banner_label = line_label("BannerLine", color)
-		GameTheme.title(_banner_label, 26)
+		GameTheme.title(_banner_label, 20)
 		_banner_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_banner_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		center(_banner_label, "tc", 112 if gimmick_view != null else 92)  # 강한 몹 장치의 두 줄 아래
+		center(_banner_label, "tc", 100 if gimmick_view != null else 92)  # 강한 몹 장치의 안내 줄 아래
 	_banner_label.text = text
 	_banner_label.add_theme_color_override("font_color", Color.WHITE)
-	_banner_label.add_theme_stylebox_override("normal", line_box(color))
+	_banner_label.add_theme_stylebox_override("normal", slim_box(color))
 	_banner_label.reset_size()
 	_banner_label.visible = true
 	banner_left = seconds
@@ -955,31 +974,54 @@ const MERGE: float = 0.7
 
 
 func _damage_number(unit: DarkUnit, amount: int, mine: bool, heavy: bool, info: Dictionary, color: Color) -> void:
-	var at: Vector2 = stage_view.seat(unit)
+	var at: Vector2 = stage_view.over_head(unit)
 	if not heavy:
 		for one in skill_fx:
 			if one.get("small") == unit and float(one.total) - float(one.life) < MERGE:
 				one.sum = int(one.sum) + amount
 				one.text = "-%d" % int(one.sum)
 				one.life = float(one.total) - 0.1
-				one.pos = at + Vector2(0, -16)
 				return
-		show_float(at + Vector2(0, -16), "-%d" % amount, Color(color, 0.95 if unit.is_ally() else 0.6), 0.9)
+		show_float(at, "-%d" % amount, Color(color, 0.95 if unit.is_ally() else 0.6), 0.9)
 		skill_fx[-1]["small"] = unit
 		skill_fx[-1]["sum"] = amount
 		return
-	for one in skill_fx:  # 앞의 큰 숫자는 위로 밀어 올림
-		if one.get("big") == unit:
-			one.pos = (one.pos as Vector2) - Vector2(0, 26)
-	var size_kind: String = "l" if mine and not bool(info.get("stroke", false)) and not bool(info.get("throw", false)) and not battle.order_running else "m"
-	show_float(at + Vector2(0, -34 if not battle.order_running else -66), "-%d%s" % [amount, "!" if bool(info.get("crit", false)) else ""], GOLD if bool(info.get("lit", false)) else (Color.WHITE if mine else EYE), 1.0, size_kind)
-	skill_fx[-1]["big"] = unit
+	var size_kind: String = "l" if mine and not bool(info.get("stroke", false)) and not bool(info.get("throw", false)) and not battle.order_running else "t"
+	if size_kind == "l" and not bool(info.get("crit", false)) and not bool(info.get("lit", false)):  # 급소나 불빛 속 한 방만 가장 크게
+		size_kind = "m"
+	show_float(at + Vector2(0, 0 if not battle.order_running else -30), "-%d%s" % [amount, "!" if bool(info.get("crit", false)) else ""], GOLD if bool(info.get("lit", false)) else (Color.WHITE if mine else EYE), 1.0, size_kind)
 
 
 func show_float(p: Vector2, text: String, color: Color, life: float, size_kind: String = "s") -> void:
 	if text == "":
 		return
-	skill_fx.append({"kind": "text", "pos": p, "text": text, "color": color, "life": life, "total": life, "size": size_kind})
+	var one: Dictionary = {"kind": "text", "pos": p, "text": text, "color": color, "life": life, "total": life, "size": size_kind}
+	if opening == null:
+		one.pos = _free_spot(one)
+	skill_fx.append(one)
+
+
+## 먼저 뜬 글 · 「큰 기술!」과 안 겹치는 자리 (무대 좌표): 짧은 글은 옆부터, 긴 글은 위부터. 다 찼으면 그냥 제자리
+func _free_spot(one: Dictionary) -> Vector2:
+	var box: Rect2 = stage_view.float_box(one)
+	var taken: Array[Rect2] = []
+	for other in skill_fx:
+		if String(other.kind) == "text":
+			taken.append(stage_view.float_box(other))
+	for unit in battle.stage_units:
+		if unit.wind_left > 0.0 and unit.on_stage():
+			taken.append(stage_view.cast_word(unit))
+	var tries: Array[Vector2] = []
+	for row in 4:
+		for side: float in [0.0, 1.0, -1.0]:
+			tries.append(Vector2(side * (box.size.x + 4.0), -row * (box.size.y + 1.0)))
+	if box.size.x > 70.0:
+		tries.sort_custom(func(a: Vector2, b: Vector2) -> bool: return absf(a.x) * 10.0 - a.y < absf(b.x) * 10.0 - b.y)
+	for by: Vector2 in tries:
+		var spot := Rect2(box.position + by, box.size)
+		if spot.position.y >= minf(lines_end, box.position.y) and not taken.any(func(t: Rect2) -> bool: return t.intersects(spot)):
+			return stage_view.to_stage(stage_view.to_view(one.pos) + by)
+	return one.pos
 
 
 # ── 시간 ──────────────────────────────────────────────
@@ -1747,7 +1789,7 @@ func _refresh() -> void:
 		subdue_button.visible = _has_subduable()
 	subdue_button.text = "제압: 켬" if battle.subdue_mode else "제압: 끔"
 	subdue_button.tooltip_text = "켠 채 사람 적을 낚아채 쓰러뜨리면 포로로 (지닌 피 · 전리품 없음)"
-	for button: Button in _orders.get_children():
+	for button: Button in _orders.get_children() + _tools.get_children():
 		var look: Array = (button.get_meta("look") as Callable).call()
 		button.custom_minimum_size.x = DarkHud.order_width(look[0], look[1]) * DarkHud.U
 	# 영주
@@ -1789,9 +1831,11 @@ func _refresh() -> void:
 	# 안내 줄: 조준 중엔 금색 띠, 평소엔 흐린 한 줄. 적을 가리키는 동안은 숨김 (C-311, 불빛 안의 적은 머리 위 붉은 상자가 알림)
 	_hint.text = _hint_text()
 	_hint.visible = _hint.text != "" and (is_aiming() or _menace_on() or (gimmick_view == null and enemy_at(mouse_stage) == null) or (gimmick_view == null and not mouse_on))
-	_hint.position.y = (72.0 if rescue == null and lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U + _boss_room()
+	if opening != null or rescue != null:  # 나머지는 _stack_lines가 쌓음
+		_hint.position.y = (72.0 if rescue == null and lesson_label != null and lesson_label.visible else 46.0) * DarkHud.U
 	_hint.add_theme_stylebox_override("normal", _aim_box if is_aiming() else (_menace_box if _menace_on() else _plain_box))
 	_hint.add_theme_color_override("font_color", GOLD if is_aiming() else (DarkHud.INK if _menace_on() else Color(DarkHud.SUB, 0.75)))
+	_stack_lines()
 	stage_view.refresh()
 	for node: Control in _painted:
 		node.queue_redraw()
@@ -1803,17 +1847,49 @@ func _has_subduable() -> bool:
 			or battle.later_waves.any(func(wave: Array) -> bool: return wave.any(func(d: UnitData) -> bool: return d.humanoid and not d.is_boss))
 
 
-## 부를 만한 동료의 카드를 서서히 반짝이게 (C-223). 다른 것을 고르는 중 · [자동] · 끝난 뒤에는 끔
 ## 위쪽 안내 줄들이 보스 HP 막대를 비켜 내려감
 func _boss_room() -> float:
 	var by: float = boss_show.room() if boss_show != null else 0.0
 	if gimmick_view != null:
 		gimmick_view.drop = by
-	if lesson_label != null and by > 0.0:
-		lesson_label.position.y = 58.0 + by
 	return by
 
 
+## 위쪽 가운데의 글 (배우는 글 · 조준 안내 · 장치 안내 · 해설이나 큰 알림 · 재주 소개 · 일시정지)을 새벽 막대와 보스 막대 아래로 한 줄씩 쌓음: 몇이 떠도 안 겹침.
+## 첫 줄은 비어 있어도 자리를 남겨 큰 알림이 들썩이지 않음. 시작 전투 · 구출 전투는 제 자리 그대로
+const LINES_TOP: float = 69.0
+const LINE_TALL: float = 32.0
+## 쌓인 글의 아래 끝 (픽셀): 머리 위 말과 숫자는 이 아래에
+var lines_end: float = LINES_TOP
+
+
+func _stack_lines() -> void:
+	if opening != null or rescue != null:
+		return
+	var top: float = LINES_TOP + _boss_room()
+	var y: float = top
+	var first: Array[Label] = [lesson_label, _hint]
+	var then: Array[Label] = [_banner_label, _talent_label, _pause_label]
+	if gimmick_view != null:
+		first.append(gimmick_view.hint_line())
+		then.push_front(gimmick_view.told_line())
+	lines_end = top
+	for label in first:
+		y = _stack_one(label, y)
+	y = maxf(y, top + LINE_TALL)
+	for label in then:
+		y = _stack_one(label, y)
+
+
+func _stack_one(label: Label, y: float) -> float:
+	if label == null or not label.visible:
+		return y
+	label.global_position = Vector2(label.global_position.x, y)
+	lines_end = y + label.size.y
+	return lines_end + 4.0
+
+
+## 부를 만한 동료의 카드를 서서히 반짝이게 (C-223). 다른 것을 고르는 중 · [자동] · 끝난 뒤에는 끔
 func _advance_hint(delta: float) -> void:
 	_hint_ally = null if over or auto or is_aiming() or is_ally_aim() else battle.call_hint()
 	_hint_clock = fmod(_hint_clock + delta, HINT_PULSE_SECONDS)
@@ -1926,8 +2002,9 @@ func _hint_text() -> String:
 	return "어둠 속의 적을 클릭하면 낚아채요 · 1 ~ 4 스킬 · Space 일시정지"
 
 
-## 위쪽 칸과 글에 사람이 가리면 그 칸만 비치게 (뒤의 적이 보이고 클릭도 됨). 배우는 글을 읽는 동안 (멈춤)은 그대로
+## 위쪽 칸에 사람이 가리면 그 칸만 비치게, 글은 바탕만 (뒤의 적이 보이고 클릭도 됨). 배우는 글을 읽는 동안 (멈춤)은 그대로
 const VEIL_ALPHA: float = 0.28
+const LINE_VEIL: float = 0.75
 const VEIL_SPEED: float = 5.0
 
 
@@ -1940,17 +2017,43 @@ func _clear_view(delta: float) -> void:
 			var half: float = maxf((foot.y - top.y) * 0.35, 20.0)
 			bodies.append(Rect2(stage_view.global_position + Vector2(foot.x - half, top.y - 14.0), Vector2(half * 2.0, foot.y - top.y + 14.0)))
 	var held: bool = over or paused or (rescue != null and rescue.waiting()) or (opening != null and opening.waiting())
-	var spots: Array[Control] = [foe_line, dawn_bar, dawn_label, witness, _hint]
+	var spots: Array[Control] = [foe_line, dawn_bar, dawn_label, witness]
+	var lines: Array[Control] = [_hint]
 	if lesson_label != null:
-		spots.append(lesson_label)
+		lines.append(lesson_label)
 	if gimmick_view != null:
-		spots.append_array(gimmick_view.lines())
+		lines.append_array(gimmick_view.lines())
+	spots.append_array(lines)
 	for spot: Control in spots:
 		if spot.has_meta("gone"):
 			continue
 		var box: Rect2 = spot.get_global_rect()
 		var hidden: bool = not held and spot.visible and bodies.any(func(b: Rect2) -> bool: return b.intersects(box))
+		if lines.has(spot):  # 글은 늘 또렷하게, 바탕만 비침
+			_thin_box(spot, hidden, delta)
+			continue
 		spot.modulate.a = move_toward(spot.modulate.a, VEIL_ALPHA if hidden else 1.0, VEIL_SPEED * delta)
+
+
+func _thin_box(line: Control, hidden: bool, delta: float) -> void:
+	var box: StyleBoxFlat = line.get_theme_stylebox("normal") as StyleBoxFlat
+	if box == null:
+		return
+	if not box.has_meta("full"):
+		box.set_meta("full", Vector2(box.bg_color.a, box.border_color.a))
+		box.set_meta("veil", 1.0)
+	var full: Vector2 = box.get_meta("full")
+	var veil: float = move_toward(float(box.get_meta("veil")), LINE_VEIL if hidden else 1.0, VEIL_SPEED * delta)
+	if is_equal_approx(veil, float(box.get_meta("veil"))):
+		return
+	box.set_meta("veil", veil)
+	box.bg_color.a = full.x * veil
+	box.border_color.a = full.y * veil
+
+
+## 조준 안내가 떠 있거나 단계 띠가 지나가는 중 (장치 안내는 같은 자리라 그동안 숨음)
+func is_guiding() -> bool:
+	return _hint.visible or (boss_show != null and boss_show.is_turning())
 
 
 ## 누가 무엇을 노리고, 지금 무엇으로 답할 수 있나

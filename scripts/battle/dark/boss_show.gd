@@ -21,7 +21,7 @@ const INTRO_FIRST: float = 2.8
 const INTRO_AGAIN: float = 1.2
 const INTRO_ZOOM: float = 1.45
 ## 단계가 바뀔 때의 띠 · 마무리 (초)와 그동안 그림이 흐르는 빠르기
-const TURN_SECONDS: float = 1.8
+const TURN_SECONDS: float = 1.3
 const END_SECONDS: float = 2.4
 const END_SLOW: float = 0.18
 const END_SLOW_UNTIL: float = 1.1
@@ -30,7 +30,7 @@ const END_ZOOM: float = 1.3
 ## 막대: 도트 (DarkHud.U) 너비 · 높이 · 화면 위에서부터 (픽셀). 안내 줄들이 이만큼 내려감
 const BAR_W: float = 400.0
 const BAR_Y: float = 74.0
-const ROOM: float = 42.0
+const ROOM: float = 44.0
 
 var scene: DarkBattleScene
 var view: DarkStageView
@@ -112,6 +112,11 @@ func sound(what: String, louder: float = 0.0) -> void:
 ## 위쪽 안내 줄들이 비켜 줄 높이 (픽셀)
 func room() -> float:
 	return ROOM if boss != null else 0.0
+
+
+## 단계 띠가 안내 줄 자리를 지나가는 중인가
+func is_turning() -> bool:
+	return _turn_left > 0.0
 
 
 ## 곡에 겹칠 층의 크기. −1 = 보스가 아직 없음 (보통 곡)
@@ -399,31 +404,31 @@ func _draw_intro() -> void:
 	draw_rect(Rect2(at + Vector2(2, 24), Vector2(430.0 * smoothstep(0.3, 0.55, k), 3)), Color(color, words))
 
 
-## 단계가 바뀔 때: 오른쪽에서 얼굴과 한마디가 든 띠가 스쳐 지나감
+## 단계가 바뀔 때: HP 막대 바로 아래 한 줄로 얼굴과 한마디가 스쳐 지나감 (전장과 동료 머리를 안 가림)
 func _draw_turn() -> void:
 	var t: float = 1.0 - _turn_left / TURN_SECONDS
-	var come: float = smoothstep(0.0, 0.14, t) * (1.0 - smoothstep(0.86, 1.0, t))
-	var y: float = BAR_Y + 92.0
+	var come: float = smoothstep(0.0, 0.16, t)
+	var seen: float = 1.0 - smoothstep(0.82, 1.0, t)
 	var words: String = String(look.last if stage == 2 else look.half)
-	var right: float = size.x + 420.0 * (1.0 - come)
-	var end: float = right - 40.0
-	if _face != null:  # 글은 얼굴 앞에서 끝남
-		end = right - 36.0 - (_face.foot.x + minf(_face.wide * 0.5, 62.0)) * 2.0
-	var wide: float = DarkHud.font("m").get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	var far: float = (right - end + wide + 60.0) / size.x
-	_slash(y, 84.0, far * come, Color(color.darkened(0.2), 0.9), 16.0)
-	_slash(y, 74.0, (far - 0.005) * come, Color(0.08, 0.03, 0.10, 0.94), 16.0)
-	if _face != null:  # 머리와 어깨만
-		var k: float = 2.0
-		var part: Rect2 = _face.source(false)
-		var high: float = minf(40.0, part.size.y)
+	var tall: float = 32.0
+	var wide: float = maxf(DarkHud.text_width(words, "t") * DarkHud.U + 150.0, BAR_W * DarkHud.U)
+	var right: float = (size.x + wide) / 2.0
+	var y: float = BAR_Y + 39.0
+	draw_rect(Rect2(right - wide * come, y, wide * come, tall), Color(color.darkened(0.2), 0.9 * seen))
+	draw_rect(Rect2(right - wide * come, y + 2.0, wide * come, tall - 4.0), Color(0.08, 0.03, 0.10, 0.95 * seen))
+	if come < 0.9:
+		return
+	if _face != null:  # 머리만
+		var source: Rect2 = _face.source(false)
 		var top: float = maxf(_face.foot.y - _face.tall - 2.0, 0.0)
 		var from: float = maxf(_face.foot.x - _face.wide * 0.5 - 2.0, 0.0)  # 옆으로 뻗은 무기는 빼고
-		var wide_part: float = minf(_face.wide + 4.0, part.size.x - from)
-		draw_set_transform(Vector2(right - 20.0, y - 40.0), 0.0, Vector2(-k, k))
-		draw_texture_rect_region(_face.tex, Rect2(from, 0, wide_part, high), Rect2(part.position + Vector2(from, top), Vector2(wide_part, high)))
+		var body: float = minf(_face.wide + 4.0, source.size.x - from)
+		var part := Rect2(source.position + Vector2(from + maxf(body - 64.0, 0.0), top), Vector2(minf(body, 64.0), tall - 4.0))  # 몸이 긴 짐승은 앞쪽 (머리)만
+		draw_set_transform(Vector2(right - 18.0, y + 2.0), 0.0, Vector2(-1, 1))
+		draw_texture_rect_region(_face.tex, Rect2(Vector2.ZERO, part.size), part, Color(1, 1, 1, seen))
 		draw_set_transform(Vector2.ZERO)
-	draw_string(DarkHud.font("m"), Vector2(end - wide, y + 12.0).round(), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, DarkHud.GOLD if stage == 1 else DarkHud.RED)
+	var high: float = DarkHud.font("t").get_height(DarkHud.font_size("t"))
+	DarkHud.text_px(self, Vector2(size.x / 2.0, y + (tall - high) / 2.0), words, Color(DarkHud.GOLD if stage == 1 else DarkHud.RED, seen), "t", 0)
 
 
 func _draw_end() -> void:

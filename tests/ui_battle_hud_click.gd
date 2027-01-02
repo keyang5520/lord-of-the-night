@@ -184,6 +184,17 @@ func _run() -> void:
 	_check(foes.size() < 2 or closest > 14.0, "보이는 자리는 서로 떨어짐 (%.0f)" % closest)
 	for u: DarkUnit in foes:
 		_check(scene.enemy_at(view.seat(u)) == u, "비켜 그린 발밑을 누르면 그 적")
+	print("[뜨는 숫자]")
+	scene.skill_fx.clear()
+	for i in 6:
+		scene.show_float(view.over_head(foes[0]), "-%d" % (10 + i), Color.WHITE, 1.0)
+	var boxes: Array = scene.skill_fx.map(func(f: Dictionary) -> Rect2: return view.float_box(f))
+	var crossed: int = 0
+	for i in boxes.size():
+		for k in range(i + 1, boxes.size()):
+			crossed += int((boxes[i] as Rect2).intersects(boxes[k]))
+	_check(boxes.size() == 6 and crossed == 0, "한 자리에 여섯이 떠도 흩어짐 (겹친 짝 %d)" % crossed)
+	scene.skill_fx.clear()
 	print("[이름 · HP 바 (C-223)]")
 	scene.mouse_on = false
 	view._pointed = null
