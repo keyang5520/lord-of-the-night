@@ -192,6 +192,8 @@ func sign_rect() -> Rect2i:
 
 ## 종이 서 있거나 승급하면 옮겨 올 칸인가 (건물 · 도로를 못 놓음, C-220)
 func keeps_for_bell(c: Vector2i) -> bool:
+	if crossroads.is_empty():  # 갈림길이 없는 옛 지도
+		return false
 	for i in range(_cross_index(maxi(open_stage, 1), open_sides), crossroads.size()):
 		if Rect2i(crossroads[i].position + BELL_AT, Vector2i(2, 2)).has_point(c):
 			return true
