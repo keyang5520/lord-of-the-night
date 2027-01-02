@@ -1540,7 +1540,7 @@ func _plant(t: TerritoryLogic, cells: Array) -> void:
 ## C-059 3장: 도구 바 「철거」 → 나무 칸 클릭 한 번 → 바로 빈 땅 + 나무 2
 ## C-236: 앞줄 그림의 칠해진 도트가 몸 다섯 점 중 셋 이상을 덮을 때만 가려짐 (그림 네모의 빈 모서리는 아님)
 func _test_body_covered(_scene: Control) -> void:
-	print("[C-236 사람은 몸이 정말 가려질 때만 흐려짐]")
+	print("[C-236 사람은 몸이 정말 가려질 때만 앞 그림이 뚫림]")
 	var layer: GDScript = load("res://scripts/territory/people_layer.gd")
 	var cs: float = 32.0
 	var art: float = cs / MapGrid.ART_CELL
@@ -1555,15 +1555,15 @@ func _test_body_covered(_scene: Control) -> void:
 	# 빈 모서리: 나무 그림 네모 왼쪽 위 구석 (투명)에 몸이 선 자리
 	var corner: Vector2 = tree_rect.position + Vector2(10, 26 * cs / 16.0)
 	_check(not PixelArt.opaque_at(tree, Vector2(1, 1)), "나무 그림 왼쪽 위 구석은 투명")
-	_check(not layer.body_covered(sprites, behind_at, corner, cs, art), "나무 그림의 빈 모서리에 선 사람은 안 가려짐 (투명도 1)")
+	_check(not layer.body_covered(sprites, behind_at, corner, cs, art), "나무 그림의 빈 모서리에 선 사람은 안 가려짐")
 	var trunk: Vector2 = Vector2(tree_rect.get_center().x, tree_rect.end.y - 4.0)
-	_check(layer.body_covered(sprites, behind_at, trunk, cs, art), "나무 바로 뒤 (줄기 · 잎 한가운데)는 가려짐 (0.65)")
+	_check(layer.body_covered(sprites, behind_at, trunk, cs, art), "나무 바로 뒤 (줄기 · 잎 한가운데)는 가려짐")
 	_check(not layer.body_covered(sprites, Vector2(5.5, 8.0), trunk, cs, art), "나무보다 앞줄에 서면 안 가려짐")
 	var house_rect := Rect2(Vector2(400, 100), Vector2(house.get_size()) * art)
 	var walls: Array[Dictionary] = [{"rect": house_rect, "foot": Rect2(Vector2(10, 5), Vector2(4, 4)), "tex": house, "key": 2}]
 	var wall_spot := Vector2(house_rect.get_center().x, house_rect.end.y - house_rect.size.y * 0.25)
-	_check(layer.body_covered(walls, Vector2(11.5, 6.0), wall_spot, cs, art), "건물 벽 바로 뒤에 선 사람은 가려짐 (0.65)")
-	_check(layer.BEHIND_ALPHA == 0.65 and layer.FADE_SECONDS == 0.25, "투명도 0.65 · 0.25초에 걸쳐")
+	_check(layer.body_covered(walls, Vector2(11.5, 6.0), wall_spot, cs, art), "건물 벽 바로 뒤에 선 사람은 가려짐")
+	_check(layer.HOLE_SECONDS == 0.25, "앞 그림의 구멍은 0.25초에 걸쳐 (모양은 ui_body_hole)")
 	_check(layer.body_covered(sprites, behind_at, corner, cs, art) == layer.body_covered(sprites, behind_at, corner, cs * 1.0, art), "몸은 발 자리에서 잰 18 × 25 도트라 영지민 · 동료 (시트 칸 크기)와 상관없이 같은 결과")
 
 

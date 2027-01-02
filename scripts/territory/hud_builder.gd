@@ -280,6 +280,7 @@ static func _map_layers(scene: TerritoryScene) -> void:
 	# 지도: 창 전체 (C-006)
 	scene.grid_view = GridView.new()
 	scene.grid_view.scene = scene
+	scene.grid_view.material = BodyHole.material()
 	scene.grid_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	scene.add_child(scene.grid_view)
 	scene.cellar = CellarView.new()  # 지하실 지도 (C-154): 영지 지도와 같은 자리, 들어갈 때만 보임

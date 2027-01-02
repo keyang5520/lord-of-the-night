@@ -17,12 +17,12 @@ static func _tex(file: String) -> Texture2D:
 
 
 ## 다 지은 집 하나 (집이 아니면 그림이 없어 안 그림). 밤 창 불빛 뒤에 불러야 닫힌 덧창이 불빛을 가림
-static func home(ci: CanvasItem, path: String, tex: Texture2D, rect: Rect2, tint: Color) -> void:
+static func home(ci: CanvasItem, path: String, tex: Texture2D, rect: Rect2, tint: Color, row: float = -1.0) -> void:
 	if path == "" or tex == null:
 		return
 	var over: Texture2D = _tex("%s_%s" % [tex.resource_path.get_file().get_basename(), path])
 	if over != null:
-		ci.draw_texture_rect(over, rect, false, tint)
+		BodyHole.paint(ci, over, rect, tint, row)
 
 
 ## 영주 집 문 앞 선물 (자애만). px = 도트 하나의 화면 크기

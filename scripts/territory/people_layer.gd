@@ -322,7 +322,6 @@ func _draw() -> void:
 	var gate: Vector2 = Vector2(lg.door(Logistics.CASTLE)) + Vector2(0.5, 0.5)
 	var lie_now: Dictionary = LieUi.now() if not scene.day_done else {}
 	var lie_key: String = LieUi.key_of(lie_now) if not lie_now.is_empty() else ""
-	_prune_fades()
 	_draw_ground_marks(t, grid, cs)
 	_draw_clear_marks(t, grid, cs)
 	if not scene.day_done:
@@ -409,6 +408,7 @@ func _draw() -> void:
 	_draw_bubbles(cs)
 	# 감독하는 동료 (C-052 · C-074): 그 건물로 걸어가 앞에 서 있음. 머리 위 표시 없음 (제복 · 자기 도트로 알아봄)
 	_draw_foremen(t, grid, cs, lg, seats)
+	_show_holes()
 	if scene.departure_shown() and not t.map.crossroads.is_empty() and scene.land_fx.is_empty():
 		_draw_torches(grid, cross, cs)
 	if t.gate.waiting() > 0 and not scene.day_done and scene.land_fx.is_empty():
@@ -1181,14 +1181,15 @@ static func object_anchor(t: TerritoryLogic, cell: Vector2i, ch: String) -> bool
 	return false
 
 ## 서 있는 사람 그림 하나 (발 = pos, 16×32 그림을 지도 배율대로, C-178 · 구울은 옛 그림 그대로). 그림이 없으면 동그라미.
-## 앞(아래 줄) 건물·나무 그림에 가려지는 자리면 반투명 + 외곽선 (C-008 2장)
+## 앞 (아래 줄) 건물 · 나무 그림에 가려지는 자리면 사람은 그대로 또렷하고, 앞 그림이 그 둘레만 뚫림 (_hole)
 ## 몸 다섯 점 (C-236, 발 자리에서 잰 도트: 폭 18 · 키 25): 머리 · 가슴 · 허리 · 양 어깨. 시트 칸 크기와 상관없음 (동료 칸 40×40은 위 · 옆이 빔)
 const BODY_POINTS: Array[Vector2] = [Vector2(0, -22), Vector2(0, -16), Vector2(0, -10), Vector2(-6, -17), Vector2(6, -17)]
 const BODY_DOTS := Vector2(18, 25)
-const BEHIND_ALPHA: float = 0.65
-const FADE_SECONDS: float = 0.25
-## 사람 열쇠 → {a 지금 투명도, ms 마지막으로 본 때}. 실제 시간으로 옮겨 감 (일시정지 중에도)
-var _fades: Dictionary = {}
+const HOLE_SECONDS: float = 0.25
+## 앞 그림에 뚫는 구멍 (BodyHole): 사람 열쇠 → {foot 발 (지도 원점에서), row 가려졌던 줄, open 열린 정도, ms, behind, seen} · 열쇠 없는 사람 것 · 이번에 넘긴 것
+var _holes: Dictionary = {}
+var _loose_holes: Array[Dictionary] = []
+var holes_shown: Array[Dictionary] = []
 
 ## 앞줄 그림에 몸이 가려졌나 (C-236): 몸 다섯 점 중 셋 이상이 앞줄 그림의 칠해진 도트에 덮임 (여러 그림이 나눠 가려도 합쳐 셈). 그림이 없으면 (색 상자) 네모로
 static func body_covered(sprites: Array[Dictionary], at: Vector2, foot: Vector2, cs: float, art: float) -> bool:
@@ -1212,24 +1213,44 @@ static func body_covered(sprites: Array[Dictionary], at: Vector2, foot: Vector2,
 				break
 	return hits >= 3
 
-## 가려짐 투명도를 목표 값으로 스르르 (C-236). 열쇠가 없으면 바로
-func _fade_alpha(fade_key: String, target: float) -> float:
-	if fade_key == "":
-		return target
-	var now: int = Time.get_ticks_msec()
-	var f: Dictionary = _fades.get(fade_key, {"a": target, "ms": now})
-	var dt: float = clampf(float(now - int(f.ms)) / 1000.0, 0.0, FADE_SECONDS)
-	f.a = move_toward(float(f.a), target, dt * (1.0 - BEHIND_ALPHA) / FADE_SECONDS)
-	f.ms = now
-	_fades[fade_key] = f
-	return float(f.a)
+## 사람이 선 자리의 구멍을 스르르 열고 닫음. 열쇠가 없으면 바로. 앞줄로 나온 사람도 다 닫힐 때까지는 가려졌던 줄로 셈
+func _hole(key: String, behind: bool, foot: Vector2, row: float) -> void:
+	if key == "":
+		if behind:
+			_loose_holes.append({"foot": foot, "row": row, "open": 1.0})
+		return
+	var h: Dictionary = _holes.get(key, {"open": 1.0 if behind else 0.0, "ms": Time.get_ticks_msec(), "row": row})
+	h.foot = foot - scene.grid_view.origin
+	h.behind = behind
+	h.seen = true
+	if behind:
+		h.row = row
+	_holes[key] = h
 
-## 한동안 안 그린 사람의 투명도 기억은 지움
-func _prune_fades() -> void:
+
+## 이번 프레임의 구멍을 지도에 넘김 (_draw 끝). 안 그린 사람 (집에 들어감)의 구멍도 그 자리에서 닫힘. 실제 시간으로 (일시정지 중에도)
+func _show_holes() -> void:
 	var now: int = Time.get_ticks_msec()
-	for key: String in _fades.keys():
-		if now - int(_fades[key].ms) > 1000:
-			_fades.erase(key)
+	var list: Array[Dictionary] = _loose_holes.duplicate()
+	_loose_holes.clear()
+	for key: String in _holes.keys():
+		var h: Dictionary = _holes[key]
+		var inside: bool = h.seen and h.behind
+		h.open = move_toward(float(h.open), 1.0 if inside else 0.0, float(now - int(h.ms)) / 1000.0 / HOLE_SECONDS)
+		h.ms = now
+		if float(h.open) > 0.0:
+			list.append({"foot": (h.foot as Vector2) + scene.grid_view.origin, "row": h.row, "open": h.open})
+		elif not h.seen:
+			_holes.erase(key)
+		h.seen = false
+	BodyHole.show(scene.grid_view.material as ShaderMaterial, list, scene.grid_view.art_scale())
+	holes_shown = list
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree() and scene != null and scene.grid_view.material != null:  # 컷신이 사람을 숨김
+		_holes.clear()
+		BodyHole.show(scene.grid_view.material as ShaderMaterial, [], scene.grid_view.art_scale())
 
 func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, facing: float = 1.0, look: int = 0, frame: int = 0, fade_key: String = "") -> void:
 	var sheet: Texture2D = PixelArt.walk_sheet(tex)
@@ -1241,7 +1262,7 @@ func _person(tex: Texture2D, pos: Vector2, cs: float, tint: Color, at: Vector2, 
 	var behind: bool = body_covered(scene.grid_view.sprites, at, pos, cs, scene.grid_view.art_scale())
 	if fade_key != "":
 		_behind[fade_key] = behind  # 누르는 자리가 다시 안 재게 (C-276)
-	tint.a *= _fade_alpha(fade_key, BEHIND_ALPHA if behind else 1.0)  # 몸이 정말 가려질 때만 살짝 흐리게, 스르르 (C-236)
+	_hole(fade_key, behind, pos, at.y)
 	if tex == null:
 		draw_circle(rect.get_center(), cs * 0.25, tint)
 	elif sheet != null or facing < 0.0:  # 네 방향 시트 · 왼쪽을 볼 땐 좌우를 뒤집어 그림

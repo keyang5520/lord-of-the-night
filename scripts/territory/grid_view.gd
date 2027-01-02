@@ -805,6 +805,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 			_draw_sink(it, fx)
 			continue
 		var entry: Dictionary = {"rect": it.rect, "key": it.key, "foot": Rect2(it.pos, it.size), "cell": it.cell, "tex": it.tex, "thing": it.get("thing", Vector2i(-1, -1)), "solid": String(it.kind) != "building" or int(it.b.days_left) == 0, "open": String(it.kind) == "building" and String(it.b.id) == "training_yard"}
+		var row: float = -1.0 if bool(entry.open) else (entry.foot as Rect2).end.y  # 뒤에 선 사람 둘레가 뚫리는 그림 (BodyHole). 바닥만 있는 마당은 아님
 		var alpha: float = 1.0
 		if focus.size != Vector2.ZERO and covers(entry, focus, focus_screen):
 			alpha = SEE_THROUGH
@@ -814,9 +815,9 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 				if it.tex != null:
 					if hidden > 0.0 and (it.thing as Vector2i).x >= 0 and t.base_ground(it.thing) == "F":  # 진짜 나무는 남음: 어두운 색 → 제 색 (C-308)
 						var lit: float = lerpf(1.0, REAL_TREE_DARK, hidden)
-						draw_texture_rect(it.tex, it.rect, false, Color(lit * 0.9, lit, minf(lit * 1.15, 1.0), alpha))
+						BodyHole.paint(self, it.tex, it.rect, Color(lit * 0.9, lit, minf(lit * 1.15, 1.0), alpha), row)
 					else:  # 돌 · 무너진 담: 위의 숲 나무가 꺼지면서 드러남
-						draw_texture_rect(it.tex, it.rect, false, Color(0.55, 0.75, 1.0, alpha * (1.0 - hidden)) if it.get("vein", false) else Color(1, 1, 1, alpha * (1.0 - hidden)))
+						BodyHole.paint(self, it.tex, it.rect, Color(0.55, 0.75, 1.0, alpha * (1.0 - hidden)) if it.get("vein", false) else Color(1, 1, 1, alpha * (1.0 - hidden)), row)
 			"building":
 				var b: Dictionary = it.b
 				var data: BuildingData = TerritoryLogic.building_data(b.id)
@@ -824,13 +825,13 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 					alpha = minf(alpha, 0.4)  # 옮기는 중인 원래 건물은 반투명 (C-072)
 				var tint := Color.WHITE
 				tint.a = (1.0 if b.days_left == 0 else (0.3 if t.is_pending_site(b) else 0.5)) * alpha
-				_draw_item(it, tint)  # 예비 현장은 더 흐리게 (C-081)
+				_draw_item(it, tint, row)  # 예비 현장은 더 흐리게 (C-081)
 				if b.days_left == 0 and not scene.dark_homes.has(int(b.uid)):
-					NightLights.draw(self, it.tex, it.rect, tint.a)  # 밤 창 불빛 (모두 잠든 집은 꺼짐)
+					NightLights.draw(self, it.tex, it.rect, tint.a, row)  # 밤 창 불빛 (모두 잠든 집은 꺼짐)
 				elif scene.shut_homes.has(int(b.uid)):
-					NightLights.snuff(self, it.tex, it.rect, tint.a)
+					NightLights.snuff(self, it.tex, it.rect, tint.a, row)
 				if b.days_left == 0:
-					VillageMood.home(self, RulePath.of(t), it.tex, it.rect, tint)  # 자애 열린 덧창 · 공포 마늘
+					VillageMood.home(self, RulePath.of(t), it.tex, it.rect, tint, row)  # 자애 열린 덧창 · 공포 마늘
 				var rect: Rect2 = it.rect
 				if b.id == "fountain" and it.tex == null:  # 분수대 (C-084, 도형): 회색 돌 네모 + 가운데 파란 물 (솟는 물은 사람 층 _draw_props)
 					draw_rect(rect, Color(0.5, 0.5, 0.52, alpha))
@@ -857,7 +858,7 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 					_draw_order_badge(t.orders, _draw_work_bar(rect, SmithyWork.order_progress(t, scene.order_end())))
 			"ruin":
 				var r: Dictionary = it.ruin
-				_draw_item(it, Color(1, 1, 1, alpha * (1.0 - hidden)))
+				_draw_item(it, Color(1, 1, 1, alpha * (1.0 - hidden)), row)
 				var plot: bool = r.get("plot", false)  # 헐린 집터는 뒤질 것이 없으니 「(빈)」도 없음 (C-343)
 				var mark: String = "" if plot or ClearWork.searches_left(t, r.id) > 0 else " (빈)"
 				if scene.selected_ruin == r.id or mark != "" or Rect2i(Vector2i(r.x, r.y), Vector2i(it.size)).has_point(scene.hover_cell):
@@ -868,16 +869,16 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 					if it.size == TerritoryScene.SIGN_CELLS and scene.departure_shown():  # 나갈 시간: 이정표는 밤 색을 되돌려 제 색으로 (C-253)
 						var sky: Color = modulate
 						lit = Color(1.0 / maxf(sky.r, 0.2), 1.0 / maxf(sky.g, 0.2), 1.0 / maxf(sky.b, 0.2), alpha)
-					_draw_item(it, lit)
+					_draw_item(it, lit, row)
 				if it.tex != null and it.size.x > 2.0 and (t.map.portal_rect().has_point(scene.hover_cell) or (t.map.sign_rect().has_point(scene.hover_cell) and t.building_at(scene.hover_cell).is_empty())):
 					tags.append([(it.rect as Rect2).position + Vector2(1, -12), "갈림길 → 밤 사냥", Color(1.0, 0.88, 0.6)])
 			"bell":
 				if fx.is_empty() or float(fx.cross) > 0.0:
-					_draw_item(it, Color(1, 1, 1, alpha))
+					_draw_item(it, Color(1, 1, 1, alpha), row)
 				if t.map.bell_rect().has_point(scene.hover_cell) and t.gate.waiting() == 0:  # 기다리는 사람이 있으면 사람 층이 이름표를 늘 띄움
 					tags.append([(it.rect as Rect2).position + Vector2(1, -12), "면접 종 (기다리는 사람 없음)", Color(1.0, 0.88, 0.6)])
 			"portal":
-				_draw_item(it, Color(1, 1, 1, alpha))
+				_draw_item(it, Color(1, 1, 1, alpha), row)
 				if Rect2(it.pos, it.size).has_point(Vector2(scene.hover_cell)):
 					tags.append([(it.rect as Rect2).position + Vector2(1, 1), "포탈 → 사냥 맵", Color(0.85, 0.75, 1.0)])
 			"castle":
@@ -888,8 +889,8 @@ func _draw_items(t: TerritoryLogic, s: float, fx: Dictionary, items: Array[Dicti
 						NightLights.draw(self, it.tex, it.rect, alpha)
 					sprites.append(entry)
 					continue
-				_draw_item(it, Color(1, 1, 1, alpha))
-				NightLights.draw(self, it.tex, it.rect, alpha)  # 밤 창 불빛
+				_draw_item(it, Color(1, 1, 1, alpha), row)
+				NightLights.draw(self, it.tex, it.rect, alpha, row)  # 밤 창 불빛
 				if board_hover and scene.tool_mode == TerritoryScene.Mode.SELECT:  # 눌리는 표시 (C-336): 게시판 테두리 + 이름표
 					var board: Rect2 = board_rect(t)
 					draw_rect(board, Color(1.0, 0.85, 0.3, 0.9), false, 2.0)
@@ -967,11 +968,11 @@ func _item_rect(it: Dictionary) -> Rect2:
 	return sprite_rect(tex, it.pos, it.size)
 
 ## 바닥 w×h칸에 서는 그림 하나 (없으면 색 상자)
-func _draw_item(it: Dictionary, tint: Color) -> void:
+func _draw_item(it: Dictionary, tint: Color, row: float) -> void:
 	if it.tex == null:
 		draw_rect(it.rect, it.fallback * tint)  # 색 · 투명도 둘 다 곱함 (흰색이면 그대로)
 	else:
-		draw_texture_rect(it.tex, it.rect, false, tint)
+		BodyHole.paint(self, it.tex, it.rect, tint, row)
 
 ## 그림 위에 읽히게: 검은 바탕 + 작은 글자
 func _tag(pos: Vector2, text: String, color: Color) -> void:

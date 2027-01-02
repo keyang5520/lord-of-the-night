@@ -26,8 +26,8 @@ static func light_of(tex: Texture2D) -> Texture2D:
 	return _lights[tex]
 
 
-## 건물 하나의 불빛: 건물 그림 바로 뒤에 부름 (앞 건물이 뒤 건물 불빛을 가리게)
-static func draw(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0) -> void:
+## 건물 하나의 불빛: 건물 그림 바로 뒤에 부름 (앞 건물이 뒤 건물 불빛을 가리게). row = 그 건물의 바닥 줄 (사람 둘레를 같이 뚫음, BodyHole)
+static func draw(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0, row: float = -1.0) -> void:
 	var k: float = amount(ci.modulate) * alpha
 	var light: Texture2D = light_of(tex) if k > 0.01 else null
 	if light == null:
@@ -37,14 +37,14 @@ static func draw(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0
 	var pool_h: float = rect.size.x * 0.34
 	ci.draw_texture_rect(_pool_texture(), Rect2(rect.position.x - rect.size.x * 0.12, rect.end.y - 1.0, rect.size.x * 1.24, pool_h), false,
 		Color(GLOW.r * undo.r, GLOW.g * undo.g, GLOW.b * undo.b, 0.42 * k))
-	ci.draw_texture_rect(light, rect, false, Color(undo.r, undo.g, undo.b, k))
+	BodyHole.paint(ci, light, rect, Color(undo.r, undo.g, undo.b, k), row)
 
 
 ## 숨죽인 집의 꺼진 창문 (RaidEve): 건물 그림의 노란 창을 어둡게 덮음. 낮에도 꺼진 티가 남
-static func snuff(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0) -> void:
+static func snuff(ci: CanvasItem, tex: Texture2D, rect: Rect2, alpha: float = 1.0, row: float = -1.0) -> void:
 	var light: Texture2D = light_of(tex)
 	if light != null:
-		ci.draw_texture_rect(light, rect, false, Color(0.2, 0.17, 0.3, alpha))
+		BodyHole.paint(ci, light, rect, Color(0.2, 0.17, 0.3, alpha), row)
 
 
 ## 하늘빛이 눈에 띄게 바뀌었으면 지도를 다시 그림 (불빛 세기가 따라가게)
