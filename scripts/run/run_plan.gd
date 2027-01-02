@@ -61,6 +61,6 @@ extends Resource
 @export var decrees: Dictionary = {
 	"festival": {"name": "축제 선포", "text": "영지민 기분 +15", "mood": 15},
 	"levy": {"name": "징발령", "text": "판자 · 벽돌 +40", "plank": 40, "brick": 40},
-	"amnesty": {"name": "사면령", "text": "의심 −15", "suspicion": -15},
+	"amnesty": {"name": "사면령", "text": "의심 −15", "suspicion": -15, "open": {"text": "공포 −10", "scale": 10}},
 	"night_march": {"name": "야간 행군령", "text": "오늘 밤 +2시간 (해 질 녘에 씀)", "night_minutes": 120},
 }

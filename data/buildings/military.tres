@@ -16,12 +16,12 @@ unlock_stage = 3
 talent_slot = true
 fit_job = "guard_captain"
 fit_companion = "가렛"
-effect_text = "보복 공격 방어 +30"
+effect_text = "은빛 행렬을 막는 힘 +2 · 포로 탈옥이 줄어듦"
 category = "special"
 slots_owner = 1
 worker = "교관"
-purpose = "보복 공격을 더 잘 막음"
-tooltip = PackedStringArray("라이벌 보복 공격 방어 +30")
+purpose = "병사 한 무리를 변경의 땅에 보냄"
+tooltip = PackedStringArray("은빛 행렬을 막는 힘 +2 (날마다 한 땅)", "포로가 덜 달아남")
 max_level = 3
 upgrade_items = Array[Dictionary]([{
 "hide": 2,

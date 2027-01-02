@@ -41,7 +41,7 @@ static func fits(t: TerritoryLogic) -> Array[String]:
 			continue
 		var built: bool = t.buildings.any(func(b: Dictionary) -> bool: return String(b.id) == id)
 		var data: BuildingData = TerritoryLogic.building_data(id)
-		if built or (data != null and not TerritoryLogic.build_hidden(id) and data.unlock_stage <= t.stage and t.unlocks.is_open(id)):
+		if built or (data != null and not t.hides(id) and t.stage_ok(data) and t.unlocks.is_open(id)):
 			list.append(id)
 	return list
 

@@ -142,13 +142,13 @@ static func _number(text: String) -> int:
 static func grant_blueprint(t: TerritoryLogic, roll: RandomNumberGenerator, want: String = "") -> String:
 	t.last_blueprint_bonus = ""
 	if want != "" and blueprint_useful(t, want):
-		_take_blueprint(t, want)
+		take_blueprint(t, want)
 		return want
 	var options: Array[String] = blueprint_options(t)
 	if options.is_empty():
 		return ""
 	var got: String = options[roll.randi_range(0, options.size() - 1)]
-	_take_blueprint(t, got)
+	take_blueprint(t, got)
 	return got
 
 
@@ -171,7 +171,7 @@ static func blueprint_options(t: TerritoryLogic) -> Array[String]:
 
 
 ## 설계도를 받음 → 재료 · 짓기 목록에 열림 · 아침 알림 (C-307)
-static func _take_blueprint(t: TerritoryLogic, id: String) -> void:
+static func take_blueprint(t: TerritoryLogic, id: String) -> void:
 	t.blueprints.append(id)
 	_give_blueprint_mats(t, id)
 	t.unlocks.note_blueprint(id)

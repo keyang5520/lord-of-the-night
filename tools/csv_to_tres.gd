@@ -731,6 +731,9 @@ func _make_card(row: Dictionary) -> void:
 	card.value = float(row.value) if row.value != "" else 0.0
 	card.value2 = float(row.value2) if row.value2 != "" else 0.0
 	card.effect_text = row.effect
+	card.open_value = float(row.open_value) if row.open_value != "" else 0.0
+	card.open_value2 = float(row.open_value2) if row.open_value2 != "" else 0.0
+	card.open_text = row.open_effect
 	_save(card, "res://data/cards/%s.tres" % card.id)
 
 

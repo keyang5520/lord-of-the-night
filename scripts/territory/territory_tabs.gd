@@ -726,7 +726,7 @@ func _open_chips() -> void:
 				if entry[0] == id:
 					on = (entry[2] as Array).any(func(b: String) -> bool:
 						var data: BuildingData = TerritoryLogic.building_data(b)
-						return data != null and not TerritoryLogic.build_hidden(b) and data.unlock_stage <= _t.stage and _t.unlocks.is_open(b) and (not data.blueprint or _t.blueprints.has(b)))
+						return data != null and not _t.hides(b) and _t.stage_ok(data) and _t.unlocks.is_open(b) and (not data.blueprint or _t.blueprints.has(b)))
 		var button: Button = _dock_buttons[id]
 		if on and _chips_open.has(id) and button.is_inside_tree():
 			button.modulate = Color(1.7, 1.6, 1.1)
@@ -757,12 +757,12 @@ func _sync_chips() -> void:
 			continue
 		for b: String in entry[2]:
 			var data: BuildingData = TerritoryLogic.building_data(b)
-			if data == null or TerritoryLogic.build_hidden(b) or (_t.old_gate and b == "portal") or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
+			if data == null or _t.hides(b) or (_t.old_gate and b == "portal") or (data.blueprint and chip != "blueprint" and not _t.blueprints.has(b)):
 				continue
 			if not _t.unlocks.is_open(b) and not _t.unlocks.is_next(data, _t):
 				continue  # 카드 줄에 안 보이는 건물은 세지 않음
 			all_n += 1
-			if data.unlock_stage <= _t.stage and _t.build_lock(b) == "":
+			if _t.stage_ok(data) and _t.build_lock(b) == "":
 				open_n += 1
 	_panel_note.text = "지을 수 있는 것 %d / %d" % [open_n, all_n]
 
@@ -892,13 +892,13 @@ func _fill_build(box: Container) -> void:
 	var locked_ids: Array[String] = []
 	for id: String in ids:
 		var data: BuildingData = TerritoryLogic.building_data(id)
-		if data == null or TerritoryLogic.build_hidden(id) or (_t.old_gate and id == "portal"):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
+		if data == null or _t.hides(id) or (_t.old_gate and id == "portal"):  # 지도 능력을 꺼 둔 동안 (C-205) 박쥐 둥지는 목록에 없음
 			continue
 		if not _t.unlocks.is_open(id) and not _t.unlocks.is_next(data, _t):
 			continue  # 열림 사슬 (C-148): 회색 칸은 「다음 고리」만
 		if data.blueprint and chip != "blueprint" and not _t.blueprints.has(id):
 			continue  # 설계도 칩 밖 설계도 건물 (상점): 설계도가 들어오기 전엔 회색 칸도 없음 (C-177)
-		if data.unlock_stage <= _t.stage and _t.build_lock(id) == "":
+		if _t.stage_ok(data) and _t.build_lock(id) == "":
 			open_ids.append(id)
 		elif locked_ids.size() < LOCKED_SHOWN:
 			locked_ids.append(id)

@@ -19,7 +19,7 @@ func pushed_back(minutes: int) -> void:
 	_n().spend(minutes)
 	if (_n().pins.get(_n().site, {}) as Dictionary).has("lamp"):  # 2막: 등 앞까지는 갔음
 		_n().flags[Flags.ACT2_TRIED] = true
-	elif String((_n().pins.get(_n().site, {}) as Dictionary).get("kind", "")) in ["land_guard", "land_lord"]:
+	elif String((_n().pins.get(_n().site, {}) as Dictionary).get("kind", "")) in ["land_guard", "land_lord", "land_raid", "fortress"]:
 		_n().flags[Flags.ACT2_FOUGHT] = true
 	_n().message.emit("새벽빛에 밀려 물러났다. 그 무리는 제자리에 있다. (밤 시간 +%s)" % NightMapLogic.duration_text(minutes))
 
@@ -41,11 +41,15 @@ func lost(pin: Dictionary, at: String, routs: bool) -> void:
 		"lamp":
 			night.flags[Flags.ACT2_TRIED] = true
 		"land_raid":
+			night.flags[Flags.ACT2_FOUGHT] = true
 			_back_home(String(Act2Plan.SAID.raid_lost if bool(pin.get("keep", false)) else Act2Plan.SAID.retake_lost))
 		"fortress":
-			night.flags[Flags.ACT2_EASED] = int(night.flags.get(Flags.ACT2_EASED, 0)) + 1  # 질 때마다 다음 밤이 조금 쉬워짐
+			night.flags[Flags.ACT2_FALLS] = int(night.flags.get(Flags.ACT2_FALLS, night.flags.get(Flags.ACT2_EASED, 0))) + 1
+			var dimmer: bool = Act2Plan.fort_light(night.flags) > Act2Plan.EASE_TO  # 밝아진 요새만 질 때마다 어두워짐 (일부러 져서 0까지 가지는 못함)
+			if dimmer:
+				night.flags[Flags.ACT2_EASED] = int(night.flags.get(Flags.ACT2_EASED, 0)) + 1
 			night.flags[Flags.ACT2_FELL] = true  # 값은 새벽에 (Act2Plan._fort_toll)
-			_back_home(String(Act2Plan.SAID.fort_lost))
+			_back_home(String(Act2Plan.SAID.fort_lost) % (String(Act2Plan.SAID.fort_dimmer) if dimmer else ""))
 		"land_guard", "land_lord":  # 2막 결판: 그 밤은 끝, 다음 밤 다시 (세 번째면 접어 둔 땅)
 			night.flags[Flags.ACT2_FOUGHT] = true
 			var last: bool = int(night.flags.get(Flags.ACT2_LOST + String(pin.land), 0)) + 1 >= Act2Plan.DUEL_TRIES
@@ -106,7 +110,7 @@ func won(pin: Dictionary, at: String, minutes: int, rounds: int = 1) -> void:
 		if pin.kind == "fortress":  # 판 사이 숨 고르기. 져도 다음 밤은 진 판부터
 			night.flags[Flags.ACT2_FORT_AT] = int(pin.index)
 			night.party_heal_pct += Act2Plan.fort_rest(night.flags)
-			night.message.emit(String(Act2Plan.FORT.between[int(pin.index) - 1]))
+			night.message.emit(Act2Plan.fort_between(night.flags, int(pin.index) - 1))
 		return
 	if pin.kind == "core":
 		_won_core(pin, at)
@@ -204,12 +208,14 @@ func _clear_pin(pin: Dictionary, at: String) -> void:
 			else:
 				_won_lamp(String(pin.lamp), at)
 		"land_raid":
+			var keep: bool = bool(pin.get("keep", false))  # 아니면 되찾기
 			if bool(pin.get("lamp_lost", false)):
+				night.flags[Flags.ACT2_FOUGHT] = true
 				night.message.emit(String(Act2Plan.SAID.lamp_taken))
 			else:
 				night.flags[Flags.ACT2_RAID + String(pin.land)] = true
-				night.message.emit(String(Act2Plan.MARCH.raid_won))
-			_back_home(String(Act2Plan.MARCH.raid_home))
+				night.message.emit(String(Act2Plan.MARCH.raid_won if keep else Act2Plan.SAID.retake_won))
+			_back_home(String(Act2Plan.MARCH.raid_home if keep else Act2Plan.SAID.retake_home))
 		"fortress":
 			night.flags[Flags.ACT2_DONE] = true
 			night.story_pending = Act2Plan.ENDING

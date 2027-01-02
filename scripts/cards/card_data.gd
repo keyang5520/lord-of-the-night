@@ -27,6 +27,10 @@ const TAG_ICONS: Dictionary = {"blood": "🩸", "prosperity": "⚒", "shadow": "
 ## 두 번째 수치 (대가 · 조건 · 둘째 효과). 「+」에도 그대로
 @export var value2: float = 0.0
 @export_multiline var effect_text: String = ""
+## 2막, 정체가 드러난 뒤의 뜻 ("" = 그대로): 첫 수치 · 둘째 수치 · 글
+@export var open_value: float = 0.0
+@export var open_value2: float = 0.0
+@export_multiline var open_text: String = ""
 
 
 func tag_text() -> String:

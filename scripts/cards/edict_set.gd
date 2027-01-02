@@ -24,6 +24,8 @@ var plus: Array[String] = []
 ## 서재에서 넓힌 서랍 칸 수
 var drawer_bought: int = 0
 var plus_mult: float = 1.5
+## 2막: 정체가 드러남 → 의심에 기대던 칙령이 새 뜻으로 (저장 안 함, SecretLogic.revealed가 넣어 줌)
+var revealed: bool = false
 ## 오늘 건 칙령 id → 건 때 (게임 분) · 마지막으로 내린 날과 때와 칙령
 var hung: Dictionary = {}
 var down_day: int = -1
@@ -92,13 +94,27 @@ func is_plus(card_id: String) -> bool:
 func value(card_id: String) -> float:
 	var n: int = copies(card_id)
 	var card: CardData = load_card(card_id) if n > 0 else null
-	return card.value * (plus_mult if is_plus(card_id) else 1.0) * n if card != null else 0.0
+	return (card.open_value if changed(card) else card.value) * (plus_mult if is_plus(card_id) else 1.0) * n if card != null else 0.0
 
 
 ## 효과 둘째 수치 (조건 · 대가 · 둘째 효과, 「+」 안 받음). 안 걸었으면 0
 func value2(card_id: String) -> float:
 	var card: CardData = load_card(card_id) if has(card_id) else null
-	return card.value2 if card != null else 0.0
+	if card == null:
+		return 0.0
+	return card.open_value2 if changed(card) else card.value2
+
+
+## 정체가 드러나 뜻이 바뀐 칙령인가
+func changed(card: CardData) -> bool:
+	return revealed and card.open_text != ""
+
+
+## 지금 뜻의 카드 글
+func text_of(card: CardData) -> String:
+	if card == null:
+		return ""
+	return card.open_text if changed(card) else card.effect_text
 
 
 ## 태그별 장수 (거울은 복사한 카드의 태그)

@@ -489,7 +489,7 @@ func sprite_cell(pos: Vector2) -> Vector2i:
 
 ## 흙길 (C-210, 꾸미기): 영주 집 앞 → 갈림길. 건물 · 깐 도로 · 나무가 있는 칸은 그쪽이 덮음. 숲속 길은 숲 그림에 있음
 func _draw_trail(t: TerritoryLogic, view: Rect2i, fx: Dictionary) -> void:
-	var path: Dictionary = LandArt.trail(t.map, t.stage)
+	var path: Dictionary = LandArt.trail(t.map, t.stage, t.map.open_sides)
 	var fill := func(r: Rect2, col: Color) -> void: draw_rect(r, col)
 	var area: Rect2i = view.grow(1)
 	for c: Vector2i in path:
@@ -497,7 +497,7 @@ func _draw_trail(t: TerritoryLogic, view: Rect2i, fx: Dictionary) -> void:
 			RoadArt.paint(fill, cell_rect(Vector2(c)), "dirt", c, func(dir: Vector2i) -> bool: return path.has(c + dir))
 
 func _draw_forest(t: TerritoryLogic) -> void:
-	var tex: Texture2D = LandArt.forest(t.map, t.stage)
+	var tex: Texture2D = LandArt.forest(t.map, t.stage, t.map.open_sides)
 	if tex != null:
 		draw_texture_rect(tex, cell_rect(-Vector2.ONE * LandArt.EDGE, Vector2(tex.get_size()) / LandArt.CELL), false)
 
@@ -521,29 +521,32 @@ static func wave_distance(t: TerritoryLogic, cell: Vector2) -> float:
 	var off: Vector2 = cell + Vector2(0.5, 0.5) - t.castle_center()
 	return Vector2(off.x / WAVE_WIDE, off.y).length()
 
+## 이 연출에서 새로 열리는 칸인가 (승급 · 2막에 얻은 땅 쪽)
+static func is_new(t: TerritoryLogic, cell: Vector2i, fx: Dictionary) -> bool:
+	return t.map.opens(cell, t.stage) and not t.map.opens(cell, int(fx.from), fx.get("sides", []))
+
 ## 아직 숲으로 덮인 정도 (1 = 그대로 숲, 0 = 다 열림). 새로 열리는 칸만
 static func veil(t: TerritoryLogic, cell: Vector2i, fx: Dictionary) -> float:
-	if t.map.land_stage(cell) <= int(fx.from):
+	if not is_new(t, cell, fx):
 		return 0.0
 	return 1.0 - clampf((wave_at(fx) - wave_distance(t, Vector2(cell))) / WAVE_SOFT, 0.0, 1.0)
 
 ## 승급 연출 (C-308): 옛 숲 바닥 — 새로 열리는 칸에 veil 투명도로 (솟는 그림들보다 먼저). 아직 안 열리는 바깥 숲은 옛 그림이 새 그림 위에서 서서히 사라짐
 func _draw_old_forest(t: TerritoryLogic, fx: Dictionary, view: Rect2i) -> void:
 	var floor_tex: Texture2D = fx.get("floor")
-	var old: Texture2D = LandArt.forest(t.map, int(fx.from))
+	var old: Texture2D = LandArt.forest(t.map, int(fx.from), fx.get("sides", []))
 	var size_px := Vector2(LandArt.CELL, LandArt.CELL)
 	var map_size: Vector2i = t.map.size()
 	var fade: float = 1.0 - float(fx.t)
 	for y in range(maxi(view.position.y, -LandArt.EDGE), mini(view.end.y, map_size.y + LandArt.EDGE)):
 		for x in range(maxi(view.position.x, -LandArt.EDGE), mini(view.end.x, map_size.x + LandArt.EDGE)):
 			var cell := Vector2i(x, y)
-			var at: int = t.map.land_stage(cell)
 			var region := Rect2(Vector2(cell + Vector2i.ONE * LandArt.EDGE) * LandArt.CELL, size_px)
-			if at == t.stage:
+			if is_new(t, cell, fx):
 				var v: float = veil(t, cell, fx)
 				if v > 0.0 and floor_tex != null:
 					draw_texture_rect_region(floor_tex, cell_rect(Vector2(cell)), region, Color(1, 1, 1, v))
-			elif (at <= 0 or at > t.stage) and fade > 0.0 and old != null:
+			elif fade > 0.0 and old != null and not t.map.opens(cell, t.stage):
 				draw_texture_rect_region(old, cell_rect(Vector2(cell)), region, Color(1, 1, 1, fade))
 
 ## 꺼지는 나무 한 그루 (C-308): 떨다가 (좌우 1도트) 아래부터 잘려 땅속으로 (좌우 2도트) + 발밑 흙먼지 5개
@@ -579,12 +582,12 @@ func _draw_reveal(t: TerritoryLogic, fx: Dictionary, view: Rect2i) -> void:
 	for y in range(maxi(view.position.y, 0), mini(view.end.y, t.map.size().y)):
 		for x in range(maxi(view.position.x, 0), mini(view.end.x, t.map.size().x)):
 			var cell := Vector2i(x, y)
-			if t.map.land_stage(cell) != t.stage:
+			if not is_new(t, cell, fx):
 				continue
 			var v: float = veil(t, cell, fx)
 			if v > 0.0 and v < 1.0:
 				draw_rect(cell_rect(Vector2(cell)), Color(1.0, 0.9, 0.6, 0.4 * sin(v * PI)))
-	if float(fx.t) > 0.0 and float(fx.t) < 1.0:
+	if bool(fx.get("ring", true)) and float(fx.t) > 0.0 and float(fx.t) < 1.0:
 		var center: Vector2 = cell_to_screen(t.castle_center())
 		var r: float = wave_at(fx) * zoom_px
 		var ring: PackedVector2Array = []

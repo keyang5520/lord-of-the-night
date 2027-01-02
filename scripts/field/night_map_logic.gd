@@ -1411,7 +1411,7 @@ func role_note(site_id: String) -> String:
 		"gate":
 			return "문지기 — 쓰러뜨렸다 (안쪽 길 열림)" if gate_cleared(String(s.realm)) else "문지기의 자리 — 쓰러뜨려야 안쪽으로 지나갈 수 있음"
 		"core":
-			return "핵심부 — %s의 자리 (%s)" % [String(((map.finale as Dictionary).get(String(s.realm), {}) as Dictionary).get("lord", "이 영지 주인")), "여기서 이기면 남작의 밤이 끝난다" if String(s.realm) == ACT1_FINALE_REALM else "2막에 열림"]
+			return "핵심부 — %s의 자리 (%s)" % [String(((map.finale as Dictionary).get(String(s.realm), {}) as Dictionary).get("lord", "이 영지 주인")), "여기서 이기면 남작의 밤이 끝난다" if String(s.realm) == ACT1_FINALE_REALM else "아직 열리지 않음"]
 	return ""
 
 

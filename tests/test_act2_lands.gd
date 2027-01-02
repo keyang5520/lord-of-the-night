@@ -179,7 +179,7 @@ func _test_story() -> void:
 	Act2Plan._harvest(run, [] as Array[String])
 	var half: int = run.territory.amount_of("stone") - stone
 	_check(Act2Plan.card_act(run, "south", "keep:" + mate) != "" and not run.can_go_out(mate) and not run.hunter_party_ids().has(mate), "지킴이는 사냥에 못 나감")
-	_check(run.hunter_slots() == maxi(slots - 1, mini(slots, 3)), "데려갈 칸 %d → %d (셋 아래로는 안 줆)" % [slots, run.hunter_slots()])
+	_check(run.hunter_slots() == maxi(slots - 1, mini(slots, 2)), "데려갈 칸 %d → %d (둘 아래로는 안 줆)" % [slots, run.hunter_slots()])
 	stone = run.territory.amount_of("stone")
 	Act2Plan._harvest(run, [] as Array[String])
 	_check(half == 6 and run.territory.amount_of("stone") - stone == 18, "지킴이가 있으면 재료가 세 배 (%d → %d)" % [half, run.territory.amount_of("stone") - stone])

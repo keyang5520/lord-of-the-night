@@ -3180,7 +3180,7 @@ func _gain_blood(amount: int) -> void:
 ## 본 사람 적들: 굳었다가 달아남
 ## 공개 뒤: 본 사람 적 하나가 팔을 들고, 손이 닿은 자리에서 가장 가까운 어둠에 횃불을 던짐 (떨어질 자리는 미리 보임)
 func _answer_with_fire(seen: Array[DarkUnit]) -> void:
-	if (defense_mode and wave_offset + wave_index < 1) or _throw_wait > 0.0 or flares.size() >= dark.reveal_flares:
+	if (defense_mode and wave_offset + wave_index < 1) or _throw_wait > 0.0 or flares.size() >= maxi(dark.reveal_flares - int(edicts.get("fewer_torches", 0)), 1):  # 칙령 「철의 통금」
 		return
 	var spot: Vector2 = _near_dark(lord_spot)
 	if spot == Vector2.INF:
@@ -3192,7 +3192,7 @@ func _answer_with_fire(seen: Array[DarkUnit]) -> void:
 			_thrown = flares[-1]
 			_thrown.life = dark.reveal_life  # 내버려 두면 오래, 넓게 어둠을 빼앗음
 			_thrown.radius = dark.reveal_radius
-			_throw_wait = dark.flare_cooldown
+			_throw_wait = dark.flare_cooldown * (1.0 + float(edicts.get("slow_torches", 0.0)) / 100.0)  # 칙령 「공범의 마을」
 			_torch_wave = wave_index
 			_torch_wait = 0.0
 			skill_felt.emit(unit, "startle", "횃불을 든다!")

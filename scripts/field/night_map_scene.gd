@@ -1693,6 +1693,12 @@ func _show_pin() -> void:
 			_open_gate()
 			return
 		options = [{"id": "gate", "label": "성문 앞에 선다", "enabled": true}]
+	if pin.has("land_after") and not _view_only:  # 2막 결판 뒤: 점령 / 동맹은 화면 가득
+		_land_choice = LandChoice.new()
+		_land_choice.setup(String(pin.land_after), options)
+		_land_choice.picked.connect(_press_option)
+		add_child(_land_choice)
+		return
 	_pin_panel.visible = true
 	if _wide_pin(pin, options):
 		_show_wide_pin(pin, options)
@@ -1865,7 +1871,14 @@ static func _legend() -> String:
 	return "\n".join(lines)
 
 
+## 2막: 점령 / 동맹을 고르는 화면 (없으면 null)
+var _land_choice: LandChoice
+
+
 func _clear_pin_box() -> void:
+	if is_instance_valid(_land_choice):
+		_land_choice.queue_free()
+	_land_choice = null
 	_pin_panel.visible = false
 	_lay_pin_panel(false)
 	_hide_here()
