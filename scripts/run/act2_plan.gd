@@ -1,6 +1,6 @@
 class_name Act2Plan
 extends RefCounted
-## 2막 앞부분의 진행 (시험판, docs/changes/act2-start.md): 아침 장면 · 땅 고르기 · 등 훔치기 · 결판 (경비전 → 주인전) · 점령과 동맹 · 할 일 줄.
+## 2막의 진행 (본편 · 시험판 같음, docs/changes/act2-start.md): 아침 장면 · 땅 고르기 · 등 훔치기 · 결판 (경비전 → 주인전) · 점령과 동맹 · 할 일 줄.
 ## 상태는 모두 런 깃발 (Flags.ACT2_*)에 있어 저장이 저절로 됨. 날짜가 아니라 한 일로 셈.
 ## 땅과 글은 data/text/act2_plan.json. 땅 하나의 차례: 고름 → 등 (훔침 · 못 훔침) → 결판 (open → guard → won, 세 번 놓치면 folded) → 점령 · 동맹
 
@@ -139,10 +139,10 @@ static func pick(run: RunState, realm: String) -> String:
 	return String(SAID.picked) % [String(land(realm).short), String(land(realm).start_name)] + String(land(realm).get("near_said", ""))
 
 
+## 이야기가 여는 거점이라 성의 포탈이 부서져 있었으면 같이 다 고친 것으로 (sync_portal): 2막의 먼 길은 걸어서는 하룻밤에 못 감
 static func _open_base(run: RunState, at: String) -> void:
-	if run.field_flags.has(Flags.GATE_FIXED) or (run.territory != null and run.territory.gate_whole()):
-		run.field_flags[Flags.BASE_OPEN + at] = true
-		run.sync_portal()
+	run.field_flags[Flags.BASE_OPEN + at] = true
+	run.sync_portal()
 
 
 ## 오늘 밤 나갈 곳: 등은 7칸 마을, 결판은 14칸 거점, 할 일이 없으면 성 (포탈 지도에서 바꿀 수 있음)

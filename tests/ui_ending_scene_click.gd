@@ -130,6 +130,11 @@ func _watch(cut: EndingCutscene, tag: String, pick: String = "", shots: Dictiona
 	return got
 
 
+func _in_act2(run: RunState) -> void:
+	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and run.in_act2() and run.act_over == "" and run.territory.day == 13, "2막 첫 아침: 13일 영지 (%s · %d일)" % [current_scene.scene_file_path.get_file(), run.territory.day])
+	_check(gs.continue_info().begins_with("제 13일차") and not gs.save_slots().any(func(s: Dictionary) -> bool: return str(s).contains("1막 완료")), "저장 이름: %s" % gs.continue_info())
+
+
 func _flag(run: RunState, id: String) -> bool:
 	return run.field_flags.has(Flags.ACT1_BARON + id)
 
@@ -162,7 +167,8 @@ func _run() -> void:
 	got = await _watch(await _next_page(), "b", "", {"찾아왔어": "home", "목검도": "sword", "세워 둬": "stand", "걸면 돼": "hang", "나라를": "land", "평범하군": "archive"})
 	_check(got.hung and got.lit_max == EndingCutscene.WINDOWS.size() and got.lit == got.lit_max, "붉은 등 · 창문이 모두 켜짐")
 	_check(got.papers.size() == 7 and got.text.contains("cassian: 미라벨…") and got.captions == ["해 뜨기 전, 잿불 마을", "같은 새벽, 수도 기록청", "1막 끝"], "일기 · 장부 · 명령서 %s" % [got.papers])
-	_check(not got.actors.has("tobin") and current_scene.scene_file_path == "res://scenes/ui/title.tscn" and run.field_flags.has("act1_ending_seen"), "세바스 혼자 기다림 · 끝나면 메뉴")
+	_check(not got.actors.has("tobin") and current_scene.scene_file_path == gs.TERRITORY_SCENE and run.field_flags.has("act1_ending_seen"), "세바스 혼자 기다림 · 끝나면 2막 아침")
+	_in_act2(run)
 	print("[피를 마신 판 · 카스 없이 · 어긋난 판]")
 	run = _new_run(["h_sera", "h_elin"])
 	got = await _watch(await _open(), "c", "drank", {"겁 맛": "drank"})
@@ -211,21 +217,43 @@ func _run() -> void:
 	cut = await _next_page()
 	cut.skip()
 	await _frames(6)
-	_check(current_scene.scene_file_path == "res://scenes/ui/title.tscn", "장면 2도 건너뛰면 메뉴")
-	print("[1막 완료 → 다시 보기]")
+	_in_act2(gs.run)
+	_check(_flag(gs.run, "drank"), "장면 2도 건너뛰면 2막 아침 · 고른 것이 남음")
+	print("[1막 완료 (2막이 이어지기 전에 끝낸 저장) → 다시 보기 · 메뉴 · 2막]")
+	run = _new_run(["h_kas"])
+	run.field_flags["act1_ending_seen"] = true
+	cut = await _open()
+	_check(cut != null and _find("ActDoneCard") == null, "남작을 어떻게 할지 안 고른 저장은 엔딩부터")
+	run.field_flags[Flags.ACT1_BARON + "jailed"] = true
+	gs.save_run()
 	change_scene_to_file(gs.ENDING_SCENE)
 	await _frames(6)
 	_check(_find("ActDoneCard") != null and _find("EndingCutscene") == null, "1막 완료 카드")
+	_check((_find("EndingNext") as Button).text == "2막으로" and (_find("EndingMenu") as Button).is_visible_in_tree() and (_find("EndingText") as Label).text.begins_with("13일 아침"), "[엔딩 다시 보기] · [메뉴로] · [2막으로] 「%s」" % (_find("EndingText") as Label).text)
+	await _snap("done")
 	(_find("EndingAgain") as Button).pressed.emit()
 	await _frames(3)
 	cut = _find("EndingCutscene") as EndingCutscene
-	_check(cut != null, "새 장면을 처음부터")
+	_check(cut != null and not (_find("EndingMenu") as Button).is_visible_in_tree(), "새 장면을 처음부터")
 	cut.skip()
 	await _frames(3)
 	cut = await _next_page()
 	cut.skip()
 	await _frames(6)
-	_check(current_scene.scene_file_path == "res://scenes/ui/title.tscn", "끝나면 메뉴")
+	_check(current_scene.scene_file_path == gs.ENDING_SCENE and _find("ActDoneCard") != null and not gs.run.in_act2(), "다시 보기가 끝나면 1막 완료 카드로")
+	(_find("EndingMenu") as Button).pressed.emit()
+	await _frames(6)
+	_check(current_scene.scene_file_path == "res://scenes/ui/title.tscn" and gs.load_run() and gs.run.act_over == "won:east" and not gs.run.in_act2(), "[메뉴로] → 저장은 1막 완료 그대로")
+	change_scene_to_file(gs.ENDING_SCENE)
+	await _frames(6)
+	var next: Button = _find("EndingNext")
+	next.pressed.emit()
+	next.pressed.emit()  # 두 번 눌러도 한 번만
+	gs.end_run()  # 넘어가는 순간에 꺼짐
+	_check(gs.load_run(), "저장이 열림")
+	change_scene_to_file(gs.run_scene())
+	await _frames(6)
+	_in_act2(gs.run)
 	gs.delete_save()
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

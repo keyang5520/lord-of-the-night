@@ -1,6 +1,6 @@
 extends SceneTree
 ## 저장 · 불러오기가 끝까지 이어지는지 (C-224, 기본 창 1152×648):
-## 하겐을 구한 뒤 불러오기 · 귀환 보상 화면에서 끄기 · 결전을 이긴 직후 끄기 · 1막 완료 뒤 이어하기 · 깨진 저장 파일.
+## 하겐을 구한 뒤 불러오기 · 귀환 보상 화면에서 끄기 · 결전을 이긴 직후 끄기 · 1막 완료 저장 · 2막으로 넘어간 저장 · 깨진 저장 파일.
 ## 실행: Godot_v4.7.2-stable_win64_console.exe --headless --path . --script res://tests/ui_save_click.gd
 ## 주의: user:// 의 저장 파일을 새로 만들었다가 지운다.
 
@@ -129,12 +129,12 @@ func _test_ending() -> void:
 	(_find("EndingCutscene") as MapCutscene).skip()
 	await _frames(3)
 	_check(gs.run.field_flags.has("act1_baron:jailed") and _find("EndingCutscene") == null, "고른 뒤에 끄면 다시 묻지 않음")
-	var next: Button = _find("EndingNext")
-	next.pressed.emit()
-	await _frames(2)
-	(_find("EndingCutscene") as MapCutscene).skip()
+	gs.run.field_flags["act1_ending_seen"] = true  # 2막이 이어지기 전에 엔딩까지 본 저장
+	gs.save_run()
+	gs.end_run()
+	change_scene_to_file(TITLE)
 	await _frames(8)
-	_check(current_scene.scene_file_path == TITLE and (_find("TitleContinue") as Button).text.contains("1막 완료"), "타이틀: %s" % (_find("TitleContinue") as Button).text)
+	_check( (_find("TitleContinue") as Button).text.contains("1막 완료"), "타이틀: %s" % (_find("TitleContinue") as Button).text)
 	await _restart()
 	_check(_find("ActDoneCard") != null and (_find("ActDoneCard") as Control).is_visible_in_tree(), "이어하기 → 「1막 완료」 화면")
 	var view := Rect2(Vector2.ZERO, Vector2(root.size))
@@ -142,6 +142,13 @@ func _test_ending() -> void:
 	(_find("EndingAgain") as Button).pressed.emit()
 	await _frames(2)
 	_check((_find("ActDoneCard") == null or not (_find("ActDoneCard") as Control).is_visible_in_tree()) and not (_find("EndingAgain") as Button).visible, "[엔딩 다시 보기] → 처음부터")
+	await _restart()
+	(_find("EndingNext") as Button).pressed.emit()
+	await _frames(12)
+	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and gs.run.in_act2(), "[2막으로] → 영지")
+	var day: int = gs.run.territory.day
+	await _restart()
+	_check(current_scene.scene_file_path == gs.TERRITORY_SCENE and gs.run.in_act2() and gs.run.territory.day == day and gs.run.act_over == "", "껐다 켜도 2막 첫 아침 (%d일)" % day)
 
 
 func _damage(path: String) -> void:
