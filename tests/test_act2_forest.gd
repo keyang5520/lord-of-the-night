@@ -56,8 +56,11 @@ func _shot(gs: GameStore, path: String) -> void:
 			scene.map_scene._advance_say()
 		await process_frame
 	_check(not is_instance_valid(scene.map_scene) and scene.land_fx.is_empty(), "연출이 끝남")
-	scene.grid_view.zoom_px = 12.0
-	scene.grid_view.focus_cell(Vector2(40, 32))
+	scene.report_box.visible = false
+	scene.ui_root.visible = false
+	scene.grid_view.modulate = Color.WHITE
+	scene.grid_view.zoom_px = 10.0
+	scene.grid_view.focus_cell(Vector2(48, 30))
 	for i in 5:
 		await process_frame
 	root.get_texture().get_image().save_png(path)
