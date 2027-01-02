@@ -17,7 +17,7 @@ build_seconds = 360
 unlock_stage = 2
 talent_slot = true
 fit_job = "scholar"
-effect_text = "영지 동료 경험치 = 그날 파티 경험치 25% → 50% (1막). 인재 후보 육성은 2막"
+effect_text = "영지 동료 경험치 = 그날 파티 경험치 25% → 50%"
 needs_mana = 8
 category = "support"
 slots_owner = 1
