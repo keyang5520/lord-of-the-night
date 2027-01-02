@@ -287,7 +287,7 @@ func _draw_sleepers(t: TerritoryLogic, grid: GridView, cs: float, sleepers: Dict
 ## 영지민 혼잣말 말풍선 (2026-12-09): 머리 위 흰 상자 + 꼬리, 끝나기 전 0.5초 동안 옅어짐
 func _draw_bubbles(cs: float) -> void:
 	var font: Font = ThemeDB.fallback_font
-	var size: int = 12
+	var size: int = 13
 	var placed: Array[Rect2] = []  # 가까이 선 사람끼리 겹치면 위로 쌓음
 	for b: Dictionary in scene.bubbles:
 		var key: String = String(b.get("key", "p:%d" % int(b.pid)))
@@ -1038,7 +1038,7 @@ func _hunger_mark(foot: Vector2, cs: float, stage: int, seed: int) -> void:
 	if stage == 1 or fmod(time * 2.0, 1.0) < 0.65:
 		draw_texture_rect(HungerFace.icon(stage), Rect2(head + Vector2(1, -s / 2.0), Vector2(s, s)), false)
 	if stage == 2 and fmod(time + seed * 0.37, 9.0) < 1.4:
-		draw_string(ThemeDB.fallback_font, head + Vector2(-s, -s * 0.8), "꼬르륵", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 0.9, 0.8))
+		draw_string(ThemeDB.fallback_font, head + Vector2(-s, -s * 0.8), "꼬르륵", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 0.9, 0.8))
 
 
 ## 지도 위 꾸밈 (C-059: 텃밭 싹은 없앰). 남겨 둔 자리
@@ -1071,9 +1071,9 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			var foot: Rect2 = grid.cell_rect(Vector2(b.pos), Vector2(data.size))
 			_dashed_rect(foot.grow(-1), Color(1.0, 0.85, 0.45, 0.9), maxf(cs * 0.25, 4.0))
 			var need: String = t.blueprint_text(b)
-			var nw: float = font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-			draw_rect(Rect2(top - Vector2(nw / 2.0 + 3, 21), Vector2(nw + 6, 14)), Color(0.06, 0.05, 0.08, 0.75))
-			draw_string(font, top - Vector2(nw / 2.0, 10), need, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.6, 0.5))
+			var nw: float = font.get_string_size(need, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_rect(Rect2(top - Vector2(nw / 2.0 + 3, 24), Vector2(nw + 6, 18)), Color(0.06, 0.05, 0.08, 0.75))
+			draw_string(font, top - Vector2(nw / 2.0, 10), need, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.6, 0.5))
 			continue
 		if t.is_build_site(b):
 			var bar := Rect2(top - Vector2(cs * 0.9, 10), Vector2(cs * 1.8, 7))
@@ -1082,9 +1082,9 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			var crew: int = lg.crew_on(b.uid, false)
 			if crew > 0:  # 망치질: 건축공이 붙어 있으면 막대 위에서 「뚝딱」이 들썩임
 				var hop: float = absf(sin(Time.get_ticks_msec() / 120.0)) * 3.0
-				draw_string(font, top - Vector2(12, 13 + hop), "뚝딱", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.6))
+				draw_string(font, top - Vector2(12, 20 + hop), "뚝딱", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 			elif t.waiting_carpenter(b):
-				draw_string(font, top - Vector2(24, 13), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.75, 0.5))
+				draw_string(font, top - Vector2(38, 21), "건축공 기다림", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.75, 0.5))
 			continue
 		var badge: String = lg.craft_badge(b)
 		if badge == "":
@@ -1092,10 +1092,10 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 		if badge != "":  # 가공 주문 (C-077): 건물 머리 왼쪽 위에 남은 수 · ∞ · ✓ · 0 (흐린 빨강)
 			var bc: Color = {"∞": Color(1.0, 0.85, 0.45), "✓": Color(0.55, 0.95, 0.55), "0": Color(0.9, 0.4, 0.4, 0.75)}.get(badge, Color.WHITE)
 			var at: Vector2 = grid.cell_to_screen(Vector2(b.pos)) + Vector2(cs * 0.15, -cs * 0.15)
-			var bw: float = maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x + 6.0, 15.0)
-			draw_rect(Rect2(at - Vector2(bw / 2.0, 8), Vector2(bw, 15)), Color(0.06, 0.05, 0.08, 0.8))
-			draw_rect(Rect2(at - Vector2(bw / 2.0, 8), Vector2(bw, 15)), Color(bc, 0.8), false, 1.0)
-			draw_string(font, at + Vector2(-bw / 2.0 + 3.0, 4), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, bc)
+			var bw: float = maxf(font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 6.0, 15.0)
+			draw_rect(Rect2(at - Vector2(bw / 2.0, 10), Vector2(bw, 18)), Color(0.06, 0.05, 0.08, 0.8))
+			draw_rect(Rect2(at - Vector2(bw / 2.0, 10), Vector2(bw, 18)), Color(bc, 0.8), false, 1.0)
+			draw_string(font, at + Vector2(-bw / 2.0 + 3.0, 4), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, bc)
 		var text: String = ""
 		if t.guest_seats_of(b) > 0 and lg.guests_waiting(int(b.uid)) > 0:  # 자리가 참 (C-213)
 			text = "만석 · %d명 기다림" % lg.guests_waiting(int(b.uid))
@@ -1111,9 +1111,9 @@ func _draw_ground_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			continue
 		if text == "":
 			continue
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_rect(Rect2(top - Vector2(w / 2.0 + 3, 12), Vector2(w + 6, 15)), Color(0, 0, 0, 0.6))
-		draw_string(font, top - Vector2(w / 2.0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.9, 0.6))
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_rect(Rect2(top - Vector2(w / 2.0 + 3, 15), Vector2(w + 6, 18)), Color(0, 0, 0, 0.6))
+		draw_string(font, top - Vector2(w / 2.0, 1), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 
 ## 치울 곳 (C-153): 주황 테두리 + 도끼 (나무) · 곡괭이 (돌) · 망치 (잔해), 치우는 중이면 진행 막대.
 ## 줄 순번은 철거 도구를 쥐었거나 공사 줄을 열었을 때만 (나무가 많으면 지저분해서)
@@ -1123,8 +1123,8 @@ func _draw_clear_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 	for pop: Dictionary in scene.pops:  # 「+나무 2」 떠오름
 		var k: float = 1.0 - float(pop.left) / scene.POP_SECONDS
 		var at: Vector2 = grid.cell_to_screen(Vector2(pop.cell) + Vector2(1.0, 0.0)) - Vector2(0, cs * 0.3 + k * cs * 0.8)  # 2×2칸 가운데 위 (C-234)
-		var tw: float = font.get_string_size(String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(font, at - Vector2(tw / 2.0, 0), String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.92, 0.6, 1.0 - k * k))
+		var tw: float = font.get_string_size(String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, at - Vector2(tw / 2.0, 0), String(pop.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.92, 0.6, 1.0 - k * k))
 	if t.clear_jobs.is_empty():
 		return
 	var numbers: bool = scene.tool_mode == TerritoryScene.Mode.DEMOLISH or WorkSide.queue_open(scene)
@@ -1151,9 +1151,9 @@ func _draw_clear_marks(t: TerritoryLogic, grid: GridView, cs: float) -> void:
 			draw_rect(bar.grow(1), Color(0, 0, 0, 0.7))
 			draw_rect(Rect2(bar.position, Vector2(bar.size.x * ClearWork.clear_progress(t, job), bar.size.y)), CLEAR_COLOR)
 		elif bool(job.get("blocked", false)):
-			draw_string(font, top - Vector2(cs * 0.4, 2), "길이 막힘", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(1.0, 0.5, 0.45))
+			draw_string(font, top - Vector2(cs * 0.4, 2), "길이 막힘", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.5, 0.45))
 		if numbers:
-			draw_string(font, foot.position + Vector2(2, 10), str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.9, 0.6))
+			draw_string(font, foot.position + Vector2(2, 13), str(rank), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.9, 0.6))
 
 ## 점선 네모 (예비 현장 테두리, C-081)
 func _dashed_rect(r: Rect2, color: Color, dash: float) -> void:

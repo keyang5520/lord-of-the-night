@@ -48,7 +48,7 @@ static func _lantern_row(scene: TerritoryScene) -> void:
 	for key: String in TerritoryLogic.LANTERN_COST:
 		var have: int = maxi(scene.terr.available(key), 0)
 		var want: int = int(TerritoryLogic.LANTERN_COST[key])
-		need.add_child(MaterialLink.cell(scene.terr, key, "%s %d / %d" % [Goods.title(key), have, want], have, want, 12, CozyTheme.LEAF, CozyTheme.ROSE))
+		need.add_child(MaterialLink.cell(scene.terr, key, "%s %d / %d" % [Goods.title(key), have, want], have, want, 13, CozyTheme.LEAF, CozyTheme.ROSE))
 	col.add_child(need)
 	row.add_child(col)
 	var make: Button = DayKit.button("만들기", "plain", func() -> void:
@@ -72,7 +72,7 @@ static func head_row(title: String, note: String = "") -> HBoxContainer:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(words)
 	if note != "":
-		row.add_child(DayKit.text(note, 12, CozyTheme.INK2))
+		row.add_child(DayKit.text(note, 13, CozyTheme.INK2))
 	return row
 
 
@@ -219,7 +219,7 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 	label.custom_minimum_size.y = 38
 	var title: String = "%s%s" % [queue_name(scene, item), " × %d ▾" % items.size() if many else (" ▴" if not fold.is_empty() else "")]
 	label.text = "%d. %s\n%s" % [rows[index].rank, title, _queue_state(scene, item)]
-	label.add_theme_font_size_override("font_size", 12)
+	label.add_theme_font_size_override("font_size", 13)
 	label.clip_text = true
 	for state: String in ["normal", "hover", "pressed"]:
 		label.add_theme_stylebox_override(state, StyleBoxEmpty.new())
@@ -239,7 +239,7 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 	var top := Button.new()
 	top.name = "Top"
 	top.text = "맨 위로"
-	top.add_theme_font_size_override("font_size", 12)
+	top.add_theme_font_size_override("font_size", 13)
 	top.focus_mode = Control.FOCUS_NONE
 	top.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.tooltip_text = "이 일을 가장 먼저 함"
@@ -250,7 +250,7 @@ static func _queue_row(scene: TerritoryScene, index: int, rows: Array[Dictionary
 	var x := Button.new()
 	x.name = "Cancel"
 	x.text = "✕"
-	x.add_theme_font_size_override("font_size", 12)
+	x.add_theme_font_size_override("font_size", 13)
 	x.focus_mode = Control.FOCUS_NONE
 	x.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	x.tooltip_text = "치우기 취소" if item.kind == "clear" else ("공사 취소 (낸 비용은 전부 돌려받음)" if scene.terr.is_new_site(item.b) else "업그레이드 취소 (건물은 그대로, 낸 비용은 전부 돌려받음)" if raising else "건물 철거 (확인 창)")
@@ -300,7 +300,7 @@ static func short_row(scene: TerritoryScene, need: Dictionary) -> void:
 	row.add_theme_constant_override("h_separation", 8)
 	var title := Label.new()
 	title.text = "모자란 재료"
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", 13)
 	title.add_theme_color_override("font_color", CozyTheme.INK2)
 	row.add_child(title)
 	for key: String in short:
@@ -503,7 +503,7 @@ static func _menu_grid(scene: TerritoryScene, b: Dictionary, k: Kitchen) -> void
 	_title(scene, "메뉴 %d / %d · 눌러서 켜고 끄기" % [on_count, open_count])
 	scene.side_box.add_child(menu)
 	for level: int in later:
-		var line: Label = DayKit.text("%d레벨에 열림: %s" % [level, " · ".join(PackedStringArray(later[level]))], 12, CozyTheme.INK2, 280.0)
+		var line: Label = DayKit.text("%d레벨에 열림: %s" % [level, " · ".join(PackedStringArray(later[level]))], 13, CozyTheme.INK2, 280.0)
 		line.name = "MenuLater%d" % level
 		scene.side_box.add_child(line)
 	short_row(scene, wants)
@@ -532,7 +532,7 @@ static func _dish_tile(scene: TerritoryScene, b: Dictionary, k: Kitchen, rec: Di
 		var pic: TextureRect = DayKit.picture(DayKit.goods(res), 20.0)
 		pic.modulate.a = 1.0 if scene.terr.available(res) >= int(rec.input[res]) else 0.35
 		pics.add_child(pic)
-	var words: Label = DayKit.text(String(rec.name), 12, CozyTheme.ROSE if lack != "" else CozyTheme.INK)
+	var words: Label = DayKit.text(String(rec.name), 13, CozyTheme.ROSE if lack != "" else CozyTheme.INK)
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.clip_text = true
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -581,7 +581,7 @@ static func _smithy_section(scene: TerritoryScene) -> void:
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col.add_child(DayKit.text("만들기 · 강화", 13))
 	var busy: bool = not scene.terr.orders.is_empty()
-	var now: Label = DayKit.text("%s (%s 완성)" % [SmithyScreen.order_names(scene.terr), SmithyScreen.done_text(scene.terr, scene.terr.orders[0], scene.order_end())] if busy else "만드는 것 없음", 12, CozyTheme.GOOD if busy else CozyTheme.INK2, 100.0)
+	var now: Label = DayKit.text("%s (%s 완성)" % [SmithyScreen.order_names(scene.terr), SmithyScreen.done_text(scene.terr, scene.terr.orders[0], scene.order_end())] if busy else "만드는 것 없음", 13, CozyTheme.GOOD if busy else CozyTheme.INK2, 100.0)
 	now.name = "SmithyNow"
 	col.add_child(now)
 	row.add_child(col)
@@ -627,7 +627,7 @@ static func blueprint_section(scene: TerritoryScene, b: Dictionary) -> void:
 ## 덧붙임 한 줄 (12, 흐리게)
 static func _note(scene: TerritoryScene, words: String) -> void:
 	if words != "":
-		scene.side_box.add_child(DayKit.text(words, 12, CozyTheme.INK2, 260.0))
+		scene.side_box.add_child(DayKit.text(words, 13, CozyTheme.INK2, 260.0))
 
 
 ## 안의 단추 · 입력 칸 글을 창 본문 크기 (13)로

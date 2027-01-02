@@ -7,7 +7,7 @@ extends RefCounted
 ## 글 크기 (오른쪽 판만): 이름 하나 · 본문 · 덧붙임
 const HEAD: int = 15
 const BODY: int = 13
-const NOTE: int = 12
+const NOTE: int = 13
 ## 창 안쪽 너비 · 얼굴 칸 (한 줄에 4개)
 const WIDE: float = 292.0
 const CARD_W: float = 66.0

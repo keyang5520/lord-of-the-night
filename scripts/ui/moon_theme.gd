@@ -10,7 +10,7 @@ const LINE := Color("3d3254")
 ## 글: 밝은 · 흐린 · 더 흐린
 const INK := Color("ece6f5")
 const INK2 := Color("b9aecb")
-const INK3 := Color("8a7fa0")
+const INK3 := Color("988db0")
 ## 테두리 · 강조: 달빛 은색 · 밝은 은색
 const SILVER := Color("c9d3e6")
 const SILVER_HI := Color("e9eef8")
@@ -70,7 +70,7 @@ static func style_button(button: Button, margin: float = 6.0) -> void:
 
 
 ## 묶음 머리 글 「◆ 살림」
-static func head_label(text: String, size: int = 12) -> Label:
+static func head_label(text: String, size: int = 13) -> Label:
 	var l := Label.new()
 	l.text = "◆ " + text
 	l.add_theme_font_size_override("font_size", size)

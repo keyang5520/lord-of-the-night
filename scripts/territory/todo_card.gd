@@ -9,7 +9,7 @@ const BELL: String = "res://assets/pixel/ui/bell_mark.png"
 const WIDE: float = TerritoryHud.SIDE_INNER
 const HEAD: int = 15
 const TEXT: int = 13
-const SMALL: int = 12
+const SMALL: int = 13
 ## 접었을 때 지금 할 일 밑에 보이는 줄 수
 const ROWS: int = 4
 ## 줄 이름 → 그림 (앞 글자가 맞는 첫 것). 없으면 orders

@@ -78,7 +78,7 @@ static func draw_wide_say(canvas: CanvasItem, view: Vector2, who: String, text: 
 	var box: Rect2 = box_rect(view)
 	canvas.draw_style_box(MoonTheme.talk(), box)
 	if who != "":
-		canvas.draw_string(GameTheme.pixel(20), box.position + Vector2(28, 32), String(NAMES.get(who, who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameTheme.GOLD)
+		canvas.draw_string(GameTheme.face(20), box.position + Vector2(28, 32), String(NAMES.get(who, who)), HORIZONTAL_ALIGNMENT_LEFT, -1, 20, GameTheme.GOLD)
 	canvas.draw_multiline_string(ThemeDB.fallback_font, box.position + Vector2(28, 62 if who != "" else 44), text.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, box.size.x - 56.0, GameTheme.read_size(18), -1, ink(who, false))
 	return box
 

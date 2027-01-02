@@ -1,36 +1,70 @@
 class_name GameTheme
 extends RefCounted
 ## 게임 전체가 같이 쓰는 글꼴과 기본 모양. 웹으로 치면 body에 거는 전역 CSS (글꼴 역할 · 최소 글자 크기 · 제목 클래스).
-## 글꼴 역할 둘:
-##   도트 글꼴 (갈무리) = 제목 · 이름표 · 큰 숫자 · 짧은 표시. 도트라서 정해진 크기에서만 또렷함 (pixel()이 크기에 맞는 파일을 고름)
-##   본문 글꼴 (맑은 고딕, 엔진 기본 뒤에 이어 붙임) = 문장 · 설명 · 버튼
+## 글꼴은 게임 전체에 하나 (낮 · 밤 · 전투 · 컷씬 · 제목). 바꾸려면 아래 FONT_FILE · FONT_NAMES만 고침.
+##   보통 모양 = 문장 · 버튼 · 작은 글, 굵은 모양 = 제목 · 큰 숫자 (20부터). face(크기)가 골라 줌
 ## 화면 뿌리 (get_tree().root.theme)에 한 번 걸고, 창마다의 색은 CozyTheme (낮) · MoonTheme (밤)이 덮음.
 ## 제목은 label.theme_type_variation = &"TitleLabel" (24) · &"HeadLabel" (20), 또는 GameTheme.title(label, 크기).
 
 ## 자주 보는 화면의 가장 작은 글자
-## 자주 보는 화면의 가장 작은 글자
 const MIN_SIZE: int = 13
 const GOLD := Color("ffcf6b")
-const BOLD: String = "res://assets/fonts/Galmuri11-Bold.ttf"
-const THIN: String = "res://assets/fonts/Galmuri9.ttf"
-const TALL: String = "res://assets/fonts/Galmuri14.ttf"
+## 글꼴 파일을 넣으면 그것으로 (res://...). 비우면 엔진 기본 글꼴 (영문 · 숫자) 뒤에 컴퓨터의 한글 글꼴을 이어 붙임
+const FONT_FILE: String = ""
+## 한글 글꼴 이름: 앞의 것이 없으면 다음 것 (윈도우 · 맥 · 리눅스)
+const FONT_NAMES: Array[String] = ["Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans CJK KR", "Noto Sans KR"]
+const BOLD_FROM: int = 20
 
-static var _fonts: Dictionary = {}
+static var _body: Font = null
+static var _faces: Dictionary = {}
 static var _theme: Theme = null
 
 
-## 도트 글꼴: 12의 배수 = 갈무리11 굵게 · 10의 배수 = 갈무리9 · 그 밖 (15 · 30) = 갈무리14. 붙들고 있어야 글자 그림이 안 지워짐
-static func pixel(size: int) -> Font:
-	var path: String = BOLD if size % 12 == 0 else (THIN if size % 10 == 0 else TALL)
-	if not _fonts.has(path):
-		_fonts[path] = load(path) if ResourceLoader.exists(path) else ThemeDB.fallback_font
-	return _fonts[path]
+## 보통 모양. 이름을 정해 둠 (C-233): 안 정하면 Godot이 한글 · 🔒 ★ 🩸가 든 글마다 컴퓨터 글꼴을 다시 찾아 창이 끊김
+static func body() -> Font:
+	if _body == null:
+		_body = load(FONT_FILE) as Font if FONT_FILE != "" else ThemeDB.fallback_font
+		_body.fallbacks = _fallbacks(400)
+		ThemeDB.fallback_font = _body
+	return _body
 
 
-## 제목 글자로 (크기는 또렷한 값으로 맞춤: ~21 → 20 · ~29 → 24 · 그 위 → 36)
+## 크기에 맞는 모양 (제목 · 밤 지도 · 전투): 20부터 굵게. 한글 글꼴은 줄의 위아래가 비어 있어, 글자 크기의 1.18배 높이로 좁힘 (판이 안 커지게)
+static func face(size: int) -> Font:
+	if not _faces.has(size):  # 붙들고 있어야 함: 놓으면 글자 그림이 지워져 흰 네모로 나옴
+		var thick: bool = size >= BOLD_FROM
+		var up: int = roundi(size * 0.93)
+		var f := FontVariation.new()
+		f.base_font = body()
+		f.variation_embolden = 0.6 if thick else 0.0
+		f.spacing_top = up - roundi(body().get_ascent(size))
+		f.spacing_bottom = roundi(size * 1.18) - up - roundi(body().get_descent(size))
+		var korean: Array[Font] = []
+		for g: Font in _fallbacks(700 if thick else 400):  # 뒤에 이은 글꼴도 같은 높이로 (안 그러면 한글이 든 줄만 높음)
+			var v := FontVariation.new()
+			v.base_font = g
+			v.spacing_top = mini(up - roundi(g.get_ascent(size)), 0)
+			v.spacing_bottom = mini(roundi(size * 1.18) - up - roundi(g.get_descent(size)), 0)
+			korean.append(v)
+		f.fallbacks = korean
+		_faces[size] = f
+	return _faces[size]
+
+
+static func _fallbacks(weight: int) -> Array[Font]:
+	var list: Array[Font] = []
+	for names: Array in [FONT_NAMES, ["Segoe UI Emoji"], ["Segoe UI Symbol"]]:
+		var f := SystemFont.new()
+		f.font_names = PackedStringArray(names)
+		f.font_weight = weight if names == FONT_NAMES else 400
+		list.append(f)
+	return list
+
+
+## 제목 글자로 (크기는 셋으로 맞춤: ~21 → 20 · ~29 → 24 · 그 위 → 36)
 static func title(node: Control, size: int = 24) -> void:
 	var px: int = 20 if size <= 21 else (24 if size <= 29 else 36)
-	node.add_theme_font_override("font", pixel(px))
+	node.add_theme_font_override("font", face(px))
 	node.add_theme_font_size_override("font_size", px)
 
 
@@ -38,9 +72,10 @@ static func theme() -> Theme:
 	if _theme != null:
 		return _theme
 	_theme = Theme.new()
+	_theme.default_font = body()
 	for row: Array in [[&"TitleLabel", 24], [&"HeadLabel", 20]]:
 		_theme.set_type_variation(row[0], &"Label")
-		_theme.set_font("font", row[0], pixel(row[1]))
+		_theme.set_font("font", row[0], face(row[1]))
 		_theme.set_font_size("font_size", row[0], row[1])
 	_theme.set_font_size("font_size", "TooltipLabel", 14)
 	return _theme

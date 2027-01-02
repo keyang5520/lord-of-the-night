@@ -22,6 +22,7 @@ levelup_skills = PackedStringArray()
 weaknesses = Array[int]([4])
 light_role = "boss"
 gimmick = "bell"
+art = "fire_rain"
 ai = 2
 tier = 2
 faction = "empire"

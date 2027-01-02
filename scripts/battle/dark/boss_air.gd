@@ -172,6 +172,8 @@ func _ember(i: int, salt: float, wide: float, deep: float) -> void:
 
 ## 케일 남작의 방: 등의 빛줄기가 한 칸 줄 때마다 하나씩 걷히고 방이 어두워짐. 등을 빼앗으면 붉은 달빛과 불씨
 func _draw_hall(stage: int) -> void:
+	if show.view.dot() <= 0.0:  # 아직 화면 크기가 안 잡힌 첫 순간
+		return
 	var steps: int = show.lamp_steps()
 	var gone: float = 1.0 - steps / maxf(show.lamp_most(), 1.0)
 	if front:

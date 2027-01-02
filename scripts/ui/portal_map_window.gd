@@ -188,8 +188,8 @@ func _place_labels() -> void:
 func _best_label(id: String, taken: Array[Rect2]) -> Rect2:
 	var gate: Rect2 = _gate_rect(id).grow(8.0 if id == here else 2.0)
 	var note: String = _label_note(id)
-	var w: float = maxf(NightMapArt.font(12).get_string_size(_label_name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x, NightMapArt.font(10).get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
-	var s: Vector2 = Vector2(w + 14.0, 20.0 if note == "" else 34.0).round()
+	var w: float = maxf(NightMapArt.font(13).get_string_size(_label_name(id), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x, NightMapArt.font(13).get_string_size(note, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+	var s: Vector2 = Vector2(w + 14.0, 20.0 if note == "" else 38.0).round()
 	var mid: Vector2 = gate.get_center() - s / 2.0
 	var left: float = gate.position.x - s.x
 	var up: float = gate.position.y - s.y
@@ -245,9 +245,9 @@ func _draw_label(c: Control, id: String, over: bool) -> void:
 	var edge: Color = HERE if id == here else (Color.WHITE if over else VIOLET)
 	c.draw_rect(box, Color(0.11, 0.08, 0.16, 0.96))
 	c.draw_rect(box.grow(-1), Color(edge, 0.5 if _blocked.has(id) else 1.0), false, 2.0)
-	c.draw_string(NightMapArt.font(12), box.position + Vector2(0, 15), _label_name(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 12, MoonTheme.INK3 if _blocked.has(id) else MoonTheme.INK)
+	c.draw_string(NightMapArt.font(13), box.position + Vector2(0, 15), _label_name(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, MoonTheme.INK3 if _blocked.has(id) else MoonTheme.INK)
 	if _label_note(id) != "":
-		c.draw_string(NightMapArt.font(10), box.position + Vector2(0, 28), _label_note(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 10, MoonTheme.INK2)
+		c.draw_string(NightMapArt.font(13), box.position + Vector2(0, 32), _label_note(id), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, MoonTheme.INK2)
 
 
 ## 그 점의 이은 포탈 (그림 · 이름표). 겹치면 가까운 쪽

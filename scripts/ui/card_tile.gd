@@ -74,7 +74,7 @@ func setup(d: Dictionary) -> CardTile:
 		var stars := Label.new()
 		stars.name = "Stars"
 		stars.text = "★".repeat(star)
-		stars.add_theme_font_size_override("font_size", 12 if compact else 15)
+		stars.add_theme_font_size_override("font_size", 13 if compact else 15)
 		stars.add_theme_color_override("font_color", STAR_GOLD)
 		stars.add_theme_color_override("font_outline_color", Color(0.15, 0.08, 0.02))
 		stars.add_theme_constant_override("outline_size", 4)
@@ -171,7 +171,7 @@ func _name_row(d: Dictionary, size_v: Vector2, compact: bool, box: VBoxContainer
 	var name_row := HBoxContainer.new()
 	name_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	name_row.add_theme_constant_override("separation", 2)
-	var title := _text(String(d.get("name", "")), int(d.get("name_size", 11 if compact else 14)), STAR_GOLD if star >= 5 else Color.WHITE, size_v.x - 12 - (12 if bool(d.get("plus", false)) else 0))
+	var title := _text(String(d.get("name", "")), int(d.get("name_size", 13 if compact else 14)), STAR_GOLD if star >= 5 else Color.WHITE, size_v.x - 12 - (12 if bool(d.get("plus", false)) else 0))
 	title.name = "Name"
 	name_row.add_child(title)
 	if bool(d.get("plus", false)):
@@ -215,12 +215,12 @@ func _words(d: Dictionary, size_v: Vector2, box: VBoxContainer) -> void:
 	if d.has("bottom_left") or d.has("bottom_right"):
 		var bottom := HBoxContainer.new()
 		bottom.name = "Bottom"
-		var left := _text(String(d.get("bottom_left", "")), int(d.get("name_size", 12)), Color(0.9, 0.85, 0.8), 0)
+		var left := _text(String(d.get("bottom_left", "")), int(d.get("name_size", 13)), Color(0.9, 0.85, 0.8), 0)
 		left.name = "BottomLeft"
 		left.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		bottom.add_child(left)
-		var right := _text(String(d.get("bottom_right", "")), int(d.get("name_size", 12)), Color(1.0, 0.9, 0.6), 0)
+		var right := _text(String(d.get("bottom_right", "")), int(d.get("name_size", 13)), Color(1.0, 0.9, 0.6), 0)
 		right.name = "BottomRight"
 		right.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		bottom.add_child(right)
