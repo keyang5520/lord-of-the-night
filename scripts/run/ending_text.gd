@@ -71,5 +71,5 @@ static func done_text(place: String, day: int, level: int, residents: int, baron
 		"영주 레벨 %d · 영지민 %d명%s" % [level, residents, " · 케일 남작: %s" % fate if fate != "" else ""],
 	]) + (LieThread.summary(run) if run != null else PackedStringArray()) + PackedStringArray([
 		"",
-		"%d일 아침부터 2막이 이어집니다." % (day + 1),
+		"%d일 아침, 밤은 더 먼 땅으로 이어집니다." % (day + 1),
 	]))

@@ -554,7 +554,7 @@ func continue_info() -> String:
 	var text: String = "제 %d일차%s" % [int(data.get("night_index", 0)) + 1 if out else int(t.get("day", 1)), " 밤" if out else ""]
 	var over: String = String(data.get("act_over", ""))
 	if over != "":  # 1막이 끝난 저장 (C-224): 이긴 판 · 진 판 (엔딩에서 새벽을 고름)
-		text = "1막 완료" if over.begins_with("won") else "제 %d일차 · 무너진 밤" % int(t.get("day", 1))
+		text = "피의 깃발" if over.begins_with("won") else "제 %d일차 · 무너진 밤" % int(t.get("day", 1))
 	var land: String = _saved_place(t)
 	return text if land == "" else "%s · %s" % [text, land]
 
@@ -574,7 +574,7 @@ func _slot_when(data: Dictionary) -> String:
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
 	if String(data.get("act_over", "")).begins_with("won"):  # C-224
-		return "1막 완료 · 제 %d일차" % int(t.get("day", 1))
+		return "피의 깃발 · 제 %d일차" % int(t.get("day", 1))
 	if bool(data.get("reward_pending", false)):
 		return "%d일 밤 귀환" % (int(data.get("night_index", 0)) + 1)
 	if not bool(data.get("prologue", false)) and not bool(data.get("night_done", false)):

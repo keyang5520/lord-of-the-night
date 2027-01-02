@@ -1,9 +1,9 @@
 extends Control
 ## 1막 끝 화면 (C-119, story/act1.md 4장). RunState.act_over로 갈림:
-##   "won:<영지>"       결전 승리 — 움직이는 장면 「남작의 성」 → 글 한 장 (모닥불) → 「돌아온 마을 · 수도 기록청」 (단계표 EndingPlay, 재생 EndingCutscene) → 2막의 첫 아침 (13일 영지)
+##   "won:<영지>"       결전 승리 — 움직이는 장면 「남작의 성」 → 글 한 장 (모닥불) → 「돌아온 마을 · 수도 기록청」 (단계표 EndingPlay, 재생 EndingCutscene) → 「변경의 밤」 (TurnScene) → 다음 날 아침 (13일 영지)
 ##   "exposed"          교단의 진격을 못 막음 — 「들킨 영주」
 ##   "conquered:<영지>" 결전에서 지고 반격도 못 막음
-## 2막이 이어지기 전에 1막을 끝낸 저장을 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] · [2막으로]
+## 2막이 이어지기 전에 1막을 끝낸 저장을 열면 (이어하기) 「1막 완료」 한 장: [엔딩 다시 보기] · [메뉴로] · [다음 이야기로]
 ## 진 판은 글을 한 장씩 넘기고, 끝에 [메뉴로]. 저장을 지우지 않고 마지막 장에서 「앞선 새벽으로」 되돌아감 (하루 앞 · 그날 새벽)
 
 const MENU_SCENE: String = "res://scenes/ui/title.tscn"
@@ -74,7 +74,7 @@ func _baron_choice() -> String:
 ## 「1막 완료」 화면: 이 판의 결과 한 장
 func _show_done() -> void:
 	var run: RunState = GameStore.now.run
-	_title.text = "1막 완료"
+	_title.text = "피의 깃발"
 	_place = "gate_home"
 	_hung = true
 	_people = []
@@ -88,7 +88,7 @@ func _show_done() -> void:
 	_place_done()
 	_again.visible = true
 	_menu.visible = true
-	_next.text = "2막으로"
+	_next.text = "다음 이야기로"
 
 
 ## 결과 카드: 글 상자 위 빈자리 가운데
@@ -114,7 +114,7 @@ func _watch_again() -> void:
 		_done_card.queue_free()
 	_title.visible = true
 	_text.custom_minimum_size.y = 62
-	_title.text = "1막 · 피의 깃발"
+	_title.text = "피의 깃발"
 	_hung = false
 	_play_hall()
 
@@ -153,7 +153,7 @@ func _build_ui(over: String) -> void:
 	add_child(_art)
 	_title = Label.new()
 	_title.name = "EndingTitle"
-	_title.text = "1막 · 피의 깃발" if _won else ("들킨 영주" if over == "exposed" else "함락")
+	_title.text = "피의 깃발" if _won else ("들킨 영주" if over == "exposed" else "함락")
 	GameTheme.title(_title, 24)
 	_title.add_theme_color_override("font_color", GameTheme.GOLD if _won else MoonTheme.BLOOD_HI)
 	_title.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.06, 0.9))
@@ -294,7 +294,12 @@ func _leave() -> void:
 	GameStore.now.run.field_flags[SEEN_FLAG] = true
 	GameStore.now.run.begin_act2()
 	GameStore.now.save_dawn()
-	get_tree().change_scene_to_file(GameStore.now.run_scene())
+	_panel.visible = false
+	if is_instance_valid(_done_card):
+		_done_card.visible = false
+	var turn: TurnScene = TurnScene.new().setup(GameStore.now.run.territory.day)
+	turn.finished.connect(func() -> void: get_tree().change_scene_to_file(GameStore.now.run_scene()), CONNECT_ONE_SHOT)
+	add_child(turn)
 
 
 func _to_menu() -> void:
