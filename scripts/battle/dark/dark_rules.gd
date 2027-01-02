@@ -230,6 +230,13 @@ static func kept() -> DarkRules:
 ## 보통 밤 전투에 함께 나오는 잔챙이 수 · 무리가 이보다 커지지는 않게. 늘어난 만큼 하나하나는 약해짐 (무리 전체의 세기는 그대로). 전리품은 피만 (임시)
 @export var swarm_add: int = 2
 @export var swarm_most: int = 7
+## 1막 중반 (이 날 밤부터)과 성 앞 방어: 잔챙이를 무리 수만큼 더해 적을 두 배로 (사용자 2027-01-02) · 그때의 가장 큰 무리
+@export var swarm_mid_day: int = 6
+@export var swarm_mid_most: int = 10
+## 두 배로 늘린 무리의 한 명: HP는 수만큼 나누고, 공격력은 수의 이 제곱만큼만 나눔 (방어력에 깎이는 몫이 있어 똑같이 나누면 오히려 덜 아픔)
+@export var crowd_atk_exp: float = 0.6
+## 무리에 평범한 졸개가 없을 때 대신 오는 적 (세력 → 적 id). 불빛 · 덫 같은 특별한 재주는 늘리지 않음
+@export var swarm_filler: Dictionary = {"empire": "bandit_raider", "hunter": "silver_monk", "church": "silver_monk", "dwarf": "dwarf_shield", "undead": "ruin_skeleton", "bandit": "bandit", "beast": "wolf", "werewolf": "wolf"}
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
 @export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
@@ -488,9 +495,9 @@ static func kept() -> DarkRules:
 @export var weakness_multiplier: float = 1.5
 ## 적 배율 (9장: 새 전투에서 다시 맞춤. HP ×1.2 · 피해 ×1.0에서 시작)
 @export var enemy_hp_mult: float = 5.0
-## 적에게 주는 피해는 모두 × deal_mult (동료 · 영주 · 덫 · 던지기 · 안개). 받는 피해는 enemy_damage_mult (0.45의 1.3배, 사용자 2027-01-02)
+## 적에게 주는 피해는 모두 × deal_mult (동료 · 영주 · 덫 · 던지기 · 안개). 받는 피해는 enemy_damage_mult (0.45 → 0.585 → 0.76, 1.3배씩 두 번, 사용자 2027-01-02)
 @export var deal_mult: float = 2.0
-@export var enemy_damage_mult: float = 0.585
+@export var enemy_damage_mult: float = 0.76
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
 @export var enemy_exp_per_level: float = 0.1
