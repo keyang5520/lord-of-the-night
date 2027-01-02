@@ -57,6 +57,7 @@ func _open() -> void:
 	night.rules.small_chance = ""
 	for realm: String in ["west", "east", "south", "north"]:
 		night.flags[Flags.ARRIVED + realm] = true  # 처음 들어선 영지에서 멈추는 것은 ui_field_click이 봄
+	NightTodo.fold = NightTodo.Fold.CLOSED  # 펴 둔 목록이 오른쪽 칸을 덮지 않게
 	scene._refresh()
 	await _arrive()
 

@@ -191,7 +191,7 @@ func _run() -> void:
 	var log_button: Button = _button(scene, "LogButton")
 	var log_panel: Control = scene.find_child("LogPanel", true, false)
 	_check(log_button != null and log_button.global_position.x > 1050.0 and log_button.global_position.y > 590.0 and log_panel != null and not log_panel.visible, "오른쪽 아래 구석 기록 ≡ (기록 창은 접혀 있음)")
-	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and (scene.find_child("QuestPanel", true, false) as Control).visible and String(scene.quest_lines()).begins_with("★ "), "핀 창은 필요할 때만 · 할 일 줄은 늘 보임 (맨 위 ★, C-141)")
+	_check(not (scene.find_child("PinPanel", true, false) as Control).visible and (scene.find_child("QuestButton", true, false) as Control).visible and String(scene.quest_lines()).begins_with("★ "), "핀 창은 필요할 때만 · 할 일 줄은 늘 보임 (맨 위 ★, C-141)")
 	var badge: LordLevel = scene.find_child("LordLevel", true, false) as LordLevel
 	var badge_r: Rect2 = badge.get_global_rect() if badge != null else Rect2()
 	_check(badge != null and badge.is_visible_in_tree() and badge_r.position.x < 40.0 and badge_r.end.y <= 648.0 and badge_r.end.y > 600.0

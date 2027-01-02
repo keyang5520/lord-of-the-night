@@ -129,12 +129,15 @@ func _run() -> void:
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(12)
 	var map: Control = current_scene
-	var list: Node = map.find_child("NightQuests", true, false)
+	var list: Node = map.find_child("QuestPanel", true, false)
 	print("    ", String(map.quest_lines()).replace("\n", " / "))
-	var lines: Callable = func() -> Array: return list.get_children().filter(func(n: Node) -> bool: return n is Button)
-	_check(lines.call().size() == 1 and list.find_child("GuideHead", false, false) != null, "평소에는 「지금 할 일」 한 줄 (받은 의뢰 없음)")
-	await _snap("c308_6_fold")
+	var lines: Callable = func() -> Array: return list.find_children("QuestRow*", "Button", true, false)
 	var toggle: Button = map.find_child("QuestButton", true, false) as Button
+	_check((list as Control).visible and list.find_child("GuideHead", true, false) != null, "밤 시작에는 「오늘 밤 갈 곳」이 펴져 있음")
+	toggle.button_pressed = false
+	await _frames(2)
+	_check(not (list as Control).visible and toggle.text.begins_with("★ "), "접으면 한 줄 단추만 (%s)" % toggle.text)
+	await _snap("c308_6_fold")
 	toggle.button_pressed = true
 	await _frames(2)
 	_check(lines.call().size() == map.quest_rows().size() and lines.call().size() > 1, "펴면 모두 (%d줄)" % lines.call().size())
