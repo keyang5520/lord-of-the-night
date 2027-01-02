@@ -10,6 +10,8 @@
   "scripts/battle/": ["test_dark_battle_logic", "test_battle_power"],
   "scripts/battle/sfx.gd": [],
   "scripts/battle/dark/": ["test_dark_battle_logic", "test_dark_lord_skills", "test_skill_forms", "test_dark_menace"],
+  "scripts/battle/dark/foe_arts.gd": ["test_foe_arts", "test_dark_realms"],
+  "tests/test_foe_arts.gd": ["test_foe_arts"],
   "scripts/battle/dark/gimmicks/": ["test_baron_battles", "test_dark_realms"],
   "data/encounters/dark/act2_": ["test_act2_throw", "ui_act2_throw_click"],
   "data/encounters/dark/act2_lantern": ["test_act2_lantern", "ui_act2_lantern_click"],

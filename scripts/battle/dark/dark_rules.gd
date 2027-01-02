@@ -214,7 +214,7 @@ static func kept() -> DarkRules:
 ## power = 동료 피해 (공격력 ×) · lord = 영주 피해 (×, 방어력 빼고) · seconds · every = 정예와 보통 적의 예고 · 대기 초 · 나머지는 모양의 크기
 @export var foe_arts: Dictionary = {
 	"moon_howl": {"power": 2.2, "lord": 1.3, "width": 48.0, "step": 0.45},
-	"fire_rain": {"power": 1.7, "lord": 1.0, "radius": 44.0, "step": 0.18, "glow": 1.2},
+	"fire_rain": {"power": 1.7, "lord": 0.6, "radius": 44.0, "step": 0.18, "glow": 1.2},
 	"gold_burst": {"power": 2.0, "lord": 1.2, "radius": 95.0},
 	"lamp_sweep": {"power": 1.5, "lord": 1.0, "width": 60.0, "sweep": 2.4, "pieces": 8},
 	"pounce": {"power": 1.2, "lord": 1.0, "width": 44.0, "reach": 260.0, "past": 40.0, "seconds": 1.6, "every": 10.0},
