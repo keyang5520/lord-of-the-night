@@ -106,7 +106,7 @@ func won(pin: Dictionary, at: String, minutes: int, rounds: int = 1) -> void:
 		if pin.kind == "fortress":  # 판 사이 숨 고르기. 져도 다음 밤은 진 판부터
 			night.flags[Flags.ACT2_FORT_AT] = int(pin.index)
 			night.party_heal_pct += Act2Plan.fort_rest(night.flags)
-			night.message.emit(String(Act2Plan.FORT.between[int(pin.index) - 1]))
+			night.message.emit(Act2Plan.fort_between(night.flags, int(pin.index) - 1))
 		return
 	if pin.kind == "core":
 		_won_core(pin, at)
