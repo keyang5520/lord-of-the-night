@@ -217,7 +217,7 @@ func _play(title: String, how: String, day: int, party: int) -> void:
 	var fin: StoryScript = Act2Plan.take_scene(run, "cassian")
 	_check(not fin.pages.is_empty(), "카시안 장면")
 	var recap: Array[String] = Act2Plan.recap(run)
-	_check(not recap.is_empty() and recap[-1].contains("2막은 여기까지") and run.quests.main_line().contains("2막을 마침"), "끝을 알려 줌: %s" % run.quests.main_line())
+	_check(not recap.is_empty() and recap[-1].contains("이야기는 여기까지") and run.quests.main_line().contains("백야 요새를 넘음"), "끝을 알려 줌: %s" % run.quests.main_line())
 	for i in 2:
 		_check(Act2Plan.rest_loss(run).is_empty(), "끝난 뒤에는 잃는 것이 없음")
 		_rest(run)
