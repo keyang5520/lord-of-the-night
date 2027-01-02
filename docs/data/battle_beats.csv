@@ -6,7 +6,7 @@ opening,4,time,1.5,,spawn,op_soldier:640:330|op_soldier:700:250,
 opening,5,time,7,,spawn,op_soldier:540:230|op_soldier:540:285|op_soldier:540:340|op_soldier:540:395,
 opening,6,time,7,dh_stroke,learn,,1번을 누르고 적 넷을 지나게 끌어 그으세요
 opening,7,time,15,,spawn,op_torch:560:300|op_soldier:640:350,
-opening,8,time,15,dh_snuff,learn,,2번을 누르고 횃불 든 적을 클릭하세요
+opening,8,time,15,dh_mist,learn,,2번을 누르고 횃불 든 적을 클릭하세요. 붉은 안개가 빛을 덮어요
 opening,9,time,23,,spawn,op_soldier:690:165:stand|op_soldier:600:380,
 opening,10,time,23,dh_whisper,learn,,3번을 누르고 불빛 안의 적을 클릭하세요. 어둠으로 걸어 나와요
 opening,11,time,32,,spawn,op_soldier:690:300:flee|op_soldier:730:250:flee|op_soldier:760:330:flee,
@@ -25,7 +25,7 @@ opening,23,time,50.5,미라벨,say,,"…왜 안 되지? 세바스, 왜 안 나�
 opening,24,time,57,op_knight2,knock_out,,
 opening,25,time,57,dh_whisper,skill_off,op_knight2,
 opening,26,time,64,op_knight3,knock_out,,
-opening,27,time,64,dh_snuff,skill_off,op_knight3,
+opening,27,time,64,dh_mist,skill_off,op_knight3,
 opening,28,time,65,미라벨,say,,내 힘이… 하나씩 사라진다.
 opening,29,time,72,op_knight4,knock_out,,
 opening,30,time,72,dh_stroke,skill_off,op_knight4,
@@ -139,12 +139,12 @@ rescue_sera,13,after,0,미라벨,talk,,여기선 아무도 값으로 세지 않�
 rescue_sera,14,after,0,세라,talk,,…그럼 저는 뭘 세요?
 rescue_sera,15,after,0,미라벨,talk,,화살이나 세.
 rescue_sera,16,after,0,세라,talk,,사람들은 저를 마흔으로 셌어요. 안 센 건 뱀파이어뿐이네요.
-rescue_sera,17,after,0,dh_snuff,oath,,켜진 횃불 하나를 눌러 끄고 지닌 피를 1 얻습니다
+rescue_sera,17,after,0,dh_mist,oath,,찍은 자리를 붉은 안개로 덮습니다. 안개 속은 어둠이고 적의 피가 조금씩 닳습니다
 rescue_sera,18,after,0,,rule,ally_floor=0.3,
-rescue_sera,19,after,0,,spawn,vigilante:640:180|vigilante:660:330,
-rescue_sera,20,after,0.6,세라,talk,,한꺼번에 끄면 한꺼번에 다시 켜요. 하나씩 끄는 게 싸게 먹혀요. 셈은 정확해요.
-rescue_sera,21,after,0,dh_snuff,learn,,{칸}번을 누르고 횃불 든 자경단을 누르세요
-rescue_sera,22,after,0,,hint,,횃불이 꺼졌어요. 어둠에 든 적부터 낚아채고 추적자까지 잡으세요
+rescue_sera,19,after,0,,spawn,vigilante:640:215|vigilante:660:255|vigilante:640:295,
+rescue_sera,20,after,0.6,세라,talk,,횃불 셋이 붙어 다녀요. 끄면 또 켜니까 통째로 덮는 게 싸게 먹혀요. 셈은 정확해요.
+rescue_sera,21,after,0,dh_mist,learn,,{칸}번을 누르고 횃불 셋의 가운데를 누르세요
+rescue_sera,22,after,0,,hint,,안개 속은 어둠이에요. 피가 닳는 적부터 낚아채고 추적자까지 잡으세요
 rescue_sera,23,clear,0.8,,rule,ally_floor=0,
 rescue_sera,24,after,0,세라,talk,,"추적자 품에서 나온 종이예요. 창백한 여자. 이름은 비었고, 금화 오백."
 rescue_sera,25,after,0,미라벨,talk,,…못 그렸네.
@@ -165,16 +165,19 @@ rescue_elin,12,after,0,엘린,talk,,기도는 사흘을 했는데 아무도 안 
 rescue_elin,13,after,0,엘린,talk,,병동에 환자들이 남아 있어요. 제가 두고 왔어요.
 rescue_elin,14,after,0,미라벨,talk,,"데리러 가자. 산 사람부터, 하나도 안 두고."
 rescue_elin,15,after,0,엘린,talk,,그럼 이거 쓰세요. 피는 병동에서도 나눠 썼어요. 살리는 데 쓰면 약이에요.
-rescue_elin,16,after,0,dh_oath,oath,,동료 한 명의 HP를 조금 받아 지닌 피를 3 채웁니다
-rescue_elin,17,after,0,엘린,glow,red,
-rescue_elin,18,after,0.9,엘린,talk,,…색이 바뀌었네요.
-rescue_elin,19,after,0,미라벨,talk,,싫으면 끄고.
-rescue_elin,20,after,0,엘린,talk,,따뜻하면 됐어요.
-rescue_elin,21,after,0,,rule,ally_floor=0.3,
-rescue_elin,22,after,0,,spawn,ghoul:620:180:hp0.7|ghoul:660:260:hp0.7|ghoul:620:340:hp0.7|wraith:700:300:hp0.7,
-rescue_elin,23,after,0.6,dh_oath,learn,,{칸}번을 누르고 빛나는 동료를 누르세요. 그 피로 지닌 피를 채워요
-rescue_elin,24,after,0.6,엘린,role,,
-rescue_elin,25,after,0,,hint,,피를 내준 동료는 엘린이 치료해요. 망령은 불빛 안에서만 잡혀요
-rescue_elin,26,clear,0.8,,rule,ally_floor=0,
-rescue_elin,27,after,0,엘린,talk,,오도 수도원 종이에요. …칠 사람이 없는데.
-rescue_elin,28,after,0,,end,,
+rescue_elin,16,after,0,엘린,blood,5,
+rescue_elin,17,after,0,dh_tether,oath,,적 하나를 집어 던집니다. 날아가다 부딪힌 적도 같이 다칩니다
+rescue_elin,18,after,0,엘린,glow,red,
+rescue_elin,19,after,0.9,엘린,talk,,…색이 바뀌었네요.
+rescue_elin,20,after,0,미라벨,talk,,싫으면 끄고.
+rescue_elin,21,after,0,엘린,talk,,따뜻하면 됐어요.
+rescue_elin,22,after,0,,rule,ally_floor=0.3,
+rescue_elin,23,after,0,,spawn,ghoul:560:250:hp0.7|ghoul:620:255:hp0.7|ghoul:680:250:hp0.7|wraith:740:260:hp0.7,
+rescue_elin,24,after,0.3,엘린,talk,,문 앞에 나란히들 서셨네요. 줄은 살아 계실 때보다 잘 서세요.
+rescue_elin,25,after,0,미라벨,talk,,그럼 한 번에 눕히지.
+rescue_elin,26,after,0.6,dh_tether,learn,,{칸}번을 누르고 빛나는 구울을 누른 채 왼쪽으로 당겼다 놓으세요
+rescue_elin,27,after,0.6,엘린,role,,
+rescue_elin,28,after,0,,hint,,던진 적이 부딪히면 둘 다 다쳐요. 망령은 불빛 안에서만 잡혀요
+rescue_elin,29,clear,0.8,,rule,ally_floor=0,
+rescue_elin,30,after,0,엘린,talk,,오도 수도원 종이에요. …칠 사람이 없는데.
+rescue_elin,31,after,0,,end,,

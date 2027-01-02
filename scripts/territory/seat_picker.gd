@@ -1,21 +1,19 @@
 class_name SeatPicker
 extends PanelContainer
-## 칸 「+」 목록 (C-065): 건물 창 옆에 붙어 뜨는 영지민 · 동료 목록. 줄을 누르면 그 칸에 앉음.
+## 칸 「+」 목록 (C-065): 건물 창 옆에 붙어 뜨는 얼굴 카드 목록. 한 번 누르면 그 칸에 앉음. 오른쪽 큰 숫자 = 이 자리에 앉히면 달라지는 것 (일터 효율 · 집 기분 · 감독 효과).
 ## kind "hands" = 영지민 칸 (빈 칸이 남으면 열린 채, swap_id가 있으면 그 사람과 바꾸고 닫힘 C-282) · "home" = 집 빈자리 (C-204, 같은 방식 · 바꾸기는 C-287) · "supervise" = 감독 칸 (동료만, 고르면 닫힘)
 ## 웹으로 치면 드롭다운 대신 옆에 붙는 사이드 시트. 시계는 멈추지 않음 (건물 창과 같음)
 
-const WIDTH: float = 240.0  # 제목 「누구를 앉힐까요? (빈 칸 n)」이 한 줄에 들어감
-const SWAP_WIDTH: float = 276.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
+const WIDTH: float = 312.0  # 얼굴 + 「벌목 ★★ · 지금 채석장」 + 「+50%」가 한 카드에
+const SWAP_WIDTH: float = 312.0  # 바꾸기 제목 「누구를 앉힐까요? (그레타 대신)」 (C-282)
 const HOME_WIDTH: float = 340.0  # 집 목록 (「+」 · 바꾸기): 「한스 ♂ ♥ 그레타 ★3 노숙 중 기분 +5」 (C-301)
 const SUPERVISE_WIDTH: float = 340.0  # 감독 목록: 「밀가루 뒤집어쓴 방앗간 견습 ◎ 방앗간 ★」
 const GAP: float = 6.0
-const ROW_HEIGHT: float = 30.0
-## 피로 4단계 색 (쌩쌩 · 지침 · 녹초 · 쓰러지기 직전)
-const FATIGUE_COLORS: Array[Color] = [Color("5fae52"), Color("e0a52a"), Color("ec7f30"), Color("d23c3c")]
+const ROW_HEIGHT: float = 50.0  # 얼굴 (머리 18×17의 두 배) + 글 두 줄
+## 피로 4단계 이름
 const FATIGUE_TEXT: Array[String] = ["쌩쌩", "지침", "녹초", "쓰러지기 직전"]
 const DIM: Color = CozyTheme.INK2
-## 쉬는 사람 (앉은 칸 없음) 꼬리표 · 줄 바탕 (C-116)
-const REST_COLOR: Color = CozyTheme.LEAF
+## 쉬는 사람 (앉은 칸 없음) 카드 바탕 (C-116)
 const REST_BG: Color = CozyTheme.MINT
 
 var scene: TerritoryScene
@@ -50,7 +48,7 @@ func _init(p_scene: TerritoryScene) -> void:
 	_title = Label.new()
 	_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # 한 줄로 (줄바꿈이면 처음 열 때 높이를 크게 잘못 잼)
-	_title.add_theme_font_size_override("font_size", 13)
+	_title.add_theme_font_size_override("font_size", PersonLook.SIDE_HEAD)
 	head.add_child(_title)
 	_sort = MenuButton.new()
 	_sort.name = "SortButton"
@@ -82,7 +80,7 @@ func _init(p_scene: TerritoryScene) -> void:
 	_rows = VBoxContainer.new()
 	_rows.name = "PickerRows"
 	_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_rows.add_theme_constant_override("separation", 2)
+	_rows.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_rows)
 
 
@@ -216,14 +214,24 @@ func _fill_hands(b: Dictionary) -> void:
 		var reason: String = book.pick_block_reason(p)
 		var tip: String = "피로 %d (%s) · 이 건물 효율 %d%%" % [int(p.fatigue), FATIGUE_TEXT[t.rules.fatigue_stage(int(p.fatigue))],
 			roundi(book.work_power(p, b) * 100)]
-		var resting: bool = int(p.get("work_pref", 0)) == 0  # 노는 사람 = 맨 위 (pick_list), 초록 「쉬는 중」 (C-116)
+		var scared: bool = t.secret.is_shut(p)  # 겁에 질림: 맨 아래 · 흐림 · 얼굴 그림
+		var resting: bool = int(p.get("work_pref", 0)) == 0 and not scared  # 노는 사람 = 맨 위 (pick_list), 초록 「쉬는 중」 (C-116)
 		var skill_name: String = String(book.table.skills.get(skill, skill)) if skill != "" else ""  # 이 건물 일 솜씨 이름 + 별 (C-258: 이름 옆 별과 헷갈리지 않게)
-		var mark: String = ("%s %s" % [skill_name, "★".repeat(stars) if stars > 0 else "—"]).strip_edges()
+		var mark: String = ("%s %s" % [skill_name, "★".repeat(stars)]) if stars > 0 else ""
 		if String(b.id) == "canteen" and book.has_trait(p, "chatty"):  # 빈 접시를 세어 말하는 요리사 (SecretLogic.cook_talk)
-			mark += " · 수다쟁이"
+			mark += " · 수다쟁이" if mark != "" else "수다쟁이"
+		var gain: int = roundi((book.work_power(p, b) - 1.0) * 100.0)
+		if mark == "" and gain != 0:  # 솜씨가 아니라 특성 덕 (탓)
+			for id: String in p.get("traits", []):
+				if (PersonLook.GOOD_TRAITS if gain > 0 else PersonLook.BAD_TRAITS).has(id):
+					mark = book.table.trait_name(id)
+					break
 		var rank: String = book.rank_label(p)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), where, mark, int(p.fatigue),
 			tip + ("\n" + reason if reason != "" else "") + ("\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""), reason != "", resting, "쉬는 중", rank)
+		_finish(row, PersonLook.head(p), ("%+d%%" % gain).replace("-", "−") if gain != 0 else "보통", CozyTheme.GOOD if gain > 0 else (CozyTheme.BAD if gain < 0 else DIM))
+		if scared:
+			_mark_scared(row)
 		row.pressed.connect(func() -> void:
 			if not old_p.is_empty():
 				if book.swap_seat(old_p, p, b):
@@ -232,6 +240,17 @@ func _fill_hands(b: Dictionary) -> void:
 			elif book.seat_from_list(p, b):
 				scene.prompt.text = "%s: %s에 앉았어요." % [p.name, TerritoryLogic.building_data(b.id).display_name]
 			scene.refresh())
+
+
+## 겁에 질린 사람 카드: 둘째 줄 맨 앞에 떠는 얼굴 + 「겁에 질림」
+func _mark_scared(row: Button) -> void:
+	var second: HBoxContainer = row.find_child("Second", true, false)
+	second.add_child(DayKit.picture(PixelArt.texture("ui", "scared_mark"), 16.0))
+	var tag: Label = _text("겁에 질림", PersonLook.SIDE_NOTE, CozyTheme.ROSE)
+	tag.name = "ScaredTag"
+	second.add_child(tag)
+	second.move_child(second.get_child(-2), 0)
+	second.move_child(tag, 1)
 
 
 ## 집 「지금」 줄의 별 (C-300): 가장 높은 솜씨 「벌목 ★3」
@@ -293,7 +312,7 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	for child in _current.get_children():
 		_current.remove_child(child)
 		child.queue_free()
-	var label: Label = _text("지금: %s" % who.name, 13, CozyTheme.INK)
+	var label: Label = _text("지금: %s" % who.name, PersonLook.SIDE_BODY, CozyTheme.INK)
 	label.name = "CurrentName"
 	_current.add_child(label)
 	var want: float = _elide(label)
@@ -312,7 +331,6 @@ func _fill_current(who: Dictionary, star: String, tip: String, out_name: String,
 	for l: Label in [label, sex, love, mark]:  # 툴팁이 뜨게
 		l.mouse_filter = Control.MOUSE_FILTER_STOP
 		l.tooltip_text = tip
-	_current.add_child(_text("●", 12, FATIGUE_COLORS[scene.terr.rules.fatigue_stage(int(who.get("fatigue", 0)))]))
 	var gap := Control.new()  # 남는 자리: 버튼을 오른쪽 끝으로
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_current.add_child(gap)
@@ -339,7 +357,7 @@ func _elide(label: Label) -> float:
 
 ## 영지민의 「♂」 · 「♀」. 성별 값이 없으면 (모험가) ""
 func _gender(who: Dictionary) -> String:
-	return String({"m": "♂", "f": "♀"}.get(who.get("gender", ""), ""))
+	return PersonLook.sex(who)
 
 
 func _current_button(node_name: String, text: String) -> Button:
@@ -415,7 +433,8 @@ func _fill_home(b: Dictionary) -> void:
 				tip += "\n%s %s" % [name_is, BattleTypes.josa(t.home_name(t.by_uid(int(p.home))), "으로", "로")]
 				tip += " · 기분 %+d" % int(e.old_mood)
 		var row: Button = _row("Pick_%d" % int(p.id), String(p.name), "" if homeless else t.home_name(t.by_uid(int(p.home))), "기분 %+d" % int(e.mood), int(p.fatigue),
-			tip, false, homeless, "노숙 중", rank, _heart(p, b), CozyTheme.WARN, _gender(p))
+			tip, false, homeless, "노숙 중", rank, _heart(p, b), DIM, _gender(p))
+		_finish(row, PersonLook.head(p), "", DIM)
 		row.pressed.connect(func() -> void:
 			if not who.is_empty():
 				_swap_home(who, p, b)
@@ -459,8 +478,9 @@ func _fill_supervise(b: Dictionary) -> void:
 		var best: Array[String] = CompanionCards.fit_buildings(t, unit_id)
 		var good_at: String = String(b.id) if fits else (best[0] if not best.is_empty() else "")
 		var mark: String = "%s%s%s" % ["◎ " if fits else "", TerritoryLogic.building_data(good_at).display_name + " " if good_at != "" else "", "★".repeat(star)]
-		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "%s 감독 중 → 옮김" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
+		var row: Button = _row("Sup_" + unit_id, String(names[unit_id]), "지금 %s" % TerritoryLogic.building_data(at.id).display_name if not at.is_empty() else "",
 			mark, -1, tip + ("\n" + reason if reason != "" else ""), reason != "", false, "", "", "", CozyTheme.WARN if fits else DIM)
+		_finish(row, LordLook.face(scene.the_run, t, unit_id), "+%d%%" % roundi(bonus * 100), CozyTheme.GOOD if fits else DIM)
 		row.pressed.connect(func() -> void:
 			if Foremen.assign_block_reason(t, unit_id, int(b.uid)) == "":
 				var from: Dictionary = Foremen.supervising(t, unit_id)  # 한 동료 = 한 건물: 원래 건물에서 빠짐 (C-074 안내)
@@ -472,61 +492,95 @@ func _fill_supervise(b: Dictionary) -> void:
 			scene.refresh())
 
 
-## 줄 하나: 이름 (+ 작은 회색 일터 · 초록 「쉬는 중」) · 솜씨 ★ (감독은 맞는 건물 + ★, mark_color: 여기가 맞으면 금색 · 아니면 회색) · 피로 색 점 (fatigue −1 = 관리인, 점 없음). gender = 이름 바로 뒤 ♂/♀ (집 목록). 좁으면 이름만 말줄임. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
+## 카드 하나 (글 두 줄): 이름 ♂ ♥ ★3 / 솜씨 「벌목 ★★」 · 지금 있는 곳 · 초록 「쉬는 중」 · 지침. 얼굴과 오른쪽 큰 숫자는 _finish가 붙임.
+## fatigue −1 = 관리인. gender = 이름 바로 뒤 ♂/♀ (집 목록). 좁으면 이름만 말줄임. blocked면 흐리고 못 누름. resting이면 옅은 초록 바탕
 func _row(row_name: String, who: String, where: String, mark: String, fatigue: int, tip: String, blocked: bool, resting: bool = false, rest_text: String = "쉬는 중", rank: String = "", heart: String = "", mark_color: Color = CozyTheme.WARN, gender: String = "") -> Button:
 	var t: TerritoryLogic = scene.terr
-	var button := Button.new()
-	button.name = row_name
+	var button: Button = DayKit.pick_card(false, Callable(), row_name, REST_BG if resting else CozyTheme.PAPER2)
+	button.toggle_mode = false
 	button.custom_minimum_size = Vector2(0, ROW_HEIGHT)
-	button.focus_mode = Control.FOCUS_NONE
 	button.tooltip_text = tip
 	button.disabled = blocked
 	if blocked:
-		button.modulate = Color(1, 1, 1, 0.45)
-	var line := HBoxContainer.new()
+		button.modulate = Color(1, 1, 1, 0.55)
+	var line: HBoxContainer = DayKit.row(6)
+	line.name = "Line"
 	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 4)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(line)
-	var name_box := HBoxContainer.new()
-	name_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var words: VBoxContainer = DayKit.column(0)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(words)
+	var name_box: HBoxContainer = DayKit.row(4)
+	name_box.name = "First"
 	name_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(name_box)
-	var name_label: Label = _text(who, 13, CozyTheme.INK)
+	words.add_child(name_box)
+	var name_label: Label = _text(who, PersonLook.SIDE_BODY, CozyTheme.INK)
 	name_label.name = "PickName"
 	name_box.add_child(name_label)
 	if gender != "":  # 이름과 따로 된 라벨: 이름이 말줄임돼도 안 잘림
-		var sex: Label = _text(gender, 13, CozyTheme.INK)
+		var sex: Label = _text(gender, PersonLook.SIDE_BODY, CozyTheme.INK)
 		sex.name = "PickGender"
 		name_box.add_child(sex)
-	var love: Label = null
 	if heart != "":  # 이름 옆 분홍 ♥ (집 목록, C-301): ♥는 안 자름
-		love = _text(heart, 13, CozyTheme.ROSE)
+		var love: Label = _text(heart, PersonLook.SIDE_BODY, CozyTheme.ROSE)
 		love.name = "PickHeart"
 		name_box.add_child(love)
 	if rank != "":  # 이름 옆 「★1」 ~ 「★5」 (C-258): 안 자름
-		var rank_mark: Label = _text(rank, 13, CozyTheme.WARN)
+		var rank_mark: Label = _text(rank, PersonLook.SIDE_NOTE, CozyTheme.WARN)
 		rank_mark.name = "PickRank"
 		name_box.add_child(rank_mark)
-	if where != "":  # 있는 곳은 모자라면 말줄임
-		var at: Label = _text(where, 13, DIM)
+	var second: HBoxContainer = DayKit.row(6)
+	second.name = "Second"
+	second.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(second)
+	if mark != "":
+		var mark_label: Label = _text(mark, PersonLook.SIDE_NOTE, mark_color)
+		mark_label.name = "PickMark"
+		second.add_child(mark_label)
+	if resting:
+		var tag: Label = _text(rest_text, PersonLook.SIDE_NOTE, CozyTheme.GOOD)
+		tag.name = "RestTag"
+		second.add_child(tag)
+	if fatigue >= 0 and t.rules.fatigue_stage(fatigue) > 0:
+		var tired: Label = _text(FATIGUE_TEXT[t.rules.fatigue_stage(fatigue)], PersonLook.SIDE_NOTE, CozyTheme.WARN if t.rules.fatigue_stage(fatigue) == 1 else CozyTheme.BAD)
+		tired.name = "PickTired"
+		second.add_child(tired)
+	if where != "":  # 있는 곳은 맨 뒤, 모자라면 말줄임
+		var at: Label = _text(("지금 " if not where.begins_with("지금") else "") + where, PersonLook.SIDE_NOTE, DIM)
+		at.name = "PickWhere"
 		at.clip_text = true
 		at.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		at.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		at.custom_minimum_size.x = 12
-		name_box.add_child(at)
-	if resting:
-		var tag: Label = _text(rest_text, 10, REST_COLOR)
-		tag.name = "RestTag"
-		name_box.add_child(tag)
-		CozyTheme.style_button(button, REST_BG, 5.0)
-	var mark_label: Label = _text(mark, 13, mark_color)
-	mark_label.name = "PickMark"
-	line.add_child(mark_label)
-	if fatigue >= 0:
-		line.add_child(_text("●", 12, FATIGUE_COLORS[t.rules.fatigue_stage(fatigue)]))
+		second.add_child(at)
 	_rows.add_child(button)
-	_fit_names(line, name_label, love if heart.length() > 1 else null)
 	return button
+
+
+## 카드에 얼굴 (왼쪽)과 달라지는 것 (오른쪽 큰 숫자)을 붙이고 이름을 남은 자리에 맞춤. gain이 비면 둘째 줄의 「기분 +5」를 오른쪽으로 옮김
+func _finish(button: Button, face: Texture2D, gain: String, color: Color) -> void:
+	var line: HBoxContainer = button.find_child("Line", true, false)
+	var portrait: TextureRect = LordLook.portrait(face, Vector2(40, 40))
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if face is AtlasTexture:
+		portrait.custom_minimum_size = Vector2(40, 34)  # 머리 18×17의 두 배
+	line.add_child(portrait)
+	line.move_child(portrait, 0)
+	var big: Label = button.find_child("PickMark", true, false) if gain == "" else _text(gain, PersonLook.SIDE_HEAD, color)
+	if gain == "":
+		big.get_parent().remove_child(big)
+		big.add_theme_font_size_override("font_size", PersonLook.SIDE_HEAD)
+		var value: int = int(big.text.trim_prefix("기분 "))
+		big.add_theme_color_override("font_color", CozyTheme.GOOD if value > 0 else (CozyTheme.BAD if value < 0 else DIM))
+	else:
+		big.name = "PickGain"
+	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	line.add_child(big)
+	var love: Label = button.find_child("PickHeart", true, false)
+	_fit_names(line, button.find_child("PickName", true, false), love if love != null and love.text.length() > 1 else null)
 
 
 ## 이름 (♥ 상대 이름도)을 남은 자리에 맞춤: 다 들어가면 그대로, 모자라면 둘 다 말줄임. 나머지 글자는 안 잘림
@@ -550,10 +604,10 @@ func _text(text: String, size_px: int, color: Color) -> Label:
 
 
 func _empty(text: String) -> void:
-	_rows.add_child(_text(text, 13, DIM))
+	_rows.add_child(DayKit.empty(text, LordLook.icon("servants")))
 
 
-## 건물 창 오른쪽에 붙임 (자리가 모자라면 왼쪽). 높이는 건물 창과 같게, 줄이 많으면 스크롤
+## 건물 창 오른쪽에 붙임 (자리가 모자라면 왼쪽). 높이는 건물 창까지, 줄이 많으면 스크롤
 func _place() -> void:
 	if not visible:
 		return
@@ -571,6 +625,7 @@ func _place() -> void:
 		if x < dock_r.end.x + GAP and x + width > dock_r.position.x - GAP:
 			height = minf(height, screen.y - scene.tabs.bottom_space() - rect.position.y)
 	var head_h: float = get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	height = minf(height, head_h + maxf(_rows.get_combined_minimum_size().y, ROW_HEIGHT * 2))  # 몇 명 없으면 그만큼만
 	_scroll.custom_minimum_size = Vector2(width - 12, maxf(height - head_h, ROW_HEIGHT * 2))
 	global_position = Vector2(x, rect.position.y)
 	size = Vector2(width, height)

@@ -79,7 +79,7 @@ func _run() -> void:
 	await _click(line.get_global_rect().get_center())
 	await _frames(8)
 	var scene: DarkBattleScene = current_scene as DarkBattleScene
-	_check(scene != null and scene.battle.orders and scene.battle.strings and scene.battle.throws and scene.battle.fogs, "네 스킬이 켜진 전투에 들어감")
+	_check(scene != null and scene.battle.orders and scene.battle.strings, "네 스킬이 켜진 전투에 들어감")
 	if scene == null:
 		quit(1)
 		return

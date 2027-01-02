@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_co5ii")
 id = "hungry_meat"
-title = "배고픈 이웃"
+title = "배고픈 이웃에게 고기를"
 need = {
 "meat": 6
 }
@@ -14,3 +14,4 @@ reward = {
 }
 suspicion = true
 text = "애들이 며칠째 귀리죽만 먹어요. 고기 좀… 어디서 났는지는 안 물을게요."
+where = "밤에 채집 자리나 들짐승에게서"

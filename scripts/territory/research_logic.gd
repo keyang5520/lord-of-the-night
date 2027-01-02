@@ -1,7 +1,7 @@
 class_name ResearchLogic
 extends RefCounted
 ## 지하 연구실 (C-154, territory.md 「지하실 지도」 · buildings.md 1장): 세바스가 혼자 연구 나무 (data/research/*.tres)를 한 칸씩.
-## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 길드)은 연구 없이. 농장은 「농사」 · 대장간은 「풀무」. 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
+## 기본 건물 (벌목장 · 채석장 · 식당 · 창고 · 길드)은 연구 없이. 농장은 「농사」 · 대장간은 「대장간 불 피우기」. 연구를 끝내야 나머지 ② · ③ 건물 (BuildUnlocks 조건 "research") · 치료소 2레벨 · 강철 업그레이드 · 효과 2개가 열림.
 ## 시간은 영지 시계 그대로 (게임 분). 낮 · 저녁은 1분씩, 밤 사냥 동안은 귀환 때 한꺼번에 — 연구는 자기 시계(날 × 1440 + 분)로 따져서 두 번 세지 않음.
 ## 화면 없이 테스트 (tests/test_territory_logic.gd). 화면은 지하실 지도 · ResearchWindow.
 
@@ -10,6 +10,8 @@ const DAY_MINUTES: int = 1440
 
 ## 지하실이 열렸나 (2일 06:00: 감옥 · 연구대 + 세바스, C-188)
 var open: bool = false
+## 2막: 정체가 드러남 (저장 안 함, SecretLogic.revealed가 넣어 줌)
+var revealed: bool = false
 ## 지하 연구실 레벨 (2 = 무너진 벽을 재료를 내고 치움: 서가 · 두 번째 작업대. 1승급 칸은 승급과 이 벽이 모두 있어야)
 var level: int = 1
 ## 영지 단계 (TerritoryLogic.stage가 바뀔 때 같이 넣어 줌, 저장 안 함, C-201)
@@ -92,7 +94,24 @@ func parents_done(id: String) -> bool:
 ## 「연구 가능」 딱지: 지하실이 열렸고 · 안 끝났고 · 앞 칸 ✓ · 연구실 레벨 ✓ (재료 · 지금 연구는 안 봄)
 func available(id: String) -> bool:
 	var r: ResearchData = data(id)
-	return r != null and open and not put_off(id) and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
+	return r != null and open and not useless(id) and not put_off(id) and not done.has(id) and current != id and parents_done(id) and r.lab_level <= level and r.need_stage <= stage
+
+
+## 정체가 드러나 쓸모없어진 연구 (소각로 셋: 나그네 피의 의심만 줄임). 이미 끝낸 것은 그대로
+func useless(id: String) -> bool:
+	return revealed and not done.has(id) and data(id).effect.has("traveler_cut")
+
+
+## 하던 연구가 쓸모없어졌으면 멈추고 낸 것을 돌려줌. 한 줄 ("" = 없음)
+func drop_useless(t: TerritoryLogic) -> String:
+	if current == "" or not useless(current):
+		return ""
+	var r: ResearchData = data(current)
+	for key: String in r.cost:
+		t.gain(key, int(r.cost[key]))
+	current = ""
+	left_min = 0.0
+	return "세바스: 「%s」 연구는 접었습니다. 태워 없앨 소문이 없으니까요. (낸 것을 모두 돌려받음)" % r.display_name
 
 
 ## 「연구하기」가 초록인가: 연구 가능 + 재료 다 있음 + 지금 다른 연구 없음
@@ -243,6 +262,8 @@ static func rank_text(need_stage: int) -> String:
 ## 잠긴 까닭 (연구 창의 칸, "" = 안 잠김): 승급 → 벽 → 앞 연구 차례로
 func lock_text(id: String) -> String:
 	var r: ResearchData = data(id)
+	if useless(id):
+		return "소용없음"
 	if r.need_stage > stage:
 		return rank_text(r.need_stage)
 	if r.lab_level > level:
@@ -250,7 +271,7 @@ func lock_text(id: String) -> String:
 	return "" if parents_done(id) else "앞 연구"
 
 
-## 「연구 끝: 주막 — 새 건물: 선술집」 (건물이 없으면 하는 일)
+## 「연구 끝: 선술집 열기 — 새 건물: 선술집」 (건물이 없으면 하는 일)
 static func finish_line(id: String) -> String:
 	var r: ResearchData = data(id)
 	if SMITHY_OPENS.has(r.opens_upgrade):
@@ -318,7 +339,7 @@ static func upgrade_research(key: String) -> String:
 	return ""
 
 
-## 그 업그레이드가 아직이면 까닭 「연구 「담금질」 필요」, 열렸으면 "" (대장간, C-280)
+## 그 업그레이드가 아직이면 까닭 「연구 「장비 강화」 필요」, 열렸으면 "" (대장간, C-280)
 func need_text(key: String) -> String:
 	return "" if upgrade_open(key) else "연구 「%s」 필요" % upgrade_research(key)
 
@@ -408,6 +429,6 @@ func calls(t: TerritoryLogic) -> bool:
 	return open and (unseen or any_startable(t))
 
 
-## 남은 시간 (시간, 올림) — 배지 「연구 · 돌봄 5h」
+## 남은 시간 (시간, 올림) — 배지 「연구 · 아픈 사람 돌보기 5h」
 func hours_left() -> int:
 	return ceili(left_min / 60.0)

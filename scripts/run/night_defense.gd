@@ -312,7 +312,7 @@ func _counter_waves() -> Array[Dictionary]:
 	if bool(counter.get("vanguard", false)):
 		return BaronPlan.vanguard_waves(run)
 	if bool(counter.get("reveal", false)):
-		return Act2Plan.reveal_waves(hunters.get("prep", {}), free_trap())
+		return Act2Plan.reveal_waves(hunters.get("prep", {}), free_trap(), String(run.field_flags.get(Flags.ACT2_REVEAL, "")) == "mirror")
 	var fin: Dictionary = (load(RunState.FRONTIER_MAP) as NightMapData).finale.get(String(counter.realm), {})
 	var battles: Array = fin.get("battles", [])
 	var boss: bool = bool(counter.get("finale", false))

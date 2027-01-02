@@ -169,6 +169,8 @@ func _run() -> void:
 	s = current_scene
 	s.report_box.visible = false
 	s.hud.close_popup()
+	for p: Dictionary in t.book.people:  # 아침에 아무나 겁에 질리는데 (의심이 높을 때), 앉힌 사람이 걸리면 하루 종일 일을 안 함
+		p.shut_day = -1
 	s.day_speed = 3
 	for i in 170:  # 테스트 영지의 출근길이 길어서 넉넉히
 		await create_timer(0.5).timeout
@@ -202,7 +204,7 @@ func _run() -> void:
 			s.refresh()
 			await _frames()
 		await _click_person("c:" + sup, "sup:" + sup, "쉬는 관리인" if resting else "감독 중인 관리인")
-		_check(s.people._selected_key == "c:" + sup and (s.side_box.find_child("SupBuilding", true, false) as Button).disabled == resting, "관리인 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
+		_check(s.people._selected_key == "c:" + sup and (s.select_foot.find_child("SupBuilding", true, false) as Button).disabled == resting, "관리인 창 · 발밑 고리 · [건물 보기]%s" % (" 회색" if resting else ""))
 		_check(s.side_box.find_children("*", "Label", true, false).all(func(l: Node) -> bool: return not ["피로", "잠자리", "숙소"].any(func(w: String) -> bool: return (l as Label).text.contains(w))), "관리인 창에 피로 · 잠자리 · 숙소 없음")
 		s.close_selection()
 		await _frames()
@@ -210,7 +212,7 @@ func _run() -> void:
 		_check(tip.contains("(관리인)") and tip.contains("맡은 건물 없음" if resting else "감독:") and not tip.contains("구울"), "관리인 툴팁 (%s)" % tip.replace("\n", " / "))
 	await _look_at("c:" + sup)
 	await _click(_at("c:" + sup))
-	(s.side_box.find_child("SupBack", true, false) as Button).pressed.emit()
+	(s.select_foot.find_child("SupBack", true, false) as Button).pressed.emit()
 	await _frames()
 	_check(s.manager.visible and s.manager.tab == "sup", "「◂ 목록으로」 → 큰 창 관리인 탭")
 	_check(duty_why == "" and run.duty_of(hunter) == "lodge", "동료가 사냥막 일을 함 (%s)" % duty_why)

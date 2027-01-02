@@ -31,10 +31,11 @@ static func act_off(key: String) -> bool:
 @export var start_items: Dictionary = {}
 
 @export_group("자원 · 생산 (logistics.md, C-059 운반 없는 생산)")
-## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수)
-@export var cellar_storage: Dictionary = {"wood": 40, "stone": 40, "plank": 20, "brick": 20, "ore": 10, "steel": 10,
-	"grain": 30, "flour": 30, "fish": 30, "meat": 30, "fruit": 30, "smoked": 30,
-	"beast_sinew": 10, "ledger_scrap": 10, "faded_scripture": 10, "ore_husk": 10, "moon_herb": 10, "shadow_silk": 10, "moon_fang": 10, "soul_ash": 10, "votive_wax": 10, "mana_ore": 10, "rune_stone": 10, "alch_oil": 10, "mana_stone": 10, "arcane_ink": 10, "realm_mark": 10}  # 마법 재료 10 (C-112, 임시)
+## 영주 집 기본 상한 (C-059 1장): 자원마다. 창고 1채마다 buildings.csv storehouse storage만큼 더함 (레벨 · 채 수).
+## 창고가 없어도 이틀 (시작 7 + 벌목 + 땅 치우기 + 첫 밤 짐마차 30 …)은 안 넘치는 만큼 (임시)
+@export var cellar_storage: Dictionary = {"wood": 150, "stone": 120, "plank": 40, "brick": 40, "ore": 20, "steel": 20,
+	"grain": 60, "flour": 60, "fish": 60, "meat": 60, "fruit": 60, "smoked": 60,
+	"beast_sinew": 20, "ledger_scrap": 20, "faded_scripture": 20, "ore_husk": 20, "moon_herb": 20, "shadow_silk": 20, "moon_fang": 20, "soul_ash": 20, "votive_wax": 20, "mana_ore": 20, "rune_stone": 20, "alch_oil": 20, "mana_stone": 20, "arcane_ink": 20, "realm_mark": 20}  # 마법 재료 20 (C-112, 임시)
 ## 자원 바 묶음 칸 (C-079): 묶음 id → 그 안의 재고 자원 (펼침 목록 줄 순서). 피 · 금화는 칸 하나씩 (펼치지 않음).
 ## 식량 칸 숫자는 음식 인분 + 과일 (C-067), 목록은 먹을 것 (요리 · 빵 · 과일) + 재료. 새 자원은 여기 한 곳에 넣음 (없으면 「그 밖」)
 @export var resource_groups: Dictionary = {"wood": ["wood", "plank"], "stone": ["stone", "brick"], "metal": ["ore", "steel"],
@@ -103,7 +104,7 @@ static func act_off(key: String) -> bool:
 ## 가공 주문 (C-077): 정한 수만큼만 만드는 건물 (새로 지으면 0개 = 일 안 함, 「∞ 계속」이면 원료가 있는 한). 나머지 생산 건물은 늘 계속
 @export var craft_order: Array[String] = ["sawmill", "brick_kiln", "smelter", "mill", "smokehouse", "mana_grinder", "alchemy_lab"]
 ## 늘 채워 두는 가공품 (C-303): 영지에 이만큼보다 적으면 만들고 차면 쉼. 여기 든 것을 만드는 가공 건물은 「만들 수」 대신 「채울 수」 (자원마다 숫자 하나, 이 값이 처음 값)
-@export var keep_default: Dictionary = {"plank": 30, "brick": 30}
+@export var keep_default: Dictionary = {"plank": 30, "brick": 30, "flour": 30}
 ## 만들 수 상한 · Shift + 누르기 한 번에 바뀌는 수
 @export var craft_max: int = 99
 @export var craft_step_big: int = 5
@@ -181,6 +182,8 @@ static func act_off(key: String) -> bool:
 	"dormitory": [{"name": "여관", "beds": 4, "sleep": 5, "mood": -8, "upkeep": 1}, {"name": "중형 여관", "beds": 6, "sleep": 6, "mood": -6, "upkeep": 2}, {"name": "대형 여관", "beds": 8, "sleep": 7, "mood": -4, "upkeep": 3}],
 	"big_house": [{"name": "대저택", "beds": 4, "sleep": 9, "mood": 15, "upkeep": 4}, {"name": "귀족의 관저", "beds": 4, "sleep": 11, "mood": 22, "upkeep": 6}, {"name": "밤의 장원", "beds": 4, "sleep": 12, "mood": 30, "upkeep": 8}],
 }
+## 짓기 카드에서 견줘 보일 바로 앞 건물 (같은 갈래의 전 단계)
+@export var build_before: Dictionary = {"house": "hovel", "dormitory": "house", "big_house": "dormitory"}
 ## 레벨마다 이름이 바뀌는 다른 건물 (C-190). 값은 buildings.csv (창고 = storage)
 @export var level_names: Dictionary = {"storehouse": ["창고", "중형 창고", "대형 창고"],  # C-190 · 나머지 C-191 (장식은 레벨 없음)
 	"tax_office": ["장부소", "회계소", "재무관청"],
@@ -255,8 +258,6 @@ static func act_off(key: String) -> bool:
 ## 새 이야기: 지하실은 2일 낮 창고를 놓은 뒤 (C-267, 「농사」 연구) · 1일 시작 나무 (벌목장 5를 내고 2가 남아, 움막 4까지 조금 모아야 함, C-267)
 @export var oath_cellar_day: int = 2
 @export var oath_start_wood: int = 7
-## 「관과 책상」 연출 (서장을 따라 할 때, C-231): 칙령 장착 (p_edict) 뒤, 아니면 이 분 (06:00부터 센 게임 분 = 09:00)부터 화면이 빌 때
-@export var cellar_scene_latest_minute: int = 180
 ## 건물을 옮겼을 때 일하던 사람이 어리둥절해하는 시간 (게임 분, 화면의 「!?」는 1.5초)
 @export var move_daze_min: int = 3
 @export var sleep_rough: int = 3
@@ -481,7 +482,7 @@ static func act_off(key: String) -> bool:
 ## 기본 칸 (아침마다 다시 채움): kind item · bundle, amount 한 번에, count 하루 수, price 금화. 정화약 · 숫돌은 전투 효과가 없어 뺌 (C-004)
 @export var shop_stock: Array[Dictionary] = [{"kind": "item", "id": "potion_small", "amount": 1, "count": 3, "price": 15}, {"kind": "bundle", "id": "wood", "amount": 20, "count": 2, "price": 30}, {"kind": "bundle", "id": "stone", "amount": 20, "count": 2, "price": 40},
 	{"kind": "bundle", "id": "moon_herb", "amount": 3, "count": 1, "price": 30}, {"kind": "bundle", "id": "alch_oil", "amount": 3, "count": 1, "price": 30},
-	{"kind": "bundle", "id": "herb", "amount": 6, "count": 1, "price": 30}]  # 마법 재료 늘 (C-112, 임시) · 약초 6 = 연구 「돌봄」 한 번 값 (임시)
+	{"kind": "bundle", "id": "herb", "amount": 6, "count": 1, "price": 30}]  # 마법 재료 늘 (C-112, 임시) · 약초 6 = 연구 「아픈 사람 돌보기」 한 번 값 (임시)
 ## 장날 칸 묶음 (장비 2 · 밤 재료 2개와 함께)
 @export var shop_festival_bundles: Array[Dictionary] = [{"key": "ore", "amount": 10, "price": 30, "count": 1}, {"key": "mana_ore", "amount": 5, "price": 40, "count": 1}]  # 마석 원석 묶음 (C-112)
 ## 자원 팔기: 한 번에 이만큼 · 그때 받는 금화 (임시, C-004)
@@ -848,21 +849,22 @@ static func act_off(key: String) -> bool:
 @export var lie_hard_cut: int = 6
 @export var lie_hard_scale: int = 12
 @export var lie_soft_scale: int = 6
-## 고민거리 (임시): 웃어넘김 · 겁을 줌 → 모두 기분 (3일) · 값이 되는 것을 챙김 → 금화와 의심
+## 고민거리 (임시): 웃어넘김 · 겁을 줌 → 모두 기분 (3일) · 남은 물건을 챙김 → 물건과 의심
 @export var lie_soft_mood: int = 3
 @export var lie_hard_mood: int = -4
-@export var lie_take_gold: int = 30
+## 이야기 (LieThread.REACTS 차례)마다 챙기는 물건: 짐 속 빵 · 칼 두 자루 · 켜 둔 판자 / 구리 주전자 · 신발은 지나가는 상인이 사 감 (임시)
+@export var lie_take: Dictionary = {"witness": [{"food": 8}, {"steel": 2}, {"plank": 10}], "drank": [{"gold": 20}, {"gold": 20}]}
 @export var lie_take_suspicion: int = 5
 ## 첫날과 다른 핑계를 대면 마을이 그 핑계에 맞춰 챙겨 주는 것 (ChoiceFx). 의심 · 남작의 귀와 맞바꿈 (임시)
-@export var lie_gifts: Dictionary = {"sick": {"food": 6}, "pray": {"gold": 20}, "sleep": {"fatigue": -12}}
+@export var lie_gifts: Dictionary = {"sick": {"food": 6}, "pray": {"mood": 3}, "sleep": {"fatigue": -12}}
 ## 공포의 길 (RulePath): 이득도 대가도 영지민에게서
 ## 의심 40 · 70에서 이득과 대가가 함께 커짐: [0 ~ 39, 40 ~ 69, 70 ~]. 근무 시간 +2 · 피로 +6은 「늦은 근무」 값 (late_shift_*)
 @export var fear_band: PackedInt32Array = PackedInt32Array([40, 70])
 @export var fear_eff: Array[float] = [0.15, 0.25, 0.35]  # 일하는 사람마다 효율 (생산 · 공사)
-@export var fear_blood: PackedInt32Array = PackedInt32Array([6, 7, 9])  # 새벽마다 거두는 피의 합 (문을 잠그지 않은 사람 한 명에 1까지)
+@export var fear_blood: PackedInt32Array = PackedInt32Array([6, 7, 9])  # 새벽마다 거두는 피의 합 (겁에 질리지 않은 사람 한 명에 1까지)
 @export var fear_shut: PackedInt32Array = PackedInt32Array([1, 1, 2])  # 문을 더 잠그는 사람
 @export var fear_word: PackedInt32Array = PackedInt32Array([2, 3, 4])  # 새벽마다 오르는 의심 (밀고)
-@export var fear_levy: Dictionary = {"plank": 3, "brick": 3, "food": 2}  # 문을 잠근 집 하나마다 거두는 것
+@export var fear_levy: Dictionary = {"plank": 3, "brick": 3, "food": 2}  # 겁에 질린 사람 하나마다 그 집에서 거두는 것
 @export var fear_flee: float = 0.3  # 의심 70부터 새벽에 한 명이 달아날 확률
 @export var fear_flee_suspicion: int = 5
 ## 2단계 승급: 영지민이 이만큼이면 되고, 표에서 모자란 한 명마다 피를 더 냄
@@ -947,11 +949,9 @@ static func act_off(key: String) -> bool:
 @export var edict_dominion2_scale: float = 1.5
 @export var edict_shadow3_suspicion: int = 3
 @export var edict_title_scale: int = 2
-## 칙령 둘째 수치 (cards.csv에 자리가 없는 것): 피의 연회 문턱 (영지 피) · 황금 장부 금화 단위 · 길드 헌장 ★3 한 명의 파티 공격력 % · 자진 헌납 피
-@export var edict_feast_blood: int = 15
+## 칙령 둘째 수치 (cards.csv에 자리가 없는 것): 황금 장부 금화 단위 · 길드 헌장 ★3 한 명의 파티 공격력 %
 @export var edict_gold_step: int = 100
 @export var edict_charter_attack: float = 1.0
-@export var edict_tribute_blood: int = 1
 @export var open_secret_reset: int = 60
 ## 이 값 이상이면 아침 예고 한 줄 · 진 뒤 N일 동안은 안 옴 (99에서 멈춤)
 @export var hunters_warn: int = 80
@@ -1060,13 +1060,13 @@ static func act_off(key: String) -> bool:
 @export var market_rumor_markup: float = 0.1
 
 @export_group("의심 10구간 (C-161, residents.md 10장)")
-## 문을 걸어 잠그는 벌 (shut)은 이 날부터 · 영지민이 이만큼 될 때부터: 안내를 따라가는 처음 며칠, 넷뿐인 일손에서 하나가 빠지면 고장처럼 보임
+## 겁에 질려 일을 못 하는 벌 (shut)은 이 날부터 · 영지민이 이만큼 될 때부터: 안내를 따라가는 처음 며칠, 넷뿐인 일손에서 하나가 빠지면 고장처럼 보임
 @export var shut_from_day: int = 5
 @export var shut_from_people: int = 10
 ## 구간 = 의심 ÷ 10 (0~9, 100은 10). 줄 하나 = 구간 하나 (0~9). 값은 임시 (C-004). 키:
 ##   mood 영지민 기분 상시 (− 값은 저울 고마움↑이면 절반) · eff_pious 신앙심 특성 효율 · eff_all 모두 효율 (공포의 길↓은 안 받음)
 ##   leave 「기분 band_leave_mood↓」 영지민이 하루에 떠날 확률 (공포의 길↓은 떠남 대신 밀고) · leave_max 하루 최대 가족 수 (0 = 끝 없음)
-##   shut 하루에 문을 걸어 잠그고 일하러 안 나오는 사람 수 (10↑부터 눈에 보이게) · applicants 면접 지원자 (4일부터) · chatter 말풍선 열쇠 ("" = 의심 말 없음) · market_items 장날 물건 +
+##   shut 하루에 겁에 질려 일을 못 하는 사람 수 (10↑부터 눈에 보이게) · applicants 면접 지원자 (4일부터) · chatter 말풍선 열쇠 ("" = 의심 말 없음) · market_items 장날 물건 +
 @export var suspicion_bands: Array[Dictionary] = [
 	{"mood": 3, "applicants": 1, "chatter": "sus0", "market_items": 1},
 	{"shut": 1, "market_items": 1},

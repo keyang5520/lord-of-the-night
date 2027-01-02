@@ -43,6 +43,7 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
+	d.deal_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
 	d.unnoticed_seconds = 0.0
@@ -198,7 +199,7 @@ func _test_forge() -> void:
 func _test_eclipse() -> void:
 	var logic := _logic([_foe_data("풀무지기", "", {"faction": "dwarf"}), _foe_data("포탑", "turret", {"faction": "dwarf"}), _foe_data("사제", "priest", {"humanoid": true}), _foe_data("횃불 든 적", "torch", {"humanoid": true})], "north_forge_01")
 	logic.carried_blood = 10
-	logic.dark.blood_max = 99
+	logic.blood_max = 99
 	logic.carried_blood = 30
 	var turret: DarkUnit = _foe(logic, 1)
 	turret.pos = Vector2(300, 100)
@@ -424,6 +425,6 @@ func _test_finale() -> void:
 		night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 		if asks.size() < 2:
 			night.site_work.act("fight")
-		_check(asks.size() >= 2 and String(asks[-1].get("dark_stage", "")) == "finale_2", "이기면 다음 판은 finale_2")
+		_check(asks.size() >= 2 and int(asks[0].get("rounds", 1)) == 2 and String(asks[-1].get("dark_stage", "")) == BaronRules.kept().finale_stages[2], "성벽과 안뜰을 한 전투로 이기면 다음은 마지막 판 (%s)" % asks[-1].get("dark_stage", ""))
 		night.fight.resolve_battle(BattleOutcome.Result.DEFEAT)
 		_check(night.finale_result == "lost" and night.returned and not night.routed, "지면 결전 패배 (2일 뒤 반격 규칙으로 이어짐 — 옛 규칙 그대로)")

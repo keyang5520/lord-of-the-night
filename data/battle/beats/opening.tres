@@ -51,8 +51,8 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 15.0,
 "do": "learn",
-"text": "2번을 누르고 횃불 든 적을 클릭하세요",
-"who": "dh_snuff"
+"text": "2번을 누르고 횃불 든 적을 클릭하세요. 붉은 안개가 빛을 덮어요",
+"who": "dh_mist"
 }, {
 "args": PackedStringArray("op_soldier:690:165:stand", "op_soldier:600:380"),
 "at": 23.0,
@@ -166,7 +166,7 @@ rows = Array[Dictionary]([{
 "at": 64.0,
 "do": "skill_off",
 "text": "",
-"who": "dh_snuff"
+"who": "dh_mist"
 }, {
 "args": PackedStringArray(),
 "at": 65.0,

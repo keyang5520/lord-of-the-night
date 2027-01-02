@@ -55,6 +55,9 @@ var scenes: Array[String] = []
 ## 메인 영입으로 고른 사람이 자리를 기다림 (영입 쪽지 id)
 var waiting: Array[String] = []
 
+## 오늘 밤 지도 (약하게 쥠): 영주가 선 땅을 물어 메인의 순서를 정함. 낮 · 테스트에서는 없음
+var _tonight: WeakRef
+
 static var _main_table: QuestTable
 static var _side_table: QuestTable
 
@@ -65,6 +68,15 @@ func _init(owner_run: RunState) -> void:
 
 func run() -> RunState:
 	return _run.get_ref() as RunState
+
+
+## 밤 지도가 만들어지거나 저장에서 돌아오면 RunState · GameState가 부름
+func watch(night: NightMapLogic) -> void:
+	_tonight = weakref(night)
+
+
+func _night() -> NightMapLogic:
+	return _tonight.get_ref() as NightMapLogic if _tonight != null else null
 
 
 ## 이 런의 메인 단계표: 새 이야기면 새 표 (C-321)
@@ -237,7 +249,7 @@ func main_line(nf: Dictionary = {}, at_night: bool = false) -> String:
 ## 지금 큰 목표가 있는 밤 지도 자리 ("" = 없음, C-308)
 const MAIN_SITES: Dictionary = {"m3a": "e_t1", "m3b": "e_t5", "m3c": "e_t5", "m4a": "e_t17", "m5a": "e_t20", "m5b": "e_t23"}
 
-const OATH_SITES: Dictionary = {"c1p": "w_t7", "c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
+const OATH_SITES: Dictionary = {"c1g": "e_t5", "c2c": "n_t4", "c3a": "e_t17", "c4b": "e_t23"}  # 새 이야기 (C-321). 구출 단계의 자리는 밤 지도가 앎
 
 func main_site(nf: Dictionary = {}) -> String:
 	if run().in_act2():
@@ -245,7 +257,7 @@ func main_site(nf: Dictionary = {}) -> String:
 	if stage(nf) == 1 and run().opening.active():  # 서장: 지금 밤 단계의 자리 (귀환은 성)
 		return run().opening.night_site()
 	if stage(nf) >= 2:
-		return String(OATH_SITES.get(String(main_now(nf, true).get("id", "")), ""))
+		return _sub_site(main_now(nf, true).row as Dictionary, nf)
 	return String(MAIN_SITES.get(String(current_sub(nf).get("id", "")), ""))
 
 
@@ -321,6 +333,77 @@ func _latest(rows: Array[Dictionary]) -> Dictionary:
 	return best
 
 
+# ── 밤길의 순서 ───────────────────────────────────────
+
+## 밤 단계를 할 자리 ("" = 정한 자리 없음). 상자는 오늘 밤 지도에 놓인 자리
+func _sub_site(row: Dictionary, nf: Dictionary) -> String:
+	var id: String = String(row.get("id", ""))
+	if id == "c1p":
+		return link_site(nf)
+	if id == "c1d" and _night() != null:
+		for at: String in _night().pins:
+			if String((_night().pins[at] as Dictionary).get("kind", "")) == "trap_box":
+				return at
+	if String(row.get("who", "")) != "":
+		return RescueData.of(String(row.who)).night_site
+	return String(OATH_SITES.get(id, ""))
+
+
+func _map() -> NightMapData:
+	return RunState.kept(run().night_map_path()) as NightMapData
+
+
+func _realm_of(at: String) -> String:
+	return String(_map().site(at).get("realm", ""))
+
+
+## 포탈을 이을 마을: 그 밤 메인과 같은 쪽의 7칸 (하루 내내 같은 곳이라 걷는 도중 안 바뀜).
+## 길목의 강한 몹이 아직 서 있거나 (동쪽 검문소는 메인이라 빼고) 남작군 깃발이 동쪽 마을까지 왔으면 늑대인간 부락
+func link_site(nf: Dictionary = {}) -> String:
+	var realm: String = ""
+	var latest: int = -1
+	for row: Dictionary in main_table().rows:
+		if int(row.sub) == 0 or int(row.stage) < 2 or int(row.stage) > stage(nf) or String(row.when) == "day" or String(row.id) in ["c1p", "c1d"]:
+			continue
+		var at: String = _realm_of(_sub_site(row, nf))
+		var from: int = _open_day(row)
+		if at != "" and from <= _today() and from >= latest:
+			latest = from
+			realm = at
+	var flag: Dictionary = run().baron_front.baron_flag
+	var shut: bool = not flag.is_empty() and int(flag.get("k", 99)) <= 7 if realm == "east" else not _has(Flags.SLAIN + realm.left(1) + "_t5", nf)
+	return "w_t7" if realm == "" or shut else realm.left(1) + "_t7"
+
+
+## 영주가 지금 선 땅 ("" = 성 · 낮). 땅을 넘어갈 때만 바뀌니 한 땅 안을 걷는 동안 ★이 그대로
+func _here() -> String:
+	return _realm_of(_night().site) if _night() != null and not _night().returned else ""
+
+
+## 밀린 밤 단계를 도는 차례: 지금 있는 땅의 것 → 성에서 가까운 것 → 자리가 없는 것
+func _by_way(rows: Array[Dictionary], nf: Dictionary, at_night: bool) -> Array[Dictionary]:
+	var here: String = _here() if at_night else ""
+	var home: Vector2 = _map().site("castle").get("pos", Vector2.ZERO)
+	var far: Dictionary = {}
+	for i in rows.size():
+		var site: Dictionary = _map().site(_sub_site(rows[i], nf))
+		var way: float = 99.0
+		if not site.is_empty():
+			way = home.distance_to(site.pos) + (0.0 if here != "" and String(site.realm) == here else 10.0)
+		far[String(rows[i].id)] = way + i * 0.00001
+	var out: Array[Dictionary] = rows.duplicate()
+	out.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(far[String(a.id)]) < float(far[String(b.id)]))
+	return out
+
+
+## 밤의 메인: 오늘 새로 열린 것 → 밀린 것은 도는 차례대로. 포탈 잇기는 날짜가 없는 일이라 늘 밀린 쪽
+func _night_pick(rows: Array[Dictionary], nf: Dictionary, at_night: bool) -> Dictionary:
+	var fresh: Array[Dictionary] = rows.filter(func(row: Dictionary) -> bool: return _open_day(row) == _today() and String(row.id) != "c1p")
+	if not fresh.is_empty():
+		return _latest(fresh)
+	return {} if rows.is_empty() else _by_way(rows, nf, at_night)[0]
+
+
 ## ★ 한 줄. 할 일 상자 · 밤 지도 · 일지가 모두 이것만 봄 (단계 2~5에서):
 ## {id ("" = 할 일이 없어 기다림), row, title, goal, progress, wait, tonight (낮 단계일 때 오늘 밤 할 단계 줄, {} = 없음)}
 func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
@@ -347,9 +430,9 @@ func main_now(nf: Dictionary = {}, at_night: bool = false) -> Dictionary:
 	var tonight: Dictionary = {}
 	if pick.is_empty() and not by_day.is_empty():
 		pick = by_day[0]
-		tonight = _latest(by_night)
+		tonight = _night_pick(by_night, nf, at_night)
 	if pick.is_empty():
-		pick = _latest(by_night)
+		pick = _night_pick(by_night, nf, at_night)
 	if pick.is_empty():
 		return {"id": "", "row": {}, "title": String(head.get("title", "")), "goal": String(head.get("wait", "")), "progress": "", "wait": true, "tonight": {}}
 	return {"id": String(pick.id), "row": pick, "title": String(pick.title), "goal": sub_goal(pick, nf, at_night), "progress": sub_progress(String(pick.id), nf), "wait": false, "tonight": tonight}
@@ -367,6 +450,8 @@ func sub_goal(row: Dictionary, nf: Dictionary = {}, at_night: bool = false) -> S
 		var pin_now: Dictionary = FinalePlan.prep_pin({"prep10_pick": _flag_text(Flags.PREP10_PICK, nf)})
 		if not pin_now.is_empty():
 			goal = "북쪽 고개 『%s』에서 이기기" % String(pin_now.title)
+	elif String(row.id) == "c1p":  # 마을이 그 밤 메인과 같은 쪽
+		goal = goal.replace("가까운 마을", "%s 마을" % _side(link_site(nf)))
 	return "해 질 녘부터 · " + goal if not at_night and String(row.when) == "night" else goal
 
 
@@ -410,11 +495,14 @@ func sub_label(row: Dictionary) -> String:
 func sub_side(row: Dictionary) -> String:
 	if String(row.get("who", "")) == "":
 		return ""
-	var site: Dictionary = (RunState.kept(run().night_map_path()) as NightMapData).site(RescueData.of(String(row.who)).night_site)
-	return String(((NightMapData.REALMS as Dictionary).get(String(site.get("realm", "")), {}) as Dictionary).get("name", "")).left(1) + "쪽"
+	return _side(RescueData.of(String(row.who)).night_site)
 
 
-## 남은 일: 서장의 지금 단계 → ★에 안 뽑힌 열린 단계 (지난 장 것부터). [{id, label, side, title, goal, progress, opening}]
+func _side(at: String) -> String:
+	return String(((NightMapData.REALMS as Dictionary).get(_realm_of(at), {}) as Dictionary).get("name", "")).left(1) + "쪽"
+
+
+## 남은 일: 서장의 지금 단계 → ★에 안 뽑힌 열린 단계 (낮에는 지난 장 것부터, 밤에는 도는 차례). [{id, label, side, title, goal, progress, opening}]
 func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var st: int = stage(nf)
@@ -425,12 +513,13 @@ func main_leftovers(nf: Dictionary = {}, at_night: bool = false) -> Array[Dictio
 	if not cur.is_empty():
 		out.append({"id": String(cur.id), "label": String(cur.title), "side": "", "title": "서장 · " + String(cur.title), "goal": String(cur.goal), "progress": "", "opening": true})
 	var now: Dictionary = main_now(nf, at_night)
-	for row: Dictionary in main_table().rows:
+	var rows: Array[Dictionary] = main_table().rows
+	for row: Dictionary in _by_way(rows, nf, true) if at_night else rows:  # 밤에는 도는 차례대로
 		var id: String = String(row.id)
 		if int(row.sub) == 0 or int(row.stage) < 2 or int(row.stage) > st or id == String(now.id) or id == String((now.tonight as Dictionary).get("id", "")):
 			continue
 		if sub_state(id, nf) == "open" and not _not_now(row, nf, at_night):
-			out.append({"id": id, "label": sub_label(row), "side": sub_side(row), "title": String(row.title), "goal": sub_goal(row, nf, at_night), "progress": sub_progress(id, nf), "opening": false})
+			out.append({"id": id, "label": sub_label(row), "side": sub_side(row), "title": String(row.title), "goal": sub_goal(row, nf, at_night), "progress": sub_progress(id, nf), "opening": false, "at": _sub_site(row, nf)})
 	return out
 
 
@@ -554,14 +643,14 @@ func info(id: String) -> Dictionary:
 		var recruit: bool = id.begins_with("sq_rc_")
 		var board: QuestBoard = _t().quest_board if _t() != null else null
 		out.branch = "recruit" if recruit else "board"
-		out.title = ("영입 · " + String(board.recruit_active.get("name", qd.title)) if recruit and board != null and String(board.recruit_active.get("id", "")) == qd.id else qd.title)
+		out.title = (String(board.recruit_active.get("name", qd.title)) + "의 부탁" if recruit and board != null and String(board.recruit_active.get("id", "")) == qd.id else qd.title)
 		out.story = qd.text
 		out.where = "영주 집 · 의뢰"
 		if recruit:
 			var path: String = String(board.recruit_active.get("path", "easy")) if board != null else "easy"
 			out.grade = recruit_grade(qd, path)
 			out.steps = [QuestBoard.recruit_task_text(qd, path)]
-			out.unique = "합류 (%s)" % QuestBoard.path_name(qd, path)
+			out.unique = "성에 들어옴"
 		else:
 			out.grade = qd.grade
 			out.steps = [QuestBoard.task_text(qd)]
@@ -990,7 +1079,7 @@ func _update_realms(lines: Array[String]) -> void:
 			_end(id, "done", lines)
 			_village_favor(String(REALM_VILLAGE[realm]), REALM_FAVOR)
 			if realm == "west":
-				lines.append("일지: 울음숲의 핵심부는 아직 — 2막.")
+				lines.append("일지: 울음숲의 핵심부는 아직 때가 아니다.")
 
 
 ## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장을 이기면 끝. 바르그를 먼저 이기면 지나침

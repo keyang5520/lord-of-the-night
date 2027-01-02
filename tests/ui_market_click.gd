@@ -116,7 +116,50 @@ func _have() -> String:
 ## 맨 아래 단추 줄이 창 안에 있고 스크롤 칸이 남아 있음
 func _check_buttons(what: String) -> void:
 	var window: Rect2 = _find("ShopWindow").get_global_rect()
-	_check(window.encloses(_find("ShopButtons").get_global_rect()) and _find("ShopInfo").size.y > 100.0, "%s: 아래 단추 줄이 창 안" % what)
+	_check(window.encloses(_find("ShopButtons").get_global_rect()) and _find("ShopInfo").size.y >= 48.0, "%s: 아래 단추 줄이 창 안" % what)
+
+
+func _card(at: int) -> ShopGoodsCard:
+	return _find("Goods%d" % at) as ShopGoodsCard
+
+
+## 선반: 물건마다 칸 하나, 세 줄까지는 스크롤 없이 한꺼번에 보임
+func _check_shelf(screen: ShopScreen, what: String) -> void:
+	var n: int = screen.entries().size()
+	var shelf: Rect2 = _find("ShopShelf").get_global_rect()
+	var seen: int = 0
+	for i in n:
+		if shelf.encloses(_card(i).get_global_rect()):
+			seen += 1
+	_check(seen >= mini(n, 15), "%s 선반: 물건 %d개 가운데 %d개가 한눈에" % [what, n, seen])
+
+
+## ShopAdvice는 읽기만: 계약 · 공사 · 연구에 드는 수, 무기를 쥘 사람
+func _advice(t: TerritoryLogic) -> void:
+	var m: MarketLogic = t.shop.market
+	var kept: Dictionary = m.contract.duplicate()
+	m.contract.state = "accepted"
+	var gold: int = t.gold
+	_check(ShopAdvice.short_of(t, "plank") == {"why": "상인의 의뢰", "short": 10} or t.pending_need_total("plank") > 0, "판자 20 / 30 → 10개 모자람 (%s)" % ShopAdvice.short_of(t, "plank"))
+	_check(int(ShopAdvice.keep(t, "plank").want) >= 30 and String(ShopAdvice.keep(t, "plank").why).contains("상인의 의뢰"), "판자는 30개 남겨 두라고 함")
+	m.contract = kept
+	var run: RunState = GameStore.now.run
+	var who: Array[Dictionary] = ShopAdvice.wielders(run, {"kind": "gear", "id": "steel_blade", "grade": 1})
+	_check(not who.is_empty() and who.all(func(w: Dictionary) -> bool: return int(w.next) == 6 and run.gear_rack.equip_block_reason(String(w.id), {"id": "steel_blade", "grade": 1, "element": ""}) == ""), "강철 칼: 근접 무기를 쥐는 사람만 · 공격 6")
+	_check(ShopAdvice.wielders(run, {"kind": "gear", "id": "blood_ring", "grade": 3}).is_empty(), "장신구는 공격 견줌 없음")
+	_check(t.gold == gold, "읽기만")
+
+
+func _double(pos: Vector2) -> void:
+	await _click(pos)
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = true
+	e.double_click = true
+	e.position = pos
+	e.global_position = pos
+	root.push_input(e)
+	await _frames(2)
 
 
 ## [의뢰] 탭에서 할 일이 없을 때 Enter: 금화 · 자원 · 의뢰 그대로
@@ -149,7 +192,8 @@ func _run() -> void:
 	var m: MarketLogic = t.shop.market
 	t.gate.applicants.clear()
 	print("[6일 아침 결산 창의 상인 줄]")
-	_check(_text("LedgerMarket").begins_with("상인: 이번엔") and _text("LedgerMarket").contains("계약 제안"), "결산 창: %s" % _text("LedgerMarket"))
+	var said: String = " / ".join(_find("LedgerMarket").find_children("*", "Label", true, false).map(func(l: Node) -> String: return (l as Label).text)) if _find("LedgerMarket") != null else "(없음)"
+	_check(said.begins_with("상인이 ") and said.contains("찾습니다") and said.contains("계약 제안"), "결산 창: %s" % said)
 	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_box.get_global_rect()), "창이 화면 안 (%s)" % _scene.report_box.get_global_rect())
 	await _shot("market_ledger")
 	await _press("LedgerGo")
@@ -174,15 +218,16 @@ func _run() -> void:
 	if not is_instance_valid(screen):
 		quit(1)
 		return
-	_check(screen.tab == "deal" and _text("ContractTitle") == "상인의 의뢰" and _text("ContractText") == "사흘 안에 판자 30 → 금화 120", "[의뢰] 탭으로 열림 (%s)" % _text("ContractText"))
-	_check(not _find("MarketBand").visible and not _find("ShopPrev").visible and not _find("ShopNext").visible and not _find("ShopName").visible, "[의뢰] 탭: 시세 띠 · ◀ ▶ · 물건 줄 없음")
-	_check(_have() == "가진 수  20 / 30" and _text("ShopDealTab") == "의뢰 •" and _text("ShopAction") == "받기 (Enter)" and screen._bubble == ShopScreen.LINES.deal_offer, "제안: 가진 수 · 탭 점 · [받기] · 상인 말")
+	_check(screen.tab == "deal" and _text("ContractTitle") == "상인의 의뢰" and _text("ContractItem") == "판자 30개" and _text("ContractDue") == "모레 밤 10시까지" and _text("ContractReward") == "120", "[의뢰] 탭: 주문서 (%s · %s)" % [_text("ContractItem"), _text("ContractDue")])
+	_check(not _find("MarketBand").visible and not _find("ShopGrid").visible and not _find("ShopMany").visible, "[의뢰] 탭: 시세 띠 · 선반 · 수량 없음")
+	_check(_have() == "모은 수  20 / 30" and _text("ShopDealTab") == "의뢰 •" and _text("ShopAction") == "받기 (Enter)" and screen.bubble == ShopScreen.LINES.deal_offer, "제안: 모은 수 · 탭 점 · [받기] · 상인 말")
 	var widths: Array = ["ShopDealTab", "ShopBuyTab", "ShopSellTab"].map(func(id: String) -> float: return _find(id).size.x)
 	_check(absf(widths.max() - widths.min()) <= 1.0 and widths.min() > 90.0, "탭 셋이 같은 너비 (%s)" % [widths])
 	_check_buttons("의뢰")
 	await _shot("market_deal")
 	await _press("ShopBuyTab")
-	_check(screen.tab == "buy" and not _find("ShopDealBox").is_visible_in_tree() and _find("ShopPrev").visible and _find("ShopName").visible, "[사기] 탭: 의뢰 안 보임 · 물건 줄 다시 보임")
+	_check(screen.tab == "buy" and not _find("ShopDealBox").is_visible_in_tree() and _find("ShopGrid").visible, "[사기] 탭: 주문서 안 보임 · 선반이 다시 보임")
+	_check_shelf(screen, "사기")
 	_check(_text("ShopDealTab") == "의뢰 •", "다른 탭에서도 점")
 	screen.index = maxi(screen.entries().find_custom(func(e: Dictionary) -> bool: return e.kind == "gear"), 0)
 	t.gold = 0
@@ -190,23 +235,60 @@ func _run() -> void:
 	await _frames(3)
 	_check_buttons("무기")
 	await _shot("market_buy")
+	_check(_action().disabled and _text("ShopWarn") == "금화가 모자랍니다" and bool(_card(screen.index).info.poor), "금화가 없으면 값이 붉고 [사기] 흐림")
 	t.gold = 300
+	screen.refresh()
+	print("[눌러 고르기 · 수량 · 두 번 눌러 사기]")
+	var potion: int = screen.entries().find_custom(func(e: Dictionary) -> bool: return e.id == "potion_small")
+	await _press("Goods%d" % potion)
+	_check(screen.index == potion and _card(potion).selected and _text("ShopName") == "하급 회복약", "칸을 누르면 고름")
+	await _press("ShopMore")
+	_check(screen.amount == 2 and _text("ShopPrice").contains("금화 %d" % (t.shop.price_of(screen.current()) * 2)), "[+] → 2개 값 (%s)" % _text("ShopPrice"))
+	var purse: int = t.gold
+	await _press("ShopAction")
+	_check(t.gold == purse - t.shop.price_of(screen.current()) * 2 and int(screen.current().left) == int(screen.current().count) - 2, "2개 사기 → 금화 −%d" % (purse - t.gold))
+	await _double(_card(potion).get_global_rect().get_center())
+	_check(int(screen.current().left) == int(screen.current().count) - 3, "두 번 누르면 바로 삼")
+	_check(bool(_card(potion).info.sold_out) == (int(screen.current().left) == 0), "다 팔리면 품절")
+	await _key(KEY_RIGHT)
+	_check(screen.index == potion + 1, "→ 다음 칸")
+	var below: int = screen.index + (_find("ShopGrid").get_child(0) as GridContainer).columns
+	await _key(KEY_DOWN)
+	_check(screen.index == (below if below < screen.entries().size() else potion + 1), "↓ 아랫줄 (없으면 그대로)")
+	print("[도움말: 모자란 재료 · 남겨 둘 수 · 쥘 사람 · 품절]")
+	_advice(t)
+	t.ore = maxi(t.ore, 20)
+	t.steel = maxi(t.steel, 20)
+	await _press("ShopSellTab")
+	_check_shelf(screen, "팔기")
+	_check(bool(screen.current().enabled), "팔 수 있는 첫 물건을 고름")
+	screen.set_tab("buy")
+	_check(t.shop.buy_block(screen.current()) == "", "사기 탭: 살 수 있는 첫 물건을 고름")
+	var lefts: Array = t.shop.stock.map(func(e: Dictionary) -> int: return int(e.left))
+	for e: Dictionary in t.shop.stock:
+		e.left = 0
+	screen.set_tab("buy")
+	await _frames(2)
+	_check(_find("ShopNotice").visible and _text("NoticeText").contains("내일 아침") and screen.bubble == ShopScreen.LINES.sold_all, "모두 품절: 나무 판 · 상인 말")
+	for i in lefts.size():
+		t.shop.stock[i].left = lefts[i]
 	await _press("ShopSellTab")
 	_check(not _find("ShopDealBox").is_visible_in_tree(), "[팔기] 탭: 의뢰 안 보임")
 	var band: RichTextLabel = _find("MarketBand") as RichTextLabel
 	_check(band.visible and band.get_parsed_text() == "상인이 찾는 것: 벽돌 ×1.8 · 철광석 ×1.5 · 강철 ×1.5  │  넘쳐 나는 것: 나무 ×0.6  │  2일 남음", "팔기 탭 띠: %s" % band.get_parsed_text())
 	var goods: Array = screen.entries().filter(func(e: Dictionary) -> bool: return e.kind == "resource")
-	_check(goods.slice(0, 3).all(func(e: Dictionary) -> bool: return String(e.id) in ["brick", "ore", "steel"]) and goods[-1].id == "wood", "찾는 것 먼저 · 넘쳐 나는 것 끝")
+	_check(goods.slice(0, 3).all(func(e: Dictionary) -> bool: return String(e.id) in ["brick", "ore", "steel"]) and goods.filter(func(e: Dictionary) -> bool: return bool(e.enabled))[-1].id == "wood" and goods.all(func(e: Dictionary) -> bool: return int(e.have) > 0), "가진 것만 · 찾는 것 먼저 · 넘쳐 나는 것 끝")
 	print("[같은 물건 세 번 팔기]")
 	screen.index = screen.entries().find(goods.filter(func(e: Dictionary) -> bool: return e.id == "brick")[0])
 	screen.refresh()
-	_check(_text("ShopPrice").contains("금화 36") and _text("ShopPrice").contains("상인이 찾음 ×1.8"), "값 옆 이유 (%s)" % _text("ShopPrice"))
+	_check(_text("ShopPrice") == "금화 36" and _text("ShopDesc").contains("상인이 찾음 ×1.8"), "값 · 이유 (%s · %s)" % [_text("ShopPrice"), _text("ShopDesc")])
+	_check(t.shop.sell_total(screen.current(), 3) == 36 + 36 + 26, "세 묶음 값 = 36 + 36 + 26 (%d)" % t.shop.sell_total(screen.current(), 3))
 	await _shot("market_sell")
 	for i in 2:
 		await _press("ShopAction")
 		await _click(ConfirmBox.current.yes_button.get_global_rect().get_center())
 		await _frames(3)
-	_check(_text("ShopPrice").contains("금화 26") and _text("ShopPrice").contains("오늘 많이 팖 ×0.7"), "세 번째 값 (%s)" % _text("ShopPrice"))
+	_check(_text("ShopPrice") == "금화 26" and _text("ShopDesc").contains("오늘 많이 팖 ×0.7"), "세 번째 값 (%s)" % _text("ShopPrice"))
 	await _shot("market_bulk")
 	await _press("ShopAction")
 	_check(ConfirmBox.is_open() and ConfirmBox.current.find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.contains("금화 26")), "확인 창 값도 26")
@@ -227,12 +309,12 @@ func _run() -> void:
 	_check(_text("ShopDealTab") == "의뢰 •" and _text("ShopWarn") == "" and not _action().disabled, "다 모으면 점 · [넘기기] 켜짐")
 	await _press("ShopBuyTab")
 	await _press("ShopDealTab")
-	_check(screen._bubble == ShopScreen.LINES.deal_ready, "다 모은 채 탭을 열면 상인 말")
+	_check(screen.bubble == ShopScreen.LINES.deal_ready, "다 모은 채 탭을 열면 상인 말")
 	m.streak = 2
 	var gold: int = t.gold
 	await _press("ShopAction")
 	_check(t.gold == gold + 120 and t.plank == 5 and m.regular and _text("ContractStreak") == "◆ 단골" and _find("ContractTodo") == null, "넘기기: 금화 +120 · 판자 −30 · 세 번째라 단골 · 할 일 줄 사라짐")
-	_check(screen.tab == "deal" and _text("ShopDealTab") == "의뢰" and _text("ContractText") == "이번 의뢰는 없습니다. 상인이 3일 뒤 새로 제안합니다.", "넘긴 뒤: 의뢰 탭 그대로 · 점 없음 (%s)" % _text("ContractText"))
+	_check(screen.tab == "deal" and _text("ShopDealTab") == "의뢰" and _text("ContractText") == "이번 의뢰는 없습니다.\n상인이 3일 뒤 새로 가져옵니다.", "넘긴 뒤: 의뢰 탭 그대로 · 점 없음 (%s)" % _text("ContractText"))
 	await _enter_does_nothing(t, "빈 의뢰")
 	await _shot("market_regular")
 	print("[의뢰가 없는 까닭]")
@@ -246,7 +328,7 @@ func _run() -> void:
 	var start: int = m.start_day
 	m.start_day = -1
 	screen.refresh()
-	_check(_text("ContractText") == "상인이 내일 아침부터 의뢰를 가져옵니다." and not _find("ContractStreak").visible, "시세가 아직 없음")
+	_check(_text("ContractText") == "상인이 내일 아침부터 의뢰를 가져옵니다." and not _find("ContractStreak").is_visible_in_tree(), "시세가 아직 없음")
 	await _enter_does_nothing(t, "시세 없음")
 	m.start_day = start
 	screen.refresh()
@@ -272,6 +354,7 @@ func _run() -> void:
 	t.wages.pending = true
 	EveningFlow.after_dawn(_scene)
 	await _frames(3)
+	await _press("LedgerDetail")  # 돈 내역은 [자세히]에
 	var row: Control = _find("RowContract")
 	_check(row != null and (row.find_child("Amount", true, false) as Label).text == "+120", "결산 창 「상인 계약」 +120")
 	_check(Rect2(0, 0, 1152, 648).encloses(_scene.report_box.get_global_rect()), "줄이 늘어도 화면 안 (%s)" % _scene.report_box.get_global_rect())

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_0u3jn")
 id = "steel_forge"
-display_name = "강철 단조"
+display_name = "강철 무기 만들기"
 glyph = "단"
 row = 6
 col = 0.26

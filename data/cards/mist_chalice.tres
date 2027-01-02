@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_hscq0"]
+
+[resource]
+script = ExtResource("1_hscq0")
+id = "mist_chalice"
+display_name = "안개가 마신 피"
+when = 1
+grade = 2
+tags = PackedStringArray("blood")
+value = 1.0
+effect_text = "피안개 안에서 쓰러진 적마다 지닌 피 +1 (피 없는 적은 빼고)"

@@ -13,6 +13,12 @@ const SOUNDS: Dictionary = {
 	# 스킬마다 제 소리 (tools/make_audio.py sfx_skills)
 	"veil": ["skill_veil", 1.0, 0.0], "snuff": ["skill_snuff", 1.0, -1.0], "whisper": ["skill_whisper", 1.0, -2.0], "tether": ["skill_tether", 1.0, 0.0],
 	"bless": ["skill_bless", 1.0, -1.0], "parry": ["skill_parry", 1.0, -1.0], "dread": ["skill_dread", 1.0, 0.0], "oath": ["skill_oath", 1.0, -2.0], "menace": ["menace", 1.0, -6.0],
+	# 보스전 (tools/make_boss_sounds.py)
+	"boss_enter": ["boss_enter", 1.0, 1.0], "boss_phase": ["boss_phase", 1.0, 0.0], "boss_fall": ["boss_fall", 1.0, 2.0], "boss_howl": ["boss_howl", 1.0, 0.0], "boss_thunder": ["boss_thunder", 1.0, 0.0],
+	# 적의 고유 기술 (tools/make_boss_sounds.py arts)
+	"art_wolf": ["art_wolf", 1.0, 0.0], "art_fire": ["art_fire", 1.0, 0.0], "art_gold": ["art_gold", 1.0, 1.0], "art_beam": ["art_beam", 1.0, 0.0], "art_silver": ["art_silver", 1.0, 0.0],
+	"art_growl": ["art_growl", 1.0, 0.0], "art_break": ["art_break", 1.0, 1.0],
+	"coin": ["coin", 0.9, 0.0], "gate_bell": ["gate_bell", 0.8, 0.0],
 	# 성 앞 방어전 (tools/make_audio.py sfx_raid)
 	"drum": ["war_drum", 1.0, -5.0], "horn": ["war_horn", 1.0, -3.0], "boom": ["war_boom", 1.0, 0.0], "door_break": ["door_break", 1.0, 0.0], "torch_lit": ["torch_lit", 0.8, -2.0],
 	# 주고받는 보통 공격: 낚아채기 (claw, 파일의 가장 큰 곳 −2.5dB)보다 6dB 작게 (임시)

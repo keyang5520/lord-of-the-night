@@ -97,8 +97,8 @@ func _draw_order_badge(orders: Array[Dictionary], at: Vector2) -> void:
 	var side := Vector2(r, r) * 1.3
 	draw_texture_rect(ORDER_ICONS["tool" if String(orders[0].id) == "tool" else "weapon"], Rect2(c - side / 2.0, side), false, MoonTheme.SILVER_HI)
 	if orders.size() > 1:
-		draw_string_outline(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color.BLACK)
-		draw_string(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		draw_string_outline(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+		draw_string(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 ## 지금 하는 연구 (C-204): 진행 막대 왼쪽 끝의 동그란 그림 (연구 창의 칸과 같은 그림, C-286)
 func _draw_research_badge(d: ResearchData, at: Vector2) -> void:
@@ -142,17 +142,17 @@ func _draw_cost_line(t: TerritoryLogic, data: BuildingData, foot: Rect2) -> void
 	var gap: String = " · "
 	var width: float = 0.0
 	for i in parts.size():
-		width += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		width += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		if i > 0:
-			width += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			width += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var at := Vector2(foot.get_center().x - width / 2.0, foot.end.y + 14.0)
-	draw_rect(Rect2(at - Vector2(4, 12), Vector2(width + 8, 16)), Color(0.06, 0.05, 0.08, 0.8))
+	draw_rect(Rect2(at - Vector2(4, 14), Vector2(width + 8, 19)), Color(0.06, 0.05, 0.08, 0.8))
 	for i in parts.size():
 		if i > 0:
-			draw_string(font, at, gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.7, 0.7, 0.7))
-			at.x += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_string(font, at, String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, parts[i][1])
-		at.x += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			draw_string(font, at, gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 0.7, 0.7))
+			at.x += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, at, String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, parts[i][1])
+		at.x += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 
 
 ## 바닥 사각형 (칸 pos부터 cells칸)
@@ -329,7 +329,7 @@ func _gui_input(event: InputEvent) -> void:
 			accept_event()
 			return
 		# 그다음 커서 아래 바닥 칸: 건물·폐허·성·포탈 칸이면 앞 그림이 덮고 있어도 그 칸 (C-008 2장)
-		if scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(click.position):  # 그림 속 의뢰 게시판 → 영주 집 [의뢰] 탭 (C-336)
+		if scene.tool_mode == TerritoryScene.Mode.SELECT and board_rect(scene.terr).has_point(click.position):  # 그림 속 의뢰 게시판 → 의뢰 게시판 창 (C-336)
 			scene.select_castle_quests()
 			accept_event()
 			return
@@ -489,7 +489,7 @@ func sprite_cell(pos: Vector2) -> Vector2i:
 
 ## 흙길 (C-210, 꾸미기): 영주 집 앞 → 갈림길. 건물 · 깐 도로 · 나무가 있는 칸은 그쪽이 덮음. 숲속 길은 숲 그림에 있음
 func _draw_trail(t: TerritoryLogic, view: Rect2i, fx: Dictionary) -> void:
-	var path: Dictionary = LandArt.trail(t.map, t.stage)
+	var path: Dictionary = LandArt.trail(t.map, t.stage, t.map.open_sides)
 	var fill := func(r: Rect2, col: Color) -> void: draw_rect(r, col)
 	var area: Rect2i = view.grow(1)
 	for c: Vector2i in path:
@@ -497,7 +497,7 @@ func _draw_trail(t: TerritoryLogic, view: Rect2i, fx: Dictionary) -> void:
 			RoadArt.paint(fill, cell_rect(Vector2(c)), "dirt", c, func(dir: Vector2i) -> bool: return path.has(c + dir))
 
 func _draw_forest(t: TerritoryLogic) -> void:
-	var tex: Texture2D = LandArt.forest(t.map, t.stage)
+	var tex: Texture2D = LandArt.forest(t.map, t.stage, t.map.open_sides)
 	if tex != null:
 		draw_texture_rect(tex, cell_rect(-Vector2.ONE * LandArt.EDGE, Vector2(tex.get_size()) / LandArt.CELL), false)
 
@@ -521,29 +521,32 @@ static func wave_distance(t: TerritoryLogic, cell: Vector2) -> float:
 	var off: Vector2 = cell + Vector2(0.5, 0.5) - t.castle_center()
 	return Vector2(off.x / WAVE_WIDE, off.y).length()
 
+## 이 연출에서 새로 열리는 칸인가 (승급 · 2막에 얻은 땅 쪽)
+static func is_new(t: TerritoryLogic, cell: Vector2i, fx: Dictionary) -> bool:
+	return t.map.opens(cell, t.stage) and not t.map.opens(cell, int(fx.from), fx.get("sides", []))
+
 ## 아직 숲으로 덮인 정도 (1 = 그대로 숲, 0 = 다 열림). 새로 열리는 칸만
 static func veil(t: TerritoryLogic, cell: Vector2i, fx: Dictionary) -> float:
-	if t.map.land_stage(cell) <= int(fx.from):
+	if not is_new(t, cell, fx):
 		return 0.0
 	return 1.0 - clampf((wave_at(fx) - wave_distance(t, Vector2(cell))) / WAVE_SOFT, 0.0, 1.0)
 
 ## 승급 연출 (C-308): 옛 숲 바닥 — 새로 열리는 칸에 veil 투명도로 (솟는 그림들보다 먼저). 아직 안 열리는 바깥 숲은 옛 그림이 새 그림 위에서 서서히 사라짐
 func _draw_old_forest(t: TerritoryLogic, fx: Dictionary, view: Rect2i) -> void:
 	var floor_tex: Texture2D = fx.get("floor")
-	var old: Texture2D = LandArt.forest(t.map, int(fx.from))
+	var old: Texture2D = LandArt.forest(t.map, int(fx.from), fx.get("sides", []))
 	var size_px := Vector2(LandArt.CELL, LandArt.CELL)
 	var map_size: Vector2i = t.map.size()
 	var fade: float = 1.0 - float(fx.t)
 	for y in range(maxi(view.position.y, -LandArt.EDGE), mini(view.end.y, map_size.y + LandArt.EDGE)):
 		for x in range(maxi(view.position.x, -LandArt.EDGE), mini(view.end.x, map_size.x + LandArt.EDGE)):
 			var cell := Vector2i(x, y)
-			var at: int = t.map.land_stage(cell)
 			var region := Rect2(Vector2(cell + Vector2i.ONE * LandArt.EDGE) * LandArt.CELL, size_px)
-			if at == t.stage:
+			if is_new(t, cell, fx):
 				var v: float = veil(t, cell, fx)
 				if v > 0.0 and floor_tex != null:
 					draw_texture_rect_region(floor_tex, cell_rect(Vector2(cell)), region, Color(1, 1, 1, v))
-			elif (at <= 0 or at > t.stage) and fade > 0.0 and old != null:
+			elif fade > 0.0 and old != null and not t.map.opens(cell, t.stage):
 				draw_texture_rect_region(old, cell_rect(Vector2(cell)), region, Color(1, 1, 1, fade))
 
 ## 꺼지는 나무 한 그루 (C-308): 떨다가 (좌우 1도트) 아래부터 잘려 땅속으로 (좌우 2도트) + 발밑 흙먼지 5개
@@ -579,12 +582,12 @@ func _draw_reveal(t: TerritoryLogic, fx: Dictionary, view: Rect2i) -> void:
 	for y in range(maxi(view.position.y, 0), mini(view.end.y, t.map.size().y)):
 		for x in range(maxi(view.position.x, 0), mini(view.end.x, t.map.size().x)):
 			var cell := Vector2i(x, y)
-			if t.map.land_stage(cell) != t.stage:
+			if not is_new(t, cell, fx):
 				continue
 			var v: float = veil(t, cell, fx)
 			if v > 0.0 and v < 1.0:
 				draw_rect(cell_rect(Vector2(cell)), Color(1.0, 0.9, 0.6, 0.4 * sin(v * PI)))
-	if float(fx.t) > 0.0 and float(fx.t) < 1.0:
+	if bool(fx.get("ring", true)) and float(fx.t) > 0.0 and float(fx.t) < 1.0:
 		var center: Vector2 = cell_to_screen(t.castle_center())
 		var r: float = wave_at(fx) * zoom_px
 		var ring: PackedVector2Array = []
@@ -973,9 +976,9 @@ func _draw_item(it: Dictionary, tint: Color) -> void:
 ## 그림 위에 읽히게: 검은 바탕 + 작은 글자
 func _tag(pos: Vector2, text: String, color: Color) -> void:
 	var font: Font = ThemeDB.fallback_font
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	draw_rect(Rect2(pos, Vector2(w + 4, 14)), Color(0, 0, 0, 0.6))
-	draw_string(font, pos + Vector2(2, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_rect(Rect2(pos, Vector2(w + 4, 17)), Color(0, 0, 0, 0.6))
+	draw_string(font, pos + Vector2(2, 13), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 ## Tab 현황 (C-042 · C-059): 생산 건물은 만드는 것 + 「창고 가득」 · 「원료 없음」(주황), 식당 · 빵집은 음식 n/n
 func _draw_storage_overlay(t: TerritoryLogic) -> void:
@@ -1000,15 +1003,15 @@ func _draw_storage_overlay(t: TerritoryLogic) -> void:
 		var top: Vector2 = cell_to_screen(Vector2(b.pos) + Vector2(float(data.size.x) / 2.0, 0.0))
 		var w: float = 0.0
 		for line: Array in lines:
-			w = maxf(w, font.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-		var box := Rect2(top - Vector2((w + 24.0) / 2.0, 16.0 * lines.size() + 8.0), Vector2(w + 24.0, 16.0 * lines.size() + 4.0))
+			w = maxf(w, font.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+		var box := Rect2(top - Vector2((w + 24.0) / 2.0, 18.0 * lines.size() + 8.0), Vector2(w + 24.0, 18.0 * lines.size() + 4.0))
 		draw_rect(box, Color(0.06, 0.05, 0.08, 0.85))
 		draw_rect(box, Color(0.85, 0.7, 0.35, 0.8), false, 1.0)
 		for i in lines.size():
-			var y: float = box.position.y + 2.0 + 16.0 * i
+			var y: float = box.position.y + 2.0 + 18.0 * i
 			var tex: Texture2D = PixelArt.icon(String(lines[i][0])) if String(lines[i][0]) != "" else null
 			if tex != null:
 				draw_texture_rect(tex, Rect2(box.position.x + 3.0, y, 14.0, 14.0), false)
-			draw_string(font, Vector2(box.position.x + 20.0, y + 12.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lines[i][2])
+			draw_string(font, Vector2(box.position.x + 20.0, y + 13.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, lines[i][2])
 
 

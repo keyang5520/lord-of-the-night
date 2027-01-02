@@ -1,49 +1,55 @@
 class_name ResidentManager
 extends PanelContainer
-## 사람 큰 창 (C-107 영지민 관리창 + C-238 동료 · 관리인 탭, screens.md ⑮): 화면 가운데 큰 창. 위 = 탭 셋 · 요약 칩 · 이름 찾기 · 거르기 버튼 줄,
-## 왼쪽 70% = 표 (모든 줄 같은 칸 폭, 머리줄을 눌러 정렬), 오른쪽 30% = 고른 사람 상세.
-## 웹으로 치면 관리자 페이지의 「탭 + 데이터 표 + 상세 패널」. 열림 상태는 scene._side_view == "residents" 하나로 정하고,
-## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene._open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 도구 줄 · 경고). 영주 메뉴 「동료」는 작은 카드 창 (LordMenu, C-275).
+## 사람 큰 창 (영지민 · 동료 · 관리인 탭, screens.md ⑮): 왼쪽 = 게시판에 붙은 사람 쪽지 (한 줄에 얼굴 · 이름 · 하는 일 · 솜씨 · 기분 · 걱정거리), 오른쪽 = 고른 사람.
+## 맨 위 카드 다섯 = 먼저 봐야 할 사람 수 (누르면 그 사람만, 「빈자리 채우기」 · 「빈 침대로」로 한 번에 고침).
+## 웹으로 치면 관리자 페이지의 「할 일 카드 + 목록 + 상세 패널」. 열림 상태는 scene.side_view == "residents" 하나로 정하고,
+## 보이는 탭은 tab ("residents" · "hunter" · "sup"). 여는 길은 scene.open_people 하나 (6 · 2 키 · 자원 바 사람 칸 · 도구 줄 · 경고).
 ## 동료 · 관리인 탭 내용은 CompanionTable (탭마다 이름 찾기 · 고른 사람 · 정렬 · 거르기를 따로 기억).
 
-const SIZE: Vector2 = Vector2(1100, 590)
+const SIZE: Vector2 = LordLook.WINDOW  # 영주 메뉴 다섯 창과 같은 크기 · 같은 자리
 const GOLD: Color = CozyTheme.WARN
-const IDLE_BG: Color = Color("fff6cf")  # 연한 레몬 (노는 사람이 많아도 창이 노랗게 되지 않게)
+const IDLE_BG: Color = Color("fff3bf")  # 연한 레몬 (노는 사람이 많아도 창이 노랗게 되지 않게)
 const PICK_BORDER: Color = CozyTheme.LEAF
 const HEART: Color = CozyTheme.ROSE
-const BAR_W: float = 44.0
+const DETAIL_W: float = 322.0
+## 처음 순서 (「상태」 머리글): 일이 없는 사람 → 걱정거리가 있는 사람 → 나머지
+const CARE: String = "care"
 ## 표 칸: [key, 머리글, 폭, 정렬 가능]
 const COLUMNS: Array = [
 	["check", "", 24.0, false],
-	["name", "이름", 164.0, true],  # C-258: 얼굴 + 세 글자 이름 + ♂ + ★3 + ♥ (일터 · 집에서 가져옴)
-	["state", "상태", 32.0, false],
-	["attitude", "태도", 76.0, false],
-	["work", "일터", 88.0, true],
-	["skill", "솜씨", 82.0, true],
-	["mood", "기분", 54.0, true],
-	["fatigue", "피로", 54.0, true],
-	["hunger", "배고픔", 54.0, true],
-	["home", "집", 76.0, true],
-	["go", "", 30.0, false],
+	["name", "이름", 172.0, true],
+	["work", "하는 일", 176.0, true],
+	["skill", "솜씨", 90.0, true],
+	["mood", "기분", 84.0, true],
+	[CARE, "상태", 120.0, true],
 ]
 const GAP: int = 4
 ## 줄 · 머리줄 높이: 칸 상자(make_cell)는 글 길이와 상관없이 이 크기로 고정
-const ROW_H: float = 30.0
+const ROW_H: float = 38.0
 const HEAD_H: float = 24.0
 ## 처음 누를 때 방향: true = 큰 값(또는 나쁜 쪽)이 위. 다시 누르면 반대
-const FIRST_DESC: Dictionary = {"name": false, "work": false, "skill": true, "mood": false, "fatigue": true, "hunger": false, "home": false}
-## 거르기 버튼 줄: [key, 글]. "anemia"(빈혈)는 경고에서 왔을 때만 한 칸 더
-const FILTERS: Array = [["", "전부"], ["build", "건축"], ["gather", "채집"], ["food", "식량"], ["cook", "요리"], ["free", "노는"], ["homeless", "노숙"], ["worn", "지침·배고픔"], ["unrest", "원망·떠날 마음"]]
+const FIRST_DESC: Dictionary = {CARE: false, "name": false, "work": false, "skill": true, "mood": false}
+## 먼저 볼 사람 카드: [거르기 key, 이름, 그림, 있을 때 바탕, 툴팁]
+const CARE_CARDS: Array = [
+	["free", "일 없음", "craft", CozyTheme.LEMON, "일이 없는 사람"],
+	["homeless", "노숙", "house", CozyTheme.PINK, "집이 없어 바닥에서 자는 사람"],
+	["shut", "겁에 질림", "scared_mark", CozyTheme.LILAC, "겁에 질려 오늘 일을 못 하는 사람 (내일은 다시 나옴)"],
+	["worn", "지침·배고픔", "fatigue", CozyTheme.PEACH, "너무 지쳤거나 배고픈 사람"],
+	["unrest", "원망", "heart", CozyTheme.PINK, "영주를 원망하거나 떠날 마음을 먹은 사람"],
+]
+## 하는 일로 거르기: [key, 글, 그림]. 「빈혈」은 경고에서 왔을 때만 한 칸 더
+const FILTERS: Array = [["", "전부", ""], ["build", "건축", "craft"], ["gather", "채집", "wood"], ["food", "식량", "food"], ["cook", "요리", "satiety"]]
 
 ## 탭: [id, 글]
 const TABS: Array = [["residents", "영지민"], ["hunter", "동료"], ["sup", "관리인"]]
+const TAB_ICONS: Dictionary = {"residents": "servants", "hunter": "companion", "sup": "orders"}
 
 var scene: TerritoryScene
 ## 보이는 탭 · 동료 · 관리인 탭 내용 {"hunter": CompanionTable, "sup": CompanionTable}
 var tab: String = "residents"
 var tables: Dictionary = {}
 ## 정렬 칸 · 반대로 · 이름 찾기 · 상세에 보이는 사람 · 체크한 사람 {id: true}
-var sort_key: String = "name"
+var sort_key: String = CARE
 var sort_rev: bool = false
 var search: String = ""
 var pick: int = 0  # 오른쪽 상세의 사람 (0 = 맨 위 사람으로 저절로 · -1 = 떠나보내서 비움)
@@ -56,8 +62,12 @@ var filter_row: HBoxContainer
 var head_row: HBoxContainer
 var rows: VBoxContainer
 var _scroll: ScrollContainer
+var bottom: PanelContainer
 var _multi: HBoxContainer
+var quiet: HBoxContainer
 var detail: VBoxContainer
+var _detail_scroll: ScrollContainer
+var foot: HBoxContainer
 
 
 func _init(p_scene: TerritoryScene) -> void:
@@ -66,134 +76,174 @@ func _init(p_scene: TerritoryScene) -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = CozyTheme.theme()  # 밝은 종이 (C-217)
-	add_theme_stylebox_override("panel", CozyTheme.window(10.0))
+	add_theme_stylebox_override("panel", CozyTheme.window(6.0))
 	custom_minimum_size = SIZE
-	var outer := VBoxContainer.new()
-	outer.add_theme_constant_override("separation", 6)
+	var outer: VBoxContainer = DayKit.column(6)
 	add_child(outer)
 	tables = {"hunter": CompanionTable.new(self, "hunter"), "sup": CompanionTable.new(self, "sup")}
 	_build_title_row(outer)
-	# 위 줄: 요약 칩 · 이름 찾기
-	var top := HBoxContainer.new()
-	top.add_theme_constant_override("separation", 10)
-	chips = HBoxContainer.new()
-	chips.add_theme_constant_override("separation", 6)
-	chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(chips)
+	var body: HBoxContainer = DayKit.row(8)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(body)
+	_build_board(body)
+	_build_detail_panel(body)
+
+
+## 머리: 탭 셋 「영지민 n」 · 「동료 n」 · 「관리인 n」 (C-238) + 오른쪽 ✕. 영주 메뉴 창의 머리와 같은 띠 · 같은 그림 크기
+func _build_title_row(outer: VBoxContainer) -> void:
+	var band := PanelContainer.new()
+	band.custom_minimum_size.y = LordLook.HEAD
+	band.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PEACH, CozyTheme.edge(CozyTheme.PEACH), 4.0))
+	outer.add_child(band)
+	var title_row: HBoxContainer = DayKit.row(DayKit.TIGHT)
+	band.add_child(title_row)
+	_tabs = DayKit.row(DayKit.TIGHT)
+	_tabs.name = "PeopleTabs"
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(_tabs)
+	for entry: Array in TABS:
+		var tab_button: Button = DayKit.pick_card(false, set_tab.bind(String(entry[0])), "PeopleTab_" + String(entry[0]), CozyTheme.PAPER2)
+		CozyTheme.style_button(tab_button, CozyTheme.PAPER2, 4.0)  # 영주 메뉴의 탭과 같은 높이 (38)
+		tab_button.custom_minimum_size = Vector2(0, 38)
+		tab_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_button.tooltip_text = "Tab · ← → 로 옆 탭"
+		var pic: TextureRect = DayKit.picture(LordLook.icon(String(TAB_ICONS[entry[0]])), 32.0)
+		pic.name = "Art"
+		tab_button.add_child(pic)
+		var dot: Label = DayKit.text("●", DayKit.NOTE, CozyTheme.ROSE)  # 새 동료 ● (영주 메뉴 「동료」와 같음)
+		dot.name = "NewDot"
+		dot.visible = false
+		dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		dot.offset_left = -18
+		dot.offset_top = 2
+		tab_button.add_child(dot)
+		_tabs.add_child(tab_button)
+	var shut: Button = DayKit.button("✕", "plain", func() -> void: scene.close_selection(), "ManagerClose")
+	shut.custom_minimum_size = Vector2(40, 38)
+	shut.tooltip_text = "닫기 (Esc)"
+	title_row.add_child(shut)
+
+
+## 왼쪽: 나무 게시판 — 위 종이 (먼저 볼 사람 카드 · 거르기 · 이름 찾기) → 머리줄 → 사람 쪽지 → 맨 아래 띠
+func _build_board(body: HBoxContainer) -> void:
+	var board := PanelContainer.new()
+	board.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var inset := StyleBoxEmpty.new()
+	inset.set_content_margin_all(8.0)
+	board.add_theme_stylebox_override("panel", inset)
+	board.draw.connect(func() -> void:
+		LordLook.box(board, Rect2(Vector2.ZERO, board.size), Color("7a4a2c"), LordLook.DARK, 4.0)
+		for y in range(46, int(board.size.y) - 10, 46):  # 널빤지 결
+			board.draw_rect(Rect2(6, y, board.size.x - 12, 2), Color("5d3520")))
+	body.add_child(board)
+	var left: VBoxContainer = DayKit.column(5)
+	board.add_child(left)
+	var sheet: PanelContainer = paper(6.0)
+	left.add_child(sheet)
+	var tools: VBoxContainer = DayKit.column(6)
+	sheet.add_child(tools)
+	chips = DayKit.row(6)
+	tools.add_child(chips)
+	var second: HBoxContainer = DayKit.row(6)
+	tools.add_child(second)
+	filter_row = DayKit.row(4)
+	filter_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	second.add_child(filter_row)
 	_search_box = LineEdit.new()
 	_search_box.name = "ResidentSearch"
 	_search_box.placeholder_text = "이름 찾기"
 	_search_box.clear_button_enabled = true
-	_search_box.custom_minimum_size.x = 200
+	_search_box.custom_minimum_size.x = 160
+	_search_box.add_theme_font_size_override("font_size", DayKit.BODY)
 	_search_box.text_changed.connect(func(text: String) -> void:
 		if tab == "residents":
 			search = text.strip_edges()
 		else:
 			(tables[tab] as CompanionTable).search = text.strip_edges()
 		refresh())
-	top.add_child(_search_box)
-	outer.add_child(top)
-	filter_row = HBoxContainer.new()
-	filter_row.add_theme_constant_override("separation", 4)
-	outer.add_child(filter_row)
-	_build_body(outer)
-
-
-## 제목 줄: 탭 셋 · 닫기
-func _build_title_row(outer: VBoxContainer) -> void:
-	# 제목 줄: 가운데 탭 셋 「영지민 n」 · 「동료 n」 · 「관리인 n」 (C-238) + 오른쪽 ✕
-	var title_row := HBoxContainer.new()
-	var left_pad := Control.new()
-	left_pad.custom_minimum_size.x = 32
-	title_row.add_child(left_pad)
-	_tabs = HBoxContainer.new()
-	_tabs.name = "PeopleTabs"
-	_tabs.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_tabs.add_theme_constant_override("separation", 6)
-	for entry: Array in TABS:
-		var tab_button := Button.new()
-		tab_button.name = "PeopleTab_" + String(entry[0])
-		tab_button.toggle_mode = true
-		tab_button.focus_mode = Control.FOCUS_NONE
-		tab_button.custom_minimum_size = Vector2(120, 32)
-		tab_button.add_theme_font_size_override("font_size", 17)
-		tab_button.pressed.connect(set_tab.bind(String(entry[0])))
-		var dot := Label.new()  # 새 동료 ● (영주 메뉴 「동료」와 같음)
-		dot.name = "NewDot"
-		dot.text = "●"
-		dot.visible = false
-		dot.add_theme_color_override("font_color", CozyTheme.ROSE)
-		dot.add_theme_font_size_override("font_size", 13)
-		dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		dot.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-		dot.offset_left = -14
-		dot.offset_top = -2
-		tab_button.add_child(dot)
-		_tabs.add_child(tab_button)
-	title_row.add_child(_tabs)
-	var close := Button.new()
-	close.name = "ManagerClose"
-	close.text = "✕"
-	close.flat = true
-	close.focus_mode = Control.FOCUS_NONE
-	close.custom_minimum_size.x = 32
-	close.tooltip_text = "닫기 (Esc)"
-	close.pressed.connect(func() -> void: scene.close_selection())
-	title_row.add_child(close)
-	outer.add_child(title_row)
-
-
-## 아래: 왼쪽 표 70% · 오른쪽 상세 30%
-func _build_body(outer: VBoxContainer) -> void:
-	# 아래: 왼쪽 표 70% · 오른쪽 상세 30%
-	var body := HBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	outer.add_child(body)
-	var left := VBoxContainer.new()
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left.size_flags_stretch_ratio = 7.0
-	left.add_theme_constant_override("separation", 4)
-	body.add_child(left)
-	var head_margin := MarginContainer.new()  # 머리줄을 줄 안 칸과 같은 자리로 (줄 HBox는 왼쪽 4 · 오른쪽 6 안쪽)
-	head_margin.add_theme_constant_override("margin_left", 4)
-	head_margin.add_theme_constant_override("margin_right", 6)
-	head_row = HBoxContainer.new()
+	second.add_child(_search_box)
+	var head_strip: PanelContainer = paper(0.0)  # 머리줄을 줄 안 칸과 같은 자리로 (줄 HBox는 왼쪽 4 · 오른쪽 6 안쪽)
+	var strip_look: StyleBox = head_strip.get_theme_stylebox("panel")
+	strip_look.content_margin_left = 4.0
+	strip_look.content_margin_right = 6.0
+	head_row = DayKit.row(GAP)
 	head_row.name = "ResidentHead"
-	head_row.add_theme_constant_override("separation", GAP)
-	head_margin.add_child(head_row)
-	left.add_child(head_margin)
-	_scroll = ScrollContainer.new()
-	_scroll.name = "ResidentScroll"
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left.add_child(_scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 2)
-	_scroll.add_child(list)
-	rows = VBoxContainer.new()
+	head_strip.add_child(head_row)
+	left.add_child(head_strip)
+	rows = DayKit.column(3)
 	rows.name = "ResidentRows"
-	rows.add_theme_constant_override("separation", 2)
-	list.add_child(rows)
-	_multi = HBoxContainer.new()
+	_scroll = DayKit.scroll(rows)
+	_scroll.name = "ResidentScroll"
+	left.add_child(_scroll)
+	bottom = paper(4.0)
+	left.add_child(bottom)
+	var both: VBoxContainer = DayKit.column(0)
+	bottom.add_child(both)
+	_multi = DayKit.row(6)
 	_multi.name = "MultiBar"
-	_multi.add_theme_constant_override("separation", 8)
-	left.add_child(_multi)
-	var right_panel := PanelContainer.new()
-	right_panel.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8.0))
-	right_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_panel.size_flags_stretch_ratio = 3.0
-	body.add_child(right_panel)
-	var detail_scroll := ScrollContainer.new()
-	detail_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	right_panel.add_child(detail_scroll)
-	detail = VBoxContainer.new()
+	both.add_child(_multi)
+	quiet = DayKit.row(6)
+	both.add_child(quiet)
+
+
+## 오른쪽: 고른 사람 (종이 한 장) + 늘 보이는 맨 아래 단추
+func _build_detail_panel(body: HBoxContainer) -> void:
+	var right: PanelContainer = paper(10.0)
+	right.custom_minimum_size.x = DETAIL_W
+	body.add_child(right)
+	var col: VBoxContainer = DayKit.column(8)
+	right.add_child(col)
+	detail = DayKit.column(6)
 	detail.name = "ResidentDetail"
-	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.add_theme_constant_override("separation", 4)
-	detail_scroll.add_child(detail)
+	_detail_scroll = DayKit.scroll(detail)
+	col.add_child(_detail_scroll)
+	foot = DayKit.row(6)
+	col.add_child(foot)
+
+
+static func paper(margin: float) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER, CozyTheme.HONEY, margin))
+	return panel
+
+
+## 영주 메뉴 창과 같은 키: ↑ ↓ 옆 사람 · Tab ← → 옆 탭 · Enter 오른쪽의 큰 단추 (이름을 치는 중엔 글 칸이 먼저 받음)
+func _input(event: InputEvent) -> void:  # Tab은 글 칸 옮기기 · 저장소 키보다 먼저 받아야 함
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
+	var click := event as InputEventMouseButton
+	if click != null and visible and click.pressed and click.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and not ConfirmBox.is_open() and not GameStore.now.guide_busy() and not get_global_rect().has_point(click.position):
+		scene.close_selection()  # 바깥을 누르면 닫힘. 누름은 그대로 아래로 (영주 메뉴 창과 같음)
+		return
+	if not visible or not event is InputEventKey or not event.is_pressed() or _search_box.has_focus() or ConfirmBox.is_open() or GameStore.now.guide_busy():
+		return
+	var turn: int = int(event.is_action_pressed("ui_focus_next", false, true) or event.is_action_pressed("ui_right", false, true)) - int(event.is_action_pressed("ui_focus_prev", false, true) or event.is_action_pressed("ui_left", false, true))
+	var step: int = int(event.is_action_pressed("ui_down", true, true)) - int(event.is_action_pressed("ui_up", true, true))
+	if turn != 0:
+		var ids: Array = TABS.map(func(entry: Array) -> String: return entry[0])
+		set_tab(ids[posmod(ids.find(tab) + turn, ids.size())])
+	elif step != 0 and tab != "residents":
+		(tables[tab] as CompanionTable).step(step)
+	elif event.is_action_pressed("ui_text_submit", false, true):
+		if tab != "residents":
+			(tables[tab] as CompanionTable).main_act()
+		elif pick > 0:
+			scene.select_person("p:%d" % pick)
+	elif step != 0 and rows.get_child_count() > 0:
+		var at: Node = rows.get_node_or_null("ResidentRow_%d" % pick)
+		var next: int = clampi((at.get_index() if at != null else -1) + step, 0, rows.get_child_count() - 1)
+		pick = int(String(rows.get_child(next).name).get_slice("_", 1))
+		refresh()
+		_scroll.ensure_control_visible.call_deferred(rows.get_child(next))
+	else:
+		return
+	view.set_input_as_handled()
+
+
+## 이 이름의 줄이 보이게 굴림
+func show_row(row_name: String) -> void:
+	var row: Control = rows.get_node_or_null(row_name)
+	if row != null:
+		_scroll.ensure_control_visible.call_deferred(row)
 
 
 ## 씬이 _refresh 때 부름: 열려 있어야 하면 다시 그리고 가운데에 둠
@@ -222,13 +272,18 @@ func _place() -> void:
 
 ## 경고 · 사람 칸에서 열 때 (scene._open_residents)
 func open_with(sort: String) -> void:
-	sort_key = sort if FIRST_DESC.has(sort) else "name"
+	sort_key = sort if FIRST_DESC.has(sort) else CARE
 	sort_rev = false
 	checked.clear()
 
 
+## 탭마다 보던 자리 (스크롤)
+var _seen: Dictionary = {}
+
+
 ## 탭을 바꿈 (id가 있으면 그 사람을 고른 채, 거르기 · 이름 찾기는 풂). scene._open_people이 부름
 func open_tab(id: String, person: String = "") -> void:
+	_seen[tab] = _scroll.scroll_vertical
 	tab = id if tables.has(id) or id == "residents" else "residents"
 	if person != "" and tables.has(tab):
 		var table: CompanionTable = tables[tab]
@@ -236,6 +291,7 @@ func open_tab(id: String, person: String = "") -> void:
 		table.filter = ""
 		table.search = ""
 	_search_box.text = search if tab == "residents" else (tables[tab] as CompanionTable).search
+	_scroll.set_deferred("scroll_vertical", int(_seen.get(tab, 0)))
 
 
 ## 탭 단추를 누름: 창은 그대로, 표와 상세만 바뀜
@@ -254,6 +310,16 @@ func _fill_tabs() -> void:
 		var button: Button = _tabs.get_node("PeopleTab_" + id)
 		button.text = "%s %d" % [entry[1], int(counts[id])]
 		button.set_pressed_no_signal(tab == id)
+		button.size_flags_stretch_ratio = 1.25 if tab == id else 1.0
+		if tab == id:  # 영주 메뉴의 지금 탭과 같은 제목 글씨
+			GameTheme.title(button, 20)
+		else:
+			button.remove_theme_font_override("font")
+			button.add_theme_font_size_override("font_size", DayKit.HEAD)
+		# 그림은 가운데 글 바로 왼쪽에
+		var wide: float = button.get_theme_font("font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x
+		(button.get_node("Art") as Control).set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		(button.get_node("Art") as Control).position -= Vector2(wide / 2.0 + 24.0, 0)
 		(button.get_node("NewDot") as Control).visible = id == "hunter" and news
 
 
@@ -263,10 +329,13 @@ func refresh() -> void:
 		scene.lord_menu.refresh()
 	_fill_tabs()
 	if tab != "residents":
-		for box: Node in [chips, filter_row, head_row, rows, _multi, detail]:
+		for box: Node in [chips, filter_row, head_row, rows, _multi, quiet, detail, foot]:
 			_clear(box)
 		_multi.visible = false
+		quiet.visible = true
 		(tables[tab] as CompanionTable).fill()
+		bottom.visible = quiet.get_child_count() > 0
+		foot.visible = foot.get_child_count() > 0
 		return
 	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
@@ -289,10 +358,11 @@ func refresh() -> void:
 	for p in list:
 		rows.add_child(_row(p, int(moods[p.id])))
 	if list.is_empty():
-		var none := Label.new()
-		none.text = "  맞는 영지민이 없어요."
-		none.add_theme_color_override("font_color", CozyTheme.INK2)
+		var none: PanelContainer = paper(20.0)
+		none.add_child(DayKit.empty("맞는 사람이 없어요", LordLook.icon("servants")))
 		rows.add_child(none)
+	bottom.visible = true
+	foot.visible = true
 	_fill_multi()
 	_fill_detail(int(moods.get(pick, 0)))
 
@@ -324,6 +394,8 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 			return true
 		"homeless":
 			return homeless.has(p)
+		"shut":  # 겁에 질려 오늘 일을 못 함
+			return t.secret.is_shut(p)
 		"free", "anemia":
 			return WorkReport.resident_matches(t, p, filter)
 		"worn":  # 지침 · 배고픔
@@ -335,7 +407,7 @@ func matches(p: Dictionary, filter: String, homeless: Array[Dictionary]) -> bool
 	return p.job == filter
 
 
-## 노는 사람은 맨 위 (그 안에서도 같은 정렬), 나머지는 고른 칸 순 → 이름순. 솜씨순만 노는 사람도 제 솜씨 묶음 안에 (C-340)
+## 일이 없는 사람은 맨 위 (그 안에서도 같은 정렬). 처음 순서 (CARE)는 그다음이 걱정거리 있는 사람, 나머지는 고른 칸 순 → 이름순. 솜씨순만 노는 사람도 제 솜씨 묶음 안에 (C-340)
 func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 	var t: TerritoryLogic = scene.terr
 	var idle: Dictionary = {}
@@ -343,6 +415,10 @@ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 		idle[p.id] = true
 	var desc: bool = bool(FIRST_DESC.get(sort_key, false)) != sort_rev
 	var skill_order: Array = t.book.table.skills.keys()
+	var care: Dictionary = {}
+	if sort_key == CARE:
+		for p in list:
+			care[p.id] = care_rank(p)
 	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if sort_key == "skill":
 			return _skill_less(a, b, desc, skill_order)
@@ -350,6 +426,8 @@ func _sort(list: Array[Dictionary], moods: Dictionary) -> void:
 		var ib: bool = idle.has(b.id)
 		if ia != ib:
 			return ia
+		if sort_key == CARE and care[a.id] != care[b.id]:
+			return (care[a.id] < care[b.id]) != sort_rev
 		var ka: Variant = _key(a, moods)
 		var kb: Variant = _key(b, moods)
 		if ka != kb:
@@ -363,13 +441,15 @@ func _key(p: Dictionary, moods: Dictionary) -> Variant:
 			return scene.terr.book.job_text(p)
 		"mood":
 			return int(moods[p.id])
-		"fatigue":
-			return int(p.fatigue)
-		"hunger":
-			return int(p.satiety)
-		"home":
-			return scene.home_name(int(p.home))
-	return String(p.name)
+	return String(p.name) if sort_key == "name" else ""
+
+
+## 처음 순서의 앞자리: 오늘 일을 못 하는 걱정 (0) → 다른 걱정 (1) → 걱정 없음 (2)
+func care_rank(p: Dictionary) -> int:
+	var list: Array[Dictionary] = PersonLook.troubles(scene.terr, p)
+	if list.is_empty():
+		return 2
+	return 0 if String(list[0].id) in ["leaving", "shut", "strike", "homeless", "hurt"] else 1
 
 
 static func _name_less(a: Dictionary, b: Dictionary) -> bool:
@@ -406,84 +486,129 @@ func sort_by(key: String) -> void:
 
 # ── 위 줄 ─────────────────────────────────────────────
 
+## 먼저 볼 사람 카드 다섯: [그림] 이름 / 큰 수 (누르면 그 사람만). 「일 없음」 · 「노숙」은 한 번에 고치는 단추까지
 func _fill_chips() -> void:
 	_clear(chips)
 	var t: TerritoryLogic = scene.terr
-	var homeless: int = t.book.homeless().size()
-	var free: int = t.idle_people().size()
-	_chip("users", "인구 %d" % t.book.people.size(), "영지민 수", CozyTheme.INK, "")
-	_chip("player-pause", "노는 %d" % free, "노는 영지민 %d명 (누르면 그 사람만)" % free, CozyTheme.WARN if free > 0 else CozyTheme.INK2, "free")
-	_chip("home", "노숙 %d" % homeless, "집 없음 %d명 (누르면 그 사람만)" % homeless, CozyTheme.BAD if homeless > 0 else CozyTheme.INK2, "homeless")
-	_chip("mood-smile", "행복 %d" % t.happiness, "행복 (영지민 기분 평균)", CozyTheme.INK, "")
-	_chip("skull" if t.rule_scale < 0 else "mood-smile", FearText.gauge(t.rule_scale), "%s (%s): %s" % [FearText.gauge(t.rule_scale), t.secret.scale_name(), t.secret.scale_text()], CozyTheme.INK, "")
-	var bonds: int = t.life.bond_pairs().size()
-	if bonds > 0:  # 부부 · 연인 · 서로 좋아함 합친 쌍 수 (C-256)
-		_chip("", "♥ %d쌍" % bonds, "부부 · 연인 · 서로 좋아하는 쌍 (누르면 그 사람만)", HEART, "bond")
+	var homeless: Array[Dictionary] = t.book.homeless()
+	for entry: Array in CARE_CARDS:
+		var key: String = entry[0]
+		var count: int = t.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, homeless)).size()
+		var fix: Button = null
+		if count > 0 and key == "free":
+			fix = small_button("채우기", _ask_auto.bind(false), "AutoFill", "노는 사람을 빈 칸에. 솜씨가 맞는 사람부터, 식당과 건축소를 먼저")
+		elif count > 0 and key == "homeless":
+			if t.free_adult_beds() > 0:
+				fix = small_button("빈 침대로", _house_all, "HouseAll", "집 없는 사람을 빈 침대에 (기분이 좋아지는 집부터)")
+			else:
+				fix = small_button("집 짓기", PersonLook.open_homes.bind(scene), "HouseAll", "빈 침대가 없어요. 짓기 목록의 「집」을 엽니다")
+		var tex: Texture2D = PixelArt.texture("ui", "scared_mark") if key == "shut" else LordLook.icon(String(entry[2]))
+		var on: bool = scene.resident_filter == key
+		care_card(key, String(entry[1]), str(count), count > 0, tex, entry[3], on, "%s %d명" % [entry[4], count],
+			func() -> void: set_filter("" if scene.resident_filter == key else key), fix)
 
 
-func _chip(icon: String, text: String, tip: String, color: Color, filter: String) -> void:
-	var chip := Button.new()
-	chip.flat = true
-	chip.focus_mode = Control.FOCUS_NONE
-	chip.text = text
-	chip.tooltip_text = tip
-	if icon != "":
-		chip.icon = TerritoryHud.icon(icon)
-	chip.add_theme_color_override("font_color", color)
-	chip.add_theme_color_override("icon_normal_color", color)
-	chip.add_theme_font_size_override("font_size", 15)
-	if filter == "":
-		chip.mouse_filter = Control.MOUSE_FILTER_PASS
-		chip.mouse_default_cursor_shape = Control.CURSOR_ARROW
-	else:
-		chip.name = "HeaderChip_" + filter
-		chip.pressed.connect(func() -> void: set_filter("" if scene.resident_filter == filter else filter))
-	chips.add_child(chip)
+## 먼저 볼 카드 한 장 (세 탭이 같이 씀, 이름 HeaderChip_<key>): [그림] 이름 / 큰 수 [고치는 단추]. 0이면 흐림
+func care_card(key: String, title: String, value: String, live: bool, tex: Texture2D, tint: Color, on: bool, tip: String, press: Callable, fix: Button = null) -> Button:
+	var card: Button = DayKit.pick_card(on, press, "HeaderChip_" + key, tint if live else CozyTheme.PAPER2)
+	card.custom_minimum_size = Vector2(0, 50)
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.tooltip_text = "%s\n%s" % [tip, "다시 누르면 모두 보기" if on else "누르면 이 사람들만"]
+	var line: HBoxContainer = DayKit.row(6)
+	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+	card.add_child(line)
+	line.add_child(DayKit.picture(tex, 32.0))
+	var words: VBoxContainer = DayKit.column(-2)
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(words)
+	words.add_child(DayKit.text(title, DayKit.NOTE, CozyTheme.INK if live else CozyTheme.INK2))
+	words.add_child(DayKit.text(value, DayKit.HEAD, CozyTheme.INK if live else CozyTheme.INK3))
+	if not live:
+		line.modulate.a = 0.6
+	if fix != null:
+		line.add_child(fix)
+	DayKit.let_through(card)
+	chips.add_child(card)
+	card.custom_minimum_size.x = line.get_combined_minimum_size().x + 14.0  # 글이 안 잘리게
+	return card
+
+
+func small_button(words: String, act: Callable, node_name: String, tip: String) -> Button:
+	var b: Button = DayKit.button(words, "plain", act, node_name)
+	b.add_theme_font_size_override("font_size", DayKit.NOTE)
+	b.custom_minimum_size.y = 30
+	b.tooltip_text = tip
+	b.disabled = scene.day_done
+	CozyTheme.style_button(b, CozyTheme.MINT, 6.0)
+	return b
+
+
+## 노숙하는 사람을 모두 빈 침대로 (침대가 모자라면 거기서 멈춤)
+func _house_all() -> void:
+	var t: TerritoryLogic = scene.terr
+	var moved: int = 0
+	for p: Dictionary in t.book.homeless():
+		if PersonLook.give_bed(t, p):
+			moved += 1
+	var left: int = t.book.homeless().size()
+	scene.prompt.text = "%d명이 집에 들어갔어요.%s" % [moved, " 침대가 %d개 모자라요." % left if left > 0 else ""]
+	scene.refresh()
 
 
 func _fill_filters() -> void:
 	_clear(filter_row)
 	var filters: Array = FILTERS.duplicate()
 	if scene.resident_filter == "anemia":
-		filters.append(["anemia", "빈혈"])
-	var homeless: Array[Dictionary] = scene.terr.book.homeless()
+		filters.append(["anemia", "빈혈", "blood"])
 	for entry: Array in filters:
 		var key: String = entry[0]
-		var button := Button.new()
-		button.name = "Filter_" + (key if key != "" else "all")
-		button.toggle_mode = true
-		button.focus_mode = Control.FOCUS_NONE
-		var count: int = scene.terr.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, homeless)).size()
-		button.text = "%s %d" % [entry[1], count]
-		button.add_theme_font_size_override("font_size", 13)
-		button.set_pressed_no_signal(scene.resident_filter == key)
-		button.pressed.connect(func() -> void: set_filter(key))
-		filter_row.add_child(button)
-	_fill_auto()
+		var count: int = scene.terr.book.people.filter(func(p: Dictionary) -> bool: return matches(p, key, [])).size()
+		_filter_button("Filter_" + (key if key != "" else "all"), key, "%s %d" % [entry[1], count], String(entry[2]))
+	var bonds: int = scene.terr.life.bond_pairs().size()
+	if bonds > 0:  # 부부 · 연인 · 서로 좋아함 합친 쌍 수 (C-256)
+		_filter_button("HeaderChip_bond", "bond", "%d쌍" % bonds, "heart").tooltip_text = "부부 · 연인 · 서로 좋아하는 쌍 (누르면 그 사람만)"
 
 
-## 자동 배치 단추 셋 (C-308): 빈자리 채우기 · 모두 다시 배치 · 직접 앉힌 사람 자물쇠 풀기
-func _fill_auto() -> void:
+func _filter_button(node_name: String, key: String, words: String, icon: String) -> Button:
+	return filter_tab(node_name, words, icon, scene.resident_filter == key, func() -> void: set_filter("" if scene.resident_filter == key else key))
+
+
+func filter_tab(node_name: String, words: String, icon: String, on: bool, press: Callable) -> Button:
+	var button: Button = DayKit.button(words, "tab", press, node_name)
+	button.toggle_mode = true
+	button.add_theme_font_size_override("font_size", DayKit.NOTE)
+	button.custom_minimum_size.y = 30
+	if icon != "":
+		button.icon = LordLook.icon(icon)
+		button.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	button.set_pressed_no_signal(on)
+	filter_row.add_child(button)
+	return button
+
+
+## 아무도 안 골랐을 때의 아래 띠: 행복 · 공포 … [🔒 n] [모두 다시 배치] (C-308)
+func _fill_quiet() -> void:
+	_clear(quiet)
+	var t: TerritoryLogic = scene.terr
+	quiet.add_child(DayKit.picture(LordLook.icon("heart"), 16.0))
+	quiet.add_child(DayKit.text("행복 %d" % t.happiness, DayKit.NOTE))
+	var fear: Label = DayKit.text(FearText.gauge(t.rule_scale), DayKit.NOTE, CozyTheme.INK2)
+	fear.mouse_filter = Control.MOUSE_FILTER_PASS
+	fear.tooltip_text = "%s (%s): %s" % [FearText.gauge(t.rule_scale), t.secret.scale_name(), t.secret.scale_text()]
+	quiet.add_child(fear)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	filter_row.add_child(gap)
-	var locked: int = scene.terr.book.locked_people().size()
-	for entry: Array in [["AutoFill", "빈자리 채우기", "노는 사람을 빈 칸에. 솜씨가 맞는 사람부터, 식당과 건축소를 먼저", _ask_auto.bind(false)],
-			["AutoAll", "모두 다시 배치", "일하던 사람까지 다시 나눕니다. 직접 앉힌 사람은 그대로 둡니다", _ask_auto.bind(true)],
-			["AutoUnlock", "🔒 %d" % locked, "직접 앉힌 %d명은 자동으로 옮기지 않습니다. 누르면 자물쇠를 모두 풉니다" % locked, func() -> void:
-				for p: Dictionary in scene.terr.book.locked_people():
-					p.seat_lock = false
-				refresh()]]:
-		var b := Button.new()
-		b.name = entry[0]
-		b.text = entry[1]
-		b.tooltip_text = entry[2]
-		b.focus_mode = Control.FOCUS_NONE
-		b.add_theme_font_size_override("font_size", 13)
-		CozyTheme.style_button(b, CozyTheme.MINT if String(entry[0]) != "AutoUnlock" else CozyTheme.PAPER2, 5.0)
-		b.pressed.connect(entry[3])
-		b.visible = String(entry[0]) != "AutoUnlock" or locked > 0
-		filter_row.add_child(b)
+	quiet.add_child(gap)
+	var locked: int = t.book.locked_people().size()
+	if locked > 0:
+		var unlock: Button = small_button("🔒 %d명 풀기" % locked, func() -> void:
+			for p: Dictionary in t.book.locked_people():
+				p.seat_lock = false
+			refresh(), "AutoUnlock", "직접 앉힌 %d명은 자동으로 옮기지 않습니다. 누르면 자물쇠를 모두 풉니다" % locked)
+		CozyTheme.style_button(unlock, CozyTheme.PAPER2, 6.0)
+		quiet.add_child(unlock)
+	quiet.add_child(small_button("모두 다시 배치", _ask_auto.bind(true), "AutoAll", "일하던 사람까지 다시 나눕니다. 직접 앉힌 사람은 그대로 둡니다"))
 
 
 ## 바뀔 것을 먼저 보여 주고 확인을 누르면 바꿈
@@ -534,10 +659,10 @@ func _fill_head() -> void:
 		if sort_key == key:
 			arrow = " ▼" if (bool(FIRST_DESC.get(key, false)) != sort_rev) else " ▲"
 		button.text = String(col[1]) + arrow
-		button.alignment = HORIZONTAL_ALIGNMENT_CENTER if key in ["mood", "fatigue", "hunger"] else HORIZONTAL_ALIGNMENT_LEFT
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.add_theme_font_size_override("font_size", 13)
 		button.add_theme_color_override("font_color", GOLD if sort_key == key else CozyTheme.INK2)
-		button.tooltip_text = "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
+		button.tooltip_text = "일이 없는 사람 · 걱정거리가 있는 사람부터" if key == CARE else "눌러서 %s 순으로 (다시 누르면 반대)" % String(col[1])
 		button.pressed.connect(sort_by.bind(key))
 		no_pad(button)  # 글 시작 x를 줄 안 값(Label · 일터 상자)과 같게
 		head_row.add_child(make_cell(button, width, HEAD_H))
@@ -549,32 +674,30 @@ func _row(p: Dictionary, mood: int) -> Button:
 	var t: TerritoryLogic = scene.terr
 	var book: ResidentBook = t.book
 	var id: int = int(p.id)
-	var idle: bool = WorkReport.resident_matches(t, p, "free")
 	var button := Button.new()
 	button.name = "ResidentRow_%d" % id
-	button.custom_minimum_size.y = 30
+	button.custom_minimum_size.y = ROW_H
 	button.focus_mode = Control.FOCUS_NONE
-	row_style(button, idle, id == pick)
+	row_style(button, WorkReport.resident_matches(t, p, "free"), id == pick)
+	var bond_text: String = t.life.bond_text(p)
 	var skills: PackedStringArray = []
 	for key: String in p.get("skills", {}):
 		skills.append("%s %s" % [book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	var bond_text: String = t.life.bond_text(p)
-	var rank: String = book.rank_label(p)
-	button.tooltip_text = "%s · %s · %s · %s%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n%s\n솜씨: %s%s" % [p.name, ResidentBook.GENDER_TEXT.get(p.get("gender", ""), "?"), book.years_text(p),
-		book.table.races.get(p.race, p.race), "\n" + bond_text if bond_text != "" else "", mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), book.activity(p),
-		", ".join(skills) if not skills.is_empty() else "없음", "\n%s: %s" % [rank, book.rank_tip(p)] if rank != "" else ""]
+	button.tooltip_text = "%s · %s%s\n%s\n기분 %d · 피로 %d · 포만감 %d · 혈액량 %d\n솜씨: %s%s\n두 번 누르면 지도에서 보기" % [p.name, book.years_text(p), "\n" + bond_text if bond_text != "" else "", book.activity(p),
+		mood, int(p.fatigue), int(p.satiety), int(p.blood_vol), ", ".join(skills) if not skills.is_empty() else "없음", "\n%s: %s" % [book.rank_label(p), book.rank_tip(p)] if book.rank_label(p) != "" else ""]
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and (event as InputEventMouseButton).double_click:
+			look_at_person(id))
 	button.pressed.connect(func() -> void:
 		pick = id
 		refresh())
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row: HBoxContainer = DayKit.row(GAP)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.offset_left = 4
 	row.offset_right = -6
-	row.add_theme_constant_override("separation", GAP)
 	button.add_child(row)
 	var interactive: Array[Control] = []
-	# ☐
 	var check := CheckBox.new()
 	check.name = "RowCheck_%d" % id
 	check.focus_mode = Control.FOCUS_NONE
@@ -587,110 +710,73 @@ func _row(p: Dictionary, mood: int) -> Button:
 		_fill_multi())
 	row.add_child(make_cell(check, _width("check"), ROW_H))
 	interactive.append(check)
-	_name_cell(p, id, bond_text, rank, row)
-	# 상태: 아이콘 하나
-	var state := CenterContainer.new()
-	state.name = "RowState_%d" % id
-	state.add_child(_state_icon(p))
-	row.add_child(make_cell(state, _width("state"), ROW_H))
-	# 태도: 아이콘 + 이름 (C-158)
-	var att: String = book.attitude(p, mood)
-	var att_label := Label.new()
-	att_label.name = "RowAttitude_%d" % id
-	att_label.clip_text = true
-	att_label.text = "%s %s" % [book.attitude_icon(att), book.attitude_name(att)]
-	att_label.add_theme_font_size_override("font_size", 13)
-	att_label.add_theme_color_override("font_color", attitude_color(att))
-	row.add_child(make_cell(att_label, _width("attitude"), ROW_H))
+	_name_cell(p, id, bond_text, book.rank_label(p), row)
 	_job_cell(p, book, id, row, interactive)
-	# 솜씨: 가장 높은 1개 (C-106)
-	var top: String = GateLogic.top_skill(p)
-	var skill_label := Label.new()
-	skill_label.name = "RowSkill_%d" % id
-	skill_label.clip_text = true
-	skill_label.text = "%s %s" % [book.table.skills.get(top, top), "★".repeat(int(p.skills[top]))] if top != "" and int(p.skills[top]) > 0 else "—"
-	skill_label.add_theme_font_size_override("font_size", 13)
-	skill_label.add_theme_color_override("font_color", GOLD if skill_label.text != "—" else CozyTheme.INK2)
-	row.add_child(make_cell(skill_label, _width("skill"), ROW_H))
-	# 기분 · 피로 · 배고픔 (배고픔 막대 = 포만감)
-	for entry: Array in [["mood", mood, true], ["fatigue", int(p.fatigue), false], ["hunger", int(p.satiety), true]]:
-		var cell := CenterContainer.new()
-		cell.name = "RowBar_%s_%d" % [entry[0], id]
-		cell.add_child(scene.mini_bar(int(entry[1]), bool(entry[2]), BAR_W))
-		row.add_child(make_cell(cell, _width(entry[0]), ROW_H))
-	# 집
-	var home := Label.new()
-	home.name = "RowHome_%d" % id
-	home.clip_text = true
-	home.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var homeless: bool = book.homeless().has(p)
-	home.text = "노숙" if homeless else scene.home_name(int(p.home))
-	home.add_theme_font_size_override("font_size", 13)
-	home.add_theme_color_override("font_color", CozyTheme.BAD if homeless else CozyTheme.INK)
-	row.add_child(make_cell(home, _width("home"), ROW_H))
-	# ◎ 위치
-	var go := Button.new()
-	go.name = "RowGo_%d" % id
-	go.text = "◎"
-	go.flat = true
-	go.focus_mode = Control.FOCUS_NONE
-	go.tooltip_text = "창을 닫고 이 사람에게로"
-	go.pressed.connect(look_at_person.bind(id))
-	row.add_child(make_cell(go, _width("go"), ROW_H))
-	interactive.append(go)
+	_skill_cell(p, id, row)
+	# 기분: 막대 + 수
+	var mood_cell: HBoxContainer = DayKit.row(5)
+	mood_cell.name = "RowBar_mood_%d" % id
+	mood_cell.add_child(PersonLook.mood_bar(book, mood, 10.0))
+	var number: Label = DayKit.text(str(mood), DayKit.NOTE, CozyTheme.BAD if mood < 30 else CozyTheme.INK2)
+	number.custom_minimum_size.x = 22
+	number.size_flags_vertical = Control.SIZE_FILL
+	mood_cell.add_child(number)
+	row.add_child(make_cell(mood_cell, _width("mood"), ROW_H))
+	# 걱정거리: 가장 급한 것 하나 + 나머지 수
+	var state: HBoxContainer = DayKit.row(4)
+	state.name = "RowState_%d" % id
+	var worries: Array[Dictionary] = PersonLook.troubles(t, p)
+	if not worries.is_empty():
+		state.add_child(PersonLook.badge(String(worries[0].text), worries[0].tint, DayKit.NOTE, "", worries[0].icon))
+		if worries.size() > 1:
+			state.add_child(DayKit.text("+%d" % (worries.size() - 1), DayKit.NOTE, CozyTheme.INK2))
+		button.tooltip_text = button.tooltip_text.replace("\n두 번", "\n%s\n두 번" % "\n".join(worries.map(func(w: Dictionary) -> String: return "! " + String(w.why))))
+	row.add_child(make_cell(state, _width(CARE), ROW_H))
 	ignore_mouse(row, interactive)
 	return button
 
 
-## 이름: 얼굴 + 이름 ♂/♀ · 「★3」 · ♥
+## 얼굴 + 이름 ♂/♀ · 「★3」 · ♥
 func _name_cell(p: Dictionary, id: int, bond_text: String, rank: String, row: HBoxContainer) -> void:
-	# 이름: 얼굴 + 이름 ♂/♀
-	var name_cell := HBoxContainer.new()
-	name_cell.add_theme_constant_override("separation", 4)
-	var face := TextureRect.new()
-	face.texture = PixelArt.servant(id, String(p.get("gender", "")))
-	face.custom_minimum_size = Vector2(22, 22)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	name_cell.add_child(face)
-	var name_label := Label.new()
+	var name_cell: HBoxContainer = DayKit.row(4)
+	name_cell.add_child(DayKit.picture(PersonLook.head(p), 36.0))  # 머리 18×17의 두 배
+	var name_label: Label = DayKit.text("%s %s" % [p.name, PersonLook.sex(p)], DayKit.BODY)
 	name_label.name = "RowName_%d" % id
-	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
-	name_label.clip_text = true
-	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name_label.add_theme_font_size_override("font_size", 14)
 	name_cell.add_child(name_label)
-	if rank != "":  # 이름 옆 「★3」 (C-258)
-		var rank_mark := Label.new()
-		rank_mark.name = "RowRank_%d" % id
-		rank_mark.text = rank
-		rank_mark.add_theme_font_size_override("font_size", 13)
-		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
-		name_cell.add_child(rank_mark)
-	if bond_text != "":  # 이름 옆 ♥ (C-256)
-		var heart := Label.new()
+	if bond_text != "":  # ♥ 관계 (C-256)
+		var heart: Label = DayKit.text("♥", DayKit.NOTE, HEART)
 		heart.name = "RowHeart_%d" % id
-		heart.text = "♥"
-		heart.add_theme_font_size_override("font_size", 13)
-		heart.add_theme_color_override("font_color", HEART)
 		name_cell.add_child(heart)
+	if rank != "":  # 「★3」 (C-258)
+		var rank_mark: Label = DayKit.text(rank, DayKit.NOTE, CozyTheme.WARN)
+		rank_mark.name = "RowRank_%d" % id
+		name_cell.add_child(rank_mark)
 	row.add_child(make_cell(name_cell, _width("name"), ROW_H))
 
 
-## 일터: 고르기 상자 (솜씨 맞는 건물 옆 「★ 추천」)
+## 솜씨: 가장 높은 1개 「벌목 ★★」 (C-106)
+func _skill_cell(p: Dictionary, id: int, row: HBoxContainer) -> void:
+	var top: String = GateLogic.top_skill(p)
+	var stars: int = int(p.skills[top]) if top != "" else 0
+	var label: Label = DayKit.text("%s %s" % [scene.terr.book.table.skills.get(top, top), "★".repeat(stars)] if stars > 0 else "—", DayKit.NOTE, GOLD if stars > 0 else CozyTheme.INK3)
+	label.name = "RowSkill_%d" % id
+	row.add_child(make_cell(label, _width("skill"), ROW_H))
+
+
+## 하는 일: 나오는 것의 그림 + 고르기 상자 (일이 없으면 초록 「일 정하기」. 펼치면 솜씨 맞는 건물 옆 「★ 추천」)
 func _job_cell(p: Dictionary, book: ResidentBook, id: int, row: HBoxContainer, interactive: Array[Control]) -> void:
-	# 일터: 고르기 상자 (펼치면 솜씨 맞는 건물 옆 「★ 추천」)
+	var cell: HBoxContainer = DayKit.row(6)
+	var place: Dictionary = PersonLook.work_of(scene.terr, p)
+	cell.add_child(DayKit.picture(PersonLook.building_icon(scene.terr, place) if not place.is_empty() else null, 24.0))
 	var job_pick := OptionButton.new()
 	job_pick.name = "RowJob_%d" % id
-	job_pick.flat = true
 	job_pick.focus_mode = Control.FOCUS_NONE
 	job_pick.clip_text = true
 	job_pick.fit_to_longest_item = false  # 기본값 true면 가장 긴 항목(「… ★ 추천」) 폭으로 늘어나 줄마다 칸이 밀림
-	no_pad(job_pick)  # ▾는 상자 안 오른쪽 끝
-	job_pick.add_theme_font_size_override("font_size", 13)
-	job_pick.tooltip_text = book.job_text(p)
+	job_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	job_pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	job_pick.custom_minimum_size.y = 30
+	job_pick.add_theme_font_size_override("font_size", DayKit.NOTE)
 	job_pick.disabled = scene.day_done
 	var places: Array = ResidentSide.workplace_items(scene, p, true)
 	var job_keys: Array = []
@@ -700,13 +786,16 @@ func _job_cell(p: Dictionary, book: ResidentBook, id: int, row: HBoxContainer, i
 		job_pick.set_item_disabled(i, bool(places[i][3]))
 	var at: int = maxi(job_keys.find(int(p.work_pref)), 0)
 	job_pick.select(at)
-	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천")  # 닫혀 있을 땐 추천 표시 없이
-	if p.job == "idle":
-		job_pick.add_theme_color_override("font_color", CozyTheme.INK2)
+	job_pick.text = String(places[at][1]).trim_suffix(" ★ 추천") if not place.is_empty() else "일 정하기"  # 닫혀 있을 땐 추천 표시 없이
+	job_pick.tooltip_text = book.job_text(p)
+	CozyTheme.style_button(job_pick, CozyTheme.PAPER2 if not place.is_empty() else CozyTheme.MINT, 6.0)
 	job_pick.item_selected.connect(func(index: int) -> void:
 		book.seat_by_hand(p, int(job_keys[index]))
 		scene.refresh())
-	row.add_child(make_cell(job_pick, _width("work"), ROW_H))
+	cell.add_child(job_pick)
+	var box: Control = make_cell(cell, _width("work"), ROW_H)
+	box.name = "Cell_RowJob_%d" % id
+	row.add_child(box)
 	interactive.append(job_pick)
 
 
@@ -738,6 +827,8 @@ static func make_cell(child: Control, width: float, height: float) -> Control:
 	box.clip_contents = true
 	box.add_child(child)
 	child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if child is Label:
+		(child as Label).vertical_alignment = VERTICAL_ALIGNMENT_CENTER  # 이름 · 막대와 같은 높이에
 	return box
 
 
@@ -761,7 +852,7 @@ static func _width(key: String) -> float:
 static func row_style(button: Button, idle: bool, picked: bool) -> void:
 	for state: String in ["normal", "hover", "pressed", "focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = IDLE_BG if idle else Color(CozyTheme.PAPER2, 0.7)
+		style.bg_color = IDLE_BG if idle else CozyTheme.PAPER
 		if state == "hover" or state == "pressed":
 			style.bg_color = style.bg_color.lerp(CozyTheme.PEACH, 0.5)
 		if picked:
@@ -773,44 +864,29 @@ static func row_style(button: Button, idle: bool, picked: bool) -> void:
 		button.add_theme_stylebox_override(state, style)
 
 
-## 상태 칸 아이콘 하나 (앞이 먼저): 배고픔 표정 · 지쳐 쉼(빨강) · 노는 중(⏸ 노랑) · 걷는 중 · 일하는 중 (♥는 이름 옆, C-256)
-func _state_icon(p: Dictionary) -> Control:
-	var t: TerritoryLogic = scene.terr
-	var tips: PackedStringArray = [t.book.activity(p)]
-	var hunger: int = t.hunger_stage(p)
-	var icon: Control = null
-	if hunger > 0:
-		icon = scene.row_icon(HungerFace.face(hunger), Color.WHITE, "HungerIcon")
-		tips.append(WorkReport.hunger_tip(t, p))
-	elif bool(p.get("down", false)) or t.book.is_hurt(p) or WorkReport.resident_matches(t, p, "tired"):
-		icon = scene.row_icon(TerritoryHud.icon("moon"), CozyTheme.BAD, "TiredIcon")
-	elif WorkReport.resident_matches(t, p, "free"):
-		icon = scene.row_icon(TerritoryHud.icon("player-pause"), CozyTheme.WARN, "RestIcon")
-	else:
-		var a: Dictionary = t.logistics.agents.get("p:%d" % int(p.id), {})
-		var walking: bool = not a.is_empty() and not Array(a.get("path", [])).is_empty()
-		icon = scene.row_icon(TerritoryHud.icon("route" if walking else "hammer"), CozyTheme.INK2, "WalkIcon" if walking else "WorkIcon")
-	icon.tooltip_text = "\n".join(tips)
-	return icon
-
-
-# ── 아래: 구울 · 여러 명 고르기 ────────────────────────
+# ── 아래 띠: 여러 명 고르기 ────────────────────────
 
 func _fill_multi() -> void:
 	_clear(_multi)
+	_clear(quiet)
 	_multi.visible = not checked.is_empty()
+	quiet.visible = checked.is_empty()
 	if checked.is_empty():
+		_fill_quiet()
 		return
-	var count := Label.new()
+	var count: Label = DayKit.text("%d명 고름" % checked.size(), DayKit.BODY)
 	count.name = "MultiCount"
-	count.text = "%d명 고름" % checked.size()
 	_multi.add_child(count)
 	var work := OptionButton.new()
 	work.name = "MultiWork"
 	work.focus_mode = Control.FOCUS_NONE
+	work.fit_to_longest_item = false
+	work.custom_minimum_size = Vector2(150, 30)
+	work.add_theme_font_size_override("font_size", DayKit.NOTE)
 	work.disabled = scene.day_done
+	CozyTheme.style_button(work, CozyTheme.MINT, 6.0)
 	var places: Array = ResidentSide.workplace_items(scene, {"work_pref": -1})
-	work.add_item("일터 한꺼번에 ▾")
+	work.add_item("일터 한꺼번에")
 	work.set_item_disabled(0, true)
 	for entry: Array in places:
 		work.add_item(String(entry[1]))
@@ -819,32 +895,21 @@ func _fill_multi() -> void:
 		if index > 0:
 			seat_checked(int(places[index - 1][0])))
 	_multi.add_child(work)
-	var rest := Button.new()
-	rest.name = "MultiRest"
-	rest.text = "쉬게 하기"
-	rest.focus_mode = Control.FOCUS_NONE
-	rest.disabled = scene.day_done
-	rest.tooltip_text = "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)"
-	rest.pressed.connect(rest_checked)
+	var rest: Button = small_button("쉬게 하기", rest_checked, "MultiRest", "고른 사람 모두 근무 「쉬기」 (일 안 하고 잠)")
+	CozyTheme.style_button(rest, CozyTheme.PEACH, 6.0)
 	_multi.add_child(rest)
-	var chosen: Array[Dictionary] = _chosen()
-	var block: String = scene.terr.book.dismiss_block(chosen)
-	var away := Button.new()
-	away.name = "MultiSendAway"
-	away.text = "떠나보내기"
-	away.focus_mode = Control.FOCUS_NONE
+	var block: String = scene.terr.book.dismiss_block(_chosen())
+	var away: Button = small_button("떠나보내기", send_away_checked, "MultiSendAway", block if block != "" else "고른 사람을 영지에서 내보냄")
 	away.disabled = scene.day_done or block != ""
-	away.tooltip_text = block if block != "" else "고른 사람을 영지에서 내보냄"
-	CozyTheme.style_button(away, CozyTheme.PINK)
-	away.pressed.connect(send_away_checked)
+	CozyTheme.style_button(away, CozyTheme.PINK, 6.0)
 	_multi.add_child(away)
-	var clear := Button.new()
-	clear.text = "고르기 풀기"
-	clear.flat = true
-	clear.focus_mode = Control.FOCUS_NONE
-	clear.pressed.connect(func() -> void:
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_multi.add_child(gap)
+	var clear: Button = small_button("고르기 풀기", func() -> void:
 		checked.clear()
-		refresh())
+		refresh(), "MultiClear", "")
+	CozyTheme.style_button(clear, CozyTheme.PAPER2, 6.0)
 	_multi.add_child(clear)
 
 
@@ -911,56 +976,71 @@ func look_at_person(id: int) -> void:
 
 func _fill_detail(mood: int) -> void:
 	_clear(detail)
-	var t: TerritoryLogic = scene.terr
-	var book: ResidentBook = t.book
+	_clear(foot)
+	var book: ResidentBook = scene.terr.book
 	var p: Dictionary = book.by_id(pick)
 	if p.is_empty():
-		detail_label("사람을 고르면 여기에 자세히 나와요.", 13, CozyTheme.INK2)
+		detail.add_child(DayKit.empty("왼쪽에서 사람을 고르세요", LordLook.icon("servants")))
 		return
-	var table: ResidentTable = book.table
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	var face := TextureRect.new()
-	face.texture = PixelArt.servant(int(p.id), String(p.get("gender", "")))
-	face.custom_minimum_size = Vector2(44, 44)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	head.add_child(face)
-	var info := VBoxContainer.new()
-	info.add_theme_constant_override("separation", 0)
+	detail.add_child(_detail_head(p))
+	var strip: Control = PersonLook.trouble_strip(scene, p, DayKit.NOTE)
+	if strip != null:
+		detail.add_child(strip)
+	# 어울리는 일터: 한 번 눌러 앉힘
+	detail.add_child(title_text("어울리는 일터" if PersonLook.work_of(scene.terr, p).is_empty() else "옮길 만한 일터"))
+	detail.add_child(PersonLook.place_cards(scene, p, DayKit.NOTE, scene.refresh))
+	# 기분과 까닭
+	var mood_line: HBoxContainer = DayKit.row(8)
+	mood_line.add_child(title_text("기분"))
+	mood_line.add_child(PersonLook.mood_bar(book, mood, 12.0))
+	mood_line.add_child(DayKit.text(("%d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), DayKit.BODY, CozyTheme.BAD if mood < 30 else CozyTheme.INK))
+	detail.add_child(mood_line)
+	detail.add_child(PersonLook.reason_rows(book.mood_reasons(p), DayKit.NOTE, 5))
+	var att: String = book.attitude(p, mood)  # 태도와 그 이유 한 줄 (C-158)
+	detail_label(("%s " % book.attitude_icon(att) if book.attitude_icon(att) != "·" else "") + book.attitude_reason(p), DayKit.NOTE, attitude_color(att)).name = "DetailAttitude"
+	detail.add_child(title_text("재주 · 특성"))
+	var traits: HFlowContainer = PersonLook.traits_row(book, p, DayKit.NOTE)
+	traits.name = "DetailSkills"
+	detail.add_child(traits)
+	detail.add_child(title_text("몸"))
+	detail.add_child(PersonLook.body_lines(book, p))
+	var memories: Array = p.get("memories", [])
+	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
+		detail_label("「%s」" % String((memories[-1] as Dictionary).get("text", "")), DayKit.NOTE, CozyTheme.INK2).name = "DetailThought"
+	_detail_buttons(p)
+
+
+static func title_text(words: String) -> Label:
+	return DayKit.text(words, DayKit.BODY)
+
+
+## 큰 그림 · 이름 ★ · 나이 종족 · 지금 하는 일 · ♥
+func _detail_head(p: Dictionary) -> HBoxContainer:
+	var book: ResidentBook = scene.terr.book
+	var head: HBoxContainer = DayKit.row(10)
+	var photo: PanelContainer = DayKit.slot(PixelArt.servant(int(p.id), String(p.get("gender", ""))), 95.0, CozyTheme.SKY)  # 사람 18×29의 세 배
+	(photo.get_child(0) as Control).custom_minimum_size.x = 66
+	head.add_child(photo)
+	var info: VBoxContainer = DayKit.column(2)
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
 	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var name_label := Label.new()
+	head.add_child(info)
+	var name_line: HBoxContainer = DayKit.row(6)
+	info.add_child(name_line)
+	var name_label: Label = DayKit.text("%s %s" % [p.name, PersonLook.sex(p)], DayKit.TITLE)
 	name_label.name = "DetailName"
-	name_label.text = "%s %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.get("gender", ""), "")]
-	name_label.add_theme_font_size_override("font_size", 18)
+	name_line.add_child(name_label)
 	var rank: String = book.rank_label(p)
-	if rank == "":
-		info.add_child(name_label)
-	else:  # 이름 옆 「★3」 (C-258)
-		var name_line := HBoxContainer.new()
-		name_line.add_theme_constant_override("separation", 6)
-		name_line.add_child(name_label)
-		var rank_mark := Label.new()
+	if rank != "":  # 「★3」 (C-258)
+		var rank_mark: Label = DayKit.text(rank, DayKit.BODY, CozyTheme.WARN)
 		rank_mark.name = "DetailRank"
-		rank_mark.text = rank
 		rank_mark.tooltip_text = book.rank_tip(p)
 		rank_mark.mouse_filter = Control.MOUSE_FILTER_STOP
-		rank_mark.add_theme_font_size_override("font_size", 13)
-		rank_mark.add_theme_color_override("font_color", CozyTheme.WARN)
 		name_line.add_child(rank_mark)
-		info.add_child(name_line)
-	var sub := Label.new()
+	var sub: Label = DayKit.text("%s · %s" % [book.years_text(p), book.table.races.get(p.race, p.race)], DayKit.NOTE, CozyTheme.INK2)
 	sub.name = "DetailSub"
-	sub.text = "%s · %s" % [book.years_text(p), table.races.get(p.race, p.race)]
-	sub.add_theme_font_size_override("font_size", 13)
-	sub.add_theme_color_override("font_color", CozyTheme.INK2)
 	info.add_child(sub)
-	var job := Label.new()
-	job.text = book.job_text(p)
-	job.add_theme_font_size_override("font_size", 13)
-	job.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.add_child(job)
+	info.add_child(DayKit.text(PersonLook.job_line(scene.terr, p), DayKit.BODY, CozyTheme.INK, 120.0))
 	var bond: Button = ResidentSide.bond_button(scene, p, "DetailBond")  # 상태창과 같은 분홍 한 줄 (C-256), 누르면 상대를 고름
 	if bond != null:
 		var other: int = int(scene.terr.life.bond_of(int(p.id)).id)
@@ -971,69 +1051,19 @@ func _fill_detail(mood: int) -> void:
 			pick = other
 			refresh())
 		info.add_child(bond)
-	head.add_child(info)
-	detail.add_child(head)
-	_detail_skills(p, table)
-	var bars := GridContainer.new()
-	bars.columns = 3
-	bars.add_theme_constant_override("h_separation", 6)
-	bars.add_theme_constant_override("v_separation", 2)
-	for stat: Array in [["포만감", int(p.satiety), true, "satiety"], ["피로", int(p.fatigue), false, "fatigue"], ["혈액량", int(p.blood_vol), true, "blood_vol"]]:  # 건강은 화면에서 뺌 (C-158)
-		var key := Label.new()
-		key.text = String(stat[0])
-		key.custom_minimum_size.x = 44
-		key.add_theme_font_size_override("font_size", 13)
-		key.add_theme_color_override("font_color", CozyTheme.INK2)
-		bars.add_child(key)
-		bars.add_child(scene.mini_bar(int(stat[1]), bool(stat[2]), 120.0))
-		var num := Label.new()
-		num.text = ("%d %s" % [int(stat[1]), book.bar_stage_text(String(stat[3]), int(stat[1]))]).strip_edges()
-		num.add_theme_font_size_override("font_size", 13)
-		bars.add_child(num)
-	detail.add_child(bars)
-	detail_label(("기분 %d %s" % [mood, book.bar_stage_text("mood", mood)]).strip_edges(), 14, CozyTheme.INK)
-	var att: String = book.attitude(p, mood)  # 태도와 그 이유 한 줄 (C-158)
-	detail_label("태도 %s %s · %s" % [book.attitude_icon(att), book.attitude_name(att), book.attitude_reason(p)], 12, attitude_color(att)).name = "DetailAttitude"
-	var reasons: Array[Dictionary] = book.mood_reasons(p)
-	for r in reasons.slice(0, 6):
-		detail_label("· %s %+d" % [r.text, r.value], 13, CozyTheme.GOOD if int(r.value) > 0 else (CozyTheme.BAD if int(r.value) < 0 else CozyTheme.INK2))
-	var memories: Array = p.get("memories", [])
-	if not memories.is_empty():  # 최근 생각 한 줄 = 기억에서 가장 최근
-		detail_label("「%s」" % String((memories[-1] as Dictionary).get("text", "")), 13, CozyTheme.INK2).name = "DetailThought"
-	_detail_buttons(p)
+	return head
 
 
-## 특성 · 솜씨
-func _detail_skills(p: Dictionary, table: ResidentTable) -> void:
-	var traits: PackedStringArray = []
-	for id: String in p.get("traits", []):
-		traits.append(table.trait_name(id))
-	detail_label("특성: " + (" · ".join(traits) if not traits.is_empty() else "없음"), 13, CozyTheme.INK)
-	var skills: PackedStringArray = []
-	for key: String in p.get("skills", {}):
-		skills.append("%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))])
-	detail_label("솜씨: " + (", ".join(skills) if not skills.is_empty() else "없음"), 12, GOLD if not skills.is_empty() else CozyTheme.INK2).name = "DetailSkills"
-
-
-## 맨 아래 단추: 위치 · 상태창
+## 맨 아래 단추: 지도에서 보기 · 자세히 (집 · 근무 · 사혈 · 떠나보내기)
 func _detail_buttons(p: Dictionary) -> void:
-	var buttons := HBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 6)
-	var go := Button.new()
-	go.name = "DetailGo"
-	go.text = "◎ 위치"
-	go.focus_mode = Control.FOCUS_NONE
-	go.pressed.connect(look_at_person.bind(int(p.id)))
-	buttons.add_child(go)
-	var status := Button.new()
-	status.name = "DetailStatus"
-	status.text = "상태창 ▸"
-	status.focus_mode = Control.FOCUS_NONE
-	status.tooltip_text = "일 · 집 / 기분 / 사람 탭"
-	var pid: int = int(p.id)
-	status.pressed.connect(func() -> void: scene.select_person("p:%d" % pid))
-	buttons.add_child(status)
-	detail.add_child(buttons)
+	var id: int = int(p.id)
+	var go: Button = DayKit.button("지도에서 보기", "plain", look_at_person.bind(id), "DetailGo")
+	foot.add_child(go)
+	var status: Button = DayKit.button("집 · 근무 ▸", "plain", func() -> void: scene.select_person("p:%d" % id), "DetailStatus")
+	status.tooltip_text = "이 사람의 창: 집 · 근무 · 사혈 · 사이 · 일지 · 떠나보내기"
+	foot.add_child(status)
+	for b: Button in [go, status]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func detail_label(text: String, font_size: int, color: Color) -> Label:

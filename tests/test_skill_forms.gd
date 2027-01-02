@@ -81,15 +81,22 @@ func _count(logic: DarkBattleLogic, is_so: Callable) -> int:
 	return _foes(logic).filter(is_so).size()
 
 
+var _lost_by: Dictionary = {}
+
+
 func _strokes(formed: bool) -> void:
 	# 가로 선 위 둘 (하나는 한가운데) · 세로로만 닿는 하나
 	var logic := _logic("dh_stroke", formed, [Vector2(150, 250), Vector2(250, 250), Vector2(250, 310)])
 	var view: Dictionary = logic.stroke_preview(Vector2(100, 250), Vector2(400, 250))
-	_check((view.hits as Array).size(), 3 if formed else 2, "한 획: 미리보기의 벨 적")
+	_check((view.hits as Array).size(), 2, "한 획: 미리보기의 벨 적")
+	_check((view.cuts as Array).size(), 2 if formed else 1, "한 획: 긋는 수 (둘째는 되짚어 긋기)")
 	logic.use_skill(logic.lord_skills[0], null, Vector2(100, 250), Vector2(400, 250))
 	var lost: Array = _foes(logic).map(func(u: DarkUnit) -> int: return 1000 - u.hp)
-	_check(roundi(float(lost[1]) / lost[0]), 2 if formed else 1, "한가운데 적이 베인 횟수")
-	_check(lost[2] > 0, formed, "가로지른 획에 베임")
+	_check(lost[0], lost[1], "선 위의 둘이 똑같이 베임")
+	_check(lost[2], 0, "선에서 먼 적은 안 베임")
+	_lost_by[formed] = lost[0]
+	if _lost_by.size() == 2:
+		_check(roundi(float(_lost_by[true]) / _lost_by[false]), 2, "되짚은 획까지 두 번 베임")
 	logic = _logic("dh_mark", formed, [Vector2(100, 200), Vector2(200, 200), Vector2(300, 200), Vector2(100, 400), Vector2(300, 400)])
 	logic.use_skill(logic.lord_skills[0], _foes(logic)[0])
 	_check(_count(logic, func(u: DarkUnit) -> bool: return u.marked > 0.0), 5 if formed else 3, "피의 표식: 표식")
@@ -110,7 +117,7 @@ func _veils(formed: bool) -> void:
 	_check(_count(logic, func(u: DarkUnit) -> bool: return u.marked > 0.0), 1 if formed else 0, "달 가리기: 표식")
 	logic = _logic("dh_mist", formed, [FIRE + Vector2(20, 0), Vector2(100, 200)])
 	logic.use_skill(logic.lord_skills[0], null, FIRE)
-	_check(_count(logic, func(u: DarkUnit) -> bool: return u.frozen > 0.0), 1 if formed else 0, "밤안개: 굳은 적")
+	_check(_count(logic, func(u: DarkUnit) -> bool: return u.frozen > 0.0), 1 if formed else 0, "피안개: 굳은 적")
 	logic = _logic("dh_snuff", formed, [Vector2(150, 200), Vector2(250, 200), Vector2(150, 450)], {"light_role": "torch"})
 	logic.use_skill(logic.lord_skills[0], _foes(logic)[0])
 	_check(_count(logic, func(u: DarkUnit) -> bool: return u.torch_off > 0.0), 2 if formed else 1, "불씨 삼키기: 꺼진 횃불")
@@ -124,11 +131,12 @@ func _lures(formed: bool) -> void:
 		_check(_count(logic, func(u: DarkUnit) -> bool: return u.lured > 0.0 or u.puppet > 0.0), 2 if formed else 1, "%s: 걸린 적" % id)
 	var rope := _logic("dh_tether", formed, [FIRE + Vector2(-80, 0), FIRE + Vector2(0, -80)])
 	var before: Array = _foes(rope).map(func(u: DarkUnit) -> Vector2: return u.pos)
-	rope.use_skill(rope.lord_skills[0], _foes(rope)[0])
+	rope.use_skill(rope.lord_skills[0], _foes(rope)[0], _foes(rope)[0].pos + Vector2(0, -150))
+	rope.run_for(0.6)
 	var moved: int = 0
 	for i in 2:
 		moved += 1 if _foes(rope)[i].pos.distance_to(before[i]) > 60.0 else 0
-	_check(moved, 2 if formed else 1, "그림자 올가미: 끌려온 적")
+	_check(moved, 2 if formed else 1, "내던지기: 날아간 적")
 
 
 func _rules(formed: bool) -> void:

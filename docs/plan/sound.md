@@ -4,7 +4,7 @@
 
 ## 원칙
 
-- **상업 이용이 가능한 것만.** 음악과 대부분의 효과음은 코드로 합성 (`tools/make_audio.py` · `make_building_sounds.py` · `make_cutscene_sounds.py`). 외부 소리는 CC0, 또는 상업용으로 쓸 수 있다고 제작자가 적어 둔 것만. 출처 · 조건 · 받은 날을 `LICENSES.md`에 적는다. CC-BY는 먼저 물어본다
+- **상업 이용이 가능한 것만.** 음악과 대부분의 효과음은 코드로 합성 (`tools/make_audio.py` · `make_building_sounds.py` · `make_cutscene_sounds.py` · `make_boss_sounds.py`). 외부 소리는 CC0, 또는 상업용으로 쓸 수 있다고 제작자가 적어 둔 것만. 출처 · 조건 · 받은 날을 `LICENSES.md`에 적는다. CC-BY는 먼저 물어본다
 - **나눠 주는 것이 금지인 소리 팩은 GitHub에 올리지 않는다.** `assets/audio/pack/` (`p_*`)에만 두고 컴퓨터마다 `tools/import_pack_sounds.py`로 넣는다. 없어도 게임과 테스트는 돌고 그 소리만 안 난다. 배포판을 만들기 전에 `--check`로 22개를 확인
 - 음악은 화면이 정한다. 곡이 바뀔 때는 뚝 끊지 않고 겹쳐 넘어간다
 - 소리로 알려 주는 것은 화면에도 보인다 (소리를 꺼도 놀 수 있게)
@@ -18,8 +18,9 @@
 | `day` | 낮 영지 · 타이틀 · 낮 컷신 (4일 · 8일) |
 | `night` | 밤 지도 · 타이틀 · 컷씬 「손 인사」 · 밤 컷신 (2일 · 7일 · 11일 · 12일 남작의 성과 기록청) |
 | `battle` | 보통 전투 |
-| `strong` | 강적 · 본모습 · 방어전 |
-| `finale` | 결전 · 시작 전투 뒷부분 |
+| `strong` | 본모습 · 방어전 · 보스가 없는 강적 전투 |
+| `boss` + `boss_hot` | 보스전 (D단조, 큰북과 낮은 현). 보스 HP 절반 · 25%에서 북과 합창의 층 (`boss_hot`)이 0 → 0.7 → 1로 겹침 |
+| `finale` + `finale_hot` | 결전 · 시작 전투 뒷부분. 남작이 나오면 층이 처음부터 0.35, 절반 0.75, 25%에서 1 |
 | `supper` | 식탁 · 결말 · 12일 돌아온 마을 |
 
 ### 컷신의 음악 (`scripts/territory/scene_cue.gd`)
@@ -43,11 +44,13 @@
 | 묶음 | 있는 것 | 코드 |
 | --- | --- | --- |
 | 전투 | 타격 둘 · 흡혈 · 본모습 종 · 영주 스킬 8 · 「노림」 | `scripts/battle/sfx.gd` |
+| 보스전 | 등장 (`boss_enter`) 뒤에 보스마다 다른 소리 (늑대 울음 · 뿔피리 · 금화 · 성문 종 · 쿵) · 단계가 바뀜 (`boss_phase`) · 쓰러짐 (`boss_fall`, 그동안 곡은 멎음) · 남작의 방과 비 오는 검문소의 천둥 (`boss_thunder`). 화면에도 띠 · 번쩍임 · 글로 보임 | `scripts/battle/dark/boss_show.gd` · `tools/make_boss_sounds.py` |
+| 적의 고유 기술 | 기술마다 예고와 터짐이 다름. 예고: 늑대 울음 · 종 · 금화 · 으르렁 (`art_growl`) · 북 …. 터짐: 재 늑대 (`art_wolf`) · 불화살 (`art_fire`) · 금화 폭발 (`art_gold`) · 빛기둥 (`art_beam`) · 은빛 십자 (`art_silver`) · 땅울림은 쿵과 천둥. 끊으면 쨍그랑 (`art_break`). 보통 적의 기술은 작게. 바닥의 모양 · 이름 · 「끊었다!」로 화면에도 보임 | `scripts/battle/dark/foe_art_view.gd` · `tools/make_boss_sounds.py arts` |
 | 전투 (팩) | 가까운 보통 공격 `p_melee` (짐승은 `p_bite`) · 활 `p_bow`와 화살이 닿음 `p_arrow` (엘린은 없음) · 미라벨이 맞음 `p_hurt` (때린 쪽 소리 대신) · 쓰러짐 `p_enemy_down` · `p_ally_down` (포로로 잡으면 없음) · 재주: 브란의 방패가 땅에 닿음 `p_shield`, 하겐의 덫이 묾 `p_trap`, 세라가 모닥불을 끔 `p_douse`. 앞의 네 소리는 낚아채기보다 6dB 작고, 0.12초 안에 안 겹치고, 음높이 ±8% (임시) | `sfx.gd` · `dark_battle_scene.gd` · `dark_skill_fx.gd` |
 | 화면 | 버튼 `ui_click` · 결정 `ui_confirm` · [아니오] · [닫기] · Esc `ui_cancel` · 못 함 `p_denied` · 장비를 낌 `p_equip` · 사고팖 `p_trade`. **한 번 누르면 한 소리만** (못 함 · 장비 · 사고팔기 → 확인 · 취소 → 누르기). 누르자마자 스킬 · 포탈 · 건물 소리가 나면 그것만. 올리기만 하면 조용하고, 슬라이더는 잡을 때 한 번 | `scripts/ui/ui_sounds.gd` |
 | 밤 지도 (팩) | 전투로 들어감 `p_start` (방어전 · 시작 전투 · 즉결은 없음) · 한 번 움직이는 동안 세 걸음 `p_step_1` ~ `3` · 전리품 `p_loot` (전투 결과 창도, 여러 개여도 한 번) · 밤 마을 `p_enter` · 포탈 `p_portal` (영지에서 나갈 때도) | `ui_sounds.gd` · `night_map_scene.gd` |
 | 배경 | 낮 숲 `p_day_loop` (낮 영지) · 밤 숲 `p_night_loop` (해가 진 영지 · 밤 지도). 음악 밑에 작게, 1.4초 겹쳐 바뀜. 「효과음」 크기를 따르고 「배경음 켜기」와는 상관없음. 컷신 · 지하실 · 전투에서, 그리고 8일 오후의 북부터 승리까지 멎음 | `scripts/ui/ambience.gd` |
-| 영지 | 첫 손을 대면 망치 · 다 지으면 종 (한꺼번에 여러 채여도 한 번, 밤사이 공사는 없음) · 미라벨의 레벨업 · 면접 종 · **건물을 누르면 그 건물의 짧은 소리** (일하는 곳 · 가게 · 모험 건물 21채, 다 지은 것만. 집 · 먹거리 · 꾸미기 · 영주 집은 없음. 한 번에 하나, 음높이 ±4%) | `scripts/territory/building_sounds.gd` |
+| 영지 | 첫 손을 대면 망치 · 다 지으면 종 (한꺼번에 여러 채여도 한 번, 밤사이 공사는 없음) · 미라벨의 레벨업 · 금화 (즉결 결과) · 면접 종 · **건물을 누르면 그 건물의 짧은 소리** (일하는 곳 · 가게 · 모험 건물 21채, 다 지은 것만. 집 · 먹거리 · 꾸미기 · 영주 집은 없음. 한 번에 하나, 음높이 ±4%) | `scripts/territory/building_sounds.gd` |
 | 성 앞 방어 | 북 · 뿔피리 · 쿵 · 발소리 · 빗장 · 횃불 · 바람 · 문 부서짐 (임시, `tools/make_audio.py raid`). 북 하나로 이음: 8일 오후 멀리서 → 18:00 가까이 → 전투에서 크게 → 막으면 뚝. 북은 빨간 줄과 횃불로, 뿔피리는 큰 글자로, 쿵은 붉은 빛으로 화면에도 보임 | `scripts/territory/raid_eve.gd` · `raid_march.gd` · `scripts/battle/dark/dark_defense_view.gd` |
 | 연출 | 마차 바퀴 · 쇠사슬 끌림 · 철컥 (「지하의 토빈」 · 시작과 도망 컷씬) · 우는 소리 (「도망」의 관). 건너뛰면 바로 멎음 | `scripts/ui/scene_sounds.gd` |
 | 1막 컷신 | 소리 39개 (`c_*`): 밤바람과 부엉이 · 등을 끄고 숨음 · 관 · 문 (장면마다 다름: 4일 열림과 닫힘 · 7일 벌컥 · 8일 빼꼼, 걸쇠, 거침없이) · 바람 · 성문 등의 울림 (들이대면 점점 커짐) · 그림자 · 말발굽 · 금화 · 회상 (8일만 불안한 소리) · 모닥불 · 종이 (처음 펴는 영수증 `c_paper`, 장부 · 다시 본 영수증 · 일기 · 변경 장부 · 명령서는 저마다) · 쓰러짐 · 남작의 웃음 · 성문 · 등이 꺼짐과 켜짐 · 창문. **콰쾅** (`c_twist_*`)은 네 곳에만, 저마다 다른 소리: 영수증의 남작 이름 (금 간 종) · 카시안의 서명 (칼을 뽑아 꽂음) · 「안에서 열렸으니까」 (빗장과 문짝) · 일기의 「카시안에게 문을 맡긴다」 (낮은 합창). 글자가 보이는 순간 (성문은 흔들림)에 터지게 `SceneCue.TWIST_LEAD`만큼 먼저 냄 | `scripts/territory/scene_cue.gd` · `tools/make_cutscene_sounds.py` |

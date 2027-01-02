@@ -160,9 +160,9 @@ func _build_side() -> void:
 	_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_info.add_theme_constant_override("separation", 6)
 	scroll.add_child(_info)
-	_warn = _label(outer, "", 14, CozyTheme.ROSE)
+	_warn = _label(outer, "", 15, CozyTheme.ROSE)
 	_warn.name = "SmithyWarn"
-	_done = _label(outer, "", 14, CozyTheme.LEAF)
+	_done = _label(outer, "", 15, CozyTheme.LEAF)
 	_done.name = "SmithyResult"
 	_seat = _button("SmithySeat", "일할 사람 앉히기", func() -> void: seat_wanted.emit())
 	_seat.custom_minimum_size = Vector2(0, 36)
@@ -458,7 +458,7 @@ func refresh() -> void:
 	for i in list.size():
 		_add_row(list[i], i)
 	if list.is_empty():
-		_label(_rows, "강화할 장비가 없습니다", 14, CozyTheme.INK2)
+		_label(_rows, "강화할 장비가 없습니다", 15, CozyTheme.INK2)
 	_fill_orders()
 	_fill_info(e)
 	_stage.queue_redraw()
@@ -501,7 +501,7 @@ func _add_row(e: Dictionary, at: int) -> void:
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	text.add_theme_constant_override("separation", -1)
 	line.add_child(text)
-	var title := _label(text, String(e.name), 14, CozyTheme.INK, false)
+	var title := _label(text, String(e.name), 15, CozyTheme.INK, false)
 	if e.get("locked", false):  # 까닭 글은 또렷하게 두고 그림 · 이름만 흐리게 (C-280)
 		pic.modulate.a = 0.4
 		title.modulate.a = 0.55
@@ -510,7 +510,7 @@ func _add_row(e: Dictionary, at: int) -> void:
 	text.add_child(under)
 	_label(under, String(e.sub), 13, CozyTheme.INK2, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var state: Array = _row_state(e)
-	_label(under, state[0], 12, state[1], false)
+	_label(under, state[0], 13, state[1], false)
 
 
 ## 줄 오른쪽 한마디와 색
@@ -552,7 +552,7 @@ func _fill_orders() -> void:
 	line.add_theme_constant_override("separation", 10)
 	_orders.add_child(line)
 	if _t.orders.is_empty():
-		_label(line, "만드는 중 0 / %d" % SmithyWork.max_orders(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(line, "만드는 중 0 / %d" % SmithyWork.max_orders(_t), 15, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_label(line, "만드는 것 없음", 13, CozyTheme.INK2, false)
 		_orders.reset_size()
 		return
@@ -562,7 +562,7 @@ func _fill_orders() -> void:
 	line.add_child(col)
 	var head := HBoxContainer.new()
 	col.add_child(head)
-	_label(head, "%s 만드는 중" % order_names(_t), 14, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_label(head, "%s 만드는 중" % order_names(_t), 15, CozyTheme.INK, false).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label(head, done_text(_t, _t.orders[0], _order_end) + " 완성", 13, CozyTheme.INK2, false)
 	var bar := ProgressBar.new()
 	bar.name = "SmithyBar"
@@ -630,11 +630,11 @@ func _info_craft(e: Dictionary) -> void:
 		_title(data.display_name, GRADES[grade])
 		if grade <= BattleTypes.Grade.COMMON:
 			_label(_info, "만드는 동안 볼크가 관리인이면 고급", 13, CozyTheme.INK2)
-		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 14)
+		_label(_info, "%s · 공격 +%d" % [GROUPS.get(data.group, "무기"), data.attack], 15)
 		cost = SmithyWork.craft_cost(_t, data)
 	else:
 		_title("도구", "")
-		_label(_info, "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), 14)
+		_label(_info, "채집 +%d%%" % roundi(_t.rules.tool_gather_bonus * 100), 15)
 		_tool_users()
 		cost = SmithyWork.tool_cost(_t)
 	_cost_box(cost)
@@ -664,8 +664,8 @@ func _tool_users() -> void:
 
 func _info_exclusive(data: ExclusiveData) -> void:
 	_title(data.display_name, "%s 전용" % data.owner_name)
-	_label(_info, data.effect, 14)
-	_label(_info, data.skill_line(), 14).name = "ExclusiveSkill"
+	_label(_info, data.effect, 15)
+	_label(_info, data.skill_line(), 15).name = "ExclusiveSkill"
 	if _run.gear_rack.exclusive_made(data.owner):
 		_ready_line("%s 끼고 있음" % BattleTypes.josa(data.owner_name, "이", "가"))
 		return
@@ -679,12 +679,12 @@ func _info_enhance(g: Dictionary) -> void:
 	var top: bool = int(g.plus) >= _t.rules.enhance_max
 	var weapon: bool = GearRack.gear_data(g).slot == EquipmentData.Slot.WEAPON
 	if top or not weapon:
-		_label(_info, _stat(g, int(g.plus)), 14)
+		_label(_info, _stat(g, int(g.plus)), 15)
 	else:
 		var line := HBoxContainer.new()
 		_info.add_child(line)
-		_label(line, "%s →" % _stat(g, int(g.plus)), 14, CozyTheme.INK, false)
-		_label(line, "+%d" % (GearRack.gear_data(g).attack + int(g.plus) + 1), 14, CozyTheme.LEAF, false)
+		_label(line, "%s →" % _stat(g, int(g.plus)), 15, CozyTheme.INK, false)
+		_label(line, "+%d" % (GearRack.gear_data(g).attack + int(g.plus) + 1), 15, CozyTheme.LEAF, false)
 	if not top:
 		_action.text = "+%d로 강화 (Enter)" % (int(g.plus) + 1)
 		_cost_box({"temper_stone": 1, "gold": _run.gear_rack.enhance_gold(g)})
@@ -730,35 +730,25 @@ func _title(text: String, chip: String) -> void:
 	_label(tag, chip, 13, CozyTheme.GRAPE, false)
 
 
-## 드는 것: 재료마다 한 줄 (그림 · 이름 · 수 │ 가진 수). 모자란 줄만 빨강
+## 드는 것: 재료 그림 칸 (MaterialLink.tile). 모자란 붉은 칸을 누르면 얻는 곳. 핵심 재료는 표에 없는 공급처 글까지
 func _cost_box(cost: Dictionary, ex: ExclusiveData = null) -> void:
 	_info.add_child(HSeparator.new())
 	_label(_info, "드는 것", 13, CozyTheme.INK2)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 6)
+	flow.add_theme_constant_override("v_separation", 6)
+	_info.add_child(flow)
 	if ex != null:
-		_cost_line(ex.core_icon(), ex.core, ex.core, 1, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0, ex.core_from)
+		flow.add_child(MaterialLink.tile(_t, ex.core, 1 if _run.gear_rack.exclusives.has(ex.owner) else 0, 1, true, ex.core_from, ex.core_icon()))
 	for key: String in cost:
 		if int(cost[key]) > 0:
-			_cost_line(BuildingPanel.res_icon(key), key, Goods.title(key), int(cost[key]), _t.available(key))
-
-
-## key = 재료 id. 모자라면 누르는 글자 → 공급처 창 (MaterialLink). more = 표에 없는 공급처 (핵심 재료)
-func _cost_line(icon: Texture2D, key: String, text: String, need: int, have: int, more: String = "") -> void:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
-	_info.add_child(line)
-	line.add_child(_picture(icon, 16))
-	var short: bool = have < need
-	line.add_child(MaterialLink.cell(_t, key, "%s %d" % [text, need], have, need, 14, CozyTheme.INK, CozyTheme.ROSE, more))
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(gap)
-	_label(line, "가진 수 %d" % have, 13, CozyTheme.ROSE if short else CozyTheme.INK2, false)
+			flow.add_child(MaterialLink.tile(_t, key, _t.available(key), int(cost[key])))
 
 
 func _ready_line(text: String) -> void:
 	_info.add_child(HSeparator.new())
 	_label(_info, "완성", 13, CozyTheme.INK2)
-	_label(_info, text, 14)
+	_label(_info, text, 15)
 
 
 # ── 키 · 그림 ─────────────────────────────────────────
@@ -849,8 +839,8 @@ func _draw_person(tex: Texture2D, text: String, x: float, origin: Vector2, dot: 
 		width = body.size.x
 		_stage.draw_texture_rect_region(tex, Rect2(origin + Vector2(x, FEET_Y - body.size.y) * dot, body.size * dot), body)
 	var font: Font = ThemeDB.fallback_font
-	var tag := Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 12.0, 18.0)
+	var tag := Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 12.0, 20.0)
 	var at: Vector2 = (origin + Vector2(x + width / 2.0, NAME_Y) * dot - Vector2(tag.x / 2.0, 0)).round()
 	_stage.draw_rect(Rect2(at, tag).grow(2.0), CozyTheme.WOOD)
 	_stage.draw_rect(Rect2(at, tag), CozyTheme.PAPER)
-	_stage.draw_string(font, at + Vector2(6.0, 13.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, CozyTheme.INK)
+	_stage.draw_string(font, at + Vector2(6.0, 15.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, CozyTheme.INK)

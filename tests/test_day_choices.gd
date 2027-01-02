@@ -92,13 +92,21 @@ func _true_numbers() -> void:
 		var before: Array[int] = [t.suspicion, t.gold, t.rule_scale]
 		var line: String = LieThread.answer_react(run, "witness:0", how)
 		_check(t.suspicion - before[0] == ChoiceFx.worry(t, int(fx.suspicion)) and t.gold - before[1] == int(fx.get("gold", 0)) and t.rule_scale - before[2] == int(fx.get("scale", 0)), "%s: %s" % [how, line])
+	for id: String in ["witness:0", "witness:1", "witness:2", "drank:0", "drank:1"]:  # 챙긴 물건은 이야기에 나온 것, 금화는 상인이 산 것만
+		var take: Dictionary = LieThread.outcomes(_story(8), id).take
+		var end: String = String(LieThread.react_row(id).take_end)
+		_check(take.size() == 2 and take.has("suspicion") and (not take.has("gold") or end.contains("상인이 금화를 치르고")) and end.contains({"witness:0": "빵", "witness:1": "강철", "witness:2": "판자"}.get(id, "금화")), "%s 챙김: %s" % [id, ChoiceFx.text(take)])
+	_check(Array(LieThread.ALIBIS).all(func(a: String) -> bool: return not (_story(3).territory.rules.lie_gifts[a] as Dictionary).has("gold")), "핑계를 들은 마을은 금화를 걷어 주지 않음")
+	var away: RunState = _story(6)
+	away.field_flags["jonas"] = "drank"
+	_check(not LieThread.outcomes(away, "jonas").sent.has("scale"), "노자를 드려: 공포가 안 오름")
 	for pick: String in ["pray", "sleep"]:
 		var run: RunState = _story(3)
 		run.field_flags["lie:open"] = true
-		var gold: int = run.territory.gold
 		run.territory.book.people[0].fatigue = 50
+		var mood: int = run.territory.book.mood(run.territory.book.people[0])
 		var res: Dictionary = LieThread.answer_talk(run, "wine", pick)
-		_check(not bool(res.ok) and LieThread.slipped(run) == pick and (run.territory.gold > gold if pick == "pray" else int(run.territory.book.people[0].fatigue) == 38), "다른 핑계: 마을이 챙겨 줌 (%s)" % res.line)
+		_check(not bool(res.ok) and LieThread.slipped(run) == pick and (run.territory.book.mood(run.territory.book.people[0]) > mood if pick == "pray" else int(run.territory.book.people[0].fatigue) == 38), "다른 핑계: 마을이 챙겨 줌 (%s)" % res.line)
 	var d4: RunState = _story(4)
 	d4.opening.skip()
 	var gold4: int = d4.territory.gold

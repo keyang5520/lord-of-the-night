@@ -10,6 +10,7 @@ func _init() -> void:
 	_run("1장은 송곳니 뒤 첫 밤부터 (서장이 덜 끝나도)", _test_open)
 	_run("날마다 ★ 한 줄", _test_days)
 	_run("못 구한 사람은 남은 일로", _test_leftover)
+	_run("밤길의 차례", _test_way)
 	_run("하나도 못 해도 장은 넘어감", _test_fail_all)
 	_run("남작의 상자", _test_box)
 	_run("바르그를 일찍 이김", _test_early)
@@ -226,6 +227,43 @@ func _test_leftover() -> void:
 	_check(late.opening.active() and not _left(late, true).has("c1a"), "못 구한 브란은 1장의 남은 일이 아니라 서장에")
 
 
+## 오늘 새로 열린 것 → 지금 선 땅 → 성에서 가까운 것. 포탈 마을은 그 밤 메인과 같은 쪽
+func _test_way() -> void:
+	var run: RunState = _story(5)
+	run.territory.gate_building().erase("broken")
+	_night(run, 5)
+	var night: NightMapLogic = run.make_night_map()
+	var q: QuestLog = run.quests
+	_check(_star(run, true) == "c1g" and _left(run, true) == ["c1b", "c1c", "c1p"], "5일 성: ★ 검문소 대장, 남은 일은 가까운 것부터 (%s)" % [_left(run, true)])
+	_check(q.link_site() == "e_t7" and q.sub_goal(q.main_table().row("c1p"), {}, true).begins_with("동쪽 마을로 가서"), "포탈은 검문소 뒤 동쪽 마을 (%s)" % q.link_site())
+	night.site = "w_t3"
+	_check(_star(run, true) == "c1g" and _left(run, true)[0] == "c1c", "서쪽에 서도 오늘 것이 ★, 남은 일은 서쪽부터 (%s)" % [_left(run, true)])
+	run.field_flags["slain:e_t5"] = true
+	_check(_star(run, true) == "c1c" and q.main_site() == "w_t6", "다 하고 서쪽이면 세라")
+	for at: String in ["e_t1", "e_t3", "e_t5", "e_t6"]:
+		night.site = at
+		_check(_star(run, true) == "c1b" and q.link_site() == "e_t7", "동쪽을 걷는 내내 카스 (%s)" % at)
+	_join(run, "h_kas")
+	_check(_star(run, true) == "c1p" and q.main_site() == "e_t7", "동쪽에서 카스까지 구하면 바로 뒤 마을의 포탈")
+	night.returned = true
+	_check(_star(run, true) == "c1c", "성에서는 가까운 세라부터")
+	_night(run, 6)
+	night = run.make_night_map()
+	_check(_star(run, true) == "c1d" and String(night.map.site(q.main_site()).get("realm", "")) == "east", "6일: 동쪽 상자가 먼저 (%s)" % q.main_site())
+	run.baron_front.baron_flag = {"k": 7, "base": 8, "day": 8}
+	_check(q.link_site() == "w_t7", "남작군 깃발이 동쪽 마을까지 오면 서쪽")
+	run.baron_front.baron_flag = {}
+	run.territory.audit.trap = "cleared"
+	_audit(run)
+	run.field_flags["vanguard"] = "held"
+	_at(run, 9)
+	_update(run)
+	_night(run, 9)
+	_check(q.link_site() == "w_t7", "9일 남쪽: 길목의 수도사단이 서 있으면 서쪽 마을")
+	run.field_flags["slain:s_t5"] = true
+	_check(q.link_site() == "s_t7", "잡았으면 남쪽 마을")
+
+
 func _test_fail_all() -> void:
 	var run: RunState = _story(3)
 	run.territory.audit.trap = "missed"
@@ -251,7 +289,7 @@ func _test_fail_all() -> void:
 func _test_box() -> void:
 	var run: RunState = _story(6)
 	_night(run, 6)
-	_check(_star(run, true) == "c1d" and _star(run, true, {"main:box": true}) == "c1g", "치운 그 밤에 바로 넘어감")
+	_check(_star(run, true) == "c1d" and _star(run, true, {"main:box": true}) == "c1b", "치운 그 밤에 바로 넘어감")
 	_check(not run.quests.sides.has("sq_baron_trap"), "옛 서브 「남작의 덫」은 시작 안 함")
 	run.territory.audit.trap = "missed"
 	run.night_done = true

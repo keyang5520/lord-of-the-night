@@ -654,7 +654,7 @@ func _self_pool() -> Array[Dictionary]:
 	for p: Dictionary in t.idle_people():
 		if not can_work_today(p) or not String(p.get("shift", "day")) in ["day", "both"] or int(p.get("self_off_day", -1)) == t.day:
 			continue
-		if bool(p.get("down", false)) or is_hurt(p) or helping.values().has(int(p.id)):
+		if bool(p.get("down", false)) or pick_block_reason(p) != "" or helping.values().has(int(p.id)):
 			continue
 		out.append(p)
 	return out
@@ -856,7 +856,7 @@ func seat_best(b: Dictionary) -> bool:
 	var kind: String = TerritoryLogic.building_data(b.id).slot_kind()
 	if kind == "" or free_seats(b) <= 0:
 		return false
-	var pool: Array[Dictionary] = seat_candidates(b).filter(func(p: Dictionary) -> bool: return p.job == "idle" and can_work_today(p) and not is_hurt(p))
+	var pool: Array[Dictionary] = seat_candidates(b).filter(func(p: Dictionary) -> bool: return p.job == "idle" and can_work_today(p) and pick_block_reason(p) == "")
 	if pool.is_empty():
 		return false
 	return set_job(pool[0], kind, b.uid)
@@ -874,12 +874,16 @@ func work_power(p: Dictionary, b: Dictionary) -> float:
 	return star_speed(p, String(SKILL_FOR.get(b.id, "")), b) * efficiency(p)
 
 
-## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 다침 · 피로 80↑
+## 목록에서 못 고르는 이유 ("" = 고를 수 있음): 겁에 질림 · 다침 · 피로 80↑ · 심한 빈혈
 func pick_block_reason(p: Dictionary) -> String:
+	if _terr().secret != null and _terr().secret.is_shut(p):
+		return SecretLogic.SCARED_WHY
 	if is_hurt(p):
 		return "다쳐서 나을 때까지 일을 못 해요"
 	if int(p.fatigue) >= _rules().fatigue_no_work:
 		return "쓰러지기 직전이라 쉬어야 해요"
+	if int(p.blood_vol) <= _rules().severe_anemia_threshold:
+		return "피가 너무 모자라 일을 못 해요 (심한 빈혈)"
 	return ""
 
 
@@ -891,6 +895,8 @@ func pick_list(b: Dictionary, sort: String = "power") -> Array[Dictionary]:
 	for p in list:
 		power[p.id] = work_power(p, b)
 	list.sort_custom(func(a: Dictionary, c: Dictionary) -> bool:
+		if _terr().secret.is_shut(a) != _terr().secret.is_shut(c):
+			return _terr().secret.is_shut(c)  # 겁에 질린 사람은 맨 아래
 		var ia: int = 0 if int(a.get("work_pref", 0)) == 0 else 1  # 노는 사람 = 앉은 칸이 없음
 		var ic: int = 0 if int(c.get("work_pref", 0)) == 0 else 1
 		if ia != ic:
@@ -1049,7 +1055,7 @@ func works_in(p: Dictionary, phase: String) -> bool:
 	if phase == "day" and _terr() != null and _terr().wages != null and _terr().wages.striking(p):
 		return false  # 태업 (C-186)
 	if _terr() != null and _terr().secret != null and _terr().secret.is_shut(p):
-		return false  # 의심 10↑: 문을 걸어 잠근 날 (SecretLogic.shut_in)
+		return false  # 의심 10↑: 겁에 질린 날 (SecretLogic.shut_in)
 	return (shift == phase or shift == "both") and can_rest_work(p, phase) and not is_sick(p) and not is_hurt(p)
 
 
@@ -1480,6 +1486,8 @@ func activity(p: Dictionary) -> String:
 		return "쓰러져 자는 중 (내일 오전 일 못 함)"
 	if is_hurt(p):
 		return Injuries.text(_terr(), p)
+	if _terr().secret != null and _terr().secret.is_shut(p):
+		return SecretLogic.SCARED_WHY
 	var look: String = ComfortVisits.text(_terr(), p)
 	if look != "":
 		return look
@@ -1553,7 +1561,7 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath)
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -1589,7 +1597,7 @@ func checkup(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0
-		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath)
 		p.blood_vol = maxi(p.blood_vol - r.checkup_cost, 0)
 		p.donated_today = true
 		count += 1

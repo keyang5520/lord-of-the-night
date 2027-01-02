@@ -68,7 +68,7 @@ func _make_menu() -> void:
 	_menu = VBoxContainer.new()
 	_menu.name = "TitleMenu"
 	_menu.add_theme_constant_override("separation", 1 if dev_lines else 8)
-	_menu.position = Vector2(LEFT, 192 if dev_lines else 218)
+	_menu.position = Vector2(LEFT, 172 if dev_lines else 218)
 	_menu.custom_minimum_size = Vector2(400, 0)
 	add_child(_menu)
 	var info: String = GameStore.now.continue_info()
@@ -77,6 +77,8 @@ func _make_menu() -> void:
 	var resume: Button = _item("이어하기" + (" (%s)" % info if info != "" else ""), "TitleContinue", _continue)
 	resume.disabled = GameStore.now.continue_info() == ""
 	_item("새 게임 시작", "TitleNew", _new_game)
+	if OS.is_debug_build():  # 에디터에서 켰을 때만. 내보낸 게임에는 없음
+		_my_end_row()
 	if dev_lines:
 		_trial_row()
 		_rescue_row()
@@ -160,6 +162,31 @@ func _act2_start_row() -> void:
 		b.reparent(row)
 
 
+## 「내가 끝낸 판」: 직접 1막을 끝낸 저장에서 이어 봄. 본편 저장은 안 건드림
+func _my_end_row() -> void:
+	var row := HBoxContainer.new()
+	row.name = "MyEndRow"
+	var first: Button = _item("내가 끝낸 판 · 엔딩부터", "TitleMyEnding", _my_end.bind(true))
+	_menu.add_child(row)
+	first.reparent(row)
+	var others: Array[Button] = [_item("13일 아침부터", "TitleMyMorning", _my_end.bind(false))]
+	if GameStore.now.has_my_act1_end():
+		others.append(_item("하던 곳부터", "TitleMyContinue", _my_end_continue))
+	for b in others:
+		_items.erase(b)
+		b.reparent(row)
+
+
+func _my_end(ending: bool) -> void:
+	if GameStore.now.start_my_act1_end(ending):
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
+
+
+func _my_end_continue() -> void:
+	if GameStore.now.continue_my_act1_end():
+		get_tree().change_scene_to_file(GameStore.now.run_scene())
+
+
 func _act2_start(ending: bool, lied: bool = false) -> void:
 	GameStore.now.start_act2_trial(ending, lied)
 	get_tree().change_scene_to_file(GameStore.now.run_scene())
@@ -178,7 +205,7 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 38)
 	b.icon = _cursor(Color.TRANSPARENT)
 	b.add_theme_constant_override("h_separation", 12)
-	b.add_theme_font_override("font", GameTheme.pixel(20 if dev_lines else 24))
+	b.add_theme_font_override("font", GameTheme.face(20 if dev_lines else 24))
 	b.add_theme_font_size_override("font_size", 20 if dev_lines else 24)
 	b.add_theme_constant_override("outline_size", 5)
 	b.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.09, 0.85))

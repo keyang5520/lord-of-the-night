@@ -26,9 +26,6 @@ var thirst_gauge: float = 0.0
 var witness_escaped: int = 0
 ## 칙령 「불사의 관」 · 「영지의 기도」가 이 전투에서 발동했나 → RunState가 그 밤엔 다시 안 넘김
 var coffin_used: bool = false
-## 칙령 「조용한 손」 · 「충성의 맹세」를 이 전투에서 썼나 (밤에 한 번)
-var quiet_used: bool = false
-var loyal_used: bool = false
 var prayer_used: bool = false
 
 ## 금화 · 피 보상 배율 (C-097 밤 지도 방향 규칙, EncounterData)

@@ -66,7 +66,7 @@ static func _building_state(t: TerritoryLogic, id: String) -> String:
 		return ""
 	if t.buildings.any(func(b: Dictionary) -> bool: return b.id == id):
 		return "짓는 중"
-	if TerritoryLogic.build_hidden(id):
+	if t.hides(id):
 		return "숨김"
 	var lock: String = t.build_lock(id)
 	return lock if lock != "" else "아직 안 지음"

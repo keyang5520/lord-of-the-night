@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_g3ge0")
 id = "hot_water"
-display_name = "더운물"
+display_name = "목욕물 데우기"
 glyph = "욕"
 row = 5
 col = 0.64

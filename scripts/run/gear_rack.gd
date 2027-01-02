@@ -142,6 +142,14 @@ func equipped_gear(unit_id: String, key: String) -> Dictionary:
 	return gear_by_uid((equipped.get(unit_id, {}) as Dictionary).get(key, 0))
 
 
+## 낀 무기: {g, name, attack 더하는 공격, total 지금 공격 (레벨 · 특성까지)}. 없으면 {}
+func weapon_info(unit_id: String) -> Dictionary:
+	var g: Dictionary = equipped_gear(unit_id, "weapon")
+	if g.is_empty():
+		return {}
+	return {"g": g, "name": gear_name(g), "attack": gear_data(g).attack + int(g.plus), "total": _r().unit_view(unit_id).attack}
+
+
 ## 장비 능력치를 전투 데이터에 (equipment.md 3·5장)
 func apply_gear(data: UnitData) -> void:
 	var weapon: Dictionary = equipped_gear(data.id, "weapon")
@@ -302,7 +310,7 @@ func enhance_block_reason(g: Dictionary) -> String:
 		return "장신구는 강화 없음"
 	if g.plus >= rules.enhance_max:
 		return "최대 +%d" % rules.enhance_max
-	if not run.territory.research.upgrade_open("smithy_enhance"):  # 연구 「담금질」 (C-280)
+	if not run.territory.research.upgrade_open("smithy_enhance"):  # 연구 「장비 강화」 (C-280)
 		return run.territory.research.need_text("smithy_enhance")
 	if run.territory.items.get("temper_stone", 0) < 1:
 		return "강화석 부족"

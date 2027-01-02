@@ -56,6 +56,7 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
+	d.deal_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
 	d.lord_hit_mult = 1.0
@@ -265,24 +266,24 @@ func _test_witness() -> void:
 	logic.run_for(0.1)
 	tracker.pos = FIRE + Vector2(60, -80)
 	tracker.post = tracker.pos
-	_check(logic.witnesses_for(target) == ([near] as Array[DarkUnit]), "미리보기: 볼 사람 1명 (같은 빛 안의 사람 적만. 짐승 · 대장 · 추적자 · 빛 밖은 아님)")
+	_check(logic.witnesses_for(near) == ([near] as Array[DarkUnit]) and logic.witnesses_for(wolf).is_empty() and logic.witnesses_for(boss).is_empty() and logic.witnesses_for(tracker).is_empty() and logic.witnesses_for(far).is_empty(), "미리보기: 본 사람은 불빛 속에서 맞고 버틸 그 사람 하나 (짐승 · 대장 · 추적자 · 빛 밖은 아님)")
 	logic.dark.lord_exposed_sec = 0.0  # 여기선 달아나는 걸음만 봄 (드러난 영주를 먼저 치는 것은 _test_exposed)
-	logic.snatch(target)
-	_check(near.fleeing and near.frozen > 0.6, "같은 빛 안의 사람 적 = 목격자: 굳음 0.7초")
-	_check(not target.fleeing and not far.fleeing and not wolf.fleeing and not boss.fleeing and not tracker.fleeing, "대상 · 빛 밖 · 짐승 · 대장 · 추적자는 목격자가 안 됨")
+	logic.snatch(near)
+	_check(near.fleeing and near.frozen > 0.6, "맞은 그 사람만 목격자: 굳음 0.7초")
+	_check(not target.fleeing and not far.fleeing and not wolf.fleeing and not boss.fleeing and not tracker.fleeing, "같은 빛 안에 있던 다른 적은 안 달아남")
 	var before: Vector2 = near.pos
 	logic.run_for(0.6)
 	_check(near.pos == before, "굳은 동안은 제자리")
 	logic.run_for(1.0)
 	_check(near.pos.y > before.y and is_equal_approx(near.pos.x, before.x), "굳음이 풀리면 가장 가까운 무대 끝 (아래)으로 달아남")
 	var walked: float = near.pos.y - before.y
-	_check(walked > 0.0 and walked <= near.speed * 0.8 * 1.0 + 0.01, "걸음 × 0.8로 (%.1f)" % walked)
+	_check(walked > 0.0 and walked <= near.speed * 0.4 * 1.0 + 0.01, "걸음 × 0.4로 (예전의 절반) (%.1f)" % walked)
 	# 달아나는 중: 받는 피해 +50%
 	var hp_before: int = near.hp
 	logic.snatch_cd = 0.0
 	near.pos = Vector2(640, 460)
 	_check(not logic.is_lit(near.pos) and logic.snatch(near) and hp_before - near.hp == 60, "어둠에 들어선 목격자는 낚아챌 수 있음 · 받는 피해 +50% (60)")
-	logic.run_for(2.0)
+	logic.run_for(4.0)
 	_check(near.escaped and not near.is_active() and logic.witness_escaped == 1 and logic.get_suspicion() == 4, "무대 끝에 닿으면 빠져나감 (처치 아님) · 의심 +4")
 	logic.witness_escaped = 5
 	_check(logic.get_suspicion() == 8, "한 전투 최대 +8")
@@ -346,6 +347,7 @@ func _test_tracker() -> void:
 	logic.run_for(0.8)
 	_check(logic.is_lit(foe.pos), "0.7초 뒤 떨어져 반지름 75 불빛")
 	logic.run_for(2.2)
+	foe.pos = Vector2(200, 420)  # 횃불 빛 밖: 불빛 속에서 맞고 버티면 달아나 버림
 	logic.snatch(foe)
 	_check(logic.flares.size() == 1, "던지기 재사용 4초: 3초 뒤 낚아채기엔 안 던짐")
 	logic.run_for(3.0)
@@ -720,12 +722,12 @@ func _test_exposed() -> void:
 	var hitters: Array[DarkUnit] = logic.attackers_for(target)
 	_check(hitters.size() == 4 and hitters.has(_foe(logic, 1)) and hitters.has(_foe(logic, 2)) and hitters.has(_foe(logic, 3)) and hitters.has(_foe(logic, 5)),
 			"미리보기: 때릴 적 4명 (같은 빛 안의 대장 · 짐승 · 사람 적 — 누구나 침. 대상 · 빛 밖은 아님)")
-	_check(logic.witnesses_for(target).size() == 1, "볼 사람 1명 (사람 적)")
+	_check(logic.witnesses_for(target) == ([target] as Array[DarkUnit]), "볼 사람 = 맞고 버틸 그 사람 하나")
 	_check(logic.snatch(target) and logic.carried_blood == 4, "불빛 안 낚아채기: 지닌 피 값 없음")
 	_check(is_equal_approx(logic.lord_exposed, 1.5) and logic.lord_spot == target.pos, "그 자리에 1.5초 드러남")
-	_check(not _foe(logic, 5).fleeing and _foe(logic, 5).strike_first, "사람 적도 달아나기 전에 먼저 영주를 침")
+	_check(not _foe(logic, 5).fleeing and not _foe(logic, 5).strike_first and target.fleeing, "맞고 버틴 그 사람만 달아남: 곁의 사람 적은 영주를 치기만 함")
 	logic.run_for(0.1)
-	_check(_foe(logic, 5).fleeing and not _foe(logic, 5).strike_first, "사람 적 (원거리 40)은 한 대 치고 → 굳어 달아남 (목격 · 의심은 그대로)")
+	_check(not _foe(logic, 5).fleeing, "곁에 있던 사람 적 (원거리 40)은 영주를 치지만 달아나지 않음")
 	_check(lord.hp == 150 - 40 - 30 - 23 and logic.lord_hits == 3, "원거리 (대장 30)는 바로 · 근접은 사거리 안의 늑대만 (울음 +15%% → 23): 영주 HP %d" % lord.hp)
 	logic.run_for(1.0)
 	_check(lord.hp == 57, "한 번 드러날 때 한 번씩만 맞음")
@@ -735,7 +737,7 @@ func _test_exposed() -> void:
 	_foe(logic, 4).hp = 1000
 	logic.snatch(_foe(logic, 4))
 	logic.run_for(1.0)
-	_check(lord.hp == 57 and is_equal_approx(logic.lord_exposed, 0.0), "어둠 속 적을 낚아채면 안 드러나고 안 맞음")
+	_check(lord.hp == 57 + logic.dark.sip_heal and is_equal_approx(logic.lord_exposed, 0.0), "어둠 속 적을 낚아채면 안 드러나고 안 맞음 · 피를 마셔 HP가 조금 참 (%d)" % lord.hp)
 	_check(logic.get_result() == BattleOutcome.Result.ONGOING, "전투는 계속")
 	# 영주 방어력 · HP 0
 	var armored := _exposed_logic()
@@ -1106,7 +1108,7 @@ func _test_starts_roles() -> void:
 	_foe(moon, 0).pos = Vector2(700, 200)
 	_foe(moon, 1).pos = Vector2(860, 400)
 	_foe(moon, 2).pos = Vector2(float(moon.clouds[0].x), 300)
-	_check(moon.witnesses_for(_foe(moon, 0)) == ([_foe(moon, 1)] as Array[DarkUnit]), "달빛 아래에서 낚아채면 같은 달 아래의 사람 적이 봄 (그림자 속은 못 봄)")
+	_check(moon.witnesses_for(_foe(moon, 1)) == ([_foe(moon, 1)] as Array[DarkUnit]) and moon.witnesses_for(_foe(moon, 0)).is_empty() and moon.witnesses_for(_foe(moon, 2)).is_empty(), "달빛 아래에서 맞고 버틴 그 사람 적이 봄 (짐승 · 그림자 속은 아님)")
 	moon.left_dark = 150.0
 	_check(not moon.is_lit(Vector2(100, 200)) or moon.moon_lit(Vector2(100, 200)) == false, "불 꺼진 땅 옆: 무대 왼쪽 150은 못 밝히는 어둠")
 	moon.clouds.clear()
@@ -1184,9 +1186,10 @@ func _test_lord_alone() -> void:
 	var last := _logic([_dummy()], [_man("약한 도적", 30, 5, {"speed": 0.001}), _man("남은 도적", 500, 5, {"speed": 80.0})], 4, _dark())
 	_foe(last, 0).pos = FIRE + Vector2(-20, 0)
 	_foe(last, 1).pos = FIRE + Vector2(40, 0)
-	_check(last.witnesses_for(_foe(last, 0)).size() == 1, "같은 빛 안의 사람 적 하나")
 	last.snatch(_foe(last, 0))
 	var left: DarkUnit = _foe(last, 1)
+	last.run_for(2.0)
+	last.snatch(left)
 	last.run_for(3.2)
 	_check(not _foe(last, 0).is_active() and left.hunting and not left.fleeing, "마지막으로 혼자 남은 사람 적은 달아나지 않음")
 	var hp2: int = last.get_lord().hp
@@ -1198,7 +1201,7 @@ func _test_lord_alone() -> void:
 		_foe(three, i).pos = FIRE + Vector2(-30 + 30 * i, 0)
 	three.snatch(_foe(three, 0))
 	three.run_for(3.2)
-	_check(_foe(three, 1).fleeing and _foe(three, 2).fleeing and not _foe(three, 1).hunting, "혼자가 아니면 그대로 달아남 (의심 그대로)")
+	_check(_foe(three, 0).fleeing and not _foe(three, 0).hunting and not _foe(three, 1).fleeing and not _foe(three, 2).fleeing, "혼자가 아니면 맞은 그 사람만 달아남")
 	var beast := _logic([_dummy()], [_man("약한 도적", 30, 5, {"speed": 0.001}), _data("늑대", 500, 5, {"faction": "beast", "speed": 0.001})], 4, _dark())
 	_foe(beast, 0).pos = FIRE + Vector2(-20, 0)
 	_foe(beast, 1).pos = FIRE + Vector2(40, 0)

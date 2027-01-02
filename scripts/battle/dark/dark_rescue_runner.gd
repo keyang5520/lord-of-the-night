@@ -68,7 +68,7 @@ func _listen() -> void:
 		if learning != id:
 			return
 		learning = ""
-		logic.carried_blood = mini(logic.carried_blood + _refund, logic.dark.blood_max)  # 처음 한 번은 거저
+		logic.carried_blood = mini(logic.carried_blood + _refund, logic.blood_max)  # 처음 한 번은 거저
 		_refund = 0
 		go_on())
 	logic.flare_thrown.connect(func(_from: Vector2, _to: Vector2) -> void: _flares += 1)
@@ -154,16 +154,18 @@ func _do(row: Dictionary) -> void:
 			_pull_spot = point(args[0])
 			if _puller != null and _puller.on_stage():
 				var first: DarkUnit = null
+				var all: Array[DarkUnit] = []
 				for unit in logic.stage_units:
 					if unit.team == BattleUnit.Team.ENEMY and unit.on_stage():
 						unit.taunt_by = _puller
 						unit.taunt_left = PULL_SECONDS
 						unit.noticed = true
 						first = unit if first == null else first
+						all.append(unit)
 				_puller.pulling = PULL_SECONDS
 				_puller.pull_cut = DarkRules.by_star_f(logic.dark.pull_cut, _puller.talent_star)
 				if first != null:
-					logic.role_used.emit(_puller, "pull", {"target": first})
+					logic.role_used.emit(_puller, "pull", {"target": first, "all": all})
 		"shoot":  # who가 날아오는 횃불을 쏴 떨굼 (세라)
 			var archer: DarkUnit = find(String(row.who))
 			for flare in logic.flares.filter(func(f: Dictionary) -> bool: return float(f.delay) > 0.0):
@@ -178,6 +180,8 @@ func _do(row: Dictionary) -> void:
 					for foe in _runners:
 						if foe.on_stage() and foe.fleeing and (ally.grab_target == null or foe.pos.x > ally.grab_target.pos.x):
 							ally.grab_target = foe
+		"blood":  # who가 피를 내줌: 지닌 피 + args (엘린 구출)
+			logic.gain_blood(int(args[0]))
 		"glow":  # 보이는 것만 (엘린의 빛): 화면이 그림
 			pass
 		"learn":

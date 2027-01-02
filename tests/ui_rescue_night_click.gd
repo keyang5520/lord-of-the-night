@@ -11,7 +11,7 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("shot="):
 			_shot = arg.trim_prefix("shot=")
-	create_timer(85.0).timeout.connect(func() -> void:
+	create_timer(180.0, true, false, true).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -126,12 +126,12 @@ func _run() -> void:
 	await _snap("04_result")
 	await _press("ResultOk")
 	print("[칸 고르기]")
-	_check(await _until(func() -> bool: return _find("OathSlots") != null), "「불씨 삼키기」를 어느 칸에 낄지 물음")
+	_check(await _until(func() -> bool: return _find("OathSlots") != null), "「피안개」를 어느 칸에 낄지 물음")
 	_check(_find("OathScene") == null, "서약 장면은 다시 안 나옴")
 	await _wait(0.4)
 	await _snap("05_slot")
 	await _press("OathSlot2")
-	_check(run.training.lord_equipped()[1] == "dh_snuff" and run.rescue_log.oath_swap == "", "2번 칸에 끼움")
+	_check(run.training.lord_equipped()[1] == "dh_mist" and run.rescue_log.oath_swap == "", "2번 칸에 끼움")
 	_check(not String(current_scene.quest_lines()).contains("세라 구하기"), "할 일 줄에서 사라짐")
 	await _wait(0.4)
 	await _snap("06_after")
@@ -141,12 +141,15 @@ func _run() -> void:
 	_check(run.hunter_slots() == 3 and night.party_ids.has(sera) and night.party_ids.size() == 5, "칸은 셋이지만 세라까지 다섯이 함께 %s" % [night.party_ids])
 	run.hp["lord"] = roundi(run.unit_view("lord").max_hp * 0.5)
 	run.hp[sera] = roundi(run.unit_view(sera).max_hp * 0.5)
+	# 핀은 판마다 달라서 (도적이 없는 밤 · 횃불이 없는 무리 · 깊은 칸의 센 무리면 세라가 못 쏨) 동쪽 줄기 한 칸에 횃불 든 순찰병 둘을 정해 둠
+	var patrol: String = ""
 	for at: String in night.pins:
-		if String(night.pins[at].kind) == "bandit" and night.dark_kind(night.pins[at]) == "night" and at.begins_with("e_t"):
-			night.site = at
-			night.pins[at]["battles"] = ["road_patrol|road_patrol"]  # 핀은 판마다 달라서 (횃불이 없는 무리 · 깊은 칸의 센 무리면 세라가 못 쏨) 횃불 든 순찰병 둘로 정해 둠
-			night.pins[at]["level"] = 4
-			break
+		if patrol == "" and at.begins_with("e_t") and night.site_open(at) and night.dark_kind(night.pins[at]) == "night" and not night.held(at):
+			patrol = at
+	if patrol == "":
+		patrol = "e_t2"
+	night.pins[patrol] = {"kind": "bandit", "site": patrol, "battles": ["road_patrol|road_patrol"], "level": 4, "enemy_first": [], "index": 0, "event": "", "done": false}
+	night.site = patrol
 	current_scene._refresh()
 	current_scene._show_pin()
 	await _wait(0.3)
@@ -172,6 +175,7 @@ func _run() -> void:
 	late.rest_night()
 	_check(late.rescue_log.oath_scenes.is_empty() and late.hunter_list.size() == 2, "이틀이 지나도 카스가 안 옴")
 	late.finish_return()
+	late.territory.gold += 10  # 금고가 움직인 날에만 결산 창이 뜸 (screens.md ⑦-1)
 	change_scene_to_file(gs.TERRITORY_SCENE)
 	_check(await _until(func() -> bool: return current_scene != null and current_scene.get("report_box") != null and current_scene.report_box.visible, 15.0), "영지 새벽: 바로 결산 창")
 	await _wait(1.0)

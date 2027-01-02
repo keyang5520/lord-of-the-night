@@ -14,6 +14,8 @@ func _init() -> void:
 	_run("문에 닿음 = 패배 · 영주 HP 0 = 패배 · 막는 동료", _test_door)
 	_run("바리케이드 · 함정 · 없앤 시설 넷", _test_facilities)
 	_run("예비 칸", _test_reserves)
+	_run("달아나지 않고 영주에게", _test_no_flight)
+	_run("밤 지도의 웨이브 전투 · 덤 · 배율", _test_night_waves)
 	_run("런: 교단의 진격을 새 전투로 (시작 → 웨이브 → 결과)", _test_run_crusade)
 	print("")
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
@@ -39,6 +41,7 @@ func _dark() -> DarkRules:
 	d.crit_chance = 0.0
 	d.enemy_hp_mult = 1.0
 	d.enemy_damage_mult = 1.0
+	d.deal_mult = 1.0
 	d.spawn_jitter = 0.0
 	d.attack_start_jitter = 0.0
 	d.unnoticed_seconds = 0.0
@@ -213,6 +216,53 @@ func _crusade_run() -> RunState:
 	run.territory.secret.hunters_tonight = true
 	run.carry_pick = 4
 	return run
+
+
+## 성 앞 방어: 불빛 속에서 맞고 버틴 적은 겁먹지 않고 영주를 침 (의심도 안 오름)
+func _test_no_flight() -> void:
+	var logic := _defense([_data("전사", 5000, 0, {"speed": 0.001})], [_man("횃불 든 자", 3000, {"light_role": "torch"}), _man("자경단", 3000)])
+	var foe: DarkUnit = _foes(logic)[0]
+	foe.pos = Vector2(600, 250)
+	logic.step()
+	_check(logic.is_lit(foe.pos) and logic.snatch(foe), "불빛 속에서 낚아챔")
+	logic.run_for(1.5)
+	_check(_foes(logic).all(func(u: DarkUnit) -> bool: return not u.fleeing) and foe.hunting, "아무도 안 달아나고 맞은 적은 영주를 노림")
+	var hp: int = logic.get_lord().hp
+	logic.run_for(8.0)
+	_check(logic.get_lord().hp < hp and logic.witness_escaped == 0 and logic.get_suspicion() == 0, "영주가 맞고 (%d → %d) 의심은 안 오름" % [hp, logic.get_lord().hp])
+
+
+## 이어지던 전투 = 한 전투의 웨이브. 덤으로 나온 잔챙이는 피만. 주는 피해 2배 · 받는 피해 1.3배
+func _test_night_waves() -> void:
+	var enc := EncounterData.new()
+	enc.party = [_data("영주", 150, 20, {"is_lord": true}), _data("전사", 1000, 50, {"speed": 0.001})] as Array[UnitData]
+	enc.party_cards = PackedStringArray(["dh_veil|dh_bless"])
+	var coin: Dictionary = {"reward_gold": 7, "reward_exp": 5}
+	enc.enemies = [_man("도적", 300, coin), _man("도적", 300, coin)] as Array[UnitData]
+	enc.extras = 1
+	enc.waves = [{"ids": ["bandit", "bandit"], "level": 2, "mult": [1.0, 1.0]}]
+	enc.stage = "west_wood_01"
+	enc.dark_kind = "night"
+	enc.rules = load("res://data/battle/rules.tres")
+	var logic := DarkBattleLogic.from_encounter(enc, null, _dark())
+	logic.start()
+	logic.run_for(0.2)
+	_check(logic.waved and not logic.defense_mode and logic.waves_total() == 2, "밤 전투도 두 웨이브")
+	_check(_foes(logic).map(func(u: DarkUnit) -> int: return u.data.reward_gold) == [7, 0], "덤은 금화를 안 줌")
+	var mate: DarkUnit = logic.stage_units.filter(func(u: DarkUnit) -> bool: return u.is_ally())[0]
+	mate.hp = 500
+	for u: DarkUnit in _foes(logic):
+		logic.damage(u, 99999, null, {})
+	logic.run_for(0.2)
+	_check(not logic.is_over() and mate.hp == 620, "안 끝나고 숨을 돌림 (HP 500 → %d)" % mate.hp)
+	logic.run_for(5.4)
+	_check(_foes(logic).size() == 2 and logic.wave_index == 1, "다음 무리가 들어옴")
+	for u: DarkUnit in _foes(logic):
+		logic.damage(u, 99999, null, {})
+	logic.run_for(0.2)
+	_check(logic.get_result() == BattleOutcome.Result.VICTORY, "다 쓰러뜨리면 승리")
+	var kept: DarkRules = DarkRules.kept()
+	_check(is_equal_approx(kept.deal_mult, 2.0) and is_equal_approx(kept.enemy_damage_mult, 0.76), "주는 피해 ×2 · 받는 피해 ×0.76")
 
 
 func _test_run_crusade() -> void:

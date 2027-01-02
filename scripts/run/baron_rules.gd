@@ -68,11 +68,21 @@ static func kept() -> BaronRules:
 @export var gold_bribe_cost: int = 350
 
 @export_group("12일 결전")
-@export var finale_battles: PackedStringArray = ["empire_scout|road_patrol|crossbowman", "powder_bandit|bandit_raider|road_patrol", "baron|crossbowman"]
+## 결전은 약한 적이 많이 나오는 싸움: 하나하나는 finale_mult로 약하게. 빠지는 효과는 맨 뒤부터 하나씩 (finale_least는 남김)
+@export var finale_battles: PackedStringArray = ["empire_scout|road_patrol|crossbowman|bandit|bandit|bandit_archer|bandit|road_patrol", "powder_bandit|bandit_raider|road_patrol|bandit|powder_bandit|bandit_archer|bandit|bandit", "baron|crossbowman|bandit|road_patrol|bandit"]
+@export var finale_least: int = 4
+## 성벽 · 안뜰의 경험 · 금화 · 피 배율 (적 수가 는 만큼 하나의 몫을 줄임: 전체는 셋씩 나오던 때와 같게)
+@export var finale_loot: float = 0.4
+## 남작의 호위: 서 있는 호위가 finale_guard_least 이하면 finale_guard_rest초 뒤 다음 무리가 문으로 들어옴. 남작이 쓰러지면 모두 달아남
+@export var finale_guards: PackedStringArray = ["bandit|bandit_archer|bandit", "bandit|road_patrol|bandit"]
+@export var finale_guard_least: int = 2
+@export var finale_guard_rest: float = 3.0
+## 남작 판의 호위 (목격자가 불러온 순찰병도)에게 더 곱하는 [HP, 공격력]
+@export var finale_guard_mult: Array[float] = [0.8, 0.55]
 @export var finale_stages: PackedStringArray = ["finale_1", "finale_2", "finale_lamp"]
 @export var finale_level: int = 8
 ## 판마다 [HP, 공격력] 배율 (성벽 · 안뜰 · 영주)
-@export var finale_mult: Array = [[0.65, 1.17], [0.6, 1.14], [0.185, 0.53]]
+@export var finale_mult: Array = [[0.27, 0.78], [0.27, 0.78], [0.155, 0.46]]
 ## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력 (작게: 더 데려온 사람이 손해 보지 않게)
 @export var finale_crowd: Array[float] = [0.04, 0.01]
 ## 파티 평균 레벨이 이 기준에서 1 벗어날 때마다 결전의 HP · 공격력이 이만큼 (비율) 따라감
@@ -89,8 +99,6 @@ static func kept() -> BaronRules:
 @export var finale_blood: int = 10
 ## 2판에서 목격자를 놓치면 3판에 더 오는 적 · 서쪽 늑대와 거래했을 때의 원군
 @export var finale_extra: String = "road_patrol"
-## 그 적이 셋째 판에 왔을 때의 [HP, 공격력]
-@export var finale_extra_mult: Array = [0.35, 0.4]
 ## 남작군 깃발이 이만큼 걸어왔으면 [첫, 둘째] 전투에 finale_extra가 하나 더. 한 칸도 못 걸었으면 첫 전투에서 하나 빠짐
 @export var walk_extra: PackedInt32Array = PackedInt32Array([2, 6])
 @export var wolf_ally: String = "were_scout"

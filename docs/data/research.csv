@@ -1,21 +1,21 @@
 id,name,glyph,row,col,parents,opens_building,opens_upgrade,effect,cost,hours,lab_level,note,act,lane,lane_row,step,need_stage
 woodwork,목공,제,1,0.5,,sawmill,,,wood:10,4,1,,1,material,0,1,1
-kiln,가마,벽,2,0.2,woodwork,brick_kiln,,,beast_sinew:3,5,1,,1,material,0,2,1
-millstone,맷돌,방,2,0.8,woodwork|farming,mill,,,beast_sinew:4,5,1,,1,food,0,2,1
+kiln,벽돌 굽기,벽,2,0.2,woodwork,brick_kiln,,,beast_sinew:3,5,1,,1,material,0,2,1
+millstone,밀가루 빻기,방,2,0.8,woodwork|farming,mill,,,beast_sinew:4,5,1,,1,food,0,2,1
 store_mid,중형 창고,중,2,0.02,woodwork,,,,wood:5|stone:8,5,1,창고 → 중형 창고,1,material,1,2,1
 store_big,대형 창고,곳,3,0.02,store_mid,,,,gold:45|plank:20|brick:20,10,2,중형 창고 → 대형 창고,1,material,1,5,2
-mine_shaft,갱도,광,3,0.08,kiln,mine,,,gold:15|plank:8|beast_sinew:4|ledger_scrap:4|realm_mark:1,9,1,,1,material,0,3,1
-care,돌봄,치,3,0.36,kiln|trade,herb_hut,,,gold:15|plank:6|brick:6|herb:6|faded_scripture:4|realm_mark:1,9,1,,1,life,0,3,1
-tavern,주막,선,3,0.64,trade|millstone,tavern,,,gold:15|plank:8|ledger_scrap:5|beast_sinew:3,8,1,,1,life,1,3,1
+mine_shaft,광산 파기,광,3,0.08,kiln,mine,,,gold:15|plank:8|beast_sinew:4|ledger_scrap:4|realm_mark:1,9,1,,1,material,0,3,1
+care,아픈 사람 돌보기,치,3,0.36,kiln|trade,herb_hut,,,gold:15|plank:6|brick:6|herb:6|faded_scripture:4|realm_mark:1,9,1,,1,life,0,3,1
+tavern,선술집 열기,선,3,0.64,trade|millstone,tavern,,,gold:15|plank:8|ledger_scrap:5|beast_sinew:3,8,1,,1,life,1,3,1
 trade,장사,상,2,0.5,woodwork,shop,,,gold:25|plank:8|ledger_scrap:8|realm_mark:1,9,1,상점,1,life,0,2,1
-oven,화덕,빵,3,0.92,millstone,bakery,,,gold:15|brick:8|beast_sinew:6,8,1,,1,food,0,3,1
+oven,빵 굽기,빵,3,0.92,millstone,bakery,,,gold:15|brick:8|beast_sinew:6,8,1,,1,food,0,3,1
 farming,농사,농,1,0.95,,farm,,,stone:2,2,1,,1,food,0,1,1
 forage,채집,채,2,0.98,farming,forager_hut,,,wood:12|stone:6,4,1,농사 다음,1,food,1,2,1
 fishing,낚시,낚,3,0.98,forage,fishing_hut,,,gold:10|wood:12|stone:8|beast_sinew:2,5,2,,1,food,1,5,2
 trapping,덫 사냥,덫,4,0.98,fishing,hunting_lodge,,,gold:35|wood:30|stone:30|beast_sinew:6,8,2,,1,food,1,6,2
-bellows,풀무,대,1,0.92,,smithy,,,wood:5|stone:3,4,1,,1,material,3,1,1
+bellows,대장간 불 피우기,대,1,0.92,,smithy,,,wood:5|stone:3,4,1,,1,material,3,1,1
 sparring,대련,련,4,0.92,tavern|oven,training_yard,,,gold:45|wood:30|stone:30|plank:15|steel:3|beast_sinew:6|ledger_scrap:4,10,1,,1,life,2,4,1
-smelting,제련,철,5,0.2,mine_shaft,smelter,steel_upgrades,,gold:50|wood:45|stone:45|brick:15|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,2
+smelting,강철 녹이기,철,5,0.2,mine_shaft,smelter,steel_upgrades,,gold:50|wood:45|stone:45|brick:15|ore_husk:10|rune_stone:2,12,2,강철 업그레이드 2개 (대장간 2레벨 · 건축소 3레벨),1,material,0,5,2
 healing_prayer,치유의 기도,병,5,0.5,care,,clinic_lv2,,gold:50|wood:45|stone:45|plank:12|faded_scripture:10|soul_ash:3,12,2,치료소 → 병원,1,life,0,5,2
 horses,말 다루기,마,5,0.8,trapping,stable,,,gold:50|wood:45|stone:45|plank:12|beast_sinew:10|moon_herb:3|moon_fang:1,12,1,,1,food,1,7,3
 mana_cut,마석 깎기,석,6,0.2,smelting,mana_grinder|streetlamp,,,gold:70|wood:45|stone:45|brick:15|ore_husk:10|mana_ore:4,13,1,,1,material,0,7,3
@@ -24,15 +24,15 @@ moon_hunt,달밤 사냥,달,6,0.8,horses,,,night_party_max_hp_pct:10,gold:85|woo
 mana,마력,력,7,0.5,mana_cut,mana_plant,,,gold:60|mana_ore:4|rune_stone:3|alch_oil:1,34,1,,1,material,0,8,4
 home_expand_1,주거 확장 I,집,1,1.1,,house,,,wood:4|stone:3,4,1,,1,home,0,1,1
 home_improve_1,주거 개선 I,판,2,1.1,home_expand_1,,,,gold:10|wood:12|stone:16,5,1,움막 → 판자집,1,home,0,2,1
-mass_housing,대규모 수용,숙,2,1.2,home_expand_1,dormitory,,,gold:15|wood:16|stone:20,6,1,,1,home,1,2,1
+mass_housing,여관 짓기,숙,2,1.2,home_expand_1,dormitory,,,gold:15|wood:16|stone:20,6,1,,1,home,1,2,1
 home_improve_2,주거 개선 II,연,3,1.1,home_improve_1,,,,gold:25|plank:12|brick:10,8,1,오두막 → 연립 주택,1,home,0,3,1
 inn_1,여관 증축 I,여,3,1.2,mass_housing,,,,gold:25|plank:12|brick:10,8,1,여관 → 중형 여관 (6명),1,home,1,3,1
-masonry,석조 건축,돌,4,1.1,home_improve_2,,,,gold:45|wood:30|stone:52|brick:15,9,2,판자집 → 석조 주택,1,home,0,5,2
+masonry,돌집 짓기,돌,4,1.1,home_improve_2,,,,gold:45|wood:30|stone:52|brick:15,9,2,판자집 → 석조 주택,1,home,0,5,2
 inn_2,여관 증축 II,대,4,1.2,inn_1,,,,gold:45|wood:30|stone:30|plank:20|brick:18,10,2,중형 여관 → 대형 여관 (8명),1,home,1,5,2
 fine_home,고급 주거,층,5,1.1,masonry,,,,gold:70|wood:45|stone:45|plank:22|brick:25,12,1,연립 주택 → 이층 저택,1,home,0,7,3
 luxury,사치와 위엄,저,5,1.2,banquet,big_house,,,gold:70|wood:45|stone:45|plank:15|brick:25,12,1,,1,home,1,8,4
 noble,귀족의 품격,귀,6,1.2,luxury,,,,gold:100|wood:45|stone:45|plank:20|steel:4,14,2,대저택 → 귀족의 관저,1,home,1,6,2
-blood_jar,피 항아리,항,1,1.3,,,,blood_cap:50,stone:10|brick:4,6,1,피 상한 +50,1,blood,0,1,1
+blood_jar,피 항아리,항,1,1.3,,,,blood_cap:50,stone:10|brick:4,6,1,피 상한 +50 · 밤에 지니는 피 5 → 10,1,blood,0,1,1
 blood_altar,피의 제단,제,2,1.4,blood_jar,,,altar_level:1,gold:20|brick:8|beast_sinew:2|ledger_scrap:2,8,1,영주 각성 1단계까지,1,blood,1,2,1
 blood_jar_2,큰 피 항아리,큰,5,1.3,blood_jar,,,blood_cap:50,gold:45|wood:45|stone:46|brick:20,12,2,피 상한 +100,1,blood,0,5,2
 blood_altar_2,붉은 제단,붉,5,1.4,blood_altar,,,altar_level:1,gold:50|wood:45|stone:45|beast_sinew:2|ledger_scrap:2,12,2,영주 각성 2단계까지,1,blood,1,5,2
@@ -41,16 +41,16 @@ ash_furnace_2,깊은 소각로,깊,6,1.5,ash_furnace,,,traveler_cut:1,gold:50|wo
 blood_jar_3,피의 저수조,저,7,1.3,blood_jar_2,,,blood_cap:50,gold:85|wood:45|stone:45|brick:30|steel:6,14,1,피 상한 +150,1,blood,0,8,4
 blood_altar_3,밤의 제단,밤,7,1.4,blood_altar_2,,,altar_level:1,gold:100|wood:45|stone:45|moon_fang:1|votive_wax:2,16,1,영주 각성 3단계까지,1,blood,1,8,4
 ash_furnace_3,잿빛 화로,잿,7,1.5,ash_furnace_2,,,traveler_cut:1,gold:85|wood:45|stone:45|steel:5|soul_ash:2,14,1,나그네 피 의심 +6 → +5,1,blood,2,8,4
-temper,담금질,담,2,0.92,bellows,,smithy_enhance,,gold:45|wood:30|stone:30|brick:10|steel:3|beast_sinew:4|ledger_scrap:4,10,1,장비 강화 +1 ~ +3,1,material,3,2,1
-steel_forge,강철 단조,단,6,0.26,smelting,,steel_weapons,,gold:60|wood:45|stone:45|brick:15|ore_husk:10,14,2,강철 무기 3종,1,material,1,6,2
+temper,장비 강화,담,2,0.92,bellows,,smithy_enhance,,gold:45|wood:30|stone:30|brick:10|steel:3|beast_sinew:4|ledger_scrap:4,10,1,장비 강화 +1 ~ +3,1,material,3,2,1
+steel_forge,강철 무기 만들기,단,6,0.26,smelting,,steel_weapons,,gold:60|wood:45|stone:45|brick:15|ore_husk:10,14,2,강철 무기 3종,1,material,1,6,2
 rune_etch,속성 새김,새,7,0.26,temper,,weapon_element,,gold:70|wood:45|stone:45|rune_stone:2|soul_ash:1,16,1,+3 무기에 화염 · 은 · 어둠,1,material,3,7,3
 harvest_1,풍작 1단계,풍,2,0.99,farming,,,yield_farm:10,wood:20|stone:10,5,1,농장 곡식 +10%,1,food,2,2,1
 harvest_2,풍작 2단계,풍,3,0.99,harvest_1,,,yield_farm:15,wood:30|stone:30|plank:10,8,1,농장 곡식 +25%,1,food,2,3,1
 refine_1,가공 1단계,공,3,0.03,kiln,,,yield_sawmill:10|yield_brick_kiln:10,wood:20|stone:20,5,1,판자 · 벽돌 +10%,1,material,2,3,1
 refine_2,가공 2단계,공,4,0.03,refine_1,,,yield_sawmill:15|yield_brick_kiln:15,wood:30|stone:30|brick:10,8,1,판자 · 벽돌 +25%,1,material,2,4,1
-smoking,훈제,훈,5,0.92,oven,smokehouse,,,gold:35|wood:30|stone:30,8,2,,1,food,0,6,2
-hot_water,더운물,욕,5,0.64,care,bathhouse,,,gold:35|wood:30|stone:30|brick:10,8,2,,1,life,1,5,2
-repose,안식,안,6,0.64,healing_prayer,graveyard,,,gold:35|wood:20|stone:45,8,2,,1,life,1,6,2
+smoking,고기 훈제,훈,5,0.92,oven,smokehouse,,,gold:35|wood:30|stone:30,8,2,,1,food,0,6,2
+hot_water,목욕물 데우기,욕,5,0.64,care,bathhouse,,,gold:35|wood:30|stone:30|brick:10,8,2,,1,life,1,5,2
+repose,묘지 마련,안,6,0.64,healing_prayer,graveyard,,,gold:35|wood:20|stone:45,8,2,,1,life,1,6,2
 dwarf_fire,드워프의 불,불,6,0.22,smelting,blast_furnace,,,,0,1,,1,material,1,7,3
 bell_keeper,종지기,종,6,0.66,repose,,,,,0,1,종탑,1,life,1,7,3
 wall_guard,성벽 병사,병,6,0.92,sparring,military|castle_gate,,,,0,1,,1,life,2,7,3

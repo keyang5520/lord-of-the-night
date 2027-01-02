@@ -119,7 +119,7 @@ static func say() -> Dictionary:
 	if not who.is_empty():
 		return {"key": key_of(who), "text": String(who.bubble)}
 	var run: RunState = GameStore.now.run
-	var people: Array[Dictionary] = run.territory.book.people if run != null and run.territory != null else [] as Array[Dictionary]
+	var people: Array[Dictionary] = run.territory.book.people if run != null and run.territory != null else ([] as Array[Dictionary])
 	var word: String = LieThread.gossip(run, randi()) if not people.is_empty() and randf() < 0.6 else ""  # 만난 뒤에도 하루 종일 수군거림
 	return {"key": "p:%d" % int(people.pick_random().id), "text": word} if word != "" else {}
 

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_vo1kk")
 id = "repose"
-display_name = "안식"
+display_name = "묘지 마련"
 glyph = "안"
 row = 6
 col = 0.64

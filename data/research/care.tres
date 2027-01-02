@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_yo6at")
 id = "care"
-display_name = "돌봄"
+display_name = "아픈 사람 돌보기"
 glyph = "치"
 row = 3
 col = 0.36

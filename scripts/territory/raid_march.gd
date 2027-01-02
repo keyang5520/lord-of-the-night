@@ -328,13 +328,14 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if event.is_echo() or not event.is_pressed() or not event is InputEventKey:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		skip()
 	elif event.is_action_pressed("ui_accept"):
 		_tap()
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()
 
 
 func _ease(a: float, b: float) -> float:
@@ -568,7 +569,7 @@ static func big_title(ci: CanvasItem, view: Vector2, text: String, since: float,
 		return
 	var z: int = roundi(lerpf(2.0, 1.0, clampf(since / 0.1, 0.0, 1.0)) * height)
 	var y: float = roundf(view.y * 0.33)
-	var font: Font = GameTheme.pixel(60)
+	var font: Font = GameTheme.face(60)
 	ci.draw_rect(Rect2(0, y - height * 1.3, view.x, height * 1.88), Color(0.02, 0.01, 0.05, 0.62 * a))
 	for e: float in [-1.33, 0.58]:
 		ci.draw_rect(Rect2(0, y + e * height, view.x, 2), Color(0.84, 0.65, 0.24, a))

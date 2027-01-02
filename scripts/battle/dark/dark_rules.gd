@@ -32,9 +32,8 @@ static func kept() -> DarkRules:
 @export var whisper_hold: float = 1.1
 @export var charm_seconds: float = 3.0
 @export var charm_mult: float = 1.5
-## 올가미: 끌려온 적과 부딪힌 적이 휘청이는 초 · 부딪히는 거리
+## 내던지기: 던져진 적과 부딪힌 적이 휘청이는 초
 @export var tether_stagger: float = 0.8
-@export var tether_bump: float = 55.0
 ## 피의 가호로 노림을 버티면: 때린 적이 기절하는 초
 @export var parry_stun: float = 1.5
 ## 서약의 잔: 피를 내준 동료의 공격 +% · 초
@@ -124,6 +123,11 @@ static func kept() -> DarkRules:
 
 @export_group("영주: 지닌 피 · 낚아채기 (2-3)")
 @export var blood_max: int = 10
+## 피 항아리 연구 전의 상한 (연구하면 blood_max)
+@export var blood_max_first: int = 5
+## 어둠 속에서 피가 있는 적을 낚아채면 영주가 되찾는 HP · 쓰러뜨리면 (임시)
+@export var sip_heal: int = 3
+@export var sip_heal_kill: int = 8
 @export var snatch_cooldown: float = 1.5
 ## 낚아채기 피해 = 영주 공격력 × N (방어 무시)
 @export var snatch_power: float = 2.0
@@ -135,7 +139,7 @@ static func kept() -> DarkRules:
 ## 불빛 안에서 낚아채면 영주가 그 자리에 드러나는 초 (C-204): 그동안 그 빛 안의 적이 영주를 한 번씩 공격 (원거리는 바로, 근접은 사거리 안일 때)
 @export var lord_exposed_sec: float = 3.0
 ## 드러난 영주가 받는 피해 배율 (적 피해 배율 뒤에 곱함) · 드러난 동안 칠 수 있는 근접 적이 그 자리로 달려드는 걸음 배율
-@export var lord_hit_mult: float = 3.0
+@export var lord_hit_mult: float = 2.2
 @export var lord_rush_speed: float = 1.5
 ## 「욕심」 AI: 영주 HP가 이 비율 아래면 불빛 안 낚아채기를 멈춤
 @export var ai_greedy_hp_ratio: float = 0.3
@@ -206,6 +210,22 @@ static func kept() -> DarkRules:
 @export var boss_cast_seconds_small: float = 2.0
 @export var boss_cast_power: float = 2.5
 @export var boss_cast_reach: float = 30.0
+## 적의 고유 기술 (FoeArts, enemies.csv art 칸). 강적은 위의 대기 · 예고 초를 그대로 쓰고 공통 큰 기술 대신 나감.
+## power = 동료 피해 (공격력 ×) · lord = 영주 피해 (×, 방어력 빼고) · seconds · every = 정예와 보통 적의 예고 · 대기 초 · 나머지는 모양의 크기
+@export var foe_arts: Dictionary = {
+	"moon_howl": {"power": 2.2, "lord": 1.3, "width": 48.0, "step": 0.45},
+	"fire_rain": {"power": 1.7, "lord": 0.6, "radius": 44.0, "step": 0.18, "glow": 1.2},
+	"gold_burst": {"power": 2.0, "lord": 1.2, "radius": 95.0},
+	"lamp_sweep": {"power": 1.5, "lord": 1.0, "width": 60.0, "sweep": 2.4, "pieces": 8},
+	"pounce": {"power": 1.2, "lord": 1.0, "width": 44.0, "reach": 260.0, "past": 40.0, "seconds": 1.6, "every": 10.0},
+	"silver_cross": {"power": 1.3, "lord": 1.0, "size": 120.0, "width": 44.0, "seconds": 2.0, "every": 10.0},
+	"quake": {"power": 1.3, "lord": 1.0, "radius": 90.0, "seconds": 2.0, "every": 10.0},
+	"aimed_shot": {"power": 1.2, "lord": 1.0, "width": 16.0, "past": 60.0, "seconds": 1.5, "every": 11.0},
+	"mend": {"heal": 0.08, "below": 0.7, "seconds": 2.0, "every": 14.0},
+}
+## 고유 기술 하나에 맞는 한도 (최대 HP의 비율): 동료 · 영주
+@export var art_ally_cap: float = 0.35
+@export var art_lord_cap: float = 0.25
 ## 강한 몹 전투의 적 배율 (새 전투의 enemy_hp_mult · enemy_damage_mult에 곱함): 경계 강적 (5칸) · 문지기 (17칸) · 핵심부 결전
 @export var strong_hp_mult: float = 0.3
 @export var strong_atk_mult: float = 0.6
@@ -223,10 +243,20 @@ static func kept() -> DarkRules:
 @export var night_ease: Array = [[2, 0.65, 0.6], [3, 0.85, 1.8], [4, 1.0, 1.5], [5, 1.0, 1.25], [99, 1.0, 1.12]]
 ## 동료가 셋을 넘을 때 하나마다 더해지는 적 HP · 공격력 (밤 전투 · 강적)
 @export var crowd_mult: Array[float] = [0.2, 0.25]
+## 보통 밤 전투에 함께 나오는 잔챙이 수 · 무리가 이보다 커지지는 않게. 늘어난 만큼 하나하나는 약해짐 (무리 전체의 세기는 그대로). 전리품은 피만 (임시)
+@export var swarm_add: int = 2
+@export var swarm_most: int = 7
+## 1막 중반 (이 날 밤부터)과 성 앞 방어: 잔챙이를 무리 수만큼 더해 적을 두 배로 (사용자 2027-01-02) · 그때의 가장 큰 무리
+@export var swarm_mid_day: int = 6
+@export var swarm_mid_most: int = 10
+## 두 배로 늘린 무리의 한 명: HP는 수만큼 나누고, 공격력은 수의 이 제곱만큼만 나눔 (방어력에 깎이는 몫이 있어 똑같이 나누면 오히려 덜 아픔)
+@export var crowd_atk_exp: float = 0.6
+## 무리에 평범한 졸개가 없을 때 대신 오는 적 (세력 → 적 id). 불빛 · 덫 같은 특별한 재주는 늘리지 않음
+@export var swarm_filler: Dictionary = {"empire": "bandit_raider", "hunter": "silver_monk", "church": "silver_monk", "dwarf": "dwarf_shield", "undead": "ruin_skeleton", "bandit": "bandit", "beast": "wolf", "werewolf": "wolf"}
 ## 밤마다 둘인 이름 붙은 옆길 (SidePathTable): 위에 더 곱함 [HP, 공격력]. 해골은 적어도 하나
 @export var lane_mult: Array = [1.1, 1.35]
 ## 2일 밤, 송곳니를 이긴 뒤 열리는 옆길 두 전투의 범위 (C-269, early_power와 같은 꼴)
-@export var side_path_power: Array = [74.0, 78.0, 1]
+@export var side_path_power: Array = [59.6, 62.9, 1]
 ## early_power가 걸리는 핀 종류 (남작군 · 포위 · 되찾기 · 현상수배처럼 나중에 오는 무리는 뺌)
 @export var early_kinds: PackedStringArray = PackedStringArray(["beast", "church", "patrol", "bandit", "ruin", "elite", "clue", "convoy", "caravan", "wolfpack", "twig_small", "twig_good", "twig_great"])
 @export var finale_hp_mult: float = 0.5
@@ -237,6 +267,8 @@ static func kept() -> DarkRules:
 @export_group("성 앞 방어 · 낮 전투 (단계 5, 전부 임시 값)")
 ## 웨이브 사이 숨 고르기 초 · 문에 닿으면 못 막는 적 수 · 문에 닿는 거리 · 이 거리 안에 동료가 있으면 문 대신 그 동료와 싸움
 @export var wave_rest: float = 5.0
+## 웨이브를 하나 막을 때마다 서 있는 동료와 영주가 되찾는 HP 비율 (임시)
+@export var wave_heal: float = 0.12
 @export var door_limit: int = 3
 ## 웨이브 사이에 동료가 돌아와 서는 줄 (무대 폭의 비율)
 @export var guard_line: float = 0.6
@@ -266,7 +298,7 @@ static func kept() -> DarkRules:
 @export var prologue_bram_corner: float = 0.5
 @export var oath_bram_corner: float = 1.25
 ## 안내 문장 (전투 화면 위 한 줄, 전부 임시): 안내 번호 → 글
-@export var prologue_lines: Dictionary = {"act2_throw": "그레이: 「던져 봐. 이렇게.」 내던지기 ({dh_tether}번)를 누르고, 적을 누른 채 뒤로 당겼다 놓으세요.","tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 하겐이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
+@export var prologue_lines: Dictionary = {"act2_leash": "그레이: 「그림자를 밟아. 이렇게.」 그림자 목줄 ({a2_leash}번)을 누르고, 묶을 적을 클릭하세요.","tutorial_1_wait": "금색 고리의 늑대를 클릭하세요. 영주의 손이 어둠 속에서 낚아채요.", "tutorial_1": "어둠 속의 적을 클릭하면 낚아채요. 1.5초마다 한 번 · 낚아챌 때마다 지닌 피가 차요.", "tutorial_2": "불빛 속의 적은 두 배로 아프게 낚아채지만, 드러나 맞아요. 불 밖으로 나올 때를 기다려도 돼요.", "tutorial_3": "동료는 알아서 싸워요. 새로 얻은 속삭임 ({dh_whisper}번)으로 불 곁의 늑대를 어둠으로 꾀어내고, 박쥐 장막 ({dh_veil}번)으로 불을 잠깐 끌 수 있어요.", "tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 지날 때 낚아채세요. 하겐이 다치면 피의 가호 ({dh_bless}번)로 북돋아 주세요."}
 ## 새 이야기 (C-228): 같은 전투에서 위 글 대신 나오는 안내 (임시 · 미확정)
 @export var oath_lines: Dictionary = {"tutorial_4": "달빛 아래는 불빛과 같아요. 구름 그림자가 놈을 덮을 때 낚아채세요.", "tutorial_4_wait": "구름이 걷혀 숨을 곳이 없어요. 화면을 누르거나 6번을 눌러 본모습을 드러내세요.", "tutorial_4_form": "지금은 달빛도 아가씨를 막지 못해요. 마음껏 낚아채세요!", "tutorial_6": "길목의 늑대 넷이에요. 어둠 속에 둘 이상 모이면 한 획 ({dh_stroke}번)으로 함께 베세요."}
 ## 기존 새 게임의 서장 (C-263): 안내 문장에 나온 스킬만 칸이 보임 (없는 번호 = 모두). 피의 가호는 전투 4에서 소개
@@ -319,13 +351,10 @@ static func kept() -> DarkRules:
 @export var puppet_seconds: float = 5.0
 @export var puppet_elite_chance: float = 0.5
 @export var puppet_resist: float = 15.0
-## 그림자 올가미: 어둠이 이 거리 안에 있어야 · 어둠 쪽으로 당기는 거리
-@export var tether_reach: float = 140.0
-@export var tether_pull: float = 120.0
-## 내던지기 (2막 시험판, 임시): 가장 멀리 날아가는 거리 · 당긴 거리 1에 날아가는 거리 · 이만큼은 당겨야 던짐 · 지나가며 부딪히는 폭 · 나는 빠르기 · 당기는 동안 시간 비율. 휘청임은 tether_stagger
+## 내던지기 (엘린, 임시): 가장 멀리 날아가는 거리 · 당긴 거리 1에 날아가는 거리 · 이만큼은 당겨야 던짐 · 지나가며 부딪히는 폭 · 나는 빠르기 · 당기는 동안 시간 비율. 휘청임은 tether_stagger
 ## throw_power: 부딪힐 때마다 부딪힌 적과 던져진 적이 받는 피해 (영주 공격력 ×, 방어력 무시. 낚아채기는 snatch_power)
 @export var throw_power: float = 2.0
-## 피안개 (2막 시험판, 임시. 밤안개를 바꿈): 안에 있는 적이 N초마다 받는 피해 (영주 공격력 ×, 방어력 무시) · 그 간격. 크기와 길이는 밤안개와 같음 (smoke_*)
+## 피안개 (세라, 임시): 안에 있는 적이 N초마다 받는 피해 (영주 공격력 ×, 방어력 무시) · 그 간격. 크기와 길이는 밤안개와 같음 (smoke_*)
 @export var fog_power: float = 0.75
 @export var fog_interval: float = 1.0
 ## 내던져져 피안개 안에 떨어진 적이 그 안개에서 받는 피해 배율
@@ -349,6 +378,8 @@ static func kept() -> DarkRules:
 @export var leash_cd: float = 8.0
 @export var leash_seconds: float = 6.0
 @export var leash_length: float = 110.0
+## 묶인 적이 달아나는 걸음 배율: 놀라 더 세게 버둥거려서 줄이 자주 튕김 (달아나는 걸음이 느려진 뒤 더함)
+@export var leash_panic: float = 2.0
 @export var leash_dark: float = 48.0
 ## 검은 울타리 (시험판, 임시. 서약의 잔 자리): 지닌 피 · 재사용 · 서 있는 초 · 최대 / 최소 길이 · 막는 두께 · 둘레 어둠의 반지름
 @export var wall_cost: int = 3
@@ -387,8 +418,8 @@ static func kept() -> DarkRules:
 @export var oath_blood: int = 3
 
 @export_group("변형한 스킬 (강적의 심장, 모두 임시). 이름 · 설명은 data/text/skill_forms.json")
-## 두 획: 가로지르는 획의 길이 비율 · 두 불씨 · 메아리 · 두 인형 · 쌍 올가미 · 두 입이 다음 적 (횃불)을 찾는 거리
-@export var form_cross: float = 0.5
+## 두 획: 되돌아오는 둘째 획의 피해 배율
+@export var form_back: float = 0.6
 @export var form_reach: float = 240.0
 ## 박쥐 떼 · 월식의 표식 초 · 붉은 낙인의 초 비율 · 미로 안개가 굳히는 초 · 모두 멈춰가 불빛 안의 적을 굳히는 초
 @export var form_mark: float = 5.0
@@ -463,7 +494,7 @@ static func kept() -> DarkRules:
 @export var edict_blood3_snatch_cd: float = 0.3
 @export var edict_shadow3_freeze: float = 1.5
 @export var edict_dominion3_snatch: float = 0.15
-@export var flee_speed_mult: float = 0.8
+@export var flee_speed_mult: float = 0.4
 @export var flee_damage_mult: float = 1.5
 @export var witness_suspicion: int = 4
 @export var witness_suspicion_max: int = 8
@@ -480,7 +511,9 @@ static func kept() -> DarkRules:
 @export var weakness_multiplier: float = 1.5
 ## 적 배율 (9장: 새 전투에서 다시 맞춤. HP ×1.2 · 피해 ×1.0에서 시작)
 @export var enemy_hp_mult: float = 5.0
-@export var enemy_damage_mult: float = 0.45
+## 적에게 주는 피해는 모두 × deal_mult (동료 · 영주 · 덫 · 던지기 · 안개). 받는 피해는 enemy_damage_mult (0.45 → 0.585 → 0.76, 1.3배씩 두 번, 사용자 2027-01-02)
+@export var deal_mult: float = 2.0
+@export var enemy_damage_mult: float = 0.76
 @export var enemy_hp_per_level: float = 0.15
 @export var enemy_atk_per_level: float = 0.10
 @export var enemy_exp_per_level: float = 0.1

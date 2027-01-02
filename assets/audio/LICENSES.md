@@ -25,6 +25,7 @@
 | `sfx/ui_cancel.wav` | 취소 · 닫기 | 자체 합성 | 자체 |
 | `sfx/build_hammer.wav` | 건설 시작 (망치 3번 + 쿵) | 자체 합성 | 자체 |
 | `sfx/build_done.wav` | 건설 완료 (종 아르페지오) | 자체 합성 | 자체 |
+| `sfx/coin.wav` | 금화 얻음 (즉결 결과 · 적의 금화 기술) | 자체 합성 | 자체 |
 | `sfx/hit_blunt.wav` | 둔기 · 주먹 타격 | 자체 합성 | 자체 |
 | `sfx/hit_slash.wav` | 베기 | 자체 합성 | 자체 |
 | `sfx/blood_drain.wav` | 흡혈 | 자체 합성 | 자체 |
@@ -43,6 +44,9 @@
 | `music/battle_loop.wav` | 보통 전투 (D단조 4/4, 69초) | `music_battle()` | 자체 |
 | `music/strong_loop.wav` | 강적 · 본모습 · 방어전 (E단조 7/8, 63초) | `music_strong()` | 자체 |
 | `music/finale_loop.wav` | 결전 · 시작 전투 뒷부분 (C단조 3/4, 65초) | `music_finale()` | 자체 |
+| `music/boss_loop.wav` · `music/boss_hot_loop.wav` | 보스전과 그 위에 겹치는 층 (D단조 4/4, 53초) | `tools/make_boss_sounds.py` (numpy) | 자체 (상업용 가능) |
+| `music/finale_hot_loop.wav` | 남작전에서 결전 곡에 겹치는 층 (C단조 3/4, 65초) | `tools/make_boss_sounds.py` (numpy) | 자체 (상업용 가능) |
+| `sfx/boss_*.wav` (5개) | 보스전: 등장 · 단계 · 쓰러짐 · 늑대 울음 · 천둥 | `tools/make_boss_sounds.py` (numpy) | 자체 (상업용 가능) |
 | `music/supper_loop.wav` | 식탁 · 결말 (F장조와 D단조, 74초) | `music_supper()` | 자체 |
 
 음악 여섯 곡과 `sfx/skill_*.wav` · `menace.wav`는 2026-12-28에 만들었습니다. 선율 · 화성 · 편곡은 `tools/make_audio.py`에 적은 대로 새로 지었고,

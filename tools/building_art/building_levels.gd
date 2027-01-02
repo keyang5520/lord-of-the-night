@@ -233,7 +233,6 @@ func b_canteen_3():
 	# 부엌 날개
 	p.wall_timber(33, 46, 13, 22)
 	p.roof_gable(33, 29, 13, 17, P.RED)
-	p.sign_board(36, 49, 7, 6); p.circle(39.5, 52.5, 2.6, P.WOOD[1], 1.4); p.hline(38, 51, 4, P.WHITE)
 	p.window(37, 58, 5, 4)
 	return p
 
@@ -545,10 +544,6 @@ func b_lumber_yard_3():
 	for j in range(31, 42, 4):
 		p.hline(3, j, 26, P.LOG[2])
 	p.window(5, 32, 4, 5); p.window(23, 32, 4, 5)
-	# 톱날 간판
-	p.circle(16, 34, 6, P.STONE[2]); p.circle(16, 34, 5.2, P.STONE[0]); p.circle(16, 34, 1.6, P.RED[1])
-	for k in 8:
-		p.px(int(16 + cos(k * PI / 4) * 6.4), int(34 + sin(k * PI / 4) * 6.4), P.STONE[1])
 	# 기중기
 	p.vline(27, 4, 12, P.WOOD[1]); p.line(27, 5, 14, 5, P.WOOD[1]); p.line(27, 10, 21, 5, P.WOOD[2]); p.vline(15, 6, 4, P.OUT); p.rect(10, 10, 11, 3, P.LOG[1]); p.circle(10.5, 11.5, 1.5, P.WOOD[0])
 	p.vline(3, 43, 18, P.WOOD[2]); p.vline(28, 43, 18, P.WOOD[2]); _band(p, 3, 43, 26, P.WOOD[1])
@@ -731,7 +726,6 @@ func b_carpenter_3():
 	p.wall_timber(2, 30, 28, 14, P.PLASTER, P.WOOD, false); p.wall_stone(2, 44, 28, 20, P.STONE)
 	# 큰 박공 + 망치
 	p.wall_timber(4, 28, 16, 16, P.PLASTER, P.WOOD, false); p.roof_gable(4, 9, 16, 19, P.SLATE); _finial(p, 11.5, 8)
-	p.sign_board(7, 31, 10, 9); p.line(9, 38, 14, 33, P.WOOD[2]); p.rect(12, 32, 5, 3, P.DSTONE[1]); p.px(12, 32, P.STONE[0])
 	p.window(23, 34, 4, 5)
 	p.rect(4, 49, 14, 15, P.DARK); p.box(4, 49, 14, 15, P.WOOD[1]); p.rect(5, 58, 12, 2, P.WOOD[0]); p.rect(7, 55, 4, 3, P.RED[1]); p.line(13, 52, 13, 57, P.STONE[0])
 	p.lantern(20, 49); p.window(23, 51, 4, 5)
@@ -905,7 +899,6 @@ func b_tax_office_2():
 	p.wall_stone(3, 25, 26, 12, P.PLASTER)
 	p.window(6, 28, 3, 5); p.window(23, 28, 3, 5)
 	p.wall_stone(10, 17, 12, 20, P.PLASTER); p.roof_gable(10, 5, 12, 12, P.RED); _finial(p, 15.5, 4)
-	p.circle(16, 22, 3.6, P.DARK); p.circle(16, 22, 3, P.WHITE); p.vline(16, 20, 3, P.DARK); p.hline(16, 22, 2, P.DARK)
 	p.window(14, 29, 4, 5); _band(p, 3, 36, 26)
 	return p
 
@@ -1143,7 +1136,6 @@ func b_herb_hut_3():
 	p.roof_side(2, 14, 28, 13, P.GREEN); p.wall_timber(3, 27, 26, 15, P.PLASTER, [P.WHITE, P.STONE[0], P.STONE[2]], false); p.wall_stone(3, 42, 26, 23, P.PLASTER)
 	_dormer(p, 6, 17, P.GREEN); _dormer(p, 26, 17, P.GREEN)
 	p.wall_stone(10, 22, 12, 20, P.PLASTER); p.roof_gable(10, 7, 12, 15, P.GREEN); _finial(p, 15.5, 6)
-	p.sign_board(13, 23, 6, 6); p.rect(15, 24, 2, 4, P.GREEN[1]); p.rect(14, 25, 4, 2, P.GREEN[1])
 	p.window(5, 31, 3, 5); p.window(24, 31, 3, 5); p.window(14, 33, 4, 5)
 	p.rect(2, 42, 28, 2, P.WHITE); p.hline(2, 38, 28, P.WHITE)
 	for i in range(2, 31, 3):
@@ -1158,7 +1150,6 @@ func b_bathhouse_2():
 	p.rect(0, 0, 32, 40, CLR)
 	p.wall_stone(22, 7, 6, 14, P.STONE); p.rect(21, 5, 8, 3, P.STONE[0]); p.circle(26, 2, 1.8, Color(1, 1, 1, 0.55))
 	p.roof_side(3, 14, 26, 13, P.TEAL); p.wall_timber(3, 27, 26, 13, P.PLASTER, P.WOOD, false)
-	_wave(p, 9, 31)
 	p.window(5, 31, 2, 4); p.window(25, 31, 2, 4)
 	return p
 
@@ -1180,7 +1171,6 @@ func b_bathhouse_3():
 	for x in [4, 28]:
 		p.circle(x, 34, 4, P.TEAL[1], 6); p.circle(x - 1, 32, 1.6, P.TEAL[0], 3)
 	p.wall_stone(6, 23, 20, 14, P.PLASTER); _band(p, 5, 23, 22)
-	_wave(p, 9, 28)
 	p.wall_stone(1, 36, 30, 29, P.PLASTER); _band(p, 0, 36, 32)
 	for i in [1, 9, 20, 28]:
 		p.rect(i, 39, 3, 26, P.WHITE); p.vline(i + 2, 39, 26, P.PLASTER[2])
@@ -1230,7 +1220,6 @@ func b_shop_2():
 	p.roof_side(3, 9, 26, 14, P.TEAL); _dormer(p, 16, 13, P.TEAL); p.chimney(5, 4, 7, P.STONE, true)
 	p.wall_timber(4, 23, 24, 19, P.PLASTER, P.WOOD, false)
 	p.window(7, 29, 4, 5); p.window(21, 29, 4, 5)
-	p.sign_board(13, 28, 7, 7); p.circle(16.5, 31.5, 2.4, P.GOLD); p.px(16, 31, P.THATCH[2])
 	return p
 
 
@@ -1243,7 +1232,6 @@ func b_shop_3():
 	p.wall_stone(2, 26, 12, 32, P.STONE); p.roof_cone(8, 7, 15, 19, P.TEAL); _finial(p, 7.5, 7)
 	_arch(p, 6, 30, 4, 8); _arch(p, 6, 45, 4, 8); _band(p, 2, 41, 12)
 	p.window(17, 36, 4, 5); p.window(24, 36, 4, 5); _band(p, 14, 44, 15)
-	p.circle(21.5, 51, 4.6, P.THATCH[2]); p.circle(21.5, 51, 3.8, P.GOLD); p.rect(21, 49, 1, 4, P.THATCH[2])
 	p.banner(28, 20, 16, P.RED)
 	return p
 

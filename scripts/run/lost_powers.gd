@@ -3,7 +3,7 @@ extends RefCounted
 ## 「그날 밤 잃은 것」 네 칸 (일지 · BloodScene). 둘은 서약으로 그대로 돌아오고, 둘은 강적이 삼켜서 그 심장을 마시면 아는 스킬에 녹아듦 (LordTraining.hearts)
 
 ## 잃은 순서 (시작 전투의 칸 순서와 같음): [스킬, 지닌 이 — 동료 id 또는 강적의 자리]
-const LOST: Array[Array] = [["dh_stroke", "h_bram"], ["dh_snuff", "h_sera"], ["dh_whisper", "s_t5"], ["dh_dread", "e_t5"]]
+const LOST: Array[Array] = [["dh_stroke", "h_bram"], ["dh_mist", "h_sera"], ["dh_whisper", "s_t5"], ["dh_dread", "e_t5"]]
 const GIVER_NAMES: Dictionary = {"h_bram": "하겐의 약속", "h_sera": "세라의 약속", "s_t5": "은도끼 수도사단의 심장", "e_t5": "검문소 대장의 심장"}
 
 

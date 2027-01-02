@@ -347,7 +347,7 @@ func _run() -> void:
 	await _click(_rect(hud._hours_more).get_center())
 	hud.tick(0.0)
 	_check(scene.terr.work_hours == hours_was and scene.bed_minute() == 360 + hours_was * 60, "+ 클릭 → 다시 %d시간, 잠드는 시각도 따라감" % hours_was)
-	_check(hud._dial.size.x >= 56 and hud._speed_buttons.size() == 4, "24시간 시계 · 속도 버튼 4개")
+	_check(hud._dial.size.x >= 44 and hud._speed_buttons.size() == 4, "24시간 시계 · 속도 버튼 4개")
 	# 하늘빛: 한낮 = 그대로, 18:00 노을, 21:00 밤 (푸르게 어두움). 지도 층에만 (UI는 그대로)
 	var noon: Color = scene.sky_color(720)
 	var sunset: Color = scene.sky_color(1080)
@@ -377,7 +377,7 @@ func _run() -> void:
 	await _rank_ui(scene)
 	await _click(_rect(manager.find_child("HeaderChip_homeless", true, false)).get_center())
 	await process_frame
-	_check(scene.side_view == "residents" and scene.resident_filter == "homeless" and (manager.find_child("Filter_homeless", true, false) as Button).button_pressed, "노숙 칩 클릭 → 노숙인 사람만 (거르기 버튼 「노숙」 켜짐)")
+	_check(scene.side_view == "residents" and scene.resident_filter == "homeless" and (manager.find_child("HeaderChip_homeless", true, false) as Button).button_pressed, "「노숙」 카드 클릭 → 노숙인 사람만 (카드가 눌린 채)")
 	await _key(KEY_ESCAPE)
 	_check(not manager.visible and not scene.select_panel.visible and scene.side_view == "", "Esc → 관리창 닫힘")
 	_check(hud._state_cells.has("suspicion") and hud._state_cells.has("fatigue") and hud._state_cells.has("satiety") and hud._state_cells.fatigue.value.text.is_valid_int()
@@ -396,7 +396,7 @@ func _run() -> void:
 	scene.refresh()
 	await process_frame
 	var idle_row: Node = manager.find_child("ResidentRow_%d" % int(scene.terr.book.people[0].id), true, false)
-	_check(idle_row != null and idle_row.find_child("RestIcon", true, false) != null, "노는 영지민 줄 상태 칸에 ⏸ 아이콘 (%s)" % [idle_row.find_children("*Icon", "", true, false).map(func(n: Node) -> String: return n.name) if idle_row != null else []])
+	_check(idle_row != null and (idle_row.find_child("RowJob_*", true, false) as OptionButton).text == "일 정하기", "노는 영지민 줄: 초록 「일 정하기」")
 	scene.terr.logistics.stock_of["fruit"] = fruit_was
 	scene.refresh()
 	await process_frame
@@ -745,16 +745,16 @@ func _run() -> void:
 	await _click(_cell(grid, Vector2(int(ruin.x), int(ruin.y)) - Vector2(_o) + Vector2(2.0, 2.0)))
 	await process_frame
 	_check(scene.selected_ruin == "ruin_house_a", "폐허 클릭 → 폐허 창")
-	_check(_find_button(scene.side_box, "치울 곳으로 표시") != null and _find_button(scene.side_box, "수리") == null, "폐허 창: 「치울 곳으로 표시」만 (수리 없음, C-059 · C-153)")
-	await _press(_find_button(scene.side_box, "치울 곳으로 표시"))
+	_check(_find_button(scene.select_foot, "치울 곳으로 표시") != null and _find_button(scene.side_box, "수리") == null, "폐허 창: 「치울 곳으로 표시」만 (수리 없음, C-059 · C-153)")
+	await _press(_find_button(scene.select_foot, "치울 곳으로 표시"))
 	await process_frame
-	_check(not ClearWork.clear_job_at(scene.terr, Vector2i(int(ruin.x), int(ruin.y))).is_empty() and _find_button(scene.side_box, "치우기 취소") != null, "「치울 곳으로 표시」 → 공사 줄에 섬 · 버튼은 「치우기 취소」 (C-153)")
-	await _press(_find_button(scene.side_box, "치우기 취소"))
+	_check(not ClearWork.clear_job_at(scene.terr, Vector2i(int(ruin.x), int(ruin.y))).is_empty() and _find_button(scene.select_foot, "치우기 취소") != null, "「치울 곳으로 표시」 → 공사 줄에 섬 · 버튼은 「치우기 취소」 (C-153)")
+	await _press(_find_button(scene.select_foot, "치우기 취소"))
 	await process_frame
 	_check(ClearWork.clear_job_at(scene.terr, Vector2i(int(ruin.x), int(ruin.y))).is_empty(), "「치우기 취소」 → 줄에서 빠짐 (무료)")
 	await _click(_cell(grid, Vector2(18.5, 18.5)))
 	await process_frame
-	_check(_find_button(scene.side_box, "치울 곳으로 표시") == null, "영주 집 창: 지하실 잔해 없음")
+	_check(_find_button(scene.select_foot, "치울 곳으로 표시") == null, "영주 집 창: 지하실 잔해 없음")
 	# C-082: 건설 카드 창에 잔해 칩 없음 · 철거 도구로 잔해 클릭 → 보상 + 빈 땅
 	_check(scene.tabs.chip_buttons.size() == 9 and not scene.tabs.chip_buttons.has("ruin") and not scene.tabs.chip_buttons.has("defense") and scene.tabs.dock_panel.find_child("BuildChip_ruin", true, false) == null, "건설 칩 9개 (C-054 설계도 · C-104 사냥, 잔해 · 방어 없음, C-082 · C-180)")
 	var village_all: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
@@ -800,7 +800,7 @@ func _run() -> void:
 	# 훈제막은 연구 뒤에 · 상점은 「마을」 칩 맨 앞, 설계도가 오기 전엔 회색 칸도 없음 → [좋다] 뒤 이름만
 	await _press(scene.tabs.chip_buttons["food"])
 	await process_frame
-	_check(food_ids.has("smokehouse") and scene.tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 연구 「훈제」 전엔 「먹거리」 칩에 안 보임 (열림 %s · 칩 %s)" % [scene.terr.unlocks.opened.has("smokehouse"), scene.tabs.chip])
+	_check(food_ids.has("smokehouse") and scene.tabs.build_panel.find_child("BuildItem_smokehouse", true, false) == null, "훈제막은 연구 「고기 훈제」 전엔 「먹거리」 칩에 안 보임 (열림 %s · 칩 %s)" % [scene.terr.unlocks.opened.has("smokehouse"), scene.tabs.chip])
 	var village_ids: Array = TerritoryTabs.CHIPS.filter(func(e: Array) -> bool: return e[0] == "village")[0][2]
 	await _press(scene.tabs.chip_buttons["village"])
 	await process_frame
@@ -874,17 +874,18 @@ func _run() -> void:
 	_check(scene.side_view == "resident:%d" % first.id and not scene.manager.visible, "상세 「상태창 ▸」 → 상태창 (%s)" % first.name)
 	var resident_sub: Label = scene.side_box.find_child("ResidentSub", true, false)
 	_check(resident_sub != null and resident_sub.text.begins_with("%d세 · " % int(first.years)), "상태창 둘째 줄: 나이가 맨 앞에 숫자로 (%s, C-307)" % (resident_sub.text if resident_sub != null else "없음"))
-	_check(scene.side_box.find_child("ResidentTab_mood", true, false) != null and scene.side_box.find_child("GazeButton", true, false) != null, "상태창: 위 카드 (막대 · 눈빛) + 탭 3개 (알현 칭찬 · 경고는 꺼 둠)")
+	_check(scene.side_box.find_child("MoodReasons", true, false) != null and scene.side_box.find_child("GazeButton", true, false) != null and scene.select_foot.find_child("JobPick", true, false) != null, "상태창: 기분의 까닭 · 눈빛 · 맨 아래 [일 정하기] (알현 칭찬 · 경고는 꺼 둠)")
 	var donate: OptionButton = scene.side_box.find_child("DonatePick", true, false)
 	if donate != null:
 		donate.select(2)
 		donate.item_selected.emit(2)
 		await process_frame
-	_check(first.donate == "exclude", "상태창 「일 · 집」 탭 사혈 [빼기 ▾]")
-	await _press(scene.side_box.find_child("ResidentTab_mood", true, false))
+	_check(first.donate == "exclude", "상태창 「자세히」 사혈 [빼기 ▾]")
+	var folded: bool = scene.pref("resident_more", false)
+	await _press(scene.side_box.find_child("Fold_resident_more", true, false))
 	await process_frame
-	_check(scene.resident_tab == "mood" and scene.side_box.find_child("DonatePick", true, false) == null, "「기분」 탭 → 기분 이유만")
-	scene.resident_tab = "work"
+	_check((scene.side_box.find_child("DonatePick", true, false) as Control).is_visible_in_tree() != folded, "「자세히」를 누르면 펼치고 접음")
+	scene.set_pref("resident_more", false)
 	# 건물 툴팁 (C-011): 짓기 목록 「식량」 → 사냥막에 0.4초 올리면 비용·기능 (C-022: 관 안치소 없앰)
 	scene.side_view = ""
 	scene.close_selection()
@@ -1054,15 +1055,16 @@ func _test_lord_menu(scene: Control) -> void:
 	run.see_menu("edicts")
 	run.spoils.edict_set.drawer.append("busy_hands")
 	scene.refresh()
+	await process_frame  # 머리 탭이 새로 그려져 자리를 잡은 뒤
 	_check((menu._dots.edicts as Control).visible and not (menu._dots.lord as Control).visible, "새 칙령 → 칙령 ● (창이 열려 있으면 영주 ●는 숨김)")
-	await _press(menu.item_buttons.edicts)
+	await _press(menu.window.find_child("LordTab_edicts", true, false))
 	await process_frame
-	_check(not (menu._dots.edicts as Control).visible and menu._title.text == "칙령 제단" and menu.window.find_child("AltarTitle", true, false) == null, "칙령 창을 열면 ● 사라짐 · 머리 띠 제목 「칙령 제단」 (C-221)")
+	_check(not (menu._dots.edicts as Control).visible and menu._title.text == "칙령", "「칙령」 탭을 열면 ● 사라짐 · 고른 탭이 창 이름")
 	await process_frame
 	var edict_r: Rect2 = _rect(menu.window)
 	var hint_r: Rect2 = _rect(menu.window.find_child("EdictHint", true, false))
-	_check(edict_r.position.y >= 0 and edict_r.end.y <= 648 and edict_r.end.x <= 1152 and hint_r.end.y <= edict_r.end.y and menu._scroll.scroll_vertical == 0
-		and _rect(menu.window.find_child("Drawer_busy_hands", true, false)).end.y <= hint_r.position.y, "제단 · 서랍 · 설명 칸이 굴리지 않고 한눈에 (C-221 · C-295, %s)" % edict_r)
+	_check(edict_r.position.y >= 0 and edict_r.end.y <= 648 and edict_r.end.x <= 1152 and edict_r.encloses(hint_r)
+		and edict_r.encloses(_rect(menu.window.find_child("Drawer_busy_hands", true, false))) and _rect(menu.window.find_child("Drawer_busy_hands", true, false)).end.x <= hint_r.position.x, "벽 · 선반 · 설명 종이가 굴리지 않고 한눈에 (%s)" % edict_r)
 	_check(_small_text(menu.window) == "", "칙령 창 글은 13 아래로 없음 (%s)" % _small_text(menu.window))
 	run.spoils.edict_set.wear(["sharp_fangs"])
 	run.spoils.edict_set.down_day = -1
@@ -1122,16 +1124,37 @@ func _test_lord_menu(scene: Control) -> void:
 		"탭 셋: 「영지민 n」 · 「동료 n」 · 「관리인 n」")
 	_check(mgr2.visible and hunter_tab.button_pressed and not sup_tab.button_pressed and mgr2.find_child("CompanionRow_" + hunter_id, true, false) != null
 		and mgr2.find_child("CompanionRow_" + mate, true, false) == null, "관리인이 있어도 6 키 → 큰 창 동료 탭 (관리인 줄 없음)")
-	var hunter_card: Button = mgr2.detail.find_child("Card_" + hunter_id, true, false)
-	_check(hunter_card != null and (hunter_card.find_child("Name", true, false) as Label).text.contains("전설 ")
-		and hunter_card.find_children("Foot*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("재주:"))
-		and mgr2.detail.find_child("HunterDuty_" + hunter_id, true, false) != null and mgr2.detail.find_child("DetailParty", true, false) != null,
-		"동료 상세: ★5 「전설」 카드 · 재주 · 낮 일 · [파티] 버튼")
+	_check((mgr2.detail.find_child("DetailName", true, false) as Label).text.contains("전설 ") and mgr2.detail.find_child("DetailStats", true, false) != null
+		and mgr2.detail.find_child("DetailTalent", true, false) != null and mgr2.detail.find_child("DetailGear_weapon", true, false) != null
+		and mgr2.detail.find_child("HunterDuty_" + hunter_id, true, false) != null and mgr2.foot.find_child("DetailParty", true, false) != null,
+		"동료 상세: ★5 「전설」 · 능력치 · 장비 세 칸 · 재주 · 낮 할 일 · [파티] 버튼")
+	# 영지민 탭과 같은 틀: 탭을 오가도 창이 그대로, ↑ ↓ · Tab · 먼저 볼 카드 · 한꺼번에
+	var table: CompanionTable = mgr2.tables.hunter
+	var frame_at: Rect2 = _rect(mgr2)
+	await _key(KEY_DOWN)
+	_check(table.visible_ids().size() < 2 or table.pick == table.visible_ids()[1], "↓ → 다음 동료 (%s)" % table.pick)
+	await _key(KEY_UP)
+	_check(table.pick == table.visible_ids()[0], "↑ → 앞 동료")
+	await _key(KEY_TAB)
+	_check(mgr2.tab == "sup" and _rect(mgr2) == frame_at, "Tab → 관리인 탭, 창은 그 자리 · 그 크기")
+	await _key(KEY_LEFT)
+	_check(mgr2.tab == "hunter" and _rect(mgr2) == frame_at, "← → 동료 탭, 창은 그 자리 · 그 크기")
+	run.fatigue[hunter_id] = 70
+	run.set_duty(hunter_id, "guard")
+	mgr2.refresh()
+	await process_frame
+	_check(mgr2.find_child("Send_tired", true, false) != null, "지친 사람 카드에 [쉬게]")
+	await _press(mgr2.find_child("Send_tired", true, false))
+	await process_frame
+	_check(String(run.hunter(hunter_id).duty) == "rest", "[쉬게] → 지친 동료의 낮 할 일이 쉬기")
+	run.fatigue[hunter_id] = 0
+	mgr2.refresh()
+	await process_frame
 	var hunters_sorted: Array[String] = (mgr2.tables.hunter as CompanionTable).visible_ids()
 	_check(hunters_sorted.size() == run.hunter_list.size() and int(run.hunter(hunters_sorted[0]).star) >= int(run.hunter(hunters_sorted[-1]).star), "동료 표: ★ 높은 순")
 	# 파티 넣기 · 빼기 = 파티 창과 같은 값
 	var was_in: bool = run.party_pick.has(hunter_id)
-	var party_button: Button = mgr2.detail.find_child("DetailParty", true, false)
+	var party_button: Button = mgr2.foot.find_child("DetailParty", true, false)
 	if not party_button.disabled:
 		await _press(party_button)
 		await process_frame
@@ -1144,16 +1167,36 @@ func _test_lord_menu(scene: Control) -> void:
 	# 관리인 탭: 카드 · 상태창
 	await _press(sup_tab)
 	await process_frame
-	var mate_card: Button = mgr2.detail.find_child("Card_" + mate, true, false)
-	_check(mgr2.tab == "sup" and mgr2.find_child("CompanionRow_" + mate, true, false) != null and mgr2.find_child("CompanionRow_" + hunter_id, true, false) == null and mate_card != null,
-		"관리인 탭: 관리인 줄만 · 상세에 관리인 카드")
-	var face: TextureRect = mate_card.find_child("Art", true, false)
-	_check(face != null and face.texture != null and (mate_card.find_child("Stars", true, false) as Label).text.begins_with("★")
-		and mate_card.find_child("Foot0", true, false) != null and not (mate_card.find_child("Sub0", true, false) as Label).text.contains("피로"),
-		"감독 카드: ★ · 얼굴 · 역할 · 효과, 카드엔 피로 없음")
+	(mgr2.tables.sup as CompanionTable).pick = mate
+	mgr2.refresh()
+	await process_frame
+	var mate_name: Label = mgr2.detail.find_child("DetailName", true, false)
+	_check(mgr2.tab == "sup" and mgr2.find_child("CompanionRow_" + mate, true, false) != null and mgr2.find_child("CompanionRow_" + hunter_id, true, false) == null and mate_name.text.contains(Foremen.companion_name(t, mate)),
+		"관리인 탭: 관리인 줄만 · 상세에 그 관리인")
+	var face: TextureRect = mgr2.detail.find_child("Art", true, false)
+	_check(face != null and face.texture != null and mgr2.detail.find_child("Stars", true, false).get_child_count() == Foremen.sup_star(t, mate)
+		and not mgr2.detail.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return (l as Label).text.begins_with("피로")),
+		"관리인 상세: ★ · 얼굴, 피로 없음")
+	# 어울리는 건물 카드를 누르면 바로 앉고, [빼기]면 쉼 → 카드 [모두 앉히기]
+	Foremen.unassign(t, mate)
+	mgr2.refresh()
+	await process_frame
+	var spots: Array[Node] = mgr2.detail.find_child("SupPlaces", true, false).find_children("SupPlace_*", "Button", true, false)
+	_check(not spots.is_empty(), "빈 손인 관리인: 어울리는 건물 카드 %d장" % spots.size())
+	if not spots.is_empty():
+		var seat_uid: int = int(String(spots[0].name).get_slice("_", 1))
+		await _press(spots[0])
+		await process_frame
+		_check(int(Foremen.assigned_building(t, mate).get("uid", 0)) == seat_uid and mgr2.visible and mgr2.detail.find_child("SupPost", true, false) != null, "건물 카드를 누름 → 바로 감독 · 창은 그대로")
+		await _press(mgr2.detail.find_child("SupOut", true, false))
+		await process_frame
+		_check(Foremen.assigned_building(t, mate).is_empty(), "[빼기] → 빈 손")
+		await _press(mgr2.find_child("SeatAll", true, false))
+		await process_frame
+		_check(not Foremen.assigned_building(t, mate).is_empty(), "[모두 앉히기] → 빈 손이 없음")
 	var sup_ids: Array[String] = CompanionCards.supervisor_ids(run, t)
 	_check(Foremen.sup_star(t, sup_ids[0]) >= Foremen.sup_star(t, sup_ids[-1]), "정렬: ★ 높은 순")
-	await _press(mgr2.detail.find_child("DetailStatus", true, false))
+	await _press(mgr2.foot.find_child("DetailStatus", true, false))
 	await process_frame
 	_check(menu.status.visible and menu.status.unit_id == mate and menu.status.find_child("AwakenBig", true, false) == null and not mgr2.visible
 		and menu.status.find_child("BackToPeople", true, false) != null,
@@ -1167,7 +1210,7 @@ func _test_lord_menu(scene: Control) -> void:
 	(mgr2.tables.hunter as CompanionTable).pick = hunter_id
 	mgr2.refresh()
 	await process_frame
-	var hunter_status: Button = mgr2.detail.find_child("DetailStatus", true, false)
+	var hunter_status: Button = mgr2.foot.find_child("DetailStatus", true, false)
 	if hunter_status != null:
 		await _press(hunter_status)
 		await process_frame
@@ -1199,7 +1242,7 @@ func _test_lord_menu(scene: Control) -> void:
 	_check(not menu.is_open(), "Esc → 창 · 동그라미 접힘")
 
 
-## 영주 메뉴 「동료」 = 카드 창 → 카드 = 장비창 (C-275)
+## 영주 메뉴 「동료」 = 카드 창 → 카드 = 오른쪽 상세, 무기 칸 = 상태창 · Tab으로 다섯 창
 func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> void:
 	print("[동료 카드 창 C-275]")
 	var menu: LordMenu = scene.lord_menu
@@ -1215,19 +1258,21 @@ func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> v
 	_check(not mgr.visible and menu.window.visible and menu.expanded() and tab.button_pressed and menu.window.find_child("Card_" + hunter_id, true, false) != null
 		and menu.window.find_child("Card_" + mate, true, false) == null, "큰 창을 연 채 「동료」 → 큰 창은 닫히고 카드 창, 관리인이 있어도 동료 탭부터")
 	_check(Rect2(Vector2.ZERO, Vector2(1152, 648)).encloses(_rect(menu.window)), "카드 창이 화면 안 (%s)" % _rect(menu.window))
-	var duty: OptionButton = menu.window.find_child("HunterDuty_" + hunter_id, true, false)
-	await _press(duty)
-	_check(not menu.status.visible and menu.window.visible, "낮 일 상자를 눌러도 장비창은 안 열림")
-	if duty.get_popup().visible:
-		duty.get_popup().hide()
-	await process_frame
 	await _press(menu.window.find_child("Card_" + hunter_id, true, false))
 	await process_frame
-	_check(menu.status.visible and not menu.window.visible and menu.status.unit_id == hunter_id and menu.status.mode == "weapon", "동료 카드 → 무기 고르기가 펼쳐진 장비창")
-	await _press(menu.item_buttons.companions)
+	var duty: Control = menu.window.find_child("HunterDuty_" + hunter_id, true, false)
+	_check(menu.window.visible and not menu.status.visible and duty != null, "동료 카드 → 같은 창 오른쪽에 그 사람 (낮 할 일 그림 단추)")
+	await _press(duty.find_child("Duty_lodge", true, false) if not (duty.find_child("Duty_lodge", true, false) as Button).disabled else duty.find_child("Duty_rest", true, false))
 	await process_frame
-	_check(menu.window.visible and not menu.status.visible, "장비창에서 「동료」 다시 → 카드 창")
-	await _press(menu.window.find_child("Card_" + hunter_id, true, false))
+	_check(not menu.status.visible and menu.window.visible, "낮 할 일을 눌러도 창은 그대로 (%s)" % run.duty_of(hunter_id))
+	run.set_duty(hunter_id, "rest")
+	await _press(menu.window.find_child("DetailGear_weapon", true, false))
+	await process_frame
+	_check(menu.status.visible and not menu.window.visible and menu.status.unit_id == hunter_id and menu.status.mode == "weapon", "무기 칸 → 무기 고르기가 펼쳐진 상태창")
+	await _press(menu.status.find_child("LordTab_companions", true, false))
+	await process_frame
+	_check(menu.window.visible and not menu.status.visible, "상태창에서 「동료」 탭 → 카드 창")
+	await _press(menu.window.find_child("DetailGear_weapon", true, false))
 	await process_frame
 	menu.status.back()
 	await process_frame
@@ -1241,14 +1286,18 @@ func _test_companion_cards(scene: Control, mate: String, hunter_id: String) -> v
 	if Units.exists(mate):
 		await _press(mate_card)
 		await process_frame
-		_check(menu.status.visible and menu.status.unit_id == mate and menu.status.mode == "info", "관리인 카드 → 상태창 정보")
+		await _press(menu.window.find_child("DetailStatus", true, false))
+		await process_frame
+		_check(menu.status.visible and menu.status.unit_id == mate and menu.status.mode == "info", "관리인 카드 → [상태창] → 상태창 정보")
 		await _press(menu.status.find_child("BackToPeople", true, false))
 		await process_frame
 		_check(menu.window.visible and (menu.window.find_child("CompTab_sup", true, false) as Button).button_pressed, "「◂ 목록으로」 → 보던 관리인 탭")
-	await _press(menu.item_buttons.companions)
-	await process_frame
-	_check(not menu.window.visible and menu.expanded(), "카드 창에서 「동료」 다시 → 창만 닫힘")
-	await _press(menu.item_buttons.companions)
+	for want: String in ["party", "inventory", "edicts", "status", "companions"]:  # Tab으로 다섯 창을 한 바퀴
+		await _key(KEY_TAB)
+		await process_frame
+		_check(menu.current == want, "Tab → %s" % want)
+	menu.close()
+	menu.open("companions")
 	await process_frame
 	_check((menu.window.find_child("CompTab_hunter", true, false) as Button).button_pressed and not run.menu_news().has("companions"), "다시 열면 동료 탭부터 · 새 동료 ● 사라짐")
 	menu.close()
@@ -1646,7 +1695,7 @@ func _test_fell(scene: Control) -> void:
 		for dy in range(-r, r + 1):
 			for dx in range(-r, r + 1):
 				var c: Vector2i = corner + Vector2i(dx, dy)
-				var clear_of_bar: bool = Rect2(330, 170, 400, 200).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(0.5, 0.5))) and Rect2(330, 170, 400, 200).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(2.5, 0.5)))  # 화면 가운데 (아래 바 · 도로 카드 줄 · 오른쪽 창을 피함, C-180)
+				var clear_of_bar: bool = Rect2(330, 170, 400, 150).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(0.5, 0.5))) and Rect2(330, 170, 400, 150).has_point(grid.global_position + grid.cell_to_screen(Vector2(c) + Vector2(2.5, 0.5)))  # 화면 가운데 (아래 바 · 도로 카드 줄 · 알림 줄 · 오른쪽 창을 피함, C-180)
 				if road_at.x < 0 and clear_of_bar and [0, 1, 2].all(func(i: int) -> bool: return ClearWork.can_road(t, c + Vector2i(i, 0)) and not ClearWork.is_road(t, c + Vector2i(i, 0))):
 					road_at = c
 	_check(road_at.x >= 0, "화면 안에 빈 땅 3칸 줄 (%s)" % road_at)
@@ -1911,15 +1960,14 @@ func _test_resident_manager(scene: Control) -> void:
 	var inside: bool = true
 	for row: Node in manager.rows.get_children():
 		var id: int = int(String(row.name).get_slice("_", 1))
-		for key: String in ["mood", "fatigue", "hunger"]:
+		for key: String in ["mood"]:
 			var cell: Control = row.find_child("RowBar_%s_%d" % [key, id], true, false)
 			var head: Control = manager.find_child("SortHead_" + key, true, false)
 			var bar: Control = cell.get_child(0)
-			aligned = aligned and absf(_rect(bar).get_center().x - _rect(head).get_center().x) <= 2.0
+			aligned = aligned and absf(_rect(bar).position.x - _rect(head).position.x) <= 2.0
 			inside = inside and _rect(manager._scroll).encloses(_rect(bar))
-		var go: Control = row.find_child("RowGo_%d" % id, true, false)
-		inside = inside and _rect(manager._scroll).encloses(_rect(go))
-	_check(aligned and inside, "모든 줄의 기분 · 피로 · 배고픔 막대가 칸 이름 아래 같은 세로줄 · ◎까지 표 칸 안 (C-107)")
+		inside = inside and _rect(row).end.x >= _rect(row.find_child("RowState_%d" % id, true, false)).end.x
+	_check(aligned and inside, "모든 줄의 기분 막대가 칸 이름 아래 같은 세로줄 · 상태까지 줄 안 (C-107)")
 	# 칸 폭 고정: 일터 글 길이 · 「★ 추천」 항목이 달라도 모든 줄의 칸 x · 폭이 같고, 머리글 칸이 바로 위 (C-107)
 	var columns_ok: bool = manager.rows.get_child_count() >= 4
 	# 한 줄의 일터 상자에 아주 긴 글 · 긴 항목을 넣음 (「벌목장 2/2」 vs 「식당 1/3」보다 훨씬 긴 경우)
@@ -1928,7 +1976,7 @@ func _test_resident_manager(scene: Control) -> void:
 	long_pick.text = "아주 아주 긴 이름의 일터 건물 3/3"
 	await process_frame
 	await process_frame
-	var cell_keys: Dictionary = {"RowJob": "SortHead_work", "RowSkill": "SortHead_skill", "RowBar_mood": "SortHead_mood", "RowBar_hunger": "SortHead_hunger", "RowHome": "SortHead_home", "RowGo": ""}
+	var cell_keys: Dictionary = {"RowJob": "SortHead_work", "RowSkill": "SortHead_skill", "RowBar_mood": "SortHead_mood", "RowState": "SortHead_care"}
 	for row: Node in manager.rows.get_children():
 		var id: int = int(String(row.name).get_slice("_", 1))
 		for prefix: String in cell_keys:
@@ -1940,7 +1988,7 @@ func _test_resident_manager(scene: Control) -> void:
 				columns_ok = columns_ok and absf(_rect(head_cell).position.x - _rect(cell).position.x) <= 0.5 and absf(head_cell.size.x - cell.size.x) <= 0.5
 		var job_cell: Control = row.find_child("Cell_RowJob_%d" % id, true, false)
 		columns_ok = columns_ok and absf(job_cell.size.x - ResidentManager._width("work")) <= 0.5
-	_check(columns_ok, "일터 글 길이가 달라도 모든 줄의 일터 · 솜씨 · 막대 · 집 · ◎ 칸이 같은 x · 같은 폭, 머리글이 바로 위 (C-107)")
+	_check(columns_ok, "일터 글 길이가 달라도 모든 줄의 일터 · 솜씨 · 막대 · 상태 칸이 같은 x · 같은 폭, 머리글이 바로 위 (C-107)")
 	# 솜씨순 (C-340): 같은 솜씨끼리 → 별 많은 순 → 이름순, 「—」 맨 아래 / 다시 누르면 묶음 안만 별 적은 순. 노는 사람도 제 묶음 안
 	for rev: bool in [false, true]:
 		await _press(manager.find_child("SortHead_skill", true, false))
@@ -2033,8 +2081,8 @@ func _test_resident_manager(scene: Control) -> void:
 			p.skills = saved[p.id][0]
 	scene.refresh()
 	await process_frame
-	# ◎: 창이 닫히고 카메라가 그 사람에게
-	await _press(manager.find_child("RowGo_%d" % int(book.people[0].id), true, false))
+	# 「지도에서 보기」: 창이 닫히고 카메라가 그 사람에게
+	await _press(manager.find_child("DetailGo", true, false))
 	await process_frame
 	scene.open_residents("")
 	scene.refresh()
@@ -2414,7 +2462,7 @@ func _test_seat_picker(scene: Control) -> void:
 		await process_frame
 		var move_row: Button = picker.find_child("Sup_" + sup_id, true, false)
 		var labels: Array = move_row.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
-		_check(labels.has("%s 감독 중 → 옮김" % TerritoryLogic.building_data(shop.id).display_name), "목록: 「○○ 감독 중 → 옮김」 (%s)" % [labels])
+		_check(labels.has("지금 %s" % TerritoryLogic.building_data(shop.id).display_name), "목록: 다른 곳을 맡은 관리인은 「지금 ○○」 (%s)" % [labels])
 		scene._opening_wait = 60.0  # 서장 완료 줄이 안내 줄을 덮지 않게 (0.5초마다 봄)
 		await _click(_rect(move_row).get_center())
 		await process_frame
@@ -2691,10 +2739,10 @@ func _test_dish_ui(scene: Control) -> void:
 	scene.refresh()
 	await process_frame
 	var amount: LineEdit = scene.side_box.find_child("TargetAmount", true, false)
-	var stew: CheckBox = scene.side_box.find_child("Menu_fish_stew", true, false)
+	var later: Label = scene.side_box.find_child("MenuLater2", true, false)
 	var day1: int = k.target(hall)
-	_check(amount != null and k.target_mode(hall) == "day1" and amount.text == str(day1) and scene.side_box.find_child("CraftRow", true, false) == null and stew != null and stew.disabled and stew.text.contains("🔒2레벨"),
-		"새 식당 창: 목표 1일치 (C-307) · 「만들 수」 없음 · 생선 스튜 🔒2레벨")
+	_check(amount != null and k.target_mode(hall) == "day1" and amount.text == str(day1) and scene.side_box.find_child("CraftRow", true, false) == null and scene.side_box.find_child("Menu_fish_stew", true, false) == null and later != null and later.text.contains("생선 스튜"),
+		"새 식당 창: 목표 1일치 (C-307) · 「만들 수」 없음 · 생선 스튜는 「2레벨에 열림」 줄에")
 	if amount == null:
 		return
 	await _press(scene.side_box.find_child("Target_max", true, false))
@@ -2706,10 +2754,10 @@ func _test_dish_ui(scene: Control) -> void:
 	await _press(scene.side_box.find_child("TargetMinus", true, false))
 	await _press(scene.side_box.find_child("TargetMinus", true, false))
 	_check(k.target(hall) == maxi(day1 - 5, 0), "「−」 두 번 → %d" % (day1 - 5))
-	var porridge: CheckBox = scene.side_box.find_child("Menu_porridge", true, false)
-	_check(porridge.button_pressed and not porridge.disabled, "1레벨 메뉴 귀리죽은 켜져 있음")
+	var porridge: Button = scene.side_box.find_child("Menu_porridge", true, false)
+	_check(Kitchen.menu_on(hall, "porridge") and porridge != null and not porridge.disabled, "1레벨 메뉴 귀리죽은 켜져 있음")
 	await _press(porridge)
-	_check(not Kitchen.menu_on(hall, "porridge") and not (scene.side_box.find_child("Menu_porridge", true, false) as CheckBox).button_pressed, "귀리죽 체크를 끄면 메뉴에서 빠짐")
+	_check(not Kitchen.menu_on(hall, "porridge"), "귀리죽 칸을 누르면 메뉴에서 빠짐")
 	await _press(scene.side_box.find_child("Menu_porridge", true, false))
 	_check(Kitchen.menu_on(hall, "porridge"), "다시 누르면 켜짐")
 	scene.selected_uid = int(made[1].uid)
@@ -2873,9 +2921,9 @@ func _test_shop(scene: Control) -> void:
 	var minute: float = scene.minute
 	await process_frame
 	_check(scene.minute == minute, "상점 화면이 열려 있는 동안 시계 멈춤")
-	var first: int = screen.index
-	await _press(screen.find_child("ShopNext", true, false))
-	_check(screen.index == (first + 1) % screen.entries().size(), "▶ → 다음 물건")
+	var next_card: Control = screen.find_child("Goods1", true, false)
+	await _click(next_card.get_global_rect().get_center())
+	_check(screen.index == 1, "선반 칸을 누르면 그 물건을 고름")
 	var potion: int = screen.entries().find(screen.entries().filter(func(e: Dictionary) -> bool: return e.id == "potion_small")[0])
 	screen.index = potion
 	screen.refresh()
@@ -2966,7 +3014,7 @@ func _test_dark_cart(scene: Control) -> void:
 	await process_frame
 
 
-## C-326: 공사 줄 ▲ ▼ 한 칸씩 (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
+## 공사 줄 [맨 위로] (진짜 클릭). 나무 하나 (corner)가 이미 줄에 있음. 끝나면 줄을 원래대로
 func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var kept: Array[Dictionary] = t.clear_jobs.duplicate()
 	var add := func(key: String, kind: String) -> void:
@@ -2994,14 +3042,17 @@ func _queue_moves(scene: Control, t: TerritoryLogic, corner: Vector2i) -> void:
 	var first: int = rows.size() - 4  # 나무 · 잔해 · 돌 × 3 · 잔해
 	_check(rows[first + 2].items.size() == 3, "돌 셋은 한 줄")
 	var box: Node = scene.side_box.find_child("WorkQueue", true, false)
-	_check((box.get_child(0).get_node("Up") as Button).disabled and (box.get_child(rows.size() - 1).get_node("Down") as Button).disabled, "맨 위 ▲ · 맨 아래 ▼는 못 누름")
-	await press.call(first + 3, "Up")
-	_check(keys.call() == [tree, "q_ruin", "q_ruin2", "q_r0", "q_r1", "q_r2"], "▲ → 돌 묶음 한 줄을 통째로 넘어 한 칸 위 (%s)" % [keys.call()])
-	await press.call(first + 2, "Down")
-	_check(keys.call() == [tree, "q_ruin", "q_r0", "q_r1", "q_r2", "q_ruin2"], "▼ → 한 칸 아래 (%s)" % [keys.call()])
-	await press.call(first + 2, "Up")
-	_check(keys.call() == [tree, "q_r0", "q_r1", "q_r2", "q_ruin", "q_ruin2"], "묶음 ▲ → 셋이 같이 (%s)" % [keys.call()])
-	(scene.side_box.find_child("WorkQueue", true, false).get_child(first + 1).get_child(0) as Button).pressed.emit()
+	_check((box.get_child(0).get_node("Top") as Button).disabled and not (box.get_child(rows.size() - 1).get_node("Top") as Button).disabled, "맨 윗줄만 [맨 위로]를 못 누름")
+	await press.call(first + 3, "Top")
+	_check(keys.call() == ["q_ruin2", tree, "q_ruin", "q_r0", "q_r1", "q_r2"], "[맨 위로] → 맨 앞 (%s)" % [keys.call()])
+	await press.call(first + 3, "Top")
+	_check(keys.call() == ["q_r0", "q_r1", "q_r2", "q_ruin2", tree, "q_ruin"], "묶음 [맨 위로] → 셋이 같이 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
+	await process_frame
+	_check(WorkSide._queue_rows(scene).size() == rows.size() + 2, "묶음 펼침 → 셋 다 한 줄씩")
+	await press.call(2, "Top")
+	_check(keys.call() == ["q_r2", "q_r0", "q_r1", "q_ruin2", tree, "q_ruin"] and WorkSide._queue_rows(scene).size() == rows.size() + 2, "펼친 묶음 안에서는 그 하나만 (%s)" % [keys.call()])
+	(scene.side_box.find_child("WorkQueue", true, false).get_child(0).get_child(0) as Button).pressed.emit()
 	await process_frame
 	_check(WorkSide._queue_rows(scene).size() == rows.size() + 2, "묶음 펼침 → 셋 다 한 줄씩")
 	await press.call(first + 1, "Down")
@@ -3056,62 +3107,72 @@ func _test_quest_board(scene: Control) -> void:
 		for spot: Vector2 in [box.position + Vector2(2, 2), box.end - Vector2(2, 2), box.get_center()]:
 			scene.close_selection()
 			await _click(grid.global_position + spot)
-			if not (scene.castle_selected and scene.castle_tab == "quests"):
+			if is_instance_valid(scene.quest_window):
+				scene.quest_window.close()
+				await process_frame
+				await process_frame
+			else:
 				ok = false
-		_check(ok, "%d단계: 게시판 끝까지 눌림 → [의뢰] 탭 (%s · %s)" % [stage, grid.lord_house_art(t), box])
-	var minute: float = scene.minute
-	var tabs: Control = scene.side_box.find_child("CastleTabs", true, false)
-	_check(tabs != null and qb.first_filled and scene.side_box.find_child("QuestNotes", true, false) != null and not scene.select_foot.visible, "[의뢰] 탭: 첫 쪽지가 바로 · 아래 [승급 의식] 단추는 없음")
-	var quest_tab: Button = scene.side_box.find_child("CastleTab_quests", true, false)
-	_check(quest_tab != null and quest_tab.text == ("의뢰 %d" % qb.note_count() if qb.note_count() > 0 else "의뢰"), "탭 이름 「의뢰 n」 = 걸린 쪽지 + 영입 쪽지 (%s)" % (quest_tab.text if quest_tab != null else "-"))
+				print("       안 열림 %s · 연 것: 영지민 %s · 마우스 밑 %s" % [spot, scene.get("selected_resident"), root.gui_get_hovered_control()])
+		_check(ok, "%d단계: 게시판 끝까지 눌림 → 의뢰 게시판 창 (%s · %s)" % [stage, grid.lord_house_art(t), box])
 	await _click(_cell(grid, Vector2(18.5, 18.5)))
-	_check(scene.castle_selected and scene.castle_tab == "house" and scene.select_foot.find_child("StageUpButton", true, false) != null and scene.side_box.find_child("CastleTabs", true, false) != null, "집을 누르면 [영주 집] 탭 (탭 줄은 보임)")
-	await _press(scene.side_box.find_child("CastleTab_quests", true, false))
-	_check(scene.castle_tab == "quests" and scene.side_box.find_child("QuestCount", true, false) != null, "탭 단추 [의뢰] → 의뢰 탭")
+	var quest_tab: Button = scene.side_box.find_child("CastleTab_quests", true, false)
+	_check(scene.castle_selected and scene.select_foot.find_child("StageUpButton", true, false) != null and quest_tab != null and qb.first_filled, "집을 누르면 영주 집 창 + [의뢰] 단추 · 첫 쪽지는 이미 붙음")
+	_check(quest_tab.text == ("의뢰 %d" % qb.note_count() if qb.note_count() > 0 else "의뢰"), "단추 이름 「의뢰 n」 = 걸린 쪽지 + 영입 쪽지 (%s)" % quest_tab.text)
+	await _press(quest_tab)
+	await process_frame
+	_check(is_instance_valid(scene.quest_window) and scene.windows_up(), "[의뢰] → 게시판 창")
+	var board: QuestWindow = scene.quest_window
+	var minute: float = scene.minute
+	await process_frame
+	await process_frame
+	_check(scene.minute == minute, "게시판 창이 열려 있는 동안 시계 멈춤")
 	# 가져오기 쪽지를 하나 걸고 받기
 	qb.offers.clear()
 	qb.offers.append(qb._make(QuestBoard.data("lodge_hide"), t.rng))
 	qb.offers.append(qb._make(QuestBoard.data("wolf_pack"), t.rng))
 	qb.offers.append(qb._make(QuestBoard.data("hungry_meat"), t.rng))
-	scene.refresh()
-	await process_frame
-	await process_frame
-	var uid: int = int(qb.offers[0].uid)
-	await _press(scene.side_box.find_child("Accept_%d" % uid, true, false))
-	_check(qb.active.size() == 1 and scene.side_box.find_child("Active_%d" % uid, true, false) != null, "[받기] → 받은 의뢰 줄 (%d)" % qb.active.size())
-	var count: Label = scene.side_box.find_child("QuestCount", true, false)
-	_check(count != null and count.text == "받은 의뢰 1 / 2", "받은 의뢰 1 / 2 (%s)" % (count.text if count != null else "-"))
 	t.items["hide"] = 0
-	scene.refresh()
+	var uid: int = int(qb.offers[0].uid)
+	board.pick("offer:%d" % uid)
 	await process_frame
-	var give: Button = scene.side_box.find_child("TurnIn_%d" % uid, true, false)
-	var row: Control = scene.side_box.find_child("Active_%d" % uid, true, false)
-	_check(give != null and give.disabled and row != null and _has_text(row, "가죽 모자람"), "가죽이 없으면 [넘기기] 꺼짐 · 까닭이 줄 아래 글로")
-	# 가득: [받기]가 회색 + 빨간 글
-	var second: int = int(qb.offers[0].uid)
-	await _press(scene.side_box.find_child("Accept_%d" % second, true, false))
+	await process_frame
+	_check(_texts_of(board).replace("\n", " ").contains(String(QuestBoard.data("lodge_hide").where)), "자세히: 어디서 하는지")
+	await _press(board.find_child("Accept_%d" % uid, true, false))
+	await process_frame
+	_check(qb.active.size() == 1 and board.find_child("Active_%d" % uid, true, false) != null and board.picked == "active:%d" % uid, "[받기] → 받은 의뢰 자리로 (%d)" % qb.active.size())
+	var count: Label = board.find_child("QuestCount", true, false)
+	_check(count != null and count.text == "받은 의뢰 1 / 2", "받은 의뢰 1 / 2 (%s)" % (count.text if count != null else "-"))
+	var give: Button = board.find_child("TurnIn_%d" % uid, true, false)
+	_check(give != null and give.disabled and _has_text(board, "가죽 모자람") and board.find_child("Mat_hide", true, false) != null, "가죽이 없으면 [넘기기] 꺼짐 · 까닭 · 얻는 곳")
+	# 키보드: 방향키로 쪽지, Enter로 받기
+	await _key(KEY_DOWN)
+	await _key(KEY_RIGHT)
+	await process_frame
+	_check(board.picked.begins_with("offer:"), "방향키 ↓ → 로 쪽지 고르기 (%s)" % board.picked)
+	var second: int = int(board.picked.get_slice(":", 1))
+	await _key(KEY_ENTER)
 	await process_frame
 	var third: int = int(qb.offers[0].uid)
-	var full: Button = scene.side_box.find_child("Accept_%d" % third, true, false)
-	var note: Control = scene.side_box.find_child("Note_%d" % third, true, false)
-	_check(qb.active.size() == 2 and full != null and full.disabled and note != null and _has_text(note, "받은 의뢰가 가득 (2개)"), "가득이면 [받기] 회색 + 그 줄 아래 「받은 의뢰가 가득 (2개)」")
-	# 글이 안 겹침 (1152×648): 쪽지 안의 [받기]와 글 상자
-	var clash: bool = false
-	for label: Node in note.find_children("*", "Label", true, false):
-		if (label as Label).get_global_rect().grow(-1.0).intersects(full.get_global_rect()):
-			clash = true
-	_check(not clash and note.get_global_rect().size.x <= scene.select_scroll.get_global_rect().size.x + 1.0, "쪽지의 [받기]와 글이 안 겹침 · 창 너비 안")
+	await _press(board.find_child("Note_%d" % third, true, false))
+	await process_frame
+	var full: Button = board.find_child("Accept_%d" % third, true, false)
+	_check(qb.active.size() == 2 and full != null and full.disabled and _has_text(board, "받은 의뢰가 가득 (2개)"), "Enter로 받음 · 가득이면 [받기] 회색 + 「받은 의뢰가 가득 (2개)」")
+	# 창 안에 다 들어옴 (1152×648)
+	var panel: Rect2 = (board.find_child("QuestPanel", true, false) as Control).get_global_rect()
+	_check(root.get_visible_rect().encloses(panel) and board.find_children("*", "Button", true, false).all(func(x: Node) -> bool: return panel.grow(1.0).encloses((x as Control).get_global_rect())), "1152×648: 쪽지 · 단추가 모두 창 안 (%s)" % panel)
 	t.items["hide"] = 5
-	scene.refresh()
+	board.pick("active:%d" % uid)
 	await process_frame
 	await process_frame
 	var gold: int = t.gold
-	await _press(scene.side_box.find_child("TurnIn_%d" % uid, true, false))
+	await _press(board.find_child("TurnIn_%d" % uid, true, false))
 	_check(qb.active.size() == 1 and t.gold == gold + QuestRewards.row(1).gold and int(t.items.get("hide", 0)) == 0, "[넘기기] → 가죽 −5 · 💀1 기본 금화 (C-141)")
 	# 포기: 확인 창 [예]일 때만
+	board.pick("active:%d" % second)
 	await process_frame
 	await process_frame
-	await _press(scene.side_box.find_child("GiveUp_%d" % second, true, false))
+	await _press(board.find_child("GiveUp_%d" % second, true, false))
 	await process_frame
 	var ask: Control = root.find_child("ConfirmPanel", true, false)
 	_check(ask != null and qb.active.size() == 1, "[포기] → 확인 창 (아직 안 빠짐)")
@@ -3120,33 +3181,58 @@ func _test_quest_board(scene: Control) -> void:
 		await _click(yes.global_position + yes.size / 2.0)
 		await process_frame
 	_check(qb.active.is_empty() and qb.failed_count >= 1, "[예] → 받은 의뢰에서 빠짐")
-	# 보상 받을 것이 있으면 탭 이름 앞에 붉은 점
+	# 영입 쪽지: 두 길을 나란히, 고른 길로 받기
+	var was_offer: Dictionary = qb.recruit_offer
+	var was_active: Dictionary = qb.recruit_active
+	qb.recruit_active = {}
+	qb.recruit_offer = {"id": "rc_tamer", "name": "은퇴한 조련사", "uid": 9001}
+	board.pick("recruit")
+	await process_frame
+	await process_frame
+	_check(board.find_child("RecruitNote", true, false) != null and board.find_child("RecruitPath_easy", true, false) != null and board.find_child("RecruitAccept_easy", true, false) != null, "영입 쪽지: 수배서 · 두 길")
+	await _press(board.find_child("RecruitPath_hard", true, false))
+	await process_frame
+	_check(board.path == "hard" and board.find_child("RecruitAccept_hard", true, false) != null, "어려운 부탁을 고름")
+	qb.recruit_offer = was_offer
+	qb.recruit_active = was_active
+	# 보상 받을 것이 있으면 단추 이름 앞에 붉은 점
 	qb.offers.clear()
 	qb.offers.append(qb._make(QuestBoard.data("wolf_pack"), t.rng))
 	qb.accept(int(qb.offers[0].uid))
-	qb.on_night({"wolf": 3}, 0, 0, 0, 0)
+	qb.on_night({"wolf": 3}, 0, 0, 0)
+	board.close()
+	await process_frame
+	await process_frame
+	scene.select_castle()
 	scene.refresh()
 	await process_frame
 	quest_tab = scene.side_box.find_child("CastleTab_quests", true, false)
-	_check(quest_tab != null and quest_tab.text.begins_with("● ") and scene.side_box.find_child("Claim_%d" % int(qb.active[0].uid), true, false) != null, "끝난 의뢰 → 탭에 붉은 점 · [보상 받기]")
-	await _press(scene.side_box.find_child("Claim_%d" % int(qb.active[0].uid), true, false))
-	_check(qb.active.is_empty(), "[보상 받기] → 끝")
-	_check(scene.minute >= minute and not scene.windows_up(), "가운데 창이 아니라 시계는 안 멈춤")
-	# 쌓기 줄 「📌 새 부탁이 붙었습니다」 → 누르면 [의뢰] 탭
+	_check(quest_tab != null and quest_tab.text.begins_with("● "), "끝난 의뢰 → 단추에 붉은 점")
+	scene.select_castle_quests()
+	await process_frame
+	await process_frame
+	board = scene.quest_window
+	await _press(board.find_child("Claim_%d" % int(qb.active[0].uid), true, false))
+	_check(qb.active.is_empty(), "처음부터 끝난 것을 고름 · [보상 받기] → 끝")
+	await _key(KEY_ESCAPE)
+	await process_frame
+	_check(not is_instance_valid(scene.quest_window) and not scene.windows_up(), "Esc → 창 닫힘")
+	# 쌓기 줄 「📌 새 부탁이 붙었습니다」 → 누르면 게시판 창
 	scene.close_selection()
 	qb.fresh = true
 	_check(scene.tabs.urgent_items().any(func(it: Dictionary) -> bool: return it.has("quests") and String(it.text) == QuestBoard.NEW_LINE), "쌓기 줄에 「%s」" % QuestBoard.NEW_LINE)
 	scene.tabs._urgent_item = {"text": QuestBoard.NEW_LINE, "tab": "", "quests": true}
 	scene.tabs._on_urgent()
 	await process_frame
-	_check(scene.castle_selected and scene.castle_tab == "quests" and not qb.fresh and not scene.tabs.urgent_items().any(func(it: Dictionary) -> bool: return it.has("quests")), "누르면 [의뢰] 탭 · 본 뒤엔 줄이 사라짐")
+	_check(is_instance_valid(scene.quest_window) and not qb.fresh and not scene.tabs.urgent_items().any(func(it: Dictionary) -> bool: return it.has("quests")), "누르면 게시판 창 · 본 뒤엔 줄이 사라짐")
 	var esc := InputEventAction.new()
 	esc.action = "ui_cancel"
 	esc.pressed = true
 	Input.parse_input_event(esc)
 	await process_frame
 	await process_frame
-	_check(not scene.castle_selected, "Esc → 창 닫힘")
+	_check(not is_instance_valid(scene.quest_window), "Esc → 창 닫힘")
+	scene.close_selection()
 	t.day = keep_day
 	t.stage = keep_stage
 	qb.built_before = was_built
@@ -3215,7 +3301,7 @@ func _test_storage(scene: Control) -> void:
 	await _press(side.find_child("StoreTab_storage", true, false))
 	await process_frame
 	var w: StorageWindow = scene.storage_screen
-	_check(is_instance_valid(w) and w.tab == "keep" and w.find_child("Cell_wood", true, false) != null, "[창고] 탭 → 창고 창 [보관] · 나무 칸")
+	_check(is_instance_valid(w) and w.find_child("Cell_wood", true, false) != null, "[창고] 탭 → 창고 창 · 나무 칸")
 	if not is_instance_valid(w):
 		return
 	var gs: Node = root.get_node("GameState")
@@ -3225,10 +3311,10 @@ func _test_storage(scene: Control) -> void:
 	await process_frame
 	await process_frame
 	_check(scene.minute == minute, "창고 창이 열려 있는 동안 시계 멈춤")
-	_check(w.find_child("StorageTab_building", true, false) == null and w.find_child("StorageTab_drop", true, false) != null and (w.find_child("StorageTitle", true, false) as Label).text == "창고", "탭 둘 (보관 · 버리기) · 머리 「창고」")
+	_check(w.find_child("StorageFilter_all", true, false) != null and w.find_child("StorageFilter_wood", true, false) != null and (w.find_child("StorageTitle", true, false) as Label).text == "창고", "그림 탭 (전체 · 나무 …) · 머리 「창고」")
 	(w.find_child("Cell_wood", true, false) as Button).pressed.emit()
 	await process_frame
-	_check(w.tab == "drop" and w.picked == "wood", "칸을 누르면 [버리기] 탭으로, 그 칸이 골라진 채")
+	_check(w.picked == "wood" and (w.find_child("PickedName", true, false) as Label).text == "나무", "칸을 누르면 오른쪽 종이에 그 자원")
 	(w.find_child("Drop10", true, false) as Button).pressed.emit()
 	await process_frame
 	var wood0: int = t.logistics.stock("wood")  # 앞 단계에서 흐른 시간만큼 나무가 다를 수 있음 → 누르기 직전 값과 비교
@@ -3248,7 +3334,7 @@ func _test_storage(scene: Control) -> void:
 	TownWindows.open_storage(scene)
 	await process_frame
 	w = scene.storage_screen
-	_check(is_instance_valid(w) and w.tab == "drop", "보관함 · I 키 → 마지막에 본 탭")
+	_check(is_instance_valid(w) and w.picked == "wood", "보관함 · I 키 → 마지막에 본 자원")
 	if is_instance_valid(w):
 		w.close()
 	await process_frame
@@ -3400,6 +3486,7 @@ func _building_window_numbers(scene: Node) -> void:
 		t.next_uid += 1
 		made.append(t.buildings[-1])
 	var seen: Dictionary = {}
+	scene.set_pref("building_more", true)  # 기능 줄 · 효율 · 유지비는 「자세히」를 펴야 보임
 	for b: Dictionary in made:
 		scene.side_view = ""
 		scene.castle_selected = false
@@ -3410,6 +3497,7 @@ func _building_window_numbers(scene: Node) -> void:
 		seen[String(b.id)] = [_texts_of(scene.side_box), scene.side_box.find_child("BuildingNumbers", true, false) != null]
 	var hospital: String = seen.herb_hut[0]
 	var first: String = TerritoryLogic.building_data("herb_hut").tooltip[0]
+	scene.set_pref("building_more", false)
 	_check(hospital.contains("•\n" + first) and hospital.contains("전체 효율") and hospital.contains("유지비 금화 4/일"), "병원 창: 기능 줄 · 전체 효율 · 유지비 금화 4/일")
 	_check(not String(seen.lumber_yard[0]).contains("유지비") and String(seen.lumber_yard[0]).contains("전체 효율") and not String(seen.lumber_yard[0]).contains("칸 하나가"), "벌목장 창: 효율만 (유지비 없음 · 「칸 하나가」 줄 없음)")
 	_check(not String(seen.statue[0]).contains("전체 효율"), "조각상 창: 전체 효율 없음")
@@ -3560,44 +3648,39 @@ func _test_hunter_side(scene: Control, hunter_id: String) -> void:
 	scene.select_person("h:" + hunter_id)
 	await process_frame
 	await process_frame
-	_check(scene.side_view == "hunter:" + hunter_id and scene.select_panel.visible and not mgr.visible and scene.side_box.find_child("HunterTab_work", true, false) != null
-		and scene.side_box.find_child("HunterTab_skill", true, false) != null and scene.side_box.find_child("HunterTab_story", true, false) != null and scene.side_box.find_child("HunterParty", true, false) != null,
-		"이어서 동료 → 같은 오른쪽 창에서 동료 내용 (탭 3 · 파티 버튼), 큰 창은 안 뜸")
+	_check(scene.side_view == "hunter:" + hunter_id and scene.select_panel.visible and not mgr.visible and scene.side_box.find_child("Fold_mate_more", true, false) != null
+		and scene.select_foot.find_child("HunterParty", true, false) != null,
+		"이어서 동료 → 같은 오른쪽 창에서 동료 내용 (「자세히」 · 파티 버튼), 큰 창은 안 뜸")
 	_check(scene.people._selected_key == "h:" + hunter_id, "지도 위 고른 표시가 그 동료에 (%s)" % scene.people._selected_key)
-	var duty: OptionButton = scene.side_box.find_child("HunterDuty_" + hunter_id, true, false) as OptionButton
-	var target: int = -1
-	if duty != null:
-		for i in duty.item_count:
-			if i != duty.selected and not duty.is_item_disabled(i):
-				target = i
-				break
-	if target >= 0:
-		duty.item_selected.emit(target)
-		await process_frame
-		_check(run.duty_of(hunter_id) == String(RunState.DUTIES[target][0]), "「일 · 집」에서 낮 일을 바꾸면 런 값이 바뀜 (큰 창 · 파티 창과 같은 값: %s)" % run.duty_of(hunter_id))
-		run.set_duty(hunter_id, "rest")
-	else:
-		_check(duty != null, "낮 일 고르기 상자")
-	var party: Button = scene.side_box.find_child("HunterParty", true, false) as Button
+	var duty: Control = scene.side_box.find_child("HunterDuty_" + hunter_id, true, false) as Control
+	_check(duty != null, "낮 할 일 그림 단추")
+	for entry: Array in RunState.DUTIES:
+		var choice: Button = duty.find_child("Duty_" + String(entry[0]), true, false) as Button
+		if String(entry[0]) != run.duty_of(hunter_id) and not choice.disabled:
+			choice.pressed.emit()
+			await process_frame
+			_check(run.duty_of(hunter_id) == String(entry[0]), "낮 할 일을 바꾸면 런 값이 바뀜 (동료 창과 같은 값: %s)" % run.duty_of(hunter_id))
+			run.set_duty(hunter_id, "rest")
+			scene.refresh()
+			await process_frame
+			break
+	var party: Button = scene.select_foot.find_child("HunterParty", true, false) as Button
 	if party != null and not party.disabled:
 		var was: bool = run.hunter_party_ids().has(hunter_id)
 		await _press(party)
 		await process_frame
 		_check(run.hunter_party_ids().has(hunter_id) != was, "파티 버튼 → 파티에 넣기 · 빼기")
 		run.party_toggle(hunter_id)
-	for tab: String in ["skill", "story"]:
-		var button: Button = scene.side_box.find_child("HunterTab_" + tab, true, false) as Button
-		if button != null:
-			await _press(button)
-			await process_frame
-	_check(scene.hunter_tab == "story" and scene.side_box.find_child("HunterWins", true, false) != null or scene.side_box.find_child("HunterNoStory", true, false) != null, "「사연」 탭 (함께 이긴 전투 또는 「아직 들려준 이야기가 없어요」)")
+	await _press(scene.side_box.find_child("Fold_mate_more", true, false))
+	await process_frame
+	_check(scene.pref("mate_more", false) and scene.side_box.find_child("HunterWins", true, false) != null or scene.side_box.find_child("HunterNoStory", true, false) != null, "「자세히」에 사연 (함께 이긴 전투 또는 「아직 들려준 이야기가 없어요」)")
 	scene.select_person("p:%d" % int(p.id))
 	await process_frame
 	scene.select_person("h:" + hunter_id)
 	await process_frame
-	_check(scene.hunter_tab == "story" and scene.resident_tab != "story", "탭 기억은 영지민과 따로 (마지막 본 「사연」)")
-	scene.hunter_tab = "work"
-	var back: Button = scene.side_box.find_child("HunterBack", true, false) as Button
+	_check(scene.pref("mate_more", false) and not scene.pref("resident_more", false), "펼침 기억은 영지민과 따로")
+	scene.set_pref("mate_more", false)
+	var back: Button = scene.select_foot.find_child("HunterBack", true, false) as Button
 	if back != null:
 		await _press(back)
 		await process_frame
@@ -3672,6 +3755,7 @@ func _building_text_trim(scene: Node) -> void:
 	t.buildings.append(hut)
 	var seen: Array[String] = []
 	var one_line: Array[bool] = []
+	scene.set_pref("building_more", true)  # 기능 줄은 「자세히」 안
 	for level in [1, 2, 3]:
 		hut.level = level
 		scene.side_view = ""
@@ -3684,13 +3768,13 @@ func _building_text_trim(scene: Node) -> void:
 		seen.append(text)
 		var want: String = "하루 사혈 %d명 · 가볍게 혈액량 −20 · 기분 +2" % (t.rules.checkup_slots[level - 1] + t.research.effect("clinic_checkup_plus"))
 		var hit: Array = scene.side_box.find_children("*", "Label", true, false).filter(func(l: Label) -> bool: return l.text == want)
-		one_line.append(not hit.is_empty() and (hit[0] as Label).get_line_count() == 1)
+		one_line.append(not hit.is_empty() and (hit[0] as Label).get_line_count() <= 2)
 	var first: String = seen[0]
 	_check(not first.contains("차면") and not first.contains("사실은") and not first.contains("의심 안 오름") and not first.contains(">") and not first.contains("(2레벨") and first.contains("영지민에게 사혈 치료를 하고 피를 얻음"),
 		"치료소 창: 「차면」 · 「사실은」 · 「의심 안 오름」 · 「>」 · 「(2레벨」 없음")
-	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 n명 · 가볍게 혈액량 −20 · 기분 +2」가 한 줄 (%s)" % [one_line])
+	_check(one_line == [true, true, true], "1 · 2 · 3레벨 「하루 사혈 n명 · 가볍게 혈액량 −20 · 기분 +2」가 두 줄 안 (%s)" % [one_line])
 	t.buildings.erase(hut)
-	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 한 줄에 들어감 (낱말 중간에서 안 끊김)
+	var wrapped: Array[String] = []  # 1152×648: 나눈 줄마다 두 줄 안에 들어감 (창이 좁아져 한 줄 → 두 줄)
 	for id: String in ["tavern", "hunting_lodge", "storehouse", "lord_statue", "alchemy_lab", "castle_gate", "training_yard", "herb_hut", "canteen", "mill", "smelter", "smokehouse", "mana_grinder"]:
 		var bb: Dictionary = {"uid": t.next_uid, "id": id, "pos": corner, "days_left": 0, "assigned": "", "level": 1, "upgrading": false, "build_min": 0.0, "work_min": 0.0, "need": {}, "cost": {}}
 		t.next_uid += 1
@@ -3704,10 +3788,11 @@ func _building_text_trim(scene: Node) -> void:
 		if feats != null:
 			for line: Node in feats.get_children():
 				var body: Label = line.get_child(1)
-				if body.get_line_count() != body.text.split("\n").size():
+				if body.get_line_count() > body.text.split("\n").size() * 2:
 					wrapped.append("%s: %s (%d줄)" % [id, body.text.replace("\n", " / "), body.get_line_count()])
 		t.buildings.erase(bb)
-	_check(wrapped.is_empty(), "1152×648 건물 창: 나눈 줄마다 한 줄 %s" % [wrapped])
+	_check(wrapped.is_empty(), "1152×648 건물 창: 나눈 줄마다 두 줄 안 %s" % [wrapped])
+	scene.set_pref("building_more", false)
 	# 대련장 2레벨: 「자리 3」 · 이어지는 줄은 점 없이 같은 글 칸
 	var yard_rows: Array[PackedStringArray] = WorkReport.tip_rows(t, TerritoryLogic.building_data("training_yard"), 2)
 	var joined: Array = yard_rows.map(func(r: PackedStringArray) -> String: return "\n".join(r))
@@ -3755,8 +3840,8 @@ func _upgrade_box(scene: Node) -> void:
 	var needs: Node = scene.side_box.find_child("UpgradeNeeds", true, false)
 	var g: String = _texts_of(gains) if gains != null else ""
 	var n: String = _texts_of(needs) if needs != null else ""
-	_check(g.contains("2레벨이 되면") and g.contains("−6 / 시간") and g.contains("−7 / 시간") and g.contains("+2") and g.contains("+5") and g.contains("금화 1 / 일") and not g.contains("사는 사람"),
-		"오두막: 「2레벨이 되면」 잠 회복 −6 → −7 · 기분 +2 → +5 · 유지비 금화 1 / 일 · 안 바뀌는 사는 사람은 없음 (%s)" % g.replace("\n", " | "))
+	_check((scene.side_box.find_child("Fold_building_next", true, false) as Button).text.contains("2레벨로 올리면") and g.contains("−6 / 시간") and g.contains("−7 / 시간") and g.contains("+2") and g.contains("+5") and g.contains("금화 1 / 일") and not g.contains("사는 사람"),
+		"오두막: 「2레벨로 올리면」 잠 회복 −6 → −7 · 기분 +2 → +5 · 유지비 금화 1 / 일 · 안 바뀌는 사는 사람은 없음 (%s)" % g.replace("\n", " | "))
 	var grid: GridContainer = scene.side_box.find_child("UpgradeGains", true, false)
 	var last_name: String = (grid.get_child(grid.get_child_count() - 4) as Label).text if grid != null else ""
 	_check(last_name == "유지비", "유지비는 「n레벨이 되면」 맨 아랫줄 (%s)" % last_name)

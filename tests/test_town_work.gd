@@ -84,14 +84,14 @@ func _test_logistics() -> void:
 	t.plank = 0  # _flat의 판자 · 벽돌 200 (상한 밖)
 	t.brick = 0
 	var lg: Logistics = t.logistics
-	_check(lg.capacity("wood") == 40 and lg.capacity("plank") == 20 and lg.capacity("ore") == 10 and lg.capacity("steel") == 10 and lg.capacity("grain") == 30,
-		"영주 집 기본 상한: 나무 40 · 판자 20 · 철광석 · 강철 10 · 곡식 30")
+	_check(lg.capacity("wood") == 150 and lg.capacity("stone") == 120 and lg.capacity("plank") == 40 and lg.capacity("ore") == 20 and lg.capacity("steel") == 20 and lg.capacity("grain") == 60,
+		"영주 집 기본 상한: 나무 150 · 돌 120 · 판자 40 · 철광석 · 강철 20 · 곡식 60")
 	var store := _put_building(t, "storehouse", Vector2i(0, 20))
-	_check(lg.capacity("wood") == 100 and lg.capacity("plank") == 50 and lg.capacity("ore") == 30 and lg.capacity("grain") == 60, "창고 1채: 나무 +60 · 판자 +30 · 철광석 +20 · 곡식 +30")
+	_check(lg.capacity("wood") == 210 and lg.capacity("plank") == 70 and lg.capacity("ore") == 40 and lg.capacity("grain") == 90, "창고 1채: 나무 +60 · 판자 +30 · 철광석 +20 · 곡식 +30")
 	store.level = 2
-	_check(lg.capacity("wood") == 190 and lg.capacity("plank") == 95 and t.home_name(store) == "중형 창고", "중형 창고: 나무 +150 · 판자 +75 (C-190, %d · %d)" % [lg.capacity("wood"), lg.capacity("plank")])
+	_check(lg.capacity("wood") == 300 and lg.capacity("plank") == 115 and t.home_name(store) == "중형 창고", "중형 창고: 나무 +150 · 판자 +75 (C-190, %d · %d)" % [lg.capacity("wood"), lg.capacity("plank")])
 	store.level = 3
-	_check(lg.capacity("wood") == 280 and t.home_name(store) == "대형 창고" and t.home_name(store, 1) == "창고", "대형 창고: 나무 +240 (%d)" % lg.capacity("wood"))
+	_check(lg.capacity("wood") == 390 and t.home_name(store) == "대형 창고" and t.home_name(store, 1) == "창고", "대형 창고: 나무 +240 (%d)" % lg.capacity("wood"))
 	store.level = 2
 	store.level = 1
 	# 생산 → 바로 자원
@@ -113,8 +113,8 @@ func _test_logistics() -> void:
 	lg.discard("wood", 10)
 	_check(not lg.overflowing() and lg.incoming.is_empty(), "버리면 넘침이 풀림")
 	t.demolish(store.uid)
-	_check(lg.capacity("wood") == 40 and lg.overflowing(), "창고를 철거하면 상한이 줄어 넘침")
-	lg.discard("wood", t.wood - 40)
+	_check(lg.capacity("wood") == 150 and lg.overflowing(), "창고를 철거하면 상한이 줄어 넘침")
+	lg.discard("wood", t.wood - 150)
 	# 원료 없음
 	var mill := _put_building(t, "sawmill", Vector2i(8, 0))
 	t.wood = 1
@@ -276,6 +276,25 @@ func _test_keep_filled() -> void:
 	_check(lg.keep_of("plank") == 30, "∞를 끄면 30으로")
 	lg.set_craft_goal(first, 0)
 	_check(lg.stop_reason(first) == "order" and lg.craft_badge(first) == "0" and lg.craft_status(first) == "채울 수 0 — 정해야 일합니다", "0 = 안 만듦")
+	# 방앗간도 같음: 새로 지으면 30, 옛 저장의 주문은 버리고 30
+	t = _flat()
+	lg = t.logistics
+	var mill := _built(t, "mill", Vector2i(8, 0))
+	lg.new_craft(mill)
+	t.book.set_job(t.book.people[0], "gather", mill.uid)
+	t.food = 999
+	t.gain("grain", 20)
+	t.gain("flour", 29)
+	_check(lg.is_keep(mill) and not mill.has("craft") and lg.keep_of("flour") == 30 and lg.craft_badge(mill) == "29/30" and lg.stop_reason(mill) == "", "새 방앗간: 정하지 않아도 30까지 (%s)" % lg.craft_badge(mill))
+	_hours(t, 3)
+	_check(t.amount_of("flour") == 30 and lg.stop_reason(mill) == "order", "29 → 30에서 멈춤 (%d)" % t.amount_of("flour"))
+	for craft: Dictionary in [{"mode": "count", "goal": 0, "done": 0}, {"mode": "loop", "goal": 0, "done": 3}]:
+		var old: Dictionary = JSON.parse_string(JSON.stringify(t.to_dict()))
+		for b: Dictionary in old.buildings:
+			b["craft"] = craft
+		var back := TerritoryLogic.from_dict(t.map, t.rules, old)
+		var again: Dictionary = back.buildings.filter(func(b: Dictionary) -> bool: return b.id == "mill")[0]
+		_check(back.logistics.keep_of("flour") == 30 and not again.has("craft") and back.logistics.craft_badge(again) == "✓", "옛 저장 (주문 %s %d)도 30" % [craft.mode, craft.goal])
 	# 상한이 30보다 작음
 	t = _keep_yard(1)
 	lg = t.logistics
@@ -332,9 +351,9 @@ func _test_magic_materials() -> void:
 	var t := _flat()
 	_real_cellar(t)
 	t.rules.critical_per_efficiency = 0.0
-	_check(t.logistics.capacity("mana_ore") == 10 and Goods.title("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 10 (영주 집) · 「마법」 묶음 · 이름")
+	_check(t.logistics.capacity("mana_ore") == 20 and Goods.title("mana_ore") == "마석 원석" and t.logistics.group_of("arcane_ink") == "magic" and Logistics.BAR_GROUPS.has("magic"), "마석 원석: 상한 20 (영주 집) · 「마법」 묶음 · 이름")
 	_put_building(t, "storehouse", Vector2i(16, 0))
-	_check(t.logistics.capacity("moon_herb") == 30, "창고 1레벨: 마법 재료 상한 +20 (%d)" % t.logistics.capacity("moon_herb"))
+	_check(t.logistics.capacity("moon_herb") == 40, "창고 1레벨: 마법 재료 상한 +20 (%d)" % t.logistics.capacity("moon_herb"))
 	t.gain("mana_ore", 6)
 	_check(t.logistics.stock("mana_ore") == 6 and t.items.get("mana_ore", 0) == 0 and t.logistics.group_rows("magic") == ["mana_ore"], "밤에 얻은 마석 원석은 창고로 (펼침 목록에 그 줄만)")
 	var grinder := _put_building(t, "mana_grinder", Vector2i(0, 0))

@@ -77,7 +77,7 @@ func _test_bases() -> void:
 	_check(not night.pin_here().is_empty(), "[지나간다]: 거점 핀은 늘 있음")
 	_stand(night, "w_t16")
 	night.walked.clear()  # 의뢰 자리까지 걸은 길 (절반)이 섞이지 않게
-	_check(night.nearest_home("w_t16") == "w_t14" and night.home_minutes() == 60, "밤 끝은 가장 가까운 성 · 열린 거점 (16칸에서 거점 ②까지 1시간)")
+	_check(night.nearest_home("w_t16") == "w_t14" and night.home_minutes() == 40, "밤 끝은 가장 가까운 성 · 열린 거점 (16칸에서 거점 ②까지 40분)")
 	night.go_home()
 	_check(night.returned and night.site == "w_t14", "[귀환] → 가까운 거점에서 밤 끝 (포탈로 성에)")
 	# 선물 · 짧은 전투 (20칸)

@@ -110,7 +110,7 @@ func _test_sight() -> void:
 	var night: NightMapLogic = _night(5)
 	night.no_fog = true
 	night.flags["seen:n_t9"] = true
-	_check(not night.site_visible("n_t9") and not night.site_visible("n_t8") and night.site_visible("n_t7"), "가 본 바깥도 · 「그림자 군주」로도 안 보임")
+	_check(not night.site_visible("n_t9") and not night.site_visible("n_t8") and night.site_visible("n_t7"), "가 본 바깥도 안개가 없어도 안 보임")
 	_check(["n_t14", "n_t17", "n_t23", "e_t17", "e_t23", "p_ne"].all(func(id: String) -> bool: return not night.site_marked(id)) and night.site_marked("n_t7") and night.site_marked("e_t5"), "바깥 거점 · 문지기 · 핵심부 아이콘 없음")
 	night.baron = {"k": 8, "base": 8, "day": 8}
 	_walk(night, "east", 7)

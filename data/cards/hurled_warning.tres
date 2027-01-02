@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_gkyjc"]
+
+[resource]
+script = ExtResource("1_gkyjc")
+id = "hurled_warning"
+display_name = "던져진 본보기"
+when = 1
+grade = 2
+tags = PackedStringArray("dominion")
+value = 4.0
+effect_text = "내던진 적과 부딪힌 적이 모두 4초 동안 약화 (공격력 −25%)"

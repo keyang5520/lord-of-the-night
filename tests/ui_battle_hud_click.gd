@@ -45,6 +45,10 @@ func _run() -> void:
 	root.size = Vector2i(1152, 648)  # headless 기본 창은 64×64라 그 밖 클릭이 버려짐
 	await process_frame
 	var encounter: EncounterData = load("res://tests/fixtures/dark_east_camp.tres").duplicate()
+	encounter.party.assign(encounter.party.map(func(u: UnitData) -> UnitData:  # 1막 동료 (★3까지): 부르기는 전투마다 한 번
+		var mate: UnitData = u.duplicate()
+		mate.star = mini(mate.star, 3)
+		return mate))
 	encounter.items.assign([load("res://data/items/potion_small.tres"), load("res://data/items/revive_incense.tres")])
 	encounter.item_counts = PackedInt32Array([3, 1])
 	root.get_node("GameState").selected_encounter = encounter
@@ -180,6 +184,17 @@ func _run() -> void:
 	_check(foes.size() < 2 or closest > 14.0, "보이는 자리는 서로 떨어짐 (%.0f)" % closest)
 	for u: DarkUnit in foes:
 		_check(scene.enemy_at(view.seat(u)) == u, "비켜 그린 발밑을 누르면 그 적")
+	print("[뜨는 숫자]")
+	scene.skill_fx.clear()
+	for i in 6:
+		scene.show_float(view.over_head(foes[0]), "-%d" % (10 + i), Color.WHITE, 1.0)
+	var boxes: Array = scene.skill_fx.map(func(f: Dictionary) -> Rect2: return view.float_box(f))
+	var crossed: int = 0
+	for i in boxes.size():
+		for k in range(i + 1, boxes.size()):
+			crossed += int((boxes[i] as Rect2).intersects(boxes[k]))
+	_check(boxes.size() == 6 and crossed == 0, "한 자리에 여섯이 떠도 흩어짐 (겹친 짝 %d)" % crossed)
+	scene.skill_fx.clear()
 	print("[이름 · HP 바 (C-223)]")
 	scene.mouse_on = false
 	view._pointed = null

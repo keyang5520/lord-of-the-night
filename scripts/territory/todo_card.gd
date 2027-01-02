@@ -1,71 +1,112 @@
 class_name TodoCard
 extends RefCounted
-## 할 일 상자의 짜임: 급한 붉은 줄 → 지금 할 하나 (큰 카드) → 「그 밖에 n」 (접힘) → 「내일: …」 한 줄.
-## 줄 하나하나는 territory_scene.todo_row가 만들고, 여기는 틀 · 심부름 카드 · 접기 · 넘기기를 멈출 일만. 접힘은 화면 설정 todo_more.
+## 할 일 판의 짜임: 지금 할 일 하나 (등불 · 이름 · 어디 · [가기]) → 짧은 줄들 (그림 + 글) → 「할 일 n개 더」. 다 합쳐 다섯 줄 안.
+## 판 안에 네모 칸을 더 넣지 않고 여백과 그림으로 가름. 줄 하나하나는 TodoSide.todo_row. 펼침은 화면 설정 todo_more.
 
 const LAMP: String = "res://assets/pixel/ui/lamp_mark.png"
 const BELL: String = "res://assets/pixel/ui/bell_mark.png"
-const INNER: float = TerritoryHud.SIDE_INNER - 24.0
+## 판 안쪽 너비와 글 크기 셋 (이름 · 본문 · 덧붙임)
+const WIDE: float = TerritoryHud.SIDE_INNER
+const HEAD: int = 15
+const TEXT: int = 13
+const SMALL: int = 13
+## 접었을 때 지금 할 일 밑에 보이는 줄 수
+const ROWS: int = 4
+## 줄 이름 → 그림 (앞 글자가 맞는 첫 것). 없으면 orders
+const ICONS: Array[Array] = [
+	["Threat", "fear"], ["Lie", "servants"], ["Wanted", "servants"], ["SideTodo_sq_n", "sword"], ["SideTodo_sq_rc", "servants"], ["SideTodo", "orders"], ["Contract", "gold"],
+	["Tithe", "suspicion"], ["Audit", "suspicion"], ["Bread", "food"], ["Bet", "gold"], ["GuildRoom", "companion"], ["Mate", "heart"], ["Road", "dispatch"],
+	["Land", "place"], ["Study", "quill"], ["Loot", "material"], ["Errand", "house"], ["MainLeft", "star"],
+]
 
 
-## 카드 하나 (안쪽 세로 칸을 돌려줌). hot = 지금 할 일 색
-static func card(box: Container, node_name: String, tag: String, icon: String) -> VBoxContainer:
-	var frame := PanelContainer.new()
-	frame.name = node_name
-	frame.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 8.0))
-	box.add_child(frame)
-	var inner := VBoxContainer.new()
-	inner.name = "Inner"
-	inner.add_theme_constant_override("separation", 4)
-	frame.add_child(inner)
-	var head := HBoxContainer.new()
-	head.name = "Head"
-	head.add_theme_constant_override("separation", 6)
-	inner.add_child(head)
-	var pic := TextureRect.new()
-	pic.texture = load(icon) if ResourceLoader.exists(icon) else CozyTheme.mark("star", CozyTheme.ROSE)
-	pic.custom_minimum_size = Vector2(32, 32)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	head.add_child(pic)
-	var l: Label = note(head, "Tag", tag, 13, CozyTheme.INK2)
-	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+static func icon_for(node_name: String) -> Texture2D:
+	for pair: Array in ICONS:
+		if node_name.begins_with(pair[0]):
+			if pair[1] == "star":
+				return CozyTheme.mark("star", CozyTheme.HONEY)
+			return QuestLook.icon(pair[1]) if pair[1] in ["sword", "heart", "place", "quill"] else PixelArt.icon(pair[1])
+	return PixelArt.icon("orders")
+
+
+## 지금 할 일의 세로 칸 (안쪽 칸을 돌려줌). 이름 줄은 todo_row → enlarge, 그 밑에 어디 · 언제, 맨 아래 go
+static func now(box: Container) -> VBoxContainer:
+	var inner: VBoxContainer = DayKit.column(3)
+	inner.name = "NowCard"
+	box.add_child(inner)
 	return inner
 
 
-static func note(box: Container, node_name: String, text: String, font: int = 13, color: Color = CozyTheme.INK2) -> Label:
-	var l := Label.new()
+static func note(box: Container, node_name: String, text: String, font: int = TEXT, color: Color = CozyTheme.INK2) -> Label:
+	var l: Label = QuestLook.words(text, font, color, WIDE)
 	l.name = node_name
-	l.text = text
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(120, 0)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", font)
-	l.add_theme_color_override("font_color", color)
 	box.add_child(l)
 	return l
 
 
-## 카드 안의 메인 줄: 이름은 크게 접히지 않고 줄바꿈, ♥는 뺌
-static func enlarge(row: Button) -> void:
-	CozyTheme.style_button(row, CozyTheme.PAPER2, 3.0)
-	row.custom_minimum_size.y = 36
+## 눌러 갈 곳이 없는 한 줄 (내일 올 일 · 남작의 눈): 그림 + 작은 글, 넘치면 마우스를 올려 봄
+static func info(box: Container, node_name: String, art: Texture2D, text: String) -> void:
+	var line: HBoxContainer = DayKit.row(6)
+	line.name = node_name
+	line.custom_minimum_size.y = 22.0
+	line.tooltip_text = text
+	line.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.add_child(DayKit.picture(art, 18.0))
+	var l: Label = DayKit.text(text, SMALL, CozyTheme.INK2)
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.add_child(l)
+	box.add_child(line)
+
+
+## 줄 → 지금 할 일의 이름 줄: 등불 32 + 이름 (이 판에서 하나뿐인 큰 글, 길면 두 줄). 오른쪽 값은 [가기] 줄로 옮김
+static func enlarge(row: Button, icon: String = LAMP) -> void:
 	var line: HBoxContainer = row.get_node("Row")
-	(line.get_child(0) as Label).visible = false
-	(line.get_node("Left") as Label).add_theme_font_size_override("font_size", 17)
-	(line.get_node("Right") as Label).add_theme_font_size_override("font_size", 13)
+	line.offset_left = 0
+	line.offset_right = 0
+	line.add_theme_constant_override("separation", 8)
+	var pic: TextureRect = line.get_child(0)
+	pic.texture = load(icon)
+	pic.custom_minimum_size = Vector2(32, 32)
+	var l: Label = line.get_node("Left")
+	l.clip_text = false
+	l.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+	l.text = ShopLook.wrap_words(ThemeDB.fallback_font, l.text, WIDE - 42.0, HEAD)
+	l.add_theme_font_size_override("font_size", HEAD)
+	(line.get_node("Right") as Label).visible = false
+	row.custom_minimum_size.y = maxf(36.0, l.get_combined_minimum_size().y)
 
 
-## 심부름 카드: 누르면 세바스가 둘 중 하나를 물음 (ErrandScene). 정하면 카드가 사라짐
-static func errand(scene: TerritoryScene, box: Container, row: Dictionary) -> void:
-	var inner: VBoxContainer = card(box, "ErrandCard", "오늘 하나만", BELL)
+## 지금 할 일 맨 아래: 진행 … [가기] (이름 줄을 누른 것과 같음)
+static func go(inner: VBoxContainer, row: Button) -> void:
+	var line: HBoxContainer = DayKit.row(6)
+	inner.add_child(line)
+	var right: String = (row.get_node("Row/Right") as Label).text
+	var said: Label = DayKit.text("" if right.ends_with("›") else right, SMALL, CozyTheme.LEAF)
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(said)
+	if row.mouse_filter == Control.MOUSE_FILTER_IGNORE:
+		return  # 꼭 따라가기 동안에는 고리 쪽만 누름
+	var b: Button = DayKit.button(String(row.get_meta("go", "가기")), "main", func() -> void: row.pressed.emit(), "MainGo")
+	b.add_theme_font_size_override("font_size", TEXT)
+	b.custom_minimum_size = Vector2(72, 28)
+	CozyTheme.style_button(b, CozyTheme.MINT, 4.0)
+	line.add_child(b)
+
+
+## 심부름: 정하면 사라짐. first = 지금 할 일 자리에 크게, 아니면 짧은 줄
+static func errand(scene: TerritoryScene, box: Container, row: Dictionary, first: bool) -> void:
+	var inner: Container = now(box) if first else box
 	var line: Button = TodoSide.todo_row(scene, inner, "ErrandTodo", "세바스에게 시킬 일", "고르기", CozyTheme.GRAPE, func() -> void: ErrandScene.open(scene),
-		"하나를 시키면 다른 하나는 못 합니다. 결과는 오늘 밤이나 내일 새벽에 보입니다.\n18:00까지 말씀이 없으면 세바스가 숨기는 쪽을 합니다")
-	enlarge(line)
-	note(inner, "ErrandPair", "%s / %s" % [row.a.title, row.b.title], 14, CozyTheme.INK)
+		"%s / %s\n하나를 시키면 다른 하나는 못 합니다. 결과는 오늘 밤이나 내일 새벽에 보입니다.\n18:00까지 말씀이 없으면 세바스가 숨기는 쪽을 합니다" % [row.a.title, row.b.title])
+	if not first:
+		return
+	enlarge(line, BELL)
+	line.set_meta("go", "고르기")
+	(line.get_node("Row/Right") as Label).text = "오늘 하나만"
+	note(inner, "ErrandPair", "%s / %s" % [row.a.title, row.b.title])
+	go(inner, line)
 
 
 ## 어젯밤 가져온 것으로 오늘 할 수 있게 된 일 (전용 아이템 → 연구, 하나만). 할 일이 없으면 안 보임
@@ -73,8 +114,8 @@ static func night_loot(scene: TerritoryScene, box: Container) -> void:
 	var made: Dictionary = loot_use(scene.the_run)
 	if made.is_empty():
 		return
-	TodoSide.todo_row(scene, box, "LootTodo", "어젯밤의 짐 · %s" % made.what, "%s ›" % made.use, CozyTheme.LEAF,
-		(func() -> void: TownWindows.open_smithy(scene, "exclusive")) if made.kind == "smithy" else (func() -> void: TownWindows.open_research(scene)), "%s: 어젯밤 가져온 것으로 지금 할 수 있습니다" % made.use)
+	TodoSide.todo_row(scene, box, "LootTodo", String(made.use) + (" 만들기" if made.kind == "smithy" else ""), "새 재료", CozyTheme.LEAF,
+		(func() -> void: TownWindows.open_smithy(scene, "exclusive")) if made.kind == "smithy" else (func() -> void: TownWindows.open_research(scene)), "어젯밤 가져온 것 (%s)으로 지금 할 수 있습니다" % made.what)
 
 
 ## {kind: smithy · research, what 가져온 것, use 할 수 있는 일}. 없으면 {}
@@ -95,30 +136,31 @@ static func loot_use(run: RunState) -> Dictionary:
 	return {}
 
 
-## 「그 밖에 n」 줄. more가 비었으면 안 보임
-static func fold(scene: TerritoryScene, box: Container, more: VBoxContainer) -> void:
-	var n: int = 0
-	for child: Node in more.get_children():
-		n += int(child is Button or child is PanelContainer)
-	if n == 0:
-		more.visible = false
-		return
+## 「할 일 n개 더」: 급한 줄 (hot)은 늘 보이고, 나머지 (more)는 다섯 줄을 채울 만큼만. 넘치는 것은 눌러서 펼침
+static func fold(scene: TerritoryScene, box: Container, hot: Container, more: VBoxContainer) -> void:
+	var room: int = maxi(ROWS - hot.get_child_count(), 0)
+	var extra: int = more.get_child_count() - room
 	var open: bool = bool(scene.pref("todo_more", false))
-	more.visible = open
+	if extra > 0 and not open:
+		for i in range(room, more.get_child_count()):
+			(more.get_child(i) as Control).visible = false
+	more.visible = more.get_child_count() > 0 and (open or room > 0 or extra <= 0)
+	if extra <= 0:
+		return
 	var b := Button.new()
 	b.name = "TodoMoreToggle"
-	b.text = "할 일 %d개 더  %s" % [n, "▴" if open else "▾"]
+	b.text = "접기" if open else "할 일 %d개 더" % extra
 	b.flat = true
 	b.focus_mode = Control.FOCUS_NONE
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_font_size_override("font_size", SMALL)
 	CozyTheme.ink_button(b)
 	b.tooltip_text = "급하지 않은 일입니다. 누르면 펼치기 · 접기"
 	b.pressed.connect(func() -> void:
 		scene.set_pref("todo_more", not open)
 		TodoSide.refresh_todos(scene))
 	box.add_child(b)
-	box.move_child(b, more.get_index())
 
 
 # ── 낮 넘기기가 멈출 새 일 ──────────────────────────────

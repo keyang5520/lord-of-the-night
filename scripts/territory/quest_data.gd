@@ -22,6 +22,8 @@ extends Resource
 @export var rare: bool = false
 ## 쪽지 글 (의뢰한 사람 말)
 @export var text: String = ""
+## 어디서 하는지 한 줄 (쪽지의 「어디서」)
+@export var where: String = ""
 ## 난이도 💀1~4 (C-141 6장): 기본 보상 (QuestRewards)
 @export var grade: int = 1
 

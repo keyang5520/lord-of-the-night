@@ -17,10 +17,15 @@ const OUTSIDE: Color = Color(0.06, 0.0685, 0.1345)
 const ROAD_GOLD: Color = Color("e8b04a")
 const ROAD_SAND: Color = Color("a8946f")
 const INK: Color = Color("150f22")
+## 방금 열린 길 · 해 뜨기 전에 못 돌아오는 자리 · 길 안내
+const ROAD_FRESH: Color = Color("fff6cf")
+const LATE: Color = Color("ff8a4c")
+const GUIDE: Color = Color("ffd24a")
 const RING: Color = Color("ffe08a")
 
 static var _glow: GradientTexture2D
 static var _light: GradientTexture2D
+static var _cone: GradientTexture2D
 
 
 static func medal(file: String) -> Texture2D:
@@ -35,9 +40,9 @@ static func background() -> Texture2D:
 	return PixelArt.texture("night_map", "bg")
 
 
-## 도트 글꼴 (GameTheme.pixel): 정해진 크기에서만 또렷함 — 10 · 20 · 12 · 24 · 15 · 30
+## 게임 글꼴 (GameTheme.face): 20부터 굵게
 static func font(size: int) -> Font:
-	return GameTheme.pixel(size)
+	return GameTheme.face(size)
 
 
 static func set_font(node: Control, size: int) -> void:
@@ -87,6 +92,13 @@ static func light() -> Texture2D:
 	return _light
 
 
+## 가운데에서 끝까지 고르게 옅어지는 빛 (오늘 갈 만한 땅의 경계를 두 자리의 가운데에 두려고)
+static func cone() -> Texture2D:
+	if _cone == null:
+		_cone = _radial([0.0, 1.0], [1.0, 0.0])
+	return _cone
+
+
 static func _radial(offsets: Array[float], alphas: Array[float]) -> GradientTexture2D:
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array(offsets)
@@ -134,6 +146,11 @@ class Ground extends Control:
 		if _ring != radius:
 			_ring = radius
 			queue_redraw()
+
+	## 오늘 밤 갈 만한 땅 (RangeMask) · 해 뜬 뒤에 돌아오는 자리가 보이나
+	func set_range(range_mask: Texture2D, on: bool) -> void:
+		_mat.set_shader_parameter("range_mask", range_mask)
+		_mat.set_shader_parameter("ranged", on)
 
 	## 걷히는 연출의 지금 모습 (NightClouds.wave 셋) · 큰길이 성에서 어디까지 열렸나 (지도 0~1)
 	func set_waves(waves: Array[Vector4], moving: bool, road_front: float) -> void:
@@ -228,6 +245,15 @@ class Mask extends SubViewport:
 		_canvas.draw_texture_rect(NightMapArt.light(), Rect2(Vector2(s.x, s.y) * MASK_SIZE - Vector2(r, r), Vector2(r, r) * 2.0), false, color)
 
 
+## 오늘 밤 갈 만한 땅: 다녀올 수 있는 자리 (빨강)와 늦는 자리 (초록)의 세기가 같은 곳이 경계
+class RangeMask extends Mask:
+	const REACH: float = 300.0
+
+	func _stamp(s: Vector3, color: Color) -> void:
+		var r: float = REACH / ART_SIZE * MASK_SIZE
+		_canvas.draw_texture_rect(NightMapArt.cone(), Rect2(Vector2(s.x, s.y) * MASK_SIZE - Vector2(r, r), Vector2(r, r) * 2.0), false, Color(color, s.z))
+
+
 ## 영주 초상 동그라미 + 레벨 숫자
 class Portrait extends Control:
 	var level: int = 1:
@@ -266,7 +292,7 @@ class Portrait extends Control:
 		var badge := Vector2(52, 50)
 		_badge.draw_circle(badge, 9.0, MoonTheme.PARCH2)
 		_badge.draw_arc(badge, 9.0, 0, TAU, 24, MoonTheme.SILVER, 1.5)
-		_badge.draw_string(NightMapArt.font(12), badge + Vector2(-9, 5), str(level), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, MoonTheme.SILVER_HI)
+		_badge.draw_string(NightMapArt.font(13), badge + Vector2(-9, 5), str(level), HORIZONTAL_ALIGNMENT_CENTER, 18, 13, MoonTheme.SILVER_HI)
 
 
 ## 해 뜰 때까지 시간 칸 (한 칸 = 1시간): 지난 칸 어둡게 · 지금 칸 금색 · 남은 칸 보라, 끝에 해 + 새벽 시각
@@ -295,4 +321,4 @@ class HourBar extends Control:
 		var sun: Texture2D = NightMapArt.glyph("sunrise")
 		if sun != null:
 			draw_texture(sun, Vector2(room + 2, 0))
-		draw_string(NightMapArt.font(10), Vector2(room + 22, 12), dawn, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, NightMapArt.RING)
+		draw_string(NightMapArt.font(13), Vector2(room + 22, 12), dawn, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, NightMapArt.RING)

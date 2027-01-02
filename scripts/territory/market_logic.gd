@@ -139,14 +139,15 @@ func mult_of(id: String) -> float:
 	return float(glut.mult) if on() and glut.get("id", "") == id else 1.0
 
 
-## 다음 묶음이 「오늘 많이 팖」인가 (같은 날 같은 물건 3번째 묶음부터)
-func bulk(id: String) -> bool:
-	return sold_day == _terr().day and int(sold_today.get(id, 0)) >= _rules().market_bulk_from - 1
+## 다음 묶음이 「오늘 많이 팖」인가 (같은 날 같은 물건 3번째 묶음부터). more = 여기에 더 팔고 난 뒤라면
+func bulk(id: String, more: int = 0) -> bool:
+	var sold: int = int(sold_today.get(id, 0)) if sold_day == _terr().day else 0
+	return sold + more >= _rules().market_bulk_from - 1
 
 
 ## 한 묶음 값 = 기본 × 시세 × 오늘 많이 팖 (올림, 최소 1)
-func price(id: String, base: int) -> int:
-	var value: float = base * mult_of(id) * (_rules().market_bulk_mult if bulk(id) else 1.0)
+func price(id: String, base: int, more: int = 0) -> int:
+	var value: float = base * mult_of(id) * (_rules().market_bulk_mult if bulk(id, more) else 1.0)
 	return maxi(ceili(value - 0.0001), 1)
 
 

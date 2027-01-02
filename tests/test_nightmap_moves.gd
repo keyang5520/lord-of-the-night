@@ -8,7 +8,7 @@ func _tests() -> void:
 	_run("한 칸 이동 · 문지기가 막는 길 · 가장 빠른 길", _test_route)
 	_run("C-138 큰길 열기 · 방어 권유 (새벽)", _test_road_open)
 	_run("새벽 · 햇빛 · 범위 🌅", _test_dawn_reach)
-	_run("안개: 처음부터 보이는 아이콘 · 1막 동안 · 그림자 군주", _test_fog)
+	_run("안개: 처음부터 보이는 아이콘 · 1막 동안 · 안개를 끈 지도", _test_fog)
 	_run("런: 지도 만들기 · 귀환 정산 · 의심 · 새벽 한 줄", _test_run)
 	_run("중단 저장: to_dict → from_dict · 옛 저장", _test_suspend)
 	_run("C-320 곁가지 줄이기: 꼭 있어야 할 자리 · 없어진 자리의 옛 저장", _test_gone_sites)
@@ -56,8 +56,8 @@ func _test_map() -> void:
 				queue.append(other)
 	_check(seen.size() == map.sites.size(), "모든 자리가 성에서 길로 이어짐 (%d/%d)" % [seen.size(), map.sites.size()])
 	for r in map.roads:
-		if map.site(r.a).is_empty() or map.site(r.b).is_empty() or int(r.minutes) != 30 or not String(r.kind) in ["trunk", "branch", "twig", "cross_path", "cross_link", "cross_portal", "hidden"]:
-			_check(false, "길 %s—%s: 양 끝 자리 · 30분 · 종류" % [r.a, r.b])
+		if map.site(r.a).is_empty() or map.site(r.b).is_empty() or int(r.minutes) != 20 or not String(r.kind) in ["trunk", "branch", "twig", "cross_path", "cross_link", "cross_portal", "hidden"]:
+			_check(false, "길 %s—%s: 양 끝 자리 · 20분 · 종류" % [r.a, r.b])
 	# 잔가지는 막다른 길
 	var ends: Array = map.sites.filter(func(s: Dictionary) -> bool: return bool(s.twig_end))
 	_check(ends.size() >= 4 * 14 and ends.all(func(s: Dictionary) -> bool: return s.kind == "twig"), "잔가지 끝 %d곳" % ends.size())
@@ -107,7 +107,7 @@ func _test_clock() -> void:
 	_check(night.minutes == 0, "핀을 놓고 보는 동안 시계는 멈춤")
 	night.battle_requested.connect(func(_r: Dictionary) -> void: pass)
 	night.move_to("w_t1")
-	_check(night.minutes == 30 and night.clock_text() == "18:30", "성 → 서 1칸 30분")
+	_check(night.minutes == 20 and night.clock_text() == "18:20", "성 → 서 1칸 20분")
 
 
 ## 한 칸씩 (길 이웃만) · 문지기 (17칸)가 안쪽 길을 막음
@@ -116,7 +116,7 @@ func _test_route() -> void:
 	night.flags["seen:w_t1"] = true
 	_check(night.site_visible("w_t2") and not night.can_move("w_t2") and night.move_block_reason("w_t2").begins_with("먼 자리"), "이웃이 아닌 자리는 보여도 한 번에 못 감 → 길을 따라 자동 이동 (%s)" % night.move_block_reason("w_t2"))
 	var way: Dictionary = night.first_way("e_t2")
-	_check(night.site_visible("e_t2") and bool(night.auto_route("e_t2").fresh) and int(night.auto_route("e_t2").minutes) == 60 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 60, "가 본 길이 없는 먼 자리도 안 가 본 칸을 거쳐 감 = 처음 가는 길: 먼저 지날 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
+	_check(night.site_visible("e_t2") and bool(night.auto_route("e_t2").fresh) and int(night.auto_route("e_t2").minutes) == 40 and String(way.get("next", "")) == "e_t1" and int(way.get("steps", 0)) == 2 and int(way.get("minutes", 0)) == 40, "가 본 길이 없는 먼 자리도 안 가 본 칸을 거쳐 감 = 처음 가는 길: 먼저 지날 옆 칸 · 칸 수 · 시간 (%s)" % str(way))
 	_check("\n".join(night.hover_lines("e_t2")).contains("2칸 · ") and "\n".join(night.hover_lines("e_t2")).contains("처음 가는 길") and night.pin_tooltip("e_t2").contains("처음 가는 길"), "처음 가는 길은 마우스 글 · 살펴보기 글이 같은 말 (%s)" % "\n".join(night.hover_lines("e_t2")))
 	_check(night.first_way("w_t2").is_empty() and night.first_way("e_t1").is_empty() and night.first_way("n_t14").is_empty(), "가 본 길이 있는 먼 자리 · 옆 칸 · 안개 너머는 처음 가는 길이 아님")
 	var refused: Array = night.visible_sites().keys().filter(func(id: String) -> bool: return id != night.site and not night.can_move(id) and int(night.auto_route(id).minutes) < 0)
@@ -124,15 +124,15 @@ func _test_route() -> void:
 	_check(int(night.auto_route("n_t14").minutes) < 0 and not bool(night.auto_route("w_t2").fresh), "안개 너머는 그대로 못 감 · 가 본 길이 있으면 가 본 칸만 지남")
 	_check(night.movable_neighbors().size() == 4 and night.can_move("n_t1") and night.can_move("e_t1") and night.can_move("s_t1"), "성 이웃 4곳 (네 방향 줄기 1칸)")
 	_check(not night.can_move("castle"), "성에 있으면 성으로는 이동 없음")
-	_check(night.route("castle", "w_t5").minutes == 150 and night.route("castle", "n_t7").minutes == 210, "가장 빠른 길: 성 → 서 5칸 2시간 30분 · 북 거점 ① 3시간 30분 (모두 30분씩)")
-	_check(night.route("w_t2", "n_t2").minutes == 30 and night.route("w_t3", "n_t3").minutes == 90, "영지 사이 오솔길: 줄기 2칸끼리 한 칸")
+	_check(night.route("castle", "w_t5").minutes == 100 and night.route("castle", "n_t7").minutes == 140, "가장 빠른 길: 성 → 서 5칸 1시간 40분 · 북 거점 ① 2시간 20분 (모두 20분씩)")
+	_check(night.route("w_t2", "n_t2").minutes == 20 and night.route("w_t3", "n_t3").minutes == 60, "영지 사이 오솔길: 줄기 2칸끼리 한 칸")
 	_check(not night.site_visible("n_t14") and night.move_block_reason("n_t14").contains("안개"), "먼 자리는 안개 (아이콘은 보여도 길은 모름)")
 	_check(night.route("castle", "w_t18").minutes == -1 and not night.gate_cleared("west") and not night.road_open({"a": "w_t18", "b": "n_t18", "kind": "cross_link"}) and night.road_open({"a": "n_b1_2_br01", "b": "e_b0_2", "kind": "cross_link"}), "문지기를 쓰러뜨리기 전엔 17칸 너머로 가는 길이 없음 (다른 영지에서 4띠로 가는 길도 막힘)")
 	_stand(night, "w_t17")
 	night.night_length = 99999
 	_check(not night.can_move("w_t18") and night.move_block_reason("w_t18").contains("문지기") and night.can_move("w_t16"), "문지기 자리에서 안쪽 (18칸)으로 못 감 · 되돌아가기는 됨 (%s)" % night.move_block_reason("w_t18"))
 	night.clear_gate("west")
-	_check(night.can_move("w_t18") and night.route("castle", "w_t23").minutes == 23 * 30 and night.route("castle", "e_t18").minutes == -1, "문지기를 쓰러뜨리면 그 영지 안쪽만 열림 (성 → 핵심부 11시간 30분)")
+	_check(night.can_move("w_t18") and night.route("castle", "w_t23").minutes == 23 * 20 and night.route("castle", "e_t18").minutes == -1, "문지기를 쓰러뜨리면 그 영지 안쪽만 열림 (성 → 핵심부 7시간 40분)")
 	var boss: NightMapLogic = _night(21)
 	for i in range(1, 4):  # 흔적 3 → 문지기 열림 (C-119)
 		boss.flags["clue:north:%d" % i] = true
@@ -166,11 +166,11 @@ func _test_dawn_reach() -> void:
 	night.pins = {}
 	night.move_to("w_t1")
 	night.move_to("w_t2")
-	_check(night.home_minutes() == 30 and night.step_minutes("w_t1") == 15 and night.step_minutes("w_t3") == 30 and night.pin_tooltip("w_t1").contains("지나온 길"), "돌아오기 절반 (C-118): 서 2칸에서 성까지 30분 · 지나온 길 한 칸 15분 · 처음 가는 길은 30분")
-	_check(night.reachable("w_t3") and night.home_after("w_t3") == 45, "🌅 범위도 절반 기준: 3칸까지 가면 돌아오는 데 45분")
-	night.minutes = night.night_length - 20
-	_check(night.home_late() and night.is_warning(), "05:40에 성까지 30분 → 빨강 (06:00 넘김)")
-	_check(night.site_visible("w_t3") and night.can_move("w_t3") and night.late_home_at("w_t3") == night.night_length + 55 and night.pin_tooltip("w_t3").contains("🌅"), "해 뜨기 전 돌아올 수 없는 이웃도 갈 수 있고 툴팁이 벌을 알림 (C-306)")
+	_check(night.home_minutes() == 20 and night.step_minutes("w_t1") == 10 and night.step_minutes("w_t3") == 20 and night.pin_tooltip("w_t1").contains("지나온 길"), "돌아오기 절반 (C-118): 서 2칸에서 성까지 20분 · 지나온 길 한 칸 10분 · 처음 가는 길은 20분")
+	_check(night.reachable("w_t3") and night.home_after("w_t3") == 30, "🌅 범위도 절반 기준: 3칸까지 가면 돌아오는 데 30분")
+	night.minutes = night.night_length - 10
+	_check(night.home_late() and night.is_warning(), "05:50에 성까지 20분 → 빨강 (06:00 넘김)")
+	_check(night.site_visible("w_t3") and night.can_move("w_t3") and night.late_home_at("w_t3") == night.night_length + 40 and night.pin_tooltip("w_t3").contains("🌅"), "해 뜨기 전 돌아올 수 없는 이웃도 갈 수 있고 툴팁이 벌을 알림 (C-306)")
 	_check(is_equal_approx(night.dawn_loss(night.night_length - 1), 0.0) and is_equal_approx(night.dawn_loss(night.night_length + 10), 0.3) and is_equal_approx(night.dawn_loss(night.night_length + 55), 0.4) and is_equal_approx(night.dawn_loss(night.night_length + 600), 0.6), "늦을수록 더 잃음: 30 · 40 … 60%에서 멈춤 (C-306)")
 	night.go_home()
 	_check(night.returned and night.is_dawn() and night.sun_hits == 2, "06:10 도착: 햇빛 2번 (06:00부터 10분마다) · 새벽 손실 (%d)" % night.sun_hits)
@@ -179,15 +179,15 @@ func _test_dawn_reach() -> void:
 	walk.move_to("w_t1")
 	walk.minutes = walk.night_length - 5
 	walk.go_home()
-	_check(walk.sun_hits == 2, "06:00을 넘겨 15분 귀환: 햇빛 2번 (06:00 · 06:10) (%d)" % walk.sun_hits)
+	_check(walk.sun_hits == 1, "06:00을 넘겨 10분 귀환 (06:05 도착): 햇빛 1번 (06:00) (%d)" % walk.sun_hits)
 	var seven: NightMapLogic = _night(6)
 	seven.pins = {}
 	seven.flags["no_small"] = true
 	for k in range(1, 8):
 		seven.move_to("n_t%d" % k)
-	_check(seven.site == "n_t7" and seven.minutes == 210 and seven.home_minutes() == 105 and seven.home_path("n_t7").size() == 8, "북쪽도 한 칸 30분 · 7칸 나갔다가 [귀환]하면 1시간 45분 (%d · %d)" % [seven.minutes, seven.home_minutes()])
+	_check(seven.site == "n_t7" and seven.minutes == 140 and seven.home_minutes() == 70 and seven.home_path("n_t7").size() == 8, "북쪽도 한 칸 20분 · 7칸 나갔다가 [귀환]하면 1시간 10분 (%d · %d)" % [seven.minutes, seven.home_minutes()])
 	seven.go_home()
-	_check(seven.returned and seven.site == "castle" and seven.minutes == 315, "[귀환]: 지나온 길로 성까지 한 번에")
+	_check(seven.returned and seven.site == "castle" and seven.minutes == 210, "[귀환]: 지나온 길로 성까지 한 번에")
 	var far: NightMapLogic = _night(6)
 	far.flags["base_open:w_t7"] = true
 	_stand(far, "w_t6")
@@ -223,7 +223,7 @@ func _test_fog() -> void:
 	_check(next.day == 2 and next.site_visible("w_t2"), "2일 밤: 어젯밤 드러난 자리가 그대로 (1막 동안)")
 	var shadow: NightMapLogic = _night(1)
 	shadow.no_fog = true
-	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("p_sw") and not shadow.site_visible("h_moon_gate"), "칙령 「그림자 군주」: 안개 없음 (1일에도 모든 자리가 보임, 숨은 칸만 빼고)")
+	_check(shadow.site_visible("n_t23") and shadow.site_visible("s_tw8_3") and shadow.site_visible("p_sw") and not shadow.site_visible("h_moon_gate"), "안개를 끈 지도 (시험용) (1일에도 모든 자리가 보임, 숨은 칸만 빼고)")
 
 
 func _test_run() -> void:
@@ -287,7 +287,7 @@ func _test_suspend() -> void:
 	night.flags = {"base_open:n_t7": true, "looted:n_b4_2": 12, "gate:west": true, "twig_taken:w_tw8_3": true}
 	var text: String = JSON.stringify(night.to_dict())
 	var back: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(text), load("res://data/field/rules.tres"))
-	_check(back.site == "w_t1" and back.minutes == 30 and back.pins.size() == night.pins.size(), "자리 · 시계 · 핀 그대로")
+	_check(back.site == "w_t1" and back.minutes == 20 and back.pins.size() == night.pins.size(), "자리 · 시계 · 핀 그대로")
 	_check(back.loot.blood == 7 and back.suspicion == 2 and back.base_open("n_t7") and back.gate_cleared("west") and back.blood_pool == 100 and back.base_rested, "전리품 · 의심 · 열린 거점 · 문지기 · 영지 피 · 쉬었나")
 	_check(back.clock_text() == night.clock_text() and back.night_length == night.night_length, "시각 · 밤 길이")
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
@@ -368,7 +368,7 @@ func _test_wagon() -> void:
 	night.flags["seen:w_t1"] = true
 	_check(not night.can_move("w_t2") and night.two_step_mid("w_t2") == "", "마차가 없으면 두 칸은 못 감")
 	night.wagon = true
-	_check(night.two_step_mid("w_t2") == "w_t1" and night.two_step_minutes("w_t2") == 60 and night.can_move("w_t2"), "마차: 성 → (서 1칸) → 서 2칸 1시간")
+	_check(night.two_step_mid("w_t2") == "w_t1" and night.two_step_minutes("w_t2") == 40 and night.can_move("w_t2"), "마차: 성 → (서 1칸) → 서 2칸 40분")
 	_check(night.wagon_targets().has("w_t2") and not night.wagon_targets().has("w_t1"), "두 칸 자리가 밝게 (이웃은 한 칸 그대로)")
 	var middle: Dictionary = _pin("beast", "w_t1", ["wolf|wolf"], 2)
 	night.pins["w_t1"] = middle
@@ -376,7 +376,7 @@ func _test_wagon() -> void:
 	night.battle_requested.connect(func(r: Dictionary) -> void: asked.append(r))
 	night.pins.erase("w_t2")
 	night.move_to("w_t2")
-	_check(night.site == "w_t2" and night.minutes == 60 and asked.is_empty() and not bool(middle.done) and night.site_seen("w_t1"), "가운데 칸 핀은 안 일어나고 두 칸째 도착 (60분)")
+	_check(night.site == "w_t2" and night.minutes == 40 and asked.is_empty() and not bool(middle.done) and night.site_seen("w_t1"), "가운데 칸 핀은 안 일어나고 두 칸째 도착 (40분)")
 	_check(NightMapLogic.from_dict(night.to_dict(), night.rules).wagon, "중단 저장에도 마차")
 	var south: NightMapLogic = _night(10)
 	south.wagon = true
@@ -465,7 +465,7 @@ func _test_faces() -> void:
 	deep.pins = {"s_tw8_3": _pin("ruin", "s_tw8_3", ["ghoul"], deep.site_level("s_tw8_3"))}
 	var down: Array[Dictionary] = []
 	deep.battle_requested.connect(func(r: Dictionary) -> void: down.append(r))
-	_check(not deep.can_move("s_t8") and deep.can_move("s_tw8_3") and deep.step_minutes("s_tw8_3") == 30 and int(map.site("s_tw8_1").enemy_level) + 2 == int(map.site("s_tw8_3").enemy_level), "지하는 한 층씩 (2층에서 줄기로 바로 못 감) · 3층은 1층보다 적 +2레벨")
+	_check(not deep.can_move("s_t8") and deep.can_move("s_tw8_3") and deep.step_minutes("s_tw8_3") == 20 and int(map.site("s_tw8_1").enemy_level) + 2 == int(map.site("s_tw8_3").enemy_level), "지하는 한 층씩 (2층에서 줄기로 바로 못 감) · 3층은 1층보다 적 +2레벨")
 	deep.move_to("s_tw8_3")
 	_check(down.size() == 1 and is_equal_approx(float(down[0].blood_mult), 2.25) and deep.site_rule_note("s_tw8_3").contains("지하 3층"), "지하 3층: 피 ×2.25")
 	# 전투 보상 배율 (EncounterData → BattleLogic)
@@ -521,7 +521,7 @@ func _test_danger() -> void:
 	night.site_work.act("fight")
 	_check(requests.size() == 1 and night.is_waiting_battle(), "[싸운다] → 전투 화면")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(night.pin_at("w_t1").is_empty() and night.minutes == 60, "전투 시간 그대로 (+30분)")
+	_check(night.pin_at("w_t1").is_empty() and night.minutes == 50, "전투 시간 그대로 (+30분)")
 	var hard: NightMapLogic = _night(6)
 	var den: Dictionary = {"kind": "beast", "site": "w_t5", "battles": ["wolf|sigil_wolf"], "level": 6, "index": 0}
 	_check(hard.fight.danger(den) >= 3, "파티 1레벨 vs 굴 6레벨 + 정예: 해골 3 이상")
@@ -581,7 +581,7 @@ func _test_trap_box() -> void:
 	run.night_index = run.territory.rules.audit_trap_day - 1
 	var night: NightMapLogic = run.make_night_map()
 	var boxes: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return String(p.kind) == "trap_box")
-	_check(night.trap_night and boxes.size() == 1 and int(night.map.site(String(boxes[0].site)).get("near_k", 9)) <= 2, "6일 밤: 성 둘레 잔가지 끝에 「수상한 상자」 (%s)" % (boxes[0].site if not boxes.is_empty() else "없음"))
+	_check(night.trap_night and boxes.size() == 1 and String(night.map.site(String(boxes[0].site)).get("realm", "")) == "east" and int(night.map.site(String(boxes[0].site)).get("near_k", 9)) <= 3, "6일 밤: 동쪽 큰길 어귀의 갈래길에 「수상한 상자」 (%s)" % (boxes[0].site if not boxes.is_empty() else "없음"))
 	if boxes.is_empty():
 		return
 	var at: String = String(boxes[0].site)

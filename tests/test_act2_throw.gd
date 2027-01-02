@@ -176,14 +176,11 @@ func _test_fog() -> void:
 
 
 func _test_act1_same() -> void:
-	print("[1막 올가미는 그대로]")
+	print("[1막에서도 늘 내던지기 · 피안개]")
 	var logic := _logic(PackedStringArray())
 	var skill: SkillData = _skill(logic)
-	_check(skill.display_name == "그림자 올가미" and logic.skill_target_kind(skill) == "enemy", "표시가 없는 전투는 그림자 올가미")
-	var a: DarkUnit = _foes(logic)[0]
-	_check(not logic.fogs and logic.lord_skills.any(func(s: SkillData) -> bool: return s.display_name == "밤안개"), "밤안개도 그대로")
-	a.pos = Vector2(100, 400)
-	_check(not logic.unit_lit(a) and not logic.use_skill(skill, a), "어둠 속 적에게는 여전히 못 씀")
+	_check(skill.display_name == "내던지기", "표시가 없는 전투도 내던지기 (%s)" % skill.display_name)
+	_check(logic.lord_skills.any(func(s: SkillData) -> bool: return s.display_name == "피안개"), "피안개도 늘")
 
 
 func _test_trial() -> void:

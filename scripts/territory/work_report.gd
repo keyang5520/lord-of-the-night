@@ -215,3 +215,64 @@ static func hunger_tip(t: TerritoryLogic, p: Dictionary) -> String:
 		1:
 			return "배고픔 · 포만감 %d%s" % [p.satiety, " (음식이 모자람)" if t.food_short() else ""]
 	return "괜찮음 · 포만감 %d" % p.satiety
+
+
+## 칸에 앉은 사람이 지금 하는 일: 상태 id → 건물 창 카드에 쓸 짧은 글
+const HAND_TEXT: Dictionary = {"building": "완공 기다림", "scared": "겁에 질림", "strike": "태업 중", "hurt": "다침", "sick": "배탈", "down": "쓰러져 잠", "worn": "지쳐서 쉼",
+	"late": "오전엔 누워 있음", "anemia": "심한 빈혈로 쉼", "rest": "쉬는 중", "night": "밤 근무", "off": "일 끝남", "upkeep": "유지비가 밀림", "eat": "밥 먹는 중", "look": "바람 쐬는 중",
+	"work": "일하는 중", "coming": "오는 중", "full": "창고가 가득", "input": "재료 없음", "held": "재료 남겨 둠", "order": "다 만듦", "no_build": "지을 것 없음", "wait": "일감 기다림"}
+
+
+## 칸에 앉은 사람의 상태 id (HAND_TEXT). 「쉬는 중」은 쉬기 근무 · 휴일일 때만 나오고, 일을 못 하면 그 까닭이 나옴.
+## 걸어 다니는 사람 표 (Logistics.agents)는 시계가 1분 갈 때 맞춰지므로, 방금 앉힌 사람이 아직 옛 자리 (산책 · 집 가는 길)로 적혀 있으면 「오는 중」
+static func hand_state(t: TerritoryLogic, b: Dictionary, p: Dictionary) -> String:
+	if int(b.days_left) > 0:
+		return "building"
+	if t.secret.is_shut(p):
+		return "scared"
+	if t.book.is_hurt(p):
+		return "hurt"
+	if t.book.is_sick(p):
+		return "sick"
+	if bool(p.get("down", false)):
+		return "down"
+	if t.wages.striking(p):
+		return "strike"
+	if not t.book.can_rest_work(p):
+		return "worn"
+	if int(p.blood_vol) <= t.rules.severe_anemia_threshold:
+		return "anemia"
+	var shift: String = String(p.get("shift", "day"))
+	if shift == "rest" or t.holiday_day == t.day:
+		return "rest"
+	if shift == "night" or not bool(p.get("on_shift", true)):
+		return "night"
+	if t.minute >= t.work_end():
+		return "off"
+	if not t.book.can_rest_work(p, "day"):
+		return "late"
+	if t.wages.upkeep_short(b):
+		return "upkeep"
+	var lg: Logistics = t.logistics
+	var a: Dictionary = lg.agents.get("p:%d" % int(p.id), {})
+	if a.is_empty() or int(a.get("home", 0)) != int(b.uid) or not String(a.get("kind", "")) in ["seat", "hurt"]:
+		return "coming"
+	if String((a.task as Dictionary).get("type", "")) == "eat":
+		return "eat"
+	if ComfortVisits.is_look(a):
+		return "look"
+	if not lg.action(a).is_empty():
+		return "work"
+	if lg.is_walking(a):
+		return "coming"
+	var stop: String = lg.stop_reason(b)
+	if stop != "":
+		return stop
+	if (a.task as Dictionary).is_empty():  # 막 앉아 아직 첫걸음 전
+		return "no_build" if String(b.id) == "carpenter" and t.build_queue().is_empty() and t.clear_jobs.is_empty() else "coming" if not _at_door(lg, a, b) else "wait"
+	return "wait" if String(b.id) in ["canteen", "bakery"] else "work"
+
+
+## 그 건물 문 앞에 서 있나
+static func _at_door(lg: Logistics, a: Dictionary, b: Dictionary) -> bool:
+	return Vector2i(a.cell) == lg.door(int(b.uid))

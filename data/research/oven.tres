@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_geuqj")
 id = "oven"
-display_name = "화덕"
+display_name = "빵 굽기"
 glyph = "빵"
 row = 3
 col = 0.92

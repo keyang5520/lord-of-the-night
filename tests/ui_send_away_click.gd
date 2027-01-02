@@ -174,11 +174,11 @@ func _run() -> void:
 	# 상태창: 같은 확인 창 · 이야기 인물은 회색
 	s.select_person("p:%d" % int(tobin.id))
 	await _frames()
-	var side: Button = s.side_box.find_child("SendAway", true, false)
+	var side: Button = s.select_panel.find_child("SendAway", true, false)
 	_check(side.disabled and side.tooltip_text == "토빈은 떠나보낼 수 없어요", "토빈 상태창 버튼도 회색")
 	s.select_person("p:%d" % int(d.id))
 	await _frames()
-	(s.side_box.find_child("SendAway", true, false) as Button).pressed.emit()
+	(s.select_panel.find_child("SendAway", true, false) as Button).pressed.emit()
 	await _frames()
 	_check(_lines() == ["%s 떠나보낼까요?" % BattleTypes.josa(String(d.name), "을", "를"), "· 의심 +%d" % one, "· 남는 사람: %s (♥) 기분 −10, 5일" % e.name], "상태창: 같은 확인 창 (%s)" % [_lines()])
 	people = book.people.size()

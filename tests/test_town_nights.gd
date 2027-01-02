@@ -325,12 +325,12 @@ func _test_c050() -> void:
 ## 숨은 자리 여는 값 (C-176): 출발 때 영지 등불 · 강철 수 → 밤에 쓴 만큼 새벽에 영지에서 뺌. 칙령이 건 밤 길이도 중단 저장에 (칙령 효과는 test_edicts)
 func _test_night_stock() -> void:
 	var run := _field_run()
-	run.spoils.edict_set.wear(["outside_dawn", "night_atlas"])
+	run.spoils.edict_set.wear(["outside_dawn"])
 	run.territory.items["mana_lantern"] = 2
 	var night: NightMapLogic = run.make_night_map()
 	_check(int(night.stock_have.get("mana_lantern", 0)) == 2 and int(night.stock_have.get("steel", -1)) == run.territory.amount_of("steel"), "숨은 자리: 밤에 영지 등불 · 강철 수를 앎")
 	var loaded: NightMapLogic = NightMapLogic.from_dict(night.to_dict(), night.rules)
-	_check(loaded.night_length == night.night_length and loaded.sun_grace == night.sun_grace, "중단 저장에도 밤 길이 · 칙령 값")
+	_check(loaded.night_length == night.night_length, "중단 저장에도 밤 길이 · 칙령 값")
 	night.stock_spent = {"mana_lantern": 1}
 	run.end_night_map(night)
 	_check(int(run.territory.items.get("mana_lantern", 0)) == 1, "숨은 자리에 쓴 마석 등불 1개가 영지에서 빠짐")

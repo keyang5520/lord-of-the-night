@@ -98,7 +98,7 @@ func add(amount: int, source: String = "기타") -> void:
 
 ## 의심 amount가 실제로는 얼마나 오르나 (칙령 · 통치 저울을 넣은 값). 확인 창에 미리 보일 때도 씀
 func gain_of(amount: int) -> int:
-	if amount <= 0 or crusade_pending() or hunters_tonight:
+	if amount <= 0 or revealed or crusade_pending() or hunters_tonight:
 		return 0
 	if _terr().edict_tag_level("shadow") >= 2:
 		amount = maxi(roundi(amount * 0.8), 1)  # 칙령 그림자 태그 2장: 의심 오르는 양 −20% (C-047)
@@ -209,7 +209,7 @@ func scale_next_text() -> String:
 ## 단계 효과 글 (영지 화면 막대 · 서재 마우스 올림)
 const SCALE_TEXT: Dictionary = {
 	-3: "공포의 길 그대로 · 밀고 ×2 · 기분 최대 70 · 혼잣말 없음 · 장부소 금화 · 사혈 피 +15%",
-	-2: "일이 빨라지고 두 시간 더 일함 (의심 40 · 70에서 이득과 대가가 함께 커짐) · 새벽마다 피와 재료를 거둠 · 사람이 적어도 승급. 대신 문을 잠그는 사람 · 새벽마다 의심 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 의심 70부터 달아남 · 면접 지원자 −1. 장부소 금화 · 사혈 피 +10% · 상인 값 −20%",
+	-2: "일이 빨라지고 두 시간 더 일함 (의심 40 · 70에서 이득과 대가가 함께 커짐) · 새벽마다 피와 재료를 거둠 · 사람이 적어도 승급. 대신 겁에 질려 일을 못 하는 사람 · 새벽마다 의심 · 밀고 (「원망」 1명당 5% → 의심 +10, 떠남) · 의심 70부터 달아남 · 면접 지원자 −1. 장부소 금화 · 사혈 피 +10% · 상인 값 −20%",
 	-1: "창가의 눈빛 4 → 5시간 · 근무 끝 1시간 일찍",
 	0: "「눈에 안 띄는 영주」 의심 오름 −10%",
 	1: "떠나기 기준 3 → 4일 · 치료소에서 사혈 받은 사람 기분 +2 더",
@@ -294,18 +294,18 @@ func stage_name() -> String:
 	return "곁눈질" if stage() == 0 and _terr().suspicion >= 10 else STAGE_NAMES[stage()]
 
 
-## 문 잠그는 벌이 켜졌나: 이 날부터 · 마을이 이만큼 커진 뒤부터
+## 겁에 질리는 벌이 켜졌나: 이 날부터 · 마을이 이만큼 커진 뒤부터
 func shut_on() -> bool:
 	var t: TerritoryLogic = _terr()
 	return t.day >= t.rules.shut_from_day and t.book.people.size() >= t.rules.shut_from_people
 
 
-## 이 사람이 오늘 문을 걸어 잠갔나
+## 이 사람이 오늘 겁에 질려 일을 못 하나 (저장 열쇠는 옛 이름 shut_day 그대로)
 func is_shut(p: Dictionary) -> bool:
 	return int(p.get("shut_day", -1)) == _terr().day and shut_on()
 
 
-## 오늘 문을 걸어 잠근 사람 수 (건물 하나면 그 칸 사람만)
+## 오늘 겁에 질린 사람 수 (건물 하나면 그 칸 사람만)
 func shut_count(uid: int = 0) -> int:
 	var t: TerritoryLogic = _terr()
 	return t.book.people.filter(func(p: Dictionary) -> bool: return is_shut(p) and (uid == 0 or int(p.work) == uid)).size()
@@ -326,16 +326,18 @@ func cook_talk(lines: Array[String]) -> void:
 				lines.append("%s: 「영주님 접시가요, 사흘째 그대로 나와요. 핥은 자국도 없어요.」 우물가에서 세 번 말했답니다. (의심 +%d · 요리사를 바꿀 수 있음)" % [String(p.name), t.rules.cook_talk_suspicion])
 
 
-const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 창문 틈으로 이쪽을 보고 있습니다.", "「오늘은 해가 너무 밝아서요.」 핑계까지 옮았습니다.", "대답 대신 빗장 거는 소리가 두 번 났습니다."]
+const SHUT_SAY: PackedStringArray = ["「몸이 안 좋아서요.」 이불이 대답했습니다. 이불은 떨고 있었습니다.", "「오늘은 해가 너무 밝아서요.」 핑계까지 옮았습니다.", "대답 대신 이 부딪히는 소리가 났습니다."]
+## 고르기 창 · 얼굴 카드에 쓰는 까닭
+const SCARED_WHY: String = "겁에 질려 오늘은 일을 못 해요 (내일은 다시 나옴)"
 
 
-## 새벽: 의심이 10을 넘으면 문을 걸어 잠그고 그날 일하러 안 나오는 사람 (구간 표 shut)
+## 새벽: 의심이 10을 넘으면 겁에 질려 그날 일을 못 하는 사람 (구간 표 shut)
 func shut_in(lines: Array[String]) -> void:
 	var t: TerritoryLogic = _terr()
 	if not shut_on():
 		return
 	var pool: Array[Dictionary] = t.book.people.filter(func(p: Dictionary) -> bool: return String(p.job) != "idle" and int(p.work) != 0 and not bool(p.get("down", false)))
-	for i in mini(int(band_effect("shut", 0)) + RulePath.shut(t), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 숨음
+	for i in mini(int(band_effect("shut", 0)) + RulePath.shut(t), maxi(pool.size() - 1, 0)):  # 하나뿐인 일꾼은 안 걸림
 		var free: Array[Dictionary] = pool.filter(func(q: Dictionary) -> bool: return String(t.by_uid(int(q.work)).get("id", "")) != "canteen")  # 요리사는 맨 나중에 (마을이 굶지 않게)
 		var from: Array[Dictionary] = free if not free.is_empty() else pool
 		var plain: Array[Dictionary] = from.filter(func(q: Dictionary) -> bool: return not (q.get("skills", {}) as Dictionary).values().any(func(v: Variant) -> bool: return int(v) >= 3))  # 숙련공 (★3)도 맨 나중에
@@ -344,7 +346,7 @@ func shut_in(lines: Array[String]) -> void:
 		var p: Dictionary = from[t.rng.randi_range(0, from.size() - 1)]
 		pool.erase(p)
 		p["shut_day"] = t.day
-		lines.append("%s 오늘 문을 걸어 잠갔습니다. %s (의심 %d · 하루 일 안 함)" % [BattleTypes.josa(String(p.name), "이", "가"), SHUT_SAY[(t.day + i) % SHUT_SAY.size()], t.suspicion])
+		lines.append("%s 겁에 질렸습니다. %s (의심 %d · 하루 일 안 함)" % [BattleTypes.josa(String(p.name), "이", "가"), SHUT_SAY[(t.day + i) % SHUT_SAY.size()], t.suspicion])
 
 
 # ── 의심 10구간 (C-161, residents.md 10장) ─────────────
@@ -397,7 +399,7 @@ func band_people_text(b: int = -1) -> String:
 	if float(d.get("leave", 0.0)) > 0.0:
 		parts.append("기분 %d↓ 하루 %d%% 떠남%s" % [r.band_leave_mood, roundi(float(d.leave) * 100), " (최대 %d)" % int(d.leave_max) if int(d.get("leave_max", 0)) > 0 else ""])
 	if int(d.get("shut", 0)) > 0:
-		parts.append("하루 %d명 문을 잠그고 안 나옴" % int(d.shut))
+		parts.append("하루 %d명 겁에 질려 일을 못 함" % int(d.shut))
 	if int(d.get("applicants", 0)) != 0:
 		parts.append("지원자 %+d" % int(d.applicants))
 	return " · ".join(parts) if not parts.is_empty() else "변화 없음"
@@ -574,6 +576,8 @@ func wolf_den() -> String:
 
 ## 현상 수배서 조각 태우기 (서재): 3개 → 의심 −15. 못 하는 이유 ("" = 됨)
 func burn_scraps_block() -> String:
+	if revealed:
+		return NO_NEED
 	var r: TerritoryRules = _terr().rules
 	if bounty_scraps < r.bounty_scraps_burn:
 		return "조각 %d/%d" % [bounty_scraps, r.bounty_scraps_burn]
@@ -655,7 +659,35 @@ func daily(report: Array[String]) -> void:
 ## 2막: 남작이 졌으니 캐묻는 사람도, 그 말을 듣고 올 교단의 진격도 없음 (저장은 RunState가 깃발로 되살림)
 var baron_gone: bool = false
 ## 2막: 정체가 드러남. 의심은 더 안 움직임 (저장은 RunState가 깃발로 되살림)
-var revealed: bool = false
+var revealed: bool = false:
+	set(on):
+		revealed = on
+		_terr().edict_set.revealed = on
+		_terr().research.revealed = on
+
+
+## 못 하는 까닭: 의심을 덜던 일이 쓸모없어짐
+const NO_NEED: String = "정체가 드러나 이제 소용없음"
+
+
+## 정체가 드러나는 순간: 무엇이 바뀌었는지 한 줄. 헛돈이 되는 연구는 값을 돌려줌
+func come_out() -> void:
+	var t: TerritoryLogic = _terr()
+	revealed = true
+	trial = {}
+	fake_hunt_pending = 0
+	var names: PackedStringArray = []
+	for id: String in t.edict_set.worn + t.edict_set.drawer:
+		var card: CardData = EdictSet.load_card(id)
+		if card != null and t.edict_set.changed(card):
+			names.append("「%s」" % card.display_name)
+	if t.edict_set.drawer.has(EdictSet.DECREE_PREFIX + "amnesty"):
+		names.append("포고 「사면령」")
+	if not names.is_empty():
+		_say("세바스: 이제 숨길 것이 없으니 칙령도 고쳐 적었습니다, 아가씨. (뜻이 바뀜: %s — 칙령 창에서 읽어 보기)" % " · ".join(names))
+	var back: String = t.research.drop_useless(t)
+	if back != "":
+		_say(back)
 
 
 func watched() -> bool:
@@ -704,6 +736,8 @@ func tithe_cost() -> int:
 
 func tithe_block_reason() -> String:
 	var t: TerritoryLogic = _terr()
+	if revealed:
+		return NO_NEED
 	if t.day < t.rules.tithe_from_day:
 		return "%d일부터" % t.rules.tithe_from_day
 	if tithe_day == t.day:
@@ -731,7 +765,7 @@ func pay_tithe() -> String:
 ## 마녀 재판: 60↑가 처음 된 다음 날 새벽부터 제안 (7일에 1번). 재판할 수 있나
 func trial_open() -> bool:
 	var t: TerritoryLogic = _terr()
-	return trial_block() == "" and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
+	return not revealed and trial_block() == "" and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
 
 
 ## 마녀 재판을 못 여는 이유 (통치 저울, C-157): 성녀 영주면 「영지민들이 따르지 않아요」. "" = 막힌 것 없음
@@ -742,7 +776,7 @@ func trial_block() -> String:
 ## 마녀 재판 제안을 띄울 때인가 (막힌 것과 상관없이 — 서재가 회색 버튼으로 보여 줌)
 func trial_due() -> bool:
 	var t: TerritoryLogic = _terr()
-	return high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
+	return not revealed and high_seen_day >= 0 and t.day > high_seen_day and t.day - last_trial_day >= t.rules.trial_every and trial.is_empty() and not t.book.people.is_empty()
 
 
 ## 재판할 영지민 고름 → 오늘 18:00 우물 앞에서 (trial_minute)

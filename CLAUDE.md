@@ -25,6 +25,8 @@
 
 - **기획과 구현은 늘 같아야 한다.** 구현이 달라지면 같은 커밋에서 문서도 고친다. 크게 다르면 멈추고 「⚠ 기획과 많이 다름」, 이미 구현된 기획을 바꾸게 되면 「⚠ 완료된 기획이 바뀜」을 먼저 알린다 → `.claude/rules/plan-vs-code.md`
 - **테스트는 바뀐 것과 관련된 것만.** 작은 작업에 전체를 돌리지 않는다 → `.claude/rules/testing.md`
+  - 늘 `python tests/run_tests.py`로 돌린다. 이미 통과한 것은 건너뛰고, 늦거나 멈춘 것은 실행기가 끊는다. Godot을 직접 켜야 하면 꼭 시간 제한(`timeout`)을 건다
+  - **오래 걸리는 것을 기다리며 방치하지 않는다.** 끊긴 것은 두고 나머지를 진행한 뒤, `python tests/run_tests.py cuts`로 원인을 찾아 작업 기록에 남긴다. 끊긴 것을 통과로 보고하지 않는다
 - **MCP로 할 수 있는 일은 MCP 먼저. Godot · Aseprite MCP 가운데 하나라도 연결되지 않으면 구현하지 않고 알린다** (기획 문서 작업은 됨) → `.claude/rules/mcp-first.md`
 - 문서를 고칠 때는 `.claude/rules/planning.md`, 코드를 고칠 때는 `.claude/rules/code.md`
 

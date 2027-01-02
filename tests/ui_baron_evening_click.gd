@@ -7,7 +7,7 @@ var _shot: String = ""
 
 
 func _initialize() -> void:
-	create_timer(100.0).timeout.connect(func() -> void:
+	create_timer(150.0, true, false, true).timeout.connect(func() -> void:
 		print("FAIL 시간 초과")
 		quit(2))
 	_run.call_deferred()
@@ -17,6 +17,15 @@ func _check(ok: bool, text: String) -> void:
 	print("  %s %s" % ["ok  " if ok else "FAIL", text])
 	if not ok:
 		_failures += 1
+
+
+## 준비 창 맨 아래의 고른 것 딱지들
+func _sums(panel: BaronPrepPanel) -> Array[String]:
+	var out: Array[String] = []
+	for badge: Node in panel.find_child("PrepSummary", true, false).get_children():
+		if badge is PanelContainer and not badge.is_queued_for_deletion():
+			out.append((badge.get_child(0) as Label).text)
+	return out
 
 
 func _frames(n: int) -> void:
@@ -50,6 +59,33 @@ func _read(story: StoryScene, snap_at: String, snap_name: String) -> String:
 		e.position = Vector2(500, 300)
 		root.push_input(e)
 		await _frames(2)
+	return all
+
+
+var _picks: int = 0
+var _lamp_out: bool = false
+
+
+## 엔딩의 움직이는 장면 하나를 끝까지 넘기며 대사를 모음 (고르기는 감옥)
+func _watch(ending: Control) -> String:
+	var cut: EndingCutscene = ending._scene
+	var all: String = ""
+	Engine.time_scale = 14.0
+	while is_instance_valid(cut) and not cut._done:
+		_lamp_out = _lamp_out or cut._floor.has("lamp") and cut._floor.lamp.look == "out"
+		var jail: Button = cut.find_child("EndingChoice_jailed", true, false) as Button
+		if jail != null and is_instance_valid(cut._box):
+			_picks += 1
+			jail.pressed.emit()
+			await _frames(2)
+		elif not cut._say.is_empty():
+			if not all.contains(String(cut._say.text)):
+				all += String(cut._say.text) + "\n"
+			cut._shown = 999.0
+			cut._advance_say()
+		await process_frame
+	Engine.time_scale = 1.0
+	await _frames(4)
 	return all
 
 
@@ -92,15 +128,28 @@ func _run() -> void:
 		return
 	await _snap("evening_1_prep")
 	_check(panel.find_child("Prep_powder", true, false) == null and panel.find_child("Prep_wolf", true, false) == null and panel.find_child("Prep_bond_h_kas", true, false) != null, "북쪽은 정해짐 · 고르는 것은 부탁 들을 동료뿐")
+	_check(Rect2(Vector2.ZERO, panel.size).encloses((panel.find_child("Window", true, false) as Control).get_global_rect()), "창이 화면 안에 다 들어감 (%s / %s)" % [(panel.find_child("Window", true, false) as Control).size, panel.size])
 	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
 	await _frames(3)
 	_check(not is_instance_valid(scene.cutscene) and String(run.field_flags.get("prep10_pick", "")) == "powder" and not scene.dusk_busy, "부탁을 안 들어도 북쪽은 감, 횃불이 켜짐")
 	run.field_flags.erase("prep10_pick")
 	scene.prep_asked = 0
+	t.gold = 1000
 	scene.open_gate()
 	await _frames(3)
-	((scene.cutscene as BaronPrepPanel).find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
+	panel = scene.cutscene as BaronPrepPanel
+	var blood: int = t.blood
+	(panel.find_child("Prep_bond_h_sera", true, false) as Button).pressed.emit()
+	(panel.find_child("Prep_bond_h_kas", true, false) as Button).pressed.emit()
+	(panel.find_child("PrepGold_bribe", true, false) as Button).pressed.emit()
+	(panel.find_child("PrepGold_blood", true, false) as Button).pressed.emit()
 	await _frames(3)
+	_check(is_instance_valid(scene.cutscene) and not run.field_flags.has("prep10_pick") and t.gold == 1000, "고르기만 해서는 안 닫히고 금화도 안 나감")
+	_check(_sums(panel) == ["북쪽 화약", "카스의 부탁", "지하 통"], "아래에 고른 것 (%s)" % [_sums(panel)])
+	await _snap("evening_1b_prep_picked")
+	(panel.find_child("PrepLater", true, false) as Button).pressed.emit()
+	await _frames(3)
+	_check(t.gold == 1000 - BaronRules.kept().gold_blood_cost and t.blood > blood, "출발할 때 금고가 열림 (금화 %d · 피 %d → %d)" % [t.gold, blood, t.blood])
 	_check(String(run.field_flags.get("prep10_pick", "")) == "bond:h_kas" and not is_instance_valid(scene.cutscene), "카스의 부탁을 고름")
 	_check(String(FinalePlan.prep_pin(run.field_flags, "bond").get("title", "")) == "카스의 부탁", "오늘 밤 지도에 표시가 생김")
 	print("[12일 저녁]")
@@ -118,25 +167,19 @@ func _run() -> void:
 	change_scene_to_file("res://scenes/ui/ending.tscn")
 	await _frames(6)
 	var ending: Control = current_scene
-	text = ""
-	for i in 20:
-		text += ending._text.text + "\n"
-		if ending._choices.visible:
-			(ending.find_child("EndingChoice_jailed", true, false) as Button).pressed.emit()
-			await _frames(2)
-			text += ending._text.text + "\n"
-		if ending._text.text.contains("찾았다"):
-			_check(ending._lamp != null and ending._lamp.look == "out", "빼앗은 등 그림")
-			await _snap("evening_4_lamp")
-		if ending._text.text.contains("다시 켜면"):
-			await _snap("evening_5_hung")
-		if ending._index >= ending._lines.size() - 1:
-			break
-		ending._advance()
-		await _frames(1)
-	var order: Array = ["찾았다", "무릎을 꿇고", "지하 감옥", "수도 기록청", "문을 맡긴다", "다시 켜면", "나라를 지으시죠"].map(func(w: String) -> int: return text.find(w))
+	_check(ending._scene is EndingCutscene and ending.find_child("EndingChoice_jailed", true, false) == null, "움직이는 장면부터, 고르기는 아직")
+	text = await _watch(ending)
+	_check(run.field_flags.has(Flags.ACT1_BARON + "jailed") and _picks == 1, "남작 처리는 한 번만 묻고 런에 남음")
+	_check(_lamp_out, "맹세가 깨지며 등불이 꺼짐")
+	text += ending._text.text + "\n"
+	_check(EndingText.FIRE_END.values().has(ending._text.text) and ending.find_child("EndingNext", true, false).is_visible_in_tree(), "두 장면 사이 모닥불 한 장")
+	(ending.find_child("EndingNext", true, false) as Button).pressed.emit()
+	await _frames(3)
+	text += await _watch(ending)
+	var order: Array = ["살려 주시오", "안에서 열렸으니까", "한 줄도 빼지 말고", "찾아왔어", "걸면 돼", "나라를", "평범하군"].map(func(w: String) -> int: return text.find(w))
 	var sorted: Array = order.duplicate()
 	sorted.sort()
-	_check(order == sorted and not order.has(-1), "장면 순서 %s" % [order])
+	_check(order == sorted and not order.has(-1), "장면 순서: 남작의 성 → 돌아온 마을 → 수도 기록청 %s" % [order])
+	_check(run.field_flags.has("act1_ending_seen") and current_scene.scene_file_path == "res://scenes/ui/title.tscn", "끝나면 메뉴")
 	print("\n결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)

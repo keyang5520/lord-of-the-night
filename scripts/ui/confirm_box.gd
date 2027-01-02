@@ -44,7 +44,7 @@ static func is_open() -> bool:
 
 ## 창을 띄움. opts: yes_text · no_text · yes_name · no_name · no_only (버튼 하나 = 「아니오」 자리, 글은 no_text) ·
 ## extra (질문 아래 · 버튼 위에 붙일 Control 배열) · after (버튼 아래에 붙일 Control 배열) · width ·
-## danger (되돌릴 수 없는 「예」: 분홍) · locked (버튼으로만 닫힘: Esc · 창 밖 클릭은 아무 일 없음)
+## icon (질문 위 그림) · danger (되돌릴 수 없는 「예」: 분홍. 안 주면 물음 글로 알아봄) · locked (버튼으로만 닫힘: Esc · 창 밖 클릭은 아무 일 없음)
 static func ask(question: String, notes: Array = [], on_yes: Callable = Callable(), on_no: Callable = Callable(), opts: Dictionary = {}) -> ConfirmBox:
 	close_any()
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -96,23 +96,22 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	box = VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	panel.add_child(box)
+	var icon: Texture2D = opts.get("icon") as Texture2D
+	if icon != null:
+		var pic: TextureRect = DayKit.picture(icon, 64.0)
+		pic.name = "ConfirmIcon"
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(pic)
 	var title := Label.new()
 	title.name = "ConfirmQuestion"
 	title.text = question
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	title.add_theme_font_size_override("font_size", 18)
+	title.add_theme_font_size_override("font_size", 17)
 	box.add_child(title)
 	for note in notes:
-		if String(note) == "":
-			continue
-		var line := Label.new()
-		line.text = String(note)
-		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.add_theme_font_size_override("font_size", 13)
-		line.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else Color(0.78, 0.75, 0.85))
-		box.add_child(line)
+		if String(note) != "":
+			box.add_child(_note_line(String(note)))
 	for extra: Control in opts.get("extra", []):
 		box.add_child(extra)
 	var buttons := HBoxContainer.new()
@@ -121,10 +120,14 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	box.add_child(buttons)
 	if not opts.get("no_only", false):
 		yes_button = _button(String(opts.get("yes_text", "예")), String(opts.get("yes_name", "ConfirmYes")))
+		var danger: bool = bool(opts.get("danger", cannot_undo(question)))
 		if _bright:
-			CozyTheme.style_button(yes_button, CozyTheme.PINK if opts.get("danger", false) else CozyTheme.MINT)
-			if opts.get("danger", false):
+			CozyTheme.style_button(yes_button, CozyTheme.PINK if danger else CozyTheme.MINT)
+			if danger:
 				yes_button.add_theme_color_override("font_color", CozyTheme.ROSE)
+		elif danger:
+			yes_button.add_theme_color_override("font_color", MoonTheme.BLOOD_HI)
+		yes_button.set_meta("danger", danger)
 		UiSounds.tag(yes_button, "confirm")
 		yes_button.pressed.connect(func() -> void: close(true))
 		buttons.add_child(yes_button)
@@ -134,6 +137,76 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	buttons.add_child(no_button)
 	for after: Control in opts.get("after", []):
 		box.add_child(after)
+
+
+## 결과 줄의 성격: 1 = 좋은 것 (초록) · −1 = 잃는 것 (분홍) · 0 = 그냥 알림. 글로만 가르니 새 낱말은 여기에
+const LOSS_WORDS: Array[String] = ["잃습니다", "줄어듭니다", "의심 +", "기분 −", "빠집니다", "떠나", "다시 오지 않", "돌아갈 수 없", "질 가능성", "풀립니다", "0이 됩니다", "죽습니다"]
+const GAIN_WORDS: Array[String] = ["돌려받습니다", "그대로 남습니다", "벌칙은 없습니다", "이어집니다", "의심 −", "바로 성에 갑니다"]
+
+
+static func tone(note: String) -> int:
+	if note.begins_with("세바스:") or note.contains("돌려받는 것이 없"):
+		return 0
+	if LOSS_WORDS.any(func(w: String) -> bool: return note.contains(w)) or (note.begins_with("유지비") and note.contains("→")):
+		return -1
+	if GAIN_WORDS.any(func(w: String) -> bool: return note.contains(w)) or (note.contains(" → ") and not note.contains("드는 것")):
+		return 1
+	return 0
+
+
+## 되돌릴 수 없는 물음인가 (「예」를 분홍으로). opts danger를 주면 그것이 이김
+static func cannot_undo(question: String) -> bool:
+	return ["철거하시", "버리시", "떠나보낼", "내보낼", "포기", "돌아갈 수 없", "처형", "지우시", "삭제"].any(func(w: String) -> bool: return question.contains(w))
+
+
+## 결과 한 줄 (박스의 바로 아래 Label): 좋은 것 · 잃는 것은 색 바탕 + 앞 표, 「세바스: …」는 얼굴과 함께
+func _note_line(note: String) -> Label:
+	var line := Label.new()
+	line.text = note
+	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	line.add_theme_font_size_override("font_size", 13)
+	line.add_theme_color_override("font_color", CozyTheme.INK2 if _bright else MoonTheme.INK2)
+	var feel: int = tone(note)
+	if feel != 0:
+		line.add_theme_stylebox_override("normal", _tone_box(feel))
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if _bright:
+			line.add_theme_color_override("font_color", CozyTheme.INK)
+		var sign: Label = DayKit.text("＋" if feel > 0 else "−", 15, (CozyTheme.LEAF if feel > 0 else CozyTheme.ROSE) if _bright else (MoonTheme.DONE if feel > 0 else MoonTheme.BLOOD_HI))
+		sign.name = "Tone"
+		sign.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		sign.offset_left = 9
+		line.add_child(sign)
+	elif note.begins_with("세바스:"):
+		var bare := StyleBoxEmpty.new()
+		bare.content_margin_left = 52
+		bare.content_margin_top = 4
+		bare.content_margin_bottom = 4
+		line.add_theme_stylebox_override("normal", bare)
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		line.custom_minimum_size.y = 46
+		var face: TextureRect = DayKit.picture(PixelArt.character("sebas"), 42.0)
+		face.name = "Speaker"
+		line.add_child(face)
+		face.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+		face.offset_left = 2
+		face.offset_right = 44
+		face.offset_top = -21
+		face.offset_bottom = 21
+	return line
+
+
+func _tone_box(feel: int) -> StyleBox:
+	var look: StyleBox
+	if _bright:
+		var tint: Color = (CozyTheme.MINT if feel > 0 else CozyTheme.PINK).lerp(CozyTheme.PAPER, 0.35)
+		look = CozyTheme.tile(tint, CozyTheme.edge(tint), 6.0).duplicate()
+	else:
+		look = MoonTheme.box(MoonTheme.DONE_BG if feel > 0 else MoonTheme.HEAD, Color(MoonTheme.DONE if feel > 0 else MoonTheme.BLOOD, 0.6), 1, 6.0)
+	look.content_margin_left = 30.0
+	return look
 
 
 static func _button(text: String, button_name: String) -> Button:

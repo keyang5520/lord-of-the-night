@@ -126,8 +126,11 @@ func _night(run: RunState, night: NightMapLogic, day: int, run_seed: int) -> voi
 		if not at.begins_with("castle") and int(night.route(night.home_site, at).minutes) < 0:
 			lost.append(at)
 	for at: String in night.pins:
-		if not night.site_open(at):
+		if not night.site_open(at) and not (at == night.baron_site() and String(night.pins[at].kind) == "baron"):  # 남작군 깃발만 원 밖에서도 보임 (rivals.md 2-1장)
 			_bad("시드 %d · %d일: 닫힌 땅 %s에 핀 (%s)" % [run_seed, day, at, night.pins[at].kind])
+	var goal: String = run.quests.main_site(night.flags)
+	if goal != "" and not night.site_open(goal):
+		_bad("시드 %d · %d일: 메인 목표가 닫힌 땅 %s" % [run_seed, day, goal])
 	if not lost.is_empty():
 		var hidden: Array = lost.filter(func(at: String) -> bool: return not night.hidden_shown(at))
 		if hidden.size() < lost.size():

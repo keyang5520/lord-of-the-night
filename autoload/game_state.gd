@@ -107,7 +107,6 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_prepare_test_dir()
-	_set_fallback_fonts()
 	GameTheme.apply(get_tree())
 	first_guide = FirstGuide.new()
 	first_guide.state = guide
@@ -117,16 +116,6 @@ func _ready() -> void:
 	add_child(music)
 	add_child(ambience)
 	add_child(ui_sounds)
-
-
-## 한글 · 이모지 글꼴을 이름으로 정해 둠 (C-233): 안 정하면 Godot이 한글 · 🔒 ★ 🩸가 든 글마다 컴퓨터 글꼴을 다시 찾아 창이 끊김
-func _set_fallback_fonts() -> void:
-	var list: Array[Font] = []
-	for names: Array in [["Malgun Gothic"], ["Segoe UI Emoji"], ["Segoe UI Symbol"]]:
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray(names)
-		list.append(f)
-	ThemeDB.fallback_font.fallbacks = list
 
 
 ## 설정 (GameSettings) 불러오기 · 저장
@@ -258,6 +247,39 @@ func continue_act2_trial() -> bool:
 
 func has_act2_trial() -> bool:
 	return FileAccess.file_exists(user_file(ACT2_SAVES + "save.json"))
+
+
+const MY_SAVES: String = "my_act1_"
+## 사람이 직접 1막을 끝낸 판 (2027-01-02, 13일 10시 05분의 저장 그대로)
+const MY_ACT1_END: String = "res://data/run/my_act1_end.json"
+
+
+## 타이틀 「내가 끝낸 판」: 직접 논 판의 1막 끝에서. ending = 남작을 이긴 밤의 엔딩부터, 아니면 저장한 13일 아침 그대로.
+## 저장은 본편 · 시험판과 따로. 저장 판이 바뀌어 못 열면 false
+func start_my_act1_end(ending: bool) -> bool:
+	use_saves(MY_SAVES)
+	if not load_run(MY_ACT1_END):
+		use_saves("")
+		return false
+	if ending:  # begin_act2가 적어 둔 것을 되돌림: 엔딩을 다시 보고 고르면 13일 새벽부터
+		for key: String in run.field_flags.keys():
+			if key == Flags.ACT2 or key == Flags.ACT1_ENDING_SEEN or key.begins_with(Flags.ACT2_SCENE) or key.begins_with(Flags.ACT1_BARON):
+				run.field_flags.erase(key)
+		run.act_over = "won:east"
+	save_dawn()
+	return true
+
+
+func continue_my_act1_end() -> bool:
+	use_saves(MY_SAVES)
+	if load_run():
+		return true
+	use_saves("")
+	return false
+
+
+func has_my_act1_end() -> bool:
+	return FileAccess.file_exists(user_file(MY_SAVES + "save.json"))
 
 
 ## 새 게임의 맨 앞: 시작 전투 「붉은달 성의 밤」을 아직 안 끝냈나. 도중에 껐다 켜면 그 전투 처음부터
@@ -394,6 +416,7 @@ func load_run(path: String = "") -> bool:
 	if parsed.has("night_map") and not (load(String(parsed.night_map.map)) as NightMapData).site(NightMapLogic.renamed_site(String(parsed.night_map.site))).is_empty():  # 옛 지도 (C-117 전)의 중단 저장은 버림
 		night_map = NightMapLogic.from_dict(parsed.night_map, load(FIELD_RULES))
 		night_map.rng.randomize()
+		run.quests.watch(night_map)
 		field_region_chosen = true
 	if path == suspend_path:  # 중단 저장은 불러오면 지움: 전투를 되돌리는 용도가 아님 (day-cycle.md 2장). 밤 지도가 열리면 그 자리에서 다시 저장함
 		clear_suspend()
@@ -557,7 +580,7 @@ func continue_info() -> String:
 	var text: String = "제 %d일차%s" % [int(data.get("night_index", 0)) + 1 if out else int(t.get("day", 1)), " 밤" if out else ""]
 	var over: String = String(data.get("act_over", ""))
 	if over != "":  # 1막이 끝난 저장 (C-224): 이긴 판 · 진 판 (엔딩에서 새벽을 고름)
-		text = "1막 완료" if over.begins_with("won") else "제 %d일차 · 무너진 밤" % int(t.get("day", 1))
+		text = "피의 깃발" if over.begins_with("won") else "제 %d일차 · 무너진 밤" % int(t.get("day", 1))
 	var land: String = _saved_place(t)
 	return text if land == "" else "%s · %s" % [text, land]
 
@@ -577,7 +600,7 @@ func _slot_when(data: Dictionary) -> String:
 	if t.is_empty():
 		return "%d일 밤" % (int(data.get("night_index", 0)) + 1)
 	if String(data.get("act_over", "")).begins_with("won"):  # C-224
-		return "1막 완료 · 제 %d일차" % int(t.get("day", 1))
+		return "피의 깃발 · 제 %d일차" % int(t.get("day", 1))
 	if bool(data.get("reward_pending", false)):
 		return "%d일 밤 귀환" % (int(data.get("night_index", 0)) + 1)
 	if not bool(data.get("prologue", false)) and not bool(data.get("night_done", false)):

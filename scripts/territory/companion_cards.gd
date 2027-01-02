@@ -93,7 +93,58 @@ static func info_hunter(run: RunState, rules: TerritoryRules, id: String) -> Dic
 	return {"id": id, "star": star, "name": ("전설 " + name) if star >= 5 else name,
 		"role": "🩸 동료 · %s Lv%d" % [String(rules.hunter_job_names.get(job, job)), int(run.levels.get(id, 1))],  # 🩸 = 밤의 서약 (C-166, 모두 붙음)
 		"traits": traits, "effect": effect, "job": job, "named": String(h.get("named", "")), "oath": true,
+		"weapon": run.gear_rack.weapon_info(id), "attack": unit_attack(run, id),
 		"art_id": String(h.get("named", "")) if String(h.get("named", "")) != "" else id}
+
+
+static func unit_attack(run: RunState, id: String) -> int:
+	return run.unit_view(id).attack if Units.exists(id) else 0
+
+
+## 「철 활 · 공격 +3 (모두 13)」. 안 꼈으면 「무기 없음 · 공격 10」
+static func weapon_text(info: Dictionary) -> String:
+	var w: Dictionary = info.get("weapon", {})
+	return "무기 없음 · 공격 %d" % int(info.get("attack", 0)) if w.is_empty() else "%s · 공격 +%d (모두 %d)" % [w.name, int(w.attack), int(w.total)]
+
+
+## 무기 그림 (16×16 도트). 안 꼈으면 null
+static func weapon_icon(info: Dictionary) -> Texture2D:
+	var w: Dictionary = info.get("weapon", {})
+	return null if w.is_empty() else ShopScreen.goods_icon({"kind": "gear", "id": String((w.g as Dictionary).id)})
+
+
+## 낀 무기 한 줄 (이름 HunterWeapon): 그림 + 이름 · 공격. 동료 상세 · 지도에서 누른 동료 창이 같이 씀
+static func weapon_row(info: Dictionary) -> Control:
+	var row := HBoxContainer.new()
+	row.name = "HunterWeapon"
+	row.add_theme_constant_override("separation", 6)
+	var tex: Texture2D = weapon_icon(info)
+	if tex != null:
+		row.add_child(_weapon_pic(tex, 32.0))
+	var label := Label.new()
+	label.name = "Text"
+	label.text = weapon_text(info)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.custom_minimum_size.x = 120
+	label.add_theme_font_size_override("font_size", 13)
+	label.add_theme_color_override("font_color", CozyTheme.INK if tex != null else CozyTheme.INK2)
+	row.add_child(label)
+	return row
+
+
+static func _weapon_pic(tex: Texture2D, px: float) -> TextureRect:
+	var pic := TextureRect.new()
+	pic.name = "WeaponIcon"
+	pic.texture = tex
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.custom_minimum_size = Vector2(px, px)
+	pic.size = pic.custom_minimum_size
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return pic
 
 
 ## 맞는 건물: 건물 데이터의 맞는 동료 (이름 있는 동료) + 감독마다 정해진 건물 (★1~3 무작위 · 명인)
@@ -109,24 +160,72 @@ static func fit_buildings(t: TerritoryLogic, id: String) -> Array[String]:
 
 # ── 화면 ──────────────────────────────────────────────
 
-## 동료의 낮 일 고르기 (C-195) · 잠자리 한 줄. 바꾸면 on_change
-static func duty_row(run: RunState, id: String, on_change: Callable) -> Control:
-	var box := VBoxContainer.new()
-	box.name = "HunterDay_" + id
-	box.add_theme_constant_override("separation", 2)
-	box.add_child(duty_pick(run, id, on_change, CARD_SIZE.x))
-	box.add_child(bed_line(run, id))
+## 낮 일마다 무엇이 되나
+static func duty_effects(run: RunState) -> Dictionary:
+	var r: TerritoryRules = run.territory.rules
+	return {"rest": "피로 %d (%s에서 잠)" % [run.hunter_rest(), bed_text(run)],
+		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
+		"heal": "치료소 침대에 누워 HP를 채움 (1시간에 +%d%% · 병원 +%d%%, 안 누우면 +%d%%) · 피로는 쉬기처럼 풀림" % [roundi(run.beds.heal_of(1)), roundi(run.beds.heal_of(2)), roundi(r.heal_rest)],
+		"guard": "영지민 다툼을 말림 · 피로 +%d" % r.guard_fatigue,
+		"lodge": "사냥막에서 고기를 잡음 · 피로 +%d" % r.lodge_fatigue}
+
+
+## 낮 할 일을 그림 단추 다섯으로 (이름 HunterDuty_<id>, 단추 Duty_<일>): 고른 일은 노란 바탕, 아래 한 줄 = 그 일을 하면. 동료 창 · 지도에서 누른 동료 창
+static func duty_buttons(run: RunState, id: String, on_change: Callable) -> VBoxContainer:
+	var effects: Dictionary = duty_effects(run)
+	var now: String = String(run.hunter(id).get("duty", "rest"))
+	var shut: bool = run.duty_applied and not run.beds.is_hurt(id)
+	var box := DayKit.column(4)
+	box.name = "HunterDuty_" + id
+	var head := DayKit.row(6)
+	box.add_child(head)
+	head.add_child(DayKit.text("낮 할 일", DayKit.HEAD))
+	var note: Label = DayKit.text("오늘 일은 끝났습니다" if shut else "피로 %d → 저녁 %d" % [int(run.fatigue.get(id, 0)), run.evening_fatigue(id)], DayKit.NOTE, CozyTheme.INK2)
+	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	head.add_child(note)
+	var row := DayKit.row(4)
+	box.add_child(row)
+	var words: Label = DayKit.text(String(effects[now]), DayKit.NOTE, CozyTheme.INK2, 200.0)
+	words.name = "DutyText"
+	words.custom_minimum_size.y = 34
+	for entry: Array in RunState.DUTIES:
+		var duty: String = entry[0]
+		var why: String = run.duty_block(id, duty)
+		var b: Button = DayKit.pick_card(duty == now, func() -> void:
+			run.set_duty(id, duty)
+			on_change.call(), "Duty_" + duty, CozyTheme.PAPER2)
+		b.custom_minimum_size = Vector2(0, 62)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = why != "" or shut
+		b.tooltip_text = why if why != "" else String(effects[duty])
+		var col := DayKit.column(0)
+		col.alignment = BoxContainer.ALIGNMENT_CENTER
+		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 2)
+		b.add_child(col)
+		var pic: TextureRect = DayKit.picture(LordLook.icon(String(LordLook.DUTY_ICONS[duty])), 32.0)
+		pic.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		col.add_child(pic)
+		var title: Label = DayKit.text(String(entry[1]).trim_suffix(" 일"), DayKit.NOTE)
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		col.add_child(title)
+		if b.disabled and duty != now:
+			col.modulate.a = 0.4
+		DayKit.let_through(b)
+		b.mouse_entered.connect(func() -> void:
+			words.text = why if why != "" else String(effects[duty])
+			words.add_theme_color_override("font_color", CozyTheme.BAD if why != "" else CozyTheme.INK2))
+		b.mouse_exited.connect(func() -> void:
+			words.text = String(effects[now])
+			words.add_theme_color_override("font_color", CozyTheme.INK2))
+		row.add_child(b)
+	box.add_child(words)
 	return box
 
 
 ## 낮 일 고르기 상자 하나 (이름 HunterDuty_<id>): 동료 표 줄 (C-238) · 상세 낮 일 줄이 같이 씀
 static func duty_pick(run: RunState, id: String, on_change: Callable, width: float, prefix: String = "낮: ") -> OptionButton:
-	var r: TerritoryRules = run.territory.rules
-	var effects: Dictionary = {"rest": "피로 %d (%s에서 잠)" % [run.hunter_rest(), bed_text(run)],
-		"train": "지난밤 파티가 받은 경험의 %d%% (영주 레벨 −%d까지) · 피로 +%d" % [roundi(r.spar_ratio[clampi(run.territory.best_level("training_yard"), 1, r.spar_ratio.size()) - 1] * 100), r.spar_level_gap, r.training_fatigue],
-		"heal": "치료소 침대에 누워 HP를 채움 (1시간에 +%d%% · 병원 +%d%%, 안 누우면 +%d%%) · 피로는 쉬기처럼 풀림" % [roundi(run.beds.heal_of(1)), roundi(run.beds.heal_of(2)), roundi(r.heal_rest)],
-		"guard": "영지민 다툼을 말림 · 피로 +%d" % r.guard_fatigue,
-		"lodge": "사냥막에서 고기를 잡음 · 피로 +%d" % r.lodge_fatigue}
+	var effects: Dictionary = duty_effects(run)
 	var pick := OptionButton.new()
 	pick.name = "HunterDuty_" + id
 	pick.focus_mode = Control.FOCUS_NONE
@@ -174,15 +273,39 @@ static func make_card(info: Dictionary, portrait: Texture2D, height: float = CAR
 	for item: Dictionary in info.traits:
 		chips.append({"text": String(item.name), "color": TIER_COLORS.get(String(item.tier), TIER_COLORS.normal)})
 	var face: Texture2D = CardTile.art(PORTRAIT_PATH % String(info.get("art_id", info.id)))
-	return CardTile.create().setup({"id": info.id, "star": info.star, "size": Vector2(CARD_SIZE.x, height), "art_height": 104.0 - (CARD_SIZE.y - height), "art": face if face != null else portrait,
+	var card: CardTile = CardTile.create().setup({"id": info.id, "star": info.star, "size": Vector2(CARD_SIZE.x, height), "art_height": 104.0 - (CARD_SIZE.y - height), "art": face if face != null else portrait,
 		"name": info.name, "subs": [info.role], "chips": chips, "foots": info.effect})
+	var weapon: Texture2D = weapon_icon(info)
+	if weapon != null:  # 낀 무기: 얼굴 그림 오른쪽 위에 그림 + 「+3」
+		var plate := PanelContainer.new()
+		plate.name = "WeaponPlate"
+		plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER, CozyTheme.HONEY, 2.0))
+		var col := VBoxContainer.new()
+		col.add_theme_constant_override("separation", -4)
+		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		plate.add_child(col)
+		col.add_child(_weapon_pic(weapon, 32.0))
+		var more := Label.new()
+		more.name = "WeaponAttack"
+		more.text = "+%d" % int(info.weapon.attack)
+		more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		more.add_theme_font_size_override("font_size", 13)
+		more.add_theme_color_override("font_color", CozyTheme.INK)
+		more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		col.add_child(more)
+		card.add_child(plate)
+		plate.position = Vector2(CARD_SIZE.x - 46.0, 14.0)
+	return card
 
 
 ## 카드 툴팁 글 (특성 효과)
-static func tip(info: Dictionary) -> String:
+static func tip(info: Dictionary, with_weapon: bool = true) -> String:
 	var lines: PackedStringArray = ["[b]%s[/b] %s" % [String(info.name), "★".repeat(int(info.star))], String(info.role)]
 	for item: Dictionary in info.traits:
 		lines.append("[color=#%s]%s[/color] %s" % [Color(TIER_COLORS.get(String(item.tier), TIER_COLORS.normal)).lightened(0.35).to_html(false), String(item.name), String(item.text)])
+	if with_weapon and info.has("weapon"):
+		lines.append(weapon_text(info))
 	for e in info.effect:
 		if String(e) != "":
 			lines.append(String(e))

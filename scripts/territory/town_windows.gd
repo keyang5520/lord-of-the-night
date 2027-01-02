@@ -18,7 +18,7 @@ static func answer_up(scene: TerritoryScene) -> bool:
 static func make_room(scene: TerritoryScene) -> void:
 	scene.hud.close_popup()
 	var smithy: SmithyScreen = scene.smithy_screen if is_instance_valid(scene.smithy_screen) and not scene.smithy_screen.forging() else null
-	for window: Variant in [scene.day_map, scene.research_screen, scene.storage_screen, scene.vault_screen, scene.journal, scene.shop_screen, smithy]:
+	for window: Variant in [scene.day_map, scene.research_screen, scene.storage_screen, scene.vault_screen, scene.journal, scene.quest_window, scene.shop_screen, smithy]:
 		if is_instance_valid(window) and not (window as Node).is_queued_for_deletion():
 			(window as Node).call("close")
 	if scene.lord_menu != null and scene.lord_menu.is_open():
@@ -81,8 +81,40 @@ static func open_shop(scene: TerritoryScene, tab: String = "buy") -> void:
 	layer.add_child(scene.shop_screen)
 
 
+## 의뢰 게시판 (C-336): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. start = 고른 채로 열 의뢰 (sq_b_… · sq_rc_…)
+static func open_quests(scene: TerritoryScene, start: String = "") -> void:
+	if scene.windows_up() or not scene.terr.quest_board.is_up():
+		return
+	scene.hud.close_popup()
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	scene.add_child(layer)
+	scene.quest_window = QuestWindow.new()
+	scene.quest_window.setup(scene.terr, start)
+	scene.quest_window.changed.connect(scene.refresh)
+	scene.quest_window.said.connect(scene.add_event)
+	scene.quest_window.closed.connect(func() -> void:
+		layer.queue_free()
+		scene.quest_window = null
+		scene.refresh())
+	layer.add_child(scene.quest_window)
+
+
+## 게시판에서 온 서브 (받은 의뢰 · 손님방 사람의 부탁)인가
+static func on_board(id: String) -> bool:
+	return id.begins_with("sq_b_") or id.begins_with("sq_rc_")
+
+
+## 할 일 줄의 서브 하나: 게시판 일이면 게시판 창, 나머지는 일지
+static func open_side(scene: TerritoryScene, id: String) -> void:
+	if on_board(id) and scene.terr.quest_board.is_up():
+		open_quests(scene, id)
+	else:
+		open_journal(scene, id)
+
+
 ## 창고 창 (C-140): 상점처럼 영지 위에 (CanvasLayer 30), 열려 있는 동안 시계 멈춤. 여는 곳 = 창고 건물 창 [창고] 탭 (C-188) · 영주 집 보관함 · 자원 바 · I 키
-static func open_storage(scene: TerritoryScene, tab: String = "") -> void:
+static func open_storage(scene: TerritoryScene, res: String = "") -> void:
 	if is_instance_valid(scene.storage_screen):
 		return
 	scene.hud.close_popup()
@@ -90,7 +122,7 @@ static func open_storage(scene: TerritoryScene, tab: String = "") -> void:
 	layer.layer = 30
 	scene.add_child(layer)
 	scene.storage_screen = StorageWindow.new()
-	scene.storage_screen.setup(scene.terr, tab)
+	scene.storage_screen.setup(scene.terr, res)
 	scene.storage_screen.changed.connect(scene.refresh)
 	scene.storage_screen.closed.connect(func() -> void:
 		layer.queue_free()
@@ -101,7 +133,7 @@ static func open_storage(scene: TerritoryScene, tab: String = "") -> void:
 		open_shop(scene, "sell"))
 
 	layer.add_child(scene.storage_screen)
-	GameStore.now.first("first_storage", "StorageTab_drop")  # 처음 엶 (고리 = [버리기] 탭)
+	GameStore.now.first("first_storage", "DropButton")  # 처음 엶 (고리 = [버리기])
 
 
 ## 금고 창 (C-205): 자원 바의 금화 칸
@@ -199,31 +231,68 @@ static func seat_smith(scene: TerritoryScene) -> void:
 	scene.select_scroll.scroll_vertical = 0  # [제작하기]까지 굴려 둔 창이어도 맨 위의 「+」가 보이게
 
 
-## 무너진 벽 작은 창: 드는 재료 (모자라면 빨강) · 치우면 생기는 것 · [치우기]
-static func show_wall_box(scene: TerritoryScene) -> void:
+## 지하실 작은 창의 겉틀: 왼쪽 그림 · 이름 · 좋아지는 것. 안쪽 상자를 돌려줌 (지하실은 낮에도 어두운 모양)
+static func _cellar_box(scene: TerritoryScene, box_name: String, spot: String, title: String, words: String, tex: Texture2D) -> VBoxContainer:
 	if is_instance_valid(scene.wall_box):
 		scene.wall_box.queue_free()
-	var t: TerritoryLogic = scene.terr
-	scene.cellar.selected = "wall"
-	scene.wall_box = TerritoryScene.overlay_panel(0.95)
-	scene.wall_box.name = "CellarWallBox"
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	scene.wall_box.add_child(col)
-	var line := func(text: String, size: int, color: Color) -> void:
-		var l := Label.new()
-		l.text = text
-		l.add_theme_font_size_override("font_size", size)
-		l.add_theme_color_override("font_color", color)
-		col.add_child(l)
-	line.call("무너진 벽", 16, MoonTheme.SILVER_HI)
-	line.call("1승급 연구를 할 자리가 생깁니다", 13, MoonTheme.INK)
-	for key: String in t.rules.cellar_wall_cost:
-		var have: int = t.amount_of(key)
-		var want: int = int(t.rules.cellar_wall_cost[key])
-		line.call("%s %d / %d" % [t.material_label(key), have, want], 13, MoonTheme.INK if have >= want else MoonTheme.BLOOD_HI)
-	var row := HBoxContainer.new()
+	scene.cellar.selected = spot
+	scene.wall_box = TerritoryScene.overlay_panel(0.97)
+	scene.wall_box.name = box_name
+	var col := DayKit.column(10)
+	col.custom_minimum_size.x = 300.0
+	scene.wall_box.add_child(LedgerUi.pad(col, 6, 4))
+	var head := DayKit.row(12)
+	col.add_child(head)
+	if tex != null:
+		head.add_child(DayKit.picture(tex, 64.0))
+	var names := DayKit.column(2)
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(names)
+	names.add_child(DayKit.text(title, DayKit.HEAD, MoonTheme.SILVER_HI))
+	names.add_child(DayKit.text(words, DayKit.BODY, MoonTheme.INK, 224.0))
+	return col
+
+
+## 아래 단추 줄: 할 일 (넓게, 청록) · [닫기]
+static func _cellar_buttons(scene: TerritoryScene, col: VBoxContainer, act: Button, close_name: String) -> void:
+	var row := DayKit.row()
 	col.add_child(row)
+	var close := Button.new()
+	close.name = close_name
+	close.text = "닫기"
+	close.pressed.connect(func() -> void:
+		scene.cellar.selected = ""
+		scene.wall_box.queue_free())
+	for b: Button in ([act, close] if act != null else [close]):
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(80, 40)
+		MoonTheme.style_button(b, 6.0)
+		b.add_theme_font_size_override("font_size", DayKit.BODY)
+		row.add_child(b)
+	if act == null:
+		close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		return
+	act.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	act.add_theme_font_size_override("font_size", DayKit.HEAD)
+	for state: String in ["normal", "hover", "pressed"]:
+		act.add_theme_stylebox_override(state, MoonTheme.box(MoonTheme.DONE_BG.lightened(0.16 if state == "hover" else 0.08), MoonTheme.DONE, 2, 6.0))
+
+
+## 시설 · 벽 옆에 놓되 화면 안으로
+static func _place_cellar_box(scene: TerritoryScene, at: Vector2) -> void:
+	scene.ui_root.add_child(scene.wall_box)
+	var room: Vector2 = scene.get_viewport_rect().size - scene.wall_box.get_combined_minimum_size() - Vector2(8, 8)
+	scene.wall_box.position = Vector2(clampf(at.x, 8.0, maxf(room.x, 8.0)), clampf(at.y, 8.0, maxf(room.y, 8.0)))
+
+
+## 무너진 벽 작은 창: 치우면 생기는 것 · 드는 재료 칸 (모자라면 붉고, 누르면 얻는 곳) · [치우기]
+static func show_wall_box(scene: TerritoryScene) -> void:
+	var t: TerritoryLogic = scene.terr
+	var col: VBoxContainer = _cellar_box(scene, "CellarWallBox", "wall", "무너진 벽", "1승급 연구를 할 자리가 생깁니다", DayKit.goods("stone"))
+	var line := DayKit.row(6)
+	col.add_child(line)
+	for key: String in t.rules.cellar_wall_cost:
+		line.add_child(MaterialLink.tile(t, key, t.amount_of(key), int(t.rules.cellar_wall_cost[key]), false))
 	var clear := Button.new()
 	clear.name = "WallClear"
 	clear.text = "치우기"
@@ -234,16 +303,8 @@ static func show_wall_box(scene: TerritoryScene) -> void:
 		scene.cellar.selected = ""
 		scene.wall_box.queue_free()
 		scene.refresh())
-	row.add_child(clear)
-	var close := Button.new()
-	close.name = "WallClose"
-	close.text = "닫기"
-	close.pressed.connect(func() -> void:
-		scene.cellar.selected = ""
-		scene.wall_box.queue_free())
-	row.add_child(close)
-	scene.ui_root.add_child(scene.wall_box)
-	scene.wall_box.position = scene.cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0))
+	_cellar_buttons(scene, col, clear, "WallClose")
+	_place_cellar_box(scene, scene.cellar.cell_to_screen(Vector2(CellarView.SPOTS.wall.position) + Vector2(1.2, 0)))
 
 
 ## 지하실로 내려가 피의 제단 창을 엶 (영주 상태창 · 문장 메뉴 [영주 각성], C-201)
@@ -257,43 +318,24 @@ static func open_altar(scene: TerritoryScene) -> void:
 
 ## 지하실 시설 작은 창 (C-201): 이름 · 지금 효과 · 다음 레벨 연구. 제단이면 [각성한다]
 static func show_facility_box(scene: TerritoryScene, id: String) -> void:
-	if is_instance_valid(scene.wall_box):
-		scene.wall_box.queue_free()
 	var r: ResearchLogic = scene.terr.research
 	var level: int = r.facility_level(id)
 	if level == 0:
 		return
-	scene.cellar.selected = id
-	scene.wall_box = TerritoryScene.overlay_panel(0.95)
-	scene.wall_box.name = "CellarFacilityBox"
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 6)
-	scene.wall_box.add_child(col)
-	var line := func(text: String, size: int, color: Color) -> void:
-		var l := Label.new()
-		l.text = text
-		l.add_theme_font_size_override("font_size", size)
-		l.add_theme_color_override("font_color", color)
-		col.add_child(l)
 	var now: ResearchData = ResearchLogic.facility_data(id, level)
-	line.call("%s · %d레벨" % [now.display_name, level], 16, MoonTheme.SILVER_HI)
-	line.call(now.note, 13, MoonTheme.INK)
-	var next: ResearchData = ResearchLogic.facility_data(id, level + 1)
-	if next != null:
-		line.call("다음: 연구 「%s」 — %s%s" % [next.display_name, next.note, " · " + ResearchLogic.rank_text(next.need_stage) if next.need_stage > scene.terr.stage else ""], 12, MoonTheme.INK2)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
+	var col: VBoxContainer = _cellar_box(scene, "CellarFacilityBox", id, "%s · %d레벨" % [now.display_name, level], now.note, PixelArt.research_art(now))
+	var awaken: Button = null
 	if id == "altar" and scene.the_run != null:
 		var cost: int = scene.the_run.awaken_cost()
 		var block: String = scene.the_run.awaken_block_reason()
 		if cost > 0:
-			line.call("각성 %d/%d → %s" % [scene.the_run.awakening + 1, RunState.awaken_top(scene.the_run), RunState.AWAKEN_TEXT[scene.the_run.awakening]], 13, MoonTheme.INK)
-			line.call(block if block != "" else "피 %d (지금 %d)" % [cost, scene.terr.blood], 12, MoonTheme.BLOOD_HI if block != "" else MoonTheme.DONE)
-			if scene.terr.blood < cost:
-				col.add_child(MaterialLink.cell(scene.terr, "blood", "피 %d / %d" % [scene.terr.blood, cost], scene.terr.blood, cost, 13, MoonTheme.INK, MoonTheme.BLOOD_HI))
+			col.add_child(DayKit.text("각성 %d / %d → %s" % [scene.the_run.awakening + 1, RunState.awaken_top(scene.the_run), RunState.AWAKEN_TEXT[scene.the_run.awakening]], DayKit.BODY, MoonTheme.INK, 300.0))
+			col.add_child(MaterialLink.tile(scene.terr, "blood", scene.terr.blood, cost, false, "", PixelArt.icon("blood")))
+			if block != "":
+				col.add_child(DayKit.text(block, DayKit.NOTE, MoonTheme.BLOOD_HI, 300.0))
 		else:
-			line.call("각성은 다 했어요", 13, MoonTheme.DONE)
-		var awaken := Button.new()
+			col.add_child(DayKit.text("각성을 모두 마쳤습니다", DayKit.BODY, MoonTheme.DONE))
+		awaken = Button.new()
 		awaken.name = "AltarAwaken"
 		awaken.text = "각성한다"
 		awaken.disabled = block != ""
@@ -304,20 +346,12 @@ static func show_facility_box(scene: TerritoryScene, id: String) -> void:
 				scene.cellar.pillar()
 			scene.refresh()
 			show_facility_box(scene, "altar"))
-		row.add_child(awaken)
-	col.add_child(row)
-	var close := Button.new()
-	close.name = "FacilityClose"
-	close.text = "닫기"
-	close.pressed.connect(func() -> void:
-		scene.cellar.selected = ""
-		scene.wall_box.queue_free())
-	row.add_child(close)
-	scene.ui_root.add_child(scene.wall_box)
+	var next: ResearchData = ResearchLogic.facility_data(id, level + 1)
+	if next != null:
+		col.add_child(DayKit.text("다음: 연구 「%s」 — %s%s" % [next.display_name, next.note, " · " + ResearchLogic.rank_text(next.need_stage) if next.need_stage > scene.terr.stage else ""], DayKit.NOTE, MoonTheme.INK2, 300.0))
+	_cellar_buttons(scene, col, awaken, "FacilityClose")
 	var spot: Rect2i = CellarView.SPOTS[id]
-	var at: Vector2 = scene.cellar.cell_to_screen(Vector2(spot.end.x + 0.2, spot.position.y))
-	var room: Vector2 = scene.get_viewport_rect().size - scene.wall_box.get_combined_minimum_size() - Vector2(8, 8)
-	scene.wall_box.position = Vector2(clampf(at.x, 8.0, maxf(room.x, 8.0)), clampf(at.y, 8.0, maxf(room.y, 8.0)))
+	_place_cellar_box(scene, scene.cellar.cell_to_screen(Vector2(spot.end.x + 0.2, spot.position.y)))
 
 
 ## 일지 창 (C-141): J · 할 일 상자 「일지」 · ✦ 줄. start = 서브 id 또는 탭
@@ -333,6 +367,9 @@ static func open_journal(scene: TerritoryScene, start: String = "") -> void:
 	scene.journal = JournalWindow.new()
 	scene.journal.setup(scene.the_run, {}, start)
 	scene.journal.changed.connect(scene.refresh)
+	scene.journal.board_wanted.connect(func(id: String) -> void:
+		scene.journal.close()
+		open_quests(scene, id))
 	scene.journal.closed.connect(func() -> void:
 		layer.queue_free()
 		scene.journal = null

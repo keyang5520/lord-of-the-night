@@ -173,7 +173,7 @@ func _run() -> void:
 	print("[강화]")
 	await _press("SmithyTab_enhance")
 	await _press("SmithyRow_%d" % int(g.uid))
-	_check(act.disabled and (_find("SmithyWarn") as Label).text == "연구 「담금질」 필요", "담금질 전: 강화 회색 · 까닭 (C-280)")
+	_check(act.disabled and (_find("SmithyWarn") as Label).text == "연구 「장비 강화」 필요", "담금질 전: 강화 회색 · 까닭 (C-280)")
 	await _key(KEY_ENTER)
 	_check(int(g.plus) == 0, "Enter로도 강화 안 됨")
 	t.research.done["temper"] = true

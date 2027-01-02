@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_at7ut")
 id = "bellows"
-display_name = "풀무"
+display_name = "대장간 불 피우기"
 glyph = "대"
 col = 0.92
 lane_row = 3

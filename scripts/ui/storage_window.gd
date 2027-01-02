@@ -1,599 +1,308 @@
 class_name StorageWindow
 extends Control
-## 창고 창 (C-140): 영지 위 가운데 창. 탭 [보관] [버리기] — 창고 건물 창의 [창고] 탭 (C-188) · 영주 집 「보관함」 · 자원 바 「창고 열기」 · I 키로 엶.
-## 보관 = 자원마다 칸 (개수 · 상한 막대), 버리기 = 칸을 골라 몇 개 버림 (확인 창 C-071).
-## 자원은 영지 전체 하나의 수 (C-059) → 어느 창고를 눌러도 같은 칸. 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄).
-## 웹으로 치면 영지 페이지 위에 뜨는 모달 컴포넌트 (탭 · 격자 · 아래 액션 줄).
+## 창고 창 (C-140, screens.md 「창고 창」): 널빤지 벽의 선반에 자원이 그림으로 쌓여 있고, 고르면 오른쪽 종이에 쓰임새 · 오늘 · 7일 흐름 · 얻는 곳 · [버리기] · [상점에 팔기].
+## 자원은 영지 전체 하나의 수 (C-059) → 어느 창고를 눌러도 같은 선반. 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄).
+## 웹으로 치면 왼쪽 상품 격자 + 오른쪽 상세 칸으로 된 재고 모달.
 
 signal closed
 ## 버렸을 때 (영지 화면이 숫자를 다시 그림)
 signal changed
 ## 상점 링크
 signal shop_requested
-## [버리기] 탭을 그렸을 때 (서장 14단계 「쌓아 둘 곳」, C-139)
-signal drop_tab_shown
 
-## 표 한 줄 높이 (C-181)
-const ROW_H: float = 40.0
-## 거르개 (C-181): [id, 글]
-const FILTERS: Array[Array] = [["all", "전체"], ["wood", "나무류"], ["stone", "돌류"], ["metal", "금속류"], ["food", "식량"], ["magic", "연구 재료"], ["full", "가득 찬 것"]]
-## 묶음 차례 (C-067 · C-112 마법). 피 · 금화는 창고 밖이라 안 보임
+const WINDOW: Vector2 = Vector2(1080, 600)
+const SIDE_W: float = 336.0
+const COLUMNS: int = 5
+const CELL_H: float = 150.0
+## 빈 칸까지 채워 선반처럼 보이는 가장 적은 줄 수
+const MIN_ROWS: int = 3
+## 이만큼 차면 「거의 가득」 · 이 시간 안에 차면 「곧 가득」
+const NEAR_FULL: float = 0.9
+const SOON_HOURS: float = 6.0
+## 분류 탭: [id, 글, 그림으로 쓸 자원]
+const FILTERS: Array[Array] = [["all", "전체", ""], ["wood", "나무", "wood"], ["stone", "돌", "stone"], ["metal", "금속", "steel"], ["food", "먹을 것", "fruit"], ["magic", "연구", "ledger_scrap"], ["full", "가득 찬 것", ""]]
+## 선반에 놓이는 차례 (C-067 · C-112 마법). 피 · 금화는 창고 밖이라 안 보임
 const GROUP_ORDER: Array[String] = ["wood", "stone", "metal", "food", "magic", "other"]
-const GROUP_LABELS: Dictionary = {"wood": "나무류", "stone": "돌류", "metal": "금속류", "food": "식량", "magic": "연구 재료 (밤에서)", "other": "그 밖"}
-const GROUP_COLORS: Dictionary = {"wood": Color(0.62, 0.45, 0.28), "stone": Color(0.6, 0.6, 0.62), "metal": Color(0.5, 0.62, 0.75),
-	"food": Color(0.85, 0.7, 0.35), "magic": Color(0.65, 0.45, 0.9), "other": Color(0.5, 0.5, 0.5)}
-## 마지막에 본 탭 (런 저장 아님, 게임이 켜 있는 동안만)
-static var last_tab: String = "keep"
-## 거르개 · 찾기 글 (게임이 켜 있는 동안만)
-static var filter: String = "all"
-static var search: String = ""
+## 상점 표에 없는 쓰임새
+const MORE_USES: Dictionary = {"meat": "식당 요리의 재료입니다.", "smoked": "오래 두고 먹는 고기입니다."}
 
-var tab: String = "keep"
-## 고른 자원 (버리기 탭)
+## 분류 · 고른 자원 · 선반을 굴린 자리 (게임이 켜 있는 동안만 기억)
+static var filter: String = "all"
+static var last_picked: String = ""
+static var _rolled: int = 0
+
 var picked: String = ""
 ## 버릴 양
 var amount: int = 1
 var _t: TerritoryLogic
-var _panel: PanelContainer
-var _body: VBoxContainer
 var _tabs: HBoxContainer
-var _drop_row: HBoxContainer
+var _scroll: ScrollContainer
+var _grid: GridContainer
+var _side: VBoxContainer
 var _note: Label
 
 
-## start_tab: "keep" · "drop" ("" = 마지막에 본 탭)
-func setup(territory: TerritoryLogic, start_tab: String = "") -> void:
+## start_res: 처음 고를 자원 ("" = 마지막에 본 것)
+func setup(territory: TerritoryLogic, start_res: String = "") -> void:
 	_t = territory
-	tab = start_tab if start_tab != "" else last_tab
+	picked = start_res if start_res != "" else last_picked
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if size == Vector2.ZERO:
-		size = get_viewport_rect().size
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.name = "StorageDim"
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_STOP
-	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
-		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-			UiSounds.cue("cancel")
-			close())
-	add_child(dim)
-	var view: Vector2 = size
-	var box_size := Vector2(minf(1080.0, view.x - 40.0), minf(600.0, view.y - 28.0))  # 시안 크기 (C-181)
-	_panel = PanelContainer.new()
-	_panel.name = "StoragePanel"
-	_panel.position = (view - box_size) / 2.0
-	_panel.size = box_size
-	_panel.custom_minimum_size = box_size
-	_panel.theme = CozyTheme.theme()  # 밝은 종이 창 (C-216)
-	_panel.add_theme_stylebox_override("panel", CozyTheme.window(12.0))
-	add_child(_panel)
+	var root: VBoxContainer = WoodWindow.open(self, "StoragePanel", WINDOW, close)
+	var level: int = 1  # 가장 높은 창고의 지금 모습 (C-329)
+	for b: Dictionary in _stores():
+		level = maxi(level, int(b.get("level", 1)))
+	var n: int = _stores().size()
+	var head: PanelContainer = DayKit.header("창고" if n > 0 else "영주 집 보관함", PixelArt.td_level("storehouse", level), CozyTheme.PEACH, "StorageClose", close, "창고 %d채 · 더 짓거나 올리면 더 많이 쌓습니다" % n if n > 0 else "창고를 지으면 더 많이 쌓습니다")
+	head.find_child("Title", true, false).name = "StorageTitle"
+	root.add_child(head)
+	_tabs = DayKit.row(0)
+	root.add_child(_tabs)
+	var body := DayKit.row(10)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root.add_child(body)
+	var shelf := PanelContainer.new()
+	shelf.name = "StorageShelf"
+	shelf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shelf.add_theme_stylebox_override("panel", MoonTheme.box(Color("5a3428"), ShopLook.EDGE, 4, 7.0))
+	body.add_child(shelf)
+	_grid = GridContainer.new()
+	_grid.columns = COLUMNS
+	_grid.add_theme_constant_override("h_separation", 0)
+	_grid.add_theme_constant_override("v_separation", 0)
+	_scroll = DayKit.scroll(_grid)
+	_scroll.name = "StorageScroll"
+	shelf.add_child(_scroll)
+	_side = WoodWindow.paper(14.0)
+	_side.name = "StorageSide"
+	var page := _side.get_parent() as Control
+	page.custom_minimum_size.x = SIDE_W
+	body.add_child(page)
 	rebuild()
-
-
-func _unhandled_key_input(event: InputEvent) -> void:
-	if event.is_pressed() and not event.is_echo() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_storage")):
-		get_viewport().set_input_as_handled()
-		UiSounds.cue("cancel")
-		close()
+	await get_tree().process_frame
+	_scroll.scroll_vertical = _rolled
 
 
 func close() -> void:
-	last_tab = tab
+	last_picked = picked
+	_rolled = _scroll.scroll_vertical
 	closed.emit()
 	queue_free()
 
 
-func show_tab(id: String) -> void:
-	tab = id
-	last_tab = id
-	rebuild()
+# ── 선반 ──────────────────────────────────────────────
+
+## 지금 분류에 보일 자원 (한 번도 얻은 적 없는 것은 안 보임)
+func shown(which: String = filter) -> Array[String]:
+	var lg: Logistics = _t.logistics
+	var out: Array[String] = []
+	for group: String in GROUP_ORDER:
+		if which != group and which not in ["all", "full"]:
+			continue
+		for res: String in lg.group_items(group):
+			if Logistics.STORED.has(res) and (lg.seen.has(res) or lg.stock(res) > 0) and (which != "full" or float(lg.stock(res)) >= NEAR_FULL * maxi(lg.capacity(res), 1)):
+				out.append(res)
+	return out
 
 
-## 창을 다시 그림 (머리 띠 · 요약 넷 · 거르개 · 두 줄 표 · 아래 줄, C-181 시안 03_storage)
 func rebuild() -> void:
-	for child in _panel.get_children():
-		_panel.remove_child(child)
-		child.queue_free()
-	var lg: Logistics = _t.logistics
-	if picked != "" and lg.stock(picked) <= 0:
-		picked = ""
-	amount = clampi(amount, 1, maxi(lg.stock(picked), 1)) if picked != "" else 1
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 10)
-	_panel.add_child(root)
-	root.add_child(_head())
-	root.add_child(_summary())
-	root.add_child(_filters())
-	# 몸통
-	var scroll := ScrollContainer.new()
-	scroll.name = "StorageScroll"
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	root.add_child(scroll)
-	_body = VBoxContainer.new()
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_body.add_theme_constant_override("separation", 6)
-	scroll.add_child(_body)
-	_grid_tab()
-	if tab == "drop":
-		_drop_line(root)
-		drop_tab_shown.emit()
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 8)
-	root.add_child(foot)
-	_note = Label.new()
-	_note.name = "StorageNote"
-	_note.text = "상한은 창고 %d채 + 영주 집 광 기준이에요. 창고를 더 짓거나 올리면 늘어나요. 넘게 들어오면 넘친 물건 창이 떠요." % _store_count()
-	_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_note.add_theme_font_size_override("font_size", 13)
-	_note.add_theme_color_override("font_color", CozyTheme.INK2)
-	foot.add_child(_note)
-	if _t.shop.built():  # 상점 링크 (C-086)
-		var shop := _button("StorageShop", "상점 가기 ›", func() -> void: shop_requested.emit())
-		CozyTheme.style_button(shop, CozyTheme.PAPER2, 6.0)
-		shop.disabled = not _t.shop.is_open()
-		shop.tooltip_text = "상점은 06~22시" if shop.disabled else "남는 것을 팔아요"
-		foot.add_child(shop)
-
-
-## 머리 띠: 그림 · 「창고」 · 탭 [보관 · 버리기] · 「건물 · 창고 n레벨」 · 영지 시계 멈춤 · ✕
-func _head() -> Control:
-	var band := PanelContainer.new()
-	band.name = "StorageHead"
-	band.add_theme_stylebox_override("panel", CozyTheme.head_band())
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 10)
-	band.add_child(head)
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(30, 30)
-	var level: int = 1  # 가장 높은 창고의 지금 모습 (C-329)
-	for b: Dictionary in _t.buildings:
-		if String(b.id) == "storehouse" and int(b.days_left) == 0:
-			level = maxi(level, int(b.get("level", 1)))
-	pic.texture = PixelArt.td_level("storehouse", level)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	head.add_child(pic)
-	var title := Label.new()
-	title.name = "StorageTitle"
-	title.text = "창고" if _store_count() > 0 else "영주 집 보관함"
-	GameTheme.title(title, 20)
-	title.add_theme_color_override("font_color", CozyTheme.INK)
-	head.add_child(title)
-	_tabs = HBoxContainer.new()
-	_tabs.name = "StorageTabs"
-	_tabs.add_theme_constant_override("separation", 4)
-	head.add_child(_tabs)
-	for t: Array in [["keep", "보관"], ["drop", "버리기"]]:
-		var id: String = t[0]
-		var b := _button("StorageTab_" + id, String(t[1]), func() -> void: show_tab(id))
-		CozyTheme.style_button(b, CozyTheme.PAPER2, 5.0)
-		if tab == id:
-			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
-			b.add_theme_color_override("font_color", CozyTheme.INK)
-		_tabs.add_child(b)
-	var cap := Label.new()
-	cap.name = "StorageCap"
-	cap.text = _cap_text()
-	cap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cap.add_theme_font_size_override("font_size", 13)
-	cap.add_theme_color_override("font_color", CozyTheme.INK2)
-	head.add_child(cap)
-	var pause := PanelContainer.new()
-	pause.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pause.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LILAC, CozyTheme.GRAPE, 4))
-	var pause_text := Label.new()
-	pause_text.text = "영지 시계 멈춤"
-	pause_text.add_theme_font_size_override("font_size", 13)
-	pause_text.add_theme_color_override("font_color", CozyTheme.INK)
-	pause.add_child(pause_text)
-	head.add_child(pause)
-	var x := _button("StorageClose", "✕", close)
-	CozyTheme.style_button(x, CozyTheme.PAPER2, 4.0)
-	head.add_child(x)
-	return band
-
-
-## 요약 넷: 쌓인 자원 n종 · 오늘 들어옴 · 오늘 나감 · 곧 가득 참
-func _summary() -> Control:
-	var lg: Logistics = _t.logistics
-	var row := HBoxContainer.new()
-	row.name = "StorageSummary"
-	row.add_theme_constant_override("separation", 6)
-	var kinds: int = 0
-	var got: int = 0
-	var used: int = 0
-	for res: String in Logistics.STORED:
-		if lg.stock(res) > 0:
-			kinds += 1
-		got += int(lg.today_in.get(res, 0))
-		used += int(lg.today_out.get(res, 0))
-	var soon: Array = soon_full()
-	row.add_child(_stat("SumKinds", "gather", "쌓인 자원", "%d종" % kinds, CozyTheme.INK))
-	row.add_child(_stat("SumIn", "dispatch", "오늘 들어옴", "+%d" % got, CozyTheme.LEAF))
-	row.add_child(_stat("SumOut", "food", "오늘 나감 · 먹고 쓴 것", "−%d" % used if used > 0 else "0", CozyTheme.ROSE))
-	if soon.is_empty():
-		row.add_child(_stat("SumSoon", "clear", "곧 가득 참", "없음", CozyTheme.INK2))
-	else:
-		row.add_child(_stat("SumSoon", String(BuildingPanel.res_icon_file(String(soon[0]))), "곧 가득 참",
-			"%s · %s" % [Goods.title(String(soon[0])), String(soon[1])], CozyTheme.ROSE, true))
-	return row
-
-
-## 가장 먼저 가득 찰 자원 [id, 「2시간 뒤」 · 「가득」 · 「92%」] (없으면 [])
-func soon_full() -> Array:
-	var lg: Logistics = _t.logistics
-	var best: String = ""
-	var best_h: float = INF
-	var hours: float = maxf(float(_t.minute) / 60.0, 1.0)
-	for res: String in Logistics.STORED:
-		var cap: int = lg.capacity(res)
-		var now: int = lg.stock(res)
-		if cap <= 0 or now <= 0:
-			continue
-		if now >= cap:
-			return [res, "가득"]
-		var rate: float = float(int(lg.today_in.get(res, 0)) - int(lg.today_out.get(res, 0))) / hours
-		if rate <= 0.0:
-			if float(now) / cap >= 0.9 and best == "":
-				best = res
-			continue
-		var h: float = float(cap - now) / rate
-		if h < best_h and h <= 24.0:
-			best_h = h
-			best = res
-	if best == "":
-		return []
-	if best_h == INF:
-		return [best, "%d%%" % roundi(100.0 * lg.stock(best) / lg.capacity(best))]
-	return [best, "%d시간 뒤" % maxi(ceili(best_h), 1)]
-
-
-func _stat(node_name: String, icon: String, label: String, value: String, color: Color, warn: bool = false) -> Control:
-	var card := PanelContainer.new()
-	card.name = node_name
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	card.add_child(row)
-	var frame := PanelContainer.new()
-	frame.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK if warn else CozyTheme.PAPER, CozyTheme.ROSE if warn else CozyTheme.LINE, 4))
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(26, 26)
-	pic.texture = PixelArt.icon(icon)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	frame.add_child(pic)
-	row.add_child(frame)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 0)
-	col.add_child(_label(label, 13, CozyTheme.INK2))
-	var big := _label(value, 20, color)
-	big.name = node_name + "Value"
-	col.add_child(big)
-	row.add_child(col)
-	return card
-
-
-## 거르개: 전체 · 나무류 · 돌류 · 금속류 · 식량 · 연구 재료 · ⚠ 가득 찬 것 | 🔍 찾기
-func _filters() -> Control:
-	var row := HBoxContainer.new()
-	row.name = "StorageFilters"
-	row.add_theme_constant_override("separation", 6)
+	if filter != "all" and shown().is_empty():
+		filter = "all"
+	var list: Array = []
 	for f: Array in FILTERS:
-		var id: String = f[0]
-		var b := _button("StorageFilter_" + id, String(f[1]), func() -> void:
-			filter = id
-			rebuild())
-		CozyTheme.style_button(b, CozyTheme.PAPER2, 5.0)
-		if id == "full":
-			b.icon = TerritoryHud.icon("alert-triangle")
-			b.add_theme_constant_override("icon_max_width", 14)
-			CozyTheme.ink_button(b, true)
-			b.add_theme_color_override("font_color", CozyTheme.ROSE)
-			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.PINK, CozyTheme.ROSE, 5.0))
-		if filter == id:
-			b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 5.0))
-			b.add_theme_color_override("font_color", CozyTheme.INK)
-		row.add_child(b)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(gap)
-	var find := LineEdit.new()
-	find.name = "StorageSearch"
-	find.placeholder_text = "🔍 찾기"
-	find.text = search
-	find.custom_minimum_size = Vector2(180, 0)
-	find.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 6))
-	find.text_changed.connect(func(text: String) -> void:
-		search = text
-		_fill_table()
-		find.grab_focus.call_deferred())
-	row.add_child(find)
-	return row
-
-
-## 보관 · 버리기 탭: 두 줄 표 (왼쪽 나무 · 돌 · 금속 · 연구 재료 / 오른쪽 식량 · 그 밖, 줄 수가 반반이 되게)
-func _grid_tab() -> void:
-	_fill_table()
-
-
-func _fill_table() -> void:
-	for child in _body.get_children():
-		_body.remove_child(child)
-		child.queue_free()
-	var lg: Logistics = _t.logistics
-	var sections: Array[Array] = []
-	var total: int = 0
-	for g: String in GROUP_ORDER:
-		if filter in GROUP_ORDER and filter != g:
+		var n: int = shown(f[0]).size()
+		if n == 0 and f[0] != "all":
 			continue
-		var list: Array[String] = []
-		for res: String in lg.group_items(g):
-			if not Logistics.STORED.has(res) or not (lg.seen.has(res) or lg.stock(res) > 0):  # 한 번도 얻은 적 없는 자원은 안 보임
-				continue
-			if filter == "full" and float(lg.stock(res)) < 0.9 * maxi(lg.capacity(res), 1):
-				continue
-			if search != "" and not Goods.title(res).contains(search):
-				continue
-			list.append(res)
-		if list.is_empty():
-			continue
-		sections.append([g, list])
-		total += list.size()
-	var table := PanelContainer.new()
-	table.name = "StorageTable"
-	table.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	table.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 8))
-	_body.add_child(table)
-	if sections.is_empty():
-		table.add_child(_label("아직 쌓아 둔 것이 없어요." if filter == "all" and search == "" else "맞는 자원이 없어요.", 13, CozyTheme.INK2))
-		return
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 14)
-	table.add_child(cols)
-	var left := VBoxContainer.new()
-	var right := VBoxContainer.new()
-	for col: VBoxContainer in [left, right]:
-		col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		col.add_theme_constant_override("separation", 2)
-		col.add_child(_table_head())
-	cols.add_child(left)
-	var line := VSeparator.new()
-	var stroke := StyleBoxLine.new()
-	stroke.color = CozyTheme.LINE
-	stroke.thickness = 2
-	stroke.vertical = true
-	line.add_theme_stylebox_override("separator", stroke)
-	cols.add_child(line)
-	cols.add_child(right)
-	var placed: int = 0
-	for sec: Array in sections:
-		var target: VBoxContainer = left if placed < ceili(total / 2.0) or sections.size() == 1 else right
-		var label := _label(String(GROUP_LABELS[sec[0]]), 13, CozyTheme.INK2)
-		label.name = "Group_" + String(sec[0])
-		target.add_child(label)
-		for res: String in sec[1]:
-			target.add_child(_cell(res, String(sec[0])))
-		placed += (sec[1] as Array).size()
-
-
-## 표 머리: 자원 · 보유 / 상한 · 오늘 · 7일
-func _table_head() -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	for h: Array in [["자원", 120], ["보유 / 상한", 150], ["오늘", 46], ["7일", 70]]:
-		var l := _label(String(h[0]), 13, CozyTheme.INK2)
-		l.custom_minimum_size = Vector2(float(h[1]), 0)
-		if String(h[0]) == "자원":
-			l.custom_minimum_size.x += 24
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if String(h[0]) == "오늘" else HORIZONTAL_ALIGNMENT_LEFT
-		row.add_child(l)
-	return row
-
-
-## 자원 한 줄 (누르면 고름 → [버리기] 탭): 그림 · 이름 | 지금 / 상한 + 막대 (90% 이상 빨강) | 오늘 ± | 7일 막대 | 가득 차면 「버리기」
-func _cell(res: String, _group: String) -> Control:
+		list.append({"id": f[0], "name": f[1], "icon": DayKit.goods(f[2]) if f[2] != "" else null, "badge": str(n) if f[0] == "full" else "", "node": "StorageFilter_" + String(f[0])})
+	_clear(_tabs)
+	_tabs.add_child(DayKit.tabs(list, filter, func(id: String) -> void:
+		filter = id
+		_scroll.scroll_vertical = 0
+		rebuild()))
+	_clear(_grid)
 	var lg: Logistics = _t.logistics
-	var now: int = lg.stock(res)
+	var goods: Array[String] = shown()
+	if not goods.has(picked):
+		var full: Array = goods.filter(func(res: String) -> bool: return lg.stock(res) > 0)
+		picked = full[0] if not full.is_empty() else ("" if goods.is_empty() else goods[0])
+		amount = 1
+	for i in maxi(ceili(goods.size() / float(COLUMNS)), MIN_ROWS) * COLUMNS:
+		var cell := StorageCell.new()
+		cell.custom_minimum_size.y = CELL_H
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_grid.add_child(cell)
+		if i >= goods.size():
+			cell.disabled = true
+			continue
+		var res: String = goods[i]
+		cell.show_goods(res, lg.stock(res), lg.capacity(res), int(lg.today_in.get(res, 0)) - int(lg.today_out.get(res, 0)), _mark_of(res))
+		cell.pressed.connect(pick.bind(res))
+	_show_picked()
+
+
+## 눈에 띄는 딱지: 가득 · 거의 가득 · 곧 가득 (오늘 들어오는 빠르기로)
+func _mark_of(res: String) -> Array:
+	var lg: Logistics = _t.logistics
 	var cap: int = lg.capacity(res)
-	var ratio: float = float(now) / float(maxi(cap, 1))
-	var b := Button.new()
-	b.name = "Cell_" + res
-	b.custom_minimum_size = Vector2(0, ROW_H)
-	b.focus_mode = Control.FOCUS_NONE
-	b.tooltip_text = "%s  %d / %d" % [_t.material_label(res), now, cap]
-	var on: bool = res == picked
-	b.add_theme_stylebox_override("normal", CozyTheme.tile(CozyTheme.LEMON if on else Color(0, 0, 0, 0), CozyTheme.HONEY if on else Color(0, 0, 0, 0), 4))
-	b.add_theme_stylebox_override("hover", CozyTheme.tile(Color(CozyTheme.LILAC, 0.6), Color(CozyTheme.HONEY, 0.5), 4))
-	b.add_theme_stylebox_override("pressed", CozyTheme.tile(CozyTheme.LILAC, CozyTheme.HONEY, 4))
-	b.add_theme_stylebox_override("disabled", CozyTheme.tile(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 4))
-	b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	if now <= 0:
-		b.disabled = tab == "drop"
-	b.pressed.connect(func() -> void:
+	var now: int = lg.stock(res)
+	if cap <= 0 or now <= 0:
+		return []
+	if now >= cap:
+		return ["가득", ShopLook.RED]
+	if float(now) / cap >= NEAR_FULL:
+		return ["거의 가득", Color("d07a22")]
+	return ["곧 가득", Color("d07a22")] if _full_in(res) > 0 else []
+
+
+## 오늘 들어오는 빠르기로 몇 시간 뒤 가득 차나 (SOON_HOURS 안일 때만, 아니면 0)
+func _full_in(res: String) -> int:
+	var lg: Logistics = _t.logistics
+	var rate: float = float(int(lg.today_in.get(res, 0)) - int(lg.today_out.get(res, 0))) / maxf(_t.minute / 60.0, 1.0)
+	var left: int = lg.capacity(res) - lg.stock(res)
+	if rate <= 0.0 or left <= 0 or left / rate > SOON_HOURS:
+		return 0
+	return maxi(ceili(left / rate), 1)
+
+
+func pick(res: String) -> void:
+	if picked != res:
 		picked = res
 		amount = 1
-		if tab != "drop":
-			tab = "drop"
-			last_tab = "drop"
-		rebuild())
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 6
-	row.offset_right = -6
-	row.add_theme_constant_override("separation", 8)
-	b.add_child(row)
-	if now <= 0:
-		row.modulate = Color(1, 1, 1, 0.5)
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(20, 20)
-	pic.texture = BuildingPanel.res_icon(res)
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	pic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(pic)
-	var name_l := _label(Goods.title(res), 14, CozyTheme.INK)
-	name_l.custom_minimum_size = Vector2(108, 0)
-	name_l.clip_text = true
-	row.add_child(name_l)
-	var amount_col := VBoxContainer.new()
-	amount_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	amount_col.custom_minimum_size = Vector2(150, 0)
-	amount_col.alignment = BoxContainer.ALIGNMENT_CENTER
-	amount_col.add_theme_constant_override("separation", 2)
-	var full: bool = ratio >= 0.9
-	var nums := RichTextLabel.new()
-	nums.bbcode_enabled = true
-	nums.fit_content = true
-	nums.scroll_active = false
-	nums.autowrap_mode = TextServer.AUTOWRAP_OFF
-	nums.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	nums.add_theme_font_size_override("normal_font_size", 13)
-	nums.text = "[color=#%s]%d[/color] [color=#%s]/ %d[/color]" % [(CozyTheme.ROSE if full else CozyTheme.INK).to_html(false), now, CozyTheme.INK2.to_html(false), cap]
-	amount_col.add_child(nums)
-	var bar := ProgressBar.new()
-	bar.name = "Bar_" + res
-	bar.show_percentage = false
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.custom_minimum_size = Vector2(140, 4)
-	bar.max_value = maxi(cap, 1)
-	bar.value = mini(now, maxi(cap, 1))
-	CozyTheme.style_bar(bar, CozyTheme.ROSE if full else Color("7cbf6b"))
-	amount_col.add_child(bar)
-	row.add_child(amount_col)
-	var net: int = int(lg.today_in.get(res, 0)) - int(lg.today_out.get(res, 0))
-	var today := _label("%+d" % net if net != 0 else "0", 14, CozyTheme.LEAF if net > 0 else (CozyTheme.ROSE if net < 0 else CozyTheme.INK2))
-	today.custom_minimum_size = Vector2(46, 0)
-	today.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	row.add_child(today)
-	var days: Array = (lg.history.get(res, []) as Array).duplicate()
-	days.append(net)
-	var spark := Spark.new()
-	spark.values = days.slice(maxi(days.size() - 7, 0))
-	spark.custom_minimum_size = Vector2(70, 20)
-	spark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	spark.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(spark)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
-	if full and now > 0:
-		var tag := PanelContainer.new()
-		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		tag.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.PINK, CozyTheme.ROSE, 3))
-		tag.add_child(_label("버리기", 13, CozyTheme.ROSE))
-		row.add_child(tag)
-	return b
+	_show_picked()
 
 
-func _label(text: String, font_size: int, color: Color) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", font_size)
-	l.add_theme_color_override("font_color", color)
-	return l
+func _show_picked() -> void:
+	for cell: StorageCell in _grid.get_children():
+		cell.set_pressed_no_signal(cell.res != "" and cell.res == picked)
+		cell.queue_redraw()
+	_fill_side()
 
 
-## 7일 막대: 하루 순증을 작은 세로 막대로 (+ 위로 은색 · − 흐린 빨강 · 0은 바닥 점)
-class Spark:
-	extends Control
-	var values: Array = []
+# ── 오른쪽 종이 ───────────────────────────────────────
 
-	func _draw() -> void:
-		var n: int = 7
-		var w: float = size.x / n
-		var top: float = 1.0
-		for v in values:
-			top = maxf(top, absf(float(v)))
-		var start: int = n - values.size()
-		for i in n:
-			var x: float = i * w + 1.0
-			if i < start:
-				draw_rect(Rect2(x, size.y - 2.0, w - 3.0, 2.0), Color(CozyTheme.INK3, 0.5))
-				continue
-			var v: float = float(values[i - start])
-			var h: float = maxf(absf(v) / top * (size.y - 2.0), 2.0)
-			var color: Color = Color(CozyTheme.INK2, 0.85) if v > 0 else (Color(CozyTheme.ROSE, 0.75) if v < 0 else Color(CozyTheme.INK3, 0.5))
-			if i == n - 1:
-				color = color.lightened(0.25)
-			draw_rect(Rect2(x, size.y - h, w - 3.0, h), color)
-
-
-## 버릴 줄 (버리기 탭): 이름 · 지금 n · [−] k [+] · [10] · [절반] · [전부] · [버리기] (+ 상점에 팔기)
-func _drop_line(root: VBoxContainer) -> void:
-	var lg: Logistics = _t.logistics
-	_drop_row = HBoxContainer.new()
-	_drop_row.name = "DropRow"
-	_drop_row.add_theme_constant_override("separation", 4)
-	root.add_child(_drop_row)
+func _fill_side() -> void:
+	_clear(_side)
+	_note = DayKit.text("", DayKit.NOTE, CozyTheme.GOOD, SIDE_W - 30.0)
+	_note.name = "StorageNote"
+	_note.visible = false
 	if picked == "":
-		var hint := Label.new()
-		hint.text = "버릴 칸을 고르십시오."
-		hint.add_theme_font_size_override("font_size", 13)
-		_drop_row.add_child(hint)
+		var none: VBoxContainer = DayKit.empty("아직 쌓아 둔 것이 없습니다.\n벌목장과 채석장을 지으면\n여기에 쌓입니다.", DayKit.goods("wood"))
+		none.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_side.add_child(none)
+		_side.add_child(_note)
 		return
+	var lg: Logistics = _t.logistics
 	var now: int = lg.stock(picked)
-	var name_label := Label.new()
-	name_label.name = "DropName"
-	name_label.text = "%s · 지금 %d" % [Goods.title(picked), now]
-	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_drop_row.add_child(name_label)
-	_drop_row.add_child(_button("DropMinus", "−", func() -> void: _set_amount(amount - 1)))
-	var n := Label.new()
+	var cap: int = lg.capacity(picked)
+	amount = clampi(amount, 1, maxi(now, 1))
+	var head := DayKit.row(12)
+	_side.add_child(head)
+	head.add_child(DayKit.slot(DayKit.goods(picked), 72.0))
+	var words := DayKit.column(3)
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
+	head.add_child(words)
+	var title: Label = DayKit.text(Goods.title(picked), DayKit.TITLE)
+	title.name = "PickedName"
+	words.add_child(title)
+	words.add_child(DayKit.text("가진 수 %d / %d%s" % [now, cap, " · %d시간 뒤 가득" % _full_in(picked) if _full_in(picked) > 0 else ""], DayKit.NOTE, CozyTheme.BAD if now >= cap else CozyTheme.INK2))
+	var inside := DayKit.column(6)
+	var area: ScrollContainer = DayKit.scroll(inside)
+	area.name = "StorageInfo"
+	_side.add_child(area)
+	var use: String = String(ShopScreen.USES.get(picked, MORE_USES.get(picked, "")))
+	if use != "":
+		inside.add_child(DayKit.text(use, DayKit.BODY, CozyTheme.INK, SIDE_W - 46.0))
+	inside.add_child(_flow())
+	inside.add_child(DayKit.text("얻는 곳", DayKit.NOTE, CozyTheme.INK2))
+	for line: Array in MaterialSources.lines(_t, picked):
+		inside.add_child(MaterialLink.source_row(line, true, SIDE_W - 84.0))
+	_side.add_child(_note)
+	_side.add_child(HSeparator.new())
+	_side.add_child(_amount_row(now))
+	_side.add_child(_buttons(now))
+
+
+## 오늘과 7일 흐름: 하루에 는 양은 위로, 준 양은 아래로
+func _flow() -> Control:
+	var lg: Logistics = _t.logistics
+	var got: int = int(lg.today_in.get(picked, 0))
+	var used: int = int(lg.today_out.get(picked, 0))
+	var box := DayKit.column(2)
+	var line := DayKit.row(10)
+	box.add_child(line)
+	var title := DayKit.text("오늘", DayKit.NOTE, CozyTheme.INK2)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	if got == 0 and used == 0:
+		line.add_child(DayKit.text("그대로", DayKit.NOTE, CozyTheme.INK2))
+	if got > 0:
+		line.add_child(DayKit.text("들어옴 +%d" % got, DayKit.NOTE, CozyTheme.GOOD))
+	if used > 0:
+		line.add_child(DayKit.text("나감 −%d" % used, DayKit.NOTE, CozyTheme.BAD))
+	var days: Array = (lg.history.get(picked, []) as Array).duplicate()
+	days.append(got - used)
+	var chart := Week.new()
+	chart.values = days.slice(maxi(days.size() - 7, 0))
+	chart.custom_minimum_size.y = 64.0
+	chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(chart)
+	return box
+
+
+func _amount_row(now: int) -> Control:
+	var line := DayKit.row(4)
+	line.name = "DropRow"
+	var less := DayKit.button("−", "plain", _set_amount.bind(amount - 1), "DropMinus")
+	var n := DayKit.text(str(amount), DayKit.HEAD)
 	n.name = "DropAmount"
-	n.text = str(amount)
-	n.custom_minimum_size = Vector2(36, 0)
+	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_drop_row.add_child(n)
-	_drop_row.add_child(_button("DropPlus", "+", func() -> void: _set_amount(amount + 1)))
-	_drop_row.add_child(_button("Drop10", "10", func() -> void: _set_amount(10)))
-	_drop_row.add_child(_button("DropHalf", "절반", func() -> void: _set_amount(maxi(now / 2, 1))))
-	_drop_row.add_child(_button("DropAll", "전부", func() -> void: _set_amount(now)))
-	var drop := _button("DropButton", "버리기", ask_drop)
-	CozyTheme.style_button(drop, CozyTheme.PINK, 5.0)
-	drop.add_theme_color_override("font_color", CozyTheme.ROSE)
-	_drop_row.add_child(drop)
+	var more := DayKit.button("+", "plain", _set_amount.bind(amount + 1), "DropPlus")
+	for c: Control in [less, n, more, DayKit.button("10", "plain", _set_amount.bind(10), "Drop10"), DayKit.button("절반", "plain", _set_amount.bind(maxi(now / 2, 1)), "DropHalf"), DayKit.button("전부", "plain", _set_amount.bind(now), "DropAll")]:
+		line.add_child(c)
+		if c is Button:
+			c.custom_minimum_size.x = 38.0
+			(c as Button).disabled = now <= 0
+	less.disabled = amount <= 1
+	more.disabled = amount >= now
+	return line
+
+
+func _buttons(now: int) -> Control:
+	var box := DayKit.column(4)
+	var line := DayKit.row()
+	var drop_it := DayKit.button("버리기", "danger", ask_drop, "DropButton")
+	drop_it.custom_minimum_size = Vector2(96, 42)
+	drop_it.disabled = now <= 0
+	line.add_child(drop_it)
 	if _t.shop.built():  # 상점이 있으면 (C-086): 버리기 전에 팔기
-		var sell := _button("DropShop", "버리기 전에: 상점에 팔기", func() -> void: shop_requested.emit())
-		sell.flat = true
-		sell.add_theme_font_size_override("font_size", 13)
-		sell.disabled = not _t.shop.is_open()
-		sell.tooltip_text = "상점은 06~22시" if sell.disabled else ""
-		root.add_child(sell)
+		var sell := DayKit.button("상점에 팔러 가기", "main", func() -> void: shop_requested.emit(), "StorageShop")
+		sell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(sell)
+		var why: Label = DayKit.block(sell, "" if _t.shop.is_open() else "상점은 06시부터 22시까지 엽니다")
+		if why != null:
+			box.add_child(why)
+	else:
+		drop_it.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.add_child(line)
+	return box
 
 
 func _set_amount(n: int) -> void:
 	amount = clampi(n, 1, maxi(_t.logistics.stock(picked), 1))
-	rebuild()
+	_fill_side()
 
 
 ## [버리기] → 확인 창 (C-071) → [예]면 버림
 func ask_drop() -> void:
-	if picked == "":
+	if picked == "" or _t.logistics.stock(picked) <= 0:
 		return
 	var res: String = picked
 	var n: int = amount
-	var res_name: String = Goods.title(res)
-	ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [res_name, n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
-		drop(res, n))
+	ConfirmBox.ask("%s %d%s 버리시겠습니까?" % [Goods.title(res), n, ConfirmBox.obj(str(n))], ["버린 것은 돌아오지 않습니다"], func() -> void:
+		drop(res, n), Callable(), {"danger": true})
 
 
 ## 버림 (넘친 물건 창과 같은 함수, C-059). 0 아래로는 안 감
@@ -605,33 +314,108 @@ func drop(res: String, n: int) -> void:
 	rebuild()
 	if gone > 0:
 		_note.text = "%s %d%s 버렸습니다" % [Goods.title(res), gone, ConfirmBox.obj(str(gone))]
-		var cell: Control = find_child("Cell_" + res, true, false)
-		if cell != null:  # 칸이 한 번 흔들림
-			var tw := create_tween()
-			var x0: float = cell.position.x
-			for dx: float in [4.0, -4.0, 2.0, 0.0]:
-				tw.tween_property(cell, "position:x", x0 + dx, 0.04)
+		_note.visible = true
+		_shake.call_deferred(res)
 	changed.emit()
 
 
-func _store_count() -> int:
-	return _t.buildings.filter(func(b: Dictionary) -> bool: return String(b.id) == "storehouse" and int(b.days_left) == 0).size()
+## 칸이 한 번 흔들림 (격자가 자리를 정한 뒤)
+func _shake(res: String) -> void:
+	var cell: Control = find_child("Cell_" + res, true, false)
+	if cell == null:
+		return
+	var tw := cell.create_tween()
+	var x0: float = cell.position.x
+	for dx: float in [4.0, -4.0, 2.0, 0.0]:
+		tw.tween_property(cell, "position:x", x0 + dx, 0.04)
 
 
-## 「보관 상한: 자원마다 n (창고 n채 · Lv n)」 — 나무 상한을 대표로
-func _cap_text() -> String:
-	var stores: Array = _t.buildings.filter(func(b: Dictionary) -> bool: return String(b.id) == "storehouse" and int(b.days_left) == 0)
-	var top: int = 0
-	for b: Dictionary in stores:
-		top = maxi(top, int(b.get("level", 1)))
-	var base: String = "보관 상한: 자원마다 %d" % _t.logistics.capacity("wood")
-	return base + (" (창고 %d채 · Lv %d)" % [stores.size(), top] if not stores.is_empty() else " (영주 집)")
+func _stores() -> Array:
+	return _t.buildings.filter(func(b: Dictionary) -> bool: return String(b.id) == "storehouse" and int(b.days_left) == 0)
 
 
-func _button(node_name: String, text: String, on_press: Callable) -> Button:
-	var b := Button.new()
-	b.name = node_name
-	b.text = text
-	b.focus_mode = Control.FOCUS_NONE
-	b.pressed.connect(on_press)
-	return b
+func _clear(box: Container) -> void:
+	for child in box.get_children():
+		box.remove_child(child)  # 새 것이 같은 이름을 쓰게 바로 뺌
+		child.queue_free()
+
+
+# ── 키 ────────────────────────────────────────────────
+
+## Esc · I = 닫기 · 방향키 = 고르기 · Tab = 다음 분류 · Enter = 상점에 팔러 가기
+func _unhandled_key_input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
+	if not event.is_pressed() or ConfirmBox.is_open():
+		return
+	var step: int = 0
+	if event.is_action_pressed("ui_left", true):
+		step = -1
+	elif event.is_action_pressed("ui_right", true):
+		step = 1
+	elif event.is_action_pressed("ui_up", true):
+		step = -COLUMNS
+	elif event.is_action_pressed("ui_down", true):
+		step = COLUMNS
+	elif event.is_echo():
+		return
+	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_storage"):
+		view.set_input_as_handled()
+		UiSounds.cue("cancel")
+		close()
+		return
+	elif event.is_action_pressed("shop_tab"):
+		var ids: Array = FILTERS.map(func(f: Array) -> String: return f[0]).filter(func(id: String) -> bool: return id == "all" or not shown(id).is_empty())
+		filter = ids[(ids.find(filter) + 1) % ids.size()]
+		rebuild()
+	elif event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause"):
+		var sell := find_child("StorageShop", true, false) as Button
+		if sell == null or sell.disabled:
+			return
+		view.set_input_as_handled()
+		sell.pressed.emit()
+		return
+	else:
+		return
+	view.set_input_as_handled()
+	if step != 0:
+		_step(step)
+
+
+func _step(step: int) -> void:
+	var goods: Array[String] = shown()
+	var next: int = goods.find(picked) + step
+	if next < 0 or next >= goods.size():
+		return
+	pick(goods[next])
+	_scroll.ensure_control_visible(_grid.get_child(next) as Control)
+
+
+## 7일 막대: 하루에 는 만큼 위로 (초록), 준 만큼 아래로 (붉게). 맨 오른쪽이 오늘
+class Week:
+	extends Control
+	var values: Array = []
+
+	func _draw() -> void:
+		var font: Font = ThemeDB.fallback_font
+		var step: float = size.x / 7.0
+		var up: float = 0.0
+		var down: float = 0.0
+		for v: int in values:
+			up = maxf(up, v)
+			down = maxf(down, -v)
+		var room: float = size.y - 18.0 - (14.0 if up > 0.0 else 0.0) - (14.0 if down > 0.0 else 0.0)
+		var unit: float = room / maxf(up + down, 1.0)
+		var zero: float = (14.0 if up > 0.0 else 0.0) + up * unit if up + down > 0.0 else size.y - 24.0
+		draw_rect(Rect2(size.x - step, 0, step, size.y), Color(CozyTheme.LEMON, 0.6))
+		draw_rect(Rect2(0, zero, size.x, 2), CozyTheme.LINE)
+		for i in 7:
+			var x: float = step * i
+			var at: int = i - (7 - values.size())
+			draw_string(font, Vector2(x, size.y - 3), "오늘" if i == 6 else "−%d일" % (6 - i), HORIZONTAL_ALIGNMENT_CENTER, step, 13, CozyTheme.INK if i == 6 else CozyTheme.INK3)
+			if at < 0 or int(values[at]) == 0:
+				draw_rect(Rect2(x + step * 0.5 - 3, zero - 1, 6, 4), CozyTheme.FADED)
+				continue
+			var v: int = values[at]
+			var high: float = maxf(absf(v) * unit, 3.0)
+			draw_rect(Rect2(x + 9, zero - high if v > 0 else zero + 2.0, step - 18, high), Color("6fae62") if v > 0 else Color("d9707c"))
+			draw_string(font, Vector2(x, zero - high - 3 if v > 0 else zero + high + 13), ("+%d" if v > 0 else "−%d") % absi(v), HORIZONTAL_ALIGNMENT_CENTER, step, 13, CozyTheme.GOOD if v > 0 else CozyTheme.BAD)

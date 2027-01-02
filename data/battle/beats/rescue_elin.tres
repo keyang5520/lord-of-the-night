@@ -111,12 +111,19 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": "엘린"
 }, {
+"args": PackedStringArray("5"),
+"at": 0.0,
+"do": "blood",
+"text": "",
+"when": "after",
+"who": "엘린"
+}, {
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "oath",
-"text": "동료 한 명의 HP를 조금 받아 지닌 피를 3 채웁니다",
+"text": "적 하나를 집어 던집니다. 날아가다 부딪힌 적도 같이 다칩니다",
 "when": "after",
-"who": "dh_oath"
+"who": "dh_tether"
 }, {
 "args": PackedStringArray("red"),
 "at": 0.0,
@@ -153,7 +160,7 @@ rows = Array[Dictionary]([{
 "when": "after",
 "who": ""
 }, {
-"args": PackedStringArray("ghoul:620:180:hp0.7", "ghoul:660:260:hp0.7", "ghoul:620:340:hp0.7", "wraith:700:300:hp0.7"),
+"args": PackedStringArray("ghoul:560:250:hp0.7", "ghoul:620:255:hp0.7", "ghoul:680:250:hp0.7", "wraith:740:260:hp0.7"),
 "at": 0.0,
 "do": "spawn",
 "text": "",
@@ -161,11 +168,25 @@ rows = Array[Dictionary]([{
 "who": ""
 }, {
 "args": PackedStringArray(),
+"at": 0.3,
+"do": "talk",
+"text": "문 앞에 나란히들 서셨네요. 줄은 살아 계실 때보다 잘 서세요.",
+"when": "after",
+"who": "엘린"
+}, {
+"args": PackedStringArray(),
+"at": 0.0,
+"do": "talk",
+"text": "그럼 한 번에 눕히지.",
+"when": "after",
+"who": "미라벨"
+}, {
+"args": PackedStringArray(),
 "at": 0.6,
 "do": "learn",
-"text": "{칸}번을 누르고 빛나는 동료를 누르세요. 그 피로 지닌 피를 채워요",
+"text": "{칸}번을 누르고 빛나는 구울을 누른 채 왼쪽으로 당겼다 놓으세요",
 "when": "after",
-"who": "dh_oath"
+"who": "dh_tether"
 }, {
 "args": PackedStringArray(),
 "at": 0.6,
@@ -177,7 +198,7 @@ rows = Array[Dictionary]([{
 "args": PackedStringArray(),
 "at": 0.0,
 "do": "hint",
-"text": "피를 내준 동료는 엘린이 치료해요. 망령은 불빛 안에서만 잡혀요",
+"text": "던진 적이 부딪히면 둘 다 다쳐요. 망령은 불빛 안에서만 잡혀요",
 "when": "after",
 "who": ""
 }, {

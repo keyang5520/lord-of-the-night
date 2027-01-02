@@ -21,6 +21,10 @@ const TODO_PATH: String = "res://data/territory/todos.tres"
 const DARK_FOREST: String = "어두운 숲이에요 (승급하면 열려요)"
 
 var map: TerritoryMapData
+## 2막의 숲 (HomeForest): 열렸지만 연출을 안 본 쪽 (저장) · 2막인가 · 앞으로 열릴 쪽 (둘은 깃발에서 다시 셈)
+var forest_news: Array[String] = []
+var forest_act2: bool = false
+var forest_ahead: Array[String] = []
 var rules: TerritoryRules
 ## 영주 각성 단계 (RunState.awakening이 넣음): 하루 식사가 늘어남
 var lord_awakening: int = 0
@@ -401,6 +405,16 @@ static func building_data(id: String) -> BuildingData:
 static func build_hidden(id: String) -> bool:
 	var r: TerritoryRules = load("res://data/territory/rules.tres")
 	return r.hidden_buildings.has(id) or r.act1_hidden_buildings.has(id)
+
+
+## 이 영지에서 숨길 건물인가: 2막의 땅이 연 건물은 보임
+func hides(id: String) -> bool:
+	return build_hidden(id) and not unlocks.lands.has(id)
+
+
+## 영지 단계가 되나 (2막의 땅이 연 건물은 단계를 안 따짐)
+func stage_ok(data: BuildingData) -> bool:
+	return data.unlock_stage <= stage or unlocks.lands.has(data.id)
 
 
 ## 지금 단계에서 지을 수 있는 건물
@@ -1118,6 +1132,14 @@ const BELL_SPOT: String = "갈림길 종이 서는 자리예요"
 ## 도로 위에는 못 지음 · 못 옮김 (C-306)
 const ON_ROAD: String = "도로 위예요 (도로를 먼저 지워 주세요: 도로 도구로 오른쪽 클릭)"
 
+## 안 열린 땅의 까닭 한 줄: 1막은 승급, 2막은 그쪽 땅을 얻어야 (접은 땅 쪽 · 모서리 · 동쪽은 아직)
+func forest_line(pos: Vector2i) -> String:
+	if not forest_act2 or stage < rules.act1_last_stage:
+		return DARK_FOREST
+	var side: String = map.side_of(pos)
+	return HomeForest.closed_line(side if forest_ahead.has(side) else "")
+
+
 ## 이 칸들 중 아직 안 열린 땅이 있나
 func in_dark_forest(pos: Vector2i, size: Vector2i) -> bool:
 	for y in size.y:
@@ -1136,7 +1158,7 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 		return "지을 수 없음"
 	if data.castle_part:
 		return "영주 집 증축 (영주 집 → 지하 감옥에서)"
-	if data.unlock_stage > stage:
+	if not stage_ok(data):
 		return "영지 %d단계부터" % data.unlock_stage
 	var lock: String = build_lock(id)
 	if lock != "":
@@ -1146,7 +1168,7 @@ func place_block_reason(id: String, pos: Vector2i) -> String:
 	if id != "carpenter" and not buildings.any(func(b: Dictionary) -> bool: return b.id == "carpenter"):
 		return "건축소가 필요해요"
 	if in_dark_forest(pos, data.size):
-		return DARK_FOREST
+		return forest_line(pos)
 	for y in data.size.y:
 		for x in data.size.x:
 			if map.keeps_for_bell(pos + Vector2i(x, y)):
@@ -1185,7 +1207,7 @@ func move_block_reason(uid: int, pos: Vector2i) -> String:
 	var size: Vector2i = building_data(b.id).size
 	var own := Rect2i(b.pos, size)
 	if in_dark_forest(pos, size):
-		return DARK_FOREST
+		return forest_line(pos)
 	var trees: bool = false
 	var wall: bool = false
 	var road: bool = false
@@ -1375,8 +1397,6 @@ func efficiency(b: Dictionary) -> float:
 
 func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + zone_bonus(b) + minf(float(secret.scale_effect("eff", 0.0)), 0.0)  # 통치 저울: 얼어붙은 마을 −10% (C-157). 공포의 길 +10%는 「겁먹음」 영지민만 (C-158, ResidentBook.efficiency)
-	if b.id == "smithy":
-		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
 	base += day_scenes.speed_bonus(int(b.uid))  # 동료의 낮 (C-309)
@@ -1493,11 +1513,6 @@ func edict_blood(amount: int) -> int:
 	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 사혈 피 배율: 칙령 「헌금함」
-func edict_donation_mult() -> float:
-	return 1.0 + edict_value("tithe_box") / 100.0
-
-
 ## 생산 배율 (피 빼고): 번영 2장 · 밤샘 공방 · 길드 헌장 (★3 영지민마다) · 황금 장부 (금화 100마다)
 func edict_production_mult() -> float:
 	var pct: float = edict_value("night_workshop")
@@ -1513,22 +1528,19 @@ func _edicts_new_day(report: Array[String]) -> void:
 	if has_edict("iron_curfew") and not curfew_scaled:  # 처음 건 새벽 한 번 (떼었다 걸어도 다시 안 움직임)
 		curfew_scaled = true
 		add_scale(-roundi(edict_set.value2("iron_curfew")), "철의 통금")
-	if has_edict("willing_tribute"):  # 자진 헌납
-		var twice: int = 1
-		var coins: int = roundi(edict_value("willing_tribute")) * twice
-		gold += coins
-		blood = mini(blood + edict_blood(rules.edict_tribute_blood * twice), maxi(blood_cap(), blood))
-		add_scale(-roundi(edict_set.value2("willing_tribute")), "자진 헌납")
-		report.append("자진 헌납: 문 앞에 금화 %d과 작은 병이 놓여 있었습니다. 병은 아직 따뜻했습니다. (금화 +%d · 피 +%d)" % [coins, coins, rules.edict_tribute_blood * twice])
 	if has_edict("bonfire_festival"):  # 광장 축제
 		_edict_mood("edict_festival", "광장 축제", roundi(edict_value("bonfire_festival")))
 		add_scale(roundi(edict_set.value2("bonfire_festival")), "광장 축제")
-	if has_edict("blood_feast") and blood >= rules.edict_feast_blood:
-		_edict_mood("edict_feast", "피의 연회", roundi(edict_set.value2("blood_feast")))
 	if has_edict("night_workshop"):
 		for p: Dictionary in book.people:
 			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)
-	if has_edict("outside_dawn"):
+	if secret.revealed and has_edict("practiced_cough"):  # 공개 뒤의 「연습한 기침」
+		_edict_mood("edict_cough", "다 같이 기침", roundi(edict_set.value2("practiced_cough")))
+	if secret.revealed and has_edict("outside_dawn"):  # 공개 뒤의 대가: 의심 대신 영지 피
+		var drop: int = mini(roundi(edict_set.value2("outside_dawn")), blood)
+		blood -= drop
+		report.append("관 밖의 새벽: 늦은 귀가에는 늦은 식사가 따릅니다. (피 −%d)" % drop)
+	elif has_edict("outside_dawn"):
 		secret.add(roundi(edict_set.value2("outside_dawn")), "칙령")
 		report.append("관 밖의 새벽: 밤늦게 돌아다니는 영주를 본 사람이 있습니다. (의심 +%d)" % roundi(edict_set.value2("outside_dawn")))
 	if edict_tag_level("shadow") >= EdictSet.TITLE:
@@ -1606,7 +1618,7 @@ func advance_day() -> Array[String]:
 		for p in book.people:
 			book.add_memory_text(p, "lord_feast", "영주님의 연회", rules.feast_mood + feast_more, 3)
 		secret.add(-rules.feast_suspicion - feast_more, "연회")
-		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d · 의심 −%d)" % [rules.feast_mood + feast_more, rules.feast_suspicion + feast_more])
+		report.append("영주의 연회장에서 연회가 열렸습니다. 영주님은 와인만 드셨습니다. (기분 +%d%s)" % [rules.feast_mood + feast_more, "" if secret.revealed else " · 의심 −%d" % (rules.feast_suspicion + feast_more)])
 	_foremen_day(report)
 	finish_orders(report, true)
 	day += 1

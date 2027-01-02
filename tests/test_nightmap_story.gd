@@ -20,7 +20,7 @@ func _test_strong() -> void:
 	var cores: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "core")
 	var clues: Array = night.pins.values().filter(func(p: Dictionary) -> bool: return p.kind == "clue")
 	_check(strong.size() == 8 and cores.size() == 4 and clues.size() == 12 and night.map.strong.size() == 8 and night.map.finale.size() == 4, "밤마다 강한 몹 8 (경계 강적 4 · 문지기 4) · 핵심부 4 · 흔적 12 (영지마다 3)")
-	_check(night.strong_state("n_t5") == "open" and night.strong_lock_reason("n_t5") == "" and night.strong_state("n_t17") == "locked" and night.strong_lock_reason("n_t17").contains("흔적 0/3") and night.strong_state("n_t23") == "locked" and night.strong_lock_reason("n_t23").contains("2막") and night.strong_lock_reason("e_t23").contains("문지기"),
+	_check(night.strong_state("n_t5") == "open" and night.strong_lock_reason("n_t5") == "" and night.strong_state("n_t17") == "locked" and night.strong_lock_reason("n_t17").contains("흔적 0/3") and night.strong_state("n_t23") == "locked" and night.strong_lock_reason("n_t23").contains("때가 아니다") and night.strong_lock_reason("e_t23").contains("문지기"),
 		"경계 강적은 늘 열림 · 문지기는 잠김 (흔적 0/3) · 핵심부는 문지기를 쓰러뜨려야 (C-133: 서 · 남 · 북 핵심부는 1막 잠김)")
 	_check(night.pin_tooltip("n_t17").contains("잠김") and night.pin_tooltip("n_t5").contains("아무 밤에나") and String(night.pins.n_t17.title) == "국경 사령관" and int(night.pins.n_t17.level) == 10 and int(night.pins.n_t5.level) == 4 and int(night.pins.w_t5.level) == 1, "살펴보기: 잠김 · 여는 조건 / 열림 · 이름 · 레벨 (5칸 Lv4 · 17칸 Lv10 · 송곳니 Lv1, C-139)")
 	for realm in REALMS:
@@ -48,7 +48,9 @@ func _test_strong() -> void:
 	night.pins[c2].battles = ["ore_beast"]
 	_stand(night, night.road_neighbors(c2)[0])
 	night.move_to(c2)
-	_check(requests.size() == 1, "지키는 적이 있는 흔적: 도착하면 전투")
+	_check(night.instant_asking() and requests.is_empty() and not night.can_move(night.road_neighbors(c2)[0]), "지키는 적이 있는 흔적: 해골 없는 무리면 도착해서 [싸운다] / [싸우지 않고 이기기]를 먼저 물음 (그동안 못 떠남)")
+	night.site_work.act("fight")
+	_check(requests.size() == 1 and (requests[0].enemies as Array).has("ore_beast"), "[싸운다] → 그 무리와 전투")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
 	_check(night.clue_count("north") == 2 and night.pin_at(c2).is_empty(), "이기면 흔적 2/3")
 	night.pins[c3].battles = []
@@ -97,8 +99,8 @@ func _test_finale() -> void:
 	lock.pins_maker.place_pins()
 	_stand(lock, "n_t23")
 	var lock_ids: Array = lock.site_work.pin_options().map(func(o: Dictionary) -> String: return String(o.id))
-	_check(lock_ids == ["locked", "pass"] and String(lock.site_work.pin_options()[0].label).contains("2막") and lock.strong_state("n_t23") == "locked" and lock.pin_tooltip("n_t23").contains("2막"),
-		"C-133: 북 문지기를 잡아도 핵심부는 잠김 「아직 이 땅의 주인과 싸울 때가 아니다. (2막)」 · [물러난다]만")
+	_check(lock_ids == ["locked", "pass"] and String(lock.site_work.pin_options()[0].label).contains("때가 아니다") and lock.strong_state("n_t23") == "locked" and lock.pin_tooltip("n_t23").contains("때가 아니다"),
+		"C-133: 북 문지기를 잡아도 핵심부는 잠김 「아직 이 땅의 주인과 싸울 때가 아니다.」 · [물러난다]만")
 	lock.site_work.act("finale")
 	_check(not lock.finale_fighting(), "잠긴 핵심부는 결전을 못 시작")
 	var night: NightMapLogic = _night(12, ["lord", "blacksmith"])
@@ -115,14 +117,15 @@ func _test_finale() -> void:
 	_check(asks.is_empty() and ids == ["finale", "surrender", "pass"] and not night.site_work.pin_options()[1].enabled and night.pin_tooltip("e_t23").contains("결전"), "케일 남작령 핵심부: 도착해도 바로 안 싸움 — [결전] · [항복 권고 (⚑가 6칸에 멈춰 꺼짐, C-134)] · [물러난다]")
 	night.site_work.act("finale")
 	_check(asks.size() == 1 and bool(asks[0].finale) and (asks[0].reserves as Array).is_empty() and night.finale_fighting(), "결전 시작: 성벽 (적 4 · Lv12) — 준비 효과 없음")
+	var army: Array = FinalePlan.finale_battles(night.flags)
+	var later: Array = asks[0].waves
+	_check(int(asks[0].rounds) == 2 and later.size() == 1 and "|".join(PackedStringArray(later[0].ids)) == String(army[1]) and not (later[0].ids as Array).has("baron"), "성벽 → 안뜰은 한 전투의 두 웨이브, 영주는 아직 안 나옴 (%s)" % [later])
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(not night.can_move("e_t22") and night.go_home() == "" and night.site_work.pin_options().size() == 1 and night.site_work.pin_options()[0].label.contains("안뜰"), "결전 중엔 돌아갈 수 없음 · 다음 전투만")
+	_check(not night.can_move("e_t22") and night.go_home() == "" and night.site_work.pin_options().size() == 1 and night.site_work.pin_options()[0].label.contains("영주 (3/3)") and not String(night.flags.get("act_won", "")) == "east", "결전 중엔 돌아갈 수 없음 · 남은 것은 영주뿐")
 	night.site_work.act("fight")
+	_check(asks.size() == 2 and (asks[1].enemies as Array).has("baron") and int(asks[1].rounds) == 1 and (asks[1].waves as Array).is_empty(), "따로 한 판 = 영주 (베르톨트 케일)")
 	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	night.site_work.act("fight")
-	_check(asks.size() == 3 and (asks[2].enemies as Array).has("baron"), "세 번째 전투 = 영주 (베르톨트 케일)")
-	night.fight.resolve_battle(BattleOutcome.Result.VICTORY)
-	_check(night.finale_result == "won" and night.finale_realm == "east" and String(night.flags.get("act_won", "")) == "east" and night.returned, "셋을 다 이기면 결전 승리 · 밤 끝")
+	_check(night.finale_result == "won" and night.finale_realm == "east" and String(night.flags.get("act_won", "")) == "east" and night.returned, "두 전투 (성벽 · 안뜰 → 영주)를 다 이기면 결전 승리 · 밤 끝")
 	var run := RunState.new(load("res://data/run/stage1_field.tres"))
 	run.start()
 	run.opening.skip()  # 서장 (C-139)을 건너뛰고 중간부터

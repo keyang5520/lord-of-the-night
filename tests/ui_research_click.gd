@@ -115,7 +115,7 @@ func _run() -> void:
 	_check(tex0 != null and tex0.get_image().get_pixel(2, 2).a < 0.1, "초상 흰 바탕은 투명")
 	_check(Portraits.face_of("mirabel", "") == "troubled", "미라벨 표정이 없으면 「troubled」")
 	_check(Portraits.face_of("sebas", "smile") == "sebas_smile" and Portraits.face_of("sebas", "cough") == "sebas_stern" and Portraits.face_of("sebas", "") == "sebas", "세바스 표정 · 별칭 · 기본")
-	_check(Portraits.face_of("mirabel", "fang") == "smug" and Portraits.texture("laugh") != null and Portraits.texture("sebas_worried") != null, "미라벨 별칭 · 새 표정 그림 있음")
+	_check(Portraits.face_of("mirabel", "fang") == "fang" and Portraits.texture("laugh") != null and Portraits.texture("sebas_worried") != null, "미라벨 송곳니 · 새 표정 그림 있음")
 	for i in 200:
 		if not cut._say.is_empty():
 			break
@@ -149,11 +149,11 @@ func _run() -> void:
 	_check(win.selected == "woodwork" and win.start_button != null and not win.start_button.disabled, "처음엔 「연구 가능」 첫 칸 (목공) · 버튼 초록")
 	await _press(win.node_buttons["kiln"])
 	await _frames(2)
-	_check(win.selected == "kiln" and win.start_button.disabled, "가마 (앞 칸 안 끝남) → 버튼 회색")
+	_check(win.selected == "kiln" and win.start_button.disabled, "벽돌 굽기 (앞 칸 안 끝남) → 버튼 회색")
 	await _press(win.start_button)
 	_check(t.research.current == "", "회색 버튼은 눌러도 아무 일 없음")
 	_check(not _all_text(win).contains("서쪽") and not _all_text(win).contains("한 번에"), "방향 · 규칙 글 없음")
-	# 대장간 연구 (강철 단조 · 속성 새김은 2막): 담금질은 풀무 바로 오른쪽
+	# 대장간 연구 (강철 무기 만들기 · 속성 새김은 2막): 장비 강화는 대장간 불 피우기 바로 오른쪽
 	for id: String in ["temper"]:
 		var node: Button = win.node_buttons[id]
 		var box: Node = node.get_parent()
@@ -167,7 +167,7 @@ func _run() -> void:
 		_check(win.selected == id and win.start_button.disabled and _all_text(win).contains(ResearchLogic.opens_text(id)), "%s: 누르면 여는 것 「%s」" % [ResearchLogic.data(id).display_name, ResearchLogic.opens_text(id)])
 	var over: Control = win.node_buttons["bellows"]
 	var under: Control = win.node_buttons["temper"]
-	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "풀무 → 담금질은 「재료 · 쇠」 넷째 줄")
+	_check(is_equal_approx(over.position.y, under.position.y) and under.position.x > over.position.x and over.position.y > (win.node_buttons["store_mid"] as Control).position.y, "대장간 불 피우기 → 장비 강화는 「재료 · 쇠」 넷째 줄")
 	_check(not win.node_buttons.has("ledger") and not win.node_buttons.has("checkup") and ResearchLogic.order().filter(t.research.shown).size() == 54 and win.node_buttons.size() == 54 and not win.node_buttons.has("guestroom"), "연구 54칸 · 「셈」 「사혈 요령」 「객실」 없음")
 	for a: String in win.node_buttons:
 		for b: String in win.node_buttons:
@@ -257,7 +257,7 @@ func _run() -> void:
 	await _click(cellar.cell_to_screen(Vector2(14.0, 4.0)))
 	await _frames(2)
 	_check(_all_text(scene.wall_box).contains("소각로"), "소각로 → 작은 창")
-	t.blood = 60
+	t.blood = run.awaken_cost()
 	await _click(cellar.cell_to_screen(Vector2(9.0, 8.0)))
 	await _frames(2)
 	var altar: Button = scene.wall_box.find_child("AltarAwaken", true, false)
@@ -265,7 +265,7 @@ func _run() -> void:
 	await _press(altar)
 	await _frames(3)
 	altar = scene.wall_box.find_child("AltarAwaken", true, false)
-	_check(run.awakening == 1 and t.blood == 0 and altar != null and altar.disabled and _all_text(scene.wall_box).contains("붉은 제단"), "[각성한다] → 각성 1 · 피 −60 · 다음은 붉은 제단 연구 뒤")
+	_check(run.awakening == 1 and t.blood == 0 and altar != null and altar.disabled and _all_text(scene.wall_box).contains("붉은 제단"), "[각성한다] → 각성 1 · 피를 냄 · 다음은 붉은 제단 연구 뒤")
 	await _press(scene.wall_box.find_child("FacilityClose", true, false))
 	await _frames(2)
 	print("[영지로]")
@@ -274,7 +274,7 @@ func _run() -> void:
 	_check(not scene.in_cellar and scene.grid_view.visible, "계단 클릭 → 영지 지도")
 	scene.select_castle()
 	await _frames(2)
-	_check(_find(scene.side_box, "CellarButton") != null and _all_text(scene.side_box).contains("목공 · 남은"), "영주 집 창 [지하실] 상자 「목공 · 남은 …」 (C-243: 툴팁 대신)")
+	_check(_find(scene.side_box, "CellarButton") != null and _all_text(scene.side_box).contains("시간 남음") and _all_text(scene.side_box).contains("목공"), "영주 집 창 [지하실] 상자 「목공 · n시간 남음」 (C-243: 툴팁 대신)")
 	print("결과: %s (실패 %d)" % ["통과" if _failures == 0 else "실패", _failures])
 	quit(1 if _failures > 0 else 0)
 
@@ -284,10 +284,12 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	print("[빨간 재료 → 공급처 → 밤 지도]")
 	var t: TerritoryLogic = scene.terr
 	var center: Callable = func(c: Control) -> Vector2: return c.global_position + c.size / 2.0
+	(win.find_child("TreeScroll", true, false) as ScrollContainer).ensure_control_visible(win.node_buttons["millstone"])
+	await _frames(2)
 	await _click(center.call(win.node_buttons["millstone"]))
 	await _frames(2)
 	var sinew: Control = _find(win, "Mat_beast_sinew")
-	_check(win.selected == "millstone" and sinew != null and (sinew as LinkButton).text == "짐승 힘줄 (서) %d / 4" % t.amount_of("beast_sinew"), "맷돌: 빨간 「짐승 힘줄」이 단추")
+	_check(win.selected == "millstone" and sinew != null and sinew is Button and _all_text(sinew).contains("짐승 힘줄\n%d / 4" % t.amount_of("beast_sinew")), "맷돌: 빨간 「짐승 힘줄」 칸이 단추 (%s · %s)" % [win.selected, _all_text(sinew).replace("\n", "|") if sinew != null else "없음"])
 	if sinew == null:
 		return
 	await _snap("research_material")
@@ -343,7 +345,7 @@ func _material_map(scene: Control, win: ResearchWindow) -> void:
 	win.selected = "millstone"
 	win.rebuild()
 	await _frames(2)
-	_check(_find(win, "Mat_beast_sinew") == null and _all_text(win).contains("짐승 힘줄 (서)"), "끝난 연구: 재료 줄은 글자만")
+	_check(_find(win, "Mat_beast_sinew") == null and _all_text(win).contains("이미 냈습니다"), "끝난 연구: 재료 칸은 안 눌림 · 「이미 냈습니다」")
 	t.research.done.erase("millstone")
 	win.rebuild()
 

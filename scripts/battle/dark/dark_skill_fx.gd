@@ -84,6 +84,12 @@ var _zones: Array[Dictionary] = []
 var _ghosts: Array[Dictionary] = []
 ## 올가미: {unit, from, t}
 var _pull: Dictionary = {}
+## 「두 획」의 되돌아오는 획이 기다리는 초 · {from, to, t}
+const BACK_SECONDS: float = 0.26
+var _back_stroke: Dictionary = {}
+## 브란의 외침 {who, foes, t} · 퍼지는 초
+const SHOUT_SECONDS: float = 1.1
+var _shouts: Array[Dictionary] = []
 var _bless_left: float = 0.0
 ## 멈춤 · 흔들림 (남은 초, 세기) · 휘청이는 적 {유닛: {way, t, power}}
 var stop_left: float = 0.0
@@ -149,6 +155,8 @@ func clear() -> void:
 	_reel.clear()
 	_bound.clear()
 	_new_traps.clear()
+	_back_stroke = {}
+	_shouts.clear()
 	_pull = {}
 	stop_left = 0.0
 	_shake_left = 0.0
@@ -313,8 +321,6 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 			shot("snuff", func() -> Vector2: return flame)
 			_give_blood(flame, logic.dark.snuff_blood, 0.35)
 		"dh_tether":
-			if not logic.throws:  # 내던지기는 규칙이 진짜로 날려 보냄
-				_pull = {"unit": target, "from": target.pos, "t": 0.0, "rope": ROPE}
 			shot_on("tether", target, "chest")
 		"dh_whisper":
 			for i in 5:
@@ -335,7 +341,7 @@ func _on_used(id: String) -> void:
 	var logic: DarkBattleLogic = view.battle_logic()
 	match id:
 		"dh_mist":
-			_zones.append({"zone": logic.dark_zones.back(), "t": 0.0, "kind": "mist", "sheet": "mist_red" if logic.fogs else "mist"})
+			_zones.append({"zone": logic.dark_zones.back(), "t": 0.0, "kind": "mist", "sheet": "mist_red"})
 		"dh_eclipse":
 			_zones.append({"zone": logic.eclipse_zones.back(), "t": 0.0, "kind": "eclipse"})
 		"dh_puppet":
@@ -363,8 +369,16 @@ func _on_used(id: String) -> void:
 	_target = null
 
 
+## hits -1 = 「두 획」의 되돌아오는 획: 잠깐 뒤에 반대쪽에서 한 번 더
 func _on_stroked(from: Vector2, to: Vector2, hits: int) -> void:
-	sfx.play("stroke")
+	if hits < 0:
+		_back_stroke = {"from": from, "to": to, "t": BACK_SECONDS}
+		return
+	_slash(from, to, hits, 1.0)
+
+
+func _slash(from: Vector2, to: Vector2, hits: int, pitch: float) -> void:
+	sfx.play("stroke", pitch)
 	if hits > 0:
 		sfx.play("thud", 0.9)
 		shake(0.7)
@@ -446,7 +460,10 @@ func _cut_line(target: DarkUnit, turn: float, big: float, wait: float) -> void:
 
 
 ## 한 획이 적에게 닿음 (장면의 hit에서)
-func on_stroke_hit(unit: DarkUnit) -> void:
+func on_stroke_hit(unit: DarkUnit, back: bool = false) -> void:
+	if back:  # 되돌아오는 획: 그 획이 지나갈 때 반대로 기운 상처
+		shot("gash", _at.bind(unit, "chest"), BACK_SECONDS + 0.05, false, 0.0, Vector2(-1.25, 1.25))
+		return
 	shot_on("gash", unit, "chest", 0.05)
 	_reel[unit] = {"way": Vector2(0.0, -0.6), "t": 0.0, "power": 0.7}
 
@@ -522,6 +539,15 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			_quake(AEGIS_LAND, 1.4)
 			_ring(AEGIS_LAND, "shield")
 			shot("aegis", _at.bind(unit, "foot"), -AEGIS_SKIP, false, 0.0, Vector2(side, 1.0))
+			_shouts.append({"who": unit, "foes": info.get("all", [target]), "t": 0.0})
+			stop_left = HIT_STOP
+			shake(2.2, 0.45)
+			sfx.play("thud", 0.55, 5.0)
+			sfx.play("horn", 0.6, 1.0)
+			view.scene.show_float(view.seat(unit) + Vector2(0, -46), "이리 와라!", Color("ffcf6a"), 1.2)
+			for foe: DarkUnit in info.get("all", [target]):  # 도발당한 적은 모두 움찔하고 브란 쪽으로 쏠림
+				_reel[foe] = {"way": (unit.pos - foe.pos).normalized(), "t": 0.0, "power": 1.4}
+				shot_on("bump", foe, "chest", 0.12)
 		"torch":  # 세라: 횃불을 쏴 떨어뜨림
 			var flame: Vector2 = _torch(target)
 			var hit: float = _hawk(unit, func() -> Vector2: return flame)
@@ -730,6 +756,15 @@ func advance(dt: float) -> void:
 		_reel[unit].t = float(_reel[unit].t) + dt
 		if float(_reel[unit].t) >= REEL_SECONDS:
 			_reel.erase(unit)
+	if not _back_stroke.is_empty():
+		_back_stroke.t = float(_back_stroke.t) - dt
+		if float(_back_stroke.t) <= 0.0:
+			var line: Dictionary = _back_stroke
+			_back_stroke = {}
+			_slash(line.from, line.to, 1, 1.25)
+	for wave in _shouts:
+		wave.t = float(wave.t) + dt
+	_shouts.assign(_shouts.filter(func(o: Dictionary) -> bool: return float(o.t) < SHOUT_SECONDS))
 	_bless_left = maxf(_bless_left - dt, 0.0)
 	_hunt_left = maxf(_hunt_left - dt, 0.0)
 	if logic.frenzy_left <= 0.0 and _moon_t >= 0.0:  # 붉은 달이 핏방울과 박쥐로 흩어짐
@@ -836,9 +871,39 @@ func draw_under() -> void:
 			view.draw_ghost(ghost.pos, int(ghost.face), Color(ghost.get("tint", Color(0.85, 0.12, 0.2)) as Color, 0.55 * (1.0 - float(ghost.t) / 0.4)))
 
 
+## 브란의 외침: 땅을 타고 퍼지는 금빛 고리 셋 + 도발당한 적에게서 브란에게로 빨려 오는 불티 줄
+func _draw_shouts() -> void:
+	var px: float = _px()
+	for wave in _shouts:
+		var who: DarkUnit = wave.who
+		var foot: Vector2 = view.unit_foot(who)
+		var t: float = float(wave.t)
+		var far: float = view.battle_logic().dark.pull_reach * DarkStageView.K * view.dot()
+		for i in 3:
+			var u: float = clampf((t - i * 0.14) / 0.6, 0.0, 1.0)
+			if u <= 0.0 or u >= 1.0:
+				continue
+			var grow: float = 1.0 - pow(1.0 - u, 2.5)
+			view.draw_set_transform(foot, 0.0, Vector2(1.0, 0.45))
+			view.draw_arc(Vector2.ZERO, far * grow, 0.0, TAU, 64, Color(1.0, 0.62, 0.2, 0.35 * (1.0 - u)), 16.0 * px * (1.0 - u) + 2.0)
+			view.draw_arc(Vector2.ZERO, far * grow, 0.0, TAU, 64, Color(1.0, 0.88, 0.5, 0.9 * (1.0 - u)), 3.0 * px)
+			view.draw_set_transform(Vector2.ZERO)
+		for foe: DarkUnit in wave.foes:
+			if not foe.on_stage():
+				continue
+			var a: Vector2 = view.chest(foe)
+			var b: Vector2 = view.chest(who)
+			var left: float = clampf((SHOUT_SECONDS - t) / 0.3, 0.0, 1.0)
+			view.draw_line(a, b, Color(1.0, 0.55, 0.15, 0.25 * left), 5.0 * px)
+			for k in 7:
+				var u: float = fposmod(t * 1.8 + k / 7.0, 1.0)
+				view.draw_circle(a.lerp(b, u) - Vector2(0, sin(u * PI) * 14.0 * px), (3.5 - 2.0 * u) * px, Color(1.0, 0.8, 0.4, left * (1.0 - u * 0.5)))
+
+
 ## 인물 앞 층 (HP 바 · 이름은 이 위)
 func draw_over() -> void:
 	var logic: DarkBattleLogic = view.battle_logic()
+	_draw_shouts()
 	_draw_mist(1)
 	_draw_rope()
 	for unit in logic.stage_units:

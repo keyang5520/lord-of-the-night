@@ -77,7 +77,7 @@ func _ready() -> void:
 	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	head.add_child(lines)
 	_title = _label(lines, 15)
-	_status = _label(lines, 12)
+	_status = _label(lines, 13)
 	_status.add_theme_color_override("font_color", MoonTheme.INK2)
 	_panel = PanelContainer.new()
 	_panel.name = "VillagePanel"
@@ -96,15 +96,16 @@ func _ready() -> void:
 	_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_box.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_box)
+	_box.minimum_size_changed.connect(_fit_panel)  # 「글자 크게」는 글을 놓은 뒤에 커짐
 	_log_box = PanelContainer.new()
 	_log_box.name = "VillageLog"
 	_log_box.add_theme_stylebox_override("panel", MoonTheme.float_panel(0.9, 6.0))
 	_log_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_log_box.visible = false
 	add_child(_log_box)
-	_log = _label(_log_box, 12)
+	_log = _label(_log_box, 13)
 	_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_log.max_lines_visible = 2
+	_log.max_lines_visible = 3
 	_log.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var leave := Button.new()
 	leave.name = "LeaveVillage"
@@ -263,7 +264,7 @@ func _show_building(bid: String) -> void:
 	var width: float = PANEL_W - 28.0
 	_box.add_child(VillageChoice.wrapped(String(b.name), 17, MoonTheme.INK, width))
 	if String(b.get("tip", "")) != "":
-		_box.add_child(VillageChoice.wrapped(String(b.tip), 12, MoonTheme.INK2, width))
+		_box.add_child(VillageChoice.wrapped(String(b.tip), 13, MoonTheme.INK2, width))
 	if _said != "":
 		var said: Label = VillageChoice.wrapped(_said, 14, MoonTheme.SILVER_HI, width - 20.0)
 		said.name = "VillageSaid"
@@ -288,10 +289,17 @@ func _show_building(bid: String) -> void:
 	_place_panel(bid)
 
 
+func _fit_panel() -> void:
+	_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, PANEL_MAX_H - 20.0)
+	if _panel.visible:
+		_panel.set_deferred("size", Vector2(PANEL_W, 0))
+		_place_log.call_deferred()
+
+
 ## 창은 누른 건물의 반대쪽에 (건물이 풍경 가운데보다 왼쪽이면 오른쪽). 내용만큼 길어지고 528을 넘으면 안에서 스크롤
 func _place_panel(bid: String) -> void:
 	_panel.visible = true
-	_scroll.custom_minimum_size.y = minf(_box.get_combined_minimum_size().y, PANEL_MAX_H - 20.0)
+	_fit_panel()
 	_panel.position = Vector2(PANEL_RIGHT_X + _extra().x if view.spot(bid).x < VillageView.LAND.x / 2.0 else PANEL_LEFT_X, PANEL_Y)
 	_panel.size = Vector2(PANEL_W, 0)
 	_place_log()

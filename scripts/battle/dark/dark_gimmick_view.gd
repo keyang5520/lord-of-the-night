@@ -19,6 +19,8 @@ var _queue: Array[Dictionary] = []
 var _busy: float = 0.0
 ## 장치가 막 바뀐 자리에서 퍼지는 고리: {pos, color, left}
 var _waves: Array[Dictionary] = []
+## 위쪽에 보스 HP 막대가 있으면 안내 줄이 이만큼 아래로 (BossShow.room). 줄들의 높이는 DarkBattleScene._stack_lines
+var drop: float = 0.0
 
 
 func _init(p_scene: DarkBattleScene) -> void:
@@ -27,19 +29,18 @@ func _init(p_scene: DarkBattleScene) -> void:
 	name = "GimmickView"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_hint = _line("GimmickHint", DarkHud.INK, 82.0)
-	_told = _line("GimmickTold", DarkBattleScene.GOLD, 122.0)
-	_told.modulate.a = 0.0
+	_hint = _line("GimmickHint", Color("fff6dc"))
+	_told = _line("GimmickTold", DarkBattleScene.GOLD)
+	_told.visible = false
 	gimmick.said.connect(_say)
 	gimmick.happened.connect(_happen)
 
 
-func _line(node_name: String, color: Color, y: float) -> Label:
+func _line(node_name: String, color: Color) -> Label:
 	var label: Label = scene.line_label(node_name, color)
-	label.add_theme_stylebox_override("normal", scene.line_box(Color(DarkHud.SILVER, 0.7)))
+	label.add_theme_stylebox_override("normal", scene.slim_box(Color(DarkHud.SILVER, 0.7)))
 	label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	label.position.y = y
 	add_child(label)
 	return label
 
@@ -52,11 +53,6 @@ static func owns_light(one: DarkGimmick) -> bool:
 ## 2막의 장치: 안내와 해설이 위쪽 한 자리를 번갈아 씀 (1막은 두 줄 그대로)
 func _one_place() -> bool:
 	return owns_light(gimmick) or gimmick is GimmickLantern or gimmick is GimmickScent or gimmick is GimmickKeepLamp
-
-
-## 위쪽 해설 줄이 안내 아래에 따로 떠 있나 (머리 위 말은 그 아래로)
-func is_telling() -> bool:
-	return _told_left > 0.0 and not _one_place()
 
 
 ## 큰 글이 뜨는 동안 다음 말을 미룸
@@ -90,9 +86,20 @@ func _next_line() -> void:
 	_told_left = TOLD_SECONDS
 
 
+## 장치가 바뀔 때의 소리: [이름 (Sfx.SOUNDS), 음높이, 크기 (dB)]
+const SOUNDS: Dictionary = {
+	"bell": ["gate_bell", 1.0, 0.0], "bell_break": ["door_break", 1.3, -6.0], "broke": ["thud", 1.5, 2.0], "charge": ["menace", 1.0, 2.0], "warn": ["menace", 1.3, 2.0],
+	"stop": ["tether", 1.2, -2.0], "open": ["parry", 1.0, 0.0], "moon": ["boss_howl", 1.2, -8.0],
+	"lamp": ["torch_lit", 1.0, 0.0], "lamp_dim": ["snuff", 1.0, 0.0], "lamp_out": ["snuff", 0.7, 2.0],
+	"lantern_up": ["tether", 0.9, -2.0], "lantern_down": ["thud", 1.2, -2.0], "lantern_home": ["torch_lit", 1.2, -2.0],
+}
+
+
 func _happen(what: String, at: Vector2) -> void:
 	if scene.quick:
 		return
+	if SOUNDS.has(what):
+		scene.stage_view.fx.sfx.play(String(SOUNDS[what][0]), float(SOUNDS[what][1]), float(SOUNDS[what][2]))
 	var color: Color = DarkBattleScene.GOLD
 	match what:
 		"stop", "lamp_out":
@@ -101,7 +108,7 @@ func _happen(what: String, at: Vector2) -> void:
 			color = MOON
 		"bones":
 			color = BONE
-		"bell_break", "broke", "charge":
+		"bell_break", "broke", "charge", "warn":
 			color = DarkBattleScene.RED
 	_waves.append({"pos": at, "color": color, "left": 0.7})
 	if what.begins_with("lamp"):
@@ -115,20 +122,32 @@ func _process(delta: float) -> void:
 	_busy = maxf(_busy - delta, 0.0)
 	_next_line()
 	var line: String = gimmick.hint()
-	_hint.visible = not scene.is_teaching() and not (_one_place() and _told_left > 0.0)
+	_hint.visible = not scene.is_teaching() and not scene.is_guiding() and not (_one_place() and _told_left > 0.0) and line != ""
 	if _hint.text != line:
 		_hint.text = line
 		_hint.reset_size()
 		_hint.position.x = (size.x - _hint.size.x) / 2.0
-	_told_left = maxf(_told_left - delta, 0.0)
-	_told.modulate.a = clampf(_told_left / 0.4, 0.0, 1.0)
+	if scene.banner_left <= 0.0:  # 큰 알림이 떠 있는 동안은 기다렸다가 이어서
+		_told_left = maxf(_told_left - delta, 0.0)
+	_told.visible = _told_left > 0.0 and scene.banner_left <= 0.0
 	_told.reset_size()
 	_told.position.x = (size.x - _told.size.x) / 2.0
-	if _one_place():
-		_told.position.y = 82.0
 	for wave in _waves:
 		wave.left = float(wave.left) - delta
 	_waves = _waves.filter(func(w: Dictionary) -> bool: return float(w.left) > 0.0)
+
+
+## 적에 가리면 바탕이 비칠 글 (DarkBattleScene._clear_view)
+func lines() -> Array[Control]:
+	return [_hint, _told]
+
+
+func hint_line() -> Label:
+	return _hint
+
+
+func told_line() -> Label:
+	return _told
 
 
 ## 몸 아래 (바닥): 종 · 달빛 · 뼈 · 금화 · 고리
@@ -309,6 +328,8 @@ func draw_over(view: DarkStageView) -> void:
 		var top: Vector2 = view.unit_top(unit) if unit != null else view.to_view(mark.pos) - Vector2(0, 14.0 * d)
 		if String(mark.shape) == "tower":  # 종과 고리는 사람들 위에 (앞에 선 동료가 안 가리게)
 			_draw_tower(view, view.to_view(mark.pos), d, mark, true)
+			if String(mark.get("text", "")) != "":
+				view.say(view.to_view(mark.pos) + Vector2(0, 50.0 * d), String(mark.text), DarkBattleScene.GOLD)
 		elif String(mark.shape) == "lantern":
 			_draw_lantern(view, d, mark)
 		elif String(mark.shape) in ["exit", "scent", "pillar", "oil", "door", "trail"]:

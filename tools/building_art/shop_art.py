@@ -1,4 +1,4 @@
-"""상점 화면 그림 (창 크기에 맞춰 scripts/territory/shop_screen.gd가 늘려 그림: 세로 117칸이 꽉 차게, 기본 창에서 한 칸 5픽셀):
+"""상점 화면 그림 (scripts/territory/shop_look.gd · shop_screen.gd가 한 칸 3~4픽셀로 그림. counter · cart_counter는 지금 화면에서 안 씀):
 awning.png (차양, 늘 화면 맨 위) · wall.png (뒷벽 · 진열장) · counter.png (카운터 + 저울 · 금화, 위 HEAD줄은 비침) · cart_wall.png · cart_counter.png (어둠의 상인, 같은 그림을 보랏빛 밤 색으로)
 · 무기 아이콘 9 (iron · steel · dwarf × blade · bow · focus, 16×16).
 상인 자신은 talk_people.py (merchant · cart).

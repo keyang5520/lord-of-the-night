@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="CardData" format=3]
+
+[ext_resource type="Script" path="res://scripts/cards/card_data.gd" id="1_oirli"]
+
+[resource]
+script = ExtResource("1_oirli")
+id = "silent_wings"
+display_name = "날개 밑의 침묵"
+when = 1
+grade = 2
+tags = PackedStringArray("shadow")
+value = 40.0
+effect_text = "박쥐 장막으로 불을 끈 6초 동안 낚아채기 재사용 −40%"

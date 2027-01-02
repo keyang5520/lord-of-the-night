@@ -124,7 +124,17 @@ func _run() -> void:
 			gs.first_guide.clear()
 		if ConfirmBox.is_open():
 			break
-	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("출발을 준비할까요?") and _find_button(_cbox(), "파티 바꾸기 ›") != null, "18:00: 「출발을 준비할까요?」 · 여기서 파티도 바꿈 (C-306)")
+	# 1일 저녁 한 번: 출발을 묻기 전에 핑계부터 (LieThread). 안 나가면 다음 물음에도 다시 (고를 때까지)
+	var back: Button = _cbox().find_child("AlibiBack", true, false)
+	_check(ConfirmBox.is_open() and _cbox().find_child("Alibi_sick", true, false) != null and back != null and back.is_visible_in_tree() and back.text.begins_with("아직 안 나간다"), "1일 18:00: 핑계를 고르는 창이 저절로 뜸 · 낮 할 일이 남았으면 「아직 안 나간다」도 (%s)" % _all_text(_cbox()).strip_edges().left(60))
+	await _click(back.global_position + Vector2(10, 10))
+	await _frames(3)
+	_check(not ConfirmBox.is_open() and not scene.leaving and LieThread.alibi_due(gs.run), "아직 안 나간다 → 영지에 남음 · 핑계는 아직")
+	LieThread.pick_alibi(gs.run, "sick")  # 고르면 바로 출발하는 것은 ui_lie_click에서 봄. 여기서는 골라 둔 뒤의 물음
+	_check(scene.ask_at > scene.terr.minute and scene.ask_at - scene.terr.minute <= scene.terr.rules.depart_ask_minutes, "핑계 창도 30분 뒤에 다시")
+	scene.minute = TerritoryHud.DAY_START + scene.ask_at + 1
+	await _frames(4)
+	_check(ConfirmBox.is_open() and _all_text(_cbox()).contains("출발을 준비할까요?") and _find_button(_cbox(), "파티 바꾸기 ›") != null, "핑계를 고른 뒤: 「출발을 준비할까요?」 · 여기서 파티도 바꿈 (C-306)")
 	await _frames(3)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("shot="):

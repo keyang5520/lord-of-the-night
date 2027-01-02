@@ -101,7 +101,7 @@ func _run() -> void:
 	scene.selected_uid = canteen
 	scene.refresh()
 	await _frames_n(3)
-	var pct: Dictionary = {"한스": "◎ +20%", "명인 요리사": "◎ +100%"}
+	var pct: Dictionary = {"한스": "◎ 맞는 건물 +20%", "명인 요리사": "◎ 맞는 건물 +100%"}
 	for who: String in pct:
 		scene.picker.open(canteen, "supervise")
 		await _frames_n(2)

@@ -2,6 +2,8 @@ extends SceneTree
 ## 건물 도트 그림 만들기: godot --headless --script buildings.gd -- <출력 폴더> [id ...]
 ## 밤 불빛 그림(창 · 등불 색만)은 <출력 폴더>/lights 에 같이 나옴 → assets/pixel/td/lights 로 옮김
 
+const SIGNS: GDScript = preload("signs.gd")
+
 var P: GDScript
 
 
@@ -18,22 +20,30 @@ func _init() -> void:
 	for id in ids:
 		cur_id = id
 		var p = call("b_" + id)
-		p.outline()
-		p.img.save_png(out_dir + "/" + id + ".png")
-		var lit: Image = p.lights()
-		if lit != null:   # 밤 창 불빛 (td/lights, 밤에 이 색만 밝게 덧그림)
-			lit.save_png(out_dir + "/lights/" + id + ".png")
+		_save(p, out_dir, id)
 		print(id, " ", p.W, "x", p.H)
 	if "mill" in ids:  # 지도용 방앗간 몸 (날개 없음): 날개는 영지 화면이 돌려 그림 (C-179)
 		cur_id = "mill"
 		mill_sails = false
 		var body = b_mill()
-		body.outline()
-		body.img.save_png(out_dir + "/mill_body.png")
-		body.lights().save_png(out_dir + "/lights/mill_body.png")
+		_save(body, out_dir, "mill_body")
 		mill_sails = true
 		print("mill_body ", body.W, "x", body.H)
 	quit()
+
+
+## 외곽선 → 명패 → 저장. 밤 불빛은 명패를 박기 전 그림에서 (명패의 금색은 빛나지 않고, 명패에 가린 창도 안 빛남)
+func _save(p, out_dir: String, id: String) -> void:
+	p.outline()
+	var spot: Rect2i = SIGNS.spot(id)
+	if spot.has_area():
+		p.img.fill_rect(spot, Color.TRANSPARENT)
+	var lit: Image = p.lights()
+	if spot.has_area():
+		p.img.blit_rect(SIGNS.new(P).plaque(id), Rect2i(0, 0, 24, 24), spot.position)
+	p.img.save_png(out_dir + "/" + id + ".png")
+	if lit != null:   # 밤 창 불빛 (td/lights, 밤에 이 색만 밝게 덧그림)
+		lit.save_png(out_dir + "/lights/" + id + ".png")
 
 
 ## 칸 2배 (C-178): 줄로 잇는 작은 것만 1×1 그대로 (그림도 예전 해상도)
@@ -121,31 +131,32 @@ func b_mill():
 func b_smithy():
 	var p = mk(48, 66)
 	p.yard(2, 44, 44, 20, P.DSTONE)
-	# 본채
-	p.roof_side(3, 18, 26, 18, P.SLATE)
-	p.chimney(8, 10, 9, P.STONE, true)
+	# 본채: 그을린 검은 돌 + 숯빛 지붕
+	p.roof_side(3, 18, 26, 18, P.DSTONE)
+	p.chimney(8, 10, 9, P.RED, true)
 	p.circle(10, 4, 2.6, P.SMOKE[1]); p.circle(13, 2, 2.0, P.SMOKE[1])
-	p.wall_stone(3, 36, 26, 20)
-	p.door(6, 48, 5, 8)
-	p.window(16, 42, 3, 3); p.window(22, 42, 3, 3)
-	# 대장간 간판 (모루 모양)
-	p.rect(14, 49, 9, 5, P.WOOD[1]); p.rect(16, 50, 5, 2, P.DSTONE[2]); p.rect(17, 52, 3, 1, P.DSTONE[2])
+	p.wall_stone(3, 36, 26, 20, P.DSTONE)
+	p.door(4, 48, 5, 8)
+	# 활활 타는 벽돌 화덕 (벽 가운데)
+	p.rect(11, 40, 16, 16, P.RED[2]); p.rect(12, 41, 14, 15, P.RED[1])
+	for j in range(43, 56, 3):
+		p.hline(12, j, 14, P.RED[2])
+	p.circle(19, 49, 5.5, P.OUT); p.rect(13, 49, 12, 7, P.OUT); p.circle(19, 50, 4.6, P.FIRE[2]); p.rect(14, 50, 10, 6, P.FIRE[2])
+	p.poly([Vector2(15, 56), Vector2(16, 49), Vector2(18, 52), Vector2(19, 46), Vector2(21, 51), Vector2(23, 49), Vector2(23, 56)], P.FIRE[1]); p.poly([Vector2(17, 56), Vector2(19, 50), Vector2(21, 56)], P.FIRE[0])
 	# 화덕 헛간 (오른쪽, 기울어진 지붕)
 	p.poly([Vector2(29, 30), Vector2(46, 34), Vector2(46, 38), Vector2(29, 35)], P.WOOD[1])
 	p.line(29, 34, 46, 37, P.WOOD[2])
 	p.vline(44, 37, 19, P.WOOD[2]); p.vline(30, 35, 21, P.WOOD[2])
-	p.rect(31, 38, 13, 18, Color("2a1626"))
-	# 화덕 (벽돌 + 불)
-	p.rect(32, 46, 10, 9, P.RED[2]); p.hline(32, 49, 10, P.OUT); p.hline(32, 52, 10, P.OUT)
-	p.rect(34, 44, 6, 4, P.FIRE[2]); p.rect(35, 43, 4, 3, P.FIRE[1]); p.rect(36, 42, 2, 2, P.FIRE[0])
-	for k in 6:
-		p.px(33 + k * 2, 40 - (k % 3), Color(1.0, 0.7, 0.3, 0.8))
+	p.rect(31, 38, 13, 18, P.DARK)
+	# 안쪽 벽에 걸린 칼 · 방패, 달군 쇠가 놓인 물통
+	p.vline(33, 39, 7, P.STONE[0]); p.hline(32, 45, 3, P.GOLD); p.circle(39.5, 42, 3, P.SLATE[1]); p.circle(39.5, 42, 1.2, P.GOLD)
+	p.rect(32, 49, 11, 7, P.RED[2]); p.rect(33, 47, 9, 3, P.FIRE[2]); p.rect(34, 46, 7, 2, P.FIRE[1]); p.rect(36, 46, 3, 1, P.FIRE[0]); p.hline(32, 52, 11, P.OUT)
 	# 모루 (앞마당)
-	p.rect(33, 59, 9, 2, P.DSTONE[0]); p.rect(35, 61, 5, 2, P.DSTONE[1]); p.rect(34, 63, 7, 1, P.DSTONE[2])
-	p.px(41, 59, P.DSTONE[0]); p.box(32, 58, 11, 7, P.OUT)
+	p.rect(32, 57, 12, 3, P.STONE[1]); p.hline(33, 57, 11, P.STONE[0]); p.rect(35, 60, 6, 2, P.DSTONE[2]); p.rect(33, 62, 10, 2, P.STONE[2])
 	# 무기 걸이
-	p.vline(5, 58, 6, P.WOOD[2]); p.vline(12, 58, 6, P.WOOD[2]); p.hline(5, 59, 8, P.WOOD[2])
-	p.vline(7, 56, 7, P.STONE[0]); p.vline(10, 56, 7, P.STONE[0]); p.px(7, 55, P.WHITE); p.px(10, 55, P.WHITE)
+	p.vline(5, 58, 6, P.WOOD[2]); p.vline(14, 58, 6, P.WOOD[2]); p.hline(5, 59, 10, P.WOOD[2])
+	for x in [7, 10, 12]:
+		p.vline(x, 55, 8, P.STONE[0]); p.px(x, 61, P.GOLD)
 	return p
 
 
@@ -169,9 +180,7 @@ func b_shop():
 		p.px(i, 38, P.RED[0]); p.px(i + 1, 38, P.RED[1])
 	p.rect(16, 37, 3, 2, P.THATCH[0])    # 빵
 	p.rect(21, 36, 2, 3, P.TEAL[0]); p.rect(24, 36, 2, 3, P.PURPLE[0])  # 물약 병
-	# 매단 간판 (금화)
-	p.hline(27, 23, 5, P.WOOD[2]); p.vline(30, 23, 2, P.OUT)
-	p.circle(30, 27.5, 2.6, P.GOLD); p.px(30, 27, P.THATCH[2])
+	p.lantern(4, 35); p.lantern(26, 35)  # 진열대 양옆 등불
 	# 상자 · 통
 	p.crate(2, 43, 5); p.barrel(25, 42)
 	return p
@@ -200,23 +209,20 @@ func b_lumber_yard():
 	p.yard(1, 32, 30, 15)
 	for k in 10:  # 톱밥
 		p.px(4 + k * 3, 44 - k % 3, P.THATCH[0])
-	# 헛간 지붕 (한쪽 경사)
-	p.poly([Vector2(2, 12), Vector2(29, 8), Vector2(30, 14), Vector2(1, 19)], P.WOOD[1])
-	for j in 4:
-		p.line(2, 14 + j, 29, 10 + j, P.WOOD[2] if j % 2 == 0 else P.WOOD[0])
-	p.vline(3, 19, 17, P.WOOD[2]); p.vline(28, 14, 22, P.WOOD[2])
-	p.rect(4, 19, 24, 15, Color("2a1626"))
-	# 헛간 안: 판자 쌓음
-	for j in range(26, 34, 2):
-		p.hline(6, j, 20, P.WOOD[0]); p.hline(6, j + 1, 20, P.WOOD[2])
-	# 통나무 더미 (앞 왼쪽, 둥근 끝)
-	for r in [[5, 38], [10, 38], [15, 38], [7.5, 34], [12.5, 34]]:
-		p.circle(r[0], r[1], 2.8, P.LOG[1])
-		p.circle(r[0], r[1], 1.8, P.WOOD[0])
-		p.px(int(r[0]), int(r[1]), P.LOG[2])
-	# 그루터기 + 도끼
-	p.rect(22, 38, 7, 4, P.LOG[1]); p.circle(25.5, 38, 3.5, P.WOOD[0], 1.5); p.box(21, 37, 9, 6, P.OUT)
-	p.line(25, 37, 28, 31, P.WOOD[2]); p.rect(27, 30, 3, 2, P.STONE[0])
+	# 통나무 귀틀집: 둥근 나무 끝이 옆에 튀어나온 벽 + 숲 색 지붕
+	p.roof_side(4, 9, 24, 10, P.GREEN)
+	for j in 5:
+		p.rect(3, 19 + j * 3, 26, 3, P.LOG[1]); p.hline(3, 19 + j * 3, 26, P.LOG[0]); p.hline(3, 21 + j * 3, 26, P.LOG[2])
+		for x in [3.5, 28.5]:
+			p.circle(x, 20.5 + j * 3, 1.9, P.LOG[2]); p.circle(x, 20.5 + j * 3, 1.3, P.THATCH[0])
+	p.door(20, 26, 5, 8)
+	# 지붕보다 높은 통나무 더미 (왼쪽, 큰 나이테)
+	for r in [[5, 39], [12, 39], [19, 39], [8.5, 33], [15.5, 33], [12, 27]]:
+		p.circle(r[0], r[1], 3.9, P.OUT); p.circle(r[0], r[1], 3.5, P.LOG[1]); p.circle(r[0], r[1], 2.7, P.THATCH[0]); p.circle(r[0], r[1], 1.7, P.WOOD[0]); p.circle(r[0], r[1], 0.8, P.THATCH[0])
+	# 그루터기에 박힌 큰 도끼
+	p.rect(23, 39, 8, 5, P.LOG[1]); p.vline(25, 40, 4, P.LOG[2]); p.vline(28, 40, 4, P.LOG[2]); p.circle(27, 39, 4, P.THATCH[0], 1.6); p.box(22, 38, 10, 7, P.OUT)
+	p.line(27, 37, 30, 24, P.OUT); p.line(28, 37, 30, 25, P.WOOD[0])
+	p.poly([Vector2(21, 33), Vector2(28, 31), Vector2(29, 36), Vector2(24, 40)], P.OUT); p.poly([Vector2(22, 33.5), Vector2(28, 32), Vector2(28.5, 35.5), Vector2(24, 39)], P.STONE[1]); p.line(22, 34, 24, 38, P.WHITE)
 	return p
 
 
@@ -338,10 +344,6 @@ func b_canteen():
 	p.wall_planks(3, 26, 30, 17)
 	p.door(8, 35, 5, 8)
 	p.window(17, 31, 4, 3); p.window(25, 31, 4, 3)
-	# 그릇 간판
-	p.sign_board(35, 28, 9, 7, P.PLASTER[0])
-	p.circle(39.5, 32, 3, P.WOOD[1], 1.6); p.hline(37, 30, 5, P.WHITE); p.px(39, 29, Color(1, 1, 1, 0.6))
-	p.vline(39, 35, 9, P.WOOD[2])
 	# 긴 식탁 + 의자
 	for row in [47, 55]:
 		p.rect(6, row, 26, 3, P.WOOD[0]); p.hline(6, row + 3, 26, P.WOOD[2])
@@ -363,10 +365,9 @@ func b_hunting_lodge():
 	for j in range(26, 40, 3):
 		p.hline(3, j, 22, P.LOG[2])
 	p.door(11, 33, 5, 8)
-	# 사슴뿔
-	p.rect(12, 28, 3, 2, P.PLASTER[0])
-	p.line(12, 28, 9, 25, P.PLASTER[0]); p.line(14, 28, 17, 25, P.PLASTER[0]); p.px(9, 27, P.PLASTER[0]); p.px(17, 27, P.PLASTER[0])
 	p.window(20, 29, 3, 3)
+	# 문 위 큰 사슴뿔
+	p.rect(12, 30, 3, 3, P.PLASTER[1]); p.line(12, 30, 7, 27, P.WHITE); p.line(14, 30, 19, 27, P.WHITE); p.vline(7, 25, 3, P.WHITE); p.vline(19, 25, 3, P.WHITE); p.vline(10, 26, 3, P.WHITE); p.vline(16, 26, 3, P.WHITE)
 	# 가죽 틀
 	p.vline(26, 28, 15, P.WOOD[2]); p.vline(31, 28, 15, P.WOOD[2]); p.hline(26, 29, 6, P.WOOD[2])
 	p.rect(27, 31, 4, 8, P.DIRT[0]); p.px(28, 33, P.DIRT[2]); p.px(29, 36, P.DIRT[2])
@@ -399,8 +400,6 @@ func b_fishing_hut():
 	p.chimney(23, 1, 7)
 	p.door(9, 29, 6, 10)
 	p.window(19, 27, 4, 4)
-	p.sign_board(17, 21, 8, 4)
-	p.rect(19, 22, 3, 2, P.WATER[2]); p.px(22, 22, P.WATER[2]); p.px(22, 23, P.WATER[2])
 	# 잔교 (집 앞 → 못 가운데)
 	for i in [9, 18, 27, 34]:
 		p.vline(i, 47, 6, P.WOOD[2])
@@ -452,10 +451,11 @@ func b_smokehouse():
 	for k in 5:
 		p.circle(9 + k * 4, 15 - (k % 2) * 3, 3.0, Color(0.6, 0.6, 0.62, 0.75))
 	p.circle(13, 7, 3.5, Color(0.7, 0.7, 0.72, 0.55)); p.circle(20, 5, 3.0, Color(0.75, 0.75, 0.78, 0.45))
-	# 열린 문 + 매단 고기
-	p.rect(11, 32, 10, 10, Color("2a1626")); p.box(10, 31, 12, 11, P.OUT)
-	for i in [12, 15, 18]:
-		p.vline(i + 1, 32, 2, P.OUT); p.rect(i, 34, 3, 5, P.RED[2]); p.px(i, 34, P.RED[1])
+	# 열린 문 안에 크게 매단 햄 · 생선, 아래 연기 나는 불
+	p.rect(7, 30, 18, 12, P.DARK); p.box(6, 29, 20, 13, P.OUT); p.hline(7, 30, 18, P.WOOD[1])
+	for i in [10, 21]:
+		p.vline(i, 31, 2, P.PLASTER[0]); p.circle(i, 35, 2.7, P.RED[2], 3.4); p.circle(i - 0.4, 34.6, 1.9, P.RED[0], 2.5); p.px(i, 38, P.WHITE); p.px(i - 1, 33, P.WHITE)
+	p.vline(15, 31, 1, P.PLASTER[0]); p.circle(15.5, 34.5, 1.7, P.THATCH[1], 2.8); p.poly([Vector2(13.5, 39), Vector2(15.5, 36), Vector2(17.5, 39)], P.THATCH[2]); p.px(15, 33, P.OUT)
 	p.glow(16, 41, 2.5, P.FIRE[1])
 	# 장작
 	for k in 3:
@@ -473,7 +473,6 @@ func b_bakery():
 	p.wall_timber(3, 24, 20, 18)
 	p.door(5, 34, 4, 8)
 	p.window(12, 29, 4, 4)
-	p.rect(11, 34, 7, 3, P.WOOD[1]); p.rect(12, 33, 2, 1, P.THATCH[0]); p.rect(15, 33, 2, 1, P.THATCH[0])
 	# 둥근 화덕 (오른쪽)
 	p.circle(26, 34, 5.5, P.RED[1], 6)
 	p.circle(25, 32, 3.5, P.RED[0], 3)
@@ -481,9 +480,10 @@ func b_bakery():
 	for j in [36, 39]:
 		p.hline(21, j, 11, P.RED[2])
 	p.circle(26, 38, 2.5, P.FIRE[1], 2); p.rect(24, 38, 5, 3, P.FIRE[2]); p.px(26, 37, P.FIRE[0])
-	# 빵 간판 (프레첼)
-	p.hline(15, 22, 8, P.WOOD[2]); p.vline(20, 22, 2, P.OUT)
-	p.circle(20, 26, 2.6, P.THATCH[1]); p.px(20, 26, Color(0, 0, 0, 0)); p.px(19, 25, P.THATCH[2]); p.px(21, 25, P.THATCH[2])
+	# 빵이 가득한 진열대
+	p.rect(10, 35, 11, 7, P.OUT); p.rect(11, 36, 9, 1, P.WOOD[0]); p.rect(11, 40, 9, 2, P.WOOD[1])
+	for x in [12, 15, 18]:
+		p.circle(x + 0.5, 34.5, 1.9, P.THATCH[1], 1.5); p.px(x, 34, P.THATCH[0]); p.circle(x + 0.5, 38.8, 1.8, P.THATCH[0], 1.3)
 	return p
 
 
@@ -499,14 +499,15 @@ func b_quarry():
 		for i in range(s[0] + 2, s[0] + s[2], 5):
 			p.vline(i, s[1] + 2, 5, P.DSTONE[2])
 	p.yard(1, 35, 30, 8, P.DIRT)
-	# 돌덩이
-	for b in [[3, 37], [8, 38], [5, 34]]:
-		p.rect(b[0], b[1], 4, 3, P.STONE[0]); p.hline(b[0], b[1] + 2, 4, P.STONE[2]); p.box(b[0] - 1, b[1] - 1, 6, 5, P.OUT)
 	# 수레
 	p.rect(19, 36, 9, 4, P.WOOD[1]); p.hline(19, 36, 9, P.WOOD[0]); p.rect(20, 34, 3, 2, P.STONE[0]); p.rect(24, 35, 3, 1, P.STONE[0])
 	p.circle(21, 41, 1.6, P.OUT); p.circle(26, 41, 1.6, P.OUT)
-	# 곡괭이
-	p.line(14, 41, 16, 35, P.WOOD[2]); p.line(13, 35, 19, 36, P.DSTONE[0])
+	# 반듯하게 캐낸 큰 돌 (밝은 윗면)
+	for b in [[2, 36], [10, 37], [6, 31]]:
+		p.rect(b[0] - 1, b[1] - 1, 9, 7, P.OUT); p.rect(b[0], b[1], 7, 5, P.STONE[1]); p.rect(b[0], b[1], 7, 2, P.WHITE); p.hline(b[0], b[1] + 4, 7, P.STONE[2])
+	# 바위에 박힌 큰 곡괭이
+	p.line(18, 34, 25, 25, P.OUT); p.line(19, 34, 26, 25, P.WOOD[0])
+	p.poly([Vector2(18, 23), Vector2(23, 21), Vector2(28, 23), Vector2(31, 29), Vector2(27, 26), Vector2(22, 24)], P.OUT); p.line(20, 23, 23, 22, P.STONE[0]); p.line(23, 22, 27, 23, P.STONE[0]); p.line(27, 23, 29, 26, P.STONE[0])
 	return p
 
 
@@ -526,9 +527,13 @@ func b_mine():
 	p.vline(13, 34, 11, P.DSTONE[2]); p.vline(18, 34, 11, P.DSTONE[2])
 	for j in range(35, 45, 2):
 		p.hline(12, j, 8, P.WOOD[2])
-	# 광석 수레
-	p.rect(22, 37, 8, 4, P.DSTONE[2]); p.rect(23, 35, 6, 2, Color("c27a4a")); p.px(25, 34, Color("e3a070")); p.px(27, 35, P.WATER[0])
-	p.circle(24, 42, 1.4, P.OUT); p.circle(28, 42, 1.4, P.OUT)
+	# 언덕에 박힌 푸른 수정
+	for k in [[5, 33], [27, 24], [4, 24], [26, 32]]:
+		p.poly([Vector2(k[0], k[1] - 4), Vector2(k[0] + 2, k[1]), Vector2(k[0], k[1] + 2), Vector2(k[0] - 2, k[1])], P.WATER[1]); p.vline(k[0] - 1, k[1] - 2, 3, P.WATER[0])
+	# 광석이 넘치는 수레
+	p.circle(23, 36, 2, Color("c27a4a")); p.circle(27, 35, 2.4, P.WATER[1]); p.px(26, 34, P.WATER[0]); p.px(22, 35, Color("e3a070"))
+	p.poly([Vector2(20, 37), Vector2(31, 37), Vector2(29, 42), Vector2(22, 42)], P.DSTONE[2]); p.hline(20, 37, 11, P.STONE[0])
+	p.circle(23, 43, 1.7, P.OUT); p.circle(28, 43, 1.7, P.OUT); p.px(23, 43, P.STONE[1]); p.px(28, 43, P.STONE[1])
 	return p
 
 
@@ -552,24 +557,25 @@ func b_storehouse():
 func b_sawmill():
 	var p = mk(32, 48)
 	p.rect(1, 36, 9, 11, P.WATER[1]); p.hline(2, 39, 3, P.WATER[0]); p.hline(4, 43, 4, P.WATER[0])
-	p.roof_side(9, 12, 21, 12, P.WOOD)
-	p.wall_planks(9, 24, 21, 16, P.LOG)
+	p.roof_side(9, 12, 21, 12, P.THATCH)
+	p.wall_planks(9, 24, 21, 16, P.WOOD)
 	# 물레방아
-	p.circle(7, 32, 7, P.WOOD[2]); p.circle(7, 32, 5.5, P.WOOD[1]); p.circle(7, 32, 4, Color(0, 0, 0, 0))
-	p.circle(7, 32, 4, P.WATER[2])
+	p.circle(7, 32, 7, P.WOOD[2]); p.circle(7, 32, 5.5, P.WOOD[1]); p.circle(7, 32, 4, P.WATER[2])
 	for d in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
 		p.line(7 - d.x * 6, 32 - d.y * 6, 7 + d.x * 6, 32 + d.y * 6, P.WOOD[2])
 	p.circle(7, 32, 1.4, P.DSTONE[2])
-	# 톱날
-	p.rect(14, 29, 12, 11, Color("2f241d"))
-	p.circle(20, 34, 4, P.STONE[0]); p.circle(20, 34, 1.3, P.DSTONE[2])
-	for d in [[0, -5], [4, -3], [5, 1], [3, 4], [-1, 5], [-4, 3], [-5, -1], [-3, -4]]:
-		p.px(20 + d[0], 34 + d[1], P.STONE[1])
-	p.rect(13, 38, 14, 2, P.WOOD[0])
-	# 판자 더미
+	# 켜는 자리: 벽을 채운 큰 둥근 톱이 통나무를 판자로 가름
+	p.rect(14, 25, 16, 14, P.DARK)
+	for i in 12:
+		var a: float = TAU * i / 12.0
+		p.circle(22 + cos(a) * 6.4, 31.5 + sin(a) * 6.4, 1.0, P.STONE[2])
+	p.circle(22, 31.5, 6.2, P.STONE[1]); p.circle(21.6, 31, 5.2, P.STONE[0]); p.circle(22, 31.5, 1.7, P.RED[1]); p.line(19, 29, 21, 27, P.WHITE)
+	p.rect(14, 34, 9, 4, P.LOG[1]); p.hline(14, 34, 9, P.LOG[0]); p.circle(15, 36, 2, P.THATCH[0]); p.circle(15, 36, 0.9, P.WOOD[0])
+	p.rect(23, 34, 7, 1, P.THATCH[0]); p.rect(23, 36, 7, 1, P.THATCH[0])
+	# 반듯한 노란 판자 더미
 	p.yard(10, 41, 21, 6)
-	for j in range(41, 47, 2):
-		p.hline(18, j, 12, P.WOOD[0]); p.hline(18, j + 1, 12, P.WOOD[2])
+	for j in 4:
+		p.rect(14, 39 + j * 2, 16, 2, P.THATCH[0]); p.hline(14, 40 + j * 2, 16, P.THATCH[2]); p.px(29, 39 + j * 2, P.WHITE)
 	return p
 
 
@@ -580,16 +586,15 @@ func b_tax_office():
 	var p = mk(32, 48)
 	p.yard(2, 41, 28, 6, P.STONE)
 	p.roof_side(3, 10, 26, 12, P.RED)
-	p.rect(10, 13, 12, 5, P.PLASTER[0]); p.box(10, 13, 12, 5, P.OUT)
-	p.circle(16, 15.5, 1.8, P.GOLD)
 	p.wall_stone(3, 22, 26, 19, P.PLASTER)
 	p.rect(4, 22, 3, 19, P.WHITE); p.rect(25, 22, 3, 19, P.WHITE)  # 기둥
 	p.vline(6, 22, 19, P.PLASTER[2]); p.vline(27, 22, 19, P.PLASTER[2])
 	p.door(13, 33, 6, 8, P.RED)
 	p.window(9, 27, 3, 4); p.window(20, 27, 3, 4)
-	# 돈 상자
-	p.rect(22, 41, 7, 4, P.WOOD[1]); p.hline(22, 41, 7, P.GOLD); p.px(25, 42, P.GOLD); p.box(21, 40, 9, 6, P.OUT)
-	p.px(23, 39, P.GOLD); p.px(26, 39, P.GOLD); p.px(24, 38, P.GOLD)
+	# 금화가 넘치는 큰 궤
+	p.rect(19, 38, 12, 9, P.OUT); p.rect(20, 41, 10, 5, P.WOOD[1]); p.hline(20, 43, 10, P.GOLD); p.rect(24, 42, 2, 3, P.GOLD)
+	for k in 5:
+		p.circle(21 + k * 2, 39.5 - (k % 2), 1.3, P.GOLD); p.px(21 + k * 2, 40 - (k % 2), P.THATCH[1])
 	return p
 
 
@@ -756,14 +761,14 @@ func b_herb_hut():
 	# 처마 밑 약초 묶음
 	for i in [6, 10, 18, 22]:
 		p.vline(i, 24, 3, P.GREEN[1]); p.px(i, 27, P.GREEN[0])
-	# 절구 간판
-	p.sign_board(25, 20, 6, 6, P.PLASTER[0]); p.rect(26, 23, 4, 2, P.STONE[1]); p.line(27, 21, 29, 23, P.WOOD[2])
 	# 약초밭
 	for i in range(3, 30, 3):
 		p.px(i, 41, P.GREEN[0]); p.px(i, 42, P.GREEN[1]); p.px(i + 1, 43, P.GREEN[2])
 	p.px(9, 40, P.PURPLE[0]); p.px(21, 40, P.PURPLE[0])
-	# 붉은 병 (몰래)
-	p.rect(26, 36, 3, 4, P.RED[1]); p.px(27, 35, P.PLASTER[1]); p.px(26, 37, P.RED[0])
+	# 물약 선반 (오른쪽)
+	p.rect(24, 26, 8, 13, P.WOOD[2]); p.rect(25, 27, 6, 5, P.DARK); p.rect(25, 33, 6, 5, P.DARK)
+	for b in [[25, 28, P.RED], [28, 28, P.GREEN], [25, 34, P.PURPLE], [28, 34, P.WATER]]:
+		p.rect(b[0], b[1] + 1, 3, 3, b[2][1]); p.px(b[0] + 1, b[1], P.PLASTER[0]); p.px(b[0], b[1] + 1, b[2][0])
 	return p
 
 
@@ -776,11 +781,8 @@ func b_bathhouse():
 	p.wall_timber(3, 28, 26, 13)
 	p.door(5, 34, 4, 7, P.TEAL)
 	p.window(13, 32, 3, 3); p.window(20, 32, 3, 3)
-	# 물결 표시
-	p.rect(10, 18, 12, 5, P.WHITE); p.box(9, 17, 14, 7, P.OUT)
-	p.line(11, 21, 13, 19, P.WATER[1]); p.line(13, 19, 15, 21, P.WATER[1]); p.line(15, 21, 17, 19, P.WATER[1]); p.line(17, 19, 19, 21, P.WATER[1])
 	# 바깥 욕조
-	p.circle(24, 43, 5.5, P.WOOD[1], 3.5); p.circle(24, 42.5, 4.3, P.WATER[0], 2.2); p.hline(20, 45, 9, P.WOOD[2])
+	p.circle(22, 42, 8.5, P.OUT, 5); p.circle(22, 42, 8, P.WOOD[1], 4.5); p.circle(22, 41.3, 6.8, P.WATER[0], 3); p.circle(23, 42, 5, P.WATER[1], 2); p.hline(16, 45, 12, P.WOOD[2]); p.hline(19, 41, 3, P.WHITE)
 	p.steam(24, 37)
 	return p
 
@@ -796,12 +798,10 @@ func b_tavern():
 	p.wall_planks(3, 31, 26, 16, P.WOOD)
 	p.door(13, 39, 5, 8)
 	p.window(6, 36, 4, 4); p.window(22, 36, 4, 4)
-	# 맥주잔 간판
-	p.hline(27, 29, 5, P.WOOD[2]); p.vline(30, 29, 2, P.OUT)
-	p.sign_board(28, 31, 4, 5, P.PLASTER[0]); p.rect(28, 32, 3, 3, P.GOLD); p.hline(28, 31, 3, P.WHITE); p.px(31, 33, P.GOLD)
 	# 술통 · 벤치
-	p.barrel(2, 47); p.barrel(7, 48)
-	p.rect(19, 49, 10, 2, P.WOOD[0]); p.hline(19, 51, 10, P.WOOD[2])
+	# 꼭지 달린 큰 술통 (앞마당 오른쪽) · 작은 통 · 탁자의 맥주
+	p.circle(25, 46, 6.3, P.OUT); p.circle(25, 46, 5.8, P.WOOD[2]); p.circle(25, 46, 5, P.WOOD[0]); p.vline(23, 42, 9, P.WOOD[1]); p.vline(27, 42, 9, P.WOOD[1]); p.rect(24, 47, 2, 3, P.GOLD); p.px(25, 50, P.THATCH[0])
+	p.barrel(2, 44); p.rect(8, 49, 9, 2, P.WOOD[0]); p.hline(8, 51, 9, P.WOOD[2]); p.rect(10, 46, 3, 3, P.GOLD); p.hline(10, 45, 3, P.WHITE); p.rect(14, 46, 2, 3, P.GOLD); p.hline(14, 45, 2, P.WHITE)
 	return p
 
 
@@ -877,11 +877,12 @@ func b_brick_kiln():
 	p.chimney(13, 10, 6, P.RED, true)
 	p.circle(15, 33, 4, P.OUT, 4); p.circle(15, 34, 3, P.FIRE[2], 3); p.circle(15, 35, 2, P.FIRE[1], 2); p.px(15, 35, P.FIRE[0])
 	p.rect(11, 35, 9, 3, P.OUT)
-	# 벽돌 더미
+	# 가지런히 쌓은 벽돌 (줄눈이 보이게)
+	p.rect(20, 32, 12, 11, P.OUT)
 	for j in 3:
-		for i in 2:
-			p.rect(23 + i * 4 - j, 38 - j * 2, 4, 2, P.RED[0] if (i + j) % 2 == 0 else P.RED[1])
-	p.box(19, 33, 13, 8, P.OUT)
+		for i in 3:
+			var x: int = 21 + i * 4 - (j % 2) * 2
+			p.rect(maxi(x, 21), 33 + j * 3, mini(3, 31 - maxi(x, 21)), 2, P.RED[0] if (i + j) % 2 == 0 else Color("e07a5a"))
 	return p
 
 
@@ -893,7 +894,6 @@ func b_carpenter():
 	p.roof_side(2, 18, 15, 10, P.WOOD)
 	p.wall_planks(2, 28, 15, 12, P.WOOD)
 	p.rect(5, 31, 8, 9, Color("2a1626")); p.hline(5, 36, 8, P.WOOD[0])
-	p.sign_board(4, 21, 6, 5, P.PLASTER[0]); p.line(5, 24, 8, 21, P.WOOD[2]); p.rect(7, 21, 3, 2, P.DSTONE[1])
 	# 짓다 만 뼈대 (오른쪽)
 	for i in [18, 23, 29]:
 		p.vline(i, 12, 28, P.WOOD[1])
@@ -901,6 +901,9 @@ func b_carpenter():
 	p.line(18, 12, 23, 6, P.WOOD[2]); p.line(23, 6, 29, 12, P.WOOD[2])
 	p.line(18, 22, 23, 31, P.WOOD[0]); p.line(29, 22, 23, 31, P.WOOD[0])
 	p.rect(19, 25, 3, 1, P.WOOD[0])
+	# 작업대 위 대패 · 벽에 걸린 톱
+	p.rect(5, 31, 9, 9, P.DARK); p.line(6, 33, 11, 33, P.STONE[0]); p.line(6, 34, 10, 34, P.STONE[1]); p.rect(11, 32, 2, 3, P.RED[1])
+	p.rect(4, 37, 11, 2, P.THATCH[0]); p.rect(7, 35, 4, 2, P.WOOD[1]); p.px(9, 34, P.WOOD[0]); p.vline(5, 39, 3, P.WOOD[2]); p.vline(13, 39, 3, P.WOOD[2])
 	# 자재
 	for j in range(41, 46, 2):
 		p.hline(3, j, 12, P.WOOD[0]); p.hline(3, j + 1, 12, P.WOOD[2])
@@ -922,11 +925,12 @@ func b_smelter():
 		p.hline(17, j, 13, P.DSTONE[2])
 	p.circle(22, 6, 2.6, Color(0.4, 0.38, 0.42, 0.8)); p.circle(25, 2, 2.4, Color(0.5, 0.48, 0.5, 0.6))
 	p.rect(20, 34, 6, 6, P.FIRE[2]); p.rect(21, 35, 4, 4, P.FIRE[1]); p.rect(22, 36, 2, 2, P.FIRE[0])
-	# 쇳물 홈 + 주괴
-	p.line(22, 41, 16, 48, P.FIRE[1]); p.line(23, 41, 17, 48, P.FIRE[2])
-	for k in 3:
-		p.rect(4 + k * 4, 48, 3, 2, P.STONE[0]); p.px(4 + k * 4, 48, P.WHITE)
-	p.rect(23, 48, 3, 2, P.STONE[0]); p.rect(26, 49, 3, 2, P.STONE[0])
+	# 쏟아지는 쇳물과 거푸집
+	p.rect(20, 40, 6, 6, P.FIRE[2]); p.rect(21, 40, 4, 7, P.FIRE[1]); p.rect(22, 40, 2, 7, P.FIRE[0])
+	p.rect(16, 46, 14, 6, P.OUT); p.rect(17, 47, 12, 4, P.FIRE[2]); p.rect(18, 47, 10, 2, P.FIRE[1]); p.rect(20, 47, 6, 1, P.FIRE[0])
+	# 반짝이는 쇠 주괴 탑
+	for b in [[2, 49], [8, 49], [5, 46]]:
+		p.rect(b[0] - 1, b[1] - 1, 7, 5, P.OUT); p.rect(b[0], b[1], 5, 3, P.STONE[1]); p.hline(b[0], b[1], 5, P.WHITE)
 	return p
 
 

@@ -199,7 +199,7 @@ func deed() -> String:
 
 
 func _free(unit: DarkUnit) -> bool:
-	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.is_held() and not unit.fleeing and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0
+	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.wind_left <= 0.0 and not unit.is_held() and not unit.fleeing and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0
 
 
 ## 사제: 기도하는 중이고, 낫게 할 다친 적이 있을 때
@@ -214,7 +214,7 @@ func _can_drain(unit: DarkUnit) -> bool:
 
 
 func _can_aim(unit: DarkUnit) -> bool:
-	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and not unit.data.is_boss and not unit.tag in ["wraith", "priest"] \
+	return unit.team == BattleUnit.Team.ENEMY and unit.on_stage() and unit.wind_left <= 0.0 and not unit.data.is_boss and not unit.tag in ["wraith", "priest"] \
 			and unit.role in [DarkTypes.Role.FIGHTER, DarkTypes.Role.TORCH, DarkTypes.Role.KEEPER] and unit.data.basic_attack != null \
 			and not unit.is_held() and not unit.fleeing and not unit.hunting and unit.rooted <= 0.0 \
 			and unit.lured <= 0.0 and unit.puppet <= 0.0 and unit.taunt_left <= 0.0

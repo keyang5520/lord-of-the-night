@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_jxk76")
 id = "kiln"
-display_name = "가마"
+display_name = "벽돌 굽기"
 glyph = "벽"
 row = 2
 col = 0.2

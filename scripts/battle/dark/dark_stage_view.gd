@@ -18,7 +18,9 @@ const HP_FOE := Color("e0384c")
 ## 인물 그림: 도트 1 = 배경 도트의 절반 (기본 창에서 1픽셀) · 발이 유닛 자리에서 아래로 몇 배경 도트인가 (전에 있던 동그라미의 아래 끝쯤)
 const HERO_DOT: float = 0.5
 const HERO_FOOT: float = 8.0
-const GUEST_RING := Color("7ab8ff")
+## 편 표시: 동료 = 파란 둥근 판, 적 = 붉은 마름모 판 (모양도 다름) + 몸 둘레 한 줄. 은색 · 금색 · 붉은 고리는 그 바깥
+const SIDE_ALLY := Color("6fb4ff")
+const SIDE_FOE := Color("ff4d5e")
 const HERO_OF: Dictionary = {"h_bram": "bram", "h_brann": "bran", "h_sera": "sera", "h_kas": "kas", "h_elin": "elin"}
 ## 어둠 속 · 불빛 안의 인물 색
 const TINT_DARK := Color(0.72, 0.75, 0.92)
@@ -31,9 +33,11 @@ const ASIDE_DEEP: float = 48.0
 const ASIDE_SIDE: float = 0.7
 const ASIDE_MOST := Vector2(84.0, 36.0)
 ## 맞붙은 적과 아군은 가로로만 이만큼 벌림 (같은 편 간격의 비율)
-const ASIDE_FOE: float = 0.85
+const ASIDE_FOE: float = 1.1
 
 var scene: DarkBattleScene
+## 이번 그림에서 이미 놓은 HP 바 (겹치면 위로 비킴)
+var _bars: Array[Rect2] = []
 ## 동료 → 인물 그림 (없으면 null = 동그라미) · 영주 · 영주가 마지막으로 낚아챈 자리 옆 (규칙의 영주 자리와 짝)
 var _actors: Dictionary = {}
 var _lord := DarkActor.new("mirabel")
@@ -48,6 +52,8 @@ var _lord_still: float = 1.0
 var _lord_dash: Vector2 = Vector2.INF
 ## 스킬 이펙트 (C-227)
 var fx := DarkSkillFx.new(self)
+## 적의 고유 기술 연출
+var arts: FoeArtView
 ## 커서가 가리킨 유닛 (이름 · HP 바를 보여 줌)
 var _pointed: DarkUnit = null
 ## 커서가 가리킨 적의 그림: 맨 앞에 밝게, 겹친 둘레는 한 겹 어둡게 (난전에서 표적이 안 묻히게)
@@ -72,6 +78,8 @@ func _ready() -> void:
 	_back.material = ground_mat
 	add_child(_back)
 	add_child(fx.sfx)
+	arts = FoeArtView.new(self)
+	arts.listen(battle_logic())
 
 
 func battle_logic() -> DarkBattleLogic:
@@ -98,6 +106,15 @@ func to_stage(p: Vector2) -> Vector2:
 
 static func _bg(p: Vector2) -> Vector2:
 	return BG_AT + p * K
+
+
+## 배경 그림의 도트 자리 → 화면 · 무대 자리 → 배경 그림의 도트 자리 (보스전의 분위기 BossAir)
+func art_at(p: Vector2) -> Vector2:
+	return _origin() + p * dot()
+
+
+func art_of(p: Vector2) -> Vector2:
+	return _bg(p)
 
 
 ## 지금 빛 · 어둠을 배경 셰이더에 넘김 (장면이 매 프레임 부름)
@@ -183,6 +200,7 @@ func advance(dt: float) -> void:
 		_lord.play("idle")
 		_lord_dash = Vector2.INF
 	fx.advance(dt)
+	arts.advance(dt)
 
 
 ## 걸어 다니는 영주 (5인 테스트 전투): 보이는 자리가 규칙의 자리를 부드럽게 따라감. 낚아챈 자리에 서 있는 동안은 적 옆 그대로
@@ -243,11 +261,11 @@ func _step_aside(logic: DarkBattleLogic, dt: float) -> void:
 		actor(unit).aside = actor(unit).aside.lerp(want[unit], 1.0 - exp(-dt * 6.0))
 
 
-## 비켜 주는 정도: 포탑 0 · 강한 몹 0.4 · 나머지 1
+## 비켜 주는 정도: 포탑 0 · 강한 몹 0.1 (큰 기술의 동그라미와 몸이 어긋나지 않게) · 나머지 1
 func _yields(unit: DarkUnit) -> float:
 	if unit.role == DarkTypes.Role.TURRET:
 		return 0.0
-	return 0.4 if unit.data.is_boss else 1.0
+	return 0.1 if unit.data.is_boss else 1.0
 
 
 ## 이 유닛이 화면에 서 있는 자리 (무대 좌표): 그림이 있으면 비켜 그린 자리
@@ -401,6 +419,9 @@ func draw_actor(who: DarkActor, p: Vector2, tint: Color, white: bool) -> void:
 	draw_set_transform(foot, 0.0, Vector2(k, k))
 	draw_texture(shadow, Vector2(-30, -9), Color(1, 1, 1, tint.a))
 	draw_set_transform(foot, 0.0, Vector2(k * who.face, k) * who.size)
+	if who.rim.a > 0.0:  # 편 색 테두리 한 줄
+		for off: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
+			draw_texture_rect_region(who.tex, Rect2(off - who.foot, who.cell), who.source(true), Color(who.rim, who.rim.a * tint.a))
 	if who.flat.a > 0.0:  # 실루엣 한 색 + 원래 그림을 옅게 (주름 · 무기가 비치게)
 		draw_texture_rect_region(who.tex, Rect2(-who.foot, who.cell), who.source(true), who.flat * tint.lerp(Color(1, 1, 1, tint.a), 0.6))
 		draw_texture_rect_region(who.tex, Rect2(-who.foot, who.cell), who.source(false), Color(who.flat * tint, tint.a * 0.4))
@@ -493,6 +514,14 @@ func _draw() -> void:
 			_draw_foe(unit, actor(unit), d)
 	if fx.form != "in":
 		for unit in units:
+			if scene.opening == null and unit.hp > 0 and not unit.subdued and not unit.scenery:
+				side_plate(seat(unit), _plate_r(unit), unit.is_ally())
+		if scene.opening == null and _lord_visible(logic) and logic.get_lord() != null and logic.get_lord().hp > 0:
+			side_plate(lord_at(), 13.0, true)
+		for unit in units:
+			if _common_cast(unit):
+				_draw_cast(logic, unit, d)
+		for unit in units:
 			if unit.hp > 0 and not unit.subdued and not unit.is_ally() and actor(unit) != null:
 				_draw_foe_ring(logic, unit, aim, hover)
 	for unit in units:  # 뒤 (위)에서 앞 (아래)으로: 몸
@@ -511,9 +540,18 @@ func _draw() -> void:
 	fx.draw_change()
 	if fx.form == "in":  # 변신하는 동안은 고리 · HP 바 · 이름 없이
 		return
-	for unit in units:  # 고리 · HP 바는 몸을 다 그린 뒤에 (큰 인물 그림에 안 가리게)
-		if unit.hp > 0 and not (unit.subdued and actor(unit) is DarkFoeActor):
-			_draw_marks(logic, unit, aim, hover, unit == first_mark, d)
+	for unit in units:
+		if _common_cast(unit):
+			_draw_cast_edge(unit, 0.6)
+	_bars.clear()
+	var urgent: bool = _urgent(logic)
+	for loud: bool in [true, false]:  # 중요한 유닛의 HP 바가 먼저 제자리를 차지함
+		for unit in units:  # 고리 · HP 바는 몸을 다 그린 뒤에 (큰 인물 그림에 안 가리게)
+			if unit.hp > 0 and not (unit.subdued and actor(unit) is DarkFoeActor) and _bar_loud(logic, unit, hover) == loud:
+				_draw_marks(logic, unit, aim, hover, unit == first_mark, d, loud, urgent)
+	for unit in units:  # 큰 기술을 모으는 강한 몹: HP 바들보다 위에 (닿을 자리는 바닥에, _draw_cast)
+		if _common_cast(unit):
+			say(unit_top(unit) - Vector2(0, 10.0 * d), "큰 기술!", EYE, "m")
 	if _lord_visible(logic) and fx.form == "" and scene.opening == null:
 		_draw_lord_marks(d)
 	var tags: Array[Rect2] = []
@@ -561,6 +599,97 @@ func _draw() -> void:
 		else:
 			_sprite("eyes", to_view(logic.eye) - Vector2(0, 12.0 * d), 13, 5)
 	_draw_fx(d)  # 숫자 · 글은 맨 앞
+
+
+## 발밑의 편 판: 동료는 둥글게, 적은 마름모로
+func side_plate(p: Vector2, r: float, ally: bool) -> void:
+	var tint: Color = SIDE_ALLY if ally else SIDE_FOE
+	draw_set_transform(foot_of(p), 0.0, Vector2(1.0, 0.45))
+	if ally:
+		draw_circle(Vector2.ZERO, r * dot(), Color(tint, 0.34))
+		draw_ring(Vector2.ZERO, r, Color(DarkHud.DARK, 0.7), 3.5)
+		draw_ring(Vector2.ZERO, r, tint, 1.6)
+	else:
+		var w: float = r * 1.3 * dot()
+		var points: PackedVector2Array = [Vector2(-w, 0), Vector2(0, -w), Vector2(w, 0), Vector2(0, w)]
+		draw_colored_polygon(points, Color(tint, 0.34))
+		points.append(points[0])
+		draw_polyline(points, Color(DarkHud.DARK, 0.7), 4.0 * dot())
+		draw_polyline(points, tint, 1.8 * dot())
+	draw_set_transform(Vector2.ZERO)
+
+
+func _plate_r(unit: DarkUnit) -> float:
+	var who: DarkActor = actor(unit)
+	return clampf(who.wide * HERO_DOT * 0.5, 12.5, 24.0) if who != null else 13.0
+
+
+## 큰 기술이 닿는 거리 (무대 좌표): 로직 (_boss_strike)이 재는 값을 그대로 읽음
+func cast_reach(unit: DarkUnit) -> float:
+	return unit.attack_range + battle_logic().dark.boss_cast_reach
+
+
+## 공통 큰 기술을 모으는 중인가 (고유 기술이면 FoeArtView의 예고만 보임)
+func _common_cast(unit: DarkUnit) -> bool:
+	return unit.hp > 0 and unit.wind_left > 0.0 and unit.on_stage() and not arts.casting(unit)
+
+
+## 큰 기술 예고: 닿을 자리를 바닥에 붉게, 터질 때가 되면 안쪽이 다 참. 안에 선 우리 편은 굵은 붉은 고리
+func _draw_cast(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
+	var at: Vector2 = to_view(unit.pos)
+	var reach: float = cast_reach(unit)
+	var total: float = logic.dark.boss_cast_seconds if unit.data.is_boss else logic.dark.boss_cast_seconds_small
+	var near: float = 1.0 - clampf(unit.wind_left / maxf(total, 0.1), 0.0, 1.0)
+	draw_circle(at, reach * K * d, Color(EYE, 0.13))
+	draw_circle(at, reach * K * d * near, Color(EYE, 0.17))
+	_draw_cast_edge(unit, 1.0)
+	for other in logic.stage_units:
+		if other.is_ally() and other.on_stage() and other.pos.distance_to(unit.pos) <= reach:
+			foot_ring(seat(other), 19.0, EYE, 2.5, true)
+	if _lord_visible(logic) and logic.lord_place().distance_to(unit.pos) <= reach:
+		foot_ring(lord_at(), 19.0, EYE, 2.5, true)
+
+
+## 큰 기술의 테: 바닥에 한 번, 몰려 선 몸에 묻히지 않게 몸 위에 옅게 한 번 더
+func _draw_cast_edge(unit: DarkUnit, alpha: float) -> void:
+	var at: Vector2 = to_view(unit.pos)
+	var r: float = cast_reach(unit) * K
+	draw_ring(at, r, Color(DarkHud.DARK, 0.7 * alpha), 4.5)
+	draw_ring(at, r, Color(EYE, alpha), 2.5)
+	draw_ring(at, r, Color(1.0, 0.86, 0.8, alpha), 0.8)
+
+
+## 지금 답해야 할 일이 있나 (큰 기술 · 노림): 그동안 덜 중요한 HP 바는 옅게
+func _urgent(logic: DarkBattleLogic) -> bool:
+	return (logic.menace != null and logic.menace.by != null) or logic.stage_units.any(func(u: DarkUnit) -> bool: return u.wind_left > 0.0 and u.on_stage())
+
+
+## 떠오르는 글의 자리 (무대 좌표): 머리 위 HP 바보다 위
+func over_head(unit: DarkUnit, up: float = 0.0) -> Vector2:
+	return to_stage(unit_top(unit) - Vector2(0, 8.0 * dot())) - Vector2(0, up)
+
+
+func over_lord(up: float = 0.0) -> Vector2:
+	return to_stage(foot_of(lord_at()) - Vector2(0, DarkActor.TALL * HERO_DOT + 12.0) * dot()) - Vector2(0, up)
+
+
+## 떠오르는 글이 지금 차지한 네모 (화면)
+func float_box(one: Dictionary) -> Rect2:
+	var kind: String = one.size
+	var box := Vector2(DarkHud.text_width(String(one.text), kind) * DarkHud.U, DarkHud.font_size(kind) * 1.15)
+	return Rect2(_float_at(one) - box / 2.0, box)
+
+
+func _float_at(one: Dictionary) -> Vector2:
+	return to_view(one.pos) - Vector2(0, (1.0 - float(one.life) / float(one.total)) * 10.0 * dot())
+
+
+## 「큰 기술!」 · 고유 기술 이름의 네모 (화면): 숫자가 비켜 감
+func cast_word(unit: DarkUnit) -> Rect2:
+	if arts.casting(unit):
+		return arts.word_box(unit)
+	var box := Vector2(DarkHud.text_width("큰 기술!", "m") * DarkHud.U, DarkHud.font_size("m") * 1.2)
+	return Rect2(unit_top(unit) - Vector2(box.x / 2.0, 10.0 * dot() + box.y / 2.0), box)
 
 
 ## 바닥: 모닥불 · 꽂힌 횃불 · 덫 · 거미줄
@@ -613,7 +742,11 @@ func _draw_menace(logic: DarkBattleLogic, d: float) -> void:
 		draw_line(from, to, Color(DarkHud.DARK, 0.75), 4.0 * d)
 		draw_dashed_line(from, to, Color(EYE, beat), 2.0 * d, 7.0 * d)
 		draw_line(from, from.lerp(to, 1.0 - ratio), Color(1.0, 0.9, 0.7), 2.0 * d)
-		foot_ring(seat(menace.at), 17.0 + 8.0 * ratio, EYE, 2.0, true)
+		foot_ring(seat(menace.at), 17.0 + 8.0 * ratio, EYE, 3.0, true)
+		var tip: Vector2 = unit_top(menace.at) - Vector2(0, (4.0 + 2.0 * beat) * d)  # 노려지는 동료: 머리 위의 붉은 화살촉
+		for part: Array in [[9.0, DarkHud.DARK], [6.5, EYE]]:
+			var s: float = float(part[0]) * d
+			draw_colored_polygon(PackedVector2Array([tip + Vector2(-s, -s * 1.15), tip + Vector2(s, -s * 1.15), tip + Vector2(0, s * 0.25)]), part[1])
 	elif menace.kind == DarkMenace.Kind.HYMN:  # 낫게 될 적마다 금빛 실
 		for unit in logic.stage_units:
 			if not unit.is_ally() and unit.on_stage() and unit != by:
@@ -652,6 +785,7 @@ func draw_lord() -> void:
 	if not fx.girl_shows():
 		fx.draw_form(at, _lord.face)
 		return
+	_lord.rim = Color(SIDE_ALLY, 0.8) if scene.opening == null else Color.TRANSPARENT
 	if _lord_visible(logic):
 		if scene.opening != null:
 			scene.opening.draw_lord_glow(self, at)
@@ -705,6 +839,8 @@ func _draw_unit(logic: DarkBattleLogic, unit: DarkUnit, d: float) -> void:
 	var up: Vector2 = to_view(fx.seen_pos(unit))
 	var ally: bool = unit.is_ally()
 	var who: DarkActor = actor(unit)
+	if who != null:
+		who.rim = Color(SIDE_ALLY if ally else SIDE_FOE, 0.8) if scene.opening == null and unit.hp > 0 and not unit.subdued else Color.TRANSPARENT
 	if who is DarkFoeActor and not ally:
 		if unit.hp > 0:
 			_draw_foe(unit, who, d)
@@ -777,6 +913,9 @@ func _draw_foe(unit: DarkUnit, who: DarkFoeActor, d: float) -> void:
 		foot_ring(who.shown, 12.0, Color(1, 1, 1, 0.75))
 	if unit.lured > 0.0 or unit.puppet > 0.0:
 		foot_ring(who.shown, 16.5, Color("e08cf0"), 1.5 if unit.puppet > 0.0 else 1.0)
+	if unit.fleeing:  # 겁에 질림: 창백하게 부들부들 떨림
+		at.x += sin(Time.get_ticks_msec() / 22.0) * 1.6
+		tint = tint.lerp(Color(0.62, 0.78, 1.0, tint.a), 0.55)
 	draw_actor(who, at, tint, unit.flash > 0.0)
 
 
@@ -819,8 +958,6 @@ func _draw_ally(unit: DarkUnit, who: DarkActor, d: float) -> void:
 		if gone < 1.0:
 			draw_actor(who, who.shown, Color(TINT_DARK, 1.0 - gone), false)
 		return
-	if who is DarkFoeActor and not down:  # 적과 같은 옷을 입은 우리 편
-		foot_ring(who.shown, 15.0, GUEST_RING, 1.5)
 	if scene.can_pick(unit):
 		foot_ring(who.shown, 17.0, GOLD, 1.5)
 	if scene.hover_ally == unit:
@@ -846,7 +983,7 @@ func _draw_ally(unit: DarkUnit, who: DarkActor, d: float) -> void:
 
 
 ## 몸 위에 얹는 표시: 낚아채기 · 조준 · 표적 고리, HP 바, 도망 · 표식 · 큰 기술
-func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: DarkUnit, first: bool, d: float) -> void:
+func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: DarkUnit, first: bool, d: float, loud: bool, urgent: bool) -> void:
 	var up: Vector2 = to_view(seat(unit) if actor(unit) != null else fx.seen_pos(unit))
 	var ally: bool = unit.is_ally()
 	var big: bool = not ally and (unit.role == DarkTypes.Role.BOSS or unit.data.is_boss)
@@ -877,7 +1014,6 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 		var spot: Vector2 = chest(unit)
 		draw_ring(spot, r + (14.0 if who != null else 9.0) + 2.5 * sin(Time.get_ticks_msec() / 200.0), GOLD, 2.0)
 		say(spot + Vector2(0, -(r + (34.0 if who != null else 22.0)) * d), "클릭!", GOLD, "m")
-	var loud: bool = _bar_loud(logic, unit, hover)
 	var w: float = 16.0 if big else (12.0 if loud else 8.0)
 	var thick: float = 3.0 if loud or big else 1.5
 	var top: Vector2 = up + Vector2(-w, -r - 6.0) * d
@@ -886,11 +1022,19 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 	if who != null:  # 인물은 머리 위
 		top = foot_of(who.shown) + Vector2(-w, -who.tall * HERO_DOT * who.size - 5.0) * d
 	if _hp_shown(unit):
-		draw_rect(Rect2(top - Vector2(d, d), Vector2(2.0 * w + 2.0, thick + 2.0) * d), Color(DarkHud.DARK, 1.0 if loud else 0.7))
-		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), thick) * d), HP_ALLY if ally else HP_FOE)
+		var bar := Rect2(top - Vector2(d, d), Vector2(2.0 * w + 2.0, thick + 2.0) * d)
+		for turn in 3:  # 옆 유닛의 바와 겹치면 한 칸 위로
+			for other in _bars:
+				if other.intersects(bar):
+					bar.position.y = other.position.y - bar.size.y - 1.0
+		_bars.append(bar)
+		top = bar.position + Vector2(d, d)
+		var faint: float = 0.45 if urgent and not loud else 1.0
+		draw_rect(bar, Color(DarkHud.DARK, 1.0 if loud else 0.7 * faint))
+		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), thick) * d), Color(HP_ALLY if ally else HP_FOE, faint))
 		if loud:
 			_side_mark(top + Vector2(-5.0, 1.5) * d, ally, d)
-		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 1.0) * d), Color("b4f0b8") if ally else Color("ff8090"))
+		draw_rect(Rect2(top, Vector2(2.0 * w * unit.hp_ratio(), 1.0) * d), Color(Color("b4f0b8") if ally else Color("ff8090"), faint))
 		if unit == hover and aim == null and not scene.is_ally_aim() and unit.hp > 0:  # 지금 낚아채면 줄어들 만큼 (깜빡임)
 			var cut: int = logic.lit_snatch_damage(unit) if logic.would_expose(unit) else logic.snatch_damage(unit)
 			var part: float = minf(float(cut) / unit.data.max_hp, unit.hp_ratio())
@@ -898,10 +1042,21 @@ func _draw_marks(logic: DarkBattleLogic, unit: DarkUnit, aim: SkillData, hover: 
 	if unit.door_left > 0.0:  # 문을 부수는 중: 남은 초
 		say(top + Vector2(w * d, -10.0 * d), "문! %d" % ceili(unit.door_left), EYE, "m")
 	if unit.fleeing:
-		say(top + Vector2(w * d, -7.0 * d), "!", GOLD, "m")
-	if unit.on_stage() and unit.wind_left > 0.0:  # 큰 기술을 모으는 강한 몹 (예고 테)
-		draw_arc(up, (r + 6.0) * d, -PI / 2.0, -PI / 2.0 + TAU * unit.wind_left / maxf(logic.dark.boss_cast_seconds, 0.1), 32, EYE, 2.5 * d)
-		say(top + Vector2(w * d, -10.0 * d), "큰 기술!", EYE, "m")
+		_draw_fear(top + Vector2(w * d, 0.0), d)
+
+
+## 겁에 질려 달아나는 적: 머리에서 튀는 식은땀과 떨리는 줄 (「!」 대신)
+func _draw_fear(head: Vector2, d: float) -> void:
+	var t: float = Time.get_ticks_msec() / 1000.0
+	for i in 4:
+		var u: float = fposmod(t * 1.9 + i * 0.25, 1.0)
+		var side: float = -1.0 if i % 2 == 0 else 1.0
+		var p: Vector2 = head + Vector2(side * (5.0 + 8.0 * u), 2.0 - 9.0 * u + 13.0 * u * u) * d
+		draw_circle(p, 1.7 * d, Color(0.55, 0.8, 1.0, 1.0 - u))
+		draw_circle(p - Vector2(0.4, 0.5) * d, 0.7 * d, Color(1, 1, 1, 1.0 - u))
+	for i in 3:
+		var x: float = (i - 1) * 3.5 + sin(t * 38.0 + i) * 0.5
+		draw_line(head + Vector2(x, -5.0) * d, head + Vector2(x, -9.5) * d, Color("bcd4f0"), 1.2 * d)
 
 
 ## 크게 보일 체력바: 노리는 적 · 맞을 동료 · 표적 · 가리킨 유닛 · 위급한 동료 · 강한 적. 나머지는 가는 줄
@@ -917,12 +1072,17 @@ func _bar_loud(logic: DarkBattleLogic, unit: DarkUnit, hover: DarkUnit) -> bool:
 func _name_shown(unit: DarkUnit) -> bool:
 	if scene.opening != null:
 		return unit.data.is_boss
-	return _strong(unit) or unit.role == DarkTypes.Role.TRACKER or scene.paused or battle_logic().kind == "prologue" or scene.hover_ally == unit or unit == _pointed
+	return (_strong(unit) and not _on_top(unit)) or unit.role == DarkTypes.Role.TRACKER or scene.paused or battle_logic().kind == "prologue" or scene.hover_ally == unit or unit == _pointed
 
 
 ## HP 바: 다쳤거나 가리킨 유닛만
 func _hp_shown(unit: DarkUnit) -> bool:
-	return unit.hp < unit.data.max_hp or scene.hover_ally == unit or unit == _pointed
+	return (unit.hp < unit.data.max_hp and not _on_top(unit)) or scene.hover_ally == unit or unit == _pointed
+
+
+## 화면 위쪽 큰 HP 막대에 이름과 HP가 나와 있는 보스 (몸 둘레에는 가리킬 때만)
+func _on_top(unit: DarkUnit) -> bool:
+	return scene.boss_show != null and scene.boss_show.boss == unit
 
 
 func _strong(unit: DarkUnit) -> bool:
@@ -1060,12 +1220,11 @@ func _draw_fx(d: float) -> void:
 		var at: Vector2 = to_view(one.pos)
 		match String(one.kind):
 			"text":
-				var total: float = one.total
 				var big: bool = String(one.get("size", "s")) != "s"
-				var age: float = total - life
+				var age: float = float(one.total) - life
 				var pop: float = 1.0 + maxf(0.14 - age, 0.0) * 5.0 if big else 1.0  # 큰 글자는 튀어나왔다 자리 잡음
 				var tint: Color = one.color
-				draw_set_transform(at + Vector2(0, -(1.0 - life / total) * 10.0 * d), 0.0, Vector2(pop, pop))
+				draw_set_transform(_float_at(one), 0.0, Vector2(pop, pop))
 				say(Vector2.ZERO, String(one.text), Color(tint, tint.a * minf(1.0, life * 2.5)), String(one.get("size", "s")))
 				draw_set_transform(Vector2.ZERO)
 			"line":  # 이름을 부른 동료의 한마디 (C-223): 머리 위 말풍선, 그 동료를 따라감
@@ -1075,7 +1234,7 @@ func _draw_fx(d: float) -> void:
 				head.x = clampf(head.x, 4.0, size.x / u - w - 4.0)
 				if _strong(one.unit as DarkUnit):  # 강적: HP 바와 겹치지 않게 한 줄 더 위
 					head.y -= 12.0
-				head.y = maxf(head.y, (104.0 if scene.gimmick_view.is_telling() else 78.0) if scene.gimmick_view != null else 32.0)  # 위쪽 안내 줄 아래로
+				head.y = maxf(head.y, scene.lines_end / u + 3.0 if scene.gimmick_view != null else 32.0)  # 위쪽 안내 줄 아래로
 				DarkHud.panel(self, head.x, head.y, w, 18, DarkHud.GOLD)
 				DarkHud.text(self, head + Vector2(w / 2.0, 3), String(one.text), DarkHud.INK, "s", 0)
 			"bite":  # 영주가 물림 · 맞음: 흰 이빨 자국 두 줄

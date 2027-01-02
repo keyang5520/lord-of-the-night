@@ -110,7 +110,12 @@ func _open_town() -> void:
 		if b.text == "하루 시작" and b.is_visible_in_tree():
 			await _press(b)
 			break
-	await _wait(0.3)
+	await _wait(0.5)
+	for b: Button in root.find_children("*", "Button", true, false):  # 땅을 얻은 다음 아침의 숲 연출은 넘김
+		if b.text.begins_with("건너뛰기") and b.is_visible_in_tree() and b.name != "StorySkip":
+			await _press(b)
+			await _wait(1.0)
+			break
 
 
 ## 세바스 대화창의 단추가 나올 때까지 글을 넘김
@@ -220,7 +225,10 @@ func _run() -> void:
 	scene = await _battle("n_t23")
 	await _shot("25_door_shut.png")
 	scene.battle.gimmick.next_open = 0.1
-	await _wait(0.8)
+	for i in 80:  # 브론의 등장 연출이 끝나야 시계가 감
+		await _wait(0.1)
+		if scene.battle.gimmick.open_left > 0.0:
+			break
 	_check(scene.battle.gimmick.open_left > 0.0, "용광로 문이 열림")
 	await _shot("26_door_open.png")
 	scene.battle.gimmick.boss.hp = scene.battle.gimmick.boss.data.max_hp / 2
@@ -257,7 +265,7 @@ func _run() -> void:
 	_check(int(gs.run.hunter(first).star) == 5, "★5가 됨")
 	_check(await _until("FiveDone") != null, "한 사람 더 묻음")
 	await _press(_find("FiveDone") as Control)
-	_check(_plan().five_due(gs.run).is_empty(), "그만두면 더 안 물음")
+	_check(_plan().question_due(gs.run) != "five" and _plan().todos(gs.run).any(func(t: Dictionary) -> bool: return t.get("open", "") == "five"), "미루면 저절로는 안 묻고 할 일에 남음")
 	print("[거울의 방 · 약속]")
 	_day(24)
 	for h: Dictionary in gs.run.hunter_list:

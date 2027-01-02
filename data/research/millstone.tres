@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_y44dm")
 id = "millstone"
-display_name = "맷돌"
+display_name = "밀가루 빻기"
 glyph = "방"
 row = 2
 col = 0.8

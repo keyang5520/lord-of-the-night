@@ -126,11 +126,8 @@ func _later() -> void:
 	var night: NightMapLogic = gs.run.make_night_map()
 	night.no_fog = true
 	var scene: NightMapScene = await _enter(night)
-	_check(not scene._clouds.busy(), "이어한 밤엔 칙령이 있어도 연출 없음")
+	_check(not scene._clouds.busy(), "이어한 밤엔 연출 없음")
 	scene._fresh_night = true
-	scene._vis_known = false
-	scene._refresh()
-	_check(scene._clouds.slot_of.size() > 20 and scene._clouds.wave(0).z < 0.0, "「그림자 군주」를 얻고 처음 나온 밤: 드러난 자리가 모두 한꺼번에 (%d곳)" % scene._clouds.slot_of.size())
 	scene._clouds.tick(2.0)
 	scene._vis_known = false
 	scene._refresh()

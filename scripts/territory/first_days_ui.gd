@@ -72,7 +72,9 @@ func show_hunger() -> void:
 
 # ── ⑲ 갈림길 면접 ──────────────────────────────────────
 
-## 지원자 한 명씩 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then
+const PAPER_W: float = 680.0
+
+## 지원자 한 명씩 이력서 한 장 (남으면 다시 부름). 다 끝나면 "오늘 n명을 받았습니다." → then
 func show_gate(then: Callable) -> void:
 	var gate: GateLogic = _t.gate
 	var list: Array[Dictionary] = gate.open_today()
@@ -82,112 +84,118 @@ func show_gate(then: Callable) -> void:
 	var box: VBoxContainer = _box()
 	if list.is_empty():
 		_gate_head(box, "갈림길 면접 · %d일" % _t.day, "닫기 (Esc)", then)
-		_label(box, "오늘 %d명을 받았습니다." % gate.accepted_today if gate.total_today > 0 else "오늘은 갈림길에 아무도 오지 않았습니다.")
-		_button(box, "영지로 ▶", func() -> void: then.call())
+		box.add_child(DayKit.empty("오늘 %d명을 받았습니다." % gate.accepted_today if gate.total_today > 0 else "오늘은 갈림길에 아무도 오지 않았습니다.", LordLook.icon("servants")))
+		var back: Button = DayKit.button("영지로", "main", func() -> void: then.call(), "GateDone")
+		back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(back)
 		return
 	var a: Dictionary = list[0]
 	var wait: String = gate.wait_text(a)
 	_gate_head(box, "갈림길 면접 · %d/%d" % [gate.total_today - list.size() + 1, gate.total_today], "닫고 나중에 정하기 (Esc)." + (" %s." % wait if wait != "" else ""), then)
-	# 세로 카드: 이름 (♂/♀ · 나이) → 얼굴 → 솜씨 (한 줄에 하나 ★) → 특성 (2026-12-08)
-	var holder := CenterContainer.new()
-	box.add_child(holder)
-	holder.add_child(_gate_card(a))
-	var rough: String = gate.rough_text(a)
-	if rough != "":  # 받으면 노숙 (C-339)
-		var floor_line: Label = _label(box, rough, 13, CozyTheme.BAD)
-		floor_line.name = "GateRough"
-		floor_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if list.size() > 1:
+		box.add_child(_gate_queue(list))
+	box.add_child(_gate_card(a))
 	if wait != "":  # 언제까지 기다리나 (C-296), 알림 때가 되면 붉은 글
-		var until: Label = _label(box, wait, 13, CozyTheme.BAD if gate.leaving(a) else CozyTheme.INK2)
+		var until: Label = _label(box, wait, DayKit.NOTE, CozyTheme.BAD if gate.leaving(a) else CozyTheme.INK2)
 		until.name = "GateWait"
-		until.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if String(a.get("quote", "")) != "":  # 카드 아래 한마디 한 줄
-		_label(box, "「%s」" % a.quote, 14).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 16)
+		until.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_gate_buttons(box, a, list, then)
+
+
+## 아래 단추: 왼쪽 작은 것 = 여러 명 한꺼번에 · 오른쪽 = [돌려보내기] [받기]
+func _gate_buttons(box: VBoxContainer, a: Dictionary, list: Array[Dictionary], then: Callable) -> void:
+	var gate: GateLogic = _t.gate
+	var buttons: HBoxContainer = DayKit.row(8)
 	box.add_child(buttons)
-	if a.kind == "companion":
-		_button(buttons, "함께한다 ▶", func() -> void: _accept(then, 0))
-		_button(buttons, "돌려보내기 (이틀 뒤 다시 옴)", func() -> void:
-			_said(gate.reject(0))
-			show_gate(then))
-		return
-	if a.kind == "hunter":  # 동료 지원자 (C-099): 길드가 있어야 받음
-		var take: Button = _button(buttons, ("동료로 받기" if scene.the_run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", func() -> void: _accept(then, 0))
-		take.name = "GateHunterAccept"
-		take.disabled = not gate.hunter_room_free()
-		var away: Button = _button(buttons, "돌려보내기", func() -> void:
-			_said(gate.reject(0))
-			show_gate(then))
-		away.name = "GateReject"
-		return
-	if int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 받음
-		var hire: Button = _button(buttons, "계약 (금화 %d)" % int(a.fee), func() -> void: _accept(then, GateLogic.AUTO_HOME))
-		hire.name = "GateHire"
-		hire.custom_minimum_size = Vector2(120, 34)
-		hire.disabled = _t.gold < int(a.fee)
-		if hire.disabled:
-			hire.tooltip_text = "금화가 모자랍니다"
-		var pass_by: Button = _button(buttons, "돌려보내기", func() -> void:
-			_said(gate.reject(0))
-			show_gate(then))
-		pass_by.name = "GateReject"
-		_reject_price(buttons, a)
-		return
-	# 일 · 집은 고르지 않음: 노는 영지민으로 (일은 영주가 정함, C-241) · 집은 잠 회복이 좋은 빈 침대, 없으면 노숙
-	var yes: Button = _button(buttons, "받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), func() -> void:
-		_accept(then, GateLogic.AUTO_HOME))
-	yes.custom_minimum_size = Vector2(120, 34)
-	yes.name = "GateAccept"
-	var no: Button = _button(buttons, "돌려보내기", func() -> void:
+	var turn_away := func() -> void:
 		_said(gate.reject(0))
-		show_gate(then))
-	no.custom_minimum_size = Vector2(120, 34)
-	no.name = "GateReject"
-	_reject_price(buttons, a)
-	var all: Button = _button(buttons, "모두 받기", func() -> void:
-		_said("%d명을 받았습니다." % gate.accept_all())
-		for unit_id: String in _t.gate.take_joined():
-			scene.the_run.recruit(unit_id)
-		scene.refresh()
-		show_gate(then))
-	all.name = "GateAcceptAll"
-	all.tooltip_text = "남은 보통 지원자를 모두 받음 (부부도 둘 다). 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어가고 없으면 바닥에서 잠. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
-	var rest: Button = _button(buttons, "나머지 돌려보내기", func() -> void:
-		gate.reject_rest()
-		_said("남은 지원자를 돌려보냈습니다.")
-		show_gate(then))
-	rest.tooltip_text = "\n".join(list.map(gate.reject_text).filter(func(price: String) -> bool: return price != ""))
-
-
-## [돌려보내기] 옆 「한스 기분 −30 (10일)」: 짝을 먼저 받았을 때만
-func _reject_price(buttons: Container, a: Dictionary) -> void:
-	var price: String = _t.gate.reject_text(a)
+		show_gate(then)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if a.kind == "companion":
+		buttons.add_child(gap)
+		buttons.add_child(DayKit.button("돌려보내기 (이틀 뒤 다시 옴)", "plain", turn_away))
+		buttons.add_child(DayKit.button("함께한다", "main", func() -> void: _accept(then, 0)))
+		return
+	if a.kind == "normal" and int(a.get("fee", 0)) == 0 or a.kind == "suspicious":
+		var rest: Button = DayKit.button("나머지 돌려보내기", "tab", func() -> void:
+			gate.reject_rest()
+			_said("남은 지원자를 돌려보냈습니다.")
+			show_gate(then), "GateRejectAll")
+		rest.tooltip_text = "\n".join(list.map(gate.reject_text).filter(func(price: String) -> bool: return price != ""))
+		buttons.add_child(rest)
+		var all: Button = DayKit.button("모두 받기", "tab", func() -> void:
+			_said("%d명을 받았습니다." % gate.accept_all())
+			for unit_id: String in _t.gate.take_joined():
+				scene.the_run.recruit(unit_id)
+			scene.refresh()
+			show_gate(then), "GateAcceptAll")
+		all.tooltip_text = "남은 보통 지원자를 모두 받음 (부부도 둘 다). 일은 받은 뒤에 정하고, 집은 빈 침대가 있으면 저절로 들어가고 없으면 바닥에서 잠. 수상한 지원자와 계약금이 드는 사람은 따로 물어봄"
+		buttons.add_child(all)
+		for small: Button in [rest, all]:
+			small.add_theme_font_size_override("font_size", DayKit.NOTE)
+	buttons.add_child(gap)
+	var price: String = gate.reject_text(a)  # 짝을 먼저 받았을 때: 「한스 기분 −30 (10일)」
 	if price != "":
-		var label: Label = _label(buttons, price, 13, CozyTheme.BAD)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF  # 가로 줄 안이라 줄바꿈하면 한 글자 폭이 됨
-		label.name = "GateRejectPrice"
+		var cost: Label = DayKit.text(price, DayKit.NOTE, CozyTheme.BAD)
+		cost.name = "GateRejectPrice"
+		buttons.add_child(cost)
+	var no: Button = DayKit.button("돌려보내기", "plain", turn_away, "GateReject")
+	no.custom_minimum_size = Vector2(120, 42)
+	buttons.add_child(no)
+	var yes: Button
+	if a.kind == "hunter":  # 동료 지원자 (C-099): 길드가 있어야 받음
+		yes = DayKit.button(("동료로 받기" if scene.the_run.hunter_room() else "동료로 받기 (한 명을 내보내야 함)") if gate.hunter_room_free() else "길드가 없어요", "main", func() -> void: _accept(then, 0), "GateHunterAccept")
+		yes.disabled = not gate.hunter_room_free()
+	elif int(a.get("fee", 0)) > 0:  # 숙련 지원자 (C-186): 계약금을 내고 받음
+		yes = DayKit.button("계약 (금화 %d)" % int(a.fee), "main", func() -> void: _accept(then, GateLogic.AUTO_HOME), "GateHire")
+		var short: Label = DayKit.block(yes, "금화가 모자랍니다" if _t.gold < int(a.fee) else "")
+		if short != null:
+			buttons.add_child(short)
+			buttons.move_child(short, no.get_index())
+	else:  # 일 · 집은 고르지 않음: 노는 영지민으로 (일은 영주가 정함, C-241) · 집은 잠 회복이 좋은 빈 침대, 없으면 노숙
+		yes = DayKit.button("받기" + (" (의심 +%d)" % int(a.suspicion) if int(a.suspicion) > 0 else ""), "main", func() -> void: _accept(then, GateLogic.AUTO_HOME), "GateAccept")
+	yes.custom_minimum_size.x = 150
+	buttons.add_child(yes)
+
+
+## 줄 선 사람들 얼굴 (맨 앞 = 지금 보는 사람)
+func _gate_queue(list: Array[Dictionary]) -> HBoxContainer:
+	const SHOWN: int = 9
+	var row: HBoxContainer = DayKit.row(6)
+	row.name = "GateQueue"
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	for i in mini(list.size(), SHOWN):
+		var a: Dictionary = list[i]
+		var tint: Color = CozyTheme.LEMON if i == 0 else (CozyTheme.LILAC if a.kind == "suspicious" else CozyTheme.PAPER2)
+		var face: PanelContainer = DayKit.slot(PersonLook.head(a.person), 44.0, tint)
+		face.tooltip_text = String((a.person as Dictionary).get("name", ""))
+		if i > 0:
+			face.modulate.a = 0.75
+		row.add_child(face)
+	if list.size() > SHOWN:
+		row.add_child(DayKit.text("+%d" % (list.size() - SHOWN), DayKit.BODY, CozyTheme.INK2))
+	return row
 
 
 ## 면접 창 머리 줄 (C-296): 가운데 제목 + 오른쪽 [✕]. 닫으면 아무도 정하지 않고 그대로 기다림
 func _gate_head(box: Container, title: String, tip: String, then: Callable) -> void:
-	var head := HBoxContainer.new()
+	var head: HBoxContainer = DayKit.row(0)
 	box.add_child(head)
 	var gap := Control.new()  # 제목이 ✕ 때문에 왼쪽으로 밀리지 않게
-	gap.custom_minimum_size = Vector2(32, 0)
+	gap.custom_minimum_size = Vector2(34, 0)
 	head.add_child(gap)
-	var label: Label = _label(head, title, 20)
+	var label: Label = DayKit.text(title, DayKit.TITLE)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var x: Button = _button(head, "✕", func() -> void:
+	head.add_child(label)
+	var x: Button = DayKit.button("✕", "plain", func() -> void:
 		then.call()
 		var left: int = _t.gate.waiting()
 		if left > 0:
-			scene.prompt.text = "면접 볼 사람이 %d명 기다립니다. 종을 누르면 이어서 봅니다." % left)
-	x.name = "GateClose"
-	x.flat = true
-	x.custom_minimum_size = Vector2(32, 0)
+			scene.prompt.text = "면접 볼 사람이 %d명 기다립니다. 종을 누르면 이어서 봅니다." % left, "GateClose")
+	x.custom_minimum_size = Vector2(34, 34)
+	head.add_child(x)
 	x.tooltip_text = tip
 
 
@@ -203,73 +211,150 @@ func close_gate() -> bool:
 	return false
 
 
-## 면접 카드 한 장 (세로: 이름 · 얼굴 · 솜씨 · 특성). 떠돌이 3장도 같은 카드
+## 이력서 한 장: 왼쪽 큰 사진, 오른쪽 이름 · 한마디 · 재주 · 특성 (좋은 것 초록 · 손이 가는 것 분홍) · 받으면 드는 것
 func _gate_card(a: Dictionary) -> PanelContainer:
+	var p: Dictionary = a.person
+	var odd: bool = a.kind == "suspicious"
+	var gold: bool = a.kind in ["companion", "hunter"]
 	var card := PanelContainer.new()
 	card.name = "GateCard"
-	card.custom_minimum_size = Vector2(230, 0)
+	card.custom_minimum_size = Vector2(PAPER_W, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_STOP
-	card.add_theme_stylebox_override("panel", CozyTheme.tile({"suspicious": CozyTheme.LILAC, "companion": CozyTheme.LEMON, "hunter": CozyTheme.LEMON}.get(a.kind, CozyTheme.PAPER2),
-		{"suspicious": PURPLE, "companion": GOLD, "hunter": GOLD}.get(a.kind, CozyTheme.edge(CozyTheme.PAPER2)), 12.0))
-	var inner := VBoxContainer.new()
-	inner.add_theme_constant_override("separation", 4)
-	card.add_child(inner)
-	var tips: PackedStringArray = []
-	if a.kind == "suspicious":
-		tips.append("⚠ %s — %s" % [a.title, a.tip])
-	elif a.kind == "companion" and String(a.get("tip", "")) != "":
-		tips.append(String(a.tip))
-	if String(a.get("whisper", "")) != "":
-		tips.append("세바스(작게): %s" % a.whisper)
-	card.tooltip_text = "\n".join(tips)
-	var p: Dictionary = a.person
-	var table: ResidentTable = _t.book.table
-	var title: String = String(a.title) if a.kind == "companion" else "%s %s · %s" % [p.name, {"m": "♂", "f": "♀"}.get(p.gender, "?"), _t.book.years_text(p)]
-	_card_line(inner, ("⚠ " if a.kind == "suspicious" else "") + title, 18, GOLD if a.kind == "companion" else (PURPLE if a.kind == "suspicious" else Color.WHITE))
+	card.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LILAC.lerp(CozyTheme.PAPER, 0.5) if odd else Color("fffbee"), PURPLE if odd else (GOLD if gold else CozyTheme.HONEY), 14.0))
+	var line: HBoxContainer = DayKit.row(16)
+	card.add_child(line)
+	# 사진: 사람 18×29의 다섯 배
+	var tex: Texture2D = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
+	var photo: PanelContainer = DayKit.slot(tex, 153.0, CozyTheme.SKY if not gold else CozyTheme.LEMON)
+	(photo.get_child(0) as Control).custom_minimum_size.x = 116
+	photo.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	line.add_child(photo)
+	var info: VBoxContainer = DayKit.column(6)
+	info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(info)
+	var top: HBoxContainer = DayKit.row(8)
+	info.add_child(top)
+	top.add_child(DayKit.text(String(a.title) if a.kind == "companion" else "%s %s" % [p.name, PersonLook.sex(p)], DayKit.TITLE))
+	if a.kind != "companion":
+		top.add_child(DayKit.text(_t.book.years_text(p), DayKit.BODY, CozyTheme.INK2))
 	var bond: String = _t.gate.couple_text(a)
-	if bond != "":  # 부부로 온 사람: 이름 바로 아래
-		_card_line(inner, bond, 14, GOLD).name = "GateCouple"
-	var face := TextureRect.new()
-	face.texture = PixelArt.unit(String(a.unit)) if a.kind == "companion" else PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", "")))
-	face.custom_minimum_size = Vector2(96, 96)
-	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	face.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	inner.add_child(face)
+	if bond != "":  # 부부로 온 사람: 이름 바로 옆
+		var mate: Label = DayKit.text(bond, DayKit.BODY, CozyTheme.ROSE)
+		mate.name = "GateCouple"
+		top.add_child(mate)
+	if String(a.get("quote", "")) != "":
+		info.add_child(DayKit.text("「%s」" % a.quote, DayKit.BODY, CozyTheme.INK2, 300.0))
+	if odd:
+		info.add_child(_strip("%s — %s" % [a.title, a.tip], CozyTheme.LILAC, LordLook.icon("suspicion")))
+	elif a.kind == "companion" and String(a.get("tip", "")) != "":
+		info.add_child(_strip(String(a.tip), CozyTheme.LEMON, LordLook.icon("star")))
+	if String(a.get("whisper", "")) != "":
+		info.add_child(DayKit.text("세바스(작게): %s" % a.whisper, DayKit.NOTE, PURPLE, 300.0))
+	if a.kind == "companion":
+		return card
 	if a.kind == "hunter":
-		_card_line(inner, "동료 지원자 %s" % "★".repeat(int(a.star)), 16, GOLD)
-		_card_line(inner, "직업: %s" % _t.rules.hunter_job_names.get(a.job, a.job), 15)
-		_card_line(inner, "밤 사냥에 데려갈 수 있어요", 13, Color(1, 1, 1, 0.6))
-	elif a.kind != "companion":
-		_card_line(inner, "솜씨", 14, Color(1, 1, 1, 0.6))
-		for key: String in p.skills:
-			_card_line(inner, "%s %s" % [table.skills.get(key, key), "★".repeat(int(p.skills[key]))], 15, GOLD)
-		var trait_name: String = String(Array(table.traits.get(p.traits[0], [p.traits[0]]))[0]) if not (p.traits as Array).is_empty() else "없음"
-		if int(a.get("fee", 0)) == 0 and _t.wages.started():  # 숙련 지원자는 아래 금색 띠에 (C-317)
-			var pay: Label = _card_line(inner, "일하면 품삯 하루 %d" % _t.wages.star_wage(p), 13, Color(1, 1, 1, 0.6))
-			pay.name = "GateWage"
-		_card_line(inner, "특성: %s" % trait_name, 14)
-		if _t.book.solo_nature(p) and bond == "" and (a.kind != "wanderer" or String(a.get("couple", "")) == ""):
-			_card_line(inner, ResidentBook.SOLO_TEXT, 14).name = "GateSolo"
-	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
-		var strip := PanelContainer.new()
-		strip.name = "FeeStrip"
-		strip.add_theme_stylebox_override("panel", CozyTheme.tile(CozyTheme.LEMON, GOLD, 4.0))
-		inner.add_child(strip)
-		_card_line(strip, "계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.wages.star_wage(p)], 14, GOLD)
+		info.add_child(_fact_row("동료", [DayKit.badge("동료 지원자 %s" % "★".repeat(int(a.star)), CozyTheme.LEMON), DayKit.badge(String(_t.rules.hunter_job_names.get(a.job, a.job)))]))
+		info.add_child(DayKit.text("밤 사냥에 데려갈 수 있어요", DayKit.NOTE, CozyTheme.INK2))
+		return card
+	info.add_child(PersonLook.rule())
+	info.add_child(_fact_row("재주", _skill_badges(p)))
+	info.add_child(_trait_part(a, bond))
+	info.add_child(PersonLook.rule())
+	info.add_child(_cost_part(a))
 	return card
+
+
+## 색 띠 한 줄: [그림] 글
+static func _strip(words: String, tint: Color, icon: Texture2D) -> PanelContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", CozyTheme.tile(tint, CozyTheme.edge(tint), 6.0))
+	var line: HBoxContainer = DayKit.row(6)
+	panel.add_child(line)
+	line.add_child(DayKit.picture(icon, 16.0))
+	var label: Label = DayKit.text(words, DayKit.NOTE, CozyTheme.INK, 200.0)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(label)
+	return panel
+
+
+## 「재주  [벌목 ★★] …」 한 줄
+static func _fact_row(title: String, badges: Array) -> HBoxContainer:
+	var line: HBoxContainer = DayKit.row(6)
+	var head: Label = DayKit.text(title, DayKit.NOTE, CozyTheme.INK2)
+	head.custom_minimum_size.x = 48
+	line.add_child(head)
+	for badge: Control in badges:
+		line.add_child(badge)
+	return line
+
+
+func _skill_badges(p: Dictionary) -> Array:
+	var list: Array = []
+	for key: String in p.skills:
+		if int(p.skills[key]) > 0:
+			list.append(PersonLook.badge("%s %s" % [_t.book.table.skills.get(key, key), "★".repeat(int(p.skills[key]))], CozyTheme.LEMON, DayKit.BODY, "", LordLook.icon(String(PersonLook.SKILL_ICONS.get(key, "star")))))
+	if list.is_empty():
+		list.append(DayKit.text("아직 없음", DayKit.BODY, CozyTheme.INK2))
+	return list
+
+
+## 혼자가 편한 사람인가 (짝과 온 사람은 알리지 않음)
+func _shows_solo(a: Dictionary, bond: String) -> bool:
+	return _t.book.solo_nature(a.person) and bond == "" and (a.kind != "wanderer" or String(a.get("couple", "")) == "")
+
+
+## 특성마다 한 줄: 색 딱지 + 무슨 뜻인지
+func _trait_part(a: Dictionary, bond: String) -> VBoxContainer:
+	var table: ResidentTable = _t.book.table
+	var col: VBoxContainer = DayKit.column(4)
+	for id: String in a.person.traits:
+		var line: HBoxContainer = _fact_row("특성" if col.get_child_count() == 0 else "", [PersonLook.badge(table.trait_name(id), PersonLook.trait_tint(id), DayKit.BODY)])
+		var about: Label = DayKit.text(table.trait_desc(id), DayKit.NOTE, CozyTheme.INK2, 120.0)
+		about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(about)
+		col.add_child(line)
+	if _shows_solo(a, bond):
+		var solo: PanelContainer = PersonLook.badge(ResidentBook.SOLO_TEXT, CozyTheme.PAPER2, DayKit.BODY)
+		solo.get_child(0).name = "GateSolo"
+		col.add_child(_fact_row("특성" if col.get_child_count() == 0 else "", [solo]))
+	return col
+
+
+## 받으면 드는 것: 하루 음식 · 품삯 · 집 (· 계약금)
+func _cost_part(a: Dictionary) -> VBoxContainer:
+	var p: Dictionary = a.person
+	var col: VBoxContainer = DayKit.column(6)
+	var badges: Array = []
+	if int(a.get("fee", 0)) > 0:  # 금색 띠 (C-186)
+		var strip: PanelContainer = PersonLook.badge("계약금 %d · 품삯 하루 %d" % [int(a.fee), _t.wages.star_wage(p)], CozyTheme.LEMON, DayKit.BODY, "", LordLook.icon("gold"))
+		strip.name = "FeeStrip"
+		badges.append(strip)
+	elif _t.wages.started():  # 품삯이 시작된 뒤에만 (C-317)
+		var pay: PanelContainer = PersonLook.badge("일하면 품삯 하루 %d" % _t.wages.star_wage(p), CozyTheme.PAPER2, DayKit.BODY, "", LordLook.icon("gold"))
+		pay.find_children("*", "Label", true, false)[0].name = "GateWage"
+		badges.append(pay)
+	badges.append(PersonLook.badge("음식 하루 %s" % str(snappedf(_t.rules.food_per_resident * (1.5 if _t.book.has_trait(p, "glutton") else 1.0), 0.01)).trim_suffix(".0"), CozyTheme.PAPER2, DayKit.BODY, "", LordLook.icon("satiety")))
+	var rough: String = _t.gate.rough_text(a)
+	if rough == "":
+		badges.append(PersonLook.badge("빈 침대 있음", CozyTheme.MINT, DayKit.BODY, "", LordLook.icon("bed")))
+	col.add_child(_fact_row("드는 것", badges))
+	if rough != "":  # 받으면 노숙 (C-339)
+		var floor_strip: PanelContainer = _strip(rough, CozyTheme.PINK, LordLook.icon("bed"))
+		floor_strip.find_children("*", "Label", true, false)[0].name = "GateRough"
+		col.add_child(floor_strip)
+	return col
 
 
 # ── 1일 아침 떠돌이 3명 (2026-12-09) ─────────────────
 
-const CARD_SIZE: Vector2 = Vector2(210, 300)
+const CARD_SIZE: Vector2 = Vector2(224, 336)
 const FLIP_SECONDS: float = 0.16
 
 ## 뒤집힌 카드 3장을 한 번에. 누르면 한 장씩 뒤집힘 (가로로 접혔다 펴짐) → 다 뒤집으면 「함께 영지로」 (돌려보내기 · 모두 받기 없음)
 func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 	var box: VBoxContainer = _box()
-	_label(box, "갈림길 · 떠돌이 셋", 20).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var hint: Label = _label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", 14, Color(1, 1, 1, 0.7))
+	_label(box, "갈림길 · 떠돌이 셋", DayKit.TITLE, CozyTheme.INK).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var hint: Label = _label(box, "버려진 마을에 나그네 셋이 들어섰습니다. 카드를 눌러 얼굴을 보시죠.", DayKit.BODY, CozyTheme.INK2)
 	hint.name = "WandererHint"
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var row := HBoxContainer.new()
@@ -277,15 +362,16 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 14)
 	box.add_child(row)
-	var go: Button = _button(box, "함께 영지로 ▶", func() -> void:
+	var go: Button = DayKit.button("함께 영지로", "main", func() -> void:
 		for line in _t.gate.accept_wanderers():
 			_said(line)
 		box.visible = false
 		scene.refresh()
-		then.call(), true)
-	go.name = "WandererGo"
+		then.call(), "WandererGo")
+	go.disabled = true
 	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	go.custom_minimum_size = Vector2(180, 36)
+	go.custom_minimum_size.x = 200
+	box.add_child(go)
 	var left: Array[int] = [list.size()]
 	for i in list.size():
 		var slot := Control.new()  # 자리 크기는 고정, 안의 카드만 접혔다 펴짐
@@ -324,17 +410,37 @@ func _show_wanderers(list: Array[Dictionary], then: Callable) -> void:
 					go.disabled = false))
 
 
-## 떠돌이 카드 앞면: 면접 카드 + 한마디
+## 떠돌이 카드 앞면 (세로): 사진 · 이름 나이 · 재주 · 특성 · 한마디
 func _wanderer_front(a: Dictionary) -> Control:
-	var card: PanelContainer = _gate_card(a)
+	var p: Dictionary = a.person
+	var card := PanelContainer.new()
 	card.name = "WandererFront"
 	card.custom_minimum_size = CARD_SIZE
-	var inner: VBoxContainer = card.get_child(0)
-	(inner.get_child(1) as Control).custom_minimum_size = Vector2(80, 80)  # 얼굴을 조금 작게 (한마디 자리)
+	card.add_theme_stylebox_override("panel", CozyTheme.tile(Color("fffbee"), CozyTheme.HONEY, 12.0))
+	var inner: VBoxContainer = DayKit.column(6)
+	card.add_child(inner)
+	var photo: PanelContainer = DayKit.slot(PixelArt.servant(int(p.get("id", 0)), String(p.get("gender", ""))), 124.0, CozyTheme.SKY)  # 18×29의 네 배
+	photo.size_flags_horizontal = Control.SIZE_FILL
+	inner.add_child(photo)
+	_card_line(inner, "%s %s · %s" % [p.name, PersonLook.sex(p), _t.book.years_text(p)], DayKit.HEAD, CozyTheme.INK)
+	var flow := HFlowContainer.new()
+	flow.alignment = FlowContainer.ALIGNMENT_CENTER
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	inner.add_child(flow)
+	for badge: Control in _skill_badges(p):
+		flow.add_child(badge)
+	for id: String in p.traits:
+		flow.add_child(PersonLook.badge(_t.book.table.trait_name(id), PersonLook.trait_tint(id), DayKit.BODY, _t.book.table.trait_desc(id)))
+	if _shows_solo(a, ""):
+		var solo: PanelContainer = PersonLook.badge(ResidentBook.SOLO_TEXT, CozyTheme.PAPER2, DayKit.NOTE)
+		solo.get_child(0).name = "GateSolo"
+		flow.add_child(solo)
 	if String(a.get("quote", "")) != "":
-		var quote: Label = _card_line(inner, "「%s」" % a.quote, 13, Color(1, 1, 1, 0.75))
-		quote.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		var quote: Label = _card_line(inner, "「%s」" % a.quote, DayKit.NOTE, CozyTheme.INK2)
 		quote.custom_minimum_size.x = CARD_SIZE.x - 30
+		quote.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		quote.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return card
 
 

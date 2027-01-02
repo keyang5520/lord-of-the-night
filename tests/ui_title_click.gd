@@ -105,7 +105,8 @@ func _run() -> void:
 		await _shot("title_" + String(shot[0]))
 	await _key(KEY_DOWN)
 	await _key(KEY_DOWN)
-	_check(_focused() == "TitleOpening", "↓ ↓ → 초기 전투 (C-226, 새 게임 바로 아래)")
+	await _key(KEY_DOWN)
+	_check(_focused() == "TitleOpening", "↓ 세 번 → 초기 전투 (새 게임 · 내가 끝낸 판 아래)")
 	var passed: PackedStringArray = []
 	for i in 12:  # 시험판 줄 (개발용)은 늘거나 줄 수 있음
 		await _key(KEY_DOWN)

@@ -77,7 +77,7 @@ func _run() -> void:
 	await _button(line.get_global_rect().get_center(), false)
 	await _frames(8)
 	var scene: DarkBattleScene = current_scene as DarkBattleScene
-	_check(scene != null and scene.battle.throws, "전투에 들어감")
+	_check(scene != null, "전투에 들어감")
 	if scene == null:
 		quit(1)
 		return
@@ -185,7 +185,7 @@ func _run() -> void:
 	if again != null:
 		again.pressed.emit()
 		await _frames(8)
-		_check(current_scene is DarkBattleScene and (current_scene as DarkBattleScene).battle.throws, "[다시 사냥] = 같은 시험판")
+		_check(current_scene is DarkBattleScene, "[다시 사냥] = 같은 시험판")
 		(current_scene as DarkBattleScene).battle.get_lord().hp = 0
 		(current_scene as DarkBattleScene).finish()
 		await _frames(4)

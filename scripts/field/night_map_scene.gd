@@ -25,8 +25,8 @@ const ZOOM_RADIUS: Array[float] = [13.0, 13.0, 5.0, 3.0]
 const ZOOM_RING: Array[float] = [6.0, 2.0, 5.0, 2.0]
 const ZOOM_ROAD: Array[float] = [1.0, 1.0, 0.7, 0.6]
 ## 길 굵기 (화면 px, 테두리 빼고, 임시). 없는 종류 (영지끼리 닿는 길 · 숨은 길)는 ROAD_THIN · 지금 갈 수 있는 길은 그만큼 더 · 테두리 한쪽 · 점선 한 토막과 틈
-const ROAD_WIDTH: Dictionary = {"trunk": 10.0, "branch": 7.0, "twig": 5.0}
-const ROAD_THIN: float = 5.0
+const ROAD_WIDTH: Dictionary = {"trunk": 8.0, "branch": 6.0, "twig": 4.0}
+const ROAD_THIN: float = 4.0
 const ROAD_NEAR: float = 2.0
 const ROAD_EDGE: float = 2.0
 const ROAD_DASH: Vector2 = Vector2(14.0, 9.0)
@@ -90,6 +90,8 @@ var _leaving: bool = false
 var _instant_open: bool = false
 ## 날아가는 연출: 지나갈 점들 (화면 좌표) · 0~1 · 도착할 자리 · 귀환인가 (가장 빠른 길로 한 번에) · 자동 이동의 한 칸인가 ("pass" 지나감 · "auto" 마지막 칸)
 var _fly_points: PackedVector2Array = []  # 지도 좌표 (0~1): 가는 중에 화면이 움직여도 그대로
+## _fly_points의 토막마다 길이 휜 만큼 (_bend)
+var _fly_bends: PackedVector2Array = []
 ## 가는 중에 돌아섰을 때 영주가 떠 있는 곳 (지도 좌표, INF = 없음). 시계 · 자리는 도착할 때만 바뀌므로 돌아서는 데 드는 시간은 없음
 var _lord_at: Vector2 = Vector2.INF
 ## 돌아서서 늘거나 준 길만큼 연출 시간도 늘이거나 줄임
@@ -142,8 +144,23 @@ var _vis: Dictionary = {}
 var _familiar: Dictionary = {}
 ## 서장 안개 장벽 자리 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝 {자리: true}
 var _walls: Dictionary = {}
-## 해 뜨기 전 다녀올 수 있는 보이는 자리 (범위 원, _refresh 때)
-var _reach: Array[String] = []
+## 보이는 자리마다 오늘 밤 갈 만한가 (NightMapLogic.reach_states, _refresh 때). 낮 지도는 비어 있음
+var _reach: Dictionary = {}
+## 해 뜬 뒤에 돌아오는 자리 · 못 가는 자리가 보이나 (경계와 범례를 그릴지)
+var _reach_late: bool = false
+var _reach_shut: bool = false
+var _range: NightMapArt.RangeMask
+## 이번에 새로 열린 길 {길 열쇠: [가까운 끝, 먼 끝]}: 다음 칸에 닿을 때까지 밝게. 전투를 다녀와도 남음 (그 밤 동안만)
+static var _new_ways: Dictionary = {}
+static var _ways_known: Dictionary = {}
+static var _ways_night: int = 0
+static var _ways_site: String = ""
+## 새 길이 뻗어 나가는 시계 (초, 음수 = 연출 없음) · 구름이 걷히기를 기다렸다 뻗는 시간
+var _ways_t: float = -1.0
+const WAYS_WAIT: float = 0.45
+const WAYS_SECONDS: float = 0.7
+## 뛰는 고리 · 새 길 연출만 그리는 겹 (지도 전체를 다시 그리지 않게)
+var _pulse_view: PulseView
 var _map_view: MapView
 ## 길 → 종류 (한 번만 셈)
 var _road_kinds: Dictionary = {}
@@ -187,10 +204,10 @@ var _ground_clip: Control
 var _menu_button: Button
 ## 할 일 줄 (C-141): 오른쪽 위 ★ · 고정 ✦ · ⚠ 늘 보임, 「✦ n」 버튼 = 고정하지 않은 서브를 펼침
 var _quest_button: Button
-var _quest_panel: PanelContainer
-## 오늘의 목표 자리 (C-320, _refresh 때 다시 고름) · 뛰는 고리의 시계
+var _todo: NightTodo
+## 목표 자리 (C-320, _refresh 때 다시 고름) · 뛰는 고리의 시계
 var _goal_at: String = ""
-## 오늘의 목표까지 처음 가는 길의 첫 칸 (NightMapLogic.first_way, "" = 없음): 목표 고리는 그대로 두고 이 옆 칸을 따로 밝힘
+## 목표까지 처음 가는 길의 첫 칸 (NightMapLogic.first_way, "" = 없음): 목표 고리는 그대로 두고 이 옆 칸을 따로 밝힘
 var _goal_next: String = ""
 var _goal_clock: float = 0.0
 var _goal_tick: float = 0.0
@@ -198,10 +215,15 @@ const GOAL_FRAME: float = 0.08
 ## 아직 못 가는 곳의 그림 색 (C-320)
 const FAR_TINT: Color = Color(0.62, 0.6, 0.75, 0.55)
 var _journal: JournalWindow
-var _quests: VBoxContainer
 ## 핀 창: 핀을 누르거나 도착했을 때만
 var _pin_panel: PanelContainer
 var _pin_box: VBoxContainer
+var _pin_scroll: ScrollContainer
+## 핀 창이 있는데 갈 곳 목록을 편 동안 (핀 창은 접으면 돌아옴)
+var _todo_over: bool = false
+## 오른쪽 핀 창을 작은 단추로 접어 둔 동안 (새 창이 뜨면 다시 펴짐)
+var _pin_folded: bool = false
+var _pin_fold: Button
 ## 기록: 구석 ≡ 버튼 → 누르면 펼침. 새 줄은 아래 가운데 한 줄 알림으로 4초
 var _log_button: Button
 var _level_badge: LordLevel
@@ -253,6 +275,8 @@ func _ready() -> void:
 		_kept_zoom = 0
 	_zoom_step = _kept_zoom
 	_night = GameStore.now.night_map
+	if _night.quests.rows.is_empty() and _run.territory != null:  # 밤 중 저장을 이어 할 때: 의뢰 목록은 저장하지 않음
+		_night.quests.rows = _run.territory.quest_board.night_rows(_night.rescue_pins)
 	_night.gather_use = _run.gather_use  # 채집 카드의 쓰임새 (C-320)
 	_run.depart()
 	_night.party_ids = _run.tonight_party_ids()
@@ -365,7 +389,13 @@ func _process(delta: float) -> void:
 	if _night == null:
 		return
 	_pan_keys(delta)
+	_place_goal_arrow()
 	_tick_road(delta)
+	if _ways_t >= 0.0:
+		_ways_t += delta
+		if _ways_t >= WAYS_WAIT + WAYS_SECONDS:
+			_ways_t = -1.0
+		_pulse_view.queue_redraw()
 	if _core_t > 0.0:
 		_core_t = maxf(_core_t - delta, 0.0)
 		_redraw()
@@ -377,12 +407,13 @@ func _process(delta: float) -> void:
 	if _fly_to == "" and _lord_at != Vector2.INF and not ConfirmBox.is_open() and not _leaving:  # 돌아섰는데 새로 떠나지 않음: 있던 자리로
 		_fly_begin(_night.site, [_night.site])
 	if _fly_to == "":
-		if _goal_at != "" and not _night.returned:  # 오늘의 목표 고리 (C-320): 천천히 뜀
+		if _goal_at != "" and not _night.returned:  # 목표 고리 (C-320): 천천히 뜀
 			_goal_tick += delta
 			if _goal_tick >= GOAL_FRAME:
 				_goal_clock = fmod(_goal_clock + _goal_tick, 1.6)
 				_goal_tick = 0.0
-				_redraw()
+				if _pulse_view != null:
+					_pulse_view.queue_redraw()
 		_test_auto_tick(delta)
 		return
 	_fly_t = minf(_fly_t + delta / ((_fly_secs if _fly_secs > 0.0 else _night.rules.move_anim_seconds) * _fly_scale), 1.0)
@@ -411,9 +442,10 @@ func _process(delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if _tour_on:
 		return
+	var view: Viewport = get_viewport()  # 창이 열리며 화면이 바뀌면 나중에는 못 얻음
 	if _night != null and not _leaving and event.is_action_pressed("debug_auto_hunt") and OS.is_debug_build():  # 테스트 자동 사냥 (C-177)
+		view.set_input_as_handled()
 		_toggle_test_auto()
-		get_viewport().set_input_as_handled()
 		return
 	if _night == null or _leaving or is_instance_valid(_journal):
 		return
@@ -438,8 +470,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_preview_clear()
 		_show_pin()
 	elif event.is_action_pressed("ui_cancel"):  # 일시정지 메뉴 (C-207)
+		view.set_input_as_handled()
 		open_menu()
-		get_viewport().set_input_as_handled()
 
 
 func open_menu() -> void:
@@ -479,7 +511,7 @@ func _test_auto_tick(delta: float) -> void:
 	if is_instance_valid(_journal) or is_instance_valid(_cart_screen) or is_instance_valid(_village_screen) or is_instance_valid(_portal_map) or _night.is_waiting_battle():
 		return
 	if _instant_open:  # 즉결 결과 창: [확인] (지면 끔)
-		var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+		var ok: Button = _pin_box.find_child("InstantOk", true, false) as Button
 		if ok != null:
 			ok.pressed.emit()
 		else:
@@ -565,9 +597,12 @@ func _gui_input(event: InputEvent) -> void:
 		accept_event()
 		return
 	if _night == null or _leaving or _tour_on:
+		_drag_button = MOUSE_BUTTON_NONE
 		return
 	if event is InputEventMouseMotion:
-		if _drag_button != 0:  # 오른쪽 · 휠 버튼 끌기 = 옮겨 보기 (C-309)
+		if _drag_button == MOUSE_BUTTON_LEFT and not (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:  # 뗀 것을 다른 창이 가져감
+			_drag_button = MOUSE_BUTTON_NONE
+		if _drag_button != MOUSE_BUTTON_NONE:  # 어느 단추로든 끌기 = 옮겨 보기 (C-309)
 			_drag_moved += (event as InputEventMouseMotion).relative.length()
 			if _drag_moved > DRAG_PIXELS and not _view_locked():
 				_look_by(-(event as InputEventMouseMotion).relative)
@@ -592,38 +627,49 @@ func _gui_input(event: InputEvent) -> void:
 		if click.pressed and _fly_to != "" and click.button_index == MOUSE_BUTTON_LEFT:  # 가는 중 클릭 = 바로 그쪽으로
 			_redirect(_site_at(click.position))
 			return
-		if drag_key and click.pressed:  # 끌기일 수도 있으니 떼는 순간에 정함
-			_drag_button = click.button_index
-			_drag_moved = 0.0
+		if click.pressed:  # 끌기일 수도 있으니 떼는 순간에 정함
+			if drag_key or click.button_index == MOUSE_BUTTON_LEFT:
+				_drag_button = click.button_index
+				_drag_moved = 0.0
 			return
-		if drag_key:
-			var dragged: bool = _drag_button != click.button_index or _drag_moved > DRAG_PIXELS
-			_drag_button = 0
-			if dragged or not event.is_action_released("map_pin_info"):
-				return
-		elif not click.pressed:
+		if _drag_button != click.button_index:
+			return
+		_drag_button = MOUSE_BUTTON_NONE
+		if _drag_moved > DRAG_PIXELS or (drag_key and not event.is_action_released("map_pin_info")):
 			return
 		var at: String = _site_at(click.position)
 		if at == "" or not (_night.site_visible(at) or _night.site_marked(at)):
 			if not drag_key and _selected == "" and _preview_to == "" and _fly_to == "" and not _pin_panel.visible:
-				_add_log("길 위의 자리를 누르면 그리로 갑니다")
+				_add_log("구름에 가린 땅입니다. 가까운 자리까지 가면 걷힙니다" if _hidden_near(click.position) else "길 위의 자리를 누르면 그리로 갑니다")
 			if (_selected != "" or _preview_to != "") and _fly_to == "":  # 빈 곳을 누르면 살펴보던 창 · 미리보기를 닫음 (C-116 · C-174)
 				_selected = ""
 				_preview_clear()
 				_show_pin()
 				_redraw()
-			elif at == "" and event.is_action_pressed("move_click") and _past_ring(click.position):
+			elif at == "" and event.is_action_released("move_click") and _past_ring(click.position):
 				_add_log(_night.press_ring(_ring_site(click.position)))
 			return
 		if drag_key:  # 핀 정보: 안 움직이고 뗀 오른쪽 클릭
 			_select(at)
-		elif event.is_action_pressed("move_click"):
+		elif event.is_action_released("move_click"):
 			_click_site(at)
+
+
+## 누른 곳에서 가장 가까운 자리가 아직 구름 속인가 (못 가는 까닭을 말해 주려고)
+func _hidden_near(pos: Vector2) -> bool:
+	var best: float = 90.0
+	var hidden: bool = false
+	for s: Dictionary in _night.map.sites:
+		var gap: float = _site_pos(String(s.id)).distance_to(pos)
+		if gap < best:
+			best = gap
+			hidden = not _night.site_visible(String(s.id))
+	return hidden
 
 
 ## 화면을 덮는 장면이 떠 있나 (C-327): 글 장면 · 서약 · 울음소리 · 장 제목 · 마을 · 마차 상점. 그동안 뒤 지도가 안 움직임
 func _scene_up() -> bool:
-	for node: Variant in [_story_layer, _main_banner, _village_screen, _cart_screen]:
+	for node: Variant in [_story_layer, _main_banner, _village_screen, _cart_screen, _gate]:
 		if is_instance_valid(node):
 			return true
 	return false
@@ -648,6 +694,7 @@ func _set_zoom(step: int, anchor: Vector2 = Vector2.INF) -> void:
 	var point: Vector2 = (anchor - _origin()) / _span()  # 마우스 아래의 지도 점
 	var from_full: bool = _full_map
 	_zoom_step = step
+	_full_pan = false
 	if step <= ZOOM_MEDAL_LAST and not _view_only:
 		_kept_zoom = step
 	if not _full_map and not (centered and not _look_on) and not (from_full and centered):
@@ -665,8 +712,25 @@ func _zoom_changed() -> void:
 	_redraw()
 
 
-## 지도 끝에서 멈춤 (_origin과 같은 끝: 멈춘 뒤 거꾸로 끌 때 헛돌지 않게)
+## 「전체」에서 끌어 옮겨 봄 (단계를 바꾸거나 [내 자리]면 다시 한가운데)
+var _full_pan: bool = false
+## 손으로 옮겨 볼 때 지도 끝을 더 지나갈 수 있는 길이 (px): 끝 칸을 왼쪽 위 상자 · 오른쪽 판 · 아래 단추 밑에서 꺼내려고
+const EDGE_NEAR: Vector2 = Vector2(250, 100)
+const EDGE_FAR: Vector2 = Vector2(350, 130)
+
+
+## 손으로 옮겨 볼 때의 끝: 땅 끝에서 EDGE만큼 더. 낮 지도 창은 땅 끝까지만
 func _clamped(at: Vector2) -> Vector2:
+	if _view_only:
+		return _strict(at)
+	var half: Vector2 = map_rect.size / 2.0 / _span()
+	var land: Rect2 = _land()
+	var mid: Vector2 = land.get_center()
+	return at.clamp((land.position + half).min(mid) - EDGE_NEAR / _span(), (land.end - half).max(mid) + EDGE_FAR / _span())
+
+
+## 저절로 따라갈 때: 지도 끝에서 멈춤
+func _strict(at: Vector2) -> Vector2:
 	var half: Vector2 = map_rect.size / 2.0 / _span()
 	var land: Rect2 = _land()
 	var mid: Vector2 = land.get_center()
@@ -764,12 +828,13 @@ func _by_zoom(table: Array[float]) -> float:
 	return table[ZOOM_AROUND if _full_map and _night.ringed else _zoom_step]
 
 
-## 화면을 px만큼 옮겨 봄 (끌기 · WASD). 영주가 걷는 것은 아님. 전체 지도에선 안 움직임
+## 화면을 px만큼 옮겨 봄 (끌기 · WASD). 영주가 걷는 것은 아님
 func _look_by(px: Vector2) -> void:
-	if _full_map or px == Vector2.ZERO:
+	if px == Vector2.ZERO or (_full_map and _view_only):
 		return
 	_look = _clamped(_clamped(_cam_at()) + px / _span())
 	_look_on = true
+	_full_pan = _full_map
 	_hover = ""
 	_sync_zoom_ui()
 	_redraw()
@@ -781,6 +846,7 @@ func _look_home() -> void:
 		return
 	var from: Vector2 = _clamped(_cam_at())
 	_look_on = false
+	_full_pan = false
 	_cam_off = Vector2.ZERO
 	_cam_off = from - _clamped(_cam_at())  # 튀지 않고 미끄러지듯
 	_sync_zoom_ui()
@@ -789,7 +855,7 @@ func _look_home() -> void:
 
 ## WASD · 화살표를 누르고 있는 동안 옮겨 봄 (영지 지도와 같은 액션 · 빠르기)
 func _pan_keys(delta: float) -> void:
-	if _view_locked() or _full_map:
+	if _view_locked():
 		return
 	var dir: Vector2 = Input.get_vector("camera_left", "camera_right", "camera_up", "camera_down")
 	if dir != Vector2.ZERO:
@@ -803,14 +869,14 @@ func _sync_zoom_ui() -> void:
 	_zoom_name.text = ZOOM_NAMES[_zoom_step]
 	_zoom_in.disabled = _zoom_step == 0
 	_zoom_out.disabled = _zoom_step == ZOOMS.size() - 1
-	_zoom_home.visible = _look_on and not _full_map
+	_zoom_home.visible = _look_on and (_full_pan or not _full_map)
 
 
 ## 싸우지 않고 이긴 결과 창을 닫음 (C-306): [확인]을 안 눌러도 지도를 누르거나 귀환하면 저절로. 진 결과 창은 그대로
 func _close_instant() -> void:
 	if not _instant_open or _leaving:
 		return
-	var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+	var ok: Button = _pin_box.find_child("InstantOk", true, false) as Button
 	if ok != null:
 		ok.pressed.emit()
 
@@ -896,22 +962,31 @@ var _steps: int = 0
 
 ## 연출 시작: 지금 자리 → stops 차례로. 돌아서는 중이면 떠 있는 곳에서부터 (같은 길 위면 그대로 이어서, 아니면 있던 자리를 지나)
 func _fly_begin(to: String, stops: Array) -> void:
+	_night.hands_on = _plays_on()
+	_gate_left = false
 	_core_line = ""
 	_fly_points = PackedVector2Array([_map_pos(_night.site)])
+	_fly_bends = PackedVector2Array()
+	var prev: String = _night.site
 	for id: String in stops:
 		_fly_points.append(_map_pos(id))
+		_fly_bends.append(_bend(prev, id))
+		prev = id
 	_fly_scale = 1.0
 	if _lord_at != Vector2.INF:
 		var whole: float = _length(_fly_points)
 		if Geometry2D.get_closest_point_to_segment(_lord_at, _fly_points[0], _fly_points[1]).distance_to(_lord_at) < 0.0005:
 			_fly_points[0] = _lord_at
+			_fly_bends[0] = Vector2.ZERO
 		else:
 			_fly_points.insert(0, _lord_at)
+			_fly_bends.insert(0, Vector2.ZERO)
 		_fly_scale = clampf(_length(_fly_points) / whole, 0.1, 2.0) if whole > 0.0 else 0.4
 		_lord_at = Vector2.INF
 	_fly_t = 0.0
 	_steps = 0
 	_fly_to = to
+	_sync_todo()
 
 
 static func _length(points: PackedVector2Array) -> float:
@@ -1131,7 +1206,25 @@ func _ask_late(at: String, then: Callable, go: int = -1, back: int = -1) -> void
 		return
 	ConfirmBox.ask("해 뜨기 전에 못 돌아옵니다. 그래도 가시겠습니까?", [_night.late_note(home_at), "늦을수록 더 잃습니다 (가장 많이 −%d%%)" % roundi(_night.rules.dawn_loss_max * 100)], func() -> void:
 		_late_ok = true
-		then.call())
+		then.call(), _ask_home_now)
+	_ring_home()
+
+
+## 늦는 곳을 그만둠: 그럼 지금 돌아갈지. 창이 닫힌 다음 프레임에 (다른 창이 밀어낸 것이면 묻지 않음)
+func _ask_home_now() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree() or ConfirmBox.is_open() or _leaving or _fly_to != "" or _night.returned or _night.is_waiting_battle() or _instant_open:
+		return
+	_preview_clear()
+	var notes: Array[String] = ["성에 %s 도착 · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes())]
+	ConfirmBox.ask("그럼 지금 성으로 돌아가시겠습니까?", notes, _go_home_now)
+	_ring_home()
+
+
+## 돌아갈 단추에 뛰는 고리 (확인 창이 떠 있는 동안)
+func _ring_home() -> void:
+	if is_instance_valid(_home_button) and _home_button.is_visible_in_tree():
+		NightHomeRing.over(self, func() -> Rect2: return _home_button.get_global_rect() if is_instance_valid(_home_button) else Rect2())
 
 
 ## 살펴보기 (오른쪽 클릭): 오른쪽 창에 그 자리 정보와 「여기로 이동 (n분)」
@@ -1203,7 +1296,48 @@ func _press_option(option: String) -> void:
 		if not ConfirmBox.is_open():
 			_ask_fight(pin, "그래도 싸운다", _act.bind(option))
 		return
-	_act(option)
+	var play: Dictionary = _night.site_work.hand_play(option) if _plays_on() else {}
+	if play.is_empty():
+		_act(option)
+	else:
+		_open_play(option, play)
+
+
+## 짧은 손놀이를 하나 (자동 진행 중엔 안 함)
+func _plays_on() -> bool:
+	return GameSettings.now.hand_plays and not GameStore.now.test_auto
+
+
+## 고른 일을 손으로: 창 안이 놀이로 바뀌고, 끝나면 점수와 함께 그 일을 함
+func _open_play(option: String, play: Dictionary) -> void:
+	var title: String = String(NightMapLogic.KIND_NAMES.get(String(_night.pin_here().get("kind", "")), ""))
+	for row: Dictionary in _night.site_work.pin_options():
+		if String(row.id) == option:
+			title = String(row.label)
+	_clear_pin_box()
+	_pin_panel.visible = true
+	_lay_pin_panel(true)
+	var view := HandPlayView.new(HandPlay.new(String(play.kind), String(play.look), _night.rules.hand_play_seconds), _night.site_realm(_night.site), title)
+	view.finished.connect(func(score: float) -> void: _act(option, score), CONNECT_ONE_SHOT)
+	_pin_box.add_child(view)
+	_lay_pin_panel(true)
+
+
+## 핀 창 자리: 넓은 창은 화면 가운데, 아니면 오른쪽 판 줄
+func _lay_pin_panel(wide: bool) -> void:
+	_pin_panel.top_level = wide
+	_sync_todo()  # 가운데 넓은 창에는 [창 접기]가 없음
+	_pin_box.custom_minimum_size.x = PinPicture.WIDE.x if wide else 306.0
+	_fit_pin()
+	if not wide:
+		return
+	_pin_panel.reset_size()
+	var box: Vector2 = _pin_panel.get_combined_minimum_size()
+	_pin_panel.size = box
+	var at: Vector2 = map_rect.get_center() - box / 2.0
+	if _todo.visible:
+		at.x = minf(at.x, _side_panels.global_position.x - box.x - 8.0)  # 오른쪽 할 일 판을 안 덮게
+	_pin_panel.global_position = at.round().max(Vector2(8, 8))
 
 
 ## 이웃 자리로 날아가는 연출 (move_anim_seconds) → 도착하면 move_to
@@ -1314,26 +1448,45 @@ func _apply_costs() -> void:
 			_show_game_over()
 
 
-func _act(option: String) -> void:
+func _act(option: String, skill: float = 0.0) -> void:
 	if option == "portal_hop":  # 포탈 건물 (C-171): 포탈 지도 (C-335)
 		_open_portal_map()
 		return
-	if option in ["finale", "surrender"]:  # 핵심부 결전 (C-119): 확인 창 — 돌아갈 수 없음
-		if ConfirmBox.is_open():
-			return
-		var realm: String = _night.site_realm(_night.site)
-		var notes: Array[String] = ["연속 전투 3: 성벽 → 안뜰 → 영주 · 사이 회복 없음", "지면 2일 뒤 밤 반격이 오고, 그 밤도 지면 1막이 끝납니다"]
-		if _night.warns(_night.pin_here()):  # C-266
-			notes.push_front("위험 — 지금 우리 힘으로는 질 가능성이 더 큽니다")
-		notes.append_array(_night.finale_notes(realm))
-		ConfirmBox.ask("%s 결전을 시작합니까? (돌아갈 수 없음)" % BattleTypes.josa(String(((_night.map.finale as Dictionary).get(realm, {}) as Dictionary).get("lord", "영주")), "과", "와"), notes, func() -> void:
-			_clear_pin_box()
-			_night.site_work.act(option)
-			_after_action())
+	if option == "gate":
+		_open_gate()
 		return
 	_clear_pin_box()
-	_night.site_work.act(option)
+	_night.site_work.act(option, skill)
+	if is_instance_valid(_gate) and not _night.is_waiting_battle():
+		_close_gate()
 	_after_action()
+
+
+## 영주 성 앞 (결전 · 항복 권고를 고르는 장면 창). 물러나면 그 자리에 [성문 앞에 선다]만 남음
+var _gate: FinaleGate
+var _gate_left: bool = false
+
+
+func _open_gate() -> void:
+	if is_instance_valid(_gate):
+		return
+	_clear_pin_box()
+	_gate_left = false
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_gate = FinaleGate.new(FinaleGate.facts_of(_night, _run))
+	_gate.picked.connect(_act, CONNECT_ONE_SHOT)
+	_gate.left.connect(func() -> void:
+		_close_gate()
+		_gate_left = true
+		_show_pin(), CONNECT_ONE_SHOT)
+	layer.add_child(_gate)
+
+
+func _close_gate() -> void:
+	_gate.get_parent().queue_free()
+	_gate = null
 
 
 ## 포탈 지도 (C-171 · C-335): 이은 마을에서 포탈을 누르거나 [포탈로 건너간다] → 전체 지도에서 고름. 마을 = 0분 건너가기, 성 = 되묻고 밤을 끝냄
@@ -1443,97 +1596,44 @@ func _on_battle_requested(request: Dictionary) -> void:
 	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
-## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
+## 즉결 (C-163): 규칙으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (DarkBattleScene.settle_lines) → 투닥투닥 장면과 결과 (ScuffleView)
 func _run_instant(encounter: EncounterData) -> void:
-	var logic: BattleOutcome = _run.instant_battle(encounter)
-	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
-	var lines: PackedStringArray = []
-	if logic is DarkBattleLogic:  # 새 전투 (C-203 2-9 · C-204): 지든 밀려나든 게임 오버가 아님 — 늘 정산
-		_dark_instant_lines(logic as DarkBattleLogic, encounter, lines)
-		_show_instant_result(logic, encounter, victory, lines)
-		return
-	if victory:
-		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
-		if logic.extra_minutes > 0:
-			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
-		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
-		if not injured.is_empty():
-			lines.append("부상: %s (영지에서 치료)" % ", ".join(PackedStringArray(injured)))
-		lines.append_array(_run.battle_done_lines(logic, encounter))
-		var hero: BattleUnit = logic.get_lord()
-		if hero != null:
-			lines.append("영주 HP %d/%d" % [hero.hp, hero.data.max_hp])
-		RunState.settle_night_battle(logic, _night)
-		GameStore.now.save_suspend()
-	else:
-		lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
-	_show_instant_result(logic, encounter, victory, lines)
-
-
-## 새 전투 즉결 정산: 전투 화면이 끝날 때와 같음 (DarkBattleScene.settle_lines)
-func _dark_instant_lines(logic: DarkBattleLogic, encounter: EncounterData, lines: PackedStringArray) -> void:
-	lines.append_array(DarkBattleScene.settle_lines(logic, encounter, _run, _night))
+	var logic: DarkBattleLogic = _run.instant_battle(encounter)
+	_night.looted.disconnect(_on_looted)  # 즉결의 전리품 소리는 결과가 보일 때 (ScuffleView)
+	var lines: PackedStringArray = DarkBattleScene.settle_lines(logic, encounter, _run, _night)
+	_night.looted.connect(_on_looted)
 	GameStore.now.save_suspend()
+	_show_instant_result(logic, encounter, lines)
 
 
-## 즉결 결과 창 (전투 결과 화면과 같은 틀: 작은 금색 무리 · 큰 「즉결 — 전투 승리」 · 전리품 칸 · 줄 · [확인])
-func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
+## 즉결 결과: 누르면 투닥투닥을 넘기고, [확인]이나 지도를 누르면 닫힘
+func _show_instant_result(logic: DarkBattleLogic, encounter: EncounterData, lines: PackedStringArray) -> void:
 	_clear_pin_box()
 	_pin_panel.visible = true
 	_instant_open = true
-	var small := Label.new()
-	small.text = encounter.title
-	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	small.add_theme_font_size_override("font_size", 13)
-	small.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
-	_pin_box.add_child(small)
-	var big := Label.new()
-	big.name = "InstantTitle"
-	big.text = "싸우지 않고 승리" if victory else "패배 · 게임 오버"
-	if logic is DarkBattleLogic:
-		big.text = "싸우지 않고 승리" if victory else (logic as DarkBattleLogic).result_title()
-	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.add_theme_font_size_override("font_size", 22)
-	big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6) if victory else Color(1.0, 0.4, 0.4))
-	_pin_box.add_child(big)
+	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
+	var loot: Array[Dictionary] = []
 	if victory or logic.get_result() == BattleOutcome.Result.RETREAT:
-		var entries: Array[Dictionary] = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
+		loot = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
 		for entry: String in logic.get_reward_items():
 			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
 			var item_id: String = ItemData.id_by_name(parts[0])
-			entries.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
-		var grid: HFlowContainer = LootGrid.build(entries)
-		grid.alignment = FlowContainer.ALIGNMENT_CENTER
-		_pin_box.add_child(grid)
-		if entries.any(func(e: Dictionary) -> bool: return int(e.count) > 0):
-			UiSounds.cue("loot")
-	var body := Label.new()
-	body.name = "InstantLines"
-	body.text = "\n".join(lines)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pin_box.add_child(body)
-	if not victory and not (logic is DarkBattleLogic):  # 보통 밤 전투 패배와 같음: 마지막 새벽 (새 전투는 게임 오버가 없음)
-		_leaving = true
-		var again := Button.new()
-		again.name = "InstantDawn"
-		again.text = "마지막 새벽으로"
-		again.pressed.connect(func() -> void:
-			if GameStore.now.load_last_dawn():
-				get_tree().change_scene_to_file(GameStore.now.run_scene()))
-		_pin_box.add_child(again)
-		var menu := Button.new()
-		menu.text = "메뉴로"
-		menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
-		_pin_box.add_child(menu)
-		return
-	var ok := Button.new()
-	ok.name = "InstantOk"
-	ok.text = "확인 (지도를 바로 눌러도 됩니다)"
-	ok.focus_mode = Control.FOCUS_NONE
-	ok.pressed.connect(func() -> void:
+			loot.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
+	var friends: PackedStringArray = ["mirabel"]  # 영주는 어둠 속에 있어 stage_units에 없음
+	var foes: PackedStringArray = []
+	for unit: DarkUnit in logic.stage_units:
+		if unit.is_ally():
+			friends.append(LordLook.hero_id(_run, unit.data.id))
+		else:
+			foes.append(unit.data.id)
+	var view := ScuffleView.new({"land": _night.site_realm(_night.site), "friends": friends, "foes": foes, "group": encounter.title,
+		"title": "싸우지 않고 승리" if victory else logic.result_title(), "loot": loot, "lines": lines}, victory)
+	view.grew.connect(_lay_pin_panel.bind(true))
+	view.closed.connect(func() -> void:
 		_instant_open = false
-		_after_action())
-	_pin_box.add_child(ok)
+		_after_action(), CONNECT_ONE_SHOT)
+	_pin_box.add_child(view)
+	_lay_pin_panel(true)
 	_refresh()
 
 
@@ -1611,7 +1711,22 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.site_work.pin_options()
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
+	var pin: Dictionary = _night.pin_here()
+	if not _view_only and not GameStore.now.test_auto and options.any(func(o: Dictionary) -> bool: return String(o.id) == "finale"):
+		if not _gate_left:
+			_open_gate()
+			return
+		options = [{"id": "gate", "label": "성문 앞에 선다", "enabled": true}]
+	if pin.has("land_after") and not _view_only:  # 2막 결판 뒤: 점령 / 동맹은 화면 가득
+		_land_choice = LandChoice.new()
+		_land_choice.setup(String(pin.land_after), options)
+		_land_choice.picked.connect(_press_option)
+		add_child(_land_choice)
+		return
 	_pin_panel.visible = true
+	if _wide_pin(pin, options):
+		_show_wide_pin(pin, options)
+		return
 	_show_here(options)
 	var head := Label.new()
 	head.name = "PinTitle"
@@ -1621,11 +1736,28 @@ func _show_pin() -> void:
 	_pin_box.add_child(head)
 	var town: String = String(SmallVillageData.of(_night.site).get("scene", "")) if String(_night.pin_here().get("kind", "")) == "base" else ""
 	if town != "":  # 작은 마을 여덟 (C-322): 그림 한 장
-		var picture := SmallVillageView.new()
+		var picture := SmallVillageView.new(options.size() > 4)
 		picture.name = "TownPicture"
 		picture.scene = town
 		_pin_box.add_child(picture)
+	elif not _night.is_battle_pin(pin) and String(pin.get("kind", "")) != "base":
+		var land: String = _night.site_realm(_night.site)
+		_pin_box.add_child(PinPicture.new(PinPicture.scene_of(pin, land), land, false))
+	var grid: GridContainer = null
+	if String(_night.map.site(_night.site).get("role", "")) == "base" and options.size() > 4:  # 마을 · 거점: 할 일이 많으면 두 칸씩
+		grid = GridContainer.new()
+		grid.name = "PinGrid"
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 6)
+		grid.add_theme_constant_override("v_separation", 6)
+		_pin_box.add_child(grid)
 	for option in options:
+		var cell: Container = _pin_box
+		if grid != null:
+			cell = VBoxContainer.new()
+			cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			cell.custom_minimum_size.x = 150.0
+			grid.add_child(cell)
 		var button := Button.new()
 		button.name = "Pin_" + String(option.id).replace(":", "_")
 		button.text = option.label if option.enabled else "%s (%s)" % [option.label, option.reason]
@@ -1633,15 +1765,79 @@ func _show_pin() -> void:
 		button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(_press_option.bind(String(option.id)))
-		_pin_box.add_child(button)
+		if grid != null:
+			button.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		cell.add_child(button)
 		if String(option.get("note", "")) != "":  # 버튼 아래 작은 글 (예: 고르고 나면 해 뜬 뒤에 돌아옴)
 			var note := Label.new()
 			note.name = "PinNote_" + String(option.id).replace(":", "_")
 			note.text = String(option.note)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			note.add_theme_font_size_override("font_size", 11)
+			note.add_theme_font_size_override("font_size", 13)
 			note.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-			_pin_box.add_child(note)
+			cell.add_child(note)
+
+
+## 장면 그림과 그림 카드로 묻는 핀인가: 싸우지 않는 일 (마을 · 거점 · 금색 단추로 하는 일은 오른쪽 창 그대로)
+func _wide_pin(pin: Dictionary, options: Array[Dictionary]) -> bool:
+	if _view_only or options.size() > 4 or String(pin.get("kind", "")) in ["base", "abduct", "core", "boss"]:
+		return false
+	return not options.any(func(o: Dictionary) -> bool: return HERE_OPTIONS.has(String(o.id)) or String(o.id) in ["fight", "instant", "locked"]) and (not _night.is_battle_pin(pin) or bool(pin.get("freed", false)))
+
+
+## 화면 가운데 창: 이름 → 장면 그림 → 글 → 고를 것 (그림 카드)
+func _show_wide_pin(pin: Dictionary, options: Array[Dictionary]) -> void:
+	var words: PackedStringArray = _night.pin_title().split("\n", true, 1)
+	var head := Label.new()
+	head.name = "PinTitle"
+	head.text = words[0]
+	NightMapArt.set_font(head, 20)
+	head.add_theme_color_override("font_color", MoonTheme.SILVER_HI)
+	_pin_box.add_child(head)
+	var land: String = _night.site_realm(_night.site)
+	_pin_box.add_child(PinPicture.new(PinPicture.scene_of(pin, land), land, true))
+	if words.size() > 1 and words[1] != "":
+		_pin_box.add_child(_pin_words("PinText", words[1], Color("f3e3b8")))
+	if _plays_on() and options.any(func(o: Dictionary) -> bool: return not _night.site_work.hand_play(String(o.id)).is_empty()):
+		_pin_box.add_child(_pin_words("PinPlayNote", "손으로 직접 합니다. 잘하면 조금 더 얻습니다", NightMapArt.GUIDE))
+	var cards := HBoxContainer.new()
+	cards.name = "PinCards"
+	cards.add_theme_constant_override("separation", 8)
+	_pin_box.add_child(cards)
+	for option: Dictionary in options:
+		cards.add_child(_pin_card(option))
+	for option: Dictionary in options:
+		if String(option.get("note", "")) != "":
+			_pin_box.add_child(_pin_words("PinNote_" + String(option.id).replace(":", "_"), String(option.note), NightMapArt.LATE))
+	_lay_pin_panel(true)
+
+
+func _pin_words(node_name: String, text: String, color: Color) -> Label:
+	var l: Label = _small_line(node_name, text, color)
+	l.custom_minimum_size.x = PinPicture.WIDE.x
+	return l
+
+
+## 그림 카드 하나: 위에 그림, 아래에 글
+func _pin_card(option: Dictionary) -> Button:
+	var card := Button.new()
+	card.name = "Pin_" + String(option.id).replace(":", "_")
+	card.text = String(option.label).replace(" (", "\n(") if bool(option.enabled) else "%s\n(%s)" % [option.label, option.reason]
+	card.disabled = not bool(option.enabled)
+	card.icon = PinPicture.big(PinPicture.card_art(String(option.id), _night.site_work.choice_effects(String(option.id)), String(option.label)))
+	card.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	card.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	card.focus_mode = Control.FOCUS_NONE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	card.custom_minimum_size = Vector2(100, 124)
+	card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	NightMapArt.set_font(card, 15)
+	for look: Array in [["normal", MoonTheme.PARCH2, MoonTheme.SILVER], ["hover", MoonTheme.BUTTON_ON, NightMapArt.GUIDE], ["pressed", MoonTheme.BUTTON_ON, NightMapArt.GUIDE], ["disabled", MoonTheme.PARCH2, MoonTheme.LINE]]:
+		card.add_theme_stylebox_override(look[0], MoonTheme.box(look[1], look[2], 2, 8, 4))
+	card.pressed.connect(_press_option.bind(String(option.id)))
+	return card
 
 
 ## 지금 자리의 큰 금색 단추 (C-306). 색은 안내 고리와 같은 금색
@@ -1689,22 +1885,33 @@ func _hide_here() -> void:
 ## 범례 (C-053): 아이콘 뜻은 _legend_icons, 여기는 선 · 빛의 뜻
 static func _legend() -> String:
 	var lines: PackedStringArray = []
-	lines.append("주황 점선 = 해 뜨기 전 돌아올 수 있는 끝 (넘어가도 되지만 늦으면 전리품을 잃고 햇빛에 다침)")
-	lines.append("금색 길 = 지나온 길 · 모래색 길 = 아직 안 간 길 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지끼리 닿는 길 (빨간 고리)")
+	lines.append("주황 줄 = 해 뜨기 전에 돌아올 수 있는 끝. 그 너머 붉은 땅 · 해 표시는 가면 늦는 곳 (전리품을 잃고 햇빛에 다침) · 자물쇠 = 지금은 못 가는 곳")
+	lines.append("하얀 길 = 방금 열린 새 길 · 금색 길 = 지나온 길 · 모래색 길 = 아직 안 간 길 · 점선 = 잔가지 (막다른 길, 끝에 보상 ◇ ◆) · 회색 점선 = 영지끼리 닿는 길 (빨간 고리)")
 	lines.append("원 = 띠 (성 둘레, 1띠 ~ 4띠) · 띠마다 익숙해지면 [자동]")
-	lines.append("금색 고리 = 지금 갈 수 있는 곳 · 흐린 그림 = 아직 먼 곳 · 작은 점 = 끝낸 곳 · 뛰는 고리 = 오늘의 목표")
+	lines.append("금색 고리 = 지금 갈 수 있는 곳 · 흐린 그림 = 아직 먼 곳 · 작은 점 = 끝낸 곳 · 뛰는 고리 = 메인 퀘스트 또는 고른 길 · 작은 ★ = 남은 메인 퀘스트")
 	lines.append("위험도와 얻을 것은 자리에 마우스를 올리면 나옵니다 (해골이 없으면 싸우지 않고 이김)")
 	lines.append("붉은 빛 + 왕관 = 싸울 수 있는 강적 · 핵심부 (어두우면 잠김) · 마우스 휠 · M = 지도 확대 4단계")
 	lines.append(FAMILIAR_LEGEND)
 	return "\n".join(lines)
 
 
+## 2막: 점령 / 동맹을 고르는 화면 (없으면 null)
+var _land_choice: LandChoice
+
+
 func _clear_pin_box() -> void:
+	if is_instance_valid(_land_choice):
+		_land_choice.queue_free()
+	_land_choice = null
 	_pin_panel.visible = false
+	_lay_pin_panel(false)
 	_hide_here()
 	for child in _pin_box.get_children():
 		_pin_box.remove_child(child)
 		child.queue_free()
+	_todo_over = false
+	_pin_folded = false
+	_sync_todo()
 
 
 # ── 그리기 ────────────────────────────────────────────
@@ -1715,6 +1922,8 @@ func _redraw() -> void:
 		_map_view.queue_redraw()
 		for view: FreshView in _fresh_views:
 			view.queue_redraw()
+		if _pulse_view != null:
+			_pulse_view.queue_redraw()
 		_ground.place(_origin(), _span())
 
 
@@ -1748,7 +1957,7 @@ func _origin() -> Vector2:
 	if _tour_on:  # 끝에서 멈추지 않고 말하는 자리를 가운데 위로
 		return (map_rect.get_center() + TOUR_SHIFT * _tour_lift - at * span).round()
 	if _full_map:
-		return (_full_box().get_center() - _land().get_center() * span).round()
+		return (map_rect.get_center() - at * span).round()
 	return (map_rect.get_center() - _clamped(at) * span).round()
 
 
@@ -1766,9 +1975,11 @@ func _map_pos(site_id: String) -> Vector2:
 func _cam_at() -> Vector2:
 	if _tour_on:
 		return _tour_at
-	if _look_on:
+	if _look_on and (_full_pan or not _full_map):
 		return _look
-	return _home_cam(_span()) + _cam_off
+	if _full_map:  # 땅 가운데가 _full_box 가운데에 오게
+		return _land().get_center() + (map_rect.get_center() - _full_box().get_center()) / _span() + _cam_off
+	return _strict(_home_cam(_span())) + _cam_off
 
 
 ## 따로 옮겨 보지 않을 때: 영주를 가운데. 목표로 가는 다음 칸이 위쪽 시계 창 뒤에 숨으면 (성에서 북쪽 산길) 그 칸이 보일 만큼만 위로
@@ -1786,7 +1997,7 @@ func _home_cam(span: float) -> Vector2:
 ## 영주가 있는 곳 (지도 좌표): 가는 중이면 길 위
 func _lord_map_pos() -> Vector2:
 	if _fly_to != "" and _fly_points.size() >= 2:
-		return _along(_fly_points, _fly_t)
+		return _along(_fly_points, _fly_t, _fly_bends)
 	return _lord_at if _lord_at != Vector2.INF else _map_pos(_night.site)
 
 
@@ -1875,6 +2086,17 @@ class FreshView extends Control:
 		scene.drop_view()
 
 
+## 뛰는 고리와 새 길 연출만: 자주 다시 그려도 가벼움
+class PulseView extends Control:
+	var scene: NightMapScene
+
+	func _draw() -> void:
+		draw_set_transform(-position)
+		scene.hold_view()
+		scene.draw_pulse(self)
+		scene.drop_view()
+
+
 ## 한 번 그리는 동안 지도 자리 · 배율은 안 바뀜: 자리마다 다시 셈하지 않게 쥐어 둠 (0 = 안 쥠)
 var _draw_span: float = 0.0
 var _draw_origin: Vector2 = Vector2.ZERO
@@ -1896,7 +2118,7 @@ func draw_map(c: Control) -> void:
 	if _night == null:
 		return
 	_tags.clear()
-	if _goal_shown():  # 「오늘의 목표」 자리를 먼저 맡아 둠: 다른 이름표 (옆길 보상 · 얼굴)가 비켜 감
+	if _goal_shown():  # 목표 이름표 자리를 먼저 맡아 둠: 다른 이름표 (옆길 보상 · 얼굴)가 비켜 감
 		_tags.append(_goal_box())
 	if _full_map:
 		_draw_map_edge(c)
@@ -1922,12 +2144,14 @@ func draw_map(c: Control) -> void:
 	_draw_range(c)
 	var near: Array[String] = _near_now()
 	_draw_road_lines(c, near)
+	_draw_guide(c)
 	_draw_preview(c)
 	_draw_sites(c, near)
 	_draw_lamp_pins(c)
 	_draw_name_tags(c)
+	_draw_stars(c)
 	_draw_goal(c)
-	_draw_first_step(c)
+	_draw_reach_legend(c)
 	_draw_fog_walls(c)
 	_draw_footprints(c)
 	_draw_baron_flag(c)
@@ -1946,6 +2170,19 @@ func draw_fresh(c: Control, slot: int) -> void:
 	_draw_sites(c, near)
 	_draw_name_tags(c)
 	_pass = -1
+
+
+## 자주 다시 그리는 것만: 새 길이 뻗는 모습 · 목표의 뛰는 고리 · 처음 가는 길의 첫 칸
+func draw_pulse(c: Control) -> void:
+	if _night == null:
+		return
+	if _ways_t >= 0.0:
+		_draw_growing_ways(c)
+	_draw_guide_steps(c)
+	if _goal_shown():
+		var wave: float = _goal_clock / 1.6
+		c.draw_arc(_site_pos(_goal_at), _radius() + (5.0 if _full_map else 9.0) + wave * (8.0 if _full_map else 16.0), 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave), 2.0)
+	_draw_first_step(c)
 
 
 ## 그 자리가 어느 겹의 것인가 (NightClouds 묶음, 다 걷혔으면 -1)
@@ -2004,17 +2241,21 @@ func _draw_road_lines(c: Control, near: Array[String]) -> void:
 				asks.append((a + b) / 2.0)
 			_:
 				color = Color(CROSS_ROAD_COLOR, 0.9 if mine else 0.5)
+		if _new_ways.has(_night.road_key(String(road.a), String(road.b))) and not _view_only:  # 방금 열린 길: 가장 밝고 굵게
+			color = NightMapArt.ROAD_FRESH
+			width += ROAD_NEAR * _by_zoom(ZOOM_ROAD)
 		if open and _on_path(picked, String(road.a), String(road.b)):  # 고른 길만 금색 (C-116)
 			color = PICK_ROAD_COLOR
-		lines.append([a, b, color, width, not kind in ["trunk", "branch"]])
+		lines.append([a, b, color, width, not kind in ["trunk", "branch"], _bend(String(road.a), String(road.b)) * _span()])
 	_draw_roads(c, lines)
+	_draw_new_tags(c)
 	for mid: Vector2 in blocked:
 		c.draw_line(mid + Vector2(-7, -7), mid + Vector2(7, 7), Color(0.85, 0.3, 0.3), 3.0)
 		c.draw_line(mid + Vector2(-7, 7), mid + Vector2(7, -7), Color(0.85, 0.3, 0.3), 3.0)
 	if _zoom_step <= ZOOM_AROUND:
 		for mid: Vector2 in asks:
-			c.draw_string_outline(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, NightMapArt.INK)
-			c.draw_string(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, HIDDEN_COLOR.lightened(0.3))
+			c.draw_string_outline(NightMapArt.font(13), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, NightMapArt.INK)
+			c.draw_string(NightMapArt.font(13), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, HIDDEN_COLOR.lightened(0.3))
 
 
 func _draw_sites(c: Control, near: Array[String]) -> void:
@@ -2025,6 +2266,7 @@ func _draw_sites(c: Control, near: Array[String]) -> void:
 				continue
 			if _shown(id) and _pass_of(id) == _pass:
 				_draw_site(c, s, near)
+				_draw_reach_mark(c, id, _site_pos(id), _radius(), _zoom_step <= ZOOM_MEDAL_LAST)
 			elif _pass < 0 and _night.site_marked(id) and _night.prologue_site(id):  # 안개 속이어도 처음부터 보이는 아이콘 (C-117): 거점 · 강적 · 핵심부. 서장 동안은 서 줄기 1~5칸만 (C-139 · C-146)
 				_draw_mark(c, s, 0.55)
 
@@ -2045,7 +2287,7 @@ func _draw_preview(c: Control) -> void:
 		var alt: Array[Array] = []
 		for i in o.size() - 1:
 			var oe: PackedVector2Array = _road_ends(String(o[i]), String(o[i + 1]))
-			alt.append([oe[0], oe[1], AUTO_ALT_COLOR, _road_width(String(o[i]), String(o[i + 1])), false])
+			alt.append([oe[0], oe[1], AUTO_ALT_COLOR, _road_width(String(o[i]), String(o[i + 1])), false, _bend(String(o[i]), String(o[i + 1])) * _span()])
 		_draw_roads(c, alt)
 	var col: Color = AUTO_LATE_COLOR if bool(pick.late) else AUTO_COLOR
 	var p: Array = pick.path
@@ -2054,7 +2296,7 @@ func _draw_preview(c: Control) -> void:
 		if not (_shown(String(p[i])) and _shown(String(p[i + 1]))):  # 안개 속 길은 안 그림
 			continue
 		var pe: PackedVector2Array = _road_ends(String(p[i]), String(p[i + 1]))
-		way.append([pe[0], pe[1], col, _road_width(String(p[i]), String(p[i + 1])), false])
+		way.append([pe[0], pe[1], col, _road_width(String(p[i]), String(p[i + 1])), false, _bend(String(p[i]), String(p[i + 1])) * _span()])
 	_draw_roads(c, way)
 	for i in range(1, p.size()):
 		if not _shown(String(p[i])):
@@ -2213,9 +2455,9 @@ func _draw_faces(c: Control) -> void:
 			_draw_realm_box(c, realm, String(info.short) + (" ☀" if label.ends_with("☀") else ""))
 		else:
 			var act2: bool = _run != null and _run.in_act2()
-			if act2:  # 땅 색에 안 묻히게 검은 테
+			if true:  # 땅 색에 안 묻히게 검은 테
 				c.draw_string_outline(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, 5, NightMapArt.INK)
-			c.draw_string(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, Color((info.color as Color).lightened(0.45 if act2 else 0.3), 1.0 if act2 else 0.7))
+			c.draw_string(NightMapArt.font(15), at - Vector2(130, -4), label, HORIZONTAL_ALIGNMENT_CENTER, 260, 15, Color((info.color as Color).lightened(0.45), 1.0 if act2 else 0.9))
 
 
 ## 전체 지도 옆의 영지 상자: 「은갈기 부족령 · 가 본 곳 14 / 151」 (C-214)
@@ -2276,10 +2518,10 @@ func _update_visible() -> void:
 	for id: String in _vis:
 		if _night.band_of(id) > 0 and _night.familiar(id):
 			_familiar[id] = true
-	_reach.clear()
-	for id: String in _vis:
-		if id == _night.site or _night.reachable(id):
-			_reach.append(id)
+	_reach = {} if _view_only else _night.reach_states()
+	_reach_late = _reach.values().has(NightMapLogic.REACH_LATE)
+	_reach_shut = _reach.values().has(NightMapLogic.REACH_SHUT)
+	_find_new_ways()
 	_walls.clear()
 	if _night.west_only:  # 서장 (C-146): 성 · 서 줄기 1~5칸 밖으로 나가는 길 끝
 		for road in _night.map.roads:
@@ -2288,6 +2530,82 @@ func _update_visible() -> void:
 			if _night.prologue_site(a) != _night.prologue_site(b):
 				_walls[b if _night.prologue_site(a) else a] = true
 	_update_mask()
+
+
+## 그려지는 길을 지난번과 견주어 새로 열린 길을 찾음 (구름이 걷혀서 · 길을 막던 강적을 잡아서 · 단서를 얻어서). 새 밤 · 이어하기의 첫 화면은 견줄 것이 없어 빈 채로
+func _find_new_ways() -> void:
+	if _view_only or _pulse_view == null:
+		return
+	var now: Dictionary = {}
+	for road in _night.map.roads:
+		var a: String = String(road.a)
+		var b: String = String(road.b)
+		if _vis.has(a) and _vis.has(b) and _night.road_open(road) and _night.site_open(a) and _night.site_open(b):
+			now[_night.road_key(a, b)] = [a, b]
+	if _ways_night != _night.get_instance_id():
+		_ways_night = _night.get_instance_id()
+		_ways_site = _night.site
+		_new_ways = {}
+	else:
+		var found: Dictionary = {}
+		for key: String in now:
+			if not _ways_known.has(key):
+				var ends: Array = now[key]
+				var from: Vector2 = _map_pos(_night.site)
+				found[key] = ends if from.distance_to(_map_pos(String(ends[0]))) <= from.distance_to(_map_pos(String(ends[1]))) else [ends[1], ends[0]]
+		if not found.is_empty():
+			_new_ways = found
+			_ways_site = _night.site
+			_ways_t = 0.0
+		elif _night.site != _ways_site:
+			_ways_site = _night.site
+			_new_ways = {}
+	_ways_known = now
+
+
+## 새 길이 영주 쪽에서 먼 끝으로 한 번 뻗어 나감
+func _draw_growing_ways(c: Control) -> void:
+	var t: float = clampf((_ways_t - WAYS_WAIT) / WAYS_SECONDS, 0.0, 1.0)
+	if t <= 0.0:
+		return
+	t = 1.0 - pow(1.0 - t, 2.0)
+	for key: String in _new_ways:
+		var ends: Array = _new_ways[key]
+		var line: PackedVector2Array = _road_ends(String(ends[0]), String(ends[1]))
+		var off: Vector2 = _bend(String(ends[0]), String(ends[1])) * _span()
+		var points := PackedVector2Array()
+		for i in 13:
+			points.append(_bent(line[0], line[1], off, t * i / 12.0))
+		var wide: float = _road_width(String(ends[0]), String(ends[1]))
+		c.draw_polyline(points, Color(NightMapArt.GUIDE, 0.55 * (1.0 - t * 0.6)), wide + 10.0)
+		c.draw_polyline(points, Color.WHITE, wide)
+		_draw_glow(c, points[-1], 20.0, NightMapArt.ROAD_FRESH)
+
+
+## 새로 열린 길의 이름표 「새 길」: 영주에게서 가까운 것부터 둘까지 (가까이 볼 때만)
+func _draw_new_tags(c: Control) -> void:
+	if _view_only or _new_ways.is_empty() or _zoom_step > ZOOM_MEDAL_LAST or _tour_on or _pass < 0 and _clouds != null and _clouds.busy():
+		return
+	var mids: Array[Vector2] = []
+	for key: String in _new_ways:
+		var ends: Array = _new_ways[key]
+		if maxi(_pass_of(String(ends[0])), _pass_of(String(ends[1]))) != _pass:
+			continue
+		var line: PackedVector2Array = _road_ends(String(ends[0]), String(ends[1]))
+		mids.append(_bent(line[0], line[1], _bend(String(ends[0]), String(ends[1])) * _span(), 0.5))
+	var here: Vector2 = _site_pos(_night.site)
+	mids.sort_custom(func(a: Vector2, b: Vector2) -> bool: return here.distance_squared_to(a) < here.distance_squared_to(b))
+	var wide: float = ceilf(NightMapArt.font(15).get_string_size(NEW_WAY_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 12.0
+	for mid: Vector2 in mids.slice(0, 2):
+		var size := Vector2(wide, 21)
+		if not map_rect.grow(-4.0).encloses(Rect2(mid - size, size * 2.0)):
+			continue
+		var box: Rect2 = _free_box("", [mid + Vector2(-wide / 2.0, 9), mid + Vector2(-wide / 2.0, -30), mid + Vector2(10, -10), mid + Vector2(-wide - 10, -10)], size)
+		c.draw_style_box(MoonTheme.box(NightMapArt.ROAD_FRESH, NightMapArt.INK, 2, 4), box)
+		c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 16), NEW_WAY_TEXT, HORIZONTAL_ALIGNMENT_CENTER, wide, 15, NightMapArt.INK)
+
+
+const NEW_WAY_TEXT: String = "새 길"
 
 
 ## 이 화면이 뜨기 전에 이미 구름이 걷혀 있던 자리. 첫 밤은 없음 (온통 구름), 이어하기 · 전투에서 돌아왔을 때 · 둘째 밤부터는 모두
@@ -2300,11 +2618,6 @@ func _seen_before() -> Dictionary:
 	if _kept_night == _night.get_instance_id():  # 도착하자마자 전투로 넘어가 구름이 걷히는 것을 못 본 자리
 		for id: String in _kept_unseen:
 			out.erase(id)
-	if _fresh_night and _night.no_fog and not _night.flags.has(Flags.CLOUDS + "edict"):  # 칙령 「그림자 군주」를 얻고 처음 나온 밤
-		_night.flags[Flags.CLOUDS + "edict"] = true
-		_night.no_fog = false
-		out = _night.visible_sites().duplicate()
-		_night.no_fog = true
 	if _fresh_night and not _open_road().is_empty() and not _night.flags.has(Flags.CLOUDS + "road"):  # 동쪽 큰길이 열리고 처음 나온 밤
 		_night.flags[Flags.CLOUDS + "road"] = true
 		_road_t = 0.0
@@ -2390,6 +2703,7 @@ func _update_mask() -> void:
 	for id: String in _open_road():
 		clear.append(Vector3(_map_pos(id).x, _map_pos(id).y, NightMapArt.LIGHT_RADIUS))
 	_mask.show_spots(spots, clear)
+	_update_range()
 	if _open_mask != null:
 		_open_mask.show_spots(opening[0], opening[1], opening[2])
 	_ground.pad = 1.0 if _run != null and _run.in_act2() else NightMapArt.Ground.FOG_PAD  # 2막 「전체」는 더 멀리 보여 안개도 더 넓게
@@ -2403,35 +2717,113 @@ func _band(c: Control, box: Rect2, color: Color) -> void:
 	c.draw_rect(Rect2(box.position, Vector2(4, box.size.y)), color)
 
 
-## 범위 원 (C-053): 밤을 끝낼 가장 가까운 곳 (성 · 열린 거점)을 가운데로, 해 뜨기 전 돌아올 수 있는 가장 먼 보이는 자리까지 주황 점선
-func _draw_range(c: Control) -> void:
-	if _night.returned:
+## 오늘 밤 갈 만한 땅을 바닥 셰이더에 넘김: 늦는 자리가 보일 때만 경계가 그려짐. 못 가는 자리는 땅이 아니라 자리에 자물쇠로 표시
+func _update_range() -> void:
+	if _range == null:
 		return
-	var home: String = _night.nearest_home(_night.site)
-	if home == "":
-		return
-	var center: Vector2 = _site_pos(home)
-	var radius: float = 0.0
+	var ok: Array[Vector3] = []
+	var safe: Array[String] = [_night.site]
+	var late: Array[Vector3] = []
 	for id: String in _reach:
-		radius = maxf(radius, center.distance_to(_site_pos(id)))
-	if radius <= 1.0:
+		var spot := Vector3(_map_pos(id).x, _map_pos(id).y, RANGE_STAMP)
+		if _reach[id] == NightMapLogic.REACH_LATE:
+			late.append(spot)
+		elif _reach[id] == NightMapLogic.REACH_OK:
+			safe.append(id)
+	for id: String in safe:
+		ok.append(Vector3(_map_pos(id).x, _map_pos(id).y, RANGE_OK_STAMP))
+	for road in _night.map.roads:  # 다녀올 수 있는 두 자리를 잇는 길도 (마른 목처럼 끊기지 않게)
+		if safe.has(String(road.a)) and safe.has(String(road.b)) and _night.road_open(road):
+			var mid: Vector2 = (_map_pos(String(road.a)) + _map_pos(String(road.b))) / 2.0
+			ok.append(Vector3(mid.x, mid.y, RANGE_OK_STAMP))
+	_range.show_spots(ok, late)
+	_ground.set_range(_range.get_texture(), _reach_late and not _night.returned)
+
+
+## 한 자리의 세기: 늦는 자리가 여럿 겹쳐도 다녀올 수 있는 자리 둘레는 그대로 남게 더 세게
+const RANGE_STAMP: float = 0.16
+const RANGE_OK_STAMP: float = 0.5
+const RANGE_TEXT: String = "여기부터는 해 뜨기 전에 못 돌아옵니다"
+
+
+## 경계의 이름표 하나: 다녀올 수 있는 칸과 늦는 칸을 잇는 길 가운데, 영주에게 가장 가까운 곳. 둘레 · 전체에서는 왼쪽 아래 범례로
+func _draw_range(c: Control) -> void:
+	if _night.returned or not _reach_late or _tour_on or _zoom_step > ZOOM_MEDAL_LAST:
 		return
-	radius += 16.0
-	var steps: int = maxi(int(radius * TAU / 11.0), 24)  # 촘촘한 작은 점: 길 · 갈림 점선과 헷갈리지 않게
-	for i in steps:
-		var dot: Vector2 = center + Vector2.from_angle(TAU * i / steps) * radius
-		if map_rect.has_point(dot) and not _past_ring(dot):  # 1막 원 바깥의 안개 위에는 안 그림
-			c.draw_circle(dot, 1.6, Color(1.0, 0.72, 0.36, 0.55))
-	var words: String = "해 뜨기 전에 돌아올 수 있는 끝"
-	var wide: float = NightMapArt.font(15).get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 16.0
-	for i in 24:  # 화면 안에 드는 첫 자리에 이름표 하나
-		var at: Vector2 = center + Vector2.from_angle(PI * 0.62 + TAU * i / 24.0) * radius
-		var box := Rect2((at - Vector2(wide / 2.0, 11.0)).round(), Vector2(wide, 22))
-		if map_rect.grow(-8.0).encloses(box) and not _past_ring(at) and not _hud_rects().any(func(r: Rect2) -> bool: return r.intersects(box)) and not _covers_medal("", box):
-			_band(c, box, Color(1.0, 0.72, 0.36))
-			c.draw_string(NightMapArt.font(15), box.position + Vector2(10, 16), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.86, 0.62))
-			_tags.append(box)
-			break
+	var here: Vector2 = _site_pos(_night.site)
+	var spots: Array[Vector2] = []
+	for road in _night.map.roads:
+		var a: String = String(road.a)
+		var b: String = String(road.b)
+		if not (_vis.has(a) and _vis.has(b)):
+			continue
+		var late_a: bool = String(_reach.get(a, NightMapLogic.REACH_OK)) == NightMapLogic.REACH_LATE
+		var late_b: bool = String(_reach.get(b, NightMapLogic.REACH_OK)) == NightMapLogic.REACH_LATE
+		if late_a != late_b:
+			spots.append((_site_pos(a) + _site_pos(b)) / 2.0)
+	spots.sort_custom(func(p: Vector2, q: Vector2) -> bool: return here.distance_squared_to(p) < here.distance_squared_to(q))
+	var wide: float = ceilf(NightMapArt.font(15).get_string_size(RANGE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 44.0
+	var hud: Array[Rect2] = _hud_rects()
+	for at: Vector2 in spots:
+		for lift: Vector2 in [Vector2(-wide / 2.0, -48), Vector2(-wide / 2.0, 26), Vector2(16, -11), Vector2(-wide - 16, -11)]:
+			var box := Rect2((at + lift).round(), Vector2(wide, 24))
+			if map_rect.grow(-8.0).encloses(box) and not _past_ring(at) and not hud.any(func(r: Rect2) -> bool: return r.intersects(box)) and not _covers_medal("", box) and not _tags.any(func(r: Rect2) -> bool: return r.intersects(box)):
+				c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.94), NightMapArt.LATE, 2, 4), box)
+				c.draw_texture(NightMapArt.glyph("sunrise"), box.position + Vector2(8, 4))
+				c.draw_string(NightMapArt.font(15), box.position + Vector2(34, 17), RANGE_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffc79a"))
+				_tags.append(box)
+				return
+
+
+## 못 가는 까닭이 보일 때만: 왼쪽 아래 확대 줄 위의 작은 범례
+func _draw_reach_legend(c: Control) -> void:
+	if _view_only or _tour_on or _night.returned or not (_reach_late or (_reach_shut and _zoom_step >= ZOOM_AROUND)):
+		return
+	var rows: Array[Array] = [["ok", "오늘 밤 다녀올 수 있는 곳"]]
+	if _reach_late:
+		rows.append(["late", "가면 해 뜨기 전에 못 돌아오는 곳"])
+	if _reach_shut:
+		rows.append(["shut", "지금은 못 가는 곳"])
+	var box := Rect2(Vector2(16, map_rect.end.y - 92.0 - rows.size() * 20.0 - 10.0), Vector2(278, rows.size() * 20.0 + 10.0))
+	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.88), MoonTheme.LINE, 1, 4), box)
+	for i in rows.size():
+		var mid: Vector2 = box.position + Vector2(16, 15 + i * 20)
+		match String(rows[i][0]):
+			"ok":
+				c.draw_circle(mid, 6.0, NightMapArt.INK)
+				c.draw_circle(mid, 4.5, NightMapArt.ROAD_GOLD)
+			"late":
+				c.draw_texture(NightMapArt.glyph("sunrise"), (mid - Vector2(8, 8)).round())
+			"shut":
+				_draw_lock(c, mid)
+		c.draw_string(NightMapArt.font(15), mid + Vector2(16, 5), String(rows[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MoonTheme.INK if rows[i][0] == "ok" else (Color("ffc79a") if rows[i][0] == "late" else MoonTheme.INK2))
+
+
+## 작은 자물쇠 (못 가는 자리)
+func _draw_lock(c: Control, mid: Vector2) -> void:
+	var at: Vector2 = mid.round()
+	c.draw_arc(at + Vector2(0, -2), 4.0, PI, TAU, 12, NightMapArt.INK, 5.0)
+	c.draw_arc(at + Vector2(0, -2), 4.0, PI, TAU, 12, Color("c6c3d2"), 2.0)
+	c.draw_rect(Rect2(at + Vector2(-7, -2), Vector2(14, 11)), NightMapArt.INK)
+	c.draw_rect(Rect2(at + Vector2(-5, 0), Vector2(10, 7)), Color("9d99ae"))
+	c.draw_rect(Rect2(at + Vector2(-1, 2), Vector2(2, 3)), NightMapArt.INK)
+
+
+## 늦는 자리의 해 · 못 가는 자리의 자물쇠 (핀 오른쪽 위). 멀리 볼 때는 작은 점
+func _draw_reach_mark(c: Control, id: String, pos: Vector2, r: float, close: bool) -> void:
+	var state: String = String(_reach.get(id, ""))
+	if state == "" or state == NightMapLogic.REACH_OK or id == _night.castle():
+		return
+	var late: bool = state == NightMapLogic.REACH_LATE
+	if not close:
+		c.draw_arc(pos, r + 1.0, 0, TAU, 16, NightMapArt.LATE if late else Color("9d99ae"), 1.5)
+		return
+	var at: Vector2 = pos + Vector2(r + 3.0, -r - 3.0)
+	if late:
+		c.draw_circle(at, 10.0, NightMapArt.INK)
+		c.draw_texture(NightMapArt.glyph("sunrise"), (at - Vector2(8, 8)).round())
+	else:
+		_draw_lock(c, at)
 
 
 ## 정다각형 (위 꼭짓점부터)
@@ -2493,7 +2885,32 @@ func _road_width(a: String, b: String) -> float:
 	return float(ROAD_WIDTH.get(_road_kinds.get(_night.road_key(a, b), ""), ROAD_THIN)) * _by_zoom(ZOOM_ROAD)
 
 
-## 길들 [끝, 끝, 색, 굵기, 점선]: 테두리를 모두 먼저 깔고 그 위에 색 → 위쪽 밝은 줄. 끝은 둥글어서 꺾이는 칸에 틈이 없음
+## 길이 살짝 휜 만큼 (지도 좌표, 가운데의 어긋남): 자로 그은 줄 대신 걸어 다닌 길처럼. 길마다 늘 같고, 성에 닿는 길과 점선으로 이은 영지 길은 곧음
+const ROAD_BEND: float = 0.07
+
+
+func _bend(a: String, b: String) -> Vector2:
+	if a == _night.castle() or b == _night.castle():
+		return Vector2.ZERO
+	var key: String = _night.road_key(a, b)
+	if not _bends.has(key):
+		var first: bool = key.begins_with(a + "|")
+		var way: Vector2 = (_map_pos(b) - _map_pos(a)) * (1.0 if first else -1.0)
+		var roll: float = float(absi(hash(key)) % 1000) / 999.0 * 2.0 - 1.0
+		roll = signf(roll) * lerpf(0.35, 1.0, absf(roll))
+		_bends[key] = Vector2.ZERO if way.length() > 0.12 else way.orthogonal() * ROAD_BEND * roll
+	return _bends[key]
+
+
+var _bends: Dictionary = {}
+
+
+## 휜 길 위 0~1 지점
+static func _bent(a: Vector2, b: Vector2, off: Vector2, t: float) -> Vector2:
+	return a.lerp(b, t) + off * 4.0 * t * (1.0 - t)
+
+
+## 길들 [끝, 끝, 색, 굵기, 점선, 휜 만큼]: 테두리를 모두 먼저 깔고 그 위에 색 → 위쪽 밝은 줄. 끝은 둥글어서 꺾이는 칸에 틈이 없음
 func _draw_roads(c: Control, lines: Array[Array]) -> void:
 	var k: float = _by_zoom(ZOOM_ROAD)
 	var edge: float = maxf(ROAD_EDGE * k, 1.0)
@@ -2503,15 +2920,17 @@ func _draw_roads(c: Control, lines: Array[Array]) -> void:
 		var b: Vector2 = line[1]
 		if not map_rect.grow(20.0).intersects(Rect2(a, Vector2.ZERO).expand(b)):  # 화면 밖
 			continue
+		var off: Vector2 = line[5]
 		if not line[4]:
-			bits.append(line)
+			var parts: int = 1 if off == Vector2.ZERO else clampi(ceili(a.distance_to(b) / 22.0), 4, 12)
+			for i in parts:
+				bits.append([_bent(a, b, off, float(i) / parts), _bent(a, b, off, float(i + 1) / parts), line[2], line[3], false])
 			continue
 		var long: float = a.distance_to(b)
 		var step: float = (ROAD_DASH.x + ROAD_DASH.y) * k
-		var way: Vector2 = (b - a) / maxf(long, 0.001)
 		var at: float = 0.0
 		while at < long:
-			bits.append([a + way * at, a + way * minf(at + ROAD_DASH.x * k, long), line[2], line[3], true])
+			bits.append([_bent(a, b, off, at / long), _bent(a, b, off, minf(at + ROAD_DASH.x * k, long) / long), line[2], line[3], true])
 			at += step
 	for bit: Array in bits:
 		if not bit[4] and (bit[2] as Color).a < 1.0:  # 이어진 길은 비치지 않게 (끝이 겹친 자리만 진해지지 않음): 흐린 만큼 어둡게
@@ -2676,7 +3095,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		var col: Color = Color(0.45, 0.45, 0.48) if cleared else HIDDEN_COLOR
 		c.draw_circle(pos, maxf(r - 2.0, 2.5), col)
 		if _zoom_step <= ZOOM_AROUND:
-			c.draw_string(NightMapArt.font(12), pos + Vector2(-r, 5), "✓" if cleared else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 12, Color.BLACK)
+			c.draw_string(NightMapArt.font(13), pos + Vector2(-r, 5), "✓" if cleared else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color.BLACK)
 		c.draw_arc(pos, r, 0, TAU, 24, ring, 1.5)
 		return
 	if role == "castle":
@@ -2693,7 +3112,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 				c.draw_circle(pos, 1.5, NightMapArt.INK)
 	var lane: bool = pin.has("lane") and not bool((pin.lane as Dictionary).get("taken", false))
 	var bright: bool = _view_only or near.has(id) or id == _hover or id == _selected or id == _night.site or id == _goal_at or lane
-	var plain: bool = not bright and NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) and not pin.has("oath_rescue") and not pin.has("prep") and not pin.has("side")  # 이름 없는 무리는 점으로 물러남
+	var plain: bool = not bright and NightMapLogic.LANE_KINDS.has(String(pin.get("kind", ""))) and not pin.has("oath_rescue") and not pin.has("prep") and not pin.has("side") and not _errand_marks.has(id)  # 이름 없는 무리는 점으로 물러남
 	if role != "castle" and (near.has(id) or id == _hover or id == _selected):
 		c.draw_arc(pos, r + _by_zoom(ZOOM_RING), 0, TAU, 32, ring, 1.0 if _full_map else 2.0)
 	if id == _night.home_site and role != "castle" and close:  # 포탈 출전 자리
@@ -2718,6 +3137,8 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 			c.draw_circle(pos, maxf(r - 2.0, 2.0), Color(GROUP_COLORS.get(NightMapLogic.PIN_GROUPS.get(kind, "mystery"), Color.GRAY), 1.0 if bright else 0.55))
 	if lane:
 		_draw_lane(c, id, pin.lane, pos, r, close)
+	if _errand_marks.has(id):
+		_draw_errand(c, pos, r, close)
 	if not close:
 		return
 	if _night.errand_note(id) != "":  # 세바스가 낮에 손을 써 둔 자리: 작은 종
@@ -2760,32 +3181,169 @@ func _draw_lane(c: Control, id: String, row: Dictionary, pos: Vector2, r: float,
 	c.draw_string(font, box.position + Vector2(9 + icon_w, 37), String(row.text), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, MoonTheme.BLOOD_HI if blood else GameTheme.GOLD)
 
 
+## 받은 의뢰를 할 수 있는 자리: 왼쪽 위의 두루마리 (연두 테)
+func _draw_errand(c: Control, pos: Vector2, r: float, close: bool) -> void:
+	var half: float = 13.0 if close else (10.0 if not _full_map else 7.0)
+	var at: Vector2 = (pos + Vector2(-r - half * 0.5, -r - half * 0.5)).round()
+	c.draw_circle(at, half + 2.0, NightMapArt.INK)
+	c.draw_circle(at, half, ERRAND_COLOR)
+	var tex: Texture2D = NightMapArt.glyph("scroll")
+	if tex != null and not _full_map:
+		c.draw_texture_rect(tex, Rect2(at - Vector2.ONE * roundf(half * 0.7), Vector2.ONE * roundf(half * 0.7) * 2.0), false)
+
+
+const ERRAND_COLOR: Color = Color("4f7d4a")
+## 의뢰 자리 → 의뢰 제목들 (_sync_errands가 채움)
+var _errand_marks: Dictionary = {}
+var _errand_key: int = 0
+
+
+## 의뢰 표시를 다시 셈: 자리나 잡은 수 · 모은 것이 바뀌었을 때만
+func _sync_errands() -> void:
+	var key: int = _night.quests.state_key()
+	if key == _errand_key:
+		return
+	_errand_key = key
+	_errand_marks = _night.quests.marks()
+
+
 ## 끝낸 곳 (C-306 · C-332): 회색 ✓
 func _draw_done_dot(c: Control, pos: Vector2, close: bool) -> void:
 	var r: float = _radius()  # 회색 동그라미 + ✓ (C-332): 핀과 같은 크기, 길 점 · 안 간 칸과 헷갈리지 않게
 	c.draw_circle(pos, maxf(r - 1.0, 3.5), NightMapArt.INK)
 	c.draw_circle(pos, maxf(r - 2.5, 2.5), Color("9a98a3"))
 	if close:
-		c.draw_string(NightMapArt.font(12), pos + Vector2(-r, 5), "✓", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 12, Color("2a2833"))
+		c.draw_string(NightMapArt.font(13), pos + Vector2(-r, 5), "✓", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color("2a2833"))
 
 
-## 오늘의 목표 자리 (C-320): 동료 구출 → 메인 퀘스트 → 결전 준비 → 고정한 서브. 보이는 곳 하나만 ("" = 없음)
+## 목표 자리 (C-320): 동료 구출 → 메인 퀘스트 → 결전 준비 → 고정한 서브. 보이는 곳 하나만 ("" = 없음)
 func goal_site() -> String:
 	goal_far = false
+	_goal_real = ""
 	for start: String in ["★", "♥", "◆"]:  # ◇ 옆길 · ✦ 이웃 영지 이야기는 목표가 아님 (제 이름표가 있음). 메인이 먼저 (C-325): 못 구한 동료가 남아 있어도 그날의 메인을 가리킴
 		for row: Dictionary in quest_rows():
 			var at: String = String(row.at)
 			if not String(row.text).begins_with(start) or at == "" or at == _night.site or not _night.site_open(at) or not _night.prologue_site(at):
 				continue
 			if _shown(at) or _night.site_marked(at):
+				_goal_real = at
 				return at
 			if _night.way_point(at) != "":  # 아직 안개 속: 가는 길에서 보이는 가장 먼 칸에
 				goal_far = true
+				_goal_real = at
 				return _night.way_point(at)
 	return ""
 
 
-## 처음 가는 길 (NightMapLogic.first_way): 살펴보는 자리 (없으면 오늘의 목표)까지 가 본 길이 없을 때 먼저 누를 옆 칸에 작은 고리
+## 금빛 길이 이어질 자리: 「오늘 밤 갈 곳」에서 고른 길, 없으면 메인 (goal_site)
+func _way_site() -> String:
+	var at: String = NightTodo.picked(_night)
+	if at != "" and (at == _night.site or _main_leads() or not _night.site_open(at) or not quest_rows().any(func(row: Dictionary) -> bool: return String(row.at) == at)):  # 닿았거나 끝난 일: 다시 메인
+		NightTodo.pick(_night, "")
+		at = ""
+	if at == "":
+		return goal_site()
+	goal_far = not (_shown(at) or _night.site_marked(at))
+	_goal_real = at
+	return _night.way_point(at) if goal_far else at
+
+
+## 서장 동안은 메인이 이끎 (다른 길을 못 고름)
+func _main_leads() -> bool:
+	return _run.opening.active() and _run.quests.stage(_night.flags) == 1
+
+
+## 목표 이름표의 글과 작은 ★ 자리
+func _sync_goal_name() -> void:
+	_goal_name = ""
+	_goal_lane = false
+	_star_sites = []
+	var picked: String = NightTodo.picked(_night)
+	for row: Dictionary in quest_rows():
+		var at: String = String(row.at)
+		if at == "":
+			continue
+		if _goal_name == "" and at == _goal_real:
+			_goal_name = ("★ " if String(row.kind) == "main" else "") + String(row.name)
+			_goal_lane = String(row.kind) == "lane" and _shown(at)
+		if String(row.kind) == "left" or (String(row.kind) == "main" and picked != ""):
+			_star_sites.append(at)
+	if _goal_arrow != null:
+		_goal_arrow.text = "고른 길" if picked != "" else "★ 메인"
+
+
+## 「오늘 밤 갈 곳」 카드를 누름: 그곳이 고른 길이 됨 (메인 카드 = 메인으로 되돌림). 지도가 그 자리를 잠깐 보여 줌
+func _choose_way(card: Dictionary) -> void:
+	var at: String = String(card.at)
+	NightTodo.see(_night)
+	if String(card.kind) == "main":
+		NightTodo.pick(_night, "")
+	elif at != _night.site and not _main_leads():
+		if _night.guide_way(at).is_empty():
+			var why: String = _night.move_block_reason(at)
+			_add_log("%s: %s" % [String(card.title), why if why != "" and not why.begins_with("먼 자리") else "아직 길이 막혀 있습니다"])
+		else:
+			NightTodo.pick(_night, at)
+	_refresh()
+	show_site(at)
+
+
+## 길 안내를 그리나: 미리보기 · 가리키는 중 · 살펴보는 중엔 그쪽 길이 먼저
+func _guide_on() -> bool:
+	return not _guide.is_empty() and not _view_only and not _tour_on and not _night.returned and _preview_to == ""
+
+
+## 고른 길 (없으면 메인)의 자리까지 금빛 길 (보이는 데까지)
+func _draw_guide(c: Control) -> void:
+	if not _guide_on():
+		return
+	var p: Array = _guide.path
+	var way: Array[Array] = []
+	for i in p.size() - 1:
+		var a: String = String(p[i])
+		var b: String = String(p[i + 1])
+		if not (_shown(a) and _shown(b)) or maxi(_pass_of(a), _pass_of(b)) >= 0:
+			continue
+		var ends: PackedVector2Array = _road_ends(a, b)
+		_draw_soft_line(c, ends, _bend(a, b) * _span(), _road_width(a, b) + 12.0 * _by_zoom(ZOOM_ROAD))
+		way.append([ends[0], ends[1], NightMapArt.GUIDE, _road_width(a, b) + ROAD_NEAR * _by_zoom(ZOOM_ROAD), false, _bend(a, b) * _span()])
+	_draw_roads(c, way)
+
+
+## 금빛 길 둘레의 옅은 빛
+func _draw_soft_line(c: Control, ends: PackedVector2Array, off: Vector2, wide: float) -> void:
+	var points := PackedVector2Array()
+	for i in 9:
+		points.append(_bent(ends[0], ends[1], off, i / 8.0))
+	c.draw_polyline(points, Color(NightMapArt.GUIDE, 0.22), wide)
+
+
+## 금빛 길 위를 목표 쪽으로 흐르는 화살 (가벼운 겹)
+func _draw_guide_steps(c: Control) -> void:
+	if not _guide_on() or _fly_to != "":
+		return
+	var p: Array = _guide.path
+	var k: float = _by_zoom(ZOOM_ROAD)
+	for i in p.size() - 1:
+		var a: String = String(p[i])
+		var b: String = String(p[i + 1])
+		if not (_shown(a) and _shown(b)):
+			break
+		var ends: PackedVector2Array = _road_ends(a, b)
+		var off: Vector2 = _bend(a, b) * _span()
+		var long: float = ends[0].distance_to(ends[1])
+		var gap: float = 42.0 * k
+		var r: float = _radius() + 6.0
+		var at: float = r + fmod(_goal_clock / 1.6, 1.0) * gap
+		while at < long - r:
+			var here: Vector2 = _bent(ends[0], ends[1], off, at / long)
+			var way: Vector2 = (_bent(ends[0], ends[1], off, minf(at + 4.0, long) / long) - here).normalized()
+			var side: Vector2 = way.orthogonal()
+			c.draw_polyline(PackedVector2Array([here - way * 4.0 * k + side * 4.0 * k, here + way * 3.0 * k, here - way * 4.0 * k - side * 4.0 * k]), Color(0.5, 0.26, 0.04, 0.85), maxf(2.0 * k, 1.5))
+			at += gap
+
+
+## 처음 가는 길 (NightMapLogic.first_way): 살펴보는 자리 (없으면 목표)까지 가 본 길이 없을 때 먼저 누를 옆 칸에 작은 고리
 func _draw_first_step(c: Control) -> void:
 	if _fly_to != "" or _tour_on or _night.returned:
 		return
@@ -2796,7 +3354,7 @@ func _draw_first_step(c: Control) -> void:
 	c.draw_arc(_site_pos(next), _radius() + (2.0 if _full_map else 6.0) + wave * 4.0, 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave * 0.6), 2.0)
 
 
-## 오늘의 목표 (C-320): 하나만 뛰는 고리와 이름표
+## 목표 (C-320): 하나만 뛰는 고리와 이름표
 func _draw_lamp_pins(c: Control) -> void:
 	for id: String in _night.pins:  # 2막: 아직 안 훔친 이웃의 등
 		if String(_night.pins[id].kind) != "lamp" or _night.pin_at(id).is_empty():
@@ -2812,15 +3370,12 @@ func _draw_goal(c: Control) -> void:
 	if not _goal_shown():
 		return
 	var pos: Vector2 = _site_pos(_goal_at)
-	var wave: float = _goal_clock / 1.6
-	var r: float = _radius() + (5.0 if _full_map else 9.0)
-	c.draw_arc(pos, r, 0, TAU, 32, NightMapArt.RING, 2.0)
-	c.draw_arc(pos, r + wave * (8.0 if _full_map else 16.0), 0, TAU, 32, Color(NightMapArt.RING, 1.0 - wave), 2.0)
+	c.draw_arc(pos, _radius() + (5.0 if _full_map else 9.0), 0, TAU, 32, NightMapArt.RING, 2.0)  # 퍼지는 고리는 draw_pulse
 	var box: Rect2 = _goal_box()
 	if not map_rect.encloses(box):
 		return
 	c.draw_style_box(MoonTheme.box(Color(MoonTheme.PARCH2, 0.92), NightMapArt.RING, 1, 0), box)
-	c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 16), GOAL_WAY_TEXT if goal_far else GOAL_TEXT, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, NightMapArt.RING)
+	c.draw_string(NightMapArt.font(15), box.position + Vector2(0, 16), _goal_text(), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 15, NightMapArt.RING)
 
 
 ## 전체 지도: 그림의 네 변을 어둠으로 흐려 양옆 땅과 이어지게
@@ -2841,8 +3396,38 @@ func _draw_map_edge(c: Control) -> void:
 
 ## 확대 단계 이름 칸의 폭
 const ZOOM_NAME_W: float = 76.0
-const GOAL_TEXT: String = "오늘의 목표"
-const GOAL_WAY_TEXT: String = "목표는 이쪽"
+## 목표 이름표의 글 (_fill_quests가 정함): 「★ 메인 퀘스트 제목」 또는 고른 곳의 이름
+var _goal_name: String = ""
+## 고른 곳에 옆길 이름표 (이름 · 보상)가 따로 있음
+var _goal_lane: bool = false
+## 작은 ★을 붙일 자리: 아직 남은 메인 (다른 길을 고른 동안에는 지금 메인도)
+var _star_sites: Array[String] = []
+
+
+func _goal_text() -> String:
+	if _goal_lane and not _full_map:
+		return "고른 길"
+	return _goal_name + " · 이쪽" if goal_far else _goal_name
+
+
+## 남은 메인 퀘스트의 자리: 오른쪽 위의 작은 ★
+func _draw_stars(c: Control) -> void:
+	for at: String in _star_sites:
+		if at == _goal_at or not (_shown(at) or _night.site_marked(at)):
+			continue
+		var half: float = 8.0 if _full_map else 11.0
+		var pos: Vector2 = (_site_pos(at) + Vector2(_radius() + half * 0.4, -_radius() - half * 0.4)).round()
+		c.draw_circle(pos, half + 2.0, NightMapArt.INK)
+		c.draw_circle(pos, half, Color("5a4520"))
+		var star := PackedVector2Array()
+		for i in 10:
+			star.append(pos + Vector2.UP.rotated(TAU * i / 10.0) * half * (0.85 if i % 2 == 0 else 0.38))
+		c.draw_colored_polygon(star, NightMapArt.GUIDE)
+
+
+## 목표의 진짜 자리 (안개 속일 수도, goal_site가 같이 정함) · 거기까지의 길 (NightMapLogic.guide_way, {} = 없음)
+var _goal_real: String = ""
+var _guide: Dictionary = {}
 ## 목표가 아직 안개 속이라 길목을 가리키는 중
 var goal_far: bool = false
 
@@ -2851,11 +3436,11 @@ func _goal_shown() -> bool:
 	return _goal_at != "" and _goal_at != _night.site and not _tour_on and not _night.returned
 
 
-## 「오늘의 목표」 이름표 칸
+## 목표 이름표 칸
 func _goal_box() -> Rect2:
 	var pos: Vector2 = _site_pos(_goal_at)
 	var r: float = _radius() + (5.0 if _full_map else 9.0)
-	var width: float = ceilf(NightMapArt.font(15).get_string_size(GOAL_WAY_TEXT if goal_far else GOAL_TEXT, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 12.0
+	var width: float = ceilf(NightMapArt.font(15).get_string_size(_goal_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x) + 12.0
 	var below: bool = _night.pin_at(_goal_at).has("oath_rescue") or _night.strong_state(_goal_at) == "open"  # 위에 얼굴 · 왕관이 있으면 아래로
 	var box := Rect2((pos + Vector2(-width / 2.0, r + 6.0 if below else -r - 24.0)).round(), Vector2(width, 22))
 	if below and _night.site_marked(_goal_at):  # 이름표 아래로
@@ -2879,7 +3464,7 @@ func _draw_lord(c: Control) -> void:
 
 
 ## 꺾은선 위 0~1 지점
-static func _along(points: PackedVector2Array, t: float) -> Vector2:
+static func _along(points: PackedVector2Array, t: float, bends: PackedVector2Array = PackedVector2Array()) -> Vector2:
 	var total: float = 0.0
 	for i in points.size() - 1:
 		total += points[i].distance_to(points[i + 1])
@@ -2887,7 +3472,7 @@ static func _along(points: PackedVector2Array, t: float) -> Vector2:
 	for i in points.size() - 1:
 		var seg: float = points[i].distance_to(points[i + 1])
 		if want <= seg or i == points.size() - 2:
-			return points[i].lerp(points[i + 1], clampf(want / maxf(seg, 0.001), 0.0, 1.0))
+			return _bent(points[i], points[i + 1], bends[i] if i < bends.size() else Vector2.ZERO, clampf(want / maxf(seg, 0.00001), 0.0, 1.0))
 		want -= seg
 	return points[-1]
 
@@ -2917,6 +3502,8 @@ func _build_ui() -> void:
 	add_child(_mask)
 	_open_mask = NightMapArt.Mask.new()
 	add_child(_open_mask)
+	_range = NightMapArt.RangeMask.new()
+	add_child(_range)
 	_clouds = NightClouds.new()
 	_clouds.stepped.connect(_paint_clouds)
 	_clouds.settled.connect(_clouds_settled)
@@ -2944,6 +3531,16 @@ func _build_ui() -> void:
 		fresh.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(fresh)
 		_fresh_views.append(fresh)
+	_pulse_view = PulseView.new()
+	_pulse_view.name = "PulseView"
+	_pulse_view.scene = self
+	_pulse_view.clip_contents = true
+	_pulse_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_pulse_view)
+	_goal_arrow = GoalArrow.new()
+	_goal_arrow.visible = false
+	_goal_arrow.pressed.connect(func() -> void: show_site(_goal_real))
+	add_child(_goal_arrow)
 	_build_lord_card()
 	_build_clock()
 	_build_quests()
@@ -2967,7 +3564,7 @@ func _build_ui() -> void:
 	_level_badge.size = _level_badge.custom_minimum_size
 	add_child(_level_badge)
 	# 레벨 패 바로 위: 확대 줄 [-] [+] 단계 이름 [내 자리] (C-309)
-	var zoom_tip: String = "휠로도 확대 · 축소, WASD · 오른쪽 끌기 = 옮겨 보기"
+	var zoom_tip: String = "휠로도 확대 · 축소, 끌기 · WASD = 옮겨 보기"
 	_zoom_out = _zoom_button("ZoomOut", "-", zoom_tip, func() -> void:
 		if not _view_locked():
 			_set_zoom(_zoom_step + 1))
@@ -3083,10 +3680,18 @@ func _build_quests() -> void:
 	_quest_button.name = "QuestButton"
 	_quest_button.toggle_mode = true
 	_quest_button.focus_mode = Control.FOCUS_NONE
-	_quest_button.custom_minimum_size = Vector2(96, 30)
+	_quest_button.custom_minimum_size = Vector2(0, 30)
+	_quest_button.clip_text = true
+	_quest_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_quest_button.visible = false
-	_quest_button.toggled.connect(func(_on: bool) -> void: _refresh())
+	_quest_button.toggled.connect(_toggle_todo)
 	add_child(_quest_button)
+	_pin_fold = Button.new()
+	_pin_fold.name = "PinFold"
+	_pin_fold.focus_mode = Control.FOCUS_NONE
+	_pin_fold.visible = false
+	_pin_fold.pressed.connect(_toggle_pin)
+	add_child(_pin_fold)
 	var side := VBoxContainer.new()
 	side.name = "SidePanels"
 	_side_panels = side
@@ -3094,23 +3699,10 @@ func _build_quests() -> void:
 	side.add_theme_constant_override("separation", 6)
 	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(side)
-	_quest_panel = _panel(0.9)
-	_quest_panel.name = "QuestPanel"
-	_quest_panel.visible = false
-	side.add_child(_quest_panel)
-	_quests = VBoxContainer.new()
-	_quests.name = "NightQuests"
-	_quests.custom_minimum_size = Vector2(286, 0)
-	_quests.add_theme_constant_override("separation", 2)
-	_quests.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var quest_row := HBoxContainer.new()
-	quest_row.add_theme_constant_override("separation", 8)
-	quest_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_quest_panel.add_child(quest_row)
-	var scroll_icon: TextureRect = _glyph_rect("scroll")
-	scroll_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	quest_row.add_child(scroll_icon)
-	quest_row.add_child(_quests)
+	side.minimum_size_changed.connect(side.reset_size)
+	_todo = NightTodo.new()
+	_todo.chosen.connect(_choose_way)
+	side.add_child(_todo)
 	_pin_panel = _panel(0.94)
 	_pin_panel.name = "PinPanel"
 	_pin_panel.visible = false
@@ -3119,7 +3711,14 @@ func _build_quests() -> void:
 	_pin_box.name = "PinBox"
 	_pin_box.custom_minimum_size = Vector2(306, 0)
 	_pin_box.add_theme_constant_override("separation", 6)
-	_pin_panel.add_child(_pin_box)
+	_pin_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_pin_scroll = ScrollContainer.new()
+	_pin_scroll.name = "PinScroll"
+	_pin_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_pin_scroll.add_child(_pin_box)
+	_pin_panel.add_child(_pin_scroll)
+	_pin_box.minimum_size_changed.connect(_fit_pin)
+	_pin_panel.visibility_changed.connect(_sync_todo)
 
 
 ## 오른쪽 아래 [귀환 n분] · 그 위 줄 (시체 꾸미기)
@@ -3214,11 +3813,10 @@ func _build_log() -> void:
 ## 창 크기에 맞춰 지도와 구석에 붙는 것들을 놓음 (C-268). 시계 알약 · 아래 버튼 줄은 _refresh가 놓음
 func _place_ui() -> void:
 	map_rect = Rect2(Vector2.ZERO, get_viewport_rect().size.max(BASE_SIZE))
-	for view: Control in [_ground_clip, _map_view] + _fresh_views:
+	for view: Control in [_ground_clip, _map_view, _pulse_view] + _fresh_views:
 		view.position = map_rect.position
 		view.size = map_rect.size
-	_quest_button.position = Vector2(map_rect.end.x - 10 - 96, 8)
-	_side_panels.position = Vector2(map_rect.end.x - 10 - 330, 46)
+	_side_panels.position = Vector2(map_rect.end.x - 10 - 330, SIDE_TOP)
 	_place_toast()
 	_log_panel.position = Vector2(map_rect.end.x - 16 - 548, map_rect.end.y - 90 - 330)
 	_menu_button.position = Vector2(map_rect.end.x - 10 - 36 - 42, map_rect.end.y - 10 - 36)
@@ -3312,7 +3910,7 @@ func _ask_link(leave: Callable) -> bool:
 	return true
 
 
-## [귀환] · R · 성 누르기 → 확인 창 (C-071 ⑧): 도착 시각 · 안 간 곳. by_castle = 지도의 성을 눌렀을 때만 포탈로 가는 줄이 붙음
+## [귀환] · R · 성 누르기 → 확인 창 (C-071 ⑧): 도착 시각. by_castle = 지도의 성을 눌렀을 때만 포탈로 가는 줄이 붙음
 func _go_home(by_castle: bool = false) -> void:
 	_close_instant()
 	if _fly_to != "" or _night.returned or _night.is_waiting_battle() or ConfirmBox.is_open():
@@ -3331,9 +3929,6 @@ func _go_home(by_castle: bool = false) -> void:
 		var town: String = String(_night.map.site(at).name)
 		notes.append("%s의 포탈을 지나 바로 성으로 갑니다" % town if at == _night.site else "%s까지 간 뒤 그 마을의 포탈로 성에 갑니다" % town)
 	notes.append("도착 %s · 남은 밤은 빨리 감습니다" % _night.clock_text(_night.minutes + _night.home_minutes()))
-	var left: int = _night.places_left()
-	if left > 0:
-		notes.append("아직 갈 수 있는 곳 %d곳" % left)
 	if _night.home_late():
 		notes.append("🌅 " + _night.late_note(_night.minutes + _night.home_minutes()))
 	var walk: Button = _portal_walk_button() if by_castle else null
@@ -3405,10 +4000,12 @@ func _refresh() -> void:
 	if _fear.visible:
 		_fear.show_town(_run.territory)
 	_level_badge.show_run(_run)
-	_fill_quests()
 	var cam_was: Vector2 = _clamped(_cam_at())
-	_goal_at = goal_site()
+	_goal_at = _way_site()
+	_sync_goal_name()
+	_guide = _night.guide_way(_goal_real) if _goal_real != "" else {}
 	_goal_next = String(_night.first_way(_goal_at).get("next", "")) if _goal_at != "" else ""
+	_fill_quests()
 	if not _look_on and not _tour_on and _fly_to == "" and is_instance_valid(_ground):  # 목표 칸이 바뀌어 지도가 밀릴 때도 미끄러지듯
 		_cam_off += cam_was - _clamped(_cam_at())
 	for at: String in _vis:  # 처음 ⚔ 조우 핀이 보임 (C-141)
@@ -3468,7 +4065,7 @@ func quest_lines() -> String:
 	return "\n".join(quest_rows().map(func(r: Dictionary) -> String: return String(r.text)))
 
 
-## [{text, at}] at = 누르면 보여 줄 자리 ("" = 없음)
+## [{text, at, kind, name, gain?, note?, wait?}] at = 누르면 갈 자리 ("" = 없음) · kind = NightTodo 묶음 · name = 제목만 · gain = 얻는 것
 func quest_rows() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if _run == null or _run.territory == null or _run.quests == null:
@@ -3488,69 +4085,282 @@ func quest_rows() -> Array[Dictionary]:
 					main_at = at
 		if bool(star.get("wait", false)):  # 할 일을 끝냈으면 더 사냥할 까닭을 (QuestLog.wait_line)
 			main = q.wait_line(main, _night.loot, _night.sus.spy and not _night.sus.fought.has("east"))
-		out.append({"text": "★ " + main, "at": main_at})
+		out.append({"text": "★ " + main, "at": main_at, "wait": bool(star.get("wait", false)), "kind": "main", "name": _main_name(main, star)})
 	for info: Dictionary in _night.oath_rescues:  # 동료 구출 (C-259)
 		if String(_night.pin_at(String(info.site)).get("oath_rescue", "")) != "" and String(info.named) != star_who:
-			out.append({"text": "♥ %s 구하기 (%s쪽)" % [String(info.name), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(String(info.site)), {}) as Dictionary).get("name", "")).left(1)], "at": String(info.site)})
+			out.append({"text": "♥ %s 구하기 (%s쪽)" % [String(info.name), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(String(info.site)), {}) as Dictionary).get("name", "")).left(1)], "at": String(info.site), "kind": "rescue", "name": "%s 구하기" % String(info.name)})
 	var lanes: Dictionary = _night.pins_maker.lanes()
 	for at: String in lanes:  # 오늘 밤의 옆길 둘
-		out.append({"text": "◇ %s — %s (%s쪽)" % [String(lanes[at].name), String(lanes[at].text), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)], "at": at})
+		out.append({"text": "◇ %s — %s (%s쪽)" % [String(lanes[at].name), String(lanes[at].text), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)], "at": at, "kind": "lane", "name": String(lanes[at].name), "gain": String(lanes[at].text)})
 	for at: String in _night.pins:  # 결전 준비 (C-260)
 		if (_night.pins[at] as Dictionary).has("prep") and not bool((_night.pins[at] as Dictionary).get("done", false)) and not (String(star.get("id", "")) == "c2c" and String(_night.pins[at].prep) == "powder"):
-			out.append({"text": "◆ %s: %s (%s쪽)" % ["결전 준비" if String(_night.pins[at].prep) == "powder" else "옆길", String(_night.pins[at].title), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)], "at": at})
-	var shown: Array[String] = q.pinned_ids()
+			out.append({"text": "◆ %s: %s (%s쪽)" % ["결전 준비" if String(_night.pins[at].prep) == "powder" else "옆길", String(_night.pins[at].title), String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)], "at": at, "kind": "prep", "name": String(_night.pins[at].title), "gain": "결전 준비" if String(_night.pins[at].prep) == "powder" else ""})
+	for errand: Dictionary in _night.quests.rows:  # 받은 의뢰: 접어 두어도 보임
+		var places: Array[String] = _night.quests.sites(errand) if not _night.quests.done(errand) else ([] as Array[String])  # 괄호가 없으면 as가 식 전체에 걸림
+		var asked: QuestData = QuestBoard.data(String(errand.id).trim_prefix("sq_b_"))  # 게시판 의뢰가 아니면 (동료의 부탁) null
+		out.append({"text": "✦ " + _night.quests.line(errand), "at": places[0] if not places.is_empty() else "", "note": _night.quests.where(errand), "kind": "errand", "name": _night.quests.line(errand), "gain": QuestBoard.reward_text(asked) if asked != null else ""})
+	var shown: Array[String] = q.pinned_ids().filter(func(id: String) -> bool: return not _is_errand(id))
 	for id: String in q.active_ids():
-		if not shown.has(id):
+		if not shown.has(id) and not _is_errand(id):
 			shown.append(id)
 	for id: String in shown:
 		var sites: Array[String] = _side_sites(id)
-		out.append({"text": _side_line(id), "at": sites[0] if not sites.is_empty() else ""})
+		out.append({"text": _side_line(id), "at": sites[0] if not sites.is_empty() else "", "kind": "side" if not sites.is_empty() else "know", "name": _side_line(id).trim_prefix("✦ ")})
 	var threat: Dictionary = q.threat()
 	if not threat.is_empty():
-		out.append({"text": String(threat.text), "at": ""})
+		out.append({"text": String(threat.text), "at": "", "kind": "know", "name": String(threat.text)})
 	if _run.baron_front.baron_text() != "" and String(threat.get("kind", "")) != "baron":  # 남작군 ⚑ (C-134)
-		out.append({"text": "⚑ " + _run.baron_front.baron_text() + ("" if _run.baron_front.baron_waiting(_night.day) else " — 오늘 밤 영지를 넓히면 멈춤"), "at": ""})
+		out.append({"text": "⚑ " + _run.baron_front.baron_text() + ("" if _run.baron_front.baron_waiting(_night.day) else " — 오늘 밤 영지를 넓히면 멈춤"), "at": "", "kind": "know", "name": "⚑ " + _run.baron_front.baron_text()})
+	var left: int = 1 if main != "" else 0  # 아직 남은 메인 (자리가 있고 위에 안 나온 것만): ★ 바로 아래
+	for row: Dictionary in q.main_leftovers(_night.flags, true):
+		var at: String = String(row.get("at", ""))
+		if bool(row.opening) or at == "" or out.any(func(r: Dictionary) -> bool: return String(r.at) == at):
+			continue
+		out.insert(left, {"text": "남은 메인 · %s — %s" % [String(row.title), String(row.goal)], "at": at, "kind": "left", "name": String(row.title)})
+		left += 1
 	return out
 
 
-## 할 일 판 (C-308): 평소에는 큰 목표 한 줄, 「할 일 n」 단추로 접고 폄. 줄을 누르면 지도가 그 자리로
+## ★ 줄의 제목만 (「장부에 오르기」). 오늘 할 일을 끝냈으면 그 말
+func _main_name(line: String, star: Dictionary) -> String:
+	if bool(star.get("wait", false)):
+		return "오늘 할 일 끝"
+	return String(star.get("title", "")) if String(star.get("title", "")) != "" else line.get_slice(" — ", 0).trim_prefix("서장 · ")
+
+
+## 밤 의뢰 줄로 이미 나온 일인가
+func _is_errand(id: String) -> bool:
+	return _night.quests.rows.any(func(row: Dictionary) -> bool: return String(row.id) == id)
+
+
+const SIDE_TOP: float = 44.0
+## 접은 「오늘 밤 갈 곳」 단추의 너비
+const FOLDED: float = 34.0
+
+
+## 오른쪽 위 「오늘 밤 갈 곳」: 접으면 작은 네모 단추 하나 (제목 · 어느 쪽 몇 칸은 마우스를 올리면), 펴면 카드 목록
 func _fill_quests() -> void:
+	_sync_errands()
 	var rows: Array[Dictionary] = quest_rows()
 	var urgent: bool = rows.any(func(r: Dictionary) -> bool: return String(r.text).begins_with("⚠"))
-	_quest_button.visible = rows.size() > 1
-	_quest_button.text = "할 일 %d %s" % [rows.size(), "▲" if _quest_button.button_pressed else "▼"]
-	_quest_button.tooltip_text = "누르면 접습니다" if _quest_button.button_pressed else "누르면 모두 봅니다" + (" (급한 일이 있습니다)" if urgent else "")
-	_quest_button.add_theme_color_override("font_color", Color(1.0, 0.5, 0.45) if urgent and not _quest_button.button_pressed else MoonTheme.SILVER_HI)
-	_side_panels.position.y = 44.0 if _quest_button.visible else 8.0
-	_quest_panel.visible = not rows.is_empty()
-	for c: Node in _quests.get_children():
-		_quests.remove_child(c)
-		c.queue_free()
-	for i in rows.size() if _quest_button.button_pressed else mini(rows.size(), 1):
+	_quest_button.visible = not rows.is_empty()
+	_quest_button.set_meta("urgent", urgent)
+	_quest_button.add_theme_color_override("font_color", Color(1.0, 0.5, 0.45) if urgent else MoonTheme.SILVER_HI)
+	_sync_todo()
+
+
+## 접힘 · 펴짐을 지금 사정에 맞춤: 핀 창이 떠 있으면 접힘, 밤 시작엔 펴지고 하나 고르거나 첫 이동에서 접힘 (직접 접고 편 것이 먼저)
+func _sync_todo() -> void:
+	if _todo == null or _night == null or not is_inside_tree():
+		return
+	var rows: Array[Dictionary] = quest_rows()
+	var pin_up: bool = _pin_panel.visible or _todo_over or _pin_folded
+	var open: bool = not rows.is_empty() and (_todo_over if pin_up else NightTodo.wants_open(_night, _night.minutes == 0 and _fly_to == ""))
+	_quest_button.set_pressed_no_signal(open)
+	_quest_button.text = "접기 ▲" if open else ("!" if bool(_quest_button.get_meta("urgent", false)) else "★")
+	_quest_button.tooltip_text = "오늘 밤 갈 곳을 접습니다" if open else "오늘 밤 갈 곳: %s\n누르면 펼칩니다" % _todo_head(rows)
+	var wide: float = 90.0 if open else FOLDED
+	_quest_button.size = Vector2(wide, 30)
+	_quest_button.position = Vector2(map_rect.end.x - 10 - wide, 8)
+	_pin_fold.visible = _pin_folded or (_pin_panel.visible and not _pin_panel.top_level)
+	_pin_fold.text = "창 ▼" if _pin_folded else "창 접기 ▲"
+	_pin_fold.tooltip_text = "접어 둔 창을 다시 폅니다" if _pin_folded else "이 창을 접고 뒤의 지도를 봅니다"
+	_pin_fold.size = Vector2(56.0 if _pin_folded else 100.0, 30)
+	_pin_fold.position = Vector2((_quest_button.position.x - 6.0 if _quest_button.visible else map_rect.end.x - 10.0) - _pin_fold.size.x, 8)
+	_todo.visible = open
+	_todo.set_tallest(_side_room())
+	if open:
+		_todo.show_cards(_todo_cards(rows))
+
+
+func _toggle_todo(on: bool) -> void:
+	if _pin_panel.visible or _todo_over or _pin_folded:  # 마을 창 위에서는 잠깐만 바꿔 봄
+		_todo_over = on
+		_pin_panel.visible = not on and not _pin_folded
+	else:
+		NightTodo.fold = NightTodo.Fold.OPEN if on else NightTodo.Fold.CLOSED
+	_sync_todo()
+	_redraw()
+
+
+## 오른쪽 핀 창을 접고 폄: 접으면 오른쪽 위 지도가 드러나 누를 수 있음
+func _toggle_pin() -> void:
+	_pin_folded = not _pin_folded
+	_todo_over = false
+	_pin_panel.visible = not _pin_folded
+	_sync_todo()
+	_redraw()
+
+
+## 오른쪽 판의 안쪽이 쓸 수 있는 높이: [귀환] 단추 위까지 (판 테두리를 뺌)
+func _side_room() -> float:
+	return map_rect.end.y - 8.0 - maxf(_bar.size.y, 108.0) - 10.0 - SIDE_TOP - 18.0
+
+
+func _fit_pin() -> void:
+	NightTodo.fit_scroll(_pin_scroll, _pin_box, INF if _pin_panel.top_level else _side_room())
+
+
+## 접힌 한 줄: 지금 가는 곳의 이름 · 어느 쪽 몇 칸
+func _todo_head(rows: Array[Dictionary]) -> String:
+	var at: String = NightTodo.picked(_night)
+	var row: Dictionary = {} if rows.is_empty() else rows[0]
+	for r: Dictionary in rows:
+		if at != "" and String(r.at) == at:
+			row = r
+			break
+	if row.is_empty():
+		return ""
+	var title: String = ("★ " if String(row.kind) == "main" else "") + String(row.name)
+	var way: String = _way_short(String(row.at))
+	return title if way == "" or bool(row.get("wait", false)) else "%s · %s" % [title, way]
+
+
+## 「남쪽 4칸」 · 「여기」 ("" = 자리 없음)
+func _way_short(at: String) -> String:
+	if at == "":
+		return ""
+	if at == _night.site:
+		return "여기"
+	var way: Dictionary = _night.guide_way(at)
+	var land: String = String(((NightMapData.REALMS as Dictionary).get(_night.site_realm(at), {}) as Dictionary).get("name", "")).left(1)
+	var side: String = "성" if at == _night.castle() else land + "쪽"
+	return side if way.is_empty() else "%s %d칸" % [side, (way.path as Array).size() - 1]
+
+
+func _todo_cards(rows: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var picked: String = NightTodo.picked(_night)
+	for i in rows.size():
 		var row: Dictionary = rows[i]
-		var b := Button.new()
-		b.name = "QuestRow%d" % i
-		b.text = String(row.text)
-		b.flat = true
-		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(286, 0)
-		for look: String in ["normal", "hover", "pressed", "disabled"]:
-			var style := StyleBoxFlat.new()
-			style.bg_color = Color(1, 1, 1, 0.1) if look == "hover" else Color(0, 0, 0, 0)
-			style.set_content_margin_all(2.0)
-			b.add_theme_stylebox_override(look, style)
-		for look: String in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]:
-			b.add_theme_color_override(look, Color("f3e3b8"))
-		if String(row.at) == "":
-			b.disabled = true
-			b.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		else:
-			b.tooltip_text = "누르면 지도에서 보여 줍니다"
-			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-			b.pressed.connect(show_site.bind(String(row.at)))
-		_quests.add_child(b)
+		var at: String = String(row.at)
+		var lines: Array[Array] = []
+		if String(row.kind) in ["main", "left"]:
+			var goal: String = String(row.text).get_slice(" — ", 1) if String(row.text).contains(" — ") else (String(row.text).trim_prefix("★ ") if bool(row.get("wait", false)) else "")
+			if goal != "":
+				lines.append(["QuestGoal", goal, MoonTheme.SILVER_HI])
+		if String(row.kind) == "main":
+			for line: Array in _guide_lines(row):
+				lines.append(["GuideLine", line[0], line[1]])
+		elif at != "":
+			lines.append(_way_line(at))
+		if String(row.get("note", "")) != "" and at == "":
+			lines.append(["ErrandNote", String(row.note), Color("b9d6a4")])
+		if String(row.get("gain", "")) != "":
+			lines.append(["QuestGain", "얻는 것: " + String(row.gain) if String(row.kind) != "prep" else String(row.gain), Color("e8c98a")])
+		out.append({"index": i, "kind": String(row.kind), "title": String(row.name), "lines": lines, "at": at,
+			"on": at != "" and (at == picked if picked != "" else String(row.kind) == "main"),
+			"tip": "누르면 메인 퀘스트로 길이 이어집니다" if String(row.kind) == "main" else "누르면 그리로 길이 이어집니다"})
+	return out
+
+
+## 카드의 길 한 줄: 「남쪽 4칸 · 23:30 도착」 (해 뜬 뒤에 돌아오면 붉게)
+func _way_line(at: String) -> Array:
+	var way: Dictionary = _night.guide_way(at)
+	if at == _night.site:
+		return ["QuestWay", "바로 여기입니다", NightMapArt.GUIDE]
+	if way.is_empty():
+		return ["QuestWay", "%s · 아직 길이 막혀 있습니다" % _way_short(at), NightMapArt.LATE]
+	var words: String = "%s · %s 도착" % [_way_short(at), _night.clock_text(_night.minutes + int(way.minutes))]
+	return ["QuestWay", words + " · 해 뜨기 전에 못 돌아옵니다", NightMapArt.LATE] if bool(way.late) else ["QuestWay", words, SAFE_COLOR]
+
+
+func _small_line(node_name: String, text: String, color: Color) -> Label:
+	var l := Label.new()
+	l.name = node_name
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(286, 0)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	NightMapArt.set_font(l, 15)
+	l.add_theme_color_override("font_color", color)
+	return l
+
+
+const SAFE_COLOR: Color = Color("9fe0b4")
+
+
+## 지금 할 일 아래의 길 안내 [[글, 색]…]: 몇 칸 · 몇 시에 닿나 · 해 뜨기 전에 다녀올 수 있나
+func _guide_lines(row: Dictionary) -> Array[Array]:
+	var out: Array[Array] = []
+	if _night.returned or not String(row.text).begins_with("★"):
+		return out
+	if bool(row.get("wait", false)):
+		out.append(["오늘 할 일 끝. 더 사냥하거나 성으로 돌아가십시오", SAFE_COLOR])
+		return out
+	var at: String = String(row.at)
+	if at == "":
+		return out
+	if at == _night.site:
+		out.append(["바로 여기입니다", NightMapArt.GUIDE])
+		return out
+	var way: Dictionary = _night.guide_way(at)
+	if way.is_empty():
+		var why: String = _night.move_block_reason(at)
+		out.append([why if why != "" and not why.begins_with("먼 자리") else "아직 길이 막혀 있습니다", NightMapArt.LATE])
+		return out
+	out.append(["%d칸 · %s 뒤 %s 도착" % [(way.path as Array).size() - 1, NightMapLogic.duration_text(int(way.minutes)), _night.clock_text(_night.minutes + int(way.minutes))], MoonTheme.SILVER_HI])
+	if bool(way.late):
+		out.append(["지금 가면 해 뜨기 전에 못 돌아옵니다", NightMapArt.LATE])
+	else:
+		out.append(["돌아오면 %s · 해 뜨기 전입니다" % _night.clock_text(_night.minutes + int(way.minutes) + int(way.back)), SAFE_COLOR])
+	return out
+
+
+## 목표가 화면 밖일 때 가장자리의 화살표. 누르면 지도가 그리로 갔다 돌아옴
+var _goal_arrow: GoalArrow
+
+
+class GoalArrow extends Button:
+	var way: Vector2 = Vector2.RIGHT
+
+	func _init() -> void:
+		name = "GoalArrow"
+		text = "★ 메인"
+		focus_mode = Control.FOCUS_NONE
+		custom_minimum_size = Vector2(84, 34)
+		size = custom_minimum_size
+		tooltip_text = "누르면 가려는 자리를 보여 줍니다"
+		NightMapArt.set_font(self, 15)
+		for look: Array in [["normal", MoonTheme.PARCH], ["hover", MoonTheme.BUTTON_ON], ["pressed", MoonTheme.BUTTON_ON]]:
+			add_theme_stylebox_override(look[0], MoonTheme.box(look[1], NightMapArt.GUIDE, 2, 6))
+		for look: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+			add_theme_color_override(look, NightMapArt.GUIDE)
+
+	func _draw() -> void:
+		var half: Vector2 = size / 2.0
+		var edge: float = minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001)) + 5.0
+		var base: Vector2 = half + way * edge
+		var side: Vector2 = way.orthogonal() * 11.0
+		var tip: PackedVector2Array = PackedVector2Array([base + side, base + way * 18.0, base - side])
+		draw_colored_polygon(tip, NightMapArt.GUIDE)
+		tip.append(tip[0])
+		draw_polyline(tip, NightMapArt.INK, 2.0)
+
+
+## 화살표 자리 (프레임마다: 지도를 옮겨 보거나 걷는 동안에도 따라감)
+func _place_goal_arrow() -> void:
+	if _goal_arrow == null:
+		return
+	var on: bool = _goal_real != "" and _goal_real != _night.site and not _full_map and not _tour_on and not _leaving and not _night.returned and not _scene_up()
+	var inner: Rect2 = map_rect.grow_individual(-56.0, -118.0, -56.0, -112.0)
+	var target: Vector2 = _site_pos(_goal_real) if on else Vector2.ZERO
+	on = on and not map_rect.grow(-14.0).has_point(target)
+	_goal_arrow.visible = on
+	if not on:
+		return
+	var mid: Vector2 = map_rect.get_center()
+	var way: Vector2 = (target - mid).normalized()
+	var half: Vector2 = inner.size / 2.0
+	var at: Vector2 = inner.get_center() + way * minf(half.x / maxf(absf(way.x), 0.001), half.y / maxf(absf(way.y), 0.001))
+	var box := Rect2((at - _goal_arrow.size / 2.0).round(), _goal_arrow.size)
+	var side := Rect2(_side_panels.position, _side_panels.size).grow(24.0)
+	if side.intersects(box):  # 오른쪽 위 안내 판을 비킴
+		box.position.x = side.position.x - box.size.x
+	_goal_arrow.position = box.position
+	if not _goal_arrow.way.is_equal_approx(way):
+		_goal_arrow.way = way
+		_goal_arrow.queue_redraw()
 
 
 ## 지도를 그 자리로 옮겨 키우고 금색 고리가 뜀 (C-308). 누르거나 몇 초 지나면 제자리로
@@ -3561,6 +4371,7 @@ func show_site(at: String) -> void:
 	_tour_zoom = _span() / BASE_SIZE.y
 	_tour_lift = 0.0
 	var home_zoom: float = _tour_zoom
+	var back: Vector2 = _tour_at  # 보던 곳으로 (옮겨 보던 중이면 거기로)
 	_tour_on = true
 	_peek_left = PEEK_SECONDS
 	_tour_marks = []
@@ -3574,36 +4385,17 @@ func show_site(at: String) -> void:
 		return
 	_peek_left = 0.0
 	_tour_marks = []
-	await _tour_move(_home_cam(maxf(BASE_SIZE.y * home_zoom, maxf(map_rect.size.x, map_rect.size.y))), home_zoom, 0.0)
+	await _tour_move(back, home_zoom, 0.0)
 	if not is_inside_tree():
 		return
 	_tour_on = false
 	_redraw()
 
 
-## 서브 한 줄. 게시판 처치 · 구출 의뢰는 오늘 밤 수를 더함
+## 서브 한 줄 (밤에 할 의뢰는 QuestMarks가 따로)
 func _side_line(id: String) -> String:
 	if id == "sq_refugees":
 		return "✦ 쫓기는 피난민 %d명을 감찰 전에 숨기기 (낮에)" % _run.territory.audit.wanted_people().size()
-	if not id.begins_with("sq_b_"):
-		return _run.quests.side_line(id)
-	var board: QuestBoard = _run.territory.quest_board
-	for q: Dictionary in board.active:
-		if "sq_b_" + String(q.id) != id:
-			continue
-		var qd: QuestData = QuestBoard.data(String(q.id))
-		var text: String = board.progress_text(q)
-		if qd.kind == "kill" and not bool(q.ready):
-			var now: int = int(q.progress)
-			var total: int = 0
-			for key: String in qd.need:
-				total += int(qd.need[key])
-				for enemy: String in key.split("|", false):
-					now += int(_night.quest_kills.get(enemy, 0))
-			text = "%d / %d" % [mini(now, total), total]
-		elif qd.kind == "rescue" and not bool(q.ready):
-			text = "%d / %d" % [mini(int(q.progress) + _night.quest_rescued, int(qd.need.get("lost", 1))), int(qd.need.get("lost", 1))]
-		return "✦ 📌 %s%s — %s  %s" % ["👁 " if qd.suspicion else "", qd.title, text, QuestRewards.skulls(qd.grade)]
 	return _run.quests.side_line(id)
 
 

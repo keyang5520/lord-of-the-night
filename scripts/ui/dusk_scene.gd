@@ -209,7 +209,7 @@ func _build_foot(hunters: bool) -> void:
 		var away := Button.new()
 		away.name = "HuntAnyway"
 		away.text = "사냥을 나간다 (영지 무방비)"
-		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · %s · 다음 밤 영주 최대 HP −%d%%%s" % [FearText.gauge(-_run.territory_rules().hunters_scale[0]), _run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 1막이 끝납니다"]
+		away.tooltip_text = "사냥은 평소대로. 귀환하면 하나도 못 막은 결과: 건물 3채까지 부서짐 (방어 시설 먼저) · 영지민이 떠남 · %s · 다음 밤 영주 최대 HP −%d%%%s" % [FearText.gauge(-_run.territory_rules().hunters_scale[0]), _run.territory_rules().hunters_zero_lord_hp_pct, "" if _run.defense.counter_tonight() else " · 교단의 진격이라 이 영지의 이야기가 끝납니다"]
 		away.custom_minimum_size = Vector2(230, 44)
 		away.disabled = _region == ""
 		away.visible = not bool(_run.defense.counter.get("reveal", false))  # 2막 공개의 밤은 사냥이 없음
@@ -344,7 +344,7 @@ func _party_rows(party: Array[UnitData]) -> void:
 ## 지닌 피 고르기 줄: [−] n / 상한 [+] · 창고 피. 기본값 = 지난 밤에 고른 수 (창고가 모자라면 있는 만큼)
 func _carry_row() -> void:
 	var cap: int = _run.carry_cap()
-	var max_blood: int = DarkRules.kept().blood_max
+	var max_blood: int = _run.blood_most()
 	var pick: int = mini(_run.carry_pick, cap)
 	var row := HBoxContainer.new()
 	row.name = "CarryRow"
@@ -352,7 +352,7 @@ func _carry_row() -> void:
 		(func() -> void: GameStore.now.first("first_carry", "CarryRow")).call_deferred()  # 지닌 피 챙기기를 처음 봄 (서장 밤 뒤, C-203 6-1)
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_STOP
-	row.tooltip_text = "전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 그대로, 더 찬 몫은 %d%%만 창고로 (쫓겨 돌아오면 잃음)" % roundi((load("res://data/field/rules.tres") as FieldRules).night_blood_mult * 100.0)
+	row.tooltip_text = "전투에서 영주 스킬에 써요. 어둠 속에서 낚아채면 차고, 귀환하면 챙겨 간 만큼은 낸 값 그대로, 더 번 몫은 절반이 창고로 (쫓겨 돌아오면 잃음)" + ("\n「피 항아리」를 연구하면 %d까지 지닐 수 있어요" % DarkRules.kept().blood_max if max_blood < DarkRules.kept().blood_max else "")
 	var title := Label.new()
 	title.text = "지닌 피"
 	title.add_theme_font_size_override("font_size", 16)
@@ -386,7 +386,7 @@ func _carry_row() -> void:
 		_refresh())
 	row.add_child(more)
 	var stored := Label.new()
-	stored.text = "창고 피 %d에서 가져감\n전투에서 영주 스킬에 씀" % (_run.territory.blood if _run.territory != null else _run.blood)
+	stored.text = "1에 창고 피 %d씩 · 지금 −%d\n창고 피 %d" % [RunState.carry_cost(), pick * RunState.carry_cost(), _run.territory.blood if _run.territory != null else _run.blood]
 	stored.add_theme_font_size_override("font_size", 13)
 	stored.add_theme_color_override("font_color", MoonTheme.INK2)
 	row.add_child(stored)
@@ -517,7 +517,7 @@ func _build_ui() -> void:
 	body.add_child(_party_page)
 	_left = _column(_party_page, 1.9)
 	_right = _column(_party_page, 1.0)
-	var holder := HBoxContainer.new()  # 칙령 제단 (폭 900 그림)은 가운데
+	var holder := HBoxContainer.new()  # 칙령 화면 (폭 1068)은 가운데
 	_altar_page = ScrollContainer.new()
 	_altar_page.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	body.add_child(_altar_page)
@@ -525,7 +525,7 @@ func _build_ui() -> void:
 	holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_altar_page.add_child(holder)
 	_altar = VBoxContainer.new()
-	_altar.custom_minimum_size = Vector2(900, 0)
+	_altar.custom_minimum_size = Vector2(1068, 0)
 	holder.add_child(_altar)
 	_foot = _band(page, MoonTheme.PARCH)
 

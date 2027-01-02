@@ -70,7 +70,7 @@ func _box_text() -> String:
 ## 화면 안의 「Mat_재료」를 눌러 창 글에 words가 있는지 보고 Esc로 닫음
 func _short(where: String, from: Node, id: String, words: String) -> void:
 	var node: Control = from.find_child(id, true, false) as Control
-	if node == null or not node is LinkButton:
+	if node == null or not node is BaseButton:  # 글자 줄 (LinkButton) · 그림 칸 (Button)
 		_check(false, "%s: 누를 재료 %s 없음" % [where, id])
 		return
 	await _press(node)
@@ -146,7 +146,7 @@ func _run() -> void:
 	run.gear_rack.exclusives["h_bram"] = "core"
 	TownWindows.open_smithy(s, "gear")
 	await _frames(4)
-	short = s.smithy_screen.find_children("Mat_*", "LinkButton", true, false)
+	short = s.smithy_screen.find_children("Mat_*", "Button", true, false)
 	_check(not short.is_empty(), "장비 제작: 모자란 재료가 단추 (%d개)" % short.size())
 	if not short.is_empty():
 		await _short("장비 제작", s.smithy_screen, String(short[0].name), "·")

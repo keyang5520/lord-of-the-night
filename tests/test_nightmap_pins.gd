@@ -147,7 +147,7 @@ func _test_twig_ends() -> void:
 	small.pins_maker.place_pins()
 	_stand(small, "w_t2")
 	small.move_to("w_tw2_1")
-	_check(small.pin_at("w_tw2_1").is_empty() and not small.loot.is_empty() and small.flags.has("used:w_tw2_1") and small.minutes == 30, "1칸 끝: 도착하면 바로 작은 보상 (%s) · 한 번 받으면 끝 (C-306)" % [small.loot])
+	_check(small.pin_at("w_tw2_1").is_empty() and not small.loot.is_empty() and small.flags.has("used:w_tw2_1") and small.minutes == 20, "1칸 끝: 도착하면 바로 작은 보상 (%s) · 한 번 받으면 끝 (C-306)" % [small.loot])
 	var small_next: NightMapLogic = _night(7)
 	small_next.flags = small.flags.duplicate()
 	small_next.pins_maker.place_pins()
@@ -216,7 +216,7 @@ func _test_hidden_sites() -> void:
 	_check(bands.size() == 4, "띠마다 하나 이상")
 	var den: String = "h_goblin_den"
 	_stand(night, "e_b0_2_w3")
-	_check(not night.site_visible(den) and not night.can_move(den) and not night.pins.has(den), "단서 없이: 숨은 칸이 안 보이고 (그림자 군주 「안개 없음」이어도) 못 감 · 핀 없음")
+	_check(not night.site_visible(den) and not night.can_move(den) and not night.pins.has(den), "단서 없이: 숨은 칸이 안 보이고 (안개를 꺼도) 못 감 · 핀 없음")
 	_check(not night.road_open({"a": "e_b0_2_w3", "b": den, "kind": "hidden"}), "단서 없이: 숨은 길 닫힘")
 	_check(night.reveal_hidden("goblin_den", "") and night.site_visible(den) and night.can_move(den) and night.pins.has(den) and not night.reveal_hidden("goblin_den"), "단서 하나 → 숨은 칸 · 길이 드러나고 지키는 무리 핀 (다시 얻어도 그대로)")
 	_check(int(night.pins[den].level) == night.site_level(den) + NightMapLogic.HIDDEN_LEVEL_UP, "지키는 무리 = 자리 레벨 +2")
@@ -304,7 +304,7 @@ func _test_small_events() -> void:
 	var before: int = night.loot.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
 	night.move_to("w_t1")
 	var gained: int = night.loot.values().reduce(func(a: int, b: int) -> int: return a + b, 0) - before
-	_check(gained >= 1 and gained <= 2 and (night.loot.has("herb") or night.loot.has("wood")) and night.minutes == 30, "작은 채집: 서쪽 약초 · 나무 +1~2, 시간 안 듦 (이동 30분만)")
+	_check(gained >= 1 and gained <= 2 and (night.loot.has("herb") or night.loot.has("wood")) and night.minutes == 20, "작은 채집: 서쪽 약초 · 나무 +1~2, 시간 안 듦 (이동 20분만)")
 	night.rules.small_chance = "chatter:1"
 	var said: Array[String] = []
 	night.message.connect(func(t: String) -> void: said.append(t))
@@ -431,7 +431,7 @@ func _test_spent_sites() -> void:
 	var loot: Dictionary = night.loot.duplicate()
 	var m: int = night.minutes
 	night.move_to("w_t1")
-	_check(night.site == "w_t1" and night.loot == loot and not night.is_waiting_battle() and night.minutes - m == 15, "끝난 칸에 다시 도착: 작은 일 없음 · 시계만 (지나온 길 15분)")
+	_check(night.site == "w_t1" and night.loot == loot and not night.is_waiting_battle() and night.minutes - m == 10, "끝난 칸에 다시 도착: 작은 일 없음 · 시계만 (지나온 길 10분)")
 	night.move_to("w_t2")
 	_check(night.site == "w_t2", "끝난 칸을 지나 그 너머로")
 	# 다음 밤: 그 자리에 새 핀 없음 · 이긴 사냥터도 · 자동 이동으로 지나감
@@ -831,7 +831,7 @@ func _test_events() -> void:
 	var options: Array[Dictionary] = night.site_work.pin_options()
 	_check(options.size() == 3, "나그네: 마신다 / 조금만 / 지나간다")
 	night.site_work.act("choice:0")
-	_check(night.loot.blood == 10 and night.suspicion == 10 and night.notes.size() == 1 and night.minutes == 40, "마신다: 피 +10 · 내일 의심 +10 · 새벽 세바스 한 줄 · +10분")
+	_check(night.loot.blood == 10 and night.suspicion == 10 and night.notes.size() == 1 and night.minutes == 30, "마신다: 피 +10 · 내일 의심 +10 · 새벽 세바스 한 줄 · +10분")
 	var sip: NightMapLogic = _night(6)
 	sip.pins = {"w_t1": {"kind": "traveler", "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": "traveler", "done": false}}
 	sip.move_to("w_t1")
@@ -875,14 +875,14 @@ func _test_night_blood_third() -> void:
 	_check(is_equal_approx(NightMapLogic.blood_share(), night_blood_default()), "기본값은 규칙 값")
 	var event_pin := func(kind: String, event: String) -> Dictionary:
 		return {"w_t1": {"kind": kind, "site": "w_t1", "battles": [], "level": 1, "enemy_first": [], "index": 0, "event": event, "done": false}}
-	# 반올림은 밤 전체로: 늑대의 피 1도 세 번이면 1
+	# 반올림은 밤 전체로: 늑대의 피 1도 두 번이면 1
 	var steps: Array[int] = []
 	var sum: NightMapLogic = _night(6)
 	for i in 6:
 		var step: int = BattleOutcome.blood_step(sum.blood_full, 1, NightMapLogic.blood_share())
 		sum.site_work.add_loot("blood", step, 1)
 		steps.append(step)
-	_check(steps.max() == 1 and int(sum.loot.blood) == 2 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 2 %s" % str(steps))
+	_check(steps.max() == 1 and int(sum.loot.blood) == 3 and sum.blood_full == 6.0, "피 1씩 여섯 번 = 3 (절반) %s" % str(steps))
 	var copy: NightMapLogic = NightMapLogic.from_dict(JSON.parse_string(JSON.stringify(sum.to_dict())), sum.rules)
 	_check(copy.blood_full == 6.0 and copy.blood_gain(2) == 1, "누적이 중단 저장에 들어감")
 	# 전투: 전투가 아는 값 = 전리품에 들어가는 값

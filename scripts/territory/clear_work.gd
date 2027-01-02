@@ -118,7 +118,7 @@ static func mark_clear(t: TerritoryLogic, pos: Vector2i) -> String:
 	var r: Dictionary = ruin_at(t, pos)
 	var kind: String = "ruin" if not r.is_empty() else t.ground(pos)
 	if kind == "N":
-		return "못 함: " + TerritoryLogic.DARK_FOREST
+		return "못 함: " + t.forest_line(pos)
 	if kind != "ruin" and kind != "F" and kind != "R":
 		return "못 함: 나무 · 돌 · 잔해가 아님"
 	var key: String = clear_key(t, pos)
@@ -241,7 +241,7 @@ static func work_key(item: Dictionary) -> String:
 	return "site:%d" % int(item.b.uid) if item.kind == "site" else String(item.job.key)
 
 
-## 공사 줄을 이 순서로 다시 세움 (공사 줄 ▲ ▼). keys에 없는 일은 순서대로 맨 뒤.
+## 공사 줄을 이 순서로 다시 세움 (공사 줄 「맨 위로」). keys에 없는 일은 순서대로 맨 뒤.
 ## 예비 현장끼리 앞뒤가 바뀌면 재료를 먼저 쓰는 차례도 바뀌므로 바로 다시 정산
 static func set_work_order(t: TerritoryLogic, keys: Array[String]) -> void:
 	var by_key: Dictionary = {}
@@ -304,6 +304,17 @@ static func open_land(t: TerritoryLogic) -> void:
 	t.ground_rebuild = true
 	if t.logistics != null:
 		t.logistics.dirty = true
+
+
+## 2막에 얻은 땅 쪽 숲을 엶 (한 번 열린 쪽은 안 닫힘). 새로 열린 쪽들
+static func open_sides(t: TerritoryLogic, sides: Array) -> Array[String]:
+	var fresh: Array[String] = []
+	for side: String in TerritoryMapData.SIDES:
+		if sides.has(side) and not t.map.open_sides.has(side):
+			t.map.open_sides.append(side)
+			fresh.append(side)
+	open_land(t)
+	return fresh
 
 
 ## 두 칸 사이 직선 (가로 · 세로 중 긴 쪽, 누른 칸에서 시작)

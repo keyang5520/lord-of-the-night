@@ -154,7 +154,10 @@ func _close_territory_window(scene: Node) -> bool:
 				await _frames(2)
 				break
 		var bonds: Array[Button] = _buttons(scene.cutscene).filter(func(b: Button) -> bool: return String(b.name).begins_with("Prep_bond_"))
-		(bonds[0] if not bonds.is_empty() else scene.cutscene.find_child("PrepLater", true, false)).pressed.emit()
+		if not bonds.is_empty():
+			bonds[0].pressed.emit()
+			await _frames(2)
+		(scene.cutscene.find_child("PrepLater", true, false) as Button).pressed.emit()
 	elif is_instance_valid(scene.cutscene):
 		scene.cutscene.skip()
 	elif is_instance_valid(scene.map_scene):
@@ -361,7 +364,7 @@ func _manage(t: TerritoryLogic) -> void:
 
 ## 공포로 가는 사람은 저울을 자애로 미는 번영 칙령을 내리고 군림을 검
 func _fear_edicts(spoils: Object) -> void:
-	for down: String in ["bonfire_festival", "benevolent_lord", "supply_line", "forge_ember"]:
+	for down: String in ["bonfire_festival", "benevolent_lord"]:
 		if not spoils.edict_set.worn.has(down):
 			continue
 		var up: Array = spoils.edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e) and EdictSet.load_card(e).tags.has("dominion"))
@@ -679,9 +682,16 @@ func _battle() -> void:
 	if scene.find_child("ResultTitle", true, false) == null:
 		scene._ai_finish()
 	await _frames(4)
+	if is_instance_valid(scene) and scene.over and scene.defense_view != null:  # 성 앞 방어: 끝나는 연출을 클릭으로 넘긴 것처럼
+		scene.defense_view.skip_end()
+		await _frames(4)
 	var title: Label = scene.find_child("ResultTitle", true, false)
 	var ok: Button = scene.find_child("ResultOk", true, false)
 	if title == null or ok == null:
+		for u: DarkUnit in scene.battle.stage_units:  # 안 끝나는 까닭을 남김
+			print("   남은: %s %s HP %d/%d 무대 %s 달아남 %s 빛 %s" % [u.get_display_name(), u.pos, u.hp, u.data.max_hp, u.on_stage(), u.fleeing, scene.battle.unit_lit(u)])
+		print("   전투 %.0f초 · 낚아챔 %d · 무대 %s · 웨이브 %d" % [scene.battle.time, scene.battle.snatches, scene.battle.encounter_id if "encounter_id" in scene.battle else "", scene.battle.wave_index])
+		print("   끝 %s · 화면 끝 %s · 방어 %s · 남은 웨이브 %d · 쉼 %.1f · 장치 %s · 끝 연출 %s" % [scene.battle.get_result(), scene.over, scene.battle.defense_mode, scene.battle.later_waves.size(), scene.battle.rest_left, scene.battle.gimmick, scene.defense_view.end_t if scene.defense_view != null else -9.0])
 		_stop("전투 결과 창이 안 뜸")
 		return
 	var kind: String = scene.encounter.dark_kind
@@ -712,13 +722,18 @@ func _reward() -> void:
 
 # ── 이어 가기 ─────────────────────────────────────────
 
-## 끝에 닿으면 끝까지 넘기고 타이틀로
+## 끝에 닿으면 끝까지 넘김: 이긴 판은 2막의 첫 아침, 진 판은 타이틀
 func _ending() -> void:
 	print("★ 엔딩: %s (%d일, Lv%d)" % [gs.run.act_over, gs.run.current_day(), _lord_level()])
 	for i in 30:
 		if _place() != "ending":
+			if gs.run != null and gs.run.in_act2():
+				print("★ 2막: %d일 아침 (%s)" % [gs.run.territory.day, _place()])
+			elif gs.run != null:
+				_stop("이겼는데 2막으로 안 이어짐")
 			return
-		_press_first(current_scene)
+		if not _press_first(current_scene, ["건너뛰기"]):  # 고르는 단추 먼저, 없으면 건너뛰기
+			_press_first(current_scene)
 		await _frames(3)
 	_stop("엔딩이 안 넘어감")
 
@@ -783,5 +798,5 @@ func _run() -> void:
 			_: await _frames(5)
 	print("전투: %s · 껐다 켠 횟수 %d" % [_fights, _reloads])
 	var won: bool = over == "won:east" and _stuck == ""
-	print("결과: %s" % ("통과 — 새 게임부터 결전 승리 엔딩까지" if won else ("엔딩 「%s」 (막힘 없음)" % over if _stuck == "" else "실패 — " + _stuck)))
+	print("결과: %s" % ("통과 — 새 게임부터 결전 승리 엔딩을 지나 2막 아침까지" if won else ("엔딩 「%s」 (막힘 없음)" % over if _stuck == "" else "실패 — " + _stuck)))
 	quit(1 if _stuck != "" else 0)

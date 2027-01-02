@@ -32,6 +32,8 @@ var _yaw: float = 0.0
 var _last_flare: float = 0.0
 var _last_judge: float = 0.0
 var _winding: bool = false
+## 고유 기술을 예고하는 중 (FoeArtView가 켬): 큰 기술처럼 무기를 치켜든 채
+var _raised: bool = false
 
 
 ## 이름 없는 우리 편 (민병 · 하룻밤 용병 · 늑대 원군)이 빌려 입는 그림. 이 표에도 없으면 null (동그라미)
@@ -53,10 +55,7 @@ static func guest(unit: DarkUnit) -> DarkFoeActor:
 
 ## 이 적의 그림. 없으면 null (동그라미)
 static func of(unit: DarkUnit) -> DarkFoeActor:
-	if _table.is_empty():
-		var json: JSON = load(TABLE) as JSON if ResourceLoader.exists(TABLE) else null
-		if json != null:
-			_table = json.data
+	_read_table()
 	var look_id: String = SAME_AS.get(unit.data.id, unit.data.id)
 	if not _table.has(look_id):
 		return null
@@ -66,6 +65,21 @@ static func of(unit: DarkUnit) -> DarkFoeActor:
 	if unit.is_ally():  # 시작 전투의 서약기사: 오른쪽을 봄
 		made.face = 1
 	return made if made.tex != null else null
+
+
+static func _read_table() -> void:
+	if not _table.is_empty():
+		return
+	var json: JSON = load(TABLE) as JSON if ResourceLoader.exists(TABLE) else null
+	if json != null:
+		_table = json.data
+
+
+## 전투 밖 장면 (결전 앞 · 투닥투닥)에 세울 적 그림. 없으면 null
+static func by_id(unit_id: String) -> DarkFoeActor:
+	_read_table()
+	var look_id: String = String(GUEST_AS.get(unit_id, SAME_AS.get(unit_id, unit_id)))
+	return DarkFoeActor.new(look_id) if _table.has(look_id) else null
 
 
 func _init(p_id: String) -> void:
@@ -84,6 +98,10 @@ func _init(p_id: String) -> void:
 	_secs = look.times
 	_rows = int(look.rows)
 	_hit = int(look.hit) - _first("attack")
+
+
+func knows(p_act: String) -> bool:
+	return _tags.has(p_act)
 
 
 func _first(p_act: String) -> int:
@@ -128,6 +146,15 @@ func strike(toward_x: float) -> void:
 	else:
 		super.strike(toward_x)
 	look(toward_x)
+
+
+## 고유 기술의 예고 시작 · 끝. 끊겼으면 내려치지 않고 팔을 내림
+func raise(on: bool, broke: bool = false) -> void:
+	_raised = on
+	if broke and _winding:
+		_winding = false
+		if not act in ["down", "kneel"]:
+			play("idle")
 
 
 func hurt() -> void:
@@ -187,7 +214,7 @@ func follow(unit: DarkUnit, logic: DarkBattleLogic, dt: float) -> void:
 		face = 1
 		play("turn")
 		return
-	if unit.wind_left > 0.0:  # 큰 기술을 모으는 중: 전용 동작이 없으면 무기를 치켜든 채
+	if unit.wind_left > 0.0 or _raised:  # 큰 기술을 모으는 중: 전용 동작이 없으면 무기를 치켜든 채
 		_winding = true
 		if _tags.has("cast"):
 			play("cast")

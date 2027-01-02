@@ -75,7 +75,6 @@ static func sup_bonus(t: TerritoryLogic, unit_id: String, b: Dictionary) -> floa
 		bonus += t.rules.sup_lazy
 	if sup_traits(t, unit_id).has("legend_hand"):
 		bonus *= 2.0
-	bonus *= 1.0 + t.edict_value("oath_of_loyalty") / 100.0  # 칙령 「충성의 맹세」
 	return bonus
 
 

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_vpcbj")
 id = "smelting"
-display_name = "제련"
+display_name = "강철 녹이기"
 glyph = "철"
 row = 5
 col = 0.2

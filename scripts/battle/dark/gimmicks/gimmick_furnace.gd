@@ -155,9 +155,14 @@ func hint() -> String:
 	if is_half:
 		if down_left > 0.0:
 			return "브론이 문짝을 놓쳤습니다! 지금 낚아채세요 (%d초 · 피해 ×%s)" % [ceili(down_left), BattleOutcome.sec(rules.door_down_mult)]
-		return "브론이 문짝을 들었습니다 · " + ("적을 부딪히게 하거나 " if logic.can_throw() or logic.can_string() else "") + "%d번 낚아채면 놓칩니다 (되받아침)" % (rules.door_knocks - _knocks)
+		return "브론이 문짝을 들었습니다 · " + ("적을 부딪히게 하거나 " if (logic.can_throw() or logic.can_string()) and foes().size() > 1 else "") + "%d번 낚아채면 놓칩니다 (되받아침)" % (rules.door_knocks - _knocks)
+	var mob: bool = foes().size() > 1
+	if open_left > 0.0 and not mob:
+		return "문이 열려 브론이 등을 돌렸습니다! 지금 낚아채세요 (%d초 · 피해 ×%s)" % [ceili(open_left), BattleOutcome.sec(rules.door_down_mult)]
 	if open_left > 0.0:
 		return "문이 열려 브론이 등을 돌렸습니다! (%d초 · 피해 ×%s · 부하는 봅니다)" % [ceili(open_left), BattleOutcome.sec(rules.door_down_mult)] + (" · 적을 문에 던지면 닫힘" if logic.can_throw() else " · 적을 문까지 끌면 닫힘" if logic.can_string() else "")
+	if not mob:  # 늦출 부하가 없음: 문이 열리기를 기다리는 것이 답
+		return "용광로 · %d초 뒤 문이 열리면 브론이 등을 돌립니다" % ceili(next_open)
 	return "용광로 · %d초 뒤 문이 열려 온통 환해집니다 · " % ceili(next_open) + ("부하를 낚아채면 늦춰집니다 (%d번 더)" % (rules.door_delay_most - delays) if delays < rules.door_delay_most else "더는 못 늦춥니다")
 
 

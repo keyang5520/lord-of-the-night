@@ -202,6 +202,10 @@ extends Resource
 ## 성문의 경보 (요새 첫 판): 울리기까지의 초 · 울리면 오는 적의 HP 배율
 @export var alarm_seconds: float = 42.0
 @export var alarm_hp: float = 0.6
+## 종 줄을 붙잡으면 늦춰지는 초 · 붙잡을 수 있는 횟수 · 불빛 속에서 들킬 때마다 빨라지는 초 (모두 임시)
+@export var alarm_hold: float = 8.0
+@export var alarm_hold_most: int = 2
+@export var alarm_seen: float = 4.0
 ## 은빛 행렬: 떼는 데 걸리는 배율 (북쪽의 몇 배) · 사제가 노래하는 동안의 빠르기
 @export var raid_slow: float = 1.5
 @export var raid_song: float = 2.2

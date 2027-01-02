@@ -129,17 +129,21 @@ func _run() -> void:
 	change_scene_to_file(gs.NIGHT_MAP_SCENE)
 	await _frames(12)
 	var map: Control = current_scene
-	var list: Node = map.find_child("NightQuests", true, false)
+	var list: Node = map.find_child("QuestPanel", true, false)
 	print("    ", String(map.quest_lines()).replace("\n", " / "))
-	_check(list.get_child_count() == 1, "평소에는 한 줄")
-	await _snap("c308_6_fold")
+	var lines: Callable = func() -> Array: return list.find_children("QuestRow*", "Button", true, false)
 	var toggle: Button = map.find_child("QuestButton", true, false) as Button
+	_check((list as Control).visible and list.find_child("GuideHead", true, false) != null, "밤 시작에는 「오늘 밤 갈 곳」이 펴져 있음")
+	toggle.button_pressed = false
+	await _frames(2)
+	_check(not (list as Control).visible and toggle.tooltip_text.contains("★ "), "접으면 작은 단추만 (%s)" % toggle.tooltip_text)
+	await _snap("c308_6_fold")
 	toggle.button_pressed = true
 	await _frames(2)
-	_check(list.get_child_count() == map.quest_rows().size(), "펴면 모두 (%d줄)" % list.get_child_count())
+	_check(lines.call().size() == map.quest_rows().size() and lines.call().size() > 1, "펴면 모두 (%d줄)" % lines.call().size())
 	await _snap("c308_7_open")
 	var go: Button = null
-	for b: Button in list.get_children():
+	for b: Button in lines.call():
 		if go == null and not b.disabled:
 			go = b
 	_check(go != null, "누를 수 있는 줄")

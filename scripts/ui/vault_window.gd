@@ -1,19 +1,22 @@
 class_name VaultWindow
 extends Control
 ## 금고 창 (C-205, screens.md 「금고 창」): 자원 바의 금화 칸을 누르면 열리는 가운데 창.
-## 지금 금고 · 내일 아침 예상 · 오늘 수지 / 오늘 들어온 돈 · 내일 나갈 돈 / 세율 · 품삯 지침 칩 / 최근 7일 막대. 계산은 WageLedger.
+## 위 = 궤짝과 「지금 → 내일 아침」 · 7일 막대 / 가운데 = 오늘 번 돈 | 내일 새벽 나갈 돈 (0인 줄은 숨김) / 아래 = 내다 파는 양 · 품삯을 그림 단추로. 계산은 WageLedger.
 ## 열려 있는 동안 영지 시계는 멈춤 (territory_scene이 봄).
 
 signal closed
 ## 세율 · 지침을 바꿈 (영지 화면이 숫자를 다시 그림)
 signal changed
 
-const BOX: Vector2 = Vector2(900, 582)
+const WINDOW: Vector2 = Vector2(1080, 560)
+## 어두운 판 위의 더함 · 뺌
+const PLUS: Color = Color("9be08a")
+const MINUS: Color = Color("ff9aa6")
 
 var _t: TerritoryLogic
-## 하루가 끝난 뒤엔 세율을 못 바꿈 (징세소 창과 같음)
+## 하루가 끝난 뒤엔 세율을 못 바꿈 (장부소 창과 같음)
 var _tax_locked: bool = false
-var _panel: PanelContainer
+var _root: VBoxContainer
 
 
 func setup(territory: TerritoryLogic, tax_locked: bool = false) -> void:
@@ -22,28 +25,7 @@ func setup(territory: TerritoryLogic, tax_locked: bool = false) -> void:
 
 
 func _ready() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if size == Vector2.ZERO:
-		size = get_viewport_rect().size
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()
-	dim.name = "VaultDim"
-	dim.color = Color(0, 0, 0, 0.55)
-	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
-		var click := event as InputEventMouseButton
-		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
-			UiSounds.cue("cancel")
-			close())
-	add_child(dim)
-	_panel = PanelContainer.new()
-	_panel.name = "VaultPanel"
-	_panel.custom_minimum_size = BOX
-	_panel.size = BOX
-	_panel.position = ((size - BOX) / 2.0).round()
-	_panel.theme = CozyTheme.theme()  # 밝은 종이 창 (C-216)
-	_panel.add_theme_stylebox_override("panel", CozyTheme.window(8.0))
-	add_child(_panel)
+	_root = WoodWindow.open(self, "VaultPanel", WINDOW, close)
 	rebuild()
 
 
@@ -60,33 +42,14 @@ func close() -> void:
 
 
 func rebuild() -> void:
-	for child in _panel.get_children():
-		_panel.remove_child(child)
+	for child in _root.get_children():
+		_root.remove_child(child)
 		child.queue_free()
 	var f: Dictionary = _t.wages.forecast()
-	var root := VBoxContainer.new()
-	root.add_theme_constant_override("separation", 0)
-	_panel.add_child(root)
-	root.add_child(_head())
-	var body := VBoxContainer.new()
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	var pad: MarginContainer = LedgerUi.pad(body, 18, 12)
-	pad.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	root.add_child(pad)
-	body.add_child(_tiles(f))
-	body.add_child(_flows(f))
-	body.add_child(_policies())
-	body.add_child(_week(f))
-
-
-func _label(text: String, px: int, color: Color = CozyTheme.INK) -> Label:
-	var l := Label.new()
-	l.text = text
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size", px)
-	l.add_theme_color_override("font_color", color)
-	return l
+	_root.add_child(DayKit.header("금고", PixelArt.icon("gold"), CozyTheme.LEMON, "VaultClose", close, "품삯과 유지비는 새벽 6시에 한꺼번에 나갑니다"))
+	_root.add_child(_top(f))
+	_root.add_child(_flows(f))
+	_root.add_child(_policies())
 
 
 ## 부호 붙은 금화 「+71」 「−20」 「0」
@@ -95,213 +58,40 @@ static func signed(n: int) -> String:
 
 
 static func tone(n: int) -> Color:
-	return CozyTheme.INK3 if n == 0 else (CozyTheme.LEAF if n > 0 else CozyTheme.ROSE)
+	return CozyTheme.INK3 if n == 0 else (CozyTheme.GOOD if n > 0 else CozyTheme.BAD)
 
 
-func _card(id: String) -> PanelContainer:
-	var p := PanelContainer.new()
-	p.name = id
-	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var style: StyleBoxTexture = CozyTheme.tile(CozyTheme.PAPER2, CozyTheme.LINE, 12)
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	p.add_theme_stylebox_override("panel", style)
-	return p
-
-
-func _head() -> Control:
-	var band := PanelContainer.new()
-	var style: StyleBoxTexture = CozyTheme.head_band(7.0)
-	style.content_margin_left = 16
-	style.content_margin_right = 12
-	band.add_theme_stylebox_override("panel", style)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	band.add_child(row)
-	var pic := TextureRect.new()
-	pic.custom_minimum_size = Vector2(28, 28)
-	pic.texture = PixelArt.icon("gold")
-	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pic.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	row.add_child(pic)
-	var title: Label = _label("금고", 20, CozyTheme.INK)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(title)
-	var x := Button.new()
-	x.name = "VaultClose"
-	x.text = "✕"
-	x.custom_minimum_size = Vector2(30, 30)
-	x.focus_mode = Control.FOCUS_NONE
-	CozyTheme.style_button(x, CozyTheme.PAPER2, 3.0)
-	x.pressed.connect(close)
-	row.add_child(x)
-	return band
-
-
-## 요약 셋: 지금 금고 · 내일 아침 예상 · 오늘 수지
-func _tiles(f: Dictionary) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
+## 어두운 판: 궤짝 · 지금 금화 → 내일 아침 · 최근 7일 막대
+func _top(f: Dictionary) -> Control:
+	var panel: PanelContainer = WoodWindow.plaque(12.0)
+	var line := DayKit.row(18)
+	panel.add_child(line)
+	line.add_child(WoodWindow.chest(_t.gold, 3.0))
 	var tomorrow: int = f.tomorrow
-	var spent: int = int(_t.wages.today.spent)
-	var tiles: Array[Array] = [
-		["VaultNow", "지금 금고", str(_t.gold), CozyTheme.INK, ""],
-		["VaultTomorrow", "내일 아침 예상", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, CozyTheme.INK if tomorrow >= 0 else CozyTheme.ROSE,
-			("장부소 +%d 더 들어오고 " % f.tax_left if int(f.tax_left) > 0 else "") + ("%s 나감" % signed(-int(f.out)) if int(f.out) > 0 else "나갈 돈 없음")],
-		["VaultNet", "오늘 수지", signed(f.net), tone(f.net), "건설 · 구입 %s 빼고" % BattleTypes.josa(String(signed(-spent)), "은", "는") if spent > 0 else ""]]
-	for t: Array in tiles:
-		var card: PanelContainer = _card(t[0])
-		row.add_child(card)
-		card.size_flags_stretch_ratio = 1.0
-		var col := VBoxContainer.new()
-		col.add_theme_constant_override("separation", 0)
-		card.add_child(col)
-		col.add_child(_label(t[1], 13, CozyTheme.INK2))
-		var line := HBoxContainer.new()
-		col.add_child(line)
-		var n: Label = _label(t[2], 24, t[3])
-		n.name = "Amount"
-		n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		line.add_child(n)
-		var note: Label = _label(t[4], 13, CozyTheme.INK2)
-		note.size_flags_vertical = Control.SIZE_SHRINK_END
-		line.add_child(note)
-	(row.get_child(2) as Control).tooltip_text = "오늘 들어온 돈 + 더 들어올 장부소 금화 − 내일 품삯 · 유지비\n건설 · 연구 · 산 것과 밀린 품삯은 빼고 셈"
-	return row
+	line.add_child(_amount("VaultNow", "지금 금고", str(_t.gold), ShopLook.GOLD, 48))
+	var arrow := DayKit.text("▶", DayKit.TITLE, ShopLook.CREAM)
+	arrow.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(arrow)
+	var next: Control = _amount("VaultTomorrow", "내일 아침", str(tomorrow) if tomorrow >= 0 else "%d 모자람" % -tomorrow, ShopLook.CREAM if tomorrow >= 0 else MINUS, 32)
+	next.tooltip_text = "오늘 더 들어올 장부소 금화 %s\n내일 새벽 나갈 돈 %s" % [signed(int(f.tax_left)), signed(-int(f.out))]
+	next.mouse_filter = Control.MOUSE_FILTER_STOP
+	line.add_child(next)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(gap)
+	line.add_child(_week(f))
+	return panel
 
 
-## [이름, 덧붙임, 금화, 내역] 줄 넷 + 합계
-func _flow_card(id: String, title: String, lines: Array[Array], sum: int) -> Control:
-	var card: PanelContainer = _card(id)
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 1)
-	card.add_child(col)
-	col.add_child(_label(title, 15, CozyTheme.INK))
-	for l: Array in lines:
-		var row := HBoxContainer.new()
-		row.name = l[0]
-		row.mouse_filter = Control.MOUSE_FILTER_STOP
-		row.tooltip_text = LedgerUi.tip_of(l[4])
-		col.add_child(row)
-		var n: int = l[3]
-		var name_l: Label = _label(l[1], 14, CozyTheme.INK if n != 0 else CozyTheme.INK3)
-		name_l.custom_minimum_size.x = 90
-		row.add_child(name_l)
-		var more: Label = _label(l[2], 13, CozyTheme.INK2)
-		more.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		more.clip_text = true
-		more.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		row.add_child(more)
-		var amount: Label = _label(signed(n) if n != 0 else "없음", 14, tone(n))
-		amount.name = "Amount"
-		row.add_child(amount)
-	col.add_child(HSeparator.new())
-	var foot := HBoxContainer.new()
-	foot.name = id + "Sum"
-	var word: Label = _label("합계", 14, CozyTheme.INK2)
-	word.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	foot.add_child(word)
-	var total: Label = _label(signed(sum), 17, tone(sum))
-	total.name = "Amount"
-	foot.add_child(total)
-	col.add_child(foot)
-	return card
-
-
-## 내역 이름들을 한 줄로 (넘치면 … 으로 잘림)
-static func _names(list: Array) -> String:
-	return " · ".join(list.map(func(e: Array) -> String: return String(e[0])).filter(func(s: String) -> bool: return s != "그 밖에"))
-
-
-func _flows(f: Dictionary) -> Control:
-	var w: WageLedger = _t.wages
-	var d: Dictionary = f.dues
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var got: Array[Array] = [["VaultTax", "장부소", "물건을 판 돈", int(w.today.tax), LedgerUi.detail(w.today, "tax")]]
-	for l: Array in [["VaultSale", "판 돈", "sale"], ["VaultContract", "상인 계약", "contract"], ["VaultOther", "그 밖", "other"]]:
-		var list: Array = LedgerUi.detail(w.today, l[2])
-		got.append([l[0], l[1], _names(list), int(w.today[l[2]]), list])
-	row.add_child(_flow_card("VaultIn", "오늘 들어온 돈", got, WageLedger.income(w.today)))
-	var wage_note: String = "영지민 %d명" % int(d.wage_count) if not (d.wage_list as Array).is_empty() else ""
-	var wages: Array = (d.wage_list as Array).duplicate()
-	if int(f.extra) > 0:
-		wage_note = "%s웃돈 %d" % [wage_note + " · " if wage_note != "" else "", f.extra]
-		wages.append(["웃돈 (관리인 몫까지)", f.extra])
-	var out: Array[Array] = [
-		["VaultWages", "품삯", wage_note, -int(d.wages) - int(f.extra), wages],
-		["VaultSups", "관리인", "%d명" % (d.sup_list as Array).size() if not (d.sup_list as Array).is_empty() else "", -int(d.sups), d.sup_list],
-		["VaultUpkeep", "유지비", _names(d.upkeep_list), -int(d.upkeep), d.upkeep_list],
-		["VaultDebt", "밀린 품삯", "%d명" % (d.debt_list as Array).size() if not (d.debt_list as Array).is_empty() else "", -int(d.debt), d.debt_list]]
-	out.insert(3, ["VaultEmpire", "제국 세금", "밀린 %d 더해서" % d.empire_debt if int(d.empire_debt) > 0 else ("영지민 %d명" % _t.book.people.size() if int(d.empire) > 0 else "%d일 새벽부터" % (w.realm_day() + 1)),  # C-308
-		-int(d.empire) - int(d.empire_debt), [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, int(d.empire)]]])
-	row.add_child(_flow_card("VaultOut", "내일 06:00에 나갈 돈", out, -int(f.out)))
-	return row
-
-
-## 정책 칩 두 줄: 세율 · 품삯 지침 (바꾸면 바로)
-func _policies() -> Control:
-	var w: WageLedger = _t.wages
-	var r: TerritoryRules = _t.rules
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
-	var no_office: bool = _t.count_built("tax_office") == 0
-	var tax: Array[Array] = []
-	for key: String in w.rate_names():
-		tax.append([key, w.rate_names()[key], "장부소가 있어야 함" if no_office else "하루 %s" % signed(roundi(w.tax_per_day(key))) + String({
-			"light": " · %d일마다 %s" % [r.tax_light_days, FearText.gauge(r.tax_light_scale)],
-			"heavy": " · %s · 기분 %s" % [FearText.gauge(r.tax_heavy_scale), signed(r.tax_heavy_mood)]}.get(key, ""))])
-	col.add_child(_chips("내다 파는 양", "VaultRate_", tax, w.rate, no_office or _tax_locked, func(key: String) -> void: w.rate = key))
-	var pay: Array[Array] = []
-	for key: String in WageLedger.PAY_NAMES:
-		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key, _t.day + 1)) + String({
-			"cut": " · 기분 %s" % signed(r.wage_cut_mood),
-			"bonus": " · 기분 %s · %d일마다 %s" % [signed(r.wage_bonus_mood), r.wage_bonus_days, FearText.gauge(r.wage_bonus_scale)]}.get(key, ""))])
-	var row: Control = _chips("품삯 지침", "VaultPay_", pay, w.pay_rule, false, func(key: String) -> void: w.pay_rule = key)
-	for key: String in WageLedger.PAY_NAMES:
-		(row.find_child("VaultPay_" + key, false, false) as Control).tooltip_text = LedgerUi.pay_tip(_t, key, _t.day + 1)
-	col.add_child(row)
+func _amount(id: String, title: String, words: String, color: Color, px: int) -> Control:
+	var col := DayKit.column(0)
+	col.name = id
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(DayKit.text(title, DayKit.NOTE, Color("e8d0b8")))
+	var n: Label = WoodWindow.number(words, px, color)
+	n.name = "Amount"
+	col.add_child(n)
 	return col
-
-
-func _chips(title: String, prefix: String, items: Array[Array], now: String, locked: bool, pick: Callable) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	var name_l: Label = _label(title, 15, CozyTheme.INK)
-	name_l.custom_minimum_size.x = 78
-	row.add_child(name_l)
-	for item: Array in items:
-		var key: String = item[0]
-		var on: bool = key == now
-		var b := Button.new()
-		b.name = prefix + key
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(0, 46)
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		CozyTheme.style_button(b, CozyTheme.PAPER2, 4.0)
-		if on:
-			for state: String in ["normal", "hover", "disabled"]:
-				b.add_theme_stylebox_override(state, CozyTheme.tile(CozyTheme.LEMON, CozyTheme.WOOD, 4))
-		b.disabled = locked
-		b.pressed.connect(func() -> void:
-			pick.call(key)
-			changed.emit()
-			rebuild())
-		var col := VBoxContainer.new()
-		col.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		col.alignment = BoxContainer.ALIGNMENT_CENTER
-		col.add_theme_constant_override("separation", -2)
-		col.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		b.add_child(col)
-		for part: Array in [[("✓ " if on else "") + String(item[1]), 14, CozyTheme.INK if on else CozyTheme.INK], [item[2], 11, CozyTheme.INK2 if on else CozyTheme.INK3]]:
-			var l: Label = _label(part[0], part[1], part[2])
-			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			col.add_child(l)
-		if locked and not on:
-			col.modulate = Color(1, 1, 1, 0.55)
-		row.add_child(b)
-	return row
 
 
 ## 최근 7일 수지 (오늘은 예상)
@@ -311,27 +101,186 @@ func _week(f: Dictionary) -> Control:
 	var sum: int = 0
 	for e in days:
 		sum += int(e.net)
-	var card: PanelContainer = _card("VaultWeek")
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var row := HBoxContainer.new()
-	card.add_child(row)
-	var col := VBoxContainer.new()
-	col.custom_minimum_size.x = 130
-	col.add_theme_constant_override("separation", 0)
-	row.add_child(col)
-	col.add_child(_label("최근 7일 수지", 15, CozyTheme.INK))
-	col.add_child(_label("%d일 합계" % days.size(), 13, CozyTheme.INK2))
-	var total: Label = _label(signed(sum), 20, tone(sum))
+	var col := DayKit.column(2)
+	col.name = "VaultWeek"
+	col.custom_minimum_size.x = 440.0
+	var head := DayKit.row(6)
+	head.alignment = BoxContainer.ALIGNMENT_END
+	col.add_child(head)
+	head.add_child(DayKit.text("최근 %d일 남긴 돈" % days.size(), DayKit.NOTE, Color("e8d0b8")))
+	var total := DayKit.text(signed(sum), DayKit.BODY, PLUS if sum > 0 else (MINUS if sum < 0 else ShopLook.CREAM))
 	total.name = "VaultWeekSum"
-	col.add_child(total)
+	head.add_child(total)
 	var bars := Bars.new()
 	bars.name = "VaultBars"
 	bars.days = days
-	bars.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bars.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	bars.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(bars)
-	return card
+	col.add_child(bars)
+	return col
+
+
+# ── 들어올 것 · 나갈 것 ───────────────────────────────
+
+## 종이 한 장: 제목 … 합계 / [그림] 이름 · 막대 · 금화 (0인 줄은 숨김, 마우스 = 내역)
+func _flow_card(id: String, title: String, lines: Array[Array], sum: int, none: String, note: String = "") -> Control:
+	var col: VBoxContainer = WoodWindow.paper(14.0)
+	var page := col.get_parent() as Control
+	page.name = id
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var head := DayKit.row()
+	head.name = id + "Sum"
+	col.add_child(head)
+	var name_label := DayKit.text(title, DayKit.HEAD)
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(name_label)
+	var total := DayKit.text(signed(sum), DayKit.HEAD, tone(sum))
+	total.name = "Amount"
+	head.add_child(total)
+	col.add_child(HSeparator.new())
+	var most: int = 1
+	for l: Array in lines:
+		most = maxi(most, absi(int(l[3])))
+	for l: Array in lines:
+		var n: int = l[3]
+		if n == 0:
+			continue
+		var row := DayKit.row()
+		row.name = l[0]
+		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.tooltip_text = LedgerUi.tip_of(l[4])
+		row.add_child(DayKit.picture(PixelArt.icon(l[1]), 24.0))
+		var words := DayKit.text(l[2], DayKit.BODY)
+		words.custom_minimum_size.x = 168.0
+		row.add_child(words)
+		var bar := DayKit.bar(absi(n), most, Color("6fae62") if n > 0 else Color("d9707c"), 10.0)
+		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(bar)
+		var amount := DayKit.text(signed(n), DayKit.BODY, tone(n))
+		amount.name = "Amount"
+		amount.custom_minimum_size.x = 48.0
+		amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(amount)
+		col.add_child(row)
+	if col.get_child_count() == 2:
+		col.add_child(DayKit.text(none, DayKit.BODY, CozyTheme.INK2))
+	if note != "":
+		var extra := DayKit.text(note, DayKit.NOTE, CozyTheme.INK2)
+		extra.name = id + "Note"
+		col.add_child(extra)
+	return page
+
+
+func _flows(f: Dictionary) -> Control:
+	var w: WageLedger = _t.wages
+	var d: Dictionary = f.dues
+	var row := DayKit.row(10)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var got: Array[Array] = []
+	for l: Array in [["VaultTax", "iron", "장부소에서 판 돈", "tax"], ["VaultSale", "gold", "상점에 판 돈", "sale"], ["VaultContract", "orders", "상인 계약", "contract"], ["VaultOther", "special", "의뢰 · 밤 전리품", "other"]]:
+		got.append([l[0], l[1], l[2], int(w.today[l[3]]), LedgerUi.detail(w.today, l[3])])
+	var notes: PackedStringArray = []
+	if int(f.tax_left) > 0:
+		notes.append("장부소에서 %s 더 들어옵니다" % signed(f.tax_left))
+	if int(w.today.spent) > 0:
+		notes.append("오늘 쓴 돈 %s" % signed(-int(w.today.spent)))
+	row.add_child(_flow_card("VaultIn", "오늘 번 돈", got, WageLedger.income(w.today), "아직 들어온 돈이 없습니다", " · ".join(notes)))
+	var wages: Array = (d.wage_list as Array).duplicate()
+	if int(f.extra) > 0:
+		wages.append(["웃돈 (관리인 몫까지)", f.extra])
+	var owed: int = int(d.empire_debt)
+	var out: Array[Array] = [
+		["VaultWages", "servants", "영지민 품삯 (%d명)" % int(d.wage_count), -int(d.wages) - int(f.extra), wages],
+		["VaultSups", "companion", "관리인 품삯 (%d명)" % (d.sup_list as Array).size(), -int(d.sups), d.sup_list],
+		["VaultUpkeep", "house", "큰 건물 유지비", -int(d.upkeep), d.upkeep_list],
+		["VaultEmpire", "royal_medal", "제국 세금", -int(d.empire) - owed, [["영지민 한 명당 하루 금화 %d" % _t.rules.empire_tax_per_resident, int(d.empire)]] + ([["밀린 세금", owed]] if owed > 0 else [])],  # C-308
+		["VaultDebt", "fear", "밀린 품삯 (%d명)" % (d.debt_list as Array).size(), -int(d.debt), d.debt_list]]
+	row.add_child(_flow_card("VaultOut", "내일 새벽 나갈 돈", out, -int(f.out), "나갈 돈이 없습니다", "" if int(d.empire) + owed > 0 else "제국 세금은 %d일 새벽부터 냅니다" % (w.realm_day() + 1)))
+	return row
+
+
+# ── 고르기 ────────────────────────────────────────────
+
+## 내다 파는 양 · 품삯: 그림 단추 셋씩 (누르면 바로 바뀌고 내일 아침 금화가 따라 바뀜)
+func _policies() -> Control:
+	var w: WageLedger = _t.wages
+	var r: TerritoryRules = _t.rules
+	var row := DayKit.row(10)
+	var no_office: bool = _t.count_built("tax_office") == 0
+	var why: String = "장부소를 지으면 고를 수 있습니다" if no_office else ("오늘 일이 끝나 내일 바꿀 수 있습니다" if _tax_locked else "")
+	var tax: Array[Array] = []
+	for key: String in w.rate_names():
+		tax.append([key, w.rate_names()[key], "" if no_office else "하루 %s" % signed(roundi(w.tax_per_day(key))), {
+			"light": "%d일마다 %s" % [r.tax_light_days, FearText.gauge(r.tax_light_scale)],
+			"heavy": "%s · 기분 %s" % [FearText.gauge(r.tax_heavy_scale), signed(r.tax_heavy_mood)]}.get(key, "그대로"), ""])
+	row.add_child(_choices("내다 파는 양", why, "VaultRate_", DayKit.goods("wood"), tax, w.rate, why != "", func(key: String) -> void: w.rate = key))
+	var pay: Array[Array] = []
+	for key: String in WageLedger.PAY_NAMES:
+		pay.append([key, WageLedger.PAY_NAMES[key], "하루 %s" % signed(-w.pay_total(key, _t.day + 1)), {
+			"cut": "기분 %s" % signed(r.wage_cut_mood),
+			"bonus": "기분 %s" % signed(r.wage_bonus_mood)}.get(key, "그대로"), LedgerUi.pay_tip(_t, key, _t.day + 1)])
+	row.add_child(_choices("품삯", "", "VaultPay_", PixelArt.icon("gold"), pay, w.pay_rule, false, func(key: String) -> void: w.pay_rule = key))
+	return row
+
+
+func _choices(title: String, why: String, prefix: String, tex: Texture2D, items: Array[Array], now: String, locked: bool, pick: Callable) -> Control:
+	var col: VBoxContainer = WoodWindow.paper(10.0)
+	var page := col.get_parent() as Control
+	page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head := DayKit.row()
+	head.add_child(DayKit.text(title, DayKit.BODY))
+	if why != "":
+		head.add_child(DayKit.text(why, DayKit.NOTE, CozyTheme.BAD))
+	col.add_child(head)
+	var row := DayKit.row(6)
+	col.add_child(row)
+	for i in items.size():
+		var item: Array = items[i]
+		var key: String = item[0]
+		var b: Button = DayKit.pick_card(key == now, func() -> void:
+			pick.call(key)
+			changed.emit()
+			rebuild(), prefix + key)
+		b.disabled = locked
+		b.tooltip_text = why if why != "" else String(item[4])
+		b.custom_minimum_size = Vector2(0, 74)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := DayKit.row(6)
+		line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		b.add_child(line)
+		var heap := Heap.new()
+		heap.tex = tex
+		heap.count = i + 1
+		heap.custom_minimum_size = Vector2(40, 48)
+		heap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(heap)
+		var words := DayKit.column(-2)
+		words.alignment = BoxContainer.ALIGNMENT_CENTER
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		line.add_child(words)
+		words.add_child(DayKit.text(item[1], DayKit.BODY))
+		if String(item[2]) != "":
+			words.add_child(DayKit.text(item[2], DayKit.NOTE, CozyTheme.INK))
+		words.add_child(DayKit.text(item[3], DayKit.NOTE, CozyTheme.INK2))
+		DayKit.let_through(b)
+		if locked:
+			line.modulate = Color(1, 1, 1, 0.55)
+		row.add_child(b)
+	return page
+
+
+## 많고 적음을 쌓은 수로: 하나 · 둘 · 셋
+class Heap:
+	extends Control
+	var tex: Texture2D
+	var count: int = 1
+
+	func _draw() -> void:
+		texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		for i in count:
+			draw_texture_rect(tex, Rect2(4, (size.y - 32.0) * 0.5 + (count - 1) * 6.0 - 12.0 * i, 32, 32), false)
 
 
 ## 하루 수지 막대 7칸: 흑자는 줄 위로, 적자는 빨갛게 아래로. 오늘은 맨 오른쪽 테두리 막대
@@ -340,7 +289,7 @@ class Bars:
 	var days: Array[Dictionary] = []
 
 	func _draw() -> void:
-		var font: Font = get_theme_default_font()
+		var font: Font = ThemeDB.fallback_font
 		var up: float = 0.0
 		var down: float = 0.0
 		for e in days:
@@ -350,23 +299,25 @@ class Bars:
 		var unit: float = room / maxf(up + down, 1.0)
 		var zero: float = 17.0 + up * unit
 		var step: float = size.x / WageLedger.HISTORY_DAYS
-		draw_line(Vector2(0, zero), Vector2(size.x, zero), CozyTheme.LINE, 1.0)
+		draw_line(Vector2(0, zero), Vector2(size.x, zero), Color(ShopLook.CREAM, 0.35), 2.0)
 		var first: int = WageLedger.HISTORY_DAYS - days.size()
+		for i in first:  # 아직 없던 날
+			draw_rect(Rect2(step * (i + 0.5) - 3.0, zero - 2.0, 6, 5), Color(ShopLook.CREAM, 0.35))
 		for i in days.size():
 			var e: Dictionary = days[i]
 			var net: int = e.net
 			var cx: float = step * (first + i + 0.5)
 			var h: float = maxf(absf(net) * unit, 2.0)
-			var r := Rect2(cx - 20.0, zero - h if net >= 0 else zero, 40.0, h)
+			var r := Rect2(cx - 16.0, zero - h if net >= 0 else zero, 32.0, h)
 			if e.has("today"):
-				var c: Color = CozyTheme.LEAF if net >= 0 else CozyTheme.ROSE
+				var c: Color = ShopLook.GOLD if net >= 0 else VaultWindow.MINUS
 				draw_rect(r, Color(c, 0.35))
 				draw_rect(r, c, false, 2.0)
 			else:
-				draw_rect(r, Color(CozyTheme.INK2, 0.85) if net >= 0 else Color(CozyTheme.ROSE, 0.8))
-			_text(font, cx, r.position.y - 5.0, VaultWindow.signed(net), CozyTheme.INK if net >= 0 else CozyTheme.ROSE)
-			_text(font, cx, size.y - 2.0, "오늘 (예상)" if e.has("today") else "%d일" % int(e.day), CozyTheme.INK if e.has("today") else CozyTheme.INK2)
+				draw_rect(r, Color("6fae62") if net >= 0 else Color("d9707c"))
+			_text(font, cx, r.position.y - 5.0, VaultWindow.signed(net), ShopLook.CREAM if net >= 0 else VaultWindow.MINUS)
+			_text(font, cx, size.y - 2.0, "오늘" if e.has("today") else "%d일" % int(e.day), ShopLook.GOLD if e.has("today") else Color("c8a898"))
 
 	func _text(font: Font, cx: float, y: float, text: String, color: Color) -> void:
-		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-		draw_string(font, Vector2(roundf(cx - w / 2.0), y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, color)
+		var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, Vector2(roundf(cx - w / 2.0), y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)

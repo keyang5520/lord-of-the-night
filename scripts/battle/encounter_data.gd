@@ -30,6 +30,14 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var gold_mult: float = 1.0
 ## 이기면 모두에게 더 주는 경험 (밤 지도의 옆길)
 @export var exp_bonus: int = 0
+## enemies의 뒤에서 몇이 덤으로 나온 잔챙이인가 (전리품은 피만)
+@export var extras: int = 0
+## 이어서 들어올 무리 [{ids, level, mult [HP, 공격력]}]: 한 전투의 2 · 3웨이브 (점령 · 남작군 · 포위 · 결전)
+@export var waves: Array = []
+## 대장의 호위 {squads: ["id|id", …], least, rest}: 서 있는 호위가 least 이하면 rest초 뒤 다음 무리. 대장이 쓰러지면 모두 달아남 (비면 없음)
+@export var guards: Dictionary = {}
+## 이 전투의 경험치 배율
+@export var exp_mult: float = 1.0
 @export var blood_mult: float = 1.0
 ## 밤에 버는 영지 피의 비율 · 이 밤에 이미 모은 (비율 전) 피 (C-321). 반올림을 밤 전체로 하려고 전투가 앎
 @export var blood_share: float = 1.0
@@ -86,5 +94,5 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var bond: String = ""
 ## 던전 보스 방의 초 (C-324): 무대의 빛과 같은 순서로 1 = 켜짐 · 0 = 꺼짐
 @export var candles: PackedInt32Array = []
-## 2막 시험판에서만 켜는 새 손동작 (lantern은 「2막 시작」의 밤 지도도 씀): throw = 그림자 올가미 대신 「내던지기」 · fog = 밤안개 대신 「피안개」 · order = 피의 표식 대신 「사냥 순서」 · string = 꼭두각시 대신 「실 끌기」 · leash = 불씨 삼키기 자리에 「그림자 목줄」 · wall = 서약의 잔 자리에 「검은 울타리」 · lantern · bell = 등 훔치기 ① ② (GimmickLantern · GimmickBellLantern) · cloud = 등을 훔쳐 주인전이 유리하게 시작 · revealed = 정체가 드러난 뒤 (본 적이 횃불을 던짐). 비면 1막 그대로
+## 2막 시험판에서만 켜는 새 손동작 (lantern은 「2막 시작」의 밤 지도도 씀): order = 피의 표식 대신 「사냥 순서」 · string = 꼭두각시 대신 「실 끌기」 · leash = 불씨 삼키기 자리에 「그림자 목줄」 · wall = 서약의 잔 자리에 「검은 울타리」 · lantern · bell = 등 훔치기 ① ② (GimmickLantern · GimmickBellLantern) · cloud = 등을 훔쳐 주인전이 유리하게 시작 · revealed = 정체가 드러난 뒤 (본 적이 횃불을 던짐). 비면 1막 그대로
 @export var hands: PackedStringArray = []

@@ -20,9 +20,11 @@ var _corner: Button
 
 const TYPE_SPEED: float = 40.0  # 초당 글자
 const BOX_HEIGHT: float = 150.0
+## 카드가 비켜 주는 초상 쪽 폭
+const CARDS_SIDE: float = 390.0
 const PORTRAIT: float = 300.0  # 도트 초상 높이 (상자 위로 섬)
 ## 세바스 자리 (왼쪽)에 서는 다른 사람: 이름 줄 → 초상 id
-const OTHERS: Dictionary = {"상인": "merchant"}
+const OTHERS: Dictionary = {"상인": "merchant", "그레이": "h_grey", "로완": "rowan", "그림발트": "h_hargan"}
 
 var _lines: Array[String] = []
 var _choices: Array[Dictionary] = []
@@ -42,6 +44,8 @@ var _style: StyleBox
 var _bright: bool = false
 var _hint: Label
 var _buttons: HBoxContainer
+## 무거운 물음의 그림 카드 (2막, 상자 위). 보통 물음이면 null
+var _cards: ChoiceCards
 
 
 func setup(lines: Array[String], choices: Array = []) -> void:
@@ -131,7 +135,11 @@ func _ready() -> void:
 	_buttons.add_theme_constant_override("separation", 12)
 	_buttons.visible = false
 	bottom.add_child(_buttons)
+	var as_cards: bool = ChoiceCards.fits(_choices)
+	var rest: Array[Button] = []
 	for c: Dictionary in _choices:
+		if as_cards and not ChoiceCards.card_of(c).is_empty():
+			continue
 		var b := Button.new()
 		b.name = String(c.name)
 		b.text = String(c.text)
@@ -140,6 +148,16 @@ func _ready() -> void:
 		var n: String = String(c.name)
 		b.pressed.connect(func() -> void: _finish(n))
 		_buttons.add_child(b)
+		rest.append(b)
+	if as_cards:
+		_buttons.add_child(DayKit.text(String(Act2Plan.CARD.ask_keys), 13, CozyTheme.INK2 if _bright else MoonTheme.INK2))
+		_cards = ChoiceCards.new()
+		_cards.theme = CozyTheme.theme() if _bright else MoonTheme.theme()
+		_cards.setup(_choices, size.x - CARDS_SIDE - 24.0, _bright, rest)
+		_cards.picked.connect(_finish)
+		_cards.visible = false
+		_cards.minimum_size_changed.connect(_place_cards)
+		add_child(_cards)
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -150,6 +168,14 @@ func _ready() -> void:
 	_hint.add_theme_color_override("font_color", CozyTheme.ROSE if _bright else MoonTheme.BLOOD)
 	bottom.add_child(_hint)
 	_show_line()
+
+
+## 카드 자리: 상자 바로 위, 초상이 선 쪽을 비우고 나머지의 가운데
+func _place_cards() -> void:
+	var box: Vector2 = _cards.get_combined_minimum_size()
+	var from: float = 24.0 if _face_r.visible else CARDS_SIDE
+	_cards.size = box
+	_cards.position = Vector2(from + (size.x - CARDS_SIDE - 24.0 - box.x) / 2.0, maxf(size.y - BOX_HEIGHT - 36.0 - box.y, 8.0)).round()
 
 
 ## 양쪽 얼굴: 세바스 (왼쪽) · 미라벨 (오른쪽)
@@ -188,6 +214,9 @@ func _process(delta: float) -> void:
 	var full: bool = _shown >= _text.text.length()
 	var last_with_choices: bool = _is_last() and not _choices.is_empty()
 	_buttons.visible = full and last_with_choices
+	if _cards != null and _cards.visible != _buttons.visible:
+		_cards.visible = _buttons.visible
+		_place_cards()
 	_hint.visible = full and not last_with_choices
 	_hint.modulate.a = 0.4 + 0.6 * absf(sin(_time * 3.0))
 
@@ -253,10 +282,17 @@ func _finish(name: String) -> void:
 
 ## 입력은 여기서 먼저 받음 (영지 단축키 · 지도 클릭은 막음). 고를 버튼 위 클릭은 버튼이 받게 둠
 func _input(event: InputEvent) -> void:
+	var view: Viewport = get_viewport()  # 닫으면서 트리에서 빠지면 나중에는 null
 	if _done or not is_visible_in_tree():
 		return
 	if event is InputEventMouse and _buttons.visible and _buttons.get_global_rect().has_point((event as InputEventMouse).position):
 		return  # 고를 버튼 위 (누름 · 뗌 · 움직임)는 버튼이 받음
+	if _cards != null and _cards.visible:
+		if event is InputEventMouse and _cards.get_global_rect().has_point((event as InputEventMouse).position):
+			return  # 그림 카드도 버튼
+		if not event.is_echo() and _cards.use_key(event):
+			view.set_input_as_handled()
+			return
 	if event is InputEventMouse and _corner != null and _corner.get_global_rect().has_point((event as InputEventMouse).position):
 		return  # 「안내 그만 보기」도 버튼이 받음
 	if event is InputEventMouseButton and event.is_pressed() and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -265,4 +301,4 @@ func _input(event: InputEvent) -> void:
 		advance()
 	elif not (event is InputEventKey or event is InputEventMouseButton):
 		return
-	get_viewport().set_input_as_handled()
+	view.set_input_as_handled()

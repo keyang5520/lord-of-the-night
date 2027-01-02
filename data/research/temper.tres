@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_0ar03")
 id = "temper"
-display_name = "담금질"
+display_name = "장비 강화"
 glyph = "담"
 row = 2
 col = 0.92
