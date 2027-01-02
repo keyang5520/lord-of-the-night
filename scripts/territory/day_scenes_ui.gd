@@ -220,12 +220,12 @@ static func draw_trail(ci: CanvasItem, grid: GridView, d: DayScenes, cs: float, 
 static func draw_bet_tag(ci: CanvasItem, d: DayScenes, person_id: int, foot: Vector2, cs: float) -> void:
 	var text: String = str(floori(d.bet_score(person_id)))
 	var font: Font = ThemeDB.fallback_font
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10.0
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 10.0
 	var box := Rect2(foot + Vector2(-w / 2.0, -cs * 2.35 - 15.0), Vector2(w, 16))
 	var lead: bool = d.bet_score(person_id) >= d.bet_score(int(d.rival_of(person_id).get("id", 0)))
 	ci.draw_rect(box, Color(1.0, 0.85, 0.35) if int(d.bet.pick) == person_id else Color(1.0, 0.97, 0.9))
 	ci.draw_rect(box, Color(0.75, 0.25, 0.2) if lead else Color(0.35, 0.28, 0.25), false, 2.0 if lead else 1.0)
-	ci.draw_string(font, box.position + Vector2(5, 12), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.2, 0.13, 0.1))
+	ci.draw_string(font, box.position + Vector2(5, 13), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.2, 0.13, 0.1))
 
 
 ## 동료가 들고 있는 것 (도형): 돌 · 통나무 · 주사위 · 화살 · 국그릇

@@ -569,7 +569,7 @@ static func big_title(ci: CanvasItem, view: Vector2, text: String, since: float,
 		return
 	var z: int = roundi(lerpf(2.0, 1.0, clampf(since / 0.1, 0.0, 1.0)) * height)
 	var y: float = roundf(view.y * 0.33)
-	var font: Font = GameTheme.pixel(60)
+	var font: Font = GameTheme.face(60)
 	ci.draw_rect(Rect2(0, y - height * 1.3, view.x, height * 1.88), Color(0.02, 0.01, 0.05, 0.62 * a))
 	for e: float in [-1.33, 0.58]:
 		ci.draw_rect(Rect2(0, y + e * height, view.x, 2), Color(0.84, 0.65, 0.24, a))

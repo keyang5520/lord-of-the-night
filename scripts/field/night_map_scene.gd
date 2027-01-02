@@ -1739,7 +1739,7 @@ func _show_pin() -> void:
 			note.name = "PinNote_" + String(option.id).replace(":", "_")
 			note.text = String(option.note)
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			note.add_theme_font_size_override("font_size", 11)
+			note.add_theme_font_size_override("font_size", 13)
 			note.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 			cell.add_child(note)
 
@@ -2212,8 +2212,8 @@ func _draw_road_lines(c: Control, near: Array[String]) -> void:
 		c.draw_line(mid + Vector2(-7, 7), mid + Vector2(7, -7), Color(0.85, 0.3, 0.3), 3.0)
 	if _zoom_step <= ZOOM_AROUND:
 		for mid: Vector2 in asks:
-			c.draw_string_outline(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, NightMapArt.INK)
-			c.draw_string(NightMapArt.font(12), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, HIDDEN_COLOR.lightened(0.3))
+			c.draw_string_outline(NightMapArt.font(13), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, NightMapArt.INK)
+			c.draw_string(NightMapArt.font(13), mid + Vector2(-3, 4), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, HIDDEN_COLOR.lightened(0.3))
 
 
 func _draw_sites(c: Control, near: Array[String]) -> void:
@@ -3053,7 +3053,7 @@ func _draw_site(c: Control, s: Dictionary, near: Array[String]) -> void:
 		var col: Color = Color(0.45, 0.45, 0.48) if cleared else HIDDEN_COLOR
 		c.draw_circle(pos, maxf(r - 2.0, 2.5), col)
 		if _zoom_step <= ZOOM_AROUND:
-			c.draw_string(NightMapArt.font(12), pos + Vector2(-r, 5), "✓" if cleared else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 12, Color.BLACK)
+			c.draw_string(NightMapArt.font(13), pos + Vector2(-r, 5), "✓" if cleared else "?", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color.BLACK)
 		c.draw_arc(pos, r, 0, TAU, 24, ring, 1.5)
 		return
 	if role == "castle":
@@ -3171,7 +3171,7 @@ func _draw_done_dot(c: Control, pos: Vector2, close: bool) -> void:
 	c.draw_circle(pos, maxf(r - 1.0, 3.5), NightMapArt.INK)
 	c.draw_circle(pos, maxf(r - 2.5, 2.5), Color("9a98a3"))
 	if close:
-		c.draw_string(NightMapArt.font(12), pos + Vector2(-r, 5), "✓", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 12, Color("2a2833"))
+		c.draw_string(NightMapArt.font(13), pos + Vector2(-r, 5), "✓", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 13, Color("2a2833"))
 
 
 ## 목표 자리 (C-320): 동료 구출 → 메인 퀘스트 → 결전 준비 → 고정한 서브. 보이는 곳 하나만 ("" = 없음)

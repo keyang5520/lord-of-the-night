@@ -689,9 +689,9 @@ func _draw_names() -> void:
 	for b in logic.data.buildings:
 		var open: bool = logic.is_open(b)
 		var at: Vector2 = to_view(spot(String(b.id)))
-		_tag(at + Vector2(0, 13), String(b.name), Color("ffd98a") if String(b.id) in [open_building, hover] else Color(1, 1, 1, 1.0 if open else 0.65))
+		_tag(at + Vector2(0, 13), String(b.name), Color("ffd98a") if String(b.id) in [open_building, hover] else Color(1, 1, 1, 1.0 if open else 0.8))
 		if not open:
-			_tag(at + Vector2(0, 27), "🔒 적대" if logic.hostile() else "🔒 호감 %d" % int(b.get("favor", 0)), Color(1.0, 0.72, 0.62))
+			_tag(at + Vector2(0, 28), "🔒 적대" if logic.hostile() else "🔒 호감 %d" % int(b.get("favor", 0)), Color(1.0, 0.72, 0.62))
 	if not _bubble.is_empty():
 		_tag(to_view(_bubble.who.pos) + Vector2(0, -28) * dot, String(_bubble.text), Color("fff2c8"))
 
@@ -699,5 +699,5 @@ func _draw_names() -> void:
 func _tag(at: Vector2, text: String, color: Color) -> void:
 	var font: Font = get_theme_default_font()
 	var pos := Vector2(at.x - 80.0, at.y)
-	_names.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160, 12, 5, Color(0.07, 0.04, 0.09, 0.95))
-	_names.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160, 12, color)
+	_names.draw_string_outline(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160, 13, 5, Color(0.07, 0.04, 0.09, 0.95))
+	_names.draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_CENTER, 160, 13, color)

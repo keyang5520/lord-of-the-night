@@ -125,7 +125,7 @@ class LootCell extends Control:
 		var font: Font = get_theme_default_font()
 		var label: String = GRADE_NAMES_TEXT.get(grade, "")
 		if label != "":
-			draw_string(font, Vector2(3, 12), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.8, 0.3))
+			draw_string(font, Vector2(3, 14), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.8, 0.3))
 		var n: int = roundi(shown)
 		var text: String = str(n)
 		var text_color: Color = Color(1.0, 0.4, 0.4) if lost and n > count else (Color(1.0, 0.6, 0.6) if lost else Color.WHITE)

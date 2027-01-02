@@ -97,8 +97,8 @@ func _draw_order_badge(orders: Array[Dictionary], at: Vector2) -> void:
 	var side := Vector2(r, r) * 1.3
 	draw_texture_rect(ORDER_ICONS["tool" if String(orders[0].id) == "tool" else "weapon"], Rect2(c - side / 2.0, side), false, MoonTheme.SILVER_HI)
 	if orders.size() > 1:
-		draw_string_outline(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color.BLACK)
-		draw_string(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		draw_string_outline(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+		draw_string(ThemeDB.fallback_font, c + Vector2(r * 0.45, r), str(orders.size()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
 
 ## 지금 하는 연구 (C-204): 진행 막대 왼쪽 끝의 동그란 그림 (연구 창의 칸과 같은 그림, C-286)
 func _draw_research_badge(d: ResearchData, at: Vector2) -> void:
@@ -142,17 +142,17 @@ func _draw_cost_line(t: TerritoryLogic, data: BuildingData, foot: Rect2) -> void
 	var gap: String = " · "
 	var width: float = 0.0
 	for i in parts.size():
-		width += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		width += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 		if i > 0:
-			width += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			width += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	var at := Vector2(foot.get_center().x - width / 2.0, foot.end.y + 14.0)
-	draw_rect(Rect2(at - Vector2(4, 12), Vector2(width + 8, 16)), Color(0.06, 0.05, 0.08, 0.8))
+	draw_rect(Rect2(at - Vector2(4, 14), Vector2(width + 8, 19)), Color(0.06, 0.05, 0.08, 0.8))
 	for i in parts.size():
 		if i > 0:
-			draw_string(font, at, gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.7, 0.7, 0.7))
-			at.x += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-		draw_string(font, at, String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, parts[i][1])
-		at.x += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			draw_string(font, at, gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.7, 0.7, 0.7))
+			at.x += font.get_string_size(gap, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+		draw_string(font, at, String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, parts[i][1])
+		at.x += font.get_string_size(String(parts[i][0]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 
 
 ## 바닥 사각형 (칸 pos부터 cells칸)
@@ -973,9 +973,9 @@ func _draw_item(it: Dictionary, tint: Color) -> void:
 ## 그림 위에 읽히게: 검은 바탕 + 작은 글자
 func _tag(pos: Vector2, text: String, color: Color) -> void:
 	var font: Font = ThemeDB.fallback_font
-	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
-	draw_rect(Rect2(pos, Vector2(w + 4, 14)), Color(0, 0, 0, 0.6))
-	draw_string(font, pos + Vector2(2, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, color)
+	var w: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_rect(Rect2(pos, Vector2(w + 4, 17)), Color(0, 0, 0, 0.6))
+	draw_string(font, pos + Vector2(2, 13), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, color)
 
 ## Tab 현황 (C-042 · C-059): 생산 건물은 만드는 것 + 「창고 가득」 · 「원료 없음」(주황), 식당 · 빵집은 음식 n/n
 func _draw_storage_overlay(t: TerritoryLogic) -> void:
@@ -1000,15 +1000,15 @@ func _draw_storage_overlay(t: TerritoryLogic) -> void:
 		var top: Vector2 = cell_to_screen(Vector2(b.pos) + Vector2(float(data.size.x) / 2.0, 0.0))
 		var w: float = 0.0
 		for line: Array in lines:
-			w = maxf(w, font.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x)
-		var box := Rect2(top - Vector2((w + 24.0) / 2.0, 16.0 * lines.size() + 8.0), Vector2(w + 24.0, 16.0 * lines.size() + 4.0))
+			w = maxf(w, font.get_string_size(String(line[1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x)
+		var box := Rect2(top - Vector2((w + 24.0) / 2.0, 18.0 * lines.size() + 8.0), Vector2(w + 24.0, 18.0 * lines.size() + 4.0))
 		draw_rect(box, Color(0.06, 0.05, 0.08, 0.85))
 		draw_rect(box, Color(0.85, 0.7, 0.35, 0.8), false, 1.0)
 		for i in lines.size():
-			var y: float = box.position.y + 2.0 + 16.0 * i
+			var y: float = box.position.y + 2.0 + 18.0 * i
 			var tex: Texture2D = PixelArt.icon(String(lines[i][0])) if String(lines[i][0]) != "" else null
 			if tex != null:
 				draw_texture_rect(tex, Rect2(box.position.x + 3.0, y, 14.0, 14.0), false)
-			draw_string(font, Vector2(box.position.x + 20.0, y + 12.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, lines[i][2])
+			draw_string(font, Vector2(box.position.x + 20.0, y + 13.0), String(lines[i][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, lines[i][2])
 
 

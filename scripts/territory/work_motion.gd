@@ -1245,7 +1245,7 @@ static func draw_pops(ci: CanvasItem, u: float, head_of: Callable) -> void:
 		var icon: Texture2D = PixelArt.icon(String(RES_ICON.get(String(p.res), "")))
 		var size: float = 10.0 * u
 		var text: String = "+%d" % int(p.n)
-		var fs: int = maxi(int(6.0 * u), 10)
+		var fs: int = maxi(int(6.0 * u), 13)
 		var tw: float = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var left: float = pos.x - (tw + size) / 2.0
 		ci.draw_string_outline(font, Vector2(left, pos.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 3, Color(0.15, 0.08, 0.05, alpha))

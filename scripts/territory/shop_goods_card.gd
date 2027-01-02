@@ -152,7 +152,7 @@ func _draw_foot(w: float, top: float, off: bool) -> void:
 	draw_string(font, Vector2(4, top + 19), ShopLook.fit(font, String(info.name), inner, px), HORIZONTAL_ALIGNMENT_CENTER, inner, px, Color(look.plank_ink, 0.6) if off else look.plank_ink)
 	var note: String = String(info.get("note", ""))  # 값 대신 한마디 (10개부터)
 	var parts: Array[Array] = []  # [그림, 글, 글꼴, 크기, 색]
-	var big: Font = GameTheme.pixel(24)
+	var big: Font = GameTheme.face(24)
 	if note != "":
 		parts.append([null, note, font, 13, look.tag_ink])
 	else:
@@ -194,7 +194,7 @@ func _draw_tag(r: Rect2, off: bool) -> void:
 
 ## 「품절」 도장 (비스듬히)
 func _draw_stamp(at: Vector2) -> void:
-	var font: Font = GameTheme.pixel(24)
+	var font: Font = GameTheme.face(24)
 	draw_set_transform(at, -0.18)
 	draw_rect(Rect2(-38, -20, 76, 38), Color(ShopLook.CREAM, 0.95))
 	draw_rect(Rect2(-35, -17, 70, 32), ShopLook.RED, false, 3.0)

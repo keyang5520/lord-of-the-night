@@ -288,7 +288,7 @@ func _build_time_panel(row: HBoxContainer) -> void:
 	_clock_label = DayKit.text("06:00", 15)
 	_clock_label.name = "ClockNow"
 	words.add_child(_clock_label)
-	_day_label = DayKit.text("", 12, CozyTheme.INK2)
+	_day_label = DayKit.text("", 13, CozyTheme.INK2)
 	_day_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # 길어도 상자가 넓어지지 않게 (전체는 툴팁)
 	_day_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	words.add_child(_day_label)
@@ -357,7 +357,7 @@ func _quiet_button(words: String, tip: String, icon_id: String = "") -> Button:
 	b.focus_mode = Control.FOCUS_NONE
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	b.add_theme_font_size_override("font_size", 12)
+	b.add_theme_font_size_override("font_size", 13)
 	if icon_id != "":
 		b.icon = icon(icon_id)
 		b.add_theme_constant_override("icon_max_width", 14)
@@ -1609,7 +1609,7 @@ func _build_orders(parent: Container) -> void:
 	parent.add_child(meal)
 	var meal_tip: String = "식사 기준 (영주 지침, %d~%d): 영지민은 포만감이 이 아래로 떨어지면 하던 일을 마치고 밥 먹으러 감\n높이면 자주 먹어 덜 지침 · 낮추면 일을 덜 끊음 (영지 전체 하나)" % [_t.rules.meal_line_min, _t.rules.meal_line_max]
 	_sleep_button = _clock_square("즉시 취침", "SleepNow", "지금 모두 일을 멈추고 잠자리에 듦 (확인 창). 오늘만, 내일은 원래 근무 시간대로")
-	_sleep_button.add_theme_font_size_override("font_size", 12)
+	_sleep_button.add_theme_font_size_override("font_size", 13)
 	_sleep_button.pressed.connect(func() -> void: scene.ask_sleep_now())
 	_meal_label = _order_label("MealLineLabel", meal_tip)
 	meal.add_child(_meal_label)
@@ -1623,7 +1623,7 @@ func _build_orders(parent: Container) -> void:
 
 
 func _order_label(node_name: String, tip: String) -> Label:
-	var l: Label = DayKit.text("", 12)
+	var l: Label = DayKit.text("", 13)
 	l.name = node_name
 	l.tooltip_text = tip
 	l.mouse_filter = Control.MOUSE_FILTER_PASS
