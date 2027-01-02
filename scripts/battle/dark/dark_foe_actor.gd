@@ -53,10 +53,7 @@ static func guest(unit: DarkUnit) -> DarkFoeActor:
 
 ## 이 적의 그림. 없으면 null (동그라미)
 static func of(unit: DarkUnit) -> DarkFoeActor:
-	if _table.is_empty():
-		var json: JSON = load(TABLE) as JSON if ResourceLoader.exists(TABLE) else null
-		if json != null:
-			_table = json.data
+	_read_table()
 	var look_id: String = SAME_AS.get(unit.data.id, unit.data.id)
 	if not _table.has(look_id):
 		return null
@@ -66,6 +63,21 @@ static func of(unit: DarkUnit) -> DarkFoeActor:
 	if unit.is_ally():  # 시작 전투의 서약기사: 오른쪽을 봄
 		made.face = 1
 	return made if made.tex != null else null
+
+
+static func _read_table() -> void:
+	if not _table.is_empty():
+		return
+	var json: JSON = load(TABLE) as JSON if ResourceLoader.exists(TABLE) else null
+	if json != null:
+		_table = json.data
+
+
+## 전투 밖 장면 (결전 앞 · 투닥투닥)에 세울 적 그림. 없으면 null
+static func by_id(unit_id: String) -> DarkFoeActor:
+	_read_table()
+	var look_id: String = String(GUEST_AS.get(unit_id, SAME_AS.get(unit_id, unit_id)))
+	return DarkFoeActor.new(look_id) if _table.has(look_id) else null
 
 
 func _init(p_id: String) -> void:
@@ -84,6 +96,10 @@ func _init(p_id: String) -> void:
 	_secs = look.times
 	_rows = int(look.rows)
 	_hit = int(look.hit) - _first("attack")
+
+
+func knows(p_act: String) -> bool:
+	return _tags.has(p_act)
 
 
 func _first(p_act: String) -> int:

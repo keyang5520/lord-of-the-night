@@ -494,7 +494,7 @@ func _test_auto_tick(delta: float) -> void:
 	if is_instance_valid(_journal) or is_instance_valid(_cart_screen) or is_instance_valid(_village_screen) or is_instance_valid(_portal_map) or _night.is_waiting_battle():
 		return
 	if _instant_open:  # 즉결 결과 창: [확인] (지면 끔)
-		var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+		var ok: Button = _pin_box.find_child("InstantOk", true, false) as Button
 		if ok != null:
 			ok.pressed.emit()
 		else:
@@ -650,7 +650,7 @@ func _hidden_near(pos: Vector2) -> bool:
 
 ## 화면을 덮는 장면이 떠 있나 (C-327): 글 장면 · 서약 · 울음소리 · 장 제목 · 마을 · 마차 상점. 그동안 뒤 지도가 안 움직임
 func _scene_up() -> bool:
-	for node: Variant in [_story_layer, _main_banner, _village_screen, _cart_screen]:
+	for node: Variant in [_story_layer, _main_banner, _village_screen, _cart_screen, _gate]:
 		if is_instance_valid(node):
 			return true
 	return false
@@ -837,7 +837,7 @@ func _sync_zoom_ui() -> void:
 func _close_instant() -> void:
 	if not _instant_open or _leaving:
 		return
-	var ok: Button = _pin_box.get_node_or_null("InstantOk") as Button
+	var ok: Button = _pin_box.find_child("InstantOk", true, false) as Button
 	if ok != null:
 		ok.pressed.emit()
 
@@ -919,6 +919,7 @@ func _redirect(at: String) -> void:
 ## 연출 시작: 지금 자리 → stops 차례로. 돌아서는 중이면 떠 있는 곳에서부터 (같은 길 위면 그대로 이어서, 아니면 있던 자리를 지나)
 func _fly_begin(to: String, stops: Array) -> void:
 	_night.hands_on = _plays_on()
+	_gate_left = false
 	_core_line = ""
 	_fly_points = PackedVector2Array([_map_pos(_night.site)])
 	_fly_bends = PackedVector2Array()
@@ -1402,22 +1403,41 @@ func _act(option: String, skill: float = 0.0) -> void:
 	if option == "portal_hop":  # 포탈 건물 (C-171): 포탈 지도 (C-335)
 		_open_portal_map()
 		return
-	if option in ["finale", "surrender"]:  # 핵심부 결전 (C-119): 확인 창 — 돌아갈 수 없음
-		if ConfirmBox.is_open():
-			return
-		var realm: String = _night.site_realm(_night.site)
-		var notes: Array[String] = ["성벽과 안뜰은 한 전투의 두 웨이브, 그다음이 영주", "지면 2일 뒤 밤 반격이 오고, 그 밤도 지면 1막이 끝납니다"]
-		if _night.warns(_night.pin_here()):  # C-266
-			notes.push_front("위험 — 지금 우리 힘으로는 질 가능성이 더 큽니다")
-		notes.append_array(_night.finale_notes(realm))
-		ConfirmBox.ask("%s 결전을 시작합니까? (돌아갈 수 없음)" % BattleTypes.josa(String(((_night.map.finale as Dictionary).get(realm, {}) as Dictionary).get("lord", "영주")), "과", "와"), notes, func() -> void:
-			_clear_pin_box()
-			_night.site_work.act(option)
-			_after_action())
+	if option == "gate":
+		_open_gate()
 		return
 	_clear_pin_box()
 	_night.site_work.act(option, skill)
+	if is_instance_valid(_gate) and not _night.is_waiting_battle():
+		_close_gate()
 	_after_action()
+
+
+## 영주 성 앞 (결전 · 항복 권고를 고르는 장면 창). 물러나면 그 자리에 [성문 앞에 선다]만 남음
+var _gate: FinaleGate
+var _gate_left: bool = false
+
+
+func _open_gate() -> void:
+	if is_instance_valid(_gate):
+		return
+	_clear_pin_box()
+	_gate_left = false
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	_gate = FinaleGate.new(FinaleGate.facts_of(_night, _run))
+	_gate.picked.connect(_act, CONNECT_ONE_SHOT)
+	_gate.left.connect(func() -> void:
+		_close_gate()
+		_gate_left = true
+		_show_pin(), CONNECT_ONE_SHOT)
+	layer.add_child(_gate)
+
+
+func _close_gate() -> void:
+	_gate.get_parent().queue_free()
+	_gate = null
 
 
 ## 포탈 지도 (C-171 · C-335): 이은 마을에서 포탈을 누르거나 [포탈로 건너간다] → 전체 지도에서 고름. 마을 = 0분 건너가기, 성 = 되묻고 밤을 끝냄
@@ -1524,95 +1544,42 @@ func _on_battle_requested(request: Dictionary) -> void:
 	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
 
 
-## 즉결 (C-163): BattleLogic을 [자동]으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (RunState.battle_done_lines · settle_night_battle) → 결과 창
+## 즉결 (C-163): 규칙으로 끝까지 → 전투 화면이 끝날 때와 같은 정산 (DarkBattleScene.settle_lines) → 투닥투닥 장면과 결과 (ScuffleView)
 func _run_instant(encounter: EncounterData) -> void:
-	var logic: BattleOutcome = _run.instant_battle(encounter)
-	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
-	var lines: PackedStringArray = []
-	if logic is DarkBattleLogic:  # 새 전투 (C-203 2-9 · C-204): 지든 밀려나든 게임 오버가 아님 — 늘 정산
-		_dark_instant_lines(logic as DarkBattleLogic, encounter, lines)
-		_show_instant_result(logic, encounter, victory, lines)
-		return
-	if victory:
-		lines.append("경험치 %d · 전투 %s" % [logic.get_reward_exp(), logic.time_text()])
-		if logic.extra_minutes > 0:
-			lines.append("동이 터오는 동안 밤 시간 +%d분" % logic.extra_minutes)
-		var injured: Array = logic.get_injured_companions().map(func(u: BattleUnit) -> String: return u.get_display_name())
-		if not injured.is_empty():
-			lines.append("부상: %s (영지에서 치료)" % ", ".join(PackedStringArray(injured)))
-		lines.append_array(_run.battle_done_lines(logic, encounter))
-		var hero: BattleUnit = logic.get_lord()
-		if hero != null:
-			lines.append("영주 HP %d/%d" % [hero.hp, hero.data.max_hp])
-		RunState.settle_night_battle(logic, _night)
-		GameStore.now.save_suspend()
-	else:
-		lines.append("영주가 쓰러졌다. 마지막 저장 지점으로 돌아간다.")
-	_show_instant_result(logic, encounter, victory, lines)
-
-
-## 새 전투 즉결 정산: 전투 화면이 끝날 때와 같음 (DarkBattleScene.settle_lines)
-func _dark_instant_lines(logic: DarkBattleLogic, encounter: EncounterData, lines: PackedStringArray) -> void:
-	lines.append_array(DarkBattleScene.settle_lines(logic, encounter, _run, _night))
+	var logic: DarkBattleLogic = _run.instant_battle(encounter)
+	var lines: PackedStringArray = DarkBattleScene.settle_lines(logic, encounter, _run, _night)
 	GameStore.now.save_suspend()
+	_show_instant_result(logic, encounter, lines)
 
 
-## 즉결 결과 창 (전투 결과 화면과 같은 틀: 작은 금색 무리 · 큰 「즉결 — 전투 승리」 · 전리품 칸 · 줄 · [확인])
-func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victory: bool, lines: PackedStringArray) -> void:
+## 즉결 결과: 누르면 투닥투닥을 넘기고, [확인]이나 지도를 누르면 닫힘
+func _show_instant_result(logic: DarkBattleLogic, encounter: EncounterData, lines: PackedStringArray) -> void:
 	_clear_pin_box()
 	_pin_panel.visible = true
 	_instant_open = true
-	var small := Label.new()
-	small.text = encounter.title
-	small.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	small.add_theme_font_size_override("font_size", 13)
-	small.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
-	_pin_box.add_child(small)
-	var big := Label.new()
-	big.name = "InstantTitle"
-	big.text = "싸우지 않고 승리" if victory else "패배 · 게임 오버"
-	if logic is DarkBattleLogic:
-		big.text = "싸우지 않고 승리" if victory else (logic as DarkBattleLogic).result_title()
-	big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	big.add_theme_font_size_override("font_size", 22)
-	big.add_theme_color_override("font_color", Color(1.0, 0.88, 0.6) if victory else Color(1.0, 0.4, 0.4))
-	_pin_box.add_child(big)
+	var victory: bool = logic.get_result() == BattleOutcome.Result.VICTORY
+	var loot: Array[Dictionary] = []
 	if victory or logic.get_result() == BattleOutcome.Result.RETREAT:
-		var entries: Array[Dictionary] = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
+		loot = [{"id": "blood", "count": logic.get_blood_to_storage()}, {"id": "gold", "count": logic.get_reward_gold()}]
 		for entry: String in logic.get_reward_items():
 			var parts: PackedStringArray = entry.rsplit(" ", true, 1)
 			var item_id: String = ItemData.id_by_name(parts[0])
-			entries.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
-		var grid: HFlowContainer = LootGrid.build(entries)
-		grid.alignment = FlowContainer.ALIGNMENT_CENTER
-		_pin_box.add_child(grid)
-	var body := Label.new()
-	body.name = "InstantLines"
-	body.text = "\n".join(lines)
-	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_pin_box.add_child(body)
-	if not victory and not (logic is DarkBattleLogic):  # 보통 밤 전투 패배와 같음: 마지막 새벽 (새 전투는 게임 오버가 없음)
-		_leaving = true
-		var again := Button.new()
-		again.name = "InstantDawn"
-		again.text = "마지막 새벽으로"
-		again.pressed.connect(func() -> void:
-			if GameStore.now.load_last_dawn():
-				get_tree().change_scene_to_file(GameStore.now.run_scene()))
-		_pin_box.add_child(again)
-		var menu := Button.new()
-		menu.text = "메뉴로"
-		menu.pressed.connect(func() -> void: get_tree().change_scene_to_file(MENU_SCENE))
-		_pin_box.add_child(menu)
-		return
-	var ok := Button.new()
-	ok.name = "InstantOk"
-	ok.text = "확인 (지도를 바로 눌러도 됩니다)"
-	ok.focus_mode = Control.FOCUS_NONE
-	ok.pressed.connect(func() -> void:
+			loot.append({"id": item_id if item_id != "" else parts[0], "name": parts[0], "count": int(parts[1]) if parts.size() == 2 and parts[1].is_valid_int() else 1})
+	var friends: PackedStringArray = ["mirabel"]  # 영주는 어둠 속에 있어 stage_units에 없음
+	var foes: PackedStringArray = []
+	for unit: DarkUnit in logic.stage_units:
+		if unit.is_ally():
+			friends.append(LordLook.hero_id(_run, unit.data.id))
+		else:
+			foes.append(unit.data.id)
+	var view := ScuffleView.new({"land": _night.site_realm(_night.site), "friends": friends, "foes": foes, "group": encounter.title,
+		"title": "싸우지 않고 승리" if victory else logic.result_title(), "loot": loot, "lines": lines}, victory)
+	view.grew.connect(_lay_pin_panel.bind(true))
+	view.closed.connect(func() -> void:
 		_instant_open = false
-		_after_action())
-	_pin_box.add_child(ok)
+		_after_action(), CONNECT_ONE_SHOT)
+	_pin_box.add_child(view)
+	_lay_pin_panel(true)
 	_refresh()
 
 
@@ -1688,8 +1655,13 @@ func _show_pin() -> void:
 	var options: Array[Dictionary] = _night.site_work.pin_options()
 	if options.is_empty():  # 할 일이 없는 자리: 핀 창 없음 (C-116, 범례는 기록 창 ≡ 아래)
 		return
-	_pin_panel.visible = true
 	var pin: Dictionary = _night.pin_here()
+	if not _view_only and not GameStore.now.test_auto and options.any(func(o: Dictionary) -> bool: return String(o.id) == "finale"):
+		if not _gate_left:
+			_open_gate()
+			return
+		options = [{"id": "gate", "label": "성문 앞에 선다", "enabled": true}]
+	_pin_panel.visible = true
 	if _wide_pin(pin, options):
 		_show_wide_pin(pin, options)
 		return
