@@ -29,7 +29,7 @@ func _init(p_scene: DarkBattleScene) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_hint = _line("GimmickHint", DarkHud.INK, 82.0)
 	_told = _line("GimmickTold", DarkBattleScene.GOLD, 122.0)
-	_told.modulate.a = 0.0
+	_told.visible = false
 	gimmick.said.connect(_say)
 	gimmick.happened.connect(_happen)
 
@@ -121,7 +121,7 @@ func _process(delta: float) -> void:
 		_hint.reset_size()
 		_hint.position.x = (size.x - _hint.size.x) / 2.0
 	_told_left = maxf(_told_left - delta, 0.0)
-	_told.modulate.a = clampf(_told_left / 0.4, 0.0, 1.0)
+	_told.visible = _told_left > 0.0
 	_told.reset_size()
 	_told.position.x = (size.x - _told.size.x) / 2.0
 	if _one_place():
@@ -129,6 +129,11 @@ func _process(delta: float) -> void:
 	for wave in _waves:
 		wave.left = float(wave.left) - delta
 	_waves = _waves.filter(func(w: Dictionary) -> bool: return float(w.left) > 0.0)
+
+
+## 적에 가리면 비칠 글 (DarkBattleScene._clear_view)
+func lines() -> Array[Control]:
+	return [_hint, _told]
 
 
 ## 몸 아래 (바닥): 종 · 달빛 · 뼈 · 금화 · 고리

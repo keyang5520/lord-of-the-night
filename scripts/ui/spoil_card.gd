@@ -20,13 +20,13 @@ const KINDS: Dictionary = {
 }
 ## 칙령마다 하는 일이 보이는 그림 (assets/pixel/icons). 없으면 두루마리
 const EDICT_ICONS: Dictionary = {
-	"accomplice_village": "house", "benevolent_lord": "black_rose", "blood_cycle": "blood", "blood_feast": "bloodlust_draught",
+	"accomplice_village": "house", "benevolent_lord": "black_rose", "blood_cycle": "blood",
 	"blood_oath": "companion", "blood_pact": "thick_blood", "bonfire_festival": "ember_core", "busy_hands": "craft",
-	"dread_aura": "fear", "forge_ember": "whetstone", "golden_ledger": "gold", "guild_charter": "servants", "hungry_night": "food",
-	"iron_curfew": "demolish", "kneel": "royal_medal", "legion_of_dread": "dispatch", "lord_of_thirst": "blood", "mirror_edict": "silver_shard",
-	"night_atlas": "old_map_piece", "night_workshop": "mana_lantern", "oath_of_loyalty": "dispatch", "outside_dawn": "fatigue",
-	"practiced_cough": "herb", "quiet_hand": "select", "rumor_master": "suspicion", "sharp_fangs": "wolf_fang",
-	"supply_line": "wood", "tithe_box": "blood_pouch", "undying_coffin": "revive_incense", "willing_tribute": "gold_ring", "wind_excuse": "smoke_bomb",
+	"dread_aura": "fear", "golden_ledger": "gold", "guild_charter": "servants", "hungry_night": "food", "hurled_warning": "dispatch",
+	"iron_curfew": "demolish", "kneel": "royal_medal", "mirror_edict": "silver_shard", "mist_chalice": "fog_incense",
+	"night_workshop": "mana_lantern", "outside_dawn": "fatigue",
+	"practiced_cough": "herb", "rumor_master": "suspicion", "sharp_fangs": "wolf_fang", "silent_wings": "bat_whistle",
+	"undying_coffin": "revive_incense", "wind_excuse": "smoke_bomb",
 }
 const KIND_ICONS: Dictionary = {"decree": "orders", "refine": "whetstone", "blueprint": "old_map_piece", "trinket": "accessory", "visitor": "companion", "skill": "special"}
 const TRINKET_ICONS: Dictionary = {"ashen_fang_tooth": "wolf_fang", "wolf_tooth": "wolf_fang", "fang_necklace": "wolf_fang", "dwarf_earplug": "support",

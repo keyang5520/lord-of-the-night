@@ -91,7 +91,7 @@ func _test_tale() -> void:
 	run.defense.start_hunters({})
 	_check((run.defense.hunters.waves as Array).size() == 3 and run.defense.defense_title() == "이졸데의 기사단", "세 웨이브")
 	var encounter: EncounterData = run.defense.hunters_encounter()
-	_check(Array(encounter.hands).has("revealed") and Array(encounter.hands).has("throw"), "공개 뒤 규칙 · 새 스킬 %s" % [encounter.hands])
+	_check(Array(encounter.hands).has("revealed") and Array(encounter.hands).has("leash"), "공개 뒤 규칙 · 새 스킬 %s" % [encounter.hands])
 	for i in 3:
 		run.defense.hunters_battle_done(BattleOutcome.Result.VICTORY)
 	var people: int = run.territory.book.people.size()
@@ -164,12 +164,13 @@ func _test_fire() -> void:
 
 
 func _fights() -> void:
+	var runs: int = _runs()
 	var wins: int = 0
 	var seconds: float = 0.0
 	var hp: float = 0.0
 	var fallen: int = 0
 	var held: int = 0
-	for i in 12:
+	for i in runs:
 		var run: RunState = _after_lands()
 		run.rng.seed = i
 		Act2Plan.reveal(run, "told")
@@ -182,7 +183,15 @@ func _fights() -> void:
 				break
 		wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
 		held += logic.wave_index
-		seconds += logic.time / 12.0
-		hp += maxf(logic.get_lord().hp_ratio(), 0.0) / 12.0
+		seconds += logic.time / runs
+		hp += maxf(logic.get_lord().hp_ratio(), 0.0) / runs
 		fallen += logic.get_injured_companions().size()
-	print("  -- 성 앞 방어전: 승 %d/12 · %.0f초 · 영주 HP %d%% · 쓰러진 동료 %d · 넘긴 웨이브 %d" % [wins, seconds, roundi(hp * 100.0), fallen, held])
+	print("  -- 성 앞 방어전: 승 %d/%d · %.0f초 · 영주 HP %d%% · 쓰러진 동료 %d · 넘긴 웨이브 %d" % [wins, runs, seconds, roundi(hp * 100.0), fallen, held])
+
+
+## -- fights … runs=6 이면 판 수를 바꿈 (값을 고치는 동안 빨리 볼 때. 적어 두는 값은 12판)
+func _runs() -> int:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("runs="):
+			return maxi(int(arg.trim_prefix("runs=")), 1)
+	return 12

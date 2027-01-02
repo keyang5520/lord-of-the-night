@@ -397,15 +397,13 @@
 		"edicts": {
 			"equipped": [
 				"guild_charter",
-				"forge_ember",
+				"benevolent_lord",
 				"mirror_edict",
 				"busy_hands",
 				"undying_coffin"
 			],
 			"drawer": [
-				"supply_line",
-				"bonfire_festival",
-				"benevolent_lord"
+				"bonfire_festival"
 			]
 		}
 	}

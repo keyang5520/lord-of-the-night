@@ -361,7 +361,7 @@ func _manage(t: TerritoryLogic) -> void:
 
 ## 공포로 가는 사람은 저울을 자애로 미는 번영 칙령을 내리고 군림을 검
 func _fear_edicts(spoils: Object) -> void:
-	for down: String in ["bonfire_festival", "benevolent_lord", "supply_line", "forge_ember"]:
+	for down: String in ["bonfire_festival", "benevolent_lord"]:
 		if not spoils.edict_set.worn.has(down):
 			continue
 		var up: Array = spoils.edict_set.drawer.filter(func(e: String) -> bool: return not EdictSet.is_decree(e) and EdictSet.load_card(e).tags.has("dominion"))

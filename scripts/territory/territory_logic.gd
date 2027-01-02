@@ -1367,8 +1367,6 @@ func efficiency(b: Dictionary) -> float:
 
 func _efficiency_raw(b: Dictionary) -> float:
 	var base: float = 1.0 + zone_bonus(b) + minf(float(secret.scale_effect("eff", 0.0)), 0.0)  # 통치 저울: 얼어붙은 마을 −10% (C-157). 공포의 길 +10%는 「겁먹음」 영지민만 (C-158, ResidentBook.efficiency)
-	if b.id == "smithy":
-		base += edict_value("forge_ember") / 100.0  # 칙령 「대장간 불씨」
 	if b.id == "farm" and count_on("mist_altar") > 0:
 		base += rules.mist_farm  # 안개 제단 (C-011)
 	base += day_scenes.speed_bonus(int(b.uid))  # 동료의 낮 (C-309)
@@ -1485,11 +1483,6 @@ func edict_blood(amount: int) -> int:
 	return roundi(amount * (1.0 + rules.edict_blood2_pct)) if amount > 0 and edict_tag_level("blood") >= 2 else amount
 
 
-## 사혈 피 배율: 칙령 「헌금함」
-func edict_donation_mult() -> float:
-	return 1.0 + edict_value("tithe_box") / 100.0
-
-
 ## 생산 배율 (피 빼고): 번영 2장 · 밤샘 공방 · 길드 헌장 (★3 영지민마다) · 황금 장부 (금화 100마다)
 func edict_production_mult() -> float:
 	var pct: float = edict_value("night_workshop")
@@ -1505,18 +1498,9 @@ func _edicts_new_day(report: Array[String]) -> void:
 	if has_edict("iron_curfew") and not curfew_scaled:  # 처음 건 새벽 한 번 (떼었다 걸어도 다시 안 움직임)
 		curfew_scaled = true
 		add_scale(-roundi(edict_set.value2("iron_curfew")), "철의 통금")
-	if has_edict("willing_tribute"):  # 자진 헌납
-		var twice: int = 1
-		var coins: int = roundi(edict_value("willing_tribute")) * twice
-		gold += coins
-		blood = mini(blood + edict_blood(rules.edict_tribute_blood * twice), maxi(blood_cap(), blood))
-		add_scale(-roundi(edict_set.value2("willing_tribute")), "자진 헌납")
-		report.append("자진 헌납: 문 앞에 금화 %d과 작은 병이 놓여 있었습니다. 병은 아직 따뜻했습니다. (금화 +%d · 피 +%d)" % [coins, coins, rules.edict_tribute_blood * twice])
 	if has_edict("bonfire_festival"):  # 광장 축제
 		_edict_mood("edict_festival", "광장 축제", roundi(edict_value("bonfire_festival")))
 		add_scale(roundi(edict_set.value2("bonfire_festival")), "광장 축제")
-	if has_edict("blood_feast") and blood >= rules.edict_feast_blood:
-		_edict_mood("edict_feast", "피의 연회", roundi(edict_set.value2("blood_feast")))
 	if has_edict("night_workshop"):
 		for p: Dictionary in book.people:
 			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)

@@ -33,8 +33,10 @@ extends Resource
 @export var edict_weights: PackedInt32Array = [50, 28, 16, 6]
 @export var edict_weights_gold: PackedInt32Array = [25, 35, 26, 14]
 ## 통치 저울과 칙령 후보 (C-160, 임시): 저울 −50↓이면 공포 쪽 카드 · +50↑이면 자애 쪽 카드가 같은 등급 안에서 이 배수만큼 잘 나옴
-@export var edict_fear_cards: PackedStringArray = ["legion_of_dread", "dread_aura", "willing_tribute", "iron_curfew"]
+@export var edict_fear_cards: PackedStringArray = ["hurled_warning", "dread_aura", "rumor_master", "iron_curfew"]
 @export var edict_kind_cards: PackedStringArray = ["benevolent_lord", "bonfire_festival", "guild_charter", "accomplice_village"]
+## 영주가 이 스킬을 알아야 전리품에 나오는 칙령: 칙령 id → 스킬 id
+@export var edict_skills: Dictionary = {"mist_chalice": "dh_mist", "silent_wings": "dh_veil", "hurled_warning": "dh_tether"}
 @export var edict_scale_mult: float = 1.5
 ## 밤 전투 기본 효과 (C-160, 임시): 저울 −50↓ 「공포의 기운」 칙령 없이 약화 초 · 칙령이 있으면 + 초 / +50↑ 「영지의 기도」 보호막 = 영주 최대 HP %
 @export var scale_dread_seconds: float = 3.0

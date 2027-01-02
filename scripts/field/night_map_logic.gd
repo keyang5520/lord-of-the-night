@@ -212,12 +212,9 @@ var notes: Array[String] = []
 var drank_traveler: bool = false
 var captives: Array[String] = []
 var loyalty_change: int = 0
-## 핀 사이 이동 시간 배율 (칙령 「밤의 지도책」)
+## 핀 사이 이동 시간 배율 
 var move_mult: float = 1.0
-var sun_grace: int = 0
 var no_fog: bool = false
-## 칙령 「가지런한 신발」: 셋 넘는 보통 무리에서 싸우기 전에 달아나는 적 수
-var dread_drop: int = 0
 ## 이번 밤 새로 밝힌 자리 수 (칙령 「밤의 지도책」 성장)
 var revealed: int = 0
 ## 이번 밤 이긴 전투 수 (귀환 보상 칙령 카드의 금색 확률, rewards.md 3장)
@@ -2581,9 +2578,9 @@ func spend(amount: int) -> void:
 
 
 func _sun_ticks_at(at: int) -> int:
-	if at < night_length + sun_grace:
+	if at < night_length:
 		return 0
-	return (at - night_length - sun_grace) / rules.sun_damage_every + 1
+	return (at - night_length) / rules.sun_damage_every + 1
 
 
 ## 04:00이 지났나 (화면 가장자리 붉게)
@@ -2706,7 +2703,7 @@ func to_dict() -> Dictionary:
 		"recruit_points": recruit_points.duplicate(), "rescue_pins": rescue_pins.duplicate(true), "oath_rescues": oath_rescues.duplicate(true), "visited": visited.duplicate(), "suspicion_cut": suspicion_cut, "quest_kills": quest_kills.duplicate(), "quest_humans": quest_humans, "quest_church": quest_church, "quest_rescued": quest_rescued, "wagon": wagon, "base_rested": base_rested, "blood_return_left": blood_return_left, 
 		"walked": walked.duplicate(), "sun_hits": sun_hits,
 		"suspicion": suspicion, "notes": notes.duplicate(), "drank_traveler": drank_traveler, "captives": captives.duplicate(), "loyalty_change": loyalty_change, "stage": stage, "traveler_cut": traveler_cut, "sup_found": sup_found.duplicate(true), "wins": wins,
-		"move_mult": move_mult, "night_length": night_length, "sun_grace": sun_grace, "no_fog": no_fog, "dread_drop": dread_drop, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
+		"move_mult": move_mult, "night_length": night_length, "no_fog": no_fog, "revealed": revealed, "party_level": party_level, "party_power": party_power, "party_weakest": party_weakest,
 		"suspicion_stage": suspicion_stage, "sus": sus.to_dict(), "fake_hunt_allowed": fake_hunt_allowed, "fake_hunt_site": fake_hunt_site, "fake_hunt_done": fake_hunt_done,
 		"alarm": alarm, "reserved": reserved.duplicate(), "home_site": home_site, "blood_pool": blood_pool, "blood_full": blood_full, "blood_spent": blood_spent, "dwarf_favor": dwarf_favor, "favor_gain": favor_gain, "favor_gifted": favor_gifted, "steel_bought": steel_bought, "favor_quest_open": favor_quest_open, "favor_quest_done": favor_quest_done, "cart": cart, "cart_visited": cart_visited,
 		"party_heal_pct": party_heal_pct, "party_floor_pct": party_floor_pct, "breath_used": breath_used, "specials": specials.duplicate(true), "siege_site": siege_site, "siege_result": siege_result, "baron": baron.duplicate(), "baron_pushed": baron_pushed, "east_wins": east_wins, "trap_night": trap_night, "trap_cleared": trap_cleared, "checkpoint_slain": checkpoint_slain, "west_only": west_only, "bram_id": bram_id, "side_state": side_state.duplicate(true), "blueprints_owned": blueprints_owned.duplicate(), "portal_on": portal_on, "stock_have": stock_have.duplicate(), "stock_spent": stock_spent.duplicate()}
@@ -2915,9 +2912,7 @@ static func _load_tally(d: Dictionary, night: NightMapLogic) -> void:
 	night.party_power = float(d.get("party_power", 0.0))
 	night.party_weakest = float(d.get("party_weakest", 1.0))
 	night.night_length = int(d.get("night_length", night.night_length))
-	night.sun_grace = int(d.get("sun_grace", 0))
 	night.no_fog = bool(d.get("no_fog", false))
-	night.dread_drop = int(d.get("dread_drop", 0))
 	night.revealed = int(d.get("revealed", 0))
 	night.suspicion = int(d.get("suspicion", 0))
 	night.notes.assign(d.get("notes", []))

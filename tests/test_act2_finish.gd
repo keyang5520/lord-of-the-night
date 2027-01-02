@@ -557,8 +557,10 @@ func _battle(kind: String, seed: int = 5) -> DarkBattleLogic:
 		Act2Plan.meet(run, "north")
 		run.field_flags[Flags.ACT2_DUEL + "north"] = Act2Plan.OPEN if kind == "guard" else Act2Plan.GUARD
 		at = "n_t17" if kind == "guard" else "n_t23"
-	elif kind == "raid":
+	elif kind in ["raid", "retake"]:
 		run.field_flags[Flags.ACT2_GO] = "west"
+		if kind == "retake":
+			run.field_flags[Flags.ACT2_TAKEN + "west"] = true
 		at = "w_t14"
 	elif kind.begins_with("fort"):
 		Act2Plan.stole(run.field_flags, "north")
@@ -843,7 +845,8 @@ func _test_stars() -> void:
 
 ## AI로 재기: 이기는 비율 · 걸린 초 · 영주 HP · 쓰러진 동료
 func _fights() -> void:
-	for kind: String in ["keep", "guard", "bron", "raid", "fort0", "fort1", "fort2"]:
+	var runs: int = _runs()
+	for kind: String in ["keep", "guard", "bron", "raid", "fort0", "fort1", "fort2", "retake"]:
 		if OS.get_cmdline_user_args().size() > 1 and not kind in OS.get_cmdline_user_args():  # -- fights bron = 그 전투만
 			continue
 		var wins: int = 0
@@ -851,7 +854,7 @@ func _fights() -> void:
 		var hp: float = 0.0
 		var fallen: int = 0
 		var lost: int = 0
-		for i in 12:
+		for i in runs:
 			var logic: DarkBattleLogic = _battle(kind, 100 + i)
 			logic.ai_policy = DarkTypes.Policy.CAREFUL
 			for n in 9000:
@@ -860,7 +863,15 @@ func _fights() -> void:
 					break
 			wins += 1 if logic.get_result() == BattleOutcome.Result.VICTORY else 0
 			lost += 1 if logic.gimmick is GimmickKeepLamp and (logic.gimmick as GimmickKeepLamp).lost else 0
-			seconds += logic.time / 12.0
-			hp += maxf(logic.get_lord().hp_ratio(), 0.0) / 12.0
+			seconds += logic.time / runs
+			hp += maxf(logic.get_lord().hp_ratio(), 0.0) / runs
 			fallen += logic.get_injured_companions().size()
-		print("  -- %s: 승 %d/12 · %.0f초 · 영주 HP %d%% · 쓰러진 동료 %d · 빼앗긴 등 %d" % [kind, wins, seconds, roundi(hp * 100.0), fallen, lost])
+		print("  -- %s: 승 %d/%d · %.0f초 · 영주 HP %d%% · 쓰러진 동료 %d · 빼앗긴 등 %d" % [kind, wins, runs, seconds, roundi(hp * 100.0), fallen, lost])
+
+
+## -- fights … runs=6 이면 판 수를 바꿈 (값을 고치는 동안 빨리 볼 때. 적어 두는 값은 12판)
+func _runs() -> int:
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("runs="):
+			return maxi(int(arg.trim_prefix("runs=")), 1)
+	return 12

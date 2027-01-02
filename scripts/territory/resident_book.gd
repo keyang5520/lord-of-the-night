@@ -1561,7 +1561,7 @@ func donate(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult  # 피 증류소 (C-011)
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0  # 목욕탕 (C-044)
-		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath)
 		p.blood_vol = maxi(p.blood_vol - r.donation_cost, 0)
 		p.donations += 1
 		p.donated_today = true
@@ -1597,7 +1597,7 @@ func checkup(slots: int) -> Dictionary:
 		if p.taste == "rare" and t.count_on("blood_distillery") > 0:
 			taste *= r.rare_blood_distill_mult
 		var bath: float = r.bath_donation if int(p.get("bath_day", -1)) == t.day else 0.0
-		total += r.donation_blood * taste * (1.0 + bath) * t.edict_donation_mult()
+		total += r.donation_blood * taste * (1.0 + bath)
 		p.blood_vol = maxi(p.blood_vol - r.checkup_cost, 0)
 		p.donated_today = true
 		count += 1

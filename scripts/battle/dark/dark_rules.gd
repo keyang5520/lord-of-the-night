@@ -355,6 +355,8 @@ static func kept() -> DarkRules:
 @export var leash_cd: float = 8.0
 @export var leash_seconds: float = 6.0
 @export var leash_length: float = 110.0
+## 묶인 적이 달아나는 걸음 배율: 놀라 더 세게 버둥거려서 줄이 자주 튕김 (달아나는 걸음이 느려진 뒤 더함)
+@export var leash_panic: float = 2.0
 @export var leash_dark: float = 48.0
 ## 검은 울타리 (시험판, 임시. 서약의 잔 자리): 지닌 피 · 재사용 · 서 있는 초 · 최대 / 최소 길이 · 막는 두께 · 둘레 어둠의 반지름
 @export var wall_cost: int = 3

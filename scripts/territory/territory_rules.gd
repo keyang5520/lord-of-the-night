@@ -949,11 +949,9 @@ static func act_off(key: String) -> bool:
 @export var edict_dominion2_scale: float = 1.5
 @export var edict_shadow3_suspicion: int = 3
 @export var edict_title_scale: int = 2
-## 칙령 둘째 수치 (cards.csv에 자리가 없는 것): 피의 연회 문턱 (영지 피) · 황금 장부 금화 단위 · 길드 헌장 ★3 한 명의 파티 공격력 % · 자진 헌납 피
-@export var edict_feast_blood: int = 15
+## 칙령 둘째 수치 (cards.csv에 자리가 없는 것): 황금 장부 금화 단위 · 길드 헌장 ★3 한 명의 파티 공격력 %
 @export var edict_gold_step: int = 100
 @export var edict_charter_attack: float = 1.0
-@export var edict_tribute_blood: int = 1
 @export var open_secret_reset: int = 60
 ## 이 값 이상이면 아침 예고 한 줄 · 진 뒤 N일 동안은 안 옴 (99에서 멈춤)
 @export var hunters_warn: int = 80

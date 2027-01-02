@@ -16,7 +16,7 @@
 			"level": 7,
 			"mult": [
 				0.8,
-				0.7
+				0.55
 			],
 			"stage": "west_wood_01",
 			"reward": "그레이 · 그림자 목줄",
@@ -33,12 +33,12 @@
 				"site": "w_t17",
 				"title": "은갈기의 경비",
 				"battles": [
-					"were_scout|sigil_wolf|were_scout"
+					"were_scout|sigil_wolf|were_scout|wolf|wolf"
 				],
 				"level": 9,
 				"mult": [
-					0.6,
-					0.68
+					0.75,
+					0.6
 				],
 				"stage": "west_wood_02",
 				"won": "경비가 물러난 자리에 우리가 하나 있다. 안에 앉은 사내가 코를 킁킁거린다.",
@@ -48,12 +48,12 @@
 				"site": "w_t23",
 				"title": "은갈기 아스트라",
 				"battles": [
-					"were_scout|astra|sigil_wolf"
+					"were_scout|astra|sigil_wolf|wolf"
 				],
 				"level": 9,
 				"mult": [
-					0.15,
-					0.35
+					0.21,
+					0.25
 				],
 				"stage": "west_boss_01"
 			},
@@ -152,12 +152,12 @@
 			"road_end": 14,
 			"pin_title": "수도원의 성촛대",
 			"battles": [
-				"ruin_skeleton|silver_monk|ruin_skeleton|priest"
+				"ruin_skeleton|silver_monk|ruin_skeleton|priest|ruin_skeleton"
 			],
 			"level": 8,
 			"mult": [
-				0.9,
-				0.8
+				0.75,
+				0.6
 			],
 			"stage": "south_chapel_01",
 			"hand": "bell",
@@ -168,12 +168,12 @@
 				"site": "s_t17",
 				"title": "일어난 수도사들",
 				"battles": [
-					"ruin_skeleton|silver_monk|priest|silver_monk"
+					"ruin_skeleton|silver_monk|priest|silver_monk|ruin_skeleton"
 				],
 				"level": 10,
 				"mult": [
-					0.7,
-					0.4
+					0.6,
+					0.5
 				],
 				"stage": "south_chapel_01",
 				"won": "쓰러진 뼈 너머로 밧줄에 묶인 청년이 손을 흔든다.",
@@ -187,8 +187,8 @@
 				],
 				"level": 10,
 				"mult": [
-					0.14,
-					0.32
+					0.18,
+					0.25
 				],
 				"stage": "south_boss_01"
 			},
@@ -292,12 +292,12 @@
 			"kept": "브론이 전해 왔습니다. 「내 화로를 지킨 사람한테 문지기를 세우면 셈이 안 맞소. 경비는 물렸으니 바로 오시오.」 (경비전 없이 브론에게)",
 			"pin_title": "드워프의 첫 화로",
 			"battles": [
-				"road_patrol|hunter_knight|road_patrol|crossbowman"
+				"road_patrol|hunter_knight|road_patrol|crossbowman|road_patrol"
 			],
 			"level": 8,
 			"mult": [
-				0.65,
-				0.8
+				0.5,
+				0.45
 			],
 			"stage": "north_forge_01",
 			"hand": "keep",
@@ -308,12 +308,12 @@
 				"site": "n_t17",
 				"title": "브론의 경비",
 				"battles": [
-					"dwarf_shield|dwarf_gunner|dwarf_shield|turret"
+					"dwarf_shield|dwarf_gunner|dwarf_shield|turret|dwarf_shield"
 				],
 				"level": 10,
 				"mult": [
-					0.7,
-					0.8
+					0.6,
+					0.6
 				],
 				"stage": "north_forge_01",
 				"more": "hunter_knight|hunter_knight",
@@ -328,8 +328,8 @@
 				],
 				"level": 10,
 				"mult": [
-					0.13,
-					0.5
+					0.24,
+					0.42
 				],
 				"stage": "north_boss_01"
 			},
@@ -3533,19 +3533,19 @@
 			],
 			"level": 8,
 			"mult": [
-				0.45,
-				0.65
+				0.5,
+				0.55
 			]
 		},
 		"retake": {
 			"title": "은빛 구름 속의 기사단",
 			"battles": [
-				"hunter_knight|road_patrol|crossbowman|road_patrol"
+				"hunter_knight|road_patrol|crossbowman|road_patrol|road_patrol"
 			],
 			"level": 8,
 			"mult": [
-				0.6,
-				0.7
+				0.75,
+				0.6
 			]
 		},
 		"raid_won": "행렬이 빈 등틀을 메고 돌아선다. 찬송은 계속한다.",
@@ -3617,22 +3617,22 @@
 			}
 		},
 		"battles": [
-			"hunter_knight|road_patrol|crossbowman|road_patrol",
-			"hunter_knight|crossbowman|road_patrol",
+			"hunter_knight|road_patrol|crossbowman|road_patrol|road_patrol",
+			"hunter_knight|crossbowman|road_patrol|road_patrol",
 			"road_patrol|isolde|crossbowman"
 		],
 		"mult": [
 			[
-				0.75,
-				1.2
+				0.55,
+				0.38
 			],
 			[
-				0.7,
-				1.1
+				0.65,
+				0.8
 			],
 			[
-				0.15,
-				0.42
+				0.24,
+				0.36
 			]
 		],
 		"stages": [

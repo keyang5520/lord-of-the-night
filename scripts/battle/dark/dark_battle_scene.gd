@@ -848,7 +848,7 @@ func _connect_fx() -> void:
 		if id == "dh_bless":
 			for u in battle.stage_units:
 				if u.is_ally() and u.on_stage():
-					show_float(stage_view.seat(u) + Vector2(0, -34), "+%d" % battle.dark.bless_heal, Color("9be0a0"), 1.0))
+					show_float(stage_view.seat(u) + Vector2(0, -34), "+%d" % battle.bless_amount(), Color("9be0a0"), 1.0))
 
 
 ## 본 사람들 (낚아챈 연출이 지난 뒤): 머리 위 「봤다!」 · 위쪽 큰 줄 · 처음이면 세바스 한 마디 (그동안 전투는 멈춤)
@@ -1915,6 +1915,8 @@ func _clear_view(delta: float) -> void:
 	var spots: Array[Control] = [foe_line, dawn_bar, dawn_label, witness, _hint]
 	if lesson_label != null:
 		spots.append(lesson_label)
+	if gimmick_view != null:
+		spots.append_array(gimmick_view.lines())
 	for spot: Control in spots:
 		if spot.has_meta("gone"):
 			continue

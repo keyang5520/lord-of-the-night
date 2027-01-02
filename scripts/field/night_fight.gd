@@ -27,8 +27,6 @@ func pin_enemies(pin: Dictionary) -> Array[String]:
 		for enemy_id in String(battles[index]).split("|", false):
 			list.append(enemy_id)
 	var less: int = ErrandEffects.drops(_n().flags, String(pin.get("site", ""))) if index == 0 else 0  # 세바스가 낮에 빼낸 적
-	if _n().dread_drop > 0 and list.size() >= 3 and not pin.has("oath_rescue") and _n().dark_kind(pin) == "night":  # 칙령 「가지런한 신발」: 적어도 둘은 남음
-		less = maxi(less, mini(less + _n().dread_drop, list.size() - 2))
 	return ErrandEffects.drop_from(list, less) if less > 0 else list
 
 

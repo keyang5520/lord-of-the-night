@@ -9,4 +9,4 @@ display_name = "날카로운 송곳니"
 when = 1
 tags = PackedStringArray("blood")
 value = 2.0
-effect_text = "전투마다 처음 낚아채 쓰러뜨린 적에게서 지닌 피 +2 더"
+effect_text = "전투마다 처음 낚아채기나 한 획으로 쓰러뜨린 적에게서 지닌 피 +2 더"

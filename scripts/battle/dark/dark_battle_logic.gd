@@ -217,6 +217,8 @@ var edicts: Dictionary = {}
 ## 칙령: 「바람 탓」 남은 횟수 · 「날카로운 송곳니」를 이 전투에서 썼나 · 「고개를 들지 마라」의 가장 센 적
 var wind_left: int = 0
 var _fangs_fed: bool = false
+## 칙령 「날개 밑의 침묵」: 박쥐 장막이 끈 불이 꺼져 있는 남은 초
+var _wings_left: float = 0.0
 var _kneel_to: DarkUnit = null
 ## 칙령 「피의 순환」: 다음 낚아채기 피해 +% (스킬에 쓴 지닌 피만큼 쌓임)
 var cycle_pending: float = 0.0
@@ -1899,7 +1901,7 @@ func _act_hunt_lord(unit: DarkUnit, dt: float) -> void:
 func _flee(unit: DarkUnit, dt: float) -> void:
 	if unit.rooted > 0.0:  # 발 묶임: 못 달아남
 		return
-	unit.pos += flee_way(unit) * unit.speed * dark.flee_speed_mult * dt
+	unit.pos += flee_way(unit) * unit.speed * dark.flee_speed_mult * (dark.leash_panic if unit.leash > 0.0 else 1.0) * dt
 	if unit.pos.x < 0.0 or unit.pos.x > dark.stage_width or unit.pos.y < dark.margin_top / 2.0 or unit.pos.y > dark.stage_height:
 		unit.escaped = true
 		unit.fleeing = false
@@ -1909,9 +1911,6 @@ func _flee(unit: DarkUnit, dt: float) -> void:
 			runners_escaped.append(unit.data.id)
 			var note: String = " — 금화를 들고 갔다" if dark.gold_runners.has(unit.data.id) else (" — 의심 +%d" % dark.spy_suspicion if dark.spy_runners.has(unit.data.id) else "")
 			message.emit("%s 달아났다%s" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), note])
-		elif int(edicts.get("quiet_hand", 0)) > 0 and not quiet_used:  # 칙령 「조용한 손」
-			quiet_used = true
-			message.emit("%s 달아났다 — 조용한 손이 그 입을 막아 두었다 (의심 없음)" % BattleTypes.josa(unit.get_display_name(), "이", "가"))
 		else:
 			witness_escaped += 1
 			message.emit("%s 달아났다 — 의심 +%d" % [BattleTypes.josa(unit.get_display_name(), "이", "가"), dark.witness_suspicion])
@@ -2039,8 +2038,6 @@ func attack_with(attacker: DarkUnit, skill: SkillData, victim: DarkUnit, is_coun
 	if victim.is_ally():
 		if victim.pulling > 0.0 and victim.pull_cut > 0.0:  # 끌어내기: 물러나는 동안 받는 피해 −
 			raw *= 1.0 - victim.pull_cut
-		if edicts.has("benevolent_lord"):  # 칙령 「자애로운 영주」: 동료가 받는 피해 −
-			raw *= 1.0 - float(edicts.benevolent_lord) / 100.0
 		if edicts.has("blood_oath_cost") and not victim.data.is_lord:  # 칙령 「피의 서약」의 대가 (C-297)
 			raw *= 1.0 + float(edicts.blood_oath_cost) / 100.0
 		if silver_guard_pct > 0 and attacker.data.faction == "church":  # 은 해독약
@@ -2111,13 +2108,11 @@ func damage(victim: DarkUnit, amount: int, attacker: BattleUnit, info: Dictionar
 		victim.survived = true
 		victim.hp = 1
 		message.emit("%s 쓰러지지 않는다! (HP 1)" % BattleTypes.josa(victim.get_display_name(), "은", "는"))
-	if victim.hp <= 0 and victim.is_ally() and int(edicts.get("oath_of_loyalty", 0)) > 0 and not loyal_used:  # 칙령 「충성의 맹세」: 밤에 한 번
-		loyal_used = true
-		victim.hp = 1
-		message.emit("%s 무릎을 꿇지 않는다 — 충성의 맹세 (HP 1)" % BattleTypes.josa(victim.get_display_name(), "은", "는"))
 	if victim.hp <= 0 and gimmick != null and gimmick.save(victim):
 		return
 	if victim.hp <= 0:
+		if edicts.has("mist_chalice") and not victim.is_ally() and has_blood(victim) and in_fog(victim.pos):  # 칙령 「안개가 마신 피」
+			_gain_blood(roundi(edicts.mist_chalice))
 		knock_out(victim)
 
 
@@ -2862,7 +2857,8 @@ func _outshines(unit: DarkUnit) -> bool:
 
 ## 낚아채기 재사용 (레벨업 강화까지, C-308)
 func snatch_cooldown() -> float:
-	return dark.snatch_cooldown * pow(dark.snatch_up_cd, int(snatch_up.get("cd", 0)))
+	var wings: float = float(edicts.get("silent_wings", 0.0)) / 100.0 if _wings_left > 0.0 else 0.0
+	return dark.snatch_cooldown * pow(dark.snatch_up_cd, int(snatch_up.get("cd", 0))) * (1.0 - wings)
 
 
 ## 낚아채기 (왼쪽 클릭). 어둠 속이면 지닌 피가 차고, 불빛 안이면 그 자리에 드러나 맞음 + 같은 빛 안의 사람 적이 달아남 (C-204).
@@ -2893,6 +2889,15 @@ func snatch(target: DarkUnit) -> bool:
 	check_over()
 	changed.emit()
 	return true
+
+
+## 칙령 「날카로운 송곳니」: 전투마다 손 (낚아채기 · 한 획)으로 쓰러뜨린 첫 사냥감
+func _feed_fangs(target: DarkUnit) -> void:
+	if _fangs_fed or not edicts.has("sharp_fangs") or not has_blood(target):
+		return
+	_fangs_fed = true
+	_gain_blood(roundi(edicts.sharp_fangs))
+	message.emit("날카로운 송곳니 — 지닌 피 +%d" % roundi(edicts.sharp_fangs))
 
 
 ## 낚아채는 한 대 (낚아채기 · 「남김없이」가 같이 씀). power = 피해 배율, fang = 「남김없이」 (얻는 피 ×2). 쓰러뜨렸으면 true
@@ -2958,10 +2963,8 @@ func _snatch_hit(target: DarkUnit, power: float, fang: bool) -> bool:
 		if get_lord() != null and get_lord().hp > 0:  # 피를 마심: 영주 HP도 조금
 			get_lord().heal(dark.sip_heal_kill if killed else dark.sip_heal)
 		_gain_blood((dark.snatch_kill_gain if killed else (0 if order_running else dark.snatch_gain)) * (dark.fang_gain_mult if fang else 1) + (dark.snatch_up_blood if killed and int(snatch_up.get("blood", 0)) > 0 else 0))
-	if killed and not captured and has_blood(target) and edicts.has("sharp_fangs") and not _fangs_fed:  # 칙령 「날카로운 송곳니」: 전투마다 첫 사냥감
-		_fangs_fed = true
-		_gain_blood(roundi(edicts.sharp_fangs))
-		message.emit("날카로운 송곳니 — 지닌 피 +%d" % roundi(edicts.sharp_fangs))
+	if killed and not captured:
+		_feed_fangs(target)
 	if killed and target == _kneel_to:  # 칙령 「고개를 들지 마라」
 		_kneel_to = null
 		for unit in stage_units:
@@ -3232,7 +3235,7 @@ func use_true_form() -> bool:
 	if true_form_block_reason() != "":
 		return false
 	thirst_gauge = 0.0
-	true_form_left = dark.true_form_seconds + float(edicts.get("lord_of_thirst", 0.0))  # 칙령 「갈증의 군주」
+	true_form_left = dark.true_form_seconds
 	snatch_cd = minf(snatch_cd, dark.true_form_snatch_cd)
 	_push_from_lord()
 	message.emit("본모습 — %s초 동안 불빛이 영주를 막지 못한다" % sec(true_form_left))
@@ -3491,13 +3494,13 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 		"dh_bless":
 			for unit in stage_units:
 				if unit.is_ally() and unit.on_stage():
-					var amount: int = roundi(dark.bless_heal * k)
+					var amount: int = bless_amount(k)
 					var spare: int = amount - unit.heal(amount)
 					if skill.evolved and spare > 0:
 						unit.shield = maxi(unit.shield, mini(unit.shield + spare, roundi(unit.data.max_hp * dark.form_shield)))
 						skill_felt.emit(unit, "shield", "방패 %d" % unit.shield)
 					unit.haste = dark.bless_seconds
-			message.emit("피의 가호: 동료 전원 HP +%d · %s초 동안 공격이 빨라짐" % [roundi(dark.bless_heal * k), sec(dark.bless_seconds)])
+			message.emit("피의 가호: 동료 전원 HP +%d · %s초 동안 공격이 빨라짐" % [bless_amount(k), sec(dark.bless_seconds)])
 		"dh_dread":
 			var held: int = 0
 			for unit in stage_units:
@@ -3540,6 +3543,11 @@ func use_skill(skill: SkillData, target: DarkUnit = null, spot: Vector2 = Vector
 	check_over()
 	changed.emit()
 	return true
+
+
+## 피의 가호가 채우는 HP (칙령 「자애로운 영주」까지)
+func bless_amount(k: float = 1.0) -> int:
+	return roundi(dark.bless_heal * k * (1.0 + float(edicts.get("benevolent_lord", 0.0)) / 100.0))
 
 
 ## 「불씨 삼키기」 하나: 횃불을 끄고 지닌 피를 얻음. 끈 자리를 돌려줌
@@ -3681,6 +3689,7 @@ func _tick_throw(unit: DarkUnit, dt: float) -> void:
 			other.noticed = true
 			freeze(other, dark.tether_stagger)
 			bumped.emit(other, way, unit.fly_hits.size())
+			_make_example(other)
 			damage(other, bump_damage(), null, {"throw": true})
 	freeze(unit, dark.tether_stagger)  # 떨어진 때부터 셈
 	if unit.fly.length() < 0.5:
@@ -3693,7 +3702,14 @@ func _tick_throw(unit: DarkUnit, dt: float) -> void:
 			walled.emit(unit, way, true)
 		var knocks: int = unit.fly_hits.size() + (1 if slam else 0)
 		if knocks > 0:
+			_make_example(unit)
 			damage(unit, bump_damage() * knocks, null, {"throw": true})
+
+
+## 칙령 「던져진 본보기」: 내던져져 부딪힌 적은 약화
+func _make_example(unit: DarkUnit) -> void:
+	if edicts.has("hurled_warning"):
+		add_status(unit, BattleTypes.Status.WEAKEN, float(edicts.hurled_warning))
 
 
 ## 목줄에 묶인 한 박자: 줄이 팽팽해지거나 무대 밖으로 나가려 하면 묶인 자리로 튕겨 돌아감. 풀릴 때까지 되풀이
@@ -4020,6 +4036,8 @@ func _stroke(from: Vector2, to: Vector2, k: float) -> void:
 				continue
 			var amount: int = maxi(roundi(snatch_damage(unit) * dark.stroke_power * k * (dark.form_back if i > 0 else 1.0) * (dark.mark_mult if unit.marked > 0.0 else 1.0)), 1)
 			damage(unit, amount, null, {"snatch": true, "stroke": true, "back": i > 0})
+			if not unit.is_active():
+				_feed_fangs(unit)
 			if menace != null:
 				menace.touched(unit)
 	cycle_pending = 0.0
@@ -4051,7 +4069,7 @@ func _tick_lord_effects(dt: float) -> void:
 	if true_form_left > 0.0:
 		true_form_left = maxf(true_form_left - dt, 0.0)
 		if true_form_left <= 0.0:
-			true_form_done = not edicts.has("lord_of_thirst")
+			true_form_done = true
 			_push_from_lord(dark.form_push_hold)
 			message.emit("본모습이 풀렸다." + (" 이 전투 동안 스킬의 지닌 피 값 +%d" % dark.true_form_cost_up if true_form_done else ""))
 			true_form_changed.emit(false)
@@ -4061,6 +4079,7 @@ func _tick_lord_effects(dt: float) -> void:
 		if bare_left <= 0.0:
 			_return_clouds()
 	frenzy_left = maxf(frenzy_left - dt, 0.0)
+	_wings_left = maxf(_wings_left - dt, 0.0)
 	trail_left = maxf(trail_left - dt, 0.0)
 	for zone in eclipse_zones:
 		zone.life = float(zone.life) - dt
@@ -4342,6 +4361,7 @@ func _has_dousable() -> bool:
 
 ## 박쥐 장막: 모든 모닥불 · 든 횃불을 끄고 꽂힌 횃불은 없앰. 모닥불은 불지기가 다시 지필 때까지 꺼져 있음
 func _veil(k: float = 1.0) -> void:
+	_wings_left = dark.veil_seconds * k
 	for fire in fires:
 		if int(fire.kind) == DarkTypes.Light.CAMPFIRE and not fire.off and not stage_flag("no_veil"):  # no_veil: 장막이 안 통하는 큰 화톳불
 			fire.off = true
