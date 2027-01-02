@@ -1570,7 +1570,7 @@ func hunter_slots() -> int:
 	var level: int = guild_level()
 	var story: PackedInt32Array = territory_rules().guild_slots_story  # 새 이야기 (C-308): 길드가 없어도 영주 집이 두 칸, 길드는 칸을 늘리는 건물
 	var most: int = story[mini(level, story.size() - 1)]
-	return maxi(most - Act2Plan.keepers(self).size(), mini(most, Act2Plan.KEEP_PARTY))  # 2막: 지킴이 하나마다 한 칸 (셋 아래로는 안 줆)
+	return maxi(most - Act2Plan.keepers(self).size(), mini(most, Act2Plan.KEEP_PARTY))  # 2막: 지킴이 하나마다 한 칸 (둘 아래로는 안 줆)
 
 
 ## 둘 수 있는 모험가 수 = 길드 레벨 (C-195: 3 · 5 · 6, 길드가 없으면 0)

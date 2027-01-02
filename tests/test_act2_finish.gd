@@ -148,7 +148,7 @@ func _test_story() -> void:
 	Act2Plan.raise_four(run, String(_mate(run, "h_rowan").id))
 	_check(int(_mate(run, "h_rowan").star) == 4, "다음 아침 로완의 이름을 부름")
 	_check(_scenes(run).has("north_letter"), "노크스의 이름으로 편지")
-	_check(Act2Plan.march_line(run, "west").contains("모자람 (0 / 6)"), "서쪽에 행렬: %s" % Act2Plan.march_line(run, "west"))
+	_check(Act2Plan.march_line(run, "west").contains("모자람 (0 / 4)"), "부인한 판의 첫 행렬은 둘 덜. 서쪽에 행렬: %s" % Act2Plan.march_line(run, "west"))
 	var ids: Array = run.hunter_list.map(func(h: Dictionary) -> String: return String(h.id))
 	Act2Plan.card_act(run, "west", "keep:" + String(ids[0]))
 	ids[1] = String(_mate(run, "h_grey").id)
