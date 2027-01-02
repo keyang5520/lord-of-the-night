@@ -221,6 +221,9 @@ var _pin_box: VBoxContainer
 var _pin_scroll: ScrollContainer
 ## 핀 창이 있는데 갈 곳 목록을 편 동안 (핀 창은 접으면 돌아옴)
 var _todo_over: bool = false
+## 오른쪽 핀 창을 작은 단추로 접어 둔 동안 (새 창이 뜨면 다시 펴짐)
+var _pin_folded: bool = false
+var _pin_fold: Button
 ## 기록: 구석 ≡ 버튼 → 누르면 펼침. 새 줄은 아래 가운데 한 줄 알림으로 4초
 var _log_button: Button
 var _level_badge: LordLevel
@@ -1306,6 +1309,7 @@ func _open_play(option: String, play: Dictionary) -> void:
 ## 핀 창 자리: 넓은 창은 화면 가운데, 아니면 오른쪽 판 줄
 func _lay_pin_panel(wide: bool) -> void:
 	_pin_panel.top_level = wide
+	_sync_todo()  # 가운데 넓은 창에는 [창 접기]가 없음
 	_pin_box.custom_minimum_size.x = PinPicture.WIDE.x if wide else 306.0
 	_fit_pin()
 	if not wide:
@@ -1702,7 +1706,7 @@ func _show_pin() -> void:
 	_pin_box.add_child(head)
 	var town: String = String(SmallVillageData.of(_night.site).get("scene", "")) if String(_night.pin_here().get("kind", "")) == "base" else ""
 	if town != "":  # 작은 마을 여덟 (C-322): 그림 한 장
-		var picture := SmallVillageView.new()
+		var picture := SmallVillageView.new(options.size() > 4)
 		picture.name = "TownPicture"
 		picture.scene = town
 		_pin_box.add_child(picture)
@@ -1869,6 +1873,7 @@ func _clear_pin_box() -> void:
 		_pin_box.remove_child(child)
 		child.queue_free()
 	_todo_over = false
+	_pin_folded = false
 	_sync_todo()
 
 
@@ -3644,6 +3649,12 @@ func _build_quests() -> void:
 	_quest_button.visible = false
 	_quest_button.toggled.connect(_toggle_todo)
 	add_child(_quest_button)
+	_pin_fold = Button.new()
+	_pin_fold.name = "PinFold"
+	_pin_fold.focus_mode = Control.FOCUS_NONE
+	_pin_fold.visible = false
+	_pin_fold.pressed.connect(_toggle_pin)
+	add_child(_pin_fold)
 	var side := VBoxContainer.new()
 	side.name = "SidePanels"
 	_side_panels = side
@@ -4086,15 +4097,17 @@ func _is_errand(id: String) -> bool:
 
 
 const SIDE_TOP: float = 44.0
+## 접은 「오늘 밤 갈 곳」 단추의 너비
+const FOLDED: float = 34.0
 
 
-## 오른쪽 위 「오늘 밤 갈 곳」: 접으면 한 줄 단추 (제목 · 어느 쪽 몇 칸), 펴면 카드 목록
+## 오른쪽 위 「오늘 밤 갈 곳」: 접으면 작은 네모 단추 하나 (제목 · 어느 쪽 몇 칸은 마우스를 올리면), 펴면 카드 목록
 func _fill_quests() -> void:
 	_sync_errands()
 	var rows: Array[Dictionary] = quest_rows()
 	var urgent: bool = rows.any(func(r: Dictionary) -> bool: return String(r.text).begins_with("⚠"))
 	_quest_button.visible = not rows.is_empty()
-	_quest_button.tooltip_text = "오늘 밤 갈 곳을 펴고 접습니다" + (" (급한 일이 있습니다)" if urgent else "")
+	_quest_button.set_meta("urgent", urgent)
 	_quest_button.add_theme_color_override("font_color", Color(1.0, 0.5, 0.45) if urgent else MoonTheme.SILVER_HI)
 	_sync_todo()
 
@@ -4104,13 +4117,19 @@ func _sync_todo() -> void:
 	if _todo == null or _night == null or not is_inside_tree():
 		return
 	var rows: Array[Dictionary] = quest_rows()
-	var pin_up: bool = _pin_panel.visible or _todo_over
+	var pin_up: bool = _pin_panel.visible or _todo_over or _pin_folded
 	var open: bool = not rows.is_empty() and (_todo_over if pin_up else NightTodo.wants_open(_night, _night.minutes == 0 and _fly_to == ""))
 	_quest_button.set_pressed_no_signal(open)
-	_quest_button.text = "접기 ▲" if open else _todo_head(rows) + " ▼"
-	var wide: float = clampf(ceilf(_quest_button.get_theme_font("font").get_string_size(_quest_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _quest_button.get_theme_font_size("font_size")).x) + 26.0, 90.0, 330.0)
+	_quest_button.text = "접기 ▲" if open else ("!" if bool(_quest_button.get_meta("urgent", false)) else "★")
+	_quest_button.tooltip_text = "오늘 밤 갈 곳을 접습니다" if open else "오늘 밤 갈 곳: %s\n누르면 펼칩니다" % _todo_head(rows)
+	var wide: float = 90.0 if open else FOLDED
 	_quest_button.size = Vector2(wide, 30)
 	_quest_button.position = Vector2(map_rect.end.x - 10 - wide, 8)
+	_pin_fold.visible = _pin_folded or (_pin_panel.visible and not _pin_panel.top_level)
+	_pin_fold.text = "창 ▼" if _pin_folded else "창 접기 ▲"
+	_pin_fold.tooltip_text = "접어 둔 창을 다시 폅니다" if _pin_folded else "이 창을 접고 뒤의 지도를 봅니다"
+	_pin_fold.size = Vector2(56.0 if _pin_folded else 100.0, 30)
+	_pin_fold.position = Vector2((_quest_button.position.x - 6.0 if _quest_button.visible else map_rect.end.x - 10.0) - _pin_fold.size.x, 8)
 	_todo.visible = open
 	_todo.set_tallest(_side_room())
 	if open:
@@ -4118,11 +4137,20 @@ func _sync_todo() -> void:
 
 
 func _toggle_todo(on: bool) -> void:
-	if _pin_panel.visible or _todo_over:  # 마을 창 위에서는 잠깐만 바꿔 봄
+	if _pin_panel.visible or _todo_over or _pin_folded:  # 마을 창 위에서는 잠깐만 바꿔 봄
 		_todo_over = on
-		_pin_panel.visible = not on
+		_pin_panel.visible = not on and not _pin_folded
 	else:
 		NightTodo.fold = NightTodo.Fold.OPEN if on else NightTodo.Fold.CLOSED
+	_sync_todo()
+	_redraw()
+
+
+## 오른쪽 핀 창을 접고 폄: 접으면 오른쪽 위 지도가 드러나 누를 수 있음
+func _toggle_pin() -> void:
+	_pin_folded = not _pin_folded
+	_todo_over = false
+	_pin_panel.visible = not _pin_folded
 	_sync_todo()
 	_redraw()
 
