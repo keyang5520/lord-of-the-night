@@ -2961,6 +2961,7 @@ static func from_dict(p_plan: RunPlan, d: Dictionary) -> RunState:
 		if not saved.is_empty() and not bool(Dictionary(saved.get("research", {})).get("smithy_research", false)):  # 대장간 연구 (C-280) 전의 저장: 하던 것은 끝난 연구로 (한 번)
 			run.territory.research.from_before_smithy(run.territory, run.gear_rack.gear)
 		run.wire_board()
+		HomeForest.sync(run)  # 옛 저장: 얻은 땅 쪽 숲을 채움
 	run.spoils.link_edicts()
 	for key: String in d.get("exp", {}):
 		run.exp[key] = int(d.exp[key])

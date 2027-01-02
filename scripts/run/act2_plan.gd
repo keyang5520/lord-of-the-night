@@ -820,6 +820,7 @@ static func dawn(run: RunState, notes: Array[String]) -> void:
 			notes.append(pick(run, next_land(flags)))
 	_new_date(run, date(run, run.current_day() + 1))
 	_aim(run)
+	HomeForest.dawn(run, notes)
 	if current(flags) == "" and next_land(flags) == "" and not flags.has(Flags.ACT2_TALE):
 		flags[Flags.ACT2_TALE] = run.current_day() + 1
 
