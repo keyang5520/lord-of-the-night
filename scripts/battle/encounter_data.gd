@@ -34,6 +34,10 @@ enum Initiative { PLAYER_FIRST, ENEMY_FIRST, AMBUSH }
 @export var extras: int = 0
 ## 이어서 들어올 무리 [{ids, level, mult [HP, 공격력]}]: 한 전투의 2 · 3웨이브 (점령 · 남작군 · 포위 · 결전)
 @export var waves: Array = []
+## 대장의 호위 {squads: ["id|id", …], least, rest}: 서 있는 호위가 least 이하면 rest초 뒤 다음 무리. 대장이 쓰러지면 모두 달아남 (비면 없음)
+@export var guards: Dictionary = {}
+## 이 전투의 경험치 배율
+@export var exp_mult: float = 1.0
 @export var blood_mult: float = 1.0
 ## 밤에 버는 영지 피의 비율 · 이 밤에 이미 모은 (비율 전) 피 (C-321). 반올림을 밤 전체로 하려고 전투가 앎
 @export var blood_share: float = 1.0

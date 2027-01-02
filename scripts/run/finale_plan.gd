@@ -108,10 +108,10 @@ static func finale_battles(flags: Dictionary) -> Array:
 	return out
 
 
-## 결전 한 판에서 맨 뒤 적 하나를 뺌 (적어도 둘은 남김: 준비를 다 겹쳐도 싸움은 싸움)
+## 결전 한 판에서 맨 뒤 적 하나를 뺌 (finale_least는 남김: 준비를 다 겹쳐도 싸움은 싸움)
 static func _drop_last(line: String) -> String:
 	var list: PackedStringArray = line.split("|", false)
-	return "|".join(list.slice(0, maxi(list.size() - 1, mini(list.size(), 2))))
+	return "|".join(list.slice(0, maxi(list.size() - 1, mini(list.size(), BaronRules.kept().finale_least))))
 
 
 ## 깃발이 출발 칸에서 걸어온 칸을 적어 둠 (바르그를 이기면 그 자리에서 굳음)

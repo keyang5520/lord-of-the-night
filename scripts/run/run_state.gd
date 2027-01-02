@@ -1248,8 +1248,8 @@ func night_encounter(request: Dictionary) -> EncounterData:
 	encounter.blood_mult = float(request.get("blood_mult", 1.0))
 	encounter.blood_share = float(request.get("blood_share", 1.0))  # C-321
 	encounter.blood_base = float(request.get("blood_base", 0.0))
-	if String(request.get("dark_kind", "")) == "finale" and (request.enemies as Array).has("baron"):  # 셋째 판에 달려온 순찰병은 지친 채 (목격자를 놓친 벌이 승패를 다 정하지 않게)
-		encounter.enemy_unit_mult = {BaronRules.kept().finale_extra: BaronRules.kept().finale_extra_mult}
+	if String(request.get("dark_kind", "")) == "finale":
+		BaronPlan.fit_guards(encounter, request.enemies)
 	encounter.dark_kind = String(request.get("dark_kind", ""))  # 새 전투로 넘긴 종류 (C-203 10-3)
 	if encounter.dark_kind != "":
 		encounter.stage = DarkStageData.pick(String(request.get("realm", "")), String(request.get("pin_kind", "")), int(request.get("stage_seed", 0)))
