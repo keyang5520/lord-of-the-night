@@ -694,6 +694,8 @@ func _build_costs(r: ResearchLogic, d: ResearchData) -> void:
 func why_not(id: String) -> String:
 	var r: ResearchLogic = _t.research
 	var d: ResearchData = ResearchLogic.data(id)
+	if r.useless(id):
+		return SecretLogic.NO_NEED
 	if d.need_stage > _t.stage:
 		return "%s에 할 수 있습니다" % ResearchLogic.rank_text(d.need_stage)
 	if d.lab_level > r.level:

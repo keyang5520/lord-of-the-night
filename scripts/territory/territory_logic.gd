@@ -1514,7 +1514,13 @@ func _edicts_new_day(report: Array[String]) -> void:
 	if has_edict("night_workshop"):
 		for p: Dictionary in book.people:
 			p.fatigue = mini(int(p.fatigue) + roundi(edict_set.value2("night_workshop")), 100)
-	if has_edict("outside_dawn"):
+	if secret.revealed and has_edict("practiced_cough"):  # 공개 뒤의 「연습한 기침」
+		_edict_mood("edict_cough", "다 같이 기침", roundi(edict_set.value2("practiced_cough")))
+	if secret.revealed and has_edict("outside_dawn"):  # 공개 뒤의 대가: 의심 대신 영지 피
+		var drop: int = mini(roundi(edict_set.value2("outside_dawn")), blood)
+		blood -= drop
+		report.append("관 밖의 새벽: 늦은 귀가에는 늦은 식사가 따릅니다. (피 −%d)" % drop)
+	elif has_edict("outside_dawn"):
 		secret.add(roundi(edict_set.value2("outside_dawn")), "칙령")
 		report.append("관 밖의 새벽: 밤늦게 돌아다니는 영주를 본 사람이 있습니다. (의심 +%d)" % roundi(edict_set.value2("outside_dawn")))
 	if edict_tag_level("shadow") >= EdictSet.TITLE:

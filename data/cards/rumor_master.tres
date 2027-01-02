@@ -12,3 +12,6 @@ tags = PackedStringArray("dominion")
 value = 3.0
 value2 = 18.0
 effect_text = "의심 10마다 낚아채기 피해 +3% (최대 18%)"
+open_value = 6.0
+open_value2 = 18.0
+open_text = "얻은 땅 하나마다 낚아채기 피해 +6% (최대 18%. 빼앗긴 땅은 빼고)"
