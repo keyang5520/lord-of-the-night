@@ -8,7 +8,10 @@ extends Node
 const TRACKS: Dictionary = {
 	"day": ["day_territory_loop", 0.62], "night": ["night_loop", 0.62], "battle": ["battle_loop", 0.72],
 	"strong": ["strong_loop", 0.78], "finale": ["finale_loop", 0.8], "supper": ["supper_loop", 0.62],
+	"boss": ["boss_loop", 0.8], "boss_hot": ["boss_hot_loop", 0.62], "finale_hot": ["finale_hot_loop", 0.6],
 }
+## 겹치는 층 → 바탕 곡: 길이가 같고, 바탕이 지금 흐르는 자리에서 시작해 박자가 맞음 (tools/make_boss_sounds.py)
+const WITH: Dictionary = {"boss_hot": "boss", "finale_hot": "finale"}
 const DIR: String = "res://assets/audio/music/%s.wav"
 ## hold(노드, QUIET): 그 노드가 있는 동안 고요
 const QUIET: String = "quiet"
@@ -101,6 +104,7 @@ func _make(id: String) -> void:
 	player.stream = wav
 	player.volume_db = -80.0
 	add_child(player)
-	player.play()
+	var under: AudioStreamPlayer = _players.get(WITH.get(id, ""))
+	player.play(under.get_playback_position() if under != null else 0.0)
 	_players[id] = player
 	_level[id] = 0.0

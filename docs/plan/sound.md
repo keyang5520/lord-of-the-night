@@ -4,7 +4,7 @@
 
 ## 원칙
 
-- **상업 이용이 가능한 것만.** 지금은 전부 코드로 합성 (`tools/make_audio.py` · `make_building_sounds.py` · `make_cutscene_sounds.py`). 외부 소리는 CC0만 넣고 출처를 적는다. CC-BY는 먼저 물어본다
+- **상업 이용이 가능한 것만.** 지금은 전부 코드로 합성 (`tools/make_audio.py` · `make_building_sounds.py` · `make_cutscene_sounds.py` · `make_boss_sounds.py`). 외부 소리는 CC0만 넣고 출처를 적는다. CC-BY는 먼저 물어본다
 - 음악은 화면이 정한다. 곡이 바뀔 때는 뚝 끊지 않고 겹쳐 넘어간다
 - 소리로 알려 주는 것은 화면에도 보인다 (소리를 꺼도 놀 수 있게)
 - 집중해야 할 때는 음악이 비켜 준다: 뜻이 있는 대화에서는 작게, 비밀이 드러나거나 들킬 뻔하거나 크게 고르는 순간에는 멎음
@@ -17,8 +17,9 @@
 | `day` | 낮 영지 · 타이틀 · 낮 컷신 (4일 · 8일) |
 | `night` | 밤 지도 · 타이틀 · 컷씬 「손 인사」 · 밤 컷신 (2일 · 7일 · 11일 · 12일 남작의 성과 기록청) |
 | `battle` | 보통 전투 |
-| `strong` | 강적 · 본모습 · 방어전 |
-| `finale` | 결전 · 시작 전투 뒷부분 |
+| `strong` | 본모습 · 방어전 · 보스가 없는 강적 전투 |
+| `boss` + `boss_hot` | 보스전 (D단조, 큰북과 낮은 현). 보스 HP 절반 · 25%에서 북과 합창의 층 (`boss_hot`)이 0 → 0.7 → 1로 겹침 |
+| `finale` + `finale_hot` | 결전 · 시작 전투 뒷부분. 남작이 나오면 층이 처음부터 0.35, 절반 0.75, 25%에서 1 |
 | `supper` | 식탁 · 결말 · 12일 돌아온 마을 |
 
 ### 컷신의 음악 (`scripts/territory/scene_cue.gd`)
@@ -42,6 +43,7 @@
 | 묶음 | 있는 것 | 코드 |
 | --- | --- | --- |
 | 전투 | 타격 둘 · 흡혈 · 본모습 종 · 영주 스킬 8 · 「노림」 | `scripts/battle/sfx.gd` |
+| 보스전 | 등장 (`boss_enter`) 뒤에 보스마다 다른 소리 (늑대 울음 · 뿔피리 · 금화 · 성문 종 · 쿵) · 단계가 바뀜 (`boss_phase`) · 쓰러짐 (`boss_fall`, 그동안 곡은 멎음) · 남작의 방과 비 오는 검문소의 천둥 (`boss_thunder`). 화면에도 띠 · 번쩍임 · 글로 보임 | `scripts/battle/dark/boss_show.gd` · `tools/make_boss_sounds.py` |
 | 화면 | 클릭 · 확인 · 취소 | — |
 | 영지 | 건설 시작과 완료 · 금화 · 면접 종 · **건물을 누르면 그 건물의 짧은 소리** (일하는 곳 · 가게 · 모험 건물 21채, 다 지은 것만. 집 · 먹거리 · 꾸미기 · 영주 집은 없음. 한 번에 하나, 음높이 ±4%) | `scripts/territory/building_sounds.gd` |
 | 성 앞 방어 | 북 · 뿔피리 · 쿵 · 발소리 · 빗장 · 횃불 · 바람 · 문 부서짐 (임시, `tools/make_audio.py raid`). 북 하나로 이음: 8일 오후 멀리서 → 18:00 가까이 → 전투에서 크게 → 막으면 뚝. 북은 빨간 줄과 횃불로, 뿔피리는 큰 글자로, 쿵은 붉은 빛으로 화면에도 보임 | `scripts/territory/raid_eve.gd` · `raid_march.gd` · `scripts/battle/dark/dark_defense_view.gd` |

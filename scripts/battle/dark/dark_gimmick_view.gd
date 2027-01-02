@@ -19,6 +19,8 @@ var _queue: Array[Dictionary] = []
 var _busy: float = 0.0
 ## 장치가 막 바뀐 자리에서 퍼지는 고리: {pos, color, left}
 var _waves: Array[Dictionary] = []
+## 위쪽에 보스 HP 막대가 있으면 안내 줄이 이만큼 아래로 (BossShow.room)
+var drop: float = 0.0
 
 
 func _init(p_scene: DarkBattleScene) -> void:
@@ -122,10 +124,10 @@ func _process(delta: float) -> void:
 		_hint.position.x = (size.x - _hint.size.x) / 2.0
 	_told_left = maxf(_told_left - delta, 0.0)
 	_told.visible = _told_left > 0.0
+	_hint.position.y = 82.0 + drop
 	_told.reset_size()
 	_told.position.x = (size.x - _told.size.x) / 2.0
-	if _one_place():
-		_told.position.y = 82.0
+	_told.position.y = (82.0 if _one_place() else 122.0) + drop
 	for wave in _waves:
 		wave.left = float(wave.left) - delta
 	_waves = _waves.filter(func(w: Dictionary) -> bool: return float(w.left) > 0.0)
