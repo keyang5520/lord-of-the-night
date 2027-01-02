@@ -1079,7 +1079,7 @@ func _update_realms(lines: Array[String]) -> void:
 			_end(id, "done", lines)
 			_village_favor(String(REALM_VILLAGE[realm]), REALM_FAVOR)
 			if realm == "west":
-				lines.append("일지: 울음숲의 핵심부는 아직 — 2막.")
+				lines.append("일지: 울음숲의 핵심부는 아직 때가 아니다.")
 
 
 ## ♛ 「큰길의 주인」 (C-321, 새 이야기만): 검문소 대장을 이기면 끝. 바르그를 먼저 이기면 지나침

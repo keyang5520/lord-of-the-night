@@ -258,4 +258,4 @@ static func _archive() -> Array:
 		SceneCue.paper("roll", _page("변경 장부", "ROLL", 2, 1)), _wait(1.8), _say("cassian", "", "미라벨…"),
 		_page("변경 장부", "ROLL", 4, 3), _wait(1.6), {"do": "paper"}, _wait(0.8), _say("cassian", "", "…너무 평범하군."), _wait(0.5),
 		SceneCue.hush(), SceneCue.paper("order", _page("명령서", "ORDER", 1, -1)), _wait(1.2), _page("명령서", "ORDER", 2, 1), _wait(2.0), {"do": "paper"},
-		{"do": "dim", "to": 1.0, "sec": 1.0}, {"do": "caption", "text": "1막 끝"}, _wait(2.4)]
+		{"do": "dim", "to": 1.0, "sec": 1.0}, _wait(0.4)]

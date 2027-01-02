@@ -15,7 +15,7 @@ func setup(run: RunState, head: String, fate: String, lines: PackedStringArray) 
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 10)
 	add_child(box)
-	var title: Label = _words("1막 완료", GameTheme.GOLD, 24)
+	var title: Label = _words("피의 깃발", GameTheme.GOLD, 24)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	GameTheme.title(title, 24)
 	box.add_child(title)

@@ -28,7 +28,8 @@ EXTRA_ALL = ["walk_act1", "play_act1"]
 # 1분 넘게 걸려 빠른 묶음에서 빠지는 로직 테스트
 SLOW = {"test_dark_lord_ai", "test_day_scenes"}
 LIMIT = {"play_act1": 1200, "ui_guide_click": 900, "test_nightmap_pins": 900}
-DEFAULT_LIMIT = 420
+DEFAULT_LIMIT = 120  # 초. 넘으면 무조건 끄고 다음 테스트로 (통과로 세지 않음)
+LATE = "시간 초과로 끔"
 # 통과로 끝나도 이게 찍히면 실패 (중간에 함수가 멈춘 채 나머지 검사를 건너뛴 것)
 BROKEN = re.compile(r"SCRIPT ERROR|Parse Error|Failed to load script")
 
@@ -112,17 +113,27 @@ def refresh_classes(godot: str) -> None:
             return
 
 
+def kill_tree(pid: int) -> None:
+    """프로그램과 그 아래까지 끔. 콘솔 exe만 끄면 안쪽 Godot이 살아남아 영영 기다림"""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        os.killpg(pid, 9)
+
+
 def run(godot: str, name: str) -> dict:
     user = os.path.join(WORK, "user", name)
     os.makedirs(user, exist_ok=True)
     env = dict(os.environ, APPDATA=user, XDG_DATA_HOME=user)
     start = time.time()
     try:
-        done = subprocess.run([godot, "--headless", "--path", ROOT, "--script", f"res://tests/{name}.gd"], env=env,
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMIT.get(name, DEFAULT_LIMIT))
-        text, code = done.stdout.decode("utf8", "replace"), done.returncode
-    except subprocess.TimeoutExpired as late:
-        text, code = (late.stdout or b"").decode("utf8", "replace"), "시간 초과"
+        job = subprocess.Popen([godot, "--headless", "--path", ROOT, "--script", f"res://tests/{name}.gd"], env=env,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=os.name != "nt")
+        out, _ = job.communicate(timeout=LIMIT.get(name, DEFAULT_LIMIT))
+        text, code = out.decode("utf8", "replace"), job.returncode
+    except subprocess.TimeoutExpired:
+        kill_tree(job.pid)
+        text, code = job.communicate()[0].decode("utf8", "replace"), LATE
     with open(os.path.join(WORK, name + ".log"), "w", encoding="utf8") as log:
         log.write(text)
     lines = text.splitlines()

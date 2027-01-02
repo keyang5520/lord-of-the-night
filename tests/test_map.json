@@ -217,6 +217,7 @@
   "scripts/ui/day_map_window.gd": ["ui_day_map_click", "ui_act2_first_day_click"],
   "scripts/ui/drain_scene.gd": ["test_drain_scene"],
   "scripts/ui/edict_panel.gd": ["test_edicts"],
+  "scripts/ui/turn_scene.gd": ["ui_ending_keys_click", "ui_ending_scene_click"],
   "scripts/ui/ending_scene.gd": ["test_act2_link", "ui_ending_keys_click", "ui_ending_click", "ui_ending_scene_click", "ui_save_click"],
   "scripts/ui/first_guide.gd": ["ui_new_story_click", "ui_windows_click", "ui_guide_window_click"],
   "scripts/ui/party_picker.gd": ["ui_party_click", "ui_dusk_click"],
