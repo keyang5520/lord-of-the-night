@@ -1069,7 +1069,7 @@ func _process(delta: float) -> void:
 		banner_left -= delta
 		_banner_label.visible = banner_left > 0.0 and not over
 	var pace: Array[float] = stage_view.fx.pace(delta, delta * time_scale())  # 맞는 순간의 멈춤 · 변신 (C-227)
-	var flow: float = pace[0]
+	var flow: float = pace[0] if boss_show == null or boss_show.intro_left <= 0.0 else 0.0  # 등장 그림이 가린 동안은 맞지 않음
 	_hurt_flash = maxf(_hurt_flash - delta, 0.0)
 	if throw_unit != null and not throw_unit.on_stage():  # 당기는 사이에 쓰러짐
 		throw_unit = null

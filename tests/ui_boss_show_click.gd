@@ -92,7 +92,7 @@ func _fight(foes: String, stage: String, kind: String) -> void:
 	_check(boss != null and show.intro_left > 0.0 and s.stage_view.fx.sfx.played.has("boss_enter"), "등장과 등장 소리")
 	var before: float = s.battle.time
 	await _wait(0.9)
-	_check(s.battle.time > before and s.stage_view.scale.x > 1.0, "등장하는 동안에도 전투 시간은 흐름 · 보스 쪽으로 확대")
+	_check(s.battle.time == before and s.stage_view.scale.x > 1.0, "등장하는 동안 전투는 기다림 · 보스 쪽으로 확대")
 	_check(s.stage_view.fx.sfx.played.has(String(show.look.cry)), "보스마다 다른 소리")
 	await _snap(boss.data.id + "_1")
 	var key := InputEventKey.new()

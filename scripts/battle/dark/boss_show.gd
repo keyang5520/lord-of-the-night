@@ -1,6 +1,6 @@
 class_name BossShow
 extends Control
-## 보스전의 연출 (규칙은 안 바꿈, 전투 시간도 안 멈춤): 등장 · 위쪽 보스 HP 막대 · 단계가 바뀔 때 · 쓰러뜨릴 때. 분위기는 BossAir, 곡은 BattleMusic.mix가 heat()를 봄.
+## 보스전의 연출 (규칙은 안 바꿈. 등장하는 동안만 전투가 기다림): 등장 · 위쪽 보스 HP 막대 · 단계가 바뀔 때 · 쓰러뜨릴 때. 분위기는 BossAir, 곡은 BattleMusic.mix가 heat()를 봄.
 ## is_boss인 적이 나오는 전투면 저절로 붙음. 보스마다 다른 것 (별칭 · 분위기 · 소리 · 글)은 data/text/boss_show.json. 웹으로 치면 전투 위에 얹은 이벤트 리스너 달린 오버레이.
 
 static var BOSSES: Dictionary = GameText.dict("boss_show", "BOSSES")
