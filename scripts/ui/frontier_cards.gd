@@ -471,5 +471,5 @@ func _label(node_name: String, text: String, font_size: int, color: Color) -> La
 
 ## 20은 제목 글꼴 (도트), 나머지는 낮 창과 같은 본문 글꼴
 static func _set_font(node: Control, font_size: int) -> void:
-	node.add_theme_font_override("font", GameTheme.pixel(20) if font_size == 20 else ThemeDB.fallback_font)
+	node.add_theme_font_override("font", GameTheme.face(20) if font_size == 20 else ThemeDB.fallback_font)
 	node.add_theme_font_size_override("font_size", font_size)

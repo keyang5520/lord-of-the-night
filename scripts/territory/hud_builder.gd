@@ -269,7 +269,7 @@ static func _tip(scene: TerritoryScene) -> void:
 	scene.tip_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	scene.tip_label.custom_minimum_size = Vector2(320, 0)
 	scene.tip_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scene.tip_label.add_theme_font_size_override("normal_font_size", 12)
+	scene.tip_label.add_theme_font_size_override("normal_font_size", 13)
 	scene.tip_label.add_theme_font_size_override("bold_font_size", 14)
 	scene.tip_now.add_child(scene.tip_label)
 	scene.ui_root.add_child(scene.tip_now)

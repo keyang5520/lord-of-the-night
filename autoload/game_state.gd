@@ -105,7 +105,6 @@ func _enter_tree() -> void:
 
 func _ready() -> void:
 	_prepare_test_dir()
-	_set_fallback_fonts()
 	GameTheme.apply(get_tree())
 	first_guide = FirstGuide.new()
 	first_guide.state = guide
@@ -113,16 +112,6 @@ func _ready() -> void:
 	load_settings()
 	music.name = "Music"
 	add_child(music)
-
-
-## 한글 · 이모지 글꼴을 이름으로 정해 둠 (C-233): 안 정하면 Godot이 한글 · 🔒 ★ 🩸가 든 글마다 컴퓨터 글꼴을 다시 찾아 창이 끊김
-func _set_fallback_fonts() -> void:
-	var list: Array[Font] = []
-	for names: Array in [["Malgun Gothic"], ["Segoe UI Emoji"], ["Segoe UI Symbol"]]:
-		var f := SystemFont.new()
-		f.font_names = PackedStringArray(names)
-		list.append(f)
-	ThemeDB.fallback_font.fallbacks = list
 
 
 ## 설정 (GameSettings) 불러오기 · 저장

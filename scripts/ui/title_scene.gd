@@ -178,7 +178,7 @@ func _item(text: String, node_name: String, on_press: Callable) -> Button:
 	b.custom_minimum_size = Vector2(0, 38)
 	b.icon = _cursor(Color.TRANSPARENT)
 	b.add_theme_constant_override("h_separation", 12)
-	b.add_theme_font_override("font", GameTheme.pixel(20 if dev_lines else 24))
+	b.add_theme_font_override("font", GameTheme.face(20 if dev_lines else 24))
 	b.add_theme_font_size_override("font_size", 20 if dev_lines else 24)
 	b.add_theme_constant_override("outline_size", 5)
 	b.add_theme_color_override("font_outline_color", Color(0.06, 0.03, 0.09, 0.85))

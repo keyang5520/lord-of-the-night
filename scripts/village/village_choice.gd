@@ -6,7 +6,7 @@ extends Button
 const PAD := Vector2(10, 5)
 const GAP: float = 10.0
 const MAIN_FONT: int = 15
-const SUB_FONT: int = 12
+const SUB_FONT: int = 13
 
 var main_text: String = ""
 var detail: String = ""  # 「+10분」 「금화 10」

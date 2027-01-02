@@ -53,24 +53,18 @@ const TALENT_HELP: Dictionary = {
 	"shade": "방패를 세워 등 뒤에 어둠을 만들어요",
 }
 
-## 글 종류 → [글꼴, 크기]. 창 1152에서 또렷한 크기만 씀 (갈무리 14 = 15px · 9의 두 배 = 20px · 11 굵게의 배수)
-const FONTS: Dictionary = {
-	"s": ["res://assets/fonts/Galmuri14.ttf", 15], "t": ["res://assets/fonts/Galmuri9.ttf", 20],
-	"m": ["res://assets/fonts/Galmuri11-Bold.ttf", 24], "l": ["res://assets/fonts/Galmuri11-Bold.ttf", 36],
-}
+## 글 종류 → 크기. 글꼴은 GameTheme 한 곳에서 (20부터 굵게)
+const FONTS: Dictionary = {"s": 15, "t": 20, "m": 24, "l": 36}
 
 static var _tex: Dictionary = {}
-static var _fonts: Dictionary = {}
 
 
 static func font(kind: String) -> Font:
-	if not _fonts.has(kind):  # 붙들고 있어야 함: 놓으면 글자 그림이 지워져 흰 네모로 나옴
-		_fonts[kind] = load(String(FONTS[kind][0])) as Font
-	return _fonts[kind]
+	return GameTheme.face(font_size(kind))
 
 
 static func font_size(kind: String) -> int:
-	return int(FONTS[kind][1])
+	return int(FONTS[kind])
 
 
 ## 그림 (없으면 null). 이름은 ART 아래 경로 (skills/dh_veil) 또는 res:// 온 경로
