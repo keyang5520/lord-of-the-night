@@ -30,19 +30,17 @@ func _go() -> void:
 		_test_lines()
 		_test_people()
 		_test_after()
-	else:
-		_test_story()
-		_test_lines()
-		_test_people()
-		_test_after()
-		_test_taken()
-		_test_slip()
+	elif "gimmicks" in OS.get_cmdline_user_args():  # 새 장치와 별만 (한 번에 다 돌리면 시간 제한 120초를 넘음)
 		_test_keep()
 		_test_furnace()
 		_test_mirrors()
 		_test_gate()
 		_test_white()
 		_test_stars()
+	else:
+		_test_story()
+		_test_taken()
+		_test_slip()
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
 
@@ -173,6 +171,10 @@ func _test_story() -> void:
 	print("[21일: 브론]")
 	_check(Act2Plan.date(run) == 21 and Act2Plan.step(run) == "lord" and _scenes(run).has("north_stolen"), "결판의 날: %s" % run.quests.main_line())
 	_check(Act2Plan.card_act(run, "north", "demand") != "", "화약값을 대신 갚음")
+	var hargan: String = String(_mate(run, "h_hargan").id)
+	if not run.party_pick.has(hargan):  # 지킴이를 불러들이면 빈 칸은 목록 위부터 차서, 새 동료는 골라서 데려감
+		run.party_toggle(run.party_pick[-1])
+		run.party_toggle(hargan)
 	night = _night(run)
 	_check(night.home_site == "n_t14" and night.site == "n_t20" and night.pin_at("n_t17").is_empty(), "등을 지킨 값: 경비 없이 진지 앞부터")
 	if not _walk(night, "n", 23):
@@ -188,10 +190,11 @@ func _test_story() -> void:
 	_check(Act2Plan.branch_due(run) == "north", "그림발트의 갈래")
 	Act2Plan.pick_branch(run, "north", "b")
 	_check(Act2Plan.sorry_due(run) and Act2Plan.fort_light(run.field_flags) == 1, "사과는 언제든 · 요새의 빛 1")
-	run.territory.gain("gold", 400)
-	Act2Plan.card_act(run, "south", "feast")
+	for id: String in ids.slice(0, 2) + [String(_mate(run, "h_rowan").id)]:
+		if int(run.hunter(id).star) == 4:
+			Act2Plan.card_act(run, "south", "keep:" + id)
 	Act2Plan.card_act(run, "west", "go:west")
-	_check(Act2Plan.guard_state(run, "south", 22) == "feast" and run.deploy_site == "w_t14" and Act2Plan.step(run) == "go", "남쪽은 연회 · 서쪽은 내가: %s" % run.quests.main_line())
+	_check(Act2Plan.guard_state(run, "south", 22) == "held" and run.deploy_site == "w_t14" and Act2Plan.step(run) == "go", "남쪽은 ★4 둘 · 서쪽은 내가: %s" % run.quests.main_line())
 	night = _night(run)
 	_check(night.home_site == "w_t14", "숯쟁이 마을에서 시작")
 	night.arrive_pin()
@@ -475,7 +478,7 @@ func _wrong_lines(run: RunState, state: Dictionary, lamp: String, how: String, a
 		["table", "거울은 치워", how == "mirror" and tobin], ["table", "거울을 다 떼어", how == "mirror" and not tobin],
 		["ember", "내가 돌아올 때까지", state.values().has("ally")], ["ember", "누구에게 한 약속", (west or south or north) and not state.values().has("ally")],
 		["after_fort", "빌린 글자", how == "told"], ["after_fort", "시녀 겸직", how == "denied"], ["after_fort", "거울 떼어 낸", how == "mirror"],
-		["march", "미안하다는 말은", after == "say"], ["march", "작은 등이", after == "lamp"], ["march", "굴뚝 연기가", after == "left"],
+		["march", "미안하다는 말은", after == "say"], ["march", "작은 등이", after == "lamp"], ["march", "굴뚝 연기가", after in ["left", "none"]],
 		["table", "먹을 만하다", baron == "jailed"], ["table", "겁 맛만", baron == "drank"], ["table", "찾아 두었습니다", baron == ""],
 		["house", "지하실까지", baron == "jailed"], ["house", "떠나신 것은", baron == "drank"], ["house", "반은 사실", baron == ""],
 		["north_letter", "서쪽에도", west], ["north_letter", "훔치는 쪽이 아니네", not west],

@@ -25,13 +25,18 @@ func _check(cond: bool, label: String) -> void:
 func _go() -> void:
 	await process_frame
 	gs = root.get_node("GameState")
-	_test_light()
-	_play("모두 쉬기", "rest", 12, 5)
-	_play("모두 지기", "lose", 12, 5)
-	_play("셋 다 접기", "fold", 12, 5)
-	_play("모두 이기기", "win", 12, 5)
-	_play("동료 없이 · 9일에 이긴 판 · 쉬기", "rest", 9, 0)
-	_play("동료 없이 · 15일에 이긴 판 · 지기", "lose", 15, 0)
+	# 하루에 3초쯤 걸려서 한 번에 한 판만: 그냥 돌리면 이기기, `-- rest` 처럼 주면 그 판 (한 판에 1 ~ 2분)
+	var plays: Dictionary = {
+		"rest": ["모두 쉬기", "rest", 12, 5], "lose": ["모두 지기", "lose", 12, 5], "fold": ["셋 다 접기", "fold", 12, 5], "win": ["모두 이기기", "win", 12, 5],
+		"alone_rest": ["동료 없이 · 9일에 이긴 판 · 쉬기", "rest", 9, 0], "alone_lose": ["동료 없이 · 15일에 이긴 판 · 지기", "lose", 15, 0],
+	}
+	var asked: PackedStringArray = OS.get_cmdline_user_args()
+	if asked.is_empty():
+		_test_light()
+		asked = ["win"]
+	for key: String in asked:
+		var play: Array = plays[key]
+		_play(String(play[0]), String(play[1]), int(play[2]), int(play[3]))
 	print("실패 %d개" % _failures if _failures > 0 else "모두 통과")
 	quit(1 if _failures > 0 else 0)
 

@@ -82,7 +82,7 @@ func tick(dt: float) -> void:
 ## 큰 거울의 빛이 작은 거울 하나에 머무는 동안: 영주가 데는 것과 같은 초에 금이 한 칸
 func _tick_glare(dt: float) -> void:
 	var on: DarkUnit = null
-	for unit in mirrors.slice(0, mirrors.size() - 1):
+	for unit: DarkUnit in mirrors.slice(0, mirrors.size() - 1):
 		if unit.on_stage() and unit.pos.distance_to(_chase) < rules.mirror_pool * 0.6:
 			on = unit
 	_glare = _glare + dt if on != null and on == _glared else 0.0
