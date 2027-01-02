@@ -112,7 +112,8 @@ func _run() -> void:
 	print("[끝까지]")
 	for s: int in [1, 2, 3]:
 		var idle: Dictionary = _play(_make(s), false)
-		_check(idle.time > 90.0 and idle.time <= 93.1 and idle.off == ORDER and idle.early == 0, "아무것도 안 함 %d: 저절로 끝 (%.1f초) · 꺼진 순서 · 기사는 정해진 때만 · 영주 최저 %d%%" % [s, idle.time, roundi(idle.low * 100)])
+		# 영주가 쓰러지면 진행표가 앞당겨져 90초보다 조금 일찍 끝날 수 있음
+		_check(idle.time > 85.0 and idle.time <= 93.1 and idle.off == ORDER and idle.early == 0, "아무것도 안 함 %d: 저절로 끝 (%.1f초) · 꺼진 순서 · 기사는 정해진 때만 · 영주 최저 %d%%" % [s, idle.time, roundi(idle.low * 100)])
 		var good: Dictionary = _play(_make(s), true)
 		_check(good.learned == ["dh_stroke", "dh_mist", "dh_whisper", "dh_dread"] and good.off == ORDER and good.early == 0 and good.blood_70 == 10 and good.time > 60.0,
 				"사람처럼 %d: 다섯을 배우고 같은 결말 (%.1f초 · 영주 최저 %d%%)" % [s, good.time, roundi(good.low * 100)])

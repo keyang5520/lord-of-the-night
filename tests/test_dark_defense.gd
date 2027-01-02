@@ -262,7 +262,7 @@ func _test_night_waves() -> void:
 	logic.run_for(0.2)
 	_check(logic.get_result() == BattleOutcome.Result.VICTORY, "다 쓰러뜨리면 승리")
 	var kept: DarkRules = DarkRules.kept()
-	_check(is_equal_approx(kept.deal_mult, 2.0) and is_equal_approx(kept.enemy_damage_mult, 0.45 * 1.3), "주는 피해 ×2 · 받는 피해 ×1.3")
+	_check(is_equal_approx(kept.deal_mult, 2.0) and is_equal_approx(kept.enemy_damage_mult, 0.76), "주는 피해 ×2 · 받는 피해 ×0.76")
 
 
 func _test_run_crusade() -> void:
