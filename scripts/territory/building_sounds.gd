@@ -34,6 +34,7 @@ func press(t: TerritoryLogic, b: Dictionary) -> void:
 		return
 	var id: String = b.id
 	played[id] = int(played.get(id, 0)) + 1
+	UiSounds.hush()
 	if DisplayServer.get_name() == "headless":
 		return
 	_fade_out()

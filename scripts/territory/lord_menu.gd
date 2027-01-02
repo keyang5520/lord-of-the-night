@@ -273,6 +273,7 @@ func _input(event: InputEvent) -> void:
 	if not is_open() or ConfirmBox.is_open():
 		return
 	if event.is_action_pressed("ui_cancel") and not event.is_echo():
+		UiSounds.cue("cancel")
 		if not (status.visible and status.back()):  # 격자면 정보로, 아니면 다 접힘
 			close()
 		get_viewport().set_input_as_handled()

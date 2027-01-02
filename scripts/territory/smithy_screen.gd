@@ -84,6 +84,7 @@ func _ready() -> void:
 	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			UiSounds.cue("cancel")
 			close())
 	add_child(dim)
 	var box_size := Vector2(minf(WINDOW.x, size.x - 40.0), minf(WINDOW.y, size.y - 28.0))
@@ -286,6 +287,7 @@ func act() -> void:
 		return
 	var e: Dictionary = current()
 	if e.is_empty() or _day_done or String(e.reason) != "":
+		UiSounds.cue("denied")
 		return
 	if e.has("ex"):
 		if _run.gear_rack.craft_exclusive(e.ex):
@@ -770,6 +772,7 @@ func _input(event: InputEvent) -> void:
 		elif not event is InputEventKey:
 			return
 	elif event.is_action_pressed("ui_cancel"):
+		UiSounds.cue("cancel")
 		close()
 	elif event.is_action_pressed("shop_tab"):
 		var shown: Array[String] = tabs_shown()

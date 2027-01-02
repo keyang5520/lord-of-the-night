@@ -227,6 +227,7 @@ static func _leave_through(scene: TerritoryScene, id: String) -> void:
 	if EveningFlow.play_first_night(scene):
 		return
 	scene.leaving = true
+	UiSounds.cue("portal")
 	EveningFlow.leave_by_gate(scene, false)
 
 

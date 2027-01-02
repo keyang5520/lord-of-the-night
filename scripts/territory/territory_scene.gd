@@ -268,6 +268,9 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred(MENU_SCENE)
 		return
 	terr = the_run.territory
+	terr.work_began.connect(_on_work.bind("hammer"))
+	terr.work_finished.connect(_on_work.bind("built"))
+	GameStore.now.ambience.follow(self, _ambience)
 	_apply_ui_scale()  # 큰 창에선 UI를 줄임 (C-182): UI를 만들기 전에
 	get_window().size_changed.connect(_apply_ui_scale)
 	minute = TerritoryHud.DAY_START + terr.minute
@@ -302,6 +305,18 @@ func _ready() -> void:
 		EveningFlow.after_dawn(self)
 	else:
 		terr.gate.open_today()  # 갈림길에 온 사람이 있으면 종이 울림 (C-220)
+
+
+## 공사를 시작함 · 끝냄
+func _on_work(sound: String) -> void:
+	UiSounds.cue(sound)
+
+
+## 음악 밑에 깔 배경 소리: 낮 숲 → 해가 지면 밤 숲. 컷신 · 지하실, 선발대의 북이 울리는 동안은 고요
+func _ambience() -> String:
+	if is_instance_valid(cutscene) or is_instance_valid(map_scene) or in_cellar or RaidEve.due(the_run):
+		return ""
+	return "night" if day_done or minute - TerritoryHud.DAY_START >= terr.rules.dusk_minute else "day"
 
 
 ## 새 게임 1일인데 오프닝 질문 (안내 받기 · 혼자 하기)에 아직 답하지 않았나
@@ -803,6 +818,7 @@ func _input(event: InputEvent) -> void:
 	if portal_box.visible:  # 가운데 창 (동료 고르기 C-017 · 넘친 물건): Esc만. 갈림길 · 새벽 창은 공용 확인 창으로 옮김 (C-071)
 		if event.is_action_pressed("ui_cancel") and modal_kind != "overflow":  # 넘침 창은 「확인」으로만 닫힘
 			portal_box.visible = false
+			UiSounds.cue("cancel")
 			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("ui_cancel") and not GameStore.now.guide_busy() and first_ui.close_gate():  # 면접 창 (C-296): 닫고 나중에
@@ -850,6 +866,8 @@ func _input(event: InputEvent) -> void:
 			hud.open_menu()  # 닫을 것이 없으면 일시정지 메뉴 (C-207)
 		else:
 			return
+		if PauseMenu.current == null:
+			UiSounds.cue("cancel")
 		get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("time_pause"):

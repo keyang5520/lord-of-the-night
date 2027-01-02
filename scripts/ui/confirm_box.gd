@@ -80,6 +80,7 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 	shade.gui_input.connect(func(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and not locked:
+			UiSounds.cue("cancel")
 			close(false))
 	add_child(shade)
 	var center := CenterContainer.new()
@@ -124,9 +125,11 @@ func _build(question: String, notes: Array, opts: Dictionary) -> void:
 			CozyTheme.style_button(yes_button, CozyTheme.PINK if opts.get("danger", false) else CozyTheme.MINT)
 			if opts.get("danger", false):
 				yes_button.add_theme_color_override("font_color", CozyTheme.ROSE)
+		UiSounds.tag(yes_button, "confirm")
 		yes_button.pressed.connect(func() -> void: close(true))
 		buttons.add_child(yes_button)
 	no_button = _button(String(opts.get("no_text", "아니오")), String(opts.get("no_name", "ConfirmNo")))
+	UiSounds.tag(no_button, "confirm" if opts.get("no_only", false) and not no_button.text.begins_with("닫기") else "cancel")  # 버튼이 하나면 「확인」
 	no_button.pressed.connect(func() -> void: close(false))
 	buttons.add_child(no_button)
 	for after: Control in opts.get("after", []):
@@ -170,10 +173,12 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventJoypadButton:
 		if event.is_action_pressed("ui_accept") and not event.is_action_pressed("time_pause") and yes_button != null and not yes_button.disabled:
 			get_viewport().set_input_as_handled()
+			UiSounds.cue("confirm")
 			close(true)
 		elif event.is_action_pressed("ui_cancel"):
 			get_viewport().set_input_as_handled()
 			if not locked:
+				UiSounds.cue("cancel")
 				close(false)
 		elif event.is_pressed():
 			get_viewport().set_input_as_handled()

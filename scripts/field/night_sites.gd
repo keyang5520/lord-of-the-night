@@ -1137,6 +1137,8 @@ func add_loot(item: String, amount: int, full: int = 0) -> void:
 	night.blood_full += full
 	if amount != 0:
 		night.loot[item] = int(night.loot.get(item, 0)) + amount
+	if amount > 0 and item != "blood":
+		night.looted.emit()
 
 
 ## 핀 없는 칸 · 끝낸 핀 칸에 들어올 때마다 하나: 작은 채집 · 혼잣말 · 흔적 · 기습 (확률은 rules.small_chance, 1~3일 기습 없음). 한 일을 문장으로

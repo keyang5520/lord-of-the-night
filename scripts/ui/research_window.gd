@@ -413,6 +413,7 @@ func _add_label(parent: Control, text: String, rect: Rect2, color: Color, font: 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
+		UiSounds.cue("cancel")
 		close()
 
 

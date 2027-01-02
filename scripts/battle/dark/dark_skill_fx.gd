@@ -129,6 +129,7 @@ func listen(logic: DarkBattleLogic) -> void:
 		shake(0.9))
 	logic.true_form_changed.connect(func(active: bool) -> void:
 		if active:
+			UiSounds.hush()
 			view.lord_pose("reveal")
 			sfx.play("bell")
 			_form_at = view.lord_at()
@@ -198,6 +199,12 @@ func _quake(at: float, power: float) -> void:
 	_shots[-1]["power"] = power
 
 
+## 방금 쌓은 그림이 at초에 이르면 소리가 남
+func _ring(at: float, sound: String) -> void:
+	_shots[-1]["ring"] = at
+	_shots[-1]["sound"] = sound
+
+
 ## 유닛에 붙는 한 번짜리. spot = foot · chest · head
 func shot_on(id: String, unit: DarkUnit, spot: String, delay: float = 0.0) -> void:
 	shot(id, _at.bind(unit, spot), delay)
@@ -249,6 +256,7 @@ func _on_casting(id: String, target: DarkUnit, spot: Vector2) -> void:
 	let_go()
 	if id != "dh_stroke" and id != "dh_fang":
 		view.lord_pose("cast")
+	UiSounds.hush()  # 스킬 버튼: 스킬 소리만
 	match id:  # 스킬마다 제 소리 · 제 울림
 		"dh_veil":
 			sfx.play("veil")
@@ -495,9 +503,11 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			var at: Vector2 = info.at
 			if info.branch == "a":
 				shot("trap_snap", func() -> Vector2: return view.foot_at(at))
+				_ring(0.0, "trap")
 			else:  # 땅이 갈라지며 거대한 쇠 턱이 문다
 				shot("maw", func() -> Vector2: return view.foot_at(at), -MAW_SKIP)
 				_quake(MAW_BITE, 1.3)
+				_ring(MAW_BITE, "trap")
 				_reel[target] = {"way": Vector2(0.0, -0.5), "t": 0.0, "power": 0.8}
 			if info.branch == "a":  # 길들인 이빨: 늑대 혼이 어둠 쪽에서 물고 끌어감
 				var way: Vector2 = target.pos - (info.from as Vector2)
@@ -510,6 +520,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 			var side: float = -1.0 if target.pos.x < unit.pos.x else 1.0
 			shot("aegis_back", _at.bind(unit, "foot"), -AEGIS_SKIP, true)
 			_quake(AEGIS_LAND, 1.4)
+			_ring(AEGIS_LAND, "shield")
 			shot("aegis", _at.bind(unit, "foot"), -AEGIS_SKIP, false, 0.0, Vector2(side, 1.0))
 		"torch":  # 세라: 횃불을 쏴 떨어뜨림
 			var flame: Vector2 = _torch(target)
@@ -521,6 +532,7 @@ func _on_role(unit: DarkUnit, kind: String, info: Dictionary) -> void:
 		"douse":  # 젖은 화살: 모닥불
 			var fire: Vector2 = view.to_view(info.at) - Vector2(0, 6.0 * view.dot())
 			shot("splash", func() -> Vector2: return fire, _hawk(unit, func() -> Vector2: return fire))
+			_ring(0.0, "douse")
 		"flare":  # 날아오는 추적자의 횃불을 떨굼
 			var air: Vector2 = view.to_view(info.at) - Vector2(0, 30.0 * view.dot())
 			shot("torch_hit", func() -> Vector2: return air, _hawk(unit, func() -> Vector2: return air))
@@ -567,6 +579,7 @@ func _hawk(unit: DarkUnit, to: Callable) -> float:
 	shot("gather", func() -> Vector2: return bow, -GATHER_SKIP)
 	var total: float = maxf(_loose("hawk", bow, to), HAWK_SECONDS)
 	_flies[-1]["total"] = total
+	sfx.play("bow")
 	return total
 
 
@@ -584,6 +597,9 @@ func arrow(by: DarkUnit, at: DarkUnit) -> void:
 	elif who != null and who.id == "elin":
 		id = _elin("ember")
 	shot_on("pierce", at, "chest", _loose(id, view.chest(by, 30.0), _at.bind(at, "chest")))
+	if id.begins_with("arrow"):  # 엘린의 불티는 활이 아님
+		sfx.play("bow")
+		_ring(0.0, "arrow")
 
 
 ## 바닥에 놓인 덫 (DarkStageView._draw_ground가 부름). 놓이는 중이면 trap_set이 대신 그림
@@ -724,6 +740,9 @@ func advance(dt: float) -> void:
 		if one.has("quake") and float(one.t) >= float(one.quake):
 			one.erase("quake")
 			shake(one.power)
+		if one.has("ring") and float(one.t) >= float(one.ring):
+			one.erase("ring")
+			sfx.play(one.sound)
 	_shots.assign(_shots.filter(func(o: Dictionary) -> bool: return float(o.t) < seconds(o.id)))
 	for one in _flies:
 		one.t = float(one.t) + dt

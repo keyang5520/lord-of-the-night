@@ -97,6 +97,7 @@ func _input(event: InputEvent) -> void:
 	if closed or ConfirmBox.is_open() or not (event is InputEventKey or event is InputEventJoypadButton):
 		return
 	if event.is_pressed() and not event.is_echo() and event.is_action_pressed("ui_cancel"):
+		UiSounds.cue("cancel")
 		_back()
 	get_viewport().set_input_as_handled()  # 메뉴 뒤 화면의 단축키는 안 받음
 

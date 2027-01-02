@@ -547,8 +547,10 @@ func gear_act(uid: int, key: String) -> void:
 	var before: UnitData = run.unit_view(unit_id)
 	if run.gear_rack.gear_wearer(uid) == unit_id:
 		run.gear_rack.unequip(unit_id, key)
+		UiSounds.cue("click")
 	else:
 		run.gear_rack.equip(unit_id, uid)
+		UiSounds.cue("equip")
 		stage.beam(key)
 	var after: UnitData = run.unit_view(unit_id)
 	_flash = {"HP": after.max_hp - before.max_hp, "공격": after.attack - before.attack, "방어": after.defense - before.defense}

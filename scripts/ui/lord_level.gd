@@ -128,6 +128,7 @@ func show_run(run: RunState) -> void:
 	bar.value = from
 	_tween = create_tween()
 	if leveled:  # 지난 레벨 끝까지 채우고 → 새 레벨 0에서 다시
+		UiSounds.cue("level_up")
 		_tween.tween_property(bar, "value", 1.0, GROW_SECONDS * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		_tween.tween_callback(func() -> void: bar.value = 0.0)
 		_tween.tween_property(bar, "value", target, GROW_SECONDS * 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)

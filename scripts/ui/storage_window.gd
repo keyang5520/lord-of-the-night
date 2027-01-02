@@ -60,6 +60,7 @@ func _ready() -> void:
 	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			UiSounds.cue("cancel")
 			close())
 	add_child(dim)
 	var view: Vector2 = size
@@ -78,6 +79,7 @@ func _ready() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_storage")):
 		get_viewport().set_input_as_handled()
+		UiSounds.cue("cancel")
 		close()
 
 

@@ -101,6 +101,7 @@ func _ready() -> void:
 	dim.gui_input.connect(func(event: InputEvent) -> void:  # 창 밖 클릭 = 닫기
 		var click := event as InputEventMouseButton
 		if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
+			UiSounds.cue("cancel")
 			close())
 	add_child(dim)
 	var box_size := Vector2(minf(WINDOW.x, size.x - 40.0), minf(WINDOW.y, size.y - 28.0))
@@ -381,6 +382,7 @@ func act() -> void:
 	if tab == "buy":
 		var block: String = _shop.buy_block(e)
 		if block != "":
+			UiSounds.cue("denied")
 			_bubble = LINES.poor if _t.gold < _shop.price_of(e) else block
 			_bubble_lord = false
 			refresh()
@@ -392,6 +394,7 @@ func act() -> void:
 		buy_now(e)
 		return
 	if not bool(e.enabled):
+		UiSounds.cue("denied")
 		_bubble = "%d개부터 받습니다." % int(e.amount)
 		refresh()
 		return
@@ -403,6 +406,7 @@ func act() -> void:
 ## 사기 (확인 창 [예] 다음 · 테스트도 씀)
 func buy_now(e: Dictionary) -> void:
 	_shop.buy(e)
+	UiSounds.cue("trade")
 	_bubble = LINES.dark_bought if dark else LINES.bought
 	_bubble_lord = false
 	_flash_gold()
@@ -412,6 +416,7 @@ func buy_now(e: Dictionary) -> void:
 ## 확인 창 [예] 다음 (테스트도 씀)
 func sell_now(kind: String, id: String) -> void:
 	_shop.sell(kind, id)
+	UiSounds.cue("trade")
 	_bubble = LINES.sold
 	_bubble_lord = false
 	_flash_gold()
@@ -483,6 +488,7 @@ func _deliver_deal() -> void:
 	if lines.is_empty():
 		refresh()
 		return
+	UiSounds.cue("trade")
 	_flash_gold()
 	for line in lines.slice(1):
 		said.emit(line)
@@ -654,6 +660,7 @@ func _input(event: InputEvent) -> void:
 	if ConfirmBox.is_open() or event.is_echo():
 		return
 	if event.is_action_pressed("ui_cancel"):
+		UiSounds.cue("cancel")
 		close()
 	elif event.is_action_pressed("shop_tab") and not dark:
 		set_tab(TABS[(TABS.find(tab) + 1) % TABS.size()])

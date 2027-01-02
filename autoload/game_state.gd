@@ -70,6 +70,8 @@ var test_auto: bool:
 ## 설정 (GameSettings)을 두는 파일
 var settings_path: String = user_file("settings.cfg")
 var music := Music.new()
+var ambience := Ambience.new()
+var ui_sounds := UiSounds.new()
 ## 처음 하는 일 안내 (C-061, FirstGuide). 켜짐 · 본 안내는 런의 영지 데이터 (guide_on · guide_done)에 저장
 var first_guide: FirstGuide
 var guide := GuideNotes.new(func() -> TerritoryLogic: return run.territory if run != null else null)
@@ -113,6 +115,8 @@ func _ready() -> void:
 	load_settings()
 	music.name = "Music"
 	add_child(music)
+	add_child(ambience)
+	add_child(ui_sounds)
 
 
 ## 한글 · 이모지 글꼴을 이름으로 정해 둠 (C-233): 안 정하면 Godot이 한글 · 🔒 ★ 🩸가 든 글마다 컴퓨터 글꼴을 다시 찾아 창이 끊김

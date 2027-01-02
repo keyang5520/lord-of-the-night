@@ -66,6 +66,8 @@
 - Windows · Godot 4.8 stable (일반 버전, GDScript). 4.7.x는 쓰지 않는다
 - 테스트 실행기가 Godot을 찾는다. 못 찾으면 환경 변수 `GODOT`에 콘솔 exe 경로
 - Godot · Aseprite MCP 설정은 컴퓨터마다 다르다 (`.mcp.json.example`). `GODOT_PATH`는 폴더가 아니라 **exe 파일**
+- 소리 팩 둘은 GitHub에 없다. itch.io에서 직접 받아 (0원) 바탕화면에 푼다: [RPG Essentials](https://leohpaz.itch.io/rpg-essentials-sfx-free) · [Fantasy 200](https://tommusic.itch.io/free-fantasy-200-sfx-pack)
+- 그다음 `python tools/import_pack_sounds.py`를 한 번 돌린다 (다른 곳에 풀었으면 그 폴더를 뒤에 적는다). 없어도 게임은 돌고 그 소리만 안 난다
 
 ## 코드에서 시작할 곳
 

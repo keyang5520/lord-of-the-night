@@ -27,6 +27,8 @@ signal village_opened(site_id: String)
 signal battle_requested(request: Dictionary)
 ## 핀에서 동료가 합류함 (리라 · 핀치). RunState가 받아 파티에 넣는다
 signal recruited(unit_id: String)
+## 전리품을 얻음 (피는 빼고)
+signal looted
 
 const BATTLE_KINDS: Array[String] = ["beast", "bandit", "ruin", "church", "boss", "elite", "wanted", "wolfpack", "caravan", "convoy", "depot", "workshop", "siege", "baron", "patrol", "rescue", "dwarf_quest", "base_quest", "ambush", "core", "side_fight", "lamp", "land_guard", "land_lord", "land_raid", "fortress"]
 static var KIND_NAMES: Dictionary = GameText.dict("night_map_logic", "KIND_NAMES")

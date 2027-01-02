@@ -273,6 +273,8 @@ func _ready() -> void:
 		_night.party_weakest = _run.party_weakest()
 		_run.set_core_hunt(_night))
 	_night.changed.connect(_refresh)
+	_night.looted.connect(_on_looted)
+	GameStore.now.ambience.follow(self, func() -> String: return "" if is_instance_valid(_story_layer) else "night")
 	_build_ui()
 	get_viewport().size_changed.connect(_on_window_resized)
 	if fresh:
@@ -310,6 +312,11 @@ func _ready() -> void:
 		if _night.band_familiar("west", 1):  # 서장에서 송곳니를 잡아 익숙해진 서쪽 들머리 (C-163): 서장 동안엔 조용히 → 여기서 처음 한 번
 			GameStore.now.first("first_familiar")
 	_show_familiar(true)  # 전투 화면에서 열쇠를 넘음 (C-163)
+
+
+## 전투 밖에서 전리품을 얻음 (한꺼번에 여럿이어도 소리는 한 번)
+func _on_looted() -> void:
+	UiSounds.cue("loot")
 
 
 ## 자리의 화면 칸 (처음 안내 고리)
@@ -379,6 +386,9 @@ func _process(delta: float) -> void:
 		_test_auto_tick(delta)
 		return
 	_fly_t = minf(_fly_t + delta / ((_fly_secs if _fly_secs > 0.0 else _night.rules.move_anim_seconds) * _fly_scale), 1.0)
+	if _steps < STEPS and _fly_t > float(_steps) / STEPS:
+		_steps += 1
+		UiSounds.cue("step_%d" % _steps)
 	_redraw()
 	if _fly_t >= 1.0:
 		var to: String = _fly_to
@@ -424,6 +434,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("open_journal"):  # 일지 창 (C-141)
 		open_journal()
 	elif event.is_action_pressed("ui_cancel") and _preview_to != "":  # 미리보기 취소 (C-174)
+		UiSounds.cue("cancel")
 		_preview_clear()
 		_show_pin()
 	elif event.is_action_pressed("ui_cancel"):  # 일시정지 메뉴 (C-207)
@@ -878,6 +889,11 @@ func _redirect(at: String) -> void:
 	_click_site(at)
 
 
+## 한 번 움직이는 동안의 발소리 (멀어도 세 걸음만) · 지금까지 낸 걸음
+const STEPS: int = 3
+var _steps: int = 0
+
+
 ## 연출 시작: 지금 자리 → stops 차례로. 돌아서는 중이면 떠 있는 곳에서부터 (같은 길 위면 그대로 이어서, 아니면 있던 자리를 지나)
 func _fly_begin(to: String, stops: Array) -> void:
 	_core_line = ""
@@ -894,6 +910,7 @@ func _fly_begin(to: String, stops: Array) -> void:
 		_fly_scale = clampf(_length(_fly_points) / whole, 0.1, 2.0) if whole > 0.0 else 0.4
 		_lord_at = Vector2.INF
 	_fly_t = 0.0
+	_steps = 0
 	_fly_to = to
 
 
@@ -1361,6 +1378,7 @@ func _portal_picked(id: String, layer: CanvasLayer) -> void:
 		return
 	_close_portal_map(layer)
 	_clear_pin_box()
+	UiSounds.cue("portal")
 	_night.site_work.portal_hop(id)
 	_after_action()
 
@@ -1411,6 +1429,7 @@ func _open_village(site_id: String) -> void:
 		_after_action())
 	_village_screen.portal_pressed.connect(_open_portal_map)
 	layer.add_child(_village_screen)
+	UiSounds.cue("enter")
 
 func _on_battle_requested(request: Dictionary) -> void:
 	var encounter: EncounterData = _run.night_encounter(request)
@@ -1418,6 +1437,7 @@ func _on_battle_requested(request: Dictionary) -> void:
 		_run_instant(encounter)
 		return
 	_leaving = true  # 전투 직전엔 저장하지 않음 (전투가 끝나면 전투 화면이 저장)
+	UiSounds.cue("start")
 	GameStore.now.field_encounter = encounter
 	await get_tree().create_timer(0.4).timeout
 	get_tree().change_scene_to_file(GameStore.BATTLE_SCENE)
@@ -1485,6 +1505,8 @@ func _show_instant_result(logic: BattleOutcome, encounter: EncounterData, victor
 		var grid: HFlowContainer = LootGrid.build(entries)
 		grid.alignment = FlowContainer.ALIGNMENT_CENTER
 		_pin_box.add_child(grid)
+		if entries.any(func(e: Dictionary) -> bool: return int(e.count) > 0):
+			UiSounds.cue("loot")
 	var body := Label.new()
 	body.name = "InstantLines"
 	body.text = "\n".join(lines)
@@ -1553,6 +1575,8 @@ func _play_portal_home() -> void:
 
 ## 영주 둘레의 보라 고리 (열림: 오므라듦 · 나옴: 퍼짐)
 func _portal_ring(closing: bool) -> void:
+	if closing:
+		UiSounds.cue("portal")
 	var tween: Tween = create_tween()
 	tween.tween_method(func(t: float) -> void:
 		_portal_t = 1.0 - t if closing else t

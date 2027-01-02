@@ -1,7 +1,7 @@
 class_name LicenseText
 extends RefCounted
 ## 저작권 · 라이선스 화면의 글 (환경설정 → 저작권 · 라이선스, 타이틀 오른쪽 아래). 글꼴 파일은 게임에 묶이므로 원문을 같이 실음.
-## 원문 파일: assets/fonts/Galmuri_OFL.md · assets/icons/LICENSE.txt · assets/audio/LICENSES.md
+## 원문 파일: assets/fonts/Galmuri_OFL.md · assets/icons/LICENSE.txt · assets/audio/LICENSES.md (소리 팩의 조건도)
 
 const HEAD: String = """글꼴 「갈무리」
 © 2019–2025 이민서 (quiple) · SIL Open Font License 1.1
@@ -12,8 +12,12 @@ const HEAD: String = """글꼴 「갈무리」
 엔진 「Godot Engine」
 © 2014–현재 Godot Engine contributors · © 2007–2014 Juan Linietsky, Ariel Manzur · MIT License
 
-그림 · 소리 · 음악
-이 게임을 위해 직접 만들었습니다."""
+그림 · 음악 · 나머지 소리
+이 게임을 위해 직접 만들었습니다.
+
+효과음 일부
+RPG Essentials SFX — Leohpaz
+Fantasy 200 SFX — TomMusic"""
 
 const GALMURI: String = """Copyright © 2019–2025 Lee Minseo (quiple@quiple.dev)
 

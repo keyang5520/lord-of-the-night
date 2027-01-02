@@ -216,6 +216,6 @@ func _impact(_scene: Node, logic: DarkBattleLogic, view: Node, foe: DarkUnit) ->
 		_check(fx.seen_pos(foe) == foe.pos, "제자리로 돌아옴")
 	_check(int(fx.sfx.played.get("claw", 0)) == 4 and int(fx.sfx.played.get("thud", 0)) == 4 and int(fx.sfx.played.get("drain", 0)) == 4, "소리: 할퀴기 · 닿음 · 피 얻기 (%s)" % fx.sfx.played)
 	if fx.sfx.enabled:  # 창 모드: 소리 파일이 실제로 실리고 재생됨
-		_check(fx.sfx._streams.size() == 5 and fx.sfx._players.any(func(p: AudioStreamPlayer) -> bool: return p.playing), "소리 파일 재생 중")
+		_check(fx.sfx._streams.size() >= 5 and fx.sfx._players.any(func(p: AudioStreamPlayer) -> bool: return p.playing), "소리 파일 재생 중")
 	logic.snatch_cd = 0.0
 	fx.clear()

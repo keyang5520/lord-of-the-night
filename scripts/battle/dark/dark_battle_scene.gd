@@ -761,6 +761,7 @@ func _connect_fx() -> void:
 			show_float(stage_view.lord_at() + Vector2(0, -40), "-%d" % amount, EYE, 1.0)
 			skill_fx.append({"kind": "bite", "pos": stage_view.lord_at(), "life": 0.35, "total": 0.35})
 			_hurt_flash = 0.45
+			stage_view.fx.sfx.play("hurt")
 			return
 		var unit: DarkUnit = victim as DarkUnit
 		if unit == null:
@@ -775,10 +776,14 @@ func _connect_fx() -> void:
 		if attacker == null and bool(info.get("stroke", false)):  # 낚아채기는 snatched에서 (영주가 선 쪽을 알아야 해서)
 			stage_view.fx.on_stroke_hit(unit)
 		elif attacker is DarkUnit and (attacker as DarkUnit).ranged:
-			stage_view.fx.arrow(attacker as DarkUnit, unit))
+			stage_view.fx.arrow(attacker as DarkUnit, unit)
+		elif attacker is DarkUnit and (info.has("counter") or info.has("guard")):  # 가까운 보통 공격 (attack_with · 영주 대신 맞음)
+			stage_view.fx.sfx.play("bite" if (attacker as DarkUnit).data.faction in ["beast", "werewolf"] else "melee"))
 	battle.knocked_out.connect(func(unit: BattleUnit, _last: bool) -> void:
 		var u: DarkUnit = unit as DarkUnit
 		if u != null:
+			if not u.subdued:
+				stage_view.fx.sfx.play("ally_down" if u.is_ally() else "enemy_down")
 			show_float(stage_view.seat(u) + Vector2(0, -34), "" if not u.is_ally() or opening != null else "%s 부상" % u.get_display_name(), Color.WHITE, 1.1)
 			if u.is_ally() and in_night() and rescue == null:  # 쓰러진 동료 (C-306): 어떻게 되는지 바로 알림
 				_banner("%s 쓰러졌다! 죽지는 않지만 오늘 밤은 더 못 싸운다" % BattleTypes.josa(u.get_display_name(), "이", "가"), RED, 3.0)
@@ -1353,6 +1358,7 @@ func _press_skill(i: int) -> void:
 		return
 	var block: String = battle.skill_block_reason(skill)
 	if block != "":
+		UiSounds.cue("denied")
 		_say("%s: %s" % [skill.display_name, block])
 		return
 	_aim_item = null
@@ -1505,6 +1511,7 @@ func _toggle_auto() -> void:
 	if over:
 		return
 	if in_night() and not encounter.auto_ok:
+		UiSounds.cue("denied")
 		_say(encounter.auto_lock_text if encounter.auto_lock_text != "" else "아직 익숙하지 않은 땅 — [자동]을 못 씀")
 		return
 	auto = not auto
@@ -1545,6 +1552,7 @@ func _use_true_form() -> void:
 	if over or paused:
 		return
 	if not battle.use_true_form():
+		UiSounds.cue("denied")
 		_say("본모습: " + battle.true_form_block_reason())
 
 
@@ -1560,6 +1568,7 @@ func _press_item(item: ItemData) -> void:
 		return
 	var block: String = battle.item_block_reason(item)
 	if block != "":
+		UiSounds.cue("denied")
 		_say("%s: %s" % [item.display_name, block])
 		return
 	if battle.item_target_kind(item) in ["enemy", "spot"]:
@@ -1994,6 +2003,7 @@ func _show_result() -> void:
 		var loot: Control = NightReport.battle_loot(battle)
 		if loot != null:
 			box.add_child(loot)
+			UiSounds.cue("loot")
 		settled.append_array(_talent_lines())
 		box.add_child(NightReport.notes(settled, RESULT_WIDTH, 15))
 		var said: PackedStringArray = _after_lines() if rescue == null else PackedStringArray([rescue.result_tip()])

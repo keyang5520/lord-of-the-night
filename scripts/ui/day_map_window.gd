@@ -435,6 +435,7 @@ func _full_box() -> Rect2:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_pressed() and not event.is_echo() and (event.is_action_pressed("ui_cancel") or event.is_action_pressed("open_map")):
 		get_viewport().set_input_as_handled()
+		UiSounds.cue("cancel")
 		close()
 
 

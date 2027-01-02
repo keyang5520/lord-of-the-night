@@ -7,6 +7,10 @@ extends RefCounted
 ## 낮 진행: advance_day() → 완공·생산·식량·주민·행복·피로·대성공 → 집사 보고(문장 목록)
 ## 저장: to_dict() / from_dict()
 
+## 낮에 건축공이 첫 손을 댐 · 공사가 끝남 (밤 공사는 새벽 소식으로만)
+signal work_began
+signal work_finished
+
 const BUILDING_DIR: String = "res://data/buildings/"
 ## 밤 보너스 설명 (화면용, day-play.md 3장 기둥 ①). (구현 전)은 아직 효과 없음
 static var BONUS_TEXT: Dictionary = GameText.dict("territory_logic", "BONUS_TEXT")
@@ -904,9 +908,13 @@ func build_progress(b: Dictionary) -> float:
 func add_build_work(b: Dictionary, amount: float) -> bool:
 	if not is_build_site(b) or is_pending_site(b):  # 예비 현장은 아직 못 지음 (C-081)
 		return false
+	if float(b.get("work_min", 0.0)) <= 0.0 and amount > 0.0 and not _night_working:
+		work_began.emit()
 	b.work_min = float(b.get("work_min", 0.0)) + amount
 	if float(b.work_min) + 0.0001 < build_minutes(b):
 		return false
+	if not _night_working:
+		work_finished.emit()
 	b.work_min = 0.0
 	b.erase("build_min")
 	if b.get("upgrading", false):

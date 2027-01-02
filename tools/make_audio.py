@@ -210,12 +210,6 @@ def sfx_all():
         mix_into(x, bell(note_hz(n), 0.9, 0.8), k * 0.09)
     write_wav("sfx/build_done.wav", reverb(x, 0.3), 0.7)
 
-    # 코인: 금속 두 번 띵
-    x = []
-    mix_into(x, tone(note_hz(88), 0.06, "sq", d=0.05, s=0.2, r=0.01, vol=0.5), 0)
-    mix_into(x, tone(note_hz(95), 0.28, "sq", d=0.2, s=0.1, r=0.06, vol=0.5), 0.06)
-    write_wav("sfx/coin.wav", lowpass(x, 0.6), 0.55)
-
     # 타격(둔기 · 주먹): 낮은 쿵 + 잡음
     x = tone(160, 0.14, "sin", 60, a=0.001, d=0.12, s=0.0, r=0.02)
     mix_into(x, noise(0.09, d=0.07, vol=0.9, lp=0.25), 0)

@@ -386,6 +386,7 @@ func _notification(what: int) -> void:
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") and panel_open() and not is_instance_valid(_play) and not is_instance_valid(_intro):
 		get_viewport().set_input_as_handled()
+		UiSounds.cue("cancel")
 		close_panel()
 
 

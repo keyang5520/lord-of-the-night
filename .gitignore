@@ -28,3 +28,6 @@ desktop.ini
 # 파이썬 캐시 (docs/sim, docs/art)
 __pycache__/
 *.pyc
+
+# 받은 소리 팩에서 온 파일: 나눠 주는 것이 금지라 올리지 않음 (tools/import_pack_sounds.py로 컴퓨터마다 만듦)
+/assets/audio/pack/

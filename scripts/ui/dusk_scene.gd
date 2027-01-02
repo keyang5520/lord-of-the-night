@@ -465,6 +465,7 @@ func _trinket_button(unit_id: String, row: HBoxContainer) -> void:
 			_run.gear_rack.unequip(unit_id, "accessory")
 		else:
 			_run.gear_rack.equip(unit_id, int(owned[next].uid))
+			UiSounds.cue("equip")
 		_refresh())
 	row.add_child(button)
 
